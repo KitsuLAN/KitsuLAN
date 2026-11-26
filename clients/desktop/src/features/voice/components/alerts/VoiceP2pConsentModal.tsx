@@ -20,7 +20,6 @@ import {
 	VOICE_P2P_START_CONFIRM_DESCRIPTOR,
 	VOICE_P2P_START_STANDARD_DESCRIPTOR,
 	VOICE_P2P_START_TITLE_DESCRIPTOR,
-	VOICE_P2P_STREAM_QUALITY_DESCRIPTOR,
 } from '@app/features/voice/utils/VoiceMessageDescriptors';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -75,9 +74,6 @@ export const VoiceP2pConsentModal = observer(
 						<ul className={styles.points} data-flx="voice.voice-p2p-consent-modal.points">
 							<li data-flx="voice.voice-p2p-consent-modal.point.latency">
 								{i18n._(VOICE_P2P_LOWER_LATENCY_DESCRIPTOR)}
-							</li>
-							<li data-flx="voice.voice-p2p-consent-modal.point.quality">
-								{i18n._(VOICE_P2P_STREAM_QUALITY_DESCRIPTOR)}
 							</li>
 							<li data-flx="voice.voice-p2p-consent-modal.point.ip-address">
 								{i18n._(VOICE_P2P_IP_ADDRESS_DESCRIPTOR)}

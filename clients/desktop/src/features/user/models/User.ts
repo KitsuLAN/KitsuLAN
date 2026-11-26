@@ -3,7 +3,6 @@
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {LimitResolver} from '@app/features/app/utils/LimitResolverAdapter';
 import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
-import {getPremiumGraceEndDate} from '@app/features/premium/utils/PremiumGrace';
 import {formatUserTag} from '@app/features/user/utils/UserTagUtils';
 import {
 	type AccountTier,
@@ -16,12 +15,14 @@ import {resolveAccountTier, resolveVerificationNeed} from '@fluxer/constants/src
 import type {LimitKey} from '@fluxer/constants/src/LimitConfigMetadata';
 import {
 	type MentionReplyPreference,
+	PREMIUM_GRACE_PERIOD_DAYS,
 	ProfileFieldPrivacyFlags,
 	PublicUserFlags,
 	UserAuthenticatorTypes,
 	UserPremiumTypes,
 } from '@fluxer/constants/src/UserConstants';
 import {UserTraits} from '@fluxer/constants/src/UserTraitConstants';
+import {MS_PER_DAY} from '@fluxer/date_utils/src/DateConstants';
 import {DEFAULT_STOCK_LIMITS} from '@fluxer/limits/src/LimitDefaults';
 import type {UserPartial, UserPrivate, User as WireUser} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import * as SnowflakeUtils from '@fluxer/snowflake/src/SnowflakeUtils';
@@ -40,6 +41,11 @@ type MutableWireUser = {
 
 const EMPTY_STRING_ARRAY: ReadonlyArray<string> = Object.freeze([]);
 const EMPTY_AUTH_TYPES: ReadonlyArray<number> = Object.freeze([]);
+
+function getPremiumGraceEndDate(premiumUntil: Date, premiumGraceEndsAt: Date | null | undefined): Date {
+	const graceEnd = premiumGraceEndsAt ?? new Date(premiumUntil.getTime() + PREMIUM_GRACE_PERIOD_DAYS * MS_PER_DAY);
+	return graceEnd.getTime() > premiumUntil.getTime() ? graceEnd : premiumUntil;
+}
 
 function parseDateOrNull(value: string | number | Date | null | undefined): Date | null {
 	if (value == null) return null;

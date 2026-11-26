@@ -32,7 +32,6 @@ import {GuildRailLayoutItem} from '@app/features/app/components/layout/guilds_la
 import {OutlineFrame} from '@app/features/app/components/layout/OutlineFrame';
 import type {ScrollIndicatorSeverity} from '@app/features/app/components/layout/ScrollIndicatorStateMachine';
 import {AddGuildButton} from '@app/features/app/components/layout/sidebar_nav/AddGuildButton';
-import {DiscoveryButton} from '@app/features/app/components/layout/sidebar_nav/DiscoveryButton';
 import {DownloadButton} from '@app/features/app/components/layout/sidebar_nav/DownloadButton';
 import {FavoritesButton} from '@app/features/app/components/layout/sidebar_nav/FavoritesButton';
 import {FluxerButton} from '@app/features/app/components/layout/sidebar_nav/FluxerButton';
@@ -195,14 +194,12 @@ type GuildNavigationRow =
 	| (NavigationRow & {readonly kind: 'bottom-drop-zone'})
 	| (NavigationRow & {readonly kind: 'visiting-divider'})
 	| (NavigationRow & {readonly kind: 'visiting-guild'; readonly guild: Guild})
-	| (NavigationRow & {readonly kind: 'discovery'})
 	| (NavigationRow & {readonly kind: 'add-guild'})
 	| (NavigationRow & {readonly kind: 'download'})
 	| (NavigationRow & {readonly kind: 'help'});
 
 interface GuildNavigationVisibility {
 	readonly favoritesVisible: boolean;
-	readonly discoveryVisible: boolean;
 	readonly addGuildVisible: boolean;
 	readonly downloadVisible: boolean;
 	readonly helpVisible: boolean;
@@ -210,7 +207,6 @@ interface GuildNavigationVisibility {
 
 function useGuildNavigationVisibility(): GuildNavigationVisibility {
 	const communityActionsVisible = !RuntimeConfig.singleCommunityEnabled;
-	const discoveryVisible = RuntimeConfig.discoveryAvailable;
 	const favoritesVisible = Accessibility.showFavorites;
 	const downloadVisible = !Platform.isElectron && !Platform.isPWA && !HiddenGuildListButtons.downloadButtonHidden;
 	const helpVisible = !HiddenGuildListButtons.helpButtonHidden && Routes.help() != null;
@@ -218,12 +214,11 @@ function useGuildNavigationVisibility(): GuildNavigationVisibility {
 		() =>
 			Object.freeze({
 				favoritesVisible,
-				discoveryVisible,
 				addGuildVisible: communityActionsVisible,
 				downloadVisible,
 				helpVisible,
 			}),
-		[communityActionsVisible, discoveryVisible, downloadVisible, favoritesVisible, helpVisible],
+		[communityActionsVisible, downloadVisible, favoritesVisible, helpVisible],
 	);
 }
 
@@ -330,14 +325,6 @@ function createGuildNavigationRows({
 			});
 		}
 	}
-	if (visibility.discoveryVisible) {
-		rows.push({
-			kind: 'discovery',
-			key: 'discovery',
-			focusable: true,
-			focusTargetIdentity: 'discovery',
-		});
-	}
 	if (visibility.addGuildVisible) {
 		rows.push({
 			kind: 'add-guild',
@@ -368,7 +355,6 @@ function createGuildNavigationRows({
 function hasGapAfterGuildNavigationRow(row: GuildNavigationRow, nextRow: GuildNavigationRow | null): boolean {
 	switch (row.kind) {
 		case 'fluxer':
-		case 'discovery':
 		case 'add-guild':
 		case 'download':
 			return true;
@@ -414,7 +400,6 @@ function resolveSelectedGuildNavigationKey({
 		}
 	}
 	if (visibility.favoritesVisible && pathname === Routes.FAVORITES) return 'favorites';
-	if (visibility.discoveryVisible && Routes.isDiscoverRoute(pathname)) return 'discovery';
 	if (pathname === Routes.ME) return 'fluxer';
 	return null;
 }
@@ -1292,16 +1277,9 @@ const SKELETON_NAGBAR_ROW_SHAPES: Record<NagbarType, SkeletonNagbarRowShape> = {
 	[NagbarType.EMAIL_VERIFICATION]: {tone: SkeletonNagbarTone.NEUTRAL, hasActions: true},
 	[NagbarType.ACCOUNT_LIMITED]: {tone: SkeletonNagbarTone.NEUTRAL, hasActions: false},
 	[NagbarType.DESKTOP_NOTIFICATION]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.PREMIUM_GRACE_PERIOD]: {tone: SkeletonNagbarTone.PREMIUM, hasActions: true},
-	[NagbarType.PREMIUM_EXPIRED]: {tone: SkeletonNagbarTone.DANGER, hasActions: true},
-	[NagbarType.PREMIUM_ONBOARDING]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.PRICE_ANNOUNCEMENT]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.LEGACY_PRICE_OPT_IN]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.GIFT_INVENTORY]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
 	[NagbarType.DESKTOP_DOWNLOAD]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
 	[NagbarType.ANDROID_APP]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
 	[NagbarType.GUILD_MEMBERSHIP_CTA]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.VISIONARY_MFA]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
 	[NagbarType.VOICE_SESSION_RESTORE]: {tone: SkeletonNagbarTone.VOICE, hasActions: true},
 	[NagbarType.TERMS_ACCEPTANCE]: {tone: SkeletonNagbarTone.LEGAL, hasActions: true},
 	[NagbarType.SOFTWARE_ENCODER]: {tone: SkeletonNagbarTone.ENCODER, hasActions: true},
@@ -1512,7 +1490,6 @@ function createGuildRailSkeletonLayout({
 		outageVisible: hasUnavailableGuilds,
 		fluxerVisible: true,
 		favoritesVisible: visibility.favoritesVisible,
-		discoveryVisible: visibility.discoveryVisible,
 		addGuildVisible: visibility.addGuildVisible,
 		downloadVisible: visibility.downloadVisible,
 		helpVisible: visibility.helpVisible,
@@ -2120,8 +2097,6 @@ const GuildList = observer(() => {
 						/>
 					</flx-app-guild-list-item-slot>
 				);
-			case 'discovery':
-				return <DiscoveryButton data-flx="app.guilds-layout.render-guild-navigation-row.discovery-button" />;
 			case 'add-guild':
 				return <AddGuildButton data-flx="app.guilds-layout.render-guild-navigation-row.add-guild-button" />;
 			case 'download':
@@ -2230,14 +2205,12 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 		!isVoiceCallFullscreenActive &&
 		mobileLayout.enabled &&
 		(location.pathname === Routes.ME ||
-			Routes.isDiscoverRoute(location.pathname) ||
 			(Routes.isChannelRoute(location.pathname) && location.pathname.split('/').length === 3));
 	const showBottomNav =
 		!isVoiceCallFullscreenActive &&
 		mobileLayout.enabled &&
 		(location.pathname === Routes.ME ||
 			location.pathname === Routes.FAVORITES ||
-			Routes.isDiscoverRoute(location.pathname) ||
 			location.pathname === Routes.NOTIFICATIONS ||
 			location.pathname === Routes.YOU ||
 			(Routes.isGuildChannelRoute(location.pathname) && location.pathname.split('/').length === 3));

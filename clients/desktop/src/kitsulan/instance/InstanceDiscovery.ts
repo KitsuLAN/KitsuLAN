@@ -5,6 +5,7 @@ import {
 	type InstanceDiscoveryDocument,
 	parseInstanceDiscoveryDocument,
 } from '@fluxer/instance_bootstrap/src/Discovery';
+import {DEFAULT_STOCK_LIMITS} from '@fluxer/limits/src/LimitDefaults';
 import {RegistrationMode} from '@kitsulan/proto/kitsulan/instance/v1/instance_pb';
 import type {GetInstanceInfoResponse} from '@kitsulan/proto/kitsulan/instance/v1/instance_pb';
 
@@ -62,6 +63,8 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 			presigned_attachment_uploads: false,
 			emails_enabled: false,
 			premium_enabled: false,
+			// Каталога сообществ нет (Р58); у Fluxer отсутствие флага значит «включён».
+			discovery_enabled: false,
 			// Вход по handle, без почты и без #0000 (Р8, Р11).
 			account_identity: 'username',
 			tag_style: 'none',
@@ -75,7 +78,9 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 		},
 		community: {single_community: false, single_community_guild_id: null, direct_messages_disabled: false},
 		services: {gif_enabled: false, youtube_enabled: false, bluesky_enabled: false, connection_providers: []},
-		limits: {version: 1, traitDefinitions: [], rules: []},
+		// Премиума нет — всем всё (Р61): одно правило без фильтров, как у self-hosted Fluxer. Длина
+		// сообщения в нём та же, что проверяет ядро, — 4000 символов.
+		limits: {version: 1, traitDefinitions: [], rules: [{id: 'default', limits: DEFAULT_STOCK_LIMITS}]},
 		push: {public_vapid_key: null},
 		app_public: {
 			branding: {

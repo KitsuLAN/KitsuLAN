@@ -26,7 +26,6 @@ import {
 	usesUniqueUsernames,
 	usesUsernameSignIn,
 } from '@app/features/app/utils/AccountIdentityFeatures';
-import {discoveryEnabledOf, isDiscoveryAvailable} from '@app/features/app/utils/DiscoveryFeatures';
 import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
@@ -255,10 +254,6 @@ class RuntimeConfig {
 
 	get inviteEndpoint(): string {
 		return this.readableSnapshot().inviteEndpoint;
-	}
-
-	get giftEndpoint(): string {
-		return this.readableSnapshot().giftEndpoint;
 	}
 
 	get webAppEndpoint(): string {
@@ -798,28 +793,8 @@ class RuntimeConfig {
 		return DeveloperOptions.selfHostedModeOverride || this.features.self_hosted;
 	}
 
-	get premiumEnabled(): boolean {
-		return this.features.premium_enabled;
-	}
-
-	get stripeEnabled(): boolean {
-		return this.features.stripe_enabled;
-	}
-
-	get stripeServiceable(): boolean {
-		return this.features.stripe_serviceable;
-	}
-
 	get emailsEnabled(): boolean {
 		return this.features.emails_enabled;
-	}
-
-	get discoveryEnabled(): boolean {
-		return discoveryEnabledOf(this.features);
-	}
-
-	get discoveryAvailable(): boolean {
-		return isDiscoveryAvailable(this);
 	}
 
 	get accountIdentity(): AccountIdentityMode {
@@ -964,12 +939,6 @@ class RuntimeConfig {
 
 	get inviteUrlBase(): string {
 		const url = new URL(this.inviteEndpoint);
-		const path = url.pathname === '/' ? '' : url.pathname;
-		return `${url.host}${path}`;
-	}
-
-	get giftUrlBase(): string {
-		const url = new URL(this.giftEndpoint);
 		const path = url.pathname === '/' ? '' : url.pathname;
 		return `${url.host}${path}`;
 	}

@@ -8,11 +8,6 @@ const IMAGE_UPLOAD_RECOMMENDED_HINT_DESCRIPTOR = msg({
 	comment:
 		'Helper text in an asset upload source modal. formats is a formatted list of accepted file types; maxSize is a formatted file size; recommendedSize is a recommended image size.',
 });
-const IMAGE_UPLOAD_RECOMMENDED_HINT_WITH_NOTE_DESCRIPTOR = msg({
-	message: '{formats}. Max {maxSize}. Recommended: {recommendedSize}. {note}',
-	comment:
-		'Helper text in an asset upload source modal with an extra note. formats is a formatted list of accepted file types; maxSize is a formatted file size; recommendedSize is a recommended image size.',
-});
 const IMAGE_UPLOAD_MINIMUM_HINT_DESCRIPTOR = msg({
 	message: '{formats}. Max {maxSize}. Minimum: {minimumSize} ({aspectRatio})',
 	comment:
@@ -28,10 +23,6 @@ interface RecommendedImageUploadHintOptions {
 	formats: string;
 	maxSize: string;
 	recommendedSize: string;
-}
-
-interface RecommendedImageUploadHintWithNoteOptions extends RecommendedImageUploadHintOptions {
-	note: string;
 }
 
 interface MinimumImageUploadHintOptions {
@@ -54,13 +45,6 @@ export function formatImageUploadRecommendedHint(
 	options: RecommendedImageUploadHintOptions,
 ): string {
 	return i18n._(IMAGE_UPLOAD_RECOMMENDED_HINT_DESCRIPTOR, options);
-}
-
-export function formatImageUploadRecommendedHintWithNote(
-	i18n: AssetUploadHintI18n,
-	options: RecommendedImageUploadHintWithNoteOptions,
-): string {
-	return i18n._(IMAGE_UPLOAD_RECOMMENDED_HINT_WITH_NOTE_DESCRIPTOR, options);
 }
 
 export function formatImageUploadMinimumHint(

@@ -18,15 +18,13 @@ const APP_NAVIGATION_EXACT_PATHS = new Set([
 	'/notifications',
 	'/you',
 	'/report',
-	'/premium-callback',
 	'/connection-callback',
 	'/__notfound',
 	'/invite',
-	'/gift',
 	'/theme',
 ]);
 
-const APP_NAVIGATION_PREFIXES = ['/channels/', '/users/', '/invite/', '/gift/', '/theme/', '/migrate/'];
+const APP_NAVIGATION_PREFIXES = ['/channels/', '/users/', '/invite/', '/theme/', '/migrate/'];
 
 function normalizePathname(pathname: string): string {
 	return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;

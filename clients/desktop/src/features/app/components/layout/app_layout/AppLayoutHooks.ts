@@ -20,19 +20,9 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Accounts from '@app/features/auth/state/Accounts';
 import Authentication from '@app/features/auth/state/Authentication';
 import Channels from '@app/features/channel/state/Channels';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import * as NotificationUtils from '@app/features/notification/utils/NotificationUtils';
 import {isIOSMobileOrTabletUserAgent} from '@app/features/platform/notifications/NotificationAlertOptions';
-import {resolvePriceAnnouncementCampaign} from '@app/features/premium/config/PriceAnnouncementCampaign';
-import {resolvePurchaseAccountState} from '@app/features/premium/hooks/usePurchaseAccountGate';
-import PremiumState from '@app/features/premium/state/PremiumState';
-import {getPremiumGraceEndDate} from '@app/features/premium/utils/PremiumGrace';
-import {
-	canServiceStripeSubscriptions,
-	getStoreOwnedSubscription,
-	shouldShowPremiumFeatures,
-} from '@app/features/premium/utils/PremiumUtils';
 import StreamerMode from '@app/features/streamer_mode/state/StreamerMode';
 import WindowsFont, {WINDOWS_FONT_CHANGED_AT_MS} from '@app/features/theme/state/WindowsFont';
 import ThemeSettingsState from '@app/features/theme_settings/state/ThemeSettingsState';
@@ -55,8 +45,6 @@ import {
 } from '@app/features/voice/utils/VoiceSessionRestoreUtils';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {PRIVACY_POLICY_LAST_UPDATED, TERMS_OF_SERVICE_LAST_UPDATED} from '@fluxer/constants/src/PolicyConstants';
-import {UserPremiumTypes} from '@fluxer/constants/src/UserConstants';
-import {MS_PER_DAY} from '@fluxer/date_utils/src/DateConstants';
 import {useEffect, useMemo, useState} from 'react';
 
 function sortNagbarsByPriority(a: NagbarState, b: NagbarState): number {
@@ -96,14 +84,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 	const user = Users.currentUser;
 	const nagbarState = Nagbar;
 	const syncedDismissalsLoaded = UserSettings.isHydrated();
-	const premiumOverrideType = DeveloperOptions.premiumTypeOverride;
-	const premiumWillCancel = user?.premiumWillCancel ?? false;
-	const isMockPremium = premiumOverrideType != null && premiumOverrideType > 0;
 	const isSelfHosted = RuntimeConfig.isSelfHosted();
-	const showPremium = shouldShowPremiumFeatures();
-	const canServiceSubscription =
-		!isSelfHosted ||
-		(canServiceStripeSubscriptions() && (user?.premiumBillingCycle != null || user?.hasEverPurchased === true));
 	const [startupVoiceSessionRestoreSnapshotKey, setStartupVoiceSessionRestoreSnapshotKey] = useState<
 		string | null | undefined
 	>(undefined);
@@ -134,68 +115,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 		}
 		return true;
 	})();
-	const canShowPremiumGracePeriod = (() => {
-		if (!showPremium || !canServiceSubscription) return false;
-		if (nagbarState.forceHidePremiumGracePeriod) return false;
-		if (nagbarState.forcePremiumGracePeriod) return true;
-		if (!user?.premiumUntil || !user.premiumGraceEndsAt || !user.premiumBillingCycle || user.premiumType === 2) {
-			return false;
-		}
-		const now = new Date();
-		const isInGracePeriod = now > new Date(user.premiumUntil) && now <= new Date(user.premiumGraceEndsAt);
-		return isInGracePeriod && !nagbarState.premiumGracePeriodDismissed;
-	})();
-	const canShowPremiumExpired = (() => {
-		if (!showPremium || !canServiceSubscription) return false;
-		if (nagbarState.forceHidePremiumExpired) return false;
-		if (nagbarState.forcePremiumExpired) return true;
-		if (!user?.premiumUntil || user.premiumType === 2 || premiumWillCancel) return false;
-		const now = new Date();
-		const expiryDate = new Date(user.premiumUntil);
-		const expiredStateDurationMs = 30 * MS_PER_DAY;
-		const graceEndDate = getPremiumGraceEndDate(expiryDate, user.premiumGraceEndsAt);
-		const expiredStateEndDate = new Date(graceEndDate.getTime() + expiredStateDurationMs);
-		const isExpired = now > graceEndDate;
-		const showExpiredState = isExpired && now <= expiredStateEndDate;
-		return showExpiredState && !nagbarState.premiumExpiredDismissed;
-	})();
-	const canShowGiftInventory = (() => {
-		if (!showPremium) return false;
-		if (nagbarState.forceHideGiftInventory) return false;
-		if (nagbarState.forceGiftInventory) return true;
-		return Boolean(user?.hasUnreadGiftInventory && !nagbarState.giftInventoryDismissed);
-	})();
-	const canShowPremiumOnboarding = (() => {
-		if (!showPremium) return false;
-		if (nagbarState.forceHidePremiumOnboarding) return false;
-		if (nagbarState.forcePremiumOnboarding) return true;
-		if (isMockPremium) return false;
-		return Boolean(
-			user?.isPremium() && !user?.hasDismissedPremiumOnboarding && !nagbarState.premiumOnboardingDismissed,
-		);
-	})();
-	const premiumState = PremiumState.loadedForUserId === user?.id ? PremiumState.state : null;
-	const priceAnnouncementCampaign = resolvePriceAnnouncementCampaign(premiumState);
-	const hasPurchaseReadyAccount = resolvePurchaseAccountState(user).kind === 'ready';
-	const canShowPriceAnnouncement = (() => {
-		if (isSelfHosted) return false;
-		if (!hasPurchaseReadyAccount) return false;
-		if (!premiumState || !priceAnnouncementCampaign) return false;
-		if (premiumState.actual.has_active_paid_premium) return false;
-		return !nagbarState.getPriceAnnouncementDismissed(priceAnnouncementCampaign.campaign.id);
-	})();
-	const canShowLegacyPriceOptIn = (() => {
-		if (isSelfHosted) return false;
-		if (!hasPurchaseReadyAccount) return false;
-		if (!premiumState || !priceAnnouncementCampaign) return false;
-		if (getStoreOwnedSubscription(premiumState)) return false;
-		const listPriceSwitch = premiumState.billing.list_price_switch ?? null;
-		if (!listPriceSwitch?.available || listPriceSwitch.pending) return false;
-		if (listPriceSwitch.currency !== priceAnnouncementCampaign.currency) return false;
-		if (listPriceSwitch.current_amount_minor == null || listPriceSwitch.list_amount_minor == null) return false;
-		if (listPriceSwitch.effective_at == null || listPriceSwitch.billing_cycle == null) return false;
-		return !nagbarState.getLegacyPriceOptInDismissed(priceAnnouncementCampaign.campaign.id);
-	})();
 	const isNativeDesktop = isDesktop();
 	const hasBrokenElectronNativeContext = hasUnavailableElectronNativeContext();
 	const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -212,13 +131,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 		if (hasBrokenElectronNativeContext) return false;
 		if (isIOSMobileOrTabletUserAgent(navigator.userAgent, navigator.maxTouchPoints)) return false;
 		return androidAppNagbarStarted && syncedDismissalsLoaded && !nagbarState.androidAppDismissed;
-	})();
-	const canShowVisionaryMfa = (() => {
-		if (isSelfHosted) return false;
-		if (nagbarState.forceHideVisionaryMfa) return false;
-		if (nagbarState.forceVisionaryMfa) return true;
-		if (!user) return false;
-		return user.premiumType === UserPremiumTypes.LIFETIME && !user.mfaEnabled && !nagbarState.visionaryMfaDismissed;
 	})();
 	const canShowGuildMembershipCta = (() => {
 		if (nagbarState.forceHideGuildMembershipCta) return false;
@@ -382,16 +294,9 @@ export const useNagbarConditions = (): NagbarConditions => {
 		userNeedsVerification,
 		canShowAccountLimited,
 		canShowDesktopNotification,
-		canShowPremiumGracePeriod,
-		canShowPremiumExpired,
-		canShowPremiumOnboarding,
-		canShowPriceAnnouncement,
-		canShowLegacyPriceOptIn,
-		canShowGiftInventory,
 		canShowDesktopDownload,
 		canShowAndroidApp,
 		canShowGuildMembershipCta,
-		canShowVisionaryMfa,
 		canShowVoiceSessionRestore,
 		needsTermsAcceptance,
 		canShowSoftwareEncoder,
@@ -459,57 +364,15 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				dismissible: false,
 			},
 			{
-				type: NagbarType.PREMIUM_EXPIRED,
-				priority: 0,
-				visible: conditions.canShowPremiumExpired,
-				dismissible: true,
-			},
-			{
-				type: NagbarType.PREMIUM_GRACE_PERIOD,
-				priority: 1,
-				visible: conditions.canShowPremiumGracePeriod,
-				dismissible: true,
-			},
-			{
 				type: NagbarType.VOICE_SESSION_RESTORE,
 				priority: -3.5,
 				visible: conditions.canShowVoiceSessionRestore,
 				dismissible: true,
 			},
 			{
-				type: NagbarType.LEGACY_PRICE_OPT_IN,
-				priority: 2,
-				visible: conditions.canShowLegacyPriceOptIn,
-				dismissible: true,
-			},
-			{
-				type: NagbarType.PREMIUM_ONBOARDING,
-				priority: 4,
-				visible: conditions.canShowPremiumOnboarding,
-				dismissible: true,
-			},
-			{
-				type: NagbarType.GIFT_INVENTORY,
-				priority: 5,
-				visible: conditions.canShowGiftInventory,
-				dismissible: true,
-			},
-			{
-				type: NagbarType.PRICE_ANNOUNCEMENT,
-				priority: 5.5,
-				visible: conditions.canShowPriceAnnouncement,
-				dismissible: true,
-			},
-			{
 				type: NagbarType.GUILD_MEMBERSHIP_CTA,
 				priority: 6,
 				visible: conditions.canShowGuildMembershipCta,
-				dismissible: true,
-			},
-			{
-				type: NagbarType.VISIONARY_MFA,
-				priority: 7,
-				visible: conditions.canShowVisionaryMfa,
 				dismissible: true,
 			},
 			{

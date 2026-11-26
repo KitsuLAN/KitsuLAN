@@ -28,7 +28,6 @@ import {
 	selectAppShareAudioRoute,
 	type WindowShareAudioScope,
 } from '@app/features/voice/utils/StreamSettingsUpdatePolicy';
-import {BASE_VIDEO_QUALITY_CAPS} from '@app/features/voice/utils/VideoQualityCaps';
 import type {NativeAudioAvailability} from '@app/types/electron.d';
 import {msg} from '@lingui/core/macro';
 import {initialTransition, setup, transition} from 'xstate';
@@ -219,21 +218,17 @@ export function selectStreamSettingsAudioMenuState(
 	};
 }
 
-export type StreamSettingsQualityWrite =
-	| {kind: 'none'}
-	| {kind: 'premium'}
-	| {kind: 'write'; patch: ScreenShareQualityPatch};
+export type StreamSettingsQualityWrite = {kind: 'none'} | {kind: 'write'; patch: ScreenShareQualityPatch};
 
 interface StreamSettingsQualitySignals {
 	quality: ScreenShareQualityInput;
 	pick: ScreenShareQualityPick;
 	locked: boolean;
-	showPremiumFeatures: boolean;
 }
 
 function selectStreamSettingsQualityWrite(signals: StreamSettingsQualitySignals): StreamSettingsQualityWrite {
 	if (signals.locked) {
-		return signals.showPremiumFeatures ? {kind: 'premium'} : {kind: 'none'};
+		return {kind: 'none'};
 	}
 	const patch = resolveScreenShareQualityPick(signals.quality, signals.pick);
 	return patch === null ? {kind: 'none'} : {kind: 'write', patch};
@@ -259,7 +254,6 @@ export const OFFERED_SCREEN_SHARE_FRAME_RATES = [
 
 interface StreamSettingsQualityOption<T> {
 	value: T;
-	premium: boolean;
 	locked: boolean;
 	selected: boolean;
 	write: StreamSettingsQualityWrite;
@@ -273,7 +267,6 @@ export interface StreamSettingsQualityMenuViewState {
 export interface StreamSettingsQualityMenuSignals {
 	quality: ScreenShareQualityInput;
 	target: ScreenShareTarget;
-	showPremiumFeatures: boolean;
 }
 
 export function selectStreamSettingsQualityMenuState(
@@ -283,42 +276,31 @@ export function selectStreamSettingsQualityMenuState(
 	const selectedResolution = offeredScreenShareResolution(signals.target.resolution);
 	const buildOption = <T>(
 		value: T,
-		premium: boolean,
 		locked: boolean,
 		selected: boolean,
 		pick: ScreenShareQualityPick,
 	): StreamSettingsQualityOption<T> => ({
 		value,
-		premium,
 		locked,
 		selected,
-		write: selectStreamSettingsQualityWrite({
-			quality: signals.quality,
-			pick,
-			locked,
-			showPremiumFeatures: signals.showPremiumFeatures,
-		}),
+		write: selectStreamSettingsQualityWrite({quality: signals.quality, pick, locked}),
 	});
 	return {
 		resolutions: OFFERED_SCREEN_SHARE_RESOLUTIONS.filter(
-			(value) =>
-				value === selectedResolution || capsAllowScreenShareResolution(caps, value) || signals.showPremiumFeatures,
+			(value) => value === selectedResolution || capsAllowScreenShareResolution(caps, value),
 		).map((value) =>
 			buildOption(
 				value,
-				!capsAllowScreenShareResolution(BASE_VIDEO_QUALITY_CAPS, value),
 				!capsAllowScreenShareResolution(caps, value),
 				value === selectedResolution,
 				{axis: 'resolution', resolution: value},
 			),
 		),
 		frameRates: OFFERED_SCREEN_SHARE_FRAME_RATES.filter(
-			(value) =>
-				value === signals.target.frameRate || capsAllowScreenShareFrameRate(caps, value) || signals.showPremiumFeatures,
+			(value) => value === signals.target.frameRate || capsAllowScreenShareFrameRate(caps, value),
 		).map((value) =>
 			buildOption(
 				value,
-				!capsAllowScreenShareFrameRate(BASE_VIDEO_QUALITY_CAPS, value),
 				!capsAllowScreenShareFrameRate(caps, value),
 				value === signals.target.frameRate,
 				{axis: 'frameRate', frameRate: value},

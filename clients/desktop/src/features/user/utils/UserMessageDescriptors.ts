@@ -767,10 +767,6 @@ export const STREAM_PREVIEW_DESCRIPTOR = msg({
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 
-export const GIFTS_DESCRIPTOR = msg({
-	message: 'Gifts',
-	comment: 'Settings search entry label. Also used as a search synonym in the settings search bar.',
-});
 
 export const OPERATORS_MEMBERS_SEE_YOU_DESCRIPTOR = msg({
 	message: "People in #operators can see that you're in it.",

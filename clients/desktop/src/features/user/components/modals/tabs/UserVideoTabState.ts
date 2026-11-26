@@ -41,7 +41,6 @@ export interface UserVideoTabScreenShareInput {
 	quality: ScreenShareQualityInput;
 	hintSetting: ScreenShareContentHint;
 	bitrate: ScreenShareBitrateBudget;
-	selfHosted: boolean;
 }
 
 interface UserVideoTabResolutionOption {
@@ -63,11 +62,10 @@ export interface UserVideoTabScreenShareState {
 
 function buildResolutionOptions(
 	caps: VideoQualityCaps,
-	selfHosted: boolean,
 	effective: OfferedScreenShareResolution,
 ): ReadonlyArray<UserVideoTabResolutionOption> {
 	return OFFERED_SCREEN_SHARE_RESOLUTIONS.filter(
-		(value) => value === effective || capsAllowScreenShareResolution(caps, value) || !selfHosted,
+		(value) => value === effective || capsAllowScreenShareResolution(caps, value),
 	).map((value) => ({value, isDisabled: !capsAllowScreenShareResolution(caps, value)}));
 }
 
@@ -101,7 +99,7 @@ export function resolveUserVideoTabScreenShareState(input: UserVideoTabScreenSha
 	return {
 		resolution,
 		frameRate: target.frameRate,
-		resolutionOptions: buildResolutionOptions(input.quality.caps, input.selfHosted, resolution),
+		resolutionOptions: buildResolutionOptions(input.quality.caps, resolution),
 		frameRateOptions: buildFrameRateOptions(input.quality.caps, target.frameRate),
 		bitrate: input.bitrate.chosenBps,
 		bitrateOptions: buildBitrateOptions(input.bitrate),
