@@ -367,6 +367,12 @@ function handleMessageFetchSuccess(
 	void requestMissingGuildMembers(channelId, messages);
 }
 
+// KitsuLAN: свежая последняя страница канала от ядра (догонка `ChannelTooLong`) — тем же путём, что ответ истории.
+export function applyLatestPage(channelId: string, messages: Array<WireMessage>, hasMoreBefore: boolean): void {
+	const pageState = {isBefore: false, isAfter: false, hasMoreBefore, hasMoreAfter: false};
+	runInAction(() => handleMessageFetchSuccess(channelId, messages, pageState, false, undefined, undefined));
+}
+
 export async function ensureMembersForMessages(messages: ReadonlyArray<MessageModel>): Promise<void> {
 	const currentUserId = Authentication.currentUserId;
 	const byGuild = new Map<string, Set<string>>();

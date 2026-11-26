@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {HttpMethod, RestRequestOptions, RestResponse} from '@app/features/platform/types/TransportTypes';
-import {bridgeRequest as bridge} from '@app/kitsulan/rest/RestBridge';
+import {type BridgeGateway, bridgeRequest as bridge} from '@app/kitsulan/rest/RestBridge';
 import {ROUTES} from '@app/kitsulan/rest/Routes';
+
+let currentGateway: () => BridgeGateway | null = () => null;
+
+/**
+ * Откуда мосту брать шлюз текущей учётной записи. Ставится один раз при сборке приложения
+ * (`SetupHttp`), рядом с токеном для REST: тот же владелец, та же учётная запись.
+ */
+export function installBridgeGateway(provider: () => BridgeGateway | null): void {
+	currentGateway = provider;
+}
 
 /** Запрос Fluxer к API инстанса → команда ядра KitsuLAN (Р56). */
 export function bridgeRequest<T>(
@@ -12,5 +22,5 @@ export function bridgeRequest<T>(
 	baseUrl: string | null,
 	token: string | null,
 ): Promise<RestResponse<T>> {
-	return bridge<T>(ROUTES, method, path, options, baseUrl, token);
+	return bridge<T>(ROUTES, method, path, options, baseUrl, token, currentGateway());
 }

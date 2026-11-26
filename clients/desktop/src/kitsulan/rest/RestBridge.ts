@@ -2,6 +2,7 @@
 
 import {HttpError} from '@app/features/platform/types/EndpointError';
 import type {HttpMethod, RestRequestOptions, RestResponse} from '@app/features/platform/types/TransportTypes';
+import type {TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {createKitsulanApi, type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Code, ConnectError} from '@connectrpc/connect';
@@ -12,6 +13,17 @@ import {Code, ConnectError} from '@connectrpc/connect';
  * Через мост идут все запросы: маршрута нет — Fluxer получает 501, а не случайный запрос в ядро.
  */
 
+/**
+ * Сессия шлюза текущей учётной записи — то, что маршрутам нужно от неё: где живёт канал, кого
+ * сессия знает в лицо и куда сообщить `pts` загруженной истории (один владелец `pts` — ядро, Р65).
+ */
+export interface BridgeGateway {
+	/** Гильдия канала: 0n — личный канал; undefined — сессия такого канала не знает. */
+	guildOf(channelId: bigint): bigint | undefined;
+	translateContext(): TranslateContext;
+	historyLoaded(guildId: bigint, channelId: bigint, pts: bigint): void;
+}
+
 export interface BridgeRequest {
 	readonly method: HttpMethod;
 	readonly path: string;
@@ -19,6 +31,8 @@ export interface BridgeRequest {
 	readonly query: URLSearchParams;
 	readonly body: unknown;
 	readonly api: KitsulanApi;
+	/** null — шлюза ещё нет или запрос к другому инстансу. */
+	readonly gateway: BridgeGateway | null;
 	readonly signal?: AbortSignal;
 }
 
@@ -58,6 +72,7 @@ export async function bridgeRequest<T>(
 	options: RestRequestOptions,
 	baseUrl: string | null,
 	token: string | null,
+	gateway: BridgeGateway | null,
 ): Promise<RestResponse<T>> {
 	const target = splitTarget(rawPath, baseUrl);
 	for (const [key, value] of Object.entries(options.query ?? {})) {
@@ -82,6 +97,8 @@ export async function bridgeRequest<T>(
 			query: target.query,
 			body: options.body,
 			api: createKitsulanApi(target.base, () => (options.auth === 'none' ? null : token)),
+			// Шлюз — у инстанса текущей учётной записи; полный адрес чужого инстанса его не получает.
+			gateway: baseUrl !== null && target.base === baseUrl.replace(/\/+$/, '') ? gateway : null,
 			signal: options.signal,
 		});
 		return {ok: true, status: body === undefined ? 204 : 200, headers: {}, body: body as T};

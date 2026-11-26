@@ -15,6 +15,7 @@ export class SessionMirror {
 	private selfId = 0n;
 	private readonly users = new Map<bigint, User>();
 	private readonly channels = new Map<bigint, Channel>();
+	private readonly directChannels = new Set<bigint>();
 	private readonly notifications = new Map<bigint, Map<bigint, NotificationSettings>>();
 	private readonly requests = new Map<bigint, MemberRequest>();
 	private readonly counts = new Map<bigint, GuildCounts>();
@@ -33,6 +34,17 @@ export class SessionMirror {
 		};
 	}
 
+	/** Гильдия канала: 0n — личный канал; undefined — сессия такого канала не знает. */
+	guildOf(channelId: bigint): bigint | undefined {
+		if (this.directChannels.has(channelId)) return 0n;
+		return this.channels.get(channelId)?.guildId;
+	}
+
+	/** Люди из ответа команды (история, догонка): события о них потом придут без карточки. */
+	observeUsers(users: ReadonlyArray<User>): void {
+		for (const user of users) this.rememberUser(user);
+	}
+
 	/** Запрос участников: свой nonce для ядра, nonce Fluxer — для ответа. */
 	openMemberRequest(nonce: string | undefined): bigint {
 		const own = this.nextNonce;
@@ -45,6 +57,7 @@ export class SessionMirror {
 		this.selfId = 0n;
 		this.users.clear();
 		this.channels.clear();
+		this.directChannels.clear();
 		this.notifications.clear();
 		this.requests.clear();
 		this.counts.clear();
@@ -62,6 +75,7 @@ export class SessionMirror {
 			for (const channel of snapshot.channels) this.channels.set(channel.channelId, channel);
 			this.rememberCounts(snapshot.guild?.guildId, snapshot.memberCount, snapshot.onlineCount);
 		}
+		for (const channel of ready.directChannels) this.directChannels.add(channel.channelId);
 		for (const row of ready.notificationSettings) this.rememberNotification(row);
 	}
 
@@ -105,6 +119,7 @@ export class SessionMirror {
 				for (const user of kind.value.users) this.rememberUser(user);
 				return;
 			case 'directChannelCreated':
+				if (kind.value.channel !== undefined) this.directChannels.add(kind.value.channel.channelId);
 				if (kind.value.peer !== undefined) this.rememberUser(kind.value.peer);
 				return;
 			case 'notificationSettingsUpdated':

@@ -27907,6 +27907,11 @@ msgstr "Send voice message"
 msgid "Send:"
 msgstr "Send:"
 
+#. Description in the modal shown when files are dropped or pasted while file uploads are not available yet.
+#: src/kitsulan/CapabilityMessages.ts
+msgid "Sending files isn't available yet."
+msgstr "Sending files isn't available yet."
+
 #. Short label under a destination row in the forward modal, shown when the community has messaging disabled.
 #: src/features/app/components/dialogs/shared/UseForwardDestinations.ts
 msgid "Sending messages is disabled in this community"

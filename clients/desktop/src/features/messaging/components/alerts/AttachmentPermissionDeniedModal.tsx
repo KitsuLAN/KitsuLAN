@@ -5,6 +5,8 @@ import type {Channel} from '@app/features/channel/models/Channel';
 import {CANNOT_SEND_MESSAGES_IN_CHANNEL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {ATTACHMENTS_NOT_YET_DESCRIPTOR} from '@app/kitsulan/CapabilityMessages';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -37,6 +39,9 @@ export const AttachmentPermissionDeniedModal = observer(
 		let description: React.ReactNode;
 		if (!canSendMessages) {
 			description = i18n._(CANNOT_SEND_MESSAGES_IN_CHANNEL_DESCRIPTOR);
+		} else if (!KitsulanCapabilities.attachments) {
+			// KitsuLAN: дело не в правах — файлов в сообщениях пока нет (Ш6, Р67).
+			description = i18n._(ATTACHMENTS_NOT_YET_DESCRIPTOR);
 		} else if (hasOnlyImages) {
 			description = (
 				<Trans>
