@@ -9,13 +9,17 @@ Public License версии 3 или более поздней (`LICENSE`); из
 
 ## Что взято без изменений и что вырезано при переносе
 
-- `fluxer_app` → `clients/desktop`, без `rust/` (WASM `libfluxcore` и `libfluxwebp`) и без
-  сгенерированных файлов.
+- `fluxer_app` → `clients/desktop`, без сгенерированных файлов. WASM-крейты `rust/libfluxcore` и
+  `rust/libfluxwebp` в коммите импорта не было — они перенесены следом, без изменений.
 - Из 44 языков оставлены `en-US` (исходный) и `ru`.
 - `packages/{constants,date_utils,desktop_ipc,geo_utils,instance_bootstrap,limits,number_utils,
   record_utils,schema,snowflake,voice_engine_v2,fonts}` → `clients/packages/*`; из шрифтов убраны
   японский, китайский и корейский наборы.
-- `tsconfigs` → `clients/tsconfigs`.
+- `packages/markdown_parser` (Markdown-парсер на Rust, собирается в WASM) — следом за импортом.
+- `tsconfigs` → `clients/tsconfigs`; часть `pnpm-workspace.yaml` (каталог версий,
+  переопределения) и патчи зависимостей клиента из `patches/` → `clients/`.
+- Сборка WASM — `tools/ci/src/app_wasm.rs` и часть `tools/ci/src/common.rs` →
+  `clients/tools/wasm_build`, без изменений; профили Cargo — из `Cargo.toml` Fluxer.
 
 Все правки KitsuLAN — в истории git после коммита импорта.
 

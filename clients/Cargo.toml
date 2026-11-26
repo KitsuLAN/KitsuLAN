@@ -1,0 +1,24 @@
+# Рабочее пространство Rust клиента: WASM-крейты из Fluxer и утилита их сборки; позже —
+# оболочка Tauri (Ш5.5). Профили — как в Cargo.toml Fluxer (clients/NOTICE.md).
+[workspace]
+resolver = "3"
+members = [
+	"tools/wasm_build",
+	"packages/markdown_parser/rust",
+	"desktop/rust/libfluxcore",
+	"desktop/rust/libfluxwebp",
+]
+exclude = ["packages/markdown_parser/rust/fuzz"]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+[profile.wasm-release]
+inherits = "release"
+codegen-units = 1
+lto = true
+opt-level = "z"
+panic = "abort"
+strip = true

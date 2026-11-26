@@ -1,0 +1,14 @@
+{
+	"name": "kitsulan-clients",
+	"private": true,
+	"license": "AGPL-3.0-or-later",
+	"scripts": {
+		"build": "pnpm --filter kitsulan_desktop build",
+		"dev": "pnpm --filter kitsulan_desktop dev",
+		"typecheck": "pnpm --filter kitsulan_desktop typecheck"
+	},
+	"devDependencies": {
+		"typescript": "catalog:"
+	},
+	"packageManager": "pnpm@11.27.0"
+}

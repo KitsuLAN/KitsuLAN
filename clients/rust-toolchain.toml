@@ -1,0 +1,6 @@
+# Rust для WASM-крейтов клиента (Markdown-парсер) и позже — оболочки Tauri (Ш5.5).
+# Версия — как у Fluxer (clients/NOTICE.md).
+[toolchain]
+channel = "1.98.1"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]
