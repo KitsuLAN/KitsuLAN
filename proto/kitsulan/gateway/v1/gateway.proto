@@ -1,0 +1,415 @@
+syntax = "proto3";
+
+// Шлюз сессии (Ш4, docs/contracts/transport.md).
+//
+// Одно соединение WebSocket на сессию. Каждое бинарное сообщение WebSocket —
+// ровно один кадр: от клиента `ClientFrame`, от сервера `ServerFrame`.
+// Текстовые сообщения WebSocket не используются.
+//
+// Порядок:
+//   1. Сервер: Hello.
+//   2. Клиент: Identify (новая сессия) или Resume (продолжить прерванную).
+//   3. Сервер: Ready или Resumed, дальше — события по всем гильдиям.
+//   4. Клиент шлёт Heartbeat каждые `Hello.heartbeat_interval_ms`,
+//      сервер отвечает HeartbeatAck.
+//
+// Команды (отправить сообщение, создать канал) идут по HTTP, а не через шлюз.
+// Через шлюз — только то, что живёт вместе с соединением: присутствие,
+// «печатает…», запрос участников.
+package kitsulan.gateway.v1;
+
+import "kitsulan/common/v1/common.proto";
+import "kitsulan/direct/v1/direct.proto";
+import "kitsulan/guild/v1/guild.proto";
+import "kitsulan/identity/v1/identity.proto";
+import "kitsulan/message/v1/message.proto";
+import "kitsulan/relationship/v1/relationship.proto";
+import "kitsulan/settings/v1/settings.proto";
+
+// Кадр от клиента.
+message ClientFrame {
+  oneof kind {
+    Identify identify = 1;
+    Resume resume = 2;
+    Heartbeat heartbeat = 3;
+    UpdatePresence update_presence = 4;
+    StartTyping start_typing = 5;
+    RequestMembers request_members = 6;
+    WatchPresence watch_presence = 7;
+  }
+}
+
+// Кадр от сервера.
+message ServerFrame {
+  // Номер долговечного события в сессии: растёт на 1 с каждым таким `event`,
+  // начиная с 1. Долговечные события сервер держит в буфере повтора и
+  // досылает после Resume; клиент подтверждает их номером в Heartbeat.
+  //
+  // 0 — у остальных кадров и у мимолётных событий: присутствия, «печатает…»,
+  // счётчиков гильдии (Р21). Они не повторяются после разрыва и номер не
+  // двигают.
+  uint64 seq = 1;
+  oneof kind {
+    Hello hello = 2;
+    HeartbeatAck heartbeat_ack = 3;
+    Ready ready = 4;
+    Resumed resumed = 5;
+    InvalidSession invalid_session = 6;
+    Reconnect reconnect = 7;
+    Event event = 8;
+    RateLimited rate_limited = 9;
+  }
+}
+
+// Код закрытия WebSocket, который шлёт сервер.
+enum CloseCode {
+  CLOSE_CODE_UNSPECIFIED = 0;
+  CLOSE_CODE_UNKNOWN_ERROR = 4000;
+  // Кадр не разобрался.
+  CLOSE_CODE_DECODE_ERROR = 4001;
+  // Кадр до Identify или Resume.
+  CLOSE_CODE_NOT_AUTHENTICATED = 4002;
+  // Токен не принят. Переподключаться с ним бессмысленно.
+  CLOSE_CODE_AUTHENTICATION_FAILED = 4003;
+  CLOSE_CODE_ALREADY_AUTHENTICATED = 4004;
+  // Resume с номером, которого у сессии не было.
+  CLOSE_CODE_INVALID_SEQ = 4005;
+  // Перед закрытием сервер шлёт кадр `RateLimited`.
+  CLOSE_CODE_RATE_LIMITED = 4006;
+  // Не было Heartbeat дольше двух интервалов.
+  CLOSE_CODE_SESSION_TIMED_OUT = 4007;
+  CLOSE_CODE_UNSUPPORTED_PROTOCOL = 4008;
+  // Устройство отозвано или пользователь вышел.
+  CLOSE_CODE_SESSION_REVOKED = 4009;
+}
+
+// Состояние присутствия.
+enum PresenceStatus {
+  PRESENCE_STATUS_UNSPECIFIED = 0;
+  PRESENCE_STATUS_ONLINE = 1;
+  PRESENCE_STATUS_IDLE = 2;
+  PRESENCE_STATUS_DO_NOT_DISTURB = 3;
+  // Не в сети или «невидимка»: другим это неразличимо.
+  PRESENCE_STATUS_OFFLINE = 4;
+}
+
+// Присутствие пользователя: одно на пользователя, не на гильдию (Р21).
+message Presence {
+  fixed64 user_id = 1;
+  PresenceStatus status = 2;
+}
+
+// --- Кадры клиента ---
+
+message Identify {
+  // `Session.token`.
+  string token = 1;
+  kitsulan.common.v1.ClientInfo client = 2;
+  // Выбранная версия протокола из диапазона `Hello`.
+  uint32 protocol_version = 3;
+  // С каким статусом появиться.
+  PresenceStatus status = 4;
+}
+
+message Resume {
+  string token = 1;
+  // `Ready.session_id`.
+  bytes session_id = 2;
+  // Последний полученный ненулевой `ServerFrame.seq`.
+  uint64 last_seq = 3;
+}
+
+message Heartbeat {
+  // Последний полученный ненулевой `ServerFrame.seq`: сервер освобождает
+  // буфер повтора до этого номера.
+  uint64 last_seq = 1;
+}
+
+message UpdatePresence {
+  PresenceStatus status = 1;
+}
+
+// «Печатает…». Клиент повторяет, пока пользователь пишет, но не чаще
+// `TypingStarted.ttl_ms` / 2. Лишние кадры сервер отбрасывает.
+message StartTyping {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+}
+
+// Участники гильдии со статусами — для списка участников и упоминаний.
+// Ответ — события `MembersChunk` с тем же `nonce`.
+message RequestMembers {
+  fixed64 guild_id = 1;
+  // Поиск по началу handle или имени; пусто — все.
+  string query = 2;
+  // 0 — по умолчанию ядра.
+  uint32 limit = 3;
+  fixed64 nonce = 4;
+}
+
+// За чьим присутствием следить в гильдии больше
+// `InstanceLimits.presence_full_guild_limit`: обычно это видимые строки
+// списка участников. Каждый кадр заменяет предыдущий набор этой гильдии;
+// пустой — перестать следить.
+message WatchPresence {
+  fixed64 guild_id = 1;
+  repeated fixed64 user_ids = 2;
+}
+
+// --- Кадры сервера ---
+
+message Hello {
+  // Версии протокола, которые понимает сервер.
+  uint32 min_protocol_version = 1;
+  uint32 max_protocol_version = 2;
+  uint32 heartbeat_interval_ms = 3;
+  kitsulan.common.v1.InstanceInfo instance = 4;
+  // Время сервера для сверки часов устройства (офлайн-действия).
+  int64 server_time_ms = 5;
+}
+
+message HeartbeatAck {}
+
+// Гильдия на момент снимка: структура, без участников и присутствия (Р21).
+// Участников клиент берёт `RequestMembers` для открытой гильдии.
+message GuildSnapshot {
+  kitsulan.guild.v1.Guild guild = 1;
+  repeated kitsulan.guild.v1.Channel channels = 2;
+  repeated kitsulan.guild.v1.Role roles = 3;
+  // Свои роли и ник пользователя.
+  kitsulan.guild.v1.Member self_member = 4;
+  uint32 member_count = 5;
+  uint32 online_count = 6;
+  // Состояние потоков каналов: по `pts` клиент решает, какие каналы
+  // догонять (лениво — при открытии канала).
+  repeated kitsulan.message.v1.ChannelState channel_states = 7;
+}
+
+message Ready {
+  // Непрозрачный id сессии для Resume.
+  bytes session_id = 1;
+  kitsulan.identity.v1.User user = 2;
+  repeated GuildSnapshot guilds = 3;
+  repeated kitsulan.message.v1.ReadState read_states = 4;
+  repeated kitsulan.settings.v1.NotificationSettings notification_settings = 5;
+  // Личные каналы и состояние их потоков (`guild_id` = 0).
+  repeated kitsulan.direct.v1.DirectChannel direct_channels = 6;
+  repeated kitsulan.message.v1.ChannelState direct_channel_states = 7;
+  repeated kitsulan.relationship.v1.Block blocks = 8;
+  // Собеседники личных каналов и заблокированные: объект не позже своего id.
+  repeated kitsulan.identity.v1.User users = 9;
+}
+
+// Resume принят; дальше идут пропущенные долговечные события начиная с
+// `last_seq + 1`.
+message Resumed {}
+
+// Сессию продолжить нельзя.
+message InvalidSession {
+  // true — повторить Resume через короткую паузу; false — Identify заново.
+  // Кеш клиента при этом не пропадает: каналы догоняются по `pts`.
+  bool resumable = 1;
+}
+
+// Сервер просит переподключиться (перезапуск, перенос). Resume удастся, если
+// сервер сохранил буфер сессии; иначе придёт `InvalidSession`.
+message Reconnect {
+  // Подождать перед переподключением (плюс случайную добавку клиента),
+  // чтобы клиенты не пришли все разом.
+  uint32 delay_ms = 1;
+}
+
+// Клиент шлёт слишком часто. Перед закрытием `CLOSE_CODE_RATE_LIMITED`
+// сервер всегда шлёт этот кадр.
+message RateLimited {
+  uint32 retry_after_ms = 1;
+}
+
+// Событие. Получают все сессии, которым оно видно по правам.
+message Event {
+  oneof kind {
+    GuildCreated guild_created = 1;
+    GuildUpdated guild_updated = 2;
+    GuildDeleted guild_deleted = 3;
+    ChannelCreated channel_created = 4;
+    ChannelUpdated channel_updated = 5;
+    ChannelDeleted channel_deleted = 6;
+    RoleCreated role_created = 7;
+    RoleUpdated role_updated = 8;
+    RoleDeleted role_deleted = 9;
+    MemberAdded member_added = 10;
+    MemberUpdated member_updated = 11;
+    MemberRemoved member_removed = 12;
+    MessageCreated message_created = 13;
+    MessageUpdated message_updated = 14;
+    MessagesDeleted messages_deleted = 15;
+    ReadStateUpdated read_state_updated = 16;
+    UserUpdated user_updated = 17;
+    NotificationSettingsUpdated notification_settings_updated = 18;
+    DirectChannelCreated direct_channel_created = 19;
+    DirectChannelUpdated direct_channel_updated = 20;
+    BlockUpdated block_updated = 21;
+    // Мимолётные (`ServerFrame.seq` = 0).
+    MembersChunk members_chunk = 22;
+    PresenceUpdated presence_updated = 23;
+    TypingStarted typing_started = 24;
+    GuildCountsUpdated guild_counts_updated = 25;
+  }
+}
+
+// Пользователь вступил в гильдию или она снова доступна.
+message GuildCreated {
+  GuildSnapshot snapshot = 1;
+}
+
+message GuildUpdated {
+  kitsulan.guild.v1.Guild guild = 1;
+}
+
+message GuildDeleted {
+  fixed64 guild_id = 1;
+  // true — гильдия временно недоступна (сбой), а не удалена и не покинута.
+  bool unavailable = 2;
+}
+
+message ChannelCreated {
+  kitsulan.guild.v1.Channel channel = 1;
+  kitsulan.message.v1.ChannelState state = 2;
+}
+
+message ChannelUpdated {
+  kitsulan.guild.v1.Channel channel = 1;
+}
+
+message ChannelDeleted {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+}
+
+message RoleCreated {
+  kitsulan.guild.v1.Role role = 1;
+}
+
+message RoleUpdated {
+  kitsulan.guild.v1.Role role = 1;
+}
+
+message RoleDeleted {
+  fixed64 guild_id = 1;
+  fixed64 role_id = 2;
+}
+
+message MemberAdded {
+  kitsulan.guild.v1.Member member = 1;
+  kitsulan.identity.v1.User user = 2;
+}
+
+message MemberUpdated {
+  kitsulan.guild.v1.Member member = 1;
+}
+
+message MemberRemoved {
+  fixed64 guild_id = 1;
+  fixed64 user_id = 2;
+}
+
+// Изменения канала несут `pts`. Клиент применяет событие, если
+// `pts == свой + 1`; меньше или равно — уже применено; больше — пропуск:
+// придержать события канала, догнать `GetChannelChanges`, применить
+// придержанное.
+
+message MessageCreated {
+  kitsulan.message.v1.Message message = 1;
+  uint64 pts = 2;
+  // Автор, упомянутые, автор сообщения, на которое ответили (Р20).
+  repeated kitsulan.identity.v1.User users = 3;
+  repeated kitsulan.guild.v1.Member members = 4;
+}
+
+// Сообщение изменено: правка текста, появилось превью вложения и т. п.
+// Клиент сливает его в уже существующий объект.
+message MessageUpdated {
+  kitsulan.message.v1.Message message = 1;
+  uint64 pts = 2;
+  repeated kitsulan.identity.v1.User users = 3;
+  repeated kitsulan.guild.v1.Member members = 4;
+}
+
+message MessagesDeleted {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  repeated fixed64 message_ids = 3;
+  uint64 pts = 4;
+}
+
+// Прочитанное изменилось: на другом устройстве того же пользователя или
+// пришло упоминание (растёт `mention_count`).
+message ReadStateUpdated {
+  kitsulan.message.v1.ReadState read_state = 1;
+}
+
+message UserUpdated {
+  kitsulan.identity.v1.User user = 1;
+}
+
+// Настройка уведомлений изменилась на другом устройстве.
+message NotificationSettingsUpdated {
+  kitsulan.settings.v1.NotificationSettings settings = 1;
+}
+
+// Личный канал появился: пользователь открыл его на другом устройстве или
+// собеседник прислал первое сообщение (приходит раньше этого сообщения).
+message DirectChannelCreated {
+  kitsulan.direct.v1.DirectChannel channel = 1;
+  kitsulan.message.v1.ChannelState state = 2;
+  kitsulan.identity.v1.User peer = 3;
+}
+
+// Изменилось `can_send`: общих гильдий не осталось или появились снова,
+// блокировка поставлена или снята.
+message DirectChannelUpdated {
+  kitsulan.direct.v1.DirectChannel channel = 1;
+}
+
+// Блокировка изменилась на другом устройстве того же пользователя.
+// Заблокированному это событие не приходит.
+message BlockUpdated {
+  fixed64 user_id = 1;
+  bool blocked = 2;
+}
+
+// Мимолётное: ответ на `RequestMembers` этого соединения. После разрыва
+// клиент запрашивает снова.
+message MembersChunk {
+  fixed64 guild_id = 1;
+  repeated kitsulan.guild.v1.Member members = 2;
+  repeated kitsulan.identity.v1.User users = 3;
+  repeated Presence presences = 4;
+  // `RequestMembers.nonce`.
+  fixed64 nonce = 5;
+  // Последний кусок ответа.
+  bool done = 6;
+}
+
+// Мимолётное. Сессия получает его один раз на пользователя, сколько бы общих
+// гильдий у них ни было. В гильдиях больше `presence_full_guild_limit` —
+// только для тех, за кем следит `WatchPresence`.
+message PresenceUpdated {
+  Presence presence = 1;
+}
+
+// Мимолётное. Гаснет само через `ttl_ms` или раньше — с `MessageCreated`
+// того же автора в том же канале.
+message TypingStarted {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 user_id = 3;
+  uint32 ttl_ms = 4;
+}
+
+// Мимолётное, не чаще раза в несколько секунд на гильдию.
+message GuildCountsUpdated {
+  fixed64 guild_id = 1;
+  uint32 member_count = 2;
+  uint32 online_count = 3;
+}

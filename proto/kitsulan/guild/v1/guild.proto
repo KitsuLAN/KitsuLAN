@@ -1,0 +1,369 @@
+syntax = "proto3";
+
+// Гильдии, каналы, роли, участники и инвайты (Ш3).
+//
+// Каждый запрос, который касается гильдии, несёт `guild_id`, даже если id
+// канала или роли уже однозначен: ядро сразу направляет запрос в процесс
+// гильдии, без поиска по базе.
+package kitsulan.guild.v1;
+
+// Права: номера битов в масках `Role.permissions`,
+// `PermissionOverwrite.allow` и `PermissionOverwrite.deny`.
+enum Permission {
+  PERMISSION_UNSPECIFIED = 0;
+  // Все права, минуя остальные биты и переопределения каналов.
+  PERMISSION_ADMINISTRATOR = 1;
+  PERMISSION_VIEW_CHANNEL = 2;
+  PERMISSION_MANAGE_GUILD = 3;
+  PERMISSION_MANAGE_CHANNELS = 4;
+  PERMISSION_MANAGE_ROLES = 5;
+  PERMISSION_CREATE_INVITE = 6;
+  PERMISSION_KICK_MEMBERS = 7;
+  PERMISSION_BAN_MEMBERS = 8;
+  PERMISSION_SEND_MESSAGES = 9;
+  PERMISSION_MANAGE_MESSAGES = 10;
+  PERMISSION_ATTACH_FILES = 11;
+  PERMISSION_READ_HISTORY = 12;
+  PERMISSION_MENTION_EVERYONE = 13;
+  PERMISSION_CHANGE_NICKNAME = 14;
+  PERMISSION_MANAGE_NICKNAMES = 15;
+  // Голос.
+  PERMISSION_CONNECT = 16;
+  PERMISSION_SPEAK = 17;
+  PERMISSION_MUTE_MEMBERS = 18;
+  PERMISSION_MOVE_MEMBERS = 19;
+}
+
+message Guild {
+  fixed64 guild_id = 1;
+  string name = 2;
+  string description = 3;
+  bytes icon_blake3 = 4;
+  fixed64 owner_id = 5;
+}
+
+enum ChannelKind {
+  CHANNEL_KIND_UNSPECIFIED = 0;
+  CHANNEL_KIND_TEXT = 1;
+  CHANNEL_KIND_VOICE = 2;
+  // Папка для других каналов; сообщений в ней нет.
+  CHANNEL_KIND_CATEGORY = 3;
+}
+
+// На кого действует переопределение прав канала.
+enum OverwriteTarget {
+  OVERWRITE_TARGET_UNSPECIFIED = 0;
+  OVERWRITE_TARGET_ROLE = 1;
+  OVERWRITE_TARGET_MEMBER = 2;
+}
+
+// Переопределение прав в канале для роли или участника.
+message PermissionOverwrite {
+  OverwriteTarget target = 1;
+  // id роли или пользователя.
+  fixed64 target_id = 2;
+  // Маски Permission.
+  fixed64 allow = 3;
+  fixed64 deny = 4;
+}
+
+message Channel {
+  fixed64 channel_id = 1;
+  fixed64 guild_id = 2;
+  // Категория; 0 — канал в корне.
+  fixed64 parent_id = 3;
+  ChannelKind kind = 4;
+  string name = 5;
+  string topic = 6;
+  // Порядок внутри родителя, по возрастанию.
+  uint32 position = 7;
+  repeated PermissionOverwrite overwrites = 8;
+  // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
+  // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
+  // только метаданные канала.
+}
+
+// Роль. У каждой гильдии есть роль @everyone с `role_id == guild_id`:
+// её права получает каждый участник.
+message Role {
+  fixed64 role_id = 1;
+  fixed64 guild_id = 2;
+  string name = 3;
+  // 0xRRGGBB; 0 — без цвета.
+  fixed32 color = 4;
+  // Порядок по возрастанию; выше — сильнее.
+  uint32 position = 5;
+  // Маска Permission.
+  fixed64 permissions = 6;
+  // Показывать участников роли отдельной группой.
+  bool hoist = 7;
+  bool mentionable = 8;
+}
+
+message Member {
+  fixed64 guild_id = 1;
+  fixed64 user_id = 2;
+  // Имя в этой гильдии; пусто — общее имя пользователя.
+  string nickname = 3;
+  // Роли кроме @everyone.
+  repeated fixed64 role_ids = 4;
+  int64 joined_at_ms = 5;
+}
+
+message Invite {
+  string code = 1;
+  fixed64 guild_id = 2;
+  // Канал, который клиент откроет после входа; 0 — по выбору гильдии.
+  fixed64 channel_id = 3;
+  fixed64 inviter_id = 4;
+  // 0 — бессрочно.
+  int64 expires_at_ms = 5;
+  // 0 — без предела.
+  uint32 max_uses = 6;
+  uint32 uses = 7;
+}
+
+// То, что видно по инвайту до вступления.
+message GuildPreview {
+  Guild guild = 1;
+  uint32 member_count = 2;
+  uint32 online_count = 3;
+}
+
+// Изменения гильдии. Результат каждого изменения все участники получают
+// событием шлюза; ответ команды нужен только тому, кто её отправил.
+//
+// `Create*` принимают заголовок `Idempotency-Key` (docs/contracts/transport.md).
+service GuildService {
+  rpc CreateGuild(CreateGuildRequest) returns (CreateGuildResponse);
+  rpc UpdateGuild(UpdateGuildRequest) returns (UpdateGuildResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteGuild(DeleteGuildRequest) returns (DeleteGuildResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc CreateChannel(CreateChannelRequest) returns (CreateChannelResponse);
+  rpc UpdateChannel(UpdateChannelRequest) returns (UpdateChannelResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Поставить или заменить переопределение для одной цели.
+  rpc SetPermissionOverwrite(SetPermissionOverwriteRequest) returns (SetPermissionOverwriteResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeletePermissionOverwrite(DeletePermissionOverwriteRequest) returns (DeletePermissionOverwriteResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse);
+  rpc UpdateRole(UpdateRoleRequest) returns (UpdateRoleResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc UpdateMember(UpdateMemberRequest) returns (UpdateMemberResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc KickMember(KickMemberRequest) returns (KickMemberResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
+  // Без членства: посмотреть гильдию по коду до вступления.
+  rpc GetInvite(GetInviteRequest) returns (GetInviteResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Снимок гильдии приходит событием `GuildCreated`. Естественно
+  // идемпотентно: уже участник — успех с тем же `guild_id`.
+  rpc JoinByInvite(JoinByInviteRequest) returns (JoinByInviteResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Офлайн-действие (Р23). Естественно идемпотентно: уже не участник — успех.
+  rpc LeaveGuild(LeaveGuildRequest) returns (LeaveGuildResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message CreateGuildRequest {
+  string name = 1;
+  bytes icon_blake3 = 2;
+}
+
+message CreateGuildResponse {
+  Guild guild = 1;
+}
+
+// Незаданное поле не меняется.
+message UpdateGuildRequest {
+  fixed64 guild_id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  optional bytes icon_blake3 = 4;
+}
+
+message UpdateGuildResponse {
+  Guild guild = 1;
+}
+
+message DeleteGuildRequest {
+  fixed64 guild_id = 1;
+}
+
+message DeleteGuildResponse {}
+
+message CreateChannelRequest {
+  fixed64 guild_id = 1;
+  ChannelKind kind = 2;
+  string name = 3;
+  fixed64 parent_id = 4;
+  // Не задано — в конец родителя.
+  optional uint32 position = 5;
+}
+
+message CreateChannelResponse {
+  Channel channel = 1;
+}
+
+// Незаданное поле не меняется.
+message UpdateChannelRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  optional string name = 3;
+  optional string topic = 4;
+  optional fixed64 parent_id = 5;
+  optional uint32 position = 6;
+}
+
+message UpdateChannelResponse {
+  Channel channel = 1;
+}
+
+message DeleteChannelRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+}
+
+message DeleteChannelResponse {}
+
+message SetPermissionOverwriteRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  PermissionOverwrite overwrite = 3;
+}
+
+message SetPermissionOverwriteResponse {
+  Channel channel = 1;
+}
+
+message DeletePermissionOverwriteRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  OverwriteTarget target = 3;
+  fixed64 target_id = 4;
+}
+
+message DeletePermissionOverwriteResponse {
+  Channel channel = 1;
+}
+
+message CreateRoleRequest {
+  fixed64 guild_id = 1;
+  string name = 2;
+  fixed64 permissions = 3;
+  fixed32 color = 4;
+}
+
+message CreateRoleResponse {
+  Role role = 1;
+}
+
+// Незаданное поле не меняется.
+message UpdateRoleRequest {
+  fixed64 guild_id = 1;
+  fixed64 role_id = 2;
+  optional string name = 3;
+  optional fixed64 permissions = 4;
+  optional fixed32 color = 5;
+  optional uint32 position = 6;
+  optional bool hoist = 7;
+  optional bool mentionable = 8;
+}
+
+message UpdateRoleResponse {
+  Role role = 1;
+}
+
+message DeleteRoleRequest {
+  fixed64 guild_id = 1;
+  fixed64 role_id = 2;
+}
+
+message DeleteRoleResponse {}
+
+// Незаданное поле не меняется; `role_ids` заменяются целиком, если
+// `replace_roles` выставлен.
+message UpdateMemberRequest {
+  fixed64 guild_id = 1;
+  fixed64 user_id = 2;
+  optional string nickname = 3;
+  bool replace_roles = 4;
+  repeated fixed64 role_ids = 5;
+}
+
+message UpdateMemberResponse {
+  Member member = 1;
+}
+
+message KickMemberRequest {
+  fixed64 guild_id = 1;
+  fixed64 user_id = 2;
+}
+
+message KickMemberResponse {}
+
+message CreateInviteRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  // 0 — бессрочно.
+  uint32 expires_in_s = 3;
+  // 0 — без предела.
+  uint32 max_uses = 4;
+}
+
+message CreateInviteResponse {
+  Invite invite = 1;
+}
+
+message GetInviteRequest {
+  string code = 1;
+}
+
+message GetInviteResponse {
+  Invite invite = 1;
+  GuildPreview preview = 2;
+}
+
+message JoinByInviteRequest {
+  string code = 1;
+}
+
+message JoinByInviteResponse {
+  fixed64 guild_id = 1;
+}
+
+message LeaveGuildRequest {
+  fixed64 guild_id = 1;
+  // Когда пользователь вышел (время устройства, сверенное с сервером).
+  // Вступил в гильдию позже этого — выход не применяется.
+  int64 issued_at_ms = 2;
+}
+
+message LeaveGuildResponse {
+  // false — пользователь вступил снова позже выхода и остаётся участником.
+  bool applied = 1;
+}

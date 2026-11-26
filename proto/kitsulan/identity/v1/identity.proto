@@ -1,0 +1,234 @@
+syntax = "proto3";
+
+// Личность, вход и восстановление (docs/REWORK_PLAN.md, § 3).
+//
+// Пользователь — это Snowflake инстанса. Handle, имя, пароль, почта и
+// привязки — меняемые атрибуты, а не личность. Ни один способ входа не
+// обязателен, кроме хотя бы одного действующего.
+//
+// Ш0 описывает вход по паролю, коды восстановления и устройства. Passkey,
+// вход с другого устройства и привязки получат свои команды в Ш2 и Ш8;
+// их типы уже здесь, чтобы `GetAccountResponse` не менял форму.
+package kitsulan.identity.v1;
+
+import "kitsulan/common/v1/common.proto";
+
+// Флаги пользователя: номера битов в `User.flags`.
+enum UserFlag {
+  USER_FLAG_UNSPECIFIED = 0;
+  // Учётная запись бота.
+  USER_FLAG_BOT = 1;
+  // Администратор инстанса.
+  USER_FLAG_INSTANCE_ADMIN = 2;
+}
+
+// Пользователь глазами других: в гильдиях, упоминаниях, списках.
+message User {
+  fixed64 user_id = 1;
+  // Уникален в пределах инстанса (Р11): вход по паролю и упоминания @handle.
+  string handle = 2;
+  // Отображаемое имя; пустое — показывать handle.
+  string display_name = 3;
+  // Аватар в Ambershard; пусто — аватара нет.
+  bytes avatar_blake3 = 4;
+  // Маска UserFlag.
+  fixed32 flags = 5;
+}
+
+// Сессия устройства.
+message Session {
+  // Непрозрачный токен: заголовок `Authorization: Bearer <token>` для команд
+  // и `Identify.token` для шлюза.
+  string token = 1;
+  fixed64 device_id = 2;
+  // 0 — без срока; сессию гасит выход или отзыв устройства.
+  int64 expires_at_ms = 3;
+}
+
+// Вид способа входа.
+enum CredentialKind {
+  CREDENTIAL_KIND_UNSPECIFIED = 0;
+  CREDENTIAL_KIND_PASSWORD = 1;
+  CREDENTIAL_KIND_PASSKEY = 2;
+  CREDENTIAL_KIND_EMAIL = 3;
+  CREDENTIAL_KIND_PHONE = 4;
+}
+
+// Способ входа, без секретов.
+message Credential {
+  fixed64 credential_id = 1;
+  CredentialKind kind = 2;
+  // Имя passkey или замаскированная почта; для пароля пусто.
+  string label = 3;
+  bool can_login = 4;
+  bool can_recover = 5;
+  int64 last_used_at_ms = 6;
+}
+
+// Внешний провайдер привязки.
+enum LinkedProvider {
+  LINKED_PROVIDER_UNSPECIFIED = 0;
+  // OpenID 2.0, внешний id — SteamID64.
+  LINKED_PROVIDER_STEAM = 1;
+  // Внешний id — UUID профиля Minecraft.
+  LINKED_PROVIDER_MINECRAFT = 2;
+  LINKED_PROVIDER_BATTLE_NET = 3;
+  // Любой OIDC-провайдер, которого подключил администратор.
+  LINKED_PROVIDER_OIDC = 4;
+  // Домен, подтверждённый TXT-записью.
+  LINKED_PROVIDER_DOMAIN = 5;
+  LINKED_PROVIDER_BLUESKY = 6;
+}
+
+// Кому видна привязка: номера битов в `LinkedAccount.visibility`.
+enum LinkedVisibility {
+  LINKED_VISIBILITY_UNSPECIFIED = 0;
+  LINKED_VISIBILITY_EVERYONE = 1;
+  LINKED_VISIBILITY_FRIENDS = 2;
+  LINKED_VISIBILITY_MUTUAL_GUILDS = 3;
+}
+
+// Привязанная внешняя учётная запись.
+message LinkedAccount {
+  fixed64 linked_account_id = 1;
+  LinkedProvider provider = 2;
+  // Id у провайдера в его записи: SteamID64 десятичной строкой, UUID и т. п.
+  // Пара (provider, external_id) уникальна в инстансе.
+  string external_id = 3;
+  // Имя у провайдера на момент подтверждения.
+  string name = 4;
+  int64 verified_at_ms = 5;
+  // Маска LinkedVisibility.
+  fixed32 visibility = 6;
+  bool can_login = 7;
+  // По умолчанию выключено (Р13): пользователь включает сам.
+  bool can_recover = 8;
+}
+
+// Устройство, на котором открыта сессия.
+message Device {
+  fixed64 device_id = 1;
+  // Имя, которое дал пользователь или клиент: "Ноутбук", "Firefox".
+  string name = 2;
+  kitsulan.common.v1.ClientKind kind = 3;
+  int64 last_seen_at_ms = 4;
+  // Устройство, с которого пришёл запрос.
+  bool current = 5;
+}
+
+// Учётная запись глазами её владельца.
+message Account {
+  User user = 1;
+  repeated Credential credentials = 2;
+  repeated LinkedAccount linked_accounts = 3;
+  // Сколько неиспользованных кодов восстановления осталось.
+  uint32 recovery_codes_left = 4;
+}
+
+// Вход, восстановление и устройства. Команды — по HTTP
+// (docs/contracts/transport.md).
+service IdentityService {
+  // Регистрация без почты и телефона. Без сессии. Ключа идемпотентности нет:
+  // хранить ответ с кодами восстановления ради повтора опасно. Повтор после
+  // потерянного ответа даёт ALREADY_EXISTS — тогда войти по паролю и
+  // перевыпустить коды.
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  // Вход по handle и паролю. Без сессии.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Вход по коду восстановления; код гасится. Без сессии.
+  rpc RecoverWithCode(RecoverWithCodeRequest) returns (RecoverWithCodeResponse);
+  // Закрыть текущую сессию. Офлайн-действие (Р23), выполняется всегда:
+  // клиент сразу стирает свои данные, а запрос отправляет при выходе в сеть.
+  // Токен уже отозван или истёк — тоже успех.
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Выдать новый набор кодов; старые гаснут.
+  rpc RegenerateRecoveryCodes(RegenerateRecoveryCodesRequest) returns (RegenerateRecoveryCodesResponse);
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Отозвать устройство; его сессия гаснет сразу, шлюз закрывает соединение.
+  rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message RegisterRequest {
+  string handle = 1;
+  string password = 2;
+  string display_name = 3;
+  string device_name = 4;
+  kitsulan.common.v1.ClientInfo client = 5;
+  // Приглашение на инстанс; нужно, если `GetInstanceInfoResponse.registration`
+  // — REGISTRATION_MODE_INVITE_ONLY.
+  string instance_invite = 6;
+}
+
+message RegisterResponse {
+  User user = 1;
+  Session session = 2;
+  // Показываются один раз; ядро хранит только их хеши.
+  repeated string recovery_codes = 3;
+}
+
+message LoginRequest {
+  string handle = 1;
+  string password = 2;
+  string device_name = 3;
+  kitsulan.common.v1.ClientInfo client = 4;
+}
+
+message LoginResponse {
+  User user = 1;
+  Session session = 2;
+}
+
+message RecoverWithCodeRequest {
+  string handle = 1;
+  string recovery_code = 2;
+  // Если задан — сразу заменяет пароль.
+  optional string new_password = 3;
+  string device_name = 4;
+  kitsulan.common.v1.ClientInfo client = 5;
+}
+
+message RecoverWithCodeResponse {
+  User user = 1;
+  Session session = 2;
+  uint32 recovery_codes_left = 3;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message GetAccountRequest {}
+
+message GetAccountResponse {
+  Account account = 1;
+}
+
+message RegenerateRecoveryCodesRequest {
+  // Повторное подтверждение паролем.
+  string password = 1;
+}
+
+message RegenerateRecoveryCodesResponse {
+  repeated string recovery_codes = 1;
+}
+
+message ListDevicesRequest {}
+
+message ListDevicesResponse {
+  repeated Device devices = 1;
+}
+
+message RevokeDeviceRequest {
+  fixed64 device_id = 1;
+}
+
+message RevokeDeviceResponse {}

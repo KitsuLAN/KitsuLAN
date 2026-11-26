@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+// Личные каналы 1:1 в пределах инстанса (Р25). Между инстансами — веха 2;
+// групповые личные каналы — позже.
+//
+// Сообщения личного канала — тот же `message.v1`: `guild_id` = 0,
+// `channel_id` — id личного канала, синхронизация по `pts` та же.
+//
+// Написать можно тому, с кем есть общая гильдия, если никто из двоих не
+// заблокировал другого. Открытый канал остаётся, даже когда общих гильдий
+// не осталось: историю читать можно, писать — нет.
+package kitsulan.direct.v1;
+
+import "kitsulan/identity/v1/identity.proto";
+import "kitsulan/message/v1/message.proto";
+
+message DirectChannel {
+  fixed64 channel_id = 1;
+  // Собеседник.
+  fixed64 peer_id = 2;
+  // Есть ли общая гильдия и не заблокировал ли собеседника сам пользователь.
+  // Блокировку со стороны собеседника поле не выдаёт: о ней пользователь
+  // узнаёт только по отказу `SendMessage` — «не удалось доставить».
+  bool can_send = 3;
+}
+
+service DirectService {
+  // Открыть личный канал или вернуть уже открытый. Собеседник увидит канал
+  // событием `DirectChannelCreated` перед первым сообщением, а не при
+  // открытии.
+  rpc OpenDirectChannel(OpenDirectChannelRequest) returns (OpenDirectChannelResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message OpenDirectChannelRequest {
+  fixed64 user_id = 1;
+}
+
+message OpenDirectChannelResponse {
+  DirectChannel channel = 1;
+  kitsulan.message.v1.ChannelState state = 2;
+  kitsulan.identity.v1.User peer = 3;
+}

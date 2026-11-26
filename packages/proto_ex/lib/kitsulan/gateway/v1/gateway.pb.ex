@@ -1,0 +1,809 @@
+defmodule Kitsulan.Gateway.V1.CloseCode do
+  @moduledoc """
+  Код закрытия WebSocket, который шлёт сервер.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.gateway.v1.CloseCode",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :CLOSE_CODE_UNSPECIFIED, 0
+  field :CLOSE_CODE_UNKNOWN_ERROR, 4000
+  field :CLOSE_CODE_DECODE_ERROR, 4001
+  field :CLOSE_CODE_NOT_AUTHENTICATED, 4002
+  field :CLOSE_CODE_AUTHENTICATION_FAILED, 4003
+  field :CLOSE_CODE_ALREADY_AUTHENTICATED, 4004
+  field :CLOSE_CODE_INVALID_SEQ, 4005
+  field :CLOSE_CODE_RATE_LIMITED, 4006
+  field :CLOSE_CODE_SESSION_TIMED_OUT, 4007
+  field :CLOSE_CODE_UNSUPPORTED_PROTOCOL, 4008
+  field :CLOSE_CODE_SESSION_REVOKED, 4009
+end
+
+defmodule Kitsulan.Gateway.V1.PresenceStatus do
+  @moduledoc """
+  Состояние присутствия.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.gateway.v1.PresenceStatus",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :PRESENCE_STATUS_UNSPECIFIED, 0
+  field :PRESENCE_STATUS_ONLINE, 1
+  field :PRESENCE_STATUS_IDLE, 2
+  field :PRESENCE_STATUS_DO_NOT_DISTURB, 3
+  field :PRESENCE_STATUS_OFFLINE, 4
+end
+
+defmodule Kitsulan.Gateway.V1.ClientFrame do
+  @moduledoc """
+  Кадр от клиента.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ClientFrame",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :kind, 0
+
+  field :identify, 1, type: Kitsulan.Gateway.V1.Identify, oneof: 0
+  field :resume, 2, type: Kitsulan.Gateway.V1.Resume, oneof: 0
+  field :heartbeat, 3, type: Kitsulan.Gateway.V1.Heartbeat, oneof: 0
+
+  field :update_presence, 4,
+    type: Kitsulan.Gateway.V1.UpdatePresence,
+    json_name: "updatePresence",
+    oneof: 0
+
+  field :start_typing, 5,
+    type: Kitsulan.Gateway.V1.StartTyping,
+    json_name: "startTyping",
+    oneof: 0
+
+  field :request_members, 6,
+    type: Kitsulan.Gateway.V1.RequestMembers,
+    json_name: "requestMembers",
+    oneof: 0
+
+  field :watch_presence, 7,
+    type: Kitsulan.Gateway.V1.WatchPresence,
+    json_name: "watchPresence",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.ServerFrame do
+  @moduledoc """
+  Кадр от сервера.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ServerFrame",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :kind, 0
+
+  field :seq, 1, type: :uint64
+  field :hello, 2, type: Kitsulan.Gateway.V1.Hello, oneof: 0
+
+  field :heartbeat_ack, 3,
+    type: Kitsulan.Gateway.V1.HeartbeatAck,
+    json_name: "heartbeatAck",
+    oneof: 0
+
+  field :ready, 4, type: Kitsulan.Gateway.V1.Ready, oneof: 0
+  field :resumed, 5, type: Kitsulan.Gateway.V1.Resumed, oneof: 0
+
+  field :invalid_session, 6,
+    type: Kitsulan.Gateway.V1.InvalidSession,
+    json_name: "invalidSession",
+    oneof: 0
+
+  field :reconnect, 7, type: Kitsulan.Gateway.V1.Reconnect, oneof: 0
+  field :event, 8, type: Kitsulan.Gateway.V1.Event, oneof: 0
+
+  field :rate_limited, 9,
+    type: Kitsulan.Gateway.V1.RateLimited,
+    json_name: "rateLimited",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.Presence do
+  @moduledoc """
+  Присутствие пользователя: одно на пользователя, не на гильдию (Р21).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Presence",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :status, 2, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
+end
+
+defmodule Kitsulan.Gateway.V1.Identify do
+  @moduledoc """
+  --- Кадры клиента ---
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Identify",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :token, 1, type: :string
+  field :client, 2, type: Kitsulan.Common.V1.ClientInfo
+  field :protocol_version, 3, type: :uint32, json_name: "protocolVersion"
+  field :status, 4, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
+end
+
+defmodule Kitsulan.Gateway.V1.Resume do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Resume",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :token, 1, type: :string
+  field :session_id, 2, type: :bytes, json_name: "sessionId"
+  field :last_seq, 3, type: :uint64, json_name: "lastSeq"
+end
+
+defmodule Kitsulan.Gateway.V1.Heartbeat do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Heartbeat",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :last_seq, 1, type: :uint64, json_name: "lastSeq"
+end
+
+defmodule Kitsulan.Gateway.V1.UpdatePresence do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.UpdatePresence",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :status, 1, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
+end
+
+defmodule Kitsulan.Gateway.V1.StartTyping do
+  @moduledoc """
+  «Печатает…». Клиент повторяет, пока пользователь пишет, но не чаще
+  `TypingStarted.ttl_ms` / 2. Лишние кадры сервер отбрасывает.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.StartTyping",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Gateway.V1.RequestMembers do
+  @moduledoc """
+  Участники гильдии со статусами — для списка участников и упоминаний.
+  Ответ — события `MembersChunk` с тем же `nonce`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.RequestMembers",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :query, 2, type: :string
+  field :limit, 3, type: :uint32
+  field :nonce, 4, type: :fixed64
+end
+
+defmodule Kitsulan.Gateway.V1.WatchPresence do
+  @moduledoc """
+  За чьим присутствием следить в гильдии больше
+  `InstanceLimits.presence_full_guild_limit`: обычно это видимые строки
+  списка участников. Каждый кадр заменяет предыдущий набор этой гильдии;
+  пустой — перестать следить.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.WatchPresence",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :user_ids, 2, repeated: true, type: :fixed64, json_name: "userIds"
+end
+
+defmodule Kitsulan.Gateway.V1.Hello do
+  @moduledoc """
+  --- Кадры сервера ---
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Hello",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :min_protocol_version, 1, type: :uint32, json_name: "minProtocolVersion"
+  field :max_protocol_version, 2, type: :uint32, json_name: "maxProtocolVersion"
+  field :heartbeat_interval_ms, 3, type: :uint32, json_name: "heartbeatIntervalMs"
+  field :instance, 4, type: Kitsulan.Common.V1.InstanceInfo
+  field :server_time_ms, 5, type: :int64, json_name: "serverTimeMs"
+end
+
+defmodule Kitsulan.Gateway.V1.HeartbeatAck do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.HeartbeatAck",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Gateway.V1.GuildSnapshot do
+  @moduledoc """
+  Гильдия на момент снимка: структура, без участников и присутствия (Р21).
+  Участников клиент берёт `RequestMembers` для открытой гильдии.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildSnapshot",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild, 1, type: Kitsulan.Guild.V1.Guild
+  field :channels, 2, repeated: true, type: Kitsulan.Guild.V1.Channel
+  field :roles, 3, repeated: true, type: Kitsulan.Guild.V1.Role
+  field :self_member, 4, type: Kitsulan.Guild.V1.Member, json_name: "selfMember"
+  field :member_count, 5, type: :uint32, json_name: "memberCount"
+  field :online_count, 6, type: :uint32, json_name: "onlineCount"
+
+  field :channel_states, 7,
+    repeated: true,
+    type: Kitsulan.Message.V1.ChannelState,
+    json_name: "channelStates"
+end
+
+defmodule Kitsulan.Gateway.V1.Ready do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Ready",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :session_id, 1, type: :bytes, json_name: "sessionId"
+  field :user, 2, type: Kitsulan.Identity.V1.User
+  field :guilds, 3, repeated: true, type: Kitsulan.Gateway.V1.GuildSnapshot
+
+  field :read_states, 4,
+    repeated: true,
+    type: Kitsulan.Message.V1.ReadState,
+    json_name: "readStates"
+
+  field :notification_settings, 5,
+    repeated: true,
+    type: Kitsulan.Settings.V1.NotificationSettings,
+    json_name: "notificationSettings"
+
+  field :direct_channels, 6,
+    repeated: true,
+    type: Kitsulan.Direct.V1.DirectChannel,
+    json_name: "directChannels"
+
+  field :direct_channel_states, 7,
+    repeated: true,
+    type: Kitsulan.Message.V1.ChannelState,
+    json_name: "directChannelStates"
+
+  field :blocks, 8, repeated: true, type: Kitsulan.Relationship.V1.Block
+  field :users, 9, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Gateway.V1.Resumed do
+  @moduledoc """
+  Resume принят; дальше идут пропущенные долговечные события начиная с
+  `last_seq + 1`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Resumed",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Gateway.V1.InvalidSession do
+  @moduledoc """
+  Сессию продолжить нельзя.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.InvalidSession",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :resumable, 1, type: :bool
+end
+
+defmodule Kitsulan.Gateway.V1.Reconnect do
+  @moduledoc """
+  Сервер просит переподключиться (перезапуск, перенос). Resume удастся, если
+  сервер сохранил буфер сессии; иначе придёт `InvalidSession`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Reconnect",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :delay_ms, 1, type: :uint32, json_name: "delayMs"
+end
+
+defmodule Kitsulan.Gateway.V1.RateLimited do
+  @moduledoc """
+  Клиент шлёт слишком часто. Перед закрытием `CLOSE_CODE_RATE_LIMITED`
+  сервер всегда шлёт этот кадр.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.RateLimited",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :retry_after_ms, 1, type: :uint32, json_name: "retryAfterMs"
+end
+
+defmodule Kitsulan.Gateway.V1.Event do
+  @moduledoc """
+  Событие. Получают все сессии, которым оно видно по правам.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Event",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :kind, 0
+
+  field :guild_created, 1,
+    type: Kitsulan.Gateway.V1.GuildCreated,
+    json_name: "guildCreated",
+    oneof: 0
+
+  field :guild_updated, 2,
+    type: Kitsulan.Gateway.V1.GuildUpdated,
+    json_name: "guildUpdated",
+    oneof: 0
+
+  field :guild_deleted, 3,
+    type: Kitsulan.Gateway.V1.GuildDeleted,
+    json_name: "guildDeleted",
+    oneof: 0
+
+  field :channel_created, 4,
+    type: Kitsulan.Gateway.V1.ChannelCreated,
+    json_name: "channelCreated",
+    oneof: 0
+
+  field :channel_updated, 5,
+    type: Kitsulan.Gateway.V1.ChannelUpdated,
+    json_name: "channelUpdated",
+    oneof: 0
+
+  field :channel_deleted, 6,
+    type: Kitsulan.Gateway.V1.ChannelDeleted,
+    json_name: "channelDeleted",
+    oneof: 0
+
+  field :role_created, 7,
+    type: Kitsulan.Gateway.V1.RoleCreated,
+    json_name: "roleCreated",
+    oneof: 0
+
+  field :role_updated, 8,
+    type: Kitsulan.Gateway.V1.RoleUpdated,
+    json_name: "roleUpdated",
+    oneof: 0
+
+  field :role_deleted, 9,
+    type: Kitsulan.Gateway.V1.RoleDeleted,
+    json_name: "roleDeleted",
+    oneof: 0
+
+  field :member_added, 10,
+    type: Kitsulan.Gateway.V1.MemberAdded,
+    json_name: "memberAdded",
+    oneof: 0
+
+  field :member_updated, 11,
+    type: Kitsulan.Gateway.V1.MemberUpdated,
+    json_name: "memberUpdated",
+    oneof: 0
+
+  field :member_removed, 12,
+    type: Kitsulan.Gateway.V1.MemberRemoved,
+    json_name: "memberRemoved",
+    oneof: 0
+
+  field :message_created, 13,
+    type: Kitsulan.Gateway.V1.MessageCreated,
+    json_name: "messageCreated",
+    oneof: 0
+
+  field :message_updated, 14,
+    type: Kitsulan.Gateway.V1.MessageUpdated,
+    json_name: "messageUpdated",
+    oneof: 0
+
+  field :messages_deleted, 15,
+    type: Kitsulan.Gateway.V1.MessagesDeleted,
+    json_name: "messagesDeleted",
+    oneof: 0
+
+  field :read_state_updated, 16,
+    type: Kitsulan.Gateway.V1.ReadStateUpdated,
+    json_name: "readStateUpdated",
+    oneof: 0
+
+  field :user_updated, 17,
+    type: Kitsulan.Gateway.V1.UserUpdated,
+    json_name: "userUpdated",
+    oneof: 0
+
+  field :notification_settings_updated, 18,
+    type: Kitsulan.Gateway.V1.NotificationSettingsUpdated,
+    json_name: "notificationSettingsUpdated",
+    oneof: 0
+
+  field :direct_channel_created, 19,
+    type: Kitsulan.Gateway.V1.DirectChannelCreated,
+    json_name: "directChannelCreated",
+    oneof: 0
+
+  field :direct_channel_updated, 20,
+    type: Kitsulan.Gateway.V1.DirectChannelUpdated,
+    json_name: "directChannelUpdated",
+    oneof: 0
+
+  field :block_updated, 21,
+    type: Kitsulan.Gateway.V1.BlockUpdated,
+    json_name: "blockUpdated",
+    oneof: 0
+
+  field :members_chunk, 22,
+    type: Kitsulan.Gateway.V1.MembersChunk,
+    json_name: "membersChunk",
+    oneof: 0
+
+  field :presence_updated, 23,
+    type: Kitsulan.Gateway.V1.PresenceUpdated,
+    json_name: "presenceUpdated",
+    oneof: 0
+
+  field :typing_started, 24,
+    type: Kitsulan.Gateway.V1.TypingStarted,
+    json_name: "typingStarted",
+    oneof: 0
+
+  field :guild_counts_updated, 25,
+    type: Kitsulan.Gateway.V1.GuildCountsUpdated,
+    json_name: "guildCountsUpdated",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.GuildCreated do
+  @moduledoc """
+  Пользователь вступил в гильдию или она снова доступна.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildCreated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :snapshot, 1, type: Kitsulan.Gateway.V1.GuildSnapshot
+end
+
+defmodule Kitsulan.Gateway.V1.GuildUpdated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild, 1, type: Kitsulan.Guild.V1.Guild
+end
+
+defmodule Kitsulan.Gateway.V1.GuildDeleted do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildDeleted",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :unavailable, 2, type: :bool
+end
+
+defmodule Kitsulan.Gateway.V1.ChannelCreated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ChannelCreated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel, 1, type: Kitsulan.Guild.V1.Channel
+  field :state, 2, type: Kitsulan.Message.V1.ChannelState
+end
+
+defmodule Kitsulan.Gateway.V1.ChannelUpdated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ChannelUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel, 1, type: Kitsulan.Guild.V1.Channel
+end
+
+defmodule Kitsulan.Gateway.V1.ChannelDeleted do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ChannelDeleted",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Gateway.V1.RoleCreated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.RoleCreated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :role, 1, type: Kitsulan.Guild.V1.Role
+end
+
+defmodule Kitsulan.Gateway.V1.RoleUpdated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.RoleUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :role, 1, type: Kitsulan.Guild.V1.Role
+end
+
+defmodule Kitsulan.Gateway.V1.RoleDeleted do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.RoleDeleted",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :role_id, 2, type: :fixed64, json_name: "roleId"
+end
+
+defmodule Kitsulan.Gateway.V1.MemberAdded do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberAdded",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :member, 1, type: Kitsulan.Guild.V1.Member
+  field :user, 2, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Gateway.V1.MemberUpdated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :member, 1, type: Kitsulan.Guild.V1.Member
+end
+
+defmodule Kitsulan.Gateway.V1.MemberRemoved do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberRemoved",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Gateway.V1.MessageCreated do
+  @moduledoc """
+  Изменения канала несут `pts`. Клиент применяет событие, если
+  `pts == свой + 1`; меньше или равно — уже применено; больше — пропуск:
+  придержать события канала, догнать `GetChannelChanges`, применить
+  придержанное.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MessageCreated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message, 1, type: Kitsulan.Message.V1.Message
+  field :pts, 2, type: :uint64
+  field :users, 3, repeated: true, type: Kitsulan.Identity.V1.User
+  field :members, 4, repeated: true, type: Kitsulan.Guild.V1.Member
+end
+
+defmodule Kitsulan.Gateway.V1.MessageUpdated do
+  @moduledoc """
+  Сообщение изменено: правка текста, появилось превью вложения и т. п.
+  Клиент сливает его в уже существующий объект.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MessageUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message, 1, type: Kitsulan.Message.V1.Message
+  field :pts, 2, type: :uint64
+  field :users, 3, repeated: true, type: Kitsulan.Identity.V1.User
+  field :members, 4, repeated: true, type: Kitsulan.Guild.V1.Member
+end
+
+defmodule Kitsulan.Gateway.V1.MessagesDeleted do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MessagesDeleted",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_ids, 3, repeated: true, type: :fixed64, json_name: "messageIds"
+  field :pts, 4, type: :uint64
+end
+
+defmodule Kitsulan.Gateway.V1.ReadStateUpdated do
+  @moduledoc """
+  Прочитанное изменилось: на другом устройстве того же пользователя или
+  пришло упоминание (растёт `mention_count`).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ReadStateUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :read_state, 1, type: Kitsulan.Message.V1.ReadState, json_name: "readState"
+end
+
+defmodule Kitsulan.Gateway.V1.UserUpdated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.UserUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Gateway.V1.NotificationSettingsUpdated do
+  @moduledoc """
+  Настройка уведомлений изменилась на другом устройстве.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.NotificationSettingsUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :settings, 1, type: Kitsulan.Settings.V1.NotificationSettings
+end
+
+defmodule Kitsulan.Gateway.V1.DirectChannelCreated do
+  @moduledoc """
+  Личный канал появился: пользователь открыл его на другом устройстве или
+  собеседник прислал первое сообщение (приходит раньше этого сообщения).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.DirectChannelCreated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel, 1, type: Kitsulan.Direct.V1.DirectChannel
+  field :state, 2, type: Kitsulan.Message.V1.ChannelState
+  field :peer, 3, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Gateway.V1.DirectChannelUpdated do
+  @moduledoc """
+  Изменилось `can_send`: общих гильдий не осталось или появились снова,
+  блокировка поставлена или снята.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.DirectChannelUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel, 1, type: Kitsulan.Direct.V1.DirectChannel
+end
+
+defmodule Kitsulan.Gateway.V1.BlockUpdated do
+  @moduledoc """
+  Блокировка изменилась на другом устройстве того же пользователя.
+  Заблокированному это событие не приходит.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.BlockUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :blocked, 2, type: :bool
+end
+
+defmodule Kitsulan.Gateway.V1.MembersChunk do
+  @moduledoc """
+  Мимолётное: ответ на `RequestMembers` этого соединения. После разрыва
+  клиент запрашивает снова.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MembersChunk",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :members, 2, repeated: true, type: Kitsulan.Guild.V1.Member
+  field :users, 3, repeated: true, type: Kitsulan.Identity.V1.User
+  field :presences, 4, repeated: true, type: Kitsulan.Gateway.V1.Presence
+  field :nonce, 5, type: :fixed64
+  field :done, 6, type: :bool
+end
+
+defmodule Kitsulan.Gateway.V1.PresenceUpdated do
+  @moduledoc """
+  Мимолётное. Сессия получает его один раз на пользователя, сколько бы общих
+  гильдий у них ни было. В гильдиях больше `presence_full_guild_limit` —
+  только для тех, за кем следит `WatchPresence`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.PresenceUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :presence, 1, type: Kitsulan.Gateway.V1.Presence
+end
+
+defmodule Kitsulan.Gateway.V1.TypingStarted do
+  @moduledoc """
+  Мимолётное. Гаснет само через `ttl_ms` или раньше — с `MessageCreated`
+  того же автора в том же канале.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.TypingStarted",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :user_id, 3, type: :fixed64, json_name: "userId"
+  field :ttl_ms, 4, type: :uint32, json_name: "ttlMs"
+end
+
+defmodule Kitsulan.Gateway.V1.GuildCountsUpdated do
+  @moduledoc """
+  Мимолётное, не чаще раза в несколько секунд на гильдию.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildCountsUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :member_count, 2, type: :uint32, json_name: "memberCount"
+  field :online_count, 3, type: :uint32, json_name: "onlineCount"
+end

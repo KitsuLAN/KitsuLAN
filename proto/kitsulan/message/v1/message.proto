@@ -1,0 +1,268 @@
+syntax = "proto3";
+
+// Сообщения, история, синхронизация канала и прочитанное (Ш4, вложения — Ш6).
+//
+// Три числа, у каждого своя задача (Р19):
+//
+// * `message_id` (Snowflake) — порядок и страницы истории. Id сообщений канала
+//   выдаёт процесс его гильдии, поэтому внутри канала они строго растут.
+// * `pts` канала — счётчик изменений: +1 на каждое созданное, изменённое
+//   или удалённое сообщение (массовое удаление — одно изменение). По нему
+//   клиент с кешем видит пропуски и догоняет их через `GetChannelChanges`.
+// * Непрочитанное считает сервер (`ReadState.unread_count`): удаления и права
+//   на просмотр клиент сам честно не учтёт.
+//
+// Пачка сообщений всегда идёт вместе с их людьми (Р20): `users` — авторы,
+// упомянутые и авторы сообщений, на которые ответили; `members` — их
+// участие в гильдии. Объект приходит не позже своего id, дозапросов нет.
+//
+// `guild_id` = 0 — личный канал (`direct.v1`, Р25): та же модель сообщений,
+// тот же `pts`; `members` у пачек личного канала пусты.
+package kitsulan.message.v1;
+
+import "kitsulan/guild/v1/guild.proto";
+import "kitsulan/identity/v1/identity.proto";
+
+// Вложение — блоб в Ambershard (docs/contracts/ambershard_passport.md).
+message Attachment {
+  bytes blake3 = 1;
+  uint64 size_bytes = 2;
+  string file_name = 3;
+  // Тип, который определило ядро при проверке блоба, а не заявил клиент.
+  string mime_type = 4;
+  // Для картинок и видео; 0 — неизвестно.
+  uint32 width = 5;
+  uint32 height = 6;
+  // Превью, которое сделал воркер; пусто — превью ещё нет или не будет.
+  // Появление превью приходит событием `MessageUpdated`.
+  bytes thumbnail_blake3 = 7;
+}
+
+// Краткий вид сообщения, на которое ответили.
+message ReplyPreview {
+  fixed64 message_id = 1;
+  fixed64 author_id = 2;
+  // Начало текста, обрезанное ядром.
+  string content_preview = 3;
+  // Есть вложения.
+  bool has_attachments = 4;
+  // Исходное сообщение удалено: остальные поля пусты.
+  bool deleted = 5;
+}
+
+message Message {
+  fixed64 message_id = 1;
+  fixed64 guild_id = 2;
+  fixed64 channel_id = 3;
+  fixed64 author_id = 4;
+  // Markdown.
+  string content = 5;
+  // 0 — не редактировалось.
+  int64 edited_at_ms = 6;
+  repeated Attachment attachments = 7;
+  // Ответ на сообщение; не задано — не ответ.
+  ReplyPreview reply_to = 8;
+  repeated fixed64 mention_user_ids = 9;
+  repeated fixed64 mention_role_ids = 10;
+  bool mention_everyone = 11;
+  // Число клиента-автора из `SendMessageRequest.nonce`. Хранится вместе с
+  // сообщением и приходит только автору — в событиях и в истории: по нему
+  // автор узнаёт свои уже доставленные черновики после разрыва. Другим — 0.
+  fixed64 nonce = 12;
+}
+
+// Состояние потока сообщений канала. Метаданные канала — `guild.v1.Channel`,
+// а это меняется с каждым сообщением и потому живёт отдельно.
+message ChannelState {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  // Последнее изменение канала.
+  uint64 pts = 3;
+  // Последнее сообщение; 0 — сообщений нет.
+  fixed64 last_message_id = 4;
+}
+
+// Прочитанное в канале.
+message ReadState {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  // Последнее прочитанное сообщение; 0 — ничего не прочитано.
+  fixed64 last_read_message_id = 3;
+  // Непрочитанных сообщений; считает сервер.
+  uint32 unread_count = 4;
+  // Непрочитанных упоминаний пользователя.
+  uint32 mention_count = 5;
+}
+
+// Вложение в запросе: блоб уже загружен в Ambershard по паспорту.
+message AttachmentRef {
+  bytes blake3 = 1;
+  string file_name = 2;
+}
+
+// Одно изменение канала при догонке.
+message ChannelChange {
+  // Номер этого изменения.
+  uint64 pts = 1;
+  oneof kind {
+    // Сообщение создано или изменено: клиент вставляет или заменяет.
+    Message upserted = 2;
+    // Сообщения удалены — надгробие.
+    DeletedMessages deleted = 3;
+  }
+}
+
+message DeletedMessages {
+  repeated fixed64 message_ids = 1;
+}
+
+// Изменения канала после `since_pts` по порядку.
+message ChannelChanges {
+  repeated ChannelChange changes = 1;
+  repeated kitsulan.identity.v1.User users = 2;
+  repeated kitsulan.guild.v1.Member members = 3;
+  // До какого изменения клиент догнал канал этим ответом.
+  uint64 pts = 4;
+  // Изменений больше `limit`: повторить с новым `pts`.
+  bool has_more = 5;
+}
+
+// Изменений слишком много или сервер их уже не хранит: клиент выбрасывает
+// кеш канала целиком и начинает с присланных последних сообщений.
+message ChannelTooLong {
+  // Последние сообщения канала по возрастанию id.
+  repeated Message messages = 1;
+  repeated kitsulan.identity.v1.User users = 2;
+  repeated kitsulan.guild.v1.Member members = 3;
+  uint64 pts = 4;
+}
+
+service MessageService {
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc EditMessage(EditMessageRequest) returns (EditMessageResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Повтор по уже удалённым id — успех.
+  rpc DeleteMessages(DeleteMessagesRequest) returns (DeleteMessagesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // История по id: страницы вверх и вниз и окно вокруг сообщения.
+  rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Догонка кеша канала по `pts`: созданное, изменённое, удалённое.
+  rpc GetChannelChanges(GetChannelChangesRequest) returns (GetChannelChangesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Прочитанное только растёт: повтор и старый id безвредны.
+  rpc AckRead(AckReadRequest) returns (AckReadResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message SendMessageRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  string content = 3;
+  // Случайное ненулевое число клиента — ключ идемпотентности сообщения.
+  // Уникально по паре (автор, nonce) и хранится вместе с сообщением
+  // всегда: повтор с тем же nonce, хоть через неделю из офлайн-очереди,
+  // возвращает уже созданное сообщение.
+  fixed64 nonce = 4;
+  // Ответ на сообщение; 0 — не ответ.
+  fixed64 reply_to_id = 5;
+  repeated AttachmentRef attachments = 6;
+}
+
+message SendMessageResponse {
+  Message message = 1;
+  // Изменение канала, которым сообщение появилось. Событие `MessageCreated`
+  // с тем же `pts` клиент применяет как уже применённое.
+  uint64 pts = 2;
+}
+
+message EditMessageRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 message_id = 3;
+  string content = 4;
+  // Когда пользователь отредактировал (время устройства, сверенное с сервером;
+  // docs/contracts/transport.md, «Офлайн-действия»). Правка старше уже
+  // применённой не применяется.
+  int64 issued_at_ms = 5;
+}
+
+message EditMessageResponse {
+  Message message = 1;
+  uint64 pts = 2;
+  // false — сообщение уже изменено позже; `message` — текущее.
+  bool applied = 3;
+}
+
+message DeleteMessagesRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  repeated fixed64 message_ids = 3;
+}
+
+message DeleteMessagesResponse {
+  // 0 — удалять было нечего: всё уже удалено.
+  uint64 pts = 1;
+}
+
+message GetHistoryRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  // Не задано — последние сообщения.
+  oneof anchor {
+    // Сообщения старше заданного.
+    fixed64 before_id = 3;
+    // Сообщения новее заданного.
+    fixed64 after_id = 4;
+    // Окно вокруг сообщения, включая его: переход к непрочитанному или к
+    // сообщению, на которое ответили.
+    fixed64 around_id = 5;
+  }
+  // 0 — по умолчанию ядра; не больше предела ядра.
+  uint32 limit = 6;
+}
+
+message GetHistoryResponse {
+  // Всегда по возрастанию id.
+  repeated Message messages = 1;
+  repeated kitsulan.identity.v1.User users = 2;
+  repeated kitsulan.guild.v1.Member members = 3;
+  // Есть сообщения старше первого и новее последнего из ответа.
+  bool has_older = 4;
+  bool has_newer = 5;
+  // Состояние канала на момент ответа: от него клиент дальше идёт по событиям.
+  ChannelState state = 6;
+}
+
+message GetChannelChangesRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  // Последний `pts`, который клиент применил.
+  uint64 since_pts = 3;
+  // 0 — по умолчанию ядра.
+  uint32 limit = 4;
+}
+
+message GetChannelChangesResponse {
+  oneof result {
+    ChannelChanges changes = 1;
+    ChannelTooLong too_long = 2;
+  }
+}
+
+message AckReadRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 message_id = 3;
+}
+
+message AckReadResponse {
+  ReadState read_state = 1;
+}

@@ -1,0 +1,8 @@
+{
+  "identify": {
+    "token": "test-token",
+    "client": { "kind": "CLIENT_KIND_DESKTOP", "version": "0.1.0" },
+    "protocolVersion": 1,
+    "status": "PRESENCE_STATUS_ONLINE"
+  }
+}

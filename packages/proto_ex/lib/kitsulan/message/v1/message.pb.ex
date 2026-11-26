@@ -1,0 +1,305 @@
+defmodule Kitsulan.Message.V1.Attachment do
+  @moduledoc """
+  Вложение — блоб в Ambershard (docs/contracts/ambershard_passport.md).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.Attachment",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :blake3, 1, type: :bytes
+  field :size_bytes, 2, type: :uint64, json_name: "sizeBytes"
+  field :file_name, 3, type: :string, json_name: "fileName"
+  field :mime_type, 4, type: :string, json_name: "mimeType"
+  field :width, 5, type: :uint32
+  field :height, 6, type: :uint32
+  field :thumbnail_blake3, 7, type: :bytes, json_name: "thumbnailBlake3"
+end
+
+defmodule Kitsulan.Message.V1.ReplyPreview do
+  @moduledoc """
+  Краткий вид сообщения, на которое ответили.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ReplyPreview",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message_id, 1, type: :fixed64, json_name: "messageId"
+  field :author_id, 2, type: :fixed64, json_name: "authorId"
+  field :content_preview, 3, type: :string, json_name: "contentPreview"
+  field :has_attachments, 4, type: :bool, json_name: "hasAttachments"
+  field :deleted, 5, type: :bool
+end
+
+defmodule Kitsulan.Message.V1.Message do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.Message",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message_id, 1, type: :fixed64, json_name: "messageId"
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :channel_id, 3, type: :fixed64, json_name: "channelId"
+  field :author_id, 4, type: :fixed64, json_name: "authorId"
+  field :content, 5, type: :string
+  field :edited_at_ms, 6, type: :int64, json_name: "editedAtMs"
+  field :attachments, 7, repeated: true, type: Kitsulan.Message.V1.Attachment
+  field :reply_to, 8, type: Kitsulan.Message.V1.ReplyPreview, json_name: "replyTo"
+  field :mention_user_ids, 9, repeated: true, type: :fixed64, json_name: "mentionUserIds"
+  field :mention_role_ids, 10, repeated: true, type: :fixed64, json_name: "mentionRoleIds"
+  field :mention_everyone, 11, type: :bool, json_name: "mentionEveryone"
+  field :nonce, 12, type: :fixed64
+end
+
+defmodule Kitsulan.Message.V1.ChannelState do
+  @moduledoc """
+  Состояние потока сообщений канала. Метаданные канала — `guild.v1.Channel`,
+  а это меняется с каждым сообщением и потому живёт отдельно.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ChannelState",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :pts, 3, type: :uint64
+  field :last_message_id, 4, type: :fixed64, json_name: "lastMessageId"
+end
+
+defmodule Kitsulan.Message.V1.ReadState do
+  @moduledoc """
+  Прочитанное в канале.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ReadState",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :last_read_message_id, 3, type: :fixed64, json_name: "lastReadMessageId"
+  field :unread_count, 4, type: :uint32, json_name: "unreadCount"
+  field :mention_count, 5, type: :uint32, json_name: "mentionCount"
+end
+
+defmodule Kitsulan.Message.V1.AttachmentRef do
+  @moduledoc """
+  Вложение в запросе: блоб уже загружен в Ambershard по паспорту.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.AttachmentRef",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :blake3, 1, type: :bytes
+  field :file_name, 2, type: :string, json_name: "fileName"
+end
+
+defmodule Kitsulan.Message.V1.ChannelChange do
+  @moduledoc """
+  Одно изменение канала при догонке.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ChannelChange",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :kind, 0
+
+  field :pts, 1, type: :uint64
+  field :upserted, 2, type: Kitsulan.Message.V1.Message, oneof: 0
+  field :deleted, 3, type: Kitsulan.Message.V1.DeletedMessages, oneof: 0
+end
+
+defmodule Kitsulan.Message.V1.DeletedMessages do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeletedMessages",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message_ids, 1, repeated: true, type: :fixed64, json_name: "messageIds"
+end
+
+defmodule Kitsulan.Message.V1.ChannelChanges do
+  @moduledoc """
+  Изменения канала после `since_pts` по порядку.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ChannelChanges",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :changes, 1, repeated: true, type: Kitsulan.Message.V1.ChannelChange
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+  field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
+  field :pts, 4, type: :uint64
+  field :has_more, 5, type: :bool, json_name: "hasMore"
+end
+
+defmodule Kitsulan.Message.V1.ChannelTooLong do
+  @moduledoc """
+  Изменений слишком много или сервер их уже не хранит: клиент выбрасывает
+  кеш канала целиком и начинает с присланных последних сообщений.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ChannelTooLong",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :messages, 1, repeated: true, type: Kitsulan.Message.V1.Message
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+  field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
+  field :pts, 4, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.SendMessageRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SendMessageRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :content, 3, type: :string
+  field :nonce, 4, type: :fixed64
+  field :reply_to_id, 5, type: :fixed64, json_name: "replyToId"
+  field :attachments, 6, repeated: true, type: Kitsulan.Message.V1.AttachmentRef
+end
+
+defmodule Kitsulan.Message.V1.SendMessageResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SendMessageResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message, 1, type: Kitsulan.Message.V1.Message
+  field :pts, 2, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.EditMessageRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.EditMessageRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+  field :content, 4, type: :string
+  field :issued_at_ms, 5, type: :int64, json_name: "issuedAtMs"
+end
+
+defmodule Kitsulan.Message.V1.EditMessageResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.EditMessageResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message, 1, type: Kitsulan.Message.V1.Message
+  field :pts, 2, type: :uint64
+  field :applied, 3, type: :bool
+end
+
+defmodule Kitsulan.Message.V1.DeleteMessagesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeleteMessagesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_ids, 3, repeated: true, type: :fixed64, json_name: "messageIds"
+end
+
+defmodule Kitsulan.Message.V1.DeleteMessagesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeleteMessagesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.GetHistoryRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetHistoryRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :anchor, 0
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :before_id, 3, type: :fixed64, json_name: "beforeId", oneof: 0
+  field :after_id, 4, type: :fixed64, json_name: "afterId", oneof: 0
+  field :around_id, 5, type: :fixed64, json_name: "aroundId", oneof: 0
+  field :limit, 6, type: :uint32
+end
+
+defmodule Kitsulan.Message.V1.GetHistoryResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetHistoryResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :messages, 1, repeated: true, type: Kitsulan.Message.V1.Message
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+  field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
+  field :has_older, 4, type: :bool, json_name: "hasOlder"
+  field :has_newer, 5, type: :bool, json_name: "hasNewer"
+  field :state, 6, type: Kitsulan.Message.V1.ChannelState
+end
+
+defmodule Kitsulan.Message.V1.GetChannelChangesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetChannelChangesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :since_pts, 3, type: :uint64, json_name: "sincePts"
+  field :limit, 4, type: :uint32
+end
+
+defmodule Kitsulan.Message.V1.GetChannelChangesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetChannelChangesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :result, 0
+
+  field :changes, 1, type: Kitsulan.Message.V1.ChannelChanges, oneof: 0
+  field :too_long, 2, type: Kitsulan.Message.V1.ChannelTooLong, json_name: "tooLong", oneof: 0
+end
+
+defmodule Kitsulan.Message.V1.AckReadRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.AckReadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+end
+
+defmodule Kitsulan.Message.V1.AckReadResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.AckReadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :read_state, 1, type: Kitsulan.Message.V1.ReadState, json_name: "readState"
+end

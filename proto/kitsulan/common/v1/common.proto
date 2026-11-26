@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+// Общие типы контракта KitsuLAN.
+//
+// Соглашения, общие для всех пакетов:
+//
+// * Идентификаторы сущностей — Snowflake инстанса (docs/contracts/snowflake.md),
+//   поля `fixed64 <имя>_id`. На проводе это всегда 8 байт; varint для Snowflake
+//   занял бы 9. Значение 0 означает «нет id».
+// * Ссылка на сущность чужого инстанса появится в вехе 2 — парой
+//   (ключ инстанса, id). Внутри одного инстанса хватает id.
+// * Время — `int64 <имя>_at_ms`, миллисекунды Unix (UTC). Время создания
+//   сущности отдельным полем не передаётся: оно уже есть в её Snowflake.
+// * Битовые маски — `fixed64`/`fixed32`; номера битов задают перечисления,
+//   бит N соответствует значению N перечисления, бит 0 не используется.
+// * Хеши блобов Ambershard — `bytes <имя>_blake3`, 32 байта дайджеста BLAKE3.
+//   В URL Ambershard они пишутся как "blake3:<hex>".
+package kitsulan.common.v1;
+
+// Код ошибки команды или шлюза.
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  // Запрос не разобрался или нарушает правила полей.
+  ERROR_CODE_INVALID_ARGUMENT = 1;
+  // Нет действующей сессии.
+  ERROR_CODE_UNAUTHENTICATED = 2;
+  // Сессия есть, прав на действие нет.
+  ERROR_CODE_PERMISSION_DENIED = 3;
+  ERROR_CODE_NOT_FOUND = 4;
+  // Например, handle уже занят.
+  ERROR_CODE_ALREADY_EXISTS = 5;
+  // Состояние изменилось между чтением и записью.
+  ERROR_CODE_CONFLICT = 6;
+  ERROR_CODE_RATE_LIMITED = 7;
+  // Превышен предел инстанса: длина сообщения, число гильдий и т. п.
+  ERROR_CODE_LIMIT_EXCEEDED = 8;
+  ERROR_CODE_UNAVAILABLE = 9;
+  ERROR_CODE_INTERNAL = 10;
+}
+
+// Нарушение правила конкретного поля запроса.
+message FieldViolation {
+  // Путь к полю в запросе: "handle", "overwrite.allow".
+  string field = 1;
+  // Объяснение для разработчика клиента. Текст для пользователя клиент
+  // строит сам по коду ошибки.
+  string description = 2;
+}
+
+// Что именно ограничено по частоте: клиент блокирует только это.
+enum RateLimitScope {
+  RATE_LIMIT_SCOPE_UNSPECIFIED = 0;
+  // Только эта команда.
+  RATE_LIMIT_SCOPE_COMMAND = 1;
+  // Медленный режим канала; `Error.rate_limit_scope_id` — id канала.
+  RATE_LIMIT_SCOPE_CHANNEL = 2;
+  // Весь клиент.
+  RATE_LIMIT_SCOPE_CLIENT = 3;
+}
+
+// Подробности ошибки команды. Едет в конверте ошибки Connect элементом
+// `details` с типом `kitsulan.common.v1.Error` (docs/contracts/transport.md).
+message Error {
+  ErrorCode code = 1;
+  // Сообщение для разработчика, не для показа пользователю.
+  string message = 2;
+  repeated FieldViolation field_violations = 3;
+  // Для ERROR_CODE_RATE_LIMITED и ERROR_CODE_CONFLICT (тот же
+  // `Idempotency-Key` ещё выполняется): через сколько миллисекунд повторить.
+  uint32 retry_after_ms = 4;
+  // Для ERROR_CODE_RATE_LIMITED.
+  RateLimitScope rate_limit_scope = 5;
+  fixed64 rate_limit_scope_id = 6;
+}
+
+// Вид клиента.
+enum ClientKind {
+  CLIENT_KIND_UNSPECIFIED = 0;
+  CLIENT_KIND_DESKTOP = 1;
+  CLIENT_KIND_WEB = 2;
+  CLIENT_KIND_MOBILE = 3;
+  CLIENT_KIND_BOT = 4;
+}
+
+// Что клиент сообщает о себе при входе и подключении к шлюзу.
+message ClientInfo {
+  ClientKind kind = 1;
+  // Версия клиента, например "0.1.0".
+  string version = 2;
+}
+
+// Инстанс KitsuLAN глазами клиента.
+message InstanceInfo {
+  // Открытый ключ инстанса Ed25519, 32 байта. Клиент хранит данные
+  // инстанса по этому ключу, а не по адресу: адрес может смениться.
+  bytes public_key = 1;
+  // Название, которое задал администратор.
+  string name = 2;
+}
