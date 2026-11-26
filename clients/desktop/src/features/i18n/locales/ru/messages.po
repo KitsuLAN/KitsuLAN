@@ -2971,7 +2971,7 @@ msgstr "Отдельный профиль для каждого сообщест
 #. Where the symbol branding image appears and the recommended format, in the setup wizard. size is a file size such as 10 MB.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
 msgid "A small mark next to your instance's name in the account switcher and the instance list. Use a square PNG or SVG with a transparent background that is still clear at 16 pixels, up to {size}."
-msgstr "Небольшой знак рядом с названием вашего экземпляра в переключателе аккаунтов и списке экземпляров. Используйте квадратный PNG или SVG с прозрачным фоном, который остаётся чётким даже при 16 пикселях, файл до {size}."
+msgstr "Небольшой знак рядом с названием вашего сервера в переключателе аккаунтов и списке серверов. Используйте квадратный PNG или SVG с прозрачным фоном, который остаётся чётким даже при 16 пикселях, файл до {size}."
 
 #. Heading of a slide in the Operator Pass checkout dialog about the Operators' wall. The Operators' wall is a section on the website's homepage that shows Operators, the people who have an Operator Pass, with their avatars and names. Keep the word Operators in English. Never suggest the spot belongs to the buyer or is what the price pays for.
 #: src/features/premium/components/operator_pass/checkout/OperatorPassShowcaseSlides.ts
@@ -3740,7 +3740,7 @@ msgstr "Добавить ещё одно сочетание клавиш"
 #. Button label that opens the self-hosted instance URL step.
 #: src/features/auth/flow/instance_selector/InstancePickerRows.tsx
 msgid "Add another instance"
-msgstr "Добавить другой экземпляр"
+msgstr "Добавить другой сервер"
 
 #. Button or menu action label in the channel and chat message action bottom sheet. Keep it concise.
 #: src/features/channel/components/MessageActionBottomSheet.tsx
@@ -4773,7 +4773,7 @@ msgstr "Указан неверный статус. Теперь вы может
 
 #: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "An invite to the instance or to any of its communities is needed"
-msgstr "Нужно приглашение на инстанс или в любое его сообщество"
+msgstr "Нужно приглашение на сервер или в любое его сообщество"
 
 #. Short label in the authentication auth form. Keep the tone plain and specific.
 #: src/features/auth/hooks/useAuthForm.ts
@@ -4835,7 +4835,7 @@ msgstr "Анимированные аватары ({ANIMATED_AVATAR_FORMATS}) д
 
 #: src/features/user/components/modals/tabs/my_profile_tab/AvatarUploader.tsx
 msgid "Animated avatars ({ANIMATED_AVATAR_FORMATS}) are not available on this instance. Upload a static image instead."
-msgstr "Анимированные аватары ({ANIMATED_AVATAR_FORMATS}) недоступны в этом экземпляре. Загрузите статичное изображение."
+msgstr "Анимированные аватары ({ANIMATED_AVATAR_FORMATS}) недоступны на этом сервере. Загрузите статичное изображение."
 
 #. Extra note in the avatar asset upload source modal. Preserve {animatedAvatarFormats} and {premiumProductName}; they are inserted by code.
 #: src/features/user/components/modals/tabs/my_profile_tab/AvatarUploader.tsx
@@ -5089,7 +5089,7 @@ msgstr "Любой из моих сообществ"
 #. Description of the open registration mode in the setup wizard.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
 msgid "Anyone who can open your instance can sign up."
-msgstr "Зарегистрироваться может любой, кто может открыть ваш экземпляр."
+msgstr "Зарегистрироваться может любой, кто может открыть ваш сервер."
 
 #. Bullet point in the P2P call dialog. Some networks block direct connections. A standard call goes through a server.
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
@@ -6885,12 +6885,12 @@ msgstr "Браузеры не показывают камеры в окне вы
 #. Shown on a self-hosted instance opened over plain HTTP when someone tries to use the microphone, camera or screen sharing, which browsers block there. HTTPS is a technical term, keep it as is.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Browsers only allow the microphone, camera and screen sharing on sites that use HTTPS, and this instance doesn't use HTTPS. You can still join voice channels and listen."
-msgstr "Браузеры разрешают микрофон, камеру и демонстрацию экрана только на сайтах с HTTPS, а этот инстанс не использует HTTPS. Вы всё равно можете заходить в голосовые каналы и слушать."
+msgstr "Браузеры разрешают микрофон, камеру и демонстрацию экрана только на сайтах с HTTPS, а этот сервер не использует HTTPS. Вы всё равно можете заходить в голосовые каналы и слушать."
 
 #. Short note next to a setting or button that browsers turn off on a self-hosted instance opened over plain HTTP, such as notifications or passkeys. HTTPS is a technical term, keep it as is.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Browsers only allow this on sites that use HTTPS, and this instance doesn't use HTTPS."
-msgstr "Браузеры разрешают это только на сайтах с HTTPS, а этот инстанс не использует HTTPS."
+msgstr "Браузеры разрешают это только на сайтах с HTTPS, а этот сервер не использует HTTPS."
 
 #. Where the dark mode favicon appears and the recommended format, in the setup wizard. size is a file size such as 10 MB.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -7229,7 +7229,7 @@ msgstr "Могут ли у двух людей быть одинаковые и�
 #. Setup wizard title asking whether the person has an email service ready for the instance.
 #: src/features/app/components/setup/SetupIdentitySteps.tsx
 msgid "Can your instance send email?"
-msgstr "Может ли ваш экземпляр отправлять письма?"
+msgstr "Может ли ваш сервер отправлять письма?"
 
 #. Title of the native dialog shown when the desktop app has repeatedly failed to load because it cannot reach the servers.
 #: src/features/app/components/BootstrapErrorScreen.tsx
@@ -8410,7 +8410,7 @@ msgstr "Выберите место назначения"
 #: src/features/auth/flow/AuthRuntimeTargetBoundary.tsx
 #: src/features/auth/flow/AuthRuntimeTargetResetAction.tsx
 msgid "Choose a different instance"
-msgstr "Выбрать другой экземпляр"
+msgstr "Выбрать другой сервер"
 
 #. Empty-state title in the screen-share picker displays tab on Linux/Wayland.
 #: src/features/voice/components/modals/screen_share_picker_modal/useNativePickerCopy.ts
@@ -8702,7 +8702,7 @@ msgstr "Выберите настройки по умолчанию"
 #: src/features/auth/flow/AuthLoginLayout.tsx
 #: src/features/auth/flow/AuthRuntimeTargetGate.tsx
 msgid "Choose your instance"
-msgstr "Выберите ваш экземпляр"
+msgstr "Выберите ваш сервер"
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/LanguageIndex.ts
@@ -10902,7 +10902,7 @@ msgstr "Не удалось скачать экспорт ваших данны�
 #. Error shown when the setup wizard fails to load the instance configuration.
 #: src/features/app/components/setup/SelfHostedSetupWizardGate.tsx
 msgid "Could not load the instance configuration. Try reloading the page."
-msgstr "Не удалось загрузить конфигурацию экземпляра. Попробуйте перезагрузить страницу."
+msgstr "Не удалось загрузить конфигурацию сервера. Попробуйте перезагрузить страницу."
 
 #: src/features/auth/flow/AuthRouteLoadError.tsx
 #: src/features/auth/flow/AuthRuntimeTargetBoundary.tsx
@@ -11039,7 +11039,7 @@ msgstr "Не удалось подключиться к {names}"
 #. Instance selector error shown when no Fluxer instance answered at the address. Domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
 msgid "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online."
-msgstr "Не удалось подключиться к экземпляру Fluxer по адресу {domain}. Проверьте адрес и убедитесь, что экземпляр в сети."
+msgstr "Не удалось подключиться к серверу Fluxer по адресу {domain}. Проверьте адрес и убедитесь, что сервер в сети."
 
 #. Toast shown when joining a voice channel fails because the connection timed out or the transport dropped.
 #: src/features/voice/engine/media_engine_facade/shared.ts
@@ -12164,7 +12164,7 @@ msgstr "Выбрать период"
 #. Error message in the FluxerTag change modal.
 #: src/features/user/components/modals/FluxerTagChangeModal.tsx
 msgid "Custom discriminators are not available on this instance"
-msgstr "Пользовательские дискриминаторы недоступны в этом экземпляре"
+msgstr "Пользовательские дискриминаторы недоступны на этом сервере"
 
 #. Accessible label for a custom emoji in the message composer. Preserve {emojiName} and {communityName}.
 #: src/features/lexical/composer/nodes/ComposerCustomEmoji.tsx
@@ -12180,7 +12180,7 @@ msgstr "Пользовательский эмодзи {emojiName} из сооб�
 #: src/features/user/components/modals/tabs/components/EntranceSoundSection.tsx
 #: src/features/user/components/modals/tabs/hooks/useEntranceSound.ts
 msgid "Custom entrance sounds are not enabled on this instance."
-msgstr "Пользовательские звуки входа не включены в этом экземпляре."
+msgstr "Пользовательские звуки входа не включены на этом сервере."
 
 #. Premium upsell title in entrance sound settings.
 #: src/features/user/components/modals/tabs/components/EntranceSoundSection.tsx
@@ -12383,7 +12383,7 @@ msgstr "Настраивает цвет рамки и баннера в ваше
 
 #: src/features/user/components/modals/tabs/my_profile_tab/PerGuildPremiumUpsell.tsx
 msgid "Customizing your avatar, banner, accent color, and bio for individual communities is not enabled on this instance. Community nicknames and pronouns are available for everyone."
-msgstr "Настройка аватара, баннера, акцентного цвета и раздела «О себе» для отдельных сообществ не включена в этом экземпляре. Никнеймы в сообществах и местоимения доступны всем."
+msgstr "Настройка аватара, баннера, акцентного цвета и раздела «О себе» для отдельных сообществ не включена на этом сервере. Никнеймы в сообществах и местоимения доступны всем."
 
 #: src/features/user/components/modals/tabs/my_profile_tab/PerGuildPremiumUpsell.tsx
 msgid "Customizing your avatar, banner, accent color, and bio for individual communities requires {PREMIUM_PRODUCT_NAME}. Community nicknames and pronouns are free for everyone."
@@ -15614,7 +15614,7 @@ msgstr "Введите адрес электронной почты."
 #. Validation message shown when the authentication instance selector is submitted empty.
 #: src/features/auth/flow/InstanceSelector.tsx
 msgid "Enter an instance URL"
-msgstr "Введите URL экземпляра"
+msgstr "Введите URL сервера"
 
 #. Button that opens the dialog where people type the code we emailed them to confirm their address.
 #: src/features/app/components/dialogs/components/EmailVerificationAlert.tsx
@@ -16527,7 +16527,7 @@ msgstr "Не удалось удалить свой звук"
 #. Status message shown when a recent instance cannot be removed from the authentication instance selector.
 #: src/features/auth/flow/InstanceSelector.tsx
 msgid "Failed to remove instance from recent instances"
-msgstr "Не удалось удалить экземпляр из списка недавних"
+msgstr "Не удалось удалить сервер из списка недавних"
 
 #: src/features/moderation/components/modals/RemoveTimeoutModal.tsx
 msgid "Failed to remove timeout. Try again."
@@ -17636,7 +17636,7 @@ msgstr "Запросы в друзья"
 #. Error shown when sending or accepting a friend request fails because the instance admins have turned off friends for the whole instance.
 #: src/features/relationship/utils/RelationshipMessageDescriptors.ts
 msgid "Friend requests are turned off on this instance."
-msgstr "Запросы в друзья отключены в этом экземпляре."
+msgstr "Запросы в друзья отключены на этом сервере."
 
 #. Description text in the bot profile section.
 #: src/features/user/components/modals/tabs/applications_tab/application_detail/BotProfileSection.tsx
@@ -18297,7 +18297,7 @@ msgstr "Дайте теме название перед отправкой."
 
 #: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Give this instance a name"
-msgstr "Назовите инстанс"
+msgstr "Назовите сервер"
 
 #. Placeholder of the title field in the new post composer.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
@@ -19217,7 +19217,7 @@ msgstr "Способ входа нельзя изменить после нас�
 #. Setup wizard explanation when the sign-in method is fixed for a reason the app does not know.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
 msgid "How people sign in on this instance can't change anymore."
-msgstr "Способ входа на этом экземпляре больше нельзя изменить."
+msgstr "Способ входа на этом сервере больше нельзя изменить."
 
 #. Link under the Operators' wall settings. It opens the question about the wall on the Operator Pass page.
 #: src/features/user/components/modals/tabs/operator_pass_tab/OperatorPassWallSettings.tsx
@@ -20174,41 +20174,41 @@ msgstr "Установленная версия: {currentVersion}."
 #. Label for the server address in the printed or downloaded recovery kit.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
 msgid "Instance"
-msgstr "Экземпляр"
+msgstr "Сервер"
 
 #. Setup wizard branding preview tab that shows how the instance appears in the account switcher and instance list.
 #: src/features/app/components/setup/SetupBrandingPreview.tsx
 msgid "Instance list"
-msgstr "Список экземпляров"
+msgstr "Список серверов"
 
 #: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Instance name"
-msgstr "Название инстанса"
+msgstr "Название сервера"
 
 #. Accessible label for the authentication instance selector carousel.
 #: src/features/auth/flow/InstanceSelector.tsx
 msgid "Instance selection"
-msgstr "Выбор экземпляра"
+msgstr "Выбор сервера"
 
 #. Accessible label for the group that holds the setup wizard screens.
 #: src/features/app/components/setup/SelfHostedSetupWizardGate.tsx
 msgid "Instance setup"
-msgstr "Настройка экземпляра"
+msgstr "Настройка сервера"
 
 #. Status label for a saved account whose instance cannot currently be reached.
 #: src/features/auth/AuthMessageDescriptors.ts
 msgid "Instance unavailable"
-msgstr "Экземпляр недоступен"
+msgstr "Сервер недоступен"
 
 #. Generic field label for the address of a self-hosted instance.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Instance URL"
-msgstr "URL экземпляра"
+msgstr "URL сервера"
 
 #. Validation message shown when the authentication instance URL exceeds the supported length.
 #: src/features/auth/flow/InstanceSelector.tsx
 msgid "Instance URL is too long"
-msgstr "URL экземпляра слишком длинный"
+msgstr "URL сервера слишком длинный"
 
 #. Comment of the Linux .desktop entry. One-line app description shown as a tooltip in Linux launchers and software centres. VoIP is voice over IP; keep the term if it is used untranslated in your language.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
@@ -20600,7 +20600,7 @@ msgstr "Ирландия"
 #. Setup wizard title for choosing between many communities and a single community.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
 msgid "Is this instance for one community or many?"
-msgstr "Этот экземпляр для одного сообщества или для многих?"
+msgstr "Этот сервер для одного сообщества или для многих?"
 
 #. Date format option named after the international standard. Keep "ISO 8601" as is.
 #. Settings search synonym for the international date format standard. Keep "ISO 8601" as is.
@@ -24229,7 +24229,7 @@ msgstr "Форма для названия ключа доступа"
 #. Setup wizard title for choosing the instance name.
 #: src/features/app/components/setup/SetupNameStep.tsx
 msgid "Name your instance"
-msgstr "Назовите свой экземпляр"
+msgstr "Назовите свой сервер"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/NotificationsSections.ts
@@ -24617,7 +24617,7 @@ msgstr "Нет доступных каналов"
 #. Error under the email field when the address is new and the instance does not allow sign-ups.
 #: src/features/auth/flow/identifier_first/AuthIdentifierEmailStep.tsx
 msgid "No account uses this email, and this instance isn't taking new accounts right now."
-msgstr "Нет аккаунта с такой эл. почтой, а этот экземпляр сейчас не принимает новые аккаунты."
+msgstr "Нет аккаунта с такой эл. почтой, а этот сервер сейчас не принимает новые аккаунты."
 
 #. Shown in the account switcher when the account search finds nothing. query is what the user typed.
 #: src/features/auth/components/accounts/account_switcher/AccountSwitcherMessages.ts
@@ -25059,7 +25059,7 @@ msgstr "Нет недавних упоминаний"
 
 #: src/features/auth/components/pages/RecoverAccountPage.tsx
 msgid "No recovery kit? Ask an admin of this instance for a password reset link."
-msgstr "Нет набора для восстановления? Попросите администратора этого экземпляра выслать вам ссылку для сброса пароля."
+msgstr "Нет набора для восстановления? Попросите администратора этого сервера выслать вам ссылку для сброса пароля."
 
 #: src/features/channel/components/modals/UnaddableRecipientsConfirmModal.tsx
 msgid "No remaining recipients to create a group DM with."
@@ -25699,7 +25699,7 @@ msgstr "Предложено {name}"
 #. Accessible label for identifying the official Fluxer instance.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Official instance"
-msgstr "Официальный экземпляр"
+msgstr "Официальный сервер"
 
 #. Generic presence-status label indicating the user is offline.
 #. Status under a saved account in the account switcher when the app cannot reach its instance because the device is offline.
@@ -27499,7 +27499,7 @@ msgstr "Люди видят это название на странице вхо
 
 #: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "People see this name when they add your instance and in invites."
-msgstr "Это название видят, когда добавляют ваш инстанс и открывают приглашения."
+msgstr "Это название видят, когда добавляют ваш сервер и открывают приглашения."
 
 #. Setup wizard title when the instance is fixed to username sign-in.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
@@ -27514,12 +27514,12 @@ msgstr "Люди входят со своим адресом электронн�
 #. Description of the email sign-in option in the setup wizard. SMTP must not be translated.
 #: src/features/app/components/setup/SetupIdentitySteps.tsx
 msgid "People sign up with their email address. To reset forgotten passwords by email, your instance needs an email service with SMTP details, which you can add in a few steps."
-msgstr "Люди регистрируются со своим адресом электронной почты. Чтобы сбрасывать забытые пароли по почте, вашему экземпляру нужен почтовый сервис с данными SMTP, которые можно добавить за несколько шагов."
+msgstr "Люди регистрируются со своим адресом электронной почты. Чтобы сбрасывать забытые пароли по почте, вашему серверу нужен почтовый сервис с данными SMTP, которые можно добавить за несколько шагов."
 
 #. Description of leaving the push relay off in the setup wizard.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
 msgid "People using the Fluxer mobile apps won't get notifications from your instance. You can turn this on later in the admin panel."
-msgstr "Пользователи мобильных приложений Fluxer не будут получать уведомления от вашего экземпляра. Включить это можно позже в панели администратора."
+msgstr "Пользователи мобильных приложений Fluxer не будут получать уведомления от вашего сервера. Включить это можно позже в панели администратора."
 
 #. Description under the "Anyone in my communities" privacy setup option.
 #: src/features/user/components/modals/PrivacySetupModal.tsx
@@ -27537,7 +27537,7 @@ msgstr "Люди, у которых есть хотя бы один общий �
 #. Caption under the instance list preview in the setup wizard branding step.
 #: src/features/app/components/setup/SetupBrandingPreview.tsx
 msgid "People who use more than one instance see this in the account switcher and when they pick an instance to sign in to."
-msgstr "Это видят пользователи нескольких экземпляров в переключателе аккаунтов и при выборе экземпляра для входа."
+msgstr "Это видят пользователи нескольких серверов в переключателе аккаунтов и при выборе сервера для входа."
 
 #. Help text under the switch that lets people preview a community before joining.
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/sections/GuildVisitsSection.tsx
@@ -28593,7 +28593,7 @@ msgstr "Баннеры профиля — это функция {PREMIUM_PRODUCT
 #. Profile banner uploader notice shown when the instance configuration disables profile banners.
 #: src/features/user/components/modals/tabs/my_profile_tab/BannerUploader.tsx
 msgid "Profile banners are not enabled on this instance."
-msgstr "Баннеры профиля не включены в этом экземпляре."
+msgstr "Баннеры профиля не включены на этом сервере."
 
 #. Label in the banner uploader. Preserve {premiumProductName}; it is inserted by code. Keep the tone plain and specific.
 #: src/features/user/components/modals/tabs/my_profile_tab/BannerUploader.tsx
@@ -29844,7 +29844,7 @@ msgstr "Удалить из списка"
 #. Context menu item that removes a self-hosted instance from the authentication instance picker history.
 #: src/features/auth/flow/instance_selector/InstancePickerRows.tsx
 msgid "Remove from recent instances"
-msgstr "Удалить из недавних экземпляров"
+msgstr "Удалить из недавних серверов"
 
 #. Action that removes the selected media from saved media.
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
@@ -33292,7 +33292,7 @@ msgstr "Настроить позже"
 
 #: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Set up the instance"
-msgstr "Настроить инстанс"
+msgstr "Настроить сервер"
 
 #. Permission name: allows changing the voice service region.
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
@@ -33382,7 +33382,7 @@ msgstr "Токен настройки"
 #. Setup wizard explanation of why the sign-in method is fixed: the configuration says setup is done.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
 msgid "Setup was marked as finished in this instance's configuration, so how people sign in can't change anymore."
-msgstr "В конфигурации этого экземпляра настройка отмечена как завершённая, поэтому способ входа больше нельзя изменить."
+msgstr "В конфигурации этого сервера настройка отмечена как завершённая, поэтому способ входа больше нельзя изменить."
 
 #. Label in the channel and chat typing users.
 #: src/features/typing/utils/TypingTierText.ts
@@ -36901,7 +36901,7 @@ msgstr "Похоже, это недействительная ссылка."
 #. Instance selector error shown when the typed address cannot be an address at all. Example instance domain is interpolated.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
 msgid "That doesn't look like an instance address. Try a domain such as {exampleInstanceDomain}."
-msgstr "Это не похоже на адрес инстанса. Попробуйте домен, например {exampleInstanceDomain}."
+msgstr "Это не похоже на адрес сервера. Попробуйте домен, например {exampleInstanceDomain}."
 
 #. Body of the accept-friend-request error modal when the request no longer exists.
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
@@ -36978,12 +36978,12 @@ msgstr "В <0>политике конфиденциальности</0> объя
 #. Report flow: body of the final screen after a report was sent, on a self-hosted instance whose own administrators handle reports. The second sentence promises the reported person is not told who reported them.
 #: src/features/moderation/components/report_flow/ReportFlowCopy.ts
 msgid "The administrators of this instance will review your report. We won't reveal that it came from you."
-msgstr "Администраторы этого экземпляра рассмотрят вашу жалобу. Мы не раскроем, что она поступила от вас."
+msgstr "Администраторы этого сервера рассмотрят вашу жалобу. Мы не раскроем, что она поступила от вас."
 
 #. Error shown when the setup wizard cannot load because the API origin differs from the page origin.
 #: src/features/app/components/setup/SelfHostedSetupWizardGate.tsx
 msgid "The API is on a different origin than this page, so setup requests are sent without your session. Check the public origin and port this instance is configured with, then reload."
-msgstr "API находится на другом домене, чем эта страница, поэтому запросы на настройку отправляются без вашей сессии. Проверьте общедоступный домен и порт, с которыми настроен этот экземпляр, затем перезагрузите страницу."
+msgstr "API находится на другом домене, чем эта страница, поэтому запросы на настройку отправляются без вашей сессии. Проверьте общедоступный домен и порт, с которыми настроен этот сервер, затем перезагрузите страницу."
 
 #: src/features/app/components/ErrorFallback.tsx
 msgid "The app crashed"
@@ -37298,7 +37298,7 @@ msgstr "При запуске сервер напечатал в свой лог
 #. Setup wizard body explaining what the setup token is for.
 #: src/features/app/components/setup/SetupTokenStep.tsx
 msgid "The setup token shows that you're the person who installed this instance."
-msgstr "Токен настройки подтверждает, что этот экземпляр установили именно вы."
+msgstr "Токен настройки подтверждает, что этот сервер установили именно вы."
 
 #. Caption under the sign-in page preview in the setup wizard branding step.
 #: src/features/app/components/setup/SetupBrandingPreview.tsx
@@ -37632,7 +37632,7 @@ msgstr "У этого аккаунта ещё нет пароля. Устано�
 #. Error shown in the setup wizard when the signed-in account lacks admin access to the unconfigured instance. A sign out button follows.
 #: src/features/app/components/setup/SelfHostedSetupWizardGate.tsx
 msgid "This account is not an admin of this instance. Sign in with an admin account to finish setup."
-msgstr "Эта учетная запись не является администратором этого экземпляра. Войдите с учетной записью администратора, чтобы завершить настройку."
+msgstr "Эта учетная запись не является администратором этого сервера. Войдите с учетной записью администратора, чтобы завершить настройку."
 
 #. Error in the browser when the chosen account belongs to a different server than the app that asked to sign in. accountHost and requestHost are server addresses. productName is the app name, such as Fluxer.
 #: src/features/auth/flow/auth_login_core/useDesktopHandoffFlow.ts
@@ -37666,7 +37666,7 @@ msgstr "Этот аккаунт не подтверждён. Установит�
 
 #: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "This account manages the instance. You sign in with a username and password, no email needed."
-msgstr "Этот аккаунт управляет инстансом. Вход — по имени пользователя и паролю, почта не нужна."
+msgstr "Этот аккаунт управляет сервером. Вход — по имени пользователя и паролю, почта не нужна."
 
 #. Toast after the button "Open #operators" when the account, or the IP address it connects from, is banned from {labsName}, the community that has the #operators channel. Plain and neutral.
 #: src/features/premium/components/operator_pass/OpenOperatorsButton.tsx
@@ -38168,31 +38168,31 @@ msgstr "Эта установка управляется вашей систем
 #. Setup wizard explanation of why the sign-in method is fixed: accounts already exist.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
 msgid "This instance already has accounts, so how people sign in can't change anymore. To use a different sign-in method, start again with an empty database."
-msgstr "На этом экземпляре уже есть аккаунты, поэтому способ входа больше нельзя изменить. Чтобы использовать другой способ входа, начните заново с пустой базой данных."
+msgstr "На этом сервере уже есть аккаунты, поэтому способ входа больше нельзя изменить. Чтобы использовать другой способ входа, начните заново с пустой базой данных."
 
 #. Setup wizard body shown to someone signed out after the administrator account was created.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
 msgid "This instance already has an administrator. Sign in with that account to finish setting it up."
-msgstr "У этого экземпляра уже есть администратор. Войдите в этот аккаунт, чтобы завершить его настройку."
+msgstr "У этого сервера уже есть администратор. Войдите в этот аккаунт, чтобы завершить его настройку."
 
 #. Neutral video settings note shown when instance limits cap screen share quality. {resolution} is a short label such as 1080p and {frameRate} is a whole number such as 30. FPS is a technical token.
 #: src/features/user/components/modals/tabs/UserVideoTab.tsx
 msgid "This instance currently allows screen sharing up to {resolution} at {frameRate} FPS."
-msgstr "В этом экземпляре демонстрация экрана ограничена качеством {resolution} при {frameRate} FPS."
+msgstr "На этом сервере демонстрация экрана ограничена качеством {resolution} при {frameRate} FPS."
 
 #. Setup wizard body explaining why the administrator needs a recovery kit.
 #: src/features/app/components/setup/SetupRecoveryKitStep.tsx
 msgid "This instance doesn't use email, and you're the only administrator. If you forget your password, your recovery kit is the only way back into your account."
-msgstr "Этот экземпляр не использует почту, и вы его единственный администратор. Если вы забудете пароль, набор для восстановления будет единственным способом вернуться в аккаунт."
+msgstr "Этот сервер не использует почту, и вы его единственный администратор. Если вы забудете пароль, набор для восстановления будет единственным способом вернуться в аккаунт."
 
 #: src/features/moderation/components/report/ReportStepUnavailable.tsx
 msgid "This instance doesn't use email, so it can't take reports through this form. Report content from inside the app, or contact the administrators of this instance."
-msgstr "Этот экземпляр не использует электронную почту, поэтому не может принимать жалобы через эту форму. Пожалуйтесь на контент в приложении или свяжитесь с администраторами этого экземпляра."
+msgstr "Этот сервер не использует электронную почту, поэтому не может принимать жалобы через эту форму. Пожалуйтесь на контент в приложении или свяжитесь с администраторами этого сервера."
 
 #. Title of the dialog shown when someone tries to use the microphone, camera or screen sharing on a self-hosted instance opened over plain HTTP. HTTPS is a technical term, keep it as is.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "This instance doesn't use HTTPS"
-msgstr "Этот инстанс не использует HTTPS"
+msgstr "Этот сервер не использует HTTPS"
 
 #. Explanation shown in place of the single sign-on description when the instance offers no SSO provider.
 #: src/features/auth/flow/AuthSsoPanel.tsx
@@ -38202,17 +38202,17 @@ msgstr "В этой организации еще не настроен един
 #. Description of the account settings row for single sign-on when the instance requires it. providerName is the provider name typed by the admin.
 #: src/features/user/components/modals/tabs/account_security_tab/SsoDisconnectRow.tsx
 msgid "This instance requires you to sign in with {providerName}."
-msgstr "Этот экземпляр требует входа через {providerName}."
+msgstr "Этот сервер требует входа через {providerName}."
 
 #. Description of the account settings row for single sign-on when the instance requires it and the admin has not given the provider a name.
 #: src/features/user/components/modals/tabs/account_security_tab/SsoDisconnectRow.tsx
 msgid "This instance requires you to sign in with single sign-on."
-msgstr "Этот экземпляр требует использовать единый вход."
+msgstr "Этот сервер требует использовать единый вход."
 
 #. Setup wizard explanation of why the sign-in method is fixed: the instance is older than username sign-in.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
 msgid "This instance was upgraded from a version of Fluxer that used email sign-in, so it stays on email."
-msgstr "Этот экземпляр обновлён с версии Fluxer, где использовался вход по почте, поэтому он остаётся на почте."
+msgstr "Этот сервер обновлён с версии Fluxer, где использовался вход по почте, поэтому он остаётся на почте."
 
 #. Helper text shown on an invite embed while streaming privacy is active.
 #: src/features/channel/components/InviteEmbed.tsx
@@ -38334,7 +38334,7 @@ msgstr "Это ваш последний ключ доступа. После е�
 #. Setup wizard body for creating the administrator account.
 #: src/features/app/components/setup/SetupAccountStep.tsx
 msgid "This is your own account, and it can change every setting on this instance."
-msgstr "Это ваш собственный аккаунт, и с ним можно менять любые настройки этого экземпляра."
+msgstr "Это ваш собственный аккаунт, и с ним можно менять любые настройки этого сервера."
 
 #. Hint under the push-to-talk key recorder in voice settings on Linux when the desktop owns system-wide shortcuts. {settingsTabName} is the name of the settings tab with keyboard shortcuts and {sectionName} the title of its system-wide shortcuts section, both filled in by the app. {productName} is the app name.
 #: src/features/user/components/modals/tabs/keybinds_tab/SystemShortcutRowHint.tsx
@@ -38344,7 +38344,7 @@ msgstr "Эта клавиша работает, пока {productName} в фок
 #. Extra file-too-large alert sentence shown when premium upload-limit upgrades are unavailable.
 #: src/features/messaging/components/alerts/FileSizeTooLargeModal.tsx
 msgid "This limit is configured by your instance administrator."
-msgstr "Это ограничение установлено администратором вашего экземпляра."
+msgstr "Это ограничение установлено администратором вашего сервера."
 
 #. Body in the channel gate modal for a mature link channel when no custom warning is set.
 #: src/features/channel/components/modals/ChannelAccessGateModal.tsx
@@ -38518,7 +38518,7 @@ msgstr "Этот тариф недоступен. Обратитесь в под
 #. Error modal body shown on a self-hosted instance when the selected Plutonium plan has no price ID configured.
 #: src/features/app/components/dialogs/components/plutonium/hooks/useCheckoutActions.tsx
 msgid "This plan isn't available. Contact the administrators of this instance."
-msgstr "Этот тариф недоступен. Обратитесь к администраторам этого экземпляра."
+msgstr "Этот тариф недоступен. Обратитесь к администраторам этого сервера."
 
 #: src/features/app/components/dialogs/components/plutonium/RefundsSection.tsx
 msgid "This purchase is not eligible for a refund."
@@ -38593,7 +38593,7 @@ msgstr "Срок действия этой ссылки для сброса па
 #. Body of the first setup wizard screen. An instance is one installation of Fluxer run by the person reading this.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
 msgid "This sets up your instance, the copy of Fluxer you installed, and creates your account on it. It takes about five minutes. You can change most choices later in the admin panel, and a screen tells you when you can't."
-msgstr "Здесь вы настраиваете свой экземпляр, то есть установленную вами копию Fluxer, и создаёте в нём свой аккаунт. Это займёт около пяти минут. Большинство настроек можно изменить позже в панели администратора, а если что-то изменить нельзя, экран об этом скажет."
+msgstr "Здесь вы настраиваете свой сервер, то есть установленную вами копию Fluxer, и создаёте на нём свой аккаунт. Это займёт около пяти минут. Большинство настроек можно изменить позже в панели администратора, а если что-то изменить нельзя, экран об этом скажет."
 
 #. Label in the accessibility tab. Preserve {linkPreviewExampleUrl}; it is inserted by code.
 #: src/features/user/components/modals/tabs/AccessibilityTab.tsx
@@ -38733,7 +38733,7 @@ msgstr "Этот голосовой канал использует сквозн
 #. Error shown when someone tries to join an end-to-end encrypted voice channel on a self-hosted instance opened over plain HTTP. HTTPS is a technical term, keep it as is.
 #: src/features/voice/engine/media_engine_facade/shared.ts
 msgid "This voice channel uses end-to-end encryption. Browsers only allow encrypted calls on sites that use HTTPS, and this instance doesn't use HTTPS."
-msgstr "Этот голосовой канал использует сквозное шифрование. Браузеры разрешают зашифрованные звонки только на сайтах с HTTPS, а этот инстанс не использует HTTPS."
+msgstr "Этот голосовой канал использует сквозное шифрование. Браузеры разрешают зашифрованные звонки только на сайтах с HTTPS, а этот сервер не использует HTTPS."
 
 #. Description text in the channel and chat user message. Preserve {silentMention}; it is inserted by code.
 #: src/features/channel/components/UserMessage.tsx
@@ -41336,7 +41336,7 @@ msgstr "Использовать стандартную строку загол�
 
 #: src/kitsulan/auth/RecoverWithCodePage.tsx
 msgid "Use one of the recovery codes you saved when you signed up, and choose a new password. Each code works once. Lost all of them? Ask your instance administrator."
-msgstr "Введите один из кодов восстановления, сохранённых при регистрации, и задайте новый пароль. Каждый код срабатывает один раз. Потеряли все? Попросите администратора инстанса."
+msgstr "Введите один из кодов восстановления, сохранённых при регистрации, и задайте новый пароль. Каждый код срабатывает один раз. Потеряли все? Попросите администратора сервера."
 
 #. Security settings: confirmation modal title for turning on passkey-based two-factor authentication.
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
@@ -41377,7 +41377,7 @@ msgstr "Использовать тему приложения для компь
 #. Accessible label for the official Fluxer instance option.
 #: src/features/auth/flow/instance_selector/InstancePickerRows.tsx
 msgid "Use the official Fluxer instance"
-msgstr "Использовать официальный экземпляр Fluxer"
+msgstr "Использовать официальный сервер Fluxer"
 
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/DesktopSettingsIndex.ts
@@ -42712,7 +42712,7 @@ msgstr "Не удалось подключиться к службе загру�
 
 #: src/features/messaging/components/alerts/AttachmentUploadConnectivityModal.tsx
 msgid "We couldn't connect to the attachment upload service. {PRODUCT_NAME} can fall back to the standard upload path for messages up to {fallbackSizeFormatted} total, but these attachments exceed that combined limit and can't be sent until connectivity is restored. Try again later or contact the administrators of this instance if this keeps happening."
-msgstr "Не удалось подключиться к службе загрузки вложений. {PRODUCT_NAME} может использовать стандартный путь загрузки для сообщений общим размером до {fallbackSizeFormatted}, но эти вложения превышают этот лимит и не могут быть отправлены до восстановления соединения. Повторите попытку позже или свяжитесь с администраторами этого экземпляра, если проблема не исчезнет."
+msgstr "Не удалось подключиться к службе загрузки вложений. {PRODUCT_NAME} может использовать стандартный путь загрузки для сообщений общим размером до {fallbackSizeFormatted}, но эти вложения превышают этот лимит и не могут быть отправлены до восстановления соединения. Повторите попытку позже или свяжитесь с администраторами этого сервера, если проблема не исчезнет."
 
 #. Error message after copying the CSS reference of a theme asset failed.
 #: src/features/theme_settings/components/AssetsSection.tsx
@@ -44289,7 +44289,7 @@ msgstr "Вы достигли бесплатного лимита в {count, plu
 #. Modal body shown when the bookmarks limit is reached on a self-hosted instance with no upgrade path. {count} is the bookmark cap.
 #: src/features/app/components/alerts/MaxBookmarksModal.tsx
 msgid "You have {count, plural, one {# bookmark} other {# bookmarks}}, the most your instance admin allows. Remove one to add another."
-msgstr "Вы достигли лимита в {count, plural, one {# закладку} few {# закладки} many {# закладок} other {# закладок}}. Этот лимит устанавливает администратор вашего экземпляра. Удалите одну, чтобы добавить другую."
+msgstr "Вы достигли лимита в {count, plural, one {# закладку} few {# закладки} many {# закладок} other {# закладок}}. Этот лимит устанавливает администратор вашего сервера. Удалите одну, чтобы добавить другую."
 
 #. Modal body shown when the free favorite-memes limit is reached and Plutonium would increase it. {count} is the free cap, {premiumCount} the Plutonium cap.
 #: src/features/app/components/alerts/MaxFavoriteMemesModal.tsx
@@ -44299,7 +44299,7 @@ msgstr "Вы достигли бесплатного лимита в {count, plu
 #. Modal body shown when the favorite-memes limit is reached on a self-hosted instance with no Plutonium upgrade path. {count} is the saved media cap.
 #: src/features/app/components/alerts/MaxFavoriteMemesModal.tsx
 msgid "You have {count, plural, one {# saved media item} other {# saved media items}}, the most your instance admin allows."
-msgstr "Вы достигли лимита в {count, plural, one {# сохраненный медиафайл} few {# сохраненных медиафайла} many {# сохраненных медиафайлов} other {# сохраненных медиафайлов}}. Этот лимит устанавливает администратор вашего экземпляра."
+msgstr "Вы достигли лимита в {count, plural, one {# сохраненный медиафайл} few {# сохраненных медиафайла} many {# сохраненных медиафайлов} other {# сохраненных медиафайлов}}. Этот лимит устанавливает администратор вашего сервера."
 
 #. Body of the error modal shown when the user is banned from a community in Explore.
 #: src/features/discovery/commands/DiscoveryJoinCommands.tsx
@@ -44904,7 +44904,7 @@ msgstr "Для вашего аккаунта требуется многофак
 
 #: src/features/auth/components/modals/SudoVerificationModal.tsx
 msgid "Your account requires multi-factor authentication, but no supported methods are set up on this device. Sign in on a device with your authenticator app or security key, or contact the administrators of this instance."
-msgstr "Для вашего аккаунта требуется многофакторная аутентификация, но на этом устройстве не настроены поддерживаемые методы. Войдите на устройстве с приложением-аутентификатором или ключом безопасности либо обратитесь к администраторам этого экземпляра."
+msgstr "Для вашего аккаунта требуется многофакторная аутентификация, но на этом устройстве не настроены поддерживаемые методы. Войдите на устройстве с приложением-аутентификатором или ключом безопасности либо обратитесь к администраторам этого сервера."
 
 #. Security settings: confirmation modal body for turning off passkey-based two-factor authentication when passkeys are the only second factor on the account.
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
@@ -44924,7 +44924,7 @@ msgstr "Ваше действие не удалось выполнить, так
 #. Modal body shown on a self-hosted instance when the safety system blocks the requested action. Keep plain and calm.
 #: src/features/auth/components/ContentBlockedHandler.tsx
 msgid "Your action could not be completed because it was flagged by our safety systems. If you believe this is a mistake, please contact the administrators of this instance."
-msgstr "Ваше действие не удалось выполнить, так как оно было отмечено нашими системами безопасности. Если вы считаете, что это ошибка, обратитесь к администраторам этого экземпляра."
+msgstr "Ваше действие не удалось выполнить, так как оно было отмечено нашими системами безопасности. Если вы считаете, что это ошибка, обратитесь к администраторам этого сервера."
 
 #. Report flow: section heading above the list of answers the reporter picked, on the summary screen.
 #: src/features/moderation/components/report_flow/ReportFlowCopy.ts
@@ -44968,12 +44968,12 @@ msgstr "Ваш браузер заблокировал окно редактор
 #. Error shown when the browser refuses a passkey because the page address does not match its domain.
 #: src/features/auth/utils/PasskeyErrorMessages.ts
 msgid "Your browser blocked the passkey because this page address does not match the passkey domain of this instance. Ask the instance owner to check the passkey domain setting."
-msgstr "Ваш браузер заблокировал ключ доступа, так как адрес этой страницы не совпадает с доменом ключа доступа этого экземпляра. Попросите владельца экземпляра проверить настройку домена ключа доступа."
+msgstr "Ваш браузер заблокировал ключ доступа, так как адрес этой страницы не совпадает с доменом ключа доступа этого сервера. Попросите владельца сервера проверить настройку домена ключа доступа."
 
 #. Error shown when the browser refuses a passkey because the page address does not match the domain the passkey belongs to. {rpId} is a domain name such as example.com.
 #: src/features/auth/utils/PasskeyErrorMessages.ts
 msgid "Your browser blocked the passkey because this page is not on {rpId}, the passkey domain of this instance. Ask the instance owner to check the passkey domain setting."
-msgstr "Ваш браузер заблокировал ключ доступа, так как эта страница не находится на {rpId} — домене ключа доступа этого экземпляра. Попросите владельца экземпляра проверить настройку домена ключа доступа."
+msgstr "Ваш браузер заблокировал ключ доступа, так как эта страница не находится на {rpId} — домене ключа доступа этого сервера. Попросите владельца сервера проверить настройку домена ключа доступа."
 
 #. Description under the "Share audio" switch in the web stream setup modal. The browser picker owns the final audio choice.
 #: src/features/voice/components/modals/screen_share_picker_modal/WebStreamSetupModal.tsx
@@ -45169,7 +45169,7 @@ msgstr "Установка приложения повреждена. Переу
 #. Extra line on the setup wizard account screen when the instance has no email service.
 #: src/features/app/components/setup/SetupAccountStep.tsx
 msgid "Your instance can't send email yet, so keep this password safe."
-msgstr "Ваш экземпляр пока не может отправлять письма, поэтому храните этот пароль надёжно."
+msgstr "Ваш сервер пока не может отправлять письма, поэтому храните этот пароль надёжно."
 
 #: src/features/relationship/components/modals/AddFriendsToGroupModal.tsx
 msgid "Your invite expires in 24 hours"
@@ -45201,7 +45201,7 @@ msgstr "Ваше сообщение не было доставлено, так �
 #. Message send error on a self-hosted instance when the safety system blocks the message.
 #: src/features/messaging/state/MessageQueue.tsx
 msgid "Your message could not be delivered because it was flagged by our safety systems. If you believe this is a mistake, please contact the administrators of this instance."
-msgstr "Ваше сообщение не было доставлено, так как оно было помечено нашей системой безопасности. Если вы считаете, что это ошибка, обратитесь к администраторам этого экземпляра."
+msgstr "Ваше сообщение не было доставлено, так как оно было помечено нашей системой безопасности. Если вы считаете, что это ошибка, обратитесь к администраторам этого сервера."
 
 #. System message in a DM after a send fails because the only community the two people share has turned off direct messages between members who are not friends.
 #: src/features/messaging/state/MessageQueue.tsx
