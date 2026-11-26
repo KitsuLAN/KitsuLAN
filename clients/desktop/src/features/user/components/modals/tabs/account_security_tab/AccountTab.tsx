@@ -15,10 +15,6 @@ import {
 } from '@app/features/user/components/modals/tabs/account_security_tab/AccountSecurityCard';
 import styles from '@app/features/user/components/modals/tabs/account_security_tab/AccountTab.module.css';
 import {
-	RecoveryKitReminderAlert,
-	RecoveryKitRow,
-} from '@app/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings';
-import {
 	canConnectSso,
 	SsoConnectRow,
 } from '@app/features/user/components/modals/tabs/account_security_tab/SsoConnectRow';
@@ -33,6 +29,7 @@ import {
 	HIDE_EMAIL_TOGGLE_DESCRIPTOR,
 	REVEAL_DESCRIPTOR as REVEAL_EMAIL_TOGGLE_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {RecoveryCodesRow} from '@app/kitsulan/auth/RecoveryCodesRow';
 import {AccountTiers, AccountVerificationNeeds} from '@fluxer/constants/src/AccountTierConstants';
 import {hasUserTrait, UserTraits} from '@fluxer/constants/src/UserTraitConstants';
 import {msg} from '@lingui/core/macro';
@@ -244,23 +241,15 @@ export const AccountTabContent: React.FC<AccountTabProps> = observer(({user, sho
 			{needsPassword && !credentialsManaged && (
 				<UnclaimedAccountAlert data-flx="user.account-security-tab.account-tab.account-tab-content.unclaimed-account-alert" />
 			)}
-			{showsRecoveryKit && (
-				<RecoveryKitReminderAlert
-					user={user}
-					data-flx="user.account-security-tab.account-tab.account-tab-content.recovery-kit-reminder-alert"
-				/>
-			)}
 			<AccountSecurityCard
 				aria-label={i18n._(SIGN_IN_METHODS_DESCRIPTOR)}
 				data-flx="user.account-security-tab.account-tab.account-tab-content.rows"
 			>
 				{emailRow}
 				{passwordRow}
+				{/* KitsuLAN: коды восстановления ядра (Р12) вместо набора Fluxer и его напоминания. */}
 				{showsRecoveryKit && (
-					<RecoveryKitRow
-						user={user}
-						data-flx="user.account-security-tab.account-tab.account-tab-content.recovery-kit-row"
-					/>
+					<RecoveryCodesRow data-flx="user.account-security-tab.account-tab.account-tab-content.recovery-codes-row" />
 				)}
 				{canConnectSso(user) ? (
 					<SsoConnectRow data-flx="user.account-security-tab.account-tab.account-tab-content.sso-connect-row" />

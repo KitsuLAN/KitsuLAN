@@ -30,6 +30,7 @@ import {
 	PRIVACY_DESCRIPTOR as PRIVACY_SAFETY_DESCRIPTOR,
 } from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
 import {LOOK_AND_FEEL_DESCRIPTOR, MESSAGES_AND_MEDIA_DESCRIPTOR} from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import type {I18n, MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {Trans} from '@lingui/react/macro';
@@ -145,13 +146,20 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		category: 'user_settings',
 		label: PRIVACY_SAFETY_DESCRIPTOR,
 		icon: EyeSlashIcon,
+		// KitsuLAN: все разделы вкладки спрятаны, пока их нет у ядра.
+		isVisible: () =>
+			KitsulanCapabilities.profileDetails ||
+			KitsulanCapabilities.dmPrivacy ||
+			KitsulanCapabilities.sensitiveContent ||
+			KitsulanCapabilities.dataExport,
 	},
 	{
 		type: 'linked_accounts',
 		category: 'user_settings',
 		label: CONNECTIONS_DESCRIPTOR,
 		icon: UserListIcon,
-		isVisible: shouldShowClaimedAccountSettings,
+		// KitsuLAN: привязок внешних учётных записей пока нет (Ш8).
+		isVisible: () => KitsulanCapabilities.connections && shouldShowClaimedAccountSettings(),
 	},
 	{
 		type: 'blocked_users',

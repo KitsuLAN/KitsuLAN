@@ -3,7 +3,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
-  alias Kitsulan.{Identity, Registration}
+  alias Kitsulan.{Identity, Profiles, Registration}
   alias Kitsulan.Identity.Handle
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
@@ -18,6 +18,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       V1.RegenerateRecoveryCodesRequest,
       V1.RegenerateRecoveryCodesResponse
 
+  rpc "UpdateProfile", V1.UpdateProfileRequest, V1.UpdateProfileResponse
+  rpc "ChangePassword", V1.ChangePasswordRequest, V1.ChangePasswordResponse
   rpc "ListDevices", V1.ListDevicesRequest, V1.ListDevicesResponse
   rpc "RevokeDevice", V1.RevokeDeviceRequest, V1.RevokeDeviceResponse
 
@@ -95,6 +97,28 @@ defmodule KitsulanWeb.Rpc.IdentityService do
            Limits.check(:regenerate_codes, context.remote_ip, Integer.to_string(context.user.id)),
          {:ok, codes} <- Identity.regenerate_recovery_codes(context.user, request.password) do
       {:ok, %V1.RegenerateRecoveryCodesResponse{recovery_codes: codes}}
+    end
+  end
+
+  def update_profile(%V1.UpdateProfileRequest{} = request, context) do
+    attrs = %{handle: request.username, display_name: request.display_name}
+
+    with {:ok, user} <- Profiles.update(context.user, attrs) do
+      {:ok, %V1.UpdateProfileResponse{user: Proto.user(user)}}
+    end
+  end
+
+  def change_password(%V1.ChangePasswordRequest{} = request, context) do
+    with :ok <-
+           Limits.check(:change_password, context.remote_ip, Integer.to_string(context.user.id)),
+         {:ok, result} <-
+           Identity.change_password(
+             context.user,
+             context.device,
+             request.current_password,
+             request.new_password
+           ) do
+      {:ok, %V1.ChangePasswordResponse{revoked_devices: result.revoked_devices}}
     end
   end
 

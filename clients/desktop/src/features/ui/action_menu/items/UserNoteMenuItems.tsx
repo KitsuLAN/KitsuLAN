@@ -5,6 +5,7 @@ import {AddNoteIcon} from '@app/features/ui/action_menu/ContextMenuIcons';
 import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import type {User} from '@app/features/user/models/User';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -21,6 +22,8 @@ export const AddNoteMenuItem: React.FC<AddNoteMenuItemProps> = observer(({user, 
 		UserProfileCommands.openUserProfile(user.id, undefined, true);
 		onClose();
 	}, [onClose, user.id]);
+	// KitsuLAN: заметок о пользователях пока нет — пункта нет во всех меню.
+	if (!KitsulanCapabilities.userNotes) return null;
 	return (
 		<MenuItem
 			icon={<AddNoteIcon data-flx="ui.action-menu.items.user-note-menu-items.add-note-menu-item.add-note-icon" />}

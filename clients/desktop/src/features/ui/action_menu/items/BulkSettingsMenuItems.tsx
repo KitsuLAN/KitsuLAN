@@ -23,6 +23,7 @@ import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuil
 import type {UserSettingsPatch} from '@app/features/user/commands/UserSettingsCommands';
 import * as UserSettingsCommands from '@app/features/user/commands/UserSettingsCommands';
 import UserSettings from '@app/features/user/state/UserSettings';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {GroupDmAddPermissionFlags, IncomingCallFlags} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
@@ -304,7 +305,8 @@ export const BulkGuildSettingsMenuItems: React.FC<BulkGuildSettingsMenuItemsProp
 				)}
 				data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-item-submenu--2"
 			/>
-			{!RuntimeConfig.directMessagesDisabled && (
+			{/* KitsuLAN: ограничений личных сообщений по сообществам пока нет (Р50). */}
+			{KitsulanCapabilities.dmPrivacy && !RuntimeConfig.directMessagesDisabled && (
 				<MenuItemSubmenu
 					label={i18n._(COMMUNITY_PRIVACY_SETTINGS_DESCRIPTOR)}
 					disabled={!hasGuilds}
@@ -443,6 +445,8 @@ export const BulkDMSettingsMenuItems: React.FC<BulkDMSettingsMenuItemsProps> = o
 				)}
 				data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-dm-settings-menu-items.menu-item-submenu--2"
 			/>
+			{/* KitsuLAN: звонков и групповых личных каналов нет (Р25). */}
+			{KitsulanCapabilities.dmPrivacy && (
 			<MenuItemSubmenu
 				label={i18n._(DM_PRIVACY_SETTINGS_DESCRIPTOR)}
 				render={() => (
@@ -493,6 +497,7 @@ export const BulkDMSettingsMenuItems: React.FC<BulkDMSettingsMenuItemsProps> = o
 				)}
 				data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-dm-settings-menu-items.menu-item-submenu--3"
 			/>
+			)}
 		</>
 	);
 });

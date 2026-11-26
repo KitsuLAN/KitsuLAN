@@ -16,6 +16,7 @@ import {
 	PROFILE_BADGES_DESCRIPTOR,
 	PROFILE_CUSTOMIZATION_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 
 
@@ -52,6 +53,8 @@ export const generalSettingsSections = [
 		label: LINKED_CONNECTIONS_DESCRIPTOR,
 		keywords: [],
 		isAdvanced: false,
+		// KitsuLAN: привязок внешних учётных записей пока нет (Ш8).
+		isVisible: () => KitsulanCapabilities.connections,
 	},
 	{id: 'signed-in-devices', tabType: 'devices', label: SIGNED_IN_DEVICES_DESCRIPTOR, keywords: [], isAdvanced: false},
 	{

@@ -19,6 +19,7 @@ import styles from '@app/features/user/components/modals/StatusChangeBottomSheet
 import {normalizeCustomStatus} from '@app/features/user/state/CustomStatus';
 import StatusExpiry from '@app/features/user/state/StatusExpiry';
 import Users from '@app/features/user/state/Users';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import type {StatusType} from '@fluxer/constants/src/StatusConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import type {MessageDescriptor} from '@lingui/core';
@@ -185,7 +186,8 @@ const CustomStatusSection = observer(({onOpenEditor}: CustomStatusSectionProps) 
 	const normalizedExisting = normalizeCustomStatus(existingCustomStatus);
 	const hasExistingStatus = Boolean(normalizedExisting);
 	const [isSaving, setIsSaving] = useState(false);
-	if (!hasExistingStatus || !normalizedExisting) {
+	// KitsuLAN: своего статус-текста пока нет (Р58) — ни показа, ни редактора.
+	if (!KitsulanCapabilities.customStatus || !hasExistingStatus || !normalizedExisting) {
 		return null;
 	}
 	const handleClear = async () => {

@@ -4,6 +4,7 @@ import {VERIFY_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescripto
 import {shouldShowClaimedAccountSettings} from '@app/features/user/components/settings_utils/SettingsVisibility';
 import type {SearchableSettingDescriptor} from '@app/features/user/components/settings_utils/search_index/SearchIndexTypes';
 import {CONNECTIONS_DESCRIPTOR} from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 
 const LINKED_ACCOUNTS_DESCRIPTOR = msg({
@@ -60,6 +61,7 @@ export const linkedAccountsIndex: Array<SearchableSettingDescriptor> = [
 			SOCIAL_DESCRIPTOR,
 		],
 		description: LINK_EXTERNAL_ACCOUNTS_AND_DOMAINS_TO_YOUR_PROFILE_DESCRIPTOR,
-		isVisible: shouldShowClaimedAccountSettings,
+		// KitsuLAN: привязок внешних учётных записей пока нет (Ш8).
+		isVisible: () => KitsulanCapabilities.connections && shouldShowClaimedAccountSettings(),
 	},
 ];

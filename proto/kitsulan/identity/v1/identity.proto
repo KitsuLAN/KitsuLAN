@@ -125,7 +125,7 @@ message Account {
   uint32 recovery_codes_left = 4;
 }
 
-// Вход, восстановление и устройства. Команды — по HTTP
+// Вход, восстановление, профиль и устройства. Команды — по HTTP
 // (docs/contracts/transport.md).
 service IdentityService {
   // Регистрация без почты и телефона. Без сессии. Ключа идемпотентности нет:
@@ -148,6 +148,15 @@ service IdentityService {
   }
   // Выдать новый набор кодов; старые гаснут.
   rpc RegenerateRecoveryCodes(RegenerateRecoveryCodesRequest) returns (RegenerateRecoveryCodesResponse);
+  // Изменить имя пользователя и отображаемое имя. Только в сети, не
+  // офлайн-действие: занято ли имя, решается в момент изменения. Новое видят
+  // все, кто видит пользователя, — событием `UserUpdated`.
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Сменить пароль, подтвердив текущим. Сессии остальных устройств гаснут
+  // (их шлюз закрывается с кодом 4009); сессия этого устройства остаётся.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -221,6 +230,31 @@ message RegenerateRecoveryCodesRequest {
 
 message RegenerateRecoveryCodesResponse {
   repeated string recovery_codes = 1;
+}
+
+// Незаданное поле не меняется. Правила — как у `RegisterRequest`.
+message UpdateProfileRequest {
+  // Имя пользователя (`User.handle`): уникально в инстансе (Р11), занятое —
+  // ALREADY_EXISTS.
+  optional string username = 1;
+  // Пустое — показывать handle.
+  optional string display_name = 2;
+}
+
+message UpdateProfileResponse {
+  User user = 1;
+}
+
+message ChangePasswordRequest {
+  // Неверный — PERMISSION_DENIED.
+  string current_password = 1;
+  // Правила — как у `RegisterRequest.password`.
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {
+  // Сколько сессий других устройств закрыто.
+  uint32 revoked_devices = 1;
 }
 
 message ListDevicesRequest {}

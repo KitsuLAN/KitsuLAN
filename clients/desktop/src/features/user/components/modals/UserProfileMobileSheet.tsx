@@ -76,6 +76,7 @@ import {SEND_FRIEND_REQUEST_DESCRIPTOR, UNBLOCK_USER_DESCRIPTOR} from '@app/feat
 import {shouldShowDiscriminator} from '@app/features/user/utils/UserTagUtils';
 import * as CallUtils from '@app/features/voice/utils/CallUtils';
 import {hasActiveDirectCallWithUser} from '@app/features/voice/utils/PrivateCallMenuUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -858,7 +859,8 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 														)}
 												</div>
 											)}
-											{!hidePrivateDetails && (
+											{/* KitsuLAN: заметок о пользователях пока нет. */}
+											{KitsulanCapabilities.userNotes && !hidePrivateDetails && (
 												<button
 													type="button"
 													onClick={() => setNoteSheetOpen(true)}
@@ -905,7 +907,7 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 						)}
 					</div>
 				</BottomSheet>
-				{!hidePrivateDetails && (
+				{KitsulanCapabilities.userNotes && !hidePrivateDetails && (
 					<NoteEditSheet
 						isOpen={noteSheetOpen}
 						onClose={() => setNoteSheetOpen(false)}

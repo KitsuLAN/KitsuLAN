@@ -421,8 +421,8 @@ export type ChannelChange = Message$1<"kitsulan.message.v1.ChannelChange"> & {
     /**
      * Сообщение создано или изменено — в том числе реакция или закреп: клиент
      * вставляет или заменяет. Несколько изменений одного сообщения в ответе
-     * приходят одним, последним: `pts` идут с пропусками, клиент берёт
-     * итоговый `ChannelChanges.pts`.
+     * приходят одним — на месте первого, с текущим сообщением: `pts` идут с
+     * пропусками, клиент берёт итоговый `ChannelChanges.pts`.
      *
      * @generated from field: kitsulan.message.v1.Message upserted = 2;
      */

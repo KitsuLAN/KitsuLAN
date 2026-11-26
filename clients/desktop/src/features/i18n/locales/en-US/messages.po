@@ -7901,6 +7901,10 @@ msgstr "Codes"
 msgid "Codes from your authenticator app are your second step when you sign in."
 msgstr "Codes from your authenticator app are your second step when you sign in."
 
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Codes left: {left}. Each one lets you back in once if you forget the password."
+msgstr "Codes left: {left}. Each one lets you back in once if you forget the password."
+
 #. Short label in the unread channels content.
 #: src/features/app/components/floating/UnreadChannelsContent.tsx
 msgid "Collapse"
@@ -9400,6 +9404,11 @@ msgstr "Could not load the instance configuration. Try reloading the page."
 #: src/features/auth/flow/AuthRuntimeTargetBoundary.tsx
 msgid "Could not load this page"
 msgstr "Could not load this page"
+
+#. Error title shown when making a new set of account recovery codes fails.
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Could not make new recovery codes"
+msgstr "Could not make new recovery codes"
 
 #. Body of the modal shown when a screen share attempt fails. Advises the user to try sharing the full screen.
 #: src/features/voice/components/alerts/ScreenShareFailedModal.tsx
@@ -18890,6 +18899,16 @@ msgstr "Make group owner"
 msgid "Make it look like yours"
 msgstr "Make it look like yours"
 
+#. Confirm button that replaces the account recovery codes with a new set.
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Make new codes"
+msgstr "Make new codes"
+
+#. Title of the confirmation shown before replacing the account recovery codes with a new set.
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Make new recovery codes?"
+msgstr "Make new recovery codes?"
+
 #. Shown above the code on the browser approval page when the app cannot be signed in automatically. PRODUCT_NAME is the app name, such as Fluxer.
 #: src/features/auth/flow/HandoffApprovalFlow.tsx
 msgid "Make sure this code matches the one in the {PRODUCT_NAME} app."
@@ -21225,6 +21244,10 @@ msgstr "No channels available"
 #: src/features/search/components/search/ChannelFilterSheet.tsx
 msgid "No channels found"
 msgstr "No channels found"
+
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "No codes left. Make new ones so you can get back in without the password."
+msgstr "No codes left. Make new ones so you can get back in without the password."
 
 #. Heading on the home page when the instance turns off direct messages and friends and the user is in no community.
 #: src/features/channel/components/direct_message/DirectMessageLayout.tsx
@@ -24976,6 +24999,10 @@ msgstr "Recovery"
 #: src/kitsulan/auth/RecoverWithCodePage.tsx
 msgid "Recovery code"
 msgstr "Recovery code"
+
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Recovery codes"
+msgstr "Recovery codes"
 
 #. Label for the account recovery key in the recovery kit modal and the printed kit.
 #. Label for the recovery key field on the account recovery page.
@@ -38125,6 +38152,11 @@ msgstr "Your code"
 #: src/features/auth/flow/HandoffCodeDisplay.tsx
 msgid "Your code is ready"
 msgstr "Your code is ready"
+
+#. Body of the confirmation shown before replacing the account recovery codes with a new set.
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Your current codes stop working as soon as the new ones are made."
+msgstr "Your current codes stop working as soon as the new ones are made."
 
 #. Body of the confirmation shown before replacing an existing account recovery kit.
 #: src/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings.tsx

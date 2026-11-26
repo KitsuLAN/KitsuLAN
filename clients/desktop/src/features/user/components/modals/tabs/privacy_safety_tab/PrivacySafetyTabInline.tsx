@@ -22,6 +22,7 @@ import {
 	PROFILE_PRIVACY_LABEL_DESCRIPTOR as PROFILE_PRIVACY_DESCRIPTOR,
 	SENSITIVE_CONTENT_2_DESCRIPTOR as SENSITIVE_CONTENT_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -50,15 +51,19 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 			className={styles.container}
 			data-flx="user.privacy-safety-tab.privacy-dashboard-content.container"
 		>
-			<SettingsSection
-				id="profile-privacy"
-				tabType="privacy_safety"
-				title={i18n._(PROFILE_PRIVACY_DESCRIPTOR)}
-				data-flx="user.privacy-safety-tab.privacy-dashboard-content.profile-privacy"
-			>
-				<ProfilePrivacyTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.profile-privacy-tab" />
-			</SettingsSection>
-			{shouldShowFriendsAndDirectMessageSettings() && (
+			{/* KitsuLAN: скрывать в профиле нечего — у ядра только имена (Capabilities.profileDetails). */}
+			{KitsulanCapabilities.profileDetails && (
+				<SettingsSection
+					id="profile-privacy"
+					tabType="privacy_safety"
+					title={i18n._(PROFILE_PRIVACY_DESCRIPTOR)}
+					data-flx="user.privacy-safety-tab.privacy-dashboard-content.profile-privacy"
+				>
+					<ProfilePrivacyTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.profile-privacy-tab" />
+				</SettingsSection>
+			)}
+			{/* KitsuLAN: кто может писать, звонить и звать в друзья — пока не настраивается (Р25, Р50). */}
+			{KitsulanCapabilities.dmPrivacy && shouldShowFriendsAndDirectMessageSettings() && (
 				<SettingsSection
 					id="connections"
 					tabType="privacy_safety"
@@ -68,7 +73,7 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 					<ConnectionsTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.connections-tab" />
 				</SettingsSection>
 			)}
-			{shouldShowDirectMessageSettings() && (
+			{KitsulanCapabilities.dmPrivacy && shouldShowDirectMessageSettings() && (
 				<SettingsSection
 					id="communication"
 					tabType="privacy_safety"
@@ -81,7 +86,7 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 					/>
 				</SettingsSection>
 			)}
-			{shouldShowFriendSettings() && (
+			{KitsulanCapabilities.dmPrivacy && shouldShowFriendSettings() && (
 				<SettingsSection
 					id="active-now"
 					tabType="privacy_safety"
@@ -91,14 +96,20 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 					<ActiveNowTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.active-now-tab" />
 				</SettingsSection>
 			)}
-			<SettingsSection
-				id="sensitive-content"
-				tabType="privacy_safety"
-				title={i18n._(SENSITIVE_CONTENT_DESCRIPTOR)}
-				data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content"
-			>
-				<SensitiveContentTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content-tab" />
-			</SettingsSection>
+			{/* KitsuLAN: фильтров чувствительных медиа у ядра нет (Capabilities.sensitiveContent). */}
+			{KitsulanCapabilities.sensitiveContent && (
+				<SettingsSection
+					id="sensitive-content"
+					tabType="privacy_safety"
+					title={i18n._(SENSITIVE_CONTENT_DESCRIPTOR)}
+					data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content"
+				>
+					<SensitiveContentTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content-tab" />
+				</SettingsSection>
+			)}
+			{/* KitsuLAN: выгрузки данных и удаления своих сообщений пачкой пока нет. */}
+			{KitsulanCapabilities.dataExport && (
+			<>
 			<SettingsSection
 				id="data-export"
 				tabType="privacy_safety"
@@ -115,6 +126,8 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 			>
 				<DataDeletionTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-deletion-tab" />
 			</SettingsSection>
+			</>
+			)}
 		</div>
 	);
 });

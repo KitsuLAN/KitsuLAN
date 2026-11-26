@@ -25,6 +25,7 @@ import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {canEditOwnProfileBadges, canOpenProfileEditor} from '@app/features/user/utils/ProfileEditAccess';
 import {createMockProfile} from '@app/features/user/utils/ProfileUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {GearIcon, NotePencilIcon, PencilIcon} from '@phosphor-icons/react';
@@ -196,6 +197,8 @@ export const YouPage = observer(({onAvatarClick}: YouPageProps) => {
 										/>
 									</div>
 								)}
+								{/* KitsuLAN: заметок о пользователях пока нет. */}
+								{KitsulanCapabilities.userNotes && (
 								<button
 									type="button"
 									onClick={() => setNoteSheetOpen(true)}
@@ -219,11 +222,13 @@ export const YouPage = observer(({onAvatarClick}: YouPageProps) => {
 										<NotePencilIcon className={styles.noteIcon} data-flx="app.you-page.note-icon" />
 									</div>
 								</button>
+								)}
 							</div>
 						</div>
 					</div>
 				</Scroller>
 			</div>
+			{KitsulanCapabilities.userNotes && (
 			<NoteEditSheet
 				isOpen={noteSheetOpen}
 				onClose={() => setNoteSheetOpen(false)}
@@ -231,6 +236,7 @@ export const YouPage = observer(({onAvatarClick}: YouPageProps) => {
 				initialNote={userNote}
 				data-flx="app.you-page.note-edit-sheet"
 			/>
+			)}
 		</>
 	);
 });

@@ -57,6 +57,7 @@ import {canEditOwnProfileBadges, canOpenProfileEditor} from '@app/features/user/
 import {createMockProfile} from '@app/features/user/utils/ProfileUtils';
 import {copyVoiceDiagnostics} from '@app/features/voice/commands/VoiceDiagnosticsCommands';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {MEDIA_PROXY_PROFILE_BANNER_SIZE_POPOUT} from '@fluxer/constants/src/MediaProxyAssetSizes';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import type {MessageDescriptor} from '@lingui/core';
@@ -475,6 +476,8 @@ export const UserAreaPopout = observer(() => {
 							}
 							data-flx="app.floating.user-area-popout.profile-card-user-info"
 						/>
+						{/* KitsuLAN: своего статус-текста пока нет (Р58). */}
+						{KitsulanCapabilities.customStatus && (
 						<div className={styles.customStatusRow} data-flx="app.floating.user-area-popout.custom-status-row">
 							{hasCustomStatus ? (
 								<CustomStatusDisplay
@@ -511,6 +514,7 @@ export const UserAreaPopout = observer(() => {
 								</FocusRing>
 							)}
 						</div>
+						)}
 						<UserProfilePreviewBio
 							profile={profile}
 							profileData={profileData}

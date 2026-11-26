@@ -8,6 +8,7 @@ import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import styles from '@app/features/user/components/profile/profile_card/ProfileCardActions.module.css';
 import UserNote from '@app/features/user/state/UserNote';
 import {EDIT_NOTE_DESCRIPTOR} from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useLingui} from '@lingui/react/macro';
 import {ListPlusIcon, SnowflakeIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
@@ -28,7 +29,8 @@ export const ProfileCardActions: React.FC<ProfileCardActionsProps> = observer(({
 	const copyIdButtonRef = useRef<HTMLButtonElement>(null);
 	return (
 		<>
-			{!StreamerMode.shouldHidePersonalInformation && (
+			{/* KitsuLAN: заметок о пользователях пока нет. */}
+			{KitsulanCapabilities.userNotes && !StreamerMode.shouldHidePersonalInformation && (
 				<div
 					className={clsx(styles.noteButtonContainer, isHovering && styles.noteButtonContainerVisible)}
 					data-flx="user.profile.profile-card.profile-card-actions.note-button-container"

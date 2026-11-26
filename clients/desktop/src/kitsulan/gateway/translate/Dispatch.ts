@@ -23,7 +23,7 @@ import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMember
 import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import type {UserSettingsResponse} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
-import type {Channel} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import type {Channel, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
@@ -120,6 +120,10 @@ export interface TranslateContext {
 	/** Язык интерфейса на устройстве: им Fluxer получает настройки, где язык не выбран. */
 	readonly deviceLocale: string;
 	user(userId: bigint): User | undefined;
+	/** Участник, которого сессия видела: свой — из `Ready`, другие — из кусков участников и событий. */
+	member(guildId: bigint, userId: bigint): Member | undefined;
+	/** Гильдии, где сессия видела пользователя участником; все они — свои. */
+	memberGuildIds(userId: bigint): ReadonlyArray<bigint>;
 	channel(channelId: bigint): Channel | undefined;
 	/** Каналы категории. */
 	children(categoryId: bigint): ReadonlyArray<Channel>;

@@ -223,14 +223,106 @@ defmodule Kitsulan.Identity do
     end
   end
 
+  # --- Профиль и пароль ---
+
+  @doc """
+  Изменить handle и отображаемое имя: `attrs` — `%{handle: строка | nil,
+  display_name: строка | nil}`, nil — не менять. Правила — как при
+  регистрации; занятый handle — ALREADY_EXISTS. Ошибки — у полей запроса
+  `UpdateProfile`: `username` и `display_name`. Кому показать новое — решает
+  вызывающий (`Kitsulan.Profiles`).
+  """
+  @spec update_profile(User.t(), map()) :: {:ok, User.t()} | {:error, Error.t()}
+  def update_profile(%User{} = user, attrs) do
+    with {:ok, changes} <- profile_changes(attrs) do
+      user
+      |> Ecto.Changeset.change(changes)
+      |> Ecto.Changeset.unique_constraint(:handle)
+      |> Repo.update()
+      |> case do
+        {:ok, user} ->
+          {:ok, user}
+
+        {:error, %Ecto.Changeset{errors: [{:handle, _} | _]}} ->
+          {:error,
+           Error.new(:already_exists, "имя пользователя занято",
+             field_violations: [{"username", "имя пользователя занято"}]
+           )}
+
+        {:error, changeset} ->
+          {:error, account_error(:user, changeset)}
+      end
+    end
+  end
+
+  defp profile_changes(attrs) do
+    with {:ok, handle} <- maybe(attrs.handle, &check_handle(&1, "username")),
+         {:ok, name} <- maybe(attrs.display_name, &check_display_name/1) do
+      {:ok, Map.reject(%{handle: handle, display_name: name}, fn {_k, v} -> is_nil(v) end)}
+    end
+  end
+
+  defp maybe(nil, _check), do: {:ok, nil}
+  defp maybe(value, check), do: check.(value)
+
+  @doc """
+  Сменить пароль, подтвердив текущим. Сессии остальных устройств гаснут, как
+  при смене пароля через восстановление (Р31): кто-то мог знать старый.
+  Сессия `current` остаётся — с этого устройства пароль и меняют.
+  """
+  @spec change_password(User.t(), Device.t(), String.t(), String.t()) ::
+          {:ok, %{revoked_devices: non_neg_integer()}} | {:error, Error.t()}
+  def change_password(%User{id: user_id}, %Device{} = current, current_password, new_password) do
+    with :ok <- check_password(new_password, "new_password"),
+         {:ok, credential} <- verify_password(user_id, current_password) do
+      hash = Argon2.hash_pwd_salt(new_password)
+
+      {:ok, ids} =
+        Repo.transaction(fn repo ->
+          repo.update_all(from(c in Credential, where: c.id == ^credential.id),
+            set: [secret: hash, updated_at: DateTime.utc_now()]
+          )
+
+          {_count, ids} =
+            repo.update_all(
+              from(d in Device,
+                where: d.user_id == ^user_id and d.id != ^current.id and is_nil(d.revoked_at),
+                select: d.id
+              ),
+              set: [revoked_at: DateTime.utc_now()]
+            )
+
+          ids
+        end)
+
+      Enum.each(ids, &announce_revoked/1)
+      {:ok, %{revoked_devices: length(ids)}}
+    end
+  end
+
+  defp verify_password(user_id, password) do
+    credential = Repo.get_by(Credential, user_id: user_id, kind: :password)
+
+    if credential && Argon2.verify_pass(password, credential.secret) do
+      {:ok, credential}
+    else
+      unless credential, do: Argon2.no_user_verify()
+
+      {:error,
+       Error.new(:permission_denied, "неверный пароль",
+         field_violations: [{"current_password", "неверный пароль"}]
+       )}
+    end
+  end
+
   # --- Проверки полей ---
 
-  defp check_handle(handle) do
+  defp check_handle(handle, field \\ "handle") do
     handle = Handle.normalize(handle)
 
     case Handle.validate(handle) do
       :ok -> {:ok, handle}
-      {:error, reason} -> {:error, Error.invalid("handle", reason)}
+      {:error, reason} -> {:error, Error.invalid(field, reason)}
     end
   end
 

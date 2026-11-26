@@ -32,6 +32,7 @@ import {
 	SECURITY_KEY_DESCRIPTOR,
 	TWO_FACTOR_DESCRIPTOR,
 } from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 
 const MFA_DESCRIPTOR = msg({
@@ -155,6 +156,8 @@ export const accountSecuritySections = [
 			PERMANENT_DELETION_DESCRIPTOR,
 		],
 		isAdvanced: false,
+		// KitsuLAN: удалить или отключить учётную запись — решение отложено (Р77).
+		isVisible: () => KitsulanCapabilities.accountDeletion,
 	},
 	{
 		id: 'blocked_users',

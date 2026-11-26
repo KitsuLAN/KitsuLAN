@@ -2,7 +2,7 @@
 
 import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import type {Event, Ready} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
-import type {Channel} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import type {Channel, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
@@ -55,6 +55,8 @@ class NonceMap {
 export class SessionMirror {
 	private selfId = 0n;
 	private readonly users = new Map<bigint, User>();
+	/** Участники, которых сессия видела: гильдия → пользователь → участие. */
+	private readonly members = new Map<bigint, Map<bigint, Member>>();
 	private readonly channels = new Map<bigint, Channel>();
 	private readonly directChannels = new Set<bigint>();
 	private readonly notifications = new Map<bigint, Map<bigint, NotificationSettings>>();
@@ -76,6 +78,9 @@ export class SessionMirror {
 			nowMs,
 			deviceLocale,
 			user: (userId) => this.users.get(userId),
+			member: (guildId, userId) => this.members.get(guildId)?.get(userId),
+			memberGuildIds: (userId) =>
+				[...this.members].filter(([, members]) => members.has(userId)).map(([guildId]) => guildId),
 			channel: (channelId) => this.channels.get(channelId),
 			children: (categoryId) => [...this.channels.values()].filter((channel) => channel.parentId === categoryId),
 			notifications: (guildId) => [...(this.notifications.get(guildId)?.values() ?? [])],
@@ -144,6 +149,7 @@ export class SessionMirror {
 	clear(): void {
 		this.selfId = 0n;
 		this.users.clear();
+		this.members.clear();
 		this.channels.clear();
 		this.directChannels.clear();
 		this.notifications.clear();
@@ -163,6 +169,7 @@ export class SessionMirror {
 		for (const snapshot of ready.guilds) {
 			for (const channel of snapshot.channels) this.channels.set(channel.channelId, channel);
 			this.rememberCounts(snapshot.guild?.guildId, snapshot.memberCount, snapshot.onlineCount);
+			if (snapshot.selfMember !== undefined) this.rememberMember(snapshot.selfMember);
 		}
 		for (const channel of ready.directChannels) this.directChannels.add(channel.channelId);
 		for (const row of ready.notificationSettings) this.rememberNotification(row);
@@ -177,6 +184,7 @@ export class SessionMirror {
 				const snapshot = kind.value.snapshot;
 				for (const channel of snapshot?.channels ?? []) this.channels.set(channel.channelId, channel);
 				this.rememberCounts(snapshot?.guild?.guildId, snapshot?.memberCount ?? 0, snapshot?.onlineCount ?? 0);
+				if (snapshot?.selfMember !== undefined) this.rememberMember(snapshot.selfMember);
 				return;
 			}
 			case 'guildCountsUpdated':
@@ -193,11 +201,21 @@ export class SessionMirror {
 				this.channels.delete(kind.value.channelId);
 				return;
 			case 'memberAdded':
+				if (kind.value.user !== undefined) this.rememberUser(kind.value.user);
+				if (kind.value.member !== undefined) this.rememberMember(kind.value.member);
+				return;
 			case 'userUpdated':
 				if (kind.value.user !== undefined) this.rememberUser(kind.value.user);
 				return;
+			case 'memberUpdated':
+				if (kind.value.member !== undefined) this.rememberMember(kind.value.member);
+				return;
+			case 'memberRemoved':
+				this.members.get(kind.value.guildId)?.delete(kind.value.userId);
+				return;
 			case 'membersChunk': {
 				for (const user of kind.value.users) this.rememberUser(user);
+				for (const member of kind.value.members) this.rememberMember(member);
 				const group = this.requests.get(kind.value.nonce);
 				if (group === undefined) return;
 				group.chunks += 1;
@@ -210,6 +228,7 @@ export class SessionMirror {
 			case 'messageCreated':
 			case 'messageUpdated':
 				for (const user of kind.value.users) this.rememberUser(user);
+				for (const member of kind.value.members) this.rememberMember(member);
 				return;
 			case 'directChannelCreated':
 				if (kind.value.channel !== undefined) this.directChannels.add(kind.value.channel.channelId);
@@ -234,6 +253,15 @@ export class SessionMirror {
 		this.users.set(user.userId, user);
 	}
 
+	private rememberMember(member: Member): void {
+		let members = this.members.get(member.guildId);
+		if (members === undefined) {
+			members = new Map();
+			this.members.set(member.guildId, members);
+		}
+		members.set(member.userId, member);
+	}
+
 	private rememberNotification(row: NotificationSettings): void {
 		let rows = this.notifications.get(row.guildId);
 		if (rows === undefined) {
@@ -249,5 +277,6 @@ export class SessionMirror {
 		}
 		this.notifications.delete(guildId);
 		this.counts.delete(guildId);
+		this.members.delete(guildId);
 	}
 }

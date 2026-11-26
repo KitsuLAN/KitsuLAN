@@ -33,6 +33,7 @@ import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredenti
 import {getAccountGatePresentation} from '@app/features/user/utils/AccountGatePresentation';
 import {canPerform} from '@app/features/user/utils/AccountGates';
 import * as DateUtils from '@app/features/user/utils/DateFormatting';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {pushApiErrorModal} from '@app/lib/forms';
 import {AccountVerificationNeeds, TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {UserAuthenticatorTypes} from '@fluxer/constants/src/UserConstants';
@@ -299,6 +300,9 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 		);
 		return (
 			<>
+				{/* KitsuLAN: второго фактора пока нет (passkey — Р29). */}
+				{KitsulanCapabilities.mfa && (
+				<>
 				<AccountSecurityCard
 					title={i18n._(TWO_FACTOR_AUTHENTICATION_DESCRIPTOR)}
 					description={i18n._(TWO_FACTOR_CARD_DESCRIPTION_DESCRIPTOR)}
@@ -468,6 +472,8 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 						</AccountSecuritySwitchRow>
 					)}
 				</AccountSecurityCard>
+				</>
+				)}
 				{onManageLinkedDevices && (
 					<AccountSecurityCard
 						title={i18n._(DEVICES_CARD_DESCRIPTOR)}

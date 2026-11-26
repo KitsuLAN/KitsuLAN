@@ -131,6 +131,14 @@ defmodule Kitsulan.Direct do
     )
   end
 
+  @doc "Кто видит пользователя собеседником: его каналы видимы им (Р52)."
+  @spec peer_viewers(non_neg_integer()) :: [non_neg_integer()]
+  def peer_viewers(user_id),
+    do:
+      Repo.all(
+        from p in Participant, where: p.peer_id == ^user_id and p.visible, select: p.user_id
+      )
+
   @doc "Сообщить устройствам пользователя, что канал у него появился."
   def announce(user_id, view),
     do:

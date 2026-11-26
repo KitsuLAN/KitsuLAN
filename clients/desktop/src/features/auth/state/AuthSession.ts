@@ -31,6 +31,8 @@ class AuthSessions {
 
 	fetchSuccess(authSessions: ReadonlyArray<AuthSessionResponse>): void {
 		this.authSessions = authSessions.map((session) => new AuthSessionModel(session));
+		// KitsuLAN: своё устройство ядро отмечает в списке (`Device.current`), а не в READY.
+		this.authSessionIdHash = authSessions.find((session) => session.current)?.id_hash ?? this.authSessionIdHash;
 		this.fetchStatus = 'success';
 	}
 

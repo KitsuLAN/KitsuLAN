@@ -35,6 +35,7 @@ import {
 	PROFILE_PRIVACY_LABEL_DESCRIPTOR as PROFILE_PRIVACY_DESCRIPTOR,
 	SENSITIVE_CONTENT_2_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import type {MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 
@@ -317,6 +318,8 @@ export const privacySafetySections = [
 	{
 		id: 'profile-privacy',
 		tabType: 'privacy_safety',
+		// KitsuLAN: скрывать в профиле нечего — у ядра только имена.
+		isVisible: () => KitsulanCapabilities.profileDetails,
 		label: PROFILE_PRIVACY_DESCRIPTOR,
 		description: CHOOSE_WHO_CAN_SEE_YOUR_PROFILE_DETAILS_DESCRIPTOR,
 		keywords: [
@@ -343,7 +346,8 @@ export const privacySafetySections = [
 			];
 		},
 		isAdvanced: false,
-		isVisible: shouldShowFriendsAndDirectMessageSettings,
+		// KitsuLAN: кто может писать, звонить и звать в друзья — пока не настраивается (Р25, Р50).
+		isVisible: () => KitsulanCapabilities.dmPrivacy && shouldShowFriendsAndDirectMessageSettings(),
 	},
 	{
 		id: 'communication',
@@ -383,7 +387,8 @@ export const privacySafetySections = [
 			COMMUNITY_MEMBERS_DESCRIPTOR,
 		],
 		isAdvanced: false,
-		isVisible: shouldShowDirectMessageSettings,
+		// KitsuLAN: звонков и групповых личных каналов нет (Р25).
+		isVisible: () => KitsulanCapabilities.dmPrivacy && shouldShowDirectMessageSettings(),
 	},
 	{
 		id: 'active-now',
@@ -398,11 +403,14 @@ export const privacySafetySections = [
 			PRIVACY_DESCRIPTOR,
 		],
 		isAdvanced: false,
-		isVisible: shouldShowFriendSettings,
+		// KitsuLAN: друзей и их панели активности нет (Р25).
+		isVisible: () => KitsulanCapabilities.dmPrivacy && shouldShowFriendSettings(),
 	},
 	{
 		id: 'sensitive-content',
 		tabType: 'privacy_safety',
+		// KitsuLAN: фильтров чувствительных медиа у ядра нет.
+		isVisible: () => KitsulanCapabilities.sensitiveContent,
 		label: SENSITIVE_CONTENT_DESCRIPTOR,
 		description: CONTROL_HOW_MATURE_OR_SENSITIVE_MEDIA_IS_FILTERED_DESCRIPTOR,
 		keywords: [
@@ -434,6 +442,8 @@ export const privacySafetySections = [
 			ACCOUNT_DATA_DESCRIPTOR,
 		],
 		isAdvanced: false,
+		// KitsuLAN: выгрузки своих данных пока нет.
+		isVisible: () => KitsulanCapabilities.dataExport,
 	},
 	{
 		id: 'data-deletion',
@@ -453,5 +463,7 @@ export const privacySafetySections = [
 			MESSAGE_DELETION_DESCRIPTOR,
 		],
 		isAdvanced: false,
+		// KitsuLAN: удаления своих сообщений пачкой пока нет.
+		isVisible: () => KitsulanCapabilities.dataExport,
 	},
 ] as const satisfies ReadonlyArray<SectionDefinition>;

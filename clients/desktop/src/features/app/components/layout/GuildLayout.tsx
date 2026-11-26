@@ -39,6 +39,7 @@ import NagbarState from '@app/features/ui/state/Nagbar';
 import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import Users from '@app/features/user/state/Users';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ElevatedPermissions, GUILD_TEXT_BASED_CHANNEL_TYPES, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {GuildFeatures, GuildMFALevel} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
@@ -393,6 +394,8 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 	}, [selectedChannelId, channel, guild, isStaff]);
 	const shouldShowGuildMfaRequirement = useMemo(() => {
 		return (
+			// KitsuLAN: второго фактора пока нет — и требовать его не от чего.
+			KitsulanCapabilities.mfa &&
 			Boolean(selectedChannelId) &&
 			Boolean(guild) &&
 			!user?.mfaEnabled &&

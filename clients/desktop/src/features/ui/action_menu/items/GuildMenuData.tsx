@@ -399,7 +399,8 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 				onClick: handlers.handleNotificationSettings,
 			},
 		];
-		if (!directMessagesDisabled) {
+		// KitsuLAN: ограничений личных сообщений по сообществам пока нет (Р50).
+		if (KitsulanCapabilities.dmPrivacy && !directMessagesDisabled) {
 			settingsItems.push({
 				icon: (
 					<PrivacySettingsIcon size={20} data-flx="ui.action-menu.items.guild-menu-data.groups.privacy-settings-icon" />

@@ -1,7 +1,7 @@
 defmodule KitsulanWeb.Rpc.Limits do
   @moduledoc """
   Пределы частоты команд, которые можно перебирать: вход, восстановление,
-  регистрация, настройка инстанса. Ключи — по адресу клиента и по handle;
+  регистрация, настройка инстанса, подтверждение паролем. Ключи — по адресу клиента и по handle;
   срабатывает первый исчерпанный.
 
   Адрес — `conn.remote_ip`. За обратным прокси нужен его заголовок с
@@ -18,7 +18,8 @@ defmodule KitsulanWeb.Rpc.Limits do
     recover: {10, 5},
     register: {10, nil},
     setup: {10, nil},
-    regenerate_codes: {nil, 5}
+    regenerate_codes: {nil, 5},
+    change_password: {nil, 5}
   }
 
   @doc "`:ok` или ошибка RATE_LIMITED с `retry_after_ms`."
