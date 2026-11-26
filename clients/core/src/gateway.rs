@@ -10,6 +10,8 @@
 //!   уже не приходит; `Closed` — только про закрытие сервером или сетью;
 //! - таймер одного вида один: новый `SetTimer` заменяет заведённый.
 
+use std::collections::{BTreeMap, HashSet};
+
 use prost::Message as _;
 
 use crate::channels::{Channels, Fetch, Verdict};
@@ -23,15 +25,18 @@ use crate::rng::Rng;
 
 /// Версия протокола шлюза, которую понимает клиент.
 pub const PROTOCOL_VERSION: u32 = 1;
+/// Сколько ждать открытия сокета: повисшее соединение не ждёт браузер или ОС (Ш-4).
+const OPEN_TIMEOUT_MS: u64 = 15_000;
 /// Сколько ждать `Hello` после открытия сокета.
 const HELLO_TIMEOUT_MS: u64 = 15_000;
+/// Сколько сессия должна прожить, чтобы пауза переподключения сбросилась: сервер, который
+/// принимает и тут же роняет соединение, не получит переподключений каждые полсекунды (Ш-1).
+const STABLE_SESSION_MS: u64 = 60_000;
 /// Сколько ждать ответа на пульс после смены сети или выхода на экран.
 const WAKE_TIMEOUT_MS: u64 = 2_000;
 const BACKOFF_BASE_MS: u64 = 500;
 /// Предел паузы переподключения на настольном клиенте.
 const BACKOFF_MAX_MS: u64 = 16_000;
-/// Пауза перед повтором неудавшейся догонки канала.
-const CHANGES_RETRY_MS: u64 = 3_000;
 /// Код, которым клиент сам закрывает соединение, чтобы тут же переподключиться.
 const CLOSE_RECONNECT: u16 = 4000;
 const CLOSE_NORMAL: u16 = 1000;
@@ -39,6 +44,7 @@ const CLOSE_NORMAL: u16 = 1000;
 /// Таймеры шлюза. Одного вида — не больше одного.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Timer {
+    Open,
     Hello,
     Heartbeat,
     Wake,
@@ -82,8 +88,10 @@ pub enum Input {
         channel_id: u64,
         body: Vec<u8>,
     },
+    /// Догонка не удалась; `permanent` — повтор не поможет (401, 403, 404).
     ChangesFailed {
         channel_id: u64,
+        permanent: bool,
     },
 }
 
@@ -160,6 +168,13 @@ pub struct Gateway {
     attempts: u32,
     /// Пауза, которую назвал сервер (`Reconnect`, `RateLimited`), — вместо своей.
     server_delay: Option<u64>,
+    /// С какого момента живёт текущая сессия (`Ready` или `Resumed`).
+    live_since: Option<u64>,
+    /// Последняя слежка за присутствием по гильдиям — досылается после переподключения (Ш-6).
+    watches: BTreeMap<u64, Vec<u8>>,
+    /// Статус сменился вне живой сессии — дослать после `Resumed`.
+    presence_dirty: bool,
+    now: u64,
     rng: Rng,
     channels: Channels,
     out: Vec<Output>,
@@ -181,6 +196,10 @@ impl Gateway {
             waking: false,
             attempts: 0,
             server_delay: None,
+            live_since: None,
+            watches: BTreeMap::new(),
+            presence_dirty: false,
+            now: 0,
             rng: Rng::new(config.seed),
             channels: Channels::default(),
             out: Vec::new(),
@@ -193,6 +212,7 @@ impl Gateway {
 
     /// Обработать вход; `now_ms` — настенные часы (§ 2.5: монотонные стоят во сне).
     pub fn handle(&mut self, now_ms: u64, input: Input) -> Vec<Output> {
+        self.now = now_ms;
         match input {
             Input::Start => self.start(),
             Input::Stop => self.stop(),
@@ -208,9 +228,12 @@ impl Gateway {
                 pts,
             } => self.channels.history_loaded(guild_id, channel_id, pts),
             Input::ChangesLoaded { channel_id, body } => self.changes_loaded(channel_id, body),
-            Input::ChangesFailed { channel_id } => {
-                if self.channels.retry(channel_id).is_some() {
-                    self.set_timer(Timer::ChangesRetry(channel_id), CHANGES_RETRY_MS);
+            Input::ChangesFailed {
+                channel_id,
+                permanent,
+            } => {
+                if let Some(delay) = self.channels.failed(channel_id, permanent) {
+                    self.set_timer(Timer::ChangesRetry(channel_id), delay);
                 }
             }
         }
@@ -236,7 +259,11 @@ impl Gateway {
         self.socket = Socket::Closed;
         self.session_id = None;
         self.last_seq = 0;
+        self.live_since = None;
+        self.watches.clear();
+        self.presence_dirty = false;
         for timer in [
+            Timer::Open,
             Timer::Hello,
             Timer::Heartbeat,
             Timer::Wake,
@@ -254,6 +281,7 @@ impl Gateway {
             self.set_state(State::Connecting);
         }
         self.out.push(Output::Open);
+        self.set_timer(Timer::Open, OPEN_TIMEOUT_MS);
     }
 
     fn opened(&mut self) {
@@ -261,6 +289,7 @@ impl Gateway {
             return;
         }
         self.socket = Socket::Hello;
+        self.out.push(Output::CancelTimer(Timer::Open));
         self.set_timer(Timer::Hello, HELLO_TIMEOUT_MS);
     }
 
@@ -297,6 +326,11 @@ impl Gateway {
 
     fn reconnect(&mut self) {
         self.set_state(State::Reconnecting);
+        if let Some(since) = self.live_since.take()
+            && self.now.saturating_sub(since) >= STABLE_SESSION_MS
+        {
+            self.attempts = 0;
+        }
         let delay = match self.server_delay.take() {
             // Сервер разносит переподключения — клиент добавляет к паузе случайную долю.
             Some(delay) => delay + self.rng.up_to(delay / 2),
@@ -329,7 +363,7 @@ impl Gateway {
 
     fn cancel_connection_timers(&mut self) {
         self.waking = false;
-        for timer in [Timer::Hello, Timer::Heartbeat, Timer::Wake] {
+        for timer in [Timer::Open, Timer::Hello, Timer::Heartbeat, Timer::Wake] {
             self.out.push(Output::CancelTimer(timer));
         }
     }
@@ -338,6 +372,7 @@ impl Gateway {
 
     fn timer(&mut self, now_ms: u64, timer: Timer) {
         match timer {
+            Timer::Open if self.socket == Socket::Opening => self.drop_connection(),
             Timer::Hello if self.socket == Socket::Hello => self.drop_connection(),
             Timer::Heartbeat if matches!(self.socket, Socket::Handshake | Socket::Live) => {
                 // Любой кадр сервера — признак жизни; нет ни одного за два интервала — соединение мертво.
@@ -411,8 +446,18 @@ impl Gateway {
             server_frame::Kind::HeartbeatAck(_) => {}
             server_frame::Kind::Ready(ready) => {
                 self.session_id = Some(ready.session_id.clone());
+                // Статус уже ушёл в Identify.
+                self.presence_dirty = false;
                 self.live();
                 self.out.push(Output::Emit(Event::Frame(bytes)));
+                let visible: HashSet<u64> = ready
+                    .guilds
+                    .iter()
+                    .flat_map(|snapshot| &snapshot.channel_states)
+                    .chain(&ready.direct_channel_states)
+                    .map(|state| state.channel_id)
+                    .collect();
+                self.channels.retain(&visible);
                 for snapshot in &ready.guilds {
                     for state in &snapshot.channel_states {
                         self.track(state);
@@ -421,10 +466,17 @@ impl Gateway {
                 for state in &ready.direct_channel_states {
                     self.track(state);
                 }
+                self.resend_subscriptions();
             }
             server_frame::Kind::Resumed(_) => {
                 self.live();
                 self.out.push(Output::Emit(Event::Frame(bytes)));
+                if std::mem::take(&mut self.presence_dirty) {
+                    self.send(client_frame::Kind::UpdatePresence(gw::UpdatePresence {
+                        status: self.status,
+                    }));
+                }
+                self.resend_subscriptions();
             }
             server_frame::Kind::InvalidSession(invalid) => {
                 if invalid.resumable {
@@ -458,7 +510,10 @@ impl Gateway {
             return;
         }
         self.heartbeat_ms = u64::from(hello.heartbeat_interval_ms.max(1_000));
-        self.set_timer(Timer::Heartbeat, self.heartbeat_ms);
+        // Первый пульс — в случайный момент интервала, дальше ровно: клиенты, пришедшие разом
+        // после перезапуска сервера, не пульсируют в такт (Ш-2).
+        let first = 1 + self.rng.up_to(self.heartbeat_ms - 1);
+        self.set_timer(Timer::Heartbeat, first);
         self.out.push(Output::Emit(Event::Frame(bytes)));
         match self.session_id.clone() {
             Some(session_id) => {
@@ -483,11 +538,18 @@ impl Gateway {
         }));
     }
 
-    /// `Ready` или `Resumed`: соединение живо, пауза переподключения сбрасывается (§ 2.5).
+    /// `Ready` или `Resumed`: соединение живо. Пауза переподключения сбросится, если сессия
+    /// проживёт `STABLE_SESSION_MS` (§ 2.5, Ш-1).
     fn live(&mut self) {
         self.socket = Socket::Live;
-        self.attempts = 0;
+        self.live_since = Some(self.now);
         self.set_state(State::Connected);
+    }
+
+    /// Слежку за присутствием сервер не помнит между сессиями — дослать последнюю (Ш-6).
+    fn resend_subscriptions(&mut self) {
+        let watches: Vec<Vec<u8>> = self.watches.values().cloned().collect();
+        self.out.extend(watches.into_iter().map(Output::Send));
     }
 
     fn event(&mut self, event: gw::Event, bytes: Vec<u8>) {
@@ -521,7 +583,8 @@ impl Gateway {
                 }
             }
             Some(Kind::GuildDeleted(deleted)) if !deleted.unavailable => {
-                self.channels.remove_guild(deleted.guild_id)
+                self.channels.remove_guild(deleted.guild_id);
+                self.watches.remove(&deleted.guild_id);
             }
             Some(Kind::ChannelCreated(created)) => {
                 if let Some(state) = &created.state {
@@ -547,7 +610,9 @@ impl Gateway {
 
     fn changes_loaded(&mut self, channel_id: u64, body: Vec<u8>) {
         let Ok(response) = GetChannelChangesResponse::decode(body.as_slice()) else {
-            self.set_timer(Timer::ChangesRetry(channel_id), CHANGES_RETRY_MS);
+            if let Some(delay) = self.channels.failed(channel_id, false) {
+                self.set_timer(Timer::ChangesRetry(channel_id), delay);
+            }
             return;
         };
         let Some(guild_id) = self.channels.guild_of(channel_id) else {
@@ -573,20 +638,27 @@ impl Gateway {
         let Ok(frame) = ClientFrame::decode(bytes.as_slice()) else {
             return;
         };
+        let live = self.socket == Socket::Live;
         match frame.kind {
-            // Статус запоминается и для следующего Identify.
-            Some(client_frame::Kind::UpdatePresence(update)) => self.status = update.status,
-            Some(
-                client_frame::Kind::StartTyping(_)
-                | client_frame::Kind::RequestMembers(_)
-                | client_frame::Kind::WatchPresence(_),
-            ) => {}
+            // Статус запоминается для следующего Identify, а вне живой сессии — и для Resumed.
+            Some(client_frame::Kind::UpdatePresence(update)) => {
+                self.status = update.status;
+                self.presence_dirty = !live;
+            }
+            // Последняя слежка по гильдии; пустая — перестать следить.
+            Some(client_frame::Kind::WatchPresence(watch)) => {
+                if watch.user_ids.is_empty() {
+                    self.watches.remove(&watch.guild_id);
+                } else {
+                    self.watches.insert(watch.guild_id, bytes.clone());
+                }
+            }
+            // Мимолётное: «печатает…» устареет, участников интерфейс запросит снова.
+            Some(client_frame::Kind::StartTyping(_) | client_frame::Kind::RequestMembers(_)) => {}
             // Вход, продолжение и пульс — дело шлюза, не интерфейса.
             _ => return,
         }
-        // Вне живой сессии кадры интерфейса не копятся: «печатает…» устареет, а участников и
-        // слежку за присутствием интерфейс запросит снова после переподключения.
-        if self.socket == Socket::Live {
+        if live {
             self.out.push(Output::Send(bytes));
         }
     }
