@@ -28,7 +28,7 @@ POST /rpc/<пакет>.<Сервис>/<Метод>          например: PO
 Content-Type:             application/proto
 Connect-Protocol-Version: 1
 Connect-Timeout-Ms:       <срок>             необязателен
-Authorization:            Bearer <Session.token>   кроме Register, Login, RecoverWithCode, GetInvite, GetInstanceInfo
+Authorization:            Bearer <Session.token>   кроме GetInstanceInfo, SetupInstance, Register, Login, RecoverWithCode, GetInvite
 KitsuLAN-Protocol:        <версия протокола>        та же, что в Identify
 Idempotency-Key:          <ключ>                    для создающих команд, § 1.2
 Тело:                     <Метод>Request
@@ -77,8 +77,9 @@ Idempotency-Key:          <ключ>                    для создающи�
 
 ### 1.2. Идемпотентность
 
-Создающие команды (`CreateGuild`, `CreateChannel`, `CreateRole`, `CreateInvite`, позже — запрос паспорта
-загрузки) принимают заголовок `Idempotency-Key`: случайные 128 бит в hex.
+Создающие команды (`CreateInstanceInvite`, `CreateGuild`, `CreateChannel`, `CreateRole`, `CreateInvite`,
+позже — запрос паспорта загрузки) принимают заголовок `Idempotency-Key`: случайные 128 бит в hex.
+Ключ действует в пределах пользователя, поэтому команды без сессии его не принимают.
 
 | Ситуация | Ответ |
 |---|---|

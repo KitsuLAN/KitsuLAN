@@ -1,0 +1,68 @@
+defmodule KitsulanWeb.RpcHelpers do
+  @moduledoc """
+  Вызов команд в тестах так, как их шлёт клиент Connect: `POST
+  /rpc/<сервис>/<метод>`, тело Protobuf. `call/5` возвращает
+  `{:ok, ответ}` или `{:error, код_connect, common.v1.Error | nil, conn}`.
+
+      use KitsulanWeb.ConnCase, async: false
+      import KitsulanWeb.RpcHelpers
+      setup :put_client_ip
+  """
+
+  @doc "Свой адрес клиента на тест: пределы частоты по адресу не пересекаются."
+  def put_client_ip(%{conn: conn}) do
+    {:ok,
+     conn: %{conn | remote_ip: {10, :rand.uniform(254), :rand.uniform(254), :rand.uniform(254)}}}
+  end
+
+  @doc "Вызов команды; `opts` — `token:` и `headers:`."
+  def call(conn, service, method, request, opts \\ []) do
+    request_module = request.__struct__
+
+    headers =
+      [{"content-type", "application/proto"}] ++
+        Keyword.get(opts, :headers, []) ++
+        case Keyword.get(opts, :token) do
+          nil -> []
+          token -> [{"authorization", "Bearer " <> token}]
+        end
+
+    conn =
+      headers
+      |> Enum.reduce(conn, fn {k, v}, c -> Plug.Conn.put_req_header(c, k, v) end)
+      |> Phoenix.ConnTest.dispatch(
+        KitsulanWeb.Endpoint,
+        :post,
+        "/rpc/#{service}/#{method}",
+        request_module.encode(request)
+      )
+
+    decode(conn, response_module(request_module))
+  end
+
+  defp response_module(request_module) do
+    request_module
+    |> Module.split()
+    |> List.update_at(-1, &String.replace_suffix(&1, "Request", "Response"))
+    |> Module.concat()
+  end
+
+  defp decode(%Plug.Conn{status: 200} = conn, response_module) do
+    {:ok, response_module.decode(conn.resp_body)}
+  end
+
+  defp decode(conn, _response_module) do
+    body = JSON.decode!(conn.resp_body)
+
+    detail =
+      case body["details"] do
+        [%{"type" => "kitsulan.common.v1.Error", "value" => value}] ->
+          Kitsulan.Common.V1.Error.decode(Base.decode64!(value, padding: false))
+
+        _ ->
+          nil
+      end
+
+    {:error, body["code"], detail, conn}
+  end
+end

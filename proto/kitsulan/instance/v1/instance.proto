@@ -34,6 +34,22 @@ service InstanceService {
   rpc GetInstanceInfo(GetInstanceInfoRequest) returns (GetInstanceInfoResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Первоначальная настройка (Р27). Без сессии; работает, пока
+  // `GetInstanceInfoResponse.setup_required` — true. Код настройки ядро пишет
+  // в свой лог при запуске ненастроенного инстанса: стать администратором
+  // может только тот, кто видит лог сервера. Повтор после настройки —
+  // PERMISSION_DENIED.
+  rpc SetupInstance(SetupInstanceRequest) returns (SetupInstanceResponse);
+
+  // Приглашение на инстанс для режима REGISTRATION_MODE_INVITE_ONLY.
+  // Только администратор; принимает `Idempotency-Key`.
+  rpc CreateInstanceInvite(CreateInstanceInviteRequest) returns (CreateInstanceInviteResponse);
+
+  // Имя и режим регистрации. Только администратор; незаданное поле не меняется.
+  rpc UpdateInstanceSettings(UpdateInstanceSettingsRequest) returns (UpdateInstanceSettingsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 message GetInstanceInfoRequest {}
@@ -49,4 +65,55 @@ message GetInstanceInfoResponse {
   uint32 max_protocol_version = 6;
   // Время сервера для сверки часов устройства (офлайн-действия).
   int64 server_time_ms = 7;
+  // Инстанс ещё не настроен: клиент ведёт в первоначальную настройку
+  // (`SetupInstance`), а регистрация и вход недоступны.
+  bool setup_required = 8;
+}
+
+message SetupInstanceRequest {
+  // Код из лога ядра.
+  string setup_code = 1;
+  string instance_name = 2;
+  // UNSPECIFIED — по умолчанию, REGISTRATION_MODE_INVITE_ONLY (Р28).
+  RegistrationMode registration = 3;
+  // Первый администратор — регистрируется этим же запросом.
+  string admin_handle = 4;
+  string admin_password = 5;
+  string admin_display_name = 6;
+  string device_name = 7;
+  kitsulan.common.v1.ClientInfo client = 8;
+}
+
+message SetupInstanceResponse {
+  kitsulan.common.v1.InstanceInfo instance = 1;
+  RegistrationMode registration = 2;
+  kitsulan.identity.v1.User admin = 3;
+  kitsulan.identity.v1.Session session = 4;
+  // Коды восстановления администратора; показываются один раз.
+  repeated string recovery_codes = 5;
+}
+
+message CreateInstanceInviteRequest {
+  // 0 — бессрочно.
+  uint32 expires_in_s = 1;
+  // 0 — без предела.
+  uint32 max_uses = 2;
+}
+
+message CreateInstanceInviteResponse {
+  // Показывается один раз: ядро хранит только хеш.
+  string code = 1;
+  // 0 — бессрочно.
+  int64 expires_at_ms = 2;
+  uint32 max_uses = 3;
+}
+
+message UpdateInstanceSettingsRequest {
+  optional string instance_name = 1;
+  optional RegistrationMode registration = 2;
+}
+
+message UpdateInstanceSettingsResponse {
+  kitsulan.common.v1.InstanceInfo instance = 1;
+  RegistrationMode registration = 2;
 }

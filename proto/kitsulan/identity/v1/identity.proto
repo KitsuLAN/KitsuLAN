@@ -163,8 +163,9 @@ message RegisterRequest {
   string display_name = 3;
   string device_name = 4;
   kitsulan.common.v1.ClientInfo client = 5;
-  // Приглашение на инстанс; нужно, если `GetInstanceInfoResponse.registration`
-  // — REGISTRATION_MODE_INVITE_ONLY.
+  // Приглашение, если `GetInstanceInfoResponse.registration` —
+  // REGISTRATION_MODE_INVITE_ONLY: код приглашения на инстанс или код инвайта
+  // любой его гильдии (Р28).
   string instance_invite = 6;
 }
 
@@ -190,7 +191,8 @@ message LoginResponse {
 message RecoverWithCodeRequest {
   string handle = 1;
   string recovery_code = 2;
-  // Если задан — сразу заменяет пароль.
+  // Если задан — сразу заменяет пароль и закрывает все остальные сессии
+  // пользователя (Р31).
   optional string new_password = 3;
   string device_name = 4;
   kitsulan.common.v1.ClientInfo client = 5;

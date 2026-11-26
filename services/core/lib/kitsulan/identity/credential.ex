@@ -1,0 +1,18 @@
+defmodule Kitsulan.Identity.Credential do
+  @moduledoc "Способ входа. Пароль хранится строкой Argon2id."
+  use Kitsulan.Schema
+
+  @type t :: %__MODULE__{}
+
+  # Числа — значения identity.v1.CredentialKind.
+  schema "credentials" do
+    field :user_id, :id
+    field :kind, Ecto.Enum, values: [password: 1, passkey: 2, email: 3, phone: 4]
+    field :secret, :string, redact: true
+    field :label, :string, default: ""
+    field :can_login, :boolean, default: true
+    field :can_recover, :boolean, default: false
+    field :last_used_at, :utc_datetime_usec
+    timestamps()
+  end
+end

@@ -54,6 +54,7 @@ if config_env() == :prod do
   # инстанса. Файла нет — создаём при первом запуске, чтобы инстанс
   # поднимался одной командой без ручной генерации секретов.
   data_dir = System.get_env("KITSULAN_DATA_DIR", "/data")
+  config :kitsulan, data_dir: data_dir
   secret_key_base_path = Path.join(data_dir, "secret_key_base")
 
   secret_key_base =

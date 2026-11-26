@@ -1,0 +1,356 @@
+defmodule Kitsulan.Identity do
+  @moduledoc """
+  Личность и вход (docs/REWORK_PLAN.md § 3, контракт — identity.v1).
+
+  Пользователь — Snowflake инстанса. Способы входа в Ш2 — пароль и коды
+  восстановления; passkey и вход по QR — в Ш5 (Р29). Устройство = сессия:
+  клиент получает токен один раз, в базе только его SHA-256.
+
+  О правилах инстанса (режим регистрации, приглашения) модуль не знает —
+  их проверяет `Kitsulan.Registration`.
+  """
+
+  import Ecto.Query
+
+  alias Ecto.Multi
+  alias Kitsulan.{Error, Repo, Secret, Snowflake}
+  alias Kitsulan.Identity.{Credential, Device, Handle, RecoveryCode, User}
+
+  @recovery_code_count 10
+  # identity.v1.UserFlag: бит N — значение N перечисления.
+  @admin_flag Bitwise.bsl(1, 2)
+  @last_seen_step_s 60
+
+  @type device_attrs :: %{name: String.t(), client_kind: atom(), client_version: String.t()}
+  @type session :: %{device: Device.t(), token: String.t()}
+
+  # --- Учётная запись ---
+
+  @doc """
+  Добавляет в `multi` создание учётной записи: пользователь, пароль, коды
+  восстановления, первое устройство. Поля проверяются до транзакции, пароль
+  хешируется тоже до неё — Argon2 не держит транзакцию открытой.
+
+  Шаги результата: `:user`, `:password`, `:recovery_codes` (коды открытым
+  текстом — показать один раз), `:session`.
+  """
+  @spec account_multi(Multi.t(), map(), keyword()) :: {:ok, Multi.t()} | {:error, Error.t()}
+  def account_multi(multi, attrs, opts \\ []) do
+    with {:ok, handle} <- check_handle(attrs.handle),
+         :ok <- check_password(attrs.password),
+         {:ok, display_name} <- check_display_name(attrs.display_name) do
+      flags = if Keyword.get(opts, :admin, false), do: @admin_flag, else: 0
+      password_hash = Argon2.hash_pwd_salt(attrs.password)
+
+      user =
+        %User{id: Snowflake.next_id(), handle: handle, display_name: display_name, flags: flags}
+        |> Ecto.Changeset.change()
+        |> Ecto.Changeset.unique_constraint(:handle)
+
+      multi =
+        multi
+        |> Multi.insert(:user, user)
+        |> Multi.insert(:password, fn %{user: user} ->
+          %Credential{
+            id: Snowflake.next_id(),
+            user_id: user.id,
+            kind: :password,
+            secret: password_hash
+          }
+        end)
+        |> Multi.run(:recovery_codes, fn repo, %{user: user} ->
+          {:ok, insert_recovery_codes(repo, user.id)}
+        end)
+        |> Multi.run(:session, fn repo, %{user: user} ->
+          {:ok, create_session(repo, user.id, attrs.device)}
+        end)
+
+      {:ok, multi}
+    end
+  end
+
+  @doc "Ошибка транзакции `account_multi/3` → ошибка домена."
+  @spec account_error(atom(), term()) :: Error.t()
+  def account_error(:user, %Ecto.Changeset{errors: [{:handle, _} | _]}) do
+    Error.new(:already_exists, "handle занят", field_violations: [{"handle", "handle занят"}])
+  end
+
+  def account_error(step, reason) do
+    Error.new(:internal, "не удалось создать учётную запись: #{step} #{inspect(reason)}")
+  end
+
+  @spec admin?(User.t()) :: boolean()
+  def admin?(%User{flags: flags}), do: Bitwise.band(flags, @admin_flag) != 0
+
+  # --- Вход ---
+
+  @doc """
+  Вход по handle и паролю. Для несуществующего handle выполняется пустая
+  проверка Argon2 той же стоимости: по времени ответа не узнать, есть ли
+  такой пользователь.
+  """
+  @spec login(String.t(), String.t(), device_attrs()) ::
+          {:ok, %{user: User.t(), session: session()}} | {:error, Error.t()}
+  def login(handle, password, device) do
+    user = Repo.get_by(User, handle: Handle.normalize(handle))
+    credential = user && Repo.get_by(Credential, user_id: user.id, kind: :password)
+
+    if credential && credential.can_login && Argon2.verify_pass(password, credential.secret) do
+      touch_credential(credential)
+      {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
+    else
+      unless credential, do: Argon2.no_user_verify()
+      {:error, Error.new(:unauthenticated, "неверный handle или пароль")}
+    end
+  end
+
+  @doc """
+  Вход по коду восстановления. Код гасится атомарно: два одновременных
+  запроса с одним кодом не войдут оба. `new_password`, если задан, заменяет
+  пароль и закрывает все остальные сессии пользователя: смена пароля через
+  восстановление — повод считать, что доступ мог быть у кого-то ещё.
+  Пароль проверяется до того, как код погаснет.
+  """
+  @spec recover_with_code(String.t(), String.t(), String.t() | nil, device_attrs()) ::
+          {:ok, %{user: User.t(), session: session(), recovery_codes_left: non_neg_integer()}}
+          | {:error, Error.t()}
+  def recover_with_code(handle, code, new_password, device) do
+    with :ok <- if(new_password, do: check_password(new_password, "new_password"), else: :ok),
+         %User{} = user <- Repo.get_by(User, handle: Handle.normalize(handle)) do
+      Multi.new()
+      |> Multi.run(:code, fn repo, _ -> spend_recovery_code(repo, user.id, code) end)
+      |> maybe_replace_password(user.id, new_password)
+      |> Multi.run(:session, fn repo, _ -> {:ok, create_session(repo, user.id, device)} end)
+      |> maybe_revoke_other_sessions(user.id, new_password)
+      |> Repo.transaction()
+      |> case do
+        {:ok, %{session: session}} ->
+          {:ok,
+           %{user: user, session: session, recovery_codes_left: recovery_codes_left(user.id)}}
+
+        {:error, :code, :invalid, _} ->
+          {:error, wrong_code()}
+
+        {:error, step, reason, _} ->
+          {:error, Error.new(:internal, "восстановление не удалось: #{step} #{inspect(reason)}")}
+      end
+    else
+      nil -> {:error, wrong_code()}
+      {:error, %Error{}} = error -> error
+    end
+  end
+
+  # --- Сессии и устройства ---
+
+  @doc "Сессия по токену: действующее устройство и его пользователь."
+  @spec authenticate(String.t()) :: {:ok, %{user: User.t(), device: Device.t()}} | :error
+  def authenticate(token) do
+    query =
+      from d in Device,
+        join: u in User,
+        on: u.id == d.user_id,
+        where: d.token_hash == ^Secret.hash(token) and is_nil(d.revoked_at),
+        select: {d, u}
+
+    case Repo.one(query) do
+      {device, user} ->
+        touch_device(device)
+        {:ok, %{user: user, device: device}}
+
+      nil ->
+        :error
+    end
+  end
+
+  @doc "Закрывает сессию устройства. Уже закрытая — тоже успех."
+  @spec logout(Device.t()) :: :ok
+  def logout(%Device{id: id}) do
+    revoke_query(from(d in Device, where: d.id == ^id))
+    :ok
+  end
+
+  @doc "Отзывает своё устройство. Чужое или несуществующее — NOT_FOUND."
+  @spec revoke_device(User.t(), non_neg_integer()) :: :ok | {:error, Error.t()}
+  def revoke_device(%User{id: user_id}, device_id) do
+    query = from d in Device, where: d.id == ^device_id and d.user_id == ^user_id
+
+    if Repo.exists?(query) do
+      revoke_query(query)
+      :ok
+    else
+      {:error, Error.new(:not_found, "устройство не найдено")}
+    end
+  end
+
+  @spec list_devices(User.t()) :: [Device.t()]
+  def list_devices(%User{id: user_id}) do
+    Repo.all(
+      from d in Device,
+        where: d.user_id == ^user_id and is_nil(d.revoked_at),
+        order_by: [desc: d.last_seen_at]
+    )
+  end
+
+  @doc "Учётная запись глазами владельца."
+  @spec account(User.t()) :: %{
+          user: User.t(),
+          credentials: [Credential.t()],
+          recovery_codes_left: non_neg_integer()
+        }
+  def account(%User{id: user_id} = user) do
+    credentials = Repo.all(from c in Credential, where: c.user_id == ^user_id, order_by: c.id)
+    %{user: user, credentials: credentials, recovery_codes_left: recovery_codes_left(user_id)}
+  end
+
+  @doc "Новый набор кодов восстановления после проверки пароля; старые гаснут."
+  @spec regenerate_recovery_codes(User.t(), String.t()) ::
+          {:ok, [String.t()]} | {:error, Error.t()}
+  def regenerate_recovery_codes(%User{id: user_id}, password) do
+    credential = Repo.get_by(Credential, user_id: user_id, kind: :password)
+
+    if credential && Argon2.verify_pass(password, credential.secret) do
+      Repo.transaction(fn repo ->
+        repo.delete_all(from r in RecoveryCode, where: r.user_id == ^user_id)
+        insert_recovery_codes(repo, user_id)
+      end)
+    else
+      unless credential, do: Argon2.no_user_verify()
+      {:error, Error.new(:permission_denied, "неверный пароль")}
+    end
+  end
+
+  # --- Проверки полей ---
+
+  defp check_handle(handle) do
+    handle = Handle.normalize(handle)
+
+    case Handle.validate(handle) do
+      :ok -> {:ok, handle}
+      {:error, reason} -> {:error, Error.invalid("handle", reason)}
+    end
+  end
+
+  defp check_password(password, field \\ "password") do
+    cond do
+      String.length(password) < 8 ->
+        {:error, Error.invalid(field, "пароль: не короче 8 символов")}
+
+      byte_size(password) > 1024 ->
+        {:error, Error.invalid(field, "пароль: не длиннее 1024 байт")}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp check_display_name(name) do
+    name = String.trim(name)
+
+    if String.length(name) <= 64,
+      do: {:ok, name},
+      else: {:error, Error.invalid("display_name", "имя: не длиннее 64 символов")}
+  end
+
+  # --- Внутреннее ---
+
+  defp create_session(repo, user_id, device) do
+    token = Secret.token()
+
+    device =
+      repo.insert!(%Device{
+        id: Snowflake.next_id(),
+        user_id: user_id,
+        name: String.slice(device.name, 0, 64),
+        client_kind: device.client_kind,
+        client_version: String.slice(device.client_version, 0, 32),
+        token_hash: Secret.hash(token),
+        last_seen_at: DateTime.utc_now()
+      })
+
+    %{device: device, token: token}
+  end
+
+  defp insert_recovery_codes(repo, user_id) do
+    codes = for _ <- 1..@recovery_code_count, do: Secret.code()
+    now = DateTime.utc_now()
+
+    repo.insert_all(
+      RecoveryCode,
+      Enum.map(codes, &%{user_id: user_id, code_hash: Secret.code_hash(&1), inserted_at: now})
+    )
+
+    codes
+  end
+
+  defp spend_recovery_code(repo, user_id, code) do
+    query =
+      from r in RecoveryCode,
+        where:
+          r.user_id == ^user_id and r.code_hash == ^Secret.code_hash(code) and is_nil(r.used_at)
+
+    case repo.update_all(query, set: [used_at: DateTime.utc_now()]) do
+      {1, _} -> {:ok, :spent}
+      {0, _} -> {:error, :invalid}
+    end
+  end
+
+  defp maybe_revoke_other_sessions(multi, _user_id, nil), do: multi
+
+  defp maybe_revoke_other_sessions(multi, user_id, _new_password) do
+    Multi.run(multi, :revoked_others, fn repo, %{session: %{device: current}} ->
+      {count, _} =
+        repo.update_all(
+          from(d in Device,
+            where: d.user_id == ^user_id and d.id != ^current.id and is_nil(d.revoked_at)
+          ),
+          set: [revoked_at: DateTime.utc_now()]
+        )
+
+      {:ok, count}
+    end)
+  end
+
+  defp maybe_replace_password(multi, _user_id, nil), do: multi
+
+  defp maybe_replace_password(multi, user_id, password) do
+    hash = Argon2.hash_pwd_salt(password)
+
+    Multi.run(multi, :password, fn repo, _ ->
+      repo.insert(
+        %Credential{id: Snowflake.next_id(), user_id: user_id, kind: :password, secret: hash},
+        on_conflict: [set: [secret: hash, updated_at: DateTime.utc_now()]],
+        conflict_target: {:unsafe_fragment, "(user_id) WHERE kind = 1"}
+      )
+    end)
+  end
+
+  defp recovery_codes_left(user_id) do
+    Repo.aggregate(
+      from(r in RecoveryCode, where: r.user_id == ^user_id and is_nil(r.used_at)),
+      :count
+    )
+  end
+
+  defp revoke_query(query) do
+    Repo.update_all(from(d in query, where: is_nil(d.revoked_at)),
+      set: [revoked_at: DateTime.utc_now()]
+    )
+  end
+
+  defp touch_credential(credential) do
+    Repo.update_all(from(c in Credential, where: c.id == ^credential.id),
+      set: [last_used_at: DateTime.utc_now()]
+    )
+  end
+
+  # Отметку «последний раз видели» пишем не чаще раза в минуту.
+  defp touch_device(%Device{id: id, last_seen_at: last_seen_at}) do
+    now = DateTime.utc_now()
+
+    if DateTime.diff(now, last_seen_at) >= @last_seen_step_s do
+      Repo.update_all(from(d in Device, where: d.id == ^id), set: [last_seen_at: now])
+    end
+  end
+
+  defp wrong_code, do: Error.new(:unauthenticated, "неверный handle или код восстановления")
+end

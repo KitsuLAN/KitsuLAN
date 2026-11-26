@@ -323,8 +323,9 @@ export type RegisterRequest = Message<"kitsulan.identity.v1.RegisterRequest"> & 
   client?: ClientInfo | undefined;
 
   /**
-   * Приглашение на инстанс; нужно, если `GetInstanceInfoResponse.registration`
-   * — REGISTRATION_MODE_INVITE_ONLY.
+   * Приглашение, если `GetInstanceInfoResponse.registration` —
+   * REGISTRATION_MODE_INVITE_ONLY: код приглашения на инстанс или код инвайта
+   * любой его гильдии (Р28).
    *
    * @generated from field: string instance_invite = 6;
    */
@@ -436,7 +437,8 @@ export type RecoverWithCodeRequest = Message<"kitsulan.identity.v1.RecoverWithCo
   recoveryCode: string;
 
   /**
-   * Если задан — сразу заменяет пароль.
+   * Если задан — сразу заменяет пароль и закрывает все остальные сессии
+   * пользователя (Р31).
    *
    * @generated from field: optional string new_password = 3;
    */
