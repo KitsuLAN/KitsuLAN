@@ -12,13 +12,19 @@ defmodule KitsulanWeb.Gateway.Session do
     и следит за ними: процесс гильдии упал — переподписка и свежий снимок.
   * PubSub `user:<id>` — вступление в гильдию, прочитанное с других
     устройств; `device:<id>` — отзыв устройства (закрытие с кодом 4009).
+  * Мимолётное (присутствие, «печатает…», счётчики, `MembersChunk`) идёт с
+    `seq` 0 мимо буфера. Присутствие сессия сверяет с тем, что клиенту уже
+    сказано (`presence_sent`): от двух общих гильдий статус приходит один
+    раз. Без соединения «печатает…» пропадает, а изменившиеся статусы и
+    счётчики копятся и уходят после `Resumed` — уже текущими.
   """
 
   use GenServer, restart: :temporary
 
   require Logger
 
-  alias Kitsulan.Guilds
+  alias Kitsulan.{Guilds, Presence}
+  alias Kitsulan.Guilds.Members
   alias Kitsulan.Guilds.Server, as: GuildServer
   alias Kitsulan.Messages
   alias Kitsulan.Messages.ReadStates
@@ -34,22 +40,29 @@ defmodule KitsulanWeb.Gateway.Session do
     :connection,
     :connection_ref,
     :detach_timer,
+    :presence_ref,
+    status: :online,
     seq: 0,
     buffer: :queue.new(),
     buffer_count: 0,
     buffer_bytes: 0,
     # guild_id => ref наблюдения за процессом гильдии
-    guilds: %{}
+    guilds: %{},
+    # Что клиент знает о присутствии: user_id => статус; нет ключа — не в сети.
+    presence_sent: %{},
+    # Без соединения: чьи статусы могли измениться и последние счётчики гильдий.
+    presence_stale: MapSet.new(),
+    counts_stale: %{}
   ]
 
   # --- Входы для соединения ---
 
-  @doc "Новая сессия для `Identify`: подписки и кадр `Ready`."
-  @spec start(Kitsulan.Identity.User.t(), Kitsulan.Identity.Device.t(), pid()) ::
+  @doc "Новая сессия для `Identify`: статус, подписки и кадр `Ready`."
+  @spec start(Kitsulan.Identity.User.t(), Kitsulan.Identity.Device.t(), pid(), Presence.status()) ::
           {:ok, pid(), binary()} | {:error, term()}
-  def start(user, device, connection) do
+  def start(user, device, connection, status) do
     id = :crypto.strong_rand_bytes(16)
-    args = %{id: id, user: user, device_id: device.id, connection: connection}
+    args = %{id: id, user: user, device_id: device.id, connection: connection, status: status}
 
     with {:ok, pid} <- DynamicSupervisor.start_child(@supervisor, {__MODULE__, args}) do
       {:ok, pid, GenServer.call(pid, :ready, 30_000)}
@@ -76,6 +89,21 @@ defmodule KitsulanWeb.Gateway.Session do
   @doc "Пульс: события до `seq` клиент получил — буфер их забывает."
   def ack(session, seq), do: GenServer.cast(session, {:ack, seq})
 
+  @doc "`UpdatePresence`."
+  def update_presence(session, status), do: GenServer.cast(session, {:update_presence, status})
+
+  @doc "`StartTyping`."
+  def typing(session, guild_id, channel_id),
+    do: GenServer.cast(session, {:typing, guild_id, channel_id})
+
+  @doc "`WatchPresence`."
+  def watch(session, guild_id, user_ids),
+    do: GenServer.cast(session, {:watch, guild_id, user_ids})
+
+  @doc "`RequestMembers`: ответ — `MembersChunk` текущему соединению."
+  def request_members(session, %{} = request),
+    do: GenServer.cast(session, {:request_members, request})
+
   def start_link(args),
     do: GenServer.start_link(__MODULE__, args, name: {:via, Registry, {@registry, args.id}})
 
@@ -92,12 +120,18 @@ defmodule KitsulanWeb.Gateway.Session do
        user: args.user,
        device_id: args.device_id,
        connection: args.connection,
-       connection_ref: Process.monitor(args.connection)
+       connection_ref: Process.monitor(args.connection),
+       presence_ref: Process.monitor(Presence),
+       status: args.status
      }}
   end
 
   @impl true
   def handle_call(:ready, _from, state) do
+    # Статус — до подписок: запущенные гильдии разошлют его, а запускаемые
+    # подписками прочтут уже из Presence.
+    :ok = Presence.set(state.user.id, self(), state.status)
+
     {snapshots, state} =
       Enum.flat_map_reduce(Guilds.member_guild_ids(state.user.id), state, fn guild_id, state ->
         case subscribe(state, guild_id) do
@@ -130,8 +164,10 @@ defmodule KitsulanWeb.Gateway.Session do
       if state.detach_timer, do: Process.cancel_timer(state.detach_timer)
 
       frames = for {seq, frame} <- :queue.to_list(state.buffer), seq > last_seq, do: frame
+      :ok = Presence.set(state.user.id, self(), state.status)
+      {ephemeral, state} = flush_stale(state)
 
-      {:reply, {:ok, frames},
+      {:reply, {:ok, frames ++ ephemeral},
        %{
          state
          | connection: connection,
@@ -143,6 +179,42 @@ defmodule KitsulanWeb.Gateway.Session do
 
   @impl true
   def handle_cast({:ack, seq}, state), do: {:noreply, trim(state, seq)}
+
+  def handle_cast({:update_presence, status}, %{status: status} = state), do: {:noreply, state}
+
+  def handle_cast({:update_presence, status}, state) do
+    :ok = Presence.set(state.user.id, self(), status)
+    {:noreply, %{state | status: status}}
+  end
+
+  def handle_cast({:typing, guild_id, channel_id}, state) do
+    if Map.has_key?(state.guilds, guild_id),
+      do: GuildServer.typing(guild_id, state.user.id, channel_id)
+
+    {:noreply, state}
+  end
+
+  def handle_cast({:watch, guild_id, user_ids}, state) do
+    if Map.has_key?(state.guilds, guild_id), do: GuildServer.watch(guild_id, self(), user_ids)
+    {:noreply, state}
+  end
+
+  def handle_cast({:request_members, request}, state) do
+    # Не участник — пустой ответ: клиент ждёт кусок со своим nonce.
+    rows =
+      case Members.search(request.guild_id, state.user.id, request.query, request.limit) do
+        {:ok, rows} -> rows
+        {:error, _} -> []
+      end
+
+    sent =
+      Enum.reduce(rows, state.presence_sent, fn row, sent ->
+        remember(sent, row.user.id, row.status)
+      end)
+
+    ephemeral(state, Wire.members_chunk(request.guild_id, rows, request.nonce))
+    {:noreply, %{state | presence_sent: sent}}
+  end
 
   @impl true
   def handle_info({:guild_event, guild_id, {:guild_deleted, _} = event}, state) do
@@ -183,6 +255,35 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
+  # --- Мимолётное от процессов гильдий ---
+
+  def handle_info({:presence, user_id, _status}, %{connection: nil} = state),
+    do: {:noreply, %{state | presence_stale: MapSet.put(state.presence_stale, user_id)}}
+
+  def handle_info({:presence, user_id, _status}, state) do
+    case presence_change(state, user_id) do
+      nil ->
+        {:noreply, state}
+
+      {frame_kind, sent} ->
+        ephemeral(state, frame_kind)
+        {:noreply, %{state | presence_sent: sent}}
+    end
+  end
+
+  def handle_info({:typing, guild_id, channel_id, user_id, ttl_ms}, state) do
+    ephemeral(state, Wire.typing_started(guild_id, channel_id, user_id, ttl_ms))
+    {:noreply, state}
+  end
+
+  def handle_info({:guild_counts, guild_id, members, online}, %{connection: nil} = state),
+    do: {:noreply, put_in(state.counts_stale[guild_id], {members, online})}
+
+  def handle_info({:guild_counts, guild_id, members, online}, state) do
+    ephemeral(state, Wire.guild_counts(guild_id, members, online))
+    {:noreply, state}
+  end
+
   def handle_info(:device_revoked, state) do
     close(state, 4009, "устройство отозвано")
     {:stop, :normal, state}
@@ -190,8 +291,15 @@ defmodule KitsulanWeb.Gateway.Session do
 
   # Соединение ушло — ждём Resume в пределах окна.
   def handle_info({:DOWN, ref, :process, _pid, _reason}, %{connection_ref: ref} = state) do
+    :ok = Presence.disconnect(state.user.id, self())
     timer = Process.send_after(self(), :resume_expired, setting(:resume_window_ms))
     {:noreply, %{state | connection: nil, connection_ref: nil, detach_timer: timer}}
+  end
+
+  # Presence перезапустился и всё забыл — заявить статус заново.
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{presence_ref: ref} = state) do
+    Process.send_after(self(), :presence_restarted, 100)
+    {:noreply, %{state | presence_ref: nil}}
   end
 
   # Процесс гильдии ушёл (сбой, перезапуск) — переподписка со свежим снимком.
@@ -213,6 +321,19 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
+  def handle_info(:presence_restarted, state) do
+    # Ещё не поднялся — монитор сразу пришлёт DOWN, и попытка повторится.
+    state = %{state | presence_ref: Process.monitor(Presence)}
+
+    try do
+      if state.connection, do: Presence.set(state.user.id, self(), state.status)
+    catch
+      :exit, _ -> :ok
+    end
+
+    {:noreply, state}
+  end
+
   def handle_info(:resume_expired, %{connection: nil} = state), do: {:stop, :normal, state}
   def handle_info(:resume_expired, state), do: {:noreply, state}
 
@@ -230,6 +351,8 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   defp forget_guild(state, guild_id) do
+    state = %{state | counts_stale: Map.delete(state.counts_stale, guild_id)}
+
     case Map.pop(state.guilds, guild_id) do
       {nil, _} ->
         state
@@ -248,6 +371,42 @@ defmodule KitsulanWeb.Gateway.Session do
       |> Map.put(:guild_id, snapshot.guild.id)
     end
   end
+
+  # Статус пользователя — текущий, из Presence (сообщение гильдии могло
+  # устареть); `nil` — клиент его уже знает.
+  defp presence_change(state, user_id) do
+    status = Presence.status(user_id)
+
+    if Map.get(state.presence_sent, user_id, :offline) == status,
+      do: nil,
+      else:
+        {Wire.presence_updated(user_id, status), remember(state.presence_sent, user_id, status)}
+  end
+
+  defp remember(sent, user_id, :offline), do: Map.delete(sent, user_id)
+  defp remember(sent, user_id, status), do: Map.put(sent, user_id, status)
+
+  # Накопленное без соединения — кадрами после `Resumed`.
+  defp flush_stale(state) do
+    {presence, sent} =
+      Enum.flat_map_reduce(state.presence_stale, state.presence_sent, fn user_id, sent ->
+        case presence_change(%{state | presence_sent: sent}, user_id) do
+          nil -> {[], sent}
+          {kind, sent} -> {[kind], sent}
+        end
+      end)
+
+    counts = for {guild_id, {m, o}} <- state.counts_stale, do: Wire.guild_counts(guild_id, m, o)
+    frames = for kind <- presence ++ counts, do: Wire.encode(Wire.event(0, kind))
+
+    {frames, %{state | presence_sent: sent, presence_stale: MapSet.new(), counts_stale: %{}}}
+  end
+
+  # Мимолётное: seq 0, мимо буфера; без соединения — пропадает.
+  defp ephemeral(%{connection: nil}, _kind), do: :ok
+
+  defp ephemeral(%{connection: connection}, kind),
+    do: send(connection, {:push, Wire.encode(Wire.event(0, kind))})
 
   # Долговечное событие: seq, буфер, кадр соединению.
   defp emit(state, kind) do

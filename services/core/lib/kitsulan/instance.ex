@@ -30,6 +30,15 @@ defmodule Kitsulan.Instance do
     presence_full_guild_limit: 250
   }
 
+  @doc """
+  До скольких участников присутствие гильдии рассылается всем её сессиям;
+  больше — только наблюдающим (`WatchPresence`).
+  """
+  @spec presence_full_guild_limit() :: pos_integer()
+  def presence_full_guild_limit do
+    Application.get_env(:kitsulan, :presence_full_guild_limit, @limits.presence_full_guild_limit)
+  end
+
   @doc "Настройки; строка создаётся при первом обращении."
   @spec settings() :: Settings.t()
   def settings do
@@ -57,7 +66,7 @@ defmodule Kitsulan.Instance do
       public_key: Key.public_key(),
       name: settings.name,
       registration: settings.registration_mode,
-      limits: @limits,
+      limits: %{@limits | presence_full_guild_limit: presence_full_guild_limit()},
       min_protocol_version: min_version,
       max_protocol_version: max_version,
       server_time_ms: System.os_time(:millisecond),
