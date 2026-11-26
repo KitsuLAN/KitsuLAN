@@ -623,7 +623,8 @@ export function useVoiceParticipantMenuData(options: VoiceParticipantMenuDataOpt
 				},
 			});
 		}
-		if (!isCurrentUser && !user.bot && !hasActiveDirectCall && !directMessagesDisabled) {
+		// KitsuLAN: звонков нет (Capabilities.voice).
+		if (KitsulanCapabilities.voice && !isCurrentUser && !user.bot && !hasActiveDirectCall && !directMessagesDisabled) {
 			primaryActions.push({
 				icon: (
 					<VoiceCallIcon size={16} data-flx="ui.action-menu.items.voice-participant-menu-data.groups.voice-call-icon" />

@@ -464,7 +464,8 @@ export function useDMMenuData(
 					onClick: handleViewProfile,
 				},
 			];
-			if (!restrictRecipientActions && !isRecipientBot && !hasActiveDirectCall) {
+			// KitsuLAN: звонков нет (Capabilities.voice).
+			if (KitsulanCapabilities.voice && !restrictRecipientActions && !isRecipientBot && !hasActiveDirectCall) {
 				recipientItems.push({
 					icon: <VoiceCallIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.voice-call-icon" />,
 					label: i18n._(VOICE_CALL_DESCRIPTOR),
@@ -608,12 +609,17 @@ export function useDMMenuData(
 			}
 		}
 		const closeItems: Array<MenuItemType> = [
-			{
-				icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.delete-icon" />,
-				label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
-				onClick: handleDeleteMyMessagesInChannel,
-				danger: true,
-			},
+			// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
+			...(KitsulanCapabilities.dataExport
+				? [
+						{
+							icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.delete-icon" />,
+							label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
+							onClick: handleDeleteMyMessagesInChannel,
+							danger: true,
+						},
+					]
+				: []),
 			isGroupDM
 				? {
 						icon: <LeaveIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.leave-icon" />,

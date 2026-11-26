@@ -694,7 +694,9 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 															</span>
 														</button>
 													)}
-													{relationshipType === RelationshipTypes.FRIEND &&
+													{/* KitsuLAN: звонков нет (Capabilities.voice). */}
+													{KitsulanCapabilities.voice &&
+														relationshipType === RelationshipTypes.FRIEND &&
 														!user.bot &&
 														!hasActiveDirectCall &&
 														!RuntimeConfig.directMessagesDisabled && (

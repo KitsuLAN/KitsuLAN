@@ -50,6 +50,7 @@ import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import type {MenuGroupType, MenuSheetItem} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import UserSettings from '@app/features/user/state/UserSettings';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import * as FormUtils from '@app/lib/forms';
 import type {I18n} from '@lingui/core';
 import {useLingui} from '@lingui/react/macro';
@@ -262,7 +263,8 @@ export function useThreadMenuData(thread: Channel, {onClose}: {onClose: () => vo
 			},
 		});
 	}
-	manageItems.push({
+	// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
+	if (KitsulanCapabilities.dataExport) manageItems.push({
 		icon: <DeleteIcon size={20} data-flx="threads.use-thread-menu-data.delete-icon" />,
 		label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
 		danger: true,

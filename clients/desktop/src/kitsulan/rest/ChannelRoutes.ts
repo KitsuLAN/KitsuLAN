@@ -117,12 +117,19 @@ const VOICE_DEFAULTS = new Set(['bitrate', 'user_limit', 'voice_connection_limit
 const CREATE_FIELDS = new Set(['name', 'type', 'parent_id', 'permission_overwrites', 'topic', 'nsfw', 'position']);
 const UPDATE_FIELDS = new Set(['name', 'topic', 'rate_limit_per_user', 'nsfw_override', 'permission_overwrites']);
 
-/** Поле, которого у ядра нет, — отказ; пустое значение (Fluxer шлёт `url: ''` из формы) — «не задано». */
-function rejectUnknown(request: BridgeRequest, body: Body, known: ReadonlySet<string>): void {
-	const unset = (value: unknown) => value === null || value === undefined || value === '';
-	const unknown = Object.keys(body).filter(
-		(key) => !known.has(key) && !VOICE_DEFAULTS.has(key) && !unset(body[key]),
-	);
+/**
+ * Поле, которого у ядра нет, — отказ; пустое значение (Fluxer шлёт `url: ''` из формы, пустые
+ * списки фильтров) — «не задано». `ignored` — поля, которые ядро молча пропускает.
+ */
+export function rejectUnknown(
+	request: BridgeRequest,
+	body: Body,
+	known: ReadonlySet<string>,
+	ignored: ReadonlySet<string> = new Set(),
+): void {
+	const unset = (value: unknown) =>
+		value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+	const unknown = Object.keys(body).filter((key) => !known.has(key) && !ignored.has(key) && !unset(body[key]));
 	if (unknown.length > 0) throw notSupported(request, unknown.join(', '));
 }
 
@@ -158,7 +165,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/guilds/:guild_id/channels', async (request) => {
 		const gateway = requireGateway(request);
 		const body = bodyOf(request);
-		rejectUnknown(request, body, CREATE_FIELDS);
+		rejectUnknown(request, body, CREATE_FIELDS, VOICE_DEFAULTS);
 		const kind = KINDS[body.type as number];
 		if (kind === undefined) throw notSupported(request, 'такой вид канала');
 		const parentId = snowflake(body.parent_id ?? '');
@@ -186,7 +193,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 		const channelId = snowflake(request.params.channel_id);
 		const {channel, parent} = knownChannel(request, gateway, channelId);
 		const body = bodyOf(request);
-		rejectUnknown(request, body, UPDATE_FIELDS);
+		rejectUnknown(request, body, UPDATE_FIELDS, VOICE_DEFAULTS);
 		const guildId = channel.guildId;
 		const changes = {
 			...(typeof body.name === 'string' && {name: body.name}),

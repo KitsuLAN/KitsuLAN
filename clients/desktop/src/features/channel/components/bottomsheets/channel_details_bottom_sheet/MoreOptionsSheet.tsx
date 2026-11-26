@@ -52,6 +52,7 @@ import {modal} from '@app/features/ui/commands/ModalCommands';
 import type {MenuGroupType, MenuItemType} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import {MenuBottomSheet} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import type {User} from '@app/features/user/models/User';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {useLingui} from '@lingui/react/macro';
 import type React from 'react';
@@ -262,13 +263,18 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 		if (isDM) {
 			out.push({
 				items: [
-					{
-						id: 'delete-my-messages',
-						icon: <DeleteIcon size={20} data-flx="channel.channel-details-bottom-sheet.delete-icon--2" />,
-						label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
-						onClick: onDeleteMyMessages,
-						danger: true,
-					},
+					// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
+					...(KitsulanCapabilities.dataExport
+						? [
+								{
+									id: 'delete-my-messages',
+									icon: <DeleteIcon size={20} data-flx="channel.channel-details-bottom-sheet.delete-icon--2" />,
+									label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
+									onClick: onDeleteMyMessages,
+									danger: true,
+								},
+							]
+						: []),
 					{
 						id: 'close-dm',
 						icon: <CloseDMIcon size={20} data-flx="channel.channel-details-bottom-sheet.close-dm-icon" />,
@@ -282,13 +288,18 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 		if (isGroupDM) {
 			out.push({
 				items: [
-					{
-						id: 'delete-my-messages',
-						icon: <DeleteIcon size={20} data-flx="channel.channel-details-bottom-sheet.delete-icon--3" />,
-						label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
-						onClick: onDeleteMyMessages,
-						danger: true,
-					},
+					// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
+					...(KitsulanCapabilities.dataExport
+						? [
+								{
+									id: 'delete-my-messages',
+									icon: <DeleteIcon size={20} data-flx="channel.channel-details-bottom-sheet.delete-icon--3" />,
+									label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
+									onClick: onDeleteMyMessages,
+									danger: true,
+								},
+							]
+						: []),
 					{
 						id: 'leave-group',
 						icon: <LeaveIcon size={20} data-flx="channel.channel-details-bottom-sheet.leave-icon" />,

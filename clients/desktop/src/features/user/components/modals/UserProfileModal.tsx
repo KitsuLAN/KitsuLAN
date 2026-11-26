@@ -373,7 +373,9 @@ export const UserProfileModal: UserProfileModalComponent = observer(
 							</MenuItem>
 						</MenuGroup>
 					)}
-					{!isCurrentUser &&
+					{/* KitsuLAN: звонков нет (Capabilities.voice). */}
+					{KitsulanCapabilities.voice &&
+						!isCurrentUser &&
 						!isUserBot &&
 						relationshipType === RelationshipTypes.FRIEND &&
 						!hasActiveDirectCall &&

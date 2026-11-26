@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Сообщество: создание, настройки, владение, выход, роли, участники и баны — REST Fluxer →
-// GuildService (шаг 5.2в, часть 3).
+// GuildService (шаг 5.2в, часть 3); поиск по участникам — часть 5 (Р76).
 
 import {corePermissions, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember, guildProperties, role} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
-import {invalidField, notSupported} from '@app/kitsulan/rest/ChannelRoutes';
+import {invalidField, notSupported, rejectUnknown} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {
 	type BridgeGateway,
@@ -20,18 +20,13 @@ import {ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
-import type {Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import {type Guild, type Member, MemberSort} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import {NotificationLevel} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
 type Body = Readonly<Record<string, unknown>>;
 
 const bodyOf = (request: BridgeRequest): Body => (request.body ?? {}) as Body;
 const guildIdOf = (request: BridgeRequest): bigint => snowflake(request.params.guild_id);
-
-function rejectUnknown(request: BridgeRequest, body: Body, known: ReadonlySet<string>): void {
-	const unknown = Object.keys(body).filter((key) => !known.has(key));
-	if (unknown.length > 0) throw notSupported(request, unknown.join(', '));
-}
 
 function present<T>(request: BridgeRequest, value: T | undefined, what: string): T {
 	if (value === undefined) {
@@ -41,6 +36,28 @@ function present<T>(request: BridgeRequest, value: T | undefined, what: string):
 }
 
 const guildShape = (guild: Guild) => ({...guildProperties(guild), roles: []});
+
+const MEMBER_SEARCH_FIELDS = new Set([
+	'query',
+	'limit',
+	'offset',
+	'role_ids',
+	'sort_by',
+	'sort_order',
+	'joined_at_gte',
+	'joined_at_lte',
+	'user_created_at_gte',
+	'user_created_at_lte',
+]);
+
+const wholeNumber = (value: unknown): number =>
+	typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+
+/** Секунды Unix Fluxer → мс ядра; верхняя граница — до конца своей секунды. 0 — без границы. */
+const msFromSeconds = (value: unknown, endOfSecond: boolean): bigint =>
+	typeof value === 'number' && Number.isFinite(value) && value > 0
+		? BigInt(Math.floor(value)) * 1000n + (endOfSecond ? 999n : 0n)
+		: 0n;
 
 /** Без пароля — 403 `SUDO_MODE_REQUIRED`: Fluxer спросит пароль и повторит запрос с ним. */
 function passwordOf(request: BridgeRequest): string {
@@ -260,6 +277,58 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 			{signal: request.signal},
 		);
 		return undefined;
+	}),
+
+	/**
+	 * Страница участников (Р76): имя или id, роли (нужны все), время вступления и учётной записи,
+	 * порядок, страницы. Способа входа и пригласившего у ядра нет (`Capabilities.memberJoinSource`).
+	 */
+	route('POST', '/guilds/:guild_id/members-search', async (request) => {
+		const body = bodyOf(request);
+		rejectUnknown(request, body, MEMBER_SEARCH_FIELDS);
+		const guildId = guildIdOf(request);
+		const response = await request.api.guild.searchMembers(
+			{
+				guildId,
+				query: typeof body.query === 'string' ? body.query : '',
+				roleIds: Array.isArray(body.role_ids) ? body.role_ids.map((roleId) => snowflake(String(roleId))) : [],
+				// Релевантности у ядра нет — тогда по имени пользователя.
+				sort: body.sort_by === 'relevance' ? MemberSort.USERNAME : MemberSort.JOINED_AT,
+				descending: body.sort_order === 'desc',
+				offset: wholeNumber(body.offset),
+				limit: wholeNumber(body.limit),
+				joinedSinceMs: msFromSeconds(body.joined_at_gte, false),
+				joinedUntilMs: msFromSeconds(body.joined_at_lte, true),
+				createdSinceMs: msFromSeconds(body.user_created_at_gte, false),
+				createdUntilMs: msFromSeconds(body.user_created_at_lte, true),
+			},
+			{signal: request.signal},
+		);
+		const users = new Map(response.users.map((user) => [user.userId, user]));
+		const members = response.members.map((member) => {
+			const user = users.get(member.userId);
+			const card = user !== undefined ? userCard(user) : unknownUser(member.userId);
+			return {
+				id: `${id(member.guildId)}:${id(member.userId)}`,
+				guild_id: id(member.guildId),
+				user_id: id(member.userId),
+				username: card.username,
+				discriminator: card.discriminator,
+				global_name: card.global_name ?? null,
+				nickname: member.nickname || null,
+				role_ids: member.roleIds.map(id),
+				joined_at: Number(member.joinedAtMs / 1000n),
+				supplemental: {join_source_type: null, source_invite_code: null, inviter_id: null},
+				is_bot: card.bot === true,
+			};
+		});
+		return {
+			guild_id: id(guildId),
+			members,
+			page_result_count: members.length,
+			total_result_count: response.total,
+			indexing: false,
+		};
 	}),
 
 	/** Бан с причиной. Удаление сообщений и бан на срок спрятаны (`Capabilities.moderationExtras`). */

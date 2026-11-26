@@ -59,6 +59,7 @@ import {
 	VOICE_MUTED_BY_MODERATORS_DESCRIPTOR,
 	VOICE_UNDEAFEN_SELF_DESCRIPTOR,
 } from '@app/features/voice/utils/VoiceMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {JumpTypes} from '@fluxer/constants/src/JumpConstants';
 import type {I18n} from '@lingui/core';
@@ -453,7 +454,8 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		host.cycleFilteredChannelInCurrentGuild((c) => ReadStates.getMentionCount(c.id) > 0, -1);
 	});
 	host.register('voice_start_dm_call', ({type, shiftKey}) => {
-		if (type !== 'press') return;
+		// KitsuLAN: звонков нет (Capabilities.voice).
+		if (type !== 'press' || !KitsulanCapabilities.voice) return;
 		const channelId = host.currentChannelId;
 		if (!channelId) return;
 		const channel = Channels.getChannel(channelId);
@@ -493,17 +495,18 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'emojis'});
 	});
 	host.register('chat_toggle_gif', ({type}) => {
-		if (type !== 'press' || !host.currentChannelId) return;
+		// KitsuLAN: GIF и медиа нет (Capabilities.gifsAndMedia), стикеров — тоже (expressions).
+		if (type !== 'press' || !host.currentChannelId || !KitsulanCapabilities.gifsAndMedia) return;
 		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'gifs'});
 	});
 	host.register('chat_toggle_sticker', ({type}) => {
-		if (type !== 'press' || !host.currentChannelId) return;
+		if (type !== 'press' || !host.currentChannelId || !KitsulanCapabilities.expressions) return;
 		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'stickers'});
 	});
 	host.register('chat_toggle_saved_media', ({type}) => {
-		if (type !== 'press' || !host.currentChannelId) return;
+		if (type !== 'press' || !host.currentChannelId || !KitsulanCapabilities.gifsAndMedia) return;
 		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'memes'});
 	});

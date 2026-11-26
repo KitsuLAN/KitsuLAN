@@ -26,7 +26,7 @@ defmodule Kitsulan.Guilds.Server do
   require Logger
 
   alias Kitsulan.Error
-  alias Kitsulan.Guilds.{Fanout, Permissions, Snapshot, State}
+  alias Kitsulan.Guilds.{Fanout, MemberList, Permissions, Snapshot, State}
   alias Kitsulan.Presence
 
   @registry Kitsulan.Guilds.Registry
@@ -34,6 +34,7 @@ defmodule Kitsulan.Guilds.Server do
   @idle_ms 30 * 60_000
   @typing_ttl_ms 8_000
   @max_watched 200
+  @list_restart_ms 1_000
 
   def start_link(guild_id), do: GenServer.start_link(__MODULE__, guild_id, name: via(guild_id))
 
@@ -82,6 +83,14 @@ defmodule Kitsulan.Guilds.Server do
 
   @doc "За чьим присутствием следит сессия (WatchPresence); пустой список — перестать."
   def watch(guild_id, session, user_ids), do: cast_running(guild_id, {:watch, session, user_ids})
+
+  @doc """
+  Подписка сессии на список участников канала (`SubscribeMemberList`, Р76):
+  новая заменяет прежнюю, пустые `ranges` — отписка. `reset?` — клиент
+  мог пропустить обновления, прислать все диапазоны заново.
+  """
+  def subscribe_member_list(guild_id, session, channel_id, ranges, reset?),
+    do: cast_running(guild_id, {:member_list, session, channel_id, ranges, reset?})
 
   defp cast_running(guild_id, message) do
     case Registry.lookup(@registry, guild_id) do
@@ -144,8 +153,18 @@ defmodule Kitsulan.Guilds.Server do
 
       case State.load(state.guild.id) do
         {:ok, fresh} ->
+          # Состояние времени работы — не из базы, его сохранить.
+          fresh = %{
+            fresh
+            | sessions: state.sessions,
+              online: state.online,
+              watchers: state.watchers,
+              member_lists: state.member_lists,
+              lists: state.lists
+          }
+
           {:reply, {:error, Error.new(:internal, "команда гильдии упала")},
-           %{fresh | sessions: state.sessions}, @idle_ms}
+           sync_member_lists(state, fresh, []), @idle_ms}
 
         :not_found ->
           {:stop, :normal, {:error, Error.new(:not_found, "гильдия не найдена")}, state}
@@ -169,6 +188,10 @@ defmodule Kitsulan.Guilds.Server do
           full? or MapSet.member?(Map.get(state.watchers, pid, MapSet.new()), user_id),
           do: send(pid, {:presence, user_id, status})
 
+      # Списки участников — всегда: в большой гильдии статус доходит до
+      # клиента их строками.
+      for {_id, list} <- state.lists, do: MemberList.presence(list.pid, user_id, status)
+
       {:noreply, schedule_counts(%{state | online: online}), @idle_ms}
     else
       {:noreply, state, @idle_ms}
@@ -178,6 +201,7 @@ defmodule Kitsulan.Guilds.Server do
   def handle_cast({:user_updated, user}, %State{} = state) do
     if Map.has_key?(state.members, user.id) do
       for {pid, _viewer} <- state.sessions, do: send(pid, {:user_updated, user})
+      for {_id, list} <- state.lists, do: MemberList.user_updated(list.pid, user)
     end
 
     {:noreply, state, @idle_ms}
@@ -226,13 +250,58 @@ defmodule Kitsulan.Guilds.Server do
     end
   end
 
+  def handle_cast({:member_list, session, channel_id, ranges, reset?}, %State{} = state) do
+    state =
+      case Map.fetch(state.sessions, session) do
+        {:ok, user_id} ->
+          if ranges != [] and list_visible?(state, user_id, channel_id),
+            do: route_member_list(state, session, channel_id, ranges, reset?),
+            else: drop_member_list(state, session)
+
+        :error ->
+          state
+      end
+
+    {:noreply, state, @idle_ms}
+  end
+
   @impl true
-  def handle_info({:DOWN, _ref, :process, session, _reason}, state) do
-    state = %{
-      state
-      | sessions: Map.delete(state.sessions, session),
-        watchers: Map.delete(state.watchers, session)
-    }
+  def handle_info({:DOWN, ref, :process, pid, reason}, state) do
+    case Enum.find(state.lists, fn {_id, list} -> list.ref == ref end) do
+      {list_id, _} -> {:noreply, list_down(state, list_id, reason), @idle_ms}
+      nil -> {:noreply, session_down(state, pid), @idle_ms}
+    end
+  end
+
+  # Список без подписчиков постоял — остановить.
+  def handle_info({:member_list_idle, list_id}, state) do
+    state =
+      case Map.fetch(state.lists, list_id) do
+        {:ok, list} ->
+          if routed?(state, list_id) do
+            state
+          else
+            Process.demonitor(list.ref, [:flush])
+            MemberList.stop(list.pid)
+            %{state | lists: Map.delete(state.lists, list_id)}
+          end
+
+        :error ->
+          state
+      end
+
+    {:noreply, state, @idle_ms}
+  end
+
+  # Упавший список — заново, с подписками его сессий.
+  def handle_info({:member_list_restart, list_id}, state) do
+    routes =
+      for {session, %{list_id: ^list_id} = route} <- state.member_lists, do: {session, route}
+
+    state =
+      Enum.reduce(routes, state, fn {session, route}, state ->
+        route_member_list(state, session, route.channel_id, route.ranges, true)
+      end)
 
     {:noreply, state, @idle_ms}
   end
@@ -256,6 +325,149 @@ defmodule Kitsulan.Guilds.Server do
     do: {:stop, :normal, state}
 
   def handle_info(:timeout, state), do: {:noreply, state, @idle_ms}
+
+  defp session_down(state, session) do
+    state = drop_member_list(state, session)
+
+    %{
+      state
+      | sessions: Map.delete(state.sessions, session),
+        watchers: Map.delete(state.watchers, session)
+    }
+  end
+
+  # --- Списки участников (Р76) ---
+
+  # Список — у канала, который участнику виден; у категории списка нет.
+  defp list_visible?(state, user_id, channel_id) do
+    case Map.fetch(state.channels, channel_id) do
+      {:ok, %{kind: kind}} when kind != :category ->
+        Permissions.has?(Permissions.in_channel(state, user_id, channel_id), :view_channel)
+
+      _ ->
+        false
+    end
+  end
+
+  defp route_member_list(state, session, channel_id, ranges, reset?) do
+    rules = Permissions.view_rules(state, state.channels[channel_id])
+    list_id = MemberList.id(rules)
+
+    state =
+      case Map.fetch(state.member_lists, session) do
+        {:ok, %{list_id: old}} when old != list_id ->
+          leave_list(
+            %{state | member_lists: Map.delete(state.member_lists, session)},
+            session,
+            old
+          )
+
+        _ ->
+          state
+      end
+
+    {state, pid} = ensure_list(state, list_id, rules)
+    MemberList.subscribe(pid, session, channel_id, ranges, reset?)
+    route = %{list_id: list_id, channel_id: channel_id, ranges: ranges}
+    %{state | member_lists: Map.put(state.member_lists, session, route)}
+  end
+
+  defp drop_member_list(state, session) do
+    case Map.pop(state.member_lists, session) do
+      {nil, _} -> state
+      {route, rest} -> leave_list(%{state | member_lists: rest}, session, route.list_id)
+    end
+  end
+
+  defp ensure_list(state, list_id, rules) do
+    case Map.fetch(state.lists, list_id) do
+      {:ok, list} ->
+        if list.idle, do: Process.cancel_timer(list.idle)
+        {put_in(state.lists[list_id].idle, nil), list.pid}
+
+      :error ->
+        perms = %State{guild: state.guild, roles: state.roles, members: state.members}
+        {:ok, pid} = MemberList.start(self(), state.guild.id, list_id, rules, perms)
+        list = %{pid: pid, ref: Process.monitor(pid), idle: nil}
+        {put_in(state.lists[list_id], list), pid}
+    end
+  end
+
+  # Сессия ушла со списка; последний подписчик — список засыпает и ждёт.
+  defp leave_list(state, session, list_id) do
+    case Map.fetch(state.lists, list_id) do
+      {:ok, list} ->
+        MemberList.unsubscribe(list.pid, session)
+
+        if routed?(state, list_id) or list.idle != nil do
+          state
+        else
+          timer = Process.send_after(self(), {:member_list_idle, list_id}, list_idle_ms())
+          put_in(state.lists[list_id].idle, timer)
+        end
+
+      :error ->
+        state
+    end
+  end
+
+  # Список без подписчиков живёт ещё столько: переход между каналами с одним
+  # списком его не перезапускает.
+  defp list_idle_ms, do: Application.get_env(:kitsulan, :member_list_idle_ms, 30_000)
+
+  defp routed?(state, list_id),
+    do: Enum.any?(state.member_lists, fn {_session, route} -> route.list_id == list_id end)
+
+  defp list_down(state, list_id, reason) do
+    state = %{state | lists: Map.delete(state.lists, list_id)}
+
+    if reason != :normal and routed?(state, list_id),
+      do: Process.send_after(self(), {:member_list_restart, list_id}, @list_restart_ms)
+
+    state
+  end
+
+  # После команды: спискам — изменившиеся гильдия, роли, участники; сессиям —
+  # другой список, если у канала сменились правила видимости, или отписка,
+  # если канал больше не виден.
+  defp sync_member_lists(old, new, events) do
+    # Не менялись — тот же терм: сравнение мгновенное.
+    parts =
+      [
+        guild: {old.guild, new.guild},
+        roles: {old.roles, new.roles},
+        members: {old.members, new.members}
+      ]
+      |> Enum.reject(fn {_key, {before, now}} -> before === now end)
+      |> Map.new(fn {key, {_before, now}} -> {key, now} end)
+
+    if parts == %{} and old.channels === new.channels do
+      new
+    else
+      if parts != %{} do
+        users = for {:member_added, _member, user} <- events, do: user
+
+        for {_id, list} <- new.lists,
+            do: MemberList.parts(list.pid, Map.put(parts, :users, users))
+      end
+
+      Enum.reduce(new.member_lists, new, fn {session, route}, state ->
+        user_id = Map.get(state.sessions, session)
+
+        cond do
+          user_id == nil or not list_visible?(state, user_id, route.channel_id) ->
+            drop_member_list(state, session)
+
+          MemberList.id(Permissions.view_rules(state, state.channels[route.channel_id])) !=
+              route.list_id ->
+            route_member_list(state, session, route.channel_id, route.ranges, true)
+
+          true ->
+            state
+        end
+      end)
+    end
+  end
 
   # Участники в сети — по Kitsulan.Presence.
   defp online(state) do
@@ -297,6 +509,7 @@ defmodule Kitsulan.Guilds.Server do
         do: schedule_counts(%{new | online: online(new)}),
         else: new
 
-    %{new | sessions: sessions, watchers: watchers, typing: Map.drop(new.typing, sent)}
+    new = %{new | sessions: sessions, watchers: watchers, typing: Map.drop(new.typing, sent)}
+    sync_member_lists(old, new, events)
   end
 end

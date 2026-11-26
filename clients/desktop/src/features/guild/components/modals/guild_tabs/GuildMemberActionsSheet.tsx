@@ -54,6 +54,7 @@ import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import * as CallUtils from '@app/features/voice/utils/CallUtils';
 import {hasActiveDirectCallWithUser} from '@app/features/voice/utils/PrivateCallMenuUtils';
 import {VOICE_CALL_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
@@ -254,7 +255,13 @@ export const GuildMemberActionsSheet: FC<GuildMemberActionsSheetProps> = observe
 				label: isBlocked ? i18n._(OPEN_DM_DESCRIPTOR) : i18n._(MESSAGE_DESCRIPTOR),
 				onClick: isBlocked ? handleOpenBlockedDm : handleMessage,
 			});
-			if (!isBot && relationshipType === RelationshipTypes.FRIEND && !hasActiveDirectCallWithUser(user.id)) {
+			// KitsuLAN: звонков нет (Capabilities.voice).
+			if (
+				KitsulanCapabilities.voice &&
+				!isBot &&
+				relationshipType === RelationshipTypes.FRIEND &&
+				!hasActiveDirectCallWithUser(user.id)
+			) {
 				profileItems.push({
 					icon: (
 						<VideoCameraIcon className={styles.icon} data-flx="guild.guild-tabs.guild-member-actions-sheet.icon--3" />

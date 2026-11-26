@@ -61,6 +61,8 @@ const restartDelayMs = (failures: number): number => Math.min(60_000, 1_000 * 2 
 const CORE_LOAD_RETRY_MS = 3_000;
 /** Сколько участников по id ядро отдаёт за один `RequestMembers`. */
 const MEMBERS_BY_ID_LIMIT = 100;
+/** Сколько диапазонов строк списка участников ядро принимает в одной подписке. */
+const MEMBER_LIST_RANGES = 3;
 /** Догонка встаёт в очередь по расписанию событий сообщений: не срочно, пачкой. */
 const CATCH_UP_SCHEDULE = 'MESSAGE_UPDATE';
 
@@ -94,6 +96,8 @@ export class KitsulanGatewaySocket
 	private dispatchSequence = 0;
 	private readonly completedReceipts = new WeakSet<GatewayDispatchReceipt>();
 	private consecutiveFailures = 0;
+	/** На список какого канала гильдии подписано ядро: у ядра подписка одна на гильдию (Р76). */
+	private readonly memberLists = new Map<string, string>();
 
 	constructor(private readonly options: KitsulanGatewaySocketOptions) {
 		super();
@@ -319,16 +323,49 @@ export class KitsulanGatewaySocket
 	}
 
 	/**
-	 * Из подписки Fluxer у ядра есть только слежка за присутствием (`members`). Список участников
-	 * по каналам (`member_list_channels`) спрятан до своей ленты в ядре (Р67).
+	 * Из подписки Fluxer у ядра есть слежка за присутствием (`members`) и список участников канала
+	 * (`member_list_channels`, Р76). Остальное (ветки, фокус, `sync`) ядру не нужно.
 	 */
 	updateGuildSubscriptions(params: {subscriptions: GatewayGuildSubscriptions}): void {
 		if (!this.isConnected()) return;
 		for (const [guildId, subscription] of Object.entries(params.subscriptions)) {
-			if (subscription.members === undefined) continue;
+			if (subscription.members !== undefined) {
+				this.send({
+					case: 'watchPresence',
+					value: {guildId: snowflake(guildId), userIds: subscription.members.map(snowflake)},
+				});
+			}
+			if (subscription.member_list_channels !== undefined) {
+				this.subscribeMemberList(guildId, subscription.member_list_channels);
+			}
+		}
+	}
+
+	/**
+	 * У Fluxer списков на гильдию может быть несколько, у ядра — один: берётся последний канал с
+	 * диапазонами. Пустые диапазоны отписывают, только если это канал текущей подписки, — иначе
+	 * запоздалая отписка старого канала сняла бы новый.
+	 */
+	private subscribeMemberList(guildId: string, channels: Record<string, Array<[number, number]>>): void {
+		const entries = Object.entries(channels);
+		const wanted = entries.filter(([, ranges]) => ranges.length > 0).at(-1);
+		const current = this.memberLists.get(guildId);
+		if (wanted !== undefined) {
+			const [channelId, ranges] = wanted;
+			this.memberLists.set(guildId, channelId);
 			this.send({
-				case: 'watchPresence',
-				value: {guildId: snowflake(guildId), userIds: subscription.members.map(snowflake)},
+				case: 'subscribeMemberList',
+				value: {
+					guildId: snowflake(guildId),
+					channelId: snowflake(channelId),
+					ranges: ranges.slice(0, MEMBER_LIST_RANGES).map(([start, end]) => ({start, end})),
+				},
+			});
+		} else if (current !== undefined && entries.some(([channelId]) => channelId === current)) {
+			this.memberLists.delete(guildId);
+			this.send({
+				case: 'subscribeMemberList',
+				value: {guildId: snowflake(guildId), channelId: snowflake(current), ranges: []},
 			});
 		}
 	}
@@ -395,6 +432,8 @@ export class KitsulanGatewaySocket
 		this.cancelCoreStart();
 		const core = this.core;
 		this.core = null;
+		// Подписки помнило ядро; новое начнёт с чистого листа, Fluxer подпишется заново.
+		this.memberLists.clear();
 		if (core !== null) {
 			core.stop();
 			core.free();

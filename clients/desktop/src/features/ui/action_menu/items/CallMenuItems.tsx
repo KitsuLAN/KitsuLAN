@@ -18,6 +18,7 @@ import * as CallCommands from '@app/features/voice/commands/CallCommands';
 import CallState from '@app/features/voice/state/CallState';
 import * as CallUtils from '@app/features/voice/utils/CallUtils';
 import {hasActiveDirectCallWithUser} from '@app/features/voice/utils/PrivateCallMenuUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -60,7 +61,8 @@ export const StartVoiceCallMenuItem: React.FC<StartVoiceCallMenuItemProps> = obs
 		},
 		[i18n, onClose, user.id],
 	);
-	if (RuntimeConfig.directMessagesDisabled) {
+	// KitsuLAN: звонков нет (Capabilities.voice).
+	if (!KitsulanCapabilities.voice || RuntimeConfig.directMessagesDisabled) {
 		return null;
 	}
 	if (user.bot || hasActiveDirectCallWithUser(user.id)) {
@@ -93,7 +95,8 @@ export const StartVideoCallMenuItem: React.FC<StartVideoCallMenuItemProps> = obs
 		},
 		[i18n, onClose, user.id],
 	);
-	if (RuntimeConfig.directMessagesDisabled) {
+	// KitsuLAN: звонков нет (Capabilities.voice).
+	if (!KitsulanCapabilities.voice || RuntimeConfig.directMessagesDisabled) {
 		return null;
 	}
 	if (user.bot || hasActiveDirectCallWithUser(user.id)) {

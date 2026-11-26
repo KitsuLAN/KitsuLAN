@@ -80,6 +80,18 @@ defmodule Kitsulan.Guild.V1.PublicArchiveMode do
   field :PUBLIC_ARCHIVE_MODE_FROM_NOW, 3
 end
 
+defmodule Kitsulan.Guild.V1.MemberSort do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.MemberSort",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :MEMBER_SORT_UNSPECIFIED, 0
+  field :MEMBER_SORT_JOINED_AT, 1
+  field :MEMBER_SORT_USERNAME, 2
+end
+
 defmodule Kitsulan.Guild.V1.Guild do
   use Protobuf,
     full_name: "kitsulan.guild.v1.Guild",
@@ -704,6 +716,36 @@ defmodule Kitsulan.Guild.V1.ListBansRequest do
     syntax: :proto3
 
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.SearchMembersRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SearchMembersRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :query, 2, type: :string
+  field :role_ids, 3, repeated: true, type: :fixed64, json_name: "roleIds"
+  field :sort, 4, type: Kitsulan.Guild.V1.MemberSort, enum: true
+  field :descending, 5, type: :bool
+  field :offset, 6, type: :uint32
+  field :limit, 7, type: :uint32
+  field :joined_since_ms, 8, type: :uint64, json_name: "joinedSinceMs"
+  field :joined_until_ms, 9, type: :uint64, json_name: "joinedUntilMs"
+  field :created_since_ms, 10, type: :uint64, json_name: "createdSinceMs"
+  field :created_until_ms, 11, type: :uint64, json_name: "createdUntilMs"
+end
+
+defmodule Kitsulan.Guild.V1.SearchMembersResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SearchMembersResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :members, 1, repeated: true, type: Kitsulan.Guild.V1.Member
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+  field :total, 3, type: :uint32
 end
 
 defmodule Kitsulan.Guild.V1.ListBansResponse do

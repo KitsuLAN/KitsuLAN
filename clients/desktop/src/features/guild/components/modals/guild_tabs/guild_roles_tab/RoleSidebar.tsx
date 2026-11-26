@@ -13,6 +13,7 @@ import {ROLES_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptor
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {Button} from '@app/features/ui/button/Button';
 import {useDragAutoScroll} from '@app/features/ui/hooks/useDragAutoScroll';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {ArrowsDownUpIcon, PlusIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
@@ -217,7 +218,8 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = observer(
 					>
 						<Trans>Create role</Trans>
 					</Button>
-					{hoistedRoles.length > 0 && canManageRoles && (
+					{/* KitsuLAN: отдельного порядка выделенных ролей у ядра нет (Capabilities.roleHoistOrder). */}
+					{KitsulanCapabilities.roleHoistOrder && hoistedRoles.length > 0 && canManageRoles && (
 						<Button
 							variant="secondary"
 							small={true}

@@ -36,6 +36,7 @@ message ClientFrame {
     StartTyping start_typing = 5;
     RequestMembers request_members = 6;
     WatchPresence watch_presence = 7;
+    SubscribeMemberList subscribe_member_list = 8;
   }
 }
 
@@ -161,6 +162,23 @@ message WatchPresence {
   repeated fixed64 user_ids = 2;
 }
 
+// Строки списка участников с `start` по `end` включительно; в диапазоне до
+// 100 строк. Строка — заголовок группы или участник.
+message RowRange {
+  uint32 start = 1;
+  uint32 end = 2;
+}
+
+// Подписка на список участников канала (Р76): ответ и изменения приходят
+// событием `MemberListUpdate`. Каждый кадр заменяет прежнюю подписку этой
+// гильдии; пустые `ranges` — отписаться. До трёх диапазонов. Ядро клиента
+// повторяет подписку после `Ready` и `Resumed`.
+message SubscribeMemberList {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  repeated RowRange ranges = 3;
+}
+
 // --- Кадры сервера ---
 
 message Hello {
@@ -268,6 +286,8 @@ message Event {
     // Изменения канала с `pts` (Ш4в, Р75).
     ReactionUpdated reaction_updated = 27;
     PinUpdated pin_updated = 28;
+    // Мимолётное.
+    MemberListUpdate member_list_update = 29;
   }
 }
 
@@ -464,4 +484,61 @@ message GuildCountsUpdated {
   fixed64 guild_id = 1;
   uint32 member_count = 2;
   uint32 online_count = 3;
+}
+
+// Группа списка участников.
+enum MemberListGroupKind {
+  MEMBER_LIST_GROUP_KIND_UNSPECIFIED = 0;
+  // Поднятая роль (`Role.hoist`); в ней только те, кто в сети.
+  MEMBER_LIST_GROUP_KIND_ROLE = 1;
+  MEMBER_LIST_GROUP_KIND_ONLINE = 2;
+  MEMBER_LIST_GROUP_KIND_OFFLINE = 3;
+}
+
+message MemberListGroup {
+  MemberListGroupKind kind = 1;
+  // Для MEMBER_LIST_GROUP_KIND_ROLE.
+  fixed64 role_id = 2;
+  uint32 count = 3;
+}
+
+message MemberListMember {
+  kitsulan.guild.v1.Member member = 1;
+  kitsulan.identity.v1.User user = 2;
+  PresenceStatus status = 3;
+}
+
+// Строка списка: заголовок группы или участник под ним.
+message MemberListRow {
+  oneof kind {
+    MemberListGroup group = 1;
+    MemberListMember member = 2;
+  }
+}
+
+// Строки одного диапазона целиком: клиент заменяет ими всё, что было в нём.
+// Строк меньше диапазона — список короче.
+message MemberListSync {
+  RowRange range = 1;
+  repeated MemberListRow rows = 2;
+}
+
+// Мимолётное. Список участников канала (Р76): участники, которым виден
+// канал; каналы с одинаковой видимостью делят один список (`list_id`). Группы
+// по порядку: поднятые роли по позиции (сверху — сильнее), «в сети», «не в
+// сети»; пустые группы не приходят и строк не занимают; внутри группы — по
+// имени (ник, отображаемое имя, имя пользователя) без учёта регистра.
+//
+// Первое событие после подписки — сразу, дальше — не чаще раза в 500 мс и
+// только диапазоны, где что-то изменилось. В гильдиях больше
+// `presence_full_guild_limit` статус в строках заменяет `PresenceUpdated`.
+message MemberListUpdate {
+  fixed64 guild_id = 1;
+  // `SubscribeMemberList.channel_id`.
+  fixed64 channel_id = 2;
+  fixed64 list_id = 3;
+  uint32 member_count = 4;
+  uint32 online_count = 5;
+  repeated MemberListGroup groups = 6;
+  repeated MemberListSync syncs = 7;
 }

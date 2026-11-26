@@ -106,6 +106,41 @@ defmodule Kitsulan.Guilds.Permissions do
     end
   end
 
+  @doc """
+  Правила видимости канала: действующие переопределения (свои или категории,
+  Р34), урезанные до `view_channel`, в одном порядке. У каналов с равными
+  правилами один и тот же круг видящих — на этом стоит общий список
+  участников (Р76).
+  """
+  @spec view_rules(State.t(), map()) :: [map()]
+  def view_rules(%State{} = state, channel) do
+    view = bit(:view_channel)
+
+    for ow <- effective_overwrites(state, channel),
+        ((ow.deny ||| ow.allow) &&& view) != 0 do
+      %{
+        target: ow.target,
+        target_id: ow.target_id,
+        deny: ow.deny &&& view,
+        allow: ow.allow &&& view
+      }
+    end
+    |> Enum.sort_by(&{&1.target, &1.target_id})
+  end
+
+  @doc "Виден ли участнику канал с такими правилами (`view_rules/2`)."
+  @spec views?(State.t(), non_neg_integer(), [map()]) :: boolean()
+  def views?(%State{} = state, user_id, rules) do
+    case Map.fetch(state.members, user_id) do
+      :error ->
+        false
+
+      {:ok, member} ->
+        privileged?(state, member) or
+          has?(apply_overwrites(state, base(state, member), user_id, rules), :view_channel)
+    end
+  end
+
   # Владелец и роль с `administrator` — все права мимо переопределений.
   defp privileged?(state, member) do
     owner?(state, member.user_id) or (base(state, member) &&& bit(:administrator)) != 0

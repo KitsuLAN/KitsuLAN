@@ -40,6 +40,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "BanMember", V1.BanMemberRequest, V1.BanMemberResponse
   rpc "UnbanMember", V1.UnbanMemberRequest, V1.UnbanMemberResponse
   rpc "ListBans", V1.ListBansRequest, V1.ListBansResponse
+  rpc "SearchMembers", V1.SearchMembersRequest, V1.SearchMembersResponse
 
   rpc "CreateInvite", V1.CreateInviteRequest, V1.CreateInviteResponse, idempotency_key: true
   rpc "ListInvites", V1.ListInvitesRequest, V1.ListInvitesResponse
@@ -266,6 +267,31 @@ defmodule KitsulanWeb.Rpc.GuildService do
        %V1.ListBansResponse{
          bans: Enum.map(bans, &Proto.ban/1),
          users: Enum.map(users, &Proto.user/1)
+       }}
+    end
+  end
+
+  def search_members(%V1.SearchMembersRequest{} = r, ctx) do
+    params = %{
+      query: r.query,
+      role_ids: r.role_ids,
+      sort: if(r.sort == :MEMBER_SORT_USERNAME, do: :username, else: :joined_at),
+      descending: r.descending,
+      offset: r.offset,
+      limit: r.limit,
+      joined_since_ms: r.joined_since_ms,
+      joined_until_ms: r.joined_until_ms,
+      created_since_ms: r.created_since_ms,
+      created_until_ms: r.created_until_ms
+    }
+
+    with {:ok, %{rows: rows, total: total}} <-
+           Guilds.search_members(r.guild_id, ctx.user.id, params) do
+      {:ok,
+       %V1.SearchMembersResponse{
+         members: Enum.map(rows, &Proto.member(&1.member)),
+         users: Enum.map(rows, &Proto.user(&1.user)),
+         total: total
        }}
     end
   end

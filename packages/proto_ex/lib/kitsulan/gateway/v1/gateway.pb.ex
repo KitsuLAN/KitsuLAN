@@ -40,6 +40,23 @@ defmodule Kitsulan.Gateway.V1.PresenceStatus do
   field :PRESENCE_STATUS_OFFLINE, 4
 end
 
+defmodule Kitsulan.Gateway.V1.MemberListGroupKind do
+  @moduledoc """
+  Группа списка участников.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.gateway.v1.MemberListGroupKind",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :MEMBER_LIST_GROUP_KIND_UNSPECIFIED, 0
+  field :MEMBER_LIST_GROUP_KIND_ROLE, 1
+  field :MEMBER_LIST_GROUP_KIND_ONLINE, 2
+  field :MEMBER_LIST_GROUP_KIND_OFFLINE, 3
+end
+
 defmodule Kitsulan.Gateway.V1.ClientFrame do
   @moduledoc """
   Кадр от клиента.
@@ -74,6 +91,11 @@ defmodule Kitsulan.Gateway.V1.ClientFrame do
   field :watch_presence, 7,
     type: Kitsulan.Gateway.V1.WatchPresence,
     json_name: "watchPresence",
+    oneof: 0
+
+  field :subscribe_member_list, 8,
+    type: Kitsulan.Gateway.V1.SubscribeMemberList,
+    json_name: "subscribeMemberList",
     oneof: 0
 end
 
@@ -221,6 +243,39 @@ defmodule Kitsulan.Gateway.V1.WatchPresence do
 
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :user_ids, 2, repeated: true, type: :fixed64, json_name: "userIds"
+end
+
+defmodule Kitsulan.Gateway.V1.RowRange do
+  @moduledoc """
+  Строки списка участников с `start` по `end` включительно; в диапазоне до
+  100 строк. Строка — заголовок группы или участник.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.RowRange",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :start, 1, type: :uint32
+  field :end, 2, type: :uint32
+end
+
+defmodule Kitsulan.Gateway.V1.SubscribeMemberList do
+  @moduledoc """
+  Подписка на список участников канала (Р76): ответ и изменения приходят
+  событием `MemberListUpdate`. Каждый кадр заменяет прежнюю подписку этой
+  гильдии; пустые `ranges` — отписаться. До трёх диапазонов. Ядро клиента
+  повторяет подписку после `Ready` и `Resumed`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.SubscribeMemberList",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :ranges, 3, repeated: true, type: Kitsulan.Gateway.V1.RowRange
 end
 
 defmodule Kitsulan.Gateway.V1.Hello do
@@ -508,6 +563,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     oneof: 0
 
   field :pin_updated, 28, type: Kitsulan.Gateway.V1.PinUpdated, json_name: "pinUpdated", oneof: 0
+
+  field :member_list_update, 29,
+    type: Kitsulan.Gateway.V1.MemberListUpdate,
+    json_name: "memberListUpdate",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.GuildCreated do
@@ -874,4 +934,84 @@ defmodule Kitsulan.Gateway.V1.GuildCountsUpdated do
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :member_count, 2, type: :uint32, json_name: "memberCount"
   field :online_count, 3, type: :uint32, json_name: "onlineCount"
+end
+
+defmodule Kitsulan.Gateway.V1.MemberListGroup do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberListGroup",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :kind, 1, type: Kitsulan.Gateway.V1.MemberListGroupKind, enum: true
+  field :role_id, 2, type: :fixed64, json_name: "roleId"
+  field :count, 3, type: :uint32
+end
+
+defmodule Kitsulan.Gateway.V1.MemberListMember do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberListMember",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :member, 1, type: Kitsulan.Guild.V1.Member
+  field :user, 2, type: Kitsulan.Identity.V1.User
+  field :status, 3, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
+end
+
+defmodule Kitsulan.Gateway.V1.MemberListRow do
+  @moduledoc """
+  Строка списка: заголовок группы или участник под ним.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberListRow",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :kind, 0
+
+  field :group, 1, type: Kitsulan.Gateway.V1.MemberListGroup, oneof: 0
+  field :member, 2, type: Kitsulan.Gateway.V1.MemberListMember, oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.MemberListSync do
+  @moduledoc """
+  Строки одного диапазона целиком: клиент заменяет ими всё, что было в нём.
+  Строк меньше диапазона — список короче.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberListSync",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :range, 1, type: Kitsulan.Gateway.V1.RowRange
+  field :rows, 2, repeated: true, type: Kitsulan.Gateway.V1.MemberListRow
+end
+
+defmodule Kitsulan.Gateway.V1.MemberListUpdate do
+  @moduledoc """
+  Мимолётное. Список участников канала (Р76): участники, которым виден
+  канал; каналы с одинаковой видимостью делят один список (`list_id`). Группы
+  по порядку: поднятые роли по позиции (сверху — сильнее), «в сети», «не в
+  сети»; пустые группы не приходят и строк не занимают; внутри группы — по
+  имени (ник, отображаемое имя, имя пользователя) без учёта регистра.
+
+  Первое событие после подписки — сразу, дальше — не чаще раза в 500 мс и
+  только диапазоны, где что-то изменилось. В гильдиях больше
+  `presence_full_guild_limit` статус в строках заменяет `PresenceUpdated`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberListUpdate",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :list_id, 3, type: :fixed64, json_name: "listId"
+  field :member_count, 4, type: :uint32, json_name: "memberCount"
+  field :online_count, 5, type: :uint32, json_name: "onlineCount"
+  field :groups, 6, repeated: true, type: Kitsulan.Gateway.V1.MemberListGroup
+  field :syncs, 7, repeated: true, type: Kitsulan.Gateway.V1.MemberListSync
 end

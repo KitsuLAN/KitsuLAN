@@ -27,7 +27,9 @@ defmodule Kitsulan.Guilds.State do
           typing: %{{non_neg_integer(), non_neg_integer()} => integer()},
           counts_sent: {non_neg_integer(), non_neg_integer()} | nil,
           counts_timer: reference() | nil,
-          last_sent: %{{non_neg_integer(), non_neg_integer()} => integer()}
+          last_sent: %{{non_neg_integer(), non_neg_integer()} => integer()},
+          member_lists: %{pid() => map()},
+          lists: %{non_neg_integer() => map()}
         }
 
   # mention_filters — кто из участников отключил @everyone или упоминания ролей
@@ -42,7 +44,10 @@ defmodule Kitsulan.Guilds.State do
   # * typing — когда участник последний раз «печатал» в канале (глушение повторов);
   # * counts_sent, counts_timer — последние разосланные счётчики и таймер рассылки;
   # * last_sent — когда участник последний раз писал в канал с медленным
-  #   режимом (Р44); перезапуск процесса гильдии его сбрасывает.
+  #   режимом (Р44); перезапуск процесса гильдии его сбрасывает;
+  # * member_lists — на какой список участников подписана сессия:
+  #   pid → %{list_id, channel_id, ranges} (Р76);
+  # * lists — запущенные списки участников: list_id → %{pid, ref, idle}.
   defstruct [
     :guild,
     roles: %{},
@@ -56,7 +61,9 @@ defmodule Kitsulan.Guilds.State do
     typing: %{},
     counts_sent: nil,
     counts_timer: nil,
-    last_sent: %{}
+    last_sent: %{},
+    member_lists: %{},
+    lists: %{}
   ]
 
   @spec load(non_neg_integer()) :: {:ok, t()} | :not_found

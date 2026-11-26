@@ -26,7 +26,12 @@ defmodule KitsulanWeb.GatewayHelpers do
 
   @guilds "kitsulan.guild.v1.GuildService"
   @messages "kitsulan.message.v1.MessageService"
-  @runtime_env [:gateway, :guild_counts_interval_ms, :presence_full_guild_limit]
+  @runtime_env [
+    :gateway,
+    :guild_counts_interval_ms,
+    :presence_full_guild_limit,
+    :member_list_idle_ms
+  ]
 
   def start_gateway(_ctx) do
     {server, port} = Client.start_server()
@@ -47,7 +52,8 @@ defmodule KitsulanWeb.GatewayHelpers do
       supervisors = [
         KitsulanWeb.Gateway.Supervisor,
         Kitsulan.Direct.Supervisor,
-        Guilds.Supervisor
+        Guilds.Supervisor,
+        Guilds.MemberLists
       ]
 
       # Сначала дать доделать начатое: процесс, убитый посреди запроса,

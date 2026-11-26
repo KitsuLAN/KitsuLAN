@@ -4,6 +4,7 @@ import {getActiveInstanceProductName} from '@app/features/app/state/ActiveInstan
 import styles from '@app/features/channel/components/GuildMembersPage.module.css';
 import {ROLES_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {FunnelIcon} from '@phosphor-icons/react';
@@ -131,21 +132,24 @@ export function MembersTableHeaderRow({
 				>
 					<div className={styles.thContent} data-flx="channel.guild-members-page.members-table-view.th-content--3">
 						<Trans>Join method</Trans>
-						<button
-							type="button"
-							className={clsx(styles.filterButton, joinMethodActive && styles.filterButtonActive)}
-							onClick={onJoinMethodFilterOpen}
-							aria-label={i18n._(FILTER_BY_JOIN_METHOD_DESCRIPTOR)}
-							aria-pressed={joinMethodActive}
-							aria-haspopup="menu"
-							data-flx="channel.guild-members-page.members-table-view.filter-button.join-method-filter-open"
-						>
-							<FunnelIcon
-								size={remFromPx(12)}
-								weight={joinMethodActive ? 'fill' : 'bold'}
-								data-flx="channel.guild-members-page.members-table-view.funnel-icon--3"
-							/>
-						</button>
+						{/* KitsuLAN: отбора по способу входа и пригласившему у ядра нет (Capabilities.memberJoinSource). */}
+						{KitsulanCapabilities.memberJoinSource && (
+							<button
+								type="button"
+								className={clsx(styles.filterButton, joinMethodActive && styles.filterButtonActive)}
+								onClick={onJoinMethodFilterOpen}
+								aria-label={i18n._(FILTER_BY_JOIN_METHOD_DESCRIPTOR)}
+								aria-pressed={joinMethodActive}
+								aria-haspopup="menu"
+								data-flx="channel.guild-members-page.members-table-view.filter-button.join-method-filter-open"
+							>
+								<FunnelIcon
+									size={remFromPx(12)}
+									weight={joinMethodActive ? 'fill' : 'bold'}
+									data-flx="channel.guild-members-page.members-table-view.funnel-icon--3"
+								/>
+							</button>
+						)}
 					</div>
 				</div>
 				<div
