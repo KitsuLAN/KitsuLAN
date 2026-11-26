@@ -16,7 +16,7 @@ import {handleExternalLinkAuxClick, openExternalUrlWithWarning} from '@app/featu
 import StreamerMode from '@app/features/streamer_mode/state/StreamerMode';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import markupStyles from '@app/features/theme/styles/Markup.module.css';
-import {FluxerIcon} from '@app/features/ui/components/icons/FluxerIcon';
+import {AppIcon} from '@app/features/ui/components/icons/AppIcon';
 import {UnverifiedConnectionIcon} from '@app/features/ui/components/icons/UnverifiedConnectionIcon';
 import {VerifiedConnectionIcon} from '@app/features/ui/components/icons/VerifiedConnectionIcon';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
@@ -289,7 +289,7 @@ export const UserProfileMembershipInfo: React.FC<{profile: Profile; user: User}>
 								className={styles.membershipIcon}
 								data-flx="user.user-profile-shared.user-profile-membership-info.membership-icon"
 							>
-								<FluxerIcon
+								<AppIcon
 									className={clsx(styles.iconSmall, styles.textChat)}
 									data-flx="user.user-profile-shared.user-profile-membership-info.icon-small"
 								/>

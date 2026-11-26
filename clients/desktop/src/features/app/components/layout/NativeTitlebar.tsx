@@ -2,7 +2,7 @@
 
 import {NativeDownloads} from '@app/features/app/components/layout/NativeDownloads';
 import {NativeWindowControls} from '@app/features/app/components/layout/NativeWindowControls';
-import {FluxerWordmark} from '@app/features/ui/components/icons/FluxerWordmark';
+import {AppWordmark} from '@app/features/ui/components/icons/AppWordmark';
 import FocusRingScope from '@app/features/ui/focus_ring/FocusRingScope';
 import {getElectronAPI, type NativePlatform} from '@app/features/ui/utils/NativeUtils';
 import {NATIVE_TITLEBAR_CLASS} from '@fluxer/desktop_ipc/src/NativeTitlebarShell';
@@ -31,7 +31,7 @@ export const NativeTitlebar: React.FC<NativeTitlebarProps> = ({platform}) => {
 	};
 	const brand = (
 		<div className={NATIVE_TITLEBAR_CLASS.left} data-flx="app.native-titlebar.left">
-			<FluxerWordmark className={NATIVE_TITLEBAR_CLASS.wordmark} data-flx="app.native-titlebar.wordmark" />
+			<AppWordmark className={NATIVE_TITLEBAR_CLASS.wordmark} data-flx="app.native-titlebar.wordmark" />
 		</div>
 	);
 	return (

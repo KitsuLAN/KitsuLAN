@@ -51,7 +51,8 @@ interface ThemePalette {
 export const COLOR_FAMILIES: Record<string, ColorFamily> = {
 	neutralDark: {hue: 258, saturation: 10, useSaturationFactor: true},
 	neutralLight: {hue: 220, saturation: 10, useSaturationFactor: true},
-	brand: {hue: 242, saturation: 70, useSaturationFactor: true},
+	// Оранжевый KitsuLAN — #ea580c из прототипа (Р54); у Fluxer здесь индиго.
+	brand: {hue: 20.5, saturation: 90, useSaturationFactor: true},
 	link: {hue: 198, saturation: 92, useSaturationFactor: true},
 	accentPurple: {hue: 278, saturation: 85, useSaturationFactor: true},
 	statusOnline: {hue: 152, saturation: 72, useSaturationFactor: true},

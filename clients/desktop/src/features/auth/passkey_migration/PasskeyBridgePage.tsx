@@ -14,7 +14,7 @@ import {
 	TRY_AGAIN_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {Button} from '@app/features/ui/button/Button';
-import {FluxerIcon} from '@app/features/ui/components/icons/FluxerIcon';
+import {AppIcon} from '@app/features/ui/components/icons/AppIcon';
 import {PASSKEY_BRIDGE_CHANNEL} from '@fluxer/constants/src/PasskeyConstants';
 import type {PasskeyBridgeFinishResponse} from '@fluxer/schema/src/domains/auth/PasskeyBridgeSchemas';
 import {msg} from '@lingui/core/macro';
@@ -218,7 +218,7 @@ const LegacyPasskeyBridgePage: React.FC<PasskeyBridgePageProps> = ({side, hash, 
 	}
 	return (
 		<main className={styles.errorFallbackContainer} data-flx="auth.passkey-bridge-page.container">
-			<FluxerIcon className={styles.errorFallbackIcon} data-flx="auth.passkey-bridge-page.icon" />
+			<AppIcon className={styles.errorFallbackIcon} data-flx="auth.passkey-bridge-page.icon" />
 			<div className={styles.errorFallbackContent} data-flx="auth.passkey-bridge-page.content">
 				<h1 className={styles.errorFallbackTitle} data-flx="auth.passkey-bridge-page.title">
 					{i18n._(USE_YOUR_PASSKEY_DESCRIPTOR)}
@@ -261,7 +261,7 @@ const TargetPasskeyBridgePage: React.FC<{hash: string}> = ({hash}) => {
 	}
 	return (
 		<main className={styles.errorFallbackContainer} data-flx="auth.passkey-bridge-page.container">
-			<FluxerIcon className={styles.errorFallbackIcon} data-flx="auth.passkey-bridge-page.icon" />
+			<AppIcon className={styles.errorFallbackIcon} data-flx="auth.passkey-bridge-page.icon" />
 			<div className={styles.errorFallbackContent} data-flx="auth.passkey-bridge-page.content">
 				<h1 className={styles.errorFallbackTitle} data-flx="auth.passkey-bridge-page.title">
 					{i18n._(YOU_CAN_CLOSE_THIS_TAB_DESCRIPTOR)}

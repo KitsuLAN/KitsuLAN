@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Временная надпись KitsuLAN: текст шрифтом приложения. -->
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 1374 366">
+  <text x="0" y="292" fill="currentColor" style="font-family: var(--font-sans, sans-serif); font-weight: 700; font-size: 300px; letter-spacing: -6px">KitsuLAN</text>
+</svg>

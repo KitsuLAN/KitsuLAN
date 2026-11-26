@@ -2,9 +2,9 @@
 
 import styles from '@app/features/auth/components/AuthBrandPanel.module.css';
 import type {AuthBrand} from '@app/features/auth/InstanceBranding';
-import {FluxerWordmark, type WordmarkBranding} from '@app/features/ui/components/icons/FluxerWordmark';
+import {AppWordmark, type WordmarkBranding} from '@app/features/ui/components/icons/AppWordmark';
 import {flxElementClassName} from '@app/lib/react';
-import FluxerLogoAsset from '@app/media/images/fluxer-logo-color.svg?react';
+import AppLogoAsset from '@app/media/images/kitsulan-logo-color.svg?react';
 import type React from 'react';
 import {useCallback, useMemo, useState} from 'react';
 
@@ -63,7 +63,7 @@ function renderLogo(logo: AuthBrandLogo | null, onLogoError: () => void): React.
 	}
 	if (logo.kind === 'bundled') {
 		return (
-			<FluxerLogoAsset
+			<AppLogoAsset
 				className={styles.logo}
 				width={LOGO_BOX_PX}
 				height={LOGO_BOX_PX}
@@ -137,7 +137,7 @@ export function AuthBrandPanel({brand, logo, onLogoError, layout}: AuthBrandPane
 				data-flx="auth.components.auth-brand-panel.identity"
 			>
 				{renderLogo(logo, onLogoError)}
-				<FluxerWordmark
+				<AppWordmark
 					className={styles.wordmark}
 					style={WORDMARK_TEXT_STYLE}
 					branding={wordmarkBranding}

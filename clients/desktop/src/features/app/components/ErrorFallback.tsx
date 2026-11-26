@@ -5,7 +5,7 @@ import {NativeTitlebar} from '@app/features/app/components/layout/NativeTitlebar
 import {useNativePlatform} from '@app/features/app/hooks/useNativePlatform';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {Button} from '@app/features/ui/button/Button';
-import {FluxerIcon} from '@app/features/ui/components/icons/FluxerIcon';
+import {AppIcon} from '@app/features/ui/components/icons/AppIcon';
 import LayerManager from '@app/features/ui/state/LayerManager';
 import {useNativeTitleBar} from '@app/features/window/hooks/useNativeTitleBar';
 import {msg} from '@lingui/core/macro';
@@ -132,7 +132,7 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({error}) => {
 			{isNative && !useSystemTitleBar && (
 				<NativeTitlebar platform={platform} data-flx="app.error-fallback.native-titlebar" />
 			)}
-			<FluxerIcon className={errorFallbackStyles.errorFallbackIcon} data-flx="app.error-fallback.fluxer-icon" />
+			<AppIcon className={errorFallbackStyles.errorFallbackIcon} data-flx="app.error-fallback.fluxer-icon" />
 			<div className={errorFallbackStyles.errorFallbackContent} data-flx="app.error-fallback.div--2">
 				<h1 className={errorFallbackStyles.errorFallbackTitle} data-flx="app.error-fallback.h1">
 					<Trans>The app crashed</Trans>

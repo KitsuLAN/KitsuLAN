@@ -3,12 +3,12 @@
 import {resolveAppShellBranding} from '@app/features/app/state/AppShellBranding';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {getDataFlx, getImageSizingProps} from '@app/features/ui/components/icons/BrandImageUtils';
-import {APPLICATION_ICON_DESCRIPTOR, FluxerIconMark} from '@app/features/ui/components/icons/FluxerIconMark';
+import {APPLICATION_ICON_DESCRIPTOR, AppIconMark} from '@app/features/ui/components/icons/AppIconMark';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 
-export const FluxerIcon = observer((props: React.SVGProps<SVGSVGElement>) => {
+export const AppIcon = observer((props: React.SVGProps<SVGSVGElement>) => {
 	const {i18n} = useLingui();
 	const branding = resolveAppShellBranding(RuntimeConfig.getSnapshotOrNull());
 	const ariaLabel = i18n._(APPLICATION_ICON_DESCRIPTOR, {productName: branding.productName});
@@ -22,5 +22,5 @@ export const FluxerIcon = observer((props: React.SVGProps<SVGSVGElement>) => {
 			/>
 		);
 	}
-	return <FluxerIconMark aria-label={ariaLabel} data-flx="ui.icons.fluxer-icon.img" {...props} />;
+	return <AppIconMark aria-label={ariaLabel} data-flx="ui.icons.fluxer-icon.img" {...props} />;
 });

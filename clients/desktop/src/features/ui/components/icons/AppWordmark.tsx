@@ -3,8 +3,8 @@
 import {DEFAULT_APP_SHELL_BRANDING, resolveAppShellBranding} from '@app/features/app/state/AppShellBranding';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {type BrandSvgProps, getDataFlx, getImageSizingProps} from '@app/features/ui/components/icons/BrandImageUtils';
-import FluxerWordmarkMonochromeAsset from '@app/media/images/fluxer-logo-wordmark-monochrome.svg?react';
-import FluxerWordmarkAsset from '@app/media/images/fluxer-wordmark.svg?react';
+import WordmarkMonochromeAsset from '@app/media/images/kitsulan-logo-wordmark-monochrome.svg?react';
+import WordmarkAsset from '@app/media/images/kitsulan-wordmark.svg?react';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -21,14 +21,14 @@ export interface WordmarkBranding {
 	readonly wordmarkUrl: string | null;
 }
 
-interface FluxerWordmarkProps extends BrandSvgProps {
+interface AppWordmarkProps extends BrandSvgProps {
 	variant?: 'default' | 'monochrome';
 	branding?: WordmarkBranding;
 	onImageError?: () => void;
 }
 
-export const FluxerWordmark = observer(
-	({variant = 'default', branding, onImageError, ...props}: FluxerWordmarkProps) => {
+export const AppWordmark = observer(
+	({variant = 'default', branding, onImageError, ...props}: AppWordmarkProps) => {
 		const {i18n} = useLingui();
 		const [failedUrl, setFailedUrl] = useState<string | null>(null);
 		const resolved = branding ?? resolveAppShellBranding(RuntimeConfig.getSnapshotOrNull());
@@ -73,7 +73,7 @@ export const FluxerWordmark = observer(
 				</span>
 			);
 		}
-		const Asset = variant === 'monochrome' ? FluxerWordmarkMonochromeAsset : FluxerWordmarkAsset;
+		const Asset = variant === 'monochrome' ? WordmarkMonochromeAsset : WordmarkAsset;
 		return <Asset role="img" aria-label={ariaLabel} data-flx="ui.icons.fluxer-wordmark.img" {...props} />;
 	},
 );

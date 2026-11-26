@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-export const FLUXER_EPOCH = 1420070400000;
+// Эпоха Snowflake KitsuLAN — 24.12.2025 00:00 UTC (Р9, docs/contracts/snowflake.md);
+// у Fluxer здесь эпоха Discord.
+export const SNOWFLAKE_EPOCH = 1766534400000;
 export const FLUXER_USER_AGENT = 'Mozilla/5.0 (compatible; Fluxerbot/1.0; +https://fluxer.com)';
 export const ADMIN_OAUTH2_APPLICATION_ID = 1234567890123456789n;
 export const URL_REGEX = /https?:\/\/[^\s/$.?#].[^\s]*/g;

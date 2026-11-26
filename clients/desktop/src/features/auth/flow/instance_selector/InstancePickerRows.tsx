@@ -19,7 +19,7 @@ import {VerifiedConnectionIcon} from '@app/features/ui/components/icons/Verified
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {ArrowRightIcon} from '@app/features/ui/icons/DirectionalIcons';
 import {flxElementClassName} from '@app/lib/react';
-import FluxerLogoAsset from '@app/media/images/fluxer-logo-color.svg?react';
+import AppLogoAsset from '@app/media/images/kitsulan-logo-color.svg?react';
 import {OFFICIAL_INSTANCE_DISPLAY_HOST, OFFICIAL_INSTANCE_NAME} from '@fluxer/instance_bootstrap/src/OfficialInstance';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -187,7 +187,7 @@ export function InstancePickerRows({
 								className={styles.instanceLogo}
 								data-flx="auth.flow.instance-selector.instance-picker-rows.instance-logo"
 							>
-								<FluxerLogoAsset
+								<AppLogoAsset
 									role="img"
 									aria-label={OFFICIAL_INSTANCE_NAME}
 									data-flx="auth.flow.instance-selector.instance-picker-rows.img"

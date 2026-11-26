@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Временный знак и надпись KitsuLAN, одним цветом. -->
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 1959 512">
+  <path fill="currentColor" fill-rule="evenodd" d="M256 0a256 256 0 1 1 0 512 256 256 0 0 1 0-512Zm-120 132 68 96h104l68-96 20 138-140 126-140-126Zm52 148 38 20h-38Zm136 0-38 20h38Z"/>
+  <text x="585" y="365" fill="currentColor" style="font-family: var(--font-sans, sans-serif); font-weight: 700; font-size: 300px; letter-spacing: -6px">KitsuLAN</text>
+</svg>

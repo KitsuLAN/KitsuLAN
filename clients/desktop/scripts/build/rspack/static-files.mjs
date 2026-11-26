@@ -33,10 +33,9 @@ function resolveStaticCdnEndpoint(staticCdnEndpoint) {
 function generateManifest(staticCdnEndpoint) {
 	const cdn = resolveStaticCdnEndpoint(staticCdnEndpoint);
 	const manifest = {
-		name: 'Fluxer',
-		short_name: 'Fluxer',
-		description:
-			'Fluxer is a free and open source instant messaging and VoIP platform built for friends, groups, and communities.',
+		name: 'KitsuLAN',
+		short_name: 'KitsuLAN',
+		description: 'KitsuLAN — свой сервер для общения с друзьями и сообществами: гильдии, каналы, голос.',
 		id: '/',
 		start_url: '/app',
 		display: 'standalone',
