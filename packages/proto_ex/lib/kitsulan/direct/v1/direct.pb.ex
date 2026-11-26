@@ -1,0 +1,30 @@
+defmodule Kitsulan.Direct.V1.DirectChannel do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.DirectChannel",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :peer_id, 2, type: :fixed64, json_name: "peerId"
+  field :can_send, 3, type: :bool, json_name: "canSend"
+end
+
+defmodule Kitsulan.Direct.V1.OpenDirectChannelRequest do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.OpenDirectChannelRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Direct.V1.OpenDirectChannelResponse do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.OpenDirectChannelResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel, 1, type: Kitsulan.Direct.V1.DirectChannel
+  field :state, 2, type: Kitsulan.Message.V1.ChannelState
+  field :peer, 3, type: Kitsulan.Identity.V1.User
+end

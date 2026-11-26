@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+// Отношения между пользователями инстанса. Пока — только блокировка (Р25);
+// друзья — после вехи 1.
+//
+// Заблокированный не может написать в личный канал, его сообщения в гильдиях
+// клиент скрывает. Блокировку видит только тот, кто блокирует.
+package kitsulan.relationship.v1;
+
+// Действующая блокировка.
+message Block {
+  // Кого заблокировали.
+  fixed64 user_id = 1;
+  // Время действия, которое поставило блокировку (`issued_at_ms`).
+  int64 updated_at_ms = 2;
+}
+
+service RelationshipService {
+  // Заблокировать или разблокировать. Офлайн-действие (Р23): применяется,
+  // только если новее последнего изменения блокировки этого пользователя.
+  rpc SetBlocked(SetBlockedRequest) returns (SetBlockedResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message SetBlockedRequest {
+  fixed64 user_id = 1;
+  bool blocked = 2;
+  // Когда пользователь нажал: время устройства, сверенное с сервером.
+  int64 issued_at_ms = 3;
+}
+
+message SetBlockedResponse {
+  // Состояние после запроса.
+  bool blocked = 1;
+  // false — уже есть более новое изменение, запрос не применён.
+  bool applied = 2;
+}

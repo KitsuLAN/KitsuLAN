@@ -1,0 +1,22 @@
+{
+  "seq": "42",
+  "event": {
+    "messageCreated": {
+      "message": {
+        "messageId": "122314699210518570",
+        "guildId": "132271570944004096",
+        "channelId": "132271570944004097",
+        "authorId": "4194304",
+        "content": "Привет, **мир**!",
+        "mentionUserIds": ["4194304"]
+      },
+      "pts": "7",
+      "users": [
+        { "userId": "4194304", "handle": "vasya", "displayName": "Вася" }
+      ],
+      "members": [
+        { "guildId": "132271570944004096", "userId": "4194304", "joinedAtMs": "1795696496789" }
+      ]
+    }
+  }
+}

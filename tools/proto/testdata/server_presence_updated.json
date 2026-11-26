@@ -1,0 +1,7 @@
+{
+  "event": {
+    "presenceUpdated": {
+      "presence": { "userId": "4194304", "status": "PRESENCE_STATUS_IDLE" }
+    }
+  }
+}

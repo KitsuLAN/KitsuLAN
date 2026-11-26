@@ -1,0 +1,329 @@
+defmodule Kitsulan.Identity.V1.UserFlag do
+  @moduledoc """
+  Флаги пользователя: номера битов в `User.flags`.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.UserFlag",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :USER_FLAG_UNSPECIFIED, 0
+  field :USER_FLAG_BOT, 1
+  field :USER_FLAG_INSTANCE_ADMIN, 2
+end
+
+defmodule Kitsulan.Identity.V1.CredentialKind do
+  @moduledoc """
+  Вид способа входа.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.CredentialKind",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :CREDENTIAL_KIND_UNSPECIFIED, 0
+  field :CREDENTIAL_KIND_PASSWORD, 1
+  field :CREDENTIAL_KIND_PASSKEY, 2
+  field :CREDENTIAL_KIND_EMAIL, 3
+  field :CREDENTIAL_KIND_PHONE, 4
+end
+
+defmodule Kitsulan.Identity.V1.LinkedProvider do
+  @moduledoc """
+  Внешний провайдер привязки.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.LinkedProvider",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :LINKED_PROVIDER_UNSPECIFIED, 0
+  field :LINKED_PROVIDER_STEAM, 1
+  field :LINKED_PROVIDER_MINECRAFT, 2
+  field :LINKED_PROVIDER_BATTLE_NET, 3
+  field :LINKED_PROVIDER_OIDC, 4
+  field :LINKED_PROVIDER_DOMAIN, 5
+  field :LINKED_PROVIDER_BLUESKY, 6
+end
+
+defmodule Kitsulan.Identity.V1.LinkedVisibility do
+  @moduledoc """
+  Кому видна привязка: номера битов в `LinkedAccount.visibility`.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.LinkedVisibility",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :LINKED_VISIBILITY_UNSPECIFIED, 0
+  field :LINKED_VISIBILITY_EVERYONE, 1
+  field :LINKED_VISIBILITY_FRIENDS, 2
+  field :LINKED_VISIBILITY_MUTUAL_GUILDS, 3
+end
+
+defmodule Kitsulan.Identity.V1.User do
+  @moduledoc """
+  Пользователь глазами других: в гильдиях, упоминаниях, списках.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.User",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :handle, 2, type: :string
+  field :display_name, 3, type: :string, json_name: "displayName"
+  field :avatar_blake3, 4, type: :bytes, json_name: "avatarBlake3"
+  field :flags, 5, type: :fixed32
+end
+
+defmodule Kitsulan.Identity.V1.Session do
+  @moduledoc """
+  Сессия устройства.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.Session",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :token, 1, type: :string
+  field :device_id, 2, type: :fixed64, json_name: "deviceId"
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.Credential do
+  @moduledoc """
+  Способ входа, без секретов.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.Credential",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :credential_id, 1, type: :fixed64, json_name: "credentialId"
+  field :kind, 2, type: Kitsulan.Identity.V1.CredentialKind, enum: true
+  field :label, 3, type: :string
+  field :can_login, 4, type: :bool, json_name: "canLogin"
+  field :can_recover, 5, type: :bool, json_name: "canRecover"
+  field :last_used_at_ms, 6, type: :int64, json_name: "lastUsedAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.LinkedAccount do
+  @moduledoc """
+  Привязанная внешняя учётная запись.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LinkedAccount",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :linked_account_id, 1, type: :fixed64, json_name: "linkedAccountId"
+  field :provider, 2, type: Kitsulan.Identity.V1.LinkedProvider, enum: true
+  field :external_id, 3, type: :string, json_name: "externalId"
+  field :name, 4, type: :string
+  field :verified_at_ms, 5, type: :int64, json_name: "verifiedAtMs"
+  field :visibility, 6, type: :fixed32
+  field :can_login, 7, type: :bool, json_name: "canLogin"
+  field :can_recover, 8, type: :bool, json_name: "canRecover"
+end
+
+defmodule Kitsulan.Identity.V1.Device do
+  @moduledoc """
+  Устройство, на котором открыта сессия.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.Device",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :device_id, 1, type: :fixed64, json_name: "deviceId"
+  field :name, 2, type: :string
+  field :kind, 3, type: Kitsulan.Common.V1.ClientKind, enum: true
+  field :last_seen_at_ms, 4, type: :int64, json_name: "lastSeenAtMs"
+  field :current, 5, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.Account do
+  @moduledoc """
+  Учётная запись глазами её владельца.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.Account",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :credentials, 2, repeated: true, type: Kitsulan.Identity.V1.Credential
+
+  field :linked_accounts, 3,
+    repeated: true,
+    type: Kitsulan.Identity.V1.LinkedAccount,
+    json_name: "linkedAccounts"
+
+  field :recovery_codes_left, 4, type: :uint32, json_name: "recoveryCodesLeft"
+end
+
+defmodule Kitsulan.Identity.V1.RegisterRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RegisterRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :handle, 1, type: :string
+  field :password, 2, type: :string
+  field :display_name, 3, type: :string, json_name: "displayName"
+  field :device_name, 4, type: :string, json_name: "deviceName"
+  field :client, 5, type: Kitsulan.Common.V1.ClientInfo
+  field :instance_invite, 6, type: :string, json_name: "instanceInvite"
+end
+
+defmodule Kitsulan.Identity.V1.RegisterResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RegisterResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :session, 2, type: Kitsulan.Identity.V1.Session
+  field :recovery_codes, 3, repeated: true, type: :string, json_name: "recoveryCodes"
+end
+
+defmodule Kitsulan.Identity.V1.LoginRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LoginRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :handle, 1, type: :string
+  field :password, 2, type: :string
+  field :device_name, 3, type: :string, json_name: "deviceName"
+  field :client, 4, type: Kitsulan.Common.V1.ClientInfo
+end
+
+defmodule Kitsulan.Identity.V1.LoginResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LoginResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :session, 2, type: Kitsulan.Identity.V1.Session
+end
+
+defmodule Kitsulan.Identity.V1.RecoverWithCodeRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RecoverWithCodeRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :handle, 1, type: :string
+  field :recovery_code, 2, type: :string, json_name: "recoveryCode"
+  field :new_password, 3, proto3_optional: true, type: :string, json_name: "newPassword"
+  field :device_name, 4, type: :string, json_name: "deviceName"
+  field :client, 5, type: Kitsulan.Common.V1.ClientInfo
+end
+
+defmodule Kitsulan.Identity.V1.RecoverWithCodeResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RecoverWithCodeResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :session, 2, type: Kitsulan.Identity.V1.Session
+  field :recovery_codes_left, 3, type: :uint32, json_name: "recoveryCodesLeft"
+end
+
+defmodule Kitsulan.Identity.V1.LogoutRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LogoutRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.LogoutResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LogoutResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetAccountRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetAccountRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetAccountResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetAccountResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :account, 1, type: Kitsulan.Identity.V1.Account
+end
+
+defmodule Kitsulan.Identity.V1.RegenerateRecoveryCodesRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RegenerateRecoveryCodesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :password, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.RegenerateRecoveryCodesResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RegenerateRecoveryCodesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :recovery_codes, 1, repeated: true, type: :string, json_name: "recoveryCodes"
+end
+
+defmodule Kitsulan.Identity.V1.ListDevicesRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListDevicesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ListDevicesResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListDevicesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :devices, 1, repeated: true, type: Kitsulan.Identity.V1.Device
+end
+
+defmodule Kitsulan.Identity.V1.RevokeDeviceRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RevokeDeviceRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :device_id, 1, type: :fixed64, json_name: "deviceId"
+end
+
+defmodule Kitsulan.Identity.V1.RevokeDeviceResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RevokeDeviceResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end

@@ -1,16 +1,15 @@
+# Генерация нового контракта (proto/kitsulan/*/v1): Elixir и TypeScript.
+# Запуск — tools/proto/generate.sh.
 version: v2
-managed:
-  enabled: true
-  disable:
-    - file_option: go_package
-      module: buf.build/googleapis/googleapis
-  override:
-    - file_option: go_package_prefix
-      value: github.com/KitsuLAN/KitsuLAN/services/core/gen/go
+clean: true
+inputs:
+  - directory: proto
 plugins:
-  - local: protoc-gen-go
-    out: services/core/gen/go
-    opt: paths=source_relative
-  - local: protoc-gen-go-grpc
-    out: services/core/gen/go
-    opt: paths=source_relative
+  - local: protoc-gen-elixir
+    out: packages/proto_ex/lib
+    opt:
+      - include_docs=true
+  - local: packages/proto-ts/node_modules/.bin/protoc-gen-es
+    out: packages/proto-ts/src/gen
+    opt:
+      - target=ts
