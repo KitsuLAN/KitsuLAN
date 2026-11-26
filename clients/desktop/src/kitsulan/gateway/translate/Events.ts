@@ -120,14 +120,16 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 				const user = users.get(member.userId) ?? context.user(member.userId);
 				if (user !== undefined) members.push(guildMember(member, userCard(user)));
 			}
-			// У ядра — признак последнего куска, у Fluxer — номер и число кусков.
+			// У ядра — признак последнего куска ответа, у Fluxer — номер и число кусков на весь
+			// его запрос, даже если ядру ушло несколько.
 			const index = request?.chunkIndex ?? 0;
+			const last = chunk.done && (request?.openParts ?? 1) <= 1;
 			return [
 				dispatch('GUILD_MEMBERS_CHUNK', {
 					guild_id: id(chunk.guildId),
 					members,
 					chunk_index: index,
-					chunk_count: chunk.done ? index + 1 : index + 2,
+					chunk_count: last ? index + 1 : index + 2,
 					presences: chunk.presences.map((presence) => ({
 						user: userRef(presence.userId),
 						status: fluxerStatus(presence.status),

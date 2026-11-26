@@ -10,4 +10,6 @@ export const KitsulanCapabilities = {
 	memberList: false,
 	/** Файлы в сообщениях: загрузка блобов в Ambershard — Ш6 (Р67); текст отправляется и так. */
 	attachments: false,
+	/** Закладки на сообщения (Р58 «может появиться» — пока спрятаны). */
+	savedMessages: false,
 } as const;

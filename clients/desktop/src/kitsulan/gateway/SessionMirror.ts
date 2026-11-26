@@ -1,10 +1,51 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {GuildCounts, MemberRequest, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
+import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import type {Event, Ready} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {Channel} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+
+const NONCE_MAP_LIMIT = 1024;
+
+interface MemberRequestGroup {
+	readonly nonce: string | undefined;
+	chunks: number;
+	open: number;
+}
+
+/** Случайный ненулевой fixed64. */
+function randomNonce(): bigint {
+	const [value] = crypto.getRandomValues(new BigUint64Array(1));
+	return value === 0n ? 1n : value;
+}
+
+/** Пары nonce в обе стороны; сверх предела забываются самые старые. */
+class NonceMap {
+	private readonly byFluxer = new Map<string, bigint>();
+	private readonly byOurs = new Map<bigint, string>();
+
+	constructor(private readonly limit: number) {}
+
+	ours(fluxer: string): bigint | undefined {
+		return this.byFluxer.get(fluxer);
+	}
+
+	fluxer(ours: bigint): string | undefined {
+		return this.byOurs.get(ours);
+	}
+
+	add(fluxer: string, ours: bigint): bigint {
+		this.byFluxer.set(fluxer, ours);
+		this.byOurs.set(ours, fluxer);
+		while (this.byFluxer.size > this.limit) {
+			const [oldest, oldestOurs] = this.byFluxer.entries().next().value as [string, bigint];
+			this.byFluxer.delete(oldest);
+			this.byOurs.delete(oldestOurs);
+		}
+		return ours;
+	}
+}
 
 /**
  * Память сессии для переводчика: события ядра частичные (участник без карточки, одна строка
@@ -17,7 +58,13 @@ export class SessionMirror {
 	private readonly channels = new Map<bigint, Channel>();
 	private readonly directChannels = new Set<bigint>();
 	private readonly notifications = new Map<bigint, Map<bigint, NotificationSettings>>();
-	private readonly requests = new Map<bigint, MemberRequest>();
+	/** Свой nonce запроса участников → общий учёт запроса Fluxer (по id он делится на части). */
+	private readonly requests = new Map<bigint, MemberRequestGroup>();
+	/**
+	 * Nonce сообщений: Fluxer → ядро и обратно. Живёт со шлюзом, а не с сессией: повтор отправки
+	 * после переподключения должен попасть в тот же nonce.
+	 */
+	private readonly nonces = new NonceMap(NONCE_MAP_LIMIT);
 	private readonly counts = new Map<bigint, GuildCounts>();
 	private nextNonce = 1n;
 
@@ -29,7 +76,11 @@ export class SessionMirror {
 			channel: (channelId) => this.channels.get(channelId),
 			children: (categoryId) => [...this.channels.values()].filter((channel) => channel.parentId === categoryId),
 			notifications: (guildId) => [...(this.notifications.get(guildId)?.values() ?? [])],
-			memberRequest: (nonce) => this.requests.get(nonce),
+			memberRequest: (nonce) => {
+				const group = this.requests.get(nonce);
+				return group && {nonce: group.nonce, chunkIndex: group.chunks, openParts: group.open};
+			},
+			fluxerNonce: (nonce) => this.nonces.fluxer(nonce),
 			guildCounts: (guildId) => this.counts.get(guildId),
 		};
 	}
@@ -40,17 +91,36 @@ export class SessionMirror {
 		return this.channels.get(channelId)?.guildId;
 	}
 
+	/** Личный канал, открытый командой этой сессии. */
+	observeDirectChannel(channelId: bigint, peer: User | undefined): void {
+		this.directChannels.add(channelId);
+		if (peer !== undefined) this.rememberUser(peer);
+	}
+
 	/** Люди из ответа команды (история, догонка): события о них потом придут без карточки. */
 	observeUsers(users: ReadonlyArray<User>): void {
 		for (const user of users) this.rememberUser(user);
 	}
 
-	/** Запрос участников: свой nonce для ядра, nonce Fluxer — для ответа. */
-	openMemberRequest(nonce: string | undefined): bigint {
-		const own = this.nextNonce;
-		this.nextNonce += 1n;
-		this.requests.set(own, {nonce, chunkIndex: 0});
+	/**
+	 * Запрос участников Fluxer из `parts` запросов ядру: у каждого свой nonce, ответ Fluxer — один
+	 * поток кусков с его nonce.
+	 */
+	openMemberRequest(nonce: string | undefined, parts = 1): Array<bigint> {
+		const group: MemberRequestGroup = {nonce, chunks: 0, open: parts};
+		const own: Array<bigint> = [];
+		for (let i = 0; i < parts; i++) {
+			own.push(this.nextNonce);
+			this.requests.set(this.nextNonce, group);
+			this.nextNonce += 1n;
+		}
 		return own;
+	}
+
+	/** Nonce ядра для отправки: тот же для того же nonce Fluxer (повтор), новый случайный — иначе. */
+	outgoingNonce(fluxerNonce: string | undefined): bigint {
+		if (fluxerNonce === undefined || fluxerNonce.length === 0) return randomNonce();
+		return this.nonces.ours(fluxerNonce) ?? this.nonces.add(fluxerNonce, randomNonce());
 	}
 
 	clear(): void {
@@ -108,10 +178,13 @@ export class SessionMirror {
 				return;
 			case 'membersChunk': {
 				for (const user of kind.value.users) this.rememberUser(user);
-				const request = this.requests.get(kind.value.nonce);
-				if (request === undefined) return;
-				if (kind.value.done) this.requests.delete(kind.value.nonce);
-				else this.requests.set(kind.value.nonce, {...request, chunkIndex: request.chunkIndex + 1});
+				const group = this.requests.get(kind.value.nonce);
+				if (group === undefined) return;
+				group.chunks += 1;
+				if (kind.value.done) {
+					group.open -= 1;
+					this.requests.delete(kind.value.nonce);
+				}
 				return;
 			}
 			case 'messageCreated':

@@ -35,6 +35,7 @@ import {
 	type Ready,
 	ServerFrameSchema,
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {GetChannelChangesResponseSchema} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import EventEmitter from 'eventemitter3';
 
@@ -55,6 +56,8 @@ type ClientFrameKind = MessageInitShape<typeof ClientFrameSchema>['kind'];
 /** Пауза перед новой сессией после сбоя перевода или обработки: растёт, пока сбои идут подряд. */
 const restartDelayMs = (failures: number): number => Math.min(60_000, 1_000 * 2 ** Math.max(0, failures - 1));
 const CORE_LOAD_RETRY_MS = 3_000;
+/** Сколько участников по id ядро отдаёт за один `RequestMembers`. */
+const MEMBERS_BY_ID_LIMIT = 100;
 /** Догонка встаёт в очередь по расписанию событий сообщений: не срочно, пачкой. */
 const CATCH_UP_SCHEDULE = 'MESSAGE_UPDATE';
 
@@ -202,6 +205,22 @@ export class KitsulanGatewaySocket
 		this.core?.historyLoaded(guildId, channelId, pts);
 	}
 
+	outgoingNonce(fluxerNonce: string | undefined): bigint {
+		return this.mirror.outgoingNonce(fluxerNonce);
+	}
+
+	startTyping(guildId: bigint, channelId: bigint): void {
+		this.send({case: 'startTyping', value: {guildId, channelId}});
+	}
+
+	ackRead(guildId: bigint, channelId: bigint, messageId: bigint): void {
+		this.core?.ackRead(guildId, channelId, messageId);
+	}
+
+	directChannelOpened(channelId: bigint, peer: User | undefined): void {
+		this.mirror.observeDirectChannel(channelId, peer);
+	}
+
 	// --- Обработка событий Fluxer ---
 
 	isDispatchActive(receipt: GatewayDispatchReceipt): boolean {
@@ -235,7 +254,10 @@ export class KitsulanGatewaySocket
 		this.send({case: 'updatePresence', value: {status: this.status}});
 	}
 
-	/** У ядра нет запроса по списку id (`user_ids` Fluxer): просим всех, Fluxer отберёт своих. */
+	/**
+	 * Поиск (`query`) — одним запросом ядру. Список id — запросами по 100 (предел ядра), каждый со
+	 * своим nonce; Fluxer видит один ответ со своим nonce.
+	 */
 	requestGuildMembers(params: {
 		guildId?: string;
 		guildIds?: Array<string>;
@@ -247,12 +269,22 @@ export class KitsulanGatewaySocket
 	}): void {
 		if (!this.isConnected()) return;
 		const guildIds = params.guildIds?.length ? [...new Set(params.guildIds)] : params.guildId ? [params.guildId] : [];
+		const userIds = [...new Set(params.userIds ?? [])].map(snowflake);
 		for (const guildId of guildIds) {
 			if (guildId.length === 0) continue;
-			const nonce = this.mirror.openMemberRequest(params.nonce);
-			this.send({
-				case: 'requestMembers',
-				value: {guildId: snowflake(guildId), query: params.query ?? '', limit: params.limit ?? 0, nonce},
+			if (userIds.length === 0) {
+				const [nonce] = this.mirror.openMemberRequest(params.nonce);
+				this.send({
+					case: 'requestMembers',
+					value: {guildId: snowflake(guildId), query: params.query ?? '', limit: params.limit ?? 0, nonce},
+				});
+				continue;
+			}
+			const parts = Math.ceil(userIds.length / MEMBERS_BY_ID_LIMIT);
+			const nonces = this.mirror.openMemberRequest(params.nonce, parts);
+			nonces.forEach((nonce, part) => {
+				const ids = userIds.slice(part * MEMBERS_BY_ID_LIMIT, (part + 1) * MEMBERS_BY_ID_LIMIT);
+				this.send({case: 'requestMembers', value: {guildId: snowflake(guildId), userIds: ids, nonce}});
 			});
 		}
 	}

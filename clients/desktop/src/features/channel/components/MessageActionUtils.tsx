@@ -695,7 +695,8 @@ export function requestCopyMessageId(message: Message, i18n: I18n): void {
 }
 
 export async function requestToggleBookmark(message: Message, i18n: I18n): Promise<void> {
-	if (isClientSystemMessage(message)) {
+	// KitsuLAN: закладок нет (Р58) — горячая клавиша ничего не делает.
+	if (!KitsulanCapabilities.savedMessages || isClientSystemMessage(message)) {
 		return;
 	}
 	await SavedMessageCommands.ensureAllLoaded();

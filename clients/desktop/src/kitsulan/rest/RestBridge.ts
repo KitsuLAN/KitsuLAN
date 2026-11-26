@@ -6,6 +6,7 @@ import type {TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {createKitsulanApi, type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Code, ConnectError} from '@connectrpc/connect';
+import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 
 /**
  * Мост REST Fluxer → команды KitsuLAN (Р56). Фичи Fluxer шлют запросы «метод + путь» своего
@@ -15,13 +16,22 @@ import {Code, ConnectError} from '@connectrpc/connect';
 
 /**
  * Сессия шлюза текущей учётной записи — то, что маршрутам нужно от неё: где живёт канал, кого
- * сессия знает в лицо и куда сообщить `pts` загруженной истории (один владелец `pts` — ядро, Р65).
+ * сессия знает в лицо, куда сообщить `pts` загруженной истории (один владелец `pts` — ядро, Р65)
+ * и что уходит через шлюз, а не командой: «печатает…» и прочитанное.
  */
 export interface BridgeGateway {
 	/** Гильдия канала: 0n — личный канал; undefined — сессия такого канала не знает. */
 	guildOf(channelId: bigint): bigint | undefined;
 	translateContext(): TranslateContext;
 	historyLoaded(guildId: bigint, channelId: bigint, pts: bigint): void;
+	/** Nonce ядра для nonce Fluxer: повтор отправки — тот же, иначе новый случайный. */
+	outgoingNonce(fluxerNonce: string | undefined): bigint;
+	/** «Печатает…»: частоту держит ядро. */
+	startTyping(guildId: bigint, channelId: bigint): void;
+	/** Прочитано до сообщения: ядро сливает подтверждения канала и шлёт `AckRead` само. */
+	ackRead(guildId: bigint, channelId: bigint, messageId: bigint): void;
+	/** Личный канал открыт командой: сессия узнаёт его раньше события `DirectChannelCreated`. */
+	directChannelOpened(channelId: bigint, peer: User | undefined): void;
 }
 
 export interface BridgeRequest {

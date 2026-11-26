@@ -2,7 +2,9 @@
 // Все маршруты моста — явным списком: раздел добавляется сюда, а не регистрируется сам.
 
 import {AUTH_ROUTES} from '@app/kitsulan/rest/AuthRoutes';
+import {DIRECT_ROUTES} from '@app/kitsulan/rest/DirectRoutes';
 import {MESSAGE_ROUTES} from '@app/kitsulan/rest/MessageRoutes';
+import {READ_STATE_ROUTES} from '@app/kitsulan/rest/ReadStateRoutes';
 import type {Route} from '@app/kitsulan/rest/RestBridge';
 
-export const ROUTES: ReadonlyArray<Route> = [...AUTH_ROUTES, ...MESSAGE_ROUTES];
+export const ROUTES: ReadonlyArray<Route> = [...AUTH_ROUTES, ...MESSAGE_ROUTES, ...READ_STATE_ROUTES, ...DIRECT_ROUTES];

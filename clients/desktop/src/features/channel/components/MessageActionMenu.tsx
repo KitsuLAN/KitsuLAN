@@ -64,6 +64,7 @@ import {KeybindHint} from '@app/features/ui/keybind_hint/KeybindHint';
 import type {MenuGroupType, MenuItemType} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import UserSettings from '@app/features/user/state/UserSettings';
 import TtsUtils from '@app/features/voice/utils/VoiceTtsUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {MessageStates, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -319,7 +320,8 @@ export const useMessageActionMenuData = (
 					shortcut: <KeybindHint action="message_pin" data-flx="channel.message-action-menu.groups.keybind-hint--6" />,
 				});
 			}
-			if (message.isUserMessage() && supportsInteractiveActions) {
+			// KitsuLAN: пункта «в закладки» нет, пока закладок нет (Р58).
+			if (KitsulanCapabilities.savedMessages && message.isUserMessage() && supportsInteractiveActions) {
 				managementActions.push({
 					id: messageActionMenuItemIds.bookmarkMessage,
 					icon: <BookmarkIcon size={20} filled={isSaved} data-flx="channel.message-action-menu.groups.bookmark-icon" />,

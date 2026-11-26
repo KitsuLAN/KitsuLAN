@@ -102,6 +102,8 @@ export const dispatch = <Type extends DispatchType>(type: Type, data: DispatchDa
 export interface MemberRequest {
 	readonly nonce: string | undefined;
 	readonly chunkIndex: number;
+	/** Сколько запросов ядру ещё не ответили до конца: запрос Fluxer по id делится по 100. */
+	readonly openParts: number;
 }
 
 /**
@@ -120,6 +122,8 @@ export interface TranslateContext {
 	/** Настройки уведомлений гильдии: строка гильдии и строки её каналов. */
 	notifications(guildId: bigint): ReadonlyArray<NotificationSettings>;
 	memberRequest(nonce: bigint): MemberRequest | undefined;
+	/** Nonce Fluxer по nonce ядра у своего сообщения; чужой (другое устройство) — undefined. */
+	fluxerNonce(nonce: bigint): string | undefined;
 	/** Последние счётчики гильдии: `GuildUpdated` их не несёт, а Fluxer заменяет гильдию целиком. */
 	guildCounts(guildId: bigint): GuildCounts | undefined;
 }
