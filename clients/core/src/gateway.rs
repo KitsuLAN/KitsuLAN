@@ -35,6 +35,8 @@ const STABLE_SESSION_MS: u64 = 60_000;
 /// «Печатает…» по каналу — не чаще половины срока, с которым сервер его гасит (§ 2.6, Ш-5);
 /// срок узнаётся из пришедших `TypingStarted`, до них — по умолчанию сервера (8 с).
 const TYPING_INTERVAL_MS: u64 = 4_000;
+/// Подтверждение прочтения по каналу — не чаще раза в этот срок; промежуточные сливаются (Ш-9).
+const ACK_INTERVAL_MS: u64 = 3_000;
 /// Сколько ждать ответа на пульс после смены сети или выхода на экран.
 const WAKE_TIMEOUT_MS: u64 = 2_000;
 const BACKOFF_BASE_MS: u64 = 500;
@@ -55,6 +57,8 @@ pub enum Timer {
     Wake,
     Reconnect,
     ChangesRetry(u64),
+    /// Дослать слитое подтверждение прочтения канала.
+    AckFlush(u64),
 }
 
 /// Состояние соединения для интерфейса.
@@ -98,6 +102,19 @@ pub enum Input {
         channel_id: u64,
         permanent: bool,
     },
+    /// Прочитано до сообщения `message_id` (`AckRead`).
+    AckRead {
+        guild_id: u64,
+        channel_id: u64,
+        message_id: u64,
+    },
+    /// `AckRead` не дошёл; `permanent` — повтор не поможет.
+    AckFailed {
+        guild_id: u64,
+        channel_id: u64,
+        message_id: u64,
+        permanent: bool,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -114,6 +131,12 @@ pub enum Output {
     CancelTimer(Timer),
     /// Догнать канал: `GetChannelChanges` и ответ — в `Input::ChangesLoaded`.
     FetchChanges(Fetch),
+    /// Отправить `AckRead`; неудача — в `Input::AckFailed`.
+    AckRead {
+        guild_id: u64,
+        channel_id: u64,
+        message_id: u64,
+    },
     Emit(Event),
 }
 
@@ -151,6 +174,15 @@ enum Socket {
     Live,
 }
 
+/// Подтверждение прочтения канала: что отправлено и что ждёт интервала.
+struct Ack {
+    guild_id: u64,
+    /// Ждёт отправки; 0 — ничего.
+    pending: u64,
+    sent: u64,
+    sent_at: Option<u64>,
+}
+
 pub struct Config {
     pub token: String,
     pub client: ClientInfo,
@@ -184,6 +216,7 @@ pub struct Gateway {
     /// Когда по каналу последний раз ушло «печатает…».
     typing_sent: HashMap<u64, u64>,
     typing_interval_ms: u64,
+    acks: HashMap<u64, Ack>,
     now: u64,
     rng: Rng,
     channels: Channels,
@@ -211,6 +244,7 @@ impl Gateway {
             presence_dirty: false,
             typing_sent: HashMap::new(),
             typing_interval_ms: TYPING_INTERVAL_MS,
+            acks: HashMap::new(),
             now: 0,
             rng: Rng::new(config.seed),
             channels: Channels::default(),
@@ -240,6 +274,21 @@ impl Gateway {
                 pts,
             } => self.channels.history_loaded(guild_id, channel_id, pts),
             Input::ChangesLoaded { channel_id, body } => self.changes_loaded(channel_id, body),
+            Input::AckRead {
+                guild_id,
+                channel_id,
+                message_id,
+            } => self.ack(guild_id, channel_id, message_id),
+            Input::AckFailed {
+                guild_id,
+                channel_id,
+                message_id,
+                permanent,
+            } => {
+                if !permanent {
+                    self.retry_ack(guild_id, channel_id, message_id);
+                }
+            }
             Input::ChangesFailed {
                 channel_id,
                 permanent,
@@ -264,6 +313,7 @@ impl Gateway {
     }
 
     fn stop(&mut self) {
+        self.flush_acks();
         self.running = false;
         if self.socket != Socket::Closed {
             self.out.push(Output::Close { code: CLOSE_NORMAL });
@@ -411,6 +461,7 @@ impl Gateway {
             }
             Timer::Wake if self.waking => self.drop_connection(),
             Timer::Reconnect if self.running && self.socket == Socket::Closed => self.open(),
+            Timer::AckFlush(channel_id) => self.send_ack(channel_id),
             Timer::ChangesRetry(channel_id) => {
                 if let Some(fetch) = self.channels.retry(channel_id) {
                     self.out.push(Output::FetchChanges(fetch));
@@ -667,6 +718,84 @@ impl Gateway {
             self.out.push(Output::Emit(Event::Frame(frame)));
         }
         self.out.extend(caught.fetch.map(Output::FetchChanges));
+    }
+
+    // --- Прочитанное (Ш-9) ---
+
+    fn ack(&mut self, guild_id: u64, channel_id: u64, message_id: u64) {
+        let now = self.now;
+        let ack = self.acks.entry(channel_id).or_insert(Ack {
+            guild_id,
+            pending: 0,
+            sent: 0,
+            sent_at: None,
+        });
+        // Прочитанное только растёт: старое и уже отправленное — не кадр.
+        if message_id <= ack.sent.max(ack.pending) {
+            return;
+        }
+        let waiting = ack.pending != 0;
+        ack.guild_id = guild_id;
+        ack.pending = message_id;
+        match ack.sent_at {
+            Some(sent_at) if now.saturating_sub(sent_at) < ACK_INTERVAL_MS => {
+                if !waiting {
+                    let after = ACK_INTERVAL_MS - now.saturating_sub(sent_at);
+                    self.set_timer(Timer::AckFlush(channel_id), after);
+                }
+            }
+            _ => self.send_ack(channel_id),
+        }
+    }
+
+    fn send_ack(&mut self, channel_id: u64) {
+        let now = self.now;
+        let Some(ack) = self.acks.get_mut(&channel_id) else {
+            return;
+        };
+        if ack.pending == 0 {
+            return;
+        }
+        let output = Output::AckRead {
+            guild_id: ack.guild_id,
+            channel_id,
+            message_id: ack.pending,
+        };
+        ack.sent = ack.sent.max(ack.pending);
+        ack.pending = 0;
+        ack.sent_at = Some(now);
+        self.out.push(output);
+    }
+
+    /// Не дошло — вернуть в ожидание и дослать через интервал вместе с более новым.
+    fn retry_ack(&mut self, guild_id: u64, channel_id: u64, message_id: u64) {
+        let ack = self.acks.entry(channel_id).or_insert(Ack {
+            guild_id,
+            pending: 0,
+            sent: 0,
+            sent_at: None,
+        });
+        let waiting = ack.pending != 0;
+        ack.pending = ack.pending.max(message_id);
+        if !waiting {
+            self.set_timer(Timer::AckFlush(channel_id), ACK_INTERVAL_MS);
+        }
+    }
+
+    /// Выход: всё слитое уходит сразу, не дожидаясь интервала.
+    fn flush_acks(&mut self) {
+        let waiting: Vec<u64> = self
+            .acks
+            .iter()
+            .filter(|(_, ack)| ack.pending != 0)
+            .map(|(&channel_id, _)| channel_id)
+            .collect();
+        for channel_id in waiting {
+            self.out
+                .push(Output::CancelTimer(Timer::AckFlush(channel_id)));
+            self.send_ack(channel_id);
+        }
+        self.acks.clear();
     }
 
     // --- Кадры клиента ---

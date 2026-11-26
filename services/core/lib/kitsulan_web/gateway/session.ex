@@ -228,7 +228,7 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_cast({:request_members, request}, state) do
     # Не участник — пустой ответ: клиент ждёт кусок со своим nonce.
     rows =
-      case Members.search(request.guild_id, state.user.id, request.query, request.limit) do
+      case members_for(request, state.user.id) do
         {:ok, rows} -> rows
         {:error, _} -> []
       end
@@ -241,6 +241,13 @@ defmodule KitsulanWeb.Gateway.Session do
     ephemeral(state, Wire.members_chunk(request.guild_id, rows, request.nonce))
     {:noreply, %{state | presence_sent: sent}}
   end
+
+  # Конкретные люди — по id, иначе поиск по началу имени.
+  defp members_for(%{user_ids: [_ | _] = user_ids} = request, requester),
+    do: Members.by_ids(request.guild_id, requester, user_ids)
+
+  defp members_for(request, requester),
+    do: Members.search(request.guild_id, requester, request.query, request.limit)
 
   @impl true
   def handle_info({:guild_event, guild_id, {:guild_deleted, _} = event}, state) do

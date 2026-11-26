@@ -27,7 +27,7 @@ use web_sys::{
 use crate::channels::Fetch;
 use crate::gateway::{Config, Event, Gateway, Input, Output, State, Timer};
 use crate::proto::common::ClientInfo;
-use crate::proto::message::GetChannelChangesRequest;
+use crate::proto::message::{AckReadRequest, GetChannelChangesRequest};
 
 #[wasm_bindgen]
 extern "C" {
@@ -116,6 +116,11 @@ impl Driver {
             Output::SetTimer { timer, after_ms } => self.set_timer(timer, after_ms),
             Output::CancelTimer(timer) => self.cancel_timer(timer),
             Output::FetchChanges(fetch) => self.fetch_changes(fetch),
+            Output::AckRead {
+                guild_id,
+                channel_id,
+                message_id,
+            } => self.ack_read(guild_id, channel_id, message_id),
             Output::Emit(event) => self.emit(event),
         }
     }
@@ -197,6 +202,34 @@ impl Driver {
                     channel_id,
                     permanent: matches!(status, Some(401 | 403 | 404)),
                 },
+            });
+        });
+    }
+
+    /// `AckRead` по Connect; ответ не нужен — прочитанное на других устройствах придёт событием.
+    fn ack_read(self: &Rc<Self>, guild_id: u64, channel_id: u64, message_id: u64) {
+        let url = format!(
+            "{}/rpc/kitsulan.message.v1.MessageService/AckRead",
+            self.rpc_base_url
+        );
+        let body = AckReadRequest {
+            guild_id,
+            channel_id,
+            message_id,
+        }
+        .encode_to_vec();
+        let token = self.token.clone();
+        let driver = Rc::downgrade(self);
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = post_proto(&url, &token, &body).await;
+            let (Err(status), Some(driver)) = (result, driver.upgrade()) else {
+                return;
+            };
+            driver.post(Input::AckFailed {
+                guild_id,
+                channel_id,
+                message_id,
+                permanent: matches!(status, Some(401 | 403 | 404)),
             });
         });
     }
@@ -357,6 +390,17 @@ impl GatewayCore {
     #[wasm_bindgen(js_name = sendFrame)]
     pub fn send_frame(&self, frame: &[u8]) {
         self.driver.post(Input::Send(frame.to_vec()));
+    }
+
+    /// Прочитано до сообщения: ядро сливает подтверждения и шлёт `AckRead` не чаще раза в 3 с
+    /// на канал, при выходе — сразу.
+    #[wasm_bindgen(js_name = ackRead)]
+    pub fn ack_read(&self, guild_id: u64, channel_id: u64, message_id: u64) {
+        self.driver.post(Input::AckRead {
+            guild_id,
+            channel_id,
+            message_id,
+        });
     }
 
     /// Загружена история канала; `pts` — из `GetHistoryResponse.state`.

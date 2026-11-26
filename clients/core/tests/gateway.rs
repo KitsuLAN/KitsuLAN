@@ -706,3 +706,48 @@ fn client_frames_keep_to_the_budget() {
     assert_eq!(g.handle(6_000, Input::Send(watch.clone())).len(), 1);
     assert!(g.handle(7_000, Input::Send(watch)).is_empty());
 }
+
+#[test]
+fn read_acks_are_coalesced_per_channel() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let ack = |message_id| Input::AckRead {
+        guild_id: 1,
+        channel_id: 10,
+        message_id,
+    };
+    let sent = |message_id| Output::AckRead {
+        guild_id: 1,
+        channel_id: 10,
+        message_id,
+    };
+    // Первое — сразу.
+    assert_eq!(g.handle(1_000, ack(5)), vec![sent(5)]);
+    // Дальше в пределах 3 с — сливаются, уходит последнее по таймеру.
+    assert_eq!(
+        g.handle(1_500, ack(6)),
+        vec![Output::SetTimer {
+            timer: Timer::AckFlush(10),
+            after_ms: 2_500
+        }]
+    );
+    assert!(g.handle(2_000, ack(8)).is_empty());
+    // Старое — не кадр.
+    assert!(g.handle(2_100, ack(4)).is_empty());
+    assert_eq!(
+        g.handle(4_000, Input::Timer(Timer::AckFlush(10))),
+        vec![sent(8)]
+    );
+    // Не дошло — повтор через интервал; при выходе недосланное уходит сразу.
+    g.handle(
+        4_100,
+        Input::AckFailed {
+            guild_id: 1,
+            channel_id: 10,
+            message_id: 8,
+            permanent: false,
+        },
+    );
+    let out = g.handle(4_200, Input::Stop);
+    assert!(out.contains(&sent(8)));
+}
