@@ -11,6 +11,7 @@ import {MenuGroup} from '@app/features/ui/action_menu/MenuGroup';
 import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 
 import {KeybindHint} from '@app/features/ui/keybind_hint/KeybindHint';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {MicrophoneIcon, PaperclipIcon, UploadSimpleIcon} from '@phosphor-icons/react';
@@ -84,6 +85,8 @@ export const TextareaPlusMenu = observer(
 		const showEmojiButton = Accessibility.showEmojiButton;
 		const showMessageSendButton = Accessibility.showMessageSendButton;
 		const hasTextContent = textareaValue && textareaValue.trim().length > 0;
+		// KitsuLAN: пунктов про файлы и голосовые нет, пока файлов в сообщениях нет (Ш6, Р67).
+		const showUploads = KitsulanCapabilities.attachments;
 		const cannotSendMessagesHint = i18n._(CANNOT_SEND_MESSAGES_IN_CHANNEL_DESCRIPTOR);
 		const cannotUploadFilesHint = i18n._(YOU_DO_NOT_HAVE_PERMISSION_TO_UPLOAD_FILES_DESCRIPTOR);
 		let uploadActionHint: string | undefined;
@@ -102,16 +105,18 @@ export const TextareaPlusMenu = observer(
 			) : undefined;
 		return (
 			<MenuGroup data-flx="channel.textarea.textarea-plus-menu.menu-group">
-				<MenuItem
-					icon={<PaperclipIcon weight="bold" data-flx="channel.textarea.textarea-plus-menu.paperclip-icon" />}
-					onClick={onUploadFile}
-					disabled={uploadActionHint != null}
-					hint={uploadActionHint}
-					data-flx="channel.textarea.textarea-plus-menu.menu-item.upload-file"
-				>
-					{i18n._(UPLOAD_FILE_DESCRIPTOR)}
-				</MenuItem>
-				{hasTextContent && onUploadAsFile && (
+				{showUploads && (
+					<MenuItem
+						icon={<PaperclipIcon weight="bold" data-flx="channel.textarea.textarea-plus-menu.paperclip-icon" />}
+						onClick={onUploadFile}
+						disabled={uploadActionHint != null}
+						hint={uploadActionHint}
+						data-flx="channel.textarea.textarea-plus-menu.menu-item.upload-file"
+					>
+						{i18n._(UPLOAD_FILE_DESCRIPTOR)}
+					</MenuItem>
+				)}
+				{showUploads && hasTextContent && onUploadAsFile && (
 					<MenuItem
 						icon={<UploadSimpleIcon data-flx="channel.textarea.textarea-plus-menu.upload-simple-icon" />}
 						onClick={onUploadAsFile}
@@ -131,7 +136,7 @@ export const TextareaPlusMenu = observer(
 						{i18n._(CREATE_THREAD_DESCRIPTOR)}
 					</MenuItem>
 				)}
-				{onSendVoiceMessage && (
+				{showUploads && onSendVoiceMessage && (
 					<MenuItem
 						icon={<MicrophoneIcon weight="bold" data-flx="channel.textarea.textarea-plus-menu.microphone-icon" />}
 						onClick={onSendVoiceMessage}

@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Клей догонки и хранилищ сообщений Fluxer: что он уже знает о канале и как сменить окно канала.
+
+import Channels from '@app/features/channel/state/Channels';
+import * as MessageCommands from '@app/features/messaging/commands/MessageCommands';
+import Messages from '@app/features/messaging/state/MessagingMessages';
+import type {KnownChannelMessages, LatestPage} from '@app/kitsulan/gateway/translate/Changes';
+import {snowflake} from '@app/kitsulan/rest/Convert';
+
+/** Знание Fluxer о канале на эту минуту — читать в момент применения, а не приёма догонки. */
+export function knownChannelMessages(channelId: string): KnownChannelMessages {
+	const window = Messages.getCachedMessages(channelId);
+	const lastMessageId = Channels.getChannel(channelId)?.lastMessageId ?? null;
+	return {
+		has: (messageId) => window?.has(messageId) ?? false,
+		lastMessageId: lastMessageId === null ? null : snowflake(lastMessageId),
+	};
+}
+
+/** Окно канала у Fluxer — заново, с присланной последней страницы (как ответ истории). */
+export function replaceWithLatestPage(page: LatestPage): void {
+	MessageCommands.applyLatestPage(page.channelId, page.messages, page.hasMoreBefore);
+}

@@ -8,4 +8,6 @@ export const KitsulanCapabilities = {
 	reports: false,
 	/** Список участников сбоку от канала: нужна своя лента участников в ядре (Р67). */
 	memberList: false,
+	/** Файлы в сообщениях: загрузка блобов в Ambershard — Ш6 (Р67); текст отправляется и так. */
+	attachments: false,
 } as const;

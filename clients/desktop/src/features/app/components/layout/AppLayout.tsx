@@ -5,7 +5,6 @@ import {useAppLayoutState} from '@app/features/app/components/layout/app_layout/
 import {DateOfBirthGate} from '@app/features/auth/components/date_of_birth/DateOfBirthGate';
 import Authentication from '@app/features/auth/state/Authentication';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
-import {RecoveryKitReminderGate} from '@app/features/user/components/RecoveryKitReminderGate';
 import Users from '@app/features/user/state/Users';
 import {LazyVoiceReconnectionManager} from '@app/features/voice/components/LazyVoiceComponents';
 import {MediaDeviceStartupPreloadManager} from '@app/features/voice/components/MediaDeviceStartupPreloadManager';
@@ -30,7 +29,7 @@ export const AppLayout = observer(({children}: {children: React.ReactNode}) => {
 				<MediaDeviceStartupPreloadManager data-flx="app.app-layout.media-device-startup-preload-manager" />
 			)}
 			{managersEnabled && <NewDeviceMonitoringManager data-flx="app.app-layout.new-device-monitoring-manager" />}
-			{managersEnabled && <RecoveryKitReminderGate data-flx="app.app-layout.recovery-kit-reminder-gate" />}
+			{/* KitsuLAN: набора восстановления Fluxer нет — у нас коды восстановления (src/kitsulan/auth). */}
 			<div
 				className={clsx(styles.appLayout, appState.isStandalone && styles.appLayoutStandalone)}
 				data-flx="app.app-layout.app-layout"

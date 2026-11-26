@@ -100,7 +100,22 @@ function messageReference(message: Message, reply: ReplyPreview): MessageReferen
  * Ambershard у Fluxer пока нет.
  */
 export function wireMessage(message: Message, source: MessageParties, context: TranslateContext): WireMessage {
+	return translateWith(parties(source, context), message);
+}
+
+/** Пачка сообщений (история, догонка) с её людьми — новые первыми, как их отдаёт API Fluxer. */
+export function wireMessagesNewestFirst(
+	messages: ReadonlyArray<Message>,
+	source: MessageParties,
+	context: TranslateContext,
+): Array<WireMessage> {
 	const known = parties(source, context);
+	const result: Array<WireMessage> = [];
+	for (let i = messages.length - 1; i >= 0; i--) result.push(translateWith(known, messages[i]));
+	return result;
+}
+
+function translateWith(known: Parties, message: Message): WireMessage {
 	const authorMember = known.member(message.authorId);
 	const mentions: Array<MessageMention> = [];
 	for (const userId of message.mentionUserIds) {

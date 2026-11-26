@@ -17,12 +17,15 @@ import {Logger} from '@app/features/platform/utils/AppLogger';
 import type {GatewayCustomStatusPayload} from '@app/features/user/state/CustomStatus';
 import {DeferredEmits} from '@app/kitsulan/gateway/DeferredEmits';
 import {type CoreEvent, createGatewayCore, type GatewayCore} from '@app/kitsulan/gateway/GatewayCoreModule';
+import {knownChannelMessages, replaceWithLatestPage} from '@app/kitsulan/gateway/MessageWindow';
 import {SessionMirror} from '@app/kitsulan/gateway/SessionMirror';
-import type {Dispatch} from '@app/kitsulan/gateway/translate/Dispatch';
+import {channelChanges, latestPage} from '@app/kitsulan/gateway/translate/Changes';
+import type {Dispatch, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
 import {readyPayload} from '@app/kitsulan/gateway/translate/Ready';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
-import {snowflake} from '@app/kitsulan/rest/Convert';
+import {id, snowflake} from '@app/kitsulan/rest/Convert';
+import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
 import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
 import {
@@ -32,6 +35,7 @@ import {
 	type Ready,
 	ServerFrameSchema,
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import {GetChannelChangesResponseSchema} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import EventEmitter from 'eventemitter3';
 
 export interface KitsulanGatewaySocketOptions {
@@ -51,13 +55,23 @@ type ClientFrameKind = MessageInitShape<typeof ClientFrameSchema>['kind'];
 /** Пауза перед новой сессией после сбоя перевода или обработки: растёт, пока сбои идут подряд. */
 const restartDelayMs = (failures: number): number => Math.min(60_000, 1_000 * 2 ** Math.max(0, failures - 1));
 const CORE_LOAD_RETRY_MS = 3_000;
+/** Догонка встаёт в очередь по расписанию событий сообщений: не срочно, пачкой. */
+const CATCH_UP_SCHEDULE = 'MESSAGE_UPDATE';
+
+/** Шлюз KitsuLAN за сокетом Fluxer; другого сокета у учётной записи не бывает. */
+export function kitsulanGateway(socket: GatewaySocket | null): BridgeGateway | null {
+	return socket instanceof KitsulanGatewaySocket ? socket : null;
+}
 
 /**
  * Сокет шлюза для Fluxer поверх ядра клиента KitsuLAN (шаг 5.2b). Пульс, Resume, паузы
  * переподключения, `seq` и `pts` — забота ядра; здесь — перевод кадров Protobuf в события
  * Fluxer и его вызовов в кадры ядра. Снаружи — та же поверхность, что у `GatewaySocket` Fluxer.
  */
-export class KitsulanGatewaySocket extends EventEmitter<GatewaySocketEvents> implements GatewaySocket {
+export class KitsulanGatewaySocket
+	extends EventEmitter<GatewaySocketEvents>
+	implements GatewaySocket, BridgeGateway
+{
 	private readonly log: Logger;
 	private readonly mirror = new SessionMirror();
 	private readonly emits: DeferredEmits;
@@ -171,6 +185,21 @@ export class KitsulanGatewaySocket extends EventEmitter<GatewaySocketEvents> imp
 
 	isConnected(): boolean {
 		return this.state === GatewayState.Connected;
+	}
+
+	// --- Для моста REST (`BridgeGateway`) ---
+
+	guildOf(channelId: bigint): bigint | undefined {
+		return this.mirror.guildOf(channelId);
+	}
+
+	translateContext(): TranslateContext {
+		return this.mirror.context(Date.now());
+	}
+
+	/** Ядро ведёт канал от `pts` истории: события новее — применять, пропуск — догонять (Р65). */
+	historyLoaded(guildId: bigint, channelId: bigint, pts: bigint): void {
+		this.core?.historyLoaded(guildId, channelId, pts);
 	}
 
 	// --- Обработка событий Fluxer ---
@@ -369,7 +398,7 @@ export class KitsulanGatewaySocket extends EventEmitter<GatewaySocketEvents> imp
 				this.handleFrame(event.bytes);
 				return;
 			case 'changes':
-				// Догонка канала по `pts` — часть 3 (история и показ пропущенного).
+				this.handleChanges(event.guildId, event.channelId, event.bytes);
 				return;
 			case 'fatal':
 				this.handleFatal(event.code);
@@ -428,14 +457,46 @@ export class KitsulanGatewaySocket extends EventEmitter<GatewaySocketEvents> imp
 		for (const item of dispatches) this.pushDispatch(item, Math.ceil(byteSize / dispatches.length));
 	}
 
+	/**
+	 * Догонка канала. Ядро присылает её раньше придержанных после пропуска событий, и в очереди
+	 * она стоит перед ними же. Новое или правка — решает то, что Fluxer знает в момент применения:
+	 * события перед догонкой в очереди к нему ещё не дошли.
+	 */
+	private handleChanges(guildId: bigint, channelId: bigint, bytes: Uint8Array): void {
+		const result = fromBinary(GetChannelChangesResponseSchema, bytes).result;
+		if (result.case === undefined) return;
+		this.mirror.observeUsers(result.value.users);
+		const generation = this.dispatchGeneration;
+		this.emits.push(bytes.byteLength, CATCH_UP_SCHEDULE, () => {
+			if (generation !== this.dispatchGeneration) return;
+			const context = this.mirror.context(Date.now());
+			try {
+				if (result.case === 'tooLong') {
+					replaceWithLatestPage(latestPage(channelId, result.value, context));
+					return;
+				}
+				const known = knownChannelMessages(id(channelId));
+				const dispatches = channelChanges(result.value, {guildId, channelId}, known, context);
+				for (const item of dispatches) this.emit('dispatch', this.delivery(item, 0));
+			} catch (error) {
+				this.log.error('Не удалось применить догонку канала', error);
+				this.restartSession('догонка канала не применена');
+			}
+		});
+	}
+
 	private pushDispatch(item: Dispatch, byteSize: number): void {
-		const delivery: GatewayDispatchDelivery = {
+		const delivery = this.delivery(item, byteSize);
+		this.emits.push(byteSize, item.type, () => this.emit('dispatch', delivery));
+	}
+
+	private delivery(item: Dispatch, byteSize: number): GatewayDispatchDelivery {
+		return {
 			type: item.type,
 			data: item.data,
 			retainedByteSize: byteSize,
 			receipt: {sequence: ++this.dispatchSequence, generation: this.dispatchGeneration},
 		};
-		this.emits.push(byteSize, item.type, () => this.emit('dispatch', delivery));
 	}
 
 	/**
