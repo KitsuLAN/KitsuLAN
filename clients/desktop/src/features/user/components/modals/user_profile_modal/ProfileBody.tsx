@@ -38,6 +38,7 @@ import {
 } from '@app/features/user/components/modals/user_profile_modal/UserProfileModalShared';
 import {UserInfo} from '@app/features/user/components/modals/user_profile_modal/UserProfileModalUserInfo';
 import {User} from '@app/features/user/models/User';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {msg} from '@lingui/core/macro';
@@ -85,7 +86,8 @@ function measureUnwrappedTablistWidth(tablist: HTMLElement): number {
 export const ProfileBody: React.FC<ProfileBodyProps> = observer(
 	({profile, user, userNote, autoFocusNote, noteRef, showProfileDataWarning}) => {
 		const {i18n} = useLingui();
-		const showMutualFriendsTab = !user.bot;
+		// KitsuLAN: друзей нет (Capabilities.friends) — нет и вкладки общих друзей.
+		const showMutualFriendsTab = KitsulanCapabilities.friends && !user.bot;
 		const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
 		const handleTabChange = useCallback((tab: ProfileTab) => {
 			setActiveTab(tab);

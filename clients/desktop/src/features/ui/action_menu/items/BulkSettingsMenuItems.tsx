@@ -287,6 +287,8 @@ export const BulkGuildSettingsMenuItems: React.FC<BulkGuildSettingsMenuItemsProp
 								{i18n._(ALLOW_ROLE_MENTIONS_DESCRIPTOR)}
 							</MenuItem>
 						</MenuGroup>
+						{/* KitsuLAN: пушей на телефон ещё нет (Capabilities.mobilePush). */}
+						{KitsulanCapabilities.mobilePush && (
 						<MenuGroup data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-group--6">
 							<MenuItem
 								onClick={() => handleUpdateGuildSettings({mobile_push: true})}
@@ -301,6 +303,7 @@ export const BulkGuildSettingsMenuItems: React.FC<BulkGuildSettingsMenuItemsProp
 								{i18n._(DISABLE_MOBILE_PUSH_NOTIFICATIONS_DESCRIPTOR)}
 							</MenuItem>
 						</MenuGroup>
+						)}
 					</>
 				)}
 				data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-item-submenu--2"

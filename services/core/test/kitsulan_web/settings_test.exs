@@ -103,6 +103,71 @@ defmodule KitsulanWeb.SettingsTest do
              set(conn, ctx.user, guild_id: ctx.guild_id, level: 9)
   end
 
+  test "вид списка — у аккаунта: свёрнутая категория и скрытые заглушённые, по времени, всем устройствам",
+       %{conn: conn, port: port} = ctx do
+    {desk, _, _} = identify(port, ctx.user)
+    at = now() - 10_000
+
+    {:ok, %{applied: true, settings: row}} =
+      set(conn, ctx.user,
+        guild_id: ctx.guild_id,
+        channel_id: ctx.public,
+        collapsed: true,
+        issued_at_ms: at
+      )
+
+    assert row.collapsed
+
+    {:ok, %{applied: true, settings: guild_row}} =
+      set(conn, ctx.user, guild_id: ctx.guild_id, hide_muted_channels: true, issued_at_ms: at)
+
+    assert guild_row.hide_muted_channels and not guild_row.collapsed
+
+    {desk, %GW.ServerFrame{kind: {:event, %{kind: {:notification_settings_updated, e1}}}}} =
+      next_event(desk)
+
+    {_desk, %GW.ServerFrame{kind: {:event, %{kind: {:notification_settings_updated, e2}}}}} =
+      next_event(desk)
+
+    assert {e1.settings, e2.settings} == {row, guild_row}
+
+    # Запоздавшее офлайн-действие не разворачивает категорию.
+    {:ok, %{applied: false, settings: still}} =
+      set(conn, ctx.user,
+        guild_id: ctx.guild_id,
+        channel_id: ctx.public,
+        collapsed: false,
+        issued_at_ms: at - 1
+      )
+
+    assert still.collapsed
+
+    {_phone, ready, _} = identify(port, ctx.user)
+    assert Enum.sort_by(ready.notification_settings, & &1.channel_id) == [guild_row, row]
+
+    # Свёрнутость — только у канала, скрытие заглушённых — только у гильдии.
+    assert {:error, "invalid_argument", %{field_violations: [%{field: "collapsed"}]}, _} =
+             set(conn, ctx.user, guild_id: ctx.guild_id, collapsed: true)
+
+    assert {:error, "invalid_argument", %{field_violations: [%{field: "hide_muted_channels"}]}, _} =
+             set(conn, ctx.user,
+               guild_id: ctx.guild_id,
+               channel_id: ctx.public,
+               hide_muted_channels: true
+             )
+
+    # У личного канала нет ни того, ни другого.
+    request = %Kitsulan.Direct.V1.OpenDirectChannelRequest{user_id: ctx.owner_id}
+
+    {:ok, %{channel: dm}} =
+      call(conn, "kitsulan.direct.v1.DirectService", "OpenDirectChannel", request,
+        token: ctx.user
+      )
+
+    assert {:error, "invalid_argument", %{field_violations: [%{field: "collapsed"}]}, _} =
+             set(conn, ctx.user, guild_id: 0, channel_id: dm.channel_id, collapsed: true)
+  end
+
   test "отключённые @everyone и роли не растят упоминания, прямое — растит",
        %{conn: conn} = ctx do
     create_role = %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "лисы"}

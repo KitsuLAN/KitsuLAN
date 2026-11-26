@@ -18,6 +18,14 @@ defmodule Kitsulan.Direct.Commands do
   alias Kitsulan.Settings.NotificationSetting
 
   @levels [:inherit, :all, :mentions, :none]
+  # Настройки гильдии и её каналов, которых у личного канала нет.
+  @not_direct [
+    :suppress_everyone,
+    :suppress_roles,
+    :hide_unread_badge,
+    :hide_muted_channels,
+    :collapsed
+  ]
 
   def send(%State{} = state, actor, attrs) do
     with {:ok, me} <- participant(state, actor),
@@ -250,14 +258,9 @@ defmodule Kitsulan.Direct.Commands do
       attrs.muted_until_ms < 0 ->
         {:error, Error.invalid("muted_until_ms", "время не может быть отрицательным")}
 
-      Enum.find([:suppress_everyone, :suppress_roles, :hide_unread_badge], &Map.fetch!(attrs, &1)) ->
-        field =
-          Enum.find(
-            [:suppress_everyone, :suppress_roles, :hide_unread_badge],
-            &Map.fetch!(attrs, &1)
-          )
-
-        {:error, Error.invalid(to_string(field), "только для гильдии целиком")}
+      Enum.any?(@not_direct, &Map.fetch!(attrs, &1)) ->
+        field = Enum.find(@not_direct, &Map.fetch!(attrs, &1))
+        {:error, Error.invalid(to_string(field), "у личного канала этой настройки нет")}
 
       true ->
         :ok

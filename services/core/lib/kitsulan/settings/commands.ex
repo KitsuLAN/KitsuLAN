@@ -14,7 +14,8 @@ defmodule Kitsulan.Settings.Commands do
   alias Kitsulan.Settings.NotificationSetting
 
   @levels [:inherit, :all, :mentions, :none]
-  @guild_only [:suppress_everyone, :suppress_roles, :hide_unread_badge]
+  @guild_only [:suppress_everyone, :suppress_roles, :hide_unread_badge, :hide_muted_channels]
+  @channel_only [:collapsed]
 
   def set_notifications(%State{} = state, user_id, attrs) do
     channel_id = if attrs.channel_id == 0, do: nil, else: attrs.channel_id
@@ -63,6 +64,10 @@ defmodule Kitsulan.Settings.Commands do
         field = Enum.find(@guild_only, &Map.fetch!(attrs, &1))
         {:error, Error.invalid(to_string(field), "только для гильдии целиком")}
 
+      channel_id == nil and Enum.any?(@channel_only, &Map.fetch!(attrs, &1)) ->
+        field = Enum.find(@channel_only, &Map.fetch!(attrs, &1))
+        {:error, Error.invalid(to_string(field), "только для канала")}
+
       true ->
         :ok
     end
@@ -82,7 +87,7 @@ defmodule Kitsulan.Settings.Commands do
 
   defp values(attrs, issued) do
     attrs
-    |> Map.take([:level, :muted, :muted_until_ms | @guild_only])
+    |> Map.take([:level, :muted, :muted_until_ms | @guild_only ++ @channel_only])
     |> Map.put(:updated_at_ms, issued)
   end
 

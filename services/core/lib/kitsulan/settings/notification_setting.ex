@@ -3,7 +3,8 @@ defmodule Kitsulan.Settings.NotificationSetting do
   Уведомления пользователя для гильдии целиком (`channel_id` nil) или одного
   её канала (settings.v1.NotificationSettings). `level` — `:inherit` (канал —
   как гильдия, гильдия — как `Guild.default_notification_level`), `:all`,
-  `:mentions`, `:none`.
+  `:mentions`, `:none`. `collapsed` — только у канала (свёрнутая категория),
+  `hide_muted_channels` и подавления — только у гильдии целиком.
   """
   use Ecto.Schema
 
@@ -20,6 +21,8 @@ defmodule Kitsulan.Settings.NotificationSetting do
     field :suppress_everyone, :boolean, default: false
     field :suppress_roles, :boolean, default: false
     field :hide_unread_badge, :boolean, default: false
+    field :hide_muted_channels, :boolean, default: false
+    field :collapsed, :boolean, default: false
     field :updated_at_ms, :integer
   end
 end

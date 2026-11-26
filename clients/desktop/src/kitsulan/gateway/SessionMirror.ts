@@ -125,6 +125,15 @@ export class SessionMirror {
 		return own;
 	}
 
+	/**
+	 * Строка уведомлений из ответа команды. Порядка с событиями у ответа нет: берётся, только если не
+	 * старше известной (время строки у ядра только растёт).
+	 */
+	observeNotification(row: NotificationSettings): void {
+		const known = this.notifications.get(row.guildId)?.get(row.channelId);
+		if (known === undefined || row.updatedAtMs >= known.updatedAtMs) this.rememberNotification(row);
+	}
+
 	userSettings(): UserSettings | undefined {
 		return this.settings;
 	}

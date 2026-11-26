@@ -317,7 +317,8 @@ export function buildMobileMenuGroups({
 					onClick: handlers.handleAddNote,
 				});
 			}
-			profileItems.push(
+			// KitsuLAN: друзей нет — и ника друга (Capabilities.friends).
+			if (KitsulanCapabilities.friends) profileItems.push(
 				relationshipType === RelationshipTypes.FRIEND
 					? {
 							icon: (
@@ -397,7 +398,9 @@ export function buildMobileMenuGroups({
 					openNestedSheet(i18n._(INVITE_TO_COMMUNITY_DESCRIPTOR), buildInviteGroups(inviteCandidates, handlers)),
 			});
 		}
-		if (recipient.bot && !(recipient.flags & PublicUserFlags.FRIENDLY_BOT)) {
+		if (!KitsulanCapabilities.friends) {
+			// KitsuLAN: из отношений — только блокировка ниже (Capabilities.friends, Р25).
+		} else if (recipient.bot && !(recipient.flags & PublicUserFlags.FRIENDLY_BOT)) {
 			if (relationshipType === RelationshipTypes.FRIEND) {
 				relationshipItems.push({
 					icon: (

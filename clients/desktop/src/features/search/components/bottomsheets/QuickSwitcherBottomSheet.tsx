@@ -29,6 +29,7 @@ import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scrolle
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {SegmentedTabs} from '@app/features/ui/segmented_tabs/SegmentedTabs';
 import * as Sheet from '@app/features/ui/sheet/Sheet';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {QuickSwitcherResultTypes} from '@fluxer/constants/src/QuickSwitcherConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -479,7 +480,8 @@ export const QuickSwitcherBottomSheet: React.FC<QuickSwitcherBottomSheetProps> =
 					style={containerStyle}
 					data-flx="search.quick-switcher-bottom-sheet.container"
 				>
-					{!directMessagesDisabled && (
+					{/* KitsuLAN: вкладки «Друзья» нет (Capabilities.friends) — остаётся только поиск. */}
+					{!directMessagesDisabled && KitsulanCapabilities.friends && (
 						<div className={styles.tabsContainer} data-flx="search.quick-switcher-bottom-sheet.tabs-container">
 							<SegmentedTabs
 								tabs={getQuickSwitcherTabs(i18n)}
