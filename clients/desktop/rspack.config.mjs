@@ -737,6 +737,8 @@ export default () => {
 					'index.ts',
 				),
 				'@fluxer': path.join(MONOREPO_ROOT, 'packages'),
+				// Контракт KitsuLAN — сгенерированный TS (packages/proto-ts, buf generate).
+				'@kitsulan/proto': path.join(MONOREPO_ROOT, '..', 'packages', 'proto-ts', 'src', 'gen'),
 				'@pkgs': PKGS_DIR,
 				'assert/strict': BROWSER_ASSERT_STRICT_MODULE,
 				'livekit-client$': path.join(PKGS_DIR, 'livekit-client/src/index.ts'),
@@ -755,6 +757,13 @@ export default () => {
 		module: {
 			...(isDesktopRenderer ? {parser: {javascript: {exportsPresence: 'error'}}} : {}),
 			rules: [
+				// Сгенерированный контракт KitsuLAN лежит вне clients/: его зависимости (@bufbuild/protobuf)
+				// берутся из node_modules клиента, иначе в сборку попала бы вторая копия из
+				// packages/proto-ts/node_modules. Только для него: у других пакетов свои версии.
+				{
+					include: path.join(MONOREPO_ROOT, '..', 'packages', 'proto-ts'),
+					resolve: {modules: [path.join(ROOT_DIR, 'node_modules'), 'node_modules']},
+				},
 				{
 					test: /[\\/]@arborium[\\/]arborium[\\/]dist[\\/]arborium\.js$/,
 					use: [{loader: path.join(ROOT_DIR, 'scripts/build/rspack/local-arborium-loader.cjs')}],
@@ -1265,6 +1274,16 @@ export default () => {
 			webSocketServer: false,
 			historyApiFallback: true,
 			allowedHosts: 'all',
+			// KitsuLAN: команды и шлюз — к ядру, как будет, когда ядро само раздаёт веб-клиент
+			// (Ш9): клиент считает своим инстансом адрес, с которого его открыли.
+			proxy: [
+				{
+					context: ['/rpc', '/gateway', '/health'],
+					target: process.env.KITSULAN_CORE_URL || 'http://localhost:4000',
+					ws: true,
+					changeOrigin: true,
+				},
+			],
 			headers: isDevelopment ? devServerHeaders : devCorsHeaders,
 			static: {
 				directory: DIST_DIR,

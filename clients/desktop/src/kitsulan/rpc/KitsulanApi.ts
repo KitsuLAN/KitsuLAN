@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import {type Client, ConnectError, createClient, type Interceptor} from '@connectrpc/connect';
+import {createConnectTransport} from '@connectrpc/connect-web';
+import {type Error as KitsulanError, ErrorSchema} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
+import {DirectService} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
+import {GuildService} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import {IdentityService} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {InstanceService} from '@kitsulan/proto/kitsulan/instance/v1/instance_pb';
+import {MessageService} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+import {RelationshipService} from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
+import {SettingsService} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+
+/** Команды одного инстанса: по клиенту на сервис контракта. */
+export interface KitsulanApi {
+	readonly baseUrl: string;
+	readonly instance: Client<typeof InstanceService>;
+	readonly identity: Client<typeof IdentityService>;
+	readonly guild: Client<typeof GuildService>;
+	readonly message: Client<typeof MessageService>;
+	readonly settings: Client<typeof SettingsService>;
+	readonly relationship: Client<typeof RelationshipService>;
+	readonly direct: Client<typeof DirectService>;
+}
+
+/** Адрес ядра → адрес команд: `https://chat.example` → `https://chat.example/rpc`. */
+export function rpcBaseUrl(instanceUrl: string): string {
+	return `${instanceUrl.replace(/\/+$/, '')}/rpc`;
+}
+
+/**
+ * Клиенты Connect одного инстанса (docs/contracts/transport.md § 1): бинарный Protobuf,
+ * токен сессии — в `Authorization`, когда он есть.
+ */
+export function createKitsulanApi(instanceUrl: string, getToken: () => string | null = () => null): KitsulanApi {
+	const auth: Interceptor = (next) => async (request) => {
+		const token = getToken();
+		if (token) request.header.set('Authorization', `Bearer ${token}`);
+		return next(request);
+	};
+	const transport = createConnectTransport({
+		baseUrl: rpcBaseUrl(instanceUrl),
+		useBinaryFormat: true,
+		interceptors: [auth],
+	});
+	return {
+		baseUrl: instanceUrl,
+		instance: createClient(InstanceService, transport),
+		identity: createClient(IdentityService, transport),
+		guild: createClient(GuildService, transport),
+		message: createClient(MessageService, transport),
+		settings: createClient(SettingsService, transport),
+		relationship: createClient(RelationshipService, transport),
+		direct: createClient(DirectService, transport),
+	};
+}
+
+/** Ошибка ядра (`common.v1.Error`) из ошибки Connect; не наша — null. */
+export function kitsulanError(error: unknown): KitsulanError | null {
+	if (!(error instanceof ConnectError)) return null;
+	return error.findDetails(ErrorSchema)[0] ?? null;
+}
