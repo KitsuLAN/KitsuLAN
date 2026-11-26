@@ -15,6 +15,7 @@ import {
 } from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
 import type {User} from '@app/features/user/models/User';
 import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredentials';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -73,17 +74,20 @@ export const AccountSecuritySections: React.FC<AccountSecuritySectionsProps> = o
 						data-flx="user.account-security-sections.security-tab-content"
 					/>
 				</SettingsSection>
-				<SettingsSection
-					id="danger_zone"
-					title={i18n._(DANGER_ZONE_DESCRIPTOR)}
-					data-flx="user.account-security-sections.danger-zone"
-				>
-					<DangerZoneTabContent
-						user={user}
-						isClaimed={isClaimed}
-						data-flx="user.account-security-sections.danger-zone-tab-content"
-					/>
-				</SettingsSection>
+				{/* KitsuLAN: удалить или отключить учётную запись — решение отложено (Р77). */}
+				{KitsulanCapabilities.accountDeletion && (
+					<SettingsSection
+						id="danger_zone"
+						title={i18n._(DANGER_ZONE_DESCRIPTOR)}
+						data-flx="user.account-security-sections.danger-zone"
+					>
+						<DangerZoneTabContent
+							user={user}
+							isClaimed={isClaimed}
+							data-flx="user.account-security-sections.danger-zone-tab-content"
+						/>
+					</SettingsSection>
+				)}
 				{isClaimed && (
 					<SettingsSection
 						id="blocked_users"

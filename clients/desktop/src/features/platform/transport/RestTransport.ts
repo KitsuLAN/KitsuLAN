@@ -285,11 +285,7 @@ export class RestClient {
 		} catch (error) {
 			return Promise.reject(error);
 		}
-		// KitsuLAN: запросы к API инстанса идут к командам ядра через мост (Р56), а не по HTTP
-		// Fluxer; прочие адреса (статика, CDN) — обычным запросом.
-		const sent = isInstanceApiPath(path)
-			? bridgeRequest<T>(method, path, options, routing?.baseUrl ?? null, this.state.authProvider())
-			: runWithSudoEscalation<T>(this.state, routing, ticket, method, path, options, 'fresh');
+		const sent = runWithSudoEscalation<T>(this.state, routing, ticket, method, path, options, 'fresh');
 		return sent
 			.catch((error: unknown) => {
 				throw toAccountScopedFailure(ticket, error);
@@ -337,6 +333,13 @@ async function runWithSudoEscalation<T>(
 	const effective = overrideOptions ?? options;
 	const sudoApplied = phase !== 'fresh';
 	try {
+		// KitsuLAN: запросы к API инстанса идут к командам ядра через мост (Р56), прочие адреса (статика,
+		// CDN) — обычным запросом; подтверждение паролем (sudo) у них общее: мосту нужен текущий пароль.
+		if (isInstanceApiPath(path)) {
+			const response = await bridgeRequest<T>(method, path, effective, routing?.baseUrl ?? null, state.authProvider());
+			if (sudoApplied) state.sudo?.onSettled();
+			return response;
+		}
 		return await runRetryLoop<T>(state, routing, ticket, method, path, effective, sudoApplied, 0);
 	} catch (err) {
 		const sudo = state.sudo;

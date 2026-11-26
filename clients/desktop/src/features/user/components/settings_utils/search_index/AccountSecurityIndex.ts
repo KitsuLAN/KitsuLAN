@@ -39,6 +39,7 @@ import {
 	TWO_FA_DESCRIPTOR,
 	TWO_FACTOR_DESCRIPTOR,
 } from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 
 const CHANGE_YOUR_EMAIL_ADDRESS_DESCRIPTOR = msg({
@@ -204,7 +205,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 			SECURITY_DESCRIPTOR,
 		],
 		description: ENABLE_TWO_FACTOR_AUTHENTICATION_DESCRIPTOR,
-		isVisible: shouldShowClaimedAccountSettings,
+		// KitsuLAN: второго фактора пока нет (passkey — Р29).
+		isVisible: () => KitsulanCapabilities.mfa && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-backup-codes',
@@ -213,7 +215,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 		label: BACKUP_CODES_DESCRIPTOR,
 		keywords: [BACKUP_CODES_DESCRIPTOR, RECOVERY_DESCRIPTOR, CODES_DESCRIPTOR, TWO_FACTOR_BACKUP_DESCRIPTOR],
 		description: VIEW_OR_REGENERATE_BACKUP_CODES_DESCRIPTOR,
-		isVisible: shouldShowClaimedAccountSettings,
+		// KitsuLAN: второго фактора пока нет (passkey — Р29).
+		isVisible: () => KitsulanCapabilities.mfa && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-passkeys',
@@ -234,7 +237,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 			ADD_PASSKEY_DESCRIPTOR,
 		],
 		description: USE_PASSKEYS_TO_SIGN_IN_WITHOUT_A_PASSWORD_DESCRIPTOR,
-		isVisible: shouldShowClaimedAccountSettings,
+		// KitsuLAN: второго фактора пока нет (passkey — Р29).
+		isVisible: () => KitsulanCapabilities.mfa && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-passkey-two-factor',
@@ -253,7 +257,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 			SECURITY_DESCRIPTOR,
 		],
 		description: ASK_FOR_A_PASSKEY_AFTER_YOUR_PASSWORD_DESCRIPTOR,
-		isVisible: shouldShowClaimedAccountSettings,
+		// KitsuLAN: второго фактора пока нет (passkey — Р29).
+		isVisible: () => KitsulanCapabilities.mfa && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-disable',
@@ -262,7 +267,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 		label: DISABLE_ACCOUNT_DESCRIPTOR,
 		keywords: [DISABLE_DESCRIPTOR, DEACTIVATE_DESCRIPTOR, SUSPEND_DESCRIPTOR],
 		description: TEMPORARILY_DISABLE_YOUR_ACCOUNT_DESCRIPTOR,
-		isVisible: shouldShowClaimedAccountSettings,
+		// KitsuLAN: удалить или отключить учётную запись — решение отложено (Р77).
+		isVisible: () => KitsulanCapabilities.accountDeletion && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-delete',
@@ -271,5 +277,7 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 		label: DELETE_ACCOUNT_DESCRIPTOR,
 		keywords: [DELETE_DESCRIPTOR, REMOVE_DESCRIPTOR, CLOSE_ACCOUNT_DESCRIPTOR, DEACTIVATE_DESCRIPTOR],
 		description: DELETE_YOUR_ACCOUNT_DESCRIPTOR,
+		// KitsuLAN: решение отложено (Р77).
+		isVisible: () => KitsulanCapabilities.accountDeletion,
 	},
 ];

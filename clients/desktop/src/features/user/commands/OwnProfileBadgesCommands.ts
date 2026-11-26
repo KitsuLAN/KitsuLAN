@@ -7,6 +7,7 @@ import type {User} from '@app/features/user/models/User';
 import OwnProfileBadges from '@app/features/user/state/OwnProfileBadges';
 import Users from '@app/features/user/state/Users';
 import {warmProfileBadgeImages} from '@app/features/user/utils/ProfileUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {isProfileBadgeKey} from '@fluxer/constants/src/BadgeConstants';
 import type {ProfileBadgePreviewRequest} from '@fluxer/schema/src/domains/user/ProfileBadgeSchemas';
 
@@ -36,6 +37,8 @@ export function savedProfileBadgeSettingsKey(user: User): string {
 }
 
 async function load(): Promise<void> {
+	// KitsuLAN: значков у профиля ядра нет (Capabilities.profileDetails) — ни после READY, ни по событиям.
+	if (!KitsulanCapabilities.profileDetails) return;
 	const user = Users.currentUser;
 	if (!user) return;
 	const userId = user.id;

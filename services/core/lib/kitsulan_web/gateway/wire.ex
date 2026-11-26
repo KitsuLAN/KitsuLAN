@@ -213,6 +213,8 @@ defmodule KitsulanWeb.Gateway.Wire do
      }}
   end
 
+  def user_updated(user), do: {:user_updated, %GW.UserUpdated{user: Proto.user(user)}}
+
   def block_updated(block),
     do: {:block_updated, %GW.BlockUpdated{user_id: block.blocked_id, blocked: block.blocked}}
 

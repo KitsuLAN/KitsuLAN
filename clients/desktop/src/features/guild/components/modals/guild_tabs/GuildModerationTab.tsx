@@ -17,6 +17,7 @@ import {RadioGroup} from '@app/features/ui/radio_group/RadioGroup';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {CompactComboboxRow} from '@app/features/user/components/modals/tabs/components/CompactComboboxRow';
 import Users from '@app/features/user/state/Users';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useRemoteFormReset} from '@app/lib/forms/RemoteFormReset';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {
@@ -514,7 +515,8 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 							data-flx="guild.guild-tabs.guild-moderation-tab.controller--member-dms"
 						/>
 					</div>
-					{isGuildOwner && (
+					{/* KitsuLAN: второго фактора пока нет — и требовать его не от чего. */}
+					{KitsulanCapabilities.mfa && isGuildOwner && (
 						<div className={styles.section} data-flx="guild.guild-tabs.guild-moderation-tab.section--4">
 							<h3 className={styles.sectionTitle} data-flx="guild.guild-tabs.guild-moderation-tab.section-title--4">
 								<Trans>2FA requirement</Trans>

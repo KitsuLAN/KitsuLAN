@@ -14,6 +14,7 @@ import {
 } from '@app/features/user/components/popouts/UserProfileShared';
 import {VoiceActivitySection} from '@app/features/user/components/profile/VoiceActivitySection';
 import {resolveProfileGuildMembership} from '@app/features/user/utils/ProfileGuildMembership';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -60,13 +61,16 @@ export const ProfileContent: React.FC<ProfileContentProps> = observer(
 						variant="cards"
 						data-flx="user.user-profile-modal.profile-content.user-profile-connections"
 					/>
-					<UserNoteEditor
-						userId={user.id}
-						initialNote={userNote}
-						autoFocus={autoFocusNote}
-						noteRef={noteRef}
-						data-flx="user.user-profile-modal.profile-content.user-note-editor"
-					/>
+					{/* KitsuLAN: заметок о пользователях пока нет. */}
+					{KitsulanCapabilities.userNotes && (
+						<UserNoteEditor
+							userId={user.id}
+							initialNote={userNote}
+							autoFocus={autoFocusNote}
+							noteRef={noteRef}
+							data-flx="user.user-profile-modal.profile-content.user-note-editor"
+						/>
+					)}
 				</div>
 			</div>
 		);

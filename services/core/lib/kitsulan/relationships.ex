@@ -61,6 +61,12 @@ defmodule Kitsulan.Relationships do
     do:
       Repo.all(from b in Block, where: b.user_id == ^user_id and b.blocked, select: b.blocked_id)
 
+  @doc "Кто заблокировал пользователя: его карточка у них в списке блокировок."
+  @spec blocker_ids(non_neg_integer()) :: [non_neg_integer()]
+  def blocker_ids(user_id),
+    do:
+      Repo.all(from b in Block, where: b.blocked_id == ^user_id and b.blocked, select: b.user_id)
+
   @doc "Кто из `user_ids` заблокировал `author` — им его упоминания не в счёт (Р49)."
   @spec blockers_of(non_neg_integer(), [non_neg_integer()]) :: [non_neg_integer()]
   def blockers_of(_author, []), do: []

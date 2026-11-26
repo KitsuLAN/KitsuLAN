@@ -296,6 +296,48 @@ defmodule Kitsulan.Identity.V1.RegenerateRecoveryCodesResponse do
   field :recovery_codes, 1, repeated: true, type: :string, json_name: "recoveryCodes"
 end
 
+defmodule Kitsulan.Identity.V1.UpdateProfileRequest do
+  @moduledoc """
+  Незаданное поле не меняется. Правила — как у `RegisterRequest`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.UpdateProfileRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :username, 1, proto3_optional: true, type: :string
+  field :display_name, 2, proto3_optional: true, type: :string, json_name: "displayName"
+end
+
+defmodule Kitsulan.Identity.V1.UpdateProfileResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.UpdateProfileResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Identity.V1.ChangePasswordRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ChangePasswordRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :current_password, 1, type: :string, json_name: "currentPassword"
+  field :new_password, 2, type: :string, json_name: "newPassword"
+end
+
+defmodule Kitsulan.Identity.V1.ChangePasswordResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ChangePasswordResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :revoked_devices, 1, type: :uint32, json_name: "revokedDevices"
+end
+
 defmodule Kitsulan.Identity.V1.ListDevicesRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.ListDevicesRequest",

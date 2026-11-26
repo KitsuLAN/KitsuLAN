@@ -70,6 +70,7 @@ import {
 	DOC_I_M_FROM_THE_FUTURE_I_CAME_DESCRIPTOR,
 	PROFILE_CUSTOMIZATION_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {setMeaningfulFormValue} from '@app/lib/forms/MeaningfulFormValue';
 import {type RemoteFormResetReason, useRemoteFormReset} from '@app/lib/forms/RemoteFormReset';
 import {AccountTiers, AccountVerificationNeeds, TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
@@ -535,16 +536,17 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 				);
 				ToastCommands.createToast({type: 'success', children: i18n._(COMMUNITY_PROFILE_UPDATED_DESCRIPTOR)});
 			} else {
-				const updateData: Record<string, unknown> = {
-					bio: data.bio,
-					global_name: data.global_name,
-					pronouns: data.pronouns,
-					accent_color: data.accent_color,
-				};
+				// KitsuLAN: без подробного профиля (Capabilities.profileDetails) у ядра есть только имя.
+				const updateData: Record<string, unknown> = KitsulanCapabilities.profileDetails
+					? {bio: data.bio, global_name: data.global_name, pronouns: data.pronouns, accent_color: data.accent_color}
+					: {global_name: data.global_name};
 				assignProfileAssetUploadPatch(updateData, 'avatar', avatarAsset);
 				assignProfileAssetUploadPatch(updateData, 'banner', bannerAsset);
-				updateData.timezone = data.timezone;
-				updateData.timezone_privacy_flags = data.timezone_privacy_flags;
+				// KitsuLAN: часового пояса в профиле ядра нет.
+				if (KitsulanCapabilities.profileDetails) {
+					updateData.timezone = data.timezone;
+					updateData.timezone_privacy_flags = data.timezone_privacy_flags;
+				}
 				if (
 					data.hidden_profile_badges !== undefined &&
 					user?.hiddenProfileBadges !== undefined &&
@@ -725,7 +727,10 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 	);
 	const badgePreviewRequest = useMemo(
 		() =>
-			hasUser ? {hidden_profile_badges: hiddenProfileBadges.filter(isProfileBadgeKey).sort(), ...badgeVariants} : null,
+			// KitsuLAN: значков у профиля ядра нет (Capabilities.profileDetails) — нечего и предпросматривать.
+			hasUser && KitsulanCapabilities.profileDetails
+				? {hidden_profile_badges: hiddenProfileBadges.filter(isProfileBadgeKey).sort(), ...badgeVariants}
+				: null,
 		[hasUser, hiddenProfileBadges, badgeVariants],
 	);
 	const badgePreview = useProfileBadgePreview(badgePreviewRequest);
@@ -785,12 +790,15 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 					aria-label={i18n._(PROFILE_CUSTOMIZATION_FORM_DESCRIPTOR)}
 					data-flx="user.my-profile-tab.my-profile-tab-component.form.submit"
 				>
-					<ProfileTypeSelector
-						selectedGuildId={selectedGuildId}
-						onChange={setSelectedGuildId}
-						disabled={hasUnsavedChanges}
-						data-flx="user.my-profile-tab.my-profile-tab-component.profile-type-selector.set-selected-guild-id"
-					/>
+					{/* KitsuLAN: профиля в сообществе нет (Capabilities.profileDetails), ник — в части 3. */}
+					{KitsulanCapabilities.profileDetails && (
+						<ProfileTypeSelector
+							selectedGuildId={selectedGuildId}
+							onChange={setSelectedGuildId}
+							disabled={hasUnsavedChanges}
+							data-flx="user.my-profile-tab.my-profile-tab-component.profile-type-selector.set-selected-guild-id"
+						/>
+					)}
 					<SettingsSection
 						id="profile-customization"
 						title={
@@ -870,6 +878,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											/>
 										</div>
 									)}
+									{/* KitsuLAN: местоимений, часового пояса, цвета и «о себе» нет (Capabilities.profileDetails). */}
+									{KitsulanCapabilities.profileDetails && (
 									<div data-flx="user.my-profile-tab.my-profile-tab-component.div--3">
 										<Input
 											data-flx="user.my-profile-tab.my-profile-tab-component.input--3"
@@ -881,7 +891,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											disabled={isPronounsDisabled}
 										/>
 									</div>
-									{!isPerGuildProfile && (
+									)}
+									{KitsulanCapabilities.profileDetails && !isPerGuildProfile && (
 										<TimezoneProfileSettings
 											timezone={watchedTimezone}
 											timezonePrivacyFlags={watchedTimezonePrivacyFlags}
@@ -895,6 +906,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											data-flx="user.my-profile-tab.my-profile-tab-component.timezone-profile-settings"
 										/>
 									)}
+									{/* KitsuLAN: аватар и баннер — с блобами в Ш6 (Capabilities.profileImages). */}
+									{KitsulanCapabilities.profileImages && (
 									<div data-flx="user.my-profile-tab.my-profile-tab-component.div--4">
 										<AvatarUploader
 											hasAvatar={hasAvatar}
@@ -909,6 +922,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											data-flx="user.my-profile-tab.my-profile-tab-component.avatar-uploader"
 										/>
 									</div>
+									)}
+									{KitsulanCapabilities.profileImages && (
 									<div data-flx="user.my-profile-tab.my-profile-tab-component.div--5">
 										<BannerUploader
 											hasBanner={hasBanner}
@@ -924,6 +939,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											data-flx="user.my-profile-tab.my-profile-tab-component.banner-uploader"
 										/>
 									</div>
+									)}
+									{KitsulanCapabilities.profileDetails && (
 									<div
 										className={isPerGuildProfile && !hasPerGuildProfiles ? styles.opacityHalf : ''}
 										data-flx="user.my-profile-tab.my-profile-tab-component.opacity-half"
@@ -936,6 +953,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											data-flx="user.my-profile-tab.my-profile-tab-component.accent-color-picker.set-value"
 										/>
 									</div>
+									)}
+									{KitsulanCapabilities.profileDetails && (
 									<div
 										className={isPerGuildProfile && !hasPerGuildProfiles ? styles.opacityHalf : ''}
 										data-flx="user.my-profile-tab.my-profile-tab-component.opacity-half--2"
@@ -966,6 +985,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											data-flx="user.my-profile-tab.my-profile-tab-component.bio-editor.bio-change"
 										/>
 									</div>
+									)}
 								</div>
 								<div
 									className={styles.previewColumn}
@@ -998,7 +1018,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 							</div>
 						)}
 					</SettingsSection>
-					{!isPerGuildProfile && (
+					{/* KitsuLAN: значков у профиля ядра нет (Capabilities.profileDetails). */}
+					{KitsulanCapabilities.profileDetails && !isPerGuildProfile && (
 						<ProfileBadgeSettings
 							preview={badgePreview}
 							hiddenProfileBadges={hiddenProfileBadges}

@@ -55,7 +55,10 @@ defmodule KitsulanWeb.Gateway.Session do
     counts_stale: %{},
     # Видимые личные каналы: channel_id => %{peer_id, can_send} — для
     # DirectChannelUpdated, когда меняются общие гильдии или блокировки.
-    direct: %{}
+    direct: %{},
+    # Чей профиль клиенту уже сказан: user_id => updated_at. Одно изменение
+    # приходит от каждой общей гильдии, клиенту — одно, и не старее сказанного.
+    users_sent: %{}
   ]
 
   # --- Входы для соединения ---
@@ -304,6 +307,19 @@ defmodule KitsulanWeb.Gateway.Session do
     do: emit(state, Wire.notification_settings_updated(setting))
 
   # Блокировка с этого или другого устройства — только тому, кто блокирует.
+  # Профиль изменился (Kitsulan.Profiles) — от процессов гильдий и PubSub `user:<id>`.
+  def handle_info({:user_updated, user}, state) do
+    sent = Map.get(state.users_sent, user.id)
+
+    if sent != nil and DateTime.compare(user.updated_at, sent) != :gt do
+      {:noreply, state}
+    else
+      state = %{state | users_sent: Map.put(state.users_sent, user.id, user.updated_at)}
+      state = if user.id == state.user.id, do: %{state | user: user}, else: state
+      emit(state, Wire.user_updated(user))
+    end
+  end
+
   def handle_info({:block_changed, block}, state) do
     {state, updates} = refresh_direct(state, [block.blocked_id])
     emit_all(state, [Wire.block_updated(block) | updates])

@@ -31,6 +31,7 @@ import {
 	THIS_CONNECTION_HAS_BEEN_VERIFIED_DESCRIPTOR,
 	THIS_CONNECTION_HAS_NOT_BEEN_VERIFIED_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {getDateFormatter} from '@fluxer/date_utils/src/DateFormatterCache';
 import type {ConnectionResponse} from '@fluxer/schema/src/domains/connection/ConnectionSchemas';
 import type {UserProfile} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
@@ -512,7 +513,8 @@ export const UserProfileConnections: React.FC<{
 		e.stopPropagation();
 		openExternalUrlWithWarning(url);
 	}, []);
-	if (StreamerMode.shouldHidePersonalInformation) {
+	// KitsuLAN: привязок внешних учётных записей пока нет (Ш8).
+	if (!KitsulanCapabilities.connections || StreamerMode.shouldHidePersonalInformation) {
 		return null;
 	}
 	const connections = profile.connectedAccounts;

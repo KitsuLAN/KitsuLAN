@@ -636,7 +636,8 @@ export function useVoiceParticipantMenuData(options: VoiceParticipantMenuDataOpt
 				},
 			});
 		}
-		if (!isCurrentUser) {
+		// KitsuLAN: заметок о пользователях пока нет.
+		if (KitsulanCapabilities.userNotes && !isCurrentUser) {
 			primaryActions.push({
 				icon: (
 					<AddNoteIcon size={16} data-flx="ui.action-menu.items.voice-participant-menu-data.groups.add-note-icon" />

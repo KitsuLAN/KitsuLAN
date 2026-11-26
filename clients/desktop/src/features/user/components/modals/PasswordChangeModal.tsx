@@ -16,9 +16,7 @@ import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {Form} from '@app/features/ui/components/form/Form';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {SteppedCarousel} from '@app/features/ui/stepped_carousel/SteppedCarousel';
-import * as RecoveryKitCommands from '@app/features/user/commands/RecoveryKitCommands';
 import * as UserCommands from '@app/features/user/commands/UserCommands';
-import RecoveryKitStatus from '@app/features/user/state/RecoveryKitStatus';
 import Users from '@app/features/user/state/Users';
 import {
 	INVALID_OR_EXPIRED_CODE_DESCRIPTOR,
@@ -139,13 +137,9 @@ export const PasswordChangeModal = observer(() => {
 				await UserCommands.completePasswordChange(emailProof.ticket, emailProof.verificationProof, data.new_password);
 				ModalCommands.pop();
 			} else {
-				const currentUserId = Users.currentUserId;
-				const hadRecoveryKit = currentUserId ? RecoveryKitStatus.get(currentUserId)?.hasRecoveryKit : undefined;
 				await UserCommands.updatePasswordWithSudo(data.new_password);
 				ModalCommands.popByType(PasswordChangeModal);
-				if (hadRecoveryKit !== false) {
-					void RecoveryKitCommands.replaceRecoveryKitAfterPasswordChange(data.new_password);
-				}
+				// KitsuLAN: набора восстановления Fluxer нет, а коды ядра от пароля не зависят (Р12).
 			}
 			ToastCommands.createToast({
 				type: 'success',

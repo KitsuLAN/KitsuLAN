@@ -73,6 +73,9 @@ defmodule Kitsulan.Guilds.Server do
   def presence(guild_id, user_id, status),
     do: cast_running(guild_id, {:presence, user_id, status})
 
+  @doc "Профиль участника изменился (`Kitsulan.Profiles`): всем подписанным сессиям."
+  def user_updated(guild_id, user), do: cast_running(guild_id, {:user_updated, user})
+
   @doc "«Печатает…» в канале — от сессии участника."
   def typing(guild_id, user_id, channel_id),
     do: cast_running(guild_id, {:typing, user_id, channel_id})
@@ -170,6 +173,14 @@ defmodule Kitsulan.Guilds.Server do
     else
       {:noreply, state, @idle_ms}
     end
+  end
+
+  def handle_cast({:user_updated, user}, %State{} = state) do
+    if Map.has_key?(state.members, user.id) do
+      for {pid, _viewer} <- state.sessions, do: send(pid, {:user_updated, user})
+    end
+
+    {:noreply, state, @idle_ms}
   end
 
   def handle_cast({:typing, user_id, channel_id}, %State{} = state) do

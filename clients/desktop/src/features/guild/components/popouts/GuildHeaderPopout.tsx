@@ -41,6 +41,7 @@ import {GUILD_SETTINGS_LABEL_DESCRIPTOR} from '@app/features/user/components/set
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import Users from '@app/features/user/state/Users';
 import {canOpenProfileEditor} from '@app/features/user/utils/ProfileEditAccess';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -312,7 +313,8 @@ export const GuildHeaderPopout = observer(({guild}: {guild: Guild}) => {
 				}
 				data-flx="guild.guild-header-popout.guild-header-popout-item.push--5"
 			/>
-			{!RuntimeConfig.directMessagesDisabled && (
+			{/* KitsuLAN: ограничений личных сообщений по сообществам пока нет (Р50). */}
+			{KitsulanCapabilities.dmPrivacy && !RuntimeConfig.directMessagesDisabled && (
 				<GuildHeaderPopoutItem
 					icon={ShieldIcon}
 					title={i18n._(PRIVACY_SETTINGS_DESCRIPTOR)}

@@ -62,6 +62,7 @@ import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import Users from '@app/features/user/state/Users';
 import {canPerform} from '@app/features/user/utils/AccountGates';
 import {hasActiveDirectCallWithUser} from '@app/features/voice/utils/PrivateCallMenuUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {PublicUserFlags, RelationshipTypes} from '@fluxer/constants/src/UserConstants';
@@ -303,7 +304,8 @@ export function buildMobileMenuGroups({
 			});
 		}
 		if (!restrictRecipientActions) {
-			if (!StreamerMode.shouldHidePersonalInformation) {
+			// KitsuLAN: заметок о пользователях пока нет.
+			if (KitsulanCapabilities.userNotes && !StreamerMode.shouldHidePersonalInformation) {
 				profileItems.push({
 					icon: (
 						<AddNoteIcon
