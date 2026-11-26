@@ -654,6 +654,11 @@ impl Gateway {
             Some(Kind::MessagesDeleted(deleted)) => {
                 Some((deleted.guild_id, deleted.channel_id, deleted.pts))
             }
+            // Реакции и закрепы — тоже изменения канала (Ш4в, Р75).
+            Some(Kind::ReactionUpdated(reaction)) => {
+                Some((reaction.guild_id, reaction.channel_id, reaction.pts))
+            }
+            Some(Kind::PinUpdated(pin)) => Some((pin.guild_id, pin.channel_id, pin.pts)),
             _ => None,
         };
         if let Some((guild_id, channel_id, pts)) = pts {

@@ -2,26 +2,36 @@ defmodule Kitsulan.Messages.Store do
   @moduledoc """
   Хранение сообщений канала — общее для гильдий и личных каналов: строка
   сообщения, `pts` и журнал изменений (Р19), версии правок (Р42, Р48),
-  проверка текста, `nonce`, ответы и люди пачки (Р20).
+  проверка текста, `nonce`, ответы и люди пачки (Р20), реакции и закрепы
+  с их пределами (Р75).
 
   Права и рассылка — у писателя канала: процесса гильдии
   (`Kitsulan.Messages.Commands`) или процесса личного канала
   (`Kitsulan.Direct.Commands`). `insert!/1`, `update!/4` и `delete!/2`
-  вызываются внутри его транзакции.
+  вызываются внутри его транзакции; реакции и закрепы открывают свою.
+  Писатель у канала один, поэтому пределы проверяются без гонок.
+
+  Реакция и закреп — изменение сообщения: `pts` +1 и `:upsert` в журнале,
+  так что догонка приносит сообщение целиком с новой сводкой.
   """
 
   import Ecto.Query
 
   alias Kitsulan.{Error, Repo}
   alias Kitsulan.Identity.User
-  alias Kitsulan.Messages.{Change, ChannelState, Message, Revision}
+  alias Kitsulan.Messages.{Change, ChannelState, Emoji, Message, Reaction, Revision}
 
   @max_content 4_000
   @max_delete 100
   # Р48: дальше старые версии вытесняются.
   @max_revisions 100
+  # Р75: разных эмодзи на сообщение и закреплённых на канал.
+  @max_reactions 20
+  @max_pins 50
 
   def max_delete, do: @max_delete
+  def max_reactions, do: @max_reactions
+  def max_pins, do: @max_pins
 
   # --- Проверки ---
 
@@ -110,6 +120,131 @@ defmodule Kitsulan.Messages.Store do
     pts
   end
 
+  # --- Реакции и закрепы (Р75) ---
+
+  @typedoc "Изменение для события: `:unchanged` — повтор, событий и `pts` нет."
+  @type change :: :unchanged | {:changed, map()}
+
+  @doc """
+  Поставить реакцию `user_id`. Уже стоит — `:unchanged`; новый эмодзи сверх
+  #{@max_reactions} разных — `LIMIT_EXCEEDED`. Права проверил писатель.
+  """
+  @spec add_reaction(non_neg_integer(), non_neg_integer(), non_neg_integer(), String.t()) ::
+          {:ok, change()} | {:error, Error.t()}
+  def add_reaction(channel_id, message_id, user_id, emoji) do
+    with {:ok, emoji} <- Emoji.check(emoji),
+         {:ok, message} <- fetch(channel_id, message_id) do
+      cond do
+        reacted?(message.id, user_id, emoji) ->
+          {:ok, :unchanged}
+
+        emoji not in message.reaction_emojis and
+            length(message.reaction_emojis) >= @max_reactions ->
+          {:error, Error.new(:limit_exceeded, "у сообщения уже #{@max_reactions} разных реакций")}
+
+        true ->
+          {:ok, change} = Repo.transaction(fn -> react!(message, user_id, emoji, 1) end)
+          {:ok, {:changed, change}}
+      end
+    end
+  end
+
+  @doc "Снять свою реакцию. Её нет — `:unchanged`."
+  @spec remove_reaction(non_neg_integer(), non_neg_integer(), non_neg_integer(), String.t()) ::
+          {:ok, change()} | {:error, Error.t()}
+  def remove_reaction(channel_id, message_id, user_id, emoji) do
+    with {:ok, emoji} <- Emoji.check(emoji),
+         {:ok, message} <- fetch(channel_id, message_id) do
+      if reacted?(message.id, user_id, emoji) do
+        {:ok, change} = Repo.transaction(fn -> react!(message, user_id, emoji, -1) end)
+        {:ok, {:changed, change}}
+      else
+        {:ok, :unchanged}
+      end
+    end
+  end
+
+  @doc "Закрепить. Уже закреплено — `:unchanged`; сверх #{@max_pins} в канале — `LIMIT_EXCEEDED`."
+  @spec pin(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, change()} | {:error, Error.t()}
+  def pin(channel_id, message_id, user_id) do
+    with {:ok, message} <- fetch(channel_id, message_id) do
+      cond do
+        message.pinned_at != nil ->
+          {:ok, :unchanged}
+
+        pinned_count(channel_id) >= @max_pins ->
+          {:error, Error.new(:limit_exceeded, "в канале уже #{@max_pins} закреплённых")}
+
+        true ->
+          {:ok, change} =
+            Repo.transaction(fn -> set_pin!(message, user_id, DateTime.utc_now()) end)
+
+          {:ok, {:changed, change}}
+      end
+    end
+  end
+
+  @doc "Открепить. Не закреплено — `:unchanged`."
+  @spec unpin(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, change()} | {:error, Error.t()}
+  def unpin(channel_id, message_id, user_id) do
+    with {:ok, message} <- fetch(channel_id, message_id) do
+      if message.pinned_at do
+        {:ok, change} = Repo.transaction(fn -> set_pin!(message, user_id, nil) end)
+        {:ok, {:changed, change}}
+      else
+        {:ok, :unchanged}
+      end
+    end
+  end
+
+  @doc "Закреплённые канала: сначала закреплённые последними."
+  def pinned(channel_id) do
+    Repo.all(
+      from m in Message,
+        where: m.channel_id == ^channel_id and not is_nil(m.pinned_at),
+        order_by: [desc: m.pinned_at, desc: m.id]
+    )
+  end
+
+  @doc "Сообщения глазами читателя: его реакции — для `Reaction.me`."
+  @spec with_reactions([Message.t()], non_neg_integer()) :: [Message.t()]
+  def with_reactions(messages, viewer) do
+    case for(m <- messages, m.reaction_emojis != [], do: m.id) do
+      [] ->
+        messages
+
+      ids ->
+        mine =
+          Repo.all(
+            from r in Reaction,
+              where: r.message_id in ^ids and r.user_id == ^viewer,
+              select: {r.message_id, r.emoji}
+          )
+          |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+        Enum.map(messages, &%{&1 | reacted: %{viewer => Map.get(mine, &1.id, [])}})
+    end
+  end
+
+  @doc """
+  Сообщение для рассылки: реакции всех, кто их поставил. Рассылка оставляет
+  каждой сессии только её (`Message.for_viewer/2`).
+  """
+  @spec with_reactors(Message.t()) :: Message.t()
+  def with_reactors(%Message{reaction_emojis: []} = message), do: message
+
+  def with_reactors(%Message{} = message) do
+    reacted =
+      Repo.all(
+        from r in Reaction, where: r.message_id == ^message.id, select: {r.user_id, r.emoji}
+      )
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+
+    %{message | reacted: reacted}
+  end
+
   # --- Люди пачки (Р20) ---
 
   @doc "Сообщения, на которые отвечают сообщения пачки: id → сообщение."
@@ -157,6 +292,85 @@ defmodule Kitsulan.Messages.Store do
         from r in Revision, where: r.message_id == ^message.id and r.created_at < ^boundary
       )
     end
+  end
+
+  defp reacted?(message_id, user_id, emoji) do
+    Repo.exists?(
+      from r in Reaction,
+        where: r.message_id == ^message_id and r.user_id == ^user_id and r.emoji == ^emoji
+    )
+  end
+
+  defp pinned_count(channel_id) do
+    Repo.aggregate(
+      from(m in Message, where: m.channel_id == ^channel_id and not is_nil(m.pinned_at)),
+      :count
+    )
+  end
+
+  # Реакция ставится (+1) или снимается (-1): строка реакции, сводка в
+  # сообщении, `pts`, журнал.
+  defp react!(message, user_id, emoji, delta) do
+    if delta > 0 do
+      Repo.insert!(%Reaction{message_id: message.id, user_id: user_id, emoji: emoji})
+    else
+      Repo.delete_all(
+        from r in Reaction,
+          where: r.message_id == ^message.id and r.user_id == ^user_id and r.emoji == ^emoji
+      )
+    end
+
+    {emojis, counts, count} =
+      summary(message.reaction_emojis, message.reaction_counts, emoji, delta)
+
+    message
+    |> Ecto.Changeset.change(reaction_emojis: emojis, reaction_counts: counts)
+    |> Repo.update!()
+
+    pts = touch!(message)
+
+    %{
+      channel_id: message.channel_id,
+      message_id: message.id,
+      user_id: user_id,
+      emoji: emoji,
+      added: delta > 0,
+      count: count,
+      pts: pts
+    }
+  end
+
+  # Новый эмодзи — в конец сводки; эмодзи без реакций уходит.
+  defp summary(emojis, counts, emoji, delta) do
+    case Enum.find_index(emojis, &(&1 == emoji)) do
+      nil ->
+        {emojis ++ [emoji], counts ++ [delta], delta}
+
+      index ->
+        case Enum.at(counts, index) + delta do
+          0 -> {List.delete_at(emojis, index), List.delete_at(counts, index), 0}
+          count -> {emojis, List.replace_at(counts, index, count), count}
+        end
+    end
+  end
+
+  defp set_pin!(message, user_id, pinned_at) do
+    message |> Ecto.Changeset.change(pinned_at: pinned_at) |> Repo.update!()
+
+    %{
+      channel_id: message.channel_id,
+      message_id: message.id,
+      user_id: user_id,
+      pinned_at: pinned_at,
+      pts: touch!(message)
+    }
+  end
+
+  # Сообщение изменилось: следующий `pts` и `:upsert` в журнале.
+  defp touch!(message) do
+    pts = bump_pts(message.channel_id, nil)
+    record_change(message.channel_id, pts, :upsert, [message.id])
+    pts
   end
 
   # Следующий pts канала; `{:set, id}` заодно ставит последнее сообщение.

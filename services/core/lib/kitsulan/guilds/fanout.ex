@@ -16,6 +16,7 @@ defmodule Kitsulan.Guilds.Fanout do
   """
 
   alias Kitsulan.Guilds.{Snapshot, State}
+  alias Kitsulan.Messages.Message
 
   @type delivery :: {pid(), term()}
 
@@ -93,9 +94,18 @@ defmodule Kitsulan.Guilds.Fanout do
     if Snapshot.visible?(old, user_id, channel_id), do: {:guild_event, guild_id, e}
   end
 
-  defp deliver({kind, message, _pts, _people} = e, guild_id, user_id, _old, new)
+  # Сообщение — с реакциями только самого получателя (`Reaction.me`): чужие
+  # каждой сессии не копируются.
+  defp deliver({kind, message, pts, people}, guild_id, user_id, _old, new)
        when kind in [:message_created, :message_updated] do
-    if Snapshot.visible?(new, user_id, message.channel_id), do: {:guild_event, guild_id, e}
+    if Snapshot.visible?(new, user_id, message.channel_id),
+      do: {:guild_event, guild_id, {kind, Message.for_viewer(message, user_id), pts, people}}
+  end
+
+  # Реакции и закрепы (Р75) — всем, кто видит канал, одно и то же.
+  defp deliver({kind, %{channel_id: channel_id}} = e, guild_id, user_id, _old, new)
+       when kind in [:reaction_updated, :pin_updated] do
+    if Snapshot.visible?(new, user_id, channel_id), do: {:guild_event, guild_id, e}
   end
 
   defp deliver({:messages_deleted, channel_id, _ids, _pts} = e, guild_id, user_id, _old, new) do

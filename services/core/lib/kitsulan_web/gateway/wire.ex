@@ -157,6 +157,32 @@ defmodule KitsulanWeb.Gateway.Wire do
      %GW.MessagesDeleted{guild_id: guild_id, channel_id: channel_id, message_ids: ids, pts: pts}}
   end
 
+  def guild_event({:reaction_updated, r}, guild_id, _viewer) do
+    {:reaction_updated,
+     %GW.ReactionUpdated{
+       guild_id: guild_id,
+       channel_id: r.channel_id,
+       message_id: r.message_id,
+       user_id: r.user_id,
+       emoji: r.emoji,
+       added: r.added,
+       count: r.count,
+       pts: r.pts
+     }}
+  end
+
+  def guild_event({:pin_updated, p}, guild_id, _viewer) do
+    {:pin_updated,
+     %GW.PinUpdated{
+       guild_id: guild_id,
+       channel_id: p.channel_id,
+       message_id: p.message_id,
+       user_id: p.user_id,
+       pinned_at_ms: Proto.to_ms(p.pinned_at),
+       pts: p.pts
+     }}
+  end
+
   def guild_event(_event, _guild_id, _viewer), do: nil
 
   def guild_created(snapshot), do: {:guild_created, %GW.GuildCreated{snapshot: snapshot}}

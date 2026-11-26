@@ -18,6 +18,47 @@ defmodule KitsulanWeb.Rpc.MessageService do
       V1.GetMessageRevisionsRequest,
       V1.GetMessageRevisionsResponse
 
+  rpc "AddReaction", V1.AddReactionRequest, V1.AddReactionResponse
+  rpc "RemoveReaction", V1.RemoveReactionRequest, V1.RemoveReactionResponse
+  rpc "PinMessage", V1.PinMessageRequest, V1.PinMessageResponse
+  rpc "UnpinMessage", V1.UnpinMessageRequest, V1.UnpinMessageResponse
+  rpc "GetPinnedMessages", V1.GetPinnedMessagesRequest, V1.GetPinnedMessagesResponse
+
+  def add_reaction(%V1.AddReactionRequest{} = r, ctx) do
+    with {:ok, pts} <-
+           Messages.add_reaction(r.guild_id, ctx.user.id, r.channel_id, r.message_id, r.emoji),
+         do: {:ok, %V1.AddReactionResponse{pts: pts}}
+  end
+
+  def remove_reaction(%V1.RemoveReactionRequest{} = r, ctx) do
+    with {:ok, pts} <-
+           Messages.remove_reaction(r.guild_id, ctx.user.id, r.channel_id, r.message_id, r.emoji),
+         do: {:ok, %V1.RemoveReactionResponse{pts: pts}}
+  end
+
+  def pin_message(%V1.PinMessageRequest{} = r, ctx) do
+    with {:ok, pts} <- Messages.pin_message(r.guild_id, ctx.user.id, r.channel_id, r.message_id),
+         do: {:ok, %V1.PinMessageResponse{pts: pts}}
+  end
+
+  def unpin_message(%V1.UnpinMessageRequest{} = r, ctx) do
+    with {:ok, pts} <-
+           Messages.unpin_message(r.guild_id, ctx.user.id, r.channel_id, r.message_id),
+         do: {:ok, %V1.UnpinMessageResponse{pts: pts}}
+  end
+
+  def get_pinned_messages(%V1.GetPinnedMessagesRequest{} = r, ctx) do
+    with {:ok, page} <- Messages.pinned(r.guild_id, ctx.user.id, r.channel_id) do
+      {:ok,
+       %V1.GetPinnedMessagesResponse{
+         messages: Enum.map(page.messages, &Proto.message(&1, ctx.user.id, page.replies)),
+         users: Enum.map(page.users, &Proto.user/1),
+         members: Enum.map(page.members, &Proto.member/1),
+         state: Proto.channel_state(page.state, r.guild_id)
+       }}
+    end
+  end
+
   def get_message_revisions(%V1.GetMessageRevisionsRequest{} = r, ctx) do
     with {:ok, revisions} <-
            Messages.revisions(r.guild_id, ctx.user.id, r.channel_id, r.message_id) do
