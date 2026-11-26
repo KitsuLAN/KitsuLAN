@@ -1,0 +1,112 @@
+defmodule KitsulanWeb.Rpc.MessageService do
+  @moduledoc "Вызовы `kitsulan.message.v1.MessageService`."
+
+  use KitsulanWeb.Connect.Service, name: "kitsulan.message.v1.MessageService"
+
+  alias Kitsulan.Messages
+  alias Kitsulan.Message.V1, as: V1
+  alias KitsulanWeb.Rpc.Proto
+
+  rpc "SendMessage", V1.SendMessageRequest, V1.SendMessageResponse
+  rpc "EditMessage", V1.EditMessageRequest, V1.EditMessageResponse
+  rpc "DeleteMessages", V1.DeleteMessagesRequest, V1.DeleteMessagesResponse
+  rpc "GetHistory", V1.GetHistoryRequest, V1.GetHistoryResponse
+  rpc "GetChannelChanges", V1.GetChannelChangesRequest, V1.GetChannelChangesResponse
+  rpc "AckRead", V1.AckReadRequest, V1.AckReadResponse
+
+  def send_message(%V1.SendMessageRequest{} = r, ctx) do
+    attrs = %{content: r.content, nonce: r.nonce, reply_to_id: r.reply_to_id}
+
+    with {:ok, %{message: message, pts: pts}} <-
+           Messages.send_message(r.guild_id, ctx.user.id, r.channel_id, attrs) do
+      {:ok, %V1.SendMessageResponse{message: Proto.message(message, ctx.user.id, %{}), pts: pts}}
+    end
+  end
+
+  def edit_message(%V1.EditMessageRequest{} = r, ctx) do
+    with {:ok, result} <-
+           Messages.edit_message(
+             r.guild_id,
+             ctx.user.id,
+             r.channel_id,
+             r.message_id,
+             r.content,
+             r.issued_at_ms
+           ) do
+      {:ok,
+       %V1.EditMessageResponse{
+         message: Proto.message(result.message, ctx.user.id, %{}),
+         pts: result.pts,
+         applied: result.applied
+       }}
+    end
+  end
+
+  def delete_messages(%V1.DeleteMessagesRequest{} = r, ctx) do
+    with {:ok, pts} <-
+           Messages.delete_messages(r.guild_id, ctx.user.id, r.channel_id, r.message_ids) do
+      {:ok, %V1.DeleteMessagesResponse{pts: pts}}
+    end
+  end
+
+  def get_history(%V1.GetHistoryRequest{} = r, ctx) do
+    with {:ok, page} <- Messages.history(r.guild_id, ctx.user.id, r.channel_id, r.anchor, r.limit) do
+      {:ok,
+       %V1.GetHistoryResponse{
+         messages: Enum.map(page.messages, &Proto.message(&1, ctx.user.id, page.replies)),
+         users: Enum.map(page.users, &Proto.user/1),
+         members: Enum.map(page.members, &Proto.member/1),
+         has_older: page.has_older,
+         has_newer: page.has_newer,
+         state: Proto.channel_state(page.state, r.guild_id)
+       }}
+    end
+  end
+
+  def get_channel_changes(%V1.GetChannelChangesRequest{} = r, ctx) do
+    viewer = ctx.user.id
+
+    with {:ok, result} <- Messages.changes(r.guild_id, viewer, r.channel_id, r.since_pts, r.limit) do
+      {:ok, %V1.GetChannelChangesResponse{result: wire_changes(result, viewer)}}
+    end
+  end
+
+  def ack_read(%V1.AckReadRequest{} = r, ctx) do
+    with {:ok, view} <- Messages.ack_read(r.guild_id, ctx.user.id, r.channel_id, r.message_id) do
+      {:ok, %V1.AckReadResponse{read_state: Proto.read_state(view)}}
+    end
+  end
+
+  defp wire_changes({:changes, batch}, viewer) do
+    changes =
+      Enum.map(batch.changes, fn
+        {pts, {:upserted, message}} ->
+          %V1.ChannelChange{
+            pts: pts,
+            kind: {:upserted, Proto.message(message, viewer, batch.replies)}
+          }
+
+        {pts, {:deleted, ids}} ->
+          %V1.ChannelChange{pts: pts, kind: {:deleted, %V1.DeletedMessages{message_ids: ids}}}
+      end)
+
+    {:changes,
+     %V1.ChannelChanges{
+       changes: changes,
+       users: Enum.map(batch.users, &Proto.user/1),
+       members: Enum.map(batch.members, &Proto.member/1),
+       pts: batch.pts,
+       has_more: batch.has_more
+     }}
+  end
+
+  defp wire_changes({:too_long, batch}, viewer) do
+    {:too_long,
+     %V1.ChannelTooLong{
+       messages: Enum.map(batch.messages, &Proto.message(&1, viewer, batch.replies)),
+       users: Enum.map(batch.users, &Proto.user/1),
+       members: Enum.map(batch.members, &Proto.member/1),
+       pts: batch.state.pts
+     }}
+  end
+end

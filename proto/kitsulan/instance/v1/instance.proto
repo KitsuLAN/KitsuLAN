@@ -111,9 +111,12 @@ message CreateInstanceInviteResponse {
 message UpdateInstanceSettingsRequest {
   optional string instance_name = 1;
   optional RegistrationMode registration = 2;
+  // Сколько дней хранить журнал изменений каналов (Р38), 1–365.
+  optional uint32 change_log_days = 3;
 }
 
 message UpdateInstanceSettingsResponse {
   kitsulan.common.v1.InstanceInfo instance = 1;
   RegistrationMode registration = 2;
+  uint32 change_log_days = 3;
 }

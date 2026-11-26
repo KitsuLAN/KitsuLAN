@@ -77,14 +77,16 @@ defmodule KitsulanWeb.Rpc.InstanceService do
   def update_instance_settings(%V1.UpdateInstanceSettingsRequest{} = request, _context) do
     attrs = %{
       name: request.instance_name,
-      registration_mode: Proto.registration_mode(request.registration)
+      registration_mode: Proto.registration_mode(request.registration),
+      change_log_days: request.change_log_days
     }
 
     with {:ok, settings} <- Instance.update_settings(attrs) do
       {:ok,
        %V1.UpdateInstanceSettingsResponse{
          instance: Proto.instance_info(Instance.info()),
-         registration: Proto.registration(settings.registration_mode)
+         registration: Proto.registration(settings.registration_mode),
+         change_log_days: settings.change_log_days
        }}
     end
   end

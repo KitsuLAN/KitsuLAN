@@ -123,6 +123,8 @@ defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsRequest do
     proto3_optional: true,
     type: Kitsulan.Instance.V1.RegistrationMode,
     enum: true
+
+  field :change_log_days, 3, proto3_optional: true, type: :uint32, json_name: "changeLogDays"
 end
 
 defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsResponse do
@@ -133,4 +135,5 @@ defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsResponse do
 
   field :instance, 1, type: Kitsulan.Common.V1.InstanceInfo
   field :registration, 2, type: Kitsulan.Instance.V1.RegistrationMode, enum: true
+  field :change_log_days, 3, type: :uint32, json_name: "changeLogDays"
 end

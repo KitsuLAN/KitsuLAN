@@ -14,6 +14,8 @@ defmodule Kitsulan.Instance.Settings do
     field :name, :string
     field :registration_mode, Ecto.Enum, values: @registration_modes
     field :setup_completed_at, :utc_datetime_usec
+    # Срок журнала изменений каналов (Р38).
+    field :change_log_days, :integer, default: 30
     timestamps()
   end
 

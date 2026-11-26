@@ -1,0 +1,201 @@
+defmodule Kitsulan.Messages do
+  @moduledoc """
+  Сообщения, история, синхронизация канала по `pts`, прочитанное
+  (контракт — message.v1, docs/contracts/transport.md § 2.3).
+
+  Изменения идут через процесс гильдии (Р37, `Kitsulan.Messages.Commands`).
+  Чтение — история, догонка — выполняется в вызывающем процессе: у процесса
+  гильдии берутся только права и участники, база читается без него.
+
+  Личные каналы (`guild_id` = 0) — Ш4б.
+  """
+
+  import Ecto.Query
+
+  alias Kitsulan.{Error, Repo}
+  alias Kitsulan.Guilds.Server
+  alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates}
+
+  @history_default 50
+  @history_max 100
+  @changes_default 100
+  @changes_max 500
+  @too_long_messages 50
+
+  # --- Изменения ---
+
+  def send_message(guild_id, actor, channel_id, attrs),
+    do: run(guild_id, &Commands.send(&1, actor, channel_id, attrs))
+
+  def edit_message(guild_id, actor, channel_id, message_id, content, issued_at_ms),
+    do: run(guild_id, &Commands.edit(&1, actor, channel_id, message_id, content, issued_at_ms))
+
+  def delete_messages(guild_id, actor, channel_id, message_ids),
+    do: run(guild_id, &Commands.delete(&1, actor, channel_id, message_ids))
+
+  # --- История ---
+
+  @doc """
+  Страница истории по id: `{:before_id, id}`, `{:after_id, id}`,
+  `{:around_id, id}` или `nil` — последние. Сообщения — по возрастанию id.
+  """
+  def history(guild_id, viewer, channel_id, anchor, limit) do
+    limit = clamp(limit, @history_default, @history_max)
+
+    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
+      base = from m in Message, where: m.channel_id == ^channel_id
+      {messages, has_older, has_newer} = page(base, anchor, limit)
+
+      {:ok,
+       Map.merge(
+         %{has_older: has_older, has_newer: has_newer},
+         batch(guild_id, channel_id, messages)
+       )}
+    end
+  end
+
+  defp page(base, nil, limit) do
+    rows = Repo.all(from m in base, order_by: [desc: m.id], limit: ^(limit + 1))
+    {rows |> Enum.take(limit) |> Enum.reverse(), length(rows) > limit, false}
+  end
+
+  defp page(base, {:before_id, id}, limit) do
+    rows =
+      Repo.all(from m in base, where: m.id < ^id, order_by: [desc: m.id], limit: ^(limit + 1))
+
+    {rows |> Enum.take(limit) |> Enum.reverse(), length(rows) > limit,
+     Repo.exists?(from m in base, where: m.id >= ^id)}
+  end
+
+  defp page(base, {:after_id, id}, limit) do
+    rows = Repo.all(from m in base, where: m.id > ^id, order_by: [asc: m.id], limit: ^(limit + 1))
+
+    {Enum.take(rows, limit), Repo.exists?(from m in base, where: m.id <= ^id),
+     length(rows) > limit}
+  end
+
+  defp page(base, {:around_id, id}, limit) do
+    half = div(limit, 2)
+
+    older =
+      Repo.all(from m in base, where: m.id < ^id, order_by: [desc: m.id], limit: ^(half + 1))
+
+    newer =
+      Repo.all(
+        from m in base, where: m.id >= ^id, order_by: [asc: m.id], limit: ^(limit - half + 1)
+      )
+
+    {(older |> Enum.take(half) |> Enum.reverse()) ++ Enum.take(newer, limit - half),
+     length(older) > half, length(newer) > limit - half}
+  end
+
+  # --- Догонка по pts ---
+
+  @doc """
+  Изменения канала после `since_pts`: `{:changes, …}` или `{:too_long, …}`,
+  если журнал уже не помнит пропущенного (Р38) — тогда клиент выбрасывает
+  кеш канала и начинает с последних сообщений.
+  """
+  def changes(guild_id, viewer, channel_id, since_pts, limit) do
+    limit = clamp(limit, @changes_default, @changes_max)
+
+    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
+      state = channel_state(channel_id)
+      oldest = Repo.one(from c in Change, where: c.channel_id == ^channel_id, select: min(c.pts))
+
+      cond do
+        since_pts >= state.pts ->
+          {:ok,
+           {:changes,
+            Map.merge(
+              %{changes: [], pts: state.pts, has_more: false},
+              batch(guild_id, channel_id, [])
+            )}}
+
+        oldest == nil or since_pts < oldest - 1 ->
+          {messages, _older, _newer} =
+            page(from(m in Message, where: m.channel_id == ^channel_id), nil, @too_long_messages)
+
+          {:ok, {:too_long, batch(guild_id, channel_id, messages)}}
+
+        true ->
+          rows =
+            Repo.all(
+              from c in Change,
+                where: c.channel_id == ^channel_id and c.pts > ^since_pts,
+                order_by: c.pts,
+                limit: ^(limit + 1)
+            )
+
+          {rows, has_more} = {Enum.take(rows, limit), length(rows) > limit}
+          upserted = rows |> Enum.filter(&(&1.op == :upsert)) |> Enum.flat_map(& &1.message_ids)
+          messages = Repo.all(from m in Message, where: m.id in ^upserted)
+          by_id = Map.new(messages, &{&1.id, &1})
+
+          # Изменение, чьё сообщение позже удалено, догонке не нужно:
+          # следом в журнале идёт надгробие.
+          changes =
+            Enum.flat_map(rows, fn
+              %Change{op: :upsert, pts: pts, message_ids: [id]} ->
+                if message = by_id[id], do: [{pts, {:upserted, message}}], else: []
+
+              %Change{op: :delete, pts: pts, message_ids: ids} ->
+                [{pts, {:deleted, ids}}]
+            end)
+
+          batch = batch(guild_id, channel_id, messages)
+
+          {:ok,
+           {:changes,
+            Map.merge(batch, %{changes: changes, pts: List.last(rows).pts, has_more: has_more})}}
+      end
+    end
+  end
+
+  # --- Прочитанное ---
+
+  def ack_read(guild_id, viewer, channel_id, message_id) do
+    with {:ok, member} <- access(guild_id, viewer, channel_id, [:view_channel]) do
+      {:ok, Map.put(ReadStates.ack!(viewer, channel_id, message_id, member), :guild_id, guild_id)}
+    end
+  end
+
+  # --- Внутреннее ---
+
+  defp run(0, _command), do: {:error, Error.new(:not_found, "личные каналы — Ш4б")}
+  defp run(guild_id, command), do: Server.run(guild_id, command)
+
+  # Права в канале — у процесса гильдии; в ответ — участие читателя.
+  defp access(guild_id, viewer, channel_id, permissions) do
+    run(guild_id, fn state ->
+      with :ok <- Commands.require_channel(state, viewer, channel_id, permissions) do
+        {:ok, state.members[viewer], state, []}
+      end
+    end)
+  end
+
+  # Пачка сообщений вместе с людьми (Р20), ответами и состоянием канала.
+  defp batch(guild_id, channel_id, messages) do
+    {:ok, people} =
+      run(guild_id, fn state -> {:ok, Commands.people(state, messages), state, []} end)
+
+    reply_ids = messages |> Enum.map(& &1.reply_to_id) |> Enum.reject(&is_nil/1)
+    replies = Repo.all(from m in Message, where: m.id in ^reply_ids) |> Map.new(&{&1.id, &1})
+
+    %{
+      messages: messages,
+      replies: replies,
+      users: people.users,
+      members: people.members,
+      state: channel_state(channel_id)
+    }
+  end
+
+  defp channel_state(channel_id) do
+    Repo.get(ChannelState, channel_id) ||
+      %ChannelState{channel_id: channel_id, pts: 0, last_message_id: 0}
+  end
+
+  defp clamp(0, default, _max), do: default
+  defp clamp(limit, _default, max), do: min(limit, max)
+end

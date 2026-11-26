@@ -91,6 +91,15 @@ defmodule Kitsulan.Instance do
       {:registration_mode, nil}, acc ->
         {:cont, acc}
 
+      {:change_log_days, nil}, acc ->
+        {:cont, acc}
+
+      {:change_log_days, days}, {:ok, changes} ->
+        if days in 1..365,
+          do: {:cont, {:ok, [change_log_days: days] ++ changes}},
+          else:
+            {:halt, {:error, Error.invalid("change_log_days", "срок журнала: от 1 до 365 дней")}}
+
       {:registration_mode, mode}, {:ok, changes} ->
         if mode in Settings.registration_modes(),
           do: {:cont, {:ok, [registration_mode: mode] ++ changes}},
