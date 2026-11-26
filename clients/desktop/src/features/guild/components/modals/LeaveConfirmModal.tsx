@@ -8,6 +8,7 @@ import {Button} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {type ReactNode, useCallback, useRef, useState} from 'react';
@@ -61,13 +62,16 @@ export function LeaveConfirmModal({
 				<Modal.ContentLayout data-flx="guild.leave-confirm-modal.modal-content-layout">
 					<Modal.Description data-flx="guild.leave-confirm-modal.modal-description">{body}</Modal.Description>
 					{extraSwitches}
-					<Switch
-						label={i18n._(DELETE_MY_MESSAGES_DESCRIPTOR)}
-						description={i18n._(DELETE_MY_MESSAGES_DESCRIPTION_DESCRIPTOR)}
-						value={deleteMessages}
-						onChange={setDeleteMessages}
-						data-flx="guild.leave-confirm-modal.switch.set-delete-messages"
-					/>
+					{/* KitsuLAN: удаления своих сообщений пачкой нет (Capabilities.dataExport). */}
+					{KitsulanCapabilities.dataExport && (
+						<Switch
+							label={i18n._(DELETE_MY_MESSAGES_DESCRIPTOR)}
+							description={i18n._(DELETE_MY_MESSAGES_DESCRIPTION_DESCRIPTOR)}
+							value={deleteMessages}
+							onChange={setDeleteMessages}
+							data-flx="guild.leave-confirm-modal.switch.set-delete-messages"
+						/>
+					)}
 				</Modal.ContentLayout>
 			</Modal.Content>
 			<Modal.Footer data-flx="guild.leave-confirm-modal.modal-footer">

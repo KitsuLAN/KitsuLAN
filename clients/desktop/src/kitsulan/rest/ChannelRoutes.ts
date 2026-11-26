@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Каналы сообщества: создание, изменение, права, перестановка, удаление, медленный режим — REST Fluxer
+// → GuildService (шаг 5.2в, часть 3).
+
+import Permission from '@app/features/permissions/state/Permission';
+import {corePermissions} from '@app/kitsulan/gateway/translate/Common';
+import {guildChannel} from '@app/kitsulan/gateway/translate/Guild';
+import {snowflake} from '@app/kitsulan/rest/Convert';
+import {
+	type BridgeGateway,
+	type BridgeRequest,
+	fluxerError,
+	type Route,
+	requireGateway,
+	route,
+} from '@app/kitsulan/rest/RestBridge';
+import type {MessageInitShape} from '@bufbuild/protobuf';
+import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
+import {ChannelOverwriteTypes, ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {
+	type Channel,
+	ChannelKind,
+	OverwriteTarget,
+	type PermissionOverwrite,
+	type PermissionOverwriteSchema,
+} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+
+type Body = Readonly<Record<string, unknown>>;
+type OverwriteInit = MessageInitShape<typeof PermissionOverwriteSchema>;
+
+const bodyOf = (request: BridgeRequest): Body => (request.body ?? {}) as Body;
+
+const KINDS: Readonly<Record<number, ChannelKind>> = {
+	[ChannelTypes.GUILD_TEXT]: ChannelKind.TEXT,
+	[ChannelTypes.GUILD_VOICE]: ChannelKind.VOICE,
+	[ChannelTypes.GUILD_CATEGORY]: ChannelKind.CATEGORY,
+};
+
+export const notSupported = (request: BridgeRequest, what: string) =>
+	fluxerError(request.method, request.path, 501, APIErrorCodes.NOT_IMPLEMENTED, `У KitsuLAN этого нет: ${what}`);
+
+export const invalidField = (request: BridgeRequest, field: string, message = 'Неверное значение') =>
+	fluxerError(request.method, request.path, 400, APIErrorCodes.INVALID_FORM_BODY, message, [{path: field, message}]);
+
+/** Канал сообщества, известный сессии, и его гильдия. */
+export function knownChannel(
+	request: BridgeRequest,
+	gateway: BridgeGateway,
+	channelId: bigint,
+): {channel: Channel; parent: Channel | undefined} {
+	const context = gateway.translateContext();
+	const channel = context.channel(channelId);
+	if (channel === undefined) {
+		throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_CHANNEL, 'Канал не найден');
+	}
+	return {channel, parent: channel.parentId !== 0n ? context.channel(channel.parentId) : undefined};
+}
+
+/** Переопределения Fluxer (`{id, type, allow, deny}`, маски строкой) → переопределения ядра. */
+export function overwritesOf(request: BridgeRequest, value: unknown): Array<OverwriteInit> {
+	if (value === null || value === undefined) return [];
+	if (!Array.isArray(value)) throw invalidField(request, 'permission_overwrites');
+	return (value as Array<Record<string, unknown> | null>).map((item) => {
+		if (item === null || typeof item.id !== 'string') throw invalidField(request, 'permission_overwrites');
+		return {
+			target: item.type === ChannelOverwriteTypes.MEMBER ? OverwriteTarget.MEMBER : OverwriteTarget.ROLE,
+			targetId: snowflake(item.id),
+			allow: corePermissions(item.allow),
+			deny: corePermissions(item.deny),
+		};
+	});
+}
+
+const overwriteKey = (o: OverwriteInit | PermissionOverwrite): string =>
+	`${o.target}:${o.targetId}:${o.allow ?? 0n}:${o.deny ?? 0n}`;
+
+const sameOverwrites = (a: ReadonlyArray<OverwriteInit>, b: ReadonlyArray<PermissionOverwrite>): boolean => {
+	const left = a.filter((o) => (o.allow ?? 0n) !== 0n || (o.deny ?? 0n) !== 0n).map(overwriteKey);
+	const right = b.map(overwriteKey);
+	return left.length === right.length && left.every((key) => right.includes(key));
+};
+
+/**
+ * Свои переопределения канала. У Fluxer наследования нет: канал без своих он видит с правами
+ * категории. Прислал те же, что у категории, — канал наследует её (Р34), ядру — пустой список.
+ */
+function ownOverwrites(desired: Array<OverwriteInit>, parent: Channel | undefined): Array<OverwriteInit> {
+	return parent !== undefined && parent.overwrites.length > 0 && sameOverwrites(desired, parent.overwrites)
+		? []
+		: desired;
+}
+
+/** Секунды Fluxer → миллисекунды ядра. */
+function slowmodeMs(request: BridgeRequest, value: unknown): number {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+		throw invalidField(request, 'rate_limit_per_user');
+	}
+	return value * 1000;
+}
+
+/** NSFW у ядра — флаг канала, без наследования (Р41): «наследовать» Fluxer — не NSFW. */
+function nsfwOf(request: BridgeRequest, kind: ChannelKind, value: unknown): boolean | undefined {
+	if (value !== null && typeof value !== 'boolean') throw invalidField(request, 'nsfw_override');
+	if (kind === ChannelKind.CATEGORY) {
+		if (value === true) throw notSupported(request, 'NSFW у категории');
+		return undefined;
+	}
+	return value === true;
+}
+
+/**
+ * Параметры голоса (битрейт, предел участников) Fluxer шлёт с каждым сохранением голосового канала;
+ * их правка спрятана до Ш7 (`Capabilities.extraChannelTypes`), ядро их пока не хранит.
+ */
+const VOICE_DEFAULTS = new Set(['bitrate', 'user_limit', 'voice_connection_limit']);
+
+const CREATE_FIELDS = new Set(['name', 'type', 'parent_id', 'permission_overwrites', 'topic', 'nsfw', 'position']);
+const UPDATE_FIELDS = new Set(['name', 'topic', 'rate_limit_per_user', 'nsfw_override', 'permission_overwrites']);
+
+/** Поле, которого у ядра нет, — отказ; пустое значение (Fluxer шлёт `url: ''` из формы) — «не задано». */
+function rejectUnknown(request: BridgeRequest, body: Body, known: ReadonlySet<string>): void {
+	const unset = (value: unknown) => value === null || value === undefined || value === '';
+	const unknown = Object.keys(body).filter(
+		(key) => !known.has(key) && !VOICE_DEFAULTS.has(key) && !unset(body[key]),
+	);
+	if (unknown.length > 0) throw notSupported(request, unknown.join(', '));
+}
+
+/** Перемещение Fluxer `{id, parent_id, preceding_sibling_id, lock_permissions}` → место у ядра. */
+function placementOf(request: BridgeRequest, gateway: BridgeGateway, item: Record<string, unknown> | null) {
+	if (item === null || typeof item.id !== 'string') throw invalidField(request, 'id');
+	if (item.lock_permissions === true) throw notSupported(request, 'синхронизация прав при перемещении');
+	const channelId = snowflake(item.id);
+	const {channel} = knownChannel(request, gateway, channelId);
+	const parentId = item.parent_id === undefined ? channel.parentId : snowflake(item.parent_id ?? '');
+	let afterId: bigint;
+	if (item.preceding_sibling_id !== undefined) {
+		afterId = snowflake(item.preceding_sibling_id ?? '');
+	} else {
+		// Без соседа — по позиции среди видимых сессии каналов того же родителя.
+		const position = typeof item.position === 'number' ? item.position : 0;
+		const siblings = gatewaySiblings(gateway, channel.guildId, parentId, channelId);
+		afterId = position > 0 ? (siblings[Math.min(position, siblings.length) - 1]?.channelId ?? 0n) : 0n;
+	}
+	return {channelId, parentId, afterId};
+}
+
+function gatewaySiblings(gateway: BridgeGateway, guildId: bigint, parentId: bigint, except: bigint): Array<Channel> {
+	const context = gateway.translateContext();
+	return context
+		.children(parentId)
+		.filter((channel) => channel.guildId === guildId && channel.channelId !== except)
+		.sort((a, b) => a.position - b.position);
+}
+
+export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
+	/** Канал сразу целиком — с правами: закрытый канал ни мгновения не бывает открытым. */
+	route('POST', '/guilds/:guild_id/channels', async (request) => {
+		const gateway = requireGateway(request);
+		const body = bodyOf(request);
+		rejectUnknown(request, body, CREATE_FIELDS);
+		const kind = KINDS[body.type as number];
+		if (kind === undefined) throw notSupported(request, 'такой вид канала');
+		const parentId = snowflake(body.parent_id ?? '');
+		const parent = parentId !== 0n ? gateway.translateContext().channel(parentId) : undefined;
+		const response = await request.api.guild.createChannel(
+			{
+				guildId: snowflake(request.params.guild_id),
+				kind,
+				name: typeof body.name === 'string' ? body.name : '',
+				parentId,
+				topic: typeof body.topic === 'string' ? body.topic : '',
+				nsfw: body.nsfw === true,
+				...(typeof body.position === 'number' && {position: body.position}),
+				overwrites: ownOverwrites(overwritesOf(request, body.permission_overwrites), parent),
+			},
+			{signal: request.signal},
+		);
+		if (response.channel === undefined) throw invalidField(request, 'name', 'Ядро не вернуло канал');
+		return guildChannel(response.channel, parent, undefined);
+	}),
+
+	/** Изменение канала; права (`permission_overwrites`) — целиком, одной записью. */
+	route('PATCH', '/channels/:channel_id', async (request) => {
+		const gateway = requireGateway(request);
+		const channelId = snowflake(request.params.channel_id);
+		const {channel, parent} = knownChannel(request, gateway, channelId);
+		const body = bodyOf(request);
+		rejectUnknown(request, body, UPDATE_FIELDS);
+		const guildId = channel.guildId;
+		const changes = {
+			...(typeof body.name === 'string' && {name: body.name}),
+			...('topic' in body && {topic: typeof body.topic === 'string' ? body.topic : ''}),
+			...('rate_limit_per_user' in body && {slowmodeMs: slowmodeMs(request, body.rate_limit_per_user)}),
+		};
+		const nsfw = 'nsfw_override' in body ? nsfwOf(request, channel.kind, body.nsfw_override) : undefined;
+		let updated = channel;
+		if (Object.keys(changes).length > 0 || nsfw !== undefined) {
+			const response = await request.api.guild.updateChannel(
+				{guildId, channelId, ...changes, ...(nsfw !== undefined && {nsfw})},
+				{signal: request.signal},
+			);
+			updated = response.channel ?? updated;
+		}
+		if ('permission_overwrites' in body) {
+			const desired = ownOverwrites(overwritesOf(request, body.permission_overwrites), parent);
+			const response = await request.api.guild.replacePermissionOverwrites(
+				{guildId, channelId, overwrites: desired},
+				{signal: request.signal},
+			);
+			updated = response.channel ?? updated;
+		}
+		return guildChannel(updated, parent, undefined);
+	}),
+
+	route('DELETE', '/channels/:channel_id', async (request) => {
+		const gateway = requireGateway(request);
+		const channelId = snowflake(request.params.channel_id);
+		// Тем же запросом Fluxer закрывает личный канал; закрывать их у KitsuLAN нельзя (Р25).
+		if (gateway.guildOf(channelId) === 0n) throw notSupported(request, 'закрыть личный канал');
+		const {channel, parent} = knownChannel(request, gateway, channelId);
+		await request.api.guild.deleteChannel({guildId: channel.guildId, channelId}, {signal: request.signal});
+		return guildChannel(channel, parent, undefined);
+	}),
+
+	/**
+	 * Перестановка одной записью (`ReorderChannels`). Fluxer называет соседа, после которого встать, —
+	 * среди каналов, которые видит. Скрытые («скрывать NSFW») и невидимые каналы ядро оставляет на их
+	 * местах между собой.
+	 */
+	route('PATCH', '/guilds/:guild_id/channels', async (request) => {
+		const gateway = requireGateway(request);
+		const body = request.body;
+		if (!Array.isArray(body)) throw invalidField(request, 'channels');
+		const placements = (body as Array<Record<string, unknown> | null>).map((item) =>
+			placementOf(request, gateway, item),
+		);
+		await request.api.guild.reorderChannels(
+			{guildId: snowflake(request.params.guild_id), placements},
+			{signal: request.signal},
+		);
+		return undefined;
+	}),
+
+	/**
+	 * Медленный режим канала — из памяти сессии: срок у канала, обход — по правам Fluxer. Сколько ждать
+	 * до следующего сообщения, ядро скажет ошибкой при отправке (`RATE_LIMITED` канала).
+	 */
+	route('GET', '/channels/:channel_id/slowmode', async (request) => {
+		const gateway = requireGateway(request);
+		const channelId = snowflake(request.params.channel_id);
+		const {channel} = knownChannel(request, gateway, channelId);
+		const context = {channelId: request.params.channel_id, guildId: channel.guildId.toString()};
+		return {
+			rate_limit_per_user: Math.ceil(channel.slowmodeMs / 1000),
+			retry_after_ms: 0,
+			can_bypass:
+				Permission.can(Permissions.MANAGE_MESSAGES, context) || Permission.can(Permissions.MANAGE_CHANNELS, context),
+		};
+	}),
+];

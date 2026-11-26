@@ -12,6 +12,7 @@ import {Button} from '@app/features/ui/button/Button';
 import {ColorPickerField} from '@app/features/ui/components/form/ColorPickerField';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {MagnifyingGlassIcon, TrashIcon} from '@phosphor-icons/react';
@@ -175,7 +176,8 @@ export const RoleEditor: React.FC<RoleEditorProps> = observer(
 										/>
 									</div>
 								</div>
-								{!selectedRoleWithUpdates.isEveryone && (
+								{/* KitsuLAN: значков и эмодзи ролей у ядра нет (Capabilities.expressions). */}
+								{KitsulanCapabilities.expressions && !selectedRoleWithUpdates.isEveryone && (
 									<RoleIconField
 										key={selectedRoleWithUpdates.id}
 										role={selectedRoleWithUpdates}

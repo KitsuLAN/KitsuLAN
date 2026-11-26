@@ -115,6 +115,10 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   def channel_kind(value), do: from_proto(@channel_kinds, value)
 
+  @doc "Вид канала ядра → контракт; nil — UNSPECIFIED."
+  def channel_kind_proto(nil), do: :CHANNEL_KIND_UNSPECIFIED
+  def channel_kind_proto(kind), do: Map.fetch!(@channel_kinds, kind)
+
   @doc "Уровень уведомлений из запроса; незнакомое значение — nil."
   def notification_level(value), do: from_proto(@notification_levels, value)
   def overwrite_target(value), do: from_proto(@overwrite_targets, value)
@@ -200,7 +204,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       inviter_id: invite.inviter_id || 0,
       expires_at_ms: to_ms(invite.expires_at),
       max_uses: invite.max_uses,
-      uses: invite.uses
+      uses: invite.uses,
+      created_at_ms: to_ms(invite.inserted_at)
     }
   end
 

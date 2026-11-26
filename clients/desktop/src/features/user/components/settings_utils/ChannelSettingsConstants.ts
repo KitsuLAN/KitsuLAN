@@ -8,6 +8,7 @@ import {
 	ChannelSettingsTabPending,
 	ChannelSettingsTabUnavailable,
 } from '@app/features/user/components/settings_utils/ChannelSettingsTabStates';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import type {I18n, MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
@@ -148,7 +149,9 @@ export function formatChannelSettingsPath(i18n: I18n, tabType: ChannelSettingsTa
 }
 
 export const getChannelSettingsTabs = (i18n: I18n): Array<ChannelSettingsTab> => {
-	return CHANNEL_SETTINGS_TABS_DESCRIPTORS.map((tab) => ({
+	// KitsuLAN: вебхуков у ядра нет (Capabilities.webhooks).
+	const tabs = CHANNEL_SETTINGS_TABS_DESCRIPTORS.filter((tab) => KitsulanCapabilities.webhooks || tab.type !== 'webhooks');
+	return tabs.map((tab) => ({
 		...tab,
 		label: getChannelSettingsTabLabel(i18n, tab.type),
 	}));

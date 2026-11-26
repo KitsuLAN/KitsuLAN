@@ -317,7 +317,13 @@ defmodule Kitsulan.Identity do
     end
   end
 
-  defp verify_password(user_id, password) do
+  @doc """
+  Подтверждение паролем: `{:ok, способ_входа}` или PERMISSION_DENIED с
+  нарушением у поля `field` запроса.
+  """
+  @spec verify_password(non_neg_integer(), String.t(), String.t()) ::
+          {:ok, Credential.t()} | {:error, Error.t()}
+  def verify_password(user_id, password, field \\ "current_password") do
     credential = Repo.get_by(Credential, user_id: user_id, kind: :password)
 
     if credential && Argon2.verify_pass(password, credential.secret) do
@@ -327,7 +333,7 @@ defmodule Kitsulan.Identity do
 
       {:error,
        Error.new(:permission_denied, "неверный пароль",
-         field_violations: [{"current_password", "неверный пароль"}]
+         field_violations: [{field, "неверный пароль"}]
        )}
     end
   end

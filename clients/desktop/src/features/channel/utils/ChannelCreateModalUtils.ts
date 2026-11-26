@@ -6,6 +6,7 @@ import {getForumChannelTypeOptions} from '@app/features/forum/utils/ForumChannel
 import {selectChannel} from '@app/features/navigation/commands/NavigationCommands';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ChannelTypes, GUILD_TEXT_BASED_CHANNEL_TYPES, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {
 	VOICE_CHANNEL_BITRATE_DEFAULT,
@@ -68,6 +69,8 @@ const LINK_TYPE_DESC_DESCRIPTOR = msg({
 	comment: 'One-line description of the link channel type in the create channel modal.',
 });
 
+// KitsuLAN: виды каналов ядра (категория создаётся своим окном).
+const KITSULAN_CHANNEL_TYPES: ReadonlySet<number> = new Set([ChannelTypes.GUILD_TEXT, ChannelTypes.GUILD_VOICE]);
 const CHANNEL_TYPE_OPTIONS: ReadonlyArray<{value: number; name: MessageDescriptor; desc: MessageDescriptor}> = [
 	{value: ChannelTypes.GUILD_TEXT, name: TEXT_TYPE_DESCRIPTOR, desc: TEXT_TYPE_DESC_DESCRIPTOR},
 	{value: ChannelTypes.GUILD_VOICE, name: VOICE_TYPE_DESCRIPTOR, desc: VOICE_TYPE_DESC_DESCRIPTOR},
@@ -76,7 +79,12 @@ const CHANNEL_TYPE_OPTIONS: ReadonlyArray<{value: number; name: MessageDescripto
 ];
 
 export function getChannelTypeOptions(i18n: I18n, {forums = false}: {forums?: boolean} = {}): Array<ChannelTypeOption> {
-	const options = CHANNEL_TYPE_OPTIONS.map((option) => ({
+	// KitsuLAN: каналы у ядра — только текстовые и голосовые (Capabilities.extraChannelTypes).
+	const kinds = KitsulanCapabilities.extraChannelTypes
+		? CHANNEL_TYPE_OPTIONS
+		: CHANNEL_TYPE_OPTIONS.filter((option) => KITSULAN_CHANNEL_TYPES.has(option.value));
+	if (!KitsulanCapabilities.extraChannelTypes) forums = false;
+	const options = kinds.map((option) => ({
 		value: option.value,
 		name: i18n._(option.name),
 		desc: i18n._(option.desc),

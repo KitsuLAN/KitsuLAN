@@ -37,7 +37,27 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.SPEAK, Permissions.SPEAK],
 	[Permission.MUTE_MEMBERS, Permissions.MUTE_MEMBERS],
 	[Permission.MOVE_MEMBERS, Permissions.MOVE_MEMBERS],
+	[Permission.ADD_REACTIONS, Permissions.ADD_REACTIONS],
+	[Permission.PIN_MESSAGES, Permissions.PIN_MESSAGES],
 ];
+
+/** Права Fluxer, у которых есть пара у ядра: только их показывают редакторы ролей и каналов. */
+export const SUPPORTED_PERMISSIONS: bigint = PERMISSION_PAIRS.reduce((mask, [, fluxer]) => mask | fluxer, 0n);
+
+/** Маска Fluxer (десятичная строка или число) → маска ядра; права без пары отбрасываются. */
+export function corePermissions(mask: unknown): bigint {
+	let fluxer: bigint;
+	try {
+		fluxer = typeof mask === 'bigint' ? mask : BigInt(typeof mask === 'number' || typeof mask === 'string' ? mask : 0);
+	} catch {
+		fluxer = 0n;
+	}
+	let result = 0n;
+	for (const [bit, flag] of PERMISSION_PAIRS) {
+		if ((fluxer & flag) === flag) result |= 1n << BigInt(bit);
+	}
+	return result;
+}
 
 /** Маска прав ядра (бит — номер `Permission`) → маска Fluxer десятичной строкой. */
 export function permissions(mask: bigint): string {

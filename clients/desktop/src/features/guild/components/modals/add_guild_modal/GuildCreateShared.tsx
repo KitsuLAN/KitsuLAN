@@ -33,6 +33,7 @@ import Users from '@app/features/user/state/Users';
 import {AccountGateSlate} from '@app/features/user/utils/AccountGatePresentation';
 import {canPerform} from '@app/features/user/utils/AccountGates';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {getAcceptString} from '@fluxer/constants/src/AssetFormatPolicy';
 import type {I18n, MessageDescriptor} from '@lingui/core';
@@ -182,6 +183,8 @@ export function renderGuildCreateFields({
 	const guidelinesUrl = Routes.guidelines();
 	return (
 		<div className={styles.iconSection} data-flx={iconSectionDataFlx}>
+			{/* KitsuLAN: значок сообщества — с блобами в Ш6 (Capabilities.guildImages). */}
+			{KitsulanCapabilities.guildImages && (
 			<div className={styles.iconSectionInner} data-flx={`${dataFlx}.icon-section-inner`}>
 				<div className={styles.iconLabel} data-flx={`${dataFlx}.icon-label`}>
 					<Trans>Community icon</Trans>
@@ -227,6 +230,7 @@ export function renderGuildCreateFields({
 					</p>
 				)}
 			</div>
+			)}
 			<Input
 				data-flx={nameInputDataFlx}
 				{...form.register('name')}

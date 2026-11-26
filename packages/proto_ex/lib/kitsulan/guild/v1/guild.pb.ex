@@ -192,6 +192,7 @@ defmodule Kitsulan.Guild.V1.Invite do
   field :expires_at_ms, 5, type: :int64, json_name: "expiresAtMs"
   field :max_uses, 6, type: :uint32, json_name: "maxUses"
   field :uses, 7, type: :uint32
+  field :created_at_ms, 8, type: :int64, json_name: "createdAtMs"
 end
 
 defmodule Kitsulan.Guild.V1.GuildPreview do
@@ -207,6 +208,11 @@ defmodule Kitsulan.Guild.V1.GuildPreview do
   field :guild, 1, type: Kitsulan.Guild.V1.Guild
   field :member_count, 2, type: :uint32, json_name: "memberCount"
   field :online_count, 3, type: :uint32, json_name: "onlineCount"
+
+  field :channel_kind, 4,
+    type: Kitsulan.Guild.V1.ChannelKind,
+    json_name: "channelKind",
+    enum: true
 end
 
 defmodule Kitsulan.Guild.V1.CreateGuildRequest do
@@ -297,7 +303,32 @@ defmodule Kitsulan.Guild.V1.DeleteGuildResponse do
     syntax: :proto3
 end
 
+defmodule Kitsulan.Guild.V1.TransferOwnershipRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.TransferOwnershipRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+  field :password, 3, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.TransferOwnershipResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.TransferOwnershipResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild, 1, type: Kitsulan.Guild.V1.Guild
+end
+
 defmodule Kitsulan.Guild.V1.CreateChannelRequest do
+  @moduledoc """
+  Канал создаётся сразу целиком: закрытый канал ни мгновения не бывает
+  открытым.
+  """
+
   use Protobuf,
     full_name: "kitsulan.guild.v1.CreateChannelRequest",
     protoc_gen_elixir_version: "0.17.1",
@@ -308,6 +339,10 @@ defmodule Kitsulan.Guild.V1.CreateChannelRequest do
   field :name, 3, type: :string
   field :parent_id, 4, type: :fixed64, json_name: "parentId"
   field :position, 5, proto3_optional: true, type: :uint32
+  field :topic, 6, type: :string
+  field :nsfw, 7, type: :bool
+  field :slowmode_ms, 8, type: :uint32, json_name: "slowmodeMs"
+  field :overwrites, 9, repeated: true, type: Kitsulan.Guild.V1.PermissionOverwrite
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelResponse do
@@ -412,6 +447,71 @@ defmodule Kitsulan.Guild.V1.DeletePermissionOverwriteResponse do
   field :channel, 1, type: Kitsulan.Guild.V1.Channel
 end
 
+defmodule Kitsulan.Guild.V1.ReplacePermissionOverwritesRequest do
+  @moduledoc """
+  Нужно право `manage_roles`. Изменить можно только переопределения с теми
+  правами, что есть у самого; не тронутые запросом остаются как были.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ReplacePermissionOverwritesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :overwrites, 3, repeated: true, type: Kitsulan.Guild.V1.PermissionOverwrite
+end
+
+defmodule Kitsulan.Guild.V1.ReplacePermissionOverwritesResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ReplacePermissionOverwritesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel, 1, type: Kitsulan.Guild.V1.Channel
+end
+
+defmodule Kitsulan.Guild.V1.ChannelPlacement do
+  @moduledoc """
+  Перемещение канала: в `parent_id` (0 — корень) сразу после `after_id`
+  (0 — первым). Каналы, которых в запросе нет, — в том числе невидимые
+  пользователю — сохраняют порядок между собой.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ChannelPlacement",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :parent_id, 2, type: :fixed64, json_name: "parentId"
+  field :after_id, 3, type: :fixed64, json_name: "afterId"
+end
+
+defmodule Kitsulan.Guild.V1.ReorderChannelsRequest do
+  @moduledoc """
+  Нужно право `manage_channels`. Перемещения применяются по порядку.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ReorderChannelsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :placements, 2, repeated: true, type: Kitsulan.Guild.V1.ChannelPlacement
+end
+
+defmodule Kitsulan.Guild.V1.ReorderChannelsResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ReorderChannelsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channels, 1, repeated: true, type: Kitsulan.Guild.V1.Channel
+end
+
 defmodule Kitsulan.Guild.V1.CreateRoleRequest do
   use Protobuf,
     full_name: "kitsulan.guild.v1.CreateRoleRequest",
@@ -479,6 +579,32 @@ defmodule Kitsulan.Guild.V1.DeleteRoleResponse do
     syntax: :proto3
 end
 
+defmodule Kitsulan.Guild.V1.ReorderRolesRequest do
+  @moduledoc """
+  Нужно право `manage_roles`. `role_ids` — новый порядок перечисленных ролей
+  снизу вверх; они занимают те же места, что занимали. Неперечисленные (выше
+  своих ролей, @everyone) остаются на местах. Переместить можно только роли
+  ниже своей высшей.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ReorderRolesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :role_ids, 2, repeated: true, type: :fixed64, json_name: "roleIds"
+end
+
+defmodule Kitsulan.Guild.V1.ReorderRolesResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ReorderRolesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :roles, 1, repeated: true, type: Kitsulan.Guild.V1.Role
+end
+
 defmodule Kitsulan.Guild.V1.UpdateMemberRequest do
   @moduledoc """
   Незаданное поле не меняется; `role_ids` заменяются целиком, если
@@ -514,6 +640,7 @@ defmodule Kitsulan.Guild.V1.KickMemberRequest do
 
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :user_id, 2, type: :fixed64, json_name: "userId"
+  field :reason, 3, type: :string
 end
 
 defmodule Kitsulan.Guild.V1.KickMemberResponse do
@@ -627,6 +754,43 @@ defmodule Kitsulan.Guild.V1.GetInviteResponse do
 
   field :invite, 1, type: Kitsulan.Guild.V1.Invite
   field :preview, 2, type: Kitsulan.Guild.V1.GuildPreview
+  field :inviter, 3, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Guild.V1.ListInvitesRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListInvitesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Guild.V1.ListInvitesResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListInvitesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :invites, 1, repeated: true, type: Kitsulan.Guild.V1.Invite
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Guild.V1.RevokeInviteRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.RevokeInviteRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.RevokeInviteResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.RevokeInviteResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end
 
 defmodule Kitsulan.Guild.V1.JoinByInviteRequest do

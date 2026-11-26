@@ -3,7 +3,10 @@
 
 import {ACCOUNT_ROUTES} from '@app/kitsulan/rest/AccountRoutes';
 import {AUTH_ROUTES} from '@app/kitsulan/rest/AuthRoutes';
+import {CHANNEL_ROUTES} from '@app/kitsulan/rest/ChannelRoutes';
 import {DIRECT_ROUTES} from '@app/kitsulan/rest/DirectRoutes';
+import {GUILD_ROUTES} from '@app/kitsulan/rest/GuildRoutes';
+import {INVITE_ROUTES} from '@app/kitsulan/rest/InviteRoutes';
 import {MESSAGE_ROUTES} from '@app/kitsulan/rest/MessageRoutes';
 import {NOTIFICATION_ROUTES} from '@app/kitsulan/rest/NotificationRoutes';
 import {READ_STATE_ROUTES} from '@app/kitsulan/rest/ReadStateRoutes';
@@ -20,4 +23,7 @@ export const ROUTES: ReadonlyArray<Route> = [
 	...SETTINGS_ROUTES,
 	...NOTIFICATION_ROUTES,
 	...RELATIONSHIP_ROUTES,
+	...GUILD_ROUTES,
+	...CHANNEL_ROUTES,
+	...INVITE_ROUTES,
 ];

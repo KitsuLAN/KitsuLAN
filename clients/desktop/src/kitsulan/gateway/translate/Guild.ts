@@ -6,7 +6,7 @@ import {idOrNull, isoFromMs, permissions} from '@app/kitsulan/gateway/translate/
 import {userCard} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
 import {ChannelOverwriteTypes, ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import {GuildOperations} from '@fluxer/constants/src/GuildConstants';
+import {GuildFeatures, GuildOperations} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import type {ChannelOverwrite, Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
@@ -41,7 +41,8 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		vanity_url_code: null,
 		owner_id: id(guild.ownerId),
 		system_channel_id: null,
-		features: [],
+		// Пауза инвайтов (Р44) — у Fluxer и функция гильдии, и выключенная операция.
+		features: guild.invitesPaused ? [GuildFeatures.INVITES_DISABLED] : [],
 		// У Fluxer умолчание гильдии — только «всё» или «упоминания»; «ничего» — ближе ко второму.
 		default_message_notifications:
 			guild.defaultNotificationLevel === NotificationLevel.MENTIONS ||

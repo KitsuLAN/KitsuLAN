@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Сообщество: создание, настройки, владение, выход, роли, участники и баны — REST Fluxer →
+// GuildService (шаг 5.2в, часть 3).
+
+import {corePermissions, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
+import {guildMember, guildProperties, role} from '@app/kitsulan/gateway/translate/Guild';
+import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
+import {invalidField, notSupported} from '@app/kitsulan/rest/ChannelRoutes';
+import {id, snowflake} from '@app/kitsulan/rest/Convert';
+import {
+	type BridgeGateway,
+	type BridgeRequest,
+	fluxerError,
+	type Route,
+	requireGateway,
+	route,
+} from '@app/kitsulan/rest/RestBridge';
+import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
+import {ConnectError} from '@connectrpc/connect';
+import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
+import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
+import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
+import type {Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import {NotificationLevel} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+
+type Body = Readonly<Record<string, unknown>>;
+
+const bodyOf = (request: BridgeRequest): Body => (request.body ?? {}) as Body;
+const guildIdOf = (request: BridgeRequest): bigint => snowflake(request.params.guild_id);
+
+function rejectUnknown(request: BridgeRequest, body: Body, known: ReadonlySet<string>): void {
+	const unknown = Object.keys(body).filter((key) => !known.has(key));
+	if (unknown.length > 0) throw notSupported(request, unknown.join(', '));
+}
+
+function present<T>(request: BridgeRequest, value: T | undefined, what: string): T {
+	if (value === undefined) {
+		throw fluxerError(request.method, request.path, 502, APIErrorCodes.INTERNAL_SERVER_ERROR, `Ядро не вернуло ${what}`);
+	}
+	return value;
+}
+
+const guildShape = (guild: Guild) => ({...guildProperties(guild), roles: []});
+
+/** Без пароля — 403 `SUDO_MODE_REQUIRED`: Fluxer спросит пароль и повторит запрос с ним. */
+function passwordOf(request: BridgeRequest): string {
+	const password = bodyOf(request).password;
+	if (typeof password === 'string' && password.length > 0) return password;
+	throw fluxerError(request.method, request.path, 403, APIErrorCodes.SUDO_MODE_REQUIRED, 'Нужен пароль');
+}
+
+/** Неверный пароль — ошибка у поля `password`: Fluxer спросит снова. */
+function passwordError(request: BridgeRequest, error: unknown): unknown {
+	const field = error instanceof ConnectError ? kitsulanError(error)?.fieldViolations[0]?.field : undefined;
+	return field === 'password' ? invalidField(request, 'password', 'Неверный пароль') : error;
+}
+
+/** Умолчание уведомлений Fluxer → ядра: у Fluxer только «всё» и «упоминания». */
+function defaultLevel(request: BridgeRequest, value: unknown): NotificationLevel {
+	if (value === MessageNotifications.ALL_MESSAGES) return NotificationLevel.ALL;
+	if (value === MessageNotifications.ONLY_MENTIONS) return NotificationLevel.MENTIONS;
+	throw invalidField(request, 'default_message_notifications');
+}
+
+/** Функции Fluxer: у ядра из них только пауза инвайтов (Р44). */
+function invitesPausedOf(request: BridgeRequest, value: unknown): boolean {
+	if (!Array.isArray(value)) throw invalidField(request, 'features');
+	const unknown = value.filter((feature) => feature !== GuildFeatures.INVITES_DISABLED);
+	if (unknown.length > 0) throw notSupported(request, `функции сообщества ${unknown.join(', ')}`);
+	return value.includes(GuildFeatures.INVITES_DISABLED);
+}
+
+/** Участник, известный сессии: роли меняются целым списком, а Fluxer шлёт одну. */
+function knownMember(request: BridgeRequest, gateway: BridgeGateway, guildId: bigint, userId: bigint): Member {
+	const member = gateway.translateContext().member(guildId, userId);
+	if (member === undefined) {
+		throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_MEMBER, 'Участник не найден');
+	}
+	return member;
+}
+
+function memberShape(gateway: BridgeGateway, member: Member) {
+	const user = gateway.translateContext().user(member.userId);
+	return {...guildMember(member, user !== undefined ? userCard(user) : unknownUser(member.userId)), guild_id: id(member.guildId)};
+}
+
+async function setRoles(request: BridgeRequest, add: boolean): Promise<undefined> {
+	const gateway = requireGateway(request);
+	const guildId = guildIdOf(request);
+	const userId = snowflake(request.params.user_id);
+	const roleId = snowflake(request.params.role_id);
+	const member = knownMember(request, gateway, guildId, userId);
+	const roleIds = add
+		? [...new Set([...member.roleIds, roleId])]
+		: member.roleIds.filter((existing) => existing !== roleId);
+	await request.api.guild.updateMember(
+		{guildId, userId, replaceRoles: true, roleIds},
+		{signal: request.signal},
+	);
+	return undefined;
+}
+
+const GUILD_FIELDS = new Set(['name', 'default_message_notifications', 'features']);
+const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable']);
+
+export const GUILD_ROUTES: ReadonlyArray<Route> = [
+	/**
+	 * Новое сообщество. Значок — с блобами (Ш6), шаблоны спрятаны (`Capabilities`). Каналы — по
+	 * умолчанию ядра; гильдия придёт и событием `GuildCreated`.
+	 */
+	route('POST', '/guilds', async (request) => {
+		const body = bodyOf(request);
+		if (body.icon !== null && body.icon !== undefined) throw notSupported(request, 'значок сообщества');
+		if (body.template !== undefined) throw notSupported(request, 'шаблон сообщества');
+		const response = await request.api.guild.createGuild(
+			{name: typeof body.name === 'string' ? body.name : ''},
+			{signal: request.signal},
+		);
+		return guildShape(present(request, response.guild, 'сообщество'));
+	}),
+
+	/** Имя, уведомления по умолчанию, пауза инвайтов. Остального у ядра нет — спрятано. */
+	route('PATCH', '/guilds/:guild_id', async (request) => {
+		const body = bodyOf(request);
+		rejectUnknown(request, body, GUILD_FIELDS);
+		const response = await request.api.guild.updateGuild(
+			{
+				guildId: guildIdOf(request),
+				...(typeof body.name === 'string' && {name: body.name}),
+				...('default_message_notifications' in body && {
+					defaultNotificationLevel: defaultLevel(request, body.default_message_notifications),
+				}),
+				...('features' in body && {invitesPaused: invitesPausedOf(request, body.features)}),
+			},
+			{signal: request.signal},
+		);
+		return guildShape(present(request, response.guild, 'сообщество'));
+	}),
+
+	route('POST', '/guilds/:guild_id/delete', async (request) => {
+		await request.api.guild.deleteGuild({guildId: guildIdOf(request)}, {signal: request.signal});
+		return undefined;
+	}),
+
+	/** Передача владения (Р78) — с паролем владельца. */
+	route('POST', '/guilds/:guild_id/transfer-ownership', async (request) => {
+		const password = passwordOf(request);
+		const response = await request.api.guild
+			.transferOwnership(
+				{guildId: guildIdOf(request), userId: snowflake(bodyOf(request).new_owner_id), password},
+				{signal: request.signal},
+			)
+			.catch((error: unknown) => {
+				throw passwordError(request, error);
+			});
+		return guildShape(present(request, response.guild, 'сообщество'));
+	}),
+
+	/** Выход — офлайн-действие по времени (Р23). Удаления своих сообщений нет — спрятано. */
+	route('DELETE', '/users/@me/guilds/:guild_id', async (request) => {
+		if (request.query.get('delete_messages') === 'true') throw notSupported(request, 'удаление своих сообщений');
+		await request.api.guild.leaveGuild(
+			{guildId: guildIdOf(request), issuedAtMs: BigInt(Date.now())},
+			{signal: request.signal},
+		);
+		return undefined;
+	}),
+
+	// --- Роли ---
+
+	route('POST', '/guilds/:guild_id/roles', async (request) => {
+		const body = bodyOf(request);
+		if (body.icon_source_role_id !== undefined && body.icon_source_role_id !== null) {
+			throw notSupported(request, 'значок роли');
+		}
+		const response = await request.api.guild.createRole(
+			{
+				guildId: guildIdOf(request),
+				name: typeof body.name === 'string' ? body.name : '',
+				permissions: corePermissions(body.permissions),
+				color: typeof body.color === 'number' ? body.color : 0,
+			},
+			{signal: request.signal},
+		);
+		return role(present(request, response.role, 'роль'));
+	}),
+
+	/** Значок и эмодзи роли спрятаны (`Capabilities.expressions`). */
+	route('PATCH', '/guilds/:guild_id/roles/:role_id', async (request) => {
+		const body = bodyOf(request);
+		rejectUnknown(request, body, ROLE_FIELDS);
+		const response = await request.api.guild.updateRole(
+			{
+				guildId: guildIdOf(request),
+				roleId: snowflake(request.params.role_id),
+				...(typeof body.name === 'string' && {name: body.name}),
+				...(typeof body.color === 'number' && {color: body.color}),
+				...('permissions' in body && {permissions: corePermissions(body.permissions)}),
+				...(typeof body.hoist === 'boolean' && {hoist: body.hoist}),
+				...(typeof body.mentionable === 'boolean' && {mentionable: body.mentionable}),
+			},
+			{signal: request.signal},
+		);
+		return role(present(request, response.role, 'роль'));
+	}),
+
+	route('DELETE', '/guilds/:guild_id/roles/:role_id', async (request) => {
+		await request.api.guild.deleteRole(
+			{guildId: guildIdOf(request), roleId: snowflake(request.params.role_id)},
+			{signal: request.signal},
+		);
+		return undefined;
+	}),
+
+	/**
+	 * Порядок ролей одной записью (`ReorderRoles`). Fluxer шлёт роли, которые может двигать, с
+	 * позициями (выше — больше); ядру — тот же набор снизу вверх. Остальные роли остаются на местах.
+	 */
+	route('PATCH', '/guilds/:guild_id/roles', async (request) => {
+		const body = request.body;
+		if (!Array.isArray(body)) throw invalidField(request, 'roles');
+		const roleIds = (body as Array<{id?: unknown; position?: unknown} | null>)
+			.map((item) => ({id: snowflake(item?.id), position: typeof item?.position === 'number' ? item.position : 0}))
+			.sort((a, b) => a.position - b.position)
+			.map((item) => item.id);
+		const response = await request.api.guild.reorderRoles(
+			{guildId: guildIdOf(request), roleIds},
+			{signal: request.signal},
+		);
+		return response.roles.map(role);
+	}),
+
+	// --- Участники ---
+
+	/** Ник; свой — `@me`. Тайм-аут, голос и профиль в сообществе спрятаны (`Capabilities`). */
+	route('PATCH', '/guilds/:guild_id/members/:user_id', async (request) => {
+		const gateway = requireGateway(request);
+		const body = bodyOf(request);
+		rejectUnknown(request, body, new Set(['nick']));
+		const param = request.params.user_id;
+		const userId = param === '@me' ? gateway.translateContext().selfId : snowflake(param);
+		const response = await request.api.guild.updateMember(
+			{
+				guildId: guildIdOf(request),
+				userId,
+				...('nick' in body && {nickname: typeof body.nick === 'string' ? body.nick : ''}),
+			},
+			{signal: request.signal},
+		);
+		return memberShape(gateway, present(request, response.member, 'участника'));
+	}),
+
+	route('PUT', '/guilds/:guild_id/members/:user_id/roles/:role_id', (request) => setRoles(request, true)),
+	route('DELETE', '/guilds/:guild_id/members/:user_id/roles/:role_id', (request) => setRoles(request, false)),
+
+	/** Исключить; причина — из заголовка Fluxer, для журнала модерации (пока не хранится). */
+	route('DELETE', '/guilds/:guild_id/members/:user_id', async (request) => {
+		await request.api.guild.kickMember(
+			{guildId: guildIdOf(request), userId: snowflake(request.params.user_id), reason: request.reason ?? ''},
+			{signal: request.signal},
+		);
+		return undefined;
+	}),
+
+	/** Бан с причиной. Удаление сообщений и бан на срок спрятаны (`Capabilities.moderationExtras`). */
+	route('PUT', '/guilds/:guild_id/bans/:user_id', async (request) => {
+		const body = bodyOf(request);
+		if (typeof body.delete_message_seconds === 'number' && body.delete_message_seconds > 0) {
+			throw notSupported(request, 'удаление сообщений при бане');
+		}
+		if (typeof body.ban_duration_seconds === 'number' && body.ban_duration_seconds > 0) {
+			throw notSupported(request, 'бан на срок');
+		}
+		await request.api.guild.banMember(
+			{
+				guildId: guildIdOf(request),
+				userId: snowflake(request.params.user_id),
+				reason: typeof body.reason === 'string' ? body.reason : '',
+			},
+			{signal: request.signal},
+		);
+		return undefined;
+	}),
+
+	route('DELETE', '/guilds/:guild_id/bans/:user_id', async (request) => {
+		await request.api.guild.unbanMember(
+			{guildId: guildIdOf(request), userId: snowflake(request.params.user_id)},
+			{signal: request.signal},
+		);
+		return undefined;
+	}),
+
+	route('GET', '/guilds/:guild_id/bans', async (request) => {
+		const response = await request.api.guild.listBans({guildId: guildIdOf(request)}, {signal: request.signal});
+		const users = new Map(response.users.map((user) => [user.userId, user]));
+		return response.bans.map((ban) => {
+			const user = users.get(ban.userId);
+			return {
+				user: user !== undefined ? userCard(user) : unknownUser(ban.userId),
+				reason: ban.reason || null,
+				moderator_id: ban.bannedById !== 0n ? id(ban.bannedById) : null,
+				banned_at: isoFromMs(ban.bannedAtMs),
+				expires_at: null,
+			};
+		});
+	}),
+];
+

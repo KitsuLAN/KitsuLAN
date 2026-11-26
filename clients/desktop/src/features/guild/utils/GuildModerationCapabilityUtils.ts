@@ -6,6 +6,7 @@ import {useRoleHierarchy} from '@app/features/permissions/hooks/useRoleHierarchy
 import Permission from '@app/features/permissions/state/Permission';
 import * as PermissionUtils from '@app/features/permissions/utils/PermissionUtils';
 import type {User} from '@app/features/user/models/User';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 
 interface GuildModerationCapabilityOptions {
@@ -30,7 +31,12 @@ function resolveGuildModerationCapabilities(options: GuildModerationCapabilityOp
 	return {
 		canKick: canModerateTarget && options.canKickMembers,
 		canBan: canModerateTarget && options.canBanMembers,
-		canTimeout: canModerateTarget && options.canModerateMembers && !options.targetHasAdministratorPermission,
+		// KitsuLAN: тайм-аутов у ядра нет (Capabilities.moderationExtras).
+		canTimeout:
+			KitsulanCapabilities.moderationExtras &&
+			canModerateTarget &&
+			options.canModerateMembers &&
+			!options.targetHasAdministratorPermission,
 	};
 }
 

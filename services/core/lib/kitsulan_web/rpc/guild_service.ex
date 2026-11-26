@@ -5,11 +5,12 @@ defmodule KitsulanWeb.Rpc.GuildService do
 
   alias Kitsulan.{Error, Guilds}
   alias Kitsulan.Guild.V1, as: V1
-  alias KitsulanWeb.Rpc.Proto
+  alias KitsulanWeb.Rpc.{Limits, Proto}
 
   rpc "CreateGuild", V1.CreateGuildRequest, V1.CreateGuildResponse, idempotency_key: true
   rpc "UpdateGuild", V1.UpdateGuildRequest, V1.UpdateGuildResponse
   rpc "DeleteGuild", V1.DeleteGuildRequest, V1.DeleteGuildResponse
+  rpc "TransferOwnership", V1.TransferOwnershipRequest, V1.TransferOwnershipResponse
 
   rpc "CreateChannel", V1.CreateChannelRequest, V1.CreateChannelResponse, idempotency_key: true
   rpc "UpdateChannel", V1.UpdateChannelRequest, V1.UpdateChannelResponse
@@ -23,9 +24,16 @@ defmodule KitsulanWeb.Rpc.GuildService do
       V1.DeletePermissionOverwriteRequest,
       V1.DeletePermissionOverwriteResponse
 
+  rpc "ReplacePermissionOverwrites",
+      V1.ReplacePermissionOverwritesRequest,
+      V1.ReplacePermissionOverwritesResponse
+
+  rpc "ReorderChannels", V1.ReorderChannelsRequest, V1.ReorderChannelsResponse
+
   rpc "CreateRole", V1.CreateRoleRequest, V1.CreateRoleResponse, idempotency_key: true
   rpc "UpdateRole", V1.UpdateRoleRequest, V1.UpdateRoleResponse
   rpc "DeleteRole", V1.DeleteRoleRequest, V1.DeleteRoleResponse
+  rpc "ReorderRoles", V1.ReorderRolesRequest, V1.ReorderRolesResponse
 
   rpc "UpdateMember", V1.UpdateMemberRequest, V1.UpdateMemberResponse
   rpc "KickMember", V1.KickMemberRequest, V1.KickMemberResponse
@@ -34,6 +42,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "ListBans", V1.ListBansRequest, V1.ListBansResponse
 
   rpc "CreateInvite", V1.CreateInviteRequest, V1.CreateInviteResponse, idempotency_key: true
+  rpc "ListInvites", V1.ListInvitesRequest, V1.ListInvitesResponse
+  rpc "RevokeInvite", V1.RevokeInviteRequest, V1.RevokeInviteResponse
   rpc "GetInvite", V1.GetInviteRequest, V1.GetInviteResponse, auth: :none
   rpc "JoinByInvite", V1.JoinByInviteRequest, V1.JoinByInviteResponse
   rpc "LeaveGuild", V1.LeaveGuildRequest, V1.LeaveGuildResponse
@@ -78,6 +88,16 @@ defmodule KitsulanWeb.Rpc.GuildService do
          do: {:ok, %V1.DeleteGuildResponse{}}
   end
 
+  def transfer_ownership(%V1.TransferOwnershipRequest{} = r, ctx) do
+    user = Integer.to_string(ctx.user.id)
+
+    with :ok <- Limits.check(:transfer_ownership, ctx.remote_ip, user),
+         {:ok, guild} <-
+           Guilds.transfer_ownership(r.guild_id, ctx.user.id, r.user_id, r.password) do
+      {:ok, %V1.TransferOwnershipResponse{guild: Proto.guild(guild)}}
+    end
+  end
+
   # --- Каналы ---
 
   def create_channel(%V1.CreateChannelRequest{} = r, ctx) do
@@ -85,7 +105,11 @@ defmodule KitsulanWeb.Rpc.GuildService do
       kind: Proto.channel_kind(r.kind),
       name: r.name,
       parent_id: if(r.parent_id > 0, do: r.parent_id),
-      position: r.position
+      position: r.position,
+      topic: r.topic,
+      nsfw: r.nsfw,
+      slowmode_ms: r.slowmode_ms,
+      overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
     }
 
     with {:ok, channel} <- Guilds.create_channel(r.guild_id, ctx.user.id, attrs) do
@@ -133,6 +157,39 @@ defmodule KitsulanWeb.Rpc.GuildService do
     end
   end
 
+  def replace_permission_overwrites(%V1.ReplacePermissionOverwritesRequest{} = r, ctx) do
+    overwrites = Enum.map(r.overwrites, &overwrite_attrs/1)
+
+    with {:ok, channel} <-
+           Guilds.replace_overwrites(r.guild_id, ctx.user.id, r.channel_id, overwrites) do
+      {:ok, %V1.ReplacePermissionOverwritesResponse{channel: Proto.channel(channel)}}
+    end
+  end
+
+  def reorder_channels(%V1.ReorderChannelsRequest{} = r, ctx) do
+    placements =
+      Enum.map(r.placements, fn p ->
+        %{
+          channel_id: p.channel_id,
+          parent_id: if(p.parent_id > 0, do: p.parent_id),
+          after_id: if(p.after_id > 0, do: p.after_id)
+        }
+      end)
+
+    with {:ok, channels} <- Guilds.reorder_channels(r.guild_id, ctx.user.id, placements) do
+      {:ok, %V1.ReorderChannelsResponse{channels: Enum.map(channels, &Proto.channel/1)}}
+    end
+  end
+
+  defp overwrite_attrs(o) do
+    %{
+      target: Proto.overwrite_target(o.target),
+      target_id: o.target_id,
+      allow: o.allow,
+      deny: o.deny
+    }
+  end
+
   def delete_permission_overwrite(%V1.DeletePermissionOverwriteRequest{} = r, ctx) do
     target = Proto.overwrite_target(r.target)
 
@@ -170,6 +227,12 @@ defmodule KitsulanWeb.Rpc.GuildService do
   def delete_role(%V1.DeleteRoleRequest{} = r, ctx) do
     with {:ok, _} <- Guilds.delete_role(r.guild_id, ctx.user.id, r.role_id),
          do: {:ok, %V1.DeleteRoleResponse{}}
+  end
+
+  def reorder_roles(%V1.ReorderRolesRequest{} = r, ctx) do
+    with {:ok, roles} <- Guilds.reorder_roles(r.guild_id, ctx.user.id, r.role_ids) do
+      {:ok, %V1.ReorderRolesResponse{roles: Enum.map(roles, &Proto.role/1)}}
+    end
   end
 
   # --- Участники ---
@@ -216,6 +279,22 @@ defmodule KitsulanWeb.Rpc.GuildService do
     end
   end
 
+  def list_invites(%V1.ListInvitesRequest{} = r, ctx) do
+    with {:ok, %{invites: invites, users: users}} <-
+           Guilds.list_invites(r.guild_id, ctx.user.id, r.channel_id) do
+      {:ok,
+       %V1.ListInvitesResponse{
+         invites: Enum.map(invites, &Proto.invite/1),
+         users: Enum.map(users, &Proto.user/1)
+       }}
+    end
+  end
+
+  def revoke_invite(%V1.RevokeInviteRequest{code: code}, ctx) do
+    with {:ok, _} <- Guilds.revoke_invite(ctx.user.id, code),
+         do: {:ok, %V1.RevokeInviteResponse{}}
+  end
+
   def get_invite(%V1.GetInviteRequest{code: code}, _ctx) do
     with {:ok, preview} <- Guilds.get_invite(code) do
       {:ok,
@@ -224,8 +303,10 @@ defmodule KitsulanWeb.Rpc.GuildService do
          preview: %V1.GuildPreview{
            guild: Proto.guild(preview.guild),
            member_count: preview.member_count,
-           online_count: preview.online_count
-         }
+           online_count: preview.online_count,
+           channel_kind: Proto.channel_kind_proto(preview.channel_kind)
+         },
+         inviter: preview.inviter && Proto.user(preview.inviter)
        }}
     end
   end

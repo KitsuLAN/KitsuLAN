@@ -16,6 +16,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {GuildFeatures, type GuildSplashCardAlignmentValue} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -147,16 +148,19 @@ export const BrandingSection: React.FC<{
 				className={styles.brandingContent}
 				data-flx="guild.guild-tabs.guild-overview-tab.branding-section.branding-content"
 			>
-				<GuildIconUploadField
-					guild={guild}
-					form={form}
-					canManageGuild={canManageGuild}
-					previewIconUrl={previewIconUrl}
-					setPreviewIconUrl={setPreviewIconUrl}
-					hasClearedIcon={hasClearedIcon}
-					setHasClearedIcon={setHasClearedIcon}
-					data-flx="guild.guild-tabs.guild-overview-tab.branding-section.guild-icon-upload-field"
-				/>
+				{/* KitsuLAN: значок сообщества — с блобами в Ш6 (Capabilities.guildImages). */}
+				{KitsulanCapabilities.guildImages && (
+					<GuildIconUploadField
+						guild={guild}
+						form={form}
+						canManageGuild={canManageGuild}
+						previewIconUrl={previewIconUrl}
+						setPreviewIconUrl={setPreviewIconUrl}
+						hasClearedIcon={hasClearedIcon}
+						setHasClearedIcon={setHasClearedIcon}
+						data-flx="guild.guild-tabs.guild-overview-tab.branding-section.guild-icon-upload-field"
+					/>
+				)}
 				<Input
 					data-flx="guild.guild-tabs.guild-overview-tab.branding-section.input.text"
 					{...form.register('name')}

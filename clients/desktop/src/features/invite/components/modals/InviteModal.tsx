@@ -47,6 +47,7 @@ import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import {Spinner} from '@app/features/ui/components/Spinner';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {SteppedCarousel} from '@app/features/ui/stepped_carousel/SteppedCarousel';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useCopyLinkHandler} from '@app/lib/copy-link';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import {MAX_INVITE_AGE_SECONDS, MAX_INVITE_USES} from '@fluxer/constants/src/LimitConstants';
@@ -504,13 +505,16 @@ const InviteModalContent = observer(function InviteModalContent({
 										data-flx="invite.invite-modal.input.set-max-uses.number"
 									/>
 								)}
-								<Switch
-									label={i18n._(GRANT_TEMPORARY_MEMBERSHIP_DESCRIPTOR)}
-									description={i18n._(MEMBERS_WILL_BE_REMOVED_WHEN_THEY_GO_OFFLINE_DESCRIPTOR)}
-									value={temporary}
-									onChange={setTemporary}
-									data-flx="invite.invite-modal.switch.set-temporary"
-								/>
+								{/* KitsuLAN: временного членства нет (Capabilities.moderationExtras). */}
+								{KitsulanCapabilities.moderationExtras && (
+									<Switch
+										label={i18n._(GRANT_TEMPORARY_MEMBERSHIP_DESCRIPTOR)}
+										description={i18n._(MEMBERS_WILL_BE_REMOVED_WHEN_THEY_GO_OFFLINE_DESCRIPTOR)}
+										value={temporary}
+										onChange={setTemporary}
+										data-flx="invite.invite-modal.switch.set-temporary"
+									/>
+								)}
 							</div>
 						)}
 					</SteppedCarousel>

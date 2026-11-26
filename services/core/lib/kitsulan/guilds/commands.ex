@@ -19,6 +19,8 @@ defmodule Kitsulan.Guilds.Commands do
   @max_channels 500
   @max_roles 250
   @max_guilds_per_user 100
+  # Медленный режим — до 6 часов, как в Discord.
+  @max_slowmode_ms 6 * 3_600_000
 
   # --- Гильдия ---
 
@@ -39,28 +41,93 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  @doc """
+  Передать владение участнику (Р78). Пароль владельца проверяет вызывающий
+  (`Kitsulan.Guilds.transfer_ownership/4`) до процесса гильдии: Argon2 не
+  держит процесс.
+  """
+  def transfer_ownership(%State{} = state, actor, user_id) do
+    cond do
+      not Permissions.owner?(state, actor) ->
+        deny_or_hide(state, actor, "передать владение может только владелец")
+
+      not Map.has_key?(state.members, user_id) ->
+        {:error, Error.new(:not_found, "участник не найден")}
+
+      user_id == actor ->
+        {:ok, state.guild, state, []}
+
+      true ->
+        guild = state.guild |> Ecto.Changeset.change(owner_id: user_id) |> Repo.update!()
+        {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}, :permissions_changed]}
+    end
+  end
+
   # --- Каналы ---
 
+  @doc """
+  Канал сразу целиком — с темой, NSFW, медленным режимом и своими
+  переопределениями: закрытый канал ни мгновения не бывает открытым.
+  """
   def create_channel(%State{} = state, actor, attrs) do
+    overwrites = Map.get(attrs, :overwrites, [])
+
     with :ok <- require_guild(state, actor, :manage_channels),
          :ok <- below_limit(map_size(state.channels), @max_channels, "каналов в гильдии"),
          {:ok, name} <- check_name(attrs.name, "name", 100),
          :ok <- check_kind(attrs.kind),
-         :ok <- check_parent(state, attrs.kind, attrs.parent_id) do
+         :ok <- check_parent(state, attrs.kind, attrs.parent_id),
+         {:ok, extra} <- new_channel_extras(attrs),
+         :ok <- if(overwrites == [], do: :ok, else: require_guild(state, actor, :manage_roles)),
+         :ok <- check_overwrites(state, actor, [], overwrites) do
       position = attrs[:position] || next_channel_position(state, attrs.parent_id)
+      id = Snowflake.next_id()
+      rows = Enum.map(overwrites, &overwrite_row(id, &1))
 
       channel =
-        Repo.insert!(%Channel{
-          id: Snowflake.next_id(),
-          guild_id: state.guild.id,
-          parent_id: attrs.parent_id,
-          kind: attrs.kind,
-          name: name,
-          position: position
-        })
+        Repo.transaction(fn ->
+          channel =
+            Repo.insert!(
+              struct(
+                %Channel{
+                  id: id,
+                  guild_id: state.guild.id,
+                  parent_id: attrs.parent_id,
+                  kind: attrs.kind,
+                  name: name,
+                  position: position
+                },
+                extra
+              )
+            )
+
+          Enum.each(rows, &Repo.insert!/1)
+          %{channel | overwrites: rows}
+        end)
+        |> elem(1)
 
       state = put_in(state.channels[channel.id], channel)
       {:ok, channel, state, [{:channel_created, channel}]}
+    end
+  end
+
+  defp new_channel_extras(attrs) do
+    topic = attrs |> Map.get(:topic, "") |> String.slice(0, 1024)
+    nsfw = Map.get(attrs, :nsfw, false)
+    slowmode_ms = Map.get(attrs, :slowmode_ms, 0)
+
+    cond do
+      nsfw and attrs.kind not in [:text, :voice] ->
+        {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}
+
+      slowmode_ms > 0 and attrs.kind != :text ->
+        {:error, Error.invalid("slowmode_ms", "только у текстового канала")}
+
+      slowmode_ms > @max_slowmode_ms ->
+        {:error, Error.invalid("slowmode_ms", "не больше 6 часов")}
+
+      true ->
+        {:ok, [topic: topic, nsfw: nsfw, slowmode_ms: slowmode_ms]}
     end
   end
 
@@ -132,7 +199,144 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  @doc """
+  Заменить переопределения канала целиком. Права «не больше своих» проверяются
+  только у тех целей, чьё переопределение меняется.
+  """
+  def replace_overwrites(%State{} = state, actor, channel_id, overwrites) do
+    with :ok <- require_guild(state, actor, :manage_roles),
+         {:ok, channel} <- fetch_channel(state, channel_id),
+         :ok <- check_overwrites(state, actor, channel.overwrites, overwrites) do
+      rows = Enum.map(overwrites, &overwrite_row(channel.id, &1))
+
+      Repo.transaction(fn ->
+        Repo.delete_all(from o in Overwrite, where: o.channel_id == ^channel.id)
+        Enum.each(rows, &Repo.insert!/1)
+      end)
+
+      replace_channel_overwrites(state, channel, rows)
+    end
+  end
+
+  @doc """
+  Перестановка каналов одной записью. Перемещения применяются по порядку к
+  спискам родителей; каналы вне запроса, в том числе невидимые пользователю,
+  сохраняют порядок между собой. Затем места в затронутых родителях
+  нумеруются заново.
+  """
+  def reorder_channels(%State{} = state, actor, placements) do
+    with :ok <- require_guild(state, actor, :manage_channels),
+         {:ok, orders} <- apply_placements(state, channel_orders(state), placements) do
+      changed =
+        for {parent_id, ids} <- orders,
+            {id, position} <- Enum.with_index(ids),
+            channel = state.channels[id],
+            channel.parent_id != parent_id or channel.position != position,
+            do: %{channel | parent_id: parent_id, position: position}
+
+      Repo.transaction(fn ->
+        for channel <- changed do
+          Repo.update_all(from(c in Channel, where: c.id == ^channel.id),
+            set: [parent_id: channel.parent_id, position: channel.position]
+          )
+        end
+      end)
+
+      moved_parent? = Enum.any?(changed, &(&1.parent_id != state.channels[&1.id].parent_id))
+      state = Enum.reduce(changed, state, &put_in(&2.channels[&1.id], &1))
+      events = Enum.map(changed, &{:channel_updated, &1})
+      extra = if moved_parent?, do: [:permissions_changed], else: []
+      {:ok, changed, state, events ++ extra}
+    end
+  end
+
+  # Родитель → каналы по порядку (позиция, затем id).
+  defp channel_orders(state) do
+    state.channels
+    |> Map.values()
+    |> Enum.sort_by(&{&1.position, &1.id})
+    |> Enum.group_by(& &1.parent_id, & &1.id)
+  end
+
+  defp apply_placements(state, orders, placements) do
+    Enum.reduce_while(placements, {:ok, orders}, fn placement, {:ok, orders} ->
+      case apply_placement(state, orders, placement) do
+        {:ok, orders} -> {:cont, {:ok, orders}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp apply_placement(state, orders, %{channel_id: id, parent_id: parent_id, after_id: after_id}) do
+    with {:ok, channel} <- fetch_channel(state, id),
+         :ok <- check_parent(state, channel.kind, parent_id) do
+      orders = Map.new(orders, fn {parent, ids} -> {parent, List.delete(ids, id)} end)
+      siblings = Map.get(orders, parent_id, [])
+
+      index =
+        cond do
+          after_id == nil -> 0
+          after_id == id -> nil
+          true -> with i when i != nil <- Enum.find_index(siblings, &(&1 == after_id)), do: i + 1
+        end
+
+      if index == nil,
+        do: {:error, Error.invalid("placements.after_id", "соседа нет в этом родителе")},
+        else: {:ok, Map.put(orders, parent_id, List.insert_at(siblings, index, id))}
+    end
+  end
+
   # --- Роли ---
+
+  @doc """
+  Перестановка ролей одной записью: перечисленные роли занимают свои же места
+  в новом порядке, остальные не двигаются. Двигать можно только роли ниже
+  своей высшей.
+  """
+  def reorder_roles(%State{} = state, actor, role_ids) do
+    with :ok <- require_guild(state, actor, :manage_roles),
+         :ok <- check_role_list(state, role_ids) do
+      slots = role_ids |> Enum.map(&state.roles[&1].position) |> Enum.sort()
+
+      changed =
+        for {id, position} <- Enum.zip(role_ids, slots),
+            role = state.roles[id],
+            role.position != position,
+            do: {role, position}
+
+      if Enum.all?(changed, fn {role, position} ->
+           Permissions.above_role?(state, actor, role.position) and
+             Permissions.above_role?(state, actor, position)
+         end) do
+        Repo.transaction(fn ->
+          for {role, position} <- changed do
+            Repo.update_all(from(r in Role, where: r.id == ^role.id), set: [position: position])
+          end
+        end)
+
+        updated = Enum.map(changed, fn {role, position} -> %{role | position: position} end)
+        state = Enum.reduce(updated, state, &put_in(&2.roles[&1.id], &1))
+        events = Enum.map(updated, &{:role_updated, &1})
+        extra = if updated == [], do: [], else: [:permissions_changed]
+        {:ok, updated, state, events ++ extra}
+      else
+        {:error, Error.new(:permission_denied, "роль выше вашей высшей роли")}
+      end
+    end
+  end
+
+  defp check_role_list(state, role_ids) do
+    cond do
+      Enum.uniq(role_ids) != role_ids ->
+        {:error, Error.invalid("role_ids", "роль дважды")}
+
+      Enum.any?(role_ids, &(not Map.has_key?(state.roles, &1) or &1 == state.guild.id)) ->
+        {:error, Error.invalid("role_ids", "нет такой роли")}
+
+      true ->
+        :ok
+    end
+  end
 
   def create_role(%State{} = state, actor, attrs) do
     with :ok <- require_guild(state, actor, :manage_roles),
@@ -344,14 +548,71 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  @doc "Действующие инвайты гильдии (`channel_id` 0) или канала — новые первыми."
+  def list_invites(%State{} = state, actor, channel_id) do
+    with :ok <- list_invites_permission(state, actor, channel_id) do
+      now = DateTime.utc_now()
+
+      invites =
+        from(i in Invite, where: i.guild_id == ^state.guild.id, order_by: [desc: i.inserted_at])
+        |> then(&if(channel_id > 0, do: where(&1, [i], i.channel_id == ^channel_id), else: &1))
+        |> Repo.all()
+        |> Enum.filter(&usable?(&1, now))
+
+      inviter_ids = invites |> Enum.map(& &1.inviter_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+      users = Repo.all(from u in User, where: u.id in ^inviter_ids)
+      {:ok, %{invites: invites, users: users}, state, []}
+    end
+  end
+
+  defp list_invites_permission(state, actor, 0), do: require_guild(state, actor, :manage_guild)
+
+  defp list_invites_permission(state, actor, channel_id) do
+    with :ok <- require_member(state, actor),
+         {:ok, _channel} <- fetch_channel(state, channel_id) do
+      if Permissions.has?(Permissions.in_channel(state, actor, channel_id), :manage_channels),
+        do: :ok,
+        else: {:error, Error.new(:permission_denied, "нет права manage_channels в канале")}
+    end
+  end
+
+  @doc "Отозвать инвайт: автор, `manage_guild` или `manage_channels` в канале инвайта."
+  def revoke_invite(%State{} = state, actor, code) do
+    with :ok <- require_member(state, actor),
+         %Invite{guild_id: guild_id} = invite when guild_id == state.guild.id <-
+           Repo.get(Invite, Secret.canonical_code(code)) do
+      channel_ok? =
+        invite.channel_id != nil and Map.has_key?(state.channels, invite.channel_id) and
+          Permissions.has?(
+            Permissions.in_channel(state, actor, invite.channel_id),
+            :manage_channels
+          )
+
+      if invite.inviter_id == actor or channel_ok? or
+           Permissions.has?(Permissions.in_guild(state, actor), :manage_guild) do
+        Repo.delete!(invite)
+        {:ok, :revoked, state, []}
+      else
+        {:error, Error.new(:permission_denied, "отозвать может автор или manage_guild")}
+      end
+    else
+      {:error, _} = error -> error
+      _ -> {:error, invalid_invite()}
+    end
+  end
+
   @doc "Инвайт и вид гильдии до вступления: без проверки прав."
   def preview(%State{} = state, code) do
     with {:ok, invite} <- usable_invite(state, code) do
+      channel = invite.channel_id && state.channels[invite.channel_id]
+
       preview = %{
         invite: invite,
         guild: state.guild,
         member_count: map_size(state.members),
-        online_count: MapSet.size(state.online)
+        online_count: MapSet.size(state.online),
+        channel_kind: channel && channel.kind,
+        inviter: invite.inviter_id && Repo.get(User, invite.inviter_id)
       }
 
       {:ok, preview, state, []}
@@ -531,6 +792,54 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  # Цели существуют и не повторяются; права «не больше своих» — у меняющихся.
+  defp check_overwrites(state, actor, current, overwrites) do
+    targets = Enum.map(overwrites, &{&1.target, &1.target_id})
+    old = Map.new(current, &{{&1.target, &1.target_id}, {&1.allow, &1.deny}})
+
+    new =
+      Map.new(
+        overwrites,
+        &{{&1.target, &1.target_id}, {Permissions.known(&1.allow), Permissions.known(&1.deny)}}
+      )
+
+    changed_masks =
+      for key <- Enum.uniq(Map.keys(old) ++ Map.keys(new)),
+          Map.get(old, key) != Map.get(new, key) do
+        {old_allow, old_deny} = Map.get(old, key, {0, 0})
+        {new_allow, new_deny} = Map.get(new, key, {0, 0})
+        old_allow ||| old_deny ||| new_allow ||| new_deny
+      end
+
+    with :ok <-
+           if(Enum.uniq(targets) == targets,
+             do: :ok,
+             else: {:error, Error.invalid("overwrites", "цель дважды")}
+           ),
+         :ok <- first_error(overwrites, &check_overwrite_target(state, &1)) do
+      first_error(changed_masks, &within_own(state, actor, &1))
+    end
+  end
+
+  defp first_error(items, check) do
+    Enum.reduce_while(items, :ok, fn item, :ok ->
+      case check.(item) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp overwrite_row(channel_id, overwrite) do
+    %Overwrite{
+      channel_id: channel_id,
+      target: overwrite.target,
+      target_id: overwrite.target_id,
+      allow: Permissions.known(overwrite.allow),
+      deny: Permissions.known(overwrite.deny)
+    }
+  end
+
   defp check_overwrite_target(state, %{target: :role, target_id: id}) do
     if Map.has_key?(state.roles, id),
       do: :ok,
@@ -575,24 +884,20 @@ defmodule Kitsulan.Guilds.Commands do
   defp invites_open(_state), do: :ok
 
   defp usable_invite(state, code) do
-    now = DateTime.utc_now()
-
     case Repo.get(Invite, Secret.canonical_code(code)) do
       %Invite{guild_id: guild_id} = invite when guild_id == state.guild.id ->
-        cond do
-          invite.expires_at && DateTime.compare(invite.expires_at, now) != :gt ->
-            {:error, invalid_invite()}
-
-          invite.max_uses > 0 and invite.uses >= invite.max_uses ->
-            {:error, invalid_invite()}
-
-          true ->
-            {:ok, invite}
-        end
+        if usable?(invite, DateTime.utc_now()),
+          do: {:ok, invite},
+          else: {:error, invalid_invite()}
 
       _ ->
         {:error, invalid_invite()}
     end
+  end
+
+  defp usable?(invite, now) do
+    not ((invite.expires_at && DateTime.compare(invite.expires_at, now) != :gt) ||
+           (invite.max_uses > 0 and invite.uses >= invite.max_uses))
   end
 
   defp invalid_invite, do: Error.new(:not_found, "инвайт недействителен или исчерпан")
@@ -631,9 +936,6 @@ defmodule Kitsulan.Guilds.Commands do
          {:error, Error.invalid("default_notification_level", "неизвестный уровень уведомлений")}}
     end)
   end
-
-  # До 6 часов, как в Discord.
-  @max_slowmode_ms 6 * 3_600_000
 
   defp channel_changes(state, actor, channel, attrs) do
     Enum.reduce_while(attrs, {:ok, []}, fn
