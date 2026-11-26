@@ -10,6 +10,7 @@ defmodule KitsulanWeb.Router do
   forward "/rpc", KitsulanWeb.Connect,
     services: [
       KitsulanWeb.Rpc.InstanceService,
-      KitsulanWeb.Rpc.IdentityService
+      KitsulanWeb.Rpc.IdentityService,
+      KitsulanWeb.Rpc.GuildService
     ]
 end

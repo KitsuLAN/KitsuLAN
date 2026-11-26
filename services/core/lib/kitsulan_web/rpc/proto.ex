@@ -95,6 +95,98 @@ defmodule KitsulanWeb.Rpc.Proto do
     %{name: name, client_kind: kind, client_version: client.version}
   end
 
+  # --- Гильдии ---
+
+  @channel_kinds %{
+    text: :CHANNEL_KIND_TEXT,
+    voice: :CHANNEL_KIND_VOICE,
+    category: :CHANNEL_KIND_CATEGORY
+  }
+
+  @overwrite_targets %{role: :OVERWRITE_TARGET_ROLE, member: :OVERWRITE_TARGET_MEMBER}
+
+  def channel_kind(value), do: from_proto(@channel_kinds, value)
+  def overwrite_target(value), do: from_proto(@overwrite_targets, value)
+
+  def guild(guild) do
+    %Kitsulan.Guild.V1.Guild{
+      guild_id: guild.id,
+      name: guild.name,
+      description: guild.description,
+      icon_blake3: guild.icon_blake3 || "",
+      owner_id: guild.owner_id
+    }
+  end
+
+  def channel(channel) do
+    %Kitsulan.Guild.V1.Channel{
+      channel_id: channel.id,
+      guild_id: channel.guild_id,
+      parent_id: channel.parent_id || 0,
+      kind: Map.fetch!(@channel_kinds, channel.kind),
+      name: channel.name,
+      topic: channel.topic,
+      position: channel.position,
+      overwrites: Enum.map(channel.overwrites, &overwrite/1)
+    }
+  end
+
+  def overwrite(overwrite) do
+    %Kitsulan.Guild.V1.PermissionOverwrite{
+      target: Map.fetch!(@overwrite_targets, overwrite.target),
+      target_id: overwrite.target_id,
+      allow: overwrite.allow,
+      deny: overwrite.deny
+    }
+  end
+
+  def role(role) do
+    %Kitsulan.Guild.V1.Role{
+      role_id: role.id,
+      guild_id: role.guild_id,
+      name: role.name,
+      color: role.color,
+      position: role.position,
+      permissions: role.permissions,
+      hoist: role.hoist,
+      mentionable: role.mentionable
+    }
+  end
+
+  def member(member) do
+    %Kitsulan.Guild.V1.Member{
+      guild_id: member.guild_id,
+      user_id: member.user_id,
+      nickname: member.nickname,
+      role_ids: member.role_ids,
+      joined_at_ms: to_ms(member.joined_at)
+    }
+  end
+
+  def invite(invite) do
+    %Kitsulan.Guild.V1.Invite{
+      code: invite.code,
+      guild_id: invite.guild_id,
+      channel_id: invite.channel_id || 0,
+      inviter_id: invite.inviter_id || 0,
+      expires_at_ms: to_ms(invite.expires_at),
+      max_uses: invite.max_uses,
+      uses: invite.uses
+    }
+  end
+
+  def ban(ban) do
+    %Kitsulan.Guild.V1.Ban{
+      user_id: ban.user_id,
+      reason: ban.reason,
+      banned_by_id: ban.banned_by_id || 0,
+      banned_at_ms: to_ms(ban.inserted_at)
+    }
+  end
+
+  defp from_proto(map, value),
+    do: Enum.find_value(map, fn {atom, proto} -> if proto == value, do: atom end)
+
   def to_ms(nil), do: 0
   def to_ms(%DateTime{} = at), do: DateTime.to_unix(at, :millisecond)
 end

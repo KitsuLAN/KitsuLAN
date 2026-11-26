@@ -7,6 +7,8 @@ syntax = "proto3";
 // гильдии, без поиска по базе.
 package kitsulan.guild.v1;
 
+import "kitsulan/identity/v1/identity.proto";
+
 // Права: номера битов в масках `Role.permissions`,
 // `PermissionOverwrite.allow` и `PermissionOverwrite.deny`.
 enum Permission {
@@ -77,6 +79,8 @@ message Channel {
   string topic = 6;
   // Порядок внутри родителя, по возрастанию.
   uint32 position = 7;
+  // Свои переопределения канала. Пусто — канал наследует переопределения своей
+  // категории (Р34); свои, если заданы, заменяют категорийные целиком.
   repeated PermissionOverwrite overwrites = 8;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
@@ -172,6 +176,18 @@ service GuildService {
   rpc KickMember(KickMemberRequest) returns (KickMemberResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Бан (Р35): участник выходит из гильдии, вернуться по инвайту — и
+  // зарегистрироваться по инвайту этой гильдии — не сможет. Забанить можно и
+  // того, кто сейчас не участник.
+  rpc BanMember(BanMemberRequest) returns (BanMemberResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc UnbanMember(UnbanMemberRequest) returns (UnbanMemberResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc ListBans(ListBansRequest) returns (ListBansResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
   // Без членства: посмотреть гильдию по коду до вступления.
@@ -192,6 +208,18 @@ service GuildService {
 message CreateGuildRequest {
   string name = 1;
   bytes icon_blake3 = 2;
+  // Начальные каналы (Р33): клиент присылает их на языке пользователя — так же
+  // устроены шаблоны гильдий. Пусто — один текстовый канал «general».
+  repeated InitialChannel initial_channels = 3;
+}
+
+// Канал, который создаётся вместе с гильдией.
+message InitialChannel {
+  ChannelKind kind = 1;
+  string name = 2;
+  // Категория — номер в том же списке начиная с 1; 0 — в корне. Категория
+  // идёт в списке раньше своих каналов.
+  uint32 parent = 3;
 }
 
 message CreateGuildResponse {
@@ -325,6 +353,39 @@ message KickMemberRequest {
 }
 
 message KickMemberResponse {}
+
+message Ban {
+  fixed64 user_id = 1;
+  string reason = 2;
+  fixed64 banned_by_id = 3;
+  int64 banned_at_ms = 4;
+}
+
+message BanMemberRequest {
+  fixed64 guild_id = 1;
+  fixed64 user_id = 2;
+  // Видна модераторам гильдии, не забаненному.
+  string reason = 3;
+}
+
+message BanMemberResponse {}
+
+message UnbanMemberRequest {
+  fixed64 guild_id = 1;
+  fixed64 user_id = 2;
+}
+
+message UnbanMemberResponse {}
+
+message ListBansRequest {
+  fixed64 guild_id = 1;
+}
+
+message ListBansResponse {
+  repeated Ban bans = 1;
+  // Забаненные и те, кто банил: объект не позже своего id.
+  repeated kitsulan.identity.v1.User users = 2;
+}
 
 message CreateInviteRequest {
   fixed64 guild_id = 1;

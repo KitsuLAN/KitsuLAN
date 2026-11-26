@@ -46,6 +46,15 @@ defmodule Kitsulan.Secret do
     |> String.replace("O", "0")
   end
 
+  @doc "Код в том виде, в каком он хранится открыто: `XXXXX-XXXXX`."
+  @spec canonical_code(String.t()) :: String.t()
+  def canonical_code(input) do
+    case normalize_code(input) do
+      <<a::binary-size(5), b::binary-size(5)>> -> a <> "-" <> b
+      other -> other
+    end
+  end
+
   @doc "Хеш кода для хранения и поиска — от канонического вида."
   @spec code_hash(String.t()) :: binary()
   def code_hash(code), do: hash(normalize_code(code))
