@@ -124,16 +124,16 @@ export function MembersTableHeaderRow({
 						</button>
 					</div>
 				</div>
-				<div
-					className={clsx(styles.headerCell, styles.joinMethodColumn)}
-					role="columnheader"
-					tabIndex={0}
-					data-flx="channel.guild-members-page.members-table-view.header-cell--4"
-				>
-					<div className={styles.thContent} data-flx="channel.guild-members-page.members-table-view.th-content--3">
-						<Trans>Join method</Trans>
-						{/* KitsuLAN: отбора по способу входа и пригласившему у ядра нет (Capabilities.memberJoinSource). */}
-						{KitsulanCapabilities.memberJoinSource && (
+				{/* KitsuLAN: способа входа и пригласившего у ядра нет (Capabilities.memberJoinSource). */}
+				{KitsulanCapabilities.memberJoinSource && (
+					<div
+						className={clsx(styles.headerCell, styles.joinMethodColumn)}
+						role="columnheader"
+						tabIndex={0}
+						data-flx="channel.guild-members-page.members-table-view.header-cell--4"
+					>
+						<div className={styles.thContent} data-flx="channel.guild-members-page.members-table-view.th-content--3">
+							<Trans>Join method</Trans>
 							<button
 								type="button"
 								className={clsx(styles.filterButton, joinMethodActive && styles.filterButtonActive)}
@@ -149,9 +149,9 @@ export function MembersTableHeaderRow({
 									data-flx="channel.guild-members-page.members-table-view.funnel-icon--3"
 								/>
 							</button>
-						)}
+						</div>
 					</div>
-				</div>
+				)}
 				<div
 					className={clsx(styles.headerCell, styles.rolesColumn)}
 					role="columnheader"

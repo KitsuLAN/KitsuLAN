@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Сообщения: история, отправка, правка, удаление — REST Fluxer → MessageService (шаг 5.2b).
+// Сообщения: история, отправка, правка, удаление — REST Fluxer → MessageService (шаг 5.2b);
+// реакции и закрепы — шаг 5.2в, часть 6 (Р75).
 
+import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
+import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
+import {notSupported} from '@app/kitsulan/rest/ChannelRoutes';
 import {snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeGateway, type BridgeRequest, fluxerError, type Route, route} from '@app/kitsulan/rest/RestBridge';
+import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {MessageReferenceTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
+import {ErrorCode} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import type {GetHistoryRequest, Message} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 
 interface ChannelTarget {
@@ -75,6 +81,55 @@ function undelivered(request: BridgeRequest, target: ChannelTarget, error: unkno
 	const code = APIErrorCodes.CANNOT_SEND_MESSAGES_TO_USER;
 	return fluxerError(request.method, request.path, 403, code, 'Сообщение не доставлено');
 }
+
+/** Реакция или закреп: сообщение канала. */
+interface MessageTarget extends ChannelTarget {
+	readonly messageId: bigint;
+}
+
+const messageTarget = (request: BridgeRequest): MessageTarget => ({
+	...channelTarget(request),
+	messageId: snowflake(request.params.message_id),
+});
+
+const where = (target: MessageTarget) => ({
+	guildId: target.guildId,
+	channelId: target.channelId,
+	messageId: target.messageId,
+});
+
+/** Эмодзи из пути Fluxer: Unicode как есть, свой эмодзи — `имя:id`; своих у KitsuLAN пока нет (Р59). */
+function unicodeEmoji(request: BridgeRequest): string {
+	const emoji = request.params.emoji;
+	if (/:\d+$/.test(emoji)) throw notYet(request, 'Свои эмодзи появятся позже');
+	return emoji;
+}
+
+const limitExceeded = (error: unknown): boolean => kitsulanError(error)?.code === ErrorCode.LIMIT_EXCEEDED;
+
+/** Предел реакций (20 эмодзи) — код Fluxer `MAX_REACTIONS`: он покажет своё окно «слишком много». */
+function reactionError(request: BridgeRequest, target: ChannelTarget, error: unknown): unknown {
+	if (!limitExceeded(error)) return undelivered(request, target, error);
+	return fluxerError(request.method, request.path, 400, APIErrorCodes.MAX_REACTIONS, 'Слишком много реакций');
+}
+
+/** Предел закрепов (50 в канале) — у Fluxer такого нет, свой код (`KitsulanErrorCodes`). */
+function pinError(request: BridgeRequest, target: ChannelTarget, error: unknown): unknown {
+	if (!limitExceeded(error)) return undelivered(request, target, error);
+	return fluxerError(request.method, request.path, 400, KitsulanErrorCodes.MAX_PINS, 'В канале уже 50 закреплённых');
+}
+
+async function removeOwnReaction(request: BridgeRequest): Promise<undefined> {
+	const target = messageTarget(request);
+	await request.api.message
+		.removeReaction({...where(target), emoji: unicodeEmoji(request)}, {signal: request.signal})
+		.catch((error: unknown) => {
+			throw reactionError(request, target, error);
+		});
+	return undefined;
+}
+
+const PINS_PAGE = 25;
 
 export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	/** История идёт по возрастанию id, Fluxer ждёт новые первыми. `pts` ответа — ядру. */
@@ -159,4 +214,84 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		);
 		return undefined;
 	}),
+
+	// --- Реакции (Р75) ---
+	// Ответ — 204: реакцию уже применил сам Fluxer, событие шлюза о ней он сведёт со своей.
+
+	route('PUT', '/channels/:channel_id/messages/:message_id/reactions/:emoji/@me', async (request) => {
+		const target = messageTarget(request);
+		await request.api.message
+			.addReaction({...where(target), emoji: unicodeEmoji(request)}, {signal: request.signal})
+			.catch((error: unknown) => {
+				throw reactionError(request, target, error);
+			});
+		return undefined;
+	}),
+	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji/@me', removeOwnReaction),
+
+	/** Чужую реакцию ядро не снимает (`Capabilities.reactionModeration`); свою по id — можно. */
+	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji/:user_id', async (request) => {
+		const self = request.gateway?.translateContext().selfId;
+		if (self === undefined || snowflake(request.params.user_id) !== self) {
+			throw notSupported(request, 'снять чужую реакцию');
+		}
+		return removeOwnReaction(request);
+	}),
+	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji', async (request) => {
+		throw notSupported(request, 'снять все реакции одним эмодзи');
+	}),
+	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions', async (request) => {
+		throw notSupported(request, 'снять все реакции');
+	}),
+	/** Кто поставил — списка у ядра нет (`Capabilities.reactionUsers`). */
+	route('GET', '/channels/:channel_id/messages/:message_id/reactions/:emoji/users', async (request) => {
+		throw notSupported(request, 'список поставивших реакцию');
+	}),
+
+	// --- Закрепы (Р75) ---
+
+	/**
+	 * Ядро отдаёт все закреплённые разом (до 50, сначала закреплённые последними), Fluxer просит
+	 * страницами: `before` — время закрепа последнего полученного.
+	 */
+	route('GET', '/channels/:channel_id/messages/pins', async (request) => {
+		const target = channelTarget(request);
+		const response = await request.api.message.getPinnedMessages(
+			{guildId: target.guildId, channelId: target.channelId},
+			{signal: request.signal},
+		);
+		const before = Date.parse(request.query.get('before') ?? '');
+		const limit = Number(request.query.get('limit') ?? PINS_PAGE);
+		const older = Number.isNaN(before)
+			? response.messages
+			: response.messages.filter((message) => Number(message.pinnedAtMs) < before);
+		const page = older.slice(0, Number.isFinite(limit) && limit > 0 ? limit : PINS_PAGE);
+		const context = target.gateway.translateContext();
+		return {
+			items: page.map((message) => ({
+				message: wireMessage(message, response, context),
+				pinned_at: isoFromMs(message.pinnedAtMs),
+			})),
+			has_more: older.length > page.length,
+		};
+	}),
+	route('PUT', '/channels/:channel_id/pins/:message_id', async (request) => {
+		const target = messageTarget(request);
+		await request.api.message.pinMessage(where(target), {signal: request.signal}).catch((error: unknown) => {
+			throw pinError(request, target, error);
+		});
+		return undefined;
+	}),
+	route('DELETE', '/channels/:channel_id/pins/:message_id', async (request) => {
+		const target = messageTarget(request);
+		await request.api.message.unpinMessage(where(target), {signal: request.signal}).catch((error: unknown) => {
+			throw pinError(request, target, error);
+		});
+		return undefined;
+	}),
+	/**
+	 * «Закрепы просмотрены» Fluxer отмечает у себя сам; у ядра такой отметки нет — она живёт до
+	 * перезагрузки (на других устройствах точки «новый закреп» нет вовсе: в Ready её не приходит).
+	 */
+	route('POST', '/channels/:channel_id/pins/ack', async () => undefined),
 ];

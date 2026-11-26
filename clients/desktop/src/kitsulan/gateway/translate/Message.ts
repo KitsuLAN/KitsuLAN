@@ -2,20 +2,32 @@
 // Сообщения.
 
 import {isoFromId, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
-import type {TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
+import type {ReactionEmojiData, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {memberFields} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
 import {MessageReferenceTypes, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {
 	MessageMention,
+	MessageReaction,
 	MessageReference,
 	Message as WireMessage,
 } from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import type {Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
-import type {Message, ReplyPreview} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+import type {Message, Reaction, ReplyPreview} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+
+/** Эмодзи реакции ядра — Unicode-эмодзи строкой; у Fluxer это `name` без `id`. */
+export const reactionEmoji = (emoji: string): ReactionEmojiData => ({id: null, name: emoji});
+
+/** Сводка реакций: порядок появления и `me` глазами получателя — как их считает ядро (Р75). */
+const reactions = (list: ReadonlyArray<Reaction>): Array<MessageReaction> =>
+	list.map((reaction) => ({
+		emoji: reactionEmoji(reaction.emoji),
+		count: reaction.count,
+		...(reaction.me && {me: true as const}),
+	}));
 
 /** Пользователи и участники, которых ядро кладёт рядом с сообщением (Р20). */
 export interface MessageParties {
@@ -135,6 +147,8 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		type: reply !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT,
 		...(authorMember !== undefined && message.guildId !== 0n && {member: memberFields(authorMember)}),
 		content: message.content,
+		pinned: message.pinnedAtMs !== 0n,
+		reactions: reactions(message.reactions),
 		...(message.editedAtMs !== 0n && {edited_timestamp: isoFromMs(message.editedAtMs)}),
 		mention_everyone: message.mentionEveryone,
 		mentions,

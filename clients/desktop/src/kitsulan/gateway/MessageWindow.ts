@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Клей догонки и хранилищ сообщений Fluxer: что он уже знает о канале и как сменить окно канала.
 
+import ChannelPins from '@app/features/channel/state/ChannelPins';
 import Channels from '@app/features/channel/state/Channels';
 import * as MessageCommands from '@app/features/messaging/commands/MessageCommands';
 import Messages from '@app/features/messaging/state/MessagingMessages';
@@ -17,7 +18,11 @@ export function knownChannelMessages(channelId: string): KnownChannelMessages {
 	};
 }
 
-/** Окно канала у Fluxer — заново, с присланной последней страницы (как ответ истории). */
+/**
+ * Окно канала у Fluxer — заново, с присланной последней страницы (как ответ истории). Закрепы за
+ * пропуск могли смениться у сообщений вне страницы: список закреплённых перечитается при открытии.
+ */
 export function replaceWithLatestPage(page: LatestPage): void {
 	MessageCommands.applyLatestPage(page.channelId, page.messages, page.hasMoreBefore);
+	ChannelPins.handleChannelPinsUpdate(page.channelId, null);
 }

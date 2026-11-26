@@ -47,9 +47,11 @@ import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuComma
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scroller';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
+import {clsx} from 'clsx';
 import debounce from 'lodash/debounce';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -516,10 +518,14 @@ export const MembersTableView: React.FC<{guildId: string}> = observer(({guildId}
 				/>
 				<div className={styles.tableWrapper} data-flx="channel.guild-members-page.members-table-view.table-wrapper">
 					<div className={styles.tableViewport} data-flx="channel.guild-members-page.members-table-view.table-viewport">
+						{/* KitsuLAN: без колонки способа входа (Capabilities.memberJoinSource). */}
 						<div
-							className={styles.tableSurface}
+							className={clsx(
+								styles.tableSurface,
+								!KitsulanCapabilities.memberJoinSource && styles.tableSurfaceWithoutJoinMethod,
+							)}
 							role="table"
-							aria-colcount={6}
+							aria-colcount={KitsulanCapabilities.memberJoinSource ? 6 : 5}
 							data-flx="channel.guild-members-page.members-table-view.table-surface"
 						>
 							<MembersTableHeaderRow

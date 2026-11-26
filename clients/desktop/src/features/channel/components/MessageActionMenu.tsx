@@ -234,7 +234,8 @@ export const useMessageActionMenuData = (
 					shortcut: <KeybindHint action="message_react" data-flx="channel.message-action-menu.groups.keybind-hint" />,
 				});
 			}
-			if (reactions.length > 0 && onOpenReactionsSheet && !permissions?.isPreviewing) {
+			// KitsuLAN: списка поставивших у ядра нет (Capabilities.reactionUsers).
+			if (KitsulanCapabilities.reactionUsers && reactions.length > 0 && onOpenReactionsSheet && !permissions?.isPreviewing) {
 				reactionActions.push({
 					id: messageActionMenuItemIds.viewReactions,
 					icon: <ViewReactionsIcon size={20} data-flx="channel.message-action-menu.groups.view-reactions-icon" />,
@@ -242,7 +243,8 @@ export const useMessageActionMenuData = (
 					onClick: onOpenReactionsSheet,
 				});
 			}
-			if (canManageMessages && reactions.length > 0) {
+			// KitsuLAN: чужие реакции ядро не снимает (Capabilities.reactionModeration).
+			if (KitsulanCapabilities.reactionModeration && canManageMessages && reactions.length > 0) {
 				reactionActions.push({
 					id: messageActionMenuItemIds.removeAllReactions,
 					icon: (

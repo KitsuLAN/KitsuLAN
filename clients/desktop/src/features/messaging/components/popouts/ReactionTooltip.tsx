@@ -12,6 +12,7 @@ import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import {HoverFloatingTooltipSurface} from '@app/features/ui/tooltip/HoverFloatingTooltipSurface';
 import {HoverFloatingTooltipTrigger} from '@app/features/ui/tooltip/HoverFloatingTooltipTrigger';
 import {useHoverFloatingTooltip} from '@app/features/ui/tooltip/useHoverFloatingTooltip';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import type {MessageReaction} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -38,6 +39,8 @@ interface ReactionTooltipProps {
 
 export function ReactionTooltip(props: ReactionTooltipProps) {
 	const [armed, setArmed] = useState<{focusTarget: HTMLElement | null} | null>(null);
+	// KitsuLAN: кто поставил — у ядра не узнать (Capabilities.reactionUsers): ни подсказки, ни окна.
+	if (!KitsulanCapabilities.reactionUsers) return props.children;
 	if (armed !== null)
 		return (
 			<ArmedReactionTooltip

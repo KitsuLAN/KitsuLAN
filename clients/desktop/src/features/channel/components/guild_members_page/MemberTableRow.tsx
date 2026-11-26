@@ -20,6 +20,7 @@ import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import Users from '@app/features/user/state/Users';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {JoinSourceTypes} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -361,25 +362,28 @@ export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
 						</Tooltip>
 					</div>
 				</div>
-				<div
-					className={clsx(styles.cell, styles.joinMethodColumn)}
-					role="cell"
-					data-flx="channel.guild-members-page.member-table-row.cell--4"
-				>
-					<div className={styles.cellContent} data-flx="channel.guild-members-page.member-table-row.cell-content--3">
-						{joinMethodTooltip ? (
-							<Tooltip text={joinMethodTooltip} data-flx="channel.guild-members-page.member-table-row.tooltip--4">
-								<span className={styles.pill} data-flx="channel.guild-members-page.member-table-row.pill">
+				{/* KitsuLAN: способа входа и пригласившего у ядра нет (Capabilities.memberJoinSource). */}
+				{KitsulanCapabilities.memberJoinSource && (
+					<div
+						className={clsx(styles.cell, styles.joinMethodColumn)}
+						role="cell"
+						data-flx="channel.guild-members-page.member-table-row.cell--4"
+					>
+						<div className={styles.cellContent} data-flx="channel.guild-members-page.member-table-row.cell-content--3">
+							{joinMethodTooltip ? (
+								<Tooltip text={joinMethodTooltip} data-flx="channel.guild-members-page.member-table-row.tooltip--4">
+									<span className={styles.pill} data-flx="channel.guild-members-page.member-table-row.pill">
+										{joinMethodLabel}
+									</span>
+								</Tooltip>
+							) : (
+								<span className={styles.pill} data-flx="channel.guild-members-page.member-table-row.pill--2">
 									{joinMethodLabel}
 								</span>
-							</Tooltip>
-						) : (
-							<span className={styles.pill} data-flx="channel.guild-members-page.member-table-row.pill--2">
-								{joinMethodLabel}
-							</span>
-						)}
+							)}
+						</div>
 					</div>
-				</div>
+				)}
 				<div
 					className={clsx(styles.cell, styles.rolesColumn)}
 					role="cell"

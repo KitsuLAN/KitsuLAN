@@ -13,7 +13,9 @@ defmodule Kitsulan.Guilds.MemberList do
   Строки — как у Fluxer: у каждой непустой группы заголовок, за ним её
   участники. Группы по порядку: поднятые роли по позиции (только в сети),
   «в сети», «не в сети»; внутри группы — по имени (ник, отображаемое имя,
-  имя пользователя) без учёта регистра.
+  имя пользователя) без учёта регистра. В гильдии больше
+  `:gateway, :member_list_offline_limit` участников (1000) группы «не в сети»
+  нет.
 
   Ответ на подписку — сразу. Дальше изменения копятся и уходят не чаще раза
   в 500 мс: подписчику — только те его диапазоны, где строки изменились
@@ -289,7 +291,7 @@ defmodule Kitsulan.Guilds.MemberList do
         group(members[user_id], Map.get(state.statuses, user_id, :offline), hoisted)
       end)
 
-    order = Enum.map(hoisted, &{:role, elem(&1, 0)}) ++ [:online, :offline]
+    order = Enum.map(hoisted, &{:role, elem(&1, 0)}) ++ [:online | offline_group(state)]
 
     groups =
       for group <- order, entries = Map.get(by_group, group, []), entries != [] do
@@ -313,6 +315,16 @@ defmodule Kitsulan.Guilds.MemberList do
   end
 
   defp computed(state), do: state
+
+  # В большой гильдии «не в сети» не показывается (как у Discord): строк было бы
+  # больше, чем стоит держать и слать; счётчики его всё равно учитывают.
+  defp offline_group(state) do
+    limit =
+      Application.get_env(:kitsulan, :gateway, [])
+      |> Keyword.get(:member_list_offline_limit, 1_000)
+
+    if map_size(state.perms.members) > limit, do: [], else: [:offline]
+  end
 
   # Поднятые роли сверху вниз: {role_id, позиция}. @everyone не поднимается.
   defp hoisted(%State{guild: guild, roles: roles}) do

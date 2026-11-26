@@ -32255,6 +32255,11 @@ msgstr "This category no longer exists. It may have already been deleted."
 msgid "this channel"
 msgstr "this channel"
 
+#. Error message in the pin failed modal when the channel has reached its pin limit. max is the limit.
+#: src/features/messaging/components/alerts/PinFailedModal.tsx
+msgid "This channel already has {max} pinned messages. Unpin one to pin another."
+msgstr "This channel already has {max} pinned messages. Unpin one to pin another."
+
 #. Body of the alert shown when an announcement channel hit its publishing limit. {duration} is a localized short duration such as "4 minutes".
 #: src/features/messaging/components/alerts/MessageCrosspostLimitModal.tsx
 msgid "This channel can publish 10 messages in a row, then one more every 6 minutes. Try again in {duration}."

@@ -2,6 +2,7 @@
 // Что переводчик отдаёт Fluxer (событие его шлюза) и что ему нужно знать сверх кадра.
 
 import type {ChannelDeletePayload} from '@app/features/channel/events/ChannelDelete';
+import type {ChannelPinsUpdatePayload} from '@app/features/channel/events/ChannelPinsUpdate';
 import type {ChannelUpdatePayload} from '@app/features/channel/events/ChannelUpdate';
 import type {ReadyPayload} from '@app/features/gateway/events/GatewayReady';
 import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
@@ -50,6 +51,34 @@ export interface TypingStartData {
 	readonly guild_id?: string;
 }
 
+/** Эмодзи реакции у Fluxer: у Unicode-эмодзи id нет (своих эмодзи у KitsuLAN нет, Р59). */
+export interface ReactionEmojiData {
+	readonly id: null;
+	readonly name: string;
+}
+
+export interface MessageReactionData {
+	readonly user_id: string;
+	readonly channel_id: string;
+	readonly message_id: string;
+	readonly emoji: ReactionEmojiData;
+	readonly guild_id?: string;
+}
+
+export interface MessageReactionRemoveEmojiData {
+	readonly channel_id: string;
+	readonly message_id: string;
+	readonly emoji: ReactionEmojiData;
+}
+
+/** Часть сообщения, которую Fluxer сливает в известное: закреп меняет только `pinned`. */
+export interface MessagePinnedData {
+	readonly id: string;
+	readonly channel_id: string;
+	readonly guild_id?: string;
+	readonly pinned: boolean;
+}
+
 export interface GuildMembersChunkData {
 	readonly guild_id: string;
 	readonly members: ReadonlyArray<GuildMemberData>;
@@ -79,10 +108,14 @@ interface DispatchDataMap {
 	CHANNEL_UPDATE: ChannelUpdatePayload;
 	CHANNEL_DELETE: ChannelDeletePayload;
 	MESSAGE_CREATE: WireMessage;
-	MESSAGE_UPDATE: WireMessage;
+	MESSAGE_UPDATE: WireMessage | MessagePinnedData;
 	MESSAGE_DELETE: MessageDeleteData;
 	MESSAGE_DELETE_BULK: MessageDeleteBulkData;
 	MESSAGE_ACK: MessageAckPayload;
+	MESSAGE_REACTION_ADD: MessageReactionData;
+	MESSAGE_REACTION_REMOVE: MessageReactionData;
+	MESSAGE_REACTION_REMOVE_EMOJI: MessageReactionRemoveEmojiData;
+	CHANNEL_PINS_UPDATE: ChannelPinsUpdatePayload;
 	USER_UPDATE: UserUpdatePayload;
 	USER_SETTINGS_UPDATE: UserSettingsResponse;
 	USER_GUILD_SETTINGS_UPDATE: GatewayGuildSettings;
