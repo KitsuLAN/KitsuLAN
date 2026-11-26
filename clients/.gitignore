@@ -1,0 +1,18 @@
+# Создаётся сборкой и генерацией клиента (по образцу .gitignore Fluxer).
+node_modules/
+dist/
+.cache/
+.swc/
+*.tsbuildinfo
+*.css.d.ts
+desktop/.devserver-cache.json
+desktop/src/features/i18n/locales/*/messages.mjs
+desktop/src/features/theme/styles/generated/
+desktop/src/features/ui/components/SVGMasks.tsx
+desktop/src/features/ui/constants/AvatarStatusGeometry.ts
+desktop/pkgs/markdown_parser/
+packages/markdown_parser/rust/target/
+target/
+desktop/rust/*/target/
+desktop/pkgs/libfluxcore/
+desktop/pkgs/libfluxwebp/

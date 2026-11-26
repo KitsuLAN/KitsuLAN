@@ -29,52 +29,16 @@ type LocaleLoader = () => Promise<{
 	messages: Messages;
 }>;
 
-const loaders: Record<LocaleCode, LocaleLoader> = {
-	ar: () => import('@app/features/i18n/locales/ar/messages.mjs'),
-	be: () => import('@app/features/i18n/locales/be/messages.mjs'),
-	bg: () => import('@app/features/i18n/locales/bg/messages.mjs'),
-	bn: () => import('@app/features/i18n/locales/bn/messages.mjs'),
-	ca: () => import('@app/features/i18n/locales/ca/messages.mjs'),
-	cs: () => import('@app/features/i18n/locales/cs/messages.mjs'),
-	da: () => import('@app/features/i18n/locales/da/messages.mjs'),
-	de: () => import('@app/features/i18n/locales/de/messages.mjs'),
-	el: () => import('@app/features/i18n/locales/el/messages.mjs'),
-	'en-GB': () => import('@app/features/i18n/locales/en-GB/messages.mjs'),
+// KitsuLAN переносит из Fluxer только английский (исходный) и русский; остальные языки
+// откатываются на английский.
+const loaders: Partial<Record<LocaleCode, LocaleLoader>> = {
 	'en-US': () => import('@app/features/i18n/locales/en-US/messages.mjs'),
-	'es-ES': () => import('@app/features/i18n/locales/es-ES/messages.mjs'),
-	'es-419': () => import('@app/features/i18n/locales/es-419/messages.mjs'),
-	fi: () => import('@app/features/i18n/locales/fi/messages.mjs'),
-	fil: () => import('@app/features/i18n/locales/fil/messages.mjs'),
-	fr: () => import('@app/features/i18n/locales/fr/messages.mjs'),
-	he: () => import('@app/features/i18n/locales/he/messages.mjs'),
-	hi: () => import('@app/features/i18n/locales/hi/messages.mjs'),
-	hr: () => import('@app/features/i18n/locales/hr/messages.mjs'),
-	hu: () => import('@app/features/i18n/locales/hu/messages.mjs'),
-	id: () => import('@app/features/i18n/locales/id/messages.mjs'),
-	it: () => import('@app/features/i18n/locales/it/messages.mjs'),
-	ja: () => import('@app/features/i18n/locales/ja/messages.mjs'),
-	ko: () => import('@app/features/i18n/locales/ko/messages.mjs'),
-	lt: () => import('@app/features/i18n/locales/lt/messages.mjs'),
-	lv: () => import('@app/features/i18n/locales/lv/messages.mjs'),
-	nl: () => import('@app/features/i18n/locales/nl/messages.mjs'),
-	no: () => import('@app/features/i18n/locales/no/messages.mjs'),
-	pl: () => import('@app/features/i18n/locales/pl/messages.mjs'),
-	'pt-BR': () => import('@app/features/i18n/locales/pt-BR/messages.mjs'),
-	'pt-PT': () => import('@app/features/i18n/locales/pt-PT/messages.mjs'),
-	ro: () => import('@app/features/i18n/locales/ro/messages.mjs'),
 	ru: () => import('@app/features/i18n/locales/ru/messages.mjs'),
-	sk: () => import('@app/features/i18n/locales/sk/messages.mjs'),
-	sl: () => import('@app/features/i18n/locales/sl/messages.mjs'),
-	sq: () => import('@app/features/i18n/locales/sq/messages.mjs'),
-	'sv-SE': () => import('@app/features/i18n/locales/sv-SE/messages.mjs'),
-	th: () => import('@app/features/i18n/locales/th/messages.mjs'),
-	tok: () => import('@app/features/i18n/locales/tok/messages.mjs'),
-	tr: () => import('@app/features/i18n/locales/tr/messages.mjs'),
-	uk: () => import('@app/features/i18n/locales/uk/messages.mjs'),
-	vi: () => import('@app/features/i18n/locales/vi/messages.mjs'),
-	'zh-CN': () => import('@app/features/i18n/locales/zh-CN/messages.mjs'),
-	'zh-TW': () => import('@app/features/i18n/locales/zh-TW/messages.mjs'),
 };
+
+function translated(locale: LocaleCode | null): LocaleCode | null {
+	return locale && loaders[locale] ? locale : null;
+}
 
 function formatLocaleValue(value: string): string {
 	const trimmed = value.trim();
@@ -142,13 +106,13 @@ function resolveLocale(value: string): LocaleCode | null {
 }
 
 export function normalizeLocale(value?: string | null): LocaleCode {
-	return value ? (resolveLocale(value) ?? DEFAULT_LOCALE) : DEFAULT_LOCALE;
+	return value ? (translated(resolveLocale(value)) ?? DEFAULT_LOCALE) : DEFAULT_LOCALE;
 }
 
 function detectBrowserLocale(): LocaleCode | null {
 	const preferredLanguages = navigator.languages?.length ? navigator.languages : [navigator.language];
 	for (const language of preferredLanguages) {
-		const locale = resolveLocale(language);
+		const locale = translated(resolveLocale(language));
 		if (locale) {
 			return locale;
 		}
@@ -211,7 +175,7 @@ export async function loadLocaleCatalog(localeCode: string): Promise<LocaleCode>
 	}
 	let loadPromise = inFlightLoads.get(normalized);
 	if (!loadPromise) {
-		loadPromise = loadLazyModule(loaders[normalized])
+		loadPromise = loadLazyModule(loaders[normalized] ?? (loaders[DEFAULT_LOCALE] as LocaleLoader))
 			.then(({messages}) => messages)
 			.finally(() => {
 				inFlightLoads.delete(normalized);

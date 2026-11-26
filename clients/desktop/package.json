@@ -1,5 +1,5 @@
 {
-	"name": "fluxer_app",
+	"name": "kitsulan_desktop",
 	"version": "0.0.0",
 	"private": true,
 	"description": "Fluxer is a free and open source instant messaging and VoIP chat app built for friends, groups, and communities.",
@@ -19,7 +19,7 @@
 		"build:desktop": "pnpm codegen && pnpm build:renderer",
 		"build:renderer": "FLUXER_DESKTOP_RENDERER=true rspack build --mode production",
 		"codegen": "pnpm wasm:codegen && pnpm generate:colors && pnpm generate:message-layout && pnpm generate:theme-variables && pnpm generate:masks && pnpm generate:css-types && pnpm lingui:compile",
-		"dev": "TOKIO_WORKER_THREADS=4 RAYON_NUM_THREADS=4 ../tools/ci/run.sh app-dev-server",
+		"dev": "pnpm codegen && rspack serve --mode development",
 		"typecheck": "pnpm wasm:codegen && pnpm generate:colors && pnpm generate:message-layout && pnpm generate:theme-variables && pnpm generate:masks && pnpm generate:css-types && pnpm lingui:compile && tsc --noEmit",
 		"typecheck:only": "tsc --noEmit",
 		"generate:colors": "pnpm tsx scripts/GenerateColorSystem.ts",
@@ -38,7 +38,7 @@
 		"i18n:refresh": "pnpm i18n:extract && pnpm i18n:compile",
 		"lingui:compile": "lingui compile --strict",
 		"lingui:extract": "lingui extract --clean",
-		"wasm:codegen": "bash ../tools/ci/run.sh build-app-wasm"
+		"wasm:codegen": "sh scripts/build-wasm.sh"
 	},
 	"browserslist": [
 		"chrome >= 111",
