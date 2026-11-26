@@ -1,0 +1,13 @@
+# Контекст сборки образа ядра — корень репозитория (services/core/Dockerfile).
+# В контекст попадает только то, что нужно для сборки: всё остальное —
+# прототип, клиенты, документы — исключено.
+**
+!packages/proto_ex/mix.exs
+!packages/proto_ex/mix.lock
+!packages/proto_ex/lib/**
+!services/core/mix.exs
+!services/core/mix.lock
+!services/core/config/**
+!services/core/lib/**
+!services/core/priv/**
+!services/core/rel/**

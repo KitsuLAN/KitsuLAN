@@ -1,0 +1,56 @@
+# KitsuLAN — инстанс одной командой (docs/REWORK_PLAN.md).
+#
+#   docker compose -f deploy/compose.yaml up -d --build
+#   curl http://localhost:4000/health
+#
+# Версию сборки (коммит, незакоммиченные правки) в /health подставляет
+# deploy/build.sh; без него там "unknown".
+#
+# Сейчас (Ш1) — ядро и Postgres. LiveKit и Ambershard добавятся в Ш6–Ш7.
+# Прототип на Go — deploy/compose.prototype-go.yml, до Ш4.
+
+name: kitsulan
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: kitsulan
+      # База наружу не открыта, но пароль стоит задать своим.
+      POSTGRES_PASSWORD: ${KITSULAN_DB_PASSWORD:-kitsulan}
+      POSTGRES_DB: kitsulan
+    volumes:
+      # Postgres 18 хранит данные в подкаталоге версии: том — на /var/lib/postgresql.
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kitsulan -d kitsulan"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  core:
+    build:
+      context: ..
+      dockerfile: services/core/Dockerfile
+      args:
+        KITSULAN_COMMIT: ${KITSULAN_COMMIT:-unknown}
+        KITSULAN_COMMIT_TIME: ${KITSULAN_COMMIT_TIME:-unknown}
+        KITSULAN_DIRTY: ${KITSULAN_DIRTY:-false}
+    environment:
+      DATABASE_URL: ecto://kitsulan:${KITSULAN_DB_PASSWORD:-kitsulan}@postgres/kitsulan
+      PHX_HOST: ${KITSULAN_HOST:-localhost}
+      KITSULAN_NODE_ID: "0"
+    volumes:
+      # Каталог данных инстанса: секрет подписи создаётся здесь при первом запуске.
+      - core:/data
+    ports:
+      - "${KITSULAN_PORT:-4000}:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  core:

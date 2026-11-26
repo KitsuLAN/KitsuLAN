@@ -1,0 +1,124 @@
+# Образ ядра KitsuLAN. Контекст сборки — корень репозитория: ядро зависит от
+# packages/proto_ex по относительному пути, поэтому внутри образа сохраняется
+# раскладка репозитория (/src/services/core, /src/packages/proto_ex).
+#
+#   docker compose -f deploy/compose.yaml build     или    deploy/build.sh
+#
+# Что попадает в контекст — services/core/Dockerfile.dockerignore.
+#
+# This file is based on these images:
+#
+#   - https://hub.docker.com/r/hexpm/elixir/tags - for the builder image
+#     E.g.: docker.io/hexpm/elixir:1.20.5-erlang-29.1.2-debian-trixie-20261123-slim
+#   - https://hub.docker.com/_/debian/tags?name=trixie-20261123-slim - for the runner image
+#     E.g.: docker.io/debian:trixie-20261123-slim
+#
+# Find builder and runner images on Docker Hub or on Hex's Build Server (Bob).
+# We recommend using Bob's Web UI to find recent tags:
+#
+#   - https://bob.hex.pm/docker?repo=hexpm/elixir&os=debian&sort=elixir_version,erlang_version,os_version
+#
+# We suggest using the same Debian version for both the builder and runner images.
+#
+# We suggest Debian/Ubuntu instead of Alpine to avoid production compatibility issues
+# (such as DNS resolution failures, and dynamically linked NIFs/precompiled binaries).
+#
+# For finding packages in Debian, search on https://packages.debian.org/.
+
+ARG ELIXIR_VERSION=1.20.5
+ARG OTP_VERSION=29.1.2
+ARG DEBIAN_VERSION=trixie-20261123-slim
+
+ARG BUILDER_IMAGE="docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
+ARG RUNNER_IMAGE="docker.io/debian:${DEBIAN_VERSION}"
+
+FROM ${BUILDER_IMAGE} AS builder
+
+# install build dependencies
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends build-essential git \
+  && rm -rf /var/lib/apt/lists/*
+
+# prepare build dir
+WORKDIR /src/services/core
+
+# install hex + rebar
+RUN mix local.hex --force \
+  && mix local.rebar --force
+
+# set build ENV
+ENV MIX_ENV="prod"
+
+# install mix dependencies
+COPY packages/proto_ex/mix.exs packages/proto_ex/mix.lock /src/packages/proto_ex/
+COPY packages/proto_ex/lib /src/packages/proto_ex/lib
+COPY services/core/mix.exs services/core/mix.lock ./
+RUN mix deps.get --only $MIX_ENV
+RUN mkdir config
+
+# copy compile-time config files before we compile dependencies
+# to ensure any relevant config change will trigger the dependencies
+# to be re-compiled.
+COPY services/core/config/config.exs services/core/config/${MIX_ENV}.exs config/
+RUN mix deps.compile
+
+COPY services/core/priv priv
+
+COPY services/core/lib lib
+
+# Версия сборки для GET /health (Kitsulan.BuildInfo); передаёт deploy/build.sh.
+ARG KITSULAN_COMMIT=unknown
+ARG KITSULAN_COMMIT_TIME=unknown
+ARG KITSULAN_DIRTY=false
+ENV KITSULAN_COMMIT=${KITSULAN_COMMIT} \
+    KITSULAN_COMMIT_TIME=${KITSULAN_COMMIT_TIME} \
+    KITSULAN_DIRTY=${KITSULAN_DIRTY}
+
+# Compile the release
+RUN mix compile
+
+# Changes to config/runtime.exs don't require recompiling the code
+COPY services/core/config/runtime.exs config/
+
+COPY services/core/rel rel
+RUN mix release
+
+# start a new build stage so that the final image will only contain
+# the compiled release and other runtime necessities
+FROM ${RUNNER_IMAGE} AS final
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends libstdc++6 openssl libncurses6 libsctp1 locales ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
+# Set the locale
+RUN sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen \
+  && locale-gen
+
+ENV LANG=en_US.UTF-8
+ENV LANGUAGE=en_US:en
+ENV LC_ALL=en_US.UTF-8
+
+WORKDIR "/app"
+# /data — каталог данных инстанса (секрет подписи и т. п.), том в Compose.
+RUN chown nobody /app \
+  && mkdir -p /data \
+  && chown nobody /data
+
+# set runner ENV
+ENV MIX_ENV="prod"
+
+# Only copy the final release from the build stage
+COPY --from=builder --chown=nobody:root /src/services/core/_build/${MIX_ENV}/rel/kitsulan ./
+
+USER nobody
+
+# If using an environment that doesn't automatically reap zombie processes, it is
+# advised to add an init process such as tini via `apt-get install`
+# above and adding an entrypoint. See https://github.com/krallin/tini for details
+# ENTRYPOINT ["/tini", "--"]
+
+VOLUME ["/data"]
+
+# Миграции, затем сервер.
+CMD ["/bin/sh", "-c", "/app/bin/migrate && exec /app/bin/server"]
