@@ -328,6 +328,7 @@ defmodule Kitsulan.Gateway.V1.InvalidSession do
     syntax: :proto3
 
   field :resumable, 1, type: :bool
+  field :identify_spread_ms, 2, type: :uint32, json_name: "identifySpreadMs"
 end
 
 defmodule Kitsulan.Gateway.V1.Reconnect do

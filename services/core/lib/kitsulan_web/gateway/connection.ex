@@ -214,8 +214,14 @@ defmodule KitsulanWeb.Gateway.Connection do
      Keyword.get(gateway, :client_frames_window_ms, 60_000)}
   end
 
-  defp invalid_session(state),
-    do: {:push, {:binary, Wire.encode(Wire.invalid_session(false))}, state}
+  # Разброс новых Identify (Ш-3 разбора larperCord): после перезапуска ядра клиенты не приходят
+  # за Ready разом.
+  defp invalid_session(state) do
+    spread =
+      Application.get_env(:kitsulan, :gateway, []) |> Keyword.get(:identify_spread_ms, 5_000)
+
+    {:push, {:binary, Wire.encode(Wire.invalid_session(false, spread))}, state}
+  end
 
   defp close(code, reason, state), do: {:stop, :normal, {code, reason}, state}
 
