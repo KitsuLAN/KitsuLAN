@@ -751,3 +751,113 @@ fn read_acks_are_coalesced_per_channel() {
     let out = g.handle(4_200, Input::Stop);
     assert!(out.contains(&sent(8)));
 }
+
+fn reaction_updated(seq: u64, channel_id: u64, pts: u64) -> Vec<u8> {
+    frame(
+        seq,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::ReactionUpdated(gw::ReactionUpdated {
+                guild_id: 1,
+                channel_id,
+                message_id: 1,
+                user_id: 2,
+                emoji: "👍".into(),
+                added: true,
+                count: 1,
+                pts,
+            })),
+        }),
+    )
+}
+
+fn pin_updated(seq: u64, channel_id: u64, pts: u64) -> Vec<u8> {
+    frame(
+        seq,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::PinUpdated(gw::PinUpdated {
+                guild_id: 1,
+                channel_id,
+                message_id: 1,
+                user_id: 2,
+                pinned_at_ms: 1,
+                pts,
+            })),
+        }),
+    )
+}
+
+#[test]
+fn reactions_and_pins_are_ordered_by_pts() {
+    let mut g = gateway();
+    connect(
+        &mut g,
+        vec![ChannelState {
+            guild_id: 1,
+            channel_id: 10,
+            pts: 5,
+            last_message_id: 0,
+        }],
+    );
+    g.handle(
+        30,
+        Input::HistoryLoaded {
+            guild_id: 1,
+            channel_id: 10,
+            pts: 5,
+        },
+    );
+
+    // Следующее изменение — применяется; повтор того же `pts` — нет.
+    let reaction = reaction_updated(2, 10, 6);
+    let out = g.handle(40, Input::Frame(reaction.clone()));
+    assert_eq!(emitted_frames(&out), vec![reaction]);
+    let out = g.handle(41, Input::Frame(reaction_updated(3, 10, 6)));
+    assert!(emitted_frames(&out).is_empty());
+
+    let pin = pin_updated(4, 10, 7);
+    let out = g.handle(42, Input::Frame(pin.clone()));
+    assert_eq!(emitted_frames(&out), vec![pin]);
+
+    // Пропуск: закреп придерживается до догонки, как и сообщения.
+    let held = pin_updated(5, 10, 9);
+    let out = g.handle(43, Input::Frame(held.clone()));
+    assert_eq!(
+        out,
+        vec![Output::FetchChanges(Fetch {
+            guild_id: 1,
+            channel_id: 10,
+            since_pts: 7
+        })]
+    );
+    let late_reaction = reaction_updated(6, 10, 10);
+    assert!(emitted_frames(&g.handle(44, Input::Frame(late_reaction.clone()))).is_empty());
+
+    let body = GetChannelChangesResponse {
+        result: Some(get_channel_changes_response::Result::Changes(
+            ChannelChanges {
+                pts: 8,
+                ..Default::default()
+            },
+        )),
+    }
+    .encode_to_vec();
+    let out = g.handle(
+        50,
+        Input::ChangesLoaded {
+            channel_id: 10,
+            body: body.clone(),
+        },
+    );
+    assert_eq!(
+        out,
+        vec![
+            Output::Emit(Event::Changes {
+                guild_id: 1,
+                channel_id: 10,
+                body
+            }),
+            Output::Emit(Event::Frame(held)),
+            Output::Emit(Event::Frame(late_reaction)),
+        ]
+    );
+}

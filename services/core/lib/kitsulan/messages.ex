@@ -16,7 +16,7 @@ defmodule Kitsulan.Messages do
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.{Server, State}
-  alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates, Revision}
+  alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates, Revision, Store}
 
   @history_default 50
   @history_max 100
@@ -52,6 +52,40 @@ defmodule Kitsulan.Messages do
   def delete_messages(guild_id, actor, channel_id, message_ids),
     do: Server.run(guild_id, &Commands.delete(&1, actor, channel_id, message_ids))
 
+  # --- Реакции и закрепы (Р75): ответ — `pts` изменения, 0 — повтор ---
+
+  def add_reaction(0, actor, channel_id, message_id, emoji),
+    do: DirectServer.run(channel_id, &DirectCommands.add_reaction(&1, actor, message_id, emoji))
+
+  def add_reaction(guild_id, actor, channel_id, message_id, emoji),
+    do: Server.run(guild_id, &Commands.add_reaction(&1, actor, channel_id, message_id, emoji))
+
+  def remove_reaction(0, actor, channel_id, message_id, emoji),
+    do:
+      DirectServer.run(channel_id, &DirectCommands.remove_reaction(&1, actor, message_id, emoji))
+
+  def remove_reaction(guild_id, actor, channel_id, message_id, emoji),
+    do: Server.run(guild_id, &Commands.remove_reaction(&1, actor, channel_id, message_id, emoji))
+
+  def pin_message(0, actor, channel_id, message_id),
+    do: DirectServer.run(channel_id, &DirectCommands.pin(&1, actor, message_id))
+
+  def pin_message(guild_id, actor, channel_id, message_id),
+    do: Server.run(guild_id, &Commands.pin(&1, actor, channel_id, message_id))
+
+  def unpin_message(0, actor, channel_id, message_id),
+    do: DirectServer.run(channel_id, &DirectCommands.unpin(&1, actor, message_id))
+
+  def unpin_message(guild_id, actor, channel_id, message_id),
+    do: Server.run(guild_id, &Commands.unpin(&1, actor, channel_id, message_id))
+
+  @doc "Закреплённые канала — тем, кто читает канал; сначала закреплённые последними."
+  def pinned(guild_id, viewer, channel_id) do
+    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
+      {:ok, batch(guild_id, channel_id, Store.pinned(channel_id), viewer)}
+    end
+  end
+
   # --- История ---
 
   @doc """
@@ -68,7 +102,7 @@ defmodule Kitsulan.Messages do
       {:ok,
        Map.merge(
          %{has_older: has_older, has_newer: has_newer},
-         batch(guild_id, channel_id, messages)
+         batch(guild_id, channel_id, messages, viewer)
        )}
     end
   end
@@ -128,14 +162,14 @@ defmodule Kitsulan.Messages do
            {:changes,
             Map.merge(
               %{changes: [], pts: state.pts, has_more: false},
-              batch(guild_id, channel_id, [])
+              batch(guild_id, channel_id, [], viewer)
             )}}
 
         oldest == nil or since_pts < oldest - 1 ->
           {messages, _older, _newer} =
             page(from(m in Message, where: m.channel_id == ^channel_id), nil, @too_long_messages)
 
-          {:ok, {:too_long, batch(guild_id, channel_id, messages)}}
+          {:ok, {:too_long, batch(guild_id, channel_id, messages, viewer)}}
 
         true ->
           rows =
@@ -147,22 +181,38 @@ defmodule Kitsulan.Messages do
             )
 
           {rows, has_more} = {Enum.take(rows, limit), length(rows) > limit}
-          upserted = rows |> Enum.filter(&(&1.op == :upsert)) |> Enum.flat_map(& &1.message_ids)
-          messages = Repo.all(from m in Message, where: m.id in ^upserted)
-          by_id = Map.new(messages, &{&1.id, &1})
+
+          # Сообщение читается текущим, поэтому его изменения в порции — одно
+          # и то же: остаётся первое (реакции на популярное сообщение не
+          # размножают его в ответе). Первое, а не последнее: новое сообщение
+          # остаётся на своём месте среди созданных после него.
+          first_upsert =
+            rows
+            |> Enum.reverse()
+            |> Enum.flat_map(fn
+              %Change{op: :upsert, pts: pts, message_ids: [id]} -> [{id, pts}]
+              _ -> []
+            end)
+            |> Map.new()
+
+          messages = Repo.all(from m in Message, where: m.id in ^Map.keys(first_upsert))
+          batch = batch(guild_id, channel_id, messages, viewer)
+          by_id = Map.new(batch.messages, &{&1.id, &1})
 
           # Изменение, чьё сообщение позже удалено, догонке не нужно:
           # следом в журнале идёт надгробие.
           changes =
             Enum.flat_map(rows, fn
               %Change{op: :upsert, pts: pts, message_ids: [id]} ->
-                if message = by_id[id], do: [{pts, {:upserted, message}}], else: []
+                message = by_id[id]
+
+                if message && first_upsert[id] == pts,
+                  do: [{pts, {:upserted, message}}],
+                  else: []
 
               %Change{op: :delete, pts: pts, message_ids: ids} ->
                 [{pts, {:deleted, ids}}]
             end)
-
-          batch = batch(guild_id, channel_id, messages)
 
           {:ok,
            {:changes,
@@ -245,8 +295,11 @@ defmodule Kitsulan.Messages do
     end)
   end
 
-  # Пачка сообщений вместе с людьми (Р20), ответами и состоянием канала.
-  defp batch(guild_id, channel_id, messages) do
+  # Пачка сообщений вместе с людьми (Р20), ответами и состоянием канала —
+  # глазами читателя: его реакции отмечены.
+  defp batch(guild_id, channel_id, messages, viewer) do
+    messages = Store.with_reactions(messages, viewer)
+
     people =
       if guild_id == 0 do
         DirectCommands.batch_people(messages)

@@ -30,6 +30,8 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_SPEAK, 17
   field :PERMISSION_MUTE_MEMBERS, 18
   field :PERMISSION_MOVE_MEMBERS, 19
+  field :PERMISSION_ADD_REACTIONS, 20
+  field :PERMISSION_PIN_MESSAGES, 21
 end
 
 defmodule Kitsulan.Guild.V1.ChannelKind do

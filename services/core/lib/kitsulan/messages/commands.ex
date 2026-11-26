@@ -8,8 +8,9 @@ defmodule Kitsulan.Messages.Commands do
   режим.
 
   События — для шлюза (Ш4.2): `{:message_created, сообщение, pts, люди}`,
-  `{:message_updated, …}`, `{:messages_deleted, канал, id, pts}` и
-  `{:read_states_changed, канал, пользователи}`.
+  `{:message_updated, …}`, `{:messages_deleted, канал, id, pts}`,
+  `{:read_states_changed, канал, пользователи}`, а с Ш4в —
+  `{:reaction_updated, изменение}` и `{:pin_updated, изменение}`.
   """
 
   alias Kitsulan.{Error, OfflineAction, Relationships, Repo, Snowflake}
@@ -22,6 +23,7 @@ defmodule Kitsulan.Messages.Commands do
          {:ok, content} <- Store.check_content(attrs.content) do
       case Store.by_nonce(actor, attrs.nonce) do
         %Message{channel_id: ^channel_id} = existing ->
+          [existing] = Store.with_reactions([existing], actor)
           {:ok, %{message: existing, pts: existing.created_pts}, state, []}
 
         %Message{} ->
@@ -89,6 +91,7 @@ defmodule Kitsulan.Messages.Commands do
 
       if message.edit_issued_at_ms > issued do
         # Офлайн-правка старше уже применённой (Р23).
+        [message] = Store.with_reactions([message], actor)
         {:ok, %{message: message, pts: 0, applied: false}, state, []}
       else
         mentions = Mentions.parse(content, state, actor, channel_id)
@@ -102,6 +105,8 @@ defmodule Kitsulan.Messages.Commands do
             )
           end)
 
+        # Сводка реакций уходит с правкой; «сам» каждому — в рассылке.
+        updated = Store.with_reactors(updated)
         people = people(state, [updated])
 
         {:ok, %{message: updated, pts: pts, applied: true}, state,
@@ -142,6 +147,44 @@ defmodule Kitsulan.Messages.Commands do
       end
     end
   end
+
+  # --- Реакции и закрепы (Р75) ---
+
+  def add_reaction(%State{} = state, actor, channel_id, message_id, emoji) do
+    with :ok <-
+           require_channel(state, actor, channel_id, [
+             :view_channel,
+             :read_history,
+             :add_reactions
+           ]),
+         {:ok, change} <- Store.add_reaction(channel_id, message_id, actor, emoji),
+         do: changed(state, :reaction_updated, change)
+  end
+
+  # Свою реакцию снять можно и без права ставить.
+  def remove_reaction(%State{} = state, actor, channel_id, message_id, emoji) do
+    with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         {:ok, change} <- Store.remove_reaction(channel_id, message_id, actor, emoji),
+         do: changed(state, :reaction_updated, change)
+  end
+
+  def pin(%State{} = state, actor, channel_id, message_id) do
+    with :ok <-
+           require_channel(state, actor, channel_id, [:view_channel, :read_history, :pin_messages]),
+         {:ok, change} <- Store.pin(channel_id, message_id, actor),
+         do: changed(state, :pin_updated, change)
+  end
+
+  def unpin(%State{} = state, actor, channel_id, message_id) do
+    with :ok <-
+           require_channel(state, actor, channel_id, [:view_channel, :read_history, :pin_messages]),
+         {:ok, change} <- Store.unpin(channel_id, message_id, actor),
+         do: changed(state, :pin_updated, change)
+  end
+
+  # Ответ команды — `pts` изменения; повтор — 0 и без событий.
+  defp changed(state, _kind, :unchanged), do: {:ok, 0, state, []}
+  defp changed(state, kind, {:changed, change}), do: {:ok, change.pts, state, [{kind, change}]}
 
   # --- Создание ---
 

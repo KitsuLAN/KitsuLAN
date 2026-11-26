@@ -35,6 +35,12 @@ enum Permission {
   PERMISSION_SPEAK = 17;
   PERMISSION_MUTE_MEMBERS = 18;
   PERMISSION_MOVE_MEMBERS = 19;
+  // Реакции и закрепы (Ш4в, Р75).
+  // Поставить реакцию; снять свою можно и без права. Есть у @everyone новой
+  // гильдии, как в Discord (Р36).
+  PERMISSION_ADD_REACTIONS = 20;
+  // Закрепить и открепить сообщение в канале.
+  PERMISSION_PIN_MESSAGES = 21;
 }
 
 message Guild {
