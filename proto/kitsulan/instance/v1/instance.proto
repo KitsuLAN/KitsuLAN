@@ -77,7 +77,7 @@ message SetupInstanceRequest {
   // UNSPECIFIED — по умолчанию, REGISTRATION_MODE_INVITE_ONLY (Р28).
   RegistrationMode registration = 3;
   // Первый администратор — регистрируется этим же запросом.
-  string admin_handle = 4;
+  string admin_username = 4;
   string admin_password = 5;
   string admin_display_name = 6;
   string device_name = 7;

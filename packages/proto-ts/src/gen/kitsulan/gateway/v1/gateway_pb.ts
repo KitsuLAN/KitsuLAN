@@ -352,7 +352,8 @@ export type RequestMembers = Message<"kitsulan.gateway.v1.RequestMembers"> & {
   guildId: bigint;
 
   /**
-   * Поиск по началу handle или имени; пусто — все.
+   * Поиск по началу имени пользователя, отображаемого имени или ника; пусто —
+   * все.
    *
    * @generated from field: string query = 2;
    */

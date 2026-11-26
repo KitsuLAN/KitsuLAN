@@ -409,8 +409,6 @@ export const privacySafetySections = [
 	{
 		id: 'sensitive-content',
 		tabType: 'privacy_safety',
-		// KitsuLAN: фильтров чувствительных медиа у ядра нет.
-		isVisible: () => KitsulanCapabilities.sensitiveContent,
 		label: SENSITIVE_CONTENT_DESCRIPTOR,
 		description: CONTROL_HOW_MATURE_OR_SENSITIVE_MEDIA_IS_FILTERED_DESCRIPTOR,
 		keywords: [

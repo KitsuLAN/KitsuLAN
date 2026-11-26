@@ -70,6 +70,7 @@ import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuil
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {listedChannels, nsfwDisplay} from '@app/kitsulan/NsfwDisplay';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {MAX_CHANNELS_PER_CATEGORY} from '@fluxer/constants/src/LimitConstants';
@@ -179,7 +180,10 @@ interface ChannelListContentProps {
 export const ChannelListContent = observer(({guild, scrollY, banner}: ChannelListContentProps) => {
 	const threadsActive = ThreadGuilds.isActive(guild.id);
 	const {i18n} = useLingui();
-	const channels = Channels.getGuildChannels(guild.id);
+	// KitsuLAN: «скрывать» каналы NSFW (Р41) — их нет в списке.
+	const allChannels = Channels.getGuildChannels(guild.id);
+	const shownNsfw = nsfwDisplay();
+	const channels = useMemo(() => listedChannels(allChannels, shownNsfw), [allChannels, shownNsfw]);
 	const location = useLocation();
 	const userGuildSettings = UserGuildSettings.getSettingsForScope(guild.id);
 	const isDraggingAnything = useDragLayer((monitor) => {

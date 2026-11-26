@@ -6,6 +6,7 @@
 import {
 	accountSettings,
 	coreOf,
+	NSFW_DISPLAYS,
 	type Pairs,
 	SPOILER_REVEALS,
 	STATUSES,
@@ -116,6 +117,8 @@ const FIELDS = new Map<string, Reader>([
 	['afk_timeout', read(secondsAsMs, (afkTimeoutMs) => ({afkTimeoutMs}))],
 	['guild_folders', read(folders, (list) => ({guildFolders: {folders: list}}))],
 	['trusted_domains', read(strings, (domains) => ({trustedDomains: {domains}}))],
+	// Фильтр Fluxer для сообществ — показ каналов NSFW (Р41, Р82).
+	['sensitive_content_guild_filter', read(oneOf(NSFW_DISPLAYS), (nsfwDisplay) => ({nsfwDisplay}))],
 ]);
 
 const PREFERENCES = 'synced_preferences';

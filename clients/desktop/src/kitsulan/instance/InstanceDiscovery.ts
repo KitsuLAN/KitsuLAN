@@ -65,7 +65,7 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 			premium_enabled: false,
 			// Каталога сообществ нет (Р58); у Fluxer отсутствие флага значит «включён».
 			discovery_enabled: false,
-			// Вход по handle, без почты и без #0000 (Р8, Р11).
+			// Вход по имени пользователя, без почты и без #0000 (Р8, Р11).
 			account_identity: 'username',
 			tag_style: 'none',
 		},

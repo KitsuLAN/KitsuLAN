@@ -140,7 +140,8 @@ message StartTyping {
 // Ответ — события `MembersChunk` с тем же `nonce`.
 message RequestMembers {
   fixed64 guild_id = 1;
-  // Поиск по началу handle или имени; пусто — все.
+  // Поиск по началу имени пользователя, отображаемого имени или ника; пусто —
+  // все.
   string query = 2;
   // 0 — по умолчанию ядра.
   uint32 limit = 3;

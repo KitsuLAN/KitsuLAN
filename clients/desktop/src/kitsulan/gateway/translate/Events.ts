@@ -16,7 +16,7 @@ import {
 import {wireMessage} from '@app/kitsulan/gateway/translate/Message';
 import {blockRelationship} from '@app/kitsulan/gateway/translate/Ready';
 import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
-import {fluxerStatus, selfUser, userCard, userRef} from '@app/kitsulan/gateway/translate/User';
+import {fluxerStatus, selfUpdate, userCard, userRef} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Event} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
@@ -169,7 +169,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			const user = kind.value.user;
 			if (user === undefined) return [];
 			// Свою запись Fluxer обновляет, только если в событии есть поля учётной записи.
-			return [dispatch('USER_UPDATE', user.userId === context.selfId ? selfUser(user) : userCard(user))];
+			return [dispatch('USER_UPDATE', user.userId === context.selfId ? selfUpdate(user) : userCard(user))];
 		}
 		case 'notificationSettingsUpdated': {
 			const row = kind.value.settings;

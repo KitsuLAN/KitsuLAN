@@ -4,7 +4,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
   alias Kitsulan.{Identity, Profiles, Registration}
-  alias Kitsulan.Identity.Handle
+  alias Kitsulan.Identity.Username
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
@@ -25,7 +25,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   def register(%V1.RegisterRequest{} = request, context) do
     attrs = %{
-      handle: request.handle,
+      username: request.username,
       password: request.password,
       display_name: request.display_name,
       instance_invite: request.instance_invite,
@@ -46,9 +46,9 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def login(%V1.LoginRequest{} = request, context) do
     device = Proto.device_attrs(request.device_name, request.client)
 
-    with :ok <- Limits.check(:login, context.remote_ip, Handle.normalize(request.handle)),
+    with :ok <- Limits.check(:login, context.remote_ip, Username.normalize(request.username)),
          {:ok, %{user: user, session: session}} <-
-           Identity.login(request.handle, request.password, device) do
+           Identity.login(request.username, request.password, device) do
       {:ok, %V1.LoginResponse{user: Proto.user(user), session: Proto.session(session)}}
     end
   end
@@ -56,10 +56,10 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def recover_with_code(%V1.RecoverWithCodeRequest{} = request, context) do
     device = Proto.device_attrs(request.device_name, request.client)
 
-    with :ok <- Limits.check(:recover, context.remote_ip, Handle.normalize(request.handle)),
+    with :ok <- Limits.check(:recover, context.remote_ip, Username.normalize(request.username)),
          {:ok, result} <-
            Identity.recover_with_code(
-             request.handle,
+             request.username,
              request.recovery_code,
              request.new_password,
              device
@@ -87,7 +87,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
          user: Proto.user(account.user),
          credentials: Enum.map(account.credentials, &Proto.credential/1),
          linked_accounts: [],
-         recovery_codes_left: account.recovery_codes_left
+         recovery_codes_left: account.recovery_codes_left,
+         password_changed_at_ms: Proto.to_ms(account.password_changed_at)
        }
      }}
   end
@@ -101,7 +102,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   end
 
   def update_profile(%V1.UpdateProfileRequest{} = request, context) do
-    attrs = %{handle: request.username, display_name: request.display_name}
+    attrs = %{username: request.username, display_name: request.display_name}
 
     with {:ok, user} <- Profiles.update(context.user, attrs) do
       {:ok, %V1.UpdateProfileResponse{user: Proto.user(user)}}

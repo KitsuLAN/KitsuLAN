@@ -12,7 +12,7 @@
       },
       "pts": "7",
       "users": [
-        { "userId": "4194304", "handle": "vasya", "displayName": "Вася" }
+        { "userId": "4194304", "username": "vasya", "displayName": "Вася" }
       ],
       "members": [
         { "guildId": "132271570944004096", "userId": "4194304", "joinedAtMs": "1795696496789" }

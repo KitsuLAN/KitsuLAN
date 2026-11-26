@@ -96,17 +96,14 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 					<ActiveNowTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.active-now-tab" />
 				</SettingsSection>
 			)}
-			{/* KitsuLAN: фильтров чувствительных медиа у ядра нет (Capabilities.sensitiveContent). */}
-			{KitsulanCapabilities.sensitiveContent && (
-				<SettingsSection
-					id="sensitive-content"
-					tabType="privacy_safety"
-					title={i18n._(SENSITIVE_CONTENT_DESCRIPTOR)}
-					data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content"
-				>
-					<SensitiveContentTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content-tab" />
-				</SettingsSection>
-			)}
+			<SettingsSection
+				id="sensitive-content"
+				tabType="privacy_safety"
+				title={i18n._(SENSITIVE_CONTENT_DESCRIPTOR)}
+				data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content"
+			>
+				<SensitiveContentTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content-tab" />
+			</SettingsSection>
 			{/* KitsuLAN: выгрузки данных и удаления своих сообщений пачкой пока нет. */}
 			{KitsulanCapabilities.dataExport && (
 			<>

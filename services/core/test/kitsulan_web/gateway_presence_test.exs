@@ -168,7 +168,7 @@ defmodule KitsulanWeb.GatewayPresenceTest do
 
     {owner, chunk} = request_members(owner, ctx.guild_id, "", 41)
     assert chunk.nonce == 41 and chunk.done
-    assert Enum.map(chunk.users, & &1.handle) == ["fox", "owner"]
+    assert Enum.map(chunk.users, & &1.username) == ["fox", "owner"]
     assert Enum.map(chunk.members, & &1.user_id) == [ctx.user_id, ctx.owner_id]
 
     statuses = Map.new(chunk.presences, &{&1.user_id, &1.status})
@@ -176,7 +176,7 @@ defmodule KitsulanWeb.GatewayPresenceTest do
     assert statuses[ctx.owner_id] == :PRESENCE_STATUS_ONLINE
 
     {owner, chunk} = request_members(owner, ctx.guild_id, "FO", 42)
-    assert Enum.map(chunk.users, & &1.handle) == ["fox"]
+    assert Enum.map(chunk.users, & &1.username) == ["fox"]
 
     # `_` — буква, а не шаблон LIKE.
     {owner, chunk} = request_members(owner, ctx.guild_id, "o_", 43)

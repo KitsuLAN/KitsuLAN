@@ -17,14 +17,14 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/auth/login', async ({body, api, method, path}) => {
 	try {
 		const response = await api.identity.login({
-			handle: text(body, 'login') || text(body, 'email'),
+			username: text(body, 'login') || text(body, 'email'),
 			password: text(body, 'password'),
 			deviceName: deviceName(),
 			client: clientInfo(),
 		});
 		return {token: response.session?.token ?? '', user_id: id(response.user?.userId ?? 0n), user: userPartial(response.user)};
 	} catch (error) {
-		// Неверный handle или пароль — ошибка у полей формы, как у Fluxer.
+		// Неверное имя пользователя или пароль — ошибка у полей формы, как у Fluxer.
 		if (error instanceof ConnectError && error.code === Code.Unauthenticated) {
 			const message = 'Неверное имя или пароль';
 			const code = ValidationErrorCodes.INVALID_LOGIN_OR_PASSWORD;
@@ -40,7 +40,7 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 
 	route('POST', '/auth/register', async ({body, api}) => {
 	const response = await api.identity.register({
-		handle: text(body, 'username'),
+		username: text(body, 'username'),
 		displayName: text(body, 'global_name'),
 		password: text(body, 'password'),
 		// Приглашение на инстанс (регистрационная ссылка) или инвайт гильдии — ядру всё равно.

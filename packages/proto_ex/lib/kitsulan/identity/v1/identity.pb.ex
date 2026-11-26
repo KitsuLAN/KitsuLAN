@@ -80,7 +80,7 @@ defmodule Kitsulan.Identity.V1.User do
     syntax: :proto3
 
   field :user_id, 1, type: :fixed64, json_name: "userId"
-  field :handle, 2, type: :string
+  field :username, 2, type: :string
   field :display_name, 3, type: :string, json_name: "displayName"
   field :avatar_blake3, 4, type: :bytes, json_name: "avatarBlake3"
   field :flags, 5, type: :fixed32
@@ -175,6 +175,7 @@ defmodule Kitsulan.Identity.V1.Account do
     json_name: "linkedAccounts"
 
   field :recovery_codes_left, 4, type: :uint32, json_name: "recoveryCodesLeft"
+  field :password_changed_at_ms, 5, type: :int64, json_name: "passwordChangedAtMs"
 end
 
 defmodule Kitsulan.Identity.V1.RegisterRequest do
@@ -183,7 +184,7 @@ defmodule Kitsulan.Identity.V1.RegisterRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :handle, 1, type: :string
+  field :username, 1, type: :string
   field :password, 2, type: :string
   field :display_name, 3, type: :string, json_name: "displayName"
   field :device_name, 4, type: :string, json_name: "deviceName"
@@ -208,7 +209,7 @@ defmodule Kitsulan.Identity.V1.LoginRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :handle, 1, type: :string
+  field :username, 1, type: :string
   field :password, 2, type: :string
   field :device_name, 3, type: :string, json_name: "deviceName"
   field :client, 4, type: Kitsulan.Common.V1.ClientInfo
@@ -230,7 +231,7 @@ defmodule Kitsulan.Identity.V1.RecoverWithCodeRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :handle, 1, type: :string
+  field :username, 1, type: :string
   field :recovery_code, 2, type: :string, json_name: "recoveryCode"
   field :new_password, 3, proto3_optional: true, type: :string, json_name: "newPassword"
   field :device_name, 4, type: :string, json_name: "deviceName"

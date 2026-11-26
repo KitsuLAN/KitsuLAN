@@ -20,7 +20,7 @@ import {observer} from 'mobx-react-lite';
 import {useState} from 'react';
 
 /**
- * Вход по коду восстановления (Р12, Р31): handle, одноразовый код из выданных при регистрации и
+ * Вход по коду восстановления (Р12, Р31): имя пользователя, одноразовый код из выданных при регистрации и
  * новый пароль → `RecoverWithCode`. Остальные сессии ядро закрывает само. Заменяет «Забыли
  * пароль?» Fluxer (письмо) и его страницу «набора восстановления» (один ключ, заменяемый при
  * использовании) — у KitsuLAN десять одноразовых кодов.
@@ -28,7 +28,7 @@ import {useState} from 'react';
 
 const TITLE = msg`Sign in with a recovery code`;
 const DESCRIPTION = msg`Use one of the recovery codes you saved when you signed up, and choose a new password. Each code works once. Lost all of them? Ask your instance administrator.`;
-const HANDLE = msg`Username`;
+const USERNAME = msg`Username`;
 const CODE = msg`Recovery code`;
 const NEW_PASSWORD = msg`New password`;
 const SUBMIT = msg`Sign in`;
@@ -37,7 +37,7 @@ const WRONG_CODE = msg`Wrong username or recovery code`;
 
 const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfigSnapshot}) => {
 	const {i18n} = useLingui();
-	const [handle, setHandle] = useState('');
+	const [username, setUsername] = useState('');
 	const [code, setCode] = useState('');
 	const [password, setPassword] = useState('');
 	const [errors, setErrors] = useState<Record<string, string>>({});
@@ -45,7 +45,7 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 
 	const submit = async () => {
 		const missing = Object.fromEntries(
-			Object.entries({handle, recovery_code: code, new_password: password})
+			Object.entries({username, recovery_code: code, new_password: password})
 				.filter(([, value]) => value.trim() === '')
 				.map(([field]) => [field, i18n._(REQUIRED)]),
 		);
@@ -54,7 +54,7 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 		setBusy(true);
 		try {
 			const response = await createKitsulanApi(runtimeSnapshot.apiEndpoint).identity.recoverWithCode({
-				handle: handle.trim(),
+				username: username.trim(),
 				recoveryCode: code.trim(),
 				newPassword: password,
 				deviceName: deviceName(),
@@ -67,7 +67,7 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 				runtimeSnapshot,
 			});
 		} catch (error) {
-			// Ядро не уточняет, что именно не так (handle или код), — и мы не уточняем.
+			// Ядро не уточняет, что именно не так (имя или код), — и мы не уточняем.
 			if (error instanceof ConnectError && error.code === Code.Unauthenticated) {
 				setErrors({form: i18n._(WRONG_CODE)});
 				return;
@@ -100,13 +100,13 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 				}}
 			>
 				<Input
-					label={i18n._(HANDLE)}
-					value={handle}
-					onChange={(event) => setHandle(event.target.value)}
+					label={i18n._(USERNAME)}
+					value={username}
+					onChange={(event) => setUsername(event.target.value)}
 					autoComplete="username"
 					autoCapitalize="none"
 					spellCheck={false}
-					error={errors.handle}
+					error={errors.username}
 				/>
 				<Input
 					label={i18n._(CODE)}

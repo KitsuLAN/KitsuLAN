@@ -40,7 +40,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
       instance_name: request.instance_name,
       registration: Proto.registration_mode(request.registration),
       admin: %{
-        handle: request.admin_handle,
+        username: request.admin_username,
         password: request.admin_password,
         display_name: request.admin_display_name,
         device: Proto.device_attrs(request.device_name, request.client)

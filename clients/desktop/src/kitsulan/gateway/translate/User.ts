@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Пользователи: карточка, ссылка по id, своя учётная запись.
 
+import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {id, userPartial} from '@app/kitsulan/rest/Convert';
 import {AccountTiers} from '@fluxer/constants/src/AccountTierConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
@@ -21,9 +22,10 @@ export const unknownUser = (userId: bigint): UserPartial => ({...userPartial(und
 
 /**
  * Своя учётная запись. Почты, премиума, MFA и возраста у KitsuLAN нет: поля Fluxer — нейтральные,
- * учётная запись подтверждена и с паролем (Р8), чтобы Fluxer не просил «закрепить» её.
+ * учётная запись подтверждена и с паролем (Р8), чтобы Fluxer не просил «закрепить» её. Когда сменён
+ * пароль, карточка ядра не знает: оно приходит из `GetAccount` (`passwordChangedAtMs`), иначе — null.
  */
-export function selfUser(user: User): UserPrivate {
+export function selfUser(user: User, passwordChangedAtMs = 0n): UserPrivate {
 	return {
 		...userCard(user),
 		bio: null,
@@ -51,7 +53,7 @@ export function selfUser(user: User): UserPrivate {
 		premium_purchase_disabled: true,
 		premium_enabled_override: false,
 		premium_perks_disabled: false,
-		password_last_changed_at: null,
+		password_last_changed_at: passwordChangedAtMs > 0n ? isoFromMs(passwordChangedAtMs) : null,
 		last_voice_activity_sharing_change_at: null,
 		required_actions: [],
 		nsfw_allowed: true,
@@ -67,6 +69,15 @@ export function selfUser(user: User): UserPrivate {
 		has_password: true,
 		date_of_birth_required: false,
 	};
+}
+
+/**
+ * Своя карточка для обновления, а не для снимка: без времени смены пароля — Fluxer оставит то, что
+ * узнал из `GetAccount`, а не затрёт его null.
+ */
+export function selfUpdate(user: User): Omit<UserPrivate, 'password_last_changed_at'> {
+	const {password_last_changed_at: _unknown, ...rest} = selfUser(user);
+	return rest;
 }
 
 /** Статус ядра → статус Fluxer. «Невидимка» у ядра неотличима от «не в сети». */

@@ -8,6 +8,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {AccountSecurityRow} from '@app/features/user/components/modals/tabs/account_security_tab/AccountSecurityCard';
 import Users from '@app/features/user/state/Users';
+import {loadAccountSecurity} from '@app/kitsulan/auth/AccountSecurity';
 import {openRecoveryCodesModal} from '@app/kitsulan/auth/RecoveryCodesModal';
 import * as FormUtils from '@app/lib/forms';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
@@ -19,10 +20,11 @@ import {useCallback, useEffect, useState} from 'react';
 /**
  * Коды восстановления в настройках безопасности (Р12) вместо набора Fluxer: сколько осталось и
  * новый набор. Текущий пароль спрашивает подтверждение Fluxer (sudo), мост зовёт
- * `RegenerateRecoveryCodes` (`rest/AccountRoutes.ts`).
+ * `RegenerateRecoveryCodes` (`rest/AccountRoutes.ts`). Загружая счётчик, строка заодно даёт строке
+ * «Пароль» рядом время его смены (`loadAccountSecurity`).
  */
 
-const PATH = '/users/@me/recovery-codes';
+const REGENERATE_PATH = '/users/@me/recovery-codes';
 
 const ERROR = msg({
 	message: 'Could not make new recovery codes',
@@ -52,10 +54,9 @@ export const RecoveryCodesRow = observer(() => {
 	const [making, setMaking] = useState(false);
 	useEffect(() => {
 		let cancelled = false;
-		http
-			.get<{codes_left: number}>(PATH)
-			.then((response) => {
-				if (!cancelled) setLeft(response.body.codes_left);
+		loadAccountSecurity()
+			.then(({codesLeft}) => {
+				if (!cancelled) setLeft(codesLeft);
 			})
 			.catch(() => {});
 		return () => {
@@ -65,7 +66,7 @@ export const RecoveryCodesRow = observer(() => {
 	const make = useCallback(async () => {
 		setMaking(true);
 		try {
-			const response = await http.post<{codes: Array<string>}>(PATH, {body: {}});
+			const response = await http.post<{codes: Array<string>}>(REGENERATE_PATH, {body: {}});
 			setLeft(response.body.codes.length);
 			openRecoveryCodesModal({codes: response.body.codes, username: Users.currentUser?.username});
 		} catch (error) {

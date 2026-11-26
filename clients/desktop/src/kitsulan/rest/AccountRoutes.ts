@@ -5,7 +5,7 @@
 import type {ProfileWire} from '@app/features/user/models/Profile';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember} from '@app/kitsulan/gateway/translate/Guild';
-import {selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
+import {selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
@@ -34,12 +34,12 @@ const notSupported = (request: BridgeRequest, keys: ReadonlyArray<string>) =>
 		`Этого в профиле KitsuLAN нет: ${keys.join(', ')}`,
 	);
 
-function selfOf(request: BridgeRequest, user: User | undefined): ReturnType<typeof selfUser> {
+function presentUser(request: BridgeRequest, user: User | undefined): User {
 	if (user === undefined) {
 		const code = APIErrorCodes.INTERNAL_SERVER_ERROR;
 		throw fluxerError(request.method, request.path, 502, code, 'Ядро не вернуло пользователя');
 	}
-	return selfUser(user);
+	return user;
 }
 
 /** Поля профиля Fluxer, которые есть у ядра: имя пользователя и отображаемое имя. */
@@ -108,8 +108,8 @@ const EMPTY_PROFILE: ProfileWire['user_profile'] = {
 export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	/** Своя учётная запись: Fluxer спрашивает её при входе и переключении учётных записей. */
 	route('GET', '/users/@me', async (request) => {
-		const response = await request.api.identity.getAccount({}, {signal: request.signal});
-		return selfOf(request, response.account?.user);
+		const account = (await request.api.identity.getAccount({}, {signal: request.signal})).account;
+		return selfUser(presentUser(request, account?.user), account?.passwordChangedAtMs);
 	}),
 
 	/**
@@ -140,7 +140,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			.catch((error: unknown) => {
 				throw profileError(request, error);
 			});
-		return selfOf(request, response.user);
+		return selfUpdate(presentUser(request, response.user));
 	}),
 
 	/**
@@ -162,12 +162,17 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	/**
-	 * Коды восстановления ядра (Р12) — для своего раздела настроек (`auth/RecoveryCodesRow`) вместо
-	 * набора Fluxer (`/users/@me/recovery-kit`). Новый набор — с текущим паролем, как смена пароля.
+	 * Своё о безопасности для настроек (`auth/AccountSecurity`): сколько кодов восстановления
+	 * осталось и когда сменён пароль. Коды ядра (Р12) — вместо набора Fluxer
+	 * (`/users/@me/recovery-kit`); новый набор — с текущим паролем, как смена пароля.
 	 */
-	route('GET', '/users/@me/recovery-codes', async (request) => {
-		const response = await request.api.identity.getAccount({}, {signal: request.signal});
-		return {codes_left: response.account?.recoveryCodesLeft ?? 0};
+	route('GET', '/users/@me/security', async (request) => {
+		const account = (await request.api.identity.getAccount({}, {signal: request.signal})).account;
+		const changedAt = account?.passwordChangedAtMs ?? 0n;
+		return {
+			codes_left: account?.recoveryCodesLeft ?? 0,
+			password_changed_at: changedAt > 0n ? isoFromMs(changedAt) : null,
+		};
 	}),
 
 	route('POST', '/users/@me/recovery-codes', async (request) => {
@@ -214,7 +219,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		const member = guildId !== 0n ? context.member(guildId, userId) : undefined;
 		const mutualGuilds = userId === context.selfId ? [] : context.memberGuildIds(userId);
 		const profile: ProfileWire = {
-			user: userId === context.selfId ? selfUser(user) : card,
+			user: userId === context.selfId ? selfUpdate(user) : card,
 			user_profile: EMPTY_PROFILE,
 			timezone_offset: null,
 			...(member !== undefined && {guild_member: guildMember(member, card)}),

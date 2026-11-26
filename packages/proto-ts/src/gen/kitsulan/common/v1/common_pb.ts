@@ -35,7 +35,7 @@ export const file_kitsulan_common_v1_common: GenFile = /*@__PURE__*/
  */
 export type FieldViolation = Message<"kitsulan.common.v1.FieldViolation"> & {
   /**
-   * Путь к полю в запросе: "handle", "overwrite.allow".
+   * Путь к полю в запросе: "username", "overwrite.allow".
    *
    * @generated from field: string field = 1;
    */
@@ -202,7 +202,7 @@ export enum ErrorCode {
   NOT_FOUND = 4,
 
   /**
-   * Например, handle уже занят.
+   * Например, имя пользователя уже занято.
    *
    * @generated from enum value: ERROR_CODE_ALREADY_EXISTS = 5;
    */

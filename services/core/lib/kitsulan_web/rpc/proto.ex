@@ -52,7 +52,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   def user(user) do
     %IdentityV1.User{
       user_id: user.id,
-      handle: user.handle,
+      username: user.username,
       display_name: user.display_name,
       avatar_blake3: user.avatar_blake3 || "",
       flags: user.flags

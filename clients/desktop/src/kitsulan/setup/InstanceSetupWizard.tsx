@@ -45,7 +45,7 @@ const REGISTRATION_CLOSED = msg`Nobody`;
 const REGISTRATION_CLOSED_DESC = msg`Only the administrator adds new people`;
 const ACCOUNT_TITLE = msg`Create the administrator account`;
 const ACCOUNT_BODY = msg`This account manages the instance. You sign in with a username and password, no email needed.`;
-const HANDLE_LABEL = msg`Username`;
+const USERNAME_LABEL = msg`Username`;
 const DISPLAY_NAME_LABEL = msg`Display name`;
 const PASSWORD_LABEL = msg`Password`;
 const RECOVERY_TITLE = msg`Save your recovery codes`;
@@ -63,7 +63,7 @@ export const InstanceSetupWizard = observer(() => {
 	const [code, setCode] = useState('');
 	const [name, setName] = useState('');
 	const [registration, setRegistration] = useState<RegistrationMode>(RegistrationMode.INVITE_ONLY);
-	const [handle, setHandle] = useState('');
+	const [username, setUsername] = useState('');
 	const [displayName, setDisplayName] = useState('');
 	const [password, setPassword] = useState('');
 	const [errors, setErrors] = useState<Record<string, string>>({});
@@ -83,14 +83,14 @@ export const InstanceSetupWizard = observer(() => {
 
 	// Ошибки ядра — у своих полей; код настройки проверяется только здесь, при создании.
 	const setup = async () => {
-		if (!require({handle, password})) return;
+		if (!require({username, password})) return;
 		setBusy(true);
 		try {
 			const response = await createKitsulanApi(apiEndpoint).instance.setupInstance({
 				setupCode: code.trim(),
 				instanceName: name.trim(),
 				registration,
-				adminHandle: handle.trim(),
+				adminUsername: username.trim(),
 				adminPassword: password,
 				adminDisplayName: displayName.trim(),
 				deviceName: deviceName(),
@@ -200,13 +200,13 @@ export const InstanceSetupWizard = observer(() => {
 				<div className={styles.step}>
 					<StepHeader title={i18n._(ACCOUNT_TITLE)} body={i18n._(ACCOUNT_BODY)} />
 					<Input
-						label={i18n._(HANDLE_LABEL)}
-						value={handle}
-						onChange={(event) => setHandle(event.target.value)}
+						label={i18n._(USERNAME_LABEL)}
+						value={username}
+						onChange={(event) => setUsername(event.target.value)}
 						autoComplete="username"
 						autoCapitalize="none"
 						spellCheck={false}
-						error={field('handle')}
+						error={field('username')}
 					/>
 					<Input
 						label={i18n._(DISPLAY_NAME_LABEL)}

@@ -13,6 +13,9 @@ defmodule Kitsulan.Identity.Credential do
     field :can_login, :boolean, default: true
     field :can_recover, :boolean, default: false
     field :last_used_at, :utc_datetime_usec
+
+    # Когда секрет задан или сменён последний раз (у пароля — смена пароля).
+    field :secret_changed_at, :utc_datetime_usec
     timestamps()
   end
 end

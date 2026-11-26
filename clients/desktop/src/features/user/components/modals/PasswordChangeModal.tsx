@@ -22,6 +22,7 @@ import {
 	INVALID_OR_EXPIRED_CODE_DESCRIPTOR,
 	UNABLE_TO_RESEND_CODE_RIGHT_NOW_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {loadAccountSecurity} from '@app/kitsulan/auth/AccountSecurity';
 import * as FormUtils from '@app/lib/forms';
 import {pushApiErrorModal} from '@app/lib/forms';
 import type {I18n} from '@lingui/core';
@@ -139,7 +140,9 @@ export const PasswordChangeModal = observer(() => {
 			} else {
 				await UserCommands.updatePasswordWithSudo(data.new_password);
 				ModalCommands.popByType(PasswordChangeModal);
-				// KitsuLAN: набора восстановления Fluxer нет, а коды ядра от пароля не зависят (Р12).
+				// KitsuLAN: набора восстановления Fluxer нет, коды ядра от пароля не зависят (Р12); время
+				// смены пароля — из учётной записи ядра.
+				void loadAccountSecurity().catch(() => {});
 			}
 			ToastCommands.createToast({
 				type: 'success',

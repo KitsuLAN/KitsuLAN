@@ -33,7 +33,7 @@ export function blockRelationship(
 
 /**
  * Снимок сессии. Настройки аккаунта — всегда: без них Fluxer не считает учётную запись загруженной
- * (статус, язык, синхронизация настроек клиента). Показ NSFW ядра Fluxer положить некуда.
+ * (статус, язык, синхронизация настроек клиента, показ каналов NSFW).
  * `deviceLocale` — язык интерфейса на устройстве, на случай если у аккаунта он не выбран.
  */
 export function readyPayload(ready: Ready, deviceLocale: string): ReadyPayload {
