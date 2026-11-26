@@ -40,4 +40,4 @@ require (
 	google.golang.org/protobuf v1.36.10 // indirect
 )
 
-replace github.com/KitsuLAN/KitsuLAN/services/core => ../services/core
+replace github.com/KitsuLAN/KitsuLAN/services/core => ../services/core_go

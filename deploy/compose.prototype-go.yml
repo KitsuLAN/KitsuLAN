@@ -69,7 +69,7 @@ services:
   kitsulan_service_core:
     container_name: kitsulan_service_core
     build:
-      context: ../services/core
+      context: ../services/core_go
       dockerfile: Dockerfile # Используем Production Dockerfile
     # Профиль "app".
     # Если ты хочешь запускать app локально через Air, не указывай этот профиль.
