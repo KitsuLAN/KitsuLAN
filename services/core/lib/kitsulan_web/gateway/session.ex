@@ -23,7 +23,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
   require Logger
 
-  alias Kitsulan.{Guilds, Presence, Settings}
+  alias Kitsulan.{Guilds, Presence, Relationships, Settings}
   alias Kitsulan.Guilds.Members
   alias Kitsulan.Guilds.Server, as: GuildServer
   alias Kitsulan.Messages
@@ -148,10 +148,7 @@ defmodule KitsulanWeb.Gateway.Session do
         state.user,
         Enum.map(snapshots, &Wire.guild_snapshot/1),
         read_states,
-        %{
-          notifications: Settings.notification_settings(state.user.id),
-          user: Settings.user_settings(state.user.id)
-        }
+        personal(state.user.id)
       )
 
     {:reply, Wire.encode(frame), state}
@@ -267,6 +264,9 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_info({:notification_settings_updated, setting}, state),
     do: emit(state, Wire.notification_settings_updated(setting))
 
+  # Блокировка с этого или другого устройства — только тому, кто блокирует.
+  def handle_info({:block_changed, block}, state), do: emit(state, Wire.block_updated(block))
+
   # Настройки аккаунта с этого или другого устройства — PubSub `user:<id>`.
   def handle_info({:user_settings_changed, setting}, state),
     do: emit(state, Wire.user_settings_updated(setting))
@@ -377,6 +377,19 @@ defmodule KitsulanWeb.Gateway.Session do
         Process.demonitor(ref, [:flush])
         %{state | guilds: guilds}
     end
+  end
+
+  # Личное для `Ready`: настройки, блокировки и люди за ними — объект не
+  # позже своего id (Р20).
+  defp personal(user_id) do
+    blocks = Relationships.blocks(user_id)
+
+    %{
+      notifications: Settings.notification_settings(user_id),
+      user: Settings.user_settings(user_id),
+      blocks: blocks,
+      users: Messages.Store.users(Enum.map(blocks, & &1.blocked_id))
+    }
   end
 
   defp read_states(snapshot, user_id) do

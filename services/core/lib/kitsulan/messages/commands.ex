@@ -1,32 +1,26 @@
 defmodule Kitsulan.Messages.Commands do
   @moduledoc """
-  Команды сообщений — их выполняет процесс гильдии (Р37), как и
+  Команды сообщений гильдии — их выполняет процесс гильдии (Р37), как и
   `Kitsulan.Guilds.Commands`: права из памяти, `pts` канала двигается без
   гонок. Каждое изменение — одна транзакция: сообщение, `pts`, запись в
-  журнал изменений, прочитанное.
+  журнал изменений, прочитанное. Хранение — общее с личными каналами
+  (`Kitsulan.Messages.Store`); здесь — права, роли, упоминания, медленный
+  режим.
 
   События — для шлюза (Ш4.2): `{:message_created, сообщение, pts, люди}`,
   `{:message_updated, …}`, `{:messages_deleted, канал, id, pts}` и
   `{:read_states_changed, канал, пользователи}`.
   """
 
-  import Ecto.Query
-
-  alias Kitsulan.{Error, OfflineAction, Repo, Snowflake}
+  alias Kitsulan.{Error, OfflineAction, Relationships, Repo, Snowflake}
   alias Kitsulan.Guilds.{Permissions, State}
-  alias Kitsulan.Identity.User
-  alias Kitsulan.Messages.{Change, ChannelState, Mentions, Message, ReadStates, Revision}
-
-  @max_content 4_000
-  @max_delete 100
-  # Р48: дальше старые версии вытесняются.
-  @max_revisions 100
+  alias Kitsulan.Messages.{Mentions, Message, ReadStates, Store}
 
   def send(%State{} = state, actor, channel_id, attrs) do
     with :ok <- text_channel(state, channel_id),
          :ok <- require_channel(state, actor, channel_id, [:view_channel, :send_messages]),
-         {:ok, content} <- check_content(attrs.content) do
-      case by_nonce(actor, attrs.nonce) do
+         {:ok, content} <- Store.check_content(attrs.content) do
+      case Store.by_nonce(actor, attrs.nonce) do
         %Message{channel_id: ^channel_id} = existing ->
           {:ok, %{message: existing, pts: existing.created_pts}, state, []}
 
@@ -84,13 +78,13 @@ defmodule Kitsulan.Messages.Commands do
 
   def edit(%State{} = state, actor, channel_id, message_id, content, issued_at_ms) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
-         {:ok, message} <- fetch_message(channel_id, message_id),
+         {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <-
            if(message.author_id == actor,
              do: :ok,
              else: {:error, Error.new(:permission_denied, "править можно только своё")}
            ),
-         {:ok, content} <- check_content(content) do
+         {:ok, content} <- Store.check_content(content) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
       if message.edit_issued_at_ms > issued do
@@ -101,23 +95,11 @@ defmodule Kitsulan.Messages.Commands do
 
         {:ok, {updated, pts}} =
           Repo.transaction(fn ->
-            if content != message.content, do: keep_revision!(message)
-
-            updated =
-              message
-              |> Ecto.Changeset.change(
-                content: content,
-                edited_at: DateTime.utc_now(),
-                edit_issued_at_ms: issued,
-                mention_user_ids: mentions.user_ids,
-                mention_role_ids: mentions.role_ids,
-                mention_everyone: mentions.everyone
-              )
-              |> Repo.update!()
-
-            pts = bump_pts(channel_id, nil)
-            record_change(channel_id, pts, :upsert, [updated.id])
-            {updated, pts}
+            Store.update!(message, content, issued,
+              mention_user_ids: mentions.user_ids,
+              mention_role_ids: mentions.role_ids,
+              mention_everyone: mentions.everyone
+            )
           end)
 
         people = people(state, [updated])
@@ -133,12 +115,12 @@ defmodule Kitsulan.Messages.Commands do
 
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
          :ok <-
-           if(length(message_ids) <= @max_delete,
+           if(length(message_ids) <= Store.max_delete(),
              do: :ok,
-             else: {:error, Error.invalid("message_ids", "не больше #{@max_delete} за раз")}
+             else:
+               {:error, Error.invalid("message_ids", "не больше #{Store.max_delete()} за раз")}
            ) do
-      found =
-        Repo.all(from m in Message, where: m.channel_id == ^channel_id and m.id in ^message_ids)
+      found = Store.found(channel_id, message_ids)
 
       may_manage =
         Permissions.has?(Permissions.in_channel(state, actor, channel_id), :manage_messages)
@@ -154,18 +136,7 @@ defmodule Kitsulan.Messages.Commands do
         true ->
           ids = Enum.map(found, & &1.id)
 
-          {:ok, pts} =
-            Repo.transaction(fn ->
-              Repo.delete_all(from m in Message, where: m.id in ^ids)
-
-              last =
-                Repo.one(from m in Message, where: m.channel_id == ^channel_id, select: max(m.id)) ||
-                  0
-
-              pts = bump_pts(channel_id, {:set, last})
-              record_change(channel_id, pts, :delete, ids)
-              pts
-            end)
+          {:ok, pts} = Repo.transaction(fn -> Store.delete!(channel_id, ids) end)
 
           {:ok, pts, state, [{:messages_deleted, channel_id, ids, pts}]}
       end
@@ -176,30 +147,28 @@ defmodule Kitsulan.Messages.Commands do
 
   defp create(state, actor, channel_id, content, attrs) do
     mentions = Mentions.parse(content, state, actor, channel_id)
-    notified = Mentions.recipients(mentions, state, actor, channel_id)
-    id = Snowflake.next_id()
+    recipients = Mentions.recipients(mentions, state, actor, channel_id)
+
+    # Заблокировавшим автора его упоминание не в счёт (Р49).
+    notified = recipients -- Relationships.blockers_of(actor, recipients)
 
     {:ok, {message, pts}} =
       Repo.transaction(fn ->
-        pts = bump_pts(channel_id, {:set, id})
-
-        message =
-          Repo.insert!(%Message{
-            id: id,
+        {message, pts} =
+          Store.insert!(%{
+            id: Snowflake.next_id(),
             channel_id: channel_id,
             guild_id: state.guild.id,
             author_id: actor,
             content: content,
-            reply_to_id: reply_to(channel_id, attrs.reply_to_id),
+            reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),
             mention_user_ids: mentions.user_ids,
             mention_role_ids: mentions.role_ids,
             mention_everyone: mentions.everyone,
-            nonce: attrs.nonce,
-            created_pts: pts
+            nonce: attrs.nonce
           })
 
-        record_change(channel_id, pts, :upsert, [id])
-        ReadStates.mark_read!(actor, channel_id, id)
+        ReadStates.mark_read!(actor, channel_id, message.id)
         ReadStates.add_mention!(notified, channel_id, state)
         {message, pts}
       end)
@@ -210,63 +179,6 @@ defmodule Kitsulan.Messages.Commands do
     ]
 
     {:ok, %{message: message, pts: pts}, state, events}
-  end
-
-  # --- История правок (Р42, Р48) ---
-
-  # Прежний текст и когда он появился — создание или прошлая правка.
-  defp keep_revision!(message) do
-    Repo.insert!(%Revision{
-      message_id: message.id,
-      content: message.content,
-      created_at: message.edited_at || message.inserted_at
-    })
-
-    # Сотая версия с конца — граница; всё старше уходит.
-    boundary =
-      Repo.one(
-        from r in Revision,
-          where: r.message_id == ^message.id,
-          order_by: [desc: r.created_at],
-          offset: ^(@max_revisions - 1),
-          limit: 1,
-          select: r.created_at
-      )
-
-    if boundary do
-      Repo.delete_all(
-        from r in Revision, where: r.message_id == ^message.id and r.created_at < ^boundary
-      )
-    end
-  end
-
-  # --- pts и журнал ---
-
-  # Следующий pts канала; `{:set, id}` заодно ставит последнее сообщение.
-  defp bump_pts(channel_id, last) do
-    {on_conflict, initial_last} =
-      case last do
-        {:set, id} ->
-          {from(s in ChannelState, update: [inc: [pts: 1], set: [last_message_id: ^id]]), id}
-
-        nil ->
-          {from(s in ChannelState, update: [inc: [pts: 1]]), 0}
-      end
-
-    {1, [%{pts: pts}]} =
-      Repo.insert_all(
-        ChannelState,
-        [%{channel_id: channel_id, pts: 1, last_message_id: initial_last}],
-        on_conflict: on_conflict,
-        conflict_target: :channel_id,
-        returning: [:pts]
-      )
-
-    pts
-  end
-
-  defp record_change(channel_id, pts, op, ids) do
-    Repo.insert!(%Change{channel_id: channel_id, pts: pts, op: op, message_ids: ids})
   end
 
   # --- Проверки ---
@@ -300,59 +212,13 @@ defmodule Kitsulan.Messages.Commands do
     end
   end
 
-  defp check_content(content) do
-    content = String.trim(content || "")
-
-    cond do
-      content == "" ->
-        {:error, Error.invalid("content", "пустое сообщение")}
-
-      String.length(content) > @max_content ->
-        {:error, Error.new(:limit_exceeded, "сообщение длиннее #{@max_content} символов")}
-
-      true ->
-        {:ok, content}
-    end
-  end
-
-  defp by_nonce(_author, 0), do: nil
-
-  defp by_nonce(author, nonce),
-    do: Repo.one(from m in Message, where: m.author_id == ^author and m.nonce == ^nonce)
-
-  defp fetch_message(channel_id, message_id) do
-    case Repo.get(Message, message_id) do
-      %Message{channel_id: ^channel_id} = message -> {:ok, message}
-      _ -> {:error, Error.new(:not_found, "сообщение не найдено")}
-    end
-  end
-
-  # Ответ только на сообщение того же канала; иначе — не ответ.
-  defp reply_to(_channel_id, 0), do: nil
-
-  defp reply_to(channel_id, id) do
-    if Repo.exists?(from m in Message, where: m.id == ^id and m.channel_id == ^channel_id), do: id
-  end
-
   @doc "Люди пачки сообщений (Р20): авторы, упомянутые, авторы ответов — и их участие в гильдии."
   def people(%State{} = state, messages) do
-    reply_ids = messages |> Enum.map(& &1.reply_to_id) |> Enum.reject(&is_nil/1)
-
-    replies =
-      if reply_ids == [],
-        do: %{},
-        else: Repo.all(from m in Message, where: m.id in ^reply_ids) |> Map.new(&{&1.id, &1})
-
-    reply_authors = replies |> Map.values() |> Enum.map(& &1.author_id)
-
-    user_ids =
-      (Enum.map(messages, & &1.author_id) ++
-         Enum.flat_map(messages, & &1.mention_user_ids) ++ reply_authors)
-      |> Enum.reject(&is_nil/1)
-      |> Enum.uniq()
+    replies = Store.replies(messages)
+    user_ids = Store.user_ids(messages, replies)
 
     %{
-      users: Repo.all(from u in User, where: u.id in ^user_ids),
+      users: Store.users(user_ids),
       members: user_ids |> Enum.map(&state.members[&1]) |> Enum.reject(&is_nil/1),
       replies: replies
     }

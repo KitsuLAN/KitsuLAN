@@ -53,7 +53,9 @@ defmodule KitsulanWeb.Gateway.Wire do
            read_states: Enum.map(read_states, &Proto.read_state/1),
            notification_settings:
              Enum.map(settings.notifications, &Proto.notification_settings/1),
-           user_settings: Proto.user_settings(settings.user)
+           user_settings: Proto.user_settings(settings.user),
+           blocks: Enum.map(settings.blocks, &Proto.block/1),
+           users: Enum.map(settings.users, &Proto.user/1)
          }}
     }
   end
@@ -157,6 +159,9 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def read_state_updated(view),
     do: {:read_state_updated, %GW.ReadStateUpdated{read_state: Proto.read_state(view)}}
+
+  def block_updated(block),
+    do: {:block_updated, %GW.BlockUpdated{user_id: block.blocked_id, blocked: block.blocked}}
 
   def user_settings_updated(setting),
     do: {:user_settings_updated, %GW.UserSettingsUpdated{settings: Proto.user_settings(setting)}}
