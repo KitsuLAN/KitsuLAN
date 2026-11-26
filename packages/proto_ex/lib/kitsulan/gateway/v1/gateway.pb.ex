@@ -203,6 +203,7 @@ defmodule Kitsulan.Gateway.V1.RequestMembers do
   field :query, 2, type: :string
   field :limit, 3, type: :uint32
   field :nonce, 4, type: :fixed64
+  field :user_ids, 5, repeated: true, type: :fixed64, json_name: "userIds"
 end
 
 defmodule Kitsulan.Gateway.V1.WatchPresence do

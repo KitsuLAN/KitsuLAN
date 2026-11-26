@@ -137,6 +137,7 @@ defmodule KitsulanWeb.Gateway.Connection do
         guild_id: request.guild_id,
         query: request.query,
         limit: request.limit,
+        user_ids: request.user_ids,
         nonce: request.nonce
       })
     end)

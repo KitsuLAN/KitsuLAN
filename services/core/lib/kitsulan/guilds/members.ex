@@ -13,6 +13,7 @@ defmodule Kitsulan.Guilds.Members do
 
   @default_limit 100
   @max_limit 1_000
+  @max_ids 100
 
   @type row :: %{member: Member.t(), user: User.t(), status: Presence.status()}
 
@@ -20,14 +21,29 @@ defmodule Kitsulan.Guilds.Members do
   @spec search(non_neg_integer(), non_neg_integer(), String.t(), non_neg_integer()) ::
           {:ok, [row()]} | {:error, Error.t()}
   def search(guild_id, requester, query, limit) do
-    if Repo.exists?(from m in Member, where: m.guild_id == ^guild_id and m.user_id == ^requester) do
-      {:ok, rows(guild_id, String.trim(query || ""), clamp(limit))}
-    else
-      {:error, Error.new(:not_found, "гильдия не найдена")}
+    with :ok <- member(guild_id, requester) do
+      {:ok, rows(guild_id, &matching(&1, String.trim(query || "")), clamp(limit))}
     end
   end
 
-  defp rows(guild_id, query, limit) do
+  @doc "Участники среди данных людей (не больше #{@max_ids}); кто не в гильдии — пропускается."
+  @spec by_ids(non_neg_integer(), non_neg_integer(), [non_neg_integer()]) ::
+          {:ok, [row()]} | {:error, Error.t()}
+  def by_ids(guild_id, requester, user_ids) do
+    ids = user_ids |> Enum.uniq() |> Enum.take(@max_ids)
+
+    with :ok <- member(guild_id, requester) do
+      {:ok, rows(guild_id, &where(&1, [m], m.user_id in ^ids), @max_ids)}
+    end
+  end
+
+  defp member(guild_id, requester) do
+    if Repo.exists?(from m in Member, where: m.guild_id == ^guild_id and m.user_id == ^requester),
+      do: :ok,
+      else: {:error, Error.new(:not_found, "гильдия не найдена")}
+  end
+
+  defp rows(guild_id, filter, limit) do
     pairs =
       from(m in Member,
         join: u in User,
@@ -37,7 +53,7 @@ defmodule Kitsulan.Guilds.Members do
         limit: ^limit,
         select: {m, u}
       )
-      |> matching(query)
+      |> filter.()
       |> Repo.all()
 
     user_ids = Enum.map(pairs, fn {m, _} -> m.user_id end)

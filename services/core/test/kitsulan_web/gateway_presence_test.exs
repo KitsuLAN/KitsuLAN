@@ -30,8 +30,14 @@ defmodule KitsulanWeb.GatewayPresenceTest do
 
   defp presence(client, timeout \\ 2_000), do: next_ephemeral(client, :presence_updated, timeout)
 
-  defp request_members(client, guild_id, query, nonce) do
-    request = %GW.RequestMembers{guild_id: guild_id, query: query, nonce: nonce}
+  defp request_members(client, guild_id, query, nonce, user_ids \\ []) do
+    request = %GW.RequestMembers{
+      guild_id: guild_id,
+      query: query,
+      nonce: nonce,
+      user_ids: user_ids
+    }
+
     client = send_kind(client, :request_members, request)
     next_ephemeral(client, :members_chunk)
   end
@@ -175,6 +181,10 @@ defmodule KitsulanWeb.GatewayPresenceTest do
     # `_` — буква, а не шаблон LIKE.
     {owner, chunk} = request_members(owner, ctx.guild_id, "o_", 43)
     assert chunk.users == []
+
+    # Конкретные люди: поиск не действует, не участник пропускается.
+    {owner, chunk} = request_members(owner, ctx.guild_id, "zzz", 45, [ctx.user_id, 999_999])
+    assert Enum.map(chunk.members, & &1.user_id) == [ctx.user_id]
 
     {:ok, %{guild: alien}} =
       call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Чужая"}, token: ctx.user)
