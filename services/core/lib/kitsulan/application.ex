@@ -19,6 +19,9 @@ defmodule Kitsulan.Application do
       # Процессы гильдий: по одному на активную гильдию (Kitsulan.Guilds.Server).
       {Registry, keys: :unique, name: Kitsulan.Guilds.Registry},
       {DynamicSupervisor, name: Kitsulan.Guilds.Supervisor, strategy: :one_for_one},
+      # Процессы личных каналов: по одному на активный канал (Kitsulan.Direct.Server).
+      {Registry, keys: :unique, name: Kitsulan.Direct.Registry},
+      {DynamicSupervisor, name: Kitsulan.Direct.Supervisor, strategy: :one_for_one},
       # Присутствие пользователей: рассылает статусы через процессы гильдий.
       Kitsulan.Presence,
       # Уборка журнала изменений и ключей идемпотентности.

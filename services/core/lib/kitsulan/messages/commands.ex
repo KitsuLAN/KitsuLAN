@@ -169,7 +169,7 @@ defmodule Kitsulan.Messages.Commands do
           })
 
         ReadStates.mark_read!(actor, channel_id, message.id)
-        ReadStates.add_mention!(notified, channel_id, state)
+        ReadStates.add_mention!(Map.new(notified, &{&1, state.members[&1].joined_at}), channel_id)
         {message, pts}
       end)
 

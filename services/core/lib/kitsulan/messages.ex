@@ -3,16 +3,18 @@ defmodule Kitsulan.Messages do
   Сообщения, история, синхронизация канала по `pts`, прочитанное
   (контракт — message.v1, docs/contracts/transport.md § 2.3).
 
-  Изменения идут через процесс гильдии (Р37, `Kitsulan.Messages.Commands`).
-  Чтение — история, догонка — выполняется в вызывающем процессе: у процесса
-  гильдии берутся только права и участники, база читается без него.
-
-  Личные каналы (`guild_id` = 0) — Ш4б.
+  Изменения идут через писателя канала (Р37): процесс гильдии
+  (`Kitsulan.Messages.Commands`) или, для личного канала (`guild_id` = 0),
+  его процесс (`Kitsulan.Direct.Commands`). Чтение — история, догонка —
+  выполняется в вызывающем процессе: у писателя берутся только права и
+  люди, база читается без него.
   """
 
   import Ecto.Query
 
   alias Kitsulan.{Error, Relationships, Repo}
+  alias Kitsulan.Direct.Commands, as: DirectCommands
+  alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.{Server, State}
   alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates, Revision}
 
@@ -24,14 +26,31 @@ defmodule Kitsulan.Messages do
 
   # --- Изменения ---
 
+  def send_message(0, actor, channel_id, attrs),
+    do: DirectServer.run(channel_id, &DirectCommands.send(&1, actor, attrs))
+
   def send_message(guild_id, actor, channel_id, attrs),
-    do: run(guild_id, &Commands.send(&1, actor, channel_id, attrs))
+    do: Server.run(guild_id, &Commands.send(&1, actor, channel_id, attrs))
+
+  def edit_message(0, actor, channel_id, message_id, content, issued_at_ms),
+    do:
+      DirectServer.run(
+        channel_id,
+        &DirectCommands.edit(&1, actor, message_id, content, issued_at_ms)
+      )
 
   def edit_message(guild_id, actor, channel_id, message_id, content, issued_at_ms),
-    do: run(guild_id, &Commands.edit(&1, actor, channel_id, message_id, content, issued_at_ms))
+    do:
+      Server.run(
+        guild_id,
+        &Commands.edit(&1, actor, channel_id, message_id, content, issued_at_ms)
+      )
+
+  def delete_messages(0, actor, channel_id, message_ids),
+    do: DirectServer.run(channel_id, &DirectCommands.delete(&1, actor, message_ids))
 
   def delete_messages(guild_id, actor, channel_id, message_ids),
-    do: run(guild_id, &Commands.delete(&1, actor, channel_id, message_ids))
+    do: Server.run(guild_id, &Commands.delete(&1, actor, channel_id, message_ids))
 
   # --- История ---
 
@@ -155,14 +174,7 @@ defmodule Kitsulan.Messages do
   # --- Прочитанное ---
 
   def ack_read(guild_id, viewer, channel_id, message_id) do
-    reader =
-      run(guild_id, fn state ->
-        with :ok <- Commands.require_channel(state, viewer, channel_id, [:view_channel]) do
-          {:ok, {state.members[viewer], State.mention_filter(state, viewer)}, state, []}
-        end
-      end)
-
-    with {:ok, {member, filter}} <- reader do
+    with {:ok, {member, filter}} <- reader(guild_id, viewer, channel_id) do
       # Чьи сообщения не в счёт — читается здесь, не в процессе гильдии.
       filter = Map.put(filter, :blocked, Relationships.blocked_ids(viewer))
 
@@ -206,29 +218,48 @@ defmodule Kitsulan.Messages do
 
   # --- Внутреннее ---
 
-  defp run(0, _command), do: {:error, Error.new(:not_found, "личные каналы — Ш4б")}
-  defp run(guild_id, command), do: Server.run(guild_id, command)
+  # Права в канале — у писателя; в ответ — участие читателя: участник
+  # гильдии или строка участника личного канала.
+  defp access(0, viewer, channel_id, _permissions),
+    do: DirectServer.run(channel_id, &DirectCommands.access(&1, viewer))
 
-  # Права в канале — у процесса гильдии; в ответ — участие читателя.
   defp access(guild_id, viewer, channel_id, permissions) do
-    run(guild_id, fn state ->
+    Server.run(guild_id, fn state ->
       with :ok <- Commands.require_channel(state, viewer, channel_id, permissions) do
         {:ok, state.members[viewer], state, []}
       end
     end)
   end
 
+  # Для пересчёта упоминаний: участие и что отключено (Р45); в личном канале —
+  # всё непрочитанное собеседника (Р51).
+  defp reader(0, viewer, channel_id) do
+    with {:ok, me} <- access(0, viewer, channel_id, []), do: {:ok, {me, %{all_unread: true}}}
+  end
+
+  defp reader(guild_id, viewer, channel_id) do
+    Server.run(guild_id, fn state ->
+      with :ok <- Commands.require_channel(state, viewer, channel_id, [:view_channel]) do
+        {:ok, {state.members[viewer], State.mention_filter(state, viewer)}, state, []}
+      end
+    end)
+  end
+
   # Пачка сообщений вместе с людьми (Р20), ответами и состоянием канала.
   defp batch(guild_id, channel_id, messages) do
-    {:ok, people} =
-      run(guild_id, fn state -> {:ok, Commands.people(state, messages), state, []} end)
+    people =
+      if guild_id == 0 do
+        DirectCommands.batch_people(messages)
+      else
+        {:ok, people} =
+          Server.run(guild_id, fn state -> {:ok, Commands.people(state, messages), state, []} end)
 
-    reply_ids = messages |> Enum.map(& &1.reply_to_id) |> Enum.reject(&is_nil/1)
-    replies = Repo.all(from m in Message, where: m.id in ^reply_ids) |> Map.new(&{&1.id, &1})
+        people
+      end
 
     %{
       messages: messages,
-      replies: replies,
+      replies: people.replies,
       users: people.users,
       members: people.members,
       state: channel_state(channel_id)

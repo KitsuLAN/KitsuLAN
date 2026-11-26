@@ -52,7 +52,10 @@ defmodule KitsulanWeb.Gateway.Session do
     presence_sent: %{},
     # Без соединения: чьи статусы могли измениться и последние счётчики гильдий.
     presence_stale: MapSet.new(),
-    counts_stale: %{}
+    counts_stale: %{},
+    # Видимые личные каналы: channel_id => %{peer_id, can_send} — для
+    # DirectChannelUpdated, когда меняются общие гильдии или блокировки.
+    direct: %{}
   ]
 
   # --- Входы для соединения ---
@@ -140,7 +143,11 @@ defmodule KitsulanWeb.Gateway.Session do
         end
       end)
 
-    read_states = Enum.flat_map(snapshots, &read_states(&1, state.user.id))
+    personal = personal(state.user.id)
+
+    read_states =
+      Enum.flat_map(snapshots, &read_states(&1, state.user.id)) ++
+        Enum.map(personal.direct, &direct_read_state(&1, state.user.id))
 
     frame =
       Wire.ready(
@@ -148,10 +155,16 @@ defmodule KitsulanWeb.Gateway.Session do
         state.user,
         Enum.map(snapshots, &Wire.guild_snapshot/1),
         read_states,
-        personal(state.user.id)
+        personal
       )
 
-    {:reply, Wire.encode(frame), state}
+    direct =
+      Map.new(personal.direct, fn view ->
+        {view.participant.channel_id,
+         %{peer_id: view.participant.peer_id, can_send: view.can_send}}
+      end)
+
+    {:reply, Wire.encode(frame), %{state | direct: direct}}
   end
 
   def handle_call({:attach, _connection, _last_seq, device_id}, _from, %{device_id: own} = state)
@@ -193,6 +206,13 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, %{state | status: status}}
   end
 
+  def handle_cast({:typing, 0, channel_id}, state) do
+    if Map.has_key?(state.direct, channel_id),
+      do: Kitsulan.Direct.Server.typing(channel_id, state.user.id)
+
+    {:noreply, state}
+  end
+
   def handle_cast({:typing, guild_id, channel_id}, state) do
     if Map.has_key?(state.guilds, guild_id),
       do: GuildServer.typing(guild_id, state.user.id, channel_id)
@@ -229,10 +249,17 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   def handle_info({:guild_event, guild_id, event}, state) do
-    case Wire.guild_event(event, guild_id, state.user.id) do
-      nil -> {:noreply, state}
-      kind -> emit(state, kind)
-    end
+    kinds = List.wrap(Wire.guild_event(event, guild_id, state.user.id))
+
+    # Собеседник вступил в гильдию или ушёл — могла смениться общая гильдия.
+    {state, updates} =
+      case event do
+        {:member_added, member, _user} -> refresh_direct(state, [member.user_id])
+        {:member_removed, user_id} -> refresh_direct(state, [user_id])
+        _ -> {state, []}
+      end
+
+    emit_all(state, kinds ++ updates)
   end
 
   def handle_info({:guild_snapshot, _guild_id, snapshot}, state) do
@@ -240,7 +267,8 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   def handle_info({:guild_removed, guild_id}, state) do
-    emit(forget_guild(state, guild_id), Wire.guild_gone(guild_id, false))
+    {state, updates} = state |> forget_guild(guild_id) |> refresh_direct(:all)
+    emit_all(state, [Wire.guild_gone(guild_id, false) | updates])
   end
 
   def handle_info({:joined_guild, guild_id}, state) do
@@ -248,8 +276,12 @@ defmodule KitsulanWeb.Gateway.Session do
       {:noreply, state}
     else
       case subscribe(state, guild_id) do
-        {:ok, snapshot, state} -> emit(state, Wire.guild_created(Wire.guild_snapshot(snapshot)))
-        {:error, state} -> {:noreply, state}
+        {:ok, snapshot, state} ->
+          {state, updates} = refresh_direct(state, :all)
+          emit_all(state, [Wire.guild_created(Wire.guild_snapshot(snapshot)) | updates])
+
+        {:error, state} ->
+          {:noreply, state}
       end
     end
   end
@@ -265,7 +297,25 @@ defmodule KitsulanWeb.Gateway.Session do
     do: emit(state, Wire.notification_settings_updated(setting))
 
   # Блокировка с этого или другого устройства — только тому, кто блокирует.
-  def handle_info({:block_changed, block}, state), do: emit(state, Wire.block_updated(block))
+  def handle_info({:block_changed, block}, state) do
+    {state, updates} = refresh_direct(state, [block.blocked_id])
+    emit_all(state, [Wire.block_updated(block) | updates])
+  end
+
+  # --- Личные каналы (Ш4б) — от процессов каналов через PubSub `user:<id>` ---
+
+  def handle_info({:direct_channel_created, view}, state) do
+    entry = %{peer_id: view.participant.peer_id, can_send: view.can_send}
+    state = put_in(state.direct[view.participant.channel_id], entry)
+    emit(state, Wire.direct_channel_created(view))
+  end
+
+  def handle_info({:direct_event, _channel_id, event}, state) do
+    case Wire.guild_event(event, 0, state.user.id) do
+      nil -> {:noreply, state}
+      kind -> emit(state, kind)
+    end
+  end
 
   # Настройки аккаунта с этого или другого устройства — PubSub `user:<id>`.
   def handle_info({:user_settings_changed, setting}, state),
@@ -383,13 +433,51 @@ defmodule KitsulanWeb.Gateway.Session do
   # позже своего id (Р20).
   defp personal(user_id) do
     blocks = Relationships.blocks(user_id)
+    direct = Kitsulan.Direct.list(user_id)
+    people = Enum.map(blocks, & &1.blocked_id) ++ Enum.map(direct, & &1.participant.peer_id)
 
     %{
       notifications: Settings.notification_settings(user_id),
       user: Settings.user_settings(user_id),
       blocks: blocks,
-      users: Messages.Store.users(Enum.map(blocks, & &1.blocked_id))
+      direct: direct,
+      users: Messages.Store.users(Enum.uniq(people))
     }
+  end
+
+  defp direct_read_state(view, user_id) do
+    user_id
+    |> ReadStates.get(view.participant.channel_id, view.participant)
+    |> ReadStates.view()
+    |> Map.put(:guild_id, 0)
+  end
+
+  # Пересчитать `can_send` личных каналов с этими собеседниками (или со всеми)
+  # и вернуть DirectChannelUpdated для изменившихся.
+  defp refresh_direct(state, peers) do
+    Enum.reduce(state.direct, {state, []}, fn {channel_id, entry}, {state, updates} ->
+      if peers == :all or entry.peer_id in peers do
+        can_send = Kitsulan.Direct.can_send?(state.user.id, entry.peer_id)
+
+        if can_send == entry.can_send do
+          {state, updates}
+        else
+          state = put_in(state.direct[channel_id].can_send, can_send)
+          {state, updates ++ [Wire.direct_channel_updated(channel_id, entry.peer_id, can_send)]}
+        end
+      else
+        {state, updates}
+      end
+    end)
+  end
+
+  defp emit_all(state, []), do: {:noreply, state}
+
+  defp emit_all(state, [kind | rest]) do
+    case emit(state, kind) do
+      {:noreply, state} -> emit_all(state, rest)
+      stop -> stop
+    end
   end
 
   defp read_states(snapshot, user_id) do
