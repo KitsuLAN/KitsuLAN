@@ -6,8 +6,9 @@
 # Версию сборки (коммит, незакоммиченные правки) в /health подставляет
 # deploy/build.sh; без него там "unknown".
 #
-# Сейчас (Ш1) — ядро и Postgres. LiveKit и Ambershard добавятся в Ш6–Ш7.
-# Прототип на Go — deploy/compose.prototype-go.yml, до Ш4.
+# Сейчас — ядро и Postgres. LiveKit и Ambershard добавятся в Ш6–Ш7.
+# Прототип на Go — в теге `prototype-go`; его инфраструктура —
+# deploy/compose.prototype-go.yml.
 
 name: kitsulan
 

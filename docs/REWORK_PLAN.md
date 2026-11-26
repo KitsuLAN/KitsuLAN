@@ -757,7 +757,7 @@ Redis и MinIO из обязательных уходят.
 
 1. Перед Ш1 — тег `prototype-go` на текущем `main`.
 2. На Ш1 Go-ядро переезжает (`git mv`) в `services/core_go`, Elixir-ядро занимает `services/core`.
-3. После Ш4 удаляем `services/core_go`; после Ш5 — Wails-клиент `client/` (новый клиент — `clients/desktop`).
+3. После Ш4 удаляем `services/core_go` — **сделано 26.11**; после Ш5 — Wails-клиент `client/` (новый клиент — `clients/desktop`). До тех пор `client/` в ветке не собирается: он берёт Protobuf из Go-ядра, рабочая версия — в теге `prototype-go`.
 4. Ambershard — отдельный репозиторий, в Compose — образом.
 
 ### Развилки по разбору критики Discord — закрыты 26.11

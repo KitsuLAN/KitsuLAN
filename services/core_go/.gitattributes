@@ -1,3 +1,0 @@
-*.go text diff=go
-*.mod text
-*.sum text linguist-generated
