@@ -264,6 +264,9 @@ message Event {
     GuildCountsUpdated guild_counts_updated = 25;
     // Долговечное.
     UserSettingsUpdated user_settings_updated = 26;
+    // Изменения канала с `pts` (Ш4в, Р75).
+    ReactionUpdated reaction_updated = 27;
+    PinUpdated pin_updated = 28;
   }
 }
 
@@ -323,8 +326,9 @@ message MemberRemoved {
   fixed64 user_id = 2;
 }
 
-// Изменения канала несут `pts`. Клиент применяет событие, если
-// `pts == свой + 1`; меньше или равно — уже применено; больше — пропуск:
+// Изменения канала несут `pts`: `MessageCreated`, `MessageUpdated`,
+// `MessagesDeleted`, `ReactionUpdated`, `PinUpdated`. Клиент применяет
+// событие, если `pts == свой + 1`; меньше или равно — уже применено; больше — пропуск:
 // придержать события канала, догнать `GetChannelChanges`, применить
 // придержанное.
 
@@ -350,6 +354,39 @@ message MessagesDeleted {
   fixed64 channel_id = 2;
   repeated fixed64 message_ids = 3;
   uint64 pts = 4;
+}
+
+// Реакция поставлена или снята (Р75). Одно и то же событие всем, кто видит
+// канал: «поставил ли сам» (`message.v1.Reaction.me`) клиент меняет, только
+// если `user_id` — он сам. Сообщения нет в кеше — событие пропускается, а
+// `pts` двигается: сводку принесёт история.
+message ReactionUpdated {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 message_id = 3;
+  // Кто поставил или снял.
+  fixed64 user_id = 4;
+  string emoji = 5;
+  // true — поставил, false — снял.
+  bool added = 6;
+  // Сколько реакций этим эмодзи стало. 0 — эмодзи уходит из сводки; новый
+  // эмодзи (было 0) встаёт в её конец.
+  uint32 count = 7;
+  uint64 pts = 8;
+}
+
+// Сообщение закреплено или откреплено (Р75): у сообщения в кеше меняется
+// `pinned_at_ms`; открытый список закреплённых клиент правит сам или
+// перечитывает `GetPinnedMessages`.
+message PinUpdated {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 message_id = 3;
+  // Кто закрепил или открепил.
+  fixed64 user_id = 4;
+  // Когда закреплено; 0 — откреплено.
+  int64 pinned_at_ms = 5;
+  uint64 pts = 6;
 }
 
 // Прочитанное изменилось: на другом устройстве того же пользователя или
