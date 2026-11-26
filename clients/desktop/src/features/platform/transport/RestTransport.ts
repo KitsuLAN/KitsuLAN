@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {bridgeRequest} from '@app/kitsulan/rest';
 import {accountRestrictionFromBody} from '@app/features/auth/state/AccountRestriction';
 import {isDesktopLocalAppDocument, isDesktopLocalAppOrigin} from '@app/features/platform/DesktopLocalAppRuntime';
 import {
@@ -196,6 +197,16 @@ export function withoutTrailingSlashes(value: string): string {
 	return value.replace(/\/+$/u, '');
 }
 
+// Путь API инстанса: относительный (`/users/@me`) или полный адрес с версией (`https://x/v1/…`).
+function isInstanceApiPath(path: string): boolean {
+	if (!looksAbsolute(path)) return true;
+	try {
+		return /^\/v\d+\//.test(new URL(path).pathname);
+	} catch {
+		return false;
+	}
+}
+
 export class RestClient {
 	private readonly state: RuntimeState = {
 		routing: null,
@@ -274,7 +285,12 @@ export class RestClient {
 		} catch (error) {
 			return Promise.reject(error);
 		}
-		return runWithSudoEscalation<T>(this.state, routing, ticket, method, path, options, 'fresh')
+		// KitsuLAN: запросы к API инстанса идут к командам ядра через мост (Р56), а не по HTTP
+		// Fluxer; прочие адреса (статика, CDN) — обычным запросом.
+		const sent = isInstanceApiPath(path)
+			? bridgeRequest<T>(method, path, options, routing?.baseUrl ?? null, this.state.authProvider())
+			: runWithSudoEscalation<T>(this.state, routing, ticket, method, path, options, 'fresh');
+		return sent
 			.catch((error: unknown) => {
 				throw toAccountScopedFailure(ticket, error);
 			})

@@ -62,6 +62,9 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 			presigned_attachment_uploads: false,
 			emails_enabled: false,
 			premium_enabled: false,
+			// Вход по handle, без почты и без #0000 (Р8, Р11).
+			account_identity: 'username',
+			tag_style: 'none',
 		},
 		gif: {provider: 'klipy', display_name: 'Klipy', attribution_required: false},
 		sso: {enabled: false, enforced: false, display_name: null, button_label: null, redirect_uri: `${base}/sso`},

@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import {HttpError} from '@app/features/platform/types/EndpointError';
+import type {HttpMethod, RestRequestOptions, RestResponse} from '@app/features/platform/types/TransportTypes';
+import {createKitsulanApi, type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
+import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
+import {Code, ConnectError} from '@connectrpc/connect';
+
+/**
+ * Мост REST Fluxer → команды KitsuLAN (Р56). Фичи Fluxer шлют запросы «метод + путь» своего
+ * API; мост переводит каждый в нашу команду Connect, а ответ — в форму, которую они ждут.
+ * Через мост идут все запросы: маршрута нет — Fluxer получает 501, а не случайный запрос в ядро.
+ */
+
+export interface BridgeRequest {
+	readonly method: HttpMethod;
+	readonly path: string;
+	readonly params: Readonly<Record<string, string>>;
+	readonly query: URLSearchParams;
+	readonly body: unknown;
+	readonly api: KitsulanApi;
+	readonly signal?: AbortSignal;
+}
+
+export type BridgeHandler = (request: BridgeRequest) => Promise<unknown>;
+
+export interface Route {
+	readonly method: HttpMethod;
+	readonly pattern: RegExp;
+	readonly keys: ReadonlyArray<string>;
+	readonly template: string;
+	readonly handler: BridgeHandler;
+}
+
+const reportedMissing = new Set<string>();
+
+/** Маршрут вида `/channels/:channel_id/messages`; списки маршрутов — в `Routes.ts`. */
+export function route(method: HttpMethod, template: string, handler: BridgeHandler): Route {
+	const keys: Array<string> = [];
+	const source = template.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:(\w+)/g, (_match, key: string) => {
+		keys.push(key);
+		return '([^/]+)';
+	});
+	return {method, pattern: new RegExp(`^${source}$`), keys, template, handler};
+}
+
+// Fluxer шлёт `/v1/…` к своему адресу API или полный адрес чужого инстанса.
+function splitTarget(path: string, baseUrl: string | null): {base: string; path: string; query: URLSearchParams} {
+	const url = new URL(path, baseUrl ?? 'http://invalid');
+	const base = /^https?:/.test(path) ? url.origin : (baseUrl ?? url.origin);
+	return {base: base.replace(/\/+$/, ''), path: url.pathname.replace(/^\/v\d+(?=\/)/, ''), query: url.searchParams};
+}
+
+export async function bridgeRequest<T>(
+	routes: ReadonlyArray<Route>,
+	method: HttpMethod,
+	rawPath: string,
+	options: RestRequestOptions,
+	baseUrl: string | null,
+	token: string | null,
+): Promise<RestResponse<T>> {
+	const target = splitTarget(rawPath, baseUrl);
+	for (const [key, value] of Object.entries(options.query ?? {})) {
+		if (value != null) target.query.set(key, String(value));
+	}
+	const found = routes.find((r) => r.method === method && r.pattern.test(target.path));
+	if (found === undefined) {
+		const key = `${method} ${target.path.replace(/\d{5,}/g, ':id')}`;
+		if (!reportedMissing.has(key)) {
+			reportedMissing.add(key);
+			console.warn(`[kitsulan] нет маршрута для ${key}`);
+		}
+		throw fluxerError(method, rawPath, 501, APIErrorCodes.NOT_IMPLEMENTED, 'Пока не поддерживается');
+	}
+	const match = target.path.match(found.pattern) as RegExpMatchArray;
+	const params = Object.fromEntries(found.keys.map((key, i) => [key, decodeURIComponent(match[i + 1])]));
+	try {
+		const body = await found.handler({
+			method,
+			path: target.path,
+			params,
+			query: target.query,
+			body: options.body,
+			api: createKitsulanApi(target.base, () => (options.auth === 'none' ? null : token)),
+			signal: options.signal,
+		});
+		return {ok: true, status: body === undefined ? 204 : 200, headers: {}, body: body as T};
+	} catch (error) {
+		throw toHttpError(method, rawPath, error);
+	}
+}
+
+export function fluxerError(
+	method: HttpMethod,
+	path: string,
+	status: number,
+	code: string,
+	message: string,
+	errors?: ReadonlyArray<{path: string; code?: string; message: string}>,
+): HttpError {
+	return new HttpError({method, path, status, body: {code, message, ...(errors ? {errors} : {})}});
+}
+
+const STATUS_BY_CODE: Partial<Record<Code, number>> = {
+	[Code.InvalidArgument]: 400,
+	[Code.FailedPrecondition]: 400,
+	[Code.Unauthenticated]: 401,
+	[Code.PermissionDenied]: 403,
+	[Code.NotFound]: 404,
+	[Code.AlreadyExists]: 409,
+	[Code.Aborted]: 409,
+	[Code.ResourceExhausted]: 429,
+	[Code.Unavailable]: 503,
+};
+
+const FLUXER_CODE_BY_CODE: Partial<Record<Code, string>> = {
+	[Code.InvalidArgument]: APIErrorCodes.INVALID_FORM_BODY,
+	[Code.FailedPrecondition]: APIErrorCodes.BAD_REQUEST,
+	[Code.Unauthenticated]: APIErrorCodes.UNAUTHORIZED,
+	[Code.PermissionDenied]: APIErrorCodes.MISSING_PERMISSIONS,
+	[Code.NotFound]: APIErrorCodes.NOT_FOUND,
+	[Code.AlreadyExists]: APIErrorCodes.CONFLICT,
+	[Code.Aborted]: APIErrorCodes.CONFLICT,
+	[Code.ResourceExhausted]: APIErrorCodes.RATE_LIMITED,
+	[Code.Unavailable]: APIErrorCodes.SERVICE_UNAVAILABLE,
+};
+
+/** Ошибка ядра → ошибка Fluxer `{code, message, errors}`; уже готовую HttpError пропускает. */
+export function toHttpError(method: HttpMethod, path: string, error: unknown): unknown {
+	if (error instanceof HttpError || !(error instanceof ConnectError)) return error;
+	const detail = kitsulanError(error);
+	const status = STATUS_BY_CODE[error.code] ?? 500;
+	const code = FLUXER_CODE_BY_CODE[error.code] ?? APIErrorCodes.INTERNAL_SERVER_ERROR;
+	const errors = detail?.fieldViolations.map((v) => ({path: v.field, message: v.description}));
+	const httpError = fluxerError(method, path, status, code, detail?.message || error.rawMessage, errors);
+	if (detail && detail.retryAfterMs > 0) {
+		Object.assign(httpError.body as object, {retry_after: detail.retryAfterMs / 1000, global: false});
+	}
+	return httpError;
+}
