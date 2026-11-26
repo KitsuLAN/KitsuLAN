@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/settings/v1/settings.proto.
  */
 export const file_kitsulan_settings_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("CiNraXRzdWxhbi9zZXR0aW5ncy92MS9zZXR0aW5ncy5wcm90bxIUa2l0c3VsYW4uc2V0dGluZ3MudjEigAIKFE5vdGlmaWNhdGlvblNldHRpbmdzEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSNgoFbGV2ZWwYAyABKA4yJy5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25MZXZlbBINCgVtdXRlZBgEIAEoCBIWCg5tdXRlZF91bnRpbF9tcxgFIAEoAxIVCg11cGRhdGVkX2F0X21zGAYgASgDEhkKEXN1cHByZXNzX2V2ZXJ5b25lGAcgASgIEhYKDnN1cHByZXNzX3JvbGVzGAggASgIEhkKEWhpZGVfdW5yZWFkX2JhZGdlGAkgASgIIokCCh5TZXROb3RpZmljYXRpb25TZXR0aW5nc1JlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAYSEgoKY2hhbm5lbF9pZBgCIAEoBhI2CgVsZXZlbBgDIAEoDjInLmtpdHN1bGFuLnNldHRpbmdzLnYxLk5vdGlmaWNhdGlvbkxldmVsEg0KBW11dGVkGAQgASgIEhYKDm11dGVkX3VudGlsX21zGAUgASgDEhQKDGlzc3VlZF9hdF9tcxgGIAEoAxIZChFzdXBwcmVzc19ldmVyeW9uZRgHIAEoCBIWCg5zdXBwcmVzc19yb2xlcxgIIAEoCBIZChFoaWRlX3VucmVhZF9iYWRnZRgJIAEoCCJwCh9TZXROb3RpZmljYXRpb25TZXR0aW5nc1Jlc3BvbnNlEjwKCHNldHRpbmdzGAEgASgLMioua2l0c3VsYW4uc2V0dGluZ3MudjEuTm90aWZpY2F0aW9uU2V0dGluZ3MSDwoHYXBwbGllZBgCIAEoCCqRAQoRTm90aWZpY2F0aW9uTGV2ZWwSIgoeTk9USUZJQ0FUSU9OX0xFVkVMX1VOU1BFQ0lGSUVEEAASGgoWTk9USUZJQ0FUSU9OX0xFVkVMX0FMTBABEh8KG05PVElGSUNBVElPTl9MRVZFTF9NRU5USU9OUxACEhsKF05PVElGSUNBVElPTl9MRVZFTF9OT05FEAMynwEKD1NldHRpbmdzU2VydmljZRKLAQoXU2V0Tm90aWZpY2F0aW9uU2V0dGluZ3MSNC5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXROb3RpZmljYXRpb25TZXR0aW5nc1JlcXVlc3QaNS5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXROb3RpZmljYXRpb25TZXR0aW5nc1Jlc3BvbnNlIgOQAgJiBnByb3RvMw");
+  fileDesc("CiNraXRzdWxhbi9zZXR0aW5ncy92MS9zZXR0aW5ncy5wcm90bxIUa2l0c3VsYW4uc2V0dGluZ3MudjEigAIKFE5vdGlmaWNhdGlvblNldHRpbmdzEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSNgoFbGV2ZWwYAyABKA4yJy5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25MZXZlbBINCgVtdXRlZBgEIAEoCBIWCg5tdXRlZF91bnRpbF9tcxgFIAEoAxIVCg11cGRhdGVkX2F0X21zGAYgASgDEhkKEXN1cHByZXNzX2V2ZXJ5b25lGAcgASgIEhYKDnN1cHByZXNzX3JvbGVzGAggASgIEhkKEWhpZGVfdW5yZWFkX2JhZGdlGAkgASgIIl4KDFVzZXJTZXR0aW5ncxI3Cgxuc2Z3X2Rpc3BsYXkYASABKA4yIS5raXRzdWxhbi5zZXR0aW5ncy52MS5Oc2Z3RGlzcGxheRIVCg11cGRhdGVkX2F0X21zGAIgASgDImcKFlNldFVzZXJTZXR0aW5nc1JlcXVlc3QSNwoMbnNmd19kaXNwbGF5GAEgASgOMiEua2l0c3VsYW4uc2V0dGluZ3MudjEuTnNmd0Rpc3BsYXkSFAoMaXNzdWVkX2F0X21zGAIgASgDImAKF1NldFVzZXJTZXR0aW5nc1Jlc3BvbnNlEjQKCHNldHRpbmdzGAEgASgLMiIua2l0c3VsYW4uc2V0dGluZ3MudjEuVXNlclNldHRpbmdzEg8KB2FwcGxpZWQYAiABKAgiiQIKHlNldE5vdGlmaWNhdGlvblNldHRpbmdzUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBhISCgpjaGFubmVsX2lkGAIgASgGEjYKBWxldmVsGAMgASgOMicua2l0c3VsYW4uc2V0dGluZ3MudjEuTm90aWZpY2F0aW9uTGV2ZWwSDQoFbXV0ZWQYBCABKAgSFgoObXV0ZWRfdW50aWxfbXMYBSABKAMSFAoMaXNzdWVkX2F0X21zGAYgASgDEhkKEXN1cHByZXNzX2V2ZXJ5b25lGAcgASgIEhYKDnN1cHByZXNzX3JvbGVzGAggASgIEhkKEWhpZGVfdW5yZWFkX2JhZGdlGAkgASgIInAKH1NldE5vdGlmaWNhdGlvblNldHRpbmdzUmVzcG9uc2USPAoIc2V0dGluZ3MYASABKAsyKi5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25TZXR0aW5ncxIPCgdhcHBsaWVkGAIgASgIKpEBChFOb3RpZmljYXRpb25MZXZlbBIiCh5OT1RJRklDQVRJT05fTEVWRUxfVU5TUEVDSUZJRUQQABIaChZOT1RJRklDQVRJT05fTEVWRUxfQUxMEAESHwobTk9USUZJQ0FUSU9OX0xFVkVMX01FTlRJT05TEAISGwoXTk9USUZJQ0FUSU9OX0xFVkVMX05PTkUQAypwCgtOc2Z3RGlzcGxheRIcChhOU0ZXX0RJU1BMQVlfVU5TUEVDSUZJRUQQABIVChFOU0ZXX0RJU1BMQVlfU0hPVxABEhUKEU5TRldfRElTUExBWV9XQVJOEAISFQoRTlNGV19ESVNQTEFZX0hJREUQAzKUAgoPU2V0dGluZ3NTZXJ2aWNlEosBChdTZXROb3RpZmljYXRpb25TZXR0aW5ncxI0LmtpdHN1bGFuLnNldHRpbmdzLnYxLlNldE5vdGlmaWNhdGlvblNldHRpbmdzUmVxdWVzdBo1LmtpdHN1bGFuLnNldHRpbmdzLnYxLlNldE5vdGlmaWNhdGlvblNldHRpbmdzUmVzcG9uc2UiA5ACAhJzCg9TZXRVc2VyU2V0dGluZ3MSLC5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXRVc2VyU2V0dGluZ3NSZXF1ZXN0Gi0ua2l0c3VsYW4uc2V0dGluZ3MudjEuU2V0VXNlclNldHRpbmdzUmVzcG9uc2UiA5ACAmIGcHJvdG8z");
 
 /**
  * Уведомления гильдии или одного её канала. Нет настройки — всё по
@@ -97,6 +97,81 @@ export const NotificationSettingsSchema: GenMessage<NotificationSettings> = /*@_
   messageDesc(file_kitsulan_settings_v1_settings, 0);
 
 /**
+ * Настройки аккаунта — у аккаунта, а не у устройства (Р46). Изменение
+ * приходит всем устройствам событием `UserSettingsUpdated`.
+ *
+ * @generated from message kitsulan.settings.v1.UserSettings
+ */
+export type UserSettings = Message<"kitsulan.settings.v1.UserSettings"> & {
+  /**
+   * @generated from field: kitsulan.settings.v1.NsfwDisplay nsfw_display = 1;
+   */
+  nsfwDisplay: NsfwDisplay;
+
+  /**
+   * Время действия последнего изменения; 0 — не менялись.
+   *
+   * @generated from field: int64 updated_at_ms = 2;
+   */
+  updatedAtMs: bigint;
+};
+
+/**
+ * Describes the message kitsulan.settings.v1.UserSettings.
+ * Use `create(UserSettingsSchema)` to create a new message.
+ */
+export const UserSettingsSchema: GenMessage<UserSettings> = /*@__PURE__*/
+  messageDesc(file_kitsulan_settings_v1_settings, 1);
+
+/**
+ * @generated from message kitsulan.settings.v1.SetUserSettingsRequest
+ */
+export type SetUserSettingsRequest = Message<"kitsulan.settings.v1.SetUserSettingsRequest"> & {
+  /**
+   * @generated from field: kitsulan.settings.v1.NsfwDisplay nsfw_display = 1;
+   */
+  nsfwDisplay: NsfwDisplay;
+
+  /**
+   * Время действия (docs/contracts/transport.md, «Офлайн-действия»).
+   *
+   * @generated from field: int64 issued_at_ms = 2;
+   */
+  issuedAtMs: bigint;
+};
+
+/**
+ * Describes the message kitsulan.settings.v1.SetUserSettingsRequest.
+ * Use `create(SetUserSettingsRequestSchema)` to create a new message.
+ */
+export const SetUserSettingsRequestSchema: GenMessage<SetUserSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_settings_v1_settings, 2);
+
+/**
+ * @generated from message kitsulan.settings.v1.SetUserSettingsResponse
+ */
+export type SetUserSettingsResponse = Message<"kitsulan.settings.v1.SetUserSettingsResponse"> & {
+  /**
+   * @generated from field: kitsulan.settings.v1.UserSettings settings = 1;
+   */
+  settings?: UserSettings | undefined;
+
+  /**
+   * false — уже есть более новое изменение, запрос не применён.
+   *
+   * @generated from field: bool applied = 2;
+   */
+  applied: boolean;
+};
+
+/**
+ * Describes the message kitsulan.settings.v1.SetUserSettingsResponse.
+ * Use `create(SetUserSettingsResponseSchema)` to create a new message.
+ */
+export const SetUserSettingsResponseSchema: GenMessage<SetUserSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_settings_v1_settings, 3);
+
+/**
  * @generated from message kitsulan.settings.v1.SetNotificationSettingsRequest
  */
 export type SetNotificationSettingsRequest = Message<"kitsulan.settings.v1.SetNotificationSettingsRequest"> & {
@@ -156,7 +231,7 @@ export type SetNotificationSettingsRequest = Message<"kitsulan.settings.v1.SetNo
  * Use `create(SetNotificationSettingsRequestSchema)` to create a new message.
  */
 export const SetNotificationSettingsRequestSchema: GenMessage<SetNotificationSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_settings_v1_settings, 1);
+  messageDesc(file_kitsulan_settings_v1_settings, 4);
 
 /**
  * @generated from message kitsulan.settings.v1.SetNotificationSettingsResponse
@@ -182,7 +257,7 @@ export type SetNotificationSettingsResponse = Message<"kitsulan.settings.v1.SetN
  * Use `create(SetNotificationSettingsResponseSchema)` to create a new message.
  */
 export const SetNotificationSettingsResponseSchema: GenMessage<SetNotificationSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_settings_v1_settings, 2);
+  messageDesc(file_kitsulan_settings_v1_settings, 5);
 
 /**
  * Что уведомлять.
@@ -221,6 +296,45 @@ export const NotificationLevelSchema: GenEnum<NotificationLevel> = /*@__PURE__*/
   enumDesc(file_kitsulan_settings_v1_settings, 0);
 
 /**
+ * Как показывать каналы NSFW (Р41).
+ *
+ * @generated from enum kitsulan.settings.v1.NsfwDisplay
+ */
+export enum NsfwDisplay {
+  /**
+   * Как WARN.
+   *
+   * @generated from enum value: NSFW_DISPLAY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: NSFW_DISPLAY_SHOW = 1;
+   */
+  SHOW = 1,
+
+  /**
+   * Канал открывается после предупреждения.
+   *
+   * @generated from enum value: NSFW_DISPLAY_WARN = 2;
+   */
+  WARN = 2,
+
+  /**
+   * Каналов NSFW не видно в списке.
+   *
+   * @generated from enum value: NSFW_DISPLAY_HIDE = 3;
+   */
+  HIDE = 3,
+}
+
+/**
+ * Describes the enum kitsulan.settings.v1.NsfwDisplay.
+ */
+export const NsfwDisplaySchema: GenEnum<NsfwDisplay> = /*@__PURE__*/
+  enumDesc(file_kitsulan_settings_v1_settings, 1);
+
+/**
  * @generated from service kitsulan.settings.v1.SettingsService
  */
 export const SettingsService: GenService<{
@@ -233,6 +347,16 @@ export const SettingsService: GenService<{
     methodKind: "unary";
     input: typeof SetNotificationSettingsRequestSchema;
     output: typeof SetNotificationSettingsResponseSchema;
+  },
+  /**
+   * Заменить настройки аккаунта целиком. Офлайн-действие по времени.
+   *
+   * @generated from rpc kitsulan.settings.v1.SettingsService.SetUserSettings
+   */
+  setUserSettings: {
+    methodKind: "unary";
+    input: typeof SetUserSettingsRequestSchema;
+    output: typeof SetUserSettingsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kitsulan_settings_v1_settings, 0);

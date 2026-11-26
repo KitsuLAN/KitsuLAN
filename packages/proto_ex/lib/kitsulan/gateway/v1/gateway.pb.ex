@@ -302,6 +302,7 @@ defmodule Kitsulan.Gateway.V1.Ready do
 
   field :blocks, 8, repeated: true, type: Kitsulan.Relationship.V1.Block
   field :users, 9, repeated: true, type: Kitsulan.Identity.V1.User
+  field :user_settings, 10, type: Kitsulan.Settings.V1.UserSettings, json_name: "userSettings"
 end
 
 defmodule Kitsulan.Gateway.V1.Resumed do
@@ -492,6 +493,11 @@ defmodule Kitsulan.Gateway.V1.Event do
   field :guild_counts_updated, 25,
     type: Kitsulan.Gateway.V1.GuildCountsUpdated,
     json_name: "guildCountsUpdated",
+    oneof: 0
+
+  field :user_settings_updated, 26,
+    type: Kitsulan.Gateway.V1.UserSettingsUpdated,
+    json_name: "userSettingsUpdated",
     oneof: 0
 end
 
@@ -695,6 +701,15 @@ defmodule Kitsulan.Gateway.V1.NotificationSettingsUpdated do
     syntax: :proto3
 
   field :settings, 1, type: Kitsulan.Settings.V1.NotificationSettings
+end
+
+defmodule Kitsulan.Gateway.V1.UserSettingsUpdated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.UserSettingsUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :settings, 1, type: Kitsulan.Settings.V1.UserSettings
 end
 
 defmodule Kitsulan.Gateway.V1.DirectChannelCreated do

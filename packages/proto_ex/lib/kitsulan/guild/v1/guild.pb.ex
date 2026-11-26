@@ -61,6 +61,23 @@ defmodule Kitsulan.Guild.V1.OverwriteTarget do
   field :OVERWRITE_TARGET_MEMBER, 2
 end
 
+defmodule Kitsulan.Guild.V1.PublicArchiveMode do
+  @moduledoc """
+  Как включить публичный архив (Р47); решает `manage_guild`.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.PublicArchiveMode",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :PUBLIC_ARCHIVE_MODE_UNSPECIFIED, 0
+  field :PUBLIC_ARCHIVE_MODE_OFF, 1
+  field :PUBLIC_ARCHIVE_MODE_WHOLE_HISTORY, 2
+  field :PUBLIC_ARCHIVE_MODE_FROM_NOW, 3
+end
+
 defmodule Kitsulan.Guild.V1.Guild do
   use Protobuf,
     full_name: "kitsulan.guild.v1.Guild",
@@ -77,6 +94,8 @@ defmodule Kitsulan.Guild.V1.Guild do
     type: Kitsulan.Settings.V1.NotificationLevel,
     json_name: "defaultNotificationLevel",
     enum: true
+
+  field :invites_paused, 7, type: :bool, json_name: "invitesPaused"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -109,6 +128,19 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :topic, 6, type: :string
   field :position, 7, type: :uint32
   field :overwrites, 8, repeated: true, type: Kitsulan.Guild.V1.PermissionOverwrite
+  field :public_archive, 9, type: Kitsulan.Guild.V1.PublicArchive, json_name: "publicArchive"
+  field :nsfw, 10, type: :bool
+  field :slowmode_ms, 11, type: :uint32, json_name: "slowmodeMs"
+end
+
+defmodule Kitsulan.Guild.V1.PublicArchive do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.PublicArchive",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :enabled, 1, type: :bool
+  field :since_ms, 2, type: :int64, json_name: "sinceMs"
 end
 
 defmodule Kitsulan.Guild.V1.Role do
@@ -234,6 +266,8 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     type: Kitsulan.Settings.V1.NotificationLevel,
     json_name: "defaultNotificationLevel",
     enum: true
+
+  field :invites_paused, 6, proto3_optional: true, type: :bool, json_name: "invitesPaused"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do
@@ -299,6 +333,14 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
   field :topic, 4, proto3_optional: true, type: :string
   field :parent_id, 5, proto3_optional: true, type: :fixed64, json_name: "parentId"
   field :position, 6, proto3_optional: true, type: :uint32
+  field :nsfw, 7, proto3_optional: true, type: :bool
+  field :slowmode_ms, 8, proto3_optional: true, type: :uint32, json_name: "slowmodeMs"
+
+  field :public_archive, 9,
+    proto3_optional: true,
+    type: Kitsulan.Guild.V1.PublicArchiveMode,
+    json_name: "publicArchive",
+    enum: true
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do

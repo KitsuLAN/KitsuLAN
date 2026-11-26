@@ -14,6 +14,27 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "GetChannelChanges", V1.GetChannelChangesRequest, V1.GetChannelChangesResponse
   rpc "AckRead", V1.AckReadRequest, V1.AckReadResponse
 
+  rpc "GetMessageRevisions",
+      V1.GetMessageRevisionsRequest,
+      V1.GetMessageRevisionsResponse
+
+  def get_message_revisions(%V1.GetMessageRevisionsRequest{} = r, ctx) do
+    with {:ok, revisions} <-
+           Messages.revisions(r.guild_id, ctx.user.id, r.channel_id, r.message_id) do
+      {:ok,
+       %V1.GetMessageRevisionsResponse{
+         revisions:
+           for(
+             rev <- revisions,
+             do: %V1.MessageRevision{
+               content: rev.content,
+               created_at_ms: Proto.to_ms(rev.created_at)
+             }
+           )
+       }}
+    end
+  end
+
   def send_message(%V1.SendMessageRequest{} = r, ctx) do
     attrs = %{content: r.content, nonce: r.nonce, reply_to_id: r.reply_to_id}
 

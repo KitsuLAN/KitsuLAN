@@ -303,3 +303,37 @@ defmodule Kitsulan.Message.V1.AckReadResponse do
 
   field :read_state, 1, type: Kitsulan.Message.V1.ReadState, json_name: "readState"
 end
+
+defmodule Kitsulan.Message.V1.MessageRevision do
+  @moduledoc """
+  Версия сообщения до правки.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.MessageRevision",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :content, 1, type: :string
+  field :created_at_ms, 2, type: :int64, json_name: "createdAtMs"
+end
+
+defmodule Kitsulan.Message.V1.GetMessageRevisionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetMessageRevisionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+end
+
+defmodule Kitsulan.Message.V1.GetMessageRevisionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetMessageRevisionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :revisions, 1, repeated: true, type: Kitsulan.Message.V1.MessageRevision
+end

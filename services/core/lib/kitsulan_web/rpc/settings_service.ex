@@ -11,6 +11,20 @@ defmodule KitsulanWeb.Rpc.SettingsService do
       V1.SetNotificationSettingsRequest,
       V1.SetNotificationSettingsResponse
 
+  rpc "SetUserSettings", V1.SetUserSettingsRequest, V1.SetUserSettingsResponse
+
+  def set_user_settings(%V1.SetUserSettingsRequest{} = r, ctx) do
+    attrs = %{nsfw_display: Proto.nsfw_display(r.nsfw_display), issued_at_ms: r.issued_at_ms}
+
+    with {:ok, result} <- Settings.set_user_settings(ctx.user.id, attrs) do
+      {:ok,
+       %V1.SetUserSettingsResponse{
+         settings: Proto.user_settings(result.setting),
+         applied: result.applied
+       }}
+    end
+  end
+
   def set_notification_settings(%V1.SetNotificationSettingsRequest{} = r, ctx) do
     attrs = %{
       guild_id: r.guild_id,

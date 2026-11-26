@@ -198,6 +198,7 @@ message Ready {
   repeated kitsulan.relationship.v1.Block blocks = 8;
   // Собеседники личных каналов и заблокированные: объект не позже своего id.
   repeated kitsulan.identity.v1.User users = 9;
+  kitsulan.settings.v1.UserSettings user_settings = 10;
 }
 
 // Resume принят; дальше идут пропущенные долговечные события начиная с
@@ -254,6 +255,8 @@ message Event {
     PresenceUpdated presence_updated = 23;
     TypingStarted typing_started = 24;
     GuildCountsUpdated guild_counts_updated = 25;
+    // Долговечное.
+    UserSettingsUpdated user_settings_updated = 26;
   }
 }
 
@@ -355,6 +358,10 @@ message UserUpdated {
 // Настройка уведомлений изменилась на другом устройстве.
 message NotificationSettingsUpdated {
   kitsulan.settings.v1.NotificationSettings settings = 1;
+}
+
+message UserSettingsUpdated {
+  kitsulan.settings.v1.UserSettings settings = 1;
 }
 
 // Личный канал появился: пользователь открыл его на другом устройстве или

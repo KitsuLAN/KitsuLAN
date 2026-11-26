@@ -14,7 +14,7 @@ defmodule Kitsulan.Messages do
 
   alias Kitsulan.{Error, Repo}
   alias Kitsulan.Guilds.{Server, State}
-  alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates}
+  alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates, Revision}
 
   @history_default 50
   @history_max 100
@@ -176,6 +176,20 @@ defmodule Kitsulan.Messages do
       )
 
       {:ok, view}
+    end
+  end
+
+  @doc "Прежние версии сообщения (Р42) — от старых к новым, без текущего текста."
+  def revisions(guild_id, viewer, channel_id, message_id) do
+    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
+      if Repo.exists?(
+           from m in Message, where: m.id == ^message_id and m.channel_id == ^channel_id
+         ) do
+        {:ok,
+         Repo.all(from r in Revision, where: r.message_id == ^message_id, order_by: r.created_at)}
+      else
+        {:error, Error.new(:not_found, "сообщение не найдено")}
+      end
     end
   end
 

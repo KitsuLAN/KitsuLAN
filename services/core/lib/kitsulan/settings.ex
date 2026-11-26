@@ -1,7 +1,8 @@
 defmodule Kitsulan.Settings do
   @moduledoc """
-  Личные настройки пользователя, общие для его устройств (settings.v1).
-  Пока — уведомления гильдий и каналов (Р45).
+  Личные настройки пользователя, общие для его устройств (settings.v1):
+  уведомления гильдий и каналов (Р45) и настройки аккаунта (Р41, Р46).
+  Всё — у аккаунта на сервере: потеря устройства ничего не уносит.
 
   Изменение идёт через процесс гильдии (`Kitsulan.Settings.Commands`): он
   единственный писатель строк своей гильдии, держит в памяти, кто отключил
@@ -11,9 +12,11 @@ defmodule Kitsulan.Settings do
 
   import Ecto.Query
 
+  alias Kitsulan.{OfflineAction, Repo}
   alias Kitsulan.Guilds.Server
-  alias Kitsulan.Repo
-  alias Kitsulan.Settings.{Commands, NotificationSetting}
+  alias Kitsulan.Settings.{Commands, NotificationSetting, UserSetting}
+
+  @nsfw_displays [:default, :show, :warn, :hide]
 
   @doc "Все настройки уведомлений пользователя — для `Ready`."
   @spec notification_settings(non_neg_integer()) :: [NotificationSetting.t()]
@@ -30,4 +33,48 @@ defmodule Kitsulan.Settings do
           | {:error, Kitsulan.Error.t()}
   def set_notifications(user_id, %{guild_id: guild_id} = attrs),
     do: Server.run(guild_id, &Commands.set_notifications(&1, user_id, attrs))
+
+  @doc "Настройки аккаунта; строки нет — по умолчанию."
+  @spec user_settings(non_neg_integer()) :: UserSetting.t()
+  def user_settings(user_id),
+    do: Repo.get(UserSetting, user_id) || %UserSetting{user_id: user_id}
+
+  @doc """
+  Заменить настройки аккаунта. Офлайн-действие по времени (Р23). Писателей
+  несколько — устройства пользователя, поэтому сравнение времени — в самой
+  базе, одним запросом: одновременные запросы не перебьют более позднее.
+  """
+  @spec set_user_settings(non_neg_integer(), map()) ::
+          {:ok, %{setting: UserSetting.t(), applied: boolean()}} | {:error, Kitsulan.Error.t()}
+  def set_user_settings(user_id, %{nsfw_display: display} = attrs)
+      when display in @nsfw_displays do
+    issued = OfflineAction.issued_at(attrs.issued_at_ms)
+
+    {count, _} =
+      Repo.insert_all(
+        UserSetting,
+        [%{user_id: user_id, nsfw_display: display, updated_at_ms: issued}],
+        on_conflict:
+          from(s in UserSetting,
+            where: s.updated_at_ms <= ^issued,
+            update: [set: [nsfw_display: ^display, updated_at_ms: ^issued]]
+          ),
+        conflict_target: :user_id
+      )
+
+    setting = user_settings(user_id)
+
+    if count == 1 do
+      Phoenix.PubSub.broadcast(
+        Kitsulan.PubSub,
+        "user:#{user_id}",
+        {:user_settings_changed, setting}
+      )
+    end
+
+    {:ok, %{setting: setting, applied: count == 1}}
+  end
+
+  def set_user_settings(_user_id, _attrs),
+    do: {:error, Kitsulan.Error.invalid("nsfw_display", "неизвестный способ показа NSFW")}
 end
