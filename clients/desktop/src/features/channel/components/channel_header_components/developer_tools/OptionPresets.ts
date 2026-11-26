@@ -22,10 +22,6 @@ export const LIFETIME_DESCRIPTOR = msg({
 	message: 'Lifetime',
 	comment: 'Developer tools debug menu label. Internal-only surface for developers; translators may keep this terse.',
 });
-const USE_ACTUAL_PREMIUM_TYPE_DESCRIPTOR = msg({
-	message: 'Use actual premium type',
-	comment: 'Developer tools debug menu label. Internal-only surface for developers; translators may keep this terse.',
-});
 const NONE_NORMAL_BEHAVIOR_DESCRIPTOR = msg({
 	message: 'None (normal behavior)',
 	comment: 'Developer tools debug menu label. Internal-only surface for developers; translators may keep this terse.',
@@ -94,12 +90,6 @@ export const getPremiumTypeLabel = (i18n: I18n, premiumType: number | null): str
 			return i18n._(USE_ACTUAL_VALUE_DESCRIPTOR);
 	}
 };
-export const getPremiumTypeOptions = (): Array<RadioMenuOption<DeveloperOptionsState['premiumTypeOverride']>> => [
-	{value: null, label: USE_ACTUAL_PREMIUM_TYPE_DESCRIPTOR},
-	{value: UserPremiumTypes.NONE, label: NONE_DESCRIPTOR},
-	{value: UserPremiumTypes.SUBSCRIPTION, label: SUBSCRIPTION_DESCRIPTOR},
-	{value: UserPremiumTypes.LIFETIME, label: LIFETIME_DESCRIPTOR},
-];
 export const getVerificationBarrierOptions = (): Array<
 	RadioMenuOption<DeveloperOptionsState['mockVerificationBarrier']>
 > => [

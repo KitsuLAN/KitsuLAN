@@ -12,16 +12,9 @@ export const NagbarType = {
 	EMAIL_VERIFICATION: 'email-verification',
 	ACCOUNT_LIMITED: 'account-limited',
 	DESKTOP_NOTIFICATION: 'desktop-notification',
-	PREMIUM_GRACE_PERIOD: 'premium-grace-period',
-	PREMIUM_EXPIRED: 'premium-expired',
-	PREMIUM_ONBOARDING: 'premium-onboarding',
-	PRICE_ANNOUNCEMENT: 'price-announcement',
-	LEGACY_PRICE_OPT_IN: 'legacy-price-opt-in',
-	GIFT_INVENTORY: 'gift-inventory',
 	DESKTOP_DOWNLOAD: 'desktop-download',
 	ANDROID_APP: 'android-app',
 	GUILD_MEMBERSHIP_CTA: 'guild-membership-cta',
-	VISIONARY_MFA: 'visionary-mfa',
 	VOICE_SESSION_RESTORE: 'voice-session-restore',
 	TERMS_ACCEPTANCE: 'terms-acceptance',
 	SOFTWARE_ENCODER: 'software-encoder',
@@ -54,16 +47,9 @@ export interface NagbarConditions {
 	userNeedsVerification: boolean;
 	canShowAccountLimited: boolean;
 	canShowDesktopNotification: boolean;
-	canShowPremiumGracePeriod: boolean;
-	canShowPremiumExpired: boolean;
-	canShowPremiumOnboarding: boolean;
-	canShowPriceAnnouncement: boolean;
-	canShowLegacyPriceOptIn: boolean;
-	canShowGiftInventory: boolean;
 	canShowDesktopDownload: boolean;
 	canShowAndroidApp: boolean;
 	canShowGuildMembershipCta: boolean;
-	canShowVisionaryMfa: boolean;
 	canShowVoiceSessionRestore: boolean;
 	needsTermsAcceptance: boolean;
 	canShowSoftwareEncoder: boolean;

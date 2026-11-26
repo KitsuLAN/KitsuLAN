@@ -41,7 +41,7 @@ import {
 	resolveSkeletonRailProjection,
 	type SkeletonRailProjection,
 } from '@app/features/app/components/skeleton/SkeletonRailProjection';
-import {skeletonGifEnabled, skeletonSelfHosted} from '@app/features/app/components/skeleton/SkeletonRuntimeConfig';
+import {skeletonGifEnabled} from '@app/features/app/components/skeleton/SkeletonRuntimeConfig';
 import {AppStorageKey} from '@app/features/platform/state/AppStorageKeys';
 import {
 	GATEWAY_PREBOOT_SESSION_STORAGE_KEY,
@@ -111,13 +111,12 @@ const RAIL_ITEM_INDICATOR_CODES: Readonly<Record<SkeletonGuildRailItemIndicator,
 	[SkeletonGuildRailItemIndicator.UNREAD]: 1,
 	[SkeletonGuildRailItemIndicator.MENTION]: 2,
 });
-const RAIL_BOTTOM_DISCOVERY_BIT = 1;
+// Биты читает inline_scripts/boot-shell.js: каталог (1) и премиум в ЛС (4) у нас не ставятся (Р58, Р61).
 const RAIL_BOTTOM_ADD_GUILD_BIT = 2;
 const RAIL_BOTTOM_DOWNLOAD_BIT = 4;
 const RAIL_BOTTOM_HELP_BIT = 8;
 const DM_ACTION_FRIENDS_BIT = 1;
 const DM_ACTION_PERSONAL_NOTES_BIT = 2;
-const DM_ACTION_PREMIUM_BIT = 4;
 const GUILD_PATH_SEGMENT_INDEX = 2;
 
 function clampRounded(value: number, min: number, max: number): number {
@@ -184,7 +183,6 @@ function resolveSelectedTopRowIndex(pathname: string, rail: SkeletonRailProjecti
 
 function resolveRailBottomMask(rail: SkeletonRailProjection): number {
 	let mask = 0;
-	if (rail.discoveryVisible) mask |= RAIL_BOTTOM_DISCOVERY_BIT;
 	if (rail.addGuildVisible) mask |= RAIL_BOTTOM_ADD_GUILD_BIT;
 	if (rail.downloadVisible) mask |= RAIL_BOTTOM_DOWNLOAD_BIT;
 	if (rail.helpVisible) mask |= RAIL_BOTTOM_HELP_BIT;
@@ -206,9 +204,6 @@ function resolveDMActionMask(layout: RememberedSkeletonDMSidebarLayout | null, m
 	}
 	if (layout?.personalNotesVisible ?? true) {
 		mask |= DM_ACTION_PERSONAL_NOTES_BIT;
-	}
-	if (layout?.premiumVisible ?? (!skeletonSelfHosted() && !mobile)) {
-		mask |= DM_ACTION_PREMIUM_BIT;
 	}
 	return mask;
 }
@@ -285,7 +280,7 @@ export function writeShellHint(): void {
 			ri: rail.organizedItems.slice(0, MAX_RAIL_ORGANIZED_ITEMS).map(encodeRailItem),
 			rgi: rail.selectedItemIndex,
 			rbm: resolveRailBottomMask(rail),
-			rbi: rail.discoveryVisible && Routes.isDiscoverRoute(pathname) ? 0 : NO_SELECTED_ROW_INDEX,
+			rbi: NO_SELECTED_ROW_INDEX,
 			rs: clampRounded(rail.scrollTopPx, 0, MAX_RAIL_SCROLL_TOP_PX),
 			gb: GUILD_BANNER_PLACEMENT_CODES[guildPresentation?.bannerPlacement ?? SkeletonGuildBannerPlacement.NONE],
 			ga: clampRounded(

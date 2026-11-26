@@ -32,10 +32,8 @@ const STANDALONE_AUTH_PREFIXES = [
 	Routes.OAUTH_AUTHORIZE,
 	Routes.SSO_CALLBACK,
 	Routes.REPORT,
-	Routes.PREMIUM_CALLBACK,
 	Routes.CONNECTION_CALLBACK,
 	'/invite/',
-	'/gift/',
 	'/theme/',
 ];
 

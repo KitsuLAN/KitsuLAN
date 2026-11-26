@@ -337,7 +337,6 @@ export const LexicalChannelTextareaContent = observer(
 		const editingMessageForComposer = editingMessage === undefined ? null : editingMessage;
 		const isEditingMessageOnMobile = editingMessageForComposer !== null && mobileLayout.enabled;
 		const maxMessageLength = Limits.getMaxMessageLength();
-		const premiumMaxLength = Limits.getStockValue('max_message_length', maxMessageLength);
 		const maxAttachments = Limits.getMaxAttachmentsPerMessage();
 		const uploadAttachments = useTextareaAttachments(composerKey);
 		const {isSlowmodeActive, slowmodeRemaining, isSlowmodeEnabled, isSlowmodeImmune} = useSlowmode(channel);
@@ -1147,7 +1146,6 @@ export const LexicalChannelTextareaContent = observer(
 					plusButton,
 					() => (
 						<TextareaPlusMenu
-							giftChannelId={draftChannelId == null ? channel.id : undefined}
 							onUploadFile={handleFileButtonClick}
 							canAttachFiles={canAttachFilesInChannel(channel)}
 							canSendMessages={!textareaInputDisabled}
@@ -1498,8 +1496,6 @@ export const LexicalChannelTextareaContent = observer(
 					<MessageCharacterCounter
 						currentLength={composerMessageContent.length}
 						maxLength={maxMessageLength}
-						canUpgrade={maxMessageLength < premiumMaxLength}
-						premiumMaxLength={premiumMaxLength}
 						data-flx="channel.lexical-channel-textarea-content.message-character-counter"
 					/>
 				</flx-channel-textarea>
@@ -1513,7 +1509,6 @@ export const LexicalChannelTextareaContent = observer(
 							data-flx="channel.lexical-channel-textarea-content.expression-picker-sheet"
 						/>
 						<MobileTextareaPlusBottomSheet
-							giftChannelId={draftChannelId == null ? channel.id : undefined}
 							isOpen={mobilePlusSheetOpen}
 							onClose={handleCloseMobilePlusSheet}
 							onUploadFile={handleFileButtonClick}

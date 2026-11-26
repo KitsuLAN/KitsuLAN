@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {getPremiumProductName} from '@app/features/premium/utils/PremiumUtils';
 import {msg} from '@lingui/core/macro';
 
 export const COLORS_DESCRIPTOR = msg({
@@ -47,11 +46,6 @@ export const KEEP_NEKO_STILL_DESCRIPTOR = msg({
 export const ENABLE_FAVORITES_DESCRIPTOR = msg({
 	message: 'Enable favorites',
 	comment: 'Toggle label and settings search entry for controlling whether favorites are visible throughout the app.',
-});
-export const SHOW_PLUTONIUM_BUTTON_DESCRIPTOR = msg({
-	message: 'Show Plutonium button',
-	comment:
-		'Toggle label and settings search entry for showing the Plutonium button in the direct messages list. Plutonium is the product name.',
 });
 export const SHOW_HELP_CENTER_BUTTON_DESCRIPTOR = msg({
 	message: 'Show help center button',
@@ -158,7 +152,6 @@ export const AUDIO_2_DESCRIPTOR = msg({
 	message: 'Audio',
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
-export const PREMIUM_PRODUCT_NAME_KEYWORD = getPremiumProductName;
 export const DM_DESCRIPTOR = msg({
 	message: 'DM',
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
@@ -539,16 +532,6 @@ export const MINIMIZE_DESCRIPTOR = msg({
 
 export const LINKED_DEVICES_DESCRIPTOR = msg({
 	message: 'Linked devices',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const REDEEM_A_GIFT_DESCRIPTOR = msg({
-	message: 'Redeem a gift',
-	comment: 'Settings search entry label. Names the settings search entry in the settings UI.',
-});
-
-export const PURCHASED_GIFTS_DESCRIPTOR = msg({
-	message: 'Purchased gifts',
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 

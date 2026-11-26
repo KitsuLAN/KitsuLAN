@@ -6,12 +6,10 @@ import {requireAuthentication, whenAuthenticated} from '@app/app/router/policy/A
 import {rootRoute} from '@app/app/router/routes/AppRootRoute';
 import {AppBadge} from '@app/features/app/components/AppNotificationBadge';
 import {AppLayout} from '@app/features/app/components/layout/AppLayout';
-import {DiscoveryLayout} from '@app/features/app/components/layout/DiscoveryLayout';
 import {FavoritesLayout} from '@app/features/app/components/layout/FavoritesLayout';
 import {GuildsLayout} from '@app/features/app/components/layout/GuildsLayout';
 import {NotFoundPage} from '@app/features/app/components/pages/NotFoundPage';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
-import {isDiscoveryAvailable} from '@app/features/app/utils/DiscoveryFeatures';
 import {isAccountHandoffArrival} from '@app/features/auth/state/AccountHandoffCapture';
 import {
 	AuthenticatedRuntimeInvariantError,
@@ -24,7 +22,6 @@ import Channels from '@app/features/channel/state/Channels';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import {navigateToLinkedUserProfile} from '@app/features/navigation/utils/DeepLinkUtils';
-import {getDefaultLandingPath} from '@app/features/navigation/utils/DefaultLandingUtils';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {createNamedLoadableComponent} from '@app/features/platform/components/loadable/LoadableComponent';
 import {createRoute} from '@app/features/platform/components/router/RouterBuilder';
@@ -77,10 +74,6 @@ function redirectsDirectMessageRoute(guildId: string, channelId: string): boolea
 		: community.direct_messages_disabled;
 }
 
-function authenticatedRuntimeHasDiscovery(): boolean {
-	return isDiscoveryAvailable(requireAuthenticatedRuntime());
-}
-
 const YouPage = createNamedLoadableComponent<AppRouteComponentProps>({
 	displayName: 'YouPage',
 	load: async () => (await import('@app/features/app/components/pages/YouPage')).YouPage,
@@ -96,16 +89,6 @@ const BookmarksBottomSheet = createNamedLoadableComponent<AppRouteComponentProps
 const NotificationsPage = createNamedLoadableComponent<AppRouteComponentProps>({
 	displayName: 'NotificationsPage',
 	load: async () => (await import('@app/features/notification/components/pages/NotificationsPage')).NotificationsPage,
-});
-const PlutoniumPageLayout = createNamedLoadableComponent<AppRouteComponentProps>({
-	displayName: 'PlutoniumPageLayout',
-	load: async () =>
-		(await import('@app/features/premium/components/plutonium_page/PlutoniumPageLayout')).PlutoniumPageLayout,
-});
-const OperatorPassRoutePage = createNamedLoadableComponent<AppRouteComponentProps>({
-	displayName: 'OperatorPassRoutePage',
-	load: async () =>
-		(await import('@app/features/premium/components/operator_pass/OperatorPassRoutePage')).OperatorPassRoutePage,
 });
 const StatusChangeBottomSheet = createNamedLoadableComponent<AppRouteComponentProps>({
 	displayName: 'StatusChangeBottomSheet',
@@ -257,49 +240,6 @@ const meRoute = createRoute({
 		return <DMLayout data-flx="app.router.app-routes.dm-layout--3" />;
 	}),
 });
-const discoverRoute = createRoute({
-	getParentRoute: () => guildsLayoutRoute,
-	id: 'discover',
-	path: Routes.DISCOVER,
-	onEnter: whenAuthenticated(() =>
-		authenticatedRuntimeHasDiscovery() ? undefined : new Redirect(getDefaultLandingPath()),
-	),
-	component: () => <DiscoveryLayout data-flx="app.router.app-routes.discovery-layout" />,
-});
-const legacyDiscoverRoute = createRoute({
-	getParentRoute: () => guildsLayoutRoute,
-	id: 'legacyDiscover',
-	path: Routes.LEGACY_DISCOVER,
-	onEnter: () => new Redirect(Routes.DISCOVER),
-});
-const plutoniumRoute = createRoute({
-	getParentRoute: () => guildsLayoutRoute,
-	id: 'plutonium',
-	path: Routes.PLUTONIUM,
-	preload: PlutoniumPageLayout.preload,
-	component: () => (
-		<DMLayout data-flx="app.router.app-routes.dm-layout--plutonium">
-			<PlutoniumPageLayout data-flx="app.router.app-routes.plutonium-page-layout" />
-		</DMLayout>
-	),
-});
-const legacyPlutoniumRoute = createRoute({
-	getParentRoute: () => guildsLayoutRoute,
-	id: 'legacyPlutonium',
-	path: Routes.LEGACY_PLUTONIUM,
-	onEnter: () => new Redirect(Routes.PLUTONIUM),
-});
-const operatorPassRoute = createRoute({
-	getParentRoute: () => guildsLayoutRoute,
-	id: 'operatorPass',
-	path: Routes.OPERATOR_PASS,
-	preload: OperatorPassRoutePage.preload,
-	component: () => (
-		<DMLayout data-flx="app.router.app-routes.dm-layout--operator-pass">
-			<OperatorPassRoutePage data-flx="app.router.app-routes.operator-pass-route-page" />
-		</DMLayout>
-	),
-});
 const userProfileRoute = createRoute({
 	getParentRoute: () => appLayoutRoute,
 	id: 'userProfile',
@@ -435,11 +375,6 @@ export const appRouteTree = appLayoutRoute.addChildren([
 		bookmarksRoute,
 		mentionsRoute,
 		meRoute,
-		discoverRoute,
-		legacyDiscoverRoute,
-		plutoniumRoute,
-		legacyPlutoniumRoute,
-		operatorPassRoute,
 		favoritesRoute.addChildren([favoritesChannelRoute]),
 		channelsRoute.addChildren([membersRoute, channelRoute.addChildren([messageRoute, threadPanelRoute])]),
 	]),

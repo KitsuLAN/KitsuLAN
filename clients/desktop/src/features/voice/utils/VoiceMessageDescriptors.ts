@@ -355,11 +355,6 @@ export const VOICE_P2P_LOWER_LATENCY_DESCRIPTOR = msg({
 	message: 'Lower latency.',
 	comment: 'Bullet point in the P2P call dialog. A benefit of peer-to-peer mode.',
 });
-export const VOICE_P2P_STREAM_QUALITY_DESCRIPTOR = msg({
-	message: 'Everyone in the call gets Plutonium stream quality for free, with up to 4K source resolution and 60 fps.',
-	comment:
-		'Bullet point in the P2P call dialog. Plutonium is the name of the paid subscription and must not be translated. 4K and fps are video terms.',
-});
 export const VOICE_P2P_IP_ADDRESS_DESCRIPTOR = msg({
 	message: 'Other participants can see your IP address.',
 	comment: 'Bullet point in the P2P call dialog. A privacy drawback of peer-to-peer mode.',

@@ -104,10 +104,6 @@ export const CANCEL_DESCRIPTOR = msg({
 	message: 'Cancel',
 	comment: 'Generic secondary-button label that dismisses a modal/sheet/form without saving.',
 });
-export const OKAY_DESCRIPTOR = msg({
-	message: 'Okay',
-	comment: 'Generic acknowledgement button on an informational alert. Closes the alert.',
-});
 export const GO_BACK_DESCRIPTOR = msg({
 	message: 'Go back',
 	comment: 'Generic back-navigation label in modals, settings tabs, and nested flows.',
@@ -707,11 +703,6 @@ export const JOIN_COMMUNITY_DESCRIPTOR = msg({
 	message: 'Join community',
 	comment: 'Generic action label that accepts a community invite / joins a community.',
 });
-export const DISCOVERABLE_COMMUNITY_DESCRIPTOR = msg({
-	message: 'Listed in Explore',
-	comment:
-		'Label for a community listed in Explore, where anyone can find it. Used in the community badge and as the community subtitle in expression info cards. Keep it concise.',
-});
 export const INVITES_DESCRIPTOR = msg({
 	message: 'Invites',
 	comment: 'Generic section / tab label for the invites list.',
@@ -816,17 +807,13 @@ export const CHANNEL_ADDED_TO_FAVORITES_DESCRIPTOR = msg({
 	message: 'Channel added to favorites',
 	comment: 'Toast confirming a channel was added to the favorites list.',
 });
-export const GET_PREMIUM_DESCRIPTOR = msg({
-	message: 'Get {premiumProductName}',
-	comment: 'Generic upsell CTA button to start the Plutonium purchase flow. Preserve {premiumProductName}.',
-});
 export const MENTION_COUNT_ARIA_DESCRIPTOR = msg({
 	message: '{mentionCount, plural, one {# mention} other {# mentions}}',
 	comment: 'Generic aria-label for an unread-mentions badge. Preserve {mentionCount}.',
 });
 export const SENT_DESCRIPTOR = msg({
 	message: 'Sent',
-	comment: 'Generic short status label confirming an item (invite, gift, theme link) was sent.',
+	comment: 'Generic short status label confirming an item (invite, theme link) was sent.',
 });
 export const SOUNDS_DESCRIPTOR = msg({
 	message: 'Sounds',
@@ -842,7 +829,7 @@ export const BACKUP_CODE_DESCRIPTOR = msg({
 });
 export const BACK_DESCRIPTOR = msg({
 	message: 'Back',
-	comment: 'Accessible label of the back button on the Plutonium page in the mobile layout.',
+	comment: 'Accessible label of a back button in the mobile layout.',
 });
 export const DONE_DESCRIPTOR = msg({
 	message: 'Done',
@@ -925,16 +912,6 @@ export const RETRY_SEARCH_DESCRIPTOR = msg({
 	comment: 'Button that retries a failed thread search.',
 });
 
-export const AVAILABLE_DESCRIPTOR = msg({
-	message: 'Available',
-	comment: 'Screen reader text for a check mark in the Plutonium page comparison table.',
-});
-
-export const SAVE_PERCENT_DESCRIPTOR = msg({
-	message: 'Save {percent}%',
-	comment:
-		'Short caption next to a yearly price, in the gift purchase dialog and under the yearly Plutonium price, saying how much the yearly plan saves over paying monthly. Shown as written, never uppercased, so use normal sentence case. percent is a whole number such as 17.',
-});
 export const INSTANCE_WITHOUT_HTTPS_DESCRIPTOR = msg({
 	message: "This instance doesn't use HTTPS",
 	comment:

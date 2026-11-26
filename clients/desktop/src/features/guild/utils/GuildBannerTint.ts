@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import styles from '@app/features/discovery/utils/DiscoveryBannerTint.module.css';
+import styles from '@app/features/guild/utils/GuildBannerTint.module.css';
 
 const BANNER_TINT_CLASS_NAMES = [
 	styles.bannerTintViolet,

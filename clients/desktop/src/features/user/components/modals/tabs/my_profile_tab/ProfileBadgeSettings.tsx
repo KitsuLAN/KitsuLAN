@@ -4,7 +4,6 @@ import {SettingsSection} from '@app/features/app/components/dialogs/shared/Setti
 import {OPERATOR_PASS_NAME, PRODUCT_LABS_COMMUNITY_NAME} from '@app/features/app/config/I18nDisplayConstants';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {TRY_AGAIN_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
-import {getPremiumProductName} from '@app/features/premium/utils/PremiumUtils';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {Button} from '@app/features/ui/button/Button';
 import {Input} from '@app/features/ui/components/form/FormInput';
@@ -61,45 +60,14 @@ const BADGE_FILTER_RESULTS_DESCRIPTOR = msg({
 		'Read out by screen readers while typing in the badge filter of the "Badges" profile settings, with the number of badges that match.',
 });
 const FILTER_THRESHOLD = 20;
-const VISIONARY_NUMBER_NEEDS_VISIONARY_DESCRIPTOR = msg({
-	message: 'Shown only when your Visionary badge is visible and not masked.',
-	comment:
-		'Note under the Visionary ID row in the "Badges" profile settings, shown while its switch is disabled because the Visionary badge is hidden or shown as a regular subscription. Visionary is a product name and stays untranslated.',
-});
 const OPERATOR_PASS_LABS_ROLE_NOTE_DESCRIPTOR = msg({
 	message: 'While this badge is hidden, {labsName} shows you without the Operator role, and you keep #operators.',
 	comment:
 		'Note under the Operator Pass badge row in the "Badges" profile settings. {labsName} is the name of the official community, such as Fluxer Labs. Operator is the role name and #operators is a channel name, keep both as is.',
 });
-const VISIONARY_LABS_ROLE_NOTE_DESCRIPTOR = msg({
-	message:
-		'While this badge is hidden or masked, {labsName} shows you without the Visionary role, and you keep #operators.',
-	comment:
-		'Note under the Visionary badge row in the "Badges" profile settings. {labsName} is the name of the official community, such as Fluxer Labs. Visionary is the role name and #operators is a channel name, keep both as is. Masked means the switch "Mask Visionary as subscription" is on.',
-});
 const LABS_ROLE_NOTES: Partial<Record<string, MessageDescriptor>> = {
 	operator_pass: OPERATOR_PASS_LABS_ROLE_NOTE_DESCRIPTOR,
-	visionary: VISIONARY_LABS_ROLE_NOTE_DESCRIPTOR,
 };
-const HIDE_PURCHASE_DATE_DESCRIPTOR = msg({
-	message: 'Hide {premiumProductName} purchase date',
-	comment:
-		'Switch under the premium badge row in the "Badges" profile settings. Preserve {premiumProductName}; it is inserted by code. Keep the tone plain and specific.',
-});
-const REMOVE_WHEN_YOU_FIRST_BOUGHT_FROM_YOUR_BADGE_DESCRIPTOR = msg({
-	message: 'Remove when you first bought {premiumProductName} from your badge',
-	comment:
-		'Description of the switch that hides the purchase date, under the premium badge row in the "Badges" profile settings. Preserve {premiumProductName}; it is inserted by code. Keep the tone plain and specific.',
-});
-const MASK_VISIONARY_AS_SUBSCRIPTION_DESCRIPTOR = msg({
-	message: 'Mask Visionary as subscription',
-	comment: 'Switch under the Visionary badge row in the "Badges" profile settings. Keep the tone plain and specific.',
-});
-const SHOW_YOUR_VISIONARY_AS_A_REGULAR_SUBSCRIPTION_INSTEAD_DESCRIPTOR = msg({
-	message: 'Show your Visionary as a regular subscription instead',
-	comment:
-		'Description of the masking switch under the Visionary badge row in the "Badges" profile settings. Keep the tone plain and specific.',
-});
 const HIDE_OPERATOR_PASS_DATE_DESCRIPTOR = msg({
 	message: 'Hide when you got your {operatorPassName}',
 	comment:
@@ -125,23 +93,7 @@ interface BadgeVariant {
 	description?: MessageDescriptor;
 }
 
-const PURCHASE_DATE_VARIANT: BadgeVariant = {
-	field: 'premium_badge_timestamp_hidden',
-	label: HIDE_PURCHASE_DATE_DESCRIPTOR,
-	description: REMOVE_WHEN_YOU_FIRST_BOUGHT_FROM_YOUR_BADGE_DESCRIPTOR,
-};
-
 const BADGE_VARIANTS: Readonly<Record<string, ReadonlyArray<BadgeVariant>>> = {
-	visionary: [
-		{
-			field: 'premium_badge_masked',
-			label: MASK_VISIONARY_AS_SUBSCRIPTION_DESCRIPTOR,
-			description: SHOW_YOUR_VISIONARY_AS_A_REGULAR_SUBSCRIPTION_INSTEAD_DESCRIPTOR,
-		},
-		PURCHASE_DATE_VARIANT,
-	],
-	plutonium: [PURCHASE_DATE_VARIANT],
-	premium: [PURCHASE_DATE_VARIANT],
 	operator_pass: [
 		{field: 'operator_pass_badge_timestamp_hidden', label: HIDE_OPERATOR_PASS_DATE_DESCRIPTOR},
 		{field: 'operator_pass_badge_count_hidden', label: HIDE_OPERATOR_PASS_COUNT_DESCRIPTOR},
@@ -189,7 +141,6 @@ function BadgeList({
 	const {i18n} = useLingui();
 	const hidden = new Set(hiddenProfileBadges);
 	const switchIdPrefix = useId();
-	const premiumProductName = getPremiumProductName();
 	const [filter, setFilter] = useState('');
 	const needle = filter.trim().toLocaleLowerCase();
 	const filtered =
@@ -226,9 +177,6 @@ function BadgeList({
 				{filtered.map((badge) => {
 					const shown = !hidden.has(badge.key);
 					const switchId = `${switchIdPrefix}-${badge.key}`;
-					const badgeProductName = badge.key === 'visionary' ? 'Visionary' : premiumProductName;
-					const numberHasNoEffect =
-						badge.key === 'visionary_number' && (hidden.has('visionary') || variants.premium_badge_masked);
 					const badgeVariants = shown ? (BADGE_VARIANTS[badge.key] ?? []) : [];
 					const labsRoleNote = RuntimeConfig.isSelfHosted() ? undefined : LABS_ROLE_NOTES[badge.key];
 					return (
@@ -246,17 +194,12 @@ function BadgeList({
 									id={switchId}
 									value={shown}
 									onChange={(value) => onToggleHidden(badge.key, !value)}
-									disabled={disabled || numberHasNoEffect}
+									disabled={disabled}
 									ariaLabel={i18n._(SHOW_BADGE_DESCRIPTOR, {badgeLabel: badge.label})}
 									compact
 									data-flx="user.profile-badge-settings.switch"
 								/>
 							</div>
-							{numberHasNoEffect && (
-								<p className={styles.note} data-flx="user.profile-badge-settings.note">
-									{i18n._(VISIONARY_NUMBER_NEEDS_VISIONARY_DESCRIPTOR)}
-								</p>
-							)}
 							{labsRoleNote && (
 								<p className={styles.note} data-flx="user.profile-badge-settings.labs-role-note">
 									{`${i18n._(labsRoleNote, {labsName: PRODUCT_LABS_COMMUNITY_NAME})} ${i18n._(OPERATORS_MEMBERS_SEE_YOU_DESCRIPTOR)}`}
@@ -267,15 +210,8 @@ function BadgeList({
 									{badgeVariants.map((variant) => (
 										<Switch
 											key={variant.field}
-											label={i18n._(variant.label, {
-												premiumProductName: badgeProductName,
-												operatorPassName: OPERATOR_PASS_NAME,
-											})}
-											description={
-												variant.description
-													? i18n._(variant.description, {premiumProductName: badgeProductName})
-													: undefined
-											}
+											label={i18n._(variant.label, {operatorPassName: OPERATOR_PASS_NAME})}
+											description={variant.description ? i18n._(variant.description) : undefined}
 											value={variants[variant.field]}
 											onChange={(value) => onToggleVariant(variant.field, value)}
 											disabled={disabled}
