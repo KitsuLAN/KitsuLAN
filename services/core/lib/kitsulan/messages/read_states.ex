@@ -85,7 +85,8 @@ defmodule Kitsulan.Messages.ReadStates do
   @doc """
   Отметка прочитанного: только растёт (повтор и старый id безвредны);
   упоминания пересчитываются после новой отметки — с учётом отключённого
-  участником (`filter`, Р45).
+  участником (`filter`, Р45) и без авторов, которых он заблокировал
+  (`filter.blocked`, Р49).
   """
   @spec ack!(non_neg_integer(), non_neg_integer(), non_neg_integer(), map(), map()) :: view()
   def ack!(user_id, channel_id, message_id, member, filter) do
@@ -148,9 +149,11 @@ defmodule Kitsulan.Messages.ReadStates do
   defp count_mentions(channel_id, user_id, role_ids, last_read, filter) do
     everyone = not filter.everyone
     role_ids = if filter.roles, do: [], else: role_ids
+    blocked = Map.get(filter, :blocked, [])
 
     channel_id
     |> unread_query(user_id, last_read)
+    |> where([m], m.author_id not in ^blocked)
     |> where(
       [m],
       (^everyone and m.mention_everyone) or

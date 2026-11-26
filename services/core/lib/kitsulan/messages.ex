@@ -12,7 +12,7 @@ defmodule Kitsulan.Messages do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Repo}
+  alias Kitsulan.{Error, Relationships, Repo}
   alias Kitsulan.Guilds.{Server, State}
   alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates, Revision}
 
@@ -163,6 +163,9 @@ defmodule Kitsulan.Messages do
       end)
 
     with {:ok, {member, filter}} <- reader do
+      # Чьи сообщения не в счёт — читается здесь, не в процессе гильдии.
+      filter = Map.put(filter, :blocked, Relationships.blocked_ids(viewer))
+
       view =
         viewer
         |> ReadStates.ack!(channel_id, message_id, member, filter)
