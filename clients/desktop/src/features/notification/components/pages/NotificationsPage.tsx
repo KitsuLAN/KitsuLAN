@@ -12,6 +12,7 @@ import {RecentMentionsContent} from '@app/features/messaging/components/popouts/
 import styles from '@app/features/notification/components/pages/NotificationsPage.module.css';
 import MentionFeed from '@app/features/notification/state/MentionFeed';
 import {Combobox} from '@app/features/ui/components/form/FormCombobox';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {BookmarkSimpleIcon} from '@phosphor-icons/react';
@@ -69,19 +70,22 @@ export const NotificationsPage = observer(({onBookmarksClick}: NotificationsPage
 						data-flx="notification.notifications-page.filter-trigger.set-filter"
 					/>
 					{filter === 'mentions' && headerActions}
-					<button
-						type="button"
-						onClick={onBookmarksClick}
-						className={styles.bookmarkButton}
-						aria-label={i18n._(OPEN_BOOKMARKS_DESCRIPTOR)}
-						data-flx="notification.notifications-page.bookmark-button.bookmarks-click"
-					>
-						<BookmarkSimpleIcon
-							weight="fill"
-							className={styles.bookmarkIcon}
-							data-flx="notification.notifications-page.bookmark-icon"
-						/>
-					</button>
+					{/* KitsuLAN: кнопки закладок нет, пока закладок нет (Р58). */}
+					{KitsulanCapabilities.savedMessages && (
+						<button
+							type="button"
+							onClick={onBookmarksClick}
+							className={styles.bookmarkButton}
+							aria-label={i18n._(OPEN_BOOKMARKS_DESCRIPTOR)}
+							data-flx="notification.notifications-page.bookmark-button.bookmarks-click"
+						>
+							<BookmarkSimpleIcon
+								weight="fill"
+								className={styles.bookmarkIcon}
+								data-flx="notification.notifications-page.bookmark-icon"
+							/>
+						</button>
+					)}
 				</div>
 			</div>
 			<div className={styles.content} data-flx="notification.notifications-page.content">

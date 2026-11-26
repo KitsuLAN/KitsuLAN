@@ -4,6 +4,7 @@
 import {wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
 import {snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeGateway, type BridgeRequest, fluxerError, type Route, route} from '@app/kitsulan/rest/RestBridge';
+import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {MessageReferenceTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
@@ -65,10 +66,14 @@ function sendBody(request: BridgeRequest): Body {
 	return body;
 }
 
-/** Случайный ненулевой nonce — когда Fluxer не прислал своего. */
-function randomNonce(): bigint {
-	const [value] = crypto.getRandomValues(new BigUint64Array(1));
-	return value === 0n ? 1n : value;
+/**
+ * Личный канал: ядро отказывает, если общих гильдий нет или кто-то кого-то заблокировал, и не
+ * говорит, что именно (Р50). Fluxer на этот код показывает «сообщение не доставлено».
+ */
+function undelivered(request: BridgeRequest, target: ChannelTarget, error: unknown): unknown {
+	if (target.guildId !== 0n || !(error instanceof ConnectError) || error.code !== Code.PermissionDenied) return error;
+	const code = APIErrorCodes.CANNOT_SEND_MESSAGES_TO_USER;
+	return fluxerError(request.method, request.path, 403, code, 'Сообщение не доставлено');
 }
 
 export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
@@ -92,7 +97,8 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	/**
-	 * Nonce Fluxer — snowflake десятичной строкой; у ядра это ключ идемпотентности навсегда.
+	 * Nonce ядра — ключ идемпотентности навсегда, поэтому свой и случайный: nonce Fluxer точен до
+	 * миллисекунды. Повтор с тем же nonce Fluxer получает тот же свой (`outgoingNonce`).
 	 * Стикеры, TTS, флаги и allowed_mentions ядро не знает — не передаются.
 	 */
 	route('POST', '/channels/:channel_id/messages', async (request) => {
@@ -101,17 +107,21 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const reference = field(body, 'message_reference') as {message_id?: unknown; type?: unknown} | undefined;
 		if (reference?.type === MessageReferenceTypes.FORWARD) throw notYet(request, 'Пересылка появится позже');
 		const content = field(body, 'content');
-		const nonce = snowflake(field(body, 'nonce'));
-		const response = await request.api.message.sendMessage(
-			{
-				guildId: target.guildId,
-				channelId: target.channelId,
-				content: typeof content === 'string' ? content : '',
-				nonce: nonce !== 0n ? nonce : randomNonce(),
-				replyToId: snowflake(reference?.message_id),
-			},
-			{signal: request.signal},
-		);
+		const nonce = field(body, 'nonce');
+		const response = await request.api.message
+			.sendMessage(
+				{
+					guildId: target.guildId,
+					channelId: target.channelId,
+					content: typeof content === 'string' ? content : '',
+					nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
+					replyToId: snowflake(reference?.message_id),
+				},
+				{signal: request.signal},
+			)
+			.catch((error: unknown) => {
+				throw undelivered(request, target, error);
+			});
 		return sent(request, response.message, target);
 	}),
 
@@ -132,6 +142,13 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		);
 		// `applied: false` — правка старше уже применённой; в ответе текущее сообщение.
 		return sent(request, response.message, target);
+	}),
+
+	/** «Печатает…» уходит кадром шлюза, а не командой; частоту держит ядро. */
+	route('POST', '/channels/:channel_id/typing', async (request) => {
+		const target = channelTarget(request);
+		target.gateway.startTyping(target.guildId, target.channelId);
+		return undefined;
 	}),
 
 	route('DELETE', '/channels/:channel_id/messages/:message_id', async (request) => {

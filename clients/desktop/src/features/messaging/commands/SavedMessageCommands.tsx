@@ -14,6 +14,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import Users from '@app/features/user/state/Users';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {SAVED_MESSAGES_PAGE_SIZE} from '@fluxer/constants/src/LimitConstants';
 import type {I18n} from '@lingui/core';
@@ -125,6 +126,8 @@ export async function loadMore(): Promise<Array<SavedMessageEntry>> {
 let loadingAll: Promise<void> | null = null;
 
 export function ensureAllLoaded(): Promise<void> {
+	// KitsuLAN: закладок нет (Р58) — меню сообщения не спрашивает их у инстанса.
+	if (!KitsulanCapabilities.savedMessages) return Promise.resolve();
 	if (SavedMessages.fetched && !SavedMessages.getHasMore()) return Promise.resolve();
 	loadingAll ??= (async () => {
 		try {

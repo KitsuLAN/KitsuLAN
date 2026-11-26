@@ -24,6 +24,7 @@ import {
 import {getNextTabIndex, getTabNavigationDirection} from '@app/features/ui/tabs/TabKeyboardNavigation';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {AtIcon, BellIcon, BookmarkSimpleIcon, CheckIcon} from '@phosphor-icons/react';
@@ -129,11 +130,16 @@ export const InboxPopout = observer(({initialTab}: {initialTab?: InboxTab} = {})
 			label: i18n._(UNREAD_DESCRIPTOR),
 			icon: <BellIcon weight="fill" className={styles.iconSmall} data-flx="messaging.inbox-popout.icon-small" />,
 		},
-		{
-			key: 'bookmarks',
-			label: i18n._(BOOKMARKS_DESCRIPTOR),
-			icon: <BookmarkSimpleIcon className={styles.iconSmall} data-flx="messaging.inbox-popout.icon-small--2" />,
-		},
+		// KitsuLAN: вкладки закладок нет, пока закладок нет (Р58).
+		...(KitsulanCapabilities.savedMessages
+			? [
+					{
+						key: 'bookmarks' as const,
+						label: i18n._(BOOKMARKS_DESCRIPTOR),
+						icon: <BookmarkSimpleIcon className={styles.iconSmall} data-flx="messaging.inbox-popout.icon-small--2" />,
+					},
+				]
+			: []),
 		{
 			key: 'mentions',
 			label: i18n._(MENTIONS_DESCRIPTOR),

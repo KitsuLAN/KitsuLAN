@@ -26,6 +26,7 @@ export interface MessageParties {
 interface Parties {
 	user(userId: bigint): User | undefined;
 	member(userId: bigint): Member | undefined;
+	fluxerNonce(nonce: bigint): string | undefined;
 }
 
 function parties(source: MessageParties, context: TranslateContext): Parties {
@@ -34,6 +35,7 @@ function parties(source: MessageParties, context: TranslateContext): Parties {
 	return {
 		user: (userId) => users.get(userId) ?? context.user(userId),
 		member: (userId) => members.get(userId),
+		fluxerNonce: (nonce) => context.fluxerNonce(nonce),
 	};
 }
 
@@ -117,6 +119,9 @@ export function wireMessagesNewestFirst(
 
 function translateWith(known: Parties, message: Message): WireMessage {
 	const authorMember = known.member(message.authorId);
+	// Nonce ядра — свой, случайный: у Fluxer он с точностью до миллисекунды и совпадает у
+	// сообщений, отправленных в одну миллисекунду. Fluxer узнаёт своё сообщение по своему nonce.
+	const nonce = message.nonce !== 0n ? known.fluxerNonce(message.nonce) : undefined;
 	const mentions: Array<MessageMention> = [];
 	for (const userId of message.mentionUserIds) {
 		const user = known.user(userId);
@@ -134,7 +139,7 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		mention_everyone: message.mentionEveryone,
 		mentions,
 		mention_roles: message.mentionRoleIds.map(id),
-		...(message.nonce !== 0n && {nonce: id(message.nonce)}),
+		...(nonce !== undefined && {nonce}),
 		...(reply !== undefined && {
 			message_reference: messageReference(message, reply),
 			referenced_message: referencedMessage(message, reply, known),
