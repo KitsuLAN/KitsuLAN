@@ -5,8 +5,12 @@
         "path": "."
       },
       {
-        "name": "backend (core)",
+        "name": "core (Elixir)",
         "path": "services/core"
+      },
+      {
+        "name": "core_go (прототип, до Ш4)",
+        "path": "services/core_go"
       },
       {
         "name": "client (wails)",

@@ -1,0 +1,74 @@
+defmodule Kitsulan.SnowflakeTest do
+  use ExUnit.Case, async: true
+
+  alias Kitsulan.Snowflake
+
+  # Векторы контракта: те же проверяют клиент и будущие SDK.
+  @vectors_path Path.expand("../../../../docs/contracts/snowflake_vectors.json", __DIR__)
+  @external_resource @vectors_path
+  @contract @vectors_path |> File.read!() |> JSON.decode!()
+
+  test "эпоха и раскладка совпадают с контрактом" do
+    assert Snowflake.epoch_ms() == @contract["epoch_ms"]
+
+    assert {@contract["sign_bits"], @contract["timestamp_bits"], @contract["node_bits"],
+            @contract["seq_bits"]} == {1, 41, 10, 12}
+  end
+
+  # Ключи — атомы ещё при компиляции: у карты со строковыми ключами проверщик
+  # типов объединяет типы всех значений и не отличает id-строку от чисел.
+  for vector <- @contract["vectors"] do
+    @vector %{
+      unix_ms: vector["unix_ms"],
+      node: vector["node"],
+      seq: vector["seq"],
+      id: String.to_integer(vector["id"])
+    }
+    test "вектор: #{vector["name"]}" do
+      %{unix_ms: unix_ms, node: node, seq: seq, id: id} = @vector
+
+      assert Snowflake.compose(unix_ms, node, seq) == id
+      assert Snowflake.parse(id) == %{unix_ms: unix_ms, node: node, seq: seq}
+    end
+  end
+
+  test "время до эпохи и выход за поля не собираются" do
+    epoch = Snowflake.epoch_ms()
+
+    assert_raise FunctionClauseError, fn -> Snowflake.compose(epoch - 1, 0, 0) end
+    assert_raise FunctionClauseError, fn -> Snowflake.compose(epoch, 1024, 0) end
+    assert_raise FunctionClauseError, fn -> Snowflake.compose(epoch, 0, 4096) end
+  end
+
+  describe "генератор" do
+    setup do
+      Snowflake.init!(7)
+      :ok
+    end
+
+    test "id растут строго, не нулевые, с номером узла" do
+      ids = for _ <- 1..20_000, do: Snowflake.next_id()
+
+      assert Enum.all?(ids, &(&1 > 0))
+      assert ids == Enum.sort(ids)
+      assert length(Enum.uniq(ids)) == length(ids)
+      assert Enum.all?(ids, &(Snowflake.parse(&1).node == 7))
+    end
+
+    test "конкурентная выдача не даёт повторов" do
+      ids =
+        1..8
+        |> Task.async_stream(fn _ -> for _ <- 1..10_000, do: Snowflake.next_id() end,
+          timeout: 30_000
+        )
+        |> Enum.flat_map(fn {:ok, chunk} -> chunk end)
+
+      assert MapSet.size(MapSet.new(ids)) == 80_000
+    end
+
+    test "неверный номер узла отвергается" do
+      assert_raise ArgumentError, fn -> Snowflake.init!(1024) end
+      assert_raise ArgumentError, fn -> Snowflake.init!(-1) end
+    end
+  end
+end
