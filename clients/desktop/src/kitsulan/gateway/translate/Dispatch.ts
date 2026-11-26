@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Что переводчик отдаёт Fluxer (событие его шлюза) и что ему нужно знать сверх кадра.
+
+import type {ChannelDeletePayload} from '@app/features/channel/events/ChannelDelete';
+import type {ChannelUpdatePayload} from '@app/features/channel/events/ChannelUpdate';
+import type {ReadyPayload} from '@app/features/gateway/events/GatewayReady';
+import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
+import type {PresenceRecord} from '@app/features/gateway/types/GatewayPresenceTypes';
+import type {GuildCountsUpdatePayload} from '@app/features/guild/events/GuildCountsUpdate';
+import type {GuildDeletePayload} from '@app/features/guild/events/GuildDelete';
+import type {GuildMemberAddPayload} from '@app/features/guild/events/GuildMemberAdd';
+import type {GuildMemberRemovePayload} from '@app/features/guild/events/GuildMemberRemove';
+import type {GuildMemberUpdatePayload} from '@app/features/guild/events/GuildMemberUpdate';
+import type {GuildRoleCreatePayload} from '@app/features/guild/events/GuildRoleCreate';
+import type {GuildRoleDeletePayload} from '@app/features/guild/events/GuildRoleDelete';
+import type {GuildRoleUpdatePayload} from '@app/features/guild/events/GuildRoleUpdate';
+import type {MessageAckPayload} from '@app/features/messaging/events/MessageAck';
+import type {RelationshipWire} from '@app/features/relationship/models/Relationship';
+import type {UserUpdatePayload} from '@app/features/user/events/UserUpdate';
+import type {GatewayGuildSettings} from '@app/features/user/state/UserGuildSettings';
+import type {Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
+import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
+import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
+import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
+import type {Channel} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import type {NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+
+// Формы, которые обработчики Fluxer объявляют у себя, не выставляя наружу.
+
+export interface MessageDeleteData {
+	readonly id: string;
+	readonly channel_id: string;
+	readonly guild_id?: string;
+}
+
+export interface MessageDeleteBulkData {
+	readonly ids: ReadonlyArray<string>;
+	readonly channel_id: string;
+	readonly guild_id?: string;
+}
+
+export interface TypingStartData {
+	readonly channel_id: string;
+	readonly user_id: string;
+	/** Секунды Unix. */
+	readonly timestamp: number;
+	readonly guild_id?: string;
+}
+
+export interface GuildMembersChunkData {
+	readonly guild_id: string;
+	readonly members: ReadonlyArray<GuildMemberData>;
+	readonly chunk_index: number;
+	readonly chunk_count: number;
+	readonly presences?: ReadonlyArray<PresenceRecord>;
+	readonly nonce?: string;
+}
+
+/** Событие шлюза Fluxer и форма его данных. */
+interface DispatchDataMap {
+	READY: ReadyPayload;
+	RESUMED: Record<string, never>;
+	GUILD_CREATE: GuildReadyData;
+	GUILD_UPDATE: WireGuild;
+	GUILD_DELETE: GuildDeletePayload;
+	GUILD_ROLE_CREATE: GuildRoleCreatePayload;
+	GUILD_ROLE_UPDATE: GuildRoleUpdatePayload;
+	GUILD_ROLE_DELETE: GuildRoleDeletePayload;
+	GUILD_MEMBER_ADD: GuildMemberAddPayload;
+	GUILD_MEMBER_UPDATE: GuildMemberUpdatePayload;
+	GUILD_MEMBER_REMOVE: GuildMemberRemovePayload;
+	GUILD_MEMBERS_CHUNK: GuildMembersChunkData;
+	GUILD_COUNTS_UPDATE: GuildCountsUpdatePayload;
+	CHANNEL_CREATE: WireChannel;
+	CHANNEL_UPDATE: ChannelUpdatePayload;
+	CHANNEL_DELETE: ChannelDeletePayload;
+	MESSAGE_CREATE: WireMessage;
+	MESSAGE_UPDATE: WireMessage;
+	MESSAGE_DELETE: MessageDeleteData;
+	MESSAGE_DELETE_BULK: MessageDeleteBulkData;
+	MESSAGE_ACK: MessageAckPayload;
+	USER_UPDATE: UserUpdatePayload;
+	USER_GUILD_SETTINGS_UPDATE: GatewayGuildSettings;
+	RELATIONSHIP_ADD: RelationshipWire;
+	RELATIONSHIP_REMOVE: {readonly id: string};
+	PRESENCE_UPDATE: PresenceRecord;
+	TYPING_START: TypingStartData;
+}
+
+export type DispatchType = keyof DispatchDataMap;
+
+/** Событие для Fluxer: только JSON (id — десятичные строки, время — ISO), без bigint. */
+export type Dispatch = {
+	readonly [Type in DispatchType]: {readonly type: Type; readonly data: DispatchDataMap[Type]};
+}[DispatchType];
+
+export const dispatch = <Type extends DispatchType>(type: Type, data: DispatchDataMap[Type]): Dispatch =>
+	({type, data}) as Dispatch;
+
+/** Запрос участников этого соединения: nonce Fluxer и номер следующего куска ответа. */
+export interface MemberRequest {
+	readonly nonce: string | undefined;
+	readonly chunkIndex: number;
+}
+
+/**
+ * Что переводчику нужно знать сверх кадра — прошлые кадры сессии (их помнит `SessionMirror`).
+ * Переводчик видит состояние до кадра: канал, который кадр удаляет, ещё на месте.
+ */
+export interface TranslateContext {
+	/** Свой id — из `Ready`. */
+	readonly selfId: bigint;
+	/** Время приёма кадра: у части событий Fluxer есть отметка, которой в кадре нет. */
+	readonly nowMs: number;
+	user(userId: bigint): User | undefined;
+	channel(channelId: bigint): Channel | undefined;
+	/** Каналы категории. */
+	children(categoryId: bigint): ReadonlyArray<Channel>;
+	/** Настройки уведомлений гильдии: строка гильдии и строки её каналов. */
+	notifications(guildId: bigint): ReadonlyArray<NotificationSettings>;
+	memberRequest(nonce: bigint): MemberRequest | undefined;
+	/** Последние счётчики гильдии: `GuildUpdated` их не несёт, а Fluxer заменяет гильдию целиком. */
+	guildCounts(guildId: bigint): GuildCounts | undefined;
+}
+
+export interface GuildCounts {
+	readonly memberCount: number;
+	readonly onlineCount: number;
+}

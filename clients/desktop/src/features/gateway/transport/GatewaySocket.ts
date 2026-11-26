@@ -223,7 +223,10 @@ type GatewaySocketEventArgs<K extends keyof GatewaySocketEvents> = GatewaySocket
 	? Args
 	: never;
 
-export class GatewaySocket extends EventEmitter<GatewaySocketEvents> {
+// KitsuLAN: сокет известен потребителям по публичной поверхности — её реализует KitsulanGatewaySocket.
+export type GatewaySocket = Omit<FluxerGatewaySocket, keyof EventEmitter> & EventEmitter<GatewaySocketEvents>;
+
+export class FluxerGatewaySocket extends EventEmitter<GatewaySocketEvents> {
 	private readonly log: Logger;
 	private reconnectAttempts = 0;
 	private socket: GatewayWireTransport | null = null;

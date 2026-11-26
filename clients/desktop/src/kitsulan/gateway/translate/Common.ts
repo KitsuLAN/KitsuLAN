@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Общее для переводчиков: id, время, права.
+
+import {id} from '@app/kitsulan/rest/Convert';
+import {Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {snowflakeToDate} from '@fluxer/snowflake/src/Snowflake';
+import {Permission} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+
+/** 0 у ядра — «нет»; у Fluxer это null. */
+export const idOrNull = (value: bigint): string | null => (value === 0n ? null : id(value));
+
+/** Миллисекунды Unix → ISO 8601. */
+export const isoFromMs = (ms: bigint | number): string => new Date(Number(ms)).toISOString();
+
+/** Время создания — из snowflake: эпоха и раскладка битов у ядра и у Fluxer одни. */
+export const isoFromId = (value: bigint): string => snowflakeToDate(value).toISOString();
+
+// Права ядра, у которых есть пара у Fluxer. Прав Fluxer без пары (реакции, вставка ссылок,
+// закрепы и т. п.) роль не получает.
+const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
+	[Permission.ADMINISTRATOR, Permissions.ADMINISTRATOR],
+	[Permission.VIEW_CHANNEL, Permissions.VIEW_CHANNEL],
+	[Permission.MANAGE_GUILD, Permissions.MANAGE_GUILD],
+	[Permission.MANAGE_CHANNELS, Permissions.MANAGE_CHANNELS],
+	[Permission.MANAGE_ROLES, Permissions.MANAGE_ROLES],
+	[Permission.CREATE_INVITE, Permissions.CREATE_INSTANT_INVITE],
+	[Permission.KICK_MEMBERS, Permissions.KICK_MEMBERS],
+	[Permission.BAN_MEMBERS, Permissions.BAN_MEMBERS],
+	[Permission.SEND_MESSAGES, Permissions.SEND_MESSAGES],
+	[Permission.MANAGE_MESSAGES, Permissions.MANAGE_MESSAGES],
+	[Permission.ATTACH_FILES, Permissions.ATTACH_FILES],
+	[Permission.READ_HISTORY, Permissions.READ_MESSAGE_HISTORY],
+	[Permission.MENTION_EVERYONE, Permissions.MENTION_EVERYONE],
+	[Permission.CHANGE_NICKNAME, Permissions.CHANGE_NICKNAME],
+	[Permission.MANAGE_NICKNAMES, Permissions.MANAGE_NICKNAMES],
+	[Permission.CONNECT, Permissions.CONNECT],
+	[Permission.SPEAK, Permissions.SPEAK],
+	[Permission.MUTE_MEMBERS, Permissions.MUTE_MEMBERS],
+	[Permission.MOVE_MEMBERS, Permissions.MOVE_MEMBERS],
+];
+
+/** Маска прав ядра (бит — номер `Permission`) → маска Fluxer десятичной строкой. */
+export function permissions(mask: bigint): string {
+	let result = 0n;
+	for (const [bit, fluxer] of PERMISSION_PAIRS) {
+		if (((mask >> BigInt(bit)) & 1n) === 1n) result |= fluxer;
+	}
+	return result.toString();
+}

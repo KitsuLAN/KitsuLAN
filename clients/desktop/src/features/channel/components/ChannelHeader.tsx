@@ -106,6 +106,7 @@ import CallState from '@app/features/voice/state/CallState';
 import {computeChannelE2EEStatus} from '@app/features/voice/state/ChannelE2EEStatus';
 import * as CallUtils from '@app/features/voice/utils/CallUtils';
 import {VOICE_CALL_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
@@ -1103,7 +1104,8 @@ export const ChannelHeader = observer(
 										</FocusRing>
 									</Tooltip>
 								)}
-							{showMembersToggle && !isMobile && (
+							{/* KitsuLAN: кнопки списка участников нет, пока он спрятан (Р67). */}
+							{showMembersToggle && !isMobile && KitsulanCapabilities.memberList && (
 								<ChannelHeaderIcon
 									icon={UsersIcon}
 									isSelected={isMembersToggleOpen}

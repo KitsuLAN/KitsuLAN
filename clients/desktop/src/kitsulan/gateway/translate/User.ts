@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Пользователи: карточка, ссылка по id, своя учётная запись.
+
+import {id, userPartial} from '@app/kitsulan/rest/Convert';
+import {AccountTiers} from '@fluxer/constants/src/AccountTierConstants';
+import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
+import type {UserPartial, UserPrivate} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
+import {PresenceStatus} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+
+export const userCard = (user: User): UserPartial => userPartial(user);
+
+/**
+ * Пользователь, о котором известен только id. Fluxer сливает карточку с уже известной по
+ * ключам (`User.withUpdates`, снимок загрузки), поэтому отсутствующие поля он не затирает.
+ */
+export const userRef = (userId: bigint): UserPartial => ({id: id(userId)}) as UserPartial;
+
+/** Карточка без самого пользователя — когда ядро его не прислало (не должно, Р20). */
+export const unknownUser = (userId: bigint): UserPartial => ({...userPartial(undefined), id: id(userId)});
+
+/**
+ * Своя учётная запись. Почты, премиума, MFA и возраста у KitsuLAN нет: поля Fluxer — нейтральные,
+ * учётная запись подтверждена и с паролем (Р8), чтобы Fluxer не просил «закрепить» её.
+ */
+export function selfUser(user: User): UserPrivate {
+	return {
+		...userCard(user),
+		bio: null,
+		pronouns: null,
+		banner: null,
+		accent_color: null,
+		is_staff: false,
+		email: null,
+		mfa_enabled: false,
+		has_verified_phone: false,
+		authenticator_types: [],
+		verified: true,
+		premium_type: null,
+		premium_since: null,
+		premium_until: null,
+		premium_will_cancel: false,
+		premium_billing_cycle: null,
+		premium_lifetime_sequence: null,
+		premium_grace_ends_at: null,
+		premium_discriminator: false,
+		premium_badge_hidden: false,
+		premium_badge_masked: false,
+		premium_badge_timestamp_hidden: false,
+		premium_badge_sequence_hidden: false,
+		premium_purchase_disabled: true,
+		premium_enabled_override: false,
+		premium_perks_disabled: false,
+		password_last_changed_at: null,
+		last_voice_activity_sharing_change_at: null,
+		required_actions: [],
+		nsfw_allowed: true,
+		pending_bulk_message_deletion: null,
+		has_dismissed_premium_onboarding: true,
+		has_ever_purchased: false,
+		has_unread_gift_inventory: false,
+		unread_gift_inventory_count: 0,
+		traits: [],
+		claimed: true,
+		account_tier: AccountTiers.VERIFIED,
+		verification_need: null,
+		has_password: true,
+		date_of_birth_required: false,
+	};
+}
+
+/** Статус ядра → статус Fluxer. «Невидимка» у ядра неотличима от «не в сети». */
+export function fluxerStatus(status: PresenceStatus): string {
+	switch (status) {
+		case PresenceStatus.ONLINE:
+			return StatusTypes.ONLINE;
+		case PresenceStatus.IDLE:
+			return StatusTypes.IDLE;
+		case PresenceStatus.DO_NOT_DISTURB:
+			return StatusTypes.DND;
+		default:
+			return StatusTypes.OFFLINE;
+	}
+}
+
+/** Статус Fluxer → статус ядра; неизвестный — «в сети». */
+export function presenceStatus(status: string | null | undefined): PresenceStatus {
+	switch (status) {
+		case StatusTypes.IDLE:
+			return PresenceStatus.IDLE;
+		case StatusTypes.DND:
+			return PresenceStatus.DO_NOT_DISTURB;
+		case StatusTypes.INVISIBLE:
+		case StatusTypes.OFFLINE:
+			return PresenceStatus.OFFLINE;
+		default:
+			return PresenceStatus.ONLINE;
+	}
+}

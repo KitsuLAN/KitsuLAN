@@ -2,7 +2,6 @@
 
 import GeoIP from '@app/features/app/state/GeoIP';
 import Initialization from '@app/features/app/state/Initialization';
-import InstanceSnapshotStore, {runtimeInstanceKey} from '@app/features/app/state/InstanceSnapshotStore';
 import {ResettableStates} from '@app/features/app/state/ResettableStates';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import RuntimeCrash from '@app/features/app/state/RuntimeCrash';
@@ -25,7 +24,6 @@ import {
 	GatewayAuthenticationFailedError,
 } from '@app/features/gateway/transport/ForegroundGatewayConnectionFailure';
 import {ForegroundGatewayDispatchProcessor} from '@app/features/gateway/transport/ForegroundGatewayDispatchProcessor';
-import type {CompressionType} from '@app/features/gateway/transport/GatewayCompression';
 import {GatewayConnectionInterruption} from '@app/features/gateway/transport/GatewayConnectionInterruption';
 import {GatewayGuildSubscriptionSynchronizer} from '@app/features/gateway/transport/GatewayGuildSubscriptionSynchronizer';
 import {
@@ -42,7 +40,7 @@ import {
 	type GatewayErrorData,
 	type GatewayHandoffSeed,
 	type GatewayResumeSeed,
-	GatewaySocket,
+	type GatewaySocket,
 	type GatewaySocketProperties,
 	GatewayState,
 	type GatewayVoiceStateUpdateParams,
@@ -53,7 +51,6 @@ import Navigation from '@app/features/navigation/state/Navigation';
 import NavigationSideEffects from '@app/features/navigation/state/NavigationSideEffects';
 import SelectedGuild from '@app/features/navigation/state/SelectedGuild';
 import SessionManager from '@app/features/platform/state/AuthSession';
-import {writePrebootNetworkHint} from '@app/features/platform/state/PrebootNetworkHandoff';
 import {ResetClientStateReason, resetClientState} from '@app/features/platform/state/ResetClientState';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getGatewayClientProperties} from '@app/features/platform/utils/ClientInfo';
@@ -62,10 +59,9 @@ import QuickSwitcher from '@app/features/search/state/QuickSwitcher';
 import ThreadSubscriptions from '@app/features/threads/state/ThreadSubscriptions';
 import RollingTypingStore from '@app/features/typing/rolling/RollingTypingStore';
 import LayerManager from '@app/features/ui/state/LayerManager';
-import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {reportGatewayErrorToVoice, teardownVoiceForFatalGatewayCrash} from '@app/features/voice/VoiceGatewayLifecycle';
-import {DEFAULT_API_VERSION} from '@fluxer/constants/src/AppConstants';
-import {GatewayCloseCodes, GatewayIdentifyFlags} from '@fluxer/constants/src/GatewayConstants';
+import {KitsulanGatewaySocket} from '@app/kitsulan/gateway/KitsulanGatewaySocket';
+import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
 import {action, actionBound, makeAutoObservable, observableRef, runInAction} from 'mobx';
 
 const logger = new Logger('GatewayConnection');
@@ -316,23 +312,10 @@ export class PooledGatewayConnection {
 
 	private completeGatewayReady(accountKey: string | null): void {
 		if (accountKey !== null) {
+			// KitsuLAN: ранний сокет preboot выключен — подсказку для него не пишем.
 			AccountAccess.markGatewayReady(accountKey);
-			this.recordPrebootNetworkHint(accountKey);
 		}
 		this.resolveReadyWaiters();
-	}
-
-	private recordPrebootNetworkHint(accountKey: string): void {
-		const snapshot = RuntimeConfig.getSnapshotOrNull();
-		if (snapshot === null || SessionManager.currentAccountKey !== accountKey) {
-			return;
-		}
-		const instanceKey = runtimeInstanceKey(snapshot);
-		writePrebootNetworkHint({
-			accountKey,
-			gatewayEndpoint: snapshot.gatewayEndpoint,
-			discoveryUrl: instanceKey === null ? null : InstanceSnapshotStore.discoveryUrlFor(instanceKey),
-		});
 	}
 
 	private applyGatewayGeoip(data: GatewayGeoipPayload): void {
@@ -457,37 +440,21 @@ export class PooledGatewayConnection {
 	private createGatewaySocket(
 		gatewayUrl: string,
 		token: string,
-		properties: GatewaySocketProperties,
+		// KitsuLAN: свойства клиента Fluxer ядру не нужны — оно шлёт свой ClientInfo.
+		_properties: GatewaySocketProperties,
 		generation: number,
 		accountKey: string | null,
 	): GatewaySocket {
 		LocalPresence.updatePresence();
 		const presence = LocalPresence.getGatewayPresence();
-		const compression: CompressionType = 'zstd-stream';
-		logger.debug(`Using gateway compression: ${compression}`);
-		let identifyFlags = 0;
-		identifyFlags |= GatewayIdentifyFlags.DEBOUNCE_MESSAGE_REACTIONS;
-		identifyFlags |= GatewayIdentifyFlags.CHANNEL_THREADS;
-		identifyFlags |= GatewayIdentifyFlags.GUILD_VISITS;
 		const initialGuildId = SelectedGuild.selectedGuildId ?? null;
 		this.guildSubscriptions.recordInitialGuild(initialGuildId);
-		const socket = new GatewaySocket(gatewayUrl, {
-			apiVersion: DEFAULT_API_VERSION,
+		// KitsuLAN: шлюз — ядро клиента KitsuLAN на Protobuf (шаг 5.2b), а не JSON/zstd-сокет Fluxer.
+		const socket = new KitsulanGatewaySocket({
+			gatewayUrl,
+			rpcBaseUrl: RuntimeConfig.apiEndpoint,
 			token,
-			properties,
-			...(presence && {
-				presence: {
-					status: presence.status,
-					afk: presence.afk,
-					mobile: presence.mobile,
-					custom_status: presence.custom_status,
-				},
-			}),
-			compression,
-			identifyFlags,
-			initialGuildId,
-			isMobileLayout: () => MobileLayout.isMobileLayout(),
-			geo: () => ({latitude: GeoIP.latitude, longitude: GeoIP.longitude}),
+			status: presence?.status ?? null,
 			showsRestoredView: () => Initialization.isStale,
 			logName: gatewayLogName(accountKey),
 		});

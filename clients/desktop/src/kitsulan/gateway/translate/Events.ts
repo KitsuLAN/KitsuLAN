@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// События ядра → события шлюза Fluxer. Одно событие ядра может дать несколько событий Fluxer
+// (категория и наследующие её каналы) или ни одного (Fluxer такого не знает).
+
+import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
+import {
+	channelType,
+	directChannel,
+	guildChannel,
+	guildMember,
+	guildProperties,
+	guildReadyData,
+	role,
+} from '@app/kitsulan/gateway/translate/Guild';
+import {wireMessage} from '@app/kitsulan/gateway/translate/Message';
+import {blockRelationship} from '@app/kitsulan/gateway/translate/Ready';
+import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
+import {fluxerStatus, selfUser, userCard, userRef} from '@app/kitsulan/gateway/translate/User';
+import {id} from '@app/kitsulan/rest/Convert';
+import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
+import type {Event} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import {type Channel, ChannelKind} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+
+const guildIdOrNothing = (guildId: bigint): {guild_id?: string} => (guildId !== 0n ? {guild_id: id(guildId)} : {});
+
+/**
+ * Канал и каналы, которые наследуют его переопределения: у Fluxer наследования нет, и смена прав
+ * категории — это смена прав каждого такого канала.
+ */
+function channelUpdates(channel: Channel, context: TranslateContext): Array<Dispatch> {
+	const updates = [dispatch('CHANNEL_UPDATE', guildChannel(channel, context.channel(channel.parentId), undefined))];
+	if (channel.kind === ChannelKind.CATEGORY) {
+		for (const child of context.children(channel.channelId)) {
+			if (child.overwrites.length > 0) continue;
+			updates.push(dispatch('CHANNEL_UPDATE', guildChannel(child, channel, undefined)));
+		}
+	}
+	return updates;
+}
+
+export function translateEvent(event: Event, context: TranslateContext): Array<Dispatch> {
+	const kind = event.kind;
+	switch (kind.case) {
+		case 'guildCreated': {
+			const snapshot = kind.value.snapshot;
+			const guild = snapshot !== undefined ? guildReadyData(snapshot, context.user(context.selfId)) : null;
+			return guild !== null ? [dispatch('GUILD_CREATE', guild)] : [];
+		}
+		case 'guildUpdated': {
+			const guild = kind.value.guild;
+			if (guild === undefined) return [];
+			const counts = context.guildCounts(guild.guildId);
+			return [
+				dispatch('GUILD_UPDATE', {
+					...guildProperties(guild),
+					...(counts !== undefined
+						? {member_count: counts.memberCount, online_count: counts.onlineCount}
+						: {}),
+				}),
+			];
+		}
+		case 'guildDeleted':
+			return [dispatch('GUILD_DELETE', {id: id(kind.value.guildId), unavailable: kind.value.unavailable})];
+
+		case 'channelCreated': {
+			const {channel, state} = kind.value;
+			if (channel === undefined) return [];
+			return [dispatch('CHANNEL_CREATE', guildChannel(channel, context.channel(channel.parentId), state))];
+		}
+		case 'channelUpdated': {
+			const channel = kind.value.channel;
+			return channel !== undefined ? channelUpdates(channel, context) : [];
+		}
+		case 'channelDeleted': {
+			const {guildId, channelId} = kind.value;
+			const known = context.channel(channelId);
+			return [
+				dispatch('CHANNEL_DELETE', {
+					id: id(channelId),
+					type: known !== undefined ? channelType(known.kind) : ChannelTypes.GUILD_TEXT,
+					guild_id: id(guildId),
+				}),
+			];
+		}
+
+		case 'roleCreated':
+		case 'roleUpdated': {
+			const source = kind.value.role;
+			if (source === undefined) return [];
+			const data = {guild_id: id(source.guildId), role: role(source)};
+			return [kind.case === 'roleCreated' ? dispatch('GUILD_ROLE_CREATE', data) : dispatch('GUILD_ROLE_UPDATE', data)];
+		}
+		case 'roleDeleted':
+			return [dispatch('GUILD_ROLE_DELETE', {guild_id: id(kind.value.guildId), role_id: id(kind.value.roleId)})];
+
+		case 'memberAdded': {
+			const {member, user} = kind.value;
+			if (member === undefined || user === undefined) return [];
+			return [dispatch('GUILD_MEMBER_ADD', {...guildMember(member, userCard(user)), guild_id: id(member.guildId)})];
+		}
+		case 'memberUpdated': {
+			// Участника, чьей карточки сессия не видела, нет и у Fluxer: обновлять нечего.
+			const member = kind.value.member;
+			const user = member !== undefined ? context.user(member.userId) : undefined;
+			if (member === undefined || user === undefined) return [];
+			return [dispatch('GUILD_MEMBER_UPDATE', {...guildMember(member, userCard(user)), guild_id: id(member.guildId)})];
+		}
+		case 'memberRemoved': {
+			// Карточку ядро не шлёт; без неё Fluxer завёл бы пустого пользователя.
+			const user = context.user(kind.value.userId);
+			if (user === undefined) return [];
+			return [dispatch('GUILD_MEMBER_REMOVE', {guild_id: id(kind.value.guildId), user: userCard(user)})];
+		}
+		case 'membersChunk': {
+			const chunk = kind.value;
+			const request = context.memberRequest(chunk.nonce);
+			const users = new Map(chunk.users.map((user) => [user.userId, user]));
+			const members = [];
+			for (const member of chunk.members) {
+				const user = users.get(member.userId) ?? context.user(member.userId);
+				if (user !== undefined) members.push(guildMember(member, userCard(user)));
+			}
+			// У ядра — признак последнего куска, у Fluxer — номер и число кусков.
+			const index = request?.chunkIndex ?? 0;
+			return [
+				dispatch('GUILD_MEMBERS_CHUNK', {
+					guild_id: id(chunk.guildId),
+					members,
+					chunk_index: index,
+					chunk_count: chunk.done ? index + 1 : index + 2,
+					presences: chunk.presences.map((presence) => ({
+						user: userRef(presence.userId),
+						status: fluxerStatus(presence.status),
+					})),
+					...(request?.nonce !== undefined && {nonce: request.nonce}),
+				}),
+			];
+		}
+
+		case 'messageCreated':
+		case 'messageUpdated': {
+			const {message, users, members} = kind.value;
+			if (message === undefined) return [];
+			const data = wireMessage(message, {users, members}, context);
+			return [kind.case === 'messageCreated' ? dispatch('MESSAGE_CREATE', data) : dispatch('MESSAGE_UPDATE', data)];
+		}
+		case 'messagesDeleted': {
+			const {guildId, channelId, messageIds} = kind.value;
+			const where = {channel_id: id(channelId), ...guildIdOrNothing(guildId)};
+			if (messageIds.length === 1) return [dispatch('MESSAGE_DELETE', {id: id(messageIds[0]), ...where})];
+			return [dispatch('MESSAGE_DELETE_BULK', {ids: messageIds.map(id), ...where})];
+		}
+		case 'readStateUpdated': {
+			const state = kind.value.readState;
+			if (state === undefined) return [];
+			return [
+				dispatch('MESSAGE_ACK', {
+					channel_id: id(state.channelId),
+					message_id: id(state.lastReadMessageId),
+					mention_count: state.mentionCount,
+				}),
+			];
+		}
+
+		case 'userUpdated': {
+			const user = kind.value.user;
+			if (user === undefined) return [];
+			// Свою запись Fluxer обновляет, только если в событии есть поля учётной записи.
+			return [dispatch('USER_UPDATE', user.userId === context.selfId ? selfUser(user) : userCard(user))];
+		}
+		case 'notificationSettingsUpdated': {
+			const row = kind.value.settings;
+			if (row === undefined) return [];
+			const rows = withRow(context.notifications(row.guildId), row);
+			return [dispatch('USER_GUILD_SETTINGS_UPDATE', guildSettings(row.guildId, rows))];
+		}
+		case 'userSettingsUpdated':
+			// Показ NSFW (`UserSettings` ядра) Fluxer положить некуда.
+			return [];
+
+		case 'directChannelCreated': {
+			const {channel, state, peer} = kind.value;
+			if (channel === undefined) return [];
+			const card = peer !== undefined ? userCard(peer) : userRef(channel.peerId);
+			return [dispatch('CHANNEL_CREATE', directChannel(channel, card, state))];
+		}
+		case 'directChannelUpdated':
+			// Меняется только `can_send`, а его Fluxer положить некуда: отказ придёт при отправке.
+			return [];
+		case 'blockUpdated': {
+			const {userId, blocked} = kind.value;
+			if (!blocked) return [dispatch('RELATIONSHIP_REMOVE', {id: id(userId)})];
+			const user = context.user(userId);
+			return [dispatch('RELATIONSHIP_ADD', blockRelationship(userId, user && userCard(user), context.nowMs))];
+		}
+
+		case 'presenceUpdated': {
+			const presence = kind.value.presence;
+			if (presence === undefined) return [];
+			// Присутствие одно на пользователя (Р21), без гильдии.
+			return [dispatch('PRESENCE_UPDATE', {user: userRef(presence.userId), status: fluxerStatus(presence.status)})];
+		}
+		case 'typingStarted': {
+			const {guildId, channelId, userId} = kind.value;
+			return [
+				dispatch('TYPING_START', {
+					channel_id: id(channelId),
+					user_id: id(userId),
+					timestamp: Math.floor(context.nowMs / 1000),
+					...guildIdOrNothing(guildId),
+				}),
+			];
+		}
+		case 'guildCountsUpdated': {
+			const {guildId, memberCount, onlineCount} = kind.value;
+			return [
+				dispatch('GUILD_COUNTS_UPDATE', {
+					counts: [{guild_id: id(guildId), member_count: memberCount, online_count: onlineCount}],
+				}),
+			];
+		}
+		default:
+			// Событие новой схемы, которого клиент не знает (§ 3): пропустить.
+			return [];
+	}
+}
