@@ -9,11 +9,7 @@
         "path": "services/core"
       },
       {
-        "name": "core_go (прототип, до Ш4)",
-        "path": "services/core_go"
-      },
-      {
-        "name": "client (wails)",
+        "name": "client (wails, прототип, до Ш5)",
         "path": "client"
       },
       {

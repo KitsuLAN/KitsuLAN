@@ -1,16 +1,22 @@
-# 🧠 KitsuLAN Backend Services
+# Сервисы KitsuLAN
 
-Здесь располагаются микросервисы серверной части.
+* **core/** (Elixir, Phoenix) — ядро инстанса: личность и вход, гильдии, сообщения, шлюз
+  WebSocket, присутствие, личные каналы. Контракт — `proto/kitsulan/*/v1`, план —
+  `docs/REWORK_PLAN.md`.
 
-## Структура
-*   **core/** (Go) — Основной API, работа с WebSocket, базой данных и авторизацией. Главная точка входа.
-*   **media-worker/** (Rust) — [Планируется] Обработка изображений, видео и тяжелые задачи.
-*   **integration/** (Python) — [Планируется] Боты, парсинг ссылок и ML-модерация.
+Прототип на Go — в теге `prototype-go`.
 
 ## Запуск
-Смотри корневой `README.md` для запуска через Docker Compose.
-Для локальной разработки сервиса `core`:
+
+```bash
+deploy/build.sh
+docker compose -f deploy/compose.yaml up -d
+```
+
+Локально, с Postgres из `deploy/compose.dev.yaml`:
+
 ```bash
 cd core
-go run main.go
+mix setup
+mix phx.server
 ```
