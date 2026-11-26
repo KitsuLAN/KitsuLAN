@@ -107,7 +107,8 @@ export function authResponseUserToUserData(user?: AuthResponseUserIdentity | nul
 export type TokenResponse = AuthTokenResponse;
 export type RegistrationPendingApprovalResponse = AuthRegistrationPendingApprovalResponse;
 export type RegisterResponse =
-	| (TokenResponse & {entry?: GuildEntryResult | null})
+	// KitsuLAN: ответ регистрации несёт одноразовые коды восстановления (Р12).
+	| (TokenResponse & {entry?: GuildEntryResult | null; recovery_codes?: ReadonlyArray<string>})
 	| RegistrationPendingApprovalResponse;
 
 export function isIpAuthorizationRequiredResponse(

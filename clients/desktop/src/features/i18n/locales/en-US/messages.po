@@ -1977,7 +1977,7 @@ msgstr "{productName} {version} is available. Update it from your software cente
 msgid "{productName} {version} is available. Update it with your package manager, or download the new version."
 msgstr "{productName} {version} is available. Update it with your package manager, or download the new version."
 
-#. Accessible label for the Fluxer application icon.
+#. Accessible label for the application icon.
 #: src/features/ui/components/icons/AppIconMark.tsx
 msgid "{productName} application icon"
 msgstr "{productName} application icon"
@@ -4771,6 +4771,10 @@ msgstr "An error occurred while searching."
 msgid "An invalid status was provided. You can now close this tab and return to the app."
 msgstr "An invalid status was provided. You can now close this tab and return to the app."
 
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "An invite to the instance or to any of its communities is needed"
+msgstr "An invite to the instance or to any of its communities is needed"
+
 #. Short label in the authentication auth form. Keep the tone plain and specific.
 #: src/features/auth/hooks/useAuthForm.ts
 msgid "An unexpected error occurred"
@@ -5095,6 +5099,18 @@ msgstr "Anyone who cannot connect directly cannot take part until someone switch
 #: src/features/user/components/modals/tabs/privacy_safety_tab/ConnectionsTab.tsx
 msgid "Anyone who finds you can send a request. Turn this off to pick groups below."
 msgstr "Anyone who finds you can send a request. Turn this off to pick groups below."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Anyone who knows the address can sign up"
+msgstr "Anyone who knows the address can sign up"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Anyone with the address"
+msgstr "Anyone with the address"
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "Anyone with these codes can take over your account. Keep them where only you can reach them."
+msgstr "Anyone with these codes can take over your account. Keep them where only you can reach them."
 
 #. Warning under the recovery key in the recovery kit modal.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
@@ -6060,6 +6076,7 @@ msgstr "Away"
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/moderation/components/report/ReportStepDetails.tsx
 #: src/features/premium/components/modals/OperatorPassCheckoutModal.tsx
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Back"
 msgstr "Back"
 
@@ -6988,6 +7005,10 @@ msgstr "By creating an account, you agree to the <0>terms of service</0>."
 #: src/features/auth/flow/RegistrationLegalNotice.tsx
 msgid "By creating an account, you agree to the <0>terms of service</0>. The <1>privacy policy</1> explains how we handle your data."
 msgstr "By creating an account, you agree to the <0>terms of service</0>. The <1>privacy policy</1> explains how we handle your data."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "By invite"
+msgstr "By invite"
 
 #. Line directly above the payment button in the Operator Pass checkout dialog on an instance that links no terms of service. The linked text names the Operator Pass terms document. {OPERATOR_PASS_NAME} is a product name and stays untranslated.
 #: src/features/app/components/dialogs/components/PurchaseDisclaimer.tsx
@@ -10506,6 +10527,8 @@ msgstr "Copied URL to clipboard"
 #: src/features/ui/action_menu/MessageContextMenu.tsx
 #: src/features/user/components/modals/tabs/applications_tab/application_detail/OAuthBuilderSection.tsx
 #: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Copy"
 msgstr "Copy"
 
@@ -11836,6 +11859,10 @@ msgstr "Create role"
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Create tag"
 msgstr "Create tag"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Create the administrator account"
+msgstr "Create the administrator account"
 
 #: src/features/channel/components/modals/UnaddableRecipientsConfirmModal.tsx
 msgid "Create the group DM with the remaining {addableCount, plural, one {# recipient} other {# recipients}} and skip the others?"
@@ -13947,6 +13974,7 @@ msgstr "Display mode"
 #. Settings search entry label. Also used as a search synonym in the settings search bar.
 #: src/features/auth/flow/InstantAccountForm.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Display name"
 msgstr "Display name"
 
@@ -14201,6 +14229,7 @@ msgstr "Donate instead"
 #: src/features/search/components/search/HasFilterSheet.tsx
 #: src/features/search/components/search/UserFilterSheet.tsx
 #: src/features/theme/components/modals/ThemeAcceptModal.tsx
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
 msgid "Done"
 msgstr "Done"
 
@@ -14251,6 +14280,10 @@ msgstr "Download app"
 #: src/features/user/components/settings_utils/search_index/AppearanceIndex.ts
 msgid "Download app button in the sidebar"
 msgstr "Download app button in the sidebar"
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "Download as text"
+msgstr "Download as text"
 
 #. Media context menu action that downloads an audio attachment.
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
@@ -14499,6 +14532,14 @@ msgstr "Dutch"
 #: src/features/auth/components/modals/PasskeyNameModal.tsx
 msgid "e.g., YubiKey, iPhone, work computer"
 msgstr "e.g., YubiKey, iPhone, work computer"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Each code lets you back in once if you forget the password. Keep them somewhere safe: they are shown only now. You can make new ones later in settings."
+msgstr "Each code lets you back in once if you forget the password. Keep them somewhere safe: they are shown only now. You can make new ones later in settings."
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "Each code lets you back in once if you forget the password. They are shown only now. You can make new ones later in settings."
+msgstr "Each code lets you back in once if you forget the password. They are shown only now. You can make new ones later in settings."
 
 #. Note under the two-factor backup codes heading in the printed or downloaded recovery kit.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
@@ -15694,6 +15735,10 @@ msgstr "Enter the new email you want to use. We'll send a code there next."
 msgid "Enter the PIN for your security key to continue."
 msgstr "Enter the PIN for your security key to continue."
 
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Enter the setup code"
+msgstr "Enter the setup code"
+
 #. Setup wizard body for entering SMTP details. SMTP must not be translated.
 #: src/features/app/components/setup/SetupEmailSteps.tsx
 msgid "Enter the SMTP details from your email provider."
@@ -16783,6 +16828,11 @@ msgstr "Filipino"
 #: src/features/auth/flow/SubmitTooltip.tsx
 msgid "Fill out the following fields: {fieldList}"
 msgstr "Fill out the following fields: {fieldList}"
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Fill this in"
+msgstr "Fill this in"
 
 #. Where the sign-in background image appears and the recommended format, in the setup wizard. size is a file size such as 4 MB.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -18245,6 +18295,10 @@ msgstr "Give the role a name before saving."
 msgid "Give the thread a name before you send."
 msgstr "Give the thread a name before you send."
 
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Give this instance a name"
+msgstr "Give this instance a name"
+
 #. Placeholder of the title field in the new post composer.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Give your post a title"
@@ -19274,6 +19328,10 @@ msgstr "I changed my mind"
 msgid "I confirm in good faith that the information and allegations in this notice are accurate and complete."
 msgstr "I confirm in good faith that the information and allegations in this notice are accurate and complete."
 
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "I saved them, continue"
+msgstr "I saved them, continue"
+
 #. Checkbox label in the modal that applies a shared theme. {site} is a web address like https://example.com. When checked, the site is trusted when the theme is applied.
 #: src/features/theme/components/modals/ThemeAcceptModal.tsx
 msgid "I trust {site}"
@@ -19294,6 +19352,10 @@ msgstr "I'm 18 or older, or have a parent's or guardian's permission."
 #: src/features/premium/components/BusinessPurchaseField.tsx
 msgid "I'm buying for a business"
 msgstr "I'm buying for a business"
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "I've stored my recovery codes somewhere safe"
+msgstr "I've stored my recovery codes somewhere safe"
 
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
 msgid "I've stored my recovery kit somewhere safe"
@@ -20118,6 +20180,10 @@ msgstr "Instance"
 #: src/features/app/components/setup/SetupBrandingPreview.tsx
 msgid "Instance list"
 msgstr "Instance list"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Instance name"
+msgstr "Instance name"
 
 #. Accessible label for the authentication instance selector carousel.
 #: src/features/auth/flow/InstanceSelector.tsx
@@ -24415,6 +24481,7 @@ msgstr "New microphone"
 #. Label for the new password field on the account recovery page.
 #: src/features/auth/components/pages/RecoverAccountPage.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
 msgid "New password"
 msgstr "New password"
 
@@ -24487,6 +24554,7 @@ msgstr "Newest first"
 
 #. Generic primary or pagination action label that advances to the next step, page, or item.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Next"
 msgstr "Next"
 
@@ -25195,6 +25263,10 @@ msgstr "No, every username is unique"
 #: src/features/app/components/setup/SetupAttachmentsStep.tsx
 msgid "No, keep everything"
 msgstr "No, keep everything"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Nobody"
+msgstr "Nobody"
 
 #. Description of leaving personal notes off in the setup wizard.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
@@ -25922,6 +25994,10 @@ msgstr "Only show message previews for DMs with unread messages"
 #: src/features/voice/components/StreamSettingsMenuContent.tsx
 msgid "Only speakers"
 msgstr "Only speakers"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Only the administrator adds new people"
+msgstr "Only the administrator adds new people"
 
 #. Tooltip on the 2FA-for-moderation switch in the community moderation settings tab when the viewer is not the owner. Plain explanatory tone.
 #: src/features/guild/components/modals/guild_tabs/GuildModerationTab.tsx
@@ -27097,6 +27173,7 @@ msgstr "Passkeys require a signed macOS bundle with a valid application identifi
 #: src/features/app/components/setup/SetupEmailSteps.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/user/components/modals/tabs/account_security_tab/AccountTab.tsx
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Password"
 msgstr "Password"
 
@@ -27419,6 +27496,10 @@ msgstr "People need to be your friend before they can message you. They can stil
 #: src/features/app/components/setup/SetupNameStep.tsx
 msgid "People see this name on the sign-in page and in the app."
 msgstr "People see this name on the sign-in page and in the app."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "People see this name when they add your instance and in invites."
+msgstr "People see this name when they add your instance and in invites."
 
 #. Setup wizard title when the instance is fixed to username sign-in.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
@@ -29277,6 +29358,10 @@ msgstr "Recover your account"
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
 msgid "Recovery"
 msgstr "Recovery"
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+msgid "Recovery code"
+msgstr "Recovery code"
 
 #. Label for the account recovery key in the recovery kit modal and the printed kit.
 #. Label for the recovery key field on the account recovery page.
@@ -31433,6 +31518,10 @@ msgstr "Save the theme or apply changes"
 msgid "Save theme"
 msgstr "Save theme"
 
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Save your recovery codes"
+msgstr "Save your recovery codes"
+
 #. Setup wizard title asking the administrator to save a recovery kit.
 #: src/features/app/components/setup/SetupRecoveryKitStep.tsx
 msgid "Save your recovery kit"
@@ -33201,6 +33290,10 @@ msgstr "Set up email later"
 msgid "Set up later"
 msgstr "Set up later"
 
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Set up the instance"
+msgstr "Set up the instance"
+
 #. Permission name: allows changing the voice service region.
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
 msgid "Set voice region"
@@ -33261,6 +33354,10 @@ msgstr "Settings sections"
 #: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
 msgid "Settings."
 msgstr "Settings."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Setup code"
+msgstr "Setup code"
 
 #. Alert when saving the setup fails. error is the reason from the server.
 #: src/features/app/components/setup/SetupReviewStep.tsx
@@ -34099,6 +34196,7 @@ msgstr "Sidebar"
 #. Generic authentication action label. Use for buttons, links, page titles, and accessible labels.
 #: src/features/auth/flow/HandoffApprovalFlow.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -34175,6 +34273,10 @@ msgstr "Sign in to the {PRODUCT_NAME} mobile app"
 #: src/features/auth/AuthMessageDescriptors.ts
 msgid "Sign in with a passkey"
 msgstr "Sign in with a passkey"
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+msgid "Sign in with a recovery code"
+msgstr "Sign in with a recovery code"
 
 #. Button label on the authentication method picker.
 #: src/features/auth/flow/auth_login_core/AuthLoginMethodStep.tsx
@@ -37189,6 +37291,10 @@ msgctxt "screen-share"
 msgid "The screen share source stopped sending video, so your screen share was stopped."
 msgstr "The screen share source stopped sending video, so your screen share was stopped."
 
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it."
+msgstr "The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it."
+
 #. Setup wizard body explaining what the setup token is for.
 #: src/features/app/components/setup/SetupTokenStep.tsx
 msgid "The setup token shows that you're the person who installed this instance."
@@ -37557,6 +37663,10 @@ msgstr "This account is unclaimed. Add an email to sign in on other devices."
 #: src/features/user/utils/AccountGatePresentation.tsx
 msgid "This account is unclaimed. Set a password to sign in on other devices."
 msgstr "This account is unclaimed. Set a password to sign in on other devices."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "This account manages the instance. You sign in with a username and password, no email needed."
+msgstr "This account manages the instance. You sign in with a username and password, no email needed."
 
 #. Toast after the button "Open #operators" when the account, or the IP address it connects from, is banned from {labsName}, the community that has the #operators channel. Plain and neutral.
 #: src/features/premium/components/operator_pass/OpenOperatorsButton.tsx
@@ -41224,6 +41334,10 @@ msgstr "Use light theme"
 msgid "Use native title bar"
 msgstr "Use native title bar"
 
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+msgid "Use one of the recovery codes you saved when you signed up, and choose a new password. Each code works once. Lost all of them? Ask your instance administrator."
+msgstr "Use one of the recovery codes you saved when you signed up, and choose a new password. Each code works once. Lost all of them? Ask your instance administrator."
+
 #. Security settings: confirmation modal title for turning on passkey-based two-factor authentication.
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
 msgid "Use passkeys for two-factor authentication?"
@@ -41479,6 +41593,8 @@ msgstr "User volume"
 #: src/features/user/components/modals/FluxerTagChangeModal.tsx
 #: src/features/user/components/modals/tabs/my_profile_tab/MyProfileTabUsernameSection.tsx
 #: src/features/user/components/settings_utils/search_index/MyProfileIndex.ts
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Username"
 msgstr "Username"
 
@@ -43299,6 +43415,10 @@ msgstr "Who can message you?"
 msgid "Who can see your full profile"
 msgstr "Who can see your full profile"
 
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Who can sign up"
+msgstr "Who can sign up"
+
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Who is typing"
@@ -43558,6 +43678,10 @@ msgstr "Write your content here. This text area expands as you type."
 #: src/features/theme_settings/components/QuickCssSection.tsx
 msgid "Write your own CSS to change anything in the app. The editor stays open while you use the app, and your CSS never applies to the editor itself, so you can always fix CSS that breaks the app."
 msgstr "Write your own CSS to change anything in the app. The editor stays open while you use the app, and your CSS never applies to the editor itself, so you can always fix CSS that breaks the app."
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+msgid "Wrong username or recovery code"
+msgstr "Wrong username or recovery code"
 
 #. US state name, shown next to the country name in the mature content gate.
 #: src/features/user/utils/UserGeo.ts
@@ -45251,6 +45375,10 @@ msgstr "Your purchased gifts"
 #: src/features/theme_settings/components/TrustedSitesSettings.tsx
 msgid "Your quick CSS and themes can load images from these sites."
 msgstr "Your quick CSS and themes can load images from these sites."
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "Your recovery codes"
+msgstr "Your recovery codes"
 
 #. Title of the modal that shows a newly created account recovery kit.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx

@@ -68,7 +68,11 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 		},
 		gif: {provider: 'klipy', display_name: 'Klipy', attribution_required: false},
 		sso: {enabled: false, enforced: false, display_name: null, button_label: null, redirect_uri: `${base}/sso`},
-		registration: {mode: registrationMode(info.registration), admin_registration_urls_enabled: false},
+		// Приглашение на инстанс — «регистрационная ссылка» Fluxer: /register?registration_url=КОД.
+		registration: {
+			mode: registrationMode(info.registration),
+			admin_registration_urls_enabled: info.registration === RegistrationMode.INVITE_ONLY,
+		},
 		community: {single_community: false, single_community_guild_id: null, direct_messages_disabled: false},
 		services: {gif_enabled: false, youtube_enabled: false, bluesky_enabled: false, connection_providers: []},
 		limits: {version: 1, traitDefinitions: [], rules: []},
