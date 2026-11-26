@@ -10,6 +10,7 @@ import type {HttpError} from '@app/features/platform/types/EndpointError';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
+import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import type {Message} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 
@@ -138,6 +139,8 @@ const getFailureReason = (error: HttpError): PinFailureReason => {
 	) {
 		return 'dm_restricted';
 	}
+	// KitsuLAN: у ядра закрепов в канале не больше 50 — своя причина отказа.
+	if (errorCode === KitsulanErrorCodes.MAX_PINS) return 'limit';
 	return 'generic';
 };
 

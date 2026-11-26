@@ -177,6 +177,29 @@ defmodule KitsulanWeb.GatewayMemberListTest do
     assert statuses(update)["ann"] == :PRESENCE_STATUS_OFFLINE
   end
 
+  @tag env: [gateway: [member_list_offline_limit: 5]]
+  test "в гильдии больше предела группы «не в сети» нет, счётчики — все",
+       %{conn: conn, port: port} = ctx do
+    people = crowd(conn, ctx)
+    {owner, _, _} = identify(port, ctx.owner)
+    owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
+    {_owner, update} = update(owner)
+
+    assert {update.member_count, update.online_count} == {6, 1}
+    assert update.groups == [%{group({:role, people.council}) | count: 1}]
+    assert [sync] = update.syncs
+    assert rows(sync) == [{:group, {:role, people.council}, 1}, "owner"]
+  end
+
+  @tag env: [gateway: [member_list_offline_limit: 6]]
+  test "на пределе группа «не в сети» остаётся", %{conn: conn, port: port} = ctx do
+    crowd(conn, ctx)
+    {owner, _, _} = identify(port, ctx.owner)
+    owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
+    {_owner, update} = update(owner)
+    assert %{group(:offline) | count: 5} in update.groups
+  end
+
   test "видимость по каналу; каналы с равными правилами делят список; смена прав переносит подписку",
        %{conn: conn, port: port} = ctx do
     people = crowd(conn, ctx)

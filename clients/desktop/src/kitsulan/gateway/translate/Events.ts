@@ -3,6 +3,7 @@
 // (категория и наследующие её каналы) или ни одного (Fluxer такого не знает).
 
 import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
+import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {
 	channelType,
@@ -13,7 +14,7 @@ import {
 	guildReadyData,
 	role,
 } from '@app/kitsulan/gateway/translate/Guild';
-import {wireMessage} from '@app/kitsulan/gateway/translate/Message';
+import {reactionEmoji, wireMessage} from '@app/kitsulan/gateway/translate/Message';
 import {blockRelationship} from '@app/kitsulan/gateway/translate/Ready';
 import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
 import {fluxerStatus, selfUpdate, userCard, userRef} from '@app/kitsulan/gateway/translate/User';
@@ -203,6 +204,27 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			const where = {channel_id: id(channelId), ...guildIdOrNothing(guildId)};
 			if (messageIds.length === 1) return [dispatch('MESSAGE_DELETE', {id: id(messageIds[0]), ...where})];
 			return [dispatch('MESSAGE_DELETE_BULK', {ids: messageIds.map(id), ...where})];
+		}
+		case 'reactionUpdated': {
+			const {guildId, channelId, messageId, userId, emoji, added, count} = kind.value;
+			const where = {channel_id: id(channelId), message_id: id(messageId), emoji: reactionEmoji(emoji)};
+			const data = {...where, user_id: id(userId), ...guildIdOrNothing(guildId)};
+			if (added) return [dispatch('MESSAGE_REACTION_ADD', data)];
+			// Fluxer считает число сам, по одному; ноль у ядра убирает эмодзи, даже если счёт клиента разошёлся.
+			const removed = dispatch('MESSAGE_REACTION_REMOVE', data);
+			return count === 0 ? [removed, dispatch('MESSAGE_REACTION_REMOVE_EMOJI', where)] : [removed];
+		}
+		case 'pinUpdated': {
+			// Сообщения в событии нет — только признак; список закреплённых Fluxer перечитает сам.
+			const {guildId, channelId, messageId, pinnedAtMs} = kind.value;
+			const pinned = pinnedAtMs !== 0n;
+			return [
+				dispatch('MESSAGE_UPDATE', {id: id(messageId), channel_id: id(channelId), ...guildIdOrNothing(guildId), pinned}),
+				dispatch('CHANNEL_PINS_UPDATE', {
+					channel_id: id(channelId),
+					last_pin_timestamp: pinned ? isoFromMs(pinnedAtMs) : null,
+				}),
+			];
 		}
 		case 'readStateUpdated': {
 			const state = kind.value.readState;

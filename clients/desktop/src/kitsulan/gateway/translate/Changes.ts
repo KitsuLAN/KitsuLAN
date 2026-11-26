@@ -37,6 +37,7 @@ export function channelChanges(
 	const place = {channel_id: id(where.channelId), ...(where.guildId !== 0n && {guild_id: id(where.guildId)})};
 	const createdHere = new Set<string>();
 	const result: Array<Dispatch> = [];
+	let pinsUnknown = false;
 	for (const change of changes.changes) {
 		const kind = change.kind;
 		if (kind.case === 'upserted') {
@@ -46,6 +47,9 @@ export function channelChanges(
 			} else if (known.lastMessageId === null || kind.value.messageId > known.lastMessageId) {
 				createdHere.add(message.id);
 				result.push(dispatch('MESSAGE_CREATE', message));
+				pinsUnknown ||= message.pinned;
+			} else {
+				pinsUnknown = true;
 			}
 		} else if (kind.case === 'deleted') {
 			const ids = kind.value.messageIds;
@@ -53,6 +57,9 @@ export function channelChanges(
 			else if (ids.length > 1) result.push(dispatch('MESSAGE_DELETE_BULK', {ids: ids.map(id), ...place}));
 		}
 	}
+	// Закреп знакомого сообщения Fluxer правит по MESSAGE_UPDATE. Сообщение вне окна или новое
+	// закреплённое список закреплённых не догонит — пусть перечитает его, когда откроют.
+	if (pinsUnknown) result.push(dispatch('CHANNEL_PINS_UPDATE', {channel_id: place.channel_id}));
 	return result;
 }
 

@@ -114,6 +114,12 @@
 	overflow-y: hidden;
 }
 
+/* KitsuLAN: колонки без «Способа входа» (Capabilities.memberJoinSource) — как в globals.css без неё. */
+.tableSurfaceWithoutJoinMethod {
+	--guild-members-columns: minmax(15rem, 2.2fr) minmax(7.5rem, 1fr) minmax(7.5rem, 1fr) minmax(10rem, 1.35fr) 4.5rem;
+	--guild-members-min-width: calc(15rem + 7.5rem + 7.5rem + 10rem + 4.5rem);
+}
+
 .tableSurface {
 	display: grid;
 	grid-template-rows: auto auto minmax(0, 1fr);
