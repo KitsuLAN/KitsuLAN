@@ -54,15 +54,19 @@ defmodule KitsulanWeb.RpcHelpers do
   defp decode(conn, _response_module) do
     body = JSON.decode!(conn.resp_body)
 
-    detail =
-      case body["details"] do
-        [%{"type" => "kitsulan.common.v1.Error", "value" => value}] ->
-          Kitsulan.Common.V1.Error.decode(Base.decode64!(value, padding: false))
-
-        _ ->
-          nil
-      end
-
+    detail = detail(body, Kitsulan.Common.V1.Error)
     {:error, body["code"], detail, conn}
+  end
+
+  @doc "Сообщение `module` из `details` ошибки Connect (ответ — `conn` из `call/5`)."
+  def error_detail(%Plug.Conn{} = conn, module), do: detail(JSON.decode!(conn.resp_body), module)
+
+  defp detail(body, module) do
+    type = module.full_name()
+
+    Enum.find_value(body["details"] || [], fn
+      %{"type" => ^type, "value" => value} -> module.decode(Base.decode64!(value, padding: false))
+      _ -> nil
+    end)
   end
 end

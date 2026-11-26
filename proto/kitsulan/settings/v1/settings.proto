@@ -1,8 +1,9 @@
 syntax = "proto3";
 
-// Личные настройки, общие для всех устройств пользователя (Ш4.4). Пока —
-// только уведомления. Изменение приходит всем устройствам событием
-// `NotificationSettingsUpdated`.
+// Личные настройки, общие для всех устройств пользователя (Ш4.4, Р46):
+// уведомления гильдий и каналов и настройки аккаунта. Изменение приходит
+// всем устройствам событиями `NotificationSettingsUpdated` и
+// `UserSettingsUpdated`.
 //
 // Каждая команда здесь — офлайн-действие (Р23): клиент может выполнить её
 // без сети и отправить позже. Она несёт `issued_at_ms`, и сервер применяет
@@ -54,12 +55,140 @@ enum NsfwDisplay {
   NSFW_DISPLAY_HIDE = 3;
 }
 
-// Настройки аккаунта — у аккаунта, а не у устройства (Р46). Изменение
-// приходит всем устройствам событием `UserSettingsUpdated`.
+// Статус, который человек выбрал сам. Это выбор, а не присутствие: в сети
+// ли он, решают его подключённые устройства (`gateway.v1.Presence`).
+// `Identify` без статуса появляется с выбранным здесь.
+enum StatusChoice {
+  // Как ONLINE.
+  STATUS_CHOICE_UNSPECIFIED = 0;
+  STATUS_CHOICE_ONLINE = 1;
+  STATUS_CHOICE_IDLE = 2;
+  STATUS_CHOICE_DO_NOT_DISTURB = 3;
+  // Для других — «не в сети».
+  STATUS_CHOICE_INVISIBLE = 4;
+}
+
+// Часы: 12 или 24.
+enum TimeFormat {
+  // Как принято в региональном формате.
+  TIME_FORMAT_UNSPECIFIED = 0;
+  TIME_FORMAT_TWELVE_HOUR = 1;
+  TIME_FORMAT_TWENTY_FOUR_HOUR = 2;
+}
+
+// Как писать даты.
+enum TimestampFormat {
+  // Как принято в региональном формате.
+  TIMESTAMP_FORMAT_UNSPECIFIED = 0;
+  // 2026-11-06.
+  TIMESTAMP_FORMAT_ISO_8601 = 1;
+  // 06/11/2026.
+  TIMESTAMP_FORMAT_DAY_MONTH_YEAR = 2;
+  // 11/06/2026.
+  TIMESTAMP_FORMAT_MONTH_DAY_YEAR = 3;
+}
+
+// Когда двигать стикеры.
+enum StickerAnimation {
+  // Как ALWAYS.
+  STICKER_ANIMATION_UNSPECIFIED = 0;
+  STICKER_ANIMATION_ALWAYS = 1;
+  // При наведении и нажатии.
+  STICKER_ANIMATION_ON_INTERACTION = 2;
+  STICKER_ANIMATION_NEVER = 3;
+}
+
+// Когда открывать спойлеры.
+enum SpoilerReveal {
+  // Как ON_CLICK.
+  SPOILER_REVEAL_UNSPECIFIED = 0;
+  SPOILER_REVEAL_ALWAYS = 1;
+  SPOILER_REVEAL_ON_CLICK = 2;
+  // Сразу — там, где пользователь модерирует сообщения.
+  SPOILER_REVEAL_IF_MODERATOR = 3;
+}
+
+// Папка гильдий в боковой панели.
+message GuildFolder {
+  // Номер папки у клиента, не Snowflake; -1 — гильдии вне папок.
+  sint32 folder_id = 1;
+  // До 100 символов; пусто — без имени.
+  string name = 2;
+  // RGB; не задан — цвет по умолчанию.
+  optional fixed32 color = 3;
+  // Значок клиента, до 32 байт; пусто — по умолчанию.
+  string icon = 4;
+  // Свёрнутая папка показывает значок, а не гильдии.
+  bool icon_when_collapsed = 5;
+  repeated fixed64 guild_ids = 6;
+}
+
+// Список — сообщением: у сообщения есть «не задано», у repeated — нет.
+message GuildFolderList {
+  // До 100 папок; гильдий во всех папках — до 200.
+  repeated GuildFolder folders = 1;
+}
+
+message DomainList {
+  // До 1000 доменов, каждый до 253 байт.
+  repeated string domains = 1;
+}
+
+// Настройки аккаунта — у аккаунта, а не у устройства (Р46). Приходят в
+// `Ready`, изменение — всем устройствам событием `UserSettingsUpdated`.
+//
+// Незаданное поле — умолчание клиента: ядро умолчаний не знает. Из этих
+// настроек ядро само читает только `status`. Строки — до 64 байт.
 message UserSettings {
-  NsfwDisplay nsfw_display = 1;
+  optional NsfwDisplay nsfw_display = 1;
   // Время действия последнего изменения; 0 — не менялись.
   int64 updated_at_ms = 2;
+
+  optional StatusChoice status = 3;
+  // Когда статус вернётся к `status_resets_to`; 0 — не вернётся. Возвращает
+  // клиент, ядро только хранит.
+  optional int64 status_resets_at_ms = 4;
+  optional StatusChoice status_resets_to = 5;
+
+  // Язык интерфейса, тег BCP 47: "ru", "en-US".
+  optional string locale = 6;
+  // Как писать даты, время и числа: тег BCP 47 или "system" (как на
+  // устройстве); пусто — как язык интерфейса.
+  optional string regional_format = 7;
+  optional TimeFormat time_format = 8;
+  optional TimestampFormat timestamp_format = 9;
+  // Имя темы клиента.
+  optional string theme = 10;
+
+  optional bool developer_mode = 11;
+  optional bool message_display_compact = 12;
+  // Картинки и видео вложений — прямо в ленте.
+  optional bool inline_attachment_media = 13;
+  // Картинки и видео превью ссылок — прямо в ленте.
+  optional bool inline_embed_media = 14;
+  // Показывать превью ссылок.
+  optional bool render_embeds = 15;
+  optional bool render_reactions = 16;
+  optional SpoilerReveal render_spoilers = 17;
+  optional bool gif_auto_play = 18;
+  optional bool animate_emoji = 19;
+  optional StickerAnimation animate_stickers = 20;
+  // Новые гильдии — со скрытыми заглушёнными каналами.
+  optional bool default_hide_muted_channels = 21;
+  // Через сколько без действий статус — «отошёл».
+  optional uint32 afk_timeout_ms = 22;
+
+  // По порядку боковой панели.
+  GuildFolderList guild_folders = 23;
+  // Ссылки на эти домены открываются без предупреждения; "*" — на все.
+  DomainList trusted_domains = 24;
+
+  // Остальные настройки клиента одним блоком, до 512 КиБ; ядро их не
+  // разбирает. Пишутся не по времени, а сравнением версии
+  // (`SetUserSettingsRequest.client_preferences_version`).
+  optional bytes client_preferences = 25;
+  // Растёт с каждой записью `client_preferences`; 0 — их ещё не писали.
+  uint64 client_preferences_version = 26;
 }
 
 service SettingsService {
@@ -67,21 +196,63 @@ service SettingsService {
   rpc SetNotificationSettings(SetNotificationSettingsRequest) returns (SetNotificationSettingsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
-  // Заменить настройки аккаунта целиком. Офлайн-действие по времени.
+  // Изменить настройки аккаунта. Офлайн-действие по времени каждого поля.
   rpc SetUserSettings(SetUserSettingsRequest) returns (SetUserSettingsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 }
 
+// Незаданное поле не меняется; поля — как в `UserSettings`.
+//
+// Каждое поле применяется по своему времени: если `issued_at_ms` не старше
+// последнего изменения этого поля (docs/contracts/transport.md § 1.3).
+// `client_preferences` — не по времени: версия, на которой они построены,
+// должна совпасть с текущей. Не совпала — ERROR_CODE_CONFLICT, из запроса
+// не применено ничего, а текущие настройки едут в `details` ошибки
+// (`kitsulan.settings.v1.UserSettings`): клиент сливает свои изменения с
+// ними и повторяет.
 message SetUserSettingsRequest {
-  NsfwDisplay nsfw_display = 1;
+  optional NsfwDisplay nsfw_display = 1;
   // Время действия (docs/contracts/transport.md, «Офлайн-действия»).
   int64 issued_at_ms = 2;
+
+  optional StatusChoice status = 3;
+  optional int64 status_resets_at_ms = 4;
+  optional StatusChoice status_resets_to = 5;
+
+  optional string locale = 6;
+  optional string regional_format = 7;
+  optional TimeFormat time_format = 8;
+  optional TimestampFormat timestamp_format = 9;
+  optional string theme = 10;
+
+  optional bool developer_mode = 11;
+  optional bool message_display_compact = 12;
+  optional bool inline_attachment_media = 13;
+  optional bool inline_embed_media = 14;
+  optional bool render_embeds = 15;
+  optional bool render_reactions = 16;
+  optional SpoilerReveal render_spoilers = 17;
+  optional bool gif_auto_play = 18;
+  optional bool animate_emoji = 19;
+  optional StickerAnimation animate_stickers = 20;
+  optional bool default_hide_muted_channels = 21;
+  optional uint32 afk_timeout_ms = 22;
+
+  GuildFolderList guild_folders = 23;
+  DomainList trusted_domains = 24;
+
+  // Новое содержимое целиком; пусто — стереть.
+  optional bytes client_preferences = 25;
+  // `UserSettings.client_preferences_version`, на которой построены
+  // `client_preferences`; без них не смотрится.
+  uint64 client_preferences_version = 26;
 }
 
 message SetUserSettingsResponse {
+  // Настройки после запроса.
   UserSettings settings = 1;
-  // false — уже есть более новое изменение, запрос не применён.
+  // false — часть полей не применена: у них уже есть более новое изменение.
   bool applied = 2;
 }
 

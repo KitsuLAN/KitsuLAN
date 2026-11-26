@@ -3,7 +3,7 @@ defmodule KitsulanWeb.Rpc.SettingsService do
 
   use KitsulanWeb.Connect.Service, name: "kitsulan.settings.v1.SettingsService"
 
-  alias Kitsulan.Settings
+  alias Kitsulan.{Error, Settings}
   alias Kitsulan.Settings.V1, as: V1
   alias KitsulanWeb.Rpc.Proto
 
@@ -14,14 +14,32 @@ defmodule KitsulanWeb.Rpc.SettingsService do
   rpc "SetUserSettings", V1.SetUserSettingsRequest, V1.SetUserSettingsResponse
 
   def set_user_settings(%V1.SetUserSettingsRequest{} = r, ctx) do
-    attrs = %{nsfw_display: Proto.nsfw_display(r.nsfw_display), issued_at_ms: r.issued_at_ms}
+    attrs = %{
+      changes: Proto.user_settings_changes(r),
+      preferences: r.client_preferences,
+      preferences_version: r.client_preferences_version,
+      issued_at_ms: r.issued_at_ms
+    }
 
-    with {:ok, result} <- Settings.set_user_settings(ctx.user.id, attrs) do
-      {:ok,
-       %V1.SetUserSettingsResponse{
-         settings: Proto.user_settings(result.setting),
-         applied: result.applied
-       }}
+    case Settings.set_user_settings(ctx.user.id, attrs) do
+      {:ok, result} ->
+        {:ok,
+         %V1.SetUserSettingsResponse{
+           settings: Proto.user_settings(result.setting),
+           applied: result.applied
+         }}
+
+      # Текущие настройки — в `details`: клиент сливает с ними свои и повторяет.
+      {:conflict, current} ->
+        {:error,
+         Error.new(
+           :conflict,
+           "блок настроек клиента уже изменён: версия #{current.preferences_version}",
+           details: [Proto.user_settings(current)]
+         )}
+
+      {:error, _} = error ->
+        error
     end
   end
 

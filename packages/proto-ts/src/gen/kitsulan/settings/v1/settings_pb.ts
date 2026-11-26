@@ -2,9 +2,10 @@
 // @generated from file kitsulan/settings/v1/settings.proto (package kitsulan.settings.v1, syntax proto3)
 /* eslint-disable */
 
-// Личные настройки, общие для всех устройств пользователя (Ш4.4). Пока —
-// только уведомления. Изменение приходит всем устройствам событием
-// `NotificationSettingsUpdated`.
+// Личные настройки, общие для всех устройств пользователя (Ш4.4, Р46):
+// уведомления гильдий и каналов и настройки аккаунта. Изменение приходит
+// всем устройствам событиями `NotificationSettingsUpdated` и
+// `UserSettingsUpdated`.
 //
 // Каждая команда здесь — офлайн-действие (Р23): клиент может выполнить её
 // без сети и отправить позже. Она несёт `issued_at_ms`, и сервер применяет
@@ -18,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/settings/v1/settings.proto.
  */
 export const file_kitsulan_settings_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("CiNraXRzdWxhbi9zZXR0aW5ncy92MS9zZXR0aW5ncy5wcm90bxIUa2l0c3VsYW4uc2V0dGluZ3MudjEigAIKFE5vdGlmaWNhdGlvblNldHRpbmdzEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSNgoFbGV2ZWwYAyABKA4yJy5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25MZXZlbBINCgVtdXRlZBgEIAEoCBIWCg5tdXRlZF91bnRpbF9tcxgFIAEoAxIVCg11cGRhdGVkX2F0X21zGAYgASgDEhkKEXN1cHByZXNzX2V2ZXJ5b25lGAcgASgIEhYKDnN1cHByZXNzX3JvbGVzGAggASgIEhkKEWhpZGVfdW5yZWFkX2JhZGdlGAkgASgIIl4KDFVzZXJTZXR0aW5ncxI3Cgxuc2Z3X2Rpc3BsYXkYASABKA4yIS5raXRzdWxhbi5zZXR0aW5ncy52MS5Oc2Z3RGlzcGxheRIVCg11cGRhdGVkX2F0X21zGAIgASgDImcKFlNldFVzZXJTZXR0aW5nc1JlcXVlc3QSNwoMbnNmd19kaXNwbGF5GAEgASgOMiEua2l0c3VsYW4uc2V0dGluZ3MudjEuTnNmd0Rpc3BsYXkSFAoMaXNzdWVkX2F0X21zGAIgASgDImAKF1NldFVzZXJTZXR0aW5nc1Jlc3BvbnNlEjQKCHNldHRpbmdzGAEgASgLMiIua2l0c3VsYW4uc2V0dGluZ3MudjEuVXNlclNldHRpbmdzEg8KB2FwcGxpZWQYAiABKAgiiQIKHlNldE5vdGlmaWNhdGlvblNldHRpbmdzUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBhISCgpjaGFubmVsX2lkGAIgASgGEjYKBWxldmVsGAMgASgOMicua2l0c3VsYW4uc2V0dGluZ3MudjEuTm90aWZpY2F0aW9uTGV2ZWwSDQoFbXV0ZWQYBCABKAgSFgoObXV0ZWRfdW50aWxfbXMYBSABKAMSFAoMaXNzdWVkX2F0X21zGAYgASgDEhkKEXN1cHByZXNzX2V2ZXJ5b25lGAcgASgIEhYKDnN1cHByZXNzX3JvbGVzGAggASgIEhkKEWhpZGVfdW5yZWFkX2JhZGdlGAkgASgIInAKH1NldE5vdGlmaWNhdGlvblNldHRpbmdzUmVzcG9uc2USPAoIc2V0dGluZ3MYASABKAsyKi5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25TZXR0aW5ncxIPCgdhcHBsaWVkGAIgASgIKpEBChFOb3RpZmljYXRpb25MZXZlbBIiCh5OT1RJRklDQVRJT05fTEVWRUxfVU5TUEVDSUZJRUQQABIaChZOT1RJRklDQVRJT05fTEVWRUxfQUxMEAESHwobTk9USUZJQ0FUSU9OX0xFVkVMX01FTlRJT05TEAISGwoXTk9USUZJQ0FUSU9OX0xFVkVMX05PTkUQAypwCgtOc2Z3RGlzcGxheRIcChhOU0ZXX0RJU1BMQVlfVU5TUEVDSUZJRUQQABIVChFOU0ZXX0RJU1BMQVlfU0hPVxABEhUKEU5TRldfRElTUExBWV9XQVJOEAISFQoRTlNGV19ESVNQTEFZX0hJREUQAzKUAgoPU2V0dGluZ3NTZXJ2aWNlEosBChdTZXROb3RpZmljYXRpb25TZXR0aW5ncxI0LmtpdHN1bGFuLnNldHRpbmdzLnYxLlNldE5vdGlmaWNhdGlvblNldHRpbmdzUmVxdWVzdBo1LmtpdHN1bGFuLnNldHRpbmdzLnYxLlNldE5vdGlmaWNhdGlvblNldHRpbmdzUmVzcG9uc2UiA5ACAhJzCg9TZXRVc2VyU2V0dGluZ3MSLC5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXRVc2VyU2V0dGluZ3NSZXF1ZXN0Gi0ua2l0c3VsYW4uc2V0dGluZ3MudjEuU2V0VXNlclNldHRpbmdzUmVzcG9uc2UiA5ACAmIGcHJvdG8z");
+  fileDesc("CiNraXRzdWxhbi9zZXR0aW5ncy92MS9zZXR0aW5ncy5wcm90bxIUa2l0c3VsYW4uc2V0dGluZ3MudjEigAIKFE5vdGlmaWNhdGlvblNldHRpbmdzEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSNgoFbGV2ZWwYAyABKA4yJy5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25MZXZlbBINCgVtdXRlZBgEIAEoCBIWCg5tdXRlZF91bnRpbF9tcxgFIAEoAxIVCg11cGRhdGVkX2F0X21zGAYgASgDEhkKEXN1cHByZXNzX2V2ZXJ5b25lGAcgASgIEhYKDnN1cHByZXNzX3JvbGVzGAggASgIEhkKEWhpZGVfdW5yZWFkX2JhZGdlGAkgASgIIooBCgtHdWlsZEZvbGRlchIRCglmb2xkZXJfaWQYASABKBESDAoEbmFtZRgCIAEoCRISCgVjb2xvchgDIAEoB0gAiAEBEgwKBGljb24YBCABKAkSGwoTaWNvbl93aGVuX2NvbGxhcHNlZBgFIAEoCBIRCglndWlsZF9pZHMYBiADKAZCCAoGX2NvbG9yIkUKD0d1aWxkRm9sZGVyTGlzdBIyCgdmb2xkZXJzGAEgAygLMiEua2l0c3VsYW4uc2V0dGluZ3MudjEuR3VpbGRGb2xkZXIiHQoKRG9tYWluTGlzdBIPCgdkb21haW5zGAEgAygJIo0MCgxVc2VyU2V0dGluZ3MSPAoMbnNmd19kaXNwbGF5GAEgASgOMiEua2l0c3VsYW4uc2V0dGluZ3MudjEuTnNmd0Rpc3BsYXlIAIgBARIVCg11cGRhdGVkX2F0X21zGAIgASgDEjcKBnN0YXR1cxgDIAEoDjIiLmtpdHN1bGFuLnNldHRpbmdzLnYxLlN0YXR1c0Nob2ljZUgBiAEBEiAKE3N0YXR1c19yZXNldHNfYXRfbXMYBCABKANIAogBARJBChBzdGF0dXNfcmVzZXRzX3RvGAUgASgOMiIua2l0c3VsYW4uc2V0dGluZ3MudjEuU3RhdHVzQ2hvaWNlSAOIAQESEwoGbG9jYWxlGAYgASgJSASIAQESHAoPcmVnaW9uYWxfZm9ybWF0GAcgASgJSAWIAQESOgoLdGltZV9mb3JtYXQYCCABKA4yIC5raXRzdWxhbi5zZXR0aW5ncy52MS5UaW1lRm9ybWF0SAaIAQESRAoQdGltZXN0YW1wX2Zvcm1hdBgJIAEoDjIlLmtpdHN1bGFuLnNldHRpbmdzLnYxLlRpbWVzdGFtcEZvcm1hdEgHiAEBEhIKBXRoZW1lGAogASgJSAiIAQESGwoOZGV2ZWxvcGVyX21vZGUYCyABKAhICYgBARIkChdtZXNzYWdlX2Rpc3BsYXlfY29tcGFjdBgMIAEoCEgKiAEBEiQKF2lubGluZV9hdHRhY2htZW50X21lZGlhGA0gASgISAuIAQESHwoSaW5saW5lX2VtYmVkX21lZGlhGA4gASgISAyIAQESGgoNcmVuZGVyX2VtYmVkcxgPIAEoCEgNiAEBEh0KEHJlbmRlcl9yZWFjdGlvbnMYECABKAhIDogBARJBCg9yZW5kZXJfc3BvaWxlcnMYESABKA4yIy5raXRzdWxhbi5zZXR0aW5ncy52MS5TcG9pbGVyUmV2ZWFsSA+IAQESGgoNZ2lmX2F1dG9fcGxheRgSIAEoCEgQiAEBEhoKDWFuaW1hdGVfZW1vamkYEyABKAhIEYgBARJFChBhbmltYXRlX3N0aWNrZXJzGBQgASgOMiYua2l0c3VsYW4uc2V0dGluZ3MudjEuU3RpY2tlckFuaW1hdGlvbkgSiAEBEigKG2RlZmF1bHRfaGlkZV9tdXRlZF9jaGFubmVscxgVIAEoCEgTiAEBEhsKDmFma190aW1lb3V0X21zGBYgASgNSBSIAQESPAoNZ3VpbGRfZm9sZGVycxgXIAEoCzIlLmtpdHN1bGFuLnNldHRpbmdzLnYxLkd1aWxkRm9sZGVyTGlzdBI5Cg90cnVzdGVkX2RvbWFpbnMYGCABKAsyIC5raXRzdWxhbi5zZXR0aW5ncy52MS5Eb21haW5MaXN0Eh8KEmNsaWVudF9wcmVmZXJlbmNlcxgZIAEoDEgViAEBEiIKGmNsaWVudF9wcmVmZXJlbmNlc192ZXJzaW9uGBogASgEQg8KDV9uc2Z3X2Rpc3BsYXlCCQoHX3N0YXR1c0IWChRfc3RhdHVzX3Jlc2V0c19hdF9tc0ITChFfc3RhdHVzX3Jlc2V0c190b0IJCgdfbG9jYWxlQhIKEF9yZWdpb25hbF9mb3JtYXRCDgoMX3RpbWVfZm9ybWF0QhMKEV90aW1lc3RhbXBfZm9ybWF0QggKBl90aGVtZUIRCg9fZGV2ZWxvcGVyX21vZGVCGgoYX21lc3NhZ2VfZGlzcGxheV9jb21wYWN0QhoKGF9pbmxpbmVfYXR0YWNobWVudF9tZWRpYUIVChNfaW5saW5lX2VtYmVkX21lZGlhQhAKDl9yZW5kZXJfZW1iZWRzQhMKEV9yZW5kZXJfcmVhY3Rpb25zQhIKEF9yZW5kZXJfc3BvaWxlcnNCEAoOX2dpZl9hdXRvX3BsYXlCEAoOX2FuaW1hdGVfZW1vamlCEwoRX2FuaW1hdGVfc3RpY2tlcnNCHgocX2RlZmF1bHRfaGlkZV9tdXRlZF9jaGFubmVsc0IRCg9fYWZrX3RpbWVvdXRfbXNCFQoTX2NsaWVudF9wcmVmZXJlbmNlcyKWDAoWU2V0VXNlclNldHRpbmdzUmVxdWVzdBI8Cgxuc2Z3X2Rpc3BsYXkYASABKA4yIS5raXRzdWxhbi5zZXR0aW5ncy52MS5Oc2Z3RGlzcGxheUgAiAEBEhQKDGlzc3VlZF9hdF9tcxgCIAEoAxI3CgZzdGF0dXMYAyABKA4yIi5raXRzdWxhbi5zZXR0aW5ncy52MS5TdGF0dXNDaG9pY2VIAYgBARIgChNzdGF0dXNfcmVzZXRzX2F0X21zGAQgASgDSAKIAQESQQoQc3RhdHVzX3Jlc2V0c190bxgFIAEoDjIiLmtpdHN1bGFuLnNldHRpbmdzLnYxLlN0YXR1c0Nob2ljZUgDiAEBEhMKBmxvY2FsZRgGIAEoCUgEiAEBEhwKD3JlZ2lvbmFsX2Zvcm1hdBgHIAEoCUgFiAEBEjoKC3RpbWVfZm9ybWF0GAggASgOMiAua2l0c3VsYW4uc2V0dGluZ3MudjEuVGltZUZvcm1hdEgGiAEBEkQKEHRpbWVzdGFtcF9mb3JtYXQYCSABKA4yJS5raXRzdWxhbi5zZXR0aW5ncy52MS5UaW1lc3RhbXBGb3JtYXRIB4gBARISCgV0aGVtZRgKIAEoCUgIiAEBEhsKDmRldmVsb3Blcl9tb2RlGAsgASgISAmIAQESJAoXbWVzc2FnZV9kaXNwbGF5X2NvbXBhY3QYDCABKAhICogBARIkChdpbmxpbmVfYXR0YWNobWVudF9tZWRpYRgNIAEoCEgLiAEBEh8KEmlubGluZV9lbWJlZF9tZWRpYRgOIAEoCEgMiAEBEhoKDXJlbmRlcl9lbWJlZHMYDyABKAhIDYgBARIdChByZW5kZXJfcmVhY3Rpb25zGBAgASgISA6IAQESQQoPcmVuZGVyX3Nwb2lsZXJzGBEgASgOMiMua2l0c3VsYW4uc2V0dGluZ3MudjEuU3BvaWxlclJldmVhbEgPiAEBEhoKDWdpZl9hdXRvX3BsYXkYEiABKAhIEIgBARIaCg1hbmltYXRlX2Vtb2ppGBMgASgISBGIAQESRQoQYW5pbWF0ZV9zdGlja2VycxgUIAEoDjImLmtpdHN1bGFuLnNldHRpbmdzLnYxLlN0aWNrZXJBbmltYXRpb25IEogBARIoChtkZWZhdWx0X2hpZGVfbXV0ZWRfY2hhbm5lbHMYFSABKAhIE4gBARIbCg5hZmtfdGltZW91dF9tcxgWIAEoDUgUiAEBEjwKDWd1aWxkX2ZvbGRlcnMYFyABKAsyJS5raXRzdWxhbi5zZXR0aW5ncy52MS5HdWlsZEZvbGRlckxpc3QSOQoPdHJ1c3RlZF9kb21haW5zGBggASgLMiAua2l0c3VsYW4uc2V0dGluZ3MudjEuRG9tYWluTGlzdBIfChJjbGllbnRfcHJlZmVyZW5jZXMYGSABKAxIFYgBARIiChpjbGllbnRfcHJlZmVyZW5jZXNfdmVyc2lvbhgaIAEoBEIPCg1fbnNmd19kaXNwbGF5QgkKB19zdGF0dXNCFgoUX3N0YXR1c19yZXNldHNfYXRfbXNCEwoRX3N0YXR1c19yZXNldHNfdG9CCQoHX2xvY2FsZUISChBfcmVnaW9uYWxfZm9ybWF0Qg4KDF90aW1lX2Zvcm1hdEITChFfdGltZXN0YW1wX2Zvcm1hdEIICgZfdGhlbWVCEQoPX2RldmVsb3Blcl9tb2RlQhoKGF9tZXNzYWdlX2Rpc3BsYXlfY29tcGFjdEIaChhfaW5saW5lX2F0dGFjaG1lbnRfbWVkaWFCFQoTX2lubGluZV9lbWJlZF9tZWRpYUIQCg5fcmVuZGVyX2VtYmVkc0ITChFfcmVuZGVyX3JlYWN0aW9uc0ISChBfcmVuZGVyX3Nwb2lsZXJzQhAKDl9naWZfYXV0b19wbGF5QhAKDl9hbmltYXRlX2Vtb2ppQhMKEV9hbmltYXRlX3N0aWNrZXJzQh4KHF9kZWZhdWx0X2hpZGVfbXV0ZWRfY2hhbm5lbHNCEQoPX2Fma190aW1lb3V0X21zQhUKE19jbGllbnRfcHJlZmVyZW5jZXMiYAoXU2V0VXNlclNldHRpbmdzUmVzcG9uc2USNAoIc2V0dGluZ3MYASABKAsyIi5raXRzdWxhbi5zZXR0aW5ncy52MS5Vc2VyU2V0dGluZ3MSDwoHYXBwbGllZBgCIAEoCCKJAgoeU2V0Tm90aWZpY2F0aW9uU2V0dGluZ3NSZXF1ZXN0EhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSNgoFbGV2ZWwYAyABKA4yJy5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25MZXZlbBINCgVtdXRlZBgEIAEoCBIWCg5tdXRlZF91bnRpbF9tcxgFIAEoAxIUCgxpc3N1ZWRfYXRfbXMYBiABKAMSGQoRc3VwcHJlc3NfZXZlcnlvbmUYByABKAgSFgoOc3VwcHJlc3Nfcm9sZXMYCCABKAgSGQoRaGlkZV91bnJlYWRfYmFkZ2UYCSABKAgicAofU2V0Tm90aWZpY2F0aW9uU2V0dGluZ3NSZXNwb25zZRI8CghzZXR0aW5ncxgBIAEoCzIqLmtpdHN1bGFuLnNldHRpbmdzLnYxLk5vdGlmaWNhdGlvblNldHRpbmdzEg8KB2FwcGxpZWQYAiABKAgqkQEKEU5vdGlmaWNhdGlvbkxldmVsEiIKHk5PVElGSUNBVElPTl9MRVZFTF9VTlNQRUNJRklFRBAAEhoKFk5PVElGSUNBVElPTl9MRVZFTF9BTEwQARIfChtOT1RJRklDQVRJT05fTEVWRUxfTUVOVElPTlMQAhIbChdOT1RJRklDQVRJT05fTEVWRUxfTk9ORRADKnAKC05zZndEaXNwbGF5EhwKGE5TRldfRElTUExBWV9VTlNQRUNJRklFRBAAEhUKEU5TRldfRElTUExBWV9TSE9XEAESFQoRTlNGV19ESVNQTEFZX1dBUk4QAhIVChFOU0ZXX0RJU1BMQVlfSElERRADKp4BCgxTdGF0dXNDaG9pY2USHQoZU1RBVFVTX0NIT0lDRV9VTlNQRUNJRklFRBAAEhgKFFNUQVRVU19DSE9JQ0VfT05MSU5FEAESFgoSU1RBVFVTX0NIT0lDRV9JRExFEAISIAocU1RBVFVTX0NIT0lDRV9ET19OT1RfRElTVFVSQhADEhsKF1NUQVRVU19DSE9JQ0VfSU5WSVNJQkxFEAQqaAoKVGltZUZvcm1hdBIbChdUSU1FX0ZPUk1BVF9VTlNQRUNJRklFRBAAEhsKF1RJTUVfRk9STUFUX1RXRUxWRV9IT1VSEAESIAocVElNRV9GT1JNQVRfVFdFTlRZX0ZPVVJfSE9VUhACKpwBCg9UaW1lc3RhbXBGb3JtYXQSIAocVElNRVNUQU1QX0ZPUk1BVF9VTlNQRUNJRklFRBAAEh0KGVRJTUVTVEFNUF9GT1JNQVRfSVNPXzg2MDEQARIjCh9USU1FU1RBTVBfRk9STUFUX0RBWV9NT05USF9ZRUFSEAISIwofVElNRVNUQU1QX0ZPUk1BVF9NT05USF9EQVlfWUVBUhADKpYBChBTdGlja2VyQW5pbWF0aW9uEiEKHVNUSUNLRVJfQU5JTUFUSU9OX1VOU1BFQ0lGSUVEEAASHAoYU1RJQ0tFUl9BTklNQVRJT05fQUxXQVlTEAESJAogU1RJQ0tFUl9BTklNQVRJT05fT05fSU5URVJBQ1RJT04QAhIbChdTVElDS0VSX0FOSU1BVElPTl9ORVZFUhADKogBCg1TcG9pbGVyUmV2ZWFsEh4KGlNQT0lMRVJfUkVWRUFMX1VOU1BFQ0lGSUVEEAASGQoVU1BPSUxFUl9SRVZFQUxfQUxXQVlTEAESGwoXU1BPSUxFUl9SRVZFQUxfT05fQ0xJQ0sQAhIfChtTUE9JTEVSX1JFVkVBTF9JRl9NT0RFUkFUT1IQAzKUAgoPU2V0dGluZ3NTZXJ2aWNlEosBChdTZXROb3RpZmljYXRpb25TZXR0aW5ncxI0LmtpdHN1bGFuLnNldHRpbmdzLnYxLlNldE5vdGlmaWNhdGlvblNldHRpbmdzUmVxdWVzdBo1LmtpdHN1bGFuLnNldHRpbmdzLnYxLlNldE5vdGlmaWNhdGlvblNldHRpbmdzUmVzcG9uc2UiA5ACAhJzCg9TZXRVc2VyU2V0dGluZ3MSLC5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXRVc2VyU2V0dGluZ3NSZXF1ZXN0Gi0ua2l0c3VsYW4uc2V0dGluZ3MudjEuU2V0VXNlclNldHRpbmdzUmVzcG9uc2UiA5ACAmIGcHJvdG8z");
 
 /**
  * Уведомления гильдии или одного её канала. Нет настройки — всё по
@@ -97,16 +98,113 @@ export const NotificationSettingsSchema: GenMessage<NotificationSettings> = /*@_
   messageDesc(file_kitsulan_settings_v1_settings, 0);
 
 /**
- * Настройки аккаунта — у аккаунта, а не у устройства (Р46). Изменение
- * приходит всем устройствам событием `UserSettingsUpdated`.
+ * Папка гильдий в боковой панели.
+ *
+ * @generated from message kitsulan.settings.v1.GuildFolder
+ */
+export type GuildFolder = Message<"kitsulan.settings.v1.GuildFolder"> & {
+  /**
+   * Номер папки у клиента, не Snowflake; -1 — гильдии вне папок.
+   *
+   * @generated from field: sint32 folder_id = 1;
+   */
+  folderId: number;
+
+  /**
+   * До 100 символов; пусто — без имени.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * RGB; не задан — цвет по умолчанию.
+   *
+   * @generated from field: optional fixed32 color = 3;
+   */
+  color?: number | undefined;
+
+  /**
+   * Значок клиента, до 32 байт; пусто — по умолчанию.
+   *
+   * @generated from field: string icon = 4;
+   */
+  icon: string;
+
+  /**
+   * Свёрнутая папка показывает значок, а не гильдии.
+   *
+   * @generated from field: bool icon_when_collapsed = 5;
+   */
+  iconWhenCollapsed: boolean;
+
+  /**
+   * @generated from field: repeated fixed64 guild_ids = 6;
+   */
+  guildIds: bigint[];
+};
+
+/**
+ * Describes the message kitsulan.settings.v1.GuildFolder.
+ * Use `create(GuildFolderSchema)` to create a new message.
+ */
+export const GuildFolderSchema: GenMessage<GuildFolder> = /*@__PURE__*/
+  messageDesc(file_kitsulan_settings_v1_settings, 1);
+
+/**
+ * Список — сообщением: у сообщения есть «не задано», у repeated — нет.
+ *
+ * @generated from message kitsulan.settings.v1.GuildFolderList
+ */
+export type GuildFolderList = Message<"kitsulan.settings.v1.GuildFolderList"> & {
+  /**
+   * До 100 папок; гильдий во всех папках — до 200.
+   *
+   * @generated from field: repeated kitsulan.settings.v1.GuildFolder folders = 1;
+   */
+  folders: GuildFolder[];
+};
+
+/**
+ * Describes the message kitsulan.settings.v1.GuildFolderList.
+ * Use `create(GuildFolderListSchema)` to create a new message.
+ */
+export const GuildFolderListSchema: GenMessage<GuildFolderList> = /*@__PURE__*/
+  messageDesc(file_kitsulan_settings_v1_settings, 2);
+
+/**
+ * @generated from message kitsulan.settings.v1.DomainList
+ */
+export type DomainList = Message<"kitsulan.settings.v1.DomainList"> & {
+  /**
+   * До 1000 доменов, каждый до 253 байт.
+   *
+   * @generated from field: repeated string domains = 1;
+   */
+  domains: string[];
+};
+
+/**
+ * Describes the message kitsulan.settings.v1.DomainList.
+ * Use `create(DomainListSchema)` to create a new message.
+ */
+export const DomainListSchema: GenMessage<DomainList> = /*@__PURE__*/
+  messageDesc(file_kitsulan_settings_v1_settings, 3);
+
+/**
+ * Настройки аккаунта — у аккаунта, а не у устройства (Р46). Приходят в
+ * `Ready`, изменение — всем устройствам событием `UserSettingsUpdated`.
+ *
+ * Незаданное поле — умолчание клиента: ядро умолчаний не знает. Из этих
+ * настроек ядро само читает только `status`. Строки — до 64 байт.
  *
  * @generated from message kitsulan.settings.v1.UserSettings
  */
 export type UserSettings = Message<"kitsulan.settings.v1.UserSettings"> & {
   /**
-   * @generated from field: kitsulan.settings.v1.NsfwDisplay nsfw_display = 1;
+   * @generated from field: optional kitsulan.settings.v1.NsfwDisplay nsfw_display = 1;
    */
-  nsfwDisplay: NsfwDisplay;
+  nsfwDisplay?: NsfwDisplay | undefined;
 
   /**
    * Время действия последнего изменения; 0 — не менялись.
@@ -114,6 +212,156 @@ export type UserSettings = Message<"kitsulan.settings.v1.UserSettings"> & {
    * @generated from field: int64 updated_at_ms = 2;
    */
   updatedAtMs: bigint;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.StatusChoice status = 3;
+   */
+  status?: StatusChoice | undefined;
+
+  /**
+   * Когда статус вернётся к `status_resets_to`; 0 — не вернётся. Возвращает
+   * клиент, ядро только хранит.
+   *
+   * @generated from field: optional int64 status_resets_at_ms = 4;
+   */
+  statusResetsAtMs?: bigint | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.StatusChoice status_resets_to = 5;
+   */
+  statusResetsTo?: StatusChoice | undefined;
+
+  /**
+   * Язык интерфейса, тег BCP 47: "ru", "en-US".
+   *
+   * @generated from field: optional string locale = 6;
+   */
+  locale?: string | undefined;
+
+  /**
+   * Как писать даты, время и числа: тег BCP 47 или "system" (как на
+   * устройстве); пусто — как язык интерфейса.
+   *
+   * @generated from field: optional string regional_format = 7;
+   */
+  regionalFormat?: string | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.TimeFormat time_format = 8;
+   */
+  timeFormat?: TimeFormat | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.TimestampFormat timestamp_format = 9;
+   */
+  timestampFormat?: TimestampFormat | undefined;
+
+  /**
+   * Имя темы клиента.
+   *
+   * @generated from field: optional string theme = 10;
+   */
+  theme?: string | undefined;
+
+  /**
+   * @generated from field: optional bool developer_mode = 11;
+   */
+  developerMode?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool message_display_compact = 12;
+   */
+  messageDisplayCompact?: boolean | undefined;
+
+  /**
+   * Картинки и видео вложений — прямо в ленте.
+   *
+   * @generated from field: optional bool inline_attachment_media = 13;
+   */
+  inlineAttachmentMedia?: boolean | undefined;
+
+  /**
+   * Картинки и видео превью ссылок — прямо в ленте.
+   *
+   * @generated from field: optional bool inline_embed_media = 14;
+   */
+  inlineEmbedMedia?: boolean | undefined;
+
+  /**
+   * Показывать превью ссылок.
+   *
+   * @generated from field: optional bool render_embeds = 15;
+   */
+  renderEmbeds?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool render_reactions = 16;
+   */
+  renderReactions?: boolean | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.SpoilerReveal render_spoilers = 17;
+   */
+  renderSpoilers?: SpoilerReveal | undefined;
+
+  /**
+   * @generated from field: optional bool gif_auto_play = 18;
+   */
+  gifAutoPlay?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool animate_emoji = 19;
+   */
+  animateEmoji?: boolean | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.StickerAnimation animate_stickers = 20;
+   */
+  animateStickers?: StickerAnimation | undefined;
+
+  /**
+   * Новые гильдии — со скрытыми заглушёнными каналами.
+   *
+   * @generated from field: optional bool default_hide_muted_channels = 21;
+   */
+  defaultHideMutedChannels?: boolean | undefined;
+
+  /**
+   * Через сколько без действий статус — «отошёл».
+   *
+   * @generated from field: optional uint32 afk_timeout_ms = 22;
+   */
+  afkTimeoutMs?: number | undefined;
+
+  /**
+   * По порядку боковой панели.
+   *
+   * @generated from field: kitsulan.settings.v1.GuildFolderList guild_folders = 23;
+   */
+  guildFolders?: GuildFolderList | undefined;
+
+  /**
+   * Ссылки на эти домены открываются без предупреждения; "*" — на все.
+   *
+   * @generated from field: kitsulan.settings.v1.DomainList trusted_domains = 24;
+   */
+  trustedDomains?: DomainList | undefined;
+
+  /**
+   * Остальные настройки клиента одним блоком, до 512 КиБ; ядро их не
+   * разбирает. Пишутся не по времени, а сравнением версии
+   * (`SetUserSettingsRequest.client_preferences_version`).
+   *
+   * @generated from field: optional bytes client_preferences = 25;
+   */
+  clientPreferences?: Uint8Array | undefined;
+
+  /**
+   * Растёт с каждой записью `client_preferences`; 0 — их ещё не писали.
+   *
+   * @generated from field: uint64 client_preferences_version = 26;
+   */
+  clientPreferencesVersion: bigint;
 };
 
 /**
@@ -121,16 +369,26 @@ export type UserSettings = Message<"kitsulan.settings.v1.UserSettings"> & {
  * Use `create(UserSettingsSchema)` to create a new message.
  */
 export const UserSettingsSchema: GenMessage<UserSettings> = /*@__PURE__*/
-  messageDesc(file_kitsulan_settings_v1_settings, 1);
+  messageDesc(file_kitsulan_settings_v1_settings, 4);
 
 /**
+ * Незаданное поле не меняется; поля — как в `UserSettings`.
+ *
+ * Каждое поле применяется по своему времени: если `issued_at_ms` не старше
+ * последнего изменения этого поля (docs/contracts/transport.md § 1.3).
+ * `client_preferences` — не по времени: версия, на которой они построены,
+ * должна совпасть с текущей. Не совпала — ERROR_CODE_CONFLICT, из запроса
+ * не применено ничего, а текущие настройки едут в `details` ошибки
+ * (`kitsulan.settings.v1.UserSettings`): клиент сливает свои изменения с
+ * ними и повторяет.
+ *
  * @generated from message kitsulan.settings.v1.SetUserSettingsRequest
  */
 export type SetUserSettingsRequest = Message<"kitsulan.settings.v1.SetUserSettingsRequest"> & {
   /**
-   * @generated from field: kitsulan.settings.v1.NsfwDisplay nsfw_display = 1;
+   * @generated from field: optional kitsulan.settings.v1.NsfwDisplay nsfw_display = 1;
    */
-  nsfwDisplay: NsfwDisplay;
+  nsfwDisplay?: NsfwDisplay | undefined;
 
   /**
    * Время действия (docs/contracts/transport.md, «Офлайн-действия»).
@@ -138,6 +396,131 @@ export type SetUserSettingsRequest = Message<"kitsulan.settings.v1.SetUserSettin
    * @generated from field: int64 issued_at_ms = 2;
    */
   issuedAtMs: bigint;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.StatusChoice status = 3;
+   */
+  status?: StatusChoice | undefined;
+
+  /**
+   * @generated from field: optional int64 status_resets_at_ms = 4;
+   */
+  statusResetsAtMs?: bigint | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.StatusChoice status_resets_to = 5;
+   */
+  statusResetsTo?: StatusChoice | undefined;
+
+  /**
+   * @generated from field: optional string locale = 6;
+   */
+  locale?: string | undefined;
+
+  /**
+   * @generated from field: optional string regional_format = 7;
+   */
+  regionalFormat?: string | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.TimeFormat time_format = 8;
+   */
+  timeFormat?: TimeFormat | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.TimestampFormat timestamp_format = 9;
+   */
+  timestampFormat?: TimestampFormat | undefined;
+
+  /**
+   * @generated from field: optional string theme = 10;
+   */
+  theme?: string | undefined;
+
+  /**
+   * @generated from field: optional bool developer_mode = 11;
+   */
+  developerMode?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool message_display_compact = 12;
+   */
+  messageDisplayCompact?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool inline_attachment_media = 13;
+   */
+  inlineAttachmentMedia?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool inline_embed_media = 14;
+   */
+  inlineEmbedMedia?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool render_embeds = 15;
+   */
+  renderEmbeds?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool render_reactions = 16;
+   */
+  renderReactions?: boolean | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.SpoilerReveal render_spoilers = 17;
+   */
+  renderSpoilers?: SpoilerReveal | undefined;
+
+  /**
+   * @generated from field: optional bool gif_auto_play = 18;
+   */
+  gifAutoPlay?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool animate_emoji = 19;
+   */
+  animateEmoji?: boolean | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.settings.v1.StickerAnimation animate_stickers = 20;
+   */
+  animateStickers?: StickerAnimation | undefined;
+
+  /**
+   * @generated from field: optional bool default_hide_muted_channels = 21;
+   */
+  defaultHideMutedChannels?: boolean | undefined;
+
+  /**
+   * @generated from field: optional uint32 afk_timeout_ms = 22;
+   */
+  afkTimeoutMs?: number | undefined;
+
+  /**
+   * @generated from field: kitsulan.settings.v1.GuildFolderList guild_folders = 23;
+   */
+  guildFolders?: GuildFolderList | undefined;
+
+  /**
+   * @generated from field: kitsulan.settings.v1.DomainList trusted_domains = 24;
+   */
+  trustedDomains?: DomainList | undefined;
+
+  /**
+   * Новое содержимое целиком; пусто — стереть.
+   *
+   * @generated from field: optional bytes client_preferences = 25;
+   */
+  clientPreferences?: Uint8Array | undefined;
+
+  /**
+   * `UserSettings.client_preferences_version`, на которой построены
+   * `client_preferences`; без них не смотрится.
+   *
+   * @generated from field: uint64 client_preferences_version = 26;
+   */
+  clientPreferencesVersion: bigint;
 };
 
 /**
@@ -145,19 +528,21 @@ export type SetUserSettingsRequest = Message<"kitsulan.settings.v1.SetUserSettin
  * Use `create(SetUserSettingsRequestSchema)` to create a new message.
  */
 export const SetUserSettingsRequestSchema: GenMessage<SetUserSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_settings_v1_settings, 2);
+  messageDesc(file_kitsulan_settings_v1_settings, 5);
 
 /**
  * @generated from message kitsulan.settings.v1.SetUserSettingsResponse
  */
 export type SetUserSettingsResponse = Message<"kitsulan.settings.v1.SetUserSettingsResponse"> & {
   /**
+   * Настройки после запроса.
+   *
    * @generated from field: kitsulan.settings.v1.UserSettings settings = 1;
    */
   settings?: UserSettings | undefined;
 
   /**
-   * false — уже есть более новое изменение, запрос не применён.
+   * false — часть полей не применена: у них уже есть более новое изменение.
    *
    * @generated from field: bool applied = 2;
    */
@@ -169,7 +554,7 @@ export type SetUserSettingsResponse = Message<"kitsulan.settings.v1.SetUserSetti
  * Use `create(SetUserSettingsResponseSchema)` to create a new message.
  */
 export const SetUserSettingsResponseSchema: GenMessage<SetUserSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_settings_v1_settings, 3);
+  messageDesc(file_kitsulan_settings_v1_settings, 6);
 
 /**
  * @generated from message kitsulan.settings.v1.SetNotificationSettingsRequest
@@ -231,7 +616,7 @@ export type SetNotificationSettingsRequest = Message<"kitsulan.settings.v1.SetNo
  * Use `create(SetNotificationSettingsRequestSchema)` to create a new message.
  */
 export const SetNotificationSettingsRequestSchema: GenMessage<SetNotificationSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_settings_v1_settings, 4);
+  messageDesc(file_kitsulan_settings_v1_settings, 7);
 
 /**
  * @generated from message kitsulan.settings.v1.SetNotificationSettingsResponse
@@ -257,7 +642,7 @@ export type SetNotificationSettingsResponse = Message<"kitsulan.settings.v1.SetN
  * Use `create(SetNotificationSettingsResponseSchema)` to create a new message.
  */
 export const SetNotificationSettingsResponseSchema: GenMessage<SetNotificationSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_settings_v1_settings, 5);
+  messageDesc(file_kitsulan_settings_v1_settings, 8);
 
 /**
  * Что уведомлять.
@@ -335,6 +720,195 @@ export const NsfwDisplaySchema: GenEnum<NsfwDisplay> = /*@__PURE__*/
   enumDesc(file_kitsulan_settings_v1_settings, 1);
 
 /**
+ * Статус, который человек выбрал сам. Это выбор, а не присутствие: в сети
+ * ли он, решают его подключённые устройства (`gateway.v1.Presence`).
+ * `Identify` без статуса появляется с выбранным здесь.
+ *
+ * @generated from enum kitsulan.settings.v1.StatusChoice
+ */
+export enum StatusChoice {
+  /**
+   * Как ONLINE.
+   *
+   * @generated from enum value: STATUS_CHOICE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: STATUS_CHOICE_ONLINE = 1;
+   */
+  ONLINE = 1,
+
+  /**
+   * @generated from enum value: STATUS_CHOICE_IDLE = 2;
+   */
+  IDLE = 2,
+
+  /**
+   * @generated from enum value: STATUS_CHOICE_DO_NOT_DISTURB = 3;
+   */
+  DO_NOT_DISTURB = 3,
+
+  /**
+   * Для других — «не в сети».
+   *
+   * @generated from enum value: STATUS_CHOICE_INVISIBLE = 4;
+   */
+  INVISIBLE = 4,
+}
+
+/**
+ * Describes the enum kitsulan.settings.v1.StatusChoice.
+ */
+export const StatusChoiceSchema: GenEnum<StatusChoice> = /*@__PURE__*/
+  enumDesc(file_kitsulan_settings_v1_settings, 2);
+
+/**
+ * Часы: 12 или 24.
+ *
+ * @generated from enum kitsulan.settings.v1.TimeFormat
+ */
+export enum TimeFormat {
+  /**
+   * Как принято в региональном формате.
+   *
+   * @generated from enum value: TIME_FORMAT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TIME_FORMAT_TWELVE_HOUR = 1;
+   */
+  TWELVE_HOUR = 1,
+
+  /**
+   * @generated from enum value: TIME_FORMAT_TWENTY_FOUR_HOUR = 2;
+   */
+  TWENTY_FOUR_HOUR = 2,
+}
+
+/**
+ * Describes the enum kitsulan.settings.v1.TimeFormat.
+ */
+export const TimeFormatSchema: GenEnum<TimeFormat> = /*@__PURE__*/
+  enumDesc(file_kitsulan_settings_v1_settings, 3);
+
+/**
+ * Как писать даты.
+ *
+ * @generated from enum kitsulan.settings.v1.TimestampFormat
+ */
+export enum TimestampFormat {
+  /**
+   * Как принято в региональном формате.
+   *
+   * @generated from enum value: TIMESTAMP_FORMAT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 2026-11-06.
+   *
+   * @generated from enum value: TIMESTAMP_FORMAT_ISO_8601 = 1;
+   */
+  ISO_8601 = 1,
+
+  /**
+   * 06/11/2026.
+   *
+   * @generated from enum value: TIMESTAMP_FORMAT_DAY_MONTH_YEAR = 2;
+   */
+  DAY_MONTH_YEAR = 2,
+
+  /**
+   * 11/06/2026.
+   *
+   * @generated from enum value: TIMESTAMP_FORMAT_MONTH_DAY_YEAR = 3;
+   */
+  MONTH_DAY_YEAR = 3,
+}
+
+/**
+ * Describes the enum kitsulan.settings.v1.TimestampFormat.
+ */
+export const TimestampFormatSchema: GenEnum<TimestampFormat> = /*@__PURE__*/
+  enumDesc(file_kitsulan_settings_v1_settings, 4);
+
+/**
+ * Когда двигать стикеры.
+ *
+ * @generated from enum kitsulan.settings.v1.StickerAnimation
+ */
+export enum StickerAnimation {
+  /**
+   * Как ALWAYS.
+   *
+   * @generated from enum value: STICKER_ANIMATION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: STICKER_ANIMATION_ALWAYS = 1;
+   */
+  ALWAYS = 1,
+
+  /**
+   * При наведении и нажатии.
+   *
+   * @generated from enum value: STICKER_ANIMATION_ON_INTERACTION = 2;
+   */
+  ON_INTERACTION = 2,
+
+  /**
+   * @generated from enum value: STICKER_ANIMATION_NEVER = 3;
+   */
+  NEVER = 3,
+}
+
+/**
+ * Describes the enum kitsulan.settings.v1.StickerAnimation.
+ */
+export const StickerAnimationSchema: GenEnum<StickerAnimation> = /*@__PURE__*/
+  enumDesc(file_kitsulan_settings_v1_settings, 5);
+
+/**
+ * Когда открывать спойлеры.
+ *
+ * @generated from enum kitsulan.settings.v1.SpoilerReveal
+ */
+export enum SpoilerReveal {
+  /**
+   * Как ON_CLICK.
+   *
+   * @generated from enum value: SPOILER_REVEAL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SPOILER_REVEAL_ALWAYS = 1;
+   */
+  ALWAYS = 1,
+
+  /**
+   * @generated from enum value: SPOILER_REVEAL_ON_CLICK = 2;
+   */
+  ON_CLICK = 2,
+
+  /**
+   * Сразу — там, где пользователь модерирует сообщения.
+   *
+   * @generated from enum value: SPOILER_REVEAL_IF_MODERATOR = 3;
+   */
+  IF_MODERATOR = 3,
+}
+
+/**
+ * Describes the enum kitsulan.settings.v1.SpoilerReveal.
+ */
+export const SpoilerRevealSchema: GenEnum<SpoilerReveal> = /*@__PURE__*/
+  enumDesc(file_kitsulan_settings_v1_settings, 6);
+
+/**
  * @generated from service kitsulan.settings.v1.SettingsService
  */
 export const SettingsService: GenService<{
@@ -349,7 +923,7 @@ export const SettingsService: GenService<{
     output: typeof SetNotificationSettingsResponseSchema;
   },
   /**
-   * Заменить настройки аккаунта целиком. Офлайн-действие по времени.
+   * Изменить настройки аккаунта. Офлайн-действие по времени каждого поля.
    *
    * @generated from rpc kitsulan.settings.v1.SettingsService.SetUserSettings
    */

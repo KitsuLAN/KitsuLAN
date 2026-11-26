@@ -3,8 +3,7 @@
 // каналу и шлёт `AckRead`; ответ Fluxer получает сразу, другие устройства — `ReadStateUpdated`.
 
 import {snowflake} from '@app/kitsulan/rest/Convert';
-import {type BridgeGateway, type BridgeRequest, fluxerError, type Route, route} from '@app/kitsulan/rest/RestBridge';
-import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
+import {type BridgeGateway, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 
 interface AckEntry {
 	readonly channelId: string;
@@ -12,14 +11,6 @@ interface AckEntry {
 	readonly mentionCount: number;
 	/** «Отметить непрочитанным»: прочитанное у ядра только растёт — остаётся на этом устройстве. */
 	readonly manual: boolean;
-}
-
-function gatewayOf(request: BridgeRequest): BridgeGateway {
-	if (request.gateway === null) {
-		const code = APIErrorCodes.SERVICE_UNAVAILABLE;
-		throw fluxerError(request.method, request.path, 503, code, 'Нет соединения с инстансом');
-	}
-	return request.gateway;
 }
 
 function entries(body: unknown): Array<AckEntry> {
@@ -49,7 +40,7 @@ function ack(gateway: BridgeGateway, entry: AckEntry): void {
 export const READ_STATE_ROUTES: ReadonlyArray<Route> = [
 	/** Ответ — прочитанное после подтверждения, как его применит сервер: упоминаний не осталось. */
 	route('POST', '/read-states/ack', async (request) => {
-		const gateway = gatewayOf(request);
+		const gateway = requireGateway(request);
 		const list = entries(request.body);
 		for (const entry of list) ack(gateway, entry);
 		return {
@@ -63,13 +54,13 @@ export const READ_STATE_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	route('POST', '/read-states/ack-bulk', async (request) => {
-		const gateway = gatewayOf(request);
+		const gateway = requireGateway(request);
 		for (const entry of entries(request.body)) ack(gateway, entry);
 		return undefined;
 	}),
 
 	route('POST', '/channels/:channel_id/messages/:message_id/ack', async (request) => {
-		const gateway = gatewayOf(request);
+		const gateway = requireGateway(request);
 		const body = (request.body ?? {}) as Record<string, unknown>;
 		ack(gateway, {
 			channelId: request.params.channel_id,

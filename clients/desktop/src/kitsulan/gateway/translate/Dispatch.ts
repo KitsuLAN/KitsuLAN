@@ -22,6 +22,7 @@ import type {Channel as WireChannel} from '@fluxer/schema/src/domains/channel/Ch
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
 import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
+import type {UserSettingsResponse} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import type {Channel} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
@@ -81,6 +82,7 @@ interface DispatchDataMap {
 	MESSAGE_DELETE_BULK: MessageDeleteBulkData;
 	MESSAGE_ACK: MessageAckPayload;
 	USER_UPDATE: UserUpdatePayload;
+	USER_SETTINGS_UPDATE: UserSettingsResponse;
 	USER_GUILD_SETTINGS_UPDATE: GatewayGuildSettings;
 	RELATIONSHIP_ADD: RelationshipWire;
 	RELATIONSHIP_REMOVE: {readonly id: string};
@@ -115,6 +117,8 @@ export interface TranslateContext {
 	readonly selfId: bigint;
 	/** Время приёма кадра: у части событий Fluxer есть отметка, которой в кадре нет. */
 	readonly nowMs: number;
+	/** Язык интерфейса на устройстве: им Fluxer получает настройки, где язык не выбран. */
+	readonly deviceLocale: string;
 	user(userId: bigint): User | undefined;
 	channel(channelId: bigint): Channel | undefined;
 	/** Каналы категории. */

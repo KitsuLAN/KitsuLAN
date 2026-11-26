@@ -7,6 +7,7 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   alias Kitsulan.Common.V1, as: Common
   alias Kitsulan.Identity.V1, as: IdentityV1
+  alias Kitsulan.Settings.AccountFields
   alias Kitsulan.Instance.V1, as: InstanceV1
 
   @registration %{
@@ -286,22 +287,100 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   # --- Настройки ---
 
-  @nsfw_displays %{
-    default: :NSFW_DISPLAY_UNSPECIFIED,
-    show: :NSFW_DISPLAY_SHOW,
-    warn: :NSFW_DISPLAY_WARN,
-    hide: :NSFW_DISPLAY_HIDE
+  # Перечисления настроек аккаунта: значение ядра → значение контракта.
+  @status_choices %{
+    default: :STATUS_CHOICE_UNSPECIFIED,
+    online: :STATUS_CHOICE_ONLINE,
+    idle: :STATUS_CHOICE_IDLE,
+    do_not_disturb: :STATUS_CHOICE_DO_NOT_DISTURB,
+    invisible: :STATUS_CHOICE_INVISIBLE
   }
 
-  @doc "Способ показа NSFW из запроса; незнакомое значение — nil."
-  def nsfw_display(value), do: from_proto(@nsfw_displays, value)
+  @account_enums %{
+    nsfw_display: %{
+      default: :NSFW_DISPLAY_UNSPECIFIED,
+      show: :NSFW_DISPLAY_SHOW,
+      warn: :NSFW_DISPLAY_WARN,
+      hide: :NSFW_DISPLAY_HIDE
+    },
+    status: @status_choices,
+    status_resets_to: @status_choices,
+    time_format: %{
+      default: :TIME_FORMAT_UNSPECIFIED,
+      twelve_hour: :TIME_FORMAT_TWELVE_HOUR,
+      twenty_four_hour: :TIME_FORMAT_TWENTY_FOUR_HOUR
+    },
+    timestamp_format: %{
+      default: :TIMESTAMP_FORMAT_UNSPECIFIED,
+      iso_8601: :TIMESTAMP_FORMAT_ISO_8601,
+      day_month_year: :TIMESTAMP_FORMAT_DAY_MONTH_YEAR,
+      month_day_year: :TIMESTAMP_FORMAT_MONTH_DAY_YEAR
+    },
+    render_spoilers: %{
+      default: :SPOILER_REVEAL_UNSPECIFIED,
+      always: :SPOILER_REVEAL_ALWAYS,
+      on_click: :SPOILER_REVEAL_ON_CLICK,
+      if_moderator: :SPOILER_REVEAL_IF_MODERATOR
+    },
+    animate_stickers: %{
+      default: :STICKER_ANIMATION_UNSPECIFIED,
+      always: :STICKER_ANIMATION_ALWAYS,
+      on_interaction: :STICKER_ANIMATION_ON_INTERACTION,
+      never: :STICKER_ANIMATION_NEVER
+    }
+  }
+
+  @folder_keys [:folder_id, :name, :color, :icon, :icon_when_collapsed, :guild_ids]
+
+  @doc """
+  Изменения настроек аккаунта из запроса: `%{поле => значение}` только
+  заданных полей. Незнакомое значение перечисления — `:unknown`, его отвергнет
+  проверка.
+  """
+  def user_settings_changes(%Kitsulan.Settings.V1.SetUserSettingsRequest{} = request) do
+    Enum.reduce(AccountFields.names(), %{}, fn name, changes ->
+      case Map.fetch!(request, name) do
+        nil -> changes
+        value -> Map.put(changes, name, account_change(name, value))
+      end
+    end)
+  end
+
+  defp account_change(name, value) when is_map_key(@account_enums, name),
+    do: from_proto(Map.fetch!(@account_enums, name), value) || :unknown
+
+  defp account_change(:guild_folders, list),
+    do: Enum.map(list.folders, &(&1 |> Map.from_struct() |> Map.take(@folder_keys)))
+
+  defp account_change(:trusted_domains, list), do: list.domains
+  defp account_change(_name, value), do: value
 
   def user_settings(setting) do
-    %Kitsulan.Settings.V1.UserSettings{
-      nsfw_display: Map.fetch!(@nsfw_displays, setting.nsfw_display),
-      updated_at_ms: setting.updated_at_ms
+    base = %Kitsulan.Settings.V1.UserSettings{
+      updated_at_ms: setting.updated_at_ms,
+      client_preferences: setting.preferences,
+      client_preferences_version: setting.preferences_version
     }
+
+    setting.fields
+    |> AccountFields.values()
+    |> Enum.reduce(base, fn {name, value}, acc ->
+      Map.put(acc, name, account_value(name, value))
+    end)
   end
+
+  defp account_value(name, value) when is_map_key(@account_enums, name),
+    do: Map.fetch!(Map.fetch!(@account_enums, name), value)
+
+  defp account_value(:guild_folders, folders),
+    do: %Kitsulan.Settings.V1.GuildFolderList{
+      folders: Enum.map(folders, &struct(Kitsulan.Settings.V1.GuildFolder, &1))
+    }
+
+  defp account_value(:trusted_domains, domains),
+    do: %Kitsulan.Settings.V1.DomainList{domains: domains}
+
+  defp account_value(_name, value), do: value
 
   def notification_settings(setting) do
     %Kitsulan.Settings.V1.NotificationSettings{

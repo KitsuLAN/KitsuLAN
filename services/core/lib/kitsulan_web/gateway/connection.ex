@@ -17,7 +17,7 @@ defmodule KitsulanWeb.Gateway.Connection do
   @behaviour WebSock
 
   alias Kitsulan.Gateway.V1, as: GW
-  alias Kitsulan.Identity
+  alias Kitsulan.{Identity, Settings}
   alias KitsulanWeb.Gateway.{Session, Wire}
 
   defstruct [
@@ -67,7 +67,12 @@ defmodule KitsulanWeb.Gateway.Connection do
       true ->
         case Identity.authenticate(identify.token) do
           {:ok, %{user: user, device: device}} ->
-            status = Wire.status_from_proto(identify.status)
+            # Без статуса — с выбранным в настройках аккаунта (Р46).
+            status =
+              if identify.status == :PRESENCE_STATUS_UNSPECIFIED,
+                do: Settings.chosen_presence(user.id),
+                else: Wire.status_from_proto(identify.status)
+
             {:ok, session, ready} = Session.start(user, device, self(), status)
 
             state = %{

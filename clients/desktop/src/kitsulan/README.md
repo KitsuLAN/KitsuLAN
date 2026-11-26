@@ -7,12 +7,14 @@
 - `rest/` — мост REST: запрос Fluxer «метод + путь» → команда Connect, ошибка ядра → ошибка в форме
   Fluxer; маршруты — явным списком в `Routes.ts`, у пути без маршрута — 501 и предупреждение в консоли;
   шлюз текущей учётной записи (`BridgeGateway`: гильдия канала, люди сессии, `pts` истории для ядра)
-  мост получает явно — `installBridgeGateway` в `SetupHttp`, рядом с токеном;
+  мост получает явно — `installBridgeGateway` в `SetupHttp`, рядом с токеном; настройки аккаунта —
+  `SettingsRoutes.ts` (`synced_preferences` Fluxer — блок настроек клиента с версией);
 - `setup/` — мастер первоначальной настройки инстанса (`SetupInstance`, Р27);
 - `auth/` — то, чего у Fluxer нет или устроено иначе: вход по коду восстановления (`RecoverWithCode`)
   и окно с кодами после регистрации (десять одноразовых кодов вместо одного ключа Fluxer);
 - `gateway/` — шлюз сессии: `KitsulanGatewaySocket` вместо сокета Fluxer поверх ядра клиента (WASM,
-  `pkgs/kitsulan_client_core`); `translate/` — чистые функции «кадр Protobuf → событие Fluxer»,
+  `pkgs/kitsulan_client_core`); `translate/` — чистые функции «кадр Protobuf → событие Fluxer»
+  (`AccountSettings.ts` — настройки аккаунта с умолчаниями Fluxer для незаданного),
   `MessageWindow.ts` — клей догонки каналов с хранилищами сообщений Fluxer;
 - `Capabilities.ts` — флаги фич Fluxer, спрятанных до своих команд ядра (жалобы, Р62; список участников
   и файлы в сообщениях, Р67; закладки, Р58); `CapabilityMessages.ts` — тексты «пока недоступно».

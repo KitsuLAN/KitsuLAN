@@ -38,6 +38,7 @@ import {selectVoiceEngineV2AppConnectionWithFallback} from '@app/features/voice/
 import CallState from '@app/features/voice/state/CallState';
 import SoftwareEncoderWarning from '@app/features/voice/state/SoftwareEncoderWarning';
 import VoiceSessionRestore from '@app/features/voice/state/VoiceSessionRestore';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {
 	getVoiceSessionRestoreSnapshotKey,
 	isRestorableVoiceChannelType,
@@ -118,9 +119,12 @@ export const useNagbarConditions = (): NagbarConditions => {
 	const hasBrokenElectronNativeContext = hasUnavailableElectronNativeContext();
 	const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 	const isDesktopBrowser = !isNativeDesktop && !hasBrokenElectronNativeContext && !isMobileDevice;
-	const canShowDesktopDownload = isDesktopBrowser && syncedDismissalsLoaded && !nagbarState.desktopDownloadDismissed;
+	// KitsuLAN: загрузка приложений — своими ссылками с оболочкой Tauri (Ш5.5).
+	const canShowDesktopDownload =
+		KitsulanCapabilities.appDownloads && isDesktopBrowser && syncedDismissalsLoaded && !nagbarState.desktopDownloadDismissed;
 	const androidAppNagbarStarted = useAndroidAppNagbarStarted();
 	const canShowAndroidApp = (() => {
+		if (!KitsulanCapabilities.appDownloads) return false;
 		if (hasBrokenElectronNativeContext) return false;
 		if (isIOSMobileOrTabletUserAgent(navigator.userAgent, navigator.maxTouchPoints)) return false;
 		return androidAppNagbarStarted && syncedDismissalsLoaded && !nagbarState.androidAppDismissed;

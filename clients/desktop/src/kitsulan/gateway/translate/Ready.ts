@@ -4,6 +4,7 @@
 import type {ReadyPayload} from '@app/features/gateway/events/GatewayReady';
 import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
 import type {RelationshipWire} from '@app/features/relationship/models/Relationship';
+import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {idOrNull, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {directChannel, guildReadyData} from '@app/kitsulan/gateway/translate/Guild';
 import {guildSettingsList} from '@app/kitsulan/gateway/translate/Settings';
@@ -31,10 +32,11 @@ export function blockRelationship(
 }
 
 /**
- * Снимок сессии. Настроек учётной записи Fluxer (`user_settings`: тема, язык, папки) у ядра нет —
- * Fluxer остаётся при своих; `UserSettings` ядра (показ NSFW) Fluxer положить некуда.
+ * Снимок сессии. Настройки аккаунта — всегда: без них Fluxer не считает учётную запись загруженной
+ * (статус, язык, синхронизация настроек клиента). Показ NSFW ядра Fluxer положить некуда.
+ * `deviceLocale` — язык интерфейса на устройстве, на случай если у аккаунта он не выбран.
  */
-export function readyPayload(ready: Ready): ReadyPayload {
+export function readyPayload(ready: Ready, deviceLocale: string): ReadyPayload {
 	// Без своего пользователя READY Fluxer не примет; ядро такого Ready не шлёт.
 	if (ready.user === undefined) throw new Error('Ready без пользователя');
 	const self = ready.user;
@@ -63,5 +65,6 @@ export function readyPayload(ready: Ready): ReadyPayload {
 			last_message_id: idOrNull(state.lastReadMessageId),
 		})),
 		user_guild_settings: guildSettingsList(ready.notificationSettings),
+		user_settings: accountSettings(ready.userSettings, deviceLocale),
 	};
 }

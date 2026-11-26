@@ -2,6 +2,7 @@
 // События ядра → события шлюза Fluxer. Одно событие ядра может дать несколько событий Fluxer
 // (категория и наследующие её каналы) или ни одного (Fluxer такого не знает).
 
+import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {
 	channelType,
@@ -176,9 +177,12 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			const rows = withRow(context.notifications(row.guildId), row);
 			return [dispatch('USER_GUILD_SETTINGS_UPDATE', guildSettings(row.guildId, rows))];
 		}
-		case 'userSettingsUpdated':
-			// Показ NSFW (`UserSettings` ядра) Fluxer положить некуда.
-			return [];
+		case 'userSettingsUpdated': {
+			// Fluxer заменяет настройки целиком: событие несёт их все.
+			const settings = kind.value.settings;
+			if (settings === undefined) return [];
+			return [dispatch('USER_SETTINGS_UPDATE', accountSettings(settings, context.deviceLocale))];
+		}
 
 		case 'directChannelCreated': {
 			const {channel, state, peer} = kind.value;

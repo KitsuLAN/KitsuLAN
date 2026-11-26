@@ -7,6 +7,7 @@ import {createKitsulanApi, type KitsulanApi, kitsulanError} from '@app/kitsulan/
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Code, ConnectError} from '@connectrpc/connect';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import type {UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
 /**
  * Мост REST Fluxer → команды KitsuLAN (Р56). Фичи Fluxer шлют запросы «метод + путь» своего
@@ -32,6 +33,12 @@ export interface BridgeGateway {
 	ackRead(guildId: bigint, channelId: bigint, messageId: bigint): void;
 	/** Личный канал открыт командой: сессия узнаёт его раньше события `DirectChannelCreated`. */
 	directChannelOpened(channelId: bigint, peer: User | undefined): void;
+	/** Настройки аккаунта, известные сессии; до `Ready` — undefined. */
+	userSettings(): UserSettings | undefined;
+	/** Настройки из ответа команды или ошибки: сессия берёт их, если они новее её. */
+	userSettingsObserved(settings: UserSettings): void;
+	/** Показать Fluxer настройки, известные сессии: его изменение не применилось, у ядра новее. */
+	refreshUserSettings(): void;
 }
 
 export interface BridgeRequest {
@@ -115,6 +122,15 @@ export async function bridgeRequest<T>(
 	} catch (error) {
 		throw toHttpError(method, rawPath, error);
 	}
+}
+
+/** Шлюз текущей учётной записи; нет его — 503: маршруту без сессии делать нечего. */
+export function requireGateway(request: BridgeRequest): BridgeGateway {
+	if (request.gateway === null) {
+		const code = APIErrorCodes.SERVICE_UNAVAILABLE;
+		throw fluxerError(request.method, request.path, 503, code, 'Нет соединения с инстансом');
+	}
+	return request.gateway;
 }
 
 export function fluxerError(
