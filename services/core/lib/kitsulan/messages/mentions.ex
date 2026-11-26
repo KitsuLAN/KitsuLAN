@@ -33,27 +33,35 @@ defmodule Kitsulan.Messages.Mentions do
     }
   end
 
-  @doc "Кого упомянули на деле: участники, их роли, @everyone; видят канал; кроме автора."
+  @doc """
+  Кого упомянули на деле: участники, их роли, @everyone; видят канал; кроме
+  автора. Отключившему @everyone или упоминания ролей (Р45) они не в счёт;
+  прямое упоминание — всегда.
+  """
   @spec recipients(t(), State.t(), non_neg_integer(), non_neg_integer()) :: [non_neg_integer()]
   def recipients(mentions, %State{} = state, author_id, channel_id) do
     role_ids = MapSet.new(mentions.role_ids)
+    direct = MapSet.new(mentions.user_ids)
 
     candidates =
-      if mentions.everyone do
-        Map.keys(state.members)
-      else
-        by_role =
-          for {user_id, member} <- state.members,
-              Enum.any?(member.role_ids, &MapSet.member?(role_ids, &1)),
-              do: user_id
-
-        Enum.uniq(mentions.user_ids ++ by_role)
-      end
+      if mentions.everyone or mentions.role_ids != [],
+        do: Map.keys(state.members),
+        else: mentions.user_ids
 
     Enum.filter(candidates, fn user_id ->
       user_id != author_id and
+        mentioned?(state, user_id, direct, role_ids, mentions.everyone) and
         Permissions.has?(Permissions.in_channel(state, user_id, channel_id), :view_channel)
     end)
+  end
+
+  defp mentioned?(state, user_id, direct, role_ids, everyone) do
+    filter = State.mention_filter(state, user_id)
+
+    MapSet.member?(direct, user_id) or
+      (everyone and not filter.everyone) or
+      (not filter.roles and
+         Enum.any?(state.members[user_id].role_ids, &MapSet.member?(role_ids, &1)))
   end
 
   defp ids(regex, content) do

@@ -106,6 +106,16 @@ defmodule Kitsulan.Guilds.Fanout do
     if user_id in user_ids, do: {:read_state_changed, guild_id, channel_id}
   end
 
+  # Личная настройка — только устройствам её владельца.
+  defp deliver(
+         {:notification_settings_updated, user_id, setting},
+         _guild_id,
+         user_id,
+         _old,
+         _new
+       ),
+       do: {:notification_settings_updated, setting}
+
   # Баны — без события клиенту: забаненный получает :guild_removed через
   # :member_removed, остальным бан не виден.
   defp deliver(_event, _guild_id, _user_id, _old, _new), do: nil

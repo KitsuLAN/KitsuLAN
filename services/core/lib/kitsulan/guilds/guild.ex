@@ -9,6 +9,12 @@ defmodule Kitsulan.Guilds.Guild do
     field :description, :string, default: ""
     field :icon_blake3, :binary
     field :owner_id, :id
+
+    # Уровень уведомлений для тех, кто не выбрал свой; :inherit — как :all.
+    field :default_notification_level, Ecto.Enum,
+      values: [inherit: 0, all: 1, mentions: 2, none: 3],
+      default: :inherit
+
     timestamps()
   end
 end

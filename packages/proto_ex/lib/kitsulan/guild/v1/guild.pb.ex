@@ -72,6 +72,11 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :description, 3, type: :string
   field :icon_blake3, 4, type: :bytes, json_name: "iconBlake3"
   field :owner_id, 5, type: :fixed64, json_name: "ownerId"
+
+  field :default_notification_level, 6,
+    type: Kitsulan.Settings.V1.NotificationLevel,
+    json_name: "defaultNotificationLevel",
+    enum: true
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -223,6 +228,12 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
   field :name, 2, proto3_optional: true, type: :string
   field :description, 3, proto3_optional: true, type: :string
   field :icon_blake3, 4, proto3_optional: true, type: :bytes, json_name: "iconBlake3"
+
+  field :default_notification_level, 5,
+    proto3_optional: true,
+    type: Kitsulan.Settings.V1.NotificationLevel,
+    json_name: "defaultNotificationLevel",
+    enum: true
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do

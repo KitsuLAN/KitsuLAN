@@ -10,6 +10,9 @@ defmodule Kitsulan.Guilds.State do
 
   alias Kitsulan.Guilds.{Ban, Channel, Guild, Member, Overwrite, Role}
   alias Kitsulan.Repo
+  alias Kitsulan.Settings.NotificationSetting
+
+  @type mention_filter :: %{everyone: boolean(), roles: boolean()}
 
   @type t :: %__MODULE__{
           guild: Guild.t(),
@@ -17,6 +20,7 @@ defmodule Kitsulan.Guilds.State do
           channels: %{non_neg_integer() => Channel.t()},
           members: %{non_neg_integer() => Member.t()},
           bans: MapSet.t(non_neg_integer()),
+          mention_filters: %{non_neg_integer() => mention_filter()},
           sessions: %{pid() => non_neg_integer()},
           online: MapSet.t(non_neg_integer()),
           watchers: %{pid() => MapSet.t(non_neg_integer())},
@@ -25,7 +29,11 @@ defmodule Kitsulan.Guilds.State do
           counts_timer: reference() | nil
         }
 
-  # Поля ниже `bans` — состояние времени работы, их ведёт процесс гильдии,
+  # mention_filters — кто из участников отключил @everyone или упоминания ролей
+  # (Р45): так счётчик упоминаний не ходит за настройками в базу. Только
+  # участники с отключённым, остальные — по умолчанию.
+  #
+  # Поля ниже `mention_filters` — состояние времени работы, их ведёт процесс гильдии,
   # команды их не трогают:
   # * sessions — сессии шлюза участников, подписанные на гильдию (pid → user_id);
   # * online — участники в сети (Kitsulan.Presence);
@@ -38,6 +46,7 @@ defmodule Kitsulan.Guilds.State do
     channels: %{},
     members: %{},
     bans: MapSet.new(),
+    mention_filters: %{},
     sessions: %{},
     online: MapSet.new(),
     watchers: %{},
@@ -81,9 +90,31 @@ defmodule Kitsulan.Guilds.State do
       members:
         Repo.all(from m in Member, where: m.guild_id == ^id)
         |> Map.new(&{&1.user_id, %{&1 | role_ids: Map.get(member_roles, &1.user_id, [])}}),
-      bans: Repo.all(from b in Ban, where: b.guild_id == ^id, select: b.user_id) |> MapSet.new()
+      bans: Repo.all(from b in Ban, where: b.guild_id == ^id, select: b.user_id) |> MapSet.new(),
+      mention_filters:
+        Repo.all(
+          from s in NotificationSetting,
+            where: s.guild_id == ^id and is_nil(s.channel_id),
+            where: s.suppress_everyone or s.suppress_roles
+        )
+        |> Map.new(&{&1.user_id, %{everyone: &1.suppress_everyone, roles: &1.suppress_roles}})
     }
   end
+
+  @no_filter %{everyone: false, roles: false}
+
+  @doc "Что участник отключил в упоминаниях гильдии (Р45)."
+  @spec mention_filter(t(), non_neg_integer()) :: mention_filter()
+  def mention_filter(%__MODULE__{mention_filters: filters}, user_id),
+    do: Map.get(filters, user_id, @no_filter)
+
+  @doc "Обновить фильтр упоминаний участника; ничего не отключено — запись не нужна."
+  @spec put_mention_filter(t(), non_neg_integer(), mention_filter()) :: t()
+  def put_mention_filter(%__MODULE__{} = state, user_id, @no_filter),
+    do: %{state | mention_filters: Map.delete(state.mention_filters, user_id)}
+
+  def put_mention_filter(%__MODULE__{} = state, user_id, filter),
+    do: %{state | mention_filters: Map.put(state.mention_filters, user_id, filter)}
 
   @spec everyone(t()) :: Role.t()
   def everyone(%__MODULE__{guild: guild, roles: roles}), do: Map.fetch!(roles, guild.id)

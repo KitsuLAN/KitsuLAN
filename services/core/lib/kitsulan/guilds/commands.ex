@@ -416,8 +416,8 @@ defmodule Kitsulan.Guilds.Commands do
           Permissions.owner?(state, user_id) ->
             {:error, Error.new(:permission_denied, "владелец не может выйти — удалите гильдию")}
 
-          # 0 — время действия не передано: выход применяется сразу.
-          issued_at_ms > 0 and DateTime.to_unix(member.joined_at, :millisecond) > issued_at_ms ->
+          DateTime.to_unix(member.joined_at, :millisecond) >
+              Kitsulan.OfflineAction.issued_at(issued_at_ms) ->
             {:ok, false, state, []}
 
           true ->
@@ -609,6 +609,14 @@ defmodule Kitsulan.Guilds.Commands do
 
       {:icon_blake3, icon}, {:ok, changes} ->
         {:cont, {:ok, [icon_blake3: icon] ++ changes}}
+
+      {:default_notification_level, level}, {:ok, changes}
+      when level in [:inherit, :all, :mentions, :none] ->
+        {:cont, {:ok, [default_notification_level: level] ++ changes}}
+
+      {:default_notification_level, _unknown}, _acc ->
+        {:halt,
+         {:error, Error.invalid("default_notification_level", "неизвестный уровень уведомлений")}}
     end)
   end
 
@@ -790,5 +798,12 @@ defmodule Kitsulan.Guilds.Commands do
     from m in Member, where: m.guild_id == ^member.guild_id and m.user_id == ^member.user_id
   end
 
-  defp remove_member(state, user_id), do: %{state | members: Map.delete(state.members, user_id)}
+  # Строки настроек уведомлений уходят из базы вместе с участием (каскад).
+  defp remove_member(state, user_id) do
+    %{
+      state
+      | members: Map.delete(state.members, user_id),
+        mention_filters: Map.delete(state.mention_filters, user_id)
+    }
+  end
 end

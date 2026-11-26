@@ -1,0 +1,106 @@
+defmodule Kitsulan.Settings.Commands do
+  @moduledoc """
+  Команды настроек над состоянием гильдии — выполняются в её процессе
+  (`Kitsulan.Guilds.Server.run/2`), как команды гильдии и сообщений.
+
+  Событие `{:notification_settings_updated, user_id, настройка}` процесс
+  гильдии доставляет только сессиям этого пользователя.
+  """
+
+  import Ecto.Query
+
+  alias Kitsulan.{Error, OfflineAction, Repo}
+  alias Kitsulan.Guilds.{Snapshot, State}
+  alias Kitsulan.Settings.NotificationSetting
+
+  @levels [:inherit, :all, :mentions, :none]
+  @guild_only [:suppress_everyone, :suppress_roles, :hide_unread_badge]
+
+  def set_notifications(%State{} = state, user_id, attrs) do
+    channel_id = if attrs.channel_id == 0, do: nil, else: attrs.channel_id
+    key = %{user_id: user_id, guild_id: state.guild.id, channel_id: channel_id}
+
+    with :ok <- check_target(state, user_id, channel_id),
+         :ok <- check_values(attrs, channel_id) do
+      issued = OfflineAction.issued_at(attrs.issued_at_ms)
+      current = Repo.one(target(key))
+
+      if current && current.updated_at_ms > issued do
+        {:ok, %{setting: current, applied: false}, state, []}
+      else
+        setting = save!(current, key, values(attrs, issued))
+        state = if channel_id, do: state, else: put_filter(state, user_id, setting)
+
+        {:ok, %{setting: setting, applied: true}, state,
+         [{:notification_settings_updated, user_id, setting}]}
+      end
+    end
+  end
+
+  # Гильдия и канал — только свои и видимые; чужое неотличимо от несуществующего.
+  defp check_target(state, user_id, channel_id) do
+    cond do
+      not Map.has_key?(state.members, user_id) ->
+        {:error, Error.new(:not_found, "гильдия не найдена")}
+
+      channel_id != nil and not Snapshot.visible?(state, user_id, channel_id) ->
+        {:error, Error.new(:not_found, "канал не найден")}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp check_values(attrs, channel_id) do
+    cond do
+      attrs.level not in @levels ->
+        {:error, Error.invalid("level", "неизвестный уровень уведомлений")}
+
+      attrs.muted_until_ms < 0 ->
+        {:error, Error.invalid("muted_until_ms", "время не может быть отрицательным")}
+
+      channel_id != nil and Enum.any?(@guild_only, &Map.fetch!(attrs, &1)) ->
+        field = Enum.find(@guild_only, &Map.fetch!(attrs, &1))
+        {:error, Error.invalid(to_string(field), "только для гильдии целиком")}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp target(%{channel_id: nil} = key) do
+    from s in NotificationSetting,
+      where: s.user_id == ^key.user_id and s.guild_id == ^key.guild_id and is_nil(s.channel_id)
+  end
+
+  defp target(key) do
+    from s in NotificationSetting,
+      where:
+        s.user_id == ^key.user_id and s.guild_id == ^key.guild_id and
+          s.channel_id == ^key.channel_id
+  end
+
+  defp values(attrs, issued) do
+    attrs
+    |> Map.take([:level, :muted, :muted_until_ms | @guild_only])
+    |> Map.put(:updated_at_ms, issued)
+  end
+
+  # Строка остаётся и тогда, когда всё вернули по умолчанию: она хранит время
+  # последнего изменения, иначе запоздавшее офлайн-действие применилось бы.
+  # Писатель строк гильдии один — её процесс, поэтому без upsert.
+  defp save!(nil, key, values),
+    do: Repo.insert!(struct(NotificationSetting, Map.merge(key, values)))
+
+  defp save!(current, key, values) do
+    Repo.update_all(target(key), set: Map.to_list(values))
+    struct(current, values)
+  end
+
+  defp put_filter(state, user_id, setting) do
+    State.put_mention_filter(state, user_id, %{
+      everyone: setting.suppress_everyone,
+      roles: setting.suppress_roles
+    })
+  end
+end

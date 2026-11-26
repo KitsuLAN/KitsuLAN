@@ -281,6 +281,11 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
 
     assert {:ok, %{applied: false, message: %{content: "с ноутбука"}}} =
              edit.("с телефона", now - 60_000)
+
+    # Убежавшие на час часы не перебивают правку, сделанную позже: будущее —
+    # это время сервера.
+    assert {:ok, %{applied: true}} = edit.("из будущего", now + 3_600_000)
+    assert {:ok, %{applied: true, message: %{content: "сейчас"}}} = edit.("сейчас", 0)
   end
 
   test "страницы истории: до, после, вокруг", %{conn: conn} = ctx do

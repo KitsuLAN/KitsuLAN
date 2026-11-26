@@ -1,7 +1,8 @@
 syntax = "proto3";
 
-// Личные настройки, общие для всех устройств пользователя (Ш4). Пока —
-// только уведомления.
+// Личные настройки, общие для всех устройств пользователя (Ш4.4). Пока —
+// только уведомления. Изменение приходит всем устройствам событием
+// `NotificationSettingsUpdated`.
 //
 // Каждая команда здесь — офлайн-действие (Р23): клиент может выполнить её
 // без сети и отправить позже. Она несёт `issued_at_ms`, и сервер применяет
@@ -10,24 +11,36 @@ package kitsulan.settings.v1;
 
 // Что уведомлять.
 enum NotificationLevel {
-  // Наследовать: канал — как его гильдия, гильдия — по умолчанию инстанса.
+  // Наследовать: канал — как его гильдия, гильдия — как
+  // `Guild.default_notification_level`.
   NOTIFICATION_LEVEL_UNSPECIFIED = 0;
   NOTIFICATION_LEVEL_ALL = 1;
   NOTIFICATION_LEVEL_MENTIONS = 2;
   NOTIFICATION_LEVEL_NONE = 3;
 }
 
-// Уведомления гильдии или одного её канала.
+// Уведомления гильдии или одного её канала. Нет настройки — всё по
+// умолчанию: уровень наследуется, ничего не заглушено и не отключено.
 message NotificationSettings {
   fixed64 guild_id = 1;
   // 0 — гильдия целиком.
   fixed64 channel_id = 2;
   NotificationLevel level = 3;
+  // Заглушённое не уведомляет и не входит в значок непрочитанного: его
+  // скрывает клиент. Упоминания сервер считает и в заглушённом.
   bool muted = 4;
   // Заглушено до этого момента; 0 — пока не включат.
   int64 muted_until_ms = 5;
   // Время действия, которое изменило настройку последним (`issued_at_ms`).
   int64 updated_at_ms = 6;
+
+  // Только для гильдии целиком (`channel_id` = 0), у канала не действуют (Р45).
+  // @everyone не считается упоминанием: не растит `ReadState.mention_count`.
+  bool suppress_everyone = 7;
+  // Упоминания ролей не считаются; прямое упоминание считается всегда.
+  bool suppress_roles = 8;
+  // Не показывать значок непрочитанного гильдии; упоминания — показывать.
+  bool hide_unread_badge = 9;
 }
 
 service SettingsService {
@@ -46,6 +59,10 @@ message SetNotificationSettingsRequest {
   // Когда пользователь изменил настройку: время устройства, сверенное с
   // сервером (docs/contracts/transport.md, «Офлайн-действия»).
   int64 issued_at_ms = 6;
+  // Только для гильдии целиком; у канала должны быть false.
+  bool suppress_everyone = 7;
+  bool suppress_roles = 8;
+  bool hide_unread_badge = 9;
 }
 
 message SetNotificationSettingsResponse {

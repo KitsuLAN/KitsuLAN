@@ -1,0 +1,25 @@
+defmodule Kitsulan.Settings.NotificationSetting do
+  @moduledoc """
+  Уведомления пользователя для гильдии целиком (`channel_id` nil) или одного
+  её канала (settings.v1.NotificationSettings). `level` — `:inherit` (канал —
+  как гильдия, гильдия — как `Guild.default_notification_level`), `:all`,
+  `:mentions`, `:none`.
+  """
+  use Ecto.Schema
+
+  @type t :: %__MODULE__{}
+
+  @primary_key false
+  schema "notification_settings" do
+    field :guild_id, :id
+    field :user_id, :id
+    field :channel_id, :id
+    field :level, Ecto.Enum, values: [inherit: 0, all: 1, mentions: 2, none: 3], default: :inherit
+    field :muted, :boolean, default: false
+    field :muted_until_ms, :integer, default: 0
+    field :suppress_everyone, :boolean, default: false
+    field :suppress_roles, :boolean, default: false
+    field :hide_unread_badge, :boolean, default: false
+    field :updated_at_ms, :integer
+  end
+end

@@ -15,6 +15,7 @@ defmodule KitsulanWeb.Router do
       KitsulanWeb.Rpc.InstanceService,
       KitsulanWeb.Rpc.IdentityService,
       KitsulanWeb.Rpc.GuildService,
-      KitsulanWeb.Rpc.MessageService
+      KitsulanWeb.Rpc.MessageService,
+      KitsulanWeb.Rpc.SettingsService
     ]
 end

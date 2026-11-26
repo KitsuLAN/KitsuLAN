@@ -84,13 +84,14 @@ defmodule Kitsulan.Messages.ReadStates do
 
   @doc """
   Отметка прочитанного: только растёт (повтор и старый id безвредны);
-  упоминания пересчитываются после новой отметки.
+  упоминания пересчитываются после новой отметки — с учётом отключённого
+  участником (`filter`, Р45).
   """
-  @spec ack!(non_neg_integer(), non_neg_integer(), non_neg_integer(), map()) :: view()
-  def ack!(user_id, channel_id, message_id, member) do
+  @spec ack!(non_neg_integer(), non_neg_integer(), non_neg_integer(), map(), map()) :: view()
+  def ack!(user_id, channel_id, message_id, member, filter) do
     current = get(user_id, channel_id, member)
     last_read = max(current.last_read_message_id, message_id)
-    mentions = count_mentions(channel_id, user_id, member.role_ids, last_read)
+    mentions = count_mentions(channel_id, user_id, member.role_ids, last_read, filter)
 
     Repo.insert_all(
       ReadState,
@@ -144,12 +145,16 @@ defmodule Kitsulan.Messages.ReadStates do
       where: is_nil(m.author_id) or m.author_id != ^user_id
   end
 
-  defp count_mentions(channel_id, user_id, role_ids, last_read) do
+  defp count_mentions(channel_id, user_id, role_ids, last_read, filter) do
+    everyone = not filter.everyone
+    role_ids = if filter.roles, do: [], else: role_ids
+
     channel_id
     |> unread_query(user_id, last_read)
     |> where(
       [m],
-      m.mention_everyone or fragment("? = ANY(?)", ^user_id, m.mention_user_ids) or
+      (^everyone and m.mention_everyone) or
+        fragment("? = ANY(?)", ^user_id, m.mention_user_ids) or
         fragment("? && ?", m.mention_role_ids, type(^role_ids, {:array, :integer}))
     )
     |> count()
