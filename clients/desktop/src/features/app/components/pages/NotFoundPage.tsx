@@ -4,7 +4,7 @@ import {Routes} from '@app/app/Routes';
 import styles from '@app/features/app/components/pages/NotFoundPage.module.css';
 import {Link} from '@app/features/platform/components/router/RouterReact';
 import {Button} from '@app/features/ui/button/Button';
-import {FluxerIcon} from '@app/features/ui/components/icons/FluxerIcon';
+import {AppIcon} from '@app/features/ui/components/icons/AppIcon';
 import {useFluxerDocumentTitle} from '@app/features/window/hooks/useFluxerDocumentTitle';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -20,7 +20,7 @@ export const NotFoundPage = observer(() => {
 	useFluxerDocumentTitle(i18n._(PAGE_NOT_FOUND_TITLE_DESCRIPTOR));
 	return (
 		<div className={styles.container} data-flx="app.not-found-page.container">
-			<FluxerIcon className={styles.icon} data-flx="app.not-found-page.icon" />
+			<AppIcon className={styles.icon} data-flx="app.not-found-page.icon" />
 			<div className={styles.content} data-flx="app.not-found-page.content">
 				<h1 className={styles.title} data-flx="app.not-found-page.title">
 					<Trans>404: page not found</Trans>

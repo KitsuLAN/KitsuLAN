@@ -14,7 +14,7 @@ import type {Account} from '@app/features/platform/state/AuthSession';
 import {ResetClientStateReason, resetClientState} from '@app/features/platform/state/ResetClientState';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {Button} from '@app/features/ui/button/Button';
-import {FluxerIcon} from '@app/features/ui/components/icons/FluxerIcon';
+import {AppIcon} from '@app/features/ui/components/icons/AppIcon';
 import {MS_PER_SECOND} from '@fluxer/date_utils/src/DateConstants';
 import {Trans, useLingui} from '@lingui/react/macro';
 import type React from 'react';
@@ -160,7 +160,7 @@ export const BootstrapErrorScreen: React.FC<BootstrapErrorScreenProps> = ({error
 	}
 	return (
 		<div className={styles.errorFallbackContainer} data-flx="app.bootstrap-error-screen.error-fallback-container">
-			<FluxerIcon className={styles.errorFallbackIcon} data-flx="app.bootstrap-error-screen.error-fallback-icon" />
+			<AppIcon className={styles.errorFallbackIcon} data-flx="app.bootstrap-error-screen.error-fallback-icon" />
 			<div className={styles.errorFallbackContent} data-flx="app.bootstrap-error-screen.error-fallback-content">
 				<h1 className={styles.errorFallbackTitle} data-flx="app.bootstrap-error-screen.error-fallback-title">
 					{unreachable ? <Trans>Can't connect</Trans> : <Trans>Failed to start</Trans>}

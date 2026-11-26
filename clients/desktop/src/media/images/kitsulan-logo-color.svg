@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Временный знак KitsuLAN: лисья голова в оранжевом круге. -->
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 512 512">
+  <circle cx="256" cy="256" r="256" fill="#ea580c"/>
+  <path fill="#fff" fill-rule="evenodd" d="M136 132 204 228h104l68-96 20 138-140 126-140-126Zm52 148 38 20h-38Zm136 0-38 20h38Z"/>
+</svg>

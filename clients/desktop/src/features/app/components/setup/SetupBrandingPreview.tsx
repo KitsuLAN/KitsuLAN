@@ -5,9 +5,9 @@ import type {SetupBrandingAssetKind} from '@app/features/app/components/setup/Se
 import {PRODUCT_NAME} from '@app/features/app/config/ProductConstants';
 import {getLocaleDirection} from '@app/features/i18n/utils/LocaleDirection';
 import {contrastRatio, getInstanceBrandVariables} from '@app/features/theme/utils/InstanceBrandColors';
-import {FluxerWordmark} from '@app/features/ui/components/icons/FluxerWordmark';
+import {AppWordmark} from '@app/features/ui/components/icons/AppWordmark';
 import {SegmentedTabs} from '@app/features/ui/segmented_tabs/SegmentedTabs';
-import FluxerLogoAsset from '@app/media/images/fluxer-logo-color.svg?react';
+import AppLogoAsset from '@app/media/images/kitsulan-logo-color.svg?react';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {GlobeIcon, LockSimpleIcon, MinusIcon, SquareIcon, XIcon} from '@phosphor-icons/react';
@@ -221,7 +221,7 @@ function PreviewWordmark({brand, className}: {brand: ResolvedPreviewBrand; class
 		[brand.productName, brand.wordmarkUrl],
 	);
 	return (
-		<FluxerWordmark
+		<AppWordmark
 			key={brand.wordmarkUrl ?? brand.productName}
 			className={className}
 			branding={branding}
@@ -245,7 +245,7 @@ function PreviewLogo({brand, className}: {brand: ResolvedPreviewBrand; className
 	}
 	if (brand.showBundledLogo) {
 		return (
-			<FluxerLogoAsset
+			<AppLogoAsset
 				className={className}
 				aria-hidden="true"
 				data-flx="app.setup.setup-branding-preview.preview-logo.fluxer-logo-asset"
@@ -334,7 +334,7 @@ function SignInPreview({brand, highlight, onSelect}: SceneProps) {
 									data-flx="app.setup.setup-branding-preview.sign-in-preview.img"
 								/>
 							) : (
-								<FluxerLogoAsset
+								<AppLogoAsset
 									aria-hidden="true"
 									data-flx="app.setup.setup-branding-preview.sign-in-preview.fluxer-logo-asset"
 								/>

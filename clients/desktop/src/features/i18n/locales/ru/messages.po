@@ -1978,7 +1978,7 @@ msgid "{productName} {version} is available. Update it with your package manager
 msgstr "Доступна новая версия {productName} {version}. Обновите её с помощью менеджера пакетов или скачайте новую версию."
 
 #. Accessible label for the Fluxer application icon.
-#: src/features/ui/components/icons/FluxerIconMark.tsx
+#: src/features/ui/components/icons/AppIconMark.tsx
 msgid "{productName} application icon"
 msgstr "Значок приложения {productName}"
 
@@ -2192,7 +2192,7 @@ msgid "{productName} won't update while starting. When an update is available, y
 msgstr "{productName} не будет обновляться во время запуска. Когда обновление будет доступно, вы сможете установить его в приложении в любое время. Вступит в силу при следующем запуске {productName}."
 
 #. Accessible label for the application wordmark.
-#: src/features/ui/components/icons/FluxerWordmark.tsx
+#: src/features/ui/components/icons/AppWordmark.tsx
 msgid "{productName} wordmark"
 msgstr "Текстовый логотип {productName}"
 
