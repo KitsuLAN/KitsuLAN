@@ -1,8 +1,9 @@
 defmodule Kitsulan.Settings do
   @moduledoc """
   Личные настройки пользователя, общие для его устройств (settings.v1):
-  уведомления гильдий и каналов (Р45) и настройки аккаунта (Р41, Р46).
-  Всё — у аккаунта на сервере: потеря устройства ничего не уносит.
+  уведомления гильдий и каналов (Р45) и настройки аккаунта (Р41, Р46): статус,
+  язык, вид чата, папки гильдий и блок настроек клиента. Всё — у аккаунта на
+  сервере: потеря устройства ничего не уносит.
 
   Изменение идёт через процесс гильдии (`Kitsulan.Settings.Commands`): он
   единственный писатель строк своей гильдии, держит в памяти, кто отключил
@@ -17,9 +18,10 @@ defmodule Kitsulan.Settings do
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.Server
-  alias Kitsulan.Settings.{Commands, NotificationSetting, UserSetting}
+  alias Kitsulan.Settings.{AccountFields, Commands, NotificationSetting, UserSetting}
 
-  @nsfw_displays [:default, :show, :warn, :hide]
+  # Как у synced_preferences Fluxer.
+  @max_preferences_bytes 512 * 1024
 
   @doc "Все настройки уведомлений пользователя — для `Ready`: гильдии и личные каналы."
   @spec notification_settings(non_neg_integer()) :: [NotificationSetting.t()]
@@ -54,41 +56,125 @@ defmodule Kitsulan.Settings do
     do: Repo.get(UserSetting, user_id) || %UserSetting{user_id: user_id}
 
   @doc """
-  Заменить настройки аккаунта. Офлайн-действие по времени (Р23). Писателей
-  несколько — устройства пользователя, поэтому сравнение времени — в самой
-  базе, одним запросом: одновременные запросы не перебьют более позднее.
+  С каким статусом появиться сессии, которая его не назвала (`Identify`
+  без статуса): выбранный в настройках. «Невидимка» для других — «не в сети».
   """
-  @spec set_user_settings(non_neg_integer(), map()) ::
-          {:ok, %{setting: UserSetting.t(), applied: boolean()}} | {:error, Kitsulan.Error.t()}
-  def set_user_settings(user_id, %{nsfw_display: display} = attrs)
-      when display in @nsfw_displays do
-    issued = OfflineAction.issued_at(attrs.issued_at_ms)
-
-    {count, _} =
-      Repo.insert_all(
-        UserSetting,
-        [%{user_id: user_id, nsfw_display: display, updated_at_ms: issued}],
-        on_conflict:
-          from(s in UserSetting,
-            where: s.updated_at_ms <= ^issued,
-            update: [set: [nsfw_display: ^display, updated_at_ms: ^issued]]
-          ),
-        conflict_target: :user_id
-      )
-
-    setting = user_settings(user_id)
-
-    if count == 1 do
-      Phoenix.PubSub.broadcast(
-        Kitsulan.PubSub,
-        "user:#{user_id}",
-        {:user_settings_changed, setting}
-      )
+  @spec chosen_presence(non_neg_integer()) :: Kitsulan.Presence.status()
+  def chosen_presence(user_id) do
+    case user_settings(user_id).fields do
+      %{status: {:idle, _}} -> :idle
+      %{status: {:do_not_disturb, _}} -> :do_not_disturb
+      %{status: {:invisible, _}} -> :offline
+      _ -> :online
     end
-
-    {:ok, %{setting: setting, applied: count == 1}}
   end
 
-  def set_user_settings(_user_id, _attrs),
-    do: {:error, Kitsulan.Error.invalid("nsfw_display", "неизвестный способ показа NSFW")}
+  @doc """
+  Изменить настройки аккаунта. `attrs`:
+
+  * `changes` — `%{поле => значение}` из `AccountFields`; каждое поле —
+    офлайн-действие по своему времени (Р23): старше последнего изменения
+    этого поля — не применяется, `applied: false`;
+  * `preferences` — новый блок настроек клиента или nil (не менять); пишется,
+    только если `preferences_version` совпала с текущей. Не совпала —
+    `{:conflict, текущие}`, не применено ничего;
+  * `issued_at_ms`.
+
+  Писателей несколько — устройства пользователя: изменение идёт под
+  блокировкой строки, одновременные запросы сливаются по очереди.
+  """
+  @spec set_user_settings(non_neg_integer(), map()) ::
+          {:ok, %{setting: UserSetting.t(), applied: boolean()}}
+          | {:conflict, UserSetting.t()}
+          | {:error, Kitsulan.Error.t()}
+  def set_user_settings(user_id, attrs) do
+    with :ok <- AccountFields.validate(attrs.changes),
+         :ok <- check_preferences(attrs.preferences) do
+      issued = OfflineAction.issued_at(attrs.issued_at_ms)
+
+      case Repo.transaction(fn -> merge_locked(user_id, attrs, issued) end) do
+        {:ok, {setting, applied, changed}} ->
+          if changed do
+            Phoenix.PubSub.broadcast(
+              Kitsulan.PubSub,
+              "user:#{user_id}",
+              {:user_settings_changed, setting}
+            )
+          end
+
+          {:ok, %{setting: setting, applied: applied}}
+
+        {:error, {:conflict, current}} ->
+          {:conflict, current}
+      end
+    end
+  end
+
+  defp check_preferences(preferences) when byte_size(preferences) > @max_preferences_bytes do
+    description = "блок настроек клиента больше #{div(@max_preferences_bytes, 1024)} КиБ"
+
+    {:error,
+     Kitsulan.Error.new(:limit_exceeded, description,
+       field_violations: [{"client_preferences", description}]
+     )}
+  end
+
+  defp check_preferences(_preferences), do: :ok
+
+  defp merge_locked(user_id, attrs, issued) do
+    Repo.insert_all(UserSetting, [%{user_id: user_id}],
+      on_conflict: :nothing,
+      conflict_target: :user_id
+    )
+
+    current = Repo.one!(from s in UserSetting, where: s.user_id == ^user_id, lock: "FOR UPDATE")
+
+    with {:ok, preferences} <- merge_preferences(current, attrs) do
+      {fields, applied} = merge_fields(current.fields, attrs.changes, issued)
+      changed = fields != current.fields or preferences != nil
+
+      if changed do
+        setting =
+          current
+          |> Ecto.Changeset.change(
+            Map.merge(preferences || %{}, %{
+              fields: fields,
+              updated_at_ms: max(current.updated_at_ms, issued)
+            })
+          )
+          |> Repo.update!()
+
+        {setting, applied, true}
+      else
+        {current, applied, false}
+      end
+    else
+      :conflict -> Repo.rollback({:conflict, current})
+    end
+  end
+
+  defp merge_preferences(_current, %{preferences: nil}), do: {:ok, nil}
+
+  defp merge_preferences(current, %{preferences: bytes, preferences_version: version}) do
+    if version == current.preferences_version do
+      {:ok,
+       %{
+         preferences: if(bytes == "", do: nil, else: bytes),
+         preferences_version: current.preferences_version + 1
+       }}
+    else
+      :conflict
+    end
+  end
+
+  # Поле применяется, если действие не старше его последнего изменения;
+  # одинаковое время — применяется: повтор той же команды безвреден.
+  defp merge_fields(fields, changes, issued) do
+    Enum.reduce(changes, {fields, true}, fn {name, value}, {fields, applied} ->
+      case Map.get(fields, name) do
+        {_value, at} when at > issued -> {fields, false}
+        _ -> {Map.put(fields, name, {value, issued}), applied}
+      end
+    end)
+  end
 end

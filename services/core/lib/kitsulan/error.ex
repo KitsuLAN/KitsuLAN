@@ -25,7 +25,8 @@ defmodule Kitsulan.Error do
           field_violations: [{field :: String.t(), description :: String.t()}],
           retry_after_ms: non_neg_integer(),
           rate_limit_scope: rate_limit_scope(),
-          rate_limit_scope_id: non_neg_integer()
+          rate_limit_scope_id: non_neg_integer(),
+          details: [struct()]
         }
 
   defstruct code: :internal,
@@ -33,7 +34,10 @@ defmodule Kitsulan.Error do
             field_violations: [],
             retry_after_ms: 0,
             rate_limit_scope: nil,
-            rate_limit_scope_id: 0
+            rate_limit_scope_id: 0,
+            # Сообщения Protobuf сверх `common.v1.Error` для `details` конверта
+            # Connect. Кладёт их слой RPC: контексты о контракте не знают.
+            details: []
 
   @spec new(code(), String.t(), keyword()) :: t()
   def new(code, message, opts \\ []), do: struct!(%__MODULE__{code: code, message: message}, opts)

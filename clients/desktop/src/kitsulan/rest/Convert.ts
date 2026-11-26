@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Наши сообщения Protobuf → формы данных Fluxer (snake_case JSON, id — строки).
 
+import {normalizeLocale} from '@app/app/I18n';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {type User, UserFlag} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {i18n} from '@lingui/core';
 
 /** Snowflake: у нас bigint, у Fluxer — строка. */
 export const id = (value: bigint): string => value.toString();
@@ -43,6 +45,9 @@ export function userPartial(user: User | undefined): UserPartial {
 export function clientInfo() {
 	return {kind: ClientKind.WEB, version: '0.1.0'};
 }
+
+/** Язык интерфейса, загруженный на устройстве. */
+export const deviceLocale = (): string => normalizeLocale(i18n.locale);
 
 /** Имя устройства для списка устройств: браузер и система. */
 export function deviceName(): string {

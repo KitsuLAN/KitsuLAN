@@ -4,7 +4,7 @@ import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translat
 import type {Event, Ready} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {Channel} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
-import type {NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
 const NONCE_MAP_LIMIT = 1024;
 
@@ -66,12 +66,15 @@ export class SessionMirror {
 	 */
 	private readonly nonces = new NonceMap(NONCE_MAP_LIMIT);
 	private readonly counts = new Map<bigint, GuildCounts>();
+	/** Настройки аккаунта: для моста — ответ на запрос настроек и версия блока настроек клиента. */
+	private settings: UserSettings | undefined;
 	private nextNonce = 1n;
 
-	context(nowMs: number): TranslateContext {
+	context(nowMs: number, deviceLocale: string): TranslateContext {
 		return {
 			selfId: this.selfId,
 			nowMs,
+			deviceLocale,
 			user: (userId) => this.users.get(userId),
 			channel: (channelId) => this.channels.get(channelId),
 			children: (categoryId) => [...this.channels.values()].filter((channel) => channel.parentId === categoryId),
@@ -117,6 +120,21 @@ export class SessionMirror {
 		return own;
 	}
 
+	userSettings(): UserSettings | undefined {
+		return this.settings;
+	}
+
+	/**
+	 * Настройки из ответа команды или ошибки. Порядка с событиями у ответа нет, поэтому они берутся,
+	 * только если блок настроек клиента в них новее: тогда новее и всё остальное — сервер отдал
+	 * состояние после записи, о которой событие ещё не пришло.
+	 */
+	observeUserSettings(settings: UserSettings): void {
+		if (this.settings === undefined || settings.clientPreferencesVersion > this.settings.clientPreferencesVersion) {
+			this.settings = settings;
+		}
+	}
+
 	/** Nonce ядра для отправки: тот же для того же nonce Fluxer (повтор), новый случайный — иначе. */
 	outgoingNonce(fluxerNonce: string | undefined): bigint {
 		if (fluxerNonce === undefined || fluxerNonce.length === 0) return randomNonce();
@@ -131,6 +149,7 @@ export class SessionMirror {
 		this.notifications.clear();
 		this.requests.clear();
 		this.counts.clear();
+		this.settings = undefined;
 	}
 
 	/** Новая сессия: прошлое забыто, как и в хранилищах Fluxer после READY. */
@@ -147,6 +166,7 @@ export class SessionMirror {
 		}
 		for (const channel of ready.directChannels) this.directChannels.add(channel.channelId);
 		for (const row of ready.notificationSettings) this.rememberNotification(row);
+		this.settings = ready.userSettings;
 	}
 
 	/** Запомнить, что принесло событие, — после перевода: переводчик видит состояние до него. */
@@ -197,6 +217,9 @@ export class SessionMirror {
 				return;
 			case 'notificationSettingsUpdated':
 				if (kind.value.settings !== undefined) this.rememberNotification(kind.value.settings);
+				return;
+			case 'userSettingsUpdated':
+				if (kind.value.settings !== undefined) this.settings = kind.value.settings;
 				return;
 			default:
 				return;

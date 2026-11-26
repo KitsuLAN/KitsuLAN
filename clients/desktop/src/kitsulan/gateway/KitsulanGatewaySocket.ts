@@ -19,24 +19,26 @@ import {DeferredEmits} from '@app/kitsulan/gateway/DeferredEmits';
 import {type CoreEvent, createGatewayCore, type GatewayCore} from '@app/kitsulan/gateway/GatewayCoreModule';
 import {knownChannelMessages, replaceWithLatestPage} from '@app/kitsulan/gateway/MessageWindow';
 import {SessionMirror} from '@app/kitsulan/gateway/SessionMirror';
+import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {channelChanges, latestPage} from '@app/kitsulan/gateway/translate/Changes';
-import type {Dispatch, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
+import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
 import {readyPayload} from '@app/kitsulan/gateway/translate/Ready';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
-import {id, snowflake} from '@app/kitsulan/rest/Convert';
+import {deviceLocale, id, snowflake} from '@app/kitsulan/rest/Convert';
 import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
 import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
 import {
 	ClientFrameSchema,
 	type Event,
-	type PresenceStatus,
+	PresenceStatus,
 	type Ready,
 	ServerFrameSchema,
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {GetChannelChangesResponseSchema} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+import type {UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 import EventEmitter from 'eventemitter3';
 
 export interface KitsulanGatewaySocketOptions {
@@ -44,7 +46,7 @@ export interface KitsulanGatewaySocketOptions {
 	/** Адрес инстанса без `/rpc`. */
 	readonly rpcBaseUrl: string;
 	readonly token: string;
-	/** Статус Fluxer, с которым появиться; null — «в сети». */
+	/** Статус Fluxer, с которым появиться; null — выбранный в настройках аккаунта: его знает ядро. */
 	readonly status: string | null;
 	/** Показан ли восстановленный из снимка экран (`Initialization.isStale`). */
 	readonly showsRestoredView: () => boolean;
@@ -96,7 +98,7 @@ export class KitsulanGatewaySocket
 		super();
 		this.log = new Logger(options.logName ?? 'Gateway');
 		this.token = options.token;
-		this.status = presenceStatus(options.status);
+		this.status = options.status === null ? PresenceStatus.UNSPECIFIED : presenceStatus(options.status);
 		this.emits = new DeferredEmits({
 			showsRestoredView: options.showsRestoredView,
 			overflow: () => this.restartSession('очередь событий переполнилась до показа экрана'),
@@ -197,7 +199,7 @@ export class KitsulanGatewaySocket
 	}
 
 	translateContext(): TranslateContext {
-		return this.mirror.context(Date.now());
+		return this.mirror.context(Date.now(), deviceLocale());
 	}
 
 	/** Ядро ведёт канал от `pts` истории: события новее — применять, пропуск — догонять (Р65). */
@@ -219,6 +221,21 @@ export class KitsulanGatewaySocket
 
 	directChannelOpened(channelId: bigint, peer: User | undefined): void {
 		this.mirror.observeDirectChannel(channelId, peer);
+	}
+
+	userSettings(): UserSettings | undefined {
+		return this.mirror.userSettings();
+	}
+
+	userSettingsObserved(settings: UserSettings): void {
+		this.mirror.observeUserSettings(settings);
+	}
+
+	/** В очередь событий, за уже пришедшими: Fluxer увидит настройки не раньше событий до них. */
+	refreshUserSettings(): void {
+		const settings = this.mirror.userSettings();
+		if (this.sessionId === null || settings === undefined) return;
+		this.pushDispatch(dispatch('USER_SETTINGS_UPDATE', accountSettings(settings, deviceLocale())), 0);
 	}
 
 	// --- Обработка событий Fluxer ---
@@ -474,7 +491,7 @@ export class KitsulanGatewaySocket
 	}
 
 	private handleReady(ready: Ready, byteSize: number): void {
-		const data = readyPayload(ready);
+		const data = readyPayload(ready, deviceLocale());
 		this.mirror.observeReady(ready);
 		this.sessionId = data.session_id;
 		this.log.info(`Gateway READY, session=${this.sessionId}`);
@@ -484,7 +501,7 @@ export class KitsulanGatewaySocket
 	}
 
 	private handleEvent(event: Event, byteSize: number): void {
-		const dispatches = translateEvent(event, this.mirror.context(Date.now()));
+		const dispatches = translateEvent(event, this.mirror.context(Date.now(), deviceLocale()));
 		this.mirror.observeEvent(event);
 		for (const item of dispatches) this.pushDispatch(item, Math.ceil(byteSize / dispatches.length));
 	}
@@ -501,7 +518,7 @@ export class KitsulanGatewaySocket
 		const generation = this.dispatchGeneration;
 		this.emits.push(bytes.byteLength, CATCH_UP_SCHEDULE, () => {
 			if (generation !== this.dispatchGeneration) return;
-			const context = this.mirror.context(Date.now());
+			const context = this.mirror.context(Date.now(), deviceLocale());
 			try {
 				if (result.case === 'tooLong') {
 					replaceWithLatestPage(latestPage(channelId, result.value, context));

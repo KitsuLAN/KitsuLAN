@@ -246,7 +246,7 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
   test "настройки аккаунта: NSFW по умолчанию, по времени, на все устройства, в Ready",
        %{conn: conn, port: port} = ctx do
     {desk, ready, _} = identify(port, ctx.user)
-    assert ready.user_settings.nsfw_display == :NSFW_DISPLAY_UNSPECIFIED
+    assert ready.user_settings.nsfw_display == nil
 
     set = fn display, at ->
       request = %S.SetUserSettingsRequest{nsfw_display: display, issued_at_ms: at}
@@ -278,6 +278,6 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
     end)
     |> Enum.each(&Task.await/1)
 
-    assert Kitsulan.Settings.user_settings(ctx.user_id).nsfw_display == :warn
+    assert {:warn, _} = Kitsulan.Settings.user_settings(ctx.user_id).fields.nsfw_display
   end
 end

@@ -7,7 +7,8 @@ defmodule KitsulanWeb.Connect do
 
   Запрос: `POST /rpc/<пакет>.<Сервис>/<Метод>`, `Content-Type:
   application/proto`. Успех — `200` и сообщение ответа. Ошибка — конверт
-  Connect в JSON, в `details` — `kitsulan.common.v1.Error` в бинарном виде.
+  Connect в JSON, в `details` — `kitsulan.common.v1.Error` в бинарном виде,
+  за ним — `Kitsulan.Error.details`, если есть.
 
   Чего нет: потоковых вызовов (события идут по шлюзу), `GET` для
   `NO_SIDE_EFFECTS`, сжатия тела. Такой запрос получает ошибку протокола.
@@ -233,9 +234,15 @@ defmodule KitsulanWeb.Connect do
     |> send_json(status, %{
       code: code,
       message: error.message,
-      details: [%{type: @error_type, value: Base.encode64(detail, padding: false)}]
+      details: [
+        %{type: @error_type, value: Base.encode64(detail, padding: false)}
+        | Enum.map(error.details, &extra_detail/1)
+      ]
     })
   end
+
+  defp extra_detail(%module{} = message),
+    do: %{type: module.full_name(), value: Base.encode64(module.encode(message), padding: false)}
 
   defp protocol_error(conn, status, code, message) do
     send_json(conn, status, %{code: code, message: message})

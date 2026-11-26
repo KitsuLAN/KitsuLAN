@@ -12,4 +12,6 @@ export const KitsulanCapabilities = {
 	attachments: false,
 	/** Закладки на сообщения (Р58 «может появиться» — пока спрятаны). */
 	savedMessages: false,
+	/** Предложения скачать приложение: у Fluxer — его собственные, наши — с оболочкой Tauri (Ш5.5). */
+	appDownloads: false,
 } as const;
