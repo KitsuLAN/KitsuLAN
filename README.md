@@ -22,7 +22,7 @@ docker compose up -d
 
 ### 2. Запуск Бэкенда (Core)
 ```bash
-cd services/core
+cd services/core_go
 go run main.go
 ```
 
