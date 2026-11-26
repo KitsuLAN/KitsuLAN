@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
 const WORKSPACE_LOCKFILE: &str = "../Cargo.lock";
-const WASM_PROFILE: &str = "wasm-release";
+pub(crate) const WASM_PROFILE: &str = "wasm-release";
 const LIBFLUXCORE_WASM_SIZE_BUDGET_BYTES: u64 = 300 * 1024;
 const LIBFLUXCORE_INDEX: &str = "// SPDX-License-Identifier: AGPL-3.0-or-later\n\n\
 export * from './libfluxcore_bindgen.js';\n\
@@ -35,7 +35,9 @@ pub fn run_build_app_wasm(args: BuildAppWasmArgs) -> Result<()> {
     let wasm_bindgen = ensure_wasm_bindgen_cli(&locked_wasm_bindgen_version(&app_dir)?)?;
     build_markdown_parser_wasm(&app_dir)?;
     build_libfluxcore_wasm(&app_dir, &wasm_bindgen)?;
-    build_libfluxwebp_wasm(&app_dir, &wasm_bindgen)
+    build_libfluxwebp_wasm(&app_dir, &wasm_bindgen)?;
+    // KitsuLAN: ядро клиента (Р64) — своим модулем рядом.
+    crate::client_core::build_client_core_wasm(&app_dir, &wasm_bindgen)
 }
 
 const WASM_CC_ENV: &str = "CC_wasm32_unknown_unknown";
@@ -285,7 +287,7 @@ fn build_libfluxcore_wasm(app_dir: &Path, wasm_bindgen: &OsStr) -> Result<()> {
     Ok(())
 }
 
-fn run_wasm_bindgen(
+pub(crate) fn run_wasm_bindgen(
     wasm_bindgen: &OsStr,
     wasm: &Path,
     out_dir: &Path,
@@ -302,7 +304,7 @@ fn run_wasm_bindgen(
     )
 }
 
-fn check_wasm_size_budget(path: &Path, budget: u64) -> Result<u64> {
+pub(crate) fn check_wasm_size_budget(path: &Path, budget: u64) -> Result<u64> {
     let size =
         file_size(path)?.ok_or_else(|| anyhow!("wasm build did not emit {}", path.display()))?;
     if size <= budget {
@@ -697,7 +699,7 @@ fn ensure_wasm_bindgen_cli(version: &str) -> Result<OsString> {
     Ok("wasm-bindgen".into())
 }
 
-fn file_size(path: &Path) -> Result<Option<u64>> {
+pub(crate) fn file_size(path: &Path) -> Result<Option<u64>> {
     match fs::metadata(path) {
         Ok(metadata) => Ok(Some(metadata.len())),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -705,11 +707,11 @@ fn file_size(path: &Path) -> Result<Option<u64>> {
     }
 }
 
-fn format_bytes(bytes: u64) -> String {
+pub(crate) fn format_bytes(bytes: u64) -> String {
     format!("{bytes} B")
 }
 
-fn write_with_spdx(path: &Path, content: &str) -> Result<()> {
+pub(crate) fn write_with_spdx(path: &Path, content: &str) -> Result<()> {
     fs::write(
         path,
         format!("// SPDX-License-Identifier: AGPL-3.0-or-later\n{content}"),

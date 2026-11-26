@@ -1,0 +1,38 @@
+# Ядро клиента KitsuLAN (Р64, Р65): шлюз, синхронизация каналов по pts, позже — кеш и несколько
+# инстансов (Ш5.3). Логика — без ввода-вывода (`gateway`), поверх неё драйверы: браузерный (WASM)
+# сейчас, нативный в оболочке Tauri — в Ш5.5.
+[package]
+name = "kitsulan-client-core"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+# Комментарии .proto становятся документацией; их отступы rustdoc принял бы за примеры кода.
+doctest = false
+
+[dependencies]
+prost = "0.14"
+
+# Версии привязаны к wasm-bindgen 0.2.128, которым собраны остальные WASM-крейты (wasm_build
+# требует одну версию в Cargo.lock).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.128"
+wasm-bindgen-futures = "=0.4.78"
+js-sys = "=0.3.105"
+web-sys = { version = "=0.3.105", features = [
+	"BinaryType",
+	"CloseEvent",
+	"Headers",
+	"MessageEvent",
+	"Request",
+	"RequestInit",
+	"Response",
+	"WebSocket",
+] }
+
+[build-dependencies]
+prost-build = "0.14"
+protox = "0.10"

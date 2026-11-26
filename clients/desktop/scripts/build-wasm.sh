@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# WASM-крейты клиента — Markdown-парсер, libfluxcore и libfluxwebp — сборщиком Fluxer
-# (clients/tools/wasm_build). Нужны rustup (версию и wasm32 задаёт clients/rust-toolchain.toml),
+# WASM-крейты клиента — Markdown-парсер, libfluxcore и libfluxwebp сборщиком Fluxer и ядро клиента
+# KitsuLAN (clients/core) — clients/tools/wasm_build. Нужны rustup (версию и wasm32 задаёт clients/rust-toolchain.toml),
 # LLVM с wasm32 (`brew install llvm`) и wasm-bindgen-cli 0.2.128 — clients/README.md.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)

@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Драйвер браузера: WebSocket, таймеры и `fetch` вокруг [`Gateway`]. Наружу — один класс
+//! `GatewayCore`; события интерфейсу — объектами через `onEvent`:
+//!
+//! - `{type: 'state', state: 'connecting' | 'connected' | 'reconnecting' | 'disconnected'}`;
+//! - `{type: 'frame', bytes}` — `ServerFrame` в порядке `seq` и `pts`;
+//! - `{type: 'changes', guildId, channelId, bytes}` — ответ догонки канала;
+//! - `{type: 'fatal', code}` — продолжать бессмысленно (токен, отзыв, версия).
+//!
+//! Глобальные `setTimeout`, `clearTimeout` и `fetch` есть и в окне, и в воркере — ядро можно
+//! унести в воркер без правок.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, VecDeque};
+use std::rc::{Rc, Weak};
+
+use js_sys::{ArrayBuffer, BigInt, Function, Object, Promise, Reflect, Uint8Array};
+use prost::Message as _;
+use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{
+    BinaryType, CloseEvent, Headers, MessageEvent, Request, RequestInit, Response, WebSocket,
+};
+
+use crate::channels::Fetch;
+use crate::gateway::{Config, Event, Gateway, Input, Output, State, Timer};
+use crate::proto::common::ClientInfo;
+use crate::proto::message::GetChannelChangesRequest;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_name = setTimeout)]
+    fn set_timeout(handler: &Function, ms: i32, token: u32) -> i32;
+    #[wasm_bindgen(js_name = clearTimeout)]
+    fn clear_timeout(id: i32);
+    #[wasm_bindgen(js_name = fetch)]
+    fn fetch_request(request: &Request) -> Promise;
+}
+
+fn now_ms() -> u64 {
+    js_sys::Date::now() as u64
+}
+
+/// Замыкания, которые живут столько же, сколько драйвер: одни на все сокеты и таймеры.
+struct Callbacks {
+    open: Closure<dyn FnMut()>,
+    message: Closure<dyn FnMut(MessageEvent)>,
+    close: Closure<dyn FnMut(CloseEvent)>,
+    timer: Closure<dyn FnMut(u32)>,
+}
+
+#[derive(Default)]
+struct Io {
+    socket: Option<WebSocket>,
+    /// Заведённые таймеры: вид → (метка, id `setTimeout`).
+    timers: HashMap<Timer, (u32, i32)>,
+    labels: HashMap<u32, Timer>,
+    next_label: u32,
+}
+
+struct Driver {
+    gateway: RefCell<Gateway>,
+    io: RefCell<Io>,
+    queue: RefCell<VecDeque<Input>>,
+    busy: Cell<bool>,
+    callbacks: RefCell<Option<Callbacks>>,
+    gateway_url: String,
+    rpc_base_url: String,
+    token: String,
+    on_event: Function,
+}
+
+impl Driver {
+    /// Входы обрабатываются строго по одному: интерфейс может позвать ядро из `onEvent`, и такой
+    /// вход встанет в очередь за текущим, а не вклинится в его середину.
+    fn post(self: &Rc<Self>, input: Input) {
+        self.queue.borrow_mut().push_back(input);
+        if self.busy.replace(true) {
+            return;
+        }
+        loop {
+            let next = self.queue.borrow_mut().pop_front();
+            let Some(input) = next else { break };
+            let outputs = self.gateway.borrow_mut().handle(now_ms(), input);
+            for output in outputs {
+                self.perform(output);
+            }
+        }
+        self.busy.set(false);
+    }
+
+    fn perform(self: &Rc<Self>, output: Output) {
+        match output {
+            Output::Open => self.open(),
+            Output::Send(bytes) => {
+                if let Some(socket) = &self.io.borrow().socket {
+                    let _ = socket.send_with_u8_array(&bytes);
+                }
+            }
+            Output::Close { code } => {
+                if let Some(socket) = self.io.borrow_mut().socket.take() {
+                    detach(&socket);
+                    let _ = socket.close_with_code(code);
+                }
+            }
+            Output::SetTimer { timer, after_ms } => self.set_timer(timer, after_ms),
+            Output::CancelTimer(timer) => self.cancel_timer(timer),
+            Output::FetchChanges(fetch) => self.fetch_changes(fetch),
+            Output::Emit(event) => self.emit(event),
+        }
+    }
+
+    fn open(self: &Rc<Self>) {
+        let socket = match WebSocket::new(&self.gateway_url) {
+            Ok(socket) => socket,
+            // Адрес не принят браузером — как обрыв: шлюз сам решит, когда пробовать снова.
+            Err(_) => return self.post(Input::Closed { code: 1006 }),
+        };
+        socket.set_binary_type(BinaryType::Arraybuffer);
+        if let Some(callbacks) = &*self.callbacks.borrow() {
+            socket.set_onopen(Some(callbacks.open.as_ref().unchecked_ref()));
+            socket.set_onmessage(Some(callbacks.message.as_ref().unchecked_ref()));
+            socket.set_onclose(Some(callbacks.close.as_ref().unchecked_ref()));
+        }
+        self.io.borrow_mut().socket = Some(socket);
+    }
+
+    fn set_timer(&self, timer: Timer, after_ms: u64) {
+        self.cancel_timer(timer);
+        let Some(callbacks) = &*self.callbacks.borrow() else {
+            return;
+        };
+        let mut io = self.io.borrow_mut();
+        io.next_label = io.next_label.wrapping_add(1);
+        let label = io.next_label;
+        let delay = i32::try_from(after_ms).unwrap_or(i32::MAX);
+        let id = set_timeout(callbacks.timer.as_ref().unchecked_ref(), delay, label);
+        io.timers.insert(timer, (label, id));
+        io.labels.insert(label, timer);
+    }
+
+    fn cancel_timer(&self, timer: Timer) {
+        let mut io = self.io.borrow_mut();
+        if let Some((label, id)) = io.timers.remove(&timer) {
+            io.labels.remove(&label);
+            clear_timeout(id);
+        }
+    }
+
+    fn timer_fired(self: &Rc<Self>, label: u32) {
+        let timer = {
+            let mut io = self.io.borrow_mut();
+            let Some(timer) = io.labels.remove(&label) else {
+                return;
+            };
+            io.timers.remove(&timer);
+            timer
+        };
+        self.post(Input::Timer(timer));
+    }
+
+    /// `GetChannelChanges` по Connect: POST с бинарным Protobuf и токеном в заголовке.
+    fn fetch_changes(self: &Rc<Self>, fetch: Fetch) {
+        let url = format!(
+            "{}/rpc/kitsulan.message.v1.MessageService/GetChannelChanges",
+            self.rpc_base_url
+        );
+        let body = GetChannelChangesRequest {
+            guild_id: fetch.guild_id,
+            channel_id: fetch.channel_id,
+            since_pts: fetch.since_pts,
+            limit: 0,
+        }
+        .encode_to_vec();
+        let token = self.token.clone();
+        let driver = Rc::downgrade(self);
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = post_proto(&url, &token, &body).await;
+            let Some(driver) = driver.upgrade() else {
+                return;
+            };
+            let channel_id = fetch.channel_id;
+            driver.post(match result {
+                Ok(body) => Input::ChangesLoaded { channel_id, body },
+                Err(_) => Input::ChangesFailed { channel_id },
+            });
+        });
+    }
+
+    fn emit(&self, event: Event) {
+        let object = Object::new();
+        let set = |key: &str, value: &JsValue| {
+            let _ = Reflect::set(&object, &JsValue::from_str(key), value);
+        };
+        match event {
+            Event::State(state) => {
+                set("type", &"state".into());
+                set("state", &state_name(state).into());
+            }
+            Event::Frame(bytes) => {
+                set("type", &"frame".into());
+                set("bytes", &Uint8Array::from(bytes.as_slice()).into());
+            }
+            Event::Changes {
+                guild_id,
+                channel_id,
+                body,
+            } => {
+                set("type", &"changes".into());
+                set("guildId", &BigInt::from(guild_id).into());
+                set("channelId", &BigInt::from(channel_id).into());
+                set("bytes", &Uint8Array::from(body.as_slice()).into());
+            }
+            Event::Fatal { code } => {
+                set("type", &"fatal".into());
+                set("code", &JsValue::from(code));
+            }
+        }
+        // Ошибка обработчика интерфейса — его забота; ядро продолжает.
+        let _ = self.on_event.call1(&JsValue::NULL, &object);
+    }
+
+    fn shutdown(&self) {
+        if let Some(socket) = self.io.borrow_mut().socket.take() {
+            detach(&socket);
+            let _ = socket.close_with_code(1000);
+        }
+        let mut io = self.io.borrow_mut();
+        for (_, (_, id)) in io.timers.drain() {
+            clear_timeout(id);
+        }
+        io.labels.clear();
+    }
+}
+
+fn detach(socket: &WebSocket) {
+    socket.set_onopen(None);
+    socket.set_onmessage(None);
+    socket.set_onclose(None);
+}
+
+fn state_name(state: State) -> &'static str {
+    match state {
+        State::Disconnected => "disconnected",
+        State::Connecting => "connecting",
+        State::Connected => "connected",
+        State::Reconnecting => "reconnecting",
+    }
+}
+
+async fn post_proto(url: &str, token: &str, body: &[u8]) -> Result<Vec<u8>, JsValue> {
+    let headers = Headers::new()?;
+    headers.set("content-type", "application/proto")?;
+    headers.set("authorization", &format!("Bearer {token}"))?;
+    let init = RequestInit::new();
+    init.set_method("POST");
+    init.set_headers(&headers);
+    init.set_body(&Uint8Array::from(body).into());
+    let request = Request::new_with_str_and_init(url, &init)?;
+    let response: Response = JsFuture::from(fetch_request(&request)).await?.dyn_into()?;
+    if !response.ok() {
+        return Err(JsValue::from(response.status()));
+    }
+    let buffer: ArrayBuffer = JsFuture::from(response.array_buffer()?).await?.dyn_into()?;
+    Ok(Uint8Array::new(&buffer).to_vec())
+}
+
+/// Шлюз сессии инстанса для интерфейса.
+#[wasm_bindgen]
+pub struct GatewayCore {
+    driver: Rc<Driver>,
+}
+
+#[wasm_bindgen]
+impl GatewayCore {
+    /// `gatewayUrl` — `ws(s)://…/gateway`; `rpcBaseUrl` — адрес инстанса без `/rpc`;
+    /// `clientInfo` — байты `common.v1.ClientInfo`; `status` — `gateway.v1.PresenceStatus`.
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        gateway_url: String,
+        rpc_base_url: String,
+        token: String,
+        client_info: &[u8],
+        status: i32,
+        on_event: Function,
+    ) -> Result<GatewayCore, JsError> {
+        let client =
+            ClientInfo::decode(client_info).map_err(|error| JsError::new(&error.to_string()))?;
+        let seed = (js_sys::Math::random() * u64::MAX as f64) as u64;
+        let gateway = Gateway::new(Config {
+            token: token.clone(),
+            client,
+            status,
+            seed,
+        });
+        let driver = Rc::new(Driver {
+            gateway: RefCell::new(gateway),
+            io: RefCell::new(Io::default()),
+            queue: RefCell::new(VecDeque::new()),
+            busy: Cell::new(false),
+            callbacks: RefCell::new(None),
+            gateway_url,
+            rpc_base_url,
+            token,
+            on_event,
+        });
+        *driver.callbacks.borrow_mut() = Some(callbacks(Rc::downgrade(&driver)));
+        Ok(GatewayCore { driver })
+    }
+
+    pub fn start(&self) {
+        self.driver.post(Input::Start);
+    }
+
+    pub fn stop(&self) {
+        self.driver.post(Input::Stop);
+    }
+
+    /// Сеть сменилась или приложение вышло на экран.
+    pub fn wake(&self) {
+        self.driver.post(Input::Wake);
+    }
+
+    /// Кадр интерфейса — байты `gateway.v1.ClientFrame`: «печатает…», присутствие, участники.
+    #[wasm_bindgen(js_name = sendFrame)]
+    pub fn send_frame(&self, frame: &[u8]) {
+        self.driver.post(Input::Send(frame.to_vec()));
+    }
+
+    /// Загружена история канала; `pts` — из `GetHistoryResponse.state`.
+    #[wasm_bindgen(js_name = historyLoaded)]
+    pub fn history_loaded(&self, guild_id: u64, channel_id: u64, pts: u64) {
+        self.driver.post(Input::HistoryLoaded {
+            guild_id,
+            channel_id,
+            pts,
+        });
+    }
+}
+
+impl Drop for GatewayCore {
+    fn drop(&mut self) {
+        self.driver.shutdown();
+        // Замыкания держат слабую ссылку на драйвер; разрываем и её.
+        self.driver.callbacks.borrow_mut().take();
+    }
+}
+
+fn callbacks(driver: Weak<Driver>) -> Callbacks {
+    let open = {
+        let driver = driver.clone();
+        Closure::new(move || {
+            if let Some(driver) = driver.upgrade() {
+                driver.post(Input::Opened);
+            }
+        })
+    };
+    let message = {
+        let driver = driver.clone();
+        Closure::new(move |event: MessageEvent| {
+            let Some(driver) = driver.upgrade() else {
+                return;
+            };
+            // Текстовые кадры шлюз не использует; их байты шлюз всё равно отвергнет как неразобранные.
+            let bytes = match event.data().dyn_into::<ArrayBuffer>() {
+                Ok(buffer) => Uint8Array::new(&buffer).to_vec(),
+                Err(_) => Vec::new(),
+            };
+            driver.post(Input::Frame(bytes));
+        })
+    };
+    let close = {
+        let driver = driver.clone();
+        Closure::new(move |event: CloseEvent| {
+            if let Some(driver) = driver.upgrade() {
+                driver.io.borrow_mut().socket = None;
+                driver.post(Input::Closed { code: event.code() });
+            }
+        })
+    };
+    let timer = Closure::new(move |label: u32| {
+        if let Some(driver) = driver.upgrade() {
+            driver.timer_fired(label);
+        }
+    });
+    Callbacks {
+        open,
+        message,
+        close,
+        timer,
+    }
+}
