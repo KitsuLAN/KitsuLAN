@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Наши сообщения Protobuf → формы данных Fluxer (snake_case JSON, id — строки).
+
+import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
+import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+
+/** Snowflake: у нас bigint, у Fluxer — строка. */
+export const id = (value: bigint): string => value.toString();
+
+/** Строка Fluxer → bigint; пусто или не число — 0. */
+export function snowflake(value: unknown): bigint {
+	try {
+		return typeof value === 'string' || typeof value === 'number' ? BigInt(value) : 0n;
+	} catch {
+		return 0n;
+	}
+}
+
+const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+/**
+ * Краткая карточка пользователя Fluxer. Discriminator у нас нет (Р11), handle — это username.
+ * Аватар — BLAKE3 файла в Ambershard; картинки появятся с вложениями (Ш6).
+ */
+export function userPartial(user: User | undefined) {
+	return {
+		id: user ? id(user.userId) : '0',
+		username: user?.handle ?? '',
+		discriminator: '0',
+		global_name: user?.displayName || null,
+		avatar: user && user.avatarBlake3.length > 0 ? hex(user.avatarBlake3) : null,
+		avatar_color: null,
+		flags: 0,
+	};
+}
+
+/** Что клиент сообщает о себе при входе. */
+export function clientInfo() {
+	return {kind: ClientKind.WEB, version: '0.1.0'};
+}
+
+/** Имя устройства для списка устройств: браузер и система. */
+export function deviceName(): string {
+	const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+	const browser = /Firefox\//.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Браузер';
+	const system = /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : /iPhone|iPad/.test(ua) ? 'iOS' : '';
+	return system ? `${browser}, ${system}` : browser;
+}
