@@ -11,11 +11,10 @@ import {NAGBAR_TONES, NagbarToneKind} from '@app/features/app/components/layout/
 import {getCachedNumberFormat} from '@app/features/i18n/utils/IntlCache';
 import {openInAppOrExternalUrl} from '@app/features/messaging/utils/InAppLinkUtils';
 import NagbarState from '@app/features/ui/state/Nagbar';
-import StatusPage, {type MaintenanceStatus, type StatusPageMaintenance} from '@app/features/user/state/StatusPage';
+import StatusPage, {type MaintenanceStatus} from '@app/features/user/state/StatusPage';
 import {getFormattedDateTime} from '@app/features/user/utils/DateFormatting';
 import * as LocaleUtils from '@app/features/user/utils/LocaleUtils';
-import {ExternalUrls} from '@fluxer/constants/src/ExternalUrls';
-import {HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_HOUR} from '@fluxer/date_utils/src/DateConstants';
+import {HOURS_PER_DAY, MINUTES_PER_HOUR} from '@fluxer/date_utils/src/DateConstants';
 import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -79,17 +78,6 @@ function formatMaintenanceDurationLabel(durationMinutes: number, locale: string)
 	}
 }
 
-function getDeveloperScheduledMaintenance(): StatusPageMaintenance {
-	return {
-		id: 'developer-scheduled-maintenance',
-		name: 'Developer scheduled maintenance',
-		status: 'scheduled',
-		start: new Date(Date.now() + MS_PER_HOUR).toISOString(),
-		durationMinutes: MINUTES_PER_HOUR,
-		url: ExternalUrls.SERVICE_STATUS,
-	};
-}
-
 function renderMaintenanceMessage(
 	status: MaintenanceStatus,
 	scheduleLabels: MaintenanceScheduleLabels,
@@ -109,9 +97,7 @@ function renderMaintenanceMessage(
 
 export const ScheduledMaintenanceNagbar = observer(({isMobile}: {isMobile: boolean}) => {
 	const {i18n} = useLingui();
-	const scheduledMaintenance =
-		StatusPage.scheduledMaintenance ??
-		(NagbarState.forceScheduledMaintenance ? getDeveloperScheduledMaintenance() : null);
+	const scheduledMaintenance = StatusPage.scheduledMaintenance;
 	const locale = LocaleUtils.getCurrentLocale();
 	const scheduleLabels = useMemo<MaintenanceScheduleLabels | null>(() => {
 		if (!scheduledMaintenance) {
@@ -138,8 +124,7 @@ export const ScheduledMaintenanceNagbar = observer(({isMobile}: {isMobile: boole
 	if (
 		!scheduledMaintenance ||
 		!scheduleLabels ||
-		(!NagbarState.forceScheduledMaintenance &&
-			isScheduledMaintenanceNagbarDismissed(scheduledMaintenance.id, scheduledMaintenance.status))
+		isScheduledMaintenanceNagbarDismissed(scheduledMaintenance.id, scheduledMaintenance.status)
 	) {
 		return null;
 	}

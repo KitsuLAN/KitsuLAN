@@ -14,7 +14,6 @@ import AccountAccess, {
 } from '@app/features/auth/state/AccountAccess';
 import type {UserData} from '@app/features/auth/state/AccountStorageContract';
 import {getAccountKey, parseAccountStorageKey, supersededAccountKeys} from '@app/features/auth/state/AccountStorageKey';
-import ExperimentAssignments from '@app/features/experiment/state/ExperimentAssignments';
 import {ForegroundGatewayConnectionRecoverableError} from '@app/features/gateway/transport/ForegroundGatewayConnectionFailure';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import Navigation from '@app/features/navigation/state/Navigation';
@@ -338,7 +337,6 @@ class Accounts {
 			await this.leaveActiveVoiceChannel(VoiceAccountExitReason.LOGOUT);
 			await SessionManager.logout(options);
 			ResettableStates.prepareForAccountTransition('logout');
-			ExperimentAssignments.reset();
 			if (currentAccountKey !== null) {
 				AccountAccess.forgetAccount(currentAccountKey);
 			}

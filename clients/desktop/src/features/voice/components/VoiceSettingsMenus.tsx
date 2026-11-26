@@ -2,7 +2,6 @@
 
 import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import Channels from '@app/features/channel/state/Channels';
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import {CAMERA_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Keybind from '@app/features/input/state/InputKeybind';
 import {Logger} from '@app/features/platform/utils/AppLogger';
@@ -22,6 +21,7 @@ import * as CallCommands from '@app/features/voice/commands/CallCommands';
 import * as VoiceCallLayoutCommands from '@app/features/voice/commands/VoiceCallLayoutCommands';
 import * as VoiceDebugEventSinkCommands from '@app/features/voice/commands/VoiceDebugEventSinkCommands';
 import * as VoiceSettingsCommands from '@app/features/voice/commands/VoiceSettingsCommands';
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import {CameraPreviewModalInRoom} from '@app/features/voice/components/modals/CameraPreviewModal';
 import {HideOwnCameraConfirmModal} from '@app/features/voice/components/modals/HideOwnCameraConfirmModal';
 import styles from '@app/features/voice/components/VoiceSettingsMenus.module.css';

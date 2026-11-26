@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
-import {detectDomainMigrationInstallKind} from '@app/features/app/domain_migration/DomainMigrationBrowser';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
-import RuntimeConfig, {describeAPIEndpoint, type InstanceSsoConfig} from '@app/features/app/state/RuntimeConfig';
+import {describeAPIEndpoint, type InstanceSsoConfig} from '@app/features/app/state/RuntimeConfig';
 import {getAccountDisplayLabels} from '@app/features/auth/AccountDisplayUtils';
 import {
 	FORGOT_YOUR_PASSWORD_DESCRIPTOR,
@@ -44,10 +43,6 @@ import {
 } from '@app/features/auth/flow/auth_login_core/AuthLoginStepTypes';
 import {hasInitialIdentifier, useAuthLoginFlow} from '@app/features/auth/flow/auth_login_core/useAuthLoginFlow';
 import {useDesktopHandoffFlow} from '@app/features/auth/flow/auth_login_core/useDesktopHandoffFlow';
-import {
-	SIGN_IN_WITH_OLD_APP_DESCRIPTOR,
-	showBrowserLoginHandoffModal,
-} from '@app/features/auth/flow/BrowserLoginHandoffModal';
 import {AuthClientPermissionStep} from '@app/features/auth/flow/client_intro/AuthClientPermissionStep';
 import {AuthClientPreferencesStep} from '@app/features/auth/flow/client_intro/AuthClientPreferencesStep';
 import {AuthClientWelcomeStep} from '@app/features/auth/flow/client_intro/AuthClientWelcomeStep';
@@ -85,7 +80,6 @@ import {AuthCardVariant, AuthLayoutContentMode, useAuthLayoutContext} from '@app
 import type {AuthRuntimeTarget} from '@app/features/auth/state/AuthRuntimeTarget';
 import {accountLoginIdentifierField, accountSignInIdentifier} from '@app/features/auth/utils/AccountSignInIdentifier';
 import {logoutStoredAccountFromSwitcher} from '@app/features/auth/utils/AccountSwitcherModalUtils';
-import {shouldOfferOldAppSignIn} from '@app/features/auth/utils/OldAppSignIn';
 import {describePasskeyPromptEnded} from '@app/features/auth/utils/PasskeyErrorMessages';
 import {
 	BACK_DESCRIPTOR,
@@ -117,11 +111,6 @@ const WELCOME_BACK_DESCRIPTOR = msg({
 const CHOOSE_INSTANCE_DESCRIPTOR = msg({
 	message: 'Choose your instance',
 	comment: 'Heading for the login step that lets a user choose the instance before signing in.',
-});
-const OLD_APP_SIGN_IN_HINT_DESCRIPTOR = msg({
-	message: 'Approve this app from the {productName} app you already use. No password needed.',
-	comment:
-		'Hint under the sign-in option on fluxer.com that pairs a newly installed app with the old installed app. productName is the app name.',
 });
 
 export interface AuthLoginLayoutProps {
@@ -693,28 +682,6 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		},
 		[backToMethodStep, handleLoginSuccess, redirectPath],
 	);
-	const offerOldAppSignIn = useMemo(
-		() =>
-			!desktopHandoff &&
-			shouldOfferOldAppSignIn({
-				origin: window.location.origin,
-				installKind: detectDomainMigrationInstallKind(),
-				hasStoredAccounts,
-			}),
-		[desktopHandoff, hasStoredAccounts],
-	);
-	const handleOldAppSignIn = useCallback(() => {
-		showBrowserLoginHandoffModal(
-			async (payload) => {
-				await handleLoginSuccess(payload);
-				if (redirectPath != null && redirectPath !== '') {
-					RouterUtils.replaceWith(redirectPath);
-				}
-			},
-			undefined,
-			'old_app',
-		);
-	}, [handleLoginSuccess, redirectPath]);
 	const handleBrowserBackActionChange = useCallback((action: (() => void) | null) => {
 		setBrowserBackAction(() => action);
 	}, []);
@@ -911,26 +878,6 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 	);
 	const formTitle =
 		title ?? resolveReloginTitle(reloginAccount, (accountLabel) => i18n._(SIGN_IN_AGAIN_AS_DESCRIPTOR, {accountLabel}));
-	const renderOldAppSignIn = (): ReactNode => {
-		if (!offerOldAppSignIn) {
-			return null;
-		}
-		return (
-			<div className={styles.ssoBlock} data-flx="auth.flow.auth-login-layout.old-app-block">
-				<Button
-					fitContainer
-					onClick={handleOldAppSignIn}
-					type="button"
-					data-flx="auth.flow.auth-login-layout.button.old-app-sign-in"
-				>
-					{i18n._(SIGN_IN_WITH_OLD_APP_DESCRIPTOR, {productName: RuntimeConfig.productName})}
-				</Button>
-				<div className={styles.ssoSubtitle} data-flx="auth.flow.auth-login-layout.old-app-subtitle">
-					{i18n._(OLD_APP_SIGN_IN_HINT_DESCRIPTOR, {productName: RuntimeConfig.productName})}
-				</div>
-			</div>
-		);
-	};
 	const renderMethodStep = (): ReactNode => {
 		let inlineInstanceBackAction: (() => void) | null = null;
 		if (!suppressInlineBackButtons && shouldShowInstanceSelector) {
@@ -943,7 +890,6 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 				showTitle={showTitle}
 				title={resolveAuthStepTitle(formTitle, i18n._(WELCOME_BACK_DESCRIPTOR))}
 				switchError={resolveStepError(showAccountSelector, switchError)}
-				leadingAction={renderOldAppSignIn()}
 				legacyPasskeyHost={legacyPasskeyHost}
 				disabled={passkeyControlsDisabled || isStartingSso}
 				passkeyAvailableForInstance={isPasskeyAvailableForCurrentClient(resolvedAuthRuntimeSnapshot)}
@@ -985,10 +931,6 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 	};
 	const renderIdentifierFirstAlternatives = (): ReactNode => {
 		const actions: Array<ReactNode> = [];
-		const oldAppSignIn = renderOldAppSignIn();
-		if (oldAppSignIn !== null) {
-			actions.push(oldAppSignIn);
-		}
 		if (
 			legacyPasskeyHost !== null &&
 			showPasskeyOption &&

@@ -27,10 +27,7 @@ import {
 	AccountSecuritySwitchRow,
 } from '@app/features/user/components/modals/tabs/account_security_tab/AccountSecurityCard';
 import styles from '@app/features/user/components/modals/tabs/account_security_tab/SecurityTab.module.css';
-import {
-	AUTHORIZED_APPS_DESCRIPTOR,
-	DEVICES_DESCRIPTOR as LINKED_DEVICES_DESCRIPTOR,
-} from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
+import {DEVICES_DESCRIPTOR as LINKED_DEVICES_DESCRIPTOR} from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
 import type {User} from '@app/features/user/models/User';
 import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredentials';
 import {getAccountGatePresentation} from '@app/features/user/utils/AccountGatePresentation';
@@ -90,9 +87,9 @@ const COULD_NOT_UPDATE_PASSKEY_TWO_FACTOR_DESCRIPTOR = msg({
 	message: "Couldn't update passkey two-factor authentication",
 	comment: 'Title of the error modal shown when the passkey two-factor setting could not be saved.',
 });
-const APPS_AND_DEVICES_DESCRIPTOR = msg({
-	message: 'Apps and devices',
-	comment: 'Security settings card title for third-party app access and signed-in devices.',
+const DEVICES_CARD_DESCRIPTOR = msg({
+	message: 'Devices',
+	comment: 'Security settings card title for signed-in devices.',
 });
 const TWO_FACTOR_CARD_DESCRIPTION_DESCRIPTOR = msg({
 	message: 'Ask for a second step after your password when you sign in.',
@@ -117,21 +114,13 @@ const DELETE_PASSKEY_NAMED_DESCRIPTOR = msg({
 	comment:
 		'Security settings: accessible name for the delete button on a passkey row. {passkeyName} is the name the user gave the passkey.',
 });
-const MANAGE_AUTHORIZED_APPS_DESCRIPTOR = msg({
-	message: 'Manage authorized apps',
-	comment: 'Security settings: accessible name for the button that opens the authorized apps list.',
-});
 const MANAGE_DEVICES_DESCRIPTOR = msg({
 	message: 'Manage devices',
 	comment: 'Security settings: accessible name for the button that opens the signed-in devices list.',
 });
-const MANAGE_APPS_AND_DEVICES_WITH_ACCESS_TO_YOUR_DESCRIPTOR = msg({
-	message: 'Manage apps and devices with access to your account',
-	comment: 'Security settings section description for account access controls.',
-});
-const REVIEW_APPS_THAT_CAN_ACCESS_YOUR_ACCOUNT_DESCRIPTOR = msg({
-	message: 'Review apps that can access your account.',
-	comment: 'Security settings row description for authorized apps.',
+const MANAGE_DEVICES_WITH_ACCESS_DESCRIPTOR = msg({
+	message: 'Manage devices signed in to your account',
+	comment: 'Security settings section description for the signed-in devices card.',
 });
 const REVIEW_SIGNED_IN_DEVICES_DESCRIPTOR = msg({
 	message: "Review signed-in devices and sign out of sessions you don't recognize.",
@@ -142,13 +131,11 @@ const logger = new Logger('SecurityTab');
 interface SecurityTabProps {
 	user: User;
 	passkeys: ReadonlyArray<WebAuthnCredential>;
-	authorizedAppsSubmitting?: boolean;
-	onManageAuthorizedApps?: () => void;
 	onManageLinkedDevices?: () => void;
 }
 
 export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
-	({user, passkeys, authorizedAppsSubmitting, onManageAuthorizedApps, onManageLinkedDevices}) => {
+	({user, passkeys, onManageLinkedDevices}) => {
 		const {i18n} = useLingui();
 		const hasTotpMfa = user.authenticatorTypes?.includes(UserAuthenticatorTypes.TOTP) ?? false;
 		const hasPasskeyMfa = user.authenticatorTypes?.includes(UserAuthenticatorTypes.WEBAUTHN) ?? false;
@@ -481,30 +468,12 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 						</AccountSecuritySwitchRow>
 					)}
 				</AccountSecurityCard>
-				{(onManageAuthorizedApps || onManageLinkedDevices) && (
+				{onManageLinkedDevices && (
 					<AccountSecurityCard
-						title={i18n._(APPS_AND_DEVICES_DESCRIPTOR)}
-						description={i18n._(MANAGE_APPS_AND_DEVICES_WITH_ACCESS_TO_YOUR_DESCRIPTOR)}
+						title={i18n._(DEVICES_CARD_DESCRIPTOR)}
+						description={i18n._(MANAGE_DEVICES_WITH_ACCESS_DESCRIPTOR)}
 						data-flx="user.account-security-tab.security-tab.security-tab-content.account-access"
 					>
-						{onManageAuthorizedApps && (
-							<AccountSecurityRow
-								label={i18n._(AUTHORIZED_APPS_DESCRIPTOR)}
-								description={i18n._(REVIEW_APPS_THAT_CAN_ACCESS_YOUR_ACCOUNT_DESCRIPTOR)}
-								data-flx="user.account-security-tab.security-tab.security-tab-content.account-access.authorized-apps-row"
-							>
-								<Button
-									variant="secondary"
-									small={true}
-									submitting={authorizedAppsSubmitting}
-									aria-label={i18n._(MANAGE_AUTHORIZED_APPS_DESCRIPTOR)}
-									onClick={onManageAuthorizedApps}
-									data-flx="user.account-security-tab.security-tab.security-tab-content.account-access.button.manage-authorized-apps"
-								>
-									<Trans>Manage</Trans>
-								</Button>
-							</AccountSecurityRow>
-						)}
 						{onManageLinkedDevices && (
 							<AccountSecurityRow
 								label={i18n._(LINKED_DEVICES_DESCRIPTOR)}

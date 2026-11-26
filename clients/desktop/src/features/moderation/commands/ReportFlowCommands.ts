@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Endpoints} from '@app/features/app/constants/Endpoints';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import type {
@@ -47,10 +46,6 @@ export async function submitReportFlow(
 	flow: ReportFlowResponse,
 	steps: ReadonlyArray<ReportFlowStep>,
 ): Promise<void> {
-	if (DeveloperOptions.noOpInAppReports) {
-		logger.debug('No-op in-app reports is enabled; skipping network call.');
-		return;
-	}
 	try {
 		await http.post(Endpoints.REPORT_FLOW_SUBMISSIONS(target.type), {
 			body: {

@@ -13,7 +13,6 @@ import {
 	type SettingsSubtab,
 	type SettingsTab,
 } from '@app/features/user/components/settings_utils/SettingsConstants';
-import UserSettings from '@app/features/user/state/UserSettings';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -89,19 +88,9 @@ export const SettingsContextMenu: React.FC<SettingsContextMenuProps> = observer(
 		},
 		[handleOpenSettings],
 	);
-	const isDeveloperModeEnabled = UserSettings.developerMode;
-	const accessibleTabs = useMemo(() => {
-		const allTabs = getSettingsTabs(i18n);
-		return allTabs.filter((tab) => {
-			if (!isDeveloperModeEnabled && (tab.type === 'embed_debugger' || tab.type === 'component_gallery')) {
-				return false;
-			}
-			return true;
-		});
-	}, [i18n.locale, isDeveloperModeEnabled]);
+	const accessibleTabs = useMemo(() => getSettingsTabs(i18n), [i18n.locale]);
 	const userSettingsTabs = accessibleTabs.filter((tab) => tab.category === 'user_settings');
 	const appSettingsTabs = accessibleTabs.filter((tab) => tab.category === 'app_settings');
-	const developerTabs = accessibleTabs.filter((tab) => tab.category === 'developer');
 	return (
 		<>
 			{userSettingsTabs.length > 0 && (
@@ -112,11 +101,6 @@ export const SettingsContextMenu: React.FC<SettingsContextMenuProps> = observer(
 			{appSettingsTabs.length > 0 && (
 				<MenuGroup data-flx="ui.action-menu.settings-context-menu.menu-group--2">
 					{appSettingsTabs.map(renderSettingsMenuItem)}
-				</MenuGroup>
-			)}
-			{developerTabs.length > 0 && (
-				<MenuGroup data-flx="ui.action-menu.settings-context-menu.menu-group--3">
-					{developerTabs.map(renderSettingsMenuItem)}
 				</MenuGroup>
 			)}
 		</>

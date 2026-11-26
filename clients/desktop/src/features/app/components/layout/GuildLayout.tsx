@@ -344,7 +344,6 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 	const unavailableGuilds = GuildAvailability.unavailableGuilds;
 	const channels = Channels.getGuildChannels(guildId);
 	const user = Users.currentUser;
-	const nagbarState = NagbarState;
 	const selectedChannelId = SelectedChannel.currentChannelId;
 	const channel = Channels.getChannel(selectedChannelId ?? '');
 	const isStaff = user?.isStaff() ?? false;
@@ -372,22 +371,17 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 		if (!selectedChannelId) return false;
 		if (!channel?.guildId) return false;
 		if (!guild) return false;
-		if (nagbarState.forceHideInvitesDisabled) return false;
-		if (nagbarState.forceInvitesDisabled) return true;
 		const hasInvitesDisabled = guild.features.has(GuildFeatures.INVITES_DISABLED);
 		if (!hasInvitesDisabled) return false;
 		const canInvite = InviteUtils.canInviteToChannel(selectedChannelId, channel.guildId);
 		const canManageGuild = Permission.can(Permissions.MANAGE_GUILD, {guildId: channel.guildId});
 		if (!canInvite && !canManageGuild) return false;
-		if (invitesDisabledDismissed && !nagbarState.forceInvitesDisabled) return false;
-		return true;
+		return !invitesDisabledDismissed;
 	}, [
 		selectedChannelId,
 		channel,
 		guild,
 		invitesDisabledDismissed,
-		nagbarState.forceInvitesDisabled,
-		nagbarState.forceHideInvitesDisabled,
 	]);
 	const shouldShowStaffOnlyGuild = useMemo(() => {
 		if (!selectedChannelId) return false;
@@ -398,8 +392,6 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 		return isStaffOnly;
 	}, [selectedChannelId, channel, guild, isStaff]);
 	const shouldShowGuildMfaRequirement = useMemo(() => {
-		if (nagbarState.forceHideGuildMfaRequirement) return false;
-		if (nagbarState.forceGuildMfaRequirement) return Boolean(selectedChannelId) && Boolean(guild);
 		return (
 			Boolean(selectedChannelId) &&
 			Boolean(guild) &&
@@ -414,8 +406,6 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 		user?.mfaEnabled,
 		hasMfaGatedGuildPermissions,
 		guildMfaRequirementDismissed,
-		nagbarState.forceGuildMfaRequirement,
-		nagbarState.forceHideGuildMfaRequirement,
 	]);
 	const guildLevelGateReason = guild
 		? GuildMatureContentAgree.getGuildLevelGateReason(guild.id)

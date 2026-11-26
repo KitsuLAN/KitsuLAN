@@ -10,11 +10,6 @@ const logger = new Logger('AccountReadyWork');
 let pendingUserId: string | null = null;
 
 function runAccountReadyWork(userId: string): void {
-	void import('@app/features/experiment/state/ExperimentAssignments')
-		.then((module) => module.default.start(userId))
-		.catch((error) => {
-			logger.warn('Failed to start experiment assignments after READY', error);
-		});
 	void import('@app/features/user/commands/OwnProfileBadgesCommands')
 		.then((module) => module.refresh())
 		.catch((error) => {

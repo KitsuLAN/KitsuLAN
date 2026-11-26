@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {SettingsSection} from '@app/features/app/components/dialogs/shared/SettingsSection';
-import * as OAuth2AuthorizationCommands from '@app/features/auth/commands/OAuth2AuthorizationCommands';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
-import {AuthorizedAppsManagementModal} from '@app/features/user/components/modals/tabs/account_security_tab/AccountManagementModals';
 import {AccountTabContent} from '@app/features/user/components/modals/tabs/account_security_tab/AccountTab';
 import {DangerZoneTabContent} from '@app/features/user/components/modals/tabs/account_security_tab/DangerZoneTab';
 import {SecurityTabContent} from '@app/features/user/components/modals/tabs/account_security_tab/SecurityTab';
@@ -17,20 +15,14 @@ import {
 } from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
 import type {User} from '@app/features/user/models/User';
 import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredentials';
-import * as FormUtils from '@app/lib/forms';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
-import {useCallback, useRef, useState} from 'react';
 
 const SIGN_IN_DETAILS_DESCRIPTOR = msg({
 	message: 'Sign-in details',
 	comment: 'Section title for email address and password controls in the account security tab. Keep it concise.',
-});
-const COULD_NOT_LOAD_AUTHORIZED_APPS_DESCRIPTOR = msg({
-	message: "Couldn't load authorized apps",
-	comment: 'Title of the error modal shown when opening the authorized apps management modal fails.',
 });
 const DANGER_ZONE_DESCRIPTOR = msg({
 	message: 'Danger zone',
@@ -49,31 +41,6 @@ interface AccountSecuritySectionsProps {
 export const AccountSecuritySections: React.FC<AccountSecuritySectionsProps> = observer(
 	({user, isClaimed, passkeys, showMaskedEmail, setShowMaskedEmail, targetSection}) => {
 		const {i18n} = useLingui();
-		const [authorizedAppsSubmitting, setAuthorizedAppsSubmitting] = useState(false);
-		const authorizedAppsSubmittingRef = useRef(false);
-		const openAuthorizedAppsModal = useCallback(() => {
-			if (authorizedAppsSubmittingRef.current) return;
-			authorizedAppsSubmittingRef.current = true;
-			setAuthorizedAppsSubmitting(true);
-			void (async () => {
-				try {
-					const authorizations = await OAuth2AuthorizationCommands.listAuthorizations();
-					ModalCommands.push(
-						modal(() => (
-							<AuthorizedAppsManagementModal
-								authorizations={authorizations}
-								data-flx="user.account-security-sections.authorized-apps-modal"
-							/>
-						)),
-					);
-				} catch (error) {
-					FormUtils.pushApiErrorModal(i18n, error, i18n._(COULD_NOT_LOAD_AUTHORIZED_APPS_DESCRIPTOR));
-				} finally {
-					authorizedAppsSubmittingRef.current = false;
-					setAuthorizedAppsSubmitting(false);
-				}
-			})();
-		}, [i18n]);
 		const openLinkedDevicesModal = () => {
 			ModalCommands.push(
 				modal(() => <LinkedDevicesManagementModal data-flx="user.account-security-sections.linked-devices-modal" />),
@@ -102,8 +69,6 @@ export const AccountSecuritySections: React.FC<AccountSecuritySectionsProps> = o
 					<SecurityTabContent
 						user={user}
 						passkeys={passkeys}
-						authorizedAppsSubmitting={authorizedAppsSubmitting}
-						onManageAuthorizedApps={openAuthorizedAppsModal}
 						onManageLinkedDevices={openLinkedDevicesModal}
 						data-flx="user.account-security-sections.security-tab-content"
 					/>

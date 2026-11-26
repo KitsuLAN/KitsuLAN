@@ -42,6 +42,7 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import Users from '@app/features/user/state/Users';
 import {blockIfAccountLimited} from '@app/features/user/utils/AccountLimitUtils';
 import TtsUtils from '@app/features/voice/utils/VoiceTtsUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {
 	ChannelTypes,
 	isMessageTypeDeletable,
@@ -113,6 +114,10 @@ export function isClientSystemMessage(message: Message): boolean {
 }
 
 export function canReportMessage(message: Message): boolean {
+	// Жалобы спрятаны, пока у ядра нет их команд (Р62): все точки входа по сообщениям идут через эту проверку.
+	if (!KitsulanCapabilities.reports) {
+		return false;
+	}
 	if (message.state !== MessageStates.SENT) {
 		return false;
 	}

@@ -2,11 +2,6 @@
 import {getFormattedShortDate} from '@app/features/user/utils/DateFormatting';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 
-export interface AttachmentExpiryOverride {
-	expired?: boolean;
-	expiresAt?: Date | string | null;
-}
-
 export interface AttachmentExpirySummary {
 	expiresAt: Date | null;
 	latestAt: Date | null;
@@ -54,32 +49,23 @@ export interface AttachmentExpiryResult {
 	isExpired: boolean;
 }
 
-export function getEffectiveAttachmentExpiry(
-	attachment: MessageAttachment,
-	override?: AttachmentExpiryOverride,
-	now = Date.now(),
-): AttachmentExpiryResult {
+export function getEffectiveAttachmentExpiry(attachment: MessageAttachment, now = Date.now()): AttachmentExpiryResult {
 	const expiresAt = attachment.expires_at ? new Date(attachment.expires_at) : null;
-	const overrideExpiresAt = override?.expiresAt ? new Date(override.expiresAt) : null;
-	const effectiveExpiresAt = overrideExpiresAt ?? expiresAt;
-	const baseExpired = Boolean(attachment.expired) || (expiresAt ? expiresAt.getTime() <= now : false);
-	const effectiveExpired =
-		(override?.expired ?? baseExpired) || (effectiveExpiresAt ? effectiveExpiresAt.getTime() <= now : false);
+	const isExpired = Boolean(attachment.expired) || (expiresAt ? expiresAt.getTime() <= now : false);
 	return {
 		attachment: {
 			...attachment,
-			expired: effectiveExpired,
-			expires_at: effectiveExpiresAt?.toISOString() ?? attachment.expires_at ?? null,
+			expired: isExpired,
+			expires_at: expiresAt?.toISOString() ?? attachment.expires_at ?? null,
 		},
-		expiresAt: effectiveExpiresAt,
-		isExpired: effectiveExpired,
+		expiresAt,
+		isExpired,
 	};
 }
 
 export function mapAttachmentsWithExpiry(
 	attachments: ReadonlyArray<MessageAttachment>,
-	overrides?: Record<string, AttachmentExpiryOverride>,
 	now = Date.now(),
 ): ReadonlyArray<AttachmentExpiryResult> {
-	return attachments.map((att) => getEffectiveAttachmentExpiry(att, overrides?.[att.id], now));
+	return attachments.map((att) => getEffectiveAttachmentExpiry(att, now));
 }

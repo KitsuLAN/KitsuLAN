@@ -30,7 +30,6 @@ import type {
 import ChannelThreads from '@app/features/threads/state/ChannelThreads';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 import {getSettingsSubtabs, getSettingsTabs} from '@app/features/user/components/settings_utils/SettingsConstants';
-import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {FAVORITES_GUILD_ID} from '@fluxer/constants/src/AppConstants';
@@ -350,12 +349,7 @@ export function buildCandidateSets(i18n: I18n): CandidateSets {
 		});
 	}
 	const settingsCandidates: Array<SettingsCandidate> = [];
-	const accessibleTabs = getSettingsTabs(i18n).filter((tab) => {
-		if (!UserSettings.developerMode && (tab.type === 'embed_debugger' || tab.type === 'component_gallery')) {
-			return false;
-		}
-		return true;
-	});
+	const accessibleTabs = getSettingsTabs(i18n);
 	for (const tab of accessibleTabs) {
 		settingsCandidates.push({
 			type: QuickSwitcherResultTypes.SETTINGS,

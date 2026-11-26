@@ -20,8 +20,6 @@ import {
 } from '@app/features/channel/components/AutocompleteTypes';
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
-import type {Command} from '@app/features/devtools/hooks/useCommands';
-import {useCommands} from '@app/features/devtools/hooks/useCommands';
 import Sticker from '@app/features/emoji/state/EmojiSticker';
 import StickerPicker from '@app/features/emoji/state/StickerPicker';
 import type {Gif} from '@app/features/expressions/commands/GifCommands';
@@ -58,6 +56,8 @@ import GuildMembers from '@app/features/member/state/GuildMembers';
 import * as HighlightCommands from '@app/features/messaging/commands/HighlightCommands';
 import * as MessageCommands from '@app/features/messaging/commands/MessageCommands';
 import * as ReactionCommands from '@app/features/messaging/commands/ReactionCommands';
+import type {Command} from '@app/features/messaging/hooks/useCommands';
+import {useCommands} from '@app/features/messaging/hooks/useCommands';
 import Messages from '@app/features/messaging/state/MessagingMessages';
 import {
 	filterAutocompleteMediaOptions,

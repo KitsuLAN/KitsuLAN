@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {CommandOption} from '@app/features/devtools/hooks/useCommands';
+import type {CommandOption} from '@app/features/messaging/hooks/useCommands';
 
 export interface PartitionedCommandOptions {
 	required: Array<CommandOption>;

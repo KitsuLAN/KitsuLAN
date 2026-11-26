@@ -12,7 +12,6 @@ import {
 	useMessagePermissions,
 } from '@app/features/channel/components/MessageActionUtils';
 import {useQuickReactionEmojis} from '@app/features/channel/state/QuickReactionStore';
-import {MessageDebugModal} from '@app/features/devtools/components/debug/MessageDebugModal';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
 import {
 	ADD_REACTION_DESCRIPTOR,
@@ -46,7 +45,6 @@ import {
 	CopyMessageTextIcon,
 	CreateThreadIcon,
 	CrosspostIcon,
-	DebugMessageIcon,
 	DeleteIcon,
 	EditMessageIcon,
 	ForwardIcon,
@@ -62,7 +60,6 @@ import {
 	ViewReactionsIcon,
 } from '@app/features/ui/action_menu/ContextMenuIcons';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
-import {modal} from '@app/features/ui/commands/ModalCommands';
 import {KeybindHint} from '@app/features/ui/keybind_hint/KeybindHint';
 import type {MenuGroupType, MenuItemType} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import UserSettings from '@app/features/user/state/UserSettings';
@@ -72,10 +69,6 @@ import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {useCallback, useEffect, useMemo, useState} from 'react';
 
-const MESSAGE_DEBUG_DESCRIPTOR = msg({
-	message: 'Message debug',
-	comment: 'Title of the developer-mode message debug modal opened from the message context menu.',
-});
 const VIEW_REACTIONS_DESCRIPTOR = msg({
 	message: 'View reactions',
 	comment: 'Message context menu item that opens the reactions list sheet for the message.',
@@ -109,10 +102,6 @@ const SPEAK_MESSAGE_DESCRIPTOR = msg({
 	message: 'Speak message',
 	comment: 'Message context menu item that reads the message aloud via text-to-speech.',
 });
-const DEBUG_MESSAGE_DESCRIPTOR = msg({
-	message: 'Debug message',
-	comment: 'Developer-mode message context menu item that opens an internal debug view for the message.',
-});
 
 interface MessageActionMenuOptions {
 	onOpenEmojiPicker?: () => void;
@@ -144,7 +133,6 @@ export const messageActionMenuItemIds = {
 	copyMessage: 'copy_message',
 	copyMessageLink: 'message_copy_link',
 	copyMessageId: 'message_copy_id',
-	debugMessage: 'debug_message',
 } as const;
 
 export interface MessageActionMenuData {
@@ -229,20 +217,6 @@ export const useMessageActionMenuData = (
 		}
 		openReportMessageModal(message);
 	}, [message, onClose]);
-	const handleDebugMessage = useCallback(() => {
-		const messageDebugModal = modal(() => (
-			<MessageDebugModal
-				title={i18n._(MESSAGE_DEBUG_DESCRIPTOR)}
-				message={message}
-				data-flx="channel.message-action-menu.handle-debug-message.message-debug-modal"
-			/>
-		));
-		if (onClose) {
-			ModalCommands.pushWithKeyAfterBottomSheetClose(onClose, messageDebugModal, `message-debug-${message.id}`);
-			return;
-		}
-		ModalCommands.pushWithKey(messageDebugModal, `message-debug-${message.id}`);
-	}, [message, onClose, i18n]);
 	const reactions = useMessageReactionsSnapshot(message.id);
 	const groups = useMemo(() => {
 		const reactionActions: Array<MenuItemType> = [];
@@ -435,14 +409,6 @@ export const useMessageActionMenuData = (
 					<KeybindHint action="message_copy_id" data-flx="channel.message-action-menu.groups.keybind-hint--13" />
 				),
 			});
-			if (developerMode) {
-				utilityActions.push({
-					id: messageActionMenuItemIds.debugMessage,
-					icon: <DebugMessageIcon size={20} data-flx="channel.message-action-menu.groups.debug-message-icon" />,
-					label: i18n._(DEBUG_MESSAGE_DESCRIPTOR),
-					onClick: handleDebugMessage,
-				});
-			}
 		} else if (message.state === MessageStates.FAILED) {
 			interactionActions.push({
 				icon: <RetryIcon size={20} data-flx="channel.message-action-menu.groups.retry-icon" />,
@@ -495,7 +461,6 @@ export const useMessageActionMenuData = (
 		effectiveContent,
 		handleSpeakMessage,
 		handleReportMessage,
-		handleDebugMessage,
 		hideReply,
 		i18n.locale,
 	]);

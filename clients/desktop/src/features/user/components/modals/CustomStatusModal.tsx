@@ -6,8 +6,8 @@ import {
 	getTimeWindowKeyForExpiresAt,
 	type TimeWindowKey,
 } from '@app/features/app/config/TimeWindowPresets';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
 import {ExpressionPickerPopout} from '@app/features/expressions/components/popouts/ExpressionPickerPopout';
+import {IS_DEV} from '@app/features/platform/types/Env';
 import {Button} from '@app/features/ui/button/Button';
 import {CharacterCountAnnouncer} from '@app/features/ui/character_counter/CharacterCountAnnouncer';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
@@ -118,7 +118,6 @@ export const CustomStatusModal = observer(() => {
 	const {i18n} = useLingui();
 	const initialStatus = normalizeCustomStatus(UserSettings.customStatus);
 	const currentUser = Users.getCurrentUser();
-	const isDeveloper = DeveloperMode.isDeveloper;
 	const {
 		statusText,
 		setStatusText,
@@ -168,7 +167,7 @@ export const CustomStatusModal = observer(() => {
 	const [selectedExpiration, setSelectedExpiration] = useState<TimeWindowKey>(() =>
 		initialStatus
 			? getTimeWindowKeyForExpiresAt(initialStatus.expiresAt, {
-					includeDeveloperOptions: isDeveloper,
+					includeDeveloperOptions: IS_DEV,
 					referenceTime: mountedAt,
 					fallbackKey: DEFAULT_EXPIRATION_KEY,
 				})

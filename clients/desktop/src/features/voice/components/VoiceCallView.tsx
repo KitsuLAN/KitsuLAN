@@ -4,7 +4,7 @@ import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {NativeDragRegion} from '@app/features/app/components/layout/NativeDragRegion';
 import channelHeaderStyles from '@app/features/channel/components/ChannelHeader.module.css';
 import {ChannelHeaderIcon} from '@app/features/channel/components/channel_header_components/ChannelHeaderIcon';
-import {InboxButton, StaffToolsButton} from '@app/features/channel/components/channel_header_components/UtilityButtons';
+import {InboxButton} from '@app/features/channel/components/channel_header_components/UtilityButtons';
 import type {Channel} from '@app/features/channel/models/Channel';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
 import {
@@ -617,12 +617,6 @@ const VoiceCallViewInner = observer(
 									className={styles.voiceHeaderIconButton}
 									onClick={handleOpenCallSheet}
 									data-flx="voice.voice-call-view.voice-call-view-inner.channel-header-icon.open-call-sheet"
-								/>
-							)}
-							{!isMobile && (
-								<StaffToolsButton
-									className={styles.voiceHeaderIconButton}
-									data-flx="voice.voice-call-view.voice-call-view-inner.staff-tools-button"
 								/>
 							)}
 							{!isMobile && (

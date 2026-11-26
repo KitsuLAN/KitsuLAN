@@ -253,8 +253,6 @@ export interface RememberedSkeletonFriendsLayout {
 }
 
 export interface RememberedSkeletonChannelHeaderLayout {
-	readonly staffToolsVisible: boolean;
-	readonly updaterVisible: boolean;
 	readonly favoritesVisible: boolean;
 }
 
@@ -356,8 +354,6 @@ export const SKELETON_DEFAULT_FRIENDS_LAYOUT: RememberedSkeletonFriendsLayout = 
 });
 
 export const SKELETON_DEFAULT_CHANNEL_HEADER_LAYOUT: RememberedSkeletonChannelHeaderLayout = Object.freeze({
-	staffToolsVisible: false,
-	updaterVisible: false,
 	favoritesVisible: SKELETON_DEFAULT_FAVORITES_VISIBLE,
 });
 
@@ -603,7 +599,7 @@ const FRIENDS_KEYS = new Set([
 	'activeNowCards',
 ]);
 const ACTIVE_NOW_CARD_KEYS = new Set(['participantCount', 'streaming']);
-const CHANNEL_HEADER_KEYS = new Set(['capturedAt', 'staffToolsVisible', 'updaterVisible', 'favoritesVisible']);
+const CHANNEL_HEADER_KEYS = new Set(['capturedAt', 'favoritesVisible']);
 const NAGBAR_KEYS = new Set(['capturedAt', 'rows']);
 const NAGBAR_ROW_KEYS = new Set(['tone', 'hasActions', 'dismissible']);
 const COMPOSER_KEYS = new Set(['capturedAt', 'desktopActionCount', 'mobileActionCount', 'sendDividerVisible']);
@@ -1081,8 +1077,6 @@ function parseChannelHeaderLayout(value: unknown, now: number): OptionalParseRes
 		!isRecord(value) ||
 		!hasOnlyKeys(value, CHANNEL_HEADER_KEYS) ||
 		!isValidTimestamp(value.capturedAt, now) ||
-		typeof value.staffToolsVisible !== 'boolean' ||
-		typeof value.updaterVisible !== 'boolean' ||
 		typeof value.favoritesVisible !== 'boolean'
 	) {
 		return INVALID_PARSE_RESULT;
@@ -1093,8 +1087,6 @@ function parseChannelHeaderLayout(value: unknown, now: number): OptionalParseRes
 	return validParseResult(
 		Object.freeze({
 			capturedAt: value.capturedAt,
-			staffToolsVisible: value.staffToolsVisible,
-			updaterVisible: value.updaterVisible,
 			favoritesVisible: value.favoritesVisible,
 		}),
 	);
@@ -1756,8 +1748,6 @@ function upgradeLegacyFriends(friends: unknown): unknown {
 function upgradeLegacyChannelHeader(channelHeader: Record<string, unknown>): Record<string, unknown> {
 	return {
 		capturedAt: channelHeader.capturedAt,
-		staffToolsVisible: channelHeader.staffToolsVisible,
-		updaterVisible: channelHeader.updaterVisible,
 		favoritesVisible: channelHeader.favoritesVisible ?? SKELETON_DEFAULT_FAVORITES_VISIBLE,
 	};
 }
@@ -2353,9 +2343,7 @@ function commitChannelHeaderLayout(layout: RememberedSkeletonChannelHeaderLayout
 	const sessionKey = 'channel-header';
 	if (
 		capturedThisSession.has(sessionKey) &&
-		previous?.staffToolsVisible === layout.staffToolsVisible &&
-		previous.updaterVisible === layout.updaterVisible &&
-		previous.favoritesVisible === layout.favoritesVisible
+		previous?.favoritesVisible === layout.favoritesVisible
 	) {
 		return;
 	}
@@ -2913,18 +2901,10 @@ export function reportSkeletonActiveNowLayout(
 
 export function reportSkeletonChannelHeaderLayout(layout: RememberedSkeletonChannelHeaderLayout): void {
 	synchronizeActiveAccountState();
-	if (
-		typeof layout.staffToolsVisible !== 'boolean' ||
-		typeof layout.updaterVisible !== 'boolean' ||
-		typeof layout.favoritesVisible !== 'boolean'
-	) {
+	if (typeof layout.favoritesVisible !== 'boolean') {
 		return;
 	}
-	const normalizedLayout = Object.freeze({
-		staffToolsVisible: layout.staffToolsVisible,
-		updaterVisible: layout.updaterVisible,
-		favoritesVisible: layout.favoritesVisible,
-	});
+	const normalizedLayout = Object.freeze({favoritesVisible: layout.favoritesVisible});
 	pendingChannelHeader = normalizedLayout;
 	if (captureEnabled) {
 		commitChannelHeaderLayout(normalizedLayout);

@@ -19,7 +19,6 @@ import {
 } from '@app/features/channel/components/channel_header_components/CallButtonBlock';
 import {CreateDMModal} from '@app/features/channel/components/modals/CreateDMModal';
 import Channels from '@app/features/channel/state/Channels';
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import {AddGuildModal} from '@app/features/guild/components/modals/AddGuildModal';
 import {CANCEL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as InboxCommands from '@app/features/inbox/commands/InboxCommands';
@@ -50,6 +49,7 @@ import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
 import {openUserSettingsModal} from '@app/features/user/commands/UserSettingsModalCommands';
 import Users from '@app/features/user/state/Users';
 import {openAccountGateFlow} from '@app/features/user/utils/AccountGatePresentation';
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import {openVoiceMessageComposerModal} from '@app/features/voice/components/VoiceMessageComposerModal';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';

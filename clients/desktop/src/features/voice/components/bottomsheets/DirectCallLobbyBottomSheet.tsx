@@ -5,7 +5,6 @@ import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSe
 import {useCallHeaderState} from '@app/features/channel/components/channel_view/useCallHeaderState';
 import type {Channel} from '@app/features/channel/models/Channel';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import {INCOMING_CALL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {navigateToWithMobileHistory} from '@app/features/navigation/utils/MobileNavigation';
 import {Logger} from '@app/features/platform/utils/AppLogger';
@@ -17,6 +16,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import * as CallCommands from '@app/features/voice/commands/CallCommands';
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import styles from '@app/features/voice/components/bottomsheets/DirectCallLobbyBottomSheet.module.css';
 import {
 	VoiceLobbyConnectionStats,

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {CommandOption} from '@app/features/devtools/hooks/useCommands';
 import type {SlashSlotValidity} from '@app/features/lexical/composer/nodes/SlashSlotNode';
 import type {SlashSlotType, SlashSlotValidationError} from '@app/features/lexical/composer/slashSlotValidation';
+import type {CommandOption} from '@app/features/messaging/hooks/useCommands';
 import type {MentionSegment} from '@app/features/messaging/utils/TextareaSegmentManager';
 import {isRecord} from '@fluxer/record_utils/src/RecordGuards';
 

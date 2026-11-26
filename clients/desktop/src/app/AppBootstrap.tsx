@@ -4,12 +4,10 @@ import 'urlpattern-polyfill';
 import {bootstrapSyntheticHistory} from '@app/app/HistoryBootstrap';
 import reactiveI18n, {initI18n} from '@app/app/I18n';
 import {AppErrorBoundary} from '@app/features/app/components/AppErrorBoundary';
-import type {DomainMigrationSide} from '@app/features/app/domain_migration/DomainMigrationCore';
 import {isAccountHandoffArrival} from '@app/features/auth/state/AccountHandoffCapture';
 import {notifyFirstContentPainted, removeReloadCover} from '@app/features/boot_state/BootDomFrame';
 import {afterBootReveal, releaseBootReveal} from '@app/features/boot_state/BootReveal';
 import {startBootStateRead} from '@app/features/boot_state/BootStateBridge';
-import {installSelfXssNotice} from '@app/features/devtools/utils/SelfXssNotice';
 import {AppI18nProvider} from '@app/features/i18n/components/AppI18nProvider';
 import {installLocaleSwitchWatchdog} from '@app/features/i18n/utils/LocaleSwitchWatchdog';
 import {installTranslationDomGuard} from '@app/features/i18n/utils/TranslationDomGuard';
@@ -22,8 +20,8 @@ import type {
 import type {Account} from '@app/features/platform/state/AuthSession';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {loadLazyModule} from '@app/features/platform/utils/LazyModuleLoader';
+import {installSelfXssNotice} from '@app/features/platform/utils/SelfXssNotice';
 import {scheduleNonLatinScriptFaces} from '@app/features/theme/fonts/ScriptFontLoader';
-import {PASSKEY_BRIDGE_PATH} from '@fluxer/constants/src/PasskeyConstants';
 import {i18n} from '@lingui/core';
 import {Trans} from '@lingui/react/macro';
 import {type ComponentType, lazy, type ReactNode, Suspense, startTransition} from 'react';
@@ -131,38 +129,6 @@ function storageSessionAccount(account: Account | null): AppStorageSessionAccoun
 		throw new Error(`Authenticated account ${account.storageKey} has no instance runtime`);
 	}
 	return {accountKey: account.storageKey, userId: account.userId, token: account.token, instance: account.instance};
-}
-
-export async function runPasskeyBridge(side: DomainMigrationSide): Promise<void> {
-	const hash = window.location.hash;
-	const opensInOwnTab = window.history.length === 1;
-	window.history.replaceState(null, '', PASSKEY_BRIDGE_PATH);
-	const [{PasskeyBridgePage}] = await Promise.all([
-		loadLazyModule(() => import('@app/features/auth/passkey_migration/PasskeyBridgePage')),
-		initI18n(),
-	]);
-	mountRoot(
-		<AppI18nProvider i18n={i18n}>
-			<PasskeyBridgePage
-				side={side}
-				hash={hash}
-				opensInOwnTab={opensInOwnTab}
-				data-flx="index.passkey-bridge.passkey-bridge-page"
-			/>
-		</AppI18nProvider>,
-		'index.passkey-bridge',
-	);
-}
-
-async function probeSignedOutDomainMigration(): Promise<void> {
-	try {
-		const {probeSignedOutDeviceEnrollment} = await loadLazyModule(
-			() => import('@app/features/app/domain_migration/DomainMigrationTrigger'),
-		);
-		probeSignedOutDeviceEnrollment();
-	} catch (error) {
-		logger.warn('Failed to start the signed-out domain migration probe:', error);
-	}
 }
 
 async function activateSignedOutDocumentInstance(): Promise<void> {
@@ -274,21 +240,14 @@ async function bootstrapApp(storageBootstrap: AppStorageBootstrapHandle, i18nRea
 				loadLazyModule(() => import('@app/app/SetupHttp')),
 				loadLazyModule(() => import('@app/features/auth/altcha/CaptchaInterceptor')),
 				loadLazyModule(() => import('@app/features/messaging/utils/markdown/EmojiProviderSetup')),
-				loadLazyModule(() => import('@app/features/app/domain_migration/DomainMigrationDeviceRemap')),
 			]),
 		)
-		.then(
-			async ([{setupHttp}, {default: CaptchaInterceptor}, {initializeEmojiParser}, {installMigratedDeviceRemap}]) => {
-				CaptchaInterceptor.setI18n(reactiveI18n);
-				await installMigratedDeviceRemap();
-				return {setupHttp, initializeEmojiParser};
-			},
-		);
+		.then(([{setupHttp}, {default: CaptchaInterceptor}, {initializeEmojiParser}]) => {
+			CaptchaInterceptor.setI18n(reactiveI18n);
+			return {setupHttp, initializeEmojiParser};
+		});
 	const preparedForMount = Promise.all([storageReady, i18nReady, infrastructure]).then(
 		async ([, , {setupHttp, initializeEmojiParser}]) => {
-			if (SessionManager.userId === null) {
-				void probeSignedOutDomainMigration();
-			}
 			if (signedOut) {
 				await Promise.all([activateSignedOutDocumentInstance(), prepareSignedOutFirstScreen()]);
 			} else if (SessionManager.currentAccount === null) {

@@ -2,7 +2,6 @@
 
 import sharedStyles from '@app/features/app/components/bottomsheets/shared.module.css';
 import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import {
 	DeafenIcon,
 	GridViewIcon,
@@ -20,6 +19,7 @@ import {formatRoundedPercentage} from '@app/features/ui/utils/PercentageFormatti
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
 import * as VoiceCallLayoutCommands from '@app/features/voice/commands/VoiceCallLayoutCommands';
 import * as VoiceSettingsCommands from '@app/features/voice/commands/VoiceSettingsCommands';
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import {CameraPreviewModalInRoom} from '@app/features/voice/components/modals/CameraPreviewModal';
 import MediaEngine, {useMediaEngineVersion} from '@app/features/voice/engine/MediaEngineFacade';
 import VoiceCallLayout from '@app/features/voice/state/VoiceCallLayout';

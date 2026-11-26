@@ -17,36 +17,6 @@ interface NagbarSettings {
 	invitesDisabledDismissed: Record<string, boolean>;
 	guildMfaRequirementDismissed: Record<string, boolean>;
 	guildMembershipCtaDismissed: boolean;
-	forceConnectionNotice: boolean;
-	forceEmailVerification: boolean;
-	forceAccountLimited: boolean;
-	forceUnclaimedAccount: boolean;
-	forceDesktopNotification: boolean;
-	forceInvitesDisabled: boolean;
-	forceDesktopDownload: boolean;
-	forceAndroidApp: boolean;
-	forceGuildMembershipCta: boolean;
-	forceTermsAcceptance: boolean;
-	forceCorruptedInstallation: boolean;
-	forceScheduledMaintenance: boolean;
-	forceVoiceSessionRestore: boolean;
-	forceGuildMfaRequirement: boolean;
-	forceDomainMoved: boolean;
-	forceHideConnectionNotice: boolean;
-	forceHideEmailVerification: boolean;
-	forceHideAccountLimited: boolean;
-	forceHideUnclaimedAccount: boolean;
-	forceHideDesktopNotification: boolean;
-	forceHideInvitesDisabled: boolean;
-	forceHideDesktopDownload: boolean;
-	forceHideAndroidApp: boolean;
-	forceHideGuildMembershipCta: boolean;
-	forceHideTermsAcceptance: boolean;
-	forceHideCorruptedInstallation: boolean;
-	forceHideScheduledMaintenance: boolean;
-	forceHideVoiceSessionRestore: boolean;
-	forceHideGuildMfaRequirement: boolean;
-	forceHideDomainMoved: boolean;
 }
 
 export type NagbarToggleKey = Exclude<
@@ -70,36 +40,6 @@ export class Nagbar implements NagbarSettings {
 	buildEnvironmentDismissedThisSession = false;
 	scheduledMaintenanceDismissalVersion = 0;
 	unclaimedAccountDismissedThisSession = false;
-	forceEmailVerification = false;
-	forceAccountLimited = false;
-	forceUnclaimedAccount = false;
-	forceDesktopNotification = false;
-	forceInvitesDisabled = false;
-	forceDesktopDownload = false;
-	forceAndroidApp = false;
-	forceGuildMembershipCta = false;
-	forceTermsAcceptance = false;
-	forceCorruptedInstallation = false;
-	forceScheduledMaintenance = false;
-	forceVoiceSessionRestore = false;
-	forceGuildMfaRequirement = false;
-	forceDomainMoved = false;
-	forceConnectionNotice = false;
-	forceHideEmailVerification = false;
-	forceHideAccountLimited = false;
-	forceHideUnclaimedAccount = false;
-	forceHideDesktopNotification = false;
-	forceHideInvitesDisabled = false;
-	forceHideDesktopDownload = false;
-	forceHideAndroidApp = false;
-	forceHideGuildMembershipCta = false;
-	forceHideTermsAcceptance = false;
-	forceHideCorruptedInstallation = false;
-	forceHideScheduledMaintenance = false;
-	forceHideVoiceSessionRestore = false;
-	forceHideGuildMfaRequirement = false;
-	forceHideDomainMoved = false;
-	forceHideConnectionNotice = false;
 
 	constructor() {
 		makeAutoObservable(this, {}, {autoBind: true});
@@ -187,61 +127,8 @@ export class Nagbar implements NagbarSettings {
 		};
 	}
 
-	reset(nagbarType: NagbarToggleKey): void {
-		this[nagbarType] = false;
-	}
-
-	setFlag(key: NagbarToggleKey, value: boolean): void {
-		this[key] = value;
-	}
-
 	resetSessionDismissals(): void {
 		this.unclaimedAccountDismissedThisSession = false;
-	}
-
-	resetAll(): void {
-		this.iosInstallDismissed = false;
-		this.pwaInstallDismissed = false;
-		this.pushNotificationDismissed = false;
-		this.desktopNotificationDismissed = false;
-		this.desktopDownloadDismissed = false;
-		this.androidAppDismissed = false;
-		this.pendingBulkDeletionDismissed = {};
-		this.invitesDisabledDismissed = {};
-		this.guildMfaRequirementDismissed = {};
-		this.guildMembershipCtaDismissed = false;
-		this.buildEnvironmentDismissedThisSession = false;
-		this.unclaimedAccountDismissedThisSession = false;
-		this.forceEmailVerification = false;
-		this.forceAccountLimited = false;
-		this.forceUnclaimedAccount = false;
-		this.forceDesktopNotification = false;
-		this.forceInvitesDisabled = false;
-		this.forceDesktopDownload = false;
-		this.forceAndroidApp = false;
-		this.forceGuildMembershipCta = false;
-		this.forceTermsAcceptance = false;
-		this.forceCorruptedInstallation = false;
-		this.forceScheduledMaintenance = false;
-		this.forceVoiceSessionRestore = false;
-		this.forceGuildMfaRequirement = false;
-		this.forceDomainMoved = false;
-		this.forceConnectionNotice = false;
-		this.forceHideEmailVerification = false;
-		this.forceHideAccountLimited = false;
-		this.forceHideUnclaimedAccount = false;
-		this.forceHideDesktopNotification = false;
-		this.forceHideInvitesDisabled = false;
-		this.forceHideDesktopDownload = false;
-		this.forceHideAndroidApp = false;
-		this.forceHideGuildMembershipCta = false;
-		this.forceHideTermsAcceptance = false;
-		this.forceHideCorruptedInstallation = false;
-		this.forceHideScheduledMaintenance = false;
-		this.forceHideVoiceSessionRestore = false;
-		this.forceHideGuildMfaRequirement = false;
-		this.forceHideDomainMoved = false;
-		this.forceHideConnectionNotice = false;
 	}
 
 	handleGuildUpdate(action: {

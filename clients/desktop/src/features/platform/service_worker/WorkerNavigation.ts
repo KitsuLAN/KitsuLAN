@@ -11,7 +11,6 @@ const APP_NAVIGATION_EXACT_PATHS = new Set([
 	'/authorize-ip',
 	'/wasntme',
 	'/pending',
-	'/oauth2/authorize',
 	'/auth/sso/callback',
 	'/bookmarks',
 	'/mentions',

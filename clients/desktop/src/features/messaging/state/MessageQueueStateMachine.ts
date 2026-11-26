@@ -2,17 +2,6 @@
 
 import {assign, initialTransition, type SnapshotFrom, setup} from 'xstate';
 
-export interface MessageQueueSendExecutionInput {
-	forceFailure: boolean;
-}
-
-export type MessageQueueSendExecutionDecision = {type: 'simulateFailure'} | {type: 'requestNetwork'};
-
-type MessageQueueSendExecutionEvent = {
-	type: 'messageQueue.sendExecutionChanged';
-	input: MessageQueueSendExecutionInput;
-};
-
 type MessageQueueRequestOutcomeStatus = 'success' | 'rateLimit' | 'failure';
 
 export interface MessageQueueRequestOutcomeInput {
@@ -111,38 +100,6 @@ function getBlockRetryAfterMs(context: MessageLocalSendRateLimitInput): number {
 	return Math.max(0, context.blockMs);
 }
 
-const messageQueueSendExecutionMachine = setup({
-	types: {} as {
-		context: MessageQueueSendExecutionInput;
-		events: MessageQueueSendExecutionEvent;
-		input: MessageQueueSendExecutionInput;
-	},
-	actions: {
-		applyInput: assign(({event}) => {
-			if (event.type !== 'messageQueue.sendExecutionChanged') return {};
-			return event.input;
-		}),
-	},
-	guards: {
-		shouldSimulateFailure: ({context}) => context.forceFailure,
-	},
-}).createMachine({
-	id: 'messageQueueSendExecution',
-	context: ({input}) => input,
-	initial: 'routing',
-	states: {
-		routing: {
-			always: [{guard: 'shouldSimulateFailure', target: 'forcedFailure'}, {target: 'network'}],
-		},
-		forcedFailure: {
-			on: {'messageQueue.sendExecutionChanged': {target: 'routing', actions: 'applyInput'}},
-		},
-		network: {
-			on: {'messageQueue.sendExecutionChanged': {target: 'routing', actions: 'applyInput'}},
-		},
-	},
-});
-
 const messageQueueRequestOutcomeMachine = setup({
 	types: {} as {
 		context: MessageQueueRequestOutcomeInput;
@@ -219,32 +176,8 @@ const messageLocalSendRateLimitMachine = setup({
 		},
 	},
 });
-type MessageQueueSendExecutionSnapshot = SnapshotFrom<typeof messageQueueSendExecutionMachine>;
 type MessageQueueRequestOutcomeSnapshot = SnapshotFrom<typeof messageQueueRequestOutcomeMachine>;
 type MessageLocalSendRateLimitSnapshot = SnapshotFrom<typeof messageLocalSendRateLimitMachine>;
-
-function createMessageQueueSendExecutionSnapshot(
-	input: MessageQueueSendExecutionInput,
-): MessageQueueSendExecutionSnapshot {
-	return initialTransition(messageQueueSendExecutionMachine, input)[0];
-}
-
-function selectMessageQueueSendExecutionDecision(
-	snapshot: MessageQueueSendExecutionSnapshot,
-): MessageQueueSendExecutionDecision {
-	switch (snapshot.value) {
-		case 'forcedFailure':
-			return {type: 'simulateFailure'};
-		default:
-			return {type: 'requestNetwork'};
-	}
-}
-
-export function resolveMessageQueueSendExecutionDecision(
-	input: MessageQueueSendExecutionInput,
-): MessageQueueSendExecutionDecision {
-	return selectMessageQueueSendExecutionDecision(createMessageQueueSendExecutionSnapshot(input));
-}
 
 function createMessageQueueRequestOutcomeSnapshot(
 	input: MessageQueueRequestOutcomeInput,

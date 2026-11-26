@@ -337,11 +337,6 @@ export const VOICE_P2P_INDICATOR_TOOLTIP_DESCRIPTOR = msg({
 	comment:
 		'Tooltip on the P2P indicator of a peer-to-peer call. Do not say or suggest that the call is end-to-end encrypted.',
 });
-export const VOICE_P2P_START_TITLE_DESCRIPTOR = msg({
-	message: 'Start in P2P mode?',
-	comment:
-		'Title of the dialog offering to start a call in peer-to-peer mode, where audio and video go directly between participants.',
-});
 export const VOICE_P2P_JOIN_TITLE_DESCRIPTOR = msg({
 	message: 'Join a P2P call?',
 	comment:
@@ -369,15 +364,6 @@ export const VOICE_P2P_CONNECT_DIRECTLY_DESCRIPTOR = msg({
 	comment:
 		'Bullet point in the P2P call dialog. Some networks block direct connections. A standard call goes through a server.',
 });
-export const VOICE_P2P_START_CONFIRM_DESCRIPTOR = msg({
-	message: 'Start in P2P mode',
-	comment: 'Primary button in the dialog offering to start a call in peer-to-peer mode.',
-});
-export const VOICE_P2P_START_STANDARD_DESCRIPTOR = msg({
-	message: 'Start standard call',
-	comment:
-		'Button in the dialog offering to start a call in peer-to-peer mode. Starts an ordinary call that goes through a server instead.',
-});
 export const VOICE_P2P_JOIN_CONFIRM_DESCRIPTOR = msg({
 	message: 'Join',
 	comment: 'Primary button in the dialog shown before joining a peer-to-peer call.',
@@ -401,11 +387,6 @@ export const VOICE_P2P_SWITCH_TO_STANDARD_DESCRIPTOR = msg({
 	message: 'Switch to standard call',
 	comment:
 		'Action that converts the current peer-to-peer call into an ordinary call that goes through a server. Everyone in the call moves over.',
-});
-export const VOICE_P2P_START_CALL_DESCRIPTOR = msg({
-	message: 'Start P2P call',
-	comment:
-		'Context-menu action on an empty voice channel that starts a peer-to-peer call there, where audio and video go directly between participants.',
 });
 export const VOICE_P2P_PEER_FAILED_TITLE_DESCRIPTOR = msg({
 	message: "Couldn't connect to {names}",
@@ -433,17 +414,6 @@ export const VOICE_P2P_UNAVAILABLE_DESCRIPTOR = msg({
 export const VOICE_P2P_CONSENT_REQUIRED_DESCRIPTOR = msg({
 	message: "Couldn't join the P2P call. Try again.",
 	comment: 'Error shown when the server refused to join a peer-to-peer call even though the user agreed to it.',
-});
-export const CHANNEL_RTC_P2P_SETTING_DESCRIPTOR = msg({
-	message: 'P2P calls only',
-	comment:
-		'Switch label in voice channel settings. When on, every call in this channel is peer-to-peer, where audio and video go directly between participants.',
-});
-export const CHANNEL_RTC_P2P_SETTING_DESCRIPTION_DESCRIPTOR = msg({
-	message:
-		"Audio and video go directly between participants, up to {maxParticipants, plural, one {# person} other {# people}}. Everyone agrees before joining and can see each other's IP address.",
-	comment:
-		'Description under the P2P calls only switch in voice channel settings. maxParticipants is the participant cap, a number from 2 to 4.',
 });
 
 const RESOLUTION_LABEL_HEIGHTS = [480, 720, 1080, 1440, 2160];

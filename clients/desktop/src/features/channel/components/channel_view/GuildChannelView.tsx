@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {
-	AccountGateBarrier,
 	AccountLimitedBarrier,
-	AccountTooNewBarrier,
 	AnnouncementFollowBarrier,
-	NotMemberLongEnoughBarrier,
-	SendMessageDisabledBarrier,
 } from '@app/features/channel/components/barriers/BarrierComponents';
 import {ChannelChatLayout} from '@app/features/channel/components/ChannelChatLayout';
 import {ChannelHeader} from '@app/features/channel/components/ChannelHeader';
@@ -25,7 +21,6 @@ import {useChannelPanelVisibility} from '@app/features/channel/hooks/useChannelP
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {ForumChannelView} from '@app/features/forum/components/ForumChannelView';
 import GuildMatureContentAgree, {MatureContentGateReason} from '@app/features/guild/state/GuildMatureContentAgree';
 import Guilds from '@app/features/guild/state/Guilds';
@@ -42,7 +37,6 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {isPwaOnMobileOrTablet} from '@app/features/ui/utils/PwaUtils';
 import Users from '@app/features/user/state/Users';
-import {canPerform} from '@app/features/user/utils/AccountGates';
 import {
 	LazyCompactVoiceCallStreamHeaderInfo,
 	LazyVoiceCallView,
@@ -60,7 +54,6 @@ import {
 } from '@app/features/voice/utils/MobileVoiceTextChatHistory';
 import {useFluxerDocumentTitle} from '@app/features/window/hooks/useFluxerDocumentTitle';
 import Window from '@app/features/window/state/Window';
-import {AccountVerificationNeeds, TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -196,7 +189,6 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 	const matureContentGateReason = GuildMatureContentAgree.getGateReason({channelId, guildId});
 	const matureContentResolved = GuildMatureContentAgree.getResolvedContext({channelId, guildId});
 	const showMatureContentGate = matureContentGateReason !== MatureContentGateReason.NONE;
-	const forceMockMatureContentGate = DeveloperOptions.mockMatureContentGateReason !== 'none';
 	const searchState = useChannelSearchState(channel);
 	const {
 		isSearchActive,
@@ -327,7 +319,7 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 	if (!(guild && channel)) {
 		return null;
 	}
-	if (showMatureContentGate || forceMockMatureContentGate) {
+	if (showMatureContentGate) {
 		return (
 			<div className={styles.channelGrid} data-flx="channel.channel-view.guild-channel-view.channel-grid">
 				<ChannelHeader
@@ -381,57 +373,6 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 	};
 	const renderChatArea = (inputSuppressed = false) => {
 		if (guild?.visiting) return null;
-		if (DeveloperOptions.mockVerificationBarrier !== 'none' && !channel.isPrivate()) {
-			switch (DeveloperOptions.mockVerificationBarrier) {
-				case 'unclaimed_account': {
-					const gate = canPerform(null, TierGatedActions.MESSAGE);
-					return gate.allowed ? null : (
-						<AccountGateBarrier
-							gate={gate}
-							data-flx="channel.channel-view.guild-channel-view.render-chat-area.unclaimed-account-barrier"
-						/>
-					);
-				}
-				case 'unverified_email':
-					return (
-						<AccountGateBarrier
-							gate={{action: TierGatedActions.GUILD_VERIFICATION, need: AccountVerificationNeeds.CONFIRM_EMAIL}}
-							data-flx="channel.channel-view.guild-channel-view.render-chat-area.unverified-email-barrier"
-						/>
-					);
-				case 'account_too_new':
-					return (
-						<AccountTooNewBarrier
-							initialTimeRemaining={DeveloperOptions.mockBarrierTimeRemaining || 300000}
-							data-flx="channel.channel-view.guild-channel-view.render-chat-area.account-too-new-barrier"
-						/>
-					);
-				case 'not_member_long':
-					return (
-						<NotMemberLongEnoughBarrier
-							initialTimeRemaining={DeveloperOptions.mockBarrierTimeRemaining || 600000}
-							data-flx="channel.channel-view.guild-channel-view.render-chat-area.not-member-long-enough-barrier"
-						/>
-					);
-				case 'account_limited':
-					return (
-						<AccountLimitedBarrier data-flx="channel.channel-view.guild-channel-view.render-chat-area.account-limited-barrier" />
-					);
-				case 'send_message_disabled':
-					return (
-						<SendMessageDisabledBarrier data-flx="channel.channel-view.guild-channel-view.render-chat-area.send-message-disabled-barrier" />
-					);
-				default:
-					return passesVerification ? (
-						renderComposer(inputSuppressed)
-					) : (
-						<VerificationBarrier
-							channel={channel}
-							data-flx="channel.channel-view.guild-channel-view.render-chat-area.verification-barrier"
-						/>
-					);
-			}
-		}
 		if (Users.currentUser?.accountLimited) {
 			return (
 				<AccountLimitedBarrier data-flx="channel.channel-view.guild-channel-view.render-chat-area.account-limited-barrier--2" />

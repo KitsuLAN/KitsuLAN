@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {Command} from '@app/features/devtools/hooks/useCommands';
+import type {Command} from '@app/features/messaging/hooks/useCommands';
 
 const MENTION_REGEX = /(^|\s)@(\S*)$/;
 const CHANNEL_REGEX = /(^|\s)#(\S*)$/;

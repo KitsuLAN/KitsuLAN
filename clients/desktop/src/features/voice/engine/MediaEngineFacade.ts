@@ -2682,7 +2682,7 @@ class MediaEngineFacade extends Store {
 	): void {
 		if (refusal === 'consent-required' && target && !VoiceP2pConsent.isAgreed(target.channelId)) {
 			const retry = () => void this.connectToVoiceChannel(target.guildId, target.channelId);
-			if (requestP2pConsent(target.guildId, target.channelId, retry, () => {})) retry();
+			if (requestP2pConsent(target.channelId, retry, () => {})) retry();
 			return;
 		}
 		VoiceP2pConsent.clear();

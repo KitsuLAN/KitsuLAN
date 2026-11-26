@@ -23,7 +23,6 @@ import {
 import type {UserSettingsTabType} from '@app/features/user/components/settings_utils/SettingsSectionRegistry';
 import {useMobileNavigation} from '@app/features/user/hooks/useMobileNavigation';
 import {SettingsContentKeyProvider} from '@app/features/user/hooks/useSettingsContentKey';
-import UserSettings from '@app/features/user/state/UserSettings';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -39,20 +38,11 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = observer(
 	({initialTab, initialSubtab, initialGuildId}) => {
 		const {i18n} = useLingui();
 		const isMobileExperience = isMobileExperienceEnabled();
-		const settingsTabs = getSettingsTabs(i18n);
+		const visibleSettingsTabs = getSettingsTabs(i18n);
 		const initialAccountSection =
 			getAccountSectionForNestedTab(initialTab) ?? getAccountSectionForLegacySection(initialSubtab);
 		const normalizedInitialTab = initialAccountSection ? ACCOUNT_SETTINGS_TAB : initialTab;
 		const normalizedInitialSubtab = initialAccountSection ?? initialSubtab;
-		const isDeveloperModeEnabled = UserSettings.developerMode;
-		const visibleSettingsTabs = useMemo(() => {
-			return settingsTabs.filter((tab) => {
-				if (!isDeveloperModeEnabled && (tab.type === 'embed_debugger' || tab.type === 'component_gallery')) {
-					return false;
-				}
-				return true;
-			});
-		}, [isDeveloperModeEnabled, settingsTabs]);
 		const resolveVisibleTab = useCallback(
 			(tabType?: UserSettingsTabType): UserSettingsTabType => {
 				if (tabType && visibleSettingsTabs.some((tab) => tab.type === tabType)) {
@@ -85,7 +75,7 @@ export const UserSettingsModal: React.FC<UserSettingsModalProps> = observer(
 					acc[tab.category].push(tab);
 					return acc;
 				},
-				{} as Record<string, Array<(typeof settingsTabs)[number]>>,
+				{} as Record<string, Array<(typeof visibleSettingsTabs)[number]>>,
 			);
 		}, [visibleSettingsTabs]);
 		const currentTab = useMemo(() => {

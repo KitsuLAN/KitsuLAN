@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {getActiveInstanceProductName} from '@app/features/app/state/ActiveInstanceProductName';
-import {DevtoolsDockProbe} from '@app/features/devtools/utils/DevtoolsDockProbe';
+import {DevtoolsDockProbe} from '@app/features/platform/utils/DevtoolsDockProbe';
 import {i18n, type MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 

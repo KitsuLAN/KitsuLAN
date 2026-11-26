@@ -5,7 +5,6 @@ import {CustomStatusDisplay} from '@app/features/app/components/shared/custom_st
 import {useHover} from '@app/features/app/hooks/useHover';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Authentication from '@app/features/auth/state/Authentication';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {OPEN_DM_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import type {GuildMember} from '@app/features/member/models/GuildMember';
 import GuildMembers from '@app/features/member/state/GuildMembers';
@@ -93,8 +92,7 @@ export const UserProfilePopout: React.FC<UserProfilePopoutProps> = observer(
 			fallbackProfile,
 			onError: handleProfileLoadError,
 		});
-		const showProfileDataWarning =
-			!showProfileSkeleton && !isWebhook && (profileLoadError || DeveloperOptions.forceProfileDataWarning);
+		const showProfileDataWarning = !showProfileSkeleton && !isWebhook && profileLoadError;
 		const profileMembership = resolveProfileGuildMembership(profile, {
 			fallbackGuildId: guildId,
 			userId: user.id,

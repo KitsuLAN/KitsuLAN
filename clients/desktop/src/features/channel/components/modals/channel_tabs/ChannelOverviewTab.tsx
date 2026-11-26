@@ -44,11 +44,6 @@ import * as UnsavedChangesCommands from '@app/features/ui/commands/UnsavedChange
 import {Form} from '@app/features/ui/components/form/Form';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
-import VoiceP2pRollout from '@app/features/voice/state/VoiceP2pRollout';
-import {
-	CHANNEL_RTC_P2P_SETTING_DESCRIPTION_DESCRIPTOR,
-	CHANNEL_RTC_P2P_SETTING_DESCRIPTOR,
-} from '@app/features/voice/utils/VoiceMessageDescriptors';
 import {useRemoteFormReset} from '@app/lib/forms/RemoteFormReset';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {
@@ -500,24 +495,6 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 								form={form}
 								maxBitrateKbps={maxBitrateKbps}
 								data-flx="channel.channel-tabs.channel-overview-tab.voice-settings"
-							/>
-						)}
-						{canManageChannel && VoiceP2pRollout.enabled && (
-							<Controller
-								name="rtc_p2p"
-								control={form.control}
-								render={({field}) => (
-									<Switch
-										label={i18n._(CHANNEL_RTC_P2P_SETTING_DESCRIPTOR)}
-										description={i18n._(CHANNEL_RTC_P2P_SETTING_DESCRIPTION_DESCRIPTOR, {
-											maxParticipants: VoiceP2pRollout.maxParticipants,
-										})}
-										value={field.value}
-										onChange={field.onChange}
-										data-flx="channel.channel-tabs.channel-overview-tab.rtc-p2p-switch.change"
-									/>
-								)}
-								data-flx="channel.channel-tabs.channel-overview-tab.rtc-p2p-controller"
 							/>
 						)}
 						{canUpdateRtcRegion && (

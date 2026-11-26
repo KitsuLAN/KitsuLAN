@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import Updater from '@app/features/app/state/Updater';
-
 const CONTROLLER_CHANGE_TIMEOUT_MS = 4000;
-
-export async function ensureLatestAssets(options: {force?: boolean} = {}): Promise<{
-	updateFound: boolean;
-}> {
-	await Updater.checkForUpdates(options.force ?? false);
-	return {updateFound: Updater.updateInfo.web.available};
-}
 
 export async function activateLatestServiceWorker(): Promise<void> {
 	if (!('serviceWorker' in navigator)) {

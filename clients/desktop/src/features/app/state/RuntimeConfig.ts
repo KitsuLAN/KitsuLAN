@@ -26,7 +26,6 @@ import {
 	usesUniqueUsernames,
 	usesUsernameSignIn,
 } from '@app/features/app/utils/AccountIdentityFeatures';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
 import {
@@ -790,7 +789,7 @@ class RuntimeConfig {
 	}
 
 	isSelfHosted(): boolean {
-		return DeveloperOptions.selfHostedModeOverride || this.features.self_hosted;
+		return this.features.self_hosted;
 	}
 
 	get emailsEnabled(): boolean {

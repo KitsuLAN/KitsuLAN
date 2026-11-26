@@ -112,7 +112,6 @@ interface HeaderActionProjection {
 	readonly desktopLeadingCount: number;
 	readonly mobileCount: number;
 	readonly showSearch: boolean;
-	readonly persistentDesktopActionCount: number;
 }
 
 function resolveDefaultHeaderActionCounts(
@@ -138,18 +137,10 @@ function resolveHeaderActionProjection(presentation: ChatSkeletonPresentation): 
 		favoriteCount = 1;
 	}
 	const defaults = resolveDefaultHeaderActionCounts(presentation.channelKind, favoriteCount);
-	let persistentDesktopActionCount = 0;
-	if (presentation.staffToolsVisible) {
-		persistentDesktopActionCount += 1;
-	}
-	if (presentation.updaterVisible) {
-		persistentDesktopActionCount += 1;
-	}
 	return {
 		desktopLeadingCount: presentation.headerDesktopLeadingActionCount ?? defaults.desktopLeadingCount,
 		mobileCount: presentation.headerMobileActionCount ?? defaults.mobileCount,
 		showSearch: defaults.showSearch,
-		persistentDesktopActionCount,
 	};
 }
 
@@ -261,12 +252,6 @@ export const ChatSkeleton = observer(function ChatSkeleton({presentation}: ChatS
 				{headerActionProjection.showSearch && (
 					<HeaderSearchSkeleton data-flx="app.skeleton.chat-skeleton.render-header-actions.header-search-skeleton" />
 				)}
-				{Array.from(Array(headerActionProjection.persistentDesktopActionCount).keys(), (index) => (
-					<HeaderActionSlot
-						key={`chat-skeleton-header-persistent-action-${index}`}
-						data-flx="app.skeleton.chat-skeleton.render-header-actions.header-action-slot--2"
-					/>
-				))}
 				<HeaderActionSlot data-flx="app.skeleton.chat-skeleton.render-header-actions.header-action-slot--3" />
 			</>
 		);

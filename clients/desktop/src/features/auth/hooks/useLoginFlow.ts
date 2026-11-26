@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
-import {resolveDomainMigrationSide} from '@app/features/app/domain_migration/DomainMigrationCore';
 import {type RuntimeConfigSnapshot, runtimeInstanceKey} from '@app/features/app/state/InstanceSnapshotStore';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {resolveSnapshotInstanceDomain} from '@app/features/auth/AccountDisplayUtils';
@@ -17,7 +16,11 @@ import {
 	startPasskeyBridgePageLogin,
 } from '@app/features/auth/passkey_migration/PasskeyLegacyCeremony';
 import {readPasskeyLoginRoute, writePasskeyLoginRoute} from '@app/features/auth/passkey_migration/PasskeyLoginRoute';
-import {isPasskeyMigrationOrigin, rpIdMatchesPage} from '@app/features/auth/passkey_migration/PasskeyMigrationOrigin';
+import {
+	isPasskeyMigrationOrigin,
+	legacyPasskeyHost as resolveLegacyPasskeyHost,
+	rpIdMatchesPage,
+} from '@app/features/auth/passkey_migration/PasskeyMigrationOrigin';
 import type {UserData} from '@app/features/auth/state/AccountStorageContract';
 import {getAccountKey} from '@app/features/auth/state/AccountStorageKey';
 import Accounts, {AccountReplacementRecoveryFailedError} from '@app/features/auth/state/Accounts';
@@ -153,11 +156,6 @@ async function performOfficialAwarePasskeyCeremony(runtimeSnapshot: RuntimeConfi
 		}
 		return performDiscoverablePasskeyCeremony(runtimeSnapshot, PASSKEY_LEGACY_RP_ID);
 	}
-}
-
-function resolveLegacyPasskeyHost(): string | null {
-	const side = resolveDomainMigrationSide(window.location.origin);
-	return side?.role === 'target' ? new URL(side.source).host : null;
 }
 
 const handleLoginOutcome = async (

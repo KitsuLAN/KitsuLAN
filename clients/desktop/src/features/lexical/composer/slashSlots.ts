@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {CommandOption} from '@app/features/devtools/hooks/useCommands';
 import type {ComposerTypeaheadActiveState} from '@app/features/lexical/composer/ComposerTypeaheadModifierGuard';
 import {
 	$createComposerInsertNode,
@@ -40,6 +39,7 @@ import {
 	type SlashSlotType,
 	validateSlot,
 } from '@app/features/lexical/composer/slashSlotValidation';
+import type {CommandOption} from '@app/features/messaging/hooks/useCommands';
 import {isIMEComposing} from '@app/features/messaging/utils/IMECompositionUtils';
 import {mergeRegister} from '@lexical/utils';
 import {

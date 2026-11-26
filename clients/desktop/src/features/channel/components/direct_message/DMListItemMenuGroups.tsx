@@ -14,23 +14,13 @@ import {
 	UNPIN_DM_DESCRIPTOR,
 } from '@app/features/channel/utils/ChannelMessageDescriptors';
 import {
-	CHANNEL_RECORD_DESCRIPTOR,
-	RecordDebugModal,
-	USER_RECORD_DESCRIPTOR,
-} from '@app/features/devtools/components/debug/RecordDebugModal';
-
-import {
 	ADD_NOTE_DESCRIPTOR,
 	CHANGE_FRIEND_NICKNAME_DESCRIPTOR,
-	CHANNEL_DEBUG_DESCRIPTOR,
 	COPY_CHANNEL_ID_DESCRIPTOR,
 	COPY_USER_ID_DESCRIPTOR,
-	DEBUG_CHANNEL_DESCRIPTOR,
-	DEBUG_USER_DESCRIPTOR,
 	MARK_AS_READ_DESCRIPTOR,
 	START_VOICE_CALL_DESCRIPTOR,
 	UNCATEGORIZED_DESCRIPTOR,
-	USER_DEBUG_DESCRIPTOR,
 	VIEW_PROFILE_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Favorites from '@app/features/messaging/state/Favorites';
@@ -51,7 +41,6 @@ import {
 	CancelFriendRequestIcon,
 	CloseDMIcon,
 	CopyIdIcon,
-	DebugIcon,
 	DeleteIcon,
 	EditIcon,
 	FavoriteIcon,
@@ -67,12 +56,9 @@ import {
 	ViewProfileIcon,
 	VoiceCallIcon,
 } from '@app/features/ui/action_menu/ContextMenuIcons';
-import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
-import {modal} from '@app/features/ui/commands/ModalCommands';
 import type {MenuGroupType, MenuItemType} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import type {User} from '@app/features/user/models/User';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
-import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import {canPerform} from '@app/features/user/utils/AccountGates';
 import {hasActiveDirectCallWithUser} from '@app/features/voice/utils/PrivateCallMenuUtils';
@@ -124,7 +110,6 @@ interface BuildMenuGroupsParams {
 	hasUnreadMessages: boolean;
 	handlers: DMListItemHandlers;
 	openNestedSheet: (title: string, groups: Array<MenuGroupType>) => void;
-	closeAllSheets: () => void;
 	i18n: I18n;
 }
 
@@ -201,7 +186,6 @@ export function buildMobileMenuGroups({
 	hasUnreadMessages,
 	handlers,
 	openNestedSheet,
-	closeAllSheets,
 	i18n,
 }: BuildMenuGroupsParams): Array<MenuGroupType> {
 	const mobileMenuGroups: Array<MenuGroupType> = [];
@@ -598,56 +582,6 @@ export function buildMobileMenuGroups({
 				},
 			],
 		});
-	}
-	if (UserSettings.developerMode) {
-		const developerItems: Array<MenuItemType> = [];
-		if (recipient) {
-			developerItems.push({
-				icon: (
-					<DebugIcon
-						size={20}
-						data-flx="channel.direct-message.dm-list-item-menu-groups.build-mobile-menu-groups.debug-icon"
-					/>
-				),
-				label: i18n._(DEBUG_USER_DESCRIPTOR),
-				onClick: () => {
-					ModalCommands.pushAfterBottomSheetClose(
-						closeAllSheets,
-						modal(() => (
-							<RecordDebugModal
-								label={i18n._(USER_RECORD_DESCRIPTOR)}
-								title={i18n._(USER_DEBUG_DESCRIPTOR)}
-								record={recipient}
-								data-flx="channel.direct-message.dm-list-item-menu-groups.on-click.user-debug-modal"
-							/>
-						)),
-					);
-				},
-			});
-		}
-		developerItems.push({
-			icon: (
-				<DebugIcon
-					size={20}
-					data-flx="channel.direct-message.dm-list-item-menu-groups.build-mobile-menu-groups.debug-icon--2"
-				/>
-			),
-			label: i18n._(DEBUG_CHANNEL_DESCRIPTOR),
-			onClick: () => {
-				ModalCommands.pushAfterBottomSheetClose(
-					closeAllSheets,
-					modal(() => (
-						<RecordDebugModal
-							label={i18n._(CHANNEL_RECORD_DESCRIPTOR)}
-							title={i18n._(CHANNEL_DEBUG_DESCRIPTOR)}
-							record={channel}
-							data-flx="channel.direct-message.dm-list-item-menu-groups.on-click.channel-debug-modal"
-						/>
-					)),
-				);
-			},
-		});
-		mobileMenuGroups.push({items: developerItems});
 	}
 	const copyItems: Array<MenuItemType> = [];
 	if (recipient) {

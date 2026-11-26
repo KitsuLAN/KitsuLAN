@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
-import type {DomainMigrationMediaDeviceKind} from '@app/features/app/domain_migration/DomainMigrationCore';
-import {remapMigratedDeviceIds} from '@app/features/app/domain_migration/DomainMigrationDeviceRemap';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {isAccountSwitcherModalOpen} from '@app/features/auth/commands/AccountSwitcherModalCommands';
 import styles from '@app/features/auth/state/NewDeviceMonitoring.module.css';
@@ -38,7 +36,6 @@ const NOT_NOW_DESCRIPTOR = msg({
 });
 const NEW_DEVICE_MODAL_KEY = 'new-audio-device';
 const MAX_PROMPTABLE_NEW_DEVICE_GROUPS = 2;
-const MIGRATED_AUDIO_DEVICE_KINDS: ReadonlyArray<DomainMigrationMediaDeviceKind> = ['audioinput', 'audiooutput'];
 const logger = new Logger('NewDeviceMonitoring');
 
 interface IgnoreDeviceLinkProps {
@@ -112,12 +109,6 @@ class NewDeviceMonitoring {
 
 	private handleDeviceStateChange(state: VoiceDeviceState): void {
 		if (!this.isStarted) return;
-		const ignoredDeviceIds = remapMigratedDeviceIds(this.ignoredDeviceIds, MIGRATED_AUDIO_DEVICE_KINDS);
-		if (ignoredDeviceIds !== this.ignoredDeviceIds) {
-			runInAction(() => {
-				this.ignoredDeviceIds = ignoredDeviceIds;
-			});
-		}
 		if (state.permissionStatus.audio !== 'granted') {
 			return;
 		}
@@ -132,9 +123,7 @@ class NewDeviceMonitoring {
 			const realDeviceIds = getRealDeviceIds(state);
 			const isFreshIdSpace =
 				realDeviceIds.length > 0 && !realDeviceIds.some((deviceId) => knownDeviceIdSet.has(deviceId));
-			const knownDeviceIds = isFreshIdSpace
-				? this.knownDeviceIds
-				: remapMigratedDeviceIds(this.knownDeviceIds, MIGRATED_AUDIO_DEVICE_KINDS);
+			const knownDeviceIds = this.knownDeviceIds;
 			const promptCandidates = isFreshIdSpace
 				? []
 				: getNewDevicePromptCandidates(state, knownDeviceIds, this.ignoredDeviceIds, {
@@ -145,9 +134,6 @@ class NewDeviceMonitoring {
 				this.knownDeviceIds = isFreshIdSpace
 					? [...new Set(allCurrentIds)]
 					: [...new Set([...knownDeviceIds, ...allCurrentIds])];
-				if (ignoredDeviceIds !== this.ignoredDeviceIds) {
-					this.ignoredDeviceIds = ignoredDeviceIds;
-				}
 				this.isInitialized = true;
 			});
 			logger.debug('Initialized with known devices', {

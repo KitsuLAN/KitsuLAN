@@ -308,8 +308,9 @@ export function writeShellHint(): void {
 					? UNSET_ACTION_COUNT
 					: clampRounded(chat.headerMobileActionCount, 0, MAX_HEADER_ACTION_COUNT),
 			cfv: flag(chat.favoritesVisible),
-			cst: flag(chat.staffToolsVisible),
-			cuv: flag(chat.updaterVisible),
+			// Кнопок разработчика и обновления в шапке нет; поля ждёт boot-shell.js.
+			cst: 0,
+			cuv: 0,
 			ml: flag(showMemberList),
 			co: clampRounded(composer.desktopActionCount, 0, MAX_COMPOSER_ACTION_COUNT),
 			com: clampRounded(composer.mobileActionCount, 0, MAX_COMPOSER_ACTION_COUNT),

@@ -40,7 +40,7 @@ import {Button} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
-import {ArrowLeftIcon, ArrowRightIcon, CaretRightIcon} from '@app/features/ui/icons/DirectionalIcons';
+import {ArrowLeftIcon, ArrowRightIcon} from '@app/features/ui/icons/DirectionalIcons';
 import SettingsSidebar from '@app/features/ui/state/SettingsSidebar';
 import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import {
@@ -49,7 +49,6 @@ import {
 	getAdvancedSettingsCategory,
 	getAdvancedSettingsCategorySectionId,
 } from '@app/features/user/components/modals/tabs/advanced_settings_tab/AdvancedSettingsCategories';
-import ApplicationsTabState from '@app/features/user/components/modals/tabs/applications_tab/ApplicationsTabState';
 import userSettingsStyles from '@app/features/user/components/modals/UserSettingsModal.module.css';
 import {getSettingsTabComponent} from '@app/features/user/components/settings_utils/DesktopSettingsTabs';
 import type {SettingsTab} from '@app/features/user/components/settings_utils/SettingsConstants';
@@ -57,7 +56,6 @@ import {
 	getCategoryLabel,
 	getSectionIdsForTab,
 	getSectionsForTab,
-	getUserSettingsTabLabel,
 	PRIVACY_REVIEW_NEEDED_DESCRIPTOR,
 	tabHasMultipleLinkableSections,
 	USER_SETTINGS_LABEL_DESCRIPTOR,
@@ -115,10 +113,6 @@ const BACK_TO_OVERRIDES_DESCRIPTOR = msg({
 const SEARCH_RESULTS_DESCRIPTOR = msg({
 	message: 'Search results',
 	comment: 'Settings content title shown above results for a settings search query.',
-});
-const APPLICATION_DETAILS_DESCRIPTOR = msg({
-	message: 'Application details',
-	comment: 'Settings content title shown while a developer application detail page is loading.',
 });
 
 interface DesktopSettingsViewProps {
@@ -266,30 +260,6 @@ const SidebarSections: React.FC<SidebarSectionsProps> = observer(
 	},
 );
 
-interface BreadcrumbTitleProps {
-	parentLabel: React.ReactNode;
-	currentLabel: React.ReactNode;
-	onParentClick: () => void;
-	parentDataFlx: string;
-}
-
-const BreadcrumbTitle: React.FC<BreadcrumbTitleProps> = ({parentLabel, currentLabel, onParentClick, parentDataFlx}) => (
-	<span className={styles.breadcrumbTitle} data-flx="app.desktop-settings-view.breadcrumb-title">
-		<button type="button" className={styles.breadcrumbButton} onClick={onParentClick} data-flx={parentDataFlx}>
-			{parentLabel}
-		</button>
-		<CaretRightIcon
-			size={remFromPx(16)}
-			weight="bold"
-			className={styles.breadcrumbChevron}
-			aria-hidden="true"
-			data-flx="app.desktop-settings-view.breadcrumb-chevron"
-		/>
-		<span className={styles.breadcrumbCurrent} data-flx="app.desktop-settings-view.breadcrumb-current">
-			{currentLabel}
-		</span>
-	</span>
-);
 const ExternalSidebarItemLabel: React.FC<{label: React.ReactNode; hint: React.ReactNode; 'data-flx': string}> = ({
 	label,
 	hint,
@@ -384,10 +354,6 @@ export const DesktopSettingsView: React.FC<DesktopSettingsViewProps> = observer(
 			onTabSelect(tabType);
 			setSearchQuery('');
 		};
-		const handleApplicationsBreadcrumbClick = useCallback(() => {
-			if (checkUnsavedChanges()) return;
-			void ApplicationsTabState.navigateToList();
-		}, [checkUnsavedChanges]);
 		const handleClose = () => {
 			if (checkUnsavedChanges()) return;
 			ModalCommands.pop();
@@ -423,28 +389,10 @@ export const DesktopSettingsView: React.FC<DesktopSettingsViewProps> = observer(
 			return `user-settings-${tabKey}-${subtabKey}`;
 		}, [contentKey, initialSubtab, isSearchActive, selectedTab]);
 		const activeTabComponent = currentTab ? getSettingsTabComponent(currentTab.type) : null;
-		const isApplicationsDetailTitle =
-			selectedTab === 'applications' &&
-			ApplicationsTabState.isDetailView &&
-			ApplicationsTabState.selectedAppId !== null;
-		const pageLinkHref =
-			selectedTab && !isSearchActive && !isApplicationsDetailTitle ? buildUserSettingsDeepLink(selectedTab) : null;
-		const applicationsTabLabel = getUserSettingsTabLabel(i18n, 'applications');
-		const applicationDetailTitle =
-			ApplicationsTabState.selectedApplication?.name ?? i18n._(APPLICATION_DETAILS_DESCRIPTOR);
+		const pageLinkHref = selectedTab && !isSearchActive ? buildUserSettingsDeepLink(selectedTab) : null;
 		let desktopTitle: React.ReactNode;
 		if (isSearchActive) {
 			desktopTitle = i18n._(SEARCH_RESULTS_DESCRIPTOR);
-		} else if (isApplicationsDetailTitle) {
-			desktopTitle = (
-				<BreadcrumbTitle
-					parentLabel={applicationsTabLabel}
-					currentLabel={applicationDetailTitle}
-					onParentClick={handleApplicationsBreadcrumbClick}
-					parentDataFlx="app.desktop-settings-view.breadcrumb-button.applications"
-					data-flx="app.desktop-settings-view.breadcrumb-title"
-				/>
-			);
 		} else {
 			desktopTitle = currentTab?.label || i18n._(USER_SETTINGS_LABEL_DESCRIPTOR);
 		}

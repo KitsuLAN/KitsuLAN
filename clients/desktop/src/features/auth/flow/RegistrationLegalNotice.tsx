@@ -3,7 +3,6 @@
 import {ExternalLink} from '@app/features/app/components/shared/ExternalLink';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
 import styles from '@app/features/auth/flow/AuthPageStyles.module.css';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {Trans} from '@lingui/react/macro';
 import type {ReactNode} from 'react';
 
@@ -35,7 +34,7 @@ export function getRegistrationLegalConsentConfig(
 	runtimeSnapshot: RuntimeConfigSnapshot,
 	showLegalConsent = true,
 ): RegistrationLegalConsentConfig {
-	const isSelfHosted = DeveloperOptions.selfHostedModeOverride || runtimeSnapshot.features.self_hosted;
+	const isSelfHosted = runtimeSnapshot.features.self_hosted;
 	const termsUrl =
 		runtimeSnapshot.appPublic.legal.terms_url ?? (isSelfHosted ? null : `${runtimeSnapshot.marketingEndpoint}/terms`);
 	const privacyUrl =

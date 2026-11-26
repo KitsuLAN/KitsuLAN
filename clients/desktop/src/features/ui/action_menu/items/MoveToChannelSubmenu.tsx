@@ -2,7 +2,6 @@
 
 import {showVoiceMemberModerationFailedModal} from '@app/features/app/components/alerts/VoiceMemberModerationFailedModal';
 import Channels from '@app/features/channel/state/Channels';
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import * as GuildMemberCommands from '@app/features/member/commands/GuildMemberCommands';
 import Permission from '@app/features/permissions/state/Permission';
 import {Logger} from '@app/features/platform/utils/AppLogger';
@@ -10,6 +9,7 @@ import {SubMenu as MenuItemSubmenu} from '@app/features/ui/action_menu/ContextMe
 import {MenuGroup} from '@app/features/ui/action_menu/MenuGroup';
 import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import Users from '@app/features/user/state/Users';
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';

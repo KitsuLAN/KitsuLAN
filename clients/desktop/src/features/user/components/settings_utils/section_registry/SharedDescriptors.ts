@@ -692,10 +692,6 @@ export const ACCESSIBILITY_DESCRIPTOR = msg({
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 
-export const APPLICATIONS_DESCRIPTOR = msg({
-	message: 'Applications',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
 
 export const DESKTOP_SETTINGS_FALLBACK_DESCRIPTOR = msg({
 	message: 'Desktop app',
@@ -713,10 +709,6 @@ export const PRIVACY_DESCRIPTOR = msg({
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 
-export const AUTHORIZED_APPS_DESCRIPTOR = msg({
-	message: 'Authorized apps',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
 
 export const KEYBINDS_DESCRIPTOR = msg({
 	message: 'Keybinds',
@@ -739,10 +731,6 @@ export const LANGUAGE_DESCRIPTOR = msg({
 	comment: 'Settings search entry label. Also used as a search synonym in the settings search bar.',
 });
 
-export const EMBED_DEBUGGER_DESCRIPTOR = msg({
-	message: 'Embed debugger',
-	comment: 'Developer settings tab for testing URL unfurls and rendered embeds.',
-});
 
 export const ENABLE_TEXT_SELECTION_DESCRIPTOR = msg({
 	message: 'Enable text selection',

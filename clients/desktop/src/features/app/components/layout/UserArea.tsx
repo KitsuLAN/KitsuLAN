@@ -9,7 +9,6 @@ import {CustomStatusDisplay} from '@app/features/app/components/shared/custom_st
 import {reportSkeletonVoicePresence} from '@app/features/app/components/skeleton/SkeletonLayoutMemory';
 import {getStatusTypeLabel} from '@app/features/app/constants/AppConstants';
 import {useContextMenuHoverState} from '@app/features/app/hooks/useContextMenuHoverState';
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import Keybind from '@app/features/input/state/InputKeybind';
 import {getPushToTalkHoldLabel} from '@app/features/input/utils/PushToTalkHint';
 import {createNamedLoadableComponent} from '@app/features/platform/components/loadable/LoadableComponent';
@@ -34,6 +33,7 @@ import {
 import type {User} from '@app/features/user/models/User';
 import UserSettings from '@app/features/user/state/UserSettings';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import {LazyVoiceAudioSettingsMenu} from '@app/features/voice/components/LazyVoiceComponents';
 import {VoiceConnectionStatus} from '@app/features/voice/components/VoiceConnectionStatus';
 import {getEffectiveAudioState} from '@app/features/voice/engine/VoiceEffectiveAudioState';

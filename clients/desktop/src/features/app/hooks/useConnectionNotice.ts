@@ -4,7 +4,6 @@ import {isClientBooting, isClientReconnecting} from '@app/features/app/state/Cli
 import Initialization from '@app/features/app/state/Initialization';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import SessionManager from '@app/features/platform/state/AuthSession';
-import Nagbar from '@app/features/ui/state/Nagbar';
 import StatusPage from '@app/features/user/state/StatusPage';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -74,7 +73,6 @@ export function useConnectionNotice(): ConnectionNotice | null {
 	const {i18n} = useLingui();
 	const booting = isClientBooting();
 	const reconnecting = isClientReconnecting();
-	const forced = Nagbar.forceConnectionNotice;
 	const showSwitchAccount = SessionManager.canSwitchAccount();
 	const [bootStalled, setBootStalled] = useState(false);
 	useEffect(() => {
@@ -94,9 +92,6 @@ export function useConnectionNotice(): ConnectionNotice | null {
 		}
 		StatusPage.refreshForConnectionIssue();
 	}, [reconnecting]);
-	if (Nagbar.forceHideConnectionNotice) {
-		return null;
-	}
 	let connectionUnavailable = reconnecting;
 	if (booting) {
 		connectionUnavailable = bootStalled;
@@ -104,7 +99,7 @@ export function useConnectionNotice(): ConnectionNotice | null {
 	if (Initialization.hasError) {
 		connectionUnavailable = true;
 	}
-	if (!forced && !connectionUnavailable) {
+	if (!connectionUnavailable) {
 		return null;
 	}
 	const noticeShowsSwitchAccount = showSwitchAccount && !reconnecting;

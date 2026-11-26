@@ -2,8 +2,6 @@
 
 import '@fluxer/schema/src/ZodJitless';
 import '@app/app/AbortSignalPolyfill';
-import {resolveDomainMigrationSide} from '@app/features/app/domain_migration/DomainMigrationCore';
-import {runDomainMigrationPreMount} from '@app/features/app/domain_migration/DomainMigrationPreMount';
 import {installRuntimeConfigEffects} from '@app/features/app/state/RuntimeConfigEffects';
 import {captureAccountHandoffFromLocation} from '@app/features/auth/state/AccountHandoffCapture';
 import {whenBootFrameSettled} from '@app/features/boot_state/BootFrameGate';
@@ -15,7 +13,6 @@ import {installChunkIntegrityRecovery} from '@app/features/platform/utils/ChunkI
 import {loadLazyModule} from '@app/features/platform/utils/LazyModuleLoader';
 import {installUnhandledRejectionReporter} from '@app/features/platform/utils/UnhandledRejectionReporter';
 import {captureCustomCssOffFromLocation} from '@app/features/theme_settings/state/CustomCssOff';
-import {PASSKEY_BRIDGE_PATH} from '@fluxer/constants/src/PasskeyConstants';
 import {configure} from 'mobx';
 
 const logger = new Logger('index');
@@ -36,16 +33,6 @@ async function bootstrap(): Promise<void> {
 
 	installRuntimeConfigEffects();
 	installImageRetention(document);
-	const passkeyBridgeSide =
-		window.location.pathname === PASSKEY_BRIDGE_PATH ? resolveDomainMigrationSide(window.location.origin) : null;
-	if (passkeyBridgeSide !== null) {
-		const {runPasskeyBridge} = await loadAppBootstrap();
-		await runPasskeyBridge(passkeyBridgeSide);
-		return;
-	}
-	if (await runDomainMigrationPreMount()) {
-		return;
-	}
 	const [storageBootstrap, {runApp}] = await Promise.all([startAppStorage(), loadAppBootstrap()]);
 	await runApp(storageBootstrap);
 	confirmDesktopLaunch();

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {Platform} from '@app/features/platform/types/Platform';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getFluxerDebugObject} from '@app/features/platform/utils/FluxerDebugGlobal';
 import {hasUnavailableElectronNativeContext} from '@app/features/ui/utils/NativeUtils';
-import {reaction} from 'mobx';
 
 const logger = new Logger('TranslationDomGuard');
 const MAX_LOGGED_FIRES_PER_KIND = 3;
@@ -33,7 +31,6 @@ const stats: TranslationDomGuardStats = {
 };
 const loggedByKind: Record<GuardedMethod, number> = {insertBefore: 0, removeChild: 0};
 let restorePrototypes: (() => void) | null = null;
-let stopWatchingKillSwitch: (() => void) | null = null;
 
 function describe(node: Node | null): string | null {
 	const element = node instanceof Element ? node : (node?.parentElement ?? null);
@@ -150,31 +147,18 @@ export function getTranslationDomGuardStats(): TranslationDomGuardStats {
 
 function uninstallTranslationDomGuard(): boolean {
 	const wasInstalled = restorePrototypes != null;
-	stopWatchingKillSwitch?.();
-	stopWatchingKillSwitch = null;
 	unpatchPrototypes();
 	return wasInstalled;
 }
 
 export function installTranslationDomGuard(): void {
-	if (stopWatchingKillSwitch != null || restorePrototypes != null) {
+	if (restorePrototypes != null) {
 		return;
 	}
 	if (typeof Node === 'undefined' || Platform.isElectron || hasUnavailableElectronNativeContext()) {
 		return;
 	}
-	stopWatchingKillSwitch = reaction(
-		() => DeveloperOptions.disableTranslationDomGuard,
-		(disabled) => {
-			if (disabled) {
-				unpatchPrototypes();
-				logger.debug('Translation DOM guard disabled by developer option.');
-			} else {
-				patchPrototypes();
-			}
-		},
-		{fireImmediately: true},
-	);
+	patchPrototypes();
 	const debug = getFluxerDebugObject();
 	if (debug) {
 		debug.getTranslationDomGuardStats = getTranslationDomGuardStats;

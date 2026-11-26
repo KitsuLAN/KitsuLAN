@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {splitMediaAndFileAttachments} from '@app/features/channel/components/MessageAttachmentUtils';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import AttachmentUrlRefresher from '@app/features/messaging/state/AttachmentUrlRefresher';
 import {mapAttachmentsWithExpiry} from '@app/features/messaging/utils/AttachmentExpiryUtils';
 import UserSettings from '@app/features/user/state/UserSettings';
@@ -28,7 +27,7 @@ export const getAttachmentRenderingState = (
 	snapshotAttachments?: ReadonlyArray<MessageAttachment> | null,
 ): AttachmentRenderingState => {
 	const attachments = snapshotAttachments ?? [];
-	const expiryApplied = mapAttachmentsWithExpiry(attachments, DeveloperOptions.mockAttachmentStates).map((entry) => ({
+	const expiryApplied = mapAttachmentsWithExpiry(attachments).map((entry) => ({
 		isExpired: entry.isExpired,
 		attachment: withFreshAttachmentUrls(entry.attachment),
 	}));

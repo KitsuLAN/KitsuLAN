@@ -6,7 +6,6 @@ export const PROFILE_SETTINGS_TAB: UserSettingsTabType = 'my_profile';
 export const ACCOUNT_SETTINGS_TAB: UserSettingsTabType = 'account_security';
 
 export const ACCOUNT_NESTED_TAB_TYPES = [
-	'authorized_apps',
 	'blocked_users',
 	'devices',
 ] as const satisfies ReadonlyArray<UserSettingsTabType>;
@@ -28,8 +27,6 @@ export function getAccountSectionForNestedTab(
 	tabType: UserSettingsTabType | null | undefined,
 ): AccountSettingsManagementSectionId | null {
 	switch (tabType) {
-		case 'authorized_apps':
-			return 'security';
 		case 'blocked_users':
 			return 'blocked_users';
 		case 'devices':
@@ -43,8 +40,6 @@ export function getAccountSectionForLegacySection(
 	sectionId: string | null | undefined,
 ): AccountSettingsManagementSectionId | null {
 	switch (sectionId) {
-		case 'authorized_apps':
-		case 'authorized-applications':
 		case 'security':
 			return 'security';
 		case 'blocked_users':

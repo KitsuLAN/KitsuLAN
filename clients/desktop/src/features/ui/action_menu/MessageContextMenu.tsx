@@ -517,7 +517,6 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = observer(
 		const deleteItem = itemById.get(ids.deleteMessage);
 		const reportMessageItem = itemById.get(ids.reportMessage);
 		const copyMessageIdItem = itemById.get(ids.copyMessageId);
-		const debugMessageItem = itemById.get(ids.debugMessage);
 		const canShowRemoveReactionsSubmenu = Boolean(removeAllReactionsItem) && reactions.length > 0;
 		const hasMessageContent = Boolean(copyMessageItem);
 		const copyTextAvailable = !excludeMediaActions && hasMessageContent;
@@ -648,7 +647,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = observer(
 			);
 		};
 		const renderIdGroup = () => {
-			if (!copyMessageIdItem && !debugMessageItem) return null;
+			if (!copyMessageIdItem) return null;
 			return (
 				<MenuGroup data-flx="ui.action-menu.message-context-menu.render-id-group.menu-group">
 					{copyMessageIdItem && (
@@ -673,7 +672,6 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = observer(
 							{copyMessageIdItem.label}
 						</MenuItem>
 					)}
-					{debugMessageItem && renderDataMenuItem(debugMessageItem, 'debug-message')}
 				</MenuGroup>
 			);
 		};

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {getDesktopTroubleshootingSettings} from '@app/features/devtools/utils/DesktopTroubleshootingUtils';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {randomUuid} from '@app/features/platform/utils/RandomUuid';
+import {getDesktopTroubleshootingSettings} from '@app/features/ui/utils/DesktopTroubleshootingUtils';
 import {
 	getVoiceConnectionContextFromMediaEngine,
 	getVoiceStateByConnectionIdFromMediaEngine,

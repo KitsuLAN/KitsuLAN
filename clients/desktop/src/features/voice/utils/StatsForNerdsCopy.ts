@@ -4,7 +4,7 @@ import Config from '@app/features/app/config/Config';
 import {
 	getCachedDesktopTroubleshootingSettings,
 	getDesktopTroubleshootingSettings,
-} from '@app/features/devtools/utils/DesktopTroubleshootingUtils';
+} from '@app/features/ui/utils/DesktopTroubleshootingUtils';
 import {
 	getElectronAPI,
 	getNativePlatform,

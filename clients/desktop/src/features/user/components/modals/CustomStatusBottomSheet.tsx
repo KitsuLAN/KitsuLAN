@@ -5,8 +5,8 @@ import {
 	minutesToMs,
 	type TimeWindowKey,
 } from '@app/features/app/config/TimeWindowPresets';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
 import {ExpressionPickerSheet} from '@app/features/expressions/components/modals/ExpressionPickerSheet';
+import {IS_DEV} from '@app/features/platform/types/Env';
 import Presence from '@app/features/presence/state/Presence';
 import {BottomSheet} from '@app/features/ui/bottom_sheet/BottomSheet';
 import {Button} from '@app/features/ui/button/Button';
@@ -51,7 +51,6 @@ export const CustomStatusBottomSheet = observer(({isOpen, onClose}: CustomStatus
 	const currentUserId = currentUser?.id ?? null;
 	const existingCustomStatus = currentUserId ? Presence.getCustomStatus(currentUserId) : null;
 	const normalizedExisting = normalizeCustomStatus(existingCustomStatus);
-	const isDeveloper = DeveloperMode.isDeveloper;
 	const {
 		statusText,
 		setStatusText,
@@ -73,7 +72,7 @@ export const CustomStatusBottomSheet = observer(({isOpen, onClose}: CustomStatus
 			setSelectedExpiry(
 				normalizedExisting
 					? getTimeWindowKeyForExpiresAt(normalizedExisting.expiresAt, {
-							includeDeveloperOptions: isDeveloper,
+							includeDeveloperOptions: IS_DEV,
 							fallbackKey: 'never',
 						})
 					: 'never',
@@ -86,7 +85,6 @@ export const CustomStatusBottomSheet = observer(({isOpen, onClose}: CustomStatus
 		normalizedExisting?.emojiId,
 		normalizedExisting?.emojiName,
 		normalizedExisting?.expiresAt,
-		isDeveloper,
 	]);
 
 	const getExpiresAtForSave = useCallback((): string | null => {

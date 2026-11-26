@@ -3,7 +3,6 @@
 import {Routes} from '@app/app/Routes';
 import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
 import type {Channel} from '@app/features/channel/models/Channel';
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import type {Guild} from '@app/features/guild/models/Guild';
 import {navigateToWithMobileHistory} from '@app/features/navigation/utils/MobileNavigation';
 import {Logger} from '@app/features/platform/utils/AppLogger';
@@ -14,6 +13,7 @@ import * as LayoutCommands from '@app/features/ui/commands/LayoutCommands';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import styles from '@app/features/voice/components/bottomsheets/VoiceLobbyBottomSheet.module.css';
 import {
 	VoiceLobbyConnectionStats,

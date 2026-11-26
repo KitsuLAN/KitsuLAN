@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {openOAuthAuthorizeModalFromUrl} from '@app/features/auth/commands/OAuthAuthorizeModalCommands';
 import {ExternalLinkWarningModal} from '@app/features/messaging/components/modals/ExternalLinkWarningModal';
 import {unwrapDesktopLocalResourceURL} from '@app/features/messaging/utils/DesktopLocalResourceTarget';
 import TrustedDomain from '@app/features/trusted_domain/state/TrustedDomain';
@@ -38,9 +37,6 @@ function openUrlInBrowserWithWarning(url: string): void {
 }
 
 export function openExternalUrlWithWarning(url: string): void {
-	if (openOAuthAuthorizeModalFromUrl(url)) {
-		return;
-	}
 	openUrlInBrowserWithWarning(url);
 }
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Endpoints} from '@app/features/app/constants/Endpoints';
-import {readDomainMigrationDiscovery} from '@app/features/app/domain_migration/DomainMigrationBrowser';
 import {ResettableStates} from '@app/features/app/state/ResettableStates';
 import {isPasskeyMigrationOrigin} from '@app/features/auth/passkey_migration/PasskeyMigrationOrigin';
 import {openPasskeyUpdateModal} from '@app/features/auth/passkey_migration/PasskeyUpdateModal';
@@ -57,11 +56,7 @@ class PasskeyMigration {
 	}
 
 	handleGatewayReady(userId: string): void {
-		if (
-			this.checkedUserId === userId ||
-			!isPasskeyMigrationOrigin() ||
-			readDomainMigrationDiscovery()?.enabled !== true
-		) {
+		if (this.checkedUserId === userId || !isPasskeyMigrationOrigin()) {
 			return;
 		}
 		this.checkedUserId = userId;

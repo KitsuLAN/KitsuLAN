@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import Authentication from '@app/features/auth/state/Authentication';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import Relationships from '@app/features/relationship/state/Relationships';
 import {TYPING_ROLLING_EXPIRY_MS} from '@app/features/typing/rolling/TypingSendThrottle';
 import Users from '@app/features/user/state/Users';
@@ -130,10 +129,9 @@ class RollingTypingStore {
 			return EMPTY_TYPING_USER_IDS;
 		}
 		const currentUserId = Authentication.currentUserId;
-		const showSelf = DeveloperOptions.showMyselfTyping;
 		const typingUserIds: Array<string> = [];
 		for (const userId of channelEntries.keys()) {
-			if (!showSelf && userId === currentUserId) continue;
+			if (userId === currentUserId) continue;
 			if (Relationships.isBlocked(userId)) continue;
 			if (Users.getUser(userId) === undefined) continue;
 			typingUserIds.push(userId);

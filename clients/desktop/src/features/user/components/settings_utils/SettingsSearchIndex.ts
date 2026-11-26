@@ -21,14 +21,11 @@ import {accessibilityIndex} from '@app/features/user/components/settings_utils/s
 import {accountSecurityIndex} from '@app/features/user/components/settings_utils/search_index/AccountSecurityIndex';
 import {advancedSettingsIndex} from '@app/features/user/components/settings_utils/search_index/AdvancedSettingsIndex';
 import {appearanceIndex} from '@app/features/user/components/settings_utils/search_index/AppearanceIndex';
-import {applicationsIndex} from '@app/features/user/components/settings_utils/search_index/ApplicationsIndex';
-import {authorizedAppsIndex} from '@app/features/user/components/settings_utils/search_index/AuthorizedAppsIndex';
 import {blockedUsersIndex} from '@app/features/user/components/settings_utils/search_index/BlockedUsersIndex';
 import {chatSettingsIndex} from '@app/features/user/components/settings_utils/search_index/ChatSettingsIndex';
 import {clientDeveloperSettingsIndex} from '@app/features/user/components/settings_utils/search_index/ClientDeveloperSettingsIndex';
 import {desktopSettingsIndex} from '@app/features/user/components/settings_utils/search_index/DesktopSettingsIndex';
 import {devicesIndex} from '@app/features/user/components/settings_utils/search_index/DevicesIndex';
-import {embedDebuggerIndex} from '@app/features/user/components/settings_utils/search_index/EmbedDebuggerIndex';
 import {keybindsIndex} from '@app/features/user/components/settings_utils/search_index/KeybindsIndex';
 import {languageIndex} from '@app/features/user/components/settings_utils/search_index/LanguageIndex';
 import {linkedAccountsIndex} from '@app/features/user/components/settings_utils/search_index/LinkedAccountsIndex';
@@ -91,7 +88,6 @@ const ADDITIONAL_SEARCHABLE_ITEMS: Array<SearchableSettingDescriptor> = [
 	...myProfileIndex,
 	...accountSecurityIndex,
 	...linkedAccountsIndex,
-	...authorizedAppsIndex,
 	...blockedUsersIndex,
 	...devicesIndex,
 	...appearanceIndex,
@@ -105,8 +101,6 @@ const ADDITIONAL_SEARCHABLE_ITEMS: Array<SearchableSettingDescriptor> = [
 	...desktopSettingsIndex,
 	...advancedSettingsIndex,
 	...clientDeveloperSettingsIndex,
-	...applicationsIndex,
-	...embedDebuggerIndex,
 ];
 
 function createSearchableItems(): Array<SearchableSettingItem> {

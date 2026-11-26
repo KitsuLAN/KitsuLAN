@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {CommandOption} from '@app/features/devtools/hooks/useCommands';
 import {parsePersistedSlashCommandOptions} from '@app/features/lexical/composer/SlashSlotPersistence';
+import type {CommandOption} from '@app/features/messaging/hooks/useCommands';
 import {
 	type EditorConfig,
 	type LexicalNode,

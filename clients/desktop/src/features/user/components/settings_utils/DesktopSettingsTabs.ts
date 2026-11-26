@@ -5,11 +5,8 @@ import {AccessibilityTab} from '@app/features/user/components/modals/tabs/Access
 import AccountSecurityTab from '@app/features/user/components/modals/tabs/AccountSecurityTab';
 import AdvancedSettingsTab from '@app/features/user/components/modals/tabs/AdvancedSettingsTab';
 import {AppearanceTab} from '@app/features/user/components/modals/tabs/AppearanceTab';
-import ApplicationsTab from '@app/features/user/components/modals/tabs/applications_tab';
 import ChatSettingsTab from '@app/features/user/components/modals/tabs/ChatSettingsTab';
-import ComponentGalleryTab from '@app/features/user/components/modals/tabs/component_gallery_tab';
 import DesktopSettingsTab from '@app/features/user/components/modals/tabs/DesktopSettingsTab';
-import EmbedDebuggerTab from '@app/features/user/components/modals/tabs/EmbedDebuggerTab';
 import KeybindsTab from '@app/features/user/components/modals/tabs/KeybindsTab';
 import LanguageTab from '@app/features/user/components/modals/tabs/LanguageTab';
 import LinkedAccountsTab from '@app/features/user/components/modals/tabs/LinkedAccountsTab';
@@ -24,7 +21,6 @@ const DESKTOP_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Componen
 	my_profile: MyProfileTab,
 	account_security: AccountSecurityTab,
 	privacy_safety: PrivacySafetyTab,
-	authorized_apps: AccountSecurityTab,
 	blocked_users: AccountSecurityTab,
 	devices: AccountSecurityTab,
 	linked_accounts: LinkedAccountsTab,
@@ -38,9 +34,6 @@ const DESKTOP_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Componen
 	language: LanguageTab,
 	desktop_settings: DesktopSettingsTab,
 	advanced_settings: AdvancedSettingsTab,
-	embed_debugger: EmbedDebuggerTab,
-	applications: ApplicationsTab,
-	component_gallery: ComponentGalleryTab,
 };
 export const getSettingsTabComponent = (
 	tabType: UserSettingsTabType,

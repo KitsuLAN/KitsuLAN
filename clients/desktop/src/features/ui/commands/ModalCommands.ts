@@ -88,10 +88,6 @@ export function pushAfterBottomSheetClose(onClose: () => void, modal: ModalRende
 	closeBottomSheetThen(onClose, () => push(modal));
 }
 
-export function pushWithKeyAfterBottomSheetClose(onClose: () => void, modal: ModalRender, key: string): void {
-	closeBottomSheetThen(onClose, () => pushWithKey(modal, key));
-}
-
 export function runAfterBottomSheetClose(onClose: () => void, action: () => void): void {
 	closeBottomSheetThen(onClose, action);
 }

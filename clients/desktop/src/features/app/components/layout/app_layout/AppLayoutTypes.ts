@@ -19,7 +19,6 @@ export const NagbarType = {
 	TERMS_ACCEPTANCE: 'terms-acceptance',
 	SOFTWARE_ENCODER: 'software-encoder',
 	STREAMER_MODE: 'streamer-mode',
-	DOMAIN_MOVED: 'domain-moved',
 	WINDOWS_FONT: 'windows-font',
 	CUSTOM_CSS_OFF: 'custom-css-off',
 } as const;
@@ -54,7 +53,6 @@ export interface NagbarConditions {
 	needsTermsAcceptance: boolean;
 	canShowSoftwareEncoder: boolean;
 	canShowStreamerMode: boolean;
-	canShowDomainMoved: boolean;
 	canShowWindowsFont: boolean;
 	canShowCustomCssOff: boolean;
 }

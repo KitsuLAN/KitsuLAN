@@ -14,7 +14,6 @@ import {getInlineVideoLayoutConstraints} from '@app/features/channel/components/
 import VoiceMessagePlayer from '@app/features/channel/components/embeds/media/VoiceMessagePlayer';
 import {isMediaAttachment} from '@app/features/channel/components/MessageAttachmentUtils';
 import {MessageUploadProgress} from '@app/features/channel/components/MessageUploadProgress';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {UploadingAttachment} from '@app/features/messaging/models/UploadingAttachment';
 import {getEffectiveAttachmentExpiry} from '@app/features/messaging/utils/AttachmentExpiryUtils';
@@ -345,7 +344,7 @@ export const Attachment: FC<AttachmentProps> = observer(
 			attachment: att,
 			isExpired: effectiveExpired,
 			expiresAt: effectiveExpiresAt,
-		} = getEffectiveAttachmentExpiry(attachment, DeveloperOptions.mockAttachmentStates[attachment.id]);
+		} = getEffectiveAttachmentExpiry(attachment);
 		const enrichedAttachment = {
 			...att,
 			url: att.url ?? null,

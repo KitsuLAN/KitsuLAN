@@ -7,11 +7,10 @@ const AUTO_REDIRECT_EXEMPT_PATHS = new Set<string>([
 	Routes.AUTHORIZE_IP,
 	Routes.EMAIL_REVERT,
 	Routes.VERIFY_EMAIL,
-	Routes.OAUTH_AUTHORIZE,
 	Routes.SSO_CALLBACK,
 	Routes.REPORT,
 ]);
-const AUTO_REDIRECT_EXEMPT_PREFIXES = ['/invite/', '/theme/', '/oauth2/'];
+const AUTO_REDIRECT_EXEMPT_PREFIXES = ['/invite/', '/theme/'];
 export const isAutoRedirectExemptPath = (pathname: string): boolean => {
 	if (AUTO_REDIRECT_EXEMPT_PATHS.has(pathname)) {
 		return true;
