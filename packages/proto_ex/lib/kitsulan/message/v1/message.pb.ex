@@ -52,6 +52,23 @@ defmodule Kitsulan.Message.V1.Message do
   field :mention_role_ids, 10, repeated: true, type: :fixed64, json_name: "mentionRoleIds"
   field :mention_everyone, 11, type: :bool, json_name: "mentionEveryone"
   field :nonce, 12, type: :fixed64
+  field :reactions, 13, repeated: true, type: Kitsulan.Message.V1.Reaction
+  field :pinned_at_ms, 14, type: :int64, json_name: "pinnedAtMs"
+end
+
+defmodule Kitsulan.Message.V1.Reaction do
+  @moduledoc """
+  Реакции сообщения одним эмодзи.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.Reaction",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :emoji, 1, type: :string
+  field :count, 2, type: :uint32
+  field :me, 3, type: :bool
 end
 
 defmodule Kitsulan.Message.V1.ChannelState do
@@ -336,4 +353,108 @@ defmodule Kitsulan.Message.V1.GetMessageRevisionsResponse do
     syntax: :proto3
 
   field :revisions, 1, repeated: true, type: Kitsulan.Message.V1.MessageRevision
+end
+
+defmodule Kitsulan.Message.V1.AddReactionRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.AddReactionRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+  field :emoji, 4, type: :string
+end
+
+defmodule Kitsulan.Message.V1.AddReactionResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.AddReactionResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.RemoveReactionRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.RemoveReactionRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+  field :emoji, 4, type: :string
+end
+
+defmodule Kitsulan.Message.V1.RemoveReactionResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.RemoveReactionResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.PinMessageRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.PinMessageRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+end
+
+defmodule Kitsulan.Message.V1.PinMessageResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.PinMessageResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.UnpinMessageRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.UnpinMessageRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+end
+
+defmodule Kitsulan.Message.V1.UnpinMessageResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.UnpinMessageResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.GetPinnedMessagesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetPinnedMessagesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Message.V1.GetPinnedMessagesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetPinnedMessagesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :messages, 1, repeated: true, type: Kitsulan.Message.V1.Message
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+  field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
+  field :state, 4, type: Kitsulan.Message.V1.ChannelState
 end

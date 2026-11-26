@@ -501,6 +501,13 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.UserSettingsUpdated,
     json_name: "userSettingsUpdated",
     oneof: 0
+
+  field :reaction_updated, 27,
+    type: Kitsulan.Gateway.V1.ReactionUpdated,
+    json_name: "reactionUpdated",
+    oneof: 0
+
+  field :pin_updated, 28, type: Kitsulan.Gateway.V1.PinUpdated, json_name: "pinUpdated", oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.GuildCreated do
@@ -623,8 +630,9 @@ end
 
 defmodule Kitsulan.Gateway.V1.MessageCreated do
   @moduledoc """
-  Изменения канала несут `pts`. Клиент применяет событие, если
-  `pts == свой + 1`; меньше или равно — уже применено; больше — пропуск:
+  Изменения канала несут `pts`: `MessageCreated`, `MessageUpdated`,
+  `MessagesDeleted`, `ReactionUpdated`, `PinUpdated`. Клиент применяет
+  событие, если `pts == свой + 1`; меньше или равно — уже применено; больше — пропуск:
   придержать события канала, догнать `GetChannelChanges`, применить
   придержанное.
   """
@@ -667,6 +675,49 @@ defmodule Kitsulan.Gateway.V1.MessagesDeleted do
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_ids, 3, repeated: true, type: :fixed64, json_name: "messageIds"
   field :pts, 4, type: :uint64
+end
+
+defmodule Kitsulan.Gateway.V1.ReactionUpdated do
+  @moduledoc """
+  Реакция поставлена или снята (Р75). Одно и то же событие всем, кто видит
+  канал: «поставил ли сам» (`message.v1.Reaction.me`) клиент меняет, только
+  если `user_id` — он сам. Сообщения нет в кеше — событие пропускается, а
+  `pts` двигается: сводку принесёт история.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ReactionUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+  field :user_id, 4, type: :fixed64, json_name: "userId"
+  field :emoji, 5, type: :string
+  field :added, 6, type: :bool
+  field :count, 7, type: :uint32
+  field :pts, 8, type: :uint64
+end
+
+defmodule Kitsulan.Gateway.V1.PinUpdated do
+  @moduledoc """
+  Сообщение закреплено или откреплено (Р75): у сообщения в кеше меняется
+  `pinned_at_ms`; открытый список закреплённых клиент правит сам или
+  перечитывает `GetPinnedMessages`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.PinUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+  field :user_id, 4, type: :fixed64, json_name: "userId"
+  field :pinned_at_ms, 5, type: :int64, json_name: "pinnedAtMs"
+  field :pts, 6, type: :uint64
 end
 
 defmodule Kitsulan.Gateway.V1.ReadStateUpdated do

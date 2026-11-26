@@ -228,8 +228,19 @@ defmodule KitsulanWeb.Rpc.Proto do
       mention_user_ids: message.mention_user_ids,
       mention_role_ids: message.mention_role_ids,
       mention_everyone: message.mention_everyone,
-      nonce: if(message.author_id == viewer_id, do: message.nonce, else: 0)
+      nonce: if(message.author_id == viewer_id, do: message.nonce, else: 0),
+      reactions: reactions(message, viewer_id),
+      pinned_at_ms: to_ms(message.pinned_at)
     }
+  end
+
+  # Сводка реакций; «сам» — по тому, что загружено для получателя (`reacted`).
+  defp reactions(message, viewer_id) do
+    mine = Map.get(message.reacted, viewer_id, [])
+
+    Enum.zip_with(message.reaction_emojis, message.reaction_counts, fn emoji, count ->
+      %Kitsulan.Message.V1.Reaction{emoji: emoji, count: count, me: emoji in mine}
+    end)
   end
 
   defp reply_preview(nil, _replies), do: nil

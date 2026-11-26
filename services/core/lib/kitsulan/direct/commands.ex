@@ -6,6 +6,10 @@ defmodule Kitsulan.Direct.Commands do
   Ролей и @everyone нет; каждое непрочитанное сообщение собеседника —
   упоминание (Р51). Заблокированному отказ неотличим от «нет общей
   гильдии»: «сообщение не доставлено».
+
+  Реакции и закрепы (Р75) — обоим участникам, без прав. Поставить реакцию и
+  закрепить — тогда же, когда можно писать; снять свою реакцию и открепить —
+  всегда, как править своё после блокировки.
   """
 
   alias Kitsulan.{Direct, Error, OfflineAction, Repo, Snowflake}
@@ -20,6 +24,7 @@ defmodule Kitsulan.Direct.Commands do
          {:ok, content} <- Store.check_content(attrs.content) do
       case Store.by_nonce(actor, attrs.nonce) do
         %Message{channel_id: channel_id} = existing when channel_id == state.channel_id ->
+          [existing] = Store.with_reactions([existing], actor)
           {:ok, %{message: existing, pts: existing.created_pts}, state, []}
 
         %Message{} ->
@@ -76,10 +81,13 @@ defmodule Kitsulan.Direct.Commands do
       issued = OfflineAction.issued_at(issued_at_ms)
 
       if message.edit_issued_at_ms > issued do
+        [message] = Store.with_reactions([message], actor)
         {:ok, %{message: message, pts: 0, applied: false}, state, []}
       else
         {:ok, {updated, pts}} =
           Repo.transaction(fn -> Store.update!(message, content, issued) end)
+
+        updated = Store.with_reactors(updated)
 
         {:ok, %{message: updated, pts: pts, applied: true}, state,
          [{:message_updated, updated, pts, people([updated])}]}
@@ -112,6 +120,43 @@ defmodule Kitsulan.Direct.Commands do
       end
     end
   end
+
+  # --- Реакции и закрепы (Р75) ---
+
+  def add_reaction(%State{} = state, actor, message_id, emoji) do
+    with {:ok, me} <- participant(state, actor),
+         :ok <- deliverable(me, "реакция не доставлена"),
+         {:ok, change} <- Store.add_reaction(state.channel_id, message_id, actor, emoji),
+         do: changed(state, :reaction_updated, change)
+  end
+
+  def remove_reaction(%State{} = state, actor, message_id, emoji) do
+    with {:ok, _me} <- participant(state, actor),
+         {:ok, change} <- Store.remove_reaction(state.channel_id, message_id, actor, emoji),
+         do: changed(state, :reaction_updated, change)
+  end
+
+  def pin(%State{} = state, actor, message_id) do
+    with {:ok, me} <- participant(state, actor),
+         :ok <- deliverable(me, "закреп не доставлен"),
+         {:ok, change} <- Store.pin(state.channel_id, message_id, actor),
+         do: changed(state, :pin_updated, change)
+  end
+
+  def unpin(%State{} = state, actor, message_id) do
+    with {:ok, _me} <- participant(state, actor),
+         {:ok, change} <- Store.unpin(state.channel_id, message_id, actor),
+         do: changed(state, :pin_updated, change)
+  end
+
+  defp deliverable(me, text) do
+    if Direct.deliverable?(me.user_id, me.peer_id),
+      do: :ok,
+      else: {:error, Error.new(:permission_denied, text)}
+  end
+
+  defp changed(state, _kind, :unchanged), do: {:ok, 0, state, []}
+  defp changed(state, kind, {:changed, change}), do: {:ok, change.pts, state, [{kind, change}]}
 
   @doc "Чтение — только участнику; в ответ — его строка участника."
   def access(%State{} = state, viewer) do
