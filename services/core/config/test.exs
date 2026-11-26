@@ -15,6 +15,11 @@ config :kitsulan, Kitsulan.Repo,
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: System.schedulers_online() * 2
 
+config :kitsulan, data_dir: Path.expand("../tmp/test-data", __DIR__)
+
+# Argon2 в тестах — дешёвый: проверяется логика, а не стойкость.
+config :argon2_elixir, t_cost: 1, m_cost: 8
+
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
 config :kitsulan, KitsulanWeb.Endpoint,

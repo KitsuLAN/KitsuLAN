@@ -7,9 +7,9 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { InstanceInfo } from "../../common/v1/common_pb";
+import type { ClientInfo, InstanceInfo } from "../../common/v1/common_pb";
 import { file_kitsulan_common_v1_common } from "../../common/v1/common_pb";
-import type { LinkedProvider } from "../../identity/v1/identity_pb";
+import type { LinkedProvider, Session, User } from "../../identity/v1/identity_pb";
 import { file_kitsulan_identity_v1_identity } from "../../identity/v1/identity_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/instance/v1/instance.proto.
  */
 export const file_kitsulan_instance_v1_instance: GenFile = /*@__PURE__*/
-  fileDesc("CiNraXRzdWxhbi9pbnN0YW5jZS92MS9pbnN0YW5jZS5wcm90bxIUa2l0c3VsYW4uaW5zdGFuY2UudjEirwEKDkluc3RhbmNlTGltaXRzEhoKEm1heF9tZXNzYWdlX2xlbmd0aBgBIAEoDRIcChRtYXhfYXR0YWNobWVudF9ieXRlcxgCIAEoBBIjChttYXhfYXR0YWNobWVudHNfcGVyX21lc3NhZ2UYAyABKA0SGwoTbWF4X2d1aWxkc19wZXJfdXNlchgEIAEoDRIhChlwcmVzZW5jZV9mdWxsX2d1aWxkX2xpbWl0GAUgASgNIhgKFkdldEluc3RhbmNlSW5mb1JlcXVlc3Qi1AIKF0dldEluc3RhbmNlSW5mb1Jlc3BvbnNlEjIKCGluc3RhbmNlGAEgASgLMiAua2l0c3VsYW4uY29tbW9uLnYxLkluc3RhbmNlSW5mbxI8CgxyZWdpc3RyYXRpb24YAiABKA4yJi5raXRzdWxhbi5pbnN0YW5jZS52MS5SZWdpc3RyYXRpb25Nb2RlEj0KD2xvZ2luX3Byb3ZpZGVycxgDIAMoDjIkLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxpbmtlZFByb3ZpZGVyEjQKBmxpbWl0cxgEIAEoCzIkLmtpdHN1bGFuLmluc3RhbmNlLnYxLkluc3RhbmNlTGltaXRzEhwKFG1pbl9wcm90b2NvbF92ZXJzaW9uGAUgASgNEhwKFG1heF9wcm90b2NvbF92ZXJzaW9uGAYgASgNEhYKDnNlcnZlcl90aW1lX21zGAcgASgDKpIBChBSZWdpc3RyYXRpb25Nb2RlEiEKHVJFR0lTVFJBVElPTl9NT0RFX1VOU1BFQ0lGSUVEEAASGgoWUkVHSVNUUkFUSU9OX01PREVfT1BFThABEiEKHVJFR0lTVFJBVElPTl9NT0RFX0lOVklURV9PTkxZEAISHAoYUkVHSVNUUkFUSU9OX01PREVfQ0xPU0VEEAMyhgEKD0luc3RhbmNlU2VydmljZRJzCg9HZXRJbnN0YW5jZUluZm8SLC5raXRzdWxhbi5pbnN0YW5jZS52MS5HZXRJbnN0YW5jZUluZm9SZXF1ZXN0Gi0ua2l0c3VsYW4uaW5zdGFuY2UudjEuR2V0SW5zdGFuY2VJbmZvUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_kitsulan_common_v1_common, file_kitsulan_identity_v1_identity]);
+  fileDesc("CiNraXRzdWxhbi9pbnN0YW5jZS92MS9pbnN0YW5jZS5wcm90bxIUa2l0c3VsYW4uaW5zdGFuY2UudjEirwEKDkluc3RhbmNlTGltaXRzEhoKEm1heF9tZXNzYWdlX2xlbmd0aBgBIAEoDRIcChRtYXhfYXR0YWNobWVudF9ieXRlcxgCIAEoBBIjChttYXhfYXR0YWNobWVudHNfcGVyX21lc3NhZ2UYAyABKA0SGwoTbWF4X2d1aWxkc19wZXJfdXNlchgEIAEoDRIhChlwcmVzZW5jZV9mdWxsX2d1aWxkX2xpbWl0GAUgASgNIhgKFkdldEluc3RhbmNlSW5mb1JlcXVlc3Qi7AIKF0dldEluc3RhbmNlSW5mb1Jlc3BvbnNlEjIKCGluc3RhbmNlGAEgASgLMiAua2l0c3VsYW4uY29tbW9uLnYxLkluc3RhbmNlSW5mbxI8CgxyZWdpc3RyYXRpb24YAiABKA4yJi5raXRzdWxhbi5pbnN0YW5jZS52MS5SZWdpc3RyYXRpb25Nb2RlEj0KD2xvZ2luX3Byb3ZpZGVycxgDIAMoDjIkLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxpbmtlZFByb3ZpZGVyEjQKBmxpbWl0cxgEIAEoCzIkLmtpdHN1bGFuLmluc3RhbmNlLnYxLkluc3RhbmNlTGltaXRzEhwKFG1pbl9wcm90b2NvbF92ZXJzaW9uGAUgASgNEhwKFG1heF9wcm90b2NvbF92ZXJzaW9uGAYgASgNEhYKDnNlcnZlcl90aW1lX21zGAcgASgDEhYKDnNldHVwX3JlcXVpcmVkGAggASgIIo4CChRTZXR1cEluc3RhbmNlUmVxdWVzdBISCgpzZXR1cF9jb2RlGAEgASgJEhUKDWluc3RhbmNlX25hbWUYAiABKAkSPAoMcmVnaXN0cmF0aW9uGAMgASgOMiYua2l0c3VsYW4uaW5zdGFuY2UudjEuUmVnaXN0cmF0aW9uTW9kZRIUCgxhZG1pbl9oYW5kbGUYBCABKAkSFgoOYWRtaW5fcGFzc3dvcmQYBSABKAkSGgoSYWRtaW5fZGlzcGxheV9uYW1lGAYgASgJEhMKC2RldmljZV9uYW1lGAcgASgJEi4KBmNsaWVudBgIIAEoCzIeLmtpdHN1bGFuLmNvbW1vbi52MS5DbGllbnRJbmZvIvwBChVTZXR1cEluc3RhbmNlUmVzcG9uc2USMgoIaW5zdGFuY2UYASABKAsyIC5raXRzdWxhbi5jb21tb24udjEuSW5zdGFuY2VJbmZvEjwKDHJlZ2lzdHJhdGlvbhgCIAEoDjImLmtpdHN1bGFuLmluc3RhbmNlLnYxLlJlZ2lzdHJhdGlvbk1vZGUSKQoFYWRtaW4YAyABKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyEi4KB3Nlc3Npb24YBCABKAsyHS5raXRzdWxhbi5pZGVudGl0eS52MS5TZXNzaW9uEhYKDnJlY292ZXJ5X2NvZGVzGAUgAygJIkUKG0NyZWF0ZUluc3RhbmNlSW52aXRlUmVxdWVzdBIUCgxleHBpcmVzX2luX3MYASABKA0SEAoIbWF4X3VzZXMYAiABKA0iVQocQ3JlYXRlSW5zdGFuY2VJbnZpdGVSZXNwb25zZRIMCgRjb2RlGAEgASgJEhUKDWV4cGlyZXNfYXRfbXMYAiABKAMSEAoIbWF4X3VzZXMYAyABKA0ioQEKHVVwZGF0ZUluc3RhbmNlU2V0dGluZ3NSZXF1ZXN0EhoKDWluc3RhbmNlX25hbWUYASABKAlIAIgBARJBCgxyZWdpc3RyYXRpb24YAiABKA4yJi5raXRzdWxhbi5pbnN0YW5jZS52MS5SZWdpc3RyYXRpb25Nb2RlSAGIAQFCEAoOX2luc3RhbmNlX25hbWVCDwoNX3JlZ2lzdHJhdGlvbiKSAQoeVXBkYXRlSW5zdGFuY2VTZXR0aW5nc1Jlc3BvbnNlEjIKCGluc3RhbmNlGAEgASgLMiAua2l0c3VsYW4uY29tbW9uLnYxLkluc3RhbmNlSW5mbxI8CgxyZWdpc3RyYXRpb24YAiABKA4yJi5raXRzdWxhbi5pbnN0YW5jZS52MS5SZWdpc3RyYXRpb25Nb2RlKpIBChBSZWdpc3RyYXRpb25Nb2RlEiEKHVJFR0lTVFJBVElPTl9NT0RFX1VOU1BFQ0lGSUVEEAASGgoWUkVHSVNUUkFUSU9OX01PREVfT1BFThABEiEKHVJFR0lTVFJBVElPTl9NT0RFX0lOVklURV9PTkxZEAISHAoYUkVHSVNUUkFUSU9OX01PREVfQ0xPU0VEEAMy+gMKD0luc3RhbmNlU2VydmljZRJzCg9HZXRJbnN0YW5jZUluZm8SLC5raXRzdWxhbi5pbnN0YW5jZS52MS5HZXRJbnN0YW5jZUluZm9SZXF1ZXN0Gi0ua2l0c3VsYW4uaW5zdGFuY2UudjEuR2V0SW5zdGFuY2VJbmZvUmVzcG9uc2UiA5ACARJoCg1TZXR1cEluc3RhbmNlEioua2l0c3VsYW4uaW5zdGFuY2UudjEuU2V0dXBJbnN0YW5jZVJlcXVlc3QaKy5raXRzdWxhbi5pbnN0YW5jZS52MS5TZXR1cEluc3RhbmNlUmVzcG9uc2USfQoUQ3JlYXRlSW5zdGFuY2VJbnZpdGUSMS5raXRzdWxhbi5pbnN0YW5jZS52MS5DcmVhdGVJbnN0YW5jZUludml0ZVJlcXVlc3QaMi5raXRzdWxhbi5pbnN0YW5jZS52MS5DcmVhdGVJbnN0YW5jZUludml0ZVJlc3BvbnNlEogBChZVcGRhdGVJbnN0YW5jZVNldHRpbmdzEjMua2l0c3VsYW4uaW5zdGFuY2UudjEuVXBkYXRlSW5zdGFuY2VTZXR0aW5nc1JlcXVlc3QaNC5raXRzdWxhbi5pbnN0YW5jZS52MS5VcGRhdGVJbnN0YW5jZVNldHRpbmdzUmVzcG9uc2UiA5ACAmIGcHJvdG8z", [file_kitsulan_common_v1_common, file_kitsulan_identity_v1_identity]);
 
 /**
  * Пределы инстанса, которые клиент проверяет до отправки.
@@ -120,6 +120,14 @@ export type GetInstanceInfoResponse = Message<"kitsulan.instance.v1.GetInstanceI
    * @generated from field: int64 server_time_ms = 7;
    */
   serverTimeMs: bigint;
+
+  /**
+   * Инстанс ещё не настроен: клиент ведёт в первоначальную настройку
+   * (`SetupInstance`), а регистрация и вход недоступны.
+   *
+   * @generated from field: bool setup_required = 8;
+   */
+  setupRequired: boolean;
 };
 
 /**
@@ -128,6 +136,204 @@ export type GetInstanceInfoResponse = Message<"kitsulan.instance.v1.GetInstanceI
  */
 export const GetInstanceInfoResponseSchema: GenMessage<GetInstanceInfoResponse> = /*@__PURE__*/
   messageDesc(file_kitsulan_instance_v1_instance, 2);
+
+/**
+ * @generated from message kitsulan.instance.v1.SetupInstanceRequest
+ */
+export type SetupInstanceRequest = Message<"kitsulan.instance.v1.SetupInstanceRequest"> & {
+  /**
+   * Код из лога ядра.
+   *
+   * @generated from field: string setup_code = 1;
+   */
+  setupCode: string;
+
+  /**
+   * @generated from field: string instance_name = 2;
+   */
+  instanceName: string;
+
+  /**
+   * UNSPECIFIED — по умолчанию, REGISTRATION_MODE_INVITE_ONLY (Р28).
+   *
+   * @generated from field: kitsulan.instance.v1.RegistrationMode registration = 3;
+   */
+  registration: RegistrationMode;
+
+  /**
+   * Первый администратор — регистрируется этим же запросом.
+   *
+   * @generated from field: string admin_handle = 4;
+   */
+  adminHandle: string;
+
+  /**
+   * @generated from field: string admin_password = 5;
+   */
+  adminPassword: string;
+
+  /**
+   * @generated from field: string admin_display_name = 6;
+   */
+  adminDisplayName: string;
+
+  /**
+   * @generated from field: string device_name = 7;
+   */
+  deviceName: string;
+
+  /**
+   * @generated from field: kitsulan.common.v1.ClientInfo client = 8;
+   */
+  client?: ClientInfo | undefined;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.SetupInstanceRequest.
+ * Use `create(SetupInstanceRequestSchema)` to create a new message.
+ */
+export const SetupInstanceRequestSchema: GenMessage<SetupInstanceRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 3);
+
+/**
+ * @generated from message kitsulan.instance.v1.SetupInstanceResponse
+ */
+export type SetupInstanceResponse = Message<"kitsulan.instance.v1.SetupInstanceResponse"> & {
+  /**
+   * @generated from field: kitsulan.common.v1.InstanceInfo instance = 1;
+   */
+  instance?: InstanceInfo | undefined;
+
+  /**
+   * @generated from field: kitsulan.instance.v1.RegistrationMode registration = 2;
+   */
+  registration: RegistrationMode;
+
+  /**
+   * @generated from field: kitsulan.identity.v1.User admin = 3;
+   */
+  admin?: User | undefined;
+
+  /**
+   * @generated from field: kitsulan.identity.v1.Session session = 4;
+   */
+  session?: Session | undefined;
+
+  /**
+   * Коды восстановления администратора; показываются один раз.
+   *
+   * @generated from field: repeated string recovery_codes = 5;
+   */
+  recoveryCodes: string[];
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.SetupInstanceResponse.
+ * Use `create(SetupInstanceResponseSchema)` to create a new message.
+ */
+export const SetupInstanceResponseSchema: GenMessage<SetupInstanceResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 4);
+
+/**
+ * @generated from message kitsulan.instance.v1.CreateInstanceInviteRequest
+ */
+export type CreateInstanceInviteRequest = Message<"kitsulan.instance.v1.CreateInstanceInviteRequest"> & {
+  /**
+   * 0 — бессрочно.
+   *
+   * @generated from field: uint32 expires_in_s = 1;
+   */
+  expiresInS: number;
+
+  /**
+   * 0 — без предела.
+   *
+   * @generated from field: uint32 max_uses = 2;
+   */
+  maxUses: number;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.CreateInstanceInviteRequest.
+ * Use `create(CreateInstanceInviteRequestSchema)` to create a new message.
+ */
+export const CreateInstanceInviteRequestSchema: GenMessage<CreateInstanceInviteRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 5);
+
+/**
+ * @generated from message kitsulan.instance.v1.CreateInstanceInviteResponse
+ */
+export type CreateInstanceInviteResponse = Message<"kitsulan.instance.v1.CreateInstanceInviteResponse"> & {
+  /**
+   * Показывается один раз: ядро хранит только хеш.
+   *
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * 0 — бессрочно.
+   *
+   * @generated from field: int64 expires_at_ms = 2;
+   */
+  expiresAtMs: bigint;
+
+  /**
+   * @generated from field: uint32 max_uses = 3;
+   */
+  maxUses: number;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.CreateInstanceInviteResponse.
+ * Use `create(CreateInstanceInviteResponseSchema)` to create a new message.
+ */
+export const CreateInstanceInviteResponseSchema: GenMessage<CreateInstanceInviteResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 6);
+
+/**
+ * @generated from message kitsulan.instance.v1.UpdateInstanceSettingsRequest
+ */
+export type UpdateInstanceSettingsRequest = Message<"kitsulan.instance.v1.UpdateInstanceSettingsRequest"> & {
+  /**
+   * @generated from field: optional string instance_name = 1;
+   */
+  instanceName?: string | undefined;
+
+  /**
+   * @generated from field: optional kitsulan.instance.v1.RegistrationMode registration = 2;
+   */
+  registration?: RegistrationMode | undefined;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.UpdateInstanceSettingsRequest.
+ * Use `create(UpdateInstanceSettingsRequestSchema)` to create a new message.
+ */
+export const UpdateInstanceSettingsRequestSchema: GenMessage<UpdateInstanceSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 7);
+
+/**
+ * @generated from message kitsulan.instance.v1.UpdateInstanceSettingsResponse
+ */
+export type UpdateInstanceSettingsResponse = Message<"kitsulan.instance.v1.UpdateInstanceSettingsResponse"> & {
+  /**
+   * @generated from field: kitsulan.common.v1.InstanceInfo instance = 1;
+   */
+  instance?: InstanceInfo | undefined;
+
+  /**
+   * @generated from field: kitsulan.instance.v1.RegistrationMode registration = 2;
+   */
+  registration: RegistrationMode;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.UpdateInstanceSettingsResponse.
+ * Use `create(UpdateInstanceSettingsResponseSchema)` to create a new message.
+ */
+export const UpdateInstanceSettingsResponseSchema: GenMessage<UpdateInstanceSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 8);
 
 /**
  * Кто может зарегистрироваться.
@@ -179,6 +385,41 @@ export const InstanceService: GenService<{
     methodKind: "unary";
     input: typeof GetInstanceInfoRequestSchema;
     output: typeof GetInstanceInfoResponseSchema;
+  },
+  /**
+   * Первоначальная настройка (Р27). Без сессии; работает, пока
+   * `GetInstanceInfoResponse.setup_required` — true. Код настройки ядро пишет
+   * в свой лог при запуске ненастроенного инстанса: стать администратором
+   * может только тот, кто видит лог сервера. Повтор после настройки —
+   * PERMISSION_DENIED.
+   *
+   * @generated from rpc kitsulan.instance.v1.InstanceService.SetupInstance
+   */
+  setupInstance: {
+    methodKind: "unary";
+    input: typeof SetupInstanceRequestSchema;
+    output: typeof SetupInstanceResponseSchema;
+  },
+  /**
+   * Приглашение на инстанс для режима REGISTRATION_MODE_INVITE_ONLY.
+   * Только администратор; принимает `Idempotency-Key`.
+   *
+   * @generated from rpc kitsulan.instance.v1.InstanceService.CreateInstanceInvite
+   */
+  createInstanceInvite: {
+    methodKind: "unary";
+    input: typeof CreateInstanceInviteRequestSchema;
+    output: typeof CreateInstanceInviteResponseSchema;
+  },
+  /**
+   * Имя и режим регистрации. Только администратор; незаданное поле не меняется.
+   *
+   * @generated from rpc kitsulan.instance.v1.InstanceService.UpdateInstanceSettings
+   */
+  updateInstanceSettings: {
+    methodKind: "unary";
+    input: typeof UpdateInstanceSettingsRequestSchema;
+    output: typeof UpdateInstanceSettingsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kitsulan_instance_v1_instance, 0);

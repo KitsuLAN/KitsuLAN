@@ -48,6 +48,7 @@ defmodule Kitsulan.MixProject do
       {:jason, "~> 1.2"},
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
+      {:argon2_elixir, "~> 4.1"},
       # Сгенерированный контракт (proto/kitsulan/*/v1), tools/proto/generate.sh.
       {:kitsulan_proto, path: "../../packages/proto_ex"}
     ]

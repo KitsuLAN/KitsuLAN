@@ -11,7 +11,10 @@ config :kitsulan,
   ecto_repos: [Kitsulan.Repo],
   generators: [timestamp_type: :utc_datetime],
   # Номер узла Snowflake (0..1023); в релизе — KITSULAN_NODE_ID, config/runtime.exs.
-  node_id: 0
+  node_id: 0,
+  # Каталог данных инстанса: ключ Ed25519, секрет подписи. В релизе —
+  # KITSULAN_DATA_DIR (том /data в Compose).
+  data_dir: Path.expand("../tmp/data", __DIR__)
 
 # Configure the endpoint
 config :kitsulan, KitsulanWeb.Endpoint,

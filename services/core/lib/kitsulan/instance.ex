@@ -1,0 +1,145 @@
+defmodule Kitsulan.Instance do
+  @moduledoc """
+  Инстанс: настройки, режим регистрации, приглашения на инстанс, сведения
+  для клиента до входа (контракт — instance.v1).
+
+  Ключ инстанса — `Kitsulan.Instance.Key`, код первоначальной настройки —
+  `Kitsulan.Instance.SetupCode`. Регистрацию по правилам инстанса и саму
+  настройку собирает `Kitsulan.Registration`.
+  """
+
+  import Ecto.Query
+
+  alias Ecto.Multi
+  alias Kitsulan.{Error, Repo, Secret, Snowflake}
+  alias Kitsulan.Instance.{Invite, Key, Settings}
+
+  @default_name "KitsuLAN"
+  # Р28: по умолчанию — по приглашению.
+  @default_registration :invite_only
+
+  @protocol_versions {1, 1}
+
+  # Пределы инстанса, которые клиент проверяет до отправки
+  # (instance.v1.InstanceLimits). Пока постоянные.
+  @limits %{
+    max_message_length: 4_000,
+    max_attachment_bytes: 25 * 1024 * 1024,
+    max_attachments_per_message: 10,
+    max_guilds_per_user: 100,
+    presence_full_guild_limit: 250
+  }
+
+  @doc "Настройки; строка создаётся при первом обращении."
+  @spec settings() :: Settings.t()
+  def settings do
+    Repo.get(Settings, 1) ||
+      (
+        Repo.insert!(
+          %Settings{id: 1, name: @default_name, registration_mode: @default_registration},
+          on_conflict: :nothing
+        )
+
+        Repo.get!(Settings, 1)
+      )
+  end
+
+  @spec setup_required?(Settings.t()) :: boolean()
+  def setup_required?(%Settings{setup_completed_at: at} \\ settings()), do: is_nil(at)
+
+  @doc "Сведения для `GetInstanceInfo` и `Hello`."
+  @spec info() :: map()
+  def info do
+    settings = settings()
+    {min_version, max_version} = @protocol_versions
+
+    %{
+      public_key: Key.public_key(),
+      name: settings.name,
+      registration: settings.registration_mode,
+      limits: @limits,
+      min_protocol_version: min_version,
+      max_protocol_version: max_version,
+      server_time_ms: System.os_time(:millisecond),
+      setup_required: setup_required?(settings)
+    }
+  end
+
+  @doc "Имя и режим регистрации; незаданное не меняется."
+  @spec update_settings(map()) :: {:ok, Settings.t()} | {:error, Error.t()}
+  def update_settings(attrs) do
+    with {:ok, changes} <- check_settings(attrs) do
+      settings() |> Ecto.Changeset.change(changes) |> Repo.update()
+    end
+  end
+
+  @doc "Проверка имени и режима; общая для настройки и обновления."
+  @spec check_settings(map()) :: {:ok, keyword()} | {:error, Error.t()}
+  def check_settings(attrs) do
+    Enum.reduce_while(attrs, {:ok, []}, fn
+      {:name, nil}, acc ->
+        {:cont, acc}
+
+      {:name, name}, {:ok, changes} ->
+        name = String.trim(name)
+
+        if String.length(name) in 1..64,
+          do: {:cont, {:ok, [name: name] ++ changes}},
+          else:
+            {:halt, {:error, Error.invalid("instance_name", "имя инстанса: от 1 до 64 символов")}}
+
+      {:registration_mode, nil}, acc ->
+        {:cont, acc}
+
+      {:registration_mode, mode}, {:ok, changes} ->
+        if mode in Settings.registration_modes(),
+          do: {:cont, {:ok, [registration_mode: mode] ++ changes}},
+          else: {:halt, {:error, Error.invalid("registration", "неизвестный режим регистрации")}}
+    end)
+  end
+
+  @doc "Новое приглашение; код показывается один раз, в базе — только хеш."
+  @spec create_invite(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, String.t(), Invite.t()}
+  def create_invite(created_by_id, expires_in_s, max_uses) do
+    code = Secret.code()
+
+    expires_at =
+      if expires_in_s > 0, do: DateTime.add(DateTime.utc_now(), expires_in_s, :second)
+
+    invite =
+      Repo.insert!(%Invite{
+        id: Snowflake.next_id(),
+        code_hash: Secret.code_hash(code),
+        created_by_id: created_by_id,
+        expires_at: expires_at,
+        max_uses: max_uses
+      })
+
+    {:ok, code, invite}
+  end
+
+  @doc """
+  Шаг `:invite` для Ecto.Multi: тратит одно использование приглашения.
+  Атомарно — предел использований не перешагнуть параллельными запросами.
+  Инвайты гильдий (Р28) добавятся сюда же в Ш3.
+  """
+  @spec spend_invite_multi(Multi.t(), String.t()) :: Multi.t()
+  def spend_invite_multi(multi, code) do
+    Multi.run(multi, :invite, fn repo, _ ->
+      now = DateTime.utc_now()
+
+      query =
+        from i in Invite,
+          where:
+            i.code_hash == ^Secret.code_hash(code) and
+              (is_nil(i.expires_at) or i.expires_at > ^now) and
+              (i.max_uses == 0 or i.uses < i.max_uses)
+
+      case repo.update_all(query, inc: [uses: 1]) do
+        {1, _} -> {:ok, :spent}
+        {0, _} -> {:error, :invalid}
+      end
+    end)
+  end
+end

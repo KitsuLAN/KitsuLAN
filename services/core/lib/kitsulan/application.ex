@@ -8,10 +8,14 @@ defmodule Kitsulan.Application do
   @impl true
   def start(_type, _args) do
     Kitsulan.Snowflake.init!(Application.fetch_env!(:kitsulan, :node_id))
+    Kitsulan.Instance.Key.load!(Application.fetch_env!(:kitsulan, :data_dir))
 
     children = [
       KitsulanWeb.Telemetry,
       Kitsulan.Repo,
+      Kitsulan.RateLimit,
+      # Код первоначальной настройки — в лог, если инстанс не настроен.
+      Kitsulan.Instance.Boot,
       {DNSCluster, query: Application.get_env(:kitsulan, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Kitsulan.PubSub},
       # Start a worker by calling: Kitsulan.Worker.start_link(arg)

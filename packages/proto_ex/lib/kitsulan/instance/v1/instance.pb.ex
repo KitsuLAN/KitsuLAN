@@ -58,4 +58,79 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
   field :min_protocol_version, 5, type: :uint32, json_name: "minProtocolVersion"
   field :max_protocol_version, 6, type: :uint32, json_name: "maxProtocolVersion"
   field :server_time_ms, 7, type: :int64, json_name: "serverTimeMs"
+  field :setup_required, 8, type: :bool, json_name: "setupRequired"
+end
+
+defmodule Kitsulan.Instance.V1.SetupInstanceRequest do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.SetupInstanceRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :setup_code, 1, type: :string, json_name: "setupCode"
+  field :instance_name, 2, type: :string, json_name: "instanceName"
+  field :registration, 3, type: Kitsulan.Instance.V1.RegistrationMode, enum: true
+  field :admin_handle, 4, type: :string, json_name: "adminHandle"
+  field :admin_password, 5, type: :string, json_name: "adminPassword"
+  field :admin_display_name, 6, type: :string, json_name: "adminDisplayName"
+  field :device_name, 7, type: :string, json_name: "deviceName"
+  field :client, 8, type: Kitsulan.Common.V1.ClientInfo
+end
+
+defmodule Kitsulan.Instance.V1.SetupInstanceResponse do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.SetupInstanceResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :instance, 1, type: Kitsulan.Common.V1.InstanceInfo
+  field :registration, 2, type: Kitsulan.Instance.V1.RegistrationMode, enum: true
+  field :admin, 3, type: Kitsulan.Identity.V1.User
+  field :session, 4, type: Kitsulan.Identity.V1.Session
+  field :recovery_codes, 5, repeated: true, type: :string, json_name: "recoveryCodes"
+end
+
+defmodule Kitsulan.Instance.V1.CreateInstanceInviteRequest do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.CreateInstanceInviteRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :expires_in_s, 1, type: :uint32, json_name: "expiresInS"
+  field :max_uses, 2, type: :uint32, json_name: "maxUses"
+end
+
+defmodule Kitsulan.Instance.V1.CreateInstanceInviteResponse do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.CreateInstanceInviteResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :expires_at_ms, 2, type: :int64, json_name: "expiresAtMs"
+  field :max_uses, 3, type: :uint32, json_name: "maxUses"
+end
+
+defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsRequest do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.UpdateInstanceSettingsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :instance_name, 1, proto3_optional: true, type: :string, json_name: "instanceName"
+
+  field :registration, 2,
+    proto3_optional: true,
+    type: Kitsulan.Instance.V1.RegistrationMode,
+    enum: true
+end
+
+defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsResponse do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.UpdateInstanceSettingsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :instance, 1, type: Kitsulan.Common.V1.InstanceInfo
+  field :registration, 2, type: Kitsulan.Instance.V1.RegistrationMode, enum: true
 end
