@@ -24,6 +24,7 @@ import {channelChanges, latestPage} from '@app/kitsulan/gateway/translate/Change
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
 import {readyPayload} from '@app/kitsulan/gateway/translate/Ready';
+import {guildSettings} from '@app/kitsulan/gateway/translate/Settings';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
 import {deviceLocale, id, snowflake} from '@app/kitsulan/rest/Convert';
 import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
@@ -38,7 +39,7 @@ import {
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {GetChannelChangesResponseSchema} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
-import type {UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 import EventEmitter from 'eventemitter3';
 
 export interface KitsulanGatewaySocketOptions {
@@ -221,6 +222,17 @@ export class KitsulanGatewaySocket
 
 	directChannelOpened(channelId: bigint, peer: User | undefined): void {
 		this.mirror.observeDirectChannel(channelId, peer);
+	}
+
+	notificationSettingsObserved(row: NotificationSettings): void {
+		this.mirror.observeNotification(row);
+	}
+
+	/** В очередь событий, за уже пришедшими — как `refreshUserSettings`. */
+	refreshNotificationSettings(guildId: bigint): void {
+		if (this.sessionId === null) return;
+		const rows = this.mirror.context(Date.now(), deviceLocale()).notifications(guildId);
+		this.pushDispatch(dispatch('USER_GUILD_SETTINGS_UPDATE', guildSettings(guildId, rows)), 0);
 	}
 
 	userSettings(): UserSettings | undefined {

@@ -25,6 +25,7 @@ import {RadioGroup, type RadioOption} from '@app/features/ui/radio_group/RadioGr
 import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuildSettingsCommands';
 import AdvancedSettings from '@app/features/user/state/AdvancedSettings';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {MentionReplyPreferences} from '@fluxer/constants/src/UserConstants';
@@ -405,17 +406,20 @@ export const GuildNotificationSettingsModal = observer(({guildId}: {guildId: str
 							data-flx="guild.guild-notification-settings-modal.radio-group.mention-preference-change"
 						/>
 					</div>
-					<div
-						className={styles.mobilePushSection}
-						data-flx="guild.guild-notification-settings-modal.mobile-push-section"
-					>
-						<Switch
-							label={i18n._(MOBILE_PUSH_NOTIFICATIONS_SWITCH_DESCRIPTOR)}
-							value={settings.mobile_push}
-							onChange={(value) => UserGuildSettingsCommands.updateGuildSettings(guildId, {mobile_push: value})}
-							data-flx="guild.guild-notification-settings-modal.switch.update-guild-settings--4"
-						/>
-					</div>
+					{/* KitsuLAN: пушей на телефон ещё нет (Capabilities.mobilePush). */}
+					{KitsulanCapabilities.mobilePush && (
+						<div
+							className={styles.mobilePushSection}
+							data-flx="guild.guild-notification-settings-modal.mobile-push-section"
+						>
+							<Switch
+								label={i18n._(MOBILE_PUSH_NOTIFICATIONS_SWITCH_DESCRIPTOR)}
+								value={settings.mobile_push}
+								onChange={(value) => UserGuildSettingsCommands.updateGuildSettings(guildId, {mobile_push: value})}
+								data-flx="guild.guild-notification-settings-modal.switch.update-guild-settings--4"
+							/>
+						</div>
+					)}
 					<div className={styles.overridesSection} data-flx="guild.guild-notification-settings-modal.overrides-section">
 						<h3 className={styles.sectionTitle} data-flx="guild.guild-notification-settings-modal.section-title--4">
 							{i18n._(NOTIFICATION_OVERRIDES_SECTION_DESCRIPTOR)}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Настройки уведомлений: строки ядра (гильдия, каналы) → настройки гильдии Fluxer.
+// Настройки уведомлений: строки ядра (гильдия, каналы) → настройки гильдии Fluxer. Обратно — уровни
+// (`coreLevel`) для моста (`rest/NotificationRoutes.ts`).
 
 import type {ChannelOverride, GatewayGuildSettings} from '@app/features/user/state/UserGuildSettings';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
@@ -18,13 +19,19 @@ const LEVELS: Readonly<Record<NotificationLevel, number>> = {
 
 const level = (value: NotificationLevel): number => LEVELS[value] ?? MessageNotifications.INHERIT;
 
+/** Уровень Fluxer → уровень ядра; незнакомый — undefined. */
+export function coreLevel(value: unknown): NotificationLevel | undefined {
+	const pair = Object.entries(LEVELS).find(([, fluxer]) => fluxer === value);
+	return pair === undefined ? undefined : (Number(pair[0]) as NotificationLevel);
+}
+
 const muteConfig = (row: NotificationSettings): {end_time: string} | null =>
 	row.muted && row.mutedUntilMs > 0n ? {end_time: isoFromMs(row.mutedUntilMs)} : null;
 
 function channelOverride(row: NotificationSettings): ChannelOverride {
 	return {
 		channel_id: id(row.channelId),
-		collapsed: false,
+		collapsed: row.collapsed,
 		message_notifications: level(row.level),
 		muted: row.muted,
 		mute_config: muteConfig(row),
@@ -46,6 +53,7 @@ export function guildSettings(guildId: bigint, rows: ReadonlyArray<NotificationS
 		suppress_roles: guildRow?.suppressRoles ?? false,
 		// Без значка непрочитанного, но с упоминаниями — значок «только упоминания» у Fluxer.
 		unread_badges: guildRow?.hideUnreadBadge ? MessageNotifications.ONLY_MENTIONS : null,
+		hide_muted_channels: guildRow?.hideMutedChannels ?? false,
 		channel_overrides: rows.filter((row) => row.channelId !== 0n).map(channelOverride),
 	};
 }

@@ -403,7 +403,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       updated_at_ms: setting.updated_at_ms,
       suppress_everyone: setting.suppress_everyone,
       suppress_roles: setting.suppress_roles,
-      hide_unread_badge: setting.hide_unread_badge
+      hide_unread_badge: setting.hide_unread_badge,
+      hide_muted_channels: setting.hide_muted_channels,
+      collapsed: setting.collapsed
     }
   end
 

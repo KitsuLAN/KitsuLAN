@@ -53,6 +53,8 @@ defmodule KitsulanWeb.Rpc.SettingsService do
       suppress_everyone: r.suppress_everyone,
       suppress_roles: r.suppress_roles,
       hide_unread_badge: r.hide_unread_badge,
+      hide_muted_channels: r.hide_muted_channels,
+      collapsed: r.collapsed,
       issued_at_ms: r.issued_at_ms
     }
 

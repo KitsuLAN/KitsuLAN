@@ -28,6 +28,7 @@ import {
 } from '@app/features/app/utils/AccountIdentityFeatures';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {
 	type EffectiveVerificationBasis,
 	type EmailCodeAvailability,
@@ -885,6 +886,8 @@ class RuntimeConfig {
 	}
 
 	get friendsDisabled(): boolean {
+		// KitsuLAN: друзей нет (Capabilities.friends, Р25) — у Fluxer для этого есть свой режим.
+		if (!KitsulanCapabilities.friends) return true;
 		return this.community.friends_disabled ?? this.community.direct_messages_disabled;
 	}
 

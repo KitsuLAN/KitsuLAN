@@ -7,7 +7,7 @@ import {createKitsulanApi, type KitsulanApi, kitsulanError} from '@app/kitsulan/
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Code, ConnectError} from '@connectrpc/connect';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
-import type {UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
 /**
  * Мост REST Fluxer → команды KitsuLAN (Р56). Фичи Fluxer шлют запросы «метод + путь» своего
@@ -33,6 +33,10 @@ export interface BridgeGateway {
 	ackRead(guildId: bigint, channelId: bigint, messageId: bigint): void;
 	/** Личный канал открыт командой: сессия узнаёт его раньше события `DirectChannelCreated`. */
 	directChannelOpened(channelId: bigint, peer: User | undefined): void;
+	/** Строка уведомлений из ответа команды: сессия берёт её, если она не старше известной. */
+	notificationSettingsObserved(row: NotificationSettings): void;
+	/** Показать Fluxer уведомления гильдии, известные сессии: его изменение не применилось, у ядра новее. */
+	refreshNotificationSettings(guildId: bigint): void;
 	/** Настройки аккаунта, известные сессии; до `Ready` — undefined. */
 	userSettings(): UserSettings | undefined;
 	/** Настройки из ответа команды или ошибки: сессия берёт их, если они новее её. */

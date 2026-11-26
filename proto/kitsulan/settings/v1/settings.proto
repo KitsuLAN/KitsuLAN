@@ -42,6 +42,13 @@ message NotificationSettings {
   bool suppress_roles = 8;
   // Не показывать значок непрочитанного гильдии; упоминания — показывать.
   bool hide_unread_badge = 9;
+  // Не показывать в списке заглушённые каналы (Р46: у аккаунта, а не у
+  // устройства).
+  bool hide_muted_channels = 11;
+
+  // Только для канала гильдии (`channel_id` ≠ 0): категория свёрнута в списке
+  // каналов (Р46).
+  bool collapsed = 10;
 }
 
 // Как показывать каналы NSFW (Р41).
@@ -269,6 +276,9 @@ message SetNotificationSettingsRequest {
   bool suppress_everyone = 7;
   bool suppress_roles = 8;
   bool hide_unread_badge = 9;
+  bool hide_muted_channels = 11;
+  // Только для канала гильдии; у гильдии целиком и личного канала — false.
+  bool collapsed = 10;
 }
 
 message SetNotificationSettingsResponse {
