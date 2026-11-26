@@ -291,7 +291,8 @@ export function buildMobileMenuGroups({
 				onClick: handlers.handleViewProfile,
 			},
 		];
-		if (!hasActiveDirectCallWithUser(recipient.id)) {
+		// KitsuLAN: звонков нет (Capabilities.voice).
+		if (KitsulanCapabilities.voice && !hasActiveDirectCallWithUser(recipient.id)) {
 			profileItems.push({
 				icon: (
 					<VoiceCallIcon
@@ -347,17 +348,22 @@ export function buildMobileMenuGroups({
 	}
 	mobileMenuGroups.push({
 		items: [
-			{
-				icon: (
-					<DeleteIcon
-						size={20}
-						data-flx="channel.direct-message.dm-list-item-menu-groups.build-mobile-menu-groups.delete-icon"
-					/>
-				),
-				label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
-				onClick: handlers.handleDeleteMyMessagesInChannel,
-				danger: true,
-			},
+			// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
+			...(KitsulanCapabilities.dataExport
+				? [
+						{
+							icon: (
+								<DeleteIcon
+									size={20}
+									data-flx="channel.direct-message.dm-list-item-menu-groups.build-mobile-menu-groups.delete-icon"
+								/>
+							),
+							label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
+							onClick: handlers.handleDeleteMyMessagesInChannel,
+							danger: true,
+						},
+					]
+				: []),
 			channel.isGroupDM()
 				? {
 						icon: (

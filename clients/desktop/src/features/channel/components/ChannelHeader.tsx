@@ -536,7 +536,8 @@ export const ChannelHeader = observer(
 		const shouldShowAddFriendsButton =
 			dmPickerAvailable && !!channel && !isMobile && !isPersonalNotes && isGroupDM && !isGroupDMFull;
 		const hasChannel = Boolean(channel) && !isPersonalNotes;
-		const hasCallableRecipients = hasChannel && (isDM || isGroupDM);
+		// KitsuLAN: звонков нет (Capabilities.voice).
+		const hasCallableRecipients = KitsulanCapabilities.voice && hasChannel && (isDM || isGroupDM);
 		let desktopLeadingActionCount = 0;
 		if (hasChannel && isGuildChannel) {
 			desktopLeadingActionCount += 1;
@@ -975,7 +976,8 @@ export const ChannelHeader = observer(
 										</button>
 									</FocusRing>
 								)}
-							{isMobile && (isDM || isGroupDM) && !isPersonalNotes && (
+							{/* KitsuLAN: звонков нет (Capabilities.voice). */}
+							{KitsulanCapabilities.voice && isMobile && (isDM || isGroupDM) && !isPersonalNotes && (
 								<>
 									<FocusRing offset={-2} data-flx="channel.channel-header.focus-ring--8">
 										<button
@@ -1047,7 +1049,8 @@ export const ChannelHeader = observer(
 							{channel && !isMobile && (
 								<ThreadsButton channel={channel} data-flx="channel.channel-header.threads-button" />
 							)}
-							{(isDM || isGroupDM) && channel && !isMobile && !(isDM && isBotDMRecipient) && (
+							{/* KitsuLAN: звонков нет (Capabilities.voice). */}
+							{KitsulanCapabilities.voice && (isDM || isGroupDM) && channel && !isMobile && !(isDM && isBotDMRecipient) && (
 								<>
 									<VoiceCallButton channel={channel} data-flx="channel.channel-header.voice-call-button" />
 									<VideoCallButton channel={channel} data-flx="channel.channel-header.video-call-button" />
@@ -1104,8 +1107,7 @@ export const ChannelHeader = observer(
 										</FocusRing>
 									</Tooltip>
 								)}
-							{/* KitsuLAN: кнопки списка участников нет, пока он спрятан (Р67). */}
-							{showMembersToggle && !isMobile && KitsulanCapabilities.memberList && (
+							{showMembersToggle && !isMobile && (
 								<ChannelHeaderIcon
 									icon={UsersIcon}
 									isSelected={isMembersToggleOpen}

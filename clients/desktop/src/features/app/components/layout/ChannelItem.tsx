@@ -70,6 +70,7 @@ import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {usePendingVoiceConnection} from '@app/features/voice/hooks/usePendingVoiceConnection';
 import {computeChannelE2EEStatus} from '@app/features/voice/state/ChannelE2EEStatus';
 import CompactVoiceCallHeight, {getGuildVoiceCallExpansionKey} from '@app/features/voice/state/CompactVoiceCallHeight';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -517,7 +518,9 @@ export const ChannelItem = observer(
 		const hoverAffordancesActive =
 			allowHoverAffordances &&
 			(contextMenuOpen || showKeyboardAffordances || shouldShowSelectedState || isPointerHovered);
-		const hasVoiceUserLimit = channelIsVoice && channel.userLimit != null && channel.userLimit > 0;
+		// KitsuLAN: параметров голосового канала у ядра нет (Capabilities.extraChannelTypes) — счётчик «занято/лимит» не показываем.
+		const hasVoiceUserLimit =
+			KitsulanCapabilities.extraChannelTypes && channelIsVoice && channel.userLimit != null && channel.userLimit > 0;
 		const showChatAffordance =
 			allowHoverAffordances && channelIsVoice && !Accessibility.voiceChannelJoinRequiresDoubleClick;
 		const hasVoiceHoverAffordances =

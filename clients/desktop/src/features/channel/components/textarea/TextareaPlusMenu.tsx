@@ -152,6 +152,8 @@ export const TextareaPlusMenu = observer(
 					render={() => (
 						<>
 							<MenuGroup data-flx="channel.textarea.textarea-plus-menu.menu-group--2">
+								{/* KitsuLAN: кнопок GIF, медиа и стикеров нет (Capabilities.gifsAndMedia, expressions). */}
+								{KitsulanCapabilities.gifsAndMedia && (
 								<CheckboxItem
 									checked={showGifButton}
 									onCheckedChange={(checked) => AccessibilityCommands.update({showGifButton: checked})}
@@ -160,6 +162,8 @@ export const TextareaPlusMenu = observer(
 								>
 									{i18n._(SHOW_GIFS_BUTTON_DESCRIPTOR)}
 								</CheckboxItem>
+								)}
+								{KitsulanCapabilities.gifsAndMedia && (
 								<CheckboxItem
 									checked={showMemesButton}
 									onCheckedChange={(checked) => AccessibilityCommands.update({showMemesButton: checked})}
@@ -168,6 +172,8 @@ export const TextareaPlusMenu = observer(
 								>
 									{i18n._(SHOW_MEDIA_BUTTON_DESCRIPTOR)}
 								</CheckboxItem>
+								)}
+								{KitsulanCapabilities.expressions && (
 								<CheckboxItem
 									checked={showStickersButton}
 									onCheckedChange={(checked) => AccessibilityCommands.update({showStickersButton: checked})}
@@ -176,6 +182,7 @@ export const TextareaPlusMenu = observer(
 								>
 									{i18n._(SHOW_STICKERS_BUTTON_DESCRIPTOR)}
 								</CheckboxItem>
+								)}
 								<CheckboxItem
 									checked={showEmojiButton}
 									onCheckedChange={(checked) => AccessibilityCommands.update({showEmojiButton: checked})}

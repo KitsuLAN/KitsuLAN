@@ -74,6 +74,7 @@ import type {MenuActionEvent, MenuGroupType, MenuItemType} from '@app/features/u
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import UserSettings from '@app/features/user/state/UserSettings';
 import CompactVoiceCallHeight, {getGuildVoiceCallExpansionKey} from '@app/features/voice/state/CompactVoiceCallHeight';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -546,7 +547,8 @@ export function useChannelMenuData(
 					danger: true,
 				});
 			}
-			if (state.isTextChannel || state.isVoiceChannel || channel.isThreadOnly()) {
+			// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
+			if (KitsulanCapabilities.dataExport && (state.isTextChannel || state.isVoiceChannel || channel.isThreadOnly())) {
 				destructiveItems.push({
 					icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.channel-menu-data.groups.delete-icon--3" />,
 					label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),

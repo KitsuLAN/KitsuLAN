@@ -275,6 +275,50 @@ defmodule KitsulanWeb.Gateway.Wire do
      }}
   end
 
+  @doc "Обновление списка участников (`t:Kitsulan.Guilds.MemberList.update/0`)."
+  def member_list_update(guild_id, update) do
+    {:member_list_update,
+     %GW.MemberListUpdate{
+       guild_id: guild_id,
+       channel_id: update.channel_id,
+       list_id: update.list_id,
+       member_count: update.member_count,
+       online_count: update.online_count,
+       groups: Enum.map(update.groups, fn {group, count} -> list_group(group, count) end),
+       syncs:
+         Enum.map(update.syncs, fn {{first, last}, rows} ->
+           %GW.MemberListSync{
+             range: %GW.RowRange{start: first, end: last},
+             rows: Enum.map(rows, &list_row/1)
+           }
+         end)
+     }}
+  end
+
+  defp list_row({:group, group, count}),
+    do: %GW.MemberListRow{kind: {:group, list_group(group, count)}}
+
+  defp list_row({:member, member, user, status}) do
+    %GW.MemberListRow{
+      kind:
+        {:member,
+         %GW.MemberListMember{
+           member: Proto.member(member),
+           user: Proto.user(user),
+           status: presence_status(status)
+         }}
+    }
+  end
+
+  defp list_group({:role, role_id}, count),
+    do: %GW.MemberListGroup{kind: :MEMBER_LIST_GROUP_KIND_ROLE, role_id: role_id, count: count}
+
+  defp list_group(:online, count),
+    do: %GW.MemberListGroup{kind: :MEMBER_LIST_GROUP_KIND_ONLINE, count: count}
+
+  defp list_group(:offline, count),
+    do: %GW.MemberListGroup{kind: :MEMBER_LIST_GROUP_KIND_OFFLINE, count: count}
+
   def rate_limited(retry_after_ms),
     do: %GW.ServerFrame{kind: {:rate_limited, %GW.RateLimited{retry_after_ms: retry_after_ms}}}
 end

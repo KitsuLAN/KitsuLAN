@@ -432,14 +432,17 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 		};
 		muteItems.push(hideMutedChannelsItem);
 		menuGroups.push({items: muteItems});
-		const dangerActions: Array<MenuItemType> = [
-			{
-				icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.guild-menu-data.groups.delete-icon" />,
-				label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
-				onClick: handlers.handleDeleteMyMessagesInCommunity,
-				danger: true,
-			},
-		];
+		// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
+		const dangerActions: Array<MenuItemType> = KitsulanCapabilities.dataExport
+			? [
+					{
+						icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.guild-menu-data.groups.delete-icon" />,
+						label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
+						onClick: handlers.handleDeleteMyMessagesInCommunity,
+						danger: true,
+					},
+				]
+			: [];
 		if (KitsulanCapabilities.reports && !isOwner) {
 			dangerActions.push({
 				icon: <ReportMessageIcon size={20} data-flx="ui.action-menu.items.guild-menu-data.groups.report-icon" />,
@@ -456,7 +459,8 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 				danger: true,
 			});
 		}
-		menuGroups.push({items: dangerActions});
+		// KitsuLAN: у владельца без «Удалить мои сообщения» группа пуста.
+		if (dangerActions.length > 0) menuGroups.push({items: dangerActions});
 		if (developerMode && hasCurrentGuildMatureContentGate && GuildMatureContentAgree.hasAgreedToGuild(guild.id)) {
 			menuGroups.push({
 				items: [

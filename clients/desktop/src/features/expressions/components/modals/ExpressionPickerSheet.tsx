@@ -12,6 +12,7 @@ import styles from '@app/features/expressions/components/modals/ExpressionPicker
 import {
 	ExpressionPickerHeaderContext,
 	type ExpressionPickerTabType,
+	kitsulanPickerTab,
 } from '@app/features/expressions/components/popouts/ExpressionPickerPopout';
 import type {GuildSticker} from '@app/features/expressions/models/GuildSticker';
 import * as StickerSendUtils from '@app/features/expressions/utils/StickerSendUtils';
@@ -144,7 +145,11 @@ export const ExpressionPickerSheet = observer(
 		const categories = useMemo(
 			() =>
 				EXPRESSION_PICKER_CATEGORY_DESCRIPTORS.filter(
-					(category) => visibleTabs.includes(category.type) && (category.type !== 'gifs' || RuntimeConfig.gifEnabled),
+					(category) =>
+						visibleTabs.includes(category.type) &&
+						(category.type !== 'gifs' || RuntimeConfig.gifEnabled) &&
+						// KitsuLAN: вкладок GIF, медиа и стикеров нет (Capabilities.gifsAndMedia, expressions).
+						kitsulanPickerTab(category.type),
 				).map((category) => ({
 					type: category.type,
 					label: i18n._(category.label),

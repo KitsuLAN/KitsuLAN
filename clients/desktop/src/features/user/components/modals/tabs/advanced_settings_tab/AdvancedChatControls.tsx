@@ -42,6 +42,7 @@ import {
 	SKIP_MARK_ALL_AS_READ_CONFIRMATION_DESCRIPTOR,
 	UPLOAD_ATTACHMENTS_BEFORE_SENDING_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {GearIcon} from '@phosphor-icons/react';
@@ -416,24 +417,31 @@ const InputButtonsContent = observer(() => {
 	const {i18n} = useLingui();
 	return (
 		<SwitchGroup data-flx="user.advanced-settings-tab.switch-group.input-buttons">
+			{/* KitsuLAN: кнопок GIF, медиа и стикеров нет (Capabilities.gifsAndMedia, expressions). */}
+			{KitsulanCapabilities.gifsAndMedia && (
 			<SwitchGroupItem
 				label={i18n._(SHOW_GIFS_BUTTON_DESCRIPTOR)}
 				value={Accessibility.showGifButton}
 				onChange={(value) => AccessibilityCommands.update({showGifButton: value})}
 				data-flx="user.advanced-settings-tab.switch-group-item.gif-button"
 			/>
+			)}
+			{KitsulanCapabilities.gifsAndMedia && (
 			<SwitchGroupItem
 				label={i18n._(SHOW_MEDIA_BUTTON_DESCRIPTOR)}
 				value={Accessibility.showMemesButton}
 				onChange={(value) => AccessibilityCommands.update({showMemesButton: value})}
 				data-flx="user.advanced-settings-tab.switch-group-item.media-button"
 			/>
+			)}
+			{KitsulanCapabilities.expressions && (
 			<SwitchGroupItem
 				label={i18n._(SHOW_STICKERS_BUTTON_DESCRIPTOR)}
 				value={Accessibility.showStickersButton}
 				onChange={(value) => AccessibilityCommands.update({showStickersButton: value})}
 				data-flx="user.advanced-settings-tab.switch-group-item.stickers-button"
 			/>
+			)}
 			<SwitchGroupItem
 				label={i18n._(SHOW_EMOJI_BUTTON_DESCRIPTOR)}
 				value={Accessibility.showEmojiButton}

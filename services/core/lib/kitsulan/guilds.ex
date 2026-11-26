@@ -116,6 +116,16 @@ defmodule Kitsulan.Guilds do
 
   def list_bans(guild_id, actor), do: run(guild_id, &Commands.list_bans(&1, actor))
 
+  @doc """
+  Поиск участников для страницы участников (Р76). Права проверяет процесс
+  гильдии, саму выборку — вызывающий процесс по базе
+  (`Kitsulan.Guilds.Members.page/2`).
+  """
+  def search_members(guild_id, actor, params) do
+    with {:ok, :ok} <- run(guild_id, &Commands.check_member_search(&1, actor)),
+         do: {:ok, Kitsulan.Guilds.Members.page(guild_id, params)}
+  end
+
   def create_invite(guild_id, actor, channel_id, expires_in_s, max_uses),
     do: run(guild_id, &Commands.create_invite(&1, actor, channel_id, expires_in_s, max_uses))
 

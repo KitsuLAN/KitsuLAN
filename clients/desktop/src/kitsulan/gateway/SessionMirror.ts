@@ -242,6 +242,15 @@ export class SessionMirror {
 				}
 				return;
 			}
+			case 'memberListUpdate':
+				for (const sync of kind.value.syncs) {
+					for (const row of sync.rows) {
+						if (row.kind.case !== 'member') continue;
+						if (row.kind.value.user !== undefined) this.rememberUser(row.kind.value.user);
+						if (row.kind.value.member !== undefined) this.rememberMember(row.kind.value.member);
+					}
+				}
+				return;
 			case 'messageCreated':
 			case 'messageUpdated':
 				for (const user of kind.value.users) this.rememberUser(user);

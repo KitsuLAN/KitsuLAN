@@ -69,7 +69,6 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuildSettingsCommands';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
-import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {listedChannels, nsfwDisplay} from '@app/kitsulan/NsfwDisplay';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -568,8 +567,7 @@ export const ChannelListContent = observer(({guild, scrollY, banner}: ChannelLis
 							data-flx="app.channel-list-content.null-space-drop-indicator"
 						/>
 					</div>
-					{/* KitsuLAN: список участников — в Ш5.2в (Р67). */}
-					{canViewMembers && KitsulanCapabilities.memberList && (
+					{canViewMembers && (
 						<>
 							<div className={styles.membersSection} data-flx="app.channel-list-content.members-section">
 								<GenericChannelItem

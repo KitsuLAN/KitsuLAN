@@ -19,10 +19,41 @@ import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
 import {fluxerStatus, selfUpdate, userCard, userRef} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import type {Event} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import {
+	type Event,
+	type MemberListGroup,
+	MemberListGroupKind,
+	type MemberListRow,
+} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import {type Channel, ChannelKind} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 
 const guildIdOrNothing = (guildId: bigint): {guild_id?: string} => (guildId !== 0n ? {guild_id: id(guildId)} : {});
+
+/** Группа списка участников → id группы Fluxer: роль, `online` или `offline`. */
+function listGroup(group: MemberListGroup): {id: string; count: number} {
+	const groupId =
+		group.kind === MemberListGroupKind.ROLE
+			? id(group.roleId)
+			: group.kind === MemberListGroupKind.ONLINE
+				? 'online'
+				: 'offline';
+	return {id: groupId, count: group.count};
+}
+
+/** Строка списка участников → элемент SYNC Fluxer: заголовок группы или участник со статусом. */
+function listItem(row: MemberListRow) {
+	switch (row.kind.case) {
+		case 'group':
+			return {group: listGroup(row.kind.value)};
+		case 'member': {
+			const {member, user, status} = row.kind.value;
+			if (member === undefined || user === undefined) return null;
+			return {member: {...guildMember(member, userCard(user)), presence: {status: fluxerStatus(status)}}};
+		}
+		default:
+			return null;
+	}
+}
 
 /**
  * Канал и каналы, которые наследуют его переопределения: у Fluxer наследования нет, и смена прав
@@ -136,6 +167,26 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 						status: fluxerStatus(presence.status),
 					})),
 					...(request?.nonce !== undefined && {nonce: request.nonce}),
+				}),
+			];
+		}
+
+		case 'memberListUpdate': {
+			const update = kind.value;
+			return [
+				dispatch('GUILD_MEMBER_LIST_UPDATE', {
+					guild_id: id(update.guildId),
+					id: id(update.listId),
+					channel_id: id(update.channelId),
+					member_count: update.memberCount,
+					online_count: update.onlineCount,
+					groups: update.groups.map(listGroup),
+					// Строку без участника (схема новее клиента) не выбросить: сдвинулись бы индексы.
+					ops: update.syncs.map((sync) => ({
+						op: 'SYNC',
+						range: [sync.range?.start ?? 0, sync.range?.end ?? 0] as [number, number],
+						items: sync.rows.map((row) => listItem(row) ?? {}),
+					})),
 				}),
 			];
 		}

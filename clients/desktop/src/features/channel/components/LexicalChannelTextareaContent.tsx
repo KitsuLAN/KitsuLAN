@@ -123,6 +123,7 @@ import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import Users from '@app/features/user/state/Users';
 import {openVoiceMessageComposerModal} from '@app/features/voice/components/VoiceMessageComposerModal';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {flxElementClassName} from '@app/lib/react';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -305,9 +306,10 @@ export const LexicalChannelTextareaContent = observer(
 			setIsFocused(false);
 			setIsInputAreaFocused(false);
 		}, [inputSuppressed]);
-		const showGifButton = Accessibility.showGifButton && RuntimeConfig.gifEnabled;
-		const showMemesButton = Accessibility.showMemesButton;
-		const showStickersButton = Accessibility.showStickersButton;
+		// KitsuLAN: GIF и медиа (Capabilities.gifsAndMedia), стикеров нет (Capabilities.expressions).
+		const showGifButton = KitsulanCapabilities.gifsAndMedia && Accessibility.showGifButton && RuntimeConfig.gifEnabled;
+		const showMemesButton = KitsulanCapabilities.gifsAndMedia && Accessibility.showMemesButton;
+		const showStickersButton = KitsulanCapabilities.expressions && Accessibility.showStickersButton;
 		const showEmojiButton = Accessibility.showEmojiButton;
 		const showMessageSendButton = Accessibility.showMessageSendButton;
 		const desktopComposerActionCount = [

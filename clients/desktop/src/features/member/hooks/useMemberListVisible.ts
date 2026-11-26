@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import MemberList from '@app/features/member/state/MemberList';
-import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useEffect, useState} from 'react';
 
 const MEMBER_LIST_FIT_QUERY = '(min-width: 1024px)';
@@ -22,8 +21,7 @@ export const useCanFitMemberList = (): boolean => {
 		mediaQuery.addEventListener('change', handleChange);
 		return () => mediaQuery.removeEventListener('change', handleChange);
 	}, []);
-	// KitsuLAN: списка участников нет до своей ленты в ядре (Р67) — ни панели, ни заготовки под неё.
-	return KitsulanCapabilities.memberList && canFit;
+	return canFit;
 };
 
 export const useMemberListVisible = (options: UseMemberListVisibleOptions = {}): boolean => {

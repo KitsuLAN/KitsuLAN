@@ -42,6 +42,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -245,7 +246,8 @@ export const FavoritesChannelContextMenu: React.FC<FavoritesChannelContextMenuPr
 						)}
 					</MenuGroup>
 				)}
-				{(channel.type === ChannelTypes.DM || channel.type === ChannelTypes.GROUP_DM) && (
+				{/* KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport). */}
+				{KitsulanCapabilities.dataExport && (channel.type === ChannelTypes.DM || channel.type === ChannelTypes.GROUP_DM) && (
 					<MenuGroup data-flx="ui.action-menu.favorites-channel-context-menu.menu-group--7">
 						<MenuItem
 							icon={<DeleteIcon data-flx="ui.action-menu.favorites-channel-context-menu.delete-icon--2" />}

@@ -360,13 +360,16 @@ export const GuildHeaderPopout = observer(({guild}: {guild: Guild}) => {
 			/>
 			{!guild.isOwner(Authentication.currentUserId) && (
 				<>
-					<GuildHeaderPopoutItem
-						danger={true}
-						icon={TrashIcon}
-						onClick={() => deleteMyMessagesInGuild(guild.id)}
-						title={i18n._(DELETE_MY_MESSAGES_DESCRIPTOR)}
-						data-flx="guild.guild-header-popout.guild-header-popout-item.delete-my-messages-in-guild"
-					/>
+					{/* KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport). */}
+					{KitsulanCapabilities.dataExport && (
+						<GuildHeaderPopoutItem
+							danger={true}
+							icon={TrashIcon}
+							onClick={() => deleteMyMessagesInGuild(guild.id)}
+							title={i18n._(DELETE_MY_MESSAGES_DESCRIPTOR)}
+							data-flx="guild.guild-header-popout.guild-header-popout-item.delete-my-messages-in-guild"
+						/>
+					)}
 					{!isStockCommunityGuild(guild.id) && (
 						<GuildHeaderPopoutItem
 							danger={true}

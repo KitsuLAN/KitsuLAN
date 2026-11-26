@@ -511,6 +511,20 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  # Страница участников (Р76): хватает любого из прав модерации.
+  @member_admin [:manage_guild, :manage_roles, :manage_nicknames, :kick_members, :ban_members]
+
+  @doc "Можно ли участнику искать по участникам гильдии — без записи."
+  def check_member_search(%State{} = state, actor) do
+    with :ok <- require_member(state, actor) do
+      mask = Permissions.in_guild(state, actor)
+
+      if Enum.any?(@member_admin, &Permissions.has?(mask, &1)),
+        do: {:ok, :ok, state, []},
+        else: {:error, Error.new(:permission_denied, "нет права управлять участниками")}
+    end
+  end
+
   def list_bans(%State{} = state, actor) do
     with :ok <- require_guild(state, actor, :ban_members) do
       bans =

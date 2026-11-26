@@ -861,3 +861,171 @@ fn reactions_and_pins_are_ordered_by_pts() {
         ]
     );
 }
+
+fn subscribe(guild_id: u64, channel_id: u64, ranges: &[(u32, u32)]) -> Vec<u8> {
+    ClientFrame {
+        kind: Some(client_frame::Kind::SubscribeMemberList(
+            gw::SubscribeMemberList {
+                guild_id,
+                channel_id,
+                ranges: ranges
+                    .iter()
+                    .map(|&(start, end)| gw::RowRange { start, end })
+                    .collect(),
+            },
+        )),
+    }
+    .encode_to_vec()
+}
+
+/// Обрыв и `Resumed` на новом сокете; возвращает выходы `Resumed`.
+fn resume(g: &mut Gateway, at: u64) -> Vec<Output> {
+    g.handle(at, Input::Closed { code: 1006 });
+    g.handle(at + 10, Input::Timer(Timer::Reconnect));
+    g.handle(at + 10, Input::Opened);
+    g.handle(at + 20, Input::Frame(hello()));
+    g.handle(
+        at + 30,
+        Input::Frame(frame(0, server_frame::Kind::Resumed(gw::Resumed {}))),
+    )
+}
+
+fn sent_bytes(outputs: &[Output]) -> Vec<Vec<u8>> {
+    outputs
+        .iter()
+        .filter_map(|o| match o {
+            Output::Send(bytes) => Some(bytes.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn member_list_subscriptions_are_resent_after_resumed_and_new_ready() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let watch = ClientFrame {
+        kind: Some(client_frame::Kind::WatchPresence(gw::WatchPresence {
+            guild_id: 1,
+            user_ids: vec![7],
+        })),
+    }
+    .encode_to_vec();
+    let list = subscribe(1, 10, &[(0, 99)]);
+    g.handle(30, Input::Send(watch.clone()));
+    assert_eq!(
+        g.handle(30, Input::Send(list.clone())),
+        vec![Output::Send(list.clone())]
+    );
+
+    let out = resume(&mut g, 40);
+    assert_eq!(sent_bytes(&out), vec![watch.clone(), list.clone()]);
+
+    // Новая сессия на том же сокете: подписки остаются и уходят после `Ready`.
+    let invalid = frame(
+        0,
+        server_frame::Kind::InvalidSession(gw::InvalidSession {
+            resumable: false,
+            ..Default::default()
+        }),
+    );
+    let out = g.handle(100, Input::Frame(invalid));
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Identify(_)]
+    ));
+    let out = g.handle(110, Input::Frame(ready(1, vec![])));
+    assert_eq!(sent_bytes(&out), vec![watch, list]);
+}
+
+#[test]
+fn member_list_subscription_replaces_per_guild_and_unsubscribe_forgets() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(30, Input::Send(subscribe(1, 10, &[(0, 99)])));
+    // Другой канал той же гильдии заменяет прежнюю подписку.
+    let other_channel = subscribe(1, 11, &[(0, 99), (200, 299)]);
+    assert_eq!(g.handle(31, Input::Send(other_channel.clone())).len(), 1);
+    g.handle(32, Input::Send(subscribe(2, 20, &[(0, 99)])));
+
+    // Отписка уходит на сервер, повторная — уже не кадр.
+    let unsubscribe = subscribe(2, 20, &[]);
+    assert_eq!(
+        g.handle(33, Input::Send(unsubscribe.clone())),
+        vec![Output::Send(unsubscribe.clone())]
+    );
+    assert!(g.handle(34, Input::Send(unsubscribe)).is_empty());
+    assert!(g.handle(35, Input::Send(subscribe(3, 30, &[]))).is_empty());
+
+    let out = resume(&mut g, 40);
+    assert_eq!(sent_bytes(&out), vec![other_channel]);
+}
+
+#[test]
+fn member_list_subscription_keeps_to_the_budget_and_waits_for_live_session() {
+    let mut g = gateway();
+    // До сессии и во время входа — только запомнить.
+    let early = subscribe(1, 10, &[(0, 99)]);
+    assert!(g.handle(0, Input::Send(early.clone())).is_empty());
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    assert!(matches!(
+        sent(&g.handle(10, Input::Frame(hello()))).as_slice(),
+        [client_frame::Kind::Identify(_)]
+    ));
+    assert!(g.handle(15, Input::Send(early.clone())).is_empty());
+    let out = g.handle(20, Input::Frame(ready(1, vec![])));
+    assert_eq!(sent_bytes(&out), vec![early.clone()]);
+
+    // Та же подписка ещё раз — не кадр; новый диапазон — кадр.
+    assert!(g.handle(30, Input::Send(early)).is_empty());
+    let scrolled = subscribe(1, 10, &[(100, 199)]);
+    assert_eq!(g.handle(31, Input::Send(scrolled)).len(), 1);
+
+    // Вне сессии кадры не копятся: после `Resumed` — только последнее.
+    g.handle(40, Input::Closed { code: 1006 });
+    assert!(
+        g.handle(41, Input::Send(subscribe(1, 10, &[(0, 99)])))
+            .is_empty()
+    );
+    let latest = subscribe(1, 10, &[(200, 299)]);
+    assert!(g.handle(42, Input::Send(latest.clone())).is_empty());
+    assert!(
+        g.handle(43, Input::Send(subscribe(2, 20, &[(0, 99)])))
+            .is_empty()
+    );
+    assert!(g.handle(44, Input::Send(subscribe(2, 20, &[]))).is_empty());
+    g.handle(50, Input::Timer(Timer::Reconnect));
+    g.handle(50, Input::Opened);
+    g.handle(60, Input::Frame(hello()));
+    let out = g.handle(
+        70,
+        Input::Frame(frame(0, server_frame::Kind::Resumed(gw::Resumed {}))),
+    );
+    assert_eq!(sent_bytes(&out), vec![latest]);
+}
+
+#[test]
+fn member_list_update_reaches_ui_and_stop_forgets_subscriptions() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(30, Input::Send(subscribe(1, 10, &[(0, 99)])));
+    let update = frame(
+        0,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::MemberListUpdate(Default::default())),
+        }),
+    );
+    let out = g.handle(31, Input::Frame(update.clone()));
+    assert_eq!(emitted_frames(&out), vec![update.clone()]);
+    // Мимолётное не двигает `seq`: тот же кадр снова доходит.
+    assert_eq!(
+        emitted_frames(&g.handle(32, Input::Frame(update.clone()))),
+        vec![update]
+    );
+
+    g.handle(40, Input::Stop);
+    connect(&mut g, vec![]);
+    let out = g.handle(60, Input::Frame(ready(2, vec![])));
+    assert!(sent(&out).is_empty());
+}

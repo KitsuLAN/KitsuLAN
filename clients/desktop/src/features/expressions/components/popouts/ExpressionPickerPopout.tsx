@@ -31,6 +31,7 @@ import {
 	ResizablePaneHandles,
 } from '@app/features/ui/resizable_pane/ResizablePaneHandles';
 import {getNextTabIndex, getTabNavigationDirection} from '@app/features/ui/tabs/TabKeyboardNavigation';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -106,6 +107,10 @@ export const ExpressionPickerHeaderPortal = ({children}: {children: React.ReactN
 };
 
 export type ExpressionPickerTabType = 'gifs' | 'memes' | 'stickers' | 'emojis';
+
+// KitsuLAN: вкладки, которые есть у ядра: GIF и медиа — Capabilities.gifsAndMedia, стикеры — expressions.
+export const kitsulanPickerTab = (type: ExpressionPickerTabType): boolean =>
+	type === 'emojis' || (type === 'stickers' ? KitsulanCapabilities.expressions : KitsulanCapabilities.gifsAndMedia);
 
 interface ExpressionPickerCategory {
 	type: ExpressionPickerTabType;
@@ -203,7 +208,11 @@ export const ExpressionPickerPopout = observer(
 		const categories = useMemo(() => {
 			const all = createAllCategories(i18n);
 			return all.filter(
-				(category) => visibleTabs.includes(category.type) && (category.type !== 'gifs' || RuntimeConfig.gifEnabled),
+				(category) =>
+					visibleTabs.includes(category.type) &&
+					(category.type !== 'gifs' || RuntimeConfig.gifEnabled) &&
+					// KitsuLAN: вкладок GIF, медиа и стикеров нет (Capabilities.gifsAndMedia, expressions).
+					kitsulanPickerTab(category.type),
 			);
 		}, [i18n.locale, visibleTabs, RuntimeConfig.gifEnabled]);
 

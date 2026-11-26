@@ -252,6 +252,12 @@ service GuildService {
   rpc ListBans(ListBansRequest) returns (ListBansResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Поиск участников для страницы участников (Р76). Нужно одно из прав
+  // `manage_guild`, `manage_roles`, `manage_nicknames`, `kick_members`,
+  // `ban_members`.
+  rpc SearchMembers(SearchMembersRequest) returns (SearchMembersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
   // Инвайты гильдии (нужно `manage_guild`) или одного канала (нужно
@@ -530,6 +536,41 @@ message UnbanMemberResponse {}
 
 message ListBansRequest {
   fixed64 guild_id = 1;
+}
+
+enum MemberSort {
+  // Как JOINED_AT.
+  MEMBER_SORT_UNSPECIFIED = 0;
+  MEMBER_SORT_JOINED_AT = 1;
+  MEMBER_SORT_USERNAME = 2;
+}
+
+message SearchMembersRequest {
+  fixed64 guild_id = 1;
+  // Начало имени пользователя, отображаемого имени или ника либо id
+  // целиком; пусто — все. До 100 символов.
+  string query = 2;
+  // Участник со всеми этими ролями (как у Fluxer); пусто — без фильтра. До 10.
+  repeated fixed64 role_ids = 3;
+  MemberSort sort = 4;
+  bool descending = 5;
+  uint32 offset = 6;
+  // 1–100; 0 — 25.
+  uint32 limit = 7;
+  // Вступил не раньше и не позже, мс Unix, границы включены; 0 — без границы.
+  uint64 joined_since_ms = 8;
+  uint64 joined_until_ms = 9;
+  // Учётная запись создана не раньше и не позже — по времени в Snowflake id.
+  uint64 created_since_ms = 10;
+  uint64 created_until_ms = 11;
+}
+
+message SearchMembersResponse {
+  repeated Member members = 1;
+  // Карточки участников: объект не позже своего id.
+  repeated kitsulan.identity.v1.User users = 2;
+  // Сколько всего подходит под запрос.
+  uint32 total = 3;
 }
 
 message ListBansResponse {

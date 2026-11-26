@@ -58,7 +58,13 @@ defmodule KitsulanWeb.Gateway.Session do
     direct: %{},
     # Чей профиль клиенту уже сказан: user_id => updated_at. Одно изменение
     # приходит от каждой общей гильдии, клиенту — одно, и не старее сказанного.
-    users_sent: %{}
+    users_sent: %{},
+    # Последняя подписка на список участников: guild_id => {channel_id, ranges} —
+    # повторить, если процесс гильдии перезапустился (Р76).
+    member_lists: %{},
+    # Гильдии, чьи обновления списка ушли в никуда без соединения: следующая
+    # подписка клиента получит все диапазоны заново.
+    member_lists_missed: MapSet.new()
   ]
 
   # --- Входы для соединения ---
@@ -105,6 +111,10 @@ defmodule KitsulanWeb.Gateway.Session do
   @doc "`WatchPresence`."
   def watch(session, guild_id, user_ids),
     do: GenServer.cast(session, {:watch, guild_id, user_ids})
+
+  @doc "`SubscribeMemberList`: ответы — `MemberListUpdate`."
+  def subscribe_member_list(session, guild_id, channel_id, ranges),
+    do: GenServer.cast(session, {:member_list, guild_id, channel_id, ranges})
 
   @doc "`RequestMembers`: ответ — `MembersChunk` текущему соединению."
   def request_members(session, %{} = request),
@@ -226,6 +236,27 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_cast({:watch, guild_id, user_ids}, state) do
     if Map.has_key?(state.guilds, guild_id), do: GuildServer.watch(guild_id, self(), user_ids)
     {:noreply, state}
+  end
+
+  def handle_cast({:member_list, guild_id, channel_id, ranges}, state) do
+    if Map.has_key?(state.guilds, guild_id) do
+      reset? = MapSet.member?(state.member_lists_missed, guild_id)
+      GuildServer.subscribe_member_list(guild_id, self(), channel_id, ranges, reset?)
+
+      member_lists =
+        if ranges == [],
+          do: Map.delete(state.member_lists, guild_id),
+          else: Map.put(state.member_lists, guild_id, {channel_id, ranges})
+
+      {:noreply,
+       %{
+         state
+         | member_lists: member_lists,
+           member_lists_missed: MapSet.delete(state.member_lists_missed, guild_id)
+       }}
+    else
+      {:noreply, state}
+    end
   end
 
   def handle_cast({:request_members, request}, state) do
@@ -373,6 +404,15 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, state}
   end
 
+  def handle_info({:member_list, guild_id, _update}, %{connection: nil} = state),
+    do:
+      {:noreply, %{state | member_lists_missed: MapSet.put(state.member_lists_missed, guild_id)}}
+
+  def handle_info({:member_list, guild_id, update}, state) do
+    ephemeral(state, Wire.member_list_update(guild_id, update))
+    {:noreply, state}
+  end
+
   def handle_info(:device_revoked, state) do
     close(state, 4009, "устройство отозвано")
     {:stop, :normal, state}
@@ -405,8 +445,15 @@ defmodule KitsulanWeb.Gateway.Session do
 
   def handle_info({:resubscribe, guild_id}, state) do
     case subscribe(state, guild_id) do
-      {:ok, snapshot, state} -> emit(state, Wire.guild_created(Wire.guild_snapshot(snapshot)))
-      {:error, state} -> emit(state, Wire.guild_gone(guild_id, false))
+      {:ok, snapshot, state} ->
+        # Списки участников ушли вместе с процессом гильдии — подписаться заново.
+        with {:ok, {channel_id, ranges}} <- Map.fetch(state.member_lists, guild_id),
+             do: GuildServer.subscribe_member_list(guild_id, self(), channel_id, ranges, true)
+
+        emit(state, Wire.guild_created(Wire.guild_snapshot(snapshot)))
+
+      {:error, state} ->
+        emit(state, Wire.guild_gone(guild_id, false))
     end
   end
 
@@ -440,7 +487,12 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   defp forget_guild(state, guild_id) do
-    state = %{state | counts_stale: Map.delete(state.counts_stale, guild_id)}
+    state = %{
+      state
+      | counts_stale: Map.delete(state.counts_stale, guild_id),
+        member_lists: Map.delete(state.member_lists, guild_id),
+        member_lists_missed: MapSet.delete(state.member_lists_missed, guild_id)
+    }
 
     case Map.pop(state.guilds, guild_id) do
       {nil, _} ->
