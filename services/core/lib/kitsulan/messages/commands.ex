@@ -12,7 +12,7 @@ defmodule Kitsulan.Messages.Commands do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Repo, Snowflake}
+  alias Kitsulan.{Error, OfflineAction, Repo, Snowflake}
   alias Kitsulan.Guilds.{Permissions, State}
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.{Change, ChannelState, Mentions, Message, ReadStates}
@@ -46,12 +46,13 @@ defmodule Kitsulan.Messages.Commands do
              else: {:error, Error.new(:permission_denied, "править можно только своё")}
            ),
          {:ok, content} <- check_content(content) do
-      if issued_at_ms > 0 and message.edit_issued_at_ms > issued_at_ms do
+      issued = OfflineAction.issued_at(issued_at_ms)
+
+      if message.edit_issued_at_ms > issued do
         # Офлайн-правка старше уже применённой (Р23).
         {:ok, %{message: message, pts: 0, applied: false}, state, []}
       else
         mentions = Mentions.parse(content, state, actor, channel_id)
-        issued = if issued_at_ms > 0, do: issued_at_ms, else: System.os_time(:millisecond)
 
         {:ok, {updated, pts}} =
           Repo.transaction(fn ->

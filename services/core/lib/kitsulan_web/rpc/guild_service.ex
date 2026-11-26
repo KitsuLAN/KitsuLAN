@@ -58,7 +58,14 @@ defmodule KitsulanWeb.Rpc.GuildService do
   end
 
   def update_guild(%V1.UpdateGuildRequest{} = r, ctx) do
-    attrs = %{name: r.name, description: r.description, icon_blake3: r.icon_blake3}
+    attrs = %{
+      name: r.name,
+      description: r.description,
+      icon_blake3: r.icon_blake3,
+      default_notification_level:
+        r.default_notification_level &&
+          (Proto.notification_level(r.default_notification_level) || :unknown)
+    }
 
     with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do
       {:ok, %V1.UpdateGuildResponse{guild: Proto.guild(guild)}}

@@ -2,8 +2,9 @@
 // @generated from file kitsulan/settings/v1/settings.proto (package kitsulan.settings.v1, syntax proto3)
 /* eslint-disable */
 
-// Личные настройки, общие для всех устройств пользователя (Ш4). Пока —
-// только уведомления.
+// Личные настройки, общие для всех устройств пользователя (Ш4.4). Пока —
+// только уведомления. Изменение приходит всем устройствам событием
+// `NotificationSettingsUpdated`.
 //
 // Каждая команда здесь — офлайн-действие (Р23): клиент может выполнить её
 // без сети и отправить позже. Она несёт `issued_at_ms`, и сервер применяет
@@ -17,10 +18,11 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/settings/v1/settings.proto.
  */
 export const file_kitsulan_settings_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("CiNraXRzdWxhbi9zZXR0aW5ncy92MS9zZXR0aW5ncy5wcm90bxIUa2l0c3VsYW4uc2V0dGluZ3MudjEisgEKFE5vdGlmaWNhdGlvblNldHRpbmdzEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSNgoFbGV2ZWwYAyABKA4yJy5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25MZXZlbBINCgVtdXRlZBgEIAEoCBIWCg5tdXRlZF91bnRpbF9tcxgFIAEoAxIVCg11cGRhdGVkX2F0X21zGAYgASgDIrsBCh5TZXROb3RpZmljYXRpb25TZXR0aW5nc1JlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAYSEgoKY2hhbm5lbF9pZBgCIAEoBhI2CgVsZXZlbBgDIAEoDjInLmtpdHN1bGFuLnNldHRpbmdzLnYxLk5vdGlmaWNhdGlvbkxldmVsEg0KBW11dGVkGAQgASgIEhYKDm11dGVkX3VudGlsX21zGAUgASgDEhQKDGlzc3VlZF9hdF9tcxgGIAEoAyJwCh9TZXROb3RpZmljYXRpb25TZXR0aW5nc1Jlc3BvbnNlEjwKCHNldHRpbmdzGAEgASgLMioua2l0c3VsYW4uc2V0dGluZ3MudjEuTm90aWZpY2F0aW9uU2V0dGluZ3MSDwoHYXBwbGllZBgCIAEoCCqRAQoRTm90aWZpY2F0aW9uTGV2ZWwSIgoeTk9USUZJQ0FUSU9OX0xFVkVMX1VOU1BFQ0lGSUVEEAASGgoWTk9USUZJQ0FUSU9OX0xFVkVMX0FMTBABEh8KG05PVElGSUNBVElPTl9MRVZFTF9NRU5USU9OUxACEhsKF05PVElGSUNBVElPTl9MRVZFTF9OT05FEAMynwEKD1NldHRpbmdzU2VydmljZRKLAQoXU2V0Tm90aWZpY2F0aW9uU2V0dGluZ3MSNC5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXROb3RpZmljYXRpb25TZXR0aW5nc1JlcXVlc3QaNS5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXROb3RpZmljYXRpb25TZXR0aW5nc1Jlc3BvbnNlIgOQAgJiBnByb3RvMw");
+  fileDesc("CiNraXRzdWxhbi9zZXR0aW5ncy92MS9zZXR0aW5ncy5wcm90bxIUa2l0c3VsYW4uc2V0dGluZ3MudjEigAIKFE5vdGlmaWNhdGlvblNldHRpbmdzEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSNgoFbGV2ZWwYAyABKA4yJy5raXRzdWxhbi5zZXR0aW5ncy52MS5Ob3RpZmljYXRpb25MZXZlbBINCgVtdXRlZBgEIAEoCBIWCg5tdXRlZF91bnRpbF9tcxgFIAEoAxIVCg11cGRhdGVkX2F0X21zGAYgASgDEhkKEXN1cHByZXNzX2V2ZXJ5b25lGAcgASgIEhYKDnN1cHByZXNzX3JvbGVzGAggASgIEhkKEWhpZGVfdW5yZWFkX2JhZGdlGAkgASgIIokCCh5TZXROb3RpZmljYXRpb25TZXR0aW5nc1JlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAYSEgoKY2hhbm5lbF9pZBgCIAEoBhI2CgVsZXZlbBgDIAEoDjInLmtpdHN1bGFuLnNldHRpbmdzLnYxLk5vdGlmaWNhdGlvbkxldmVsEg0KBW11dGVkGAQgASgIEhYKDm11dGVkX3VudGlsX21zGAUgASgDEhQKDGlzc3VlZF9hdF9tcxgGIAEoAxIZChFzdXBwcmVzc19ldmVyeW9uZRgHIAEoCBIWCg5zdXBwcmVzc19yb2xlcxgIIAEoCBIZChFoaWRlX3VucmVhZF9iYWRnZRgJIAEoCCJwCh9TZXROb3RpZmljYXRpb25TZXR0aW5nc1Jlc3BvbnNlEjwKCHNldHRpbmdzGAEgASgLMioua2l0c3VsYW4uc2V0dGluZ3MudjEuTm90aWZpY2F0aW9uU2V0dGluZ3MSDwoHYXBwbGllZBgCIAEoCCqRAQoRTm90aWZpY2F0aW9uTGV2ZWwSIgoeTk9USUZJQ0FUSU9OX0xFVkVMX1VOU1BFQ0lGSUVEEAASGgoWTk9USUZJQ0FUSU9OX0xFVkVMX0FMTBABEh8KG05PVElGSUNBVElPTl9MRVZFTF9NRU5USU9OUxACEhsKF05PVElGSUNBVElPTl9MRVZFTF9OT05FEAMynwEKD1NldHRpbmdzU2VydmljZRKLAQoXU2V0Tm90aWZpY2F0aW9uU2V0dGluZ3MSNC5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXROb3RpZmljYXRpb25TZXR0aW5nc1JlcXVlc3QaNS5raXRzdWxhbi5zZXR0aW5ncy52MS5TZXROb3RpZmljYXRpb25TZXR0aW5nc1Jlc3BvbnNlIgOQAgJiBnByb3RvMw");
 
 /**
- * Уведомления гильдии или одного её канала.
+ * Уведомления гильдии или одного её канала. Нет настройки — всё по
+ * умолчанию: уровень наследуется, ничего не заглушено и не отключено.
  *
  * @generated from message kitsulan.settings.v1.NotificationSettings
  */
@@ -43,6 +45,9 @@ export type NotificationSettings = Message<"kitsulan.settings.v1.NotificationSet
   level: NotificationLevel;
 
   /**
+   * Заглушённое не уведомляет и не входит в значок непрочитанного: его
+   * скрывает клиент. Упоминания сервер считает и в заглушённом.
+   *
    * @generated from field: bool muted = 4;
    */
   muted: boolean;
@@ -60,6 +65,28 @@ export type NotificationSettings = Message<"kitsulan.settings.v1.NotificationSet
    * @generated from field: int64 updated_at_ms = 6;
    */
   updatedAtMs: bigint;
+
+  /**
+   * Только для гильдии целиком (`channel_id` = 0), у канала не действуют (Р45).
+   * @everyone не считается упоминанием: не растит `ReadState.mention_count`.
+   *
+   * @generated from field: bool suppress_everyone = 7;
+   */
+  suppressEveryone: boolean;
+
+  /**
+   * Упоминания ролей не считаются; прямое упоминание считается всегда.
+   *
+   * @generated from field: bool suppress_roles = 8;
+   */
+  suppressRoles: boolean;
+
+  /**
+   * Не показывать значок непрочитанного гильдии; упоминания — показывать.
+   *
+   * @generated from field: bool hide_unread_badge = 9;
+   */
+  hideUnreadBadge: boolean;
 };
 
 /**
@@ -105,6 +132,23 @@ export type SetNotificationSettingsRequest = Message<"kitsulan.settings.v1.SetNo
    * @generated from field: int64 issued_at_ms = 6;
    */
   issuedAtMs: bigint;
+
+  /**
+   * Только для гильдии целиком; у канала должны быть false.
+   *
+   * @generated from field: bool suppress_everyone = 7;
+   */
+  suppressEveryone: boolean;
+
+  /**
+   * @generated from field: bool suppress_roles = 8;
+   */
+  suppressRoles: boolean;
+
+  /**
+   * @generated from field: bool hide_unread_badge = 9;
+   */
+  hideUnreadBadge: boolean;
 };
 
 /**
@@ -147,7 +191,8 @@ export const SetNotificationSettingsResponseSchema: GenMessage<SetNotificationSe
  */
 export enum NotificationLevel {
   /**
-   * Наследовать: канал — как его гильдия, гильдия — по умолчанию инстанса.
+   * Наследовать: канал — как его гильдия, гильдия — как
+   * `Guild.default_notification_level`.
    *
    * @generated from enum value: NOTIFICATION_LEVEL_UNSPECIFIED = 0;
    */

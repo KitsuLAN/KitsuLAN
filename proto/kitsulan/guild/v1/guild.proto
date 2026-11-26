@@ -8,6 +8,7 @@ syntax = "proto3";
 package kitsulan.guild.v1;
 
 import "kitsulan/identity/v1/identity.proto";
+import "kitsulan/settings/v1/settings.proto";
 
 // Права: номера битов в масках `Role.permissions`,
 // `PermissionOverwrite.allow` и `PermissionOverwrite.deny`.
@@ -42,6 +43,10 @@ message Guild {
   string description = 3;
   bytes icon_blake3 = 4;
   fixed64 owner_id = 5;
+  // Уровень уведомлений участника, который не выбрал свой (Р45). Ставит
+  // администратор; UNSPECIFIED — как ALL. Большим сообществам разумно
+  // MENTIONS.
+  kitsulan.settings.v1.NotificationLevel default_notification_level = 6;
 }
 
 enum ChannelKind {
@@ -232,6 +237,7 @@ message UpdateGuildRequest {
   optional string name = 2;
   optional string description = 3;
   optional bytes icon_blake3 = 4;
+  optional kitsulan.settings.v1.NotificationLevel default_notification_level = 5;
 }
 
 message UpdateGuildResponse {

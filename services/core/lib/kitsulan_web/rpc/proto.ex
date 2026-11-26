@@ -105,7 +105,17 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   @overwrite_targets %{role: :OVERWRITE_TARGET_ROLE, member: :OVERWRITE_TARGET_MEMBER}
 
+  @notification_levels %{
+    inherit: :NOTIFICATION_LEVEL_UNSPECIFIED,
+    all: :NOTIFICATION_LEVEL_ALL,
+    mentions: :NOTIFICATION_LEVEL_MENTIONS,
+    none: :NOTIFICATION_LEVEL_NONE
+  }
+
   def channel_kind(value), do: from_proto(@channel_kinds, value)
+
+  @doc "Уровень уведомлений из запроса; незнакомое значение — nil."
+  def notification_level(value), do: from_proto(@notification_levels, value)
   def overwrite_target(value), do: from_proto(@overwrite_targets, value)
 
   def guild(guild) do
@@ -114,7 +124,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       name: guild.name,
       description: guild.description,
       icon_blake3: guild.icon_blake3 || "",
-      owner_id: guild.owner_id
+      owner_id: guild.owner_id,
+      default_notification_level:
+        Map.fetch!(@notification_levels, guild.default_notification_level)
     }
   end
 
@@ -235,6 +247,22 @@ defmodule KitsulanWeb.Rpc.Proto do
       last_read_message_id: view.last_read_message_id,
       unread_count: view.unread_count,
       mention_count: view.mention_count
+    }
+  end
+
+  # --- Настройки ---
+
+  def notification_settings(setting) do
+    %Kitsulan.Settings.V1.NotificationSettings{
+      guild_id: setting.guild_id,
+      channel_id: setting.channel_id || 0,
+      level: Map.fetch!(@notification_levels, setting.level),
+      muted: setting.muted,
+      muted_until_ms: setting.muted_until_ms,
+      updated_at_ms: setting.updated_at_ms,
+      suppress_everyone: setting.suppress_everyone,
+      suppress_roles: setting.suppress_roles,
+      hide_unread_badge: setting.hide_unread_badge
     }
   end
 

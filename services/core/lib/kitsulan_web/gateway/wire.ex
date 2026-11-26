@@ -42,7 +42,7 @@ defmodule KitsulanWeb.Gateway.Wire do
   def invalid_session(resumable),
     do: %GW.ServerFrame{kind: {:invalid_session, %GW.InvalidSession{resumable: resumable}}}
 
-  def ready(session_id, user, snapshots, read_states) do
+  def ready(session_id, user, snapshots, read_states, notification_settings) do
     %GW.ServerFrame{
       kind:
         {:ready,
@@ -50,7 +50,8 @@ defmodule KitsulanWeb.Gateway.Wire do
            session_id: session_id,
            user: Proto.user(user),
            guilds: snapshots,
-           read_states: Enum.map(read_states, &Proto.read_state/1)
+           read_states: Enum.map(read_states, &Proto.read_state/1),
+           notification_settings: Enum.map(notification_settings, &Proto.notification_settings/1)
          }}
     }
   end
@@ -154,6 +155,11 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def read_state_updated(view),
     do: {:read_state_updated, %GW.ReadStateUpdated{read_state: Proto.read_state(view)}}
+
+  def notification_settings_updated(setting) do
+    {:notification_settings_updated,
+     %GW.NotificationSettingsUpdated{settings: Proto.notification_settings(setting)}}
+  end
 
   # --- Мимолётное (seq 0, вне буфера повтора) ---
 

@@ -13,7 +13,7 @@ defmodule Kitsulan.Messages do
   import Ecto.Query
 
   alias Kitsulan.{Error, Repo}
-  alias Kitsulan.Guilds.Server
+  alias Kitsulan.Guilds.{Server, State}
   alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates}
 
   @history_default 50
@@ -155,8 +155,18 @@ defmodule Kitsulan.Messages do
   # --- Прочитанное ---
 
   def ack_read(guild_id, viewer, channel_id, message_id) do
-    with {:ok, member} <- access(guild_id, viewer, channel_id, [:view_channel]) do
-      view = Map.put(ReadStates.ack!(viewer, channel_id, message_id, member), :guild_id, guild_id)
+    reader =
+      run(guild_id, fn state ->
+        with :ok <- Commands.require_channel(state, viewer, channel_id, [:view_channel]) do
+          {:ok, {state.members[viewer], State.mention_filter(state, viewer)}, state, []}
+        end
+      end)
+
+    with {:ok, {member, filter}} <- reader do
+      view =
+        viewer
+        |> ReadStates.ack!(channel_id, message_id, member, filter)
+        |> Map.put(:guild_id, guild_id)
 
       # Другим устройствам того же пользователя — ReadStateUpdated.
       Phoenix.PubSub.broadcast(

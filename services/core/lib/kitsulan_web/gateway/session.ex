@@ -23,7 +23,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
   require Logger
 
-  alias Kitsulan.{Guilds, Presence}
+  alias Kitsulan.{Guilds, Presence, Settings}
   alias Kitsulan.Guilds.Members
   alias Kitsulan.Guilds.Server, as: GuildServer
   alias Kitsulan.Messages
@@ -143,7 +143,13 @@ defmodule KitsulanWeb.Gateway.Session do
     read_states = Enum.flat_map(snapshots, &read_states(&1, state.user.id))
 
     frame =
-      Wire.ready(state.id, state.user, Enum.map(snapshots, &Wire.guild_snapshot/1), read_states)
+      Wire.ready(
+        state.id,
+        state.user,
+        Enum.map(snapshots, &Wire.guild_snapshot/1),
+        read_states,
+        Settings.notification_settings(state.user.id)
+      )
 
     {:reply, Wire.encode(frame), state}
   end
@@ -254,6 +260,9 @@ defmodule KitsulanWeb.Gateway.Session do
       {:error, _} -> {:noreply, state}
     end
   end
+
+  def handle_info({:notification_settings_updated, setting}, state),
+    do: emit(state, Wire.notification_settings_updated(setting))
 
   # --- Мимолётное от процессов гильдий ---
 
