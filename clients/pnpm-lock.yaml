@@ -963,6 +963,8 @@ importers:
         specifier: catalog:ts7
         version: 7.0.2
 
+  desktop/pkgs/kitsulan_client_core: {}
+
   desktop/pkgs/libfluxcore: {}
 
   desktop/pkgs/livekit-client:
