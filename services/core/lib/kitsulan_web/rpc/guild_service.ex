@@ -1,0 +1,228 @@
+defmodule KitsulanWeb.Rpc.GuildService do
+  @moduledoc "Вызовы `kitsulan.guild.v1.GuildService`."
+
+  use KitsulanWeb.Connect.Service, name: "kitsulan.guild.v1.GuildService"
+
+  alias Kitsulan.{Error, Guilds}
+  alias Kitsulan.Guild.V1, as: V1
+  alias KitsulanWeb.Rpc.Proto
+
+  rpc "CreateGuild", V1.CreateGuildRequest, V1.CreateGuildResponse, idempotency_key: true
+  rpc "UpdateGuild", V1.UpdateGuildRequest, V1.UpdateGuildResponse
+  rpc "DeleteGuild", V1.DeleteGuildRequest, V1.DeleteGuildResponse
+
+  rpc "CreateChannel", V1.CreateChannelRequest, V1.CreateChannelResponse, idempotency_key: true
+  rpc "UpdateChannel", V1.UpdateChannelRequest, V1.UpdateChannelResponse
+  rpc "DeleteChannel", V1.DeleteChannelRequest, V1.DeleteChannelResponse
+
+  rpc "SetPermissionOverwrite",
+      V1.SetPermissionOverwriteRequest,
+      V1.SetPermissionOverwriteResponse
+
+  rpc "DeletePermissionOverwrite",
+      V1.DeletePermissionOverwriteRequest,
+      V1.DeletePermissionOverwriteResponse
+
+  rpc "CreateRole", V1.CreateRoleRequest, V1.CreateRoleResponse, idempotency_key: true
+  rpc "UpdateRole", V1.UpdateRoleRequest, V1.UpdateRoleResponse
+  rpc "DeleteRole", V1.DeleteRoleRequest, V1.DeleteRoleResponse
+
+  rpc "UpdateMember", V1.UpdateMemberRequest, V1.UpdateMemberResponse
+  rpc "KickMember", V1.KickMemberRequest, V1.KickMemberResponse
+  rpc "BanMember", V1.BanMemberRequest, V1.BanMemberResponse
+  rpc "UnbanMember", V1.UnbanMemberRequest, V1.UnbanMemberResponse
+  rpc "ListBans", V1.ListBansRequest, V1.ListBansResponse
+
+  rpc "CreateInvite", V1.CreateInviteRequest, V1.CreateInviteResponse, idempotency_key: true
+  rpc "GetInvite", V1.GetInviteRequest, V1.GetInviteResponse, auth: :none
+  rpc "JoinByInvite", V1.JoinByInviteRequest, V1.JoinByInviteResponse
+  rpc "LeaveGuild", V1.LeaveGuildRequest, V1.LeaveGuildResponse
+
+  # --- Гильдия ---
+
+  def create_guild(%V1.CreateGuildRequest{} = r, ctx) do
+    initial =
+      Enum.map(
+        r.initial_channels,
+        &%{kind: Proto.channel_kind(&1.kind), name: &1.name, parent: &1.parent}
+      )
+
+    with {:ok, guild} <-
+           Guilds.create_guild(ctx.user.id, %{
+             name: r.name,
+             icon_blake3: r.icon_blake3,
+             initial_channels: initial
+           }) do
+      {:ok, %V1.CreateGuildResponse{guild: Proto.guild(guild)}}
+    end
+  end
+
+  def update_guild(%V1.UpdateGuildRequest{} = r, ctx) do
+    attrs = %{name: r.name, description: r.description, icon_blake3: r.icon_blake3}
+
+    with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do
+      {:ok, %V1.UpdateGuildResponse{guild: Proto.guild(guild)}}
+    end
+  end
+
+  def delete_guild(%V1.DeleteGuildRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.delete_guild(r.guild_id, ctx.user.id),
+         do: {:ok, %V1.DeleteGuildResponse{}}
+  end
+
+  # --- Каналы ---
+
+  def create_channel(%V1.CreateChannelRequest{} = r, ctx) do
+    attrs = %{
+      kind: Proto.channel_kind(r.kind),
+      name: r.name,
+      parent_id: if(r.parent_id > 0, do: r.parent_id),
+      position: r.position
+    }
+
+    with {:ok, channel} <- Guilds.create_channel(r.guild_id, ctx.user.id, attrs) do
+      {:ok, %V1.CreateChannelResponse{channel: Proto.channel(channel)}}
+    end
+  end
+
+  def update_channel(%V1.UpdateChannelRequest{} = r, ctx) do
+    attrs = %{name: r.name, topic: r.topic, parent_id: r.parent_id, position: r.position}
+
+    with {:ok, channel} <- Guilds.update_channel(r.guild_id, ctx.user.id, r.channel_id, attrs) do
+      {:ok, %V1.UpdateChannelResponse{channel: Proto.channel(channel)}}
+    end
+  end
+
+  def delete_channel(%V1.DeleteChannelRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.delete_channel(r.guild_id, ctx.user.id, r.channel_id),
+         do: {:ok, %V1.DeleteChannelResponse{}}
+  end
+
+  def set_permission_overwrite(%V1.SetPermissionOverwriteRequest{overwrite: nil}, _ctx),
+    do: {:error, Error.invalid("overwrite", "переопределение не задано")}
+
+  def set_permission_overwrite(%V1.SetPermissionOverwriteRequest{} = r, ctx) do
+    o = r.overwrite
+
+    overwrite = %{
+      target: Proto.overwrite_target(o.target),
+      target_id: o.target_id,
+      allow: o.allow,
+      deny: o.deny
+    }
+
+    with {:ok, channel} <- Guilds.set_overwrite(r.guild_id, ctx.user.id, r.channel_id, overwrite) do
+      {:ok, %V1.SetPermissionOverwriteResponse{channel: Proto.channel(channel)}}
+    end
+  end
+
+  def delete_permission_overwrite(%V1.DeletePermissionOverwriteRequest{} = r, ctx) do
+    target = Proto.overwrite_target(r.target)
+
+    with {:ok, channel} <-
+           Guilds.delete_overwrite(r.guild_id, ctx.user.id, r.channel_id, target, r.target_id) do
+      {:ok, %V1.DeletePermissionOverwriteResponse{channel: Proto.channel(channel)}}
+    end
+  end
+
+  # --- Роли ---
+
+  def create_role(%V1.CreateRoleRequest{} = r, ctx) do
+    attrs = %{name: r.name, permissions: r.permissions, color: r.color}
+
+    with {:ok, role} <- Guilds.create_role(r.guild_id, ctx.user.id, attrs) do
+      {:ok, %V1.CreateRoleResponse{role: Proto.role(role)}}
+    end
+  end
+
+  def update_role(%V1.UpdateRoleRequest{} = r, ctx) do
+    attrs = %{
+      name: r.name,
+      permissions: r.permissions,
+      color: r.color,
+      position: r.position,
+      hoist: r.hoist,
+      mentionable: r.mentionable
+    }
+
+    with {:ok, role} <- Guilds.update_role(r.guild_id, ctx.user.id, r.role_id, attrs) do
+      {:ok, %V1.UpdateRoleResponse{role: Proto.role(role)}}
+    end
+  end
+
+  def delete_role(%V1.DeleteRoleRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.delete_role(r.guild_id, ctx.user.id, r.role_id),
+         do: {:ok, %V1.DeleteRoleResponse{}}
+  end
+
+  # --- Участники ---
+
+  def update_member(%V1.UpdateMemberRequest{} = r, ctx) do
+    attrs = %{nickname: r.nickname, replace_roles: r.replace_roles, role_ids: r.role_ids}
+
+    with {:ok, member} <- Guilds.update_member(r.guild_id, ctx.user.id, r.user_id, attrs) do
+      {:ok, %V1.UpdateMemberResponse{member: Proto.member(member)}}
+    end
+  end
+
+  def kick_member(%V1.KickMemberRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.kick_member(r.guild_id, ctx.user.id, r.user_id),
+         do: {:ok, %V1.KickMemberResponse{}}
+  end
+
+  def ban_member(%V1.BanMemberRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.ban_member(r.guild_id, ctx.user.id, r.user_id, r.reason),
+         do: {:ok, %V1.BanMemberResponse{}}
+  end
+
+  def unban_member(%V1.UnbanMemberRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.unban_member(r.guild_id, ctx.user.id, r.user_id),
+         do: {:ok, %V1.UnbanMemberResponse{}}
+  end
+
+  def list_bans(%V1.ListBansRequest{} = r, ctx) do
+    with {:ok, %{bans: bans, users: users}} <- Guilds.list_bans(r.guild_id, ctx.user.id) do
+      {:ok,
+       %V1.ListBansResponse{
+         bans: Enum.map(bans, &Proto.ban/1),
+         users: Enum.map(users, &Proto.user/1)
+       }}
+    end
+  end
+
+  # --- Инвайты ---
+
+  def create_invite(%V1.CreateInviteRequest{} = r, ctx) do
+    with {:ok, invite} <-
+           Guilds.create_invite(r.guild_id, ctx.user.id, r.channel_id, r.expires_in_s, r.max_uses) do
+      {:ok, %V1.CreateInviteResponse{invite: Proto.invite(invite)}}
+    end
+  end
+
+  def get_invite(%V1.GetInviteRequest{code: code}, _ctx) do
+    with {:ok, preview} <- Guilds.get_invite(code) do
+      {:ok,
+       %V1.GetInviteResponse{
+         invite: Proto.invite(preview.invite),
+         preview: %V1.GuildPreview{
+           guild: Proto.guild(preview.guild),
+           member_count: preview.member_count,
+           # Присутствие появится в Ш4.
+           online_count: 0
+         }
+       }}
+    end
+  end
+
+  def join_by_invite(%V1.JoinByInviteRequest{code: code}, ctx) do
+    with {:ok, guild} <- Guilds.join_by_invite(ctx.user.id, code) do
+      {:ok, %V1.JoinByInviteResponse{guild_id: guild.id}}
+    end
+  end
+
+  def leave_guild(%V1.LeaveGuildRequest{} = r, ctx) do
+    with {:ok, applied} <- Guilds.leave_guild(r.guild_id, ctx.user.id, r.issued_at_ms) do
+      {:ok, %V1.LeaveGuildResponse{applied: applied}}
+    end
+  end
+end

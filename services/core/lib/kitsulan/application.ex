@@ -16,6 +16,9 @@ defmodule Kitsulan.Application do
       Kitsulan.RateLimit,
       # Код первоначальной настройки — в лог, если инстанс не настроен.
       Kitsulan.Instance.Boot,
+      # Процессы гильдий: по одному на активную гильдию (Kitsulan.Guilds.Server).
+      {Registry, keys: :unique, name: Kitsulan.Guilds.Registry},
+      {DynamicSupervisor, name: Kitsulan.Guilds.Supervisor, strategy: :one_for_one},
       {DNSCluster, query: Application.get_env(:kitsulan, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Kitsulan.PubSub},
       # Start a worker by calling: Kitsulan.Worker.start_link(arg)

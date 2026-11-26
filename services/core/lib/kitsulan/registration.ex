@@ -8,7 +8,7 @@ defmodule Kitsulan.Registration do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Kitsulan.{Error, Identity, Instance, Repo}
+  alias Kitsulan.{Error, Guilds, Identity, Instance, Repo}
   alias Kitsulan.Instance.{SetupCode, Settings}
 
   @type account :: %{
@@ -18,13 +18,17 @@ defmodule Kitsulan.Registration do
         }
 
   @doc """
-  Регистрация. До настройки инстанса и в режиме `:closed` — отказ; в режиме
-  `:invite_only` тратится приглашение (Р28), и сделано это в той же
-  транзакции, что и создание учётной записи.
+  Регистрация. До настройки инстанса и в режиме `:closed` — отказ.
+
+  Приглашение (Р28) — код приглашения на инстанс или инвайта гильдии. По
+  инвайту гильдии человек сразу становится её участником: учётная запись,
+  трата инвайта и членство — одна транзакция в процессе гильдии. В режиме
+  `:invite_only` приглашение обязательно, в `:open` — по желанию.
   """
   @spec register(map()) :: {:ok, account()} | {:error, Error.t()}
   def register(attrs) do
     settings = Instance.settings()
+    code = attrs.instance_invite || ""
 
     cond do
       Instance.setup_required?(settings) ->
@@ -33,13 +37,24 @@ defmodule Kitsulan.Registration do
       settings.registration_mode == :closed ->
         {:error, Error.new(:permission_denied, "регистрация на инстансе закрыта")}
 
-      true ->
-        base =
-          if settings.registration_mode == :invite_only,
-            do: Instance.spend_invite_multi(Multi.new(), attrs.instance_invite),
-            else: Multi.new()
+      Guilds.invite_guild_id(code) ->
+        with {:ok, multi} <- Identity.account_multi(Multi.new(), attrs),
+             {:ok, steps} <- Guilds.register_with_invite(code, multi) do
+          {:ok, account(steps)}
+        else
+          {:error, %Error{code: :not_found}} -> {:error, invalid_invite()}
+          {:error, %Error{}} = error -> error
+        end
+
+      settings.registration_mode == :invite_only ->
+        base = Instance.spend_invite_multi(Multi.new(), code)
 
         with {:ok, multi} <- Identity.account_multi(base, attrs) do
+          multi |> Repo.transaction() |> account_result()
+        end
+
+      true ->
+        with {:ok, multi} <- Identity.account_multi(Multi.new(), attrs) do
           multi |> Repo.transaction() |> account_result()
         end
     end
@@ -100,18 +115,19 @@ defmodule Kitsulan.Registration do
 
   defp account_result({:ok, steps}), do: {:ok, account(steps)}
 
-  defp account_result({:error, :invite, :invalid, _}) do
-    {:error,
-     Error.new(:permission_denied, "приглашение недействительно",
-       field_violations: [{"instance_invite", "приглашение недействительно или исчерпано"}]
-     )}
-  end
+  defp account_result({:error, :invite, :invalid, _}), do: {:error, invalid_invite()}
 
   defp account_result({:error, step, reason, _}),
     do: {:error, Identity.account_error(step, reason)}
 
   defp account(%{user: user, session: session, recovery_codes: codes}) do
     %{user: user, session: session, recovery_codes: codes}
+  end
+
+  defp invalid_invite do
+    Error.new(:permission_denied, "приглашение недействительно",
+      field_violations: [{"instance_invite", "приглашение недействительно или исчерпано"}]
+    )
   end
 
   defp already_configured, do: Error.new(:permission_denied, "инстанс уже настроен")

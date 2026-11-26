@@ -178,6 +178,26 @@ defmodule Kitsulan.Guild.V1.CreateGuildRequest do
 
   field :name, 1, type: :string
   field :icon_blake3, 2, type: :bytes, json_name: "iconBlake3"
+
+  field :initial_channels, 3,
+    repeated: true,
+    type: Kitsulan.Guild.V1.InitialChannel,
+    json_name: "initialChannels"
+end
+
+defmodule Kitsulan.Guild.V1.InitialChannel do
+  @moduledoc """
+  Канал, который создаётся вместе с гильдией.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.InitialChannel",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :kind, 1, type: Kitsulan.Guild.V1.ChannelKind, enum: true
+  field :name, 2, type: :string
+  field :parent, 3, type: :uint32
 end
 
 defmodule Kitsulan.Guild.V1.CreateGuildResponse do
@@ -446,6 +466,72 @@ defmodule Kitsulan.Guild.V1.KickMemberResponse do
     full_name: "kitsulan.guild.v1.KickMemberResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.Ban do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.Ban",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :reason, 2, type: :string
+  field :banned_by_id, 3, type: :fixed64, json_name: "bannedById"
+  field :banned_at_ms, 4, type: :int64, json_name: "bannedAtMs"
+end
+
+defmodule Kitsulan.Guild.V1.BanMemberRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.BanMemberRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+  field :reason, 3, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.BanMemberResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.BanMemberResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.UnbanMemberRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.UnbanMemberRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Guild.V1.UnbanMemberResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.UnbanMemberResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.ListBansRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListBansRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.ListBansResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListBansResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :bans, 1, repeated: true, type: Kitsulan.Guild.V1.Ban
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
 end
 
 defmodule Kitsulan.Guild.V1.CreateInviteRequest do

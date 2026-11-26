@@ -1,0 +1,211 @@
+defmodule Kitsulan.Guilds do
+  @moduledoc """
+  Гильдии (контракт — guild.v1). Создание новой гильдии — здесь; всё, что
+  меняет существующую, идёт через её процесс (`Kitsulan.Guilds.Server`), а
+  сами команды — в `Kitsulan.Guilds.Commands`.
+
+  `actor` во всех функциях — id пользователя, который выполняет команду.
+  """
+
+  import Ecto.Query
+
+  alias Kitsulan.{Error, Repo, Secret, Snowflake}
+  alias Kitsulan.Guilds.{Channel, Commands, Guild, Invite, Member, Permissions, Role, Server}
+
+  @max_guilds_per_user 100
+  @max_initial_channels 50
+
+  @doc """
+  Новая гильдия: @everyone (Р36), владелец — участник, начальные каналы от
+  клиента (Р33); без них — один текстовый «general».
+  """
+  @spec create_guild(non_neg_integer(), map()) :: {:ok, Guild.t()} | {:error, Error.t()}
+  def create_guild(owner_id, attrs) do
+    initial =
+      if attrs.initial_channels == [],
+        do: [%{kind: :text, name: "general", parent: 0}],
+        else: attrs.initial_channels
+
+    with {:ok, name} <- Commands.check_name(attrs.name, "name", 100),
+         :ok <- guild_count_ok(owner_id),
+         {:ok, channels} <- plan_channels(initial) do
+      guild_id = Snowflake.next_id()
+      now = DateTime.utc_now()
+
+      Repo.transaction(fn ->
+        guild =
+          Repo.insert!(%Guild{
+            id: guild_id,
+            name: name,
+            icon_blake3: empty_to_nil(attrs.icon_blake3),
+            owner_id: owner_id
+          })
+
+        Repo.insert!(%Role{
+          id: guild_id,
+          guild_id: guild_id,
+          name: "@everyone",
+          position: 0,
+          permissions: Permissions.default_everyone()
+        })
+
+        Repo.insert!(%Member{guild_id: guild_id, user_id: owner_id, joined_at: now})
+        insert_channels(guild_id, channels)
+        guild
+      end)
+    end
+  end
+
+  # --- Команды существующей гильдии ---
+
+  def update_guild(guild_id, actor, attrs),
+    do: run(guild_id, &Commands.update_guild(&1, actor, attrs))
+
+  def delete_guild(guild_id, actor), do: run(guild_id, &Commands.delete_guild(&1, actor))
+
+  def create_channel(guild_id, actor, attrs),
+    do: run(guild_id, &Commands.create_channel(&1, actor, attrs))
+
+  def update_channel(guild_id, actor, channel_id, attrs),
+    do: run(guild_id, &Commands.update_channel(&1, actor, channel_id, attrs))
+
+  def delete_channel(guild_id, actor, channel_id),
+    do: run(guild_id, &Commands.delete_channel(&1, actor, channel_id))
+
+  def set_overwrite(guild_id, actor, channel_id, overwrite),
+    do: run(guild_id, &Commands.set_overwrite(&1, actor, channel_id, overwrite))
+
+  def delete_overwrite(guild_id, actor, channel_id, target, target_id),
+    do: run(guild_id, &Commands.delete_overwrite(&1, actor, channel_id, target, target_id))
+
+  def create_role(guild_id, actor, attrs),
+    do: run(guild_id, &Commands.create_role(&1, actor, attrs))
+
+  def update_role(guild_id, actor, role_id, attrs),
+    do: run(guild_id, &Commands.update_role(&1, actor, role_id, attrs))
+
+  def delete_role(guild_id, actor, role_id),
+    do: run(guild_id, &Commands.delete_role(&1, actor, role_id))
+
+  def update_member(guild_id, actor, user_id, attrs),
+    do: run(guild_id, &Commands.update_member(&1, actor, user_id, attrs))
+
+  def kick_member(guild_id, actor, user_id),
+    do: run(guild_id, &Commands.kick_member(&1, actor, user_id))
+
+  def ban_member(guild_id, actor, user_id, reason),
+    do: run(guild_id, &Commands.ban_member(&1, actor, user_id, reason))
+
+  def unban_member(guild_id, actor, user_id),
+    do: run(guild_id, &Commands.unban_member(&1, actor, user_id))
+
+  def list_bans(guild_id, actor), do: run(guild_id, &Commands.list_bans(&1, actor))
+
+  def create_invite(guild_id, actor, channel_id, expires_in_s, max_uses),
+    do: run(guild_id, &Commands.create_invite(&1, actor, channel_id, expires_in_s, max_uses))
+
+  def leave_guild(guild_id, actor, issued_at_ms),
+    do: run(guild_id, &Commands.leave_guild(&1, actor, issued_at_ms))
+
+  # --- По коду инвайта ---
+
+  @doc "Гильдия инвайта; `nil` — такого инвайта гильдии нет."
+  @spec invite_guild_id(String.t()) :: non_neg_integer() | nil
+  def invite_guild_id(code) when is_binary(code) and code != "" do
+    Repo.one(from i in Invite, where: i.code == ^Secret.canonical_code(code), select: i.guild_id)
+  end
+
+  def invite_guild_id(_code), do: nil
+
+  def get_invite(code), do: by_invite(code, &Commands.preview(&1, code))
+  def join_by_invite(actor, code), do: by_invite(code, &Commands.join_by_invite(&1, actor, code))
+
+  @doc "Регистрация по инвайту гильдии (Р28); `account_multi` — из `Kitsulan.Registration`."
+  def register_with_invite(code, account_multi),
+    do: by_invite(code, &Commands.register_with_invite(&1, code, account_multi))
+
+  @doc "Состояние гильдии — для снимков (Ш4) и тестов."
+  def state(guild_id), do: run(guild_id, &{:ok, &1, &1, []})
+
+  # --- Внутреннее ---
+
+  defp run(guild_id, command), do: Server.run(guild_id, command)
+
+  defp by_invite(code, command) do
+    case invite_guild_id(code) do
+      nil -> {:error, Error.new(:not_found, "инвайт недействителен или исчерпан")}
+      guild_id -> run(guild_id, command)
+    end
+  end
+
+  defp guild_count_ok(user_id) do
+    if Repo.aggregate(from(m in Member, where: m.user_id == ^user_id), :count) <
+         @max_guilds_per_user,
+       do: :ok,
+       else:
+         {:error,
+          Error.new(:limit_exceeded, "предел гильдий у пользователя: #{@max_guilds_per_user}")}
+  end
+
+  # Проверка начальных каналов: родитель — категория раньше по списку.
+  defp plan_channels(initial) when length(initial) > @max_initial_channels,
+    do: {:error, Error.invalid("initial_channels", "не больше #{@max_initial_channels} каналов")}
+
+  defp plan_channels(initial) do
+    initial
+    |> Enum.with_index(1)
+    |> Enum.reduce_while({:ok, []}, fn {channel, index}, {:ok, planned} ->
+      field = "initial_channels[#{index - 1}]"
+
+      with {:ok, name} <- Commands.check_name(channel.name, field <> ".name", 100),
+           :ok <- check_initial_kind(channel.kind, field),
+           :ok <- check_initial_parent(channel, planned, field) do
+        {:cont,
+         {:ok,
+          planned ++ [%{kind: channel.kind, name: name, parent: channel.parent, index: index}]}}
+      else
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp check_initial_kind(kind, _field) when kind in [:text, :voice, :category], do: :ok
+
+  defp check_initial_kind(_kind, field),
+    do: {:error, Error.invalid(field <> ".kind", "неизвестный вид канала")}
+
+  defp check_initial_parent(%{parent: 0}, _planned, _field), do: :ok
+
+  defp check_initial_parent(%{kind: :category}, _planned, field),
+    do: {:error, Error.invalid(field <> ".parent", "категория не может лежать в категории")}
+
+  defp check_initial_parent(%{parent: parent}, planned, field) do
+    case Enum.find(planned, &(&1.index == parent)) do
+      %{kind: :category} -> :ok
+      _ -> {:error, Error.invalid(field <> ".parent", "родитель — категория раньше по списку")}
+    end
+  end
+
+  # Позиция — порядок среди соседей с тем же родителем, как в списке клиента.
+  defp insert_channels(guild_id, channels) do
+    Enum.reduce(channels, {%{}, %{}}, fn channel, {ids, siblings} ->
+      id = Snowflake.next_id()
+      parent_id = if channel.parent > 0, do: Map.fetch!(ids, channel.parent)
+      position = Map.get(siblings, parent_id, 0)
+
+      Repo.insert!(%Channel{
+        id: id,
+        guild_id: guild_id,
+        parent_id: parent_id,
+        kind: channel.kind,
+        name: channel.name,
+        position: position
+      })
+
+      {Map.put(ids, channel.index, id), Map.put(siblings, parent_id, position + 1)}
+    end)
+  end
+
+  defp empty_to_nil(""), do: nil
+  defp empty_to_nil(value), do: value
+end
