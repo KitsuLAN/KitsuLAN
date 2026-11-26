@@ -6,4 +6,6 @@
 export const KitsulanCapabilities = {
 	/** Жалобы администраторам инстанса. */
 	reports: false,
+	/** Список участников сбоку от канала: нужна своя лента участников в ядре (Р67). */
+	memberList: false,
 } as const;

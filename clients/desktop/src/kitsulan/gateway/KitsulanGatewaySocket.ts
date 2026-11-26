@@ -1,0 +1,472 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import {
+	type GatewayDispatchDelivery,
+	type GatewayDispatchReceipt,
+	type GatewayHandoffSeed,
+	type GatewayResumeSeed,
+	type GatewaySocket,
+	type GatewaySocketEvents,
+	GatewayState,
+	type GatewayVoiceSignalParams,
+	type GatewayVoiceStateUpdateParams,
+	VoiceSignalSendResult,
+} from '@app/features/gateway/transport/GatewaySocket';
+import type {GatewayGuildSubscriptions} from '@app/features/gateway/transport/GatewaySubscriptionLedger';
+import {Logger} from '@app/features/platform/utils/AppLogger';
+import type {GatewayCustomStatusPayload} from '@app/features/user/state/CustomStatus';
+import {DeferredEmits} from '@app/kitsulan/gateway/DeferredEmits';
+import {type CoreEvent, createGatewayCore, type GatewayCore} from '@app/kitsulan/gateway/GatewayCoreModule';
+import {SessionMirror} from '@app/kitsulan/gateway/SessionMirror';
+import type {Dispatch} from '@app/kitsulan/gateway/translate/Dispatch';
+import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
+import {readyPayload} from '@app/kitsulan/gateway/translate/Ready';
+import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
+import {snowflake} from '@app/kitsulan/rest/Convert';
+import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
+import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
+import {
+	ClientFrameSchema,
+	type Event,
+	type PresenceStatus,
+	type Ready,
+	ServerFrameSchema,
+} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import EventEmitter from 'eventemitter3';
+
+export interface KitsulanGatewaySocketOptions {
+	readonly gatewayUrl: string;
+	/** Адрес инстанса без `/rpc`. */
+	readonly rpcBaseUrl: string;
+	readonly token: string;
+	/** Статус Fluxer, с которым появиться; null — «в сети». */
+	readonly status: string | null;
+	/** Показан ли восстановленный из снимка экран (`Initialization.isStale`). */
+	readonly showsRestoredView: () => boolean;
+	readonly logName?: string;
+}
+
+type ClientFrameKind = MessageInitShape<typeof ClientFrameSchema>['kind'];
+
+/** Пауза перед новой сессией после сбоя перевода или обработки: растёт, пока сбои идут подряд. */
+const restartDelayMs = (failures: number): number => Math.min(60_000, 1_000 * 2 ** Math.max(0, failures - 1));
+const CORE_LOAD_RETRY_MS = 3_000;
+
+/**
+ * Сокет шлюза для Fluxer поверх ядра клиента KitsuLAN (шаг 5.2b). Пульс, Resume, паузы
+ * переподключения, `seq` и `pts` — забота ядра; здесь — перевод кадров Protobuf в события
+ * Fluxer и его вызовов в кадры ядра. Снаружи — та же поверхность, что у `GatewaySocket` Fluxer.
+ */
+export class KitsulanGatewaySocket extends EventEmitter<GatewaySocketEvents> implements GatewaySocket {
+	private readonly log: Logger;
+	private readonly mirror = new SessionMirror();
+	private readonly emits: DeferredEmits;
+	private core: GatewayCore | null = null;
+	/** Растёт с каждым ядром: события остановленного ядра и запоздалая загрузка отбрасываются. */
+	private coreGeneration = 0;
+	private coreStarting = false;
+	private restartTimer: number | null = null;
+	private state: GatewayState = GatewayState.Disconnected;
+	private sessionId: string | null = null;
+	private token: string;
+	private status: PresenceStatus;
+	private dispatchGeneration = 0;
+	private dispatchSequence = 0;
+	private readonly completedReceipts = new WeakSet<GatewayDispatchReceipt>();
+	private consecutiveFailures = 0;
+
+	constructor(private readonly options: KitsulanGatewaySocketOptions) {
+		super();
+		this.log = new Logger(options.logName ?? 'Gateway');
+		this.token = options.token;
+		this.status = presenceStatus(options.status);
+		this.emits = new DeferredEmits({
+			showsRestoredView: options.showsRestoredView,
+			overflow: () => this.restartSession('очередь событий переполнилась до показа экрана'),
+			error: (message, error) => this.log.error(message, error),
+		});
+	}
+
+	// --- Соединение ---
+
+	connect(): void {
+		if (this.core !== null || this.coreStarting) {
+			this.core?.wake();
+			return;
+		}
+		this.cancelCoreStart();
+		this.setState(GatewayState.Connecting);
+		this.startCore();
+	}
+
+	/**
+	 * Без `resumable` — выйти. С ним Fluxer просит оборвать соединение и продолжить сессию: ядро
+	 * держит соединение само, ему достаточно проверить его (`wake`).
+	 */
+	disconnect(code = 1000, reason = 'Client disconnecting', resumable = false): void {
+		this.log.info(`Disconnect requested: [${code}] ${reason}, resumable=${resumable}`);
+		if (resumable) {
+			this.core?.wake();
+			return;
+		}
+		this.stopCore();
+		this.setState(GatewayState.Disconnected);
+	}
+
+	simulateNetworkDisconnect(): void {
+		// Оборвать соединение снаружи ядро не даёт; ближе всего — проверка соединения.
+		this.log.warn('Simulated network disconnect is not supported by the client core; probing instead');
+		this.core?.wake();
+	}
+
+	reset(shouldReconnect = true): void {
+		this.log.info(`Resetting gateway connection (reconnect=${shouldReconnect})`);
+		this.emits.discard();
+		this.stopCore();
+		this.clearSession();
+		this.consecutiveFailures = 0;
+		this.setState(GatewayState.Disconnected);
+		if (shouldReconnect) this.connect();
+	}
+
+	handleNetworkStatusChange(online: boolean): void {
+		this.emits.push(0, null, () => this.emit('networkStatusChange', online));
+		if (online) this.core?.wake();
+	}
+
+	probeAfterResume(_reason: string, _options?: {accelerateReconnect?: boolean}): void {
+		this.core?.wake();
+	}
+
+	forceReconnectFromResume(reason: string): void {
+		// Ядро само опознаёт мёртвое соединение по пульсу после `wake`.
+		this.log.debug(`Force reconnect requested: ${reason}`);
+		this.core?.wake();
+	}
+
+	/** Токен для следующего ядра: у запущенного он свой с рождения. */
+	setToken(token: string): void {
+		this.token = token;
+	}
+
+	/** Продолжение сессии ядро держит у себя; чужой номер Fluxer ему не подходит. */
+	seedResume(_seed: GatewayResumeSeed): void {}
+
+	/** Передать сессию фоновому движку Fluxer нельзя: ядро её не отдаёт, фон начнёт свою. */
+	closeForHandoff(code: number, reason: string): GatewayHandoffSeed | null {
+		this.log.info(`Closing for handoff: [${code}] ${reason}`);
+		this.stopCore();
+		this.setState(GatewayState.Disconnected);
+		this.emits.flush();
+		return null;
+	}
+
+	getState(): GatewayState {
+		return this.state;
+	}
+
+	getSessionId(): string | null {
+		return this.sessionId;
+	}
+
+	isConnected(): boolean {
+		return this.state === GatewayState.Connected;
+	}
+
+	// --- Обработка событий Fluxer ---
+
+	isDispatchActive(receipt: GatewayDispatchReceipt): boolean {
+		return receipt.generation === this.dispatchGeneration && !this.completedReceipts.has(receipt);
+	}
+
+	completeDispatchProcessing(receipt: GatewayDispatchReceipt): void {
+		if (!this.isDispatchActive(receipt)) return;
+		this.completedReceipts.add(receipt);
+		this.consecutiveFailures = 0;
+	}
+
+	/** Как у Fluxer: событие не легло — состояние клиента неполно, нужна новая сессия и полный READY. */
+	failDispatchProcessing(receipt: GatewayDispatchReceipt, error: unknown): void {
+		if (!this.isDispatchActive(receipt)) return;
+		this.completedReceipts.add(receipt);
+		this.log.error(`Gateway dispatch processing failed at sequence ${receipt.sequence}`, error);
+		this.restartSession('событие не обработано');
+	}
+
+	// --- Кадры клиента ---
+
+	updatePresence(
+		status: string,
+		_afk?: boolean,
+		_mobile?: boolean,
+		_customStatus?: GatewayCustomStatusPayload | null,
+	): void {
+		// «Отошёл», «с телефона» и свой статус-текст в контракте ядра пока не бывают.
+		this.status = presenceStatus(status);
+		this.send({case: 'updatePresence', value: {status: this.status}});
+	}
+
+	/** У ядра нет запроса по списку id (`user_ids` Fluxer): просим всех, Fluxer отберёт своих. */
+	requestGuildMembers(params: {
+		guildId?: string;
+		guildIds?: Array<string>;
+		query?: string;
+		limit?: number;
+		userIds?: Array<string>;
+		presences?: boolean;
+		nonce?: string;
+	}): void {
+		if (!this.isConnected()) return;
+		const guildIds = params.guildIds?.length ? [...new Set(params.guildIds)] : params.guildId ? [params.guildId] : [];
+		for (const guildId of guildIds) {
+			if (guildId.length === 0) continue;
+			const nonce = this.mirror.openMemberRequest(params.nonce);
+			this.send({
+				case: 'requestMembers',
+				value: {guildId: snowflake(guildId), query: params.query ?? '', limit: params.limit ?? 0, nonce},
+			});
+		}
+	}
+
+	/**
+	 * Из подписки Fluxer у ядра есть только слежка за присутствием (`members`). Список участников
+	 * по каналам (`member_list_channels`) спрятан до своей ленты в ядре (Р67).
+	 */
+	updateGuildSubscriptions(params: {subscriptions: GatewayGuildSubscriptions}): void {
+		if (!this.isConnected()) return;
+		for (const [guildId, subscription] of Object.entries(params.subscriptions)) {
+			if (subscription.members === undefined) continue;
+			this.send({
+				case: 'watchPresence',
+				value: {guildId: snowflake(guildId), userIds: subscription.members.map(snowflake)},
+			});
+		}
+	}
+
+	// Голос — после Ш7.
+	updateVoiceStateExplicit(_params: GatewayVoiceStateUpdateParams): boolean {
+		return false;
+	}
+
+	sendVoiceSignal(_params: GatewayVoiceSignalParams): VoiceSignalSendResult {
+		return VoiceSignalSendResult.Unsent;
+	}
+
+	// Счётчики гильдий ядро присылает само (`GuildCountsUpdated`), запроса для них нет.
+	requestGuildCounts(_guildIds: Array<string>): void {}
+
+	// Счётчиков участников канала и форумов в контракте нет.
+	requestChannelMemberCounts(_params: {guildId: string; channelIds: Array<string>; nonce?: string}): void {}
+
+	requestForumUnreads(_params: {
+		guild_id: string;
+		channel_id: string;
+		threads: Array<{thread_id: string; ack_message_id: string}>;
+	}): void {}
+
+	private send(kind: ClientFrameKind): void {
+		this.core?.sendFrame(toBinary(ClientFrameSchema, create(ClientFrameSchema, {kind})));
+	}
+
+	// --- Ядро ---
+
+	private startCore(): void {
+		const generation = ++this.coreGeneration;
+		this.coreStarting = true;
+		const session = {
+			gatewayUrl: this.options.gatewayUrl,
+			rpcBaseUrl: this.options.rpcBaseUrl,
+			token: this.token,
+			status: this.status,
+		};
+		createGatewayCore(session, (event) => this.receive(generation, event)).then(
+			(core) => {
+				if (generation !== this.coreGeneration) {
+					core.free();
+					return;
+				}
+				this.coreStarting = false;
+				this.core = core;
+				core.start();
+			},
+			(error: unknown) => {
+				if (generation !== this.coreGeneration) return;
+				this.coreStarting = false;
+				this.log.error('Не удалось загрузить ядро клиента', error);
+				this.setState(GatewayState.Reconnecting);
+				this.scheduleCoreStart(CORE_LOAD_RETRY_MS);
+			},
+		);
+	}
+
+	private stopCore(): void {
+		this.coreGeneration += 1;
+		this.coreStarting = false;
+		this.cancelCoreStart();
+		const core = this.core;
+		this.core = null;
+		if (core !== null) {
+			core.stop();
+			core.free();
+		}
+	}
+
+	private scheduleCoreStart(delayMs: number): void {
+		this.cancelCoreStart();
+		this.restartTimer = window.setTimeout(() => {
+			this.restartTimer = null;
+			if (this.core === null && !this.coreStarting) this.startCore();
+		}, delayMs);
+	}
+
+	private cancelCoreStart(): void {
+		if (this.restartTimer !== null) {
+			clearTimeout(this.restartTimer);
+			this.restartTimer = null;
+		}
+	}
+
+	/** Новая сессия с полным READY: ядро забывает свою, Fluxer отбрасывает недоставленное. */
+	private restartSession(reason: string): void {
+		this.consecutiveFailures += 1;
+		const delay = restartDelayMs(this.consecutiveFailures);
+		this.log.warn(`Restarting the gateway session in ${delay} ms: ${reason}`);
+		this.emits.discard();
+		this.stopCore();
+		this.clearSession();
+		this.setState(GatewayState.Reconnecting);
+		this.scheduleCoreStart(delay);
+	}
+
+	private clearSession(): void {
+		this.sessionId = null;
+		this.dispatchGeneration += 1;
+		this.mirror.clear();
+	}
+
+	/**
+	 * Ядро зовёт обработчик изнутри своего цикла; Fluxer получает событие позже, в своей задаче:
+	 * его обработчики могут остановить и освободить ядро.
+	 */
+	private receive(generation: number, event: CoreEvent): void {
+		queueMicrotask(() => {
+			if (generation !== this.coreGeneration) return;
+			try {
+				this.handleCoreEvent(event);
+			} catch (error) {
+				this.log.error('Не удалось перевести кадр шлюза', error);
+				this.restartSession('кадр не переведён');
+			}
+		});
+	}
+
+	private handleCoreEvent(event: CoreEvent): void {
+		switch (event.type) {
+			case 'state':
+				this.handleCoreState(event.state);
+				return;
+			case 'frame':
+				this.handleFrame(event.bytes);
+				return;
+			case 'changes':
+				// Догонка канала по `pts` — часть 3 (история и показ пропущенного).
+				return;
+			case 'fatal':
+				this.handleFatal(event.code);
+				return;
+		}
+	}
+
+	/**
+	 * «Соединено» Fluxer узнаёт с READY или RESUMED, как от своего сокета, а не раньше. «Отключено»
+	 * ядро говорит только перед `fatal` или после своей остановки — оба случая ведёт этот сокет.
+	 */
+	private handleCoreState(state: 'connecting' | 'connected' | 'reconnecting' | 'disconnected'): void {
+		if (state === 'connecting') {
+			this.setState(GatewayState.Connecting);
+		} else if (state === 'reconnecting') {
+			this.emits.push(0, null, () =>
+				this.emit('disconnect', {code: 1006, reason: 'Connection lost', wasClean: false}),
+			);
+			this.setState(GatewayState.Reconnecting);
+		}
+	}
+
+	private handleFrame(bytes: Uint8Array): void {
+		const frame = fromBinary(ServerFrameSchema, bytes);
+		switch (frame.kind.case) {
+			case 'ready':
+				this.handleReady(frame.kind.value, bytes.byteLength);
+				return;
+			case 'resumed':
+				this.setState(GatewayState.Connected);
+				this.emits.push(0, null, () => this.emit('resumed', {}));
+				this.pushDispatch({type: 'RESUMED', data: {}}, 0);
+				return;
+			case 'event':
+				this.handleEvent(frame.kind.value, bytes.byteLength);
+				return;
+			default:
+				// Hello и прочее служебное — дело ядра.
+				return;
+		}
+	}
+
+	private handleReady(ready: Ready, byteSize: number): void {
+		const data = readyPayload(ready);
+		this.mirror.observeReady(ready);
+		this.sessionId = data.session_id;
+		this.log.info(`Gateway READY, session=${this.sessionId}`);
+		this.setState(GatewayState.Connected);
+		this.emits.push(0, null, () => this.emit('ready', data));
+		this.pushDispatch({type: 'READY', data}, byteSize);
+	}
+
+	private handleEvent(event: Event, byteSize: number): void {
+		const dispatches = translateEvent(event, this.mirror.context(Date.now()));
+		this.mirror.observeEvent(event);
+		for (const item of dispatches) this.pushDispatch(item, Math.ceil(byteSize / dispatches.length));
+	}
+
+	private pushDispatch(item: Dispatch, byteSize: number): void {
+		const delivery: GatewayDispatchDelivery = {
+			type: item.type,
+			data: item.data,
+			retainedByteSize: byteSize,
+			receipt: {sequence: ++this.dispatchSequence, generation: this.dispatchGeneration},
+		};
+		this.emits.push(byteSize, item.type, () => this.emit('dispatch', delivery));
+	}
+
+	/**
+	 * Токен не принят или сессия отозвана — путь Fluxer «аутентификация не удалась» (его код 4004):
+	 * выход из учётной записи. Чужая версия протокола — неисправимая ошибка клиента.
+	 */
+	private handleFatal(code: number): void {
+		this.log.error(`Gateway closed for good: ${code}`);
+		this.stopCore();
+		this.clearSession();
+		if (code === 4003 || code === 4009) {
+			this.emits.push(0, null, () =>
+				this.emit('disconnect', {
+					code: GatewayCloseCodes.AUTHENTICATION_FAILED,
+					reason: code === 4003 ? 'Authentication failed' : 'Session revoked',
+					wasClean: true,
+				}),
+			);
+		} else {
+			this.emits.push(0, null, () =>
+				this.emit('fatalError', new Error(`Gateway protocol is not supported by the instance (close ${code})`)),
+			);
+		}
+		this.setState(GatewayState.Disconnected);
+	}
+
+	private setState(next: GatewayState): void {
+		if (this.state === next) return;
+		const previous = this.state;
+		this.state = next;
+		this.log.debug(`Gateway state ${previous} -> ${next}`);
+		this.emits.push(0, null, () => this.emit('stateChange', next, previous));
+	}
+}

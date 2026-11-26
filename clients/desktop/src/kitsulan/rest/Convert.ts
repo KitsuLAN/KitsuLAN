@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Наши сообщения Protobuf → формы данных Fluxer (snake_case JSON, id — строки).
 
+import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
-import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {type User, UserFlag} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 
 /** Snowflake: у нас bigint, у Fluxer — строка. */
 export const id = (value: bigint): string => value.toString();
@@ -16,13 +17,16 @@ export function snowflake(value: unknown): bigint {
 	}
 }
 
-const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+export const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Флаг `UserFlag` в маске `User.flags`: номер бита, как у прав. */
+export const hasUserFlag = (user: User, flag: UserFlag): boolean => ((BigInt(user.flags) >> BigInt(flag)) & 1n) === 1n;
 
 /**
  * Краткая карточка пользователя Fluxer. Discriminator у нас нет (Р11), handle — это username.
  * Аватар — BLAKE3 файла в Ambershard; картинки появятся с вложениями (Ш6).
  */
-export function userPartial(user: User | undefined) {
+export function userPartial(user: User | undefined): UserPartial {
 	return {
 		id: user ? id(user.userId) : '0',
 		username: user?.handle ?? '',
@@ -31,6 +35,7 @@ export function userPartial(user: User | undefined) {
 		avatar: user && user.avatarBlake3.length > 0 ? hex(user.avatarBlake3) : null,
 		avatar_color: null,
 		flags: 0,
+		...(user && hasUserFlag(user, UserFlag.BOT) ? {bot: true} : {}),
 	};
 }
 

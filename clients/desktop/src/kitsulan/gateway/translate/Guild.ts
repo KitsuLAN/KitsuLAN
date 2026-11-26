@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Гильдии, каналы, роли, участники, личные каналы.
+
+import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
+import {idOrNull, isoFromMs, permissions} from '@app/kitsulan/gateway/translate/Common';
+import {userCard} from '@app/kitsulan/gateway/translate/User';
+import {id} from '@app/kitsulan/rest/Convert';
+import {ChannelOverwriteTypes, ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
+import {GuildOperations} from '@fluxer/constants/src/GuildConstants';
+import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
+import type {ChannelOverwrite, Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
+import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
+import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
+import type {GuildRole} from '@fluxer/schema/src/domains/guild/GuildRoleSchemas';
+import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
+import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
+import type {GuildSnapshot} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import {
+	type Channel,
+	ChannelKind,
+	type Guild,
+	type Member,
+	OverwriteTarget,
+	type PermissionOverwrite,
+	type Role,
+} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import type {ChannelState} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+import {NotificationLevel} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+
+/**
+ * Гильдия без ролей. Иконки — null до вложений (Ш6): адреса картинки в Ambershard у Fluxer нет,
+ * и пустая картинка хуже его заглушки с буквами.
+ */
+export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
+	return {
+		id: id(guild.guildId),
+		name: guild.name,
+		icon: null,
+		// Fluxer отличает гильдию по этому ключу (`Guild.isGuildInput`): он нужен и пустым.
+		vanity_url_code: null,
+		owner_id: id(guild.ownerId),
+		system_channel_id: null,
+		features: [],
+		// У Fluxer умолчание гильдии — только «всё» или «упоминания»; «ничего» — ближе ко второму.
+		default_message_notifications:
+			guild.defaultNotificationLevel === NotificationLevel.MENTIONS ||
+			guild.defaultNotificationLevel === NotificationLevel.NONE
+				? MessageNotifications.ONLY_MENTIONS
+				: MessageNotifications.ALL_MESSAGES,
+		// Пауза инвайтов (Р44) — выключенные инвайты Fluxer.
+		disabled_operations: guild.invitesPaused ? GuildOperations.INSTANT_INVITES : 0,
+	};
+}
+
+const CHANNEL_TYPES: Readonly<Record<ChannelKind, number>> = {
+	[ChannelKind.UNSPECIFIED]: ChannelTypes.GUILD_TEXT,
+	[ChannelKind.TEXT]: ChannelTypes.GUILD_TEXT,
+	[ChannelKind.VOICE]: ChannelTypes.GUILD_VOICE,
+	[ChannelKind.CATEGORY]: ChannelTypes.GUILD_CATEGORY,
+};
+
+export const channelType = (kind: ChannelKind): number => CHANNEL_TYPES[kind] ?? ChannelTypes.GUILD_TEXT;
+
+function overwrite(source: PermissionOverwrite): ChannelOverwrite {
+	return {
+		id: id(source.targetId),
+		type: source.target === OverwriteTarget.MEMBER ? ChannelOverwriteTypes.MEMBER : ChannelOverwriteTypes.ROLE,
+		allow: permissions(source.allow),
+		deny: permissions(source.deny),
+	};
+}
+
+/**
+ * Канал гильдии. Канал без своих переопределений наследует переопределения категории (Р34);
+ * у Fluxer наследования нет — переопределения категории кладутся в канал.
+ */
+export function guildChannel(
+	channel: Channel,
+	parent: Channel | undefined,
+	state: ChannelState | undefined,
+): WireChannel {
+	const inherited = channel.overwrites.length === 0 && parent !== undefined ? parent.overwrites : channel.overwrites;
+	return {
+		id: id(channel.channelId),
+		guild_id: id(channel.guildId),
+		type: channelType(channel.kind),
+		name: channel.name,
+		topic: channel.topic || null,
+		position: channel.position,
+		parent_id: idOrNull(channel.parentId),
+		permission_overwrites: inherited.map(overwrite),
+		nsfw: channel.nsfw,
+		rate_limit_per_user: Math.ceil(channel.slowmodeMs / 1000),
+		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
+	};
+}
+
+/** Каналы снимка гильдии: родитель для наследования ищется среди них же. */
+export function guildChannels(
+	channels: ReadonlyArray<Channel>,
+	states: ReadonlyArray<ChannelState>,
+): Array<WireChannel> {
+	const byId = new Map(channels.map((channel) => [channel.channelId, channel]));
+	const stateById = new Map(states.map((state) => [state.channelId, state]));
+	return channels.map((channel) =>
+		guildChannel(channel, byId.get(channel.parentId), stateById.get(channel.channelId)),
+	);
+}
+
+/** Личный канал — DM Fluxer с одним собеседником. `can_send` у Fluxer положить некуда. */
+export function directChannel(channel: DirectChannel, peer: UserPartial, state: ChannelState | undefined): WireChannel {
+	return {
+		id: id(channel.channelId),
+		type: ChannelTypes.DM,
+		recipients: [peer],
+		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
+	};
+}
+
+export function role(source: Role): GuildRole {
+	return {
+		id: id(source.roleId),
+		name: source.name,
+		color: source.color,
+		position: source.position,
+		hoist_position: null,
+		permissions: permissions(source.permissions),
+		hoist: source.hoist,
+		mentionable: source.mentionable,
+		icon: null,
+		unicode_emoji: null,
+	};
+}
+
+/** Участник без карточки пользователя: так его кладут в сообщение и упоминание. */
+export function memberFields(member: Member): Omit<GuildMemberData, 'user'> {
+	return {
+		nick: member.nickname || null,
+		roles: member.roleIds.map(id),
+		joined_at: isoFromMs(member.joinedAtMs),
+		mute: false,
+		deaf: false,
+	};
+}
+
+export const guildMember = (member: Member, user: UserPartial): GuildMemberData => ({...memberFields(member), user});
+
+/**
+ * Гильдия снимка. Участников в снимке нет (Р21) — только свой; остальных Fluxer запросит
+ * `RequestMembers`. Эмодзи и стикеров у KitsuLAN нет, но массивы нужны: без них Fluxer считает
+ * гильдию недоступной.
+ */
+export function guildReadyData(snapshot: GuildSnapshot, self: User | undefined): GuildReadyData | null {
+	const guild = snapshot.guild;
+	if (guild === undefined) return null;
+	const selfMember = snapshot.selfMember;
+	return {
+		id: id(guild.guildId),
+		properties: guildProperties(guild),
+		channels: guildChannels(snapshot.channels, snapshot.channelStates),
+		roles: snapshot.roles.map(role),
+		emojis: [],
+		stickers: [],
+		members: selfMember !== undefined && self !== undefined ? [guildMember(selfMember, userCard(self))] : [],
+		member_count: snapshot.memberCount,
+		online_count: snapshot.onlineCount,
+		presences: [],
+		voice_states: [],
+		joined_at: selfMember !== undefined ? isoFromMs(selfMember.joinedAtMs) : null,
+	};
+}

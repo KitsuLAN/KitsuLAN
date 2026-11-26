@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Сообщения.
+
+import {isoFromId, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
+import type {TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
+import {memberFields} from '@app/kitsulan/gateway/translate/Guild';
+import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
+import {id} from '@app/kitsulan/rest/Convert';
+import {MessageReferenceTypes, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
+import type {
+	MessageMention,
+	MessageReference,
+	Message as WireMessage,
+} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
+import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
+import type {Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import type {Message, ReplyPreview} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+
+/** Пользователи и участники, которых ядро кладёт рядом с сообщением (Р20). */
+export interface MessageParties {
+	readonly users: ReadonlyArray<User>;
+	readonly members: ReadonlyArray<Member>;
+}
+
+interface Parties {
+	user(userId: bigint): User | undefined;
+	member(userId: bigint): Member | undefined;
+}
+
+function parties(source: MessageParties, context: TranslateContext): Parties {
+	const users = new Map(source.users.map((user) => [user.userId, user]));
+	const members = new Map(source.members.map((member) => [member.userId, member]));
+	return {
+		user: (userId) => users.get(userId) ?? context.user(userId),
+		member: (userId) => members.get(userId),
+	};
+}
+
+function card(known: Parties, userId: bigint): UserPartial {
+	const user = known.user(userId);
+	return user !== undefined ? userCard(user) : unknownUser(userId);
+}
+
+/** Чьё сообщение и где: общее у сообщения и у того, на которое ответили. */
+interface Head {
+	readonly messageId: bigint;
+	readonly guildId: bigint;
+	readonly channelId: bigint;
+	readonly authorId: bigint;
+}
+
+const headOf = (message: Message): Head => ({
+	messageId: message.messageId,
+	guildId: message.guildId,
+	channelId: message.channelId,
+	authorId: message.authorId,
+});
+
+function base(head: Head, known: Parties) {
+	return {
+		id: id(head.messageId),
+		channel_id: id(head.channelId),
+		...(head.guildId !== 0n && {guild_id: id(head.guildId)}),
+		author: card(known, head.authorId),
+		flags: 0,
+		pinned: false,
+		tts: false,
+		timestamp: isoFromId(head.messageId),
+	};
+}
+
+/**
+ * Сообщение, на которое ответили: у ядра — краткий пересказ (`ReplyPreview`), у Fluxer — целое
+ * сообщение. Удалённое — null, как у Fluxer.
+ */
+function referencedMessage(message: Message, reply: ReplyPreview, known: Parties): WireMessage | null {
+	if (reply.deleted) return null;
+	return {
+		...base({...headOf(message), messageId: reply.messageId, authorId: reply.authorId}, known),
+		type: MessageTypes.DEFAULT,
+		content: reply.contentPreview,
+		mention_everyone: false,
+		mentions: [],
+		mention_roles: [],
+	};
+}
+
+function messageReference(message: Message, reply: ReplyPreview): MessageReference {
+	return {
+		message_id: id(reply.messageId),
+		channel_id: id(message.channelId),
+		...(message.guildId !== 0n && {guild_id: id(message.guildId)}),
+		type: MessageReferenceTypes.DEFAULT,
+	};
+}
+
+/**
+ * Сообщение для Fluxer. Время создания — из snowflake. Вложения — с Ш6: адресов блобов
+ * Ambershard у Fluxer пока нет.
+ */
+export function wireMessage(message: Message, source: MessageParties, context: TranslateContext): WireMessage {
+	const known = parties(source, context);
+	const authorMember = known.member(message.authorId);
+	const mentions: Array<MessageMention> = [];
+	for (const userId of message.mentionUserIds) {
+		const user = known.user(userId);
+		if (user === undefined) continue;
+		const member = known.member(userId);
+		mentions.push({...userCard(user), ...(member !== undefined && {member: memberFields(member)})});
+	}
+	const reply = message.replyTo;
+	return {
+		...base(headOf(message), known),
+		type: reply !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT,
+		...(authorMember !== undefined && message.guildId !== 0n && {member: memberFields(authorMember)}),
+		content: message.content,
+		...(message.editedAtMs !== 0n && {edited_timestamp: isoFromMs(message.editedAtMs)}),
+		mention_everyone: message.mentionEveryone,
+		mentions,
+		mention_roles: message.mentionRoleIds.map(id),
+		...(message.nonce !== 0n && {nonce: id(message.nonce)}),
+		...(reply !== undefined && {
+			message_reference: messageReference(message, reply),
+			referenced_message: referencedMessage(message, reply, known),
+		}),
+	};
+}
