@@ -27,7 +27,7 @@ enum ErrorCode {
   // Сессия есть, прав на действие нет.
   ERROR_CODE_PERMISSION_DENIED = 3;
   ERROR_CODE_NOT_FOUND = 4;
-  // Например, handle уже занят.
+  // Например, имя пользователя уже занято.
   ERROR_CODE_ALREADY_EXISTS = 5;
   // Состояние изменилось между чтением и записью.
   ERROR_CODE_CONFLICT = 6;
@@ -40,7 +40,7 @@ enum ErrorCode {
 
 // Нарушение правила конкретного поля запроса.
 message FieldViolation {
-  // Путь к полю в запросе: "handle", "overwrite.allow".
+  // Путь к полю в запросе: "username", "overwrite.allow".
   string field = 1;
   // Объяснение для разработчика клиента. Текст для пользователя клиент
   // строит сам по коду ошибки.

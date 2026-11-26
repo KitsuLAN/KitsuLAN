@@ -41,7 +41,7 @@ Idempotency-Key:          <ключ>                    для создающи�
 ```json
 {
   "code": "invalid_argument",
-  "message": "handle уже занят",
+  "message": "Имя пользователя занято",
   "details": [{ "type": "kitsulan.common.v1.Error", "value": "<base64 Protobuf>" }]
 }
 ```

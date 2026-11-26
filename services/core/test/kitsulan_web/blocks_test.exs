@@ -37,7 +37,7 @@ defmodule KitsulanWeb.BlocksTest do
     {_phone, ready, _} = identify(port, ctx.owner)
     assert [%{user_id: user_id}] = ready.blocks
     assert user_id == ctx.user_id
-    assert Enum.map(ready.users, & &1.handle) == ["fox"]
+    assert Enum.map(ready.users, & &1.username) == ["fox"]
   end
 
   test "по времени действия: старое не применяется, будущее — время сервера",

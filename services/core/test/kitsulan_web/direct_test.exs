@@ -62,7 +62,7 @@ defmodule KitsulanWeb.DirectTest do
       call(conn, "kitsulan.guild.v1.GuildService", "CreateInvite", invite, token: ctx.owner)
 
     register = %Id.RegisterRequest{
-      handle: "wolf",
+      username: "wolf",
       password: "пароль-волка",
       instance_invite: code
     }
@@ -83,7 +83,7 @@ defmodule KitsulanWeb.DirectTest do
 
     {:ok, opened} = open(conn, ctx.owner, ctx.user_id)
 
-    assert {opened.channel.peer_id, opened.channel.can_send, opened.peer.handle} ==
+    assert {opened.channel.peer_id, opened.channel.can_send, opened.peer.username} ==
              {ctx.user_id, true, "fox"}
 
     channel_id = opened.channel.channel_id
@@ -99,7 +99,7 @@ defmodule KitsulanWeb.DirectTest do
     {fox, seq1, created} = event(fox, :direct_channel_created)
     {_fox, seq2, %{message: message}} = event(fox, :message_created)
 
-    assert seq2 > seq1 and created.peer.handle == "owner" and
+    assert seq2 > seq1 and created.peer.username == "owner" and
              created.channel.peer_id == ctx.owner_id
 
     assert {message.guild_id, message.content} == {0, "привет, лиса"}
@@ -108,7 +108,7 @@ defmodule KitsulanWeb.DirectTest do
     {_phone, ready, _} = identify(port, ctx.user)
     assert [%{channel_id: ^channel_id, can_send: true}] = ready.direct_channels
     assert [%{channel_id: ^channel_id, guild_id: 0, pts: 2}] = ready.direct_channel_states
-    assert "owner" in Enum.map(ready.users, & &1.handle)
+    assert "owner" in Enum.map(ready.users, & &1.username)
 
     # Каждое непрочитанное сообщение собеседника — упоминание (Р51).
     assert %{unread_count: 2, mention_count: 2} =

@@ -154,7 +154,7 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
     assert preview.guild.invites_paused
 
     register = %Id.RegisterRequest{
-      handle: "wolf",
+      username: "wolf",
       password: "пароль-волка",
       instance_invite: code
     }

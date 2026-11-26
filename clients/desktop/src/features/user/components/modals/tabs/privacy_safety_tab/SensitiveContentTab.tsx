@@ -11,6 +11,15 @@ import styles from '@app/features/user/components/modals/tabs/privacy_safety_tab
 import {shouldShowDirectMessageSettings} from '@app/features/user/components/settings_utils/SettingsVisibility';
 import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {
+	NSFW_CHANNELS,
+	NSFW_CHANNELS_DESCRIPTION,
+	NSFW_HIDE,
+	NSFW_INTRO,
+	NSFW_SHOW,
+	NSFW_WARN,
+} from '@app/kitsulan/NsfwDisplay';
 import {SensitiveMediaFilterLevel} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -221,7 +230,10 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 	const handleSave = useCallback(async () => {
 		setIsSubmitting(true);
 		try {
-			if (isMatureContentAllowed) {
+			// KitsuLAN: у ядра из этих фильтров — только показ каналов NSFW (Р82).
+			if (!KitsulanCapabilities.dmSensitiveFilters) {
+				await UserSettingsCommands.update({sensitiveContentGuildFilter: guildFilter});
+			} else if (isMatureContentAllowed) {
 				await UserSettingsCommands.update({
 					sensitiveContentFriendDmFilter: friendDmFilter,
 					sensitiveContentNonFriendDmFilter: nonFriendDmFilter,
@@ -270,10 +282,18 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 		[i18n.locale],
 	);
 	const guildFilterOptions = useMemo(
-		() => [
-			{value: SensitiveMediaFilterLevel.SHOW, label: i18n._(SHOW_DESCRIPTOR)},
-			{value: SensitiveMediaFilterLevel.BLUR, label: i18n._(BLUR_DESCRIPTOR)},
-		],
+		() =>
+			// KitsuLAN: фильтр сообществ — показ каналов NSFW: показать, предупредить, скрыть (Р41, Р82).
+			KitsulanCapabilities.dmSensitiveFilters
+				? [
+						{value: SensitiveMediaFilterLevel.SHOW, label: i18n._(SHOW_DESCRIPTOR)},
+						{value: SensitiveMediaFilterLevel.BLUR, label: i18n._(BLUR_DESCRIPTOR)},
+					]
+				: [
+						{value: SensitiveMediaFilterLevel.SHOW, label: i18n._(NSFW_SHOW)},
+						{value: SensitiveMediaFilterLevel.BLUR, label: i18n._(NSFW_WARN)},
+						{value: SensitiveMediaFilterLevel.BLOCK, label: i18n._(NSFW_HIDE)},
+					],
 		[i18n.locale],
 	);
 	return (
@@ -285,13 +305,15 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 				className={styles.intro}
 				data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.intro"
 			>
-				{i18n._(INTRO_DESCRIPTOR)}
+				{/* KitsuLAN: смысл единственной строки — показ каналов NSFW (Р82). */}
+				{i18n._(KitsulanCapabilities.dmSensitiveFilters ? INTRO_DESCRIPTOR : NSFW_INTRO)}
 			</p>
 			<div
 				className={styles.rows}
 				data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.rows"
 			>
-				{shouldShowDirectMessageSettings() && (
+				{/* KitsuLAN: фильтров личных сообщений нет — друзей нет, NSFW только у каналов (Р82). */}
+				{KitsulanCapabilities.dmSensitiveFilters && shouldShowDirectMessageSettings() && (
 					<>
 						<SensitiveContentChoiceRow
 							label={i18n._(DIRECT_MESSAGES_FROM_FRIENDS_DESCRIPTOR)}
@@ -314,8 +336,12 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 					</>
 				)}
 				<SensitiveContentChoiceRow
-					label={i18n._(MESSAGES_IN_COMMUNITY_CHANNELS_DESCRIPTOR)}
-					description={i18n._(COMMUNITY_DESCRIPTION_DESCRIPTOR)}
+					label={i18n._(
+						KitsulanCapabilities.dmSensitiveFilters ? MESSAGES_IN_COMMUNITY_CHANNELS_DESCRIPTOR : NSFW_CHANNELS,
+					)}
+					description={i18n._(
+						KitsulanCapabilities.dmSensitiveFilters ? COMMUNITY_DESCRIPTION_DESCRIPTOR : NSFW_CHANNELS_DESCRIPTION,
+					)}
 					value={guildFilter}
 					options={guildFilterOptions}
 					onChange={setGuildFilter}
@@ -324,7 +350,8 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 					data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.sensitive-content-choice-row.set-guild-filter"
 				/>
 			</div>
-			{isMatureContentAllowed && (
+			{/* KitsuLAN: приложения Fluxer для iPhone у KitsuLAN нет. */}
+			{KitsulanCapabilities.dmSensitiveFilters && isMatureContentAllowed && (
 				<Switch
 					label={i18n._(ALLOW_MATURE_CONTENT_ON_IOS_DESCRIPTOR)}
 					description={i18n._(ALLOW_MATURE_CONTENT_ON_IOS_DESCRIPTION_DESCRIPTOR)}

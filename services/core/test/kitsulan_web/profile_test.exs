@@ -29,9 +29,9 @@ defmodule KitsulanWeb.ProfileTest do
     call(conn, @identity, "ChangePassword", request, token: token)
   end
 
-  defp login(conn, handle, password) do
+  defp login(conn, username, password) do
     call(conn, @identity, "Login", %Id.LoginRequest{
-      handle: handle,
+      username: username,
       password: password,
       device_name: "Планшет"
     })
@@ -74,7 +74,7 @@ defmodule KitsulanWeb.ProfileTest do
     {:ok, %{user: user}} =
       update_profile(conn, ctx.user, username: " Lisa.Fox ", display_name: "  Лиса  ")
 
-    assert {user.user_id, user.handle, user.display_name} == {ctx.user_id, "lisa.fox", "Лиса"}
+    assert {user.user_id, user.username, user.display_name} == {ctx.user_id, "lisa.fox", "Лиса"}
 
     {owner, seen} = user_updated(owner)
     assert seen == user
@@ -86,7 +86,7 @@ defmodule KitsulanWeb.ProfileTest do
 
     # Только отображаемое имя; пустое — показывать имя пользователя.
     {:ok, %{user: user}} = update_profile(conn, ctx.user, display_name: "")
-    assert {user.handle, user.display_name} == {"lisa.fox", ""}
+    assert {user.username, user.display_name} == {"lisa.fox", ""}
     {phone, %{display_name: ""}} = user_updated(phone)
 
     # Ничего не изменилось — события нет.
@@ -112,6 +112,12 @@ defmodule KitsulanWeb.ProfileTest do
     {:ok, %{session: other}} = login(conn, "fox", "пароль-лисы")
     {other_client, _, _} = identify(port, other.token)
 
+    # Время пароля — с регистрации; смена его двигает.
+    {:ok, %{account: %{password_changed_at_ms: registered_at}}} =
+      call(conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: ctx.user)
+
+    assert registered_at > 0
+
     assert {:error, "permission_denied", %{field_violations: [%{field: "current_password"}]}, _} =
              change_password(conn, ctx.user, "не-тот-пароль", "новый-пароль-лисы")
 
@@ -126,8 +132,10 @@ defmodule KitsulanWeb.ProfileTest do
     assert {:error, "unauthenticated", _, _} =
              call(conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: other.token)
 
-    assert {:ok, %{account: %{user: %{handle: "fox"}}}} =
+    assert {:ok, %{account: %{user: %{username: "fox"}, password_changed_at_ms: changed_at}}} =
              call(conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: ctx.user)
+
+    assert changed_at > registered_at
 
     assert {:error, "unauthenticated", _, _} = login(conn, "fox", "пароль-лисы")
     assert {:ok, _} = login(conn, "fox", "новый-пароль-лисы")

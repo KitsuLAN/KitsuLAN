@@ -17,7 +17,7 @@ defmodule Kitsulan.Guilds.Members do
 
   @type row :: %{member: Member.t(), user: User.t(), status: Presence.status()}
 
-  @doc "Участники по началу handle, имени или ника; пустой запрос — все. Не участнику — NOT_FOUND."
+  @doc "Участники по началу имени пользователя, отображаемого имени или ника; пустой запрос — все. Не участнику — NOT_FOUND."
   @spec search(non_neg_integer(), non_neg_integer(), String.t(), non_neg_integer()) ::
           {:ok, [row()]} | {:error, Error.t()}
   def search(guild_id, requester, query, limit) do
@@ -49,7 +49,7 @@ defmodule Kitsulan.Guilds.Members do
         join: u in User,
         on: u.id == m.user_id,
         where: m.guild_id == ^guild_id,
-        order_by: u.handle,
+        order_by: u.username,
         limit: ^limit,
         select: {m, u}
       )
@@ -83,7 +83,7 @@ defmodule Kitsulan.Guilds.Members do
     where(
       query,
       [m, u],
-      ilike(u.handle, ^prefix) or ilike(u.display_name, ^prefix) or ilike(m.nickname, ^prefix)
+      ilike(u.username, ^prefix) or ilike(u.display_name, ^prefix) or ilike(m.nickname, ^prefix)
     )
   end
 

@@ -13,6 +13,7 @@ import {makePersistent} from '@app/features/platform/utils/MobXPersistence';
 import {initializeStore} from '@app/features/platform/utils/StoreInitialization';
 import {makeSyncedField} from '@app/features/user/state/SyncedField';
 import Users from '@app/features/user/state/Users';
+import {nsfwDisplay} from '@app/kitsulan/NsfwDisplay';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {ContentWarningLevel} from '@fluxer/constants/src/GuildConstants';
 import {GuildNsfwAgreementsSchema as GuildMatureContentAgreementsSchema} from '@fluxer/schema/src/gen/fluxer/user/preferences/v1/preferences_pb';
@@ -273,6 +274,8 @@ class GuildMatureContentAgree {
 			if (currentUser && !currentUser.matureContentAllowed) {
 				return MatureContentGateReason.MATURE_CONTENT_CHECK_REQUIRED;
 			}
+			// KitsuLAN: «показывать» каналы NSFW (Р41) — без предупреждения.
+			if (!hasWarning && nsfwDisplay() === 'show') return MatureContentGateReason.NONE;
 		}
 		if (this.hasEffectiveAgreement(resolved)) {
 			return MatureContentGateReason.NONE;

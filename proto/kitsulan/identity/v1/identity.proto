@@ -2,8 +2,8 @@ syntax = "proto3";
 
 // Личность, вход и восстановление (docs/REWORK_PLAN.md, § 3).
 //
-// Пользователь — это Snowflake инстанса. Handle, имя, пароль, почта и
-// привязки — меняемые атрибуты, а не личность. Ни один способ входа не
+// Пользователь — это Snowflake инстанса. Имя пользователя, отображаемое имя,
+// пароль, почта и привязки — меняемые атрибуты, а не личность. Ни один способ входа не
 // обязателен, кроме хотя бы одного действующего.
 //
 // Ш0 описывает вход по паролю, коды восстановления и устройства. Passkey,
@@ -25,9 +25,10 @@ enum UserFlag {
 // Пользователь глазами других: в гильдиях, упоминаниях, списках.
 message User {
   fixed64 user_id = 1;
-  // Уникален в пределах инстанса (Р11): вход по паролю и упоминания @handle.
-  string handle = 2;
-  // Отображаемое имя; пустое — показывать handle.
+  // Имя пользователя: уникально в пределах инстанса (Р11, Р81), им входят по
+  // паролю и упоминают — @username.
+  string username = 2;
+  // Отображаемое имя; пустое — показывать имя пользователя.
   string display_name = 3;
   // Аватар в Ambershard; пусто — аватара нет.
   bytes avatar_blake3 = 4;
@@ -123,6 +124,9 @@ message Account {
   repeated LinkedAccount linked_accounts = 3;
   // Сколько неиспользованных кодов восстановления осталось.
   uint32 recovery_codes_left = 4;
+  // Когда пароль задан или сменён последний раз (регистрация, смена,
+  // восстановление с новым паролем); 0 — пароля нет.
+  int64 password_changed_at_ms = 5;
 }
 
 // Вход, восстановление, профиль и устройства. Команды — по HTTP
@@ -133,7 +137,7 @@ service IdentityService {
   // потерянного ответа даёт ALREADY_EXISTS — тогда войти по паролю и
   // перевыпустить коды.
   rpc Register(RegisterRequest) returns (RegisterResponse);
-  // Вход по handle и паролю. Без сессии.
+  // Вход по имени пользователя и паролю. Без сессии.
   rpc Login(LoginRequest) returns (LoginResponse);
   // Вход по коду восстановления; код гасится. Без сессии.
   rpc RecoverWithCode(RecoverWithCodeRequest) returns (RecoverWithCodeResponse);
@@ -167,7 +171,7 @@ service IdentityService {
 }
 
 message RegisterRequest {
-  string handle = 1;
+  string username = 1;
   string password = 2;
   string display_name = 3;
   string device_name = 4;
@@ -186,7 +190,7 @@ message RegisterResponse {
 }
 
 message LoginRequest {
-  string handle = 1;
+  string username = 1;
   string password = 2;
   string device_name = 3;
   kitsulan.common.v1.ClientInfo client = 4;
@@ -198,7 +202,7 @@ message LoginResponse {
 }
 
 message RecoverWithCodeRequest {
-  string handle = 1;
+  string username = 1;
   string recovery_code = 2;
   // Если задан — сразу заменяет пароль и закрывает все остальные сессии
   // пользователя (Р31).
@@ -234,10 +238,10 @@ message RegenerateRecoveryCodesResponse {
 
 // Незаданное поле не меняется. Правила — как у `RegisterRequest`.
 message UpdateProfileRequest {
-  // Имя пользователя (`User.handle`): уникально в инстансе (Р11), занятое —
+  // Имя пользователя (`User.username`): уникально в инстансе (Р11), занятое —
   // ALREADY_EXISTS.
   optional string username = 1;
-  // Пустое — показывать handle.
+  // Пустое — показывать имя пользователя.
   optional string display_name = 2;
 }
 

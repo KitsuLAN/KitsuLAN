@@ -7074,6 +7074,11 @@ msgstr "Каналы"
 msgid "Channels I moderate"
 msgstr "Каналы, которые я модерирую"
 
+#. Introduction at the top of the sensitive content settings in KitsuLAN, where the only option is NSFW channels.
+#: src/kitsulan/NsfwDisplay.ts
+msgid "Channels marked NSFW are not safe for work. Choose how they appear on all your devices."
+msgstr "Каналы с отметкой NSFW — не для работы. Выберите, как показывать их на всех ваших устройствах."
+
 #. Character counter status indicating the input exceeds the limit by a number of characters.
 #: src/features/ui/character_counter/CharacterCountMessages.ts
 msgid "Character limit exceeded by {remaining}"
@@ -16032,6 +16037,12 @@ msgstr "Скрыто"
 msgid "Hide"
 msgstr "Скрыть"
 
+#. NSFW channels option: leave them out of the channel list. One of three options (Show, Warn, Hide).
+#: src/kitsulan/NsfwDisplay.ts
+msgctxt "nsfw-display"
+msgid "Hide"
+msgstr "Скрывать"
+
 #. macOS app menu / tray item. Hides the desktop app window.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Hide {appName}"
@@ -19213,16 +19224,16 @@ msgstr "Сообщество для взрослых"
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/user/components/settings_utils/section_registry/PrivacySafetySections.ts
 msgid "Mature content"
-msgstr "Контент для взрослых"
+msgstr "Содержимое NSFW"
 
 #: src/features/guild/components/modals/guild_tabs/GuildModerationTab.tsx
 msgid "Mature content & content warnings"
-msgstr "Контент для взрослых и предупреждения о контенте"
+msgstr "NSFW и предупреждения о содержимом"
 
 #. Error message in the mature content rejected modal.
 #: src/features/moderation/components/alerts/MatureContentRejectedModal.tsx
 msgid "Mature content not allowed"
-msgstr "Контент для взрослых не разрешен"
+msgstr "NSFW здесь не разрешён"
 
 #. Channel overview settings tab label, control, or validation message (name, topic, slowmode, voice region, mature content gate).
 #: src/features/channel/components/modals/channel_tabs/channel_overview_tab/MatureContentSection.tsx
@@ -22009,6 +22020,11 @@ msgstr "Уведомить пользователей с этой ролью, у
 msgctxt "short-relative-time"
 msgid "now"
 msgstr "сейчас"
+
+#. Label of the setting that controls how channels marked NSFW are shown.
+#: src/kitsulan/NsfwDisplay.ts
+msgid "NSFW channels"
+msgstr "Каналы NSFW"
 
 #: src/features/input/utils/KeybindUtils.ts
 msgctxt "keyboard-key-name"
@@ -28685,6 +28701,12 @@ msgstr "Удалять старые вложения, чтобы экономи�
 msgid "Should people have personal notes?"
 msgstr "Будут ли у людей личные заметки?"
 
+#. NSFW channels option: open them right away. One of three options (Show, Warn, Hide).
+#: src/kitsulan/NsfwDisplay.ts
+msgctxt "nsfw-display"
+msgid "Show"
+msgstr "Показывать"
+
 #. Sensitive media filter option meaning the media is shown as-is. One of three mutually exclusive values (Show, Blur, Block); keep all three in the same grammatical form.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
 msgctxt "sensitive-media-filter-level"
@@ -29143,6 +29165,11 @@ msgstr "Показывать ID каждого голосового подклю
 #: src/features/theme_settings/components/QuickCssShortcutsModal.tsx
 msgid "Show the outline"
 msgstr "Показать структуру"
+
+#. Helper text under "NSFW channels". Matches the three options: Show, Warn, Hide.
+#: src/kitsulan/NsfwDisplay.ts
+msgid "Show them right away, warn before opening, or hide them from the channel list."
+msgstr "Показывать сразу, предупреждать перед открытием или скрывать из списка каналов."
 
 #. Switch label in the role editor (hoist toggle). When on, members with this role appear in their own member-list section.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
@@ -32265,7 +32292,7 @@ msgstr "Достигнут лимит публикаций"
 #: src/features/channel/components/MatureContentChannelGate.tsx
 #: src/features/channel/components/modals/ChannelAccessGateModal.tsx
 msgid "This channel is marked for mature content and may contain material that may be inappropriate for some users."
-msgstr "Этот канал помечен как содержащий контент для взрослых и может содержать материалы, которые могут быть неприемлемы для некоторых пользователей."
+msgstr "Этот канал отмечен как NSFW — его содержимое не для работы."
 
 #. Label in the mature content rejected modal.
 #: src/features/moderation/components/alerts/MatureContentRejectedModal.tsx
@@ -36297,6 +36324,12 @@ msgstr "Ожидание ответа системы…"
 msgctxt "keyboard-key-name"
 msgid "Wake up"
 msgstr "Пробуждение"
+
+#. NSFW channels option: show a warning before opening. One of three options (Show, Warn, Hide).
+#: src/kitsulan/NsfwDisplay.ts
+msgctxt "nsfw-display"
+msgid "Warn"
+msgstr "Предупреждать"
 
 #. Markdown alert label for a warning callout when copied as plaintext.
 #. Warning text in the messaging block elements. Keep the tone plain and specific.

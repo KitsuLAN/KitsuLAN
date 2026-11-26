@@ -20,6 +20,7 @@ import {
 	RenderSpoilers,
 	type RenderSpoilersValue,
 	SensitiveMediaFilterLevel,
+	type SensitiveMediaFilterLevelValue,
 	type StickerAnimationOption,
 	StickerAnimationOptions,
 	ThemeTypes,
@@ -32,6 +33,7 @@ import {
 import type {UserSettingsResponse} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {
 	type GuildFolder,
+	NsfwDisplay,
 	SpoilerReveal,
 	StatusChoice,
 	StickerAnimation,
@@ -73,6 +75,16 @@ export const SPOILER_REVEALS: Pairs<SpoilerReveal, RenderSpoilersValue> = [
 	[SpoilerReveal.ALWAYS, RenderSpoilers.ALWAYS],
 	[SpoilerReveal.ON_CLICK, RenderSpoilers.ON_CLICK],
 	[SpoilerReveal.IF_MODERATOR, RenderSpoilers.IF_MODERATOR],
+];
+
+/**
+ * Показ каналов NSFW (Р41) — в фильтре Fluxer для сообществ (Р82): показать, предупредить (у Fluxer —
+ * «размыть», то есть предупреждение перед каналом), скрыть. Не задано — как WARN.
+ */
+export const NSFW_DISPLAYS: Pairs<NsfwDisplay, SensitiveMediaFilterLevelValue> = [
+	[NsfwDisplay.SHOW, SensitiveMediaFilterLevel.SHOW],
+	[NsfwDisplay.WARN, SensitiveMediaFilterLevel.BLUR],
+	[NsfwDisplay.HIDE, SensitiveMediaFilterLevel.BLOCK],
 ];
 
 /** Значение Fluxer для значения ядра; не задано или без пары — `fallback`. */
@@ -119,9 +131,9 @@ const defaultFolders = (): UserSettingsResponse['guild_folders'] => [
  * Настройки Fluxer из настроек ядра. Не заданное у ядра — умолчание Fluxer для новой учётной записи
  * (`UserSettings.getDefaultUserSettings` его сервера, вариант для взрослого: возраста у KitsuLAN
  * нет); язык — тот, что уже на устройстве (`deviceLocale`), иначе READY переключил бы интерфейс.
- * Полей, которых у ядра нет (друзья, звонки, ограничения личных сообщений, фильтры, свой
- * статус-текст), Fluxer получает тоже умолчания. Мастер приватности считается пройденным:
- * его настроек у KitsuLAN нет.
+ * Полей, которых у ядра нет (друзья, звонки, ограничения личных сообщений, фильтры медиа в них, свой
+ * статус-текст), Fluxer получает тоже умолчания; фильтр для сообществ — показ каналов NSFW (Р82).
+ * Мастер приватности считается пройденным: его настроек у KitsuLAN нет.
  */
 export function accountSettings(s: UserSettings | undefined, deviceLocale: string): UserSettingsResponse {
 	return {
@@ -158,7 +170,13 @@ export function accountSettings(s: UserSettings | undefined, deviceLocale: strin
 		default_hide_muted_channels: s?.defaultHideMutedChannels ?? false,
 		sensitive_content_friend_dm_filter: SensitiveMediaFilterLevel.SHOW,
 		sensitive_content_non_friend_dm_filter: SensitiveMediaFilterLevel.BLOCK,
-		sensitive_content_guild_filter: SensitiveMediaFilterLevel.BLUR,
+		// У Fluxer для сообществ — только «показать» и «размыть»; третье значение («скрыть») его
+		// хранилище держит как число и без схемы (Р82).
+		sensitive_content_guild_filter: fluxerOf(
+			NSFW_DISPLAYS,
+			s?.nsfwDisplay,
+			SensitiveMediaFilterLevel.BLUR,
+		) as UserSettingsResponse['sensitive_content_guild_filter'],
 		allow_mature_content_on_ios: false,
 		suppress_unprivileged_self_mentions: false,
 		suppress_unprivileged_self_mentions_bypass_user_ids: [],

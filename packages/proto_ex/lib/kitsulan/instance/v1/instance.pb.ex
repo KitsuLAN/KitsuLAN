@@ -70,7 +70,7 @@ defmodule Kitsulan.Instance.V1.SetupInstanceRequest do
   field :setup_code, 1, type: :string, json_name: "setupCode"
   field :instance_name, 2, type: :string, json_name: "instanceName"
   field :registration, 3, type: Kitsulan.Instance.V1.RegistrationMode, enum: true
-  field :admin_handle, 4, type: :string, json_name: "adminHandle"
+  field :admin_username, 4, type: :string, json_name: "adminUsername"
   field :admin_password, 5, type: :string, json_name: "adminPassword"
   field :admin_display_name, 6, type: :string, json_name: "adminDisplayName"
   field :device_name, 7, type: :string, json_name: "deviceName"

@@ -21,7 +21,7 @@ defmodule KitsulanWeb.GatewayTest do
     {client, ready, hello} = identify(port, ctx.user)
 
     assert hello.min_protocol_version == 1 and hello.heartbeat_interval_ms > 0
-    assert ready.user.handle == "fox"
+    assert ready.user.username == "fox"
     assert byte_size(ready.session_id) == 16
 
     assert [snapshot] = ready.guilds
@@ -50,7 +50,7 @@ defmodule KitsulanWeb.GatewayTest do
       next_event(user)
 
     assert first.message.content == "привет" and first.message.nonce == 0
-    assert [%{handle: "owner"}] = first.users
+    assert [%{username: "owner"}] = first.users
     assert second.message.content == "ещё"
     assert second.pts == first.pts + 1
 

@@ -146,12 +146,6 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		category: 'user_settings',
 		label: PRIVACY_SAFETY_DESCRIPTOR,
 		icon: EyeSlashIcon,
-		// KitsuLAN: все разделы вкладки спрятаны, пока их нет у ядра.
-		isVisible: () =>
-			KitsulanCapabilities.profileDetails ||
-			KitsulanCapabilities.dmPrivacy ||
-			KitsulanCapabilities.sensitiveContent ||
-			KitsulanCapabilities.dataExport,
 	},
 	{
 		type: 'linked_accounts',

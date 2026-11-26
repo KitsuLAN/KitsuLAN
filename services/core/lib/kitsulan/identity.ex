@@ -14,7 +14,7 @@ defmodule Kitsulan.Identity do
 
   alias Ecto.Multi
   alias Kitsulan.{Error, Repo, Secret, Snowflake}
-  alias Kitsulan.Identity.{Credential, Device, Handle, RecoveryCode, User}
+  alias Kitsulan.Identity.{Credential, Device, RecoveryCode, User, Username}
 
   @recovery_code_count 10
   # identity.v1.UserFlag: бит N — значение N перечисления.
@@ -36,16 +36,21 @@ defmodule Kitsulan.Identity do
   """
   @spec account_multi(Multi.t(), map(), keyword()) :: {:ok, Multi.t()} | {:error, Error.t()}
   def account_multi(multi, attrs, opts \\ []) do
-    with {:ok, handle} <- check_handle(attrs.handle),
+    with {:ok, username} <- check_username(attrs.username),
          :ok <- check_password(attrs.password),
          {:ok, display_name} <- check_display_name(attrs.display_name) do
       flags = if Keyword.get(opts, :admin, false), do: @admin_flag, else: 0
       password_hash = Argon2.hash_pwd_salt(attrs.password)
 
       user =
-        %User{id: Snowflake.next_id(), handle: handle, display_name: display_name, flags: flags}
+        %User{
+          id: Snowflake.next_id(),
+          username: username,
+          display_name: display_name,
+          flags: flags
+        }
         |> Ecto.Changeset.change()
-        |> Ecto.Changeset.unique_constraint(:handle)
+        |> Ecto.Changeset.unique_constraint(:username)
 
       multi =
         multi
@@ -55,7 +60,8 @@ defmodule Kitsulan.Identity do
             id: Snowflake.next_id(),
             user_id: user.id,
             kind: :password,
-            secret: password_hash
+            secret: password_hash,
+            secret_changed_at: DateTime.utc_now()
           }
         end)
         |> Multi.run(:recovery_codes, fn repo, %{user: user} ->
@@ -71,8 +77,10 @@ defmodule Kitsulan.Identity do
 
   @doc "Ошибка транзакции `account_multi/3` → ошибка домена."
   @spec account_error(atom(), term()) :: Error.t()
-  def account_error(:user, %Ecto.Changeset{errors: [{:handle, _} | _]}) do
-    Error.new(:already_exists, "handle занят", field_violations: [{"handle", "handle занят"}])
+  def account_error(:user, %Ecto.Changeset{errors: [{:username, _} | _]}) do
+    Error.new(:already_exists, "Имя пользователя занято",
+      field_violations: [{"username", "Имя пользователя занято"}]
+    )
   end
 
   def account_error(step, reason) do
@@ -85,14 +93,14 @@ defmodule Kitsulan.Identity do
   # --- Вход ---
 
   @doc """
-  Вход по handle и паролю. Для несуществующего handle выполняется пустая
+  Вход по имени пользователя и паролю. Для несуществующего имени — пустая
   проверка Argon2 той же стоимости: по времени ответа не узнать, есть ли
   такой пользователь.
   """
   @spec login(String.t(), String.t(), device_attrs()) ::
           {:ok, %{user: User.t(), session: session()}} | {:error, Error.t()}
-  def login(handle, password, device) do
-    user = Repo.get_by(User, handle: Handle.normalize(handle))
+  def login(username, password, device) do
+    user = Repo.get_by(User, username: Username.normalize(username))
     credential = user && Repo.get_by(Credential, user_id: user.id, kind: :password)
 
     if credential && credential.can_login && Argon2.verify_pass(password, credential.secret) do
@@ -100,7 +108,7 @@ defmodule Kitsulan.Identity do
       {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
     else
       unless credential, do: Argon2.no_user_verify()
-      {:error, Error.new(:unauthenticated, "неверный handle или пароль")}
+      {:error, Error.new(:unauthenticated, "Неверное имя пользователя или пароль")}
     end
   end
 
@@ -114,9 +122,9 @@ defmodule Kitsulan.Identity do
   @spec recover_with_code(String.t(), String.t(), String.t() | nil, device_attrs()) ::
           {:ok, %{user: User.t(), session: session(), recovery_codes_left: non_neg_integer()}}
           | {:error, Error.t()}
-  def recover_with_code(handle, code, new_password, device) do
+  def recover_with_code(username, code, new_password, device) do
     with :ok <- if(new_password, do: check_password(new_password, "new_password"), else: :ok),
-         %User{} = user <- Repo.get_by(User, handle: Handle.normalize(handle)) do
+         %User{} = user <- Repo.get_by(User, username: Username.normalize(username)) do
       Multi.new()
       |> Multi.run(:code, fn repo, _ -> spend_recovery_code(repo, user.id, code) end)
       |> maybe_replace_password(user.id, new_password)
@@ -195,15 +203,26 @@ defmodule Kitsulan.Identity do
     )
   end
 
-  @doc "Учётная запись глазами владельца."
+  @doc """
+  Учётная запись глазами владельца; `password_changed_at` — когда пароль
+  задан или сменён последний раз, nil — пароля нет.
+  """
   @spec account(User.t()) :: %{
           user: User.t(),
           credentials: [Credential.t()],
-          recovery_codes_left: non_neg_integer()
+          recovery_codes_left: non_neg_integer(),
+          password_changed_at: DateTime.t() | nil
         }
   def account(%User{id: user_id} = user) do
     credentials = Repo.all(from c in Credential, where: c.user_id == ^user_id, order_by: c.id)
-    %{user: user, credentials: credentials, recovery_codes_left: recovery_codes_left(user_id)}
+    password = Enum.find(credentials, &(&1.kind == :password))
+
+    %{
+      user: user,
+      credentials: credentials,
+      recovery_codes_left: recovery_codes_left(user_id),
+      password_changed_at: password && password.secret_changed_at
+    }
   end
 
   @doc "Новый набор кодов восстановления после проверки пароля; старые гаснут."
@@ -226,9 +245,9 @@ defmodule Kitsulan.Identity do
   # --- Профиль и пароль ---
 
   @doc """
-  Изменить handle и отображаемое имя: `attrs` — `%{handle: строка | nil,
-  display_name: строка | nil}`, nil — не менять. Правила — как при
-  регистрации; занятый handle — ALREADY_EXISTS. Ошибки — у полей запроса
+  Изменить имя пользователя и отображаемое имя: `attrs` — `%{username:
+  строка | nil, display_name: строка | nil}`, nil — не менять. Правила — как
+  при регистрации; занятое имя — ALREADY_EXISTS. Ошибки — у полей запроса
   `UpdateProfile`: `username` и `display_name`. Кому показать новое — решает
   вызывающий (`Kitsulan.Profiles`).
   """
@@ -237,17 +256,11 @@ defmodule Kitsulan.Identity do
     with {:ok, changes} <- profile_changes(attrs) do
       user
       |> Ecto.Changeset.change(changes)
-      |> Ecto.Changeset.unique_constraint(:handle)
+      |> Ecto.Changeset.unique_constraint(:username)
       |> Repo.update()
       |> case do
         {:ok, user} ->
           {:ok, user}
-
-        {:error, %Ecto.Changeset{errors: [{:handle, _} | _]}} ->
-          {:error,
-           Error.new(:already_exists, "имя пользователя занято",
-             field_violations: [{"username", "имя пользователя занято"}]
-           )}
 
         {:error, changeset} ->
           {:error, account_error(:user, changeset)}
@@ -256,9 +269,9 @@ defmodule Kitsulan.Identity do
   end
 
   defp profile_changes(attrs) do
-    with {:ok, handle} <- maybe(attrs.handle, &check_handle(&1, "username")),
+    with {:ok, username} <- maybe(attrs.username, &check_username/1),
          {:ok, name} <- maybe(attrs.display_name, &check_display_name/1) do
-      {:ok, Map.reject(%{handle: handle, display_name: name}, fn {_k, v} -> is_nil(v) end)}
+      {:ok, Map.reject(%{username: username, display_name: name}, fn {_k, v} -> is_nil(v) end)}
     end
   end
 
@@ -280,7 +293,11 @@ defmodule Kitsulan.Identity do
       {:ok, ids} =
         Repo.transaction(fn repo ->
           repo.update_all(from(c in Credential, where: c.id == ^credential.id),
-            set: [secret: hash, updated_at: DateTime.utc_now()]
+            set: [
+              secret: hash,
+              secret_changed_at: DateTime.utc_now(),
+              updated_at: DateTime.utc_now()
+            ]
           )
 
           {_count, ids} =
@@ -317,12 +334,12 @@ defmodule Kitsulan.Identity do
 
   # --- Проверки полей ---
 
-  defp check_handle(handle, field \\ "handle") do
-    handle = Handle.normalize(handle)
+  defp check_username(username) do
+    username = Username.normalize(username)
 
-    case Handle.validate(handle) do
-      :ok -> {:ok, handle}
-      {:error, reason} -> {:error, Error.invalid(field, reason)}
+    case Username.validate(username) do
+      :ok -> {:ok, username}
+      {:error, reason} -> {:error, Error.invalid("username", reason)}
     end
   end
 
@@ -411,11 +428,18 @@ defmodule Kitsulan.Identity do
 
   defp maybe_replace_password(multi, user_id, password) do
     hash = Argon2.hash_pwd_salt(password)
+    now = DateTime.utc_now()
 
     Multi.run(multi, :password, fn repo, _ ->
       repo.insert(
-        %Credential{id: Snowflake.next_id(), user_id: user_id, kind: :password, secret: hash},
-        on_conflict: [set: [secret: hash, updated_at: DateTime.utc_now()]],
+        %Credential{
+          id: Snowflake.next_id(),
+          user_id: user_id,
+          kind: :password,
+          secret: hash,
+          secret_changed_at: now
+        },
+        on_conflict: [set: [secret: hash, secret_changed_at: now, updated_at: now]],
         conflict_target: {:unsafe_fragment, "(user_id) WHERE kind = 1"}
       )
     end)
@@ -454,5 +478,6 @@ defmodule Kitsulan.Identity do
     Phoenix.PubSub.broadcast(Kitsulan.PubSub, "device:#{device_id}", :device_revoked)
   end
 
-  defp wrong_code, do: Error.new(:unauthenticated, "неверный handle или код восстановления")
+  defp wrong_code,
+    do: Error.new(:unauthenticated, "Неверное имя пользователя или код восстановления")
 end

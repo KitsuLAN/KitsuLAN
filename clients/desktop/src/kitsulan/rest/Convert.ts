@@ -25,13 +25,13 @@ export const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toS
 export const hasUserFlag = (user: User, flag: UserFlag): boolean => ((BigInt(user.flags) >> BigInt(flag)) & 1n) === 1n;
 
 /**
- * Краткая карточка пользователя Fluxer. Discriminator у нас нет (Р11), handle — это username.
+ * Краткая карточка пользователя Fluxer. Discriminator у нас нет (Р11), имя пользователя — то же `username`.
  * Аватар — BLAKE3 файла в Ambershard; картинки появятся с вложениями (Ш6).
  */
 export function userPartial(user: User | undefined): UserPartial {
 	return {
 		id: user ? id(user.userId) : '0',
-		username: user?.handle ?? '',
+		username: user?.username ?? '',
 		discriminator: '0',
 		global_name: user?.displayName || null,
 		avatar: user && user.avatarBlake3.length > 0 ? hex(user.avatarBlake3) : null,

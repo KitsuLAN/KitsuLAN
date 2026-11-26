@@ -29,7 +29,7 @@ defmodule KitsulanWeb.Rpc.GuildFlowTest do
     setup_request = %Inst.SetupInstanceRequest{
       setup_code: SetupCode.issue(),
       instance_name: "Нора",
-      admin_handle: "owner",
+      admin_username: "owner",
       admin_password: "пароль-владельца"
     }
 
@@ -54,7 +54,7 @@ defmodule KitsulanWeb.Rpc.GuildFlowTest do
     {:ok, %{invite: invite}} = guild_call(conn, "CreateInvite", invite_request, owner)
 
     register = %Id.RegisterRequest{
-      handle: "fox",
+      username: "fox",
       password: "пароль-лисы",
       instance_invite: invite.code
     }
@@ -195,7 +195,7 @@ defmodule KitsulanWeb.Rpc.GuildFlowTest do
 
     assert [%{reason: "спам"} = listed] = bans.bans
     assert listed.user_id == ctx.user_id
-    assert Enum.any?(bans.users, &(&1.handle == "fox"))
+    assert Enum.any?(bans.users, &(&1.username == "fox"))
 
     unban = %G.UnbanMemberRequest{guild_id: ctx.guild_id, user_id: ctx.user_id}
     {:ok, _} = guild_call(conn, "UnbanMember", unban, ctx.owner)

@@ -23,7 +23,7 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
         %Inst.SetupInstanceRequest{
           setup_code: code,
           instance_name: "Лисья нора",
-          admin_handle: "admin",
+          admin_username: "admin",
           admin_password: "очень-длинный-пароль",
           admin_display_name: "Админ",
           device_name: "Ноутбук",
@@ -48,11 +48,11 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
     code
   end
 
-  defp register(conn, handle, invite, password \\ "пароль-пароль") do
+  defp register(conn, username, invite, password \\ "пароль-пароль") do
     call(conn, @identity, "Register", %Id.RegisterRequest{
-      handle: handle,
+      username: username,
       password: password,
-      display_name: String.capitalize(handle),
+      display_name: String.capitalize(username),
       device_name: "Телефон",
       client: @client,
       instance_invite: invite
@@ -78,12 +78,12 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
                call(conn, @instance, "SetupInstance", %Inst.SetupInstanceRequest{
                  setup_code: "00000-00000",
                  instance_name: "x",
-                 admin_handle: "admin",
+                 admin_username: "admin",
                  admin_password: "очень-длинный-пароль"
                })
 
       {:ok, setup} = setup_instance(conn)
-      assert setup.admin.handle == "admin"
+      assert setup.admin.username == "admin"
       assert Bitwise.band(setup.admin.flags, 4) != 0
       assert length(setup.recovery_codes) == 10
       assert setup.session.token =~ ~r/\Akls_/
@@ -110,7 +110,7 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
       code = invite(conn, ctx.admin_token)
       {:ok, registered} = register(conn, "Vasya", code)
 
-      assert registered.user.handle == "vasya"
+      assert registered.user.username == "vasya"
       assert registered.user.user_id > 0
       assert length(registered.recovery_codes) == 10
 
@@ -118,13 +118,13 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
       assert {:error, "permission_denied", _, _} = register(conn, "petya", code)
     end
 
-    test "handle занят и handle с кириллицей", %{conn: conn} = ctx do
+    test "имя пользователя занято и имя с кириллицей", %{conn: conn} = ctx do
       code = invite(conn, ctx.admin_token, 3)
       {:ok, _} = register(conn, "vasya", code)
 
       assert {:error, "already_exists", _, _} = register(conn, "VASYA", code)
 
-      assert {:error, "invalid_argument", %Common.Error{field_violations: [%{field: "handle"}]},
+      assert {:error, "invalid_argument", %Common.Error{field_violations: [%{field: "username"}]},
               _} =
                register(conn, "вася", code)
     end
@@ -153,19 +153,19 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
   end
 
   describe "вход, восстановление, устройства" do
-    # Свой handle на тест: попытки входа считаются по handle в общей для
+    # Своё имя пользователя на тест: попытки входа считаются по имени в общей для
     # узла таблице пределов и не должны копиться между тестами.
     setup %{conn: conn} do
       {:ok, setup} = setup_instance(conn)
       code = invite(conn, setup.session.token)
-      handle = "user#{System.unique_integer([:positive])}"
-      {:ok, user} = register(conn, handle, code, "старый-пароль")
-      {:ok, user: user, handle: handle}
+      username = "user#{System.unique_integer([:positive])}"
+      {:ok, user} = register(conn, username, code, "старый-пароль")
+      {:ok, user: user, username: username}
     end
 
-    test "вход по паролю и учётная запись", %{conn: conn, handle: handle} do
+    test "вход по паролю и учётная запись", %{conn: conn, username: username} do
       login = %Id.LoginRequest{
-        handle: String.upcase(handle),
+        username: String.upcase(username),
         password: "неверный",
         device_name: "ПК"
       }
@@ -177,7 +177,7 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
       {:ok, %{account: account}} =
         call(conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: logged.session.token)
 
-      assert account.user.handle == handle
+      assert account.user.username == username
       assert [%{kind: :CREDENTIAL_KIND_PASSWORD}] = account.credentials
       assert account.recovery_codes_left == 10
     end
@@ -185,12 +185,12 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
     test "код восстановления одноразовый и меняет пароль", %{
       conn: conn,
       user: user,
-      handle: handle
+      username: username
     } do
       [code | _] = user.recovery_codes
 
       recover = %Id.RecoverWithCodeRequest{
-        handle: handle,
+        username: username,
         recovery_code: String.downcase(code),
         new_password: "новый-пароль",
         device_name: "Новый телефон"
@@ -214,15 +214,15 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
 
       assert {:ok, _} =
                call(conn, @identity, "Login", %Id.LoginRequest{
-                 handle: handle,
+                 username: username,
                  password: "новый-пароль"
                })
     end
 
-    test "отзыв устройства и выход гасят токен", %{conn: conn, user: user, handle: handle} do
+    test "отзыв устройства и выход гасят токен", %{conn: conn, user: user, username: username} do
       {:ok, second} =
         call(conn, @identity, "Login", %Id.LoginRequest{
-          handle: handle,
+          username: username,
           password: "старый-пароль"
         })
 
@@ -254,8 +254,8 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
                call(conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: token)
     end
 
-    test "перебор пароля упирается в предел", %{conn: conn, handle: handle} do
-      login = %Id.LoginRequest{handle: handle, password: "неверный"}
+    test "перебор пароля упирается в предел", %{conn: conn, username: username} do
+      login = %Id.LoginRequest{username: username, password: "неверный"}
 
       for _ <- 1..10 do
         assert {:error, "unauthenticated", _, _} = call(conn, @identity, "Login", login)

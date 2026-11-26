@@ -31,7 +31,7 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     setup_request = %Inst.SetupInstanceRequest{
       setup_code: SetupCode.issue(),
       instance_name: "Нора",
-      admin_handle: "owner",
+      admin_username: "owner",
       admin_password: "пароль-владельца"
     }
 
@@ -63,7 +63,7 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
       call(conn, "kitsulan.guild.v1.GuildService", "CreateInvite", invite, token: owner)
 
     register = %Id.RegisterRequest{
-      handle: "fox",
+      username: "fox",
       password: "пароль-лисы",
       instance_invite: invite.code
     }
@@ -128,7 +128,7 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     {:ok, page} = history(conn, ctx, ctx.user)
 
     assert Enum.map(page.messages, & &1.content) == ["до вступления", "второе"]
-    assert [%{handle: "owner"}] = page.users
+    assert [%{username: "owner"}] = page.users
     assert [%{user_id: owner_id}] = page.members
     assert owner_id == ctx.owner_id
     assert page.state.pts == 2

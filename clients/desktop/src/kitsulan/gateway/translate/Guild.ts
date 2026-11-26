@@ -90,7 +90,10 @@ export function guildChannel(
 		position: channel.position,
 		parent_id: idOrNull(channel.parentId),
 		permission_overwrites: inherited.map(overwrite),
+		// Отметка — у самого канала, без наследования от категории (Р41): у Fluxer это явное `nsfw_override`,
+		// по нему он и предупреждает.
 		nsfw: channel.nsfw,
+		nsfw_override: channel.nsfw,
 		rate_limit_per_user: Math.ceil(channel.slowmodeMs / 1000),
 		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
 	};
