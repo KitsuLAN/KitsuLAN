@@ -1,0 +1,230 @@
+defmodule Kitsulan.Direct.Commands do
+  @moduledoc """
+  Команды личного канала — их выполняет его процесс (`Kitsulan.Direct.Server`).
+  Хранение — общее с гильдиями (`Kitsulan.Messages.Store`).
+
+  Ролей и @everyone нет; каждое непрочитанное сообщение собеседника —
+  упоминание (Р51). Заблокированному отказ неотличим от «нет общей
+  гильдии»: «сообщение не доставлено».
+  """
+
+  alias Kitsulan.{Direct, Error, OfflineAction, Repo, Snowflake}
+  alias Kitsulan.Direct.{Participant, State}
+  alias Kitsulan.Messages.{Message, ReadStates, Store}
+  alias Kitsulan.Settings.NotificationSetting
+
+  @levels [:inherit, :all, :mentions, :none]
+
+  def send(%State{} = state, actor, attrs) do
+    with {:ok, me} <- participant(state, actor),
+         {:ok, content} <- Store.check_content(attrs.content) do
+      case Store.by_nonce(actor, attrs.nonce) do
+        %Message{channel_id: channel_id} = existing when channel_id == state.channel_id ->
+          {:ok, %{message: existing, pts: existing.created_pts}, state, []}
+
+        %Message{} ->
+          {:error, Error.invalid("nonce", "nonce уже использован для другого канала")}
+
+        nil ->
+          if Direct.deliverable?(actor, me.peer_id),
+            do: create(state, me, content, attrs),
+            else: {:error, Error.new(:permission_denied, "сообщение не доставлено")}
+      end
+    end
+  end
+
+  defp create(state, me, content, attrs) do
+    peer = state.participants[me.peer_id]
+    channel_id = state.channel_id
+
+    {:ok, {message, pts}} =
+      Repo.transaction(fn ->
+        {message, pts} =
+          Store.insert!(%{
+            id: Snowflake.next_id(),
+            channel_id: channel_id,
+            guild_id: nil,
+            author_id: me.user_id,
+            content: content,
+            reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),
+            nonce: attrs.nonce
+          })
+
+        ReadStates.mark_read!(me.user_id, channel_id, message.id)
+        ReadStates.add_mention!(%{peer.user_id => peer.joined_at}, channel_id)
+        {message, pts}
+      end)
+
+    # Собеседник узнаёт о канале с первым сообщением — до самого сообщения.
+    {state, revealed} = reveal_peer(state, peer)
+
+    events =
+      revealed ++
+        [
+          {:message_created, message, pts, people([message])},
+          {:read_states_changed, channel_id, [me.user_id, peer.user_id]}
+        ]
+
+    {:ok, %{message: message, pts: pts}, state, events}
+  end
+
+  def edit(%State{} = state, actor, message_id, content, issued_at_ms) do
+    with {:ok, _me} <- participant(state, actor),
+         {:ok, message} <- Store.fetch(state.channel_id, message_id),
+         :ok <- own(message, actor, "править можно только своё"),
+         {:ok, content} <- Store.check_content(content) do
+      issued = OfflineAction.issued_at(issued_at_ms)
+
+      if message.edit_issued_at_ms > issued do
+        {:ok, %{message: message, pts: 0, applied: false}, state, []}
+      else
+        {:ok, {updated, pts}} =
+          Repo.transaction(fn -> Store.update!(message, content, issued) end)
+
+        {:ok, %{message: updated, pts: pts, applied: true}, state,
+         [{:message_updated, updated, pts, people([updated])}]}
+      end
+    end
+  end
+
+  def delete(%State{} = state, actor, message_ids) do
+    message_ids = Enum.uniq(message_ids)
+
+    with {:ok, _me} <- participant(state, actor),
+         :ok <-
+           if(length(message_ids) <= Store.max_delete(),
+             do: :ok,
+             else:
+               {:error, Error.invalid("message_ids", "не больше #{Store.max_delete()} за раз")}
+           ) do
+      case Store.found(state.channel_id, message_ids) do
+        [] ->
+          {:ok, 0, state, []}
+
+        found ->
+          if Enum.all?(found, &(&1.author_id == actor)) do
+            ids = Enum.map(found, & &1.id)
+            {:ok, pts} = Repo.transaction(fn -> Store.delete!(state.channel_id, ids) end)
+            {:ok, pts, state, [{:messages_deleted, state.channel_id, ids, pts}]}
+          else
+            {:error, Error.new(:permission_denied, "в личном канале удаляют только своё")}
+          end
+      end
+    end
+  end
+
+  @doc "Чтение — только участнику; в ответ — его строка участника."
+  def access(%State{} = state, viewer) do
+    with {:ok, me} <- participant(state, viewer), do: {:ok, me, state, []}
+  end
+
+  @doc "Открыть уже существующий канал: открывшему он становится виден."
+  def reveal(%State{} = state, user_id) do
+    with {:ok, me} <- participant(state, user_id) do
+      if me.visible do
+        {:ok, Direct.view(me), state, []}
+      else
+        me = save!(me, visible: true)
+        view = Direct.view(me)
+
+        {:ok, view, put_in(state.participants[user_id], me),
+         [{:direct_channel_created, user_id, view}]}
+      end
+    end
+  end
+
+  @doc "Уведомления личного канала (Р52) — по времени действия, как у гильдии."
+  def set_notifications(%State{} = state, user_id, attrs) do
+    with {:ok, me} <- participant(state, user_id),
+         :ok <- check_values(attrs) do
+      issued = OfflineAction.issued_at(attrs.issued_at_ms)
+
+      if me.settings_updated_at_ms > issued do
+        {:ok, %{setting: setting(me), applied: false}, state, []}
+      else
+        me =
+          save!(me,
+            level: attrs.level,
+            muted: attrs.muted,
+            muted_until_ms: attrs.muted_until_ms,
+            settings_updated_at_ms: issued
+          )
+
+        setting = setting(me)
+
+        {:ok, %{setting: setting, applied: true}, put_in(state.participants[user_id], me),
+         [{:notification_settings_updated, user_id, setting}]}
+      end
+    end
+  end
+
+  @doc "Настройка уведомлений личного канала в виде NotificationSettings (guild_id 0)."
+  @spec setting(Participant.t()) :: NotificationSetting.t()
+  def setting(%Participant{} = me) do
+    %NotificationSetting{
+      guild_id: 0,
+      user_id: me.user_id,
+      channel_id: me.channel_id,
+      level: me.level,
+      muted: me.muted,
+      muted_until_ms: me.muted_until_ms,
+      updated_at_ms: me.settings_updated_at_ms
+    }
+  end
+
+  # --- Внутреннее ---
+
+  defp participant(state, user_id) do
+    case state.participants[user_id] do
+      nil -> {:error, Error.new(:not_found, "канал не найден")}
+      me -> {:ok, me}
+    end
+  end
+
+  defp own(message, actor, text),
+    do:
+      if(message.author_id == actor, do: :ok, else: {:error, Error.new(:permission_denied, text)})
+
+  defp reveal_peer(state, %Participant{visible: true}), do: {state, []}
+
+  defp reveal_peer(state, peer) do
+    peer = save!(peer, visible: true)
+
+    {put_in(state.participants[peer.user_id], peer),
+     [{:direct_channel_created, peer.user_id, Direct.view(peer)}]}
+  end
+
+  defp save!(participant, changes),
+    do: participant |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+  defp check_values(attrs) do
+    cond do
+      attrs.level not in @levels ->
+        {:error, Error.invalid("level", "неизвестный уровень уведомлений")}
+
+      attrs.muted_until_ms < 0 ->
+        {:error, Error.invalid("muted_until_ms", "время не может быть отрицательным")}
+
+      Enum.find([:suppress_everyone, :suppress_roles, :hide_unread_badge], &Map.fetch!(attrs, &1)) ->
+        field =
+          Enum.find(
+            [:suppress_everyone, :suppress_roles, :hide_unread_badge],
+            &Map.fetch!(attrs, &1)
+          )
+
+        {:error, Error.invalid(to_string(field), "только для гильдии целиком")}
+
+      true ->
+        :ok
+    end
+  end
+
+  # Люди пачки (Р20): участие в гильдии у личного канала нет.
+  defp people(messages) do
+    replies = Store.replies(messages)
+    %{users: Store.users(Store.user_ids(messages, replies)), members: [], replies: replies}
+  end
+
+  @doc "Люди пачки для чтения истории — как при рассылке."
+  def batch_people(messages), do: people(messages)
+end

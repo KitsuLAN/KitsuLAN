@@ -36,15 +36,31 @@ defmodule KitsulanWeb.GatewayHelpers do
 
   @doc """
   Настройки времени работы из тега `@tag env: [ключ: значение]` — до
-  подготовки мира. После теста — остановить процессы гильдий и сессии,
-  дождаться, пока Presence их отпустит (он читает базу, пока песочница ещё
-  жива), и сбросить настройки.
+  подготовки мира. После теста — дать сессиям, процессам гильдий и личных
+  каналов доделать начатое, остановить их, дождаться, пока Presence их
+  отпустит (он читает базу, пока песочница ещё жива), и сбросить настройки.
   """
   def reset_runtime(ctx) do
     for {key, value} <- Map.get(ctx, :env, []), do: Application.put_env(:kitsulan, key, value)
 
     on_exit(fn ->
-      for sup <- [Guilds.Supervisor, KitsulanWeb.Gateway.Supervisor],
+      supervisors = [
+        KitsulanWeb.Gateway.Supervisor,
+        Kitsulan.Direct.Supervisor,
+        Guilds.Supervisor
+      ]
+
+      # Сначала дать доделать начатое: процесс, убитый посреди запроса,
+      # роняет общее соединение песочницы, и следующий запрос падает.
+      for sup <- supervisors, {_, pid, _, _} <- DynamicSupervisor.which_children(sup) do
+        try do
+          :sys.get_state(pid)
+        catch
+          :exit, _ -> :ok
+        end
+      end
+
+      for sup <- supervisors,
           {_, pid, _, _} <- DynamicSupervisor.which_children(sup),
           do: DynamicSupervisor.terminate_child(sup, pid)
 

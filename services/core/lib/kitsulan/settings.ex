@@ -13,15 +13,25 @@ defmodule Kitsulan.Settings do
   import Ecto.Query
 
   alias Kitsulan.{OfflineAction, Repo}
+  alias Kitsulan.Direct.{Participant}
+  alias Kitsulan.Direct.Commands, as: DirectCommands
+  alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.Server
   alias Kitsulan.Settings.{Commands, NotificationSetting, UserSetting}
 
   @nsfw_displays [:default, :show, :warn, :hide]
 
-  @doc "Все настройки уведомлений пользователя — для `Ready`."
+  @doc "Все настройки уведомлений пользователя — для `Ready`: гильдии и личные каналы."
   @spec notification_settings(non_neg_integer()) :: [NotificationSetting.t()]
-  def notification_settings(user_id),
-    do: Repo.all(from s in NotificationSetting, where: s.user_id == ^user_id)
+  def notification_settings(user_id) do
+    direct =
+      Repo.all(
+        from p in Participant, where: p.user_id == ^user_id and p.settings_updated_at_ms > 0
+      )
+
+    Repo.all(from s in NotificationSetting, where: s.user_id == ^user_id) ++
+      Enum.map(direct, &DirectCommands.setting/1)
+  end
 
   @doc """
   Поставить или заменить настройку гильдии (`channel_id` 0) или канала.
@@ -31,6 +41,10 @@ defmodule Kitsulan.Settings do
   @spec set_notifications(non_neg_integer(), map()) ::
           {:ok, %{setting: NotificationSetting.t(), applied: boolean()}}
           | {:error, Kitsulan.Error.t()}
+  # Личный канал (Р52) — его процесс; настройка — в строке участника.
+  def set_notifications(user_id, %{guild_id: 0, channel_id: channel_id} = attrs),
+    do: DirectServer.run(channel_id, &DirectCommands.set_notifications(&1, user_id, attrs))
+
   def set_notifications(user_id, %{guild_id: guild_id} = attrs),
     do: Server.run(guild_id, &Commands.set_notifications(&1, user_id, attrs))
 

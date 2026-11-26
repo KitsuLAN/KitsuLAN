@@ -266,6 +266,16 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  # --- Личные каналы ---
+
+  def direct_channel(view) do
+    %Kitsulan.Direct.V1.DirectChannel{
+      channel_id: view.participant.channel_id,
+      peer_id: view.participant.peer_id,
+      can_send: view.can_send
+    }
+  end
+
   # --- Отношения ---
 
   def block(block),

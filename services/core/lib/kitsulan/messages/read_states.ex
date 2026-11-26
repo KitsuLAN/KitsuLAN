@@ -60,16 +60,19 @@ defmodule Kitsulan.Messages.ReadStates do
     )
   end
 
-  @doc "+1 упоминание каждому из `user_ids`; строки нет — создаётся с отсчётом от вступления."
-  def add_mention!([], _channel_id, _state), do: :ok
+  @doc """
+  +1 упоминание каждому из `joined` (пользователь → когда вступил); строки
+  нет — создаётся с отсчётом от вступления.
+  """
+  def add_mention!(joined, _channel_id) when map_size(joined) == 0, do: :ok
 
-  def add_mention!(user_ids, channel_id, state) do
+  def add_mention!(joined, channel_id) do
     rows =
-      for user_id <- user_ids do
+      for {user_id, joined_at} <- joined do
         %{
           user_id: user_id,
           channel_id: channel_id,
-          last_read_message_id: default_last_read(state.members[user_id].joined_at),
+          last_read_message_id: default_last_read(joined_at),
           mention_count: 1
         }
       end
@@ -145,6 +148,10 @@ defmodule Kitsulan.Messages.ReadStates do
       where: m.channel_id == ^channel_id and m.id > ^last_read,
       where: is_nil(m.author_id) or m.author_id != ^user_id
   end
+
+  # Личный канал: каждое непрочитанное сообщение собеседника — упоминание (Р51).
+  defp count_mentions(channel_id, user_id, _role_ids, last_read, %{all_unread: true}),
+    do: count(unread_query(channel_id, user_id, last_read))
 
   defp count_mentions(channel_id, user_id, role_ids, last_read, filter) do
     everyone = not filter.everyone
