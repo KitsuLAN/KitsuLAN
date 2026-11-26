@@ -44,7 +44,8 @@ import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from
 const SelfHostedSetupWizardGate = createNamedLoadableComponent({
 	displayName: 'SelfHostedSetupWizardGate',
 	load: async () =>
-		(await import('@app/features/app/components/setup/SelfHostedSetupWizardGate')).SelfHostedSetupWizardGate,
+		// KitsuLAN: свой мастер первоначальной настройки (Р27) вместо мастера Fluxer.
+		(await import('@app/kitsulan/setup/InstanceSetupWizard')).InstanceSetupWizard,
 });
 
 const logger = new Logger('RootComponent');

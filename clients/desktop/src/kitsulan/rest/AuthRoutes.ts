@@ -43,11 +43,17 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 		handle: text(body, 'username'),
 		displayName: text(body, 'global_name'),
 		password: text(body, 'password'),
-		instanceInvite: text(body, 'invite_code'),
+		// Приглашение на инстанс (регистрационная ссылка) или инвайт гильдии — ядру всё равно.
+		instanceInvite: text(body, 'registration_url_code') || text(body, 'invite_code'),
 		deviceName: deviceName(),
 		client: clientInfo(),
 	});
-	return {token: response.session?.token ?? '', user_id: id(response.user?.userId ?? 0n), user: userPartial(response.user)};
+	return {
+		token: response.session?.token ?? '',
+		user_id: id(response.user?.userId ?? 0n),
+		user: userPartial(response.user),
+		recovery_codes: response.recoveryCodes,
+	};
 }),
 
 	route('POST', '/auth/logout', async ({api}) => {

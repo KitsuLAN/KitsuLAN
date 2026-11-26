@@ -37,8 +37,8 @@ import {useLocation} from '@app/features/platform/components/router/RouterReact'
 import {instanceTargetFromSnapshot} from '@app/features/platform/transport/InstanceHTTP';
 import {failureValidationErrors} from '@app/features/platform/utils/ResponseInspection';
 import {Button} from '@app/features/ui/button/Button';
-import {createRecoveryKitWithPasswordAndOpen} from '@app/features/user/commands/RecoveryKitCommands';
 import {useUsernameSuggestions} from '@app/features/user/hooks/useUsernameSuggestions';
+import {openRecoveryCodesModal} from '@app/kitsulan/auth/RecoveryCodesModal';
 import type {ThemeType} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -290,13 +290,9 @@ export const AuthRegisterFormCore = observer(function AuthRegisterFormCore({
 		if (showPassword && values.password) {
 			onPasswordRegistered?.(values.password);
 		}
-		if (offerRecoveryKit && showPassword && values.password) {
-			void createRecoveryKitWithPasswordAndOpen({
-				userId: response.user_id,
-				password: values.password,
-				username: response.user?.username,
-				discriminator: response.user?.discriminator,
-			});
+		// KitsuLAN: коды восстановления приходят в ответе регистрации, отдельного запроса нет.
+		if (offerRecoveryKit && response.recovery_codes?.length) {
+			openRecoveryCodesModal({codes: response.recovery_codes, username: response.user?.username});
 		}
 		onAuthenticated?.();
 		clearRegisterFormDraft(draftKey);

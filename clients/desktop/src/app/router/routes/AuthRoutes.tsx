@@ -22,7 +22,8 @@ const EmailRevertPage = createAuthRoutePage(
 );
 const ForgotPasswordPage = createAuthRoutePage(
 	'ForgotPasswordPage',
-	() => import('@app/features/auth/components/pages/ForgotPasswordPage'),
+	// KitsuLAN: вход по коду восстановления вместо письма и ключа Fluxer.
+	() => import('@app/kitsulan/auth/RecoverWithCodePage'),
 );
 const LoginPage = createAuthRoutePage('LoginPage', () => import('@app/features/auth/components/pages/LoginPage'));
 const OAuthAuthorizePage = createAuthRoutePage(
@@ -31,7 +32,8 @@ const OAuthAuthorizePage = createAuthRoutePage(
 );
 const RecoverAccountPage = createAuthRoutePage(
 	'RecoverAccountPage',
-	() => import('@app/features/auth/components/pages/RecoverAccountPage'),
+	// KitsuLAN: вход по коду восстановления вместо письма и ключа Fluxer.
+	() => import('@app/kitsulan/auth/RecoverWithCodePage'),
 );
 const RegisterPage = createAuthRoutePage(
 	'RegisterPage',
