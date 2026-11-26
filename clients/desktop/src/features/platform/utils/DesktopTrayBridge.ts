@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import Updater from '@app/features/app/state/Updater';
 import {openAccountSwitcherModal} from '@app/features/auth/commands/AccountSwitcherModalCommands';
 import Authentication from '@app/features/auth/state/Authentication';
 import {switchToSavedAccount} from '@app/features/auth/utils/AccountSwitcherModalUtils';
 import Channels from '@app/features/channel/state/Channels';
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {formatClientBuildInfo, getClientInfo, getClientInfoSync} from '@app/features/platform/utils/ClientInfo';
 import Presence from '@app/features/presence/state/Presence';
@@ -15,6 +13,7 @@ import ThemeSettingsState from '@app/features/theme_settings/state/ThemeSettings
 import {getElectronAPI, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import StatusExpiry from '@app/features/user/state/StatusExpiry';
 import UserSettings from '@app/features/user/state/UserSettings';
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {selectVoiceEngineV2AppConnectionWithFallback} from '@app/features/voice/engine/v2/VoiceEngineV2AppSelectors';
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';
@@ -121,10 +120,6 @@ export function initializeDesktopTrayBridge(): (() => void) | null {
 			}
 			case 'disconnect-voice': {
 				void VoiceRuntime.engine?.disconnectFromVoiceChannel('user');
-				break;
-			}
-			case 'check-for-updates': {
-				void Updater.checkForUpdates(true, true);
 				break;
 			}
 			case 'switch-account': {

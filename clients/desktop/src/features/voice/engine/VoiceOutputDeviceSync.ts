@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {isPendingMigratedDeviceId} from '@app/features/app/domain_migration/DomainMigrationDeviceRemap';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {
 	canRouteVoiceAudioContextOutput,
@@ -98,9 +97,6 @@ async function resolveAvailableOutputDeviceId(deviceId: string): Promise<string>
 	if (state.outputDevices.some((device) => device.deviceId === deviceId)) {
 		return deviceId;
 	}
-	if (isPendingMigratedDeviceId(deviceId)) {
-		return 'default';
-	}
 	logger.warn('Selected audio output device no longer available; falling back to default', {deviceId});
 	VoiceSettings.updateSettings({outputDeviceId: 'default'});
 	return 'default';
@@ -120,7 +116,7 @@ async function applyOutputDeviceToWebAudioMixer(room: Room, deviceId: string): P
 		if (isDeviceMissingError(error)) {
 			logger.warn('Web Audio mixer sink no longer available', {deviceId});
 			if (deviceId !== 'default') {
-				if (VoiceSettings.getOutputDeviceId() === deviceId && !isPendingMigratedDeviceId(deviceId)) {
+				if (VoiceSettings.getOutputDeviceId() === deviceId) {
 					VoiceSettings.updateSettings({outputDeviceId: 'default'});
 				}
 				try {

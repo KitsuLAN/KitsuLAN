@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import type {Profile} from '@app/features/user/models/Profile';
 import UserProfile from '@app/features/user/state/UserProfile';
@@ -20,8 +19,6 @@ interface UserProfileSurfaceState {
 	isProfileLoading: boolean;
 	showProfileSkeleton: boolean;
 }
-
-const PROFILE_LOAD_DELAY_MS = 3000;
 
 export function useUserProfileSurfaceState({
 	userId,
@@ -63,12 +60,6 @@ export function useUserProfileSurfaceState({
 		setIsProfileLoading(true);
 		const fetchProfile = async () => {
 			try {
-				if (DeveloperOptions.slowProfileLoad) {
-					await new Promise((resolve) => setTimeout(resolve, PROFILE_LOAD_DELAY_MS));
-				}
-				if (cancelled) {
-					return;
-				}
 				const fetchedProfile = await UserProfileCommands.fetch(userId, guildId);
 				if (cancelled) {
 					return;
@@ -98,6 +89,6 @@ export function useUserProfileSurfaceState({
 		profile,
 		profileLoadError,
 		isProfileLoading,
-		showProfileSkeleton: DeveloperOptions.forceProfileSkeletons || (enabled && isProfileLoading && !profile),
+		showProfileSkeleton: enabled && isProfileLoading && !profile,
 	};
 }

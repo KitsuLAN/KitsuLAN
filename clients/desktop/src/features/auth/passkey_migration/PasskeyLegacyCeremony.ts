@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Endpoints} from '@app/features/app/constants/Endpoints';
-import {randomBase64Url, sha256Hex} from '@app/features/app/domain_migration/DomainMigrationCrypto';
 import {
 	type PasskeyBridgeLoginPurpose,
 	type PasskeyBridgePageLogin,
@@ -20,6 +19,8 @@ import type {
 	PasskeyBridgeStartResponse,
 	PasskeyBridgeSudoRedeemResponse,
 } from '@fluxer/schema/src/domains/auth/PasskeyBridgeSchemas';
+import {sha256} from '@noble/hashes/sha2.js';
+import {bytesToHex, utf8ToBytes} from '@noble/hashes/utils.js';
 import type {AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON} from '@simplewebauthn/browser';
 
 const NONCE_BYTES = 32;
@@ -30,9 +31,14 @@ interface LegacyCeremony {
 	nonce: string;
 }
 
+function randomBase64Url(byteLength: number): string {
+	const binary = String.fromCharCode(...crypto.getRandomValues(new Uint8Array(byteLength)));
+	return btoa(binary).replace(/\+/gu, '-').replace(/\//gu, '_').replace(/=+$/u, '');
+}
+
 function createNonce(): {nonce: string; nonceHash: string} {
 	const nonce = randomBase64Url(NONCE_BYTES);
-	return {nonce, nonceHash: sha256Hex(nonce)};
+	return {nonce, nonceHash: bytesToHex(sha256(utf8ToBytes(nonce)))};
 }
 
 export function isPasskeyCeremonyDismissed(error: unknown): boolean {

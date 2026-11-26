@@ -44,6 +44,7 @@ import {
 	VIEW_COMMUNITY_PROFILE_DESCRIPTOR,
 	VIEW_GLOBAL_PROFILE_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -324,7 +325,7 @@ export const UserProfileActionsSheet: React.FC<UserProfileActionsSheetProps> = o
 							},
 						]
 					: []),
-				...(showReportUserProfile && !user.system
+				...(KitsulanCapabilities.reports && showReportUserProfile && !user.system
 					? [
 							{
 								icon: <FlagIcon className={styles.icon} data-flx="user.user-profile-actions-sheet.icon--12" />,

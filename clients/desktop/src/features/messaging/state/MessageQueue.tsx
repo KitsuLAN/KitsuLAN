@@ -6,8 +6,6 @@ import {FeatureTemporarilyDisabledModal} from '@app/features/app/components/aler
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {describeAccountTierBlock, promptForAccountTier} from '@app/features/auth/utils/AccountTierPrompt';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
-import {createSystemMessage} from '@app/features/devtools/utils/CommandUtils';
 import * as DraftCommands from '@app/features/messaging/commands/DraftCommands';
 import * as MessageCommands from '@app/features/messaging/commands/MessageCommands';
 import {AttachmentUploadConnectivityModal} from '@app/features/messaging/components/alerts/AttachmentUploadConnectivityModal';
@@ -18,7 +16,6 @@ import {
 	type MessageLocalSendRateLimitState,
 	resolveMessageLocalSendRateLimitDecision,
 	resolveMessageQueueRequestOutcomeDecision,
-	resolveMessageQueueSendExecutionDecision,
 } from '@app/features/messaging/state/MessageQueueStateMachine';
 import {planTextareaAttachmentCancellation} from '@app/features/messaging/state/TextareaAttachmentUploadCancellation';
 import {
@@ -33,6 +30,7 @@ import {
 } from '@app/features/messaging/upload/AttachmentUploadPlan';
 import {type CloudAttachment, CloudUpload} from '@app/features/messaging/upload/CloudUpload';
 import {exceedsMultipartFallbackRequestSize} from '@app/features/messaging/utils/AttachmentUploadFallbackUtils';
+import {createSystemMessage} from '@app/features/messaging/utils/CommandUtils';
 import {prepareAttachmentsForNonce} from '@app/features/messaging/utils/MessageAttachmentUtils';
 import {
 	type ApiAttachmentMetadata,
@@ -100,7 +98,6 @@ const YOUR_MESSAGE_COULD_NOT_BE_DELIVERED_SELF_HOSTED_DESCRIPTOR = msg({
 });
 const logger = new Logger('MessageQueue');
 const DEFAULT_MAX_SIZE = 5;
-const DEV_MESSAGE_DELAY = 3000;
 const LOCAL_SEND_RATE_LIMIT_MAX_SENDS = 5;
 const LOCAL_SEND_RATE_LIMIT_WINDOW_MS = 2000;
 const LOCAL_SEND_RATE_LIMIT_BLOCK_MS = 3000;
@@ -855,7 +852,6 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 		completed: (err: RetryError | null, result?: RestResponse<Message>, error?: unknown) => void,
 	): Promise<void> {
 		const {channelId, nonce, hasAttachments} = payload;
-		await this.applyDevDelay();
 		if (payload.accountKey !== SessionManager.currentAccountKey) {
 			logger.debug(`Discarding a send to channel ${channelId} queued by another account`);
 			CloudUpload.removeMessageUpload(nonce);
@@ -867,20 +863,6 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 			this.discardPurgedThreadSend(nonce);
 			completed(null, undefined, new Error('Thread is no longer available'));
 			return;
-		}
-		const executionDecision = resolveMessageQueueSendExecutionDecision({
-			forceFailure: DeveloperOptions.forceFailMessageSends,
-		});
-		switch (executionDecision.type) {
-			case 'simulateFailure': {
-				const forcedError = new Error('Forced message send failure');
-				logger.error(`Failed to send message to channel ${channelId}:`, forcedError);
-				this.handleSendError(channelId, nonce, forcedError as HttpError, i18n, payload.hasAttachments);
-				completed(null, undefined, forcedError);
-				return;
-			}
-			case 'requestNetwork':
-				break;
 		}
 		const requestBody = buildMessageCreateRequest({
 			content: payload.content,
@@ -931,12 +913,6 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 		if (!messageUpload) return;
 		this.cancelTextareaAttachmentUploads(messageUpload.attachments.map((attachment) => attachment.id));
 		CloudUpload.removeMessageUpload(nonce);
-	}
-
-	private async applyDevDelay(): Promise<void> {
-		if (!DeveloperOptions.slowMessageSend) return;
-		logger.debug(`Slow message send enabled, delaying by ${DEV_MESSAGE_DELAY}ms`);
-		await new Promise((resolve) => setTimeout(resolve, DEV_MESSAGE_DELAY));
 	}
 
 	private async sendMessageRequest(

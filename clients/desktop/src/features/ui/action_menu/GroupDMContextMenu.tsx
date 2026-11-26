@@ -26,7 +26,6 @@ import {
 import {DataMenuRenderer} from '@app/features/ui/action_menu/DataMenuRenderer';
 import {StartVoiceCallMenuItem} from '@app/features/ui/action_menu/items/CallMenuItems';
 import {CopyUserIdMenuItem} from '@app/features/ui/action_menu/items/CopyMenuItems';
-import {DebugUserMenuItem} from '@app/features/ui/action_menu/items/DebugMenuItems';
 import {useDMMenuData} from '@app/features/ui/action_menu/items/DMMenuData';
 import {MuteDMMenuItem} from '@app/features/ui/action_menu/items/DMMenuItems';
 import {InviteToCommunityMenuItem} from '@app/features/ui/action_menu/items/InviteMenuItems';
@@ -50,7 +49,6 @@ import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
-import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {hasActiveDirectCallWithUser, isActiveCallParticipant} from '@app/features/voice/utils/PrivateCallMenuUtils';
@@ -146,7 +144,6 @@ export const GroupDMMemberContextMenu: React.FC<GroupDMMemberContextMenuProps> =
 		const channel = Channels.getChannel(channelId);
 		const user = Users.getUser(userId);
 		const userDisplayName = user ? NicknameUtils.getNickname(user, undefined, channelId) : '';
-		const developerMode = UserSettings.developerMode;
 		const handleChangeNickname = useCallback(() => {
 			if (!user) return;
 			ModalCommands.pushAfterBottomSheetClose(
@@ -248,13 +245,6 @@ export const GroupDMMemberContextMenu: React.FC<GroupDMMemberContextMenuProps> =
 		const showStartVoiceCall = !user.bot && !hasActiveDirectCallWithUser(userId);
 		const advancedMenuGroup = (
 			<MenuGroup data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.menu-group">
-				{developerMode && (
-					<DebugUserMenuItem
-						user={user}
-						onClose={onClose}
-						data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.debug-user-menu-item"
-					/>
-				)}
 				<CopyUserIdMenuItem
 					user={user}
 					onClose={onClose}

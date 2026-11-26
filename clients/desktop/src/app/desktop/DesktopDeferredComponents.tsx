@@ -65,10 +65,6 @@ export const ConfirmModal = deferredComponent(
 	'ConfirmModal',
 	async () => (await import('../../features/app/components/dialogs/ConfirmModal')).ConfirmModal,
 );
-export const OAuthAuthorizeModal = deferredComponent(
-	'OAuthAuthorizeModal',
-	async () => (await import('../../features/auth/components/modals/OAuthAuthorizeModal')).OAuthAuthorizeModal,
-);
 export const UserProfileModal = deferredComponent(
 	'UserProfileModal',
 	async () => (await import('../../features/user/components/modals/UserProfileModal')).UserProfileModal,

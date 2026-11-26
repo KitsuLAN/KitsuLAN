@@ -2,12 +2,12 @@
 
 import {getTimeWindowPresets, TIME_WINDOW_LABEL_MESSAGES} from '@app/features/app/config/TimeWindowPresets';
 import {useShouldAnimate} from '@app/features/app/hooks/useShouldAnimate';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
 import Emoji from '@app/features/emoji/state/Emoji';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
 import {buildCustomEmojiURL} from '@app/features/expressions/utils/CustomEmojiImageUrl';
 import {getEmojiURL} from '@app/features/expressions/utils/EmojiUtils';
 import {getSkinTonedSurrogate} from '@app/features/expressions/utils/SkinToneUtils';
+import {IS_DEV} from '@app/features/platform/types/Env';
 import * as UserSettingsCommands from '@app/features/user/commands/UserSettingsCommands';
 import {buildDraftStatus, type CustomStatus} from '@app/features/user/state/CustomStatus';
 import {handleAccountLimitedError} from '@app/features/user/utils/AccountLimitUtils';
@@ -22,19 +22,18 @@ interface CustomStatusDraftOptions {
 }
 export function useCustomStatusDraft({initialStatus, onSaved, getExpiresAt}: CustomStatusDraftOptions) {
 	const {i18n} = useLingui();
-	const isDeveloper = DeveloperMode.isDeveloper;
 	const [statusText, setStatusText] = useState(initialStatus?.text ?? '');
 	const [emojiId, setEmojiId] = useState<string | null>(initialStatus?.emojiId ?? null);
 	const [emojiName, setEmojiName] = useState<string | null>(initialStatus?.emojiName ?? null);
 	const [isSaving, setIsSaving] = useState(false);
 	const expirationPresets = useMemo(
 		() =>
-			getTimeWindowPresets({includeDeveloperOptions: isDeveloper}).map((preset) => ({
+			getTimeWindowPresets({includeDeveloperOptions: IS_DEV}).map((preset) => ({
 				key: preset.key,
 				label: i18n._(TIME_WINDOW_LABEL_MESSAGES[preset.key]),
 				minutes: preset.minutes,
 			})),
-		[i18n.locale, isDeveloper],
+		[i18n.locale],
 	);
 	const draftStatus = useMemo(
 		() => buildDraftStatus({text: statusText.trim(), emojiId, emojiName, expiresAt: null}),

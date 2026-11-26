@@ -49,7 +49,6 @@ interface AuthLoginMethodStepProps {
 	readonly disabled: boolean;
 	readonly extraTopContent: ReactNode;
 	readonly identifierField: LoginIdentifierField;
-	readonly leadingAction: ReactNode;
 	readonly legacyPasskeyHost: string | null;
 	readonly passkeyAvailableForInstance: boolean;
 	readonly registerLink: ReactElement<Record<string, unknown>>;
@@ -70,7 +69,6 @@ export function AuthLoginMethodStep({
 	disabled,
 	extraTopContent,
 	identifierField,
-	leadingAction,
 	legacyPasskeyHost,
 	passkeyAvailableForInstance,
 	registerLink,
@@ -214,7 +212,6 @@ export function AuthLoginMethodStep({
 				</h1>
 			) : null}
 			{renderSwitchError()}
-			{leadingAction}
 			<AuthLoginMethodPicker
 				primaryAction={{
 					disabled,

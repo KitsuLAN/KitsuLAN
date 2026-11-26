@@ -15,7 +15,6 @@ import {MessageUsername} from '@app/features/channel/components/MessageUsername'
 import {useMessageViewContext} from '@app/features/channel/components/MessageViewContext';
 import {ReplyPreview} from '@app/features/channel/components/ReplyPreview';
 import {TimestampWithTooltip} from '@app/features/channel/components/TimestampWithTooltip';
-import {createSystemMessage} from '@app/features/devtools/utils/CommandUtils';
 import Emoji from '@app/features/emoji/state/Emoji';
 import {checkEmojiAvailability} from '@app/features/expressions/utils/ExpressionPermissionUtils';
 import {isOriginalPoster} from '@app/features/forum/utils/ForumChannelUtils';
@@ -30,6 +29,7 @@ import {parse} from '@app/features/messaging/components/markdown/renderers';
 import {MarkdownContext} from '@app/features/messaging/components/markdown/renderers/RendererTypes';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import MessageEdit from '@app/features/messaging/state/MessageEdit';
+import {createSystemMessage} from '@app/features/messaging/utils/CommandUtils';
 import {hasStyleableMessageText} from '@app/features/messaging/utils/FailedMessageDisplayUtils';
 import {buildMessageContentCopyText} from '@app/features/messaging/utils/MessageCopyTextUtils';
 import {

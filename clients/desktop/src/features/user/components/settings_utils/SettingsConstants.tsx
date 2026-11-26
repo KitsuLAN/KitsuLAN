@@ -21,12 +21,9 @@ import {shouldShowClaimedAccountSettings} from '@app/features/user/components/se
 import {
 	ACCESSIBILITY_DESCRIPTOR,
 	ACCOUNT_DESCRIPTOR as ACCOUNT_SECURITY_DESCRIPTOR,
-	APPLICATIONS_DESCRIPTOR,
-	AUTHORIZED_APPS_DESCRIPTOR,
 	BLOCKED_USERS_DESCRIPTOR,
 	DESKTOP_SETTINGS_FALLBACK_DESCRIPTOR as DESKTOP_SETTINGS_DESCRIPTOR,
 	DESKTOP_SETTINGS_FALLBACK_DESCRIPTOR,
-	EMBED_DEBUGGER_DESCRIPTOR,
 	KEYBINDS_DESCRIPTOR,
 	LANGUAGE_DESCRIPTOR as LANGUAGE_AND_TIME_DESCRIPTOR,
 	DEVICES_DESCRIPTOR as LINKED_DEVICES_DESCRIPTOR,
@@ -39,7 +36,6 @@ import {Trans} from '@lingui/react/macro';
 import {
 	BellIcon,
 	ChatCircleIcon,
-	CodeIcon,
 	DesktopIcon,
 	DevicesIcon,
 	EyeSlashIcon,
@@ -49,10 +45,8 @@ import {
 	KeyboardIcon,
 	MicrophoneIcon,
 	PaintBrushIcon,
-	PaletteIcon,
 	PersonSimpleCircleIcon,
 	ProhibitIcon,
-	RobotIcon,
 	ShieldIcon,
 	SwatchesIcon,
 	TranslateIcon,
@@ -101,12 +95,8 @@ const THEMES_DESCRIPTOR = msg({
 	message: 'Themes',
 	comment: 'User settings tab for the base theme, theme files, colors, fonts and quick CSS.',
 });
-const DESIGN_SYSTEM_DESCRIPTOR = msg({
-	message: 'Design system',
-	comment: 'Developer settings tab showing UI component examples.',
-});
 export type UserSettingsSubtabType = SettingsSectionId;
-type UserSettingsTabCategories = 'user_settings' | 'app_settings' | 'developer';
+type UserSettingsTabCategories = 'user_settings' | 'app_settings';
 
 export interface SettingsTab {
 	type: UserSettingsTabType;
@@ -133,8 +123,6 @@ export function getCategoryLabel(category: UserSettingsTabCategories): React.Rea
 			return <Trans>Your account</Trans>;
 		case 'app_settings':
 			return <Trans>App settings</Trans>;
-		case 'developer':
-			return <Trans>Developer</Trans>;
 	}
 }
 
@@ -164,12 +152,6 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		label: CONNECTIONS_DESCRIPTOR,
 		icon: UserListIcon,
 		isVisible: shouldShowClaimedAccountSettings,
-	},
-	{
-		type: 'authorized_apps',
-		category: 'user_settings',
-		label: AUTHORIZED_APPS_DESCRIPTOR,
-		icon: RobotIcon,
 	},
 	{
 		type: 'blocked_users',
@@ -244,26 +226,6 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		category: 'app_settings',
 		label: ADVANCED_SETTINGS_DESCRIPTOR,
 		icon: GearIcon,
-	},
-	{
-		type: 'applications',
-		category: 'developer',
-		label: APPLICATIONS_DESCRIPTOR,
-		icon: CodeIcon,
-		iconWeight: 'bold',
-	},
-	{
-		type: 'embed_debugger',
-		category: 'developer',
-		label: EMBED_DEBUGGER_DESCRIPTOR,
-		icon: CodeIcon,
-		iconWeight: 'bold',
-	},
-	{
-		type: 'component_gallery',
-		category: 'developer',
-		label: DESIGN_SYSTEM_DESCRIPTOR,
-		icon: PaletteIcon,
 	},
 ];
 export const USER_SETTINGS_LABEL_DESCRIPTOR = msg({

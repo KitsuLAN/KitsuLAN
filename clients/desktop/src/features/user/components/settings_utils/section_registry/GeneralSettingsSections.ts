@@ -2,8 +2,6 @@
 
 import type {SectionDefinition} from '@app/features/user/components/settings_utils/section_registry/SectionRegistryTypes';
 import {
-	APPLICATIONS_DESCRIPTOR as APPLICATIONS_LIST_DESCRIPTOR,
-	AUTHORIZED_APPS_DESCRIPTOR,
 	BLOCKED_USERS_DESCRIPTOR,
 	DATE_FORMAT_DESCRIPTOR,
 	DESKTOP_WINDOW_DESCRIPTOR,
@@ -20,10 +18,6 @@ import {
 } from '@app/features/user/utils/UserMessageDescriptors';
 import {msg} from '@lingui/core/macro';
 
-const AUTHORIZED_APPLICATIONS_DESCRIPTOR = msg({
-	message: 'Authorized applications',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
 
 const SIGNED_IN_DEVICES_DESCRIPTOR = msg({
 	message: 'Signed-in devices',
@@ -35,10 +29,6 @@ const LANGUAGE_SETTINGS_DESCRIPTOR = msg({
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 
-const UNFURL_DEBUGGER_DESCRIPTOR = msg({
-	message: 'Unfurl debugger',
-	comment: 'Settings section label for the embed debugger URL input.',
-});
 
 export const generalSettingsSections = [
 	{
@@ -56,13 +46,6 @@ export const generalSettingsSections = [
 		isAdvanced: false,
 	},
 	{id: 'blocked-users', tabType: 'blocked_users', label: BLOCKED_USERS_DESCRIPTOR, keywords: [], isAdvanced: false},
-	{
-		id: 'authorized-applications',
-		tabType: 'authorized_apps',
-		label: AUTHORIZED_APPS_DESCRIPTOR,
-		keywords: [AUTHORIZED_APPLICATIONS_DESCRIPTOR],
-		isAdvanced: false,
-	},
 	{
 		id: 'connections',
 		tabType: 'linked_accounts',
@@ -93,20 +76,6 @@ export const generalSettingsSections = [
 		id: 'developer-mode',
 		tabType: 'client_developer_settings',
 		label: DEVELOPER_MODE_DESCRIPTOR,
-		keywords: [],
-		isAdvanced: false,
-	},
-	{
-		id: 'unfurl-debugger',
-		tabType: 'embed_debugger',
-		label: UNFURL_DEBUGGER_DESCRIPTOR,
-		keywords: [],
-		isAdvanced: false,
-	},
-	{
-		id: 'applications-list',
-		tabType: 'applications',
-		label: APPLICATIONS_LIST_DESCRIPTOR,
 		keywords: [],
 		isAdvanced: false,
 	},

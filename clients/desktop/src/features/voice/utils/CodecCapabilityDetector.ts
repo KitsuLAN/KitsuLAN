@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {getCachedDesktopTroubleshootingSettings} from '@app/features/devtools/utils/DesktopTroubleshootingUtils';
 import {Logger} from '@app/features/platform/utils/AppLogger';
+import {getCachedDesktopTroubleshootingSettings} from '@app/features/ui/utils/DesktopTroubleshootingUtils';
 import {
 	guessPlatform,
 	isChromiumBrowser,

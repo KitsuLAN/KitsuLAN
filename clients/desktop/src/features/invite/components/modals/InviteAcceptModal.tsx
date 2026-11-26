@@ -40,6 +40,7 @@ import {Button} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import Users from '@app/features/user/state/Users';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import foodPatternUrl from '@app/media/images/i-like-food.svg';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -186,6 +187,7 @@ export const InviteAcceptModal = observer(function InviteAcceptModal({code, targ
 		}
 	}, [code, i18n, target]);
 	const reportableGuild =
+		KitsulanCapabilities.reports &&
 		invite != null &&
 		isGuildInvite(invite) &&
 		target.instanceKey === currentInstanceTarget().instanceKey &&

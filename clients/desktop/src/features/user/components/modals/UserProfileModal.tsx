@@ -4,7 +4,6 @@ import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSe
 import * as Modal from '@app/features/app/components/dialogs/Modal';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Authentication from '@app/features/auth/state/Authentication';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {
 	COPY_USER_ID_DESCRIPTOR,
 	COPY_USERNAME_DESCRIPTOR,
@@ -76,6 +75,7 @@ import {
 } from '@app/features/user/utils/UserMessageDescriptors';
 import * as CallUtils from '@app/features/voice/utils/CallUtils';
 import {hasActiveDirectCallWithUser} from '@app/features/voice/utils/PrivateCallMenuUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {PublicUserFlags, RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
@@ -189,8 +189,7 @@ export const UserProfileModal: UserProfileModalComponent = observer(
 		const hasGuildProfile = !!(profile?.guildId && profile?.guildMemberProfile);
 		const isGlobalView = showGlobalProfile && hasGuildProfile;
 		const displayGuildId = isGlobalView ? undefined : guildId;
-		const shouldShowProfileDataWarning =
-			!showProfileSkeleton && (profileLoadError || DeveloperOptions.forceProfileDataWarning);
+		const shouldShowProfileDataWarning = !showProfileSkeleton && profileLoadError;
 		const displayProfile = useMemo((): Profile | null => {
 			if (!profile) return null;
 			if (isGlobalView) {
@@ -449,17 +448,19 @@ export const UserProfileModal: UserProfileModalComponent = observer(
 					)}
 					{!isCurrentUser && !displayUser.system && (
 						<MenuGroup data-flx="user.user-profile-modal.open-more-options-menu.menu-group--5">
-							<MenuItem
-								icon={<FlagIcon data-flx="user.user-profile-modal.open-more-options-menu.flag-icon" />}
-								onClick={() => {
-									handleReportUserProfile();
-									props.onClose();
-								}}
-								danger
-								data-flx="user.user-profile-modal.open-more-options-menu.menu-item.report-user-profile"
-							>
-								{i18n._(REPORT_USER_PROFILE_DESCRIPTOR)}
-							</MenuItem>
+							{KitsulanCapabilities.reports && (
+								<MenuItem
+									icon={<FlagIcon data-flx="user.user-profile-modal.open-more-options-menu.flag-icon" />}
+									onClick={() => {
+										handleReportUserProfile();
+										props.onClose();
+									}}
+									danger
+									data-flx="user.user-profile-modal.open-more-options-menu.menu-item.report-user-profile"
+								>
+									{i18n._(REPORT_USER_PROFILE_DESCRIPTOR)}
+								</MenuItem>
+							)}
 							{renderBlockMenuItem(props.onClose)}
 						</MenuGroup>
 					)}

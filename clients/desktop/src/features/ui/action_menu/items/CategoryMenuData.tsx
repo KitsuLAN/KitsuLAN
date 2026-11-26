@@ -7,12 +7,9 @@ import * as ChannelCommands from '@app/features/channel/commands/ChannelCommands
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
 import {DELETE_CATEGORY_DESCRIPTOR} from '@app/features/channel/utils/ChannelMessageDescriptors';
-import {CHANNEL_RECORD_DESCRIPTOR, RecordDebugModal} from '@app/features/devtools/components/debug/RecordDebugModal';
 
 import GuildMatureContentAgree from '@app/features/guild/state/GuildMatureContentAgree';
 import {
-	CHANNEL_DEBUG_DESCRIPTOR,
-	DEBUG_CHANNEL_DESCRIPTOR,
 	MARK_AS_READ_DESCRIPTOR,
 	MUTE_CATEGORY_DESCRIPTOR,
 	RESET_MATURE_CONTENT_AGREE_STATE_DESCRIPTOR,
@@ -240,19 +237,6 @@ export function useCategoryMenuData(category: Channel, options: CategoryMenuData
 				});
 				onClose();
 			},
-			handleDebugChannel: () => {
-				ModalCommands.pushAfterBottomSheetClose(
-					onClose,
-					modal(() => (
-						<RecordDebugModal
-							label={i18n._(CHANNEL_RECORD_DESCRIPTOR)}
-							title={i18n._(CHANNEL_DEBUG_DESCRIPTOR)}
-							record={category}
-							data-flx="ui.action-menu.items.category-menu-data.handle-debug-channel.channel-debug-modal"
-						/>
-					)),
-				);
-			},
 			handleResetMatureContentAgreeState: () => {
 				GuildMatureContentAgree.revokeCategory(category.id);
 				onClose();
@@ -321,19 +305,12 @@ export function useCategoryMenuData(category: Channel, options: CategoryMenuData
 				onClick: handlers.handleCopyCategoryId,
 			},
 		];
-		if (state.developerMode) {
+		if (state.developerMode && GuildMatureContentAgree.hasAgreedToCategory(category.id)) {
 			utilityItems.unshift({
 				icon: React.createElement(DebugChannelIcon, {size: 20}),
-				label: i18n._(DEBUG_CHANNEL_DESCRIPTOR),
-				onClick: handlers.handleDebugChannel,
+				label: i18n._(RESET_MATURE_CONTENT_AGREE_STATE_DESCRIPTOR),
+				onClick: handlers.handleResetMatureContentAgreeState,
 			});
-			if (GuildMatureContentAgree.hasAgreedToCategory(category.id)) {
-				utilityItems.unshift({
-					icon: React.createElement(DebugChannelIcon, {size: 20}),
-					label: i18n._(RESET_MATURE_CONTENT_AGREE_STATE_DESCRIPTOR),
-					onClick: handlers.handleResetMatureContentAgreeState,
-				});
-			}
 		}
 		menuGroups.push({items: utilityItems});
 		return menuGroups;

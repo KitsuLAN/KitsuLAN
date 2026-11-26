@@ -4,7 +4,6 @@ import {EVERYONE_MENTION, EXAMPLE_CUSTOM_URL_SLUG} from '@app/features/app/confi
 import {useFormSubmit} from '@app/features/app/hooks/useFormSubmit';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Channels from '@app/features/channel/state/Channels';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import * as GuildCommands from '@app/features/guild/commands/GuildCommands';
 import styles from '@app/features/guild/components/modals/guild_tabs/GuildVanityURLTab.module.css';
 import Guilds from '@app/features/guild/state/Guilds';
@@ -90,7 +89,6 @@ const GuildVanityURLTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 	});
 	const channels = Channels.getGuildChannels(guildId);
 	const guild = Guilds.getGuild(guildId);
-	const forceShowDisclaimer = DeveloperOptions.forceShowVanityURLDisclaimer;
 	const viewChannelPermissionLabel = PermissionUtils.formatPermissionLabel(i18n, Permissions.VIEW_CHANNEL);
 	const hasViewableChannel = useMemo(() => {
 		return hasAnyChannelViewableToEveryone(guildId);
@@ -184,7 +182,7 @@ const GuildVanityURLTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 					<span data-flx="guild.guild-tabs.guild-vanity-url-tab.error-message">{errorMessage}</span>
 				</div>
 			)}
-			{(!hasViewableChannel || forceShowDisclaimer) && (
+			{!hasViewableChannel && (
 				<div className={styles.warning} data-flx="guild.guild-tabs.guild-vanity-url-tab.warning">
 					<div className={styles.warningContent} data-flx="guild.guild-tabs.guild-vanity-url-tab.warning-content">
 						<div className={styles.warningIcon} data-flx="guild.guild-tabs.guild-vanity-url-tab.warning-icon">

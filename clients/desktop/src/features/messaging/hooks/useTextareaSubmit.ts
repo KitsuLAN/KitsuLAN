@@ -5,7 +5,6 @@ import {accountOwnsActiveView} from '@app/features/auth/state/AccountViewOwnersh
 import * as ChannelStickerCommands from '@app/features/channel/commands/ChannelStickerCommands';
 import ChannelSticker from '@app/features/channel/state/ChannelSticker';
 import Channels from '@app/features/channel/state/Channels';
-import * as CommandUtils from '@app/features/devtools/utils/CommandUtils';
 import Emoji from '@app/features/emoji/state/Emoji';
 import {checkEmojiAvailabilityWithGuildFallback} from '@app/features/expressions/utils/ExpressionPermissionUtils';
 import ChannelMemberCount from '@app/features/guild/state/ChannelMemberCount';
@@ -25,6 +24,7 @@ import * as ReactionCommands from '@app/features/messaging/commands/ReactionComm
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import type {MentionConfirmationInfo, MentionType} from '@app/features/messaging/state/MentionConfirmationStateMachine';
 import Messages from '@app/features/messaging/state/MessagingMessages';
+import * as CommandUtils from '@app/features/messaging/utils/CommandUtils';
 import {
 	buildExistingAttachmentEditReferences,
 	canSubmitEmptyMessageEdit,

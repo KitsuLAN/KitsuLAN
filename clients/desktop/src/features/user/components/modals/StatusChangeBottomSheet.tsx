@@ -9,7 +9,7 @@ import {
 	type TimeWindowPreset,
 } from '@app/features/app/config/TimeWindowPresets';
 import {getStatusTypeLabel, STATUS_UNTIL_I_CHANGE_IT_DESCRIPTOR} from '@app/features/app/constants/AppConstants';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
+import {IS_DEV} from '@app/features/platform/types/Env';
 import Presence from '@app/features/presence/state/Presence';
 import {BottomSheet} from '@app/features/ui/bottom_sheet/BottomSheet';
 import {StatusIndicator} from '@app/features/ui/components/StatusIndicator';
@@ -243,8 +243,7 @@ export const StatusChangeBottomSheet = observer(({isOpen, onClose}: StatusChange
 	const currentUserId = currentUser?.id ?? null;
 	const status = currentUserId ? Presence.getStatus(currentUserId) : StatusTypes.ONLINE;
 	const [customStatusSheetOpen, setCustomStatusSheetOpen] = useState(false);
-	const isDeveloper = DeveloperMode.isDeveloper;
-	const statusExpiryOptions = useMemo(() => getStatusExpiryOptions(isDeveloper), [isDeveloper]);
+	const statusExpiryOptions = useMemo(() => getStatusExpiryOptions(IS_DEV), []);
 	const handleStatusChange = useCallback(
 		(statusType: StatusType, durationMs: number | null) => {
 			StatusExpiry.setActiveStatusExpiry({

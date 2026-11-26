@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import Channels from '@app/features/channel/state/Channels';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import GuildMatureContentAgree, {MatureContentGateReason} from '@app/features/guild/state/GuildMatureContentAgree';
 import Guilds from '@app/features/guild/state/Guilds';
 import {getEffectiveChannelMatureContent} from '@app/features/messaging/utils/ContentWarningUtils';
@@ -53,12 +52,7 @@ function getSensitiveFilterLevel(channelId: string | undefined): number {
 
 function isEffectiveMatureMedia(mature: boolean | undefined, channelId: string | undefined): boolean {
 	const hasGateableContext = channelId ? GuildMatureContentAgree.isGatedContent({channelId}) : false;
-	return (
-		DeveloperOptions.forceMatureMedia ||
-		DeveloperOptions.mockMatureMediaGateReason !== 'none' ||
-		!!mature ||
-		hasGateableContext
-	);
+	return !!mature || hasGateableContext;
 }
 
 export function isSensitiveMediaBlocked(mature: boolean | undefined, channelId: string | undefined): boolean {
@@ -74,22 +68,10 @@ export function isSensitiveMediaHidden(mature: boolean | undefined, channelId: s
 }
 
 export function useMatureMedia(mature: boolean | undefined, channelId: string | undefined): MatureMediaResult {
-	const mockMatureMediaGateReason = DeveloperOptions.mockMatureMediaGateReason;
-	const forceMatureMedia = DeveloperOptions.forceMatureMedia;
 	const [isRevealed, setIsRevealed] = useState(false);
 	const effectiveMatureMedia = isEffectiveMatureMedia(mature, channelId);
 	const gateReasonFromState = GuildMatureContentAgree.getGateReason({channelId: channelId ?? null});
-	let gateReason: MatureContentGateReason;
-	if (mockMatureMediaGateReason !== 'none') {
-		gateReason =
-			mockMatureMediaGateReason === 'geo_restricted'
-				? MatureContentGateReason.GEO_RESTRICTED
-				: MatureContentGateReason.MATURE_CONTENT_CHECK_REQUIRED;
-	} else if (effectiveMatureMedia && channelId) {
-		gateReason = gateReasonFromState;
-	} else {
-		gateReason = MatureContentGateReason.NONE;
-	}
+	const gateReason = effectiveMatureMedia && channelId ? gateReasonFromState : MatureContentGateReason.NONE;
 	const filterLevel = getSensitiveFilterLevel(channelId);
 	const isFilterBlur = effectiveMatureMedia && filterLevel === SensitiveMediaFilterLevel.BLUR;
 	const isFilterBlock = effectiveMatureMedia && filterLevel === SensitiveMediaFilterLevel.BLOCK;
@@ -102,7 +84,7 @@ export function useMatureMedia(mature: boolean | undefined, channelId: string | 
 	const shouldBlock: boolean = isFilterBlock;
 	useEffect(() => {
 		setIsRevealed(false);
-	}, [channelId, gateReason, mockMatureMediaGateReason, forceMatureMedia, mature, filterLevel]);
+	}, [channelId, gateReason, mature, filterLevel]);
 	const reveal = useCallback(() => {
 		if (!canReveal) return;
 		setIsRevealed(true);

@@ -42,15 +42,7 @@ import {ChannelFollowButton} from '@app/features/channel/components/channel_head
 import {ChannelHeaderIcon} from '@app/features/channel/components/channel_header_components/ChannelHeaderIcon';
 import {ChannelNotificationSettingsButton} from '@app/features/channel/components/channel_header_components/ChannelNotificationSettingsButton';
 import {ChannelPinsButton} from '@app/features/channel/components/channel_header_components/ChannelPinsButton';
-import {
-	isUpdaterIconVisible,
-	UpdaterIcon,
-} from '@app/features/channel/components/channel_header_components/UpdaterIcon';
-import {
-	InboxButton,
-	isStaffToolsButtonVisible,
-	StaffToolsButton,
-} from '@app/features/channel/components/channel_header_components/UtilityButtons';
+import {InboxButton} from '@app/features/channel/components/channel_header_components/UtilityButtons';
 import {useChannelSearchState} from '@app/features/channel/components/channel_view/useChannelSearchState';
 import {MessageSearchBar} from '@app/features/channel/components/message_search_bar/MessageSearchBar';
 import {ChannelTopicModal} from '@app/features/channel/components/modals/ChannelTopicModal';
@@ -216,13 +208,8 @@ export const ChannelHeader = observer(
 		const channelId = channel?.id;
 		const channelType = channel?.type;
 		const channelHasTopic = Boolean(channel?.topic);
-		const staffToolsVisible = isStaffToolsButtonVisible();
-		const updaterVisible = isUpdaterIconVisible();
 		const favoritesVisible = Accessibility.showFavorites;
-		useSkeletonLayoutReport(
-			() => reportSkeletonChannelHeaderLayout({staffToolsVisible, updaterVisible, favoritesVisible}),
-			`${staffToolsVisible}|${updaterVisible}|${favoritesVisible}`,
-		);
+		useSkeletonLayoutReport(() => reportSkeletonChannelHeaderLayout({favoritesVisible}), `${favoritesVisible}`);
 		useEffect(() => {
 			latestSearchQueryRef.current = searchQuery;
 			latestSearchSegmentsRef.current = searchSegments;
@@ -1149,8 +1136,6 @@ export const ChannelHeader = observer(
 									</div>
 								</FocusRing>
 							)}
-							{!isMobile && <UpdaterIcon data-flx="channel.channel-header.updater-icon" />}
-							{!isMobile && <StaffToolsButton data-flx="channel.channel-header.staff-tools-button" />}
 							{!isMobile && <InboxButton data-flx="channel.channel-header.inbox-button" />}
 						</div>
 					</NativeDragRegion>

@@ -14,7 +14,6 @@ export type UserSettingsTabType =
 	| 'my_profile'
 	| 'account_security'
 	| 'privacy_safety'
-	| 'authorized_apps'
 	| 'blocked_users'
 	| 'devices'
 	| 'appearance'
@@ -26,9 +25,6 @@ export type UserSettingsTabType =
 	| 'desktop_settings'
 	| 'advanced_settings'
 	| 'client_developer_settings'
-	| 'embed_debugger'
-	| 'applications'
-	| 'component_gallery'
 	| 'language'
 	| 'keybinds'
 	| 'linked_accounts';

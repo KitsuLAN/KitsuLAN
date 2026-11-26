@@ -24,7 +24,6 @@ import type {Channel} from '@app/features/channel/models/Channel';
 import ChannelFrecency from '@app/features/channel/state/ChannelFrecency';
 import Channels from '@app/features/channel/state/Channels';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import type {Guild} from '@app/features/guild/models/Guild';
 import Guilds from '@app/features/guild/state/Guilds';
 import GuildMembers from '@app/features/member/state/GuildMembers';
@@ -256,7 +255,6 @@ function isSlowmodeEnforced(channel: Channel): boolean {
 }
 
 function resolveSlowmodeRemainingMs(channel: Channel): number {
-	if (DeveloperOptions.mockSlowmodeActive) return DeveloperOptions.mockSlowmodeRemaining;
 	return Slowmode.getSlowmodeRemaining(channel.id, channel.rateLimitPerUser);
 }
 

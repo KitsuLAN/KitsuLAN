@@ -16,19 +16,10 @@ import {getPostForum} from '@app/features/forum/utils/ForumChannelUtils';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {ThreadCreatedMessage, ThreadStarterMessage} from '@app/features/threads/components/ThreadSystemMessages';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
-import Users from '@app/features/user/state/Users';
 import {MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import type React from 'react';
 
-export function getMessageComponent(
-	message: Message,
-	_channel: Channel,
-	forceUnknownMessageType = false,
-): React.ReactElement {
-	const currentUser = Users.getCurrentUser();
-	if (forceUnknownMessageType && currentUser && message.author.id === currentUser.id) {
-		return <UnknownMessage data-flx="messaging.message-component-utils.get-message-component.unknown-message" />;
-	}
+export function getMessageComponent(message: Message, _channel: Channel): React.ReactElement {
 	switch (message.type) {
 		case MessageTypes.USER_JOIN:
 			return (

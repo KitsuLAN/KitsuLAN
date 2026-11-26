@@ -10,7 +10,6 @@ import {
 	flushAppStorageWrites,
 	GLOBAL_APP_STORAGE_SCOPE,
 	getAppStorageScope,
-	PRESERVED_RESET_STORAGE_KEY_PREFIXES,
 	PRESERVED_RESET_STORAGE_KEYS,
 	RAW_MIRROR_SCOPE_PREFIX,
 	resetActiveAccountScope,
@@ -51,7 +50,7 @@ function isSignedOutContentRawName(name: string): boolean {
 }
 
 function isPreservedRawStorageName(name: string, keysToKeep: ReadonlySet<string>): boolean {
-	if (keysToKeep.has(name) || PRESERVED_RESET_STORAGE_KEY_PREFIXES.some((prefix) => name.startsWith(prefix))) {
+	if (keysToKeep.has(name)) {
 		return true;
 	}
 	if (!name.startsWith(RAW_MIRROR_SCOPE_PREFIX)) {

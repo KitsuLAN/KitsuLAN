@@ -9,7 +9,6 @@ import type {
 } from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab/GuildOverviewTypes';
 import {BrandingSection} from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab/sections/BrandingSection';
 import {DefaultNotificationsSection} from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab/sections/DefaultNotificationsSection';
-import {GuildVisitsSection} from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab/sections/GuildVisitsSection';
 import {IdleSettingsSection} from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab/sections/IdleSettingsSection';
 import {OwnerCrownSection} from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab/sections/OwnerCrownSection';
 import {OwnerTransferSection} from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab/sections/OwnerTransferSection';
@@ -149,11 +148,6 @@ const GuildOverviewTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 					canManageGuild={canManageGuild}
 					textChannels={textChannels as Array<ChannelLike>}
 					data-flx="guild.guild-tabs.guild-overview-tab.system-welcome-section"
-				/>
-				<GuildVisitsSection
-					guildId={guildId}
-					canManageGuild={canManageGuild}
-					data-flx="guild.guild-tabs.guild-overview-tab.guild-visits-section"
 				/>
 				<DefaultNotificationsSection
 					form={form}

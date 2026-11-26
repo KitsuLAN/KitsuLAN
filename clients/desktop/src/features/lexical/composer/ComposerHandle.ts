@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type {CommandOption} from '@app/features/devtools/hooks/useCommands';
 import type {ComposerInsertPayload, ComposerInsertSpacing} from '@app/features/lexical/composer/composerOffsets';
 import type {
 	SlashOptionalContext,
 	SlashSlotAutocompleteContext,
 	SlashSlotChoiceContext,
 } from '@app/features/lexical/composer/slashSlots';
+import type {CommandOption} from '@app/features/messaging/hooks/useCommands';
 import type {MentionSegment} from '@app/features/messaging/utils/TextareaSegmentManager';
 import type {LexicalEditor} from 'lexical';
 

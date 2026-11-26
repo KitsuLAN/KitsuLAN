@@ -14,7 +14,6 @@ import {AccessibilityInlineContent} from '@app/features/user/components/modals/t
 import {AdvancedSettingsInlineContent} from '@app/features/user/components/modals/tabs/AdvancedSettingsTab';
 import {AppearanceInlineContent} from '@app/features/user/components/modals/tabs/AppearanceTab';
 import {AccountSecurityInlineTab} from '@app/features/user/components/modals/tabs/account_security_tab/AccountSecurityTabInline';
-import ApplicationsTab from '@app/features/user/components/modals/tabs/applications_tab';
 import {ChatSettingsInlineContent} from '@app/features/user/components/modals/tabs/ChatSettingsTab';
 import DesktopSettingsTab from '@app/features/user/components/modals/tabs/DesktopSettingsTab';
 import KeybindsTab from '@app/features/user/components/modals/tabs/KeybindsTab';
@@ -63,7 +62,6 @@ const INLINE_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Component
 	my_profile: MyProfileTab,
 	account_security: AccountSecurityInlineTab,
 	privacy_safety: PrivacyDashboardContent,
-	authorized_apps: AccountSecurityInlineTab,
 	blocked_users: AccountSecurityInlineTab,
 	devices: AccountSecurityInlineTab,
 	appearance: AppearanceInlineContent,
@@ -74,7 +72,6 @@ const INLINE_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Component
 	notifications: NotificationsInlineContent,
 	language: LanguageTab,
 	desktop_settings: DesktopSettingsTab,
-	applications: ApplicationsTab,
 	keybinds: KeybindsTab,
 	linked_accounts: LinkedAccountsTab,
 	advanced_settings: AdvancedSettingsInlineContent,

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {Channel} from '@app/features/channel/models/Channel';
-import type {Command} from '@app/features/devtools/hooks/useCommands';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
 import type {Gif} from '@app/features/expressions/commands/GifCommands';
 import type {FavoriteMeme} from '@app/features/expressions/models/FavoriteMeme';
 import type {GuildSticker} from '@app/features/expressions/models/GuildSticker';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
 import type {GuildMember} from '@app/features/member/models/GuildMember';
+import type {Command} from '@app/features/messaging/hooks/useCommands';
 import type {User} from '@app/features/user/models/User';
 import type React from 'react';
 

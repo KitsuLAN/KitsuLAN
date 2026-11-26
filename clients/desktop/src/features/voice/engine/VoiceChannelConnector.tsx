@@ -20,11 +20,11 @@ import {selectVoiceEngineV2AppSyncSelfMuteForVoiceStatePayload} from '@app/featu
 import {isChannelP2p} from '@app/features/voice/state/ChannelP2pStatus';
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';
 import VoiceP2pConsent from '@app/features/voice/state/VoiceP2pConsent';
-import VoiceP2pRollout from '@app/features/voice/state/VoiceP2pRollout';
 import VoicePrompts from '@app/features/voice/state/VoicePrompts';
 import {applyVoiceSpeakPermissionToSelfMute} from '@app/features/voice/utils/VoicePermissionUtils';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {VOICE_CHANNEL_CONNECTION_LIMIT_DEFAULT} from '@fluxer/constants/src/LimitConstants';
+import {INERT_VOICE_P2P_ASSIGNMENT} from '@fluxer/schema/src/domains/admin/VoiceP2pSchemas';
 
 const logger = new Logger('VoiceChannelConnector');
 
@@ -55,39 +55,22 @@ export function checkChannelLimit(guildId: string | null, channelId: string): bo
 	const limits: Array<number> = [];
 	const userLimit = guildId ? Channels.getChannel(channelId)?.userLimit : undefined;
 	if (userLimit && userLimit > 0) limits.push(userLimit);
-	if (isChannelP2p(guildId, channelId)) limits.push(VoiceP2pRollout.maxParticipants);
+	if (isChannelP2p(guildId, channelId)) limits.push(INERT_VOICE_P2P_ASSIGNMENT.max_participants);
 	if (limits.length === 0) return true;
 	if (countOtherVoiceConnections(guildId, channelId) < Math.min(...limits)) return true;
 	showVoiceChannelFullModal();
 	return false;
 }
 
-function isEmptyPinnedP2pChannel(guildId: string | null, channelId: string): boolean {
-	return (
-		VoiceP2pRollout.enabled &&
-		guildId !== null &&
-		Channels.getChannel(channelId)?.rtcP2p === true &&
-		countOtherVoiceConnections(guildId, channelId) === 0
-	);
-}
-
-export function requestP2pConsent(
-	guildId: string | null,
-	channelId: string,
-	onAgree: () => void,
-	onCancel: () => void,
-): boolean {
+export function requestP2pConsent(channelId: string, onAgree: () => void, onCancel: () => void): boolean {
 	if (VoiceP2pConsent.isAgreed(channelId)) return true;
 	if (VoicePrompts.getSkipP2pJoinConfirm()) {
 		VoiceP2pConsent.agree(channelId);
 		return true;
 	}
-	const intent = isEmptyPinnedP2pChannel(guildId, channelId) ? 'start' : 'join';
 	ModalCommands.push(
 		modal(() => (
 			<VoiceP2pConsentModal
-				intent={intent}
-				allowStandard={false}
 				onP2p={() => {
 					VoiceP2pConsent.agree(channelId);
 					onAgree();
@@ -106,8 +89,8 @@ export function checkP2pConsent(
 	onAgree: () => void,
 	onCancel: () => void,
 ): boolean {
-	if (!isChannelP2p(guildId, channelId) && !isEmptyPinnedP2pChannel(guildId, channelId)) return true;
-	return requestP2pConsent(guildId, channelId, onAgree, onCancel);
+	if (!isChannelP2p(guildId, channelId)) return true;
+	return requestP2pConsent(channelId, onAgree, onCancel);
 }
 
 function resolveVoiceConnectionLimit(guildId: string | null, channelId: string): number {

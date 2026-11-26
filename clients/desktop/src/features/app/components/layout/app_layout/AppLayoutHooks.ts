@@ -13,7 +13,6 @@ import {
 } from '@app/features/app/components/layout/app_layout/nagbars/InstanceNoticeState';
 import {isScheduledMaintenanceNagbarDismissed} from '@app/features/app/components/layout/app_layout/ScheduledMaintenanceDismissal';
 import Config from '@app/features/app/config/Config';
-import DomainMovedNotice from '@app/features/app/domain_migration/DomainMovedNotice';
 import {isClientReconnecting} from '@app/features/app/state/ClientReadiness';
 import Initialization from '@app/features/app/state/Initialization';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
@@ -119,22 +118,14 @@ export const useNagbarConditions = (): NagbarConditions => {
 	const hasBrokenElectronNativeContext = hasUnavailableElectronNativeContext();
 	const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 	const isDesktopBrowser = !isNativeDesktop && !hasBrokenElectronNativeContext && !isMobileDevice;
-	const canShowDesktopDownload = (() => {
-		if (nagbarState.forceHideDesktopDownload) return false;
-		if (nagbarState.forceDesktopDownload) return true;
-		return isDesktopBrowser && syncedDismissalsLoaded && !nagbarState.desktopDownloadDismissed;
-	})();
+	const canShowDesktopDownload = isDesktopBrowser && syncedDismissalsLoaded && !nagbarState.desktopDownloadDismissed;
 	const androidAppNagbarStarted = useAndroidAppNagbarStarted();
 	const canShowAndroidApp = (() => {
-		if (nagbarState.forceHideAndroidApp) return false;
-		if (nagbarState.forceAndroidApp) return true;
 		if (hasBrokenElectronNativeContext) return false;
 		if (isIOSMobileOrTabletUserAgent(navigator.userAgent, navigator.maxTouchPoints)) return false;
 		return androidAppNagbarStarted && syncedDismissalsLoaded && !nagbarState.androidAppDismissed;
 	})();
 	const canShowGuildMembershipCta = (() => {
-		if (nagbarState.forceHideGuildMembershipCta) return false;
-		if (nagbarState.forceGuildMembershipCta) return true;
 		if (!user) return false;
 		if (isSelfHosted) return false;
 		if (user.accountTier !== 'verified') return false;
@@ -144,8 +135,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 	const canShowInstanceNotice = useVisibleInstanceNotice() !== null;
 	void nagbarState.scheduledMaintenanceDismissalVersion;
 	const canShowScheduledMaintenance = (() => {
-		if (nagbarState.forceHideScheduledMaintenance) return false;
-		if (nagbarState.forceScheduledMaintenance) return true;
 		const scheduledMaintenance = StatusPage.scheduledMaintenance;
 		return Boolean(
 			scheduledMaintenance &&
@@ -178,8 +167,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 		}
 	}, [currentUserId, voiceSessionRestoreChannel, voiceSessionRestoreHydrated, voiceSessionRestoreSnapshot]);
 	const canShowVoiceSessionRestore = (() => {
-		if (nagbarState.forceHideVoiceSessionRestore) return false;
-		if (nagbarState.forceVoiceSessionRestore) return true;
 		if (!GatewaySessions.foregroundConnection.socket || !Initialization.isReady) return false;
 		if (!voiceSessionRestoreHydrated || !currentUserId) return false;
 		if (!voiceSessionRestoreSnapshot || !voiceSessionRestoreChannel) return false;
@@ -204,30 +191,13 @@ export const useNagbarConditions = (): NagbarConditions => {
 		user.createdAt.getTime() < WINDOWS_FONT_CHANGED_AT_MS &&
 		!WindowsFont.useFluxerSans &&
 		!WindowsFont.nagbarDismissed;
-	let canShowDomainMoved: boolean;
-	if (nagbarState.forceHideDomainMoved) {
-		canShowDomainMoved = false;
-	} else if (nagbarState.forceDomainMoved) {
-		canShowDomainMoved = true;
-	} else {
-		canShowDomainMoved = DomainMovedNotice.shouldShow(Date.now());
-	}
 	const canShowBuildEnvironment =
 		!BUILD_ENVIRONMENT_HIDDEN_RELEASE_CHANNELS.has(Config.RELEASE_CHANNEL) &&
 		!nagbarState.buildEnvironmentDismissedThisSession;
-	let canShowConnection: boolean;
-	if (nagbarState.forceHideConnectionNotice) {
-		canShowConnection = false;
-	} else if (nagbarState.forceConnectionNotice) {
-		canShowConnection = true;
-	} else {
-		canShowConnection = isClientReconnecting();
-	}
+	const canShowConnection = isClientReconnecting();
 	const needsTermsAcceptance = (() => {
 		if (!user) return false;
 		if (isSelfHosted) return false;
-		if (nagbarState.forceHideTermsAcceptance) return false;
-		if (nagbarState.forceTermsAcceptance) return true;
 		if (TERMS_OF_SERVICE_LAST_UPDATED == null && PRIVACY_POLICY_LAST_UPDATED == null) return false;
 		const termsOutdated =
 			TERMS_OF_SERVICE_LAST_UPDATED != null &&
@@ -237,53 +207,18 @@ export const useNagbarConditions = (): NagbarConditions => {
 			(!user.privacyAgreedAt || user.privacyAgreedAt.toISOString() < PRIVACY_POLICY_LAST_UPDATED);
 		return termsOutdated || privacyOutdated;
 	})();
-	let canShowCorruptedInstallation: boolean;
-	if (nagbarState.forceHideCorruptedInstallation) {
-		canShowCorruptedInstallation = false;
-	} else if (nagbarState.forceCorruptedInstallation) {
-		canShowCorruptedInstallation = true;
-	} else {
-		canShowCorruptedInstallation = hasBrokenElectronNativeContext;
-	}
-	let userIsUnclaimed: boolean;
-	if (nagbarState.forceHideUnclaimedAccount) {
-		userIsUnclaimed = false;
-	} else if (nagbarState.forceUnclaimedAccount) {
-		userIsUnclaimed = true;
-	} else {
-		userIsUnclaimed = Boolean(
-			!Accounts.isSwitching &&
-				user &&
-				!user.isClaimed() &&
-				!nagbarState.unclaimedAccountDismissedThisSession &&
-				!isUnclaimedNagbarSnoozed(user.id),
-		);
-	}
-	let userNeedsVerification: boolean;
-	if (nagbarState.forceHideEmailVerification) {
-		userNeedsVerification = false;
-	} else if (nagbarState.forceEmailVerification) {
-		userNeedsVerification = true;
-	} else {
-		userNeedsVerification = needsEmailConfirmation(user);
-	}
-	let canShowAccountLimited: boolean;
-	if (nagbarState.forceHideAccountLimited) {
-		canShowAccountLimited = false;
-	} else if (nagbarState.forceAccountLimited) {
-		canShowAccountLimited = true;
-	} else {
-		canShowAccountLimited = user?.accountLimited === true;
-	}
-	let canShowDesktopNotification: boolean;
-	if (nagbarState.forceHideDesktopNotification) {
-		canShowDesktopNotification = false;
-	} else if (nagbarState.forceDesktopNotification) {
-		canShowDesktopNotification = true;
-	} else {
-		canShowDesktopNotification =
-			shouldShowDesktopNotification && syncedDismissalsLoaded && !nagbarState.desktopNotificationDismissed;
-	}
+	const canShowCorruptedInstallation = hasBrokenElectronNativeContext;
+	const userIsUnclaimed = Boolean(
+		!Accounts.isSwitching &&
+			user &&
+			!user.isClaimed() &&
+			!nagbarState.unclaimedAccountDismissedThisSession &&
+			!isUnclaimedNagbarSnoozed(user.id),
+	);
+	const userNeedsVerification = needsEmailConfirmation(user);
+	const canShowAccountLimited = user?.accountLimited === true;
+	const canShowDesktopNotification =
+		shouldShowDesktopNotification && syncedDismissalsLoaded && !nagbarState.desktopNotificationDismissed;
 	return {
 		canShowBuildEnvironment,
 		canShowConnection,
@@ -301,7 +236,6 @@ export const useNagbarConditions = (): NagbarConditions => {
 		needsTermsAcceptance,
 		canShowSoftwareEncoder,
 		canShowStreamerMode,
-		canShowDomainMoved,
 		canShowWindowsFont,
 		canShowCustomCssOff: ThemeSettingsState.customCssOff,
 	};
@@ -403,12 +337,6 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				type: NagbarType.STREAMER_MODE,
 				priority: -2.5,
 				visible: conditions.canShowStreamerMode,
-				dismissible: true,
-			},
-			{
-				type: NagbarType.DOMAIN_MOVED,
-				priority: 3,
-				visible: conditions.canShowDomainMoved,
 				dismissible: true,
 			},
 			{

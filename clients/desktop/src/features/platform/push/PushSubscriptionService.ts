@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Endpoints} from '@app/features/app/constants/Endpoints';
-import {detectDomainMigrationInstallKind} from '@app/features/app/domain_migration/DomainMigrationBrowser';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {isDesktopLocalAppDocument} from '@app/features/platform/DesktopLocalAppRuntime';
 import AppStorage from '@app/features/platform/state/PersistentStorage';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {hasUnavailableElectronNativeContext, isElectron} from '@app/features/ui/utils/NativeUtils';
-import {isInstalledPwa} from '@app/features/ui/utils/PwaUtils';
+import {isInstalledPwa, isStandalonePwa} from '@app/features/ui/utils/PwaUtils';
 
 interface PushSubscriptionListResponse {
 	subscriptions: Array<{
@@ -251,7 +250,7 @@ export async function registerPushSubscription(): Promise<string | null> {
 				});
 				return null;
 			}
-			const installedApp = detectDomainMigrationInstallKind() !== 'none';
+			const installedApp = isStandalonePwa();
 			const lastEndpoint = readLastEndpoint();
 			const isRotation = lastEndpoint !== null && lastEndpoint !== subscription.endpoint;
 			const response = isRotation

@@ -2,7 +2,6 @@
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {LimitResolver} from '@app/features/app/utils/LimitResolverAdapter';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {formatUserTag} from '@app/features/user/utils/UserTagUtils';
 import {
 	type AccountTier,
@@ -291,9 +290,6 @@ export class User {
 	}
 
 	get email(): string | null | undefined {
-		if (DeveloperOptions.unclaimedAccountOverride === true) {
-			return null;
-		}
 		return this._email;
 	}
 
@@ -306,16 +302,11 @@ export class User {
 	}
 
 	get verified(): boolean | undefined {
-		const verifiedOverride = DeveloperOptions.emailVerifiedOverride;
-		if (verifiedOverride != null) {
-			return verifiedOverride;
-		}
 		return this._verified;
 	}
 
 	get premiumType(): number | null {
-		const override = DeveloperOptions.premiumTypeOverride;
-		const raw = override != null ? override : (this._premiumType ?? null);
+		const raw = this._premiumType ?? null;
 		if (raw != null && raw > 0 && raw !== UserPremiumTypes.LIFETIME && this.isPremiumExpiredLocally()) {
 			return UserPremiumTypes.NONE;
 		}
@@ -323,23 +314,19 @@ export class User {
 	}
 
 	get premiumSince(): Date | null | undefined {
-		const override = DeveloperOptions.premiumSinceOverride;
-		return override != null ? override : this._premiumSince;
+		return this._premiumSince;
 	}
 
 	get premiumUntil(): Date | null | undefined {
-		const override = DeveloperOptions.premiumUntilOverride;
-		return override != null ? override : this._premiumUntil;
+		return this._premiumUntil;
 	}
 
 	get premiumBillingCycle(): string | null | undefined {
-		const override = DeveloperOptions.premiumBillingCycleOverride;
-		return override != null ? override : this._premiumBillingCycle;
+		return this._premiumBillingCycle;
 	}
 
 	get premiumLifetimeSequence(): number | null | undefined {
-		const override = DeveloperOptions.premiumLifetimeSequenceOverride;
-		return override != null ? override : this._premiumLifetimeSequence;
+		return this._premiumLifetimeSequence;
 	}
 
 	get premiumGraceEndsAt(): Date | null | undefined {
@@ -347,8 +334,7 @@ export class User {
 	}
 
 	get premiumWillCancel(): boolean | undefined {
-		const override = DeveloperOptions.premiumWillCancelOverride;
-		return override != null ? override : this._premiumWillCancel;
+		return this._premiumWillCancel;
 	}
 
 	get premiumDiscriminator(): boolean {
@@ -356,18 +342,15 @@ export class User {
 	}
 
 	get hasEverPurchased(): boolean | undefined {
-		const override = DeveloperOptions.hasEverPurchasedOverride;
-		return override != null ? override : this._hasEverPurchased;
+		return this._hasEverPurchased;
 	}
 
 	get hasUnreadGiftInventory(): boolean | undefined {
-		const override = DeveloperOptions.hasUnreadGiftInventoryOverride;
-		return override != null ? override : this._hasUnreadGiftInventory;
+		return this._hasUnreadGiftInventory;
 	}
 
 	get unreadGiftInventoryCount(): number | undefined {
-		const override = DeveloperOptions.unreadGiftInventoryCountOverride;
-		return override != null ? override : this._unreadGiftInventoryCount;
+		return this._unreadGiftInventoryCount;
 	}
 
 	get matureContentAllowed(): boolean | undefined {
@@ -651,9 +634,7 @@ export class User {
 	}
 
 	get accountTier(): AccountTier {
-		if (DeveloperOptions.unclaimedAccountOverride === true) return AccountTiers.UNCLAIMED;
-		const usesServerTier = DeveloperOptions.emailVerifiedOverride == null;
-		if (usesServerTier && this._accountTier !== undefined) return this._accountTier;
+		if (this._accountTier !== undefined) return this._accountTier;
 		const derived = resolveAccountTier({
 			isBot: this.bot,
 			isSystem: this.system,
@@ -671,12 +652,7 @@ export class User {
 
 	get verificationNeed(): AccountVerificationNeed | null {
 		const tier = this.accountTier;
-		if (
-			this._verificationNeed !== undefined &&
-			this._accountTier === tier &&
-			DeveloperOptions.unclaimedAccountOverride !== true &&
-			DeveloperOptions.emailVerifiedOverride == null
-		) {
+		if (this._verificationNeed !== undefined && this._accountTier === tier) {
 			return this._verificationNeed;
 		}
 		return resolveVerificationNeed({tier, identityMode: RuntimeConfig.accountIdentity, hasEmail: this.email != null});

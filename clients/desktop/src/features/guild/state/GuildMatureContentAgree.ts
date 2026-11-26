@@ -2,7 +2,6 @@
 
 import GeoIP from '@app/features/app/state/GeoIP';
 import Channels from '@app/features/channel/state/Channels';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import Guilds from '@app/features/guild/state/Guilds';
 import {
 	getEffectiveChannelContentWarning,
@@ -252,17 +251,6 @@ class GuildMatureContentAgree {
 	}
 
 	getGateReason(context: MatureContentGateContext): MatureContentGateReason {
-		const mockReason = DeveloperOptions.mockMatureContentGateReason;
-		if (mockReason !== 'none') {
-			switch (mockReason) {
-				case 'geo_restricted':
-					return MatureContentGateReason.GEO_RESTRICTED;
-				case 'mature_content_check_required':
-					return MatureContentGateReason.MATURE_CONTENT_CHECK_REQUIRED;
-				case 'consent_required':
-					return MatureContentGateReason.CONSENT_REQUIRED;
-			}
-		}
 		const resolved = this.resolveContext(context);
 		const hasWarning = resolved.effectiveWarningLevel === ContentWarningLevel.CONTENT_WARNING;
 		if (!resolved.effectiveMatureContent && !hasWarning) {

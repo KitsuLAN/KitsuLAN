@@ -1,9 +1,9 @@
-import * as VoiceStateCommands from '@app/features/devtools/commands/VoiceStateCommands';
 import {CheckboxItem, SubMenu as MenuItemSubmenu} from '@app/features/ui/action_menu/ContextMenu';
 import {LocalMuteIcon, SelfDeafenIcon, SelfMuteIcon} from '@app/features/ui/action_menu/ContextMenuIcons';
 import styles from '@app/features/ui/action_menu/items/MenuItems.module.css';
 import {MenuItemSlider} from '@app/features/ui/action_menu/MenuItemSlider';
 
+import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import EntranceSoundListenerPrefs from '@app/features/voice/state/EntranceSoundListenerPrefs';
 import ParticipantVolume from '@app/features/voice/state/ParticipantVolume';

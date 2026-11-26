@@ -2,7 +2,6 @@
 
 import Authentication from '@app/features/auth/state/Authentication';
 import Channels from '@app/features/channel/state/Channels';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
 import {useGuildMemberModerationCapabilities} from '@app/features/guild/utils/GuildModerationCapabilityUtils';
 import {KICK_MEMBER_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import type {GuildMember} from '@app/features/member/models/GuildMember';
@@ -22,7 +21,6 @@ import {getRemovableThread, RemoveFromThreadMenuItem} from '@app/features/thread
 import {BanMemberIcon, KickMemberIcon, TimeoutIcon} from '@app/features/ui/action_menu/ContextMenuIcons';
 import {StartVoiceCallMenuItem} from '@app/features/ui/action_menu/items/CallMenuItems';
 import {CopyUserIdMenuItem} from '@app/features/ui/action_menu/items/CopyMenuItems';
-import {DebugGuildMemberMenuItem, DebugUserMenuItem} from '@app/features/ui/action_menu/items/DebugMenuItems';
 import {ChangeNicknameMenuItem, ManageRolesMenuItem} from '@app/features/ui/action_menu/items/GuildMemberMenuItems';
 import {InviteToCommunityMenuItem} from '@app/features/ui/action_menu/items/InviteMenuItems';
 import {MentionUserMenuItem} from '@app/features/ui/action_menu/items/MentionUserMenuItem';
@@ -35,9 +33,6 @@ import {
 } from '@app/features/ui/action_menu/items/RelationshipMenuItems';
 import {ReportMessageMenuItem} from '@app/features/ui/action_menu/items/ReportMessageMenuItem';
 import {ReportUserProfileMenuItem} from '@app/features/ui/action_menu/items/ReportUserProfileMenuItem';
-import {shouldShowSpammerOverrideMenuItems} from '@app/features/ui/action_menu/items/SpammerOverrideMenuItems';
-import {StaffDeveloperUserControlsMenuItem} from '@app/features/ui/action_menu/items/StaffDeveloperUserControlsMenuItem';
-import {shouldShowStaffUserControlsMenuItems} from '@app/features/ui/action_menu/items/StaffUserControlsMenuItems';
 import {AddNoteMenuItem} from '@app/features/ui/action_menu/items/UserNoteMenuItems';
 import {UserProfileMenuItem} from '@app/features/ui/action_menu/items/UserProfileMenuItem';
 import {MenuGroup} from '@app/features/ui/action_menu/MenuGroup';
@@ -45,8 +40,6 @@ import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import type {User} from '@app/features/user/models/User';
-import UserSettings from '@app/features/user/state/UserSettings';
-import Users from '@app/features/user/state/Users';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
@@ -88,19 +81,6 @@ export const GuildMemberContextMenu: React.FC<GuildMemberContextMenuProps> = obs
 			isCurrentUser,
 			member,
 		);
-		const developerMode = UserSettings.developerMode;
-		const isDeveloper = DeveloperMode.isDeveloper;
-		const currentUser = Users.currentUser;
-		const restrictUserActions = user.system;
-		const canShowStaffUserControls = shouldShowStaffUserControlsMenuItems({
-			currentUser,
-			user,
-			isCurrentUser,
-			restrictUserActions,
-		});
-		const canShowSpammerOverrideControls =
-			!isCurrentUser && shouldShowSpammerOverrideMenuItems({user, developerMode: isDeveloper});
-		const canShowStaffDeveloperControls = canShowStaffUserControls || canShowSpammerOverrideControls;
 
 		const hasRoles = guild && Object.values(guild.roles).some((r) => !r.isEveryone);
 		const canManageRoles = Permission.can(Permissions.MANAGE_ROLES, {guildId});
@@ -254,17 +234,6 @@ export const GuildMemberContextMenu: React.FC<GuildMemberContextMenuProps> = obs
 						)}
 					</MenuGroup>
 				)}
-				{canShowStaffDeveloperControls && (
-					<MenuGroup data-flx="ui.action-menu.guild-member-context-menu.menu-group--4">
-						<StaffDeveloperUserControlsMenuItem
-							user={user}
-							showStaffControls={canShowStaffUserControls}
-							showSpammerOverrideControls={canShowSpammerOverrideControls}
-							developerMode={isDeveloper}
-							data-flx="ui.action-menu.guild-member-context-menu.staff-developer-user-controls-menu-item"
-						/>
-					</MenuGroup>
-				)}
 				{removableThread && (
 					<MenuGroup data-flx="ui.action-menu.guild-member-context-menu.menu-group--thread">
 						<RemoveFromThreadMenuItem
@@ -319,20 +288,6 @@ export const GuildMemberContextMenu: React.FC<GuildMemberContextMenuProps> = obs
 					</MenuGroup>
 				)}
 				<MenuGroup data-flx="ui.action-menu.guild-member-context-menu.menu-group--7">
-					{developerMode && (
-						<DebugUserMenuItem
-							user={user}
-							onClose={onClose}
-							data-flx="ui.action-menu.guild-member-context-menu.debug-user-menu-item"
-						/>
-					)}
-					{developerMode && member && (
-						<DebugGuildMemberMenuItem
-							member={member}
-							onClose={onClose}
-							data-flx="ui.action-menu.guild-member-context-menu.debug-guild-member-menu-item"
-						/>
-					)}
 					<CopyUserIdMenuItem
 						user={user}
 						onClose={onClose}

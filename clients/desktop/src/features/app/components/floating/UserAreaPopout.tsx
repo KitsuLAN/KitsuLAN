@@ -15,9 +15,9 @@ import {getStatusTypeLabel, STATUS_UNTIL_I_CHANGE_IT_DESCRIPTOR} from '@app/feat
 import {openAccountSwitcherModal} from '@app/features/auth/commands/AccountSwitcherModalCommands';
 import {getAccountKey} from '@app/features/auth/state/AccountStorageKey';
 import {useAccountSwitcherLogic} from '@app/features/auth/utils/AccountSwitcherModalUtils';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
 import {COPY_USERNAME_DESCRIPTOR, UNKNOWN_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import type {Account} from '@app/features/platform/state/AuthSession';
+import {IS_DEV} from '@app/features/platform/types/Env';
 import {formatClientBuildInfo, getClientInfo, getClientInfoSync} from '@app/features/platform/utils/ClientInfo';
 import Presence from '@app/features/presence/state/Presence';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
@@ -101,16 +101,15 @@ interface StatusMenuProps {
 
 const StatusMenu = observer(({onSelectStatus, onClose}: StatusMenuProps) => {
 	const {i18n} = useLingui();
-	const isDeveloper = DeveloperMode.isDeveloper;
 	const statusExpiryOptions = useMemo<ReadonlyArray<UserStatusExpiryOption>>(
 		() =>
-			getTimeWindowPresets({includeDeveloperOptions: isDeveloper}).map((preset: TimeWindowPreset) => ({
+			getTimeWindowPresets({includeDeveloperOptions: IS_DEV}).map((preset: TimeWindowPreset) => ({
 				id: preset.key,
 				key: preset.key,
 				label: STATUS_EXPIRY_LABEL_MESSAGES[preset.key],
 				durationMs: minutesToMs(preset.minutes),
 			})),
-		[isDeveloper],
+		[],
 	);
 	const handleSelect = (status: (typeof STATUS_ORDER)[number], durationMs: number | null) => {
 		onSelectStatus(status, durationMs);

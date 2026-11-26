@@ -27,18 +27,6 @@ export type MessageFetchPreflightDecision =
 
 type MessageFetchPreflightState = 'inFlight' | 'accountTransition' | 'blocked' | 'cached' | 'network';
 
-export interface MessageFetchExecutionInput {
-	forceFailure: boolean;
-}
-
-export type MessageFetchExecutionDecision =
-	| {
-			type: 'simulateFailure';
-	  }
-	| {
-			type: 'requestNetwork';
-	  };
-
 function resolvePreflightState(input: MessageFetchPreflightInput): MessageFetchPreflightState {
 	if (input.hasInFlightRequest) return 'inFlight';
 	if (input.accountTransitionActive) return 'accountTransition';
@@ -67,10 +55,6 @@ function buildPreflightDecision(
 
 export function resolveMessageFetchPreflightDecision(input: MessageFetchPreflightInput): MessageFetchPreflightDecision {
 	return buildPreflightDecision(resolvePreflightState(input), input);
-}
-
-export function resolveMessageFetchExecutionDecision(input: MessageFetchExecutionInput): MessageFetchExecutionDecision {
-	return input.forceFailure ? {type: 'simulateFailure'} : {type: 'requestNetwork'};
 }
 
 export interface MessageFetchWindowTrustInput {

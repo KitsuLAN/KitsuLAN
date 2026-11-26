@@ -35,7 +35,6 @@ import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import {ArrowLeftIcon} from '@app/features/ui/icons/DirectionalIcons';
 import {useToastAnchor} from '@app/features/ui/toast/ToastAnchor';
 import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
-import ApplicationsTabState from '@app/features/user/components/modals/tabs/applications_tab/ApplicationsTabState';
 import userSettingsStyles from '@app/features/user/components/modals/UserSettingsModal.module.css';
 import {getSettingsTabComponent} from '@app/features/user/components/settings_utils/DesktopSettingsTabs';
 import type {SettingsTab} from '@app/features/user/components/settings_utils/SettingsConstants';
@@ -81,10 +80,6 @@ const UPDATE_SERVICE_WORKER_DESCRIPTOR = msg({
 const DEBUG_DESCRIPTOR = msg({
 	message: 'Debug',
 	comment: 'Short label in the settings dialog mobile settings view.',
-});
-const APPLICATION_DETAILS_DESCRIPTOR = msg({
-	message: 'Application details',
-	comment: 'Settings content title shown while a developer application detail page is loading.',
 });
 const logger = new Logger('MobileSettingsView');
 const LONG_PRESS_CLICK_SUPPRESS_MS = 750;
@@ -659,12 +654,8 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = observer(
 		}, [contentKey, currentTabId, initialSubtab]);
 		const handleBack = useCallback(() => {
 			if (checkUnsavedChanges()) return;
-			if (currentTabId === 'applications' && ApplicationsTabState.isDetailView) {
-				void ApplicationsTabState.navigateToList();
-				return;
-			}
 			onBack();
-		}, [checkUnsavedChanges, currentTabId, onBack]);
+		}, [checkUnsavedChanges, onBack]);
 		const handleTabSelect = useCallback(
 			(tab: string, title: string) => {
 				if (checkUnsavedChanges()) return;
@@ -683,14 +674,8 @@ export const MobileSettingsView: React.FC<MobileSettingsViewProps> = observer(
 		}, [initialPendingSection, onPendingSectionConsumed, pendingSection]);
 		const showMobileList = mobileNav.isRootView;
 		const showMobileContent = !mobileNav.isRootView;
-		const mobileContentTitle =
-			currentTabId === 'applications' && ApplicationsTabState.isDetailView
-				? (ApplicationsTabState.selectedApplication?.name ?? i18n._(APPLICATION_DETAILS_DESCRIPTOR))
-				: currentTab?.label || mobileNav.currentView?.title;
-		const mobilePageLinkHref =
-			currentTabId && !(currentTabId === 'applications' && ApplicationsTabState.isDetailView)
-				? buildUserSettingsDeepLink(currentTabId)
-				: null;
+		const mobileContentTitle = currentTab?.label || mobileNav.currentView?.title;
+		const mobilePageLinkHref = currentTabId ? buildUserSettingsDeepLink(currentTabId) : null;
 		const headerRef = useRef<HTMLDivElement>(null);
 		useToastAnchor(headerRef);
 		const listScrollPositionRef = useRef(0);

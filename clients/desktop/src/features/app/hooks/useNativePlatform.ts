@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import {
 	getNativePlatform,
 	getNativePlatformSync,
@@ -22,9 +21,7 @@ export interface NativePlatformState {
 
 export const useNativePlatform = (): NativePlatformState => {
 	const [platform, setPlatform] = useState<NativePlatform>(getNativePlatformSync);
-	const platformOverride = DeveloperOptions.mockTitlebarPlatformOverride;
-	const hasOverride = platformOverride !== 'auto';
-	const isNative = isDesktop() || hasOverride;
+	const isNative = isDesktop();
 	useEffect(() => {
 		if (!isNative) return;
 		let cancelled = false;
@@ -37,12 +34,11 @@ export const useNativePlatform = (): NativePlatformState => {
 			cancelled = true;
 		};
 	}, [isNative]);
-	const effectivePlatform = hasOverride ? platformOverride : platform;
 	return {
-		platform: effectivePlatform,
+		platform,
 		isNative,
-		isMacOS: isNative && isNativeMacOS(effectivePlatform),
-		isWindows: isNative && isNativeWindows(effectivePlatform),
-		isLinux: isNative && isNativeLinux(effectivePlatform),
+		isMacOS: isNative && isNativeMacOS(platform),
+		isWindows: isNative && isNativeWindows(platform),
+		isLinux: isNative && isNativeLinux(platform),
 	};
 };

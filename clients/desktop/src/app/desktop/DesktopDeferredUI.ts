@@ -2,7 +2,6 @@
 
 export {ConfirmModal} from '../../features/app/components/dialogs/ConfirmModal';
 export {openClaimAccountModal} from '../../features/auth/components/modals/ClaimAccountModal';
-export {OAuthAuthorizeModal} from '../../features/auth/components/modals/OAuthAuthorizeModal';
 export {openRecoveryKitModal} from '../../features/auth/components/modals/RecoveryKitModal';
 export {ChannelDetailsBottomSheet} from '../../features/channel/components/bottomsheets/ChannelDetailsBottomSheet';
 export {ChannelSearchBottomSheet} from '../../features/channel/components/bottomsheets/ChannelSearchBottomSheet';

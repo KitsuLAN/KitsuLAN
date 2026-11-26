@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type * as CommandUtils from '@app/features/devtools/utils/CommandUtils';
 import type {ComposerHandle} from '@app/features/lexical/composer/ComposerHandle';
 import {
 	$isComposerCommandNode,
@@ -9,6 +8,7 @@ import {
 import {$isSlashOptionalHintNode} from '@app/features/lexical/composer/nodes/SlashOptionalHintNode';
 import {$isSlashSeparatorNode} from '@app/features/lexical/composer/nodes/SlashSeparatorNode';
 import {$isSlashSlotNode, type SlashSlotNode} from '@app/features/lexical/composer/nodes/SlashSlotNode';
+import type * as CommandUtils from '@app/features/messaging/utils/CommandUtils';
 import {BAN_DELETE_MESSAGE_SECONDS_CHOICE_VALUES} from '@app/features/moderation/constants/BanDeleteMessageOptions';
 import {$getRoot, $isElementNode, $isTextNode, type LexicalNode} from 'lexical';
 

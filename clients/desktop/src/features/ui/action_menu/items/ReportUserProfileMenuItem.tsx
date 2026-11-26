@@ -6,6 +6,7 @@ import {ReportMessageIcon} from '@app/features/ui/action_menu/ContextMenuIcons';
 import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import type {User} from '@app/features/user/models/User';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -23,7 +24,7 @@ export const ReportUserProfileMenuItem: React.FC<ReportUserProfileMenuItemProps>
 		const handleReportProfile = useCallback(() => {
 			ModalCommands.runAfterBottomSheetClose(onClose, () => openReportUserProfileModal({user, guildId}));
 		}, [guildId, onClose, user]);
-		if (user.system) {
+		if (!KitsulanCapabilities.reports || user.system) {
 			return null;
 		}
 		return (

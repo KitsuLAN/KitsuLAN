@@ -10,7 +10,6 @@ import {CorruptedInstallationNagbar} from '@app/features/app/components/layout/a
 import {CustomCssOffNagbar} from '@app/features/app/components/layout/app_layout/nagbars/CustomCssOffNagbar';
 import {DesktopDownloadNagbar} from '@app/features/app/components/layout/app_layout/nagbars/DesktopDownloadNagbar';
 import {DesktopNotificationNagbar} from '@app/features/app/components/layout/app_layout/nagbars/DesktopNotificationNagbar';
-import {DomainMovedNagbar} from '@app/features/app/components/layout/app_layout/nagbars/DomainMovedNagbar';
 import {EmailVerificationNagbar} from '@app/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar';
 import {GuildMembershipCtaNagbar} from '@app/features/app/components/layout/app_layout/nagbars/GuildMembershipCtaNagbar';
 import {InstanceNoticeNagbar} from '@app/features/app/components/layout/app_layout/nagbars/InstanceNoticeNagbar';
@@ -57,7 +56,6 @@ const NAGBARS: Record<NagbarType, NagbarEntry> = {
 	[NagbarType.VOICE_SESSION_RESTORE]: {Component: VoiceSessionRestoreNagbar},
 	[NagbarType.SOFTWARE_ENCODER]: {Component: SoftwareEncoderNagbar},
 	[NagbarType.STREAMER_MODE]: {Component: StreamerModeNagbar},
-	[NagbarType.DOMAIN_MOVED]: {Component: DomainMovedNagbar},
 	[NagbarType.WINDOWS_FONT]: {Component: WindowsFontNagbar},
 	[NagbarType.CUSTOM_CSS_OFF]: {Component: CustomCssOffNagbar},
 };

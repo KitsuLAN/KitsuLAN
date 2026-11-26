@@ -4,11 +4,9 @@ import styles from '@app/features/app/components/skeleton/FriendsSkeleton.module
 import {SkeletonBlock} from '@app/features/app/components/skeleton/SkeletonBlock';
 import {SkeletonCircle} from '@app/features/app/components/skeleton/SkeletonCircle';
 import {
-	getRememberedSkeletonChannelHeaderLayout,
 	getRememberedSkeletonFriendsLayout,
 	type RememberedSkeletonActiveNowCard,
 	type RememberedSkeletonFriendsLayout,
-	SKELETON_DEFAULT_CHANNEL_HEADER_LAYOUT,
 	SKELETON_DEFAULT_FRIENDS_LAYOUT,
 	SKELETON_UNMEASURED_WIDTH_PX,
 	SkeletonFriendsTab,
@@ -429,12 +427,11 @@ function ActiveNowCardSkeleton({spec}: {readonly spec: ActiveNowCardSpec}) {
 }
 
 export const FriendsSkeleton = observer(function FriendsSkeleton() {
-	const [{activeNowCards, headerLayout, layout, rowCount, showActiveNow}] = useState(() => {
+	const [{activeNowCards, layout, rowCount, showActiveNow}] = useState(() => {
 		const rememberedLayout = getRememberedSkeletonFriendsLayout();
 		const layout = rememberedLayout ?? SKELETON_DEFAULT_FRIENDS_LAYOUT;
 		return {
 			activeNowCards: layout.activeNowCards,
-			headerLayout: getRememberedSkeletonChannelHeaderLayout() ?? SKELETON_DEFAULT_CHANNEL_HEADER_LAYOUT,
 			layout,
 			rowCount: rememberedLayout != null ? resolveTabRowCount(rememberedLayout) : resolveViewportRowCount(),
 			showActiveNow: Initialization.isReady ? PrivacyPreferences.getShowActiveNow() : layout.activeNowVisible,
@@ -443,19 +440,7 @@ export const FriendsSkeleton = observer(function FriendsSkeleton() {
 	const isMobile = MobileLayout.enabled;
 	const tabWidths = useMemo(() => resolveTabWidths(layout), [layout]);
 	const showSearchBar = layout.activeTab !== SkeletonFriendsTab.ADD;
-	const headerActionCount = useMemo(() => {
-		if (isMobile) {
-			return 0;
-		}
-		let count = 1;
-		if (headerLayout.updaterVisible) {
-			count += 1;
-		}
-		if (headerLayout.staffToolsVisible) {
-			count += 1;
-		}
-		return count;
-	}, [headerLayout, isMobile]);
+	const headerActionCount = isMobile ? 0 : 1;
 	const rows = useMemo<ReadonlyArray<FriendRowSpec>>(() => {
 		const random = createSkeletonRandomFromKey('friends-skeleton-rows');
 		return Array.from({length: rowCount}, () => ({

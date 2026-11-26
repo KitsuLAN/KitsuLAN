@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import assert from 'node:assert/strict';
-import {getCachedDesktopTroubleshootingSettings} from '@app/features/devtools/utils/DesktopTroubleshootingUtils';
+import {getCachedDesktopTroubleshootingSettings} from '@app/features/ui/utils/DesktopTroubleshootingUtils';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
 import {useMediaEngineVersion} from '@app/features/voice/engine/MediaEngineFacade';
 import {collectStatsForNerdsSnapshot, getSystemInfo} from '@app/features/voice/utils/StatsForNerdsCopy';

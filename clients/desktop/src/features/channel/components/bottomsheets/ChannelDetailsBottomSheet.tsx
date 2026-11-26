@@ -65,11 +65,6 @@ import {
 	UNMUTE_CHANNEL_DESCRIPTOR,
 	UNMUTE_CONVERSATION_DESCRIPTOR,
 } from '@app/features/channel/utils/ChannelMessageDescriptors';
-import {
-	CHANNEL_RECORD_DESCRIPTOR,
-	RecordDebugModal,
-	USER_RECORD_DESCRIPTOR,
-} from '@app/features/devtools/components/debug/RecordDebugModal';
 
 import {GuildNotificationSettingsModal} from '@app/features/guild/components/modals/GuildNotificationSettingsModal';
 import {GuildMemberActionsSheet} from '@app/features/guild/components/modals/guild_tabs/GuildMemberActionsSheet';
@@ -114,7 +109,6 @@ import {getNextTabIndex, getTabNavigationDirection} from '@app/features/ui/tabs/
 import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuildSettingsCommands';
 import type {User} from '@app/features/user/models/User';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
-import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
@@ -181,7 +175,6 @@ export const ChannelDetailsBottomSheet: React.FC<ChannelDetailsBottomSheetProps>
 		const pinsTabId = `channel-details-${channel.id}-pins-tab`;
 		const membersPanelId = `channel-details-${channel.id}-members-panel`;
 		const pinsPanelId = `channel-details-${channel.id}-pins-panel`;
-		const developerMode = UserSettings.developerMode;
 		const moreOptionsTitle = (() => {
 			if (isGroupDM) return i18n._(GROUP_SETTINGS_DESCRIPTOR);
 			if (isDM) return i18n._(DM_SETTINGS_DESCRIPTOR);
@@ -252,34 +245,6 @@ export const ChannelDetailsBottomSheet: React.FC<ChannelDetailsBottomSheetProps>
 				ToastCommands.createToast({type: 'success', children: i18n._(ADDED_TO_FAVORITES_TOAST_DESCRIPTOR)});
 			}
 		}, [channel.id, channel.guildId, isFavorited, i18n]);
-		const handleDebugChannel = useCallback(() => {
-			const channelName = channel.name ?? i18n._(CHANNEL_DESCRIPTOR);
-			ModalCommands.pushAfterBottomSheetClose(
-				onClose,
-				modal(() => (
-					<RecordDebugModal
-						label={i18n._(CHANNEL_RECORD_DESCRIPTOR)}
-						title={channelName}
-						record={channel}
-						data-flx="channel.channel-details-bottom-sheet.handle-debug-channel.channel-debug-modal"
-					/>
-				)),
-			);
-		}, [channel, i18n, onClose]);
-		const handleDebugUser = useCallback(() => {
-			if (!recipient) return;
-			ModalCommands.pushAfterBottomSheetClose(
-				onClose,
-				modal(() => (
-					<RecordDebugModal
-						label={i18n._(USER_RECORD_DESCRIPTOR)}
-						title={NicknameUtils.getDisplayName(recipient)}
-						record={recipient}
-						data-flx="channel.channel-details-bottom-sheet.handle-debug-user.user-debug-modal"
-					/>
-				)),
-			);
-		}, [recipient, onClose]);
 		const handlePinDM = useCallback(async () => {
 			closeMoreOptions();
 			try {
@@ -685,7 +650,6 @@ export const ChannelDetailsBottomSheet: React.FC<ChannelDetailsBottomSheetProps>
 					isGroupDM={isGroupDM}
 					isGuildChannel={isGuildChannel}
 					isGroupDMOwner={isGroupDMOwner}
-					developerMode={developerMode}
 					onToggleFavorite={handleToggleFavorite}
 					onMarkAsRead={handleMarkAsRead}
 					onPinDM={handlePinDM}
@@ -700,8 +664,6 @@ export const ChannelDetailsBottomSheet: React.FC<ChannelDetailsBottomSheetProps>
 					onDeleteMyMessages={handleDeleteMyMessagesInChannel}
 					onCloseDM={handleCloseDM}
 					onLeaveGroup={handleLeaveGroup}
-					onDebugChannel={handleDebugChannel}
-					onDebugUser={handleDebugUser}
 					onCopyUserId={handleCopyUserId}
 					onCopyChannelId={handleCopyId}
 					data-flx="channel.channel-details-bottom-sheet.more-options-sheet"

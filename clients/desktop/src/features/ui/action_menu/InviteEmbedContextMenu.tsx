@@ -16,6 +16,7 @@ import {MenuGroup} from '@app/features/ui/action_menu/MenuGroup';
 import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import {MessageContextMenu} from '@app/features/ui/action_menu/MessageContextMenu';
 import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -51,7 +52,10 @@ export const InviteEmbedContextMenu: React.FC<InviteEmbedContextMenuProps> = obs
 			openReportGuildModal({guild, inviteCode});
 		}, [guild, inviteCode, onClose]);
 		const hasAnyCopy = guild != null || channelId != null;
-		const canReportGuild = guild != null && Guilds.getGuild(guild.id)?.isOwner(Authentication.currentUserId) !== true;
+		const canReportGuild =
+			KitsulanCapabilities.reports &&
+			guild != null &&
+			Guilds.getGuild(guild.id)?.isOwner(Authentication.currentUserId) !== true;
 		const canRenderMessageMenu = message != null && onDelete != null;
 		if (!canRenderMessageMenu && !hasAnyCopy) {
 			return null;

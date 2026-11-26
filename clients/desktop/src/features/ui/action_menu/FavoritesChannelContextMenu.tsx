@@ -36,14 +36,12 @@ import {
 	MarkChannelAsReadMenuItem,
 	MuteChannelMenuItem,
 } from '@app/features/ui/action_menu/items/ChannelMenuItems';
-import {DebugChannelMenuItem} from '@app/features/ui/action_menu/items/DebugMenuItems';
 import {MenuGroup} from '@app/features/ui/action_menu/MenuGroup';
 import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
-import UserSettings from '@app/features/user/state/UserSettings';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -140,7 +138,6 @@ export const FavoritesChannelContextMenu: React.FC<FavoritesChannelContextMenuPr
 			channel.type === ChannelTypes.GUILD_VOICE &&
 			Permission.can(Permissions.UPDATE_RTC_REGION, {channelId: channel.id, guildId: channel.guildId});
 		const canEditChannel = canManageChannel || canUpdateRtcRegion;
-		const developerMode = UserSettings.developerMode;
 		return (
 			<>
 				{channel.guildId && (
@@ -261,13 +258,6 @@ export const FavoritesChannelContextMenu: React.FC<FavoritesChannelContextMenuPr
 					</MenuGroup>
 				)}
 				<MenuGroup data-flx="ui.action-menu.favorites-channel-context-menu.menu-group--8">
-					{developerMode && (
-						<DebugChannelMenuItem
-							channel={channel}
-							onClose={onClose}
-							data-flx="ui.action-menu.favorites-channel-context-menu.debug-channel-menu-item"
-						/>
-					)}
 					<CopyChannelIdMenuItem
 						channel={channel}
 						onClose={onClose}

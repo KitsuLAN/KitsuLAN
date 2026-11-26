@@ -25,7 +25,6 @@ export const Routes = {
 	AUTHORIZE_IP: '/authorize-ip',
 	EMAIL_REVERT: '/wasntme',
 	PENDING: '/pending',
-	OAUTH_AUTHORIZE: '/oauth2/authorize',
 	SSO_CALLBACK: '/auth/sso/callback',
 	INVITE_REGISTER: '/invite/:code',
 	INVITE_LOGIN: '/invite/:code/login',

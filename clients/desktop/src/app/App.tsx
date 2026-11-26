@@ -25,7 +25,6 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import RuntimeCrash from '@app/features/app/state/RuntimeCrash';
 import {afterBootReveal} from '@app/features/boot_state/BootReveal';
 import BootStateRestore from '@app/features/boot_state/BootStateRestore';
-import {showMyselfTypingHelper} from '@app/features/devtools/utils/ShowMyselfTypingHelper';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import {AppI18nProvider} from '@app/features/i18n/components/AppI18nProvider';
 import MemberSidebar from '@app/features/member/state/MemberSidebar';
@@ -118,10 +117,6 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 	const ringsContainerRef = useRef<HTMLDivElement>(null);
 	useTextInputContextMenu();
 	useInertBackground(ringsContainerRef, hasBlockingModal || topPopoutRequiresBackdrop);
-	useEffect(() => {
-		showMyselfTypingHelper.start();
-		return () => showMyselfTypingHelper.stop();
-	}, []);
 	useEffect(() => {
 		DownloadsStore.subscribe();
 		return DownloadsStore.unsubscribe;

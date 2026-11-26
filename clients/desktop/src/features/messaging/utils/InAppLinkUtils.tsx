@@ -2,15 +2,10 @@
 
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
-import {
-	openOAuthAuthorizeModalFromUrl,
-	parseOAuthAuthorizeModalUrl,
-} from '@app/features/auth/commands/OAuthAuthorizeModalCommands';
 import * as ChannelGateCommands from '@app/features/channel/commands/ChannelGateCommands';
 import * as LinkChannelCommands from '@app/features/channel/commands/LinkChannelCommands';
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
-import DeveloperMode from '@app/features/devtools/state/DeveloperMode';
 import * as InviteCommands from '@app/features/invite/commands/InviteCommands';
 import * as InviteUtils from '@app/features/invite/utils/InviteUtils';
 import {openExternalUrlWithWarning} from '@app/features/messaging/utils/ExternalLinkUtils';
@@ -32,7 +27,6 @@ import * as ThemeUtils from '@app/features/theme/utils/ThemeUtils';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {APP_PROTOCOL_PREFIX, APP_PROTOCOL_SCHEME, isAppProtocolUrl} from '@app/features/ui/utils/AppProtocol';
-import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import type {I18n} from '@lingui/core';
@@ -45,14 +39,6 @@ const CHANNEL_ACCESS_DENIED_DESCRIPTOR = msg({
 const YOU_DO_NOT_HAVE_ACCESS_TO_THE_CHANNEL_DESCRIPTOR = msg({
 	message: 'You do not have access to the channel where this message was sent.',
 	comment: 'Body of the access-denied alert for clicked message links.',
-});
-const DEVELOPER_TOOLS_DESCRIPTOR = msg({
-	message: 'Developer tools',
-	comment: 'Title of the info alert shown when clicking an internal developer-tools deep link.',
-});
-const DEVELOPER_TOOLS_ARE_AVAILABLE_FROM_THE_STAFF_BADGE_DESCRIPTOR = msg({
-	message: 'Developer tools are available from the staff badge in the channel header.',
-	comment: 'Body of the developer-tools info alert. Refers to the staff badge button in the channel header.',
 });
 const LINK_UNAVAILABLE_DESCRIPTOR = msg({
 	message: 'Link unavailable',
@@ -118,27 +104,15 @@ export function getInAppLinkAction(url: string, context: InAppLinkContext): InAp
 	}
 	if (url === `${APP_PROTOCOL_PREFIX}dev` || url === `${APP_PROTOCOL_SCHEME}dev`) {
 		return () => {
-			if (DeveloperMode.isDeveloper) {
-				ModalCommands.push(
-					modal(() => (
-						<ConfirmModal
-							title={i18n._(DEVELOPER_TOOLS_DESCRIPTOR)}
-							description={i18n._(DEVELOPER_TOOLS_ARE_AVAILABLE_FROM_THE_STAFF_BADGE_DESCRIPTOR)}
-							data-flx="messaging.markdown.renderers.link-renderer.handle-click.confirm-modal--2"
-						/>
-					)),
-				);
-			} else {
-				ModalCommands.push(
-					modal(() => (
-						<ConfirmModal
-							title={i18n._(LINK_UNAVAILABLE_DESCRIPTOR)}
-							description={i18n._(THIS_LINK_IS_NOT_AVAILABLE_FOR_YOUR_ACCOUNT_DESCRIPTOR)}
-							data-flx="messaging.markdown.renderers.link-renderer.handle-click.confirm-modal--3"
-						/>
-					)),
-				);
-			}
+			ModalCommands.push(
+				modal(() => (
+					<ConfirmModal
+						title={i18n._(LINK_UNAVAILABLE_DESCRIPTOR)}
+						description={i18n._(THIS_LINK_IS_NOT_AVAILABLE_FOR_YOUR_ACCOUNT_DESCRIPTOR)}
+						data-flx="messaging.markdown.renderers.link-renderer.handle-click.confirm-modal--3"
+					/>
+				)),
+			);
 		};
 	}
 	const settingsTarget = isAppProtocolUrl(url) ? parseUserSettingsDeepLink(url) : null;
@@ -160,13 +134,6 @@ export function getInAppLinkAction(url: string, context: InAppLinkContext): InAp
 					/>
 				)),
 			);
-		};
-	}
-	if (parseOAuthAuthorizeModalUrl(url)) {
-		return () => {
-			if (!openOAuthAuthorizeModalFromUrl(url)) {
-				void openExternalUrl(url);
-			}
 		};
 	}
 	let parsed: URL;

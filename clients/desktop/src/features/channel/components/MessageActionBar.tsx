@@ -13,7 +13,6 @@ import {
 import {REACT_WITH_EMOJI_DESCRIPTOR} from '@app/features/channel/components/QuickReactionsRow';
 import type {Channel} from '@app/features/channel/models/Channel';
 import {useQuickReactionEmojis} from '@app/features/channel/state/QuickReactionStore';
-import {MessageDebugModal} from '@app/features/devtools/components/debug/MessageDebugModal';
 import {EmojiPickerPopout} from '@app/features/emoji/components/popouts/EmojiPickerPopout';
 import EmojiPicker from '@app/features/emoji/state/EmojiPicker';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
@@ -43,7 +42,6 @@ import {
 	CopyLinkIcon,
 	CreateThreadIcon,
 	CrosspostIcon,
-	DebugMessageIcon,
 	DeleteIcon,
 	EditMessageIcon,
 	ForwardIcon,
@@ -55,15 +53,12 @@ import {
 } from '@app/features/ui/action_menu/ContextMenuIcons';
 import {MessageContextMenu} from '@app/features/ui/action_menu/MessageContextMenu';
 import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuCommands';
-import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
-import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as PopoutCommands from '@app/features/ui/commands/PopoutCommands';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {Popout} from '@app/features/ui/popover/PopoverPopout';
 import ContextMenu from '@app/features/ui/state/ContextMenu';
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
-import UserSettings from '@app/features/user/state/UserSettings';
 import {MessageStates} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -74,14 +69,6 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 const CLICK_TO_REACT_DESCRIPTOR = msg({
 	message: 'Click to react',
 	comment: 'Tooltip on the add-reaction button in the inline message hover action bar.',
-});
-const MESSAGE_DEBUG_DESCRIPTOR = msg({
-	message: 'Message debug',
-	comment: 'Title of the developer-mode message debug modal opened from the message action bar.',
-});
-const DEBUG_MESSAGE_DESCRIPTOR = msg({
-	message: 'Debug message',
-	comment: 'Developer-mode item in the message action bar overflow menu. Opens the message debug modal.',
 });
 const PUBLISH_DESCRIPTOR = msg({
 	message: 'Publish',
@@ -255,13 +242,12 @@ interface MessageActionBarCoreProps {
 		canCreateThread?: boolean;
 		isPreviewing?: boolean;
 	};
-	developerMode: boolean;
 	isActive: boolean;
 	onPopoutToggle?: (isOpen: boolean) => void;
 }
 
 const MessageActionBarCore: React.FC<MessageActionBarCoreProps> = observer(
-	({message, handleDelete, permissions, developerMode, isActive, onPopoutToggle}) => {
+	({message, handleDelete, permissions, isActive, onPopoutToggle}) => {
 		const {i18n} = useLingui();
 		const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
 		const moreOptionsButtonRef = useRef<HTMLButtonElement>(null);
@@ -359,17 +345,6 @@ const MessageActionBarCore: React.FC<MessageActionBarCoreProps> = observer(
 				}
 			};
 		}, [emojiPickerOpen, onPopoutToggle]);
-		const handleDebugClick = useCallback(() => {
-			ModalCommands.push(
-				modal(() => (
-					<MessageDebugModal
-						title={i18n._(MESSAGE_DEBUG_DESCRIPTOR)}
-						message={message}
-						data-flx="channel.message-action-bar.handle-debug-click.message-debug-modal"
-					/>
-				)),
-			);
-		}, [message, i18n]);
 		useEffect(() => {
 			const unsubscribe = ComponentBus.subscribe('EMOJI_PICKER_OPEN', (payload?: unknown) => {
 				const data = (payload ?? {}) as {messageId?: string};
@@ -493,19 +468,6 @@ const MessageActionBarCore: React.FC<MessageActionBarCoreProps> = observer(
 									))}
 								{showFullActions && (
 									<>
-										{developerMode && (
-											<MessageActionBarButton
-												icon={
-													<DebugMessageIcon
-														size={20}
-														data-flx="channel.message-action-bar.message-action-bar-core.debug-message-icon"
-													/>
-												}
-												label={i18n._(DEBUG_MESSAGE_DESCRIPTOR)}
-												onClick={handleDebugClick}
-												data-flx="channel.message-action-bar.message-action-bar-core.message-action-bar-button.debug-click"
-											/>
-										)}
 										<MessageActionBarButton
 											icon={
 												<CopyIdIcon
@@ -727,7 +689,6 @@ export const MessageActionBar = observer(
 		isActive: boolean;
 		onPopoutToggle?: (isOpen: boolean) => void;
 	}) => {
-		const developerMode = UserSettings.developerMode;
 		const permissions = useMessagePermissions(message, sourceChannel);
 		if (!permissions) {
 			return null;
@@ -737,7 +698,6 @@ export const MessageActionBar = observer(
 				message={message}
 				handleDelete={handleDelete}
 				permissions={permissions}
-				developerMode={developerMode}
 				isActive={isActive}
 				onPopoutToggle={onPopoutToggle}
 				data-flx="channel.message-action-bar.message-action-bar-core"

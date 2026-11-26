@@ -211,7 +211,6 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 		hasUnreadMessages: hasUnreadMessages(),
 		handlers,
 		openNestedSheet,
-		closeAllSheets,
 		i18n,
 	});
 	useEffect(() => {

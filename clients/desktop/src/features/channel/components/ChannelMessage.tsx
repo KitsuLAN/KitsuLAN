@@ -20,7 +20,6 @@ import {
 import {useMessageHoverState} from '@app/features/channel/components/MessageHoverState';
 import {MessageViewContextProvider} from '@app/features/channel/components/MessageViewContext';
 import type {Channel} from '@app/features/channel/models/Channel';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
 import {parse} from '@app/features/messaging/components/markdown/renderers';
 import {MarkdownContext} from '@app/features/messaging/components/markdown/renderers/RendererTypes';
@@ -188,7 +187,6 @@ export type MessageBehaviorOverrides = Partial<{
 	isEditing: boolean;
 	isReplying: boolean;
 	isHighlight: boolean;
-	forceUnknownMessageType: boolean;
 	contextMenuOpen: boolean;
 	disableContextMenu: boolean;
 	disableContextMenuTracking: boolean;
@@ -254,8 +252,6 @@ export const Message: React.FC<MessageProps> = observer((props) => {
 	const isEditing = behaviorOverrides?.isEditing ?? MessageEdit.isEditing(message.channelId, message.id);
 	const isReplying = behaviorOverrides?.isReplying ?? MessageReply.isReplying(message.channelId, message.id);
 	const isHighlight = behaviorOverrides?.isHighlight ?? MessageReply.isHighlight(message.id);
-	const forceUnknownMessageType =
-		behaviorOverrides?.forceUnknownMessageType ?? DeveloperOptions.forceUnknownMessageType;
 	const messageGroupSpacing =
 		behaviorOverrides?.messageGroupSpacing ?? Accessibility.getMessageGroupSpacingValue(messageDisplayCompact);
 	const authorName =
@@ -604,7 +600,7 @@ export const Message: React.FC<MessageProps> = observer((props) => {
 			onHeadingActivate,
 		],
 	);
-	const messageElement = getMessageComponent(message, channel, forceUnknownMessageType);
+	const messageElement = getMessageComponent(message, channel);
 	const messageComponent = (
 		<MessageViewContextProvider value={messageContextValue} data-flx="channel.message.message-view-context-provider">
 			{messageElement}

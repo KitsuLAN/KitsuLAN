@@ -2,7 +2,6 @@
 
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
 import type {AccountRestriction} from '@app/features/auth/state/AccountRestriction';
-import ExperimentAssignments from '@app/features/experiment/state/ExperimentAssignments';
 import {AccountScopedWork} from '@app/features/platform/state/AccountScopedWork';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {Logger} from '@app/features/platform/utils/AppLogger';
@@ -106,7 +105,6 @@ class Authentication {
 	}
 
 	handleLogout(options?: {skipRedirect?: boolean}): void {
-		ExperimentAssignments.reset();
 		this.handleMfaTicketClear();
 		this.handleAccountRestrictionClear();
 		if (!options?.skipRedirect) {

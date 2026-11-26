@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {startDomainMigrationTrigger} from '@app/features/app/domain_migration/DomainMigrationTrigger';
 import Initialization from '@app/features/app/state/Initialization';
 import {syncAccountUserData} from '@app/features/auth/state/AccountUserDataSync';
 import Authentication from '@app/features/auth/state/Authentication';
@@ -192,6 +191,5 @@ function handleReadyInternal(data: ReadyPayload, context: GatewayHandlerContext,
 	if (!context.setReady()) return;
 	Initialization.setReady();
 	Messages.handleGatewayReady();
-	startDomainMigrationTrigger();
 	scheduleAccountReadyWork(data.user.id);
 }

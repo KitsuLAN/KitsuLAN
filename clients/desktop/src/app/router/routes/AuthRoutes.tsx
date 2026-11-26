@@ -8,6 +8,7 @@ import {AuthLayout} from '@app/features/app/components/layout/AuthLayout';
 import {type AuthRoutePage, createAuthRoutePage} from '@app/features/auth/flow/AuthLoadableRoutePage';
 import {createRoute, type RouteBuilder} from '@app/features/platform/components/router/RouterBuilder';
 import {type NotFound, Redirect, type RouteContext} from '@app/features/platform/components/router/RouterTypes';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 const AuthorizeIPPage = createAuthRoutePage(
 	'AuthorizeIPPage',
@@ -23,10 +24,6 @@ const ForgotPasswordPage = createAuthRoutePage(
 	() => import('@app/kitsulan/auth/RecoverWithCodePage'),
 );
 const LoginPage = createAuthRoutePage('LoginPage', () => import('@app/features/auth/components/pages/LoginPage'));
-const OAuthAuthorizePage = createAuthRoutePage(
-	'OAuthAuthorizePage',
-	() => import('@app/features/auth/components/pages/OAuthAuthorizePage'),
-);
 const RecoverAccountPage = createAuthRoutePage(
 	'RecoverAccountPage',
 	// KitsuLAN: вход по коду восстановления вместо письма и ключа Fluxer.
@@ -188,13 +185,6 @@ const registerRoute = createAuthPageRoute({
 	dataFlx: 'app.router.auth-routes.register-page',
 	onEnter: AuthRouteRedirectPolicy.redirectRegisterToSignIn(() => Routes.LOGIN),
 });
-const oauthAuthorizeRoute = createAuthPageRoute({
-	id: 'oauthAuthorize',
-	path: Routes.OAUTH_AUTHORIZE,
-	page: OAuthAuthorizePage,
-	dataFlx: 'app.router.auth-routes.o-auth-authorize-page',
-	onEnter: AuthRouteRedirectPolicy.requireAuthentication,
-});
 const inviteRoutes = createShortLinkAuthRoutes({
 	id: 'invite',
 	dataFlxPrefix: 'app.router.auth-routes.invite',
@@ -273,7 +263,6 @@ export const authRouteTree = authLayoutRoute.addChildren([
 	loginRoute,
 	ssoCallbackRoute,
 	registerRoute,
-	oauthAuthorizeRoute,
 	inviteBaseRoute,
 	themeBaseRoute,
 	...inviteRoutes,
@@ -286,5 +275,6 @@ export const authRouteTree = authLayoutRoute.addChildren([
 	verifyEmailRoute,
 	authorizeIPRoute,
 	pendingRoute,
-	reportRoute,
+	// Страница жалоб спрятана, пока у ядра нет их команд (Р62).
+	...(KitsulanCapabilities.reports ? [reportRoute] : []),
 ]);

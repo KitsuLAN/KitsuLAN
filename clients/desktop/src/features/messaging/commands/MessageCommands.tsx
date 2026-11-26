@@ -12,14 +12,12 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Authentication from '@app/features/auth/state/Authentication';
 import {canReportMessage} from '@app/features/channel/components/MessageActionUtils';
 import Channels from '@app/features/channel/state/Channels';
-import DeveloperOptions from '@app/features/devtools/state/DeveloperOptions';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import GuildMatureContentAgree from '@app/features/guild/state/GuildMatureContentAgree';
 import {DELETE_MESSAGE_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import GuildMembers from '@app/features/member/state/GuildMembers';
 import {
 	type MessageFetchCacheHit,
-	resolveMessageFetchExecutionDecision,
 	resolveMessageFetchPreflightDecision,
 	resolveMessageFetchWindowCached,
 } from '@app/features/messaging/commands/MessageFetchStateMachine';
@@ -265,21 +263,6 @@ async function requestMissingGuildMembers(channelId: string, messages: Array<Wir
 		return;
 	}
 	await GuildMembers.hydrateMembers(guildId, userIds);
-}
-
-async function applyDeveloperFetchDelay(): Promise<void> {
-	if (!DeveloperOptions.slowMessageLoad) {
-		return;
-	}
-	logger.debug('Slow message load enabled, delaying by 3 seconds');
-	await new Promise((resolve) => setTimeout(resolve, 3000));
-}
-
-function handleForcedMessageLoadFailure(channelId: string, jump?: JumpOptions): Array<WireMessage> {
-	logger.debug('Force fail message loads enabled, simulating failure');
-	Messages.handleLoadMessages({channelId, jump});
-	Messages.handleLoadMessagesFailure({channelId});
-	return [];
 }
 
 async function requestChannelMessages(
@@ -540,14 +523,9 @@ export async function fetchMessages(
 		return true;
 	};
 	const promise = (async () => {
-		await applyDeveloperFetchDelay();
+		// Ждём такт: тело идёт после записи в pendingFetchPromises, повторный вызов увидит этот запрос.
+		await Promise.resolve();
 		if (!canCommit()) return [];
-		const executionDecision = resolveMessageFetchExecutionDecision({
-			forceFailure: DeveloperOptions.forceFailMessageLoads,
-		});
-		if (executionDecision.type === 'simulateFailure') {
-			return handleForcedMessageLoadFailure(channelId, jump);
-		}
 		if (options?.staleRefetch !== true) {
 			Messages.handleLoadMessages({channelId, jump});
 		}

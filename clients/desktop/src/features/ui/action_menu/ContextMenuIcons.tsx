@@ -19,7 +19,6 @@ import {
 	BookmarkSimpleIcon,
 	BootIcon,
 	BugBeetleIcon,
-	BugIcon,
 	CameraIcon,
 	CameraSlashIcon,
 	CaretDownIcon,
@@ -353,13 +352,6 @@ export const AddNoteIcon: React.FC<IconProps> = observer(({size = 16}) => (
 		data-flx="ui.action-menu.context-menu-icons.add-note-icon.note-pencil-icon"
 	/>
 ));
-export const DebugIcon: React.FC<IconProps> = observer(({size = 16}) => (
-	<BugBeetleIcon
-		size={remFromPx(size)}
-		weight="fill"
-		data-flx="ui.action-menu.context-menu-icons.debug-icon.bug-beetle-icon"
-	/>
-));
 export const EditMessageIcon: React.FC<IconProps> = observer(({size = 16}) => (
 	<PencilSimpleIcon
 		size={remFromPx(size)}
@@ -372,13 +364,6 @@ export const CopyMessageTextIcon: React.FC<IconProps> = observer(({size = 16}) =
 		size={remFromPx(size)}
 		weight="fill"
 		data-flx="ui.action-menu.context-menu-icons.copy-message-text-icon.phosphor-copy-icon"
-	/>
-));
-export const DebugMessageIcon: React.FC<IconProps> = observer(({size = 16}) => (
-	<BugIcon
-		size={remFromPx(size)}
-		weight="fill"
-		data-flx="ui.action-menu.context-menu-icons.debug-message-icon.bug-icon"
 	/>
 ));
 export const SpeakMessageIcon: React.FC<IconProps> = observer(({size = 16}) => (

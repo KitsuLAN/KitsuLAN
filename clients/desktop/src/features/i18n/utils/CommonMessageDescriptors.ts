@@ -407,10 +407,6 @@ export const COPY_CHANNEL_ID_DESCRIPTOR = msg({
 	message: 'Copy channel ID',
 	comment: 'Developer-mode action that copies a channel snowflake/ID to the clipboard.',
 });
-export const DEBUG_CHANNEL_DESCRIPTOR = msg({
-	message: 'Debug channel',
-	comment: 'Developer-mode action that opens the channel debug panel.',
-});
 export const FAILED_TO_PROCESS_CROPPED_IMAGE_DESCRIPTOR = msg({
 	message: 'Failed to process the cropped image. Try again.',
 	comment:
@@ -552,10 +548,6 @@ export const DEBUG_USER_DESCRIPTOR = msg({
 	message: 'Debug user',
 	comment: 'Developer-mode action that opens a user debug panel.',
 });
-export const CHANNEL_DEBUG_DESCRIPTOR = msg({
-	message: 'Channel debug',
-	comment: 'Title of the developer-mode channel debug modal (distinct from the action label that opens it).',
-});
 export const MUTE_COMMUNITY_DESCRIPTOR = msg({
 	message: 'Mute community',
 	comment: 'Generic action label that mutes notifications for an entire community.',
@@ -576,10 +568,6 @@ export const DIRECT_MESSAGE_DESCRIPTOR = msg({
 export const USERNAME_DESCRIPTOR = msg({
 	message: 'Username',
 	comment: 'Generic form-field label for a username.',
-});
-export const USER_DEBUG_DESCRIPTOR = msg({
-	message: 'User debug',
-	comment: 'Title of the developer-mode user debug modal.',
 });
 export const MUTE_CATEGORY_DESCRIPTOR = msg({
 	message: 'Mute category',
