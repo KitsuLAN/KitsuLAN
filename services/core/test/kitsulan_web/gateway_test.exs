@@ -1,128 +1,19 @@
 defmodule KitsulanWeb.GatewayTest do
   use KitsulanWeb.ConnCase, async: false
 
-  import KitsulanWeb.RpcHelpers
+  import KitsulanWeb.{GatewayHelpers, RpcHelpers}
 
   alias Kitsulan.Gateway.V1, as: GW
   alias Kitsulan.Guild.V1, as: G
-  alias Kitsulan.Guilds
-  alias Kitsulan.Guilds.Permissions
   alias Kitsulan.Identity.V1, as: Id
-  alias Kitsulan.Instance.SetupCode
-  alias Kitsulan.Instance.V1, as: Inst
   alias Kitsulan.Message.V1, as: M
   alias KitsulanWeb.GatewayClient, as: Client
 
   @guilds "kitsulan.guild.v1.GuildService"
   @messages "kitsulan.message.v1.MessageService"
 
-  setup_all do
-    {server, port} = Client.start_server()
-    on_exit(fn -> Process.exit(server, :normal) end)
-    {:ok, port: port}
-  end
-
-  setup :put_client_ip
-
-  setup do
-    on_exit(fn ->
-      for sup <- [Guilds.Supervisor, KitsulanWeb.Gateway.Supervisor],
-          {_, pid, _, _} <- DynamicSupervisor.which_children(sup),
-          do: DynamicSupervisor.terminate_child(sup, pid)
-
-      Application.delete_env(:kitsulan, :gateway)
-    end)
-  end
-
-  # Владелец; гильдия с #общий и #тайный (закрыт для @everyone);
-  # второй пользователь по инвайту.
-  setup %{conn: conn} do
-    setup_request = %Inst.SetupInstanceRequest{
-      setup_code: SetupCode.issue(),
-      instance_name: "Нора",
-      admin_handle: "owner",
-      admin_password: "пароль-владельца"
-    }
-
-    {:ok, setup} =
-      call(conn, "kitsulan.instance.v1.InstanceService", "SetupInstance", setup_request)
-
-    owner = setup.session.token
-
-    create = %G.CreateGuildRequest{
-      name: "Нора",
-      initial_channels: [
-        %G.InitialChannel{kind: :CHANNEL_KIND_TEXT, name: "общий"},
-        %G.InitialChannel{kind: :CHANNEL_KIND_TEXT, name: "тайный"}
-      ]
-    }
-
-    {:ok, %{guild: guild}} = call(conn, @guilds, "CreateGuild", create, token: owner)
-    {:ok, state} = Guilds.state(guild.guild_id)
-    channels = Map.new(state.channels, fn {id, c} -> {c.name, id} end)
-
-    hide = %G.SetPermissionOverwriteRequest{
-      guild_id: guild.guild_id,
-      channel_id: channels["тайный"],
-      overwrite: %G.PermissionOverwrite{
-        target: :OVERWRITE_TARGET_ROLE,
-        target_id: guild.guild_id,
-        deny: Permissions.mask([:view_channel])
-      }
-    }
-
-    {:ok, _} = call(conn, @guilds, "SetPermissionOverwrite", hide, token: owner)
-
-    invite = %G.CreateInviteRequest{guild_id: guild.guild_id}
-    {:ok, %{invite: invite}} = call(conn, @guilds, "CreateInvite", invite, token: owner)
-
-    register = %Id.RegisterRequest{
-      handle: "fox",
-      password: "пароль-лисы",
-      instance_invite: invite.code
-    }
-
-    {:ok, user} = call(conn, "kitsulan.identity.v1.IdentityService", "Register", register)
-
-    {:ok,
-     owner: owner,
-     user: user.session.token,
-     user_id: user.user.user_id,
-     guild_id: guild.guild_id,
-     public: channels["общий"],
-     secret: channels["тайный"]}
-  end
-
-  # --- Помощники ---
-
-  defp identify(port, token) do
-    client = Client.connect(port)
-    {client, %GW.ServerFrame{kind: {:hello, hello}}} = Client.recv(client)
-
-    client =
-      Client.send_frame(client, %GW.ClientFrame{
-        kind: {:identify, %GW.Identify{token: token, protocol_version: 1}}
-      })
-
-    {client, %GW.ServerFrame{seq: 0, kind: {:ready, ready}}} = Client.recv(client)
-    {client, ready, hello}
-  end
-
-  defp say(conn, ctx, token, channel, content, nonce \\ 0) do
-    request = %M.SendMessageRequest{
-      guild_id: ctx.guild_id,
-      channel_id: channel,
-      content: content,
-      nonce: nonce
-    }
-
-    {:ok, sent} = call(conn, @messages, "SendMessage", request, token: token)
-    sent
-  end
-
-  defp next_event(client, timeout \\ 2_000) do
-    Client.recv_until(client, &match?(%GW.ServerFrame{kind: {:event, _}}, &1), timeout)
-  end
+  setup_all :start_gateway
+  setup [:put_client_ip, :reset_runtime, :gateway_world]
 
   # --- Тесты ---
 

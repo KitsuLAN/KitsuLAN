@@ -17,12 +17,34 @@ defmodule Kitsulan.Guilds.State do
           channels: %{non_neg_integer() => Channel.t()},
           members: %{non_neg_integer() => Member.t()},
           bans: MapSet.t(non_neg_integer()),
-          sessions: %{pid() => non_neg_integer()}
+          sessions: %{pid() => non_neg_integer()},
+          online: MapSet.t(non_neg_integer()),
+          watchers: %{pid() => MapSet.t(non_neg_integer())},
+          typing: %{{non_neg_integer(), non_neg_integer()} => integer()},
+          counts_sent: {non_neg_integer(), non_neg_integer()} | nil,
+          counts_timer: reference() | nil
         }
 
-  # `sessions` — сессии шлюза участников, подписанные на гильдию (pid → user_id);
-  # их ведёт процесс гильдии, команды их не трогают.
-  defstruct [:guild, roles: %{}, channels: %{}, members: %{}, bans: MapSet.new(), sessions: %{}]
+  # Поля ниже `bans` — состояние времени работы, их ведёт процесс гильдии,
+  # команды их не трогают:
+  # * sessions — сессии шлюза участников, подписанные на гильдию (pid → user_id);
+  # * online — участники в сети (Kitsulan.Presence);
+  # * watchers — за чьим присутствием следит сессия в большой гильдии (WatchPresence);
+  # * typing — когда участник последний раз «печатал» в канале (глушение повторов);
+  # * counts_sent, counts_timer — последние разосланные счётчики и таймер рассылки.
+  defstruct [
+    :guild,
+    roles: %{},
+    channels: %{},
+    members: %{},
+    bans: MapSet.new(),
+    sessions: %{},
+    online: MapSet.new(),
+    watchers: %{},
+    typing: %{},
+    counts_sent: nil,
+    counts_timer: nil
+  ]
 
   @spec load(non_neg_integer()) :: {:ok, t()} | :not_found
   def load(guild_id) do

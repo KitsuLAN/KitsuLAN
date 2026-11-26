@@ -75,7 +75,7 @@ defmodule KitsulanWeb.Gateway.Wire do
       roles: snapshot.roles |> Enum.sort_by(& &1.position) |> Enum.map(&Proto.role/1),
       self_member: Proto.member(snapshot.self_member),
       member_count: snapshot.member_count,
-      online_count: 0,
+      online_count: snapshot.online_count,
       channel_states:
         for id <- text_ids do
           state = Map.get(states, id, %ChannelState{channel_id: id, pts: 0, last_message_id: 0})
@@ -154,4 +154,56 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def read_state_updated(view),
     do: {:read_state_updated, %GW.ReadStateUpdated{read_state: Proto.read_state(view)}}
+
+  # --- Мимолётное (seq 0, вне буфера повтора) ---
+
+  @statuses %{
+    online: :PRESENCE_STATUS_ONLINE,
+    idle: :PRESENCE_STATUS_IDLE,
+    do_not_disturb: :PRESENCE_STATUS_DO_NOT_DISTURB,
+    offline: :PRESENCE_STATUS_OFFLINE
+  }
+
+  def presence_status(status), do: Map.fetch!(@statuses, status)
+
+  @doc "Статус из кадра клиента; UNSPECIFIED и незнакомое — «в сети»."
+  def status_from_proto(value) do
+    Enum.find_value(@statuses, :online, fn {status, proto} -> if proto == value, do: status end)
+  end
+
+  def presence(user_id, status),
+    do: %GW.Presence{user_id: user_id, status: presence_status(status)}
+
+  def presence_updated(user_id, status),
+    do: {:presence_updated, %GW.PresenceUpdated{presence: presence(user_id, status)}}
+
+  def typing_started(guild_id, channel_id, user_id, ttl_ms) do
+    {:typing_started,
+     %GW.TypingStarted{
+       guild_id: guild_id,
+       channel_id: channel_id,
+       user_id: user_id,
+       ttl_ms: ttl_ms
+     }}
+  end
+
+  def guild_counts(guild_id, members, online) do
+    {:guild_counts_updated,
+     %GW.GuildCountsUpdated{guild_id: guild_id, member_count: members, online_count: online}}
+  end
+
+  def members_chunk(guild_id, rows, nonce) do
+    {:members_chunk,
+     %GW.MembersChunk{
+       guild_id: guild_id,
+       members: Enum.map(rows, &Proto.member(&1.member)),
+       users: Enum.map(rows, &Proto.user(&1.user)),
+       presences: Enum.map(rows, &presence(&1.user.id, &1.status)),
+       nonce: nonce,
+       done: true
+     }}
+  end
+
+  def rate_limited(retry_after_ms),
+    do: %GW.ServerFrame{kind: {:rate_limited, %GW.RateLimited{retry_after_ms: retry_after_ms}}}
 end

@@ -207,8 +207,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
          preview: %V1.GuildPreview{
            guild: Proto.guild(preview.guild),
            member_count: preview.member_count,
-           # Присутствие появится в Ш4.
-           online_count: 0
+           online_count: preview.online_count
          }
        }}
     end

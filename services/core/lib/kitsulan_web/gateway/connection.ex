@@ -7,6 +7,11 @@ defmodule KitsulanWeb.Gateway.Connection do
   Порядок: `Hello` → `Identify` (новая сессия, `Ready`) или `Resume`
   (`Resumed` и пропущенные события) → события и пульс. Только бинарные
   кадры; один кадр WebSocket — один `ClientFrame`.
+
+  Команды после входа (присутствие, «печатает…», участники) — в пределах
+  `client_frames` за `client_frames_window_ms`. Сверх предела кадры
+  отбрасываются, клиент один раз получает `RateLimited`; вдвое сверх —
+  `RateLimited` и закрытие 4006. Пульс в предел не входит.
   """
 
   @behaviour WebSock
@@ -15,7 +20,14 @@ defmodule KitsulanWeb.Gateway.Connection do
   alias Kitsulan.Identity
   alias KitsulanWeb.Gateway.{Session, Wire}
 
-  defstruct [:session, :session_ref, :last_heartbeat, :interval]
+  defstruct [
+    :session,
+    :session_ref,
+    :last_heartbeat,
+    :interval,
+    window_start: nil,
+    window_used: 0
+  ]
 
   @impl true
   def init(_opts) do
@@ -55,7 +67,8 @@ defmodule KitsulanWeb.Gateway.Connection do
       true ->
         case Identity.authenticate(identify.token) do
           {:ok, %{user: user, device: device}} ->
-            {:ok, session, ready} = Session.start(user, device, self())
+            status = Wire.status_from_proto(identify.status)
+            {:ok, session, ready} = Session.start(user, device, self(), status)
 
             state = %{
               state
@@ -104,7 +117,32 @@ defmodule KitsulanWeb.Gateway.Connection do
   defp handle_frame(_other, %{session: nil} = state),
     do: close(4002, "сначала Identify или Resume", state)
 
-  # Присутствие, «печатает…», участники — Ш4.3.
+  defp handle_frame({:update_presence, %GW.UpdatePresence{status: status}}, state) do
+    limited(state, fn ->
+      Session.update_presence(state.session, Wire.status_from_proto(status))
+    end)
+  end
+
+  defp handle_frame({:start_typing, %GW.StartTyping{} = typing}, state) do
+    limited(state, fn -> Session.typing(state.session, typing.guild_id, typing.channel_id) end)
+  end
+
+  defp handle_frame({:watch_presence, %GW.WatchPresence{} = watch}, state) do
+    limited(state, fn -> Session.watch(state.session, watch.guild_id, watch.user_ids) end)
+  end
+
+  defp handle_frame({:request_members, %GW.RequestMembers{} = request}, state) do
+    limited(state, fn ->
+      Session.request_members(state.session, %{
+        guild_id: request.guild_id,
+        query: request.query,
+        limit: request.limit,
+        nonce: request.nonce
+      })
+    end)
+  end
+
+  # Пустой кадр или вид из будущей версии — пропустить.
   defp handle_frame(_other, state), do: {:ok, state}
 
   # --- Сообщения процесса ---
@@ -136,6 +174,44 @@ defmodule KitsulanWeb.Gateway.Connection do
     {:ok, GW.ClientFrame.decode(data)}
   rescue
     Protobuf.DecodeError -> :error
+  end
+
+  # Фиксированное окно на соединение: в пределе — выполнить; первый кадр
+  # сверх — RateLimited; вдвое сверх — RateLimited и закрытие.
+  defp limited(state, action) do
+    {limit, window_ms} = frame_limits()
+    now = now()
+
+    {start, used} =
+      if state.window_start == nil or now - state.window_start >= window_ms,
+        do: {now, 1},
+        else: {state.window_start, state.window_used + 1}
+
+    state = %{state | window_start: start, window_used: used}
+    retry_after = max(start + window_ms - now, 1)
+
+    cond do
+      used <= limit ->
+        action.()
+        {:ok, state}
+
+      used == limit + 1 ->
+        {:push, {:binary, Wire.encode(Wire.rate_limited(retry_after))}, state}
+
+      used > 2 * limit ->
+        {:stop, :normal, {4006, "слишком часто"},
+         [{:binary, Wire.encode(Wire.rate_limited(retry_after))}], state}
+
+      true ->
+        {:ok, state}
+    end
+  end
+
+  defp frame_limits do
+    gateway = Application.get_env(:kitsulan, :gateway, [])
+
+    {Keyword.get(gateway, :client_frames, 120),
+     Keyword.get(gateway, :client_frames_window_ms, 60_000)}
   end
 
   defp invalid_session(state),

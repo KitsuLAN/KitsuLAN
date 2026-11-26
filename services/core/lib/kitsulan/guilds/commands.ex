@@ -347,8 +347,14 @@ defmodule Kitsulan.Guilds.Commands do
   @doc "Инвайт и вид гильдии до вступления: без проверки прав."
   def preview(%State{} = state, code) do
     with {:ok, invite} <- usable_invite(state, code) do
-      {:ok, %{invite: invite, guild: state.guild, member_count: map_size(state.members)}, state,
-       []}
+      preview = %{
+        invite: invite,
+        guild: state.guild,
+        member_count: map_size(state.members),
+        online_count: MapSet.size(state.online)
+      }
+
+      {:ok, preview, state, []}
     end
   end
 
