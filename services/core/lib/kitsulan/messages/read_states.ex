@@ -1,0 +1,159 @@
+defmodule Kitsulan.Messages.ReadStates do
+  @moduledoc """
+  Прочитанное и упоминания. Непрочитанное считает сервер (Р19): удаления и
+  права клиент сам честно не учтёт.
+
+  Пока пользователь ничего не отметил в канале, строки нет, а отсчёт идёт
+  от его вступления в гильдию — Snowflake того момента. Поэтому строки при
+  вступлении не создаются, а старое не считается непрочитанным.
+  """
+
+  import Ecto.Query
+
+  alias Kitsulan.{Repo, Snowflake}
+  alias Kitsulan.Messages.{Message, ReadState}
+
+  # Дальше клиент показывает «999+».
+  @count_cap 1_000
+
+  @type view :: %{
+          channel_id: non_neg_integer(),
+          last_read_message_id: non_neg_integer(),
+          unread_count: non_neg_integer(),
+          mention_count: non_neg_integer()
+        }
+
+  @doc "Отсчёт по умолчанию: Snowflake момента вступления."
+  @spec default_last_read(DateTime.t()) :: non_neg_integer()
+  def default_last_read(%DateTime{} = joined_at) do
+    ms = max(DateTime.to_unix(joined_at, :millisecond), Snowflake.epoch_ms())
+    Snowflake.compose(ms, 0, 0)
+  end
+
+  @doc "Отправил сообщение — значит, прочитал всё до него."
+  def mark_read!(user_id, channel_id, message_id) do
+    Repo.insert_all(
+      ReadState,
+      [
+        %{
+          user_id: user_id,
+          channel_id: channel_id,
+          last_read_message_id: message_id,
+          mention_count: 0
+        }
+      ],
+      on_conflict:
+        from(r in ReadState,
+          update: [
+            set: [
+              last_read_message_id:
+                fragment("GREATEST(?, EXCLUDED.last_read_message_id)", r.last_read_message_id),
+              mention_count: 0
+            ]
+          ]
+        ),
+      conflict_target: [:user_id, :channel_id]
+    )
+  end
+
+  @doc "+1 упоминание каждому из `user_ids`; строки нет — создаётся с отсчётом от вступления."
+  def add_mention!([], _channel_id, _state), do: :ok
+
+  def add_mention!(user_ids, channel_id, state) do
+    rows =
+      for user_id <- user_ids do
+        %{
+          user_id: user_id,
+          channel_id: channel_id,
+          last_read_message_id: default_last_read(state.members[user_id].joined_at),
+          mention_count: 1
+        }
+      end
+
+    Repo.insert_all(ReadState, rows,
+      on_conflict: from(r in ReadState, update: [inc: [mention_count: 1]]),
+      conflict_target: [:user_id, :channel_id]
+    )
+
+    :ok
+  end
+
+  @doc """
+  Отметка прочитанного: только растёт (повтор и старый id безвредны);
+  упоминания пересчитываются после новой отметки.
+  """
+  @spec ack!(non_neg_integer(), non_neg_integer(), non_neg_integer(), map()) :: view()
+  def ack!(user_id, channel_id, message_id, member) do
+    current = get(user_id, channel_id, member)
+    last_read = max(current.last_read_message_id, message_id)
+    mentions = count_mentions(channel_id, user_id, member.role_ids, last_read)
+
+    Repo.insert_all(
+      ReadState,
+      [
+        %{
+          user_id: user_id,
+          channel_id: channel_id,
+          last_read_message_id: last_read,
+          mention_count: mentions
+        }
+      ],
+      on_conflict: [set: [last_read_message_id: last_read, mention_count: mentions]],
+      conflict_target: [:user_id, :channel_id]
+    )
+
+    view(%ReadState{
+      user_id: user_id,
+      channel_id: channel_id,
+      last_read_message_id: last_read,
+      mention_count: mentions
+    })
+  end
+
+  @doc "Прочитанное в канале; строки нет — отсчёт от вступления."
+  @spec get(non_neg_integer(), non_neg_integer(), map()) :: ReadState.t()
+  def get(user_id, channel_id, member) do
+    Repo.get_by(ReadState, user_id: user_id, channel_id: channel_id) ||
+      %ReadState{
+        user_id: user_id,
+        channel_id: channel_id,
+        last_read_message_id: default_last_read(member.joined_at),
+        mention_count: 0
+      }
+  end
+
+  @doc "Вид для клиента: с непрочитанным, посчитанным на сервере."
+  @spec view(ReadState.t()) :: view()
+  def view(%ReadState{} = state) do
+    %{
+      channel_id: state.channel_id,
+      last_read_message_id: state.last_read_message_id,
+      unread_count:
+        count(unread_query(state.channel_id, state.user_id, state.last_read_message_id)),
+      mention_count: state.mention_count
+    }
+  end
+
+  defp unread_query(channel_id, user_id, last_read) do
+    from m in Message,
+      where: m.channel_id == ^channel_id and m.id > ^last_read,
+      where: is_nil(m.author_id) or m.author_id != ^user_id
+  end
+
+  defp count_mentions(channel_id, user_id, role_ids, last_read) do
+    channel_id
+    |> unread_query(user_id, last_read)
+    |> where(
+      [m],
+      m.mention_everyone or fragment("? = ANY(?)", ^user_id, m.mention_user_ids) or
+        fragment("? && ?", m.mention_role_ids, type(^role_ids, {:array, :integer}))
+    )
+    |> count()
+  end
+
+  defp count(query) do
+    Repo.one(
+      from s in subquery(query |> select([m], m.id) |> limit(@count_cap)), select: count(s.id)
+    )
+  end
+end

@@ -184,6 +184,60 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  # --- Сообщения ---
+
+  @doc "Сообщение глазами `viewer_id`: `nonce` видит только автор."
+  def message(message, viewer_id, replies) do
+    %Kitsulan.Message.V1.Message{
+      message_id: message.id,
+      guild_id: message.guild_id || 0,
+      channel_id: message.channel_id,
+      author_id: message.author_id || 0,
+      content: message.content,
+      edited_at_ms: to_ms(message.edited_at),
+      reply_to: reply_preview(message.reply_to_id, replies),
+      mention_user_ids: message.mention_user_ids,
+      mention_role_ids: message.mention_role_ids,
+      mention_everyone: message.mention_everyone,
+      nonce: if(message.author_id == viewer_id, do: message.nonce, else: 0)
+    }
+  end
+
+  defp reply_preview(nil, _replies), do: nil
+
+  defp reply_preview(id, replies) do
+    case Map.get(replies, id) do
+      nil ->
+        %Kitsulan.Message.V1.ReplyPreview{message_id: id, deleted: true}
+
+      reply ->
+        %Kitsulan.Message.V1.ReplyPreview{
+          message_id: id,
+          author_id: reply.author_id || 0,
+          content_preview: String.slice(reply.content, 0, 100)
+        }
+    end
+  end
+
+  def channel_state(state, guild_id) do
+    %Kitsulan.Message.V1.ChannelState{
+      guild_id: guild_id,
+      channel_id: state.channel_id,
+      pts: state.pts,
+      last_message_id: state.last_message_id
+    }
+  end
+
+  def read_state(view) do
+    %Kitsulan.Message.V1.ReadState{
+      guild_id: view.guild_id,
+      channel_id: view.channel_id,
+      last_read_message_id: view.last_read_message_id,
+      unread_count: view.unread_count,
+      mention_count: view.mention_count
+    }
+  end
+
   defp from_proto(map, value),
     do: Enum.find_value(map, fn {atom, proto} -> if proto == value, do: atom end)
 

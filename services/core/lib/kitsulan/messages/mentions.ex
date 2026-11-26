@@ -1,0 +1,66 @@
+defmodule Kitsulan.Messages.Mentions do
+  @moduledoc """
+  Упоминания в тексте сообщения (контракт — `message.v1.Message.content`):
+  `<@user_id>`, `<@&role_id>`, `@everyone`. Ядро само выделяет их и
+  проверяет: упомянуть можно участника гильдии; роль — если она
+  `mentionable` или у автора есть `mention_everyone`; `@everyone` — только
+  с `mention_everyone` в канале. Остальное остаётся просто текстом.
+  """
+
+  alias Kitsulan.Guilds.{Permissions, State}
+
+  @user ~r/<@(\d{1,20})>/
+  @role ~r/<@&(\d{1,20})>/
+  @everyone ~r/(?:^|[^\w])@everyone(?:$|[^\w])/u
+  @max_mentions 100
+
+  @type t :: %{user_ids: [non_neg_integer()], role_ids: [non_neg_integer()], everyone: boolean()}
+
+  @spec parse(String.t(), State.t(), non_neg_integer(), non_neg_integer()) :: t()
+  def parse(content, %State{} = state, author_id, channel_id) do
+    mask = Permissions.in_channel(state, author_id, channel_id)
+    may_mention_everyone = Permissions.has?(mask, :mention_everyone)
+
+    %{
+      user_ids: ids(@user, content) |> Enum.filter(&Map.has_key?(state.members, &1)),
+      role_ids:
+        ids(@role, content)
+        |> Enum.filter(fn id ->
+          role = state.roles[id]
+          role != nil and id != state.guild.id and (role.mentionable or may_mention_everyone)
+        end),
+      everyone: may_mention_everyone and Regex.match?(@everyone, content)
+    }
+  end
+
+  @doc "Кого упомянули на деле: участники, их роли, @everyone; видят канал; кроме автора."
+  @spec recipients(t(), State.t(), non_neg_integer(), non_neg_integer()) :: [non_neg_integer()]
+  def recipients(mentions, %State{} = state, author_id, channel_id) do
+    role_ids = MapSet.new(mentions.role_ids)
+
+    candidates =
+      if mentions.everyone do
+        Map.keys(state.members)
+      else
+        by_role =
+          for {user_id, member} <- state.members,
+              Enum.any?(member.role_ids, &MapSet.member?(role_ids, &1)),
+              do: user_id
+
+        Enum.uniq(mentions.user_ids ++ by_role)
+      end
+
+    Enum.filter(candidates, fn user_id ->
+      user_id != author_id and
+        Permissions.has?(Permissions.in_channel(state, user_id, channel_id), :view_channel)
+    end)
+  end
+
+  defp ids(regex, content) do
+    regex
+    |> Regex.scan(content, capture: :all_but_first)
+    |> Enum.map(fn [id] -> String.to_integer(id) end)
+    |> Enum.uniq()
+    |> Enum.take(@max_mentions)
+  end
+end

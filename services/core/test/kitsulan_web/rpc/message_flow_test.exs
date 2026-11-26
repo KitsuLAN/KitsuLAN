@@ -1,0 +1,323 @@
+defmodule KitsulanWeb.Rpc.MessageFlowTest do
+  use KitsulanWeb.ConnCase, async: false
+
+  import Ecto.Query
+  import KitsulanWeb.RpcHelpers
+
+  alias Kitsulan.Guild.V1, as: G
+  alias Kitsulan.Guilds
+  alias Kitsulan.Identity.V1, as: Id
+  alias Kitsulan.Instance.SetupCode
+  alias Kitsulan.Instance.V1, as: Inst
+  alias Kitsulan.Message.V1, as: M
+  alias Kitsulan.Messages.Change
+  alias Kitsulan.Repo
+
+  @messages "kitsulan.message.v1.MessageService"
+
+  setup :put_client_ip
+
+  setup do
+    on_exit(fn ->
+      for {_, pid, _, _} <- DynamicSupervisor.which_children(Guilds.Supervisor) do
+        DynamicSupervisor.terminate_child(Guilds.Supervisor, pid)
+      end
+    end)
+  end
+
+  # Владелец, гильдия с #общий и голосовым, одно сообщение до вступления
+  # второго пользователя, второй пользователь — по инвайту.
+  setup %{conn: conn} do
+    setup_request = %Inst.SetupInstanceRequest{
+      setup_code: SetupCode.issue(),
+      instance_name: "Нора",
+      admin_handle: "owner",
+      admin_password: "пароль-владельца"
+    }
+
+    {:ok, setup} =
+      call(conn, "kitsulan.instance.v1.InstanceService", "SetupInstance", setup_request)
+
+    owner = setup.session.token
+
+    create = %G.CreateGuildRequest{
+      name: "Нора",
+      initial_channels: [
+        %G.InitialChannel{kind: :CHANNEL_KIND_TEXT, name: "общий"},
+        %G.InitialChannel{kind: :CHANNEL_KIND_VOICE, name: "Голос"}
+      ]
+    }
+
+    {:ok, %{guild: guild}} =
+      call(conn, "kitsulan.guild.v1.GuildService", "CreateGuild", create, token: owner)
+
+    {:ok, state} = Guilds.state(guild.guild_id)
+    channels = Map.new(state.channels, fn {id, c} -> {c.name, id} end)
+    ctx = %{guild_id: guild.guild_id, channel_id: channels["общий"], voice_id: channels["Голос"]}
+
+    {:ok, _} = send_message(conn, ctx, owner, "до вступления")
+
+    invite = %G.CreateInviteRequest{guild_id: guild.guild_id}
+
+    {:ok, %{invite: invite}} =
+      call(conn, "kitsulan.guild.v1.GuildService", "CreateInvite", invite, token: owner)
+
+    register = %Id.RegisterRequest{
+      handle: "fox",
+      password: "пароль-лисы",
+      instance_invite: invite.code
+    }
+
+    {:ok, user} = call(conn, "kitsulan.identity.v1.IdentityService", "Register", register)
+
+    {:ok,
+     Map.merge(ctx, %{
+       owner: owner,
+       owner_id: setup.admin.user_id,
+       user: user.session.token,
+       user_id: user.user.user_id
+     })}
+  end
+
+  defp send_message(conn, ctx, token, content, opts \\ []) do
+    request = %M.SendMessageRequest{
+      guild_id: ctx.guild_id,
+      channel_id: Keyword.get(opts, :channel_id, ctx.channel_id),
+      content: content,
+      nonce: Keyword.get(opts, :nonce, 0)
+    }
+
+    call(conn, @messages, "SendMessage", request, token: token)
+  end
+
+  defp history(conn, ctx, token, anchor \\ nil, limit \\ 0) do
+    request = %M.GetHistoryRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.channel_id,
+      anchor: anchor,
+      limit: limit
+    }
+
+    call(conn, @messages, "GetHistory", request, token: token)
+  end
+
+  defp changes(conn, ctx, token, since) do
+    request = %M.GetChannelChangesRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.channel_id,
+      since_pts: since
+    }
+
+    call(conn, @messages, "GetChannelChanges", request, token: token)
+  end
+
+  defp read_state(conn, ctx, token, message_id \\ 0) do
+    request = %M.AckReadRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.channel_id,
+      message_id: message_id
+    }
+
+    {:ok, %{read_state: state}} = call(conn, @messages, "AckRead", request, token: token)
+    state
+  end
+
+  test "история несёт людей рядом с сообщениями (Р20)", %{conn: conn} = ctx do
+    {:ok, _} = send_message(conn, ctx, ctx.owner, "второе")
+
+    {:ok, page} = history(conn, ctx, ctx.user)
+
+    assert Enum.map(page.messages, & &1.content) == ["до вступления", "второе"]
+    assert [%{handle: "owner"}] = page.users
+    assert [%{user_id: owner_id}] = page.members
+    assert owner_id == ctx.owner_id
+    assert page.state.pts == 2
+    refute page.has_older
+  end
+
+  test "повтор с тем же nonce не плодит сообщений; nonce видит только автор",
+       %{conn: conn} = ctx do
+    {:ok, first} = send_message(conn, ctx, ctx.owner, "один раз", nonce: 777)
+    {:ok, again} = send_message(conn, ctx, ctx.owner, "один раз", nonce: 777)
+
+    assert again.message.message_id == first.message.message_id
+    assert again.pts == first.pts
+
+    {:ok, owner_page} = history(conn, ctx, ctx.owner)
+    {:ok, user_page} = history(conn, ctx, ctx.user)
+
+    assert length(owner_page.messages) == 2
+    assert List.last(owner_page.messages).nonce == 777
+    assert List.last(user_page.messages).nonce == 0
+  end
+
+  test "правка, удаление и новое, пока клиент был офлайн, доходят догонкой",
+       %{conn: conn} = ctx do
+    {:ok, a} = send_message(conn, ctx, ctx.owner, "старое")
+    {:ok, b} = send_message(conn, ctx, ctx.owner, "лишнее")
+    {:ok, cached} = history(conn, ctx, ctx.user)
+    since = cached.state.pts
+
+    edit = %M.EditMessageRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.channel_id,
+      message_id: a.message.message_id,
+      content: "исправленное"
+    }
+
+    {:ok, %{applied: true}} = call(conn, @messages, "EditMessage", edit, token: ctx.owner)
+
+    delete = %M.DeleteMessagesRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.channel_id,
+      message_ids: [b.message.message_id]
+    }
+
+    {:ok, %{pts: deleted_pts}} = call(conn, @messages, "DeleteMessages", delete, token: ctx.owner)
+    {:ok, c} = send_message(conn, ctx, ctx.owner, "новое")
+
+    {:ok, %{result: {:changes, got}}} = changes(conn, ctx, ctx.user, since)
+
+    assert [
+             %{kind: {:upserted, %{content: "исправленное", edited_at_ms: edited}}},
+             %{kind: {:deleted, %{message_ids: [deleted_id]}}, pts: ^deleted_pts},
+             %{kind: {:upserted, %{content: "новое"}}}
+           ] = got.changes
+
+    assert edited > 0
+    assert deleted_id == b.message.message_id
+    assert got.pts == c.pts
+    refute got.has_more
+
+    # Уже догнал — пусто.
+    {:ok, %{result: {:changes, empty}}} = changes(conn, ctx, ctx.user, got.pts)
+    assert empty.changes == []
+  end
+
+  test "журнал уже не помнит пропущенного — ChannelTooLong", %{conn: conn} = ctx do
+    for n <- 1..3, do: {:ok, _} = send_message(conn, ctx, ctx.owner, "#{n}")
+    Repo.delete_all(from c in Change, where: c.channel_id == ^ctx.channel_id and c.pts < 4)
+
+    {:ok, %{result: {:too_long, too_long}}} = changes(conn, ctx, ctx.user, 0)
+
+    assert Enum.map(too_long.messages, & &1.content) == ["до вступления", "1", "2", "3"]
+    assert too_long.pts == 4
+  end
+
+  test "непрочитанное считает сервер; до вступления — не непрочитанное", %{conn: conn} = ctx do
+    assert %{unread_count: 0, mention_count: 0} = read_state(conn, ctx, ctx.user)
+
+    {:ok, _} = send_message(conn, ctx, ctx.owner, "просто так")
+    {:ok, last} = send_message(conn, ctx, ctx.owner, "эй <@#{ctx.user_id}>, глянь")
+
+    assert %{unread_count: 2, mention_count: 1} = read_state(conn, ctx, ctx.user)
+
+    assert %{unread_count: 0, mention_count: 0} =
+             read_state(conn, ctx, ctx.user, last.message.message_id)
+
+    # Своё сообщение — сразу прочитанное.
+    assert %{unread_count: 0} = read_state(conn, ctx, ctx.owner)
+  end
+
+  test "@everyone без права — просто текст", %{conn: conn} = ctx do
+    {:ok, sent} = send_message(conn, ctx, ctx.user, "@everyone привет")
+    refute sent.message.mention_everyone
+
+    assert %{mention_count: 0} = read_state(conn, ctx, ctx.owner)
+  end
+
+  test "права на правку и удаление", %{conn: conn} = ctx do
+    {:ok, owners} = send_message(conn, ctx, ctx.owner, "владельца")
+    {:ok, users} = send_message(conn, ctx, ctx.user, "лисы")
+
+    edit = %M.EditMessageRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.channel_id,
+      message_id: owners.message.message_id,
+      content: "взлом"
+    }
+
+    assert {:error, "permission_denied", _, _} =
+             call(conn, @messages, "EditMessage", edit, token: ctx.user)
+
+    delete_owners = %M.DeleteMessagesRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.channel_id,
+      message_ids: [owners.message.message_id]
+    }
+
+    assert {:error, "permission_denied", _, _} =
+             call(conn, @messages, "DeleteMessages", delete_owners, token: ctx.user)
+
+    delete_users = %{delete_owners | message_ids: [users.message.message_id]}
+
+    assert {:ok, %{pts: pts}} =
+             call(conn, @messages, "DeleteMessages", delete_users, token: ctx.owner)
+
+    assert pts > 0
+
+    # Повтор по уже удалённому — успех без изменения.
+    assert {:ok, %{pts: 0}} =
+             call(conn, @messages, "DeleteMessages", delete_users, token: ctx.owner)
+  end
+
+  test "офлайн-правка старше применённой не применяется (Р23)", %{conn: conn} = ctx do
+    {:ok, sent} = send_message(conn, ctx, ctx.owner, "черновик")
+
+    edit = fn content, at ->
+      request = %M.EditMessageRequest{
+        guild_id: ctx.guild_id,
+        channel_id: ctx.channel_id,
+        message_id: sent.message.message_id,
+        content: content,
+        issued_at_ms: at
+      }
+
+      call(conn, @messages, "EditMessage", request, token: ctx.owner)
+    end
+
+    now = System.os_time(:millisecond)
+    assert {:ok, %{applied: true}} = edit.("с ноутбука", now)
+
+    assert {:ok, %{applied: false, message: %{content: "с ноутбука"}}} =
+             edit.("с телефона", now - 60_000)
+  end
+
+  test "страницы истории: до, после, вокруг", %{conn: conn} = ctx do
+    sent = for n <- 1..10, do: elem(send_message(conn, ctx, ctx.owner, "#{n}"), 1).message
+    fifth = Enum.at(sent, 4).message_id
+
+    {:ok, around} = history(conn, ctx, ctx.user, {:around_id, fifth}, 4)
+    assert Enum.map(around.messages, & &1.content) == ["3", "4", "5", "6"]
+    assert around.has_older and around.has_newer
+
+    {:ok, before} = history(conn, ctx, ctx.user, {:before_id, fifth}, 2)
+    assert Enum.map(before.messages, & &1.content) == ["3", "4"]
+    assert before.has_older and before.has_newer
+
+    {:ok, after_} = history(conn, ctx, ctx.user, {:after_id, fifth}, 100)
+    assert Enum.map(after_.messages, & &1.content) == ~w(6 7 8 9 10)
+    refute after_.has_newer
+  end
+
+  test "в голосовой канал не пишут", %{conn: conn} = ctx do
+    assert {:error, "invalid_argument", _, _} =
+             send_message(conn, ctx, ctx.owner, "алло", channel_id: ctx.voice_id)
+  end
+
+  test "уборка удаляет журнал старше срока инстанса", ctx do
+    old = DateTime.add(DateTime.utc_now(), -31 * 86_400, :second)
+
+    Repo.insert!(%Change{
+      channel_id: ctx.channel_id,
+      pts: 1_000,
+      op: :upsert,
+      message_ids: [1],
+      inserted_at: old
+    })
+
+    assert %{changes: removed} = Kitsulan.Janitor.sweep()
+    assert removed >= 1
+    refute Repo.exists?(from c in Change, where: c.pts == 1_000)
+  end
+end

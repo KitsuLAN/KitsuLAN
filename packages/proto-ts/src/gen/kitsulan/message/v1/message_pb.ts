@@ -161,7 +161,9 @@ export type Message = Message$1<"kitsulan.message.v1.Message"> & {
   authorId: bigint;
 
   /**
-   * Markdown.
+   * Markdown. Упоминания — `<@user_id>`, `<@&role_id>` и `@everyone`; ядро
+   * само выделяет их в `mention_*`. Роль упоминается, только если она
+   * `mentionable`, `@everyone` — только с правом PERMISSION_MENTION_EVERYONE.
    *
    * @generated from field: string content = 5;
    */

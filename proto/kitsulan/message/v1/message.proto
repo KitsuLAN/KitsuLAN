@@ -55,7 +55,9 @@ message Message {
   fixed64 guild_id = 2;
   fixed64 channel_id = 3;
   fixed64 author_id = 4;
-  // Markdown.
+  // Markdown. Упоминания — `<@user_id>`, `<@&role_id>` и `@everyone`; ядро
+  // само выделяет их в `mention_*`. Роль упоминается, только если она
+  // `mentionable`, `@everyone` — только с правом PERMISSION_MENTION_EVERYONE.
   string content = 5;
   // 0 — не редактировалось.
   int64 edited_at_ms = 6;
