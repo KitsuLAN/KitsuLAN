@@ -12,6 +12,7 @@ import {
 	JOIN_COMMUNITY_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {THE_OTHER_PLATFORM} from '@fluxer/constants/src/ExternalPlatformConstants';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {DownloadSimpleIcon, HouseIcon, LinkIcon} from '@phosphor-icons/react';
@@ -66,6 +67,8 @@ export const LandingView = observer(({onViewChange}: {onViewChange: (view: AddGu
 						data-flx="guild.add-guild-modal.landing-view.action-button.view-change--2"
 					/>
 				</div>
+				{/* KitsuLAN: импорта шаблона нет (Capabilities.guildTemplates). */}
+				{KitsulanCapabilities.guildTemplates && (
 				<ActionButton
 					onClick={() => onViewChange('import_template')}
 					icon={
@@ -77,6 +80,7 @@ export const LandingView = observer(({onViewChange}: {onViewChange: (view: AddGu
 					label={i18n._(IMPORT_THE_OTHER_PLATFORM_TEMPLATE_DESCRIPTOR, {theOtherPlatform: THE_OTHER_PLATFORM})}
 					data-flx="guild.add-guild-modal.landing-view.action-button.view-change--3"
 				/>
+				)}
 			</div>
 		</div>
 	);

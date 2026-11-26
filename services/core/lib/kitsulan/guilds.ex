@@ -63,6 +63,12 @@ defmodule Kitsulan.Guilds do
 
   def delete_guild(guild_id, actor), do: run(guild_id, &Commands.delete_guild(&1, actor))
 
+  @doc "Передать владение (Р78): пароль владельца — до процесса гильдии, Argon2 его не держит."
+  def transfer_ownership(guild_id, actor, user_id, password) do
+    with {:ok, _credential} <- Kitsulan.Identity.verify_password(actor, password, "password"),
+         do: run(guild_id, &Commands.transfer_ownership(&1, actor, user_id))
+  end
+
   def create_channel(guild_id, actor, attrs),
     do: run(guild_id, &Commands.create_channel(&1, actor, attrs))
 
@@ -77,6 +83,15 @@ defmodule Kitsulan.Guilds do
 
   def delete_overwrite(guild_id, actor, channel_id, target, target_id),
     do: run(guild_id, &Commands.delete_overwrite(&1, actor, channel_id, target, target_id))
+
+  def replace_overwrites(guild_id, actor, channel_id, overwrites),
+    do: run(guild_id, &Commands.replace_overwrites(&1, actor, channel_id, overwrites))
+
+  def reorder_channels(guild_id, actor, placements),
+    do: run(guild_id, &Commands.reorder_channels(&1, actor, placements))
+
+  def reorder_roles(guild_id, actor, role_ids),
+    do: run(guild_id, &Commands.reorder_roles(&1, actor, role_ids))
 
   def create_role(guild_id, actor, attrs),
     do: run(guild_id, &Commands.create_role(&1, actor, attrs))
@@ -104,6 +119,9 @@ defmodule Kitsulan.Guilds do
   def create_invite(guild_id, actor, channel_id, expires_in_s, max_uses),
     do: run(guild_id, &Commands.create_invite(&1, actor, channel_id, expires_in_s, max_uses))
 
+  def list_invites(guild_id, actor, channel_id),
+    do: run(guild_id, &Commands.list_invites(&1, actor, channel_id))
+
   def leave_guild(guild_id, actor, issued_at_ms),
     do: run(guild_id, &Commands.leave_guild(&1, actor, issued_at_ms))
 
@@ -119,6 +137,7 @@ defmodule Kitsulan.Guilds do
 
   def get_invite(code), do: by_invite(code, &Commands.preview(&1, code))
   def join_by_invite(actor, code), do: by_invite(code, &Commands.join_by_invite(&1, actor, code))
+  def revoke_invite(actor, code), do: by_invite(code, &Commands.revoke_invite(&1, actor, code))
 
   @doc "Регистрация по инвайту гильдии (Р28); `account_multi` — из `Kitsulan.Registration`."
   def register_with_invite(code, account_multi),

@@ -54,6 +54,8 @@ export interface BridgeRequest {
 	readonly api: KitsulanApi;
 	/** Токен сессии этого устройства: смена пароля его не меняет, а Fluxer ждёт его в ответе. */
 	readonly token: string | null;
+	/** Причина действия модератора (у Fluxer — заголовок `X-Audit-Log-Reason`). */
+	readonly reason?: string;
 	/** null — шлюза ещё нет или запрос к другому инстансу. */
 	readonly gateway: BridgeGateway | null;
 	readonly signal?: AbortSignal;
@@ -121,6 +123,7 @@ export async function bridgeRequest<T>(
 			body: options.body,
 			api: createKitsulanApi(target.base, () => (options.auth === 'none' ? null : token)),
 			token: options.auth === 'none' ? null : token,
+			...(options.reason !== undefined && {reason: options.reason}),
 			// Шлюз — у инстанса текущей учётной записи; полный адрес чужого инстанса его не получает.
 			gateway: baseUrl !== null && target.base === baseUrl.replace(/\/+$/, '') ? gateway : null,
 			signal: options.signal,

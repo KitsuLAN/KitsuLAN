@@ -28,6 +28,7 @@ import {Input} from '@app/features/ui/components/form/FormInput';
 import {RadioGroup} from '@app/features/ui/radio_group/RadioGroup';
 import type {User} from '@app/features/user/models/User';
 import * as DisplayNameUtils from '@app/features/user/utils/NicknameUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {MAX_TEMP_BAN_DURATION_SECONDS, MIN_TEMP_BAN_DURATION_SECONDS} from '@fluxer/constants/src/LimitConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -105,7 +106,10 @@ export const BanMemberModal: React.FC<{guildId: string; targetUser: User}> = obs
 	const motionArtworkAllowed = showArtwork && !Accessibility.useReducedMotion && !dataSaverOn;
 	const videoPlaybackAllowed = useAnimatedMediaVideoPlayback(videoRef, {enabled: motionArtworkAllowed});
 	const [reason, setReason] = useState('');
-	const [deleteMessageSeconds, setDeleteMessageSeconds] = useState<number>(60 * 60 * 24);
+	// KitsuLAN: удаления сообщений при бане у ядра нет — по умолчанию ничего не удаляется.
+	const [deleteMessageSeconds, setDeleteMessageSeconds] = useState<number>(
+		KitsulanCapabilities.moderationExtras ? 60 * 60 * 24 : 0,
+	);
 	const [banDuration, setBanDuration] = useState<number>(0);
 	const [isBanDurationCustom, setIsBanDurationCustom] = useState(false);
 	const [isBanning, setIsBanning] = useState(false);
@@ -183,6 +187,9 @@ export const BanMemberModal: React.FC<{guildId: string; targetUser: User}> = obs
 							data-flx="moderation.ban-member-modal.video-still"
 						/>
 					) : null}
+					{/* KitsuLAN: бан у ядра бессрочный, без удаления сообщений (Capabilities.moderationExtras). */}
+					{KitsulanCapabilities.moderationExtras && (
+					<>
 					<div data-flx="moderation.ban-member-modal.div">
 						<FormCombobox<number>
 							label={i18n._(BAN_DURATION_DESCRIPTOR)}
@@ -247,6 +254,8 @@ export const BanMemberModal: React.FC<{guildId: string; targetUser: User}> = obs
 							data-flx="moderation.ban-member-modal.radio-group.set-delete-message-seconds"
 						/>
 					</div>
+					</>
+					)}
 					<Input
 						type="text"
 						label={i18n._(REASON_OPTIONAL_DESCRIPTOR)}

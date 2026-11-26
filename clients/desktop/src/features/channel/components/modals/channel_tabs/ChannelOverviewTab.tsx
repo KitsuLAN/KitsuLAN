@@ -44,6 +44,7 @@ import * as UnsavedChangesCommands from '@app/features/ui/commands/UnsavedChange
 import {Form} from '@app/features/ui/components/form/Form';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useRemoteFormReset} from '@app/lib/forms/RemoteFormReset';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {
@@ -459,7 +460,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 							data-flx="channel.channel-tabs.channel-overview-tab.channel-overview-topic-editor"
 						/>
 						<SlowmodeControl form={form} data-flx="channel.channel-tabs.channel-overview-tab.slowmode-control" />
-						{isAnnouncementConvertible && (
+						{/* KitsuLAN: новостных каналов у ядра нет (Capabilities.extraChannelTypes). */}
+						{KitsulanCapabilities.extraChannelTypes && isAnnouncementConvertible && (
 							<Controller
 								name="announcement"
 								control={form.control}
@@ -488,7 +490,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 						/>
 					</div>
 				)}
-				{showVoiceSection && (
+				{/* KitsuLAN: битрейта, региона и предела голосового канала у ядра нет — голос в Ш7. */}
+				{KitsulanCapabilities.extraChannelTypes && showVoiceSection && (
 					<div className={styles.settingsGroup} data-flx="channel.channel-tabs.channel-overview-tab.settings-group--3">
 						{canManageChannel && (
 							<VoiceSettings
@@ -517,7 +520,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 						/>
 					</div>
 				)}
-				{showAdvancedSection && (
+				{/* KitsuLAN: предела участников голосового канала у ядра нет — голос в Ш7. */}
+				{KitsulanCapabilities.extraChannelTypes && showAdvancedSection && (
 					<SettingsSection
 						id="channel-overview-advanced"
 						title={<Trans>Advanced</Trans>}

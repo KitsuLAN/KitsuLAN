@@ -4,6 +4,7 @@ import {
 	EXPRESSIONS_DESCRIPTOR as EXPRESSIONS_CATEGORY_DESCRIPTOR,
 	INTEGRATIONS_DESCRIPTOR as INTEGRATIONS_CATEGORY_DESCRIPTOR,
 } from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import type {I18n, MessageDescriptor} from '@lingui/core';
@@ -237,8 +238,24 @@ export function formatGuildSettingsPath(i18n: I18n, tabType: GuildSettingsTabTyp
 	return [i18n._(GUILD_SETTINGS_LABEL_DESCRIPTOR), getGuildSettingsTabLabel(i18n, tabType)].filter(Boolean).join(' > ');
 }
 
+// KitsuLAN: вкладки, всё содержимое которых у ядра ещё не поддержано (Р58).
+const KITSULAN_HIDDEN_TABS: ReadonlySet<GuildSettingsTabType> = new Set(
+	(
+		[
+			['moderation', KitsulanCapabilities.guildExtras],
+			['vanity_url', KitsulanCapabilities.guildExtras],
+			['audit_log', KitsulanCapabilities.auditLog],
+			['emoji', KitsulanCapabilities.expressions],
+			['stickers', KitsulanCapabilities.expressions],
+			['webhooks', KitsulanCapabilities.webhooks],
+		] as const
+	)
+		.filter(([, enabled]) => !enabled)
+		.map(([type]) => type),
+);
+
 export const getGuildSettingsTabs = (i18n: I18n): Array<GuildSettingsTab> => {
-	return GUILD_SETTINGS_TABS_DESCRIPTORS.map((tab) => ({
+	return GUILD_SETTINGS_TABS_DESCRIPTORS.filter((tab) => !KITSULAN_HIDDEN_TABS.has(tab.type)).map((tab) => ({
 		...tab,
 		label: getGuildSettingsTabLabel(i18n, tab.type),
 	}));

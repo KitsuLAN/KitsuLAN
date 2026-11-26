@@ -2,7 +2,7 @@
 
 import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import type {Event, Ready} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
-import type {Channel, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
@@ -55,6 +55,7 @@ class NonceMap {
 export class SessionMirror {
 	private selfId = 0n;
 	private readonly users = new Map<bigint, User>();
+	private readonly guilds = new Map<bigint, Guild>();
 	/** Участники, которых сессия видела: гильдия → пользователь → участие. */
 	private readonly members = new Map<bigint, Map<bigint, Member>>();
 	private readonly channels = new Map<bigint, Channel>();
@@ -78,6 +79,7 @@ export class SessionMirror {
 			nowMs,
 			deviceLocale,
 			user: (userId) => this.users.get(userId),
+			guild: (guildId) => this.guilds.get(guildId),
 			member: (guildId, userId) => this.members.get(guildId)?.get(userId),
 			memberGuildIds: (userId) =>
 				[...this.members].filter(([, members]) => members.has(userId)).map(([guildId]) => guildId),
@@ -158,6 +160,7 @@ export class SessionMirror {
 	clear(): void {
 		this.selfId = 0n;
 		this.users.clear();
+		this.guilds.clear();
 		this.members.clear();
 		this.channels.clear();
 		this.directChannels.clear();
@@ -179,6 +182,7 @@ export class SessionMirror {
 			for (const channel of snapshot.channels) this.channels.set(channel.channelId, channel);
 			this.rememberCounts(snapshot.guild?.guildId, snapshot.memberCount, snapshot.onlineCount);
 			if (snapshot.selfMember !== undefined) this.rememberMember(snapshot.selfMember);
+			if (snapshot.guild !== undefined) this.guilds.set(snapshot.guild.guildId, snapshot.guild);
 		}
 		for (const channel of ready.directChannels) this.directChannels.add(channel.channelId);
 		for (const row of ready.notificationSettings) this.rememberNotification(row);
@@ -194,8 +198,12 @@ export class SessionMirror {
 				for (const channel of snapshot?.channels ?? []) this.channels.set(channel.channelId, channel);
 				this.rememberCounts(snapshot?.guild?.guildId, snapshot?.memberCount ?? 0, snapshot?.onlineCount ?? 0);
 				if (snapshot?.selfMember !== undefined) this.rememberMember(snapshot.selfMember);
+				if (snapshot?.guild !== undefined) this.guilds.set(snapshot.guild.guildId, snapshot.guild);
 				return;
 			}
+			case 'guildUpdated':
+				if (kind.value.guild !== undefined) this.guilds.set(kind.value.guild.guildId, kind.value.guild);
+				return;
 			case 'guildCountsUpdated':
 				this.rememberCounts(kind.value.guildId, kind.value.memberCount, kind.value.onlineCount);
 				return;
@@ -287,5 +295,6 @@ export class SessionMirror {
 		this.notifications.delete(guildId);
 		this.counts.delete(guildId);
 		this.members.delete(guildId);
+		this.guilds.delete(guildId);
 	}
 }

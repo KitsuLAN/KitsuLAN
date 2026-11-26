@@ -18,6 +18,7 @@ import type {FormInputs} from '@app/features/guild/utils/guild_tabs/GuildOvervie
 import {GUILD_OVERVIEW_TAB_ID, useGuildOverviewData} from '@app/features/guild/utils/guild_tabs/GuildOverviewTabUtils';
 import * as UnsavedChangesCommands from '@app/features/ui/commands/UnsavedChangesCommands';
 import {Form} from '@app/features/ui/components/form/Form';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useRemoteFormReset} from '@app/lib/forms/RemoteFormReset';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -137,24 +138,31 @@ const GuildOverviewTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 					computeAspectRatioFromBase64={computeAspectRatioFromBase64}
 					data-flx="guild.guild-tabs.guild-overview-tab.branding-section"
 				/>
-				<IdleSettingsSection
-					form={form}
-					canManageGuild={canManageGuild}
-					voiceChannels={voiceChannels as Array<ChannelLike>}
-					data-flx="guild.guild-tabs.guild-overview-tab.idle-settings-section"
-				/>
-				<SystemWelcomeSection
-					form={form}
-					canManageGuild={canManageGuild}
-					textChannels={textChannels as Array<ChannelLike>}
-					data-flx="guild.guild-tabs.guild-overview-tab.system-welcome-section"
-				/>
+				{/* KitsuLAN: AFK- и системного канала у ядра нет (Capabilities.guildExtras). */}
+				{KitsulanCapabilities.guildExtras && (
+					<>
+						<IdleSettingsSection
+							form={form}
+							canManageGuild={canManageGuild}
+							voiceChannels={voiceChannels as Array<ChannelLike>}
+							data-flx="guild.guild-tabs.guild-overview-tab.idle-settings-section"
+						/>
+						<SystemWelcomeSection
+							form={form}
+							canManageGuild={canManageGuild}
+							textChannels={textChannels as Array<ChannelLike>}
+							data-flx="guild.guild-tabs.guild-overview-tab.system-welcome-section"
+						/>
+					</>
+				)}
 				<DefaultNotificationsSection
 					form={form}
 					canManageGuild={canManageGuild}
 					guildId={guildId}
 					data-flx="guild.guild-tabs.guild-overview-tab.default-notifications-section"
 				/>
+				{/* KitsuLAN: правил имён каналов и значка владельца у ядра нет (Capabilities.guildExtras). */}
+				{KitsulanCapabilities.guildExtras && (
 				<SettingsSection
 					id="guild-overview-advanced"
 					title={i18n._(ADVANCED_DESCRIPTOR)}
@@ -174,6 +182,7 @@ const GuildOverviewTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 						data-flx="guild.guild-tabs.guild-overview-tab.owner-crown-section"
 					/>
 				</SettingsSection>
+				)}
 				<OwnerTransferSection guildId={guildId} data-flx="guild.guild-tabs.guild-overview-tab.owner-transfer-section" />
 			</Form>
 		</div>

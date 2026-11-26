@@ -19,7 +19,8 @@ defmodule KitsulanWeb.Rpc.Limits do
     register: {10, nil},
     setup: {10, nil},
     regenerate_codes: {nil, 5},
-    change_password: {nil, 5}
+    change_password: {nil, 5},
+    transfer_ownership: {nil, 5}
   }
 
   @doc "`:ok` или ошибка RATE_LIMITED с `retry_after_ms`."

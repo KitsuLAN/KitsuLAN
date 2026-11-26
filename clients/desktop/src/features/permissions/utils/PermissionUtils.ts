@@ -11,6 +11,7 @@ import {
 	type PermissionScope,
 } from '@app/features/permissions/utils/PermissionLabelDescriptors';
 import Users from '@app/features/user/state/Users';
+import {supportedSpecs} from '@app/kitsulan/PermissionSpecs';
 import {
 	ALL_PERMISSIONS,
 	ChannelTypes,
@@ -485,7 +486,8 @@ export function generateChannelPermissionSpecs(
 	const specs = [generateChannelAccessPermissionSpec(i18n), generateChannelGeneralPermissionSpec(i18n)];
 	if (threads && THREAD_ONLY_CHANNEL_TYPES.has(channelType)) {
 		specs.push(generateForumPermissionSpec(i18n));
-		return specs;
+		// KitsuLAN: только права, которые есть у ядра.
+		return supportedSpecs(specs);
 	}
 	const isCategoryChannel = channelType === ChannelTypes.GUILD_CATEGORY;
 	const isVoiceChannel = channelType === ChannelTypes.GUILD_VOICE;
@@ -493,11 +495,13 @@ export function generateChannelPermissionSpecs(
 	if (isVoiceChannel || isCategoryChannel) {
 		specs.push(generateChannelVoicePermissionSpec(i18n));
 	}
-	return specs;
+	// KitsuLAN: только права, которые есть у ядра.
+	return supportedSpecs(specs);
 }
 
 export function generatePermissionSpec(i18n: I18n, {threads = false}: {threads?: boolean} = {}): Array<PermissionSpec> {
-	return [
+	// KitsuLAN: только права, которые есть у ядра.
+	return supportedSpecs([
 		generateGuildGeneralPermissionSpec(i18n),
 		generateGuildAccessPermissionSpec(i18n),
 		threads
@@ -505,7 +509,7 @@ export function generatePermissionSpec(i18n: I18n, {threads = false}: {threads?:
 			: generateGuildTextPermissionSpec(i18n),
 		generateGuildModerationPermissionSpec(i18n),
 		generateGuildVoicePermissionSpec(i18n),
-	];
+	]);
 }
 
 type PermissionKey = keyof typeof Permissions | keyof typeof ThreadPermissionFlags;

@@ -164,6 +164,8 @@ message Invite {
   // 0 — без предела.
   uint32 max_uses = 6;
   uint32 uses = 7;
+  // Код инвайта — не Snowflake, поэтому время создания — отдельным полем.
+  int64 created_at_ms = 8;
 }
 
 // То, что видно по инвайту до вступления.
@@ -171,6 +173,8 @@ message GuildPreview {
   Guild guild = 1;
   uint32 member_count = 2;
   uint32 online_count = 3;
+  // Вид канала инвайта (`Invite.channel_id`); UNSPECIFIED — канал не задан.
+  ChannelKind channel_kind = 4;
 }
 
 // Изменения гильдии. Результат каждого изменения все участники получают
@@ -183,6 +187,13 @@ service GuildService {
     option idempotency_level = IDEMPOTENT;
   }
   rpc DeleteGuild(DeleteGuildRequest) returns (DeleteGuildResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Передать владение участнику (Р78): только владелец, с подтверждением
+  // паролем. Неверный пароль — PERMISSION_DENIED с нарушением у `password`.
+  // Новый владелец видит гильдию с полными правами, прежний остаётся
+  // участником со своими ролями. Все получают `GuildUpdated`.
+  rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -200,12 +211,26 @@ service GuildService {
   rpc DeletePermissionOverwrite(DeletePermissionOverwriteRequest) returns (DeletePermissionOverwriteResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Заменить переопределения канала целиком, одной записью. Пустой список —
+  // канал снова наследует переопределения категории (Р34).
+  rpc ReplacePermissionOverwrites(ReplacePermissionOverwritesRequest) returns (ReplacePermissionOverwritesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Переставить каналы одной записью: все перемещения применяются вместе или
+  // не применяется ни одно.
+  rpc ReorderChannels(ReorderChannelsRequest) returns (ReorderChannelsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 
   rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse);
   rpc UpdateRole(UpdateRoleRequest) returns (UpdateRoleResponse) {
     option idempotency_level = IDEMPOTENT;
   }
   rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Переставить роли одной записью.
+  rpc ReorderRoles(ReorderRolesRequest) returns (ReorderRolesResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -229,6 +254,16 @@ service GuildService {
   }
 
   rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
+  // Инвайты гильдии (нужно `manage_guild`) или одного канала (нужно
+  // `manage_channels` в нём).
+  rpc ListInvites(ListInvitesRequest) returns (ListInvitesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Отозвать инвайт: его автор, `manage_guild` или `manage_channels` в канале
+  // инвайта. Уже отозванный или чужой — NOT_FOUND.
+  rpc RevokeInvite(RevokeInviteRequest) returns (RevokeInviteResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
   // Без членства: посмотреть гильдию по коду до вступления.
   rpc GetInvite(GetInviteRequest) returns (GetInviteResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -285,6 +320,20 @@ message DeleteGuildRequest {
 
 message DeleteGuildResponse {}
 
+message TransferOwnershipRequest {
+  fixed64 guild_id = 1;
+  // Новый владелец — участник гильдии.
+  fixed64 user_id = 2;
+  // Пароль нынешнего владельца.
+  string password = 3;
+}
+
+message TransferOwnershipResponse {
+  Guild guild = 1;
+}
+
+// Канал создаётся сразу целиком: закрытый канал ни мгновения не бывает
+// открытым.
 message CreateChannelRequest {
   fixed64 guild_id = 1;
   ChannelKind kind = 2;
@@ -292,6 +341,14 @@ message CreateChannelRequest {
   fixed64 parent_id = 4;
   // Не задано — в конец родителя.
   optional uint32 position = 5;
+  string topic = 6;
+  // Только у текстового и голосового.
+  bool nsfw = 7;
+  // Только у текстового; до 6 часов.
+  uint32 slowmode_ms = 8;
+  // Свои переопределения; пусто — наследовать категорию (Р34). Нужно право
+  // `manage_roles`, выдать можно только то, что есть у самого.
+  repeated PermissionOverwrite overwrites = 9;
 }
 
 message CreateChannelResponse {
@@ -345,6 +402,38 @@ message DeletePermissionOverwriteResponse {
   Channel channel = 1;
 }
 
+// Нужно право `manage_roles`. Изменить можно только переопределения с теми
+// правами, что есть у самого; не тронутые запросом остаются как были.
+message ReplacePermissionOverwritesRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  repeated PermissionOverwrite overwrites = 3;
+}
+
+message ReplacePermissionOverwritesResponse {
+  Channel channel = 1;
+}
+
+// Перемещение канала: в `parent_id` (0 — корень) сразу после `after_id`
+// (0 — первым). Каналы, которых в запросе нет, — в том числе невидимые
+// пользователю — сохраняют порядок между собой.
+message ChannelPlacement {
+  fixed64 channel_id = 1;
+  fixed64 parent_id = 2;
+  fixed64 after_id = 3;
+}
+
+// Нужно право `manage_channels`. Перемещения применяются по порядку.
+message ReorderChannelsRequest {
+  fixed64 guild_id = 1;
+  repeated ChannelPlacement placements = 2;
+}
+
+message ReorderChannelsResponse {
+  // Каналы, у которых изменились место или родитель.
+  repeated Channel channels = 1;
+}
+
 message CreateRoleRequest {
   fixed64 guild_id = 1;
   string name = 2;
@@ -379,6 +468,20 @@ message DeleteRoleRequest {
 
 message DeleteRoleResponse {}
 
+// Нужно право `manage_roles`. `role_ids` — новый порядок перечисленных ролей
+// снизу вверх; они занимают те же места, что занимали. Неперечисленные (выше
+// своих ролей, @everyone) остаются на местах. Переместить можно только роли
+// ниже своей высшей.
+message ReorderRolesRequest {
+  fixed64 guild_id = 1;
+  repeated fixed64 role_ids = 2;
+}
+
+message ReorderRolesResponse {
+  // Роли, у которых изменилась позиция.
+  repeated Role roles = 1;
+}
+
 // Незаданное поле не меняется; `role_ids` заменяются целиком, если
 // `replace_roles` выставлен.
 message UpdateMemberRequest {
@@ -396,6 +499,8 @@ message UpdateMemberResponse {
 message KickMemberRequest {
   fixed64 guild_id = 1;
   fixed64 user_id = 2;
+  // Для журнала модерации; пока его нет, ядро причину не хранит.
+  string reason = 3;
 }
 
 message KickMemberResponse {}
@@ -453,7 +558,28 @@ message GetInviteRequest {
 message GetInviteResponse {
   Invite invite = 1;
   GuildPreview preview = 2;
+  // Кто пригласил; нет — автор удалён.
+  kitsulan.identity.v1.User inviter = 3;
 }
+
+message ListInvitesRequest {
+  fixed64 guild_id = 1;
+  // 0 — все инвайты гильдии.
+  fixed64 channel_id = 2;
+}
+
+message ListInvitesResponse {
+  // Действующие: не истёкшие и не исчерпанные; новые первыми.
+  repeated Invite invites = 1;
+  // Авторы: объект не позже своего id.
+  repeated kitsulan.identity.v1.User users = 2;
+}
+
+message RevokeInviteRequest {
+  string code = 1;
+}
+
+message RevokeInviteResponse {}
 
 message JoinByInviteRequest {
   string code = 1;
