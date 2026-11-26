@@ -262,10 +262,12 @@ defmodule Kitsulan.Messages.Commands do
   def people(%State{} = state, messages) do
     reply_ids = messages |> Enum.map(& &1.reply_to_id) |> Enum.reject(&is_nil/1)
 
-    reply_authors =
+    replies =
       if reply_ids == [],
-        do: [],
-        else: Repo.all(from m in Message, where: m.id in ^reply_ids, select: m.author_id)
+        do: %{},
+        else: Repo.all(from m in Message, where: m.id in ^reply_ids) |> Map.new(&{&1.id, &1})
+
+    reply_authors = replies |> Map.values() |> Enum.map(& &1.author_id)
 
     user_ids =
       (Enum.map(messages, & &1.author_id) ++
@@ -275,7 +277,8 @@ defmodule Kitsulan.Messages.Commands do
 
     %{
       users: Repo.all(from u in User, where: u.id in ^user_ids),
-      members: user_ids |> Enum.map(&state.members[&1]) |> Enum.reject(&is_nil/1)
+      members: user_ids |> Enum.map(&state.members[&1]) |> Enum.reject(&is_nil/1),
+      replies: replies
     }
   end
 end

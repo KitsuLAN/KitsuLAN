@@ -124,7 +124,9 @@ defmodule Kitsulan.Identity do
       |> maybe_revoke_other_sessions(user.id, new_password)
       |> Repo.transaction()
       |> case do
-        {:ok, %{session: session}} ->
+        {:ok, %{session: session} = steps} ->
+          steps |> Map.get(:revoked_others, []) |> Enum.each(&announce_revoked/1)
+
           {:ok,
            %{user: user, session: session, recovery_codes_left: recovery_codes_left(user.id)}}
 
@@ -166,6 +168,7 @@ defmodule Kitsulan.Identity do
   @spec logout(Device.t()) :: :ok
   def logout(%Device{id: id}) do
     revoke_query(from(d in Device, where: d.id == ^id))
+    announce_revoked(id)
     :ok
   end
 
@@ -176,6 +179,7 @@ defmodule Kitsulan.Identity do
 
     if Repo.exists?(query) do
       revoke_query(query)
+      announce_revoked(device_id)
       :ok
     else
       {:error, Error.new(:not_found, "устройство не найдено")}
@@ -298,15 +302,16 @@ defmodule Kitsulan.Identity do
 
   defp maybe_revoke_other_sessions(multi, user_id, _new_password) do
     Multi.run(multi, :revoked_others, fn repo, %{session: %{device: current}} ->
-      {count, _} =
+      {_count, ids} =
         repo.update_all(
           from(d in Device,
-            where: d.user_id == ^user_id and d.id != ^current.id and is_nil(d.revoked_at)
+            where: d.user_id == ^user_id and d.id != ^current.id and is_nil(d.revoked_at),
+            select: d.id
           ),
           set: [revoked_at: DateTime.utc_now()]
         )
 
-      {:ok, count}
+      {:ok, ids}
     end)
   end
 
@@ -350,6 +355,11 @@ defmodule Kitsulan.Identity do
     if DateTime.diff(now, last_seen_at) >= @last_seen_step_s do
       Repo.update_all(from(d in Device, where: d.id == ^id), set: [last_seen_at: now])
     end
+  end
+
+  # Сессия шлюза отозванного устройства закрывается с кодом 4009.
+  defp announce_revoked(device_id) do
+    Phoenix.PubSub.broadcast(Kitsulan.PubSub, "device:#{device_id}", :device_revoked)
   end
 
   defp wrong_code, do: Error.new(:unauthenticated, "неверный handle или код восстановления")

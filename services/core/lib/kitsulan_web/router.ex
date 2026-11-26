@@ -6,6 +6,9 @@ defmodule KitsulanWeb.Router do
     get "/health", HealthController, :show
   end
 
+  # Шлюз сессии — WebSocket (docs/contracts/transport.md § 2).
+  get "/gateway", KitsulanWeb.Gateway.Upgrade, []
+
   # Команды контракта — протокол Connect (docs/contracts/transport.md § 1).
   forward "/rpc", KitsulanWeb.Connect,
     services: [

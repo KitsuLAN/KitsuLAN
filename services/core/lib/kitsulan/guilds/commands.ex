@@ -71,7 +71,9 @@ defmodule Kitsulan.Guilds.Commands do
       updated = channel |> Ecto.Changeset.change(changes) |> Repo.update!()
       updated = %{updated | overwrites: channel.overwrites}
       state = put_in(state.channels[channel.id], updated)
-      {:ok, updated, state, [{:channel_updated, updated}]}
+      # Новый родитель — новые унаследованные права (Р34).
+      extra = if Keyword.has_key?(changes, :parent_id), do: [:permissions_changed], else: []
+      {:ok, updated, state, [{:channel_updated, updated} | extra]}
     end
   end
 
@@ -173,7 +175,13 @@ defmodule Kitsulan.Guilds.Commands do
       state = if position, do: move_role(state, role, position), else: state
       role = Map.fetch!(state.roles, role.id)
       updated = role |> Ecto.Changeset.change(changes) |> Repo.update!()
-      {:ok, updated, put_in(state.roles[updated.id], updated), [{:role_updated, updated}]}
+
+      extra =
+        if position || Keyword.has_key?(changes, :permissions),
+          do: [:permissions_changed],
+          else: []
+
+      {:ok, updated, put_in(state.roles[updated.id], updated), [{:role_updated, updated} | extra]}
     end
   end
 
@@ -201,7 +209,8 @@ defmodule Kitsulan.Guilds.Commands do
           {id, %{m | role_ids: List.delete(m.role_ids, role.id)}}
         end)
 
-      {:ok, :deleted, %{state | roles: roles, members: members}, [{:role_deleted, role.id}]}
+      {:ok, :deleted, %{state | roles: roles, members: members},
+       [{:role_deleted, role.id}, :permissions_changed]}
     end
   end
 
@@ -234,7 +243,10 @@ defmodule Kitsulan.Guilds.Commands do
       end)
 
       updated = %{member | nickname: nickname, role_ids: role_ids}
-      {:ok, updated, put_in(state.members[user_id], updated), [{:member_updated, updated}]}
+      extra = if role_ids != member.role_ids, do: [:permissions_changed], else: []
+
+      {:ok, updated, put_in(state.members[user_id], updated),
+       [{:member_updated, updated} | extra]}
     end
   end
 
@@ -358,7 +370,8 @@ defmodule Kitsulan.Guilds.Commands do
             end)
             |> elem(1)
 
-          {:ok, state.guild, put_in(state.members[user_id], member), [{:member_added, member}]}
+          {:ok, state.guild, put_in(state.members[user_id], member),
+           [{:member_added, member, Repo.get!(User, user_id)}]}
         end
     end
   end
@@ -376,8 +389,9 @@ defmodule Kitsulan.Guilds.Commands do
       end)
       |> Repo.transaction()
       |> case do
-        {:ok, %{member: member} = steps} ->
-          {:ok, steps, put_in(state.members[member.user_id], member), [{:member_added, member}]}
+        {:ok, %{member: member, user: user} = steps} ->
+          {:ok, steps, put_in(state.members[member.user_id], member),
+           [{:member_added, member, user}]}
 
         {:error, step, reason, _} ->
           {:error, Kitsulan.Identity.account_error(step, reason)}
@@ -747,7 +761,9 @@ defmodule Kitsulan.Guilds.Commands do
 
   defp replace_channel_overwrites(state, channel, overwrites) do
     updated = %{channel | overwrites: overwrites}
-    {:ok, updated, put_in(state.channels[channel.id], updated), [{:channel_updated, updated}]}
+
+    {:ok, updated, put_in(state.channels[channel.id], updated),
+     [{:channel_updated, updated}, :permissions_changed]}
   end
 
   defp same_target?(ow, target, target_id), do: ow.target == target and ow.target_id == target_id

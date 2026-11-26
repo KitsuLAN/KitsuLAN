@@ -1,0 +1,157 @@
+defmodule KitsulanWeb.Gateway.Wire do
+  @moduledoc """
+  Доменные события и снимки ядра → кадры шлюза (gateway.v1). Ядро о
+  Protobuf не знает: процесс гильдии шлёт сессиям доменные события, кадры из
+  них собирает сессия — глазами своего пользователя (`nonce` только автору).
+  """
+
+  import Ecto.Query
+
+  alias Kitsulan.Gateway.V1, as: GW
+  alias Kitsulan.Message.V1, as: M
+  alias Kitsulan.Messages.ChannelState
+  alias Kitsulan.Repo
+  alias KitsulanWeb.Rpc.Proto
+
+  @protocol_version 1
+
+  def protocol_version, do: @protocol_version
+
+  @spec encode(GW.ServerFrame.t()) :: binary()
+  def encode(frame), do: GW.ServerFrame.encode(frame)
+
+  def hello(interval_ms) do
+    info = Kitsulan.Instance.info()
+
+    %GW.ServerFrame{
+      kind:
+        {:hello,
+         %GW.Hello{
+           min_protocol_version: @protocol_version,
+           max_protocol_version: @protocol_version,
+           heartbeat_interval_ms: interval_ms,
+           instance: Proto.instance_info(info),
+           server_time_ms: info.server_time_ms
+         }}
+    }
+  end
+
+  def heartbeat_ack, do: %GW.ServerFrame{kind: {:heartbeat_ack, %GW.HeartbeatAck{}}}
+  def resumed, do: %GW.ServerFrame{kind: {:resumed, %GW.Resumed{}}}
+
+  def invalid_session(resumable),
+    do: %GW.ServerFrame{kind: {:invalid_session, %GW.InvalidSession{resumable: resumable}}}
+
+  def ready(session_id, user, snapshots, read_states) do
+    %GW.ServerFrame{
+      kind:
+        {:ready,
+         %GW.Ready{
+           session_id: session_id,
+           user: Proto.user(user),
+           guilds: snapshots,
+           read_states: Enum.map(read_states, &Proto.read_state/1)
+         }}
+    }
+  end
+
+  def event(seq, kind), do: %GW.ServerFrame{seq: seq, kind: {:event, %GW.Event{kind: kind}}}
+
+  @doc "Снимок гильдии глазами участника; `pts` каналов — из базы."
+  def guild_snapshot(snapshot) do
+    guild_id = snapshot.guild.id
+    text_ids = for c <- snapshot.channels, c.kind == :text, do: c.id
+
+    states =
+      Repo.all(from s in ChannelState, where: s.channel_id in ^text_ids)
+      |> Map.new(&{&1.channel_id, &1})
+
+    %GW.GuildSnapshot{
+      guild: Proto.guild(snapshot.guild),
+      channels:
+        snapshot.channels
+        |> Enum.sort_by(&{&1.parent_id || 0, &1.position})
+        |> Enum.map(&Proto.channel/1),
+      roles: snapshot.roles |> Enum.sort_by(& &1.position) |> Enum.map(&Proto.role/1),
+      self_member: Proto.member(snapshot.self_member),
+      member_count: snapshot.member_count,
+      online_count: 0,
+      channel_states:
+        for id <- text_ids do
+          state = Map.get(states, id, %ChannelState{channel_id: id, pts: 0, last_message_id: 0})
+          Proto.channel_state(state, guild_id)
+        end
+    }
+  end
+
+  @doc "Доменное событие гильдии → вид `Event.kind`; `nil` — клиенту не шлётся."
+  def guild_event({:guild_updated, guild}, _guild_id, _viewer),
+    do: {:guild_updated, %GW.GuildUpdated{guild: Proto.guild(guild)}}
+
+  def guild_event({:guild_deleted, id}, _guild_id, _viewer),
+    do: {:guild_deleted, %GW.GuildDeleted{guild_id: id}}
+
+  def guild_event({:channel_created, channel}, guild_id, _viewer) do
+    state = %M.ChannelState{guild_id: guild_id, channel_id: channel.id}
+    {:channel_created, %GW.ChannelCreated{channel: Proto.channel(channel), state: state}}
+  end
+
+  def guild_event({:channel_updated, channel}, _guild_id, _viewer),
+    do: {:channel_updated, %GW.ChannelUpdated{channel: Proto.channel(channel)}}
+
+  def guild_event({:channel_deleted, channel_id}, guild_id, _viewer),
+    do: {:channel_deleted, %GW.ChannelDeleted{guild_id: guild_id, channel_id: channel_id}}
+
+  def guild_event({:role_created, role}, _guild_id, _viewer),
+    do: {:role_created, %GW.RoleCreated{role: Proto.role(role)}}
+
+  def guild_event({:role_updated, role}, _guild_id, _viewer),
+    do: {:role_updated, %GW.RoleUpdated{role: Proto.role(role)}}
+
+  def guild_event({:role_deleted, role_id}, guild_id, _viewer),
+    do: {:role_deleted, %GW.RoleDeleted{guild_id: guild_id, role_id: role_id}}
+
+  def guild_event({:member_added, member, user}, _guild_id, _viewer),
+    do: {:member_added, %GW.MemberAdded{member: Proto.member(member), user: Proto.user(user)}}
+
+  def guild_event({:member_updated, member}, _guild_id, _viewer),
+    do: {:member_updated, %GW.MemberUpdated{member: Proto.member(member)}}
+
+  def guild_event({:member_removed, user_id}, guild_id, _viewer),
+    do: {:member_removed, %GW.MemberRemoved{guild_id: guild_id, user_id: user_id}}
+
+  def guild_event({:message_created, message, pts, people}, _guild_id, viewer) do
+    {:message_created,
+     %GW.MessageCreated{
+       message: Proto.message(message, viewer, people.replies),
+       pts: pts,
+       users: Enum.map(people.users, &Proto.user/1),
+       members: Enum.map(people.members, &Proto.member/1)
+     }}
+  end
+
+  def guild_event({:message_updated, message, pts, people}, _guild_id, viewer) do
+    {:message_updated,
+     %GW.MessageUpdated{
+       message: Proto.message(message, viewer, people.replies),
+       pts: pts,
+       users: Enum.map(people.users, &Proto.user/1),
+       members: Enum.map(people.members, &Proto.member/1)
+     }}
+  end
+
+  def guild_event({:messages_deleted, channel_id, ids, pts}, guild_id, _viewer) do
+    {:messages_deleted,
+     %GW.MessagesDeleted{guild_id: guild_id, channel_id: channel_id, message_ids: ids, pts: pts}}
+  end
+
+  def guild_event(_event, _guild_id, _viewer), do: nil
+
+  def guild_created(snapshot), do: {:guild_created, %GW.GuildCreated{snapshot: snapshot}}
+
+  def guild_gone(guild_id, unavailable),
+    do: {:guild_deleted, %GW.GuildDeleted{guild_id: guild_id, unavailable: unavailable}}
+
+  def read_state_updated(view),
+    do: {:read_state_updated, %GW.ReadStateUpdated{read_state: Proto.read_state(view)}}
+end

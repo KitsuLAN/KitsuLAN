@@ -124,7 +124,15 @@ defmodule Kitsulan.Guilds do
   def register_with_invite(code, account_multi),
     do: by_invite(code, &Commands.register_with_invite(&1, code, account_multi))
 
-  @doc "Состояние гильдии — для снимков (Ш4) и тестов."
+  @doc "Гильдии, в которых пользователь — участник (для `Ready`)."
+  @spec member_guild_ids(non_neg_integer()) :: [non_neg_integer()]
+  def member_guild_ids(user_id) do
+    Repo.all(
+      from m in Member, where: m.user_id == ^user_id, select: m.guild_id, order_by: m.guild_id
+    )
+  end
+
+  @doc "Состояние гильдии — для тестов."
   def state(guild_id), do: run(guild_id, &{:ok, &1, &1, []})
 
   # --- Внутреннее ---
