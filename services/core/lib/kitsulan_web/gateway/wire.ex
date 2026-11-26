@@ -39,8 +39,13 @@ defmodule KitsulanWeb.Gateway.Wire do
   def heartbeat_ack, do: %GW.ServerFrame{kind: {:heartbeat_ack, %GW.HeartbeatAck{}}}
   def resumed, do: %GW.ServerFrame{kind: {:resumed, %GW.Resumed{}}}
 
-  def invalid_session(resumable),
-    do: %GW.ServerFrame{kind: {:invalid_session, %GW.InvalidSession{resumable: resumable}}}
+  def invalid_session(resumable, identify_spread_ms) do
+    %GW.ServerFrame{
+      kind:
+        {:invalid_session,
+         %GW.InvalidSession{resumable: resumable, identify_spread_ms: identify_spread_ms}}
+    }
+  end
 
   def ready(session_id, user, snapshots, read_states, settings) do
     %GW.ServerFrame{

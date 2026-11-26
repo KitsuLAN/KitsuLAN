@@ -10,7 +10,7 @@
 //!   уже не приходит; `Closed` — только про закрытие сервером или сетью;
 //! - таймер одного вида один: новый `SetTimer` заменяет заведённый.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use prost::Message as _;
 
@@ -32,6 +32,9 @@ const HELLO_TIMEOUT_MS: u64 = 15_000;
 /// Сколько сессия должна прожить, чтобы пауза переподключения сбросилась: сервер, который
 /// принимает и тут же роняет соединение, не получит переподключений каждые полсекунды (Ш-1).
 const STABLE_SESSION_MS: u64 = 60_000;
+/// «Печатает…» по каналу — не чаще половины срока, с которым сервер его гасит (§ 2.6, Ш-5);
+/// срок узнаётся из пришедших `TypingStarted`, до них — по умолчанию сервера (8 с).
+const TYPING_INTERVAL_MS: u64 = 4_000;
 /// Сколько ждать ответа на пульс после смены сети или выхода на экран.
 const WAKE_TIMEOUT_MS: u64 = 2_000;
 const BACKOFF_BASE_MS: u64 = 500;
@@ -46,6 +49,8 @@ const CLOSE_NORMAL: u16 = 1000;
 pub enum Timer {
     Open,
     Hello,
+    /// Пауза перед новым `Identify` после `InvalidSession` (Ш-3).
+    Identify,
     Heartbeat,
     Wake,
     Reconnect,
@@ -138,6 +143,8 @@ enum Socket {
     Opening,
     /// Открыт, ждём `Hello`.
     Hello,
+    /// Ждём паузу перед новым `Identify`.
+    Waiting,
     /// Отправлен `Identify` или `Resume`.
     Handshake,
     /// Пришёл `Ready` или `Resumed`.
@@ -174,6 +181,9 @@ pub struct Gateway {
     watches: BTreeMap<u64, Vec<u8>>,
     /// Статус сменился вне живой сессии — дослать после `Resumed`.
     presence_dirty: bool,
+    /// Когда по каналу последний раз ушло «печатает…».
+    typing_sent: HashMap<u64, u64>,
+    typing_interval_ms: u64,
     now: u64,
     rng: Rng,
     channels: Channels,
@@ -199,6 +209,8 @@ impl Gateway {
             live_since: None,
             watches: BTreeMap::new(),
             presence_dirty: false,
+            typing_sent: HashMap::new(),
+            typing_interval_ms: TYPING_INTERVAL_MS,
             now: 0,
             rng: Rng::new(config.seed),
             channels: Channels::default(),
@@ -262,9 +274,11 @@ impl Gateway {
         self.live_since = None;
         self.watches.clear();
         self.presence_dirty = false;
+        self.typing_sent.clear();
         for timer in [
             Timer::Open,
             Timer::Hello,
+            Timer::Identify,
             Timer::Heartbeat,
             Timer::Wake,
             Timer::Reconnect,
@@ -363,7 +377,13 @@ impl Gateway {
 
     fn cancel_connection_timers(&mut self) {
         self.waking = false;
-        for timer in [Timer::Open, Timer::Hello, Timer::Heartbeat, Timer::Wake] {
+        for timer in [
+            Timer::Open,
+            Timer::Hello,
+            Timer::Identify,
+            Timer::Heartbeat,
+            Timer::Wake,
+        ] {
             self.out.push(Output::CancelTimer(timer));
         }
     }
@@ -374,7 +394,13 @@ impl Gateway {
         match timer {
             Timer::Open if self.socket == Socket::Opening => self.drop_connection(),
             Timer::Hello if self.socket == Socket::Hello => self.drop_connection(),
-            Timer::Heartbeat if matches!(self.socket, Socket::Handshake | Socket::Live) => {
+            Timer::Identify if self.socket == Socket::Waiting => self.identify(),
+            Timer::Heartbeat
+                if matches!(
+                    self.socket,
+                    Socket::Waiting | Socket::Handshake | Socket::Live
+                ) =>
+            {
                 // Любой кадр сервера — признак жизни; нет ни одного за два интервала — соединение мертво.
                 if now_ms.saturating_sub(self.last_frame_at) > 2 * self.heartbeat_ms {
                     self.drop_connection();
@@ -396,7 +422,7 @@ impl Gateway {
 
     fn wake(&mut self) {
         match self.socket {
-            Socket::Handshake | Socket::Live => {
+            Socket::Waiting | Socket::Handshake | Socket::Live => {
                 self.send_heartbeat();
                 self.waking = true;
                 self.set_timer(Timer::Wake, WAKE_TIMEOUT_MS);
@@ -482,10 +508,18 @@ impl Gateway {
                 if invalid.resumable {
                     self.drop_connection();
                 } else {
-                    // Сокет открыт и ждёт: новая сессия в нём же. Кеш каналов не выбрасывается —
-                    // загруженные каналы догонятся по `pts` из нового `Ready`.
+                    // Сокет открыт и ждёт: новая сессия в нём же — после случайной паузы, которую
+                    // разрешил сервер (Ш-3). Кеш каналов не выбрасывается: загруженные каналы
+                    // догонятся по `pts` из нового `Ready`.
                     self.forget_session();
-                    self.identify();
+                    let spread = u64::from(invalid.identify_spread_ms);
+                    if spread == 0 {
+                        self.identify();
+                    } else {
+                        self.socket = Socket::Waiting;
+                        let pause = self.rng.up_to(spread);
+                        self.set_timer(Timer::Identify, pause);
+                    }
                 }
             }
             server_frame::Kind::Reconnect(reconnect) => {
@@ -554,6 +588,9 @@ impl Gateway {
 
     fn event(&mut self, event: gw::Event, bytes: Vec<u8>) {
         use event::Kind;
+        if let Some(Kind::TypingStarted(typing)) = &event.kind {
+            self.typing_interval_ms = (u64::from(typing.ttl_ms) / 2).max(1_000);
+        }
         let pts = match &event.kind {
             Some(Kind::MessageCreated(created)) => created
                 .message
@@ -642,19 +679,43 @@ impl Gateway {
         match frame.kind {
             // Статус запоминается для следующего Identify, а вне живой сессии — и для Resumed.
             Some(client_frame::Kind::UpdatePresence(update)) => {
+                // Тот же статус ещё раз — не кадр (Ш-5).
+                if update.status == self.status && !self.presence_dirty {
+                    return;
+                }
                 self.status = update.status;
                 self.presence_dirty = !live;
             }
             // Последняя слежка по гильдии; пустая — перестать следить.
             Some(client_frame::Kind::WatchPresence(watch)) => {
+                if self.watches.get(&watch.guild_id) == Some(&bytes) {
+                    return;
+                }
                 if watch.user_ids.is_empty() {
                     self.watches.remove(&watch.guild_id);
                 } else {
                     self.watches.insert(watch.guild_id, bytes.clone());
                 }
             }
-            // Мимолётное: «печатает…» устареет, участников интерфейс запросит снова.
-            Some(client_frame::Kind::StartTyping(_) | client_frame::Kind::RequestMembers(_)) => {}
+            // Мимолётное: вне сессии «печатает…» устареет. По каналу — не чаще интервала (Ш-5).
+            Some(client_frame::Kind::StartTyping(typing)) => {
+                let now = self.now;
+                let interval = self.typing_interval_ms;
+                if self
+                    .typing_sent
+                    .get(&typing.channel_id)
+                    .is_some_and(|&sent| now.saturating_sub(sent) < interval)
+                {
+                    return;
+                }
+                if live {
+                    self.typing_sent
+                        .retain(|_, sent| now.saturating_sub(*sent) < interval);
+                    self.typing_sent.insert(typing.channel_id, now);
+                }
+            }
+            // Участников интерфейс запросит снова после переподключения.
+            Some(client_frame::Kind::RequestMembers(_)) => {}
             // Вход, продолжение и пульс — дело шлюза, не интерфейса.
             _ => return,
         }

@@ -109,8 +109,10 @@ defmodule KitsulanWeb.GatewayTest do
     resume = %GW.Resume{token: ctx.user, session_id: :crypto.strong_rand_bytes(16), last_seq: 0}
     unknown = Client.send_frame(unknown, %GW.ClientFrame{kind: {:resume, resume}})
 
-    assert {_, %GW.ServerFrame{kind: {:invalid_session, %{resumable: false}}}} =
-             Client.recv(unknown)
+    assert {_,
+            %GW.ServerFrame{
+              kind: {:invalid_session, %{resumable: false, identify_spread_ms: 5_000}}
+            }} = Client.recv(unknown)
 
     # Окно продолжения истекло.
     Client.close(client)

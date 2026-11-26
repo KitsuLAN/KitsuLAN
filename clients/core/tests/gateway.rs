@@ -250,7 +250,10 @@ fn invalid_session_identifies_on_the_same_socket() {
     g.handle(50, Input::Frame(hello()));
     let invalid = frame(
         0,
-        server_frame::Kind::InvalidSession(gw::InvalidSession { resumable: false }),
+        server_frame::Kind::InvalidSession(gw::InvalidSession {
+            resumable: false,
+            ..Default::default()
+        }),
     );
     let out = g.handle(60, Input::Frame(invalid));
     assert!(
@@ -394,7 +397,10 @@ fn channels_missing_from_new_ready_are_forgotten() {
     // Новая сессия без канала 10: доступа больше нет.
     let invalid = frame(
         0,
-        server_frame::Kind::InvalidSession(gw::InvalidSession { resumable: false }),
+        server_frame::Kind::InvalidSession(gw::InvalidSession {
+            resumable: false,
+            ..Default::default()
+        }),
     );
     g.handle(40, Input::Frame(invalid));
     g.handle(50, Input::Frame(ready(1, vec![])));
@@ -630,4 +636,73 @@ fn stop_closes_and_forgets_session() {
         sent(&g.handle(60, Input::Frame(hello()))).as_slice(),
         [client_frame::Kind::Identify(_)]
     ));
+}
+
+#[test]
+fn invalid_session_identifies_after_a_random_pause() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let invalid = frame(
+        0,
+        server_frame::Kind::InvalidSession(gw::InvalidSession {
+            resumable: false,
+            identify_spread_ms: 5_000,
+        }),
+    );
+    let out = g.handle(30, Input::Frame(invalid));
+    assert!(sent(&out).is_empty());
+    let pause = out
+        .iter()
+        .find_map(|o| match o {
+            Output::SetTimer {
+                timer: Timer::Identify,
+                after_ms,
+            } => Some(*after_ms),
+            _ => None,
+        })
+        .expect("пауза перед Identify");
+    assert!(pause <= 5_000);
+    let out = g.handle(30 + pause, Input::Timer(Timer::Identify));
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Identify(_)]
+    ));
+}
+
+#[test]
+fn client_frames_keep_to_the_budget() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let typing = |channel_id| {
+        ClientFrame {
+            kind: Some(client_frame::Kind::StartTyping(gw::StartTyping {
+                guild_id: 1,
+                channel_id,
+            })),
+        }
+        .encode_to_vec()
+    };
+    // «Печатает…» по каналу — не чаще раза в 4 с; другой канал — сам по себе.
+    assert_eq!(g.handle(1_000, Input::Send(typing(10))).len(), 1);
+    assert!(g.handle(3_000, Input::Send(typing(10))).is_empty());
+    assert_eq!(g.handle(3_000, Input::Send(typing(11))).len(), 1);
+    assert_eq!(g.handle(5_000, Input::Send(typing(10))).len(), 1);
+
+    // Тот же статус и та же слежка ещё раз — не кадр.
+    let online = ClientFrame {
+        kind: Some(client_frame::Kind::UpdatePresence(gw::UpdatePresence {
+            status: gw::PresenceStatus::Online as i32,
+        })),
+    }
+    .encode_to_vec();
+    assert!(g.handle(6_000, Input::Send(online)).is_empty());
+    let watch = ClientFrame {
+        kind: Some(client_frame::Kind::WatchPresence(gw::WatchPresence {
+            guild_id: 1,
+            user_ids: vec![7],
+        })),
+    }
+    .encode_to_vec();
+    assert_eq!(g.handle(6_000, Input::Send(watch.clone())).len(), 1);
+    assert!(g.handle(7_000, Input::Send(watch)).is_empty());
 }
