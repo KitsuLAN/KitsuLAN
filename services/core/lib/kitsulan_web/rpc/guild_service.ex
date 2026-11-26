@@ -64,7 +64,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       icon_blake3: r.icon_blake3,
       default_notification_level:
         r.default_notification_level &&
-          (Proto.notification_level(r.default_notification_level) || :unknown)
+          (Proto.notification_level(r.default_notification_level) || :unknown),
+      invites_paused: r.invites_paused
     }
 
     with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do
@@ -93,7 +94,16 @@ defmodule KitsulanWeb.Rpc.GuildService do
   end
 
   def update_channel(%V1.UpdateChannelRequest{} = r, ctx) do
-    attrs = %{name: r.name, topic: r.topic, parent_id: r.parent_id, position: r.position}
+    attrs = %{
+      name: r.name,
+      topic: r.topic,
+      parent_id: r.parent_id,
+      position: r.position,
+      nsfw: r.nsfw,
+      slowmode_ms: r.slowmode_ms,
+      public_archive:
+        r.public_archive && (Proto.public_archive_mode(r.public_archive) || :unknown)
+    }
 
     with {:ok, channel} <- Guilds.update_channel(r.guild_id, ctx.user.id, r.channel_id, attrs) do
       {:ok, %V1.UpdateChannelResponse{channel: Proto.channel(channel)}}

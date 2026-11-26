@@ -12,6 +12,13 @@ defmodule Kitsulan.Guilds.Channel do
     field :name, :string
     field :topic, :string, default: ""
     field :position, :integer, default: 0
+
+    # Публичный архив (Р40, Р47): открыт с public_since_ms; 0 — вся история.
+    field :public_archive, :boolean, default: false
+    field :public_since_ms, :integer, default: 0
+    field :nsfw, :boolean, default: false
+    # Медленный режим (Р44); 0 — выключен.
+    field :slowmode_ms, :integer, default: 0
     field :overwrites, {:array, :any}, virtual: true, default: []
     timestamps()
   end

@@ -148,7 +148,10 @@ defmodule KitsulanWeb.Gateway.Session do
         state.user,
         Enum.map(snapshots, &Wire.guild_snapshot/1),
         read_states,
-        Settings.notification_settings(state.user.id)
+        %{
+          notifications: Settings.notification_settings(state.user.id),
+          user: Settings.user_settings(state.user.id)
+        }
       )
 
     {:reply, Wire.encode(frame), state}
@@ -263,6 +266,10 @@ defmodule KitsulanWeb.Gateway.Session do
 
   def handle_info({:notification_settings_updated, setting}, state),
     do: emit(state, Wire.notification_settings_updated(setting))
+
+  # Настройки аккаунта с этого или другого устройства — PubSub `user:<id>`.
+  def handle_info({:user_settings_changed, setting}, state),
+    do: emit(state, Wire.user_settings_updated(setting))
 
   # --- Мимолётное от процессов гильдий ---
 

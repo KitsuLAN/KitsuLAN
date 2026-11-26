@@ -15,10 +15,12 @@ defmodule Kitsulan.Messages.Commands do
   alias Kitsulan.{Error, OfflineAction, Repo, Snowflake}
   alias Kitsulan.Guilds.{Permissions, State}
   alias Kitsulan.Identity.User
-  alias Kitsulan.Messages.{Change, ChannelState, Mentions, Message, ReadStates}
+  alias Kitsulan.Messages.{Change, ChannelState, Mentions, Message, ReadStates, Revision}
 
   @max_content 4_000
   @max_delete 100
+  # Р48: дальше старые версии вытесняются.
+  @max_revisions 100
 
   def send(%State{} = state, actor, channel_id, attrs) do
     with :ok <- text_channel(state, channel_id),
@@ -32,8 +34,51 @@ defmodule Kitsulan.Messages.Commands do
           {:error, Error.invalid("nonce", "nonce уже использован для другого канала")}
 
         nil ->
-          create(state, actor, channel_id, content, attrs)
+          with :ok <- slowmode(state, actor, channel_id),
+               {:ok, result, state, events} <- create(state, actor, channel_id, content, attrs) do
+            {:ok, result, remember_sent(state, actor, channel_id), events}
+          end
       end
+    end
+  end
+
+  # --- Медленный режим (Р44) ---
+
+  defp slowmode(state, actor, channel_id) do
+    interval = state.channels[channel_id].slowmode_ms
+    mask = Permissions.in_channel(state, actor, channel_id)
+    exempt = Permissions.has?(mask, :manage_messages) or Permissions.has?(mask, :manage_channels)
+    now = System.monotonic_time(:millisecond)
+
+    case Map.fetch(state.last_sent, {actor, channel_id}) do
+      {:ok, at} when interval > 0 and not exempt and now - at < interval ->
+        {:error,
+         Error.new(:rate_limited, "медленный режим канала",
+           retry_after_ms: interval - (now - at),
+           rate_limit_scope: :channel,
+           rate_limit_scope_id: channel_id
+         )}
+
+      _ ->
+        :ok
+    end
+  end
+
+  # Помнить нужно только каналы с медленным режимом; заодно забыть то, что
+  # дольше любого режима.
+  defp remember_sent(state, actor, channel_id) do
+    if state.channels[channel_id].slowmode_ms > 0 do
+      now = System.monotonic_time(:millisecond)
+      horizon = 6 * 3_600_000
+
+      last_sent =
+        state.last_sent
+        |> Map.reject(fn {_key, at} -> now - at > horizon end)
+        |> Map.put({actor, channel_id}, now)
+
+      %{state | last_sent: last_sent}
+    else
+      state
     end
   end
 
@@ -56,6 +101,8 @@ defmodule Kitsulan.Messages.Commands do
 
         {:ok, {updated, pts}} =
           Repo.transaction(fn ->
+            if content != message.content, do: keep_revision!(message)
+
             updated =
               message
               |> Ecto.Changeset.change(
@@ -163,6 +210,34 @@ defmodule Kitsulan.Messages.Commands do
     ]
 
     {:ok, %{message: message, pts: pts}, state, events}
+  end
+
+  # --- История правок (Р42, Р48) ---
+
+  # Прежний текст и когда он появился — создание или прошлая правка.
+  defp keep_revision!(message) do
+    Repo.insert!(%Revision{
+      message_id: message.id,
+      content: message.content,
+      created_at: message.edited_at || message.inserted_at
+    })
+
+    # Сотая версия с конца — граница; всё старше уходит.
+    boundary =
+      Repo.one(
+        from r in Revision,
+          where: r.message_id == ^message.id,
+          order_by: [desc: r.created_at],
+          offset: ^(@max_revisions - 1),
+          limit: 1,
+          select: r.created_at
+      )
+
+    if boundary do
+      Repo.delete_all(
+        from r in Revision, where: r.message_id == ^message.id and r.created_at < ^boundary
+      )
+    end
   end
 
   # --- pts и журнал ---

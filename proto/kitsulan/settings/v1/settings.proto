@@ -43,11 +43,46 @@ message NotificationSettings {
   bool hide_unread_badge = 9;
 }
 
+// Как показывать каналы NSFW (Р41).
+enum NsfwDisplay {
+  // Как WARN.
+  NSFW_DISPLAY_UNSPECIFIED = 0;
+  NSFW_DISPLAY_SHOW = 1;
+  // Канал открывается после предупреждения.
+  NSFW_DISPLAY_WARN = 2;
+  // Каналов NSFW не видно в списке.
+  NSFW_DISPLAY_HIDE = 3;
+}
+
+// Настройки аккаунта — у аккаунта, а не у устройства (Р46). Изменение
+// приходит всем устройствам событием `UserSettingsUpdated`.
+message UserSettings {
+  NsfwDisplay nsfw_display = 1;
+  // Время действия последнего изменения; 0 — не менялись.
+  int64 updated_at_ms = 2;
+}
+
 service SettingsService {
   // Поставить или заменить настройку одной цели. Офлайн-действие.
   rpc SetNotificationSettings(SetNotificationSettingsRequest) returns (SetNotificationSettingsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Заменить настройки аккаунта целиком. Офлайн-действие по времени.
+  rpc SetUserSettings(SetUserSettingsRequest) returns (SetUserSettingsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message SetUserSettingsRequest {
+  NsfwDisplay nsfw_display = 1;
+  // Время действия (docs/contracts/transport.md, «Офлайн-действия»).
+  int64 issued_at_ms = 2;
+}
+
+message SetUserSettingsResponse {
+  UserSettings settings = 1;
+  // false — уже есть более новое изменение, запрос не применён.
+  bool applied = 2;
 }
 
 message SetNotificationSettingsRequest {

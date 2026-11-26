@@ -15,6 +15,23 @@ defmodule Kitsulan.Settings.V1.NotificationLevel do
   field :NOTIFICATION_LEVEL_NONE, 3
 end
 
+defmodule Kitsulan.Settings.V1.NsfwDisplay do
+  @moduledoc """
+  Как показывать каналы NSFW (Р41).
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.settings.v1.NsfwDisplay",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :NSFW_DISPLAY_UNSPECIFIED, 0
+  field :NSFW_DISPLAY_SHOW, 1
+  field :NSFW_DISPLAY_WARN, 2
+  field :NSFW_DISPLAY_HIDE, 3
+end
+
 defmodule Kitsulan.Settings.V1.NotificationSettings do
   @moduledoc """
   Уведомления гильдии или одного её канала. Нет настройки — всё по
@@ -35,6 +52,49 @@ defmodule Kitsulan.Settings.V1.NotificationSettings do
   field :suppress_everyone, 7, type: :bool, json_name: "suppressEveryone"
   field :suppress_roles, 8, type: :bool, json_name: "suppressRoles"
   field :hide_unread_badge, 9, type: :bool, json_name: "hideUnreadBadge"
+end
+
+defmodule Kitsulan.Settings.V1.UserSettings do
+  @moduledoc """
+  Настройки аккаунта — у аккаунта, а не у устройства (Р46). Изменение
+  приходит всем устройствам событием `UserSettingsUpdated`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.settings.v1.UserSettings",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :nsfw_display, 1,
+    type: Kitsulan.Settings.V1.NsfwDisplay,
+    json_name: "nsfwDisplay",
+    enum: true
+
+  field :updated_at_ms, 2, type: :int64, json_name: "updatedAtMs"
+end
+
+defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
+  use Protobuf,
+    full_name: "kitsulan.settings.v1.SetUserSettingsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :nsfw_display, 1,
+    type: Kitsulan.Settings.V1.NsfwDisplay,
+    json_name: "nsfwDisplay",
+    enum: true
+
+  field :issued_at_ms, 2, type: :int64, json_name: "issuedAtMs"
+end
+
+defmodule Kitsulan.Settings.V1.SetUserSettingsResponse do
+  use Protobuf,
+    full_name: "kitsulan.settings.v1.SetUserSettingsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :settings, 1, type: Kitsulan.Settings.V1.UserSettings
+  field :applied, 2, type: :bool
 end
 
 defmodule Kitsulan.Settings.V1.SetNotificationSettingsRequest do

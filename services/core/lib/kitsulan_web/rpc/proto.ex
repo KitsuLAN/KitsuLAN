@@ -126,7 +126,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       icon_blake3: guild.icon_blake3 || "",
       owner_id: guild.owner_id,
       default_notification_level:
-        Map.fetch!(@notification_levels, guild.default_notification_level)
+        Map.fetch!(@notification_levels, guild.default_notification_level),
+      invites_paused: guild.invites_paused
     }
   end
 
@@ -139,9 +140,24 @@ defmodule KitsulanWeb.Rpc.Proto do
       name: channel.name,
       topic: channel.topic,
       position: channel.position,
-      overwrites: Enum.map(channel.overwrites, &overwrite/1)
+      overwrites: Enum.map(channel.overwrites, &overwrite/1),
+      public_archive: %Kitsulan.Guild.V1.PublicArchive{
+        enabled: channel.public_archive,
+        since_ms: channel.public_since_ms
+      },
+      nsfw: channel.nsfw,
+      slowmode_ms: channel.slowmode_ms
     }
   end
+
+  @public_archive_modes %{
+    off: :PUBLIC_ARCHIVE_MODE_OFF,
+    whole_history: :PUBLIC_ARCHIVE_MODE_WHOLE_HISTORY,
+    from_now: :PUBLIC_ARCHIVE_MODE_FROM_NOW
+  }
+
+  @doc "Режим публичного архива из запроса; UNSPECIFIED и незнакомое — nil."
+  def public_archive_mode(value), do: from_proto(@public_archive_modes, value)
 
   def overwrite(overwrite) do
     %Kitsulan.Guild.V1.PermissionOverwrite{
@@ -251,6 +267,23 @@ defmodule KitsulanWeb.Rpc.Proto do
   end
 
   # --- Настройки ---
+
+  @nsfw_displays %{
+    default: :NSFW_DISPLAY_UNSPECIFIED,
+    show: :NSFW_DISPLAY_SHOW,
+    warn: :NSFW_DISPLAY_WARN,
+    hide: :NSFW_DISPLAY_HIDE
+  }
+
+  @doc "Способ показа NSFW из запроса; незнакомое значение — nil."
+  def nsfw_display(value), do: from_proto(@nsfw_displays, value)
+
+  def user_settings(setting) do
+    %Kitsulan.Settings.V1.UserSettings{
+      nsfw_display: Map.fetch!(@nsfw_displays, setting.nsfw_display),
+      updated_at_ms: setting.updated_at_ms
+    }
+  end
 
   def notification_settings(setting) do
     %Kitsulan.Settings.V1.NotificationSettings{

@@ -26,7 +26,8 @@ defmodule Kitsulan.Guilds.State do
           watchers: %{pid() => MapSet.t(non_neg_integer())},
           typing: %{{non_neg_integer(), non_neg_integer()} => integer()},
           counts_sent: {non_neg_integer(), non_neg_integer()} | nil,
-          counts_timer: reference() | nil
+          counts_timer: reference() | nil,
+          last_sent: %{{non_neg_integer(), non_neg_integer()} => integer()}
         }
 
   # mention_filters — кто из участников отключил @everyone или упоминания ролей
@@ -39,7 +40,9 @@ defmodule Kitsulan.Guilds.State do
   # * online — участники в сети (Kitsulan.Presence);
   # * watchers — за чьим присутствием следит сессия в большой гильдии (WatchPresence);
   # * typing — когда участник последний раз «печатал» в канале (глушение повторов);
-  # * counts_sent, counts_timer — последние разосланные счётчики и таймер рассылки.
+  # * counts_sent, counts_timer — последние разосланные счётчики и таймер рассылки;
+  # * last_sent — когда участник последний раз писал в канал с медленным
+  #   режимом (Р44); перезапуск процесса гильдии его сбрасывает.
   defstruct [
     :guild,
     roles: %{},
@@ -52,7 +55,8 @@ defmodule Kitsulan.Guilds.State do
     watchers: %{},
     typing: %{},
     counts_sent: nil,
-    counts_timer: nil
+    counts_timer: nil,
+    last_sent: %{}
   ]
 
   @spec load(non_neg_integer()) :: {:ok, t()} | :not_found

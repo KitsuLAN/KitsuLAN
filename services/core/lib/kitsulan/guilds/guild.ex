@@ -15,6 +15,9 @@ defmodule Kitsulan.Guilds.Guild do
       values: [inherit: 0, all: 1, mentions: 2, none: 3],
       default: :inherit
 
+    # Пауза инвайтов (Р44).
+    field :invites_paused, :boolean, default: false
+
     timestamps()
   end
 end

@@ -47,6 +47,9 @@ message Guild {
   // администратор; UNSPECIFIED — как ALL. Большим сообществам разумно
   // MENTIONS.
   kitsulan.settings.v1.NotificationLevel default_notification_level = 6;
+  // Пауза инвайтов (Р44): вступить и зарегистрироваться по инвайту гильдии
+  // нельзя; участников не касается. Ставит `manage_guild`.
+  bool invites_paused = 7;
 }
 
 enum ChannelKind {
@@ -87,9 +90,34 @@ message Channel {
   // Свои переопределения канала. Пусто — канал наследует переопределения своей
   // категории (Р34); свои, если заданы, заменяют категорийные целиком.
   repeated PermissionOverwrite overwrites = 8;
+  // Публичный архив (Р40, Р47): текстовый канал можно читать без входа.
+  // Пишущие видят пометку. Веб-страницы архива — после Ш5.
+  PublicArchive public_archive = 9;
+  // Не для работы (Р41): как показывать — `settings.v1.UserSettings.nsfw_display`.
+  bool nsfw = 10;
+  // Медленный режим (Р44): участник пишет не чаще раза в этот срок; 0 — выключен.
+  // Не действует на `manage_messages` и `manage_channels`.
+  uint32 slowmode_ms = 11;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
   // только метаданные канала.
+}
+
+message PublicArchive {
+  bool enabled = 1;
+  // Открыты сообщения начиная с этого момента; 0 — вся история.
+  int64 since_ms = 2;
+}
+
+// Как включить публичный архив (Р47); решает `manage_guild`.
+enum PublicArchiveMode {
+  PUBLIC_ARCHIVE_MODE_UNSPECIFIED = 0;
+  // Выключить: скрыто всё.
+  PUBLIC_ARCHIVE_MODE_OFF = 1;
+  // Открыть всю историю канала.
+  PUBLIC_ARCHIVE_MODE_WHOLE_HISTORY = 2;
+  // Открыть только сообщения с этого момента.
+  PUBLIC_ARCHIVE_MODE_FROM_NOW = 3;
 }
 
 // Роль. У каждой гильдии есть роль @everyone с `role_id == guild_id`:
@@ -238,6 +266,7 @@ message UpdateGuildRequest {
   optional string description = 3;
   optional bytes icon_blake3 = 4;
   optional kitsulan.settings.v1.NotificationLevel default_notification_level = 5;
+  optional bool invites_paused = 6;
 }
 
 message UpdateGuildResponse {
@@ -271,6 +300,11 @@ message UpdateChannelRequest {
   optional string topic = 4;
   optional fixed64 parent_id = 5;
   optional uint32 position = 6;
+  optional bool nsfw = 7;
+  // До 6 часов.
+  optional uint32 slowmode_ms = 8;
+  // Нужно право `manage_guild`. Каждое включение задаёт границу заново.
+  optional PublicArchiveMode public_archive = 9;
 }
 
 message UpdateChannelResponse {

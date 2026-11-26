@@ -67,7 +67,7 @@ defmodule Kitsulan.Guilds.Commands do
   def update_channel(%State{} = state, actor, channel_id, attrs) do
     with :ok <- require_guild(state, actor, :manage_channels),
          {:ok, channel} <- fetch_channel(state, channel_id),
-         {:ok, changes} <- channel_changes(state, channel, attrs) do
+         {:ok, changes} <- channel_changes(state, actor, channel, attrs) do
       updated = channel |> Ecto.Changeset.change(changes) |> Repo.update!()
       updated = %{updated | overwrites: channel.overwrites}
       state = put_in(state.channels[channel.id], updated)
@@ -368,6 +368,7 @@ defmodule Kitsulan.Guilds.Commands do
 
       true ->
         with {:ok, invite} <- usable_invite(state, code),
+             :ok <- invites_open(state),
              :ok <- guild_count_ok(user_id) do
           member =
             Repo.transaction(fn ->
@@ -387,7 +388,8 @@ defmodule Kitsulan.Guilds.Commands do
   членство — одна транзакция. `account_multi` строит `Kitsulan.Registration`.
   """
   def register_with_invite(%State{} = state, code, %Ecto.Multi{} = account_multi) do
-    with {:ok, invite} <- usable_invite(state, code) do
+    with {:ok, invite} <- usable_invite(state, code),
+         :ok <- invites_open(state) do
       account_multi
       |> Ecto.Multi.run(:invite, fn _repo, _ -> {:ok, spend_invite!(invite)} end)
       |> Ecto.Multi.run(:member, fn _repo, %{user: user} ->
@@ -565,6 +567,13 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  # Пауза инвайтов (Р44). Превью инвайта работает: по `guild.invites_paused`
+  # клиент покажет причину.
+  defp invites_open(%State{guild: %{invites_paused: true}}),
+    do: {:error, Error.new(:permission_denied, "приглашения гильдии приостановлены")}
+
+  defp invites_open(_state), do: :ok
+
   defp usable_invite(state, code) do
     now = DateTime.utc_now()
 
@@ -614,13 +623,19 @@ defmodule Kitsulan.Guilds.Commands do
       when level in [:inherit, :all, :mentions, :none] ->
         {:cont, {:ok, [default_notification_level: level] ++ changes}}
 
+      {:invites_paused, paused}, {:ok, changes} ->
+        {:cont, {:ok, [invites_paused: paused] ++ changes}}
+
       {:default_notification_level, _unknown}, _acc ->
         {:halt,
          {:error, Error.invalid("default_notification_level", "неизвестный уровень уведомлений")}}
     end)
   end
 
-  defp channel_changes(state, channel, attrs) do
+  # До 6 часов, как в Discord.
+  @max_slowmode_ms 6 * 3_600_000
+
+  defp channel_changes(state, actor, channel, attrs) do
     Enum.reduce_while(attrs, {:ok, []}, fn
       {_key, nil}, acc ->
         {:cont, acc}
@@ -645,7 +660,55 @@ defmodule Kitsulan.Guilds.Commands do
           :ok -> {:cont, {:ok, [parent_id: parent_id] ++ changes}}
           error -> {:halt, error}
         end
+
+      {:nsfw, nsfw}, {:ok, changes} ->
+        if channel.kind in [:text, :voice],
+          do: {:cont, {:ok, [nsfw: nsfw] ++ changes}},
+          else:
+            {:halt, {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}}
+
+      {:slowmode_ms, ms}, {:ok, changes} ->
+        cond do
+          channel.kind != :text ->
+            {:halt, {:error, Error.invalid("slowmode_ms", "только у текстового канала")}}
+
+          ms > @max_slowmode_ms ->
+            {:halt, {:error, Error.invalid("slowmode_ms", "не больше 6 часов")}}
+
+          true ->
+            {:cont, {:ok, [slowmode_ms: ms] ++ changes}}
+        end
+
+      {:public_archive, mode}, {:ok, changes} ->
+        case public_archive(state, actor, channel, mode) do
+          {:ok, archive} -> {:cont, {:ok, archive ++ changes}}
+          error -> {:halt, error}
+        end
     end)
+  end
+
+  # Публичный архив выносит переписку за пределы гильдии — право гильдии
+  # целиком, а не каналов (Р47). Каждое включение задаёт границу заново.
+  defp public_archive(state, actor, channel, mode) do
+    cond do
+      mode not in [:off, :whole_history, :from_now] ->
+        {:error, Error.invalid("public_archive", "неизвестный режим архива")}
+
+      not Permissions.has?(Permissions.in_guild(state, actor), :manage_guild) ->
+        {:error, Error.new(:permission_denied, "публичный архив включает право manage_guild")}
+
+      channel.kind != :text ->
+        {:error, Error.invalid("public_archive", "только у текстового канала")}
+
+      mode == :off ->
+        {:ok, [public_archive: false, public_since_ms: 0]}
+
+      mode == :whole_history ->
+        {:ok, [public_archive: true, public_since_ms: 0]}
+
+      mode == :from_now ->
+        {:ok, [public_archive: true, public_since_ms: System.os_time(:millisecond)]}
+    end
   end
 
   defp role_changes(state, actor, role, attrs) do

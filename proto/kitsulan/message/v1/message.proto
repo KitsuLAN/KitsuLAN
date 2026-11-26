@@ -162,6 +162,10 @@ service MessageService {
   rpc AckRead(AckReadRequest) returns (AckReadResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Прежние версии сообщения (Р42, Р48) — тем, кто читает канал.
+  rpc GetMessageRevisions(GetMessageRevisionsRequest) returns (GetMessageRevisionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message SendMessageRequest {
@@ -267,4 +271,22 @@ message AckReadRequest {
 
 message AckReadResponse {
   ReadState read_state = 1;
+}
+
+// Версия сообщения до правки.
+message MessageRevision {
+  string content = 1;
+  // Когда этот текст появился: создание сообщения или прошлая правка.
+  int64 created_at_ms = 2;
+}
+
+message GetMessageRevisionsRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 message_id = 3;
+}
+
+message GetMessageRevisionsResponse {
+  // От старых к новым, без текущего текста; не больше 100 последних (Р48).
+  repeated MessageRevision revisions = 1;
 }
