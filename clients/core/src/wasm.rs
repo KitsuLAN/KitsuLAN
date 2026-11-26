@@ -20,7 +20,8 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
-    BinaryType, CloseEvent, Headers, MessageEvent, Request, RequestInit, Response, WebSocket,
+    AbortController, BinaryType, CloseEvent, Headers, MessageEvent, Request, RequestInit, Response,
+    WebSocket,
 };
 
 use crate::channels::Fetch;
@@ -34,9 +35,17 @@ extern "C" {
     fn set_timeout(handler: &Function, ms: i32, token: u32) -> i32;
     #[wasm_bindgen(js_name = clearTimeout)]
     fn clear_timeout(id: i32);
+    #[wasm_bindgen(js_name = setTimeout)]
+    fn set_timeout_once(handler: &JsValue, ms: i32) -> i32;
     #[wasm_bindgen(js_name = fetch)]
     fn fetch_request(request: &Request) -> Promise;
 }
+
+/// Срок запроса догонки: повисший запрос не держит канал в догонке вечно (Ш-7).
+const FETCH_TIMEOUT_MS: i32 = 15_000;
+
+/// Неудача запроса: `Some(status)` — ответ сервера с ошибкой, `None` — сеть или срок.
+type FetchError = Option<u16>;
 
 fn now_ms() -> u64 {
     js_sys::Date::now() as u64
@@ -183,7 +192,11 @@ impl Driver {
             let channel_id = fetch.channel_id;
             driver.post(match result {
                 Ok(body) => Input::ChangesLoaded { channel_id, body },
-                Err(_) => Input::ChangesFailed { channel_id },
+                // Нет доступа или канала — повтор не поможет; остальное — временное.
+                Err(status) => Input::ChangesFailed {
+                    channel_id,
+                    permanent: matches!(status, Some(401 | 403 | 404)),
+                },
             });
         });
     }
@@ -249,20 +262,38 @@ fn state_name(state: State) -> &'static str {
     }
 }
 
-async fn post_proto(url: &str, token: &str, body: &[u8]) -> Result<Vec<u8>, JsValue> {
-    let headers = Headers::new()?;
-    headers.set("content-type", "application/proto")?;
-    headers.set("authorization", &format!("Bearer {token}"))?;
+async fn post_proto(url: &str, token: &str, body: &[u8]) -> Result<Vec<u8>, FetchError> {
+    let network = |_: JsValue| None;
+    let headers = Headers::new().map_err(network)?;
+    headers
+        .set("content-type", "application/proto")
+        .map_err(network)?;
+    headers
+        .set("authorization", &format!("Bearer {token}"))
+        .map_err(network)?;
+    let controller = AbortController::new().map_err(network)?;
     let init = RequestInit::new();
     init.set_method("POST");
     init.set_headers(&headers);
     init.set_body(&Uint8Array::from(body).into());
-    let request = Request::new_with_str_and_init(url, &init)?;
-    let response: Response = JsFuture::from(fetch_request(&request)).await?.dyn_into()?;
+    init.set_signal(Some(&controller.signal()));
+    // Замыкание освобождается, когда срабатывает; прерывание после ответа ничего не делает.
+    set_timeout_once(
+        &Closure::once_into_js(move || controller.abort()),
+        FETCH_TIMEOUT_MS,
+    );
+    let request = Request::new_with_str_and_init(url, &init).map_err(network)?;
+    let response: Response = JsFuture::from(fetch_request(&request))
+        .await
+        .and_then(|value| value.dyn_into())
+        .map_err(network)?;
     if !response.ok() {
-        return Err(JsValue::from(response.status()));
+        return Err(Some(response.status()));
     }
-    let buffer: ArrayBuffer = JsFuture::from(response.array_buffer()?).await?.dyn_into()?;
+    let buffer: ArrayBuffer = JsFuture::from(response.array_buffer().map_err(network)?)
+        .await
+        .and_then(|value| value.dyn_into())
+        .map_err(network)?;
     Ok(Uint8Array::new(&buffer).to_vec())
 }
 

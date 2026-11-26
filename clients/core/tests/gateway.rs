@@ -116,7 +116,14 @@ fn reconnect_delay(outputs: &[Output]) -> Option<u64> {
 fn connect(g: &mut Gateway, states: Vec<ChannelState>) -> u64 {
     assert_eq!(
         g.handle(0, Input::Start),
-        vec![Output::Emit(Event::State(State::Connecting)), Output::Open]
+        vec![
+            Output::Emit(Event::State(State::Connecting)),
+            Output::Open,
+            Output::SetTimer {
+                timer: Timer::Open,
+                after_ms: 15_000
+            }
+        ]
     );
     g.handle(0, Input::Opened);
     g.handle(10, Input::Frame(hello()));
@@ -130,17 +137,21 @@ fn handshake_identifies_then_reports_connected() {
     g.handle(0, Input::Start);
     assert_eq!(
         g.handle(0, Input::Opened),
-        vec![Output::SetTimer {
-            timer: Timer::Hello,
-            after_ms: 15_000
-        }]
+        vec![
+            Output::CancelTimer(Timer::Open),
+            Output::SetTimer {
+                timer: Timer::Hello,
+                after_ms: 15_000
+            }
+        ]
     );
     let out = g.handle(10, Input::Frame(hello()));
     assert!(out.contains(&Output::CancelTimer(Timer::Hello)));
-    assert!(out.contains(&Output::SetTimer {
-        timer: Timer::Heartbeat,
-        after_ms: HEARTBEAT_MS
-    }));
+    // Первый пульс — в случайный момент интервала (Ш-2).
+    assert!(out.iter().any(|o| matches!(
+        o,
+        Output::SetTimer { timer: Timer::Heartbeat, after_ms } if (1..=HEARTBEAT_MS).contains(after_ms)
+    )));
     match sent(&out).as_slice() {
         [client_frame::Kind::Identify(identify)] => {
             assert_eq!(identify.token, "token");
@@ -174,7 +185,16 @@ fn heartbeat_carries_last_seq_and_dead_connection_resumes() {
     assert!(reconnect_delay(&out).is_some());
 
     let out = g.handle(200_000, Input::Timer(Timer::Reconnect));
-    assert_eq!(out, vec![Output::Open]);
+    assert_eq!(
+        out,
+        vec![
+            Output::Open,
+            Output::SetTimer {
+                timer: Timer::Open,
+                after_ms: 15_000
+            }
+        ]
+    );
     g.handle(200_000, Input::Opened);
     let out = g.handle(200_010, Input::Frame(hello()));
     match sent(&out).as_slice() {
@@ -275,7 +295,7 @@ fn unsupported_protocol_is_fatal() {
 }
 
 #[test]
-fn backoff_grows_to_cap_and_resets_after_ready() {
+fn backoff_grows_to_cap_and_resets_after_stable_session() {
     let mut g = gateway();
     g.handle(0, Input::Start);
     let mut delays = Vec::new();
@@ -291,11 +311,99 @@ fn backoff_grows_to_cap_and_resets_after_ready() {
     assert!(delays.iter().all(|d| *d <= 16_000), "{delays:?}");
     assert!(delays[7] >= 8_000, "{delays:?}");
 
+    // Сессия, которая падает сразу после Ready, паузу не сбрасывает (Ш-1)…
     g.handle(0, Input::Opened);
     g.handle(0, Input::Frame(hello()));
     g.handle(0, Input::Frame(ready(1, vec![])));
-    let out = g.handle(0, Input::Closed { code: 1006 });
+    let out = g.handle(1_000, Input::Closed { code: 1006 });
+    assert!(reconnect_delay(&out).unwrap() >= 8_000);
+    // …а прожившая минуту — сбрасывает.
+    g.handle(10_000, Input::Timer(Timer::Reconnect));
+    g.handle(10_000, Input::Opened);
+    g.handle(10_000, Input::Frame(hello()));
+    g.handle(10_000, Input::Frame(ready(2, vec![])));
+    let out = g.handle(70_000, Input::Closed { code: 1006 });
     assert!(reconnect_delay(&out).unwrap() <= 500);
+}
+
+#[test]
+fn hanging_open_is_dropped() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    let out = g.handle(15_000, Input::Timer(Timer::Open));
+    assert!(out.contains(&Output::Close { code: 4000 }));
+    assert!(reconnect_delay(&out).is_some());
+}
+
+#[test]
+fn watches_and_offline_presence_are_resent_after_resume() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let watch = ClientFrame {
+        kind: Some(client_frame::Kind::WatchPresence(gw::WatchPresence {
+            guild_id: 1,
+            user_ids: vec![7, 8],
+        })),
+    }
+    .encode_to_vec();
+    assert_eq!(
+        g.handle(30, Input::Send(watch.clone())),
+        vec![Output::Send(watch.clone())]
+    );
+    g.handle(40, Input::Closed { code: 1006 });
+    let dnd = ClientFrame {
+        kind: Some(client_frame::Kind::UpdatePresence(gw::UpdatePresence {
+            status: gw::PresenceStatus::DoNotDisturb as i32,
+        })),
+    }
+    .encode_to_vec();
+    assert!(g.handle(50, Input::Send(dnd)).is_empty());
+    g.handle(60, Input::Timer(Timer::Reconnect));
+    g.handle(60, Input::Opened);
+    g.handle(70, Input::Frame(hello()));
+    let out = g.handle(
+        80,
+        Input::Frame(frame(0, server_frame::Kind::Resumed(gw::Resumed {}))),
+    );
+    let kinds = sent(&out);
+    assert!(matches!(
+        kinds.as_slice(),
+        [client_frame::Kind::UpdatePresence(p), client_frame::Kind::WatchPresence(w)]
+            if p.status == gw::PresenceStatus::DoNotDisturb as i32 && w.user_ids == vec![7, 8]
+    ));
+}
+
+#[test]
+fn channels_missing_from_new_ready_are_forgotten() {
+    let mut g = gateway();
+    let channel = ChannelState {
+        guild_id: 1,
+        channel_id: 10,
+        pts: 5,
+        last_message_id: 0,
+    };
+    connect(&mut g, vec![channel]);
+    g.handle(
+        30,
+        Input::HistoryLoaded {
+            guild_id: 1,
+            channel_id: 10,
+            pts: 5,
+        },
+    );
+    // Новая сессия без канала 10: доступа больше нет.
+    let invalid = frame(
+        0,
+        server_frame::Kind::InvalidSession(gw::InvalidSession { resumable: false }),
+    );
+    g.handle(40, Input::Frame(invalid));
+    g.handle(50, Input::Frame(ready(1, vec![])));
+    // Канал забыт: событие с «пропуском» уже не придерживается и не догоняется.
+    let event = message_created(2, 10, 9);
+    assert_eq!(
+        emitted_frames(&g.handle(60, Input::Frame(event.clone()))),
+        vec![event]
+    );
 }
 
 #[test]
@@ -443,7 +551,13 @@ fn failed_catch_up_retries() {
         },
     );
     g.handle(40, Input::Frame(message_created(2, 10, 9)));
-    let out = g.handle(50, Input::ChangesFailed { channel_id: 10 });
+    let out = g.handle(
+        50,
+        Input::ChangesFailed {
+            channel_id: 10,
+            permanent: false,
+        },
+    );
     assert_eq!(
         out,
         vec![Output::SetTimer {

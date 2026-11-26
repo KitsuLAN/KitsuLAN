@@ -8,11 +8,18 @@
 //! Догонять есть смысл только канал, история которого уже загружена в интерфейс: у остальных
 //! пропуск закрывается сам — интерфейс загрузит свежую историю, когда канал откроют.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::proto::message::{
     ChannelState, GetChannelChangesResponse, get_channel_changes_response,
 };
+
+/// Сколько событий канала придерживать во время догонки. Сверх предела придержанное
+/// выбрасывается, а догонка после ответа повторяется до выброшенного (Ш-7 разбора larperCord).
+pub const HELD_LIMIT: usize = 512;
+/// Пауза перед первым повтором неудавшейся догонки; дальше вдвое, до предела.
+const RETRY_BASE_MS: u64 = 3_000;
+const RETRY_MAX_MS: u64 = 60_000;
 
 /// Что сделать с событием канала.
 #[derive(Debug, PartialEq, Eq)]
@@ -38,7 +45,8 @@ pub struct Fetch {
 pub struct Caught {
     /// Придержанные кадры, которые теперь можно показать, — по порядку.
     pub release: Vec<Vec<u8>>,
-    /// Догонка не закончена: изменений больше лимита или придержанное снова с пропуском.
+    /// Догонка не закончена: изменений больше лимита, придержанное снова с пропуском или
+    /// выброшенное сверх предела ещё не покрыто.
     pub fetch: Option<Fetch>,
 }
 
@@ -50,6 +58,10 @@ struct Channel {
     /// Идёт догонка: новые события канала придерживаются.
     fetching: bool,
     held: BTreeMap<u64, Vec<u8>>,
+    /// До какого `pts` придержанное выбрасывалось сверх предела.
+    dropped_upto: u64,
+    /// Неудачных запросов догонки подряд.
+    failures: u32,
 }
 
 impl Channel {
@@ -60,6 +72,8 @@ impl Channel {
             loaded: false,
             fetching: false,
             held: BTreeMap::new(),
+            dropped_upto: 0,
+            failures: 0,
         }
     }
 
@@ -68,6 +82,16 @@ impl Channel {
             guild_id: self.guild_id,
             channel_id,
             since_pts: self.pts,
+        }
+    }
+
+    fn hold(&mut self, pts: u64, frame: &[u8]) {
+        if self.held.len() >= HELD_LIMIT {
+            let last = self.held.last_key_value().map_or(0, |(&pts, _)| pts);
+            self.dropped_upto = self.dropped_upto.max(last).max(pts);
+            self.held.clear();
+        } else {
+            self.held.insert(pts, frame.to_vec());
         }
     }
 
@@ -83,12 +107,25 @@ impl Channel {
                     caught.release.push(frame);
                 }
             } else {
-                self.fetching = true;
-                caught.fetch = Some(self.fetch(channel_id));
                 break;
             }
         }
+        if !self.held.is_empty() || self.dropped_upto > self.pts {
+            self.fetching = true;
+            caught.fetch = Some(self.fetch(channel_id));
+        } else {
+            self.dropped_upto = 0;
+        }
         caught
+    }
+
+    fn give_up(&mut self) {
+        // История в интерфейсе устарела, догнать нельзя: интерфейс загрузит её заново.
+        self.fetching = false;
+        self.loaded = false;
+        self.held.clear();
+        self.dropped_upto = 0;
+        self.failures = 0;
     }
 }
 
@@ -118,6 +155,12 @@ impl Channels {
         }
     }
 
+    /// Новый `Ready` перечисляет все видимые каналы: остальные пропали — их забыть (Ш-8).
+    pub fn retain(&mut self, visible: &HashSet<u64>) {
+        self.map
+            .retain(|channel_id, _| visible.contains(channel_id));
+    }
+
     /// Событие сообщений канала с новым `pts`.
     pub fn accept(&mut self, guild_id: u64, channel_id: u64, pts: u64, frame: &[u8]) -> Verdict {
         let channel = self
@@ -128,14 +171,14 @@ impl Channels {
             return Verdict::Duplicate;
         }
         if channel.fetching {
-            channel.held.insert(pts, frame.to_vec());
+            channel.hold(pts, frame);
             return Verdict::Hold { fetch: None };
         }
         if pts == channel.pts + 1 || !channel.loaded {
             channel.pts = pts;
             return Verdict::Apply;
         }
-        channel.held.insert(pts, frame.to_vec());
+        channel.hold(pts, frame);
         channel.fetching = true;
         Verdict::Hold {
             fetch: Some(channel.fetch(channel_id)),
@@ -164,6 +207,7 @@ impl Channels {
         if !channel.fetching {
             return None;
         }
+        channel.failures = 0;
         match &response.result {
             Some(get_channel_changes_response::Result::Changes(changes)) => {
                 channel.pts = channel.pts.max(changes.pts);
@@ -184,7 +228,23 @@ impl Channels {
         Some(channel.release(channel_id))
     }
 
-    /// Повторить догонку после сбоя запроса.
+    /// Запрос догонки не удался. `permanent` — ответ, который повтором не исправить (нет доступа,
+    /// канала больше нет): догонка бросается. Иначе — пауза до повтора, по нарастающей.
+    pub fn failed(&mut self, channel_id: u64, permanent: bool) -> Option<u64> {
+        let channel = self.map.get_mut(&channel_id)?;
+        if !channel.fetching {
+            return None;
+        }
+        if permanent {
+            channel.give_up();
+            return None;
+        }
+        let delay = (RETRY_BASE_MS << channel.failures.min(5)).min(RETRY_MAX_MS);
+        channel.failures = channel.failures.saturating_add(1);
+        Some(delay)
+    }
+
+    /// Повторить догонку после паузы.
     pub fn retry(&self, channel_id: u64) -> Option<Fetch> {
         let channel = self.map.get(&channel_id)?;
         channel.fetching.then(|| channel.fetch(channel_id))
@@ -229,6 +289,21 @@ mod tests {
         }
     }
 
+    fn fetch(since_pts: u64) -> Option<Fetch> {
+        Some(Fetch {
+            guild_id: 1,
+            channel_id: 10,
+            since_pts,
+        })
+    }
+
+    fn loaded(pts: u64) -> Channels {
+        let mut channels = Channels::default();
+        channels.on_state(&state(10, pts));
+        channels.history_loaded(1, 10, pts);
+        channels
+    }
+
     #[test]
     fn applies_in_order_and_drops_repeats() {
         let mut channels = Channels::default();
@@ -249,17 +324,10 @@ mod tests {
 
     #[test]
     fn gap_in_loaded_channel_is_held_and_fetched() {
-        let mut channels = Channels::default();
-        channels.on_state(&state(10, 5));
-        channels.history_loaded(1, 10, 5);
-        let fetch = Fetch {
-            guild_id: 1,
-            channel_id: 10,
-            since_pts: 5,
-        };
+        let mut channels = loaded(5);
         assert_eq!(
             channels.accept(1, 10, 8, b"8"),
-            Verdict::Hold { fetch: Some(fetch) }
+            Verdict::Hold { fetch: fetch(5) }
         );
         assert_eq!(
             channels.accept(1, 10, 9, b"9"),
@@ -279,22 +347,13 @@ mod tests {
 
     #[test]
     fn paged_catch_up_drops_held_already_covered() {
-        let mut channels = Channels::default();
-        channels.on_state(&state(10, 1));
-        channels.history_loaded(1, 10, 1);
+        let mut channels = loaded(1);
         assert!(matches!(
             channels.accept(1, 10, 5, b"5"),
             Verdict::Hold { fetch: Some(_) }
         ));
         let more = channels.caught_up(10, &changes(3, true)).unwrap();
-        assert_eq!(
-            more.fetch,
-            Some(Fetch {
-                guild_id: 1,
-                channel_id: 10,
-                since_pts: 3
-            })
-        );
+        assert_eq!(more.fetch, fetch(3));
         assert!(more.release.is_empty());
         // Вторая порция уже включает 5: придержанное отбрасывается как применённое.
         let done = channels.caught_up(10, &changes(5, false)).unwrap();
@@ -303,9 +362,7 @@ mod tests {
 
     #[test]
     fn too_long_channel_restarts() {
-        let mut channels = Channels::default();
-        channels.on_state(&state(10, 1));
-        channels.history_loaded(1, 10, 1);
+        let mut channels = loaded(1);
         channels.accept(1, 10, 900, b"900");
         channels.accept(1, 10, 902, b"902");
         let response = GetChannelChangesResponse {
@@ -319,40 +376,63 @@ mod tests {
         let caught = channels.caught_up(10, &response).unwrap();
         // 900 выходит, перед 902 снова пропуск — новая догонка с 900.
         assert_eq!(caught.release, vec![b"900".to_vec()]);
-        assert_eq!(
-            caught.fetch,
-            Some(Fetch {
-                guild_id: 1,
-                channel_id: 10,
-                since_pts: 900
-            })
-        );
+        assert_eq!(caught.fetch, fetch(900));
     }
 
     #[test]
     fn loaded_channel_catches_up_after_new_ready() {
-        let mut channels = Channels::default();
-        channels.on_state(&state(10, 5));
-        channels.history_loaded(1, 10, 5);
-        assert_eq!(
-            channels.on_state(&state(10, 9)),
-            Some(Fetch {
-                guild_id: 1,
-                channel_id: 10,
-                since_pts: 5
-            })
-        );
+        let mut channels = loaded(5);
+        assert_eq!(channels.on_state(&state(10, 9)), fetch(5));
         assert_eq!(channels.on_state(&state(11, 3)), None);
     }
 
     #[test]
     fn deleted_channel_is_forgotten() {
-        let mut channels = Channels::default();
-        channels.on_state(&state(10, 5));
-        channels.history_loaded(1, 10, 5);
+        let mut channels = loaded(5);
         channels.accept(1, 10, 8, b"8");
         channels.remove(10);
         assert_eq!(channels.caught_up(10, &changes(7, false)), None);
         assert_eq!(channels.retry(10), None);
+    }
+
+    #[test]
+    fn channels_missing_from_ready_are_forgotten() {
+        let mut channels = loaded(5);
+        channels.on_state(&state(11, 1));
+        channels.retain(&HashSet::from([11]));
+        assert_eq!(channels.guild_of(10), None);
+        assert_eq!(channels.guild_of(11), Some(1));
+    }
+
+    #[test]
+    fn held_overflow_is_dropped_and_fetched_again() {
+        let mut channels = loaded(0);
+        // Пропуск на 1, дальше — больше предела придержанного.
+        for pts in 2..=(HELD_LIMIT as u64 + 2) {
+            channels.accept(1, 10, pts, b"x");
+        }
+        // Догонка дошла до 1: выброшенное ещё не покрыто — догнать ещё раз.
+        let caught = channels.caught_up(10, &changes(1, false)).unwrap();
+        assert!(caught.release.is_empty());
+        assert_eq!(caught.fetch, fetch(1));
+        let last = HELD_LIMIT as u64 + 2;
+        assert_eq!(
+            channels.caught_up(10, &changes(last, false)).unwrap(),
+            Caught::default()
+        );
+        assert_eq!(channels.accept(1, 10, last + 1, b"next"), Verdict::Apply);
+    }
+
+    #[test]
+    fn failed_catch_up_backs_off_and_gives_up_on_permanent_errors() {
+        let mut channels = loaded(5);
+        channels.accept(1, 10, 9, b"9");
+        assert_eq!(channels.failed(10, false), Some(3_000));
+        assert_eq!(channels.failed(10, false), Some(6_000));
+        assert_eq!(channels.retry(10), fetch(5));
+        assert_eq!(channels.failed(10, true), None);
+        assert_eq!(channels.retry(10), None);
+        // Канал больше не загружен: следующий пропуск применяется без догонки.
+        assert_eq!(channels.accept(1, 10, 12, b"12"), Verdict::Apply);
     }
 }
