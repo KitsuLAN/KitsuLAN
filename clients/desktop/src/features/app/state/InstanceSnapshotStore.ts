@@ -7,19 +7,10 @@ import {
 	requireRuntimeConfigSnapshot,
 } from '@app/features/app/state/RuntimeConfigSnapshot';
 import {isDesktopLocalAppDocument} from '@app/features/platform/DesktopLocalAppRuntime';
-import {takePrebootDiscoveryResponse} from '@app/features/platform/state/PrebootNetworkHandoff';
-import {randomUuid} from '@app/features/platform/utils/RandomUuid';
-import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
-import {Headers as HttpHeader} from '@fluxer/constants/src/Headers';
+import {discoverKitsulanInstance} from '@app/kitsulan/instance/InstanceDiscovery';
 import {MS_PER_HOUR} from '@fluxer/date_utils/src/DateConstants';
-import type {DesktopRuntimeConfigAPI, DesktopRuntimePlan} from '@fluxer/desktop_ipc/src/LocalAppRuntimeContract';
 import {projectClientRuntimeDiscovery} from '@fluxer/instance_bootstrap/src/ClientRuntimeDiscovery';
-import {
-	fetchInstanceDiscovery,
-	type InstanceDiscoveryDocument,
-	type InstanceDiscoveryFetch,
-	parseInstanceDiscoveryDocument,
-} from '@fluxer/instance_bootstrap/src/Discovery';
+import type {InstanceDiscoveryDocument} from '@fluxer/instance_bootstrap/src/Discovery';
 import {InstanceEndpointKind, normalizeInstanceEndpoint} from '@fluxer/instance_bootstrap/src/EndpointNormalization';
 import {
 	isOfficialInstanceHost,
@@ -162,17 +153,6 @@ function sameOriginApiEndpoint(origin: string): string {
 	return `${origin}${SAME_ORIGIN_API_PATH}`;
 }
 
-function adoptsDocumentOrigin(apiEndpoint: string): boolean | 'when-api-routed' {
-	const origin = browserDocumentOrigin();
-	if (origin === null) {
-		return false;
-	}
-	if (documentServesItsOwnApi() && apiEndpoint === sameOriginApiEndpoint(origin)) {
-		return true;
-	}
-	return apiEndpoint === normalizeInstanceEndpoint(origin, InstanceEndpointKind.API) ? 'when-api-routed' : false;
-}
-
 export function resolveDiscoveryApiEndpoint(input: string): string {
 	const normalized = normalizeInstanceEndpoint(input, InstanceEndpointKind.API);
 	if (normalized == null || normalized.startsWith('/')) {
@@ -203,44 +183,6 @@ export function storedInstanceKey(apiEndpoint: string): string | null {
 		return instanceKey;
 	}
 	return runtimeInstanceKey({apiEndpoint: resolveDiscoveryApiEndpoint(instanceKey)});
-}
-
-function isReachableThroughDocumentTransport(endpoint: string): boolean {
-	if (typeof window === 'undefined') {
-		return false;
-	}
-	try {
-		return new URL(endpoint).origin === window.location.origin;
-	} catch {
-		return false;
-	}
-}
-
-function getDesktopRuntimeConfigAPI(): DesktopRuntimeConfigAPI | null {
-	if (!isDesktopLocalAppDocument()) {
-		return null;
-	}
-	const api = getElectronAPI()?.desktopRuntimeConfig;
-	if (api === undefined) {
-		throw new Error('Desktop instance discovery API is unavailable');
-	}
-	return api;
-}
-
-type DesktopDiscoveryCancellationOutcome =
-	| {readonly kind: 'completed'}
-	| {readonly kind: 'failed'; readonly error: unknown};
-
-async function cancelDesktopDiscovery(
-	api: DesktopRuntimeConfigAPI,
-	requestId: string,
-): Promise<DesktopDiscoveryCancellationOutcome> {
-	try {
-		await api.cancelResolution({requestId});
-		return {kind: 'completed'};
-	} catch (error) {
-		return {kind: 'failed', error};
-	}
 }
 
 function settleWithSignal<T>(promise: Promise<T>, signal: AbortSignal | null): Promise<T> {
@@ -314,17 +256,6 @@ class InstanceSnapshotResolutionCapacityError extends Error {
 		this.name = 'InstanceSnapshotResolutionCapacityError';
 	}
 }
-
-const fetchDiscoveryWithPrebootHandoff: InstanceDiscoveryFetch = (url, init) => {
-	const preboot = takePrebootDiscoveryResponse(url, init.signal);
-	if (preboot === null) {
-		return globalThis.fetch(url, init);
-	}
-	return preboot.catch(() => {
-		init.signal.throwIfAborted();
-		return globalThis.fetch(url, init);
-	});
-};
 
 class InstanceSnapshotStore {
 	entries: Map<string, InstanceSnapshotEntry> = new Map();
@@ -456,31 +387,6 @@ class InstanceSnapshotStore {
 		return null;
 	}
 
-	private revalidationSource(apiEndpoint: string): {instanceKey: string; entry: InstanceSnapshotEntry} | null {
-		if (!isReachableThroughDocumentTransport(apiEndpoint)) {
-			return null;
-		}
-		const found = this.findBy((entry) => entry.snapshot.apiEndpoint === apiEndpoint);
-		if (found == null || (found.entry.etag == null && found.entry.lastModified == null)) {
-			return null;
-		}
-		return found;
-	}
-
-	private conditionalHeaders(entry: InstanceSnapshotEntry | undefined): Record<string, string> | undefined {
-		if (entry === undefined) {
-			return undefined;
-		}
-		const headers: Record<string, string> = {};
-		if (entry.etag != null) {
-			headers[HttpHeader.IF_NONE_MATCH] = entry.etag;
-		}
-		if (entry.lastModified != null) {
-			headers[HttpHeader.IF_MODIFIED_SINCE] = entry.lastModified;
-		}
-		return headers;
-	}
-
 	private setEntry(instanceKey: string, entry: InstanceSnapshotEntry): void {
 		this.entries.delete(instanceKey);
 		if (this.entries.size >= SNAPSHOT_CACHE_MAX_ENTRIES) {
@@ -495,6 +401,17 @@ class InstanceSnapshotStore {
 
 	private toResolution(instanceKey: string, entry: InstanceSnapshotEntry): InstanceSnapshotResolution {
 		return {snapshot: entry.snapshot, instanceKey, productName: snapshotProductName(entry.snapshot)};
+	}
+
+	// KitsuLAN: описание инстанса — из GetInstanceInfo (Р56), а не из /.well-known/fluxer.
+	private async discover(apiEndpoint: string, signal: AbortSignal | null): Promise<InstanceSnapshotResolution> {
+		const {url, document} = await discoverKitsulanInstance(apiEndpoint, signal ?? undefined);
+		return this.storeSnapshot(runtimeSnapshotFromDiscovery(document), {
+			discoveryUrl: url,
+			etag: null,
+			lastModified: null,
+			advertisedBy: url,
+		});
 	}
 
 	private storeSnapshot(
@@ -518,79 +435,6 @@ class InstanceSnapshotStore {
 		return this.toResolution(instanceKey, entry);
 	}
 
-	private async discover(apiEndpoint: string, signal: AbortSignal | null): Promise<InstanceSnapshotResolution> {
-		const desktopApi = getDesktopRuntimeConfigAPI();
-		if (desktopApi != null) {
-			return await this.discoverThroughDesktopRuntime(desktopApi, apiEndpoint, signal);
-		}
-		const revalidated = this.revalidationSource(apiEndpoint);
-		const result = await fetchInstanceDiscovery({
-			input: apiEndpoint,
-			fetch: fetchDiscoveryWithPrebootHandoff,
-			signal: signal ?? undefined,
-			conditionalHeaders: this.conditionalHeaders(revalidated?.entry),
-			adoptServingOrigin: adoptsDocumentOrigin(apiEndpoint),
-		});
-		if (result.kind === 'not-modified') {
-			if (revalidated == null) {
-				throw new Error(`${result.url} responded 304 with no cached discovery document`);
-			}
-			runInAction(() => {
-				this.setEntry(revalidated.instanceKey, {...revalidated.entry, fetchedAt: Date.now()});
-			});
-			return this.toResolution(revalidated.instanceKey, revalidated.entry);
-		}
-		return this.storeSnapshot(runtimeSnapshotFromDiscovery(result.document), {
-			discoveryUrl: result.url,
-			etag: result.etag,
-			lastModified: result.lastModified,
-			advertisedBy: result.url,
-		});
-	}
-
-	private async discoverThroughDesktopRuntime(
-		api: DesktopRuntimeConfigAPI,
-		apiEndpoint: string,
-		signal: AbortSignal | null,
-	): Promise<InstanceSnapshotResolution> {
-		const requestId = randomUuid();
-		const cancellation: {current: Promise<DesktopDiscoveryCancellationOutcome> | null} = {current: null};
-		const cancel = (): void => {
-			cancellation.current ??= cancelDesktopDiscovery(api, requestId);
-		};
-		signal?.throwIfAborted();
-		signal?.addEventListener('abort', cancel, {once: true});
-		let plan: DesktopRuntimePlan;
-		try {
-			plan = await api.resolve({input: apiEndpoint, requestId});
-		} catch (error) {
-			if (cancellation.current !== null) {
-				const outcome = await cancellation.current;
-				if (outcome.kind === 'failed') {
-					throw new AggregateError(
-						[error, outcome.error],
-						'Instance discovery failed and its desktop cancellation was rejected',
-					);
-				}
-			}
-			throw error;
-		} finally {
-			signal?.removeEventListener('abort', cancel);
-		}
-		if (cancellation.current !== null) {
-			const outcome = await cancellation.current;
-			if (outcome.kind === 'failed') {
-				throw new Error('Desktop instance discovery cancellation was rejected', {cause: outcome.error});
-			}
-		}
-		signal?.throwIfAborted();
-		return this.storeSnapshot(runtimeSnapshotFromDiscovery(parseInstanceDiscoveryDocument(plan.document)), {
-			discoveryUrl: plan.remoteApiEndpoint,
-			etag: null,
-			lastModified: null,
-			advertisedBy: apiEndpoint,
-		});
-	}
 }
 
 export default new InstanceSnapshotStore();

@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
+import {
+	type InstanceDiscoveryDocument,
+	parseInstanceDiscoveryDocument,
+} from '@fluxer/instance_bootstrap/src/Discovery';
+import {RegistrationMode} from '@kitsulan/proto/kitsulan/instance/v1/instance_pb';
+import type {GetInstanceInfoResponse} from '@kitsulan/proto/kitsulan/instance/v1/instance_pb';
+
+/** Описание инстанса KitsuLAN глазами клиента: документ в формате Fluxer и наш ответ как есть. */
+export interface KitsulanInstanceDiscovery {
+	readonly url: string;
+	readonly document: InstanceDiscoveryDocument;
+	readonly info: GetInstanceInfoResponse;
+}
+
+/** Адрес ядра без хвостовых `/`: `https://chat.example/` → `https://chat.example`. */
+export function instanceBaseUrl(input: string): string {
+	return input.trim().replace(/\/+$/, '');
+}
+
+/**
+ * Описание инстанса — из `GetInstanceInfo`, вместо `/.well-known/fluxer` (Р56). Клиент Fluxer
+ * ждёт документ своего формата: собираем его по образцу их заготовки для своего инстанса
+ * (`SELF_HOSTED_API_TOPOLOGY_DOCUMENT`) и прогоняем их же разборщиком — он и проверит.
+ */
+export async function discoverKitsulanInstance(
+	input: string,
+	signal?: AbortSignal,
+	api: KitsulanApi = createKitsulanApi(instanceBaseUrl(input)),
+): Promise<KitsulanInstanceDiscovery> {
+	const base = instanceBaseUrl(input);
+	const info = await api.instance.getInstanceInfo({}, {signal});
+	return {url: base, info, document: parseInstanceDiscoveryDocument(fluxerDocument(base, info))};
+}
+
+// Чего у KitsuLAN нет или ещё нет (почта, капча, SSO, push, GIF, премиум, голос до Ш7,
+// вложения до Ш6), — выключено.
+function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<string, unknown> {
+	const gateway = `${base.replace(/^http/, 'ws')}/gateway`;
+	return {
+		api_code_version: 1,
+		endpoints: {
+			api: base,
+			api_client: base,
+			api_public: base,
+			gateway,
+			media: base,
+			static_cdn: base,
+			marketing: base,
+			admin: base,
+			invite: `${base}/invite`,
+			gift: base,
+			webapp: base,
+		},
+		captcha: {provider: 'none'},
+		features: {
+			voice_enabled: false,
+			stripe_enabled: false,
+			self_hosted: true,
+			presigned_attachment_uploads: false,
+			emails_enabled: false,
+			premium_enabled: false,
+		},
+		gif: {provider: 'klipy', display_name: 'Klipy', attribution_required: false},
+		sso: {enabled: false, enforced: false, display_name: null, button_label: null, redirect_uri: `${base}/sso`},
+		registration: {mode: registrationMode(info.registration), admin_registration_urls_enabled: false},
+		community: {single_community: false, single_community_guild_id: null, direct_messages_disabled: false},
+		services: {gif_enabled: false, youtube_enabled: false, bluesky_enabled: false, connection_providers: []},
+		limits: {version: 1, traitDefinitions: [], rules: []},
+		push: {public_vapid_key: null},
+		app_public: {
+			branding: {
+				product_name: info.instance?.name || null,
+				icon_url: null,
+				symbol_url: null,
+				logo_url: null,
+				wordmark_url: null,
+				favicon_url: null,
+				theme_color: null,
+			},
+			setup: {configured: !info.setupRequired, admin_url: null},
+			legal: {terms_url: null, privacy_url: null},
+			registration: {collect_date_of_birth: false},
+		},
+	};
+}
+
+// «По приглашению» у Fluxer — закрытая регистрация, куда входят по инвайту.
+function registrationMode(mode: RegistrationMode): 'open' | 'closed' {
+	return mode === RegistrationMode.OPEN ? 'open' : 'closed';
+}
