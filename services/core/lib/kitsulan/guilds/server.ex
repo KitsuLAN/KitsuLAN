@@ -11,11 +11,12 @@ defmodule Kitsulan.Guilds.Server do
                 | {:error, %Kitsulan.Error{}}
       end
 
-  События после успешной записи уходят в PubSub `guild:<id>` как
-  `{:guild_event, guild_id, событие}`; их разошлёт шлюз (Ш4).
+  После успешной записи события адресно уходят подписанным сессиям шлюза —
+  тем, кому они видны (`Kitsulan.Guilds.Fanout`).
 
   Процесс запускается при первом обращении и останавливается после
-  30 минут без вызовов. Если команда упала, процесс отвечает INTERNAL и
+  30 минут без вызовов, если на гильдию не подписана ни одна сессия.
+  Если команда упала, процесс отвечает INTERNAL и
   перечитывает состояние из базы: запись в базу атомарна, а память могла
   отстать от неё.
   """
@@ -25,7 +26,7 @@ defmodule Kitsulan.Guilds.Server do
   require Logger
 
   alias Kitsulan.Error
-  alias Kitsulan.Guilds.State
+  alias Kitsulan.Guilds.{Fanout, Snapshot, State}
 
   @registry Kitsulan.Guilds.Registry
   @supervisor Kitsulan.Guilds.Supervisor
@@ -73,15 +74,41 @@ defmodule Kitsulan.Guilds.Server do
     end
   end
 
+  @doc """
+  Подписывает сессию шлюза участника на гильдию и тем же вызовом отдаёт
+  снимок гильдии для него: событий между снимком и подпиской не теряется.
+  Процесс гильдии следит за сессией (`monitor`) и забывает её, когда та
+  завершается. Не участник — NOT_FOUND.
+  """
+  @spec subscribe(non_neg_integer(), pid(), non_neg_integer()) ::
+          {:ok, pid(), Kitsulan.Guilds.Snapshot.t()} | {:error, Error.t()}
+  def subscribe(guild_id, session, user_id) do
+    case ensure_started(guild_id) do
+      {:ok, pid} -> GenServer.call(pid, {:subscribe, session, user_id})
+      :not_found -> {:error, Error.new(:not_found, "гильдия не найдена")}
+    end
+  catch
+    :exit, {reason, _} when reason in [:noproc, :normal] -> subscribe(guild_id, session, user_id)
+  end
+
   @impl true
+  def handle_call({:subscribe, session, user_id}, _from, %State{} = state) do
+    if Map.has_key?(state.members, user_id) do
+      unless Map.has_key?(state.sessions, session), do: Process.monitor(session)
+      state = put_in(state.sessions[session], user_id)
+      {:reply, {:ok, self(), Snapshot.for_user(state, user_id)}, state, @idle_ms}
+    else
+      {:reply, {:error, Error.new(:not_found, "гильдия не найдена")}, state, @idle_ms}
+    end
+  end
+
   def handle_call({:run, command}, _from, %State{} = state) do
     case command.(state) do
       {:ok, reply, %State{} = new_state, events} ->
-        publish(new_state.guild.id, events)
-        {:reply, {:ok, reply}, new_state, @idle_ms}
+        {:reply, {:ok, reply}, dispatch(state, new_state, events), @idle_ms}
 
       {:stop, reply, events} ->
-        publish(state.guild.id, events)
+        dispatch(state, state, events)
         {:stop, :normal, {:ok, reply}, state}
 
       {:error, %Error{}} = error ->
@@ -93,7 +120,8 @@ defmodule Kitsulan.Guilds.Server do
 
       case State.load(state.guild.id) do
         {:ok, fresh} ->
-          {:reply, {:error, Error.new(:internal, "команда гильдии упала")}, fresh, @idle_ms}
+          {:reply, {:error, Error.new(:internal, "команда гильдии упала")},
+           %{fresh | sessions: state.sessions}, @idle_ms}
 
         :not_found ->
           {:stop, :normal, {:error, Error.new(:not_found, "гильдия не найдена")}, state}
@@ -101,17 +129,29 @@ defmodule Kitsulan.Guilds.Server do
   end
 
   @impl true
-  def handle_info(:timeout, state), do: {:stop, :normal, state}
+  def handle_info({:DOWN, _ref, :process, session, _reason}, state) do
+    {:noreply, %{state | sessions: Map.delete(state.sessions, session)}, @idle_ms}
+  end
 
-  defp publish(guild_id, events) do
-    for event <- events do
-      Phoenix.PubSub.broadcast(
-        Kitsulan.PubSub,
-        "guild:#{guild_id}",
-        {:guild_event, guild_id, event}
-      )
+  # Простой: без подписанных сессий процесс не нужен.
+  def handle_info(:timeout, %State{sessions: sessions} = state) when map_size(sessions) == 0,
+    do: {:stop, :normal, state}
+
+  def handle_info(:timeout, state), do: {:noreply, state, @idle_ms}
+
+  # События — тем подписанным сессиям, кому они видны (Fanout); вступившим —
+  # через их PubSub `user:<id>`, ведь их сессии ещё не подписаны.
+  defp dispatch(old, new, events) do
+    for {pid, message} <- Fanout.deliveries(old, new, events), do: send(pid, message)
+
+    for user_id <- Fanout.joined(events) do
+      Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:joined_guild, new.guild.id})
     end
 
-    :ok
+    # Сессии бывших участников гильдии больше не слушают.
+    sessions =
+      Map.filter(new.sessions, fn {_pid, user_id} -> Map.has_key?(new.members, user_id) end)
+
+    %{new | sessions: sessions}
   end
 end

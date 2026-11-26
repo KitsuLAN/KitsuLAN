@@ -23,11 +23,15 @@ defmodule Kitsulan.Messages.ReadStates do
           mention_count: non_neg_integer()
         }
 
-  @doc "Отсчёт по умолчанию: Snowflake момента вступления."
+  @doc """
+  Отсчёт по умолчанию: всё, что создано начиная с миллисекунды вступления, —
+  непрочитанное. Поэтому на единицу меньше `compose(ms, 0, 0)`: первое
+  сообщение той же миллисекунды (узел 0, счётчик 0) имеет ровно этот id.
+  """
   @spec default_last_read(DateTime.t()) :: non_neg_integer()
   def default_last_read(%DateTime{} = joined_at) do
-    ms = max(DateTime.to_unix(joined_at, :millisecond), Snowflake.epoch_ms())
-    Snowflake.compose(ms, 0, 0)
+    ms = max(DateTime.to_unix(joined_at, :millisecond), Snowflake.epoch_ms() + 1)
+    Snowflake.compose(ms, 0, 0) - 1
   end
 
   @doc "Отправил сообщение — значит, прочитал всё до него."

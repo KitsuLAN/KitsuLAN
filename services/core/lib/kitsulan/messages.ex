@@ -156,7 +156,24 @@ defmodule Kitsulan.Messages do
 
   def ack_read(guild_id, viewer, channel_id, message_id) do
     with {:ok, member} <- access(guild_id, viewer, channel_id, [:view_channel]) do
-      {:ok, Map.put(ReadStates.ack!(viewer, channel_id, message_id, member), :guild_id, guild_id)}
+      view = Map.put(ReadStates.ack!(viewer, channel_id, message_id, member), :guild_id, guild_id)
+
+      # Другим устройствам того же пользователя — ReadStateUpdated.
+      Phoenix.PubSub.broadcast(
+        Kitsulan.PubSub,
+        "user:#{viewer}",
+        {:read_state_changed, guild_id, channel_id}
+      )
+
+      {:ok, view}
+    end
+  end
+
+  @doc "Прочитанное в канале глазами участника — для шлюза."
+  def read_state(guild_id, viewer, channel_id) do
+    with {:ok, member} <- access(guild_id, viewer, channel_id, [:view_channel]) do
+      {:ok,
+       Map.put(ReadStates.view(ReadStates.get(viewer, channel_id, member)), :guild_id, guild_id)}
     end
   end
 

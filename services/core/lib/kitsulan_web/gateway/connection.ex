@@ -1,0 +1,150 @@
+defmodule KitsulanWeb.Gateway.Connection do
+  @moduledoc """
+  Соединение WebSocket шлюза (`WebSock`). Тонкая прослойка над сессией
+  (`KitsulanWeb.Gateway.Session`): разбирает `ClientFrame`, ведёт пульс,
+  закрывает соединение кодами `gateway.v1.CloseCode`.
+
+  Порядок: `Hello` → `Identify` (новая сессия, `Ready`) или `Resume`
+  (`Resumed` и пропущенные события) → события и пульс. Только бинарные
+  кадры; один кадр WebSocket — один `ClientFrame`.
+  """
+
+  @behaviour WebSock
+
+  alias Kitsulan.Gateway.V1, as: GW
+  alias Kitsulan.Identity
+  alias KitsulanWeb.Gateway.{Session, Wire}
+
+  defstruct [:session, :session_ref, :last_heartbeat, :interval]
+
+  @impl true
+  def init(_opts) do
+    interval =
+      Application.get_env(:kitsulan, :gateway, []) |> Keyword.get(:heartbeat_interval_ms, 30_000)
+
+    schedule_check(interval)
+    state = %__MODULE__{interval: interval, last_heartbeat: now()}
+    {:push, {:binary, Wire.encode(Wire.hello(interval))}, state}
+  end
+
+  @impl true
+  def handle_in({data, opcode: :binary}, state) do
+    case decode(data) do
+      {:ok, %GW.ClientFrame{kind: kind}} -> handle_frame(kind, state)
+      :error -> close(4001, "кадр не разобрался", state)
+    end
+  end
+
+  def handle_in({_data, opcode: :text}, state), do: close(4001, "только бинарные кадры", state)
+
+  # --- Кадры клиента ---
+
+  defp handle_frame({:heartbeat, %GW.Heartbeat{last_seq: seq}}, state) do
+    if state.session, do: Session.ack(state.session, seq)
+    {:push, {:binary, Wire.encode(Wire.heartbeat_ack())}, %{state | last_heartbeat: now()}}
+  end
+
+  defp handle_frame({:identify, _}, %{session: session} = state) when session != nil,
+    do: close(4004, "уже вошли", state)
+
+  defp handle_frame({:identify, %GW.Identify{} = identify}, state) do
+    cond do
+      identify.protocol_version != Wire.protocol_version() ->
+        close(4008, "версия протокола не поддерживается", state)
+
+      true ->
+        case Identity.authenticate(identify.token) do
+          {:ok, %{user: user, device: device}} ->
+            {:ok, session, ready} = Session.start(user, device, self())
+
+            state = %{
+              state
+              | session: session,
+                session_ref: Process.monitor(session),
+                last_heartbeat: now()
+            }
+
+            {:push, {:binary, ready}, state}
+
+          :error ->
+            close(4003, "токен не принят", state)
+        end
+    end
+  end
+
+  defp handle_frame({:resume, _}, %{session: session} = state) when session != nil,
+    do: close(4004, "уже вошли", state)
+
+  defp handle_frame({:resume, %GW.Resume{} = resume}, state) do
+    with {:ok, %{device: device}} <- Identity.authenticate(resume.token),
+         {:ok, session} <- Session.lookup(resume.session_id) do
+      case Session.attach(session, self(), resume.last_seq, device.id) do
+        {:ok, frames} ->
+          state = %{
+            state
+            | session: session,
+              session_ref: Process.monitor(session),
+              last_heartbeat: now()
+          }
+
+          {:push, [{:binary, Wire.encode(Wire.resumed())} | Enum.map(frames, &{:binary, &1})],
+           state}
+
+        {:error, :invalid_seq} ->
+          close(4005, "такого seq у сессии не было", state)
+
+        {:error, _expired_or_foreign} ->
+          invalid_session(state)
+      end
+    else
+      :error -> invalid_session(state)
+    end
+  end
+
+  defp handle_frame(_other, %{session: nil} = state),
+    do: close(4002, "сначала Identify или Resume", state)
+
+  # Присутствие, «печатает…», участники — Ш4.3.
+  defp handle_frame(_other, state), do: {:ok, state}
+
+  # --- Сообщения процесса ---
+
+  @impl true
+  def handle_info({:push, frame}, state), do: {:push, {:binary, frame}, state}
+  def handle_info({:close, code, reason}, state), do: close(code, reason, state)
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{session_ref: ref} = state),
+    do: close(4000, "сессия завершена", state)
+
+  def handle_info(:check_heartbeat, state) do
+    if now() - state.last_heartbeat > 2 * state.interval do
+      close(4007, "нет пульса", state)
+    else
+      schedule_check(state.interval)
+      {:ok, state}
+    end
+  end
+
+  def handle_info(_message, state), do: {:ok, state}
+
+  @impl true
+  def terminate(_reason, _state), do: :ok
+
+  # --- Внутреннее ---
+
+  defp decode(data) do
+    {:ok, GW.ClientFrame.decode(data)}
+  rescue
+    Protobuf.DecodeError -> :error
+  end
+
+  defp invalid_session(state),
+    do: {:push, {:binary, Wire.encode(Wire.invalid_session(false))}, state}
+
+  defp close(code, reason, state), do: {:stop, :normal, {code, reason}, state}
+
+  defp schedule_check(interval),
+    do: Process.send_after(self(), :check_heartbeat, div(interval, 2))
+
+  defp now, do: System.monotonic_time(:millisecond)
+end

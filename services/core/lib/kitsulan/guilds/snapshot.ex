@@ -1,0 +1,32 @@
+defmodule Kitsulan.Guilds.Snapshot do
+  @moduledoc """
+  Гильдия глазами участника — для `Ready` и `GuildCreated` (Р21): структура
+  без участников и присутствия; только каналы, которые участник видит.
+  """
+
+  alias Kitsulan.Guilds.{Permissions, State}
+
+  @type t :: %{
+          guild: Kitsulan.Guilds.Guild.t(),
+          channels: [Kitsulan.Guilds.Channel.t()],
+          roles: [Kitsulan.Guilds.Role.t()],
+          self_member: Kitsulan.Guilds.Member.t(),
+          member_count: non_neg_integer()
+        }
+
+  @spec for_user(State.t(), non_neg_integer()) :: t()
+  def for_user(%State{} = state, user_id) do
+    %{
+      guild: state.guild,
+      channels: state.channels |> Map.values() |> Enum.filter(&visible?(state, user_id, &1.id)),
+      roles: Map.values(state.roles),
+      self_member: Map.fetch!(state.members, user_id),
+      member_count: map_size(state.members)
+    }
+  end
+
+  @spec visible?(State.t(), non_neg_integer(), non_neg_integer()) :: boolean()
+  def visible?(state, user_id, channel_id) do
+    Permissions.has?(Permissions.in_channel(state, user_id, channel_id), :view_channel)
+  end
+end

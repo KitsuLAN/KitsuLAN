@@ -21,6 +21,9 @@ defmodule Kitsulan.Application do
       {DynamicSupervisor, name: Kitsulan.Guilds.Supervisor, strategy: :one_for_one},
       # Уборка журнала изменений и ключей идемпотентности.
       Kitsulan.Janitor,
+      # Сессии шлюза: живут отдельно от соединений ради Resume.
+      {Registry, keys: :unique, name: KitsulanWeb.Gateway.Registry},
+      {DynamicSupervisor, name: KitsulanWeb.Gateway.Supervisor, strategy: :one_for_one},
       {DNSCluster, query: Application.get_env(:kitsulan, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Kitsulan.PubSub},
       # Start a worker by calling: Kitsulan.Worker.start_link(arg)

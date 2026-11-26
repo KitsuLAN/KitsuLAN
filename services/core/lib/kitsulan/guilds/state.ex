@@ -16,10 +16,13 @@ defmodule Kitsulan.Guilds.State do
           roles: %{non_neg_integer() => Role.t()},
           channels: %{non_neg_integer() => Channel.t()},
           members: %{non_neg_integer() => Member.t()},
-          bans: MapSet.t(non_neg_integer())
+          bans: MapSet.t(non_neg_integer()),
+          sessions: %{pid() => non_neg_integer()}
         }
 
-  defstruct [:guild, roles: %{}, channels: %{}, members: %{}, bans: MapSet.new()]
+  # `sessions` — сессии шлюза участников, подписанные на гильдию (pid → user_id);
+  # их ведёт процесс гильдии, команды их не трогают.
+  defstruct [:guild, roles: %{}, channels: %{}, members: %{}, bans: MapSet.new(), sessions: %{}]
 
   @spec load(non_neg_integer()) :: {:ok, t()} | :not_found
   def load(guild_id) do
