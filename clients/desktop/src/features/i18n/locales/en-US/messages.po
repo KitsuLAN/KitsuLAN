@@ -38762,3 +38762,38 @@ msgstr "Only https addresses, without a login and password."
 #: src/kitsulan/home/HomeEditor.tsx
 msgid "Pages from the domain of the client or the instance cannot be embedded."
 msgstr "Pages from the domain of the client or the instance cannot be embedded."
+
+#. Heading of the instance home page section with unread channels and recent direct messages.
+#: src/kitsulan/home/HomeCatchUp.tsx
+msgid "Catch up"
+msgstr "Catch up"
+
+#. Subheading of the catch-up section of the instance home page.
+#: src/kitsulan/home/HomeCatchUp.tsx
+msgid "Unread in communities"
+msgstr "Unread in communities"
+
+#. Subheading of the catch-up section of the instance home page.
+#: src/kitsulan/home/HomeCatchUp.tsx
+msgid "Recent direct messages"
+msgstr "Recent direct messages"
+
+#. Badge of a channel in the catch-up section of the instance home page.
+#: src/kitsulan/home/HomeCatchUp.tsx
+msgid "{count, plural, one {# mention} other {# mentions}}"
+msgstr "{count, plural, one {# mention} other {# mentions}}"
+
+#. Number of unread messages of a channel in the catch-up section of the instance home page.
+#: src/kitsulan/home/HomeCatchUp.tsx
+msgid "{count} new"
+msgstr "{count} new"
+
+#. Reminder to the instance admin on the instance home page.
+#: src/kitsulan/home/InstanceHome.tsx
+msgid "The instance description is empty: people see it before they sign in."
+msgstr "The instance description is empty: people see it before they sign in."
+
+#. Opens the instance home page editor where the instance description is set.
+#: src/kitsulan/home/InstanceHome.tsx
+msgid "Fill in"
+msgstr "Fill in"

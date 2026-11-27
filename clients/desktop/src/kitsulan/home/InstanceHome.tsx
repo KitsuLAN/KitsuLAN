@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Главная инстанса (Ш5.4а, Р110): справа на `/channels/@me` вместо пустоты. Часть инстанса — блоки
 // администратора (текст, ссылки, карточки сообществ, встроенные страницы, приветствие новичкам);
-// личная часть — свои сообщества, «создать» и «вступить по коду» — есть всегда.
+// личная часть — «догнать» (Ш5.4в1, Р136), свои сообщества, «создать» и «вступить по коду» — есть
+// всегда; администратору — напоминание о пустой визитке.
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {AddGuildModal, type AddGuildModalView} from '@app/features/guild/components/modals/AddGuildModal';
@@ -15,9 +16,11 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Scroller} from '@app/features/ui/components/Scroller';
 import styles from '@app/kitsulan/home/InstanceHome.module.css';
+import {HomeCatchUp} from '@app/kitsulan/home/HomeCatchUp';
 import {HomeEditor} from '@app/kitsulan/home/HomeEditor';
 import {HomeEmbedBlock} from '@app/kitsulan/home/HomeEmbed';
 import HomeStore from '@app/kitsulan/home/HomeStore';
+import {initials} from '@app/kitsulan/home/initials';
 import {
 	HomeAudience,
 	type HomeBlock,
@@ -49,19 +52,18 @@ const YOUR_COMMUNITIES = msg({
 const CREATE = msg({message: 'Create a community'});
 const JOIN_BY_CODE = msg({message: 'Join a community'});
 const MEMBERS = msg({message: '{count, plural, one {# member} other {# members}}'});
+const EMPTY_DESCRIPTION = msg({
+	message: 'The instance description is empty: people see it before they sign in.',
+	comment: 'Reminder to the instance admin on the instance home page.',
+});
+const FILL_IN = msg({
+	message: 'Fill in',
+	comment: 'Opens the instance home page editor where the instance description is set.',
+});
 const ONLINE = msg({
 	message: '{count} online',
 	comment: 'Number of community members online on a card of the instance home page.',
 });
-
-function initials(name: string): string {
-	return name
-		.trim()
-		.split(/\s+/)
-		.slice(0, 2)
-		.map((word) => word[0]?.toUpperCase() ?? '')
-		.join('');
-}
 
 function openAddGuild(view: AddGuildModalView): void {
 	ModalCommands.push(modal(() => <AddGuildModal initialView={view} />));
@@ -203,6 +205,11 @@ export const InstanceHome = observer(() => {
 	// Открыта — значит, видел всё до текущей версии (Р115).
 	useEffect(() => HomeStore.markSeen(), [HomeStore.version]);
 
+	// Визитку администратору — для напоминания о пустой (Р136).
+	useEffect(() => {
+		if (HomeStore.isAdmin) HomeStore.loadDescription();
+	}, [HomeStore.isAdmin]);
+
 	// Живые карточки — пока главная на экране, раз в `refreshAfterMs`.
 	useEffect(() => {
 		if (pinned === '') return;
@@ -233,6 +240,14 @@ export const InstanceHome = observer(() => {
 						</Button>
 					)}
 				</header>
+				{HomeStore.isAdmin && !editing && HomeStore.description === '' && (
+					<div className={styles.reminder}>
+						<span>{i18n._(EMPTY_DESCRIPTION)}</span>
+						<Button small variant="secondary" onClick={() => setEditing(true)}>
+							{i18n._(FILL_IN)}
+						</Button>
+					</div>
+				)}
 				{editing && <HomeEditor onClose={() => setEditing(false)} />}
 				{!editing && blocks.length > 0 && (
 					<div className={styles.grid}>
@@ -241,6 +256,7 @@ export const InstanceHome = observer(() => {
 						))}
 					</div>
 				)}
+				{!editing && <HomeCatchUp />}
 				{!editing && <MyCommunities />}
 			</div>
 		</Scroller>
