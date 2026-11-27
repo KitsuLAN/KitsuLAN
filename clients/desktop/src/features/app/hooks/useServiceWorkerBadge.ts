@@ -3,13 +3,15 @@
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import ReadStates from '@app/features/read_state/state/ReadStates';
 import {hasUnavailableElectronNativeContext, isDesktop} from '@app/features/ui/utils/NativeUtils';
+import {inShellFrame} from '@app/kitsulan/shell/FrameLink';
 import {useEffect} from 'react';
 
 const logger = new Logger('useServiceWorkerBadge');
 
 export function useServiceWorkerBadge(): void {
 	useEffect(() => {
-		if (isDesktop() || hasUnavailableElectronNativeContext() || !('serviceWorker' in navigator)) {
+		// KitsuLAN: в окне оболочки значок приложения ставит оболочка по сумме окон (Ш5.3д, Р109).
+		if (isDesktop() || inShellFrame() || hasUnavailableElectronNativeContext() || !('serviceWorker' in navigator)) {
 			return;
 		}
 		const postBadgeUpdate = (count: number) => {

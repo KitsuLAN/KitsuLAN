@@ -16,6 +16,7 @@ import Sound from '@app/features/ui/state/Sound';
 import {getElectronAPI, hasUnavailableElectronNativeContext, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {isInstalledIOSPwa, isInstalledPwa, isMobileOrTablet} from '@app/features/ui/utils/PwaUtils';
 import Users from '@app/features/user/state/Users';
+import {postToShell} from '@app/kitsulan/shell/FrameLink';
 import type {I18n, MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 
@@ -314,6 +315,8 @@ const tryShowNotificationViaWindowNotification = ({
 	notification.addEventListener('click', (event) => {
 		event.preventDefault();
 		window.focus();
+		// KitsuLAN: уведомление скрытого окна оболочки — сначала показать его окно (Ш5.3д, Р109).
+		postToShell({type: 'show'});
 		void openNotificationTarget(accountKey, url ?? null);
 		notification.close();
 	});

@@ -2,13 +2,7 @@
 // Оболочка KitsuLAN (Ш5.3д, Р108, Р109): колонка инстансов и по окну Fluxer на место колонки.
 // Окна живут всё время — скрытые держат соединение, счётчики и уведомления; выбранное видно.
 
-import {
-	envelope,
-	type FrameToShell,
-	frameName,
-	type ShellToFrame,
-	unwrap,
-} from '@app/kitsulan/shell/FrameProtocol';
+import {type FrameToShell, frameName, unwrap} from '@app/kitsulan/shell/FrameProtocol';
 import {InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import type {ShellSlots, Slot} from '@app/kitsulan/shell/ShellSlots';
@@ -73,21 +67,27 @@ export function KitsulanShell({slots}: {slots: ShellSlots}) {
 		return () => window.removeEventListener('message', onMessage);
 	}, [slots]);
 
-	// Окно знает, видно ли оно: скрытое не забирает фокус и не считает канал прочитанным.
+	// Фокус — выбранному окну: Fluxer отмечает прочитанное и глушит уведомления по фокусу своего окна,
+	// скрытые окна без фокуса копят непрочитанное и уведомляют.
 	useEffect(() => {
-		for (const [id, frame] of frames.current) {
-			const message: ShellToFrame = {type: 'visibility', visible: id === state.activeId};
-			frame.contentWindow?.postMessage(envelope(message), location.origin);
-		}
 		frames.current.get(state.activeId)?.focus();
 	}, [state.activeId]);
 
 	const mentions = state.slots.reduce((sum, slot) => sum + slot.mentions, 0);
 	const active = state.slots.find((slot) => slot.id === state.activeId);
+	const unread = state.slots.some((slot) => slot.unread);
 	useEffect(() => {
 		const name = active?.instanceName ?? 'KitsuLAN';
 		document.title = mentions > 0 ? `(${mentions}) ${name}` : name;
 	}, [mentions, active?.instanceName]);
+
+	// Значок приложения общий на адрес: окна его не трогают, оболочка ставит сумму упоминаний,
+	// без упоминаний — точку, если где-то есть непрочитанное.
+	useEffect(() => {
+		if (!('setAppBadge' in navigator)) return;
+		const badge = mentions > 0 ? navigator.setAppBadge(mentions) : unread ? navigator.setAppBadge() : navigator.clearAppBadge();
+		badge.catch(() => {});
+	}, [mentions, unread]);
 
 	return (
 		<div className={styles.shell}>
