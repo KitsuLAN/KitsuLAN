@@ -3,9 +3,11 @@
 // пункт «Лобби» — над деревом каналов. Ненастроенное лобби собирается здесь же: описание
 // сообщества, живые каналы, участники — ничего не хранится (Р172).
 
+import {Routes} from '@app/app/Routes';
 import {ChannelHeader} from '@app/features/channel/components/ChannelHeader';
 import {ChannelViewScaffold} from '@app/features/channel/components/channel_view/ChannelViewScaffold';
 import Guilds from '@app/features/guild/state/Guilds';
+import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import Permission from '@app/features/permissions/state/Permission';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {Button} from '@app/features/ui/button/Button';
@@ -47,7 +49,16 @@ export const GuildLobbyPage = observer(({guildId}: {guildId: string}) => {
 	);
 	return (
 		<ChannelViewScaffold
-			header={<ChannelHeader leftContent={header} showMembersToggle={false} showPins={false} />}
+			header={
+				<ChannelHeader
+					leftContent={header}
+					showMembersToggle={false}
+					showPins={false}
+					// «Назад» на телефоне — к списку каналов сообщества: у лобби нет канала, по которому шапка
+					// нашла бы его сама.
+					onBackClick={() => RouterUtils.transitionTo(Routes.guildChannel(guildId))}
+				/>
+			}
 			chatArea={
 				<Scroller className={styles.scroller} key={`kitsulan-lobby-${guildId}`}>
 					<div className={styles.lobby}>

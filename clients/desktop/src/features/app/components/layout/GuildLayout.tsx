@@ -29,7 +29,7 @@ import Navigation from '@app/features/navigation/state/Navigation';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import Permission from '@app/features/permissions/state/Permission';
 import * as PermissionUtils from '@app/features/permissions/utils/PermissionUtils';
-import {useParams} from '@app/features/platform/components/router/RouterReact';
+import {useLocation, useParams} from '@app/features/platform/components/router/RouterReact';
 import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
@@ -40,6 +40,7 @@ import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import Users from '@app/features/user/state/Users';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {isLobbyPath} from '@app/kitsulan/lobby/LobbyRoutes';
 import {ElevatedPermissions, GUILD_TEXT_BASED_CHANNEL_TYPES, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {GuildFeatures, GuildMFALevel} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
@@ -340,6 +341,9 @@ const GuildUnavailable = observer(function GuildUnavailable({
 export const GuildLayout = observer(({children}: {children: React.ReactNode}) => {
 	const {i18n} = useLingui();
 	const {guildId, channelId} = useParams() as {guildId: string; channelId?: string};
+	// KitsuLAN: лобби сообщества (Ш5.4в2) — адрес без канала, но на телефоне это экран содержимого.
+	const location = useLocation();
+	const mobileContent = Boolean(channelId) || isLobbyPath(location.pathname, guildId);
 	const mobileLayout = MobileLayout;
 	const guild = Guilds.getGuild(guildId);
 	const unavailableGuilds = GuildAvailability.unavailableGuilds;
@@ -565,10 +569,10 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 			<TopNagbarContext.Provider value={nagbarContextValue}>
 				{guild && (
 					<div
-						className={channelId ? styles.mobileNavbarHidden : styles.mobileNavbarSlot}
+						className={mobileContent ? styles.mobileNavbarHidden : styles.mobileNavbarSlot}
 						data-flx="app.guild-layout.mobile-navbar"
 					>
-						{!channelId && showGuildPreviewNagbar && (
+						{!mobileContent && showGuildPreviewNagbar && (
 							<GuildPreviewNagbar
 								guild={guild}
 								isMobile={true}
@@ -578,7 +582,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 						<GuildNavbar guild={guild} data-flx="app.guild-layout.guild-navbar" />
 					</div>
 				)}
-				{channelId && (
+				{mobileContent && (
 					<div
 						className={hasGuildNagbars ? styles.guildLayoutContainerWithNagbar : styles.guildLayoutContainer}
 						data-flx="app.guild-layout.guild-layout-container--2"
