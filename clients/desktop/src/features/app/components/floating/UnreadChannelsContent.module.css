@@ -20,7 +20,9 @@
 	position: sticky;
 	top: 0;
 	z-index: 1;
-	background-color: var(--form-surface-background);
+	/* KitsuLAN: фон — поверхности, на которой стоит список: во всплывающем окне «Входящие» это фон
+	   формы, на странице «Уведомления» — фон страницы; иначе шапка — полоса, и кнопки у её края. */
+	background-color: var(--inbox-surface-background, var(--form-surface-background));
 }
 
 .guildGroup {
