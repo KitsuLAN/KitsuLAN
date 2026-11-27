@@ -1,0 +1,56 @@
+// Раскладка KitsuLAN по умолчанию (Ш5.4в3, Р163–Р166). Формат — docs/contracts/layout.md.
+// Размеры — в пикселях при масштабе 100 %. После правки: pnpm --filter @kitsulan/layout generate.
+layout version=1 {
+	// Окно аккаунта — целый Fluxer (Р109).
+	window {
+		desktop {
+			column {
+				// Полосы предупреждений — над всем окном.
+				nagbars
+				row flex=1 {
+					// Панель пользователя — под рейлом и колонкой каналов, как у Fluxer.
+					column {
+						row flex=1 {
+							guild-rail width=72
+							sidebar width=320 min-width=200 max-width=480 resizable=#true
+						}
+						user-area
+					}
+					content flex=1
+				}
+			}
+		}
+		// Телефон: экраны по маршруту, как у Fluxer, — список (рейл и каналы) или страница.
+		phone {
+			screens {
+				screen "list" {
+					row {
+						guild-rail width=72
+						sidebar flex=1
+					}
+				}
+				screen "chat" {
+					column {
+						nagbars
+						content flex=1
+					}
+				}
+			}
+		}
+	}
+	// Оболочка (Р108, Р167, Р176): колонка инстансов и окна аккаунтов; на телефоне колонки нет —
+	// инстансы списком под домиком.
+	shell {
+		desktop {
+			row {
+				instances width=56
+				windows flex=1
+			}
+		}
+		phone {
+			row {
+				windows flex=1
+			}
+		}
+	}
+}

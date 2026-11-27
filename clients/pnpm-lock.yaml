@@ -12,6 +12,9 @@ catalogs:
     '@base-ui/react':
       specifier: 1.9.0
       version: 1.9.0
+    '@bgotink/kdl':
+      specifier: 0.4.2
+      version: 0.4.2
     '@floating-ui/react':
       specifier: 0.27.20
       version: 0.27.20
@@ -1076,6 +1079,25 @@ importers:
       typescript:
         specifier: catalog:ts7
         version: 7.0.2
+
+  packages/layout:
+    dependencies:
+      '@bgotink/kdl':
+        specifier: 'catalog:'
+        version: 0.4.2
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: catalog:ts7
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.5(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
   packages/limits:
     dependencies:
@@ -2213,6 +2235,9 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  '@bgotink/kdl@0.4.2':
+    resolution: {integrity: sha512-g0Atx31WrqePx0PMyBQ+GWTKRzrZpfj7K+wrcmGRpeNpsgz/U1iQIYIkGsZdCM9+zEQ7ADzOuQBcPiQKQoRCVw==}
 
   '@bufbuild/buf-darwin-arm64@1.75.0':
     resolution: {integrity: sha512-QiQYSmtVUcKy9DK/d+zJ3+D4iUQmmiDQ3i8/yBr8cf7Nr28lqKMAIKznJE/uGRsjr90fHaUQO+Xsedec0ArN5g==}
@@ -7044,6 +7069,8 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.0
+
+  '@bgotink/kdl@0.4.2': {}
 
   '@bufbuild/buf-darwin-arm64@1.75.0':
     optional: true
