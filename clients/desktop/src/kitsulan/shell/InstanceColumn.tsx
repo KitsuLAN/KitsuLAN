@@ -82,7 +82,16 @@ interface MenuState {
 	readonly y: number;
 }
 
-export function InstanceColumn({state, slots}: {state: ShellState; slots: ShellSlots}) {
+export function InstanceColumn({
+	state,
+	slots,
+	onReselect,
+}: {
+	state: ShellState;
+	slots: ShellSlots;
+	/** Щелчок по уже выбранному значку — главная этого инстанса (Р110). */
+	onReselect: (id: string) => void;
+}) {
 	const [dragged, setDragged] = useState<string | null>(null);
 	const [dropIndex, setDropIndex] = useState<number | null>(null);
 	const [menu, setMenu] = useState<MenuState | null>(null);
@@ -167,7 +176,7 @@ export function InstanceColumn({state, slots}: {state: ShellState; slots: ShellS
 							style={signedIn && slot.iconUrl !== null ? {backgroundImage: `url("${slot.iconUrl}")`} : undefined}
 							title={title(slot)}
 							aria-current={active ? 'page' : undefined}
-							onClick={() => slots.activate(slot.id)}
+							onClick={() => (active ? onReselect(slot.id) : slots.activate(slot.id))}
 							onContextMenu={(event) => openMenu(event, slot.id)}
 						>
 							{signedIn ? (slot.iconUrl === null ? initials(slot.instanceName ?? '') : null) : '…'}

@@ -13,6 +13,7 @@ import {useLocation, useParams} from '@app/features/platform/components/router/R
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import Users from '@app/features/user/state/Users';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
+import {InstanceHome} from '@app/kitsulan/home/InstanceHome';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {clsx} from 'clsx';
@@ -61,13 +62,16 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 			return children;
 		}
 		if (RuntimeConfig.friendsDisabled) {
+			// KitsuLAN: друзей нет — справа главная инстанса (Ш5.4а, Р110).
 			return directMessagesDisabled ? (
 				<EmptyStateView
 					title={i18n._(NO_COMMUNITIES_TITLE_DESCRIPTOR)}
 					subtitle={i18n._(NO_COMMUNITIES_SUBTITLE_DESCRIPTOR)}
 					data-flx="channel.direct-message.dm-layout.render-content.no-communities"
 				/>
-			) : null;
+			) : (
+				<InstanceHome />
+			);
 		}
 		return (
 			<DMFriendsView key={viewAccountKey} data-flx="channel.direct-message.dm-layout.render-content.dm-friends-view" />

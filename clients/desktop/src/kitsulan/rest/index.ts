@@ -14,6 +14,11 @@ export function installBridgeGateway(provider: () => BridgeGateway | null): void
 	currentGateway = provider;
 }
 
+/** Шлюз текущей учётной записи — для своих команд слоя KitsuLAN мимо REST Fluxer (мутации). */
+export function bridgeGateway(): BridgeGateway | null {
+	return currentGateway();
+}
+
 /** Запрос Fluxer к API инстанса → команда ядра KitsuLAN (Р56). */
 export function bridgeRequest<T>(
 	method: HttpMethod,

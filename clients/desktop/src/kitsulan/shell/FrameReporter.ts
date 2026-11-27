@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Что окно сообщает оболочке (Ш5.3д): кто вошёл и на каком инстансе — для значка колонки и для
-// перезапуска; упоминания и непрочитанное — те же, что Fluxer считает для значка приложения.
+// Связь окна с оболочкой (Ш5.3д): что окно сообщает — кто вошёл и на каком инстансе (значок колонки,
+// перезапуск), упоминания и непрочитанное (как у значка приложения Fluxer); что выполняет —
+// «открой главную» по повторному щелчку по значку.
 
+import {Routes} from '@app/app/Routes';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import Users from '@app/features/user/state/Users';
-import {inShellFrame, postToShell} from '@app/kitsulan/shell/FrameLink';
+import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
+import {inShellFrame, onShellMessage, postToShell} from '@app/kitsulan/shell/FrameLink';
 import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
 import {compareStructural, reaction} from 'mobx';
 
@@ -50,7 +53,11 @@ export function startFrameReporter(): () => void {
 			{fireImmediately: true, equals: compareStructural},
 		),
 	);
+	const stopCommands = onShellMessage((message) => {
+		if (message.type === 'open-home') RouterUtils.transitionTo(Routes.ME);
+	});
 	return () => {
 		for (const stop of stops) stop();
+		stopCommands();
 	};
 }

@@ -8,6 +8,8 @@ import {
 	type FrameToShell,
 	isShellWindow,
 	readFrameBinding,
+	type ShellToFrame,
+	unwrap,
 } from '@app/kitsulan/shell/FrameProtocol';
 
 /** Привязка этого окна, прочитанная при запуске; `null` — Fluxer открыт не в окне оболочки. */
@@ -27,4 +29,16 @@ export function frameInstanceUrl(): string | null {
 export function postToShell(message: FrameToShell): void {
 	if (frameBinding === null) return;
 	window.parent.postMessage(envelope(message), location.origin);
+}
+
+/** Сообщения оболочки этому окну; возвращает отписку. */
+export function onShellMessage(listener: (message: ShellToFrame) => void): () => void {
+	if (frameBinding === null) return () => {};
+	const handle = (event: MessageEvent) => {
+		if (event.source !== window.parent || event.origin !== location.origin) return;
+		const message = unwrap<ShellToFrame>(event.data);
+		if (message !== null) listener(message);
+	};
+	window.addEventListener('message', handle);
+	return () => window.removeEventListener('message', handle);
 }

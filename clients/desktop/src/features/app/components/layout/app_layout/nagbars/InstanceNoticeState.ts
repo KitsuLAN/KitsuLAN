@@ -7,6 +7,7 @@ import {
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import AppStorage from '@app/features/platform/state/PersistentStorage';
 import {Logger} from '@app/features/platform/utils/AppLogger';
+import HomeStore from '@app/kitsulan/home/HomeStore';
 import type {InstanceNotice} from '@fluxer/schema/src/domains/instance/InstanceSchemas';
 import {makeAutoObservable} from 'mobx';
 import {useEffect, useState} from 'react';
@@ -63,7 +64,9 @@ class InstanceNoticeDismissals {
 export const instanceNoticeDismissals = new InstanceNoticeDismissals();
 
 export function useVisibleInstanceNotice(): InstanceNotice | null {
-	const notice = RuntimeConfig.instanceNotice;
+	// KitsuLAN: срочное объявление — часть главной инстанса и приходит потоком, без опроса описания
+	// инстанса раз в 5 минут (Ш5.4а, Р116).
+	const notice = HomeStore.notice ?? RuntimeConfig.instanceNotice;
 	const [tick, setTick] = useState(0);
 	useEffect(() => {
 		if (!notice) return;

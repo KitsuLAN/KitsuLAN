@@ -1,0 +1,244 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.scroller {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	background-color: var(--background-primary);
+}
+
+.home {
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+	max-width: 56rem;
+	margin: 0 auto;
+	padding: 2rem 1.5rem 3rem;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.title {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: 1.5rem;
+	font-weight: 700;
+}
+
+/* Две колонки на широком экране: «половина» встаёт рядом с соседней, «целиком» — на всю ширину. */
+.grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1rem;
+}
+
+.block {
+	position: relative;
+	min-width: 0;
+	padding: 1rem 1.25rem;
+	border-radius: 0.75rem;
+	background-color: var(--background-secondary);
+}
+
+.full {
+	grid-column: 1 / -1;
+}
+
+.half {
+	grid-column: span 1;
+}
+
+@media (max-width: 720px) {
+	.grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.half {
+		grid-column: 1 / -1;
+	}
+}
+
+.newcomers {
+	border: 1px solid var(--brand-primary);
+}
+
+.label {
+	margin-bottom: 0.5rem;
+	color: var(--brand-primary);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+}
+
+.text {
+	color: var(--text-chat);
+	font-size: 0.9375rem;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.gotIt {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 0.75rem;
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.link {
+	padding: 0.375rem 0.75rem;
+	border: 1px solid var(--background-modifier-accent);
+	border-radius: 0.5rem;
+	background: none;
+	color: var(--text-link);
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+.link:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.cards {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.card {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem;
+	border-radius: 0.5rem;
+	background-color: var(--background-primary);
+}
+
+.cardIcon,
+.mineIcon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	border-radius: 30%;
+	background-color: var(--guild-list-foreground);
+	color: var(--text-primary);
+	font-weight: 600;
+}
+
+.cardIcon {
+	width: 2.75rem;
+	height: 2.75rem;
+}
+
+.cardBody {
+	flex: 1;
+	min-width: 0;
+}
+
+.cardName {
+	color: var(--text-primary);
+	font-weight: 600;
+}
+
+.cardDescription,
+.cardCounts {
+	overflow: hidden;
+	color: var(--text-secondary);
+	font-size: 0.8125rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cardClosed {
+	color: var(--text-tertiary);
+	font-size: 0.8125rem;
+}
+
+.personal {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.heading {
+	margin: 0;
+	color: var(--text-secondary);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+}
+
+.mine {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+	gap: 0.5rem;
+}
+
+.mineItem {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.5rem;
+	border: none;
+	border-radius: 0.5rem;
+	background-color: var(--background-secondary);
+	color: var(--text-primary);
+	text-align: start;
+	cursor: pointer;
+}
+
+.mineItem:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.mineIcon {
+	width: 2rem;
+	height: 2rem;
+	font-size: 0.75rem;
+}
+
+.mineName {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.unread {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 9999px;
+	background-color: var(--text-primary);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+/* Точка «новое на главной» у пункта «Главная» (Р115). */
+.newsDot {
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-inline-end: 0.25rem;
+	border-radius: 9999px;
+	background-color: var(--text-primary);
+}
