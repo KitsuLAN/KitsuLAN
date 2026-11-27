@@ -57,24 +57,30 @@ defmodule KitsulanWeb.Gateway.Connection do
     {:push, {:binary, Wire.encode(Wire.heartbeat_ack())}, %{state | last_heartbeat: now()}}
   end
 
-  defp handle_frame({:identify, _}, %{session: session} = state) when session != nil,
+  defp handle_frame({:sync, _}, %{session: session} = state) when session != nil,
     do: close(4004, "уже вошли", state)
 
-  defp handle_frame({:identify, %GW.Identify{} = identify}, state) do
+  defp handle_frame({:sync, %GW.Sync{} = sync}, state) do
     cond do
-      identify.protocol_version != Wire.protocol_version() ->
+      sync.protocol_version != Wire.protocol_version() ->
         close(4008, "версия протокола не поддерживается", state)
 
       true ->
-        case Identity.authenticate(identify.token) do
+        case Identity.authenticate(sync.token) do
           {:ok, %{user: user, device: device}} ->
             # Без статуса — с выбранным в настройках аккаунта (Р46).
             status =
-              if identify.status == :PRESENCE_STATUS_UNSPECIFIED,
+              if sync.status == :PRESENCE_STATUS_UNSPECIFIED,
                 do: Settings.chosen_presence(user.id),
-                else: Wire.status_from_proto(identify.status)
+                else: Wire.status_from_proto(sync.status)
 
-            {:ok, session, ready} = Session.start(user, device, self(), status)
+            # Что у клиента уже есть (Ш5.3б): версии потоков.
+            known = %{
+              account_version: sync.account_version,
+              guilds: Map.new(sync.guilds, &{&1.guild_id, &1.version})
+            }
+
+            {:ok, session, ready} = Session.start(user, device, self(), status, known)
 
             state = %{
               state
@@ -121,7 +127,7 @@ defmodule KitsulanWeb.Gateway.Connection do
   end
 
   defp handle_frame(_other, %{session: nil} = state),
-    do: close(4002, "сначала Identify или Resume", state)
+    do: close(4002, "сначала Sync или Resume", state)
 
   defp handle_frame({:update_presence, %GW.UpdatePresence{status: status}}, state) do
     limited(state, fn ->

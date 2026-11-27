@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/relationship/v1/relationship.proto.
  */
 export const file_kitsulan_relationship_v1_relationship: GenFile = /*@__PURE__*/
-  fileDesc("CitraXRzdWxhbi9yZWxhdGlvbnNoaXAvdjEvcmVsYXRpb25zaGlwLnByb3RvEhhraXRzdWxhbi5yZWxhdGlvbnNoaXAudjEiLwoFQmxvY2sSDwoHdXNlcl9pZBgBIAEoBhIVCg11cGRhdGVkX2F0X21zGAIgASgDIksKEVNldEJsb2NrZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAYSDwoHYmxvY2tlZBgCIAEoCBIUCgxpc3N1ZWRfYXRfbXMYAyABKAMiNgoSU2V0QmxvY2tlZFJlc3BvbnNlEg8KB2Jsb2NrZWQYASABKAgSDwoHYXBwbGllZBgCIAEoCDKDAQoTUmVsYXRpb25zaGlwU2VydmljZRJsCgpTZXRCbG9ja2VkEisua2l0c3VsYW4ucmVsYXRpb25zaGlwLnYxLlNldEJsb2NrZWRSZXF1ZXN0Giwua2l0c3VsYW4ucmVsYXRpb25zaGlwLnYxLlNldEJsb2NrZWRSZXNwb25zZSIDkAICYgZwcm90bzM");
+  fileDesc("CitraXRzdWxhbi9yZWxhdGlvbnNoaXAvdjEvcmVsYXRpb25zaGlwLnByb3RvEhhraXRzdWxhbi5yZWxhdGlvbnNoaXAudjEiQAoFQmxvY2sSDwoHdXNlcl9pZBgBIAEoBhIVCg11cGRhdGVkX2F0X21zGAIgASgDEg8KB2Jsb2NrZWQYAyABKAgiSwoRU2V0QmxvY2tlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoBhIPCgdibG9ja2VkGAIgASgIEhQKDGlzc3VlZF9hdF9tcxgDIAEoAyI2ChJTZXRCbG9ja2VkUmVzcG9uc2USDwoHYmxvY2tlZBgBIAEoCBIPCgdhcHBsaWVkGAIgASgIMoMBChNSZWxhdGlvbnNoaXBTZXJ2aWNlEmwKClNldEJsb2NrZWQSKy5raXRzdWxhbi5yZWxhdGlvbnNoaXAudjEuU2V0QmxvY2tlZFJlcXVlc3QaLC5raXRzdWxhbi5yZWxhdGlvbnNoaXAudjEuU2V0QmxvY2tlZFJlc3BvbnNlIgOQAgJiBnByb3RvMw");
 
 /**
  * Действующая блокировка.
@@ -37,6 +37,13 @@ export type Block = Message<"kitsulan.relationship.v1.Block"> & {
    * @generated from field: int64 updated_at_ms = 2;
    */
   updatedAtMs: bigint;
+
+  /**
+   * false — блокировку сняли (в `Synced`: строка потока аккаунта изменилась).
+   *
+   * @generated from field: bool blocked = 3;
+   */
+  blocked: boolean;
 };
 
 /**

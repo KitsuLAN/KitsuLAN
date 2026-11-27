@@ -151,11 +151,20 @@ export function memberFields(member: Member): Omit<GuildMemberData, 'user'> {
 export const guildMember = (member: Member, user: UserPartial): GuildMemberData => ({...memberFields(member), user});
 
 /**
+ * Что нужно для гильдии READY Fluxer: снимок `GuildCreated` уже такой; из `Synced` его собирает
+ * переводчик — структура сообщества, своё участие, счётчики и головы его каналов.
+ */
+export type GuildParts = Pick<
+	GuildSnapshot,
+	'guild' | 'channels' | 'roles' | 'selfMember' | 'memberCount' | 'onlineCount' | 'channelStates'
+>;
+
+/**
  * Гильдия снимка. Участников в снимке нет (Р21) — только свой; остальных Fluxer запросит
  * `RequestMembers`. Эмодзи и стикеров у KitsuLAN нет, но массивы нужны: без них Fluxer считает
  * гильдию недоступной.
  */
-export function guildReadyData(snapshot: GuildSnapshot, self: User | undefined): GuildReadyData | null {
+export function guildReadyData(snapshot: GuildParts, self: User | undefined): GuildReadyData | null {
 	const guild = snapshot.guild;
 	if (guild === undefined) return null;
 	const selfMember = snapshot.selfMember;

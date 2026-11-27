@@ -23,7 +23,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
   require Logger
 
-  alias Kitsulan.{Guilds, Presence, Relationships, Settings}
+  alias Kitsulan.{Account, Guilds, Presence, Relationships, Settings}
   alias Kitsulan.Guilds.Members
   alias Kitsulan.Guilds.Server, as: GuildServer
   alias Kitsulan.Messages
@@ -69,15 +69,23 @@ defmodule KitsulanWeb.Gateway.Session do
 
   # --- Входы для соединения ---
 
-  @doc "Новая сессия для `Identify`: статус, подписки и кадр `Ready`."
-  @spec start(Kitsulan.Identity.User.t(), Kitsulan.Identity.Device.t(), pid(), Presence.status()) ::
-          {:ok, pid(), binary()} | {:error, term()}
-  def start(user, device, connection, status) do
+  @doc """
+  Новая сессия для `Sync`: статус, подписки и кадр `Synced` — разница по
+  потокам от версий, которые клиент прислал (`known`).
+  """
+  @spec start(
+          Kitsulan.Identity.User.t(),
+          Kitsulan.Identity.Device.t(),
+          pid(),
+          Presence.status(),
+          %{account_version: non_neg_integer(), guilds: %{non_neg_integer() => non_neg_integer()}}
+        ) :: {:ok, pid(), binary()} | {:error, term()}
+  def start(user, device, connection, status, known) do
     id = :crypto.strong_rand_bytes(16)
     args = %{id: id, user: user, device_id: device.id, connection: connection, status: status}
 
     with {:ok, pid} <- DynamicSupervisor.start_child(@supervisor, {__MODULE__, args}) do
-      {:ok, pid, GenServer.call(pid, :ready, 30_000)}
+      {:ok, pid, GenServer.call(pid, {:sync, known}, 30_000)}
     end
   end
 
@@ -143,36 +151,55 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   @impl true
-  def handle_call(:ready, _from, state) do
+  def handle_call({:sync, known}, _from, state) do
+    user_id = state.user.id
+
     # Статус — до подписок: запущенные гильдии разошлют его, а запускаемые
     # подписками прочтут уже из Presence.
-    :ok = Presence.set(state.user.id, self(), state.status)
+    :ok = Presence.set(user_id, self(), state.status)
+
+    # Версия аккаунта — до чтения его строк: изменение между ними придёт
+    # строкой новее версии и повторится, а не потеряется.
+    account_version = Account.version(user_id)
 
     {snapshots, state} =
-      Enum.flat_map_reduce(Guilds.member_guild_ids(state.user.id), state, fn guild_id, state ->
+      Enum.flat_map_reduce(Guilds.member_guild_ids(user_id), state, fn guild_id, state ->
         case subscribe(state, guild_id) do
           {:ok, snapshot, state} -> {[snapshot], state}
           {:error, state} -> {[], state}
         end
       end)
 
-    personal = personal(state.user.id)
+    direct = Kitsulan.Direct.list(user_id)
+    account = Map.put(personal(user_id, known.account_version, direct), :version, account_version)
+    guilds = Enum.map(snapshots, &{&1, structure_stale?(&1, known)})
 
-    read_states =
-      Enum.flat_map(snapshots, &read_states(&1, state.user.id)) ++
-        Enum.map(personal.direct, &direct_read_state(&1, state.user.id))
+    # Головы и прочитанное всех видимых каналов — пачкой (Р106).
+    channels =
+      for(
+        snapshot <- snapshots,
+        channel <- snapshot.channels,
+        channel.kind == :text,
+        do: %{
+          channel_id: channel.id,
+          guild_id: snapshot.guild.id,
+          default_last_read: ReadStates.default_last_read(snapshot.self_member.joined_at)
+        }
+      ) ++
+        for view <- direct do
+          %{
+            channel_id: view.participant.channel_id,
+            guild_id: 0,
+            default_last_read: ReadStates.default_last_read(view.participant.joined_at)
+          }
+        end
 
-    frame =
-      Wire.ready(
-        state.id,
-        state.user,
-        Enum.map(snapshots, &Wire.guild_snapshot/1),
-        read_states,
-        personal
-      )
+    {views, heads} = ReadStates.views(user_id, channels)
+    ids = Enum.map(channels, &{&1.guild_id, &1.channel_id})
+    frame = Wire.synced(state.id, state.user, account, guilds, ids, heads, views)
 
     direct =
-      Map.new(personal.direct, fn view ->
+      Map.new(direct, fn view ->
         {view.participant.channel_id,
          %{peer_id: view.participant.peer_id, can_send: view.can_send}}
       end)
@@ -479,6 +506,14 @@ defmodule KitsulanWeb.Gateway.Session do
 
   # --- Внутреннее ---
 
+  # Структуру сообщества слать, если у клиента другая версия (Р86) или своё
+  # участие изменилось позже присланной версии аккаунта: роли меняют, какие
+  # каналы видны.
+  defp structure_stale?(snapshot, known) do
+    Map.get(known.guilds, snapshot.guild.id) != snapshot.guild.version or
+      snapshot.self_member.version > known.account_version
+  end
+
   defp subscribe(state, guild_id) do
     case GuildServer.subscribe(guild_id, self(), state.user.id) do
       {:ok, guild_pid, snapshot} ->
@@ -508,27 +543,21 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
-  # Личное для `Ready`: настройки, блокировки и люди за ними — объект не
-  # позже своего id (Р20).
-  defp personal(user_id) do
-    blocks = Relationships.blocks(user_id)
-    direct = Kitsulan.Direct.list(user_id)
+  # Строки потока аккаунта новее `since` (Р87) и люди за ними — объект не
+  # позже своего id (Р20). С нуля — всё; снятые блокировки тогда не нужны.
+  defp personal(user_id, since, direct) do
+    blocks = Relationships.blocks_since(user_id, since)
+    direct = Enum.filter(direct, &(&1.participant.version > since or since == 0))
     people = Enum.map(blocks, & &1.blocked_id) ++ Enum.map(direct, & &1.participant.peer_id)
+    user_settings = Settings.user_settings(user_id)
 
     %{
-      notifications: Settings.notification_settings(user_id),
-      user: Settings.user_settings(user_id),
+      notifications: Enum.filter(Settings.notification_settings(user_id), &(&1.version > since)),
+      user_settings: if(since == 0 or user_settings.version > since, do: user_settings),
       blocks: blocks,
       direct: direct,
       users: Messages.Store.users(Enum.uniq(people))
     }
-  end
-
-  defp direct_read_state(view, user_id) do
-    user_id
-    |> ReadStates.get(view.participant.channel_id, view.participant)
-    |> ReadStates.view()
-    |> Map.put(:guild_id, 0)
   end
 
   # Пересчитать `can_send` личных каналов с этими собеседниками (или со всеми)
@@ -556,15 +585,6 @@ defmodule KitsulanWeb.Gateway.Session do
     case emit(state, kind) do
       {:noreply, state} -> emit_all(state, rest)
       stop -> stop
-    end
-  end
-
-  defp read_states(snapshot, user_id) do
-    for channel <- snapshot.channels, channel.kind == :text do
-      user_id
-      |> ReadStates.get(channel.id, snapshot.self_member)
-      |> ReadStates.view()
-      |> Map.put(:guild_id, snapshot.guild.id)
     end
   end
 

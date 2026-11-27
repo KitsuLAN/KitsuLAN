@@ -69,10 +69,21 @@ defmodule Kitsulan.Relationships do
     end
   end
 
-  @doc "Действующие блокировки пользователя — для `Ready`."
+  @doc "Действующие блокировки пользователя."
   @spec blocks(non_neg_integer()) :: [Block.t()]
   def blocks(user_id),
     do: Repo.all(from b in Block, where: b.user_id == ^user_id and b.blocked)
+
+  @doc """
+  Блокировки для `Synced` (Р87): с нуля — действующие; иначе — изменённые
+  после версии `since`, и снятые тоже (`blocked` = false), чтобы клиент их
+  убрал.
+  """
+  @spec blocks_since(non_neg_integer(), non_neg_integer()) :: [Block.t()]
+  def blocks_since(user_id, 0), do: blocks(user_id)
+
+  def blocks_since(user_id, since),
+    do: Repo.all(from b in Block, where: b.user_id == ^user_id and b.version > ^since)
 
   @doc "Кого пользователь заблокировал."
   @spec blocked_ids(non_neg_integer()) :: [non_neg_integer()]

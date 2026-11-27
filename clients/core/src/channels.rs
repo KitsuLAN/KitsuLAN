@@ -135,7 +135,7 @@ pub struct Channels {
 }
 
 impl Channels {
-    /// Состояние канала из `Ready`, `GuildCreated`, `ChannelCreated` или `DirectChannelCreated`.
+    /// Состояние канала из `Synced`, `GuildCreated`, `ChannelCreated` или `DirectChannelCreated`.
     /// Загруженный канал, который ушёл вперёд, догоняется; остальные просто принимают `pts`.
     pub fn on_state(&mut self, state: &ChannelState) -> Option<Fetch> {
         let channel = self
@@ -155,7 +155,7 @@ impl Channels {
         }
     }
 
-    /// Новый `Ready` перечисляет все видимые каналы: остальные пропали — их забыть (Ш-8).
+    /// Новый `Synced` перечисляет все видимые каналы: остальные пропали — их забыть (Ш-8).
     pub fn retain(&mut self, visible: &HashSet<u64>) {
         self.map
             .retain(|channel_id, _| visible.contains(channel_id));

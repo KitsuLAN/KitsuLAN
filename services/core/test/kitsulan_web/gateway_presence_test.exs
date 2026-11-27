@@ -45,15 +45,15 @@ defmodule KitsulanWeb.GatewayPresenceTest do
   test "статус — один раз на пользователя при двух общих гильдиях; невидимка не видна",
        %{conn: conn, port: port} = ctx do
     second_shared_guild(conn, ctx)
-    {fox, ready, _} = identify(port, ctx.user)
+    {fox, ready, _} = sync(port, ctx.user)
     assert Enum.all?(ready.guilds, &(&1.online_count == 1))
 
     # Невидимка: для других — как не в сети, кадра нет.
-    {ghost, _, _} = identify(port, ctx.owner, :PRESENCE_STATUS_OFFLINE)
+    {ghost, _, _} = sync(port, ctx.owner, :PRESENCE_STATUS_OFFLINE)
     assert {fox, :timeout} = presence(fox, 300)
     Client.close(ghost)
 
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     {fox, %{presence: p}} = presence(fox)
     assert {p.user_id, p.status} == {ctx.owner_id, :PRESENCE_STATUS_ONLINE}
     assert {fox, :timeout} = presence(fox, 300)
@@ -71,11 +71,11 @@ defmodule KitsulanWeb.GatewayPresenceTest do
 
   test "статус — последний выставленный среди подключённых устройств",
        %{port: port} = ctx do
-    {fox, _, _} = identify(port, ctx.user)
-    {phone, _, _} = identify(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+    {phone, _, _} = sync(port, ctx.owner)
     {fox, %{presence: %{status: :PRESENCE_STATUS_ONLINE}}} = presence(fox)
 
-    {desk, _, _} = identify(port, ctx.owner, :PRESENCE_STATUS_DO_NOT_DISTURB)
+    {desk, _, _} = sync(port, ctx.owner, :PRESENCE_STATUS_DO_NOT_DISTURB)
     {fox, %{presence: %{status: :PRESENCE_STATUS_DO_NOT_DISTURB}}} = presence(fox)
 
     # Ушло последнее устройство — снова статус телефона.
@@ -87,10 +87,10 @@ defmodule KitsulanWeb.GatewayPresenceTest do
   end
 
   test "статусы, изменившиеся за разрыв, приходят после Resumed", %{port: port} = ctx do
-    {fox, ready, _} = identify(port, ctx.user)
+    {fox, ready, _} = sync(port, ctx.user)
     Client.close(fox)
 
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
 
     fox = Client.connect(port)
     {fox, %GW.ServerFrame{kind: {:hello, _}}} = Client.recv(fox)
@@ -105,8 +105,8 @@ defmodule KitsulanWeb.GatewayPresenceTest do
 
   test "большая гильдия: статусы только тех, за кем следят", %{port: port} = ctx do
     Application.put_env(:kitsulan, :presence_full_guild_limit, 1)
-    {fox, _, _} = identify(port, ctx.user)
-    {owner, _, _} = identify(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
     assert {fox, :timeout} = presence(fox, 300)
 
     # Следить — сразу текущий статус, потом изменения.
@@ -127,8 +127,8 @@ defmodule KitsulanWeb.GatewayPresenceTest do
 
   test "«печатает…»: видящим канал, без повторов, снова после сообщения",
        %{conn: conn, port: port} = ctx do
-    {fox, _, _} = identify(port, ctx.user)
-    {owner, _, _} = identify(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
 
     typing = fn client, channel ->
       send_kind(client, :start_typing, %GW.StartTyping{
@@ -163,8 +163,8 @@ defmodule KitsulanWeb.GatewayPresenceTest do
 
   test "RequestMembers: участники со статусами, поиск по началу, чужая гильдия — пусто",
        %{conn: conn, port: port} = ctx do
-    {owner, _, _} = identify(port, ctx.owner)
-    {_fox, _, _} = identify(port, ctx.user, :PRESENCE_STATUS_IDLE)
+    {owner, _, _} = sync(port, ctx.owner)
+    {_fox, _, _} = sync(port, ctx.user, :PRESENCE_STATUS_IDLE)
 
     {owner, chunk} = request_members(owner, ctx.guild_id, "", 41)
     assert chunk.nonce == 41 and chunk.done
@@ -195,8 +195,8 @@ defmodule KitsulanWeb.GatewayPresenceTest do
 
   @tag env: [guild_counts_interval_ms: 50]
   test "счётчики гильдии — мимолётно и только при изменении", %{port: port} = ctx do
-    {fox, _, _} = identify(port, ctx.user)
-    {owner, _, _} = identify(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
 
     # Первым может прийти {2, 1} — до входа владельца.
     both_online = fn %GW.ServerFrame{kind: {:event, %{kind: kind}}} ->
@@ -218,7 +218,7 @@ defmodule KitsulanWeb.GatewayPresenceTest do
 
   test "предел кадров: сверх — RateLimited, вдвое сверх — 4006", %{port: port} = ctx do
     Application.put_env(:kitsulan, :gateway, client_frames: 3)
-    {fox, _, _} = identify(port, ctx.user)
+    {fox, _, _} = sync(port, ctx.user)
     idle = %GW.UpdatePresence{status: :PRESENCE_STATUS_IDLE}
 
     fox = Enum.reduce(1..4, fox, fn _, c -> send_kind(c, :update_presence, idle) end)

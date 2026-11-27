@@ -23,7 +23,7 @@ import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {channelChanges, latestPage} from '@app/kitsulan/gateway/translate/Changes';
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
-import {readyPayload} from '@app/kitsulan/gateway/translate/Ready';
+import {readyPayload} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings} from '@app/kitsulan/gateway/translate/Settings';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
 import {deviceLocale, id, snowflake} from '@app/kitsulan/rest/Convert';
@@ -34,7 +34,7 @@ import {
 	ClientFrameSchema,
 	type Event,
 	PresenceStatus,
-	type Ready,
+	type Synced,
 	ServerFrameSchema,
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -524,8 +524,8 @@ export class KitsulanGatewaySocket
 	private handleFrame(bytes: Uint8Array): void {
 		const frame = fromBinary(ServerFrameSchema, bytes);
 		switch (frame.kind.case) {
-			case 'ready':
-				this.handleReady(frame.kind.value, bytes.byteLength);
+			case 'synced':
+				this.handleSynced(frame.kind.value, bytes.byteLength);
 				return;
 			case 'resumed':
 				this.setState(GatewayState.Connected);
@@ -541,9 +541,10 @@ export class KitsulanGatewaySocket
 		}
 	}
 
-	private handleReady(ready: Ready, byteSize: number): void {
-		const data = readyPayload(ready, deviceLocale());
-		this.mirror.observeReady(ready);
+	/** Новая сессия (Ш5.3б): `Synced` ядра — READY Fluxer. */
+	private handleSynced(synced: Synced, byteSize: number): void {
+		const data = readyPayload(synced, deviceLocale());
+		this.mirror.observeSynced(synced);
 		this.sessionId = data.session_id;
 		this.log.info(`Gateway READY, session=${this.sessionId}`);
 		this.setState(GatewayState.Connected);

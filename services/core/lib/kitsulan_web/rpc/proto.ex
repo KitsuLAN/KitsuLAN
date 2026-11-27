@@ -301,7 +301,8 @@ defmodule KitsulanWeb.Rpc.Proto do
   def block(block),
     do: %Kitsulan.Relationship.V1.Block{
       user_id: block.blocked_id,
-      updated_at_ms: block.updated_at_ms
+      updated_at_ms: block.updated_at_ms,
+      blocked: block.blocked
     }
 
   # --- Настройки ---

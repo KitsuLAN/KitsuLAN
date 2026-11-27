@@ -138,9 +138,9 @@ defmodule KitsulanWeb.GatewayMemberListTest do
 
     # Слушатель входит последним: кадры чужих входов тестовый клиент
     # возвращает в конец ящика, и порядок кадров сокета может сбиться.
-    {_fox, _, _} = identify(port, ctx.user)
-    {_zed, _, _} = identify(port, people.zed_token)
-    {owner, _, _} = identify(port, ctx.owner)
+    {_fox, _, _} = sync(port, ctx.user)
+    {_zed, _, _} = sync(port, people.zed_token)
+    {owner, _, _} = sync(port, ctx.owner)
 
     owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
     {_owner, update} = update(owner)
@@ -181,7 +181,7 @@ defmodule KitsulanWeb.GatewayMemberListTest do
   test "в гильдии больше предела группы «не в сети» нет, счётчики — все",
        %{conn: conn, port: port} = ctx do
     people = crowd(conn, ctx)
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
     {_owner, update} = update(owner)
 
@@ -194,7 +194,7 @@ defmodule KitsulanWeb.GatewayMemberListTest do
   @tag env: [gateway: [member_list_offline_limit: 6]]
   test "на пределе группа «не в сети» остаётся", %{conn: conn, port: port} = ctx do
     crowd(conn, ctx)
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
     {_owner, update} = update(owner)
     assert %{group(:offline) | count: 5} in update.groups
@@ -205,11 +205,11 @@ defmodule KitsulanWeb.GatewayMemberListTest do
     people = crowd(conn, ctx)
 
     # Кому канал не виден — подписки нет.
-    {fox, _, _} = identify(port, ctx.user)
+    {fox, _, _} = sync(port, ctx.user)
     fox = subscribe(fox, ctx, ctx.secret, [{0, 99}])
     assert {_fox, :timeout} = update(fox, 300)
 
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
     {owner, open} = update(owner)
 
@@ -265,7 +265,7 @@ defmodule KitsulanWeb.GatewayMemberListTest do
   test "присутствие переносит между группами; изменения — одной пачкой не чаще 500 мс",
        %{conn: conn, port: port} = ctx do
     people = crowd(conn, ctx)
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
     {owner, first} = update(owner)
     assert first.online_count == 1
@@ -295,7 +295,7 @@ defmodule KitsulanWeb.GatewayMemberListTest do
   test "диапазоны: только запрошенные строки; уже присланные без изменений не повторяются",
        %{conn: conn, port: port} = ctx do
     crowd(conn, ctx)
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
 
     owner = subscribe(owner, ctx, ctx.public, [{0, 1}])
     {owner, first} = update(owner)
@@ -325,7 +325,7 @@ defmodule KitsulanWeb.GatewayMemberListTest do
 
   @tag env: [member_list_idle_ms: 100]
   test "без подписчиков список останавливается; отписка и уход сессии", %{port: port} = ctx do
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
     {owner, _} = update(owner)
     assert [_] = lists()
@@ -335,7 +335,7 @@ defmodule KitsulanWeb.GatewayMemberListTest do
     assert lists() == []
 
     # Сессия ушла насовсем — тоже.
-    {fox, ready, _} = identify(port, ctx.user)
+    {fox, ready, _} = sync(port, ctx.user)
     fox = subscribe(fox, ctx, ctx.public, [{0, 99}])
     {fox, _} = update(fox)
     assert [_] = lists()
@@ -350,13 +350,13 @@ defmodule KitsulanWeb.GatewayMemberListTest do
   test "пропущенное без соединения — после Resume подписка приходит целиком",
        %{conn: conn, port: port} = ctx do
     people = crowd(conn, ctx)
-    {owner, ready, _} = identify(port, ctx.owner)
+    {owner, ready, _} = sync(port, ctx.owner)
     owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
     {owner, _} = update(owner)
     Client.close(owner)
 
     # Без соединения zed вошёл — обновление ушло в никуда.
-    {zed, _, _} = identify(port, people.zed_token)
+    {zed, _, _} = sync(port, people.zed_token)
     Process.sleep(700)
 
     owner = Client.connect(port)

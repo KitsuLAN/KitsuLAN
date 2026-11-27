@@ -11,7 +11,7 @@ defmodule Kitsulan.Messages.ReadStates do
   import Ecto.Query
 
   alias Kitsulan.{Repo, Snowflake}
-  alias Kitsulan.Messages.{Message, ReadState}
+  alias Kitsulan.Messages.{ChannelState, Message, ReadState}
 
   # Дальше клиент показывает «999+».
   @count_cap 1_000
@@ -153,6 +153,94 @@ defmodule Kitsulan.Messages.ReadStates do
       last_read_message_id: default_last_read(member.joined_at),
       mention_count: 0
     }
+  end
+
+  @typedoc "Канал для пакетного вида: сообщество (0 — личный) и отсчёт по умолчанию."
+  @type channel :: %{
+          channel_id: non_neg_integer(),
+          guild_id: non_neg_integer(),
+          default_last_read: non_neg_integer()
+        }
+
+  @doc """
+  Прочитанное и непрочитанное многих каналов разом — для `Synced`: головы
+  каналов, строки прочитанного и подсчёт — по запросу на всё, а не по два на
+  канал. Канал, где после отметки ничего нет, не считается вовсе.
+  Возвращает `{виды, головы}`; голова — `ChannelState` (pts, последнее).
+  """
+  @spec views(non_neg_integer(), [channel()]) ::
+          {[map()], %{non_neg_integer() => ChannelState.t()}}
+  def views(_user_id, []), do: {[], %{}}
+
+  def views(user_id, channels) do
+    ids = Enum.map(channels, & &1.channel_id)
+
+    heads =
+      Repo.all(from s in ChannelState, where: s.channel_id in ^ids)
+      |> Map.new(&{&1.channel_id, &1})
+
+    rows =
+      Repo.all(from r in ReadState, where: r.user_id == ^user_id and r.channel_id in ^ids)
+      |> Map.new(&{&1.channel_id, &1})
+
+    marks =
+      Map.new(channels, fn c ->
+        case rows[c.channel_id] do
+          nil -> {c.channel_id, {c.default_last_read, 0}}
+          row -> {c.channel_id, {row.last_read_message_id, row.mention_count}}
+        end
+      end)
+
+    # Считать есть что — только там, где последнее сообщение новее отметки.
+    pending =
+      for c <- channels,
+          {last_read, _} = marks[c.channel_id],
+          head = heads[c.channel_id],
+          head && head.last_message_id > last_read,
+          do: {c.channel_id, last_read}
+
+    unread = unread_counts(user_id, pending)
+
+    views =
+      for c <- channels do
+        {last_read, mentions} = marks[c.channel_id]
+
+        %{
+          guild_id: c.guild_id,
+          channel_id: c.channel_id,
+          last_read_message_id: last_read,
+          unread_count: Map.get(unread, c.channel_id, 0),
+          mention_count: mentions
+        }
+      end
+
+    {views, heads}
+  end
+
+  # Непрочитанное многих каналов одним запросом: по каналу — сообщения после
+  # отметки, кроме своих, не больше #{@count_cap}.
+  defp unread_counts(_user_id, []), do: %{}
+
+  defp unread_counts(user_id, pending) do
+    {ids, marks} = Enum.unzip(pending)
+
+    %{rows: rows} =
+      Repo.query!(
+        """
+        SELECT c.id, (
+          SELECT count(*) FROM (
+            SELECT 1 FROM messages m
+            WHERE m.channel_id = c.id AND m.id > c.last_read
+              AND (m.author_id IS NULL OR m.author_id <> $1)
+            LIMIT $4
+          ) page
+        )
+        FROM unnest($2::bigint[], $3::bigint[]) AS c(id, last_read)
+        """,
+        [user_id, ids, marks, @count_cap]
+      )
+
+    Map.new(rows, fn [id, count] -> {id, count} end)
   end
 
   @doc "Вид для клиента: с непрочитанным, посчитанным на сервере."

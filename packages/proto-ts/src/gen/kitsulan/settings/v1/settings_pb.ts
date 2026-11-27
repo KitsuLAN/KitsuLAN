@@ -209,7 +209,7 @@ export const DomainListSchema: GenMessage<DomainList> = /*@__PURE__*/
 
 /**
  * Настройки аккаунта — у аккаунта, а не у устройства (Р46). Приходят в
- * `Ready`, изменение — всем устройствам событием `UserSettingsUpdated`.
+ * `Synced`, изменение — всем устройствам событием `UserSettingsUpdated`.
  *
  * Незаданное поле — умолчание клиента: ядро умолчаний не знает. Из этих
  * настроек ядро само читает только `status`. Строки — до 64 байт.
@@ -750,7 +750,7 @@ export const NsfwDisplaySchema: GenEnum<NsfwDisplay> = /*@__PURE__*/
 /**
  * Статус, который человек выбрал сам. Это выбор, а не присутствие: в сети
  * ли он, решают его подключённые устройства (`gateway.v1.Presence`).
- * `Identify` без статуса появляется с выбранным здесь.
+ * `Sync` без статуса появляется с выбранным здесь.
  *
  * @generated from enum kitsulan.settings.v1.StatusChoice
  */

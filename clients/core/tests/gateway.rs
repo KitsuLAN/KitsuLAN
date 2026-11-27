@@ -6,7 +6,7 @@ use kitsulan_client_core::channels::Fetch;
 use kitsulan_client_core::gateway::{Config, Event, Gateway, Input, Output, State, Timer};
 use kitsulan_client_core::proto::common::ClientInfo;
 use kitsulan_client_core::proto::gateway::{
-    self as gw, ClientFrame, GuildSnapshot, ServerFrame, client_frame, event, server_frame,
+    self as gw, ClientFrame, ServerFrame, client_frame, event, server_frame,
 };
 use kitsulan_client_core::proto::message::{
     self as msg, ChannelChanges, ChannelState, GetChannelChangesResponse,
@@ -48,15 +48,12 @@ fn hello() -> Vec<u8> {
     )
 }
 
-fn ready(seq: u64, states: Vec<ChannelState>) -> Vec<u8> {
+fn synced(seq: u64, states: Vec<ChannelState>) -> Vec<u8> {
     frame(
         seq,
-        server_frame::Kind::Ready(gw::Ready {
+        server_frame::Kind::Synced(gw::Synced {
             session_id: b"session".to_vec(),
-            guilds: vec![GuildSnapshot {
-                channel_states: states,
-                ..Default::default()
-            }],
+            channel_states: states,
             ..Default::default()
         }),
     )
@@ -112,7 +109,7 @@ fn reconnect_delay(outputs: &[Output]) -> Option<u64> {
     })
 }
 
-/// Подключиться и получить `Ready` с данными каналами; возвращает время.
+/// Подключиться и получить `Synced` с данными каналами; возвращает время.
 fn connect(g: &mut Gateway, states: Vec<ChannelState>) -> u64 {
     assert_eq!(
         g.handle(0, Input::Start),
@@ -127,7 +124,7 @@ fn connect(g: &mut Gateway, states: Vec<ChannelState>) -> u64 {
     );
     g.handle(0, Input::Opened);
     g.handle(10, Input::Frame(hello()));
-    g.handle(20, Input::Frame(ready(1, states)));
+    g.handle(20, Input::Frame(synced(1, states)));
     20
 }
 
@@ -153,19 +150,19 @@ fn handshake_identifies_then_reports_connected() {
         Output::SetTimer { timer: Timer::Heartbeat, after_ms } if (1..=HEARTBEAT_MS).contains(after_ms)
     )));
     match sent(&out).as_slice() {
-        [client_frame::Kind::Identify(identify)] => {
-            assert_eq!(identify.token, "token");
-            assert_eq!(identify.protocol_version, 1);
+        [client_frame::Kind::Sync(sync)] => {
+            assert_eq!(sync.token, "token");
+            assert_eq!(sync.protocol_version, 1);
         }
-        other => panic!("ждали Identify, пришло {other:?}"),
+        other => panic!("ждали Sync, пришло {other:?}"),
     }
-    let ready = ready(1, vec![]);
-    let out = g.handle(20, Input::Frame(ready.clone()));
+    let synced = synced(1, vec![]);
+    let out = g.handle(20, Input::Frame(synced.clone()));
     assert_eq!(
         out,
         vec![
             Output::Emit(Event::State(State::Connected)),
-            Output::Emit(Event::Frame(ready))
+            Output::Emit(Event::Frame(synced))
         ]
     );
 }
@@ -262,7 +259,7 @@ fn invalid_session_identifies_on_the_same_socket() {
     );
     assert!(matches!(
         sent(&out).as_slice(),
-        [client_frame::Kind::Identify(_)]
+        [client_frame::Kind::Sync(_)]
     ));
 }
 
@@ -314,17 +311,17 @@ fn backoff_grows_to_cap_and_resets_after_stable_session() {
     assert!(delays.iter().all(|d| *d <= 16_000), "{delays:?}");
     assert!(delays[7] >= 8_000, "{delays:?}");
 
-    // Сессия, которая падает сразу после Ready, паузу не сбрасывает (Ш-1)…
+    // Сессия, которая падает сразу после Synced, паузу не сбрасывает (Ш-1)…
     g.handle(0, Input::Opened);
     g.handle(0, Input::Frame(hello()));
-    g.handle(0, Input::Frame(ready(1, vec![])));
+    g.handle(0, Input::Frame(synced(1, vec![])));
     let out = g.handle(1_000, Input::Closed { code: 1006 });
     assert!(reconnect_delay(&out).unwrap() >= 8_000);
     // …а прожившая минуту — сбрасывает.
     g.handle(10_000, Input::Timer(Timer::Reconnect));
     g.handle(10_000, Input::Opened);
     g.handle(10_000, Input::Frame(hello()));
-    g.handle(10_000, Input::Frame(ready(2, vec![])));
+    g.handle(10_000, Input::Frame(synced(2, vec![])));
     let out = g.handle(70_000, Input::Closed { code: 1006 });
     assert!(reconnect_delay(&out).unwrap() <= 500);
 }
@@ -403,7 +400,7 @@ fn channels_missing_from_new_ready_are_forgotten() {
         }),
     );
     g.handle(40, Input::Frame(invalid));
-    g.handle(50, Input::Frame(ready(1, vec![])));
+    g.handle(50, Input::Frame(synced(1, vec![])));
     // Канал забыт: событие с «пропуском» уже не придерживается и не догоняется.
     let event = message_created(2, 10, 9);
     assert_eq!(
@@ -605,9 +602,9 @@ fn ui_frames_pass_only_in_live_session_and_presence_is_remembered() {
     let out = g.handle(10, Input::Frame(hello()));
     assert!(matches!(
         sent(&out).as_slice(),
-        [client_frame::Kind::Identify(i)] if i.status == gw::PresenceStatus::Idle as i32
+        [client_frame::Kind::Sync(i)] if i.status == gw::PresenceStatus::Idle as i32
     ));
-    g.handle(20, Input::Frame(ready(1, vec![])));
+    g.handle(20, Input::Frame(synced(1, vec![])));
     assert_eq!(
         g.handle(30, Input::Send(typing.clone())),
         vec![Output::Send(typing)]
@@ -634,7 +631,7 @@ fn stop_closes_and_forgets_session() {
     g.handle(50, Input::Opened);
     assert!(matches!(
         sent(&g.handle(60, Input::Frame(hello()))).as_slice(),
-        [client_frame::Kind::Identify(_)]
+        [client_frame::Kind::Sync(_)]
     ));
 }
 
@@ -655,17 +652,17 @@ fn invalid_session_identifies_after_a_random_pause() {
         .iter()
         .find_map(|o| match o {
             Output::SetTimer {
-                timer: Timer::Identify,
+                timer: Timer::Sync,
                 after_ms,
             } => Some(*after_ms),
             _ => None,
         })
-        .expect("пауза перед Identify");
+        .expect("пауза перед Sync");
     assert!(pause <= 5_000);
-    let out = g.handle(30 + pause, Input::Timer(Timer::Identify));
+    let out = g.handle(30 + pause, Input::Timer(Timer::Sync));
     assert!(matches!(
         sent(&out).as_slice(),
-        [client_frame::Kind::Identify(_)]
+        [client_frame::Kind::Sync(_)]
     ));
 }
 
@@ -921,7 +918,7 @@ fn member_list_subscriptions_are_resent_after_resumed_and_new_ready() {
     let out = resume(&mut g, 40);
     assert_eq!(sent_bytes(&out), vec![watch.clone(), list.clone()]);
 
-    // Новая сессия на том же сокете: подписки остаются и уходят после `Ready`.
+    // Новая сессия на том же сокете: подписки остаются и уходят после `Synced`.
     let invalid = frame(
         0,
         server_frame::Kind::InvalidSession(gw::InvalidSession {
@@ -932,9 +929,9 @@ fn member_list_subscriptions_are_resent_after_resumed_and_new_ready() {
     let out = g.handle(100, Input::Frame(invalid));
     assert!(matches!(
         sent(&out).as_slice(),
-        [client_frame::Kind::Identify(_)]
+        [client_frame::Kind::Sync(_)]
     ));
-    let out = g.handle(110, Input::Frame(ready(1, vec![])));
+    let out = g.handle(110, Input::Frame(synced(1, vec![])));
     assert_eq!(sent_bytes(&out), vec![watch, list]);
 }
 
@@ -971,10 +968,10 @@ fn member_list_subscription_keeps_to_the_budget_and_waits_for_live_session() {
     g.handle(0, Input::Opened);
     assert!(matches!(
         sent(&g.handle(10, Input::Frame(hello()))).as_slice(),
-        [client_frame::Kind::Identify(_)]
+        [client_frame::Kind::Sync(_)]
     ));
     assert!(g.handle(15, Input::Send(early.clone())).is_empty());
-    let out = g.handle(20, Input::Frame(ready(1, vec![])));
+    let out = g.handle(20, Input::Frame(synced(1, vec![])));
     assert_eq!(sent_bytes(&out), vec![early.clone()]);
 
     // Та же подписка ещё раз — не кадр; новый диапазон — кадр.
@@ -1026,6 +1023,6 @@ fn member_list_update_reaches_ui_and_stop_forgets_subscriptions() {
 
     g.handle(40, Input::Stop);
     connect(&mut g, vec![]);
-    let out = g.handle(60, Input::Frame(ready(2, vec![])));
+    let out = g.handle(60, Input::Frame(synced(2, vec![])));
     assert!(sent(&out).is_empty());
 }

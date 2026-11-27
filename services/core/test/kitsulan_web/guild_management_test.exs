@@ -64,7 +64,7 @@ defmodule KitsulanWeb.GuildManagementTest do
 
   test "передача владения: только владельцу, с паролем, событие всем",
        %{conn: conn, port: port} = ctx do
-    {fox, _, _} = identify(port, ctx.user)
+    {fox, _, _} = sync(port, ctx.user)
     transfer = %G.TransferOwnershipRequest{guild_id: ctx.guild_id, user_id: ctx.user_id}
 
     assert {:error, "permission_denied", %{field_violations: [%{field: "password"}]}, _} =
@@ -106,7 +106,7 @@ defmodule KitsulanWeb.GuildManagementTest do
   test "канал сразу закрытым: не видевший его участник не получает события",
        %{conn: conn, port: port} =
          ctx do
-    {fox, _, _} = identify(port, ctx.user)
+    {fox, _, _} = sync(port, ctx.user)
 
     hidden = %G.PermissionOverwrite{
       target: :OVERWRITE_TARGET_ROLE,

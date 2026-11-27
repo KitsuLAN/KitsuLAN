@@ -21,8 +21,8 @@ defmodule KitsulanWeb.BlocksTest do
 
   test "блокировку видят только устройства блокирующего; Ready несёт её и человека",
        %{conn: conn, port: port} = ctx do
-    {desk, _, _} = identify(port, ctx.owner)
-    {fox, _, _} = identify(port, ctx.user)
+    {desk, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
 
     {:ok, %{blocked: true, applied: true}} = block(conn, ctx.owner, ctx.user_id, true)
 
@@ -34,7 +34,7 @@ defmodule KitsulanWeb.BlocksTest do
     # Заблокированному — ничего.
     assert {_fox, :timeout} = next_event(fox, 300)
 
-    {_phone, ready, _} = identify(port, ctx.owner)
+    {_phone, ready, _} = sync(port, ctx.owner)
     assert [%{user_id: user_id}] = ready.blocks
     assert user_id == ctx.user_id
     assert Enum.map(ready.users, & &1.username) == ["fox"]

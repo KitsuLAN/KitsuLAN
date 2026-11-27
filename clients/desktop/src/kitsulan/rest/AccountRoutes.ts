@@ -205,7 +205,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	/**
 	 * Профиль — из памяти сессии: карточка, участие в гильдии запроса, общие гильдии. Общие — те,
 	 * где сессия видела пользователя участником (куски участников, события, сообщения): других
-	 * участников, кроме себя, ядро в `Ready` не шлёт (Р21). Друзей и привязок у KitsuLAN нет.
+	 * участников, кроме себя, ядро в `Synced` не шлёт (Р21). Друзей и привязок у KitsuLAN нет.
 	 */
 	route('GET', '/users/:user_id/profile', async (request) => {
 		const context = requireGateway(request).translateContext();

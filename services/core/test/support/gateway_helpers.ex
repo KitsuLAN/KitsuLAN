@@ -138,15 +138,31 @@ defmodule KitsulanWeb.GatewayHelpers do
   end
 
   @doc "Вход клиентом: `{клиент, Ready, Hello}`."
-  def identify(port, token, status \\ :PRESENCE_STATUS_UNSPECIFIED) do
+  @doc """
+  Новая сессия (`Sync`, Ш5.3б): `known` — что у клиента уже есть,
+  `%{account_version: …, guilds: [{guild_id, version}]}`; по умолчанию —
+  ничего, ответ несёт всё.
+  """
+  def sync(port, token, status \\ :PRESENCE_STATUS_UNSPECIFIED, known \\ %{}) do
     client = Client.connect(port)
     {client, %GW.ServerFrame{kind: {:hello, hello}}} = Client.recv(client)
 
-    identify = %GW.Identify{token: token, protocol_version: 1, status: status}
-    client = Client.send_frame(client, %GW.ClientFrame{kind: {:identify, identify}})
+    sync = %GW.Sync{
+      token: token,
+      protocol_version: 1,
+      status: status,
+      account_version: Map.get(known, :account_version, 0),
+      guilds:
+        for(
+          {id, version} <- Map.get(known, :guilds, []),
+          do: %GW.GuildVersion{guild_id: id, version: version}
+        )
+    }
 
-    {client, %GW.ServerFrame{seq: 0, kind: {:ready, ready}}} = Client.recv(client)
-    {client, ready, hello}
+    client = Client.send_frame(client, %GW.ClientFrame{kind: {:sync, sync}})
+
+    {client, %GW.ServerFrame{seq: 0, kind: {:synced, synced}}} = Client.recv(client)
+    {client, synced, hello}
   end
 
   @doc "Кадр клиента одного вида: `send(client, :start_typing, %GW.StartTyping{…})`."
