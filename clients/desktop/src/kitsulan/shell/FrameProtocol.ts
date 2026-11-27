@@ -6,7 +6,10 @@
 /** Версия словаря: окно и оболочка — из одной сборки, но кадр с чужой версией просто пропускается. */
 const PROTOCOL = 'kitsulan.shell.v1';
 
-/** Окно Fluxer → оболочка. */
+/**
+ * Окно Fluxer → оболочка. Обратных сообщений нет: видимое окно оболочка фокусирует, а прочитанное и
+ * уведомления Fluxer решает по фокусу своего окна — скрытое не отмечает прочитанным и уведомляет.
+ */
 export type FrameToShell =
 	/** Кто вошёл в окне: аккаунт и инстанс (имя, значок) — для значка в колонке и для перезапуска. */
 	| {
@@ -25,9 +28,6 @@ export type FrameToShell =
 	| {readonly type: 'show'}
 	/** Перейти к соседнему инстансу колонки (сочетания клавиш Fluxer «следующий аккаунт»). */
 	| {readonly type: 'cycle'; readonly step: 1 | -1};
-
-/** Оболочка → окно Fluxer. */
-export type ShellToFrame = {readonly type: 'visibility'; readonly visible: boolean};
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;

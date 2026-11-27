@@ -11,6 +11,7 @@ import Theme from '@app/features/theme/state/Theme';
 import Notification from '@app/features/ui/state/Notification';
 import {getElectronAPI, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {updateDocumentTitleBadge} from '@app/features/window/hooks/useFluxerDocumentTitle';
+import {inShellFrame} from '@app/kitsulan/shell/FrameLink';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import Favico from 'favico.js';
 import {observer} from 'mobx-react-lite';
@@ -81,7 +82,9 @@ const setFaviconBadge = (badge: number, source: string | null): void => {
 	}
 };
 const setPwaBadge = (badge: number): void => {
-	if (isDesktop() || !navigator.setAppBadge || !navigator.clearAppBadge) {
+	// KitsuLAN: значок приложения общий на адрес — в окне оболочки его ставит оболочка по сумме окон
+	// (Ш5.3д, Р109).
+	if (isDesktop() || inShellFrame() || !navigator.setAppBadge || !navigator.clearAppBadge) {
 		return;
 	}
 	try {
