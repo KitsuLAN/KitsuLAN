@@ -13,7 +13,10 @@ defmodule KitsulanWeb.Gateway.Upgrade do
   @impl true
   def call(conn, _opts) do
     conn
-    |> WebSockAdapter.upgrade(KitsulanWeb.Gateway.Connection, [],
+    |> WebSockAdapter.upgrade(
+      KitsulanWeb.Gateway.Connection,
+      # Откуда пришли — для правил частоты команд в мутациях (Ш5.3г).
+      %{remote_ip: conn.remote_ip |> :inet.ntoa() |> to_string()},
       timeout: 120_000,
       max_frame_size: @max_frame_bytes
     )

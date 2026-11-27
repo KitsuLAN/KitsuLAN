@@ -6,9 +6,9 @@ defmodule KitsulanWeb.NumberRange do
   они не доходят: иначе запрос падает на кодировании параметров Postgrex, и
   вместо «нет такого» клиент получает 500.
 
-  Полный диапазон — только у полей-наборов битов: `nonce` (в базе —
-  `Kitsulan.UInt64`) и маски прав `allow`, `deny`, `permissions` (ядро режет
-  их до известных битов). Правило — docs/contracts/transport.md § 1,
+  Полный диапазон — только у полей-наборов битов: `nonce` и `mutation_id`
+  (в базе — `Kitsulan.UInt64`) и маски прав `allow`, `deny`, `permissions`
+  (ядро режет их до известных битов). Правило — docs/contracts/transport.md § 1,
   «Пределы 64-битных чисел».
 
   Проверка обходит запрос по описанию полей protobuf: вложенные сообщения,
@@ -17,7 +17,7 @@ defmodule KitsulanWeb.NumberRange do
   import Bitwise
 
   @max (1 <<< 63) - 1
-  @full_range ~w(nonce allow deny permissions)a
+  @full_range ~w(nonce mutation_id allow deny permissions)a
   @unsigned [:fixed64, :uint64]
 
   @doc "`:ok` или путь первого поля вне предела, например `overwrites.target_id`."

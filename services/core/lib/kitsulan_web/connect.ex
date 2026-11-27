@@ -218,22 +218,28 @@ defmodule KitsulanWeb.Connect do
 
   defp respond({:error, %Error{} = error}, conn, _rpc), do: domain_error(conn, error)
 
-  defp domain_error(conn, %Error{} = error) do
-    {code, status, proto_code} = Map.fetch!(@codes, error.code)
+  @doc "Ошибка ядра → `common.v1.Error` контракта: в Connect и в ответе мутации шлюза."
+  @spec error_proto(Error.t()) :: Common.Error.t()
+  def error_proto(%Error{} = error) do
+    {_code, _status, proto_code} = Map.fetch!(@codes, error.code)
 
-    detail =
-      Common.Error.encode(%Common.Error{
-        code: proto_code,
-        message: error.message,
-        field_violations:
-          for(
-            {field, description} <- error.field_violations,
-            do: %Common.FieldViolation{field: field, description: description}
-          ),
-        retry_after_ms: error.retry_after_ms,
-        rate_limit_scope: Map.get(@scopes, error.rate_limit_scope, :RATE_LIMIT_SCOPE_UNSPECIFIED),
-        rate_limit_scope_id: error.rate_limit_scope_id
-      })
+    %Common.Error{
+      code: proto_code,
+      message: error.message,
+      field_violations:
+        for(
+          {field, description} <- error.field_violations,
+          do: %Common.FieldViolation{field: field, description: description}
+        ),
+      retry_after_ms: error.retry_after_ms,
+      rate_limit_scope: Map.get(@scopes, error.rate_limit_scope, :RATE_LIMIT_SCOPE_UNSPECIFIED),
+      rate_limit_scope_id: error.rate_limit_scope_id
+    }
+  end
+
+  defp domain_error(conn, %Error{} = error) do
+    {code, status, _proto_code} = Map.fetch!(@codes, error.code)
+    detail = Common.Error.encode(error_proto(error))
 
     conn
     |> maybe_retry_after(error)
