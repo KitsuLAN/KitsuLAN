@@ -15,25 +15,17 @@ defmodule Kitsulan.Messages.Commands do
 
   alias Kitsulan.{Error, OfflineAction, Relationships, Repo}
   alias Kitsulan.Guilds.{Permissions, State}
-  alias Kitsulan.Messages.{Mentions, Message, ReadStates, Store}
+  alias Kitsulan.Messages.{Mentions, ReadStates, Store}
 
   def send(%State{} = state, actor, channel_id, attrs) do
     with :ok <- text_channel(state, channel_id),
          :ok <- require_channel(state, actor, channel_id, [:view_channel, :send_messages]),
          {:ok, content} <- Store.check_content(attrs.content) do
-      case Store.by_nonce(actor, attrs.nonce) do
-        %Message{channel_id: ^channel_id} = existing ->
-          [existing] = Store.with_reactions([existing], actor)
-          {:ok, %{message: existing, pts: existing.created_pts}, state, []}
-
-        %Message{} ->
-          {:error, Error.invalid("nonce", "nonce уже использован для другого канала")}
-
-        nil ->
-          with :ok <- slowmode(state, actor, channel_id),
-               {:ok, result, state, events} <- create(state, actor, channel_id, content, attrs) do
-            {:ok, result, remember_sent(state, actor, channel_id), events}
-          end
+      # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
+      # nonce — только эхо автору: так его окно узнаёт своё ожидающее сообщение.
+      with :ok <- slowmode(state, actor, channel_id),
+           {:ok, result, state, events} <- create(state, actor, channel_id, content, attrs) do
+        {:ok, result, remember_sent(state, actor, channel_id), events}
       end
     end
   end

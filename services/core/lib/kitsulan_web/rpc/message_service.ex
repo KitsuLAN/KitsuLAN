@@ -7,7 +7,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
   alias Kitsulan.Message.V1, as: V1
   alias KitsulanWeb.Rpc.Proto
 
-  rpc "SendMessage", V1.SendMessageRequest, V1.SendMessageResponse
+  # Повтор по HTTP — с Idempotency-Key; по шлюзу — мутацией с id (Ш5.3г).
+  rpc "SendMessage", V1.SendMessageRequest, V1.SendMessageResponse, idempotency_key: true
   rpc "EditMessage", V1.EditMessageRequest, V1.EditMessageResponse
   rpc "DeleteMessages", V1.DeleteMessagesRequest, V1.DeleteMessagesResponse
   rpc "GetHistory", V1.GetHistoryRequest, V1.GetHistoryResponse

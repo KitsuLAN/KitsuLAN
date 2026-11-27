@@ -16,7 +16,7 @@ defmodule Kitsulan.Direct.Commands do
 
   alias Kitsulan.{Account, Direct, Error, OfflineAction, Repo}
   alias Kitsulan.Direct.{Participant, State}
-  alias Kitsulan.Messages.{Message, ReadStates, Store}
+  alias Kitsulan.Messages.{ReadStates, Store}
   alias Kitsulan.Settings.NotificationSetting
 
   @levels [:inherit, :all, :mentions, :none]
@@ -32,19 +32,10 @@ defmodule Kitsulan.Direct.Commands do
   def send(%State{} = state, actor, attrs) do
     with {:ok, me} <- participant(state, actor),
          {:ok, content} <- Store.check_content(attrs.content) do
-      case Store.by_nonce(actor, attrs.nonce) do
-        %Message{channel_id: channel_id} = existing when channel_id == state.channel_id ->
-          [existing] = Store.with_reactions([existing], actor)
-          {:ok, %{message: existing, pts: existing.created_pts}, state, []}
-
-        %Message{} ->
-          {:error, Error.invalid("nonce", "nonce уже использован для другого канала")}
-
-        nil ->
-          if Direct.deliverable?(actor, me.peer_id),
-            do: create(state, me, content, attrs),
-            else: {:error, Error.new(:permission_denied, "сообщение не доставлено")}
-      end
+      # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP.
+      if Direct.deliverable?(actor, me.peer_id),
+        do: create(state, me, content, attrs),
+        else: {:error, Error.new(:permission_denied, "сообщение не доставлено")}
     end
   end
 
