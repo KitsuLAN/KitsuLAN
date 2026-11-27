@@ -30,7 +30,8 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        min_protocol_version: info.min_protocol_version,
        max_protocol_version: info.max_protocol_version,
        server_time_ms: info.server_time_ms,
-       setup_required: info.setup_required
+       setup_required: info.setup_required,
+       static_url: info.static_url
      }}
   end
 

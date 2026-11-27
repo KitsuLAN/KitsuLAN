@@ -41,6 +41,10 @@ docker compose -f deploy/compose.yaml up -d
 Секрет подписи создаётся при первом запуске в томе `core` (`/data/secret_key_base`). Пароль базы —
 переменная `KITSULAN_DB_PASSWORD`, порт — `KITSULAN_PORT` (по умолчанию 4000).
 
+Статику инстанса (картинки эмодзи) по умолчанию раздаёт само ядро. Если её раздаёт CDN, его адрес
+задаётся переменной `KITSULAN_STATIC_URL` (например, `https://cdn.example`); клиент получает его в
+`GetInstanceInfo.static_url`.
+
 ## Сторонние материалы
 
 Картинки эмодзи в `priv/static/emoji` — Twemoji 17.0.2 (https://github.com/jdecked/twemoji), лицензия

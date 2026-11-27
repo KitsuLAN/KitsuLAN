@@ -59,6 +59,7 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
   field :max_protocol_version, 6, type: :uint32, json_name: "maxProtocolVersion"
   field :server_time_ms, 7, type: :int64, json_name: "serverTimeMs"
   field :setup_required, 8, type: :bool, json_name: "setupRequired"
+  field :static_url, 9, type: :string, json_name: "staticUrl"
 end
 
 defmodule Kitsulan.Instance.V1.SetupInstanceRequest do
