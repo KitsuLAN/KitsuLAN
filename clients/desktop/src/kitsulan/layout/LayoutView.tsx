@@ -1,22 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Отрисовщик решённого дерева раскладки (Ш5.4в3, Р163): `row` и `column` — flex один в один,
-// фиксированный размер — `flex: 0 0 Nrem` (пиксели темы при масштабе 100 % → rem, масштаб их тянет),
-// вес — `flex: N 1 0`, по содержимому — `flex: 0 0 auto`; `min-width: 0` везде, иначе flex не даёт
+// Отрисовщик решённого дерева раскладки (Ш5.4в3, Р163): `row` и `column` — flex один в один, размер
+// узла — `flexStyle` (та же формула у скелета и заставки); `min-width: 0` везде, иначе flex не даёт
 // сжаться (у CSS и Taffy в GPUI разные умолчания — правило в `docs/contracts/layout.md`). Регион
 // рисует реестр уровня; неизвестный — заглушка с именем.
 
-import type {ResolvedBox} from '@kitsulan/layout/src/ResolveLayout';
+import {type Axis, flexStyle} from '@app/kitsulan/layout/FlexStyle';
 import styles from '@app/kitsulan/layout/LayoutView.module.css';
 import {ResizeHandle} from '@app/kitsulan/layout/ResizeHandle';
 import {observer} from 'mobx-react-lite';
 import type {CSSProperties, ReactNode} from 'react';
+import type {ResolvedBox} from '@kitsulan/layout/src/ResolveLayout';
 
-/** Пиксели темы при масштабе 100 % — в rem. */
-export function rem(px: number): string {
-	return `${px / 16}rem`;
-}
-
-type Axis = 'row' | 'column';
 type Edge = 'start' | 'end';
 
 /**
@@ -30,26 +24,6 @@ interface Edges {
 
 const NO_EDGES: Edges = {row: null, column: null};
 
-function boxStyle(box: ResolvedBox, axis: Axis): CSSProperties {
-	const style: CSSProperties = {};
-	switch (box.size.kind) {
-		case 'fixed':
-			style.flex = `0 0 ${rem(box.size.px)}`;
-			break;
-		case 'flex':
-			style.flex = `${box.size.weight} 1 0`;
-			break;
-		case 'auto':
-			style.flex = '0 0 auto';
-			break;
-	}
-	const minKey = axis === 'row' ? 'minWidth' : 'minHeight';
-	const maxKey = axis === 'row' ? 'maxWidth' : 'maxHeight';
-	if (box.min !== null) style[minKey] = rem(box.min);
-	if (box.max !== null) style[maxKey] = rem(box.max);
-	return style;
-}
-
 interface LayoutViewProps {
 	readonly box: ResolvedBox;
 	/** Ось родителя: по ней — размер узла. */
@@ -62,7 +36,7 @@ interface LayoutViewProps {
 }
 
 export const LayoutView = observer(({box, axis, render, isEmpty, edges = NO_EDGES}: LayoutViewProps) => {
-	const style = boxStyle(box, axis);
+	const style: CSSProperties = {...flexStyle(box, axis)};
 	if (box.kind !== 'region') {
 		const childAxis: Axis = box.kind;
 		return (

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {Routes} from '@app/app/Routes';
-import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
-
-const GUILD_ROOT_PATH_SEGMENT_COUNT = 3;
+import {bottomNavShown} from '@app/kitsulan/layout/WindowRoutes';
 
 export interface MobileBottomNavVisibilityQuery {
 	readonly mobileLayoutEnabled: boolean;
@@ -17,20 +14,10 @@ export interface AppLoadingSkeletonVisibilityQuery {
 	readonly shouldBypassGateway: boolean;
 }
 
-// KitsuLAN: главная инстанса — корневой экран телефона (Р174).
-const BOTTOM_NAV_ROOT_ROUTES = new Set<string>([HOME_PATH, Routes.ME, Routes.FAVORITES, Routes.NOTIFICATIONS, Routes.YOU]);
-
+// KitsuLAN: правило — общее с раскладкой окна и заставкой (Ш5.4в3, Р166); главная инстанса — корневой
+// экран телефона (Р174).
 export function shouldShowMobileBottomNav({mobileLayoutEnabled, pathname}: MobileBottomNavVisibilityQuery): boolean {
-	if (!mobileLayoutEnabled) {
-		return false;
-	}
-	if (BOTTOM_NAV_ROOT_ROUTES.has(pathname)) {
-		return true;
-	}
-	if (!Routes.isGuildChannelRoute(pathname)) {
-		return false;
-	}
-	return isGuildRootRoute(pathname);
+	return mobileLayoutEnabled && bottomNavShown(pathname);
 }
 
 export function shouldShowLoadingSkeleton({
@@ -49,8 +36,4 @@ export function shouldShowLoadingSkeleton({
 		return true;
 	}
 	return booting;
-}
-
-function isGuildRootRoute(pathname: string): boolean {
-	return pathname.split('/').length === GUILD_ROOT_PATH_SEGMENT_COUNT;
 }

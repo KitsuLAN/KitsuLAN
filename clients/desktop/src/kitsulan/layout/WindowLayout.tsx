@@ -8,9 +8,11 @@
 
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import LayoutStore from '@app/kitsulan/layout/LayoutStore';
-import {LayoutView, rem} from '@app/kitsulan/layout/LayoutView';
+import {rem, viewportThemeWidth} from '@app/kitsulan/layout/FlexStyle';
+import {LayoutView} from '@app/kitsulan/layout/LayoutView';
 import {RegionHost, regionFilled} from '@app/kitsulan/layout/RegionSlots';
 import styles from '@app/kitsulan/layout/WindowLayout.module.css';
+import type {WindowScreen} from '@app/kitsulan/layout/WindowRoutes';
 import type {WindowRegion} from '@kitsulan/layout/src/LayoutRegions';
 import {type ResolvedBox, resolveLevel, visibleRegions} from '@kitsulan/layout/src/ResolveLayout';
 import {observer} from 'mobx-react-lite';
@@ -21,8 +23,8 @@ interface WindowLayoutProps {
 	readonly className?: string;
 	/** Звонок во весь экран: только страница. */
 	readonly fullscreen: boolean;
-	/** Экран телефона по маршруту: `list` — рейл и колонка, `chat` — страница, `home` — рейл и главная. */
-	readonly screen: 'list' | 'chat' | 'home';
+	/** Экран телефона по маршруту (`windowScreen`): `list` — рейл и колонка, `chat` — страница, `home` — рейл и главная. */
+	readonly screen: WindowScreen;
 	readonly rail: ReactNode;
 	readonly nagbars: ReactNode;
 	readonly content: ReactNode;
@@ -42,12 +44,11 @@ function fixedPx(box: ResolvedBox | null): number | null {
 	return box !== null && box.size.kind === 'fixed' ? box.size.px : null;
 }
 
-/** Ширина окна в пикселях темы при масштабе 100 % — для `hide-below`. */
-function useViewportWidth(): number {
-	const read = () => window.innerWidth * (16 / (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
-	const [width, setWidth] = useState(read);
+/** Ширина окна в пикселях темы при масштабе 100 % — для `hide-below`; следит за размером окна. */
+export function useViewportThemeWidth(): number {
+	const [width, setWidth] = useState(viewportThemeWidth);
 	useEffect(() => {
-		const update = () => setWidth(read());
+		const update = () => setWidth(viewportThemeWidth());
 		window.addEventListener('resize', update);
 		return () => window.removeEventListener('resize', update);
 	}, []);
@@ -56,7 +57,7 @@ function useViewportWidth(): number {
 
 export const WindowLayout = observer(
 	({className, fullscreen, screen, rail, nagbars, content, userArea}: WindowLayoutProps) => {
-		const viewportWidth = useViewportWidth();
+		const viewportWidth = useViewportThemeWidth();
 		const phone = MobileLayout.enabled;
 		if (fullscreen) {
 			return <div className={[styles.window, styles.fullscreen, className].join(' ')}>{content}</div>;

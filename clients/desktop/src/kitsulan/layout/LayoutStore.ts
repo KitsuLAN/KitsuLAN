@@ -8,28 +8,19 @@
 // - выключатель пользовательского CSS Fluxer выключает и раскладку темы.
 // Сдвиги ширины, которые задал человек, — на этом устройстве, по id региона: тема свою ширину не
 // теряет, сдвиг переживает смену темы.
+// Раскладку окна применённой темы стор запоминает (`LayoutMemory`, Р166): с неё начинает следующий
+// запуск — и заставка, и первый кадр, — пока библиотека тем не загружена и файл не разобран заново.
 
 import ThemeLibrary from '@app/features/theme/state/ThemeLibrary';
 import ThemeProfile from '@app/features/theme/state/ThemeProfile';
 import ThemeSettingsState from '@app/features/theme_settings/state/ThemeSettingsState';
+import {readDeltas, readThemeWindow, writeDeltas, writeThemeWindow} from '@app/kitsulan/layout/LayoutMemory';
 import defaultLayout from '@kitsulan/layout/src/default-layout.json';
 import type {LayoutDocument, LayoutProblem} from '@kitsulan/layout/src/LayoutTypes';
 import {makeAutoObservable, observableRef, reaction, runInAction} from 'mobx';
 
-const DELTAS_KEY = 'kitsulan.layout.deltas.v1';
 const DEFAULT_LAYOUT = defaultLayout as LayoutDocument;
-
-function readDeltas(): Map<string, number> {
-	try {
-		const parsed: unknown = JSON.parse(localStorage.getItem(DELTAS_KEY) ?? '{}');
-		if (typeof parsed !== 'object' || parsed === null) return new Map();
-		return new Map(
-			Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === 'number'),
-		);
-	} catch {
-		return new Map();
-	}
-}
+const REMEMBERED = readThemeWindow();
 
 /** Раскладка, которую несёт включённая тема. */
 interface ThemeLayoutSource {
@@ -44,9 +35,10 @@ export async function parseLayoutText(text: string) {
 }
 
 class LayoutStore {
-	document: LayoutDocument = DEFAULT_LAYOUT;
+	/** До разбора — раскладка окна, которую тема дала в прошлый раз. */
+	document: LayoutDocument = REMEMBERED === null ? DEFAULT_LAYOUT : {...DEFAULT_LAYOUT, window: REMEMBERED.window};
 	/** Тема, чья раскладка действует; `null` — раскладка по умолчанию. */
-	themeId: string | null = null;
+	themeId: string | null = REMEMBERED?.themeId ?? null;
 	/** Замечания к раскладке действующей темы — ошибки (она не применена) и предупреждения. */
 	problems: ReadonlyArray<LayoutProblem> = [];
 	problemsThemeId: string | null = null;
@@ -63,9 +55,13 @@ class LayoutStore {
 		reaction(() => this.themeLayout, this.apply, {fireImmediately: true, equals: sameSource});
 	}
 
-	/** Последняя включённая тема с раскладкой; выключатель CSS — никакой. */
-	get themeLayout(): ThemeLayoutSource | null {
+	/**
+	 * Последняя включённая тема с раскладкой; выключатель CSS — никакой. Библиотека тем ещё не
+	 * загружена — `undefined`: неизвестно, остаётся запомненная.
+	 */
+	get themeLayout(): ThemeLayoutSource | null | undefined {
 		if (ThemeSettingsState.customCssOff) return null;
+		if (!ThemeLibrary.isHydrated && !ThemeLibrary.loadFailed) return undefined;
 		const byId = new Map(ThemeLibrary.themes.map((theme) => [theme.id, theme]));
 		for (const id of [...ThemeProfile.enabledThemeIds].reverse()) {
 			const text = byId.get(id)?.layout;
@@ -79,14 +75,11 @@ class LayoutStore {
 		if (delta === 0) next.delete(id);
 		else next.set(id, Math.round(delta));
 		this.deltas = next;
-		try {
-			localStorage.setItem(DELTAS_KEY, JSON.stringify(Object.fromEntries(next)));
-		} catch {
-			// Хранилище закрыто: ширина живёт до перезагрузки.
-		}
+		writeDeltas(next);
 	}
 
-	private async apply(source: ThemeLayoutSource | null): Promise<void> {
+	private async apply(source: ThemeLayoutSource | null | undefined): Promise<void> {
+		if (source === undefined) return;
 		const generation = ++this.generation;
 		if (source === null) {
 			runInAction(() => {
@@ -95,6 +88,7 @@ class LayoutStore {
 				this.problems = [];
 				this.problemsThemeId = null;
 			});
+			writeThemeWindow(null);
 			return;
 		}
 		const result = await parseLayoutText(source.text);
@@ -108,11 +102,13 @@ class LayoutStore {
 				this.themeId = source.themeId;
 			}
 		});
+		if (result.ok) writeThemeWindow({themeId: source.themeId, window: result.document.window});
 	}
 }
 
-function sameSource(a: ThemeLayoutSource | null, b: ThemeLayoutSource | null): boolean {
-	return a?.themeId === b?.themeId && a?.text === b?.text;
+function sameSource(a: ThemeLayoutSource | null | undefined, b: ThemeLayoutSource | null | undefined): boolean {
+	if (a === undefined || b === undefined || a === null || b === null) return a === b;
+	return a.themeId === b.themeId && a.text === b.text;
 }
 
 export default new LayoutStore();

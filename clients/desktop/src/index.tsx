@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import '@app/app/BootShell.css';
+// KitsuLAN: пустое окно по раскладке — заставка и скелет (Ш5.4в3, Р166).
+import '@app/kitsulan/layout/WindowSkeleton.css';
 import '@fluxer/fonts/css/fluxer-sans.css';
 import '@fluxer/fonts/css/fluxer-mono.css';
 import '@fluxer/fonts/css/variables.css';
