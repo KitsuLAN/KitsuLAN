@@ -22,7 +22,8 @@ import {UserFlag} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 import {makeAutoObservable, runInAction} from 'mobx';
 
-function api(): KitsulanApi {
+/** Команды инстанса этого окна с токеном его сессии. */
+export function homeApi(): KitsulanApi {
 	return createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
 }
 
@@ -105,7 +106,7 @@ class HomeStore {
 
 	/** Живые карточки; ошибка сети — карточки остаются прежними. */
 	async refreshLive(): Promise<void> {
-		const live = await api().home.getHomeLive({});
+		const live = await homeApi().home.getHomeLive({});
 		runInAction(() => {
 			this.cards = new Map(live.cards.map((card) => [card.community?.guildId ?? 0n, card]));
 			if (live.refreshAfterMs > 0) this.refreshAfterMs = live.refreshAfterMs;
@@ -114,7 +115,7 @@ class HomeStore {
 
 	/** Вступить с главной; сообщество придёт событием, как по инвайту. */
 	async join(guildId: bigint): Promise<void> {
-		await api().home.joinGuildFromHome({guildId});
+		await homeApi().home.joinGuildFromHome({guildId});
 		await this.refreshLive();
 	}
 

@@ -15,6 +15,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Scroller} from '@app/features/ui/components/Scroller';
 import styles from '@app/kitsulan/home/InstanceHome.module.css';
+import {HomeEditor} from '@app/kitsulan/home/HomeEditor';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import {
 	HomeAudience,
@@ -29,6 +30,7 @@ import {observer} from 'mobx-react-lite';
 import {useEffect, useState} from 'react';
 
 const GOT_IT = msg({message: 'Got it'});
+const EDIT_HOME = msg({message: 'Edit home', comment: 'Button of the instance admin on the instance home page.'});
 const OPEN = msg({message: 'Open'});
 const JOIN = msg({message: 'Join'});
 const INVITE_ONLY = msg({
@@ -187,6 +189,8 @@ const MyCommunities = observer(() => {
 });
 
 export const InstanceHome = observer(() => {
+	const {i18n} = useLingui();
+	const [editing, setEditing] = useState(false);
 	const blocks = HomeStore.visibleBlocks;
 	const lastNewcomer = blocks.findLastIndex((block) => block.audience === HomeAudience.NEWCOMERS);
 	const pinned = blocks
@@ -221,15 +225,21 @@ export const InstanceHome = observer(() => {
 			<div className={styles.home}>
 				<header className={styles.header}>
 					<h1 className={styles.title}>{RuntimeConfig.productName}</h1>
+					{HomeStore.isAdmin && !editing && (
+						<Button small variant="secondary" onClick={() => setEditing(true)}>
+							{i18n._(EDIT_HOME)}
+						</Button>
+					)}
 				</header>
-				{blocks.length > 0 && (
+				{editing && <HomeEditor onClose={() => setEditing(false)} />}
+				{!editing && blocks.length > 0 && (
 					<div className={styles.grid}>
 						{blocks.map((block, index) => (
 							<Block key={block.id.toString()} block={block} last={index === lastNewcomer} />
 						))}
 					</div>
 				)}
-				<MyCommunities />
+				{!editing && <MyCommunities />}
 			</div>
 		</Scroller>
 	);
