@@ -5,13 +5,12 @@ import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWe
 import {
 	GATEWAY_PREBOOT_SESSION_PRESENT,
 	GATEWAY_PREBOOT_SESSION_STORAGE_KEY,
-	SHELL_HINT_STORAGE_KEY,
 	ZOOM_PREBOOT_MIRROR_STORAGE_KEY,
 } from '@fluxer/desktop_ipc/src/StorageContract';
 
 export const AUTH_SHELL_HINT_STORAGE_KEY = 'fluxer:ui:auth-shell-hint';
 export const PREBOOT_NETWORK_HINT_STORAGE_KEY = 'fluxer:preboot:network';
-export {GATEWAY_PREBOOT_SESSION_STORAGE_KEY, SHELL_HINT_STORAGE_KEY, ZOOM_PREBOOT_MIRROR_STORAGE_KEY};
+export {GATEWAY_PREBOOT_SESSION_STORAGE_KEY, ZOOM_PREBOOT_MIRROR_STORAGE_KEY};
 
 const PREBOOT_STORAGE_PROBE_KEY = 'fluxer:preboot:storage-probe';
 
@@ -22,7 +21,6 @@ export const PREBOOT_MIRROR_KEYS: ReadonlyArray<string> = Object.freeze([
 	AppStorageKey.THEME_PREBOOT_MIRROR,
 	ZOOM_PREBOOT_MIRROR_STORAGE_KEY,
 	GATEWAY_PREBOOT_SESSION_STORAGE_KEY,
-	SHELL_HINT_STORAGE_KEY,
 	AUTH_SHELL_HINT_STORAGE_KEY,
 	PREBOOT_NETWORK_HINT_STORAGE_KEY,
 ]);
@@ -146,7 +144,6 @@ export function rawStorageKeys(): Array<string> {
 export function mirrorGatewayPrebootSession(sessionPresent: boolean): void {
 	writeRawStorageItem(GATEWAY_PREBOOT_SESSION_STORAGE_KEY, sessionPresent ? GATEWAY_PREBOOT_SESSION_PRESENT : null);
 	if (!sessionPresent) {
-		writeRawStorageItem(SHELL_HINT_STORAGE_KEY, null);
 		writeRawStorageItem(PREBOOT_NETWORK_HINT_STORAGE_KEY, null);
 	}
 }

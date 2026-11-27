@@ -15,7 +15,7 @@ import {
 	SwcJsMinimizerRspackPlugin,
 	sources,
 } from '@rspack/core';
-import {transformSync} from 'esbuild';
+import {buildSync, transformSync} from 'esbuild';
 import {
 	BOOT_FRAME_INPUT_HELD_ATTRIBUTE,
 	BOOT_FRAME_MAX_REPLAYED_INPUTS,
@@ -236,7 +236,8 @@ class InlineScriptError extends Error {
 function inlineScriptTag(name, replacements = {}) {
 	let source = readFileSync(path.join(INLINE_SCRIPTS_DIR, `${name}.js`), 'utf8');
 	for (const [token, value] of Object.entries(replacements)) {
-		source = source.replaceAll(token, value);
+		// KitsuLAN: функцией — в собранном коде бывают `$`, которые строка замены читала бы как шаблон.
+		source = source.replaceAll(token, () => value);
 	}
 	const code = transformSync(source, {minify: true, target: INLINE_SCRIPT_TARGETS, legalComments: 'none'}).code.trim();
 	if (/<\/script/iu.test(code)) {
@@ -276,6 +277,32 @@ function inlineScriptReplacements(buildVersion) {
 	};
 }
 
+// KitsuLAN: заставка окна аккаунта рисует пустые регионы по раскладке (Ш5.4в3, Р166). Модуль
+// `BootLayout.ts` собирается в выражение `KitsulanBootLayout` и встаёт в boot-shell.js вместо метки —
+// тот же решатель и правила маршрутов, что у окна, без ручной копии. Собирается при каждой сборке
+// страницы: правка модуля видна и в режиме разработки.
+const KITSULAN_BOOT_LAYOUT_MARKER = '/* {{KITSULAN_BOOT_LAYOUT}} */';
+
+function kitsulanBootLayout(compilation) {
+	const result = buildSync({
+		absWorkingDir: ROOT_DIR,
+		entryPoints: ['src/kitsulan/layout/BootLayout.ts'],
+		tsconfig: 'tsconfig.json',
+		bundle: true,
+		write: false,
+		metafile: true,
+		format: 'iife',
+		globalName: 'KitsulanBootLayout',
+		platform: 'browser',
+		target: INLINE_SCRIPT_TARGETS,
+		legalComments: 'none',
+	});
+	for (const input of Object.keys(result.metafile.inputs)) {
+		compilation.fileDependencies.add(path.resolve(ROOT_DIR, input));
+	}
+	return result.outputFiles[0].text;
+}
+
 function inlineScriptsPlugin(buildVersion) {
 	const replacements = inlineScriptReplacements(buildVersion);
 	return {
@@ -283,7 +310,12 @@ function inlineScriptsPlugin(buildVersion) {
 			compiler.hooks.thisCompilation.tap('InlineScriptsPlugin', (compilation) => {
 				HtmlRspackPlugin.getCompilationHooks(compilation).beforeEmit.tap('InlineScriptsPlugin', (data) => {
 					data.html = data.html.replace(INLINE_SCRIPT_MARKER_PATTERN, (_marker, name) =>
-						inlineScriptTag(name, replacements[name]),
+						inlineScriptTag(
+							name,
+							name === 'boot-shell'
+								? {...replacements[name], [KITSULAN_BOOT_LAYOUT_MARKER]: kitsulanBootLayout(compilation)}
+								: replacements[name],
+						),
 					);
 					return data;
 				});

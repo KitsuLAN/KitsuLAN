@@ -114,6 +114,7 @@ import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
 import {HomeRailButton} from '@app/kitsulan/home/HomeRailButton';
 import {isHomePath} from '@app/kitsulan/home/HomeRoutes';
 import {WindowLayout} from '@app/kitsulan/layout/WindowLayout';
+import {bottomNavShown, windowScreen} from '@app/kitsulan/layout/WindowRoutes';
 import {inShellFrame} from '@app/kitsulan/shell/FrameLink';
 import FrameShellSlots from '@app/kitsulan/shell/FrameShellSlots';
 import {InstancesRailToggle} from '@app/kitsulan/shell/InstancesRailToggle';
@@ -2205,20 +2206,8 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 	const user = Users.currentUser;
 	const location = useLocation();
 	const isVoiceCallFullscreenActive = VoiceCallFullscreen.isActive;
-	const showGuildListOnMobile =
-		!isVoiceCallFullscreenActive &&
-		mobileLayout.enabled &&
-		(location.pathname === Routes.ME ||
-			(Routes.isChannelRoute(location.pathname) && location.pathname.split('/').length === 3));
-	const showBottomNav =
-		!isVoiceCallFullscreenActive &&
-		mobileLayout.enabled &&
-		(location.pathname === Routes.ME ||
-			isHomePath(location.pathname) ||
-			location.pathname === Routes.FAVORITES ||
-			location.pathname === Routes.NOTIFICATIONS ||
-			location.pathname === Routes.YOU ||
-			(Routes.isGuildChannelRoute(location.pathname) && location.pathname.split('/').length === 3));
+	// KitsuLAN: экран телефона и нижняя навигация — по общим правилам окна и заставки (Ш5.4в3, Р166).
+	const showBottomNav = !isVoiceCallFullscreenActive && mobileLayout.enabled && bottomNavShown(location.pathname);
 	const nagbarConditions = useNagbarConditions();
 	const shownNagbars = useActiveNagbars(nagbarConditions);
 	const restoredViewShown = BootStateRestore.phase === 'stale';
@@ -2259,7 +2248,7 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 			<WindowLayout
 				className={clsx(showBottomNav && styles.guildsLayoutReserveMobileBottomNav)}
 				fullscreen={isVoiceCallFullscreenActive}
-				screen={isHomePath(location.pathname) ? 'home' : showGuildListOnMobile ? 'list' : 'chat'}
+				screen={windowScreen(location.pathname)}
 				rail={<GuildList key="guild-list" data-flx="app.guilds-layout.guild-list" />}
 				nagbars={
 					activeNagbars.length > 0 ? (

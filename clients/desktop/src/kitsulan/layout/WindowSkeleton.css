@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Пустое окно по раскладке (Ш5.4в3, Р166): заставка при запуске и скелет React. Классы глобальные —
+   заставка рисуется до скрипта приложения. Вид регионов повторяет окно (`WindowLayout`,
+   `GuildsLayout`): рейл и колонка — фон окна, страница — рамка `OutlineFrame`, панель пользователя —
+   плашка `UserArea`; полосы предупреждений пусты. Геометрию задаёт дерево — инлайн-стилями. */
+
+.kitsulan-skeleton-window {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	width: 100%;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	background-color: var(--background-secondary);
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+html.platform-native .kitsulan-skeleton-window {
+	padding-top: var(--native-titlebar-height);
+}
+
+.kitsulan-skeleton-box {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.kitsulan-skeleton-window > .kitsulan-skeleton-box {
+	flex: 1 1 0;
+}
+
+[data-kitsulan-skeleton-region='content'] {
+	box-sizing: border-box;
+	border: var(--outline-frame-border-width, 0.0625rem) solid var(--user-area-divider-color);
+	border-top: none;
+	background: var(--background-secondary-lighter);
+}
+
+html.platform-native [data-kitsulan-skeleton-region='content'] {
+	border-top: 0.0625rem solid var(--user-area-divider-color);
+	border-start-start-radius: var(--outline-frame-radius-native);
+}
+
+/* Плашка панели пользователя: высота — как у `UserArea` без голоса. Регион — контейнер, как в окне:
+   своей ширины у него нет, её даёт колонка рядом. */
+[data-kitsulan-skeleton-region='user-area'] {
+	container-type: inline-size;
+	height: calc(var(--layout-user-area-height) + var(--user-area-box-inset-block-end));
+}
+
+[data-kitsulan-skeleton-region='user-area']::before {
+	content: '';
+	flex: 1 1 auto;
+	margin: 0 var(--footer-box-inset-inline) var(--user-area-box-inset-block-end);
+	border-radius: var(--footer-box-radius);
+	background-color: var(--panel-control-bg);
+	box-shadow: inset 0 0 0 0.0625rem var(--floating-surface-ring-color);
+}
+
+/* Нижняя навигация телефона лежит поверх окна, как `MobileBottomNav`. */
+.kitsulan-skeleton-bottom-nav {
+	position: absolute;
+	inset-inline: 0;
+	bottom: 0;
+	height: var(--mobile-bottom-nav-height);
+	border-top: 0.0625rem solid var(--background-header-secondary);
+	background-color: var(--background-secondary);
+}
+
+.theme-light .kitsulan-skeleton-bottom-nav {
+	background-color: var(--background-primary);
+}

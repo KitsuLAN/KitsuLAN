@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {writeShellHint} from '@app/features/app/components/skeleton/ShellHint';
 import {
 	flushSkeletonLayoutMemoryWrite,
 	SKELETON_UNMEASURED_WIDTH_PX,
@@ -12,26 +11,14 @@ import {useEffect, useRef} from 'react';
 
 const SKELETON_REPORT_IDLE_TIMEOUT_MS = 2000;
 
-function scheduleIdleShellHintWrite(): () => void {
-	if (typeof requestIdleCallback === 'function') {
-		const handle = requestIdleCallback(writeShellHint, {timeout: 2000});
-		return () => cancelIdleCallback(handle);
-	}
-	const handle = window.setTimeout(writeShellHint, 0);
-	return () => window.clearTimeout(handle);
-}
-
+// KitsuLAN: снимка `ShellHint` для заставки больше нет — заставку рисует раскладка (Ш5.4в3, Р166).
 export function useSkeletonLayoutMemoryCapture(enabled: boolean): void {
 	useEffect(() => {
 		setSkeletonLayoutCaptureEnabled(enabled);
 		if (!enabled) {
 			return;
 		}
-		const cancelInitialWrite = scheduleIdleShellHintWrite();
-		const flushOnLifecycleBoundary = (): void => {
-			flushSkeletonLayoutMemoryWrite();
-			writeShellHint();
-		};
+		const flushOnLifecycleBoundary = flushSkeletonLayoutMemoryWrite;
 		const handleVisibilityChange = (): void => {
 			if (document.visibilityState === 'hidden') {
 				flushOnLifecycleBoundary();
@@ -41,7 +28,6 @@ export function useSkeletonLayoutMemoryCapture(enabled: boolean): void {
 		window.addEventListener('beforeunload', flushOnLifecycleBoundary);
 		document.addEventListener('visibilitychange', handleVisibilityChange);
 		return () => {
-			cancelInitialWrite();
 			window.removeEventListener('pagehide', flushOnLifecycleBoundary);
 			window.removeEventListener('beforeunload', flushOnLifecycleBoundary);
 			document.removeEventListener('visibilitychange', handleVisibilityChange);
