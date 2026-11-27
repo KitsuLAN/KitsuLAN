@@ -7,6 +7,7 @@ defmodule KitsulanWeb.HomeTest do
   alias Kitsulan.Gateway.V1, as: GW
   alias Kitsulan.Guild.V1, as: G
   alias Kitsulan.Home.V1, as: H
+  alias Kitsulan.Page.V1, as: P
   alias Kitsulan.Instance.V1, as: Inst
   alias KitsulanWeb.GatewayClient, as: Client
 
@@ -22,13 +23,13 @@ defmodule KitsulanWeb.HomeTest do
     call(conn, @home, "UpdateInstanceHome", request, token: token)
   end
 
-  defp text(markdown), do: %H.HomeBlock{kind: {:text, %H.HomeText{markdown: markdown}}}
+  defp text(markdown), do: %P.Block{kind: {:text, %P.TextBlock{markdown: markdown}}}
 
   defp pinned(guild_ids),
-    do: %H.HomeBlock{
+    do: %P.Block{
       kind:
         {:communities,
-         %H.HomeCommunities{communities: for(id <- guild_ids, do: %H.CommunityRef{guild_id: id})}}
+         %P.CommunitiesBlock{communities: for(id <- guild_ids, do: %P.CommunityRef{guild_id: id})}}
     }
 
   defp event(client, kind) do
@@ -43,17 +44,17 @@ defmodule KitsulanWeb.HomeTest do
 
   test "администратор правит главную: id и умолчания от сервера, версия растёт",
        %{conn: conn} = ctx do
-    page = %H.HomePage{
+    page = %P.Page{
       blocks: [text("Привет! Правила — в #общий"), pinned([ctx.guild_id])],
-      notice: %H.HomeNotice{text: "  Сервер перезапустится в 04:00  "}
+      notice: %P.Notice{text: "  Сервер перезапустится в 04:00  "}
     }
 
     {:ok, first} = update(conn, ctx.owner, 0, page)
     assert first.version == 1
     assert [%{id: a}, %{id: b}] = first.page.blocks
     assert a > 0 and b > 0 and a != b
-    assert Enum.all?(first.page.blocks, &(&1.width == :HOME_BLOCK_WIDTH_FULL))
-    assert Enum.all?(first.page.blocks, &(&1.audience == :HOME_AUDIENCE_EVERYONE))
+    assert Enum.all?(first.page.blocks, &(&1.width == :BLOCK_WIDTH_FULL))
+    assert Enum.all?(first.page.blocks, &(&1.audience == :AUDIENCE_EVERYONE))
     assert first.page.notice.id > 0 and first.page.notice.text == "Сервер перезапустится в 04:00"
 
     # Правка той же страницы сохраняет id блоков.
@@ -64,14 +65,14 @@ defmodule KitsulanWeb.HomeTest do
 
   test "участник править не может; чужая версия — CONFLICT с текущей страницей",
        %{conn: conn} = ctx do
-    page = %H.HomePage{blocks: [text("раз")]}
+    page = %P.Page{blocks: [text("раз")]}
 
     assert {:error, "permission_denied", _, _} = update(conn, ctx.user, 0, page)
 
     {:ok, %{version: 1}} = update(conn, ctx.owner, 0, page)
 
     assert {:error, "aborted", _, conn} =
-             update(conn, ctx.owner, 0, %H.HomePage{blocks: [text("два")]})
+             update(conn, ctx.owner, 0, %P.Page{blocks: [text("два")]})
 
     assert %H.HomeState{version: 1, page: %{blocks: [%{kind: {:text, %{markdown: "раз"}}}]}} =
              error_detail(conn, H.HomeState)
@@ -82,40 +83,39 @@ defmodule KitsulanWeb.HomeTest do
     long = text(String.duplicate("а", 4_001))
 
     assert {:error, "invalid_argument", %{field_violations: [%{field: "blocks[0].text"}]}, _} =
-             update(conn, ctx.owner, 0, %H.HomePage{blocks: [long]})
+             update(conn, ctx.owner, 0, %P.Page{blocks: [long]})
 
-    links = %H.HomeBlock{
-      kind:
-        {:links, %H.HomeLinks{links: [%H.HomeLink{title: "Модпак", url: "javascript:alert(1)"}]}}
+    links = %P.Block{
+      kind: {:links, %P.LinksBlock{links: [%P.Link{title: "Модпак", url: "javascript:alert(1)"}]}}
     }
 
     assert {:error, "invalid_argument", %{field_violations: [%{field: "blocks[0].links[0].url"}]},
             _} =
-             update(conn, ctx.owner, 0, %H.HomePage{blocks: [links]})
+             update(conn, ctx.owner, 0, %P.Page{blocks: [links]})
 
-    foreign = %H.HomeBlock{
+    foreign = %P.Block{
       kind:
         {:communities,
-         %H.HomeCommunities{communities: [%H.CommunityRef{instance_key: "ключ", guild_id: 1}]}}
+         %P.CommunitiesBlock{communities: [%P.CommunityRef{instance_key: "ключ", guild_id: 1}]}}
     }
 
     assert {:error, "invalid_argument", _, _} =
-             update(conn, ctx.owner, 0, %H.HomePage{blocks: [foreign]})
+             update(conn, ctx.owner, 0, %P.Page{blocks: [foreign]})
 
     # Сообщество, где администратор не состоит, закрепить нельзя.
     assert {:error, "invalid_argument", %{field_violations: [%{field: "blocks"}]}, _} =
-             update(conn, ctx.owner, 0, %H.HomePage{blocks: [pinned([12_345])]})
+             update(conn, ctx.owner, 0, %P.Page{blocks: [pinned([12_345])]})
 
-    too_many = %H.HomePage{blocks: for(i <- 1..51, do: text("#{i}"))}
+    too_many = %P.Page{blocks: for(i <- 1..51, do: text("#{i}"))}
     assert {:error, "invalid_argument", _, _} = update(conn, ctx.owner, 0, too_many)
   end
 
   defp embed(url, title \\ "", height \\ 0),
-    do: %H.HomeBlock{kind: {:embed, %H.HomeEmbed{url: url, title: title, height: height}}}
+    do: %P.Block{kind: {:embed, %P.EmbedBlock{url: url, title: title, height: height}}}
 
   defp violation(conn, ctx, blocks) do
     {:error, "invalid_argument", %{field_violations: [%{field: field}]}, _} =
-      update(conn, ctx.owner, 0, %H.HomePage{blocks: blocks})
+      update(conn, ctx.owner, 0, %P.Page{blocks: blocks})
 
     field
   end
@@ -123,7 +123,7 @@ defmodule KitsulanWeb.HomeTest do
   test "встроенная страница (Р118): https на чужом домене, высота по умолчанию, не больше пяти",
        %{conn: conn} = ctx do
     {:ok, saved} =
-      update(conn, ctx.owner, 0, %H.HomePage{
+      update(conn, ctx.owner, 0, %P.Page{
         blocks: [
           embed("https://factoriolab.github.io/", "  Калькулятор  "),
           embed("https://calc.localhost/", "", 1_200)
@@ -160,7 +160,7 @@ defmodule KitsulanWeb.HomeTest do
     assert synced.instance_version == 0 and synced.home == nil
 
     {:ok, %{version: 1, page: page}} =
-      update(conn, ctx.owner, 0, %H.HomePage{blocks: [text("Привет")]})
+      update(conn, ctx.owner, 0, %P.Page{blocks: [text("Привет")]})
 
     {_user, seq, updated} = event(user, :instance_home_updated)
     assert seq > 0
@@ -198,7 +198,7 @@ defmodule KitsulanWeb.HomeTest do
         token: ctx.owner
       )
 
-    {:ok, _} = update(conn, ctx.owner, 0, %H.HomePage{blocks: [pinned([guild.guild_id])]})
+    {:ok, _} = update(conn, ctx.owner, 0, %P.Page{blocks: [pinned([guild.guild_id])]})
     guild.guild_id
   end
 

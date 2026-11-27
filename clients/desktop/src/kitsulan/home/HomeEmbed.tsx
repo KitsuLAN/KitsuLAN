@@ -10,7 +10,7 @@ import {Button} from '@app/features/ui/button/Button';
 import EmbedConsent, {consentKey} from '@app/kitsulan/home/EmbedConsent';
 import styles from '@app/kitsulan/home/HomeEmbed.module.css';
 import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
-import type {HomeEmbed} from '@kitsulan/proto/kitsulan/home/v1/home_pb';
+import type {EmbedBlock} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -19,7 +19,7 @@ import {observer} from 'mobx-react-lite';
 const SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox';
 const DENIED = ['camera', 'microphone', 'geolocation', 'clipboard-read', 'clipboard-write', 'display-capture'];
 const PERMISSIONS = DENIED.map((feature) => `${feature} 'none'`).join('; ');
-/** Высота, если сервер её не проставил (`HomeEmbed.height`). */
+/** Высота, если сервер её не проставил (`EmbedBlock.height`). */
 const DEFAULT_HEIGHT = 720;
 
 const THIRD_PARTY = msg({
@@ -70,7 +70,7 @@ export function checkEmbed(url: string): EmbedCheck {
 	return own.includes(parsed.hostname) ? {ok: false, reason: 'own-domain'} : {ok: true, url: parsed};
 }
 
-export const HomeEmbedBlock = observer(({blockId, embed}: {blockId: bigint; embed: HomeEmbed}) => {
+export const HomeEmbedBlock = observer(({blockId, embed}: {blockId: bigint; embed: EmbedBlock}) => {
 	const {i18n} = useLingui();
 	const check = checkEmbed(embed.url);
 	if (!check.ok) return <div className={styles.refused}>{i18n._(NOT_EMBEDDABLE)}</div>;

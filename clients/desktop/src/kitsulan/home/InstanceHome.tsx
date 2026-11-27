@@ -22,12 +22,12 @@ import {HomeEmbedBlock} from '@app/kitsulan/home/HomeEmbed';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import {initials} from '@app/kitsulan/home/initials';
 import {
-	HomeAudience,
-	type HomeBlock,
-	HomeBlockWidth,
-	type HomeCommunities,
-	type HomeLinks,
-} from '@kitsulan/proto/kitsulan/home/v1/home_pb';
+	Audience,
+	type Block,
+	BlockWidth,
+	type CommunitiesBlock,
+	type LinksBlock,
+} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -69,7 +69,7 @@ function openAddGuild(view: AddGuildModalView): void {
 	ModalCommands.push(modal(() => <AddGuildModal initialView={view} />));
 }
 
-const Links = ({links}: {links: HomeLinks}) => (
+const Links = ({links}: {links: LinksBlock}) => (
 	<ul className={styles.links}>
 		{links.links.map((link) => (
 			<li key={`${link.title}:${link.url}`}>
@@ -81,7 +81,7 @@ const Links = ({links}: {links: HomeLinks}) => (
 	</ul>
 );
 
-const CommunityCards = observer(({communities}: {communities: HomeCommunities}) => {
+const CommunityCards = observer(({communities}: {communities: CommunitiesBlock}) => {
 	const {i18n} = useLingui();
 	const [joining, setJoining] = useState<bigint | null>(null);
 	return (
@@ -129,15 +129,15 @@ const CommunityCards = observer(({communities}: {communities: HomeCommunities}) 
 	);
 });
 
-const Block = observer(({block, last}: {block: HomeBlock; last: boolean}) => {
+const BlockView = observer(({block, last}: {block: Block; last: boolean}) => {
 	const {i18n} = useLingui();
-	const newcomers = block.audience === HomeAudience.NEWCOMERS;
+	const newcomers = block.audience === Audience.NEWCOMERS;
 	const kind = block.kind;
 	return (
 		<section
 			className={[
 				styles.block,
-				block.width === HomeBlockWidth.HALF ? styles.half : styles.full,
+				block.width === BlockWidth.HALF ? styles.half : styles.full,
 				newcomers ? styles.newcomers : '',
 			].join(' ')}
 		>
@@ -196,7 +196,7 @@ export const InstanceHome = observer(() => {
 	const {i18n} = useLingui();
 	const [editing, setEditing] = useState(false);
 	const blocks = HomeStore.visibleBlocks;
-	const lastNewcomer = blocks.findLastIndex((block) => block.audience === HomeAudience.NEWCOMERS);
+	const lastNewcomer = blocks.findLastIndex((block) => block.audience === Audience.NEWCOMERS);
 	const pinned = blocks
 		.flatMap((block) => (block.kind.case === 'communities' ? block.kind.value.communities : []))
 		.map((ref) => ref.guildId.toString())
@@ -252,7 +252,7 @@ export const InstanceHome = observer(() => {
 				{!editing && blocks.length > 0 && (
 					<div className={styles.grid}>
 						{blocks.map((block, index) => (
-							<Block key={block.id.toString()} block={block} last={index === lastNewcomer} />
+							<BlockView key={block.id.toString()} block={block} last={index === lastNewcomer} />
 						))}
 					</div>
 				)}

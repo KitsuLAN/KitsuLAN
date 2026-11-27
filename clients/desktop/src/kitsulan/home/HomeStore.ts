@@ -10,14 +10,8 @@ import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi
 import {create, toBinary} from '@bufbuild/protobuf';
 import type {InstanceNotice} from '@fluxer/schema/src/domains/instance/InstanceSchemas';
 import type {Event, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
-import {
-	AckHomeRequestSchema,
-	HomeAudience,
-	type HomeBlock,
-	type HomeCard,
-	type HomePage,
-	HomePageSchema,
-} from '@kitsulan/proto/kitsulan/home/v1/home_pb';
+import {AckHomeRequestSchema, type HomeCard} from '@kitsulan/proto/kitsulan/home/v1/home_pb';
+import {Audience, type Block, type Page, PageSchema} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {UserFlag} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 import {makeAutoObservable, runInAction} from 'mobx';
@@ -30,7 +24,7 @@ export function homeApi(): KitsulanApi {
 class HomeStore {
 	/** Версия главной; 0 — главную ещё не задавали. */
 	version = 0n;
-	page: HomePage = create(HomePageSchema);
+	page: Page = create(PageSchema);
 	/** До какой версии человек видел главную (Р115). */
 	seenVersion = 0n;
 	welcomeDismissed = false;
@@ -56,8 +50,8 @@ class HomeStore {
 	}
 
 	/** Блоки для этого человека: для новичков — пока он новичок. */
-	get visibleBlocks(): ReadonlyArray<HomeBlock> {
-		return this.page.blocks.filter((block) => block.audience !== HomeAudience.NEWCOMERS || this.newcomer);
+	get visibleBlocks(): ReadonlyArray<Block> {
+		return this.page.blocks.filter((block) => block.audience !== Audience.NEWCOMERS || this.newcomer);
 	}
 
 	/** Срочное объявление в форме полосы Fluxer (`InstanceNoticeNagbar`). */
@@ -77,7 +71,7 @@ class HomeStore {
 	/** `Synced` от ядра: версия и страница всегда — ядро собирает их из своей модели. */
 	applySynced(synced: Synced): void {
 		this.version = synced.instanceVersion;
-		this.page = synced.home ?? create(HomePageSchema);
+		this.page = synced.home ?? create(PageSchema);
 		this.isAdmin = ((synced.user?.flags ?? 0) & (1 << UserFlag.INSTANCE_ADMIN)) !== 0;
 		this.applySettings(synced.userSettings);
 	}
@@ -87,7 +81,7 @@ class HomeStore {
 			case 'instanceHomeUpdated':
 				if (event.kind.value.version > this.version) {
 					this.version = event.kind.value.version;
-					this.page = event.kind.value.page ?? create(HomePageSchema);
+					this.page = event.kind.value.page ?? create(PageSchema);
 				}
 				return;
 			case 'userSettingsUpdated':

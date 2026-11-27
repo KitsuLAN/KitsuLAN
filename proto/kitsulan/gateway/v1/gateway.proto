@@ -26,6 +26,7 @@ import "kitsulan/common/v1/common.proto";
 import "kitsulan/direct/v1/direct.proto";
 import "kitsulan/guild/v1/guild.proto";
 import "kitsulan/home/v1/home.proto";
+import "kitsulan/page/v1/page.proto";
 import "kitsulan/identity/v1/identity.proto";
 import "kitsulan/message/v1/message.proto";
 import "kitsulan/relationship/v1/relationship.proto";
@@ -264,7 +265,7 @@ message Synced {
   // следующем `Sync`.
   uint64 instance_version = 12;
   // Главная — если у клиента другая версия; нет — не менялась.
-  kitsulan.home.v1.HomePage home = 13;
+  kitsulan.page.v1.Page home = 13;
 }
 
 // Сообщество в `Synced`.
@@ -360,7 +361,7 @@ message Event {
 // Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.
 message InstanceHomeUpdated {
   uint64 version = 1;
-  kitsulan.home.v1.HomePage page = 2;
+  kitsulan.page.v1.Page page = 2;
 }
 
 // Пользователь вступил в гильдию или она снова доступна.

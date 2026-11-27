@@ -10,7 +10,7 @@ defmodule Kitsulan.Home.Row do
   schema "instance_home" do
     field :version, :integer, default: 0
 
-    # `home.v1.HomePage` — страница целиком; ядро её только проверяет и хранит.
+    # `page.v1.Page` — страница целиком; ядро её только проверяет и хранит.
     field :page, :binary
     field :updated_by, :integer
     timestamps()

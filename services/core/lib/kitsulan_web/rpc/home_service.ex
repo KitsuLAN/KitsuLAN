@@ -5,6 +5,7 @@ defmodule KitsulanWeb.Rpc.HomeService do
 
   alias Kitsulan.{Error, Home, Settings}
   alias Kitsulan.Home.V1
+  alias Kitsulan.Page.V1, as: P
   alias KitsulanWeb.Rpc.Proto
 
   # Управление инстансом — по Connect, как `UpdateInstanceSettings` (Р113).
@@ -21,7 +22,7 @@ defmodule KitsulanWeb.Rpc.HomeService do
   @refresh_after_ms 30_000
 
   def update_instance_home(%V1.UpdateInstanceHomeRequest{} = request, context) do
-    page = request.page || %V1.HomePage{}
+    page = request.page || %P.Page{}
 
     # Свой домен — из настроек адреса инстанса (`PHX_HOST`): с него встраивать нельзя (Р118).
     case Home.update(context.user.id, request.expected_version, page, KitsulanWeb.Endpoint.host()) do
@@ -44,7 +45,7 @@ defmodule KitsulanWeb.Rpc.HomeService do
     cards =
       for card <- Home.live(context.user.id) do
         %V1.HomeCard{
-          community: %V1.CommunityRef{guild_id: card.guild.id},
+          community: %P.CommunityRef{guild_id: card.guild.id},
           preview: %Kitsulan.Guild.V1.GuildPreview{
             guild: Proto.guild(card.guild),
             member_count: card.member_count,
