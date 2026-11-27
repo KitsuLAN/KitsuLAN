@@ -28,14 +28,15 @@ defmodule Kitsulan.Home do
 
   @doc """
   Заменить страницу. `expected_version` — версия, которую правил
-  администратор: другая — `{:conflict, версия, страница}`.
+  администратор: другая — `{:conflict, версия, страница}`. `own_host` — домен
+  инстанса: встраивать страницы с него нельзя (Р118).
   """
-  @spec update(non_neg_integer(), non_neg_integer(), V1.HomePage.t()) ::
+  @spec update(non_neg_integer(), non_neg_integer(), V1.HomePage.t(), String.t()) ::
           {:ok, non_neg_integer(), V1.HomePage.t()}
           | {:conflict, non_neg_integer(), V1.HomePage.t()}
           | {:error, Error.t()}
-  def update(actor_id, expected_version, %V1.HomePage{} = page) do
-    with {:ok, page} <- Page.check(page, actor_id) do
+  def update(actor_id, expected_version, %V1.HomePage{} = page, own_host) do
+    with {:ok, page} <- Page.check(page, actor_id, own_host) do
       Repo.transaction(fn ->
         row = locked_row()
 

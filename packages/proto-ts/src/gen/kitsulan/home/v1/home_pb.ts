@@ -18,11 +18,11 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/home/v1/home.proto.
  */
 export const file_kitsulan_home_v1_home: GenFile = /*@__PURE__*/
-  fileDesc("ChtraXRzdWxhbi9ob21lL3YxL2hvbWUucHJvdG8SEGtpdHN1bGFuLmhvbWUudjEiZQoISG9tZVBhZ2USKwoGYmxvY2tzGAEgAygLMhsua2l0c3VsYW4uaG9tZS52MS5Ib21lQmxvY2sSLAoGbm90aWNlGAIgASgLMhwua2l0c3VsYW4uaG9tZS52MS5Ib21lTm90aWNlIpYCCglIb21lQmxvY2sSCgoCaWQYASABKAYSLwoFd2lkdGgYAiABKA4yIC5raXRzdWxhbi5ob21lLnYxLkhvbWVCbG9ja1dpZHRoEjAKCGF1ZGllbmNlGAMgASgOMh4ua2l0c3VsYW4uaG9tZS52MS5Ib21lQXVkaWVuY2USKgoEdGV4dBgKIAEoCzIaLmtpdHN1bGFuLmhvbWUudjEuSG9tZVRleHRIABIsCgVsaW5rcxgLIAEoCzIbLmtpdHN1bGFuLmhvbWUudjEuSG9tZUxpbmtzSAASOAoLY29tbXVuaXRpZXMYDCABKAsyIS5raXRzdWxhbi5ob21lLnYxLkhvbWVDb21tdW5pdGllc0gAQgYKBGtpbmQiHAoISG9tZVRleHQSEAoIbWFya2Rvd24YASABKAkiNgoJSG9tZUxpbmtzEikKBWxpbmtzGAEgAygLMhoua2l0c3VsYW4uaG9tZS52MS5Ib21lTGluayImCghIb21lTGluaxINCgV0aXRsZRgBIAEoCRILCgN1cmwYAiABKAkiRgoPSG9tZUNvbW11bml0aWVzEjMKC2NvbW11bml0aWVzGAEgAygLMh4ua2l0c3VsYW4uaG9tZS52MS5Db21tdW5pdHlSZWYiNgoMQ29tbXVuaXR5UmVmEhQKDGluc3RhbmNlX2tleRgBIAEoDBIQCghndWlsZF9pZBgCIAEoBiJQCgpIb21lTm90aWNlEgoKAmlkGAEgASgGEgwKBHRleHQYAiABKAkSFAoMc3RhcnRzX2F0X21zGAMgASgDEhIKCmVuZHNfYXRfbXMYBCABKAMiRgoJSG9tZVN0YXRlEg8KB3ZlcnNpb24YASABKAQSKAoEcGFnZRgCIAEoCzIaLmtpdHN1bGFuLmhvbWUudjEuSG9tZVBhZ2UiXwoZVXBkYXRlSW5zdGFuY2VIb21lUmVxdWVzdBIYChBleHBlY3RlZF92ZXJzaW9uGAEgASgEEigKBHBhZ2UYAiABKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVQYWdlIlcKGlVwZGF0ZUluc3RhbmNlSG9tZVJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAQSKAoEcGFnZRgCIAEoCzIaLmtpdHN1bGFuLmhvbWUudjEuSG9tZVBhZ2UiFAoSR2V0SG9tZUxpdmVSZXF1ZXN0IloKE0dldEhvbWVMaXZlUmVzcG9uc2USKQoFY2FyZHMYASADKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVDYXJkEhgKEHJlZnJlc2hfYWZ0ZXJfbXMYAiABKA0ikQEKCEhvbWVDYXJkEjEKCWNvbW11bml0eRgBIAEoCzIeLmtpdHN1bGFuLmhvbWUudjEuQ29tbXVuaXR5UmVmEjAKB3ByZXZpZXcYAiABKAsyHy5raXRzdWxhbi5ndWlsZC52MS5HdWlsZFByZXZpZXcSDgoGbWVtYmVyGAMgASgIEhAKCGpvaW5hYmxlGAQgASgIIiwKGEpvaW5HdWlsZEZyb21Ib21lUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBiItChlKb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEhAKCGd1aWxkX2lkGAEgASgGIj8KDkFja0hvbWVSZXF1ZXN0EhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIXCg9kaXNtaXNzX3dlbGNvbWUYAiABKAgiQgoPQWNrSG9tZVJlc3BvbnNlEhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIZChF3ZWxjb21lX2Rpc21pc3NlZBgCIAEoCCpoCg5Ib21lQmxvY2tXaWR0aBIgChxIT01FX0JMT0NLX1dJRFRIX1VOU1BFQ0lGSUVEEAASGQoVSE9NRV9CTE9DS19XSURUSF9GVUxMEAESGQoVSE9NRV9CTE9DS19XSURUSF9IQUxGEAIqZgoMSG9tZUF1ZGllbmNlEh0KGUhPTUVfQVVESUVOQ0VfVU5TUEVDSUZJRUQQABIaChZIT01FX0FVRElFTkNFX0VWRVJZT05FEAESGwoXSE9NRV9BVURJRU5DRV9ORVdDT01FUlMQAjKYAwoLSG9tZVNlcnZpY2USbwoSVXBkYXRlSW5zdGFuY2VIb21lEisua2l0c3VsYW4uaG9tZS52MS5VcGRhdGVJbnN0YW5jZUhvbWVSZXF1ZXN0Giwua2l0c3VsYW4uaG9tZS52MS5VcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRJaCgtHZXRIb21lTGl2ZRIkLmtpdHN1bGFuLmhvbWUudjEuR2V0SG9tZUxpdmVSZXF1ZXN0GiUua2l0c3VsYW4uaG9tZS52MS5HZXRIb21lTGl2ZVJlc3BvbnNlEmwKEUpvaW5HdWlsZEZyb21Ib21lEioua2l0c3VsYW4uaG9tZS52MS5Kb2luR3VpbGRGcm9tSG9tZVJlcXVlc3QaKy5raXRzdWxhbi5ob21lLnYxLkpvaW5HdWlsZEZyb21Ib21lUmVzcG9uc2USTgoHQWNrSG9tZRIgLmtpdHN1bGFuLmhvbWUudjEuQWNrSG9tZVJlcXVlc3QaIS5raXRzdWxhbi5ob21lLnYxLkFja0hvbWVSZXNwb25zZWIGcHJvdG8z", [file_kitsulan_guild_v1_guild]);
+  fileDesc("ChtraXRzdWxhbi9ob21lL3YxL2hvbWUucHJvdG8SEGtpdHN1bGFuLmhvbWUudjEiZQoISG9tZVBhZ2USKwoGYmxvY2tzGAEgAygLMhsua2l0c3VsYW4uaG9tZS52MS5Ib21lQmxvY2sSLAoGbm90aWNlGAIgASgLMhwua2l0c3VsYW4uaG9tZS52MS5Ib21lTm90aWNlIsQCCglIb21lQmxvY2sSCgoCaWQYASABKAYSLwoFd2lkdGgYAiABKA4yIC5raXRzdWxhbi5ob21lLnYxLkhvbWVCbG9ja1dpZHRoEjAKCGF1ZGllbmNlGAMgASgOMh4ua2l0c3VsYW4uaG9tZS52MS5Ib21lQXVkaWVuY2USKgoEdGV4dBgKIAEoCzIaLmtpdHN1bGFuLmhvbWUudjEuSG9tZVRleHRIABIsCgVsaW5rcxgLIAEoCzIbLmtpdHN1bGFuLmhvbWUudjEuSG9tZUxpbmtzSAASOAoLY29tbXVuaXRpZXMYDCABKAsyIS5raXRzdWxhbi5ob21lLnYxLkhvbWVDb21tdW5pdGllc0gAEiwKBWVtYmVkGA0gASgLMhsua2l0c3VsYW4uaG9tZS52MS5Ib21lRW1iZWRIAEIGCgRraW5kIhwKCEhvbWVUZXh0EhAKCG1hcmtkb3duGAEgASgJIjYKCUhvbWVMaW5rcxIpCgVsaW5rcxgBIAMoCzIaLmtpdHN1bGFuLmhvbWUudjEuSG9tZUxpbmsiJgoISG9tZUxpbmsSDQoFdGl0bGUYASABKAkSCwoDdXJsGAIgASgJIkYKD0hvbWVDb21tdW5pdGllcxIzCgtjb21tdW5pdGllcxgBIAMoCzIeLmtpdHN1bGFuLmhvbWUudjEuQ29tbXVuaXR5UmVmIjYKDENvbW11bml0eVJlZhIUCgxpbnN0YW5jZV9rZXkYASABKAwSEAoIZ3VpbGRfaWQYAiABKAYiNwoJSG9tZUVtYmVkEgsKA3VybBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZoZWlnaHQYAyABKA0iUAoKSG9tZU5vdGljZRIKCgJpZBgBIAEoBhIMCgR0ZXh0GAIgASgJEhQKDHN0YXJ0c19hdF9tcxgDIAEoAxISCgplbmRzX2F0X21zGAQgASgDIkYKCUhvbWVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgEEigKBHBhZ2UYAiABKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVQYWdlIl8KGVVwZGF0ZUluc3RhbmNlSG9tZVJlcXVlc3QSGAoQZXhwZWN0ZWRfdmVyc2lvbhgBIAEoBBIoCgRwYWdlGAIgASgLMhoua2l0c3VsYW4uaG9tZS52MS5Ib21lUGFnZSJXChpVcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEigKBHBhZ2UYAiABKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVQYWdlIhQKEkdldEhvbWVMaXZlUmVxdWVzdCJaChNHZXRIb21lTGl2ZVJlc3BvbnNlEikKBWNhcmRzGAEgAygLMhoua2l0c3VsYW4uaG9tZS52MS5Ib21lQ2FyZBIYChByZWZyZXNoX2FmdGVyX21zGAIgASgNIpEBCghIb21lQ2FyZBIxCgljb21tdW5pdHkYASABKAsyHi5raXRzdWxhbi5ob21lLnYxLkNvbW11bml0eVJlZhIwCgdwcmV2aWV3GAIgASgLMh8ua2l0c3VsYW4uZ3VpbGQudjEuR3VpbGRQcmV2aWV3Eg4KBm1lbWJlchgDIAEoCBIQCghqb2luYWJsZRgEIAEoCCIsChhKb2luR3VpbGRGcm9tSG9tZVJlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAYiLQoZSm9pbkd1aWxkRnJvbUhvbWVSZXNwb25zZRIQCghndWlsZF9pZBgBIAEoBiI/Cg5BY2tIb21lUmVxdWVzdBIUCgxzZWVuX3ZlcnNpb24YASABKAQSFwoPZGlzbWlzc193ZWxjb21lGAIgASgIIkIKD0Fja0hvbWVSZXNwb25zZRIUCgxzZWVuX3ZlcnNpb24YASABKAQSGQoRd2VsY29tZV9kaXNtaXNzZWQYAiABKAgqaAoOSG9tZUJsb2NrV2lkdGgSIAocSE9NRV9CTE9DS19XSURUSF9VTlNQRUNJRklFRBAAEhkKFUhPTUVfQkxPQ0tfV0lEVEhfRlVMTBABEhkKFUhPTUVfQkxPQ0tfV0lEVEhfSEFMRhACKmYKDEhvbWVBdWRpZW5jZRIdChlIT01FX0FVRElFTkNFX1VOU1BFQ0lGSUVEEAASGgoWSE9NRV9BVURJRU5DRV9FVkVSWU9ORRABEhsKF0hPTUVfQVVESUVOQ0VfTkVXQ09NRVJTEAIymAMKC0hvbWVTZXJ2aWNlEm8KElVwZGF0ZUluc3RhbmNlSG9tZRIrLmtpdHN1bGFuLmhvbWUudjEuVXBkYXRlSW5zdGFuY2VIb21lUmVxdWVzdBosLmtpdHN1bGFuLmhvbWUudjEuVXBkYXRlSW5zdGFuY2VIb21lUmVzcG9uc2USWgoLR2V0SG9tZUxpdmUSJC5raXRzdWxhbi5ob21lLnYxLkdldEhvbWVMaXZlUmVxdWVzdBolLmtpdHN1bGFuLmhvbWUudjEuR2V0SG9tZUxpdmVSZXNwb25zZRJsChFKb2luR3VpbGRGcm9tSG9tZRIqLmtpdHN1bGFuLmhvbWUudjEuSm9pbkd1aWxkRnJvbUhvbWVSZXF1ZXN0Gisua2l0c3VsYW4uaG9tZS52MS5Kb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEk4KB0Fja0hvbWUSIC5raXRzdWxhbi5ob21lLnYxLkFja0hvbWVSZXF1ZXN0GiEua2l0c3VsYW4uaG9tZS52MS5BY2tIb21lUmVzcG9uc2ViBnByb3RvMw", [file_kitsulan_guild_v1_guild]);
 
 /**
  * Страница целиком. Пределы: 64 КиБ закодированной, 50 блоков, 25
- * закреплённых сообществ на всю страницу.
+ * закреплённых сообществ и 5 встроенных страниц на всю страницу.
  *
  * @generated from message kitsulan.home.v1.HomePage
  */
@@ -91,6 +91,12 @@ export type HomeBlock = Message<"kitsulan.home.v1.HomeBlock"> & {
      */
     value: HomeCommunities;
     case: "communities";
+  } | {
+    /**
+     * @generated from field: kitsulan.home.v1.HomeEmbed embed = 13;
+     */
+    value: HomeEmbed;
+    case: "embed";
   } | { case: undefined; value?: undefined };
 };
 
@@ -208,6 +214,46 @@ export const CommunityRefSchema: GenMessage<CommunityRef> = /*@__PURE__*/
   messageDesc(file_kitsulan_home_v1_home, 6);
 
 /**
+ * Встроенная страница (Ш5.4б, Р117, Р118): чужое веб-приложение в рамке
+ * главной. Клиент загружает её только по щелчку человека, показав домен; рамка
+ * — в песочнице без перехода всего окна, без камеры, микрофона, геолокации и
+ * `Referer`, подписана «содержимое стороннего сайта». Страницу с домена
+ * клиента или инстанса клиент не загружает, через ядро она не идёт.
+ *
+ * @generated from message kitsulan.home.v1.HomeEmbed
+ */
+export type HomeEmbed = Message<"kitsulan.home.v1.HomeEmbed"> & {
+  /**
+   * Только `https:`, без имени и пароля в адресе, до 2000 символов; домен —
+   * не домен инстанса.
+   *
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * Подпись над рамкой, до 100 символов; пустая — только домен.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * Высота рамки в пикселях, 240–1600; 0 в правке — 720.
+   *
+   * @generated from field: uint32 height = 3;
+   */
+  height: number;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.HomeEmbed.
+ * Use `create(HomeEmbedSchema)` to create a new message.
+ */
+export const HomeEmbedSchema: GenMessage<HomeEmbed> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 7);
+
+/**
  * Срочное объявление — полоса над клиентом (Р116).
  *
  * @generated from message kitsulan.home.v1.HomeNotice
@@ -246,7 +292,7 @@ export type HomeNotice = Message<"kitsulan.home.v1.HomeNotice"> & {
  * Use `create(HomeNoticeSchema)` to create a new message.
  */
 export const HomeNoticeSchema: GenMessage<HomeNotice> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 7);
+  messageDesc(file_kitsulan_home_v1_home, 8);
 
 /**
  * Страница и её версия: подробность отказа `UpdateInstanceHome`.
@@ -270,7 +316,7 @@ export type HomeState = Message<"kitsulan.home.v1.HomeState"> & {
  * Use `create(HomeStateSchema)` to create a new message.
  */
 export const HomeStateSchema: GenMessage<HomeState> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 8);
+  messageDesc(file_kitsulan_home_v1_home, 9);
 
 /**
  * @generated from message kitsulan.home.v1.UpdateInstanceHomeRequest
@@ -292,7 +338,7 @@ export type UpdateInstanceHomeRequest = Message<"kitsulan.home.v1.UpdateInstance
  * Use `create(UpdateInstanceHomeRequestSchema)` to create a new message.
  */
 export const UpdateInstanceHomeRequestSchema: GenMessage<UpdateInstanceHomeRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 9);
+  messageDesc(file_kitsulan_home_v1_home, 10);
 
 /**
  * @generated from message kitsulan.home.v1.UpdateInstanceHomeResponse
@@ -317,7 +363,7 @@ export type UpdateInstanceHomeResponse = Message<"kitsulan.home.v1.UpdateInstanc
  * Use `create(UpdateInstanceHomeResponseSchema)` to create a new message.
  */
 export const UpdateInstanceHomeResponseSchema: GenMessage<UpdateInstanceHomeResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 10);
+  messageDesc(file_kitsulan_home_v1_home, 11);
 
 /**
  * @generated from message kitsulan.home.v1.GetHomeLiveRequest
@@ -330,7 +376,7 @@ export type GetHomeLiveRequest = Message<"kitsulan.home.v1.GetHomeLiveRequest"> 
  * Use `create(GetHomeLiveRequestSchema)` to create a new message.
  */
 export const GetHomeLiveRequestSchema: GenMessage<GetHomeLiveRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 11);
+  messageDesc(file_kitsulan_home_v1_home, 12);
 
 /**
  * @generated from message kitsulan.home.v1.GetHomeLiveResponse
@@ -357,7 +403,7 @@ export type GetHomeLiveResponse = Message<"kitsulan.home.v1.GetHomeLiveResponse"
  * Use `create(GetHomeLiveResponseSchema)` to create a new message.
  */
 export const GetHomeLiveResponseSchema: GenMessage<GetHomeLiveResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 12);
+  messageDesc(file_kitsulan_home_v1_home, 13);
 
 /**
  * Карточка закреплённого сообщества.
@@ -397,7 +443,7 @@ export type HomeCard = Message<"kitsulan.home.v1.HomeCard"> & {
  * Use `create(HomeCardSchema)` to create a new message.
  */
 export const HomeCardSchema: GenMessage<HomeCard> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 13);
+  messageDesc(file_kitsulan_home_v1_home, 14);
 
 /**
  * @generated from message kitsulan.home.v1.JoinGuildFromHomeRequest
@@ -414,7 +460,7 @@ export type JoinGuildFromHomeRequest = Message<"kitsulan.home.v1.JoinGuildFromHo
  * Use `create(JoinGuildFromHomeRequestSchema)` to create a new message.
  */
 export const JoinGuildFromHomeRequestSchema: GenMessage<JoinGuildFromHomeRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 14);
+  messageDesc(file_kitsulan_home_v1_home, 15);
 
 /**
  * @generated from message kitsulan.home.v1.JoinGuildFromHomeResponse
@@ -431,7 +477,7 @@ export type JoinGuildFromHomeResponse = Message<"kitsulan.home.v1.JoinGuildFromH
  * Use `create(JoinGuildFromHomeResponseSchema)` to create a new message.
  */
 export const JoinGuildFromHomeResponseSchema: GenMessage<JoinGuildFromHomeResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 15);
+  messageDesc(file_kitsulan_home_v1_home, 16);
 
 /**
  * @generated from message kitsulan.home.v1.AckHomeRequest
@@ -457,7 +503,7 @@ export type AckHomeRequest = Message<"kitsulan.home.v1.AckHomeRequest"> & {
  * Use `create(AckHomeRequestSchema)` to create a new message.
  */
 export const AckHomeRequestSchema: GenMessage<AckHomeRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 16);
+  messageDesc(file_kitsulan_home_v1_home, 17);
 
 /**
  * @generated from message kitsulan.home.v1.AckHomeResponse
@@ -479,7 +525,7 @@ export type AckHomeResponse = Message<"kitsulan.home.v1.AckHomeResponse"> & {
  * Use `create(AckHomeResponseSchema)` to create a new message.
  */
 export const AckHomeResponseSchema: GenMessage<AckHomeResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 17);
+  messageDesc(file_kitsulan_home_v1_home, 18);
 
 /**
  * На широком экране «половина» встаёт рядом с соседней половиной; на узком —

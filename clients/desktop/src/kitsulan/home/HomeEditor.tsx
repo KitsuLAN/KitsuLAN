@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Правка главной на месте (Ш5.4а, Р113, Р116): администратор инстанса видит те же блоки, но с
-// управлением — содержимое, ширина, кому показывать, порядок перетаскиванием; срочное объявление;
+// управлением — содержимое, ширина, кому показывать, порядок перетаскиванием; встроенные страницы
+// (Ш5.4б) с проверкой адреса до сохранения; срочное объявление;
 // закреп своих сообществ и вход с главной; строка визитки. Сохраняется страница целиком против
 // версии, с которой началась правка: её изменили — «обновите и правьте заново».
 
 import Guilds from '@app/features/guild/state/Guilds';
 import {Button} from '@app/features/ui/button/Button';
+import {checkEmbed} from '@app/kitsulan/home/HomeEmbed';
 import HomeStore, {homeApi} from '@app/kitsulan/home/HomeStore';
 import styles from '@app/kitsulan/home/HomeEditor.module.css';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
@@ -18,6 +20,7 @@ import {
 	HomeBlockSchema,
 	HomeBlockWidth,
 	HomeCommunitiesSchema,
+	HomeEmbedSchema,
 	HomeLinkSchema,
 	HomeLinksSchema,
 	type HomeNotice,
@@ -46,6 +49,34 @@ const ADD_COMMUNITIES = msg({
 	message: '+ Communities',
 	comment: 'Adds a block of pinned communities to the instance home page.',
 });
+const ADD_EMBED = msg({
+	message: '+ Embedded page',
+	comment: 'Adds a block with a page of another site (a calculator, a map) to the instance home page.',
+});
+const EMBED_URL = msg({
+	message: 'https://… page of another site',
+	comment: 'Placeholder of the address of an embedded page on the instance home page.',
+});
+const EMBED_TITLE = msg({
+	message: 'Caption (optional)',
+	comment: 'Placeholder of the caption of an embedded page on the instance home page.',
+});
+const EMBED_HEIGHT = msg({message: 'Height, px', comment: 'Height of an embedded page on the instance home page.'});
+const EMBED_HOST = msg({
+	message: 'People load it from {host} with a click; that site sees their IP address.',
+	comment: 'Hint under the address of an embedded page in the instance home page editor.',
+});
+const EMBED_BAD_ADDRESS = msg({
+	message: 'Only https addresses, without a login and password.',
+	comment: 'Error under the address of an embedded page in the instance home page editor.',
+});
+const EMBED_OWN_DOMAIN = msg({
+	message: 'Pages from the domain of the client or the instance cannot be embedded.',
+	comment: 'Error under the address of an embedded page in the instance home page editor.',
+});
+/** Пределы контракта (`home.v1.HomeEmbed`, `HomePage`). */
+const MAX_EMBEDS = 5;
+const EMBED_HEIGHTS = {min: 240, max: 1600, default: 720};
 const ADD_LINK = msg({message: 'Add a link', comment: 'Adds one more link to a links block of the instance home page.'});
 const LINK_TITLE = msg({message: 'Link title', comment: 'Placeholder of a link title on the instance home page.'});
 const LINK_URL = msg({message: 'https://…', comment: 'Placeholder of a link address on the instance home page.'});
@@ -227,6 +258,51 @@ function BlockEditor({item, onChange}: {item: Item; onChange: (block: HomeBlock)
 				</div>
 			);
 		}
+		case 'embed': {
+			const embed = kind.value;
+			const set = (patch: Partial<typeof embed>) =>
+				onChange({...block, kind: {case: 'embed', value: create(HomeEmbedSchema, {...embed, ...patch})}});
+			const check = checkEmbed(embed.url);
+			return (
+				<div className={styles.links}>
+					<input
+						className={styles.input}
+						value={embed.url}
+						maxLength={2000}
+						placeholder={i18n._(EMBED_URL)}
+						onChange={(event) => set({url: event.target.value.trim()})}
+					/>
+					{embed.url !== '' && (
+						<p className={check.ok ? styles.hint : styles.hintError}>
+							{check.ok
+								? i18n._(EMBED_HOST, {host: check.url.hostname})
+								: i18n._(check.reason === 'address' ? EMBED_BAD_ADDRESS : EMBED_OWN_DOMAIN)}
+						</p>
+					)}
+					<div className={styles.linkRow}>
+						<input
+							className={styles.input}
+							value={embed.title}
+							maxLength={100}
+							placeholder={i18n._(EMBED_TITLE)}
+							onChange={(event) => set({title: event.target.value})}
+						/>
+						<input
+							className={styles.input}
+							type="number"
+							min={EMBED_HEIGHTS.min}
+							max={EMBED_HEIGHTS.max}
+							step={20}
+							value={embed.height || ''}
+							placeholder={String(EMBED_HEIGHTS.default)}
+							aria-label={i18n._(EMBED_HEIGHT)}
+							title={i18n._(EMBED_HEIGHT)}
+							onChange={(event) => set({height: Number(event.target.value) || 0})}
+						/>
+					</div>
+				</div>
+			);
+		}
 		case 'communities':
 			return (
 				<CommunitiesEditor
@@ -315,6 +391,10 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 			.then((info) => setDescription(info.instance?.description ?? ''))
 			.catch(() => setDescription(''));
 	}, []);
+
+	const embeds = draft.filter((item) => item.block.kind.case === 'embed');
+	// Адрес с домена клиента сервер не узнает — такой блок не сохраняется вовсе.
+	const badEmbed = embeds.some((item) => item.block.kind.case === 'embed' && !checkEmbed(item.block.kind.value.url).ok);
 
 	const change = (key: string, block: HomeBlock) =>
 		setDraft(draft.map((item) => (item.key === key ? {key, block} : item)));
@@ -446,6 +526,15 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 				>
 					{i18n._(ADD_COMMUNITIES)}
 				</button>
+				{embeds.length < MAX_EMBEDS && (
+					<button
+						type="button"
+						className={styles.addInline}
+						onClick={() => setDraft([...draft, newBlock({case: 'embed', value: create(HomeEmbedSchema, {})})])}
+					>
+						{i18n._(ADD_EMBED)}
+					</button>
+				)}
 			</div>
 
 			{conflict && (
@@ -462,7 +551,7 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 				<Button small variant="secondary" onClick={onClose}>
 					{i18n._(CANCEL)}
 				</Button>
-				<Button small submitting={saving} disabled={conflict} onClick={save}>
+				<Button small submitting={saving} disabled={conflict || badEmbed} onClick={save}>
 					{i18n._(SAVE)}
 				</Button>
 			</div>

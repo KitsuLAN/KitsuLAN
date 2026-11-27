@@ -26,6 +26,13 @@
 	font-size: 0.8125rem;
 }
 
+/* Ошибка у поля — как подсказка, но цветом опасности. */
+.hintError {
+	margin: 0;
+	color: var(--status-danger);
+	font-size: 0.8125rem;
+}
+
 .input,
 .textarea,
 .select {

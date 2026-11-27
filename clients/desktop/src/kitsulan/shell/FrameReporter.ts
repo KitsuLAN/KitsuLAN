@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Связь окна с оболочкой (Ш5.3д): что окно сообщает — кто вошёл и на каком инстансе (значок колонки,
 // перезапуск), упоминания и непрочитанное (как у значка приложения Fluxer); что выполняет —
-// «открой главную» по повторному щелчку по значку.
+// «открой главную» по повторному щелчку по значку; что узнаёт — видно ли окно (Ш5.4б).
 
 import {Routes} from '@app/app/Routes';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
@@ -11,6 +11,7 @@ import Users from '@app/features/user/state/Users';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {inShellFrame, onShellMessage, postToShell} from '@app/kitsulan/shell/FrameLink';
 import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
+import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
 import {compareStructural, reaction} from 'mobx';
 
 type Identity = Extract<FrameToShell, {type: 'identity'}>;
@@ -54,8 +55,17 @@ export function startFrameReporter(): () => void {
 		),
 	);
 	const stopCommands = onShellMessage((message) => {
-		if (message.type === 'open-home') RouterUtils.transitionTo(Routes.ME);
+		switch (message.type) {
+			case 'open-home':
+				RouterUtils.transitionTo(Routes.ME);
+				return;
+			case 'visibility':
+				FrameVisibility.set(message.visible);
+				return;
+		}
 	});
+	// Подписались — спросить, видно ли окно: сообщение о смене выбранного могло прийти раньше.
+	postToShell({type: 'ready'});
 	return () => {
 		for (const stop of stops) stop();
 		stopCommands();

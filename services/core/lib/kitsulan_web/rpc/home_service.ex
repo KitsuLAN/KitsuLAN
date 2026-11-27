@@ -21,7 +21,10 @@ defmodule KitsulanWeb.Rpc.HomeService do
   @refresh_after_ms 30_000
 
   def update_instance_home(%V1.UpdateInstanceHomeRequest{} = request, context) do
-    case Home.update(context.user.id, request.expected_version, request.page || %V1.HomePage{}) do
+    page = request.page || %V1.HomePage{}
+
+    # Свой домен — из настроек адреса инстанса (`PHX_HOST`): с него встраивать нельзя (Р118).
+    case Home.update(context.user.id, request.expected_version, page, KitsulanWeb.Endpoint.host()) do
       {:ok, version, page} ->
         {:ok, %V1.UpdateInstanceHomeResponse{version: version, page: page}}
 
