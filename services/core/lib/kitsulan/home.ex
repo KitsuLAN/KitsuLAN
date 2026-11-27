@@ -8,8 +8,8 @@ defmodule Kitsulan.Home do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Guilds, Repo}
-  alias Kitsulan.Home.{Page, Row}
+  alias Kitsulan.{Error, Guilds, Pages, Repo}
+  alias Kitsulan.Home.Row
   alias Kitsulan.Page.V1, as: P
 
   @topic "instance"
@@ -36,7 +36,7 @@ defmodule Kitsulan.Home do
           | {:conflict, non_neg_integer(), P.Page.t()}
           | {:error, Error.t()}
   def update(actor_id, expected_version, %P.Page{} = page, own_host) do
-    with {:ok, page} <- Page.check(page, actor_id, own_host) do
+    with {:ok, page} <- Pages.check(page, :home, actor_id: actor_id, own_host: own_host) do
       Repo.transaction(fn ->
         row = locked_row()
 
@@ -76,7 +76,7 @@ defmodule Kitsulan.Home do
   def live(actor_id) do
     {_version, page} = current()
 
-    for guild_id <- Page.pinned_ids(page),
+    for guild_id <- Pages.pinned_ids(page),
         {:ok, card} <- [Guilds.home_card(guild_id, actor_id)],
         do: card
   end
@@ -86,7 +86,7 @@ defmodule Kitsulan.Home do
   def join(actor_id, guild_id) do
     {_version, page} = current()
 
-    if guild_id in Page.pinned_ids(page),
+    if guild_id in Pages.pinned_ids(page),
       do: Guilds.join_from_home(guild_id, actor_id),
       else: {:error, Error.new(:not_found, "сообщество не закреплено на главной")}
   end

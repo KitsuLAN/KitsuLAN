@@ -10,6 +10,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "CreateGuild", V1.CreateGuildRequest, V1.CreateGuildResponse, idempotency_key: true
   rpc "UpdateGuild", V1.UpdateGuildRequest, V1.UpdateGuildResponse
   rpc "DeleteGuild", V1.DeleteGuildRequest, V1.DeleteGuildResponse
+  rpc "UpdateGuildLobby", V1.UpdateGuildLobbyRequest, V1.UpdateGuildLobbyResponse
   rpc "TransferOwnership", V1.TransferOwnershipRequest, V1.TransferOwnershipResponse
 
   rpc "CreateChannel", V1.CreateChannelRequest, V1.CreateChannelResponse, idempotency_key: true
@@ -65,6 +66,33 @@ defmodule KitsulanWeb.Rpc.GuildService do
              initial_channels: initial
            }) do
       {:ok, %V1.CreateGuildResponse{guild: Proto.guild(guild)}}
+    end
+  end
+
+  # Лобби (Ш5.4в2, Р169); свой домен — из настроек адреса инстанса (`PHX_HOST`): с него
+  # встраивать нельзя (Р118).
+  def update_guild_lobby(%V1.UpdateGuildLobbyRequest{} = r, ctx) do
+    page = r.page || %Kitsulan.Page.V1.Page{}
+
+    case Guilds.update_lobby(
+           r.guild_id,
+           ctx.user.id,
+           r.expected_version,
+           page,
+           KitsulanWeb.Endpoint.host()
+         ) do
+      {:ok, {:updated, version, page}} ->
+        {:ok, %V1.UpdateGuildLobbyResponse{version: version, page: page}}
+
+      # Текущее лобби — в `details`: клиент показывает «лобби изменили».
+      {:ok, {:conflict, version, page}} ->
+        {:error,
+         Error.new(:conflict, "лобби уже изменили: версия #{version}",
+           details: [%V1.GuildLobbyState{version: version, page: page}]
+         )}
+
+      {:error, _} = error ->
+        error
     end
   end
 

@@ -8,7 +8,8 @@ defmodule Kitsulan.Guilds.State do
 
   import Ecto.Query
 
-  alias Kitsulan.Guilds.{Ban, Channel, Guild, Member, Overwrite, Role}
+  alias Kitsulan.Guilds.{Ban, Channel, Guild, Lobby, Member, Overwrite, Role}
+  alias Kitsulan.Page.V1, as: P
   alias Kitsulan.Repo
   alias Kitsulan.Settings.NotificationSetting
 
@@ -21,6 +22,7 @@ defmodule Kitsulan.Guilds.State do
           members: %{non_neg_integer() => Member.t()},
           bans: MapSet.t(non_neg_integer()),
           mention_filters: %{non_neg_integer() => mention_filter()},
+          lobby: %{version: non_neg_integer(), page: P.Page.t()},
           sessions: %{pid() => non_neg_integer()},
           online: MapSet.t(non_neg_integer()),
           watchers: %{pid() => MapSet.t(non_neg_integer())},
@@ -35,6 +37,9 @@ defmodule Kitsulan.Guilds.State do
   # mention_filters — кто из участников отключил @everyone или упоминания ролей
   # (Р45): так счётчик упоминаний не ходит за настройками в базу. Только
   # участники с отключённым, остальные — по умолчанию.
+  #
+  # lobby — лобби сообщества (Ш5.4в2, Р169): версия и страница; версия 0 —
+  # лобби не настраивали. Писатель у него — процесс сообщества.
   #
   # Поля ниже `mention_filters` — состояние времени работы, их ведёт процесс гильдии,
   # команды их не трогают:
@@ -55,6 +60,7 @@ defmodule Kitsulan.Guilds.State do
     members: %{},
     bans: MapSet.new(),
     mention_filters: %{},
+    lobby: %{version: 0, page: %P.Page{}},
     sessions: %{},
     online: MapSet.new(),
     watchers: %{},
@@ -124,8 +130,16 @@ defmodule Kitsulan.Guilds.State do
             where: s.guild_id == ^id and is_nil(s.channel_id),
             where: s.suppress_everyone or s.suppress_roles
         )
-        |> Map.new(&{&1.user_id, %{everyone: &1.suppress_everyone, roles: &1.suppress_roles}})
+        |> Map.new(&{&1.user_id, %{everyone: &1.suppress_everyone, roles: &1.suppress_roles}}),
+      lobby: load_lobby(id)
     }
+  end
+
+  defp load_lobby(guild_id) do
+    case Repo.get(Lobby, guild_id) do
+      nil -> %{version: 0, page: %P.Page{}}
+      row -> %{version: row.version, page: P.Page.decode(row.page)}
+    end
   end
 
   @no_filter %{everyone: false, roles: false}

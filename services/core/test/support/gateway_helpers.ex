@@ -139,7 +139,8 @@ defmodule KitsulanWeb.GatewayHelpers do
 
   @doc """
   Новая сессия (`Sync`, Ш5.3б): `known` — что у клиента уже есть,
-  `%{account_version: …, guilds: [{guild_id, version}]}`; по умолчанию —
+  `%{account_version: …, guilds: [{guild_id, version} | {guild_id, version,
+  lobby_version}]}`; по умолчанию —
   ничего, ответ несёт всё.
   """
   def sync(port, token, status \\ :PRESENCE_STATUS_UNSPECIFIED, known \\ %{}) do
@@ -152,10 +153,15 @@ defmodule KitsulanWeb.GatewayHelpers do
       status: status,
       account_version: Map.get(known, :account_version, 0),
       guilds:
-        for(
-          {id, version} <- Map.get(known, :guilds, []),
-          do: %GW.GuildVersion{guild_id: id, version: version}
-        ),
+        for guild <- Map.get(known, :guilds, []) do
+          {id, version, lobby} =
+            case guild do
+              {id, version} -> {id, version, 0}
+              {_id, _version, _lobby} = known -> known
+            end
+
+          %GW.GuildVersion{guild_id: id, version: version, lobby_version: lobby}
+        end,
       instance_version: Map.get(known, :instance_version, 0)
     }
 

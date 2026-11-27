@@ -16,6 +16,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Главную инстанса (Ш5.4а) ядро хранит и отдаёт интерфейсу как есть.
     opaque(&mut descriptors, "Synced", "home");
     opaque(&mut descriptors, "InstanceHomeUpdated", "page");
+    // Лобби сообщества (Ш5.4в2) — так же: байтами, по версии.
+    opaque(&mut descriptors, "GuildSync", "lobby");
+    opaque(&mut descriptors, "GuildSnapshot", "lobby");
+    opaque(&mut descriptors, "GuildLobbyUpdated", "page");
     prost_build::Config::new().compile_fds(descriptors)?;
     Ok(())
 }

@@ -8,6 +8,7 @@ syntax = "proto3";
 package kitsulan.guild.v1;
 
 import "kitsulan/identity/v1/identity.proto";
+import "kitsulan/page/v1/page.proto";
 import "kitsulan/settings/v1/settings.proto";
 
 // Права: номера битов в масках `Role.permissions`,
@@ -194,6 +195,13 @@ service GuildService {
   rpc DeleteGuild(DeleteGuildRequest) returns (DeleteGuildResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Заменить лобби сообщества целиком (Ш5.4в2, Р169): только с
+  // `manage_guild`. `expected_version` — версия, которую правили: другая —
+  // `CONFLICT`, текущее лобби — в подробностях (`GuildLobbyState`). Новая
+  // версия приходит всем участникам событием `GuildLobbyUpdated`.
+  rpc UpdateGuildLobby(UpdateGuildLobbyRequest) returns (UpdateGuildLobbyResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
   // Передать владение участнику (Р78): только владелец, с подтверждением
   // паролем. Неверный пароль — PERMISSION_DENIED с нарушением у `password`.
   // Новый владелец видит гильдию с полными правами, прежний остаётся
@@ -324,6 +332,23 @@ message UpdateGuildRequest {
 
 message UpdateGuildResponse {
   Guild guild = 1;
+}
+
+message UpdateGuildLobbyRequest {
+  fixed64 guild_id = 1;
+  uint64 expected_version = 2;
+  kitsulan.page.v1.Page page = 3;
+}
+
+message UpdateGuildLobbyResponse {
+  uint64 version = 1;
+  kitsulan.page.v1.Page page = 2;
+}
+
+// Лобби и его версия: подробность отказа `UpdateGuildLobby`.
+message GuildLobbyState {
+  uint64 version = 1;
+  kitsulan.page.v1.Page page = 2;
 }
 
 message DeleteGuildRequest {

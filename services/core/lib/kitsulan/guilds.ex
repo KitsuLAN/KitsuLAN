@@ -79,6 +79,15 @@ defmodule Kitsulan.Guilds do
   def update_guild(guild_id, actor, attrs),
     do: run_structure(guild_id, &Commands.update_guild(&1, actor, attrs))
 
+  @doc """
+  Заменить лобби (Ш5.4в2, Р169): `{:ok, {:updated, версия, страница}}` или
+  `{:ok, {:conflict, версия, страница}}`, если лобби правили после
+  `expected_version`. Лобби — своя версия рядом со структурой: версию
+  структуры правка не двигает.
+  """
+  def update_lobby(guild_id, actor, expected_version, page, own_host),
+    do: run(guild_id, &Commands.update_lobby(&1, actor, expected_version, page, own_host))
+
   def delete_guild(guild_id, actor), do: run(guild_id, &Commands.delete_guild(&1, actor))
 
   @doc "Передать владение (Р78): пароль владельца — до процесса гильдии, Argon2 его не держит."

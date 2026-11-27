@@ -204,6 +204,7 @@ defmodule KitsulanWeb.Gateway.Connection do
     known = %{
       account_version: sync.account_version,
       guilds: Map.new(sync.guilds, &{&1.guild_id, &1.version}),
+      lobbies: Map.new(sync.guilds, &{&1.guild_id, &1.lobby_version}),
       instance_version: sync.instance_version
     }
 

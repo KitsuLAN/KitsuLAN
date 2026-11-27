@@ -38,6 +38,8 @@ const HOME: &[u8] = b"i/home";
 const META: u8 = b'm';
 /// Сообщество: структура (`GuildStructure`).
 const STRUCTURE: u8 = b's';
+/// Сообщество: лобби (Ш5.4в2, Р169) — `page.v1.Page` байтами, версия — в `META`.
+const LOBBY: u8 = b'l';
 
 fn key(prefix: &[u8], ids: &[u64]) -> Vec<u8> {
     let mut key = prefix.to_vec();
@@ -101,6 +103,12 @@ impl<S: Store> Model<S> {
                 Some(gw::GuildVersion {
                     guild_id: id,
                     version: meta.version,
+                    // Лобби нет в хранилище — пусть придёт целиком.
+                    lobby_version: if self.lobby(id).is_some() {
+                        meta.lobby_version
+                    } else {
+                        0
+                    },
                 })
             })
             .collect();
@@ -157,6 +165,14 @@ impl<S: Store> Model<S> {
         }
         for sync in &synced.guilds {
             let mut meta = sync.clone();
+            // Лобби — своей версией (Р169): страница пришла, только если версия другая;
+            // пустые байты — пустое лобби, версия 0 — лобби не настраивали.
+            let lobby = std::mem::take(&mut meta.lobby);
+            if self.meta(sync.guild_id).map(|m| m.lobby_version) != Some(sync.lobby_version)
+                || self.lobby(sync.guild_id).is_none()
+            {
+                batch.put(guild_key(sync.guild_id, LOBBY), lobby);
+            }
             match meta.structure.take() {
                 Some(structure) => {
                     batch.put(
@@ -265,6 +281,15 @@ impl<S: Store> Model<S> {
                     self.put_snapshot(&mut batch, snapshot);
                 }
             }
+            Kind::GuildLobbyUpdated(e) => {
+                if let Some(mut meta) = self.meta(e.guild_id)
+                    && e.version > meta.lobby_version
+                {
+                    meta.lobby_version = e.version;
+                    batch.put(guild_key(e.guild_id, LOBBY), e.page.clone());
+                    batch.put(guild_key(e.guild_id, META), meta.encode_to_vec());
+                }
+            }
             Kind::GuildUpdated(e) => {
                 if let Some(guild) = &e.guild {
                     self.update_structure(&mut batch, guild.guild_id, |structure| {
@@ -339,11 +364,14 @@ impl<S: Store> Model<S> {
             roles: snapshot.roles.clone(),
         };
         batch.put(guild_key(id, STRUCTURE), structure.encode_to_vec());
+        // Лобби снимок несёт целиком.
+        batch.put(guild_key(id, LOBBY), snapshot.lobby.clone());
         let meta = match self.meta(id) {
             Some(mut meta) => {
                 meta.self_member = snapshot.self_member.clone();
                 meta.member_count = snapshot.member_count;
                 meta.online_count = snapshot.online_count;
+                meta.lobby_version = snapshot.lobby_version;
                 meta
             }
             None => {
@@ -355,6 +383,8 @@ impl<S: Store> Model<S> {
                     self_member: snapshot.self_member.clone(),
                     member_count: snapshot.member_count,
                     online_count: snapshot.online_count,
+                    lobby_version: snapshot.lobby_version,
+                    lobby: Vec::new(),
                 }
             }
         };
@@ -405,6 +435,7 @@ impl<S: Store> Model<S> {
                 .into_iter()
                 .map(|mut sync| {
                     sync.structure = self.structure(sync.guild_id);
+                    sync.lobby = self.lobby(sync.guild_id).unwrap_or_default();
                     sync
                 })
                 .collect(),
@@ -434,6 +465,11 @@ impl<S: Store> Model<S> {
 
     fn structure(&self, guild_id: u64) -> Option<gw::GuildStructure> {
         self.decode(&guild_key(guild_id, STRUCTURE))
+    }
+
+    /// Лобби байтами; `None` — у модели его нет.
+    fn lobby(&self, guild_id: u64) -> Option<Vec<u8>> {
+        self.store.get(&guild_key(guild_id, LOBBY))
     }
 
     fn decode<M: Message + Default>(&self, key: &[u8]) -> Option<M> {

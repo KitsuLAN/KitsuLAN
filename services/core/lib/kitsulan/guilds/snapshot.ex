@@ -12,7 +12,8 @@ defmodule Kitsulan.Guilds.Snapshot do
           roles: [Kitsulan.Guilds.Role.t()],
           self_member: Kitsulan.Guilds.Member.t(),
           member_count: non_neg_integer(),
-          online_count: non_neg_integer()
+          online_count: non_neg_integer(),
+          lobby: %{version: non_neg_integer(), page: Kitsulan.Page.V1.Page.t()}
         }
 
   @spec for_user(State.t(), non_neg_integer()) :: t()
@@ -23,7 +24,8 @@ defmodule Kitsulan.Guilds.Snapshot do
       roles: Map.values(state.roles),
       self_member: Map.fetch!(state.members, user_id),
       member_count: map_size(state.members),
-      online_count: MapSet.size(state.online)
+      online_count: MapSet.size(state.online),
+      lobby: state.lobby
     }
   end
 

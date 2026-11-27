@@ -12,8 +12,9 @@ defmodule Kitsulan.Guilds.Commands do
   import Bitwise, only: [|||: 2, &&&: 2, bnot: 1]
   import Ecto.Query
 
-  alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
-  alias Kitsulan.Guilds.{Ban, Channel, Invite, Member, Overwrite, Permissions, Role, State}
+  alias Kitsulan.{Account, Error, Pages, Repo, Secret, Snowflake}
+  alias Kitsulan.Guilds.{Ban, Channel, Invite, Lobby, Member, Overwrite, Permissions, Role, State}
+  alias Kitsulan.Page.V1, as: P
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.Stream
 
@@ -30,6 +31,39 @@ defmodule Kitsulan.Guilds.Commands do
          {:ok, changes} <- guild_changes(attrs) do
       guild = state.guild |> Ecto.Changeset.change(changes) |> Repo.update!()
       {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}]}
+    end
+  end
+
+  @doc """
+  Заменить лобби (Ш5.4в2, Р169): только с `manage_guild`, страница целиком
+  против версии, которую правили; другая — ответ `{:conflict, версия,
+  страница}` без изменений. Писатель у лобби один — процесс сообщества,
+  поэтому версию сверяет память. `own_host` — домен инстанса (Р118).
+  """
+  def update_lobby(%State{} = state, actor, expected_version, %P.Page{} = page, own_host) do
+    with :ok <- require_guild(state, actor, :manage_guild),
+         {:ok, page} <- Pages.check(page, :lobby, own_host: own_host) do
+      %{version: current, page: current_page} = state.lobby
+
+      if current != expected_version do
+        {:ok, {:conflict, current, current_page}, state, []}
+      else
+        version = current + 1
+
+        Repo.insert!(
+          %Lobby{
+            guild_id: state.guild.id,
+            version: version,
+            page: P.Page.encode(page),
+            updated_by: actor
+          },
+          on_conflict: {:replace, [:version, :page, :updated_by, :updated_at]},
+          conflict_target: :guild_id
+        )
+
+        lobby = %{version: version, page: page}
+        {:ok, {:updated, version, page}, %{state | lobby: lobby}, [{:lobby_updated, lobby}]}
+      end
     end
   end
 
