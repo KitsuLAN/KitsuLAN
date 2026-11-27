@@ -230,7 +230,8 @@ service MessageService {
 }
 
 message SendMessageRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   string content = 3;
   // Случайное ненулевое число клиента — ключ идемпотентности сообщения.
@@ -251,7 +252,8 @@ message SendMessageResponse {
 }
 
 message EditMessageRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
   string content = 4;
@@ -269,7 +271,8 @@ message EditMessageResponse {
 }
 
 message DeleteMessagesRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   repeated fixed64 message_ids = 3;
 }
@@ -280,7 +283,8 @@ message DeleteMessagesResponse {
 }
 
 message GetHistoryRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   // Не задано — последние сообщения.
   oneof anchor {
@@ -309,7 +313,8 @@ message GetHistoryResponse {
 }
 
 message GetChannelChangesRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   // Последний `pts`, который клиент применил.
   uint64 since_pts = 3;
@@ -325,7 +330,8 @@ message GetChannelChangesResponse {
 }
 
 message AckReadRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
 }
@@ -342,7 +348,8 @@ message MessageRevision {
 }
 
 message GetMessageRevisionsRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
 }
@@ -353,7 +360,8 @@ message GetMessageRevisionsResponse {
 }
 
 message AddReactionRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
   // `Reaction.emoji`.
@@ -367,7 +375,8 @@ message AddReactionResponse {
 }
 
 message RemoveReactionRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
   string emoji = 4;
@@ -379,7 +388,8 @@ message RemoveReactionResponse {
 }
 
 message PinMessageRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
 }
@@ -390,7 +400,8 @@ message PinMessageResponse {
 }
 
 message UnpinMessageRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
 }
@@ -401,7 +412,8 @@ message UnpinMessageResponse {
 }
 
 message GetPinnedMessagesRequest {
-  fixed64 guild_id = 1;
+  // Был guild_id: канал знает своего владельца сам (Р90).
+  reserved 1;
   fixed64 channel_id = 2;
 }
 

@@ -185,7 +185,6 @@ defmodule Kitsulan.Message.V1.SendMessageRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :content, 3, type: :string
   field :nonce, 4, type: :fixed64
@@ -209,7 +208,6 @@ defmodule Kitsulan.Message.V1.EditMessageRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_id, 3, type: :fixed64, json_name: "messageId"
   field :content, 4, type: :string
@@ -233,7 +231,6 @@ defmodule Kitsulan.Message.V1.DeleteMessagesRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_ids, 3, repeated: true, type: :fixed64, json_name: "messageIds"
 end
@@ -255,7 +252,6 @@ defmodule Kitsulan.Message.V1.GetHistoryRequest do
 
   oneof :anchor, 0
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :before_id, 3, type: :fixed64, json_name: "beforeId", oneof: 0
   field :after_id, 4, type: :fixed64, json_name: "afterId", oneof: 0
@@ -283,7 +279,6 @@ defmodule Kitsulan.Message.V1.GetChannelChangesRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :since_pts, 3, type: :uint64, json_name: "sincePts"
   field :limit, 4, type: :uint32
@@ -307,7 +302,6 @@ defmodule Kitsulan.Message.V1.AckReadRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_id, 3, type: :fixed64, json_name: "messageId"
 end
@@ -341,7 +335,6 @@ defmodule Kitsulan.Message.V1.GetMessageRevisionsRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_id, 3, type: :fixed64, json_name: "messageId"
 end
@@ -361,7 +354,6 @@ defmodule Kitsulan.Message.V1.AddReactionRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_id, 3, type: :fixed64, json_name: "messageId"
   field :emoji, 4, type: :string
@@ -382,7 +374,6 @@ defmodule Kitsulan.Message.V1.RemoveReactionRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_id, 3, type: :fixed64, json_name: "messageId"
   field :emoji, 4, type: :string
@@ -403,7 +394,6 @@ defmodule Kitsulan.Message.V1.PinMessageRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_id, 3, type: :fixed64, json_name: "messageId"
 end
@@ -423,7 +413,6 @@ defmodule Kitsulan.Message.V1.UnpinMessageRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_id, 3, type: :fixed64, json_name: "messageId"
 end
@@ -443,7 +432,6 @@ defmodule Kitsulan.Message.V1.GetPinnedMessagesRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
 end
 

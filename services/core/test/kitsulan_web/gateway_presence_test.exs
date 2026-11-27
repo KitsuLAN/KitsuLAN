@@ -148,7 +148,7 @@ defmodule KitsulanWeb.GatewayPresenceTest do
     assert {owner, :timeout} = next_ephemeral(owner, :typing_started, 300)
 
     # Отправил сообщение — следующий набор виден сразу.
-    say(conn, ctx, ctx.user, ctx.public, "написал")
+    say(conn, ctx.user, ctx.public, "написал")
     Process.sleep(50)
     fox = typing.(fox, ctx.public)
     {owner, %{user_id: user_id}} = next_ephemeral(owner, :typing_started)

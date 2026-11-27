@@ -82,7 +82,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
 
   defp send_message(conn, ctx, token, content, opts \\ []) do
     request = %M.SendMessageRequest{
-      guild_id: ctx.guild_id,
       channel_id: Keyword.get(opts, :channel_id, ctx.channel_id),
       content: content,
       nonce: Keyword.get(opts, :nonce, 0)
@@ -93,7 +92,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
 
   defp history(conn, ctx, token, anchor \\ nil, limit \\ 0) do
     request = %M.GetHistoryRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.channel_id,
       anchor: anchor,
       limit: limit
@@ -104,7 +102,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
 
   defp changes(conn, ctx, token, since) do
     request = %M.GetChannelChangesRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.channel_id,
       since_pts: since
     }
@@ -114,7 +111,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
 
   defp read_state(conn, ctx, token, message_id \\ 0) do
     request = %M.AckReadRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.channel_id,
       message_id: message_id
     }
@@ -168,12 +164,19 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
   end
 
   test "идентификатор больше 2^63−1 — нарушение поля, а не 500", %{conn: conn} = ctx do
-    request = %M.GetHistoryRequest{guild_id: 1 <<< 63, channel_id: ctx.channel_id}
+    request = %M.GetHistoryRequest{channel_id: 1 <<< 63}
 
     assert {:error, "invalid_argument", detail, _conn} =
              call(conn, @messages, "GetHistory", request, token: ctx.owner)
 
-    assert [%{field: "guild_id"}] = detail.field_violations
+    assert [%{field: "channel_id"}] = detail.field_violations
+  end
+
+  test "канал знает своего владельца (Р90): несуществующий — не найден", %{conn: conn} = ctx do
+    request = %M.GetHistoryRequest{channel_id: 12_345}
+
+    assert {:error, "not_found", _, _} =
+             call(conn, @messages, "GetHistory", request, token: ctx.owner)
   end
 
   test "правка, удаление и новое, пока клиент был офлайн, доходят догонкой",
@@ -184,7 +187,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     since = cached.state.pts
 
     edit = %M.EditMessageRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.channel_id,
       message_id: a.message.message_id,
       content: "исправленное"
@@ -193,7 +195,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     {:ok, %{applied: true}} = call(conn, @messages, "EditMessage", edit, token: ctx.owner)
 
     delete = %M.DeleteMessagesRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.channel_id,
       message_ids: [b.message.message_id]
     }
@@ -316,7 +317,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     {:ok, users} = send_message(conn, ctx, ctx.user, "лисы")
 
     edit = %M.EditMessageRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.channel_id,
       message_id: owners.message.message_id,
       content: "взлом"
@@ -326,7 +326,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
              call(conn, @messages, "EditMessage", edit, token: ctx.user)
 
     delete_owners = %M.DeleteMessagesRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.channel_id,
       message_ids: [owners.message.message_id]
     }
@@ -351,7 +350,6 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
 
     edit = fn content, at ->
       request = %M.EditMessageRequest{
-        guild_id: ctx.guild_id,
         channel_id: ctx.channel_id,
         message_id: sent.message.message_id,
         content: content,

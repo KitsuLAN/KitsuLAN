@@ -65,9 +65,9 @@ defmodule KitsulanWeb.GatewayTest do
     {user, _, _} = sync(port, ctx.user)
     {owner, _, _} = sync(port, ctx.owner)
 
-    say(conn, ctx, ctx.owner, ctx.public, "привет", 777)
-    say(conn, ctx, ctx.owner, ctx.secret, "секрет")
-    say(conn, ctx, ctx.owner, ctx.public, "ещё")
+    say(conn, ctx.owner, ctx.public, "привет", 777)
+    say(conn, ctx.owner, ctx.secret, "секрет")
+    say(conn, ctx.owner, ctx.public, "ещё")
 
     {user, %GW.ServerFrame{seq: 1, kind: {:event, %{kind: {:message_created, first}}}}} =
       next_event(user)
@@ -92,12 +92,12 @@ defmodule KitsulanWeb.GatewayTest do
   test "разрыв и Resume без потерь", %{conn: conn, port: port} = ctx do
     {client, ready, _} = sync(port, ctx.user)
 
-    say(conn, ctx, ctx.owner, ctx.public, "до разрыва")
+    say(conn, ctx.owner, ctx.public, "до разрыва")
     {client, %GW.ServerFrame{seq: 1}} = next_event(client)
     Client.close(client)
 
-    say(conn, ctx, ctx.owner, ctx.public, "пока не было")
-    say(conn, ctx, ctx.owner, ctx.public, "и это")
+    say(conn, ctx.owner, ctx.public, "пока не было")
+    say(conn, ctx.owner, ctx.public, "и это")
 
     client = Client.connect(port)
     {client, %GW.ServerFrame{kind: {:hello, _}}} = Client.recv(client)
@@ -263,12 +263,11 @@ defmodule KitsulanWeb.GatewayTest do
   end
 
   test "прочитанное с другого устройства — ReadStateUpdated", %{conn: conn, port: port} = ctx do
-    sent = say(conn, ctx, ctx.owner, ctx.public, "прочти меня")
+    sent = say(conn, ctx.owner, ctx.public, "прочти меня")
     {client, ready, _} = sync(port, ctx.user)
     assert [%{unread_count: 1}] = ready.read_states
 
     ack = %M.AckReadRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.public,
       message_id: sent.message.message_id
     }

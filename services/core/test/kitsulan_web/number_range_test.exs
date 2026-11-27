@@ -12,8 +12,8 @@ defmodule KitsulanWeb.NumberRangeTest do
   @big 1 <<< 63
 
   test "предел 2^63−1 — в пределах, 2^63 — нет" do
-    assert NumberRange.check(%M.GetHistoryRequest{guild_id: @max, channel_id: @max}) == :ok
-    assert NumberRange.check(%M.GetHistoryRequest{guild_id: @big}) == {:error, "guild_id"}
+    assert NumberRange.check(%M.GetHistoryRequest{channel_id: @max}) == :ok
+    assert NumberRange.check(%M.GetHistoryRequest{channel_id: @big}) == {:error, "channel_id"}
   end
 
   test "uint64, поле oneof и повторяющееся поле" do

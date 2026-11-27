@@ -16,7 +16,18 @@ defmodule Kitsulan.Messages do
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.{Server, State}
-  alias Kitsulan.Messages.{Change, ChannelState, Commands, Message, ReadStates, Revision, Store}
+  alias Kitsulan.Guilds.Channel, as: GuildChannel
+
+  alias Kitsulan.Messages.{
+    Change,
+    ChannelState,
+    Commands,
+    Message,
+    ReadStates,
+    Revision,
+    Store,
+    Stream
+  }
 
   @history_default 50
   @history_max 100
@@ -25,6 +36,26 @@ defmodule Kitsulan.Messages do
   @too_long_messages 50
 
   # --- Изменения ---
+
+  @doc """
+  Кому принадлежит канал (Р90): id сообщества или 0 — личный. Запросы
+  сообщений несут только канал; удалённого канала (Р85) уже нет.
+  """
+  @spec route(non_neg_integer()) :: {:ok, non_neg_integer()} | {:error, Error.t()}
+  def route(channel_id) do
+    query =
+      from s in Stream,
+        left_join: c in GuildChannel,
+        on: c.id == s.id,
+        where: s.id == ^channel_id,
+        select: {s.kind, c.guild_id, c.deleted_at}
+
+    case Repo.one(query) do
+      {:direct, _, _} -> {:ok, 0}
+      {:guild, guild_id, nil} -> {:ok, guild_id}
+      _ -> {:error, Error.new(:not_found, "канал не найден")}
+    end
+  end
 
   def send_message(0, actor, channel_id, attrs),
     do: DirectServer.run(channel_id, &DirectCommands.send(&1, actor, attrs))

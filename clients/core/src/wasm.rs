@@ -180,8 +180,8 @@ impl Driver {
             "{}/rpc/kitsulan.message.v1.MessageService/GetChannelChanges",
             self.rpc_base_url
         );
+        // Канал знает своего владельца сам (Р90): сообщества в запросе нет.
         let body = GetChannelChangesRequest {
-            guild_id: fetch.guild_id,
             channel_id: fetch.channel_id,
             since_pts: fetch.since_pts,
             limit: 0,
@@ -207,13 +207,13 @@ impl Driver {
     }
 
     /// `AckRead` по Connect; ответ не нужен — прочитанное на других устройствах придёт событием.
+    /// Сообщество в запросе не нужно (Р90) — только ядру, чтобы повторить неудачную отметку.
     fn ack_read(self: &Rc<Self>, guild_id: u64, channel_id: u64, message_id: u64) {
         let url = format!(
             "{}/rpc/kitsulan.message.v1.MessageService/AckRead",
             self.rpc_base_url
         );
         let body = AckReadRequest {
-            guild_id,
             channel_id,
             message_id,
         }

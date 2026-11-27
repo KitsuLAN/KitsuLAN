@@ -63,7 +63,6 @@ defmodule KitsulanWeb.SoftDeleteTest do
 
   defp say(conn, ctx, channel_id, content) do
     request = %M.SendMessageRequest{
-      guild_id: ctx.guild_id,
       channel_id: channel_id,
       content: content
     }
@@ -88,7 +87,7 @@ defmodule KitsulanWeb.SoftDeleteTest do
     delete = %G.DeleteChannelRequest{guild_id: ctx.guild_id, channel_id: ctx.flood}
     {:ok, _} = call(conn, @guilds, "DeleteChannel", delete, token: ctx.owner)
 
-    history = %M.GetHistoryRequest{guild_id: ctx.guild_id, channel_id: ctx.flood}
+    history = %M.GetHistoryRequest{channel_id: ctx.flood}
 
     assert {:error, "not_found", _, _} =
              call(conn, @messages, "GetHistory", history, token: ctx.owner)
@@ -115,7 +114,7 @@ defmodule KitsulanWeb.SoftDeleteTest do
     assert Guilds.member_guild_ids(ctx.owner_id) == []
     assert Repo.aggregate(Member.of_user(ctx.owner_id), :count) == 0
 
-    history = %M.GetHistoryRequest{guild_id: ctx.guild_id, channel_id: ctx.general}
+    history = %M.GetHistoryRequest{channel_id: ctx.general}
 
     assert {:error, "not_found", _, _} =
              call(conn, @messages, "GetHistory", history, token: ctx.owner)
