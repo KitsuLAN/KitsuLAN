@@ -48,8 +48,10 @@ export const NotificationsPage = observer(({onBookmarksClick}: NotificationsPage
 						value={filter}
 						options={filterOptions}
 						onChange={(value) => setFilter(value)}
-						// KitsuLAN: компактное поле — обычное (2.75rem) занимало всю шапку высотой 3rem.
+						// KitsuLAN: компактное поле — обычное (2.75rem) занимало всю шапку высотой 3rem; выбор из
+						// двух пунктов — список, а не поиск: без ввода текста, курсор — указатель.
 						density="compact"
+						isSearchable={false}
 						className={styles.filterTrigger}
 						data-flx="notification.notifications-page.filter-trigger.set-filter"
 					/>
