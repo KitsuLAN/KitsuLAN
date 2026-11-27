@@ -65,6 +65,9 @@ defmodule Kitsulan.Guilds do
       end)
       |> case do
         {:ok, {guild, version}} ->
+          # Сессии владельца на новое сообщество не подписаны: как при вступлении,
+          # они подпишутся и пришлют `GuildCreated`; следом — версия аккаунта.
+          Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{owner_id}", {:joined_guild, guild.id})
           Account.announce(owner_id, version)
           {:ok, guild}
       end

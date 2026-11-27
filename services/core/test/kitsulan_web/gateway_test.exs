@@ -205,6 +205,22 @@ defmodule KitsulanWeb.GatewayTest do
     assert {_, {:closed, 4009}} = Client.recv(client)
   end
 
+  test "создатель сообщества получает GuildCreated во все свои сессии",
+       %{conn: conn, port: port} = ctx do
+    {client, _, _} = sync(port, ctx.owner)
+
+    {:ok, %{guild: created_guild}} =
+      call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Новая"}, token: ctx.owner)
+
+    {_client, %GW.ServerFrame{kind: {:event, %{kind: {:guild_created, created}}}}} =
+      Client.recv_until(
+        client,
+        &match?(%GW.ServerFrame{kind: {:event, %{kind: {:guild_created, _}}}}, &1)
+      )
+
+    assert created.snapshot.guild.guild_id == created_guild.guild_id
+  end
+
   test "вступление в гильдию — GuildCreated, кик — GuildDeleted",
        %{conn: conn, port: port} = ctx do
     {client, _, _} = sync(port, ctx.user)
