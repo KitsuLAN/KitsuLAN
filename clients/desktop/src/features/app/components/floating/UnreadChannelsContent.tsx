@@ -95,6 +95,10 @@ const YOU_RE_ALL_CAUGHT_UP_DESCRIPTOR = msg({
 	message: "You're all caught up.",
 	comment: 'Body text in the unread channels content.',
 });
+const PREVIEW_FAILED_DESCRIPTOR = msg({
+	message: "Couldn't load messages",
+	comment: 'Shown in an unread channel card in the inbox when its message preview failed to load.',
+});
 
 export function getUnreadChannels(): Array<Channel> {
 	return getMarkableUnreadChannels().filter((channel) => !channel.isThreadOnly());
@@ -138,6 +142,9 @@ interface ChannelPreviewData {
 	channel: Channel;
 	messages: Array<Message>;
 	oldestUnreadMessageId: string | null;
+	// KitsuLAN: предпросмотр не загрузился — карточка говорит об этом, а не крутит спиннер вечно;
+	// следующий проход запросит канал снова.
+	failed?: boolean;
 }
 
 const INITIAL_VISIBLE_CHANNELS = 10;
@@ -318,6 +325,18 @@ async function fetchPreviewBatch(plans: Array<PreviewFetchPlan>): Promise<void> 
 	}
 }
 
+// KitsuLAN: каналы пачки, для которых свежего предпросмотра нет, — «не загрузилось».
+function markPreviewsFailed(plans: Array<PreviewFetchPlan>): void {
+	for (const plan of plans) {
+		const cached = previewCache.get(plan.channel.id);
+		if (cached && cached.cacheKey === plan.cacheKey && !cached.data.failed) continue;
+		previewCache.set(plan.channel.id, {
+			cacheKey: plan.cacheKey,
+			data: {...buildEmptyPreview(plan.channel), failed: true},
+		});
+	}
+}
+
 function chunkPlans(plans: Array<PreviewFetchPlan>): Array<Array<PreviewFetchPlan>> {
 	const chunks: Array<Array<PreviewFetchPlan>> = [];
 	for (let index = 0; index < plans.length; index += BULK_PREVIEW_CHANNEL_BATCH_SIZE) {
@@ -332,7 +351,7 @@ async function prefetchChannelPreviews(channels: ReadonlyArray<Channel>): Promis
 	for (const channel of channels) {
 		const cacheKey = computeCacheKey(channel.id);
 		const cached = previewCache.get(channel.id);
-		if (cached && cached.cacheKey === cacheKey) continue;
+		if (cached && cached.cacheKey === cacheKey && !cached.data.failed) continue;
 		const inFlight = inFlightRequests.get(channel.id);
 		if (inFlight) {
 			waiting.push(inFlight);
@@ -342,13 +361,17 @@ async function prefetchChannelPreviews(channels: ReadonlyArray<Channel>): Promis
 		if (plan) plans.push(plan);
 	}
 	const batches = chunkPlans(plans).map((batch) => {
-		const promise = fetchPreviewBatch(batch).finally(() => {
-			for (const plan of batch) {
-				if (inFlightRequests.get(plan.channel.id) === promise) {
-					inFlightRequests.delete(plan.channel.id);
+		// KitsuLAN: отказ пачки — её каналам «не загрузилось» (уже загруженное не трогаем); без этого
+		// кеш оставался пустым и карточки крутили спиннер вечно, а отказ промиса не обрабатывался.
+		const promise = fetchPreviewBatch(batch)
+			.catch(() => markPreviewsFailed(batch))
+			.finally(() => {
+				for (const plan of batch) {
+					if (inFlightRequests.get(plan.channel.id) === promise) {
+						inFlightRequests.delete(plan.channel.id);
+					}
 				}
-			}
-		});
+			});
 		for (const plan of batch) {
 			inFlightRequests.set(plan.channel.id, promise);
 		}
@@ -663,6 +686,14 @@ const UnreadChannelCard = observer(function UnreadChannelCard({
 									>
 										<Spinner data-flx="app.floating.unread-channels-content.unread-channel-card.spinner" />
 									</div>
+								) : previewData.failed ? (
+									// KitsuLAN: предпросмотр не загрузился — сказать об этом вместо вечного спиннера.
+									<div
+										className={styles.cardPlaceholder}
+										data-flx="app.floating.unread-channels-content.unread-channel-card.preview-failed"
+									>
+										<span className={styles.previewFailed}>{i18n._(PREVIEW_FAILED_DESCRIPTOR)}</span>
+									</div>
 								) : (
 									<div
 										className={styles.messageStream}
@@ -729,7 +760,8 @@ export const UnreadChannelsContent = observer(function UnreadChannelsContent() {
 		const directMessagesLabel = i18n._(DIRECT_MESSAGES_DESCRIPTOR);
 		for (const channel of visibleChannels) {
 			const preview = channelPreviews.get(channel.id);
-			if (preview !== undefined && preview !== null && preview.messages.length === 0) continue;
+			// KitsuLAN: несостоявшийся предпросмотр карточку не прячет — иначе непрочитанное молча пропадёт.
+			if (preview !== undefined && preview !== null && preview.messages.length === 0 && !preview.failed) continue;
 			const guildId = channel.guildId ?? null;
 			const key = guildId ?? '__dm__';
 			let idx = groupIndex.get(key);

@@ -6,8 +6,15 @@ import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
 import {notSupported} from '@app/kitsulan/rest/ChannelRoutes';
-import {snowflake} from '@app/kitsulan/rest/Convert';
-import {type BridgeGateway, type BridgeRequest, fluxerError, type Route, route} from '@app/kitsulan/rest/RestBridge';
+import {id, snowflake} from '@app/kitsulan/rest/Convert';
+import {
+	type BridgeGateway,
+	type BridgeRequest,
+	fluxerError,
+	type Route,
+	requireGateway,
+	route,
+} from '@app/kitsulan/rest/RestBridge';
 import {mutate} from '@app/kitsulan/rest/Mutations';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
@@ -66,15 +73,21 @@ function sent(request: BridgeRequest, message: Message | undefined, target: Chan
 }
 
 // Окно истории у Fluxer — один из `around`, `before`, `after`; ни одного — последние сообщения.
-function anchor(query: URLSearchParams): GetHistoryRequest['anchor'] {
-	const around = query.get('around');
+// Из строки запроса (история канала) или из записи тела (пачка предпросмотра).
+function anchor(get: (key: 'around' | 'before' | 'after') => unknown): GetHistoryRequest['anchor'] {
+	const around = get('around');
 	if (around) return {case: 'aroundId', value: snowflake(around)};
-	const before = query.get('before');
+	const before = get('before');
 	if (before) return {case: 'beforeId', value: snowflake(before)};
-	const after = query.get('after');
+	const after = get('after');
 	if (after) return {case: 'afterId', value: snowflake(after)};
 	return {case: undefined};
 }
+
+const positive = (value: unknown): number => {
+	const limit = Number(value ?? 0);
+	return Number.isFinite(limit) && limit > 0 ? limit : 0;
+};
 
 type Body = Record<string, unknown>;
 const field = (body: unknown, key: string): unknown => (body as Body | null)?.[key];
@@ -157,12 +170,11 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	/** История идёт по возрастанию id, Fluxer ждёт новые первыми. `pts` ответа — ядру. */
 	route('GET', '/channels/:channel_id/messages', async (request) => {
 		const target = channelTarget(request);
-		const limit = Number(request.query.get('limit') ?? 0);
 		const response = await request.api.message.getHistory(
 			{
 				channelId: target.channelId,
-				anchor: anchor(request.query),
-				limit: Number.isFinite(limit) && limit > 0 ? limit : 0,
+				anchor: anchor((key) => request.query.get(key)),
+				limit: positive(request.query.get('limit')),
 			},
 			{signal: request.signal},
 		);
@@ -170,6 +182,43 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 			target.gateway.historyLoaded(target.guildId, target.channelId, response.state.pts);
 		}
 		return wireMessagesNewestFirst(response.messages, response, target.gateway.translateContext());
+	}),
+
+	/**
+	 * Предпросмотр непрочитанного («Входящие») — одной командой `GetHistories`. Отказ по каналу
+	 * Fluxer получает пустым списком: отказа по каналу у него нет. `pts` ответа ядру не сообщается:
+	 * предпросмотр — снимок мимо кеша сообщений Fluxer, а `historyLoaded` поднял бы `pts` канала, и
+	 * события, ещё не дошедшие до открытого канала, ядро сочло бы повтором.
+	 */
+	route('POST', '/channels/messages/bulk', async (request) => {
+		const context = requireGateway(request).translateContext();
+		const entries = field(request.body, 'requests');
+		if (!Array.isArray(entries)) {
+			throw fluxerError(request.method, request.path, 400, APIErrorCodes.INVALID_FORM_BODY, 'Нет списка каналов');
+		}
+		const response = await request.api.message.getHistories(
+			{
+				requests: entries.map((entry: unknown) => ({
+					channelId: snowflake(field(entry, 'channel_id')),
+					anchor: anchor((key) => field(entry, key)),
+					limit: positive(field(entry, 'limit')),
+				})),
+			},
+			{signal: request.signal},
+		);
+		return {
+			channels: response.channels.map((channel) => {
+				if (channel.result.case !== 'page') return {channel_id: id(channel.channelId), messages: []};
+				const page = channel.result.value;
+				// Участники — по гильдии канала: переводчик узнаёт их по одному `user_id`.
+				const guildId = page.state?.guildId ?? 0n;
+				const members = response.members.filter((member) => member.guildId === guildId);
+				return {
+					channel_id: id(channel.channelId),
+					messages: wireMessagesNewestFirst(page.messages, {users: response.users, members}, context),
+				};
+			}),
+		};
 	}),
 
 	/**
