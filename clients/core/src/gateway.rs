@@ -10,9 +10,10 @@
 //!   уже не приходит; `Closed` — только про закрытие сервером или сетью;
 //! - таймер одного вида один: новый `SetTimer` заменяет заведённый.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use prost::Message as _;
+use prost::encoding::{WireType, encode_key, encode_varint};
 
 use crate::channels::{Channels, Fetch, Verdict};
 use crate::model::Model;
@@ -21,7 +22,7 @@ use crate::proto::gateway::{
     self as gw, ClientFrame, Heartbeat, Resume, ServerFrame, Sync, client_frame, event,
     server_frame,
 };
-use crate::proto::message::GetChannelChangesResponse;
+use crate::proto::message::{AckReadRequest, GetChannelChangesResponse};
 use crate::rng::Rng;
 use crate::store::MemoryStore;
 
@@ -104,18 +105,17 @@ pub enum Input {
         channel_id: u64,
         permanent: bool,
     },
-    /// Прочитано до сообщения `message_id` (`AckRead`).
+    /// Прочитано до сообщения `message_id`: уходит мутацией `AckRead` (Ш-9, Ш5.3г).
     AckRead {
-        guild_id: u64,
         channel_id: u64,
         message_id: u64,
     },
-    /// `AckRead` не дошёл; `permanent` — повтор не поможет.
-    AckFailed {
-        guild_id: u64,
-        channel_id: u64,
-        message_id: u64,
-        permanent: bool,
+    /// Мутация интерфейса (Ш5.3г): `field` — номер вида в `gateway.v1.Mutation.kind`, `payload` —
+    /// байты запроса команды. Ядро вид не разбирает — кладёт в конверт как есть.
+    Mutate {
+        id: u64,
+        field: u32,
+        payload: Vec<u8>,
     },
 }
 
@@ -133,12 +133,6 @@ pub enum Output {
     CancelTimer(Timer),
     /// Догнать канал: `GetChannelChanges` и ответ — в `Input::ChangesLoaded`.
     FetchChanges(Fetch),
-    /// Отправить `AckRead`; неудача — в `Input::AckFailed`.
-    AckRead {
-        guild_id: u64,
-        channel_id: u64,
-        message_id: u64,
-    },
     Emit(Event),
 }
 
@@ -178,7 +172,6 @@ enum Socket {
 
 /// Подтверждение прочтения канала: что отправлено и что ждёт интервала.
 struct Ack {
-    guild_id: u64,
     /// Ждёт отправки; 0 — ничего.
     pending: u64,
     sent: u64,
@@ -226,6 +219,8 @@ pub struct Gateway {
     channels: Channels,
     /// Потоки аккаунта и структуры сообществ с версиями (Ш5.3в); в браузере — в памяти (Р107).
     model: Model<MemoryStore>,
+    /// Мутации без ответа сервера, по порядку отправки: id и готовый кадр (Ш5.3г).
+    mutations: VecDeque<(u64, Vec<u8>)>,
     out: Vec<Output>,
 }
 
@@ -256,6 +251,7 @@ impl Gateway {
             rng: Rng::new(config.seed),
             channels: Channels::default(),
             model: Model::new(MemoryStore::default()),
+            mutations: VecDeque::new(),
             out: Vec::new(),
         }
     }
@@ -283,19 +279,12 @@ impl Gateway {
             } => self.channels.history_loaded(guild_id, channel_id, pts),
             Input::ChangesLoaded { channel_id, body } => self.changes_loaded(channel_id, body),
             Input::AckRead {
-                guild_id,
                 channel_id,
                 message_id,
-            } => self.ack(guild_id, channel_id, message_id),
-            Input::AckFailed {
-                guild_id,
-                channel_id,
-                message_id,
-                permanent,
-            } => {
-                if !permanent {
-                    self.retry_ack(guild_id, channel_id, message_id);
-                }
+            } => self.ack(channel_id, message_id),
+            Input::Mutate { id, field, payload } => {
+                let frame = mutation_frame(id, self.issued_at(), field, &payload);
+                self.enqueue(id, frame);
             }
             Input::ChangesFailed {
                 channel_id,
@@ -334,8 +323,9 @@ impl Gateway {
         self.member_lists.clear();
         self.presence_dirty = false;
         self.typing_sent.clear();
-        // Выход: модель — чужая для следующего входа.
+        // Выход: модель и неподтверждённые мутации — чужие для следующего входа.
         self.model = Model::new(MemoryStore::default());
+        self.mutations.clear();
         for timer in [
             Timer::Open,
             Timer::Hello,
@@ -556,6 +546,7 @@ impl Gateway {
                     self.track(state);
                 }
                 self.resend_subscriptions();
+                self.resend_mutations();
             }
             server_frame::Kind::Resumed(_) => {
                 self.live();
@@ -566,6 +557,7 @@ impl Gateway {
                     }));
                 }
                 self.resend_subscriptions();
+                self.resend_mutations();
             }
             server_frame::Kind::InvalidSession(invalid) => {
                 if invalid.resumable {
@@ -588,6 +580,11 @@ impl Gateway {
             server_frame::Kind::Reconnect(reconnect) => {
                 self.server_delay = Some(u64::from(reconnect.delay_ms));
                 self.drop_connection();
+            }
+            // Ответ на мутацию (Ш5.3г): снять с очереди, ответ — интерфейсу.
+            server_frame::Kind::MutationResult(result) => {
+                self.mutations.retain(|(id, _)| *id != result.mutation_id);
+                self.out.push(Output::Emit(Event::Frame(bytes)));
             }
             server_frame::Kind::RateLimited(limited) => {
                 // Следом сервер закроет соединение кодом 4006.
@@ -754,10 +751,9 @@ impl Gateway {
 
     // --- Прочитанное (Ш-9) ---
 
-    fn ack(&mut self, guild_id: u64, channel_id: u64, message_id: u64) {
+    fn ack(&mut self, channel_id: u64, message_id: u64) {
         let now = self.now;
         let ack = self.acks.entry(channel_id).or_insert(Ack {
-            guild_id,
             pending: 0,
             sent: 0,
             sent_at: None,
@@ -767,7 +763,6 @@ impl Gateway {
             return;
         }
         let waiting = ack.pending != 0;
-        ack.guild_id = guild_id;
         ack.pending = message_id;
         match ack.sent_at {
             Some(sent_at) if now.saturating_sub(sent_at) < ACK_INTERVAL_MS => {
@@ -788,30 +783,47 @@ impl Gateway {
         if ack.pending == 0 {
             return;
         }
-        let output = Output::AckRead {
-            guild_id: ack.guild_id,
-            channel_id,
-            message_id: ack.pending,
-        };
+        let message_id = ack.pending;
         ack.sent = ack.sent.max(ack.pending);
         ack.pending = 0;
         ack.sent_at = Some(now);
-        self.out.push(output);
+        // Отметка — мутация: очередь доставит её и после обрыва (Ш5.3г).
+        let id = self.rng.next();
+        let request = AckReadRequest {
+            channel_id,
+            message_id,
+        };
+        let frame = mutation_frame(
+            id,
+            self.issued_at(),
+            MUTATION_ACK_READ,
+            &request.encode_to_vec(),
+        );
+        self.enqueue(id, frame);
     }
 
-    /// Не дошло — вернуть в ожидание и дослать через интервал вместе с более новым.
-    fn retry_ack(&mut self, guild_id: u64, channel_id: u64, message_id: u64) {
-        let ack = self.acks.entry(channel_id).or_insert(Ack {
-            guild_id,
-            pending: 0,
-            sent: 0,
-            sent_at: None,
-        });
-        let waiting = ack.pending != 0;
-        ack.pending = ack.pending.max(message_id);
-        if !waiting {
-            self.set_timer(Timer::AckFlush(channel_id), ACK_INTERVAL_MS);
+    // --- Мутации (Ш5.3г) ---
+
+    /// В очередь неподтверждённых; живая сессия — отправить сразу, иначе — после `Synced` или
+    /// `Resumed`. Ответ сервера (`MutationResult`) снимает мутацию с очереди.
+    fn enqueue(&mut self, id: u64, frame: Vec<u8>) {
+        if self.socket == Socket::Live {
+            self.out.push(Output::Send(frame.clone()));
         }
+        self.mutations.push_back((id, frame));
+    }
+
+    /// Новая или продолженная сессия: неподтверждённые — снова, по порядку. Повтор сервер узнаёт
+    /// по id и отвечает сохранённым.
+    fn resend_mutations(&mut self) {
+        for (_, frame) in &self.mutations {
+            self.out.push(Output::Send(frame.clone()));
+        }
+    }
+
+    /// Время действия для офлайн-правил (Р23): настенные часы, когда интерфейс его попросил.
+    fn issued_at(&self) -> i64 {
+        i64::try_from(self.now).unwrap_or(i64::MAX)
     }
 
     /// Выход: всё слитое уходит сразу, не дожидаясь интервала.
@@ -915,4 +927,31 @@ impl Gateway {
             self.out.push(Output::Emit(Event::State(state)));
         }
     }
+}
+
+// Номера полей контракта (`gateway.v1`), из которых ядро собирает кадр мутации само; сверяют тесты.
+/// `ClientFrame.kind.mutation`.
+const CLIENT_FRAME_MUTATION: u32 = 9;
+/// `Mutation.mutation_id` и `Mutation.issued_at_ms`.
+const MUTATION_ID: u32 = 2;
+const MUTATION_ISSUED_AT: u32 = 3;
+/// `Mutation.kind.ack_read`.
+const MUTATION_ACK_READ: u32 = 17;
+
+/// Кадр мутации (Ш5.3г): конверт ядро собирает само, вид — тело запроса как есть, под номером
+/// `field`. Типизированный `Mutation` потянул бы в WASM кодирование всех команд.
+pub(crate) fn mutation_frame(id: u64, issued_at_ms: i64, field: u32, payload: &[u8]) -> Vec<u8> {
+    let mut mutation = Vec::with_capacity(payload.len() + 24);
+    prost::encoding::fixed64::encode(MUTATION_ID, &id, &mut mutation);
+    if issued_at_ms != 0 {
+        prost::encoding::int64::encode(MUTATION_ISSUED_AT, &issued_at_ms, &mut mutation);
+    }
+    encode_key(field, WireType::LengthDelimited, &mut mutation);
+    encode_varint(payload.len() as u64, &mut mutation);
+    mutation.extend_from_slice(payload);
+    let mut frame = Vec::with_capacity(mutation.len() + 4);
+    encode_key(CLIENT_FRAME_MUTATION, WireType::LengthDelimited, &mut frame);
+    encode_varint(mutation.len() as u64, &mut frame);
+    frame.extend(mutation);
+    frame
 }

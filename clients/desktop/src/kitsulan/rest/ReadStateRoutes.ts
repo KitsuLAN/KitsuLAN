@@ -33,8 +33,7 @@ function entries(body: unknown): Array<AckEntry> {
 function ack(gateway: BridgeGateway, entry: AckEntry): void {
 	if (entry.manual) return;
 	const channelId = snowflake(entry.channelId);
-	const guildId = gateway.guildOf(channelId);
-	if (guildId !== undefined) gateway.ackRead(guildId, channelId, snowflake(entry.messageId));
+	if (gateway.guildOf(channelId) !== undefined) gateway.ackRead(channelId, snowflake(entry.messageId));
 }
 
 export const READ_STATE_ROUTES: ReadonlyArray<Route> = [

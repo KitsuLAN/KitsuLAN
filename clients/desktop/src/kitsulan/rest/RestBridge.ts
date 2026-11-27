@@ -3,9 +3,11 @@
 import {HttpError} from '@app/features/platform/types/EndpointError';
 import type {HttpMethod, RestRequestOptions, RestResponse} from '@app/features/platform/types/TransportTypes';
 import type {TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
+import type {MutationKind} from '@app/kitsulan/rest/Mutations';
 import {createKitsulanApi, type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Code, ConnectError} from '@connectrpc/connect';
+import type {MutationResult} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
@@ -29,8 +31,13 @@ export interface BridgeGateway {
 	outgoingNonce(fluxerNonce: string | undefined): bigint;
 	/** «Печатает…»: частоту держит ядро. */
 	startTyping(guildId: bigint, channelId: bigint): void;
-	/** Прочитано до сообщения: ядро сливает подтверждения канала и шлёт `AckRead` само. */
-	ackRead(guildId: bigint, channelId: bigint, messageId: bigint): void;
+	/** Прочитано до сообщения: ядро сливает подтверждения канала и шлёт мутацию `AckRead` само. */
+	ackRead(channelId: bigint, messageId: bigint): void;
+	/**
+	 * Мутация (Ш5.3г): тело запроса команды — в очередь ядра; ответ — когда сервер ответит, хоть после
+	 * обрыва. Отказ сервера — в `MutationResult.error`; нет ядра — отказ промиса.
+	 */
+	mutate(kind: MutationKind, payload: Uint8Array): Promise<MutationResult>;
 	/** Личный канал открыт командой: сессия узнаёт его раньше события `DirectChannelCreated`. */
 	directChannelOpened(channelId: bigint, peer: User | undefined): void;
 	/** Строка уведомлений из ответа команды: сессия берёт её, если она не старше известной. */

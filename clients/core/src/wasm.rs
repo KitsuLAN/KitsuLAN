@@ -27,7 +27,7 @@ use web_sys::{
 use crate::channels::Fetch;
 use crate::gateway::{Config, Event, Gateway, Input, Output, State, Timer};
 use crate::proto::common::ClientInfo;
-use crate::proto::message::{AckReadRequest, GetChannelChangesRequest};
+use crate::proto::message::GetChannelChangesRequest;
 
 /// Предел отставания догонки канала (Р105): дальше — последние сообщения вместо долгой догонки.
 /// Ядро ограничивает его сверху; выбор по сети (меньше по мобильной) — у нативного клиента.
@@ -120,11 +120,6 @@ impl Driver {
             Output::SetTimer { timer, after_ms } => self.set_timer(timer, after_ms),
             Output::CancelTimer(timer) => self.cancel_timer(timer),
             Output::FetchChanges(fetch) => self.fetch_changes(fetch),
-            Output::AckRead {
-                guild_id,
-                channel_id,
-                message_id,
-            } => self.ack_read(guild_id, channel_id, message_id),
             Output::Emit(event) => self.emit(event),
         }
     }
@@ -207,34 +202,6 @@ impl Driver {
                     channel_id,
                     permanent: matches!(status, Some(401 | 403 | 404)),
                 },
-            });
-        });
-    }
-
-    /// `AckRead` по Connect; ответ не нужен — прочитанное на других устройствах придёт событием.
-    /// Сообщество в запросе не нужно (Р90) — только ядру, чтобы повторить неудачную отметку.
-    fn ack_read(self: &Rc<Self>, guild_id: u64, channel_id: u64, message_id: u64) {
-        let url = format!(
-            "{}/rpc/kitsulan.message.v1.MessageService/AckRead",
-            self.rpc_base_url
-        );
-        let body = AckReadRequest {
-            channel_id,
-            message_id,
-        }
-        .encode_to_vec();
-        let token = self.token.clone();
-        let driver = Rc::downgrade(self);
-        wasm_bindgen_futures::spawn_local(async move {
-            let result = post_proto(&url, &token, &body).await;
-            let (Err(status), Some(driver)) = (result, driver.upgrade()) else {
-                return;
-            };
-            driver.post(Input::AckFailed {
-                guild_id,
-                channel_id,
-                message_id,
-                permanent: matches!(status, Some(401 | 403 | 404)),
             });
         });
     }
@@ -397,15 +364,28 @@ impl GatewayCore {
         self.driver.post(Input::Send(frame.to_vec()));
     }
 
-    /// Прочитано до сообщения: ядро сливает подтверждения и шлёт `AckRead` не чаще раза в 3 с
-    /// на канал, при выходе — сразу.
+    /// Прочитано до сообщения: ядро сливает подтверждения и шлёт мутацию `AckRead` не чаще раза
+    /// в 3 с на канал, при выходе — сразу.
     #[wasm_bindgen(js_name = ackRead)]
-    pub fn ack_read(&self, guild_id: u64, channel_id: u64, message_id: u64) {
+    pub fn ack_read(&self, channel_id: u64, message_id: u64) {
         self.driver.post(Input::AckRead {
-            guild_id,
             channel_id,
             message_id,
         });
+    }
+
+    /// Мутация (Ш5.3г): `field` — номер вида в `gateway.v1.Mutation.kind`, `payload` — байты
+    /// запроса команды. Возвращает id мутации; ответ придёт кадром `MutationResult` с этим id.
+    pub fn mutate(&self, field: u32, payload: &[u8]) -> u64 {
+        // Случайный ключ идемпотентности: Math.random хватает — нужна неповторимость, не тайна.
+        let half = |r: f64| (r * f64::from(u32::MAX)) as u64;
+        let id = (half(js_sys::Math::random()) << 32) | half(js_sys::Math::random());
+        self.driver.post(Input::Mutate {
+            id,
+            field,
+            payload: payload.to_vec(),
+        });
+        id
     }
 
     /// Загружена история канала; `pts` — из `GetHistoryResponse.state`.

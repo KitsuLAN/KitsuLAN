@@ -8,13 +8,31 @@ import {wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/transl
 import {notSupported} from '@app/kitsulan/rest/ChannelRoutes';
 import {snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeGateway, type BridgeRequest, fluxerError, type Route, route} from '@app/kitsulan/rest/RestBridge';
+import {mutate} from '@app/kitsulan/rest/Mutations';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {MessageReferenceTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {ErrorCode} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
-import type {GetHistoryRequest, Message} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+import {
+	AddReactionRequestSchema,
+	AddReactionResponseSchema,
+	DeleteMessagesRequestSchema,
+	DeleteMessagesResponseSchema,
+	EditMessageRequestSchema,
+	EditMessageResponseSchema,
+	type GetHistoryRequest,
+	type Message,
+	PinMessageRequestSchema,
+	PinMessageResponseSchema,
+	RemoveReactionRequestSchema,
+	RemoveReactionResponseSchema,
+	SendMessageRequestSchema,
+	SendMessageResponseSchema,
+	UnpinMessageRequestSchema,
+	UnpinMessageResponseSchema,
+} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 
 interface ChannelTarget {
 	readonly guildId: bigint;
@@ -121,11 +139,15 @@ function pinError(request: BridgeRequest, target: ChannelTarget, error: unknown)
 
 async function removeOwnReaction(request: BridgeRequest): Promise<undefined> {
 	const target = messageTarget(request);
-	await request.api.message
-		.removeReaction({...where(target), emoji: unicodeEmoji(request)}, {signal: request.signal})
-		.catch((error: unknown) => {
-			throw reactionError(request, target, error);
-		});
+	await mutate(
+		request,
+		'removeReaction',
+		RemoveReactionRequestSchema,
+		{...where(target), emoji: unicodeEmoji(request)},
+		RemoveReactionResponseSchema,
+	).catch((error: unknown) => {
+		throw reactionError(request, target, error);
+	});
 	return undefined;
 }
 
@@ -162,35 +184,39 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		if (reference?.type === MessageReferenceTypes.FORWARD) throw notYet(request, 'Пересылка появится позже');
 		const content = field(body, 'content');
 		const nonce = field(body, 'nonce');
-		const response = await request.api.message
-			.sendMessage(
-				{
-					channelId: target.channelId,
-					content: typeof content === 'string' ? content : '',
-					nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
-					replyToId: snowflake(reference?.message_id),
-				},
-				{signal: request.signal},
-			)
-			.catch((error: unknown) => {
-				throw undelivered(request, target, error);
-			});
+		const response = await mutate(
+			request,
+			'sendMessage',
+			SendMessageRequestSchema,
+			{
+				channelId: target.channelId,
+				content: typeof content === 'string' ? content : '',
+				nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
+				replyToId: snowflake(reference?.message_id),
+			},
+			SendMessageResponseSchema,
+		).catch((error: unknown) => {
+			throw undelivered(request, target, error);
+		});
 		return sent(request, response.message, target);
 	}),
 
-	/** Правка — только текст; время действия — сейчас (офлайн-очереди пока нет). */
+	/** Правка — только текст; время действия — сейчас, мутацией: очередь ядра доставит и после обрыва. */
 	route('PATCH', '/channels/:channel_id/messages/:message_id', async (request) => {
 		const target = channelTarget(request);
 		const content = field(request.body, 'content');
 		if (typeof content !== 'string') throw notYet(request, 'Пока меняется только текст сообщения');
-		const response = await request.api.message.editMessage(
+		const response = await mutate(
+			request,
+			'editMessage',
+			EditMessageRequestSchema,
 			{
 				channelId: target.channelId,
 				messageId: snowflake(request.params.message_id),
 				content,
 				issuedAtMs: BigInt(Date.now()),
 			},
-			{signal: request.signal},
+			EditMessageResponseSchema,
 		);
 		// `applied: false` — правка старше уже применённой; в ответе текущее сообщение.
 		return sent(request, response.message, target);
@@ -205,9 +231,12 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 
 	route('DELETE', '/channels/:channel_id/messages/:message_id', async (request) => {
 		const target = channelTarget(request);
-		await request.api.message.deleteMessages(
+		await mutate(
+			request,
+			'deleteMessages',
+			DeleteMessagesRequestSchema,
 			{channelId: target.channelId, messageIds: [snowflake(request.params.message_id)]},
-			{signal: request.signal},
+			DeleteMessagesResponseSchema,
 		);
 		return undefined;
 	}),
@@ -217,11 +246,15 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 
 	route('PUT', '/channels/:channel_id/messages/:message_id/reactions/:emoji/@me', async (request) => {
 		const target = messageTarget(request);
-		await request.api.message
-			.addReaction({...where(target), emoji: unicodeEmoji(request)}, {signal: request.signal})
-			.catch((error: unknown) => {
-				throw reactionError(request, target, error);
-			});
+		await mutate(
+			request,
+			'addReaction',
+			AddReactionRequestSchema,
+			{...where(target), emoji: unicodeEmoji(request)},
+			AddReactionResponseSchema,
+		).catch((error: unknown) => {
+			throw reactionError(request, target, error);
+		});
 		return undefined;
 	}),
 	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji/@me', removeOwnReaction),
@@ -274,16 +307,20 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	}),
 	route('PUT', '/channels/:channel_id/pins/:message_id', async (request) => {
 		const target = messageTarget(request);
-		await request.api.message.pinMessage(where(target), {signal: request.signal}).catch((error: unknown) => {
-			throw pinError(request, target, error);
-		});
+		await mutate(request, 'pinMessage', PinMessageRequestSchema, where(target), PinMessageResponseSchema).catch(
+			(error: unknown) => {
+				throw pinError(request, target, error);
+			},
+		);
 		return undefined;
 	}),
 	route('DELETE', '/channels/:channel_id/pins/:message_id', async (request) => {
 		const target = messageTarget(request);
-		await request.api.message.unpinMessage(where(target), {signal: request.signal}).catch((error: unknown) => {
-			throw pinError(request, target, error);
-		});
+		await mutate(request, 'unpinMessage', UnpinMessageRequestSchema, where(target), UnpinMessageResponseSchema).catch(
+			(error: unknown) => {
+				throw pinError(request, target, error);
+			},
+		);
 		return undefined;
 	}),
 	/**

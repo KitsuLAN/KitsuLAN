@@ -16,6 +16,7 @@ import {
 } from '@app/kitsulan/gateway/translate/AccountSettings';
 import {deviceLocale, hex, snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
+import {mutate} from '@app/kitsulan/rest/Mutations';
 import type {MessageInitShape} from '@bufbuild/protobuf';
 import {base64Decode} from '@bufbuild/protobuf/wire';
 import {Code, ConnectError} from '@connectrpc/connect';
@@ -23,7 +24,8 @@ import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {GuildFolderFlags} from '@fluxer/constants/src/UserConstants';
 import {
 	type GuildFolderSchema,
-	type SetUserSettingsRequestSchema,
+	SetUserSettingsRequestSchema,
+	SetUserSettingsResponseSchema,
 	StatusChoice,
 	type UserSettings,
 	UserSettingsSchema,
@@ -213,11 +215,15 @@ export const SETTINGS_ROUTES: ReadonlyArray<Route> = [
 		}
 		if (PREFERENCES in body) Object.assign(patch, preferences(request, body));
 
-		const response = await request.api.settings
-			.setUserSettings(patch, {signal: request.signal})
-			.catch((error: unknown) => {
-				throw conflictOf(request, error);
-			});
+		const response = await mutate(
+			request,
+			'setUserSettings',
+			SetUserSettingsRequestSchema,
+			patch,
+			SetUserSettingsResponseSchema,
+		).catch((error: unknown) => {
+			throw conflictOf(request, error);
+		});
 		const settings = response.settings;
 		if (settings === undefined) {
 			const code = APIErrorCodes.INTERNAL_SERVER_ERROR;

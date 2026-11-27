@@ -435,6 +435,7 @@ dependencies = [
  "js-sys",
  "prost",
  "prost-build",
+ "prost-types",
  "protox",
  "wasm-bindgen",
  "wasm-bindgen-futures",
