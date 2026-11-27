@@ -34,6 +34,21 @@
 	min-width: 6.5rem;
 }
 
+/* KitsuLAN: фильтр ростом со строку заголовка (1.75rem) и вровень с ним — компактное поле Fluxer
+   (2.125rem) выше слова «Уведомления». Метки `data-flx` Fluxer держит стабильными. */
+.filterTrigger [data-flx='ui.form.combobox.input-group'] {
+	min-height: 1.75rem;
+}
+
+.filterTrigger [data-flx='ui.form.combobox.input'] {
+	padding-block: 0.25rem;
+}
+
+.filterTrigger [data-flx='ui.form.combobox.trigger-button'] {
+	width: 1.5rem;
+	height: 1.5rem;
+}
+
 .title {
 	font-weight: 600;
 	font-size: 1.125rem;
