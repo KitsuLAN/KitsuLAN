@@ -288,6 +288,7 @@ message Event {
     PinUpdated pin_updated = 28;
     // Мимолётное.
     MemberListUpdate member_list_update = 29;
+    StreamVersion stream_version = 30;
   }
 }
 
@@ -543,4 +544,23 @@ message MemberListUpdate {
   uint32 online_count = 5;
   repeated MemberListGroup groups = 6;
   repeated MemberListSync syncs = 7;
+}
+
+// Поток дошёл до версии (Ш5.3б): приходит следом за событиями изменения
+// потока. Клиент сдвигает свою версию, применив их; пропуск номера
+// аккаунта значит, что изменение ещё в пути (версии идут подряд, Р87).
+message StreamVersion {
+  StreamKind kind = 1;
+  // Аккаунт — id пользователя, сообщество — id сообщества.
+  fixed64 id = 2;
+  uint64 version = 3;
+}
+
+enum StreamKind {
+  STREAM_KIND_UNSPECIFIED = 0;
+  // Поток аккаунта (Р87): свой профиль, настройки, уведомления,
+  // блокировки, своё участие в сообществах, личные каналы.
+  STREAM_KIND_ACCOUNT = 1;
+  // Структура сообщества (Р86): сообщество, каналы, роли, права каналов.
+  STREAM_KIND_GUILD = 2;
 }

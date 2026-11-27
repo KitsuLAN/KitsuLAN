@@ -12,7 +12,7 @@ defmodule Kitsulan.Guilds.Commands do
   import Bitwise, only: [|||: 2, &&&: 2, bnot: 1]
   import Ecto.Query
 
-  alias Kitsulan.{Error, Repo, Secret, Snowflake}
+  alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
   alias Kitsulan.Guilds.{Ban, Channel, Invite, Member, Overwrite, Permissions, Role, State}
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.Stream
@@ -443,32 +443,35 @@ defmodule Kitsulan.Guilds.Commands do
          {:ok, member} <- fetch_member(state, user_id),
          {:ok, nickname} <- nickname_change(state, actor, member, attrs.nickname),
          {:ok, role_ids} <- roles_change(state, actor, member, attrs) do
-      Repo.transaction(fn ->
-        if nickname != member.nickname do
-          Repo.update_all(member_query(member), set: [nickname: nickname])
-        end
+      {:ok, version} =
+        Repo.transaction(fn ->
+          # Участие — строка потока аккаунта того, кого меняют (Р87).
+          version = Account.bump!(member.user_id)
+          Repo.update_all(member_query(member), set: [nickname: nickname, version: version])
 
-        if role_ids != member.role_ids do
-          Repo.delete_all(
-            from mr in "member_roles",
-              where: mr.guild_id == ^member.guild_id and mr.user_id == ^member.user_id
-          )
-
-          Repo.insert_all(
-            "member_roles",
-            Enum.map(
-              role_ids,
-              &%{guild_id: member.guild_id, user_id: member.user_id, role_id: &1}
+          if role_ids != member.role_ids do
+            Repo.delete_all(
+              from mr in "member_roles",
+                where: mr.guild_id == ^member.guild_id and mr.user_id == ^member.user_id
             )
-          )
-        end
-      end)
 
-      updated = %{member | nickname: nickname, role_ids: role_ids}
+            Repo.insert_all(
+              "member_roles",
+              Enum.map(
+                role_ids,
+                &%{guild_id: member.guild_id, user_id: member.user_id, role_id: &1}
+              )
+            )
+          end
+
+          version
+        end)
+
+      updated = %{member | nickname: nickname, role_ids: role_ids, version: version}
       extra = if role_ids != member.role_ids, do: [:permissions_changed], else: []
 
       {:ok, updated, put_in(state.members[user_id], updated),
-       [{:member_updated, updated} | extra]}
+       [{:member_updated, updated} | extra] ++ [{:account_version, user_id, version}]}
     end
   end
 
@@ -671,7 +674,10 @@ defmodule Kitsulan.Guilds.Commands do
             |> elem(1)
 
           {:ok, state.guild, put_in(state.members[user_id], member),
-           [{:member_added, member, Repo.get!(User, user_id)}]}
+           [
+             {:member_added, member, Repo.get!(User, user_id)},
+             {:account_version, user_id, member.version}
+           ]}
         end
     end
   end
@@ -692,7 +698,7 @@ defmodule Kitsulan.Guilds.Commands do
       |> case do
         {:ok, %{member: member, user: user} = steps} ->
           {:ok, steps, put_in(state.members[member.user_id], member),
-           [{:member_added, member, user}]}
+           [{:member_added, member, user}, {:account_version, user.id, member.version}]}
 
         {:error, step, reason, _} ->
           {:error, Kitsulan.Identity.account_error(step, reason)}
@@ -1184,9 +1190,16 @@ defmodule Kitsulan.Guilds.Commands do
     :spent
   end
 
+  # Своё участие — строка потока аккаунта вступившего (Р87); вызывать в
+  # транзакции вступления.
   defp insert_member!(guild_id, user_id) do
     member =
-      Repo.insert!(%Member{guild_id: guild_id, user_id: user_id, joined_at: DateTime.utc_now()})
+      Repo.insert!(%Member{
+        guild_id: guild_id,
+        user_id: user_id,
+        joined_at: DateTime.utc_now(),
+        version: Account.bump!(user_id)
+      })
 
     %{member | role_ids: []}
   end

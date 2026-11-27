@@ -5,6 +5,8 @@ defmodule Kitsulan.Guilds.Guild do
   @type t :: %__MODULE__{}
 
   schema "guilds" do
+    # Версия структуры: сообщество, каналы, роли, права каналов (Р86).
+    field :version, :integer, default: 0
     field :name, :string
     field :description, :string, default: ""
     field :icon_blake3, :binary

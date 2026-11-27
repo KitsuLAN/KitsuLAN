@@ -14,14 +14,20 @@ defmodule Kitsulan.Profiles do
   шлёт клиенту одно — самое новое (по `updated_at`).
   """
 
-  alias Kitsulan.{Direct, Guilds, Identity, Relationships}
+  alias Kitsulan.{Account, Direct, Guilds, Identity, Relationships}
   alias Kitsulan.Identity.User
 
   @doc "Изменить профиль и показать новое тем, кто видит пользователя."
   @spec update(User.t(), map()) :: {:ok, User.t()} | {:error, Kitsulan.Error.t()}
   def update(%User{} = user, attrs) do
     with {:ok, updated} <- Identity.update_profile(user, attrs) do
-      if updated.updated_at != user.updated_at, do: announce(updated)
+      if updated.version != user.version do
+        announce(updated)
+
+        # Свой профиль — поток аккаунта: версия — следом за UserUpdated.
+        Account.announce(updated.id, updated.version)
+      end
+
       {:ok, updated}
     end
   end

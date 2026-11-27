@@ -14,7 +14,7 @@ defmodule Kitsulan.Direct.Commands do
 
   import Ecto.Query
 
-  alias Kitsulan.{Direct, Error, OfflineAction, Repo}
+  alias Kitsulan.{Account, Direct, Error, OfflineAction, Repo}
   alias Kitsulan.Direct.{Participant, State}
   alias Kitsulan.Messages.{Message, ReadStates, Store}
   alias Kitsulan.Settings.NotificationSetting
@@ -177,11 +177,11 @@ defmodule Kitsulan.Direct.Commands do
       if me.visible do
         {:ok, Direct.view(me), state, []}
       else
-        me = save!(me, visible: true)
+        {me, version} = show!(me)
         view = Direct.view(me)
 
         {:ok, view, put_in(state.participants[user_id], me),
-         [{:direct_channel_created, user_id, view}]}
+         [{:direct_channel_created, user_id, view}, {:account_version, user_id, version}]}
       end
     end
   end
@@ -201,28 +201,31 @@ defmodule Kitsulan.Direct.Commands do
       if current && current.updated_at_ms > issued do
         {:ok, %{setting: current, applied: false}, state, []}
       else
-        values = %{
-          level: attrs.level,
-          muted: attrs.muted,
-          muted_until_ms: attrs.muted_until_ms,
-          updated_at_ms: issued
-        }
+        # Строка потока аккаунта (Р87): версия — в той же транзакции.
+        {:ok, setting, version} =
+          Account.change(user_id, fn version ->
+            values = %{
+              level: attrs.level,
+              muted: attrs.muted,
+              muted_until_ms: attrs.muted_until_ms,
+              updated_at_ms: issued,
+              version: version
+            }
 
-        setting =
-          if current do
-            Repo.update_all(target, set: Map.to_list(values))
-            struct(current, values)
-          else
-            Repo.insert!(
-              struct(
-                NotificationSetting,
-                Map.merge(values, %{user_id: user_id, channel_id: state.channel_id})
-              )
-            )
-          end
+            if current do
+              Repo.update_all(target, set: Map.to_list(values))
+              {:ok, struct(current, values)}
+            else
+              row = Map.merge(values, %{user_id: user_id, channel_id: state.channel_id})
+              {:ok, Repo.insert!(struct(NotificationSetting, row))}
+            end
+          end)
 
         {:ok, %{setting: setting, applied: true}, state,
-         [{:notification_settings_updated, user_id, setting}]}
+         [
+           {:notification_settings_updated, user_id, setting},
+           {:account_version, user_id, version}
+         ]}
       end
     end
   end
@@ -248,10 +251,23 @@ defmodule Kitsulan.Direct.Commands do
   defp reveal_peer(state, %Participant{visible: true}), do: {state, []}
 
   defp reveal_peer(state, peer) do
-    peer = save!(peer, visible: true)
+    {peer, version} = show!(peer)
 
     {put_in(state.participants[peer.user_id], peer),
-     [{:direct_channel_created, peer.user_id, Direct.view(peer)}]}
+     [
+       {:direct_channel_created, peer.user_id, Direct.view(peer)},
+       {:account_version, peer.user_id, version}
+     ]}
+  end
+
+  # Канал стал виден участнику — строка потока его аккаунта (Р87).
+  defp show!(participant) do
+    {:ok, shown, version} =
+      Account.change(participant.user_id, fn version ->
+        {:ok, save!(participant, visible: true, version: version)}
+      end)
+
+    {shown, version}
   end
 
   defp save!(participant, changes),

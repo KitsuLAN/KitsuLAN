@@ -12,6 +12,8 @@ defmodule Kitsulan.Settings.NotificationSetting do
 
   @primary_key false
   schema "notification_settings" do
+    # Версия потока аккаунта при последнем изменении (Р87).
+    field :version, :integer, default: 0
     field :guild_id, :id
     field :user_id, :id
     field :channel_id, :id

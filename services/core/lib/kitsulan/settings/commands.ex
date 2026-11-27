@@ -9,7 +9,7 @@ defmodule Kitsulan.Settings.Commands do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, OfflineAction, Repo}
+  alias Kitsulan.{Account, Error, OfflineAction, Repo}
   alias Kitsulan.Guilds.{Snapshot, State}
   alias Kitsulan.Settings.NotificationSetting
 
@@ -29,11 +29,19 @@ defmodule Kitsulan.Settings.Commands do
       if current && current.updated_at_ms > issued do
         {:ok, %{setting: current, applied: false}, state, []}
       else
-        setting = save!(current, key, values(attrs, issued))
+        # Строка потока аккаунта (Р87): версия — в той же транзакции.
+        {:ok, setting, version} =
+          Account.change(user_id, fn version ->
+            {:ok, save!(current, key, Map.put(values(attrs, issued), :version, version))}
+          end)
+
         state = if channel_id, do: state, else: put_filter(state, user_id, setting)
 
         {:ok, %{setting: setting, applied: true}, state,
-         [{:notification_settings_updated, user_id, setting}]}
+         [
+           {:notification_settings_updated, user_id, setting},
+           {:account_version, user_id, version}
+         ]}
       end
     end
   end

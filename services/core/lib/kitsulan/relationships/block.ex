@@ -6,6 +6,8 @@ defmodule Kitsulan.Relationships.Block do
 
   @primary_key false
   schema "blocks" do
+    # Версия потока аккаунта при последнем изменении (Р87).
+    field :version, :integer, default: 0
     field :user_id, :id, primary_key: true
     field :blocked_id, :id, primary_key: true
     field :blocked, :boolean

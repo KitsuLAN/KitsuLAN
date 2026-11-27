@@ -128,6 +128,10 @@ defmodule Kitsulan.Direct.Server do
         {:notification_settings_updated, user_id, setting} ->
           send_to(user_id, {:notification_settings_updated, setting})
 
+        # Версия потока аккаунта — следом за событием изменения (Р87).
+        {:account_version, user_id, version} ->
+          Kitsulan.Account.announce(user_id, version)
+
         message_event ->
           for user_id <- visible,
               do: send_to(user_id, {:direct_event, state.channel_id, message_event})
