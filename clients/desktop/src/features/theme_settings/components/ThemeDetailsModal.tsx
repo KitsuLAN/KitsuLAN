@@ -16,6 +16,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {parseTagInput} from '@app/features/user/components/modals/tabs/appearance_tab/theme/ThemeUtils';
+import {ThemeLayoutField} from '@app/kitsulan/layout/ThemeLayoutField';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -59,6 +60,8 @@ export const ThemeDetailsModal = observer(function ThemeDetailsModal({themeId}: 
 	const [version, setVersion] = useState(theme?.version ?? '');
 	const [tags, setTags] = useState(theme?.tags.join(', ') ?? '');
 	const [description, setDescription] = useState(theme?.description ?? '');
+	// KitsuLAN: раскладка темы — файл `.kdl` (Ш5.4в3, Р165, Р175).
+	const [layout, setLayout] = useState(theme?.layout);
 	const [saving, setSaving] = useState(false);
 	if (!theme) {
 		return null;
@@ -74,7 +77,11 @@ export const ThemeDetailsModal = observer(function ThemeDetailsModal({themeId}: 
 			tags: parseTagInput(tags),
 		};
 		setSaving(true);
-		void ThemeLibrary.updateThemeDetails(theme.id, {...metadata, css: upsertThemeCssHeader(theme.css, metadata)})
+		void ThemeLibrary.updateThemeDetails(theme.id, {
+			...metadata,
+			css: upsertThemeCssHeader(theme.css, metadata),
+			layout,
+		})
 			.then(() => {
 				ToastCommands.success(i18n._(THEME_SAVED_DESCRIPTOR));
 				ModalCommands.pop();
@@ -156,6 +163,8 @@ export const ThemeDetailsModal = observer(function ThemeDetailsModal({themeId}: 
 							data-flx="theme-settings.theme-details-modal.input.set-description"
 						/>
 					</Modal.InputGroup>
+					{/* KitsuLAN: раскладка темы (Ш5.4в3, Р165, Р175). */}
+					<ThemeLayoutField value={layout} onChange={setLayout} readOnly={readOnly} />
 				</Modal.ContentLayout>
 			</Modal.Content>
 			{readOnly ? (

@@ -38,6 +38,7 @@ import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {getElectronAPI, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {createThemeExportFileName} from '@app/features/user/components/modals/tabs/appearance_tab/theme/ThemeUtils';
 import {YOUR_THEMES_SECTION_DESCRIPTOR} from '@app/features/user/components/settings_utils/section_registry/ThemesSections';
+import {ThemeLayoutBadge} from '@app/kitsulan/layout/ThemeLayoutBadge';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {
@@ -509,6 +510,8 @@ const ThemeRow: React.FC<{theme: ThemeLibraryTheme}> = observer(({theme}) => {
 				{labelNode}
 				{fileNameNode}
 				{description}
+				{/* KitsuLAN: тема несёт раскладку; не разобралась — первая ошибка (Ш5.4в3, Р175). */}
+				<ThemeLayoutBadge themeId={theme.id} layout={theme.layout} />
 			</div>
 			<div className={styles.rowControls} data-flx="theme-settings.your-themes-section.theme-row.row-controls">
 				<Switch

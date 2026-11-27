@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Пример «каналы справа» из описания формата (`docs/contracts/layout.md` § 5) — рабочий: описание не
+// Пример «каналы справа» из описания формата (`docs/contracts/layout.md` § 6) — рабочий: описание не
 // расходится с разборщиком.
 
 import {readFileSync} from 'node:fs';
@@ -14,7 +14,7 @@ const contract = readFileSync(
 );
 
 it('пример из описания формата разбирается без замечаний: каналы справа', () => {
-	const example = contract.slice(contract.indexOf('## 5.')).match(/```kdl\n([\s\S]*?)```/)?.[1] ?? '';
+	const example = contract.slice(contract.indexOf('## 6.')).match(/```kdl\n([\s\S]*?)```/)?.[1] ?? '';
 	const result = parseLayout(example);
 	expect(result.problems).toEqual([]);
 	if (!result.ok) return;

@@ -77,6 +77,11 @@ export interface ThemeLibraryTheme {
 	source: ThemeLibraryThemeSource;
 	linkedPath?: string;
 	folderPath?: string;
+	/**
+	 * KitsuLAN: раскладка темы — текст файла `.kdl` (Ш5.4в3, Р165, Р175, `docs/contracts/layout.md`);
+	 * нет — тема только красит. Едет в выгрузке и загрузке библиотеки.
+	 */
+	layout?: string;
 	createdAt: number;
 	updatedAt: number;
 }
@@ -739,7 +744,7 @@ class ThemeLibrary {
 
 	async updateThemeDetails(
 		id: string,
-		details: Partial<Pick<ThemeLibraryTheme, 'name' | 'description' | 'author' | 'version' | 'tags' | 'css'>>,
+		details: Partial<Pick<ThemeLibraryTheme, 'name' | 'description' | 'author' | 'version' | 'tags' | 'css' | 'layout'>>,
 	): Promise<void> {
 		const existing = this.themes.find((theme) => theme.id === id);
 		if (!existing) return;
@@ -954,6 +959,8 @@ class ThemeLibrary {
 				tags: theme.tags,
 				css: theme.css,
 				fileName: theme.fileName,
+				// KitsuLAN: раскладка темы (Р175).
+				layout: theme.layout,
 				createdAt: theme.createdAt,
 				updatedAt: theme.updatedAt,
 			})),
@@ -984,6 +991,8 @@ class ThemeLibrary {
 				if (typeof item.author === 'string') theme.author = item.author;
 				if (typeof item.version === 'string') theme.version = item.version;
 				if (Array.isArray(item.tags)) theme.tags = item.tags.filter((tag): tag is string => typeof tag === 'string');
+				// KitsuLAN: раскладка темы (Р175); проверяется, когда тема её применяет.
+				if (typeof item.layout === 'string' && item.layout.trim()) theme.layout = item.layout;
 				importedThemes.push(theme);
 			}
 			if (importedThemes.length > 0) await applyThemeLibraryThemeChanges(importedThemes, new Set());

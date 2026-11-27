@@ -44,6 +44,8 @@ function isThemeLibraryTheme(value: unknown): value is ThemeLibraryTheme {
 		THEME_SOURCES.has(value.source) &&
 		(value.linkedPath === undefined || typeof value.linkedPath === 'string') &&
 		(value.folderPath === undefined || typeof value.folderPath === 'string') &&
+		// KitsuLAN: раскладка темы (Р175).
+		(value.layout === undefined || typeof value.layout === 'string') &&
 		typeof value.createdAt === 'number' &&
 		typeof value.updatedAt === 'number'
 	);

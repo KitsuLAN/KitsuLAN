@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.badge,
+.error {
+	font-size: 0.75rem;
+}
+
+.badge {
+	color: var(--text-tertiary);
+}
+
+.error {
+	color: var(--status-danger);
+}
