@@ -1274,11 +1274,11 @@ export default () => {
 			webSocketServer: false,
 			historyApiFallback: true,
 			allowedHosts: 'all',
-			// KitsuLAN: команды и шлюз — к ядру, как будет, когда ядро само раздаёт веб-клиент
-			// (Ш9): клиент считает своим инстансом адрес, с которого его открыли.
+			// KitsuLAN: команды, шлюз и картинки эмодзи — к ядру, как будет, когда ядро само раздаёт
+			// веб-клиент (Ш9): клиент считает своим инстансом адрес, с которого его открыли.
 			proxy: [
 				{
-					context: ['/rpc', '/gateway', '/health'],
+					context: ['/rpc', '/gateway', '/health', '/emoji'],
 					target: process.env.KITSULAN_CORE_URL || 'http://localhost:4000',
 					ws: true,
 					changeOrigin: true,

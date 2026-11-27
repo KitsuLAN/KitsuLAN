@@ -40,3 +40,11 @@ docker compose -f deploy/compose.yaml up -d
 
 Секрет подписи создаётся при первом запуске в томе `core` (`/data/secret_key_base`). Пароль базы —
 переменная `KITSULAN_DB_PASSWORD`, порт — `KITSULAN_PORT` (по умолчанию 4000).
+
+## Сторонние материалы
+
+Картинки эмодзи в `priv/static/emoji` — Twemoji 17.0.2 (https://github.com/jdecked/twemoji), лицензия
+CC-BY 4.0. Copyright 2014-2021 Twitter, Inc and other contributors, 2022-present Jason Sofonia, Justine
+De Caires and other contributors. Текст лицензии и пометка — рядом с картинками (`LICENSE`,
+`NOTICE.md`). Набор тот же, из которого собраны данные и спрайты эмодзи клиента; ядро раздаёт его по
+`/emoji/<коды>.svg`.

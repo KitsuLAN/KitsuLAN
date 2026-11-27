@@ -63,6 +63,9 @@ COPY services/core/config/config.exs services/core/config/${MIX_ENV}.exs config/
 RUN mix deps.compile
 
 COPY services/core/priv priv
+# Эмодзи — заранее сжатыми копиями рядом с SVG: Plug.Static отдаёт `.gz`, если
+# клиент его принимает (KitsulanWeb.Endpoint).
+RUN find priv/static/emoji -name '*.svg' -exec gzip -9 -k -n {} +
 
 COPY services/core/lib lib
 
