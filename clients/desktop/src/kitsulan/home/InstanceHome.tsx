@@ -8,8 +8,6 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {AddGuildModal, type AddGuildModalView} from '@app/features/guild/components/modals/AddGuildModal';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
 import Guilds from '@app/features/guild/state/Guilds';
-import {openExternalUrlWithWarning} from '@app/features/messaging/utils/ExternalLinkUtils';
-import {SafeMarkdown} from '@app/features/messaging/components/markdown';
 import {selectGuild} from '@app/features/navigation/commands/NavigationCommands';
 import {Button} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
@@ -18,20 +16,14 @@ import {Scroller} from '@app/features/ui/components/Scroller';
 import styles from '@app/kitsulan/home/InstanceHome.module.css';
 import {HomeCatchUp} from '@app/kitsulan/home/HomeCatchUp';
 import {HomeEditor} from '@app/kitsulan/home/HomeEditor';
-import {HomeEmbedBlock} from '@app/kitsulan/home/HomeEmbed';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import {initials} from '@app/kitsulan/home/initials';
-import {
-	Audience,
-	type Block,
-	BlockWidth,
-	type CommunitiesBlock,
-	type LinksBlock,
-} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
+import {PageGrid} from '@app/kitsulan/page/PageGrid';
+import {Audience, type Block, type CommunitiesBlock} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
-import {useEffect, useState} from 'react';
+import {type ReactNode, useEffect, useState} from 'react';
 
 const GOT_IT = msg({message: 'Got it'});
 const EDIT_HOME = msg({message: 'Edit home', comment: 'Button of the instance admin on the instance home page.'});
@@ -68,18 +60,6 @@ const ONLINE = msg({
 function openAddGuild(view: AddGuildModalView): void {
 	ModalCommands.push(modal(() => <AddGuildModal initialView={view} />));
 }
-
-const Links = ({links}: {links: LinksBlock}) => (
-	<ul className={styles.links}>
-		{links.links.map((link) => (
-			<li key={`${link.title}:${link.url}`}>
-				<button type="button" className={styles.link} onClick={() => openExternalUrlWithWarning(link.url)}>
-					{link.title}
-				</button>
-			</li>
-		))}
-	</ul>
-);
 
 const CommunityCards = observer(({communities}: {communities: CommunitiesBlock}) => {
 	const {i18n} = useLingui();
@@ -129,37 +109,10 @@ const CommunityCards = observer(({communities}: {communities: CommunitiesBlock})
 	);
 });
 
-const BlockView = observer(({block, last}: {block: Block; last: boolean}) => {
-	const {i18n} = useLingui();
-	const newcomers = block.audience === Audience.NEWCOMERS;
-	const kind = block.kind;
-	return (
-		<section
-			className={[
-				styles.block,
-				block.width === BlockWidth.HALF ? styles.half : styles.full,
-				newcomers ? styles.newcomers : '',
-			].join(' ')}
-		>
-			{newcomers && <div className={styles.label}>{i18n._(FOR_NEWCOMERS)}</div>}
-			{kind.case === 'text' && (
-				<div className={styles.text}>
-					<SafeMarkdown content={kind.value.markdown} />
-				</div>
-			)}
-			{kind.case === 'links' && <Links links={kind.value} />}
-			{kind.case === 'communities' && <CommunityCards communities={kind.value} />}
-			{kind.case === 'embed' && <HomeEmbedBlock blockId={block.id} embed={kind.value} />}
-			{newcomers && last && (
-				<div className={styles.gotIt}>
-					<Button small onClick={HomeStore.dismissWelcome}>
-						{i18n._(GOT_IT)}
-					</Button>
-				</div>
-			)}
-		</section>
-	);
-});
+/** Вид главной: закреплённые сообщества (Р114); прочие — общие виды сетки. */
+function homeKind(block: Block): ReactNode | undefined {
+	return block.kind.case === 'communities' ? <CommunityCards communities={block.kind.value} /> : undefined;
+}
 
 const MyCommunities = observer(() => {
 	const {i18n} = useLingui();
@@ -250,11 +203,25 @@ export const InstanceHome = observer(() => {
 				)}
 				{editing && <HomeEditor onClose={() => setEditing(false)} />}
 				{!editing && blocks.length > 0 && (
-					<div className={styles.grid}>
-						{blocks.map((block, index) => (
-							<BlockView key={block.id.toString()} block={block} last={index === lastNewcomer} />
-						))}
-					</div>
+					<PageGrid
+						blocks={blocks}
+						renderKind={homeKind}
+						decorate={(block, index) => {
+							if (block.audience !== Audience.NEWCOMERS) return {};
+							return {
+								className: styles.newcomers,
+								before: <div className={styles.label}>{i18n._(FOR_NEWCOMERS)}</div>,
+								after:
+									index === lastNewcomer ? (
+										<div className={styles.gotIt}>
+											<Button small onClick={HomeStore.dismissWelcome}>
+												{i18n._(GOT_IT)}
+											</Button>
+										</div>
+									) : undefined,
+							};
+						}}
+					/>
 				)}
 				{!editing && <HomeCatchUp />}
 				{!editing && <MyCommunities />}

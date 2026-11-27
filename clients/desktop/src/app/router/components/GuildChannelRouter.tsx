@@ -6,10 +6,12 @@ import Channels from '@app/features/channel/state/Channels';
 import {pickDefaultGuildChannelId} from '@app/features/messaging/utils/ChannelShared';
 import * as NavigationCommands from '@app/features/navigation/commands/NavigationCommands';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
+import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {useLocation} from '@app/features/platform/components/router/RouterReact';
 import ChannelThreads from '@app/features/threads/state/ChannelThreads';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
+import {lobbyPath} from '@app/kitsulan/lobby/LobbyRoutes';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -48,12 +50,19 @@ export const GuildChannelRouter = observer<{guildId: string; children: React.Rea
 	const location = useLocation();
 	const needsDefaultChannel = !MobileLayout.enabled && isGuildRootPath(location.pathname, guildId);
 	const defaultChannelId = needsDefaultChannel ? resolveDefaultChannelId(guildId) : null;
+	// KitsuLAN: первый вход в сообщество на этом устройстве — лобби, дальше — последний канал
+	// (Ш5.4в2, Р168).
+	const firstVisit = needsDefaultChannel && !SelectedChannel.selectedChannelIds.has(guildId);
 	useEffect(() => {
+		if (firstVisit) {
+			RouterUtils.replaceWith(lobbyPath(guildId));
+			return;
+		}
 		if (!defaultChannelId) {
 			return;
 		}
 		NavigationCommands.selectChannel(guildId, defaultChannelId, undefined, 'replace');
-	}, [guildId, defaultChannelId]);
+	}, [guildId, defaultChannelId, firstVisit]);
 	if (guildId === ME || location.pathname === Routes.ME) {
 		return null;
 	}

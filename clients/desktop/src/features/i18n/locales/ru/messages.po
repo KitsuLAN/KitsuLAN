@@ -38797,3 +38797,58 @@ msgstr "Визитка инстанса пуста, а её видят до вх
 #: src/kitsulan/home/InstanceHome.tsx
 msgid "Fill in"
 msgstr "Заполнить"
+
+#. Community lobby: the start page of a community.
+#: src/kitsulan/lobby/LobbyRoutes.ts
+msgid "Lobby"
+msgstr "Лобби"
+
+#. Heading of a community lobby block with the channels that had messages most recently.
+#: src/kitsulan/lobby/LobbyBlocks.tsx
+msgid "Live channels"
+msgstr "Живые каналы"
+
+#. Live channels block of a community lobby when no channel has messages.
+#: src/kitsulan/lobby/LobbyBlocks.tsx
+msgid "Nothing has been written here yet."
+msgstr "Здесь ещё никто не писал."
+
+#. Adds a block with the most recently active channels to a community lobby.
+#: src/kitsulan/lobby/LobbyEditor.tsx
+msgid "+ Live channels"
+msgstr "+ Живые каналы"
+
+#. Adds a block with the number of members and members online to a community lobby.
+#: src/kitsulan/lobby/LobbyEditor.tsx
+msgid "+ Members"
+msgstr "+ Участники"
+
+#. Number of channels in the live channels block of a community lobby.
+#: src/kitsulan/lobby/LobbyEditor.tsx
+msgid "How many channels"
+msgstr "Сколько каналов"
+
+#. Hint of the live channels block in the community lobby editor.
+#: src/kitsulan/lobby/LobbyEditor.tsx
+msgid "Text channels with the latest messages, the freshest first. Everyone sees only the channels they can open."
+msgstr "Текстовые каналы с последними сообщениями, свежие первыми. Каждый видит только те каналы, которые может открыть."
+
+#. Hint of the members block in the community lobby editor.
+#: src/kitsulan/lobby/LobbyEditor.tsx
+msgid "Total number of members and how many are online."
+msgstr "Сколько всего участников и сколько в сети."
+
+#. Error when saving a community lobby built on an outdated version.
+#: src/kitsulan/lobby/LobbyEditor.tsx
+msgid "Someone has already changed the lobby. Reload it and edit again."
+msgstr "Лобби уже кто-то изменил. Обновите его и правьте заново."
+
+#. Discards the draft and opens the current community lobby.
+#: src/kitsulan/lobby/LobbyEditor.tsx
+msgid "Reload the lobby"
+msgstr "Обновить лобби"
+
+#. Button of a community manager on the community lobby page.
+#: src/kitsulan/lobby/GuildLobby.tsx
+msgid "Edit lobby"
+msgstr "Изменить лобби"

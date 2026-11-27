@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Встроенная страница главной (Ш5.4б, Р117, Р118, `docs/REVIEW_home_page.md` § 4.4): чужое веб-приложение
+// Встроенная страница — блок главной и лобби (Ш5.4б, Р117, Р118, `docs/REVIEW_home_page.md` § 4.4): чужое веб-приложение
 // в рамке. До щелчка — ни запроса, ни веса: карточка с доменом. Рамка — в песочнице без перехода всего
 // окна, без камеры, микрофона, геолокации, буфера обмена и `Referer`; живёт, только пока главная на
 // экране и окно аккаунта видно (Р64).
@@ -7,8 +7,8 @@
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {openExternalUrlWithWarning} from '@app/features/messaging/utils/ExternalLinkUtils';
 import {Button} from '@app/features/ui/button/Button';
-import EmbedConsent, {consentKey} from '@app/kitsulan/home/EmbedConsent';
-import styles from '@app/kitsulan/home/HomeEmbed.module.css';
+import EmbedConsent, {consentKey} from '@app/kitsulan/page/EmbedConsent';
+import styles from '@app/kitsulan/page/EmbedBlock.module.css';
 import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
 import type {EmbedBlock} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {msg} from '@lingui/core/macro';
@@ -70,7 +70,7 @@ export function checkEmbed(url: string): EmbedCheck {
 	return own.includes(parsed.hostname) ? {ok: false, reason: 'own-domain'} : {ok: true, url: parsed};
 }
 
-export const HomeEmbedBlock = observer(({blockId, embed}: {blockId: bigint; embed: EmbedBlock}) => {
+export const EmbedBlockView = observer(({blockId, embed}: {blockId: bigint; embed: EmbedBlock}) => {
 	const {i18n} = useLingui();
 	const check = checkEmbed(embed.url);
 	if (!check.ok) return <div className={styles.refused}>{i18n._(NOT_EMBEDDABLE)}</div>;

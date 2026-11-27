@@ -70,12 +70,13 @@ import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuil
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {listedChannels, nsfwDisplay} from '@app/kitsulan/NsfwDisplay';
+import {LOBBY, LOBBY_SEGMENT, lobbyPath} from '@app/kitsulan/lobby/LobbyRoutes';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {MAX_CHANNELS_PER_CATEGORY} from '@fluxer/constants/src/LimitConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {UsersIcon} from '@phosphor-icons/react';
+import {DoorOpenIcon, UsersIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import type {MotionValue} from 'framer-motion';
 import {observer} from 'mobx-react-lite';
@@ -218,18 +219,25 @@ export const ChannelListContent = observer(({guild, scrollY, banner}: ChannelLis
 	const guildPrefix = `/channels/${guild.id}/`;
 	let selectedChannelInGuildId: string | null = null;
 	let isMembersSelected = false;
+	// KitsuLAN: лобби сообщества (Ш5.4в2, Р168) — свой адрес рядом с участниками.
+	let isLobbySelected = false;
 	if (location.pathname.startsWith(guildPrefix)) {
 		const tail = location.pathname.slice(guildPrefix.length);
 		const slash = tail.indexOf('/');
 		const segment = slash === -1 ? tail : tail.slice(0, slash);
 		if (segment === 'members') {
 			isMembersSelected = true;
+		} else if (segment === LOBBY_SEGMENT) {
+			isLobbySelected = true;
 		} else if (segment.length > 0) {
 			selectedChannelInGuildId = segment;
 		}
 	}
 	const handleMembersClick = useCallback(() => {
 		RouterUtils.transitionTo(Routes.guildMembers(guild.id));
+	}, [guild.id]);
+	const handleLobbyClick = useCallback(() => {
+		RouterUtils.transitionTo(lobbyPath(guild.id));
 	}, [guild.id]);
 	const handleMembersKeyDown = useCallback(
 		(event: React.KeyboardEvent) => {
@@ -567,45 +575,78 @@ export const ChannelListContent = observer(({guild, scrollY, banner}: ChannelLis
 							data-flx="app.channel-list-content.null-space-drop-indicator"
 						/>
 					</div>
-					{canViewMembers && (
-						<>
-							<div className={styles.membersSection} data-flx="app.channel-list-content.members-section">
-								<GenericChannelItem
-									containerClassName={channelItemStyles.container}
-									className={clsx(
-										channelItemStyles.channelItem,
-										channelItemStyles.channelItemRegular,
-										isMembersSelected && channelItemStyles.channelItemSelected,
-										!isMembersSelected && channelItemStyles.channelItemHoverable,
-									)}
-									isSelected={isMembersSelected}
-									aria-label={isMembersSelected ? i18n._(MEMBERS_SELECTED_DESCRIPTOR) : i18n._(MEMBERS_DESCRIPTOR)}
-									aria-current={isMembersSelected ? 'page' : undefined}
-									onClick={handleMembersClick}
-									onKeyDown={handleMembersKeyDown}
-									data-flx="app.channel-list-content.generic-channel-item.members-click"
-								>
-									<ChannelItemContent
-										icon={
-											<UsersIcon
-												size={remFromPx(20)}
-												className={clsx(
-													channelItemStyles.channelItemIcon,
-													isMembersSelected
-														? channelItemStyles.channelItemIconSelected
-														: channelItemStyles.channelItemIconUnselected,
-												)}
-												data-flx="app.channel-list-content.users-icon"
-											/>
-										}
-										name={i18n._(MEMBERS_DESCRIPTOR)}
-										data-flx="app.channel-list-content.channel-item-content"
+					{/* KitsuLAN: пункт «Лобби» над «Участниками» (Ш5.4в2, Р168); лобби видят все участники. */}
+					<div className={styles.membersSection} data-flx="app.channel-list-content.members-section">
+						<GenericChannelItem
+							containerClassName={channelItemStyles.container}
+							className={clsx(
+								channelItemStyles.channelItem,
+								channelItemStyles.channelItemRegular,
+								isLobbySelected && channelItemStyles.channelItemSelected,
+								!isLobbySelected && channelItemStyles.channelItemHoverable,
+							)}
+							isSelected={isLobbySelected}
+							aria-label={i18n._(LOBBY)}
+							aria-current={isLobbySelected ? 'page' : undefined}
+							onClick={handleLobbyClick}
+							onKeyDown={(event: React.KeyboardEvent) => {
+								if (!isKeyboardActivationKey(event.key)) return;
+								event.preventDefault();
+								handleLobbyClick();
+							}}
+							data-flx="app.channel-list-content.generic-channel-item.lobby-click"
+						>
+							<ChannelItemContent
+								icon={
+									<DoorOpenIcon
+										size={remFromPx(20)}
+										className={clsx(
+											channelItemStyles.channelItemIcon,
+											isLobbySelected
+												? channelItemStyles.channelItemIconSelected
+												: channelItemStyles.channelItemIconUnselected,
+										)}
 									/>
-								</GenericChannelItem>
-							</div>
-							<div className={styles.membersSeparator} data-flx="app.channel-list-content.members-separator" />
-						</>
-					)}
+								}
+								name={i18n._(LOBBY)}
+							/>
+						</GenericChannelItem>
+						{canViewMembers && (
+							<GenericChannelItem
+								containerClassName={channelItemStyles.container}
+								className={clsx(
+									channelItemStyles.channelItem,
+									channelItemStyles.channelItemRegular,
+									isMembersSelected && channelItemStyles.channelItemSelected,
+									!isMembersSelected && channelItemStyles.channelItemHoverable,
+								)}
+								isSelected={isMembersSelected}
+								aria-label={isMembersSelected ? i18n._(MEMBERS_SELECTED_DESCRIPTOR) : i18n._(MEMBERS_DESCRIPTOR)}
+								aria-current={isMembersSelected ? 'page' : undefined}
+								onClick={handleMembersClick}
+								onKeyDown={handleMembersKeyDown}
+								data-flx="app.channel-list-content.generic-channel-item.members-click"
+							>
+								<ChannelItemContent
+									icon={
+										<UsersIcon
+											size={remFromPx(20)}
+											className={clsx(
+												channelItemStyles.channelItemIcon,
+												isMembersSelected
+													? channelItemStyles.channelItemIconSelected
+													: channelItemStyles.channelItemIconUnselected,
+											)}
+											data-flx="app.channel-list-content.users-icon"
+										/>
+									}
+									name={i18n._(MEMBERS_DESCRIPTOR)}
+									data-flx="app.channel-list-content.channel-item-content"
+								/>
+							</GenericChannelItem>
+						)}
+					</div>
+					<div className={styles.membersSeparator} data-flx="app.channel-list-content.members-separator" />
 					<div
 						ref={channelGroupsContainerRef}
 						className={styles.channelGroupsContainer}
