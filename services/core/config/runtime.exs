@@ -27,6 +27,17 @@ if node_id = System.get_env("KITSULAN_NODE_ID") do
   config :kitsulan, node_id: String.to_integer(node_id)
 end
 
+# Адрес статики (CDN) для GetInstanceInfo.static_url; пусто — статику раздаёт
+# само ядро (KitsulanWeb.StaticFiles).
+static_url =
+  "KITSULAN_STATIC_URL" |> System.get_env("") |> String.trim() |> String.trim_trailing("/")
+
+if static_url != "" and not String.match?(static_url, ~r{^https?://[^/]}) do
+  raise "KITSULAN_STATIC_URL — адрес вида https://cdn.example, получено: #{static_url}"
+end
+
+config :kitsulan, static_url: static_url
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

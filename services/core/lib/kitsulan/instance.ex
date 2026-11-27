@@ -70,7 +70,8 @@ defmodule Kitsulan.Instance do
       min_protocol_version: min_version,
       max_protocol_version: max_version,
       server_time_ms: System.os_time(:millisecond),
-      setup_required: setup_required?(settings)
+      setup_required: setup_required?(settings),
+      static_url: Application.get_env(:kitsulan, :static_url, "")
     }
   end
 

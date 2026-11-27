@@ -48,7 +48,8 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 			api_public: base,
 			gateway,
 			media: base,
-			static_cdn: base,
+			// Статика (картинки эмодзи) — с CDN, если администратор его задал, иначе с ядра.
+			static_cdn: info.staticUrl || base,
 			marketing: base,
 			admin: base,
 			invite: `${base}/invite`,

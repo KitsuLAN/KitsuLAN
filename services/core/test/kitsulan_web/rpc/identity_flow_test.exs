@@ -67,8 +67,19 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
       assert info.registration == :REGISTRATION_MODE_INVITE_ONLY
       assert byte_size(info.instance.public_key) == 32
       assert info.min_protocol_version == 1
+      # CDN не задан — статику раздаёт само ядро.
+      assert info.static_url == ""
 
       assert {:error, "permission_denied", _, _} = register(conn, "vasya", "")
+    end
+
+    test "адрес статики — из настройки ядра (KITSULAN_STATIC_URL)", %{conn: conn} do
+      previous = Application.get_env(:kitsulan, :static_url)
+      Application.put_env(:kitsulan, :static_url, "https://cdn.example")
+      on_exit(fn -> Application.put_env(:kitsulan, :static_url, previous) end)
+
+      {:ok, info} = call(conn, @instance, "GetInstanceInfo", %Inst.GetInstanceInfoRequest{})
+      assert info.static_url == "https://cdn.example"
     end
 
     test "неверный код не настраивает, верный — делает администратора", %{conn: conn} do

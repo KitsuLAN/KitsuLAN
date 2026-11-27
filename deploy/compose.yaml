@@ -42,6 +42,7 @@ services:
       DATABASE_URL: ecto://kitsulan:${KITSULAN_DB_PASSWORD:-kitsulan}@postgres/kitsulan
       PHX_HOST: ${KITSULAN_HOST:-localhost}
       KITSULAN_NODE_ID: "0"
+      KITSULAN_STATIC_URL: ${KITSULAN_STATIC_URL:-}
     volumes:
       # Каталог данных инстанса: секрет подписи создаётся здесь при первом запуске.
       - core:/data
