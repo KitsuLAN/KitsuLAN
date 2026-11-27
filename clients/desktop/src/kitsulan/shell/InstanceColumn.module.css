@@ -175,3 +175,46 @@
 	font-size: 0.875rem;
 	cursor: pointer;
 }
+
+/* Кнопка «свернуть» — внизу колонки. */
+.collapse {
+	margin-top: auto;
+	width: 2.25rem;
+	height: 1.5rem;
+	padding: 0;
+	border: none;
+	border-radius: 0.375rem;
+	background: none;
+	color: var(--text-tertiary);
+	font-size: 1.125rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.collapse:hover {
+	background-color: var(--background-modifier-hover);
+	color: var(--text-primary);
+}
+
+/* Свёрнутая колонка: полоска у края, при наведении шире; красная — есть упоминания. */
+.strip {
+	width: 0.375rem;
+	flex-shrink: 0;
+	padding: 0;
+	border: none;
+	background-color: var(--background-modifier-accent);
+	cursor: pointer;
+	transition:
+		width 100ms ease-out,
+		background-color 100ms ease-out;
+}
+
+.strip:hover,
+.strip:focus-visible {
+	width: 0.75rem;
+	background-color: var(--brand-primary);
+}
+
+.stripMentions {
+	background-color: var(--status-danger);
+}

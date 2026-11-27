@@ -11,6 +11,8 @@ const TEXT = {
 		instanceAddress: 'Адрес инстанса',
 		add: 'Добавить',
 		badAddress: 'Это не похоже на адрес инстанса',
+		collapse: 'Свернуть колонку',
+		expand: 'Показать колонку инстансов',
 	},
 	en: {
 		addInstance: 'Add an instance',
@@ -20,6 +22,8 @@ const TEXT = {
 		instanceAddress: 'Instance address',
 		add: 'Add',
 		badAddress: "That doesn't look like an instance address",
+		collapse: 'Collapse the column',
+		expand: 'Show the instance column',
 	},
 } as const;
 

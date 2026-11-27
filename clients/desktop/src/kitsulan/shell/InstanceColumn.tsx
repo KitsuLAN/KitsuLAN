@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Колонка инстансов (Р108): значок инстанса со счётчиками, выбранный — с полоской, «+» — новое окно
-// для входа. Порядок — перетаскиванием; убрать окно — из меню по правой кнопке.
+// для входа. Порядок — перетаскиванием; убрать окно — из меню по правой кнопке. Колонка сворачивается
+// в полоску у края: она разворачивает колонку и краснеет, если где-то есть упоминания.
 
 import styles from '@app/kitsulan/shell/InstanceColumn.module.css';
 import type {ShellSlots, ShellState, Slot} from '@app/kitsulan/shell/ShellSlots';
@@ -111,6 +112,20 @@ export function InstanceColumn({state, slots}: {state: ShellState; slots: ShellS
 		setDropIndex(null);
 	};
 
+	if (state.collapsed) {
+		const mentions = state.slots.reduce((sum, slot) => sum + slot.mentions, 0);
+		return (
+			<button
+				type="button"
+				className={`${styles.strip} ${mentions > 0 ? styles.stripMentions : ''}`}
+				title={mentions > 0 ? `${shellText.expand}\n${shellText.mentions(mentions)}` : shellText.expand}
+				aria-label={shellText.expand}
+				aria-expanded={false}
+				onClick={() => slots.setCollapsed(false)}
+			/>
+		);
+	}
+
 	const openMenu = (event: MouseEvent, slotId: string) => {
 		event.preventDefault();
 		if (state.slots.length > 1) setMenu({slotId, x: event.clientX, y: event.clientY});
@@ -178,6 +193,16 @@ export function InstanceColumn({state, slots}: {state: ShellState; slots: ShellS
 					+
 				</button>
 			</div>
+			<button
+				type="button"
+				className={styles.collapse}
+				title={shellText.collapse}
+				aria-label={shellText.collapse}
+				aria-expanded
+				onClick={() => slots.setCollapsed(true)}
+			>
+				‹
+			</button>
 			{adding !== null && (
 				<AddInstanceForm
 					x={adding.x}
