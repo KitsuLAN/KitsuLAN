@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
 .container {
+	/* KitsuLAN: липкие шапки непрочитанных — на фоне страницы (UnreadChannelsContent). */
+	--inbox-surface-background: var(--background-secondary);
 	display: flex;
 	height: 100%;
 	width: 100%;
