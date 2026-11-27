@@ -29,7 +29,13 @@ defmodule KitsulanWeb.GatewayClient do
   def connect(port) do
     {:ok, conn} = Mint.HTTP.connect(:http, "localhost", port, protocols: [:http1])
     {:ok, conn, ref} = Mint.WebSocket.upgrade(:ws, conn, "/gateway", [])
-    {conn, status, headers, rest} = await_upgrade(conn, ref, nil, [])
+    {conn, status, headers, rest, foreign} = await_upgrade(conn, ref, nil, [], [])
+
+    # Как в `recv/2`: чужое — обратно в ящик. Сокет Mint (`active: :once`)
+    # взводится снова, только когда его сообщение разобрано: выброшенное
+    # сообщение другого клиента оглушает тот клиент до конца теста.
+    for message <- Enum.reverse(foreign), do: send(self(), message)
+
     {:ok, conn, websocket} = Mint.WebSocket.new(conn, ref, status, headers)
     client = %__MODULE__{conn: conn, ref: ref, websocket: websocket}
     feed(client, rest)
@@ -110,20 +116,24 @@ defmodule KitsulanWeb.GatewayClient do
     end)
   end
 
-  defp await_upgrade(conn, ref, status, headers) do
+  defp await_upgrade(conn, ref, status, headers, foreign) do
     receive do
       message ->
         case Mint.WebSocket.stream(conn, message) do
-          # Не наш сокет (например, служебные сообщения Plug.Test) — дальше.
-          :unknown -> await_upgrade(conn, ref, status, headers)
-          {:ok, conn, responses} -> upgrade_responses(conn, ref, status, headers, responses)
+          # Не наш сокет (другой клиент теста, служебные сообщения
+          # Plug.Test) — отложить и вернуть в ящик после подъёма.
+          :unknown ->
+            await_upgrade(conn, ref, status, headers, [message | foreign])
+
+          {:ok, conn, responses} ->
+            upgrade_responses(conn, ref, status, headers, foreign, responses)
         end
     after
       5_000 -> raise "WebSocket не поднялся"
     end
   end
 
-  defp upgrade_responses(conn, ref, status, headers, responses) do
+  defp upgrade_responses(conn, ref, status, headers, foreign, responses) do
     {status, headers, done, rest} =
       Enum.reduce(responses, {status, headers, false, []}, fn
         {:status, ^ref, s}, {_, h, d, r} -> {s, h, d, r}
@@ -134,7 +144,7 @@ defmodule KitsulanWeb.GatewayClient do
       end)
 
     if done or status == 101,
-      do: {conn, status, headers, rest},
-      else: await_upgrade(conn, ref, status, headers)
+      do: {conn, status, headers, rest, foreign},
+      else: await_upgrade(conn, ref, status, headers, foreign)
   end
 end
