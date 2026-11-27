@@ -2,6 +2,10 @@ defmodule Kitsulan.Guilds.Member do
   @moduledoc "Участие пользователя в гильдии. Роли кроме @everyone — `role_ids`."
   use Ecto.Schema
 
+  import Ecto.Query
+
+  alias Kitsulan.Guilds.Guild
+
   @type t :: %__MODULE__{}
 
   @primary_key false
@@ -11,5 +15,14 @@ defmodule Kitsulan.Guilds.Member do
     field :nickname, :string, default: ""
     field :joined_at, :utc_datetime_usec
     field :role_ids, {:array, :any}, virtual: true, default: []
+  end
+
+  @doc "Участие пользователя в сообществах, кроме удалённых (`Guild.deleted_at`)."
+  @spec of_user(non_neg_integer()) :: Ecto.Query.t()
+  def of_user(user_id) do
+    from m in __MODULE__,
+      join: g in Guild,
+      on: g.id == m.guild_id and is_nil(g.deleted_at),
+      where: m.user_id == ^user_id
   end
 end

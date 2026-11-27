@@ -18,6 +18,10 @@ defmodule Kitsulan.Guilds.Guild do
     # Пауза инвайтов (Р44).
     field :invites_paused, :boolean, default: false
 
+    # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
+    # (Kitsulan.Janitor) стирает его порциями.
+    field :deleted_at, :utc_datetime_usec
+
     timestamps()
   end
 end

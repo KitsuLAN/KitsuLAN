@@ -132,20 +132,20 @@ defmodule KitsulanWeb.Gateway.Wire do
   def guild_event({:member_removed, user_id}, guild_id, _viewer),
     do: {:member_removed, %GW.MemberRemoved{guild_id: guild_id, user_id: user_id}}
 
-  def guild_event({:message_created, message, pts, people}, _guild_id, viewer) do
+  def guild_event({:message_created, message, pts, people}, guild_id, viewer) do
     {:message_created,
      %GW.MessageCreated{
-       message: Proto.message(message, viewer, people.replies),
+       message: Proto.message(message, guild_id, viewer, people.replies),
        pts: pts,
        users: Enum.map(people.users, &Proto.user/1),
        members: Enum.map(people.members, &Proto.member/1)
      }}
   end
 
-  def guild_event({:message_updated, message, pts, people}, _guild_id, viewer) do
+  def guild_event({:message_updated, message, pts, people}, guild_id, viewer) do
     {:message_updated,
      %GW.MessageUpdated{
-       message: Proto.message(message, viewer, people.replies),
+       message: Proto.message(message, guild_id, viewer, people.replies),
        pts: pts,
        users: Enum.map(people.users, &Proto.user/1),
        members: Enum.map(people.members, &Proto.member/1)

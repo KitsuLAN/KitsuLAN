@@ -17,7 +17,7 @@ defmodule Kitsulan.Settings do
   alias Kitsulan.Direct.{Participant}
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
-  alias Kitsulan.Guilds.Server
+  alias Kitsulan.Guilds.{Channel, Guild, Server}
   alias Kitsulan.Settings.{AccountFields, Commands, NotificationSetting, UserSetting}
 
   # Как у synced_preferences Fluxer.
@@ -31,7 +31,16 @@ defmodule Kitsulan.Settings do
         from p in Participant, where: p.user_id == ^user_id and p.settings_updated_at_ms > 0
       )
 
-    Repo.all(from s in NotificationSetting, where: s.user_id == ^user_id) ++
+    # Мягко удалённые сообщества и каналы (REVIEW_db.md § 7.3) не в счёт: их
+    # строки сотрёт уборка.
+    Repo.all(
+      from s in NotificationSetting,
+        join: g in Guild,
+        on: g.id == s.guild_id and is_nil(g.deleted_at),
+        left_join: c in Channel,
+        on: c.id == s.channel_id,
+        where: s.user_id == ^user_id and (is_nil(s.channel_id) or is_nil(c.deleted_at))
+    ) ++
       Enum.map(direct, &DirectCommands.setting/1)
   end
 

@@ -56,7 +56,6 @@ defmodule Kitsulan.Direct.Commands do
           Store.insert!(%{
             id: Snowflake.next_id(),
             channel_id: channel_id,
-            guild_id: nil,
             author_id: me.user_id,
             content: content,
             reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),

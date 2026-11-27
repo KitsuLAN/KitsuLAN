@@ -20,6 +20,9 @@ defmodule Kitsulan.Guilds.Channel do
     field :nsfw, :boolean, default: false
     # Медленный режим (Р44); 0 — выключен.
     field :slowmode_ms, :integer, default: 0
+
+    # Мягкое удаление (REVIEW_db.md § 7.3): канала уже нет, сообщения стирает уборка.
+    field :deleted_at, :utc_datetime_usec
     field :overwrites, {:array, :any}, virtual: true, default: []
     timestamps()
   end

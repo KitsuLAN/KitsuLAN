@@ -220,11 +220,14 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   # --- Сообщения ---
 
-  @doc "Сообщение глазами `viewer_id`: `nonce` видит только автор."
-  def message(message, viewer_id, replies) do
+  @doc """
+  Сообщение глазами `viewer_id`: `nonce` видит только автор. `guild_id` —
+  из запроса или события (0 — личный канал): в строке сообщения его нет.
+  """
+  def message(message, guild_id, viewer_id, replies) do
     %Kitsulan.Message.V1.Message{
       message_id: message.id,
-      guild_id: message.guild_id || 0,
+      guild_id: guild_id,
       channel_id: message.channel_id,
       author_id: message.author_id || 0,
       content: message.content,
