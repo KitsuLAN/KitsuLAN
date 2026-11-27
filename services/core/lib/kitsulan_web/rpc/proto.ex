@@ -33,7 +33,12 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   # --- Инстанс ---
 
-  def instance_info(info), do: %Common.InstanceInfo{public_key: info.public_key, name: info.name}
+  def instance_info(info),
+    do: %Common.InstanceInfo{
+      public_key: info.public_key,
+      name: info.name,
+      description: info.description
+    }
 
   def registration(mode), do: Map.fetch!(@registration, mode)
 

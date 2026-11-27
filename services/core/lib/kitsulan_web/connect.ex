@@ -139,15 +139,27 @@ defmodule KitsulanWeb.Connect do
       {auth, token} ->
         case Identity.authenticate(token) do
           {:ok, %{user: user, device: device}} ->
-            if auth == :admin and not Identity.admin?(user),
-              do: {:error, Error.new(:permission_denied, "только администратор инстанса")},
-              else: {:ok, %{context | user: user, device: device}}
+            with :ok <- authorize(auth, user), do: {:ok, %{context | user: user, device: device}}
 
           :error ->
             {:error, Error.new(:unauthenticated, "сессия недействительна")}
         end
     end
   end
+
+  @doc """
+  Можно ли этому пользователю команду с таким `auth` (`rpc ..., auth:`): общая
+  проверка для вызова по HTTP и мутации по шлюзу (Ш5.4а).
+  """
+  @spec authorize(:none | :required | :admin, Kitsulan.Identity.User.t()) ::
+          :ok | {:error, Error.t()}
+  def authorize(:admin, user) do
+    if Identity.admin?(user),
+      do: :ok,
+      else: {:error, Error.new(:permission_denied, "только администратор инстанса")}
+  end
+
+  def authorize(_auth, _user), do: :ok
 
   defp bearer_token(conn) do
     case get_req_header(conn, "authorization") do

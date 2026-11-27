@@ -50,9 +50,10 @@ defmodule KitsulanWeb.Gateway.Wire do
   @doc """
   Ответ на `Sync` (Ш5.3б). `account` — строки потока аккаунта с версией больше
   присланной; `guilds` — `{снимок, слать структуру?}`; `channels` — видимые
-  каналы `{guild_id, channel_id}` с головами `heads` и видами прочитанного.
+  каналы `{guild_id, channel_id}` с головами `heads` и видами прочитанного;
+  `home` — версия главной и страница, если клиенту её слать (Ш5.4а).
   """
-  def synced(session_id, user, account, guilds, channels, heads, read_views) do
+  def synced(session_id, user, account, guilds, channels, heads, read_views, home) do
     %GW.ServerFrame{
       kind:
         {:synced,
@@ -73,10 +74,15 @@ defmodule KitsulanWeb.Gateway.Wire do
 
                Proto.channel_state(head, guild_id)
              end,
-           read_states: Enum.map(read_views, &Proto.read_state/1)
+           read_states: Enum.map(read_views, &Proto.read_state/1),
+           instance_version: home.version,
+           home: home.page
          }}
     }
   end
+
+  def instance_home_updated(version, page),
+    do: {:instance_home_updated, %GW.InstanceHomeUpdated{version: version, page: page}}
 
   defp guild_sync({snapshot, with_structure?}) do
     %GW.GuildSync{

@@ -32,6 +32,8 @@ const BLOCKS: &[u8] = b"a/b/";
 const DIRECT: &[u8] = b"a/d/";
 const GUILDS: &[u8] = b"g/";
 const USERS: &[u8] = b"u/";
+/// Главная инстанса (Ш5.4а): `home.v1.HomePage` байтами — ядро её не разбирает.
+const HOME: &[u8] = b"i/home";
 /// Сообщество: версия, своё участие, счётчики (`GuildSync` без структуры).
 const META: u8 = b'm';
 /// Сообщество: структура (`GuildStructure`).
@@ -62,6 +64,15 @@ pub struct Model<S: Store> {
     sent_account_version: u64,
     /// Сообщества, чью структуру модель могла применить неверно: в `Sync` их нет.
     dirty_guilds: HashSet<u64>,
+    /// Версия главной инстанса, страница которой лежит под `HOME`.
+    instance_version: u64,
+}
+
+/// Что модель знает — для `Sync`.
+pub struct Known {
+    pub account_version: u64,
+    pub guilds: Vec<gw::GuildVersion>,
+    pub instance_version: u64,
 }
 
 impl<S: Store> Model<S> {
@@ -73,11 +84,12 @@ impl<S: Store> Model<S> {
             held: BTreeSet::new(),
             sent_account_version: 0,
             dirty_guilds: HashSet::new(),
+            instance_version: 0,
         }
     }
 
-    /// Что модель уже знает — для `Sync`: версия аккаунта и версии структур сообществ.
-    pub fn known(&mut self) -> (u64, Vec<gw::GuildVersion>) {
+    /// Что модель уже знает — для `Sync`: версии аккаунта, структур сообществ и главной.
+    pub fn known(&mut self) -> Known {
         self.sent_account_version = self.account_version;
         let guilds = self
             .guild_ids()
@@ -92,7 +104,11 @@ impl<S: Store> Model<S> {
                 })
             })
             .collect();
-        (self.account_version, guilds)
+        Known {
+            account_version: self.account_version,
+            guilds,
+            instance_version: self.instance_version,
+        }
     }
 
     /// Ответ на `Sync`: применить разницу и собрать полный `Synced` для интерфейса.
@@ -157,6 +173,11 @@ impl<S: Store> Model<S> {
             }
             batch.put(guild_key(sync.guild_id, META), meta.encode_to_vec());
         }
+        // Главную сервер шлёт, только если версия другая; пустые байты — пустая страница.
+        if synced.instance_version != self.instance_version {
+            batch.put(HOME.to_vec(), synced.home.clone());
+            self.instance_version = synced.instance_version;
+        }
         self.store.apply(batch);
 
         self.account_version = synced.account_version;
@@ -171,6 +192,12 @@ impl<S: Store> Model<S> {
         let Some(kind) = &event.kind else { return };
         let mut batch = Batch::default();
         match kind {
+            Kind::InstanceHomeUpdated(e) => {
+                if e.version > self.instance_version {
+                    batch.put(HOME.to_vec(), e.page.clone());
+                    self.instance_version = e.version;
+                }
+            }
             Kind::UserSettingsUpdated(e) => {
                 if let Some(settings) = &e.settings {
                     batch.put(SETTINGS.to_vec(), settings.encode_to_vec());
@@ -384,6 +411,8 @@ impl<S: Store> Model<S> {
             channel_states: synced.channel_states,
             read_states: synced.read_states,
             users: self.values(USERS),
+            instance_version: self.instance_version,
+            home: self.store.get(HOME).unwrap_or_default(),
         }
     }
 

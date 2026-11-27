@@ -65,6 +65,7 @@ defmodule Kitsulan.Instance do
     %{
       public_key: Key.public_key(),
       name: settings.name,
+      description: settings.description,
       registration: settings.registration_mode,
       limits: %{@limits | presence_full_guild_limit: presence_full_guild_limit()},
       min_protocol_version: min_version,
@@ -75,7 +76,7 @@ defmodule Kitsulan.Instance do
     }
   end
 
-  @doc "Имя и режим регистрации; незаданное не меняется."
+  @doc "Имя, описание, режим регистрации и срок журнала; незаданное не меняется."
   @spec update_settings(map()) :: {:ok, Settings.t()} | {:error, Error.t()}
   def update_settings(attrs) do
     with {:ok, changes} <- check_settings(attrs) do
@@ -100,6 +101,17 @@ defmodule Kitsulan.Instance do
 
       {:registration_mode, nil}, acc ->
         {:cont, acc}
+
+      {:description, nil}, acc ->
+        {:cont, acc}
+
+      {:description, description}, {:ok, changes} ->
+        description = String.trim(description)
+
+        if String.length(description) <= 200,
+          do: {:cont, {:ok, [description: description] ++ changes}},
+          else:
+            {:halt, {:error, Error.invalid("description", "описание инстанса — до 200 символов")}}
 
       {:change_log_days, nil}, acc ->
         {:cont, acc}

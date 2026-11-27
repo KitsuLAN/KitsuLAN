@@ -155,7 +155,8 @@ defmodule KitsulanWeb.GatewayHelpers do
         for(
           {id, version} <- Map.get(known, :guilds, []),
           do: %GW.GuildVersion{guild_id: id, version: version}
-        )
+        ),
+      instance_version: Map.get(known, :instance_version, 0)
     }
 
     client = Client.send_frame(client, %GW.ClientFrame{kind: {:sync, sync}})

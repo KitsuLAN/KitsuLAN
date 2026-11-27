@@ -627,14 +627,15 @@ impl Gateway {
     fn sync(&mut self) {
         self.socket = Socket::Handshake;
         // Что модель уже знает — сервер пришлёт только разницу (Ш5.3в).
-        let (account_version, guilds) = self.model.known();
+        let known = self.model.known();
         self.send(client_frame::Kind::Sync(Sync {
             token: self.token.clone(),
             client: Some(self.client.clone()),
             protocol_version: PROTOCOL_VERSION,
             status: self.status,
-            account_version,
-            guilds,
+            account_version: known.account_version,
+            guilds: known.guilds,
+            instance_version: known.instance_version,
         }));
     }
 
