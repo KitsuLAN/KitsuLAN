@@ -38882,3 +38882,133 @@ msgstr "Your direct messages"
 #: src/features/channel/components/direct_message/DirectMessageLayout.tsx
 msgid "Pick a conversation on the left or start a new one."
 msgstr "Pick a conversation on the left or start a new one."
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "Not valid KDL: {detail}"
+msgstr "Not valid KDL: {detail}"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "\"{detail}\" is KDL v1: write #{detail}"
+msgstr "\"{detail}\" is KDL v1: write #{detail}"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "The file must start with layout version=1"
+msgstr "The file must start with layout version=1"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "Missing section: {detail}"
+msgstr "Missing section: {detail}"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "Unknown section skipped: {detail}"
+msgstr "Unknown section skipped: {detail}"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "\"{detail}\" must contain exactly one node"
+msgstr "\"{detail}\" must contain exactly one node"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "Unknown region \"{detail}\": a placeholder is shown"
+msgstr "Unknown region \"{detail}\": a placeholder is shown"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "Unknown property skipped: {detail}"
+msgstr "Unknown property skipped: {detail}"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "\"{detail}\" goes across the parent axis and is skipped"
+msgstr "\"{detail}\" goes across the parent axis and is skipped"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "Wrong value: {detail}"
+msgstr "Wrong value: {detail}"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "\"{detail}\" has both a size and flex"
+msgstr "\"{detail}\" has both a size and flex"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "\"{detail}\": a region has no children, a row or column needs at least one"
+msgstr "\"{detail}\": a region has no children, a row or column needs at least one"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "Required region missing: {detail}"
+msgstr "Required region missing: {detail}"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "Repeated id: {detail}"
+msgstr "Repeated id: {detail}"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "\"{detail}\" is resizable but has no size"
+msgstr "\"{detail}\" is resizable but has no size"
+
+#. Problem in a theme layout file (KDL). {detail} is a node, property or parser message.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "A screen needs a name: screen \"name\""
+msgstr "A screen needs a name: screen \"name\""
+
+#. Tail of the list of problems in a theme layout file when not all are shown.
+#: src/kitsulan/layout/LayoutProblems.tsx
+msgid "and {count} more"
+msgstr "and {count} more"
+
+#. Theme details modal: the theme has no layout file.
+#: src/kitsulan/layout/ThemeLayoutField.tsx
+msgid "No layout file: the theme only changes colors and styles."
+msgstr "No layout file: the theme only changes colors and styles."
+
+#. Theme details modal: the theme carries a layout file of this many lines.
+#: src/kitsulan/layout/ThemeLayoutField.tsx
+msgid "Layout file attached: {lines, plural, one {# line} other {# lines}}."
+msgstr "Layout file attached: {lines, plural, one {# line} other {# lines}}."
+
+#. Attaches a layout file to a theme.
+#: src/kitsulan/layout/ThemeLayoutField.tsx
+msgid "Attach a .kdl file"
+msgstr "Attach a .kdl file"
+
+#. Replaces the layout file of a theme.
+#: src/kitsulan/layout/ThemeLayoutField.tsx
+msgid "Replace the file"
+msgstr "Replace the file"
+
+#. Removes the layout file from a theme.
+#: src/kitsulan/layout/ThemeLayoutField.tsx
+msgid "Remove the layout"
+msgstr "Remove the layout"
+
+#. Theme details modal: a layout file with errors is not attached.
+#: src/kitsulan/layout/ThemeLayoutField.tsx
+msgid "The file was not attached: fix the errors and attach it again."
+msgstr "The file was not attached: fix the errors and attach it again."
+
+#. Label of a theme that carries a layout file.
+#: src/kitsulan/layout/ThemeLayoutBadge.tsx
+msgid "Own layout"
+msgstr "Own layout"
+
+#. Label of a theme whose layout file has errors; {problem} is the first one with its line:column.
+#: src/kitsulan/layout/ThemeLayoutBadge.tsx
+msgid "Layout not applied: {problem}"
+msgstr "Layout not applied: {problem}"
+
+#. Section of the theme details modal: a KDL file that rearranges the app.
+#: src/kitsulan/layout/ThemeLayoutField.tsx
+msgid "App layout"
+msgstr "App layout"

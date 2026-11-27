@@ -32,6 +32,8 @@ export interface ThemeExportPayload {
 		tags: Array<string>;
 		css: string;
 		fileName: string;
+		/** KitsuLAN: раскладка темы — текст `.kdl` (Р175). */
+		layout?: string;
 		createdAt: number;
 		updatedAt: number;
 	}>;
