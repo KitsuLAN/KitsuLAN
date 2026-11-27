@@ -24,15 +24,18 @@ interface MobileBottomNavItemSpec {
 }
 
 const HOME_NAV_ITEM: MobileBottomNavItemSpec = {glyph: MobileBottomNavSkeletonGlyph.ICON, labelWidth: '2.25rem'};
+// KitsuLAN: вкладка «Сообщения» (src/kitsulan/navigation/MessagesNavButton.tsx) — и в заглушке,
+// чтобы панель не дёргалась при загрузке.
+const MESSAGES_NAV_ITEM: MobileBottomNavItemSpec = {glyph: MobileBottomNavSkeletonGlyph.ICON, labelWidth: '3.5rem'};
 const VOICE_NAV_ITEM: MobileBottomNavItemSpec = {glyph: MobileBottomNavSkeletonGlyph.ICON, labelWidth: '2.5rem'};
 const NOTIFICATIONS_NAV_ITEM: MobileBottomNavItemSpec = {glyph: MobileBottomNavSkeletonGlyph.ICON, labelWidth: '4rem'};
 const YOU_NAV_ITEM: MobileBottomNavItemSpec = {glyph: MobileBottomNavSkeletonGlyph.AVATAR, labelWidth: '1.5rem'};
 
 function resolveNavItems(voiceItemVisible: boolean): ReadonlyArray<MobileBottomNavItemSpec> {
 	if (voiceItemVisible) {
-		return [HOME_NAV_ITEM, VOICE_NAV_ITEM, NOTIFICATIONS_NAV_ITEM, YOU_NAV_ITEM];
+		return [HOME_NAV_ITEM, MESSAGES_NAV_ITEM, VOICE_NAV_ITEM, NOTIFICATIONS_NAV_ITEM, YOU_NAV_ITEM];
 	}
-	return [HOME_NAV_ITEM, NOTIFICATIONS_NAV_ITEM, YOU_NAV_ITEM];
+	return [HOME_NAV_ITEM, MESSAGES_NAV_ITEM, NOTIFICATIONS_NAV_ITEM, YOU_NAV_ITEM];
 }
 
 function renderNavItem(item: MobileBottomNavItemSpec, index: number): React.ReactNode {

@@ -14,6 +14,7 @@ import {useLocation} from '@app/features/platform/components/router/RouterReact'
 import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import type {User} from '@app/features/user/models/User';
 import {useConnectedVoiceSession} from '@app/features/voice/hooks/useConnectedVoiceSession';
+import {MessagesNavButton} from '@app/kitsulan/navigation/MessagesNavButton';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {BellIcon, HouseIcon, SpeakerHighIcon} from '@phosphor-icons/react';
@@ -42,7 +43,8 @@ export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) =>
 	const lastChannelRef = useRef<{guildId: string | null; channelId: string | null} | null>(null);
 	const [voiceLobbyOpen, setVoiceLobbyOpen] = useState(false);
 	const [voiceLobbyLoaded, setVoiceLobbyLoaded] = useState(false);
-	const isHomeActive = Routes.isChannelRoute(location.pathname);
+	// KitsuLAN: личные открывает своя вкладка «Сообщения» — «Главная» в них не подсвечивается.
+	const isHomeActive = Routes.isChannelRoute(location.pathname) && !Routes.isDMRoute(location.pathname);
 	const isNotificationsActive = location.pathname === Routes.NOTIFICATIONS;
 	const isYouActive = location.pathname === Routes.YOU;
 	const {channel: voiceChannel, guild: voiceGuild, isConnected: isConnectedToVoice} = useConnectedVoiceSession();
@@ -106,6 +108,8 @@ export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) =>
 						<Trans>Home</Trans>
 					</span>
 				</button>
+				{/* KitsuLAN: вкладка «Сообщения» — сразу к личным (src/kitsulan/navigation). */}
+				<MessagesNavButton />
 				{isConnectedToVoice && (
 					<button
 						type="button"
