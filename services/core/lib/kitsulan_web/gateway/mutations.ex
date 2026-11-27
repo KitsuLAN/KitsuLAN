@@ -2,14 +2,15 @@ defmodule KitsulanWeb.Gateway.Mutations do
   @moduledoc """
   Мутации шлюза (Ш5.3г, Р89, Р104): запрос существующей команды в конверте с
   id. Выполняет тот же обработчик, что у вызова по HTTP (`KitsulanWeb.Rpc.*`),
-  — логика команды одна. Ответ (`MutationResult`) запоминается на срок
-  журнала (`Kitsulan.Mutations`): повтор после обрыва получает его, не
-  выполняя команду снова.
+  — логика команды одна. Мутация занимается до исполнения, ответ
+  (`MutationResult`) запоминается на срок журнала (`Kitsulan.Mutations`):
+  повтор после обрыва получает его, не выполняя команду снова, копия по
+  другому соединению ждёт ответа первой. Тот же id с другим телом — отказ.
 
   Мутации одного соединения выполняются по порядку — в его процессе.
   """
 
-  alias Kitsulan.{Error, Instance, Mutations}
+  alias Kitsulan.{Error, Instance, Mutations, Secret}
   alias Kitsulan.Gateway.V1, as: GW
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Connect.Context
@@ -32,22 +33,62 @@ defmodule KitsulanWeb.Gateway.Mutations do
     ack_home: {HomeService, "AckHome"}
   }
 
+  # Как часто копия смотрит, ответила ли первая (заявку освобождают через 30 с).
+  @wait_ms 50
+
   @doc "Выполнить мутацию или отдать сохранённый ответ."
   @spec run(GW.Mutation.t(), Context.t()) :: GW.MutationResult.t()
   def run(%GW.Mutation{kind: nil} = mutation, _context),
     do: result(mutation, {:error, Error.invalid("kind", "мутация без команды")})
 
-  def run(%GW.Mutation{kind: {kind, request}} = mutation, %Context{user: user} = context) do
-    case Mutations.replay(user.id, mutation.client_id, mutation.mutation_id) do
-      nil ->
-        result = result(mutation, execute(kind, request, mutation, context))
-        encoded = GW.MutationResult.encode(result)
-        Mutations.record!(user.id, mutation.client_id, mutation.mutation_id, kind, encoded)
+  def run(%GW.Mutation{kind: {kind, %module{} = request}} = mutation, %Context{} = context) do
+    hash = Secret.hash([Atom.to_string(kind), module.encode(request)])
+    settle(mutation, kind, request, hash, context)
+  end
+
+  # Заявка до исполнения: выполняет один, повторы получают его ответ. Копия по
+  # другому соединению, пришедшая, пока первая выполняется, ждёт её ответа —
+  # клиент снимает мутацию с очереди по любому ответу, ошибка «ещё выполняется»
+  # показала бы человеку отказ.
+  defp settle(mutation, kind, request, hash, context) do
+    %{user: user} = context
+    key = {user.id, mutation.client_id, mutation.mutation_id}
+
+    case Mutations.claim(user.id, mutation.client_id, mutation.mutation_id, kind, hash) do
+      :claimed ->
+        result = result(mutation, execute_claimed(key, kind, request, mutation, context))
+
+        Mutations.complete(
+          user.id,
+          mutation.client_id,
+          mutation.mutation_id,
+          GW.MutationResult.encode(result)
+        )
+
         result
 
-      saved ->
+      {:replay, saved} ->
         GW.MutationResult.decode(saved)
+
+      :in_progress ->
+        Process.sleep(@wait_ms)
+        settle(mutation, kind, request, hash, context)
+
+      :mismatch ->
+        result(
+          mutation,
+          {:error, Error.invalid("mutation_id", "этот id уже занят другой мутацией")}
+        )
     end
+  end
+
+  # Команда упала, не ответив, — заявку освободить, чтобы повтор выполнился.
+  defp execute_claimed({user_id, client_id, mutation_id}, kind, request, mutation, context) do
+    execute(kind, request, mutation, context)
+  rescue
+    exception ->
+      Mutations.release(user_id, client_id, mutation_id)
+      reraise exception, __STACKTRACE__
   end
 
   # Старше срока журнала — отказ: такой клиент сначала получает снимок (Р89).
