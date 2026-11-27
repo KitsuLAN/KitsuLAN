@@ -189,7 +189,7 @@
 								"maxHeight": null,
 								"hideBelow": null,
 								"at": {
-									"line": 28,
+									"line": 29,
 									"column": 7
 								}
 							},
@@ -207,13 +207,13 @@
 								"maxHeight": null,
 								"hideBelow": null,
 								"at": {
-									"line": 29,
+									"line": 30,
 									"column": 7
 								}
 							}
 						],
 						"at": {
-							"line": 27,
+							"line": 28,
 							"column": 6
 						}
 					}
@@ -245,7 +245,7 @@
 								"maxHeight": null,
 								"hideBelow": null,
 								"at": {
-									"line": 34,
+									"line": 35,
 									"column": 7
 								}
 							},
@@ -263,20 +263,111 @@
 								"maxHeight": null,
 								"hideBelow": null,
 								"at": {
-									"line": 35,
+									"line": 36,
 									"column": 7
 								}
 							}
 						],
 						"at": {
-							"line": 33,
+							"line": 34,
+							"column": 6
+						}
+					}
+				},
+				{
+					"name": "home",
+					"node": {
+						"kind": "row",
+						"width": null,
+						"height": null,
+						"flex": null,
+						"minWidth": null,
+						"maxWidth": null,
+						"minHeight": null,
+						"maxHeight": null,
+						"hideBelow": null,
+						"children": [
+							{
+								"kind": "region",
+								"region": "guild-rail",
+								"id": "guild-rail",
+								"resizable": false,
+								"width": 72,
+								"height": null,
+								"flex": null,
+								"minWidth": null,
+								"maxWidth": null,
+								"minHeight": null,
+								"maxHeight": null,
+								"hideBelow": null,
+								"at": {
+									"line": 42,
+									"column": 7
+								}
+							},
+							{
+								"kind": "column",
+								"width": null,
+								"height": null,
+								"flex": 1,
+								"minWidth": null,
+								"maxWidth": null,
+								"minHeight": null,
+								"maxHeight": null,
+								"hideBelow": null,
+								"children": [
+									{
+										"kind": "region",
+										"region": "nagbars",
+										"id": "nagbars",
+										"resizable": false,
+										"width": null,
+										"height": null,
+										"flex": null,
+										"minWidth": null,
+										"maxWidth": null,
+										"minHeight": null,
+										"maxHeight": null,
+										"hideBelow": null,
+										"at": {
+											"line": 44,
+											"column": 8
+										}
+									},
+									{
+										"kind": "region",
+										"region": "content",
+										"id": "content",
+										"resizable": false,
+										"width": null,
+										"height": null,
+										"flex": 1,
+										"minWidth": null,
+										"maxWidth": null,
+										"minHeight": null,
+										"maxHeight": null,
+										"hideBelow": null,
+										"at": {
+											"line": 45,
+											"column": 8
+										}
+									}
+								],
+								"at": {
+									"line": 43,
+									"column": 7
+								}
+							}
+						],
+						"at": {
+							"line": 41,
 							"column": 6
 						}
 					}
 				}
 			],
 			"at": {
-				"line": 25,
+				"line": 26,
 				"column": 4
 			}
 		}
@@ -298,7 +389,7 @@
 					"region": "instances",
 					"id": "instances",
 					"resizable": false,
-					"width": 56,
+					"width": null,
 					"height": null,
 					"flex": null,
 					"minWidth": null,
@@ -307,7 +398,7 @@
 					"maxHeight": null,
 					"hideBelow": null,
 					"at": {
-						"line": 46,
+						"line": 58,
 						"column": 5
 					}
 				},
@@ -325,13 +416,13 @@
 					"maxHeight": null,
 					"hideBelow": null,
 					"at": {
-						"line": 47,
+						"line": 59,
 						"column": 5
 					}
 				}
 			],
 			"at": {
-				"line": 45,
+				"line": 56,
 				"column": 4
 			}
 		},
@@ -360,13 +451,13 @@
 					"maxHeight": null,
 					"hideBelow": null,
 					"at": {
-						"line": 52,
+						"line": 64,
 						"column": 5
 					}
 				}
 			],
 			"at": {
-				"line": 51,
+				"line": 63,
 				"column": 4
 			}
 		}

@@ -28,8 +28,27 @@ export type FrameToShell =
 	| {readonly type: 'show'}
 	/** Перейти к соседнему инстансу колонки (сочетания клавиш Fluxer «следующий аккаунт»). */
 	| {readonly type: 'cycle'; readonly step: 1 | -1}
-	/** Окно подписалось на сообщения оболочки: ответь `visibility`. */
-	| {readonly type: 'ready'};
+	/** Окно подписалось на сообщения оболочки: ответь `visibility` и `slots`. */
+	| {readonly type: 'ready'}
+	/** Открыть место из списка инстансов под домиком (Р167). */
+	| {readonly type: 'activate'; readonly slotId: string}
+	/** «+ Добавить инстанс» из списка под домиком: форму показывает оболочка. */
+	| {readonly type: 'add-instance'}
+	/** Вид инстансов на ПК: колонкой или списком под домиком (Р167, Р176). */
+	| {readonly type: 'presentation'; readonly presentation: Presentation};
+
+/** Как показывать инстансы: колонкой слева или списком под домиком в рейле окна (Р167). */
+export type Presentation = 'column' | 'list';
+
+/** Место колонки для списка в окне — без адресов и ключей аккаунтов. */
+export interface SlotSummary {
+	readonly id: string;
+	readonly instanceName: string | null;
+	readonly userName: string | null;
+	readonly iconUrl: string | null;
+	readonly mentions: number;
+	readonly unread: boolean;
+}
 
 /** Оболочка → окно Fluxer. */
 export type ShellToFrame =
@@ -39,7 +58,18 @@ export type ShellToFrame =
 	 * Видно ли окно: при смене выбранного — всем окнам, на `ready` — спросившему. Скрытое окно
 	 * работает дальше, но выгружает тяжёлое чужое — встроенные страницы главной (Ш5.4б, Р64).
 	 */
-	| {readonly type: 'visibility'; readonly visible: boolean};
+	| {readonly type: 'visibility'; readonly visible: boolean}
+	/**
+	 * Места колонки и вид — при каждом изменении и в ответ на `ready`. `listMode` — колонки нет (вид
+	 * «список» или узкий экран), и окно показывает стрелку списка под домиком.
+	 */
+	| {
+			readonly type: 'slots';
+			readonly slots: ReadonlyArray<SlotSummary>;
+			readonly activeId: string;
+			readonly presentation: Presentation;
+			readonly listMode: boolean;
+	  };
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;

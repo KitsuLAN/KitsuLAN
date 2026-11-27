@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Routes} from '@app/app/Routes';
+import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
 
 const GUILD_ROOT_PATH_SEGMENT_COUNT = 3;
 
@@ -16,7 +17,8 @@ export interface AppLoadingSkeletonVisibilityQuery {
 	readonly shouldBypassGateway: boolean;
 }
 
-const BOTTOM_NAV_ROOT_ROUTES = new Set<string>([Routes.ME, Routes.FAVORITES, Routes.NOTIFICATIONS, Routes.YOU]);
+// KitsuLAN: главная инстанса — корневой экран телефона (Р174).
+const BOTTOM_NAV_ROOT_ROUTES = new Set<string>([HOME_PATH, Routes.ME, Routes.FAVORITES, Routes.NOTIFICATIONS, Routes.YOU]);
 
 export function shouldShowMobileBottomNav({mobileLayoutEnabled, pathname}: MobileBottomNavVisibilityQuery): boolean {
 	if (!mobileLayoutEnabled) {

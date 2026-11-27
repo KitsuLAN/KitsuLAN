@@ -21,8 +21,8 @@ interface WindowLayoutProps {
 	readonly className?: string;
 	/** Звонок во весь экран: только страница. */
 	readonly fullscreen: boolean;
-	/** Экран телефона по маршруту: `list` — рейл и колонка, `chat` — страница. */
-	readonly screen: 'list' | 'chat';
+	/** Экран телефона по маршруту: `list` — рейл и колонка, `chat` — страница, `home` — рейл и главная. */
+	readonly screen: 'list' | 'chat' | 'home';
 	readonly rail: ReactNode;
 	readonly nagbars: ReactNode;
 	readonly content: ReactNode;
@@ -93,7 +93,8 @@ export const WindowLayout = observer(
 				case 'content':
 					return content;
 				case 'user-area':
-					return userArea ?? null;
+					// Мало места (главная без колонки, узкое место темы) — сжатая панель: аватар и меню (Р178).
+					return userArea === null ? null : <div className={styles.userArea}>{userArea}</div>;
 				default:
 					return undefined;
 			}

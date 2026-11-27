@@ -14,6 +14,7 @@ import {useLocation} from '@app/features/platform/components/router/RouterReact'
 import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import type {User} from '@app/features/user/models/User';
 import {useConnectedVoiceSession} from '@app/features/voice/hooks/useConnectedVoiceSession';
+import {HOME_PATH, isHomePath} from '@app/kitsulan/home/HomeRoutes';
 import {MessagesNavButton} from '@app/kitsulan/navigation/MessagesNavButton';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -43,8 +44,11 @@ export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) =>
 	const lastChannelRef = useRef<{guildId: string | null; channelId: string | null} | null>(null);
 	const [voiceLobbyOpen, setVoiceLobbyOpen] = useState(false);
 	const [voiceLobbyLoaded, setVoiceLobbyLoaded] = useState(false);
-	// KitsuLAN: личные открывает своя вкладка «Сообщения» — «Главная» в них не подсвечивается.
-	const isHomeActive = Routes.isChannelRoute(location.pathname) && !Routes.isDMRoute(location.pathname);
+	// KitsuLAN: «Главная» — главная инстанса (Р174) и сообщества; личные открывает своя вкладка
+	// «Сообщения» — «Главная» в них не подсвечивается.
+	const isHomeActive =
+		isHomePath(location.pathname) ||
+		(Routes.isChannelRoute(location.pathname) && !Routes.isDMRoute(location.pathname));
 	const isNotificationsActive = location.pathname === Routes.NOTIFICATIONS;
 	const isYouActive = location.pathname === Routes.YOU;
 	const {channel: voiceChannel, guild: voiceGuild, isConnected: isConnectedToVoice} = useConnectedVoiceSession();
@@ -67,12 +71,14 @@ export const MobileBottomNav = observer(({currentUser}: MobileBottomNavProps) =>
 			lastChannelRef.current = {guildId: Navigation.guildId, channelId: Navigation.channelId};
 		}
 	}, [location.pathname]);
+	// KitsuLAN: «Главная» ведёт к главной инстанса (Р174); с «Уведомлений» и «Вас» — назад к каналу, как
+	// у Fluxer.
 	const handleHomeNavigation = useCallback(() => {
 		const last = lastChannelRef.current;
 		if (last?.channelId && (isNotificationsActive || isYouActive)) {
 			NavigationCommands.selectChannel(last.guildId ?? undefined, last.channelId);
 		} else {
-			NavigationCommands.deselectGuild();
+			RouterUtils.transitionTo(HOME_PATH);
 		}
 	}, [isNotificationsActive, isYouActive]);
 	const handleNavigation = useCallback(

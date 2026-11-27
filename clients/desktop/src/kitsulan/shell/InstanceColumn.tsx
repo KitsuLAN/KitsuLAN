@@ -37,7 +37,8 @@ function instanceAddress(input: string): string | null {
 }
 
 /** Адрес нового инстанса: окно оболочки пойдёт входить именно туда (Р109). */
-function AddInstanceForm({x, y, onAdd}: {x: number; y: number; onAdd: (instanceUrl: string) => void}) {
+/** Форма адреса инстанса — у колонки и по просьбе окна, когда колонки нет (вид «список»). */
+export function AddInstanceForm({x, y, onAdd}: {x: number; y: number; onAdd: (instanceUrl: string) => void}) {
 	const [value, setValue] = useState('');
 	const [error, setError] = useState(false);
 	const submit = (event: FormEvent) => {
@@ -137,7 +138,7 @@ export function InstanceColumn({
 
 	const openMenu = (event: MouseEvent, slotId: string) => {
 		event.preventDefault();
-		if (state.slots.length > 1) setMenu({slotId, x: event.clientX, y: event.clientY});
+		setMenu({slotId, x: event.clientX, y: event.clientY});
 	};
 
 	return (
@@ -224,15 +225,27 @@ export function InstanceColumn({
 			)}
 			{menu !== null && (
 				<div className={styles.menu} style={{left: menu.x, top: menu.y}} onPointerDown={(event) => event.stopPropagation()}>
+					{state.slots.length > 1 && (
+						<button
+							type="button"
+							className={styles.menuItem}
+							onClick={() => {
+								slots.remove(menu.slotId);
+								setMenu(null);
+							}}
+						>
+							{shellText.remove}
+						</button>
+					)}
 					<button
 						type="button"
 						className={styles.menuItem}
 						onClick={() => {
-							slots.remove(menu.slotId);
+							slots.setPresentation('list');
 							setMenu(null);
 						}}
 					>
-						{shellText.remove}
+						{shellText.asList}
 					</button>
 				</div>
 			)}

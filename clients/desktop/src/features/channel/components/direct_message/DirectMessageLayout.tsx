@@ -13,7 +13,6 @@ import {useLocation, useParams} from '@app/features/platform/components/router/R
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import Users from '@app/features/user/state/Users';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
-import {InstanceHome} from '@app/kitsulan/home/InstanceHome';
 import {RegionSlot} from '@app/kitsulan/layout/RegionSlots';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -30,6 +29,14 @@ const NO_COMMUNITIES_SUBTITLE_DESCRIPTOR = msg({
 	message: 'Open an invite link to join a community.',
 	comment:
 		'Text under the heading on the home page when the instance turns off direct messages and friends and the user is in no community.',
+});
+const PICK_CONVERSATION_TITLE = msg({
+	message: 'Your direct messages',
+	comment: 'Heading of the direct messages page when no conversation is open.',
+});
+const PICK_CONVERSATION_SUBTITLE = msg({
+	message: 'Pick a conversation on the left or start a new one.',
+	comment: 'Text under the heading of the direct messages page when no conversation is open.',
 });
 
 interface DMLayoutProps {
@@ -63,7 +70,8 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 			return children;
 		}
 		if (RuntimeConfig.friendsDisabled) {
-			// KitsuLAN: друзей нет — справа главная инстанса (Ш5.4а, Р110).
+			// KitsuLAN: друзей нет, главная — своя страница за домиком (Р174): здесь — личные, справа
+			// пусто, пока беседа не выбрана.
 			return directMessagesDisabled ? (
 				<EmptyStateView
 					title={i18n._(NO_COMMUNITIES_TITLE_DESCRIPTOR)}
@@ -71,7 +79,11 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 					data-flx="channel.direct-message.dm-layout.render-content.no-communities"
 				/>
 			) : (
-				<InstanceHome />
+				<EmptyStateView
+					title={i18n._(PICK_CONVERSATION_TITLE)}
+					subtitle={i18n._(PICK_CONVERSATION_SUBTITLE)}
+					data-flx="kitsulan.dm-layout.pick-conversation"
+				/>
 			);
 		}
 		return (
