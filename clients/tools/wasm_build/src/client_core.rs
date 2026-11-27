@@ -15,8 +15,9 @@ use std::path::Path;
 use tempfile::TempDir;
 
 const NAME: &str = "kitsulan_client_core";
-/// Бюджет размера `.wasm` до сжатия: первый замер 26.11.2026 — 149 КиБ, запас около четверти.
-const WASM_SIZE_BUDGET_BYTES: u64 = 192 * 1024;
+/// Бюджет размера `.wasm` до сжатия. Первый замер 26.11.2026 — 149 КиБ (бюджет 192 КиБ); с моделью
+/// потоков (Ш5.3в) 27.11.2026 — 242 КиБ, 73 КиБ в gzip: бюджет 256 КиБ, решение владельца.
+const WASM_SIZE_BUDGET_BYTES: u64 = 256 * 1024;
 
 pub(crate) fn build_client_core_wasm(app_dir: &Path, wasm_bindgen: &OsStr) -> Result<()> {
     let crate_dir = app_dir.join("../core");

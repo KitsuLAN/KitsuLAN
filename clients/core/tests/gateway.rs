@@ -156,15 +156,265 @@ fn handshake_identifies_then_reports_connected() {
         }
         other => panic!("ждали Sync, пришло {other:?}"),
     }
-    let synced = synced(1, vec![]);
-    let out = g.handle(20, Input::Frame(synced.clone()));
-    assert_eq!(
-        out,
-        vec![
-            Output::Emit(Event::State(State::Connected)),
-            Output::Emit(Event::Frame(synced))
-        ]
+    let out = g.handle(20, Input::Frame(synced(0, vec![])));
+    assert_eq!(out[0], Output::Emit(Event::State(State::Connected)));
+    // Интерфейсу — `Synced`, собранный из модели (Ш5.3в).
+    match &out[1..] {
+        [Output::Emit(Event::Frame(bytes))] => {
+            let frame = ServerFrame::decode(bytes.as_slice()).expect("кадр");
+            assert!(matches!(
+                frame.kind,
+                Some(server_frame::Kind::Synced(ref s)) if s.session_id == b"session"
+            ));
+        }
+        other => panic!("ждали один кадр Synced, пришло {other:?}"),
+    }
+}
+
+// --- Модель и версии потоков (Ш5.3в) ---
+
+const GUILD: u64 = 7;
+
+fn structure(channels: &[(u64, &str)]) -> gw::GuildStructure {
+    use kitsulan_client_core::proto::kitsulan::guild::v1::{Channel, Guild};
+    gw::GuildStructure {
+        guild: Some(Guild {
+            guild_id: GUILD,
+            name: "нора".into(),
+            ..Default::default()
+        }),
+        channels: channels
+            .iter()
+            .map(|(id, name)| Channel {
+                channel_id: *id,
+                guild_id: GUILD,
+                name: (*name).into(),
+                ..Default::default()
+            })
+            .collect(),
+        roles: vec![],
+    }
+}
+
+fn synced_with(
+    account_version: u64,
+    guild_version: u64,
+    with: Option<gw::GuildStructure>,
+) -> Vec<u8> {
+    frame(
+        0,
+        server_frame::Kind::Synced(gw::Synced {
+            session_id: b"session".to_vec(),
+            account_version,
+            guilds: vec![gw::GuildSync {
+                guild_id: GUILD,
+                version: guild_version,
+                structure: with,
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+    )
+}
+
+fn resync(g: &mut Gateway, at: u64) -> Vec<Output> {
+    g.handle(at, Input::Closed { code: 1006 });
+    g.handle(at + 10, Input::Timer(Timer::Reconnect));
+    g.handle(at + 10, Input::Opened);
+    g.handle(at + 20, Input::Frame(hello()));
+    let invalid = frame(
+        0,
+        server_frame::Kind::InvalidSession(gw::InvalidSession {
+            resumable: false,
+            ..Default::default()
+        }),
     );
+    g.handle(at + 30, Input::Frame(invalid))
+}
+
+fn emitted_synced(out: &[Output]) -> gw::Synced {
+    out.iter()
+        .find_map(|o| match o {
+            Output::Emit(Event::Frame(bytes)) => {
+                match ServerFrame::decode(bytes.as_slice()).ok()?.kind {
+                    Some(server_frame::Kind::Synced(synced)) => Some(synced),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+        .expect("Synced для интерфейса")
+}
+
+fn stream_version(seq: u64, kind: gw::StreamKind, id: u64, version: u64) -> Vec<u8> {
+    frame(
+        seq,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::StreamVersion(gw::StreamVersion {
+                kind: kind as i32,
+                id,
+                version,
+            })),
+        }),
+    )
+}
+
+#[test]
+fn resync_sends_model_versions_and_gets_a_full_snapshot_from_a_difference() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    g.handle(
+        20,
+        Input::Frame(synced_with(5, 3, Some(structure(&[(70, "общий")])))),
+    );
+
+    // После обрыва и истёкшей сессии — Sync с версиями модели, а не с нулями.
+    let out = resync(&mut g, 100);
+    match sent(&out).as_slice() {
+        [client_frame::Kind::Sync(sync)] => {
+            assert_eq!(sync.account_version, 5);
+            assert_eq!(
+                sync.guilds,
+                vec![gw::GuildVersion {
+                    guild_id: GUILD,
+                    version: 3
+                }]
+            );
+        }
+        other => panic!("ждали Sync, пришло {other:?}"),
+    }
+
+    // Разница без структуры — интерфейс всё равно получает структуру из модели.
+    let out = g.handle(140, Input::Frame(synced_with(5, 3, None)));
+    let full = emitted_synced(&out);
+    let channels = &full.guilds[0]
+        .structure
+        .as_ref()
+        .expect("структура из модели")
+        .channels;
+    assert_eq!(channels[0].name, "общий");
+}
+
+#[test]
+fn structure_events_and_versions_update_the_model() {
+    use kitsulan_client_core::proto::kitsulan::guild::v1::Channel;
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    g.handle(
+        20,
+        Input::Frame(synced_with(5, 3, Some(structure(&[(70, "общий")])))),
+    );
+
+    let created = frame(
+        1,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::ChannelCreated(gw::ChannelCreated {
+                channel: Some(Channel {
+                    channel_id: 71,
+                    guild_id: GUILD,
+                    name: "флуд".into(),
+                    ..Default::default()
+                }),
+                state: None,
+            })),
+        }),
+    );
+    g.handle(30, Input::Frame(created));
+    g.handle(
+        31,
+        Input::Frame(stream_version(2, gw::StreamKind::Guild, GUILD, 4)),
+    );
+    // Версии аккаунта — подряд: 7 ждёт пропущенную 6.
+    g.handle(
+        32,
+        Input::Frame(stream_version(3, gw::StreamKind::Account, 1, 7)),
+    );
+
+    let out = resync(&mut g, 100);
+    match sent(&out).as_slice() {
+        [client_frame::Kind::Sync(sync)] => {
+            assert_eq!(sync.account_version, 5);
+            assert_eq!(sync.guilds[0].version, 4);
+        }
+        other => panic!("ждали Sync, пришло {other:?}"),
+    }
+    let full = emitted_synced(&g.handle(140, Input::Frame(synced_with(5, 4, None))));
+    let names: Vec<_> = full.guilds[0]
+        .structure
+        .as_ref()
+        .expect("структура")
+        .channels
+        .iter()
+        .map(|c| c.name.clone())
+        .collect();
+    assert_eq!(names, vec!["общий", "флуд"]);
+
+    // Пришла 6 — версия сдвигается сразу до 7.
+    g.handle(
+        150,
+        Input::Frame(stream_version(1, gw::StreamKind::Account, 1, 6)),
+    );
+    g.handle(
+        151,
+        Input::Frame(stream_version(2, gw::StreamKind::Account, 1, 7)),
+    );
+    let out = resync(&mut g, 200);
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Sync(sync)] if sync.account_version == 7
+    ));
+}
+
+#[test]
+fn joined_guild_without_a_known_version_is_asked_in_full_and_stop_forgets_the_model() {
+    use kitsulan_client_core::proto::kitsulan::guild::v1::Guild;
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    g.handle(
+        20,
+        Input::Frame(synced_with(5, 3, Some(structure(&[(70, "общий")])))),
+    );
+
+    // Вступил в сообщество 99: снимок есть, версии снимок не несёт.
+    let joined = frame(
+        1,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::GuildCreated(gw::GuildCreated {
+                snapshot: Some(gw::GuildSnapshot {
+                    guild: Some(Guild {
+                        guild_id: 99,
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                }),
+            })),
+        }),
+    );
+    g.handle(30, Input::Frame(joined));
+    let out = resync(&mut g, 100);
+    match sent(&out).as_slice() {
+        [client_frame::Kind::Sync(sync)] => {
+            let ids: Vec<_> = sync.guilds.iter().map(|v| v.guild_id).collect();
+            assert_eq!(ids, vec![GUILD]);
+        }
+        other => panic!("ждали Sync, пришло {other:?}"),
+    }
+
+    // Выход и новый вход — модель пустая, версии нулевые.
+    g.handle(140, Input::Stop);
+    g.handle(150, Input::Start);
+    g.handle(150, Input::Opened);
+    let out = g.handle(160, Input::Frame(hello()));
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Sync(sync)] if sync.account_version == 0 && sync.guilds.is_empty()
+    ));
 }
 
 #[test]
