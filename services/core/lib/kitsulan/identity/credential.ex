@@ -16,6 +16,10 @@ defmodule Kitsulan.Identity.Credential do
 
     # Когда секрет задан или сменён последний раз (у пароля — смена пароля).
     field :secret_changed_at, :utc_datetime_usec
+
+    # Перебор пароля (Р151): неудачи подряд и до какого времени вход закрыт.
+    field :failed_attempts, :integer, default: 0
+    field :locked_until, :utc_datetime_usec
     timestamps()
   end
 end
