@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use prost::Message as _;
 
 use crate::channels::{Channels, Fetch, Verdict};
+use crate::model::Model;
 use crate::proto::common::ClientInfo;
 use crate::proto::gateway::{
     self as gw, ClientFrame, Heartbeat, Resume, ServerFrame, Sync, client_frame, event,
@@ -22,6 +23,7 @@ use crate::proto::gateway::{
 };
 use crate::proto::message::GetChannelChangesResponse;
 use crate::rng::Rng;
+use crate::store::MemoryStore;
 
 /// Версия протокола шлюза, которую понимает клиент.
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -222,6 +224,8 @@ pub struct Gateway {
     now: u64,
     rng: Rng,
     channels: Channels,
+    /// Потоки аккаунта и структуры сообществ с версиями (Ш5.3в); в браузере — в памяти (Р107).
+    model: Model<MemoryStore>,
     out: Vec<Output>,
 }
 
@@ -251,6 +255,7 @@ impl Gateway {
             now: 0,
             rng: Rng::new(config.seed),
             channels: Channels::default(),
+            model: Model::new(MemoryStore::default()),
             out: Vec::new(),
         }
     }
@@ -329,6 +334,8 @@ impl Gateway {
         self.member_lists.clear();
         self.presence_dirty = false;
         self.typing_sent.clear();
+        // Выход: модель — чужая для следующего входа.
+        self.model = Model::new(MemoryStore::default());
         for timer in [
             Timer::Open,
             Timer::Hello,
@@ -530,7 +537,6 @@ impl Gateway {
                 // Статус уже ушёл в Sync.
                 self.presence_dirty = false;
                 self.live();
-                self.out.push(Output::Emit(Event::Frame(bytes)));
                 // Головы всех видимых каналов — сообществ и личных: остальные пропали.
                 let visible: HashSet<u64> = synced
                     .channel_states
@@ -538,7 +544,15 @@ impl Gateway {
                     .map(|state| state.channel_id)
                     .collect();
                 self.channels.retain(&visible);
-                for state in &synced.channel_states {
+                let states = synced.channel_states.clone();
+                // Сервер прислал разницу от версий модели — интерфейсу нужен полный снимок.
+                let full = ServerFrame {
+                    seq: 0,
+                    kind: Some(server_frame::Kind::Synced(self.model.apply_synced(synced))),
+                };
+                self.out
+                    .push(Output::Emit(Event::Frame(full.encode_to_vec())));
+                for state in &states {
                     self.track(state);
                 }
                 self.resend_subscriptions();
@@ -615,13 +629,15 @@ impl Gateway {
     /// `Synced` несёт всё.
     fn sync(&mut self) {
         self.socket = Socket::Handshake;
+        // Что модель уже знает — сервер пришлёт только разницу (Ш5.3в).
+        let (account_version, guilds) = self.model.known();
         self.send(client_frame::Kind::Sync(Sync {
             token: self.token.clone(),
             client: Some(self.client.clone()),
             protocol_version: PROTOCOL_VERSION,
             status: self.status,
-            account_version: 0,
-            guilds: Vec::new(),
+            account_version,
+            guilds,
         }));
     }
 
@@ -647,6 +663,8 @@ impl Gateway {
 
     fn event(&mut self, event: gw::Event, bytes: Vec<u8>) {
         use event::Kind;
+        // Потоки аккаунта и структуры сообществ — в модель, до интерфейса.
+        self.model.apply_event(&event, self.now);
         if let Some(Kind::TypingStarted(typing)) = &event.kind {
             self.typing_interval_ms = (u64::from(typing.ttl_ms) / 2).max(1_000);
         }

@@ -6,12 +6,16 @@
 //!   (`docs/contracts/transport.md`, § 2).
 //! - [`channels`] — синхронизация каналов по `pts` (Р19): применить, пропустить повтор, догнать
 //!   пропуск.
+//! - [`model`] — модель потоков аккаунта и структуры сообществ с версиями (Ш5.3в) поверх
+//!   хранилища [`store`]; в браузере — в памяти (Р107).
 //! - драйвер браузера (`wasm`) — WebSocket, таймеры и `fetch` вокруг машины состояний.
 
 pub mod channels;
 pub mod gateway;
+pub mod model;
 pub mod proto;
 mod rng;
+pub mod store;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm;
