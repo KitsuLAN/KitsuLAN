@@ -13,7 +13,7 @@ defmodule Kitsulan.Messages.Commands do
   `{:reaction_updated, изменение}` и `{:pin_updated, изменение}`.
   """
 
-  alias Kitsulan.{Error, OfflineAction, Relationships, Repo, Snowflake}
+  alias Kitsulan.{Error, OfflineAction, Relationships, Repo}
   alias Kitsulan.Guilds.{Permissions, State}
   alias Kitsulan.Messages.{Mentions, Message, ReadStates, Store}
 
@@ -199,7 +199,6 @@ defmodule Kitsulan.Messages.Commands do
       Repo.transaction(fn ->
         {message, pts} =
           Store.insert!(%{
-            id: Snowflake.next_id(),
             channel_id: channel_id,
             author_id: actor,
             content: content,
@@ -210,8 +209,11 @@ defmodule Kitsulan.Messages.Commands do
             nonce: attrs.nonce
           })
 
-        ReadStates.mark_read!(actor, channel_id, message.id)
-        ReadStates.add_mention!(Map.new(notified, &{&1, state.members[&1].joined_at}), channel_id)
+        guild_id = state.guild.id
+        ReadStates.mark_read!(guild_id, actor, channel_id, message.id)
+
+        joined = Map.new(notified, &{&1, state.members[&1].joined_at})
+        ReadStates.add_mention!(guild_id, joined, channel_id)
         {message, pts}
       end)
 

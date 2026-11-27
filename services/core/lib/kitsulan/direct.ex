@@ -15,10 +15,10 @@ defmodule Kitsulan.Direct do
   import Ecto.Query
 
   alias Kitsulan.{Error, Relationships, Repo, Snowflake}
-  alias Kitsulan.Direct.{Commands, Participant, Server}
-  alias Kitsulan.Guilds.{Channel, Member}
+  alias Kitsulan.Direct.{Channel, Commands, Participant, Server}
+  alias Kitsulan.Guilds.Member
   alias Kitsulan.Identity.User
-  alias Kitsulan.Messages.ChannelState
+  alias Kitsulan.Messages.{ChannelState, Stream}
 
   @type view :: %{
           participant: Participant.t(),
@@ -44,15 +44,16 @@ defmodule Kitsulan.Direct do
     end
   end
 
-  # Канал и две строки участников; одновременное открытие с двух сторон
-  # упрётся в уникальность пары — тогда канал уже есть.
+  # Поток, канал пары и две строки участников; одновременное открытие с двух
+  # сторон упрётся в уникальность пары — тогда канал уже есть.
   defp create(user_id, peer_id) do
     now = DateTime.utc_now()
     id = Snowflake.next_id()
 
     result =
       Repo.transaction(fn ->
-        Repo.insert!(%Channel{id: id, guild_id: nil, kind: :direct, name: ""})
+        Stream.insert!(id, :direct)
+        Repo.insert!(Channel.pair(id, user_id, peer_id))
 
         for {who, with, visible} <- [{user_id, peer_id, true}, {peer_id, user_id, false}] do
           Repo.insert!(%Participant{

@@ -4,12 +4,12 @@ defmodule Kitsulan.Guilds.Channel do
 
   @type t :: %__MODULE__{}
 
-  # Числа 1–3 — значения guild.v1.ChannelKind; 4 — личный канал (Ш4б), его
-  # `guild_id` — nil, наружу он виден как direct.v1.DirectChannel.
-  schema "channels" do
+  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–3 —
+  # значения guild.v1.ChannelKind.
+  schema "guild_channels" do
     field :guild_id, :id
     field :parent_id, :id
-    field :kind, Ecto.Enum, values: [text: 1, voice: 2, category: 3, direct: 4]
+    field :kind, Ecto.Enum, values: [text: 1, voice: 2, category: 3]
     field :name, :string
     field :topic, :string, default: ""
     field :position, :integer, default: 0

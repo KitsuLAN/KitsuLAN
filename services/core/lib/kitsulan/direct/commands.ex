@@ -12,7 +12,9 @@ defmodule Kitsulan.Direct.Commands do
   всегда, как править своё после блокировки.
   """
 
-  alias Kitsulan.{Direct, Error, OfflineAction, Repo, Snowflake}
+  import Ecto.Query
+
+  alias Kitsulan.{Direct, Error, OfflineAction, Repo}
   alias Kitsulan.Direct.{Participant, State}
   alias Kitsulan.Messages.{Message, ReadStates, Store}
   alias Kitsulan.Settings.NotificationSetting
@@ -54,7 +56,6 @@ defmodule Kitsulan.Direct.Commands do
       Repo.transaction(fn ->
         {message, pts} =
           Store.insert!(%{
-            id: Snowflake.next_id(),
             channel_id: channel_id,
             author_id: me.user_id,
             content: content,
@@ -62,8 +63,8 @@ defmodule Kitsulan.Direct.Commands do
             nonce: attrs.nonce
           })
 
-        ReadStates.mark_read!(me.user_id, channel_id, message.id)
-        ReadStates.add_mention!(%{peer.user_id => peer.joined_at}, channel_id)
+        ReadStates.mark_read!(nil, me.user_id, channel_id, message.id)
+        ReadStates.add_mention!(nil, %{peer.user_id => peer.joined_at}, channel_id)
         {message, pts}
       end)
 
@@ -185,43 +186,50 @@ defmodule Kitsulan.Direct.Commands do
     end
   end
 
-  @doc "Уведомления личного канала (Р52) — по времени действия, как у гильдии."
+  @doc """
+  Уведомления личного канала (Р52) — по времени действия, как у гильдии.
+  Строка — в общей таблице настроек с `guild_id` nil; писатель строк канала
+  один — его процесс, поэтому без upsert.
+  """
   def set_notifications(%State{} = state, user_id, attrs) do
-    with {:ok, me} <- participant(state, user_id),
+    with {:ok, _me} <- participant(state, user_id),
          :ok <- check_values(attrs) do
       issued = OfflineAction.issued_at(attrs.issued_at_ms)
+      target = setting_query(user_id, state.channel_id)
+      current = Repo.one(target)
 
-      if me.settings_updated_at_ms > issued do
-        {:ok, %{setting: setting(me), applied: false}, state, []}
+      if current && current.updated_at_ms > issued do
+        {:ok, %{setting: current, applied: false}, state, []}
       else
-        me =
-          save!(me,
-            level: attrs.level,
-            muted: attrs.muted,
-            muted_until_ms: attrs.muted_until_ms,
-            settings_updated_at_ms: issued
-          )
+        values = %{
+          level: attrs.level,
+          muted: attrs.muted,
+          muted_until_ms: attrs.muted_until_ms,
+          updated_at_ms: issued
+        }
 
-        setting = setting(me)
+        setting =
+          if current do
+            Repo.update_all(target, set: Map.to_list(values))
+            struct(current, values)
+          else
+            Repo.insert!(
+              struct(
+                NotificationSetting,
+                Map.merge(values, %{user_id: user_id, channel_id: state.channel_id})
+              )
+            )
+          end
 
-        {:ok, %{setting: setting, applied: true}, put_in(state.participants[user_id], me),
+        {:ok, %{setting: setting, applied: true}, state,
          [{:notification_settings_updated, user_id, setting}]}
       end
     end
   end
 
-  @doc "Настройка уведомлений личного канала в виде NotificationSettings (guild_id 0)."
-  @spec setting(Participant.t()) :: NotificationSetting.t()
-  def setting(%Participant{} = me) do
-    %NotificationSetting{
-      guild_id: 0,
-      user_id: me.user_id,
-      channel_id: me.channel_id,
-      level: me.level,
-      muted: me.muted,
-      muted_until_ms: me.muted_until_ms,
-      updated_at_ms: me.settings_updated_at_ms
-    }
+  defp setting_query(user_id, channel_id) do
+    from s in NotificationSetting,
+      where: s.user_id == ^user_id and s.channel_id == ^channel_id and is_nil(s.guild_id)
   end
 
   # --- Внутреннее ---

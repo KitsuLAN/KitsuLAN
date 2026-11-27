@@ -154,7 +154,6 @@ defmodule Kitsulan.Messages do
 
     with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
       state = channel_state(channel_id)
-      oldest = Repo.one(from c in Change, where: c.channel_id == ^channel_id, select: min(c.pts))
 
       cond do
         since_pts >= state.pts ->
@@ -165,7 +164,8 @@ defmodule Kitsulan.Messages do
               batch(guild_id, channel_id, [], viewer)
             )}}
 
-        oldest == nil or since_pts < oldest - 1 ->
+        # Журнал помнит изменения после горизонта; раньше — уже нет (Р38).
+        since_pts < state.horizon_pts ->
           {messages, _older, _newer} =
             page(from(m in Message, where: m.channel_id == ^channel_id), nil, @too_long_messages)
 
@@ -195,7 +195,12 @@ defmodule Kitsulan.Messages do
             end)
             |> Map.new()
 
-          messages = Repo.all(from m in Message, where: m.id in ^Map.keys(first_upsert))
+          messages =
+            Repo.all(
+              from m in Message,
+                where: m.channel_id == ^channel_id and m.id in ^Map.keys(first_upsert)
+            )
+
           batch = batch(guild_id, channel_id, messages, viewer)
           by_id = Map.new(batch.messages, &{&1.id, &1})
 
@@ -228,9 +233,11 @@ defmodule Kitsulan.Messages do
       # Чьи сообщения не в счёт — читается здесь, не в процессе гильдии.
       filter = Map.put(filter, :blocked, Relationships.blocked_ids(viewer))
 
+      owner = if guild_id == 0, do: nil, else: guild_id
+
       view =
-        viewer
-        |> ReadStates.ack!(channel_id, message_id, member, filter)
+        owner
+        |> ReadStates.ack!(viewer, channel_id, message_id, member, filter)
         |> Map.put(:guild_id, guild_id)
 
       # Другим устройствам того же пользователя — ReadStateUpdated.

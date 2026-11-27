@@ -15,6 +15,7 @@ defmodule Kitsulan.Guilds.Commands do
   alias Kitsulan.{Error, Repo, Secret, Snowflake}
   alias Kitsulan.Guilds.{Ban, Channel, Invite, Member, Overwrite, Permissions, Role, State}
   alias Kitsulan.Identity.User
+  alias Kitsulan.Messages.Stream
 
   @max_channels 500
   @max_roles 250
@@ -88,6 +89,8 @@ defmodule Kitsulan.Guilds.Commands do
 
       channel =
         Repo.transaction(fn ->
+          Stream.insert!(id, :guild)
+
           channel =
             Repo.insert!(
               struct(

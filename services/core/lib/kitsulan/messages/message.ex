@@ -1,25 +1,31 @@
 defmodule Kitsulan.Messages.Message do
-  @moduledoc "Сообщение канала. Id — Snowflake: внутри канала строго растёт."
-  use Kitsulan.Schema
+  @moduledoc """
+  Сообщение канала. Ключ — (`channel_id`, `id`) (Р91); id — Snowflake, внутри
+  канала строго растёт: его выдаёт голова потока (`Kitsulan.Messages.Store`).
+  """
+  use Ecto.Schema
 
   @type t :: %__MODULE__{}
 
+  @primary_key false
+  @timestamps_opts [type: :utc_datetime_usec]
   schema "messages" do
-    field :channel_id, :id
+    field :channel_id, :id, primary_key: true
+    field :id, :id, primary_key: true
     field :author_id, :id
     field :content, :string
     field :edited_at, :utc_datetime_usec
     field :edit_issued_at_ms, :integer, default: 0
     field :reply_to_id, :id
-    field :mention_user_ids, {:array, :integer}, default: []
-    field :mention_role_ids, {:array, :integer}, default: []
+    field :mention_user_ids, Kitsulan.OptionalList, of: :integer, default: []
+    field :mention_role_ids, Kitsulan.OptionalList, of: :integer, default: []
     field :mention_everyone, :boolean, default: false
     field :nonce, Kitsulan.UInt64, default: 0
     field :created_pts, :integer
 
     # Сводка реакций (Р75): эмодзи в порядке появления и сколько каждым.
-    field :reaction_emojis, {:array, :string}, default: []
-    field :reaction_counts, {:array, :integer}, default: []
+    field :reaction_emojis, Kitsulan.OptionalList, of: :string, default: []
+    field :reaction_counts, Kitsulan.OptionalList, of: :integer, default: []
     field :pinned_at, :utc_datetime_usec
 
     # Кто чем отреагировал: user_id => [эмодзи] — только для тех, кому

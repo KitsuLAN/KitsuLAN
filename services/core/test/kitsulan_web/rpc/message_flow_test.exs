@@ -221,12 +221,72 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
 
   test "журнал уже не помнит пропущенного — ChannelTooLong", %{conn: conn} = ctx do
     for n <- 1..3, do: {:ok, _} = send_message(conn, ctx, ctx.owner, "#{n}")
-    Repo.delete_all(from c in Change, where: c.channel_id == ^ctx.channel_id and c.pts < 4)
+
+    # Изменения старше срока журнала: уборка стирает их и сдвигает горизонт
+    # в голове потока.
+    long_ago = DateTime.add(DateTime.utc_now(), -31 * 86_400, :second)
+
+    Repo.update_all(from(c in Change, where: c.channel_id == ^ctx.channel_id and c.pts < 4),
+      set: [inserted_at: long_ago]
+    )
+
+    assert %{changes: 3} = Kitsulan.Janitor.sweep()
+    assert Repo.get(Kitsulan.Messages.ChannelState, ctx.channel_id).horizon_pts == 3
 
     {:ok, %{result: {:too_long, too_long}}} = changes(conn, ctx, ctx.user, 0)
 
     assert Enum.map(too_long.messages, & &1.content) == ["до вступления", "1", "2", "3"]
     assert too_long.pts == 4
+  end
+
+  test "id сообщений канала не идут назад и при отставших часах", %{conn: conn} = ctx do
+    {:ok, first} = send_message(conn, ctx, ctx.owner, "раньше")
+
+    # Голова потока помнит id из «будущего» — как после перезапуска ядра с
+    # часами, отставшими от прошлого запуска.
+    ahead = first.message.message_id + (1 <<< 40)
+
+    Repo.update_all(
+      from(s in Kitsulan.Messages.ChannelState, where: s.channel_id == ^ctx.channel_id),
+      set: [last_issued_id: ahead]
+    )
+
+    {:ok, second} = send_message(conn, ctx, ctx.owner, "позже")
+    assert second.message.message_id == ahead + 1
+
+    {:ok, page} = history(conn, ctx, ctx.owner)
+    assert Enum.map(Enum.take(page.messages, -2), & &1.content) == ["раньше", "позже"]
+  end
+
+  test "выход из сообщества уносит прочитанное", %{conn: conn} = ctx do
+    {:ok, sent} = send_message(conn, ctx, ctx.owner, "прочитай")
+    read_state(conn, ctx, ctx.user, sent.message.message_id)
+
+    rows = fn ->
+      Repo.aggregate(
+        from(r in Kitsulan.Messages.ReadState, where: r.user_id == ^ctx.user_id),
+        :count
+      )
+    end
+
+    assert rows.() == 1
+
+    leave = %G.LeaveGuildRequest{guild_id: ctx.guild_id}
+    {:ok, _} = call(conn, "kitsulan.guild.v1.GuildService", "LeaveGuild", leave, token: ctx.user)
+    assert rows.() == 0
+  end
+
+  test "пустые списки сообщения хранятся как NULL, читаются пустыми", %{conn: conn} = ctx do
+    {:ok, sent} = send_message(conn, ctx, ctx.owner, "без упоминаний")
+
+    %{rows: [[users, roles, emojis]]} =
+      Repo.query!(
+        "SELECT mention_user_ids, mention_role_ids, reaction_emojis FROM messages WHERE id = $1",
+        [sent.message.message_id]
+      )
+
+    assert {users, roles, emojis} == {nil, nil, nil}
+    assert sent.message.mention_user_ids == []
   end
 
   test "непрочитанное считает сервер; до вступления — не непрочитанное", %{conn: conn} = ctx do

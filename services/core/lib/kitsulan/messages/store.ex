@@ -17,7 +17,7 @@ defmodule Kitsulan.Messages.Store do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Repo}
+  alias Kitsulan.{Error, Repo, Snowflake}
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.{Change, ChannelState, Emoji, Message, Reaction, Revision}
 
@@ -58,9 +58,9 @@ defmodule Kitsulan.Messages.Store do
     do: Repo.one(from m in Message, where: m.author_id == ^author and m.nonce == ^nonce)
 
   def fetch(channel_id, message_id) do
-    case Repo.get(Message, message_id) do
-      %Message{channel_id: ^channel_id} = message -> {:ok, message}
-      _ -> {:error, Error.new(:not_found, "сообщение не найдено")}
+    case Repo.get_by(Message, channel_id: channel_id, id: message_id) do
+      %Message{} = message -> {:ok, message}
+      nil -> {:error, Error.new(:not_found, "сообщение не найдено")}
     end
   end
 
@@ -68,7 +68,7 @@ defmodule Kitsulan.Messages.Store do
   def reply_to(_channel_id, 0), do: nil
 
   def reply_to(channel_id, id) do
-    if Repo.exists?(from m in Message, where: m.id == ^id and m.channel_id == ^channel_id), do: id
+    if Repo.exists?(from m in Message, where: m.channel_id == ^channel_id and m.id == ^id), do: id
   end
 
   @doc "Сообщения канала среди `ids` — для удаления."
@@ -77,11 +77,15 @@ defmodule Kitsulan.Messages.Store do
 
   # --- Изменения ---
 
-  @doc "Новое сообщение: `pts`, строка, запись в журнал. `fields` — поля `Message` с `id`."
+  @doc """
+  Новое сообщение: id и `pts` от головы потока, строка, запись в журнал.
+  `fields` — поля `Message` без `id`. Id — Snowflake, но не меньше «последний
+  выданный + 1»: после перезапуска с отставшими часами id не идут назад.
+  """
   @spec insert!(map()) :: {Message.t(), pos_integer()}
-  def insert!(%{id: id, channel_id: channel_id} = fields) do
-    pts = bump_pts(channel_id, {:set, id})
-    message = Repo.insert!(struct(Message, Map.put(fields, :created_pts, pts)))
+  def insert!(%{channel_id: channel_id} = fields) do
+    {id, pts} = issue!(channel_id, Snowflake.next_id())
+    message = Repo.insert!(struct(Message, Map.merge(fields, %{id: id, created_pts: pts})))
     record_change(channel_id, pts, :upsert, [id])
     {message, pts}
   end
@@ -110,7 +114,7 @@ defmodule Kitsulan.Messages.Store do
   @doc "Удаление пачки: строки (версии — каскадом), последнее сообщение, `pts`, надгробие."
   @spec delete!(non_neg_integer(), [non_neg_integer()]) :: pos_integer()
   def delete!(channel_id, ids) do
-    Repo.delete_all(from m in Message, where: m.id in ^ids)
+    Repo.delete_all(from m in Message, where: m.channel_id == ^channel_id and m.id in ^ids)
 
     last =
       Repo.one(from m in Message, where: m.channel_id == ^channel_id, select: max(m.id)) || 0
@@ -135,7 +139,7 @@ defmodule Kitsulan.Messages.Store do
     with {:ok, emoji} <- Emoji.check(emoji),
          {:ok, message} <- fetch(channel_id, message_id) do
       cond do
-        reacted?(message.id, user_id, emoji) ->
+        reacted?(message, user_id, emoji) ->
           {:ok, :unchanged}
 
         emoji not in message.reaction_emojis and
@@ -155,7 +159,7 @@ defmodule Kitsulan.Messages.Store do
   def remove_reaction(channel_id, message_id, user_id, emoji) do
     with {:ok, emoji} <- Emoji.check(emoji),
          {:ok, message} <- fetch(channel_id, message_id) do
-      if reacted?(message.id, user_id, emoji) do
+      if reacted?(message, user_id, emoji) do
         {:ok, change} = Repo.transaction(fn -> react!(message, user_id, emoji, -1) end)
         {:ok, {:changed, change}}
       else
@@ -211,15 +215,18 @@ defmodule Kitsulan.Messages.Store do
   @doc "Сообщения глазами читателя: его реакции — для `Reaction.me`."
   @spec with_reactions([Message.t()], non_neg_integer()) :: [Message.t()]
   def with_reactions(messages, viewer) do
-    case for(m <- messages, m.reaction_emojis != [], do: m.id) do
+    case for(m <- messages, m.reaction_emojis != [], do: m) do
       [] ->
         messages
 
-      ids ->
+      [%Message{channel_id: channel_id} | _] = reacted ->
+        ids = Enum.map(reacted, & &1.id)
+
         mine =
           Repo.all(
             from r in Reaction,
-              where: r.message_id in ^ids and r.user_id == ^viewer,
+              where: r.channel_id == ^channel_id and r.message_id in ^ids,
+              where: r.user_id == ^viewer,
               select: {r.message_id, r.emoji}
           )
           |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
@@ -238,7 +245,9 @@ defmodule Kitsulan.Messages.Store do
   def with_reactors(%Message{} = message) do
     reacted =
       Repo.all(
-        from r in Reaction, where: r.message_id == ^message.id, select: {r.user_id, r.emoji}
+        from r in Reaction,
+          where: r.channel_id == ^message.channel_id and r.message_id == ^message.id,
+          select: {r.user_id, r.emoji}
       )
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
@@ -247,11 +256,20 @@ defmodule Kitsulan.Messages.Store do
 
   # --- Люди пачки (Р20) ---
 
-  @doc "Сообщения, на которые отвечают сообщения пачки: id → сообщение."
+  @doc """
+  Сообщения, на которые отвечают сообщения пачки: id → сообщение. Ответ —
+  только в своём канале (`reply_to/2`), пачка — из одного канала.
+  """
   def replies(messages) do
     case messages |> Enum.map(& &1.reply_to_id) |> Enum.reject(&is_nil/1) do
-      [] -> %{}
-      ids -> Repo.all(from m in Message, where: m.id in ^ids) |> Map.new(&{&1.id, &1})
+      [] ->
+        %{}
+
+      ids ->
+        channel_id = hd(messages).channel_id
+
+        Repo.all(from m in Message, where: m.channel_id == ^channel_id and m.id in ^ids)
+        |> Map.new(&{&1.id, &1})
     end
   end
 
@@ -271,6 +289,8 @@ defmodule Kitsulan.Messages.Store do
   # Прежний текст и когда он появился — создание или прошлая правка.
   defp keep_revision!(message) do
     Repo.insert!(%Revision{
+      id: Snowflake.next_id(),
+      channel_id: message.channel_id,
       message_id: message.id,
       content: message.content,
       created_at: message.edited_at || message.inserted_at
@@ -280,7 +300,7 @@ defmodule Kitsulan.Messages.Store do
     boundary =
       Repo.one(
         from r in Revision,
-          where: r.message_id == ^message.id,
+          where: r.channel_id == ^message.channel_id and r.message_id == ^message.id,
           order_by: [desc: r.created_at],
           offset: ^(@max_revisions - 1),
           limit: 1,
@@ -289,16 +309,20 @@ defmodule Kitsulan.Messages.Store do
 
     if boundary do
       Repo.delete_all(
-        from r in Revision, where: r.message_id == ^message.id and r.created_at < ^boundary
+        from r in Revision,
+          where: r.channel_id == ^message.channel_id and r.message_id == ^message.id,
+          where: r.created_at < ^boundary
       )
     end
   end
 
-  defp reacted?(message_id, user_id, emoji) do
-    Repo.exists?(
-      from r in Reaction,
-        where: r.message_id == ^message_id and r.user_id == ^user_id and r.emoji == ^emoji
-    )
+  defp reacted?(message, user_id, emoji),
+    do: Repo.exists?(reaction_query(message, user_id, emoji))
+
+  defp reaction_query(message, user_id, emoji) do
+    from r in Reaction,
+      where: r.channel_id == ^message.channel_id and r.message_id == ^message.id,
+      where: r.user_id == ^user_id and r.emoji == ^emoji
   end
 
   defp pinned_count(channel_id) do
@@ -312,12 +336,14 @@ defmodule Kitsulan.Messages.Store do
   # сообщении, `pts`, журнал.
   defp react!(message, user_id, emoji, delta) do
     if delta > 0 do
-      Repo.insert!(%Reaction{message_id: message.id, user_id: user_id, emoji: emoji})
+      Repo.insert!(%Reaction{
+        channel_id: message.channel_id,
+        message_id: message.id,
+        user_id: user_id,
+        emoji: emoji
+      })
     else
-      Repo.delete_all(
-        from r in Reaction,
-          where: r.message_id == ^message.id and r.user_id == ^user_id and r.emoji == ^emoji
-      )
+      Repo.delete_all(reaction_query(message, user_id, emoji))
     end
 
     {emojis, counts, count} =
@@ -371,6 +397,34 @@ defmodule Kitsulan.Messages.Store do
     pts = bump_pts(message.channel_id, nil)
     record_change(message.channel_id, pts, :upsert, [message.id])
     pts
+  end
+
+  # Id нового сообщения и его pts одним обновлением головы потока: id — не
+  # меньше «последний выданный + 1», чтобы порядок по id не зависел от часов.
+  defp issue!(channel_id, candidate) do
+    {1, [%{pts: pts, last_issued_id: id}]} =
+      Repo.insert_all(
+        ChannelState,
+        [
+          %{channel_id: channel_id, pts: 1, last_message_id: candidate, last_issued_id: candidate}
+        ],
+        on_conflict:
+          from(s in ChannelState,
+            update: [
+              inc: [pts: 1],
+              set: [
+                last_issued_id:
+                  fragment("GREATEST(?, EXCLUDED.last_issued_id)", s.last_issued_id + 1),
+                last_message_id:
+                  fragment("GREATEST(?, EXCLUDED.last_issued_id)", s.last_issued_id + 1)
+              ]
+            ]
+          ),
+        conflict_target: :channel_id,
+        returning: [:pts, :last_issued_id]
+      )
+
+    {id, pts}
   end
 
   # Следующий pts канала; `{:set, id}` заодно ставит последнее сообщение.

@@ -10,6 +10,7 @@ defmodule Kitsulan.Messages.Reaction do
 
   @primary_key false
   schema "message_reactions" do
+    field :channel_id, :id, primary_key: true
     field :message_id, :id, primary_key: true
     field :user_id, :id, primary_key: true
     field :emoji, :string, primary_key: true

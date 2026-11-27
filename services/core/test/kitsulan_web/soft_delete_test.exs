@@ -180,7 +180,15 @@ defmodule KitsulanWeb.SoftDeleteTest do
       })
     end
 
-    assert %{guild_invites: 1, revoked_devices: 1} = Janitor.sweep()
+    for {n, used_at} <- [{1, long_ago}, {2, recently}, {3, nil}] do
+      Repo.insert!(%Kitsulan.Identity.RecoveryCode{
+        user_id: ctx.owner_id,
+        code_hash: <<n>>,
+        used_at: used_at
+      })
+    end
+
+    assert %{guild_invites: 1, revoked_devices: 1, used_recovery_codes: 1} = Janitor.sweep()
 
     assert Repo.get(Kitsulan.Guilds.Invite, "fresh")
     refute Repo.get(Kitsulan.Guilds.Invite, "old")
