@@ -203,3 +203,10 @@
 	min-height: 6rem;
 	padding: 1rem;
 }
+
+/* KitsuLAN: предпросмотр не загрузился. */
+.previewFailed {
+	font-size: 0.875rem;
+	line-height: 1.25rem;
+	color: var(--text-primary-muted);
+}

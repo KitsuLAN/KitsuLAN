@@ -9663,6 +9663,11 @@ msgstr "Couldn't load bans"
 msgid "Couldn't load invites"
 msgstr "Couldn't load invites"
 
+#. Shown in an unread channel card in the inbox when its message preview failed to load.
+#: src/features/app/components/floating/UnreadChannelsContent.tsx
+msgid "Couldn't load messages"
+msgstr "Couldn't load messages"
+
 #. Notice in a forum channel when loading posts fails.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Couldn't load posts. Try again later."
