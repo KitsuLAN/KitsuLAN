@@ -126,4 +126,5 @@ defmodule Kitsulan.Common.V1.InstanceInfo do
 
   field :public_key, 1, type: :bytes, json_name: "publicKey"
   field :name, 2, type: :string
+  field :description, 3, type: :string
 end

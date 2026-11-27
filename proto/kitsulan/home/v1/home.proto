@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+// Главная инстанса (Ш5.4а, Р110–Р121): страница, которую задаёт администратор
+// инстанса, — текст, ссылки, закреплённые сообщества, срочное объявление.
+// Приходит потоком инстанса «версия + снимок» (Р112): `gateway.v1.Sync` несёт
+// версию, `Synced` и `InstanceHomeUpdated` — страницу. Видна только вошедшим
+// (Р111); до входа — визитка `common.v1.InstanceInfo.description`.
+package kitsulan.home.v1;
+
+service HomeService {
+  // Заменить страницу целиком (только администратор инстанса, Р113).
+  // `expected_version` — версия, которую правил администратор: другая —
+  // `CONFLICT`, текущая страница — в подробностях (`HomeState`).
+  rpc UpdateInstanceHome(UpdateInstanceHomeRequest) returns (UpdateInstanceHomeResponse);
+}
+
+// Страница целиком. Пределы: 64 КиБ закодированной, 50 блоков, 25
+// закреплённых сообществ на всю страницу.
+message HomePage {
+  repeated HomeBlock blocks = 1;
+  // Нет — объявления нет.
+  HomeNotice notice = 2;
+}
+
+// Блок страницы (Р116): порядок — порядок в `HomePage.blocks`.
+message HomeBlock {
+  // Snowflake блока; 0 в правке — новый, id выдаст сервер.
+  fixed64 id = 1;
+  HomeBlockWidth width = 2;
+  HomeAudience audience = 3;
+  oneof kind {
+    HomeText text = 10;
+    HomeLinks links = 11;
+    HomeCommunities communities = 12;
+  }
+}
+
+// На широком экране «половина» встаёт рядом с соседней половиной; на узком —
+// всё в одну колонку.
+enum HomeBlockWidth {
+  HOME_BLOCK_WIDTH_UNSPECIFIED = 0;
+  HOME_BLOCK_WIDTH_FULL = 1;
+  HOME_BLOCK_WIDTH_HALF = 2;
+}
+
+// Кому показывать блок (Р115): новичок — пока не нажал «Понятно».
+enum HomeAudience {
+  HOME_AUDIENCE_UNSPECIFIED = 0;
+  HOME_AUDIENCE_EVERYONE = 1;
+  HOME_AUDIENCE_NEWCOMERS = 2;
+}
+
+// Markdown, как в сообщениях; до 4000 символов.
+message HomeText {
+  string markdown = 1;
+}
+
+// До 20 ссылок; адрес — только http(s), до 2000 символов; подпись — до 100.
+message HomeLinks {
+  repeated HomeLink links = 1;
+}
+
+message HomeLink {
+  string title = 1;
+  string url = 2;
+}
+
+// Закреплённые сообщества (Р114): карточки и вступление — `GetHomeLive` и
+// `JoinGuildFromHome` (Ш5.4а, часть 2).
+message HomeCommunities {
+  repeated CommunityRef communities = 1;
+}
+
+// Сообщество — пара (инстанс, id), как `identity.v1.UserHome` (Р121): пустой
+// ключ — этот инстанс. Сообщества других инстансов — веха 2 (Р95), пока
+// правка их отклоняет.
+message CommunityRef {
+  bytes instance_key = 1;
+  fixed64 guild_id = 2;
+}
+
+// Срочное объявление — полоса над клиентом (Р116).
+message HomeNotice {
+  // Snowflake объявления: новое объявление — новый id, закрытое человеком
+  // клиент помнит по нему. 0 в правке — новое, id выдаст сервер.
+  fixed64 id = 1;
+  // До 300 символов, без Markdown.
+  string text = 2;
+  // Когда показывать; 0 — сразу и без конца.
+  int64 starts_at_ms = 3;
+  int64 ends_at_ms = 4;
+}
+
+// Страница и её версия: подробность отказа `UpdateInstanceHome`.
+message HomeState {
+  uint64 version = 1;
+  HomePage page = 2;
+}
+
+message UpdateInstanceHomeRequest {
+  uint64 expected_version = 1;
+  HomePage page = 2;
+}
+
+message UpdateInstanceHomeResponse {
+  // Новая версия; страница с выданными id приходит событием
+  // `InstanceHomeUpdated` всем сессиям, и этой тоже.
+  uint64 version = 1;
+  HomePage page = 2;
+}

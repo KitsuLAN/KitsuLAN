@@ -11,24 +11,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed={}", root.display());
     // Шлюз тянет за собой остальные пакеты, в том числе команды сообщений (догонка каналов).
     let mut descriptors = protox::compile(["kitsulan/gateway/v1/gateway.proto"], [&root])?;
-    opaque_mutation(&mut descriptors);
+    // Мутацию (Ш5.3г) ядро не разбирает: конверт собирает само, тело — из интерфейса.
+    opaque(&mut descriptors, "ClientFrame", "mutation");
+    // Главную инстанса (Ш5.4а) ядро хранит и отдаёт интерфейсу как есть.
+    opaque(&mut descriptors, "Synced", "home");
+    opaque(&mut descriptors, "InstanceHomeUpdated", "page");
     prost_build::Config::new().compile_fds(descriptors)?;
     Ok(())
 }
 
-/// Мутацию (Ш5.3г) ядро не разбирает: конверт собирает само, тело — из интерфейса. Поле
-/// `ClientFrame.mutation` для ядра — байты: на проводе вложенное сообщение и байты одинаковы, а
-/// типизированное поле потянуло бы в WASM кодек всех команд.
-fn opaque_mutation(descriptors: &mut prost_types::FileDescriptorSet) {
-    let field = descriptors
+/// Поле, которое ядро не разбирает, для ядра — байты: на проводе вложенное сообщение и байты
+/// одинаковы, а типизированное поле потянуло бы в WASM кодек чужих сообщений. Пустые байты и
+/// отсутствие поля для ядра неразличимы — такие поля читаются по версии, а не по наличию.
+fn opaque(descriptors: &mut prost_types::FileDescriptorSet, message: &str, field: &str) {
+    let found = descriptors
         .file
         .iter_mut()
         .filter(|file| file.package() == "kitsulan.gateway.v1")
         .flat_map(|file| file.message_type.iter_mut())
-        .filter(|message| message.name() == "ClientFrame")
-        .flat_map(|message| message.field.iter_mut())
-        .find(|field| field.name() == "mutation")
-        .expect("ClientFrame.mutation в контракте");
-    field.set_type(Type::Bytes);
-    field.type_name = None;
+        .filter(|m| m.name() == message)
+        .flat_map(|m| m.field.iter_mut())
+        .find(|f| f.name() == field)
+        .unwrap_or_else(|| panic!("{message}.{field} в контракте"));
+    found.set_type(Type::Bytes);
+    found.type_name = None;
 }

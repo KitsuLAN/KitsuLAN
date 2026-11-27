@@ -188,6 +188,7 @@ defmodule Kitsulan.Gateway.V1.Sync do
   field :status, 4, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
   field :account_version, 5, type: :uint64, json_name: "accountVersion"
   field :guilds, 6, repeated: true, type: Kitsulan.Gateway.V1.GuildVersion
+  field :instance_version, 7, type: :uint64, json_name: "instanceVersion"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildVersion do
@@ -406,6 +407,8 @@ defmodule Kitsulan.Gateway.V1.Synced do
     json_name: "readStates"
 
   field :users, 11, repeated: true, type: Kitsulan.Identity.V1.User
+  field :instance_version, 12, type: :uint64, json_name: "instanceVersion"
+  field :home, 13, type: Kitsulan.Home.V1.HomePage
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -653,6 +656,25 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.StreamVersion,
     json_name: "streamVersion",
     oneof: 0
+
+  field :instance_home_updated, 31,
+    type: Kitsulan.Gateway.V1.InstanceHomeUpdated,
+    json_name: "instanceHomeUpdated",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.InstanceHomeUpdated do
+  @moduledoc """
+  Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.InstanceHomeUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :version, 1, type: :uint64
+  field :page, 2, type: Kitsulan.Home.V1.HomePage
 end
 
 defmodule Kitsulan.Gateway.V1.GuildCreated do

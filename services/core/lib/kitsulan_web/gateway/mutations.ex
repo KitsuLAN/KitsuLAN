@@ -15,19 +15,20 @@ defmodule KitsulanWeb.Gateway.Mutations do
   alias KitsulanWeb.Connect.Context
   alias KitsulanWeb.Rpc.{MessageService, RelationshipService, SettingsService}
 
-  # Вид мутации → обработчик команды (тот же, что у Connect).
+  # Вид мутации → команда Connect: тот же обработчик и та же проверка прав
+  # (`auth` в объявлении `rpc`), что у её вызова по HTTP.
   @handlers %{
-    send_message: {MessageService, :send_message},
-    edit_message: {MessageService, :edit_message},
-    delete_messages: {MessageService, :delete_messages},
-    add_reaction: {MessageService, :add_reaction},
-    remove_reaction: {MessageService, :remove_reaction},
-    pin_message: {MessageService, :pin_message},
-    unpin_message: {MessageService, :unpin_message},
-    ack_read: {MessageService, :ack_read},
-    set_user_settings: {SettingsService, :set_user_settings},
-    set_notification_settings: {SettingsService, :set_notification_settings},
-    set_blocked: {RelationshipService, :set_blocked}
+    send_message: {MessageService, "SendMessage"},
+    edit_message: {MessageService, "EditMessage"},
+    delete_messages: {MessageService, "DeleteMessages"},
+    add_reaction: {MessageService, "AddReaction"},
+    remove_reaction: {MessageService, "RemoveReaction"},
+    pin_message: {MessageService, "PinMessage"},
+    unpin_message: {MessageService, "UnpinMessage"},
+    ack_read: {MessageService, "AckRead"},
+    set_user_settings: {SettingsService, "SetUserSettings"},
+    set_notification_settings: {SettingsService, "SetNotificationSettings"},
+    set_blocked: {RelationshipService, "SetBlocked"}
   }
 
   @doc "Выполнить мутацию или отдать сохранённый ответ."
@@ -50,13 +51,16 @@ defmodule KitsulanWeb.Gateway.Mutations do
 
   # Старше срока журнала — отказ: такой клиент сначала получает снимок (Р89).
   defp execute(kind, request, mutation, context) do
-    {module, function} = Map.fetch!(@handlers, kind)
+    {module, method} = Map.fetch!(@handlers, kind)
+    {:ok, rpc} = module.__connect_rpc__(method)
 
-    if too_old?(mutation.issued_at_ms),
-      do:
-        {:error,
-         Error.invalid("issued_at_ms", "мутация старше срока журнала — сначала получите снимок")},
-      else: apply(module, function, [request, context])
+    if too_old?(mutation.issued_at_ms) do
+      {:error,
+       Error.invalid("issued_at_ms", "мутация старше срока журнала — сначала получите снимок")}
+    else
+      with :ok <- Connect.authorize(rpc.auth, context.user),
+           do: apply(module, rpc.function, [request, context])
+    end
   end
 
   defp too_old?(issued_at_ms) when issued_at_ms <= 0, do: false

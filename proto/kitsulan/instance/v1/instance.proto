@@ -117,6 +117,8 @@ message UpdateInstanceSettingsRequest {
   optional RegistrationMode registration = 2;
   // Сколько дней хранить журнал изменений каналов (Р38), 1–365.
   optional uint32 change_log_days = 3;
+  // Визитка (Р111): строка описания, до 200 символов; пустая — без описания.
+  optional string description = 4;
 }
 
 message UpdateInstanceSettingsResponse {

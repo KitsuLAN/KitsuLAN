@@ -78,7 +78,11 @@ defmodule KitsulanWeb.Gateway.Session do
           Kitsulan.Identity.Device.t(),
           pid(),
           Presence.status(),
-          %{account_version: non_neg_integer(), guilds: %{non_neg_integer() => non_neg_integer()}}
+          %{
+            account_version: non_neg_integer(),
+            guilds: %{non_neg_integer() => non_neg_integer()},
+            instance_version: non_neg_integer()
+          }
         ) :: {:ok, pid(), binary()} | {:error, term()}
   def start(user, device, connection, status, known) do
     id = :crypto.strong_rand_bytes(16)
@@ -138,6 +142,10 @@ defmodule KitsulanWeb.Gateway.Session do
     Phoenix.PubSub.subscribe(Kitsulan.PubSub, "user:#{args.user.id}")
     Phoenix.PubSub.subscribe(Kitsulan.PubSub, "device:#{args.device_id}")
 
+    # Поток инстанса — главная (Ш5.4а, Р112): подписка до чтения в `Sync`,
+    # правка между ними придёт событием и не потеряется.
+    Phoenix.PubSub.subscribe(Kitsulan.PubSub, Kitsulan.Home.topic())
+
     {:ok,
      %__MODULE__{
        id: args.id,
@@ -196,7 +204,12 @@ defmodule KitsulanWeb.Gateway.Session do
 
     {views, heads} = ReadStates.views(user_id, channels)
     ids = Enum.map(channels, &{&1.guild_id, &1.channel_id})
-    frame = Wire.synced(state.id, state.user, account, guilds, ids, heads, views)
+
+    # Главная — только если у клиента другая версия.
+    {home_version, page} = Kitsulan.Home.current()
+    home = %{version: home_version, page: if(home_version != known.instance_version, do: page)}
+
+    frame = Wire.synced(state.id, state.user, account, guilds, ids, heads, views, home)
 
     direct =
       Map.new(direct, fn view ->
@@ -405,6 +418,10 @@ defmodule KitsulanWeb.Gateway.Session do
   # Поток аккаунта дошёл до версии (Р87) — следом за событием изменения.
   def handle_info({:account_version, version}, state),
     do: emit(state, Wire.stream_version(:account, state.user.id, version))
+
+  # Главная инстанса изменилась (Ш5.4а): страница целиком несёт и версию.
+  def handle_info({:instance_home, version, page}, state),
+    do: emit(state, Wire.instance_home_updated(version, page))
 
   # --- Мимолётное от процессов гильдий ---
 

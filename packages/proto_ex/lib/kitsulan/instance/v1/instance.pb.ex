@@ -126,6 +126,7 @@ defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsRequest do
     enum: true
 
   field :change_log_days, 3, proto3_optional: true, type: :uint32, json_name: "changeLogDays"
+  field :description, 4, proto3_optional: true, type: :string
 end
 
 defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsResponse do

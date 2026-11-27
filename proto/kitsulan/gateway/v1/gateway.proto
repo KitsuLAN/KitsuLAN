@@ -25,6 +25,7 @@ package kitsulan.gateway.v1;
 import "kitsulan/common/v1/common.proto";
 import "kitsulan/direct/v1/direct.proto";
 import "kitsulan/guild/v1/guild.proto";
+import "kitsulan/home/v1/home.proto";
 import "kitsulan/identity/v1/identity.proto";
 import "kitsulan/message/v1/message.proto";
 import "kitsulan/relationship/v1/relationship.proto";
@@ -123,6 +124,8 @@ message Sync {
   uint64 account_version = 5;
   // Сообщества, структура которых у клиента есть, и её версии (Р86).
   repeated GuildVersion guilds = 6;
+  // Версия главной инстанса (Ш5.4а, Р112); 0 — главной у клиента нет.
+  uint64 instance_version = 7;
 }
 
 message GuildVersion {
@@ -254,6 +257,11 @@ message Synced {
   repeated kitsulan.message.v1.ReadState read_states = 10;
   // Собеседники личных каналов и заблокированные: объект не позже своего id.
   repeated kitsulan.identity.v1.User users = 11;
+  // Текущая версия главной инстанса (Ш5.4а, Р112) — её клиент пришлёт в
+  // следующем `Sync`.
+  uint64 instance_version = 12;
+  // Главная — если у клиента другая версия; нет — не менялась.
+  kitsulan.home.v1.HomePage home = 13;
 }
 
 // Сообщество в `Synced`.
@@ -341,7 +349,15 @@ message Event {
     // Мимолётное.
     MemberListUpdate member_list_update = 29;
     StreamVersion stream_version = 30;
+    // Долговечное.
+    InstanceHomeUpdated instance_home_updated = 31;
   }
+}
+
+// Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.
+message InstanceHomeUpdated {
+  uint64 version = 1;
+  kitsulan.home.v1.HomePage page = 2;
 }
 
 // Пользователь вступил в гильдию или она снова доступна.

@@ -86,7 +86,8 @@ defmodule KitsulanWeb.Gateway.Connection do
             # Что у клиента уже есть (Ш5.3б): версии потоков.
             known = %{
               account_version: sync.account_version,
-              guilds: Map.new(sync.guilds, &{&1.guild_id, &1.version})
+              guilds: Map.new(sync.guilds, &{&1.guild_id, &1.version}),
+              instance_version: sync.instance_version
             }
 
             {:ok, session, ready} = Session.start(user, device, self(), status, known)

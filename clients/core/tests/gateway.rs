@@ -297,6 +297,58 @@ fn resync_sends_model_versions_and_gets_a_full_snapshot_from_a_difference() {
     assert_eq!(channels[0].name, "общий");
 }
 
+/// Главная инстанса (Ш5.4а): ядро хранит страницу байтами и отдаёт как есть.
+#[test]
+fn instance_home_is_kept_by_version_and_updated_by_event() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let page = b"page-v1".to_vec();
+    let first = frame(
+        0,
+        server_frame::Kind::Synced(gw::Synced {
+            session_id: b"session".to_vec(),
+            instance_version: 1,
+            home: page.clone(),
+            ..Default::default()
+        }),
+    );
+    assert_eq!(
+        emitted_synced(&g.handle(20, Input::Frame(first))).home,
+        page
+    );
+
+    // Событие правки — новая страница и версия.
+    let updated = frame(
+        1,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::InstanceHomeUpdated(gw::InstanceHomeUpdated {
+                version: 2,
+                page: b"page-v2".to_vec(),
+            })),
+        }),
+    );
+    g.handle(30, Input::Frame(updated));
+
+    // После обрыва — Sync с версией главной; та же версия — страница из модели.
+    let out = resync(&mut g, 100);
+    match sent(&out).as_slice() {
+        [client_frame::Kind::Sync(sync)] => assert_eq!(sync.instance_version, 2),
+        other => panic!("ждали Sync, пришло {other:?}"),
+    }
+    let same = frame(
+        0,
+        server_frame::Kind::Synced(gw::Synced {
+            session_id: b"session".to_vec(),
+            instance_version: 2,
+            ..Default::default()
+        }),
+    );
+    let full = emitted_synced(&g.handle(140, Input::Frame(same)));
+    assert_eq!((full.instance_version, full.home), (2, b"page-v2".to_vec()));
+}
+
 #[test]
 fn structure_events_and_versions_update_the_model() {
     use kitsulan_client_core::proto::kitsulan::guild::v1::Channel;
