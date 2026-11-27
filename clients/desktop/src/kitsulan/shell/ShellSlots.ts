@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Колонка инстансов оболочки (Р108): места окон, их порядок и выбранное. Порядок и привязки
+// хранятся на устройстве; счётчики — только в памяти, их присылают сами окна.
+
+import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
+
+/** Место в колонке: одно окно Fluxer, один аккаунт на одном инстансе. */
+export interface Slot {
+	readonly id: string;
+	/** Аккаунт окна; `null` — в окне ещё никто не вошёл. */
+	readonly accountKey: string | null;
+	readonly instanceUrl: string | null;
+	readonly instanceName: string | null;
+	readonly iconUrl: string | null;
+	readonly userName: string | null;
+	readonly mentions: number;
+	readonly unread: boolean;
+}
+
+export interface ShellState {
+	readonly slots: ReadonlyArray<Slot>;
+	readonly activeId: string;
+}
+
+const STORAGE_KEY = 'kitsulan.shell.slots';
+
+type StoredSlot = Pick<Slot, 'id' | 'accountKey' | 'instanceUrl' | 'instanceName' | 'iconUrl' | 'userName'>;
+
+interface Stored {
+	readonly slots: ReadonlyArray<StoredSlot>;
+	readonly activeId: string;
+}
+
+function newSlot(): Slot {
+	return {
+		id: crypto.randomUUID(),
+		accountKey: null,
+		instanceUrl: null,
+		instanceName: null,
+		iconUrl: null,
+		userName: null,
+		mentions: 0,
+		unread: false,
+	};
+}
+
+/**
+ * Аккаунт, с которым вкладка Fluxer работала до оболочки (`AuthSessionStorageKey.ActiveAccountKey`):
+ * первое окно колонки продолжает его, а не просит войти заново.
+ */
+const FLUXER_ACTIVE_ACCOUNT_KEY = 'fluxer:auth:active-account-key';
+
+// Хранилище недоступно (приватное окно, запрет сайта) — колонка живёт в памяти до перезагрузки.
+function load(): ShellState {
+	try {
+		const raw = localStorage.getItem(STORAGE_KEY);
+		if (raw !== null) {
+			const stored = JSON.parse(raw) as Stored;
+			const slots = stored.slots.map((slot) => ({...slot, mentions: 0, unread: false}));
+			if (slots.length > 0) {
+				const activeId = slots.some((slot) => slot.id === stored.activeId) ? stored.activeId : slots[0].id;
+				return {slots, activeId};
+			}
+		}
+	} catch {}
+	let accountKey: string | null = null;
+	try {
+		accountKey = localStorage.getItem(FLUXER_ACTIVE_ACCOUNT_KEY) || null;
+	} catch {}
+	const first = {...newSlot(), accountKey};
+	return {slots: [first], activeId: first.id};
+}
+
+function save(state: ShellState): void {
+	const stored: Stored = {
+		activeId: state.activeId,
+		slots: state.slots.map(({id, accountKey, instanceUrl, instanceName, iconUrl, userName}) => ({
+			id,
+			accountKey,
+			instanceUrl,
+			instanceName,
+			iconUrl,
+			userName,
+		})),
+	};
+	try {
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+	} catch {}
+}
+
+type Listener = () => void;
+
+/** Состояние колонки для `useSyncExternalStore`: неизменяемые снимки, подписка без MobX. */
+export class ShellSlots {
+	private state: ShellState = load();
+	private readonly listeners = new Set<Listener>();
+
+	readonly subscribe = (listener: Listener): (() => void) => {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	};
+
+	readonly snapshot = (): ShellState => this.state;
+
+	activate(id: string): void {
+		if (id === this.state.activeId || !this.state.slots.some((slot) => slot.id === id)) return;
+		this.set({...this.state, activeId: id});
+	}
+
+	/** Соседнее место по кругу. */
+	cycle(step: 1 | -1): void {
+		const {slots, activeId} = this.state;
+		const index = slots.findIndex((slot) => slot.id === activeId);
+		this.activate(slots[(index + step + slots.length) % slots.length].id);
+	}
+
+	/** Новое окно для входа в инстанс по адресу `instanceUrl`; сразу выбрано. */
+	add(instanceUrl: string): void {
+		const slot = {...newSlot(), instanceUrl};
+		this.set({slots: [...this.state.slots, slot], activeId: slot.id});
+	}
+
+	/** Убрать окно из колонки (аккаунт в его хранилище остаётся до выхода). Последнее не убирается. */
+	remove(id: string): void {
+		const slots = this.state.slots.filter((slot) => slot.id !== id);
+		if (slots.length === 0 || slots.length === this.state.slots.length) return;
+		const activeId = id === this.state.activeId ? slots[0].id : this.state.activeId;
+		this.set({slots, activeId});
+	}
+
+	/** Переставить место `id` на позицию `index` (перетаскивание). */
+	move(id: string, index: number): void {
+		const slots = [...this.state.slots];
+		const from = slots.findIndex((slot) => slot.id === id);
+		if (from < 0) return;
+		const [slot] = slots.splice(from, 1);
+		slots.splice(Math.max(0, Math.min(index, slots.length)), 0, slot);
+		this.set({...this.state, slots});
+	}
+
+	/** Сообщение окна этого места. */
+	receive(id: string, message: FrameToShell): void {
+		switch (message.type) {
+			case 'identity':
+				this.update(id, {
+					accountKey: message.accountKey,
+					instanceUrl: message.instanceUrl,
+					instanceName: message.instanceName,
+					iconUrl: message.iconUrl,
+					userName: message.userName,
+				});
+				return;
+			case 'signed-out':
+				this.update(id, {accountKey: null, userName: null, mentions: 0, unread: false});
+				return;
+			case 'counters':
+				this.update(id, {mentions: message.mentions, unread: message.unread});
+				return;
+			case 'show':
+				this.activate(id);
+				return;
+			case 'cycle':
+				this.cycle(message.step);
+				return;
+		}
+	}
+
+	private update(id: string, patch: Partial<Slot>): void {
+		const slots = this.state.slots.map((slot) => (slot.id === id ? {...slot, ...patch} : slot));
+		this.set({...this.state, slots});
+	}
+
+	private set(next: ShellState): void {
+		const persisted = (state: ShellState) =>
+			JSON.stringify([
+				state.activeId,
+				state.slots.map((s) => [s.id, s.accountKey, s.instanceUrl, s.instanceName, s.iconUrl, s.userName]),
+			]);
+		if (persisted(next) !== persisted(this.state)) save(next);
+		this.state = next;
+		for (const listener of this.listeners) listener();
+	}
+}

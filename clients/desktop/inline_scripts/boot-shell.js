@@ -1,6 +1,9 @@
 (() => {
 	const RESTORE_GRACE_MS = 1500;
 	const paint = () => {
+		// KitsuLAN: верхнее окно — оболочка с колонкой инстансов, заставку Fluxer рисует каждое её окно
+		// само (Ш5.3д, Р109).
+		if (window.self === window.top) return;
 		try {
 			var LS = localStorage,
 				root = document.getElementById('root');
