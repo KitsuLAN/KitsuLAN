@@ -290,6 +290,27 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     assert sent.message.mention_user_ids == []
   end
 
+  test "отстал больше своего предела (Р105) — сразу последние сообщения", %{conn: conn} = ctx do
+    for n <- 1..3, do: {:ok, _} = send_message(conn, ctx, ctx.owner, "#{n}")
+
+    lagging = fn max_lag ->
+      request = %M.GetChannelChangesRequest{
+        channel_id: ctx.channel_id,
+        since_pts: 0,
+        max_lag: max_lag
+      }
+
+      {:ok, %{result: result}} =
+        call(conn, @messages, "GetChannelChanges", request, token: ctx.user)
+
+      result
+    end
+
+    # Голова — pts 4, отставание 4: предел 2 — ChannelTooLong, 10 — обычная догонка.
+    assert {:too_long, %{pts: 4}} = lagging.(2)
+    assert {:changes, %{pts: 4}} = lagging.(10)
+  end
+
   test "непрочитанное считает сервер; до вступления — не непрочитанное", %{conn: conn} = ctx do
     assert %{unread_count: 0, mention_count: 0} = read_state(conn, ctx, ctx.user)
 

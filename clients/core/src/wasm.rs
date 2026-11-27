@@ -29,6 +29,10 @@ use crate::gateway::{Config, Event, Gateway, Input, Output, State, Timer};
 use crate::proto::common::ClientInfo;
 use crate::proto::message::{AckReadRequest, GetChannelChangesRequest};
 
+/// Предел отставания догонки канала (Р105): дальше — последние сообщения вместо долгой догонки.
+/// Ядро ограничивает его сверху; выбор по сети (меньше по мобильной) — у нативного клиента.
+const MAX_LAG: u32 = 1_000;
+
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_name = setTimeout)]
@@ -185,6 +189,7 @@ impl Driver {
             channel_id: fetch.channel_id,
             since_pts: fetch.since_pts,
             limit: 0,
+            max_lag: MAX_LAG,
         }
         .encode_to_vec();
         let token = self.token.clone();

@@ -282,6 +282,7 @@ defmodule Kitsulan.Message.V1.GetChannelChangesRequest do
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :since_pts, 3, type: :uint64, json_name: "sincePts"
   field :limit, 4, type: :uint32
+  field :max_lag, 5, type: :uint32, json_name: "maxLag"
 end
 
 defmodule Kitsulan.Message.V1.GetChannelChangesResponse do

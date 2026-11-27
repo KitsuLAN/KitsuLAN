@@ -320,6 +320,11 @@ message GetChannelChangesRequest {
   uint64 since_pts = 3;
   // 0 — по умолчанию ядра.
   uint32 limit = 4;
+  // Предел отставания (Р105): голова канала ушла от `since_pts` дальше —
+  // сразу `ChannelTooLong`, последние сообщения вместо долгой догонки. Его
+  // называет клиент (по мобильной сети — меньше); 0 — по умолчанию ядра;
+  // ядро ограничивает сверху.
+  uint32 max_lag = 5;
 }
 
 message GetChannelChangesResponse {
