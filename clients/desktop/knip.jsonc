@@ -1,0 +1,49 @@
+// Поиск мёртвого кода клиента: `pnpm knip` (файлы, экспорты, зависимости без пользователей; Р179).
+// Входы, которые knip не найдёт сам: service worker и воркеры, модули, которые конфиг сборки
+// подставляет по пути (отложенный интерфейс десктопа, строгий assert), и модуль заставки окна,
+// который вставляется в boot-shell.js. Экспорт, нужный только внутри своего файла, — не находка.
+// Запуск — закреплённая версия в отдельном окружении (`pnpm dlx`): knip 5 не работает с TypeScript 7
+// рабочей области.
+{
+	"$schema": "https://unpkg.com/knip@5/schema-jsonc.json",
+	"entry": [
+		"src/features/platform/service_worker/Worker.ts",
+		"src/**/*Worker.ts",
+		"src/app/desktop/DesktopDeferredComponents.tsx",
+		"src/features/platform/utils/BrowserAssertStrict.ts",
+		"src/kitsulan/layout/BootLayout.ts",
+		"scripts/**/*.{ts,mjs}",
+		"lingui.config.js"
+	],
+	"project": ["src/**/*.{ts,tsx}"],
+	// Описания типов ресурсов (`*.d.svg.ts`, `*.d.onnx.ts`).
+	"ignore": ["**/*.d.*.ts"],
+	"ignoreExportsUsedInFile": true,
+	// Пакеты рабочей области подключены путями tsconfig, шумодав — импортами ресурсов, плагин lingui —
+	// конфигом сборки.
+	"ignoreDependencies": [
+		"@fluxer/constants",
+		"@fluxer/date_utils",
+		"@fluxer/desktop_ipc",
+		"@fluxer/geo_utils",
+		"@fluxer/instance_bootstrap",
+		"@fluxer/limits",
+		"@fluxer/number_utils",
+		"@fluxer/record_utils",
+		"@fluxer/schema",
+		"@fluxer/snowflake",
+		"@fluxer/voice_engine_v2",
+		"@kitsulan/layout",
+		"@kitsulan/proto",
+		"@sapphi-red/web-noise-suppressor",
+		"@lingui/swc-plugin"
+	],
+	// Модули грузятся через `import()` и разбираются как объект — knip этого не видит:
+	// запасной синтез речи (VoiceTtsUtils) и окно знакомства с клавиатурой (KeyboardMode).
+	// `FormInput` отдаёт один компонент под двумя именами.
+	"ignoreIssues": {
+		"src/features/voice/utils/EspeakTtsFallback.ts": ["exports"],
+		"src/features/input/components/modals/KeyboardModeIntroModal.tsx": ["exports"],
+		"src/features/ui/components/form/FormInput.tsx": ["duplicates"]
+	}
+}

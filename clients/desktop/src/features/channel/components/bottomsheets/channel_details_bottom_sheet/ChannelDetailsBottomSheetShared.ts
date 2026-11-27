@@ -145,11 +145,6 @@ export const EDIT_CHANNEL_DESCRIPTOR = msg({
 	comment:
 		'Channel details bottom sheet label or action (channel type, settings, toast, confirmation, or notification option).',
 });
-export const DEBUG_USER_DESCRIPTOR = msg({
-	message: 'Debug user',
-	comment:
-		'Channel details bottom sheet label or action (channel type, settings, toast, confirmation, or notification option).',
-});
 export const CATEGORY_DEFAULT_DESCRIPTOR = msg({
 	message: 'Category default',
 	comment:

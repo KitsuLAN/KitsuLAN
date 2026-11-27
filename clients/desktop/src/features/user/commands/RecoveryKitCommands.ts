@@ -8,11 +8,7 @@ import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import RecoveryKitStatus from '@app/features/user/state/RecoveryKitStatus';
-import Users from '@app/features/user/state/Users';
-import type {
-	RecoveryKitCreateResponse,
-	RecoveryKitStatusResponse,
-} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
+import type {RecoveryKitCreateResponse} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {msg} from '@lingui/core/macro';
 
 const logger = new Logger('RecoveryKit');
@@ -43,42 +39,6 @@ async function createRecoveryKit(
 	}
 }
 
-export async function fetchRecoveryKitStatus(): Promise<RecoveryKitStatusResponse> {
-	const userId = Users.currentUserId;
-	try {
-		const response = await http.get<RecoveryKitStatusResponse>(Endpoints.USER_RECOVERY_KIT);
-		if (userId) {
-			RecoveryKitStatus.setStatus(userId, response.body);
-		}
-		return response.body;
-	} catch (error) {
-		logger.error('Failed to fetch recovery kit status', error);
-		throw error;
-	}
-}
-
-async function currentUserHasRecoveryKit(userId: string | null): Promise<boolean> {
-	const known = userId ? RecoveryKitStatus.get(userId) : undefined;
-	if (known) return known.hasRecoveryKit;
-	try {
-		return (await fetchRecoveryKitStatus()).has_recovery_kit;
-	} catch {
-		return true;
-	}
-}
-
-export async function createAndShowRecoveryKit(onDone?: () => void): Promise<void> {
-	const userId = Users.currentUserId;
-	const replacing = await currentUserHasRecoveryKit(userId);
-	const kit = await createRecoveryKit(userId, {});
-	openRecoveryKitModal({
-		recoveryKey: kit.recovery_key,
-		createdAt: kit.created_at,
-		reason: replacing ? 'replaced' : 'created',
-		onDone,
-	});
-}
-
 export async function createRecoveryKitWithPasswordAndOpen({
 	userId,
 	password,
@@ -99,19 +59,5 @@ export async function createRecoveryKitWithPasswordAndOpen({
 	} catch {
 		ToastCommands.error(i18nGlobal._(RECOVERY_KIT_CREATE_FAILED_DESCRIPTOR));
 		return false;
-	}
-}
-
-export async function replaceRecoveryKitAfterPasswordChange(newPassword: string): Promise<void> {
-	const userId = Users.currentUserId;
-	if (!userId) return;
-	RecoveryKitStatus.setStatus(userId, {has_recovery_kit: false, created_at: null});
-	try {
-		const kit = Users.getCurrentUser()?.mfaEnabled
-			? await createRecoveryKit(userId, {})
-			: await createRecoveryKit(userId, {password: newPassword});
-		openRecoveryKitModal({recoveryKey: kit.recovery_key, createdAt: kit.created_at, reason: 'replaced'});
-	} catch {
-		ToastCommands.error(i18nGlobal._(RECOVERY_KIT_CREATE_FAILED_DESCRIPTOR));
 	}
 }

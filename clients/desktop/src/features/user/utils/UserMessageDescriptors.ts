@@ -197,16 +197,6 @@ export const UNKNOWN_DEVICE_DESCRIPTOR = msg({
 	comment: 'Fallback device or operating-system label in the devices tab when session client data is unavailable.',
 });
 
-export const URL_DESCRIPTOR = msg({
-	message: 'URL',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const UNFURL_DESCRIPTOR = msg({
-	message: 'Unfurl',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
 export const INTERFACE_LANGUAGE_DESCRIPTOR = msg({
 	message: 'Interface language',
 	comment: 'Settings section title in the language tab. Keep it concise.',
@@ -508,71 +498,6 @@ export const SYSTEM_THEME_DESCRIPTOR = msg({
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 
-export const CREATE_APPLICATION_DESCRIPTOR = msg({
-	message: 'Create application',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const APPLICATION_NAME_DESCRIPTOR = msg({
-	message: 'Application name',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const MY_APPLICATION_DESCRIPTOR = msg({
-	message: 'My application',
-	comment: 'Short label in the application create modal. Keep it concise.',
-});
-
-export const REGENERATE_DESCRIPTOR = msg({
-	message: 'Regenerate',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const APPLICATION_INFORMATION_DESCRIPTOR = msg({
-	message: 'Application information',
-	comment: 'Settings search entry label. Names the settings search entry in the settings UI.',
-});
-
-export const PUBLIC_BOT_DESCRIPTOR = msg({
-	message: 'Public bot',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const BOT_PROFILE_DESCRIPTOR = msg({
-	message: 'Bot profile',
-	comment: 'Settings search entry label. Also used as a search synonym in the settings search bar.',
-});
-
-export const BOT_AVATAR_DESCRIPTOR = msg({
-	message: 'Bot avatar',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const BOT_USERNAME_DESCRIPTOR = msg({
-	message: 'Bot username',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const FRIENDLY_BOT_DESCRIPTOR = msg({
-	message: 'Friendly bot',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const SECRETS_TOKENS_DESCRIPTOR = msg({
-	message: 'Secrets & tokens',
-	comment: 'Short label in the secrets section. Keep it concise. Keep the tone plain and specific.',
-});
-
-export const CLIENT_SECRET_DESCRIPTOR = msg({
-	message: 'Client secret',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const BOT_TOKEN_DESCRIPTOR = msg({
-	message: 'Bot token',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
 export const ADD_SEARCH_ENGINE_DESCRIPTOR = msg({
 	message: 'Add search engine',
 	comment: 'Button or menu action label in the add custom search engine modal. Keep it concise.',
@@ -621,11 +546,6 @@ export const LINK_PREVIEWS_DESCRIPTOR = msg({
 export const BOOKMARK_DESCRIPTOR = msg({
 	message: 'Bookmark',
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
-export const OPEN_MENU_ICON_DESCRIPTOR = msg({
-	message: 'Open menu icon',
-	comment: 'Button or menu action label in the overlays tab. Keep it concise.',
 });
 
 export const LINKS_DESCRIPTOR = msg({
