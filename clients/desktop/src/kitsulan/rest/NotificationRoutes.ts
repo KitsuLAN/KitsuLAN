@@ -4,6 +4,7 @@
 
 import {coreLevel, guildSettings} from '@app/kitsulan/gateway/translate/Settings';
 import {snowflake} from '@app/kitsulan/rest/Convert';
+import {mutate} from '@app/kitsulan/rest/Mutations';
 import {
 	type BridgeGateway,
 	type BridgeRequest,
@@ -19,7 +20,8 @@ import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants'
 import {
 	NotificationLevel,
 	type NotificationSettings,
-	type SetNotificationSettingsRequestSchema,
+	SetNotificationSettingsRequestSchema,
+	SetNotificationSettingsResponseSchema,
 } from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -238,7 +240,15 @@ export const NOTIFICATION_ROUTES: ReadonlyArray<Route> = [
 			]);
 		}
 		const responses = await Promise.all(
-			changes.map((change) => request.api.settings.setNotificationSettings(change, {signal: request.signal})),
+			changes.map((change) =>
+				mutate(
+					request,
+					'setNotificationSettings',
+					SetNotificationSettingsRequestSchema,
+					change,
+					SetNotificationSettingsResponseSchema,
+				),
+			),
 		);
 		for (const response of responses) {
 			if (response.settings !== undefined) gateway.notificationSettingsObserved(response.settings);

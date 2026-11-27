@@ -954,22 +954,40 @@ fn client_frames_keep_to_the_budget() {
     assert!(g.handle(7_000, Input::Send(watch)).is_empty());
 }
 
+/// Мутации, ушедшие в сокет. Конверт ядро видит байтами (Ш5.3г) — разбираем его здесь.
+fn sent_mutations(outputs: &[Output]) -> Vec<gw::Mutation> {
+    sent(outputs)
+        .into_iter()
+        .filter_map(|kind| match kind {
+            client_frame::Kind::Mutation(bytes) => {
+                Some(gw::Mutation::decode(bytes.as_slice()).expect("конверт мутации"))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Отметки прочитанного, ушедшие мутациями: id канала и сообщения.
+fn sent_acks(outputs: &[Output]) -> Vec<(u64, u64)> {
+    sent_mutations(outputs)
+        .into_iter()
+        .filter_map(|m| match m.kind {
+            Some(gw::mutation::Kind::AckRead(ack)) => Some((ack.channel_id, ack.message_id)),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 fn read_acks_are_coalesced_per_channel() {
     let mut g = gateway();
     connect(&mut g, vec![]);
     let ack = |message_id| Input::AckRead {
-        guild_id: 1,
         channel_id: 10,
         message_id,
     };
-    let sent = |message_id| Output::AckRead {
-        guild_id: 1,
-        channel_id: 10,
-        message_id,
-    };
-    // Первое — сразу.
-    assert_eq!(g.handle(1_000, ack(5)), vec![sent(5)]);
+    // Первое — сразу, мутацией (Ш5.3г).
+    assert_eq!(sent_acks(&g.handle(1_000, ack(5))), vec![(10, 5)]);
     // Дальше в пределах 3 с — сливаются, уходит последнее по таймеру.
     assert_eq!(
         g.handle(1_500, ack(6)),
@@ -982,23 +1000,88 @@ fn read_acks_are_coalesced_per_channel() {
     // Старое — не кадр.
     assert!(g.handle(2_100, ack(4)).is_empty());
     assert_eq!(
-        g.handle(4_000, Input::Timer(Timer::AckFlush(10))),
-        vec![sent(8)]
+        sent_acks(&g.handle(4_000, Input::Timer(Timer::AckFlush(10)))),
+        vec![(10, 8)]
     );
-    // Не дошло — повтор через интервал; при выходе недосланное уходит сразу.
-    g.handle(
-        4_100,
-        Input::AckFailed {
-            guild_id: 1,
-            channel_id: 10,
-            message_id: 8,
-            permanent: false,
-        },
-    );
-    let out = g.handle(4_200, Input::Stop);
-    assert!(out.contains(&sent(8)));
+    // Ожидающее при выходе уходит сразу.
+    g.handle(4_100, ack(9));
+    assert_eq!(sent_acks(&g.handle(4_200, Input::Stop)), vec![(10, 9)]);
 }
 
+fn mutation_result(mutation_id: u64) -> Vec<u8> {
+    frame(
+        0,
+        server_frame::Kind::MutationResult(gw::MutationResult {
+            mutation_id,
+            ..Default::default()
+        }),
+    )
+}
+
+#[test]
+fn mutation_envelope_carries_the_request_as_is() {
+    // Номер вида — `send_message` в `Mutation.kind` контракта.
+    let request = msg::SendMessageRequest {
+        channel_id: 70,
+        content: "привет".into(),
+        ..Default::default()
+    };
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let out = g.handle(
+        30,
+        Input::Mutate {
+            id: u64::MAX - 1,
+            field: 10,
+            payload: request.encode_to_vec(),
+        },
+    );
+    match sent_mutations(&out).as_slice() {
+        [m] => {
+            assert_eq!((m.mutation_id, m.issued_at_ms), (u64::MAX - 1, 30));
+            assert_eq!(m.kind, Some(gw::mutation::Kind::SendMessage(request)));
+        }
+        other => panic!("ждали мутацию, пришло {other:?}"),
+    }
+}
+
+#[test]
+fn mutations_wait_for_a_live_session_and_unanswered_ones_are_resent() {
+    let mut g = gateway();
+    // Без сессии — в очередь, не в сокет.
+    g.handle(0, Input::Start);
+    let early = |id| Input::Mutate {
+        id,
+        field: 10,
+        payload: vec![],
+    };
+    assert!(sent(&g.handle(1, early(1))).is_empty());
+    g.handle(1, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    // Сессия ожила — ушла.
+    let out = g.handle(20, Input::Frame(synced(0, vec![])));
+    let ids = |out: &[Output]| -> Vec<u64> {
+        sent_mutations(out)
+            .into_iter()
+            .map(|m| m.mutation_id)
+            .collect()
+    };
+    assert_eq!(ids(&out), vec![1]);
+    assert_eq!(ids(&g.handle(30, early(2))), vec![2]);
+
+    // Ответ на первую снимает её с очереди и уходит интерфейсу.
+    let answer = mutation_result(1);
+    let out = g.handle(40, Input::Frame(answer.clone()));
+    assert_eq!(out, vec![Output::Emit(Event::Frame(answer))]);
+
+    // Новая сессия — досылается только неподтверждённая вторая.
+    g.handle(50, Input::Closed { code: 1006 });
+    g.handle(60, Input::Timer(Timer::Reconnect));
+    g.handle(60, Input::Opened);
+    g.handle(70, Input::Frame(hello()));
+    let out = g.handle(80, Input::Frame(synced(0, vec![])));
+    assert_eq!(ids(&out), vec![2]);
+}
 fn reaction_updated(seq: u64, channel_id: u64, pts: u64) -> Vec<u8> {
     frame(
         seq,

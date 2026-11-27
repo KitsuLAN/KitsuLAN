@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Отношения: из них у KitsuLAN только блокировка (Р25) — REST Fluxer → `RelationshipService.SetBlocked`
-// (шаг 5.2в). Друзей нет, их входы спрятаны (`Capabilities.friends`).
+// Отношения: из них у KitsuLAN только блокировка (Р25) — REST Fluxer → мутация `SetBlocked` через шлюз
+// (Ш5.3г). Друзей нет, их входы спрятаны (`Capabilities.friends`).
 
 import {snowflake} from '@app/kitsulan/rest/Convert';
+import {mutate} from '@app/kitsulan/rest/Mutations';
 import {type BridgeRequest, fluxerError, type Route, route} from '@app/kitsulan/rest/RestBridge';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
+import {
+	SetBlockedRequestSchema,
+	SetBlockedResponseSchema,
+} from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
 
 /**
  * Офлайн-действие по времени (Р23): время — сейчас по часам устройства. Fluxer узнаёт итог событием
@@ -13,9 +18,12 @@ import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
  */
 async function setBlocked(request: BridgeRequest, blocked: boolean): Promise<undefined> {
 	const userId = snowflake(request.params.user_id);
-	await request.api.relationship.setBlocked(
+	await mutate(
+		request,
+		'setBlocked',
+		SetBlockedRequestSchema,
 		{userId, blocked, issuedAtMs: BigInt(Date.now())},
-		{signal: request.signal},
+		SetBlockedResponseSchema,
 	);
 	return undefined;
 }

@@ -27,12 +27,15 @@ import {readyPayload} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings} from '@app/kitsulan/gateway/translate/Settings';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
 import {deviceLocale, id, snowflake} from '@app/kitsulan/rest/Convert';
+import {type MutationKind, mutationField} from '@app/kitsulan/rest/Mutations';
 import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
+import {Code, ConnectError} from '@connectrpc/connect';
 import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
 import {
 	ClientFrameSchema,
 	type Event,
+	type MutationResult,
 	PresenceStatus,
 	type Synced,
 	ServerFrameSchema,
@@ -84,6 +87,11 @@ export class KitsulanGatewaySocket
 	private readonly mirror = new SessionMirror();
 	private readonly emits: DeferredEmits;
 	private core: GatewayCore | null = null;
+	/** Мутации интерфейса без ответа сервера: id ядра → промис моста (Ш5.3г). */
+	private readonly mutations = new Map<
+		bigint,
+		{resolve: (result: MutationResult) => void; reject: (error: unknown) => void}
+	>();
 	/** Растёт с каждым ядром: события остановленного ядра и запоздалая загрузка отбрасываются. */
 	private coreGeneration = 0;
 	private coreStarting = false;
@@ -220,8 +228,15 @@ export class KitsulanGatewaySocket
 		this.send({case: 'startTyping', value: {guildId, channelId}});
 	}
 
-	ackRead(guildId: bigint, channelId: bigint, messageId: bigint): void {
-		this.core?.ackRead(guildId, channelId, messageId);
+	ackRead(channelId: bigint, messageId: bigint): void {
+		this.core?.ackRead(channelId, messageId);
+	}
+
+	mutate(kind: MutationKind, payload: Uint8Array): Promise<MutationResult> {
+		const core = this.core;
+		if (core === null) return Promise.reject(new ConnectError('Нет соединения с инстансом', Code.Unavailable));
+		const id = core.mutate(mutationField(kind), payload);
+		return new Promise((resolve, reject) => this.mutations.set(id, {resolve, reject}));
 	}
 
 	directChannelOpened(channelId: bigint, peer: User | undefined): void {
@@ -434,6 +449,11 @@ export class KitsulanGatewaySocket
 		this.core = null;
 		// Подписки помнило ядро; новое начнёт с чистого листа, Fluxer подпишется заново.
 		this.memberLists.clear();
+		// Очередь мутаций была в ядре: ждущим — отказ, как при обрыве вызова.
+		for (const pending of this.mutations.values()) {
+			pending.reject(new ConnectError('Нет соединения с инстансом', Code.Unavailable));
+		}
+		this.mutations.clear();
 		if (core !== null) {
 			core.stop();
 			core.free();
@@ -535,6 +555,13 @@ export class KitsulanGatewaySocket
 			case 'event':
 				this.handleEvent(frame.kind.value, bytes.byteLength);
 				return;
+			case 'mutationResult': {
+				const result = frame.kind.value;
+				// Мутации ядра (отметки прочитанного) интерфейс не ждёт — их ответов в карте нет.
+				this.mutations.get(result.mutationId)?.resolve(result);
+				this.mutations.delete(result.mutationId);
+				return;
+			}
 			default:
 				// Hello и прочее служебное — дело ядра.
 				return;
