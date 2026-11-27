@@ -1471,3 +1471,232 @@ fn member_list_update_reaches_ui_and_stop_forgets_subscriptions() {
     let out = g.handle(60, Input::Frame(synced(2, vec![])));
     assert!(sent(&out).is_empty());
 }
+
+// --- Запасное соединение при смене сети (Р141) ---
+
+fn resumed() -> Vec<u8> {
+    frame(0, server_frame::Kind::Resumed(gw::Resumed {}))
+}
+
+fn heartbeat_ack() -> Vec<u8> {
+    frame(0, server_frame::Kind::HeartbeatAck(gw::HeartbeatAck {}))
+}
+
+fn sent_spare(outputs: &[Output]) -> Vec<client_frame::Kind> {
+    outputs
+        .iter()
+        .filter_map(|o| match o {
+            Output::SendSpare(bytes) => ClientFrame::decode(bytes.as_slice())
+                .ok()
+                .and_then(|f| f.kind),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Смена сети: пульс по основному и сразу запасное; запасное открылось и прислало `Hello`.
+fn wake_with_spare(g: &mut Gateway, at: u64) -> Vec<Output> {
+    let out = g.handle(at, Input::Wake);
+    assert!(out.contains(&Output::OpenSpare));
+    assert!(out.contains(&Output::SetTimer {
+        timer: Timer::Spare,
+        after_ms: 15_000
+    }));
+    g.handle(at + 10, Input::SpareOpened);
+    g.handle(at + 20, Input::SpareFrame(hello()))
+}
+
+#[test]
+fn wake_opens_a_spare_and_a_live_main_cancels_it() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let out = g.handle(100, Input::Wake);
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Heartbeat(_)]
+    ));
+    assert!(out.contains(&Output::OpenSpare));
+    // Вторая смена сети, пока запасное в пути, — второго запасного нет.
+    assert!(!g.handle(105, Input::Wake).contains(&Output::OpenSpare));
+    g.handle(110, Input::SpareOpened);
+
+    // Основное ответило раньше `Hello` запасного — запасное не нужно.
+    let out = g.handle(120, Input::Frame(heartbeat_ack()));
+    assert!(out.contains(&Output::CancelTimer(Timer::Wake)));
+    assert!(out.contains(&Output::CloseSpare { code: 1000 }));
+    assert!(g.handle(130, Input::SpareFrame(hello())).is_empty());
+    assert!(g.handle(2_200, Input::Timer(Timer::Wake)).is_empty());
+    assert_eq!(g.state(), State::Connected);
+}
+
+#[test]
+fn silent_main_is_replaced_by_the_spare_that_resumes_first() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(30, Input::Frame(message_created(2, 10, 1)));
+
+    let out = wake_with_spare(&mut g, 100);
+    match sent_spare(&out).as_slice() {
+        [client_frame::Kind::Resume(resume)] => {
+            assert_eq!(resume.session_id, b"session");
+            assert_eq!(resume.last_seq, 2);
+            assert_eq!(resume.token, "token");
+        }
+        other => panic!("ждали Resume по запасному, пришло {other:?}"),
+    }
+    // Мутация, пока основное числится живым, ушла в него — и пропала вместе с ним.
+    let out = g.handle(
+        130,
+        Input::Mutate {
+            id: 7,
+            field: 10,
+            payload: vec![],
+        },
+    );
+    assert_eq!(sent_mutations(&out).len(), 1);
+
+    // `Resumed` по запасному: старое закрыть, запасное — основным, мутацию — снова.
+    let out = g.handle(140, Input::SpareFrame(resumed()));
+    let close = out.iter().position(|o| *o == Output::Close { code: 1000 });
+    let promote = out.iter().position(|o| *o == Output::PromoteSpare);
+    assert!(close.is_some() && close < promote, "{out:?}");
+    assert!(out.contains(&Output::CancelTimer(Timer::Wake)));
+    assert!(out.contains(&Output::SetTimer {
+        timer: Timer::Heartbeat,
+        after_ms: HEARTBEAT_MS
+    }));
+    assert_eq!(emitted_frames(&out), vec![resumed()]);
+    let resent: Vec<u64> = sent_mutations(&out)
+        .into_iter()
+        .map(|m| m.mutation_id)
+        .collect();
+    assert_eq!(resent, vec![7]);
+    // Связь не рвалась: интерфейс не видел «переподключения».
+    assert!(
+        !out.iter()
+            .any(|o| matches!(o, Output::Emit(Event::State(_))))
+    );
+    assert_eq!(g.state(), State::Connected);
+
+    // Дальше запасное — основное: повтор отсекается по `seq`, новое доходит.
+    assert!(emitted_frames(&g.handle(150, Input::Frame(message_created(2, 10, 1)))).is_empty());
+    assert_eq!(
+        emitted_frames(&g.handle(160, Input::Frame(message_created(3, 10, 2)))).len(),
+        1
+    );
+    assert!(g.handle(2_200, Input::Timer(Timer::Wake)).is_empty());
+}
+
+#[test]
+fn spare_that_sent_resume_wins_even_if_main_answers() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    wake_with_spare(&mut g, 100);
+    // `Resume` ушёл — сервер переносит сессию; ответ основного запасное не отменяет.
+    let out = g.handle(130, Input::Frame(heartbeat_ack()));
+    assert!(!out.contains(&Output::CloseSpare { code: 1000 }));
+    let out = g.handle(140, Input::SpareFrame(resumed()));
+    assert!(out.contains(&Output::Close { code: 1000 }));
+    assert!(out.contains(&Output::PromoteSpare));
+}
+
+#[test]
+fn main_dead_before_the_spare_is_ready_waits_for_it_without_a_pause() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(100, Input::Wake);
+    // Основное молчит срок проверки — закрыть, но переподключением служит запасное.
+    let out = g.handle(2_100, Input::Timer(Timer::Wake));
+    assert!(out.contains(&Output::Close { code: 4000 }));
+    assert_eq!(reconnect_delay(&out), None);
+    assert_eq!(g.state(), State::Reconnecting);
+    // Новая смена сети — не новое основное поверх запасного.
+    assert!(!g.handle(2_150, Input::Wake).contains(&Output::Open));
+
+    g.handle(2_200, Input::SpareOpened);
+    assert_eq!(
+        sent_spare(&g.handle(2_210, Input::SpareFrame(hello()))).len(),
+        1
+    );
+    let out = g.handle(2_220, Input::SpareFrame(resumed()));
+    assert!(!out.contains(&Output::Close { code: 1000 }));
+    assert!(out.contains(&Output::PromoteSpare));
+    assert_eq!(g.state(), State::Connected);
+}
+
+#[test]
+fn failed_spare_leaves_the_decision_to_the_main_connection() {
+    // Запасное закрылось до `Resume`, основное открыто — решит пульс основного.
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(100, Input::Wake);
+    let out = g.handle(110, Input::SpareClosed);
+    assert!(!out.contains(&Output::Close { code: 4000 }));
+    assert_eq!(reconnect_delay(&out), None);
+    let out = g.handle(2_100, Input::Timer(Timer::Wake));
+    assert!(out.contains(&Output::Close { code: 4000 }));
+    assert!(reconnect_delay(&out).is_some());
+
+    // Основное уже закрыто, запасное не открылось в срок — обычное переподключение.
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(100, Input::Wake);
+    g.handle(2_100, Input::Timer(Timer::Wake));
+    let out = g.handle(15_100, Input::Timer(Timer::Spare));
+    assert!(out.contains(&Output::CloseSpare { code: 1000 }));
+    assert!(reconnect_delay(&out).is_some());
+
+    // `Resume` по запасному ушёл, а оно оборвалось: где сессия, неизвестно — основное тоже заново.
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    wake_with_spare(&mut g, 100);
+    let out = g.handle(130, Input::SpareClosed);
+    assert!(out.contains(&Output::Close { code: 4000 }));
+    assert!(reconnect_delay(&out).is_some());
+
+    // `InvalidSession` по запасному: сервер сессию не перенёс — она у основного.
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    wake_with_spare(&mut g, 100);
+    let invalid = frame(
+        0,
+        server_frame::Kind::InvalidSession(gw::InvalidSession {
+            resumable: false,
+            ..Default::default()
+        }),
+    );
+    let out = g.handle(130, Input::SpareFrame(invalid));
+    assert!(out.contains(&Output::CloseSpare { code: 1000 }));
+    assert!(!out.contains(&Output::Close { code: 4000 }));
+    assert_eq!(g.state(), State::Connected);
+}
+
+#[test]
+fn stop_and_fatal_close_the_spare() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(100, Input::Wake);
+    assert!(
+        g.handle(110, Input::Stop)
+            .contains(&Output::CloseSpare { code: 1000 })
+    );
+
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(100, Input::Wake);
+    let out = g.handle(110, Input::Closed { code: 4003 });
+    assert!(out.contains(&Output::CloseSpare { code: 1000 }));
+    assert!(out.contains(&Output::Emit(Event::Fatal { code: 4003 })));
+}
+
+#[test]
+fn no_spare_without_a_live_session() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(1, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    // Идёт `Sync` — продолжать нечего, только проверка пульсом.
+    let out = g.handle(20, Input::Wake);
+    assert!(!out.contains(&Output::OpenSpare));
+    assert_eq!(sent(&out).len(), 1);
+}

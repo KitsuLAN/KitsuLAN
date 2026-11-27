@@ -117,6 +117,35 @@ defmodule KitsulanWeb.GatewayTest do
     Client.close(client)
   end
 
+  # Р141: при смене сети клиент продолжает сессию по второму соединению, не закрыв первое.
+  test "Resume по второму соединению при живом первом: сессия переезжает, первое молчит",
+       %{conn: conn, port: port} = ctx do
+    {first, ready, _} = sync(port, ctx.user)
+
+    say(conn, ctx.owner, ctx.public, "до смены сети")
+    {first, %GW.ServerFrame{seq: 1}} = next_event(first)
+
+    second = Client.connect(port)
+    {second, %GW.ServerFrame{kind: {:hello, _}}} = Client.recv(second)
+    resume = %GW.Resume{token: ctx.user, session_id: ready.session_id, last_seq: 1}
+    second = Client.send_frame(second, %GW.ClientFrame{kind: {:resume, resume}})
+    {second, %GW.ServerFrame{kind: {:resumed, _}}} = Client.recv(second)
+
+    say(conn, ctx.owner, ctx.public, "после смены сети")
+
+    {second, %GW.ServerFrame{seq: 2, kind: {:event, %{kind: {:message_created, a}}}}} =
+      next_event(second)
+
+    assert a.message.content == "после смены сети"
+    assert {first, :timeout} = next_event(first, 200)
+
+    # Клиент закрывает старое уже после переезда — сессия живёт дальше.
+    Client.close(first)
+    say(conn, ctx.owner, ctx.public, "и дальше")
+    {second, %GW.ServerFrame{seq: 3}} = next_event(second)
+    Client.close(second)
+  end
+
   test "Resume: чужая или истёкшая сессия — InvalidSession, лишний seq — 4005",
        %{port: port} = ctx do
     Application.put_env(:kitsulan, :gateway, resume_window_ms: 100)
