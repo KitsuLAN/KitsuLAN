@@ -4,18 +4,18 @@ layout version=1 {
 	// Окно аккаунта — целый Fluxer (Р109).
 	window {
 		desktop {
-			column {
-				// Полосы предупреждений — над всем окном.
-				nagbars
-				row flex=1 {
-					// Панель пользователя — под рейлом и колонкой каналов, как у Fluxer.
-					column {
-						row flex=1 {
-							guild-rail width=72
-							sidebar width=320 min-width=200 max-width=480 resizable=#true
-						}
-						user-area
+			row {
+				// Панель пользователя — под рейлом и колонкой каналов, как у Fluxer.
+				column {
+					row flex=1 {
+						guild-rail width=72
+						sidebar width=320 min-width=200 max-width=480 resizable=#true
 					}
+					user-area
+				}
+				// Полосы предупреждений — над страницей.
+				column flex=1 {
+					nagbars
 					content flex=1
 				}
 			}

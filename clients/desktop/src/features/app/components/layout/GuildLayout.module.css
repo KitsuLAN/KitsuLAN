@@ -14,14 +14,15 @@
 	background-color: var(--background-secondary);
 }
 
+/* KitsuLAN: полосы сообщества и колонка каналов уходят в регионы раскладки слотом (Ш5.4в3) — здесь
+   остаётся одна страница. */
 .guildLayoutContainerWithNagbar {
 	composes: guildLayoutContainer;
-	grid-template-rows: auto minmax(0, 1fr);
 }
 
 .guildLayoutContent {
 	display: grid;
-	grid-template-columns: var(--layout-sidebar-width) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
 	align-items: stretch;
 	align-content: stretch;
 	height: 100%;

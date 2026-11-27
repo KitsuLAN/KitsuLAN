@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* `min-*: 0` — иначе flex не даёт узлу сжаться меньше содержимого. */
+.row,
+.column,
+.region {
+	position: relative;
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+}
+
+.row {
+	flex-direction: row;
+}
+
+.column,
+.region {
+	flex-direction: column;
+}
+
+/* Регион тянет своё содержимое на всё место. */
+.region > :first-child {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+}
+
+/* Неизвестный регион темы — заглушка с именем, остальное работает. */
+.unknown {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.5rem;
+	border: 1px dashed var(--status-danger);
+	color: var(--status-danger);
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
+}

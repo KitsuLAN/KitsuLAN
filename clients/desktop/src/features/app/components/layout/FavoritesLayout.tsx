@@ -13,6 +13,7 @@ import Navigation from '@app/features/navigation/state/Navigation';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import {useParams} from '@app/features/platform/components/router/RouterReact';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
+import {RegionSlot} from '@app/kitsulan/layout/RegionSlots';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useEffect} from 'react';
@@ -36,15 +37,18 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 			}
 		}
 	}, [channelId, favorite, isFavoriteDeleted]);
+	// KitsuLAN: колонка избранного — в регион раскладки слотом (Ш5.4в3); сетка — одна страница.
 	if (showWelcomeScreen && !mobileLayout.enabled) {
 		return (
 			<div className={styles.guildLayoutContainer} data-flx="app.favorites-layout.guild-layout-container">
 				<div className={styles.guildLayoutContent} data-flx="app.favorites-layout.guild-layout-content">
-					<GuildSidebar
-						header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header" />}
-						content={<FavoritesChannelListContent data-flx="app.favorites-layout.favorites-channel-list-content" />}
-						data-flx="app.favorites-layout.guild-sidebar"
-					/>
+					<RegionSlot region="sidebar">
+						<GuildSidebar
+							header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header" />}
+							content={<FavoritesChannelListContent data-flx="app.favorites-layout.favorites-channel-list-content" />}
+							data-flx="app.favorites-layout.guild-sidebar"
+						/>
+					</RegionSlot>
 					<div className={styles.guildMainContentWithTopDragRegion} data-flx="app.favorites-layout.guild-main-content">
 						<NativeDragRegion
 							className={styles.guildMainTopDragRegion}
@@ -75,11 +79,13 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 				);
 			}
 			return (
-				<GuildSidebar
-					header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--2" />}
-					content={<FavoritesChannelListContent data-flx="app.favorites-layout.favorites-channel-list-content--2" />}
-					data-flx="app.favorites-layout.guild-sidebar--2"
-				/>
+				<RegionSlot region="sidebar">
+					<GuildSidebar
+						header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--2" />}
+						content={<FavoritesChannelListContent data-flx="app.favorites-layout.favorites-channel-list-content--2" />}
+						data-flx="app.favorites-layout.guild-sidebar--2"
+					/>
+				</RegionSlot>
 			);
 		}
 		return (
@@ -93,11 +99,13 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 	return (
 		<div className={styles.guildLayoutContainer} data-flx="app.favorites-layout.guild-layout-container--4">
 			<div className={styles.guildLayoutContent} data-flx="app.favorites-layout.guild-layout-content--2">
-				<GuildSidebar
-					header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--3" />}
-					content={<FavoritesChannelListContent data-flx="app.favorites-layout.favorites-channel-list-content--3" />}
-					data-flx="app.favorites-layout.guild-sidebar--3"
-				/>
+				<RegionSlot region="sidebar">
+					<GuildSidebar
+						header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--3" />}
+						content={<FavoritesChannelListContent data-flx="app.favorites-layout.favorites-channel-list-content--3" />}
+						data-flx="app.favorites-layout.guild-sidebar--3"
+					/>
+				</RegionSlot>
 				<div className={styles.guildMainContent} data-flx="app.favorites-layout.guild-main-content--4">
 					{children}
 				</div>

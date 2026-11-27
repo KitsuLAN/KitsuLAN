@@ -40,6 +40,7 @@ import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import Users from '@app/features/user/state/Users';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {RegionSlot} from '@app/kitsulan/layout/RegionSlots';
 import {isLobbyPath} from '@app/kitsulan/lobby/LobbyRoutes';
 import {ElevatedPermissions, GUILD_TEXT_BASED_CHANNEL_TYPES, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {GuildFeatures, GuildMFALevel} from '@fluxer/constants/src/GuildConstants';
@@ -341,7 +342,9 @@ const GuildUnavailable = observer(function GuildUnavailable({
 export const GuildLayout = observer(({children}: {children: React.ReactNode}) => {
 	const {i18n} = useLingui();
 	const {guildId, channelId} = useParams() as {guildId: string; channelId?: string};
-	// KitsuLAN: лобби сообщества (Ш5.4в2) — адрес без канала, но на телефоне это экран содержимого.
+	// KitsuLAN: колонку каналов и полосы сообщества варианты ниже отдают в регионы раскладки слотом
+	// (Ш5.4в3): где стоит колонка, решает раскладка, а сетка варианта — одна колонка страницы.
+	// Лобби сообщества (Ш5.4в2) — адрес без канала, но на телефоне это экран содержимого.
 	const location = useLocation();
 	const mobileContent = Boolean(channelId) || isLobbyPath(location.pathname, guildId);
 	const mobileLayout = MobileLayout;
@@ -511,7 +514,9 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 			<TopNagbarContext.Provider value={nagbarContextValue}>
 				<div className={styles.guildLayoutContainer} data-flx="app.guild-layout.guild-layout-container.pending">
 					<div className={styles.guildLayoutContent} data-flx="app.guild-layout.guild-layout-content.pending">
-						<GuildSidebarSkeleton guildId={guildId} data-flx="app.guild-layout.guild-sidebar-skeleton.pending" />
+						<RegionSlot region="sidebar">
+							<GuildSidebarSkeleton guildId={guildId} data-flx="app.guild-layout.guild-sidebar-skeleton.pending" />
+						</RegionSlot>
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content.pending" />
 					</div>
 				</div>
@@ -523,7 +528,9 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 			return (
 				<TopNagbarContext.Provider value={nagbarContextValue}>
 					<div className={styles.guildLayoutContent} data-flx="app.guild-layout.guild-layout-content">
-						<GuildSidebarSkeleton guildId={guildId} data-flx="app.guild-layout.guild-sidebar-skeleton" />
+						<RegionSlot region="sidebar">
+							<GuildSidebarSkeleton guildId={guildId} data-flx="app.guild-layout.guild-sidebar-skeleton" />
+						</RegionSlot>
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content">
 							{guildUnavailable ? (
 								<GuildUnavailable
@@ -552,7 +559,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 						className={hasGuildNagbars ? styles.guildLayoutContainerWithNagbar : styles.guildLayoutContainer}
 						data-flx="app.guild-layout.guild-layout-container"
 					>
-						{guildNagbars}
+						<RegionSlot region="nagbars">{guildNagbars}</RegionSlot>
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--2">
 							<MatureContentChannelGate
 								guildId={guild.id}
@@ -568,26 +575,28 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 		return (
 			<TopNagbarContext.Provider value={nagbarContextValue}>
 				{guild && (
-					<div
-						className={mobileContent ? styles.mobileNavbarHidden : styles.mobileNavbarSlot}
-						data-flx="app.guild-layout.mobile-navbar"
-					>
-						{!mobileContent && showGuildPreviewNagbar && (
-							<GuildPreviewNagbar
-								guild={guild}
-								isMobile={true}
-								data-flx="app.guild-layout.mobile-navbar.guild-preview-nagbar"
-							/>
-						)}
-						<GuildNavbar guild={guild} data-flx="app.guild-layout.guild-navbar" />
-					</div>
+					<RegionSlot region="sidebar">
+						<div
+							className={mobileContent ? styles.mobileNavbarHidden : styles.mobileNavbarSlot}
+							data-flx="app.guild-layout.mobile-navbar"
+						>
+							{!mobileContent && showGuildPreviewNagbar && (
+								<GuildPreviewNagbar
+									guild={guild}
+									isMobile={true}
+									data-flx="app.guild-layout.mobile-navbar.guild-preview-nagbar"
+								/>
+							)}
+							<GuildNavbar guild={guild} data-flx="app.guild-layout.guild-navbar" />
+						</div>
+					</RegionSlot>
 				)}
 				{mobileContent && (
 					<div
 						className={hasGuildNagbars ? styles.guildLayoutContainerWithNagbar : styles.guildLayoutContainer}
 						data-flx="app.guild-layout.guild-layout-container--2"
 					>
-						{guildNagbars}
+						<RegionSlot region="nagbars">{guildNagbars}</RegionSlot>
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--3">
 							{children}
 						</div>
@@ -603,9 +612,11 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 					className={hasGuildNagbars ? styles.guildLayoutContainerWithNagbar : styles.guildLayoutContainer}
 					data-flx="app.guild-layout.guild-layout-container--3"
 				>
-					{guildNagbars}
+					<RegionSlot region="nagbars">{guildNagbars}</RegionSlot>
 					<div className={styles.guildLayoutContent} data-flx="app.guild-layout.guild-layout-content--2">
-						<GuildSidebarSkeleton guildId={guildId} data-flx="app.guild-layout.guild-sidebar-skeleton--2" />
+						<RegionSlot region="sidebar">
+							<GuildSidebarSkeleton guildId={guildId} data-flx="app.guild-layout.guild-sidebar-skeleton--2" />
+						</RegionSlot>
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--4">
 							<GuildUnavailable
 								icon={NetworkSlashIcon}
@@ -626,7 +637,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 					className={hasGuildNagbars ? styles.guildLayoutContainerWithNagbar : styles.guildLayoutContainer}
 					data-flx="app.guild-layout.guild-layout-container--4"
 				>
-					{guildNagbars}
+					<RegionSlot region="nagbars">{guildNagbars}</RegionSlot>
 					<div className={styles.guildLayoutContent} data-flx="app.guild-layout.guild-layout-content--3">
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--5">
 							<GuildUnavailable
@@ -648,9 +659,11 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 					className={hasGuildNagbars ? styles.guildLayoutContainerWithNagbar : styles.guildLayoutContainer}
 					data-flx="app.guild-layout.guild-layout-container--5"
 				>
-					{guildNagbars}
+					<RegionSlot region="nagbars">{guildNagbars}</RegionSlot>
 					<div className={styles.guildLayoutContent} data-flx="app.guild-layout.guild-layout-content--4">
-						<GuildNavbar guild={guild!} data-flx="app.guild-layout.guild-navbar--2" />
+						<RegionSlot region="sidebar">
+							<GuildNavbar guild={guild!} data-flx="app.guild-layout.guild-navbar--2" />
+						</RegionSlot>
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--6">
 							<GuildUnavailable
 								icon={SmileySadIcon}
@@ -671,9 +684,11 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 					className={hasGuildNagbars ? styles.guildLayoutContainerWithNagbar : styles.guildLayoutContainer}
 					data-flx="app.guild-layout.guild-layout-container--6"
 				>
-					{guildNagbars}
+					<RegionSlot region="nagbars">{guildNagbars}</RegionSlot>
 					<div className={styles.guildLayoutContent} data-flx="app.guild-layout.guild-layout-content--5">
-						<GuildSidebarSkeleton guildId={guildId} data-flx="app.guild-layout.guild-sidebar-skeleton--4" />
+						<RegionSlot region="sidebar">
+							<GuildSidebarSkeleton guildId={guildId} data-flx="app.guild-layout.guild-sidebar-skeleton--4" />
+						</RegionSlot>
 						<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--7">
 							<MatureContentChannelGate
 								guildId={guild.id}
@@ -693,9 +708,11 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 				className={hasGuildNagbars ? styles.guildLayoutContainerWithNagbar : styles.guildLayoutContainer}
 				data-flx="app.guild-layout.guild-layout-container--7"
 			>
-				{guildNagbars}
+				<RegionSlot region="nagbars">{guildNagbars}</RegionSlot>
 				<div className={styles.guildLayoutContent} data-flx="app.guild-layout.guild-layout-content--6">
-					<GuildNavbar guild={guild!} data-flx="app.guild-layout.guild-navbar--3" />
+					<RegionSlot region="sidebar">
+						<GuildNavbar guild={guild!} data-flx="app.guild-layout.guild-navbar--3" />
+					</RegionSlot>
 					<div className={styles.guildMainContent} data-flx="app.guild-layout.guild-main-content--8">
 						{children}
 					</div>

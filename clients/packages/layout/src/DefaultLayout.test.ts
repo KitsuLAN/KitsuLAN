@@ -22,10 +22,10 @@ describe('раскладка по умолчанию', () => {
 		const {window, shell} = result.document;
 		const ctx = {formFactor: 'desktop' as const, viewportWidth: 1280, screen: null, deltas: new Map()};
 		expect(visibleRegions(resolveLevel(window, ctx))).toEqual([
-			'nagbars',
 			'guild-rail',
 			'sidebar',
 			'user-area',
+			'nagbars',
 			'content',
 		]);
 		expect(visibleRegions(resolveLevel(window, {...ctx, formFactor: 'phone', screen: 'chat'}))).toEqual([
