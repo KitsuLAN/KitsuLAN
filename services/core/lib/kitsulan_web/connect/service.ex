@@ -16,7 +16,11 @@ defmodule KitsulanWeb.Connect.Service do
   Параметры `rpc`:
 
   * `auth:` — `:required` (по умолчанию), `:none` или `:admin`;
-  * `idempotency_key: true` — команда создаёт и принимает `Idempotency-Key`.
+  * `idempotency_key: true` — команда создаёт и принимает `Idempotency-Key`;
+  * `limit:` — ведро частоты человека (Р150): `:messages`, `:changes` или
+    `:none`. По умолчанию изменяющие команды — `:changes`, а читающие
+    (`Get…`, `List…`, `Search…`) и вход без сессии — `:none`. Одно правило
+    для вызова по HTTP и мутации по шлюзу (`KitsulanWeb.Rpc.Limits.command/2`).
   """
 
   defmacro __using__(opts) do
@@ -38,8 +42,23 @@ defmodule KitsulanWeb.Connect.Service do
         request: unquote(request),
         response: unquote(response),
         auth: Keyword.get(unquote(opts), :auth, :required),
-        idempotency_key: Keyword.get(unquote(opts), :idempotency_key, false)
+        idempotency_key: Keyword.get(unquote(opts), :idempotency_key, false),
+        limit:
+          Keyword.get(
+            unquote(opts),
+            :limit,
+            KitsulanWeb.Connect.Service.default_limit(unquote(method), unquote(opts))
+          )
       }
+    end
+  end
+
+  @doc false
+  def default_limit(method, opts) do
+    cond do
+      Keyword.get(opts, :auth) == :none -> :none
+      String.starts_with?(method, ["Get", "List", "Search"]) -> :none
+      true -> :changes
     end
   end
 

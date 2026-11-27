@@ -31,6 +31,8 @@ defmodule Kitsulan.Application do
       Kitsulan.Janitor,
       # Сессии шлюза: живут отдельно от соединений ради Resume.
       {Registry, keys: :unique, name: KitsulanWeb.Gateway.Registry},
+      # Соединения шлюза по человеку — предел на человека (Р150).
+      {Registry, keys: :duplicate, name: KitsulanWeb.Gateway.Connections},
       {DynamicSupervisor, name: KitsulanWeb.Gateway.Supervisor, strategy: :one_for_one},
       {DNSCluster, query: Application.get_env(:kitsulan, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Kitsulan.PubSub},

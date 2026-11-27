@@ -17,7 +17,7 @@ use prost::encoding::{WireType, encode_key, encode_varint};
 
 use crate::channels::{Channels, Fetch, Verdict};
 use crate::model::Model;
-use crate::proto::common::ClientInfo;
+use crate::proto::common::{ClientInfo, ErrorCode, RateLimitScope};
 use crate::proto::gateway::{
     self as gw, ClientFrame, Heartbeat, Resume, ServerFrame, Sync, client_frame, event,
     server_frame,
@@ -62,6 +62,8 @@ pub enum Timer {
     ChangesRetry(u64),
     /// Дослать слитое подтверждение прочтения канала.
     AckFlush(u64),
+    /// Повторить мутацию, упёршуюся в предел частоты человека (Р150).
+    MutationRetry(u64),
 }
 
 /// Состояние соединения для интерфейса.
@@ -463,6 +465,12 @@ impl Gateway {
             Timer::Wake if self.waking => self.drop_connection(),
             Timer::Reconnect if self.running && self.socket == Socket::Closed => self.open(),
             Timer::AckFlush(channel_id) => self.send_ack(channel_id),
+            // Живая сессия — снова; иначе мутация уйдёт после `Synced` или `Resumed`.
+            Timer::MutationRetry(id) if self.socket == Socket::Live => {
+                if let Some((_, frame)) = self.mutations.iter().find(|(queued, _)| *queued == id) {
+                    self.out.push(Output::Send(frame.clone()));
+                }
+            }
             Timer::ChangesRetry(channel_id) => {
                 if let Some(fetch) = self.channels.retry(channel_id) {
                     self.out.push(Output::FetchChanges(fetch));
@@ -581,8 +589,14 @@ impl Gateway {
                 self.server_delay = Some(u64::from(reconnect.delay_ms));
                 self.drop_connection();
             }
-            // Ответ на мутацию (Ш5.3г): снять с очереди, ответ — интерфейсу.
+            // Ответ на мутацию (Ш5.3г): снять с очереди, ответ — интерфейсу. Предел частоты
+            // человека (Р150) — не отказ: мутация ждёт в очереди и уходит снова (сервер её не
+            // запомнил), интерфейс ничего не видит.
             server_frame::Kind::MutationResult(result) => {
+                if let Some(retry_after_ms) = command_limited(&result) {
+                    self.set_timer(Timer::MutationRetry(result.mutation_id), retry_after_ms);
+                    return;
+                }
                 self.mutations.retain(|(id, _)| *id != result.mutation_id);
                 self.out.push(Output::Emit(Event::Frame(bytes)));
             }
@@ -938,6 +952,15 @@ const MUTATION_ID: u32 = 2;
 const MUTATION_ISSUED_AT: u32 = 3;
 /// `Mutation.kind.ack_read`.
 const MUTATION_ACK_READ: u32 = 17;
+
+/// Мутация упёрлась в предел частоты человека (`RATE_LIMITED` с областью «команда», Р150) — через
+/// сколько повторить. Медленный режим канала и прочие отказы — ответ интерфейсу, как есть.
+fn command_limited(result: &gw::MutationResult) -> Option<u64> {
+    let error = result.error.as_ref()?;
+    let limited = error.code == ErrorCode::RateLimited as i32
+        && error.rate_limit_scope == RateLimitScope::Command as i32;
+    limited.then(|| u64::from(error.retry_after_ms).max(1))
+}
 
 /// Кадр мутации (Ш5.3г): конверт ядро собирает само, вид — тело запроса как есть, под номером
 /// `field`. Типизированный `Mutation` потянул бы в WASM кодирование всех команд.

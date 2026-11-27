@@ -15,7 +15,7 @@ defmodule KitsulanWeb.Rpc.HomeService do
   rpc "JoinGuildFromHome", V1.JoinGuildFromHomeRequest, V1.JoinGuildFromHomeResponse
 
   # Офлайн-действие — мутация шлюза (Ш5.3г); повтор безвреден: слияние по максимуму.
-  rpc "AckHome", V1.AckHomeRequest, V1.AckHomeResponse
+  rpc "AckHome", V1.AckHomeRequest, V1.AckHomeResponse, limit: :none
 
   # Клиент спрашивает карточки снова, пока главная на экране.
   @refresh_after_ms 30_000

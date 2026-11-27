@@ -1,8 +1,9 @@
 defmodule KitsulanWeb.Rpc.Limits do
   @moduledoc """
-  Пределы частоты команд, которые можно перебирать: вход, восстановление,
-  регистрация, настройка инстанса, подтверждение паролем. Ключи — по адресу клиента и по имени пользователя;
-  срабатывает первый исчерпанный.
+  Пределы частоты. `check/3` — команды, которые можно перебирать: вход,
+  восстановление, регистрация, настройка инстанса, подтверждение паролем;
+  ключи — по адресу клиента и по имени пользователя, срабатывает первый
+  исчерпанный. `command/2` — изменяющие команды человека (Р150).
 
   Адрес — `conn.remote_ip`. За обратным прокси нужен его заголовок с
   настоящим адресом — это часть стратегии TLS к Ш9.
@@ -22,6 +23,34 @@ defmodule KitsulanWeb.Rpc.Limits do
     change_password: {nil, 5},
     transfer_ownership: {nil, 5}
   }
+
+  # Изменяющие команды человека (Р150): {в среднем, за мс, подряд до}.
+  # Сообщения — с запасом на досылку офлайн-очереди; числа уточнит замер.
+  @commands [messages: {10, 10_000, 30}, changes: {60, 60_000, 60}]
+
+  @doc """
+  Предел изменяющих команд человека — общий для вызова по HTTP и мутации по
+  шлюзу (`rpc ..., limit:`). Числа — `config :kitsulan, :command_limits`.
+  """
+  @spec command(:messages | :changes | :none, non_neg_integer()) :: :ok | {:error, Error.t()}
+  def command(:none, _user_id), do: :ok
+
+  def command(kind, user_id) do
+    {count, per_ms, burst} =
+      Application.get_env(:kitsulan, :command_limits, @commands) |> Keyword.fetch!(kind)
+
+    case RateLimit.allow({:command, kind, user_id}, count, per_ms, burst) do
+      :ok ->
+        :ok
+
+      {:error, retry_after_ms} ->
+        {:error,
+         Error.new(:rate_limited, "слишком часто, повторите позже",
+           retry_after_ms: retry_after_ms,
+           rate_limit_scope: :command
+         )}
+    end
+  end
 
   @doc "`:ok` или ошибка RATE_LIMITED с `retry_after_ms`."
   @spec check(atom(), String.t(), String.t() | nil) :: :ok | {:error, Error.t()}

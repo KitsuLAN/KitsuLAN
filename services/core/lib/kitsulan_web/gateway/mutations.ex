@@ -14,7 +14,14 @@ defmodule KitsulanWeb.Gateway.Mutations do
   alias Kitsulan.Gateway.V1, as: GW
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Connect.Context
-  alias KitsulanWeb.Rpc.{HomeService, MessageService, RelationshipService, SettingsService}
+
+  alias KitsulanWeb.Rpc.{
+    HomeService,
+    Limits,
+    MessageService,
+    RelationshipService,
+    SettingsService
+  }
 
   # Вид мутации → команда Connect: тот же обработчик и та же проверка прав
   # (`auth` в объявлении `rpc`), что у её вызова по HTTP.
@@ -56,16 +63,25 @@ defmodule KitsulanWeb.Gateway.Mutations do
 
     case Mutations.claim(user.id, mutation.client_id, mutation.mutation_id, kind, hash) do
       :claimed ->
-        result = result(mutation, execute_claimed(key, kind, request, mutation, context))
+        # Предел частоты (Р150) — после заявки: повтор выполненной его не тратит.
+        # Отказ не запоминается: ядро клиента подождёт и пришлёт мутацию снова.
+        case Limits.command(rpc(kind).limit, user.id) do
+          :ok ->
+            result = result(mutation, execute_claimed(key, kind, request, mutation, context))
 
-        Mutations.complete(
-          user.id,
-          mutation.client_id,
-          mutation.mutation_id,
-          GW.MutationResult.encode(result)
-        )
+            Mutations.complete(
+              user.id,
+              mutation.client_id,
+              mutation.mutation_id,
+              GW.MutationResult.encode(result)
+            )
 
-        result
+            result
+
+          {:error, _} = limited ->
+            Mutations.release(user.id, mutation.client_id, mutation.mutation_id)
+            result(mutation, limited)
+        end
 
       {:replay, saved} ->
         GW.MutationResult.decode(saved)
@@ -92,9 +108,15 @@ defmodule KitsulanWeb.Gateway.Mutations do
   end
 
   # Старше срока журнала — отказ: такой клиент сначала получает снимок (Р89).
-  defp execute(kind, request, mutation, context) do
+  defp rpc(kind) do
     {module, method} = Map.fetch!(@handlers, kind)
     {:ok, rpc} = module.__connect_rpc__(method)
+    rpc
+  end
+
+  defp execute(kind, request, mutation, context) do
+    {module, _method} = Map.fetch!(@handlers, kind)
+    rpc = rpc(kind)
 
     if too_old?(mutation.issued_at_ms) do
       {:error,

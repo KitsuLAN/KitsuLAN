@@ -1,11 +1,13 @@
 defmodule Kitsulan.RateLimit do
   @moduledoc """
-  Ограничение частоты в памяти узла: фиксированное окно на ключ, счётчик в
-  ETS (`:ets.update_counter`, без блокировок). Процесс только владеет
-  таблицей и раз в минуту выметает истёкшие окна.
+  Ограничение частоты в памяти узла, без блокировок; процесс только владеет
+  таблицей ETS и раз в минуту выметает истёкшие записи.
 
-  Защищает вход, восстановление и настройку инстанса от перебора. Ключи —
-  по имени пользователя и по адресу клиента.
+  * `hit/3` — фиксированное окно на ключ (`:ets.update_counter`): вход,
+    восстановление и настройка инстанса против перебора, по имени и адресу.
+  * `allow/4` — ведро с запасом (GCRA: одно число на ключ, замена
+    сравнением): изменяющие команды человека (Р150) — ровный темп и
+    короткий всплеск, например досылка офлайн-очереди.
   """
 
   use GenServer
@@ -29,6 +31,45 @@ defmodule Kitsulan.RateLimit do
     count = :ets.update_counter(@table, entry, {2, 1}, {entry, 0, window_end})
 
     if count <= limit, do: :ok, else: {:error, max(window_end - now, 1)}
+  end
+
+  @doc """
+  Ведро с запасом: в среднем `count` за `per_ms`, подряд — до `burst`.
+  `:ok` — можно; `{:error, retry_after_ms}` — когда освободится место.
+  """
+  @spec allow(term(), pos_integer(), pos_integer(), pos_integer()) ::
+          :ok | {:error, pos_integer()}
+  def allow(key, count, per_ms, burst) do
+    interval = max(div(per_ms, count), 1)
+    tolerance = interval * (burst - 1)
+    row = {:bucket, key}
+    now = System.monotonic_time(:millisecond)
+
+    # Запись — {ключ, теоретическое время следующего, оно же срок}: когда
+    # оно прошло, ведро полно и запись можно вымести.
+    case :ets.lookup(@table, row) do
+      [] ->
+        tat = now + interval
+
+        if :ets.insert_new(@table, {row, tat, tat}),
+          do: :ok,
+          else: allow(key, count, per_ms, burst)
+
+      [{^row, stored, _expires}] ->
+        tat = max(stored, now)
+
+        if tat - now > tolerance do
+          {:error, tat - now - tolerance}
+        else
+          next = tat + interval
+          spec = [{{row, stored, :_}, [], [{{{:const, row}, next, next}}]}]
+
+          # Другой процесс успел раньше — посчитать заново.
+          if :ets.select_replace(@table, spec) == 1,
+            do: :ok,
+            else: allow(key, count, per_ms, burst)
+        end
+    end
   end
 
   @impl true
