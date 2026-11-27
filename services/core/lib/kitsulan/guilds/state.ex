@@ -70,6 +70,8 @@ defmodule Kitsulan.Guilds.State do
   def load(guild_id) do
     case Repo.get(Guild, guild_id) do
       nil -> :not_found
+      # Удалено мягко (REVIEW_db.md § 7.3): строку ещё не стёрла уборка.
+      %Guild{deleted_at: %DateTime{}} -> :not_found
       guild -> {:ok, load_parts(guild)}
     end
   end
@@ -82,7 +84,7 @@ defmodule Kitsulan.Guilds.State do
         from o in Overwrite,
           join: c in Channel,
           on: c.id == o.channel_id,
-          where: c.guild_id == ^id
+          where: c.guild_id == ^id and is_nil(c.deleted_at)
       )
       |> Enum.group_by(& &1.channel_id)
 
@@ -96,7 +98,7 @@ defmodule Kitsulan.Guilds.State do
       guild: guild,
       roles: Repo.all(from r in Role, where: r.guild_id == ^id) |> Map.new(&{&1.id, &1}),
       channels:
-        Repo.all(from c in Channel, where: c.guild_id == ^id)
+        Repo.all(from c in Channel, where: c.guild_id == ^id and is_nil(c.deleted_at))
         |> Map.new(&{&1.id, %{&1 | overwrites: Map.get(overwrites, &1.id, [])}}),
       members:
         Repo.all(from m in Member, where: m.guild_id == ^id)

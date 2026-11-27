@@ -6,7 +6,6 @@ defmodule Kitsulan.Messages.Message do
 
   schema "messages" do
     field :channel_id, :id
-    field :guild_id, :id
     field :author_id, :id
     field :content, :string
     field :edited_at, :utc_datetime_usec

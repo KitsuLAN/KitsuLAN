@@ -201,7 +201,6 @@ defmodule Kitsulan.Messages.Commands do
           Store.insert!(%{
             id: Snowflake.next_id(),
             channel_id: channel_id,
-            guild_id: state.guild.id,
             author_id: actor,
             content: content,
             reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),

@@ -34,7 +34,9 @@ defmodule Kitsulan.Guilds.Commands do
 
   def delete_guild(%State{} = state, actor) do
     if Permissions.owner?(state, actor) do
-      Repo.delete!(state.guild)
+      # Мягко (REVIEW_db.md § 7.3): сообщество сразу недоступно, а сообщения и
+      # строки стирает порциями уборка (Kitsulan.Janitor), не одна транзакция.
+      state.guild |> Ecto.Changeset.change(deleted_at: DateTime.utc_now()) |> Repo.update!()
       {:stop, :deleted, [{:guild_deleted, state.guild.id}]}
     else
       deny_or_hide(state, actor, "удалить гильдию может только владелец")
@@ -147,9 +149,22 @@ defmodule Kitsulan.Guilds.Commands do
   def delete_channel(%State{} = state, actor, channel_id) do
     with :ok <- require_guild(state, actor, :manage_channels),
          {:ok, channel} <- fetch_channel(state, channel_id) do
-      Repo.delete!(channel)
+      # Мягко (REVIEW_db.md § 7.3): сообщения канала стирает порциями уборка.
+      # Дочерние каналы и инвайты отвязываются сразу — как делал бы внешний ключ.
+      Repo.transaction(fn ->
+        Repo.update_all(from(c in Channel, where: c.id == ^channel.id),
+          set: [deleted_at: DateTime.utc_now()]
+        )
 
-      # База отвязала дочерние каналы сама (on_delete: :nilify_all).
+        Repo.update_all(from(c in Channel, where: c.parent_id == ^channel.id),
+          set: [parent_id: nil]
+        )
+
+        Repo.update_all(from(i in Invite, where: i.channel_id == ^channel.id),
+          set: [channel_id: nil]
+        )
+      end)
+
       channels =
         state.channels
         |> Map.delete(channel.id)
@@ -779,7 +794,7 @@ defmodule Kitsulan.Guilds.Commands do
   end
 
   defp guild_count_ok(user_id) do
-    count = Repo.aggregate(from(m in Member, where: m.user_id == ^user_id), :count)
+    count = Repo.aggregate(Member.of_user(user_id), :count)
     below_limit(count, @max_guilds_per_user, "гильдий у пользователя")
   end
 

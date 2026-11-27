@@ -156,9 +156,7 @@ defmodule Kitsulan.Guilds do
   @doc "Гильдии, в которых пользователь — участник (для `Ready`)."
   @spec member_guild_ids(non_neg_integer()) :: [non_neg_integer()]
   def member_guild_ids(user_id) do
-    Repo.all(
-      from m in Member, where: m.user_id == ^user_id, select: m.guild_id, order_by: m.guild_id
-    )
+    Repo.all(from m in Member.of_user(user_id), select: m.guild_id, order_by: m.guild_id)
   end
 
   @doc "Состояние гильдии — для тестов."
@@ -176,7 +174,7 @@ defmodule Kitsulan.Guilds do
   end
 
   defp guild_count_ok(user_id) do
-    if Repo.aggregate(from(m in Member, where: m.user_id == ^user_id), :count) <
+    if Repo.aggregate(Member.of_user(user_id), :count) <
          @max_guilds_per_user,
        do: :ok,
        else:

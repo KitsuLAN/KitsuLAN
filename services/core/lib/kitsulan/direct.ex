@@ -114,10 +114,10 @@ defmodule Kitsulan.Direct do
   @spec shared_guild?(non_neg_integer(), non_neg_integer()) :: boolean()
   def shared_guild?(a, b) do
     Repo.exists?(
-      from x in Member,
+      from x in Member.of_user(a),
         join: y in Member,
         on: y.guild_id == x.guild_id,
-        where: x.user_id == ^a and y.user_id == ^b
+        where: y.user_id == ^b
     )
   end
 

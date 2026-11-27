@@ -51,7 +51,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
     with {:ok, page} <- Messages.pinned(r.guild_id, ctx.user.id, r.channel_id) do
       {:ok,
        %V1.GetPinnedMessagesResponse{
-         messages: Enum.map(page.messages, &Proto.message(&1, ctx.user.id, page.replies)),
+         messages:
+           Enum.map(page.messages, &Proto.message(&1, r.guild_id, ctx.user.id, page.replies)),
          users: Enum.map(page.users, &Proto.user/1),
          members: Enum.map(page.members, &Proto.member/1),
          state: Proto.channel_state(page.state, r.guild_id)
@@ -81,7 +82,11 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
     with {:ok, %{message: message, pts: pts}} <-
            Messages.send_message(r.guild_id, ctx.user.id, r.channel_id, attrs) do
-      {:ok, %V1.SendMessageResponse{message: Proto.message(message, ctx.user.id, %{}), pts: pts}}
+      {:ok,
+       %V1.SendMessageResponse{
+         message: Proto.message(message, r.guild_id, ctx.user.id, %{}),
+         pts: pts
+       }}
     end
   end
 
@@ -97,7 +102,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
            ) do
       {:ok,
        %V1.EditMessageResponse{
-         message: Proto.message(result.message, ctx.user.id, %{}),
+         message: Proto.message(result.message, r.guild_id, ctx.user.id, %{}),
          pts: result.pts,
          applied: result.applied
        }}
@@ -115,7 +120,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
     with {:ok, page} <- Messages.history(r.guild_id, ctx.user.id, r.channel_id, r.anchor, r.limit) do
       {:ok,
        %V1.GetHistoryResponse{
-         messages: Enum.map(page.messages, &Proto.message(&1, ctx.user.id, page.replies)),
+         messages:
+           Enum.map(page.messages, &Proto.message(&1, r.guild_id, ctx.user.id, page.replies)),
          users: Enum.map(page.users, &Proto.user/1),
          members: Enum.map(page.members, &Proto.member/1),
          has_older: page.has_older,
@@ -129,7 +135,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
     viewer = ctx.user.id
 
     with {:ok, result} <- Messages.changes(r.guild_id, viewer, r.channel_id, r.since_pts, r.limit) do
-      {:ok, %V1.GetChannelChangesResponse{result: wire_changes(result, viewer)}}
+      {:ok, %V1.GetChannelChangesResponse{result: wire_changes(result, r.guild_id, viewer)}}
     end
   end
 
@@ -139,13 +145,13 @@ defmodule KitsulanWeb.Rpc.MessageService do
     end
   end
 
-  defp wire_changes({:changes, batch}, viewer) do
+  defp wire_changes({:changes, batch}, guild_id, viewer) do
     changes =
       Enum.map(batch.changes, fn
         {pts, {:upserted, message}} ->
           %V1.ChannelChange{
             pts: pts,
-            kind: {:upserted, Proto.message(message, viewer, batch.replies)}
+            kind: {:upserted, Proto.message(message, guild_id, viewer, batch.replies)}
           }
 
         {pts, {:deleted, ids}} ->
@@ -162,10 +168,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
      }}
   end
 
-  defp wire_changes({:too_long, batch}, viewer) do
+  defp wire_changes({:too_long, batch}, guild_id, viewer) do
     {:too_long,
      %V1.ChannelTooLong{
-       messages: Enum.map(batch.messages, &Proto.message(&1, viewer, batch.replies)),
+       messages: Enum.map(batch.messages, &Proto.message(&1, guild_id, viewer, batch.replies)),
        users: Enum.map(batch.users, &Proto.user/1),
        members: Enum.map(batch.members, &Proto.member/1),
        pts: batch.state.pts
