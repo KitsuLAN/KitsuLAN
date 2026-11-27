@@ -15,6 +15,7 @@ import {
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {Button} from '@app/features/ui/button/Button';
 import {getElectronAPI, isDesktop} from '@app/features/ui/utils/NativeUtils';
+import {frameInstanceUrl} from '@app/kitsulan/shell/FrameLink';
 import {ph} from '@lingui/core/macro';
 import {Trans} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -153,6 +154,9 @@ function browserAuthDocumentOrigin(): string {
 	if (typeof window === 'undefined') {
 		throw new InvalidAuthDocumentLocationError('the document is unavailable');
 	}
+	// KitsuLAN: окно оболочки входит в инстанс, выбранный в колонке (Ш5.3д, Р109).
+	const frameInstance = frameInstanceUrl();
+	if (frameInstance !== null) return frameInstance;
 	const documentUrl = new URL(window.location.href);
 	if (documentUrl.protocol !== 'https:' && documentUrl.protocol !== 'http:') {
 		throw new InvalidAuthDocumentLocationError(`unsupported document protocol "${documentUrl.protocol}"`);

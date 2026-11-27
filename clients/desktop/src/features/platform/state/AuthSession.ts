@@ -63,6 +63,7 @@ export type {
 	AuthSessionSwitchOptions,
 	AuthSessionValidatedSwitchOptions,
 } from '@app/features/platform/state/auth_session/AuthSessionLifecycle';
+import {inShellFrame} from '@app/kitsulan/shell/FrameLink';
 export {SessionExpiredError} from '@app/features/platform/state/auth_session/AuthSessionLifecycle';
 export {DesktopAccountAuthorityError} from '@app/features/platform/state/auth_session/SessionCredentialMirror';
 export {type Account, SessionState};
@@ -227,6 +228,8 @@ export class AuthSessionManager {
 	}
 
 	canSwitchAccount(): boolean {
+		// KitsuLAN: в окне оболочки аккаунты переключает колонка инстансов (Ш5.3д, Р108).
+		if (inShellFrame()) return false;
 		return selectAuthSessionCanSwitch(this._snapshot);
 	}
 

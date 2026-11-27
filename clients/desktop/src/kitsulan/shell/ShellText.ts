@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Строки оболочки. Каталоги Lingui грузит Fluxer в каждом окне, у каждого аккаунта — свой язык;
+// оболочке хватает нескольких строк по языку браузера, чтобы не тянуть в неё Lingui.
+
+const TEXT = {
+	ru: {
+		addInstance: 'Добавить инстанс',
+		signIn: 'Вход в инстанс',
+		remove: 'Убрать из колонки',
+		mentions: (count: number) => `Упоминаний: ${count}`,
+		instanceAddress: 'Адрес инстанса',
+		add: 'Добавить',
+		badAddress: 'Это не похоже на адрес инстанса',
+	},
+	en: {
+		addInstance: 'Add an instance',
+		signIn: 'Sign in to an instance',
+		remove: 'Remove from the column',
+		mentions: (count: number) => `Mentions: ${count}`,
+		instanceAddress: 'Instance address',
+		add: 'Add',
+		badAddress: "That doesn't look like an instance address",
+	},
+} as const;
+
+export const shellText = navigator.language.toLowerCase().startsWith('ru') ? TEXT.ru : TEXT.en;

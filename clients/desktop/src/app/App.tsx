@@ -59,6 +59,7 @@ import {VoiceLiveKitRoot} from '@app/features/voice/components/VoiceLiveKitRoot'
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {useNativeTitleBar} from '@app/features/window/hooks/useNativeTitleBar';
 import {useWindowEventListeners} from '@app/features/window/hooks/useWindowEventListeners';
+import {startFrameReporter} from '@app/kitsulan/shell/FrameReporter';
 import {ThemeTypes} from '@fluxer/constants/src/UserConstants';
 import {i18n} from '@lingui/core';
 import {useLingui} from '@lingui/react/macro';
@@ -140,6 +141,8 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 					logger.warn('Failed to load the boot state writer', error);
 				});
 		});
+		// KitsuLAN: окно оболочки сообщает ей, кто в нём вошёл (Ш5.3д, Р109).
+		const stopFrameReporter = startFrameReporter();
 		void SessionManager.initialize()
 			.then(() => {
 				if (active) {
@@ -151,6 +154,7 @@ export const AppWrapper = observer(({children}: AppWrapperProps) => {
 			});
 		return () => {
 			active = false;
+			stopFrameReporter();
 			disposeBootStateWriter?.();
 			GatewaySessions.dispose();
 			AccountEngine.stop();

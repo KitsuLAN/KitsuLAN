@@ -58,6 +58,7 @@ import {createMockProfile} from '@app/features/user/utils/ProfileUtils';
 import {copyVoiceDiagnostics} from '@app/features/voice/commands/VoiceDiagnosticsCommands';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {inShellFrame} from '@app/kitsulan/shell/FrameLink';
 import {MEDIA_PROXY_PROFILE_BANNER_SIZE_POPOUT} from '@fluxer/constants/src/MediaProxyAssetSizes';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import type {MessageDescriptor} from '@lingui/core';
@@ -555,42 +556,47 @@ export const UserAreaPopout = observer(() => {
 									/>
 								</Popout>
 								<div className={styles.actionDivider} data-flx="app.floating.user-area-popout.action-divider" />
-								<Popout
-									hoverDelay={0}
-									hoverCloseDelay={120}
-									position="right-start"
-									preventInvert
-									offsetMainAxis={8}
-									animationType="none"
-									render={({onClose}) => (
-										<UserAreaAccountSwitchMenu
-											accounts={accountLogic.accounts}
-											currentAccountKey={accountLogic.currentAccountKey}
-											onSelect={(account) => {
-												void accountLogic.handleSwitchAccount(getAccountKey(account));
-											}}
-											onManage={openManageAccounts}
-											onClose={onClose}
-											data-flx="app.floating.user-area-popout.user-area-account-switch-menu"
-										/>
-									)}
-									data-flx="app.floating.user-area-popout.popout--2"
-								>
-									<ActionButton
-										icon={
-											<UsersThreeIcon
-												size={remFromPx(16)}
-												weight="bold"
-												data-flx="app.floating.user-area-popout.users-three-icon"
+								{/* KitsuLAN: в окне оболочки аккаунты переключает колонка инстансов (Ш5.3д, Р108). */}
+								{!inShellFrame() && (
+									<>
+										<Popout
+											hoverDelay={0}
+											hoverCloseDelay={120}
+											position="right-start"
+											preventInvert
+											offsetMainAxis={8}
+											animationType="none"
+											render={({onClose}) => (
+												<UserAreaAccountSwitchMenu
+													accounts={accountLogic.accounts}
+													currentAccountKey={accountLogic.currentAccountKey}
+													onSelect={(account) => {
+														void accountLogic.handleSwitchAccount(getAccountKey(account));
+													}}
+													onManage={openManageAccounts}
+													onClose={onClose}
+													data-flx="app.floating.user-area-popout.user-area-account-switch-menu"
+												/>
+											)}
+											data-flx="app.floating.user-area-popout.popout--2"
+										>
+											<ActionButton
+												icon={
+													<UsersThreeIcon
+														size={remFromPx(16)}
+														weight="bold"
+														data-flx="app.floating.user-area-popout.users-three-icon"
+													/>
+												}
+												label={<Trans>Switch accounts</Trans>}
+												onClick={openManageAccounts}
+												chevron
+												data-flx="app.floating.user-area-popout.action-button.open-manage-accounts"
 											/>
-										}
-										label={<Trans>Switch accounts</Trans>}
-										onClick={openManageAccounts}
-										chevron
-										data-flx="app.floating.user-area-popout.action-button.open-manage-accounts"
-									/>
-								</Popout>
-								<div className={styles.actionDivider} data-flx="app.floating.user-area-popout.action-divider--2" />
+										</Popout>
+										<div className={styles.actionDivider} data-flx="app.floating.user-area-popout.action-divider--2" />
+									</>
+								)}
 								<ActionButton
 									icon={
 										<IdentificationBadgeIcon

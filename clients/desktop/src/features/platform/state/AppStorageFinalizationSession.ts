@@ -15,6 +15,7 @@ import {
 } from '@app/features/platform/state/PersistentStorage';
 import type {PersistentStorageBackend} from '@app/features/platform/state/PersistentStorageBackend';
 import {Logger} from '@app/features/platform/utils/AppLogger';
+import {inShellFrame} from '@app/kitsulan/shell/FrameLink';
 
 interface CommittedStorageFinalizationContext {
 	readonly kind: 'committed';
@@ -158,7 +159,9 @@ export class AppStorageFinalizationSession implements AppStorageBootstrapHandle 
 		}
 
 		const {desktopAuthority, migration, now, webBackend} = this.context;
-		let reconciliation = await migration.reconcileWebSession(account);
+		// KitsuLAN: токен и userId в localStorage — общие на вкладку, у окна оболочки свой аккаунт и свой
+		// указатель в памяти; сверять с ними нечего (Ш5.3д, Р109).
+		let reconciliation = inShellFrame() ? null : await migration.reconcileWebSession(account);
 		if (reconciliation?.reason === LegacySessionReconciliationSkipReason.SESSION_MISMATCH) {
 			throw new AppStorageSessionChangedDuringFinalizationError();
 		}

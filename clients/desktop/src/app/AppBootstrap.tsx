@@ -22,6 +22,7 @@ import {Logger} from '@app/features/platform/utils/AppLogger';
 import {loadLazyModule} from '@app/features/platform/utils/LazyModuleLoader';
 import {installSelfXssNotice} from '@app/features/platform/utils/SelfXssNotice';
 import {scheduleNonLatinScriptFaces} from '@app/features/theme/fonts/ScriptFontLoader';
+import {frameInstanceUrl} from '@app/kitsulan/shell/FrameLink';
 import {i18n} from '@lingui/core';
 import {Trans} from '@lingui/react/macro';
 import {type ComponentType, lazy, type ReactNode, Suspense, startTransition} from 'react';
@@ -141,7 +142,8 @@ async function activateSignedOutDocumentInstance(): Promise<void> {
 			return;
 		}
 		const resolution = await RuntimeConfig.resolveEndpoint({
-			input: window.location.origin,
+			// KitsuLAN: окно оболочки входит в инстанс, выбранный в колонке (Ш5.3д, Р109).
+			input: frameInstanceUrl() ?? window.location.origin,
 			signal: AbortSignal.timeout(SIGNED_OUT_INSTANCE_DISCOVERY_TIMEOUT_MS),
 		});
 		if (RuntimeConfig.getSnapshotOrNull() === null) {

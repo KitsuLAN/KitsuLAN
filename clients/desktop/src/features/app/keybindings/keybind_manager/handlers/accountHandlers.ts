@@ -18,6 +18,7 @@ import {ACCOUNT_SWITCHER_SLOT_ACTIONS} from '@app/features/input/state/input_key
 import type {Account} from '@app/features/platform/state/AuthSession';
 import QuickSwitcher from '@app/features/search/state/QuickSwitcher';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
+import {inShellFrame, postToShell} from '@app/kitsulan/shell/FrameLink';
 import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 
@@ -65,6 +66,17 @@ async function jumpToNewestOtherAccountMention(i18n: I18n): Promise<void> {
 }
 
 export function registerAccountKeybindHandlers(host: HandlerHost, i18n: I18n): void {
+	// KitsuLAN: в окне оболочки «следующий/предыдущий аккаунт» листает колонку инстансов, остальное
+	// о других аккаунтах — её дело (Ш5.3д, Р108).
+	if (inShellFrame()) {
+		host.register('system_switch_account_next', ({type}) => {
+			if (type === 'press') postToShell({type: 'cycle', step: 1});
+		});
+		host.register('system_switch_account_prev', ({type}) => {
+			if (type === 'press') postToShell({type: 'cycle', step: -1});
+		});
+		return;
+	}
 	host.register('system_open_account_switcher', ({type}) => {
 		if (type !== 'press') return;
 		toggleAccountSwitcherModal();

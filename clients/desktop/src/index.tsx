@@ -11,5 +11,12 @@ import '@app/app/globals.css';
 import '@app/features/theme/styles/generated/color-system.css';
 import '@app/features/theme/styles/generated/message-layout.css';
 import '@app/features/theme/styles/preflight.css';
+import {isShellWindow} from '@app/kitsulan/shell/FrameProtocol';
 
-void import(/* webpackMode: "eager" */ '@app/indexMain');
+// KitsuLAN: верхнее окно вкладки — оболочка с колонкой инстансов, Fluxer живёт в её окнах по одному на
+// аккаунт (Ш5.3д, Р109). Оболочка грузится отдельным куском и Fluxer не тянет.
+if (isShellWindow()) {
+	void import('@app/kitsulan/shell/ShellMain');
+} else {
+	void import(/* webpackMode: "eager" */ '@app/indexMain');
+}

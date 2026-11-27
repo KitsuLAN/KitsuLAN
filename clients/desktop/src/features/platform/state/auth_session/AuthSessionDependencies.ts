@@ -43,6 +43,8 @@ import {captureLocalPresenceIntent, restoreLocalPresenceIntent} from '@app/featu
 import {isDesktop} from '@app/features/ui/utils/NativeUtils';
 import type {UserSettingsAccountTransitionCheckpoint} from '@app/features/user/state/UserSettings';
 import {Headers} from '@fluxer/constants/src/Headers';
+import {FrameCredentialMirror} from '@app/kitsulan/shell/FrameCredentialMirror';
+import {frameBinding} from '@app/kitsulan/shell/FrameLink';
 
 export interface AuthSessionAccountStorage {
 	getAllAccounts(): Promise<StoredAccountList>;
@@ -111,7 +113,11 @@ export interface AuthSessionDependencies {
 export function createDefaultAuthSessionDependencies(): AuthSessionDependencies {
 	return {
 		accountStorage,
-		credentialMirror: new DurableSessionCredentialMirror(AppStorage, mirrorGatewayPrebootSession),
+		// KitsuLAN: окно оболочки держит свой указатель аккаунта, а не общий на всю вкладку (Ш5.3д, Р109).
+		credentialMirror:
+			frameBinding !== null
+				? new FrameCredentialMirror(frameBinding)
+				: new DurableSessionCredentialMirror(AppStorage, mirrorGatewayPrebootSession),
 		http: {
 			get: (url, options) => instanceRequest({method: 'GET', path: url, ...options}),
 		},

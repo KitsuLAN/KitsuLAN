@@ -14,7 +14,12 @@
 		const frameIndexedDB = indexedDB;
 		const format = '{{BOOT_STATE_FORMAT}}';
 		const build = '{{BOOT_FRAME_BUILD}}';
-		const accountKey = localStorage.getItem('fluxer:auth:active-account-key');
+		// KitsuLAN: окно оболочки поднимает свой аккаунт из имени окна, а не общий указатель вкладки
+		// (Ш5.3д, Р109); окно без аккаунта (вход в новый инстанс) снимка не берёт.
+		let accountKey = localStorage.getItem('fluxer:auth:active-account-key');
+		if (window.self !== window.top && window.name.startsWith('kitsulan-frame:')) {
+			accountKey = JSON.parse(window.name.slice('kitsulan-frame:'.length)).accountKey || null;
+		}
 		const marker = JSON.parse(localStorage.getItem('{{BOOT_STATE_MARKER_STORAGE_KEY}}') || 'null');
 		if (!accountKey || marker?.f !== format || !Array.isArray(marker.a) || !marker.a.includes(accountKey)) {
 			return;
