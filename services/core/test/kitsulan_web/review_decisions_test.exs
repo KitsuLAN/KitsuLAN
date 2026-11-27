@@ -54,7 +54,6 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
 
   defp send_message(conn, ctx, token, content, nonce \\ 0) do
     request = %M.SendMessageRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.public,
       content: content,
       nonce: nonce
@@ -186,7 +185,6 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
 
     edit = fn content ->
       request = %M.EditMessageRequest{
-        guild_id: ctx.guild_id,
         channel_id: ctx.public,
         message_id: id,
         content: content
@@ -202,7 +200,6 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
 
     revisions = fn token, channel ->
       request = %M.GetMessageRevisionsRequest{
-        guild_id: ctx.guild_id,
         channel_id: channel,
         message_id: id
       }
@@ -218,7 +215,6 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
     assert {:error, "not_found", _, _} = revisions.(ctx.owner, ctx.secret)
 
     delete = %M.DeleteMessagesRequest{
-      guild_id: ctx.guild_id,
       channel_id: ctx.public,
       message_ids: [id]
     }

@@ -26,7 +26,6 @@ defmodule KitsulanWeb.DirectTest do
 
   defp dm(conn, token, channel_id, content, nonce \\ 0) do
     request = %M.SendMessageRequest{
-      guild_id: 0,
       channel_id: channel_id,
       content: content,
       nonce: nonce
@@ -167,7 +166,7 @@ defmodule KitsulanWeb.DirectTest do
 
     assert {:error, "permission_denied", _, _} = dm(conn, ctx.owner, channel_id, "после")
 
-    history = %M.GetHistoryRequest{guild_id: 0, channel_id: channel_id}
+    history = %M.GetHistoryRequest{channel_id: channel_id}
 
     {:ok, %{messages: [%{content: "до выхода"}]}} =
       call(conn, @messages, "GetHistory", history, token: ctx.user)
@@ -185,7 +184,6 @@ defmodule KitsulanWeb.DirectTest do
 
     edit = fn token, content ->
       request = %M.EditMessageRequest{
-        guild_id: 0,
         channel_id: channel_id,
         message_id: id,
         content: content
@@ -198,12 +196,12 @@ defmodule KitsulanWeb.DirectTest do
     {fox, _, %{message: %{content: "чистовик"}}} = event(fox, :message_updated)
     assert {:error, "permission_denied", _, _} = edit.(ctx.user, "моё")
 
-    revisions = %M.GetMessageRevisionsRequest{guild_id: 0, channel_id: channel_id, message_id: id}
+    revisions = %M.GetMessageRevisionsRequest{channel_id: channel_id, message_id: id}
 
     {:ok, %{revisions: [%{content: "черновик"}]}} =
       call(conn, @messages, "GetMessageRevisions", revisions, token: ctx.user)
 
-    changes = %M.GetChannelChangesRequest{guild_id: 0, channel_id: channel_id, since_pts: 0}
+    changes = %M.GetChannelChangesRequest{channel_id: channel_id, since_pts: 0}
 
     {:ok, %{result: {:changes, %{pts: 2}}}} =
       call(conn, @messages, "GetChannelChanges", changes, token: ctx.user)
@@ -214,7 +212,7 @@ defmodule KitsulanWeb.DirectTest do
              call(conn, @messages, "GetChannelChanges", changes, token: wolf.session.token)
 
     delete = fn token ->
-      request = %M.DeleteMessagesRequest{guild_id: 0, channel_id: channel_id, message_ids: [id]}
+      request = %M.DeleteMessagesRequest{channel_id: channel_id, message_ids: [id]}
       call(conn, @messages, "DeleteMessages", request, token: token)
     end
 
@@ -233,7 +231,6 @@ defmodule KitsulanWeb.DirectTest do
     assert {view.unread_count, view.mention_count} == {2, 2}
 
     ack = %M.AckReadRequest{
-      guild_id: 0,
       channel_id: channel_id,
       message_id: first.message.message_id
     }

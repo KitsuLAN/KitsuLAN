@@ -204,15 +204,15 @@ defmodule KitsulanWeb.SettingsTest do
     end
 
     suppress.(true)
-    say(conn, ctx, ctx.owner, ctx.public, "@everyone сбор")
-    say(conn, ctx, ctx.owner, ctx.public, "<@&#{role.role_id}> к ноге")
+    say(conn, ctx.owner, ctx.public, "@everyone сбор")
+    say(conn, ctx.owner, ctx.public, "<@&#{role.role_id}> к ноге")
     assert mentions.() == 0
 
-    say(conn, ctx, ctx.owner, ctx.public, "<@#{ctx.user_id}> лично")
+    say(conn, ctx.owner, ctx.public, "<@#{ctx.user_id}> лично")
     assert mentions.() == 1
 
     # Пересчёт при прочитанном — по текущим настройкам.
-    ack = %M.AckReadRequest{guild_id: ctx.guild_id, channel_id: ctx.public, message_id: 0}
+    ack = %M.AckReadRequest{channel_id: ctx.public, message_id: 0}
 
     {:ok, %{read_state: %{mention_count: 1}}} =
       call(conn, "kitsulan.message.v1.MessageService", "AckRead", ack, token: ctx.user)

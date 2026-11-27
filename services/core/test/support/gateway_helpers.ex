@@ -137,7 +137,6 @@ defmodule KitsulanWeb.GatewayHelpers do
      secret: channels["тайный"]}
   end
 
-  @doc "Вход клиентом: `{клиент, Ready, Hello}`."
   @doc """
   Новая сессия (`Sync`, Ш5.3б): `known` — что у клиента уже есть,
   `%{account_version: …, guilds: [{guild_id, version}]}`; по умолчанию —
@@ -169,9 +168,8 @@ defmodule KitsulanWeb.GatewayHelpers do
   def send_kind(client, kind, frame),
     do: Client.send_frame(client, %GW.ClientFrame{kind: {kind, frame}})
 
-  def say(conn, ctx, token, channel, content, nonce \\ 0) do
+  def say(conn, token, channel, content, nonce \\ 0) do
     request = %M.SendMessageRequest{
-      guild_id: ctx.guild_id,
       channel_id: channel,
       content: content,
       nonce: nonce

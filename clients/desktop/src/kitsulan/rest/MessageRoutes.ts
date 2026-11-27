@@ -92,8 +92,8 @@ const messageTarget = (request: BridgeRequest): MessageTarget => ({
 	messageId: snowflake(request.params.message_id),
 });
 
+// Канал знает своего владельца сам (Р90): сообщества в запросах сообщений нет.
 const where = (target: MessageTarget) => ({
-	guildId: target.guildId,
 	channelId: target.channelId,
 	messageId: target.messageId,
 });
@@ -138,7 +138,6 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const limit = Number(request.query.get('limit') ?? 0);
 		const response = await request.api.message.getHistory(
 			{
-				guildId: target.guildId,
 				channelId: target.channelId,
 				anchor: anchor(request.query),
 				limit: Number.isFinite(limit) && limit > 0 ? limit : 0,
@@ -166,7 +165,6 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const response = await request.api.message
 			.sendMessage(
 				{
-					guildId: target.guildId,
 					channelId: target.channelId,
 					content: typeof content === 'string' ? content : '',
 					nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
@@ -187,7 +185,6 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		if (typeof content !== 'string') throw notYet(request, 'Пока меняется только текст сообщения');
 		const response = await request.api.message.editMessage(
 			{
-				guildId: target.guildId,
 				channelId: target.channelId,
 				messageId: snowflake(request.params.message_id),
 				content,
@@ -209,7 +206,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	route('DELETE', '/channels/:channel_id/messages/:message_id', async (request) => {
 		const target = channelTarget(request);
 		await request.api.message.deleteMessages(
-			{guildId: target.guildId, channelId: target.channelId, messageIds: [snowflake(request.params.message_id)]},
+			{channelId: target.channelId, messageIds: [snowflake(request.params.message_id)]},
 			{signal: request.signal},
 		);
 		return undefined;
@@ -257,7 +254,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	route('GET', '/channels/:channel_id/messages/pins', async (request) => {
 		const target = channelTarget(request);
 		const response = await request.api.message.getPinnedMessages(
-			{guildId: target.guildId, channelId: target.channelId},
+			{channelId: target.channelId},
 			{signal: request.signal},
 		);
 		const before = Date.parse(request.query.get('before') ?? '');

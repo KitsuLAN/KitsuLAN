@@ -69,10 +69,10 @@ defmodule KitsulanWeb.BlocksTest do
     end
 
     {:ok, _} = block(conn, ctx.owner, ctx.user_id, true)
-    say(conn, ctx, ctx.user, ctx.public, "<@#{ctx.owner_id}> ау")
+    say(conn, ctx.user, ctx.public, "<@#{ctx.owner_id}> ау")
     assert mentions.() == 0
 
-    ack = %M.AckReadRequest{guild_id: ctx.guild_id, channel_id: ctx.public, message_id: 0}
+    ack = %M.AckReadRequest{channel_id: ctx.public, message_id: 0}
 
     {:ok, %{read_state: %{mention_count: 0}}} =
       call(conn, "kitsulan.message.v1.MessageService", "AckRead", ack, token: ctx.owner)
