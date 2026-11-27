@@ -15,7 +15,7 @@ defmodule Kitsulan.Messages.Message do
     field :mention_user_ids, {:array, :integer}, default: []
     field :mention_role_ids, {:array, :integer}, default: []
     field :mention_everyone, :boolean, default: false
-    field :nonce, :integer, default: 0
+    field :nonce, Kitsulan.UInt64, default: 0
     field :created_pts, :integer
 
     # Сводка реакций (Р75): эмодзи в порядке появления и сколько каждым.

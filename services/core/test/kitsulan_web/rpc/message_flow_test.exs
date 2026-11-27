@@ -1,6 +1,7 @@
 defmodule KitsulanWeb.Rpc.MessageFlowTest do
   use KitsulanWeb.ConnCase, async: false
 
+  import Bitwise
   import Ecto.Query
   import KitsulanWeb.RpcHelpers
 
@@ -149,6 +150,21 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     assert length(owner_page.messages) == 2
     assert List.last(owner_page.messages).nonce == 777
     assert List.last(user_page.messages).nonce == 0
+  end
+
+  # nonce — fixed64, клиент берёт его из всего диапазона; в базе — знаковый bigint.
+  test "nonce от 2^63 сохраняется, повторяется и возвращается как был",
+       %{conn: conn} = ctx do
+    for nonce <- [1 <<< 63, (1 <<< 64) - 1] do
+      {:ok, first} = send_message(conn, ctx, ctx.owner, "большой nonce", nonce: nonce)
+      {:ok, again} = send_message(conn, ctx, ctx.owner, "большой nonce", nonce: nonce)
+
+      assert again.message.message_id == first.message.message_id
+      assert first.message.nonce == nonce
+
+      {:ok, page} = history(conn, ctx, ctx.owner)
+      assert List.last(page.messages).nonce == nonce
+    end
   end
 
   test "правка, удаление и новое, пока клиент был офлайн, доходят догонкой",
