@@ -145,7 +145,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
     viewer = ctx.user.id
 
     with {:ok, guild_id} <- Messages.route(r.channel_id),
-         {:ok, result} <- Messages.changes(guild_id, viewer, r.channel_id, r.since_pts, r.limit) do
+         {:ok, result} <-
+           Messages.changes(guild_id, viewer, r.channel_id, r.since_pts, r.limit, r.max_lag) do
       {:ok, %V1.GetChannelChangesResponse{result: wire_changes(result, guild_id, viewer)}}
     end
   end

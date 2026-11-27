@@ -84,6 +84,22 @@ defmodule Kitsulan.Identity.V1.User do
   field :display_name, 3, type: :string, json_name: "displayName"
   field :avatar_blake3, 4, type: :bytes, json_name: "avatarBlake3"
   field :flags, 5, type: :fixed32
+  field :home, 6, type: Kitsulan.Identity.V1.UserHome
+end
+
+defmodule Kitsulan.Identity.V1.UserHome do
+  @moduledoc """
+  Дом человека из другого инстанса (Р98): глобальная ссылка — пара
+  (ключ инстанса, id).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.UserHome",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :instance_key, 1, type: :bytes, json_name: "instanceKey"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
 end
 
 defmodule Kitsulan.Identity.V1.Session do

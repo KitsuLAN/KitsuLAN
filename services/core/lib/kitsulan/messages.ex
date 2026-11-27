@@ -33,6 +33,10 @@ defmodule Kitsulan.Messages do
   @history_max 100
   @changes_default 100
   @changes_max 500
+  # Предел отставания догонки (Р105): по умолчанию и сверху — как у Telegram
+  # по мобильной сети и по Wi-Fi.
+  @lag_default 1_000
+  @lag_max 5_000
   @too_long_messages 50
 
   # --- Изменения ---
@@ -177,11 +181,13 @@ defmodule Kitsulan.Messages do
 
   @doc """
   Изменения канала после `since_pts`: `{:changes, …}` или `{:too_long, …}`,
-  если журнал уже не помнит пропущенного (Р38) — тогда клиент выбрасывает
-  кеш канала и начинает с последних сообщений.
+  если журнал уже не помнит пропущенного (Р38) или голова ушла дальше
+  предела отставания `max_lag` (Р105, 0 — по умолчанию) — тогда клиент
+  выбрасывает кеш канала и начинает с последних сообщений.
   """
-  def changes(guild_id, viewer, channel_id, since_pts, limit) do
+  def changes(guild_id, viewer, channel_id, since_pts, limit, max_lag \\ 0) do
     limit = clamp(limit, @changes_default, @changes_max)
+    max_lag = clamp(max_lag, @lag_default, @lag_max)
 
     with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
       state = channel_state(channel_id)
@@ -196,7 +202,8 @@ defmodule Kitsulan.Messages do
             )}}
 
         # Журнал помнит изменения после горизонта; раньше — уже нет (Р38).
-        since_pts < state.horizon_pts ->
+        # Отстал больше предела — последние сообщения быстрее догонки (Р105).
+        since_pts < state.horizon_pts or state.pts - since_pts > max_lag ->
           {messages, _older, _newer} =
             page(from(m in Message, where: m.channel_id == ^channel_id), nil, @too_long_messages)
 
