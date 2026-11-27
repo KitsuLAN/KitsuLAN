@@ -148,6 +148,10 @@ defmodule KitsulanWeb.GatewayTest do
     expect_close.(%GW.ClientFrame{kind: {:start_typing, %GW.StartTyping{}}}, 4002)
     expect_close.({:text, "привет"}, 4001)
     expect_close.({:binary, <<0xFF, 0xFF, 0xFF>>}, 4001)
+
+    # Число вне предела контракта (transport.md § 1) — неразобранный кадр.
+    too_big = %GW.StartTyping{channel_id: 0xFFFF_FFFF_FFFF_FFFF}
+    expect_close.(%GW.ClientFrame{kind: {:start_typing, too_big}}, 4001)
   end
 
   test "пульс: ответ на Heartbeat, без пульса — 4007", %{port: port} = ctx do

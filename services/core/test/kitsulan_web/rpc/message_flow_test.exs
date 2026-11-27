@@ -167,6 +167,15 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     end
   end
 
+  test "идентификатор больше 2^63−1 — нарушение поля, а не 500", %{conn: conn} = ctx do
+    request = %M.GetHistoryRequest{guild_id: 1 <<< 63, channel_id: ctx.channel_id}
+
+    assert {:error, "invalid_argument", detail, _conn} =
+             call(conn, @messages, "GetHistory", request, token: ctx.owner)
+
+    assert [%{field: "guild_id"}] = detail.field_violations
+  end
+
   test "правка, удаление и новое, пока клиент был офлайн, доходят догонкой",
        %{conn: conn} = ctx do
     {:ok, a} = send_message(conn, ctx, ctx.owner, "старое")
