@@ -4,15 +4,6 @@ import {Routes} from '@app/app/Routes';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {NativeDragRegion} from '@app/features/app/components/layout/NativeDragRegion';
 import {GroupDMAvatar} from '@app/features/app/components/shared/GroupDMAvatar';
-import {
-	reportSkeletonChannelHeaderLayout,
-	reportSkeletonChannelProjection,
-} from '@app/features/app/components/skeleton/SkeletonLayoutMemory';
-import {
-	measureSkeletonTextWidthPx,
-	measureSkeletonWidthPx,
-	useSkeletonLayoutReport,
-} from '@app/features/app/hooks/useSkeletonLayoutMemoryCapture';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {ChannelDetailsBottomSheet} from '@app/features/channel/components/bottomsheets/ChannelDetailsBottomSheet';
 import {ChannelSearchBottomSheet} from '@app/features/channel/components/bottomsheets/ChannelSearchBottomSheet';
@@ -206,11 +197,6 @@ export const ChannelHeader = observer(
 		);
 		const isHeaderPopoutOpen = PopoutState.isOpen('inbox') || PopoutState.isOpen(`channel-pins-${channel?.id}`);
 		const isVoiceCallChromePinned = isHeaderContextMenuOpen || isHeaderPopoutOpen;
-		const channelId = channel?.id;
-		const channelType = channel?.type;
-		const channelHasTopic = Boolean(channel?.topic);
-		const favoritesVisible = Accessibility.showFavorites;
-		useSkeletonLayoutReport(() => reportSkeletonChannelHeaderLayout({favoritesVisible}), `${favoritesVisible}`);
 		useEffect(() => {
 			latestSearchQueryRef.current = searchQuery;
 			latestSearchSegmentsRef.current = searchSegments;
@@ -535,62 +521,8 @@ export const ChannelHeader = observer(
 			dmPickerAvailable && !!channel && !isMobile && !isPersonalNotes && isFriendDM && !isGroupDM;
 		const shouldShowAddFriendsButton =
 			dmPickerAvailable && !!channel && !isMobile && !isPersonalNotes && isGroupDM && !isGroupDMFull;
-		const hasChannel = Boolean(channel) && !isPersonalNotes;
-		// KitsuLAN: звонков нет (Capabilities.voice).
-		const hasCallableRecipients = KitsulanCapabilities.voice && hasChannel && (isDM || isGroupDM);
-		let desktopLeadingActionCount = 0;
-		if (hasChannel && isGuildChannel) {
-			desktopLeadingActionCount += 1;
-		}
-		if (hasCallableRecipients && !(isDM && isBotDMRecipient)) {
-			desktopLeadingActionCount += 2;
-		}
-		if (showPins && channel) {
-			desktopLeadingActionCount += 1;
-		}
-		if (hasChannel && isFriendDM && !isGroupDM) {
-			desktopLeadingActionCount += 1;
-		}
-		if (hasChannel && isGroupDM && !isGroupDMFull) {
-			desktopLeadingActionCount += 1;
-		}
-		if (hasChannel && favoritesVisible) {
-			desktopLeadingActionCount += 1;
-		}
-		if (showMembersToggle) {
-			desktopLeadingActionCount += 1;
-		}
-		let mobileActionCount = 0;
-		if (hasChannel && favoritesVisible) {
-			mobileActionCount += 1;
-		}
-		if (hasCallableRecipients) {
-			mobileActionCount += 2;
-		}
-		if (isGuildChannel) {
-			mobileActionCount += 1;
-		}
-		const searchPanelOpen = Boolean(isSearchResultsVisible);
 		const threadPanelState = useThreadPanelState(channel);
 		const isThreadPanelOpen = threadPanelState.thread !== undefined || threadPanelState.createMessageId !== undefined;
-		useSkeletonLayoutReport(
-			() => {
-				if (channelId == null || channelType == null) {
-					return;
-				}
-				const nameElement = dmNameRef.current ?? groupDMNameRef.current ?? guildChannelNameRef.current;
-				reportSkeletonChannelProjection(channelId, channelType, {
-					showTopic: channelHasTopic,
-					nameWidthPx: measureSkeletonWidthPx(nameElement),
-					topicWidthPx: measureSkeletonTextWidthPx(topicButtonRef.current),
-					desktopLeadingActionCount,
-					mobileActionCount,
-					memberListVisible: isMembersToggleOpen,
-					searchPanelOpen,
-				});
-			},
-			`${channelId}|${channelType ?? ''}|${channelHasTopic}|${channel?.topic ?? ''}|${channelName}|${directMessageName}|${groupDMName}|${desktopLeadingActionCount}|${mobileActionCount}|${searchPanelOpen}|${isMembersToggleOpen}|${Accessibility.fontSize}|${Accessibility.zoomLevel}`,
-		);
 		const backButton = isMobile ? (
 			<FocusRing offset={-2} data-flx="channel.channel-header.focus-ring">
 				<button

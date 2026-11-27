@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// KitsuLAN: заставка и скелет рисуют пустые регионы по раскладке (Ш5.4в3, Р166) — память раскладки рейла,
+// личных, друзей, шапки, полос, поля ввода, голоса и страниц ушла; осталось то, что читают заглушки загрузки
+// внутри страниц, и прокрутка рейла.
+
 import {getDefaultMessageGroupSpacing} from '@app/features/accessibility/state/MessageGroupSpacing';
 import {DEFAULT_MESSAGE_GUTTER_PX} from '@app/features/accessibility/state/MessagePresentationDefaults';
-import {NagbarToneKind} from '@app/features/app/components/layout/NagbarTones';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {
 	AuthSessionStorageKey,
@@ -11,7 +14,6 @@ import {
 import AppStorage from '@app/features/platform/state/PersistentStorage';
 import {MESSAGE_LAYOUT_SPEC} from '@app/features/theme/layout/MessageLayoutSpec';
 import {getRemScaleForDocument, REM_BASE_PX} from '@app/features/theme/layout/RemFromPx';
-import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {isRecord} from '@fluxer/record_utils/src/RecordGuards';
 
 const STORAGE_KEY = 'SkeletonLayoutMemory';
@@ -20,34 +22,20 @@ const MIN_READABLE_STORAGE_VERSION = 4;
 const SNAPSHOT_TTL_MS = 24 * 60 * 60 * 1000;
 const FUTURE_TIMESTAMP_TOLERANCE_MS = 5 * 60 * 1000;
 const WRITE_COALESCE_MS = 1000;
-const MAX_DM_SIDEBAR_ROWS = 40;
-const MAX_GUILD_RAIL_INLINE_DM_ROWS = 16;
-export const SKELETON_GUILD_RAIL_ORGANIZED_VISUAL_ROW_LIMIT = 24;
 const MAX_GUILD_RAIL_SCROLL_TOP_PX = 100_000;
-export const SKELETON_GUILD_RAIL_COLLAPSED_FOLDER_CHILD_LIMIT = 4;
-const MAX_FRIEND_ROWS = 40;
-const MAX_ACTIVE_NOW_CARDS = 40;
-const MAX_ACTIVE_NOW_PARTICIPANTS = 99;
-const MAX_NAGBAR_ROWS = 3;
 const MAX_MEMBER_GROUPS = 8;
 const MAX_MEMBER_GROUP_ROWS = 50;
 const MAX_CHANNEL_MEMBER_LAYOUTS = 16;
-const MAX_CHANNEL_PROJECTIONS = 16;
 const MAX_GUILD_PRESENTATIONS = 8;
 const MAX_GUILD_CHANNEL_LISTS = 6;
 const MAX_GUILD_CHANNEL_GROUPS = 16;
 const MAX_GUILD_CHANNEL_ROWS = 64;
-const MAX_SIMPLE_PAGE_ROWS = 200;
-const MAX_HEADER_ACTION_COUNT = 8;
-const MAX_COMPOSER_DESKTOP_ACTION_COUNT = 8;
-const MAX_COMPOSER_MOBILE_ACTION_COUNT = 4;
 const MAX_MEASURED_WIDTH_PX = 4096;
 const MAX_MEASURED_HEIGHT_PX = 8192;
 const MAX_MESSAGE_GUTTER_PX = 200;
 const MAX_MESSAGE_GROUP_SPACING_PX = 64;
 const MIN_MESSAGE_FONT_SIZE_PX = 8;
 const MAX_MESSAGE_FONT_SIZE_PX = 64;
-const MAX_VOICE_CONNECTION_HEIGHT_PX = 512;
 const MIN_BANNER_ASPECT_RATIO = 0.25;
 const MAX_BANNER_ASPECT_RATIO = 8;
 const BANNER_ASPECT_RATIO_PRECISION = 1000;
@@ -61,16 +49,11 @@ function pxFromSpecRem(value: `${number}rem`): number {
 }
 
 export const SKELETON_UNMEASURED_WIDTH_PX = 0;
-export const SKELETON_NO_SELECTED_RAIL_ITEM_INDEX = -1;
 const SKELETON_DEFAULT_MESSAGE_GUTTER_PX = DEFAULT_MESSAGE_GUTTER_PX;
 const SKELETON_DEFAULT_MESSAGE_FONT_SIZE_PX = REM_BASE_PX;
 const SKELETON_DEFAULT_COMPACT_TIMESTAMP_WIDTH_PX = pxFromSpecRem(MESSAGE_LAYOUT_SPEC.dense.timestampWidth);
 const SKELETON_DEFAULT_MESSAGE_DISPLAY_COMPACT = false;
 const SKELETON_DEFAULT_COMPACT_AVATARS_VISIBLE = false;
-const SKELETON_DEFAULT_SEND_DIVIDER_VISIBLE = false;
-const SKELETON_COMPOSER_EXPRESSION_ACTION_COUNT_WITHOUT_GIF = 3;
-const SKELETON_COMPOSER_DEFAULT_MOBILE_ACTION_COUNT = 2;
-const SKELETON_DEFAULT_FAVORITES_VISIBLE = true;
 const SKELETON_DEFAULT_GUILD_BANNER_ASPECT_RATIO = 16 / 9;
 
 export const SkeletonMemberSurfaceKind = Object.freeze({
@@ -81,65 +64,6 @@ export const SkeletonMemberSurfaceKind = Object.freeze({
 
 export type SkeletonMemberSurfaceKind = (typeof SkeletonMemberSurfaceKind)[keyof typeof SkeletonMemberSurfaceKind];
 
-export const SkeletonChannelProjectionKind = Object.freeze({
-	GUILD: 'guild',
-	GUILD_VOICE: 'guild_voice',
-	DM: 'dm',
-	GROUP_DM: 'group_dm',
-	PERSONAL_NOTES: 'personal_notes',
-} as const);
-
-export type SkeletonChannelProjectionKind =
-	(typeof SkeletonChannelProjectionKind)[keyof typeof SkeletonChannelProjectionKind];
-
-export function resolveSkeletonChannelProjectionKind(channelType: number): SkeletonChannelProjectionKind {
-	switch (channelType) {
-		case ChannelTypes.DM:
-			return SkeletonChannelProjectionKind.DM;
-		case ChannelTypes.GROUP_DM:
-			return SkeletonChannelProjectionKind.GROUP_DM;
-		case ChannelTypes.DM_PERSONAL_NOTES:
-			return SkeletonChannelProjectionKind.PERSONAL_NOTES;
-		case ChannelTypes.GUILD_VOICE:
-			return SkeletonChannelProjectionKind.GUILD_VOICE;
-		default:
-			return SkeletonChannelProjectionKind.GUILD;
-	}
-}
-
-export function resolveSkeletonMemberSurfaceKind(
-	channelKind: SkeletonChannelProjectionKind,
-): SkeletonMemberSurfaceKind | null {
-	switch (channelKind) {
-		case SkeletonChannelProjectionKind.GUILD:
-			return SkeletonMemberSurfaceKind.GUILD;
-		case SkeletonChannelProjectionKind.GUILD_VOICE:
-			return SkeletonMemberSurfaceKind.GUILD_VOICE;
-		case SkeletonChannelProjectionKind.GROUP_DM:
-			return SkeletonMemberSurfaceKind.GROUP_DM;
-		case SkeletonChannelProjectionKind.DM:
-		case SkeletonChannelProjectionKind.PERSONAL_NOTES:
-			return null;
-	}
-}
-
-export const SkeletonGuildRailItemKind = Object.freeze({
-	GUILD: 'guild',
-	COLLAPSED_FOLDER: 'collapsed_folder',
-	EXPANDED_FOLDER: 'expanded_folder',
-} as const);
-
-export type SkeletonGuildRailItemKind = (typeof SkeletonGuildRailItemKind)[keyof typeof SkeletonGuildRailItemKind];
-
-export const SkeletonGuildRailItemIndicator = Object.freeze({
-	NONE: 'none',
-	UNREAD: 'unread',
-	MENTION: 'mention',
-} as const);
-
-export type SkeletonGuildRailItemIndicator =
-	(typeof SkeletonGuildRailItemIndicator)[keyof typeof SkeletonGuildRailItemIndicator];
-
 export const SkeletonGuildBannerPlacement = Object.freeze({
 	NONE: 'none',
 	INTEGRATED: 'integrated',
@@ -148,129 +72,6 @@ export const SkeletonGuildBannerPlacement = Object.freeze({
 
 export type SkeletonGuildBannerPlacement =
 	(typeof SkeletonGuildBannerPlacement)[keyof typeof SkeletonGuildBannerPlacement];
-
-export const SkeletonFriendsTab = Object.freeze({
-	ONLINE: 'online',
-	ALL: 'all',
-	PENDING: 'pending',
-	ADD: 'add',
-} as const);
-
-export type SkeletonFriendsTab = (typeof SkeletonFriendsTab)[keyof typeof SkeletonFriendsTab];
-
-export const SkeletonNagbarTone = NagbarToneKind;
-
-export type SkeletonNagbarTone = NagbarToneKind;
-
-export const SkeletonSimplePageRoute = Object.freeze({
-	GUILD_MEMBERS: 'guild_members',
-	BOOKMARKS: 'bookmarks',
-	MENTIONS: 'mentions',
-	NOTIFICATIONS: 'notifications',
-} as const);
-
-export type SkeletonSimplePageRoute = (typeof SkeletonSimplePageRoute)[keyof typeof SkeletonSimplePageRoute];
-
-export const SkeletonSimplePageBody = Object.freeze({
-	MEMBER_TABLE: 'member_table',
-	MESSAGE_LIST: 'message_list',
-	CHANNEL_LIST: 'channel_list',
-} as const);
-
-export type SkeletonSimplePageBody = (typeof SkeletonSimplePageBody)[keyof typeof SkeletonSimplePageBody];
-
-const SKELETON_DEFAULT_SIMPLE_PAGE_BODY: Readonly<Record<SkeletonSimplePageRoute, SkeletonSimplePageBody>> =
-	Object.freeze({
-		[SkeletonSimplePageRoute.GUILD_MEMBERS]: SkeletonSimplePageBody.MEMBER_TABLE,
-		[SkeletonSimplePageRoute.BOOKMARKS]: SkeletonSimplePageBody.MESSAGE_LIST,
-		[SkeletonSimplePageRoute.MENTIONS]: SkeletonSimplePageBody.MESSAGE_LIST,
-		[SkeletonSimplePageRoute.NOTIFICATIONS]: SkeletonSimplePageBody.CHANNEL_LIST,
-	});
-
-export type RememberedSkeletonGuildRailItem =
-	| {readonly kind: typeof SkeletonGuildRailItemKind.GUILD; readonly indicator: SkeletonGuildRailItemIndicator}
-	| {
-			readonly kind: typeof SkeletonGuildRailItemKind.COLLAPSED_FOLDER;
-			readonly indicator: SkeletonGuildRailItemIndicator;
-			readonly childCount: number;
-			readonly showIconWhenCollapsed: boolean;
-	  }
-	| {
-			readonly kind: typeof SkeletonGuildRailItemKind.EXPANDED_FOLDER;
-			readonly indicator: SkeletonGuildRailItemIndicator;
-			readonly childCount: number;
-			readonly childIndicators: ReadonlyArray<SkeletonGuildRailItemIndicator>;
-			readonly selectedChildIndex: number;
-	  };
-
-const SKELETON_GUILD_RAIL_FALLBACK_GUILD_COUNT = 6;
-
-export const SKELETON_GUILD_RAIL_FALLBACK_ITEMS: ReadonlyArray<RememberedSkeletonGuildRailItem> = Object.freeze(
-	Array.from({length: SKELETON_GUILD_RAIL_FALLBACK_GUILD_COUNT}, () =>
-		Object.freeze({kind: SkeletonGuildRailItemKind.GUILD, indicator: SkeletonGuildRailItemIndicator.NONE} as const),
-	),
-);
-
-export interface RememberedSkeletonGuildRailLayout {
-	readonly inlineDmRowCount: number;
-	readonly inlineDmUnreadFlags: ReadonlyArray<boolean>;
-	readonly selectedInlineDmRowIndex: number;
-	readonly outageVisible: boolean;
-	readonly fluxerVisible: boolean;
-	readonly favoritesVisible: boolean;
-	readonly addGuildVisible: boolean;
-	readonly downloadVisible: boolean;
-	readonly helpVisible: boolean;
-	readonly selectedItemIndex: number;
-	readonly organizedItems: ReadonlyArray<RememberedSkeletonGuildRailItem>;
-	readonly scrollTopPx: number;
-}
-
-export interface RememberedSkeletonDMSidebarLayout {
-	readonly isMobile: boolean;
-	readonly friendsVisible: boolean;
-	readonly personalNotesVisible: boolean;
-	readonly sectionVisible: boolean;
-	readonly channelRowCount: number;
-	readonly channelSubtextFlags: ReadonlyArray<boolean>;
-}
-
-export interface RememberedSkeletonActiveNowCard {
-	readonly participantCount: number;
-	readonly streaming: boolean;
-}
-
-export interface RememberedSkeletonFriendsLayout {
-	readonly activeTab: SkeletonFriendsTab;
-	readonly onlineRowCount: number;
-	readonly allRowCount: number;
-	readonly pendingRowCount: number;
-	readonly pendingIncomingRowCount: number;
-	readonly tabWidthsPx: ReadonlyArray<number>;
-	readonly pendingBadgeVisible: boolean;
-	readonly activeNowVisible: boolean;
-	readonly activeNowCards: ReadonlyArray<RememberedSkeletonActiveNowCard>;
-}
-
-export interface RememberedSkeletonChannelHeaderLayout {
-	readonly favoritesVisible: boolean;
-}
-
-export interface RememberedSkeletonNagbarRow {
-	readonly tone: SkeletonNagbarTone;
-	readonly hasActions: boolean;
-	readonly dismissible: boolean;
-}
-
-export interface RememberedSkeletonNagbarLayout {
-	readonly rows: ReadonlyArray<RememberedSkeletonNagbarRow>;
-}
-
-export interface RememberedSkeletonComposerLayout {
-	readonly desktopActionCount: number;
-	readonly mobileActionCount: number;
-	readonly sendDividerVisible: boolean;
-}
 
 export interface RememberedSkeletonMessagePresentation {
 	readonly compact: boolean;
@@ -282,32 +83,10 @@ export interface RememberedSkeletonMessagePresentation {
 	readonly viewportHeightPx: number;
 }
 
-export interface RememberedSkeletonVoicePresence {
-	readonly connected: boolean;
-	readonly panelHeightPx: number;
-}
-
-export interface RememberedSkeletonSimplePageLayout {
-	readonly body: SkeletonSimplePageBody;
-	readonly rowCount: number;
-	readonly selectable: boolean;
-}
-
 export interface RememberedSkeletonMemberGroup {
 	readonly rowCount: number;
 	readonly headingWidthPx: number;
 	readonly subtextFlags: ReadonlyArray<boolean>;
-}
-
-export interface RememberedSkeletonChannelProjection {
-	readonly channelKind: SkeletonChannelProjectionKind;
-	readonly showTopic: boolean;
-	readonly nameWidthPx: number;
-	readonly topicWidthPx: number;
-	readonly desktopLeadingActionCount: number;
-	readonly mobileActionCount: number;
-	readonly memberListVisible: boolean;
-	readonly searchPanelOpen: boolean;
 }
 
 export interface RememberedSkeletonGuildPresentation {
@@ -334,50 +113,6 @@ export interface RememberedSkeletonGuildChannelList {
 	readonly groups: ReadonlyArray<RememberedSkeletonGuildChannelGroup>;
 }
 
-const EMPTY_ACTIVE_NOW_CARDS: ReadonlyArray<RememberedSkeletonActiveNowCard> = Object.freeze([]);
-
-export const SKELETON_DEFAULT_FRIENDS_LAYOUT: RememberedSkeletonFriendsLayout = Object.freeze({
-	activeTab: SkeletonFriendsTab.ONLINE,
-	onlineRowCount: 0,
-	allRowCount: 0,
-	pendingRowCount: 0,
-	pendingIncomingRowCount: 0,
-	tabWidthsPx: Object.freeze([
-		SKELETON_UNMEASURED_WIDTH_PX,
-		SKELETON_UNMEASURED_WIDTH_PX,
-		SKELETON_UNMEASURED_WIDTH_PX,
-		SKELETON_UNMEASURED_WIDTH_PX,
-	]),
-	pendingBadgeVisible: false,
-	activeNowVisible: true,
-	activeNowCards: EMPTY_ACTIVE_NOW_CARDS,
-});
-
-export const SKELETON_DEFAULT_CHANNEL_HEADER_LAYOUT: RememberedSkeletonChannelHeaderLayout = Object.freeze({
-	favoritesVisible: SKELETON_DEFAULT_FAVORITES_VISIBLE,
-});
-
-export const SKELETON_DEFAULT_NAGBAR_LAYOUT: RememberedSkeletonNagbarLayout = Object.freeze({
-	rows: Object.freeze([]),
-});
-
-export const SKELETON_DEFAULT_VOICE_PRESENCE: RememberedSkeletonVoicePresence = Object.freeze({
-	connected: false,
-	panelHeightPx: 0,
-});
-
-export function resolveDefaultSkeletonComposerLayout(gifButtonAvailable: boolean): RememberedSkeletonComposerLayout {
-	let desktopActionCount = SKELETON_COMPOSER_EXPRESSION_ACTION_COUNT_WITHOUT_GIF;
-	if (gifButtonAvailable) {
-		desktopActionCount += 1;
-	}
-	return Object.freeze({
-		desktopActionCount,
-		mobileActionCount: SKELETON_COMPOSER_DEFAULT_MOBILE_ACTION_COUNT,
-		sendDividerVisible: SKELETON_DEFAULT_SEND_DIVIDER_VISIBLE,
-	});
-}
-
 export function resolveDefaultSkeletonChatViewportHeightPx(): number {
 	if (typeof window === 'undefined') {
 		return 0;
@@ -398,49 +133,12 @@ export function resolveDefaultSkeletonMessagePresentation(): RememberedSkeletonM
 	});
 }
 
-export function resolveDefaultSkeletonSimplePageLayout(
-	route: SkeletonSimplePageRoute,
-): RememberedSkeletonSimplePageLayout {
-	return Object.freeze({body: SKELETON_DEFAULT_SIMPLE_PAGE_BODY[route], rowCount: 0, selectable: false});
-}
-
-interface TimedSkeletonGuildRailLayout extends RememberedSkeletonGuildRailLayout {
-	readonly capturedAt: number;
-}
-
-interface TimedSkeletonDMSidebarLayout extends RememberedSkeletonDMSidebarLayout {
-	readonly capturedAt: number;
-}
-
-interface TimedSkeletonFriendsLayout extends RememberedSkeletonFriendsLayout {
-	readonly capturedAt: number;
-}
-
-interface TimedSkeletonChannelHeaderLayout extends RememberedSkeletonChannelHeaderLayout {
-	readonly capturedAt: number;
-}
-
-interface TimedSkeletonNagbarLayout extends RememberedSkeletonNagbarLayout {
-	readonly capturedAt: number;
-}
-
-interface TimedSkeletonComposerLayout extends RememberedSkeletonComposerLayout {
+interface TimedSkeletonGuildRailScrollTop {
+	readonly scrollTopPx: number;
 	readonly capturedAt: number;
 }
 
 interface TimedSkeletonMessagePresentation extends RememberedSkeletonMessagePresentation {
-	readonly capturedAt: number;
-}
-
-interface TimedSkeletonVoicePresence extends RememberedSkeletonVoicePresence {
-	readonly capturedAt: number;
-}
-
-interface PendingSkeletonSimplePageLayout extends RememberedSkeletonSimplePageLayout {
-	readonly route: SkeletonSimplePageRoute;
-}
-
-interface TimedSkeletonSimplePageLayout extends PendingSkeletonSimplePageLayout {
 	readonly capturedAt: number;
 }
 
@@ -451,14 +149,6 @@ interface PendingSkeletonChannelMemberLayout {
 }
 
 interface TimedSkeletonChannelMemberLayout extends PendingSkeletonChannelMemberLayout {
-	readonly capturedAt: number;
-}
-
-interface PendingSkeletonChannelProjection extends RememberedSkeletonChannelProjection {
-	readonly fingerprint: string;
-}
-
-interface TimedSkeletonChannelProjection extends PendingSkeletonChannelProjection {
 	readonly capturedAt: number;
 }
 
@@ -478,36 +168,12 @@ interface TimedSkeletonGuildChannelList extends PendingSkeletonGuildChannelList 
 	readonly capturedAt: number;
 }
 
-interface SkeletonChromeLayouts {
-	readonly dmSidebar?: TimedSkeletonDMSidebarLayout;
-	readonly guildRail?: TimedSkeletonGuildRailLayout;
-}
-
 interface SkeletonLayoutState {
-	readonly chrome?: SkeletonChromeLayouts;
-	readonly friends?: TimedSkeletonFriendsLayout;
-	readonly channelHeader?: TimedSkeletonChannelHeaderLayout;
-	readonly nagbar?: TimedSkeletonNagbarLayout;
-	readonly composer?: TimedSkeletonComposerLayout;
+	readonly guildRail?: TimedSkeletonGuildRailScrollTop;
 	readonly messagePresentation?: TimedSkeletonMessagePresentation;
-	readonly voice?: TimedSkeletonVoicePresence;
-	readonly simplePages?: ReadonlyArray<TimedSkeletonSimplePageLayout>;
 	readonly channelMemberLayouts?: ReadonlyArray<TimedSkeletonChannelMemberLayout>;
-	readonly channelProjections?: ReadonlyArray<TimedSkeletonChannelProjection>;
 	readonly guildPresentations?: ReadonlyArray<TimedSkeletonGuildPresentation>;
 	readonly guildChannelLists?: ReadonlyArray<TimedSkeletonGuildChannelList>;
-}
-
-interface PendingFriendsLayout {
-	activeTab?: SkeletonFriendsTab;
-	onlineRowCount?: number;
-	allRowCount?: number;
-	pendingRowCount?: number;
-	pendingIncomingRowCount?: number;
-	tabWidthsPx?: ReadonlyArray<number>;
-	pendingBadgeVisible?: boolean;
-	activeNowVisible?: boolean;
-	activeNowCards?: ReadonlyArray<RememberedSkeletonActiveNowCard>;
 }
 
 interface PendingMessagePresentation {
@@ -520,11 +186,6 @@ interface PendingMessagePresentation {
 	viewportHeightPx?: number;
 }
 
-interface PendingChromeLayouts {
-	dmSidebar?: RememberedSkeletonDMSidebarLayout;
-	guildRail?: RememberedSkeletonGuildRailLayout;
-}
-
 type OptionalParseResult<T> =
 	| {readonly status: 'absent'}
 	| {readonly status: 'invalid'}
@@ -534,16 +195,9 @@ const ABSENT_PARSE_RESULT = Object.freeze({status: 'absent'} as const);
 const INVALID_PARSE_RESULT = Object.freeze({status: 'invalid'} as const);
 
 const SKELETON_LAYOUT_STATE_KEY_FLAGS: Readonly<Record<keyof Required<SkeletonLayoutState>, true>> = Object.freeze({
-	chrome: true,
-	friends: true,
-	channelHeader: true,
-	nagbar: true,
-	composer: true,
+	guildRail: true,
 	messagePresentation: true,
-	voice: true,
-	simplePages: true,
 	channelMemberLayouts: true,
-	channelProjections: true,
 	guildPresentations: true,
 	guildChannelLists: true,
 });
@@ -552,57 +206,7 @@ const SKELETON_LAYOUT_STATE_KEYS = Object.keys(SKELETON_LAYOUT_STATE_KEY_FLAGS) 
 >;
 const ROOT_ENVELOPE_KEYS = ['version', 'updatedAt', 'accountFingerprint'] as const;
 const ROOT_KEYS = new Set<string>([...ROOT_ENVELOPE_KEYS, ...SKELETON_LAYOUT_STATE_KEYS]);
-const CHROME_KEYS = new Set(['dmSidebar', 'guildRail']);
-const DM_SIDEBAR_KEYS = new Set([
-	'capturedAt',
-	'isMobile',
-	'friendsVisible',
-	'personalNotesVisible',
-	'sectionVisible',
-	'channelRowCount',
-	'channelSubtextFlags',
-]);
-const GUILD_RAIL_KEYS = new Set([
-	'capturedAt',
-	'inlineDmRowCount',
-	'inlineDmUnreadFlags',
-	'selectedInlineDmRowIndex',
-	'outageVisible',
-	'fluxerVisible',
-	'favoritesVisible',
-	'addGuildVisible',
-	'downloadVisible',
-	'helpVisible',
-	'selectedItemIndex',
-	'organizedItems',
-	'scrollTopPx',
-]);
-const GUILD_RAIL_ITEM_KEYS = new Set(['kind', 'indicator']);
-const COLLAPSED_GUILD_RAIL_ITEM_KEYS = new Set(['kind', 'indicator', 'childCount', 'showIconWhenCollapsed']);
-const EXPANDED_GUILD_RAIL_ITEM_KEYS = new Set([
-	'kind',
-	'indicator',
-	'childCount',
-	'childIndicators',
-	'selectedChildIndex',
-]);
-const FRIENDS_KEYS = new Set([
-	'capturedAt',
-	'activeTab',
-	'onlineRowCount',
-	'allRowCount',
-	'pendingRowCount',
-	'pendingIncomingRowCount',
-	'tabWidthsPx',
-	'pendingBadgeVisible',
-	'activeNowVisible',
-	'activeNowCards',
-]);
-const ACTIVE_NOW_CARD_KEYS = new Set(['participantCount', 'streaming']);
-const CHANNEL_HEADER_KEYS = new Set(['capturedAt', 'favoritesVisible']);
-const NAGBAR_KEYS = new Set(['capturedAt', 'rows']);
-const NAGBAR_ROW_KEYS = new Set(['tone', 'hasActions', 'dismissible']);
-const COMPOSER_KEYS = new Set(['capturedAt', 'desktopActionCount', 'mobileActionCount', 'sendDividerVisible']);
+const GUILD_RAIL_KEYS = new Set(['capturedAt', 'scrollTopPx']);
 const MESSAGE_PRESENTATION_KEYS = new Set([
 	'capturedAt',
 	'compact',
@@ -613,22 +217,8 @@ const MESSAGE_PRESENTATION_KEYS = new Set([
 	'compactTimestampWidthPx',
 	'viewportHeightPx',
 ]);
-const VOICE_KEYS = new Set(['capturedAt', 'connected', 'panelHeightPx']);
-const SIMPLE_PAGE_KEYS = new Set(['capturedAt', 'route', 'body', 'rowCount', 'selectable']);
 const CHANNEL_MEMBER_LAYOUT_KEYS = new Set(['capturedAt', 'fingerprint', 'kind', 'memberGroups']);
 const MEMBER_GROUP_KEYS = new Set(['rowCount', 'headingWidthPx', 'subtextFlags']);
-const CHANNEL_PROJECTION_KEYS = new Set([
-	'capturedAt',
-	'fingerprint',
-	'channelKind',
-	'showTopic',
-	'nameWidthPx',
-	'topicWidthPx',
-	'desktopLeadingActionCount',
-	'mobileActionCount',
-	'memberListVisible',
-	'searchPanelOpen',
-]);
 const GUILD_PRESENTATION_KEYS = new Set([
 	'capturedAt',
 	'fingerprint',
@@ -641,16 +231,7 @@ const GUILD_CHANNEL_LIST_KEYS = new Set(['capturedAt', 'fingerprint', 'membersRo
 const GUILD_CHANNEL_GROUP_KEYS = new Set(['categoryHeaderVisible', 'collapsed', 'categoryNameWidthPx', 'channels']);
 const GUILD_CHANNEL_ROW_KEYS = new Set(['voice', 'nameWidthPx']);
 const MEMBER_SURFACE_KINDS = new Set<string>(Object.values(SkeletonMemberSurfaceKind));
-const CHANNEL_PROJECTION_KINDS = new Set<string>(Object.values(SkeletonChannelProjectionKind));
-const GUILD_RAIL_ITEM_KINDS = new Set<string>(Object.values(SkeletonGuildRailItemKind));
-const GUILD_RAIL_ITEM_INDICATORS = new Set<string>(Object.values(SkeletonGuildRailItemIndicator));
 const GUILD_BANNER_PLACEMENTS = new Set<string>(Object.values(SkeletonGuildBannerPlacement));
-const FRIENDS_TABS = new Set<string>(Object.values(SkeletonFriendsTab));
-const NAGBAR_TONES = new Set<string>(Object.values(SkeletonNagbarTone));
-const SIMPLE_PAGE_ROUTES = new Set<string>(Object.values(SkeletonSimplePageRoute));
-const SIMPLE_PAGE_BODIES = new Set<string>(Object.values(SkeletonSimplePageBody));
-const SKELETON_FRIENDS_TAB_COUNT = FRIENDS_TABS.size;
-const MAX_SIMPLE_PAGE_LAYOUTS = SIMPLE_PAGE_ROUTES.size;
 
 function hasOnlyKeys(record: Record<string, unknown>, allowedKeys: ReadonlySet<string>): boolean {
 	return Object.keys(record).every((key) => allowedKeys.has(key));
@@ -695,21 +276,6 @@ function parseBooleanArray(value: unknown, maximumLength: number): ReadonlyArray
 		}
 	}
 	return Object.freeze([...(value as Array<boolean>)]);
-}
-
-function parseWidthArray(value: unknown, maximumLength: number): ReadonlyArray<number> | null {
-	if (!Array.isArray(value) || value.length > maximumLength) {
-		return null;
-	}
-	const widths: Array<number> = [];
-	for (const entry of value) {
-		const width = parseBoundedInteger(entry, 0, MAX_MEASURED_WIDTH_PX);
-		if (width == null) {
-			return null;
-		}
-		widths.push(width);
-	}
-	return Object.freeze(widths);
 }
 
 function isValidTimestamp(value: unknown, now: number): value is number {
@@ -766,389 +332,21 @@ function validParseResult<T>(value: T): OptionalParseResult<T> {
 	return Object.freeze({status: 'valid', value});
 }
 
-function isValidDMSidebarVisibility(layout: RememberedSkeletonDMSidebarLayout): boolean {
-	if (layout.channelSubtextFlags.length !== layout.channelRowCount) {
-		return false;
-	}
-	if (layout.isMobile) {
-		return !layout.friendsVisible && !layout.sectionVisible;
-	}
-	return layout.friendsVisible && layout.sectionVisible;
-}
-
-function parseDMSidebarLayout(value: unknown, now: number): OptionalParseResult<TimedSkeletonDMSidebarLayout> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (!isRecord(value) || !hasOnlyKeys(value, DM_SIDEBAR_KEYS) || !isValidTimestamp(value.capturedAt, now)) {
-		return INVALID_PARSE_RESULT;
-	}
-	const channelRowCount = parseBoundedInteger(value.channelRowCount, 0, MAX_DM_SIDEBAR_ROWS);
-	const channelSubtextFlags = parseBooleanArray(value.channelSubtextFlags, MAX_DM_SIDEBAR_ROWS);
-	if (
-		channelRowCount == null ||
-		channelSubtextFlags == null ||
-		typeof value.isMobile !== 'boolean' ||
-		typeof value.friendsVisible !== 'boolean' ||
-		typeof value.personalNotesVisible !== 'boolean' ||
-		typeof value.sectionVisible !== 'boolean'
-	) {
-		return INVALID_PARSE_RESULT;
-	}
-	const layout: RememberedSkeletonDMSidebarLayout = {
-		isMobile: value.isMobile,
-		friendsVisible: value.friendsVisible,
-		personalNotesVisible: value.personalNotesVisible,
-		sectionVisible: value.sectionVisible,
-		channelRowCount,
-		channelSubtextFlags,
-	};
-	if (!isValidDMSidebarVisibility(layout)) {
-		return INVALID_PARSE_RESULT;
-	}
-	if (!isFreshTimestamp(value.capturedAt, now)) {
-		return ABSENT_PARSE_RESULT;
-	}
-	return validParseResult(Object.freeze({...layout, capturedAt: value.capturedAt}));
-}
-
-function isSkeletonGuildRailItemKind(value: unknown): value is SkeletonGuildRailItemKind {
-	return typeof value === 'string' && GUILD_RAIL_ITEM_KINDS.has(value);
-}
-
-function isSkeletonGuildRailItemIndicator(value: unknown): value is SkeletonGuildRailItemIndicator {
-	return typeof value === 'string' && GUILD_RAIL_ITEM_INDICATORS.has(value);
-}
-
-const EMPTY_GUILD_RAIL_CHILD_INDICATORS: ReadonlyArray<SkeletonGuildRailItemIndicator> = Object.freeze([]);
-
-function normalizeGuildRailChildIndicators(
-	value: unknown,
-	childCount: number,
-): ReadonlyArray<SkeletonGuildRailItemIndicator> {
-	if (!Array.isArray(value)) {
-		return EMPTY_GUILD_RAIL_CHILD_INDICATORS;
-	}
-	const indicators: Array<SkeletonGuildRailItemIndicator> = [];
-	let hasSignal = false;
-	for (let index = 0; index < childCount; index += 1) {
-		const entry = value[index];
-		if (isSkeletonGuildRailItemIndicator(entry) && entry !== SkeletonGuildRailItemIndicator.NONE) {
-			indicators.push(entry);
-			hasSignal = true;
-		} else {
-			indicators.push(SkeletonGuildRailItemIndicator.NONE);
-		}
-	}
-	if (!hasSignal) {
-		return EMPTY_GUILD_RAIL_CHILD_INDICATORS;
-	}
-	return Object.freeze(indicators);
-}
-
-function normalizeGuildRailSelectedChildIndex(value: unknown, childCount: number): number {
-	if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value >= childCount) {
-		return SKELETON_NO_SELECTED_RAIL_ITEM_INDEX;
-	}
-	return value;
-}
-
-function parseGuildRailItem(value: unknown): RememberedSkeletonGuildRailItem | null {
-	if (
-		!isRecord(value) ||
-		!isSkeletonGuildRailItemKind(value.kind) ||
-		!isSkeletonGuildRailItemIndicator(value.indicator)
-	) {
-		return null;
-	}
-	const indicator = value.indicator;
-	if (value.kind === SkeletonGuildRailItemKind.EXPANDED_FOLDER) {
-		if (!hasOnlyKeys(value, EXPANDED_GUILD_RAIL_ITEM_KEYS)) {
-			return null;
-		}
-		const childCount = parseBoundedInteger(value.childCount, 0, SKELETON_GUILD_RAIL_ORGANIZED_VISUAL_ROW_LIMIT - 1);
-		if (childCount == null) {
-			return null;
-		}
-		const childIndicators = normalizeGuildRailChildIndicators(value.childIndicators, childCount);
-		const selectedChildIndex = normalizeGuildRailSelectedChildIndex(value.selectedChildIndex, childCount);
-		return Object.freeze({kind: value.kind, indicator, childCount, childIndicators, selectedChildIndex});
-	}
-	if (value.kind === SkeletonGuildRailItemKind.COLLAPSED_FOLDER) {
-		if (!hasOnlyKeys(value, COLLAPSED_GUILD_RAIL_ITEM_KEYS)) {
-			return null;
-		}
-		const childCount = parseBoundedInteger(value.childCount, 0, SKELETON_GUILD_RAIL_COLLAPSED_FOLDER_CHILD_LIMIT);
-		if (childCount == null || typeof value.showIconWhenCollapsed !== 'boolean') {
-			return null;
-		}
-		return Object.freeze({
-			kind: value.kind,
-			indicator,
-			childCount,
-			showIconWhenCollapsed: value.showIconWhenCollapsed,
-		});
-	}
-	if (!hasOnlyKeys(value, GUILD_RAIL_ITEM_KEYS)) {
-		return null;
-	}
-	return Object.freeze({kind: value.kind, indicator});
-}
-
-function parseGuildRailLayout(value: unknown, now: number): OptionalParseResult<TimedSkeletonGuildRailLayout> {
+function parseGuildRailScrollTop(value: unknown, now: number): OptionalParseResult<TimedSkeletonGuildRailScrollTop> {
 	if (value === undefined) {
 		return ABSENT_PARSE_RESULT;
 	}
 	if (!isRecord(value) || !hasOnlyKeys(value, GUILD_RAIL_KEYS) || !isValidTimestamp(value.capturedAt, now)) {
 		return INVALID_PARSE_RESULT;
 	}
-	const inlineDmRowCount = parseBoundedInteger(value.inlineDmRowCount, 0, MAX_GUILD_RAIL_INLINE_DM_ROWS);
-	const inlineDmUnreadFlags = parseBooleanArray(value.inlineDmUnreadFlags, MAX_GUILD_RAIL_INLINE_DM_ROWS);
-	if (
-		inlineDmRowCount == null ||
-		inlineDmUnreadFlags == null ||
-		inlineDmUnreadFlags.length !== inlineDmRowCount ||
-		typeof value.outageVisible !== 'boolean' ||
-		typeof value.fluxerVisible !== 'boolean' ||
-		typeof value.favoritesVisible !== 'boolean' ||
-		typeof value.addGuildVisible !== 'boolean' ||
-		typeof value.downloadVisible !== 'boolean' ||
-		typeof value.helpVisible !== 'boolean' ||
-		(!value.fluxerVisible && inlineDmRowCount > 0) ||
-		!Array.isArray(value.organizedItems) ||
-		value.organizedItems.length > SKELETON_GUILD_RAIL_ORGANIZED_VISUAL_ROW_LIMIT
-	) {
-		return INVALID_PARSE_RESULT;
-	}
-	const organizedItems: Array<RememberedSkeletonGuildRailItem> = [];
-	let visualRowCount = 0;
-	for (const rawItem of value.organizedItems) {
-		const item = parseGuildRailItem(rawItem);
-		if (item == null) {
-			return INVALID_PARSE_RESULT;
-		}
-		visualRowCount += 1;
-		if (item.kind === SkeletonGuildRailItemKind.EXPANDED_FOLDER) {
-			visualRowCount += item.childCount;
-		}
-		if (visualRowCount > SKELETON_GUILD_RAIL_ORGANIZED_VISUAL_ROW_LIMIT) {
-			return INVALID_PARSE_RESULT;
-		}
-		organizedItems.push(item);
-	}
-	const selectedItemIndex = parseBoundedInteger(
-		value.selectedItemIndex,
-		SKELETON_NO_SELECTED_RAIL_ITEM_INDEX,
-		Math.max(SKELETON_NO_SELECTED_RAIL_ITEM_INDEX, organizedItems.length - 1),
-	);
-	const scrollTopPx =
-		value.scrollTopPx === undefined ? 0 : parseBoundedInteger(value.scrollTopPx, 0, MAX_GUILD_RAIL_SCROLL_TOP_PX);
-	const selectedInlineDmRowIndex = parseBoundedInteger(
-		value.selectedInlineDmRowIndex,
-		SKELETON_NO_SELECTED_RAIL_ITEM_INDEX,
-		Math.max(SKELETON_NO_SELECTED_RAIL_ITEM_INDEX, inlineDmRowCount - 1),
-	);
-	if (selectedItemIndex == null || scrollTopPx == null || selectedInlineDmRowIndex == null) {
+	const scrollTopPx = parseBoundedInteger(value.scrollTopPx, 0, MAX_GUILD_RAIL_SCROLL_TOP_PX);
+	if (scrollTopPx == null) {
 		return INVALID_PARSE_RESULT;
 	}
 	if (!isFreshTimestamp(value.capturedAt, now)) {
 		return ABSENT_PARSE_RESULT;
 	}
-	return validParseResult(
-		Object.freeze({
-			capturedAt: value.capturedAt,
-			inlineDmRowCount,
-			inlineDmUnreadFlags,
-			selectedInlineDmRowIndex,
-			outageVisible: value.outageVisible,
-			fluxerVisible: value.fluxerVisible,
-			favoritesVisible: value.favoritesVisible,
-			addGuildVisible: value.addGuildVisible,
-			downloadVisible: value.downloadVisible,
-			helpVisible: value.helpVisible,
-			selectedItemIndex,
-			organizedItems: Object.freeze(organizedItems),
-			scrollTopPx,
-		}),
-	);
-}
-
-function parseChromeLayout(value: unknown, now: number): OptionalParseResult<SkeletonChromeLayouts> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (!isRecord(value) || !hasOnlyKeys(value, CHROME_KEYS)) {
-		return INVALID_PARSE_RESULT;
-	}
-	const dmSidebar = parseDMSidebarLayout(value.dmSidebar, now);
-	const guildRail = parseGuildRailLayout(value.guildRail, now);
-	if (dmSidebar.status !== 'valid' && guildRail.status !== 'valid') {
-		if (dmSidebar.status === 'invalid' || guildRail.status === 'invalid') {
-			return INVALID_PARSE_RESULT;
-		}
-		return ABSENT_PARSE_RESULT;
-	}
-	return validParseResult(
-		Object.freeze({
-			dmSidebar: dmSidebar.status === 'valid' ? dmSidebar.value : undefined,
-			guildRail: guildRail.status === 'valid' ? guildRail.value : undefined,
-		}),
-	);
-}
-
-function isSkeletonFriendsTab(value: unknown): value is SkeletonFriendsTab {
-	return typeof value === 'string' && FRIENDS_TABS.has(value);
-}
-
-function parseActiveNowCards(value: unknown): ReadonlyArray<RememberedSkeletonActiveNowCard> | null {
-	if (!Array.isArray(value) || value.length > MAX_ACTIVE_NOW_CARDS) {
-		return null;
-	}
-	const cards: Array<RememberedSkeletonActiveNowCard> = [];
-	for (const rawCard of value) {
-		if (!isRecord(rawCard) || !hasOnlyKeys(rawCard, ACTIVE_NOW_CARD_KEYS) || typeof rawCard.streaming !== 'boolean') {
-			return null;
-		}
-		const participantCount = parseBoundedInteger(rawCard.participantCount, 0, MAX_ACTIVE_NOW_PARTICIPANTS);
-		if (participantCount == null) {
-			return null;
-		}
-		cards.push(Object.freeze({participantCount, streaming: rawCard.streaming}));
-	}
-	return Object.freeze(cards);
-}
-
-function parseFriendsLayout(value: unknown, now: number): OptionalParseResult<TimedSkeletonFriendsLayout> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (!isRecord(value) || !hasOnlyKeys(value, FRIENDS_KEYS) || !isValidTimestamp(value.capturedAt, now)) {
-		return INVALID_PARSE_RESULT;
-	}
-	const onlineRowCount = parseBoundedInteger(value.onlineRowCount, 0, MAX_FRIEND_ROWS);
-	const allRowCount = parseBoundedInteger(value.allRowCount, 0, MAX_FRIEND_ROWS);
-	const pendingRowCount = parseBoundedInteger(value.pendingRowCount, 0, MAX_FRIEND_ROWS);
-	const pendingIncomingRowCount =
-		value.pendingIncomingRowCount === undefined
-			? 0
-			: parseBoundedInteger(value.pendingIncomingRowCount, 0, MAX_FRIEND_ROWS);
-	const tabWidthsPx = parseWidthArray(value.tabWidthsPx, SKELETON_FRIENDS_TAB_COUNT);
-	const activeNowCards = parseActiveNowCards(value.activeNowCards);
-	if (
-		onlineRowCount == null ||
-		allRowCount == null ||
-		pendingRowCount == null ||
-		pendingIncomingRowCount == null ||
-		pendingIncomingRowCount > pendingRowCount ||
-		tabWidthsPx == null ||
-		tabWidthsPx.length !== SKELETON_FRIENDS_TAB_COUNT ||
-		activeNowCards == null ||
-		!isSkeletonFriendsTab(value.activeTab) ||
-		typeof value.pendingBadgeVisible !== 'boolean' ||
-		typeof value.activeNowVisible !== 'boolean' ||
-		(!value.activeNowVisible && activeNowCards.length !== 0)
-	) {
-		return INVALID_PARSE_RESULT;
-	}
-	if (!isFreshTimestamp(value.capturedAt, now)) {
-		return ABSENT_PARSE_RESULT;
-	}
-	return validParseResult(
-		Object.freeze({
-			capturedAt: value.capturedAt,
-			activeTab: value.activeTab,
-			onlineRowCount,
-			allRowCount,
-			pendingRowCount,
-			pendingIncomingRowCount,
-			tabWidthsPx,
-			pendingBadgeVisible: value.pendingBadgeVisible,
-			activeNowVisible: value.activeNowVisible,
-			activeNowCards,
-		}),
-	);
-}
-
-function parseChannelHeaderLayout(value: unknown, now: number): OptionalParseResult<TimedSkeletonChannelHeaderLayout> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (
-		!isRecord(value) ||
-		!hasOnlyKeys(value, CHANNEL_HEADER_KEYS) ||
-		!isValidTimestamp(value.capturedAt, now) ||
-		typeof value.favoritesVisible !== 'boolean'
-	) {
-		return INVALID_PARSE_RESULT;
-	}
-	if (!isFreshTimestamp(value.capturedAt, now)) {
-		return ABSENT_PARSE_RESULT;
-	}
-	return validParseResult(
-		Object.freeze({
-			capturedAt: value.capturedAt,
-			favoritesVisible: value.favoritesVisible,
-		}),
-	);
-}
-
-function isSkeletonNagbarTone(value: unknown): value is SkeletonNagbarTone {
-	return typeof value === 'string' && NAGBAR_TONES.has(value);
-}
-
-function parseNagbarLayout(value: unknown, now: number): OptionalParseResult<TimedSkeletonNagbarLayout> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (!isRecord(value) || !hasOnlyKeys(value, NAGBAR_KEYS) || !isValidTimestamp(value.capturedAt, now)) {
-		return INVALID_PARSE_RESULT;
-	}
-	if (!Array.isArray(value.rows) || value.rows.length > MAX_NAGBAR_ROWS) {
-		return INVALID_PARSE_RESULT;
-	}
-	const rows: Array<RememberedSkeletonNagbarRow> = [];
-	for (const rawRow of value.rows) {
-		if (
-			!isRecord(rawRow) ||
-			!hasOnlyKeys(rawRow, NAGBAR_ROW_KEYS) ||
-			!isSkeletonNagbarTone(rawRow.tone) ||
-			typeof rawRow.hasActions !== 'boolean'
-		) {
-			return INVALID_PARSE_RESULT;
-		}
-		rows.push(
-			Object.freeze({tone: rawRow.tone, hasActions: rawRow.hasActions, dismissible: rawRow.dismissible === true}),
-		);
-	}
-	if (!isFreshTimestamp(value.capturedAt, now)) {
-		return ABSENT_PARSE_RESULT;
-	}
-	return validParseResult(Object.freeze({capturedAt: value.capturedAt, rows: Object.freeze(rows)}));
-}
-
-function parseComposerLayout(value: unknown, now: number): OptionalParseResult<TimedSkeletonComposerLayout> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (!isRecord(value) || !hasOnlyKeys(value, COMPOSER_KEYS) || !isValidTimestamp(value.capturedAt, now)) {
-		return INVALID_PARSE_RESULT;
-	}
-	const desktopActionCount = parseBoundedInteger(value.desktopActionCount, 0, MAX_COMPOSER_DESKTOP_ACTION_COUNT);
-	const mobileActionCount = parseBoundedInteger(value.mobileActionCount, 0, MAX_COMPOSER_MOBILE_ACTION_COUNT);
-	if (desktopActionCount == null || mobileActionCount == null || typeof value.sendDividerVisible !== 'boolean') {
-		return INVALID_PARSE_RESULT;
-	}
-	if (!isFreshTimestamp(value.capturedAt, now)) {
-		return ABSENT_PARSE_RESULT;
-	}
-	return validParseResult(
-		Object.freeze({
-			capturedAt: value.capturedAt,
-			desktopActionCount,
-			mobileActionCount,
-			sendDividerVisible: value.sendDividerVisible,
-		}),
-	);
+	return validParseResult(Object.freeze({capturedAt: value.capturedAt, scrollTopPx}));
 }
 
 function parseMessagePresentation(value: unknown, now: number): OptionalParseResult<TimedSkeletonMessagePresentation> {
@@ -1189,80 +387,6 @@ function parseMessagePresentation(value: unknown, now: number): OptionalParseRes
 			viewportHeightPx,
 		}),
 	);
-}
-
-function parseVoicePresence(value: unknown, now: number): OptionalParseResult<TimedSkeletonVoicePresence> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (!isRecord(value) || !hasOnlyKeys(value, VOICE_KEYS) || !isValidTimestamp(value.capturedAt, now)) {
-		return INVALID_PARSE_RESULT;
-	}
-	const panelHeightPx = parseBoundedInteger(value.panelHeightPx, 0, MAX_VOICE_CONNECTION_HEIGHT_PX);
-	if (panelHeightPx == null || typeof value.connected !== 'boolean') {
-		return INVALID_PARSE_RESULT;
-	}
-	if (!value.connected && panelHeightPx !== 0) {
-		return INVALID_PARSE_RESULT;
-	}
-	if (!isFreshTimestamp(value.capturedAt, now)) {
-		return ABSENT_PARSE_RESULT;
-	}
-	return validParseResult(Object.freeze({capturedAt: value.capturedAt, connected: value.connected, panelHeightPx}));
-}
-
-function isSimplePageRoute(value: unknown): value is SkeletonSimplePageRoute {
-	return typeof value === 'string' && SIMPLE_PAGE_ROUTES.has(value);
-}
-
-function isSimplePageBody(value: unknown): value is SkeletonSimplePageBody {
-	return typeof value === 'string' && SIMPLE_PAGE_BODIES.has(value);
-}
-
-function parseSimplePageLayouts(
-	value: unknown,
-	now: number,
-): OptionalParseResult<ReadonlyArray<TimedSkeletonSimplePageLayout>> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (!Array.isArray(value) || value.length > MAX_SIMPLE_PAGE_LAYOUTS) {
-		return INVALID_PARSE_RESULT;
-	}
-	const layouts: Array<TimedSkeletonSimplePageLayout> = [];
-	const seenRoutes = new Set<string>();
-	for (const rawLayout of value) {
-		if (
-			!isRecord(rawLayout) ||
-			!hasOnlyKeys(rawLayout, SIMPLE_PAGE_KEYS) ||
-			!isValidTimestamp(rawLayout.capturedAt, now) ||
-			!isSimplePageRoute(rawLayout.route) ||
-			!isSimplePageBody(rawLayout.body) ||
-			seenRoutes.has(rawLayout.route)
-		) {
-			staleRecordNeedsRewrite = true;
-			continue;
-		}
-		const rowCount = parseBoundedInteger(rawLayout.rowCount, 0, MAX_SIMPLE_PAGE_ROWS);
-		if (rowCount == null) {
-			staleRecordNeedsRewrite = true;
-			continue;
-		}
-		seenRoutes.add(rawLayout.route);
-		if (!isFreshTimestamp(rawLayout.capturedAt, now)) {
-			continue;
-		}
-		layouts.push(
-			Object.freeze({
-				capturedAt: rawLayout.capturedAt,
-				route: rawLayout.route,
-				body: rawLayout.body,
-				rowCount,
-				selectable: rawLayout.selectable === true,
-			}),
-		);
-	}
-	return layouts.length > 0 ? validParseResult(Object.freeze(layouts)) : ABSENT_PARSE_RESULT;
 }
 
 function isSkeletonMemberSurfaceKind(value: unknown): value is SkeletonMemberSurfaceKind {
@@ -1383,94 +507,6 @@ function parseChannelMemberLayouts(
 		return ABSENT_PARSE_RESULT;
 	}
 	return validParseResult(Object.freeze(layouts));
-}
-
-function isChannelProjectionKind(value: unknown): value is SkeletonChannelProjectionKind {
-	return typeof value === 'string' && CHANNEL_PROJECTION_KINDS.has(value);
-}
-
-function canChannelProjectionShowTopic(channelKind: SkeletonChannelProjectionKind): boolean {
-	return (
-		channelKind === SkeletonChannelProjectionKind.GUILD || channelKind === SkeletonChannelProjectionKind.GUILD_VOICE
-	);
-}
-
-function canChannelProjectionShowMemberList(channelKind: SkeletonChannelProjectionKind): boolean {
-	return (
-		channelKind === SkeletonChannelProjectionKind.GUILD ||
-		channelKind === SkeletonChannelProjectionKind.GUILD_VOICE ||
-		channelKind === SkeletonChannelProjectionKind.GROUP_DM
-	);
-}
-
-function parseChannelProjections(
-	value: unknown,
-	now: number,
-): OptionalParseResult<ReadonlyArray<TimedSkeletonChannelProjection>> {
-	if (value === undefined) {
-		return ABSENT_PARSE_RESULT;
-	}
-	if (!Array.isArray(value) || value.length > MAX_CHANNEL_PROJECTIONS) {
-		return INVALID_PARSE_RESULT;
-	}
-	const projections: Array<TimedSkeletonChannelProjection> = [];
-	const seenFingerprints = new Set<string>();
-	for (const rawProjection of value) {
-		if (
-			!isRecord(rawProjection) ||
-			!hasOnlyKeys(rawProjection, CHANNEL_PROJECTION_KEYS) ||
-			!isValidTimestamp(rawProjection.capturedAt, now) ||
-			typeof rawProjection.fingerprint !== 'string' ||
-			!FINGERPRINT_PATTERN.test(rawProjection.fingerprint) ||
-			!isChannelProjectionKind(rawProjection.channelKind) ||
-			typeof rawProjection.showTopic !== 'boolean' ||
-			typeof rawProjection.memberListVisible !== 'boolean' ||
-			typeof rawProjection.searchPanelOpen !== 'boolean' ||
-			seenFingerprints.has(rawProjection.fingerprint)
-		) {
-			staleRecordNeedsRewrite = true;
-			continue;
-		}
-		const nameWidthPx = parseBoundedInteger(rawProjection.nameWidthPx, 0, MAX_MEASURED_WIDTH_PX);
-		const topicWidthPx = parseBoundedInteger(rawProjection.topicWidthPx, 0, MAX_MEASURED_WIDTH_PX);
-		const desktopLeadingActionCount = parseBoundedInteger(
-			rawProjection.desktopLeadingActionCount,
-			0,
-			MAX_HEADER_ACTION_COUNT,
-		);
-		const mobileActionCount = parseBoundedInteger(rawProjection.mobileActionCount, 0, MAX_HEADER_ACTION_COUNT);
-		if (
-			nameWidthPx == null ||
-			topicWidthPx == null ||
-			desktopLeadingActionCount == null ||
-			mobileActionCount == null ||
-			(rawProjection.showTopic && !canChannelProjectionShowTopic(rawProjection.channelKind)) ||
-			(!rawProjection.showTopic && topicWidthPx !== 0) ||
-			(rawProjection.memberListVisible && !canChannelProjectionShowMemberList(rawProjection.channelKind))
-		) {
-			staleRecordNeedsRewrite = true;
-			continue;
-		}
-		seenFingerprints.add(rawProjection.fingerprint);
-		if (!isFreshTimestamp(rawProjection.capturedAt, now)) {
-			continue;
-		}
-		projections.push(
-			Object.freeze({
-				capturedAt: rawProjection.capturedAt,
-				fingerprint: rawProjection.fingerprint,
-				channelKind: rawProjection.channelKind,
-				showTopic: rawProjection.showTopic,
-				nameWidthPx,
-				topicWidthPx,
-				desktopLeadingActionCount,
-				mobileActionCount,
-				memberListVisible: rawProjection.memberListVisible,
-				searchPanelOpen: rawProjection.searchPanelOpen,
-			}),
-		);
-	}
-	return projections.length > 0 ? validParseResult(Object.freeze(projections)) : ABSENT_PARSE_RESULT;
 }
 
 function isGuildBannerPlacement(value: unknown): value is SkeletonGuildBannerPlacement {
@@ -1647,128 +683,6 @@ function removeStoredRecord(): void {
 	} catch {}
 }
 
-function upgradeLegacyGuildRailItems(items: unknown): unknown {
-	if (!Array.isArray(items)) {
-		return items;
-	}
-	return items.map((item) => {
-		if (!isRecord(item) || item.indicator !== undefined) {
-			return item;
-		}
-		return {...item, indicator: SkeletonGuildRailItemIndicator.NONE};
-	});
-}
-
-function upgradeLegacyGuildRailUnreadFlags(guildRail: Record<string, unknown>): unknown {
-	if (guildRail.inlineDmUnreadFlags !== undefined) {
-		return guildRail.inlineDmUnreadFlags;
-	}
-	let rowCount = 0;
-	if (typeof guildRail.inlineDmRowCount === 'number') {
-		rowCount = guildRail.inlineDmRowCount;
-	}
-	const flagCount = Math.min(MAX_GUILD_RAIL_INLINE_DM_ROWS, Math.max(0, rowCount));
-	return Array.from({length: flagCount}, () => false);
-}
-
-function upgradeLegacyGuildRail(guildRail: Record<string, unknown>): Record<string, unknown> {
-	return {
-		capturedAt: guildRail.capturedAt,
-		inlineDmRowCount: guildRail.inlineDmRowCount,
-		inlineDmUnreadFlags: upgradeLegacyGuildRailUnreadFlags(guildRail),
-		selectedInlineDmRowIndex: guildRail.selectedInlineDmRowIndex ?? SKELETON_NO_SELECTED_RAIL_ITEM_INDEX,
-		outageVisible: guildRail.outageVisible,
-		fluxerVisible: guildRail.fluxerVisible,
-		favoritesVisible: guildRail.favoritesVisible,
-		addGuildVisible: guildRail.addGuildVisible,
-		downloadVisible: guildRail.downloadVisible,
-		helpVisible: guildRail.helpVisible,
-		selectedItemIndex: guildRail.selectedItemIndex ?? SKELETON_NO_SELECTED_RAIL_ITEM_INDEX,
-		organizedItems: upgradeLegacyGuildRailItems(guildRail.organizedItems),
-		scrollTopPx: guildRail.scrollTopPx ?? 0,
-	};
-}
-
-function upgradeLegacyDMSidebar(dmSidebar: Record<string, unknown>): Record<string, unknown> {
-	let channelSubtextFlags = dmSidebar.channelSubtextFlags;
-	if (channelSubtextFlags === undefined) {
-		const rowCount = typeof dmSidebar.channelRowCount === 'number' ? dmSidebar.channelRowCount : 0;
-		const flagCount = Math.min(MAX_DM_SIDEBAR_ROWS, Math.max(0, rowCount));
-		channelSubtextFlags = Array.from({length: flagCount}, () => false);
-	}
-	return {
-		capturedAt: dmSidebar.capturedAt,
-		isMobile: dmSidebar.isMobile,
-		friendsVisible: dmSidebar.friendsVisible,
-		personalNotesVisible: dmSidebar.personalNotesVisible,
-		sectionVisible: dmSidebar.sectionVisible,
-		channelRowCount: dmSidebar.channelRowCount,
-		channelSubtextFlags,
-	};
-}
-
-function upgradeLegacyChrome(chrome: unknown): unknown {
-	if (!isRecord(chrome)) {
-		return chrome;
-	}
-	const upgraded: Record<string, unknown> = {};
-	if (isRecord(chrome.guildRail)) {
-		upgraded.guildRail = upgradeLegacyGuildRail(chrome.guildRail);
-	}
-	if (isRecord(chrome.dmSidebar)) {
-		upgraded.dmSidebar = upgradeLegacyDMSidebar(chrome.dmSidebar);
-	}
-	return upgraded;
-}
-
-function upgradeLegacyFriends(friends: unknown): unknown {
-	if (!isRecord(friends) || friends.rowCount === undefined) {
-		return friends;
-	}
-	const rowCount = typeof friends.rowCount === 'number' ? friends.rowCount : 0;
-	const reportedCardCount = typeof friends.activeNowCardCount === 'number' ? friends.activeNowCardCount : 0;
-	const activeNowCardCount = Math.min(MAX_ACTIVE_NOW_CARDS, Math.max(0, reportedCardCount));
-	const activeNowVisible = friends.activeNowVisible === true;
-	return {
-		capturedAt: friends.capturedAt,
-		activeTab: SkeletonFriendsTab.ONLINE,
-		onlineRowCount: rowCount,
-		allRowCount: rowCount,
-		pendingRowCount: 0,
-		pendingIncomingRowCount: 0,
-		tabWidthsPx: Array.from({length: SKELETON_FRIENDS_TAB_COUNT}, () => SKELETON_UNMEASURED_WIDTH_PX),
-		pendingBadgeVisible: false,
-		activeNowVisible,
-		activeNowCards: activeNowVisible
-			? Array.from({length: activeNowCardCount}, () => ({participantCount: 0, streaming: false}))
-			: [],
-	};
-}
-
-function upgradeLegacyChannelHeader(channelHeader: Record<string, unknown>): Record<string, unknown> {
-	return {
-		capturedAt: channelHeader.capturedAt,
-		favoritesVisible: channelHeader.favoritesVisible ?? SKELETON_DEFAULT_FAVORITES_VISIBLE,
-	};
-}
-
-function upgradeLegacyNagbar(nagbar: unknown): unknown {
-	if (!isRecord(nagbar) || Array.isArray(nagbar.rows)) {
-		return nagbar;
-	}
-	const storedRowCount = nagbar.visibleRowCount ?? nagbar.rowCount;
-	const reportedRowCount = typeof storedRowCount === 'number' ? storedRowCount : 0;
-	const rowCount = Math.min(MAX_NAGBAR_ROWS, Math.max(0, reportedRowCount));
-	return {
-		capturedAt: nagbar.capturedAt,
-		rows: Array.from({length: rowCount}, () => ({
-			tone: SkeletonNagbarTone.NEUTRAL,
-			hasActions: false,
-			dismissible: false,
-		})),
-	};
-}
-
 function upgradeLegacyChannelMemberLayouts(layouts: unknown): unknown {
 	if (!Array.isArray(layouts)) {
 		return layouts;
@@ -1793,49 +707,12 @@ function upgradeLegacyChannelMemberLayouts(layouts: unknown): unknown {
 	});
 }
 
-function upgradeLegacyChannelProjectionMemberListVisible(projection: Record<string, unknown>): boolean {
-	if (projection.memberListVisible !== undefined) {
-		return projection.memberListVisible === true;
-	}
-	return isChannelProjectionKind(projection.channelKind) && canChannelProjectionShowMemberList(projection.channelKind);
-}
-
-function upgradeLegacyChannelProjections(projections: unknown): unknown {
-	if (!Array.isArray(projections)) {
-		return projections;
-	}
-	return projections.map((projection) => {
-		if (!isRecord(projection)) {
-			return projection;
-		}
-		return {
-			capturedAt: projection.capturedAt,
-			fingerprint: projection.fingerprint,
-			channelKind: projection.channelKind,
-			showTopic: projection.showTopic,
-			nameWidthPx: projection.nameWidthPx ?? SKELETON_UNMEASURED_WIDTH_PX,
-			topicWidthPx: projection.topicWidthPx ?? SKELETON_UNMEASURED_WIDTH_PX,
-			desktopLeadingActionCount: projection.desktopLeadingActionCount ?? 0,
-			mobileActionCount: projection.mobileActionCount ?? 0,
-			memberListVisible: upgradeLegacyChannelProjectionMemberListVisible(projection),
-			searchPanelOpen: projection.searchPanelOpen === true,
-		};
-	});
-}
-
 function upgradeStoredRecord(raw: Record<string, unknown>, storedVersion: number): Record<string, unknown> {
 	if (storedVersion === STORAGE_VERSION) {
 		return raw;
 	}
 	const upgraded: Record<string, unknown> = {...raw};
-	upgraded.chrome = upgradeLegacyChrome(raw.chrome);
-	upgraded.friends = upgradeLegacyFriends(raw.friends);
-	if (isRecord(raw.channelHeader)) {
-		upgraded.channelHeader = upgradeLegacyChannelHeader(raw.channelHeader);
-	}
-	upgraded.nagbar = upgradeLegacyNagbar(raw.nagbar);
 	upgraded.channelMemberLayouts = upgradeLegacyChannelMemberLayouts(raw.channelMemberLayouts);
-	upgraded.channelProjections = upgradeLegacyChannelProjections(raw.channelProjections);
 	upgraded.version = STORAGE_VERSION;
 	return upgraded;
 }
@@ -1870,32 +747,12 @@ function readInitialState(activeAccountFingerprint: string | null): SkeletonLayo
 		staleRecordNeedsRewrite = true;
 	}
 	const record = upgradeStoredRecord(raw, storedVersion);
-	const chrome = parseChromeLayout(record.chrome, now);
-	const friends = parseFriendsLayout(record.friends, now);
-	const channelHeader = parseChannelHeaderLayout(record.channelHeader, now);
-	const nagbar = parseNagbarLayout(record.nagbar, now);
-	const composer = parseComposerLayout(record.composer, now);
+	const guildRail = parseGuildRailScrollTop(record.guildRail, now);
 	const messagePresentation = parseMessagePresentation(record.messagePresentation, now);
-	const voice = parseVoicePresence(record.voice, now);
-	const simplePages = parseSimplePageLayouts(record.simplePages, now);
 	const channelMemberLayouts = parseChannelMemberLayouts(record.channelMemberLayouts, now);
-	const channelProjections = parseChannelProjections(record.channelProjections, now);
 	const guildPresentations = parseGuildPresentations(record.guildPresentations, now);
 	const guildChannelLists = parseGuildChannelLists(record.guildChannelLists, now);
-	const results = [
-		chrome,
-		friends,
-		channelHeader,
-		nagbar,
-		composer,
-		messagePresentation,
-		voice,
-		simplePages,
-		channelMemberLayouts,
-		channelProjections,
-		guildPresentations,
-		guildChannelLists,
-	];
+	const results = [guildRail, messagePresentation, channelMemberLayouts, guildPresentations, guildChannelLists];
 	if (results.every((result) => result.status !== 'valid')) {
 		removeStoredRecord();
 		return EMPTY_STATE;
@@ -1904,31 +761,12 @@ function readInitialState(activeAccountFingerprint: string | null): SkeletonLayo
 		staleRecordNeedsRewrite = true;
 	}
 	return Object.freeze({
-		chrome: chrome.status === 'valid' ? chrome.value : undefined,
-		friends: friends.status === 'valid' ? friends.value : undefined,
-		channelHeader: channelHeader.status === 'valid' ? channelHeader.value : undefined,
-		nagbar: nagbar.status === 'valid' ? nagbar.value : undefined,
-		composer: composer.status === 'valid' ? composer.value : undefined,
+		guildRail: guildRail.status === 'valid' ? guildRail.value : undefined,
 		messagePresentation: messagePresentation.status === 'valid' ? messagePresentation.value : undefined,
-		voice: voice.status === 'valid' ? voice.value : undefined,
-		simplePages: simplePages.status === 'valid' ? simplePages.value : undefined,
 		channelMemberLayouts: channelMemberLayouts.status === 'valid' ? channelMemberLayouts.value : undefined,
-		channelProjections: channelProjections.status === 'valid' ? channelProjections.value : undefined,
 		guildPresentations: guildPresentations.status === 'valid' ? guildPresentations.value : undefined,
 		guildChannelLists: guildChannelLists.status === 'valid' ? guildChannelLists.value : undefined,
 	});
-}
-
-function areNumberArraysEqual(left: ReadonlyArray<number>, right: ReadonlyArray<number>): boolean {
-	if (left.length !== right.length) {
-		return false;
-	}
-	for (let index = 0; index < left.length; index += 1) {
-		if (left[index] !== right[index]) {
-			return false;
-		}
-	}
-	return true;
 }
 
 function areBooleanArraysEqual(left: ReadonlyArray<boolean>, right: ReadonlyArray<boolean>): boolean {
@@ -1955,43 +793,6 @@ function areMemberGroupsEqual(
 			left[index].rowCount !== right[index].rowCount ||
 			left[index].headingWidthPx !== right[index].headingWidthPx ||
 			!areBooleanArraysEqual(left[index].subtextFlags, right[index].subtextFlags)
-		) {
-			return false;
-		}
-	}
-	return true;
-}
-
-function areActiveNowCardsEqual(
-	left: ReadonlyArray<RememberedSkeletonActiveNowCard>,
-	right: ReadonlyArray<RememberedSkeletonActiveNowCard>,
-): boolean {
-	if (left.length !== right.length) {
-		return false;
-	}
-	for (let index = 0; index < left.length; index += 1) {
-		if (
-			left[index].participantCount !== right[index].participantCount ||
-			left[index].streaming !== right[index].streaming
-		) {
-			return false;
-		}
-	}
-	return true;
-}
-
-function areNagbarRowsEqual(
-	left: ReadonlyArray<RememberedSkeletonNagbarRow>,
-	right: ReadonlyArray<RememberedSkeletonNagbarRow>,
-): boolean {
-	if (left.length !== right.length) {
-		return false;
-	}
-	for (let index = 0; index < left.length; index += 1) {
-		if (
-			left[index].tone !== right[index].tone ||
-			left[index].hasActions !== right[index].hasActions ||
-			left[index].dismissible !== right[index].dismissible
 		) {
 			return false;
 		}
@@ -2029,55 +830,6 @@ function areGuildChannelGroupsEqual(
 	return true;
 }
 
-function areGuildRailChildIndicatorsEqual(
-	left: ReadonlyArray<SkeletonGuildRailItemIndicator>,
-	right: ReadonlyArray<SkeletonGuildRailItemIndicator>,
-): boolean {
-	if (left.length !== right.length) {
-		return false;
-	}
-	for (let index = 0; index < left.length; index += 1) {
-		if (left[index] !== right[index]) {
-			return false;
-		}
-	}
-	return true;
-}
-
-function areGuildRailItemsEqual(
-	left: ReadonlyArray<RememberedSkeletonGuildRailItem>,
-	right: ReadonlyArray<RememberedSkeletonGuildRailItem>,
-): boolean {
-	if (left.length !== right.length) {
-		return false;
-	}
-	for (let index = 0; index < left.length; index += 1) {
-		const leftItem = left[index];
-		const rightItem = right[index];
-		if (leftItem.kind !== rightItem.kind || leftItem.indicator !== rightItem.indicator) {
-			return false;
-		}
-		if (
-			leftItem.kind === SkeletonGuildRailItemKind.EXPANDED_FOLDER &&
-			(rightItem.kind !== SkeletonGuildRailItemKind.EXPANDED_FOLDER ||
-				leftItem.childCount !== rightItem.childCount ||
-				leftItem.selectedChildIndex !== rightItem.selectedChildIndex ||
-				!areGuildRailChildIndicatorsEqual(leftItem.childIndicators, rightItem.childIndicators))
-		) {
-			return false;
-		}
-		if (
-			leftItem.kind === SkeletonGuildRailItemKind.COLLAPSED_FOLDER &&
-			(rightItem.kind !== SkeletonGuildRailItemKind.COLLAPSED_FOLDER ||
-				leftItem.childCount !== rightItem.childCount ||
-				leftItem.showIconWhenCollapsed !== rightItem.showIconWhenCollapsed)
-		) {
-			return false;
-		}
-	}
-	return true;
-}
-
 let writeTimer: number | null = null;
 let writePending = false;
 let runningPreFlush = false;
@@ -2086,42 +838,24 @@ let staleRecordNeedsRewrite = false;
 let activeAccountFingerprint = resolveActiveAccountFingerprint();
 let state = loadStateForActiveAccount();
 let captureEnabled = false;
-let pendingChrome: PendingChromeLayouts = {};
 let pendingGuildRailScrollTopPx: number | null = null;
-let pendingFriends: PendingFriendsLayout = {};
-let pendingChannelHeader: RememberedSkeletonChannelHeaderLayout | null = null;
-let pendingNagbar: RememberedSkeletonNagbarLayout | null = null;
-let pendingComposer: RememberedSkeletonComposerLayout | null = null;
 let pendingMessagePresentation: PendingMessagePresentation = {};
-let pendingVoice: RememberedSkeletonVoicePresence | null = null;
-let pendingSimplePages: ReadonlyArray<PendingSkeletonSimplePageLayout> = Object.freeze([]);
 let pendingChannelMemberLayouts: ReadonlyArray<PendingSkeletonChannelMemberLayout> = Object.freeze([]);
-let pendingChannelProjections: ReadonlyArray<PendingSkeletonChannelProjection> = Object.freeze([]);
 let pendingGuildPresentations: ReadonlyArray<PendingSkeletonGuildPresentation> = Object.freeze([]);
 let pendingGuildChannelLists: ReadonlyArray<PendingSkeletonGuildChannelList> = Object.freeze([]);
 const capturedThisSession = new Set<string>();
 const capturedMemberFingerprintsThisSession = new Set<string>();
-const capturedChannelFingerprintsThisSession = new Set<string>();
 const capturedGuildFingerprintsThisSession = new Set<string>();
 const capturedGuildChannelListFingerprintsThisSession = new Set<string>();
 
 function clearPendingCaptureState(): void {
-	pendingChrome = {};
 	pendingGuildRailScrollTopPx = null;
-	pendingFriends = {};
-	pendingChannelHeader = null;
-	pendingNagbar = null;
-	pendingComposer = null;
 	pendingMessagePresentation = {};
-	pendingVoice = null;
-	pendingSimplePages = Object.freeze([]);
 	pendingChannelMemberLayouts = Object.freeze([]);
-	pendingChannelProjections = Object.freeze([]);
 	pendingGuildPresentations = Object.freeze([]);
 	pendingGuildChannelLists = Object.freeze([]);
 	capturedThisSession.clear();
 	capturedMemberFingerprintsThisSession.clear();
-	capturedChannelFingerprintsThisSession.clear();
 	capturedGuildFingerprintsThisSession.clear();
 	capturedGuildChannelListFingerprintsThisSession.clear();
 }
@@ -2186,13 +920,11 @@ function halvePerEntityRecords(source: SkeletonLayoutState): SkeletonLayoutState
 	const next = Object.freeze({
 		...source,
 		channelMemberLayouts: halve(source.channelMemberLayouts),
-		channelProjections: halve(source.channelProjections),
 		guildPresentations: halve(source.guildPresentations),
 		guildChannelLists: halve(source.guildChannelLists),
 	});
 	if (
 		next.channelMemberLayouts?.length === source.channelMemberLayouts?.length &&
-		next.channelProjections?.length === source.channelProjections?.length &&
 		next.guildPresentations?.length === source.guildPresentations?.length &&
 		next.guildChannelLists?.length === source.guildChannelLists?.length
 	) {
@@ -2245,140 +977,14 @@ function rememberFingerprintInSession(retention: Set<string>, fingerprint: strin
 	}
 }
 
-function commitDMSidebarLayout(layout: RememberedSkeletonDMSidebarLayout): void {
-	const previous = state.chrome?.dmSidebar;
-	const sessionKey = 'chrome:dm-sidebar';
-	if (
-		capturedThisSession.has(sessionKey) &&
-		previous?.isMobile === layout.isMobile &&
-		previous.friendsVisible === layout.friendsVisible &&
-		previous.personalNotesVisible === layout.personalNotesVisible &&
-		previous.sectionVisible === layout.sectionVisible &&
-		previous.channelRowCount === layout.channelRowCount &&
-		areBooleanArraysEqual(previous.channelSubtextFlags, layout.channelSubtextFlags)
-	) {
+function commitGuildRailScrollTop(scrollTopPx: number): void {
+	const previous = state.guildRail;
+	const sessionKey = 'guild-rail';
+	if (capturedThisSession.has(sessionKey) && previous?.scrollTopPx === scrollTopPx) {
 		return;
 	}
 	capturedThisSession.add(sessionKey);
-	const dmSidebar = Object.freeze({...layout, capturedAt: Date.now()});
-	state = Object.freeze({...state, chrome: Object.freeze({...state.chrome, dmSidebar})});
-	scheduleWrite();
-}
-
-function commitGuildRailLayout(layout: RememberedSkeletonGuildRailLayout): void {
-	const previous = state.chrome?.guildRail;
-	const sessionKey = 'chrome:guild-rail';
-	if (
-		capturedThisSession.has(sessionKey) &&
-		previous?.inlineDmRowCount === layout.inlineDmRowCount &&
-		areBooleanArraysEqual(previous.inlineDmUnreadFlags, layout.inlineDmUnreadFlags) &&
-		previous.selectedInlineDmRowIndex === layout.selectedInlineDmRowIndex &&
-		previous.outageVisible === layout.outageVisible &&
-		previous.fluxerVisible === layout.fluxerVisible &&
-		previous.favoritesVisible === layout.favoritesVisible &&
-		previous.addGuildVisible === layout.addGuildVisible &&
-		previous.downloadVisible === layout.downloadVisible &&
-		previous.helpVisible === layout.helpVisible &&
-		previous.selectedItemIndex === layout.selectedItemIndex &&
-		previous.scrollTopPx === layout.scrollTopPx &&
-		areGuildRailItemsEqual(previous.organizedItems, layout.organizedItems)
-	) {
-		return;
-	}
-	capturedThisSession.add(sessionKey);
-	const guildRail = Object.freeze({
-		...layout,
-		capturedAt: Date.now(),
-		organizedItems: Object.freeze([...layout.organizedItems]),
-	});
-	state = Object.freeze({...state, chrome: Object.freeze({...state.chrome, guildRail})});
-	scheduleWrite();
-}
-
-function resolvePendingFriendsLayout(): RememberedSkeletonFriendsLayout {
-	const base = state.friends ?? SKELETON_DEFAULT_FRIENDS_LAYOUT;
-	const activeNowVisible = pendingFriends.activeNowVisible ?? base.activeNowVisible;
-	let activeNowCards = EMPTY_ACTIVE_NOW_CARDS;
-	if (activeNowVisible) {
-		activeNowCards = pendingFriends.activeNowCards ?? base.activeNowCards;
-	}
-	return Object.freeze({
-		activeTab: pendingFriends.activeTab ?? base.activeTab,
-		onlineRowCount: pendingFriends.onlineRowCount ?? base.onlineRowCount,
-		allRowCount: pendingFriends.allRowCount ?? base.allRowCount,
-		pendingRowCount: pendingFriends.pendingRowCount ?? base.pendingRowCount,
-		pendingIncomingRowCount: pendingFriends.pendingIncomingRowCount ?? base.pendingIncomingRowCount,
-		tabWidthsPx: pendingFriends.tabWidthsPx ?? base.tabWidthsPx,
-		pendingBadgeVisible: pendingFriends.pendingBadgeVisible ?? base.pendingBadgeVisible,
-		activeNowVisible,
-		activeNowCards,
-	});
-}
-
-function commitFriendsLayout(): void {
-	const layout = resolvePendingFriendsLayout();
-	const previous = state.friends;
-	const sessionKey = 'friends';
-	if (
-		capturedThisSession.has(sessionKey) &&
-		previous?.activeTab === layout.activeTab &&
-		previous.onlineRowCount === layout.onlineRowCount &&
-		previous.allRowCount === layout.allRowCount &&
-		previous.pendingRowCount === layout.pendingRowCount &&
-		previous.pendingIncomingRowCount === layout.pendingIncomingRowCount &&
-		previous.pendingBadgeVisible === layout.pendingBadgeVisible &&
-		previous.activeNowVisible === layout.activeNowVisible &&
-		areNumberArraysEqual(previous.tabWidthsPx, layout.tabWidthsPx) &&
-		areActiveNowCardsEqual(previous.activeNowCards, layout.activeNowCards)
-	) {
-		return;
-	}
-	capturedThisSession.add(sessionKey);
-	state = Object.freeze({...state, friends: Object.freeze({...layout, capturedAt: Date.now()})});
-	scheduleWrite();
-}
-
-function commitChannelHeaderLayout(layout: RememberedSkeletonChannelHeaderLayout): void {
-	const previous = state.channelHeader;
-	const sessionKey = 'channel-header';
-	if (
-		capturedThisSession.has(sessionKey) &&
-		previous?.favoritesVisible === layout.favoritesVisible
-	) {
-		return;
-	}
-	capturedThisSession.add(sessionKey);
-	state = Object.freeze({...state, channelHeader: Object.freeze({...layout, capturedAt: Date.now()})});
-	scheduleWrite();
-}
-
-function commitNagbarLayout(layout: RememberedSkeletonNagbarLayout): void {
-	const previous = state.nagbar;
-	const sessionKey = 'nagbar';
-	if (capturedThisSession.has(sessionKey) && previous != null && areNagbarRowsEqual(previous.rows, layout.rows)) {
-		return;
-	}
-	capturedThisSession.add(sessionKey);
-	state = Object.freeze({
-		...state,
-		nagbar: Object.freeze({rows: Object.freeze([...layout.rows]), capturedAt: Date.now()}),
-	});
-	scheduleWrite();
-}
-
-function commitComposerLayout(layout: RememberedSkeletonComposerLayout): void {
-	const previous = state.composer;
-	const sessionKey = 'composer';
-	if (
-		capturedThisSession.has(sessionKey) &&
-		previous?.desktopActionCount === layout.desktopActionCount &&
-		previous.mobileActionCount === layout.mobileActionCount &&
-		previous.sendDividerVisible === layout.sendDividerVisible
-	) {
-		return;
-	}
-	capturedThisSession.add(sessionKey);
-	state = Object.freeze({...state, composer: Object.freeze({...layout, capturedAt: Date.now()})});
+	state = Object.freeze({...state, guildRail: Object.freeze({scrollTopPx, capturedAt: Date.now()})});
 	scheduleWrite();
 }
 
@@ -2416,40 +1022,6 @@ function commitMessagePresentation(): void {
 	scheduleWrite();
 }
 
-function commitVoicePresence(presence: RememberedSkeletonVoicePresence): void {
-	const previous = state.voice;
-	const sessionKey = 'voice';
-	if (
-		capturedThisSession.has(sessionKey) &&
-		previous?.connected === presence.connected &&
-		previous.panelHeightPx === presence.panelHeightPx
-	) {
-		return;
-	}
-	capturedThisSession.add(sessionKey);
-	state = Object.freeze({...state, voice: Object.freeze({...presence, capturedAt: Date.now()})});
-	scheduleWrite();
-}
-
-function commitSimplePageLayout(layout: PendingSkeletonSimplePageLayout): void {
-	const current = state.simplePages ?? [];
-	const previous = current.find((entry) => entry.route === layout.route);
-	const sessionKey = `simple-page:${layout.route}`;
-	if (
-		capturedThisSession.has(sessionKey) &&
-		previous?.body === layout.body &&
-		previous.rowCount === layout.rowCount &&
-		previous.selectable === layout.selectable
-	) {
-		return;
-	}
-	capturedThisSession.add(sessionKey);
-	const next = current.filter((entry) => entry.route !== layout.route);
-	next.push(Object.freeze({...layout, capturedAt: Date.now()}));
-	state = Object.freeze({...state, simplePages: Object.freeze(next.slice(-MAX_SIMPLE_PAGE_LAYOUTS))});
-	scheduleWrite();
-}
-
 function commitChannelMemberLayout(layout: PendingSkeletonChannelMemberLayout): void {
 	const current = state.channelMemberLayouts ?? [];
 	const previous = current.find(({fingerprint}) => fingerprint === layout.fingerprint);
@@ -2474,36 +1046,6 @@ function commitChannelMemberLayout(layout: PendingSkeletonChannelMemberLayout): 
 		...state,
 		channelMemberLayouts: Object.freeze(next.slice(-MAX_CHANNEL_MEMBER_LAYOUTS)),
 	});
-	scheduleWrite();
-}
-
-function commitChannelProjection(projection: PendingSkeletonChannelProjection): void {
-	const current = state.channelProjections ?? [];
-	const previous = current.find((entry) => entry.fingerprint === projection.fingerprint);
-	if (
-		capturedChannelFingerprintsThisSession.has(projection.fingerprint) &&
-		current[current.length - 1]?.fingerprint === projection.fingerprint &&
-		previous?.channelKind === projection.channelKind &&
-		previous.showTopic === projection.showTopic &&
-		previous.nameWidthPx === projection.nameWidthPx &&
-		previous.topicWidthPx === projection.topicWidthPx &&
-		previous.desktopLeadingActionCount === projection.desktopLeadingActionCount &&
-		previous.mobileActionCount === projection.mobileActionCount &&
-		previous.memberListVisible === projection.memberListVisible &&
-		previous.searchPanelOpen === projection.searchPanelOpen
-	) {
-		rememberFingerprintInSession(
-			capturedChannelFingerprintsThisSession,
-			projection.fingerprint,
-			MAX_CHANNEL_PROJECTIONS,
-		);
-		return;
-	}
-	rememberFingerprintInSession(capturedChannelFingerprintsThisSession, projection.fingerprint, MAX_CHANNEL_PROJECTIONS);
-	const nextProjection = Object.freeze({...projection, capturedAt: Date.now()});
-	const next = current.filter((entry) => entry.fingerprint !== projection.fingerprint);
-	next.push(nextProjection);
-	state = Object.freeze({...state, channelProjections: Object.freeze(next.slice(-MAX_CHANNEL_PROJECTIONS))});
 	scheduleWrite();
 }
 
@@ -2560,38 +1102,17 @@ function commitGuildChannelList(list: PendingSkeletonGuildChannelList): void {
 }
 
 function flushPendingReports(): void {
-	if (pendingChrome.dmSidebar != null) {
-		commitDMSidebarLayout(pendingChrome.dmSidebar);
-	}
-	if (pendingChrome.guildRail != null) {
-		commitGuildRailLayout(pendingChrome.guildRail);
-	}
-	if (Object.keys(pendingFriends).length > 0) {
-		commitFriendsLayout();
-	}
-	if (pendingChannelHeader != null) {
-		commitChannelHeaderLayout(pendingChannelHeader);
-	}
-	if (pendingNagbar != null) {
-		commitNagbarLayout(pendingNagbar);
-	}
-	if (pendingComposer != null) {
-		commitComposerLayout(pendingComposer);
+	// KitsuLAN: прокрутку рейла раньше освежал при каждом запуске снимок раскладки рейла — теперь
+	// освежаем её здесь, чтобы она, как и прежде, не истекала через сутки без прокрутки.
+	const guildRailScrollTopPx = pendingGuildRailScrollTopPx ?? state.guildRail?.scrollTopPx;
+	if (guildRailScrollTopPx != null) {
+		commitGuildRailScrollTop(guildRailScrollTopPx);
 	}
 	if (Object.keys(pendingMessagePresentation).length > 0) {
 		commitMessagePresentation();
 	}
-	if (pendingVoice != null) {
-		commitVoicePresence(pendingVoice);
-	}
-	for (const layout of pendingSimplePages) {
-		commitSimplePageLayout(layout);
-	}
 	for (const layout of pendingChannelMemberLayouts) {
 		commitChannelMemberLayout(layout);
-	}
-	for (const projection of pendingChannelProjections) {
-		commitChannelProjection(projection);
 	}
 	for (const presentation of pendingGuildPresentations) {
 		commitGuildPresentation(presentation);
@@ -2642,154 +1163,6 @@ export function flushSkeletonLayoutMemoryWrite(): void {
 	persistState();
 }
 
-export function reportSkeletonDMSidebarLayout(layout: RememberedSkeletonDMSidebarLayout): void {
-	synchronizeActiveAccountState();
-	const channelRowCount = clampReportedInteger(layout.channelRowCount, 0, MAX_DM_SIDEBAR_ROWS);
-	if (
-		channelRowCount == null ||
-		typeof layout.isMobile !== 'boolean' ||
-		typeof layout.friendsVisible !== 'boolean' ||
-		typeof layout.personalNotesVisible !== 'boolean' ||
-		typeof layout.sectionVisible !== 'boolean' ||
-		!Array.isArray(layout.channelSubtextFlags)
-	) {
-		return;
-	}
-	const channelSubtextFlags: Array<boolean> = [];
-	for (let index = 0; index < channelRowCount; index += 1) {
-		channelSubtextFlags.push(layout.channelSubtextFlags[index] === true);
-	}
-	const normalizedLayout: RememberedSkeletonDMSidebarLayout = Object.freeze({
-		isMobile: layout.isMobile,
-		friendsVisible: layout.friendsVisible,
-		personalNotesVisible: layout.personalNotesVisible,
-		sectionVisible: layout.sectionVisible,
-		channelRowCount,
-		channelSubtextFlags: Object.freeze(channelSubtextFlags),
-	});
-	if (!isValidDMSidebarVisibility(normalizedLayout)) {
-		return;
-	}
-	pendingChrome = {...pendingChrome, dmSidebar: normalizedLayout};
-	if (captureEnabled) {
-		commitDMSidebarLayout(normalizedLayout);
-	}
-}
-
-export function reportSkeletonGuildRailLayout(layout: Omit<RememberedSkeletonGuildRailLayout, 'scrollTopPx'>): void {
-	synchronizeActiveAccountState();
-	const inlineDmRowCount = clampReportedInteger(layout.inlineDmRowCount, 0, MAX_GUILD_RAIL_INLINE_DM_ROWS);
-	if (
-		inlineDmRowCount == null ||
-		typeof layout.outageVisible !== 'boolean' ||
-		typeof layout.fluxerVisible !== 'boolean' ||
-		typeof layout.favoritesVisible !== 'boolean' ||
-		typeof layout.addGuildVisible !== 'boolean' ||
-		typeof layout.downloadVisible !== 'boolean' ||
-		typeof layout.helpVisible !== 'boolean' ||
-		(!layout.fluxerVisible && inlineDmRowCount > 0) ||
-		!Array.isArray(layout.organizedItems) ||
-		!Array.isArray(layout.inlineDmUnreadFlags)
-	) {
-		return;
-	}
-	const organizedItems: Array<RememberedSkeletonGuildRailItem> = [];
-	let remainingVisualRows = SKELETON_GUILD_RAIL_ORGANIZED_VISUAL_ROW_LIMIT;
-	for (const item of layout.organizedItems) {
-		if (remainingVisualRows === 0) {
-			break;
-		}
-		if (!isSkeletonGuildRailItemIndicator(item.indicator)) {
-			return;
-		}
-		const indicator = item.indicator;
-		switch (item.kind) {
-			case SkeletonGuildRailItemKind.GUILD:
-				organizedItems.push(Object.freeze({kind: item.kind, indicator}));
-				remainingVisualRows -= 1;
-				break;
-			case SkeletonGuildRailItemKind.COLLAPSED_FOLDER: {
-				const childCount = clampReportedInteger(item.childCount, 0, SKELETON_GUILD_RAIL_COLLAPSED_FOLDER_CHILD_LIMIT);
-				if (childCount == null || typeof item.showIconWhenCollapsed !== 'boolean') {
-					return;
-				}
-				organizedItems.push(
-					Object.freeze({
-						kind: item.kind,
-						indicator,
-						childCount,
-						showIconWhenCollapsed: item.showIconWhenCollapsed,
-					}),
-				);
-				remainingVisualRows -= 1;
-				break;
-			}
-			case SkeletonGuildRailItemKind.EXPANDED_FOLDER: {
-				const childCount = clampReportedInteger(item.childCount, 0, remainingVisualRows - 1);
-				if (childCount == null) {
-					return;
-				}
-				organizedItems.push(
-					Object.freeze({
-						kind: item.kind,
-						indicator,
-						childCount,
-						childIndicators: normalizeGuildRailChildIndicators(item.childIndicators, childCount),
-						selectedChildIndex: normalizeGuildRailSelectedChildIndex(item.selectedChildIndex, childCount),
-					}),
-				);
-				remainingVisualRows -= childCount + 1;
-				break;
-			}
-			default:
-				return;
-		}
-	}
-	let selectedItemIndex = clampReportedInteger(
-		layout.selectedItemIndex,
-		SKELETON_NO_SELECTED_RAIL_ITEM_INDEX,
-		Math.max(SKELETON_NO_SELECTED_RAIL_ITEM_INDEX, layout.organizedItems.length - 1),
-	);
-	if (selectedItemIndex != null && selectedItemIndex > organizedItems.length - 1) {
-		selectedItemIndex = SKELETON_NO_SELECTED_RAIL_ITEM_INDEX;
-	}
-	if (selectedItemIndex == null) {
-		return;
-	}
-	const inlineDmUnreadFlags: Array<boolean> = [];
-	for (let index = 0; index < inlineDmRowCount; index += 1) {
-		inlineDmUnreadFlags.push(layout.inlineDmUnreadFlags[index] === true);
-	}
-	const selectedInlineDmRowIndex = clampReportedInteger(
-		layout.selectedInlineDmRowIndex,
-		SKELETON_NO_SELECTED_RAIL_ITEM_INDEX,
-		Math.max(SKELETON_NO_SELECTED_RAIL_ITEM_INDEX, inlineDmRowCount - 1),
-	);
-	if (selectedInlineDmRowIndex == null) {
-		return;
-	}
-	const normalizedLayout: RememberedSkeletonGuildRailLayout = Object.freeze({
-		inlineDmRowCount,
-		inlineDmUnreadFlags: Object.freeze(inlineDmUnreadFlags),
-		selectedInlineDmRowIndex,
-		outageVisible: layout.outageVisible,
-		fluxerVisible: layout.fluxerVisible,
-		favoritesVisible: layout.favoritesVisible,
-		addGuildVisible: layout.addGuildVisible,
-		downloadVisible: layout.downloadVisible,
-		helpVisible: layout.helpVisible,
-		selectedItemIndex,
-		organizedItems: Object.freeze(organizedItems),
-		scrollTopPx:
-			pendingGuildRailScrollTopPx ?? pendingChrome.guildRail?.scrollTopPx ?? state.chrome?.guildRail?.scrollTopPx ?? 0,
-	});
-	pendingGuildRailScrollTopPx = null;
-	pendingChrome = {...pendingChrome, guildRail: normalizedLayout};
-	if (captureEnabled) {
-		commitGuildRailLayout(normalizedLayout);
-	}
-}
-
 export function reportSkeletonGuildRailScrollTop(scrollTopPx: number): void {
 	synchronizeActiveAccountState();
 	const normalizedScrollTopPx = clampReportedInteger(
@@ -2800,153 +1173,9 @@ export function reportSkeletonGuildRailScrollTop(scrollTopPx: number): void {
 	if (normalizedScrollTopPx == null) {
 		return;
 	}
-	const base = pendingChrome.guildRail ?? state.chrome?.guildRail;
-	if (base == null) {
-		pendingGuildRailScrollTopPx = normalizedScrollTopPx;
-		return;
-	}
-	pendingGuildRailScrollTopPx = null;
-	if (base.scrollTopPx === normalizedScrollTopPx) {
-		return;
-	}
-	const normalizedLayout: RememberedSkeletonGuildRailLayout = Object.freeze({
-		...base,
-		scrollTopPx: normalizedScrollTopPx,
-	});
-	pendingChrome = {...pendingChrome, guildRail: normalizedLayout};
+	pendingGuildRailScrollTopPx = normalizedScrollTopPx;
 	if (captureEnabled) {
-		commitGuildRailLayout(normalizedLayout);
-	}
-}
-
-export function reportSkeletonFriendsRowCount(tab: SkeletonFriendsTab, rowCount: number, incomingRowCount = 0): void {
-	synchronizeActiveAccountState();
-	const clampedRowCount = clampReportedInteger(rowCount, 0, MAX_FRIEND_ROWS);
-	if (clampedRowCount == null || !isSkeletonFriendsTab(tab)) {
-		return;
-	}
-	if (tab === SkeletonFriendsTab.ONLINE) {
-		pendingFriends.onlineRowCount = clampedRowCount;
-	} else if (tab === SkeletonFriendsTab.ALL) {
-		pendingFriends.allRowCount = clampedRowCount;
-	} else if (tab === SkeletonFriendsTab.PENDING) {
-		pendingFriends.pendingRowCount = clampedRowCount;
-		pendingFriends.pendingIncomingRowCount = clampReportedInteger(incomingRowCount, 0, clampedRowCount) ?? 0;
-	}
-	if (captureEnabled) {
-		commitFriendsLayout();
-	}
-}
-
-export interface SkeletonFriendsHeaderReport {
-	readonly activeTab: SkeletonFriendsTab;
-	readonly tabWidthsPx: ReadonlyArray<number>;
-	readonly pendingBadgeVisible: boolean;
-}
-
-function resolveReportedFriendsTabWidths(values: ReadonlyArray<number>): ReadonlyArray<number> {
-	const previous =
-		pendingFriends.tabWidthsPx ?? state.friends?.tabWidthsPx ?? SKELETON_DEFAULT_FRIENDS_LAYOUT.tabWidthsPx;
-	const widths: Array<number> = [];
-	for (let index = 0; index < SKELETON_FRIENDS_TAB_COUNT; index += 1) {
-		const reported = Array.isArray(values) ? values[index] : undefined;
-		const measured = typeof reported === 'number' ? clampReportedInteger(reported, 0, MAX_MEASURED_WIDTH_PX) : null;
-		if (measured != null && measured !== SKELETON_UNMEASURED_WIDTH_PX) {
-			widths.push(measured);
-			continue;
-		}
-		widths.push(previous[index] ?? SKELETON_UNMEASURED_WIDTH_PX);
-	}
-	return Object.freeze(widths);
-}
-
-export function reportSkeletonFriendsHeaderLayout(report: SkeletonFriendsHeaderReport): void {
-	synchronizeActiveAccountState();
-	if (!isSkeletonFriendsTab(report.activeTab) || typeof report.pendingBadgeVisible !== 'boolean') {
-		return;
-	}
-	pendingFriends.activeTab = report.activeTab;
-	pendingFriends.pendingBadgeVisible = report.pendingBadgeVisible;
-	pendingFriends.tabWidthsPx = resolveReportedFriendsTabWidths(report.tabWidthsPx);
-	if (captureEnabled) {
-		commitFriendsLayout();
-	}
-}
-
-export function reportSkeletonActiveNowLayout(
-	visible: boolean,
-	cards: ReadonlyArray<RememberedSkeletonActiveNowCard>,
-): void {
-	synchronizeActiveAccountState();
-	if (typeof visible !== 'boolean' || !Array.isArray(cards)) {
-		return;
-	}
-	const normalizedCards: Array<RememberedSkeletonActiveNowCard> = [];
-	for (const card of cards.slice(0, MAX_ACTIVE_NOW_CARDS)) {
-		const participantCount = clampReportedInteger(card.participantCount, 0, MAX_ACTIVE_NOW_PARTICIPANTS);
-		if (participantCount == null || typeof card.streaming !== 'boolean') {
-			return;
-		}
-		normalizedCards.push(Object.freeze({participantCount, streaming: card.streaming}));
-	}
-	pendingFriends.activeNowVisible = visible;
-	pendingFriends.activeNowCards = EMPTY_ACTIVE_NOW_CARDS;
-	if (visible) {
-		pendingFriends.activeNowCards = Object.freeze(normalizedCards);
-	}
-	if (captureEnabled) {
-		commitFriendsLayout();
-	}
-}
-
-export function reportSkeletonChannelHeaderLayout(layout: RememberedSkeletonChannelHeaderLayout): void {
-	synchronizeActiveAccountState();
-	if (typeof layout.favoritesVisible !== 'boolean') {
-		return;
-	}
-	const normalizedLayout = Object.freeze({favoritesVisible: layout.favoritesVisible});
-	pendingChannelHeader = normalizedLayout;
-	if (captureEnabled) {
-		commitChannelHeaderLayout(normalizedLayout);
-	}
-}
-
-export function reportSkeletonNagbarLayout(rows: ReadonlyArray<RememberedSkeletonNagbarRow>): void {
-	synchronizeActiveAccountState();
-	if (!Array.isArray(rows)) {
-		return;
-	}
-	const normalizedRows: Array<RememberedSkeletonNagbarRow> = [];
-	for (const row of rows.slice(0, MAX_NAGBAR_ROWS)) {
-		if (!isSkeletonNagbarTone(row.tone) || typeof row.hasActions !== 'boolean') {
-			return;
-		}
-		normalizedRows.push(
-			Object.freeze({tone: row.tone, hasActions: row.hasActions, dismissible: row.dismissible === true}),
-		);
-	}
-	const normalizedLayout = Object.freeze({rows: Object.freeze(normalizedRows)});
-	pendingNagbar = normalizedLayout;
-	if (captureEnabled) {
-		commitNagbarLayout(normalizedLayout);
-	}
-}
-
-export function reportSkeletonComposerLayout(layout: RememberedSkeletonComposerLayout): void {
-	synchronizeActiveAccountState();
-	const desktopActionCount = clampReportedInteger(layout.desktopActionCount, 0, MAX_COMPOSER_DESKTOP_ACTION_COUNT);
-	const mobileActionCount = clampReportedInteger(layout.mobileActionCount, 0, MAX_COMPOSER_MOBILE_ACTION_COUNT);
-	if (desktopActionCount == null || mobileActionCount == null || typeof layout.sendDividerVisible !== 'boolean') {
-		return;
-	}
-	const normalizedLayout = Object.freeze({
-		desktopActionCount,
-		mobileActionCount,
-		sendDividerVisible: layout.sendDividerVisible,
-	});
-	pendingComposer = normalizedLayout;
-	if (captureEnabled) {
-		commitComposerLayout(normalizedLayout);
+		commitGuildRailScrollTop(normalizedScrollTopPx);
 	}
 }
 
@@ -2995,128 +1224,6 @@ export function reportSkeletonCompactTimestampWidth(widthPx: number): void {
 	pendingMessagePresentation.compactTimestampWidthPx = compactTimestampWidthPx;
 	if (captureEnabled) {
 		commitMessagePresentation();
-	}
-}
-
-export function reportSkeletonVoicePresence(connected: boolean, panelHeightPx: number): void {
-	synchronizeActiveAccountState();
-	const clampedPanelHeightPx = clampReportedInteger(panelHeightPx, 0, MAX_VOICE_CONNECTION_HEIGHT_PX);
-	if (clampedPanelHeightPx == null || typeof connected !== 'boolean') {
-		return;
-	}
-	let panelHeight = 0;
-	if (connected) {
-		panelHeight = clampedPanelHeightPx;
-	}
-	const normalizedPresence = Object.freeze({connected, panelHeightPx: panelHeight});
-	pendingVoice = normalizedPresence;
-	if (captureEnabled) {
-		commitVoicePresence(normalizedPresence);
-	}
-}
-
-export function reportSkeletonVoiceConnected(connected: boolean): void {
-	synchronizeActiveAccountState();
-	if (typeof connected !== 'boolean') {
-		return;
-	}
-	const currentPanelHeightPx = pendingVoice?.panelHeightPx ?? state.voice?.panelHeightPx ?? 0;
-	let panelHeight = 0;
-	if (connected) {
-		panelHeight = currentPanelHeightPx;
-	}
-	const normalizedPresence = Object.freeze({connected, panelHeightPx: panelHeight});
-	pendingVoice = normalizedPresence;
-	if (captureEnabled) {
-		commitVoicePresence(normalizedPresence);
-	}
-}
-
-export function reportSkeletonSimplePageLayout(
-	route: SkeletonSimplePageRoute,
-	body: SkeletonSimplePageBody,
-	rowCount: number,
-	selectable = false,
-): void {
-	synchronizeActiveAccountState();
-	const clampedRowCount = clampReportedInteger(rowCount, 0, MAX_SIMPLE_PAGE_ROWS);
-	if (clampedRowCount == null || !isSimplePageRoute(route) || !isSimplePageBody(body)) {
-		return;
-	}
-	const layout: PendingSkeletonSimplePageLayout = Object.freeze({
-		route,
-		body,
-		rowCount: clampedRowCount,
-		selectable: selectable === true,
-	});
-	const next = pendingSimplePages.filter((entry) => entry.route !== route);
-	next.push(layout);
-	pendingSimplePages = Object.freeze(next.slice(-MAX_SIMPLE_PAGE_LAYOUTS));
-	if (captureEnabled) {
-		commitSimplePageLayout(layout);
-	}
-}
-
-export interface SkeletonChannelProjectionReport {
-	readonly showTopic: boolean;
-	readonly nameWidthPx: number;
-	readonly topicWidthPx: number;
-	readonly desktopLeadingActionCount: number;
-	readonly mobileActionCount: number;
-	readonly memberListVisible: boolean;
-	readonly searchPanelOpen: boolean;
-}
-
-export function reportSkeletonChannelProjection(
-	channelId: string,
-	channelType: number,
-	projection: SkeletonChannelProjectionReport,
-): void {
-	synchronizeActiveAccountState();
-	if (!CHANNEL_ID_PATTERN.test(channelId)) {
-		return;
-	}
-	const channelKind = resolveSkeletonChannelProjectionKind(channelType);
-	const nameWidthPx = clampReportedInteger(projection.nameWidthPx, 0, MAX_MEASURED_WIDTH_PX);
-	const topicWidthPx = clampReportedInteger(projection.topicWidthPx, 0, MAX_MEASURED_WIDTH_PX);
-	const desktopLeadingActionCount = clampReportedInteger(
-		projection.desktopLeadingActionCount,
-		0,
-		MAX_HEADER_ACTION_COUNT,
-	);
-	const mobileActionCount = clampReportedInteger(projection.mobileActionCount, 0, MAX_HEADER_ACTION_COUNT);
-	if (
-		nameWidthPx == null ||
-		topicWidthPx == null ||
-		desktopLeadingActionCount == null ||
-		mobileActionCount == null ||
-		typeof projection.showTopic !== 'boolean' ||
-		typeof projection.memberListVisible !== 'boolean' ||
-		typeof projection.searchPanelOpen !== 'boolean'
-	) {
-		return;
-	}
-	const showTopic = projection.showTopic && canChannelProjectionShowTopic(channelKind);
-	let resolvedTopicWidthPx = 0;
-	if (showTopic) {
-		resolvedTopicWidthPx = topicWidthPx;
-	}
-	const normalizedProjection: PendingSkeletonChannelProjection = Object.freeze({
-		fingerprint: createChannelFingerprint(channelId),
-		channelKind,
-		showTopic,
-		nameWidthPx,
-		topicWidthPx: resolvedTopicWidthPx,
-		desktopLeadingActionCount,
-		mobileActionCount,
-		memberListVisible: projection.memberListVisible && canChannelProjectionShowMemberList(channelKind),
-		searchPanelOpen: projection.searchPanelOpen,
-	});
-	const next = pendingChannelProjections.filter((entry) => entry.fingerprint !== normalizedProjection.fingerprint);
-	next.push(normalizedProjection);
-	pendingChannelProjections = Object.freeze(next.slice(-MAX_CHANNEL_PROJECTIONS));
-	if (captureEnabled) {
-		commitChannelProjection(normalizedProjection);
 	}
 }
 
@@ -3260,73 +1367,15 @@ function ensureActiveAccountStateCurrent(): boolean {
 	return activeAccountFingerprint != null;
 }
 
-export function getRememberedSkeletonDMSidebarLayout(): RememberedSkeletonDMSidebarLayout | null {
-	if (!ensureActiveAccountStateCurrent()) {
-		return null;
-	}
-	const layout = state.chrome?.dmSidebar;
-	if (layout == null || !isFreshTimestamp(layout.capturedAt, Date.now())) {
-		return null;
-	}
-	return layout;
-}
-
 export function getRememberedSkeletonGuildRailScrollTopPx(): number {
-	return getRememberedSkeletonGuildRailLayout()?.scrollTopPx ?? 0;
-}
-
-export function getRememberedSkeletonGuildRailLayout(): RememberedSkeletonGuildRailLayout | null {
 	if (!ensureActiveAccountStateCurrent()) {
-		return null;
+		return 0;
 	}
-	const layout = state.chrome?.guildRail;
-	if (layout == null || !isFreshTimestamp(layout.capturedAt, Date.now())) {
-		return null;
+	const guildRail = state.guildRail;
+	if (guildRail == null || !isFreshTimestamp(guildRail.capturedAt, Date.now())) {
+		return 0;
 	}
-	return layout;
-}
-
-export function getRememberedSkeletonFriendsLayout(): RememberedSkeletonFriendsLayout | null {
-	if (!ensureActiveAccountStateCurrent()) {
-		return null;
-	}
-	if (state.friends == null || !isFreshTimestamp(state.friends.capturedAt, Date.now())) {
-		return null;
-	}
-	return state.friends;
-}
-
-export function getRememberedSkeletonChannelHeaderLayout(): RememberedSkeletonChannelHeaderLayout | null {
-	if (!ensureActiveAccountStateCurrent()) {
-		return null;
-	}
-	const layout = state.channelHeader;
-	if (layout == null || !isFreshTimestamp(layout.capturedAt, Date.now())) {
-		return null;
-	}
-	return layout;
-}
-
-export function getRememberedSkeletonNagbarLayout(): RememberedSkeletonNagbarLayout | null {
-	if (!ensureActiveAccountStateCurrent()) {
-		return null;
-	}
-	const layout = state.nagbar;
-	if (layout == null || !isFreshTimestamp(layout.capturedAt, Date.now())) {
-		return null;
-	}
-	return layout;
-}
-
-export function getRememberedSkeletonComposerLayout(): RememberedSkeletonComposerLayout | null {
-	if (!ensureActiveAccountStateCurrent()) {
-		return null;
-	}
-	const layout = state.composer;
-	if (layout == null || !isFreshTimestamp(layout.capturedAt, Date.now())) {
-		return null;
-	}
-	return layout;
+	return guildRail.scrollTopPx;
 }
 
 export function getRememberedSkeletonMessagePresentation(): RememberedSkeletonMessagePresentation | null {
@@ -3338,30 +1387,6 @@ export function getRememberedSkeletonMessagePresentation(): RememberedSkeletonMe
 		return null;
 	}
 	return presentation;
-}
-
-export function getRememberedSkeletonVoicePresence(): RememberedSkeletonVoicePresence | null {
-	if (!ensureActiveAccountStateCurrent()) {
-		return null;
-	}
-	const presence = state.voice;
-	if (presence == null || !isFreshTimestamp(presence.capturedAt, Date.now())) {
-		return null;
-	}
-	return presence;
-}
-
-export function getRememberedSkeletonSimplePageLayout(
-	route: SkeletonSimplePageRoute,
-): RememberedSkeletonSimplePageLayout | null {
-	if (!ensureActiveAccountStateCurrent() || !isSimplePageRoute(route)) {
-		return null;
-	}
-	const layout = state.simplePages?.find((entry) => entry.route === route);
-	if (layout == null || !isFreshTimestamp(layout.capturedAt, Date.now())) {
-		return null;
-	}
-	return layout;
 }
 
 export function getRememberedSkeletonMemberGroups(
@@ -3385,21 +1410,6 @@ export function getRememberedSkeletonMemberGroups(
 		return null;
 	}
 	return layout.memberGroups;
-}
-
-export function getRememberedSkeletonChannelProjection(channelId: string): RememberedSkeletonChannelProjection | null {
-	if (!ensureActiveAccountStateCurrent()) {
-		return null;
-	}
-	if (!CHANNEL_ID_PATTERN.test(channelId)) {
-		return null;
-	}
-	const fingerprint = createChannelFingerprint(channelId);
-	const projection = state.channelProjections?.find((entry) => entry.fingerprint === fingerprint);
-	if (projection == null || !isFreshTimestamp(projection.capturedAt, Date.now())) {
-		return null;
-	}
-	return projection;
 }
 
 export function getRememberedSkeletonGuildPresentation(guildId: string): RememberedSkeletonGuildPresentation | null {

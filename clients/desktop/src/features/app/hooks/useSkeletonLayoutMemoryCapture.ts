@@ -37,17 +37,6 @@ export function useSkeletonLayoutMemoryCapture(enabled: boolean): void {
 	}, [enabled]);
 }
 
-export function measureSkeletonWidthPx(element: Element | null): number {
-	if (element == null) {
-		return SKELETON_UNMEASURED_WIDTH_PX;
-	}
-	const width = element.getBoundingClientRect().width;
-	if (!Number.isFinite(width) || width <= 0) {
-		return SKELETON_UNMEASURED_WIDTH_PX;
-	}
-	return Math.round(width / getRemScaleForDocument(element.ownerDocument));
-}
-
 export function measureSkeletonTextWidthPx(element: Element | null): number {
 	const ownerDocument = element?.ownerDocument;
 	if (element == null || ownerDocument == null) {

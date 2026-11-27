@@ -2,9 +2,7 @@
 
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
-import {reportSkeletonComposerLayout} from '@app/features/app/components/skeleton/SkeletonLayoutMemory';
 import {useContextMenuHoverState} from '@app/features/app/hooks/useContextMenuHoverState';
-import {useSkeletonLayoutReport} from '@app/features/app/hooks/useSkeletonLayoutMemoryCapture';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {Limits} from '@app/features/app/utils/UserLimits';
 import {registerBootFrameComposer} from '@app/features/boot_state/BootDomFrame';
@@ -312,26 +310,6 @@ export const LexicalChannelTextareaContent = observer(
 		const showStickersButton = KitsulanCapabilities.expressions && Accessibility.showStickersButton;
 		const showEmojiButton = Accessibility.showEmojiButton;
 		const showMessageSendButton = Accessibility.showMessageSendButton;
-		const desktopComposerActionCount = [
-			showAllButtons && showGifButton,
-			showAllButtons && showMemesButton,
-			showAllButtons && showStickersButton,
-			showEmojiButton,
-			showMessageSendButton,
-		].filter(Boolean).length;
-		let mobileComposerActionCount = 1;
-		if (showEmojiButton) {
-			mobileComposerActionCount += 1;
-		}
-		useSkeletonLayoutReport(
-			() =>
-				reportSkeletonComposerLayout({
-					desktopActionCount: desktopComposerActionCount,
-					mobileActionCount: mobileComposerActionCount,
-					sendDividerVisible: showMessageSendButton,
-				}),
-			`${desktopComposerActionCount}|${mobileComposerActionCount}|${showMessageSendButton}`,
-		);
 		const mobileLayout = MobileLayout;
 		const replyingMessage = enableReply ? MessageReply.getReplyingMessage(channel.id) : null;
 		const referencedMessage = enableReply ? MessageReply.getReferencedMessage(channel.id) : null;
