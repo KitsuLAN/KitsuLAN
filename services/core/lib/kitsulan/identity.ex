@@ -92,10 +92,19 @@ defmodule Kitsulan.Identity do
 
   # --- Вход ---
 
+  # Перебор пароля (Р151): после стольких неудач подряд — пауза, дальше она
+  # удваивается с каждой неудачей до часа. Учётная запись не запирается: чужой
+  # не может закрыть вход владельцу навсегда, а passkey и коды восстановления
+  # паузой не закрыты.
+  @free_attempts 10
+  @first_pause_ms 60_000
+  @max_pause_ms 60 * 60_000
+
   @doc """
   Вход по имени пользователя и паролю. Для несуществующего имени — пустая
   проверка Argon2 той же стоимости: по времени ответа не узнать, есть ли
-  такой пользователь.
+  такой пользователь. Пока идёт пауза после неудач подряд (Р151), пароль не
+  проверяется — `RATE_LIMITED` с временем до её конца.
   """
   @spec login(String.t(), String.t(), device_attrs()) ::
           {:ok, %{user: User.t(), session: session()}} | {:error, Error.t()}
@@ -103,12 +112,54 @@ defmodule Kitsulan.Identity do
     user = Repo.get_by(User, username: Username.normalize(username))
     credential = user && Repo.get_by(Credential, user_id: user.id, kind: :password)
 
-    if credential && credential.can_login && Argon2.verify_pass(password, credential.secret) do
-      touch_credential(credential)
-      {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
-    else
-      unless credential, do: Argon2.no_user_verify()
-      {:error, Error.new(:unauthenticated, "Неверное имя пользователя или пароль")}
+    cond do
+      credential && paused_ms(credential) > 0 ->
+        {:error,
+         Error.new(:rate_limited, "слишком много неудачных попыток входа, повторите позже",
+           retry_after_ms: paused_ms(credential),
+           rate_limit_scope: :command
+         )}
+
+      credential && credential.can_login && Argon2.verify_pass(password, credential.secret) ->
+        touch_credential(credential)
+        {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
+
+      true ->
+        if credential, do: count_failure(credential), else: Argon2.no_user_verify()
+        {:error, Error.new(:unauthenticated, "Неверное имя пользователя или пароль")}
+    end
+  end
+
+  @doc "Пауза перед следующей попыткой после `failures` неудач подряд, мс; 0 — без паузы."
+  @spec pause_ms(non_neg_integer()) :: non_neg_integer()
+  def pause_ms(failures) when failures < @free_attempts, do: 0
+
+  def pause_ms(failures),
+    do: min(@first_pause_ms * Integer.pow(2, min(failures - @free_attempts, 10)), @max_pause_ms)
+
+  defp paused_ms(%Credential{locked_until: nil}), do: 0
+
+  defp paused_ms(%Credential{locked_until: until}),
+    do: max(DateTime.diff(until, DateTime.utc_now(), :millisecond), 0)
+
+  # Неудача — счётчик атомарно; с десятой — пауза от нового значения.
+  defp count_failure(credential) do
+    {1, [failures]} =
+      Repo.update_all(
+        from(c in Credential, where: c.id == ^credential.id, select: c.failed_attempts),
+        inc: [failed_attempts: 1]
+      )
+
+    case pause_ms(failures) do
+      0 ->
+        :ok
+
+      pause ->
+        until = DateTime.add(DateTime.utc_now(), pause, :millisecond)
+
+        Repo.update_all(from(c in Credential, where: c.id == ^credential.id),
+          set: [locked_until: until]
+        )
     end
   end
 
@@ -133,6 +184,7 @@ defmodule Kitsulan.Identity do
       |> Repo.transaction()
       |> case do
         {:ok, %{session: session} = steps} ->
+          reset_password_failures(user.id)
           steps |> Map.get(:revoked_others, []) |> Enum.each(&announce_revoked/1)
 
           {:ok,
@@ -475,9 +527,17 @@ defmodule Kitsulan.Identity do
     )
   end
 
+  # Удачный вход: отметка и сброс неудач подряд (Р151).
   defp touch_credential(credential) do
     Repo.update_all(from(c in Credential, where: c.id == ^credential.id),
-      set: [last_used_at: DateTime.utc_now()]
+      set: [last_used_at: DateTime.utc_now(), failed_attempts: 0, locked_until: nil]
+    )
+  end
+
+  # Восстановление по коду — тоже сброс паузы пароля (Р151).
+  defp reset_password_failures(user_id) do
+    Repo.update_all(from(c in Credential, where: c.user_id == ^user_id and c.kind == :password),
+      set: [failed_attempts: 0, locked_until: nil]
     )
   end
 

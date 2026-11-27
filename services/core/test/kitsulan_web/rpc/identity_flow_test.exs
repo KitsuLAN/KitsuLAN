@@ -280,6 +280,44 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
       assert detail.retry_after_ms > 0
       assert [_] = Plug.Conn.get_resp_header(limited, "retry-after")
     end
+
+    test "после 10 неудач подряд — пауза, которая растёт; удачный вход её сбрасывает (Р151)",
+         %{conn: conn, user: user, username: username} do
+      login = %Id.LoginRequest{username: username, password: "неверный"}
+
+      for _ <- 1..10 do
+        assert {:error, "unauthenticated", _, _} = call(conn, @identity, "Login", login)
+      end
+
+      credential =
+        Kitsulan.Repo.get_by!(Kitsulan.Identity.Credential,
+          user_id: user.user.user_id,
+          kind: :password
+        )
+
+      assert credential.failed_attempts == 10
+      paused = DateTime.diff(credential.locked_until, DateTime.utc_now(), :millisecond)
+      assert paused > 55_000 and paused <= 60_000
+
+      # Пауза удваивается до часа.
+      assert Enum.map([9, 10, 11, 12, 16, 30], &Kitsulan.Identity.pause_ms/1) ==
+               [0, 60_000, 120_000, 240_000, 3_600_000, 3_600_000]
+
+      # Пауза идёт — даже верный пароль не проверяется (окно предела по имени — сбросить).
+      :ets.delete_all_objects(Kitsulan.RateLimit)
+      right = %{login | password: "старый-пароль"}
+      assert {:error, "resource_exhausted", detail, _} = call(conn, @identity, "Login", right)
+      assert detail.rate_limit_scope == :RATE_LIMIT_SCOPE_COMMAND and detail.retry_after_ms > 0
+
+      # Пауза кончилась — вход, счётчик и пауза сброшены.
+      credential
+      |> Ecto.Changeset.change(locked_until: DateTime.add(DateTime.utc_now(), -1, :second))
+      |> Kitsulan.Repo.update!()
+
+      assert {:ok, _} = call(conn, @identity, "Login", right)
+      credential = Kitsulan.Repo.reload!(credential)
+      assert {credential.failed_attempts, credential.locked_until} == {0, nil}
+    end
   end
 
   describe "протокол Connect" do
