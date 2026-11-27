@@ -31,6 +31,7 @@ catalog:
   '@aws-sdk/lib-storage': 3.1159.0
   '@aws-sdk/s3-request-presigner': 3.1159.0
   '@base-ui/react': 1.9.0
+  '@bgotink/kdl': 0.4.2
   '@biomejs/biome': 2.6.4
   '@elastic/elasticsearch': 9.5.1
   '@fastify/busboy': 3.2.4
