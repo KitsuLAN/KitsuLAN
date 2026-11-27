@@ -84,14 +84,16 @@ defmodule KitsulanWeb.Gateway.Wire do
   def instance_home_updated(version, page),
     do: {:instance_home_updated, %GW.InstanceHomeUpdated{version: version, page: page}}
 
-  defp guild_sync({snapshot, with_structure?}) do
+  defp guild_sync({snapshot, with_structure?, with_lobby?}) do
     %GW.GuildSync{
       guild_id: snapshot.guild.id,
       version: snapshot.guild.version,
       structure: if(with_structure?, do: guild_structure(snapshot)),
       self_member: Proto.member(snapshot.self_member),
       member_count: snapshot.member_count,
-      online_count: snapshot.online_count
+      online_count: snapshot.online_count,
+      lobby_version: snapshot.lobby.version,
+      lobby: if(with_lobby?, do: snapshot.lobby.page)
     }
   end
 
@@ -130,6 +132,8 @@ defmodule KitsulanWeb.Gateway.Wire do
       self_member: Proto.member(snapshot.self_member),
       member_count: snapshot.member_count,
       online_count: snapshot.online_count,
+      lobby_version: snapshot.lobby.version,
+      lobby: snapshot.lobby.page,
       channel_states:
         for id <- text_ids do
           state = Map.get(states, id, %ChannelState{channel_id: id, pts: 0, last_message_id: 0})
@@ -145,6 +149,11 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def guild_event({:guild_updated, guild}, _guild_id, _viewer),
     do: {:guild_updated, %GW.GuildUpdated{guild: Proto.guild(guild)}}
+
+  def guild_event({:lobby_updated, lobby}, guild_id, _viewer),
+    do:
+      {:guild_lobby_updated,
+       %GW.GuildLobbyUpdated{guild_id: guild_id, version: lobby.version, page: lobby.page}}
 
   def guild_event({:guild_deleted, id}, _guild_id, _viewer),
     do: {:guild_deleted, %GW.GuildDeleted{guild_id: id}}

@@ -180,7 +180,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
     direct = Kitsulan.Direct.list(user_id)
     account = Map.put(personal(user_id, known.account_version, direct), :version, account_version)
-    guilds = Enum.map(snapshots, &{&1, structure_stale?(&1, known)})
+    guilds = Enum.map(snapshots, &{&1, structure_stale?(&1, known), lobby_stale?(&1, known)})
 
     # Головы и прочитанное всех видимых каналов — пачкой (Р106).
     channels =
@@ -530,6 +530,10 @@ defmodule KitsulanWeb.Gateway.Session do
     Map.get(known.guilds, snapshot.guild.id) != snapshot.guild.version or
       snapshot.self_member.version > known.account_version
   end
+
+  # Лобби — своей версией (Р169): страница, только если у клиента другая.
+  defp lobby_stale?(snapshot, known),
+    do: Map.get(known.lobbies, snapshot.guild.id, 0) != snapshot.lobby.version
 
   defp subscribe(state, guild_id) do
     case GuildServer.subscribe(guild_id, self(), state.user.id) do

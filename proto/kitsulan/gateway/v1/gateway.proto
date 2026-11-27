@@ -135,6 +135,8 @@ message Sync {
 message GuildVersion {
   fixed64 guild_id = 1;
   uint64 version = 2;
+  // Версия лобби сообщества (Р169), которое у клиента есть; 0 — нет.
+  uint64 lobby_version = 3;
 }
 
 message Resume {
@@ -232,6 +234,9 @@ message GuildSnapshot {
   // Состояние потоков каналов: по `pts` клиент решает, какие каналы
   // догонять (лениво — при открытии канала).
   repeated kitsulan.message.v1.ChannelState channel_states = 7;
+  // Лобби (Р169) — целиком: снимок приходит вступившему или при смене прав.
+  uint64 lobby_version = 8;
+  kitsulan.page.v1.Page lobby = 9;
 }
 
 // Ответ на `Sync`: разница по каждому потоку (Ш5.3б).
@@ -279,6 +284,11 @@ message GuildSync {
   kitsulan.guild.v1.Member self_member = 4;
   uint32 member_count = 5;
   uint32 online_count = 6;
+  // Лобби сообщества (Ш5.4в2, Р169): версия — всегда, страница — только если
+  // у клиента другая версия. Версия 0 — лобби не настраивали: клиент
+  // собирает его сам (Р172).
+  uint64 lobby_version = 7;
+  kitsulan.page.v1.Page lobby = 8;
 }
 
 // Структура сообщества целиком (Р86): видимые человеку каналы.
@@ -355,10 +365,19 @@ message Event {
     StreamVersion stream_version = 30;
     // Долговечное.
     InstanceHomeUpdated instance_home_updated = 31;
+    GuildLobbyUpdated guild_lobby_updated = 32;
   }
 }
 
 // Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.
+// Лобби сообщества изменили (Ш5.4в2, Р169) — всем участникам: лобби видят
+// все (Р172).
+message GuildLobbyUpdated {
+  fixed64 guild_id = 1;
+  uint64 version = 2;
+  kitsulan.page.v1.Page page = 3;
+}
+
 message InstanceHomeUpdated {
   uint64 version = 1;
   kitsulan.page.v1.Page page = 2;

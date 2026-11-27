@@ -66,7 +66,9 @@ defmodule Kitsulan.Guilds.Fanout do
               :role_updated,
               :role_deleted,
               :member_updated,
-              :member_removed
+              :member_removed,
+              # Лобби видят все участники (Р172).
+              :lobby_updated
             ],
        do: {:guild_event, guild_id, e}
 

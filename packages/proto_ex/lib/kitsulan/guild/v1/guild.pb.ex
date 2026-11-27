@@ -301,6 +301,41 @@ defmodule Kitsulan.Guild.V1.UpdateGuildResponse do
   field :guild, 1, type: Kitsulan.Guild.V1.Guild
 end
 
+defmodule Kitsulan.Guild.V1.UpdateGuildLobbyRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.UpdateGuildLobbyRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :expected_version, 2, type: :uint64, json_name: "expectedVersion"
+  field :page, 3, type: Kitsulan.Page.V1.Page
+end
+
+defmodule Kitsulan.Guild.V1.UpdateGuildLobbyResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.UpdateGuildLobbyResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :version, 1, type: :uint64
+  field :page, 2, type: Kitsulan.Page.V1.Page
+end
+
+defmodule Kitsulan.Guild.V1.GuildLobbyState do
+  @moduledoc """
+  Лобби и его версия: подробность отказа `UpdateGuildLobby`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GuildLobbyState",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :version, 1, type: :uint64
+  field :page, 2, type: Kitsulan.Page.V1.Page
+end
+
 defmodule Kitsulan.Guild.V1.DeleteGuildRequest do
   use Protobuf,
     full_name: "kitsulan.guild.v1.DeleteGuildRequest",

@@ -279,7 +279,8 @@ fn resync_sends_model_versions_and_gets_a_full_snapshot_from_a_difference() {
                 sync.guilds,
                 vec![gw::GuildVersion {
                     guild_id: GUILD,
-                    version: 3
+                    version: 3,
+                    lobby_version: 0
                 }]
             );
         }
@@ -347,6 +348,103 @@ fn instance_home_is_kept_by_version_and_updated_by_event() {
     );
     let full = emitted_synced(&g.handle(140, Input::Frame(same)));
     assert_eq!((full.instance_version, full.home), (2, b"page-v2".to_vec()));
+}
+
+/// Лобби сообщества (Ш5.4в2, Р169): своя версия рядом со структурой — в `Sync`, страница из
+/// модели, правка событием.
+#[test]
+fn guild_lobby_is_kept_by_version_and_updated_by_event() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let lobby_synced = |lobby_version: u64, lobby: &[u8]| {
+        frame(
+            0,
+            server_frame::Kind::Synced(gw::Synced {
+                session_id: b"session".to_vec(),
+                account_version: 5,
+                guilds: vec![gw::GuildSync {
+                    guild_id: GUILD,
+                    version: 3,
+                    structure: Some(structure(&[(70, "общий")])),
+                    lobby_version,
+                    lobby: lobby.to_vec(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }),
+        )
+    };
+    let full = emitted_synced(&g.handle(20, Input::Frame(lobby_synced(1, b"lobby-v1"))));
+    assert_eq!(full.guilds[0].lobby, b"lobby-v1".to_vec());
+
+    let updated = frame(
+        1,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::GuildLobbyUpdated(gw::GuildLobbyUpdated {
+                guild_id: GUILD,
+                version: 2,
+                page: b"lobby-v2".to_vec(),
+            })),
+        }),
+    );
+    g.handle(30, Input::Frame(updated));
+
+    // После обрыва — Sync с версией лобби; та же версия — страница из модели.
+    let out = resync(&mut g, 100);
+    match sent(&out).as_slice() {
+        [client_frame::Kind::Sync(sync)] => {
+            assert_eq!(
+                (sync.guilds[0].version, sync.guilds[0].lobby_version),
+                (3, 2)
+            );
+        }
+        other => panic!("ждали Sync, пришло {other:?}"),
+    }
+    let mut same = gw::Synced {
+        session_id: b"session".to_vec(),
+        account_version: 5,
+        guilds: vec![gw::GuildSync {
+            guild_id: GUILD,
+            version: 3,
+            lobby_version: 2,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let full = emitted_synced(&g.handle(
+        140,
+        Input::Frame(frame(0, server_frame::Kind::Synced(same.clone()))),
+    ));
+    assert_eq!(
+        (full.guilds[0].lobby_version, full.guilds[0].lobby.clone()),
+        (2, b"lobby-v2".to_vec())
+    );
+
+    // Старое событие лобби не откатывает новое.
+    let stale = frame(
+        2,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::GuildLobbyUpdated(gw::GuildLobbyUpdated {
+                guild_id: GUILD,
+                version: 1,
+                page: b"lobby-v1".to_vec(),
+            })),
+        }),
+    );
+    g.handle(150, Input::Frame(stale));
+    let out = resync(&mut g, 200);
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Sync(sync)] if sync.guilds[0].lobby_version == 2
+    ));
+    same.session_id = b"session".to_vec();
+    let full = emitted_synced(&g.handle(
+        240,
+        Input::Frame(frame(0, server_frame::Kind::Synced(same))),
+    ));
+    assert_eq!(full.guilds[0].lobby, b"lobby-v2".to_vec());
 }
 
 #[test]

@@ -1,65 +1,96 @@
-defmodule Kitsulan.Home.Page do
+defmodule Kitsulan.Pages do
   @moduledoc """
-  Проверка страницы главной перед записью (Ш5.4а, Р116, Р121): пределы,
-  адреса ссылок, закреплённые сообщества, встроенные страницы (Ш5.4б, Р118),
-  id новых блоков и объявления.
-  Страница — `page.v1.Page` как есть: ядро не раскладывает её по
-  таблицам, клиенту уходит та же структура.
+  Проверка страницы из блоков (`page.v1.Page`, Р170) перед записью — главной
+  инстанса (Ш5.4а–б) и лобби сообщества (Ш5.4в2). Правила по месту:
+
+  * главная — текст, ссылки, закреплённые сообщества, встроенные страницы;
+    срочное объявление; аудитория «новичкам»; 64 КиБ, 50 блоков,
+    5 встроенных страниц;
+  * лобби — текст, ссылки, встроенные страницы, живые каналы, участники;
+    без объявления; аудитория — только «всем» (Р172); 16 КиБ, 20 блоков,
+    3 встроенные страницы: при входе с нуля `Synced` несёт лобби всех
+    сообществ человека.
+
+  Страница хранится как есть: ядро не раскладывает её по таблицам, клиенту
+  уходит та же структура.
   """
 
   alias Kitsulan.{Error, Guilds, Snowflake}
   alias Kitsulan.Page.V1, as: P
 
-  @max_bytes 64 * 1024
-  @max_blocks 50
+  @places %{
+    home: %{
+      max_bytes: 64 * 1024,
+      max_blocks: 50,
+      max_embeds: 5,
+      kinds: [:text, :links, :communities, :embed],
+      notice?: true,
+      newcomers?: true
+    },
+    lobby: %{
+      max_bytes: 16 * 1024,
+      max_blocks: 20,
+      max_embeds: 3,
+      kinds: [:text, :links, :embed, :live_channels, :members],
+      notice?: false,
+      newcomers?: false
+    }
+  }
+
   @max_text 4_000
   @max_links 20
   @max_link_title 100
   @max_url 2_000
   @max_communities 25
   @max_notice 300
-  @max_embeds 5
   @max_embed_title 100
   @embed_heights 240..1_600
   @default_embed_height 720
+  @live_limits 1..10
+  @default_live_limit 5
 
-  def max_bytes, do: @max_bytes
+  @type place :: :home | :lobby
 
   @doc """
-  Проверить страницу, которую прислал `actor`: закреплять можно только свои
-  сообщества этого инстанса, встраивать — только страницы не с `own_host`,
-  домена инстанса. Возвращает страницу с выданными id и умолчаниями ширины,
-  аудитории и высоты рамки.
+  Проверить страницу места. `opts`:
+
+  * `:own_host` — домен инстанса: встраивать страницы с него нельзя (Р118);
+  * `:actor_id` — для главной: закреплять можно только свои сообщества этого
+    инстанса.
+
+  Возвращает страницу с выданными id и умолчаниями ширины, аудитории, высоты
+  рамки и числа живых каналов.
   """
-  @spec check(P.Page.t(), non_neg_integer(), String.t()) ::
-          {:ok, P.Page.t()} | {:error, Error.t()}
-  def check(%P.Page{} = page, actor_id, own_host) do
+  @spec check(P.Page.t(), place(), keyword()) :: {:ok, P.Page.t()} | {:error, Error.t()}
+  def check(%P.Page{} = page, place, opts) do
+    rules = Map.fetch!(@places, place)
+
     with :ok <-
            count(
              page.blocks,
-             @max_blocks,
+             rules.max_blocks,
              "blocks",
-             "блоков на главной — не больше #{@max_blocks}"
+             "блоков — не больше #{rules.max_blocks}"
            ),
-         {:ok, blocks} <- blocks(page.blocks),
-         :ok <- communities(blocks, actor_id),
-         :ok <- embeds(blocks, own_host),
-         {:ok, notice} <- notice(page.notice) do
+         {:ok, blocks} <- blocks(page.blocks, rules),
+         :ok <- communities(blocks, place, opts),
+         :ok <- embeds(blocks, rules, Keyword.fetch!(opts, :own_host)),
+         {:ok, notice} <- notice(page.notice, rules) do
       page = %P.Page{page | blocks: blocks, notice: notice}
 
-      if byte_size(P.Page.encode(page)) <= @max_bytes,
+      if byte_size(P.Page.encode(page)) <= rules.max_bytes,
         do: {:ok, page},
-        else: {:error, Error.invalid("page", "главная больше #{div(@max_bytes, 1024)} КиБ")}
+        else: {:error, Error.invalid("page", "страница больше #{div(rules.max_bytes, 1024)} КиБ")}
     end
   end
 
-  defp blocks(blocks) do
+  defp blocks(blocks, rules) do
     blocks
     |> Enum.with_index()
     |> Enum.reduce_while({:ok, [], MapSet.new()}, fn {block, index}, {:ok, acc, ids} ->
       field = "blocks[#{index}]"
 
-      with {:ok, block} <- block(block, field),
+      with {:ok, block} <- block(block, field, rules),
            :ok <- unique(block.id, ids, field) do
         {:cont, {:ok, [block | acc], MapSet.put(ids, block.id)}}
       else
@@ -72,19 +103,30 @@ defmodule Kitsulan.Home.Page do
     end
   end
 
-  defp block(%P.Block{kind: nil}, field),
+  defp block(%P.Block{kind: nil}, field, _rules),
     do: {:error, Error.invalid(field, "у блока нет содержимого")}
 
-  defp block(%P.Block{} = block, field) do
-    with :ok <- kind(block.kind, field) do
-      {:ok,
-       %P.Block{
-         block
-         | id: if(block.id == 0, do: Snowflake.next_id(), else: block.id),
-           kind: kind_defaults(block.kind),
-           width: default(block.width, :BLOCK_WIDTH_UNSPECIFIED, :BLOCK_WIDTH_FULL),
-           audience: default(block.audience, :AUDIENCE_UNSPECIFIED, :AUDIENCE_EVERYONE)
-       }}
+  defp block(%P.Block{kind: {kind, _}} = block, field, rules) do
+    audience = default(block.audience, :AUDIENCE_UNSPECIFIED, :AUDIENCE_EVERYONE)
+
+    cond do
+      kind not in rules.kinds ->
+        {:error, Error.invalid("#{field}.#{kind}", "такой блок здесь не ставится")}
+
+      audience == :AUDIENCE_NEWCOMERS and not rules.newcomers? ->
+        {:error, Error.invalid("#{field}.audience", "здесь блоки видны всем")}
+
+      true ->
+        with :ok <- kind(block.kind, field) do
+          {:ok,
+           %P.Block{
+             block
+             | id: if(block.id == 0, do: Snowflake.next_id(), else: block.id),
+               kind: kind_defaults(block.kind),
+               width: default(block.width, :BLOCK_WIDTH_UNSPECIFIED, :BLOCK_WIDTH_FULL),
+               audience: audience
+           }}
+        end
     end
   end
 
@@ -132,10 +174,26 @@ defmodule Kitsulan.Home.Page do
     end
   end
 
+  defp kind({:live_channels, %P.LiveChannelsBlock{limit: limit}}, field) do
+    if limit == 0 or limit in @live_limits,
+      do: :ok,
+      else:
+        {:error,
+         Error.invalid(
+           "#{field}.live_channels.limit",
+           "живых каналов — от #{@live_limits.first} до #{@live_limits.last}"
+         )}
+  end
+
+  defp kind({:members, %P.MembersBlock{}}, _field), do: :ok
+
   defp kind_defaults({:embed, %P.EmbedBlock{} = embed}) do
     height = if embed.height == 0, do: @default_embed_height, else: embed.height
     {:embed, %P.EmbedBlock{embed | title: String.trim(embed.title), height: height}}
   end
+
+  defp kind_defaults({:live_channels, %P.LiveChannelsBlock{limit: 0} = block}),
+    do: {:live_channels, %P.LiveChannelsBlock{block | limit: @default_live_limit}}
 
   defp kind_defaults(kind), do: kind
 
@@ -175,18 +233,18 @@ defmodule Kitsulan.Home.Page do
     end
   end
 
-  # Встроенных страниц — не больше 5 (память клиента, Р64); с домена инстанса
-  # — нельзя: рамка с тем же origin вышла бы из песочницы. Поддомен — можно,
-  # это другой origin (`docs/REVIEW_home_page.md` § 4.4).
-  defp embeds(blocks, own_host) do
+  # Встроенных страниц — не больше предела места (память клиента, Р64); с
+  # домена инстанса — нельзя: рамка с тем же origin вышла бы из песочницы.
+  # Поддомен — можно, это другой origin (`docs/REVIEW_home_page.md` § 4.4).
+  defp embeds(blocks, rules, own_host) do
     embeds =
       for {%P.Block{kind: {:embed, embed}}, index} <- Enum.with_index(blocks),
           do: {embed, index}
 
     own_host = String.downcase(own_host)
 
-    if length(embeds) > @max_embeds do
-      {:error, Error.invalid("blocks", "встроенных страниц — не больше #{@max_embeds}")}
+    if length(embeds) > rules.max_embeds do
+      {:error, Error.invalid("blocks", "встроенных страниц — не больше #{rules.max_embeds}")}
     else
       Enum.find_value(embeds, :ok, fn {embed, index} ->
         if String.downcase(URI.parse(embed.url).host) == own_host,
@@ -209,11 +267,14 @@ defmodule Kitsulan.Home.Page do
 
   defp ref_error(%P.CommunityRef{}, _field), do: nil
 
-  # Всего на странице — не больше 25; закрепить можно только сообщество, где
-  # состоит сам администратор (решение к Ш5.4а).
-  defp communities(blocks, actor_id) do
+  # Закрепы — только на главной (блок вне главной отклонён раньше). Всего на
+  # странице — не больше 25; закрепить можно только сообщество, где состоит
+  # сам администратор (решение к Ш5.4а).
+  defp communities(_blocks, :lobby, _opts), do: :ok
+
+  defp communities(blocks, :home, opts) do
     pinned = pinned_ids(%P.Page{blocks: blocks})
-    mine = MapSet.new(Guilds.member_guild_ids(actor_id))
+    mine = MapSet.new(Guilds.member_guild_ids(Keyword.fetch!(opts, :actor_id)))
 
     cond do
       length(pinned) > @max_communities ->
@@ -239,9 +300,12 @@ defmodule Kitsulan.Home.Page do
     |> Enum.uniq()
   end
 
-  defp notice(nil), do: {:ok, nil}
+  defp notice(nil, _rules), do: {:ok, nil}
 
-  defp notice(%P.Notice{} = notice) do
+  defp notice(%P.Notice{}, %{notice?: false}),
+    do: {:error, Error.invalid("notice", "срочное объявление — только у главной")}
+
+  defp notice(%P.Notice{} = notice, _rules) do
     text = String.trim(notice.text)
 
     cond do

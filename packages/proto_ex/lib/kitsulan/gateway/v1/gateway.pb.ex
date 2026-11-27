@@ -200,6 +200,7 @@ defmodule Kitsulan.Gateway.V1.GuildVersion do
 
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :version, 2, type: :uint64
+  field :lobby_version, 3, type: :uint64, json_name: "lobbyVersion"
 end
 
 defmodule Kitsulan.Gateway.V1.Resume do
@@ -361,6 +362,9 @@ defmodule Kitsulan.Gateway.V1.GuildSnapshot do
     repeated: true,
     type: Kitsulan.Message.V1.ChannelState,
     json_name: "channelStates"
+
+  field :lobby_version, 8, type: :uint64, json_name: "lobbyVersion"
+  field :lobby, 9, type: Kitsulan.Page.V1.Page
 end
 
 defmodule Kitsulan.Gateway.V1.Synced do
@@ -428,6 +432,8 @@ defmodule Kitsulan.Gateway.V1.GuildSync do
   field :self_member, 4, type: Kitsulan.Guild.V1.Member, json_name: "selfMember"
   field :member_count, 5, type: :uint32, json_name: "memberCount"
   field :online_count, 6, type: :uint32, json_name: "onlineCount"
+  field :lobby_version, 7, type: :uint64, json_name: "lobbyVersion"
+  field :lobby, 8, type: Kitsulan.Page.V1.Page
 end
 
 defmodule Kitsulan.Gateway.V1.GuildStructure do
@@ -662,13 +668,31 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.InstanceHomeUpdated,
     json_name: "instanceHomeUpdated",
     oneof: 0
+
+  field :guild_lobby_updated, 32,
+    type: Kitsulan.Gateway.V1.GuildLobbyUpdated,
+    json_name: "guildLobbyUpdated",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.GuildLobbyUpdated do
+  @moduledoc """
+  Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.
+  Лобби сообщества изменили (Ш5.4в2, Р169) — всем участникам: лобби видят
+  все (Р172).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildLobbyUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :version, 2, type: :uint64
+  field :page, 3, type: Kitsulan.Page.V1.Page
 end
 
 defmodule Kitsulan.Gateway.V1.InstanceHomeUpdated do
-  @moduledoc """
-  Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.
-  """
-
   use Protobuf,
     full_name: "kitsulan.gateway.v1.InstanceHomeUpdated",
     protoc_gen_elixir_version: "0.17.1",
