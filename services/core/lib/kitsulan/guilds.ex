@@ -11,6 +11,7 @@ defmodule Kitsulan.Guilds do
 
   alias Kitsulan.{Error, Repo, Secret, Snowflake}
   alias Kitsulan.Guilds.{Channel, Commands, Guild, Invite, Member, Permissions, Role, Server}
+  alias Kitsulan.Messages.Stream
 
   @max_guilds_per_user 100
   @max_initial_channels 50
@@ -227,6 +228,8 @@ defmodule Kitsulan.Guilds do
       id = Snowflake.next_id()
       parent_id = if channel.parent > 0, do: Map.fetch!(ids, channel.parent)
       position = Map.get(siblings, parent_id, 0)
+
+      Stream.insert!(id, :guild)
 
       Repo.insert!(%Channel{
         id: id,

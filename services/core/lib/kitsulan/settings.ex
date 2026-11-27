@@ -14,7 +14,6 @@ defmodule Kitsulan.Settings do
   import Ecto.Query
 
   alias Kitsulan.{OfflineAction, Repo}
-  alias Kitsulan.Direct.{Participant}
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.{Channel, Guild, Server}
@@ -23,25 +22,22 @@ defmodule Kitsulan.Settings do
   # Как у synced_preferences Fluxer.
   @max_preferences_bytes 512 * 1024
 
-  @doc "Все настройки уведомлений пользователя — для `Ready`: гильдии и личные каналы."
+  @doc """
+  Все настройки уведомлений пользователя — для `Ready`: сообщества, их
+  каналы и личные каналы (`guild_id` nil).
+  """
   @spec notification_settings(non_neg_integer()) :: [NotificationSetting.t()]
   def notification_settings(user_id) do
-    direct =
-      Repo.all(
-        from p in Participant, where: p.user_id == ^user_id and p.settings_updated_at_ms > 0
-      )
-
-    # Мягко удалённые сообщества и каналы (REVIEW_db.md § 7.3) не в счёт: их
-    # строки сотрёт уборка.
+    # Мягко удалённые сообщества и каналы (Р85) не в счёт: их строки сотрёт
+    # уборка. У личного канала нет ни сообщества, ни канала сообщества.
     Repo.all(
       from s in NotificationSetting,
-        join: g in Guild,
-        on: g.id == s.guild_id and is_nil(g.deleted_at),
+        left_join: g in Guild,
+        on: g.id == s.guild_id,
         left_join: c in Channel,
         on: c.id == s.channel_id,
-        where: s.user_id == ^user_id and (is_nil(s.channel_id) or is_nil(c.deleted_at))
-    ) ++
-      Enum.map(direct, &DirectCommands.setting/1)
+        where: s.user_id == ^user_id and is_nil(g.deleted_at) and is_nil(c.deleted_at)
+    )
   end
 
   @doc """

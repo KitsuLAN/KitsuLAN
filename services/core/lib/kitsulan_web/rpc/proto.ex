@@ -403,7 +403,7 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   def notification_settings(setting) do
     %Kitsulan.Settings.V1.NotificationSettings{
-      guild_id: setting.guild_id,
+      guild_id: setting.guild_id || 0,
       channel_id: setting.channel_id || 0,
       level: Map.fetch!(@notification_levels, setting.level),
       muted: setting.muted,

@@ -2,13 +2,15 @@ defmodule Kitsulan.Janitor do
   @moduledoc """
   Фоновая уборка раз в час:
 
-  * журнал изменений каналов старше срока инстанса (Р38) — кто отсутствовал
-    дольше, получит `ChannelTooLong`;
+  * журнал изменений каналов старше срока инстанса (Р38); горизонт в голове
+    потока сдвигается следом — кто отсутствовал дольше, получит
+    `ChannelTooLong`;
   * ключи идемпотентности старше 24 часов (transport.md § 1.2);
   * мягко удалённые сообщества и каналы (`docs/REVIEW_db.md` § 7.3) —
     сообщения порциями, каждая своей короткой транзакцией, затем строки;
-  * приглашения, истёкшие больше 30 дней назад, и устройства, отозванные
-    больше 30 дней назад (§ 2.4).
+  * приглашения, истёкшие больше 30 дней назад, устройства, отозванные больше
+    30 дней назад, и коды восстановления, использованные больше 30 дней назад
+    (§ 2.4).
   """
 
   use GenServer
@@ -19,8 +21,8 @@ defmodule Kitsulan.Janitor do
 
   alias Kitsulan.{Instance, Repo}
   alias Kitsulan.Guilds.{Channel, Guild}
-  alias Kitsulan.Identity.Device
-  alias Kitsulan.Messages.{Change, Message}
+  alias Kitsulan.Identity.{Device, RecoveryCode}
+  alias Kitsulan.Messages.{Message, Stream}
 
   @interval_ms 60 * 60_000
   @purge_batch 5_000
@@ -35,7 +37,7 @@ defmodule Kitsulan.Janitor do
     changes_before = DateTime.add(DateTime.utc_now(), -days * 86_400, :second)
     keys_before = NaiveDateTime.add(NaiveDateTime.utc_now(), -86_400, :second)
 
-    {changes, _} = Repo.delete_all(from c in Change, where: c.inserted_at < ^changes_before)
+    changes = drop_changes(changes_before)
     {keys, _} = Repo.delete_all(from k in "idempotency_keys", where: k.inserted_at < ^keys_before)
 
     %{changes: changes, idempotency_keys: keys}
@@ -43,11 +45,33 @@ defmodule Kitsulan.Janitor do
     |> Map.merge(drop_stale())
   end
 
+  # Журнал старше срока и горизонт головы потока — одним запросом: голова
+  # помнит, после какого pts журнал ещё даёт разницу.
+  defp drop_changes(before) do
+    %{rows: [[count]]} =
+      Repo.query!(
+        """
+        WITH gone AS (
+          DELETE FROM channel_changes WHERE inserted_at < $1 RETURNING channel_id, pts
+        ), heads AS (
+          UPDATE channel_states s SET horizon_pts = GREATEST(s.horizon_pts, g.pts)
+          FROM (SELECT channel_id, max(pts) AS pts FROM gone GROUP BY channel_id) g
+          WHERE s.channel_id = g.channel_id
+          RETURNING 1
+        )
+        SELECT count(*) FROM gone
+        """,
+        [before]
+      )
+
+    count
+  end
+
   @doc """
   Стирает мягко удалённое: сообщения удалённых каналов и всех каналов
-  удалённых сообществ — порциями по #{@purge_batch}; затем строки каналов
-  (каскад уносит состояние потока, журнал, прочитанное, настройки, права);
-  затем сообщества (каскад — участники, роли, баны, инвайты).
+  удалённых сообществ — порциями по #{@purge_batch}; затем потоки (каскад
+  уносит канал сообщества, голову потока, журнал, прочитанное, настройки,
+  права); затем сообщества (каскад — участники, роли, баны, инвайты).
   """
   @spec purge_deleted() :: %{atom() => non_neg_integer()}
   def purge_deleted do
@@ -61,7 +85,7 @@ defmodule Kitsulan.Janitor do
       )
 
     messages = Enum.reduce(channel_ids, 0, &(purge_messages(&1) + &2))
-    {channels, _} = Repo.delete_all(from c in Channel, where: c.id in ^channel_ids)
+    {channels, _} = Repo.delete_all(from s in Stream, where: s.id in ^channel_ids)
     {guilds, _} = Repo.delete_all(from g in Guild, where: not is_nil(g.deleted_at))
 
     %{deleted_messages: messages, deleted_channels: channels, deleted_guilds: guilds}
@@ -87,8 +111,14 @@ defmodule Kitsulan.Janitor do
       Repo.delete_all(from i in Kitsulan.Instance.Invite, where: i.expires_at < ^before)
 
     {devices, _} = Repo.delete_all(from d in Device, where: d.revoked_at < ^before)
+    {codes, _} = Repo.delete_all(from c in RecoveryCode, where: c.used_at < ^before)
 
-    %{guild_invites: guild_invites, instance_invites: instance_invites, revoked_devices: devices}
+    %{
+      guild_invites: guild_invites,
+      instance_invites: instance_invites,
+      revoked_devices: devices,
+      used_recovery_codes: codes
+    }
   end
 
   @impl true

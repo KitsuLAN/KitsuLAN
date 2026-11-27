@@ -34,14 +34,18 @@ defmodule Kitsulan.Messages.ReadStates do
     Snowflake.compose(ms, 0, 0) - 1
   end
 
-  @doc "Отправил сообщение — значит, прочитал всё до него."
-  def mark_read!(user_id, channel_id, message_id) do
+  @doc """
+  Отправил сообщение — значит, прочитал всё до него. `guild_id` — сообщество
+  канала (nil — личный): по нему выход уносит строку каскадом.
+  """
+  def mark_read!(guild_id, user_id, channel_id, message_id) do
     Repo.insert_all(
       ReadState,
       [
         %{
           user_id: user_id,
           channel_id: channel_id,
+          guild_id: guild_id,
           last_read_message_id: message_id,
           mention_count: 0
         }
@@ -64,14 +68,15 @@ defmodule Kitsulan.Messages.ReadStates do
   +1 упоминание каждому из `joined` (пользователь → когда вступил); строки
   нет — создаётся с отсчётом от вступления.
   """
-  def add_mention!(joined, _channel_id) when map_size(joined) == 0, do: :ok
+  def add_mention!(_guild_id, joined, _channel_id) when map_size(joined) == 0, do: :ok
 
-  def add_mention!(joined, channel_id) do
+  def add_mention!(guild_id, joined, channel_id) do
     rows =
       for {user_id, joined_at} <- joined do
         %{
           user_id: user_id,
           channel_id: channel_id,
+          guild_id: guild_id,
           last_read_message_id: default_last_read(joined_at),
           mention_count: 1
         }
@@ -96,13 +101,20 @@ defmodule Kitsulan.Messages.ReadStates do
   которое писатель добавит между подсчётом и записью (`add_mention!`), не
   затрётся — он ждёт блокировки и прибавит после.
   """
-  @spec ack!(non_neg_integer(), non_neg_integer(), non_neg_integer(), map(), map()) :: view()
-  def ack!(user_id, channel_id, message_id, member, filter) do
+  @spec ack!(
+          non_neg_integer() | nil,
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer(),
+          map(),
+          map()
+        ) :: view()
+  def ack!(guild_id, user_id, channel_id, message_id, member, filter) do
     {:ok, state} =
       Repo.transaction(fn ->
         # Строки ещё нет — та, что получилась бы при вступлении: упоминаний
         # не было, иначе `add_mention!` создал бы её сам.
-        default = default_state(user_id, channel_id, member)
+        default = %{default_state(user_id, channel_id, member) | guild_id: guild_id}
 
         Repo.insert_all(ReadState, [Map.take(default, ReadState.__schema__(:fields))],
           on_conflict: :nothing,
