@@ -30,6 +30,7 @@ import {deviceLocale, id, snowflake} from '@app/kitsulan/rest/Convert';
 import {type MutationKind, mutationField} from '@app/kitsulan/rest/Mutations';
 import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
 import HomeStore from '@app/kitsulan/home/HomeStore';
+import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
@@ -573,8 +574,9 @@ export class KitsulanGatewaySocket
 	private handleSynced(synced: Synced, byteSize: number): void {
 		const data = readyPayload(synced, deviceLocale());
 		this.mirror.observeSynced(synced);
-		// Главная инстанса — своё хранилище, мимо READY Fluxer (Ш5.4а).
+		// Главная инстанса и лобби сообществ — свои хранилища, мимо READY Fluxer (Ш5.4а, Ш5.4в2).
 		HomeStore.applySynced(synced);
+		LobbyStore.applySynced(synced);
 		this.sessionId = data.session_id;
 		this.log.info(`Gateway READY, session=${this.sessionId}`);
 		this.setState(GatewayState.Connected);
@@ -586,6 +588,7 @@ export class KitsulanGatewaySocket
 		const dispatches = translateEvent(event, this.mirror.context(Date.now(), deviceLocale()));
 		this.mirror.observeEvent(event);
 		HomeStore.applyEvent(event);
+		LobbyStore.applyEvent(event);
 		for (const item of dispatches) this.pushDispatch(item, Math.ceil(byteSize / dispatches.length));
 	}
 

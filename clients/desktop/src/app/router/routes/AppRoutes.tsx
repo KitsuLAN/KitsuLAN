@@ -78,6 +78,11 @@ const YouPage = createNamedLoadableComponent<AppRouteComponentProps>({
 	displayName: 'YouPage',
 	load: async () => (await import('@app/features/app/components/pages/YouPage')).YouPage,
 });
+// KitsuLAN: лобби сообщества (Ш5.4в2, Р168) — страница рядом со страницей участников.
+const GuildLobbyPage = createNamedLoadableComponent<AppRouteComponentProps>({
+	displayName: 'GuildLobbyPage',
+	load: async () => (await import('@app/kitsulan/lobby/GuildLobby')).GuildLobbyPage,
+});
 const GuildMembersPage = createNamedLoadableComponent<AppRouteComponentProps>({
 	displayName: 'GuildMembersPage',
 	load: async () => (await import('@app/features/channel/components/GuildMembersPage')).GuildMembersPage,
@@ -297,6 +302,17 @@ const membersRoute = createRoute({
 		return <GuildMembersPage guildId={guildId} data-flx="app.router.app-routes.guild-members-page" />;
 	},
 });
+// KitsuLAN: лобби сообщества (Ш5.4в2, Р168).
+const lobbyRoute = createRoute({
+	getParentRoute: () => channelsRoute,
+	id: 'guildLobby',
+	path: '/channels/:guildId/lobby',
+	preload: GuildLobbyPage.preload,
+	component: () => {
+		const {guildId} = useParams() as {guildId: string};
+		return <GuildLobbyPage guildId={guildId} data-flx="app.router.app-routes.guild-lobby-page" />;
+	},
+});
 const channelRoute = createRoute({
 	getParentRoute: () => channelsRoute,
 	id: 'channel',
@@ -376,6 +392,10 @@ export const appRouteTree = appLayoutRoute.addChildren([
 		mentionsRoute,
 		meRoute,
 		favoritesRoute.addChildren([favoritesChannelRoute]),
-		channelsRoute.addChildren([membersRoute, channelRoute.addChildren([messageRoute, threadPanelRoute])]),
+		channelsRoute.addChildren([
+			lobbyRoute,
+			membersRoute,
+			channelRoute.addChildren([messageRoute, threadPanelRoute]),
+		]),
 	]),
 ]);
