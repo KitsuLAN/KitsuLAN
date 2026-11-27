@@ -21,6 +21,7 @@ defmodule KitsulanWeb.Connect do
   alias Kitsulan.{Error, Idempotency, Identity, Secret}
   alias Kitsulan.Common.V1, as: Common
   alias KitsulanWeb.Connect.Context
+  alias KitsulanWeb.NumberRange
 
   @max_body_bytes 1024 * 1024
   @error_type "kitsulan.common.v1.Error"
@@ -112,7 +113,12 @@ defmodule KitsulanWeb.Connect do
   end
 
   defp decode(module, body) do
-    {:ok, module.decode(body)}
+    request = module.decode(body)
+
+    case NumberRange.check(request) do
+      :ok -> {:ok, request}
+      {:error, path} -> {:error, Error.invalid(path, "число больше 2^63−1")}
+    end
   rescue
     Protobuf.DecodeError ->
       {:protocol, 400, "invalid_argument", "сообщение запроса не разобралось"}

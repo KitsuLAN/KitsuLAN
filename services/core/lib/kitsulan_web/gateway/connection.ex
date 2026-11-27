@@ -19,6 +19,7 @@ defmodule KitsulanWeb.Gateway.Connection do
   alias Kitsulan.Gateway.V1, as: GW
   alias Kitsulan.{Identity, Settings}
   alias KitsulanWeb.Gateway.{Session, Wire}
+  alias KitsulanWeb.NumberRange
 
   defstruct [
     :session,
@@ -189,8 +190,10 @@ defmodule KitsulanWeb.Gateway.Connection do
 
   # --- Внутреннее ---
 
+  # Число вне предела контракта — тоже неразобранный кадр (KitsulanWeb.NumberRange).
   defp decode(data) do
-    {:ok, GW.ClientFrame.decode(data)}
+    frame = GW.ClientFrame.decode(data)
+    if NumberRange.check(frame) == :ok, do: {:ok, frame}, else: :error
   rescue
     Protobuf.DecodeError -> :error
   end
