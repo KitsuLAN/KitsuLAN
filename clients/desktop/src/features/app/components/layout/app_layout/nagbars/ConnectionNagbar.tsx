@@ -10,8 +10,6 @@ import {
 	NAGBAR_TONE_NEUTRAL,
 	type NagbarTone,
 } from '@app/features/app/components/layout/NagbarTones';
-import {NagbarSkeleton} from '@app/features/app/components/skeleton/NagbarSkeleton';
-import type {RememberedSkeletonNagbarRow} from '@app/features/app/components/skeleton/SkeletonLayoutMemory';
 import {
 	type ConnectionNotice,
 	ConnectionNoticeTone,
@@ -29,7 +27,6 @@ const CONNECTION_NAGBAR_TONES: Record<ConnectionNoticeTone, NagbarTone> = {
 	[ConnectionNoticeTone.NEUTRAL]: NAGBAR_TONE_NEUTRAL,
 	[ConnectionNoticeTone.MAINTENANCE]: NAGBAR_TONE_MAINTENANCE,
 };
-const EMPTY_SKELETON_NAGBAR_ROWS: ReadonlyArray<RememberedSkeletonNagbarRow> = Object.freeze([]);
 const CONNECTION_ACCOUNT_SWITCHER_MODAL_KEY = 'connection-account-switcher';
 const TYPING_INDICATOR_VIEWBOX_SCALE = 20;
 const SWITCH_ACCOUNT_DESCRIPTOR = msg({
@@ -50,11 +47,9 @@ function resolveConnectionActionUrl(notice: ConnectionNotice | null): string | n
 
 interface ConnectionNagbarProps {
 	readonly isMobile: boolean;
-	readonly rememberedRows?: ReadonlyArray<RememberedSkeletonNagbarRow> | null;
 }
 
-export const ConnectionNagbar = observer(({isMobile, rememberedRows}: ConnectionNagbarProps) => {
-	const skeletonRows = rememberedRows ?? EMPTY_SKELETON_NAGBAR_ROWS;
+export const ConnectionNagbar = observer(({isMobile}: ConnectionNagbarProps) => {
 	const {i18n} = useLingui();
 	const notice = useConnectionNotice();
 	const actionUrl = resolveConnectionActionUrl(notice);
@@ -77,13 +72,7 @@ export const ConnectionNagbar = observer(({isMobile, rememberedRows}: Connection
 	}, []);
 	const handleRetry = useCallback(() => retryStalledConnection(), []);
 	if (notice == null) {
-		return (
-			<NagbarSkeleton
-				isMobile={isMobile}
-				rows={skeletonRows}
-				data-flx="app.app-layout.nagbars.connection-nagbar.nagbar-skeleton"
-			/>
-		);
+		return null;
 	}
 	const activeNotice = notice;
 	const tone = CONNECTION_NAGBAR_TONES[activeNotice.tone];
@@ -148,35 +137,28 @@ export const ConnectionNagbar = observer(({isMobile, rememberedRows}: Connection
 		);
 	}
 	return (
-		<>
-			<Nagbar
+		<Nagbar
+			isMobile={isMobile}
+			backgroundColor={tone.backgroundColor}
+			textColor={tone.textColor}
+			data-flx="app.app-layout.nagbars.connection-nagbar.nagbar"
+		>
+			<NagbarContent
 				isMobile={isMobile}
-				backgroundColor={tone.backgroundColor}
-				textColor={tone.textColor}
-				data-flx="app.app-layout.nagbars.connection-nagbar.nagbar"
-			>
-				<NagbarContent
-					isMobile={isMobile}
-					message={
-						<div className={styles.message} data-flx="app.app-layout.nagbars.connection-nagbar.message">
-							<Typing
-								className={styles.indicator}
-								size={TYPING_INDICATOR_VIEWBOX_SCALE}
-								color={tone.textColor}
-								data-flx="app.app-layout.nagbars.connection-nagbar.indicator"
-							/>
-							<span data-flx="app.app-layout.nagbars.connection-nagbar.span">{activeNotice.message}</span>
-						</div>
-					}
-					actions={renderActions()}
-					data-flx="app.app-layout.nagbars.connection-nagbar.nagbar-content"
-				/>
-			</Nagbar>
-			<NagbarSkeleton
-				isMobile={isMobile}
-				rows={skeletonRows.slice(1)}
-				data-flx="app.app-layout.nagbars.connection-nagbar.nagbar-skeleton--2"
+				message={
+					<div className={styles.message} data-flx="app.app-layout.nagbars.connection-nagbar.message">
+						<Typing
+							className={styles.indicator}
+							size={TYPING_INDICATOR_VIEWBOX_SCALE}
+							color={tone.textColor}
+							data-flx="app.app-layout.nagbars.connection-nagbar.indicator"
+						/>
+						<span data-flx="app.app-layout.nagbars.connection-nagbar.span">{activeNotice.message}</span>
+					</div>
+				}
+				actions={renderActions()}
+				data-flx="app.app-layout.nagbars.connection-nagbar.nagbar-content"
 			/>
-		</>
+		</Nagbar>
 	);
 });

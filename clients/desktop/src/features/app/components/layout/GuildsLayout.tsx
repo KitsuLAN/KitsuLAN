@@ -3,9 +3,8 @@
 import {Routes} from '@app/app/Routes';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {useActiveNagbars, useNagbarConditions} from '@app/features/app/components/layout/app_layout/AppLayoutHooks';
-import {type NagbarState, NagbarType} from '@app/features/app/components/layout/app_layout/AppLayoutTypes';
+import {NagbarType} from '@app/features/app/components/layout/app_layout/AppLayoutTypes';
 import {NagbarContainer} from '@app/features/app/components/layout/app_layout/NagbarContainer';
-import {MAINTENANCE_NAGBAR_TONE_KINDS} from '@app/features/app/components/layout/app_layout/nagbars/ScheduledMaintenanceNagbar';
 import {TopNagbarContext} from '@app/features/app/components/layout/app_layout/TopNagbarContext';
 import {
 	consumeDirectSelection,
@@ -36,7 +35,6 @@ import {DownloadButton} from '@app/features/app/components/layout/sidebar_nav/Do
 import {FavoritesButton} from '@app/features/app/components/layout/sidebar_nav/FavoritesButton';
 import {FluxerButton} from '@app/features/app/components/layout/sidebar_nav/FluxerButton';
 import {GuildFolderItem} from '@app/features/app/components/layout/sidebar_nav/GuildFolderItem';
-import {resolveDMListItemUnreadState} from '@app/features/app/components/layout/sidebar_nav/GuildListDMItem';
 import {GuildListItem} from '@app/features/app/components/layout/sidebar_nav/GuildListItem';
 import {HelpButton} from '@app/features/app/components/layout/sidebar_nav/HelpButton';
 import {
@@ -50,21 +48,9 @@ import {UserArea} from '@app/features/app/components/layout/UserArea';
 import {getChannelUnreadState} from '@app/features/app/components/layout/utils/ChannelUnreadState';
 import {
 	getRememberedSkeletonGuildRailScrollTopPx,
-	type RememberedSkeletonGuildRailItem,
-	type RememberedSkeletonGuildRailLayout,
-	type RememberedSkeletonNagbarRow,
 	registerSkeletonLayoutMemoryPreFlush,
-	reportSkeletonGuildRailLayout,
 	reportSkeletonGuildRailScrollTop,
-	reportSkeletonNagbarLayout,
-	SKELETON_GUILD_RAIL_COLLAPSED_FOLDER_CHILD_LIMIT,
-	SKELETON_GUILD_RAIL_ORGANIZED_VISUAL_ROW_LIMIT,
-	SKELETON_NO_SELECTED_RAIL_ITEM_INDEX,
-	SkeletonGuildRailItemIndicator,
-	SkeletonGuildRailItemKind,
-	SkeletonNagbarTone,
 } from '@app/features/app/components/skeleton/SkeletonLayoutMemory';
-import {ConnectionNoticeTone, resolveConnectionNoticeShape} from '@app/features/app/hooks/useConnectionNotice';
 import {useMergeRefs} from '@app/features/app/hooks/useMergeRefs';
 import {
 	NavigationAlignment,
@@ -104,7 +90,6 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import SidebarPreferences from '@app/features/ui/state/SidebarPreferences';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import * as UserSettingsCommands from '@app/features/user/commands/UserSettingsCommands';
-import StatusPage from '@app/features/user/state/StatusPage';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import UserSettings, {type GuildFolder} from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
@@ -120,16 +105,12 @@ import FrameShellSlots from '@app/kitsulan/shell/FrameShellSlots';
 import {InstancesRailToggle} from '@app/kitsulan/shell/InstancesRailToggle';
 import {flxElementClassName} from '@app/lib/react';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import {
-	DEFAULT_GUILD_FOLDER_ICON,
-	GuildFolderFlags,
-	UNCATEGORIZED_FOLDER_ID,
-} from '@fluxer/constants/src/UserConstants';
+import {DEFAULT_GUILD_FOLDER_ICON, UNCATEGORIZED_FOLDER_ID} from '@fluxer/constants/src/UserConstants';
 import {msg, plural} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {ExclamationMarkIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
-import {autorun, untracked} from 'mobx';
+import {untracked} from 'mobx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -1268,241 +1249,6 @@ function GuildListDivider({nextRowExtended}: GuildListDividerProps): React.React
 	);
 }
 
-interface SkeletonNagbarRowShape {
-	readonly tone: SkeletonNagbarTone;
-	readonly hasActions: boolean;
-}
-
-const SKELETON_NAGBAR_ROW_SHAPES: Record<NagbarType, SkeletonNagbarRowShape> = {
-	[NagbarType.BUILD_ENVIRONMENT]: {tone: SkeletonNagbarTone.DEVELOPMENT, hasActions: false},
-	[NagbarType.CONNECTION]: {tone: SkeletonNagbarTone.NEUTRAL, hasActions: false},
-	[NagbarType.CORRUPTED_INSTALLATION]: {tone: SkeletonNagbarTone.CRITICAL, hasActions: true},
-	[NagbarType.SCHEDULED_MAINTENANCE]: {tone: SkeletonNagbarTone.MAINTENANCE_SCHEDULED, hasActions: true},
-	[NagbarType.INSTANCE_NOTICE]: {tone: SkeletonNagbarTone.MAINTENANCE, hasActions: true},
-	[NagbarType.UNCLAIMED_ACCOUNT]: {tone: SkeletonNagbarTone.NEUTRAL, hasActions: true},
-	[NagbarType.EMAIL_VERIFICATION]: {tone: SkeletonNagbarTone.NEUTRAL, hasActions: true},
-	[NagbarType.ACCOUNT_LIMITED]: {tone: SkeletonNagbarTone.NEUTRAL, hasActions: false},
-	[NagbarType.DESKTOP_NOTIFICATION]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.DESKTOP_DOWNLOAD]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.ANDROID_APP]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.GUILD_MEMBERSHIP_CTA]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.VOICE_SESSION_RESTORE]: {tone: SkeletonNagbarTone.VOICE, hasActions: true},
-	[NagbarType.TERMS_ACCEPTANCE]: {tone: SkeletonNagbarTone.LEGAL, hasActions: true},
-	[NagbarType.SOFTWARE_ENCODER]: {tone: SkeletonNagbarTone.ENCODER, hasActions: true},
-	[NagbarType.STREAMER_MODE]: {tone: SkeletonNagbarTone.STREAMER, hasActions: true},
-	[NagbarType.WINDOWS_FONT]: {tone: SkeletonNagbarTone.BRAND, hasActions: true},
-	[NagbarType.CUSTOM_CSS_OFF]: {tone: SkeletonNagbarTone.NEUTRAL, hasActions: true},
-};
-
-const CONNECTION_SKELETON_NAGBAR_TONES: Record<ConnectionNoticeTone, SkeletonNagbarTone> = {
-	[ConnectionNoticeTone.NEUTRAL]: SkeletonNagbarTone.NEUTRAL,
-	[ConnectionNoticeTone.MAINTENANCE]: SkeletonNagbarTone.MAINTENANCE,
-};
-
-function createSkeletonNagbarRow(nagbar: NagbarState): RememberedSkeletonNagbarRow {
-	const shape = SKELETON_NAGBAR_ROW_SHAPES[nagbar.type];
-	if (nagbar.type === NagbarType.CONNECTION) {
-		const notice = resolveConnectionNoticeShape();
-		return {
-			tone: CONNECTION_SKELETON_NAGBAR_TONES[notice.tone],
-			hasActions: notice.hasActions,
-			dismissible: nagbar.dismissible,
-		};
-	}
-	if (nagbar.type === NagbarType.SCHEDULED_MAINTENANCE) {
-		const scheduledMaintenance = StatusPage.scheduledMaintenance;
-		if (scheduledMaintenance != null) {
-			return {
-				tone: MAINTENANCE_NAGBAR_TONE_KINDS[scheduledMaintenance.status],
-				hasActions: shape.hasActions,
-				dismissible: nagbar.dismissible,
-			};
-		}
-	}
-	return {tone: shape.tone, hasActions: shape.hasActions, dismissible: nagbar.dismissible};
-}
-
-const GUILD_RAIL_INDICATOR_TOKENS: Record<SkeletonGuildRailItemIndicator, string> = {
-	[SkeletonGuildRailItemIndicator.NONE]: 'n',
-	[SkeletonGuildRailItemIndicator.UNREAD]: 'u',
-	[SkeletonGuildRailItemIndicator.MENTION]: 'm',
-};
-const GUILD_RAIL_INDICATORS_BY_TOKEN: Record<string, SkeletonGuildRailItemIndicator> = {
-	n: SkeletonGuildRailItemIndicator.NONE,
-	u: SkeletonGuildRailItemIndicator.UNREAD,
-	m: SkeletonGuildRailItemIndicator.MENTION,
-};
-
-function resolveGuildRailIndicator(guildIds: ReadonlyArray<string>): SkeletonGuildRailItemIndicator {
-	let hasUnread = false;
-	for (const guildId of guildIds) {
-		if (GuildReadState.mentionCountForGuild(guildId) > 0) {
-			return SkeletonGuildRailItemIndicator.MENTION;
-		}
-		if (GuildReadState.guildIsUnread(guildId)) {
-			hasUnread = true;
-		}
-	}
-	if (hasUnread) {
-		return SkeletonGuildRailItemIndicator.UNREAD;
-	}
-	return SkeletonGuildRailItemIndicator.NONE;
-}
-
-function parseGuildRailIndicatorToken(token: string): SkeletonGuildRailItemIndicator {
-	const indicator = GUILD_RAIL_INDICATORS_BY_TOKEN[token];
-	if (indicator == null) {
-		throw new Error(`Invalid guild rail indicator token: ${token}`);
-	}
-	return indicator;
-}
-
-function createGuildRailItemProjection(organizedItems: ReadonlyArray<OrganizedItem>, pathname: string): string {
-	const expandedFolderIds = new Set(GuildFolderExpanded.expandedFolderIds);
-	let projection = '';
-	let remainingVisualRows = SKELETON_GUILD_RAIL_ORGANIZED_VISUAL_ROW_LIMIT;
-	for (const item of organizedItems) {
-		if (remainingVisualRows === 0) {
-			break;
-		}
-		if (item.type !== 'folder') {
-			projection += `g${GUILD_RAIL_INDICATOR_TOKENS[resolveGuildRailIndicator([item.guild.id])]};`;
-			remainingVisualRows -= 1;
-			continue;
-		}
-		const folderId = resolveGuildFolderId(item.folder.id);
-		const isExpanded = expandedFolderIds.has(folderId);
-		if (!isExpanded) {
-			const childCount = Math.min(item.guilds.length, SKELETON_GUILD_RAIL_COLLAPSED_FOLDER_CHILD_LIMIT);
-			const showIconWhenCollapsed =
-				(item.folder.flags & GuildFolderFlags.SHOW_ICON_WHEN_COLLAPSED) === GuildFolderFlags.SHOW_ICON_WHEN_COLLAPSED;
-			const indicatorToken =
-				GUILD_RAIL_INDICATOR_TOKENS[resolveGuildRailIndicator(item.guilds.map((guild) => guild.id))];
-			projection += `c${childCount}${showIconWhenCollapsed ? '1' : '0'}${indicatorToken};`;
-			remainingVisualRows -= 1;
-			continue;
-		}
-		const childCount = Math.min(item.guilds.length, remainingVisualRows - 1);
-		let childTokens = '';
-		for (const guild of item.guilds.slice(0, childCount)) {
-			const childToken = GUILD_RAIL_INDICATOR_TOKENS[resolveGuildRailIndicator([guild.id])];
-			if (isSelectedPath(pathname, Routes.guildChannel(guild.id))) {
-				childTokens += childToken.toUpperCase();
-			} else {
-				childTokens += childToken;
-			}
-		}
-		projection += `e${childTokens};`;
-		remainingVisualRows -= childCount + 1;
-	}
-	return projection;
-}
-
-interface CreateGuildRailSkeletonLayoutRequest {
-	readonly guildRailItemProjection: string;
-	readonly hasUnavailableGuilds: boolean;
-	readonly inlineDmChannelIds: ReadonlyArray<string>;
-	readonly pathname: string;
-	readonly selectedOrganizedItemIndex: number;
-	readonly visibility: GuildNavigationVisibility;
-}
-
-function createGuildRailSkeletonLayout({
-	guildRailItemProjection,
-	hasUnavailableGuilds,
-	inlineDmChannelIds,
-	pathname,
-	selectedOrganizedItemIndex,
-	visibility,
-}: CreateGuildRailSkeletonLayoutRequest): Omit<RememberedSkeletonGuildRailLayout, 'scrollTopPx'> {
-	const projectedItems: Array<RememberedSkeletonGuildRailItem> = [];
-	for (const token of guildRailItemProjection.split(';')) {
-		if (token === '') {
-			continue;
-		}
-		if (token.startsWith('g')) {
-			if (token.length !== 2) {
-				throw new Error(`Invalid guild projection token: ${token}`);
-			}
-			projectedItems.push(
-				Object.freeze({
-					kind: SkeletonGuildRailItemKind.GUILD,
-					indicator: parseGuildRailIndicatorToken(token.slice(1)),
-				}),
-			);
-			continue;
-		}
-		if (token.startsWith('c')) {
-			const childCount = Number(token.slice(1, 2));
-			const showIconWhenCollapsed = token.slice(2, 3) === '1';
-			if (
-				token.length !== 4 ||
-				!Number.isSafeInteger(childCount) ||
-				childCount < 0 ||
-				childCount > SKELETON_GUILD_RAIL_COLLAPSED_FOLDER_CHILD_LIMIT ||
-				(token.slice(2, 3) !== '0' && token.slice(2, 3) !== '1')
-			) {
-				throw new Error(`Invalid collapsed guild folder projection token: ${token}`);
-			}
-			projectedItems.push(
-				Object.freeze({
-					kind: SkeletonGuildRailItemKind.COLLAPSED_FOLDER,
-					indicator: parseGuildRailIndicatorToken(token.slice(3)),
-					childCount,
-					showIconWhenCollapsed,
-				}),
-			);
-			continue;
-		}
-		if (!token.startsWith('e')) {
-			throw new Error(`Invalid guild rail item projection token: ${token}`);
-		}
-		const childTokens = token.slice(1);
-		if (childTokens.length > SKELETON_GUILD_RAIL_ORGANIZED_VISUAL_ROW_LIMIT - 1) {
-			throw new Error(`Invalid expanded guild folder projection token: ${token}`);
-		}
-		const childIndicators: Array<SkeletonGuildRailItemIndicator> = [];
-		let selectedChildIndex = SKELETON_NO_SELECTED_RAIL_ITEM_INDEX;
-		for (let childIndex = 0; childIndex < childTokens.length; childIndex += 1) {
-			const childToken = childTokens[childIndex];
-			if (childToken !== childToken.toLowerCase()) {
-				selectedChildIndex = childIndex;
-			}
-			childIndicators.push(parseGuildRailIndicatorToken(childToken.toLowerCase()));
-		}
-		projectedItems.push(
-			Object.freeze({
-				kind: SkeletonGuildRailItemKind.EXPANDED_FOLDER,
-				indicator: SkeletonGuildRailItemIndicator.NONE,
-				childCount: childTokens.length,
-				childIndicators: Object.freeze(childIndicators),
-				selectedChildIndex,
-			}),
-		);
-	}
-	let selectedItemIndex = SKELETON_NO_SELECTED_RAIL_ITEM_INDEX;
-	if (selectedOrganizedItemIndex >= 0 && selectedOrganizedItemIndex < projectedItems.length) {
-		selectedItemIndex = selectedOrganizedItemIndex;
-	}
-	return Object.freeze({
-		inlineDmRowCount: inlineDmChannelIds.length,
-		inlineDmUnreadFlags: Object.freeze(
-			inlineDmChannelIds.map((channelId) => resolveDMListItemUnreadState(channelId).shouldShowUnreadIndicator),
-		),
-		selectedInlineDmRowIndex: inlineDmChannelIds.findIndex((channelId) =>
-			isSelectedPath(pathname, Routes.dmChannel(channelId)),
-		),
-		outageVisible: hasUnavailableGuilds,
-		fluxerVisible: true,
-		favoritesVisible: visibility.favoritesVisible,
-		addGuildVisible: visibility.addGuildVisible,
-		downloadVisible: visibility.downloadVisible,
-		helpVisible: visibility.helpVisible,
-		selectedItemIndex,
-		organizedItems: Object.freeze(projectedItems),
-	});
-}
-
 const GuildList = observer(() => {
 	const {i18n} = useLingui();
 	const [activeDragItem, setActiveDragItem] = useState<GuildDragItem | null>(null);
@@ -1600,44 +1346,6 @@ const GuildList = observer(() => {
 		}
 		return Math.round(getRememberedSkeletonGuildRailScrollTopPx() * getRemScaleForDocument(document));
 	}, []);
-	const skeletonGuildRailChrome = useMemo(
-		() => ({
-			hasUnavailableGuilds,
-			inlineDmChannelIds: visibleDMListRows.map((row) => row.channel.id),
-			pathname: location.pathname,
-			visibility: guildNavigationVisibility,
-		}),
-		[hasUnavailableGuilds, visibleDMListRows, location.pathname, guildNavigationVisibility],
-	);
-	useEffect(() => {
-		let reportedProjection: string | null = null;
-		const disposeSkeletonProjection = autorun(() => {
-			const projectedOrganizedItems = GuildListState.getOrganizedGuildList();
-			const guildRailItemProjection = createGuildRailItemProjection(
-				projectedOrganizedItems,
-				skeletonGuildRailChrome.pathname,
-			);
-			const skeletonGuildRailLayout = createGuildRailSkeletonLayout({
-				guildRailItemProjection,
-				hasUnavailableGuilds: skeletonGuildRailChrome.hasUnavailableGuilds,
-				inlineDmChannelIds: skeletonGuildRailChrome.inlineDmChannelIds,
-				pathname: skeletonGuildRailChrome.pathname,
-				selectedOrganizedItemIndex: projectedOrganizedItems.findIndex((item) =>
-					guildNavigationItemContainsSelectedGuild({item, pathname: skeletonGuildRailChrome.pathname}),
-				),
-				visibility: skeletonGuildRailChrome.visibility,
-			});
-			const projection = [
-				guildRailItemProjection,
-				skeletonGuildRailLayout.inlineDmUnreadFlags.join(''),
-				skeletonGuildRailLayout.selectedInlineDmRowIndex,
-			].join('|');
-			if (projection === reportedProjection) return;
-			reportedProjection = projection;
-			untracked(() => reportSkeletonGuildRailLayout(skeletonGuildRailLayout));
-		});
-		return () => disposeSkeletonProjection();
-	}, [skeletonGuildRailChrome]);
 	const selectedGuildIndex = useMemo(
 		() => getSelectedGuildNavigationIndex(location.pathname, guildNavigationIndexes),
 		[location.pathname, guildNavigationIndexes],
@@ -2219,11 +1927,6 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 		() => (restoredViewShown ? shownNagbars.filter((nagbar) => nagbar.type === NagbarType.CONNECTION) : []),
 		[restoredViewShown, shownNagbars],
 	);
-	const skeletonNagbarRows = useMemo(() => activeNagbars.map(createSkeletonNagbarRow), [activeNagbars]);
-	const skeletonNagbarRowKey = useMemo(
-		() => skeletonNagbarRows.map((row) => `${row.tone}:${row.hasActions}:${row.dismissible}`).join(','),
-		[skeletonNagbarRows],
-	);
 	const prevNagbarCount = useRef(activeNagbars.length);
 	useEffect(() => {
 		if (prevNagbarCount.current !== activeNagbars.length) {
@@ -2231,12 +1934,6 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 			ComponentBus.dispatch('LAYOUT_RESIZED');
 		}
 	}, [activeNagbars.length]);
-	useEffect(() => {
-		if (isVoiceCallFullscreenActive) {
-			return;
-		}
-		reportSkeletonNagbarLayout(skeletonNagbarRows);
-	}, [skeletonNagbarRowKey, skeletonNagbarRows, isVoiceCallFullscreenActive]);
 	useEffect(() => {
 		afterBootReveal(preloadMacPermissionsModal);
 	}, []);

@@ -54,21 +54,6 @@ const VIEW_MAINTENANCE_DETAILS_DESCRIPTOR = msg({
 	comment: 'Button on the connection banner when maintenance is ongoing. Opens that maintenance on the status page.',
 });
 
-export interface ConnectionNoticeShape {
-	readonly tone: ConnectionNoticeTone;
-	readonly hasActions: boolean;
-}
-
-export function resolveConnectionNoticeShape(): ConnectionNoticeShape {
-	if (StatusPage.scheduledMaintenance != null) {
-		return {tone: ConnectionNoticeTone.MAINTENANCE, hasActions: true};
-	}
-	if (isClientReconnecting()) {
-		return {tone: ConnectionNoticeTone.NEUTRAL, hasActions: StatusPage.incident != null};
-	}
-	return {tone: ConnectionNoticeTone.NEUTRAL, hasActions: true};
-}
-
 export function useConnectionNotice(): ConnectionNotice | null {
 	const {i18n} = useLingui();
 	const booting = isClientBooting();

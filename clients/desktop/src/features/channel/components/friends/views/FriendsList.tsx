@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {
-	reportSkeletonFriendsRowCount,
-	SkeletonFriendsTab,
-} from '@app/features/app/components/skeleton/SkeletonLayoutMemory';
 import {EmptyStateView} from '@app/features/channel/components/friends/EmptyStateView';
 import {FriendListItem} from '@app/features/channel/components/friends/FriendListItem';
 import {ListSection} from '@app/features/channel/components/friends/FriendsListSection';
@@ -20,7 +16,6 @@ import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
-import {useEffect} from 'react';
 
 const THIS_FRIENDS_LIST_NEEDS_MORE_POWER_DESCRIPTOR = msg({
 	message: 'This friends list needs more power',
@@ -86,13 +81,6 @@ export const FriendsList: React.FC<FriendsListProps> = observer(({showOnlineOnly
 		if (!userA || !userB) return 0;
 		return NicknameUtils.getNickname(userA, null).localeCompare(NicknameUtils.getNickname(userB, null));
 	});
-	const reportedTab = showOnlineOnly ? SkeletonFriendsTab.ONLINE : SkeletonFriendsTab.ALL;
-	useEffect(() => {
-		if (hasSearch) {
-			return;
-		}
-		reportSkeletonFriendsRowCount(reportedTab, visibleFriends.length);
-	}, [hasSearch, reportedTab, visibleFriends.length]);
 	if (friendIds.length === 0) {
 		return (
 			<EmptyStateView
