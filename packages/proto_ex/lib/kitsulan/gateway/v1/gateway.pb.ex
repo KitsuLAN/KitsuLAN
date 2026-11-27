@@ -81,7 +81,7 @@ defmodule Kitsulan.Gateway.V1.ClientFrame do
 
   oneof :kind, 0
 
-  field :identify, 1, type: Kitsulan.Gateway.V1.Identify, oneof: 0
+  field :sync, 1, type: Kitsulan.Gateway.V1.Sync, oneof: 0
   field :resume, 2, type: Kitsulan.Gateway.V1.Resume, oneof: 0
   field :heartbeat, 3, type: Kitsulan.Gateway.V1.Heartbeat, oneof: 0
 
@@ -131,7 +131,7 @@ defmodule Kitsulan.Gateway.V1.ServerFrame do
     json_name: "heartbeatAck",
     oneof: 0
 
-  field :ready, 4, type: Kitsulan.Gateway.V1.Ready, oneof: 0
+  field :synced, 4, type: Kitsulan.Gateway.V1.Synced, oneof: 0
   field :resumed, 5, type: Kitsulan.Gateway.V1.Resumed, oneof: 0
 
   field :invalid_session, 6,
@@ -162,13 +162,16 @@ defmodule Kitsulan.Gateway.V1.Presence do
   field :status, 2, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
 end
 
-defmodule Kitsulan.Gateway.V1.Identify do
+defmodule Kitsulan.Gateway.V1.Sync do
   @moduledoc """
+  Новая сессия (Ш5.3б, Р80, Р106): клиент говорит, до каких версий потоков
+  он уже всё применил, и получает разницу (`Synced`), а не снимок мира.
+  Без локальной базы — нули: тогда приходит всё.
   --- Кадры клиента ---
   """
 
   use Protobuf,
-    full_name: "kitsulan.gateway.v1.Identify",
+    full_name: "kitsulan.gateway.v1.Sync",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
@@ -176,6 +179,18 @@ defmodule Kitsulan.Gateway.V1.Identify do
   field :client, 2, type: Kitsulan.Common.V1.ClientInfo
   field :protocol_version, 3, type: :uint32, json_name: "protocolVersion"
   field :status, 4, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
+  field :account_version, 5, type: :uint64, json_name: "accountVersion"
+  field :guilds, 6, repeated: true, type: Kitsulan.Gateway.V1.GuildVersion
+end
+
+defmodule Kitsulan.Gateway.V1.GuildVersion do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildVersion",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :version, 2, type: :uint64
 end
 
 defmodule Kitsulan.Gateway.V1.Resume do
@@ -277,7 +292,7 @@ defmodule Kitsulan.Gateway.V1.SubscribeMemberList do
   Подписка на список участников канала (Р76): ответ и изменения приходят
   событием `MemberListUpdate`. Каждый кадр заменяет прежнюю подписку этой
   гильдии; пустые `ranges` — отписаться. До трёх диапазонов. Ядро клиента
-  повторяет подписку после `Ready` и `Resumed`.
+  повторяет подписку после `Synced` и `Resumed`.
   """
 
   use Protobuf,
@@ -316,8 +331,9 @@ end
 
 defmodule Kitsulan.Gateway.V1.GuildSnapshot do
   @moduledoc """
-  Гильдия на момент снимка: структура, без участников и присутствия (Р21).
-  Участников клиент берёт `RequestMembers` для открытой гильдии.
+  Гильдия на момент снимка — в `GuildCreated` (вступил, создал): структура,
+  без участников и присутствия (Р21). Участников клиент берёт
+  `RequestMembers` или лентой участников для открытой гильдии.
   """
 
   use Protobuf,
@@ -338,39 +354,84 @@ defmodule Kitsulan.Gateway.V1.GuildSnapshot do
     json_name: "channelStates"
 end
 
-defmodule Kitsulan.Gateway.V1.Ready do
+defmodule Kitsulan.Gateway.V1.Synced do
+  @moduledoc """
+  Ответ на `Sync`: разница по каждому потоку (Ш5.3б).
+
+  Поток аккаунта (Р87) — строки с версией больше присланной (при 0 — все):
+  настройки, уведомления, блокировки (снятые — с `blocked` = false), личные
+  каналы. Списки сообществ и каналов — всегда целиком: чего в них нет, того у
+  человека больше нет (вышел, удалили), — надгробий не нужно.
+  """
+
   use Protobuf,
-    full_name: "kitsulan.gateway.v1.Ready",
+    full_name: "kitsulan.gateway.v1.Synced",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
   field :session_id, 1, type: :bytes, json_name: "sessionId"
   field :user, 2, type: Kitsulan.Identity.V1.User
-  field :guilds, 3, repeated: true, type: Kitsulan.Gateway.V1.GuildSnapshot
-
-  field :read_states, 4,
-    repeated: true,
-    type: Kitsulan.Message.V1.ReadState,
-    json_name: "readStates"
+  field :account_version, 3, type: :uint64, json_name: "accountVersion"
+  field :user_settings, 4, type: Kitsulan.Settings.V1.UserSettings, json_name: "userSettings"
 
   field :notification_settings, 5,
     repeated: true,
     type: Kitsulan.Settings.V1.NotificationSettings,
     json_name: "notificationSettings"
 
-  field :direct_channels, 6,
+  field :blocks, 6, repeated: true, type: Kitsulan.Relationship.V1.Block
+
+  field :direct_channels, 7,
     repeated: true,
     type: Kitsulan.Direct.V1.DirectChannel,
     json_name: "directChannels"
 
-  field :direct_channel_states, 7,
+  field :guilds, 8, repeated: true, type: Kitsulan.Gateway.V1.GuildSync
+
+  field :channel_states, 9,
     repeated: true,
     type: Kitsulan.Message.V1.ChannelState,
-    json_name: "directChannelStates"
+    json_name: "channelStates"
 
-  field :blocks, 8, repeated: true, type: Kitsulan.Relationship.V1.Block
-  field :users, 9, repeated: true, type: Kitsulan.Identity.V1.User
-  field :user_settings, 10, type: Kitsulan.Settings.V1.UserSettings, json_name: "userSettings"
+  field :read_states, 10,
+    repeated: true,
+    type: Kitsulan.Message.V1.ReadState,
+    json_name: "readStates"
+
+  field :users, 11, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Gateway.V1.GuildSync do
+  @moduledoc """
+  Сообщество в `Synced`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildSync",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :version, 2, type: :uint64
+  field :structure, 3, type: Kitsulan.Gateway.V1.GuildStructure
+  field :self_member, 4, type: Kitsulan.Guild.V1.Member, json_name: "selfMember"
+  field :member_count, 5, type: :uint32, json_name: "memberCount"
+  field :online_count, 6, type: :uint32, json_name: "onlineCount"
+end
+
+defmodule Kitsulan.Gateway.V1.GuildStructure do
+  @moduledoc """
+  Структура сообщества целиком (Р86): видимые человеку каналы.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildStructure",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild, 1, type: Kitsulan.Guild.V1.Guild
+  field :channels, 2, repeated: true, type: Kitsulan.Guild.V1.Channel
+  field :roles, 3, repeated: true, type: Kitsulan.Guild.V1.Role
 end
 
 defmodule Kitsulan.Gateway.V1.Resumed do

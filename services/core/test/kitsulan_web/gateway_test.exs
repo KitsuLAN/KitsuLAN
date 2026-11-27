@@ -17,27 +17,53 @@ defmodule KitsulanWeb.GatewayTest do
 
   # --- Тесты ---
 
-  test "Hello, Identify и Ready: только видимые каналы", %{port: port} = ctx do
-    {client, ready, hello} = identify(port, ctx.user)
+  test "Hello, Sync и Synced: только видимые каналы", %{port: port} = ctx do
+    {client, synced, hello} = sync(port, ctx.user)
 
     assert hello.min_protocol_version == 1 and hello.heartbeat_interval_ms > 0
-    assert ready.user.username == "fox"
-    assert byte_size(ready.session_id) == 16
+    assert synced.user.username == "fox"
+    assert byte_size(synced.session_id) == 16
+    assert synced.account_version > 0
 
-    assert [snapshot] = ready.guilds
-    assert Enum.map(snapshot.channels, & &1.name) == ["общий"]
-    assert [%{channel_id: public}] = snapshot.channel_states
-    assert public == ctx.public
-    assert snapshot.member_count == 2
-    assert [%{channel_id: ^public, unread_count: 0}] = ready.read_states
+    assert [guild] = synced.guilds
+    assert Enum.map(guild.structure.channels, & &1.name) == ["общий"]
+    assert guild.version > 0 and guild.self_member.user_id == ctx.user_id
+    assert [%{channel_id: public, guild_id: guild_id}] = synced.channel_states
+    assert {public, guild_id} == {ctx.public, ctx.guild_id}
+    assert guild.member_count == 2
+    assert [%{channel_id: ^public, unread_count: 0}] = synced.read_states
 
     Client.close(client)
   end
 
+  test "Sync с версиями: неизменное не приходит, головы каналов — всегда",
+       %{port: port} = ctx do
+    {client, first, _} = sync(port, ctx.user)
+    Client.close(client)
+    [guild] = first.guilds
+
+    known = %{account_version: first.account_version, guilds: [{guild.guild_id, guild.version}]}
+    {client, again, _} = sync(port, ctx.user, :PRESENCE_STATUS_UNSPECIFIED, known)
+
+    assert [%{structure: nil, self_member: %{user_id: user_id}}] = again.guilds
+    assert user_id == ctx.user_id
+    assert {again.user_settings, again.notification_settings, again.blocks} == {nil, [], []}
+    assert again.account_version == first.account_version
+    assert again.channel_states == first.channel_states
+
+    # Другая версия структуры — структура приходит снова.
+    stale = %{known | guilds: [{guild.guild_id, guild.version - 1}]}
+    {client2, third, _} = sync(port, ctx.user, :PRESENCE_STATUS_UNSPECIFIED, stale)
+    assert [%{structure: %{channels: [_]}}] = third.guilds
+
+    Client.close(client)
+    Client.close(client2)
+  end
+
   test "события другого клиента: seq подряд, тайное не приходит, nonce — автору",
        %{conn: conn, port: port} = ctx do
-    {user, _, _} = identify(port, ctx.user)
-    {owner, _, _} = identify(port, ctx.owner)
+    {user, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
 
     say(conn, ctx, ctx.owner, ctx.public, "привет", 777)
     say(conn, ctx, ctx.owner, ctx.secret, "секрет")
@@ -64,7 +90,7 @@ defmodule KitsulanWeb.GatewayTest do
   end
 
   test "разрыв и Resume без потерь", %{conn: conn, port: port} = ctx do
-    {client, ready, _} = identify(port, ctx.user)
+    {client, ready, _} = sync(port, ctx.user)
 
     say(conn, ctx, ctx.owner, ctx.public, "до разрыва")
     {client, %GW.ServerFrame{seq: 1}} = next_event(client)
@@ -94,7 +120,7 @@ defmodule KitsulanWeb.GatewayTest do
   test "Resume: чужая или истёкшая сессия — InvalidSession, лишний seq — 4005",
        %{port: port} = ctx do
     Application.put_env(:kitsulan, :gateway, resume_window_ms: 100)
-    {client, ready, _} = identify(port, ctx.user)
+    {client, ready, _} = sync(port, ctx.user)
 
     # seq больше выданного.
     bad_seq = Client.connect(port)
@@ -139,12 +165,12 @@ defmodule KitsulanWeb.GatewayTest do
       assert {_, {:closed, ^code}} = Client.recv(client)
     end
 
-    identify = fn token, version ->
-      %GW.ClientFrame{kind: {:identify, %GW.Identify{token: token, protocol_version: version}}}
+    sync = fn token, version ->
+      %GW.ClientFrame{kind: {:sync, %GW.Sync{token: token, protocol_version: version}}}
     end
 
-    expect_close.(identify.("kls_чужой", 1), 4003)
-    expect_close.(identify.(ctx.user, 7), 4008)
+    expect_close.(sync.("kls_чужой", 1), 4003)
+    expect_close.(sync.(ctx.user, 7), 4008)
     expect_close.(%GW.ClientFrame{kind: {:start_typing, %GW.StartTyping{}}}, 4002)
     expect_close.({:text, "привет"}, 4001)
     expect_close.({:binary, <<0xFF, 0xFF, 0xFF>>}, 4001)
@@ -155,7 +181,7 @@ defmodule KitsulanWeb.GatewayTest do
   end
 
   test "пульс: ответ на Heartbeat, без пульса — 4007", %{port: port} = ctx do
-    {client, _, _} = identify(port, ctx.user)
+    {client, _, _} = sync(port, ctx.user)
 
     client =
       Client.send_frame(client, %GW.ClientFrame{kind: {:heartbeat, %GW.Heartbeat{last_seq: 0}}})
@@ -164,12 +190,12 @@ defmodule KitsulanWeb.GatewayTest do
     Client.close(client)
 
     Application.put_env(:kitsulan, :gateway, heartbeat_interval_ms: 100)
-    {silent, _, _} = identify(port, ctx.user)
+    {silent, _, _} = sync(port, ctx.user)
     assert {_, {:closed, 4007}} = Client.recv(silent, 2_000)
   end
 
   test "отзыв устройства закрывает сессию кодом 4009", %{conn: conn, port: port} = ctx do
-    {client, _, _} = identify(port, ctx.user)
+    {client, _, _} = sync(port, ctx.user)
 
     {:ok, _} =
       call(conn, "kitsulan.identity.v1.IdentityService", "Logout", %Id.LogoutRequest{},
@@ -181,7 +207,7 @@ defmodule KitsulanWeb.GatewayTest do
 
   test "вступление в гильдию — GuildCreated, кик — GuildDeleted",
        %{conn: conn, port: port} = ctx do
-    {client, _, _} = identify(port, ctx.user)
+    {client, _, _} = sync(port, ctx.user)
 
     {:ok, %{guild: second}} =
       call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Вторая"}, token: ctx.owner)
@@ -216,7 +242,7 @@ defmodule KitsulanWeb.GatewayTest do
   end
 
   test "смена прав — свежий снимок гильдии", %{conn: conn, port: port} = ctx do
-    {client, _, _} = identify(port, ctx.user)
+    {client, _, _} = sync(port, ctx.user)
 
     open = %G.DeletePermissionOverwriteRequest{
       guild_id: ctx.guild_id,
@@ -238,7 +264,7 @@ defmodule KitsulanWeb.GatewayTest do
 
   test "прочитанное с другого устройства — ReadStateUpdated", %{conn: conn, port: port} = ctx do
     sent = say(conn, ctx, ctx.owner, ctx.public, "прочти меня")
-    {client, ready, _} = identify(port, ctx.user)
+    {client, ready, _} = sync(port, ctx.user)
     assert [%{unread_count: 1}] = ready.read_states
 
     ack = %M.AckReadRequest{

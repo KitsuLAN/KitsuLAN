@@ -26,7 +26,7 @@ defmodule KitsulanWeb.SettingsTest do
 
   test "настройка гильдии: ответ, событие второму устройству, Ready",
        %{conn: conn, port: port} = ctx do
-    {desk, _, _} = identify(port, ctx.user)
+    {desk, _, _} = sync(port, ctx.user)
 
     {:ok, %{applied: true, settings: s}} =
       set(conn, ctx.user,
@@ -48,7 +48,7 @@ defmodule KitsulanWeb.SettingsTest do
 
     assert seq > 0 and e.settings == s
 
-    {_phone, ready, _} = identify(port, ctx.user)
+    {_phone, ready, _} = sync(port, ctx.user)
     assert ready.notification_settings == [s]
   end
 
@@ -105,7 +105,7 @@ defmodule KitsulanWeb.SettingsTest do
 
   test "вид списка — у аккаунта: свёрнутая категория и скрытые заглушённые, по времени, всем устройствам",
        %{conn: conn, port: port} = ctx do
-    {desk, _, _} = identify(port, ctx.user)
+    {desk, _, _} = sync(port, ctx.user)
     at = now() - 10_000
 
     {:ok, %{applied: true, settings: row}} =
@@ -148,7 +148,7 @@ defmodule KitsulanWeb.SettingsTest do
 
     assert still.collapsed
 
-    {_phone, ready, _} = identify(port, ctx.user)
+    {_phone, ready, _} = sync(port, ctx.user)
     assert Enum.sort_by(ready.notification_settings, & &1.channel_id) == [guild_row, row]
 
     # Свёрнутость — только у канала, скрытие заглушённых — только у гильдии.
@@ -241,7 +241,7 @@ defmodule KitsulanWeb.SettingsTest do
   end
 
   test "уровень гильдии по умолчанию ставит администратор", %{conn: conn, port: port} = ctx do
-    {fox, _, _} = identify(port, ctx.user)
+    {fox, _, _} = sync(port, ctx.user)
 
     update = %G.UpdateGuildRequest{
       guild_id: ctx.guild_id,

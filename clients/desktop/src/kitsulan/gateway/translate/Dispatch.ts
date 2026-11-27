@@ -148,16 +148,16 @@ export interface MemberRequest {
  * Переводчик видит состояние до кадра: канал, который кадр удаляет, ещё на месте.
  */
 export interface TranslateContext {
-	/** Свой id — из `Ready`. */
+	/** Свой id — из `Synced`. */
 	readonly selfId: bigint;
 	/** Время приёма кадра: у части событий Fluxer есть отметка, которой в кадре нет. */
 	readonly nowMs: number;
 	/** Язык интерфейса на устройстве: им Fluxer получает настройки, где язык не выбран. */
 	readonly deviceLocale: string;
 	user(userId: bigint): User | undefined;
-	/** Гильдия сессии — из `Ready` и событий. */
+	/** Гильдия сессии — из `Synced` и событий. */
 	guild(guildId: bigint): Guild | undefined;
-	/** Участник, которого сессия видела: свой — из `Ready`, другие — из кусков участников и событий. */
+	/** Участник, которого сессия видела: свой — из `Synced`, другие — из кусков участников и событий. */
 	member(guildId: bigint, userId: bigint): Member | undefined;
 	/** Гильдии, где сессия видела пользователя участником; все они — свои. */
 	memberGuildIds(userId: bigint): ReadonlyArray<bigint>;

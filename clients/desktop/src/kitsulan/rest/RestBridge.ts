@@ -37,7 +37,7 @@ export interface BridgeGateway {
 	notificationSettingsObserved(row: NotificationSettings): void;
 	/** Показать Fluxer уведомления гильдии, известные сессии: его изменение не применилось, у ядра новее. */
 	refreshNotificationSettings(guildId: bigint): void;
-	/** Настройки аккаунта, известные сессии; до `Ready` — undefined. */
+	/** Настройки аккаунта, известные сессии; до `Synced` — undefined. */
 	userSettings(): UserSettings | undefined;
 	/** Настройки из ответа команды или ошибки: сессия берёт их, если они новее её. */
 	userSettingsObserved(settings: UserSettings): void;

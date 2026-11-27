@@ -63,9 +63,9 @@ defmodule KitsulanWeb.AccountSettingsTest do
 
   test "все поля туда и обратно, Ready, событие всем сессиям пользователя",
        %{conn: conn, port: port} = ctx do
-    {desk, ready, _} = identify(port, ctx.user)
+    {desk, ready, _} = sync(port, ctx.user)
     assert ready.user_settings == %S.UserSettings{}
-    {phone, _, _} = identify(port, ctx.user)
+    {phone, _, _} = sync(port, ctx.user)
 
     folders = %S.GuildFolderList{
       folders: [
@@ -117,11 +117,11 @@ defmodule KitsulanWeb.AccountSettingsTest do
     {_phone, seen_phone} = settings_event(phone)
     assert seen == s and seen_phone == s
 
-    {_tablet, ready, _} = identify(port, ctx.user)
+    {_tablet, ready, _} = sync(port, ctx.user)
     assert ready.user_settings == s
 
     # Чужим событие не уходит.
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     {:ok, _} = set(conn, ctx.user, theme: "light", issued_at_ms: now())
 
     assert {_owner, :timeout} =
@@ -177,15 +177,15 @@ defmodule KitsulanWeb.AccountSettingsTest do
   test "Identify без статуса — с выбранным в настройках; невидимка для других — не в сети",
        %{conn: conn, port: port} = ctx do
     # Действует статус последней подключившейся сессии (Р21).
-    {_desk, _, _} = identify(port, ctx.owner)
+    {_desk, _, _} = sync(port, ctx.owner)
     assert Kitsulan.Presence.status(ctx.owner_id) == :online
 
     {:ok, _} = set(conn, ctx.owner, status: :STATUS_CHOICE_INVISIBLE, issued_at_ms: now())
-    {_phone, _, _} = identify(port, ctx.owner)
+    {_phone, _, _} = sync(port, ctx.owner)
     assert Kitsulan.Presence.status(ctx.owner_id) == :offline
 
     # Названный статус сильнее выбранного.
-    {_tablet, _, _} = identify(port, ctx.owner, :PRESENCE_STATUS_IDLE)
+    {_tablet, _, _} = sync(port, ctx.owner, :PRESENCE_STATUS_IDLE)
     assert Kitsulan.Presence.status(ctx.owner_id) == :idle
   end
 

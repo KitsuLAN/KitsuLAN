@@ -8,8 +8,10 @@ syntax = "proto3";
 //
 // Порядок:
 //   1. Сервер: Hello.
-//   2. Клиент: Identify (новая сессия) или Resume (продолжить прерванную).
-//   3. Сервер: Ready или Resumed, дальше — события по всем гильдиям.
+//   2. Клиент: Sync (новая сессия: «вот что у меня уже есть») или Resume
+//      (продолжить прерванную).
+//   3. Сервер: Synced (разница по потокам) или Resumed, дальше — события по
+//      всем гильдиям.
 //   4. Клиент шлёт Heartbeat каждые `Hello.heartbeat_interval_ms`,
 //      сервер отвечает HeartbeatAck.
 //
@@ -29,7 +31,7 @@ import "kitsulan/settings/v1/settings.proto";
 // Кадр от клиента.
 message ClientFrame {
   oneof kind {
-    Identify identify = 1;
+    Sync sync = 1;
     Resume resume = 2;
     Heartbeat heartbeat = 3;
     UpdatePresence update_presence = 4;
@@ -53,7 +55,7 @@ message ServerFrame {
   oneof kind {
     Hello hello = 2;
     HeartbeatAck heartbeat_ack = 3;
-    Ready ready = 4;
+    Synced synced = 4;
     Resumed resumed = 5;
     InvalidSession invalid_session = 6;
     Reconnect reconnect = 7;
@@ -68,7 +70,7 @@ enum CloseCode {
   CLOSE_CODE_UNKNOWN_ERROR = 4000;
   // Кадр не разобрался.
   CLOSE_CODE_DECODE_ERROR = 4001;
-  // Кадр до Identify или Resume.
+  // Кадр до Sync или Resume.
   CLOSE_CODE_NOT_AUTHENTICATED = 4002;
   // Токен не принят. Переподключаться с ним бессмысленно.
   CLOSE_CODE_AUTHENTICATION_FAILED = 4003;
@@ -102,7 +104,10 @@ message Presence {
 
 // --- Кадры клиента ---
 
-message Identify {
+// Новая сессия (Ш5.3б, Р80, Р106): клиент говорит, до каких версий потоков
+// он уже всё применил, и получает разницу (`Synced`), а не снимок мира.
+// Без локальной базы — нули: тогда приходит всё.
+message Sync {
   // `Session.token`.
   string token = 1;
   kitsulan.common.v1.ClientInfo client = 2;
@@ -110,11 +115,20 @@ message Identify {
   uint32 protocol_version = 3;
   // С каким статусом появиться.
   PresenceStatus status = 4;
+  // Версия потока аккаунта, до которой клиент всё применил; 0 — ничего нет.
+  uint64 account_version = 5;
+  // Сообщества, структура которых у клиента есть, и её версии (Р86).
+  repeated GuildVersion guilds = 6;
+}
+
+message GuildVersion {
+  fixed64 guild_id = 1;
+  uint64 version = 2;
 }
 
 message Resume {
   string token = 1;
-  // `Ready.session_id`.
+  // `Synced.session_id`.
   bytes session_id = 2;
   // Последний полученный ненулевой `ServerFrame.seq`.
   uint64 last_seq = 3;
@@ -172,7 +186,7 @@ message RowRange {
 // Подписка на список участников канала (Р76): ответ и изменения приходят
 // событием `MemberListUpdate`. Каждый кадр заменяет прежнюю подписку этой
 // гильдии; пустые `ranges` — отписаться. До трёх диапазонов. Ядро клиента
-// повторяет подписку после `Ready` и `Resumed`.
+// повторяет подписку после `Synced` и `Resumed`.
 message SubscribeMemberList {
   fixed64 guild_id = 1;
   fixed64 channel_id = 2;
@@ -193,8 +207,9 @@ message Hello {
 
 message HeartbeatAck {}
 
-// Гильдия на момент снимка: структура, без участников и присутствия (Р21).
-// Участников клиент берёт `RequestMembers` для открытой гильдии.
+// Гильдия на момент снимка — в `GuildCreated` (вступил, создал): структура,
+// без участников и присутствия (Р21). Участников клиент берёт
+// `RequestMembers` или лентой участников для открытой гильдии.
 message GuildSnapshot {
   kitsulan.guild.v1.Guild guild = 1;
   repeated kitsulan.guild.v1.Channel channels = 2;
@@ -208,20 +223,53 @@ message GuildSnapshot {
   repeated kitsulan.message.v1.ChannelState channel_states = 7;
 }
 
-message Ready {
+// Ответ на `Sync`: разница по каждому потоку (Ш5.3б).
+//
+// Поток аккаунта (Р87) — строки с версией больше присланной (при 0 — все):
+// настройки, уведомления, блокировки (снятые — с `blocked` = false), личные
+// каналы. Списки сообществ и каналов — всегда целиком: чего в них нет, того у
+// человека больше нет (вышел, удалили), — надгробий не нужно.
+message Synced {
   // Непрозрачный id сессии для Resume.
   bytes session_id = 1;
+  // Сам пользователь — всегда.
   kitsulan.identity.v1.User user = 2;
-  repeated GuildSnapshot guilds = 3;
-  repeated kitsulan.message.v1.ReadState read_states = 4;
+  // Текущая версия потока аккаунта: её клиент пришлёт в следующем `Sync`.
+  uint64 account_version = 3;
+  // Нет — не менялись с присланной версии.
+  kitsulan.settings.v1.UserSettings user_settings = 4;
   repeated kitsulan.settings.v1.NotificationSettings notification_settings = 5;
-  // Личные каналы и состояние их потоков (`guild_id` = 0).
-  repeated kitsulan.direct.v1.DirectChannel direct_channels = 6;
-  repeated kitsulan.message.v1.ChannelState direct_channel_states = 7;
-  repeated kitsulan.relationship.v1.Block blocks = 8;
+  repeated kitsulan.relationship.v1.Block blocks = 6;
+  repeated kitsulan.direct.v1.DirectChannel direct_channels = 7;
+  // Все сообщества человека.
+  repeated GuildSync guilds = 8;
+  // Головы всех видимых каналов — сообществ и личных (`guild_id` = 0):
+  // по `pts` клиент решает, какие догонять (лениво — при открытии, Р106).
+  repeated kitsulan.message.v1.ChannelState channel_states = 9;
+  // Прочитанное и счётчики видимых каналов — считает сервер (Р19).
+  repeated kitsulan.message.v1.ReadState read_states = 10;
   // Собеседники личных каналов и заблокированные: объект не позже своего id.
-  repeated kitsulan.identity.v1.User users = 9;
-  kitsulan.settings.v1.UserSettings user_settings = 10;
+  repeated kitsulan.identity.v1.User users = 11;
+}
+
+// Сообщество в `Synced`.
+message GuildSync {
+  fixed64 guild_id = 1;
+  // Текущая версия структуры.
+  uint64 version = 2;
+  // Структура — только если у клиента другая версия (Р86).
+  GuildStructure structure = 3;
+  // Своё участие — всегда: ник и роли.
+  kitsulan.guild.v1.Member self_member = 4;
+  uint32 member_count = 5;
+  uint32 online_count = 6;
+}
+
+// Структура сообщества целиком (Р86): видимые человеку каналы.
+message GuildStructure {
+  kitsulan.guild.v1.Guild guild = 1;
+  repeated kitsulan.guild.v1.Channel channels = 2;
+  repeated kitsulan.guild.v1.Role roles = 3;
 }
 
 // Resume принят; дальше идут пропущенные долговечные события начиная с
@@ -230,11 +278,11 @@ message Resumed {}
 
 // Сессию продолжить нельзя.
 message InvalidSession {
-  // true — повторить Resume через короткую паузу; false — Identify заново.
+  // true — повторить Resume через короткую паузу; false — Sync заново.
   // Кеш клиента при этом не пропадает: каналы догоняются по `pts`.
   bool resumable = 1;
-  // Перед новым Identify клиент ждёт случайное время от 0 до этого значения:
-  // после перезапуска ядра все клиенты не приходят за Ready разом. 0 — сразу.
+  // Перед новым Sync клиент ждёт случайное время от 0 до этого значения:
+  // после перезапуска ядра все клиенты не приходят разом. 0 — сразу.
   uint32 identify_spread_ms = 2;
 }
 

@@ -78,8 +78,8 @@ defmodule KitsulanWeb.DirectTest do
 
   test "открыть канал; собеседник видит его с первого сообщения; Ready несёт канал и непрочитанное",
        %{conn: conn, port: port} = ctx do
-    {desk, _, _} = identify(port, ctx.owner)
-    {fox, _, _} = identify(port, ctx.user)
+    {desk, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
 
     {:ok, opened} = open(conn, ctx.owner, ctx.user_id)
 
@@ -105,9 +105,12 @@ defmodule KitsulanWeb.DirectTest do
     assert {message.guild_id, message.content} == {0, "привет, лиса"}
 
     {:ok, _} = dm(conn, ctx.owner, channel_id, "ещё")
-    {_phone, ready, _} = identify(port, ctx.user)
+    {_phone, ready, _} = sync(port, ctx.user)
     assert [%{channel_id: ^channel_id, can_send: true}] = ready.direct_channels
-    assert [%{channel_id: ^channel_id, guild_id: 0, pts: 2}] = ready.direct_channel_states
+
+    assert [%{channel_id: ^channel_id, pts: 2}] =
+             Enum.filter(ready.channel_states, &(&1.guild_id == 0))
+
     assert "owner" in Enum.map(ready.users, & &1.username)
 
     # Каждое непрочитанное сообщение собеседника — упоминание (Р51).
@@ -127,8 +130,8 @@ defmodule KitsulanWeb.DirectTest do
     {:ok, %{channel: %{channel_id: channel_id}}} = open(conn, ctx.owner, ctx.user_id)
     {:ok, _} = dm(conn, ctx.owner, channel_id, "привет")
 
-    {owner, _, _} = identify(port, ctx.owner)
-    {fox, _, _} = identify(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
 
     {:ok, _} = block(conn, ctx.user, ctx.owner_id, true)
     {fox, _, %{blocked: true}} = event(fox, :block_updated)
@@ -156,7 +159,7 @@ defmodule KitsulanWeb.DirectTest do
        %{conn: conn, port: port} = ctx do
     {:ok, %{channel: %{channel_id: channel_id}}} = open(conn, ctx.owner, ctx.user_id)
     {:ok, _} = dm(conn, ctx.owner, channel_id, "до выхода")
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
 
     leave = %G.LeaveGuildRequest{guild_id: ctx.guild_id}
     {:ok, _} = call(conn, "kitsulan.guild.v1.GuildService", "LeaveGuild", leave, token: ctx.user)
@@ -178,7 +181,7 @@ defmodule KitsulanWeb.DirectTest do
     {:ok, %{channel: %{channel_id: channel_id}}} = open(conn, ctx.owner, ctx.user_id)
     {:ok, sent} = dm(conn, ctx.owner, channel_id, "черновик")
     id = sent.message.message_id
-    {fox, _, _} = identify(port, ctx.user)
+    {fox, _, _} = sync(port, ctx.user)
 
     edit = fn token, content ->
       request = %M.EditMessageRequest{
@@ -224,7 +227,7 @@ defmodule KitsulanWeb.DirectTest do
     {:ok, %{channel: %{channel_id: channel_id}}} = open(conn, ctx.owner, ctx.user_id)
     {:ok, first} = dm(conn, ctx.owner, channel_id, "раз")
     {:ok, _} = dm(conn, ctx.owner, channel_id, "два")
-    {fox, _, _} = identify(port, ctx.user)
+    {fox, _, _} = sync(port, ctx.user)
 
     {:ok, view} = Messages.read_state(0, ctx.user_id, channel_id)
     assert {view.unread_count, view.mention_count} == {2, 2}
@@ -255,10 +258,10 @@ defmodule KitsulanWeb.DirectTest do
                token: ctx.user
              )
 
-    {_phone, ready, _} = identify(port, ctx.user)
+    {_phone, ready, _} = sync(port, ctx.user)
     assert [%{guild_id: 0, muted: true}] = ready.notification_settings
 
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     _owner = send_kind(owner, :start_typing, %GW.StartTyping{guild_id: 0, channel_id: channel_id})
     {_fox, typing} = next_ephemeral(fox, :typing_started)
     assert {typing.guild_id, typing.channel_id, typing.user_id} == {0, channel_id, ctx.owner_id}

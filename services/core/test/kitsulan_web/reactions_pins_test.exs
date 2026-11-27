@@ -129,7 +129,7 @@ defmodule KitsulanWeb.ReactionsPinsTest do
 
   test "поставить и снять: повтор безвреден, событие всем с pts, сводка в истории глазами каждого",
        %{conn: conn, port: port} = ctx do
-    {owner_client, _ready, _} = identify(port, ctx.owner)
+    {owner_client, _ready, _} = sync(port, ctx.owner)
     sent = say(conn, ctx, ctx.owner, ctx.public, "голосуем")
     id = sent.message.message_id
 
@@ -286,7 +286,7 @@ defmodule KitsulanWeb.ReactionsPinsTest do
 
   test "закреплённые: список по времени закрепа, событие с pts, удаление снимает закреп и реакции",
        %{conn: conn, port: port} = ctx do
-    {fox, _ready, _} = identify(port, ctx.user)
+    {fox, _ready, _} = sync(port, ctx.user)
     a = say(conn, ctx, ctx.owner, ctx.public, "первое").message
     b = say(conn, ctx, ctx.user, ctx.public, "второе").message
 
@@ -381,8 +381,8 @@ defmodule KitsulanWeb.ReactionsPinsTest do
 
   test "правка несёт сводку реакций глазами каждого получателя",
        %{conn: conn, port: port} = ctx do
-    {owner_client, _, _} = identify(port, ctx.owner)
-    {fox, _, _} = identify(port, ctx.user)
+    {owner_client, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
     id = say(conn, ctx, ctx.owner, ctx.public, "черновик").message.message_id
     {:ok, _} = react(conn, ctx.user, ctx.guild_id, ctx.public, id, "👍")
 
@@ -406,7 +406,7 @@ defmodule KitsulanWeb.ReactionsPinsTest do
 
   test "личный канал: реакции и закреп обоим; после блокировки ставить нельзя, снять своё можно",
        %{conn: conn, port: port} = ctx do
-    {owner_client, _, _} = identify(port, ctx.owner)
+    {owner_client, _, _} = sync(port, ctx.owner)
 
     {:ok, %{channel: %{channel_id: dm}}} =
       call(

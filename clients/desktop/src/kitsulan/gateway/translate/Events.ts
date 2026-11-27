@@ -15,7 +15,7 @@ import {
 	role,
 } from '@app/kitsulan/gateway/translate/Guild';
 import {reactionEmoji, wireMessage} from '@app/kitsulan/gateway/translate/Message';
-import {blockRelationship} from '@app/kitsulan/gateway/translate/Ready';
+import {blockRelationship} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
 import {fluxerStatus, selfUpdate, userCard, userRef} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';

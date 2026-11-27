@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
-import type {Event, Ready} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import type {Event, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
@@ -170,23 +170,25 @@ export class SessionMirror {
 		this.settings = undefined;
 	}
 
-	/** Новая сессия: прошлое забыто, как и в хранилищах Fluxer после READY. */
-	observeReady(ready: Ready): void {
+	/** Новая сессия (`Synced`): прошлое забыто, как и в хранилищах Fluxer после READY. */
+	observeSynced(synced: Synced): void {
 		this.clear();
-		if (ready.user !== undefined) {
-			this.selfId = ready.user.userId;
-			this.rememberUser(ready.user);
+		if (synced.user !== undefined) {
+			this.selfId = synced.user.userId;
+			this.rememberUser(synced.user);
 		}
-		for (const user of ready.users) this.rememberUser(user);
-		for (const snapshot of ready.guilds) {
-			for (const channel of snapshot.channels) this.channels.set(channel.channelId, channel);
-			this.rememberCounts(snapshot.guild?.guildId, snapshot.memberCount, snapshot.onlineCount);
-			if (snapshot.selfMember !== undefined) this.rememberMember(snapshot.selfMember);
-			if (snapshot.guild !== undefined) this.guilds.set(snapshot.guild.guildId, snapshot.guild);
+		for (const user of synced.users) this.rememberUser(user);
+		for (const sync of synced.guilds) {
+			this.rememberCounts(sync.guildId, sync.memberCount, sync.onlineCount);
+			if (sync.selfMember !== undefined) this.rememberMember(sync.selfMember);
+			const structure = sync.structure;
+			if (structure === undefined) continue;
+			for (const channel of structure.channels) this.channels.set(channel.channelId, channel);
+			if (structure.guild !== undefined) this.guilds.set(structure.guild.guildId, structure.guild);
 		}
-		for (const channel of ready.directChannels) this.directChannels.add(channel.channelId);
-		for (const row of ready.notificationSettings) this.rememberNotification(row);
-		this.settings = ready.userSettings;
+		for (const channel of synced.directChannels) this.directChannels.add(channel.channelId);
+		for (const row of synced.notificationSettings) this.rememberNotification(row);
+		this.settings = synced.userSettings;
 	}
 
 	/** Запомнить, что принесло событие, — после перевода: переводчик видит состояние до него. */

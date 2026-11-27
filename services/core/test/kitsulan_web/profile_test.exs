@@ -68,8 +68,8 @@ defmodule KitsulanWeb.ProfileTest do
         token: ctx.user
       )
 
-    {owner, _, _} = identify(port, ctx.owner)
-    {phone, _, _} = identify(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+    {phone, _, _} = sync(port, ctx.user)
 
     {:ok, %{user: user}} =
       update_profile(conn, ctx.user, username: " Lisa.Fox ", display_name: "  Лиса  ")
@@ -110,7 +110,7 @@ defmodule KitsulanWeb.ProfileTest do
   test "смена пароля: проверка текущим, остальные устройства гаснут, это — остаётся",
        %{conn: conn, port: port} = ctx do
     {:ok, %{session: other}} = login(conn, "fox", "пароль-лисы")
-    {other_client, _, _} = identify(port, other.token)
+    {other_client, _, _} = sync(port, other.token)
 
     # Время пароля — с регистрации; смена его двигает.
     {:ok, %{account: %{password_changed_at_ms: registered_at}}} =

@@ -10,6 +10,7 @@ defmodule Kitsulan.Relationship.V1.Block do
 
   field :user_id, 1, type: :fixed64, json_name: "userId"
   field :updated_at_ms, 2, type: :int64, json_name: "updatedAtMs"
+  field :blocked, 3, type: :bool
 end
 
 defmodule Kitsulan.Relationship.V1.SetBlockedRequest do

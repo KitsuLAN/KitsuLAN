@@ -145,7 +145,7 @@ function invalidField(request: BridgeRequest, field: string) {
 	]);
 }
 
-/** Настройки, известные сессии: из `Ready`, событий и ответов команд. */
+/** Настройки, известные сессии: из `Synced`, событий и ответов команд. */
 function knownSettings(request: BridgeRequest): UserSettings {
 	const settings = requireGateway(request).userSettings();
 	if (settings === undefined) {

@@ -65,7 +65,7 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
 
   test "отметки канала: NSFW и медленный режим — manage_channels, архив — manage_guild",
        %{conn: conn, port: port} = ctx do
-    {fox, _, _} = identify(port, ctx.user)
+    {fox, _, _} = sync(port, ctx.user)
 
     {:ok, %{channel: channel}} =
       update_channel(conn, ctx, ctx.owner, nsfw: true, slowmode_ms: 2_000)
@@ -245,7 +245,7 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
 
   test "настройки аккаунта: NSFW по умолчанию, по времени, на все устройства, в Ready",
        %{conn: conn, port: port} = ctx do
-    {desk, ready, _} = identify(port, ctx.user)
+    {desk, ready, _} = sync(port, ctx.user)
     assert ready.user_settings.nsfw_display == nil
 
     set = fn display, at ->
@@ -266,7 +266,7 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
 
     assert {:error, "invalid_argument", _, _} = set.(9, now)
 
-    {_phone, ready, _} = identify(port, ctx.user)
+    {_phone, ready, _} = sync(port, ctx.user)
     assert ready.user_settings.nsfw_display == :NSFW_DISPLAY_SHOW
 
     # Одновременно с десяти устройств — побеждает самое позднее действие.

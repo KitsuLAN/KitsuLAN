@@ -27,7 +27,7 @@ defmodule KitsulanWeb.StreamVersionsTest do
 
   test "структура: версия растёт с изменением и приходит следом за событием",
        %{conn: conn, port: port} = ctx do
-    {owner, _, _} = identify(port, ctx.owner)
+    {owner, _, _} = sync(port, ctx.owner)
     before = guild_version(ctx.guild_id)
 
     create = %G.CreateChannelRequest{
@@ -51,7 +51,7 @@ defmodule KitsulanWeb.StreamVersionsTest do
 
   test "аккаунт: версии подряд, строка несёт свою, неприменённое не тратит номер",
        %{conn: conn, port: port} = ctx do
-    {user, _, _} = identify(port, ctx.user)
+    {user, _, _} = sync(port, ctx.user)
     start = Account.version(ctx.user_id)
     at = System.os_time(:millisecond)
 

@@ -47,23 +47,56 @@ defmodule KitsulanWeb.Gateway.Wire do
     }
   end
 
-  def ready(session_id, user, snapshots, read_states, settings) do
+  @doc """
+  Ответ на `Sync` (Ш5.3б). `account` — строки потока аккаунта с версией больше
+  присланной; `guilds` — `{снимок, слать структуру?}`; `channels` — видимые
+  каналы `{guild_id, channel_id}` с головами `heads` и видами прочитанного.
+  """
+  def synced(session_id, user, account, guilds, channels, heads, read_views) do
     %GW.ServerFrame{
       kind:
-        {:ready,
-         %GW.Ready{
+        {:synced,
+         %GW.Synced{
            session_id: session_id,
            user: Proto.user(user),
-           guilds: snapshots,
-           read_states: Enum.map(read_states, &Proto.read_state/1),
-           notification_settings:
-             Enum.map(settings.notifications, &Proto.notification_settings/1),
-           user_settings: Proto.user_settings(settings.user),
-           blocks: Enum.map(settings.blocks, &Proto.block/1),
-           users: Enum.map(settings.users, &Proto.user/1),
-           direct_channels: Enum.map(settings.direct, &Proto.direct_channel/1),
-           direct_channel_states: Enum.map(settings.direct, &Proto.channel_state(&1.state, 0))
+           account_version: account.version,
+           user_settings: account.user_settings && Proto.user_settings(account.user_settings),
+           notification_settings: Enum.map(account.notifications, &Proto.notification_settings/1),
+           blocks: Enum.map(account.blocks, &Proto.block/1),
+           direct_channels: Enum.map(account.direct, &Proto.direct_channel/1),
+           users: Enum.map(account.users, &Proto.user/1),
+           guilds: Enum.map(guilds, &guild_sync/1),
+           channel_states:
+             for {guild_id, channel_id} <- channels do
+               head =
+                 Map.get(heads, channel_id, %ChannelState{channel_id: channel_id})
+
+               Proto.channel_state(head, guild_id)
+             end,
+           read_states: Enum.map(read_views, &Proto.read_state/1)
          }}
+    }
+  end
+
+  defp guild_sync({snapshot, with_structure?}) do
+    %GW.GuildSync{
+      guild_id: snapshot.guild.id,
+      version: snapshot.guild.version,
+      structure: if(with_structure?, do: guild_structure(snapshot)),
+      self_member: Proto.member(snapshot.self_member),
+      member_count: snapshot.member_count,
+      online_count: snapshot.online_count
+    }
+  end
+
+  defp guild_structure(snapshot) do
+    %GW.GuildStructure{
+      guild: Proto.guild(snapshot.guild),
+      channels:
+        snapshot.channels
+        |> Enum.sort_by(&{&1.parent_id || 0, &1.position})
+        |> Enum.map(&Proto.channel/1),
+      roles: snapshot.roles |> Enum.sort_by(& &1.position) |> Enum.map(&Proto.role/1)
     }
   end
 
