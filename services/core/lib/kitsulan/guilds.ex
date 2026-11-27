@@ -172,6 +172,11 @@ defmodule Kitsulan.Guilds do
   def register_with_invite(code, account_multi),
     do: by_invite(code, &Commands.register_with_invite(&1, code, account_multi))
 
+  # --- С главной инстанса (Ш5.4а) ---
+
+  def join_from_home(guild_id, actor), do: run(guild_id, &Commands.join_from_home(&1, actor))
+  def home_card(guild_id, actor), do: run(guild_id, &Commands.home_card(&1, actor))
+
   @doc "Гильдии, в которых пользователь — участник (для `Ready`)."
   @spec member_guild_ids(non_neg_integer()) :: [non_neg_integer()]
   def member_guild_ids(user_id) do

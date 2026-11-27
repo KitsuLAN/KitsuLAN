@@ -13,7 +13,7 @@ defmodule KitsulanWeb.Gateway.Mutations do
   alias Kitsulan.Gateway.V1, as: GW
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Connect.Context
-  alias KitsulanWeb.Rpc.{MessageService, RelationshipService, SettingsService}
+  alias KitsulanWeb.Rpc.{HomeService, MessageService, RelationshipService, SettingsService}
 
   # Вид мутации → команда Connect: тот же обработчик и та же проверка прав
   # (`auth` в объявлении `rpc`), что у её вызова по HTTP.
@@ -28,7 +28,8 @@ defmodule KitsulanWeb.Gateway.Mutations do
     ack_read: {MessageService, "AckRead"},
     set_user_settings: {SettingsService, "SetUserSettings"},
     set_notification_settings: {SettingsService, "SetNotificationSettings"},
-    set_blocked: {RelationshipService, "SetBlocked"}
+    set_blocked: {RelationshipService, "SetBlocked"},
+    ack_home: {HomeService, "AckHome"}
   }
 
   @doc "Выполнить мутацию или отдать сохранённый ответ."

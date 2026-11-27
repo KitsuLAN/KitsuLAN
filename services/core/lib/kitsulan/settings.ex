@@ -117,6 +117,59 @@ defmodule Kitsulan.Settings do
     end
   end
 
+  @doc """
+  Отметки главной инстанса (Ш5.4а, Р115): «видел версию» — по наибольшей,
+  «Понятно» только включается. Офлайн-действие без времени: слияние не
+  зависит от порядка. Изменилось — событие настроек на все устройства.
+  """
+  @spec ack_home(non_neg_integer(), non_neg_integer(), boolean()) :: {:ok, map()}
+  def ack_home(user_id, seen_version, dismiss_welcome) do
+    {:ok, {setting, changed}} =
+      Repo.transaction(fn ->
+        current = locked(user_id)
+        {seen, _} = Map.get(current.fields, :home_seen_version, {0, 0})
+        {dismissed, _} = Map.get(current.fields, :home_welcome_dismissed, {false, 0})
+        marks = {max(seen, seen_version), dismissed or dismiss_welcome}
+
+        if marks == {seen, dismissed} do
+          {current, false}
+        else
+          now = System.os_time(:millisecond)
+          {new_seen, new_dismissed} = marks
+
+          fields =
+            current.fields
+            |> Map.put(:home_seen_version, {new_seen, now})
+            |> Map.put(:home_welcome_dismissed, {new_dismissed, now})
+
+          setting =
+            current
+            |> Ecto.Changeset.change(fields: fields, version: Account.bump!(user_id))
+            |> Repo.update!()
+
+          {setting, true}
+        end
+      end)
+
+    if changed do
+      Phoenix.PubSub.broadcast(
+        Kitsulan.PubSub,
+        "user:#{user_id}",
+        {:user_settings_changed, setting}
+      )
+
+      Account.announce(user_id, setting.version)
+    end
+
+    values = AccountFields.values(setting.fields)
+
+    {:ok,
+     %{
+       seen_version: Map.get(values, :home_seen_version, 0),
+       welcome_dismissed: Map.get(values, :home_welcome_dismissed, false)
+     }}
+  end
+
   defp check_preferences(preferences) when byte_size(preferences) > @max_preferences_bytes do
     description = "блок настроек клиента больше #{div(@max_preferences_bytes, 1024)} КиБ"
 
@@ -129,12 +182,7 @@ defmodule Kitsulan.Settings do
   defp check_preferences(_preferences), do: :ok
 
   defp merge_locked(user_id, attrs, issued) do
-    Repo.insert_all(UserSetting, [%{user_id: user_id}],
-      on_conflict: :nothing,
-      conflict_target: :user_id
-    )
-
-    current = Repo.one!(from s in UserSetting, where: s.user_id == ^user_id, lock: "FOR UPDATE")
+    current = locked(user_id)
 
     with {:ok, preferences} <- merge_preferences(current, attrs) do
       {fields, applied} = merge_fields(current.fields, attrs.changes, issued)
@@ -159,6 +207,16 @@ defmodule Kitsulan.Settings do
     else
       :conflict -> Repo.rollback({:conflict, current})
     end
+  end
+
+  # Строка настроек под блокировкой; нет — создаётся.
+  defp locked(user_id) do
+    Repo.insert_all(UserSetting, [%{user_id: user_id}],
+      on_conflict: :nothing,
+      conflict_target: :user_id
+    )
+
+    Repo.one!(from s in UserSetting, where: s.user_id == ^user_id, lock: "FOR UPDATE")
   end
 
   defp merge_preferences(_current, %{preferences: nil}), do: {:ok, nil}

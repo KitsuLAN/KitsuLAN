@@ -76,7 +76,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       default_notification_level:
         r.default_notification_level &&
           (Proto.notification_level(r.default_notification_level) || :unknown),
-      invites_paused: r.invites_paused
+      invites_paused: r.invites_paused,
+      join_from_home: r.join_from_home
     }
 
     with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do

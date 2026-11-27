@@ -8,7 +8,7 @@ defmodule Kitsulan.Home do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Repo}
+  alias Kitsulan.{Error, Guilds, Repo}
   alias Kitsulan.Home.{Page, Row}
   alias Kitsulan.Home.V1
 
@@ -63,6 +63,31 @@ defmodule Kitsulan.Home do
           {:conflict, version, current}
       end
     end
+  end
+
+  @doc """
+  Карточки закреплённых сообществ для `actor` — по порядку страницы.
+  Сообщества, которых больше нет, пропускаются. Данные — из памяти процессов
+  сообществ, поэтому серверного кеша нет: клиент спрашивает раз в
+  `refresh_after_ms`.
+  """
+  @spec live(non_neg_integer()) :: [map()]
+  def live(actor_id) do
+    {_version, page} = current()
+
+    for guild_id <- Page.pinned_ids(page),
+        {:ok, card} <- [Guilds.home_card(guild_id, actor_id)],
+        do: card
+  end
+
+  @doc "Вступить в сообщество, закреплённое на главной (Р114)."
+  @spec join(non_neg_integer(), non_neg_integer()) :: {:ok, term()} | {:error, Error.t()}
+  def join(actor_id, guild_id) do
+    {_version, page} = current()
+
+    if guild_id in Page.pinned_ids(page),
+      do: Guilds.join_from_home(guild_id, actor_id),
+      else: {:error, Error.new(:not_found, "сообщество не закреплено на главной")}
   end
 
   # Строка под блокировкой; первая правка её создаёт (версия 0, пустая страница).

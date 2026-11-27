@@ -666,20 +666,66 @@ defmodule Kitsulan.Guilds.Commands do
         with {:ok, invite} <- usable_invite(state, code),
              :ok <- invites_open(state),
              :ok <- guild_count_ok(user_id) do
-          member =
-            Repo.transaction(fn ->
-              spend_invite!(invite)
-              insert_member!(state.guild.id, user_id)
-            end)
-            |> elem(1)
-
-          {:ok, state.guild, put_in(state.members[user_id], member),
-           [
-             {:member_added, member, Repo.get!(User, user_id)},
-             {:account_version, user_id, member.version}
-           ]}
+          admit(state, user_id, fn -> spend_invite!(invite) end)
         end
     end
+  end
+
+  @doc """
+  Вступление с главной инстанса без инвайта (Ш5.4а, Р114). Что сообщество
+  закреплено на главной, проверил вызывающий; здесь — согласие сообщества,
+  бан, пауза инвайтов и предел сообществ человека.
+  """
+  def join_from_home(%State{} = state, user_id) do
+    cond do
+      Map.has_key?(state.members, user_id) ->
+        {:ok, state.guild, state, []}
+
+      MapSet.member?(state.bans, user_id) ->
+        {:error, Error.new(:permission_denied, "вы забанены в этой гильдии")}
+
+      not state.guild.join_from_home ->
+        {:error, Error.new(:permission_denied, "сообщество не открыло вход с главной инстанса")}
+
+      true ->
+        with :ok <- invites_open(state),
+             :ok <- guild_count_ok(user_id),
+             do: admit(state, user_id, fn -> :ok end)
+    end
+  end
+
+  @doc "Карточка главной (Ш5.4а): сообщество, участники, в сети, вступил ли сам, можно ли с главной."
+  def home_card(%State{} = state, user_id) do
+    guild = state.guild
+
+    card = %{
+      guild: guild,
+      member_count: map_size(state.members),
+      online_count: MapSet.size(state.online),
+      member: Map.has_key?(state.members, user_id),
+      joinable:
+        guild.join_from_home and not guild.invites_paused and
+          not MapSet.member?(state.bans, user_id)
+    }
+
+    {:ok, card, state, []}
+  end
+
+  # Новый участник: членство — в одной транзакции с `also` (трата инвайта), затем
+  # события вступления. Общее для инвайта и главной.
+  defp admit(state, user_id, also) do
+    member =
+      Repo.transaction(fn ->
+        also.()
+        insert_member!(state.guild.id, user_id)
+      end)
+      |> elem(1)
+
+    {:ok, state.guild, put_in(state.members[user_id], member),
+     [
+       {:member_added, member, Repo.get!(User, user_id)},
+       {:account_version, user_id, member.version}
+     ]}
   end
 
   @doc """
@@ -968,6 +1014,9 @@ defmodule Kitsulan.Guilds.Commands do
 
       {:invites_paused, paused}, {:ok, changes} ->
         {:cont, {:ok, [invites_paused: paused] ++ changes}}
+
+      {:join_from_home, allowed}, {:ok, changes} ->
+        {:cont, {:ok, [join_from_home: allowed] ++ changes}}
 
       {:default_notification_level, _unknown}, _acc ->
         {:halt,

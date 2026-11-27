@@ -279,6 +279,12 @@ defmodule Kitsulan.Settings.V1.UserSettings do
     json_name: "clientPreferences"
 
   field :client_preferences_version, 26, type: :uint64, json_name: "clientPreferencesVersion"
+  field :home_seen_version, 27, proto3_optional: true, type: :uint64, json_name: "homeSeenVersion"
+
+  field :home_welcome_dismissed, 28,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "homeWelcomeDismissed"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do

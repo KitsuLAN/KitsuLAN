@@ -662,6 +662,8 @@ message Mutation {
     kitsulan.settings.v1.SetUserSettingsRequest set_user_settings = 18;
     kitsulan.settings.v1.SetNotificationSettingsRequest set_notification_settings = 19;
     kitsulan.relationship.v1.SetBlockedRequest set_blocked = 20;
+    // Отметки главной инстанса (Ш5.4а, Р115).
+    kitsulan.home.v1.AckHomeRequest ack_home = 21;
   }
 }
 

@@ -30,6 +30,11 @@ pub mod kitsulan {
             package!("kitsulan.guild.v1.rs");
         }
     }
+    pub mod home {
+        pub mod v1 {
+            package!("kitsulan.home.v1.rs");
+        }
+    }
     pub mod identity {
         pub mod v1 {
             package!("kitsulan.identity.v1.rs");

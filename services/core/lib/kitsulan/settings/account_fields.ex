@@ -41,8 +41,14 @@ defmodule Kitsulan.Settings.AccountFields do
     default_hide_muted_channels: :boolean,
     afk_timeout_ms: :time,
     guild_folders: :guild_folders,
-    trusted_domains: :domains
+    trusted_domains: :domains,
+    # Отметки главной (Ш5.4а, Р115): пишет только `Kitsulan.Settings.ack_home/3`
+    # своим слиянием, в `SetUserSettings` их нет.
+    home_seen_version: :version,
+    home_welcome_dismissed: :boolean
   }
+
+  @home_marks [:home_seen_version, :home_welcome_dismissed]
 
   # Пределы — в комментариях settings.proto.
   @max_string_bytes 64
@@ -59,6 +65,10 @@ defmodule Kitsulan.Settings.AccountFields do
   @doc "Имена полей."
   @spec names() :: [atom()]
   def names, do: Map.keys(@fields)
+
+  @doc "Поля, которые меняет `SetUserSettings`: все, кроме отметок главной."
+  @spec settable_names() :: [atom()]
+  def settable_names, do: names() -- @home_marks
 
   @doc "Значения без времени."
   @spec values(t()) :: %{optional(atom()) => term()}
@@ -84,6 +94,7 @@ defmodule Kitsulan.Settings.AccountFields do
 
   defp check(:boolean, _name, value) when is_boolean(value), do: :ok
   defp check(:time, _name, value) when is_integer(value) and value >= 0, do: :ok
+  defp check(:version, _name, value) when is_integer(value) and value >= 0, do: :ok
 
   defp check(:time, name, value) when is_integer(value),
     do: invalid(name, "не может быть отрицательным")
@@ -217,6 +228,7 @@ defmodule Kitsulan.Settings.AccountFields do
 
   defp decode(:boolean, raw) when is_boolean(raw), do: {:ok, raw}
   defp decode(:time, raw) when is_integer(raw), do: {:ok, raw}
+  defp decode(:version, raw) when is_integer(raw) and raw >= 0, do: {:ok, raw}
   defp decode(:string, raw) when is_binary(raw), do: {:ok, raw}
 
   defp decode(:domains, raw) when is_list(raw) do

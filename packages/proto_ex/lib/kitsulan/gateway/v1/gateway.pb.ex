@@ -1215,6 +1215,8 @@ defmodule Kitsulan.Gateway.V1.Mutation do
     type: Kitsulan.Relationship.V1.SetBlockedRequest,
     json_name: "setBlocked",
     oneof: 0
+
+  field :ack_home, 21, type: Kitsulan.Home.V1.AckHomeRequest, json_name: "ackHome", oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.MutationResult do
