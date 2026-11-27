@@ -1,7 +1,8 @@
 defmodule Kitsulan.Home.Page do
   @moduledoc """
   Проверка страницы главной перед записью (Ш5.4а, Р116, Р121): пределы,
-  адреса ссылок, закреплённые сообщества, id новых блоков и объявления.
+  адреса ссылок, закреплённые сообщества, встроенные страницы (Ш5.4б, Р118),
+  id новых блоков и объявления.
   Страница — `home.v1.HomePage` как есть: ядро не раскладывает её по
   таблицам, клиенту уходит та же структура.
   """
@@ -17,16 +18,22 @@ defmodule Kitsulan.Home.Page do
   @max_url 2_000
   @max_communities 25
   @max_notice 300
+  @max_embeds 5
+  @max_embed_title 100
+  @embed_heights 240..1_600
+  @default_embed_height 720
 
   def max_bytes, do: @max_bytes
 
   @doc """
   Проверить страницу, которую прислал `actor`: закреплять можно только свои
-  сообщества этого инстанса. Возвращает страницу с выданными id и
-  умолчаниями ширины и аудитории.
+  сообщества этого инстанса, встраивать — только страницы не с `own_host`,
+  домена инстанса. Возвращает страницу с выданными id и умолчаниями ширины,
+  аудитории и высоты рамки.
   """
-  @spec check(V1.HomePage.t(), non_neg_integer()) :: {:ok, V1.HomePage.t()} | {:error, Error.t()}
-  def check(%V1.HomePage{} = page, actor_id) do
+  @spec check(V1.HomePage.t(), non_neg_integer(), String.t()) ::
+          {:ok, V1.HomePage.t()} | {:error, Error.t()}
+  def check(%V1.HomePage{} = page, actor_id, own_host) do
     with :ok <-
            count(
              page.blocks,
@@ -36,6 +43,7 @@ defmodule Kitsulan.Home.Page do
            ),
          {:ok, blocks} <- blocks(page.blocks),
          :ok <- communities(blocks, actor_id),
+         :ok <- embeds(blocks, own_host),
          {:ok, notice} <- notice(page.notice) do
       page = %V1.HomePage{page | blocks: blocks, notice: notice}
 
@@ -73,6 +81,7 @@ defmodule Kitsulan.Home.Page do
        %V1.HomeBlock{
          block
          | id: if(block.id == 0, do: Snowflake.next_id(), else: block.id),
+           kind: kind_defaults(block.kind),
            width: default(block.width, :HOME_BLOCK_WIDTH_UNSPECIFIED, :HOME_BLOCK_WIDTH_FULL),
            audience: default(block.audience, :HOME_AUDIENCE_UNSPECIFIED, :HOME_AUDIENCE_EVERYONE)
        }}
@@ -101,6 +110,35 @@ defmodule Kitsulan.Home.Page do
     end)
   end
 
+  defp kind({:embed, %V1.HomeEmbed{} = embed}, field) do
+    cond do
+      String.length(embed.url) > @max_url or not embed_url?(embed.url) ->
+        {:error,
+         Error.invalid("#{field}.embed.url", "адрес встроенной страницы — https, без пароля")}
+
+      String.length(String.trim(embed.title)) > @max_embed_title ->
+        {:error,
+         Error.invalid("#{field}.embed.title", "подпись — не больше #{@max_embed_title} символов")}
+
+      embed.height != 0 and embed.height not in @embed_heights ->
+        {:error,
+         Error.invalid(
+           "#{field}.embed.height",
+           "высота рамки — от #{@embed_heights.first} до #{@embed_heights.last} пикселей"
+         )}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp kind_defaults({:embed, %V1.HomeEmbed{} = embed}) do
+    height = if embed.height == 0, do: @default_embed_height, else: embed.height
+    {:embed, %V1.HomeEmbed{embed | title: String.trim(embed.title), height: height}}
+  end
+
+  defp kind_defaults(kind), do: kind
+
   defp link_error(%V1.HomeLink{title: title, url: url}, field) do
     title_length = title |> String.trim() |> String.length()
 
@@ -125,6 +163,40 @@ defmodule Kitsulan.Home.Page do
 
       _ ->
         false
+    end
+  end
+
+  # Песочница с `allow-same-origin` безопасна только для чужого origin (Р118);
+  # имя и пароль в адресе — приём фишинга, домен в них прячется.
+  defp embed_url?(url) do
+    case URI.parse(url) do
+      %URI{scheme: "https", host: host, userinfo: nil} when host not in [nil, ""] -> true
+      _ -> false
+    end
+  end
+
+  # Встроенных страниц — не больше 5 (память клиента, Р64); с домена инстанса
+  # — нельзя: рамка с тем же origin вышла бы из песочницы. Поддомен — можно,
+  # это другой origin (`docs/REVIEW_home_page.md` § 4.4).
+  defp embeds(blocks, own_host) do
+    embeds =
+      for {%V1.HomeBlock{kind: {:embed, embed}}, index} <- Enum.with_index(blocks),
+          do: {embed, index}
+
+    own_host = String.downcase(own_host)
+
+    if length(embeds) > @max_embeds do
+      {:error, Error.invalid("blocks", "встроенных страниц — не больше #{@max_embeds}")}
+    else
+      Enum.find_value(embeds, :ok, fn {embed, index} ->
+        if String.downcase(URI.parse(embed.url).host) == own_host,
+          do:
+            {:error,
+             Error.invalid(
+               "blocks[#{index}].embed.url",
+               "встроенная страница — с чужого домена, не с домена инстанса"
+             )}
+      end)
     end
   end
 

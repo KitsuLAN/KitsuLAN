@@ -38702,3 +38702,63 @@ msgstr "Обновить главную"
 #: src/kitsulan/home/HomeEditor.tsx
 msgid "Drag to reorder"
 msgstr "Перетащите, чтобы поменять порядок"
+
+#. Label above a page from another site embedded in the instance home page.
+#: src/kitsulan/home/HomeEmbed.tsx
+msgid "Third-party website"
+msgstr "Содержимое стороннего сайта"
+
+#. Loads a page from another site embedded in the instance home page.
+#: src/kitsulan/home/HomeEmbed.tsx
+msgid "Load"
+msgstr "Загрузить"
+
+#. Unloads an embedded page of the instance home page and asks again before loading it next time.
+#: src/kitsulan/home/HomeEmbed.tsx
+msgid "Unload"
+msgstr "Выгрузить"
+
+#. Shown before a person loads a page from another site embedded in the instance home page.
+#: src/kitsulan/home/HomeEmbed.tsx
+msgid "The page is loaded from {host}. That site will see your IP address."
+msgstr "Страница загружается с {host}. Этот сайт увидит ваш адрес IP."
+
+#. Shown instead of an embedded page of the instance home page that breaks the embedding rules.
+#: src/kitsulan/home/HomeEmbed.tsx
+msgid "This page cannot be embedded: it is not https or it comes from the client’s own domain."
+msgstr "Эту страницу встроить нельзя: адрес не https или с домена самого клиента."
+
+#. Adds a block with a page of another site (a calculator, a map) to the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "+ Embedded page"
+msgstr "+ Встроенная страница"
+
+#. Placeholder of the address of an embedded page on the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "https://… page of another site"
+msgstr "https://… страница другого сайта"
+
+#. Placeholder of the caption of an embedded page on the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Caption (optional)"
+msgstr "Подпись (необязательно)"
+
+#. Height of an embedded page on the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Height, px"
+msgstr "Высота, пикс."
+
+#. Hint under the address of an embedded page in the instance home page editor.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "People load it from {host} with a click; that site sees their IP address."
+msgstr "Люди загружают её с {host} по щелчку; этот сайт видит их адрес IP."
+
+#. Error under the address of an embedded page in the instance home page editor.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Only https addresses, without a login and password."
+msgstr "Только адреса https, без имени и пароля."
+
+#. Error under the address of an embedded page in the instance home page editor.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Pages from the domain of the client or the instance cannot be embedded."
+msgstr "Страницы с домена клиента или инстанса встраивать нельзя."

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Главная инстанса (Ш5.4а, Р110): справа на `/channels/@me` вместо пустоты. Часть инстанса — блоки
-// администратора (текст, ссылки, карточки сообществ, приветствие новичкам); личная часть — свои
-// сообщества, «создать» и «вступить по коду» — есть всегда.
+// администратора (текст, ссылки, карточки сообществ, встроенные страницы, приветствие новичкам);
+// личная часть — свои сообщества, «создать» и «вступить по коду» — есть всегда.
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {AddGuildModal, type AddGuildModalView} from '@app/features/guild/components/modals/AddGuildModal';
@@ -16,6 +16,7 @@ import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Scroller} from '@app/features/ui/components/Scroller';
 import styles from '@app/kitsulan/home/InstanceHome.module.css';
 import {HomeEditor} from '@app/kitsulan/home/HomeEditor';
+import {HomeEmbedBlock} from '@app/kitsulan/home/HomeEmbed';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import {
 	HomeAudience,
@@ -146,6 +147,7 @@ const Block = observer(({block, last}: {block: HomeBlock; last: boolean}) => {
 			)}
 			{kind.case === 'links' && <Links links={kind.value} />}
 			{kind.case === 'communities' && <CommunityCards communities={kind.value} />}
+			{kind.case === 'embed' && <HomeEmbedBlock blockId={block.id} embed={kind.value} />}
 			{newcomers && last && (
 				<div className={styles.gotIt}>
 					<Button small onClick={HomeStore.dismissWelcome}>

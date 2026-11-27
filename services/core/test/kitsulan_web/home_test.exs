@@ -110,6 +110,50 @@ defmodule KitsulanWeb.HomeTest do
     assert {:error, "invalid_argument", _, _} = update(conn, ctx.owner, 0, too_many)
   end
 
+  defp embed(url, title \\ "", height \\ 0),
+    do: %H.HomeBlock{kind: {:embed, %H.HomeEmbed{url: url, title: title, height: height}}}
+
+  defp violation(conn, ctx, blocks) do
+    {:error, "invalid_argument", %{field_violations: [%{field: field}]}, _} =
+      update(conn, ctx.owner, 0, %H.HomePage{blocks: blocks})
+
+    field
+  end
+
+  test "встроенная страница (Р118): https на чужом домене, высота по умолчанию, не больше пяти",
+       %{conn: conn} = ctx do
+    {:ok, saved} =
+      update(conn, ctx.owner, 0, %H.HomePage{
+        blocks: [
+          embed("https://factoriolab.github.io/", "  Калькулятор  "),
+          embed("https://calc.localhost/", "", 1_200)
+        ]
+      })
+
+    assert [
+             %{kind: {:embed, %{title: "Калькулятор", height: 720}}},
+             # Поддомен инстанса — другой origin, можно.
+             %{kind: {:embed, %{height: 1_200}}}
+           ] = saved.page.blocks
+
+    assert violation(conn, ctx, [embed("http://factoriolab.github.io/")]) == "blocks[0].embed.url"
+
+    assert violation(conn, ctx, [embed("https://user:pass@evil.example/")]) ==
+             "blocks[0].embed.url"
+
+    assert violation(conn, ctx, [embed("https://x.example/", String.duplicate("а", 101))]) ==
+             "blocks[0].embed.title"
+
+    assert violation(conn, ctx, [embed("https://x.example/", "", 100)]) ==
+             "blocks[0].embed.height"
+
+    # Домен инстанса (`PHX_HOST`, в тестах — localhost) — нельзя, в любом регистре и с портом.
+    assert violation(conn, ctx, [text("раз"), embed("https://LocalHost:8443/calc")]) ==
+             "blocks[1].embed.url"
+
+    assert violation(conn, ctx, for(_ <- 1..6, do: embed("https://x.example/"))) == "blocks"
+  end
+
   test "главная приходит в Synced по версии и событием всем сессиям",
        %{conn: conn, port: port} = ctx do
     {user, synced, _} = sync(port, ctx.user)

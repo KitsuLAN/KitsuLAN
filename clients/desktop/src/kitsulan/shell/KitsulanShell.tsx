@@ -60,10 +60,10 @@ export function KitsulanShell({slots}: {slots: ShellSlots}) {
 			const message = unwrap<FrameToShell>(event.data);
 			if (message === null) return;
 			for (const [id, frame] of frames.current) {
-				if (frame.contentWindow === event.source) {
-					slots.receive(id, message);
-					return;
-				}
+				if (frame.contentWindow !== event.source) continue;
+				if (message.type === 'ready') post(id, {type: 'visibility', visible: id === slots.snapshot().activeId});
+				else slots.receive(id, message);
+				return;
 			}
 		};
 		window.addEventListener('message', onMessage);
@@ -72,8 +72,10 @@ export function KitsulanShell({slots}: {slots: ShellSlots}) {
 
 	// Фокус — выбранному окну: Fluxer отмечает прочитанное и глушит уведомления по фокусу своего окна,
 	// скрытые окна без фокуса копят непрочитанное и уведомляют.
+	// Видимость — всем окнам: скрытое выгружает встроенные страницы главной (Ш5.4б).
 	useEffect(() => {
 		frames.current.get(state.activeId)?.focus();
+		for (const id of frames.current.keys()) post(id, {type: 'visibility', visible: id === state.activeId});
 	}, [state.activeId]);
 
 	const mentions = state.slots.reduce((sum, slot) => sum + slot.mentions, 0);

@@ -34,7 +34,7 @@ end
 defmodule Kitsulan.Home.V1.HomePage do
   @moduledoc """
   Страница целиком. Пределы: 64 КиБ закодированной, 50 блоков, 25
-  закреплённых сообществ на всю страницу.
+  закреплённых сообществ и 5 встроенных страниц на всю страницу.
   """
 
   use Protobuf,
@@ -64,6 +64,7 @@ defmodule Kitsulan.Home.V1.HomeBlock do
   field :text, 10, type: Kitsulan.Home.V1.HomeText, oneof: 0
   field :links, 11, type: Kitsulan.Home.V1.HomeLinks, oneof: 0
   field :communities, 12, type: Kitsulan.Home.V1.HomeCommunities, oneof: 0
+  field :embed, 13, type: Kitsulan.Home.V1.HomeEmbed, oneof: 0
 end
 
 defmodule Kitsulan.Home.V1.HomeText do
@@ -130,6 +131,25 @@ defmodule Kitsulan.Home.V1.CommunityRef do
 
   field :instance_key, 1, type: :bytes, json_name: "instanceKey"
   field :guild_id, 2, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Home.V1.HomeEmbed do
+  @moduledoc """
+  Встроенная страница (Ш5.4б, Р117, Р118): чужое веб-приложение в рамке
+  главной. Клиент загружает её только по щелчку человека, показав домен; рамка
+  — в песочнице без перехода всего окна, без камеры, микрофона, геолокации и
+  `Referer`, подписана «содержимое стороннего сайта». Страницу с домена
+  клиента или инстанса клиент не загружает, через ядро она не идёт.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.home.v1.HomeEmbed",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :url, 1, type: :string
+  field :title, 2, type: :string
+  field :height, 3, type: :uint32
 end
 
 defmodule Kitsulan.Home.V1.HomeNotice do

@@ -27,12 +27,19 @@ export type FrameToShell =
 	/** Сделать окно видимым: щелчок по уведомлению, переход по ссылке. */
 	| {readonly type: 'show'}
 	/** Перейти к соседнему инстансу колонки (сочетания клавиш Fluxer «следующий аккаунт»). */
-	| {readonly type: 'cycle'; readonly step: 1 | -1};
+	| {readonly type: 'cycle'; readonly step: 1 | -1}
+	/** Окно подписалось на сообщения оболочки: ответь `visibility`. */
+	| {readonly type: 'ready'};
 
 /** Оболочка → окно Fluxer. */
 export type ShellToFrame =
 	/** Повторный щелчок по выбранному значку колонки — главная инстанса (Р110). */
-	{readonly type: 'open-home'};
+	| {readonly type: 'open-home'}
+	/**
+	 * Видно ли окно: при смене выбранного — всем окнам, на `ready` — спросившему. Скрытое окно
+	 * работает дальше, но выгружает тяжёлое чужое — встроенные страницы главной (Ш5.4б, Р64).
+	 */
+	| {readonly type: 'visibility'; readonly visible: boolean};
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;
