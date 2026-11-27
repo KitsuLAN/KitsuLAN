@@ -152,11 +152,9 @@
 	z-index: var(--z-index-elevated-1);
 }
 
+/* KitsuLAN: панель пользователя — регион раскладки (Ш5.4в3) под рейлом и колонкой, а не наложение. */
 .userAreaWrapper {
-	position: absolute;
-	bottom: 0;
-	inset-inline-start: 0;
-	width: calc(var(--layout-guild-list-width) + var(--layout-sidebar-width) + 0.0625rem);
+	position: relative;
 	display: flex;
 	align-items: flex-end;
 	padding: 0 var(--footer-box-inset-inline) var(--user-area-box-inset-block-end);

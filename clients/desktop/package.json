@@ -182,6 +182,7 @@
 		"@lexical/react": "catalog:",
 		"@lexical/utils": "catalog:",
 		"@lezer/highlight": "^1.2.5",
+		"@kitsulan/layout": "workspace:*",
 		"@kitsulan/proto": "link:../../packages/proto-ts",
 		"@lingui/core": "catalog:",
 		"@lingui/react": "catalog:",

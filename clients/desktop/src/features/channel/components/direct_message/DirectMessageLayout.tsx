@@ -14,6 +14,7 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import Users from '@app/features/user/state/Users';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
 import {InstanceHome} from '@app/kitsulan/home/InstanceHome';
+import {RegionSlot} from '@app/kitsulan/layout/RegionSlots';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {clsx} from 'clsx';
@@ -100,10 +101,13 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 	}
 	if (mobileLayout.enabled) {
 		if (!channelId && !children) {
+			// KitsuLAN: список личных — в регион колонки раскладки (Ш5.4в3); на телефоне это экран списка.
 			return (
-				<div className={styles.dmListColumn} data-flx="channel.direct-message.dm-layout.dm-list-column">
-					<DMList data-flx="channel.direct-message.dm-layout.dm-list" />
-				</div>
+				<RegionSlot region="sidebar">
+					<div className={styles.dmListColumn} data-flx="channel.direct-message.dm-layout.dm-list-column">
+						<DMList data-flx="channel.direct-message.dm-layout.dm-list" />
+					</div>
+				</RegionSlot>
 			);
 		}
 		return (
@@ -116,9 +120,12 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 	}
 	return (
 		<div className={styles.dmLayoutContainer} data-flx="channel.direct-message.dm-layout.dm-layout-container">
-			<div className={styles.dmListColumn} data-flx="channel.direct-message.dm-layout.dm-list-column--2">
-				<DMList data-flx="channel.direct-message.dm-layout.dm-list--2" />
-			</div>
+			{/* KitsuLAN: список личных — в регион колонки раскладки (Ш5.4в3). */}
+			<RegionSlot region="sidebar">
+				<div className={styles.dmListColumn} data-flx="channel.direct-message.dm-layout.dm-list-column--2">
+					<DMList data-flx="channel.direct-message.dm-layout.dm-list--2" />
+				</div>
+			</RegionSlot>
 			<div className={styles.contentColumn} data-flx="channel.direct-message.dm-layout.content-column--2">
 				<div className={styles.contentInner} data-flx="channel.direct-message.dm-layout.content-inner--2">
 					{renderContent()}

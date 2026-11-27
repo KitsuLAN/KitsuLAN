@@ -739,6 +739,8 @@ export default () => {
 				'@fluxer': path.join(MONOREPO_ROOT, 'packages'),
 				// Контракт KitsuLAN — сгенерированный TS (packages/proto-ts, buf generate).
 				'@kitsulan/proto': path.join(MONOREPO_ROOT, '..', 'packages', 'proto-ts', 'src', 'gen'),
+				// Раскладка клиента данными (Ш5.4в3, clients/packages/layout).
+				'@kitsulan/layout': path.join(MONOREPO_ROOT, 'packages', 'layout'),
 				'@pkgs': PKGS_DIR,
 				'assert/strict': BROWSER_ASSERT_STRICT_MODULE,
 				'livekit-client$': path.join(PKGS_DIR, 'livekit-client/src/index.ts'),

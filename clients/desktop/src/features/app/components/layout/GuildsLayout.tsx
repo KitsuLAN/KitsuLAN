@@ -46,7 +46,7 @@ import {
 	type GuildDropPosition,
 	type GuildDropResult,
 } from '@app/features/app/components/layout/types/DndTypes';
-import {getResizeObserverEntryBlockSize, UserArea} from '@app/features/app/components/layout/UserArea';
+import {UserArea} from '@app/features/app/components/layout/UserArea';
 import {getChannelUnreadState} from '@app/features/app/components/layout/utils/ChannelUnreadState';
 import {
 	getRememberedSkeletonGuildRailScrollTopPx,
@@ -77,7 +77,6 @@ import {useRovingFocusList} from '@app/features/app/hooks/useRovingFocusList';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {afterBootReveal} from '@app/features/boot_state/BootReveal';
 import BootStateRestore from '@app/features/boot_state/BootStateRestore';
-import {currentUserAreaOverlayHeight, recordUserAreaOverlayHeight} from '@app/features/boot_state/BootViewport';
 import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
 import type {Guild} from '@app/features/guild/models/Guild';
@@ -103,7 +102,6 @@ import Dimension from '@app/features/ui/state/Dimension';
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import SidebarPreferences from '@app/features/ui/state/SidebarPreferences';
-import SidebarWidth from '@app/features/ui/state/SidebarWidth';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import * as UserSettingsCommands from '@app/features/user/commands/UserSettingsCommands';
 import StatusPage from '@app/features/user/state/StatusPage';
@@ -113,6 +111,7 @@ import Users from '@app/features/user/state/Users';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import CallState from '@app/features/voice/state/CallState';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
+import {WindowLayout} from '@app/kitsulan/layout/WindowLayout';
 import {flxElementClassName} from '@app/lib/react';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {
@@ -153,26 +152,6 @@ const GUILD_ROW_STYLE_WITH_GAP: React.CSSProperties = Object.freeze({
 	width: '100%',
 	paddingBottom: 'var(--guild-list-item-gap)',
 });
-
-interface GuildsLayoutStyle extends React.CSSProperties {
-	'--layout-sidebar-width'?: string;
-	'--layout-user-area-overlay-height'?: string;
-}
-
-function resolveGuildsLayoutStyle(
-	mobileEnabled: boolean,
-	sidebarWidth: string | null,
-	initialOverlayHeightPx: number | null,
-): React.CSSProperties | undefined {
-	const style: GuildsLayoutStyle = {};
-	if (!mobileEnabled && sidebarWidth != null && sidebarWidth !== '') {
-		style['--layout-sidebar-width'] = sidebarWidth;
-	}
-	if (initialOverlayHeightPx !== null) {
-		style['--layout-user-area-overlay-height'] = `${initialOverlayHeightPx}px`;
-	}
-	return Object.keys(style).length === 0 ? undefined : style;
-}
 
 function resolveGuildFolderId(folderId: number | null): number {
 	if (folderId != null) return folderId;
@@ -2196,10 +2175,6 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 	const user = Users.currentUser;
 	const location = useLocation();
 	const isVoiceCallFullscreenActive = VoiceCallFullscreen.isActive;
-	const shouldReserveUserAreaSpace = !!user && !mobileLayout.enabled && !isVoiceCallFullscreenActive;
-	const layoutRef = useRef<HTMLDivElement | null>(null);
-	const userAreaWrapperRef = useRef<HTMLDivElement | null>(null);
-	const [initialOverlayHeightPx] = useState(currentUserAreaOverlayHeight);
 	const showGuildListOnMobile =
 		!isVoiceCallFullscreenActive &&
 		mobileLayout.enabled &&
@@ -2243,112 +2218,61 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 		reportSkeletonNagbarLayout(skeletonNagbarRows);
 	}, [skeletonNagbarRowKey, skeletonNagbarRows, isVoiceCallFullscreenActive]);
 	useEffect(() => {
-		const layoutElement = layoutRef.current;
-		if (!layoutElement) return;
-		const clearOverlayHeight = () => {
-			recordUserAreaOverlayHeight(null);
-			layoutElement.style.removeProperty('--layout-user-area-overlay-height');
-		};
-		if (!shouldReserveUserAreaSpace) {
-			clearOverlayHeight();
-			return;
-		}
-		const userAreaWrapperElement = userAreaWrapperRef.current;
-		if (!userAreaWrapperElement || typeof ResizeObserver === 'undefined') {
-			clearOverlayHeight();
-			return;
-		}
-		const applyOverlayHeight = (height: number) => {
-			const roundedHeight = Math.ceil(height);
-			if (roundedHeight > 0) {
-				if (currentUserAreaOverlayHeight() === roundedHeight) return;
-				recordUserAreaOverlayHeight(roundedHeight);
-				layoutElement.style.setProperty('--layout-user-area-overlay-height', `${roundedHeight}px`);
-			} else {
-				clearOverlayHeight();
-			}
-		};
-		applyOverlayHeight(userAreaWrapperElement.getBoundingClientRect().height);
-		const observer = new ResizeObserver((entries) => {
-			const entry = entries[0];
-			if (!entry) return;
-			applyOverlayHeight(getResizeObserverEntryBlockSize(entry));
-		});
-		observer.observe(userAreaWrapperElement);
-		return () => {
-			observer.disconnect();
-			clearOverlayHeight();
-		};
-	}, [shouldReserveUserAreaSpace]);
-	useEffect(() => {
 		afterBootReveal(preloadMacPermissionsModal);
 	}, []);
-	const shouldShowSidebarDivider = !mobileLayout.enabled;
+	// KitsuLAN: внешнюю сетку рисует дерево раскладки (Ш5.4в3, Р163): рейл, колонка каналов (её
+	// варианты сообщества, личных и избранного отдают слотом), полосы, страница в рамке, панель
+	// пользователя — регионы `WindowLayout`; панель больше не накрывает рейл и колонку.
 	return (
-		<div
-			ref={layoutRef}
-			className={clsx(
-				styles.guildsLayoutContainer,
-				isVoiceCallFullscreenActive && styles.guildsLayoutFullscreen,
-				mobileLayout.enabled && !showGuildListOnMobile && styles.guildsLayoutContainerMobile,
-				shouldReserveUserAreaSpace && styles.guildsLayoutReserveSpace,
-				showBottomNav && styles.guildsLayoutReserveMobileBottomNav,
-			)}
-			style={resolveGuildsLayoutStyle(mobileLayout.enabled, SidebarWidth.cssValue, initialOverlayHeightPx)}
-			data-flx="app.guilds-layout.guilds-layout"
-		>
-			{!isVoiceCallFullscreenActive && (!mobileLayout.enabled || showGuildListOnMobile) && (
-				<GuildList key="guild-list" data-flx="app.guilds-layout.guild-list" />
-			)}
-			<div
-				key="content"
-				className={clsx(
-					styles.contentContainer,
-					isVoiceCallFullscreenActive && styles.contentContainerFullscreen,
-					mobileLayout.enabled && !showGuildListOnMobile && styles.contentContainerMobile,
-				)}
-				data-flx="app.guilds-layout.content-container"
-			>
-				<TopNagbarContext.Provider value={activeNagbars.length}>
-					<OutlineFrame
-						className={clsx(styles.outlineFrame, isVoiceCallFullscreenActive && styles.outlineFrameFullscreen)}
-						cornerCap={!isVoiceCallFullscreenActive}
-						sidebarDivider={!isVoiceCallFullscreenActive && shouldShowSidebarDivider}
-						sidebarResizeHandle={!isVoiceCallFullscreenActive && shouldShowSidebarDivider}
-						nagbar={
-							isVoiceCallFullscreenActive ? null : (
-								<>
-									{activeNagbars.length > 0 && (
-										<div className={styles.nagbarStack} data-flx="app.guilds-layout.nagbar-stack">
-											<NagbarContainer nagbars={activeNagbars} data-flx="app.guilds-layout.nagbar-container" />
-										</div>
-									)}
-									{overlayNagbars.length > 0 && (
-										<div className={styles.nagbarOverlay} data-flx="app.guilds-layout.nagbar-overlay">
-											<NagbarContainer nagbars={overlayNagbars} data-flx="app.guilds-layout.nagbar-overlay-container" />
-										</div>
-									)}
-								</>
-							)
-						}
-						data-flx="app.guilds-layout.outline-frame"
-					>
-						<div
-							id="main-content"
-							className={clsx(styles.contentInner, isVoiceCallFullscreenActive && styles.contentInnerFullscreen)}
-							tabIndex={-1}
-							data-flx="app.guilds-layout.main-content"
-						>
-							{children}
+		<TopNagbarContext.Provider value={activeNagbars.length}>
+			<WindowLayout
+				className={clsx(showBottomNav && styles.guildsLayoutReserveMobileBottomNav)}
+				fullscreen={isVoiceCallFullscreenActive}
+				screen={showGuildListOnMobile ? 'list' : 'chat'}
+				rail={<GuildList key="guild-list" data-flx="app.guilds-layout.guild-list" />}
+				nagbars={
+					activeNagbars.length > 0 ? (
+						<div className={styles.nagbarStack} data-flx="app.guilds-layout.nagbar-stack">
+							<NagbarContainer nagbars={activeNagbars} data-flx="app.guilds-layout.nagbar-container" />
 						</div>
-					</OutlineFrame>
-				</TopNagbarContext.Provider>
-			</div>
-			{!isVoiceCallFullscreenActive && !mobileLayout.enabled && user && (
-				<div ref={userAreaWrapperRef} className={styles.userAreaWrapper} data-flx="app.guilds-layout.user-area-wrapper">
-					<UserArea user={user} data-flx="app.guilds-layout.user-area" />
-				</div>
-			)}
-		</div>
+					) : null
+				}
+				content={
+					<div
+						className={clsx(styles.contentContainer, isVoiceCallFullscreenActive && styles.contentContainerFullscreen)}
+						data-flx="app.guilds-layout.content-container"
+					>
+						<OutlineFrame
+							className={clsx(styles.outlineFrame, isVoiceCallFullscreenActive && styles.outlineFrameFullscreen)}
+							cornerCap={!isVoiceCallFullscreenActive}
+							nagbar={
+								overlayNagbars.length > 0 ? (
+									<div className={styles.nagbarOverlay} data-flx="app.guilds-layout.nagbar-overlay">
+										<NagbarContainer nagbars={overlayNagbars} data-flx="app.guilds-layout.nagbar-overlay-container" />
+									</div>
+								) : null
+							}
+							data-flx="app.guilds-layout.outline-frame"
+						>
+							<div
+								id="main-content"
+								className={clsx(styles.contentInner, isVoiceCallFullscreenActive && styles.contentInnerFullscreen)}
+								tabIndex={-1}
+								data-flx="app.guilds-layout.main-content"
+							>
+								{children}
+							</div>
+						</OutlineFrame>
+					</div>
+				}
+				userArea={
+					user && !mobileLayout.enabled ? (
+						<div className={styles.userAreaWrapper} data-flx="app.guilds-layout.user-area-wrapper">
+							<UserArea user={user} data-flx="app.guilds-layout.user-area" />
+						</div>
+					) : null
+				}
+			/>
+		</TopNagbarContext.Provider>
 	);
 });

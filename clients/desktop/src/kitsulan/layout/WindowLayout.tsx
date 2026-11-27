@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Окно аккаунта по раскладке (Ш5.4в3, Р163–Р165): внешнюю сетку Fluxer рисует дерево из
+// `LayoutStore`. Регионы окна: рейл, колонка каналов или личных (слот — её отдают варианты
+// сообщества, личных и избранного), страница в рамке, полосы предупреждений (свои и сообщества —
+// слотом), панель пользователя. Ширины рейла и колонки каналов уходят в переменные CSS, которыми
+// меряют себя компоненты Fluxer. На телефоне — экран по маршруту; без региона страницы маршрут
+// всё равно смонтирован (скрыто): он отдаёт колонку каналов слотом.
+
+import MobileLayout from '@app/features/ui/state/MobileLayout';
+import LayoutStore from '@app/kitsulan/layout/LayoutStore';
+import {LayoutView, rem} from '@app/kitsulan/layout/LayoutView';
+import {RegionHost, regionFilled} from '@app/kitsulan/layout/RegionSlots';
+import styles from '@app/kitsulan/layout/WindowLayout.module.css';
+import type {WindowRegion} from '@kitsulan/layout/src/LayoutRegions';
+import {type ResolvedBox, resolveLevel, visibleRegions} from '@kitsulan/layout/src/ResolveLayout';
+import {observer} from 'mobx-react-lite';
+import {type CSSProperties, type ReactNode, useEffect, useState} from 'react';
+
+interface WindowLayoutProps {
+	/** Классы Fluxer для переменных (запас под нижнюю навигацию телефона). */
+	readonly className?: string;
+	/** Звонок во весь экран: только страница. */
+	readonly fullscreen: boolean;
+	/** Экран телефона по маршруту: `list` — рейл и колонка, `chat` — страница. */
+	readonly screen: 'list' | 'chat';
+	readonly rail: ReactNode;
+	readonly nagbars: ReactNode;
+	readonly content: ReactNode;
+	readonly userArea: ReactNode;
+}
+
+function findRegion(box: ResolvedBox, region: WindowRegion): ResolvedBox | null {
+	if (box.region === region) return box;
+	for (const child of box.children) {
+		const found = findRegion(child, region);
+		if (found !== null) return found;
+	}
+	return null;
+}
+
+function fixedPx(box: ResolvedBox | null): number | null {
+	return box !== null && box.size.kind === 'fixed' ? box.size.px : null;
+}
+
+/** Ширина окна в пикселях темы при масштабе 100 % — для `hide-below`. */
+function useViewportWidth(): number {
+	const read = () => window.innerWidth * (16 / (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
+	const [width, setWidth] = useState(read);
+	useEffect(() => {
+		const update = () => setWidth(read());
+		window.addEventListener('resize', update);
+		return () => window.removeEventListener('resize', update);
+	}, []);
+	return width;
+}
+
+export const WindowLayout = observer(
+	({className, fullscreen, screen, rail, nagbars, content, userArea}: WindowLayoutProps) => {
+		const viewportWidth = useViewportWidth();
+		const phone = MobileLayout.enabled;
+		if (fullscreen) {
+			return <div className={[styles.window, styles.fullscreen, className].join(' ')}>{content}</div>;
+		}
+
+		const tree = resolveLevel(LayoutStore.document.window, {
+			formFactor: phone ? 'phone' : 'desktop',
+			viewportWidth,
+			screen,
+			deltas: LayoutStore.deltas,
+		});
+		const shown = visibleRegions(tree);
+		const railPx = fixedPx(findRegion(tree, 'guild-rail'));
+		const sidebarPx = fixedPx(findRegion(tree, 'sidebar'));
+		const style = {
+			'--layout-user-area-overlay-height': '0px',
+			...(railPx !== null ? {'--layout-guild-list-width': rem(railPx)} : {}),
+			...(sidebarPx !== null ? {'--layout-sidebar-width': rem(sidebarPx)} : {}),
+		} as CSSProperties;
+
+		const render = (region: string): ReactNode | undefined => {
+			switch (region as WindowRegion) {
+				case 'guild-rail':
+					return rail;
+				case 'sidebar':
+					return <RegionHost region="sidebar" className={styles.slot} />;
+				case 'nagbars':
+					return (
+						<div className={styles.nagbars}>
+							{nagbars}
+							<RegionHost region="nagbars" className={styles.nagbarSlot} />
+						</div>
+					);
+				case 'content':
+					return content;
+				case 'user-area':
+					return userArea ?? null;
+				default:
+					return undefined;
+			}
+		};
+
+		return (
+			<div className={[styles.window, className].join(' ')} style={style} data-kitsulan-window-layout>
+				<LayoutView box={tree} axis="column" render={render} isEmpty={(region) => region === 'sidebar' && !regionFilled('sidebar')} />
+				{/* Экран без страницы (телефон, список): маршрут смонтирован скрыто — он отдаёт колонку слотом. */}
+				{!shown.includes('content') && (
+					<div hidden className={styles.offscreen}>
+						{content}
+					</div>
+				)}
+			</div>
+		);
+	},
+);

@@ -691,6 +691,9 @@ importers:
       '@fluxer/voice_engine_v2':
         specifier: workspace:*
         version: link:../packages/voice_engine_v2
+      '@kitsulan/layout':
+        specifier: workspace:*
+        version: link:../packages/layout
       '@kitsulan/proto':
         specifier: link:../../packages/proto-ts
         version: link:../../packages/proto-ts

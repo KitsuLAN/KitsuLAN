@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
+/* KitsuLAN: список личных уходит в регион раскладки слотом (Ш5.4в3) — здесь одна страница. */
 .dmLayoutContainer {
 	display: grid;
-	grid-template-columns: var(--layout-sidebar-width) 1fr;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: 1fr;
 	height: 100%;
 	min-height: 0;

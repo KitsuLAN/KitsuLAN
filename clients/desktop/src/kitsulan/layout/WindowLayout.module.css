@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Окно аккаунта: вместо сетки Fluxer — дерево раскладки; панель пользователя больше не накрывает
+   рейл и колонку, поэтому запас под неё — ноль. Запас под нижнюю навигацию телефона задаёт класс
+   Fluxer `guildsLayoutReserveMobileBottomNav`. */
+.window {
+	--layout-user-area-reserved-height: 0px;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	max-height: 100%;
+	min-height: 0;
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	background-color: var(--background-secondary);
+}
+
+.window > [data-kitsulan-layout] {
+	flex: 1 1 0;
+}
+
+:global(html.platform-native) .window {
+	padding-top: var(--native-titlebar-height);
+}
+
+.fullscreen {
+	background-color: #000;
+}
+
+:global(html.platform-native) .fullscreen {
+	padding-top: 0;
+}
+
+.slot {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.slot > * {
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.nagbars {
+	display: flex;
+	flex-direction: column;
+}
+
+.nagbarSlot:empty {
+	display: none;
+}
+
+.offscreen {
+	display: none;
+}
