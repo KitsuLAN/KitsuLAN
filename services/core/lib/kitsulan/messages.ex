@@ -31,6 +31,9 @@ defmodule Kitsulan.Messages do
 
   @history_default 50
   @history_max 100
+  # Пачка `histories/2`: как у `POST /channels/messages/bulk` Fluxer.
+  @histories_channels 25
+  @histories_messages 250
   @changes_default 100
   @changes_max 500
   # Предел отставания догонки (Р105): по умолчанию и сверху — как у Telegram
@@ -139,6 +142,46 @@ defmodule Kitsulan.Messages do
          %{has_older: has_older, has_newer: has_newer},
          batch(guild_id, channel_id, messages, viewer)
        )}
+    end
+  end
+
+  @doc """
+  Окна истории нескольких каналов одним вызовом — предпросмотр непрочитанного.
+  `requests` — `[{channel_id, anchor, limit}]` как у `history/5`. Пачка
+  проверяется целиком (до #{@histories_channels} каналов, каждый — один раз,
+  окна вместе — до #{@histories_messages} сообщений); ответ — по каналу в
+  порядке запроса: `{:ok, {guild_id, page}}` или `{:error, Error}`, как
+  ответил бы `history/5`.
+  """
+  def histories(viewer, requests) do
+    with :ok <- check_histories(requests) do
+      {:ok,
+       Enum.map(requests, fn {channel_id, anchor, limit} ->
+         with {:ok, guild_id} <- route(channel_id),
+              {:ok, page} <- history(guild_id, viewer, channel_id, anchor, limit),
+              do: {:ok, {guild_id, page}}
+       end)}
+    end
+  end
+
+  defp check_histories(requests) do
+    channels = Enum.map(requests, &elem(&1, 0))
+
+    messages =
+      requests |> Enum.map(fn {_, _, limit} -> clamp(limit, @history_default, @history_max) end)
+
+    cond do
+      length(requests) > @histories_channels ->
+        {:error, Error.invalid("requests", "не больше #{@histories_channels} каналов")}
+
+      length(Enum.uniq(channels)) < length(channels) ->
+        {:error, Error.invalid("requests", "канал повторяется")}
+
+      Enum.sum(messages) > @histories_messages ->
+        {:error, Error.invalid("requests", "не больше #{@histories_messages} сообщений")}
+
+      true ->
+        :ok
     end
   end
 

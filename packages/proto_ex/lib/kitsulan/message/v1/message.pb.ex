@@ -273,6 +273,55 @@ defmodule Kitsulan.Message.V1.GetHistoryResponse do
   field :state, 6, type: Kitsulan.Message.V1.ChannelState
 end
 
+defmodule Kitsulan.Message.V1.GetHistoriesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetHistoriesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :requests, 1, repeated: true, type: Kitsulan.Message.V1.GetHistoryRequest
+end
+
+defmodule Kitsulan.Message.V1.GetHistoriesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetHistoriesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channels, 1, repeated: true, type: Kitsulan.Message.V1.ChannelHistory
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+  field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
+end
+
+defmodule Kitsulan.Message.V1.ChannelHistory do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ChannelHistory",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :result, 0
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :page, 2, type: Kitsulan.Message.V1.HistoryPage, oneof: 0
+  field :error, 3, type: Kitsulan.Common.V1.Error, oneof: 0
+end
+
+defmodule Kitsulan.Message.V1.HistoryPage do
+  @moduledoc """
+  Окно истории канала — `GetHistoryResponse` без людей.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.HistoryPage",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :messages, 1, repeated: true, type: Kitsulan.Message.V1.Message
+  field :has_older, 2, type: :bool, json_name: "hasOlder"
+  field :has_newer, 3, type: :bool, json_name: "hasNewer"
+  field :state, 4, type: Kitsulan.Message.V1.ChannelState
+end
+
 defmodule Kitsulan.Message.V1.GetChannelChangesRequest do
   use Protobuf,
     full_name: "kitsulan.message.v1.GetChannelChangesRequest",

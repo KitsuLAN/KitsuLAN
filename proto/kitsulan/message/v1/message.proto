@@ -41,6 +41,7 @@ syntax = "proto3";
 // * Удаление сообщения уносит его реакции и закреп.
 package kitsulan.message.v1;
 
+import "kitsulan/common/v1/common.proto";
 import "kitsulan/guild/v1/guild.proto";
 import "kitsulan/identity/v1/identity.proto";
 
@@ -195,6 +196,11 @@ service MessageService {
   rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // История нескольких каналов одним вызовом: предпросмотр непрочитанного.
+  // Отказ по одному каналу не роняет остальные.
+  rpc GetHistories(GetHistoriesRequest) returns (GetHistoriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Догонка кеша канала по `pts`: созданное, изменённое, удалённое.
   rpc GetChannelChanges(GetChannelChangesRequest) returns (GetChannelChangesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -309,6 +315,39 @@ message GetHistoryResponse {
   bool has_newer = 5;
   // Состояние канала на момент ответа: от него клиент дальше идёт по событиям.
   ChannelState state = 6;
+}
+
+message GetHistoriesRequest {
+  // До 25 каналов, каждый — один раз; окна вместе — не больше 250 сообщений
+  // (`limit` 0 считается пределом по умолчанию). Иначе — INVALID_ARGUMENT.
+  repeated GetHistoryRequest requests = 1;
+}
+
+message GetHistoriesResponse {
+  // В порядке запроса.
+  repeated ChannelHistory channels = 1;
+  // Люди всех каналов вместе, каждый — один раз; участник — в своей гильдии
+  // (`Member.guild_id`).
+  repeated kitsulan.identity.v1.User users = 2;
+  repeated kitsulan.guild.v1.Member members = 3;
+}
+
+message ChannelHistory {
+  fixed64 channel_id = 1;
+  oneof result {
+    HistoryPage page = 2;
+    // Канала нет, нет доступа и т. п. — как ответил бы `GetHistory`.
+    kitsulan.common.v1.Error error = 3;
+  }
+}
+
+// Окно истории канала — `GetHistoryResponse` без людей.
+message HistoryPage {
+  // Всегда по возрастанию id.
+  repeated Message messages = 1;
+  bool has_older = 2;
+  bool has_newer = 3;
+  ChannelState state = 4;
 }
 
 message GetChannelChangesRequest {

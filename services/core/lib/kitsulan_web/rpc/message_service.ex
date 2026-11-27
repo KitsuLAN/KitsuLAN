@@ -3,8 +3,9 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   use KitsulanWeb.Connect.Service, name: "kitsulan.message.v1.MessageService"
 
-  alias Kitsulan.Messages
+  alias Kitsulan.{Error, Messages}
   alias Kitsulan.Message.V1, as: V1
+  alias KitsulanWeb.Connect
   alias KitsulanWeb.Rpc.Proto
 
   # Повтор по HTTP — с Idempotency-Key; по шлюзу — мутацией с id (Ш5.3г).
@@ -15,6 +16,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "EditMessage", V1.EditMessageRequest, V1.EditMessageResponse
   rpc "DeleteMessages", V1.DeleteMessagesRequest, V1.DeleteMessagesResponse
   rpc "GetHistory", V1.GetHistoryRequest, V1.GetHistoryResponse
+  rpc "GetHistories", V1.GetHistoriesRequest, V1.GetHistoriesResponse
   rpc "GetChannelChanges", V1.GetChannelChangesRequest, V1.GetChannelChangesResponse
 
   # Прочитанное только растёт, ядро клиента сливает отметки канала — предел не нужен.
@@ -145,6 +147,45 @@ defmodule KitsulanWeb.Rpc.MessageService do
          state: Proto.channel_state(page.state, guild_id)
        }}
     end
+  end
+
+  # Отказ по каналу — в его записи; люди всех каналов — один раз.
+  def get_histories(%V1.GetHistoriesRequest{} = r, ctx) do
+    viewer = ctx.user.id
+    requests = Enum.map(r.requests, &{&1.channel_id, &1.anchor, &1.limit})
+
+    with {:ok, results} <- Messages.histories(viewer, requests) do
+      pages = for {:ok, {_guild_id, page}} <- results, do: page
+
+      {:ok,
+       %V1.GetHistoriesResponse{
+         channels: Enum.zip_with(requests, results, &channel_history(&1, &2, viewer)),
+         users:
+           pages |> Enum.flat_map(& &1.users) |> Enum.uniq_by(& &1.id) |> Enum.map(&Proto.user/1),
+         members:
+           pages
+           |> Enum.flat_map(& &1.members)
+           |> Enum.uniq_by(&{&1.guild_id, &1.user_id})
+           |> Enum.map(&Proto.member/1)
+       }}
+    end
+  end
+
+  defp channel_history({channel_id, _anchor, _limit}, {:error, %Error{} = error}, _viewer),
+    do: %V1.ChannelHistory{channel_id: channel_id, result: {:error, Connect.error_proto(error)}}
+
+  defp channel_history({channel_id, _anchor, _limit}, {:ok, {guild_id, page}}, viewer) do
+    %V1.ChannelHistory{
+      channel_id: channel_id,
+      result:
+        {:page,
+         %V1.HistoryPage{
+           messages: Enum.map(page.messages, &Proto.message(&1, guild_id, viewer, page.replies)),
+           has_older: page.has_older,
+           has_newer: page.has_newer,
+           state: Proto.channel_state(page.state, guild_id)
+         }}
+    }
   end
 
   def get_channel_changes(%V1.GetChannelChangesRequest{} = r, ctx) do

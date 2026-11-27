@@ -413,6 +413,66 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     refute after_.has_newer
   end
 
+  test "история нескольких каналов: отказ по каналу — в его записи, люди — один раз",
+       %{conn: conn} = ctx do
+    create = %G.CreateChannelRequest{
+      guild_id: ctx.guild_id,
+      kind: :CHANNEL_KIND_TEXT,
+      name: "второй"
+    }
+
+    {:ok, %{channel: second}} =
+      call(conn, "kitsulan.guild.v1.GuildService", "CreateChannel", create, token: ctx.owner)
+
+    {:ok, _} = send_message(conn, ctx, ctx.owner, "во втором", channel_id: second.channel_id)
+    {:ok, %{message: last}} = send_message(conn, ctx, ctx.owner, "последнее")
+
+    request = %M.GetHistoriesRequest{
+      requests: [
+        %M.GetHistoryRequest{channel_id: second.channel_id},
+        %M.GetHistoryRequest{channel_id: 12_345},
+        %M.GetHistoryRequest{channel_id: ctx.channel_id, anchor: {:around_id, last.message_id}}
+      ]
+    }
+
+    {:ok, response} = call(conn, @messages, "GetHistories", request, token: ctx.user)
+
+    assert [
+             %{channel_id: first_id, result: {:page, first}},
+             %{channel_id: 12_345, result: {:error, %{code: :ERROR_CODE_NOT_FOUND}}},
+             %{channel_id: general_id, result: {:page, general}}
+           ] = response.channels
+
+    assert first_id == second.channel_id
+    assert general_id == ctx.channel_id
+    assert Enum.map(first.messages, & &1.content) == ["во втором"]
+    assert Enum.map(general.messages, & &1.content) == ["до вступления", "последнее"]
+    assert general.state.channel_id == ctx.channel_id and general.state.pts == 2
+    assert [%{username: "owner"}] = response.users
+    assert [%{user_id: owner_id}] = response.members
+    assert owner_id == ctx.owner_id
+  end
+
+  test "пачка историй проверяется целиком", %{conn: conn} = ctx do
+    histories = fn requests ->
+      call(conn, @messages, "GetHistories", %M.GetHistoriesRequest{requests: requests},
+        token: ctx.user
+      )
+    end
+
+    assert {:ok, %{channels: []}} = histories.([])
+
+    twice = List.duplicate(%M.GetHistoryRequest{channel_id: ctx.channel_id}, 2)
+    assert {:error, "invalid_argument", _, _} = histories.(twice)
+
+    # `limit` 0 — 50 по умолчанию: шесть окон — 300 сообщений.
+    six = for id <- 1..6, do: %M.GetHistoryRequest{channel_id: id}
+    assert {:error, "invalid_argument", _, _} = histories.(six)
+
+    many = for id <- 1..26, do: %M.GetHistoryRequest{channel_id: id, limit: 1}
+    assert {:error, "invalid_argument", _, _} = histories.(many)
+  end
+
   test "в голосовой канал не пишут", %{conn: conn} = ctx do
     assert {:error, "invalid_argument", _, _} =
              send_message(conn, ctx, ctx.owner, "алло", channel_id: ctx.voice_id)
