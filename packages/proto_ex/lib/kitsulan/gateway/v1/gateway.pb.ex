@@ -409,7 +409,7 @@ defmodule Kitsulan.Gateway.V1.Synced do
 
   field :users, 11, repeated: true, type: Kitsulan.Identity.V1.User
   field :instance_version, 12, type: :uint64, json_name: "instanceVersion"
-  field :home, 13, type: Kitsulan.Home.V1.HomePage
+  field :home, 13, type: Kitsulan.Page.V1.Page
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -675,7 +675,7 @@ defmodule Kitsulan.Gateway.V1.InstanceHomeUpdated do
     syntax: :proto3
 
   field :version, 1, type: :uint64
-  field :page, 2, type: Kitsulan.Home.V1.HomePage
+  field :page, 2, type: Kitsulan.Page.V1.Page
 end
 
 defmodule Kitsulan.Gateway.V1.GuildCreated do

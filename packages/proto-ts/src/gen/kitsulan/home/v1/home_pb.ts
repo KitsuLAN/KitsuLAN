@@ -3,296 +3,26 @@
 /* eslint-disable */
 
 // Главная инстанса (Ш5.4а, Р110–Р121): страница, которую задаёт администратор
-// инстанса, — текст, ссылки, закреплённые сообщества, срочное объявление.
+// инстанса, — текст, ссылки, закреплённые сообщества, встроенные страницы,
+// срочное объявление. Модель страницы общая с лобби сообщества — `page.v1`
+// (Р170).
 // Приходит потоком инстанса «версия + снимок» (Р112): `gateway.v1.Sync` несёт
 // версию, `Synced` и `InstanceHomeUpdated` — страницу. Видна только вошедшим
 // (Р111); до входа — визитка `common.v1.InstanceInfo.description`.
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { GuildPreview } from "../../guild/v1/guild_pb";
 import { file_kitsulan_guild_v1_guild } from "../../guild/v1/guild_pb";
+import type { CommunityRef, Page } from "../../page/v1/page_pb";
+import { file_kitsulan_page_v1_page } from "../../page/v1/page_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file kitsulan/home/v1/home.proto.
  */
 export const file_kitsulan_home_v1_home: GenFile = /*@__PURE__*/
-  fileDesc("ChtraXRzdWxhbi9ob21lL3YxL2hvbWUucHJvdG8SEGtpdHN1bGFuLmhvbWUudjEiZQoISG9tZVBhZ2USKwoGYmxvY2tzGAEgAygLMhsua2l0c3VsYW4uaG9tZS52MS5Ib21lQmxvY2sSLAoGbm90aWNlGAIgASgLMhwua2l0c3VsYW4uaG9tZS52MS5Ib21lTm90aWNlIsQCCglIb21lQmxvY2sSCgoCaWQYASABKAYSLwoFd2lkdGgYAiABKA4yIC5raXRzdWxhbi5ob21lLnYxLkhvbWVCbG9ja1dpZHRoEjAKCGF1ZGllbmNlGAMgASgOMh4ua2l0c3VsYW4uaG9tZS52MS5Ib21lQXVkaWVuY2USKgoEdGV4dBgKIAEoCzIaLmtpdHN1bGFuLmhvbWUudjEuSG9tZVRleHRIABIsCgVsaW5rcxgLIAEoCzIbLmtpdHN1bGFuLmhvbWUudjEuSG9tZUxpbmtzSAASOAoLY29tbXVuaXRpZXMYDCABKAsyIS5raXRzdWxhbi5ob21lLnYxLkhvbWVDb21tdW5pdGllc0gAEiwKBWVtYmVkGA0gASgLMhsua2l0c3VsYW4uaG9tZS52MS5Ib21lRW1iZWRIAEIGCgRraW5kIhwKCEhvbWVUZXh0EhAKCG1hcmtkb3duGAEgASgJIjYKCUhvbWVMaW5rcxIpCgVsaW5rcxgBIAMoCzIaLmtpdHN1bGFuLmhvbWUudjEuSG9tZUxpbmsiJgoISG9tZUxpbmsSDQoFdGl0bGUYASABKAkSCwoDdXJsGAIgASgJIkYKD0hvbWVDb21tdW5pdGllcxIzCgtjb21tdW5pdGllcxgBIAMoCzIeLmtpdHN1bGFuLmhvbWUudjEuQ29tbXVuaXR5UmVmIjYKDENvbW11bml0eVJlZhIUCgxpbnN0YW5jZV9rZXkYASABKAwSEAoIZ3VpbGRfaWQYAiABKAYiNwoJSG9tZUVtYmVkEgsKA3VybBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZoZWlnaHQYAyABKA0iUAoKSG9tZU5vdGljZRIKCgJpZBgBIAEoBhIMCgR0ZXh0GAIgASgJEhQKDHN0YXJ0c19hdF9tcxgDIAEoAxISCgplbmRzX2F0X21zGAQgASgDIkYKCUhvbWVTdGF0ZRIPCgd2ZXJzaW9uGAEgASgEEigKBHBhZ2UYAiABKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVQYWdlIl8KGVVwZGF0ZUluc3RhbmNlSG9tZVJlcXVlc3QSGAoQZXhwZWN0ZWRfdmVyc2lvbhgBIAEoBBIoCgRwYWdlGAIgASgLMhoua2l0c3VsYW4uaG9tZS52MS5Ib21lUGFnZSJXChpVcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEigKBHBhZ2UYAiABKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVQYWdlIhQKEkdldEhvbWVMaXZlUmVxdWVzdCJaChNHZXRIb21lTGl2ZVJlc3BvbnNlEikKBWNhcmRzGAEgAygLMhoua2l0c3VsYW4uaG9tZS52MS5Ib21lQ2FyZBIYChByZWZyZXNoX2FmdGVyX21zGAIgASgNIpEBCghIb21lQ2FyZBIxCgljb21tdW5pdHkYASABKAsyHi5raXRzdWxhbi5ob21lLnYxLkNvbW11bml0eVJlZhIwCgdwcmV2aWV3GAIgASgLMh8ua2l0c3VsYW4uZ3VpbGQudjEuR3VpbGRQcmV2aWV3Eg4KBm1lbWJlchgDIAEoCBIQCghqb2luYWJsZRgEIAEoCCIsChhKb2luR3VpbGRGcm9tSG9tZVJlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAYiLQoZSm9pbkd1aWxkRnJvbUhvbWVSZXNwb25zZRIQCghndWlsZF9pZBgBIAEoBiI/Cg5BY2tIb21lUmVxdWVzdBIUCgxzZWVuX3ZlcnNpb24YASABKAQSFwoPZGlzbWlzc193ZWxjb21lGAIgASgIIkIKD0Fja0hvbWVSZXNwb25zZRIUCgxzZWVuX3ZlcnNpb24YASABKAQSGQoRd2VsY29tZV9kaXNtaXNzZWQYAiABKAgqaAoOSG9tZUJsb2NrV2lkdGgSIAocSE9NRV9CTE9DS19XSURUSF9VTlNQRUNJRklFRBAAEhkKFUhPTUVfQkxPQ0tfV0lEVEhfRlVMTBABEhkKFUhPTUVfQkxPQ0tfV0lEVEhfSEFMRhACKmYKDEhvbWVBdWRpZW5jZRIdChlIT01FX0FVRElFTkNFX1VOU1BFQ0lGSUVEEAASGgoWSE9NRV9BVURJRU5DRV9FVkVSWU9ORRABEhsKF0hPTUVfQVVESUVOQ0VfTkVXQ09NRVJTEAIymAMKC0hvbWVTZXJ2aWNlEm8KElVwZGF0ZUluc3RhbmNlSG9tZRIrLmtpdHN1bGFuLmhvbWUudjEuVXBkYXRlSW5zdGFuY2VIb21lUmVxdWVzdBosLmtpdHN1bGFuLmhvbWUudjEuVXBkYXRlSW5zdGFuY2VIb21lUmVzcG9uc2USWgoLR2V0SG9tZUxpdmUSJC5raXRzdWxhbi5ob21lLnYxLkdldEhvbWVMaXZlUmVxdWVzdBolLmtpdHN1bGFuLmhvbWUudjEuR2V0SG9tZUxpdmVSZXNwb25zZRJsChFKb2luR3VpbGRGcm9tSG9tZRIqLmtpdHN1bGFuLmhvbWUudjEuSm9pbkd1aWxkRnJvbUhvbWVSZXF1ZXN0Gisua2l0c3VsYW4uaG9tZS52MS5Kb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEk4KB0Fja0hvbWUSIC5raXRzdWxhbi5ob21lLnYxLkFja0hvbWVSZXF1ZXN0GiEua2l0c3VsYW4uaG9tZS52MS5BY2tIb21lUmVzcG9uc2ViBnByb3RvMw", [file_kitsulan_guild_v1_guild]);
-
-/**
- * Страница целиком. Пределы: 64 КиБ закодированной, 50 блоков, 25
- * закреплённых сообществ и 5 встроенных страниц на всю страницу.
- *
- * @generated from message kitsulan.home.v1.HomePage
- */
-export type HomePage = Message<"kitsulan.home.v1.HomePage"> & {
-  /**
-   * @generated from field: repeated kitsulan.home.v1.HomeBlock blocks = 1;
-   */
-  blocks: HomeBlock[];
-
-  /**
-   * Нет — объявления нет.
-   *
-   * @generated from field: kitsulan.home.v1.HomeNotice notice = 2;
-   */
-  notice?: HomeNotice | undefined;
-};
-
-/**
- * Describes the message kitsulan.home.v1.HomePage.
- * Use `create(HomePageSchema)` to create a new message.
- */
-export const HomePageSchema: GenMessage<HomePage> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 0);
-
-/**
- * Блок страницы (Р116): порядок — порядок в `HomePage.blocks`.
- *
- * @generated from message kitsulan.home.v1.HomeBlock
- */
-export type HomeBlock = Message<"kitsulan.home.v1.HomeBlock"> & {
-  /**
-   * Snowflake блока; 0 в правке — новый, id выдаст сервер.
-   *
-   * @generated from field: fixed64 id = 1;
-   */
-  id: bigint;
-
-  /**
-   * @generated from field: kitsulan.home.v1.HomeBlockWidth width = 2;
-   */
-  width: HomeBlockWidth;
-
-  /**
-   * @generated from field: kitsulan.home.v1.HomeAudience audience = 3;
-   */
-  audience: HomeAudience;
-
-  /**
-   * @generated from oneof kitsulan.home.v1.HomeBlock.kind
-   */
-  kind: {
-    /**
-     * @generated from field: kitsulan.home.v1.HomeText text = 10;
-     */
-    value: HomeText;
-    case: "text";
-  } | {
-    /**
-     * @generated from field: kitsulan.home.v1.HomeLinks links = 11;
-     */
-    value: HomeLinks;
-    case: "links";
-  } | {
-    /**
-     * @generated from field: kitsulan.home.v1.HomeCommunities communities = 12;
-     */
-    value: HomeCommunities;
-    case: "communities";
-  } | {
-    /**
-     * @generated from field: kitsulan.home.v1.HomeEmbed embed = 13;
-     */
-    value: HomeEmbed;
-    case: "embed";
-  } | { case: undefined; value?: undefined };
-};
-
-/**
- * Describes the message kitsulan.home.v1.HomeBlock.
- * Use `create(HomeBlockSchema)` to create a new message.
- */
-export const HomeBlockSchema: GenMessage<HomeBlock> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 1);
-
-/**
- * Markdown, как в сообщениях; до 4000 символов.
- *
- * @generated from message kitsulan.home.v1.HomeText
- */
-export type HomeText = Message<"kitsulan.home.v1.HomeText"> & {
-  /**
-   * @generated from field: string markdown = 1;
-   */
-  markdown: string;
-};
-
-/**
- * Describes the message kitsulan.home.v1.HomeText.
- * Use `create(HomeTextSchema)` to create a new message.
- */
-export const HomeTextSchema: GenMessage<HomeText> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 2);
-
-/**
- * До 20 ссылок; адрес — только http(s), до 2000 символов; подпись — до 100.
- *
- * @generated from message kitsulan.home.v1.HomeLinks
- */
-export type HomeLinks = Message<"kitsulan.home.v1.HomeLinks"> & {
-  /**
-   * @generated from field: repeated kitsulan.home.v1.HomeLink links = 1;
-   */
-  links: HomeLink[];
-};
-
-/**
- * Describes the message kitsulan.home.v1.HomeLinks.
- * Use `create(HomeLinksSchema)` to create a new message.
- */
-export const HomeLinksSchema: GenMessage<HomeLinks> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 3);
-
-/**
- * @generated from message kitsulan.home.v1.HomeLink
- */
-export type HomeLink = Message<"kitsulan.home.v1.HomeLink"> & {
-  /**
-   * @generated from field: string title = 1;
-   */
-  title: string;
-
-  /**
-   * @generated from field: string url = 2;
-   */
-  url: string;
-};
-
-/**
- * Describes the message kitsulan.home.v1.HomeLink.
- * Use `create(HomeLinkSchema)` to create a new message.
- */
-export const HomeLinkSchema: GenMessage<HomeLink> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 4);
-
-/**
- * Закреплённые сообщества (Р114): карточки и вступление — `GetHomeLive` и
- * `JoinGuildFromHome` (Ш5.4а, часть 2).
- *
- * @generated from message kitsulan.home.v1.HomeCommunities
- */
-export type HomeCommunities = Message<"kitsulan.home.v1.HomeCommunities"> & {
-  /**
-   * @generated from field: repeated kitsulan.home.v1.CommunityRef communities = 1;
-   */
-  communities: CommunityRef[];
-};
-
-/**
- * Describes the message kitsulan.home.v1.HomeCommunities.
- * Use `create(HomeCommunitiesSchema)` to create a new message.
- */
-export const HomeCommunitiesSchema: GenMessage<HomeCommunities> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 5);
-
-/**
- * Сообщество — пара (инстанс, id), как `identity.v1.UserHome` (Р121): пустой
- * ключ — этот инстанс. Сообщества других инстансов — веха 2 (Р95), пока
- * правка их отклоняет.
- *
- * @generated from message kitsulan.home.v1.CommunityRef
- */
-export type CommunityRef = Message<"kitsulan.home.v1.CommunityRef"> & {
-  /**
-   * @generated from field: bytes instance_key = 1;
-   */
-  instanceKey: Uint8Array;
-
-  /**
-   * @generated from field: fixed64 guild_id = 2;
-   */
-  guildId: bigint;
-};
-
-/**
- * Describes the message kitsulan.home.v1.CommunityRef.
- * Use `create(CommunityRefSchema)` to create a new message.
- */
-export const CommunityRefSchema: GenMessage<CommunityRef> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 6);
-
-/**
- * Встроенная страница (Ш5.4б, Р117, Р118): чужое веб-приложение в рамке
- * главной. Клиент загружает её только по щелчку человека, показав домен; рамка
- * — в песочнице без перехода всего окна, без камеры, микрофона, геолокации и
- * `Referer`, подписана «содержимое стороннего сайта». Страницу с домена
- * клиента или инстанса клиент не загружает, через ядро она не идёт.
- *
- * @generated from message kitsulan.home.v1.HomeEmbed
- */
-export type HomeEmbed = Message<"kitsulan.home.v1.HomeEmbed"> & {
-  /**
-   * Только `https:`, без имени и пароля в адресе, до 2000 символов; домен —
-   * не домен инстанса.
-   *
-   * @generated from field: string url = 1;
-   */
-  url: string;
-
-  /**
-   * Подпись над рамкой, до 100 символов; пустая — только домен.
-   *
-   * @generated from field: string title = 2;
-   */
-  title: string;
-
-  /**
-   * Высота рамки в пикселях, 240–1600; 0 в правке — 720.
-   *
-   * @generated from field: uint32 height = 3;
-   */
-  height: number;
-};
-
-/**
- * Describes the message kitsulan.home.v1.HomeEmbed.
- * Use `create(HomeEmbedSchema)` to create a new message.
- */
-export const HomeEmbedSchema: GenMessage<HomeEmbed> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 7);
-
-/**
- * Срочное объявление — полоса над клиентом (Р116).
- *
- * @generated from message kitsulan.home.v1.HomeNotice
- */
-export type HomeNotice = Message<"kitsulan.home.v1.HomeNotice"> & {
-  /**
-   * Snowflake объявления: новое объявление — новый id, закрытое человеком
-   * клиент помнит по нему. 0 в правке — новое, id выдаст сервер.
-   *
-   * @generated from field: fixed64 id = 1;
-   */
-  id: bigint;
-
-  /**
-   * До 300 символов, без Markdown.
-   *
-   * @generated from field: string text = 2;
-   */
-  text: string;
-
-  /**
-   * Когда показывать; 0 — сразу и без конца.
-   *
-   * @generated from field: int64 starts_at_ms = 3;
-   */
-  startsAtMs: bigint;
-
-  /**
-   * @generated from field: int64 ends_at_ms = 4;
-   */
-  endsAtMs: bigint;
-};
-
-/**
- * Describes the message kitsulan.home.v1.HomeNotice.
- * Use `create(HomeNoticeSchema)` to create a new message.
- */
-export const HomeNoticeSchema: GenMessage<HomeNotice> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 8);
+  fileDesc("ChtraXRzdWxhbi9ob21lL3YxL2hvbWUucHJvdG8SEGtpdHN1bGFuLmhvbWUudjEiQgoJSG9tZVN0YXRlEg8KB3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJbChlVcGRhdGVJbnN0YW5jZUhvbWVSZXF1ZXN0EhgKEGV4cGVjdGVkX3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJTChpVcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEiQKBHBhZ2UYAiABKAsyFi5raXRzdWxhbi5wYWdlLnYxLlBhZ2UiFAoSR2V0SG9tZUxpdmVSZXF1ZXN0IloKE0dldEhvbWVMaXZlUmVzcG9uc2USKQoFY2FyZHMYASADKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVDYXJkEhgKEHJlZnJlc2hfYWZ0ZXJfbXMYAiABKA0ikQEKCEhvbWVDYXJkEjEKCWNvbW11bml0eRgBIAEoCzIeLmtpdHN1bGFuLnBhZ2UudjEuQ29tbXVuaXR5UmVmEjAKB3ByZXZpZXcYAiABKAsyHy5raXRzdWxhbi5ndWlsZC52MS5HdWlsZFByZXZpZXcSDgoGbWVtYmVyGAMgASgIEhAKCGpvaW5hYmxlGAQgASgIIiwKGEpvaW5HdWlsZEZyb21Ib21lUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBiItChlKb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEhAKCGd1aWxkX2lkGAEgASgGIj8KDkFja0hvbWVSZXF1ZXN0EhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIXCg9kaXNtaXNzX3dlbGNvbWUYAiABKAgiQgoPQWNrSG9tZVJlc3BvbnNlEhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIZChF3ZWxjb21lX2Rpc21pc3NlZBgCIAEoCDKYAwoLSG9tZVNlcnZpY2USbwoSVXBkYXRlSW5zdGFuY2VIb21lEisua2l0c3VsYW4uaG9tZS52MS5VcGRhdGVJbnN0YW5jZUhvbWVSZXF1ZXN0Giwua2l0c3VsYW4uaG9tZS52MS5VcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRJaCgtHZXRIb21lTGl2ZRIkLmtpdHN1bGFuLmhvbWUudjEuR2V0SG9tZUxpdmVSZXF1ZXN0GiUua2l0c3VsYW4uaG9tZS52MS5HZXRIb21lTGl2ZVJlc3BvbnNlEmwKEUpvaW5HdWlsZEZyb21Ib21lEioua2l0c3VsYW4uaG9tZS52MS5Kb2luR3VpbGRGcm9tSG9tZVJlcXVlc3QaKy5raXRzdWxhbi5ob21lLnYxLkpvaW5HdWlsZEZyb21Ib21lUmVzcG9uc2USTgoHQWNrSG9tZRIgLmtpdHN1bGFuLmhvbWUudjEuQWNrSG9tZVJlcXVlc3QaIS5raXRzdWxhbi5ob21lLnYxLkFja0hvbWVSZXNwb25zZWIGcHJvdG8z", [file_kitsulan_guild_v1_guild, file_kitsulan_page_v1_page]);
 
 /**
  * Страница и её версия: подробность отказа `UpdateInstanceHome`.
@@ -306,9 +36,9 @@ export type HomeState = Message<"kitsulan.home.v1.HomeState"> & {
   version: bigint;
 
   /**
-   * @generated from field: kitsulan.home.v1.HomePage page = 2;
+   * @generated from field: kitsulan.page.v1.Page page = 2;
    */
-  page?: HomePage | undefined;
+  page?: Page | undefined;
 };
 
 /**
@@ -316,7 +46,7 @@ export type HomeState = Message<"kitsulan.home.v1.HomeState"> & {
  * Use `create(HomeStateSchema)` to create a new message.
  */
 export const HomeStateSchema: GenMessage<HomeState> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 9);
+  messageDesc(file_kitsulan_home_v1_home, 0);
 
 /**
  * @generated from message kitsulan.home.v1.UpdateInstanceHomeRequest
@@ -328,9 +58,9 @@ export type UpdateInstanceHomeRequest = Message<"kitsulan.home.v1.UpdateInstance
   expectedVersion: bigint;
 
   /**
-   * @generated from field: kitsulan.home.v1.HomePage page = 2;
+   * @generated from field: kitsulan.page.v1.Page page = 2;
    */
-  page?: HomePage | undefined;
+  page?: Page | undefined;
 };
 
 /**
@@ -338,7 +68,7 @@ export type UpdateInstanceHomeRequest = Message<"kitsulan.home.v1.UpdateInstance
  * Use `create(UpdateInstanceHomeRequestSchema)` to create a new message.
  */
 export const UpdateInstanceHomeRequestSchema: GenMessage<UpdateInstanceHomeRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 10);
+  messageDesc(file_kitsulan_home_v1_home, 1);
 
 /**
  * @generated from message kitsulan.home.v1.UpdateInstanceHomeResponse
@@ -353,9 +83,9 @@ export type UpdateInstanceHomeResponse = Message<"kitsulan.home.v1.UpdateInstanc
   version: bigint;
 
   /**
-   * @generated from field: kitsulan.home.v1.HomePage page = 2;
+   * @generated from field: kitsulan.page.v1.Page page = 2;
    */
-  page?: HomePage | undefined;
+  page?: Page | undefined;
 };
 
 /**
@@ -363,7 +93,7 @@ export type UpdateInstanceHomeResponse = Message<"kitsulan.home.v1.UpdateInstanc
  * Use `create(UpdateInstanceHomeResponseSchema)` to create a new message.
  */
 export const UpdateInstanceHomeResponseSchema: GenMessage<UpdateInstanceHomeResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 11);
+  messageDesc(file_kitsulan_home_v1_home, 2);
 
 /**
  * @generated from message kitsulan.home.v1.GetHomeLiveRequest
@@ -376,7 +106,7 @@ export type GetHomeLiveRequest = Message<"kitsulan.home.v1.GetHomeLiveRequest"> 
  * Use `create(GetHomeLiveRequestSchema)` to create a new message.
  */
 export const GetHomeLiveRequestSchema: GenMessage<GetHomeLiveRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 12);
+  messageDesc(file_kitsulan_home_v1_home, 3);
 
 /**
  * @generated from message kitsulan.home.v1.GetHomeLiveResponse
@@ -403,7 +133,7 @@ export type GetHomeLiveResponse = Message<"kitsulan.home.v1.GetHomeLiveResponse"
  * Use `create(GetHomeLiveResponseSchema)` to create a new message.
  */
 export const GetHomeLiveResponseSchema: GenMessage<GetHomeLiveResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 13);
+  messageDesc(file_kitsulan_home_v1_home, 4);
 
 /**
  * Карточка закреплённого сообщества.
@@ -412,7 +142,7 @@ export const GetHomeLiveResponseSchema: GenMessage<GetHomeLiveResponse> = /*@__P
  */
 export type HomeCard = Message<"kitsulan.home.v1.HomeCard"> & {
   /**
-   * @generated from field: kitsulan.home.v1.CommunityRef community = 1;
+   * @generated from field: kitsulan.page.v1.CommunityRef community = 1;
    */
   community?: CommunityRef | undefined;
 
@@ -443,7 +173,7 @@ export type HomeCard = Message<"kitsulan.home.v1.HomeCard"> & {
  * Use `create(HomeCardSchema)` to create a new message.
  */
 export const HomeCardSchema: GenMessage<HomeCard> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 14);
+  messageDesc(file_kitsulan_home_v1_home, 5);
 
 /**
  * @generated from message kitsulan.home.v1.JoinGuildFromHomeRequest
@@ -460,7 +190,7 @@ export type JoinGuildFromHomeRequest = Message<"kitsulan.home.v1.JoinGuildFromHo
  * Use `create(JoinGuildFromHomeRequestSchema)` to create a new message.
  */
 export const JoinGuildFromHomeRequestSchema: GenMessage<JoinGuildFromHomeRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 15);
+  messageDesc(file_kitsulan_home_v1_home, 6);
 
 /**
  * @generated from message kitsulan.home.v1.JoinGuildFromHomeResponse
@@ -477,7 +207,7 @@ export type JoinGuildFromHomeResponse = Message<"kitsulan.home.v1.JoinGuildFromH
  * Use `create(JoinGuildFromHomeResponseSchema)` to create a new message.
  */
 export const JoinGuildFromHomeResponseSchema: GenMessage<JoinGuildFromHomeResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 16);
+  messageDesc(file_kitsulan_home_v1_home, 7);
 
 /**
  * @generated from message kitsulan.home.v1.AckHomeRequest
@@ -503,7 +233,7 @@ export type AckHomeRequest = Message<"kitsulan.home.v1.AckHomeRequest"> & {
  * Use `create(AckHomeRequestSchema)` to create a new message.
  */
 export const AckHomeRequestSchema: GenMessage<AckHomeRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 17);
+  messageDesc(file_kitsulan_home_v1_home, 8);
 
 /**
  * @generated from message kitsulan.home.v1.AckHomeResponse
@@ -525,64 +255,7 @@ export type AckHomeResponse = Message<"kitsulan.home.v1.AckHomeResponse"> & {
  * Use `create(AckHomeResponseSchema)` to create a new message.
  */
 export const AckHomeResponseSchema: GenMessage<AckHomeResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_home_v1_home, 18);
-
-/**
- * На широком экране «половина» встаёт рядом с соседней половиной; на узком —
- * всё в одну колонку.
- *
- * @generated from enum kitsulan.home.v1.HomeBlockWidth
- */
-export enum HomeBlockWidth {
-  /**
-   * @generated from enum value: HOME_BLOCK_WIDTH_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: HOME_BLOCK_WIDTH_FULL = 1;
-   */
-  FULL = 1,
-
-  /**
-   * @generated from enum value: HOME_BLOCK_WIDTH_HALF = 2;
-   */
-  HALF = 2,
-}
-
-/**
- * Describes the enum kitsulan.home.v1.HomeBlockWidth.
- */
-export const HomeBlockWidthSchema: GenEnum<HomeBlockWidth> = /*@__PURE__*/
-  enumDesc(file_kitsulan_home_v1_home, 0);
-
-/**
- * Кому показывать блок (Р115): новичок — пока не нажал «Понятно».
- *
- * @generated from enum kitsulan.home.v1.HomeAudience
- */
-export enum HomeAudience {
-  /**
-   * @generated from enum value: HOME_AUDIENCE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: HOME_AUDIENCE_EVERYONE = 1;
-   */
-  EVERYONE = 1,
-
-  /**
-   * @generated from enum value: HOME_AUDIENCE_NEWCOMERS = 2;
-   */
-  NEWCOMERS = 2,
-}
-
-/**
- * Describes the enum kitsulan.home.v1.HomeAudience.
- */
-export const HomeAudienceSchema: GenEnum<HomeAudience> = /*@__PURE__*/
-  enumDesc(file_kitsulan_home_v1_home, 1);
+  messageDesc(file_kitsulan_home_v1_home, 9);
 
 /**
  * @generated from service kitsulan.home.v1.HomeService

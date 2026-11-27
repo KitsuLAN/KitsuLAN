@@ -14,20 +14,20 @@ import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {create} from '@bufbuild/protobuf';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {
+	Audience,
+	type Block,
+	BlockSchema,
+	BlockWidth,
+	CommunitiesBlockSchema,
 	CommunityRefSchema,
-	HomeAudience,
-	type HomeBlock,
-	HomeBlockSchema,
-	HomeBlockWidth,
-	HomeCommunitiesSchema,
-	HomeEmbedSchema,
-	HomeLinkSchema,
-	HomeLinksSchema,
-	type HomeNotice,
-	HomeNoticeSchema,
-	HomePageSchema,
-	HomeTextSchema,
-} from '@kitsulan/proto/kitsulan/home/v1/home_pb';
+	EmbedBlockSchema,
+	LinkSchema,
+	LinksBlockSchema,
+	type Notice,
+	NoticeSchema,
+	PageSchema,
+	TextBlockSchema,
+} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -74,7 +74,7 @@ const EMBED_OWN_DOMAIN = msg({
 	message: 'Pages from the domain of the client or the instance cannot be embedded.',
 	comment: 'Error under the address of an embedded page in the instance home page editor.',
 });
-/** Пределы контракта (`home.v1.HomeEmbed`, `HomePage`). */
+/** Пределы контракта (`home.v1.EmbedBlock`, `Page`). */
 const MAX_EMBEDS = 5;
 const EMBED_HEIGHTS = {min: 240, max: 1600, default: 720};
 const ADD_LINK = msg({message: 'Add a link', comment: 'Adds one more link to a links block of the instance home page.'});
@@ -110,19 +110,19 @@ const DRAG = msg({message: 'Drag to reorder', comment: 'Handle of an instance ho
 interface Item {
 	/** Ключ для React: id блока или временный — у нового блока id выдаст сервер. */
 	readonly key: string;
-	readonly block: HomeBlock;
+	readonly block: Block;
 }
 
 function items(): Array<Item> {
 	return HomeStore.page.blocks.map((block) => ({key: block.id.toString(), block}));
 }
 
-function newBlock(kind: HomeBlock['kind']): Item {
+function newBlock(kind: Block['kind']): Item {
 	return {
 		key: crypto.randomUUID(),
-		block: create(HomeBlockSchema, {
-			width: HomeBlockWidth.FULL,
-			audience: HomeAudience.EVERYONE,
+		block: create(BlockSchema, {
+			width: BlockWidth.FULL,
+			audience: Audience.EVERYONE,
 			kind,
 		}),
 	};
@@ -189,7 +189,7 @@ const CommunitiesEditor = observer(
 	},
 );
 
-function BlockEditor({item, onChange}: {item: Item; onChange: (block: HomeBlock) => void}) {
+function BlockEditor({item, onChange}: {item: Item; onChange: (block: Block) => void}) {
 	const {i18n} = useLingui();
 	const {block} = item;
 	const kind = block.kind;
@@ -204,7 +204,7 @@ function BlockEditor({item, onChange}: {item: Item; onChange: (block: HomeBlock)
 					onChange={(event) =>
 						onChange({
 							...block,
-							kind: {case: 'text', value: create(HomeTextSchema, {markdown: event.target.value})},
+							kind: {case: 'text', value: create(TextBlockSchema, {markdown: event.target.value})},
 						})
 					}
 				/>
@@ -212,7 +212,7 @@ function BlockEditor({item, onChange}: {item: Item; onChange: (block: HomeBlock)
 		case 'links': {
 			const links = kind.value.links;
 			const setLinks = (next: typeof links) =>
-				onChange({...block, kind: {case: 'links', value: create(HomeLinksSchema, {links: next})}});
+				onChange({...block, kind: {case: 'links', value: create(LinksBlockSchema, {links: next})}});
 			return (
 				<div className={styles.links}>
 					{links.map((link, index) => (
@@ -250,7 +250,7 @@ function BlockEditor({item, onChange}: {item: Item; onChange: (block: HomeBlock)
 						<button
 							type="button"
 							className={styles.addInline}
-							onClick={() => setLinks([...links, create(HomeLinkSchema, {})])}
+							onClick={() => setLinks([...links, create(LinkSchema, {})])}
 						>
 							{i18n._(ADD_LINK)}
 						</button>
@@ -261,7 +261,7 @@ function BlockEditor({item, onChange}: {item: Item; onChange: (block: HomeBlock)
 		case 'embed': {
 			const embed = kind.value;
 			const set = (patch: Partial<typeof embed>) =>
-				onChange({...block, kind: {case: 'embed', value: create(HomeEmbedSchema, {...embed, ...patch})}});
+				onChange({...block, kind: {case: 'embed', value: create(EmbedBlockSchema, {...embed, ...patch})}});
 			const check = checkEmbed(embed.url);
 			return (
 				<div className={styles.links}>
@@ -312,7 +312,7 @@ function BlockEditor({item, onChange}: {item: Item; onChange: (block: HomeBlock)
 							...block,
 							kind: {
 								case: 'communities',
-								value: create(HomeCommunitiesSchema, {
+								value: create(CommunitiesBlockSchema, {
 									communities: refs.map((guildId) => create(CommunityRefSchema, {guildId})),
 								}),
 							},
@@ -325,17 +325,17 @@ function BlockEditor({item, onChange}: {item: Item; onChange: (block: HomeBlock)
 	}
 }
 
-function NoticeEditor({notice, onChange}: {notice: HomeNotice | undefined; onChange: (n: HomeNotice | undefined) => void}) {
+function NoticeEditor({notice, onChange}: {notice: Notice | undefined; onChange: (n: Notice | undefined) => void}) {
 	const {i18n} = useLingui();
 	if (notice === undefined) {
 		return (
-			<button type="button" className={styles.addInline} onClick={() => onChange(create(HomeNoticeSchema, {}))}>
+			<button type="button" className={styles.addInline} onClick={() => onChange(create(NoticeSchema, {}))}>
 				{i18n._(ADD_NOTICE)}
 			</button>
 		);
 	}
 	// Новый текст — новое объявление: id 0, сервер выдаст свой, и закрытое прежнее покажется снова.
-	const set = (patch: Partial<HomeNotice>) => onChange({...notice, ...patch});
+	const set = (patch: Partial<Notice>) => onChange({...notice, ...patch});
 	return (
 		<div className={styles.notice}>
 			<div className={styles.linkRow}>
@@ -396,7 +396,7 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 	// Адрес с домена клиента сервер не узнает — такой блок не сохраняется вовсе.
 	const badEmbed = embeds.some((item) => item.block.kind.case === 'embed' && !checkEmbed(item.block.kind.value.url).ok);
 
-	const change = (key: string, block: HomeBlock) =>
+	const change = (key: string, block: Block) =>
 		setDraft(draft.map((item) => (item.key === key ? {key, block} : item)));
 
 	const drop = (event: DragEvent, target: string) => {
@@ -415,7 +415,7 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 		setSaving(true);
 		setError(null);
 		try {
-			const page = create(HomePageSchema, {blocks: draft.map((item) => item.block), notice});
+			const page = create(PageSchema, {blocks: draft.map((item) => item.block), notice});
 			await homeApi().home.updateInstanceHome({expectedVersion: baseVersion, page});
 			if (description !== null) {
 				await homeApi().instance.updateInstanceSettings({description});
@@ -476,16 +476,16 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 							value={item.block.width}
 							onChange={(event) => change(item.key, {...item.block, width: Number(event.target.value)})}
 						>
-							<option value={HomeBlockWidth.FULL}>{i18n._(FULL)}</option>
-							<option value={HomeBlockWidth.HALF}>{i18n._(HALF)}</option>
+							<option value={BlockWidth.FULL}>{i18n._(FULL)}</option>
+							<option value={BlockWidth.HALF}>{i18n._(HALF)}</option>
 						</select>
 						<select
 							className={styles.select}
 							value={item.block.audience}
 							onChange={(event) => change(item.key, {...item.block, audience: Number(event.target.value)})}
 						>
-							<option value={HomeAudience.EVERYONE}>{i18n._(TO_EVERYONE)}</option>
-							<option value={HomeAudience.NEWCOMERS}>{i18n._(TO_NEWCOMERS)}</option>
+							<option value={Audience.EVERYONE}>{i18n._(TO_EVERYONE)}</option>
+							<option value={Audience.NEWCOMERS}>{i18n._(TO_NEWCOMERS)}</option>
 						</select>
 						<button
 							type="button"
@@ -504,7 +504,7 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 				<button
 					type="button"
 					className={styles.addInline}
-					onClick={() => setDraft([...draft, newBlock({case: 'text', value: create(HomeTextSchema, {})})])}
+					onClick={() => setDraft([...draft, newBlock({case: 'text', value: create(TextBlockSchema, {})})])}
 				>
 					{i18n._(ADD_TEXT)}
 				</button>
@@ -514,7 +514,7 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 					onClick={() =>
 						setDraft([
 							...draft,
-							newBlock({case: 'links', value: create(HomeLinksSchema, {links: [create(HomeLinkSchema, {})]})}),
+							newBlock({case: 'links', value: create(LinksBlockSchema, {links: [create(LinkSchema, {})]})}),
 						])
 					}
 				>
@@ -524,7 +524,7 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 					type="button"
 					className={styles.addInline}
 					onClick={() =>
-						setDraft([...draft, newBlock({case: 'communities', value: create(HomeCommunitiesSchema, {})})])
+						setDraft([...draft, newBlock({case: 'communities', value: create(CommunitiesBlockSchema, {})})])
 					}
 				>
 					{i18n._(ADD_COMMUNITIES)}
@@ -533,7 +533,7 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 					<button
 						type="button"
 						className={styles.addInline}
-						onClick={() => setDraft([...draft, newBlock({case: 'embed', value: create(HomeEmbedSchema, {})})])}
+						onClick={() => setDraft([...draft, newBlock({case: 'embed', value: create(EmbedBlockSchema, {})})])}
 					>
 						{i18n._(ADD_EMBED)}
 					</button>

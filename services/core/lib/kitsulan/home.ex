@@ -10,7 +10,7 @@ defmodule Kitsulan.Home do
 
   alias Kitsulan.{Error, Guilds, Repo}
   alias Kitsulan.Home.{Page, Row}
-  alias Kitsulan.Home.V1
+  alias Kitsulan.Page.V1, as: P
 
   @topic "instance"
 
@@ -18,11 +18,11 @@ defmodule Kitsulan.Home do
   def topic, do: @topic
 
   @doc "Текущие версия и страница; пока главную не задали — `{0, пустая}`."
-  @spec current() :: {non_neg_integer(), V1.HomePage.t()}
+  @spec current() :: {non_neg_integer(), P.Page.t()}
   def current do
     case Repo.get(Row, 1) do
-      nil -> {0, %V1.HomePage{}}
-      row -> {row.version, V1.HomePage.decode(row.page)}
+      nil -> {0, %P.Page{}}
+      row -> {row.version, P.Page.decode(row.page)}
     end
   end
 
@@ -31,24 +31,24 @@ defmodule Kitsulan.Home do
   администратор: другая — `{:conflict, версия, страница}`. `own_host` — домен
   инстанса: встраивать страницы с него нельзя (Р118).
   """
-  @spec update(non_neg_integer(), non_neg_integer(), V1.HomePage.t(), String.t()) ::
-          {:ok, non_neg_integer(), V1.HomePage.t()}
-          | {:conflict, non_neg_integer(), V1.HomePage.t()}
+  @spec update(non_neg_integer(), non_neg_integer(), P.Page.t(), String.t()) ::
+          {:ok, non_neg_integer(), P.Page.t()}
+          | {:conflict, non_neg_integer(), P.Page.t()}
           | {:error, Error.t()}
-  def update(actor_id, expected_version, %V1.HomePage{} = page, own_host) do
+  def update(actor_id, expected_version, %P.Page{} = page, own_host) do
     with {:ok, page} <- Page.check(page, actor_id, own_host) do
       Repo.transaction(fn ->
         row = locked_row()
 
         if row.version != expected_version,
-          do: Repo.rollback({:conflict, row.version, V1.HomePage.decode(row.page)})
+          do: Repo.rollback({:conflict, row.version, P.Page.decode(row.page)})
 
         version = row.version + 1
 
         row
         |> Ecto.Changeset.change(
           version: version,
-          page: V1.HomePage.encode(page),
+          page: P.Page.encode(page),
           updated_by: actor_id
         )
         |> Repo.update!()
@@ -93,7 +93,7 @@ defmodule Kitsulan.Home do
 
   # Строка под блокировкой; первая правка её создаёт (версия 0, пустая страница).
   defp locked_row do
-    Repo.insert!(%Row{id: 1, version: 0, page: V1.HomePage.encode(%V1.HomePage{})},
+    Repo.insert!(%Row{id: 1, version: 0, page: P.Page.encode(%P.Page{})},
       on_conflict: :nothing
     )
 

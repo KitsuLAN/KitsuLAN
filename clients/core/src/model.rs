@@ -32,7 +32,7 @@ const BLOCKS: &[u8] = b"a/b/";
 const DIRECT: &[u8] = b"a/d/";
 const GUILDS: &[u8] = b"g/";
 const USERS: &[u8] = b"u/";
-/// Главная инстанса (Ш5.4а): `home.v1.HomePage` байтами — ядро её не разбирает.
+/// Главная инстанса (Ш5.4а): `page.v1.Page` байтами — ядро её не разбирает.
 const HOME: &[u8] = b"i/home";
 /// Сообщество: версия, своё участие, счётчики (`GuildSync` без структуры).
 const META: u8 = b'm';

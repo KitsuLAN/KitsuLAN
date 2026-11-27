@@ -3,12 +3,12 @@ defmodule Kitsulan.Home.Page do
   Проверка страницы главной перед записью (Ш5.4а, Р116, Р121): пределы,
   адреса ссылок, закреплённые сообщества, встроенные страницы (Ш5.4б, Р118),
   id новых блоков и объявления.
-  Страница — `home.v1.HomePage` как есть: ядро не раскладывает её по
+  Страница — `page.v1.Page` как есть: ядро не раскладывает её по
   таблицам, клиенту уходит та же структура.
   """
 
   alias Kitsulan.{Error, Guilds, Snowflake}
-  alias Kitsulan.Home.V1
+  alias Kitsulan.Page.V1, as: P
 
   @max_bytes 64 * 1024
   @max_blocks 50
@@ -31,9 +31,9 @@ defmodule Kitsulan.Home.Page do
   домена инстанса. Возвращает страницу с выданными id и умолчаниями ширины,
   аудитории и высоты рамки.
   """
-  @spec check(V1.HomePage.t(), non_neg_integer(), String.t()) ::
-          {:ok, V1.HomePage.t()} | {:error, Error.t()}
-  def check(%V1.HomePage{} = page, actor_id, own_host) do
+  @spec check(P.Page.t(), non_neg_integer(), String.t()) ::
+          {:ok, P.Page.t()} | {:error, Error.t()}
+  def check(%P.Page{} = page, actor_id, own_host) do
     with :ok <-
            count(
              page.blocks,
@@ -45,9 +45,9 @@ defmodule Kitsulan.Home.Page do
          :ok <- communities(blocks, actor_id),
          :ok <- embeds(blocks, own_host),
          {:ok, notice} <- notice(page.notice) do
-      page = %V1.HomePage{page | blocks: blocks, notice: notice}
+      page = %P.Page{page | blocks: blocks, notice: notice}
 
-      if byte_size(V1.HomePage.encode(page)) <= @max_bytes,
+      if byte_size(P.Page.encode(page)) <= @max_bytes,
         do: {:ok, page},
         else: {:error, Error.invalid("page", "главная больше #{div(@max_bytes, 1024)} КиБ")}
     end
@@ -72,29 +72,29 @@ defmodule Kitsulan.Home.Page do
     end
   end
 
-  defp block(%V1.HomeBlock{kind: nil}, field),
+  defp block(%P.Block{kind: nil}, field),
     do: {:error, Error.invalid(field, "у блока нет содержимого")}
 
-  defp block(%V1.HomeBlock{} = block, field) do
+  defp block(%P.Block{} = block, field) do
     with :ok <- kind(block.kind, field) do
       {:ok,
-       %V1.HomeBlock{
+       %P.Block{
          block
          | id: if(block.id == 0, do: Snowflake.next_id(), else: block.id),
            kind: kind_defaults(block.kind),
-           width: default(block.width, :HOME_BLOCK_WIDTH_UNSPECIFIED, :HOME_BLOCK_WIDTH_FULL),
-           audience: default(block.audience, :HOME_AUDIENCE_UNSPECIFIED, :HOME_AUDIENCE_EVERYONE)
+           width: default(block.width, :BLOCK_WIDTH_UNSPECIFIED, :BLOCK_WIDTH_FULL),
+           audience: default(block.audience, :AUDIENCE_UNSPECIFIED, :AUDIENCE_EVERYONE)
        }}
     end
   end
 
-  defp kind({:text, %V1.HomeText{markdown: markdown}}, field) do
+  defp kind({:text, %P.TextBlock{markdown: markdown}}, field) do
     if String.length(markdown) <= @max_text,
       do: :ok,
       else: {:error, Error.invalid("#{field}.text", "текст — не больше #{@max_text} символов")}
   end
 
-  defp kind({:links, %V1.HomeLinks{links: links}}, field) do
+  defp kind({:links, %P.LinksBlock{links: links}}, field) do
     with :ok <- count(links, @max_links, "#{field}.links", "ссылок — не больше #{@max_links}") do
       links
       |> Enum.with_index()
@@ -102,7 +102,7 @@ defmodule Kitsulan.Home.Page do
     end
   end
 
-  defp kind({:communities, %V1.HomeCommunities{communities: refs}}, field) do
+  defp kind({:communities, %P.CommunitiesBlock{communities: refs}}, field) do
     refs
     |> Enum.with_index()
     |> Enum.find_value(:ok, fn {ref, index} ->
@@ -110,7 +110,7 @@ defmodule Kitsulan.Home.Page do
     end)
   end
 
-  defp kind({:embed, %V1.HomeEmbed{} = embed}, field) do
+  defp kind({:embed, %P.EmbedBlock{} = embed}, field) do
     cond do
       String.length(embed.url) > @max_url or not embed_url?(embed.url) ->
         {:error,
@@ -132,14 +132,14 @@ defmodule Kitsulan.Home.Page do
     end
   end
 
-  defp kind_defaults({:embed, %V1.HomeEmbed{} = embed}) do
+  defp kind_defaults({:embed, %P.EmbedBlock{} = embed}) do
     height = if embed.height == 0, do: @default_embed_height, else: embed.height
-    {:embed, %V1.HomeEmbed{embed | title: String.trim(embed.title), height: height}}
+    {:embed, %P.EmbedBlock{embed | title: String.trim(embed.title), height: height}}
   end
 
   defp kind_defaults(kind), do: kind
 
-  defp link_error(%V1.HomeLink{title: title, url: url}, field) do
+  defp link_error(%P.Link{title: title, url: url}, field) do
     title_length = title |> String.trim() |> String.length()
 
     cond do
@@ -180,7 +180,7 @@ defmodule Kitsulan.Home.Page do
   # это другой origin (`docs/REVIEW_home_page.md` § 4.4).
   defp embeds(blocks, own_host) do
     embeds =
-      for {%V1.HomeBlock{kind: {:embed, embed}}, index} <- Enum.with_index(blocks),
+      for {%P.Block{kind: {:embed, embed}}, index} <- Enum.with_index(blocks),
           do: {embed, index}
 
     own_host = String.downcase(own_host)
@@ -201,18 +201,18 @@ defmodule Kitsulan.Home.Page do
   end
 
   # Сообщества других инстансов — веха 2 (Р95, Р121): контракт их уже несёт.
-  defp ref_error(%V1.CommunityRef{instance_key: key}, field) when key != "",
+  defp ref_error(%P.CommunityRef{instance_key: key}, field) when key != "",
     do: {:error, Error.invalid("#{field}.instance_key", "сообщества других инстансов — позже")}
 
-  defp ref_error(%V1.CommunityRef{guild_id: 0}, field),
+  defp ref_error(%P.CommunityRef{guild_id: 0}, field),
     do: {:error, Error.invalid("#{field}.guild_id", "нет id сообщества")}
 
-  defp ref_error(%V1.CommunityRef{}, _field), do: nil
+  defp ref_error(%P.CommunityRef{}, _field), do: nil
 
   # Всего на странице — не больше 25; закрепить можно только сообщество, где
   # состоит сам администратор (решение к Ш5.4а).
   defp communities(blocks, actor_id) do
-    pinned = pinned_ids(%V1.HomePage{blocks: blocks})
+    pinned = pinned_ids(%P.Page{blocks: blocks})
     mine = MapSet.new(Guilds.member_guild_ids(actor_id))
 
     cond do
@@ -229,11 +229,11 @@ defmodule Kitsulan.Home.Page do
   end
 
   @doc "Id закреплённых сообществ этого инстанса — по порядку страницы, без повторов."
-  @spec pinned_ids(V1.HomePage.t()) :: [non_neg_integer()]
-  def pinned_ids(%V1.HomePage{blocks: blocks}) do
+  @spec pinned_ids(P.Page.t()) :: [non_neg_integer()]
+  def pinned_ids(%P.Page{blocks: blocks}) do
     for(
-      %V1.HomeBlock{kind: {:communities, %V1.HomeCommunities{communities: refs}}} <- blocks,
-      %V1.CommunityRef{instance_key: "", guild_id: id} <- refs,
+      %P.Block{kind: {:communities, %P.CommunitiesBlock{communities: refs}}} <- blocks,
+      %P.CommunityRef{instance_key: "", guild_id: id} <- refs,
       do: id
     )
     |> Enum.uniq()
@@ -241,7 +241,7 @@ defmodule Kitsulan.Home.Page do
 
   defp notice(nil), do: {:ok, nil}
 
-  defp notice(%V1.HomeNotice{} = notice) do
+  defp notice(%P.Notice{} = notice) do
     text = String.trim(notice.text)
 
     cond do
@@ -256,7 +256,7 @@ defmodule Kitsulan.Home.Page do
 
       true ->
         id = if notice.id == 0, do: Snowflake.next_id(), else: notice.id
-        {:ok, %V1.HomeNotice{notice | id: id, text: text}}
+        {:ok, %P.Notice{notice | id: id, text: text}}
     end
   end
 
