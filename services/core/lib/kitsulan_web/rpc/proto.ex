@@ -137,7 +137,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       owner_id: guild.owner_id,
       default_notification_level:
         Map.fetch!(@notification_levels, guild.default_notification_level),
-      invites_paused: guild.invites_paused
+      invites_paused: guild.invites_paused,
+      join_from_home: guild.join_from_home
     }
   end
 
@@ -363,7 +364,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   проверка.
   """
   def user_settings_changes(%Kitsulan.Settings.V1.SetUserSettingsRequest{} = request) do
-    Enum.reduce(AccountFields.names(), %{}, fn name, changes ->
+    Enum.reduce(AccountFields.settable_names(), %{}, fn name, changes ->
       case Map.fetch!(request, name) do
         nil -> changes
         value -> Map.put(changes, name, account_change(name, value))

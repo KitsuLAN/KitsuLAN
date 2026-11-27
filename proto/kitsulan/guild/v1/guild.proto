@@ -54,8 +54,13 @@ message Guild {
   // MENTIONS.
   kitsulan.settings.v1.NotificationLevel default_notification_level = 6;
   // Пауза инвайтов (Р44): вступить и зарегистрироваться по инвайту гильдии
-  // нельзя; участников не касается. Ставит `manage_guild`.
+  // нельзя; участников не касается. Ставит `manage_guild`. Закрывает и вход
+  // с главной инстанса.
   bool invites_paused = 7;
+  // Вход с главной инстанса (Р114): если администратор инстанса закрепил
+  // сообщество на главной, вступить можно без инвайта. Согласие самого
+  // сообщества — ставит `manage_guild`.
+  bool join_from_home = 8;
 }
 
 enum ChannelKind {
@@ -314,6 +319,7 @@ message UpdateGuildRequest {
   optional bytes icon_blake3 = 4;
   optional kitsulan.settings.v1.NotificationLevel default_notification_level = 5;
   optional bool invites_paused = 6;
+  optional bool join_from_home = 7;
 }
 
 message UpdateGuildResponse {

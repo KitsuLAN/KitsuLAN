@@ -110,6 +110,7 @@ defmodule Kitsulan.Guild.V1.Guild do
     enum: true
 
   field :invites_paused, 7, type: :bool, json_name: "invitesPaused"
+  field :join_from_home, 8, type: :bool, json_name: "joinFromHome"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -288,6 +289,7 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     enum: true
 
   field :invites_paused, 6, proto3_optional: true, type: :bool, json_name: "invitesPaused"
+  field :join_from_home, 7, proto3_optional: true, type: :bool, json_name: "joinFromHome"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do

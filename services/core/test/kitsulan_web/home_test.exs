@@ -5,12 +5,14 @@ defmodule KitsulanWeb.HomeTest do
   import KitsulanWeb.{GatewayHelpers, RpcHelpers}
 
   alias Kitsulan.Gateway.V1, as: GW
+  alias Kitsulan.Guild.V1, as: G
   alias Kitsulan.Home.V1, as: H
   alias Kitsulan.Instance.V1, as: Inst
   alias KitsulanWeb.GatewayClient, as: Client
 
   @home "kitsulan.home.v1.HomeService"
   @instance "kitsulan.instance.v1.InstanceService"
+  @guilds "kitsulan.guild.v1.GuildService"
 
   setup_all :start_gateway
   setup [:put_client_ip, :reset_runtime, :gateway_world]
@@ -143,5 +145,105 @@ defmodule KitsulanWeb.HomeTest do
 
     assert {:error, "invalid_argument", _, _} =
              call(conn, @instance, "UpdateInstanceSettings", long, token: ctx.owner)
+  end
+
+  # Второе сообщество владельца, где лиса не состоит, — закреплено на главной.
+  defp pinned_factorio(conn, ctx) do
+    {:ok, %{guild: guild}} =
+      call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Factorio"},
+        token: ctx.owner
+      )
+
+    {:ok, _} = update(conn, ctx.owner, 0, %H.HomePage{blocks: [pinned([guild.guild_id])]})
+    guild.guild_id
+  end
+
+  defp live(conn, token) do
+    {:ok, live} = call(conn, @home, "GetHomeLive", %H.GetHomeLiveRequest{}, token: token)
+    live
+  end
+
+  defp join(conn, token, guild_id),
+    do:
+      call(conn, @home, "JoinGuildFromHome", %H.JoinGuildFromHomeRequest{guild_id: guild_id},
+        token: token
+      )
+
+  defp set_guild(conn, ctx, guild_id, changes) do
+    request = struct(G.UpdateGuildRequest, [guild_id: guild_id] ++ changes)
+    {:ok, _} = call(conn, @guilds, "UpdateGuild", request, token: ctx.owner)
+  end
+
+  test "вход с главной: только с согласия сообщества и без паузы инвайтов (Р114)",
+       %{conn: conn, port: port} = ctx do
+    factorio = pinned_factorio(conn, ctx)
+    {fox, _, _} = sync(port, ctx.user)
+
+    assert %{cards: [card], refresh_after_ms: 30_000} = live(conn, ctx.user)
+    assert {card.community.guild_id, card.preview.guild.name} == {factorio, "Factorio"}
+    assert {card.member, card.joinable, card.preview.member_count} == {false, false, 1}
+
+    # Сообщество не открыло вход с главной.
+    assert {:error, "permission_denied", _, _} = join(conn, ctx.user, factorio)
+
+    set_guild(conn, ctx, factorio, join_from_home: true, invites_paused: true)
+    assert %{cards: [%{joinable: false}]} = live(conn, ctx.user)
+    assert {:error, "permission_denied", _, _} = join(conn, ctx.user, factorio)
+
+    set_guild(conn, ctx, factorio, invites_paused: false)
+    assert %{cards: [%{joinable: true}]} = live(conn, ctx.user)
+    assert {:ok, %{guild_id: ^factorio}} = join(conn, ctx.user, factorio)
+
+    # Сообщество приходит событием, как при входе по инвайту.
+    {_fox, _, created} = event(fox, :guild_created)
+    assert created.snapshot.guild.guild_id == factorio
+    assert %{cards: [%{member: true, preview: %{member_count: 2}}]} = live(conn, ctx.user)
+
+    # Повтор — уже участник, без ошибки.
+    assert {:ok, _} = join(conn, ctx.user, factorio)
+  end
+
+  test "вступить можно только в закреплённое сообщество", %{conn: conn} = ctx do
+    {:ok, %{guild: other}} =
+      call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Другое"}, token: ctx.owner)
+
+    set_guild(conn, ctx, other.guild_id, join_from_home: true)
+    assert {:error, "not_found", _, _} = join(conn, ctx.user, other.guild_id)
+  end
+
+  test "отметки главной мутацией: «видел» по максимуму, «Понятно» только включается",
+       %{port: port} = ctx do
+    {phone, _, _} = sync(port, ctx.user)
+    {desk, _, _} = sync(port, ctx.user)
+
+    ack = fn client, id, seen, dismiss ->
+      mutation = %GW.Mutation{
+        mutation_id: id,
+        kind: {:ack_home, %H.AckHomeRequest{seen_version: seen, dismiss_welcome: dismiss}}
+      }
+
+      client = send_kind(client, :mutation, mutation)
+
+      {client, %GW.ServerFrame{kind: {:mutation_result, result}}} =
+        Client.recv_until(client, &match?(%GW.ServerFrame{kind: {:mutation_result, _}}, &1))
+
+      {client, H.AckHomeResponse.decode(result.response)}
+    end
+
+    {phone, first} = ack.(phone, 1, 3, true)
+    assert {first.seen_version, first.welcome_dismissed} == {3, true}
+
+    # Старая версия и «не нажимал» с другого устройства ничего не откатывают.
+    {_desk, second} = ack.(desk, 2, 1, false)
+    assert {second.seen_version, second.welcome_dismissed} == {3, true}
+
+    # Другое устройство узнаёт событием настроек, новая сессия — в Synced.
+    {_phone, _, %{settings: settings}} = event(phone, :user_settings_updated)
+    assert {settings.home_seen_version, settings.home_welcome_dismissed} == {3, true}
+
+    {_, synced, _} = sync(port, ctx.user)
+
+    assert {synced.user_settings.home_seen_version, synced.user_settings.home_welcome_dismissed} ==
+             {3, true}
   end
 end

@@ -196,6 +196,12 @@ message UserSettings {
   optional bytes client_preferences = 25;
   // Растёт с каждой записью `client_preferences`; 0 — их ещё не писали.
   uint64 client_preferences_version = 26;
+
+  // Главная инстанса (Ш5.4а, Р115) — только через `home.v1.AckHome`, в
+  // `SetUserSettingsRequest` их нет: до какой версии человек видел главную
+  // (меньше версии потока — точка «новое») и нажал ли «Понятно».
+  optional uint64 home_seen_version = 27;
+  optional bool home_welcome_dismissed = 28;
 }
 
 service SettingsService {

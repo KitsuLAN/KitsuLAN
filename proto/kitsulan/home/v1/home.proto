@@ -7,11 +7,25 @@ syntax = "proto3";
 // (Р111); до входа — визитка `common.v1.InstanceInfo.description`.
 package kitsulan.home.v1;
 
+import "kitsulan/guild/v1/guild.proto";
+
 service HomeService {
   // Заменить страницу целиком (только администратор инстанса, Р113).
   // `expected_version` — версия, которую правил администратор: другая —
   // `CONFLICT`, текущая страница — в подробностях (`HomeState`).
   rpc UpdateInstanceHome(UpdateInstanceHomeRequest) returns (UpdateInstanceHomeResponse);
+  // Живые карточки закреплённых сообществ: участники, в сети, вступил ли сам.
+  // Клиент спрашивает, пока главная на экране; ответ годен `refresh_after_ms`.
+  rpc GetHomeLive(GetHomeLiveRequest) returns (GetHomeLiveResponse);
+  // Вступить в закреплённое сообщество без инвайта (Р114): оно закреплено,
+  // само разрешило вход с главной, человек не забанен, инвайты не на паузе.
+  // Дальше — как `guild.v1.JoinByInvite`: сообщество приходит событием.
+  rpc JoinGuildFromHome(JoinGuildFromHomeRequest) returns (JoinGuildFromHomeResponse);
+  // Отметки человека (Р115): до какой версии видел главную и «Понятно» под
+  // приветствием. Офлайн-действие, мутация шлюза; «видел» сливается по
+  // наибольшей версии, «Понятно» только включается. Хранятся в настройках
+  // аккаунта (`settings.v1.UserSettings.home_*`) — на всех устройствах.
+  rpc AckHome(AckHomeRequest) returns (AckHomeResponse);
 }
 
 // Страница целиком. Пределы: 64 КиБ закодированной, 50 блоков, 25
@@ -107,4 +121,45 @@ message UpdateInstanceHomeResponse {
   // `InstanceHomeUpdated` всем сессиям, и этой тоже.
   uint64 version = 1;
   HomePage page = 2;
+}
+
+message GetHomeLiveRequest {}
+
+message GetHomeLiveResponse {
+  // По порядку закрепов на странице; сообщества, которых больше нет, —
+  // пропущены.
+  repeated HomeCard cards = 1;
+  // Когда спросить снова.
+  uint32 refresh_after_ms = 2;
+}
+
+// Карточка закреплённого сообщества.
+message HomeCard {
+  CommunityRef community = 1;
+  // Сообщество, участники и «в сети» — как превью по инвайту.
+  kitsulan.guild.v1.GuildPreview preview = 2;
+  // Сам — участник: кнопка «Открыть».
+  bool member = 3;
+  // Можно вступить с главной: кнопка «Вступить»; нет — «вход по приглашению».
+  bool joinable = 4;
+}
+
+message JoinGuildFromHomeRequest {
+  fixed64 guild_id = 1;
+}
+
+message JoinGuildFromHomeResponse {
+  fixed64 guild_id = 1;
+}
+
+message AckHomeRequest {
+  // Версия главной, которую человек увидел; 0 — не менять.
+  uint64 seen_version = 1;
+  // Нажал «Понятно» под приветствием новичкам.
+  bool dismiss_welcome = 2;
+}
+
+message AckHomeResponse {
+  uint64 seen_version = 1;
+  bool welcome_dismissed = 2;
 }
