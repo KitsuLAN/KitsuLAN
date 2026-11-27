@@ -5,6 +5,7 @@ import {createConnectTransport} from '@connectrpc/connect-web';
 import {type Error as KitsulanError, ErrorSchema} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {DirectService} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import {GuildService} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import {HomeService} from '@kitsulan/proto/kitsulan/home/v1/home_pb';
 import {IdentityService} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {InstanceService} from '@kitsulan/proto/kitsulan/instance/v1/instance_pb';
 import {MessageService} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
@@ -21,6 +22,7 @@ export interface KitsulanApi {
 	readonly settings: Client<typeof SettingsService>;
 	readonly relationship: Client<typeof RelationshipService>;
 	readonly direct: Client<typeof DirectService>;
+	readonly home: Client<typeof HomeService>;
 }
 
 /** Адрес ядра → адрес команд: `https://chat.example` → `https://chat.example/rpc`. */
@@ -52,6 +54,7 @@ export function createKitsulanApi(instanceUrl: string, getToken: () => string | 
 		settings: createClient(SettingsService, transport),
 		relationship: createClient(RelationshipService, transport),
 		direct: createClient(DirectService, transport),
+		home: createClient(HomeService, transport),
 	};
 }
 

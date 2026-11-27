@@ -38572,3 +38572,23 @@ msgstr "Zoom in"
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
 msgid "Zoom out"
 msgstr "Zoom out"
+
+#. Card of a community pinned on the instance home page that does not allow joining from there.
+#: src/kitsulan/home/InstanceHome.tsx
+msgid "Invite only"
+msgstr "Invite only"
+
+#. Label of an instance home page block shown only to people who have not dismissed the welcome yet.
+#: src/kitsulan/home/InstanceHome.tsx
+msgid "For newcomers"
+msgstr "For newcomers"
+
+#. Heading of the personal part of the instance home page: communities the person is in.
+#: src/kitsulan/home/InstanceHome.tsx
+msgid "Your communities"
+msgstr "Your communities"
+
+#. Number of community members online on a card of the instance home page.
+#: src/kitsulan/home/InstanceHome.tsx
+msgid "{count} online"
+msgstr "{count} online"

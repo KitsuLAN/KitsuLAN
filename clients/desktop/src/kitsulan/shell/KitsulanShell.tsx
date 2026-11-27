@@ -2,7 +2,7 @@
 // Оболочка KitsuLAN (Ш5.3д, Р108, Р109): колонка инстансов и по окну Fluxer на место колонки.
 // Окна живут всё время — скрытые держат соединение, счётчики и уведомления; выбранное видно.
 
-import {type FrameToShell, frameName, unwrap} from '@app/kitsulan/shell/FrameProtocol';
+import {envelope, type FrameToShell, frameName, type ShellToFrame, unwrap} from '@app/kitsulan/shell/FrameProtocol';
 import {InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import type {ShellSlots, Slot} from '@app/kitsulan/shell/ShellSlots';
@@ -45,6 +45,9 @@ export function KitsulanShell({slots}: {slots: ShellSlots}) {
 	const state = useSyncExternalStore(slots.subscribe, slots.snapshot);
 	const frames = useRef(new Map<string, HTMLIFrameElement>());
 	const [startActiveId] = useState(state.activeId);
+
+	const post = (id: string, message: ShellToFrame) =>
+		frames.current.get(id)?.contentWindow?.postMessage(envelope(message), location.origin);
 
 	const register = (id: string, frame: HTMLIFrameElement | null) => {
 		if (frame === null) frames.current.delete(id);
@@ -91,7 +94,7 @@ export function KitsulanShell({slots}: {slots: ShellSlots}) {
 
 	return (
 		<div className={styles.shell}>
-			<InstanceColumn state={state} slots={slots} />
+			<InstanceColumn state={state} slots={slots} onReselect={(id) => post(id, {type: 'open-home'})} />
 			<main className={styles.frames}>
 				{state.slots.map((slot) => (
 					<ShellFrame
