@@ -109,6 +109,8 @@ defmodule Kitsulan.Gateway.V1.ClientFrame do
     type: Kitsulan.Gateway.V1.SubscribeMemberList,
     json_name: "subscribeMemberList",
     oneof: 0
+
+  field :mutation, 9, type: Kitsulan.Gateway.V1.Mutation, oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ServerFrame do
@@ -145,6 +147,11 @@ defmodule Kitsulan.Gateway.V1.ServerFrame do
   field :rate_limited, 9,
     type: Kitsulan.Gateway.V1.RateLimited,
     json_name: "rateLimited",
+    oneof: 0
+
+  field :mutation_result, 10,
+    type: Kitsulan.Gateway.V1.MutationResult,
+    json_name: "mutationResult",
     oneof: 0
 end
 
@@ -1111,4 +1118,106 @@ defmodule Kitsulan.Gateway.V1.StreamVersion do
   field :kind, 1, type: Kitsulan.Gateway.V1.StreamKind, enum: true
   field :id, 2, type: :fixed64
   field :version, 3, type: :uint64
+end
+
+defmodule Kitsulan.Gateway.V1.Mutation do
+  @moduledoc """
+  Изменение от клиента (Ш5.3г, Р89, Р104): запрос существующей команды в
+  конверте с id. Мутации одного соединения выполняются по порядку; ответ —
+  `MutationResult`. Повтор (после обрыва) с тем же клиентом и id отвечает
+  сохранённым, не выполняясь снова. Правила команды — те же, что у её вызова
+  по HTTP.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Mutation",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :kind, 0
+
+  field :client_id, 1, type: :fixed64, json_name: "clientId"
+  field :mutation_id, 2, type: :fixed64, json_name: "mutationId"
+  field :issued_at_ms, 3, type: :int64, json_name: "issuedAtMs"
+  field :actor_id, 4, type: :fixed64, json_name: "actorId"
+  field :signature, 5, type: :bytes
+
+  field :send_message, 10,
+    type: Kitsulan.Message.V1.SendMessageRequest,
+    json_name: "sendMessage",
+    oneof: 0
+
+  field :edit_message, 11,
+    type: Kitsulan.Message.V1.EditMessageRequest,
+    json_name: "editMessage",
+    oneof: 0
+
+  field :delete_messages, 12,
+    type: Kitsulan.Message.V1.DeleteMessagesRequest,
+    json_name: "deleteMessages",
+    oneof: 0
+
+  field :add_reaction, 13,
+    type: Kitsulan.Message.V1.AddReactionRequest,
+    json_name: "addReaction",
+    oneof: 0
+
+  field :remove_reaction, 14,
+    type: Kitsulan.Message.V1.RemoveReactionRequest,
+    json_name: "removeReaction",
+    oneof: 0
+
+  field :pin_message, 15,
+    type: Kitsulan.Message.V1.PinMessageRequest,
+    json_name: "pinMessage",
+    oneof: 0
+
+  field :unpin_message, 16,
+    type: Kitsulan.Message.V1.UnpinMessageRequest,
+    json_name: "unpinMessage",
+    oneof: 0
+
+  field :ack_read, 17, type: Kitsulan.Message.V1.AckReadRequest, json_name: "ackRead", oneof: 0
+
+  field :set_user_settings, 18,
+    type: Kitsulan.Settings.V1.SetUserSettingsRequest,
+    json_name: "setUserSettings",
+    oneof: 0
+
+  field :set_notification_settings, 19,
+    type: Kitsulan.Settings.V1.SetNotificationSettingsRequest,
+    json_name: "setNotificationSettings",
+    oneof: 0
+
+  field :set_blocked, 20,
+    type: Kitsulan.Relationship.V1.SetBlockedRequest,
+    json_name: "setBlocked",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.MutationResult do
+  @moduledoc """
+  Ответ на `Mutation`. Мимолётный (`seq` 0): не дошёл — клиент повторит
+  мутацию, и повтор ответит сохранённым.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MutationResult",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :mutation_id, 1, type: :fixed64, json_name: "mutationId"
+  field :response, 2, type: :bytes
+  field :error, 3, type: Kitsulan.Common.V1.Error
+  field :details, 4, repeated: true, type: Kitsulan.Gateway.V1.ErrorDetail
+end
+
+defmodule Kitsulan.Gateway.V1.ErrorDetail do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ErrorDetail",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :type, 1, type: :string
+  field :value, 2, type: :bytes
 end

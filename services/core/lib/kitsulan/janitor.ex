@@ -5,7 +5,8 @@ defmodule Kitsulan.Janitor do
   * журнал изменений каналов старше срока инстанса (Р38); горизонт в голове
     потока сдвигается следом — кто отсутствовал дольше, получит
     `ChannelTooLong`;
-  * ключи идемпотентности старше 24 часов (transport.md § 1.2);
+  * ключи идемпотентности старше 24 часов (transport.md § 1.2) и ответы
+    мутаций старше срока журнала (Р89);
   * мягко удалённые сообщества и каналы (`docs/REVIEW_db.md` § 7.3) —
     сообщения порциями, каждая своей короткой транзакцией, затем строки;
   * приглашения, истёкшие больше 30 дней назад, устройства, отозванные больше
@@ -38,9 +39,12 @@ defmodule Kitsulan.Janitor do
     keys_before = NaiveDateTime.add(NaiveDateTime.utc_now(), -86_400, :second)
 
     changes = drop_changes(changes_before)
+
+    # Ответы мутаций живут столько же, сколько журнал (Р89).
+    mutations = Kitsulan.Mutations.drop_before(changes_before)
     {keys, _} = Repo.delete_all(from k in "idempotency_keys", where: k.inserted_at < ^keys_before)
 
-    %{changes: changes, idempotency_keys: keys}
+    %{changes: changes, idempotency_keys: keys, mutations: mutations}
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())
   end

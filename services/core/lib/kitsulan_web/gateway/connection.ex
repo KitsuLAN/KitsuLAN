@@ -18,7 +18,8 @@ defmodule KitsulanWeb.Gateway.Connection do
 
   alias Kitsulan.Gateway.V1, as: GW
   alias Kitsulan.{Identity, Settings}
-  alias KitsulanWeb.Gateway.{Session, Wire}
+  alias KitsulanWeb.Connect.Context
+  alias KitsulanWeb.Gateway.{Mutations, Session, Wire}
   alias KitsulanWeb.NumberRange
 
   defstruct [
@@ -26,17 +27,25 @@ defmodule KitsulanWeb.Gateway.Connection do
     :session_ref,
     :last_heartbeat,
     :interval,
+    # Кто вошёл в сессию и откуда — контекст мутаций (Ш5.3г), как у Connect.
+    :context,
     window_start: nil,
     window_used: 0
   ]
 
   @impl true
-  def init(_opts) do
+  def init(opts) do
     interval =
       Application.get_env(:kitsulan, :gateway, []) |> Keyword.get(:heartbeat_interval_ms, 30_000)
 
     schedule_check(interval)
-    state = %__MODULE__{interval: interval, last_heartbeat: now()}
+
+    state = %__MODULE__{
+      interval: interval,
+      last_heartbeat: now(),
+      context: %Context{remote_ip: Map.get(opts, :remote_ip, "")}
+    }
+
     {:push, {:binary, Wire.encode(Wire.hello(interval))}, state}
   end
 
@@ -86,7 +95,8 @@ defmodule KitsulanWeb.Gateway.Connection do
               state
               | session: session,
                 session_ref: Process.monitor(session),
-                last_heartbeat: now()
+                last_heartbeat: now(),
+                context: %{state.context | user: user, device: device}
             }
 
             {:push, {:binary, ready}, state}
@@ -101,7 +111,7 @@ defmodule KitsulanWeb.Gateway.Connection do
     do: close(4004, "уже вошли", state)
 
   defp handle_frame({:resume, %GW.Resume{} = resume}, state) do
-    with {:ok, %{device: device}} <- Identity.authenticate(resume.token),
+    with {:ok, %{user: user, device: device}} <- Identity.authenticate(resume.token),
          {:ok, session} <- Session.lookup(resume.session_id) do
       case Session.attach(session, self(), resume.last_seq, device.id) do
         {:ok, frames} ->
@@ -109,7 +119,8 @@ defmodule KitsulanWeb.Gateway.Connection do
             state
             | session: session,
               session_ref: Process.monitor(session),
-              last_heartbeat: now()
+              last_heartbeat: now(),
+              context: %{state.context | user: user, device: device}
           }
 
           {:push, [{:binary, Wire.encode(Wire.resumed())} | Enum.map(frames, &{:binary, &1})],
@@ -154,6 +165,14 @@ defmodule KitsulanWeb.Gateway.Connection do
         ranges
       )
     end)
+  end
+
+  # Мутация (Ш5.3г): та же команда, что по HTTP, — в процессе соединения, по
+  # порядку; ответ — сразу этому соединению. Частоту держат правила самих
+  # команд, как у их вызовов по HTTP.
+  defp handle_frame({:mutation, %GW.Mutation{} = mutation}, state) do
+    result = Mutations.run(mutation, state.context)
+    {:push, {:binary, Wire.encode(Wire.mutation_result(result))}, state}
   end
 
   defp handle_frame({:request_members, %GW.RequestMembers{} = request}, state) do

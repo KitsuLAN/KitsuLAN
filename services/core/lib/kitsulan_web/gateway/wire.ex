@@ -100,6 +100,9 @@ defmodule KitsulanWeb.Gateway.Wire do
     }
   end
 
+  @doc "Ответ на мутацию (Ш5.3г): мимолётный, `seq` 0."
+  def mutation_result(result), do: %GW.ServerFrame{kind: {:mutation_result, result}}
+
   def event(seq, kind), do: %GW.ServerFrame{seq: seq, kind: {:event, %GW.Event{kind: kind}}}
 
   @doc "Снимок гильдии глазами участника; `pts` каналов — из базы."

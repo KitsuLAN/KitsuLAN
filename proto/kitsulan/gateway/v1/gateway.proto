@@ -15,9 +15,11 @@ syntax = "proto3";
 //   4. Клиент шлёт Heartbeat каждые `Hello.heartbeat_interval_ms`,
 //      сервер отвечает HeartbeatAck.
 //
-// Команды (отправить сообщение, создать канал) идут по HTTP, а не через шлюз.
-// Через шлюз — только то, что живёт вместе с соединением: присутствие,
-// «печатает…», запрос участников.
+// Изменения, которые человек делает в чате, — сообщения, реакции, закрепы,
+// прочитанное, настройки, блокировки — идут через шлюз мутациями (`Mutation`,
+// Ш5.3г, Р104). Остальные команды (создать канал, управлять сообществом) и
+// чтение истории — по HTTP. Ещё через шлюз — то, что живёт вместе с
+// соединением: присутствие, «печатает…», запрос участников.
 package kitsulan.gateway.v1;
 
 import "kitsulan/common/v1/common.proto";
@@ -39,6 +41,7 @@ message ClientFrame {
     RequestMembers request_members = 6;
     WatchPresence watch_presence = 7;
     SubscribeMemberList subscribe_member_list = 8;
+    Mutation mutation = 9;
   }
 }
 
@@ -61,6 +64,7 @@ message ServerFrame {
     Reconnect reconnect = 7;
     Event event = 8;
     RateLimited rate_limited = 9;
+    MutationResult mutation_result = 10;
   }
 }
 
@@ -611,4 +615,55 @@ enum StreamKind {
   STREAM_KIND_ACCOUNT = 1;
   // Структура сообщества (Р86): сообщество, каналы, роли, права каналов.
   STREAM_KIND_GUILD = 2;
+}
+
+// Изменение от клиента (Ш5.3г, Р89, Р104): запрос существующей команды в
+// конверте с id. Мутации одного соединения выполняются по порядку; ответ —
+// `MutationResult`. Повтор (после обрыва) с тем же клиентом и id отвечает
+// сохранённым, не выполняясь снова. Правила команды — те же, что у её вызова
+// по HTTP.
+message Mutation {
+  // 0 — устройство сессии; связь инстансов назовёт себя (Р100).
+  fixed64 client_id = 1;
+  // Вместе с клиентом — ключ идемпотентности на срок журнала (Р89).
+  fixed64 mutation_id = 2;
+  // Когда человек сделал действие (офлайн, Р23). Старше срока журнала —
+  // отказ: такой клиент сначала получает снимок.
+  int64 issued_at_ms = 3;
+  // От чьего имени — у связи инстансов человек дома (Р100); у клиента — 0.
+  fixed64 actor_id = 4;
+  // Подпись — занято для связи инстансов (Р99), сейчас не проверяется.
+  bytes signature = 5;
+  oneof kind {
+    kitsulan.message.v1.SendMessageRequest send_message = 10;
+    kitsulan.message.v1.EditMessageRequest edit_message = 11;
+    kitsulan.message.v1.DeleteMessagesRequest delete_messages = 12;
+    kitsulan.message.v1.AddReactionRequest add_reaction = 13;
+    kitsulan.message.v1.RemoveReactionRequest remove_reaction = 14;
+    kitsulan.message.v1.PinMessageRequest pin_message = 15;
+    kitsulan.message.v1.UnpinMessageRequest unpin_message = 16;
+    kitsulan.message.v1.AckReadRequest ack_read = 17;
+    kitsulan.settings.v1.SetUserSettingsRequest set_user_settings = 18;
+    kitsulan.settings.v1.SetNotificationSettingsRequest set_notification_settings = 19;
+    kitsulan.relationship.v1.SetBlockedRequest set_blocked = 20;
+  }
+}
+
+// Ответ на `Mutation`. Мимолётный (`seq` 0): не дошёл — клиент повторит
+// мутацию, и повтор ответит сохранённым.
+message MutationResult {
+  fixed64 mutation_id = 1;
+  // Ответ команды (`<Метод>Response`) в бинарном виде; при отказе — пусто.
+  bytes response = 2;
+  // Отказ — тот же `Error`, что в `details` ошибки Connect.
+  kitsulan.common.v1.Error error = 3;
+  // Прочие подробности отказа, как остальные `details` ошибки Connect:
+  // например, текущие настройки при конфликте версии.
+  repeated ErrorDetail details = 4;
+}
+
+message ErrorDetail {
+  // Полное имя сообщения, например `kitsulan.settings.v1.UserSettings`.
+  string type = 1;
+  bytes value = 2;
 }
