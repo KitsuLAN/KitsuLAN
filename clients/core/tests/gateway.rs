@@ -1134,6 +1134,66 @@ fn mutations_wait_for_a_live_session_and_unanswered_ones_are_resent() {
     let out = g.handle(80, Input::Frame(synced(0, vec![])));
     assert_eq!(ids(&out), vec![2]);
 }
+/// Предел частоты человека (Р150): мутация не отказ, а ожидание — повтор по таймеру, интерфейс
+/// узнаёт только итог. Медленный режим канала — отказ интерфейсу, как раньше.
+#[test]
+fn command_rate_limit_keeps_the_mutation_queued_and_retries_it() {
+    use kitsulan_client_core::proto::common::{Error, ErrorCode, RateLimitScope};
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let mutate = |id| Input::Mutate {
+        id,
+        field: 10,
+        payload: vec![],
+    };
+    g.handle(30, mutate(7));
+
+    let limited = |id, scope: RateLimitScope| {
+        frame(
+            0,
+            server_frame::Kind::MutationResult(gw::MutationResult {
+                mutation_id: id,
+                error: Some(Error {
+                    code: ErrorCode::RateLimited as i32,
+                    retry_after_ms: 250,
+                    rate_limit_scope: scope as i32,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
+        )
+    };
+    let out = g.handle(40, Input::Frame(limited(7, RateLimitScope::Command)));
+    assert_eq!(
+        out,
+        vec![Output::SetTimer {
+            timer: Timer::MutationRetry(7),
+            after_ms: 250
+        }]
+    );
+
+    let out = g.handle(290, Input::Timer(Timer::MutationRetry(7)));
+    let ids: Vec<u64> = sent_mutations(&out)
+        .into_iter()
+        .map(|m| m.mutation_id)
+        .collect();
+    assert_eq!(ids, vec![7]);
+
+    let answer = mutation_result(7);
+    assert_eq!(
+        g.handle(300, Input::Frame(answer.clone())),
+        vec![Output::Emit(Event::Frame(answer))]
+    );
+
+    // Медленный режим канала — интерфейсу, с очереди снять.
+    g.handle(310, mutate(8));
+    let slowmode = limited(8, RateLimitScope::Channel);
+    assert_eq!(
+        g.handle(320, Input::Frame(slowmode.clone())),
+        vec![Output::Emit(Event::Frame(slowmode))]
+    );
+}
+
 fn reaction_updated(seq: u64, channel_id: u64, pts: u64) -> Vec<u8> {
     frame(
         seq,

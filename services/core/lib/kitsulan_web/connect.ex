@@ -21,6 +21,7 @@ defmodule KitsulanWeb.Connect do
   alias Kitsulan.{Error, Idempotency, Identity, Secret}
   alias Kitsulan.Common.V1, as: Common
   alias KitsulanWeb.Connect.Context
+  alias KitsulanWeb.Rpc.Limits
   alias KitsulanWeb.NumberRange
 
   @max_body_bytes 1024 * 1024
@@ -173,12 +174,18 @@ defmodule KitsulanWeb.Connect do
   defp execute(conn, module, rpc, request, context, procedure, body) do
     key = if rpc.idempotency_key, do: idempotency_key(conn)
 
-    if key && context.user do
-      execute_once(module, rpc, request, context, procedure, body, key)
-    else
-      apply(module, rpc.function, [request, context])
+    # Предел изменяющих команд человека (Р150) — тот же, что у мутаций.
+    with :ok <- command_limit(rpc, context) do
+      if key && context.user do
+        execute_once(module, rpc, request, context, procedure, body, key)
+      else
+        apply(module, rpc.function, [request, context])
+      end
     end
   end
+
+  defp command_limit(_rpc, %Context{user: nil}), do: :ok
+  defp command_limit(rpc, %Context{user: user}), do: Limits.command(rpc.limit, user.id)
 
   defp execute_once(module, rpc, request, context, procedure, body, key) do
     user_id = context.user.id

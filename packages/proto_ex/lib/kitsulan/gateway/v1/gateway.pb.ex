@@ -20,6 +20,7 @@ defmodule Kitsulan.Gateway.V1.CloseCode do
   field :CLOSE_CODE_SESSION_TIMED_OUT, 4007
   field :CLOSE_CODE_UNSUPPORTED_PROTOCOL, 4008
   field :CLOSE_CODE_SESSION_REVOKED, 4009
+  field :CLOSE_CODE_TOO_MANY_CONNECTIONS, 4010
 end
 
 defmodule Kitsulan.Gateway.V1.PresenceStatus do

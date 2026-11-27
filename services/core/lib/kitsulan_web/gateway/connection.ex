@@ -22,6 +22,8 @@ defmodule KitsulanWeb.Gateway.Connection do
   alias KitsulanWeb.Gateway.{Mutations, Session, Wire}
   alias KitsulanWeb.NumberRange
 
+  @connections KitsulanWeb.Gateway.Connections
+
   defstruct [
     :session,
     :session_ref,
@@ -77,30 +79,9 @@ defmodule KitsulanWeb.Gateway.Connection do
       true ->
         case Identity.authenticate(sync.token) do
           {:ok, %{user: user, device: device}} ->
-            # Без статуса — с выбранным в настройках аккаунта (Р46).
-            status =
-              if sync.status == :PRESENCE_STATUS_UNSPECIFIED,
-                do: Settings.chosen_presence(user.id),
-                else: Wire.status_from_proto(sync.status)
-
-            # Что у клиента уже есть (Ш5.3б): версии потоков.
-            known = %{
-              account_version: sync.account_version,
-              guilds: Map.new(sync.guilds, &{&1.guild_id, &1.version}),
-              instance_version: sync.instance_version
-            }
-
-            {:ok, session, ready} = Session.start(user, device, self(), status, known)
-
-            state = %{
-              state
-              | session: session,
-                session_ref: Process.monitor(session),
-                last_heartbeat: now(),
-                context: %{state.context | user: user, device: device}
-            }
-
-            {:push, {:binary, ready}, state}
+            if connection_allowed?(user),
+              do: start_session(sync, user, device, state),
+              else: close(4010, "слишком много соединений", state)
 
           :error ->
             close(4003, "токен не принят", state)
@@ -113,16 +94,11 @@ defmodule KitsulanWeb.Gateway.Connection do
 
   defp handle_frame({:resume, %GW.Resume{} = resume}, state) do
     with {:ok, %{user: user, device: device}} <- Identity.authenticate(resume.token),
+         true <- connection_allowed?(user) || :too_many,
          {:ok, session} <- Session.lookup(resume.session_id) do
       case Session.attach(session, self(), resume.last_seq, device.id) do
         {:ok, frames} ->
-          state = %{
-            state
-            | session: session,
-              session_ref: Process.monitor(session),
-              last_heartbeat: now(),
-              context: %{state.context | user: user, device: device}
-          }
+          state = enter(state, session, user, device)
 
           {:push, [{:binary, Wire.encode(Wire.resumed())} | Enum.map(frames, &{:binary, &1})],
            state}
@@ -134,6 +110,7 @@ defmodule KitsulanWeb.Gateway.Connection do
           invalid_session(state)
       end
     else
+      :too_many -> close(4010, "слишком много соединений", state)
       :error -> invalid_session(state)
     end
   end
@@ -215,6 +192,47 @@ defmodule KitsulanWeb.Gateway.Connection do
   def terminate(_reason, _state), do: :ok
 
   # --- Внутреннее ---
+
+  # Новая сессия для `Sync`: без статуса — с выбранным в настройках аккаунта (Р46);
+  # версии потоков, которые у клиента уже есть (Ш5.3б).
+  defp start_session(sync, user, device, state) do
+    status =
+      if sync.status == :PRESENCE_STATUS_UNSPECIFIED,
+        do: Settings.chosen_presence(user.id),
+        else: Wire.status_from_proto(sync.status)
+
+    known = %{
+      account_version: sync.account_version,
+      guilds: Map.new(sync.guilds, &{&1.guild_id, &1.version}),
+      instance_version: sync.instance_version
+    }
+
+    {:ok, session, ready} = Session.start(user, device, self(), status, known)
+    {:push, {:binary, ready}, enter(state, session, user, device)}
+  end
+
+  # Соединение вошло в сессию: контекст мутаций и учёт соединений человека.
+  defp enter(state, session, user, device) do
+    Registry.register(@connections, user.id, nil)
+
+    %{
+      state
+      | session: session,
+        session_ref: Process.monitor(session),
+        last_heartbeat: now(),
+        context: %{state.context | user: user, device: device}
+    }
+  end
+
+  # Предел соединений шлюза на человека (Р150): украденный токен или
+  # зациклившийся клиент не откроют их без счёта. Запись в реестре уходит
+  # сама, когда процесс соединения завершается.
+  defp connection_allowed?(user) do
+    limit =
+      Application.get_env(:kitsulan, :gateway, []) |> Keyword.get(:connections_per_user, 10)
+
+    length(Registry.lookup(@connections, user.id)) < limit
+  end
 
   # Число вне предела контракта — тоже неразобранный кадр (KitsulanWeb.NumberRange).
   defp decode(data) do

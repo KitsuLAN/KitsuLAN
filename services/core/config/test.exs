@@ -36,3 +36,9 @@ config :phoenix, :plug_init_mode, :runtime
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
+
+# Пределы изменяющих команд человека (Р150) в тестах не мешают: свои тесты
+# ставят их сами через `:env` в контексте (GatewayHelpers.reset_runtime/1).
+config :kitsulan, :command_limits,
+  messages: {100_000, 1_000, 100_000},
+  changes: {100_000, 1_000, 100_000}

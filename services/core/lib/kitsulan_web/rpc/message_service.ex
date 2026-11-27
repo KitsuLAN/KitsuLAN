@@ -8,12 +8,17 @@ defmodule KitsulanWeb.Rpc.MessageService do
   alias KitsulanWeb.Rpc.Proto
 
   # Повтор по HTTP — с Idempotency-Key; по шлюзу — мутацией с id (Ш5.3г).
-  rpc "SendMessage", V1.SendMessageRequest, V1.SendMessageResponse, idempotency_key: true
+  rpc "SendMessage", V1.SendMessageRequest, V1.SendMessageResponse,
+    idempotency_key: true,
+    limit: :messages
+
   rpc "EditMessage", V1.EditMessageRequest, V1.EditMessageResponse
   rpc "DeleteMessages", V1.DeleteMessagesRequest, V1.DeleteMessagesResponse
   rpc "GetHistory", V1.GetHistoryRequest, V1.GetHistoryResponse
   rpc "GetChannelChanges", V1.GetChannelChangesRequest, V1.GetChannelChangesResponse
-  rpc "AckRead", V1.AckReadRequest, V1.AckReadResponse
+
+  # Прочитанное только растёт, ядро клиента сливает отметки канала — предел не нужен.
+  rpc "AckRead", V1.AckReadRequest, V1.AckReadResponse, limit: :none
 
   rpc "GetMessageRevisions",
       V1.GetMessageRevisionsRequest,
