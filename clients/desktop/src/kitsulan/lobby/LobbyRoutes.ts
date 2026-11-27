@@ -11,3 +11,8 @@ export const LOBBY_SEGMENT = 'lobby';
 export function lobbyPath(guildId: string): string {
 	return `/channels/${guildId}/${LOBBY_SEGMENT}`;
 }
+
+/** Открыто лобби сообщества: на телефоне это экран содержимого, как канал. */
+export function isLobbyPath(pathname: string, guildId: string): boolean {
+	return pathname === lobbyPath(guildId);
+}
