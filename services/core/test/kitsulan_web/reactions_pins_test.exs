@@ -434,11 +434,6 @@ defmodule KitsulanWeb.ReactionsPinsTest do
     assert summary(m) == [{"👋", 1, false}]
     assert list.members == []
 
-    # Повтор отправки по nonce возвращает сообщение с текущей сводкой.
-    {:ok, again} = call(conn, @messages, "SendMessage", send, token: ctx.owner)
-    assert summary(again.message) == [{"👋", 1, false}]
-    assert again.message.pinned_at_ms > 0
-
     # Догонка личного канала.
     got = changes(conn, ctx.owner, dm, sent.pts)
     assert [%{kind: {:upserted, %{message_id: ^id, pinned_at_ms: at}}}] = got.changes

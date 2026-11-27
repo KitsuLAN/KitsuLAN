@@ -52,14 +52,10 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
     {:ok, _} = call(conn, @guilds, "UpdateMember", give, token: ctx.owner)
   end
 
-  defp send_message(conn, ctx, token, content, nonce \\ 0) do
-    request = %M.SendMessageRequest{
-      channel_id: ctx.public,
-      content: content,
-      nonce: nonce
-    }
-
-    call(conn, @messages, "SendMessage", request, token: token)
+  defp send_message(conn, ctx, token, content, idempotency_key \\ nil) do
+    request = %M.SendMessageRequest{channel_id: ctx.public, content: content}
+    headers = if idempotency_key, do: [{"idempotency-key", idempotency_key}], else: []
+    call(conn, @messages, "SendMessage", request, token: token, headers: headers)
   end
 
   test "отметки канала: NSFW и медленный режим — manage_channels, архив — manage_guild",
@@ -106,11 +102,12 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
              update_channel(conn, ctx, ctx.owner, slowmode_ms: 6 * 3_600_000 + 1)
   end
 
-  test "медленный режим: раньше срока — RATE_LIMITED канала; повтор по nonce и модератор — свободно",
+  test "медленный режим: раньше срока — RATE_LIMITED канала; повтор с ключом и модератор — свободно",
        %{conn: conn} = ctx do
     {:ok, _} = update_channel(conn, ctx, ctx.owner, slowmode_ms: 60_000)
 
-    {:ok, first} = send_message(conn, ctx, ctx.user, "раз", 501)
+    key = "slowmode-0123456789abcdef"
+    {:ok, first} = send_message(conn, ctx, ctx.user, "раз", key)
 
     assert {:error, "resource_exhausted", error, _} = send_message(conn, ctx, ctx.user, "два")
     assert error.retry_after_ms > 0 and error.retry_after_ms <= 60_000
@@ -118,8 +115,8 @@ defmodule KitsulanWeb.ReviewDecisionsTest do
     assert {error.rate_limit_scope, error.rate_limit_scope_id} ==
              {:RATE_LIMIT_SCOPE_CHANNEL, ctx.public}
 
-    # Повтор из офлайн-очереди — то же сообщение, а не новое.
-    {:ok, again} = send_message(conn, ctx, ctx.user, "раз", 501)
+    # Повтор с тем же Idempotency-Key — то же сообщение, а не новое.
+    {:ok, again} = send_message(conn, ctx, ctx.user, "раз", key)
     assert again.message.message_id == first.message.message_id
 
     # У владельца все права — режим его не держит.

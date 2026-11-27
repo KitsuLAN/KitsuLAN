@@ -87,7 +87,10 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
       nonce: Keyword.get(opts, :nonce, 0)
     }
 
-    call(conn, @messages, "SendMessage", request, token: token)
+    call(conn, @messages, "SendMessage", request,
+      token: token,
+      headers: Keyword.get(opts, :headers, [])
+    )
   end
 
   defp history(conn, ctx, token, anchor \\ nil, limit \\ 0) do
@@ -132,10 +135,11 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     refute page.has_older
   end
 
-  test "повтор с тем же nonce не плодит сообщений; nonce видит только автор",
+  test "повтор с Idempotency-Key не плодит сообщений; nonce видит только автор",
        %{conn: conn} = ctx do
-    {:ok, first} = send_message(conn, ctx, ctx.owner, "один раз", nonce: 777)
-    {:ok, again} = send_message(conn, ctx, ctx.owner, "один раз", nonce: 777)
+    key = [nonce: 777, headers: [{"idempotency-key", "send-0123456789abcdef"}]]
+    {:ok, first} = send_message(conn, ctx, ctx.owner, "один раз", key)
+    {:ok, again} = send_message(conn, ctx, ctx.owner, "один раз", key)
 
     assert again.message.message_id == first.message.message_id
     assert again.pts == first.pts
@@ -146,16 +150,16 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     assert length(owner_page.messages) == 2
     assert List.last(owner_page.messages).nonce == 777
     assert List.last(user_page.messages).nonce == 0
+
+    # Тот же nonce без ключа — новое сообщение: nonce только эхо, повторы ловит не он (Ш5.3г).
+    {:ok, other} = send_message(conn, ctx, ctx.owner, "ещё раз", nonce: 777)
+    assert other.message.message_id != first.message.message_id
   end
 
   # nonce — fixed64, клиент берёт его из всего диапазона; в базе — знаковый bigint.
-  test "nonce от 2^63 сохраняется, повторяется и возвращается как был",
-       %{conn: conn} = ctx do
+  test "nonce от 2^63 сохраняется и возвращается как был", %{conn: conn} = ctx do
     for nonce <- [1 <<< 63, (1 <<< 64) - 1] do
       {:ok, first} = send_message(conn, ctx, ctx.owner, "большой nonce", nonce: nonce)
-      {:ok, again} = send_message(conn, ctx, ctx.owner, "большой nonce", nonce: nonce)
-
-      assert again.message.message_id == first.message.message_id
       assert first.message.nonce == nonce
 
       {:ok, page} = history(conn, ctx, ctx.owner)

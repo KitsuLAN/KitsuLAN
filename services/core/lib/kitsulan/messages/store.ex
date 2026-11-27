@@ -2,7 +2,7 @@ defmodule Kitsulan.Messages.Store do
   @moduledoc """
   Хранение сообщений канала — общее для гильдий и личных каналов: строка
   сообщения, `pts` и журнал изменений (Р19), версии правок (Р42, Р48),
-  проверка текста, `nonce`, ответы и люди пачки (Р20), реакции и закрепы
+  проверка текста, ответы и люди пачки (Р20), реакции и закрепы
   с их пределами (Р75).
 
   Права и рассылка — у писателя канала: процесса гильдии
@@ -50,12 +50,6 @@ defmodule Kitsulan.Messages.Store do
         {:ok, content}
     end
   end
-
-  @doc "Сообщение автора с этим `nonce` — повтор из офлайн-очереди; 0 — не задан."
-  def by_nonce(_author, 0), do: nil
-
-  def by_nonce(author, nonce),
-    do: Repo.one(from m in Message, where: m.author_id == ^author and m.nonce == ^nonce)
 
   def fetch(channel_id, message_id) do
     case Repo.get_by(Message, channel_id: channel_id, id: message_id) do
