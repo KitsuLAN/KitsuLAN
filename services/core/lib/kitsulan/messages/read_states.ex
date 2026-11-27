@@ -90,45 +90,57 @@ defmodule Kitsulan.Messages.ReadStates do
   упоминания пересчитываются после новой отметки — с учётом отключённого
   участником (`filter`, Р45) и без авторов, которых он заблокировал
   (`filter.blocked`, Р49).
+
+  Пишет процесс запроса, а не писатель канала, поэтому строка читается под
+  блокировкой: два устройства не откатят отметку друг друга, а упоминание,
+  которое писатель добавит между подсчётом и записью (`add_mention!`), не
+  затрётся — он ждёт блокировки и прибавит после.
   """
   @spec ack!(non_neg_integer(), non_neg_integer(), non_neg_integer(), map(), map()) :: view()
   def ack!(user_id, channel_id, message_id, member, filter) do
-    current = get(user_id, channel_id, member)
-    last_read = max(current.last_read_message_id, message_id)
-    mentions = count_mentions(channel_id, user_id, member.role_ids, last_read, filter)
+    {:ok, state} =
+      Repo.transaction(fn ->
+        # Строки ещё нет — та, что получилась бы при вступлении: упоминаний
+        # не было, иначе `add_mention!` создал бы её сам.
+        default = default_state(user_id, channel_id, member)
 
-    Repo.insert_all(
-      ReadState,
-      [
-        %{
-          user_id: user_id,
-          channel_id: channel_id,
-          last_read_message_id: last_read,
-          mention_count: mentions
-        }
-      ],
-      on_conflict: [set: [last_read_message_id: last_read, mention_count: mentions]],
-      conflict_target: [:user_id, :channel_id]
-    )
+        Repo.insert_all(ReadState, [Map.take(default, ReadState.__schema__(:fields))],
+          on_conflict: :nothing,
+          conflict_target: [:user_id, :channel_id]
+        )
 
-    view(%ReadState{
-      user_id: user_id,
-      channel_id: channel_id,
-      last_read_message_id: last_read,
-      mention_count: mentions
-    })
+        current =
+          Repo.one!(
+            from r in ReadState,
+              where: r.user_id == ^user_id and r.channel_id == ^channel_id,
+              lock: "FOR UPDATE"
+          )
+
+        last_read = max(current.last_read_message_id, message_id)
+        mentions = count_mentions(channel_id, user_id, member.role_ids, last_read, filter)
+
+        current
+        |> Ecto.Changeset.change(last_read_message_id: last_read, mention_count: mentions)
+        |> Repo.update!()
+      end)
+
+    view(state)
   end
 
   @doc "Прочитанное в канале; строки нет — отсчёт от вступления."
   @spec get(non_neg_integer(), non_neg_integer(), map()) :: ReadState.t()
   def get(user_id, channel_id, member) do
     Repo.get_by(ReadState, user_id: user_id, channel_id: channel_id) ||
-      %ReadState{
-        user_id: user_id,
-        channel_id: channel_id,
-        last_read_message_id: default_last_read(member.joined_at),
-        mention_count: 0
-      }
+      default_state(user_id, channel_id, member)
+  end
+
+  defp default_state(user_id, channel_id, member) do
+    %ReadState{
+      user_id: user_id,
+      channel_id: channel_id,
+      last_read_message_id: default_last_read(member.joined_at),
+      mention_count: 0
+    }
   end
 
   @doc "Вид для клиента: с непрочитанным, посчитанным на сервере."
