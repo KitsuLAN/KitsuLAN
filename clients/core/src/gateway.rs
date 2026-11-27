@@ -8,7 +8,11 @@
 //! Договор с драйвером:
 //! - сокет, который закрыл сам шлюз (`Output::Close`), драйвер отвязывает, и `Input::Closed` от него
 //!   уже не приходит; `Closed` — только про закрытие сервером или сетью;
-//! - таймер одного вида один: новый `SetTimer` заменяет заведённый.
+//! - таймер одного вида один: новый `SetTimer` заменяет заведённый;
+//! - сокетов не больше двух: основной и запасной (Р141). Запасной открывается по `OpenSpare`, его
+//!   события приходят как `SpareOpened`, `SpareFrame` и `SpareClosed`, закрывается он по
+//!   `CloseSpare` — с тем же правилом отвязки. По `PromoteSpare` запасной становится основным
+//!   (старый основной шлюз закрыл раньше), и дальше его события — `Opened`, `Frame`, `Closed`.
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
@@ -59,6 +63,8 @@ pub enum Timer {
     Heartbeat,
     Wake,
     Reconnect,
+    /// Срок запасного соединения: открыться, `Hello`, `Resumed` (Р141).
+    Spare,
     ChangesRetry(u64),
     /// Дослать слитое подтверждение прочтения канала.
     AckFlush(u64),
@@ -86,8 +92,13 @@ pub enum Input {
     Closed {
         code: u16,
     },
+    /// События запасного сокета (Р141).
+    SpareOpened,
+    SpareFrame(Vec<u8>),
+    SpareClosed,
     Timer(Timer),
-    /// Сменилась сеть или приложение вышло на экран: проверить, живо ли соединение.
+    /// Сменилась сеть или приложение вышло на экран: проверить, живо ли соединение, и сразу
+    /// открыть запасное (Р141).
     Wake,
     /// Кадр клиента от интерфейса: «печатает…», присутствие, участники.
     Send(Vec<u8>),
@@ -128,6 +139,13 @@ pub enum Output {
     Close {
         code: u16,
     },
+    /// Запасной сокет (Р141): открыть, отправить кадр, закрыть, сделать основным.
+    OpenSpare,
+    SendSpare(Vec<u8>),
+    CloseSpare {
+        code: u16,
+    },
+    PromoteSpare,
     SetTimer {
         timer: Timer,
         after_ms: u64,
@@ -172,6 +190,18 @@ enum Socket {
     Live,
 }
 
+/// Запасное соединение (Р141): после смены сети открывается рядом с проверкой основного. Пока
+/// `Resume` по нему не ушёл, ответ основного его отменяет; ушёл — сессия переезжает к нему.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Spare {
+    None,
+    Opening,
+    /// Открыт, ждём `Hello`.
+    Hello,
+    /// Отправлен `Resume`, ждём `Resumed`.
+    Resuming,
+}
+
 /// Подтверждение прочтения канала: что отправлено и что ждёт интервала.
 struct Ack {
     /// Ждёт отправки; 0 — ничего.
@@ -195,6 +225,9 @@ pub struct Gateway {
     status: i32,
     running: bool,
     socket: Socket,
+    spare: Spare,
+    /// Интервал пульса из `Hello` запасного — станет основным после переезда.
+    spare_heartbeat_ms: u64,
     state: State,
     session_id: Option<Vec<u8>>,
     last_seq: u64,
@@ -234,6 +267,8 @@ impl Gateway {
             status: config.status,
             running: false,
             socket: Socket::Closed,
+            spare: Spare::None,
+            spare_heartbeat_ms: 0,
             state: State::Disconnected,
             session_id: None,
             last_seq: 0,
@@ -271,6 +306,9 @@ impl Gateway {
             Input::Opened => self.opened(),
             Input::Frame(bytes) => self.frame(now_ms, bytes),
             Input::Closed { code } => self.closed(code),
+            Input::SpareOpened => self.spare_opened(),
+            Input::SpareFrame(bytes) => self.spare_frame(now_ms, bytes),
+            Input::SpareClosed => self.spare_closed(),
             Input::Timer(timer) => self.timer(now_ms, timer),
             Input::Wake => self.wake(),
             Input::Send(bytes) => self.send_from_ui(bytes),
@@ -318,6 +356,7 @@ impl Gateway {
             self.out.push(Output::Close { code: CLOSE_NORMAL });
         }
         self.socket = Socket::Closed;
+        self.close_spare();
         self.session_id = None;
         self.last_seq = 0;
         self.live_since = None;
@@ -377,7 +416,7 @@ impl Gateway {
                 self.forget_session();
                 self.reconnect();
             }
-            _ => self.reconnect(),
+            _ => self.reconnect_unless_spare(),
         }
     }
 
@@ -388,7 +427,16 @@ impl Gateway {
         });
         self.socket = Socket::Closed;
         self.cancel_connection_timers();
-        self.reconnect();
+        self.reconnect_unless_spare();
+    }
+
+    /// Основное закрылось. Запасное уже в пути — оно и есть переподключение, без паузы (Р141).
+    fn reconnect_unless_spare(&mut self) {
+        if self.spare == Spare::None {
+            self.reconnect();
+        } else {
+            self.set_state(State::Reconnecting);
+        }
     }
 
     fn reconnect(&mut self) {
@@ -423,7 +471,9 @@ impl Gateway {
         self.out.push(Output::Emit(Event::Fatal { code }));
     }
 
+    /// Сессии больше нет — запасному продолжать нечего.
     fn forget_session(&mut self) {
+        self.close_spare();
         self.session_id = None;
         self.last_seq = 0;
     }
@@ -464,6 +514,11 @@ impl Gateway {
             }
             Timer::Wake if self.waking => self.drop_connection(),
             Timer::Reconnect if self.running && self.socket == Socket::Closed => self.open(),
+            Timer::Spare if self.spare != Spare::None => {
+                let resumed = self.spare == Spare::Resuming;
+                self.close_spare();
+                self.spare_failed(resumed);
+            }
             Timer::AckFlush(channel_id) => self.send_ack(channel_id),
             // Живая сессия — снова; иначе мутация уйдёт после `Synced` или `Resumed`.
             Timer::MutationRetry(id) if self.socket == Socket::Live => {
@@ -486,9 +541,15 @@ impl Gateway {
                 self.send_heartbeat();
                 self.waking = true;
                 self.set_timer(Timer::Wake, WAKE_TIMEOUT_MS);
+                // Живую сессию запасное продолжит по `Resume`, не дожидаясь срока пульса (Р141).
+                if self.socket == Socket::Live && self.spare == Spare::None {
+                    self.spare = Spare::Opening;
+                    self.out.push(Output::OpenSpare);
+                    self.set_timer(Timer::Spare, OPEN_TIMEOUT_MS);
+                }
             }
             // Ждём паузу переподключения — сеть вернулась, ждать незачем.
-            Socket::Closed if self.running => {
+            Socket::Closed if self.running && self.spare == Spare::None => {
                 self.out.push(Output::CancelTimer(Timer::Reconnect));
                 self.open();
             }
@@ -502,6 +563,109 @@ impl Gateway {
         }));
     }
 
+    // --- Запасное соединение (Р141) ---
+
+    fn close_spare(&mut self) {
+        if self.spare == Spare::None {
+            return;
+        }
+        self.spare = Spare::None;
+        self.out.push(Output::CloseSpare { code: CLOSE_NORMAL });
+        self.out.push(Output::CancelTimer(Timer::Spare));
+    }
+
+    fn spare_opened(&mut self) {
+        if self.spare != Spare::Opening {
+            return;
+        }
+        self.spare = Spare::Hello;
+        self.set_timer(Timer::Spare, HELLO_TIMEOUT_MS);
+    }
+
+    fn spare_frame(&mut self, now_ms: u64, bytes: Vec<u8>) {
+        if !matches!(self.spare, Spare::Hello | Spare::Resuming) {
+            return;
+        }
+        let kind = ServerFrame::decode(bytes.as_slice())
+            .ok()
+            .and_then(|frame| frame.kind);
+        match (self.spare, kind) {
+            (Spare::Hello, Some(server_frame::Kind::Hello(hello))) => self.spare_hello(&hello),
+            (Spare::Resuming, Some(server_frame::Kind::Resumed(_))) => self.promote(now_ms, bytes),
+            // Сервер сессию не перенёс — она осталась у основного.
+            (_, Some(server_frame::Kind::InvalidSession(_))) => {
+                self.close_spare();
+                self.spare_failed(false);
+            }
+            (spare, _) => {
+                self.close_spare();
+                self.spare_failed(spare == Spare::Resuming);
+            }
+        }
+    }
+
+    /// `Hello` по запасному, а основное так и молчит: продолжить сессию здесь.
+    fn spare_hello(&mut self, hello: &gw::Hello) {
+        let supported =
+            (hello.min_protocol_version..=hello.max_protocol_version).contains(&PROTOCOL_VERSION);
+        let Some(session_id) = self.session_id.clone().filter(|_| supported) else {
+            self.close_spare();
+            self.spare_failed(false);
+            return;
+        };
+        self.spare = Spare::Resuming;
+        self.spare_heartbeat_ms = u64::from(hello.heartbeat_interval_ms.max(1_000));
+        let resume = ClientFrame {
+            kind: Some(client_frame::Kind::Resume(Resume {
+                token: self.token.clone(),
+                session_id,
+                last_seq: self.last_seq,
+            })),
+        };
+        self.out.push(Output::SendSpare(resume.encode_to_vec()));
+        self.set_timer(Timer::Spare, HELLO_TIMEOUT_MS);
+    }
+
+    /// `Resumed` по запасному: сессия уже у него. Старое закрыть, запасное сделать основным и
+    /// дальше — как после `Resume` по основному: досылки, мутации, повторы отсекаются по `seq`.
+    fn promote(&mut self, now_ms: u64, bytes: Vec<u8>) {
+        if self.socket != Socket::Closed {
+            self.out.push(Output::Close { code: CLOSE_NORMAL });
+        }
+        self.cancel_connection_timers();
+        self.out.push(Output::CancelTimer(Timer::Spare));
+        self.out.push(Output::PromoteSpare);
+        self.spare = Spare::None;
+        self.socket = Socket::Handshake;
+        self.heartbeat_ms = self.spare_heartbeat_ms;
+        self.set_timer(Timer::Heartbeat, self.heartbeat_ms);
+        self.frame(now_ms, bytes);
+    }
+
+    fn spare_closed(&mut self) {
+        if self.spare == Spare::None {
+            return;
+        }
+        let resumed = self.spare == Spare::Resuming;
+        self.spare = Spare::None;
+        self.out.push(Output::CancelTimer(Timer::Spare));
+        self.spare_failed(resumed);
+    }
+
+    /// Запасное не вышло (уже закрыто). Основное закрыто — обычное переподключение. `Resume` по
+    /// запасному ушёл — где сессия, неизвестно: основное тоже переподключить. Иначе основное
+    /// решит само, по пульсу.
+    fn spare_failed(&mut self, resumed: bool) {
+        if !self.running {
+            return;
+        }
+        if self.socket == Socket::Closed {
+            self.reconnect();
+        } else if resumed {
+            self.drop_connection();
+        }
+    }
+
     // --- Кадры сервера ---
 
     fn frame(&mut self, now_ms: u64, bytes: Vec<u8>) {
@@ -512,6 +676,11 @@ impl Gateway {
         if self.waking {
             self.waking = false;
             self.out.push(Output::CancelTimer(Timer::Wake));
+            // Основное живо. Запасное, которое ещё не отправило `Resume`, не нужно; отправило —
+            // сессия уже переезжает, его ждём.
+            if self.spare != Spare::Resuming {
+                self.close_spare();
+            }
         }
         let Ok(frame) = ServerFrame::decode(bytes.as_slice()) else {
             // Кадр не разобрался: сбой связи или чужой сервер — переподключиться.

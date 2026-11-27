@@ -57,7 +57,7 @@ fn now_ms() -> u64 {
 
 /// Замыкания, которые живут столько же, сколько драйвер: одни на все сокеты и таймеры.
 struct Callbacks {
-    open: Closure<dyn FnMut()>,
+    open: Closure<dyn FnMut(web_sys::Event)>,
     message: Closure<dyn FnMut(MessageEvent)>,
     close: Closure<dyn FnMut(CloseEvent)>,
     timer: Closure<dyn FnMut(u32)>,
@@ -66,6 +66,8 @@ struct Callbacks {
 #[derive(Default)]
 struct Io {
     socket: Option<WebSocket>,
+    /// Запасной сокет на время смены сети (Р141).
+    spare: Option<WebSocket>,
     /// Заведённые таймеры: вид → (метка, id `setTimeout`).
     timers: HashMap<Timer, (u32, i32)>,
     labels: HashMap<u32, Timer>,
@@ -105,17 +107,22 @@ impl Driver {
 
     fn perform(self: &Rc<Self>, output: Output) {
         match output {
-            Output::Open => self.open(),
-            Output::Send(bytes) => {
-                if let Some(socket) = &self.io.borrow().socket {
-                    let _ = socket.send_with_u8_array(&bytes);
-                }
-            }
-            Output::Close { code } => {
-                if let Some(socket) = self.io.borrow_mut().socket.take() {
-                    detach(&socket);
-                    let _ = socket.close_with_code(code);
-                }
+            Output::Open => match self.connect() {
+                Some(socket) => self.io.borrow_mut().socket = Some(socket),
+                // Адрес не принят браузером — как обрыв: шлюз сам решит, когда пробовать снова.
+                None => self.post(Input::Closed { code: 1006 }),
+            },
+            Output::OpenSpare => match self.connect() {
+                Some(socket) => self.io.borrow_mut().spare = Some(socket),
+                None => self.post(Input::SpareClosed),
+            },
+            Output::Send(bytes) => send(self.io.borrow().socket.as_ref(), &bytes),
+            Output::SendSpare(bytes) => send(self.io.borrow().spare.as_ref(), &bytes),
+            Output::Close { code } => close(self.io.borrow_mut().socket.take(), code),
+            Output::CloseSpare { code } => close(self.io.borrow_mut().spare.take(), code),
+            Output::PromoteSpare => {
+                let mut io = self.io.borrow_mut();
+                io.socket = io.spare.take();
             }
             Output::SetTimer { timer, after_ms } => self.set_timer(timer, after_ms),
             Output::CancelTimer(timer) => self.cancel_timer(timer),
@@ -124,19 +131,37 @@ impl Driver {
         }
     }
 
-    fn open(self: &Rc<Self>) {
-        let socket = match WebSocket::new(&self.gateway_url) {
-            Ok(socket) => socket,
-            // Адрес не принят браузером — как обрыв: шлюз сам решит, когда пробовать снова.
-            Err(_) => return self.post(Input::Closed { code: 1006 }),
-        };
+    /// Новый сокет с общими замыканиями; `None` — адрес не принят браузером.
+    fn connect(&self) -> Option<WebSocket> {
+        let socket = WebSocket::new(&self.gateway_url).ok()?;
         socket.set_binary_type(BinaryType::Arraybuffer);
         if let Some(callbacks) = &*self.callbacks.borrow() {
             socket.set_onopen(Some(callbacks.open.as_ref().unchecked_ref()));
             socket.set_onmessage(Some(callbacks.message.as_ref().unchecked_ref()));
             socket.set_onclose(Some(callbacks.close.as_ref().unchecked_ref()));
         }
-        self.io.borrow_mut().socket = Some(socket);
+        Some(socket)
+    }
+
+    /// Чей это сокет: замыкания общие, различает их цель события.
+    fn line(&self, event: &web_sys::Event) -> Option<Line> {
+        let target = JsValue::from(event.target()?);
+        let io = self.io.borrow();
+        if io
+            .socket
+            .as_ref()
+            .is_some_and(|socket| AsRef::<JsValue>::as_ref(socket) == &target)
+        {
+            Some(Line::Main)
+        } else if io
+            .spare
+            .as_ref()
+            .is_some_and(|socket| AsRef::<JsValue>::as_ref(socket) == &target)
+        {
+            Some(Line::Spare)
+        } else {
+            None
+        }
     }
 
     fn set_timer(&self, timer: Timer, after_ms: u64) {
@@ -249,6 +274,26 @@ impl Driver {
             clear_timeout(id);
         }
         io.labels.clear();
+    }
+}
+
+/// Основной или запасной сокет (Р141).
+#[derive(Clone, Copy)]
+enum Line {
+    Main,
+    Spare,
+}
+
+fn send(socket: Option<&WebSocket>, bytes: &[u8]) {
+    if let Some(socket) = socket {
+        let _ = socket.send_with_u8_array(bytes);
+    }
+}
+
+fn close(socket: Option<WebSocket>, code: u16) {
+    if let Some(socket) = socket {
+        detach(&socket);
+        let _ = socket.close_with_code(code);
     }
 }
 
@@ -410,9 +455,14 @@ impl Drop for GatewayCore {
 fn callbacks(driver: Weak<Driver>) -> Callbacks {
     let open = {
         let driver = driver.clone();
-        Closure::new(move || {
-            if let Some(driver) = driver.upgrade() {
-                driver.post(Input::Opened);
+        Closure::new(move |event: web_sys::Event| {
+            let Some(driver) = driver.upgrade() else {
+                return;
+            };
+            match driver.line(&event) {
+                Some(Line::Main) => driver.post(Input::Opened),
+                Some(Line::Spare) => driver.post(Input::SpareOpened),
+                None => {}
             }
         })
     };
@@ -427,15 +477,29 @@ fn callbacks(driver: Weak<Driver>) -> Callbacks {
                 Ok(buffer) => Uint8Array::new(&buffer).to_vec(),
                 Err(_) => Vec::new(),
             };
-            driver.post(Input::Frame(bytes));
+            match driver.line(&event) {
+                Some(Line::Main) => driver.post(Input::Frame(bytes)),
+                Some(Line::Spare) => driver.post(Input::SpareFrame(bytes)),
+                None => {}
+            }
         })
     };
     let close = {
         let driver = driver.clone();
         Closure::new(move |event: CloseEvent| {
-            if let Some(driver) = driver.upgrade() {
-                driver.io.borrow_mut().socket = None;
-                driver.post(Input::Closed { code: event.code() });
+            let Some(driver) = driver.upgrade() else {
+                return;
+            };
+            match driver.line(&event) {
+                Some(Line::Main) => {
+                    driver.io.borrow_mut().socket = None;
+                    driver.post(Input::Closed { code: event.code() });
+                }
+                Some(Line::Spare) => {
+                    driver.io.borrow_mut().spare = None;
+                    driver.post(Input::SpareClosed);
+                }
+                None => {}
             }
         })
     };
