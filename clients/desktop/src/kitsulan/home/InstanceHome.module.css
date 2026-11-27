@@ -242,3 +242,17 @@
 	border-radius: 9999px;
 	background-color: var(--text-primary);
 }
+
+/* Напоминание администратору (Р136): визитку видят до входа, пустая — упущенное первое впечатление. */
+.reminder {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+	padding: 0.75rem 1rem;
+	border: 1px dashed var(--brand-primary);
+	border-radius: 0.75rem;
+	color: var(--text-secondary);
+	font-size: 0.875rem;
+}

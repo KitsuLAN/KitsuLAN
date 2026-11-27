@@ -417,7 +417,10 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 		try {
 			const page = create(HomePageSchema, {blocks: draft.map((item) => item.block), notice});
 			await homeApi().home.updateInstanceHome({expectedVersion: baseVersion, page});
-			if (description !== null) await homeApi().instance.updateInstanceSettings({description});
+			if (description !== null) {
+				await homeApi().instance.updateInstanceSettings({description});
+				HomeStore.setDescription(description);
+			}
 			onClose();
 		} catch (cause) {
 			if (cause instanceof ConnectError && cause.code === Code.Aborted) {

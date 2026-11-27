@@ -35,6 +35,8 @@ class HomeStore {
 	seenVersion = 0n;
 	welcomeDismissed = false;
 	isAdmin = false;
+	/** Визитка инстанса — администратору, для напоминания о пустой (Р136); `null` — ещё не узнали. */
+	description: string | null = null;
 	/** Карточки закреплённых сообществ по id (`GetHomeLive`); нет — ещё не пришли. */
 	cards = new Map<bigint, HomeCard>();
 	refreshAfterMs = 30_000;
@@ -111,6 +113,20 @@ class HomeStore {
 			this.cards = new Map(live.cards.map((card) => [card.community?.guildId ?? 0n, card]));
 			if (live.refreshAfterMs > 0) this.refreshAfterMs = live.refreshAfterMs;
 		});
+	}
+
+	/** Визитка — из `GetInstanceInfo`; ошибка сети — напоминания просто нет. */
+	async loadDescription(): Promise<void> {
+		try {
+			const info = await homeApi().instance.getInstanceInfo({});
+			this.setDescription(info.instance?.description ?? '');
+		} catch {
+			// Напоминание подождёт следующего открытия главной.
+		}
+	}
+
+	setDescription(description: string): void {
+		this.description = description.trim();
 	}
 
 	/** Вступить с главной; сообщество придёт событием, как по инвайту. */
