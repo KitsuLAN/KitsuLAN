@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Связь окна с оболочкой (Ш5.3д): что окно сообщает — кто вошёл и на каком инстансе (значок колонки,
 // перезапуск), упоминания и непрочитанное (как у значка приложения Fluxer); что выполняет —
-// «открой главную» по повторному щелчку по значку; что узнаёт — видно ли окно (Ш5.4б).
+// «открой главную» по повторному щелчку по значку; что узнаёт — видно ли окно (Ш5.4б) и места
+// колонки для списка инстансов под домиком (Р167).
 
-import {Routes} from '@app/app/Routes';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import Users from '@app/features/user/state/Users';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
+import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
 import {inShellFrame, onShellMessage, postToShell} from '@app/kitsulan/shell/FrameLink';
 import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
+import FrameShellSlots from '@app/kitsulan/shell/FrameShellSlots';
 import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
 import {compareStructural, reaction} from 'mobx';
 
@@ -57,10 +59,13 @@ export function startFrameReporter(): () => void {
 	const stopCommands = onShellMessage((message) => {
 		switch (message.type) {
 			case 'open-home':
-				RouterUtils.transitionTo(Routes.ME);
+				RouterUtils.transitionTo(HOME_PATH);
 				return;
 			case 'visibility':
 				FrameVisibility.set(message.visible);
+				return;
+			case 'slots':
+				FrameShellSlots.apply(message);
 				return;
 		}
 	});

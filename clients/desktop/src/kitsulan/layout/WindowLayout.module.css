@@ -57,3 +57,31 @@
 .offscreen {
 	display: none;
 }
+
+/* Панель пользователя — контейнер: ширину ей даёт колонка рядом, сама она колонку не раздвигает.
+   Уже 12.5rem (главная без колонки каналов, узкое место темы) — сжатая: только аватар со статусом,
+   по нажатию — меню пользователя Fluxer (Р178). Селекторы `data-flx` Fluxer держит стабильными. */
+.userArea {
+	container-type: inline-size;
+	container-name: kitsulan-user-area;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+@container kitsulan-user-area (max-width: 12.5rem) {
+	.userArea :global([data-flx='app.user-area.user-area-inner.user-info-text']),
+	.userArea :global([data-flx='app.user-area.user-area-inner.controls-container']),
+	.userArea :global([data-flx='app.user-area.user-area-inner.voice-connection-wrapper']) {
+		display: none;
+	}
+
+	.userArea :global([data-flx='app.guilds-layout.user-area-wrapper']) {
+		justify-content: center;
+		padding-inline: 0;
+	}
+
+	.userArea :global([data-flx='app.user-area.user-area-inner.user-area-container']) {
+		justify-content: center;
+	}
+}

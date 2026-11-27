@@ -13,6 +13,7 @@ const TEXT = {
 		badAddress: 'Это не похоже на адрес инстанса',
 		collapse: 'Свернуть колонку',
 		expand: 'Показать колонку инстансов',
+		asList: 'Показывать списком под домиком',
 	},
 	en: {
 		addInstance: 'Add an instance',
@@ -24,6 +25,7 @@ const TEXT = {
 		badAddress: "That doesn't look like an instance address",
 		collapse: 'Collapse the column',
 		expand: 'Show the instance column',
+		asList: 'Show as a list under the home button',
 	},
 } as const;
 

@@ -20,7 +20,8 @@ layout version=1 {
 				}
 			}
 		}
-		// Телефон: экраны по маршруту, как у Fluxer, — список (рейл и каналы) или страница.
+		// Телефон: экраны по маршруту, как у Fluxer, — список (рейл и каналы) или страница; главная — рейл
+		// и страница.
 		phone {
 			screens {
 				screen "list" {
@@ -35,6 +36,16 @@ layout version=1 {
 						content flex=1
 					}
 				}
+				// Главная инстанса (Р174): рейл виден — с главной видны сообщества.
+				screen "home" {
+					row {
+						guild-rail width=72
+						column flex=1 {
+							nagbars
+							content flex=1
+						}
+					}
+				}
 			}
 		}
 	}
@@ -43,7 +54,8 @@ layout version=1 {
 	shell {
 		desktop {
 			row {
-				instances width=56
+				// Ширина колонки — её собственная: она сворачивается в полоску.
+				instances
 				windows flex=1
 			}
 		}

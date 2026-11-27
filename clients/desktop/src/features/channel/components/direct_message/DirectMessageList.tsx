@@ -46,14 +46,11 @@ import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import * as UserCommands from '@app/features/user/commands/UserCommands';
 import Users from '@app/features/user/state/Users';
 import {accountGateReason} from '@app/features/user/utils/AccountGatePresentation';
-import homeStyles from '@app/kitsulan/home/InstanceHome.module.css';
-import HomeStore from '@app/kitsulan/home/HomeStore';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {
-	HouseIcon,
 	MagnifyingGlassIcon,
 	NotePencilIcon,
 	PaperPlaneIcon,
@@ -499,26 +496,7 @@ export const DMList = observer(() => {
 			>
 				<div className={styles.scrollerContent} data-flx="channel.direct-message.dm-list.scroller-content">
 					<div style={{height: 'var(--spacing-2)'}} data-flx="channel.direct-message.dm-list.div--2" />
-					{/* KitsuLAN: друзей нет — первым пунктом главная инстанса, с точкой «новое» (Ш5.4а, Р110, Р115). */}
-					{friendsDisabled && (
-						<ClickableItem
-							isSelected={isFriendsTab}
-							onClick={navigateTo(Routes.ME)}
-							data-flx="kitsulan.dm-list.clickable-item.home"
-						>
-							<div className={styles.clickableItemInner}>
-								<div className={styles.clickableItemContent}>
-									<div className={styles.clickableItemIcon}>
-										<HouseIcon weight="fill" className={styles.iconSize5} />
-									</div>
-									<span className={styles.clickableItemText}>
-										<Trans>Home</Trans>
-									</span>
-								</div>
-								{HomeStore.hasNews && <span className={homeStyles.newsDot} />}
-							</div>
-						</ClickableItem>
-					)}
+					{/* KitsuLAN: главная — своя страница за домиком в рейле (Р174), в личных её пункта нет. */}
 					{!friendsDisabled && (
 						<ClickableItem
 							isSelected={isFriendsTab}

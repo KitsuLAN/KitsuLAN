@@ -16,11 +16,13 @@
 	padding: 2rem 1.5rem 3rem;
 }
 
+/* На узком экране (главная на телефоне, Р174) кнопка правки уходит под заголовок. */
 .header {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 1rem;
+	gap: 0.5rem 1rem;
 }
 
 .title {

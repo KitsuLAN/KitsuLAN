@@ -22,7 +22,6 @@ import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import SidebarPreferences from '@app/features/ui/state/SidebarPreferences';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
-import HomeStore from '@app/kitsulan/home/HomeStore';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
@@ -153,8 +152,7 @@ export const FluxerButton = observer(() => {
 					data-flx="app.sidebar-nav.fluxer-button.fluxer-button.select"
 				>
 					<AnimatePresence data-flx="app.sidebar-nav.fluxer-button.animate-presence">
-						{/* KitsuLAN: короткая полоска — «новое на главной», вне счётчиков (Ш5.4а, Р115). */}
-						{(isSelected || shouldShowHoverState || HomeStore.hasNews) && (
+						{(isSelected || shouldShowHoverState) && (
 							<div className={styles.guildIndicator} data-flx="app.sidebar-nav.fluxer-button.guild-indicator">
 								<motion.span
 									className={styles.guildIndicatorBar}

@@ -38852,3 +38852,33 @@ msgstr "Обновить лобби"
 #: src/kitsulan/lobby/GuildLobby.tsx
 msgid "Edit lobby"
 msgstr "Изменить лобби"
+
+#. Button under the home button of the community rail: opens the list of instances and accounts.
+#: src/kitsulan/shell/InstancesRailToggle.tsx
+msgid "Instances"
+msgstr "Инстансы"
+
+#. Entry of the instance list for a window where nobody has signed in yet.
+#: src/kitsulan/shell/InstancesRailToggle.tsx
+msgid "Sign in to an instance"
+msgstr "Вход в инстанс"
+
+#. Adds another instance to the instance list.
+#: src/kitsulan/shell/InstancesRailToggle.tsx
+msgid "+ Add an instance"
+msgstr "+ Добавить инстанс"
+
+#. Switches the instance list back to the instance column on the left.
+#: src/kitsulan/shell/InstancesRailToggle.tsx
+msgid "Show as a column"
+msgstr "Показывать колонкой"
+
+#. Heading of the direct messages page when no conversation is open.
+#: src/features/channel/components/direct_message/DirectMessageLayout.tsx
+msgid "Your direct messages"
+msgstr "Ваши личные сообщения"
+
+#. Text under the heading of the direct messages page when no conversation is open.
+#: src/features/channel/components/direct_message/DirectMessageLayout.tsx
+msgid "Pick a conversation on the left or start a new one."
+msgstr "Выберите беседу слева или начните новую."

@@ -111,7 +111,12 @@ import Users from '@app/features/user/state/Users';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import CallState from '@app/features/voice/state/CallState';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
+import {HomeRailButton} from '@app/kitsulan/home/HomeRailButton';
+import {isHomePath} from '@app/kitsulan/home/HomeRoutes';
 import {WindowLayout} from '@app/kitsulan/layout/WindowLayout';
+import {inShellFrame} from '@app/kitsulan/shell/FrameLink';
+import FrameShellSlots from '@app/kitsulan/shell/FrameShellSlots';
+import {InstancesRailToggle} from '@app/kitsulan/shell/InstancesRailToggle';
 import {flxElementClassName} from '@app/lib/react';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {
@@ -163,7 +168,10 @@ function resolveGuildListScrollerNode(scroller: ScrollerHandle | null): HTMLElem
 	return scroller.getViewportElement();
 }
 
+// KitsuLAN: домик — главная инстанса, под ним стрелка — инстансы списком (Ш5.4в3, Р167, Р174).
 type GuildNavigationRow =
+	| (NavigationRow & {readonly kind: 'kitsulan-home'})
+	| (NavigationRow & {readonly kind: 'kitsulan-instances'})
 	| (NavigationRow & {readonly kind: 'fluxer'})
 	| (NavigationRow & {readonly kind: 'favorites'})
 	| (NavigationRow & {readonly kind: 'dm'; readonly row: DMListRow; readonly isLast: boolean})
@@ -178,6 +186,8 @@ type GuildNavigationRow =
 	| (NavigationRow & {readonly kind: 'help'});
 
 interface GuildNavigationVisibility {
+	/** KitsuLAN: стрелка списка инстансов — в окне оболочки, когда колонки нет (Р167). */
+	readonly instancesVisible: boolean;
 	readonly favoritesVisible: boolean;
 	readonly addGuildVisible: boolean;
 	readonly downloadVisible: boolean;
@@ -189,15 +199,17 @@ function useGuildNavigationVisibility(): GuildNavigationVisibility {
 	const favoritesVisible = Accessibility.showFavorites;
 	const downloadVisible = !Platform.isElectron && !Platform.isPWA && !HiddenGuildListButtons.downloadButtonHidden;
 	const helpVisible = !HiddenGuildListButtons.helpButtonHidden && Routes.help() != null;
+	const instancesVisible = inShellFrame() && FrameShellSlots.listMode;
 	return useMemo(
 		() =>
 			Object.freeze({
+				instancesVisible,
 				favoritesVisible,
 				addGuildVisible: communityActionsVisible,
 				downloadVisible,
 				helpVisible,
 			}),
-		[communityActionsVisible, downloadVisible, favoritesVisible, helpVisible],
+		[communityActionsVisible, downloadVisible, favoritesVisible, helpVisible, instancesVisible],
 	);
 }
 
@@ -228,13 +240,22 @@ function createGuildNavigationRows({
 	visitingGuilds,
 }: CreateGuildNavigationRowsRequest): Array<GuildNavigationRow> {
 	const rows: Array<GuildNavigationRow> = [
-		{
-			kind: 'fluxer',
-			key: 'fluxer',
-			focusable: true,
-			focusTargetIdentity: 'fluxer',
-		},
+		{kind: 'kitsulan-home', key: 'kitsulan-home', focusable: true, focusTargetIdentity: 'kitsulan-home'},
 	];
+	if (visibility.instancesVisible) {
+		rows.push({
+			kind: 'kitsulan-instances',
+			key: 'kitsulan-instances',
+			focusable: true,
+			focusTargetIdentity: 'kitsulan-instances',
+		});
+	}
+	rows.push({
+		kind: 'fluxer',
+		key: 'fluxer',
+		focusable: true,
+		focusTargetIdentity: 'fluxer',
+	});
 	if (visibility.favoritesVisible) {
 		rows.push({
 			kind: 'favorites',
@@ -333,6 +354,10 @@ function createGuildNavigationRows({
 
 function hasGapAfterGuildNavigationRow(row: GuildNavigationRow, nextRow: GuildNavigationRow | null): boolean {
 	switch (row.kind) {
+		case 'kitsulan-home':
+			return nextRow?.kind !== 'kitsulan-instances';
+		case 'kitsulan-instances':
+			return true;
 		case 'fluxer':
 		case 'add-guild':
 		case 'download':
@@ -379,6 +404,7 @@ function resolveSelectedGuildNavigationKey({
 		}
 	}
 	if (visibility.favoritesVisible && pathname === Routes.FAVORITES) return 'favorites';
+	if (isHomePath(pathname)) return 'kitsulan-home';
 	if (pathname === Routes.ME) return 'fluxer';
 	return null;
 }
@@ -1908,6 +1934,10 @@ const GuildList = observer(() => {
 	}, [initialGuildListScrollTop]);
 	const renderGuildNavigationRow = (row: GuildNavigationRow): React.ReactNode => {
 		switch (row.kind) {
+			case 'kitsulan-home':
+				return <HomeRailButton />;
+			case 'kitsulan-instances':
+				return <InstancesRailToggle />;
 			case 'fluxer':
 				return <FluxerButton data-flx="app.guilds-layout.render-guild-navigation-row.fluxer-button" />;
 			case 'favorites':
@@ -2184,6 +2214,7 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 		!isVoiceCallFullscreenActive &&
 		mobileLayout.enabled &&
 		(location.pathname === Routes.ME ||
+			isHomePath(location.pathname) ||
 			location.pathname === Routes.FAVORITES ||
 			location.pathname === Routes.NOTIFICATIONS ||
 			location.pathname === Routes.YOU ||
@@ -2228,7 +2259,7 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 			<WindowLayout
 				className={clsx(showBottomNav && styles.guildsLayoutReserveMobileBottomNav)}
 				fullscreen={isVoiceCallFullscreenActive}
-				screen={showGuildListOnMobile ? 'list' : 'chat'}
+				screen={isHomePath(location.pathname) ? 'home' : showGuildListOnMobile ? 'list' : 'chat'}
 				rail={<GuildList key="guild-list" data-flx="app.guilds-layout.guild-list" />}
 				nagbars={
 					activeNagbars.length > 0 ? (

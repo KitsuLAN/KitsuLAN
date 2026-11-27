@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Колонка инстансов оболочки (Р108): места окон, их порядок, выбранное и свёрнута ли колонка. Всё,
-// кроме счётчиков, хранится на устройстве; счётчики — только в памяти, их присылают сами окна.
+// Колонка инстансов оболочки (Р108): места окон, их порядок, выбранное, свёрнута ли колонка и вид —
+// колонкой или списком под домиком (Р167). Всё, кроме счётчиков, хранится на устройстве; счётчики —
+// только в памяти, их присылают сами окна.
 
-import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
+import type {FrameToShell, Presentation} from '@app/kitsulan/shell/FrameProtocol';
 
 /** Место в колонке: одно окно Fluxer, один аккаунт на одном инстансе. */
 export interface Slot {
@@ -22,6 +23,8 @@ export interface ShellState {
 	readonly activeId: string;
 	/** Колонка свёрнута в полоску у края: окно Fluxer занимает всю ширину. */
 	readonly collapsed: boolean;
+	/** На ПК — колонкой или списком под домиком; на узком экране — всегда списком (Р167). */
+	readonly presentation: Presentation;
 }
 
 const STORAGE_KEY = 'kitsulan.shell.slots';
@@ -32,6 +35,7 @@ interface Stored {
 	readonly slots: ReadonlyArray<StoredSlot>;
 	readonly activeId: string;
 	readonly collapsed?: boolean;
+	readonly presentation?: Presentation;
 }
 
 function newSlot(): Slot {
@@ -62,7 +66,12 @@ function load(): ShellState {
 			const slots = stored.slots.map((slot) => ({...slot, mentions: 0, unread: false}));
 			if (slots.length > 0) {
 				const activeId = slots.some((slot) => slot.id === stored.activeId) ? stored.activeId : slots[0].id;
-				return {slots, activeId, collapsed: stored.collapsed === true};
+				return {
+					slots,
+					activeId,
+					collapsed: stored.collapsed === true,
+					presentation: stored.presentation === 'list' ? 'list' : 'column',
+				};
 			}
 		}
 	} catch {}
@@ -71,13 +80,14 @@ function load(): ShellState {
 		accountKey = localStorage.getItem(FLUXER_ACTIVE_ACCOUNT_KEY) || null;
 	} catch {}
 	const first = {...newSlot(), accountKey};
-	return {slots: [first], activeId: first.id, collapsed: false};
+	return {slots: [first], activeId: first.id, collapsed: false, presentation: 'column'};
 }
 
 function save(state: ShellState): void {
 	const stored: Stored = {
 		activeId: state.activeId,
 		collapsed: state.collapsed,
+		presentation: state.presentation,
 		slots: state.slots.map(({id, accountKey, instanceUrl, instanceName, iconUrl, userName}) => ({
 			id,
 			accountKey,
@@ -109,6 +119,10 @@ export class ShellSlots {
 	activate(id: string): void {
 		if (id === this.state.activeId || !this.state.slots.some((slot) => slot.id === id)) return;
 		this.set({...this.state, activeId: id});
+	}
+
+	setPresentation(presentation: Presentation): void {
+		if (presentation !== this.state.presentation) this.set({...this.state, presentation});
 	}
 
 	setCollapsed(collapsed: boolean): void {
@@ -169,6 +183,12 @@ export class ShellSlots {
 				return;
 			case 'cycle':
 				this.cycle(message.step);
+				return;
+			case 'activate':
+				if (this.state.slots.some((slot) => slot.id === message.slotId)) this.activate(message.slotId);
+				return;
+			case 'presentation':
+				this.setPresentation(message.presentation);
 				return;
 		}
 	}

@@ -31,6 +31,7 @@ import {Redirect} from '@app/features/platform/components/router/RouterTypes';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
+import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {observer} from 'mobx-react-lite';
@@ -77,6 +78,11 @@ function redirectsDirectMessageRoute(guildId: string, channelId: string): boolea
 const YouPage = createNamedLoadableComponent<AppRouteComponentProps>({
 	displayName: 'YouPage',
 	load: async () => (await import('@app/features/app/components/pages/YouPage')).YouPage,
+});
+// KitsuLAN: главная инстанса — своя страница во всю ширину за домиком в рейле (Р174).
+const InstanceHomePage = createNamedLoadableComponent<AppRouteComponentProps>({
+	displayName: 'InstanceHome',
+	load: async () => (await import('@app/kitsulan/home/InstanceHome')).InstanceHome,
 });
 // KitsuLAN: лобби сообщества (Ш5.4в2, Р168) — страница рядом со страницей участников.
 const GuildLobbyPage = createNamedLoadableComponent<AppRouteComponentProps>({
@@ -211,6 +217,14 @@ const mentionsRoute = createRoute({
 	id: 'mentions',
 	path: Routes.MENTIONS,
 	component: () => <DMLayout data-flx="app.router.app-routes.dm-layout--2" />,
+});
+// KitsuLAN: главная инстанса (Р174).
+const homeRoute = createRoute({
+	getParentRoute: () => guildsLayoutRoute,
+	id: 'kitsulanHome',
+	path: HOME_PATH,
+	preload: InstanceHomePage.preload,
+	component: () => <InstanceHomePage data-flx="app.router.app-routes.kitsulan-home" />,
 });
 const meRoute = createRoute({
 	getParentRoute: () => guildsLayoutRoute,
@@ -390,6 +404,7 @@ export const appRouteTree = appLayoutRoute.addChildren([
 	guildsLayoutRoute.addChildren([
 		bookmarksRoute,
 		mentionsRoute,
+		homeRoute,
 		meRoute,
 		favoritesRoute.addChildren([favoritesChannelRoute]),
 		channelsRoute.addChildren([
