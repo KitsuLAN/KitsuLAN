@@ -12,7 +12,7 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@bgotink/kdl": "catalog:"
+		"@bgotink/kdl": "github:KitsuLAN/kdl#f8763c4ad597c04d02efc3fc457e68a84585acc8"
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",

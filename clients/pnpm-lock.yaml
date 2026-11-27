@@ -12,9 +12,6 @@ catalogs:
     '@base-ui/react':
       specifier: 1.9.0
       version: 1.9.0
-    '@bgotink/kdl':
-      specifier: 0.4.2
-      version: 0.4.2
     '@floating-ui/react':
       specifier: 0.27.20
       version: 0.27.20
@@ -1086,8 +1083,8 @@ importers:
   packages/layout:
     dependencies:
       '@bgotink/kdl':
-        specifier: 'catalog:'
-        version: 0.4.2
+        specifier: github:KitsuLAN/kdl#f8763c4ad597c04d02efc3fc457e68a84585acc8
+        version: https://codeload.github.com/KitsuLAN/kdl/tar.gz/f8763c4ad597c04d02efc3fc457e68a84585acc8
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -2239,8 +2236,9 @@ packages:
       '@types/react':
         optional: true
 
-  '@bgotink/kdl@0.4.2':
-    resolution: {integrity: sha512-g0Atx31WrqePx0PMyBQ+GWTKRzrZpfj7K+wrcmGRpeNpsgz/U1iQIYIkGsZdCM9+zEQ7ADzOuQBcPiQKQoRCVw==}
+  '@bgotink/kdl@https://codeload.github.com/KitsuLAN/kdl/tar.gz/f8763c4ad597c04d02efc3fc457e68a84585acc8':
+    resolution: {gitHosted: true, integrity: sha512-bxniJY935PohSf1PP9YcwUi2maSGHa6mJfV0H660wPEyjuiLep38Qlr/prkmf1NPFcONW7PSxC59OYxastq06Q==, tarball: https://codeload.github.com/KitsuLAN/kdl/tar.gz/f8763c4ad597c04d02efc3fc457e68a84585acc8}
+    version: 0.4.2
 
   '@bufbuild/buf-darwin-arm64@1.75.0':
     resolution: {integrity: sha512-QiQYSmtVUcKy9DK/d+zJ3+D4iUQmmiDQ3i8/yBr8cf7Nr28lqKMAIKznJE/uGRsjr90fHaUQO+Xsedec0ArN5g==}
@@ -7073,7 +7071,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@bgotink/kdl@0.4.2': {}
+  '@bgotink/kdl@https://codeload.github.com/KitsuLAN/kdl/tar.gz/f8763c4ad597c04d02efc3fc457e68a84585acc8': {}
 
   '@bufbuild/buf-darwin-arm64@1.75.0':
     optional: true
