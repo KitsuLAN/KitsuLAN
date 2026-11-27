@@ -15,6 +15,7 @@ import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scrolle
 import {hasUnavailableElectronNativeContext, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {useNativeTitleBar} from '@app/features/window/hooks/useNativeTitleBar';
 import {flxElementClassName} from '@app/lib/react';
+import {frameInstanceUrl} from '@app/kitsulan/shell/FrameLink';
 import type {GuildSplashCardAlignmentValue} from '@fluxer/constants/src/GuildConstants';
 import {GuildSplashCardAlignment} from '@fluxer/constants/src/GuildConstants';
 import type {ReactNode, Ref} from 'react';
@@ -25,7 +26,10 @@ export function resolveLayoutAuthBrand(snapshot: RuntimeConfigSnapshot | null): 
 		return null;
 	}
 	if (!isDesktop()) {
-		return resolveAuthBrand(snapshot, {isDocumentInstance: true, documentHost: window.location.host});
+		// KitsuLAN: окно оболочки подписывает адрес своего инстанса, а не адрес страницы (Ш5.3д, Р109).
+		const frameInstance = frameInstanceUrl();
+		const documentHost = frameInstance === null ? window.location.host : new URL(frameInstance).host;
+		return resolveAuthBrand(snapshot, {isDocumentInstance: true, documentHost});
 	}
 	return resolveAuthBrand(snapshot, {
 		isDocumentInstance: runtimeConfigSnapshotsAreSameInstance(snapshot, RuntimeConfig.getSnapshotOrNull()),
