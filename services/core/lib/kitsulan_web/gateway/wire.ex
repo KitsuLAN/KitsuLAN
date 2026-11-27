@@ -97,6 +97,10 @@ defmodule KitsulanWeb.Gateway.Wire do
   end
 
   @doc "Доменное событие гильдии → вид `Event.kind`; `nil` — клиенту не шлётся."
+  # Структура сообщества дошла до версии (Р86) — следом за событиями изменения.
+  def guild_event({:structure_version, version}, guild_id, _viewer),
+    do: stream_version_kind(:guild, guild_id, version)
+
   def guild_event({:guild_updated, guild}, _guild_id, _viewer),
     do: {:guild_updated, %GW.GuildUpdated{guild: Proto.guild(guild)}}
 
@@ -217,6 +221,16 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def block_updated(block),
     do: {:block_updated, %GW.BlockUpdated{user_id: block.blocked_id, blocked: block.blocked}}
+
+  @doc "Поток дошёл до версии (Ш5.3б): `:account` — id пользователя, `:guild` — сообщества."
+  def stream_version(kind, id, version), do: stream_version_kind(kind, id, version)
+
+  defp stream_version_kind(kind, id, version) do
+    {:stream_version, %GW.StreamVersion{kind: stream_kind(kind), id: id, version: version}}
+  end
+
+  defp stream_kind(:account), do: :STREAM_KIND_ACCOUNT
+  defp stream_kind(:guild), do: :STREAM_KIND_GUILD
 
   def user_settings_updated(setting),
     do: {:user_settings_updated, %GW.UserSettingsUpdated{settings: Proto.user_settings(setting)}}

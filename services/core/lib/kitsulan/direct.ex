@@ -14,7 +14,7 @@ defmodule Kitsulan.Direct do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Relationships, Repo, Snowflake}
+  alias Kitsulan.{Account, Error, Relationships, Repo, Snowflake}
   alias Kitsulan.Direct.{Channel, Commands, Participant, Server}
   alias Kitsulan.Guilds.Member
   alias Kitsulan.Identity.User
@@ -55,21 +55,32 @@ defmodule Kitsulan.Direct do
         Stream.insert!(id, :direct)
         Repo.insert!(Channel.pair(id, user_id, peer_id))
 
-        for {who, with, visible} <- [{user_id, peer_id, true}, {peer_id, user_id, false}] do
+        # Открывшему канал виден сразу — строка потока его аккаунта (Р87);
+        # собеседнику — с первого сообщения (`Commands.send`).
+        version = Account.bump!(user_id)
+
+        for {who, with, visible, version} <- [
+              {user_id, peer_id, true, version},
+              {peer_id, user_id, false, 0}
+            ] do
           Repo.insert!(%Participant{
             channel_id: id,
             user_id: who,
             peer_id: with,
             visible: visible,
-            joined_at: now
+            joined_at: now,
+            version: version
           })
         end
+
+        version
       end)
 
     case result do
-      {:ok, _} ->
+      {:ok, version} ->
         view = view(Repo.get_by!(Participant, channel_id: id, user_id: user_id))
         announce(user_id, view)
+        Account.announce(user_id, version)
         {:ok, view}
 
       {:error, _} ->

@@ -123,13 +123,19 @@ defmodule KitsulanWeb.SettingsTest do
 
     assert guild_row.hide_muted_channels and not guild_row.collapsed
 
+    # За каждым изменением — версия потока аккаунта, подряд (Р87).
     {desk, %GW.ServerFrame{kind: {:event, %{kind: {:notification_settings_updated, e1}}}}} =
       next_event(desk)
 
-    {_desk, %GW.ServerFrame{kind: {:event, %{kind: {:notification_settings_updated, e2}}}}} =
+    {desk, %GW.ServerFrame{kind: {:event, %{kind: {:stream_version, v1}}}}} = next_event(desk)
+
+    {desk, %GW.ServerFrame{kind: {:event, %{kind: {:notification_settings_updated, e2}}}}} =
       next_event(desk)
 
+    {_desk, %GW.ServerFrame{kind: {:event, %{kind: {:stream_version, v2}}}}} = next_event(desk)
+
     assert {e1.settings, e2.settings} == {row, guild_row}
+    assert {v1.kind, v1.id, v2.version} == {:STREAM_KIND_ACCOUNT, ctx.user_id, v1.version + 1}
 
     # Запоздавшее офлайн-действие не разворачивает категорию.
     {:ok, %{applied: false, settings: still}} =

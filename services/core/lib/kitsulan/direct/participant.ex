@@ -11,6 +11,8 @@ defmodule Kitsulan.Direct.Participant do
 
   @primary_key false
   schema "direct_participants" do
+    # Версия потока аккаунта участника при последнем изменении (Р87).
+    field :version, :integer, default: 0
     field :channel_id, :id, primary_key: true
     field :user_id, :id, primary_key: true
     field :peer_id, :id

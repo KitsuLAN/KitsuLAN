@@ -13,6 +13,8 @@ defmodule Kitsulan.Settings.UserSetting do
 
   @primary_key {:user_id, :id, autogenerate: false}
   schema "user_settings" do
+    # Версия потока аккаунта при последнем изменении (Р87).
+    field :version, :integer, default: 0
     field :fields, Kitsulan.Settings.AccountFields, default: %{}
     # nil — блока нет.
     field :preferences, :binary

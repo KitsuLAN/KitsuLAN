@@ -126,6 +126,10 @@ defmodule Kitsulan.Guilds.Fanout do
        ),
        do: {:notification_settings_updated, setting}
 
+  # Версия структуры (Р86) — всем участникам: структура видна каждому.
+  defp deliver({:structure_version, _version} = e, guild_id, _user_id, _old, _new),
+    do: {:guild_event, guild_id, e}
+
   # Баны — без события клиенту: забаненный получает :guild_removed через
   # :member_removed, остальным бан не виден.
   defp deliver(_event, _guild_id, _user_id, _old, _new), do: nil

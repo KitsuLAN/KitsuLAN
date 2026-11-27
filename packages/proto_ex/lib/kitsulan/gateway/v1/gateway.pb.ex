@@ -57,6 +57,18 @@ defmodule Kitsulan.Gateway.V1.MemberListGroupKind do
   field :MEMBER_LIST_GROUP_KIND_OFFLINE, 3
 end
 
+defmodule Kitsulan.Gateway.V1.StreamKind do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.gateway.v1.StreamKind",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :STREAM_KIND_UNSPECIFIED, 0
+  field :STREAM_KIND_ACCOUNT, 1
+  field :STREAM_KIND_GUILD, 2
+end
+
 defmodule Kitsulan.Gateway.V1.ClientFrame do
   @moduledoc """
   Кадр от клиента.
@@ -568,6 +580,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.MemberListUpdate,
     json_name: "memberListUpdate",
     oneof: 0
+
+  field :stream_version, 30,
+    type: Kitsulan.Gateway.V1.StreamVersion,
+    json_name: "streamVersion",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.GuildCreated do
@@ -1016,4 +1033,21 @@ defmodule Kitsulan.Gateway.V1.MemberListUpdate do
   field :online_count, 5, type: :uint32, json_name: "onlineCount"
   field :groups, 6, repeated: true, type: Kitsulan.Gateway.V1.MemberListGroup
   field :syncs, 7, repeated: true, type: Kitsulan.Gateway.V1.MemberListSync
+end
+
+defmodule Kitsulan.Gateway.V1.StreamVersion do
+  @moduledoc """
+  Поток дошёл до версии (Ш5.3б): приходит следом за событиями изменения
+  потока. Клиент сдвигает свою версию, применив их; пропуск номера
+  аккаунта значит, что изменение ещё в пути (версии идут подряд, Р87).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.StreamVersion",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :kind, 1, type: Kitsulan.Gateway.V1.StreamKind, enum: true
+  field :id, 2, type: :fixed64
+  field :version, 3, type: :uint64
 end

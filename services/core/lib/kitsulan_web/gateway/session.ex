@@ -375,6 +375,10 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_info({:user_settings_changed, setting}, state),
     do: emit(state, Wire.user_settings_updated(setting))
 
+  # Поток аккаунта дошёл до версии (Р87) — следом за событием изменения.
+  def handle_info({:account_version, version}, state),
+    do: emit(state, Wire.stream_version(:account, state.user.id, version))
+
   # --- Мимолётное от процессов гильдий ---
 
   def handle_info({:presence, user_id, _status}, %{connection: nil} = state),

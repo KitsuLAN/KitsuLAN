@@ -13,7 +13,7 @@ defmodule Kitsulan.Settings do
 
   import Ecto.Query
 
-  alias Kitsulan.{OfflineAction, Repo}
+  alias Kitsulan.{Account, OfflineAction, Repo}
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.{Channel, Guild, Server}
@@ -105,6 +105,8 @@ defmodule Kitsulan.Settings do
               "user:#{user_id}",
               {:user_settings_changed, setting}
             )
+
+            Account.announce(user_id, setting.version)
           end
 
           {:ok, %{setting: setting, applied: applied}}
@@ -144,7 +146,8 @@ defmodule Kitsulan.Settings do
           |> Ecto.Changeset.change(
             Map.merge(preferences || %{}, %{
               fields: fields,
-              updated_at_ms: max(current.updated_at_ms, issued)
+              updated_at_ms: max(current.updated_at_ms, issued),
+              version: Account.bump!(user_id)
             })
           )
           |> Repo.update!()

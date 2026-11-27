@@ -13,7 +13,7 @@ defmodule Kitsulan.Identity do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Kitsulan.{Error, Repo, Secret, Snowflake}
+  alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
   alias Kitsulan.Identity.{Credential, Device, RecoveryCode, User, Username}
 
   @recovery_code_count 10
@@ -253,18 +253,29 @@ defmodule Kitsulan.Identity do
   """
   @spec update_profile(User.t(), map()) :: {:ok, User.t()} | {:error, Error.t()}
   def update_profile(%User{} = user, attrs) do
-    with {:ok, changes} <- profile_changes(attrs) do
-      user
-      |> Ecto.Changeset.change(changes)
-      |> Ecto.Changeset.unique_constraint(:username)
-      |> Repo.update()
-      |> case do
-        {:ok, user} ->
-          {:ok, user}
+    # Поле с тем же значением — не изменение: ни записи, ни версии, ни события.
+    case with(
+           {:ok, changes} <- profile_changes(attrs),
+           do: {:ok, Map.reject(changes, fn {key, value} -> Map.get(user, key) == value end)}
+         ) do
+      {:ok, changes} when map_size(changes) == 0 ->
+        {:ok, user}
 
-        {:error, changeset} ->
-          {:error, account_error(:user, changeset)}
-      end
+      {:ok, changes} ->
+        # Свой профиль — строка потока аккаунта (Р87).
+        Account.change(user.id, fn version ->
+          user
+          |> Ecto.Changeset.change(Map.put(changes, :version, version))
+          |> Ecto.Changeset.unique_constraint(:username)
+          |> Repo.update()
+        end)
+        |> case do
+          {:ok, user, _version} -> {:ok, user}
+          {:error, changeset} -> {:error, account_error(:user, changeset)}
+        end
+
+      error ->
+        error
     end
   end
 

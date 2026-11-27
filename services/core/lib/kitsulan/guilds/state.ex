@@ -66,6 +66,20 @@ defmodule Kitsulan.Guilds.State do
     lists: %{}
   ]
 
+  @doc """
+  Следующая версия структуры сообщества (Р86); вызывать в транзакции
+  изменения структуры (`Kitsulan.Guilds.Server.run_structure/2`).
+  """
+  @spec bump_version!(t()) :: t()
+  def bump_version!(%__MODULE__{guild: guild} = state) do
+    {1, [version]} =
+      Repo.update_all(from(g in Guild, where: g.id == ^guild.id, select: g.version),
+        inc: [version: 1]
+      )
+
+    %{state | guild: %{guild | version: version}}
+  end
+
   @spec load(non_neg_integer()) :: {:ok, t()} | :not_found
   def load(guild_id) do
     case Repo.get(Guild, guild_id) do

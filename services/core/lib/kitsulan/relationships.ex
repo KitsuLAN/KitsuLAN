@@ -12,7 +12,7 @@ defmodule Kitsulan.Relationships do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, OfflineAction, Repo}
+  alias Kitsulan.{Account, Error, OfflineAction, Repo}
   alias Kitsulan.Identity.User
   alias Kitsulan.Relationships.Block
 
@@ -25,26 +25,45 @@ defmodule Kitsulan.Relationships do
     if Repo.exists?(from u in User, where: u.id == ^target_id) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
-      {count, _} =
-        Repo.insert_all(
-          Block,
-          [%{user_id: user_id, blocked_id: target_id, blocked: blocked, updated_at_ms: issued}],
-          on_conflict:
-            from(b in Block,
-              where: b.updated_at_ms <= ^issued,
-              update: [set: [blocked: ^blocked, updated_at_ms: ^issued]]
-            ),
-          conflict_target: [:user_id, :blocked_id]
-        )
+      # Строка потока аккаунта (Р87): не применилось (есть изменение новее) —
+      # откат, версия не тратится.
+      result =
+        Account.change(user_id, fn version ->
+          case Repo.insert_all(
+                 Block,
+                 [
+                   %{
+                     user_id: user_id,
+                     blocked_id: target_id,
+                     blocked: blocked,
+                     updated_at_ms: issued,
+                     version: version
+                   }
+                 ],
+                 on_conflict:
+                   from(b in Block,
+                     where: b.updated_at_ms <= ^issued,
+                     update: [set: [blocked: ^blocked, updated_at_ms: ^issued, version: ^version]]
+                   ),
+                 conflict_target: [:user_id, :blocked_id]
+               ) do
+            {1, _} -> {:ok, :applied}
+            {0, _} -> {:error, :stale}
+          end
+        end)
 
       current = Repo.get_by!(Block, user_id: user_id, blocked_id: target_id)
 
-      # Только устройствам того, кто блокирует.
-      if count == 1 do
-        Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:block_changed, current})
-      end
+      # Только устройствам того, кто блокирует; версия — следом.
+      case result do
+        {:ok, :applied, version} ->
+          Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:block_changed, current})
+          Account.announce(user_id, version)
+          {:ok, %{blocked: current.blocked, applied: true}}
 
-      {:ok, %{blocked: current.blocked, applied: count == 1}}
+        {:error, :stale} ->
+          {:ok, %{blocked: current.blocked, applied: false}}
+      end
     else
       {:error, Error.new(:not_found, "пользователь не найден")}
     end

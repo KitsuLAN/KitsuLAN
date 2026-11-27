@@ -9,7 +9,7 @@ defmodule Kitsulan.Guilds do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Repo, Secret, Snowflake}
+  alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
   alias Kitsulan.Guilds.{Channel, Commands, Guild, Invite, Member, Permissions, Role, Server}
   alias Kitsulan.Messages.Stream
 
@@ -50,58 +50,76 @@ defmodule Kitsulan.Guilds do
           permissions: Permissions.default_everyone()
         })
 
-        Repo.insert!(%Member{guild_id: guild_id, user_id: owner_id, joined_at: now})
+        # Участие владельца — строка потока его аккаунта (Р87).
+        version = Account.bump!(owner_id)
+
+        Repo.insert!(%Member{
+          guild_id: guild_id,
+          user_id: owner_id,
+          joined_at: now,
+          version: version
+        })
+
         insert_channels(guild_id, channels)
-        guild
+        {guild, version}
       end)
+      |> case do
+        {:ok, {guild, version}} ->
+          Account.announce(owner_id, version)
+          {:ok, guild}
+      end
     end
   end
 
   # --- Команды существующей гильдии ---
 
   def update_guild(guild_id, actor, attrs),
-    do: run(guild_id, &Commands.update_guild(&1, actor, attrs))
+    do: run_structure(guild_id, &Commands.update_guild(&1, actor, attrs))
 
   def delete_guild(guild_id, actor), do: run(guild_id, &Commands.delete_guild(&1, actor))
 
   @doc "Передать владение (Р78): пароль владельца — до процесса гильдии, Argon2 его не держит."
   def transfer_ownership(guild_id, actor, user_id, password) do
     with {:ok, _credential} <- Kitsulan.Identity.verify_password(actor, password, "password"),
-         do: run(guild_id, &Commands.transfer_ownership(&1, actor, user_id))
+         do: run_structure(guild_id, &Commands.transfer_ownership(&1, actor, user_id))
   end
 
   def create_channel(guild_id, actor, attrs),
-    do: run(guild_id, &Commands.create_channel(&1, actor, attrs))
+    do: run_structure(guild_id, &Commands.create_channel(&1, actor, attrs))
 
   def update_channel(guild_id, actor, channel_id, attrs),
-    do: run(guild_id, &Commands.update_channel(&1, actor, channel_id, attrs))
+    do: run_structure(guild_id, &Commands.update_channel(&1, actor, channel_id, attrs))
 
   def delete_channel(guild_id, actor, channel_id),
-    do: run(guild_id, &Commands.delete_channel(&1, actor, channel_id))
+    do: run_structure(guild_id, &Commands.delete_channel(&1, actor, channel_id))
 
   def set_overwrite(guild_id, actor, channel_id, overwrite),
-    do: run(guild_id, &Commands.set_overwrite(&1, actor, channel_id, overwrite))
+    do: run_structure(guild_id, &Commands.set_overwrite(&1, actor, channel_id, overwrite))
 
   def delete_overwrite(guild_id, actor, channel_id, target, target_id),
-    do: run(guild_id, &Commands.delete_overwrite(&1, actor, channel_id, target, target_id))
+    do:
+      run_structure(
+        guild_id,
+        &Commands.delete_overwrite(&1, actor, channel_id, target, target_id)
+      )
 
   def replace_overwrites(guild_id, actor, channel_id, overwrites),
-    do: run(guild_id, &Commands.replace_overwrites(&1, actor, channel_id, overwrites))
+    do: run_structure(guild_id, &Commands.replace_overwrites(&1, actor, channel_id, overwrites))
 
   def reorder_channels(guild_id, actor, placements),
-    do: run(guild_id, &Commands.reorder_channels(&1, actor, placements))
+    do: run_structure(guild_id, &Commands.reorder_channels(&1, actor, placements))
 
   def reorder_roles(guild_id, actor, role_ids),
-    do: run(guild_id, &Commands.reorder_roles(&1, actor, role_ids))
+    do: run_structure(guild_id, &Commands.reorder_roles(&1, actor, role_ids))
 
   def create_role(guild_id, actor, attrs),
-    do: run(guild_id, &Commands.create_role(&1, actor, attrs))
+    do: run_structure(guild_id, &Commands.create_role(&1, actor, attrs))
 
   def update_role(guild_id, actor, role_id, attrs),
-    do: run(guild_id, &Commands.update_role(&1, actor, role_id, attrs))
+    do: run_structure(guild_id, &Commands.update_role(&1, actor, role_id, attrs))
 
   def delete_role(guild_id, actor, role_id),
-    do: run(guild_id, &Commands.delete_role(&1, actor, role_id))
+    do: run_structure(guild_id, &Commands.delete_role(&1, actor, role_id))
 
   def update_member(guild_id, actor, user_id, attrs),
     do: run(guild_id, &Commands.update_member(&1, actor, user_id, attrs))
@@ -166,6 +184,9 @@ defmodule Kitsulan.Guilds do
   # --- Внутреннее ---
 
   defp run(guild_id, command), do: Server.run(guild_id, command)
+
+  # Команда структуры: сообщество, каналы, роли, права каналов (Р86).
+  defp run_structure(guild_id, command), do: Server.run_structure(guild_id, command)
 
   defp by_invite(code, command) do
     case invite_guild_id(code) do

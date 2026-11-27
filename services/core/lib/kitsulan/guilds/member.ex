@@ -10,6 +10,8 @@ defmodule Kitsulan.Guilds.Member do
 
   @primary_key false
   schema "members" do
+    # Версия потока аккаунта участника при последнем изменении участия (Р87).
+    field :version, :integer, default: 0
     field :guild_id, :id, primary_key: true
     field :user_id, :id, primary_key: true
     field :nickname, :string, default: ""

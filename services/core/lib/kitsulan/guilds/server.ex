@@ -25,7 +25,7 @@ defmodule Kitsulan.Guilds.Server do
 
   require Logger
 
-  alias Kitsulan.Error
+  alias Kitsulan.{Account, Error, Repo}
   alias Kitsulan.Guilds.{Fanout, MemberList, Permissions, Snapshot, State}
   alias Kitsulan.Presence
 
@@ -44,6 +44,36 @@ defmodule Kitsulan.Guilds.Server do
     case ensure_started(guild_id) do
       {:ok, pid} -> call(pid, guild_id, command)
       :not_found -> {:error, Error.new(:not_found, "гильдия не найдена")}
+    end
+  end
+
+  @doc """
+  Команда структуры — сообщество, каналы, роли, права каналов (Р86): её
+  запись и подъём версии сообщества — одна транзакция; за событиями
+  изменения сессии получают `{:structure_version, версия}`. Отказ
+  откатывает всё; без событий версия не растёт.
+  """
+  def run_structure(guild_id, command), do: run(guild_id, structure(command))
+
+  defp structure(command) do
+    fn state ->
+      Repo.transaction(fn ->
+        case command.(state) do
+          {:ok, _reply, _state, []} = unchanged ->
+            unchanged
+
+          {:ok, reply, new_state, events} ->
+            new_state = State.bump_version!(new_state)
+            {:ok, reply, new_state, events ++ [{:structure_version, new_state.guild.version}]}
+
+          {:error, _} = error ->
+            Repo.rollback(error)
+        end
+      end)
+      |> case do
+        {:ok, result} -> result
+        {:error, error} -> error
+      end
     end
   end
 
@@ -492,6 +522,10 @@ defmodule Kitsulan.Guilds.Server do
     for user_id <- Fanout.joined(events) do
       Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:joined_guild, new.guild.id})
     end
+
+    # Версия потока аккаунта — следом за событиями изменения: от одного
+    # отправителя к сессии порядок сохраняется (Р87).
+    for {:account_version, user_id, version} <- events, do: Account.announce(user_id, version)
 
     # Сессии бывших участников гильдии больше не слушают.
     sessions =
