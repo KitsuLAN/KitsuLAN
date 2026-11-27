@@ -1,35 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {Routes} from '@app/app/Routes';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
-import {usesUsernameSignIn} from '@app/features/app/utils/AccountIdentityFeatures';
 import * as AuthenticationCommands from '@app/features/auth/commands/AuthenticationCommands';
 import {openRecoveryKitModal} from '@app/features/auth/components/modals/RecoveryKitModal';
 import styles from '@app/features/auth/components/pages/RecoverAccountPage.module.css';
 import FormField from '@app/features/auth/flow/AuthFormField';
-import {AuthRouterLink} from '@app/features/auth/flow/AuthRouterLink';
-import {AuthRuntimeTargetGate} from '@app/features/auth/flow/AuthRuntimeTargetGate';
 import MfaScreen from '@app/features/auth/flow/MfaScreen';
-import {useAuthPresentation} from '@app/features/auth/flow/useAuthPresentation';
 import {type StepTitleChangeHandler, useReportStepTitle} from '@app/features/auth/flow/useReportStepTitle';
 import {resolveAuthBannerError, useAuthForm} from '@app/features/auth/hooks/useAuthForm';
 import {type LoginSuccessPayload, type MfaChallenge, recoverAccount} from '@app/features/auth/state/AuthFlow';
-import {AuthCardVariant} from '@app/features/auth/state/AuthLayoutContext';
-import {
-	BACK_TO_SIGN_IN_DESCRIPTOR,
-	TWO_FACTOR_AUTHENTICATION_DESCRIPTOR,
-	USERNAME_DESCRIPTOR,
-} from '@app/features/i18n/utils/CommonMessageDescriptors';
-import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
+import {TWO_FACTOR_AUTHENTICATION_DESCRIPTOR, USERNAME_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {Button} from '@app/features/ui/button/Button';
 import {rememberRecoveryKit} from '@app/features/user/commands/RecoveryKitCommands';
-import {useFluxerDocumentTitle} from '@app/features/window/hooks/useFluxerDocumentTitle';
 import {formatRecoveryKeyInput} from '@fluxer/constants/src/RecoveryKeyUtils';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type {ReactNode} from 'react';
-import {useCallback, useEffect, useId, useState} from 'react';
+import {useCallback, useId, useState} from 'react';
 
 const RECOVER_ACCOUNT_DESCRIPTOR = msg({
 	message: 'Recover your account',
@@ -57,16 +45,6 @@ const API_RENDERED_FIELDS = new Set(['login', 'recovery_key', 'password']);
 interface RecoveryFragment {
 	username: string;
 	key: string;
-}
-
-function readRecoveryFragment(): RecoveryFragment {
-	const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-	return {username: params.get('username') ?? '', key: params.get('key') ?? ''};
-}
-
-function clearRecoveryFragment(): void {
-	if (!window.location.hash) return;
-	window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
 }
 
 function usernameFromLogin(login: string): {username: string; discriminator?: string} {
@@ -290,55 +268,3 @@ export const RecoverAccountForm = observer(function RecoverAccountForm({
 		</>
 	);
 });
-
-interface RecoverAccountPageContentProps {
-	readonly runtimeSnapshot: RuntimeConfigSnapshot;
-}
-
-const RecoverAccountPageContent = observer(function RecoverAccountPageContent({
-	runtimeSnapshot,
-}: RecoverAccountPageContentProps) {
-	const {i18n} = useLingui();
-	const [fragment] = useState(readRecoveryFragment);
-	const usernameSignIn = usesUsernameSignIn(runtimeSnapshot.features);
-	useEffect(() => {
-		if (!usernameSignIn) {
-			RouterUtils.replaceWith(Routes.LOGIN);
-		}
-	}, [usernameSignIn]);
-	useEffect(() => {
-		clearRecoveryFragment();
-	}, []);
-	const handleRecovered = useCallback(
-		(payload: LoginSuccessPayload) => AuthenticationCommands.completeLogin({...payload, runtimeSnapshot}),
-		[runtimeSnapshot],
-	);
-	return (
-		<RecoverAccountForm
-			runtimeSnapshot={runtimeSnapshot}
-			fragment={fragment}
-			footerLink={
-				<AuthRouterLink to={Routes.LOGIN} className={styles.link} data-flx="auth.recover-account-page.link">
-					{i18n._(BACK_TO_SIGN_IN_DESCRIPTOR)}
-				</AuthRouterLink>
-			}
-			onRecovered={handleRecovered}
-			data-flx="auth.recover-account-page.recover-account-form"
-		/>
-	);
-});
-
-const RecoverAccountPage = observer(function RecoverAccountPage() {
-	const {i18n} = useLingui();
-	useFluxerDocumentTitle(i18n._(RECOVER_ACCOUNT_DESCRIPTOR));
-	useAuthPresentation({variant: AuthCardVariant.STANDARD});
-	return (
-		<AuthRuntimeTargetGate data-flx="auth.recover-account-page.runtime-target-gate">
-			{(runtimeSnapshot) => (
-				<RecoverAccountPageContent runtimeSnapshot={runtimeSnapshot} data-flx="auth.recover-account-page.content" />
-			)}
-		</AuthRuntimeTargetGate>
-	);
-});
-
-export default RecoverAccountPage;

@@ -100,10 +100,6 @@ export function storePasskeyBridgePageLogin(ceremonyId: string, login: StoredPas
 	storage.setItem(`${STORED_LOGIN_KEY_PREFIX}${ceremonyId}`, JSON.stringify(login));
 }
 
-export function readPasskeyBridgePageLoginReturnPath(ceremonyId: string): string | null {
-	return readStoredLogin(ceremonyId)?.return_path ?? null;
-}
-
 export function takePasskeyBridgePageLogin(ceremonyId: string): PasskeyBridgePageLogin | null {
 	const stored = readStoredLogin(ceremonyId);
 	try {

@@ -512,37 +512,6 @@ export function generatePermissionSpec(i18n: I18n, {threads = false}: {threads?:
 	]);
 }
 
-type PermissionKey = keyof typeof Permissions | keyof typeof ThreadPermissionFlags;
-
-export interface BotPermissionOption {
-	id: PermissionKey;
-	label: string;
-}
-
-export function getPermissionFlagByKey(key: string): bigint | undefined {
-	return (
-		Permissions[key as keyof typeof Permissions] ?? ThreadPermissionFlags[key as keyof typeof ThreadPermissionFlags]
-	);
-}
-
-function findPermissionKey(flag: bigint): PermissionKey {
-	const key =
-		Object.keys(Permissions).find((name) => Permissions[name as keyof typeof Permissions] === flag) ??
-		Object.keys(ThreadPermissionFlags).find(
-			(name) => ThreadPermissionFlags[name as keyof typeof ThreadPermissionFlags] === flag,
-		);
-	return key as PermissionKey;
-}
-
-export function getAllBotPermissions(i18n: I18n, options: {threads?: boolean} = {}): Array<BotPermissionOption> {
-	return generatePermissionSpec(i18n, options).flatMap((spec) =>
-		spec.permissions.map((perm) => ({
-			id: findPermissionKey(perm.flag),
-			label: perm.title,
-		})),
-	);
-}
-
 const UNKNOWN_PERMISSION_DESCRIPTOR = msg({
 	message: 'Unknown permission',
 	comment: 'Fallback label for a permission bit the client does not recognize.',
@@ -554,9 +523,4 @@ export function formatPermissionLabel(i18n: I18n, permission: bigint, preferChan
 		preferChannelSingular && permission === Permissions.MANAGE_CHANNELS ? 'channel' : 'guild',
 	);
 	return i18n._(descriptor ?? UNKNOWN_PERMISSION_DESCRIPTOR);
-}
-
-export function formatBotPermissionsQuery(permissions: Array<string>): string {
-	const total = permissions.reduce((acc, perm) => acc | (getPermissionFlagByKey(perm) ?? 0n), 0n);
-	return total.toString();
 }

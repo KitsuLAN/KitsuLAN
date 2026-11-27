@@ -116,32 +116,6 @@ export async function containImageInSquare(
 	return encodeCanvasWithinBytes(canvas, ctx, preferredMime, maxBytes);
 }
 
-export async function fitImageWithin(file: File, maxSide: number, maxBytes: number): Promise<Blob> {
-	const objectUrl = URL.createObjectURL(file);
-	let img: HTMLImageElement;
-	try {
-		img = await loadImageElement(objectUrl);
-	} finally {
-		URL.revokeObjectURL(objectUrl);
-	}
-	const {naturalWidth: width, naturalHeight: height} = img;
-	if (width === 0 || height === 0) throw new Error('Failed to load image');
-	if (Math.max(width, height) <= maxSide && file.size <= maxBytes) return file;
-	if (width * height > SOURCE_MAX_PIXELS) {
-		throw new Error(`Image is too large to process (${width}x${height})`);
-	}
-	const scale = Math.min(1, maxSide / Math.max(width, height));
-	const canvas = document.createElement('canvas');
-	canvas.width = Math.max(1, Math.round(width * scale));
-	canvas.height = Math.max(1, Math.round(height * scale));
-	const ctx = canvas.getContext('2d');
-	if (!ctx) throw new Error('Could not create canvas context');
-	ctx.imageSmoothingEnabled = true;
-	ctx.imageSmoothingQuality = 'high';
-	ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-	return encodeCanvasWithinBytes(canvas, ctx, 'image/webp', maxBytes);
-}
-
 async function encodeCanvasWithinBytes(
 	canvas: HTMLCanvasElement,
 	ctx: CanvasRenderingContext2D,

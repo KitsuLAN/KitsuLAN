@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {isDesktopLocalAppDocument} from '@app/features/platform/DesktopLocalAppRuntime';
-import {PREBOOT_NETWORK_HINT_STORAGE_KEY, writeRawStorageItem} from '@app/features/platform/state/PrebootMirror';
-import {waitForAbortablePromise} from '@app/features/platform/utils/AbortablePromise';
-
-const PREBOOT_NETWORK_HINT_VERSION = 1;
-const MAX_HINT_FIELD_LENGTH = 2048;
-
 interface PrebootDiscoveryHandoff {
 	readonly url: string;
 	readonly response: Promise<Response>;
@@ -29,12 +22,6 @@ interface PrebootNetworkHandoff {
 export interface PrebootGatewaySocket {
 	readonly socket: WebSocket;
 	readonly messages: ReadonlyArray<MessageEvent>;
-}
-
-export interface PrebootNetworkHint {
-	readonly accountKey: string;
-	readonly gatewayEndpoint: string;
-	readonly discoveryUrl: string | null;
 }
 
 declare global {
@@ -68,14 +55,6 @@ function discardGateway(handoff: PrebootNetworkHandoff): void {
 	} catch {}
 }
 
-export function takePrebootDiscoveryResponse(url: string, signal?: AbortSignal | null): Promise<Response> | null {
-	const handoff = readHandoff();
-	const discovery = handoff?.discovery;
-	if (handoff == null || discovery == null || discovery.url !== url) return null;
-	handoff.discovery = null;
-	return signal == null ? discovery.response : waitForAbortablePromise(discovery.response, signal);
-}
-
 export function discardPrebootGatewaySocket(): void {
 	const handoff = readHandoff();
 	if (handoff != null) discardGateway(handoff);
@@ -94,36 +73,4 @@ export function takePrebootGatewaySocket(url: string): PrebootGatewaySocket | nu
 	const readyState = gateway.socket.readyState;
 	if (readyState !== WebSocket.CONNECTING && readyState !== WebSocket.OPEN) return null;
 	return {socket: gateway.socket, messages: gateway.messages};
-}
-
-function boundedUrl(value: string | null, protocols: ReadonlyArray<string>): string | null {
-	if (value == null || value.length > MAX_HINT_FIELD_LENGTH) return null;
-	try {
-		return protocols.includes(new URL(value).protocol) ? value : null;
-	} catch {
-		return null;
-	}
-}
-
-export function writePrebootNetworkHint(hint: PrebootNetworkHint): void {
-	if (typeof window === 'undefined') return;
-	const gateway = boundedUrl(hint.gatewayEndpoint, ['ws:', 'wss:']);
-	if (
-		isDesktopLocalAppDocument() ||
-		gateway == null ||
-		hint.accountKey.length === 0 ||
-		hint.accountKey.length > MAX_HINT_FIELD_LENGTH
-	) {
-		writeRawStorageItem(PREBOOT_NETWORK_HINT_STORAGE_KEY, null);
-		return;
-	}
-	writeRawStorageItem(
-		PREBOOT_NETWORK_HINT_STORAGE_KEY,
-		JSON.stringify({
-			v: PREBOOT_NETWORK_HINT_VERSION,
-			a: hint.accountKey,
-			g: gateway,
-			d: boundedUrl(hint.discoveryUrl, ['http:', 'https:']),
-		}),
-	);
 }

@@ -17,7 +17,6 @@ const MAX_SNAPSHOT_VALUE_BYTES = 256 * 1024;
 const MAX_SNAPSHOT_KEY_BYTES = 4096;
 const MAX_SNAPSHOT_STORAGE_KEY_BYTES = 4096;
 const MAX_SNAPSHOT_CURSOR_SESSION_ID_BYTES = 4096;
-export const MAX_SNAPSHOT_EVENT_OPERATIONS = 100_000;
 
 interface StoredSnapshotRow {
 	readonly value: string;
@@ -121,16 +120,6 @@ function assertBoundedKeyPrefix(keyPrefix: string): void {
 	if (snapshotStringByteSize(keyPrefix) > MAX_SNAPSHOT_KEY_BYTES) {
 		throw new SnapshotCapacityError(`Snapshot key prefix exceeded ${MAX_SNAPSHOT_KEY_BYTES} bytes`);
 	}
-}
-
-export function snapshotOperationEntryCount(op: SnapshotRowOp): number {
-	if (op.kind === 'replaceEntity') {
-		return op.entries.length;
-	}
-	if (op.kind === 'upsert') {
-		return 1;
-	}
-	return 0;
 }
 
 export class InMemorySnapshotStore {

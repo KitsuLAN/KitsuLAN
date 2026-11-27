@@ -642,11 +642,6 @@ export const INBOX_DESCRIPTOR = msg({
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 
-export const AUTHORIZATION_DESCRIPTOR = msg({
-	message: 'Authorization',
-	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
-});
-
 export const AUTOPLAY_DESCRIPTOR = msg({
 	message: 'Autoplay',
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',

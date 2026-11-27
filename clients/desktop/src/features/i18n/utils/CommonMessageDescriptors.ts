@@ -428,10 +428,6 @@ export const ROLES_DESCRIPTOR = msg({
 	message: 'Roles',
 	comment: 'Generic section, column, or submenu label for community roles.',
 });
-export const SCOPES_DESCRIPTOR = msg({
-	message: 'Scopes',
-	comment: 'Generic OAuth label for requested authorization scopes.',
-});
 export const EXPIRES_DESCRIPTOR = msg({
 	message: 'Expires',
 	comment: 'Generic column or field label for an expiration date.',
@@ -543,10 +539,6 @@ export const PIN_MESSAGE_DESCRIPTOR = msg({
 export const CHANGE_FRIEND_NICKNAME_DESCRIPTOR = msg({
 	message: 'Change friend nickname',
 	comment: 'Generic action label that opens the friend-nickname edit flow.',
-});
-export const DEBUG_USER_DESCRIPTOR = msg({
-	message: 'Debug user',
-	comment: 'Developer-mode action that opens a user debug panel.',
 });
 export const MUTE_COMMUNITY_DESCRIPTOR = msg({
 	message: 'Mute community',

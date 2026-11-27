@@ -30,14 +30,6 @@ function resolveAvatarStackOverlapPx(sizePx: number, overlapPx?: number | null):
 	return Math.round(AVATAR_STACK_OVERLAP_RATIO * sizePx);
 }
 
-function resolveAvatarStackColumnCount(totalCount: number, maxVisible: number): number {
-	const visibleCount = Math.min(totalCount, maxVisible);
-	if (totalCount > maxVisible) {
-		return visibleCount + 1;
-	}
-	return visibleCount;
-}
-
 export function resolveAvatarStackGeometry(sizePx: number, overlapPx?: number | null): AvatarStackGeometry {
 	const overlap = resolveAvatarStackOverlapPx(sizePx, overlapPx);
 	return {
@@ -46,15 +38,4 @@ export function resolveAvatarStackGeometry(sizePx: number, overlapPx?: number | 
 		outlineRem: remFromPx(resolveAvatarStackOutlinePx(sizePx)),
 		stepRem: remFromPx(sizePx + overlap),
 	};
-}
-
-export function resolveAvatarStackWidthRem(
-	totalCount: number,
-	sizePx: number,
-	maxVisible: number,
-	overlapPx?: number | null,
-): `${number}rem` {
-	const columnCount = resolveAvatarStackColumnCount(totalCount, maxVisible);
-	const stepPx = sizePx + resolveAvatarStackOverlapPx(sizePx, overlapPx);
-	return remFromPx(sizePx + Math.max(0, columnCount - 1) * stepPx + resolveAvatarStackOutlinePx(sizePx));
 }
