@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Колонка инстансов оболочки (Р108): места окон, их порядок и выбранное. Порядок и привязки
-// хранятся на устройстве; счётчики — только в памяти, их присылают сами окна.
+// Колонка инстансов оболочки (Р108): места окон, их порядок, выбранное и свёрнута ли колонка. Всё,
+// кроме счётчиков, хранится на устройстве; счётчики — только в памяти, их присылают сами окна.
 
 import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
 
@@ -20,6 +20,8 @@ export interface Slot {
 export interface ShellState {
 	readonly slots: ReadonlyArray<Slot>;
 	readonly activeId: string;
+	/** Колонка свёрнута в полоску у края: окно Fluxer занимает всю ширину. */
+	readonly collapsed: boolean;
 }
 
 const STORAGE_KEY = 'kitsulan.shell.slots';
@@ -29,6 +31,7 @@ type StoredSlot = Pick<Slot, 'id' | 'accountKey' | 'instanceUrl' | 'instanceName
 interface Stored {
 	readonly slots: ReadonlyArray<StoredSlot>;
 	readonly activeId: string;
+	readonly collapsed?: boolean;
 }
 
 function newSlot(): Slot {
@@ -59,7 +62,7 @@ function load(): ShellState {
 			const slots = stored.slots.map((slot) => ({...slot, mentions: 0, unread: false}));
 			if (slots.length > 0) {
 				const activeId = slots.some((slot) => slot.id === stored.activeId) ? stored.activeId : slots[0].id;
-				return {slots, activeId};
+				return {slots, activeId, collapsed: stored.collapsed === true};
 			}
 		}
 	} catch {}
@@ -68,12 +71,13 @@ function load(): ShellState {
 		accountKey = localStorage.getItem(FLUXER_ACTIVE_ACCOUNT_KEY) || null;
 	} catch {}
 	const first = {...newSlot(), accountKey};
-	return {slots: [first], activeId: first.id};
+	return {slots: [first], activeId: first.id, collapsed: false};
 }
 
 function save(state: ShellState): void {
 	const stored: Stored = {
 		activeId: state.activeId,
+		collapsed: state.collapsed,
 		slots: state.slots.map(({id, accountKey, instanceUrl, instanceName, iconUrl, userName}) => ({
 			id,
 			accountKey,
@@ -107,6 +111,10 @@ export class ShellSlots {
 		this.set({...this.state, activeId: id});
 	}
 
+	setCollapsed(collapsed: boolean): void {
+		if (collapsed !== this.state.collapsed) this.set({...this.state, collapsed});
+	}
+
 	/** Соседнее место по кругу. */
 	cycle(step: 1 | -1): void {
 		const {slots, activeId} = this.state;
@@ -117,7 +125,7 @@ export class ShellSlots {
 	/** Новое окно для входа в инстанс по адресу `instanceUrl`; сразу выбрано. */
 	add(instanceUrl: string): void {
 		const slot = {...newSlot(), instanceUrl};
-		this.set({slots: [...this.state.slots, slot], activeId: slot.id});
+		this.set({...this.state, slots: [...this.state.slots, slot], activeId: slot.id});
 	}
 
 	/** Убрать окно из колонки (аккаунт в его хранилище остаётся до выхода). Последнее не убирается. */
@@ -125,7 +133,7 @@ export class ShellSlots {
 		const slots = this.state.slots.filter((slot) => slot.id !== id);
 		if (slots.length === 0 || slots.length === this.state.slots.length) return;
 		const activeId = id === this.state.activeId ? slots[0].id : this.state.activeId;
-		this.set({slots, activeId});
+		this.set({...this.state, slots, activeId});
 	}
 
 	/** Переставить место `id` на позицию `index` (перетаскивание). */
@@ -174,6 +182,7 @@ export class ShellSlots {
 		const persisted = (state: ShellState) =>
 			JSON.stringify([
 				state.activeId,
+				state.collapsed,
 				state.slots.map((s) => [s.id, s.accountKey, s.instanceUrl, s.instanceName, s.iconUrl, s.userName]),
 			]);
 		if (persisted(next) !== persisted(this.state)) save(next);
