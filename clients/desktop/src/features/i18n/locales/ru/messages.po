@@ -38592,3 +38592,113 @@ msgstr "Мои сообщества"
 #: src/kitsulan/home/InstanceHome.tsx
 msgid "{count} online"
 msgstr "{count} в сети"
+
+#. Button of the instance admin on the instance home page.
+#: src/kitsulan/home/InstanceHome.tsx
+msgid "Edit home"
+msgstr "Изменить главную"
+
+#. Width option of an instance home page block.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Full width"
+msgstr "Во всю ширину"
+
+#. Width option of an instance home page block.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Half width"
+msgstr "Половина ширины"
+
+#. Audience option of an instance home page block.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Shown to everyone"
+msgstr "Видят все"
+
+#. Audience option of an instance home page block: only people who have not dismissed the welcome yet.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Shown to newcomers"
+msgstr "Видят новички"
+
+#. Adds a text block to the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "+ Text"
+msgstr "+ Текст"
+
+#. Adds a block of links to the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "+ Links"
+msgstr "+ Ссылки"
+
+#. Adds a block of pinned communities to the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "+ Communities"
+msgstr "+ Сообщества"
+
+#. Adds one more link to a links block of the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Add a link"
+msgstr "Добавить ссылку"
+
+#. Placeholder of a link title on the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Link title"
+msgstr "Подпись"
+
+#. Placeholder of a link address on the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "https://…"
+msgstr "https://…"
+
+#. Hint above the list of communities an instance admin can pin on the home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "You can pin communities you are in."
+msgstr "Закрепить можно сообщества, в которых вы состоите."
+
+#. Toggle of a pinned community: people can join it from the instance home page without an invite.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Join from the home page"
+msgstr "Вход с главной"
+
+#. Instance home page notice shown as a banner above the client.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Urgent notice"
+msgstr "Срочное объявление"
+
+#. Start time of the urgent notice on the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Show from"
+msgstr "Показывать с"
+
+#. End time of the urgent notice on the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "until"
+msgstr "по"
+
+#. Adds an urgent notice to the instance home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Add a notice"
+msgstr "Добавить объявление"
+
+#. One-line instance description shown before sign-in, on the add-server screen and invite links.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Description for invitations"
+msgstr "Описание для приглашений"
+
+#. Hint under the instance description field on the home page editor.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Visible before sign-in, up to 200 characters."
+msgstr "Видно до входа, до 200 символов."
+
+#. Error when saving the instance home page built on an outdated version.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Someone has already changed the home page. Reload it and edit again."
+msgstr "Главную уже изменили. Обновите её и правьте заново."
+
+#. Discards the draft and opens the current home page.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Reload the home page"
+msgstr "Обновить главную"
+
+#. Handle of an instance home page block.
+#: src/kitsulan/home/HomeEditor.tsx
+msgid "Drag to reorder"
+msgstr "Перетащите, чтобы поменять порядок"
