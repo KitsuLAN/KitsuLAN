@@ -24,6 +24,7 @@ import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {channelChanges, latestPage} from '@app/kitsulan/gateway/translate/Changes';
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
+import {hasFiles} from '@app/kitsulan/gateway/translate/Message';
 import {readyPayload} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings} from '@app/kitsulan/gateway/translate/Settings';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
@@ -112,7 +113,7 @@ function decodeCoreEvent(event: CoreEvent): DecodedCoreEvent {
 	}
 }
 
-/** Сообщения события, которые Fluxer получит вложениями. */
+/** Сообщения события с файлами Kitsunebi: вложениями или картинками превью. */
 function messagesWithAttachments(event: DecodedCoreEvent): Array<Message> {
 	const messages: Array<Message> = [];
 	if (event.type === 'frame' && event.frame.kind.case === 'event') {
@@ -129,7 +130,7 @@ function messagesWithAttachments(event: DecodedCoreEvent): Array<Message> {
 			}
 		}
 	}
-	return messages.filter((message) => message.attachments.length > 0);
+	return messages.filter(hasFiles);
 }
 
 const ticketOf = (response: {blobUrl: string; passport: string; expiresAtMs: bigint}): AttachmentTicket => ({
