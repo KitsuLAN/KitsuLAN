@@ -3,7 +3,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
 
   use KitsulanWeb.Connect.Service, name: "kitsulan.instance.v1.InstanceService"
 
-  alias Kitsulan.{Instance, Registration}
+  alias Kitsulan.{Admin, Instance, Registration}
   alias Kitsulan.Files.Placement
   alias Kitsulan.Instance.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
@@ -25,14 +25,47 @@ defmodule KitsulanWeb.Rpc.InstanceService do
   rpc "SavePlacementRules", V1.SavePlacementRulesRequest, V1.SavePlacementRulesResponse,
     auth: :admin
 
+  # Люди сервера (Ш9а, Р125) — только администратору; в журнал инстанса (Р149).
+  rpc "ListUsers", V1.ListUsersRequest, V1.ListUsersResponse, auth: :admin
+  rpc "DeactivateUser", V1.DeactivateUserRequest, V1.DeactivateUserResponse, auth: :admin
+  rpc "ReactivateUser", V1.ReactivateUserRequest, V1.ReactivateUserResponse, auth: :admin
+
+  def list_users(%V1.ListUsersRequest{} = r, _context) do
+    users = Admin.list_users(r.query, r.limit, r.after_user_id)
+    {:ok, %V1.ListUsersResponse{users: Enum.map(users, &instance_user/1)}}
+  end
+
+  def deactivate_user(%V1.DeactivateUserRequest{} = r, context) do
+    with {:ok, view} <- Admin.deactivate({:rpc, context.user.id}, r.user_id, r.reason),
+         do: {:ok, %V1.DeactivateUserResponse{user: instance_user(view)}}
+  end
+
+  def reactivate_user(%V1.ReactivateUserRequest{} = r, context) do
+    with {:ok, view} <- Admin.reactivate({:rpc, context.user.id}, r.user_id, r.reason),
+         do: {:ok, %V1.ReactivateUserResponse{user: instance_user(view)}}
+  end
+
+  defp instance_user(view) do
+    %V1.InstanceUser{
+      user: Proto.user(view.user),
+      admin: view.admin,
+      deactivated_at_ms: Proto.to_ms(view.deactivated_at),
+      created_at_ms: Proto.to_ms(view.created_at),
+      last_seen_at_ms: Proto.to_ms(view.last_seen_at),
+      devices: view.devices
+    }
+  end
+
   def get_placement_rules(%V1.GetPlacementRulesRequest{}, _context) do
     %{version: version, rules: rules} = Placement.get()
     {:ok, %V1.GetPlacementRulesResponse{rules: Enum.map(rules, &rule/1), version: version}}
   end
 
-  def save_placement_rules(%V1.SavePlacementRulesRequest{} = request, _context) do
+  def save_placement_rules(%V1.SavePlacementRulesRequest{} = request, context) do
+    rules = Enum.map(request.rules, &rule_attrs/1)
+
     with {:ok, %{version: version, rules: rules}} <-
-           Placement.save(Enum.map(request.rules, &rule_attrs/1), request.expected_version) do
+           Placement.save({:rpc, context.user.id}, rules, request.expected_version) do
       {:ok, %V1.SavePlacementRulesResponse{rules: Enum.map(rules, &rule/1), version: version}}
     end
   end
@@ -141,7 +174,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
      }}
   end
 
-  def update_instance_settings(%V1.UpdateInstanceSettingsRequest{} = request, _context) do
+  def update_instance_settings(%V1.UpdateInstanceSettingsRequest{} = request, context) do
     attrs = %{
       name: request.instance_name,
       registration_mode: Proto.registration_mode(request.registration),
@@ -149,7 +182,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
       description: request.description
     }
 
-    with {:ok, settings} <- Instance.update_settings(attrs) do
+    with {:ok, settings} <- Instance.update_settings({:rpc, context.user.id}, attrs) do
       {:ok,
        %V1.UpdateInstanceSettingsResponse{
          instance: Proto.instance_info(Instance.info()),

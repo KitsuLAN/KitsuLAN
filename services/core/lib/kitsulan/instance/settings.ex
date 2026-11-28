@@ -18,6 +18,12 @@ defmodule Kitsulan.Instance.Settings do
     field :change_log_days, :integer, default: 30
     # Визитка до входа (Р111): строка описания.
     field :description, :string, default: ""
+
+    # Администрирование (Ш9а): срок жизни устройств (Р152), журнала (Р149), сброс доступа
+    # администратором (Р12).
+    field :device_ttl_days, :integer, default: 180
+    field :audit_log_days, :integer, default: 90
+    field :admin_recovery, :boolean, default: true
     timestamps()
   end
 

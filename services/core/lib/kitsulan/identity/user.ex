@@ -11,6 +11,9 @@ defmodule Kitsulan.Identity.User do
     field :display_name, :string, default: ""
     field :avatar_blake3, :binary
     field :flags, :integer, default: 0
+
+    # Отключён администратором (Р125): вход, восстановление и сессии закрыты, данные на месте.
+    field :deactivated_at, :utc_datetime_usec
     timestamps()
   end
 end

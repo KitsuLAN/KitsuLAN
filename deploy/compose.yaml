@@ -77,6 +77,13 @@ services:
       - livekit-keys:/livekit
     ports:
       - "127.0.0.1:${KITSULAN_PORT:-4000}:4000"
+    # Ядро отвечает (Ш9б): миграции прошли, база на связи.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:4000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
     depends_on:
       postgres:
         condition: service_healthy

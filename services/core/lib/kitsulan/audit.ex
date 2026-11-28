@@ -1,0 +1,92 @@
+defmodule Kitsulan.Audit do
+  @moduledoc """
+  Журнал аудита (Р149): одна таблица с областью — инстанс или сообщество. Кто (человек или сам
+  сервер), откуда (команда или CLI на сервере), что сделано и с чем, причина, «было → стало», когда.
+  Запись — в транзакции действия: без очередей, которые могли бы выбросить запись. Без адресов и
+  личных данных. Срок — настройка инстанса (`audit_log_days`), уборка — `Kitsulan.Janitor`.
+  """
+
+  import Ecto.Query
+
+  alias Kitsulan.{Repo, Snowflake}
+
+  @scopes %{instance: 1, guild: 2}
+  @sources %{rpc: 1, cli: 2}
+
+  @typedoc "Кто действует: человек командой (Connect) или администратор CLI на сервере."
+  @type actor :: {:rpc, non_neg_integer()} | :cli
+
+  @type entry :: %{
+          optional(:target_kind) => String.t(),
+          optional(:target_id) => non_neg_integer(),
+          optional(:reason) => String.t(),
+          optional(:changes) => map(),
+          required(:kind) => String.t()
+        }
+
+  @doc "Записать действие над инстансом — в той же транзакции, что и действие."
+  @spec instance!(Ecto.Repo.t() | module(), actor(), entry()) :: :ok
+  def instance!(repo \\ Repo, actor, entry), do: record!(repo, :instance, 0, actor, entry)
+
+  @doc "Записать действие в сообществе."
+  @spec guild!(Ecto.Repo.t() | module(), non_neg_integer(), actor(), entry()) :: :ok
+  def guild!(repo \\ Repo, guild_id, actor, entry),
+    do: record!(repo, :guild, guild_id, actor, entry)
+
+  defp record!(repo, scope, scope_id, actor, entry) do
+    {actor_id, source} =
+      case actor do
+        {:rpc, user_id} -> {user_id, :rpc}
+        :cli -> {nil, :cli}
+      end
+
+    repo.insert_all("audit_log", [
+      %{
+        id: Snowflake.next_id(),
+        scope: @scopes[scope],
+        scope_id: scope_id,
+        actor_id: actor_id,
+        source: @sources[source],
+        kind: entry.kind,
+        target_kind: Map.get(entry, :target_kind, ""),
+        target_id: Map.get(entry, :target_id, 0),
+        reason: entry |> Map.get(:reason, "") |> String.slice(0, 500),
+        changes: Map.get(entry, :changes, %{}),
+        inserted_at: DateTime.utc_now()
+      }
+    ])
+
+    :ok
+  end
+
+  @doc "Последние записи инстанса — новые первыми."
+  @spec instance_entries(pos_integer()) :: [map()]
+  def instance_entries(limit) do
+    Repo.all(
+      from a in "audit_log",
+        where: a.scope == ^@scopes.instance,
+        order_by: [desc: a.id],
+        limit: ^limit,
+        select: %{
+          id: a.id,
+          actor_id: a.actor_id,
+          source: a.source,
+          kind: a.kind,
+          target_kind: a.target_kind,
+          target_id: a.target_id,
+          reason: a.reason,
+          changes: a.changes,
+          inserted_at: a.inserted_at
+        }
+    )
+    |> Enum.map(&%{&1 | source: if(&1.source == @sources.cli, do: :cli, else: :rpc)})
+  end
+
+  @doc "Убрать записи старше `days` дней; сколько убрано."
+  @spec sweep(pos_integer()) :: non_neg_integer()
+  def sweep(days) do
+    before = DateTime.add(DateTime.utc_now(), -days * 86_400, :second)
+    {count, _} = Repo.delete_all(from a in "audit_log", where: a.inserted_at < ^before)
+    count
+  end
+end

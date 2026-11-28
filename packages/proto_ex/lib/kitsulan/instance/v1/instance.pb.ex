@@ -59,6 +59,82 @@ defmodule Kitsulan.Instance.V1.InstanceLimits do
   field :max_voice_bitrate, 7, type: :uint32, json_name: "maxVoiceBitrate"
 end
 
+defmodule Kitsulan.Instance.V1.InstanceUser do
+  @moduledoc """
+  Человек глазами администратора сервера.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.InstanceUser",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :admin, 2, type: :bool
+  field :deactivated_at_ms, 3, type: :int64, json_name: "deactivatedAtMs"
+  field :created_at_ms, 4, type: :int64, json_name: "createdAtMs"
+  field :last_seen_at_ms, 5, type: :int64, json_name: "lastSeenAtMs"
+  field :devices, 6, type: :uint32
+end
+
+defmodule Kitsulan.Instance.V1.ListUsersRequest do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.ListUsersRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :query, 1, type: :string
+  field :limit, 2, type: :uint32
+  field :after_user_id, 3, type: :fixed64, json_name: "afterUserId"
+end
+
+defmodule Kitsulan.Instance.V1.ListUsersResponse do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.ListUsersResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :users, 1, repeated: true, type: Kitsulan.Instance.V1.InstanceUser
+end
+
+defmodule Kitsulan.Instance.V1.DeactivateUserRequest do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.DeactivateUserRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :reason, 2, type: :string
+end
+
+defmodule Kitsulan.Instance.V1.DeactivateUserResponse do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.DeactivateUserResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Instance.V1.InstanceUser
+end
+
+defmodule Kitsulan.Instance.V1.ReactivateUserRequest do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.ReactivateUserRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :reason, 2, type: :string
+end
+
+defmodule Kitsulan.Instance.V1.ReactivateUserResponse do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.ReactivateUserResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Instance.V1.InstanceUser
+end
+
 defmodule Kitsulan.Instance.V1.PlacementRule do
   @moduledoc """
   Правило размещения большого файла (Р219): где и сколько его держать.

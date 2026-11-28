@@ -1,0 +1,350 @@
+defmodule Kitsulan.Admin do
+  @moduledoc """
+  Администрирование сервера (Ш9а, Р125, Р12, Р149, Р152, Р154). Одни и те же функции зовут команды
+  Connect (`InstanceService`, администратору) и CLI на сервере (`Kitsulan.AdminCLI`); кто действует —
+  `Kitsulan.Audit.actor()`. Каждое изменение пишется в журнал инстанса в той же транзакции.
+  """
+
+  import Ecto.Query
+
+  alias Kitsulan.{Audit, Error, Identity, Instance, Repo}
+  alias Kitsulan.Identity.{Device, User, Username}
+  alias Kitsulan.Instance.Settings
+
+  @admin_flag Bitwise.bsl(1, 2)
+  @max_limit 500
+
+  @typedoc "Человек глазами администратора."
+  @type user_view :: %{
+          user: User.t(),
+          admin: boolean(),
+          deactivated_at: DateTime.t() | nil,
+          created_at: DateTime.t() | nil,
+          last_seen_at: DateTime.t() | nil,
+          devices: non_neg_integer()
+        }
+
+  # --- Люди ---
+
+  @doc "Люди сервера по началу имени, страницами по id."
+  @spec list_users(String.t(), non_neg_integer(), non_neg_integer()) :: [user_view()]
+  def list_users(query, limit, after_id) do
+    limit = if limit == 0, do: 100, else: min(limit, @max_limit)
+    prefix = String.downcase(String.trim(query)) <> "%"
+
+    users =
+      Repo.all(
+        from u in User,
+          where: u.id > ^after_id,
+          where:
+            ^(query == "") or like(u.username, ^prefix) or
+              like(fragment("lower(?)", u.display_name), ^prefix),
+          order_by: u.id,
+          limit: ^limit
+      )
+
+    views(users)
+  end
+
+  @doc "Человек по имени пользователя или id (для CLI)."
+  @spec find_user(String.t()) :: User.t() | nil
+  def find_user(name_or_id) do
+    case Integer.parse(name_or_id) do
+      {id, ""} -> Repo.get(User, id)
+      _ -> Repo.get_by(User, username: Username.normalize(name_or_id))
+    end
+  end
+
+  @doc "Вид одного человека."
+  @spec view(User.t()) :: user_view()
+  def view(user), do: hd(views([user]))
+
+  defp views([]), do: []
+
+  defp views(users) do
+    ids = Enum.map(users, & &1.id)
+
+    devices =
+      Repo.all(
+        from d in Device,
+          where: d.user_id in ^ids and is_nil(d.revoked_at),
+          group_by: d.user_id,
+          select: {d.user_id, count(d.id), max(d.last_seen_at)}
+      )
+      |> Map.new(fn {id, count, seen} -> {id, {count, seen}} end)
+
+    for user <- users do
+      {count, seen} = Map.get(devices, user.id, {0, nil})
+
+      %{
+        user: user,
+        admin: Identity.admin?(user),
+        deactivated_at: user.deactivated_at,
+        created_at: user.inserted_at,
+        last_seen_at: seen,
+        devices: count
+      }
+    end
+  end
+
+  @doc """
+  Отключить учётную запись (Р125): вход и восстановление закрыты, сессии и сокеты оборваны, данные и
+  участие в сообществах остаются (П3). Себя — нельзя.
+  """
+  @spec deactivate(Audit.actor(), non_neg_integer(), String.t()) ::
+          {:ok, user_view()} | {:error, Error.t()}
+  def deactivate(actor, user_id, reason) do
+    with {:ok, user} <- fetch(user_id),
+         :ok <- not_self(actor, user_id, "себя отключить нельзя") do
+      if user.deactivated_at do
+        {:ok, view(user)}
+      else
+        now = DateTime.utc_now()
+
+        Repo.transaction(fn ->
+          Repo.update_all(from(u in User, where: u.id == ^user_id), set: [deactivated_at: now])
+
+          Audit.instance!(actor, %{
+            kind: "user.deactivate",
+            target_kind: "user",
+            target_id: user_id,
+            reason: reason,
+            changes: %{"deactivated" => [false, true]}
+          })
+        end)
+
+        Identity.close_sessions(user_id)
+        {:ok, view(%{user | deactivated_at: now})}
+      end
+    end
+  end
+
+  @doc "Включить снова: человек входит, как прежде."
+  @spec reactivate(Audit.actor(), non_neg_integer(), String.t()) ::
+          {:ok, user_view()} | {:error, Error.t()}
+  def reactivate(actor, user_id, reason) do
+    with {:ok, user} <- fetch(user_id) do
+      if is_nil(user.deactivated_at) do
+        {:ok, view(user)}
+      else
+        Repo.transaction(fn ->
+          Repo.update_all(from(u in User, where: u.id == ^user_id), set: [deactivated_at: nil])
+
+          Audit.instance!(actor, %{
+            kind: "user.reactivate",
+            target_kind: "user",
+            target_id: user_id,
+            reason: reason,
+            changes: %{"deactivated" => [true, false]}
+          })
+        end)
+
+        {:ok, view(%{user | deactivated_at: nil})}
+      end
+    end
+  end
+
+  @doc "Закрыть все сессии человека: войти можно снова. Сколько закрыто."
+  @spec close_sessions(Audit.actor(), non_neg_integer()) ::
+          {:ok, non_neg_integer()} | {:error, Error.t()}
+  def close_sessions(actor, user_id) do
+    with {:ok, _user} <- fetch(user_id) do
+      Audit.instance!(actor, %{
+        kind: "user.sessions_close",
+        target_kind: "user",
+        target_id: user_id
+      })
+
+      {:ok, Identity.close_sessions(user_id)}
+    end
+  end
+
+  @doc """
+  Сбросить доступ (Р12, П2): все сессии закрыты, выдан одноразовый код восстановления на сутки —
+  администратор передаёт его человеку, тот вводит его во «восстановлении по коду» с новым паролем.
+  Выключено настройкой `admin_recovery` — отказ.
+  """
+  @spec reset_access(Audit.actor(), non_neg_integer()) :: {:ok, String.t()} | {:error, Error.t()}
+  def reset_access(actor, user_id) do
+    with {:ok, _user} <- fetch(user_id),
+         :ok <-
+           if(Instance.settings().admin_recovery,
+             do: :ok,
+             else:
+               {:error, Error.new(:permission_denied, "сброс доступа администратором выключен")}
+           ) do
+      {:ok, code} =
+        Repo.transaction(fn ->
+          code = Identity.issue_admin_recovery_code(Repo, user_id)
+
+          Audit.instance!(actor, %{
+            kind: "user.access_reset",
+            target_kind: "user",
+            target_id: user_id
+          })
+
+          code
+        end)
+
+      Identity.close_sessions(user_id)
+      {:ok, code}
+    end
+  end
+
+  @doc "Выдать или снять администратора сервера. Последнего администратора снять нельзя."
+  @spec set_admin(Audit.actor(), non_neg_integer(), boolean()) ::
+          {:ok, user_view()} | {:error, Error.t()}
+  def set_admin(actor, user_id, admin?) do
+    with {:ok, user} <- fetch(user_id),
+         :ok <- keep_an_admin(user, admin?) do
+      if Identity.admin?(user) == admin? do
+        {:ok, view(user)}
+      else
+        flags =
+          if admin?,
+            do: Bitwise.bor(user.flags, @admin_flag),
+            else: Bitwise.band(user.flags, Bitwise.bnot(@admin_flag))
+
+        Repo.transaction(fn ->
+          Repo.update_all(from(u in User, where: u.id == ^user_id), set: [flags: flags])
+
+          Audit.instance!(actor, %{
+            kind: if(admin?, do: "user.admin_grant", else: "user.admin_revoke"),
+            target_kind: "user",
+            target_id: user_id,
+            changes: %{"admin" => [not admin?, admin?]}
+          })
+        end)
+
+        {:ok, view(%{user | flags: flags})}
+      end
+    end
+  end
+
+  defp keep_an_admin(user, false) do
+    admins =
+      Repo.aggregate(
+        from(u in User,
+          where: fragment("? & ? <> 0", u.flags, ^@admin_flag) and is_nil(u.deactivated_at)
+        ),
+        :count
+      )
+
+    if Identity.admin?(user) and admins <= 1,
+      do: {:error, Error.invalid("user_id", "это последний администратор сервера")},
+      else: :ok
+  end
+
+  defp keep_an_admin(_user, true), do: :ok
+
+  # --- Настройки администрирования ---
+
+  @settings %{
+    "device_ttl_days" => {:device_ttl_days, :days_or_zero},
+    "audit_log_days" => {:audit_log_days, :days},
+    "admin_recovery" => {:admin_recovery, :boolean}
+  }
+
+  @doc "Настройки администрирования: срок устройств (Р152), журнала (Р149), сброс доступа (Р12)."
+  @spec settings() :: %{String.t() => term()}
+  def settings do
+    current = Instance.settings()
+    Map.new(@settings, fn {name, {field, _}} -> {name, Map.fetch!(current, field)} end)
+  end
+
+  @doc "Изменить одну настройку администрирования; значение — строкой (из CLI)."
+  @spec set_setting(Audit.actor(), String.t(), String.t()) :: {:ok, term()} | {:error, Error.t()}
+  def set_setting(actor, name, raw) do
+    with {:ok, {field, kind}} <- Map.fetch(@settings, name) |> known(name),
+         {:ok, value} <- parse(kind, raw, name) do
+      before = Map.fetch!(Instance.settings(), field)
+
+      Repo.transaction(fn ->
+        Repo.update_all(from(s in Settings, where: s.id == 1), set: [{field, value}])
+
+        Audit.instance!(actor, %{
+          kind: "instance.settings",
+          target_kind: "setting",
+          changes: %{name => [before, value]}
+        })
+      end)
+
+      {:ok, value}
+    end
+  end
+
+  defp known({:ok, spec}, _name), do: {:ok, spec}
+
+  defp known(:error, name),
+    do:
+      {:error,
+       Error.invalid(
+         "name",
+         "нет такой настройки: #{name}; есть #{Enum.join(Map.keys(@settings), ", ")}"
+       )}
+
+  defp parse(:boolean, raw, _name) when raw in ["true", "on", "yes", "1"], do: {:ok, true}
+  defp parse(:boolean, raw, _name) when raw in ["false", "off", "no", "0"], do: {:ok, false}
+  defp parse(:boolean, _raw, name), do: {:error, Error.invalid(name, "on или off")}
+
+  defp parse(kind, raw, name) when kind in [:days, :days_or_zero] do
+    min = if kind == :days_or_zero, do: 0, else: 1
+
+    case Integer.parse(raw) do
+      {days, ""} when days >= min and days <= 3650 -> {:ok, days}
+      _ -> {:error, Error.invalid(name, "число дней от #{min} до 3650")}
+    end
+  end
+
+  defp fetch(user_id) do
+    case Repo.get(User, user_id) do
+      nil -> {:error, Error.new(:not_found, "нет такого человека")}
+      user -> {:ok, user}
+    end
+  end
+
+  defp not_self({:rpc, user_id}, user_id, message),
+    do: {:error, Error.invalid("user_id", message)}
+
+  defp not_self(_actor, _user_id, _message), do: :ok
+
+  # --- Состояние ---
+
+  @doc """
+  Состояние сервера для администратора: версия, база, счётчики, подключённые службы. Без секретов и
+  личных данных — его же кладёт `support_bundle/0`.
+  """
+  @spec status() :: map()
+  def status do
+    count = fn query -> Repo.aggregate(query, :count) end
+
+    %{
+      version: version(),
+      users: count.(User),
+      deactivated_users: count.(from(u in User, where: not is_nil(u.deactivated_at))),
+      admins: count.(from(u in User, where: fragment("? & ? <> 0", u.flags, ^@admin_flag))),
+      active_devices: count.(from(d in Device, where: is_nil(d.revoked_at))),
+      guilds: count.(from(g in "guilds", where: is_nil(g.deleted_at))),
+      files: Kitsulan.Files.url() != nil,
+      voice: Kitsulan.Voice.enabled?(),
+      settings: settings(),
+      registration: Instance.settings().registration_mode
+    }
+  end
+
+  @doc "Отчёт для поддержки: состояние и последние записи журнала без причин и id людей."
+  @spec support_bundle() :: map()
+  def support_bundle do
+    %{
+      status: status(),
+      audit:
+        for entry <- Audit.instance_entries(50) do
+          Map.take(entry, [:kind, :target_kind, :source, :inserted_at])
+        end,
+      otp_release: to_string(:erlang.system_info(:otp_release)),
+      elixir: System.version()
+    }
+  end
+
+  defp version, do: Kitsulan.BuildInfo.info()
+end

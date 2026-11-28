@@ -1,0 +1,11 @@
+#!/bin/sh
+# Админ-CLI сервера KitsuLAN (Ш9а, Р154) — команды в работающем ядре через `kitsulan rpc`:
+#
+#   docker compose -f deploy/compose.yaml exec core kitsulan-admin help
+#
+# Аргументы идут в ядро строками base64 (через нулевой байт): кавычки и `#{…}` в имени или причине
+# не становятся кодом Elixir.
+set -eu
+cd -P -- "$(dirname -- "$0")"
+encoded=$( (for arg in "$@"; do printf '%s\0' "$arg"; done) | base64 | tr -d '\n')
+exec ./kitsulan rpc "Kitsulan.AdminCLI.main_encoded(\"$encoded\")"

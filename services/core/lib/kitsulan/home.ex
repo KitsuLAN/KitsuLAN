@@ -8,7 +8,7 @@ defmodule Kitsulan.Home do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Guilds, Pages, Repo}
+  alias Kitsulan.{Audit, Error, Guilds, Pages, Repo}
   alias Kitsulan.Home.Row
   alias Kitsulan.Page.V1, as: P
 
@@ -29,7 +29,7 @@ defmodule Kitsulan.Home do
   @doc """
   Заменить страницу. `expected_version` — версия, которую правил
   администратор: другая — `{:conflict, версия, страница}`. `own_host` — домен
-  инстанса: встраивать страницы с него нельзя (Р118).
+  инстанса: встраивать страницы с него нельзя (Р118). Сохранение — в журнал инстанса (Р149, П6).
   """
   @spec update(non_neg_integer(), non_neg_integer(), P.Page.t(), String.t()) ::
           {:ok, non_neg_integer(), P.Page.t()}
@@ -52,6 +52,12 @@ defmodule Kitsulan.Home do
           updated_by: actor_id
         )
         |> Repo.update!()
+
+        Audit.instance!({:rpc, actor_id}, %{
+          kind: "instance.home_save",
+          target_kind: "instance_home",
+          changes: %{"version" => [row.version, version]}
+        })
 
         version
       end)
