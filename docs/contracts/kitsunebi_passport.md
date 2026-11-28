@@ -94,3 +94,19 @@
   попадать. Выбрать одно из трёх: стабильный токен скачивания на сутки, cookie для веб-клиента, свой
   протокол Tauri, который подставляет заголовок. Плюс `Referrer-Policy: no-referrer`, чтобы паспорт
   не утекал в заголовке `Referer`.
+
+## 6. Kitsunebi v0 — как сделано (Ш6а, 28.11)
+
+Репозиторий `kitsunebi` (Elixir/OTP и Rust через NIF, Р207). Отличия от § 1–4 — в пользу Kitsunebi:
+
+| Что | Как |
+|---|---|
+| Загрузка | `PUT /v1/ns/{неймспейс}/blob`, тело — байты файла; паспорт `cas:upload` с `max_bytes`; ответ `201` `{blake3, size, mime}` |
+| Скачивание | `GET` и `HEAD /v1/ns/{неймспейс}/blob/{blake3 hex}`; паспорт `cas:download` с `resource` `*` или `blake3:<hex>`; один диапазон `Range`, `Content-Length`, `ETag` |
+| Ссылки ядра (Р205) | `POST …/blob/{hex}/ref` и `…/unref`; паспорта `cas:ref` и `cas:unref` с `resource` `blake3:<hex>`; ответ `{size, mime, refs, meta}`. Вместо `cas:delete`: файл без ссылок старше суток убирает сборщик |
+| Неймспейс | имя целиком в адресе (`kitsulan:guild:<id>`, `kitsulan:direct:<id>`, `kitsulan:instance`), сверяется с `namespace` паспорта по имени; rapidhash v3 — только ключ хранения |
+| Паспорт | `?passport=`, заголовок `Kitsunebi-Passport` или `Authorization: Bearer`; `iss` — `kitsulan:<hex ключа>`, узел доверяет списку `KITSUNEBI_TRUSTED_ISSUERS`; `exp` и `iat` обязательны, допуск часов 30 с |
+| Ошибки | `401` + `Kitsunebi-Error: passport_expired` (продлить и повторить), `passport_invalid`; `403` `passport_forbidden`; `413` `too_large` |
+| Отдача | `nosniff`, `CSP: default-src 'none'; sandbox`, `Referrer-Policy: no-referrer`; на месте — только картинки, видео, звук и текст, остальное — `attachment`; `Cache-Control: private` |
+| Тип | по первым байтам при загрузке; HTML и SVG — `application/octet-stream` |
+| CORS | только источники из `KITSUNEBI_CORS_ORIGINS` |
