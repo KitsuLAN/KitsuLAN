@@ -1,6 +1,6 @@
 defmodule Kitsulan.Message.V1.Attachment do
   @moduledoc """
-  Вложение — блоб в Ambershard (docs/contracts/ambershard_passport.md).
+  Вложение — блоб в Kitsunebi (docs/contracts/kitsunebi_passport.md).
   """
 
   use Protobuf,
@@ -15,6 +15,7 @@ defmodule Kitsulan.Message.V1.Attachment do
   field :width, 5, type: :uint32
   field :height, 6, type: :uint32
   field :thumbnail_blake3, 7, type: :bytes, json_name: "thumbnailBlake3"
+  field :thumbhash, 8, type: :bytes
 end
 
 defmodule Kitsulan.Message.V1.ReplyPreview do
@@ -107,7 +108,7 @@ end
 
 defmodule Kitsulan.Message.V1.AttachmentRef do
   @moduledoc """
-  Вложение в запросе: блоб уже загружен в Ambershard по паспорту.
+  Вложение в запросе: блоб уже загружен в Kitsunebi по паспорту.
   """
 
   use Protobuf,
@@ -495,4 +496,46 @@ defmodule Kitsulan.Message.V1.GetPinnedMessagesResponse do
   field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
   field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
   field :state, 4, type: Kitsulan.Message.V1.ChannelState
+end
+
+defmodule Kitsulan.Message.V1.RequestAttachmentUploadRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.RequestAttachmentUploadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :size_bytes, 2, type: :uint64, json_name: "sizeBytes"
+end
+
+defmodule Kitsulan.Message.V1.RequestAttachmentUploadResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.RequestAttachmentUploadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :upload_url, 1, type: :string, json_name: "uploadUrl"
+  field :passport, 2, type: :string
+  field :max_bytes, 3, type: :uint64, json_name: "maxBytes"
+  field :expires_at_ms, 4, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Message.V1.GetAttachmentTicketRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetAttachmentTicketRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Message.V1.GetAttachmentTicketResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetAttachmentTicketResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :blob_url, 1, type: :string, json_name: "blobUrl"
+  field :passport, 2, type: :string
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
 end

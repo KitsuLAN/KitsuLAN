@@ -51,7 +51,7 @@ export type User = Message<"kitsulan.identity.v1.User"> & {
   displayName: string;
 
   /**
-   * Аватар в Ambershard; пусто — аватара нет.
+   * Аватар в Kitsunebi; пусто — аватара нет.
    *
    * @generated from field: bytes avatar_blake3 = 4;
    */

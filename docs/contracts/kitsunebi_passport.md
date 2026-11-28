@@ -110,3 +110,17 @@
 | Отдача | `nosniff`, `CSP: default-src 'none'; sandbox`, `Referrer-Policy: no-referrer`; на месте — только картинки, видео, звук и текст, остальное — `attachment`; `Cache-Control: private` |
 | Тип | по первым байтам при загрузке; HTML и SVG — `application/octet-stream` |
 | CORS | только источники из `KITSUNEBI_CORS_ORIGINS` |
+
+### 6.1. Ядро KitsuLAN (Ш6а, часть 2)
+
+- `MessageService.RequestAttachmentUpload{channel_id, size_bytes}` → `{upload_url, passport, max_bytes,
+  expires_at_ms}`: право `view_channel`, `send_messages`, `attach_files` (в личном канале — участие),
+  предел `InstanceLimits.max_attachment_bytes` (50 МБ); `max_bytes` паспорта — заявленный размер.
+- `MessageService.GetAttachmentTicket{channel_id}` → `{blob_url, passport, expires_at_ms}`: право читать
+  канал; окно — начало часа, срок — сутки; внутри часа билет один и тот же.
+- `SendMessage.attachments` — `{blake3, file_name}`: ядро ставит ссылку (`cas:ref`, `sub` — `core`) и
+  берёт размер, тип и сведения о картинке из ответа Kitsunebi.
+- Удаление сообщения — снятие ссылок (`cas:unref`) через очередь с повторами.
+- Ядро пишет свой `iss` в `KITSULAN_ISSUER_FILE`; Kitsunebi читает подписантов из
+  `KITSUNEBI_TRUSTED_ISSUERS_FILE`. Внешний адрес узла — `KITSULAN_FILES_URL` (в `GetInstanceInfo`),
+  адрес для ядра — `KITSULAN_FILES_INTERNAL_URL`.

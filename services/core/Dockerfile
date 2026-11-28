@@ -105,8 +105,8 @@ ENV LC_ALL=en_US.UTF-8
 WORKDIR "/app"
 # /data — каталог данных инстанса (секрет подписи и т. п.), том в Compose.
 RUN chown nobody /app \
-  && mkdir -p /data \
-  && chown nobody /data
+  && mkdir -p /data /issuer \
+  && chown nobody /data /issuer
 
 # set runner ENV
 ENV MIX_ENV="prod"
@@ -121,7 +121,8 @@ USER nobody
 # above and adding an entrypoint. See https://github.com/krallin/tini for details
 # ENTRYPOINT ["/tini", "--"]
 
-VOLUME ["/data"]
+# /issuer — общий с Kitsunebi том: ядро кладёт туда iss своего ключа (Ш6а).
+VOLUME ["/data", "/issuer"]
 
 # Миграции, затем сервер.
 CMD ["/bin/sh", "-c", "/app/bin/migrate && exec /app/bin/server"]

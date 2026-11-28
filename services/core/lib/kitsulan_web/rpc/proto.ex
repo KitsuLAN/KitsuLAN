@@ -244,9 +244,42 @@ defmodule KitsulanWeb.Rpc.Proto do
       mention_everyone: message.mention_everyone,
       nonce: if(message.author_id == viewer_id, do: message.nonce, else: 0),
       reactions: reactions(message, viewer_id),
-      pinned_at_ms: to_ms(message.pinned_at)
+      pinned_at_ms: to_ms(message.pinned_at),
+      attachments: Enum.map(message.attachments, &attachment/1)
     }
   end
+
+  # Вложение — сведения о файле в Kitsunebi (Ш6а, `Kitsulan.Files`).
+  defp attachment(a) do
+    %Kitsulan.Message.V1.Attachment{
+      blake3: hex_bytes(a["blake3"]),
+      size_bytes: a["size"] || 0,
+      file_name: a["name"] || "",
+      mime_type: a["mime"] || "",
+      width: a["width"] || 0,
+      height: a["height"] || 0,
+      thumbnail_blake3: hex_bytes(a["thumbnail"]),
+      thumbhash: base64_bytes(a["thumbhash"])
+    }
+  end
+
+  defp hex_bytes(hex) when is_binary(hex) and hex != "" do
+    case Base.decode16(hex, case: :lower) do
+      {:ok, bytes} -> bytes
+      :error -> ""
+    end
+  end
+
+  defp hex_bytes(_), do: ""
+
+  defp base64_bytes(text) when is_binary(text) and text != "" do
+    case Base.decode64(text) do
+      {:ok, bytes} -> bytes
+      :error -> ""
+    end
+  end
+
+  defp base64_bytes(_), do: ""
 
   # Сводка реакций; «сам» — по тому, что загружено для получателя (`reacted`).
   defp reactions(message, viewer_id) do
@@ -268,7 +301,8 @@ defmodule KitsulanWeb.Rpc.Proto do
         %Kitsulan.Message.V1.ReplyPreview{
           message_id: id,
           author_id: reply.author_id || 0,
-          content_preview: String.slice(reply.content, 0, 100)
+          content_preview: String.slice(reply.content, 0, 100),
+          has_attachments: Map.get(reply, :attachments, []) != []
         }
     end
   end

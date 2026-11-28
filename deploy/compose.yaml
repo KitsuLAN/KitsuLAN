@@ -6,7 +6,8 @@
 # Версию сборки (коммит, незакоммиченные правки) в /health подставляет
 # deploy/build.sh; без него там "unknown".
 #
-# Сейчас — ядро и Postgres. LiveKit и Ambershard добавятся в Ш6–Ш7.
+# Ядро, Postgres и Kitsunebi — хранилище вложений (Ш6а, отдельный репозиторий
+# KitsuLAN/kitsunebi; KITSUNEBI_SOURCE — свой путь или ветка). LiveKit — в Ш7.
 # Прототип на Go — в теге `prototype-go`; его инфраструктура —
 # deploy/compose.prototype-go.yml.
 
@@ -43,9 +44,15 @@ services:
       PHX_HOST: ${KITSULAN_HOST:-localhost}
       KITSULAN_NODE_ID: "0"
       KITSULAN_STATIC_URL: ${KITSULAN_STATIC_URL:-}
+      # Вложения: внешний адрес Kitsunebi — для браузера, внутренний — для ядра.
+      KITSULAN_FILES_URL: ${KITSULAN_FILES_URL:-http://localhost:4200}
+      KITSULAN_FILES_INTERNAL_URL: http://kitsunebi:4200
+      # Kitsunebi доверяет паспортам ключа инстанса: ядро кладёт свой iss сюда.
+      KITSULAN_ISSUER_FILE: /issuer/kitsulan
     volumes:
       # Каталог данных инстанса: секрет подписи создаётся здесь при первом запуске.
       - core:/data
+      - issuer:/issuer
     ports:
       - "${KITSULAN_PORT:-4000}:4000"
     depends_on:
@@ -53,6 +60,22 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  kitsunebi:
+    build:
+      context: ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#main}
+    environment:
+      KITSUNEBI_TRUSTED_ISSUERS_FILE: /issuer/kitsulan
+      # Откуда браузерный клиент грузит и читает файлы: адрес инстанса.
+      KITSUNEBI_CORS_ORIGINS: ${KITSULAN_ORIGINS:-http://localhost:4000}
+    volumes:
+      - kitsunebi:/data
+      - issuer:/issuer:ro
+    ports:
+      - "${KITSUNEBI_PORT:-4200}:4200"
+    restart: unless-stopped
+
 volumes:
   postgres:
   core:
+  kitsunebi:
+  issuer:

@@ -1,0 +1,59 @@
+defmodule Kitsulan.Files.Releaser do
+  @moduledoc """
+  Доносит снятие ссылок на вложения до Kitsunebi (Р205): строки `file_releases`
+  пишутся в транзакции удаления сообщения, этот процесс раз в полминуты снимает
+  ссылки порциями и удаляет строки, на которых Kitsunebi ответил. Недоступен —
+  строки ждут следующего прохода: ни одно снятие не теряется при перезапуске ядра.
+  """
+
+  use GenServer
+
+  import Ecto.Query
+
+  alias Kitsulan.{Files, Repo}
+
+  @interval_ms 30_000
+  @batch 100
+
+  def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+
+  @doc "Пройти очередь сейчас; возвращает, сколько снято."
+  @spec drain() :: non_neg_integer()
+  def drain do
+    rows =
+      Repo.all(
+        from r in "file_releases",
+          order_by: r.id,
+          limit: @batch,
+          select: %{id: r.id, namespace: r.namespace, blake3: r.blake3}
+      )
+
+    done = for row <- rows, Files.unref(row.namespace, row.blake3) == :ok, do: row.id
+    if done != [], do: Repo.delete_all(from r in "file_releases", where: r.id in ^done)
+
+    if length(rows) == @batch and length(done) == @batch,
+      do: length(done) + drain(),
+      else: length(done)
+  end
+
+  @impl true
+  def init(_opts) do
+    schedule()
+    {:ok, nil}
+  end
+
+  @impl true
+  def handle_info(:drain, state) do
+    if Files.url(), do: drain()
+    schedule()
+    {:noreply, state}
+  end
+
+  # В тестах — без расписания: очередь проходят сами тесты (`drain/0`).
+  defp schedule do
+    case Application.get_env(:kitsulan, :files_release_interval_ms, @interval_ms) do
+      nil -> :ok
+      interval -> Process.send_after(self(), :drain, interval)
+    end
+  end
+end

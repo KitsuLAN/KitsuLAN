@@ -29,6 +29,8 @@ defmodule Kitsulan.Application do
       Kitsulan.Presence,
       # Уборка журнала изменений и ключей идемпотентности.
       Kitsulan.Janitor,
+      # Снятие ссылок на вложения в Kitsunebi — из очереди, с повторами (Ш6а).
+      Kitsulan.Files.Releaser,
       # Сессии шлюза: живут отдельно от соединений ради Resume.
       {Registry, keys: :unique, name: KitsulanWeb.Gateway.Registry},
       # Соединения шлюза по человеку — предел на человека (Р150).

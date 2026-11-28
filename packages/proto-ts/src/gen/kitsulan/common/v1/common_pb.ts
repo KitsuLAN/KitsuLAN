@@ -15,8 +15,8 @@
 //   сущности отдельным полем не передаётся: оно уже есть в её Snowflake.
 // * Битовые маски — `fixed64`/`fixed32`; номера битов задают перечисления,
 //   бит N соответствует значению N перечисления, бит 0 не используется.
-// * Хеши блобов Ambershard — `bytes <имя>_blake3`, 32 байта дайджеста BLAKE3.
-//   В URL Ambershard они пишутся как "blake3:<hex>".
+// * Хеши блобов Kitsunebi — `bytes <имя>_blake3`, 32 байта дайджеста BLAKE3.
+//   В URL Kitsunebi они пишутся как "blake3:<hex>".
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";

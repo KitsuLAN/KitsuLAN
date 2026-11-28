@@ -18,9 +18,16 @@ defmodule Kitsulan.Messages.Commands do
   alias Kitsulan.Messages.{Mentions, ReadStates, Store}
 
   def send(%State{} = state, actor, channel_id, attrs) do
+    attachments = Map.get(attrs, :attachments, [])
+
+    needed =
+      if attachments == [],
+        do: [:view_channel, :send_messages],
+        else: [:view_channel, :send_messages, :attach_files]
+
     with :ok <- text_channel(state, channel_id),
-         :ok <- require_channel(state, actor, channel_id, [:view_channel, :send_messages]),
-         {:ok, content} <- Store.check_content(attrs.content) do
+         :ok <- require_channel(state, actor, channel_id, needed),
+         {:ok, content} <- Store.check_content(attrs.content, attachments != []) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
       # nonce — только эхо автору: так его окно узнаёт своё ожидающее сообщение.
       with :ok <- slowmode(state, actor, channel_id),
@@ -133,7 +140,12 @@ defmodule Kitsulan.Messages.Commands do
         true ->
           ids = Enum.map(found, & &1.id)
 
-          {:ok, pts} = Repo.transaction(fn -> Store.delete!(channel_id, ids) end)
+          # Ссылки на вложения снимаются той же транзакцией — через очередь (Р205).
+          {:ok, pts} =
+            Repo.transaction(fn ->
+              Kitsulan.Files.release!(Enum.flat_map(found, & &1.attachments))
+              Store.delete!(channel_id, ids)
+            end)
 
           {:ok, pts, state, [{:messages_deleted, channel_id, ids, pts}]}
       end
@@ -198,7 +210,8 @@ defmodule Kitsulan.Messages.Commands do
             mention_user_ids: mentions.user_ids,
             mention_role_ids: mentions.role_ids,
             mention_everyone: mentions.everyone,
-            nonce: attrs.nonce
+            nonce: attrs.nonce,
+            attachments: Map.get(attrs, :attachments, [])
           })
 
         guild_id = state.guild.id

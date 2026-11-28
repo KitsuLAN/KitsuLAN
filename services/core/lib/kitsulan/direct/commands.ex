@@ -30,8 +30,10 @@ defmodule Kitsulan.Direct.Commands do
   ]
 
   def send(%State{} = state, actor, attrs) do
+    attachments = Map.get(attrs, :attachments, [])
+
     with {:ok, me} <- participant(state, actor),
-         {:ok, content} <- Store.check_content(attrs.content) do
+         {:ok, content} <- Store.check_content(attrs.content, attachments != []) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP.
       if Direct.deliverable?(actor, me.peer_id),
         do: create(state, me, content, attrs),
@@ -51,7 +53,8 @@ defmodule Kitsulan.Direct.Commands do
             author_id: me.user_id,
             content: content,
             reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),
-            nonce: attrs.nonce
+            nonce: attrs.nonce,
+            attachments: Map.get(attrs, :attachments, [])
           })
 
         ReadStates.mark_read!(nil, me.user_id, channel_id, message.id)
@@ -111,7 +114,14 @@ defmodule Kitsulan.Direct.Commands do
         found ->
           if Enum.all?(found, &(&1.author_id == actor)) do
             ids = Enum.map(found, & &1.id)
-            {:ok, pts} = Repo.transaction(fn -> Store.delete!(state.channel_id, ids) end)
+
+            # Ссылки на вложения снимаются той же транзакцией — через очередь (Р205).
+            {:ok, pts} =
+              Repo.transaction(fn ->
+                Kitsulan.Files.release!(Enum.flat_map(found, & &1.attachments))
+                Store.delete!(state.channel_id, ids)
+              end)
+
             {:ok, pts, state, [{:messages_deleted, state.channel_id, ids, pts}]}
           else
             {:error, Error.new(:permission_denied, "в личном канале удаляют только своё")}

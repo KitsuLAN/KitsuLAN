@@ -72,6 +72,9 @@ message GetInstanceInfoResponse {
   // инстанс: статику раздаёт ядро. Задаёт администратор, когда статику
   // раздаёт CDN.
   string static_url = 9;
+  // Адрес узла Kitsunebi — вложения (Ш6а), без `/` в конце. Пусто — вложений
+  // на инстансе нет: клиент прячет загрузку файлов.
+  string files_url = 10;
 }
 
 message SetupInstanceRequest {

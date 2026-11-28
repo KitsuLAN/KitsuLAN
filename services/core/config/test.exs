@@ -42,3 +42,5 @@ config :phoenix,
 config :kitsulan, :command_limits,
   messages: {100_000, 1_000, 100_000},
   changes: {100_000, 1_000, 100_000}
+
+config :kitsulan, files_release_interval_ms: nil

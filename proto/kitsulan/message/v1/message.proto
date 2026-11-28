@@ -55,9 +55,11 @@ message Attachment {
   // Для картинок и видео; 0 — неизвестно.
   uint32 width = 5;
   uint32 height = 6;
-  // Превью, которое сделал воркер; пусто — превью ещё нет или не будет.
-  // Появление превью приходит событием `MessageUpdated`.
+  // Уменьшенная копия картинки (WebP до 400×400), которую сделал Kitsunebi
+  // (Р209); пусто — не картинка или не читается. Лежит в том же неймспейсе.
   bytes thumbnail_blake3 = 7;
+  // Заглушка ThumbHash (около 25 байтов): её видно, пока грузится картинка.
+  bytes thumbhash = 8;
 }
 
 // Краткий вид сообщения, на которое ответили.
@@ -230,6 +232,19 @@ service MessageService {
     option idempotency_level = IDEMPOTENT;
   }
   // Закреплённые сообщения канала — тем, кто читает канал.
+  // Паспорт на загрузку вложения в Kitsunebi (Ш6а): право прикреплять файлы в
+  // канале и предел инстанса. Клиент грузит байты прямо в Kitsunebi и шлёт
+  // сообщение с BLAKE3 (`AttachmentRef`). Паспорт выдаётся, ничего не меняя.
+  rpc RequestAttachmentUpload(RequestAttachmentUploadRequest) returns (RequestAttachmentUploadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Билет на скачивание вложений канала (Р199): паспорт на весь неймспейс —
+  // сообщества или личного канала — с окном по часовой корзине и сроком сутки.
+  // Внутри часа билет один и тот же: адреса стабильны, кеш браузера попадает.
+  // Членство проверяется при выдаче.
+  rpc GetAttachmentTicket(GetAttachmentTicketRequest) returns (GetAttachmentTicketResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc GetPinnedMessages(GetPinnedMessagesRequest) returns (GetPinnedMessagesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -468,4 +483,30 @@ message GetPinnedMessagesResponse {
   // Состояние канала на момент ответа: события `PinUpdated` с `pts` не больше
   // этого в ответе уже учтены.
   ChannelState state = 4;
+}
+
+message RequestAttachmentUploadRequest {
+  fixed64 channel_id = 1;
+  // Размер файла; больше `InstanceLimits.max_attachment_bytes` — INVALID_ARGUMENT.
+  uint64 size_bytes = 2;
+}
+
+message RequestAttachmentUploadResponse {
+  // Куда грузить: `PUT` байтов файла, паспорт — в `Authorization: Bearer`.
+  // Ответ Kitsunebi — JSON `{blake3, size, mime, meta}`.
+  string upload_url = 1;
+  string passport = 2;
+  uint64 max_bytes = 3;
+  int64 expires_at_ms = 4;
+}
+
+message GetAttachmentTicketRequest {
+  fixed64 channel_id = 1;
+}
+
+message GetAttachmentTicketResponse {
+  // Адрес неймспейса без `/` в конце: файл — `{blob_url}/{blake3 hex}?passport={passport}`.
+  string blob_url = 1;
+  string passport = 2;
+  int64 expires_at_ms = 3;
 }

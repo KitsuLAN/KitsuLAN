@@ -28,6 +28,11 @@ defmodule Kitsulan.Messages.Message do
     field :reaction_counts, Kitsulan.OptionalList, of: :integer, default: []
     field :pinned_at, :utc_datetime_usec
 
+    # Вложения (Ш6а): сведения о файлах в Kitsunebi (`Kitsulan.Files`) — строковые
+    # ключи: "ns", "blake3" (hex), "name", "size", "mime", "width", "height",
+    # "thumbnail" (hex), "thumbhash" (base64).
+    field :attachments, {:array, :map}, default: []
+
     # Кто чем отреагировал: user_id => [эмодзи] — только для тех, кому
     # сообщение уходит (`Kitsulan.Messages.Store.with_reactions/2` и
     # `with_reactors/1`); по нему `Reaction.me` глазами получателя.
