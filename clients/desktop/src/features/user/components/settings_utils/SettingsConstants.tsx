@@ -31,6 +31,7 @@ import {
 } from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
 import {LOOK_AND_FEEL_DESCRIPTOR, MESSAGES_AND_MEDIA_DESCRIPTOR} from '@app/features/user/utils/UserMessageDescriptors';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import HomeStore from '@app/kitsulan/home/HomeStore';
 import type {I18n, MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {Trans} from '@lingui/react/macro';
@@ -41,6 +42,7 @@ import {
 	DevicesIcon,
 	EyeSlashIcon,
 	GearIcon,
+	HardDrivesIcon,
 	type Icon,
 	type IconWeight,
 	KeyboardIcon,
@@ -96,8 +98,13 @@ const THEMES_DESCRIPTOR = msg({
 	message: 'Themes',
 	comment: 'User settings tab for the base theme, theme files, colors, fonts and quick CSS.',
 });
+const KITSULAN_STORAGE_DESCRIPTOR = msg({
+	message: 'Storage',
+	comment: 'Server settings tab for the server admin: rules for keeping large files.',
+});
 export type UserSettingsSubtabType = SettingsSectionId;
-type UserSettingsTabCategories = 'user_settings' | 'app_settings';
+// KitsuLAN: `kitsulan_server` — настройки сервера для его администратора (Ш6е, Р249).
+type UserSettingsTabCategories = 'user_settings' | 'app_settings' | 'kitsulan_server';
 
 export interface SettingsTab {
 	type: UserSettingsTabType;
@@ -124,6 +131,8 @@ export function getCategoryLabel(category: UserSettingsTabCategories): React.Rea
 			return <Trans>Your account</Trans>;
 		case 'app_settings':
 			return <Trans>App settings</Trans>;
+		case 'kitsulan_server':
+			return <Trans comment="Settings sidebar group for the server admin: settings of the whole server.">Server</Trans>;
 	}
 }
 
@@ -228,6 +237,14 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		category: 'app_settings',
 		label: ADVANCED_SETTINGS_DESCRIPTOR,
 		icon: GearIcon,
+	},
+	// KitsuLAN: «Сервер → Хранение» — только администратору сервера (Ш6е, Р249).
+	{
+		type: 'kitsulan_storage',
+		category: 'kitsulan_server',
+		label: KITSULAN_STORAGE_DESCRIPTOR,
+		icon: HardDrivesIcon,
+		isVisible: () => HomeStore.isAdmin,
 	},
 ];
 export const USER_SETTINGS_LABEL_DESCRIPTOR = msg({

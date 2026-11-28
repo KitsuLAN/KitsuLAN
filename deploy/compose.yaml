@@ -73,9 +73,9 @@ services:
       KITSUNEBI_TRUSTED_ISSUERS_FILE: /issuer/kitsulan
       # Откуда браузерный клиент грузит и читает файлы: адрес инстанса.
       KITSUNEBI_CORS_ORIGINS: ${KITSULAN_ORIGINS:-http://localhost:4000}
-      # Бюджет узла в байтах (пусто — 90 % диска с данными) и от скольких раздающих рой здоров (Ш6г).
+      # Бюджет узла в байтах (пусто — 90 % диска с данными). От скольких людей рой здоров — правило
+      # размещения в настройках сервера (Ш6е).
       KITSUNEBI_MAX_BYTES: ${KITSUNEBI_MAX_BYTES:-}
-      KITSUNEBI_HEALTHY_SEEDERS: ${KITSUNEBI_HEALTHY_SEEDERS:-2}
       # Пир узла (Ш6д): возвращает отпущенные копии из роя и проверяет раздающих. Его API видно только
       # во внутренней сети; адрес для раздающих — внешний `ip:порт` сервера (Р244).
       KITSUNEBI_PEER_URL: http://kitsunebi-peer:4300
