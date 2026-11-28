@@ -60,6 +60,15 @@ export const MAX_CHATS = 2;
 
 export const EMPTY_WORKSPACE: Workspace = {tabs: [], activeTabId: null, frameTabs: {}, recent: [], panes: [], chats: {}};
 
+/**
+ * Адрес канала без сообщения: `/channels/<где>/<канал>/<сообщение>` → `/channels/<где>/<канал>`.
+ * Вкладки сравниваются по нему — один канал в одной вкладке, переход к сообщению — та же вкладка.
+ */
+export function channelKey(path: string): string {
+	const parts = path.split('/');
+	return parts[1] === 'channels' && parts.length > 4 ? parts.slice(0, 4).join('/') : path;
+}
+
 export function activeTab(workspace: Workspace): Tab | null {
 	return workspace.tabs.find((tab) => tab.id === workspace.activeTabId) ?? null;
 }
@@ -154,7 +163,9 @@ export interface OpenTab {
  * второй не будет: два ярлыка одного канала только путали бы.
  */
 export function openTab(workspace: Workspace, open: OpenTab): Workspace {
-	const existing = workspace.tabs.find((tab) => tab.slotId === open.slotId && tab.path === open.path);
+	const existing = workspace.tabs.find(
+		(tab) => tab.slotId === open.slotId && channelKey(tab.path) === channelKey(open.path),
+	);
 	if (existing !== undefined) return open.activate ? activateTab(workspace, existing.id) : workspace;
 	const tab: Tab = {id: open.id, slotId: open.slotId, path: open.path, label: open.label ?? null};
 	const activeIndex = workspace.tabs.findIndex((other) => other.id === workspace.activeTabId);
@@ -228,15 +239,23 @@ export function frameNavigated(workspace: Workspace, slotId: string, path: strin
 	const own = ownId === undefined ? null : tabById(workspace, ownId);
 	if (own === null) return workspace;
 	if (own.path === path) return workspace;
-	// Такой адрес уже открыт другой вкладкой этого места — окно теперь показывает её, а своя вкладка
-	// остаётся на прежнем адресе: ярлык не пропадает и не прыгает.
-	const twin = workspace.tabs.find((tab) => tab.slotId === slotId && tab.path === path && tab.id !== own.id);
-	if (twin !== undefined) {
-		if (workspace.activeTabId === own.id) return activateTab(workspace, twin.id);
-		return focusChat(workspace, slotId, twin.id);
+	// Этот канал уже открыт другой вкладкой этого места — окно теперь показывает её (с новым адресом,
+	// например сообщения), а своя вкладка остаётся на прежнем: ярлык не пропадает и не прыгает.
+	const twin = workspace.tabs.find(
+		(tab) => tab.slotId === slotId && channelKey(tab.path) === channelKey(path) && tab.id !== own.id,
+	);
+	if (twin !== undefined && channelKey(own.path) !== channelKey(path)) {
+		const moved = twin.path === path ? workspace : withPath(workspace, twin.id, path);
+		if (workspace.activeTabId === own.id) return activateTab(moved, twin.id);
+		return focusChat(moved, slotId, twin.id);
 	}
-	const tabs = workspace.tabs.map((tab) => (tab.id === own.id ? {...tab, path, label: null} : tab));
-	return {...workspace, tabs};
+	// Тот же канал (переход к сообщению) — подпись прежняя.
+	if (channelKey(own.path) === channelKey(path)) return withPath(workspace, own.id, path, own.label);
+	return withPath(workspace, own.id, path);
+}
+
+function withPath(workspace: Workspace, tabId: string, path: string, label: TabLabel | null = null): Workspace {
+	return {...workspace, tabs: workspace.tabs.map((tab) => (tab.id === tabId ? {...tab, path, label} : tab))};
 }
 
 /**

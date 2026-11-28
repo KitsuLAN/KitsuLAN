@@ -174,6 +174,14 @@ export class ShellWorkspace {
 			case 'chat-weights':
 				this.setWorkspace(setChatWeights(this.snapshotValue.workspace, slotId, message.weights));
 				return true;
+			case 'close-chat': {
+				const {workspace} = this.snapshotValue;
+				const tab = (workspace.chats[slotId] ?? [])
+					.map((chat) => workspace.tabs.find((candidate) => candidate.id === chat.tabId))
+					.find((candidate) => candidate?.path === message.path);
+				if (tab !== undefined) this.closeChat(slotId, tab.id);
+				return true;
+			}
 			default:
 				return false;
 		}

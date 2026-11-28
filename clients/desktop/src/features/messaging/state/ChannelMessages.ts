@@ -307,10 +307,16 @@ export class ChannelMessages {
 	static clear(channelId: string): void {
 		ChannelMessages.channelCache.delete(channelId);
 		ChannelMessages.retainedChannelIds.delete(channelId);
+		ChannelMessages.retainCounts.delete(channelId);
 		ChannelMessages.accessSequence.delete(channelId);
 	}
 
+	// KitsuLAN: удержание — со счётчиком: лента одного канала бывает смонтирована дважды (чаты рядом при
+	// смене фокуса, Ш5.4г), и снятие одной не должно отдавать её на вытеснение.
+	private static readonly retainCounts = new Map<string, number>();
+
 	static retainChannel(channelId: string): void {
+		ChannelMessages.retainCounts.set(channelId, (ChannelMessages.retainCounts.get(channelId) ?? 0) + 1);
 		ChannelMessages.retainedChannelIds.add(channelId);
 		if (ChannelMessages.channelCache.has(channelId)) {
 			ChannelMessages.markTouched(channelId);
@@ -318,6 +324,12 @@ export class ChannelMessages {
 	}
 
 	static releaseRetainedChannel(channelId: string): void {
+		const count = (ChannelMessages.retainCounts.get(channelId) ?? 1) - 1;
+		if (count > 0) {
+			ChannelMessages.retainCounts.set(channelId, count);
+			return;
+		}
+		ChannelMessages.retainCounts.delete(channelId);
 		ChannelMessages.retainedChannelIds.delete(channelId);
 	}
 

@@ -8,6 +8,7 @@ import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import {canFocusTextarea, safeFocus} from '@app/features/platform/utils/InputFocusManager';
 import {isTextInputKeyEvent} from '@app/features/platform/utils/IsTextInputKeyEvent';
 import QuickSwitcher from '@app/features/search/state/QuickSwitcher';
+import ActiveComposer from '@app/features/threads/state/ActiveComposer';
 import ContextMenuState from '@app/features/ui/state/ContextMenu';
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import type React from 'react';
@@ -35,6 +36,8 @@ export function useChannelComposerGlobalShortcuts({
 			return;
 		}
 		const handleKeyDown = (event: KeyboardEvent) => {
+			// KitsuLAN: поле ввода не одно (ветка, чаты рядом) — печать подхватывает только поле-цель.
+			if (!ActiveComposer.accepts(channel.id)) return;
 			const element = editableRef.current;
 			if (!canFocusTextarea(element === null ? undefined : element)) return;
 			if (isFocused) return;
@@ -58,13 +61,14 @@ export function useChannelComposerGlobalShortcuts({
 		return () => {
 			window.removeEventListener('keydown', handleKeyDown);
 		};
-	}, [textareaInputDisabled, isFocused]);
+	}, [textareaInputDisabled, isFocused, channel.id]);
 	useEffect(() => {
 		if (textareaInputDisabled) {
 			return;
 		}
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== 'ArrowUp' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+			if (!ActiveComposer.accepts(channel.id)) return;
 			const element = editableRef.current;
 			if (!element) return;
 			if (!canFocusTextarea(element)) return;
@@ -85,11 +89,12 @@ export function useChannelComposerGlobalShortcuts({
 		return () => {
 			window.removeEventListener('keydown', handleKeyDown);
 		};
-	}, [textareaInputDisabled, isFocused, handleArrowUpEmpty]);
+	}, [textareaInputDisabled, isFocused, handleArrowUpEmpty, channel.id]);
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.defaultPrevented || event.isComposing) return;
 			if (event.key !== 'Escape' || event.shiftKey) return;
+			if (!ActiveComposer.accepts(channel.id)) return;
 			if (requestChannelComposerAffordanceDismissal(channel.id)) {
 				event.preventDefault();
 				event.stopPropagation();
