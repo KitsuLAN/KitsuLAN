@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>KitsuLAN нужен микрофон для голосовых каналов.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>KitsuLAN нужна камера, когда вы включаете видео в голосовом канале.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>KitsuLAN подключается к серверам в вашей локальной сети.</string>
+</dict>
+</plist>

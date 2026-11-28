@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shortcuts-drop"
+description = "Enables the shortcuts_drop command without any pre-configured scope."
+commands.allow = ["shortcuts_drop"]
+
+[[permission]]
+identifier = "deny-shortcuts-drop"
+description = "Denies the shortcuts_drop command without any pre-configured scope."
+commands.deny = ["shortcuts_drop"]

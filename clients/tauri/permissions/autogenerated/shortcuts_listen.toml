@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shortcuts-listen"
+description = "Enables the shortcuts_listen command without any pre-configured scope."
+commands.allow = ["shortcuts_listen"]
+
+[[permission]]
+identifier = "deny-shortcuts-listen"
+description = "Denies the shortcuts_listen command without any pre-configured scope."
+commands.deny = ["shortcuts_listen"]

@@ -1,0 +1,25 @@
+# Оболочка KitsuLAN на Tauri 2 (Ш7в, Р254, Р271–Р278). В разработке окно грузит dev-сервер клиента
+# (Р274): `cargo run -p kitsulan-tauri` при запущенном `pnpm dev` в clients/desktop.
+[package]
+name = "kitsulan-tauri"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.7", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+kitsulan-macos-input-hook = { path = "../native/macos-input-hook" }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+kitsulan-windows-input-hook = { path = "../native/windows-input-hook" }
+
+[features]
+# Сборка с клиентом в бандле (`cargo tauri build`); без неё окно открывает dev-сервер.
+custom-protocol = ["tauri/custom-protocol"]
