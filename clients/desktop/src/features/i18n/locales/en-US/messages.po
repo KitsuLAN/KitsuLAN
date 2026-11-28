@@ -39032,3 +39032,18 @@ msgstr "Open in a separate window"
 #: src/kitsulan/shell/ChatPopout.tsx
 msgid "The browser did not open a separate window. Allow pop-ups for this site."
 msgstr "The browser did not open a separate window. Allow pop-ups for this site."
+
+#. Checkbox above the attachments of a message: send files as they are, without converting pictures or removing metadata.
+#: src/kitsulan/files/SendModeSwitch.tsx
+msgid "Send without compression"
+msgstr "Send without compression"
+
+#. Hint next to the checkbox when sending without compression is on.
+#: src/kitsulan/files/SendModeSwitch.tsx
+msgid "Files go as they are, with the location and camera data"
+msgstr "Files go as they are, with the location and camera data"
+
+#. Hint next to the checkbox when sending with compression (the default).
+#: src/kitsulan/files/SendModeSwitch.tsx
+msgid "Pictures become WebP; location and camera data are removed"
+msgstr "Pictures become WebP; location and camera data are removed"

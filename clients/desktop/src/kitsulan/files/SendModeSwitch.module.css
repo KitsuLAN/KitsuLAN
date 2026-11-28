@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Строка над лотком вложений: флажок и подсказка, что станет с файлами. */
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.75rem;
+	padding: 0.625rem 1rem 0;
+}
+
+.label {
+	font-size: 0.875rem;
+	color: var(--text-primary);
+}
+
+.hint {
+	font-size: 0.75rem;
+	color: var(--text-tertiary);
+}

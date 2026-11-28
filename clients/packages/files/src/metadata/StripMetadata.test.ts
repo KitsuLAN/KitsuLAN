@@ -3,7 +3,7 @@
 import {describe, expect, test} from 'vitest';
 import {ascii, concat, readU32, u16, u32} from './Bytes';
 import {crc32} from './Png';
-import {FORMAT_HEAD_BYTES, hasMetadataFormat, stripImageMetadata} from './StripMetadata';
+import {FORMAT_HEAD_BYTES, hasMetadataFormat, stripMetadata} from './StripMetadata';
 import {orientationOf, orientationTiff} from './Tiff';
 
 const contains = (bytes: Uint8Array, part: Uint8Array | string): boolean =>
@@ -60,7 +60,7 @@ describe('JPEG', () => {
 		const appended = jpeg(exif);
 		const input = concat([jpeg(jfif, exif, xmp, icc, iptc, adobe, comment, frame), appended]);
 
-		const output = stripImageMetadata(input);
+		const output = stripMetadata(input);
 
 		expect(output).not.toBe(input);
 		for (const gone of ['SecretCam', 'GPS', 'Photoshop', 'secret comment']) expect(contains(output, gone)).toBe(false);
@@ -70,14 +70,14 @@ describe('JPEG', () => {
 
 	test('orientation 1 leaves no EXIF at all', () => {
 		const input = jpeg(segment(0xe1, concat([ascii('Exif\0\0'), tiff(false, 1)])), frame);
-		expect(stripImageMetadata(input)).toEqual(jpeg(frame));
+		expect(stripMetadata(input)).toEqual(jpeg(frame));
 	});
 
 	test('a clean or truncated file is returned as is', () => {
 		const clean = jpeg(jfif, icc, frame);
-		expect(stripImageMetadata(clean)).toBe(clean);
+		expect(stripMetadata(clean)).toBe(clean);
 		const truncated = jpeg(segment(0xfe, 'secret')).subarray(0, 8);
-		expect(stripImageMetadata(truncated)).toBe(truncated);
+		expect(stripMetadata(truncated)).toBe(truncated);
 	});
 });
 
@@ -107,7 +107,7 @@ describe('PNG', () => {
 			ascii('trailing secret'),
 		]);
 
-		const output = stripImageMetadata(input);
+		const output = stripMetadata(input);
 
 		expect(output).toEqual(concat([signature, header, colour, chunk('eXIf', orientationTiff(8)), pixels, end]));
 		expect(contains(output, 'Secret')).toBe(false);
@@ -115,7 +115,7 @@ describe('PNG', () => {
 
 	test('a clean file is returned as is', () => {
 		const clean = concat([signature, header, pixels, end]);
-		expect(stripImageMetadata(clean)).toBe(clean);
+		expect(stripMetadata(clean)).toBe(clean);
 	});
 });
 
@@ -137,7 +137,7 @@ describe('WebP', () => {
 		const exif = chunk('EXIF', concat([ascii('Exif\0\0'), tiff(true, 5)]));
 		const input = riff(vp8x(0x20 | 0x10 | 0x08 | 0x04), icc, image, exif, chunk('XMP ', '<x:xmpmeta>GPS</x:xmpmeta>'));
 
-		const output = stripImageMetadata(input);
+		const output = stripMetadata(input);
 
 		expect(output).toEqual(riff(vp8x(0x20 | 0x10 | 0x08), icc, image, chunk('EXIF', orientationTiff(5))));
 		expect(readU32(output, 4, true)).toBe(output.length - 8);
@@ -146,18 +146,18 @@ describe('WebP', () => {
 
 	test('orientation 1 clears the EXIF flag', () => {
 		const input = riff(vp8x(0x08), image, chunk('EXIF', tiff(false, 1)));
-		expect(stripImageMetadata(input)).toEqual(riff(vp8x(0), image));
+		expect(stripMetadata(input)).toEqual(riff(vp8x(0), image));
 	});
 
 	test('a simple WebP carries no metadata', () => {
 		const simple = riff(image);
-		expect(stripImageMetadata(simple)).toBe(simple);
+		expect(stripMetadata(simple)).toBe(simple);
 	});
 });
 
 test('other formats are returned as is', () => {
 	const gif = ascii('GIF89a\x01\x00\x01\x00comment');
-	expect(stripImageMetadata(gif)).toBe(gif);
+	expect(stripMetadata(gif)).toBe(gif);
 	expect(hasMetadataFormat(gif.subarray(0, FORMAT_HEAD_BYTES))).toBe(false);
 	expect(hasMetadataFormat(ascii('RIFF\0\0\0\0WEBP'))).toBe(true);
 	expect(hasMetadataFormat(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0))).toBe(true);

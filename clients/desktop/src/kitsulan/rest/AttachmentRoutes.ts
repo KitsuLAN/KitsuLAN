@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Вложения (Ш6а): байты идут прямо в Kitsunebi, ядро выдаёт паспорта и ставит ссылки.
-// - Отправка: Fluxer шлёт сообщение с файлами одним multipart-запросом; мост снимает с картинок
-//   метаданные (Р200), берёт у ядра паспорт загрузки на каждый файл, грузит его в Kitsunebi и
-//   отправляет сообщение с BLAKE3 файлов.
+// - Отправка: Fluxer шлёт сообщение с файлами одним multipart-запросом. Мост готовит файлы по режиму
+//   (Р213): «со сжатием» — картинки в WebP, с остального снимаются метаданные; «оригинал» — как есть.
+//   Потом берёт у ядра паспорт загрузки на каждый файл, грузит его в Kitsunebi и отправляет сообщение
+//   с BLAKE3 файлов.
 // - Показ: адреса файлов несут билет (Р199). Билет канала мост берёт у ядра до перевода сообщений с
 //   вложениями, а когда Fluxer продлевает адреса (`refresh-urls`), — заново: ядро проверяет, что
 //   человек всё ещё видит канал.
 
+import SendMode from '@app/kitsulan/files/SendMode';
+import {encodeWebp} from '@app/kitsulan/files/Webp';
 import {
 	type BridgeRequest,
 	fluxerError,
@@ -23,11 +26,8 @@ import {
 	kitsunebiFileUrl,
 	parseKitsunebiFile,
 } from '@kitsulan/files/src/KitsunebiUrl';
-import {
-	FORMAT_HEAD_BYTES,
-	hasMetadataFormat,
-	stripImageMetadata,
-} from '@kitsulan/files/src/metadata/StripMetadata';
+import {webpEncoding} from '@kitsulan/files/src/metadata/Convertible';
+import {FORMAT_HEAD_BYTES, hasMetadataFormat, stripMetadata} from '@kitsulan/files/src/metadata/StripMetadata';
 import type {MessageInitShape} from '@bufbuild/protobuf';
 import type {AttachmentRefSchema, Message} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 
@@ -91,13 +91,32 @@ export function readMultipart(request: BridgeRequest, form: FormData): {body: Bo
 	return {body, files: files.map((entry) => entry.file)};
 }
 
-/** Картинка без метаданных; прочее — как есть, не читая целиком. */
-async function cleaned(file: Blob): Promise<Blob> {
+const withExtension = (name: string, extension: string): string => `${name.replace(/\.[^./\\]*$/u, '')}.${extension}`;
+
+/**
+ * Файл «со сжатием» (Р213): JPEG, PNG и неподвижный HEIF — в WebP; не вышло (браузер не разбирает
+ * HEIC, картинка слишком велика) или это анимация, WebP, видео — снимаются метаданные. Прочие форматы
+ * не читаются целиком.
+ */
+async function compressed(entry: OutgoingFile, signal: AbortSignal | undefined): Promise<OutgoingFile> {
+	const {file} = entry;
 	const head = new Uint8Array(await file.slice(0, FORMAT_HEAD_BYTES).arrayBuffer());
-	if (!hasMetadataFormat(head)) return file;
+	if (!hasMetadataFormat(head)) return entry;
 	const bytes = new Uint8Array(await file.arrayBuffer());
-	const stripped = stripImageMetadata(bytes);
-	return stripped === bytes ? file : new Blob([stripped as Uint8Array<ArrayBuffer>], {type: file.type});
+	const encoding = webpEncoding(bytes);
+	if (encoding !== null) {
+		try {
+			const webp = await encodeWebp(file, encoding, signal);
+			const blob = new Blob([webp as Uint8Array<ArrayBuffer>], {type: 'image/webp'});
+			return {...entry, file: blob, name: withExtension(entry.name, 'webp')};
+		} catch (error) {
+			if (signal?.aborted) throw error;
+			console.warn('[kitsulan] картинка не переведена в WebP — снимаю только метаданные', error);
+		}
+	}
+	const stripped = stripMetadata(bytes);
+	if (stripped === bytes) return entry;
+	return {...entry, file: new Blob([stripped as Uint8Array<ArrayBuffer>], {type: file.type})};
 }
 
 interface Uploaded {
@@ -173,25 +192,28 @@ export async function uploadFiles(
 	channelId: bigint,
 	files: ReadonlyArray<OutgoingFile>,
 ): Promise<Array<MessageInitShape<typeof AttachmentRefSchema>>> {
-	const blobs = await Promise.all(files.map((entry) => cleaned(entry.file)));
-	const total = blobs.reduce((sum, blob) => sum + blob.size, 0);
+	// Режим — на всё сообщение, каким он был в миг отправки. Файлы готовятся по одному: перевод в WebP
+	// держит пиксели картинки в памяти.
+	const original = SendMode.original;
+	const prepared: Array<OutgoingFile> = [];
+	for (const entry of files) prepared.push(original ? entry : await compressed(entry, request.signal));
+	const total = prepared.reduce((sum, entry) => sum + entry.file.size, 0);
 	let done = 0;
 	const report = (loaded: number) =>
 		request.onProgress?.(new ProgressEvent('progress', {lengthComputable: total > 0, loaded: done + loaded, total}));
 	const refs: Array<MessageInitShape<typeof AttachmentRefSchema>> = [];
-	for (const [index, blob] of blobs.entries()) {
+	for (const {file, name, spoiler, description} of prepared) {
 		const upload = await request.api.message.requestAttachmentUpload(
-			{channelId, sizeBytes: BigInt(blob.size)},
+			{channelId, sizeBytes: BigInt(file.size)},
 			{signal: request.signal},
 		);
-		const uploaded = await put(upload.uploadUrl, upload.passport, blob, report, request.signal).catch(
+		const uploaded = await put(upload.uploadUrl, upload.passport, file, report, request.signal).catch(
 			(error: unknown) => {
 				throw uploadError(request, error);
 			},
 		);
-		done += blob.size;
+		done += file.size;
 		report(0);
-		const {name, spoiler, description} = files[index];
 		refs.push({blake3: hexToBytes(uploaded.blake3), fileName: name, spoiler, description});
 	}
 	return refs;
@@ -199,30 +221,12 @@ export async function uploadFiles(
 
 // --- Билеты ---
 
-const ticketOf = (response: {blobUrl: string; passport: string; expiresAtMs: bigint}): AttachmentTicket => ({
-	blobUrl: response.blobUrl,
-	passport: response.passport,
-	expiresAtMs: Number(response.expiresAtMs),
-});
-
-/** Билет канала у ядра, если сессии нечем открыть его файлы; ядро отказало — без билета. */
-export async function fetchTicket(request: BridgeRequest, channel: AttachmentChannel): Promise<AttachmentTicket | null> {
-	const tickets = requireGateway(request).attachmentTickets;
-	const known = tickets.current(channel.guildId, channel.channelId, Date.now());
-	if (known !== undefined) return known;
-	try {
-		const response = await request.api.message.getAttachmentTicket(
-			{channelId: channel.channelId},
-			{signal: request.signal},
-		);
-		const ticket = ticketOf(response);
-		tickets.observe(channel.guildId, channel.channelId, ticket);
-		return ticket;
-	} catch (error) {
-		if (request.signal?.aborted) throw error;
-		console.warn('[kitsulan] нет билета на вложения канала', channel.channelId, error);
-		return null;
-	}
+/**
+ * Билет канала: годный у сессии — сразу, иначе у ядра (один запрос на неймспейс на всю сессию —
+ * его ждут и мост, и шлюз); ядро отказало — без билета.
+ */
+export function fetchTicket(request: BridgeRequest, channel: AttachmentChannel): Promise<AttachmentTicket | null> {
+	return requireGateway(request).attachmentTickets.ensure(channel.guildId, channel.channelId);
 }
 
 /**
@@ -230,16 +234,11 @@ export async function fetchTicket(request: BridgeRequest, channel: AttachmentCha
  * сначала продлит их. Без вложений ядра не спрашивает.
  */
 export async function ticketsFor(request: BridgeRequest, messages: ReadonlyArray<Message>): Promise<void> {
-	const channels = new Map<bigint, AttachmentChannel>();
+	if (request.gateway === null) return;
+	const byNamespace = new Map<string, AttachmentChannel>();
 	for (const message of messages) {
 		if (message.attachments.length === 0) continue;
-		channels.set(message.channelId, {guildId: message.guildId, channelId: message.channelId});
-	}
-	if (channels.size === 0 || request.gateway === null) return;
-	// Один билет на неймспейс: каналы одного сообщества хватит спросить через один.
-	const byNamespace = new Map<string, AttachmentChannel>();
-	for (const channel of channels.values()) {
-		byNamespace.set(attachmentNamespace(channel.guildId, channel.channelId), channel);
+		byNamespace.set(attachmentNamespace(message.guildId, message.channelId), message);
 	}
 	await Promise.all([...byNamespace.values()].map((channel) => fetchTicket(request, channel)));
 }
