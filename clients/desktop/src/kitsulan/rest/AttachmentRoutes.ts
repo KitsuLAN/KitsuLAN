@@ -15,6 +15,7 @@ import {
 	route,
 } from '@app/kitsulan/rest/RestBridge';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
+import {MessageAttachmentFlags} from '@fluxer/constants/src/ChannelConstants';
 import type {AttachmentTicket} from '@kitsulan/files/src/AttachmentTickets';
 import {
 	attachmentNamespace,
@@ -43,11 +44,21 @@ export interface AttachmentChannel {
 interface OutgoingFile {
 	readonly file: Blob;
 	readonly name: string;
+	readonly spoiler: boolean;
+	readonly description: string;
+}
+
+interface AttachmentMetadata {
+	readonly id?: unknown;
+	readonly filename?: unknown;
+	readonly flags?: unknown;
+	readonly description?: unknown;
 }
 
 /**
  * Тело multipart Fluxer: `payload_json` — то же, что JSON без файлов; `files[n]` — файлы, а
- * `attachments[i].id` — номер `n` файла, `filename` — имя, которое человек мог поменять.
+ * `attachments[i].id` — номер `n` файла: имя, которое человек мог поменять, флаг спойлера и
+ * описание (Р212).
  */
 export function readMultipart(request: BridgeRequest, form: FormData): {body: Body; files: Array<OutgoingFile>} {
 	let body: Body;
@@ -57,17 +68,24 @@ export function readMultipart(request: BridgeRequest, form: FormData): {body: Bo
 	} catch {
 		throw fluxerError(request.method, request.path, 400, APIErrorCodes.INVALID_FORM_BODY, 'Тело сообщения не JSON');
 	}
-	const names = new Map<string, string>();
+	const metadata = new Map<string, AttachmentMetadata>();
 	if (Array.isArray(body.attachments)) {
-		for (const entry of body.attachments as Array<{id?: unknown; filename?: unknown}>) {
-			if (typeof entry?.filename === 'string' && entry.filename !== '') names.set(String(entry.id), entry.filename);
+		for (const entry of body.attachments as Array<AttachmentMetadata | null>) {
+			if (entry != null) metadata.set(String(entry.id), entry);
 		}
 	}
 	const files: Array<{index: number; file: OutgoingFile}> = [];
 	for (const [key, value] of form.entries()) {
 		const index = /^files\[(\d+)\]$/u.exec(key)?.[1];
 		if (index === undefined || typeof value === 'string') continue;
-		files.push({index: Number(index), file: {file: value, name: names.get(index) ?? value.name}});
+		const entry = metadata.get(index);
+		const name = typeof entry?.filename === 'string' && entry.filename !== '' ? entry.filename : value.name;
+		const flags = typeof entry?.flags === 'number' ? entry.flags : 0;
+		const description = typeof entry?.description === 'string' ? entry.description : '';
+		files.push({
+			index: Number(index),
+			file: {file: value, name, spoiler: (flags & MessageAttachmentFlags.IS_SPOILER) !== 0, description},
+		});
 	}
 	files.sort((a, b) => a.index - b.index);
 	return {body, files: files.map((entry) => entry.file)};
@@ -173,7 +191,8 @@ export async function uploadFiles(
 		);
 		done += blob.size;
 		report(0);
-		refs.push({blake3: hexToBytes(uploaded.blake3), fileName: files[index].name});
+		const {name, spoiler, description} = files[index];
+		refs.push({blake3: hexToBytes(uploaded.blake3), fileName: name, spoiler, description});
 	}
 	return refs;
 }

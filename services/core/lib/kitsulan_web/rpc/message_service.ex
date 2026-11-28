@@ -147,7 +147,14 @@ defmodule KitsulanWeb.Rpc.MessageService do
   # не должен задерживать её команды. Отправка не удалась — ссылки снимаются
   # через очередь (Р205).
   def send_message(%V1.SendMessageRequest{} = r, ctx) do
-    refs = Enum.map(r.attachments, &{&1.blake3, &1.file_name})
+    refs =
+      for a <- r.attachments,
+          do: %{
+            blake3: a.blake3,
+            name: a.file_name,
+            spoiler: a.spoiler,
+            description: a.description
+          }
 
     with {:ok, guild_id} <- Messages.route(r.channel_id),
          {:ok, attachments} <-

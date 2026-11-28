@@ -16,6 +16,8 @@ defmodule Kitsulan.Message.V1.Attachment do
   field :height, 6, type: :uint32
   field :thumbnail_blake3, 7, type: :bytes, json_name: "thumbnailBlake3"
   field :thumbhash, 8, type: :bytes
+  field :spoiler, 9, type: :bool
+  field :description, 10, type: :string
 end
 
 defmodule Kitsulan.Message.V1.ReplyPreview do
@@ -118,6 +120,8 @@ defmodule Kitsulan.Message.V1.AttachmentRef do
 
   field :blake3, 1, type: :bytes
   field :file_name, 2, type: :string, json_name: "fileName"
+  field :spoiler, 3, type: :bool
+  field :description, 4, type: :string
 end
 
 defmodule Kitsulan.Message.V1.ChannelChange do

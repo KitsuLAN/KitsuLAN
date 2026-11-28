@@ -109,7 +109,9 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
         %G.CreateGuildRequest{
           name: "Нора",
           initial_channels: [%G.InitialChannel{kind: :CHANNEL_KIND_TEXT, name: "общий"}]
-        }, token: owner)
+        },
+        token: owner
+      )
 
     {:ok, state} = Guilds.state(guild.guild_id)
     [channel_id] = Map.keys(state.channels)
@@ -119,7 +121,9 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
         conn,
         "kitsulan.guild.v1.GuildService",
         "CreateInvite",
-        %G.CreateInviteRequest{guild_id: guild.guild_id}, token: owner)
+        %G.CreateInviteRequest{guild_id: guild.guild_id},
+        token: owner
+      )
 
     {:ok, stranger} =
       call(conn, "kitsulan.identity.v1.IdentityService", "Register", %Id.RegisterRequest{
@@ -133,7 +137,9 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
         conn,
         "kitsulan.guild.v1.GuildService",
         "LeaveGuild",
-        %G.LeaveGuildRequest{guild_id: guild.guild_id}, token: stranger.session.token)
+        %G.LeaveGuildRequest{guild_id: guild.guild_id},
+        token: stranger.session.token
+      )
 
     {:ok,
      %{
@@ -151,17 +157,21 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
 
   defp calls, do: Agent.get(:fake_kitsunebi, &Enum.reverse/1)
 
-  defp send_with(conn, ctx, hexes, content \\ "") do
+  defp send_with(conn, ctx, hexes, content \\ "", extra \\ []) do
     request = %M.SendMessageRequest{
       channel_id: ctx.channel_id,
       content: content,
       attachments:
         for(
           hex <- hexes,
-          do: %M.AttachmentRef{
-            blake3: Base.decode16!(hex, case: :lower),
-            file_name: "кот/../1.png"
-          }
+          do:
+            struct!(
+              %M.AttachmentRef{
+                blake3: Base.decode16!(hex, case: :lower),
+                file_name: "кот/../1.png"
+              },
+              extra
+            )
         )
     }
 
@@ -195,7 +205,9 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
                %M.RequestAttachmentUploadRequest{
                  channel_id: ctx.channel_id,
                  size_bytes: 60 * 1024 * 1024
-               }, token: ctx.owner)
+               },
+               token: ctx.owner
+             )
   end
 
   test "a download ticket is the same within the hour and lasts a day; strangers get none",
@@ -226,7 +238,33 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     assert attachment.thumbnail_blake3 == Base.decode16!(@preview, case: :lower)
     assert attachment.thumbhash == "thumb"
     assert attachment.file_name == "кот_.._1.png"
+    assert {attachment.spoiler, attachment.description} == {false, ""}
     assert calls() == [{"ref", "kitsulan:guild:#{ctx.guild_id}", hex}]
+  end
+
+  test "a spoiler and a description stay with the attachment; a too long description is refused",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("e", 64)
+
+    {:ok, %{message: message}} =
+      send_with(conn, ctx, [hex], "", spoiler: true, description: "  рыжий кот на крыше  ")
+
+    assert [%M.Attachment{spoiler: true, description: "рыжий кот на крыше"}] =
+             message.attachments
+
+    {:ok, %{messages: [stored]}} =
+      call(
+        conn,
+        @messages,
+        "GetHistory",
+        %M.GetHistoryRequest{channel_id: ctx.channel_id, limit: 1},
+        token: ctx.owner
+      )
+
+    assert [%M.Attachment{spoiler: true, description: "рыжий кот на крыше"}] = stored.attachments
+
+    assert {:error, "invalid_argument", _, _} =
+             send_with(conn, ctx, [hex], "", description: String.duplicate("я", 4097))
   end
 
   test "an unknown file fails the message and releases the files already referenced",
