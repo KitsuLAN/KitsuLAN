@@ -105,9 +105,49 @@ services:
       - "${KITSUNEBI_PEER_PORT:-6881}:6881/udp"
     restart: unless-stopped
 
+  # Бэкап сервера через restic (Ш6ж, Р250–Р253): выключен, пока не включён профиль `backup`, —
+  # у администратора сначала должен быть репозиторий (deploy/README.md, «Бэкап»):
+  #
+  #   RESTIC_REPOSITORY=sftp:друг@vps:/backups/kitsulan docker compose --profile backup up -d
+  backup:
+    profiles: [backup]
+    build:
+      context: backup
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      # Второй репозиторий — копия каждого снимка (например, Яндекс через rclone).
+      RESTIC_REPOSITORY_2: ${RESTIC_REPOSITORY_2:-}
+      # Пусто — пароль создаётся при первом запуске и пишется в журнал один раз (Р252).
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_FIRST_DELAY_MINUTES: ${BACKUP_FIRST_DELAY_MINUTES:-5}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-6}
+      # Хранилища S3 и прочие, которым нужны ключи, — их переменные restic и rclone задаются здесь же.
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      PGHOST: postgres
+      PGUSER: kitsulan
+      PGDATABASE: kitsulan
+      PGPASSWORD: ${KITSULAN_DB_PASSWORD:-kitsulan}
+    volumes:
+      - core:/core
+      - kitsunebi:/kitsunebi
+      - backup-secrets:/secrets
+      - backup-cache:/root/.cache/restic
+      # Конфигурация rclone (Яндекс Диск и прочее) — свой файл; без него — пустой.
+      - ${BACKUP_RCLONE_CONFIG:-/dev/null}:/root/.config/rclone/rclone.conf:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres:
   core:
   kitsunebi:
   issuer:
   recall:
+  backup-secrets:
+  backup-cache:
