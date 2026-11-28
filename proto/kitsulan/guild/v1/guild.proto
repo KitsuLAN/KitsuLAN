@@ -568,9 +568,9 @@ message UpdateMemberResponse {
   Member member = 1;
 }
 
-// Участник не в голосе — FAILED_PRECONDITION. Перенос — в голосовой канал
-// этого сообщества, где у переносящего есть `connect`; у переносимого права
-// входа не проверяются, как в Discord, но предел канала — да.
+// Участник не в голосе — NOT_FOUND. Перенос — в голосовой канал этого
+// сообщества, где у переносящего есть `connect` и `move_members`; права входа
+// переносимого и предел канала не проверяются, как в Discord.
 message MoveVoiceMemberRequest {
   fixed64 guild_id = 1;
   fixed64 user_id = 2;

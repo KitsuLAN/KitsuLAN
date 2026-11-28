@@ -9,6 +9,9 @@ defmodule KitsulanWeb.Router do
   # Шлюз сессии — WebSocket (docs/contracts/transport.md § 2).
   get "/gateway", KitsulanWeb.Gateway.Upgrade, []
 
+  # Вебхук LiveKit (Ш7): кто вошёл в голосовую комнату и кто вышел.
+  post "/livekit/webhook", KitsulanWeb.LiveKitWebhook, []
+
   # Команды контракта — протокол Connect (docs/contracts/transport.md § 1).
   forward "/rpc", KitsulanWeb.Connect,
     services: [

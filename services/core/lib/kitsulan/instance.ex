@@ -44,6 +44,7 @@ defmodule Kitsulan.Instance do
         large_attachment_bytes:
           Application.get_env(:kitsulan, :large_attachment_bytes, @limits.large_attachment_bytes)
     }
+    |> Map.put(:max_voice_bitrate, Kitsulan.Voice.max_bitrate())
   end
 
   @doc """
@@ -89,7 +90,8 @@ defmodule Kitsulan.Instance do
       server_time_ms: System.os_time(:millisecond),
       setup_required: setup_required?(settings),
       static_url: Application.get_env(:kitsulan, :static_url, ""),
-      files_url: Kitsulan.Files.url() || ""
+      files_url: Kitsulan.Files.url() || "",
+      voice: Kitsulan.Voice.enabled?()
     }
   end
 

@@ -37,6 +37,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "ReorderRoles", V1.ReorderRolesRequest, V1.ReorderRolesResponse
 
   rpc "UpdateMember", V1.UpdateMemberRequest, V1.UpdateMemberResponse
+  rpc "MoveVoiceMember", V1.MoveVoiceMemberRequest, V1.MoveVoiceMemberResponse
   rpc "KickMember", V1.KickMemberRequest, V1.KickMemberResponse
   rpc "BanMember", V1.BanMemberRequest, V1.BanMemberResponse
   rpc "UnbanMember", V1.UnbanMemberRequest, V1.UnbanMemberResponse
@@ -139,6 +140,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       topic: r.topic,
       nsfw: r.nsfw,
       slowmode_ms: r.slowmode_ms,
+      user_limit: r.user_limit,
+      bitrate: r.bitrate,
       overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
     }
 
@@ -155,6 +158,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       position: r.position,
       nsfw: r.nsfw,
       slowmode_ms: r.slowmode_ms,
+      user_limit: r.user_limit,
+      bitrate: r.bitrate,
       public_archive:
         r.public_archive && (Proto.public_archive_mode(r.public_archive) || :unknown)
     }
@@ -268,11 +273,22 @@ defmodule KitsulanWeb.Rpc.GuildService do
   # --- Участники ---
 
   def update_member(%V1.UpdateMemberRequest{} = r, ctx) do
-    attrs = %{nickname: r.nickname, replace_roles: r.replace_roles, role_ids: r.role_ids}
+    attrs = %{
+      nickname: r.nickname,
+      replace_roles: r.replace_roles,
+      role_ids: r.role_ids,
+      voice_mute: r.voice_mute,
+      voice_deaf: r.voice_deaf
+    }
 
     with {:ok, member} <- Guilds.update_member(r.guild_id, ctx.user.id, r.user_id, attrs) do
       {:ok, %V1.UpdateMemberResponse{member: Proto.member(member)}}
     end
+  end
+
+  def move_voice_member(%V1.MoveVoiceMemberRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.move_voice_member(r.guild_id, ctx.user.id, r.user_id, r.channel_id),
+         do: {:ok, %V1.MoveVoiceMemberResponse{}}
   end
 
   def kick_member(%V1.KickMemberRequest{} = r, ctx) do

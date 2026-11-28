@@ -96,7 +96,8 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        server_time_ms: info.server_time_ms,
        setup_required: info.setup_required,
        static_url: info.static_url,
-       files_url: info.files_url
+       files_url: info.files_url,
+       voice: info.voice
      }}
   end
 

@@ -42,14 +42,20 @@ defmodule Kitsulan.Guilds.Permissions do
     mute_members: 18,
     move_members: 19,
     add_reactions: 20,
-    pin_messages: 21
+    pin_messages: 21,
+    # Голос (Ш7, Р256).
+    video: 22,
+    stream: 23,
+    use_vad: 24,
+    deafen_members: 25
   }
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)
 
-  # Р36: открытая @everyone, как в Discord; с Ш4в — и реакции (Р75).
+  # Р36: открытая @everyone, как в Discord; с Ш4в — и реакции (Р75); с Ш7 — голосовая
+  # активность, камера и показ экрана (Р256).
   @default_everyone ~w(view_channel read_history send_messages attach_files create_invite
-                       change_nickname connect speak add_reactions)a
+                       change_nickname connect speak add_reactions use_vad video stream)a
 
   @owner_rank 1_000_000_000
 

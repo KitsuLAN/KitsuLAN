@@ -154,8 +154,16 @@ defmodule Kitsulan.Guilds.Commands do
     topic = attrs |> Map.get(:topic, "") |> String.slice(0, 1024)
     nsfw = Map.get(attrs, :nsfw, false)
     slowmode_ms = Map.get(attrs, :slowmode_ms, 0)
+    user_limit = Map.get(attrs, :user_limit, 0)
+    bitrate = Map.get(attrs, :bitrate, 0)
 
     cond do
+      (user_limit != 0 or bitrate != 0) and attrs.kind != :voice ->
+        {:error, Error.invalid("user_limit", "предел и битрейт — только у голосового канала")}
+
+      error = voice_limits_error(user_limit, bitrate) ->
+        {:error, error}
+
       nsfw and attrs.kind not in [:text, :voice] ->
         {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}
 
@@ -166,7 +174,31 @@ defmodule Kitsulan.Guilds.Commands do
         {:error, Error.invalid("slowmode_ms", "не больше 6 часов")}
 
       true ->
-        {:ok, [topic: topic, nsfw: nsfw, slowmode_ms: slowmode_ms]}
+        {:ok,
+         [
+           topic: topic,
+           nsfw: nsfw,
+           slowmode_ms: slowmode_ms,
+           user_limit: user_limit,
+           bitrate: bitrate
+         ]}
+    end
+  end
+
+  # Голосовой канал (Ш7, Р261): до 99 человек, битрейт — 0 (по умолчанию инстанса) или в пределах.
+  defp voice_limits_error(user_limit, bitrate) do
+    cond do
+      user_limit not in 0..99 ->
+        Error.invalid("user_limit", "предел — от 0 до 99")
+
+      bitrate != 0 and bitrate not in Kitsulan.Voice.min_bitrate()..Kitsulan.Voice.max_bitrate() ->
+        Error.invalid(
+          "bitrate",
+          "битрейт — от #{Kitsulan.Voice.min_bitrate()} до #{Kitsulan.Voice.max_bitrate()} бит/с"
+        )
+
+      true ->
+        nil
     end
   end
 
@@ -476,12 +508,16 @@ defmodule Kitsulan.Guilds.Commands do
     with :ok <- require_member(state, actor),
          {:ok, member} <- fetch_member(state, user_id),
          {:ok, nickname} <- nickname_change(state, actor, member, attrs.nickname),
-         {:ok, role_ids} <- roles_change(state, actor, member, attrs) do
+         {:ok, role_ids} <- roles_change(state, actor, member, attrs),
+         {:ok, voice} <- voice_moderation(state, actor, member, attrs) do
       {:ok, version} =
         Repo.transaction(fn ->
           # Участие — строка потока аккаунта того, кого меняют (Р87).
           version = Account.bump!(member.user_id)
-          Repo.update_all(member_query(member), set: [nickname: nickname, version: version])
+
+          Repo.update_all(member_query(member),
+            set: [nickname: nickname, version: version] ++ voice
+          )
 
           if role_ids != member.role_ids do
             Repo.delete_all(
@@ -501,12 +537,35 @@ defmodule Kitsulan.Guilds.Commands do
           version
         end)
 
-      updated = %{member | nickname: nickname, role_ids: role_ids, version: version}
+      updated =
+        struct(%{member | nickname: nickname, role_ids: role_ids, version: version}, voice)
+
       extra = if role_ids != member.role_ids, do: [:permissions_changed], else: []
 
       {:ok, updated, put_in(state.members[user_id], updated),
        [{:member_updated, updated} | extra] ++ [{:account_version, user_id, version}]}
     end
+  end
+
+  # Заглушить и оглушить во всём сообществе (Ш7, Р256, Р259): `mute_members` и `deafen_members`.
+  defp voice_moderation(state, actor, member, attrs) do
+    mask = Permissions.in_guild(state, actor)
+
+    Enum.reduce_while([voice_mute: :mute_members, voice_deaf: :deafen_members], {:ok, []}, fn
+      {field, permission}, {:ok, changes} ->
+        case Map.get(attrs, field) do
+          nil ->
+            {:cont, {:ok, changes}}
+
+          value when value == :erlang.map_get(field, member) ->
+            {:cont, {:ok, changes}}
+
+          value ->
+            if Permissions.has?(mask, permission),
+              do: {:cont, {:ok, [{field, value} | changes]}},
+              else: {:halt, {:error, Error.new(:permission_denied, "нет права #{permission}")}}
+        end
+    end)
   end
 
   def kick_member(%State{} = state, actor, user_id) do
@@ -1100,6 +1159,22 @@ defmodule Kitsulan.Guilds.Commands do
 
           true ->
             {:cont, {:ok, [slowmode_ms: ms] ++ changes}}
+        end
+
+      {key, value}, {:ok, changes} when key in [:user_limit, :bitrate] ->
+        limits = %{user_limit: 0, bitrate: 0} |> Map.put(key, value)
+
+        cond do
+          channel.kind != :voice ->
+            {:halt,
+             {:error,
+              Error.invalid(to_string(key), "предел и битрейт — только у голосового канала")}}
+
+          error = voice_limits_error(limits.user_limit, limits.bitrate) ->
+            {:halt, {:error, error}}
+
+          true ->
+            {:cont, {:ok, [{key, value}] ++ changes}}
         end
 
       {:public_archive, mode}, {:ok, changes} ->

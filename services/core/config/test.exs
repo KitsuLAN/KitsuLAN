@@ -44,3 +44,10 @@ config :kitsulan, :command_limits,
   changes: {100_000, 1_000, 100_000}
 
 config :kitsulan, files_release_interval_ms: nil
+
+# Голос (Ш7): ключ — свой, адреса LiveKit тесты голоса ставят сами (поддельный LiveKit), сверку
+# зовут сами (`Kitsulan.Voice.reconcile_now/0`).
+config :kitsulan, :voice,
+  api_key: "kitsulan",
+  api_secret: "test-livekit-secret-0123456789abcdef",
+  reconcile_interval_ms: 3_600_000

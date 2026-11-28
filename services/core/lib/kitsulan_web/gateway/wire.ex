@@ -93,7 +93,8 @@ defmodule KitsulanWeb.Gateway.Wire do
       member_count: snapshot.member_count,
       online_count: snapshot.online_count,
       lobby_version: snapshot.lobby.version,
-      lobby: if(with_lobby?, do: snapshot.lobby.page)
+      lobby: if(with_lobby?, do: snapshot.lobby.page),
+      voice_states: Enum.map(snapshot.voice_states, &voice_state/1)
     }
   end
 
@@ -134,6 +135,7 @@ defmodule KitsulanWeb.Gateway.Wire do
       online_count: snapshot.online_count,
       lobby_version: snapshot.lobby.version,
       lobby: snapshot.lobby.page,
+      voice_states: Enum.map(snapshot.voice_states, &voice_state/1),
       channel_states:
         for id <- text_ids do
           state = Map.get(states, id, %ChannelState{channel_id: id, pts: 0, last_message_id: 0})
@@ -320,6 +322,76 @@ defmodule KitsulanWeb.Gateway.Wire do
        channel_id: channel_id,
        user_id: user_id,
        ttl_ms: ttl_ms
+     }}
+  end
+
+  # --- Голос (Ш7) ---
+
+  @voice_rejects %{
+    permission_denied: :VOICE_REJECT_REASON_PERMISSION_DENIED,
+    channel_full: :VOICE_REJECT_REASON_CHANNEL_FULL,
+    instance_full: :VOICE_REJECT_REASON_INSTANCE_FULL,
+    unavailable: :VOICE_REJECT_REASON_UNAVAILABLE
+  }
+
+  @doc "Голосовое состояние (`Kitsulan.Guilds.Voice`) в виде контракта."
+  def voice_state(view) do
+    %GW.VoiceState{
+      guild_id: view.guild_id,
+      channel_id: view.channel_id,
+      user_id: view.user_id,
+      connection_id: view.connection_id,
+      mute: view.mute,
+      deaf: view.deaf,
+      self_mute: view.self_mute,
+      self_deaf: view.self_deaf,
+      self_video: view.self_video,
+      self_stream: view.self_stream,
+      suppress: view.suppress,
+      user: view.user && Proto.user(view.user),
+      member: view.member && Proto.member(view.member)
+    }
+  end
+
+  @doc "Уход из голоса — для сессии, которая знает лишь, кто был."
+  def voice_left(guild_id, user_id, connection_id) do
+    %{
+      guild_id: guild_id,
+      channel_id: 0,
+      user_id: user_id,
+      connection_id: connection_id,
+      mute: false,
+      deaf: false,
+      self_mute: false,
+      self_deaf: false,
+      self_video: false,
+      self_stream: false,
+      suppress: false,
+      user: nil,
+      member: nil
+    }
+  end
+
+  def voice_state_updated(view),
+    do: {:voice_state_updated, %GW.VoiceStateUpdated{state: voice_state(view)}}
+
+  def voice_server_updated(info) do
+    {:voice_server_updated,
+     %GW.VoiceServerUpdated{
+       guild_id: info.guild_id,
+       channel_id: info.channel_id,
+       connection_id: info.connection_id,
+       token: info.token,
+       endpoint: info.endpoint
+     }}
+  end
+
+  def voice_rejected(guild_id, channel_id, reason) do
+    {:voice_rejected,
+     %GW.VoiceRejected{
+       guild_id: guild_id,
+       channel_id: channel_id,
+       reason: Map.get(@voice_rejects, reason, :VOICE_REJECT_REASON_UNSPECIFIED)
      }}
   end
 

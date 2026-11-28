@@ -145,6 +145,21 @@ defmodule KitsulanWeb.Gateway.Connection do
     end)
   end
 
+  # Голос (Ш7): вход, флаги, выход.
+  defp handle_frame({:update_voice_state, %GW.UpdateVoiceState{} = voice}, state) do
+    limited(state, fn ->
+      Session.voice(state.session, %{
+        guild_id: voice.guild_id,
+        channel_id: voice.channel_id,
+        connection_id: voice.connection_id,
+        self_mute: voice.self_mute,
+        self_deaf: voice.self_deaf,
+        self_video: voice.self_video,
+        self_stream: voice.self_stream
+      })
+    end)
+  end
+
   # Мутация (Ш5.3г): та же команда, что по HTTP, — в процессе соединения, по
   # порядку; ответ — сразу этому соединению. Частоту держат правила самих
   # команд, как у их вызовов по HTTP.

@@ -52,7 +52,11 @@ defmodule Kitsulan.Guilds.State do
   #   режимом (Р44); перезапуск процесса гильдии его сбрасывает;
   # * member_lists — на какой список участников подписана сессия:
   #   pid → %{list_id, channel_id, ranges} (Р76);
-  # * lists — запущенные списки участников: list_id → %{pid, ref, idle}.
+  # * lists — запущенные списки участников: list_id → %{pid, ref, idle};
+  # * voice — голосовые подключения (Ш7, Р258): id соединения → подключение
+  #   (`Kitsulan.Guilds.Voice`); voice_ended — закончившиеся по воле ядра, их имя LiveKit
+  #   не принимается (id → до какого момента); voice_strays — участники комнат, которых ядро не
+  #   знает: {канал, соединение} → сколько проходов сверки подряд.
   defstruct [
     :guild,
     roles: %{},
@@ -69,7 +73,10 @@ defmodule Kitsulan.Guilds.State do
     counts_timer: nil,
     last_sent: %{},
     member_lists: %{},
-    lists: %{}
+    lists: %{},
+    voice: %{},
+    voice_ended: %{},
+    voice_strays: %{}
   ]
 
   @doc """

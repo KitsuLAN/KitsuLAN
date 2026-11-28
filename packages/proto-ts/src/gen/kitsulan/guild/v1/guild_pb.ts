@@ -1473,9 +1473,9 @@ export const UpdateMemberResponseSchema: GenMessage<UpdateMemberResponse> = /*@_
   messageDesc(file_kitsulan_guild_v1_guild, 44);
 
 /**
- * Участник не в голосе — FAILED_PRECONDITION. Перенос — в голосовой канал
- * этого сообщества, где у переносящего есть `connect`; у переносимого права
- * входа не проверяются, как в Discord, но предел канала — да.
+ * Участник не в голосе — NOT_FOUND. Перенос — в голосовой канал этого
+ * сообщества, где у переносящего есть `connect` и `move_members`; права входа
+ * переносимого и предел канала не проверяются, как в Discord.
  *
  * @generated from message kitsulan.guild.v1.MoveVoiceMemberRequest
  */
