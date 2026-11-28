@@ -197,7 +197,8 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     assert ns == "kitsulan:guild:#{ctx.guild_id}"
     assert iss == Files.issuer()
 
-    assert {:error, _, %{code: :ERROR_CODE_LIMIT_EXCEEDED}, _} =
+    # Р219: до 4 ГиБ; больше — отказ.
+    assert {:ok, _} =
              call(
                conn,
                @messages,
@@ -208,6 +209,42 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
                },
                token: ctx.owner
              )
+
+    assert {:error, _, %{code: :ERROR_CODE_LIMIT_EXCEEDED}, _} =
+             call(
+               conn,
+               @messages,
+               "RequestAttachmentUpload",
+               %M.RequestAttachmentUploadRequest{
+                 channel_id: ctx.channel_id,
+                 size_bytes: 4 * 1024 * 1024 * 1024 + 1
+               },
+               token: ctx.owner
+             )
+  end
+
+  test "a swarm pass is for the namespace, lasts 30 days and is the same all day; strangers get none",
+       %{conn: conn} = ctx do
+    request = %M.GetAttachmentSwarmPassRequest{channel_id: ctx.channel_id}
+    {:ok, a} = call(conn, @messages, "GetAttachmentSwarmPass", request, token: ctx.owner)
+    {:ok, b} = call(conn, @messages, "GetAttachmentSwarmPass", request, token: ctx.owner)
+    assert a.passport == b.passport
+    assert a.blob_url =~ ~r{/v1/ns/kitsulan:guild:#{ctx.guild_id}/blob$}
+
+    assert %{
+             "action" => "cas:swarm",
+             "resource" => "*",
+             "namespace" => ns,
+             "iat" => iat,
+             "exp" => exp
+           } =
+             claims(a.passport)
+
+    assert ns == "kitsulan:guild:#{ctx.guild_id}"
+    assert rem(iat, 86_400) == 0 and exp - iat == 30 * 86_400
+
+    assert {:error, _, _, _} =
+             call(conn, @messages, "GetAttachmentSwarmPass", request, token: ctx.stranger)
   end
 
   test "a download ticket is the same within the hour and lasts a day; strangers get none",

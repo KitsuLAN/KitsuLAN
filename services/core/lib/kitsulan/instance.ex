@@ -21,11 +21,13 @@ defmodule Kitsulan.Instance do
   @protocol_versions {1, 1}
 
   # Пределы инстанса, которые клиент проверяет до отправки
-  # (instance.v1.InstanceLimits). Пока постоянные.
+  # (instance.v1.InstanceLimits). Размеры вложений задаёт администратор
+  # (`KITSULAN_MAX_ATTACHMENT_BYTES`, `KITSULAN_LARGE_ATTACHMENT_BYTES`).
   @limits %{
     max_message_length: 4_000,
-    # Р202: вложение через узел инстанса — до 50 МБ одним запросом.
-    max_attachment_bytes: 50 * 1024 * 1024,
+    # Р219: вложение — до 4 ГиБ; больше 50 МиБ — большое: по частям и с торрентом (Р202).
+    max_attachment_bytes: 4 * 1024 * 1024 * 1024,
+    large_attachment_bytes: 50 * 1024 * 1024,
     max_attachments_per_message: 10,
     max_guilds_per_user: 100,
     presence_full_guild_limit: 250
@@ -33,7 +35,16 @@ defmodule Kitsulan.Instance do
 
   @doc "Пределы инстанса (`InstanceLimits`)."
   @spec limits() :: map()
-  def limits, do: %{@limits | presence_full_guild_limit: presence_full_guild_limit()}
+  def limits do
+    %{
+      @limits
+      | presence_full_guild_limit: presence_full_guild_limit(),
+        max_attachment_bytes:
+          Application.get_env(:kitsulan, :max_attachment_bytes, @limits.max_attachment_bytes),
+        large_attachment_bytes:
+          Application.get_env(:kitsulan, :large_attachment_bytes, @limits.large_attachment_bytes)
+    }
+  end
 
   @doc """
   До скольких участников присутствие гильдии рассылается всем её сессиям;

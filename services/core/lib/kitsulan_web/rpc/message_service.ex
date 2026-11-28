@@ -39,6 +39,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   rpc "GetAttachmentTicket", V1.GetAttachmentTicketRequest, V1.GetAttachmentTicketResponse
 
+  rpc "GetAttachmentSwarmPass",
+      V1.GetAttachmentSwarmPassRequest,
+      V1.GetAttachmentSwarmPassResponse
+
   def request_attachment_upload(%V1.RequestAttachmentUploadRequest{} = r, ctx) do
     max = Instance.limits().max_attachment_bytes
 
@@ -80,6 +84,20 @@ defmodule KitsulanWeb.Rpc.MessageService do
          blob_url: ticket.url,
          passport: ticket.passport,
          expires_at_ms: ticket.expires_at * 1000
+       }}
+    end
+  end
+
+  def get_attachment_swarm_pass(%V1.GetAttachmentSwarmPassRequest{} = r, ctx) do
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         :ok <-
+           Messages.authorize(guild_id, ctx.user.id, r.channel_id, [:view_channel, :read_history]),
+         {:ok, pass} <- Files.swarm_pass(ctx.user.id, Files.namespace(guild_id, r.channel_id)) do
+      {:ok,
+       %V1.GetAttachmentSwarmPassResponse{
+         blob_url: pass.url,
+         passport: pass.passport,
+         expires_at_ms: pass.expires_at * 1000
        }}
     end
   end
