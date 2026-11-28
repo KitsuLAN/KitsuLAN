@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Словарь оболочки KitsuLAN и её окон (Ш5.3д, Р109). Оболочка — верхнее окно вкладки: колонка
 // инстансов и по окну (iframe того же адреса) на аккаунт; в окне — целый Fluxer со своими
-// хранилищами и своим ядром. Этот модуль общий для обеих сторон и Fluxer не импортирует.
+// хранилищами и своим ядром. Этот модуль общий для обеих сторон и Fluxer не импортирует (типы моста
+// сочетаний — только типы, без кода).
+
+import type {GlobalShortcutsStatus} from '@app/types/electron.d';
+import type {GlobalShortcutEvent, GlobalShortcutsSyncPayload} from '@fluxer/desktop_ipc/src/DesktopBridgeTypes';
 
 /** Версия словаря: окно и оболочка — из одной сборки, но кадр с чужой версией просто пропускается. */
 const PROTOCOL = 'kitsulan.shell.v1';
@@ -64,7 +68,16 @@ export type FrameToShell =
 	 * Наборы вкладок в аккаунте окна (Р192) — JSON формата `kitsulan.tab-sets`; `null` — их там нет.
 	 * Присылается при входе и при каждом изменении: с другого устройства тоже.
 	 */
-	| {readonly type: 'account-tab-sets'; readonly json: string | null};
+	| {readonly type: 'account-tab-sets'; readonly json: string | null}
+	/**
+	 * Сочетания для push-to-talk вне фокуса (Ш7в, Р272) — только в оболочке Tauri: привязки окна,
+	 * его пауза, просьба включить хук снова и подключён ли в окне голос (PTT — окну, где голос включён
+	 * последним, Р273).
+	 */
+	| {readonly type: 'shortcuts-sync'; readonly payload: GlobalShortcutsSyncPayload}
+	| {readonly type: 'shortcuts-paused'; readonly paused: boolean}
+	| {readonly type: 'shortcuts-recheck'}
+	| {readonly type: 'voice'; readonly connected: boolean};
 
 /** Чат рядом в окне аккаунта: адрес вкладки и доля ширины (Р183). */
 export interface ChatPaneInfo {
@@ -133,7 +146,11 @@ export type ShellToFrame =
 	/** Поднять отдельное окно: щелчок по его вкладке или Alt+цифра. */
 	| {readonly type: 'popout-raise'}
 	/** Сохранить наборы вкладок в аккаунт окна (Р192): JSON формата `kitsulan.tab-sets`. */
-	| {readonly type: 'store-tab-sets'; readonly json: string};
+	| {readonly type: 'store-tab-sets'; readonly json: string}
+	/** Сочетание этого окна нажато или отпущено (Ш7в) — только переход, без сырых клавиш (Р271). */
+	| {readonly type: 'shortcut'; readonly event: GlobalShortcutEvent}
+	/** Статус хука ввода — при изменении и в ответ на `ready`. */
+	| {readonly type: 'shortcuts-status'; readonly status: GlobalShortcutsStatus};
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;
@@ -165,6 +182,8 @@ export interface FrameBinding {
 	 * вход, регистрация или мастер настройки чистого инстанса. `null` — инстанс адреса страницы.
 	 */
 	readonly instanceUrl: string | null;
+	/** Оболочка — приложение Tauri: сочетания вне фокуса окно получает через неё (Ш7в, Р272). */
+	readonly nativeShortcuts?: boolean;
 }
 
 const NAME_PREFIX = 'kitsulan-frame:';
@@ -183,6 +202,7 @@ export function readFrameBinding(name: string): FrameBinding | null {
 			slotId: parsed.slotId,
 			accountKey: typeof parsed.accountKey === 'string' ? parsed.accountKey : null,
 			instanceUrl: typeof parsed.instanceUrl === 'string' ? parsed.instanceUrl : null,
+			nativeShortcuts: parsed.nativeShortcuts === true,
 		};
 	} catch {
 		return null;

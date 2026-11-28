@@ -48,7 +48,8 @@ function toTrayStatus(status: StatusType): 'online' | 'idle' | 'dnd' | 'invisibl
 	}
 }
 
-function resolveVoiceConnectionProjection(): {connected: boolean; channelId: string | null} {
+// KitsuLAN: и для окна оболочки — PTT вне фокуса получает окно, где голос подключён (Ш7в, Р273).
+export function resolveVoiceConnectionProjection(): {connected: boolean; channelId: string | null} {
 	const engine = VoiceRuntime.engine;
 	if (engine === null) return VoiceRuntime.connection;
 	const context = engine.connectionContext;

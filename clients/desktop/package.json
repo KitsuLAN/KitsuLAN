@@ -197,6 +197,7 @@
 		"@radix-ui/react-switch": "catalog:",
 		"@sapphi-red/web-noise-suppressor": "catalog:",
 		"@simplewebauthn/browser": "catalog:",
+		"@tauri-apps/api": "catalog:",
 		"altcha-lib": "catalog:",
 		"animejs": "4.5.0",
 		"bowser": "catalog:",

@@ -20,6 +20,8 @@ import FrameShellSlots from '@app/kitsulan/shell/FrameShellSlots';
 import {storeAccountTabSets, watchAccountTabSets} from '@app/kitsulan/shell/FrameTabSets';
 import {forwardTabKeys, watchTabPaths} from '@app/kitsulan/shell/FrameTabs';
 import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
+import {frameShortcutsApi} from '@app/kitsulan/shell/FrameShortcuts';
+import {resolveVoiceConnectionProjection} from '@app/features/platform/utils/DesktopTrayBridge';
 import {compareStructural, reaction} from 'mobx';
 
 type Identity = Extract<FrameToShell, {type: 'identity'}>;
@@ -71,6 +73,16 @@ export function startFrameReporter(): () => void {
 		),
 	);
 	stops.push(forwardTabKeys());
+	// Оболочка Tauri отдаёт PTT окну, где голос подключён последним (Ш7в, Р273).
+	if (frameShortcutsApi !== null) {
+		stops.push(
+			reaction(
+				() => resolveVoiceConnectionProjection().connected,
+				(connected) => postToShell({type: 'voice', connected}),
+				{fireImmediately: true},
+			),
+		);
+	}
 	stops.push(watchAccountTabSets());
 	// Щелчок в окне панели сплита — фокус ей (Р181).
 	const onFocus = () => postToShell({type: 'focused'});
