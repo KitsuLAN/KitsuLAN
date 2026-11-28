@@ -10,6 +10,7 @@ members = [
 	"desktop/rust/libfluxwebp",
 	"native/macos-input-hook",
 	"native/windows-input-hook",
+	"tauri",
 ]
 exclude = ["packages/markdown_parser/rust/fuzz"]
 

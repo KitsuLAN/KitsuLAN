@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Окно оболочки: сочетания клавиш для push-to-talk вне фокуса (Ш7в).",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-shortcuts-listen",
+    "allow-shortcuts-sync",
+    "allow-shortcuts-set-paused",
+    "allow-shortcuts-drop",
+    "allow-shortcuts-status",
+    "allow-shortcuts-recheck",
+    "allow-open-input-monitoring-settings"
+  ]
+}
