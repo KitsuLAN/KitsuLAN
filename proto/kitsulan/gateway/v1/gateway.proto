@@ -402,7 +402,16 @@ message Event {
     VoiceStateUpdated voice_state_updated = 33;
     VoiceServerUpdated voice_server_updated = 34;
     VoiceRejected voice_rejected = 35;
+    // Долговечное: только своим сессиям (Ш5.5а).
+    AccountSecurityUpdated account_security_updated = 36;
   }
+}
+
+// Вход с кодом из приложения включили или выключили — на этом или другом
+// устройстве, или его снял код сброса от администратора (Ш5.5а, П11).
+// Переподключившийся узнает то же из `Synced.totp_enabled`.
+message AccountSecurityUpdated {
+  bool totp_enabled = 1;
 }
 
 // Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.

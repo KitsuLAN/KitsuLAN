@@ -196,6 +196,7 @@ defmodule Kitsulan.Identity.SecondFactor do
           {0, _} -> repo.rollback(already_enabled())
         end
       end)
+      |> tap(fn result -> if match?({:ok, _}, result), do: announce(user_id, true) end)
     end
   end
 
@@ -209,9 +210,22 @@ defmodule Kitsulan.Identity.SecondFactor do
       totp ->
         with :ok <- check_code(totp, code) do
           Repo.delete_all(from c in Credential, where: c.id == ^totp.id)
-          :ok
+          announce(user_id, false)
         end
     end
+  end
+
+  @doc """
+  Сказать своим сессиям человека, включён ли TOTP (`AccountSecurityUpdated`). После транзакции:
+  `remove/3` зовёт её вызывающий, когда транзакция прошла.
+  """
+  @spec announce(non_neg_integer(), boolean()) :: :ok
+  def announce(user_id, totp_enabled) do
+    Phoenix.PubSub.broadcast(
+      Kitsulan.PubSub,
+      "user:#{user_id}",
+      {:account_security_changed, totp_enabled}
+    )
   end
 
   @doc """

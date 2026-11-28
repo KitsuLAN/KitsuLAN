@@ -747,6 +747,26 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.VoiceRejected,
     json_name: "voiceRejected",
     oneof: 0
+
+  field :account_security_updated, 36,
+    type: Kitsulan.Gateway.V1.AccountSecurityUpdated,
+    json_name: "accountSecurityUpdated",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.AccountSecurityUpdated do
+  @moduledoc """
+  Вход с кодом из приложения включили или выключили — на этом или другом
+  устройстве, или его снял код сброса от администратора (Ш5.5а, П11).
+  Переподключившийся узнает то же из `Synced.totp_enabled`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.AccountSecurityUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :totp_enabled, 1, type: :bool, json_name: "totpEnabled"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildLobbyUpdated do

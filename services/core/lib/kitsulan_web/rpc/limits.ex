@@ -23,7 +23,8 @@ defmodule KitsulanWeb.Rpc.Limits do
     setup: {10, nil},
     regenerate_codes: {nil, 5},
     change_password: {nil, 5},
-    totp: {nil, 5},
+    # Включить и выключить код из приложения: опечатки в коде тоже считаются.
+    totp: {nil, 10},
     transfer_ownership: {nil, 5}
   }
 
