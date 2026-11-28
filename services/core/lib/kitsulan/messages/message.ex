@@ -33,6 +33,12 @@ defmodule Kitsulan.Messages.Message do
     # "thumbnail" (hex), "thumbhash" (base64).
     field :attachments, {:array, :map}, default: []
 
+    # Превью ссылок (Ш6в, `Kitsulan.Messages.Embeds`): строковые ключи "url", "kind" ("link",
+    # "article", "image"), "title", "description", "site_name", "color" (RGB или nil), "image" —
+    # сведения о файле, как у вложения, или nil. Убраны (Р226) — пусто и `embeds_suppressed`.
+    field :embeds, {:array, :map}, default: []
+    field :embeds_suppressed, :boolean, default: false
+
     # Кто чем отреагировал: user_id => [эмодзи] — только для тех, кому
     # сообщение уходит (`Kitsulan.Messages.Store.with_reactions/2` и
     # `with_reactors/1`); по нему `Reaction.me` глазами получателя.

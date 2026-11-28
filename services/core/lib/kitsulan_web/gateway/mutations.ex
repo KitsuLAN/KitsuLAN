@@ -33,6 +33,7 @@ defmodule KitsulanWeb.Gateway.Mutations do
     remove_reaction: {MessageService, "RemoveReaction"},
     pin_message: {MessageService, "PinMessage"},
     unpin_message: {MessageService, "UnpinMessage"},
+    suppress_embeds: {MessageService, "SuppressEmbeds"},
     ack_read: {MessageService, "AckRead"},
     set_user_settings: {SettingsService, "SetUserSettings"},
     set_notification_settings: {SettingsService, "SetNotificationSettings"},

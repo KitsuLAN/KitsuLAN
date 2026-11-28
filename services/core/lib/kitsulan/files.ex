@@ -12,6 +12,8 @@ defmodule Kitsulan.Files do
     и получает от Kitsunebi тип, размер и сведения о картинке; удаляя — кладёт снятие
     в очередь `file_releases` той же транзакцией (`release!/1`), а `Files.Releaser`
     доносит его фоном с повторами.
+  - Превью ссылок (Ш6в, Р222): страницу загружает и разбирает Kitsunebi (`preview/2`),
+    картинка карточки — файл неймспейса, ссылку на неё ставит ядро, как на вложение.
 
   Неймспейс: `kitsulan:guild:<id>` — вложения сообщества, `kitsulan:direct:<id>` —
   личного канала (Р25).
@@ -33,6 +35,9 @@ defmodule Kitsulan.Files do
   # Описание вложения — как у Fluxer (`MAX_ATTACHMENT_ALT_TEXT_LENGTH`): окно правки не обрежет его
   # раньше ядра.
   @max_description 4096
+  # Kitsunebi загружает страницу и картинку — по 10 секунд — и перекодирует картинку.
+  @preview_timeout 30_000
+  @embed_kinds ~w(link article image)
 
   @typedoc "Вложение из запроса: файл в Kitsunebi и то, что человек о нём сказал (Р212)."
   @type ref :: %{
@@ -194,6 +199,93 @@ defmodule Kitsulan.Files do
     end
   end
 
+  @doc """
+  Превью ссылки для неймспейса (Ш6в): карточку собирает Kitsunebi, ядро ставит ссылку на её картинку.
+  `{:ok, превью}` — строковые ключи, как в `Message.embeds`; `:none` — превью нет, Kitsunebi
+  недоступен или отказал. В журнал адрес не пишется: не видно, кто что присылал.
+  """
+  @spec preview(String.t(), String.t()) :: {:ok, map()} | :none
+  def preview(namespace, url) do
+    with {:ok, base} <- internal_base(),
+         {:ok, card} <- fetch_preview(base, namespace, url) do
+      embed(base, namespace, url, card)
+    else
+      _ -> :none
+    end
+  end
+
+  defp fetch_preview(base, namespace, url) do
+    now = now()
+
+    passport =
+      sign(%{
+        "sub" => "core",
+        "namespace" => namespace,
+        "action" => "cas:preview",
+        "resource" => "*",
+        "iat" => now,
+        "exp" => now + @core_ttl
+      })
+
+    request =
+      Req.new(
+        url: "#{base}/v1/ns/#{namespace}/previews",
+        json: %{url: url},
+        headers: [{"kitsunebi-passport", passport}],
+        receive_timeout: @preview_timeout,
+        retry: false
+      )
+
+    case Req.post(request) do
+      {:ok, %{status: 200, body: card}} when is_map(card) ->
+        {:ok, card}
+
+      {:ok, %{status: 204}} ->
+        :none
+
+      {:ok, %{status: status}} ->
+        Logger.warning("kitsunebi preview → #{status}")
+        :none
+
+      {:error, reason} ->
+        Logger.warning("kitsunebi preview: #{inspect(reason, limit: 3)}")
+        :none
+    end
+  end
+
+  # Карточка Kitsunebi — в превью сообщения; картинка — со ссылкой ядра. Карточка-картинка без
+  # картинки — не превью.
+  defp embed(base, namespace, url, card) do
+    image =
+      with %{"blake3" => hex} <- card["image"],
+           {:ok, hash} <- Base.decode16(hex, case: :lower),
+           {:ok, info} <- call(base, namespace, hash, "ref") do
+        file(namespace, hex, info)
+      else
+        _ -> nil
+      end
+
+    kind = if card["type"] in @embed_kinds, do: card["type"], else: "link"
+
+    if kind == "image" and image == nil do
+      :none
+    else
+      {:ok,
+       %{
+         "url" => url,
+         "kind" => kind,
+         "title" => text(card["title"]),
+         "description" => text(card["description"]),
+         "site_name" => text(card["site_name"]),
+         "color" => if(is_integer(card["color"]), do: card["color"]),
+         "image" => image
+       }}
+    end
+  end
+
+  defp text(value) when is_binary(value), do: value
+  defp text(_), do: ""
+
   @doc "Снять ссылки на вложения — в очередь, в транзакции вызывающего."
   @spec release!([map()]) :: :ok
   def release!(attachments) do
@@ -234,14 +326,22 @@ defmodule Kitsulan.Files do
   def issuer, do: "kitsulan:" <> Base.encode16(Key.public_key(), case: :lower)
 
   defp attachment(namespace, ref, info) do
+    namespace
+    |> file(Base.encode16(ref.blake3, case: :lower), info)
+    |> Map.merge(%{
+      "name" => clean_name(ref.name),
+      "spoiler" => ref.spoiler,
+      "description" => String.trim(ref.description)
+    })
+  end
+
+  # Сведения о файле в Kitsunebi из ответа на ссылку; "ns" и "blake3" — по ним ссылка снимается.
+  defp file(namespace, hex, info) do
     meta = info["meta"] || %{}
 
     %{
       "ns" => namespace,
-      "blake3" => Base.encode16(ref.blake3, case: :lower),
-      "name" => clean_name(ref.name),
-      "spoiler" => ref.spoiler,
-      "description" => String.trim(ref.description),
+      "blake3" => hex,
       "size" => info["size"],
       "mime" => info["mime"],
       "width" => meta["width"] || 0,

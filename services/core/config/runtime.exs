@@ -59,6 +59,13 @@ config :kitsulan,
   # Куда положить `iss` ключа инстанса для Kitsunebi; пусто — никуда.
   issuer_file: System.get_env("KITSULAN_ISSUER_FILE")
 
+# Превью ссылок (Ш6в): ссылки сообщений разворачивает Kitsunebi; `off` — не разворачивать.
+case "KITSULAN_LINK_PREVIEWS" |> System.get_env("on") |> String.trim() |> String.downcase() do
+  value when value in ["on", "true", "1", ""] -> config :kitsulan, link_previews: true
+  value when value in ["off", "false", "0"] -> config :kitsulan, link_previews: false
+  value -> raise "KITSULAN_LINK_PREVIEWS — on или off, получено: #{value}"
+end
+
 # Размеры вложений (Р219): предел и с какого размера вложение большое.
 for {env, key} <- [
       {"KITSULAN_MAX_ATTACHMENT_BYTES", :max_attachment_bytes},

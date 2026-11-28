@@ -1242,6 +1242,11 @@ defmodule Kitsulan.Gateway.V1.Mutation do
     oneof: 0
 
   field :ack_home, 21, type: Kitsulan.Home.V1.AckHomeRequest, json_name: "ackHome", oneof: 0
+
+  field :suppress_embeds, 22,
+    type: Kitsulan.Message.V1.SuppressEmbedsRequest,
+    json_name: "suppressEmbeds",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.MutationResult do

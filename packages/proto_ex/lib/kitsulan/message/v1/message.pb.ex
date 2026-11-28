@@ -1,3 +1,16 @@
+defmodule Kitsulan.Message.V1.EmbedKind do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.message.v1.EmbedKind",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :EMBED_KIND_UNSPECIFIED, 0
+  field :EMBED_KIND_LINK, 1
+  field :EMBED_KIND_ARTICLE, 2
+  field :EMBED_KIND_IMAGE, 3
+end
+
 defmodule Kitsulan.Message.V1.Attachment do
   @moduledoc """
   Вложение — блоб в Kitsunebi (docs/contracts/kitsunebi_passport.md).
@@ -18,6 +31,26 @@ defmodule Kitsulan.Message.V1.Attachment do
   field :thumbhash, 8, type: :bytes
   field :spoiler, 9, type: :bool
   field :description, 10, type: :string
+end
+
+defmodule Kitsulan.Message.V1.Embed do
+  @moduledoc """
+  Превью ссылки (Ш6в): карточку собрал Kitsunebi по OpenGraph, Twitter-карточкам
+  и `<title>`. Плееров и встроенных страниц нет (Р225).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.Embed",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :kind, 1, type: Kitsulan.Message.V1.EmbedKind, enum: true
+  field :url, 2, type: :string
+  field :title, 3, type: :string
+  field :description, 4, type: :string
+  field :site_name, 5, type: :string, json_name: "siteName"
+  field :color, 6, proto3_optional: true, type: :fixed32
+  field :image, 7, type: Kitsulan.Message.V1.Attachment
 end
 
 defmodule Kitsulan.Message.V1.ReplyPreview do
@@ -57,6 +90,8 @@ defmodule Kitsulan.Message.V1.Message do
   field :nonce, 12, type: :fixed64
   field :reactions, 13, repeated: true, type: Kitsulan.Message.V1.Reaction
   field :pinned_at_ms, 14, type: :int64, json_name: "pinnedAtMs"
+  field :embeds, 15, repeated: true, type: Kitsulan.Message.V1.Embed
+  field :embeds_suppressed, 16, type: :bool, json_name: "embedsSuppressed"
 end
 
 defmodule Kitsulan.Message.V1.Reaction do
@@ -551,6 +586,26 @@ defmodule Kitsulan.Message.V1.GetAttachmentSwarmPassResponse do
   field :blob_url, 1, type: :string, json_name: "blobUrl"
   field :passport, 2, type: :string
   field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Message.V1.SuppressEmbedsRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SuppressEmbedsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :suppressed, 3, type: :bool
+end
+
+defmodule Kitsulan.Message.V1.SuppressEmbedsResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SuppressEmbedsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
 end
 
 defmodule Kitsulan.Message.V1.GetAttachmentTicketResponse do

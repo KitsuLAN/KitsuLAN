@@ -110,6 +110,7 @@
 | Есть ли файл (Р214) | `HEAD …/blob/{hex}` с паспортом `cas:upload` — `204` есть в неймспейсе, `404` нет |
 | Торренты (Ш6б, Р216, Р217) | пропуск `cas:swarm` (неймспейс, `resource` `*`) открывает и скачивание; `GET …/blob/{hex}/torrent?passport=&name=` — `.torrent` (гибрид v1+v2+v3, `private`); трекер — `GET /v1/ns/{ns}/swarm/{пропуск}/announce`; веб-сид — `/v1/ns/{ns}/swarm/{пропуск}/blob/{hex}` (пропуск в пути: libtorrent в локальной сети не берёт адреса со строкой запроса) |
 | Ссылки ядра (Р205) | `POST …/blob/{hex}/ref` и `…/unref`; паспорта `cas:ref` и `cas:unref` с `resource` `blake3:<hex>`; ответ `{size, mime, refs, meta}`. Вместо `cas:delete`: файл без ссылок старше суток убирает сборщик |
+| Превью ссылок (Ш6в, Р222, Р223) | `POST /v1/ns/{ns}/previews`, тело `{url}`; паспорт `cas:preview` (`resource` `*`, только ядро); `200` и карточка `{type, url, title, description, site_name, color, image}` (`type` — `link`, `article`, `image`; `image` — `{blake3, size, mime, meta}` файла неймспейса или `null`) или `204` — превью нет. Страницу узел грузит сам: только публичные адреса, без прокси, переадресации — до пяти с проверкой, 10 с, страница до 2 МиБ, картинка до 5 МиБ; картинка — WebP до 1200×630. Кеш по адресу: сутки, «нет» — час |
 | Неймспейс | имя целиком в адресе (`kitsulan:guild:<id>`, `kitsulan:direct:<id>`, `kitsulan:instance`), сверяется с `namespace` паспорта по имени; rapidhash v3 — только ключ хранения. Куски — общие на узел (Р214), файлы и доступ — по неймспейсам |
 | Паспорт | `?passport=`, заголовок `Kitsunebi-Passport` или `Authorization: Bearer`; `iss` — `kitsulan:<hex ключа>`, узел доверяет списку `KITSUNEBI_TRUSTED_ISSUERS`; `exp` и `iat` обязательны, допуск часов 30 с |
 | Ошибки | `401` + `Kitsunebi-Error: passport_expired` (продлить и повторить), `passport_invalid`; `403` `passport_forbidden`; `413` `too_large` |
@@ -130,6 +131,10 @@
 - Удаление сообщения — снятие ссылок (`cas:unref`) через очередь с повторами.
 - `GetAttachmentSwarmPass{channel_id}` → `{blob_url, passport, expires_at_ms}` (Ш6б): `cas:swarm` на
   неймспейс, окно — начало суток, срок — 30 дней; право читать канал.
+- Превью ссылок (Ш6в, Р224–Р226): после отправки и правки ядро фоном просит у узла карточки ссылок
+  текста (`cas:preview`), ставит ссылку на картинку (`cas:ref`) и кладёт карточки в `Message.embeds`
+  обновлением без отметки правки; удаление и `SuppressEmbeds` снимают ссылки на картинки. Выключить —
+  `KITSULAN_LINK_PREVIEWS=off`.
 - `InstanceLimits`: `max_attachment_bytes` — 4 ГиБ, `large_attachment_bytes` — 50 МиБ (больше —
   загрузка по частям и торрент); оба — из окружения ядра.
 - Ядро пишет свой `iss` в `KITSULAN_ISSUER_FILE`; Kitsunebi читает подписантов из

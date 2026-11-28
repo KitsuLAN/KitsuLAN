@@ -16,7 +16,7 @@ defmodule Kitsulan.Direct.Commands do
 
   alias Kitsulan.{Account, Direct, Error, OfflineAction, Repo}
   alias Kitsulan.Direct.{Participant, State}
-  alias Kitsulan.Messages.{ReadStates, Store}
+  alias Kitsulan.Messages.{Embeds, ReadStates, Store}
   alias Kitsulan.Settings.NotificationSetting
 
   @levels [:inherit, :all, :mentions, :none]
@@ -118,7 +118,7 @@ defmodule Kitsulan.Direct.Commands do
             # Ссылки на вложения снимаются той же транзакцией — через очередь (Р205).
             {:ok, pts} =
               Repo.transaction(fn ->
-                Kitsulan.Files.release!(Enum.flat_map(found, & &1.attachments))
+                Kitsulan.Files.release!(Enum.flat_map(found, &Store.files/1))
                 Store.delete!(state.channel_id, ids)
               end)
 
@@ -156,6 +156,31 @@ defmodule Kitsulan.Direct.Commands do
     with {:ok, _me} <- participant(state, actor),
          {:ok, change} <- Store.unpin(state.channel_id, message_id, actor),
          do: changed(state, :pin_updated, change)
+  end
+
+  # --- Превью ссылок (Ш6в) ---
+
+  @doc "Свежие карточки от фоновой задачи (`Kitsulan.Messages.Embeds`)."
+  def apply_embeds(%State{} = state, message_id, content, fresh) do
+    with {:ok, message} <- Store.fetch(state.channel_id, message_id),
+         do: embeds_changed(state, Embeds.apply_fresh(message, content, fresh))
+  end
+
+  @doc "Убрать или вернуть превью (Р226): модераторов нет — только автору."
+  def suppress_embeds(%State{} = state, actor, message_id, suppressed) do
+    with {:ok, _me} <- participant(state, actor),
+         {:ok, message} <- Store.fetch(state.channel_id, message_id),
+         :ok <- own(message, actor, "превью убирает автор"),
+         do: embeds_changed(state, Embeds.suppress(message, suppressed))
+  end
+
+  defp embeds_changed(state, :unchanged), do: {:ok, %{message: nil, pts: 0}, state, []}
+
+  defp embeds_changed(state, {:changed, message, pts}) do
+    message = Store.with_reactors(message)
+
+    {:ok, %{message: message, pts: pts}, state,
+     [{:message_updated, message, pts, people([message])}]}
   end
 
   defp deliverable(me, text) do

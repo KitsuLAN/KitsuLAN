@@ -19,7 +19,7 @@ defmodule Kitsulan.Messages.Store do
 
   alias Kitsulan.{Error, Repo, Snowflake}
   alias Kitsulan.Identity.User
-  alias Kitsulan.Messages.{Change, ChannelState, Emoji, Message, Reaction, Revision}
+  alias Kitsulan.Messages.{Change, ChannelState, Embeds, Emoji, Message, Reaction, Revision}
 
   @max_content 4_000
   @max_delete 100
@@ -87,17 +87,24 @@ defmodule Kitsulan.Messages.Store do
 
   @doc """
   Правка: прежний текст — в версии (если текст изменился), строка, `pts`,
-  журнал. `changes` — прочие поля, например упоминания.
+  журнал. `changes` — прочие поля, например упоминания. Превью ссылок, которых
+  в новом тексте нет, уходят — ссылки на их картинки снимаются (Ш6в).
   """
   @spec update!(Message.t(), String.t(), integer(), keyword()) :: {Message.t(), pos_integer()}
   def update!(%Message{} = message, content, issued_at_ms, changes \\ []) do
     if content != message.content, do: keep_revision!(message)
+    embeds = Embeds.kept(message.embeds, content)
+    Kitsulan.Files.release!(Embeds.files(message.embeds -- embeds))
 
     updated =
       message
       |> Ecto.Changeset.change(
-        [content: content, edited_at: DateTime.utc_now(), edit_issued_at_ms: issued_at_ms] ++
-          changes
+        [
+          content: content,
+          edited_at: DateTime.utc_now(),
+          edit_issued_at_ms: issued_at_ms,
+          embeds: embeds
+        ] ++ changes
       )
       |> Repo.update!()
 
@@ -105,6 +112,24 @@ defmodule Kitsulan.Messages.Store do
     record_change(message.channel_id, pts, :upsert, [updated.id])
     {updated, pts}
   end
+
+  @doc """
+  Превью ссылок сообщения (Ш6в) — без отметки правки: `pts` и `:upsert` в журнале.
+  Ссылки на картинки снимает вызывающий.
+  """
+  @spec set_embeds!(Message.t(), [map()], boolean()) :: {Message.t(), pos_integer()}
+  def set_embeds!(%Message{} = message, embeds, suppressed) do
+    updated =
+      message
+      |> Ecto.Changeset.change(embeds: embeds, embeds_suppressed: suppressed)
+      |> Repo.update!()
+
+    {updated, touch!(message)}
+  end
+
+  @doc "Файлы сообщения в Kitsunebi: вложения и картинки превью — их ссылки снимаются с ним."
+  @spec files(%{attachments: [map()], embeds: [map()]}) :: [map()]
+  def files(%{attachments: attachments, embeds: embeds}), do: attachments ++ Embeds.files(embeds)
 
   @doc "Удаление пачки: строки (версии — каскадом), последнее сообщение, `pts`, надгробие."
   @spec delete!(non_neg_integer(), [non_neg_integer()]) :: pos_integer()

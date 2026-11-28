@@ -31,6 +31,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "PinMessage", V1.PinMessageRequest, V1.PinMessageResponse
   rpc "UnpinMessage", V1.UnpinMessageRequest, V1.UnpinMessageResponse
   rpc "GetPinnedMessages", V1.GetPinnedMessagesRequest, V1.GetPinnedMessagesResponse
+  rpc "SuppressEmbeds", V1.SuppressEmbedsRequest, V1.SuppressEmbedsResponse
 
   # Вложения (Ш6а): паспорт загрузки и билет на скачивание — без побочных действий.
   rpc "RequestAttachmentUpload",
@@ -127,6 +128,19 @@ defmodule KitsulanWeb.Rpc.MessageService do
          {:ok, pts} <-
            Messages.unpin_message(guild_id, ctx.user.id, r.channel_id, r.message_id),
          do: {:ok, %V1.UnpinMessageResponse{pts: pts}}
+  end
+
+  def suppress_embeds(%V1.SuppressEmbedsRequest{} = r, ctx) do
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, pts} <-
+           Messages.suppress_embeds(
+             guild_id,
+             ctx.user.id,
+             r.channel_id,
+             r.message_id,
+             r.suppressed
+           ),
+         do: {:ok, %V1.SuppressEmbedsResponse{pts: pts}}
   end
 
   def get_pinned_messages(%V1.GetPinnedMessagesRequest{} = r, ctx) do

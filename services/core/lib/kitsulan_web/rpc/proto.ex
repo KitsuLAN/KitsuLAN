@@ -245,9 +245,28 @@ defmodule KitsulanWeb.Rpc.Proto do
       nonce: if(message.author_id == viewer_id, do: message.nonce, else: 0),
       reactions: reactions(message, viewer_id),
       pinned_at_ms: to_ms(message.pinned_at),
-      attachments: Enum.map(message.attachments, &attachment/1)
+      attachments: Enum.map(message.attachments, &attachment/1),
+      embeds: Enum.map(message.embeds, &embed/1),
+      embeds_suppressed: message.embeds_suppressed
     }
   end
+
+  # Превью ссылки (Ш6в, `Kitsulan.Messages.Embeds`); картинка — как вложение, без имени.
+  defp embed(e) do
+    %Kitsulan.Message.V1.Embed{
+      kind: embed_kind(e["kind"]),
+      url: e["url"] || "",
+      title: e["title"] || "",
+      description: e["description"] || "",
+      site_name: e["site_name"] || "",
+      color: e["color"],
+      image: e["image"] && attachment(e["image"])
+    }
+  end
+
+  defp embed_kind("article"), do: :EMBED_KIND_ARTICLE
+  defp embed_kind("image"), do: :EMBED_KIND_IMAGE
+  defp embed_kind(_), do: :EMBED_KIND_LINK
 
   # Вложение — сведения о файле в Kitsunebi (Ш6а, `Kitsulan.Files`).
   defp attachment(a) do

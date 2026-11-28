@@ -39,6 +39,10 @@ syntax = "proto3";
 // * Живые изменения — события шлюза `ReactionUpdated` и `PinUpdated` с
 //   `pts`; в догонке — `ChannelChange.upserted` с сообщением целиком.
 // * Удаление сообщения уносит его реакции и закреп.
+//
+// Превью ссылок (Ш6в, Р222–Р226): ссылки из текста разворачивает узел
+// Kitsunebi, ядро кладёт карточки в сообщение обновлением после отправки или
+// правки — `pts` +1, событие `MessageUpdated`, `edited_at_ms` не меняется.
 package kitsulan.message.v1;
 
 import "kitsulan/common/v1/common.proto";
@@ -64,6 +68,37 @@ message Attachment {
   bool spoiler = 9;
   // Описание: для незрячих и подпись картинки; пусто — нет.
   string description = 10;
+}
+
+// Превью ссылки (Ш6в): карточку собрал Kitsunebi по OpenGraph, Twitter-карточкам
+// и `<title>`. Плееров и встроенных страниц нет (Р225).
+message Embed {
+  EmbedKind kind = 1;
+  // Ссылка из текста сообщения.
+  string url = 2;
+  // До 256 символов; пусто — нет.
+  string title = 3;
+  // До 400 символов; пусто — нет.
+  string description = 4;
+  // Название сайта или его имя хоста; до 100 символов.
+  string site_name = 5;
+  // Цвет сайта RGB (`theme-color`); не задан — нет.
+  optional fixed32 color = 6;
+  // Картинка — файл неймспейса сообщения (Р223): Kitsunebi перекодировал её в
+  // WebP до 1200×630, качают её по тому же билету, что вложения. `file_name`
+  // пуст. Не задана — без картинки.
+  Attachment image = 7;
+}
+
+enum EmbedKind {
+  EMBED_KIND_UNSPECIFIED = 0;
+  // Ссылка: заголовок, описание и маленькая картинка сбоку.
+  EMBED_KIND_LINK = 1;
+  // Статья: большая картинка под текстом (`og:type` article,
+  // `twitter:card` summary_large_image).
+  EMBED_KIND_ARTICLE = 2;
+  // Ссылка прямо на картинку: только она.
+  EMBED_KIND_IMAGE = 3;
 }
 
 // Краткий вид сообщения, на которое ответили.
@@ -105,6 +140,12 @@ message Message {
   repeated Reaction reactions = 13;
   // Когда сообщение закреплено (Р75); 0 — не закреплено.
   int64 pinned_at_ms = 14;
+  // Превью ссылок (Ш6в) в порядке ссылок в тексте, не больше 5. Ссылки в коде,
+  // под спойлером и в `<…>` не разворачиваются. Правка оставляет превью тех
+  // ссылок, что остались в тексте, и разворачивает новые.
+  repeated Embed embeds = 15;
+  // Превью убраны (Р226, `SuppressEmbeds`): их нет и после правки.
+  bool embeds_suppressed = 16;
 }
 
 // Реакции сообщения одним эмодзи.
@@ -261,6 +302,12 @@ service MessageService {
   }
   rpc GetPinnedMessages(GetPinnedMessagesRequest) returns (GetPinnedMessagesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Убрать превью ссылок сообщения или вернуть их (Ш6в, Р226): автору, в
+  // гильдии — и с правом PERMISSION_MANAGE_MESSAGES. Вернуть — ссылки
+  // разворачиваются заново. Повтор — успех с `pts` 0.
+  rpc SuppressEmbeds(SuppressEmbedsRequest) returns (SuppressEmbedsResponse) {
+    option idempotency_level = IDEMPOTENT;
   }
 }
 
@@ -528,6 +575,19 @@ message GetAttachmentSwarmPassResponse {
   string blob_url = 1;
   string passport = 2;
   int64 expires_at_ms = 3;
+}
+
+message SuppressEmbedsRequest {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+  // true — убрать, false — вернуть.
+  bool suppressed = 3;
+}
+
+message SuppressEmbedsResponse {
+  // Изменение канала; событие `MessageUpdated` с тем же `pts` клиент
+  // пропускает. 0 — уже так.
+  uint64 pts = 1;
 }
 
 message GetAttachmentTicketResponse {

@@ -41,9 +41,13 @@
 // * Живые изменения — события шлюза `ReactionUpdated` и `PinUpdated` с
 //   `pts`; в догонке — `ChannelChange.upserted` с сообщением целиком.
 // * Удаление сообщения уносит его реакции и закреп.
+//
+// Превью ссылок (Ш6в, Р222–Р226): ссылки из текста разворачивает узел
+// Kitsunebi, ядро кладёт карточки в сообщение обновлением после отправки или
+// правки — `pts` +1, событие `MessageUpdated`, `edited_at_ms` не меняется.
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Error } from "../../common/v1/common_pb";
 import { file_kitsulan_common_v1_common } from "../../common/v1/common_pb";
 import type { Member } from "../../guild/v1/guild_pb";
@@ -56,7 +60,7 @@ import type { Message as Message$1 } from "@bufbuild/protobuf";
  * Describes the file kitsulan/message/v1/message.proto.
  */
 export const file_kitsulan_message_v1_message: GenFile = /*@__PURE__*/
-  fileDesc("CiFraXRzdWxhbi9tZXNzYWdlL3YxL21lc3NhZ2UucHJvdG8SE2tpdHN1bGFuLm1lc3NhZ2UudjEiyAEKCkF0dGFjaG1lbnQSDgoGYmxha2UzGAEgASgMEhIKCnNpemVfYnl0ZXMYAiABKAQSEQoJZmlsZV9uYW1lGAMgASgJEhEKCW1pbWVfdHlwZRgEIAEoCRINCgV3aWR0aBgFIAEoDRIOCgZoZWlnaHQYBiABKA0SGAoQdGh1bWJuYWlsX2JsYWtlMxgHIAEoDBIRCgl0aHVtYmhhc2gYCCABKAwSDwoHc3BvaWxlchgJIAEoCBITCgtkZXNjcmlwdGlvbhgKIAEoCSJ4CgxSZXBseVByZXZpZXcSEgoKbWVzc2FnZV9pZBgBIAEoBhIRCglhdXRob3JfaWQYAiABKAYSFwoPY29udGVudF9wcmV2aWV3GAMgASgJEhcKD2hhc19hdHRhY2htZW50cxgEIAEoCBIPCgdkZWxldGVkGAUgASgIIo0DCgdNZXNzYWdlEhIKCm1lc3NhZ2VfaWQYASABKAYSEAoIZ3VpbGRfaWQYAiABKAYSEgoKY2hhbm5lbF9pZBgDIAEoBhIRCglhdXRob3JfaWQYBCABKAYSDwoHY29udGVudBgFIAEoCRIUCgxlZGl0ZWRfYXRfbXMYBiABKAMSNAoLYXR0YWNobWVudHMYByADKAsyHy5raXRzdWxhbi5tZXNzYWdlLnYxLkF0dGFjaG1lbnQSMwoIcmVwbHlfdG8YCCABKAsyIS5raXRzdWxhbi5tZXNzYWdlLnYxLlJlcGx5UHJldmlldxIYChBtZW50aW9uX3VzZXJfaWRzGAkgAygGEhgKEG1lbnRpb25fcm9sZV9pZHMYCiADKAYSGAoQbWVudGlvbl9ldmVyeW9uZRgLIAEoCBINCgVub25jZRgMIAEoBhIwCglyZWFjdGlvbnMYDSADKAsyHS5raXRzdWxhbi5tZXNzYWdlLnYxLlJlYWN0aW9uEhQKDHBpbm5lZF9hdF9tcxgOIAEoAyI0CghSZWFjdGlvbhINCgVlbW9qaRgBIAEoCRINCgVjb3VudBgCIAEoDRIKCgJtZRgDIAEoCCJaCgxDaGFubmVsU3RhdGUSEAoIZ3VpbGRfaWQYASABKAYSEgoKY2hhbm5lbF9pZBgCIAEoBhILCgNwdHMYAyABKAQSFwoPbGFzdF9tZXNzYWdlX2lkGAQgASgGInwKCVJlYWRTdGF0ZRIQCghndWlsZF9pZBgBIAEoBhISCgpjaGFubmVsX2lkGAIgASgGEhwKFGxhc3RfcmVhZF9tZXNzYWdlX2lkGAMgASgGEhQKDHVucmVhZF9jb3VudBgEIAEoDRIVCg1tZW50aW9uX2NvdW50GAUgASgNIlgKDUF0dGFjaG1lbnRSZWYSDgoGYmxha2UzGAEgASgMEhEKCWZpbGVfbmFtZRgCIAEoCRIPCgdzcG9pbGVyGAMgASgIEhMKC2Rlc2NyaXB0aW9uGAQgASgJIo8BCg1DaGFubmVsQ2hhbmdlEgsKA3B0cxgBIAEoBBIwCgh1cHNlcnRlZBgCIAEoCzIcLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZUgAEjcKB2RlbGV0ZWQYAyABKAsyJC5raXRzdWxhbi5tZXNzYWdlLnYxLkRlbGV0ZWRNZXNzYWdlc0gAQgYKBGtpbmQiJgoPRGVsZXRlZE1lc3NhZ2VzEhMKC21lc3NhZ2VfaWRzGAEgAygGIrsBCg5DaGFubmVsQ2hhbmdlcxIzCgdjaGFuZ2VzGAEgAygLMiIua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsQ2hhbmdlEikKBXVzZXJzGAIgAygLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlchIqCgdtZW1iZXJzGAMgAygLMhkua2l0c3VsYW4uZ3VpbGQudjEuTWVtYmVyEgsKA3B0cxgEIAEoBBIQCghoYXNfbW9yZRgFIAEoCCKkAQoOQ2hhbm5lbFRvb0xvbmcSLgoIbWVzc2FnZXMYASADKAsyHC5raXRzdWxhbi5tZXNzYWdlLnYxLk1lc3NhZ2USKQoFdXNlcnMYAiADKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyEioKB21lbWJlcnMYAyADKAsyGS5raXRzdWxhbi5ndWlsZC52MS5NZW1iZXISCwoDcHRzGAQgASgEIpwBChJTZW5kTWVzc2FnZVJlcXVlc3QSEgoKY2hhbm5lbF9pZBgCIAEoBhIPCgdjb250ZW50GAMgASgJEg0KBW5vbmNlGAQgASgGEhMKC3JlcGx5X3RvX2lkGAUgASgGEjcKC2F0dGFjaG1lbnRzGAYgAygLMiIua2l0c3VsYW4ubWVzc2FnZS52MS5BdHRhY2htZW50UmVmSgQIARACIlEKE1NlbmRNZXNzYWdlUmVzcG9uc2USLQoHbWVzc2FnZRgBIAEoCzIcLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZRILCgNwdHMYAiABKAQiaQoSRWRpdE1lc3NhZ2VSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEgoKbWVzc2FnZV9pZBgDIAEoBhIPCgdjb250ZW50GAQgASgJEhQKDGlzc3VlZF9hdF9tcxgFIAEoA0oECAEQAiJiChNFZGl0TWVzc2FnZVJlc3BvbnNlEi0KB21lc3NhZ2UYASABKAsyHC5raXRzdWxhbi5tZXNzYWdlLnYxLk1lc3NhZ2USCwoDcHRzGAIgASgEEg8KB2FwcGxpZWQYAyABKAgiRgoVRGVsZXRlTWVzc2FnZXNSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEwoLbWVzc2FnZV9pZHMYAyADKAZKBAgBEAIiJQoWRGVsZXRlTWVzc2FnZXNSZXNwb25zZRILCgNwdHMYASABKAQihAEKEUdldEhpc3RvcnlSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEwoJYmVmb3JlX2lkGAMgASgGSAASEgoIYWZ0ZXJfaWQYBCABKAZIABITCglhcm91bmRfaWQYBSABKAZIABINCgVsaW1pdBgGIAEoDUIICgZhbmNob3JKBAgBEAIi8wEKEkdldEhpc3RvcnlSZXNwb25zZRIuCghtZXNzYWdlcxgBIAMoCzIcLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZRIpCgV1c2VycxgCIAMoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXISKgoHbWVtYmVycxgDIAMoCzIZLmtpdHN1bGFuLmd1aWxkLnYxLk1lbWJlchIRCgloYXNfb2xkZXIYBCABKAgSEQoJaGFzX25ld2VyGAUgASgIEjAKBXN0YXRlGAYgASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsU3RhdGUiTwoTR2V0SGlzdG9yaWVzUmVxdWVzdBI4CghyZXF1ZXN0cxgBIAMoCzImLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0SGlzdG9yeVJlcXVlc3QipAEKFEdldEhpc3Rvcmllc1Jlc3BvbnNlEjUKCGNoYW5uZWxzGAEgAygLMiMua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsSGlzdG9yeRIpCgV1c2VycxgCIAMoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXISKgoHbWVtYmVycxgDIAMoCzIZLmtpdHN1bGFuLmd1aWxkLnYxLk1lbWJlciKMAQoOQ2hhbm5lbEhpc3RvcnkSEgoKY2hhbm5lbF9pZBgBIAEoBhIwCgRwYWdlGAIgASgLMiAua2l0c3VsYW4ubWVzc2FnZS52MS5IaXN0b3J5UGFnZUgAEioKBWVycm9yGAMgASgLMhkua2l0c3VsYW4uY29tbW9uLnYxLkVycm9ySABCCAoGcmVzdWx0IpUBCgtIaXN0b3J5UGFnZRIuCghtZXNzYWdlcxgBIAMoCzIcLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZRIRCgloYXNfb2xkZXIYAiABKAgSEQoJaGFzX25ld2VyGAMgASgIEjAKBXN0YXRlGAQgASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsU3RhdGUiZwoYR2V0Q2hhbm5lbENoYW5nZXNSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEQoJc2luY2VfcHRzGAMgASgEEg0KBWxpbWl0GAQgASgNEg8KB21heF9sYWcYBSABKA1KBAgBEAIilgEKGUdldENoYW5uZWxDaGFuZ2VzUmVzcG9uc2USNgoHY2hhbmdlcxgBIAEoCzIjLmtpdHN1bGFuLm1lc3NhZ2UudjEuQ2hhbm5lbENoYW5nZXNIABI3Cgh0b29fbG9uZxgCIAEoCzIjLmtpdHN1bGFuLm1lc3NhZ2UudjEuQ2hhbm5lbFRvb0xvbmdIAEIICgZyZXN1bHQiPgoOQWNrUmVhZFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgCIAEoBhISCgptZXNzYWdlX2lkGAMgASgGSgQIARACIkUKD0Fja1JlYWRSZXNwb25zZRIyCgpyZWFkX3N0YXRlGAEgASgLMh4ua2l0c3VsYW4ubWVzc2FnZS52MS5SZWFkU3RhdGUiOQoPTWVzc2FnZVJldmlzaW9uEg8KB2NvbnRlbnQYASABKAkSFQoNY3JlYXRlZF9hdF9tcxgCIAEoAyJKChpHZXRNZXNzYWdlUmV2aXNpb25zUmVxdWVzdBISCgpjaGFubmVsX2lkGAIgASgGEhIKCm1lc3NhZ2VfaWQYAyABKAZKBAgBEAIiVgobR2V0TWVzc2FnZVJldmlzaW9uc1Jlc3BvbnNlEjcKCXJldmlzaW9ucxgBIAMoCzIkLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZVJldmlzaW9uIlEKEkFkZFJlYWN0aW9uUmVxdWVzdBISCgpjaGFubmVsX2lkGAIgASgGEhIKCm1lc3NhZ2VfaWQYAyABKAYSDQoFZW1vamkYBCABKAlKBAgBEAIiIgoTQWRkUmVhY3Rpb25SZXNwb25zZRILCgNwdHMYASABKAQiVAoVUmVtb3ZlUmVhY3Rpb25SZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEgoKbWVzc2FnZV9pZBgDIAEoBhINCgVlbW9qaRgEIAEoCUoECAEQAiIlChZSZW1vdmVSZWFjdGlvblJlc3BvbnNlEgsKA3B0cxgBIAEoBCJBChFQaW5NZXNzYWdlUmVxdWVzdBISCgpjaGFubmVsX2lkGAIgASgGEhIKCm1lc3NhZ2VfaWQYAyABKAZKBAgBEAIiIQoSUGluTWVzc2FnZVJlc3BvbnNlEgsKA3B0cxgBIAEoBCJDChNVbnBpbk1lc3NhZ2VSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEgoKbWVzc2FnZV9pZBgDIAEoBkoECAEQAiIjChRVbnBpbk1lc3NhZ2VSZXNwb25zZRILCgNwdHMYASABKAQiNAoYR2V0UGlubmVkTWVzc2FnZXNSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAZKBAgBEAIi1AEKGUdldFBpbm5lZE1lc3NhZ2VzUmVzcG9uc2USLgoIbWVzc2FnZXMYASADKAsyHC5raXRzdWxhbi5tZXNzYWdlLnYxLk1lc3NhZ2USKQoFdXNlcnMYAiADKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyEioKB21lbWJlcnMYAyADKAsyGS5raXRzdWxhbi5ndWlsZC52MS5NZW1iZXISMAoFc3RhdGUYBCABKAsyIS5raXRzdWxhbi5tZXNzYWdlLnYxLkNoYW5uZWxTdGF0ZSJICh5SZXF1ZXN0QXR0YWNobWVudFVwbG9hZFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhISCgpzaXplX2J5dGVzGAIgASgEInEKH1JlcXVlc3RBdHRhY2htZW50VXBsb2FkUmVzcG9uc2USEgoKdXBsb2FkX3VybBgBIAEoCRIQCghwYXNzcG9ydBgCIAEoCRIRCgltYXhfYnl0ZXMYAyABKAQSFQoNZXhwaXJlc19hdF9tcxgEIAEoAyIwChpHZXRBdHRhY2htZW50VGlja2V0UmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGIjMKHUdldEF0dGFjaG1lbnRTd2FybVBhc3NSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYiWwoeR2V0QXR0YWNobWVudFN3YXJtUGFzc1Jlc3BvbnNlEhAKCGJsb2JfdXJsGAEgASgJEhAKCHBhc3Nwb3J0GAIgASgJEhUKDWV4cGlyZXNfYXRfbXMYAyABKAMiWAobR2V0QXR0YWNobWVudFRpY2tldFJlc3BvbnNlEhAKCGJsb2JfdXJsGAEgASgJEhAKCHBhc3Nwb3J0GAIgASgJEhUKDWV4cGlyZXNfYXRfbXMYAyABKAMyoQ4KDk1lc3NhZ2VTZXJ2aWNlEmUKC1NlbmRNZXNzYWdlEicua2l0c3VsYW4ubWVzc2FnZS52MS5TZW5kTWVzc2FnZVJlcXVlc3QaKC5raXRzdWxhbi5tZXNzYWdlLnYxLlNlbmRNZXNzYWdlUmVzcG9uc2UiA5ACAhJlCgtFZGl0TWVzc2FnZRInLmtpdHN1bGFuLm1lc3NhZ2UudjEuRWRpdE1lc3NhZ2VSZXF1ZXN0Gigua2l0c3VsYW4ubWVzc2FnZS52MS5FZGl0TWVzc2FnZVJlc3BvbnNlIgOQAgISbgoORGVsZXRlTWVzc2FnZXMSKi5raXRzdWxhbi5tZXNzYWdlLnYxLkRlbGV0ZU1lc3NhZ2VzUmVxdWVzdBorLmtpdHN1bGFuLm1lc3NhZ2UudjEuRGVsZXRlTWVzc2FnZXNSZXNwb25zZSIDkAICEmIKCkdldEhpc3RvcnkSJi5raXRzdWxhbi5tZXNzYWdlLnYxLkdldEhpc3RvcnlSZXF1ZXN0Gicua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRIaXN0b3J5UmVzcG9uc2UiA5ACARJoCgxHZXRIaXN0b3JpZXMSKC5raXRzdWxhbi5tZXNzYWdlLnYxLkdldEhpc3Rvcmllc1JlcXVlc3QaKS5raXRzdWxhbi5tZXNzYWdlLnYxLkdldEhpc3Rvcmllc1Jlc3BvbnNlIgOQAgESdwoRR2V0Q2hhbm5lbENoYW5nZXMSLS5raXRzdWxhbi5tZXNzYWdlLnYxLkdldENoYW5uZWxDaGFuZ2VzUmVxdWVzdBouLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0Q2hhbm5lbENoYW5nZXNSZXNwb25zZSIDkAIBElkKB0Fja1JlYWQSIy5raXRzdWxhbi5tZXNzYWdlLnYxLkFja1JlYWRSZXF1ZXN0GiQua2l0c3VsYW4ubWVzc2FnZS52MS5BY2tSZWFkUmVzcG9uc2UiA5ACAhJ9ChNHZXRNZXNzYWdlUmV2aXNpb25zEi8ua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRNZXNzYWdlUmV2aXNpb25zUmVxdWVzdBowLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0TWVzc2FnZVJldmlzaW9uc1Jlc3BvbnNlIgOQAgESZQoLQWRkUmVhY3Rpb24SJy5raXRzdWxhbi5tZXNzYWdlLnYxLkFkZFJlYWN0aW9uUmVxdWVzdBooLmtpdHN1bGFuLm1lc3NhZ2UudjEuQWRkUmVhY3Rpb25SZXNwb25zZSIDkAICEm4KDlJlbW92ZVJlYWN0aW9uEioua2l0c3VsYW4ubWVzc2FnZS52MS5SZW1vdmVSZWFjdGlvblJlcXVlc3QaKy5raXRzdWxhbi5tZXNzYWdlLnYxLlJlbW92ZVJlYWN0aW9uUmVzcG9uc2UiA5ACAhJiCgpQaW5NZXNzYWdlEiYua2l0c3VsYW4ubWVzc2FnZS52MS5QaW5NZXNzYWdlUmVxdWVzdBonLmtpdHN1bGFuLm1lc3NhZ2UudjEuUGluTWVzc2FnZVJlc3BvbnNlIgOQAgISaAoMVW5waW5NZXNzYWdlEigua2l0c3VsYW4ubWVzc2FnZS52MS5VbnBpbk1lc3NhZ2VSZXF1ZXN0Gikua2l0c3VsYW4ubWVzc2FnZS52MS5VbnBpbk1lc3NhZ2VSZXNwb25zZSIDkAICEokBChdSZXF1ZXN0QXR0YWNobWVudFVwbG9hZBIzLmtpdHN1bGFuLm1lc3NhZ2UudjEuUmVxdWVzdEF0dGFjaG1lbnRVcGxvYWRSZXF1ZXN0GjQua2l0c3VsYW4ubWVzc2FnZS52MS5SZXF1ZXN0QXR0YWNobWVudFVwbG9hZFJlc3BvbnNlIgOQAgESfQoTR2V0QXR0YWNobWVudFRpY2tldBIvLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0QXR0YWNobWVudFRpY2tldFJlcXVlc3QaMC5raXRzdWxhbi5tZXNzYWdlLnYxLkdldEF0dGFjaG1lbnRUaWNrZXRSZXNwb25zZSIDkAIBEoYBChZHZXRBdHRhY2htZW50U3dhcm1QYXNzEjIua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRBdHRhY2htZW50U3dhcm1QYXNzUmVxdWVzdBozLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0QXR0YWNobWVudFN3YXJtUGFzc1Jlc3BvbnNlIgOQAgESdwoRR2V0UGlubmVkTWVzc2FnZXMSLS5raXRzdWxhbi5tZXNzYWdlLnYxLkdldFBpbm5lZE1lc3NhZ2VzUmVxdWVzdBouLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0UGlubmVkTWVzc2FnZXNSZXNwb25zZSIDkAIBYgZwcm90bzM", [file_kitsulan_common_v1_common, file_kitsulan_guild_v1_guild, file_kitsulan_identity_v1_identity]);
+  fileDesc("CiFraXRzdWxhbi9tZXNzYWdlL3YxL21lc3NhZ2UucHJvdG8SE2tpdHN1bGFuLm1lc3NhZ2UudjEiyAEKCkF0dGFjaG1lbnQSDgoGYmxha2UzGAEgASgMEhIKCnNpemVfYnl0ZXMYAiABKAQSEQoJZmlsZV9uYW1lGAMgASgJEhEKCW1pbWVfdHlwZRgEIAEoCRINCgV3aWR0aBgFIAEoDRIOCgZoZWlnaHQYBiABKA0SGAoQdGh1bWJuYWlsX2JsYWtlMxgHIAEoDBIRCgl0aHVtYmhhc2gYCCABKAwSDwoHc3BvaWxlchgJIAEoCBITCgtkZXNjcmlwdGlvbhgKIAEoCSLHAQoFRW1iZWQSLAoEa2luZBgBIAEoDjIeLmtpdHN1bGFuLm1lc3NhZ2UudjEuRW1iZWRLaW5kEgsKA3VybBgCIAEoCRINCgV0aXRsZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIRCglzaXRlX25hbWUYBSABKAkSEgoFY29sb3IYBiABKAdIAIgBARIuCgVpbWFnZRgHIAEoCzIfLmtpdHN1bGFuLm1lc3NhZ2UudjEuQXR0YWNobWVudEIICgZfY29sb3IieAoMUmVwbHlQcmV2aWV3EhIKCm1lc3NhZ2VfaWQYASABKAYSEQoJYXV0aG9yX2lkGAIgASgGEhcKD2NvbnRlbnRfcHJldmlldxgDIAEoCRIXCg9oYXNfYXR0YWNobWVudHMYBCABKAgSDwoHZGVsZXRlZBgFIAEoCCLUAwoHTWVzc2FnZRISCgptZXNzYWdlX2lkGAEgASgGEhAKCGd1aWxkX2lkGAIgASgGEhIKCmNoYW5uZWxfaWQYAyABKAYSEQoJYXV0aG9yX2lkGAQgASgGEg8KB2NvbnRlbnQYBSABKAkSFAoMZWRpdGVkX2F0X21zGAYgASgDEjQKC2F0dGFjaG1lbnRzGAcgAygLMh8ua2l0c3VsYW4ubWVzc2FnZS52MS5BdHRhY2htZW50EjMKCHJlcGx5X3RvGAggASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5SZXBseVByZXZpZXcSGAoQbWVudGlvbl91c2VyX2lkcxgJIAMoBhIYChBtZW50aW9uX3JvbGVfaWRzGAogAygGEhgKEG1lbnRpb25fZXZlcnlvbmUYCyABKAgSDQoFbm9uY2UYDCABKAYSMAoJcmVhY3Rpb25zGA0gAygLMh0ua2l0c3VsYW4ubWVzc2FnZS52MS5SZWFjdGlvbhIUCgxwaW5uZWRfYXRfbXMYDiABKAMSKgoGZW1iZWRzGA8gAygLMhoua2l0c3VsYW4ubWVzc2FnZS52MS5FbWJlZBIZChFlbWJlZHNfc3VwcHJlc3NlZBgQIAEoCCI0CghSZWFjdGlvbhINCgVlbW9qaRgBIAEoCRINCgVjb3VudBgCIAEoDRIKCgJtZRgDIAEoCCJaCgxDaGFubmVsU3RhdGUSEAoIZ3VpbGRfaWQYASABKAYSEgoKY2hhbm5lbF9pZBgCIAEoBhILCgNwdHMYAyABKAQSFwoPbGFzdF9tZXNzYWdlX2lkGAQgASgGInwKCVJlYWRTdGF0ZRIQCghndWlsZF9pZBgBIAEoBhISCgpjaGFubmVsX2lkGAIgASgGEhwKFGxhc3RfcmVhZF9tZXNzYWdlX2lkGAMgASgGEhQKDHVucmVhZF9jb3VudBgEIAEoDRIVCg1tZW50aW9uX2NvdW50GAUgASgNIlgKDUF0dGFjaG1lbnRSZWYSDgoGYmxha2UzGAEgASgMEhEKCWZpbGVfbmFtZRgCIAEoCRIPCgdzcG9pbGVyGAMgASgIEhMKC2Rlc2NyaXB0aW9uGAQgASgJIo8BCg1DaGFubmVsQ2hhbmdlEgsKA3B0cxgBIAEoBBIwCgh1cHNlcnRlZBgCIAEoCzIcLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZUgAEjcKB2RlbGV0ZWQYAyABKAsyJC5raXRzdWxhbi5tZXNzYWdlLnYxLkRlbGV0ZWRNZXNzYWdlc0gAQgYKBGtpbmQiJgoPRGVsZXRlZE1lc3NhZ2VzEhMKC21lc3NhZ2VfaWRzGAEgAygGIrsBCg5DaGFubmVsQ2hhbmdlcxIzCgdjaGFuZ2VzGAEgAygLMiIua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsQ2hhbmdlEikKBXVzZXJzGAIgAygLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlchIqCgdtZW1iZXJzGAMgAygLMhkua2l0c3VsYW4uZ3VpbGQudjEuTWVtYmVyEgsKA3B0cxgEIAEoBBIQCghoYXNfbW9yZRgFIAEoCCKkAQoOQ2hhbm5lbFRvb0xvbmcSLgoIbWVzc2FnZXMYASADKAsyHC5raXRzdWxhbi5tZXNzYWdlLnYxLk1lc3NhZ2USKQoFdXNlcnMYAiADKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyEioKB21lbWJlcnMYAyADKAsyGS5raXRzdWxhbi5ndWlsZC52MS5NZW1iZXISCwoDcHRzGAQgASgEIpwBChJTZW5kTWVzc2FnZVJlcXVlc3QSEgoKY2hhbm5lbF9pZBgCIAEoBhIPCgdjb250ZW50GAMgASgJEg0KBW5vbmNlGAQgASgGEhMKC3JlcGx5X3RvX2lkGAUgASgGEjcKC2F0dGFjaG1lbnRzGAYgAygLMiIua2l0c3VsYW4ubWVzc2FnZS52MS5BdHRhY2htZW50UmVmSgQIARACIlEKE1NlbmRNZXNzYWdlUmVzcG9uc2USLQoHbWVzc2FnZRgBIAEoCzIcLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZRILCgNwdHMYAiABKAQiaQoSRWRpdE1lc3NhZ2VSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEgoKbWVzc2FnZV9pZBgDIAEoBhIPCgdjb250ZW50GAQgASgJEhQKDGlzc3VlZF9hdF9tcxgFIAEoA0oECAEQAiJiChNFZGl0TWVzc2FnZVJlc3BvbnNlEi0KB21lc3NhZ2UYASABKAsyHC5raXRzdWxhbi5tZXNzYWdlLnYxLk1lc3NhZ2USCwoDcHRzGAIgASgEEg8KB2FwcGxpZWQYAyABKAgiRgoVRGVsZXRlTWVzc2FnZXNSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEwoLbWVzc2FnZV9pZHMYAyADKAZKBAgBEAIiJQoWRGVsZXRlTWVzc2FnZXNSZXNwb25zZRILCgNwdHMYASABKAQihAEKEUdldEhpc3RvcnlSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEwoJYmVmb3JlX2lkGAMgASgGSAASEgoIYWZ0ZXJfaWQYBCABKAZIABITCglhcm91bmRfaWQYBSABKAZIABINCgVsaW1pdBgGIAEoDUIICgZhbmNob3JKBAgBEAIi8wEKEkdldEhpc3RvcnlSZXNwb25zZRIuCghtZXNzYWdlcxgBIAMoCzIcLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZRIpCgV1c2VycxgCIAMoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXISKgoHbWVtYmVycxgDIAMoCzIZLmtpdHN1bGFuLmd1aWxkLnYxLk1lbWJlchIRCgloYXNfb2xkZXIYBCABKAgSEQoJaGFzX25ld2VyGAUgASgIEjAKBXN0YXRlGAYgASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsU3RhdGUiTwoTR2V0SGlzdG9yaWVzUmVxdWVzdBI4CghyZXF1ZXN0cxgBIAMoCzImLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0SGlzdG9yeVJlcXVlc3QipAEKFEdldEhpc3Rvcmllc1Jlc3BvbnNlEjUKCGNoYW5uZWxzGAEgAygLMiMua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsSGlzdG9yeRIpCgV1c2VycxgCIAMoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXISKgoHbWVtYmVycxgDIAMoCzIZLmtpdHN1bGFuLmd1aWxkLnYxLk1lbWJlciKMAQoOQ2hhbm5lbEhpc3RvcnkSEgoKY2hhbm5lbF9pZBgBIAEoBhIwCgRwYWdlGAIgASgLMiAua2l0c3VsYW4ubWVzc2FnZS52MS5IaXN0b3J5UGFnZUgAEioKBWVycm9yGAMgASgLMhkua2l0c3VsYW4uY29tbW9uLnYxLkVycm9ySABCCAoGcmVzdWx0IpUBCgtIaXN0b3J5UGFnZRIuCghtZXNzYWdlcxgBIAMoCzIcLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZRIRCgloYXNfb2xkZXIYAiABKAgSEQoJaGFzX25ld2VyGAMgASgIEjAKBXN0YXRlGAQgASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsU3RhdGUiZwoYR2V0Q2hhbm5lbENoYW5nZXNSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEQoJc2luY2VfcHRzGAMgASgEEg0KBWxpbWl0GAQgASgNEg8KB21heF9sYWcYBSABKA1KBAgBEAIilgEKGUdldENoYW5uZWxDaGFuZ2VzUmVzcG9uc2USNgoHY2hhbmdlcxgBIAEoCzIjLmtpdHN1bGFuLm1lc3NhZ2UudjEuQ2hhbm5lbENoYW5nZXNIABI3Cgh0b29fbG9uZxgCIAEoCzIjLmtpdHN1bGFuLm1lc3NhZ2UudjEuQ2hhbm5lbFRvb0xvbmdIAEIICgZyZXN1bHQiPgoOQWNrUmVhZFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgCIAEoBhISCgptZXNzYWdlX2lkGAMgASgGSgQIARACIkUKD0Fja1JlYWRSZXNwb25zZRIyCgpyZWFkX3N0YXRlGAEgASgLMh4ua2l0c3VsYW4ubWVzc2FnZS52MS5SZWFkU3RhdGUiOQoPTWVzc2FnZVJldmlzaW9uEg8KB2NvbnRlbnQYASABKAkSFQoNY3JlYXRlZF9hdF9tcxgCIAEoAyJKChpHZXRNZXNzYWdlUmV2aXNpb25zUmVxdWVzdBISCgpjaGFubmVsX2lkGAIgASgGEhIKCm1lc3NhZ2VfaWQYAyABKAZKBAgBEAIiVgobR2V0TWVzc2FnZVJldmlzaW9uc1Jlc3BvbnNlEjcKCXJldmlzaW9ucxgBIAMoCzIkLmtpdHN1bGFuLm1lc3NhZ2UudjEuTWVzc2FnZVJldmlzaW9uIlEKEkFkZFJlYWN0aW9uUmVxdWVzdBISCgpjaGFubmVsX2lkGAIgASgGEhIKCm1lc3NhZ2VfaWQYAyABKAYSDQoFZW1vamkYBCABKAlKBAgBEAIiIgoTQWRkUmVhY3Rpb25SZXNwb25zZRILCgNwdHMYASABKAQiVAoVUmVtb3ZlUmVhY3Rpb25SZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEgoKbWVzc2FnZV9pZBgDIAEoBhINCgVlbW9qaRgEIAEoCUoECAEQAiIlChZSZW1vdmVSZWFjdGlvblJlc3BvbnNlEgsKA3B0cxgBIAEoBCJBChFQaW5NZXNzYWdlUmVxdWVzdBISCgpjaGFubmVsX2lkGAIgASgGEhIKCm1lc3NhZ2VfaWQYAyABKAZKBAgBEAIiIQoSUGluTWVzc2FnZVJlc3BvbnNlEgsKA3B0cxgBIAEoBCJDChNVbnBpbk1lc3NhZ2VSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAYSEgoKbWVzc2FnZV9pZBgDIAEoBkoECAEQAiIjChRVbnBpbk1lc3NhZ2VSZXNwb25zZRILCgNwdHMYASABKAQiNAoYR2V0UGlubmVkTWVzc2FnZXNSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYAiABKAZKBAgBEAIi1AEKGUdldFBpbm5lZE1lc3NhZ2VzUmVzcG9uc2USLgoIbWVzc2FnZXMYASADKAsyHC5raXRzdWxhbi5tZXNzYWdlLnYxLk1lc3NhZ2USKQoFdXNlcnMYAiADKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyEioKB21lbWJlcnMYAyADKAsyGS5raXRzdWxhbi5ndWlsZC52MS5NZW1iZXISMAoFc3RhdGUYBCABKAsyIS5raXRzdWxhbi5tZXNzYWdlLnYxLkNoYW5uZWxTdGF0ZSJICh5SZXF1ZXN0QXR0YWNobWVudFVwbG9hZFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhISCgpzaXplX2J5dGVzGAIgASgEInEKH1JlcXVlc3RBdHRhY2htZW50VXBsb2FkUmVzcG9uc2USEgoKdXBsb2FkX3VybBgBIAEoCRIQCghwYXNzcG9ydBgCIAEoCRIRCgltYXhfYnl0ZXMYAyABKAQSFQoNZXhwaXJlc19hdF9tcxgEIAEoAyIwChpHZXRBdHRhY2htZW50VGlja2V0UmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGIjMKHUdldEF0dGFjaG1lbnRTd2FybVBhc3NSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYiWwoeR2V0QXR0YWNobWVudFN3YXJtUGFzc1Jlc3BvbnNlEhAKCGJsb2JfdXJsGAEgASgJEhAKCHBhc3Nwb3J0GAIgASgJEhUKDWV4cGlyZXNfYXRfbXMYAyABKAMiUwoVU3VwcHJlc3NFbWJlZHNSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKbWVzc2FnZV9pZBgCIAEoBhISCgpzdXBwcmVzc2VkGAMgASgIIiUKFlN1cHByZXNzRW1iZWRzUmVzcG9uc2USCwoDcHRzGAEgASgEIlgKG0dldEF0dGFjaG1lbnRUaWNrZXRSZXNwb25zZRIQCghibG9iX3VybBgBIAEoCRIQCghwYXNzcG9ydBgCIAEoCRIVCg1leHBpcmVzX2F0X21zGAMgASgDKmoKCUVtYmVkS2luZBIaChZFTUJFRF9LSU5EX1VOU1BFQ0lGSUVEEAASEwoPRU1CRURfS0lORF9MSU5LEAESFgoSRU1CRURfS0lORF9BUlRJQ0xFEAISFAoQRU1CRURfS0lORF9JTUFHRRADMpEPCg5NZXNzYWdlU2VydmljZRJlCgtTZW5kTWVzc2FnZRInLmtpdHN1bGFuLm1lc3NhZ2UudjEuU2VuZE1lc3NhZ2VSZXF1ZXN0Gigua2l0c3VsYW4ubWVzc2FnZS52MS5TZW5kTWVzc2FnZVJlc3BvbnNlIgOQAgISZQoLRWRpdE1lc3NhZ2USJy5raXRzdWxhbi5tZXNzYWdlLnYxLkVkaXRNZXNzYWdlUmVxdWVzdBooLmtpdHN1bGFuLm1lc3NhZ2UudjEuRWRpdE1lc3NhZ2VSZXNwb25zZSIDkAICEm4KDkRlbGV0ZU1lc3NhZ2VzEioua2l0c3VsYW4ubWVzc2FnZS52MS5EZWxldGVNZXNzYWdlc1JlcXVlc3QaKy5raXRzdWxhbi5tZXNzYWdlLnYxLkRlbGV0ZU1lc3NhZ2VzUmVzcG9uc2UiA5ACAhJiCgpHZXRIaXN0b3J5EiYua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRIaXN0b3J5UmVxdWVzdBonLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0SGlzdG9yeVJlc3BvbnNlIgOQAgESaAoMR2V0SGlzdG9yaWVzEigua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRIaXN0b3JpZXNSZXF1ZXN0Gikua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRIaXN0b3JpZXNSZXNwb25zZSIDkAIBEncKEUdldENoYW5uZWxDaGFuZ2VzEi0ua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRDaGFubmVsQ2hhbmdlc1JlcXVlc3QaLi5raXRzdWxhbi5tZXNzYWdlLnYxLkdldENoYW5uZWxDaGFuZ2VzUmVzcG9uc2UiA5ACARJZCgdBY2tSZWFkEiMua2l0c3VsYW4ubWVzc2FnZS52MS5BY2tSZWFkUmVxdWVzdBokLmtpdHN1bGFuLm1lc3NhZ2UudjEuQWNrUmVhZFJlc3BvbnNlIgOQAgISfQoTR2V0TWVzc2FnZVJldmlzaW9ucxIvLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0TWVzc2FnZVJldmlzaW9uc1JlcXVlc3QaMC5raXRzdWxhbi5tZXNzYWdlLnYxLkdldE1lc3NhZ2VSZXZpc2lvbnNSZXNwb25zZSIDkAIBEmUKC0FkZFJlYWN0aW9uEicua2l0c3VsYW4ubWVzc2FnZS52MS5BZGRSZWFjdGlvblJlcXVlc3QaKC5raXRzdWxhbi5tZXNzYWdlLnYxLkFkZFJlYWN0aW9uUmVzcG9uc2UiA5ACAhJuCg5SZW1vdmVSZWFjdGlvbhIqLmtpdHN1bGFuLm1lc3NhZ2UudjEuUmVtb3ZlUmVhY3Rpb25SZXF1ZXN0Gisua2l0c3VsYW4ubWVzc2FnZS52MS5SZW1vdmVSZWFjdGlvblJlc3BvbnNlIgOQAgISYgoKUGluTWVzc2FnZRImLmtpdHN1bGFuLm1lc3NhZ2UudjEuUGluTWVzc2FnZVJlcXVlc3QaJy5raXRzdWxhbi5tZXNzYWdlLnYxLlBpbk1lc3NhZ2VSZXNwb25zZSIDkAICEmgKDFVucGluTWVzc2FnZRIoLmtpdHN1bGFuLm1lc3NhZ2UudjEuVW5waW5NZXNzYWdlUmVxdWVzdBopLmtpdHN1bGFuLm1lc3NhZ2UudjEuVW5waW5NZXNzYWdlUmVzcG9uc2UiA5ACAhKJAQoXUmVxdWVzdEF0dGFjaG1lbnRVcGxvYWQSMy5raXRzdWxhbi5tZXNzYWdlLnYxLlJlcXVlc3RBdHRhY2htZW50VXBsb2FkUmVxdWVzdBo0LmtpdHN1bGFuLm1lc3NhZ2UudjEuUmVxdWVzdEF0dGFjaG1lbnRVcGxvYWRSZXNwb25zZSIDkAIBEn0KE0dldEF0dGFjaG1lbnRUaWNrZXQSLy5raXRzdWxhbi5tZXNzYWdlLnYxLkdldEF0dGFjaG1lbnRUaWNrZXRSZXF1ZXN0GjAua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRBdHRhY2htZW50VGlja2V0UmVzcG9uc2UiA5ACARKGAQoWR2V0QXR0YWNobWVudFN3YXJtUGFzcxIyLmtpdHN1bGFuLm1lc3NhZ2UudjEuR2V0QXR0YWNobWVudFN3YXJtUGFzc1JlcXVlc3QaMy5raXRzdWxhbi5tZXNzYWdlLnYxLkdldEF0dGFjaG1lbnRTd2FybVBhc3NSZXNwb25zZSIDkAIBEncKEUdldFBpbm5lZE1lc3NhZ2VzEi0ua2l0c3VsYW4ubWVzc2FnZS52MS5HZXRQaW5uZWRNZXNzYWdlc1JlcXVlc3QaLi5raXRzdWxhbi5tZXNzYWdlLnYxLkdldFBpbm5lZE1lc3NhZ2VzUmVzcG9uc2UiA5ACARJuCg5TdXBwcmVzc0VtYmVkcxIqLmtpdHN1bGFuLm1lc3NhZ2UudjEuU3VwcHJlc3NFbWJlZHNSZXF1ZXN0Gisua2l0c3VsYW4ubWVzc2FnZS52MS5TdXBwcmVzc0VtYmVkc1Jlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_common_v1_common, file_kitsulan_guild_v1_guild, file_kitsulan_identity_v1_identity]);
 
 /**
  * Вложение — блоб в Kitsunebi (docs/contracts/kitsunebi_passport.md).
@@ -136,6 +140,70 @@ export const AttachmentSchema: GenMessage<Attachment> = /*@__PURE__*/
   messageDesc(file_kitsulan_message_v1_message, 0);
 
 /**
+ * Превью ссылки (Ш6в): карточку собрал Kitsunebi по OpenGraph, Twitter-карточкам
+ * и `<title>`. Плееров и встроенных страниц нет (Р225).
+ *
+ * @generated from message kitsulan.message.v1.Embed
+ */
+export type Embed = Message$1<"kitsulan.message.v1.Embed"> & {
+  /**
+   * @generated from field: kitsulan.message.v1.EmbedKind kind = 1;
+   */
+  kind: EmbedKind;
+
+  /**
+   * Ссылка из текста сообщения.
+   *
+   * @generated from field: string url = 2;
+   */
+  url: string;
+
+  /**
+   * До 256 символов; пусто — нет.
+   *
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * До 400 символов; пусто — нет.
+   *
+   * @generated from field: string description = 4;
+   */
+  description: string;
+
+  /**
+   * Название сайта или его имя хоста; до 100 символов.
+   *
+   * @generated from field: string site_name = 5;
+   */
+  siteName: string;
+
+  /**
+   * Цвет сайта RGB (`theme-color`); не задан — нет.
+   *
+   * @generated from field: optional fixed32 color = 6;
+   */
+  color?: number | undefined;
+
+  /**
+   * Картинка — файл неймспейса сообщения (Р223): Kitsunebi перекодировал её в
+   * WebP до 1200×630, качают её по тому же билету, что вложения. `file_name`
+   * пуст. Не задана — без картинки.
+   *
+   * @generated from field: kitsulan.message.v1.Attachment image = 7;
+   */
+  image?: Attachment | undefined;
+};
+
+/**
+ * Describes the message kitsulan.message.v1.Embed.
+ * Use `create(EmbedSchema)` to create a new message.
+ */
+export const EmbedSchema: GenMessage<Embed> = /*@__PURE__*/
+  messageDesc(file_kitsulan_message_v1_message, 1);
+
+/**
  * Краткий вид сообщения, на которое ответили.
  *
  * @generated from message kitsulan.message.v1.ReplyPreview
@@ -178,7 +246,7 @@ export type ReplyPreview = Message$1<"kitsulan.message.v1.ReplyPreview"> & {
  * Use `create(ReplyPreviewSchema)` to create a new message.
  */
 export const ReplyPreviewSchema: GenMessage<ReplyPreview> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 1);
+  messageDesc(file_kitsulan_message_v1_message, 2);
 
 /**
  * @generated from message kitsulan.message.v1.Message
@@ -271,6 +339,22 @@ export type Message = Message$1<"kitsulan.message.v1.Message"> & {
    * @generated from field: int64 pinned_at_ms = 14;
    */
   pinnedAtMs: bigint;
+
+  /**
+   * Превью ссылок (Ш6в) в порядке ссылок в тексте, не больше 5. Ссылки в коде,
+   * под спойлером и в `<…>` не разворачиваются. Правка оставляет превью тех
+   * ссылок, что остались в тексте, и разворачивает новые.
+   *
+   * @generated from field: repeated kitsulan.message.v1.Embed embeds = 15;
+   */
+  embeds: Embed[];
+
+  /**
+   * Превью убраны (Р226, `SuppressEmbeds`): их нет и после правки.
+   *
+   * @generated from field: bool embeds_suppressed = 16;
+   */
+  embedsSuppressed: boolean;
 };
 
 /**
@@ -278,7 +362,7 @@ export type Message = Message$1<"kitsulan.message.v1.Message"> & {
  * Use `create(MessageSchema)` to create a new message.
  */
 export const MessageSchema: GenMessage<Message> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 2);
+  messageDesc(file_kitsulan_message_v1_message, 3);
 
 /**
  * Реакции сообщения одним эмодзи.
@@ -314,7 +398,7 @@ export type Reaction = Message$1<"kitsulan.message.v1.Reaction"> & {
  * Use `create(ReactionSchema)` to create a new message.
  */
 export const ReactionSchema: GenMessage<Reaction> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 3);
+  messageDesc(file_kitsulan_message_v1_message, 4);
 
 /**
  * Состояние потока сообщений канала. Метаданные канала — `guild.v1.Channel`,
@@ -353,7 +437,7 @@ export type ChannelState = Message$1<"kitsulan.message.v1.ChannelState"> & {
  * Use `create(ChannelStateSchema)` to create a new message.
  */
 export const ChannelStateSchema: GenMessage<ChannelState> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 4);
+  messageDesc(file_kitsulan_message_v1_message, 5);
 
 /**
  * Прочитанное в канале.
@@ -398,7 +482,7 @@ export type ReadState = Message$1<"kitsulan.message.v1.ReadState"> & {
  * Use `create(ReadStateSchema)` to create a new message.
  */
 export const ReadStateSchema: GenMessage<ReadState> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 5);
+  messageDesc(file_kitsulan_message_v1_message, 6);
 
 /**
  * Вложение в запросе: блоб уже загружен в Kitsunebi по паспорту.
@@ -436,7 +520,7 @@ export type AttachmentRef = Message$1<"kitsulan.message.v1.AttachmentRef"> & {
  * Use `create(AttachmentRefSchema)` to create a new message.
  */
 export const AttachmentRefSchema: GenMessage<AttachmentRef> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 6);
+  messageDesc(file_kitsulan_message_v1_message, 7);
 
 /**
  * Одно изменение канала при догонке.
@@ -481,7 +565,7 @@ export type ChannelChange = Message$1<"kitsulan.message.v1.ChannelChange"> & {
  * Use `create(ChannelChangeSchema)` to create a new message.
  */
 export const ChannelChangeSchema: GenMessage<ChannelChange> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 7);
+  messageDesc(file_kitsulan_message_v1_message, 8);
 
 /**
  * @generated from message kitsulan.message.v1.DeletedMessages
@@ -498,7 +582,7 @@ export type DeletedMessages = Message$1<"kitsulan.message.v1.DeletedMessages"> &
  * Use `create(DeletedMessagesSchema)` to create a new message.
  */
 export const DeletedMessagesSchema: GenMessage<DeletedMessages> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 8);
+  messageDesc(file_kitsulan_message_v1_message, 9);
 
 /**
  * Изменения канала после `since_pts` по порядку.
@@ -541,7 +625,7 @@ export type ChannelChanges = Message$1<"kitsulan.message.v1.ChannelChanges"> & {
  * Use `create(ChannelChangesSchema)` to create a new message.
  */
 export const ChannelChangesSchema: GenMessage<ChannelChanges> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 9);
+  messageDesc(file_kitsulan_message_v1_message, 10);
 
 /**
  * Изменений слишком много или сервер их уже не хранит: клиент выбрасывает
@@ -578,7 +662,7 @@ export type ChannelTooLong = Message$1<"kitsulan.message.v1.ChannelTooLong"> & {
  * Use `create(ChannelTooLongSchema)` to create a new message.
  */
 export const ChannelTooLongSchema: GenMessage<ChannelTooLong> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 10);
+  messageDesc(file_kitsulan_message_v1_message, 11);
 
 /**
  * @generated from message kitsulan.message.v1.SendMessageRequest
@@ -621,7 +705,7 @@ export type SendMessageRequest = Message$1<"kitsulan.message.v1.SendMessageReque
  * Use `create(SendMessageRequestSchema)` to create a new message.
  */
 export const SendMessageRequestSchema: GenMessage<SendMessageRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 11);
+  messageDesc(file_kitsulan_message_v1_message, 12);
 
 /**
  * @generated from message kitsulan.message.v1.SendMessageResponse
@@ -646,7 +730,7 @@ export type SendMessageResponse = Message$1<"kitsulan.message.v1.SendMessageResp
  * Use `create(SendMessageResponseSchema)` to create a new message.
  */
 export const SendMessageResponseSchema: GenMessage<SendMessageResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 12);
+  messageDesc(file_kitsulan_message_v1_message, 13);
 
 /**
  * @generated from message kitsulan.message.v1.EditMessageRequest
@@ -682,7 +766,7 @@ export type EditMessageRequest = Message$1<"kitsulan.message.v1.EditMessageReque
  * Use `create(EditMessageRequestSchema)` to create a new message.
  */
 export const EditMessageRequestSchema: GenMessage<EditMessageRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 13);
+  messageDesc(file_kitsulan_message_v1_message, 14);
 
 /**
  * @generated from message kitsulan.message.v1.EditMessageResponse
@@ -711,7 +795,7 @@ export type EditMessageResponse = Message$1<"kitsulan.message.v1.EditMessageResp
  * Use `create(EditMessageResponseSchema)` to create a new message.
  */
 export const EditMessageResponseSchema: GenMessage<EditMessageResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 14);
+  messageDesc(file_kitsulan_message_v1_message, 15);
 
 /**
  * @generated from message kitsulan.message.v1.DeleteMessagesRequest
@@ -733,7 +817,7 @@ export type DeleteMessagesRequest = Message$1<"kitsulan.message.v1.DeleteMessage
  * Use `create(DeleteMessagesRequestSchema)` to create a new message.
  */
 export const DeleteMessagesRequestSchema: GenMessage<DeleteMessagesRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 15);
+  messageDesc(file_kitsulan_message_v1_message, 16);
 
 /**
  * @generated from message kitsulan.message.v1.DeleteMessagesResponse
@@ -752,7 +836,7 @@ export type DeleteMessagesResponse = Message$1<"kitsulan.message.v1.DeleteMessag
  * Use `create(DeleteMessagesResponseSchema)` to create a new message.
  */
 export const DeleteMessagesResponseSchema: GenMessage<DeleteMessagesResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 16);
+  messageDesc(file_kitsulan_message_v1_message, 17);
 
 /**
  * @generated from message kitsulan.message.v1.GetHistoryRequest
@@ -808,7 +892,7 @@ export type GetHistoryRequest = Message$1<"kitsulan.message.v1.GetHistoryRequest
  * Use `create(GetHistoryRequestSchema)` to create a new message.
  */
 export const GetHistoryRequestSchema: GenMessage<GetHistoryRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 17);
+  messageDesc(file_kitsulan_message_v1_message, 18);
 
 /**
  * @generated from message kitsulan.message.v1.GetHistoryResponse
@@ -856,7 +940,7 @@ export type GetHistoryResponse = Message$1<"kitsulan.message.v1.GetHistoryRespon
  * Use `create(GetHistoryResponseSchema)` to create a new message.
  */
 export const GetHistoryResponseSchema: GenMessage<GetHistoryResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 18);
+  messageDesc(file_kitsulan_message_v1_message, 19);
 
 /**
  * @generated from message kitsulan.message.v1.GetHistoriesRequest
@@ -876,7 +960,7 @@ export type GetHistoriesRequest = Message$1<"kitsulan.message.v1.GetHistoriesReq
  * Use `create(GetHistoriesRequestSchema)` to create a new message.
  */
 export const GetHistoriesRequestSchema: GenMessage<GetHistoriesRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 19);
+  messageDesc(file_kitsulan_message_v1_message, 20);
 
 /**
  * @generated from message kitsulan.message.v1.GetHistoriesResponse
@@ -908,7 +992,7 @@ export type GetHistoriesResponse = Message$1<"kitsulan.message.v1.GetHistoriesRe
  * Use `create(GetHistoriesResponseSchema)` to create a new message.
  */
 export const GetHistoriesResponseSchema: GenMessage<GetHistoriesResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 20);
+  messageDesc(file_kitsulan_message_v1_message, 21);
 
 /**
  * @generated from message kitsulan.message.v1.ChannelHistory
@@ -944,7 +1028,7 @@ export type ChannelHistory = Message$1<"kitsulan.message.v1.ChannelHistory"> & {
  * Use `create(ChannelHistorySchema)` to create a new message.
  */
 export const ChannelHistorySchema: GenMessage<ChannelHistory> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 21);
+  messageDesc(file_kitsulan_message_v1_message, 22);
 
 /**
  * Окно истории канала — `GetHistoryResponse` без людей.
@@ -980,7 +1064,7 @@ export type HistoryPage = Message$1<"kitsulan.message.v1.HistoryPage"> & {
  * Use `create(HistoryPageSchema)` to create a new message.
  */
 export const HistoryPageSchema: GenMessage<HistoryPage> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 22);
+  messageDesc(file_kitsulan_message_v1_message, 23);
 
 /**
  * @generated from message kitsulan.message.v1.GetChannelChangesRequest
@@ -1021,7 +1105,7 @@ export type GetChannelChangesRequest = Message$1<"kitsulan.message.v1.GetChannel
  * Use `create(GetChannelChangesRequestSchema)` to create a new message.
  */
 export const GetChannelChangesRequestSchema: GenMessage<GetChannelChangesRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 23);
+  messageDesc(file_kitsulan_message_v1_message, 24);
 
 /**
  * @generated from message kitsulan.message.v1.GetChannelChangesResponse
@@ -1050,7 +1134,7 @@ export type GetChannelChangesResponse = Message$1<"kitsulan.message.v1.GetChanne
  * Use `create(GetChannelChangesResponseSchema)` to create a new message.
  */
 export const GetChannelChangesResponseSchema: GenMessage<GetChannelChangesResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 24);
+  messageDesc(file_kitsulan_message_v1_message, 25);
 
 /**
  * @generated from message kitsulan.message.v1.AckReadRequest
@@ -1072,7 +1156,7 @@ export type AckReadRequest = Message$1<"kitsulan.message.v1.AckReadRequest"> & {
  * Use `create(AckReadRequestSchema)` to create a new message.
  */
 export const AckReadRequestSchema: GenMessage<AckReadRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 25);
+  messageDesc(file_kitsulan_message_v1_message, 26);
 
 /**
  * @generated from message kitsulan.message.v1.AckReadResponse
@@ -1089,7 +1173,7 @@ export type AckReadResponse = Message$1<"kitsulan.message.v1.AckReadResponse"> &
  * Use `create(AckReadResponseSchema)` to create a new message.
  */
 export const AckReadResponseSchema: GenMessage<AckReadResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 26);
+  messageDesc(file_kitsulan_message_v1_message, 27);
 
 /**
  * Версия сообщения до правки.
@@ -1115,7 +1199,7 @@ export type MessageRevision = Message$1<"kitsulan.message.v1.MessageRevision"> &
  * Use `create(MessageRevisionSchema)` to create a new message.
  */
 export const MessageRevisionSchema: GenMessage<MessageRevision> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 27);
+  messageDesc(file_kitsulan_message_v1_message, 28);
 
 /**
  * @generated from message kitsulan.message.v1.GetMessageRevisionsRequest
@@ -1137,7 +1221,7 @@ export type GetMessageRevisionsRequest = Message$1<"kitsulan.message.v1.GetMessa
  * Use `create(GetMessageRevisionsRequestSchema)` to create a new message.
  */
 export const GetMessageRevisionsRequestSchema: GenMessage<GetMessageRevisionsRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 28);
+  messageDesc(file_kitsulan_message_v1_message, 29);
 
 /**
  * @generated from message kitsulan.message.v1.GetMessageRevisionsResponse
@@ -1156,7 +1240,7 @@ export type GetMessageRevisionsResponse = Message$1<"kitsulan.message.v1.GetMess
  * Use `create(GetMessageRevisionsResponseSchema)` to create a new message.
  */
 export const GetMessageRevisionsResponseSchema: GenMessage<GetMessageRevisionsResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 29);
+  messageDesc(file_kitsulan_message_v1_message, 30);
 
 /**
  * @generated from message kitsulan.message.v1.AddReactionRequest
@@ -1185,7 +1269,7 @@ export type AddReactionRequest = Message$1<"kitsulan.message.v1.AddReactionReque
  * Use `create(AddReactionRequestSchema)` to create a new message.
  */
 export const AddReactionRequestSchema: GenMessage<AddReactionRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 30);
+  messageDesc(file_kitsulan_message_v1_message, 31);
 
 /**
  * @generated from message kitsulan.message.v1.AddReactionResponse
@@ -1205,7 +1289,7 @@ export type AddReactionResponse = Message$1<"kitsulan.message.v1.AddReactionResp
  * Use `create(AddReactionResponseSchema)` to create a new message.
  */
 export const AddReactionResponseSchema: GenMessage<AddReactionResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 31);
+  messageDesc(file_kitsulan_message_v1_message, 32);
 
 /**
  * @generated from message kitsulan.message.v1.RemoveReactionRequest
@@ -1232,7 +1316,7 @@ export type RemoveReactionRequest = Message$1<"kitsulan.message.v1.RemoveReactio
  * Use `create(RemoveReactionRequestSchema)` to create a new message.
  */
 export const RemoveReactionRequestSchema: GenMessage<RemoveReactionRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 32);
+  messageDesc(file_kitsulan_message_v1_message, 33);
 
 /**
  * @generated from message kitsulan.message.v1.RemoveReactionResponse
@@ -1251,7 +1335,7 @@ export type RemoveReactionResponse = Message$1<"kitsulan.message.v1.RemoveReacti
  * Use `create(RemoveReactionResponseSchema)` to create a new message.
  */
 export const RemoveReactionResponseSchema: GenMessage<RemoveReactionResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 33);
+  messageDesc(file_kitsulan_message_v1_message, 34);
 
 /**
  * @generated from message kitsulan.message.v1.PinMessageRequest
@@ -1273,7 +1357,7 @@ export type PinMessageRequest = Message$1<"kitsulan.message.v1.PinMessageRequest
  * Use `create(PinMessageRequestSchema)` to create a new message.
  */
 export const PinMessageRequestSchema: GenMessage<PinMessageRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 34);
+  messageDesc(file_kitsulan_message_v1_message, 35);
 
 /**
  * @generated from message kitsulan.message.v1.PinMessageResponse
@@ -1292,7 +1376,7 @@ export type PinMessageResponse = Message$1<"kitsulan.message.v1.PinMessageRespon
  * Use `create(PinMessageResponseSchema)` to create a new message.
  */
 export const PinMessageResponseSchema: GenMessage<PinMessageResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 35);
+  messageDesc(file_kitsulan_message_v1_message, 36);
 
 /**
  * @generated from message kitsulan.message.v1.UnpinMessageRequest
@@ -1314,7 +1398,7 @@ export type UnpinMessageRequest = Message$1<"kitsulan.message.v1.UnpinMessageReq
  * Use `create(UnpinMessageRequestSchema)` to create a new message.
  */
 export const UnpinMessageRequestSchema: GenMessage<UnpinMessageRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 36);
+  messageDesc(file_kitsulan_message_v1_message, 37);
 
 /**
  * @generated from message kitsulan.message.v1.UnpinMessageResponse
@@ -1333,7 +1417,7 @@ export type UnpinMessageResponse = Message$1<"kitsulan.message.v1.UnpinMessageRe
  * Use `create(UnpinMessageResponseSchema)` to create a new message.
  */
 export const UnpinMessageResponseSchema: GenMessage<UnpinMessageResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 37);
+  messageDesc(file_kitsulan_message_v1_message, 38);
 
 /**
  * @generated from message kitsulan.message.v1.GetPinnedMessagesRequest
@@ -1350,7 +1434,7 @@ export type GetPinnedMessagesRequest = Message$1<"kitsulan.message.v1.GetPinnedM
  * Use `create(GetPinnedMessagesRequestSchema)` to create a new message.
  */
 export const GetPinnedMessagesRequestSchema: GenMessage<GetPinnedMessagesRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 38);
+  messageDesc(file_kitsulan_message_v1_message, 39);
 
 /**
  * @generated from message kitsulan.message.v1.GetPinnedMessagesResponse
@@ -1387,7 +1471,7 @@ export type GetPinnedMessagesResponse = Message$1<"kitsulan.message.v1.GetPinned
  * Use `create(GetPinnedMessagesResponseSchema)` to create a new message.
  */
 export const GetPinnedMessagesResponseSchema: GenMessage<GetPinnedMessagesResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 39);
+  messageDesc(file_kitsulan_message_v1_message, 40);
 
 /**
  * @generated from message kitsulan.message.v1.RequestAttachmentUploadRequest
@@ -1411,7 +1495,7 @@ export type RequestAttachmentUploadRequest = Message$1<"kitsulan.message.v1.Requ
  * Use `create(RequestAttachmentUploadRequestSchema)` to create a new message.
  */
 export const RequestAttachmentUploadRequestSchema: GenMessage<RequestAttachmentUploadRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 40);
+  messageDesc(file_kitsulan_message_v1_message, 41);
 
 /**
  * @generated from message kitsulan.message.v1.RequestAttachmentUploadResponse
@@ -1446,7 +1530,7 @@ export type RequestAttachmentUploadResponse = Message$1<"kitsulan.message.v1.Req
  * Use `create(RequestAttachmentUploadResponseSchema)` to create a new message.
  */
 export const RequestAttachmentUploadResponseSchema: GenMessage<RequestAttachmentUploadResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 41);
+  messageDesc(file_kitsulan_message_v1_message, 42);
 
 /**
  * @generated from message kitsulan.message.v1.GetAttachmentTicketRequest
@@ -1463,7 +1547,7 @@ export type GetAttachmentTicketRequest = Message$1<"kitsulan.message.v1.GetAttac
  * Use `create(GetAttachmentTicketRequestSchema)` to create a new message.
  */
 export const GetAttachmentTicketRequestSchema: GenMessage<GetAttachmentTicketRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 42);
+  messageDesc(file_kitsulan_message_v1_message, 43);
 
 /**
  * @generated from message kitsulan.message.v1.GetAttachmentSwarmPassRequest
@@ -1480,7 +1564,7 @@ export type GetAttachmentSwarmPassRequest = Message$1<"kitsulan.message.v1.GetAt
  * Use `create(GetAttachmentSwarmPassRequestSchema)` to create a new message.
  */
 export const GetAttachmentSwarmPassRequestSchema: GenMessage<GetAttachmentSwarmPassRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 43);
+  messageDesc(file_kitsulan_message_v1_message, 44);
 
 /**
  * @generated from message kitsulan.message.v1.GetAttachmentSwarmPassResponse
@@ -1510,7 +1594,56 @@ export type GetAttachmentSwarmPassResponse = Message$1<"kitsulan.message.v1.GetA
  * Use `create(GetAttachmentSwarmPassResponseSchema)` to create a new message.
  */
 export const GetAttachmentSwarmPassResponseSchema: GenMessage<GetAttachmentSwarmPassResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 44);
+  messageDesc(file_kitsulan_message_v1_message, 45);
+
+/**
+ * @generated from message kitsulan.message.v1.SuppressEmbedsRequest
+ */
+export type SuppressEmbedsRequest = Message$1<"kitsulan.message.v1.SuppressEmbedsRequest"> & {
+  /**
+   * @generated from field: fixed64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * @generated from field: fixed64 message_id = 2;
+   */
+  messageId: bigint;
+
+  /**
+   * true — убрать, false — вернуть.
+   *
+   * @generated from field: bool suppressed = 3;
+   */
+  suppressed: boolean;
+};
+
+/**
+ * Describes the message kitsulan.message.v1.SuppressEmbedsRequest.
+ * Use `create(SuppressEmbedsRequestSchema)` to create a new message.
+ */
+export const SuppressEmbedsRequestSchema: GenMessage<SuppressEmbedsRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_message_v1_message, 46);
+
+/**
+ * @generated from message kitsulan.message.v1.SuppressEmbedsResponse
+ */
+export type SuppressEmbedsResponse = Message$1<"kitsulan.message.v1.SuppressEmbedsResponse"> & {
+  /**
+   * Изменение канала; событие `MessageUpdated` с тем же `pts` клиент
+   * пропускает. 0 — уже так.
+   *
+   * @generated from field: uint64 pts = 1;
+   */
+  pts: bigint;
+};
+
+/**
+ * Describes the message kitsulan.message.v1.SuppressEmbedsResponse.
+ * Use `create(SuppressEmbedsResponseSchema)` to create a new message.
+ */
+export const SuppressEmbedsResponseSchema: GenMessage<SuppressEmbedsResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_message_v1_message, 47);
 
 /**
  * @generated from message kitsulan.message.v1.GetAttachmentTicketResponse
@@ -1539,7 +1672,45 @@ export type GetAttachmentTicketResponse = Message$1<"kitsulan.message.v1.GetAtta
  * Use `create(GetAttachmentTicketResponseSchema)` to create a new message.
  */
 export const GetAttachmentTicketResponseSchema: GenMessage<GetAttachmentTicketResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_message_v1_message, 45);
+  messageDesc(file_kitsulan_message_v1_message, 48);
+
+/**
+ * @generated from enum kitsulan.message.v1.EmbedKind
+ */
+export enum EmbedKind {
+  /**
+   * @generated from enum value: EMBED_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Ссылка: заголовок, описание и маленькая картинка сбоку.
+   *
+   * @generated from enum value: EMBED_KIND_LINK = 1;
+   */
+  LINK = 1,
+
+  /**
+   * Статья: большая картинка под текстом (`og:type` article,
+   * `twitter:card` summary_large_image).
+   *
+   * @generated from enum value: EMBED_KIND_ARTICLE = 2;
+   */
+  ARTICLE = 2,
+
+  /**
+   * Ссылка прямо на картинку: только она.
+   *
+   * @generated from enum value: EMBED_KIND_IMAGE = 3;
+   */
+  IMAGE = 3,
+}
+
+/**
+ * Describes the enum kitsulan.message.v1.EmbedKind.
+ */
+export const EmbedKindSchema: GenEnum<EmbedKind> = /*@__PURE__*/
+  enumDesc(file_kitsulan_message_v1_message, 0);
 
 /**
  * @generated from service kitsulan.message.v1.MessageService
@@ -1707,6 +1878,18 @@ export const MessageService: GenService<{
     methodKind: "unary";
     input: typeof GetPinnedMessagesRequestSchema;
     output: typeof GetPinnedMessagesResponseSchema;
+  },
+  /**
+   * Убрать превью ссылок сообщения или вернуть их (Ш6в, Р226): автору, в
+   * гильдии — и с правом PERMISSION_MANAGE_MESSAGES. Вернуть — ссылки
+   * разворачиваются заново. Повтор — успех с `pts` 0.
+   *
+   * @generated from rpc kitsulan.message.v1.MessageService.SuppressEmbeds
+   */
+  suppressEmbeds: {
+    methodKind: "unary";
+    input: typeof SuppressEmbedsRequestSchema;
+    output: typeof SuppressEmbedsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kitsulan_message_v1_message, 0);

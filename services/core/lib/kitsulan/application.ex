@@ -31,6 +31,8 @@ defmodule Kitsulan.Application do
       Kitsulan.Janitor,
       # Снятие ссылок на вложения в Kitsunebi — из очереди, с повторами (Ш6а).
       Kitsulan.Files.Releaser,
+      # Превью ссылок (Ш6в): ссылки сообщений разворачиваются фоном.
+      {Task.Supervisor, name: Kitsulan.Messages.Embeds.Tasks},
       # Сессии шлюза: живут отдельно от соединений ради Resume.
       {Registry, keys: :unique, name: KitsulanWeb.Gateway.Registry},
       # Соединения шлюза по человеку — предел на человека (Р150).
