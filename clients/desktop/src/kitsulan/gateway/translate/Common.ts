@@ -64,11 +64,16 @@ export function corePermissions(mask: unknown): bigint {
 	return result;
 }
 
-/** Маска прав ядра (бит — номер `Permission`) → маска Fluxer десятичной строкой. */
+/**
+ * Маска прав ядра (бит — номер `Permission`) → маска Fluxer десятичной строкой. Список участников
+ * канала у ядра видит каждый, кому виден канал (Р76); у Fluxer на это своё право
+ * `VIEW_CHANNEL_MEMBERS` — оно идёт вместе с `VIEW_CHANNEL` и в редакторе прав не показывается.
+ */
 export function permissions(mask: bigint): string {
 	let result = 0n;
 	for (const [bit, fluxer] of PERMISSION_PAIRS) {
 		if (((mask >> BigInt(bit)) & 1n) === 1n) result |= fluxer;
 	}
+	if ((result & Permissions.VIEW_CHANNEL) !== 0n) result |= Permissions.VIEW_CHANNEL_MEMBERS;
 	return result.toString();
 }
