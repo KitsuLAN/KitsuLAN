@@ -74,13 +74,13 @@ import {type ReactNode, useCallback, useEffect, useMemo, useRef, useState} from 
 
 interface DMChannelViewProps {
 	channelId: string;
-	/** KitsuLAN: чат рядом не в фокусе (Ш5.4г, Р183, Р184) — как у `GuildChannelView`. */
-	pane?: 'main' | 'side';
+	/** KitsuLAN: чат рядом не в фокусе или в отдельном окне (Ш5.4г, Р183–Р185) — как у `GuildChannelView`. */
+	pane?: 'main' | 'side' | 'popout';
 	membersFit?: boolean;
 }
 
 export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: DMChannelViewProps) => {
-	const side = pane === 'side';
+	const side = pane !== 'main';
 	const {i18n} = useLingui();
 	const channel = Channels.getChannel(channelId);
 	const recipientId = channel?.recipientIds?.[0];
@@ -481,7 +481,7 @@ export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: D
 		<Messages
 			key={channel.id}
 			channel={channel}
-			allowAutoAck={!side}
+			allowAutoAck={pane !== 'side'}
 			data-flx="channel.channel-view.dm-channel-view.messages"
 		/>
 	);

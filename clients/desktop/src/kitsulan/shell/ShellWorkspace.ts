@@ -2,16 +2,21 @@
 // Вкладки оболочки (Ш5.4г, Р180): правила — в `@kitsulan/workspace`, здесь — хранение на устройстве,
 // связь с колонкой инстансов и сообщения окон. Видно окно места активной вкладки: выбор вкладки
 // выбирает место колонки, выбор места в колонке показывает его вкладку. Счётчики вкладок — только в
-// памяти, их присылают окна.
+// памяти, их присылают окна. Чат в отдельном окне (Р185) держит окно аккаунта; оболочка говорит ему,
+// какой, и просит поднять окно — щелчком по вкладке или Alt+цифрой.
 
 import type {FrameToShell, TabInfo} from '@app/kitsulan/shell/FrameProtocol';
 import type {ShellSlots} from '@app/kitsulan/shell/ShellSlots';
 import {
 	activateTab,
 	activeTab,
+	attachDetached,
+	channelKey,
 	closeChat,
 	closePane,
 	closeTab,
+	detachedClosed,
+	detachTab,
 	EMPTY_WORKSPACE,
 	focusSlot,
 	frameNavigated,
@@ -24,6 +29,7 @@ import {
 	setLabel,
 	setPaneWeights,
 	showSlot,
+	type Tab,
 	tabForDigit,
 	type Workspace,
 } from '@kitsulan/workspace/src/WorkspaceTabs';
@@ -65,9 +71,20 @@ function save(workspace: Workspace): void {
 
 type Listener = () => void;
 
+/** Вкладка канала `path` места — одна на канал. */
+function tabOf(workspace: Workspace, slotId: string, path: string): Tab | undefined {
+	const key = channelKey(path);
+	return workspace.tabs.find((tab) => tab.slotId === slotId && channelKey(tab.path) === key);
+}
+
+/** Домашний адрес окна: на него встаёт окно, когда единственный чат уходит в отдельное окно. */
+const FRAME_HOME = '/channels/@me';
+
 export class ShellWorkspace {
 	private snapshotValue: WorkspaceSnapshot;
 	private readonly listeners = new Set<Listener>();
+	/** Кто поднимает отдельное окно места: оболочка шлёт его окну `popout-raise`. */
+	private readonly raiseListeners = new Set<(slotId: string) => void>();
 	/** Где окно каждого места сейчас — по его `route`. */
 	private readonly routes = new Map<string, string>();
 
@@ -96,6 +113,19 @@ export class ShellWorkspace {
 
 	readonly snapshot = (): WorkspaceSnapshot => this.snapshotValue;
 
+	/** Просьбы поднять отдельное окно места; возвращает отписку. */
+	onRaise(listener: (slotId: string) => void): () => void {
+		this.raiseListeners.add(listener);
+		return () => this.raiseListeners.delete(listener);
+	}
+
+	/** Вкладка, чей чат в отдельном окне, — её адрес по месту; `null` — у места такой нет. */
+	detachedPathOf(slotId: string): string | null {
+		const {workspace} = this.snapshotValue;
+		const tab = workspace.tabs.find((candidate) => candidate.id === workspace.detached);
+		return tab?.slotId === slotId ? tab.path : null;
+	}
+
 	/** Где окно места сейчас; `null` — окно ещё не сообщило. */
 	routeOf(slotId: string): string | null {
 		return this.routes.get(slotId) ?? null;
@@ -108,8 +138,24 @@ export class ShellWorkspace {
 		return workspace.tabs.find((tab) => tab.id === tabId)?.path ?? '/';
 	}
 
+	/** Выбрать вкладку; вынесенную — поднять её окно (Р185). */
 	activate(tabId: string): void {
-		this.setWorkspace(activateTab(this.snapshotValue.workspace, tabId));
+		const {workspace} = this.snapshotValue;
+		if (tabId === workspace.detached) {
+			this.raise(tabId);
+			return;
+		}
+		this.setWorkspace(activateTab(workspace, tabId));
+	}
+
+	/** «В отдельное окно» (Р187): окно одно — прежний чат возвращается во вкладку (Р186). */
+	detach(tabId: string): void {
+		this.setWorkspace(detachTab(this.snapshotValue.workspace, tabId));
+	}
+
+	/** «Вернуть» — чат снова на экране, его вкладка активная. */
+	attachDetached(): void {
+		this.setWorkspace(attachDetached(this.snapshotValue.workspace));
 	}
 
 	activateDigit(digit: number): void {
@@ -149,7 +195,39 @@ export class ShellWorkspace {
 	}
 
 	open(slotId: string, path: string, activate: boolean): void {
-		this.setWorkspace(openTab(this.snapshotValue.workspace, {id: crypto.randomUUID(), slotId, path, activate}));
+		const {workspace} = this.snapshotValue;
+		const existing = tabOf(workspace, slotId, path);
+		if (activate && existing !== undefined && existing.id === workspace.detached) {
+			this.raise(existing.id);
+			return;
+		}
+		this.setWorkspace(openTab(workspace, {id: crypto.randomUUID(), slotId, path, activate}));
+	}
+
+	private raise(tabId: string): void {
+		const tab = this.snapshotValue.workspace.tabs.find((candidate) => candidate.id === tabId);
+		if (tab !== undefined) for (const listener of this.raiseListeners) listener(tab.slotId);
+	}
+
+	/** «Открыть рядом» из меню канала в окне места: вкладка канала (нет — открывается в фоне) — рядом. */
+	private openBesidePath(slotId: string, path: string): void {
+		const workspace = openTab(this.snapshotValue.workspace, {id: crypto.randomUUID(), slotId, path, activate: false});
+		const tab = tabOf(workspace, slotId, path);
+		if (tab !== undefined) this.setWorkspace(openBeside(workspace, tab.id, 'right'));
+	}
+
+	/**
+	 * «В отдельное окно» из меню канала в окне места: вкладка канала (нет — открывается в фоне)
+	 * уходит в отдельное окно. Показать без неё нечего — окно места встаёт на свой домашний адрес.
+	 */
+	private openPopout(slotId: string, path: string): void {
+		const open = (workspace: Workspace, at: string) =>
+			openTab(workspace, {id: crypto.randomUUID(), slotId, path: at, activate: false});
+		let workspace = open(this.snapshotValue.workspace, path);
+		const tab = tabOf(workspace, slotId, path);
+		if (tab === undefined) return;
+		if (workspace.tabs.length === 1) workspace = open(workspace, FRAME_HOME);
+		this.setWorkspace(detachTab(workspace, tab.id));
 	}
 
 	/** Сообщения окон о вкладках; остальное — колонке. */
@@ -182,6 +260,19 @@ export class ShellWorkspace {
 				if (tab !== undefined) this.closeChat(slotId, tab.id);
 				return true;
 			}
+			case 'open-beside':
+				this.openBesidePath(slotId, message.path);
+				return true;
+			case 'open-popout':
+				this.openPopout(slotId, message.path);
+				return true;
+			// Отчёт об окне, которое уже заменили, — не о нынешнем: сверка по адресу.
+			case 'popout-closed':
+				if (this.detachedPathOf(slotId) === message.path) this.setWorkspace(detachedClosed(this.snapshotValue.workspace));
+				return true;
+			case 'popout-restore':
+				if (this.detachedPathOf(slotId) === message.path) this.attachDetached();
+				return true;
 			default:
 				return false;
 		}

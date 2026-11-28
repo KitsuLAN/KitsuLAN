@@ -4,9 +4,12 @@ import {describe, expect, it} from 'vitest';
 import {
 	activateTab,
 	activeTab,
+	attachDetached,
 	closeChat,
 	closePane,
 	closeTab,
+	detachedClosed,
+	detachTab,
 	displayedChats,
 	displayedSlots,
 	EMPTY_WORKSPACE,
@@ -384,5 +387,114 @@ describe('chats beside', () => {
 
 	it('removing the slot drops its chats', () => {
 		expect(removeSlot(chatting(), 'A').chats).toEqual({});
+	});
+});
+
+describe('chat in a separate window', () => {
+	/** Флуд A вынесен: активна личные B, окно A показывает общий. */
+	function detached(): Workspace {
+		return detachTab(sample(), 'a2');
+	}
+
+	it('keeps the tab in the strip and moves the screen to its neighbour', () => {
+		const ws = detached();
+		expect(ids(ws)).toEqual(['a1', 'b1', 'a2']);
+		expect(ws.detached).toBe('a2');
+		expect(ws.activeTabId).toBe('b1');
+		expect(ws.frameTabs).toEqual({A: 'a1', B: 'b1'});
+		expect(ws.recent).not.toContain('a2');
+	});
+
+	it('does not activate the detached tab: the shell raises its window', () => {
+		const ws = detached();
+		expect(activateTab(ws, 'a2')).toBe(ws);
+	});
+
+	it('has one window: detaching another tab returns the first to the strip', () => {
+		const ws = detachTab(detached(), 'a1');
+		expect(ws.detached).toBe('a1');
+		expect(ws.frameTabs.A).toBe('a2');
+		expect(showSlot(ws, 'A', '/', 'x').activeTabId).toBe('a2');
+	});
+
+	it('closing the window keeps an ordinary tab off screen', () => {
+		const ws = detachedClosed(detached());
+		expect(ws.detached).toBeNull();
+		expect(ws.activeTabId).toBe('b1');
+		expect(ws.recent).toContain('a2');
+	});
+
+	it('restoring puts the chat back on screen', () => {
+		const ws = attachDetached(detached());
+		expect(ws.detached).toBeNull();
+		expect(ws.activeTabId).toBe('a2');
+		expect(ws.frameTabs.A).toBe('a2');
+	});
+
+	it('closing the detached tab closes the window', () => {
+		const ws = closeTab(detached(), 'a2');
+		expect(ids(ws)).toEqual(['a1', 'b1']);
+		expect(ws.detached).toBeNull();
+		expect(ws.activeTabId).toBe('b1');
+	});
+
+	it('closing the last tab on screen brings the detached one back', () => {
+		let ws = openTab(EMPTY_WORKSPACE, {id: 'a1', slotId: 'A', path: '/channels/g/general', activate: true});
+		ws = openTab(ws, {id: 'a2', slotId: 'A', path: '/channels/g/flood', activate: true});
+		ws = closeTab(detachTab(ws, 'a2'), 'a1');
+		expect(ids(ws)).toEqual(['a2']);
+		expect(ws.detached).toBeNull();
+		expect(ws.activeTabId).toBe('a2');
+	});
+
+	it('detaches only a channel or a conversation, never the only tab', () => {
+		const one = openTab(EMPTY_WORKSPACE, {id: 'a1', slotId: 'A', path: '/channels/g/general', activate: true});
+		expect(detachTab(one, 'a1')).toBe(one);
+		const ws = openTab(three(), {id: 'b2', slotId: 'B', path: '/channels/@me', activate: false});
+		expect(detachTab(ws, 'c1')).toBe(ws);
+		expect(detachTab(ws, 'b2')).toBe(ws);
+	});
+
+	it('detaching a chat beside leaves the other chat alone in the window', () => {
+		let ws = openBeside(three(), 'a1', 'left');
+		ws = detachTab(ws, 'a1');
+		expect(ws.chats).toEqual({});
+		expect(ws.activeTabId).toBe('a2');
+		expect(ws.frameTabs.A).toBe('a2');
+	});
+
+	it('detaching the last tab of an account in a split closes its pane', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = detachTab(ws, 'b1');
+		expect(ws.panes).toEqual([]);
+		expect(ws.activeTabId).toBe('a2');
+	});
+
+	it('navigating the window to the detached channel brings the chat back', () => {
+		const ws = frameNavigated(detached(), 'A', '/channels/g/flood/m1');
+		expect(ws.detached).toBeNull();
+		expect(ws.frameTabs.A).toBe('a2');
+		expect(ws.tabs.find((tab) => tab.id === 'a2')?.path).toBe('/channels/g/flood/m1');
+	});
+
+	it('showing an account whose only tab is detached brings it back', () => {
+		let ws = openTab(EMPTY_WORKSPACE, {id: 'a1', slotId: 'A', path: '/channels/g/general', activate: true});
+		ws = openTab(ws, {id: 'b1', slotId: 'B', path: '/channels/@me/dm', activate: true});
+		ws = showSlot(detachTab(ws, 'a1'), 'A', '/', 'x');
+		expect(ws.detached).toBeNull();
+		expect(ws.activeTabId).toBe('a1');
+	});
+
+	it('"open beside" on the detached tab brings it back beside', () => {
+		const ws = openBeside(detachTab(three(), 'a1'), 'a1');
+		expect(ws.detached).toBeNull();
+		expect(displayedChats(ws, 'A').map((tab) => tab.id)).toEqual(['a2', 'a1']);
+		expect(ws.activeTabId).toBe('a1');
+	});
+
+	it('does not survive a reload (R188)', () => {
+		const ws = restoreWorkspace(JSON.parse(JSON.stringify(detached())), new Set(['A', 'B']));
+		expect(ws.detached).toBeNull();
+		expect(ids(ws)).toEqual(['a1', 'b1', 'a2']);
 	});
 });

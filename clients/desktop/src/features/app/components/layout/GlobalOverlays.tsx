@@ -14,6 +14,7 @@ import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Toasts} from '@app/features/ui/toast/Toasts';
 import {LazyPiPOverlay, LazyVoicePopoutHost} from '@app/features/voice/components/LazyVoiceComponents';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
+import {ChatPopoutHost} from '@app/kitsulan/shell/ChatPopout';
 import {handleContextMenu} from '@app/lib/overlay/OverlayContextMenu';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -57,6 +58,8 @@ const GlobalOverlays: React.FC = observer(() => {
 			<Toasts data-flx="app.global-overlays.toasts" />
 			{voiceRuntimeLoaded && <LazyPiPOverlay data-flx="app.global-overlays.pi-p-overlay" />}
 			{voiceRuntimeLoaded && <LazyVoicePopoutHost data-flx="app.global-overlays.voice-popout-host" />}
+			{/* KitsuLAN: чат в отдельном окне (Ш5.4г, г4, Р185). */}
+			<ChatPopoutHost data-flx="app.global-overlays.chat-popout-host" />
 			{isMobile && quickSwitcherBottomSheetLoaded && (
 				<QuickSwitcherBottomSheet
 					isOpen={quickSwitcherOpen}

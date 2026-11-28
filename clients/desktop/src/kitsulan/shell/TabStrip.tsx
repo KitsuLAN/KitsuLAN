@@ -3,7 +3,8 @@
 // собеседника (нет — буквы), подпись и упоминания; подсказка — где вкладка: сообщество и инстанс.
 // Щелчок выбирает, средняя кнопка и крестик закрывают (последнюю — нельзя), перетаскивание меняет
 // порядок, «+» открывает главную инстанса активной вкладки. Меню вкладки и перетаскивание к краю окон —
-// «Открыть рядом» (сплит, Р181).
+// «Открыть рядом» (сплит, Р181). Вкладка чата в отдельном окне — с меткой окна, щелчок поднимает окно
+// (Р185); «В отдельное окно» и «Вернуть из окна» — в меню (Р187).
 
 import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
 import {initials} from '@app/kitsulan/home/initials';
@@ -11,7 +12,7 @@ import {countersKey, type ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspa
 import type {ShellState} from '@app/kitsulan/shell/ShellSlots';
 import {shellText} from '@app/kitsulan/shell/ShellText';
 import styles from '@app/kitsulan/shell/TabStrip.module.css';
-import type {Tab} from '@kitsulan/workspace/src/WorkspaceTabs';
+import {canDetach, type Tab} from '@kitsulan/workspace/src/WorkspaceTabs';
 import {type DragEvent, useEffect, useState, useSyncExternalStore} from 'react';
 
 /** Тип данных перетаскивания вкладки: его принимают полоса (порядок) и края окон (сплит). */
@@ -92,6 +93,7 @@ export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
 				const slot = slots.slots.find((candidate) => candidate.id === tab.slotId);
 				const count = counters.get(countersKey(tab.slotId, tab.path));
 				const selected = tab.id === state.activeTabId;
+				const detached = tab.id === state.detached;
 				const title = tab.label?.title ?? shellText.loading;
 				return (
 					<div
@@ -99,11 +101,14 @@ export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
 						role="tab"
 						tabIndex={selected ? 0 : -1}
 						aria-selected={selected}
-						title={tooltip(tab, slot?.instanceName ?? null)}
+						title={[tooltip(tab, slot?.instanceName ?? null), detached ? shellText.detached : null]
+							.filter(Boolean)
+							.join(' — ')}
 						className={[
 							styles.tab,
 							selected ? styles.tabActive : '',
 							count?.unread === true ? styles.tabUnread : '',
+							detached ? styles.tabDetached : '',
 							dropIndex === index ? styles.dropBefore : '',
 							dropIndex === index + 1 && index === state.tabs.length - 1 ? styles.dropAfter : '',
 						].join(' ')}
@@ -150,6 +155,14 @@ export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
 							)}
 						</span>
 						<span className={styles.title}>{title}</span>
+						{detached && (
+							<svg className={styles.detachedMark} viewBox="0 0 256 256" aria-label={shellText.detached}>
+								<path
+									fill="currentColor"
+									d="M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z"
+								/>
+							</svg>
+						)}
 						{count !== undefined && count.mentions > 0 && (
 							<span className={styles.badge}>{count.mentions > 99 ? '99+' : count.mentions}</span>
 						)}
@@ -204,7 +217,10 @@ export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
 	);
 }
 
-/** Меню вкладки: «Открыть рядом» — для аккаунта не в фокусе, «Закрыть панель» — если он в сплите. */
+/**
+ * Меню вкладки: «Открыть рядом» — для аккаунта не в фокусе, «Закрыть панель» — если он в сплите,
+ * «В отдельное окно» — для канала или беседы, когда есть что показать вместо неё (Р187).
+ */
 function TabContextMenu({
 	menu,
 	workspace,
@@ -229,6 +245,11 @@ function TabContextMenu({
 	const besideable = tab.id !== state.activeTabId && !inChats && (tab.slotId === focusedSlot || !inPanes);
 	if (!narrow && besideable) {
 		items.push({label: shellText.openBeside, run: () => workspace.openBeside(tab.id, 'right')});
+	}
+	if (!narrow && tab.id === state.detached) {
+		items.push({label: shellText.attach, run: () => workspace.attachDetached()});
+	} else if (!narrow && canDetach(tab) && state.tabs.length > 1) {
+		items.push({label: shellText.detach, run: () => workspace.detach(tab.id)});
 	}
 	if (!narrow && inChats) {
 		items.push({label: shellText.closePane, run: () => workspace.closeChat(tab.slotId, tab.id)});

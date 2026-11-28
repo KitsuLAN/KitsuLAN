@@ -31,6 +31,8 @@ export function useChannelComposerGlobalShortcuts({
 	isFocused,
 	handleArrowUpEmpty,
 }: UseChannelComposerGlobalShortcutsParams): void {
+	// KitsuLAN: поле в отдельном окне (Ш5.4г, г4) слушает клавиши своего окна, а не окна аккаунта.
+	const keyTarget = (): Window => editableRef.current?.ownerDocument.defaultView ?? window;
 	useEffect(() => {
 		if (textareaInputDisabled) {
 			return;
@@ -57,9 +59,10 @@ export function useChannelComposerGlobalShortcuts({
 			handle.focus();
 			handle.insertTextAtCursor(event.key);
 		};
-		window.addEventListener('keydown', handleKeyDown);
+		const target = keyTarget();
+		target.addEventListener('keydown', handleKeyDown);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
+			target.removeEventListener('keydown', handleKeyDown);
 		};
 	}, [textareaInputDisabled, isFocused, channel.id]);
 	useEffect(() => {
@@ -85,9 +88,10 @@ export function useChannelComposerGlobalShortcuts({
 			if (handle !== null) handle.focus();
 			handleArrowUpEmpty();
 		};
-		window.addEventListener('keydown', handleKeyDown);
+		const target = keyTarget();
+		target.addEventListener('keydown', handleKeyDown);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
+			target.removeEventListener('keydown', handleKeyDown);
 		};
 	}, [textareaInputDisabled, isFocused, handleArrowUpEmpty, channel.id]);
 	useEffect(() => {
@@ -103,9 +107,10 @@ export function useChannelComposerGlobalShortcuts({
 			ComponentBus.dispatch('ESCAPE_PRESSED', {channelId: channel.id});
 			event.preventDefault();
 		};
-		window.addEventListener('keydown', handleKeyDown);
+		const target = keyTarget();
+		target.addEventListener('keydown', handleKeyDown);
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
+			target.removeEventListener('keydown', handleKeyDown);
 		};
 	}, [channel.id]);
 }

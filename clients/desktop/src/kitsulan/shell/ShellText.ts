@@ -22,6 +22,9 @@ const TEXT = {
 		closePane: 'Закрыть панель',
 		dropLeft: 'Открыть слева',
 		dropRight: 'Открыть справа',
+		detach: 'В отдельное окно',
+		attach: 'Вернуть из окна',
+		detached: 'В отдельном окне',
 	},
 	en: {
 		addInstance: 'Add an instance',
@@ -42,6 +45,9 @@ const TEXT = {
 		closePane: 'Close pane',
 		dropLeft: 'Open on the left',
 		dropRight: 'Open on the right',
+		detach: 'Open in a separate window',
+		attach: 'Bring back from the window',
+		detached: 'In a separate window',
 	},
 } as const;
 

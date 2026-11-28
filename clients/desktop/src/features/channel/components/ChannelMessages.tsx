@@ -210,7 +210,8 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 	});
 	const windowId = Window.windowId;
 	const viewIsStale = Initialization.isStale;
-	const isWindowFocused = Window.isFocused();
+	// KitsuLAN: чат в отдельном окне прочитан, когда в фокусе его окно (Ш5.4г, г4, Р185).
+	const isWindowFocused = channel.id === FrameChats.popoutChannelId ? FrameChats.popoutFocused : Window.isFocused();
 	const isModalOpen = Modal.hasModalOpen();
 	const isGatewayConnected = GatewaySessions.foregroundConnection.isConnected;
 	const selectedChannelId = SelectedChannel.currentChannelId;

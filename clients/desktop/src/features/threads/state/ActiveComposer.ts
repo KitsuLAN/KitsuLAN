@@ -35,6 +35,9 @@ class ActiveComposer {
 	}
 
 	private target(): string | null {
+		// KitsuLAN: в фокусе отдельное окно — цель его поле (Ш5.4г, г4, Р185).
+		const popout = FrameChats.popoutFocused ? FrameChats.popoutChannelId : null;
+		if (popout !== null && this.mounted.has(popout)) return popout;
 		// KitsuLAN: при чатах рядом поле соседнего чата не цель, даже если в него печатали последним:
 		// фокус чата сменили щелчком или вкладкой (Ш5.4г, Р183).
 		const focusedChat = this.focusedChannelId != null && FrameChats.isSide(this.focusedChannelId, Navigation.channelId);

@@ -11,6 +11,10 @@
 //
 // Чаты рядом внутри окна аккаунта (Р183): до двух вкладок одного аккаунта рядом. Чат в фокусе —
 // вкладка, чей адрес окно показывает (`frameTabs`); один адрес — в одном чате.
+//
+// Чат в отдельном окне (Р185–Р188): одна вкладка на всю оболочку (`detached`). Она остаётся в полосе,
+// но не на экране: не активная, не своя вкладка окна, не чат рядом. Отдельное окно открывает и держит
+// окно аккаунта; после перезагрузки его нет — вкладка снова обычная.
 
 /** Подпись вкладки — её присылает окно: оно знает каналы, сообщества и собеседников. */
 export interface TabLabel {
@@ -53,12 +57,22 @@ export interface Workspace {
 	readonly panes: ReadonlyArray<Pane>;
 	/** Место → чаты рядом слева направо; нет — в окне один чат, своя вкладка места. */
 	readonly chats: Readonly<Record<string, ReadonlyArray<Chat>>>;
+	/** Вкладка, чей чат — в отдельном окне; `null` — такого окна нет. */
+	readonly detached: string | null;
 }
 
 export const MAX_PANES = 3;
 export const MAX_CHATS = 2;
 
-export const EMPTY_WORKSPACE: Workspace = {tabs: [], activeTabId: null, frameTabs: {}, recent: [], panes: [], chats: {}};
+export const EMPTY_WORKSPACE: Workspace = {
+	tabs: [],
+	activeTabId: null,
+	frameTabs: {},
+	recent: [],
+	panes: [],
+	chats: {},
+	detached: null,
+};
 
 /**
  * Адрес канала без сообщения: `/channels/<где>/<канал>/<сообщение>` → `/channels/<где>/<канал>`.
@@ -85,11 +99,12 @@ function withoutKey<T>(record: Readonly<Record<string, T>>, key: string): Record
 
 /**
  * Сделать вкладку активной: её окно показывает её адрес, она — самая свежая. При сплите её место
- * получает фокус; места нет на экране — оно встаёт вместо места в фокусе.
+ * получает фокус; места нет на экране — оно встаёт вместо места в фокусе. Вынесенную в отдельное окно
+ * — нет: её окно поднимает оболочка (Р185).
  */
 export function activateTab(workspace: Workspace, id: string): Workspace {
 	const tab = tabById(workspace, id);
-	if (tab === null) return workspace;
+	if (tab === null || id === workspace.detached) return workspace;
 	let panes = workspace.panes;
 	if (panes.length > 0 && !panes.some((pane) => pane.slotId === tab.slotId)) {
 		const focused = activeTab(workspace)?.slotId;
@@ -183,40 +198,91 @@ export function openTab(workspace: Workspace, open: OpenTab): Workspace {
 
 /**
  * Закрыть вкладку. Последнюю не закрыть: окну всегда есть что показать. Вместо активной — соседняя
- * справа, нет её — слева, как в браузере.
+ * справа, нет её — слева, как в браузере. Закрыли последнюю на экране — возвращается вынесенная.
  */
 export function closeTab(workspace: Workspace, id: string): Workspace {
-	const index = workspace.tabs.findIndex((tab) => tab.id === id);
-	if (index < 0 || workspace.tabs.length === 1) return workspace;
-	const closed = workspace.tabs[index];
+	if (!workspace.tabs.some((tab) => tab.id === id) || workspace.tabs.length === 1) return workspace;
 	const tabs = workspace.tabs.filter((tab) => tab.id !== id);
+	// Вынесенная не на экране: закрыть её — закрыть и отдельное окно.
+	if (workspace.detached === id) return {...workspace, tabs, detached: null};
+	const shown = tabs.filter((tab) => tab.id !== workspace.detached);
+	if (shown.length === 0) return {...leaveScreen(undetach(workspace), id, tabs), tabs};
+	return {...leaveScreen(workspace, id, shown), tabs};
+}
+
+/**
+ * Вкладка уходит с экрана — её закрыли или вынесли в отдельное окно: чат рядом, окно места, панель
+ * и фокус обходятся без неё. `shown` — вкладки, которые можно показывать дальше (без неё). Список
+ * вкладок не меняется.
+ */
+function leaveScreen(workspace: Workspace, id: string, shown: ReadonlyArray<Tab>): Workspace {
+	const index = workspace.tabs.findIndex((tab) => tab.id === id);
+	const leaving = workspace.tabs[index];
 	const recent = workspace.recent.filter((other) => other !== id);
 	// Вкладка была чатом рядом — уходит и чат; второй чат остаётся в окне один.
-	const slotChats = workspace.chats[closed.slotId];
+	const slotChats = workspace.chats[leaving.slotId];
 	const otherChat = slotChats?.some((chat) => chat.tabId === id)
 		? slotChats.find((chat) => chat.tabId !== id)?.tabId
 		: undefined;
-	const chats = otherChat === undefined ? workspace.chats : withoutChat(workspace.chats, closed.slotId, id);
+	const chats = otherChat === undefined ? workspace.chats : withoutChat(workspace.chats, leaving.slotId, id);
 	let frameTabs: Record<string, string> = {...workspace.frameTabs};
-	if (frameTabs[closed.slotId] === id) {
+	if (frameTabs[leaving.slotId] === id) {
 		const fallback =
-			otherChat ?? recent.find((other) => tabs.some((tab) => tab.id === other && tab.slotId === closed.slotId));
-		frameTabs = fallback === undefined ? withoutKey(frameTabs, closed.slotId) : {...frameTabs, [closed.slotId]: fallback};
+			otherChat ?? recent.find((other) => shown.some((tab) => tab.id === other && tab.slotId === leaving.slotId));
+		frameTabs = fallback === undefined ? withoutKey(frameTabs, leaving.slotId) : {...frameTabs, [leaving.slotId]: fallback};
 	}
-	// Последняя вкладка места в сплите — уходит и его панель: окну без вкладки нечего показывать.
-	const slotEmptied = !tabs.some((tab) => tab.slotId === closed.slotId);
-	const neighbourSlot = slotEmptied ? neighbourPane(workspace.panes, closed.slotId) : null;
-	const panes = slotEmptied ? withoutPane(workspace.panes, closed.slotId) : workspace.panes;
-	const next: Workspace = {...workspace, tabs, recent, frameTabs, panes, chats};
+	// Последняя вкладка места на экране в сплите — уходит и его панель: окну нечего показывать.
+	const slotEmptied = !shown.some((tab) => tab.slotId === leaving.slotId);
+	const neighbourSlot = slotEmptied ? neighbourPane(workspace.panes, leaving.slotId) : null;
+	const panes = slotEmptied ? withoutPane(workspace.panes, leaving.slotId) : workspace.panes;
+	const next: Workspace = {...workspace, recent, frameTabs, panes, chats};
 	if (workspace.activeTabId !== id) return next;
 	// Фокус остаётся в окне: второй чат рядом.
 	if (otherChat !== undefined) return activateTab({...next, activeTabId: null}, otherChat);
 	// При сплите фокус остаётся в панели: своя следующая вкладка места или соседняя панель.
-	const inPane = workspace.panes.some((pane) => pane.slotId === closed.slotId);
-	const paneSlot = !inPane ? null : slotEmptied ? neighbourSlot : closed.slotId;
+	const inPane = workspace.panes.some((pane) => pane.slotId === leaving.slotId);
+	const paneSlot = !inPane ? null : slotEmptied ? neighbourSlot : leaving.slotId;
 	const paneTab = paneSlot === null ? undefined : frameTabs[paneSlot];
-	const neighbour = paneTab ?? tabs[Math.min(index, tabs.length - 1)].id;
-	return activateTab({...next, activeTabId: null}, neighbour);
+	const showable = new Set(shown.map((tab) => tab.id));
+	const right = workspace.tabs.slice(index + 1).find((tab) => showable.has(tab.id));
+	const left = workspace.tabs.slice(0, index).findLast((tab) => showable.has(tab.id));
+	const neighbour = paneTab ?? right?.id ?? left?.id;
+	return neighbour === undefined ? {...next, activeTabId: null} : activateTab({...next, activeTabId: null}, neighbour);
+}
+
+/** Чат вкладки можно вынести в отдельное окно: это канал или беседа (Р187). */
+export function canDetach(tab: Tab): boolean {
+	const [, root, , channelId] = tab.path.split('/');
+	return root === 'channels' && channelId !== undefined && channelId !== '';
+}
+
+/**
+ * Вынести чат вкладки в отдельное окно (Р185, Р186): вкладка остаётся в полосе, а с экрана уходит.
+ * Окно одно: вынесенная прежде вкладка — снова обычная. Показать без неё нечего — не выносится.
+ */
+export function detachTab(workspace: Workspace, id: string): Workspace {
+	const tab = tabById(workspace, id);
+	if (tab === null || !canDetach(tab) || workspace.detached === id) return workspace;
+	const shown = workspace.tabs.filter((other) => other.id !== id);
+	if (shown.length === 0) return workspace;
+	return {...leaveScreen(undetach(workspace), id, shown), detached: id};
+}
+
+/** Вынесенная вкладка — снова обычная: на экран может встать, в недавних — последней. */
+function undetach(workspace: Workspace): Workspace {
+	if (workspace.detached === null) return workspace;
+	return {...workspace, detached: null, recent: [...workspace.recent, workspace.detached]};
+}
+
+/** «Вернуть» в отдельном окне: чат — снова на экране, его вкладка активная. */
+export function attachDetached(workspace: Workspace): Workspace {
+	if (workspace.detached === null) return workspace;
+	return activateTab(undetach(workspace), workspace.detached);
+}
+
+/** Отдельное окно закрыли: вкладка снова обычная, на экран не встаёт (Р185). */
+export function detachedClosed(workspace: Workspace): Workspace {
+	return undetach(workspace);
 }
 
 /** Переставить вкладку на место `index` (перетаскивание). */
@@ -245,7 +311,9 @@ export function frameNavigated(workspace: Workspace, slotId: string, path: strin
 		(tab) => tab.slotId === slotId && channelKey(tab.path) === channelKey(path) && tab.id !== own.id,
 	);
 	if (twin !== undefined && channelKey(own.path) !== channelKey(path)) {
-		const moved = twin.path === path ? workspace : withPath(workspace, twin.id, path);
+		// Канал вынесенного чата открыли в окне аккаунта (быстрый переход, ссылка) — чат возвращается.
+		const base = twin.id === workspace.detached ? undetach(workspace) : workspace;
+		const moved = twin.path === path ? base : withPath(base, twin.id, path);
 		if (workspace.activeTabId === own.id) return activateTab(moved, twin.id);
 		return focusChat(moved, slotId, twin.id);
 	}
@@ -270,6 +338,9 @@ export function showSlot(workspace: Workspace, slotId: string, path: string, new
 	if (ownId !== undefined && tabById(workspace, ownId) !== null) return activateTab(workspace, ownId);
 	const recentId = workspace.recent.find((id) => tabById(workspace, id)?.slotId === slotId);
 	if (recentId !== undefined) return activateTab(workspace, recentId);
+	// У места одна вкладка, и та вынесена — она и возвращается на экран.
+	const detached = workspace.detached === null ? null : tabById(workspace, workspace.detached);
+	if (detached?.slotId === slotId) return attachDetached(workspace);
 	return openTab(workspace, {id: newId, slotId, path, activate: true});
 }
 
@@ -286,6 +357,7 @@ export function removeSlot(workspace: Workspace, slotId: string): Workspace {
 		frameTabs,
 		panes: withoutPane(workspace.panes, slotId),
 		chats: withoutKey(workspace.chats, slotId),
+		detached: tabs.some((tab) => tab.id === workspace.detached) ? workspace.detached : null,
 	};
 	if (tabs.some((tab) => tab.id === workspace.activeTabId)) return next;
 	const fallback = (neighbourSlot === null ? undefined : frameTabs[neighbourSlot]) ?? recent[0] ?? tabs[0]?.id;
@@ -298,6 +370,8 @@ export function removeSlot(workspace: Workspace, slotId: string): Workspace {
  * рядом внутри его окна. Панелей уже три (чатов — два) — заменяется крайняя справа не в фокусе.
  */
 export function openBeside(workspace: Workspace, tabId: string, side: 'left' | 'right' = 'right'): Workspace {
+	// Вынесенная в отдельное окно — возвращается рядом.
+	if (tabId === workspace.detached) workspace = undetach(workspace);
 	const tab = tabById(workspace, tabId);
 	const focused = activeTab(workspace);
 	if (tab === null || focused === null || tab.id === focused.id) return workspace;
@@ -448,6 +522,8 @@ export function restoreWorkspace(raw: unknown, slotIds: ReadonlySet<string>): Wo
 		recent,
 		panes: panes.some((pane) => pane.slotId === activeSlot) ? panes : [],
 		chats: restoreChats(stored.chats, tabs, frameTabs),
+		// Отдельное окно перезагрузку не переживает (Р188).
+		detached: null,
 	};
 	return activeTabId === null ? workspace : activateTab(workspace, activeTabId);
 }
