@@ -15,6 +15,7 @@ import NotificationsTab from '@app/features/user/components/modals/tabs/Notifica
 import PrivacySafetyTab from '@app/features/user/components/modals/tabs/PrivacySafetyTab';
 import VoiceVideoTab from '@app/features/user/components/modals/tabs/VoiceVideoTab';
 import type {UserSettingsTabType} from '@app/features/user/components/settings_utils/SettingsSectionRegistry';
+import PeopleTab from '@app/kitsulan/server/PeopleTab';
 import StorageRulesTab from '@app/kitsulan/server/StorageRulesTab';
 import type React from 'react';
 
@@ -37,6 +38,8 @@ const DESKTOP_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Componen
 	advanced_settings: AdvancedSettingsTab,
 	// KitsuLAN: «Сервер → Хранение» — правила размещения больших файлов (Ш6е, Р249).
 	kitsulan_storage: StorageRulesTab,
+	// KitsuLAN: «Сервер → Люди» — отключить и включить учётную запись (Ш9а, Р125).
+	kitsulan_people: PeopleTab,
 };
 export const getSettingsTabComponent = (
 	tabType: UserSettingsTabType,

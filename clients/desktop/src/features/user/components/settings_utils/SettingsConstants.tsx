@@ -55,6 +55,7 @@ import {
 	TranslateIcon,
 	UserIcon,
 	UserListIcon,
+	UsersThreeIcon,
 } from '@phosphor-icons/react';
 import type React from 'react';
 
@@ -97,6 +98,10 @@ const ADVANCED_SETTINGS_DESCRIPTOR = msg({
 const THEMES_DESCRIPTOR = msg({
 	message: 'Themes',
 	comment: 'User settings tab for the base theme, theme files, colors, fonts and quick CSS.',
+});
+const KITSULAN_PEOPLE_DESCRIPTOR = msg({
+	message: 'People',
+	comment: 'Server settings tab for the server admin: people of the server, disabling accounts.',
 });
 const KITSULAN_STORAGE_DESCRIPTOR = msg({
 	message: 'Storage',
@@ -238,7 +243,15 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		label: ADVANCED_SETTINGS_DESCRIPTOR,
 		icon: GearIcon,
 	},
-	// KitsuLAN: «Сервер → Хранение» — только администратору сервера (Ш6е, Р249).
+	// KitsuLAN: «Сервер → Люди» и «Сервер → Хранение» — только администратору сервера (Ш9а, Р125;
+	// Ш6е, Р249).
+	{
+		type: 'kitsulan_people',
+		category: 'kitsulan_server',
+		label: KITSULAN_PEOPLE_DESCRIPTOR,
+		icon: UsersThreeIcon,
+		isVisible: () => HomeStore.isAdmin,
+	},
 	{
 		type: 'kitsulan_storage',
 		category: 'kitsulan_server',
