@@ -69,8 +69,10 @@ describe('tickets', () => {
 		expiresAtMs,
 	});
 
+	const never = () => Promise.reject(new Error('ядро не спрашивали'));
+
 	test('one ticket serves the whole community; direct channels have their own', () => {
-		const tickets = new AttachmentTickets(() => FILES, HOUR);
+		const tickets = new AttachmentTickets(() => FILES, HOUR, never);
 		const guild = ticket('kitsulan:guild:7', 24 * HOUR);
 		tickets.observe(7n, 1n, guild);
 		expect(tickets.current(7n, 2n, 0)).toBe(guild);
@@ -79,7 +81,7 @@ describe('tickets', () => {
 	});
 
 	test('a ticket near its end is renewed but still used meanwhile; an expired one is not', () => {
-		const tickets = new AttachmentTickets(() => FILES, HOUR);
+		const tickets = new AttachmentTickets(() => FILES, HOUR, never);
 		const old = ticket('kitsulan:direct:5', 10 * HOUR);
 		tickets.observe(0n, 5n, old);
 		expect(tickets.current(0n, 5n, 9.5 * HOUR)).toBeUndefined();
@@ -94,7 +96,35 @@ describe('tickets', () => {
 	});
 
 	test('without a Kitsunebi node there are no addresses', () => {
-		const tickets = new AttachmentTickets(() => null, HOUR);
+		const tickets = new AttachmentTickets(() => null, HOUR, never);
 		expect(tickets.fileUrl(7n, 1n, HEX, 0)).toBeNull();
+		expect(tickets.missing(7n, 1n)).toBe(false);
+	});
+
+	test('the core is asked once per namespace; a refusal gives no ticket and is asked again later', async () => {
+		const asked: Array<bigint> = [];
+		let refuse = true;
+		const tickets = new AttachmentTickets(
+			() => FILES,
+			HOUR,
+			async (guildId, channelId) => {
+				asked.push(channelId);
+				if (refuse) throw new Error('нет доступа');
+				return ticket(guildId !== 0n ? `kitsulan:guild:${guildId}` : `kitsulan:direct:${channelId}`, 24 * HOUR);
+			},
+			() => 0,
+		);
+
+		expect(await Promise.all([tickets.ensure(7n, 1n), tickets.ensure(7n, 2n)])).toEqual([null, null]);
+		expect(asked).toEqual([1n]);
+		expect(tickets.missing(7n, 1n)).toBe(true);
+
+		refuse = false;
+		const [a, b] = await Promise.all([tickets.ensure(7n, 1n), tickets.ensure(7n, 2n)]);
+		expect(a).toBe(b);
+		expect(asked).toEqual([1n, 1n]);
+		expect(tickets.missing(7n, 3n)).toBe(false);
+		expect(await tickets.ensure(7n, 3n)).toBe(a);
+		expect(asked).toHaveLength(2);
 	});
 });

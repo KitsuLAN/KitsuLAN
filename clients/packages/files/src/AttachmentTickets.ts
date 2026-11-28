@@ -11,16 +11,22 @@ export interface AttachmentTicket {
 	readonly expiresAtMs: number;
 }
 
+/** Билет канала у ядра (`GetAttachmentTicket`); отказ — исключение. */
+export type TicketSource = (guildId: bigint, channelId: bigint) => Promise<AttachmentTicket>;
+
 export class AttachmentTickets {
 	private readonly byNamespace = new Map<string, AttachmentTicket>();
+	private readonly inFlight = new Map<string, Promise<AttachmentTicket | null>>();
 
 	/**
 	 * `node` — адрес узла Kitsunebi инстанса (null — вложений нет). `renewMarginMs` — за сколько до
-	 * конца срока билет пора менять: адреса с ним клиент уже продлевает.
+	 * конца срока билет пора менять: адреса с ним клиент уже продлевает. `source` — запрос к ядру.
 	 */
 	constructor(
 		private readonly node: () => string | null,
 		private readonly renewMarginMs: number,
+		private readonly source: TicketSource,
+		private readonly now: () => number = Date.now,
 	) {}
 
 	/** Узел Kitsunebi инстанса; null — вложений нет. */
@@ -32,6 +38,33 @@ export class AttachmentTickets {
 	current(guildId: bigint, channelId: bigint, nowMs: number): AttachmentTicket | undefined {
 		const ticket = this.byNamespace.get(attachmentNamespace(guildId, channelId));
 		return ticket !== undefined && ticket.expiresAtMs - this.renewMarginMs > nowMs ? ticket : undefined;
+	}
+
+	/** Пора ли спросить ядро: узел есть, а годного билета нет. */
+	missing(guildId: bigint, channelId: bigint): boolean {
+		return this.node() !== null && this.current(guildId, channelId, this.now()) === undefined;
+	}
+
+	/**
+	 * Билет канала: годный — сразу, иначе у ядра; запрос на неймспейс один, сколько бы его ни ждали.
+	 * Ядро отказало (человек больше не видит канал) или сети нет — null.
+	 */
+	ensure(guildId: bigint, channelId: bigint): Promise<AttachmentTicket | null> {
+		const known = this.current(guildId, channelId, this.now());
+		if (known !== undefined) return Promise.resolve(known);
+		const namespace = attachmentNamespace(guildId, channelId);
+		const pending = this.inFlight.get(namespace);
+		if (pending !== undefined) return pending;
+		const request = this.source(guildId, channelId).then(
+			(ticket) => {
+				this.observe(guildId, channelId, ticket);
+				return ticket;
+			},
+			() => null,
+		);
+		const settled = request.finally(() => this.inFlight.delete(namespace));
+		this.inFlight.set(namespace, settled);
+		return settled;
 	}
 
 	/** Билет из ответа ядра; остаётся тот, что живёт дольше. */

@@ -105,8 +105,9 @@
 | Скачивание | `GET` и `HEAD /v1/ns/{неймспейс}/blob/{blake3 hex}`; паспорт `cas:download` с `resource` `*` или `blake3:<hex>`; один диапазон `Range`, `Content-Length`, `ETag` |
 | Подсказка размера (Р210) | `?width=&height=` у скачивания — рамка показа в пикселях устройства; копия картинки её покрывает (по каждой заданной стороне) — отдаётся копия (`ETag` — её хеш), иначе и без подсказки — оригинал. Прочие параметры адреса узел не читает |
 | Картинки (Р209, Р211) | `meta` в ответе `ref`: `width`, `height` (как покажут, с поворотом EXIF), `thumbhash` (base64), `preview` (hex копии WebP до 800×800), `preview_width`, `preview_height`; у анимации копии нет |
+| Видео и звук | MP4 и MOV: `meta` — `width`, `height` кадра видеодорожки, с поворотом; MP4 без видео, но со звуком — тип `audio/mp4`; HEIC и HEIF — `image/heic`, `image/heif` |
 | Ссылки ядра (Р205) | `POST …/blob/{hex}/ref` и `…/unref`; паспорта `cas:ref` и `cas:unref` с `resource` `blake3:<hex>`; ответ `{size, mime, refs, meta}`. Вместо `cas:delete`: файл без ссылок старше суток убирает сборщик |
-| Неймспейс | имя целиком в адресе (`kitsulan:guild:<id>`, `kitsulan:direct:<id>`, `kitsulan:instance`), сверяется с `namespace` паспорта по имени; rapidhash v3 — только ключ хранения |
+| Неймспейс | имя целиком в адресе (`kitsulan:guild:<id>`, `kitsulan:direct:<id>`, `kitsulan:instance`), сверяется с `namespace` паспорта по имени; rapidhash v3 — только ключ хранения. Куски — общие на узел (Р214), файлы и доступ — по неймспейсам |
 | Паспорт | `?passport=`, заголовок `Kitsunebi-Passport` или `Authorization: Bearer`; `iss` — `kitsulan:<hex ключа>`, узел доверяет списку `KITSUNEBI_TRUSTED_ISSUERS`; `exp` и `iat` обязательны, допуск часов 30 с |
 | Ошибки | `401` + `Kitsunebi-Error: passport_expired` (продлить и повторить), `passport_invalid`; `403` `passport_forbidden`; `413` `too_large` |
 | Отдача | `nosniff`, `CSP: default-src 'none'; sandbox`, `Referrer-Policy: no-referrer`; на месте — только картинки, видео, звук и текст, остальное — `attachment`; `Cache-Control: private` |
@@ -133,5 +134,6 @@
 - Адрес файла — `{blob_url}/{blake3 hex}?passport={билет}&c={канал}`: `c` — канал, через который клиент
   продлевает билет (`GetAttachmentTicket`); узел его не читает. Неймспейс клиент знает по правилу § 2:
   адрес без билета строится до ответа ядра и считается истёкшим.
-- Загрузка — `PUT` с `Authorization: Bearer`; до неё клиент снимает метаданные картинки (Р200).
+- Загрузка — `PUT` с `Authorization: Bearer`; до неё клиент готовит файл по режиму (Р213): «со
+  сжатием» — картинки в WebP, с прочего — метаданные; «оригинал» — байт в байт.
 - Лента просит размер подсказкой (Р210), просмотр и скачивание — оригинал.

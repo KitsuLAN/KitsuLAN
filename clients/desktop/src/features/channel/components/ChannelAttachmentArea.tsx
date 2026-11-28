@@ -10,6 +10,7 @@ import {
 import styles from '@app/features/channel/components/ChannelAttachmentArea.module.css';
 import EmbedVideo from '@app/features/channel/components/embeds/media/EmbedVideo';
 import {AttachmentEditModal} from '@app/features/messaging/components/modals/AttachmentEditModal';
+import {SendModeSwitch} from '@app/kitsulan/files/SendModeSwitch';
 import {useTextareaAttachments} from '@app/features/messaging/hooks/useCloudUpload';
 import Messages from '@app/features/messaging/state/MessagingMessages';
 import {type CloudAttachment, CloudUpload} from '@app/features/messaging/upload/CloudUpload';
@@ -704,6 +705,8 @@ export const ChannelAttachmentArea = observer(({channelId}: {channelId: string})
 	}
 	return (
 		<>
+			{/* KitsuLAN: режим отправки — со сжатием или оригинал (Р213). */}
+			<SendModeSwitch files={attachments} />
 			<Scroller
 				ref={scrollerRef}
 				key="channel-attachment-scroller"

@@ -36,17 +36,24 @@ import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
-import {AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
+import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
+import {type AttachmentTicket, AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
+import {attachmentNamespace} from '@kitsulan/files/src/KitsunebiUrl';
 import {
 	ClientFrameSchema,
 	type Event,
 	type MutationResult,
 	PresenceStatus,
+	type ServerFrame,
 	type Synced,
 	ServerFrameSchema,
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
-import {GetChannelChangesResponseSchema} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+import {
+	type GetChannelChangesResponse,
+	GetChannelChangesResponseSchema,
+	type Message,
+} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 import EventEmitter from 'eventemitter3';
 
@@ -73,6 +80,63 @@ const MEMBERS_BY_ID_LIMIT = 100;
 const MEMBER_LIST_RANGES = 3;
 /** Догонка встаёт в очередь по расписанию событий сообщений: не срочно, пачкой. */
 const CATCH_UP_SCHEDULE = 'MESSAGE_UPDATE';
+/** Дольше событие билета не ждёт: адреса без него Fluxer продлит сам. */
+const TICKET_WAIT_MS = 3_000;
+
+/** Событие ядра, разобранное один раз: кадр и догонка — уже сообщениями Protobuf. */
+type DecodedCoreEvent =
+	| Exclude<CoreEvent, {type: 'frame'} | {type: 'changes'}>
+	| {readonly type: 'frame'; readonly frame: ServerFrame; readonly byteSize: number}
+	| {
+			readonly type: 'changes';
+			readonly guildId: bigint;
+			readonly channelId: bigint;
+			readonly response: GetChannelChangesResponse;
+			readonly byteSize: number;
+	  };
+
+function decodeCoreEvent(event: CoreEvent): DecodedCoreEvent {
+	switch (event.type) {
+		case 'frame':
+			return {type: 'frame', frame: fromBinary(ServerFrameSchema, event.bytes), byteSize: event.bytes.byteLength};
+		case 'changes':
+			return {
+				type: 'changes',
+				guildId: event.guildId,
+				channelId: event.channelId,
+				response: fromBinary(GetChannelChangesResponseSchema, event.bytes),
+				byteSize: event.bytes.byteLength,
+			};
+		default:
+			return event;
+	}
+}
+
+/** Сообщения события, которые Fluxer получит вложениями. */
+function messagesWithAttachments(event: DecodedCoreEvent): Array<Message> {
+	const messages: Array<Message> = [];
+	if (event.type === 'frame' && event.frame.kind.case === 'event') {
+		const kind = event.frame.kind.value.kind;
+		if ((kind.case === 'messageCreated' || kind.case === 'messageUpdated') && kind.value.message) {
+			messages.push(kind.value.message);
+		}
+	} else if (event.type === 'changes') {
+		const result = event.response.result;
+		if (result.case === 'tooLong') messages.push(...result.value.messages);
+		if (result.case === 'changes') {
+			for (const change of result.value.changes) {
+				if (change.kind.case === 'upserted') messages.push(change.kind.value);
+			}
+		}
+	}
+	return messages.filter((message) => message.attachments.length > 0);
+}
+
+const ticketOf = (response: {blobUrl: string; passport: string; expiresAtMs: bigint}): AttachmentTicket => ({
+	blobUrl: response.blobUrl,
+	passport: response.passport,
+	expiresAtMs: Number(response.expiresAtMs),
+});
 
 /** Шлюз KitsuLAN за сокетом Fluxer; другого сокета у учётной записи не бывает. */
 export function kitsulanGateway(socket: GatewaySocket | null): BridgeGateway | null {
@@ -89,11 +153,23 @@ export class KitsulanGatewaySocket
 	implements GatewaySocket, BridgeGateway
 {
 	private readonly log: Logger;
-	/** Билеты на вложения (Ш6а): меняются раньше, чем Fluxer начнёт продлевать адреса с ними. */
+	/**
+	 * Билеты на вложения (Ш6а): меняются раньше, чем Fluxer начнёт продлевать адреса с ними; берёт их
+	 * и мост, и сам сокет — до событий с вложениями.
+	 */
 	readonly attachmentTickets = new AttachmentTickets(
 		() => instanceFilesUrl(this.options.rpcBaseUrl),
 		ATTACHMENT_URL_REFRESH_MARGIN_MS,
+		async (_guildId, channelId) => ticketOf(await this.rpc().message.getAttachmentTicket({channelId})),
 	);
+	private api: KitsulanApi | null = null;
+	/**
+	 * События ядра, которые ждут билетов на вложения своих сообщений: адреса придут к Fluxer сразу с
+	 * билетом. За первым ждущим ждут и следующие — порядок не меняется.
+	 */
+	private readonly held: Array<() => void> = [];
+	private ticketsAwaited = 0;
+	private holdTimer: number | null = null;
 	private readonly mirror = new SessionMirror(this.attachmentTickets);
 	private readonly emits: DeferredEmits;
 	private core: GatewayCore | null = null;
@@ -453,6 +529,12 @@ export class KitsulanGatewaySocket
 
 	private stopCore(): void {
 		this.coreGeneration += 1;
+		// Ждущие события — от остановленного ядра.
+		this.held.length = 0;
+		if (this.holdTimer !== null) {
+			clearTimeout(this.holdTimer);
+			this.holdTimer = null;
+		}
 		this.coreStarting = false;
 		this.cancelCoreStart();
 		const core = this.core;
@@ -519,16 +601,67 @@ export class KitsulanGatewaySocket
 		});
 	}
 
+	private rpc(): KitsulanApi {
+		this.api ??= createKitsulanApi(this.options.rpcBaseUrl, () => this.token);
+		return this.api;
+	}
+
+	/**
+	 * Событие с вложениями, для неймспейса которых нет билета, ждёт его (не дольше `TICKET_WAIT_MS`);
+	 * пока ждёт, следом ждут и остальные события ядра.
+	 */
 	private handleCoreEvent(event: CoreEvent): void {
+		const decoded = decodeCoreEvent(event);
+		const missing = new Map<string, Message>();
+		for (const message of messagesWithAttachments(decoded)) {
+			if (this.attachmentTickets.missing(message.guildId, message.channelId)) {
+				missing.set(attachmentNamespace(message.guildId, message.channelId), message);
+			}
+		}
+		if (this.held.length === 0 && missing.size === 0) {
+			this.applyCoreEvent(decoded);
+			return;
+		}
+		const generation = this.coreGeneration;
+		this.held.push(() => {
+			if (generation === this.coreGeneration) this.applyCoreEvent(decoded);
+		});
+		for (const message of missing.values()) {
+			this.ticketsAwaited += 1;
+			void this.attachmentTickets.ensure(message.guildId, message.channelId).finally(() => {
+				this.ticketsAwaited -= 1;
+				if (this.ticketsAwaited === 0) this.releaseHeld();
+			});
+		}
+		this.holdTimer ??= window.setTimeout(() => this.releaseHeld(), TICKET_WAIT_MS);
+	}
+
+	private releaseHeld(): void {
+		if (this.holdTimer !== null) {
+			clearTimeout(this.holdTimer);
+			this.holdTimer = null;
+		}
+		for (const run of this.held.splice(0)) {
+			try {
+				run();
+			} catch (error) {
+				this.log.error('Не удалось перевести кадр шлюза', error);
+				this.restartSession('кадр не переведён');
+				return;
+			}
+		}
+	}
+
+	private applyCoreEvent(event: DecodedCoreEvent): void {
 		switch (event.type) {
 			case 'state':
 				this.handleCoreState(event.state);
 				return;
 			case 'frame':
-				this.handleFrame(event.bytes);
+				this.handleFrame(event.frame, event.byteSize);
 				return;
 			case 'changes':
-				this.handleChanges(event.guildId, event.channelId, event.bytes);
+				this.handleChanges(event.guildId, event.channelId, event.response, event.byteSize);
 				return;
 			case 'fatal':
 				this.handleFatal(event.code);
@@ -551,11 +684,10 @@ export class KitsulanGatewaySocket
 		}
 	}
 
-	private handleFrame(bytes: Uint8Array): void {
-		const frame = fromBinary(ServerFrameSchema, bytes);
+	private handleFrame(frame: ServerFrame, byteSize: number): void {
 		switch (frame.kind.case) {
 			case 'synced':
-				this.handleSynced(frame.kind.value, bytes.byteLength);
+				this.handleSynced(frame.kind.value, byteSize);
 				return;
 			case 'resumed':
 				this.setState(GatewayState.Connected);
@@ -563,7 +695,7 @@ export class KitsulanGatewaySocket
 				this.pushDispatch({type: 'RESUMED', data: {}}, 0);
 				return;
 			case 'event':
-				this.handleEvent(frame.kind.value, bytes.byteLength);
+				this.handleEvent(frame.kind.value, byteSize);
 				return;
 			case 'mutationResult': {
 				const result = frame.kind.value;
@@ -605,12 +737,17 @@ export class KitsulanGatewaySocket
 	 * она стоит перед ними же. Новое или правка — решает то, что Fluxer знает в момент применения:
 	 * события перед догонкой в очереди к нему ещё не дошли.
 	 */
-	private handleChanges(guildId: bigint, channelId: bigint, bytes: Uint8Array): void {
-		const result = fromBinary(GetChannelChangesResponseSchema, bytes).result;
+	private handleChanges(
+		guildId: bigint,
+		channelId: bigint,
+		response: GetChannelChangesResponse,
+		byteSize: number,
+	): void {
+		const result = response.result;
 		if (result.case === undefined) return;
 		this.mirror.observeUsers(result.value.users);
 		const generation = this.dispatchGeneration;
-		this.emits.push(bytes.byteLength, CATCH_UP_SCHEDULE, () => {
+		this.emits.push(byteSize, CATCH_UP_SCHEDULE, () => {
 			if (generation !== this.dispatchGeneration) return;
 			const context = this.mirror.context(Date.now(), deviceLocale());
 			try {
