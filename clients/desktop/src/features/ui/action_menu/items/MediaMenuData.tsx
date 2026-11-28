@@ -51,9 +51,13 @@ import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import type {I18n, MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {MagnetIcon, PencilSimpleIcon} from '@phosphor-icons/react';
+import {MagnetIcon, PencilSimpleIcon, PushPinIcon, PushPinSlashIcon} from '@phosphor-icons/react';
 import {downloadTorrent, hasTorrent} from '@app/kitsulan/files/Torrent';
 import {DOWNLOAD_TORRENT, TORRENT_FAILED} from '@app/kitsulan/files/TorrentButton';
+import {nodeCopyOf, pinToNode} from '@app/kitsulan/files/NodeCopies';
+import {NODE_PIN_FAILED, PIN_TO_NODE, UNPIN_FROM_NODE} from '@app/kitsulan/files/NodePinItems';
+import HomeStore from '@app/kitsulan/home/HomeStore';
+import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {autorun} from 'mobx';
 import {useCallback, useMemo, useSyncExternalStore} from 'react';
 
@@ -749,6 +753,18 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 			ToastCommands.error(i18n._(TORRENT_FAILED));
 		});
 	}, [torrentAttachment, onClose, i18n]);
+	// KitsuLAN: администратор инстанса закрепляет большое вложение на узле (Ш6г, Р229).
+	const nodeCopy =
+		torrentAttachment !== undefined && HomeStore.isAdmin ? nodeCopyOf(message.id, torrentAttachment.url) : undefined;
+	const handleNodePin = useCallback(() => {
+		if (torrentAttachment?.url == null || nodeCopy === undefined) return;
+		onClose();
+		pinToNode(message.channelId, message.id, torrentAttachment.url, !nodeCopy.pinned).catch((error: unknown) => {
+			console.warn('[kitsulan] закреп на узле не изменён', error);
+			// Причина ядра понятнее общей: «копии на узле уже нет: файл только торрентом».
+			ToastCommands.error(kitsulanError(error)?.message || i18n._(NODE_PIN_FAILED));
+		});
+	}, [torrentAttachment, nodeCopy, message, onClose, i18n]);
 	const groups = useMemo(() => {
 		const result: Array<MenuGroupType> = [];
 		if (isGifFavoriteMedia) {
@@ -871,6 +887,20 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 								onClick: handleDownloadTorrent,
 							},
 						]),
+				...(nodeCopy === undefined
+					? []
+					: [
+							{
+								id: 'kitsulan-pin-to-node',
+								icon: nodeCopy.pinned ? (
+									<PushPinSlashIcon size={20} weight="bold" />
+								) : (
+									<PushPinIcon size={20} weight="bold" />
+								),
+								label: i18n._(nodeCopy.pinned ? UNPIN_FROM_NODE : PIN_TO_NODE),
+								onClick: handleNodePin,
+							},
+						]),
 				...(type === 'file'
 					? []
 					: [
@@ -915,6 +945,8 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 		canEditAltText,
 		torrentAttachment,
 		handleDownloadTorrent,
+		nodeCopy,
+		handleNodePin,
 		i18n.locale,
 	]);
 	return {

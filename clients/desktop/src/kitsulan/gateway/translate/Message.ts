@@ -5,6 +5,7 @@ import {isoFromId, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import type {ReactionEmojiData, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {memberFields} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
+import {mayBeOffNode, rememberNodeCopy} from '@app/kitsulan/files/NodeCopies';
 import {id} from '@app/kitsulan/rest/Convert';
 import {
 	MessageAttachmentFlags,
@@ -132,6 +133,9 @@ const base64Of = (bytes: Uint8Array): string => btoa(String.fromCharCode(...byte
  * Вложения ядра (Ш6а) в вид Fluxer. Адрес один и для ленты, и для просмотра: Fluxer просит размер
  * параметрами адреса, уменьшенную копию по ним выбирает Kitsunebi (Р210). Своих id у вложений ядра
  * нет — id от id сообщения и номера. Без узла Kitsunebi вложения не показываются.
+ *
+ * Срок и закреп большого файла на узле (Ш6г) у Fluxer негде хранить — они уходят в `NodeCopies`. Срок
+ * вышел — копии на узле может уже не быть: файл идёт карточкой без размеров кадра, без плеера.
  */
 function attachments(message: Message, known: Parties): Array<MessageAttachment> {
 	const result: Array<MessageAttachment> = [];
@@ -139,6 +143,10 @@ function attachments(message: Message, known: Parties): Array<MessageAttachment>
 		const hex = hexOf(attachment.blake3);
 		const url = known.attachmentUrl(message.guildId, message.channelId, hex);
 		if (url === null) return;
+		const copy = {nodeUntilMs: Number(attachment.nodeUntilMs), pinned: attachment.pinnedToNode};
+		const large = copy.pinned || copy.nodeUntilMs > 0;
+		if (large) rememberNodeCopy(id(message.messageId), hex, copy);
+		const playable = !large || !mayBeOffNode(copy);
 		result.push({
 			id: id(message.messageId + BigInt(index)),
 			filename: attachment.fileName,
@@ -147,7 +155,9 @@ function attachments(message: Message, known: Parties): Array<MessageAttachment>
 			size: Number(attachment.sizeBytes),
 			url,
 			proxy_url: url,
-			...(attachment.width > 0 && attachment.height > 0 && {width: attachment.width, height: attachment.height}),
+			...(playable &&
+				attachment.width > 0 &&
+				attachment.height > 0 && {width: attachment.width, height: attachment.height}),
 			...(attachment.thumbhash.length > 0 && {placeholder: base64Of(attachment.thumbhash)}),
 			...(attachment.description !== '' && {description: attachment.description}),
 			flags: attachment.spoiler ? MessageAttachmentFlags.IS_SPOILER : 0,
