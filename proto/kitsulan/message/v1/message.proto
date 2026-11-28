@@ -45,7 +45,7 @@ import "kitsulan/common/v1/common.proto";
 import "kitsulan/guild/v1/guild.proto";
 import "kitsulan/identity/v1/identity.proto";
 
-// Вложение — блоб в Ambershard (docs/contracts/ambershard_passport.md).
+// Вложение — блоб в Kitsunebi (docs/contracts/kitsunebi_passport.md).
 message Attachment {
   bytes blake3 = 1;
   uint64 size_bytes = 2;
@@ -135,7 +135,7 @@ message ReadState {
   uint32 mention_count = 5;
 }
 
-// Вложение в запросе: блоб уже загружен в Ambershard по паспорту.
+// Вложение в запросе: блоб уже загружен в Kitsunebi по паспорту.
 message AttachmentRef {
   bytes blake3 = 1;
   string file_name = 2;

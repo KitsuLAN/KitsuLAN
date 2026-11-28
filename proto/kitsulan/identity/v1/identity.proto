@@ -30,7 +30,7 @@ message User {
   string username = 2;
   // Отображаемое имя; пустое — показывать имя пользователя.
   string display_name = 3;
-  // Аватар в Ambershard; пусто — аватара нет.
+  // Аватар в Kitsunebi; пусто — аватара нет.
   bytes avatar_blake3 = 4;
   // Маска UserFlag.
   fixed32 flags = 5;
