@@ -110,6 +110,7 @@
 | Есть ли файл (Р214) | `HEAD …/blob/{hex}` с паспортом `cas:upload` — `204` есть в неймспейсе, `404` нет |
 | Торренты (Ш6б, Р216, Р217) | пропуск `cas:swarm` (неймспейс, `resource` `*`) открывает и скачивание; `GET …/blob/{hex}/torrent?passport=&name=` — `.torrent` (гибрид v1+v2+v3, `private`); трекер — `GET /v1/ns/{ns}/swarm/{пропуск}/announce`; веб-сид — `/v1/ns/{ns}/swarm/{пропуск}/blob/{hex}` (пропуск в пути: libtorrent в локальной сети не берёт адреса со строкой запроса) |
 | Ссылки ядра (Р205) | `POST …/blob/{hex}/ref` и `…/unref`; паспорта `cas:ref` и `cas:unref` с `resource` `blake3:<hex>`; ответ `{size, mime, refs, meta}`. Вместо `cas:delete`: файл без ссылок старше суток убирает сборщик |
+| Удержание больших файлов (Ш6г, Р227–Р229) | `POST …/blob/{hex}/hold`, паспорт `cas:hold` (`resource` `blake3:<hex>`, только ядро): тело `{until}` — срок копии (только растёт), `{pin: true\|false}` — закреп; ответ — как у `ref`, с `on_node`, `hold_until`, `pins`. После срока без закрепов узел отпускает копию, когда раздают от двух (`KITSUNEBI_HEALTHY_SEEDERS`) или нужно место (`KITSUNEBI_MAX_BYTES`, по умолчанию 90 % диска): скачивание — `410` `swarm_only`, `.torrent` — без веб-сида, `HEAD` с паспортом загрузки — `404`; загрузили снова — копия вернулась. Места нет — загрузка получает `507` `insufficient_storage`. `GET …/blob/{hex}/swarm` по пропуску в рой — `{on_node, seeders, leechers}` |
 | Превью ссылок (Ш6в, Р222, Р223) | `POST /v1/ns/{ns}/previews`, тело `{url}`; паспорт `cas:preview` (`resource` `*`, только ядро); `200` и карточка `{type, url, title, description, site_name, color, image}` (`type` — `link`, `article`, `image`; `image` — `{blake3, size, mime, meta}` файла неймспейса или `null`) или `204` — превью нет. Страницу узел грузит сам: только публичные адреса, без прокси, переадресации — до пяти с проверкой, 10 с, страница до 2 МиБ, картинка до 5 МиБ; картинка — WebP до 1200×630. Кеш по адресу: сутки, «нет» — час |
 | Неймспейс | имя целиком в адресе (`kitsulan:guild:<id>`, `kitsulan:direct:<id>`, `kitsulan:instance`), сверяется с `namespace` паспорта по имени; rapidhash v3 — только ключ хранения. Куски — общие на узел (Р214), файлы и доступ — по неймспейсам |
 | Паспорт | `?passport=`, заголовок `Kitsunebi-Passport` или `Authorization: Bearer`; `iss` — `kitsulan:<hex ключа>`, узел доверяет списку `KITSUNEBI_TRUSTED_ISSUERS`; `exp` и `iat` обязательны, допуск часов 30 с |
@@ -135,6 +136,13 @@
   текста (`cas:preview`), ставит ссылку на картинку (`cas:ref`) и кладёт карточки в `Message.embeds`
   обновлением без отметки правки; удаление и `SuppressEmbeds` снимают ссылки на картинки. Выключить —
   `KITSULAN_LINK_PREVIEWS=off`.
+- Большие файлы (Ш6г, Р227–Р231): ставя ссылку на большое вложение, ядро даёт ему срок на узле
+  (`cas:hold {until}`, `KITSULAN_LARGE_HOLD_DAYS`, 7) — `Attachment.node_until_ms`; файлы
+  администратора инстанса закрепляет (`{pin: true}`, `KITSULAN_PIN_ADMIN_FILES`) —
+  `Attachment.pinned_to_node`. Квоты файлов на сроке — человека и сообщества
+  (`KITSULAN_LARGE_QUOTA_USER_BYTES`, 8 ГиБ; `KITSULAN_LARGE_QUOTA_GUILD_BYTES`, 32 ГиБ) —
+  проверяются при паспорте загрузки и при отправке. `PinAttachmentToNode` — администратор закрепляет и
+  открепляет любое большое вложение; удаление сообщения снимает закреп перед ссылкой.
 - `InstanceLimits`: `max_attachment_bytes` — 4 ГиБ, `large_attachment_bytes` — 50 МиБ (больше —
   загрузка по частям и торрент); оба — из окружения ядра.
 - Ядро пишет свой `iss` в `KITSULAN_ISSUER_FILE`; Kitsunebi читает подписантов из

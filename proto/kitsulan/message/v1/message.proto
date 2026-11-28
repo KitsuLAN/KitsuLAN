@@ -68,6 +68,14 @@ message Attachment {
   bool spoiler = 9;
   // Описание: для незрячих и подпись картинки; пусто — нет.
   string description = 10;
+  // Большой файл (Ш6г, Р227): до какого времени узел держит его копию
+  // наверняка; после — отпустит, когда файл раздают или нужно место, и файл
+  // останется только торрентом (`GET …/blob/{hex}/swarm` узла скажет, есть ли
+  // копия). 0 — без срока: маленький файл или закреплённый.
+  int64 node_until_ms = 11;
+  // Закреплён на узле (Р229): копия держится всегда. Файлы администратора
+  // инстанса закреплены сами; чужие закрепляет он же (`PinAttachmentToNode`).
+  bool pinned_to_node = 12;
 }
 
 // Превью ссылки (Ш6в): карточку собрал Kitsunebi по OpenGraph, Twitter-карточкам
@@ -307,6 +315,13 @@ service MessageService {
   // гильдии — и с правом PERMISSION_MANAGE_MESSAGES. Вернуть — ссылки
   // разворачиваются заново. Повтор — успех с `pts` 0.
   rpc SuppressEmbeds(SuppressEmbedsRequest) returns (SuppressEmbedsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Закрепить большое вложение на узле или открепить (Ш6г, Р229) — только
+  // администратору инстанса, в канале, который он читает. Закреплённое узел
+  // держит всегда, вне квот; открепили — снова действует срок. Копии на узле
+  // уже нет — CONFLICT. Повтор — успех с `pts` 0.
+  rpc PinAttachmentToNode(PinAttachmentToNodeRequest) returns (PinAttachmentToNodeResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 }
@@ -549,6 +564,8 @@ message GetPinnedMessagesResponse {
 message RequestAttachmentUploadRequest {
   fixed64 channel_id = 1;
   // Размер файла; больше `InstanceLimits.max_attachment_bytes` — INVALID_ARGUMENT.
+  // Большой файл сверх квоты человека или сообщества на узле (Ш6г, Р228) —
+  // LIMIT_EXCEEDED с датой, когда место освободится.
   uint64 size_bytes = 2;
 }
 
@@ -589,6 +606,21 @@ message SuppressEmbedsResponse {
   // пропускает. 0 — уже так.
   uint64 pts = 1;
   // Сообщение после изменения (или текущее, если уже так).
+  Message message = 2;
+}
+
+message PinAttachmentToNodeRequest {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+  // Какое вложение — `Attachment.blake3`.
+  bytes blake3 = 3;
+  // true — закрепить, false — открепить.
+  bool pinned = 4;
+}
+
+message PinAttachmentToNodeResponse {
+  // 0 — уже так.
+  uint64 pts = 1;
   Message message = 2;
 }
 
