@@ -687,6 +687,8 @@ message Mutation {
     kitsulan.relationship.v1.SetBlockedRequest set_blocked = 20;
     // Отметки главной инстанса (Ш5.4а, Р115).
     kitsulan.home.v1.AckHomeRequest ack_home = 21;
+    // Убрать или вернуть превью ссылок (Ш6в, Р226).
+    kitsulan.message.v1.SuppressEmbedsRequest suppress_embeds = 22;
   }
 }
 

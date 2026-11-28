@@ -102,12 +102,15 @@ defmodule Kitsulan.Janitor do
     # Порция и снятие ссылок на её вложения — одной транзакцией (Р205).
     {:ok, count} =
       Repo.transaction(fn ->
-        {count, attachments} =
+        {count, messages} =
           Repo.delete_all(
-            from(m in Message, where: m.id in subquery(batch), select: m.attachments)
+            from(m in Message,
+              where: m.id in subquery(batch),
+              select: %{attachments: m.attachments, embeds: m.embeds}
+            )
           )
 
-        Kitsulan.Files.release!(List.flatten(attachments))
+        Kitsulan.Files.release!(Enum.flat_map(messages, &Kitsulan.Messages.Store.files/1))
         count
       end)
 

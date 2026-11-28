@@ -1,0 +1,199 @@
+defmodule Kitsulan.Messages.Embeds do
+  @moduledoc """
+  Превью ссылок (Ш6в, Р222–Р226). Ссылки из текста разворачивает узел Kitsunebi
+  (`Kitsulan.Files.preview/2`); ядро кладёт карточки в сообщение обновлением — `pts` +1,
+  `message_updated`, без отметки правки (Р224).
+
+  - Когда: после отправки, правки и возврата превью (`schedule/2`) — фоном, отправка не ждёт
+    чужого сайта. Готовые карточки применяет писатель канала (`apply_fresh/3`): сообщение с
+    тех пор правили, превью убрали или удалили — карточки выбрасываются, ссылки на картинки
+    снимаются.
+  - Какие ссылки (`urls/1`): `http` и `https` из текста, не больше пяти, без повторов, в порядке
+    текста. Не разворачиваются ссылки в коде, под спойлером `||…||` и в `<…>` — так автор сам
+    просит ссылку без превью, как в Discord.
+  - Правка оставляет превью ссылок, что остались в тексте (`kept/2`), и разворачивает только
+    новые.
+  - Убрать превью (Р226, `suppress/2`) — пусто и `embeds_suppressed`; правка их не вернёт.
+  - Выключаются у инстанса `KITSULAN_LINK_PREVIEWS=off`; без Kitsunebi превью нет.
+  """
+
+  alias Kitsulan.{Files, Messages, Repo}
+  alias Kitsulan.Messages.{Message, Store}
+
+  @max 5
+  @max_url 2048
+  # Kitsunebi грузит страницу и картинку; ждать дольше его собственного срока незачем.
+  @timeout 40_000
+  @tasks __MODULE__.Tasks
+
+  @doc "Включены ли превью: инстанс не выключил их, и у него есть Kitsunebi."
+  @spec enabled?() :: boolean()
+  def enabled?, do: Application.get_env(:kitsulan, :link_previews, true) and Files.url() != nil
+
+  @doc "Ссылки текста для превью — в его порядке, без повторов, не больше #{@max}."
+  @spec urls(String.t()) :: [String.t()]
+  def urls(content) do
+    content
+    |> String.replace(~r/```.*?```/su, " ")
+    |> String.replace(~r/`[^`]*`/u, " ")
+    |> String.replace(~r/\|\|.*?\|\|/su, " ")
+    |> then(&Regex.scan(~r{<https?://[^\s>]*>|https?://[^\s<>|`\[\]]+}iu, &1))
+    |> Enum.flat_map(fn
+      ["<" <> _] -> []
+      [url] -> url |> trim() |> valid()
+    end)
+    |> Enum.uniq()
+    |> Enum.take(@max)
+  end
+
+  # Знаки препинания после ссылки — не её часть; закрывающая скобка — её, если открыта в ней же
+  # (`https://ru.wikipedia.org/wiki/Лиса_(значения)`).
+  defp trim(url) do
+    cond do
+      String.ends_with?(url, ~w(. , : ; ! ? ' " * _ ~)) ->
+        url |> String.slice(0..-2//1) |> trim()
+
+      String.ends_with?(url, ")") and count(url, "(") < count(url, ")") ->
+        url |> String.slice(0..-2//1) |> trim()
+
+      true ->
+        url
+    end
+  end
+
+  defp count(text, char), do: length(String.split(text, char)) - 1
+
+  # Ссылка в тексте может быть с кириллицей (IRI): её кодирует Kitsunebi, здесь только проверка.
+  defp valid(url) do
+    case URI.parse(url) do
+      %URI{host: host, userinfo: nil}
+      when is_binary(host) and host != "" and byte_size(url) <= @max_url ->
+        [url]
+
+      _ ->
+        []
+    end
+  end
+
+  @doc "Превью, что остаются после правки текста: ссылок, которые в нём есть, — в его порядке."
+  @spec kept([map()], String.t()) :: [map()]
+  def kept([], _content), do: []
+
+  def kept(embeds, content) do
+    by_url = Map.new(embeds, &{&1["url"], &1})
+    for url <- urls(content), embed = by_url[url], do: embed
+  end
+
+  @doc "Файлы превью — картинки: ссылки на них снимаются вместе с сообщением."
+  @spec files([map()]) :: [map()]
+  def files(embeds), do: for(%{"image" => %{} = image} <- embeds, do: image)
+
+  @doc """
+  Развернуть фоном ссылки сообщения, у которых ещё нет превью. Ничего нового, превью убраны
+  или выключены — ничего не делает.
+  """
+  @spec schedule(non_neg_integer(), Message.t()) :: :ok
+  def schedule(guild_id, %Message{} = message) do
+    known = MapSet.new(message.embeds, & &1["url"])
+    missing = message.content |> urls() |> Enum.reject(&MapSet.member?(known, &1))
+
+    if missing != [] and not message.embeds_suppressed and enabled?() do
+      %{channel_id: channel_id, id: id, content: content} = message
+
+      {:ok, _} =
+        Task.Supervisor.start_child(@tasks, fn ->
+          unfurl(guild_id, channel_id, id, content, missing)
+        end)
+    end
+
+    :ok
+  end
+
+  @doc false
+  # Карточки ссылок — параллельно; готовые отдаются писателю канала. Не принял — ссылки на
+  # картинки снимаются.
+  def unfurl(guild_id, channel_id, message_id, content, urls) do
+    namespace = Files.namespace(guild_id, channel_id)
+
+    fresh =
+      urls
+      |> Task.async_stream(&{&1, Files.preview(namespace, &1)},
+        max_concurrency: @max,
+        timeout: @timeout,
+        on_timeout: :kill_task
+      )
+      |> Enum.flat_map(fn
+        {:ok, {url, {:ok, embed}}} -> [{url, embed}]
+        _ -> []
+      end)
+      |> Map.new()
+
+    if fresh != %{} do
+      case Messages.apply_embeds(guild_id, channel_id, message_id, content, fresh) do
+        {:ok, _} -> :ok
+        {:error, _} -> release!(Map.values(fresh))
+      end
+    end
+
+    :ok
+  end
+
+  @doc """
+  Применить свежие карточки `url => превью` к сообщению — у писателя канала. Текст уже не тот или
+  превью убраны — карточки выбрасываются. Превью ссылки, что уже есть, остаётся. `:unchanged` или
+  `{:changed, сообщение, pts}`; лишние картинки снимаются той же транзакцией.
+  """
+  @spec apply_fresh(Message.t(), String.t(), %{String.t() => map()}) ::
+          :unchanged | {:changed, Message.t(), pos_integer()}
+  def apply_fresh(%Message{} = message, content, fresh) do
+    if message.content != content or message.embeds_suppressed do
+      release!(Map.values(fresh))
+      :unchanged
+    else
+      current = Map.new(message.embeds, &{&1["url"], &1})
+      urls = urls(content)
+      embeds = for url <- urls, embed = current[url] || fresh[url], do: embed
+
+      # Свежая карточка нужна, только если превью этой ссылки ещё нет.
+      used = for url <- urls, current[url] == nil, do: url
+      unused = fresh |> Map.drop(used) |> Map.values()
+
+      if embeds == message.embeds do
+        release!(unused)
+        :unchanged
+      else
+        {:ok, {updated, pts}} =
+          Repo.transaction(fn ->
+            Files.release!(files(unused))
+            Store.set_embeds!(message, embeds, false)
+          end)
+
+        {:changed, updated, pts}
+      end
+    end
+  end
+
+  @doc """
+  Убрать превью (`true`) или вернуть (`false`) — у писателя канала, права он проверил. Уже так —
+  `:unchanged`. Убранные картинки снимаются; вернуть — ссылки развернёт `schedule/2`.
+  """
+  @spec suppress(Message.t(), boolean()) :: :unchanged | {:changed, Message.t(), pos_integer()}
+  def suppress(%Message{embeds_suppressed: same}, same), do: :unchanged
+
+  def suppress(%Message{} = message, suppressed) do
+    {:ok, {updated, pts}} =
+      Repo.transaction(fn ->
+        Files.release!(files(message.embeds))
+        Store.set_embeds!(message, [], suppressed)
+      end)
+
+    {:changed, updated, pts}
+  end
+
+  defp release!([]), do: :ok
+
+  defp release!(embeds) do
+    {:ok, :ok} = Repo.transaction(fn -> Files.release!(files(embeds)) end)
+    :ok
+  end
+end

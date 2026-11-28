@@ -22,6 +22,7 @@ defmodule Kitsulan.Messages do
     Change,
     ChannelState,
     Commands,
+    Embeds,
     Message,
     ReadStates,
     Revision,
@@ -64,25 +65,75 @@ defmodule Kitsulan.Messages do
     end
   end
 
-  def send_message(0, actor, channel_id, attrs),
-    do: DirectServer.run(channel_id, &DirectCommands.send(&1, actor, attrs))
+  # После отправки, правки и возврата превью ссылки разворачиваются фоном (Ш6в).
+  def send_message(guild_id, actor, channel_id, attrs) do
+    if(guild_id == 0,
+      do: DirectServer.run(channel_id, &DirectCommands.send(&1, actor, attrs)),
+      else: Server.run(guild_id, &Commands.send(&1, actor, channel_id, attrs))
+    )
+    |> unfurl_after(guild_id)
+  end
 
-  def send_message(guild_id, actor, channel_id, attrs),
-    do: Server.run(guild_id, &Commands.send(&1, actor, channel_id, attrs))
+  def edit_message(guild_id, actor, channel_id, message_id, content, issued_at_ms) do
+    if(guild_id == 0,
+      do:
+        DirectServer.run(
+          channel_id,
+          &DirectCommands.edit(&1, actor, message_id, content, issued_at_ms)
+        ),
+      else:
+        Server.run(
+          guild_id,
+          &Commands.edit(&1, actor, channel_id, message_id, content, issued_at_ms)
+        )
+    )
+    |> unfurl_after(guild_id)
+  end
 
-  def edit_message(0, actor, channel_id, message_id, content, issued_at_ms),
-    do:
-      DirectServer.run(
-        channel_id,
-        &DirectCommands.edit(&1, actor, message_id, content, issued_at_ms)
+  @doc """
+  Убрать превью ссылок сообщения или вернуть их (Р226). Ответ — `pts` изменения; повтор — 0.
+  """
+  def suppress_embeds(guild_id, actor, channel_id, message_id, suppressed) do
+    result =
+      if(guild_id == 0,
+        do:
+          DirectServer.run(
+            channel_id,
+            &DirectCommands.suppress_embeds(&1, actor, message_id, suppressed)
+          ),
+        else:
+          Server.run(
+            guild_id,
+            &Commands.suppress_embeds(&1, actor, channel_id, message_id, suppressed)
+          )
       )
+      |> unfurl_after(guild_id)
 
-  def edit_message(guild_id, actor, channel_id, message_id, content, issued_at_ms),
-    do:
-      Server.run(
-        guild_id,
-        &Commands.edit(&1, actor, channel_id, message_id, content, issued_at_ms)
-      )
+    with {:ok, %{pts: pts}} <- result, do: {:ok, pts}
+  end
+
+  @doc false
+  # Карточки фоновой задачи (`Kitsulan.Messages.Embeds`) — писателю канала.
+  def apply_embeds(guild_id, channel_id, message_id, content, fresh) do
+    if guild_id == 0,
+      do:
+        DirectServer.run(
+          channel_id,
+          &DirectCommands.apply_embeds(&1, message_id, content, fresh)
+        ),
+      else:
+        Server.run(
+          guild_id,
+          &Commands.apply_embeds(&1, channel_id, message_id, content, fresh)
+        )
+  end
+
+  defp unfurl_after({:ok, %{message: %Message{} = message}} = result, guild_id) do
+    Embeds.schedule(guild_id, message)
+    result
+  end
+
+  defp unfurl_after(result, _guild_id), do: result
 
   def delete_messages(0, actor, channel_id, message_ids),
     do: DirectServer.run(channel_id, &DirectCommands.delete(&1, actor, message_ids))

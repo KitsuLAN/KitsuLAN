@@ -47,6 +47,8 @@ services:
       # Вложения: внешний адрес Kitsunebi — для браузера, внутренний — для ядра.
       KITSULAN_FILES_URL: ${KITSULAN_FILES_URL:-http://localhost:4200}
       KITSULAN_FILES_INTERNAL_URL: http://kitsunebi:4200
+      # Превью ссылок разворачивает Kitsunebi (Ш6в); off — без превью.
+      KITSULAN_LINK_PREVIEWS: ${KITSULAN_LINK_PREVIEWS:-on}
       # Kitsunebi доверяет паспортам ключа инстанса: ядро кладёт свой iss сюда.
       KITSULAN_ISSUER_FILE: /issuer/kitsulan
     volumes:
