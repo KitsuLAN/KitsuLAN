@@ -2,78 +2,65 @@ defmodule Kitsulan.Files.Holds do
   @moduledoc """
   Сроки и закрепы больших файлов на узле Kitsunebi и квоты на них (Ш6г, Р227–Р231).
 
-  - Большой файл (`InstanceLimits.large_attachment_bytes`, Р219) при отправке получает срок — узел
-    держит его копию наверняка до `KITSULAN_LARGE_HOLD_DAYS` дней (7); после срока узел отпускает
-    копию сам, когда файл раздают или нужно место (`Kitsunebi.Retention`).
-  - Закреп (Р229) — копия держится всегда, вне квот. Файлы администратора инстанса закреплены сами
-    (`KITSULAN_PIN_ADMIN_FILES`, включено); любое вложение закрепляет и открепляет он же.
+  - Большой файл (`InstanceLimits.large_attachment_bytes`, Р219) при отправке получает срок или
+    закреп по правилу размещения (Ш6е, `Kitsulan.Files.Placement`); после срока узел отпускает копию
+    сам, когда файл раздают или нужно место (`Kitsunebi.Retention`).
+  - Закреп (Р229) — копия держится всегда, вне квот. Любое вложение закрепляет и открепляет
+    администратор сервера.
   - Квоты (Р228, Р231) — сколько файлов на сроке узел держит за человека
     (`KITSULAN_LARGE_QUOTA_USER_BYTES`, 8 ГиБ) и за сообщество (`KITSULAN_LARGE_QUOTA_GUILD_BYTES`,
-    32 ГиБ). Тот же файл, отправленный снова, — тот же объём. Файлы после срока и закреплённые не
-    в счёт: узел не обязан их держать или держит по решению администратора.
+    32 ГиБ). Тот же файл, отправленный снова, — тот же объём. Файлы после срока, закреплённые и
+    «вне квоты» по правилу не в счёт: узел не обязан их держать или держит по решению
+    администратора.
 
   Строка `held_files` — большое вложение сообщения: пишется с сообщением, уходит с ним.
   """
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Identity, Instance, Repo}
+  alias Kitsulan.{Error, Identity, Repo}
   alias Kitsulan.Messages.Message
 
   @gib 1024 * 1024 * 1024
   @defaults %{
-    large_hold_days: 7,
     large_quota_user_bytes: 8 * @gib,
-    large_quota_guild_bytes: 32 * @gib,
-    pin_admin_files: true
+    large_quota_guild_bytes: 32 * @gib
   }
 
   defp setting(key), do: Application.get_env(:kitsulan, key, @defaults[key])
 
-  @doc "Как держать большие файлы, которые прикрепляет `user`: закреп или срок от `now`."
-  @spec policy(Identity.User.t(), integer()) :: Kitsulan.Files.hold()
-  def policy(user, now \\ System.system_time(:second)) do
-    keep =
-      if setting(:pin_admin_files) and Identity.admin?(user),
-        do: :pin,
-        else: {:until, now + setting(:large_hold_days) * 86_400}
-
-    %{large: Instance.limits().large_attachment_bytes, keep: keep}
-  end
-
   @doc """
   Влезет ли ещё `files` — `[{неймспейс, blake3, байты}]` — в квоты человека и сообщества (`guild_id`
-  0 — личный канал: квоты сообщества нет). Файл, который узел уже держит за них, места не занимает.
-  `:ok` или `LIMIT_EXCEEDED` — сколько занято и когда начнёт освобождаться.
+  0 — личный канал: квоты сообщества нет). Файл, который узел уже держит за них, места не занимает;
+  файлы вне квоты (закреп, правило) сюда не передаются. `:ok` или `LIMIT_EXCEEDED` — сколько занято
+  и когда начнёт освобождаться.
   """
   @spec check(Identity.User.t(), non_neg_integer(), [{String.t(), binary(), non_neg_integer()}]) ::
           :ok | {:error, Error.t()}
-  def check(user, guild_id, files) do
-    if policy(user).keep == :pin do
-      :ok
-    else
-      now = NaiveDateTime.utc_now()
+  def check(_user, _guild_id, []), do: :ok
 
-      with :ok <- fits(held(where: [user_id: user.id], now: now), files, :user, "ваши файлы"),
-           do:
-             if(guild_id == 0,
-               do: :ok,
-               else:
-                 fits(
-                   held(where: [guild_id: guild_id], now: now),
-                   files,
-                   :guild,
-                   "файлы сообщества"
-                 )
-             )
-    end
+  def check(user, guild_id, files) do
+    now = NaiveDateTime.utc_now()
+
+    with :ok <- fits(held(where: [user_id: user.id], now: now), files, :user, "ваши файлы"),
+         do:
+           if(guild_id == 0,
+             do: :ok,
+             else:
+               fits(
+                 held(where: [guild_id: guild_id], now: now),
+                 files,
+                 :guild,
+                 "файлы сообщества"
+               )
+           )
   end
 
   # Сколько уже занято — по файлу один раз, с последним сроком.
   defp held(where: filter, now: now) do
     from(h in "held_files",
       where: ^filter,
-      where: h.until > ^now and not h.pinned,
+      where: h.until > ^now and not h.pinned and not h.outside_quota,
       select: {h.namespace, h.blake3, h.size, h.until}
     )
     |> Repo.all()
@@ -134,7 +121,8 @@ defmodule Kitsulan.Files.Holds do
           blake3: Base.decode16!(hex, case: :lower),
           size: size,
           until: naive(file["node_until"] || 0),
-          pinned: file["pinned"] == true
+          pinned: file["pinned"] == true,
+          outside_quota: file["outside_quota"] == true
         }
       end
 
@@ -171,10 +159,6 @@ defmodule Kitsulan.Files.Holds do
       file -> {:ok, file}
     end
   end
-
-  @doc "Срок, который получает откреплённый файл без своего срока: как при отправке сейчас."
-  @spec fresh_until() :: integer()
-  def fresh_until, do: System.system_time(:second) + setting(:large_hold_days) * 86_400
 
   @doc """
   Закреп вложения `hex` у писателя канала (Р229): узел уже закрепил или открепил копию; `until` —

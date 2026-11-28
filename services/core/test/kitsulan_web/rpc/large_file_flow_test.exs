@@ -56,7 +56,7 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
     on_exit(fn ->
       Application.put_env(:kitsulan, :files_url, previous)
 
-      for key <- [:large_quota_user_bytes, :large_quota_guild_bytes, :pin_admin_files],
+      for key <- [:large_quota_user_bytes, :large_quota_guild_bytes],
           do: Application.delete_env(:kitsulan, key)
 
       for {_, pid, _, _} <- DynamicSupervisor.which_children(Guilds.Supervisor) do
@@ -116,6 +116,8 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
      %{
        owner: owner,
        member: member.session.token,
+       member_id: member.user.user_id,
+       guild_id: guild.guild_id,
        channel_id: channel_id,
        ns: "kitsulan:guild:#{guild.guild_id}"
      }}
@@ -190,7 +192,19 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
     assert [%M.Attachment{node_until_ms: 0, pinned_to_node: true}] = message.attachments
     assert [{"hold", _, @big, %{"pin" => true}}] = holds()
 
-    Application.put_env(:kitsulan, :pin_admin_files, false)
+    # Правило администратора — как у всех: 7 дней.
+    %{version: version, rules: rules} = Kitsulan.Files.Placement.get()
+
+    rules =
+      Enum.map(rules, fn
+        %{"builtin" => "instance_admin"} = rule ->
+          %{rule | "keep" => "days", "keep_days" => 7, "outside_quota" => false}
+
+        rule ->
+          rule
+      end)
+
+    {:ok, _} = Kitsulan.Files.Placement.save(rules, version)
     {:ok, %{message: plain}} = send_large(conn, ctx, @other_big, ctx.owner)
     assert [%M.Attachment{pinned_to_node: false, node_until_ms: until}] = plain.attachments
     assert until > 0
@@ -267,6 +281,183 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
     forget_calls()
     assert {:error, "aborted", _, _} = pin(conn, ctx, message, @big, true, ctx.owner)
     assert [{"hold", _, _, %{"pin" => true}}, {"hold", _, _, %{"pin" => false}}] = holds()
+  end
+
+  defp rules(conn, token) do
+    call(
+      conn,
+      "kitsulan.instance.v1.InstanceService",
+      "GetPlacementRules",
+      %Inst.GetPlacementRulesRequest{},
+      token: token
+    )
+  end
+
+  defp save_rules(conn, rules, version, token) do
+    call(
+      conn,
+      "kitsulan.instance.v1.InstanceService",
+      "SavePlacementRules",
+      %Inst.SavePlacementRulesRequest{rules: rules, expected_version: version},
+      token: token
+    )
+  end
+
+  defp rule(fields),
+    do:
+      struct!(
+        %Inst.PlacementRule{keep: :PLACEMENT_KEEP_DAYS, keep_days: 30, healthy_people: 2},
+        fields
+      )
+
+  test "the admin reads and saves rules whole, with the version; built-ins stay",
+       %{conn: conn} = ctx do
+    assert {:error, _, _, _} = rules(conn, ctx.member)
+    {:ok, %{rules: [default, admin], version: 0}} = rules(conn, ctx.owner)
+
+    assert {default.builtin, default.keep, default.keep_days} ==
+             {:PLACEMENT_BUILTIN_DEFAULT, :PLACEMENT_KEEP_DAYS, 7}
+
+    assert {admin.builtin, admin.keep, admin.outside_quota} ==
+             {:PLACEMENT_BUILTIN_INSTANCE_ADMIN, :PLACEMENT_KEEP_FOREVER, true}
+
+    community = rule(title: "Ламповая — 30 дней", guild_id: ctx.guild_id)
+
+    {:ok, %{rules: [_, _, saved], version: 1}} =
+      save_rules(conn, [default, admin, community], 0, ctx.owner)
+
+    assert saved.rule_id > 0
+
+    # Чужая версия — конфликт; без встроенного — отказ; роль без сообщества — отказ.
+    assert {:error, "aborted", _, _} = save_rules(conn, [default, admin], 0, ctx.owner)
+    assert {:error, "invalid_argument", _, _} = save_rules(conn, [default], 1, ctx.owner)
+
+    assert {:error, "invalid_argument", %{field_violations: [%{field: "rules[2].guild_id"}]}, _} =
+             save_rules(conn, [default, admin, rule(title: "роль", role_id: 5)], 1, ctx.owner)
+  end
+
+  test "the most specific rule wins: channel, then role, then community, then size; a snapshot stays",
+       %{conn: conn} = ctx do
+    {:ok, %{role: role}} =
+      call(
+        conn,
+        "kitsulan.guild.v1.GuildService",
+        "CreateRole",
+        %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Модпакеры"},
+        token: ctx.owner
+      )
+
+    {:ok, _} =
+      call(
+        conn,
+        "kitsulan.guild.v1.GuildService",
+        "UpdateMember",
+        %G.UpdateMemberRequest{
+          guild_id: ctx.guild_id,
+          user_id: ctx.member_id,
+          replace_roles: true,
+          role_ids: [role.role_id]
+        },
+        token: ctx.owner
+      )
+
+    {:ok, %{rules: builtins, version: 0}} = rules(conn, ctx.owner)
+    day = 86_400_000
+    now = System.system_time(:millisecond)
+
+    community = rule(title: "Сообщество — 30 дней", guild_id: ctx.guild_id)
+
+    big =
+      rule(
+        title: "Больше 100 МиБ — пока рой не здоров",
+        size_above_bytes: 100 * @mib,
+        keep: :PLACEMENT_KEEP_UNTIL_SWARM_HEALTHY,
+        keep_days: 0
+      )
+
+    {:ok, _} = save_rules(conn, builtins ++ [community, big], 0, ctx.owner)
+
+    {:ok, %{message: m1}} = send_large(conn, ctx, @big, ctx.member)
+    [%{node_until_ms: until}] = m1.attachments
+    assert_in_delta until, now + 30 * day, 5_000
+
+    by_role =
+      rule(
+        title: "Модпакеры — 90 дней",
+        guild_id: ctx.guild_id,
+        role_id: role.role_id,
+        keep_days: 90,
+        outside_quota: true
+      )
+
+    by_channel =
+      rule(
+        title: "Канал — 3 дня",
+        guild_id: ctx.guild_id,
+        channel_id: ctx.channel_id,
+        keep_days: 3
+      )
+
+    {:ok, %{version: 2}} = save_rules(conn, builtins ++ [community, big, by_role], 1, ctx.owner)
+    {:ok, %{message: m2}} = send_large(conn, ctx, @other_big, ctx.member)
+    [%{node_until_ms: until}] = m2.attachments
+    assert_in_delta until, now + 90 * day, 5_000
+    # Вне квоты — в учёте квот файл не занимает места.
+    assert [true] =
+             Repo.all(
+               from h in "held_files",
+                 where: h.message_id == ^m2.message_id,
+                 select: h.outside_quota
+             )
+
+    {:ok, %{version: 3}} =
+      save_rules(conn, builtins ++ [community, big, by_role, by_channel], 2, ctx.owner)
+
+    {:ok, %{message: m3}} = send_large(conn, ctx, "f" <> String.duplicate("d", 63), ctx.member)
+    [%{node_until_ms: until}] = m3.attachments
+    assert_in_delta until, now + 3 * day, 5_000
+
+    # На одном уровне правило с условием размера важнее.
+    by_channel_big =
+      rule(
+        title: "Канал, больше 50 МиБ — 1 день",
+        guild_id: ctx.guild_id,
+        channel_id: ctx.channel_id,
+        size_above_bytes: 50 * @mib,
+        keep_days: 1
+      )
+
+    {:ok, _} =
+      save_rules(
+        conn,
+        builtins ++ [community, big, by_role, by_channel, by_channel_big],
+        3,
+        ctx.owner
+      )
+
+    {:ok, %{message: m4}} = send_large(conn, ctx, "f" <> String.duplicate("c", 63), ctx.member)
+    [%{node_until_ms: until}] = m4.attachments
+    assert_in_delta until, now + day, 5_000
+
+    # Правка правил не трогает уже отправленное: снимок на вложении.
+    {:ok, %{messages: history}} =
+      call(
+        conn,
+        @messages,
+        "GetHistory",
+        %M.GetHistoryRequest{channel_id: ctx.channel_id, limit: 10},
+        token: ctx.owner
+      )
+
+    assert Enum.find(history, &(&1.message_id == m1.message_id)).attachments
+           |> hd()
+           |> Map.get(:node_until_ms) ==
+             m1.attachments |> hd() |> Map.get(:node_until_ms)
+
+    # Порог здоровья роя ушёл узлу вместе со сроком.
+    assert Enum.all?(holds(), fn {"hold", _, _, body} ->
+             body["healthy"] == 2 or Map.has_key?(body, "pin")
+           end)
   end
 
   test "deleting a message with a pinned file takes the pin off before the reference",

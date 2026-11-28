@@ -131,7 +131,7 @@ defmodule Kitsulan.Messages do
       if file["pinned"] == true == pinned do
         {:ok, %{pts: 0, message: Store.with_reactors(message)}}
       else
-        until = Kitsulan.Files.Holds.fresh_until()
+        until = Kitsulan.Files.Placement.default_until()
         undo = fn -> Kitsulan.Files.hold(file["ns"], hash, %{pin: not pinned}) end
 
         with :ok <- node_pin(file, hash, pinned, until, undo) do

@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/instance/v1/instance.proto.
  */
 export const file_kitsulan_instance_v1_instance: GenFile = /*@__PURE__*/
-  fileDesc("CiNraXRzdWxhbi9pbnN0YW5jZS92MS9pbnN0YW5jZS5wcm90bxIUa2l0c3VsYW4uaW5zdGFuY2UudjEizwEKDkluc3RhbmNlTGltaXRzEhoKEm1heF9tZXNzYWdlX2xlbmd0aBgBIAEoDRIcChRtYXhfYXR0YWNobWVudF9ieXRlcxgCIAEoBBIjChttYXhfYXR0YWNobWVudHNfcGVyX21lc3NhZ2UYAyABKA0SGwoTbWF4X2d1aWxkc19wZXJfdXNlchgEIAEoDRIhChlwcmVzZW5jZV9mdWxsX2d1aWxkX2xpbWl0GAUgASgNEh4KFmxhcmdlX2F0dGFjaG1lbnRfYnl0ZXMYBiABKAQiGAoWR2V0SW5zdGFuY2VJbmZvUmVxdWVzdCKTAwoXR2V0SW5zdGFuY2VJbmZvUmVzcG9uc2USMgoIaW5zdGFuY2UYASABKAsyIC5raXRzdWxhbi5jb21tb24udjEuSW5zdGFuY2VJbmZvEjwKDHJlZ2lzdHJhdGlvbhgCIAEoDjImLmtpdHN1bGFuLmluc3RhbmNlLnYxLlJlZ2lzdHJhdGlvbk1vZGUSPQoPbG9naW5fcHJvdmlkZXJzGAMgAygOMiQua2l0c3VsYW4uaWRlbnRpdHkudjEuTGlua2VkUHJvdmlkZXISNAoGbGltaXRzGAQgASgLMiQua2l0c3VsYW4uaW5zdGFuY2UudjEuSW5zdGFuY2VMaW1pdHMSHAoUbWluX3Byb3RvY29sX3ZlcnNpb24YBSABKA0SHAoUbWF4X3Byb3RvY29sX3ZlcnNpb24YBiABKA0SFgoOc2VydmVyX3RpbWVfbXMYByABKAMSFgoOc2V0dXBfcmVxdWlyZWQYCCABKAgSEgoKc3RhdGljX3VybBgJIAEoCRIRCglmaWxlc191cmwYCiABKAkikAIKFFNldHVwSW5zdGFuY2VSZXF1ZXN0EhIKCnNldHVwX2NvZGUYASABKAkSFQoNaW5zdGFuY2VfbmFtZRgCIAEoCRI8CgxyZWdpc3RyYXRpb24YAyABKA4yJi5raXRzdWxhbi5pbnN0YW5jZS52MS5SZWdpc3RyYXRpb25Nb2RlEhYKDmFkbWluX3VzZXJuYW1lGAQgASgJEhYKDmFkbWluX3Bhc3N3b3JkGAUgASgJEhoKEmFkbWluX2Rpc3BsYXlfbmFtZRgGIAEoCRITCgtkZXZpY2VfbmFtZRgHIAEoCRIuCgZjbGllbnQYCCABKAsyHi5raXRzdWxhbi5jb21tb24udjEuQ2xpZW50SW5mbyL8AQoVU2V0dXBJbnN0YW5jZVJlc3BvbnNlEjIKCGluc3RhbmNlGAEgASgLMiAua2l0c3VsYW4uY29tbW9uLnYxLkluc3RhbmNlSW5mbxI8CgxyZWdpc3RyYXRpb24YAiABKA4yJi5raXRzdWxhbi5pbnN0YW5jZS52MS5SZWdpc3RyYXRpb25Nb2RlEikKBWFkbWluGAMgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlchIuCgdzZXNzaW9uGAQgASgLMh0ua2l0c3VsYW4uaWRlbnRpdHkudjEuU2Vzc2lvbhIWCg5yZWNvdmVyeV9jb2RlcxgFIAMoCSJFChtDcmVhdGVJbnN0YW5jZUludml0ZVJlcXVlc3QSFAoMZXhwaXJlc19pbl9zGAEgASgNEhAKCG1heF91c2VzGAIgASgNIlUKHENyZWF0ZUluc3RhbmNlSW52aXRlUmVzcG9uc2USDAoEY29kZRgBIAEoCRIVCg1leHBpcmVzX2F0X21zGAIgASgDEhAKCG1heF91c2VzGAMgASgNIv0BCh1VcGRhdGVJbnN0YW5jZVNldHRpbmdzUmVxdWVzdBIaCg1pbnN0YW5jZV9uYW1lGAEgASgJSACIAQESQQoMcmVnaXN0cmF0aW9uGAIgASgOMiYua2l0c3VsYW4uaW5zdGFuY2UudjEuUmVnaXN0cmF0aW9uTW9kZUgBiAEBEhwKD2NoYW5nZV9sb2dfZGF5cxgDIAEoDUgCiAEBEhgKC2Rlc2NyaXB0aW9uGAQgASgJSAOIAQFCEAoOX2luc3RhbmNlX25hbWVCDwoNX3JlZ2lzdHJhdGlvbkISChBfY2hhbmdlX2xvZ19kYXlzQg4KDF9kZXNjcmlwdGlvbiKrAQoeVXBkYXRlSW5zdGFuY2VTZXR0aW5nc1Jlc3BvbnNlEjIKCGluc3RhbmNlGAEgASgLMiAua2l0c3VsYW4uY29tbW9uLnYxLkluc3RhbmNlSW5mbxI8CgxyZWdpc3RyYXRpb24YAiABKA4yJi5raXRzdWxhbi5pbnN0YW5jZS52MS5SZWdpc3RyYXRpb25Nb2RlEhcKD2NoYW5nZV9sb2dfZGF5cxgDIAEoDSqSAQoQUmVnaXN0cmF0aW9uTW9kZRIhCh1SRUdJU1RSQVRJT05fTU9ERV9VTlNQRUNJRklFRBAAEhoKFlJFR0lTVFJBVElPTl9NT0RFX09QRU4QARIhCh1SRUdJU1RSQVRJT05fTU9ERV9JTlZJVEVfT05MWRACEhwKGFJFR0lTVFJBVElPTl9NT0RFX0NMT1NFRBADMvoDCg9JbnN0YW5jZVNlcnZpY2UScwoPR2V0SW5zdGFuY2VJbmZvEiwua2l0c3VsYW4uaW5zdGFuY2UudjEuR2V0SW5zdGFuY2VJbmZvUmVxdWVzdBotLmtpdHN1bGFuLmluc3RhbmNlLnYxLkdldEluc3RhbmNlSW5mb1Jlc3BvbnNlIgOQAgESaAoNU2V0dXBJbnN0YW5jZRIqLmtpdHN1bGFuLmluc3RhbmNlLnYxLlNldHVwSW5zdGFuY2VSZXF1ZXN0Gisua2l0c3VsYW4uaW5zdGFuY2UudjEuU2V0dXBJbnN0YW5jZVJlc3BvbnNlEn0KFENyZWF0ZUluc3RhbmNlSW52aXRlEjEua2l0c3VsYW4uaW5zdGFuY2UudjEuQ3JlYXRlSW5zdGFuY2VJbnZpdGVSZXF1ZXN0GjIua2l0c3VsYW4uaW5zdGFuY2UudjEuQ3JlYXRlSW5zdGFuY2VJbnZpdGVSZXNwb25zZRKIAQoWVXBkYXRlSW5zdGFuY2VTZXR0aW5ncxIzLmtpdHN1bGFuLmluc3RhbmNlLnYxLlVwZGF0ZUluc3RhbmNlU2V0dGluZ3NSZXF1ZXN0GjQua2l0c3VsYW4uaW5zdGFuY2UudjEuVXBkYXRlSW5zdGFuY2VTZXR0aW5nc1Jlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_common_v1_common, file_kitsulan_identity_v1_identity]);
+  fileDesc("CiNraXRzdWxhbi9pbnN0YW5jZS92MS9pbnN0YW5jZS5wcm90bxIUa2l0c3VsYW4uaW5zdGFuY2UudjEizwEKDkluc3RhbmNlTGltaXRzEhoKEm1heF9tZXNzYWdlX2xlbmd0aBgBIAEoDRIcChRtYXhfYXR0YWNobWVudF9ieXRlcxgCIAEoBBIjChttYXhfYXR0YWNobWVudHNfcGVyX21lc3NhZ2UYAyABKA0SGwoTbWF4X2d1aWxkc19wZXJfdXNlchgEIAEoDRIhChlwcmVzZW5jZV9mdWxsX2d1aWxkX2xpbWl0GAUgASgNEh4KFmxhcmdlX2F0dGFjaG1lbnRfYnl0ZXMYBiABKAQirgIKDVBsYWNlbWVudFJ1bGUSDwoHcnVsZV9pZBgBIAEoBhINCgV0aXRsZRgCIAEoCRI3CgdidWlsdGluGAMgASgOMiYua2l0c3VsYW4uaW5zdGFuY2UudjEuUGxhY2VtZW50QnVpbHRpbhIQCghndWlsZF9pZBgEIAEoBhIPCgdyb2xlX2lkGAUgASgGEhIKCmNoYW5uZWxfaWQYBiABKAYSGAoQc2l6ZV9hYm92ZV9ieXRlcxgHIAEoBBIxCgRrZWVwGAggASgOMiMua2l0c3VsYW4uaW5zdGFuY2UudjEuUGxhY2VtZW50S2VlcBIRCglrZWVwX2RheXMYCSABKA0SFgoOaGVhbHRoeV9wZW9wbGUYCiABKA0SFQoNb3V0c2lkZV9xdW90YRgLIAEoCCIaChhHZXRQbGFjZW1lbnRSdWxlc1JlcXVlc3QiYAoZR2V0UGxhY2VtZW50UnVsZXNSZXNwb25zZRIyCgVydWxlcxgBIAMoCzIjLmtpdHN1bGFuLmluc3RhbmNlLnYxLlBsYWNlbWVudFJ1bGUSDwoHdmVyc2lvbhgCIAEoBCJpChlTYXZlUGxhY2VtZW50UnVsZXNSZXF1ZXN0EjIKBXJ1bGVzGAEgAygLMiMua2l0c3VsYW4uaW5zdGFuY2UudjEuUGxhY2VtZW50UnVsZRIYChBleHBlY3RlZF92ZXJzaW9uGAIgASgEImEKGlNhdmVQbGFjZW1lbnRSdWxlc1Jlc3BvbnNlEjIKBXJ1bGVzGAEgAygLMiMua2l0c3VsYW4uaW5zdGFuY2UudjEuUGxhY2VtZW50UnVsZRIPCgd2ZXJzaW9uGAIgASgEIhgKFkdldEluc3RhbmNlSW5mb1JlcXVlc3QikwMKF0dldEluc3RhbmNlSW5mb1Jlc3BvbnNlEjIKCGluc3RhbmNlGAEgASgLMiAua2l0c3VsYW4uY29tbW9uLnYxLkluc3RhbmNlSW5mbxI8CgxyZWdpc3RyYXRpb24YAiABKA4yJi5raXRzdWxhbi5pbnN0YW5jZS52MS5SZWdpc3RyYXRpb25Nb2RlEj0KD2xvZ2luX3Byb3ZpZGVycxgDIAMoDjIkLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxpbmtlZFByb3ZpZGVyEjQKBmxpbWl0cxgEIAEoCzIkLmtpdHN1bGFuLmluc3RhbmNlLnYxLkluc3RhbmNlTGltaXRzEhwKFG1pbl9wcm90b2NvbF92ZXJzaW9uGAUgASgNEhwKFG1heF9wcm90b2NvbF92ZXJzaW9uGAYgASgNEhYKDnNlcnZlcl90aW1lX21zGAcgASgDEhYKDnNldHVwX3JlcXVpcmVkGAggASgIEhIKCnN0YXRpY191cmwYCSABKAkSEQoJZmlsZXNfdXJsGAogASgJIpACChRTZXR1cEluc3RhbmNlUmVxdWVzdBISCgpzZXR1cF9jb2RlGAEgASgJEhUKDWluc3RhbmNlX25hbWUYAiABKAkSPAoMcmVnaXN0cmF0aW9uGAMgASgOMiYua2l0c3VsYW4uaW5zdGFuY2UudjEuUmVnaXN0cmF0aW9uTW9kZRIWCg5hZG1pbl91c2VybmFtZRgEIAEoCRIWCg5hZG1pbl9wYXNzd29yZBgFIAEoCRIaChJhZG1pbl9kaXNwbGF5X25hbWUYBiABKAkSEwoLZGV2aWNlX25hbWUYByABKAkSLgoGY2xpZW50GAggASgLMh4ua2l0c3VsYW4uY29tbW9uLnYxLkNsaWVudEluZm8i/AEKFVNldHVwSW5zdGFuY2VSZXNwb25zZRIyCghpbnN0YW5jZRgBIAEoCzIgLmtpdHN1bGFuLmNvbW1vbi52MS5JbnN0YW5jZUluZm8SPAoMcmVnaXN0cmF0aW9uGAIgASgOMiYua2l0c3VsYW4uaW5zdGFuY2UudjEuUmVnaXN0cmF0aW9uTW9kZRIpCgVhZG1pbhgDIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXISLgoHc2Vzc2lvbhgEIAEoCzIdLmtpdHN1bGFuLmlkZW50aXR5LnYxLlNlc3Npb24SFgoOcmVjb3ZlcnlfY29kZXMYBSADKAkiRQobQ3JlYXRlSW5zdGFuY2VJbnZpdGVSZXF1ZXN0EhQKDGV4cGlyZXNfaW5fcxgBIAEoDRIQCghtYXhfdXNlcxgCIAEoDSJVChxDcmVhdGVJbnN0YW5jZUludml0ZVJlc3BvbnNlEgwKBGNvZGUYASABKAkSFQoNZXhwaXJlc19hdF9tcxgCIAEoAxIQCghtYXhfdXNlcxgDIAEoDSL9AQodVXBkYXRlSW5zdGFuY2VTZXR0aW5nc1JlcXVlc3QSGgoNaW5zdGFuY2VfbmFtZRgBIAEoCUgAiAEBEkEKDHJlZ2lzdHJhdGlvbhgCIAEoDjImLmtpdHN1bGFuLmluc3RhbmNlLnYxLlJlZ2lzdHJhdGlvbk1vZGVIAYgBARIcCg9jaGFuZ2VfbG9nX2RheXMYAyABKA1IAogBARIYCgtkZXNjcmlwdGlvbhgEIAEoCUgDiAEBQhAKDl9pbnN0YW5jZV9uYW1lQg8KDV9yZWdpc3RyYXRpb25CEgoQX2NoYW5nZV9sb2dfZGF5c0IOCgxfZGVzY3JpcHRpb24iqwEKHlVwZGF0ZUluc3RhbmNlU2V0dGluZ3NSZXNwb25zZRIyCghpbnN0YW5jZRgBIAEoCzIgLmtpdHN1bGFuLmNvbW1vbi52MS5JbnN0YW5jZUluZm8SPAoMcmVnaXN0cmF0aW9uGAIgASgOMiYua2l0c3VsYW4uaW5zdGFuY2UudjEuUmVnaXN0cmF0aW9uTW9kZRIXCg9jaGFuZ2VfbG9nX2RheXMYAyABKA0qkgEKEFJlZ2lzdHJhdGlvbk1vZGUSIQodUkVHSVNUUkFUSU9OX01PREVfVU5TUEVDSUZJRUQQABIaChZSRUdJU1RSQVRJT05fTU9ERV9PUEVOEAESIQodUkVHSVNUUkFUSU9OX01PREVfSU5WSVRFX09OTFkQAhIcChhSRUdJU1RSQVRJT05fTU9ERV9DTE9TRUQQAyp6ChBQbGFjZW1lbnRCdWlsdGluEiEKHVBMQUNFTUVOVF9CVUlMVElOX1VOU1BFQ0lGSUVEEAASHQoZUExBQ0VNRU5UX0JVSUxUSU5fREVGQVVMVBABEiQKIFBMQUNFTUVOVF9CVUlMVElOX0lOU1RBTkNFX0FETUlOEAIqjAEKDVBsYWNlbWVudEtlZXASHgoaUExBQ0VNRU5UX0tFRVBfVU5TUEVDSUZJRUQQABIXChNQTEFDRU1FTlRfS0VFUF9EQVlTEAESGgoWUExBQ0VNRU5UX0tFRVBfRk9SRVZFUhACEiYKIlBMQUNFTUVOVF9LRUVQX1VOVElMX1NXQVJNX0hFQUxUSFkQAzLzBQoPSW5zdGFuY2VTZXJ2aWNlEnMKD0dldEluc3RhbmNlSW5mbxIsLmtpdHN1bGFuLmluc3RhbmNlLnYxLkdldEluc3RhbmNlSW5mb1JlcXVlc3QaLS5raXRzdWxhbi5pbnN0YW5jZS52MS5HZXRJbnN0YW5jZUluZm9SZXNwb25zZSIDkAIBEmgKDVNldHVwSW5zdGFuY2USKi5raXRzdWxhbi5pbnN0YW5jZS52MS5TZXR1cEluc3RhbmNlUmVxdWVzdBorLmtpdHN1bGFuLmluc3RhbmNlLnYxLlNldHVwSW5zdGFuY2VSZXNwb25zZRJ9ChRDcmVhdGVJbnN0YW5jZUludml0ZRIxLmtpdHN1bGFuLmluc3RhbmNlLnYxLkNyZWF0ZUluc3RhbmNlSW52aXRlUmVxdWVzdBoyLmtpdHN1bGFuLmluc3RhbmNlLnYxLkNyZWF0ZUluc3RhbmNlSW52aXRlUmVzcG9uc2USiAEKFlVwZGF0ZUluc3RhbmNlU2V0dGluZ3MSMy5raXRzdWxhbi5pbnN0YW5jZS52MS5VcGRhdGVJbnN0YW5jZVNldHRpbmdzUmVxdWVzdBo0LmtpdHN1bGFuLmluc3RhbmNlLnYxLlVwZGF0ZUluc3RhbmNlU2V0dGluZ3NSZXNwb25zZSIDkAICEnkKEUdldFBsYWNlbWVudFJ1bGVzEi4ua2l0c3VsYW4uaW5zdGFuY2UudjEuR2V0UGxhY2VtZW50UnVsZXNSZXF1ZXN0Gi8ua2l0c3VsYW4uaW5zdGFuY2UudjEuR2V0UGxhY2VtZW50UnVsZXNSZXNwb25zZSIDkAIBEnwKElNhdmVQbGFjZW1lbnRSdWxlcxIvLmtpdHN1bGFuLmluc3RhbmNlLnYxLlNhdmVQbGFjZW1lbnRSdWxlc1JlcXVlc3QaMC5raXRzdWxhbi5pbnN0YW5jZS52MS5TYXZlUGxhY2VtZW50UnVsZXNSZXNwb25zZSIDkAICYgZwcm90bzM", [file_kitsulan_common_v1_common, file_kitsulan_identity_v1_identity]);
 
 /**
  * Пределы инстанса, которые клиент проверяет до отправки.
@@ -74,6 +74,176 @@ export const InstanceLimitsSchema: GenMessage<InstanceLimits> = /*@__PURE__*/
   messageDesc(file_kitsulan_instance_v1_instance, 0);
 
 /**
+ * Правило размещения большого файла (Р219): где и сколько его держать.
+ * Срабатывает одно, самое точное (Р246): администратор сервера → канал → роль
+ * в сообществе (самая высокая из ролей отправителя) → сообщество → по
+ * умолчанию; на одном уровне правило с условием размера важнее.
+ *
+ * @generated from message kitsulan.instance.v1.PlacementRule
+ */
+export type PlacementRule = Message<"kitsulan.instance.v1.PlacementRule"> & {
+  /**
+   * Номер правила; у нового — 0, ядро выдаст.
+   *
+   * @generated from field: fixed64 rule_id = 1;
+   */
+  ruleId: bigint;
+
+  /**
+   * Название для администратора, до 100 символов.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: kitsulan.instance.v1.PlacementBuiltin builtin = 3;
+   */
+  builtin: PlacementBuiltin;
+
+  /**
+   * Условия (Р247); незаданное — любое. Роль и канал — только вместе с их
+   * сообществом.
+   *
+   * @generated from field: fixed64 guild_id = 4;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: fixed64 role_id = 5;
+   */
+  roleId: bigint;
+
+  /**
+   * @generated from field: fixed64 channel_id = 6;
+   */
+  channelId: bigint;
+
+  /**
+   * Файл больше стольких байтов; 0 — любой большой.
+   *
+   * @generated from field: uint64 size_above_bytes = 7;
+   */
+  sizeAboveBytes: bigint;
+
+  /**
+   * Действия (Р248).
+   *
+   * @generated from field: kitsulan.instance.v1.PlacementKeep keep = 8;
+   */
+  keep: PlacementKeep;
+
+  /**
+   * Для PLACEMENT_KEEP_DAYS: 1–3650.
+   *
+   * @generated from field: uint32 keep_days = 9;
+   */
+  keepDays: number;
+
+  /**
+   * Рой здоров от стольких разных людей с пройденной пробой (Р235), 1–10.
+   *
+   * @generated from field: uint32 healthy_people = 10;
+   */
+  healthyPeople: number;
+
+  /**
+   * Вне квот человека и сообщества (Р228).
+   *
+   * @generated from field: bool outside_quota = 11;
+   */
+  outsideQuota: boolean;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.PlacementRule.
+ * Use `create(PlacementRuleSchema)` to create a new message.
+ */
+export const PlacementRuleSchema: GenMessage<PlacementRule> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 1);
+
+/**
+ * @generated from message kitsulan.instance.v1.GetPlacementRulesRequest
+ */
+export type GetPlacementRulesRequest = Message<"kitsulan.instance.v1.GetPlacementRulesRequest"> & {
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.GetPlacementRulesRequest.
+ * Use `create(GetPlacementRulesRequestSchema)` to create a new message.
+ */
+export const GetPlacementRulesRequestSchema: GenMessage<GetPlacementRulesRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 2);
+
+/**
+ * @generated from message kitsulan.instance.v1.GetPlacementRulesResponse
+ */
+export type GetPlacementRulesResponse = Message<"kitsulan.instance.v1.GetPlacementRulesResponse"> & {
+  /**
+   * Встроенные — первыми, затем правила администратора в его порядке.
+   *
+   * @generated from field: repeated kitsulan.instance.v1.PlacementRule rules = 1;
+   */
+  rules: PlacementRule[];
+
+  /**
+   * @generated from field: uint64 version = 2;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.GetPlacementRulesResponse.
+ * Use `create(GetPlacementRulesResponseSchema)` to create a new message.
+ */
+export const GetPlacementRulesResponseSchema: GenMessage<GetPlacementRulesResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 3);
+
+/**
+ * @generated from message kitsulan.instance.v1.SavePlacementRulesRequest
+ */
+export type SavePlacementRulesRequest = Message<"kitsulan.instance.v1.SavePlacementRulesRequest"> & {
+  /**
+   * @generated from field: repeated kitsulan.instance.v1.PlacementRule rules = 1;
+   */
+  rules: PlacementRule[];
+
+  /**
+   * @generated from field: uint64 expected_version = 2;
+   */
+  expectedVersion: bigint;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.SavePlacementRulesRequest.
+ * Use `create(SavePlacementRulesRequestSchema)` to create a new message.
+ */
+export const SavePlacementRulesRequestSchema: GenMessage<SavePlacementRulesRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 4);
+
+/**
+ * @generated from message kitsulan.instance.v1.SavePlacementRulesResponse
+ */
+export type SavePlacementRulesResponse = Message<"kitsulan.instance.v1.SavePlacementRulesResponse"> & {
+  /**
+   * @generated from field: repeated kitsulan.instance.v1.PlacementRule rules = 1;
+   */
+  rules: PlacementRule[];
+
+  /**
+   * @generated from field: uint64 version = 2;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message kitsulan.instance.v1.SavePlacementRulesResponse.
+ * Use `create(SavePlacementRulesResponseSchema)` to create a new message.
+ */
+export const SavePlacementRulesResponseSchema: GenMessage<SavePlacementRulesResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_instance_v1_instance, 5);
+
+/**
  * @generated from message kitsulan.instance.v1.GetInstanceInfoRequest
  */
 export type GetInstanceInfoRequest = Message<"kitsulan.instance.v1.GetInstanceInfoRequest"> & {
@@ -84,7 +254,7 @@ export type GetInstanceInfoRequest = Message<"kitsulan.instance.v1.GetInstanceIn
  * Use `create(GetInstanceInfoRequestSchema)` to create a new message.
  */
 export const GetInstanceInfoRequestSchema: GenMessage<GetInstanceInfoRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_instance_v1_instance, 1);
+  messageDesc(file_kitsulan_instance_v1_instance, 6);
 
 /**
  * @generated from message kitsulan.instance.v1.GetInstanceInfoResponse
@@ -162,7 +332,7 @@ export type GetInstanceInfoResponse = Message<"kitsulan.instance.v1.GetInstanceI
  * Use `create(GetInstanceInfoResponseSchema)` to create a new message.
  */
 export const GetInstanceInfoResponseSchema: GenMessage<GetInstanceInfoResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_instance_v1_instance, 2);
+  messageDesc(file_kitsulan_instance_v1_instance, 7);
 
 /**
  * @generated from message kitsulan.instance.v1.SetupInstanceRequest
@@ -220,7 +390,7 @@ export type SetupInstanceRequest = Message<"kitsulan.instance.v1.SetupInstanceRe
  * Use `create(SetupInstanceRequestSchema)` to create a new message.
  */
 export const SetupInstanceRequestSchema: GenMessage<SetupInstanceRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_instance_v1_instance, 3);
+  messageDesc(file_kitsulan_instance_v1_instance, 8);
 
 /**
  * @generated from message kitsulan.instance.v1.SetupInstanceResponse
@@ -259,7 +429,7 @@ export type SetupInstanceResponse = Message<"kitsulan.instance.v1.SetupInstanceR
  * Use `create(SetupInstanceResponseSchema)` to create a new message.
  */
 export const SetupInstanceResponseSchema: GenMessage<SetupInstanceResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_instance_v1_instance, 4);
+  messageDesc(file_kitsulan_instance_v1_instance, 9);
 
 /**
  * @generated from message kitsulan.instance.v1.CreateInstanceInviteRequest
@@ -285,7 +455,7 @@ export type CreateInstanceInviteRequest = Message<"kitsulan.instance.v1.CreateIn
  * Use `create(CreateInstanceInviteRequestSchema)` to create a new message.
  */
 export const CreateInstanceInviteRequestSchema: GenMessage<CreateInstanceInviteRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_instance_v1_instance, 5);
+  messageDesc(file_kitsulan_instance_v1_instance, 10);
 
 /**
  * @generated from message kitsulan.instance.v1.CreateInstanceInviteResponse
@@ -316,7 +486,7 @@ export type CreateInstanceInviteResponse = Message<"kitsulan.instance.v1.CreateI
  * Use `create(CreateInstanceInviteResponseSchema)` to create a new message.
  */
 export const CreateInstanceInviteResponseSchema: GenMessage<CreateInstanceInviteResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_instance_v1_instance, 6);
+  messageDesc(file_kitsulan_instance_v1_instance, 11);
 
 /**
  * @generated from message kitsulan.instance.v1.UpdateInstanceSettingsRequest
@@ -352,7 +522,7 @@ export type UpdateInstanceSettingsRequest = Message<"kitsulan.instance.v1.Update
  * Use `create(UpdateInstanceSettingsRequestSchema)` to create a new message.
  */
 export const UpdateInstanceSettingsRequestSchema: GenMessage<UpdateInstanceSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_instance_v1_instance, 7);
+  messageDesc(file_kitsulan_instance_v1_instance, 12);
 
 /**
  * @generated from message kitsulan.instance.v1.UpdateInstanceSettingsResponse
@@ -379,7 +549,7 @@ export type UpdateInstanceSettingsResponse = Message<"kitsulan.instance.v1.Updat
  * Use `create(UpdateInstanceSettingsResponseSchema)` to create a new message.
  */
 export const UpdateInstanceSettingsResponseSchema: GenMessage<UpdateInstanceSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_instance_v1_instance, 8);
+  messageDesc(file_kitsulan_instance_v1_instance, 13);
 
 /**
  * Кто может зарегистрироваться.
@@ -417,6 +587,75 @@ export enum RegistrationMode {
  */
 export const RegistrationModeSchema: GenEnum<RegistrationMode> = /*@__PURE__*/
   enumDesc(file_kitsulan_instance_v1_instance, 0);
+
+/**
+ * @generated from enum kitsulan.instance.v1.PlacementBuiltin
+ */
+export enum PlacementBuiltin {
+  /**
+   * Правило администратора.
+   *
+   * @generated from enum value: PLACEMENT_BUILTIN_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * «По умолчанию»: срабатывает, если не сработало другое; условий нет.
+   *
+   * @generated from enum value: PLACEMENT_BUILTIN_DEFAULT = 1;
+   */
+  DEFAULT = 1,
+
+  /**
+   * «Администратор сервера»: файлы, которые он прислал; другого условия нет.
+   *
+   * @generated from enum value: PLACEMENT_BUILTIN_INSTANCE_ADMIN = 2;
+   */
+  INSTANCE_ADMIN = 2,
+}
+
+/**
+ * Describes the enum kitsulan.instance.v1.PlacementBuiltin.
+ */
+export const PlacementBuiltinSchema: GenEnum<PlacementBuiltin> = /*@__PURE__*/
+  enumDesc(file_kitsulan_instance_v1_instance, 1);
+
+/**
+ * @generated from enum kitsulan.instance.v1.PlacementKeep
+ */
+export enum PlacementKeep {
+  /**
+   * @generated from enum value: PLACEMENT_KEEP_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Держать `keep_days` дней, потом — по здоровью роя и месту (Р227).
+   *
+   * @generated from enum value: PLACEMENT_KEEP_DAYS = 1;
+   */
+  DAYS = 1,
+
+  /**
+   * Закреп: держать всегда (Р229).
+   *
+   * @generated from enum value: PLACEMENT_KEEP_FOREVER = 2;
+   */
+  FOREVER = 2,
+
+  /**
+   * Без срока: сервер отпускает копию, как только рой здоров (срок 0).
+   *
+   * @generated from enum value: PLACEMENT_KEEP_UNTIL_SWARM_HEALTHY = 3;
+   */
+  UNTIL_SWARM_HEALTHY = 3,
+}
+
+/**
+ * Describes the enum kitsulan.instance.v1.PlacementKeep.
+ */
+export const PlacementKeepSchema: GenEnum<PlacementKeep> = /*@__PURE__*/
+  enumDesc(file_kitsulan_instance_v1_instance, 2);
 
 /**
  * @generated from service kitsulan.instance.v1.InstanceService
@@ -466,6 +705,31 @@ export const InstanceService: GenService<{
     methodKind: "unary";
     input: typeof UpdateInstanceSettingsRequestSchema;
     output: typeof UpdateInstanceSettingsResponseSchema;
+  },
+  /**
+   * Правила размещения больших файлов (Ш6е, Р241, Р245–Р249) — только
+   * администратору.
+   *
+   * @generated from rpc kitsulan.instance.v1.InstanceService.GetPlacementRules
+   */
+  getPlacementRules: {
+    methodKind: "unary";
+    input: typeof GetPlacementRulesRequestSchema;
+    output: typeof GetPlacementRulesResponseSchema;
+  },
+  /**
+   * Заменить правила целиком (как главную, Р113): `expected_version` — версия,
+   * которую правил администратор; другая — CONFLICT. Неверное правило —
+   * INVALID_ARGUMENT с полем `rules[N].…`. Встроенные правила нельзя удалить и
+   * нельзя менять их условия. Правка не трогает уже отправленные файлы: итог
+   * правила лёг на вложение снимком.
+   *
+   * @generated from rpc kitsulan.instance.v1.InstanceService.SavePlacementRules
+   */
+  savePlacementRules: {
+    methodKind: "unary";
+    input: typeof SavePlacementRulesRequestSchema;
+    output: typeof SavePlacementRulesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kitsulan_instance_v1_instance, 0);

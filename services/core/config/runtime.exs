@@ -59,26 +59,6 @@ config :kitsulan,
   # Куда положить `iss` ключа инстанса для Kitsunebi; пусто — никуда.
   issuer_file: System.get_env("KITSULAN_ISSUER_FILE")
 
-# Срок копии большого файла на узле, дней (Ш6г, Р227): 7; 0 — без гарантии, узел отпускает копию
-# по своим правилам сразу.
-case "KITSULAN_LARGE_HOLD_DAYS" |> System.get_env("") |> String.trim() do
-  "" ->
-    :ok
-
-  value ->
-    case Integer.parse(value) do
-      {days, ""} when days >= 0 -> config :kitsulan, large_hold_days: days
-      _ -> raise "KITSULAN_LARGE_HOLD_DAYS — число дней, получено: #{value}"
-    end
-end
-
-# Файлы администратора инстанса закреплены на узле (Р229): `off` — как у всех, со сроком.
-case "KITSULAN_PIN_ADMIN_FILES" |> System.get_env("on") |> String.trim() |> String.downcase() do
-  value when value in ["on", "true", "1", ""] -> config :kitsulan, pin_admin_files: true
-  value when value in ["off", "false", "0"] -> config :kitsulan, pin_admin_files: false
-  value -> raise "KITSULAN_PIN_ADMIN_FILES — on или off, получено: #{value}"
-end
-
 # Превью ссылок (Ш6в): ссылки сообщений разворачивает Kitsunebi; `off` — не разворачивать.
 case "KITSULAN_LINK_PREVIEWS" |> System.get_env("on") |> String.trim() |> String.downcase() do
   value when value in ["on", "true", "1", ""] -> config :kitsulan, link_previews: true
