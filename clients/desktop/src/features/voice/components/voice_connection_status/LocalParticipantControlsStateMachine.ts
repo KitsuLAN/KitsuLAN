@@ -20,6 +20,8 @@ type LocalParticipantScreenShareClickAction = 'none' | 'openPicker' | 'openMenu'
 interface LocalParticipantControlSignals {
 	isConnected: boolean;
 	canStream: boolean;
+	// KitsuLAN: камера — своим правом, отдельно от показа экрана (Р256).
+	canUseCamera: boolean;
 	isCameraEnabled: boolean;
 	isCameraUserCapReached: boolean;
 	isScreenShareEnabled: boolean;
@@ -79,7 +81,9 @@ const localParticipantMediaControlStateMachine = setup({
 	},
 	guards: {
 		isDisconnected: ({event}) => !event.signals.isConnected,
-		isPermissionBlocked: ({event}) => !event.signals.canStream && !isControlEnabled(event.control, event.signals),
+		isPermissionBlocked: ({event}) =>
+			!(event.control === 'camera' ? event.signals.canUseCamera : event.signals.canStream) &&
+			!isControlEnabled(event.control, event.signals),
 		isCapBlocked: ({event}) =>
 			event.control === 'camera' && event.signals.isCameraUserCapReached && !event.signals.isCameraEnabled,
 		isActive: ({event}) => isControlEnabled(event.control, event.signals),

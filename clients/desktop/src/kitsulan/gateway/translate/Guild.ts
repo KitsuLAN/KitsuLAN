@@ -2,6 +2,8 @@
 // Гильдии, каналы, роли, участники, личные каналы.
 
 import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
+import type {VoiceState as WireVoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
+import {currentMaxVoiceBitrate} from '@app/kitsulan/instance/InstanceVoice';
 import {idOrNull, isoFromMs, permissions} from '@app/kitsulan/gateway/translate/Common';
 import {userCard} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
@@ -14,7 +16,7 @@ import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildRes
 import type {GuildRole} from '@fluxer/schema/src/domains/guild/GuildRoleSchemas';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
-import type {GuildSnapshot} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import type {GuildSnapshot, VoiceState} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import {
 	type Channel,
 	ChannelKind,
@@ -32,6 +34,14 @@ import {NotificationLevel} from '@kitsulan/proto/kitsulan/settings/v1/settings_p
  * Гильдия без ролей. Иконки — null до вложений (Ш6): адреса картинки в Ambershard у Fluxer нет,
  * и пустая картинка хуже его заглушки с буквами.
  */
+function bitrateFeatures(): Array<string> {
+	const max = currentMaxVoiceBitrate();
+	if (max >= 384_000) return [GuildFeatures.AUDIO_BITRATE_384_KBPS];
+	if (max >= 256_000) return [GuildFeatures.AUDIO_BITRATE_256_KBPS];
+	if (max >= 128_000) return [GuildFeatures.AUDIO_BITRATE_128_KBPS];
+	return [];
+}
+
 export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 	return {
 		id: id(guild.guildId),
@@ -41,8 +51,9 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		vanity_url_code: null,
 		owner_id: id(guild.ownerId),
 		system_channel_id: null,
-		// Пауза инвайтов (Р44) — у Fluxer и функция гильдии, и выключенная операция.
-		features: guild.invitesPaused ? [GuildFeatures.INVITES_DISABLED] : [],
+		// Пауза инвайтов (Р44) — у Fluxer и функция гильдии, и выключенная операция; предел битрейта
+		// голоса — тоже функция гильдии у Fluxer, у KitsuLAN он от инстанса (Р261, Д8).
+		features: [...(guild.invitesPaused ? [GuildFeatures.INVITES_DISABLED] : []), ...bitrateFeatures()],
 		// У Fluxer умолчание гильдии — только «всё» или «упоминания»; «ничего» — ближе ко второму.
 		default_message_notifications:
 			guild.defaultNotificationLevel === NotificationLevel.MENTIONS ||
@@ -96,6 +107,8 @@ export function guildChannel(
 		nsfw: channel.nsfw,
 		nsfw_override: channel.nsfw,
 		rate_limit_per_user: Math.ceil(channel.slowmodeMs / 1000),
+		// Голосовой канал (Ш7, Р261): предел участников и битрейт — потолок микрофона (Р263).
+		...(channel.kind === ChannelKind.VOICE && {bitrate: channel.bitrate, user_limit: channel.userLimit}),
 		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
 	};
 }
@@ -143,8 +156,9 @@ export function memberFields(member: Member): Omit<GuildMemberData, 'user'> {
 		nick: member.nickname || null,
 		roles: member.roleIds.map(id),
 		joined_at: isoFromMs(member.joinedAtMs),
-		mute: false,
-		deaf: false,
+		// Заглушён и оглушён модератором во всём сообществе (Ш7, Р256).
+		mute: member.voiceMute,
+		deaf: member.voiceDeaf,
 	};
 }
 
@@ -156,8 +170,30 @@ export const guildMember = (member: Member, user: UserPartial): GuildMemberData 
  */
 export type GuildParts = Pick<
 	GuildSnapshot,
-	'guild' | 'channels' | 'roles' | 'selfMember' | 'memberCount' | 'onlineCount' | 'channelStates'
+	'guild' | 'channels' | 'roles' | 'selfMember' | 'memberCount' | 'onlineCount' | 'channelStates' | 'voiceStates'
 >;
+
+/**
+ * Голосовое состояние (Ш7, Р258) — `VoiceState` Fluxer. Участник — с карточкой: без неё Fluxer не
+ * рисует человека в канале. Канал 0 — вышел.
+ */
+export function voiceState(state: VoiceState): WireVoiceState {
+	return {
+		guild_id: id(state.guildId),
+		channel_id: idOrNull(state.channelId),
+		user_id: id(state.userId),
+		connection_id: id(state.connectionId),
+		mute: state.mute,
+		deaf: state.deaf,
+		self_mute: state.selfMute,
+		self_deaf: state.selfDeaf,
+		self_video: state.selfVideo,
+		self_stream: state.selfStream,
+		suppress: state.suppress,
+		...(state.member !== undefined &&
+			state.user !== undefined && {member: guildMember(state.member, userCard(state.user))}),
+	};
+}
 
 /**
  * Гильдия снимка. Участников в снимке нет (Р21) — только свой; остальных Fluxer запросит
@@ -179,7 +215,7 @@ export function guildReadyData(snapshot: GuildParts, self: User | undefined): Gu
 		member_count: snapshot.memberCount,
 		online_count: snapshot.onlineCount,
 		presences: [],
-		voice_states: [],
+		voice_states: snapshot.voiceStates.map(voiceState),
 		joined_at: selfMember !== undefined ? isoFromMs(selfMember.joinedAtMs) : null,
 	};
 }

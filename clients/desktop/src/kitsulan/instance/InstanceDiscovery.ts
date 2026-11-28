@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {rememberInstanceFiles} from '@app/kitsulan/instance/InstanceFiles';
+import {rememberInstanceVoice} from '@app/kitsulan/instance/InstanceVoice';
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {
 	type InstanceDiscoveryDocument,
@@ -35,6 +36,7 @@ export async function discoverKitsulanInstance(
 	const base = instanceBaseUrl(input);
 	const info = await api.instance.getInstanceInfo({}, {signal});
 	rememberInstanceFiles(base, info.filesUrl, Number(info.limits?.largeAttachmentBytes ?? 0n));
+	rememberInstanceVoice(base, info.limits?.maxVoiceBitrate ?? 0);
 	return {url: base, info, document: parseInstanceDiscoveryDocument(fluxerDocument(base, info))};
 }
 
@@ -52,7 +54,8 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	};
 }
 
-// Чего у KitsuLAN нет или ещё нет (почта, капча, SSO, push, GIF, премиум, голос до Ш7), — выключено.
+// Чего у KitsuLAN нет или ещё нет (почта, капча, SSO, push, GIF, премиум), — выключено. Голос — если у
+// инстанса есть LiveKit (Ш7).
 function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<string, unknown> {
 	const gateway = `${base.replace(/^http/, 'ws')}/gateway`;
 	return {
@@ -73,7 +76,7 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 		},
 		captcha: {provider: 'none'},
 		features: {
-			voice_enabled: false,
+			voice_enabled: info.voice,
 			stripe_enabled: false,
 			self_hosted: true,
 			presigned_attachment_uploads: false,

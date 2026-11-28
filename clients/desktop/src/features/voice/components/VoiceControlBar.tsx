@@ -231,6 +231,8 @@ const VoiceControlBarInner = observer(function VoiceControlBarInner() {
 	const isGuildMuted = voiceState?.mute ?? false;
 	const isGuildDeafened = voiceState?.deaf ?? false;
 	const canStream = !guildId || !channelId || Permission.can(Permissions.STREAM, {channelId});
+	// KitsuLAN: камера — своим правом (Р256); `canStream` ниже у машины состояний — про камеру.
+	const canUseCamera = !guildId || !channelId || Permission.can(Permissions.VIDEO, {channelId});
 	const screenShareDisabled = !canStream && !isScreenShareEnabled;
 	const muteReason = VoiceRuntime.getMuteReason(voiceState);
 	const isPermissionMuted = muteReason === 'permission';
@@ -554,7 +556,7 @@ const VoiceControlBarInner = observer(function VoiceControlBarInner() {
 		isPushToTalkEffective,
 		isSelfMuted: effectiveAudioState.effectiveMute || muteReason === 'self',
 		effectiveMuted,
-		canStream,
+		canStream: canUseCamera,
 		isCameraEnabled,
 		isCameraLimitReached,
 		isCameraUserCapReached,

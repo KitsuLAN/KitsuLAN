@@ -342,6 +342,8 @@ function generateGuildVoicePermissionSpec(i18n: I18n): PermissionSpec {
 			makePermissionEntry(i18n, Permissions.CONNECT),
 			makePermissionEntry(i18n, Permissions.SPEAK),
 			makePermissionEntry(i18n, Permissions.STREAM),
+			// KitsuLAN: камера — своим правом (Р256).
+			makePermissionEntry(i18n, Permissions.VIDEO),
 			makePermissionEntry(i18n, Permissions.USE_VAD),
 			makePermissionEntry(i18n, Permissions.PRIORITY_SPEAKER),
 			makePermissionEntry(i18n, Permissions.MUTE_MEMBERS),
@@ -400,6 +402,8 @@ function generateChannelVoicePermissionSpec(i18n: I18n): PermissionSpec {
 			makePermissionEntry(i18n, Permissions.CONNECT, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.SPEAK, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.STREAM, {scope: 'channel'}),
+			// KitsuLAN: камера — своим правом (Р256).
+			makePermissionEntry(i18n, Permissions.VIDEO, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.USE_VAD, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.PRIORITY_SPEAKER, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.MUTE_MEMBERS, {scope: 'channel'}),

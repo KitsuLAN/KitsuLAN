@@ -6,6 +6,7 @@ import type {ChannelPinsUpdatePayload} from '@app/features/channel/events/Channe
 import type {ChannelUpdatePayload} from '@app/features/channel/events/ChannelUpdate';
 import type {ReadyPayload} from '@app/features/gateway/events/GatewayReady';
 import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
+import type {VoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
 import type {PresenceRecord} from '@app/features/gateway/types/GatewayPresenceTypes';
 import type {GuildCountsUpdatePayload} from '@app/features/guild/events/GuildCountsUpdate';
 import type {GuildDeletePayload} from '@app/features/guild/events/GuildDelete';
@@ -123,6 +124,18 @@ interface DispatchDataMap {
 	RELATIONSHIP_REMOVE: {readonly id: string};
 	PRESENCE_UPDATE: PresenceRecord;
 	TYPING_START: TypingStartData;
+	// Голос (Ш7).
+	VOICE_STATE_UPDATE: VoiceState;
+	VOICE_SERVER_UPDATE: VoiceServerUpdateData;
+}
+
+/** Куда и с чем подключиться к LiveKit — только сессии, которая просила войти. */
+export interface VoiceServerUpdateData {
+	readonly token: string;
+	readonly endpoint: string;
+	readonly connection_id: string;
+	readonly guild_id: string;
+	readonly channel_id: string;
 }
 
 export type DispatchType = keyof DispatchDataMap;

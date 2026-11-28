@@ -13,6 +13,7 @@ import {
 	guildProperties,
 	guildReadyData,
 	role,
+	voiceState,
 } from '@app/kitsulan/gateway/translate/Guild';
 import {reactionEmoji, wireMessage} from '@app/kitsulan/gateway/translate/Message';
 import {blockRelationship} from '@app/kitsulan/gateway/translate/Synced';
@@ -287,6 +288,23 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 					user_id: id(userId),
 					timestamp: Math.floor(context.nowMs / 1000),
 					...guildIdOrNothing(guildId),
+				}),
+			];
+		}
+		// Голос (Ш7). Отказ войти — не событие Fluxer, а ошибка шлюза: её шлёт сокет.
+		case 'voiceStateUpdated': {
+			const state = kind.value.state;
+			return state === undefined ? [] : [dispatch('VOICE_STATE_UPDATE', voiceState(state))];
+		}
+		case 'voiceServerUpdated': {
+			const {token, endpoint, connectionId, guildId, channelId} = kind.value;
+			return [
+				dispatch('VOICE_SERVER_UPDATE', {
+					token,
+					endpoint,
+					connection_id: id(connectionId),
+					guild_id: id(guildId),
+					channel_id: id(channelId),
 				}),
 			];
 		}

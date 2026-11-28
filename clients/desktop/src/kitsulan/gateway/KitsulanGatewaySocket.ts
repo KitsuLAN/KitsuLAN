@@ -36,7 +36,7 @@ import {instanceFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
 import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
 import {Code, ConnectError} from '@connectrpc/connect';
-import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
+import {GatewayCloseCodes, type GatewayErrorCode, GatewayErrorCodes} from '@fluxer/constants/src/GatewayConstants';
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {type AttachmentTicket, AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
 import {attachmentNamespace} from '@kitsulan/files/src/KitsunebiUrl';
@@ -48,6 +48,7 @@ import {
 	type ServerFrame,
 	type Synced,
 	ServerFrameSchema,
+	VoiceRejectReason,
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {
@@ -149,6 +150,14 @@ export function kitsulanGateway(socket: GatewaySocket | null): BridgeGateway | n
  * переподключения, `seq` и `pts` — забота ядра; здесь — перевод кадров Protobuf в события
  * Fluxer и его вызовов в кадры ядра. Снаружи — та же поверхность, что у `GatewaySocket` Fluxer.
  */
+/** Отказ ядра войти в голос (Ш7) → ошибка шлюза Fluxer: её понимает голосовой движок. */
+const VOICE_REJECTS: Partial<Record<VoiceRejectReason, GatewayErrorCode>> = {
+	[VoiceRejectReason.PERMISSION_DENIED]: GatewayErrorCodes.VOICE_PERMISSION_DENIED,
+	[VoiceRejectReason.CHANNEL_FULL]: GatewayErrorCodes.VOICE_CHANNEL_FULL,
+	[VoiceRejectReason.INSTANCE_FULL]: GatewayErrorCodes.VOICE_CONNECTION_LIMIT_REACHED,
+	[VoiceRejectReason.UNAVAILABLE]: GatewayErrorCodes.VOICE_TOKEN_FAILED,
+};
+
 export class KitsulanGatewaySocket
 	extends EventEmitter<GatewaySocketEvents>
 	implements GatewaySocket, BridgeGateway
@@ -193,6 +202,8 @@ export class KitsulanGatewaySocket
 	private consecutiveFailures = 0;
 	/** На список какого канала гильдии подписано ядро: у ядра подписка одна на гильдию (Р76). */
 	private readonly memberLists = new Map<string, string>();
+	/** Гильдия последнего входа в голос — для выхода без гильдии. */
+	private voiceGuildId: string | null = null;
 
 	constructor(private readonly options: KitsulanGatewaySocketOptions) {
 		super();
@@ -472,9 +483,27 @@ export class KitsulanGatewaySocket
 		}
 	}
 
-	// Голос — после Ш7.
-	updateVoiceStateExplicit(_params: GatewayVoiceStateUpdateParams): boolean {
-		return false;
+	/**
+	 * Голос (Ш7): op 4 Fluxer → `UpdateVoiceState` ядра. Выход Fluxer шлёт и без гильдии — тогда она
+	 * от последнего входа. Звонки в личных — позже (Р260): кадра нет.
+	 */
+	updateVoiceStateExplicit(params: GatewayVoiceStateUpdateParams): boolean {
+		const guildId = params.guild_id ?? (params.channel_id === null ? this.voiceGuildId : null);
+		if (guildId === null || this.core === null) return false;
+		this.voiceGuildId = params.channel_id === null ? null : guildId;
+		this.send({
+			case: 'updateVoiceState',
+			value: {
+				guildId: snowflake(guildId),
+				channelId: params.channel_id === null ? 0n : snowflake(params.channel_id),
+				connectionId: params.connection_id ? snowflake(params.connection_id) : 0n,
+				selfMute: params.self_mute,
+				selfDeaf: params.self_deaf,
+				selfVideo: params.self_video,
+				selfStream: params.self_stream,
+			},
+		});
+		return true;
 	}
 
 	sendVoiceSignal(_params: GatewayVoiceSignalParams): VoiceSignalSendResult {
@@ -726,6 +755,14 @@ export class KitsulanGatewaySocket
 	}
 
 	private handleEvent(event: Event, byteSize: number): void {
+		if (event.kind.case === 'voiceRejected') {
+			const {channelId, reason} = event.kind.value;
+			const code = VOICE_REJECTS[reason] ?? GatewayErrorCodes.VOICE_TOKEN_FAILED;
+			this.emits.push(0, null, () =>
+				this.emit('gatewayError', {code, message: `голос: отказ ядра в канале ${id(channelId)}`}),
+			);
+			return;
+		}
 		const dispatches = translateEvent(event, this.mirror.context(Date.now(), deviceLocale()));
 		this.mirror.observeEvent(event);
 		HomeStore.applyEvent(event);

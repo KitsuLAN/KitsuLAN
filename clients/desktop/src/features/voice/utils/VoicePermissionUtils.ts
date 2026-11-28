@@ -28,7 +28,8 @@ export function getVoiceChannelPermissions(channelId: string | null | undefined)
 	return {
 		canSpeak: (permissions & Permissions.SPEAK) === Permissions.SPEAK,
 		canStream: (permissions & Permissions.STREAM) === Permissions.STREAM,
-		canUseVideo: (permissions & Permissions.STREAM) === Permissions.STREAM,
+		// KitsuLAN: камера — своим правом, отдельно от показа экрана (Р256).
+		canUseVideo: (permissions & Permissions.VIDEO) === Permissions.VIDEO,
 		canConnect: (permissions & Permissions.CONNECT) === Permissions.CONNECT,
 		canPrioritySpeaker: (permissions & Permissions.PRIORITY_SPEAKER) === Permissions.PRIORITY_SPEAKER,
 		canUseVad: (permissions & Permissions.USE_VAD) === Permissions.USE_VAD,

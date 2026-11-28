@@ -524,9 +524,9 @@ export const ChannelItem = observer(
 		const hoverAffordancesActive =
 			allowHoverAffordances &&
 			(contextMenuOpen || showKeyboardAffordances || shouldShowSelectedState || isPointerHovered);
-		// KitsuLAN: параметров голосового канала у ядра нет (Capabilities.extraChannelTypes) — счётчик «занято/лимит» не показываем.
+		// KitsuLAN: предел участников голосового канала — с Ш7 (Capabilities.voiceChannelSettings).
 		const hasVoiceUserLimit =
-			KitsulanCapabilities.extraChannelTypes && channelIsVoice && channel.userLimit != null && channel.userLimit > 0;
+			KitsulanCapabilities.voiceChannelSettings && channelIsVoice && channel.userLimit != null && channel.userLimit > 0;
 		const showChatAffordance =
 			allowHoverAffordances && channelIsVoice && !Accessibility.voiceChannelJoinRequiresDoubleClick;
 		const hasVoiceHoverAffordances =

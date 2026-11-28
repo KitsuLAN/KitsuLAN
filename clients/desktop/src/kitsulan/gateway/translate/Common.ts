@@ -37,6 +37,11 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.SPEAK, Permissions.SPEAK],
 	[Permission.MUTE_MEMBERS, Permissions.MUTE_MEMBERS],
 	[Permission.MOVE_MEMBERS, Permissions.MOVE_MEMBERS],
+	// Голос (Ш7, Р256): камера у ядра своя (`VIDEO` — бит KitsuLAN у Fluxer), экран — `STREAM`.
+	[Permission.VIDEO, Permissions.VIDEO],
+	[Permission.STREAM, Permissions.STREAM],
+	[Permission.USE_VAD, Permissions.USE_VAD],
+	[Permission.DEAFEN_MEMBERS, Permissions.DEAFEN_MEMBERS],
 	[Permission.ADD_REACTIONS, Permissions.ADD_REACTIONS],
 	[Permission.PIN_MESSAGES, Permissions.PIN_MESSAGES],
 ];
