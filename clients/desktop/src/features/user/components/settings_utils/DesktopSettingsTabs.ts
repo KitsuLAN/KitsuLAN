@@ -15,6 +15,7 @@ import NotificationsTab from '@app/features/user/components/modals/tabs/Notifica
 import PrivacySafetyTab from '@app/features/user/components/modals/tabs/PrivacySafetyTab';
 import VoiceVideoTab from '@app/features/user/components/modals/tabs/VoiceVideoTab';
 import type {UserSettingsTabType} from '@app/features/user/components/settings_utils/SettingsSectionRegistry';
+import StorageRulesTab from '@app/kitsulan/server/StorageRulesTab';
 import type React from 'react';
 
 const DESKTOP_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.ComponentType<Record<string, unknown>>>> = {
@@ -34,6 +35,8 @@ const DESKTOP_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Componen
 	language: LanguageTab,
 	desktop_settings: DesktopSettingsTab,
 	advanced_settings: AdvancedSettingsTab,
+	// KitsuLAN: «Сервер → Хранение» — правила размещения больших файлов (Ш6е, Р249).
+	kitsulan_storage: StorageRulesTab,
 };
 export const getSettingsTabComponent = (
 	tabType: UserSettingsTabType,

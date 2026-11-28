@@ -151,7 +151,7 @@ export async function bridgeRequest<T>(
 export function requireGateway(request: BridgeRequest): BridgeGateway {
 	if (request.gateway === null) {
 		const code = APIErrorCodes.SERVICE_UNAVAILABLE;
-		throw fluxerError(request.method, request.path, 503, code, 'Нет соединения с инстансом');
+		throw fluxerError(request.method, request.path, 503, code, 'Нет соединения с сервером');
 	}
 	return request.gateway;
 }

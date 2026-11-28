@@ -321,7 +321,7 @@ export class KitsulanGatewaySocket
 
 	mutate(kind: MutationKind, payload: Uint8Array): Promise<MutationResult> {
 		const core = this.core;
-		if (core === null) return Promise.reject(new ConnectError('Нет соединения с инстансом', Code.Unavailable));
+		if (core === null) return Promise.reject(new ConnectError('Нет соединения с сервером', Code.Unavailable));
 		const id = core.mutate(mutationField(kind), payload);
 		return new Promise((resolve, reject) => this.mutations.set(id, {resolve, reject}));
 	}
@@ -544,7 +544,7 @@ export class KitsulanGatewaySocket
 		this.memberLists.clear();
 		// Очередь мутаций была в ядре: ждущим — отказ, как при обрыве вызова.
 		for (const pending of this.mutations.values()) {
-			pending.reject(new ConnectError('Нет соединения с инстансом', Code.Unavailable));
+			pending.reject(new ConnectError('Нет соединения с сервером', Code.Unavailable));
 		}
 		this.mutations.clear();
 		if (core !== null) {

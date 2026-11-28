@@ -39112,3 +39112,123 @@ msgstr "Открепить с сервера"
 #: src/kitsulan/files/NodePinItems.ts
 msgid "Could not change the pin on the instance"
 msgstr "Не удалось изменить закреп на сервере"
+
+#. Heading of the server storage settings tab.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Storage of large files"
+msgstr "Хранение больших файлов"
+
+#. Explanation at the top of the server storage settings tab.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Rules say how long the server keeps a large file and when it lets the copy go to the swarm. One rule applies, the most specific: the server admin, then the channel, the highest role, the community, rules without a place, the default; with a size condition first. Changing rules does not touch files already sent."
+msgstr "Правила говорят, сколько сервер держит большой файл и когда отпускает копию в рой. Срабатывает одно правило, самое точное: администратор сервера, затем канал, самая высокая роль, сообщество, правила без места, по умолчанию; с условием размера — раньше. Правка правил не трогает уже отправленные файлы."
+
+#. Label of the built-in default storage rule; its conditions cannot change.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Built-in: for every large file no other rule takes"
+msgstr "Встроенное: для каждого большого файла, который не взяло другое правило"
+
+#. Label of the built-in storage rule for the server admin; its conditions cannot change.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Built-in: files the server admin sends"
+msgstr "Встроенное: файлы, которые присылает администратор сервера"
+
+#. No community condition in a storage rule.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Any community"
+msgstr "Любое"
+
+#. Condition of a storage rule: a role of the sender in the community.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Sender role"
+msgstr "Роль отправителя"
+
+#. No role condition in a storage rule.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Any role"
+msgstr "Любая"
+
+#. No channel condition in a storage rule.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Any channel"
+msgstr "Любой"
+
+#. Condition of a storage rule: the file is larger than this many MiB.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Larger than, MiB (0 — any large file)"
+msgstr "Больше, МиБ (0 — любой большой)"
+
+#. Action of a storage rule: how long the server keeps the file.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Keep on the server"
+msgstr "Держать на сервере"
+
+#. Storage rule action: keep the file for N days.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "For some days"
+msgstr "Несколько дней"
+
+#. Storage rule action: keep the file for good.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Forever (pinned)"
+msgstr "Навсегда (закреп)"
+
+#. Storage rule action: let the copy go as soon as enough people seed the file.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Until the swarm is healthy"
+msgstr "Пока рой не здоров"
+
+#. Storage rule action: number of days to keep the file.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Days"
+msgstr "Дней"
+
+#. Storage rule action: how many people must seed the file before the server lets its copy go.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "The swarm is healthy from, people"
+msgstr "Рой здоров от, человек"
+
+#. Storage rule action: the file does not count against the quotas of the person and the community.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Outside the quotas"
+msgstr "Вне квот"
+
+#. Button: add a storage rule.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "+ Add a rule"
+msgstr "+ Добавить правило"
+
+#. Button: remove a storage rule.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Remove the rule"
+msgstr "Убрать правило"
+
+#. Shown after the storage rules were saved.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Saved"
+msgstr "Сохранено"
+
+#. Name of a freshly added storage rule.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "New rule"
+msgstr "Новое правило"
+
+#. Error when the storage rules did not load.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Could not load the rules"
+msgstr "Не удалось загрузить правила"
+
+#. Error when the storage rules did not save.
+#: src/kitsulan/server/StorageRulesTab.tsx
+msgid "Could not save the rules"
+msgstr "Не удалось сохранить правила"
+
+#. Server settings tab for the server admin: rules for keeping large files.
+#: src/features/user/components/settings_utils/SettingsConstants.tsx
+msgid "Storage"
+msgstr "Хранение"
+
+#. Settings sidebar group for the server admin: settings of the whole server.
+#: src/features/user/components/settings_utils/SettingsConstants.tsx
+msgid "Server"
+msgstr "Сервер"

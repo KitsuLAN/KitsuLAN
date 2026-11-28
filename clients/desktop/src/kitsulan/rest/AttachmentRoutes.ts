@@ -130,7 +130,7 @@ function uploadError(request: BridgeRequest, error: unknown): unknown {
 	if (!(error instanceof KitsunebiRefused)) return error;
 	if (error.status === 413) {
 		const code = APIErrorCodes.FILE_SIZE_TOO_LARGE;
-		return fluxerError(request.method, request.path, 413, code, 'Файл больше предела инстанса');
+		return fluxerError(request.method, request.path, 413, code, 'Файл больше предела сервера');
 	}
 	const code = APIErrorCodes.SERVICE_UNAVAILABLE;
 	return fluxerError(request.method, request.path, 503, code, 'Хранилище файлов не приняло файл');
