@@ -131,7 +131,7 @@ defmodule Kitsulan.AdminCLI do
      """
      Бэкап сервера делает служба `backup` (restic, deploy/README.md, «Бэкап»):
        RESTIC_REPOSITORY=… docker compose -f deploy/compose.yaml --profile backup up -d
-       docker compose -f deploy/compose.yaml exec backup backup.sh     # снимок сейчас
+       docker compose -f deploy/compose.yaml --profile backup run --rm backup backup.sh   # сейчас
      Пароль репозитория служба пишет в журнал один раз — сохраните его вне сервера.\
      """}
   end
@@ -188,6 +188,7 @@ defmodule Kitsulan.AdminCLI do
   defp date(nil), do: "—"
   defp date(%DateTime{} = at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
+  # Время журнала — UTC без пояса (схема без Ecto): помечаем, чтобы не спутать с местным.
   defp date(%NaiveDateTime{} = at),
-    do: at |> NaiveDateTime.truncate(:second) |> NaiveDateTime.to_iso8601()
+    do: (at |> NaiveDateTime.truncate(:second) |> NaiveDateTime.to_iso8601()) <> "Z"
 end
