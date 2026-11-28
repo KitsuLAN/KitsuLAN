@@ -20,6 +20,8 @@ defmodule KitsulanWeb.Endpoint do
     plug Phoenix.Ecto.CheckRepoStatus, otp_app: :kitsulan
   end
 
+  # Настоящий адрес клиента за краем (Ш7б) — до всего, что смотрит на адрес.
+  plug KitsulanWeb.ClientAddress
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
   plug Plug.Head

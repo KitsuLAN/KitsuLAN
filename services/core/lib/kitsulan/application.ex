@@ -15,6 +15,8 @@ defmodule Kitsulan.Application do
       KitsulanWeb.Telemetry,
       Kitsulan.Repo,
       Kitsulan.RateLimit,
+      # Доверенные прокси (край, Ш7б): их имена перерешиваются.
+      KitsulanWeb.ClientAddress.Proxies,
       # Код первоначальной настройки — в лог, если инстанс не настроен.
       Kitsulan.Instance.Boot,
       # Процессы гильдий: по одному на активную гильдию (Kitsulan.Guilds.Server).
