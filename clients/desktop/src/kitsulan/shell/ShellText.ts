@@ -6,6 +6,7 @@ const TEXT = {
 	ru: {
 		addInstance: 'Добавить инстанс',
 		signIn: 'Вход в инстанс',
+		signInTo: (instance: string) => `Вход — ${instance}`,
 		remove: 'Убрать из колонки',
 		mentions: (count: number) => `Упоминаний: ${count}`,
 		instanceAddress: 'Адрес инстанса',
@@ -29,6 +30,7 @@ const TEXT = {
 	en: {
 		addInstance: 'Add an instance',
 		signIn: 'Sign in to an instance',
+		signInTo: (instance: string) => `Sign in — ${instance}`,
 		remove: 'Remove from the column',
 		mentions: (count: number) => `Mentions: ${count}`,
 		instanceAddress: 'Instance address',

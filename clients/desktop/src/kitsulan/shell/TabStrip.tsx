@@ -12,7 +12,7 @@ import {countersKey, type ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspa
 import type {ShellState} from '@app/kitsulan/shell/ShellSlots';
 import {shellText} from '@app/kitsulan/shell/ShellText';
 import styles from '@app/kitsulan/shell/TabStrip.module.css';
-import {canDetach, type Tab} from '@kitsulan/workspace/src/WorkspaceTabs';
+import {canDetach, type Tab, type TabLabel} from '@kitsulan/workspace/src/WorkspaceTabs';
 import {type DragEvent, useEffect, useState, useSyncExternalStore} from 'react';
 
 /** Тип данных перетаскивания вкладки: его принимают полоса (порядок) и края окон (сплит). */
@@ -33,9 +33,19 @@ interface TabMenu {
 	readonly y: number;
 }
 
-function tooltip(tab: Tab, instanceName: string | null): string {
-	const where = [tab.label?.subtitle, instanceName].filter((part): part is string => Boolean(part));
-	return [tab.label?.title ?? tab.path, ...new Set(where)].join(' — ');
+/** Адрес инстанса без схемы — пока окно не назвало инстанс. */
+function hostOf(url: string | null): string | null {
+	if (url === null) return null;
+	try {
+		return new URL(url).host;
+	} catch {
+		return null;
+	}
+}
+
+function tooltip(tab: Tab, label: TabLabel | null, instanceName: string | null): string {
+	const where = [label?.subtitle, instanceName].filter((part): part is string => Boolean(part));
+	return [label?.title ?? tab.path, ...new Set(where)].join(' — ');
 }
 
 export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
@@ -94,14 +104,20 @@ export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
 				const count = counters.get(countersKey(tab.slotId, tab.path));
 				const selected = tab.id === state.activeTabId;
 				const detached = tab.id === state.detached;
-				const title = tab.label?.title ?? shellText.loading;
+				// В окне места никто не вошёл — вкладка зовётся «Вход — инстанс»: окно входа адреса не
+				// сообщает, а прежняя подпись — от вышедшего аккаунта.
+				const signedOut = slot?.accountKey === null;
+				const label = signedOut ? null : tab.label;
+				const instance = slot?.instanceName ?? hostOf(slot?.instanceUrl ?? null);
+				const signInTitle = instance !== null ? shellText.signInTo(instance) : shellText.signIn;
+				const title = signedOut ? signInTitle : (label?.title ?? shellText.loading);
 				return (
 					<div
 						key={tab.id}
 						role="tab"
 						tabIndex={selected ? 0 : -1}
 						aria-selected={selected}
-						title={[tooltip(tab, slot?.instanceName ?? null), detached ? shellText.detached : null]
+						title={[signedOut ? title : tooltip(tab, label, slot?.instanceName ?? null), detached ? shellText.detached : null]
 							.filter(Boolean)
 							.join(' — ')}
 						className={[
@@ -141,10 +157,10 @@ export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
 					>
 						<span
 							className={styles.icon}
-							style={tab.label?.iconUrl ? {backgroundImage: `url("${tab.label.iconUrl}")`} : undefined}
+							style={label?.iconUrl ? {backgroundImage: `url("${label.iconUrl}")`} : undefined}
 						>
 							{/* Без картинки — буквы того, где вкладка (сообщество, инстанс), а не канала. */}
-							{tab.label?.iconUrl ? null : initials(tab.label?.subtitle ?? tab.label?.title ?? '')}
+							{label?.iconUrl ? null : initials(label?.subtitle ?? label?.title ?? slot?.instanceName ?? '')}
 							{severalInstances && slot && (
 								<span
 									className={styles.instance}

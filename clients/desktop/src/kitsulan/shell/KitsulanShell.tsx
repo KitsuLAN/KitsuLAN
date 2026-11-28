@@ -6,7 +6,8 @@
 // Над окнами — вкладки из разных инстансов (Ш5.4г, Р180): видно окно места активной вкладки, выбор
 // вкладки ведёт окно на её адрес; на телефоне вкладок нет (Р182). Сплит (Р181) — до трёх окон рядом,
 // окна кладёт `ShellPanes`; видны окна панелей, фокус — у окна активной вкладки. Чат в отдельном окне
-// (Р185) открывает окно его аккаунта — оболочка говорит какой.
+// (Р185) открывает окно его аккаунта — оболочка говорит какой. Пока ни в одном месте никто не вошёл
+// (первый вход), оболочка — только окно входа во весь экран, без колонки и вкладок (Р189).
 
 import {LayoutView} from '@app/kitsulan/layout/LayoutView';
 import {
@@ -85,6 +86,7 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 	const sentPopout = useRef(new Map<string, string | null>());
 	const narrow = useNarrow();
 	const listMode = narrow || state.presentation === 'list';
+	const signedIn = state.slots.some((slot) => slot.accountKey !== null);
 	const [adding, setAdding] = useState(false);
 	const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
 	/** Корень оболочки и места панелей от него: окна живут вне дерева раскладки (`ShellFrames`). */
@@ -297,7 +299,7 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 
 	return (
 		<div className={styles.shell} ref={shellRef}>
-			{tree === null ? windows : <LayoutView box={tree} axis="column" render={render} />}
+			{tree === null || !signedIn ? windows : <LayoutView box={tree} axis="column" render={render} />}
 			<ShellFrames
 				slots={state}
 				shown={new Set(displayed)}
