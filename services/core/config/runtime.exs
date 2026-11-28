@@ -38,6 +38,27 @@ end
 
 config :kitsulan, static_url: static_url
 
+# Адрес узла Kitsunebi — вложения (Ш6а, GetInstanceInfo.files_url); пусто —
+# вложений на инстансе нет. Kitsunebi должен доверять ключу инстанса:
+# KITSUNEBI_TRUSTED_ISSUERS = Kitsulan.Files.issuer().
+files_url =
+  "KITSULAN_FILES_URL" |> System.get_env("") |> String.trim() |> String.trim_trailing("/")
+
+if files_url != "" and not String.match?(files_url, ~r{^https?://[^/]}) do
+  raise "KITSULAN_FILES_URL — адрес вида https://files.example, получено: #{files_url}"
+end
+
+config :kitsulan,
+  files_url: files_url,
+  # Адрес узла для запросов самого ядра (в Compose — по имени сервиса).
+  files_internal_url:
+    "KITSULAN_FILES_INTERNAL_URL"
+    |> System.get_env("")
+    |> String.trim()
+    |> String.trim_trailing("/"),
+  # Куда положить `iss` ключа инстанса для Kitsunebi; пусто — никуда.
+  issuer_file: System.get_env("KITSULAN_ISSUER_FILE")
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

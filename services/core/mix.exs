@@ -49,6 +49,7 @@ defmodule Kitsulan.MixProject do
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"},
       {:argon2_elixir, "~> 4.1"},
+      {:req, "~> 0.5"},
       # WebSocket-клиент для тестов шлюза.
       {:mint_web_socket, "~> 1.0", only: :test},
       # Сгенерированный контракт (proto/kitsulan/*/v1), tools/proto/generate.sh.

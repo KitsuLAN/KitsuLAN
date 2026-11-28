@@ -99,10 +99,21 @@ defmodule Kitsulan.Janitor do
     batch =
       from m in Message, where: m.channel_id == ^channel_id, select: m.id, limit: @purge_batch
 
-    case Repo.delete_all(from m in Message, where: m.id in subquery(batch)) do
-      {@purge_batch, _} -> purge_messages(channel_id, removed + @purge_batch)
-      {count, _} -> removed + count
-    end
+    # Порция и снятие ссылок на её вложения — одной транзакцией (Р205).
+    {:ok, count} =
+      Repo.transaction(fn ->
+        {count, attachments} =
+          Repo.delete_all(
+            from(m in Message, where: m.id in subquery(batch), select: m.attachments)
+          )
+
+        Kitsulan.Files.release!(List.flatten(attachments))
+        count
+      end)
+
+    if count == @purge_batch,
+      do: purge_messages(channel_id, removed + count),
+      else: removed + count
   end
 
   defp drop_stale do

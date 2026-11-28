@@ -3,7 +3,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   use KitsulanWeb.Connect.Service, name: "kitsulan.message.v1.MessageService"
 
-  alias Kitsulan.{Error, Messages}
+  alias Kitsulan.{Error, Files, Instance, Messages, Repo}
   alias Kitsulan.Message.V1, as: V1
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Rpc.Proto
@@ -31,6 +31,58 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "PinMessage", V1.PinMessageRequest, V1.PinMessageResponse
   rpc "UnpinMessage", V1.UnpinMessageRequest, V1.UnpinMessageResponse
   rpc "GetPinnedMessages", V1.GetPinnedMessagesRequest, V1.GetPinnedMessagesResponse
+
+  # Вложения (Ш6а): паспорт загрузки и билет на скачивание — без побочных действий.
+  rpc "RequestAttachmentUpload",
+      V1.RequestAttachmentUploadRequest,
+      V1.RequestAttachmentUploadResponse
+
+  rpc "GetAttachmentTicket", V1.GetAttachmentTicketRequest, V1.GetAttachmentTicketResponse
+
+  def request_attachment_upload(%V1.RequestAttachmentUploadRequest{} = r, ctx) do
+    max = Instance.limits().max_attachment_bytes
+
+    cond do
+      r.size_bytes == 0 ->
+        {:error, Error.invalid("size_bytes", "пустой файл")}
+
+      r.size_bytes > max ->
+        {:error, Error.new(:limit_exceeded, "файл больше #{max} байтов")}
+
+      true ->
+        with {:ok, guild_id} <- Messages.route(r.channel_id),
+             :ok <-
+               Messages.authorize(guild_id, ctx.user.id, r.channel_id, [
+                 :view_channel,
+                 :send_messages,
+                 :attach_files
+               ]),
+             {:ok, up} <-
+               Files.upload(ctx.user.id, Files.namespace(guild_id, r.channel_id), r.size_bytes) do
+          {:ok,
+           %V1.RequestAttachmentUploadResponse{
+             upload_url: up.url,
+             passport: up.passport,
+             max_bytes: up.max_bytes,
+             expires_at_ms: up.expires_at * 1000
+           }}
+        end
+    end
+  end
+
+  def get_attachment_ticket(%V1.GetAttachmentTicketRequest{} = r, ctx) do
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         :ok <-
+           Messages.authorize(guild_id, ctx.user.id, r.channel_id, [:view_channel, :read_history]),
+         {:ok, ticket} <- Files.ticket(ctx.user.id, Files.namespace(guild_id, r.channel_id)) do
+      {:ok,
+       %V1.GetAttachmentTicketResponse{
+         blob_url: ticket.url,
+         passport: ticket.passport,
+         expires_at_ms: ticket.expires_at * 1000
+       }}
+    end
+  end
 
   def add_reaction(%V1.AddReactionRequest{} = r, ctx) do
     with {:ok, guild_id} <- Messages.route(r.channel_id),
@@ -91,17 +143,38 @@ defmodule KitsulanWeb.Rpc.MessageService do
     end
   end
 
+  # Ссылки на вложения ставятся до процесса гильдии: сетевой запрос в Kitsunebi
+  # не должен задерживать её команды. Отправка не удалась — ссылки снимаются
+  # через очередь (Р205).
   def send_message(%V1.SendMessageRequest{} = r, ctx) do
-    attrs = %{content: r.content, nonce: r.nonce, reply_to_id: r.reply_to_id}
+    refs = Enum.map(r.attachments, &{&1.blake3, &1.file_name})
 
     with {:ok, guild_id} <- Messages.route(r.channel_id),
-         {:ok, %{message: message, pts: pts}} <-
-           Messages.send_message(guild_id, ctx.user.id, r.channel_id, attrs) do
-      {:ok,
-       %V1.SendMessageResponse{
-         message: Proto.message(message, guild_id, ctx.user.id, %{}),
-         pts: pts
-       }}
+         {:ok, attachments} <-
+           Files.attach(
+             Files.namespace(guild_id, r.channel_id),
+             refs,
+             Instance.limits().max_attachments_per_message
+           ) do
+      attrs = %{
+        content: r.content,
+        nonce: r.nonce,
+        reply_to_id: r.reply_to_id,
+        attachments: attachments
+      }
+
+      case Messages.send_message(guild_id, ctx.user.id, r.channel_id, attrs) do
+        {:ok, %{message: message, pts: pts}} ->
+          {:ok,
+           %V1.SendMessageResponse{
+             message: Proto.message(message, guild_id, ctx.user.id, %{}),
+             pts: pts
+           }}
+
+        {:error, _} = error ->
+          if attachments != [], do: Repo.transaction(fn -> Files.release!(attachments) end)
+          error
+      end
     end
   end
 

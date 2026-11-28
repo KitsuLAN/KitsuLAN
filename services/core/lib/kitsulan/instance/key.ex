@@ -35,6 +35,20 @@ defmodule Kitsulan.Instance.Key do
 
     {public, ^secret} = :crypto.generate_key(:eddsa, :ed25519, secret)
     :persistent_term.put(@key, {public, secret})
+    publish_issuer(public)
+  end
+
+  # Kitsunebi доверяет паспортам этого ключа (Ш6а): в Compose ядро кладёт свой
+  # `iss` в общий том, узел файлов читает его оттуда (`KITSUNEBI_TRUSTED_ISSUERS_FILE`).
+  defp publish_issuer(public) do
+    case Application.get_env(:kitsulan, :issuer_file) do
+      nil ->
+        :ok
+
+      path ->
+        File.mkdir_p!(Path.dirname(path))
+        File.write!(path, "kitsulan:" <> Base.encode16(public, case: :lower) <> "\n")
+    end
   end
 
   @doc "Открытый ключ, 32 байта."

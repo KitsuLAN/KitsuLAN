@@ -24,11 +24,16 @@ defmodule Kitsulan.Instance do
   # (instance.v1.InstanceLimits). Пока постоянные.
   @limits %{
     max_message_length: 4_000,
-    max_attachment_bytes: 25 * 1024 * 1024,
+    # Р202: вложение через узел инстанса — до 50 МБ одним запросом.
+    max_attachment_bytes: 50 * 1024 * 1024,
     max_attachments_per_message: 10,
     max_guilds_per_user: 100,
     presence_full_guild_limit: 250
   }
+
+  @doc "Пределы инстанса (`InstanceLimits`)."
+  @spec limits() :: map()
+  def limits, do: %{@limits | presence_full_guild_limit: presence_full_guild_limit()}
 
   @doc """
   До скольких участников присутствие гильдии рассылается всем её сессиям;
@@ -67,12 +72,13 @@ defmodule Kitsulan.Instance do
       name: settings.name,
       description: settings.description,
       registration: settings.registration_mode,
-      limits: %{@limits | presence_full_guild_limit: presence_full_guild_limit()},
+      limits: limits(),
       min_protocol_version: min_version,
       max_protocol_version: max_version,
       server_time_ms: System.os_time(:millisecond),
       setup_required: setup_required?(settings),
-      static_url: Application.get_env(:kitsulan, :static_url, "")
+      static_url: Application.get_env(:kitsulan, :static_url, ""),
+      files_url: Kitsulan.Files.url() || ""
     }
   end
 

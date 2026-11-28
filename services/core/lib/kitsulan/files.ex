@@ -1,0 +1,274 @@
+defmodule Kitsulan.Files do
+  @moduledoc """
+  Вложения в Kitsunebi (Ш6а, `docs/contracts/kitsunebi_passport.md`). Байты ядро не
+  проксирует: клиент грузит и скачивает их прямо в Kitsunebi по паспортам, которые
+  подписывает ключ инстанса (`Kitsulan.Instance.Key`).
+
+  - Загрузка — паспорт `cas:upload` на неймспейс канала с пределом инстанса, 5 минут.
+  - Скачивание — билет (Р199): паспорт `cas:download` на весь неймспейс, окно —
+    часовая корзина, срок — сутки. Внутри часа билет один и тот же: адреса стабильны,
+    кеш браузера попадает. Членство проверяется при выдаче.
+  - Ссылки (Р205): отправляя сообщение, ядро ставит ссылку на каждый файл (`attach/3`)
+    и получает от Kitsunebi тип, размер и сведения о картинке; удаляя — кладёт снятие
+    в очередь `file_releases` той же транзакцией (`release!/1`), а `Files.Releaser`
+    доносит его фоном с повторами.
+
+  Неймспейс: `kitsulan:guild:<id>` — вложения сообщества, `kitsulan:direct:<id>` —
+  личного канала (Р25).
+  """
+
+  alias Kitsulan.{Error, Repo}
+  alias Kitsulan.Instance.Key
+
+  require Logger
+
+  @upload_ttl 300
+  @core_ttl 60
+  @ticket_bucket 3_600
+  @ticket_ttl 86_400
+  @max_name 255
+
+  @doc "Адрес Kitsunebi без `/` в конце; `nil` — вложений на инстансе нет."
+  @spec url() :: String.t() | nil
+  def url do
+    case Application.get_env(:kitsulan, :files_url) do
+      url when is_binary(url) and url != "" -> String.trim_trailing(url, "/")
+      _ -> nil
+    end
+  end
+
+  # Адрес для запросов самого ядра (ссылки): в Compose узел виден ядру по имени
+  # сервиса, а не по внешнему адресу.
+  defp internal_base do
+    case Application.get_env(:kitsulan, :files_internal_url) do
+      url when is_binary(url) and url != "" -> {:ok, String.trim_trailing(url, "/")}
+      _ -> base()
+    end
+  end
+
+  @doc "Неймспейс канала: сообщества (`guild_id` > 0) или личного."
+  @spec namespace(non_neg_integer(), non_neg_integer()) :: String.t()
+  def namespace(0, channel_id), do: "kitsulan:direct:#{channel_id}"
+  def namespace(guild_id, _channel_id), do: "kitsulan:guild:#{guild_id}"
+
+  @doc "Паспорт загрузки одного файла не больше `max_bytes`."
+  @spec upload(non_neg_integer(), String.t(), pos_integer()) ::
+          {:ok,
+           %{
+             url: String.t(),
+             passport: String.t(),
+             max_bytes: pos_integer(),
+             expires_at: integer()
+           }}
+          | {:error, Error.t()}
+  def upload(user_id, namespace, max_bytes) do
+    with {:ok, base} <- base() do
+      now = now()
+      exp = now + @upload_ttl
+
+      passport =
+        sign(%{
+          "sub" => Integer.to_string(user_id),
+          "namespace" => namespace,
+          "action" => "cas:upload",
+          "max_bytes" => max_bytes,
+          "iat" => now,
+          "exp" => exp
+        })
+
+      {:ok,
+       %{
+         url: blob_url(base, namespace),
+         passport: passport,
+         max_bytes: max_bytes,
+         expires_at: exp
+       }}
+    end
+  end
+
+  @doc """
+  Билет на скачивание вложений неймспейса: окно — начало текущего часа, срок — сутки
+  от него. Подпись Ed25519 детерминирована, поэтому весь час билет один и тот же.
+  """
+  @spec ticket(non_neg_integer(), String.t()) ::
+          {:ok, %{url: String.t(), passport: String.t(), expires_at: integer()}}
+          | {:error, Error.t()}
+  def ticket(user_id, namespace) do
+    with {:ok, base} <- base() do
+      bucket = div(now(), @ticket_bucket) * @ticket_bucket
+      exp = bucket + @ticket_ttl
+
+      passport =
+        sign(%{
+          "sub" => Integer.to_string(user_id),
+          "namespace" => namespace,
+          "action" => "cas:download",
+          "resource" => "*",
+          "iat" => bucket,
+          "exp" => exp
+        })
+
+      {:ok, %{url: blob_url(base, namespace), passport: passport, expires_at: exp}}
+    end
+  end
+
+  @doc """
+  Сослаться на загруженные файлы сообщения: `refs` — `[{blake3, имя}]`. Возвращает
+  сведения о вложениях для сообщения. Не вышло с одним — ссылки на уже отмеченные
+  снимаются (через очередь), и ошибка: файла нет (`invalid_argument`) или Kitsunebi
+  недоступен (`unavailable`).
+  """
+  @spec attach(String.t(), [{binary(), String.t()}], pos_integer()) ::
+          {:ok, [map()]} | {:error, Error.t()}
+  def attach(_namespace, [], _max), do: {:ok, []}
+
+  def attach(namespace, refs, max) do
+    cond do
+      length(refs) > max ->
+        {:error, Error.invalid("attachments", "не больше #{max} вложений")}
+
+      Enum.any?(refs, fn {hash, _} -> byte_size(hash) != 32 end) ->
+        {:error, Error.invalid("attachments.blake3", "32 байта BLAKE3")}
+
+      true ->
+        with {:ok, base} <- internal_base() do
+          refs
+          |> Enum.reduce_while({:ok, []}, fn {hash, name}, {:ok, done} ->
+            case call(base, namespace, hash, "ref") do
+              {:ok, info} -> {:cont, {:ok, [attachment(namespace, hash, name, info) | done]}}
+              {:error, error} -> {:halt, {:error, error, done}}
+            end
+          end)
+          |> case do
+            {:ok, done} ->
+              {:ok, Enum.reverse(done)}
+
+            {:error, error, done} ->
+              Repo.transaction(fn -> release!(done) end)
+              {:error, error}
+          end
+        end
+    end
+  end
+
+  @doc "Снять ссылки на вложения — в очередь, в транзакции вызывающего."
+  @spec release!([map()]) :: :ok
+  def release!(attachments) do
+    now = DateTime.utc_now()
+
+    rows =
+      for %{"ns" => ns, "blake3" => hex} <- attachments,
+          {:ok, hash} <- [Base.decode16(hex, case: :lower)],
+          do: %{namespace: ns, blake3: hash, inserted_at: now}
+
+    if rows != [], do: Repo.insert_all("file_releases", rows)
+    :ok
+  end
+
+  @doc "Снять одну ссылку сейчас; `:ok` и когда файла уже нет."
+  @spec unref(String.t(), binary()) :: :ok | {:error, Error.t()}
+  def unref(namespace, hash) do
+    with {:ok, base} <- internal_base() do
+      case call(base, namespace, hash, "unref") do
+        {:ok, _} -> :ok
+        {:error, %Error{code: :invalid_argument}} -> :ok
+        error -> error
+      end
+    end
+  end
+
+  @doc "Подписать паспорт ключом инстанса: JWT, EdDSA."
+  @spec sign(map()) :: String.t()
+  def sign(claims) do
+    header = encode(%{"alg" => "EdDSA", "typ" => "JWT"})
+    payload = claims |> Map.put("iss", issuer()) |> encode()
+    input = header <> "." <> payload
+    input <> "." <> Base.url_encode64(Key.sign(input), padding: false)
+  end
+
+  @doc "`iss` паспортов этого инстанса: его доверяет Kitsunebi (`KITSUNEBI_TRUSTED_ISSUERS`)."
+  @spec issuer() :: String.t()
+  def issuer, do: "kitsulan:" <> Base.encode16(Key.public_key(), case: :lower)
+
+  defp attachment(namespace, hash, name, info) do
+    meta = info["meta"] || %{}
+
+    %{
+      "ns" => namespace,
+      "blake3" => Base.encode16(hash, case: :lower),
+      "name" => clean_name(name),
+      "size" => info["size"],
+      "mime" => info["mime"],
+      "width" => meta["width"] || 0,
+      "height" => meta["height"] || 0,
+      "thumbnail" => meta["preview"] || "",
+      "thumbhash" => meta["thumbhash"] || ""
+    }
+  end
+
+  # Имя файла — для показа и скачивания: без путей и управляющих символов.
+  defp clean_name(name) do
+    name
+    |> String.replace(~r/[\x00-\x1f\x7f\/\\]/u, "_")
+    |> String.trim()
+    |> String.slice(0, @max_name)
+    |> case do
+      "" -> "file"
+      clean -> clean
+    end
+  end
+
+  defp call(base, namespace, hash, action) do
+    hex = Base.encode16(hash, case: :lower)
+    now = now()
+
+    passport =
+      sign(%{
+        "sub" => "core",
+        "namespace" => namespace,
+        "action" => "cas:" <> action,
+        "resource" => "blake3:" <> hex,
+        "iat" => now,
+        "exp" => now + @core_ttl
+      })
+
+    request =
+      Req.new(
+        url: "#{blob_url(base, namespace)}/#{hex}/#{action}",
+        headers: [{"kitsunebi-passport", passport}],
+        receive_timeout: 10_000,
+        retry: :transient,
+        max_retries: 2
+      )
+
+    case Req.post(request) do
+      {:ok, %{status: 200, body: body}} when is_map(body) ->
+        {:ok, body}
+
+      {:ok, %{status: 404}} ->
+        {:error, Error.invalid("attachments.blake3", "файла нет: загрузите его заново")}
+
+      {:ok, %{status: status, body: body}} ->
+        Logger.warning("kitsunebi #{action} → #{status}: #{inspect(body)}")
+        {:error, Error.new(:unavailable, "хранилище файлов отказало")}
+
+      {:error, reason} ->
+        Logger.warning("kitsunebi #{action}: #{inspect(reason)}")
+        {:error, Error.new(:unavailable, "хранилище файлов недоступно")}
+    end
+  end
+
+  defp base do
+    case url() do
+      nil -> {:error, Error.new(:unavailable, "вложений на инстансе нет")}
+      url -> {:ok, url}
+    end
+  end
+
+  # Имя неймспейса — латиница, цифры и `:`; двоеточие в сегменте пути допустимо (RFC 3986).
+  defp blob_url(base, namespace), do: "#{base}/v1/ns/#{namespace}/blob"
+
+  defp encode(map), do: map |> Jason.encode!() |> Base.url_encode64(padding: false)
+
+  defp now, do: System.system_time(:second)
+end

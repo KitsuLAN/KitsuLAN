@@ -36,11 +36,12 @@ defmodule Kitsulan.Messages.Store do
   # --- Проверки ---
 
   @spec check_content(String.t() | nil) :: {:ok, String.t()} | {:error, Error.t()}
-  def check_content(content) do
+  def check_content(content, attachments? \\ false) do
     content = String.trim(content || "")
 
     cond do
-      content == "" ->
+      # С вложениями текст не обязателен (Ш6а).
+      content == "" and not attachments? ->
         {:error, Error.invalid("content", "пустое сообщение")}
 
       String.length(content) > @max_content ->

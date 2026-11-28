@@ -117,6 +117,16 @@ defmodule Kitsulan.Messages do
   def unpin_message(guild_id, actor, channel_id, message_id),
     do: Server.run(guild_id, &Commands.unpin(&1, actor, channel_id, message_id))
 
+  @doc """
+  Есть ли у человека права `permissions` в канале — вне команды: для паспортов
+  вложений (Ш6а). В личном канале — участие.
+  """
+  @spec authorize(non_neg_integer(), non_neg_integer(), non_neg_integer(), [atom()]) ::
+          :ok | {:error, Error.t()}
+  def authorize(guild_id, viewer, channel_id, permissions) do
+    with {:ok, _member} <- access(guild_id, viewer, channel_id, permissions), do: :ok
+  end
+
   @doc "Закреплённые канала — тем, кто читает канал; сначала закреплённые последними."
   def pinned(guild_id, viewer, channel_id) do
     with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do

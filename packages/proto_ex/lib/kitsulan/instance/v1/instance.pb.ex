@@ -60,6 +60,7 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
   field :server_time_ms, 7, type: :int64, json_name: "serverTimeMs"
   field :setup_required, 8, type: :bool, json_name: "setupRequired"
   field :static_url, 9, type: :string, json_name: "staticUrl"
+  field :files_url, 10, type: :string, json_name: "filesUrl"
 end
 
 defmodule Kitsulan.Instance.V1.SetupInstanceRequest do
