@@ -208,8 +208,16 @@ defmodule Kitsulan.Messages.Commands do
              do: :ok,
              else:
                {:error, Error.new(:permission_denied, "превью чужого — право manage_messages")}
-           ),
-         do: embeds_changed(state, Embeds.suppress(message, suppressed))
+           ) do
+      case Embeds.suppress(message, suppressed) do
+        :unchanged ->
+          [message] = Store.with_reactions([message], actor)
+          {:ok, %{message: message, pts: 0}, state, []}
+
+        changed ->
+          embeds_changed(state, changed)
+      end
+    end
   end
 
   defp embeds_changed(state, :unchanged), do: {:ok, %{message: nil, pts: 0}, state, []}

@@ -170,8 +170,16 @@ defmodule Kitsulan.Direct.Commands do
   def suppress_embeds(%State{} = state, actor, message_id, suppressed) do
     with {:ok, _me} <- participant(state, actor),
          {:ok, message} <- Store.fetch(state.channel_id, message_id),
-         :ok <- own(message, actor, "превью убирает автор"),
-         do: embeds_changed(state, Embeds.suppress(message, suppressed))
+         :ok <- own(message, actor, "превью убирает автор") do
+      case Embeds.suppress(message, suppressed) do
+        :unchanged ->
+          [message] = Store.with_reactions([message], actor)
+          {:ok, %{message: message, pts: 0}, state, []}
+
+        changed ->
+          embeds_changed(state, changed)
+      end
+    end
   end
 
   defp embeds_changed(state, :unchanged), do: {:ok, %{message: nil, pts: 0}, state, []}

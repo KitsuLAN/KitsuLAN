@@ -588,6 +588,8 @@ message SuppressEmbedsResponse {
   // Изменение канала; событие `MessageUpdated` с тем же `pts` клиент
   // пропускает. 0 — уже так.
   uint64 pts = 1;
+  // Сообщение после изменения (или текущее, если уже так).
+  Message message = 2;
 }
 
 message GetAttachmentTicketResponse {

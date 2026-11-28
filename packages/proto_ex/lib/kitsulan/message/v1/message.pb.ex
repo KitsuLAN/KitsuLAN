@@ -606,6 +606,7 @@ defmodule Kitsulan.Message.V1.SuppressEmbedsResponse do
     syntax: :proto3
 
   field :pts, 1, type: :uint64
+  field :message, 2, type: Kitsulan.Message.V1.Message
 end
 
 defmodule Kitsulan.Message.V1.GetAttachmentTicketResponse do

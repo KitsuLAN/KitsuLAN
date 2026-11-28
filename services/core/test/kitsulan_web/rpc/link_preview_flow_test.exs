@@ -334,9 +334,14 @@ defmodule KitsulanWeb.Rpc.LinkPreviewFlowTest do
     assert {:error, "permission_denied", _, _} = suppress(conn, ctx, owners, true, ctx.member)
 
     # Модератор (владелец) убирает превью участника: картинка — в очередь снятия.
-    assert {:ok, %{pts: pts}} = suppress(conn, ctx, message, true, ctx.owner)
+    assert {:ok, %{pts: pts, message: %M.Message{embeds: [], embeds_suppressed: true}}} =
+             suppress(conn, ctx, message, true, ctx.owner)
+
     assert pts > 0
-    assert {:ok, %{pts: 0}} = suppress(conn, ctx, message, true, ctx.member)
+
+    assert {:ok, %{pts: 0, message: %M.Message{embeds_suppressed: true}}} =
+             suppress(conn, ctx, message, true, ctx.member)
+
     {suppressed, _} = stored(conn, ctx, message.message_id)
 
     assert {suppressed.embeds, suppressed.embeds_suppressed, suppressed.edited_at_ms} ==
