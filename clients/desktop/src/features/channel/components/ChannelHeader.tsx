@@ -133,6 +133,8 @@ interface ChannelHeaderProps {
 	memberListDefaultHiddenForChannel?: boolean;
 	onBackClick?: () => void;
 	onVoiceCallChromePinChange?: (pinned: boolean) => void;
+	/** KitsuLAN: в отдельном окне (Ш5.4г, г4) списка каналов нет — нет и кнопки «назад» к нему. */
+	channelListButton?: boolean;
 }
 
 export const ChannelHeader = observer(
@@ -149,6 +151,7 @@ export const ChannelHeader = observer(
 		memberListDefaultHiddenForChannel = false,
 		onBackClick,
 		onVoiceCallChromePinChange,
+		channelListButton = true,
 	}: ChannelHeaderProps) => {
 		const {i18n} = useLingui();
 		const location = useLocation();
@@ -863,7 +866,7 @@ export const ChannelHeader = observer(
 						data-flx="channel.channel-header.header-container"
 					>
 						<div className={styles.headerLeftSection} data-flx="channel.channel-header.header-left-section">
-							{backButton}
+							{channelListButton ? backButton : null}
 							<div className={styles.leftContentContainer} data-flx="channel.channel-header.left-content-container">
 								{headerTitle}
 							</div>

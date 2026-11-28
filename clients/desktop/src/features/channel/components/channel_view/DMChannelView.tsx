@@ -465,6 +465,7 @@ export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: D
 				channel={channel}
 				showMembersToggle={Boolean(isGroupDM) && !side}
 				showPins={!isSystemDm}
+				channelListButton={pane !== 'popout'}
 				onSearchSubmit={handleSearchSubmit}
 				onSearchClose={handleSearchClose}
 				isSearchResultsOpen={isSearchActive}
