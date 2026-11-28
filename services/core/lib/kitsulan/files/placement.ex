@@ -75,11 +75,12 @@ defmodule Kitsulan.Files.Placement do
 
   @doc """
   Заменить правила целиком. `expected_version` — версия, которую правил администратор: другая —
-  `CONFLICT`. Неверное правило — `INVALID_ARGUMENT` с полем `rules[N].…`.
+  `CONFLICT`. Неверное правило — `INVALID_ARGUMENT` с полем `rules[N].…`. Сохранение — в журнал
+  инстанса (Р149, П6): версия «было → стало» и число правил.
   """
-  @spec save([map()], non_neg_integer()) ::
+  @spec save(Kitsulan.Audit.actor(), [map()], non_neg_integer()) ::
           {:ok, %{version: pos_integer(), rules: [map()]}} | {:error, Error.t()}
-  def save(rules, expected_version) do
+  def save(actor, rules, expected_version) do
     with {:ok, rules} <- validate(rules) do
       Repo.transaction(fn ->
         current =
@@ -96,6 +97,12 @@ defmodule Kitsulan.Files.Placement do
             on_conflict: [set: [version: version, rules: rules]],
             conflict_target: :id
           )
+
+          Kitsulan.Audit.instance!(actor, %{
+            kind: "placement.rules_save",
+            target_kind: "placement_policy",
+            changes: %{"version" => [current, version], "rules" => [nil, length(rules)]}
+          })
 
           %{version: version, rules: with_builtins(rules)}
         end

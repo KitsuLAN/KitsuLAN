@@ -11,7 +11,7 @@ defmodule Kitsulan.Instance do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Kitsulan.{Error, Repo, Secret, Snowflake}
+  alias Kitsulan.{Audit, Error, Repo, Secret, Snowflake}
   alias Kitsulan.Instance.{Invite, Key, Settings}
 
   @default_name "KitsuLAN"
@@ -95,11 +95,33 @@ defmodule Kitsulan.Instance do
     }
   end
 
-  @doc "Имя, описание, режим регистрации и срок журнала; незаданное не меняется."
-  @spec update_settings(map()) :: {:ok, Settings.t()} | {:error, Error.t()}
-  def update_settings(attrs) do
+  @doc """
+  Имя, описание, режим регистрации и срок журнала; незаданное не меняется. Изменённое — в журнал
+  инстанса (Р149, П6) «было → стало».
+  """
+  @spec update_settings(Audit.actor(), map()) :: {:ok, Settings.t()} | {:error, Error.t()}
+  def update_settings(actor, attrs) do
     with {:ok, changes} <- check_settings(attrs) do
-      settings() |> Ecto.Changeset.change(changes) |> Repo.update()
+      current = settings()
+
+      diff =
+        for {field, value} <- changes, Map.fetch!(current, field) != value, into: %{} do
+          {Atom.to_string(field), [Map.fetch!(current, field), value]}
+        end
+
+      Repo.transaction(fn ->
+        updated = current |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+        if diff != %{},
+          do:
+            Audit.instance!(actor, %{
+              kind: "instance.settings",
+              target_kind: "setting",
+              changes: diff
+            })
+
+        updated
+      end)
     end
   end
 
@@ -157,14 +179,26 @@ defmodule Kitsulan.Instance do
     expires_at =
       if expires_in_s > 0, do: DateTime.add(DateTime.utc_now(), expires_in_s, :second)
 
-    invite =
-      Repo.insert!(%Invite{
-        id: Snowflake.next_id(),
-        code_hash: Secret.code_hash(code),
-        created_by_id: created_by_id,
-        expires_at: expires_at,
-        max_uses: max_uses
-      })
+    {:ok, invite} =
+      Repo.transaction(fn ->
+        invite =
+          Repo.insert!(%Invite{
+            id: Snowflake.next_id(),
+            code_hash: Secret.code_hash(code),
+            created_by_id: created_by_id,
+            expires_at: expires_at,
+            max_uses: max_uses
+          })
+
+        Audit.instance!({:rpc, created_by_id}, %{
+          kind: "instance.invite_create",
+          target_kind: "instance_invite",
+          target_id: invite.id,
+          changes: %{"max_uses" => [nil, max_uses], "expires_in_s" => [nil, expires_in_s]}
+        })
+
+        invite
+      end)
 
     {:ok, code, invite}
   end

@@ -122,7 +122,11 @@ defmodule Kitsulan.Identity do
 
       credential && credential.can_login && Argon2.verify_pass(password, credential.secret) ->
         touch_credential(credential)
-        {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
+
+        # Отключён администратором (Р125) — пароль верный, но входа нет.
+        if user.deactivated_at,
+          do: {:error, deactivated()},
+          else: {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
 
       true ->
         if credential, do: count_failure(credential), else: Argon2.no_user_verify()
@@ -178,6 +182,10 @@ defmodule Kitsulan.Identity do
          %User{} = user <- Repo.get_by(User, username: Username.normalize(username)) do
       Multi.new()
       |> Multi.run(:code, fn repo, _ -> spend_recovery_code(repo, user.id, code) end)
+      # Отключённый (Р125) не восстанавливается; код остаётся непогашенным — откат.
+      |> Multi.run(:active, fn _, _ ->
+        if user.deactivated_at, do: {:error, :deactivated}, else: {:ok, true}
+      end)
       |> maybe_replace_password(user.id, new_password)
       |> Multi.run(:session, fn repo, _ -> {:ok, create_session(repo, user.id, device)} end)
       |> maybe_revoke_other_sessions(user.id, new_password)
@@ -192,6 +200,9 @@ defmodule Kitsulan.Identity do
 
         {:error, :code, :invalid, _} ->
           {:error, wrong_code()}
+
+        {:error, :active, :deactivated, _} ->
+          {:error, deactivated()}
 
         {:error, step, reason, _} ->
           {:error, Error.new(:internal, "восстановление не удалось: #{step} #{inspect(reason)}")}
@@ -212,6 +223,8 @@ defmodule Kitsulan.Identity do
         join: u in User,
         on: u.id == d.user_id,
         where: d.token_hash == ^Secret.hash(token) and is_nil(d.revoked_at),
+        # Отключённый (Р125): его устройства и так отозваны — здесь на случай гонки.
+        where: is_nil(u.deactivated_at),
         select: {d, u}
 
     case Repo.one(query) do
@@ -222,6 +235,87 @@ defmodule Kitsulan.Identity do
       nil ->
         :error
     end
+  end
+
+  @doc """
+  Закрыть все сессии человека (Ш9а): устройства отозваны, сокеты шлюза закрываются с кодом 4009.
+  Сколько закрыто.
+  """
+  @spec close_sessions(non_neg_integer()) :: non_neg_integer()
+  def close_sessions(user_id) do
+    {_count, ids} =
+      Repo.update_all(
+        from(d in Device, where: d.user_id == ^user_id and is_nil(d.revoked_at), select: d.id),
+        set: [revoked_at: DateTime.utc_now()]
+      )
+
+    Enum.each(ids, &announce_revoked/1)
+    length(ids)
+  end
+
+  @doc """
+  Код сброса доступа от администратора (Р12, П2): одноразовый, действует сутки; человек вводит его в
+  обычном «восстановлении по коду» и задаёт новый пароль. Сам код хранится хешем — показывается один
+  раз.
+  """
+  @spec issue_admin_recovery_code(Ecto.Repo.t() | module(), non_neg_integer()) :: String.t()
+  def issue_admin_recovery_code(repo, user_id) do
+    code = Secret.code()
+    now = DateTime.utc_now()
+
+    repo.insert_all(RecoveryCode, [
+      %{
+        user_id: user_id,
+        code_hash: Secret.code_hash(code),
+        inserted_at: now,
+        expires_at: DateTime.add(now, 86_400, :second)
+      }
+    ])
+
+    code
+  end
+
+  @doc """
+  Забыть устройства (Р152): без входа дольше `ttl_days` (0 — никогда) и сверх `max_per_user` у
+  человека — самые давние. Сокеты отозванных закрываются. Сколько отозвано.
+  """
+  @spec expire_devices(non_neg_integer(), pos_integer()) :: non_neg_integer()
+  def expire_devices(ttl_days, max_per_user) do
+    now = DateTime.utc_now()
+
+    {_, stale} =
+      if ttl_days > 0 do
+        before = DateTime.add(now, -ttl_days * 86_400, :second)
+
+        Repo.update_all(
+          from(d in Device,
+            where: is_nil(d.revoked_at) and d.last_seen_at < ^before,
+            select: d.id
+          ),
+          set: [revoked_at: now]
+        )
+      else
+        {0, []}
+      end
+
+    %{rows: rows} =
+      Repo.query!(
+        """
+        UPDATE devices SET revoked_at = $1
+        WHERE id IN (
+          SELECT id FROM (
+            SELECT id, row_number() OVER (PARTITION BY user_id ORDER BY last_seen_at DESC) AS n
+            FROM devices WHERE revoked_at IS NULL
+          ) ranked WHERE n > $2
+        )
+        RETURNING id
+        """,
+        [now, max_per_user]
+      )
+
+    ids = stale ++ Enum.map(rows, &hd/1)
+    Enum.each(ids, &announce_revoked/1)
+    length(ids)
   end
 
   @doc "Закрывает сессию устройства. Уже закрытая — тоже успех."
@@ -465,10 +559,14 @@ defmodule Kitsulan.Identity do
   end
 
   defp spend_recovery_code(repo, user_id, code) do
+    now = DateTime.utc_now()
+
     query =
       from r in RecoveryCode,
         where:
-          r.user_id == ^user_id and r.code_hash == ^Secret.code_hash(code) and is_nil(r.used_at)
+          r.user_id == ^user_id and r.code_hash == ^Secret.code_hash(code) and is_nil(r.used_at),
+        # Код сброса от администратора — до срока (П2).
+        where: is_nil(r.expires_at) or r.expires_at > ^now
 
     case repo.update_all(query, set: [used_at: DateTime.utc_now()]) do
       {1, _} -> {:ok, :spent}
@@ -516,7 +614,10 @@ defmodule Kitsulan.Identity do
 
   defp recovery_codes_left(user_id) do
     Repo.aggregate(
-      from(r in RecoveryCode, where: r.user_id == ^user_id and is_nil(r.used_at)),
+      # Свои коды; код сброса от администратора (П2) — не из набора.
+      from(r in RecoveryCode,
+        where: r.user_id == ^user_id and is_nil(r.used_at) and is_nil(r.expires_at)
+      ),
       :count
     )
   end
@@ -557,4 +658,7 @@ defmodule Kitsulan.Identity do
 
   defp wrong_code,
     do: Error.new(:unauthenticated, "Неверное имя пользователя или код восстановления")
+
+  defp deactivated,
+    do: Error.new(:permission_denied, "Учётная запись отключена администратором сервера")
 end

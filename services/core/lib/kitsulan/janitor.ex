@@ -28,6 +28,8 @@ defmodule Kitsulan.Janitor do
   @interval_ms 60 * 60_000
   @purge_batch 5_000
   @stale_days 30
+  # Устройств на человека (Р152).
+  @max_devices 100
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
@@ -44,7 +46,16 @@ defmodule Kitsulan.Janitor do
     mutations = Kitsulan.Mutations.drop_before(changes_before)
     {keys, _} = Repo.delete_all(from k in "idempotency_keys", where: k.inserted_at < ^keys_before)
 
-    %{changes: changes, idempotency_keys: keys, mutations: mutations}
+    settings = Instance.settings()
+
+    %{
+      changes: changes,
+      idempotency_keys: keys,
+      mutations: mutations,
+      # Устройства без входа дольше срока и сверх ста у человека (Р152), журнал — по сроку (Р149).
+      devices: Kitsulan.Identity.expire_devices(settings.device_ttl_days, @max_devices),
+      audit_log: Kitsulan.Audit.sweep(settings.audit_log_days)
+    }
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())
   end

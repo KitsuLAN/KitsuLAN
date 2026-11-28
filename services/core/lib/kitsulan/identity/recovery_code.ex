@@ -9,6 +9,9 @@ defmodule Kitsulan.Identity.RecoveryCode do
     field :user_id, :id, primary_key: true
     field :code_hash, :binary, primary_key: true
     field :used_at, :utc_datetime_usec
+
+    # Код сброса доступа от администратора действует сутки (Ш9а, П2); свои коды — бессрочно.
+    field :expires_at, :utc_datetime_usec
     timestamps(type: :utc_datetime_usec, updated_at: false)
   end
 end

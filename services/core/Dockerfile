@@ -91,7 +91,7 @@ RUN mix release
 FROM ${RUNNER_IMAGE} AS final
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends libstdc++6 openssl libncurses6 libsctp1 locales ca-certificates \
+  && apt-get install -y --no-install-recommends libstdc++6 openssl libncurses6 libsctp1 locales ca-certificates curl \
   && rm -rf /var/lib/apt/lists/*
 
 # Set the locale
@@ -110,6 +110,8 @@ RUN chown nobody /app \
 
 # set runner ENV
 ENV MIX_ENV="prod"
+# `kitsulan-admin` и `kitsulan` — по имени: docker compose exec core kitsulan-admin help (Ш9а).
+ENV PATH="/app/bin:$PATH"
 
 # Only copy the final release from the build stage
 COPY --from=builder --chown=nobody:root /src/services/core/_build/${MIX_ENV}/rel/kitsulan ./

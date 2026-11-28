@@ -71,6 +71,68 @@ service InstanceService {
   rpc SavePlacementRules(SavePlacementRulesRequest) returns (SavePlacementRulesResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+
+  // Люди сервера (Р125) — администратору: по имени, страницами по id.
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Отключить учётную запись (Р125): вход и восстановление закрыты, сессии и
+  // сокеты оборваны, данные и участие в сообществах остаются. Себя отключить
+  // нельзя — FAILED_PRECONDITION. Пишется в журнал инстанса (Р149).
+  rpc DeactivateUser(DeactivateUserRequest) returns (DeactivateUserResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Включить снова: человек входит, как прежде.
+  rpc ReactivateUser(ReactivateUserRequest) returns (ReactivateUserResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+// Человек глазами администратора сервера.
+message InstanceUser {
+  kitsulan.identity.v1.User user = 1;
+  bool admin = 2;
+  // Отключён (Р125); 0 — нет.
+  int64 deactivated_at_ms = 3;
+  int64 created_at_ms = 4;
+  // Последний вход с любого устройства; 0 — не входил.
+  int64 last_seen_at_ms = 5;
+  // Действующих устройств.
+  uint32 devices = 6;
+}
+
+message ListUsersRequest {
+  // Начало имени пользователя или отображаемого имени; пусто — все.
+  string query = 1;
+  // 0 — 100; не больше 500.
+  uint32 limit = 2;
+  // Следующая страница — после этого id.
+  fixed64 after_user_id = 3;
+}
+
+message ListUsersResponse {
+  repeated InstanceUser users = 1;
+}
+
+message DeactivateUserRequest {
+  fixed64 user_id = 1;
+  // Для журнала инстанса, до 500 символов.
+  string reason = 2;
+}
+
+message DeactivateUserResponse {
+  InstanceUser user = 1;
+}
+
+message ReactivateUserRequest {
+  fixed64 user_id = 1;
+  string reason = 2;
+}
+
+message ReactivateUserResponse {
+  InstanceUser user = 1;
 }
 
 // Правило размещения большого файла (Р219): где и сколько его держать.

@@ -204,7 +204,7 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
           rule
       end)
 
-    {:ok, _} = Kitsulan.Files.Placement.save(rules, version)
+    {:ok, _} = Kitsulan.Files.Placement.save(:cli, rules, version)
     {:ok, %{message: plain}} = send_large(conn, ctx, @other_big, ctx.owner)
     assert [%M.Attachment{pinned_to_node: false, node_until_ms: until}] = plain.attachments
     assert until > 0
