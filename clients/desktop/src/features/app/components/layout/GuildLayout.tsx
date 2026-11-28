@@ -401,8 +401,8 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 	}, [selectedChannelId, channel, guild, isStaff]);
 	const shouldShowGuildMfaRequirement = useMemo(() => {
 		return (
-			// KitsuLAN: второго фактора пока нет — и требовать его не от чего.
-			KitsulanCapabilities.mfa &&
+			// KitsuLAN: требования второго фактора в сообществе у ядра нет.
+			KitsulanCapabilities.guildMfaRequirement &&
 			Boolean(selectedChannelId) &&
 			Boolean(guild) &&
 			!user?.mfaEnabled &&
