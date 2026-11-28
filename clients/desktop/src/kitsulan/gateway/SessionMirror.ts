@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
+import type {AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
 import type {Event, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -73,6 +74,9 @@ export class SessionMirror {
 	private settings: UserSettings | undefined;
 	private nextNonce = 1n;
 
+	/** `tickets` — билеты на вложения учётной записи: их берёт мост, адреса строит переводчик. */
+	constructor(private readonly tickets: AttachmentTickets) {}
+
 	context(nowMs: number, deviceLocale: string): TranslateContext {
 		return {
 			selfId: this.selfId,
@@ -92,6 +96,7 @@ export class SessionMirror {
 			},
 			fluxerNonce: (nonce) => this.nonces.fluxer(nonce),
 			guildCounts: (guildId) => this.counts.get(guildId),
+			attachmentUrl: (guildId, channelId, hex) => this.tickets.fileUrl(guildId, channelId, hex, nowMs),
 		};
 	}
 

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {kitsunebiSignature, ownKitsunebiFile, PASSPORT_PARAM} from '@app/kitsulan/files/AttachmentUrls';
+
 export const ATTACHMENT_URL_REFRESH_MARGIN_MS = 3_600_000;
 
 export interface EndpointInfo {
@@ -43,6 +45,8 @@ export function isUrlOnEndpoint(targetUrl: URL, endpoint: EndpointInfo): boolean
 }
 
 export function isAttachmentCdnUrl(url: string, mediaEndpoint: string): boolean {
+	// KitsuLAN: вложения — файлы Kitsunebi своего узла (Ш6а).
+	if (ownKitsunebiFile(url) !== null) return true;
 	if (!url.includes(ATTACHMENT_PATH_SEGMENT)) return false;
 	const endpoint = parseEndpoint(mediaEndpoint);
 	if (endpoint === null) return false;
@@ -118,7 +122,9 @@ function preservedFields(query: string): Array<string> {
 	if (query.length === 0) return [];
 	return query.split('&').filter((field) => {
 		if (field.length === 0 || field === '=') return false;
-		return !isSignatureFieldName(fieldName(field));
+		// KitsuLAN: билет Kitsunebi — тоже подпись адреса.
+		const name = fieldName(field);
+		return !isSignatureFieldName(name) && name !== PASSPORT_PARAM;
 	});
 }
 
@@ -166,11 +172,17 @@ function parseAttachmentSignature(url: string): AttachmentSignatureFields | null
 }
 
 export function readAttachmentUrlSignature(url: string): AttachmentUrlSignature | null {
+	// KitsuLAN: подпись адреса Kitsunebi — билет, срок — его `exp`; без билета адрес истёк.
+	const kitsunebi = kitsunebiSignature(url);
+	if (kitsunebi !== undefined) return {expiresAtMs: kitsunebi.expiresAtMs};
 	const signature = parseAttachmentSignature(url);
 	return signature === null ? null : {expiresAtMs: signature.expiresAtMs};
 }
 
 export function readAttachmentSignatureFields(url: string): string | null {
+	// KitsuLAN: поля подписи адреса Kitsunebi — `passport=…`.
+	const kitsunebi = kitsunebiSignature(url);
+	if (kitsunebi !== undefined) return kitsunebi.fields;
 	const signature = parseAttachmentSignature(url);
 	if (signature === null) return null;
 	const fields = `ex=${signature.ex}&is=${signature.is}&hm=${signature.hm}`;
@@ -198,5 +210,7 @@ export function attachmentUrlNeedsRefresh(url: string, nowMs: number): boolean {
 }
 
 export function attachmentUrlMayNeedRefresh(url: string, nowMs: number): boolean {
-	return url.includes(ATTACHMENT_PATH_SEGMENT) && attachmentUrlNeedsRefresh(url, nowMs);
+	// KitsuLAN: и адреса Kitsunebi, у которых нет `/attachments/`.
+	const attachment = url.includes(ATTACHMENT_PATH_SEGMENT) || ownKitsunebiFile(url) !== null;
+	return attachment && attachmentUrlNeedsRefresh(url, nowMs);
 }

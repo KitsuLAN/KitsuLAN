@@ -103,13 +103,15 @@
 |---|---|
 | Загрузка | `PUT /v1/ns/{неймспейс}/blob`, тело — байты файла; паспорт `cas:upload` с `max_bytes`; ответ `201` `{blake3, size, mime}` |
 | Скачивание | `GET` и `HEAD /v1/ns/{неймспейс}/blob/{blake3 hex}`; паспорт `cas:download` с `resource` `*` или `blake3:<hex>`; один диапазон `Range`, `Content-Length`, `ETag` |
+| Подсказка размера (Р210) | `?width=&height=` у скачивания — рамка показа в пикселях устройства; копия картинки её покрывает (по каждой заданной стороне) — отдаётся копия (`ETag` — её хеш), иначе и без подсказки — оригинал. Прочие параметры адреса узел не читает |
+| Картинки (Р209, Р211) | `meta` в ответе `ref`: `width`, `height` (как покажут, с поворотом EXIF), `thumbhash` (base64), `preview` (hex копии WebP до 800×800), `preview_width`, `preview_height`; у анимации копии нет |
 | Ссылки ядра (Р205) | `POST …/blob/{hex}/ref` и `…/unref`; паспорта `cas:ref` и `cas:unref` с `resource` `blake3:<hex>`; ответ `{size, mime, refs, meta}`. Вместо `cas:delete`: файл без ссылок старше суток убирает сборщик |
 | Неймспейс | имя целиком в адресе (`kitsulan:guild:<id>`, `kitsulan:direct:<id>`, `kitsulan:instance`), сверяется с `namespace` паспорта по имени; rapidhash v3 — только ключ хранения |
 | Паспорт | `?passport=`, заголовок `Kitsunebi-Passport` или `Authorization: Bearer`; `iss` — `kitsulan:<hex ключа>`, узел доверяет списку `KITSUNEBI_TRUSTED_ISSUERS`; `exp` и `iat` обязательны, допуск часов 30 с |
 | Ошибки | `401` + `Kitsunebi-Error: passport_expired` (продлить и повторить), `passport_invalid`; `403` `passport_forbidden`; `413` `too_large` |
 | Отдача | `nosniff`, `CSP: default-src 'none'; sandbox`, `Referrer-Policy: no-referrer`; на месте — только картинки, видео, звук и текст, остальное — `attachment`; `Cache-Control: private` |
 | Тип | по первым байтам при загрузке; HTML и SVG — `application/octet-stream` |
-| CORS | только источники из `KITSUNEBI_CORS_ORIGINS` |
+| CORS | только источники из `KITSUNEBI_CORS_ORIGINS`; `Vary: Origin` — на каждом ответе |
 
 ### 6.1. Ядро KitsuLAN (Ш6а, часть 2)
 
@@ -124,3 +126,11 @@
 - Ядро пишет свой `iss` в `KITSULAN_ISSUER_FILE`; Kitsunebi читает подписантов из
   `KITSUNEBI_TRUSTED_ISSUERS_FILE`. Внешний адрес узла — `KITSULAN_FILES_URL` (в `GetInstanceInfo`),
   адрес для ядра — `KITSULAN_FILES_INTERNAL_URL`.
+
+### 6.2. Клиент (Ш6а, часть 3)
+
+- Адрес файла — `{blob_url}/{blake3 hex}?passport={билет}&c={канал}`: `c` — канал, через который клиент
+  продлевает билет (`GetAttachmentTicket`); узел его не читает. Неймспейс клиент знает по правилу § 2:
+  адрес без билета строится до ответа ядра и считается истёкшим.
+- Загрузка — `PUT` с `Authorization: Bearer`; до неё клиент снимает метаданные картинки (Р200).
+- Лента просит размер подсказкой (Р210), просмотр и скачивание — оригинал.

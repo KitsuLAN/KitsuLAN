@@ -5,6 +5,7 @@
 import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
+import {fetchTicket, readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
 import {notSupported} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {
@@ -64,11 +65,12 @@ function channelTarget(request: BridgeRequest): ChannelTarget {
 const notYet = (request: BridgeRequest, message: string) =>
 	fluxerError(request.method, request.path, 501, APIErrorCodes.NOT_IMPLEMENTED, message);
 
-function sent(request: BridgeRequest, message: Message | undefined, target: ChannelTarget): WireMessage {
+async function sent(request: BridgeRequest, message: Message | undefined, target: ChannelTarget): Promise<WireMessage> {
 	if (message === undefined) {
 		const code = APIErrorCodes.INTERNAL_SERVER_ERROR;
 		throw fluxerError(request.method, request.path, 502, code, 'Ядро не вернуло сообщение');
 	}
+	await ticketsFor(request, [message]);
 	return wireMessage(message, {users: [], members: []}, target.gateway.translateContext());
 }
 
@@ -92,15 +94,16 @@ const positive = (value: unknown): number => {
 type Body = Record<string, unknown>;
 const field = (body: unknown, key: string): unknown => (body as Body | null)?.[key];
 
-// Отправка у Fluxer — JSON или (с файлами) multipart; файлы до Ш6 спрятаны (Р67).
-function sendBody(request: BridgeRequest): Body {
-	if (typeof FormData !== 'undefined' && request.body instanceof FormData) {
-		throw notYet(request, 'Отправка файлов появится позже');
-	}
+/**
+ * Отправка у Fluxer — JSON или, с файлами, multipart (Ш6а). Вложения в JSON — уже загруженные файлы
+ * Fluxer (предзагрузка, избранные мемы): у KitsuLAN их нет.
+ */
+function sendBody(request: BridgeRequest): ReturnType<typeof readMultipart> {
+	if (typeof FormData !== 'undefined' && request.body instanceof FormData) return readMultipart(request, request.body);
 	const body = (request.body ?? {}) as Body;
 	const attachments = field(body, 'attachments');
-	if (Array.isArray(attachments) && attachments.length > 0) throw notYet(request, 'Отправка файлов появится позже');
-	return body;
+	if (Array.isArray(attachments) && attachments.length > 0) throw notYet(request, 'Такие вложения появятся позже');
+	return {body, files: []};
 }
 
 /**
@@ -181,6 +184,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		if (response.state !== undefined) {
 			target.gateway.historyLoaded(target.guildId, target.channelId, response.state.pts);
 		}
+		await ticketsFor(request, response.messages);
 		return wireMessagesNewestFirst(response.messages, response, target.gateway.translateContext());
 	}),
 
@@ -206,6 +210,10 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 			},
 			{signal: request.signal},
 		);
+		await ticketsFor(
+			request,
+			response.channels.flatMap((channel) => (channel.result.case === 'page' ? channel.result.value.messages : [])),
+		);
 		return {
 			channels: response.channels.map((channel) => {
 				if (channel.result.case !== 'page') return {channel_id: id(channel.channelId), messages: []};
@@ -224,15 +232,21 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	/**
 	 * Nonce ядра — ключ идемпотентности навсегда, поэтому свой и случайный: nonce Fluxer точен до
 	 * миллисекунды. Повтор с тем же nonce Fluxer получает тот же свой (`outgoingNonce`).
-	 * Стикеры, TTS, флаги и allowed_mentions ядро не знает — не передаются.
+	 * Стикеры, TTS, флаги и allowed_mentions ядро не знает — не передаются; у вложений — спойлер и
+	 * описание.
 	 */
 	route('POST', '/channels/:channel_id/messages', async (request) => {
 		const target = channelTarget(request);
-		const body = sendBody(request);
+		const {body, files} = sendBody(request);
 		const reference = field(body, 'message_reference') as {message_id?: unknown; type?: unknown} | undefined;
 		if (reference?.type === MessageReferenceTypes.FORWARD) throw notYet(request, 'Пересылка появится позже');
 		const content = field(body, 'content');
 		const nonce = field(body, 'nonce');
+		// Билет — вместе с загрузкой: событие о новом сообщении может прийти раньше ответа команды.
+		const [attachments] =
+			files.length > 0
+				? await Promise.all([uploadFiles(request, target.channelId, files), fetchTicket(request, target)])
+				: [[]];
 		const response = await mutate(
 			request,
 			'sendMessage',
@@ -242,6 +256,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 				content: typeof content === 'string' ? content : '',
 				nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
 				replyToId: snowflake(reference?.message_id),
+				attachments,
 			},
 			SendMessageResponseSchema,
 		).catch((error: unknown) => {
@@ -345,6 +360,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 			? response.messages
 			: response.messages.filter((message) => Number(message.pinnedAtMs) < before);
 		const page = older.slice(0, Number.isFinite(limit) && limit > 0 ? limit : PINS_PAGE);
+		await ticketsFor(request, page);
 		const context = target.gateway.translateContext();
 		return {
 			items: page.map((message) => ({
