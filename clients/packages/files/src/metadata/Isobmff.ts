@@ -199,6 +199,16 @@ function blankHeifItems(bytes: Uint8Array, out: Uint8Array, meta: Box): boolean 
 	return changed;
 }
 
+/** HEIF (HEIC, AVIF) по брендам `ftyp`: у него верхний `meta` — сама картинка. Нужны байты `ftyp`. */
+export function isHeif(bytes: Uint8Array): boolean {
+	try {
+		const ftyp = boxes(bytes, 0, Math.min(bytes.length, 8 + readU32(bytes, 0, false)))[0];
+		return ftyp?.type === 'ftyp' && [...brands(bytes, ftyp)].some((brand) => HEIF_BRANDS.has(brand));
+	} catch {
+		return false;
+	}
+}
+
 export function stripIsobmff(bytes: Uint8Array): Uint8Array {
 	const top = boxes(bytes, 0, bytes.length);
 	const ftyp = top[0];

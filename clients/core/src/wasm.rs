@@ -347,6 +347,36 @@ async fn post_proto(url: &str, token: &str, body: &[u8]) -> Result<Vec<u8>, Fetc
     Ok(Uint8Array::new(&buffer).to_vec())
 }
 
+/// BLAKE3 файла (Ш6б, Р214) — тот же адрес, что у Kitsunebi: до загрузки большого файла клиент
+/// спрашивает узел, нет ли его уже в неймспейсе. Байты подаются частями — файл не читается целиком.
+#[wasm_bindgen]
+pub struct Blake3 {
+    hasher: blake3::Hasher,
+}
+
+#[wasm_bindgen]
+impl Blake3 {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Blake3 {
+        Blake3 { hasher: blake3::Hasher::new() }
+    }
+
+    pub fn update(&mut self, data: &[u8]) {
+        self.hasher.update(data);
+    }
+
+    /// 32 байта.
+    pub fn finalize(&self) -> Vec<u8> {
+        self.hasher.finalize().as_bytes().to_vec()
+    }
+}
+
+impl Default for Blake3 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Шлюз сессии инстанса для интерфейса.
 #[wasm_bindgen]
 pub struct GatewayCore {

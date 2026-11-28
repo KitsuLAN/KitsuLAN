@@ -39047,3 +39047,13 @@ msgstr "Файлы уйдут как есть — с местом съёмки �
 #: src/kitsulan/files/SendModeSwitch.tsx
 msgid "Pictures become WebP; location and camera data are removed"
 msgstr "Картинки станут WebP, место съёмки и данные камеры будут удалены"
+
+#. Button and menu item of a large attachment: download its .torrent file to fetch it with a torrent client.
+#: src/kitsulan/files/TorrentButton.tsx
+msgid "Download as torrent"
+msgstr "Скачать торрентом"
+
+#. Error toast when the .torrent file of an attachment could not be fetched.
+#: src/kitsulan/files/TorrentButton.tsx
+msgid "Could not get the torrent of this file"
+msgstr "Не удалось получить торрент этого файла"

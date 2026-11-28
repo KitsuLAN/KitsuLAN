@@ -51,7 +51,9 @@ import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import type {I18n, MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {PencilSimpleIcon} from '@phosphor-icons/react';
+import {MagnetIcon, PencilSimpleIcon} from '@phosphor-icons/react';
+import {downloadTorrent, hasTorrent} from '@app/kitsulan/files/Torrent';
+import {DOWNLOAD_TORRENT, TORRENT_FAILED} from '@app/kitsulan/files/TorrentButton';
 import {autorun} from 'mobx';
 import {useCallback, useMemo, useSyncExternalStore} from 'react';
 
@@ -733,6 +735,20 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 		}),
 		[isFavorited, copyLabel, downloadLabel],
 	);
+	// KitsuLAN: у большого вложения — «Скачать торрентом» (Ш6б).
+	const torrentAttachment = useMemo(() => {
+		if (!attachmentId) return undefined;
+		const attachment = (snapshotAttachments ?? message.attachments).find((att) => att.id === attachmentId);
+		return attachment && hasTorrent(attachment) ? attachment : undefined;
+	}, [attachmentId, snapshotAttachments, message]);
+	const handleDownloadTorrent = useCallback(() => {
+		if (torrentAttachment === undefined) return;
+		onClose();
+		downloadTorrent(torrentAttachment).catch((error: unknown) => {
+			console.warn('[kitsulan] нет торрента', error);
+			ToastCommands.error(i18n._(TORRENT_FAILED));
+		});
+	}, [torrentAttachment, onClose, i18n]);
 	const groups = useMemo(() => {
 		const result: Array<MenuGroupType> = [];
 		if (isGifFavoriteMedia) {
@@ -845,6 +861,16 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 					label: downloadLabel,
 					onClick: handleDownloadMedia,
 				},
+				...(torrentAttachment === undefined
+					? []
+					: [
+							{
+								id: 'kitsulan-download-torrent',
+								icon: <MagnetIcon size={20} weight="bold" />,
+								label: i18n._(DOWNLOAD_TORRENT),
+								onClick: handleDownloadTorrent,
+							},
+						]),
 				...(type === 'file'
 					? []
 					: [
@@ -887,6 +913,8 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 		handleCopyLink,
 		handleOpenLink,
 		canEditAltText,
+		torrentAttachment,
+		handleDownloadTorrent,
 		i18n.locale,
 	]);
 	return {
