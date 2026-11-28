@@ -39057,3 +39057,53 @@ msgstr "Download as torrent"
 #: src/kitsulan/files/TorrentButton.tsx
 msgid "Could not get the torrent of this file"
 msgstr "Could not get the torrent of this file"
+
+#. Under a large attachment: the instance file node keeps a copy at least until this date.
+#: src/kitsulan/files/NodeCopyLine.tsx
+msgid "On the node until {date}"
+msgstr "On the node until {date}"
+
+#. Under a large attachment: its term is over, but the file node still keeps a copy.
+#: src/kitsulan/files/NodeCopyLine.tsx
+msgid "On the node"
+msgstr "On the node"
+
+#. Under a large attachment: the instance admin pinned it, the file node keeps it for good.
+#: src/kitsulan/files/NodeCopyLine.tsx
+msgid "Pinned on the node"
+msgstr "Pinned on the node"
+
+#. Under a large attachment: the file node let its copy go, the file is fetched only as a torrent.
+#: src/kitsulan/files/NodeCopyLine.tsx
+msgid "Torrent only"
+msgstr "Torrent only"
+
+#. Under a large attachment the file node still keeps: how many people seed it in the torrent swarm too.
+#: src/kitsulan/files/NodeCopyLine.tsx
+msgid "also with {count, plural, one {# person} other {# people}}"
+msgstr "also with {count, plural, one {# person} other {# people}}"
+
+#. Under a large attachment the file node let go: how many people seed it in the torrent swarm.
+#: src/kitsulan/files/NodeCopyLine.tsx
+msgid "with {count, plural, one {# person} other {# people}}"
+msgstr "with {count, plural, one {# person} other {# people}}"
+
+#. Under a large attachment the file node let go: nobody seeds it now; it downloads once someone does.
+#: src/kitsulan/files/NodeCopyLine.tsx
+msgid "waiting for seeders"
+msgstr "waiting for seeders"
+
+#. Menu item of a large attachment for the instance admin: the file node keeps a copy for good.
+#: src/kitsulan/files/NodePinItems.ts
+msgid "Pin on the node"
+msgstr "Pin on the node"
+
+#. Menu item of a pinned large attachment for the instance admin: its term on the file node applies again.
+#: src/kitsulan/files/NodePinItems.ts
+msgid "Unpin from the node"
+msgstr "Unpin from the node"
+
+#. Error toast when pinning or unpinning a large attachment on the file node failed.
+#: src/kitsulan/files/NodePinItems.ts
+msgid "Could not change the pin on the node"
+msgstr "Could not change the pin on the node"

@@ -19,6 +19,8 @@ import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuComma
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {TorrentButton} from '@app/kitsulan/files/TorrentButton';
+import {NodeCopyLine} from '@app/kitsulan/files/NodeCopyLine';
+import {swarmStatusOf} from '@app/kitsulan/files/NodeCopies';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
@@ -62,6 +64,8 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 	const fileExtension = fileName.split('.').pop()?.toLowerCase() || '';
 	const {name: fileNameWithoutExt, extension: fileExt} = splitFilename(fileName);
 	const showTextPreview = !isPreview && shouldPreviewAttachment(attachment);
+	// KitsuLAN: копии большого файла на узле нет (Ш6г) — только торрентом, без прямой загрузки.
+	const kitsulanOffNode = swarmStatusOf(attachment.url)?.onNode === false;
 	const getFileTypeIcon = () => {
 		const size = remFromPx(32);
 		const imageTypes = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico'];
@@ -285,6 +289,8 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 						<p className={attachmentFileStyles.fileSize} data-flx="channel.embeds.attachments.attachment-file.p--2">
 							{fileSize}
 						</p>
+						{/* KitsuLAN: держит ли узел копию большого файла и сколько раздают (Ш6г). */}
+						<NodeCopyLine attachment={attachment} message={message} className={attachmentFileStyles.fileSize} />
 					</div>
 					{isExpired ? (
 						<Tooltip
@@ -310,7 +316,7 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 								className={attachmentFileStyles.downloadButton}
 								iconSize={remFromPx(20)}
 							/>
-						<button
+						{!kitsulanOffNode && <button
 							type="button"
 							onClick={handleDownload}
 							className={attachmentFileStyles.downloadButton}
@@ -323,7 +329,7 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 								weight="bold"
 								data-flx="channel.embeds.attachments.attachment-file.download-simple-icon"
 							/>
-						</button>
+						</button>}
 						</>
 					)}
 				</div>
