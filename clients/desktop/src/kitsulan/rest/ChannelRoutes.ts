@@ -109,13 +109,54 @@ function nsfwOf(request: BridgeRequest, kind: ChannelKind, value: unknown): bool
 }
 
 /**
- * Параметры голоса (битрейт, предел участников) Fluxer шлёт с каждым сохранением голосового канала;
- * их правка спрятана до Ш7 (`Capabilities.extraChannelTypes`), ядро их пока не хранит.
+ * Параметры голоса Fluxer шлёт с каждым сохранением голосового канала. Битрейт и предел участников
+ * ядро хранит (Ш7, Р261); предела подключений одного человека нет — у человека одно подключение на
+ * сервере (Р257), поле пропускается.
  */
-const VOICE_DEFAULTS = new Set(['bitrate', 'user_limit', 'voice_connection_limit']);
+const VOICE_DEFAULTS = new Set(['voice_connection_limit']);
 
-const CREATE_FIELDS = new Set(['name', 'type', 'parent_id', 'permission_overwrites', 'topic', 'nsfw', 'position']);
-const UPDATE_FIELDS = new Set(['name', 'topic', 'rate_limit_per_user', 'nsfw_override', 'permission_overwrites']);
+const CREATE_FIELDS = new Set([
+	'name',
+	'type',
+	'parent_id',
+	'permission_overwrites',
+	'topic',
+	'nsfw',
+	'position',
+	'bitrate',
+	'user_limit',
+]);
+const UPDATE_FIELDS = new Set([
+	'name',
+	'topic',
+	'rate_limit_per_user',
+	'nsfw_override',
+	'permission_overwrites',
+	'bitrate',
+	'user_limit',
+]);
+
+/** Битрейт и предел голосового канала из тела Fluxer; у других каналов и без изменений — ничего. */
+function voiceLimitsOf(
+	request: BridgeRequest,
+	kind: ChannelKind,
+	body: Body,
+	current?: {bitrate: number; userLimit: number},
+): {bitrate?: number; userLimit?: number} {
+	if (kind !== ChannelKind.VOICE) return {};
+	const number = (field: string): number | undefined => {
+		const value = body[field];
+		if (value === undefined || value === null) return undefined;
+		if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw invalidField(request, field);
+		return value;
+	};
+	const bitrate = number('bitrate');
+	const userLimit = number('user_limit');
+	return {
+		...(bitrate !== undefined && bitrate !== current?.bitrate && {bitrate}),
+		...(userLimit !== undefined && userLimit !== current?.userLimit && {userLimit}),
+	};
+}
 
 /**
  * Поле, которого у ядра нет, — отказ; пустое значение (Fluxer шлёт `url: ''` из формы, пустые
@@ -179,6 +220,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 				topic: typeof body.topic === 'string' ? body.topic : '',
 				nsfw: body.nsfw === true,
 				...(typeof body.position === 'number' && {position: body.position}),
+				...voiceLimitsOf(request, kind, body),
 				overwrites: ownOverwrites(overwritesOf(request, body.permission_overwrites), parent),
 			},
 			{signal: request.signal},
@@ -199,6 +241,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			...(typeof body.name === 'string' && {name: body.name}),
 			...('topic' in body && {topic: typeof body.topic === 'string' ? body.topic : ''}),
 			...('rate_limit_per_user' in body && {slowmodeMs: slowmodeMs(request, body.rate_limit_per_user)}),
+			...voiceLimitsOf(request, channel.kind, body, channel),
 		};
 		const nsfw = 'nsfw_override' in body ? nsfwOf(request, channel.kind, body.nsfw_override) : undefined;
 		let updated = channel;

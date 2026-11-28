@@ -39232,3 +39232,33 @@ msgstr "Хранение"
 #: src/features/user/components/settings_utils/SettingsConstants.tsx
 msgid "Server"
 msgstr "Сервер"
+
+#. Permission name (KitsuLAN): allows turning on a camera in voice channels. Screen sharing is a separate permission.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Use camera"
+msgstr "Включать камеру"
+
+#. Permission name (KitsuLAN): allows sharing a screen with its sound in voice channels. The camera is a separate permission.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Share screens"
+msgstr "Показывать экран"
+
+#. Permission description in the role editor (KitsuLAN) for the camera permission at community scope.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Turn on a camera in voice channels."
+msgstr "Включать камеру в голосовых каналах."
+
+#. Permission description in the role editor (KitsuLAN) for the screen sharing permission at community scope.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Share a screen with its sound in voice channels."
+msgstr "Показывать экран со звуком в голосовых каналах."
+
+#. Permission description in the channel permissions editor (KitsuLAN) for the camera permission.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Turn on a camera in this voice channel."
+msgstr "Включать камеру в этом голосовом канале."
+
+#. Permission description in the channel permissions editor (KitsuLAN) for the screen sharing permission.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Share a screen with its sound in this voice channel."
+msgstr "Показывать экран со звуком в этом голосовом канале."

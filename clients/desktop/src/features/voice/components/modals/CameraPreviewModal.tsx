@@ -404,7 +404,8 @@ const CameraPreviewModalContent = observer((props: CameraPreviewModalProps) => {
 	const voiceBackgroundsAvailable = areVoiceBackgroundsAvailable();
 	const channelId = MediaEngine.channelId;
 	const guildId = MediaEngine.guildId;
-	const canStream = !localParticipant || !guildId || !channelId || Permission.can(Permissions.STREAM, {channelId});
+	// KitsuLAN: камера — своим правом, отдельно от показа экрана (Р256).
+	const canStream = !localParticipant || !guildId || !channelId || Permission.can(Permissions.VIDEO, {channelId});
 	const insecureContext = isInsecureBrowserContext();
 	const cameraCapBlocked = useCameraUserCapBlocked(cameraAlreadyOn);
 	let cameraBlockedReason = i18n._(YOU_DON_T_HAVE_PERMISSION_TO_TURN_ON_DESCRIPTOR);

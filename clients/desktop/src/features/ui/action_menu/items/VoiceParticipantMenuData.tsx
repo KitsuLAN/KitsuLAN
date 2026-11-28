@@ -248,8 +248,8 @@ export function useVoiceParticipantMenuData(options: VoiceParticipantMenuDataOpt
 	const relationshipType = relationship?.type;
 	const isBlocked = relationshipType === RelationshipTypes.BLOCKED;
 	const hasActiveDirectCall = hasActiveDirectCallWithUser(user.id);
-	// KitsuLAN: голосовых действий над участником у ядра нет (Capabilities.moderationExtras).
-	const voiceModeration = KitsulanCapabilities.moderationExtras;
+	// KitsuLAN: голосовые действия над участником — с Ш7 (Capabilities.voiceModeration).
+	const voiceModeration = KitsulanCapabilities.voiceModeration;
 	const canMuteMembers = voiceModeration && guildId ? Permission.can(Permissions.MUTE_MEMBERS, {guildId}) : false;
 	const canDeafenMembers = voiceModeration && guildId ? Permission.can(Permissions.DEAFEN_MEMBERS, {guildId}) : false;
 	const canMoveMembers = voiceModeration && guildId ? Permission.can(Permissions.MOVE_MEMBERS, {guildId}) : false;

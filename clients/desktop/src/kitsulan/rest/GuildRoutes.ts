@@ -249,18 +249,41 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 
 	// --- Участники ---
 
-	/** Ник; свой — `@me`. Тайм-аут, голос и профиль в сообществе спрятаны (`Capabilities`). */
+	/**
+	 * Ник; свой — `@me`. Голос (Ш7, Р259): `mute` и `deaf` — заглушить и оглушить во всём сообществе,
+	 * `channel_id` — перенести в голосовой канал или отключить (`null`; `connection_id` у ядра не нужен:
+	 * подключение у человека одно, Р257). Тайм-аут и профиль в сообществе спрятаны (`Capabilities`).
+	 */
 	route('PATCH', '/guilds/:guild_id/members/:user_id', async (request) => {
 		const gateway = requireGateway(request);
 		const body = bodyOf(request);
-		rejectUnknown(request, body, new Set(['nick']));
+		rejectUnknown(request, body, new Set(['nick', 'mute', 'deaf', 'channel_id']), new Set(['connection_id']));
 		const param = request.params.user_id;
 		const userId = param === '@me' ? gateway.translateContext().selfId : snowflake(param);
+		const guildId = guildIdOf(request);
+		if ('channel_id' in body) {
+			const channelId = body.channel_id;
+			if (channelId !== null && typeof channelId !== 'string') throw invalidField(request, 'channel_id');
+			await request.api.guild.moveVoiceMember(
+				{guildId, userId, channelId: channelId === null ? 0n : snowflake(channelId)},
+				{signal: request.signal},
+			);
+		}
+		const flag = (field: 'mute' | 'deaf'): boolean | undefined => {
+			const value = body[field];
+			if (value === undefined || value === null) return undefined;
+			if (typeof value !== 'boolean') throw invalidField(request, field);
+			return value;
+		};
+		const voiceMute = flag('mute');
+		const voiceDeaf = flag('deaf');
 		const response = await request.api.guild.updateMember(
 			{
-				guildId: guildIdOf(request),
+				guildId,
 				userId,
 				...('nick' in body && {nickname: typeof body.nick === 'string' ? body.nick : ''}),
+				...(voiceMute !== undefined && {voiceMute}),
+				...(voiceDeaf !== undefined && {voiceDeaf}),
 			},
 			{signal: request.signal},
 		);

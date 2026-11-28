@@ -490,8 +490,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 						/>
 					</div>
 				)}
-				{/* KitsuLAN: битрейта, региона и предела голосового канала у ядра нет — голос в Ш7. */}
-				{KitsulanCapabilities.extraChannelTypes && showVoiceSection && (
+				{/* KitsuLAN: битрейт и предел голосового канала — с Ш7 (Capabilities.voiceChannelSettings); региона нет. */}
+				{KitsulanCapabilities.voiceChannelSettings && showVoiceSection && (
 					<div className={styles.settingsGroup} data-flx="channel.channel-tabs.channel-overview-tab.settings-group--3">
 						{canManageChannel && (
 							<VoiceSettings
@@ -520,7 +520,7 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 						/>
 					</div>
 				)}
-				{/* KitsuLAN: предела участников голосового канала у ядра нет — голос в Ш7. */}
+				{/* KitsuLAN: предела подключений одного человека нет — подключение одно (Р257, Capabilities.extraChannelTypes). */}
 				{KitsulanCapabilities.extraChannelTypes && showAdvancedSection && (
 					<SettingsSection
 						id="channel-overview-advanced"

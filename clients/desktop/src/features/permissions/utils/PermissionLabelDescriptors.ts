@@ -170,11 +170,6 @@ const SPEAK_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
 	comment:
 		'Permission description in the role/permission editor for the Speak permission at community scope. "Mute members" is another permission in this same editor, so match the wording used for its name.',
 });
-const STREAM_VIDEO_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
-	message: 'Turn on a camera or share a screen in voice channels.',
-	comment:
-		'Permission description in the role/permission editor for the Stream Video permission at community scope. Covers both the webcam and screen sharing.',
-});
 const PRIORITY_SPEAKER_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
 	message: 'Be heard over other members while holding the push to talk (priority) keybind.',
 	comment:
@@ -289,11 +284,6 @@ const SPEAK_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
 		'Talk in this voice channel. Without this permission, members stay muted until someone with the "Mute members" permission unmutes them.',
 	comment:
 		'Permission description in the channel-scoped permissions editor for the Speak permission. "Mute members" is another permission in this same editor, so match the wording used for its name.',
-});
-const STREAM_VIDEO_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
-	message: 'Turn on a camera or share a screen in this voice channel.',
-	comment:
-		'Permission description in the channel-scoped permissions editor for the Stream Video permission. Covers both the webcam and screen sharing.',
 });
 const USE_VOICE_ACTIVITY_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
 	message: 'Without this permission, push-to-talk is required in this channel.',
@@ -465,9 +455,30 @@ const SPEAK_DESCRIPTOR = msg({
 	context: 'voice-permission',
 	comment: 'Permission name: allows speaking in voice channels.',
 });
-const STREAM_VIDEO_DESCRIPTOR = msg({
-	message: 'Stream video',
-	comment: 'Permission name: allows video streaming or screen sharing in voice.',
+// KitsuLAN: камера и показ экрана — разные права (Ш7, Р256).
+const CAMERA_DESCRIPTOR = msg({
+	message: 'Use camera',
+	comment: 'Permission name (KitsuLAN): allows turning on a camera in voice channels. Screen sharing is a separate permission.',
+});
+const SHARE_SCREEN_DESCRIPTOR = msg({
+	message: 'Share screens',
+	comment: 'Permission name (KitsuLAN): allows sharing a screen with its sound in voice channels. The camera is a separate permission.',
+});
+const CAMERA_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
+	message: 'Turn on a camera in voice channels.',
+	comment: 'Permission description in the role editor (KitsuLAN) for the camera permission at community scope.',
+});
+const SHARE_SCREEN_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
+	message: 'Share a screen with its sound in voice channels.',
+	comment: 'Permission description in the role editor (KitsuLAN) for the screen sharing permission at community scope.',
+});
+const CAMERA_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
+	message: 'Turn on a camera in this voice channel.',
+	comment: 'Permission description in the channel permissions editor (KitsuLAN) for the camera permission.',
+});
+const SHARE_SCREEN_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
+	message: 'Share a screen with its sound in this voice channel.',
+	comment: 'Permission description in the channel permissions editor (KitsuLAN) for the screen sharing permission.',
 });
 const USE_VOICE_ACTIVITY_DESCRIPTOR = msg({
 	message: 'Use voice activity',
@@ -592,7 +603,9 @@ const PERMISSION_TITLE_DESCRIPTORS = new Map<bigint, MessageDescriptor>([
 	[Permissions.VIEW_CHANNEL_MEMBERS, VIEW_CHANNEL_MEMBERS_DESCRIPTOR],
 	[Permissions.CONNECT, CONNECT_TO_VOICE_DESCRIPTOR],
 	[Permissions.SPEAK, SPEAK_DESCRIPTOR],
-	[Permissions.STREAM, STREAM_VIDEO_DESCRIPTOR],
+	// KitsuLAN: экран и камера — разные права (Р256).
+	[Permissions.STREAM, SHARE_SCREEN_DESCRIPTOR],
+	[Permissions.VIDEO, CAMERA_DESCRIPTOR],
 	[Permissions.USE_VAD, USE_VOICE_ACTIVITY_DESCRIPTOR],
 	[Permissions.PRIORITY_SPEAKER, PRIORITY_SPEAKER_DESCRIPTOR],
 	[Permissions.MUTE_MEMBERS, MUTE_MEMBERS_DESCRIPTOR],
@@ -635,7 +648,8 @@ const PERMISSION_DESCRIPTION_DESCRIPTORS = new Map<bigint, MessageDescriptor>([
 	[Permissions.VIEW_CHANNEL_MEMBERS, VIEW_CHANNEL_MEMBERS_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.CONNECT, CONNECT_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.SPEAK, SPEAK_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
-	[Permissions.STREAM, STREAM_VIDEO_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
+	[Permissions.STREAM, SHARE_SCREEN_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
+	[Permissions.VIDEO, CAMERA_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.USE_VAD, USE_VOICE_ACTIVITY_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.PRIORITY_SPEAKER, PRIORITY_SPEAKER_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.MUTE_MEMBERS, MUTE_MEMBERS_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
@@ -673,7 +687,8 @@ const CHANNEL_PERMISSION_DESCRIPTION_OVERRIDES = new Map<bigint, MessageDescript
 		{...CONNECT_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR, values: {everyoneMention: EVERYONE_MENTION}},
 	],
 	[Permissions.SPEAK, SPEAK_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
-	[Permissions.STREAM, STREAM_VIDEO_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
+	[Permissions.STREAM, SHARE_SCREEN_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
+	[Permissions.VIDEO, CAMERA_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.USE_VAD, USE_VOICE_ACTIVITY_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.PRIORITY_SPEAKER, PRIORITY_SPEAKER_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.MUTE_MEMBERS, MUTE_MEMBERS_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],

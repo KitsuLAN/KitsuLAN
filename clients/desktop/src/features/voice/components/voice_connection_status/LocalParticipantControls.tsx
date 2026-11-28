@@ -78,10 +78,13 @@ export const LocalParticipantControls = observer(() => {
 	const channelId = MediaEngine.channelId;
 	const guildId = MediaEngine.guildId;
 	const canStream = !guildId || !channelId || Permission.can(Permissions.STREAM, {channelId});
+	// KitsuLAN: камера — своим правом (Р256).
+	const canUseCamera = !guildId || !channelId || Permission.can(Permissions.VIDEO, {channelId});
 	const isCameraUserCapReached = useCameraUserCapBlocked(isCameraEnabled);
 	const controlState = selectLocalParticipantControlsViewState({
 		isConnected,
 		canStream,
+		canUseCamera,
 		isCameraEnabled,
 		isCameraUserCapReached,
 		isScreenShareEnabled,
