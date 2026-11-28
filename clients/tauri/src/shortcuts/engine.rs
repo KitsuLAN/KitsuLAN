@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -64,6 +65,10 @@ pub enum HookEvent {
 
 type Emit = Arc<dyn Fn(ShellEvent) + Send + Sync>;
 
+const WATCH_INTERVAL: Duration = Duration::from_secs(1);
+/// Пауза часов больше этого — машина спала.
+const SLEEP_GAP: Duration = Duration::from_secs(5);
+
 #[derive(Default)]
 struct Client {
     matcher: Matcher,
@@ -105,7 +110,38 @@ impl Engine {
             .name("kitsulan-shortcuts".to_owned())
             .spawn(move || worker.run(rx))
             .expect("поток сочетаний");
+        let watcher = engine.clone();
+        thread::Builder::new()
+            .name("kitsulan-shortcuts-watch".to_owned())
+            .spawn(move || watcher.watch_sleep_and_lock())
+            .expect("поток сна и блокировки");
         engine
+    }
+
+    // Сон и блокировка экрана: отпускания клавиш хук может не увидеть — PTT держал бы микрофон
+    // открытым. Раз в секунду: часы прыгнули (машина спала) или экран заблокирован — отпустить всё.
+    fn watch_sleep_and_lock(&self) {
+        let mut last = SystemTime::now();
+        let mut was_locked = false;
+        loop {
+            thread::sleep(WATCH_INTERVAL);
+            let now = SystemTime::now();
+            let slept = now.duration_since(last).map_or(true, |gap| gap > SLEEP_GAP);
+            last = now;
+            let locked = platform::screen_locked();
+            if slept || (locked && !was_locked) {
+                self.release_all();
+            }
+            was_locked = locked;
+        }
+    }
+
+    /// Отпустить всё нажатое у всех окон.
+    pub fn release_all(&self) {
+        let mut state = self.lock();
+        for (slot, transitions) in release_everything(&mut state) {
+            emit_transitions(&state, &slot, transitions);
+        }
     }
 
     /// Куда слать события страницы; новый получатель заменяет старый (страница перезагрузилась).
@@ -285,6 +321,28 @@ mod platform {
         !hook::has_listen_permission()
     }
 
+    /// Экран заблокирован: ключ `CGSSessionScreenIsLocked` словаря сессии CoreGraphics.
+    pub fn screen_locked() -> bool {
+        use core_foundation::base::{CFType, TCFType};
+        use core_foundation::boolean::CFBoolean;
+        use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
+        use core_foundation::string::CFString;
+
+        #[link(name = "CoreGraphics", kind = "framework")]
+        unsafe extern "C" {
+            fn CGSessionCopyCurrentDictionary() -> CFDictionaryRef;
+        }
+        let raw = unsafe { CGSessionCopyCurrentDictionary() };
+        if raw.is_null() {
+            return false;
+        }
+        let session: CFDictionary<CFString, CFType> = unsafe { CFDictionary::wrap_under_create_rule(raw) };
+        session
+            .find(CFString::from_static_string("CGSSessionScreenIsLocked"))
+            .and_then(|value| value.downcast::<CFBoolean>())
+            .is_some_and(bool::from)
+    }
+
     pub fn start(events: Sender<HookEvent>) -> Result<Hook, String> {
         let hook = InputHook::new(Arc::new(move |event| {
             if let Some(event) = translate(&event) {
@@ -341,6 +399,12 @@ mod platform {
     }
 
     pub fn permission_missing() -> bool {
+        false
+    }
+
+    // На защищённом рабочем столе (Win+L) низкоуровневые хуки событий не получают; отпускания
+    // при блокировке — позже, через WTS-уведомления; сон ловит скачок часов.
+    pub fn screen_locked() -> bool {
         false
     }
 
@@ -406,6 +470,10 @@ mod platform {
     }
 
     pub fn permission_missing() -> bool {
+        false
+    }
+
+    pub fn screen_locked() -> bool {
         false
     }
 
