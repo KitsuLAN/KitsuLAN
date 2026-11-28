@@ -109,7 +109,7 @@ defmodule Kitsulan.Files.Holds do
       {:error,
        Error.new(
          :limit_exceeded,
-         "квота больших файлов на узле: #{whose} — #{amount(used)} из #{amount(quota)}#{frees}"
+         "квота больших файлов на сервере: #{whose} — #{amount(used)} из #{amount(quota)}#{frees}"
        )}
     end
   end

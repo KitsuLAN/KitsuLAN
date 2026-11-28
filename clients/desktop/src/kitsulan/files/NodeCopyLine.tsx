@@ -10,34 +10,34 @@ import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 
 const NODE_UNTIL = msg({
-	message: 'On the node until {date}',
-	comment: 'Under a large attachment: the instance file node keeps a copy at least until this date.',
+	message: 'On the instance until {date}',
+	comment: 'Under a large attachment: the instance (server) keeps a copy at least until this date.',
 });
 const NODE_KEPT = msg({
-	message: 'On the node',
-	comment: 'Under a large attachment: its term is over, but the file node still keeps a copy.',
+	message: 'On the instance',
+	comment: 'Under a large attachment: its term is over, but the instance (server) still keeps a copy.',
 });
 const NODE_PINNED = msg({
-	message: 'Pinned on the node',
-	comment: 'Under a large attachment: the instance admin pinned it, the file node keeps it for good.',
+	message: 'Pinned on the instance',
+	comment: 'Under a large attachment: the instance admin pinned it, the instance (server) keeps it for good.',
 });
 const TORRENT_ONLY = msg({
 	message: 'Torrent only',
-	comment: 'Under a large attachment: the file node let its copy go, the file is fetched only as a torrent.',
+	comment: 'Under a large attachment: the instance (server) let its copy go, the file is fetched only as a torrent.',
 });
 // Пока копия на узле, раздаёт он сам: «раздающих нет» читалось бы как мёртвая ссылка — поэтому
 // участники упоминаются, только когда файл есть и у них.
 const ALSO_WITH = msg({
 	message: 'also with {count, plural, one {# person} other {# people}}',
-	comment: 'Under a large attachment the file node still keeps: how many people seed it in the torrent swarm too.',
+	comment: 'Under a large attachment the instance (server) still keeps: how many people seed it in the torrent swarm too.',
 });
 const WITH = msg({
 	message: 'with {count, plural, one {# person} other {# people}}',
-	comment: 'Under a large attachment the file node let go: how many people seed it in the torrent swarm.',
+	comment: 'Under a large attachment the instance (server) let go: how many people seed it in the torrent swarm.',
 });
 const WAITING = msg({
 	message: 'waiting for seeders',
-	comment: 'Under a large attachment the file node let go: nobody seeds it now; it downloads once someone does.',
+	comment: 'Under a large attachment the instance (server) let go: nobody seeds it now; it downloads once someone does.',
 });
 
 interface NodeCopyLineProps {
