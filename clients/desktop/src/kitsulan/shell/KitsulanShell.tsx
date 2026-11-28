@@ -4,13 +4,13 @@
 // Раскладка — дерево уровня оболочки из `@kitsulan/layout` (Р164, Р176): колонкой или, на узком
 // экране и по настройке, без колонки — тогда инстансы списком под домиком в рейле окна (Р167).
 // Над окнами — вкладки из разных инстансов (Ш5.4г, Р180): видно окно места активной вкладки, выбор
-// вкладки ведёт окно на её адрес; на телефоне вкладок нет (Р182).
+// вкладки ведёт окно на её адрес; на телефоне вкладок нет (Р182). Сплит (Р181) — до трёх окон рядом,
+// окна кладёт `ShellPanes`; видны окна панелей, фокус — у окна активной вкладки.
 
 import {LayoutView} from '@app/kitsulan/layout/LayoutView';
 import {
 	envelope,
 	type FrameToShell,
-	frameName,
 	type ShellToFrame,
 	type SlotSummary,
 	tabDigit,
@@ -18,14 +18,15 @@ import {
 } from '@app/kitsulan/shell/FrameProtocol';
 import {AddInstanceForm, InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
+import {ShellPanes} from '@app/kitsulan/shell/ShellPanes';
 import type {ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
 import {TabStrip} from '@app/kitsulan/shell/TabStrip';
 import type {ShellRegion} from '@kitsulan/layout/src/LayoutRegions';
 import defaultLayout from '@kitsulan/layout/src/default-layout.json';
 import type {LayoutDocument} from '@kitsulan/layout/src/LayoutTypes';
 import {resolveLevel} from '@kitsulan/layout/src/ResolveLayout';
-import type {ShellSlots, ShellState, Slot} from '@app/kitsulan/shell/ShellSlots';
-import {activeTab, slotPaths} from '@kitsulan/workspace/src/WorkspaceTabs';
+import type {ShellSlots, ShellState} from '@app/kitsulan/shell/ShellSlots';
+import {activeTab, displayedSlots, slotPaths} from '@kitsulan/workspace/src/WorkspaceTabs';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 
 /** Уже этого колонка не помещается рядом с окном (порог телефона Fluxer). */
@@ -56,36 +57,6 @@ function summaries(state: ShellState): ReadonlyArray<SlotSummary> {
 	}));
 }
 
-function ShellFrame({
-	slot,
-	visible,
-	startPath,
-	register,
-}: {
-	slot: Slot;
-	visible: boolean;
-	startPath: string;
-	register: (id: string, frame: HTMLIFrameElement | null) => void;
-}) {
-	// Имя и адрес окна задаются при создании и дальше не меняются: после входа окно само
-	// переписывает своё имя, переходы внутри — его дело.
-	const [initial] = useState(() => ({
-		name: frameName({slotId: slot.id, accountKey: slot.accountKey, instanceUrl: slot.instanceUrl}),
-		src: startPath,
-	}));
-	return (
-		<iframe
-			ref={(frame) => register(slot.id, frame)}
-			className={`${styles.frame} ${visible ? '' : styles.frameHidden}`}
-			name={initial.name}
-			src={initial.src}
-			title={slot.instanceName ?? 'KitsuLAN'}
-			inert={!visible}
-			allow="clipboard-read; clipboard-write; microphone; camera; display-capture; autoplay; fullscreen"
-		/>
-	);
-}
-
 export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace: ShellWorkspace}) {
 	const state = useSyncExternalStore(slots.subscribe, slots.snapshot);
 	const {workspace: tabs} = useSyncExternalStore(workspace.subscribe, workspace.snapshot);
@@ -97,6 +68,10 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 	const narrow = useNarrow();
 	const listMode = narrow || state.presentation === 'list';
 	const [adding, setAdding] = useState(false);
+	const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
+	// Видны окна панелей сплита (на телефоне сплита нет — только место активной вкладки).
+	const displayed = narrow ? [state.activeId] : displayedSlots(tabs);
+	const displayedKey = displayed.join(' ');
 
 	const post = (id: string, message: ShellToFrame) =>
 		frames.current.get(id)?.contentWindow?.postMessage(envelope(message), location.origin);
@@ -125,7 +100,7 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 			for (const [id, frame] of frames.current) {
 				if (frame.contentWindow !== event.source) continue;
 				if (message.type === 'ready') {
-					post(id, {type: 'visibility', visible: id === slots.snapshot().activeId});
+					post(id, {type: 'visibility', visible: displayedRef.current.includes(id)});
 					post(id, slotsMessage());
 					const paths = slotPaths(workspace.snapshot().workspace, id);
 					watched.current.set(id, JSON.stringify(paths));
@@ -144,13 +119,17 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 		return () => window.removeEventListener('message', onMessage);
 	});
 
-	// Фокус — выбранному окну: Fluxer отмечает прочитанное и глушит уведомления по фокусу своего окна,
-	// скрытые окна без фокуса копят непрочитанное и уведомляют. Видимость — всем окнам: скрытое
-	// выгружает встроенные страницы главной (Ш5.4б).
+	// Фокус — окну активной вкладки: Fluxer отмечает прочитанное и глушит уведомления по фокусу своего
+	// окна, остальные копят непрочитанное и уведомляют — и в соседней панели сплита. Видимость — всем
+	// окнам: скрытое выгружает встроенные страницы главной (Ш5.4б).
+	const displayedRef = useRef(displayed);
+	displayedRef.current = displayed;
 	useEffect(() => {
 		frames.current.get(state.activeId)?.focus();
-		for (const id of frames.current.keys()) post(id, {type: 'visibility', visible: id === state.activeId});
 	}, [state.activeId]);
+	useEffect(() => {
+		for (const id of frames.current.keys()) post(id, {type: 'visibility', visible: displayed.includes(id)});
+	}, [displayedKey]);
 
 	// Выбрана вкладка — окно её места переходит на её адрес, если оно сейчас не там.
 	const current = activeTab(tabs);
@@ -229,20 +208,22 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 					deltas: NO_DELTAS,
 				});
 
+	const startPathOf = (slotId: string): string => {
+		if (!startedAt.current.has(slotId)) startedAt.current.set(slotId, workspace.startPathOf(slotId));
+		return startedAt.current.get(slotId) ?? '/';
+	};
+
 	const windows = (
 		<main className={styles.frames}>
-			{state.slots.map((slot) => {
-				if (!startedAt.current.has(slot.id)) startedAt.current.set(slot.id, workspace.startPathOf(slot.id));
-				return (
-					<ShellFrame
-						key={slot.id}
-						slot={slot}
-						visible={slot.id === state.activeId}
-						startPath={startedAt.current.get(slot.id) ?? '/'}
-						register={register}
-					/>
-				);
-			})}
+			<ShellPanes
+				slots={state}
+				workspace={workspace}
+				narrow={narrow}
+				draggingTabId={draggingTabId}
+				onDropTab={() => setDraggingTabId(null)}
+				startPathOf={startPathOf}
+				register={register}
+			/>
 		</main>
 	);
 
@@ -251,7 +232,7 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 			case 'instances':
 				return <InstanceColumn state={state} slots={slots} onReselect={(id) => post(id, {type: 'open-home'})} />;
 			case 'tabs':
-				return <TabStrip workspace={workspace} slots={state} />;
+				return <TabStrip workspace={workspace} slots={state} narrow={narrow} onDragTab={setDraggingTabId} />;
 			case 'windows':
 				return windows;
 			default:

@@ -68,6 +68,10 @@ export function startFrameReporter(): () => void {
 		),
 	);
 	stops.push(forwardTabKeys());
+	// Щелчок в окне панели сплита — фокус ей (Р181).
+	const onFocus = () => postToShell({type: 'focused'});
+	window.addEventListener('focus', onFocus);
+	stops.push(() => window.removeEventListener('focus', onFocus));
 	let stopWatching = () => {};
 	const stopCommands = onShellMessage((message) => {
 		switch (message.type) {

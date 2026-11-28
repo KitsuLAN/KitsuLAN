@@ -4,14 +4,19 @@ import {describe, expect, it} from 'vitest';
 import {
 	activateTab,
 	activeTab,
+	closePane,
 	closeTab,
+	displayedSlots,
 	EMPTY_WORKSPACE,
+	focusSlot,
 	frameNavigated,
 	moveTab,
+	openBeside,
 	openTab,
 	removeSlot,
 	restoreWorkspace,
 	setLabel,
+	setPaneWeights,
 	showSlot,
 	slotPaths,
 	tabForDigit,
@@ -170,5 +175,111 @@ describe('restoreWorkspace', () => {
 		expect(restoreWorkspace('nope', new Set(['A']))).toEqual(EMPTY_WORKSPACE);
 		const odd = restoreWorkspace({tabs: [{id: 1}, {id: 'x', slotId: 'A', path: 'relative'}]}, new Set(['A']));
 		expect(odd.tabs).toEqual([]);
+	});
+});
+
+/** Вкладки трёх аккаунтов: A (общий, флуд), B (личные), C (главная); активна флуд. */
+function three(): Workspace {
+	let ws = sample();
+	ws = openTab(ws, {id: 'c1', slotId: 'C', path: '/home', activate: false});
+	return activateTab(ws, 'a2');
+}
+
+const slots = (ws: Workspace) => displayedSlots(ws).join('');
+
+describe('split', () => {
+	it('opens a tab of another account beside the focused pane and focuses it', () => {
+		const ws = openBeside(three(), 'b1');
+		expect(slots(ws)).toBe('AB');
+		expect(ws.activeTabId).toBe('b1');
+		expect(ws.panes.map((pane) => pane.weight)).toEqual([1, 1]);
+	});
+
+	it('opens on the left side when asked', () => {
+		expect(slots(openBeside(three(), 'b1', 'left'))).toBe('BA');
+	});
+
+	it('does not split one account with itself (that is a split inside its window)', () => {
+		const ws = three();
+		expect(openBeside(ws, 'a1')).toBe(ws);
+	});
+
+	it('focuses an account already on screen instead of adding a pane', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = openBeside(ws, 'a1');
+		expect(slots(ws)).toBe('AB');
+		expect(ws.activeTabId).toBe('a1');
+	});
+
+	it('inserts right of the focused pane and replaces the rightmost unfocused one past three', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = activateTab(ws, 'a2');
+		ws = openBeside(ws, 'c1');
+		expect(slots(ws)).toBe('ACB');
+		ws = openTab(ws, {id: 'd1', slotId: 'D', path: '/home', activate: false});
+		ws = activateTab(ws, 'a2');
+		ws = openBeside(ws, 'd1');
+		expect(slots(ws)).toBe('ACD');
+		expect(ws.activeTabId).toBe('d1');
+	});
+
+	it('puts an account that is not on screen into the focused pane', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = activateTab(ws, 'c1');
+		expect(slots(ws)).toBe('AC');
+		expect(ws.activeTabId).toBe('c1');
+	});
+
+	it('focuses the pane of a window clicked into', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = focusSlot(ws, 'A');
+		expect(ws.activeTabId).toBe('a2');
+		expect(focusSlot(ws, 'C')).toBe(ws);
+	});
+
+	it('closing a pane keeps the tabs and focuses the neighbour', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = closePane(ws, 'B');
+		expect(ws.panes).toEqual([]);
+		expect(ws.activeTabId).toBe('a2');
+		expect(ids(ws)).toContain('b1');
+	});
+
+	it('closing the last tab of an account in a pane closes the pane', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = closeTab(ws, 'b1');
+		expect(ws.panes).toEqual([]);
+		expect(activeTab(ws)?.slotId).toBe('A');
+	});
+
+	it('closing the focused tab keeps focus in its pane', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = activateTab(ws, 'a1');
+		ws = activateTab(ws, 'a2');
+		ws = closeTab(ws, 'a2');
+		expect(slots(ws)).toBe('AB');
+		expect(ws.activeTabId).toBe('a1');
+	});
+
+	it('removing a slot drops its pane', () => {
+		let ws = openBeside(three(), 'b1');
+		ws = removeSlot(ws, 'B');
+		expect(ws.panes).toEqual([]);
+		expect(activeTab(ws)?.slotId).toBe('A');
+	});
+
+	it('takes new weights only for every pane and only positive', () => {
+		const ws = openBeside(three(), 'b1');
+		expect(setPaneWeights(ws, [2, 1]).panes.map((pane) => pane.weight)).toEqual([2, 1]);
+		expect(setPaneWeights(ws, [1])).toBe(ws);
+		expect(setPaneWeights(ws, [1, 0])).toBe(ws);
+	});
+
+	it('restores the split and drops it when the focused account is not in it', () => {
+		const ws = openBeside(three(), 'b1');
+		const restored = restoreWorkspace(JSON.parse(JSON.stringify(ws)), new Set(['A', 'B', 'C']));
+		expect(slots(restored)).toBe('AB');
+		const lost = restoreWorkspace(JSON.parse(JSON.stringify(ws)), new Set(['A', 'C']));
+		expect(lost.panes).toEqual([]);
 	});
 });

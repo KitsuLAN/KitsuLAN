@@ -11,21 +11,8 @@
 
 .frames {
 	position: relative;
+	display: flex;
 	flex: 1;
 	min-width: 0;
-}
-
-.frame {
-	position: absolute;
-	inset: 0;
-	width: 100%;
-	height: 100%;
-	border: none;
-	background-color: var(--background-primary);
-}
-
-/* Скрытое окно сохраняет размер: списки Fluxer не пересчитывают раскладку при показе. */
-.frameHidden {
-	visibility: hidden;
-	pointer-events: none;
+	min-height: 0;
 }
