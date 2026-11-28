@@ -1,0 +1,36 @@
+defmodule KitsulanWeb.ReadyControllerTest do
+  @moduledoc "`/readyz` (Ш9б): база пишет, настроенные службы отвечают."
+  use KitsulanWeb.ConnCase, async: false
+
+  import Ecto.Query
+
+  test "GET /readyz: база принимает запись, не настроенное — не мешает", %{conn: conn} do
+    body = conn |> get(~p"/readyz") |> json_response(200)
+
+    assert %{"status" => "ready", "database" => "ok", "files" => "off"} = body
+    assert is_binary(body["commit"])
+    assert [%NaiveDateTime{}] = Kitsulan.Repo.all(from p in "readiness_probe", select: p.checked_at)
+
+    # Второй раз — та же строка, а не новая.
+    conn |> recycle() |> get(~p"/readyz") |> json_response(200)
+    assert Kitsulan.Repo.aggregate("readiness_probe", :count) == 1
+  end
+
+  test "GET /readyz: Kitsunebi настроен, но не отвечает — 503 и что именно", %{conn: conn} do
+    previous =
+      {Application.get_env(:kitsulan, :files_url),
+       Application.get_env(:kitsulan, :files_internal_url)}
+
+    Application.put_env(:kitsulan, :files_url, "http://127.0.0.1:1")
+    Application.put_env(:kitsulan, :files_internal_url, "http://127.0.0.1:1")
+
+    on_exit(fn ->
+      {url, internal} = previous
+      Application.put_env(:kitsulan, :files_url, url)
+      Application.put_env(:kitsulan, :files_internal_url, internal)
+    end)
+
+    assert %{"status" => "not_ready", "database" => "ok", "files" => "unavailable"} =
+             conn |> get(~p"/readyz") |> json_response(503)
+  end
+end

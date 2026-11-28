@@ -33,6 +33,23 @@ defmodule Kitsulan.Voice.LiveKit do
   @spec enabled?() :: boolean()
   def enabled?, do: url() != nil and public_url() != nil and Keys.loaded?()
 
+  @doc "Готов ли LiveKit (`/readyz`, Ш9б): отвечает на `/`; `:off` — голос не настроен."
+  @spec ready(pos_integer()) :: :ok | :off | :unavailable
+  def ready(timeout_ms) do
+    with true <- enabled?() || :off,
+         {:ok, %{status: 200}} <-
+           Req.get(url() <> "/",
+             receive_timeout: timeout_ms,
+             connect_options: [timeout: timeout_ms],
+             retry: false
+           ) do
+      :ok
+    else
+      :off -> :off
+      _ -> :unavailable
+    end
+  end
+
   @doc "Адрес сигналинга для клиентов (`ws://` или `wss://`)."
   @spec public_url() :: String.t() | nil
   def public_url, do: config(:public_url)

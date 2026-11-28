@@ -67,6 +67,24 @@ defmodule Kitsulan.Files do
     end
   end
 
+  @doc "Готов ли Kitsunebi (`/readyz`, Ш9б): `:off` — вложений на инстансе нет."
+  @spec ready(pos_integer()) :: :ok | :off | :unavailable
+  def ready(timeout_ms) do
+    with true <- url() != nil || :off,
+         {:ok, base} <- internal_base(),
+         {:ok, %{status: 200}} <-
+           Req.get(base <> "/health",
+             receive_timeout: timeout_ms,
+             connect_options: [timeout: timeout_ms],
+             retry: false
+           ) do
+      :ok
+    else
+      :off -> :off
+      _ -> :unavailable
+    end
+  end
+
   # Адрес для запросов самого ядра (ссылки): в Compose узел виден ядру по имени
   # сервиса, а не по внешнему адресу.
   defp internal_base do
