@@ -1,7 +1,12 @@
 # KitsuLAN — инстанс одной командой (docs/REWORK_PLAN.md).
 #
-#   docker compose -f deploy/compose.yaml up -d --build
-#   curl http://localhost:4000/health
+#   KITSULAN_HOST=chat.example.org docker compose -f deploy/compose.yaml up -d --build
+#   curl https://chat.example.org/health
+#
+# Вход — край `edge` (Angie, Ш7б): HTTPS на 443 и HTTP/3, сертификат по KITSULAN_HOST — имя в DNS:
+# ACME; публичный IP: ACME на IP-адрес; адрес в своей сети или локальное имя: свой сертификат
+# (deploy/README.md, «Край»). Ядро, Kitsunebi и сигналинг LiveKit открыты только на 127.0.0.1 хоста
+# (Р264) — для администратора и разработки.
 #
 # Версию сборки (коммит, незакоммиченные правки) в /health подставляет
 # deploy/build.sh; без него там "unknown".
@@ -42,10 +47,12 @@ services:
     environment:
       DATABASE_URL: ecto://kitsulan:${KITSULAN_DB_PASSWORD:-kitsulan}@postgres/kitsulan
       PHX_HOST: ${KITSULAN_HOST:-localhost}
+      # Адрес клиента — из заголовка края, и только от него (Ш7б).
+      KITSULAN_TRUSTED_PROXIES: edge
       KITSULAN_NODE_ID: "0"
       KITSULAN_STATIC_URL: ${KITSULAN_STATIC_URL:-}
-      # Вложения: внешний адрес Kitsunebi — для браузера, внутренний — для ядра.
-      KITSULAN_FILES_URL: ${KITSULAN_FILES_URL:-http://localhost:4200}
+      # Вложения: внешний адрес Kitsunebi — за краем (`/files/`, Р265), внутренний — для ядра.
+      KITSULAN_FILES_URL: ${KITSULAN_FILES_URL:-${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}/files}
       KITSULAN_FILES_INTERNAL_URL: http://kitsunebi:4200
       # Превью ссылок разворачивает Kitsunebi (Ш6в); off — без превью.
       KITSULAN_LINK_PREVIEWS: ${KITSULAN_LINK_PREVIEWS:-on}
@@ -59,7 +66,7 @@ services:
       # LiveKit ядро создаёт само в общем томе. Предел людей в голосе на сервер и битрейта канала
       # (пусто — без предела и 128 кбит/с, Р261).
       KITSULAN_LIVEKIT_URL: http://livekit:7880
-      KITSULAN_LIVEKIT_PUBLIC_URL: ${KITSULAN_LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
+      KITSULAN_LIVEKIT_PUBLIC_URL: ${KITSULAN_LIVEKIT_PUBLIC_URL:-${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}/livekit}
       KITSULAN_LIVEKIT_KEYS_FILE: /livekit/keys.yaml
       KITSULAN_VOICE_MAX_PARTICIPANTS: ${KITSULAN_VOICE_MAX_PARTICIPANTS:-}
       KITSULAN_VOICE_MAX_BITRATE: ${KITSULAN_VOICE_MAX_BITRATE:-}
@@ -69,7 +76,7 @@ services:
       - issuer:/issuer
       - livekit-keys:/livekit
     ports:
-      - "${KITSULAN_PORT:-4000}:4000"
+      - "127.0.0.1:${KITSULAN_PORT:-4000}:4000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -81,7 +88,10 @@ services:
     environment:
       KITSUNEBI_TRUSTED_ISSUERS_FILE: /issuer/kitsulan
       # Откуда браузерный клиент грузит и читает файлы: адрес инстанса.
-      KITSUNEBI_CORS_ORIGINS: ${KITSULAN_ORIGINS:-http://localhost:4000}
+      KITSUNEBI_CORS_ORIGINS: ${KITSULAN_ORIGINS:-${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}}
+      # За краем (Р265): адреса трекера и веб-сида — от него; адрес раздающего — из заголовка края.
+      KITSUNEBI_PUBLIC_URL: ${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}/files
+      KITSUNEBI_TRUSTED_PROXIES: edge
       # Бюджет узла в байтах (пусто — 90 % диска с данными). От скольких людей рой здоров — правило
       # размещения в настройках сервера (Ш6е).
       KITSUNEBI_MAX_BYTES: ${KITSUNEBI_MAX_BYTES:-}
@@ -96,7 +106,7 @@ services:
       - issuer:/issuer:ro
       - recall:/recall:ro
     ports:
-      - "${KITSUNEBI_PORT:-4200}:4200"
+      - "127.0.0.1:${KITSUNEBI_PORT:-4200}:4200"
     restart: unless-stopped
 
   # Пир узла Kitsunebi (Ш6д): libtorrent рядом с узлом. Порт 6881 TCP и UDP должен быть открыт снаружи
@@ -114,22 +124,55 @@ services:
       - "${KITSUNEBI_PEER_PORT:-6881}:6881/udp"
     restart: unless-stopped
 
-  # Голос (Ш7, Р262): LiveKit, один узел, без Redis. Медиа идёт мимо ядра: 7881/TCP и 7882/UDP
-  # должны быть открыты снаружи, а `KITSULAN_VOICE_NODE_IP` — адрес сервера, по которому до него
-  # достают клиенты (в своей сети — адрес в ней). Ключ создаёт ядро — LiveKit ждёт его,
-  # перезапускаясь.
+  # Голос (Ш7, Р262, Р264, Р267): LiveKit, один узел, без Redis. Медиа идёт мимо ядра и края:
+  # 7881/TCP, 7882/UDP и 3478/UDP (TURN и свой STUN) открыты снаружи, а `KITSULAN_VOICE_NODE_IP` —
+  # адрес сервера, по которому до него достают клиенты (в своей сети — адрес в ней). Сигналинг — за
+  # краем. TURN/TLS на 443 — если задан `KITSULAN_TURN_HOST` (Р146). Ключ создаёт ядро — LiveKit ждёт
+  # его, перезапускаясь.
   livekit:
     image: livekit/livekit-server:v1.13.11
-    command: ["--config", "/etc/livekit.yaml", "--node-ip", "${KITSULAN_VOICE_NODE_IP:-127.0.0.1}"]
+    entrypoint: ["/bin/sh", "/etc/kitsulan/livekit-start.sh"]
+    environment:
+      KITSULAN_VOICE_NODE_IP: ${KITSULAN_VOICE_NODE_IP:-127.0.0.1}
+      KITSULAN_TURN_HOST: ${KITSULAN_TURN_HOST:-}
+      KITSULAN_TLS: ${KITSULAN_TLS:-auto}
     volumes:
-      - ./livekit.yaml:/etc/livekit.yaml:ro
+      - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+      - ./livekit/start.sh:/etc/kitsulan/livekit-start.sh:ro
       - livekit-keys:/keys:ro
     ports:
-      - "${KITSULAN_LIVEKIT_PORT:-7880}:7880"
+      - "127.0.0.1:${KITSULAN_LIVEKIT_PORT:-7880}:7880"
       - "7881:7881/tcp"
       - "7882:7882/udp"
+      - "3478:3478/udp"
     depends_on:
       - core
+    restart: unless-stopped
+
+  # Край (Ш7б, Р255, Р264–Р266): Angie — HTTPS и HTTP/3 на 443, ACME на 80; `/` — ядро, `/files/` —
+  # Kitsunebi, `/livekit/rtc` — сигналинг; TURN/TLS по имени TURN — в LiveKit. Сертификаты ACME и
+  # свой — на томе `edge`.
+  edge:
+    build:
+      context: edge
+    environment:
+      KITSULAN_HOST: ${KITSULAN_HOST:-localhost}
+      KITSULAN_TLS: ${KITSULAN_TLS:-auto}
+      KITSULAN_TURN_HOST: ${KITSULAN_TURN_HOST:-}
+      KITSULAN_ACME_DIRECTORY: ${KITSULAN_ACME_DIRECTORY:-}
+      KITSULAN_ACME_EMAIL: ${KITSULAN_ACME_EMAIL:-}
+      KITSULAN_EXTRA_NAMES: ${KITSULAN_EXTRA_NAMES:-}
+      KITSULAN_VOICE_NODE_IP: ${KITSULAN_VOICE_NODE_IP:-}
+    volumes:
+      - edge:/var/lib/angie
+    ports:
+      - "${KITSULAN_HTTP_PORT:-80}:80"
+      - "${KITSULAN_HTTPS_PORT:-443}:443/tcp"
+      - "${KITSULAN_HTTPS_PORT:-443}:443/udp"
+    depends_on:
+      - core
+      - kitsunebi
+      - livekit
     restart: unless-stopped
 
   # Бэкап сервера через restic (Ш6ж, Р250–Р253): выключен, пока не включён профиль `backup`, —
@@ -179,3 +222,4 @@ volumes:
   backup-secrets:
   backup-cache:
   livekit-keys:
+  edge:
