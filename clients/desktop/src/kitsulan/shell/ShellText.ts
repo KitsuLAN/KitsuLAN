@@ -46,6 +46,9 @@ const TEXT = {
 		setsFull: 'Наборов уже 10 — больше не помещается',
 		notSetsFile: 'Это не файл наборов вкладок KitsuLAN',
 		storeSent: 'Наборы сохранены в аккаунт',
+		inputMonitoring:
+			'Push-to-talk вне окна не работает: дайте KitsuLAN «Мониторинг ввода» в Системных настройках.',
+		openSettings: 'Открыть настройки',
 		imported: (added: number, replaced: number, skipped: number) =>
 			[
 				`Добавлено наборов: ${added}`,
@@ -97,6 +100,8 @@ const TEXT = {
 		setsFull: 'There are already 10 sets — no room for more',
 		notSetsFile: 'This is not a KitsuLAN tab sets file',
 		storeSent: 'Sets saved to the account',
+		inputMonitoring: 'Push-to-talk outside the window is off: allow KitsuLAN Input Monitoring in System Settings.',
+		openSettings: 'Open settings',
 		imported: (added: number, replaced: number, skipped: number) =>
 			[`Sets added: ${added}`, replaced > 0 ? `replaced: ${replaced}` : null, skipped > 0 ? `did not fit: ${skipped}` : null]
 				.filter(Boolean)

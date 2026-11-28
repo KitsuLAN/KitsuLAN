@@ -22,6 +22,8 @@ import {
 import {AddInstanceForm, InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import {type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
+import shellShortcuts from '@app/kitsulan/shell/ShellShortcuts';
+import {shellText} from '@app/kitsulan/shell/ShellText';
 import type {ShellTabSets} from '@app/kitsulan/shell/ShellTabSets';
 import type {ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
 import {TabStrip} from '@app/kitsulan/shell/TabStrip';
@@ -125,6 +127,12 @@ export function KitsulanShell({
 		else frames.current.set(id, frame);
 	};
 
+	// Сочетания вне фокуса — в оболочке Tauri (Ш7в): нажатия от движка — окну их места.
+	useEffect(() => shellShortcuts.start((id, message) => post(id, message)), []);
+	const shortcutsStatus = useSyncExternalStore(shellShortcuts.subscribe, shellShortcuts.snapshot);
+	const slotIdsKey = state.slots.map((slot) => slot.id).join(' ');
+	useEffect(() => shellShortcuts.retain(new Set(slotIdsKey.split(' '))), [slotIdsKey]);
+
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
 			if (event.origin !== location.origin) return;
@@ -132,7 +140,9 @@ export function KitsulanShell({
 			if (message === null) return;
 			for (const [id, frame] of frames.current) {
 				if (frame.contentWindow !== event.source) continue;
+				if (shellShortcuts.receive(id, message)) return;
 				if (message.type === 'ready') {
+					shellShortcuts.ready(id);
 					post(id, {type: 'visibility', visible: displayedRef.current.includes(id)});
 					post(id, slotsMessage());
 					const paths = slotPaths(workspace.snapshot().workspace, id);
@@ -337,6 +347,18 @@ export function KitsulanShell({
 				startPathOf={startPathOf}
 				register={register}
 			/>
+			{shortcutsStatus?.hookError === 'permission' && (
+				<div className={styles.inputMonitoring} role="status">
+					<span>{shellText.inputMonitoring}</span>
+					<button
+						type="button"
+						className={styles.inputMonitoringButton}
+						onClick={() => shellShortcuts.openSettings()}
+					>
+						{shellText.openSettings}
+					</button>
+				</div>
+			)}
 			{adding && (
 				<div onPointerDown={(event) => event.stopPropagation()}>
 					<AddInstanceForm

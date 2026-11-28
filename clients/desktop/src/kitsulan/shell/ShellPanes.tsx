@@ -9,6 +9,7 @@
 // «Открыть рядом».
 
 import {frameName} from '@app/kitsulan/shell/FrameProtocol';
+import {nativeShell} from '@app/kitsulan/shell/ShellShortcuts';
 import styles from '@app/kitsulan/shell/ShellPanes.module.css';
 import type {ShellState, Slot} from '@app/kitsulan/shell/ShellSlots';
 import {shellText} from '@app/kitsulan/shell/ShellText';
@@ -67,7 +68,13 @@ function ShellFrame({
 	// Имя и адрес окна задаются при создании и дальше не меняются: после входа окно само
 	// переписывает своё имя, переходы внутри — его дело.
 	const [initial] = useState(() => ({
-		name: frameName({slotId: slot.id, accountKey: slot.accountKey, instanceUrl: slot.instanceUrl}),
+		name: frameName({
+			slotId: slot.id,
+			accountKey: slot.accountKey,
+			instanceUrl: slot.instanceUrl,
+			// Оболочка Tauri: сочетания вне фокуса окно получает через неё (Ш7в).
+			...(nativeShell && {nativeShortcuts: true}),
+		}),
 		src: startPath,
 	}));
 	return (

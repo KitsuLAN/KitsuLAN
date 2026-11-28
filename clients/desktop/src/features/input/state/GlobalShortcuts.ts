@@ -3,6 +3,7 @@
 import AppStorage from '@app/features/platform/state/PersistentStorage';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
+import {frameShortcutsApi} from '@app/kitsulan/shell/FrameShortcuts';
 import type {
 	GlobalShortcutsApi,
 	GlobalShortcutsBackend,
@@ -89,6 +90,8 @@ function findPortalTrigger(portal: GlobalShortcutsPortalStatus, action: string):
 }
 
 export function getGlobalShortcutsApi(): GlobalShortcutsApi | null {
+	// KitsuLAN: в оболочке Tauri — мост окна аккаунта, сочетания вне фокуса идут через оболочку (Р272).
+	if (frameShortcutsApi !== null) return frameShortcutsApi;
 	const api = getElectronAPI()?.globalShortcuts;
 	if (!api || typeof api.sync !== 'function') return null;
 	return api;

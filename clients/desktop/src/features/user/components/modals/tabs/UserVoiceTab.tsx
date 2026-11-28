@@ -80,6 +80,7 @@ import {
 } from '@app/features/voice/utils/VoiceMessageDescriptors';
 import type {VoiceProcessingMode} from '@app/features/voice/utils/VoiceProcessingProfile';
 import {VOICE_VOLUME_MAX_PERCENT} from '@app/features/voice/utils/VoiceVolumeUtils';
+import {frameShortcutsApi} from '@app/kitsulan/shell/FrameShortcuts';
 import {msg, ph} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -227,7 +228,9 @@ export const VoiceTab: React.FC<VoiceTabProps> = observer(({voiceSettings}) => {
 		});
 		return PUSH_TO_TALK_RELEASE_DELAY_OPTIONS.map((value) => ({value, label: formatter.format(value)}));
 	}, [i18n.locale]);
-	const isPttLimited = !isNativeDesktop || (isNativeMac && !inputMonitoringGranted);
+	// KitsuLAN: в оболочке Tauri PTT вне фокуса есть; без «Мониторинга ввода» — полоса оболочки (Р275).
+	const inTauriShell = frameShortcutsApi !== null;
+	const isPttLimited = !inTauriShell && (!isNativeDesktop || (isNativeMac && !inputMonitoringGranted));
 	const defaultPttCombo = getDefaultKeybind('voice_push_to_talk', i18n);
 	const inputHasLabels = hasDeviceLabels(inputDevices);
 	const effectiveInputDeviceId = resolveEffectiveDeviceId(inputDeviceId, inputDevices) ?? 'default';
@@ -295,7 +298,7 @@ export const VoiceTab: React.FC<VoiceTabProps> = observer(({voiceSettings}) => {
 	const stereoMicrophoneAvailable = isStereoMicrophoneChoiceAvailable(activeInputLabel);
 	const setPushToTalkEnabled = (enabled: boolean) => {
 		const mode = enabled ? 'voice_push_to_talk' : 'voice_activity';
-		if (enabled && !isNativeDesktop) {
+		if (enabled && !isNativeDesktop && !inTauriShell) {
 			ModalCommands.push(
 				modal(() => (
 					<ConfirmModal
