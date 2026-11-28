@@ -39262,3 +39262,78 @@ msgstr "Turn on a camera in this voice channel."
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
 msgid "Share a screen with its sound in this voice channel."
 msgstr "Share a screen with its sound in this voice channel."
+
+#. Heading of the server people settings tab.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "People of the server"
+msgstr "People of the server"
+
+#. Explanation at the top of the server people settings tab; kitsulan-admin is a command name, keep it as is.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Disabling an account closes sign-in and every session of the person; their messages and communities stay, and enabling brings everything back. Resetting access, granting the server admin and the audit log are in kitsulan-admin on the server."
+msgstr "Disabling an account closes sign-in and every session of the person; their messages and communities stay, and enabling brings everything back. Resetting access, granting the server admin and the audit log are in kitsulan-admin on the server."
+
+#. Search field of the server people tab.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Name begins with"
+msgstr "Name begins with"
+
+#. Badge of a person who is an admin of the whole server.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Server admin"
+msgstr "Server admin"
+
+#. How many signed-in devices the person has.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Devices: {count}"
+msgstr "Devices: {count}"
+
+#. When the person last used any of their devices.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Last seen {date}"
+msgstr "Last seen {date}"
+
+#. The person has no signed-in devices.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "No sessions"
+msgstr "No sessions"
+
+#. Button: start disabling an account; asks for a reason next.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Disable…"
+msgstr "Disable…"
+
+#. Field shown before disabling an account: the reason goes to the server audit log.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Reason for the audit log (optional)"
+msgstr "Reason for the audit log (optional)"
+
+#. Button: confirm disabling an account.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Disable the account"
+msgstr "Disable the account"
+
+#. Button: load the next page of people.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Show more"
+msgstr "Show more"
+
+#. Server people search found no one.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Nobody found"
+msgstr "Nobody found"
+
+#. Error when the server people list did not load.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Could not load the people"
+msgstr "Could not load the people"
+
+#. Error when disabling or enabling failed.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Could not change the account"
+msgstr "Could not change the account"
+
+#. Badge of a person whose account the server admin disabled.
+#: src/kitsulan/server/PeopleTab.tsx
+msgid "Account disabled"
+msgstr "Account disabled"
