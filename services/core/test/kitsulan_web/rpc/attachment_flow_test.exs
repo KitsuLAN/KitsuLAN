@@ -267,6 +267,27 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
              send_with(conn, ctx, [hex], "", description: String.duplicate("я", 4097))
   end
 
+  test "a reply to a message with only files says so, already in the send answer",
+       %{conn: conn} = ctx do
+    {:ok, %{message: original}} = send_with(conn, ctx, [String.duplicate("f", 64)])
+
+    {:ok, %{message: reply}} =
+      call(
+        conn,
+        @messages,
+        "SendMessage",
+        %M.SendMessageRequest{
+          channel_id: ctx.channel_id,
+          content: "что это?",
+          reply_to_id: original.message_id
+        },
+        token: ctx.owner
+      )
+
+    assert %M.ReplyPreview{deleted: false, has_attachments: true, content_preview: ""} =
+             reply.reply_to
+  end
+
   test "an unknown file fails the message and releases the files already referenced",
        %{conn: conn} = ctx do
     good = String.duplicate("c", 64)

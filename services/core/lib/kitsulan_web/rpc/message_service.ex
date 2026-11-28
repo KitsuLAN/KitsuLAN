@@ -174,7 +174,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
         {:ok, %{message: message, pts: pts}} ->
           {:ok,
            %V1.SendMessageResponse{
-             message: Proto.message(message, guild_id, ctx.user.id, %{}),
+             message: Proto.message(message, guild_id, ctx.user.id, replies(message)),
              pts: pts
            }}
 
@@ -184,6 +184,9 @@ defmodule KitsulanWeb.Rpc.MessageService do
       end
     end
   end
+
+  # Пересказ сообщения, на которое ответили: без него ответ команды выглядит ответом на удалённое.
+  defp replies(message), do: Messages.Store.replies([message])
 
   def edit_message(%V1.EditMessageRequest{} = r, ctx) do
     with {:ok, guild_id} <- Messages.route(r.channel_id),
@@ -198,7 +201,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
            ) do
       {:ok,
        %V1.EditMessageResponse{
-         message: Proto.message(result.message, guild_id, ctx.user.id, %{}),
+         message: Proto.message(result.message, guild_id, ctx.user.id, replies(result.message)),
          pts: result.pts,
          applied: result.applied
        }}
