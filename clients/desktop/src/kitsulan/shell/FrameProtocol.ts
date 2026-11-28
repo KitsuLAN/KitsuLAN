@@ -57,7 +57,14 @@ export type FrameToShell =
 	/** Отдельного окна с чатом `path` больше нет: его закрыли или канал исчез. Вкладка снова обычная (Р185). */
 	| {readonly type: 'popout-closed'; readonly path: string}
 	/** «Вернуть» в отдельном окне или браузер не дал его открыть: чат — снова на экране, вкладка активная. */
-	| {readonly type: 'popout-restore'; readonly path: string};
+	| {readonly type: 'popout-restore'; readonly path: string}
+	/** Ctrl+Alt+→ или ← в окне — следующий или предыдущий набор вкладок (Р194). */
+	| {readonly type: 'tab-set-key'; readonly step: 1 | -1}
+	/**
+	 * Наборы вкладок в аккаунте окна (Р192) — JSON формата `kitsulan.tab-sets`; `null` — их там нет.
+	 * Присылается при входе и при каждом изменении: с другого устройства тоже.
+	 */
+	| {readonly type: 'account-tab-sets'; readonly json: string | null};
 
 /** Чат рядом в окне аккаунта: адрес вкладки и доля ширины (Р183). */
 export interface ChatPaneInfo {
@@ -124,7 +131,9 @@ export type ShellToFrame =
 	 */
 	| {readonly type: 'popout'; readonly path: string | null}
 	/** Поднять отдельное окно: щелчок по его вкладке или Alt+цифра. */
-	| {readonly type: 'popout-raise'};
+	| {readonly type: 'popout-raise'}
+	/** Сохранить наборы вкладок в аккаунт окна (Р192): JSON формата `kitsulan.tab-sets`. */
+	| {readonly type: 'store-tab-sets'; readonly json: string};
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;
@@ -185,6 +194,14 @@ export function tabDigit(event: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'meta
 	if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
 	const match = /^Digit([1-9])$/.exec(event.code);
 	return match === null ? null : Number(match[1]);
+}
+
+/** Ctrl+Alt+→ и ← без других модификаторов — следующий и предыдущий набор вкладок (Р194). */
+export function tabSetStep(event: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'key'>): 1 | -1 | null {
+	if (!event.altKey || !event.ctrlKey || event.metaKey || event.shiftKey) return null;
+	if (event.key === 'ArrowRight') return 1;
+	if (event.key === 'ArrowLeft') return -1;
+	return null;
 }
 
 /** Верхнее окно вкладки — оболочка; окно внутри неё — Fluxer. */

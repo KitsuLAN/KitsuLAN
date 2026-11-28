@@ -26,6 +26,33 @@ const TEXT = {
 		detach: 'В отдельное окно',
 		attach: 'Вернуть из окна',
 		detached: 'В отдельном окне',
+		tabSets: 'Наборы вкладок',
+		noSets: 'Наборов пока нет',
+		saveSet: 'Сохранить вкладки как набор…',
+		renameSet: 'Переименовать набор…',
+		leaveSet: 'Выйти из набора',
+		deleteSet: 'Удалить набор',
+		deleteSetConfirm: 'Удалить набор? Нажмите ещё раз',
+		exportSets: 'Сохранить наборы в файл',
+		importSets: 'Загрузить наборы из файла…',
+		storeInAccount: (who: string) => `Сохранить наборы в аккаунт ${who}`,
+		loadFromAccount: (who: string, count: number) => `Загрузить наборы из аккаунта ${who} (${count})`,
+		setName: 'Имя набора',
+		saveSetButton: 'Сохранить',
+		renameSetButton: 'Переименовать',
+		nameEmpty: 'Нужно имя',
+		nameExists: 'Набор с таким именем уже есть',
+		setsFull: 'Наборов уже 10 — больше не помещается',
+		notSetsFile: 'Это не файл наборов вкладок KitsuLAN',
+		storeSent: 'Наборы сохранены в аккаунт',
+		imported: (added: number, replaced: number, skipped: number) =>
+			[
+				`Добавлено наборов: ${added}`,
+				replaced > 0 ? `заменено: ${replaced}` : null,
+				skipped > 0 ? `не поместилось: ${skipped}` : null,
+			]
+				.filter(Boolean)
+				.join(', '),
 	},
 	en: {
 		addInstance: 'Add an instance',
@@ -50,6 +77,29 @@ const TEXT = {
 		detach: 'Open in a separate window',
 		attach: 'Bring back from the window',
 		detached: 'In a separate window',
+		tabSets: 'Tab sets',
+		noSets: 'No tab sets yet',
+		saveSet: 'Save tabs as a set…',
+		renameSet: 'Rename set…',
+		leaveSet: 'Leave set',
+		deleteSet: 'Delete set',
+		deleteSetConfirm: 'Delete the set? Click again',
+		exportSets: 'Save sets to a file',
+		importSets: 'Load sets from a file…',
+		storeInAccount: (who: string) => `Save sets to account ${who}`,
+		loadFromAccount: (who: string, count: number) => `Load sets from account ${who} (${count})`,
+		setName: 'Set name',
+		saveSetButton: 'Save',
+		renameSetButton: 'Rename',
+		nameEmpty: 'A name is needed',
+		nameExists: 'A set with this name already exists',
+		setsFull: 'There are already 10 sets — no room for more',
+		notSetsFile: 'This is not a KitsuLAN tab sets file',
+		storeSent: 'Sets saved to the account',
+		imported: (added: number, replaced: number, skipped: number) =>
+			[`Sets added: ${added}`, replaced > 0 ? `replaced: ${replaced}` : null, skipped > 0 ? `did not fit: ${skipped}` : null]
+				.filter(Boolean)
+				.join(', '),
 	},
 } as const;
 

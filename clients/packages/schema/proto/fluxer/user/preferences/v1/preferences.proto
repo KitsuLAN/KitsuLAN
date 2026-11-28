@@ -54,6 +54,9 @@ message SyncedPreferences {
   AnnouncementPromptsState announcement_prompts = 116;
   DoubleTapAction double_tap_action = 117;
   SwipeAction swipe_right_to_left_action = 118;
+  // KitsuLAN: наборы вкладок оболочки (Ш5.4г, Р192) — JSON формата `kitsulan.tab-sets`. Аккаунт их
+  // только переносит между устройствами; номер — вдали от полей Fluxer.
+  optional string kitsulan_tab_sets = 1000;
 
 }
 

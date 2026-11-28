@@ -158,6 +158,13 @@ export class ShellWorkspace {
 		this.setWorkspace(attachDetached(this.snapshotValue.workspace));
 	}
 
+	/** Вкладки целиком — из набора (Р190): у видимого места должна быть вкладка. */
+	replace(next: Workspace): void {
+		const {activeId} = this.slots.snapshot();
+		const route = this.routes.get(activeId) ?? '/';
+		this.setWorkspace(next.tabs.length > 0 ? next : showSlot(next, activeId, route, crypto.randomUUID()));
+	}
+
 	activateDigit(digit: number): void {
 		const tab = tabForDigit(this.snapshotValue.workspace, digit);
 		if (tab !== null) this.activate(tab.id);

@@ -3,6 +3,7 @@
 
 import {KitsulanShell} from '@app/kitsulan/shell/KitsulanShell';
 import {ShellSlots} from '@app/kitsulan/shell/ShellSlots';
+import {ShellTabSets} from '@app/kitsulan/shell/ShellTabSets';
 import {ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
 import {createRoot} from 'react-dom/client';
 
@@ -14,5 +15,6 @@ if (container !== null) {
 	container.replaceChildren();
 	const slots = new ShellSlots();
 	const workspace = new ShellWorkspace(slots, OPENED_AT);
-	createRoot(container).render(<KitsulanShell slots={slots} workspace={workspace} />);
+	const tabSets = new ShellTabSets(slots, workspace);
+	createRoot(container).render(<KitsulanShell slots={slots} workspace={workspace} tabSets={tabSets} />);
 }
