@@ -4,7 +4,7 @@
 // «открой главную» по повторному щелчку по значку; что узнаёт — видно ли окно (Ш5.4б) и места
 // колонки для списка инстансов под домиком (Р167). Вкладки (Ш5.4г, Р180): окно сообщает свой адрес,
 // переходит на адрес выбранной вкладки и подписывает вкладки своего аккаунта; держит чаты рядом и чат в
-// отдельном окне (`FrameChats`).
+// отдельном окне (`FrameChats`), переносит наборы вкладок через аккаунт (`FrameTabSets`).
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
@@ -17,6 +17,7 @@ import {inShellFrame, onShellMessage, postToShell} from '@app/kitsulan/shell/Fra
 import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
 import FrameChats from '@app/kitsulan/shell/FrameChats';
 import FrameShellSlots from '@app/kitsulan/shell/FrameShellSlots';
+import {storeAccountTabSets, watchAccountTabSets} from '@app/kitsulan/shell/FrameTabSets';
 import {forwardTabKeys, watchTabPaths} from '@app/kitsulan/shell/FrameTabs';
 import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
 import {compareStructural, reaction} from 'mobx';
@@ -70,6 +71,7 @@ export function startFrameReporter(): () => void {
 		),
 	);
 	stops.push(forwardTabKeys());
+	stops.push(watchAccountTabSets());
 	// Щелчок в окне панели сплита — фокус ей (Р181).
 	const onFocus = () => postToShell({type: 'focused'});
 	window.addEventListener('focus', onFocus);
@@ -101,6 +103,9 @@ export function startFrameReporter(): () => void {
 				return;
 			case 'popout-raise':
 				FrameChats.raisePopout();
+				return;
+			case 'store-tab-sets':
+				storeAccountTabSets(message.json);
 				return;
 		}
 	});

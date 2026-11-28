@@ -4,13 +4,16 @@
 // Щелчок выбирает, средняя кнопка и крестик закрывают (последнюю — нельзя), перетаскивание меняет
 // порядок, «+» открывает главную инстанса активной вкладки. Меню вкладки и перетаскивание к краю окон —
 // «Открыть рядом» (сплит, Р181). Вкладка чата в отдельном окне — с меткой окна, щелчок поднимает окно
-// (Р185); «В отдельное окно» и «Вернуть из окна» — в меню (Р187).
+// (Р185); «В отдельное окно» и «Вернуть из окна» — в меню (Р187). В начале полосы — наборы вкладок
+// (Р190): ярлык набора в работе и меню наборов, оно же — по правому щелчку на пустом месте полосы.
 
 import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
 import {initials} from '@app/kitsulan/home/initials';
 import {countersKey, type ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
 import type {ShellState} from '@app/kitsulan/shell/ShellSlots';
+import type {ShellTabSets} from '@app/kitsulan/shell/ShellTabSets';
 import {shellText} from '@app/kitsulan/shell/ShellText';
+import {type MenuAt, TabSetsControl} from '@app/kitsulan/shell/TabSetsMenu';
 import styles from '@app/kitsulan/shell/TabStrip.module.css';
 import {canDetach, type Tab, type TabLabel} from '@kitsulan/workspace/src/WorkspaceTabs';
 import {type DragEvent, useEffect, useState, useSyncExternalStore} from 'react';
@@ -20,11 +23,14 @@ export const TAB_DRAG_TYPE = 'application/x-kitsulan-tab';
 
 interface TabStripProps {
 	readonly workspace: ShellWorkspace;
+	readonly tabSets: ShellTabSets;
 	readonly slots: ShellState;
 	/** Узкий экран: сплита нет — нет и «Открыть рядом». */
 	readonly narrow: boolean;
 	/** Начали или закончили тащить вкладку — края окон принимают её. */
 	readonly onDragTab: (tabId: string | null) => void;
+	/** Записать наборы в аккаунт места (Р192) — это делает окно места. */
+	readonly storeInAccount: (slotId: string) => void;
 }
 
 interface TabMenu {
@@ -48,10 +54,11 @@ function tooltip(tab: Tab, label: TabLabel | null, instanceName: string | null):
 	return [label?.title ?? tab.path, ...new Set(where)].join(' — ');
 }
 
-export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
+export function TabStrip({workspace, tabSets, slots, narrow, onDragTab, storeInAccount}: TabStripProps) {
 	const {workspace: state, counters} = useSyncExternalStore(workspace.subscribe, workspace.snapshot);
 	const [dropIndex, setDropIndex] = useState<number | null>(null);
 	const [menu, setMenu] = useState<TabMenu | null>(null);
+	const [setsMenu, setSetsMenu] = useState<MenuAt | null>(null);
 
 	useEffect(() => {
 		if (menu === null) return;
@@ -98,7 +105,24 @@ export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
 				if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropIndex(null);
 			}}
 			onDrop={drop}
+			onContextMenu={(event) => {
+				// Пустое место полосы — меню наборов; у вкладок — своё меню.
+				if (event.target !== event.currentTarget) return;
+				event.preventDefault();
+				setMenu(null);
+				setSetsMenu({x: event.clientX, y: event.clientY});
+			}}
 		>
+			<TabSetsControl
+				tabSets={tabSets}
+				slots={slots}
+				menu={setsMenu}
+				onMenu={(at) => {
+					setMenu(null);
+					setSetsMenu(at);
+				}}
+				storeInAccount={storeInAccount}
+			/>
 			{state.tabs.map((tab, index) => {
 				const slot = slots.slots.find((candidate) => candidate.id === tab.slotId);
 				const count = counters.get(countersKey(tab.slotId, tab.path));

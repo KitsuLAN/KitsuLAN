@@ -14,7 +14,7 @@ import Users from '@app/features/user/state/Users';
 import {getGuildIconURL, getUserAvatarURL} from '@app/features/user/utils/AvatarUtils';
 import {isHomePath} from '@app/kitsulan/home/HomeRoutes';
 import {inShellFrame, postToShell} from '@app/kitsulan/shell/FrameLink';
-import {type TabInfo, tabDigit} from '@app/kitsulan/shell/FrameProtocol';
+import {type TabInfo, tabDigit, tabSetStep} from '@app/kitsulan/shell/FrameProtocol';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {i18n} from '@lingui/core';
@@ -123,15 +123,17 @@ export function channelPath(guildId: string | null | undefined, channelId: strin
 	return `/channels/${guildId ?? ME}/${channelId}`;
 }
 
-/** Пересылать Alt+1…9 оболочке; возвращает остановку. */
+/** Пересылать оболочке Alt+1…9 и Ctrl+Alt+стрелки (наборы, Р194); возвращает остановку. */
 export function forwardTabKeys(): () => void {
 	if (!inShellFrame()) return () => {};
 	const onKey = (event: KeyboardEvent) => {
+		if (!tabsAvailable()) return;
 		const digit = tabDigit(event);
-		if (digit === null || !tabsAvailable()) return;
+		const step = digit === null ? tabSetStep(event) : null;
+		if (digit === null && step === null) return;
 		event.preventDefault();
 		event.stopPropagation();
-		postToShell({type: 'tab-key', digit});
+		postToShell(digit !== null ? {type: 'tab-key', digit} : {type: 'tab-set-key', step: step ?? 1});
 	};
 	window.addEventListener('keydown', onKey, true);
 	return () => window.removeEventListener('keydown', onKey, true);

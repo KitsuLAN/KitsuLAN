@@ -16,11 +16,13 @@ import {
 	type ShellToFrame,
 	type SlotSummary,
 	tabDigit,
+	tabSetStep,
 	unwrap,
 } from '@app/kitsulan/shell/FrameProtocol';
 import {AddInstanceForm, InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import {type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
+import type {ShellTabSets} from '@app/kitsulan/shell/ShellTabSets';
 import type {ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
 import {TabStrip} from '@app/kitsulan/shell/TabStrip';
 import type {ShellRegion} from '@kitsulan/layout/src/LayoutRegions';
@@ -72,7 +74,15 @@ function chatPanes(workspace: Workspace, slotId: string): Array<{path: string; w
 	});
 }
 
-export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace: ShellWorkspace}) {
+export function KitsulanShell({
+	slots,
+	workspace,
+	tabSets,
+}: {
+	slots: ShellSlots;
+	workspace: ShellWorkspace;
+	tabSets: ShellTabSets;
+}) {
 	const state = useSyncExternalStore(slots.subscribe, slots.snapshot);
 	const {workspace: tabs} = useSyncExternalStore(workspace.subscribe, workspace.snapshot);
 	const frames = useRef(new Map<string, HTMLIFrameElement>());
@@ -138,7 +148,13 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 					if (startedAt.current.has(id) && own !== startedAt.current.get(id)) post(id, {type: 'navigate', path: own});
 				} else if (message.type === 'add-instance') {
 					setAdding(true);
+				} else if (message.type === 'tab-set-key') {
+					tabSets.step(message.step);
+				} else if (message.type === 'account-tab-sets') {
+					tabSets.accountReported(id, message.json);
 				} else if (!workspace.receive(id, message)) {
+					// Вышли из аккаунта — его наборов окно больше не знает.
+					if (message.type === 'signed-out') tabSets.accountReported(id, null);
 					slots.receive(id, message);
 				}
 				return;
@@ -210,13 +226,17 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 	}, [tabs]);
 	useEffect(() => workspace.onRaise((id) => post(id, {type: 'popout-raise'})), []);
 
-	// Alt+1…9, когда фокус в самой оболочке (полоса вкладок, колонка); из окон их пересылают окна.
+	// Alt+1…9 и Ctrl+Alt+стрелки (наборы, Р194), когда фокус в самой оболочке (полоса вкладок, колонка);
+	// из окон их пересылают окна.
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
+			if (narrow) return;
 			const digit = tabDigit(event);
-			if (digit === null || narrow) return;
+			const step = digit === null ? tabSetStep(event) : null;
+			if (digit !== null) workspace.activateDigit(digit);
+			else if (step !== null) tabSets.step(step);
+			else return;
 			event.preventDefault();
-			workspace.activateDigit(digit);
 		};
 		window.addEventListener('keydown', onKey);
 		return () => window.removeEventListener('keydown', onKey);
@@ -289,7 +309,16 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 			case 'instances':
 				return <InstanceColumn state={state} slots={slots} onReselect={(id) => post(id, {type: 'open-home'})} />;
 			case 'tabs':
-				return <TabStrip workspace={workspace} slots={state} narrow={narrow} onDragTab={setDraggingTabId} />;
+				return (
+					<TabStrip
+						workspace={workspace}
+						tabSets={tabSets}
+						slots={state}
+						narrow={narrow}
+						onDragTab={setDraggingTabId}
+						storeInAccount={(slotId) => post(slotId, {type: 'store-tab-sets', json: tabSets.accountPayload()})}
+					/>
+				);
 			case 'windows':
 				return windows;
 			default:
