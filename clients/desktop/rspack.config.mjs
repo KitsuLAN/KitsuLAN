@@ -774,6 +774,8 @@ export default () => {
 				// Раскладка клиента данными (Ш5.4в3, clients/packages/layout).
 				'@kitsulan/layout': path.join(MONOREPO_ROOT, 'packages', 'layout'),
 				'@kitsulan/workspace': path.join(MONOREPO_ROOT, 'packages', 'workspace'),
+				// Файлы в Kitsunebi (Ш6а, clients/packages/files): метаданные картинок, адреса, билеты.
+				'@kitsulan/files': path.join(MONOREPO_ROOT, 'packages', 'files'),
 				'@pkgs': PKGS_DIR,
 				'assert/strict': BROWSER_ASSERT_STRICT_MODULE,
 				'livekit-client$': path.join(PKGS_DIR, 'livekit-client/src/index.ts'),

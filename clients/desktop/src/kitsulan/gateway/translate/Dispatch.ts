@@ -171,6 +171,8 @@ export interface TranslateContext {
 	fluxerNonce(nonce: bigint): string | undefined;
 	/** Последние счётчики гильдии: `GuildUpdated` их не несёт, а Fluxer заменяет гильдию целиком. */
 	guildCounts(guildId: bigint): GuildCounts | undefined;
+	/** Адрес вложения в Kitsunebi с билетом сессии (Ш6а); узла нет — null. */
+	attachmentUrl(guildId: bigint, channelId: bigint, hex: string): string | null;
 }
 
 export interface GuildCounts {

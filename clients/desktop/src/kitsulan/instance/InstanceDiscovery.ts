@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {rememberInstanceFiles} from '@app/kitsulan/instance/InstanceFiles';
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {
 	type InstanceDiscoveryDocument,
@@ -33,11 +34,25 @@ export async function discoverKitsulanInstance(
 ): Promise<KitsulanInstanceDiscovery> {
 	const base = instanceBaseUrl(input);
 	const info = await api.instance.getInstanceInfo({}, {signal});
+	rememberInstanceFiles(base, info.filesUrl);
 	return {url: base, info, document: parseInstanceDiscoveryDocument(fluxerDocument(base, info))};
 }
 
-// Чего у KitsuLAN нет или ещё нет (почта, капча, SSO, push, GIF, премиум, голос до Ш7,
-// вложения до Ш6), — выключено.
+/**
+ * Пределы Fluxer: всё, как у его self-hosted без премиума (Р61), кроме того, что задаёт ядро, —
+ * размер и число вложений (Р202). Длина сообщения та же, что проверяет ядро, — 4000 символов.
+ */
+function limits(info: GetInstanceInfoResponse): Record<string, number> {
+	const instance = info.limits;
+	if (instance === undefined) return DEFAULT_STOCK_LIMITS;
+	return {
+		...DEFAULT_STOCK_LIMITS,
+		max_attachment_file_size: Number(instance.maxAttachmentBytes),
+		max_attachments_per_message: instance.maxAttachmentsPerMessage,
+	};
+}
+
+// Чего у KitsuLAN нет или ещё нет (почта, капча, SSO, push, GIF, премиум, голос до Ш7), — выключено.
 function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<string, unknown> {
 	const gateway = `${base.replace(/^http/, 'ws')}/gateway`;
 	return {
@@ -79,9 +94,8 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 		},
 		community: {single_community: false, single_community_guild_id: null, direct_messages_disabled: false},
 		services: {gif_enabled: false, youtube_enabled: false, bluesky_enabled: false, connection_providers: []},
-		// Премиума нет — всем всё (Р61): одно правило без фильтров, как у self-hosted Fluxer. Длина
-		// сообщения в нём та же, что проверяет ядро, — 4000 символов.
-		limits: {version: 1, traitDefinitions: [], rules: [{id: 'default', limits: DEFAULT_STOCK_LIMITS}]},
+		// Премиума нет — всем всё (Р61): одно правило без фильтров, как у self-hosted Fluxer.
+		limits: {version: 1, traitDefinitions: [], rules: [{id: 'default', limits: limits(info)}]},
 		push: {public_vapid_key: null},
 		app_public: {
 			branding: {

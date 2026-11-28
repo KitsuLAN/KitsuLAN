@@ -685,6 +685,9 @@ importers:
       '@fluxer/voice_engine_v2':
         specifier: workspace:*
         version: link:../packages/voice_engine_v2
+      '@kitsulan/files':
+        specifier: workspace:*
+        version: link:../packages/files
       '@kitsulan/layout':
         specifier: workspace:*
         version: link:../packages/layout
@@ -1041,6 +1044,18 @@ importers:
       typescript:
         specifier: catalog:ts7
         version: 7.0.2
+
+  packages/files:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      typescript:
+        specifier: catalog:ts7
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.5(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/geo_utils:
     dependencies:

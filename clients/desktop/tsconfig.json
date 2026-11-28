@@ -26,6 +26,7 @@
 			"@sapphi-red/web-noise-suppressor/speexWorklet.js": ["./src/types/url-asset.d.ts"],
 			"@fluxer/*": ["../packages/*", "../packages/*/src/index.ts"],
 			"@kitsulan/proto/*": ["../../packages/proto-ts/src/gen/*"],
+			"@kitsulan/files/*": ["../packages/files/*"],
 			"@kitsulan/layout/*": ["../packages/layout/*"],
 			"@kitsulan/workspace/*": ["../packages/workspace/*"],
 			"@app_scripts/*": ["./scripts/*"],

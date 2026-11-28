@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+
+import {currentFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
+
 /**
  * Чего ядро KitsuLAN пока не умеет (Р58, Р62): фичи Fluxer, которые не вырезаны, а спрятаны до
  * своих команд. Точки входа проверяют флаг здесь; позже флаги придут из GetInstanceInfo.
@@ -6,8 +9,10 @@
 export const KitsulanCapabilities = {
 	/** Жалобы администраторам инстанса. */
 	reports: false,
-	/** Файлы в сообщениях: загрузка блобов в Ambershard — Ш6 (Р67); текст отправляется и так. */
-	attachments: false,
+	/** Файлы в сообщениях (Ш6а) — когда у инстанса есть узел Kitsunebi (`GetInstanceInfo.files_url`). */
+	get attachments(): boolean {
+		return currentFilesUrl() !== null;
+	},
 	/** Закладки на сообщения (Р58 «может появиться» — пока спрятаны). */
 	savedMessages: false,
 	/** Предложения скачать приложение: у Fluxer — его собственные, наши — с оболочкой Tauri (Ш5.5). */

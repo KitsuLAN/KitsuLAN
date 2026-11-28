@@ -8,6 +8,7 @@ import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
 import {MessageReferenceTypes, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {
+	MessageAttachment,
 	MessageMention,
 	MessageReaction,
 	MessageReference,
@@ -39,6 +40,7 @@ interface Parties {
 	user(userId: bigint): User | undefined;
 	member(userId: bigint): Member | undefined;
 	fluxerNonce(nonce: bigint): string | undefined;
+	attachmentUrl(guildId: bigint, channelId: bigint, hex: string): string | null;
 }
 
 function parties(source: MessageParties, context: TranslateContext): Parties {
@@ -48,6 +50,7 @@ function parties(source: MessageParties, context: TranslateContext): Parties {
 		user: (userId) => users.get(userId) ?? context.user(userId),
 		member: (userId) => members.get(userId),
 		fluxerNonce: (nonce) => context.fluxerNonce(nonce),
+		attachmentUrl: (guildId, channelId, hex) => context.attachmentUrl(guildId, channelId, hex),
 	};
 }
 
@@ -109,10 +112,37 @@ function messageReference(message: Message, reply: ReplyPreview): MessageReferen
 	};
 }
 
+const hexOf = (bytes: Uint8Array): string => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+const base64Of = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
+
 /**
- * Сообщение для Fluxer. Время создания — из snowflake. Вложения — с Ш6: адресов блобов
- * Ambershard у Fluxer пока нет.
+ * Вложения ядра (Ш6а) в вид Fluxer. Адрес один и для ленты, и для просмотра: Fluxer просит размер
+ * параметрами адреса, уменьшенную копию по ним выбирает Kitsunebi (Р210). Своих id у вложений ядра
+ * нет — id от id сообщения и номера. Без узла Kitsunebi вложения не показываются.
  */
+function attachments(message: Message, known: Parties): Array<MessageAttachment> {
+	const result: Array<MessageAttachment> = [];
+	message.attachments.forEach((attachment, index) => {
+		const hex = hexOf(attachment.blake3);
+		const url = known.attachmentUrl(message.guildId, message.channelId, hex);
+		if (url === null) return;
+		result.push({
+			id: id(message.messageId + BigInt(index)),
+			filename: attachment.fileName,
+			...(attachment.mimeType !== '' && {content_type: attachment.mimeType}),
+			content_hash: hex,
+			size: Number(attachment.sizeBytes),
+			url,
+			proxy_url: url,
+			...(attachment.width > 0 && attachment.height > 0 && {width: attachment.width, height: attachment.height}),
+			...(attachment.thumbhash.length > 0 && {placeholder: base64Of(attachment.thumbhash)}),
+			flags: 0,
+		});
+	});
+	return result;
+}
+
+/** Сообщение для Fluxer. Время создания — из snowflake. */
 export function wireMessage(message: Message, source: MessageParties, context: TranslateContext): WireMessage {
 	return translateWith(parties(source, context), message);
 }
@@ -153,6 +183,7 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		mention_everyone: message.mentionEveryone,
 		mentions,
 		mention_roles: message.mentionRoleIds.map(id),
+		attachments: attachments(message, known),
 		...(nonce !== undefined && {nonce}),
 		...(reply !== undefined && {
 			message_reference: messageReference(message, reply),

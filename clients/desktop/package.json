@@ -179,6 +179,7 @@
 		"@fluxer/schema": "workspace:*",
 		"@fluxer/snowflake": "workspace:*",
 		"@fluxer/voice_engine_v2": "workspace:*",
+		"@kitsulan/files": "workspace:*",
 		"@kitsulan/layout": "workspace:*",
 		"@kitsulan/workspace": "workspace:*",
 		"@kitsulan/proto": "link:../../packages/proto-ts",

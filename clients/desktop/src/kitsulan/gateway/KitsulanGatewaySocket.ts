@@ -13,6 +13,7 @@ import {
 	VoiceSignalSendResult,
 } from '@app/features/gateway/transport/GatewaySocket';
 import type {GatewayGuildSubscriptions} from '@app/features/gateway/transport/GatewaySubscriptionLedger';
+import {ATTACHMENT_URL_REFRESH_MARGIN_MS} from '@app/features/messaging/utils/AttachmentCdnUrl';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import type {GatewayCustomStatusPayload} from '@app/features/user/state/CustomStatus';
 import {DeferredEmits} from '@app/kitsulan/gateway/DeferredEmits';
@@ -30,10 +31,12 @@ import {deviceLocale, id, snowflake} from '@app/kitsulan/rest/Convert';
 import {type MutationKind, mutationField} from '@app/kitsulan/rest/Mutations';
 import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
 import HomeStore from '@app/kitsulan/home/HomeStore';
+import {instanceFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
 import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {GatewayCloseCodes} from '@fluxer/constants/src/GatewayConstants';
+import {AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
 import {
 	ClientFrameSchema,
 	type Event,
@@ -86,7 +89,12 @@ export class KitsulanGatewaySocket
 	implements GatewaySocket, BridgeGateway
 {
 	private readonly log: Logger;
-	private readonly mirror = new SessionMirror();
+	/** Билеты на вложения (Ш6а): меняются раньше, чем Fluxer начнёт продлевать адреса с ними. */
+	readonly attachmentTickets = new AttachmentTickets(
+		() => instanceFilesUrl(this.options.rpcBaseUrl),
+		ATTACHMENT_URL_REFRESH_MARGIN_MS,
+	);
+	private readonly mirror = new SessionMirror(this.attachmentTickets);
 	private readonly emits: DeferredEmits;
 	private core: GatewayCore | null = null;
 	/** Мутации интерфейса без ответа сервера: id ядра → промис моста (Ш5.3г). */

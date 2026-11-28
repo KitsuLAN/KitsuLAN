@@ -7,6 +7,7 @@ import type {MutationKind} from '@app/kitsulan/rest/Mutations';
 import {createKitsulanApi, type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Code, ConnectError} from '@connectrpc/connect';
+import type {AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
 import type {MutationResult} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
@@ -50,6 +51,8 @@ export interface BridgeGateway {
 	userSettingsObserved(settings: UserSettings): void;
 	/** Показать Fluxer настройки, известные сессии: его изменение не применилось, у ядра новее. */
 	refreshUserSettings(): void;
+	/** Билеты на вложения учётной записи (Ш6а): мост берёт их у ядра, переводчик строит по ним адреса. */
+	readonly attachmentTickets: AttachmentTickets;
 }
 
 export interface BridgeRequest {
@@ -66,6 +69,8 @@ export interface BridgeRequest {
 	/** null — шлюза ещё нет или запрос к другому инстансу. */
 	readonly gateway: BridgeGateway | null;
 	readonly signal?: AbortSignal;
+	/** Ход отправки тела: у Fluxer — загрузки файлов сообщения. */
+	readonly onProgress?: (event: ProgressEvent) => void;
 }
 
 export type BridgeHandler = (request: BridgeRequest) => Promise<unknown>;
@@ -134,6 +139,7 @@ export async function bridgeRequest<T>(
 			// Шлюз — у инстанса текущей учётной записи; полный адрес чужого инстанса его не получает.
 			gateway: baseUrl !== null && target.base === baseUrl.replace(/\/+$/, '') ? gateway : null,
 			signal: options.signal,
+			...(options.onProgress !== undefined && {onProgress: options.onProgress}),
 		});
 		return {ok: true, status: body === undefined ? 204 : 200, headers: {}, body: body as T};
 	} catch (error) {

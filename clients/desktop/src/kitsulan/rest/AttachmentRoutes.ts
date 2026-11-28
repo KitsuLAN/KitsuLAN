@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Вложения (Ш6а): байты идут прямо в Kitsunebi, ядро выдаёт паспорта и ставит ссылки.
+// - Отправка: Fluxer шлёт сообщение с файлами одним multipart-запросом; мост снимает с картинок
+//   метаданные (Р200), берёт у ядра паспорт загрузки на каждый файл, грузит его в Kitsunebi и
+//   отправляет сообщение с BLAKE3 файлов.
+// - Показ: адреса файлов несут билет (Р199). Билет канала мост берёт у ядра до перевода сообщений с
+//   вложениями, а когда Fluxer продлевает адреса (`refresh-urls`), — заново: ядро проверяет, что
+//   человек всё ещё видит канал.
+
+import {
+	type BridgeRequest,
+	fluxerError,
+	type Route,
+	requireGateway,
+	route,
+} from '@app/kitsulan/rest/RestBridge';
+import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
+import type {AttachmentTicket} from '@kitsulan/files/src/AttachmentTickets';
+import {
+	attachmentNamespace,
+	type KitsunebiFile,
+	kitsunebiFileUrl,
+	parseKitsunebiFile,
+} from '@kitsulan/files/src/KitsunebiUrl';
+import {
+	FORMAT_HEAD_BYTES,
+	hasMetadataFormat,
+	stripImageMetadata,
+} from '@kitsulan/files/src/metadata/StripMetadata';
+import type {MessageInitShape} from '@bufbuild/protobuf';
+import type {AttachmentRefSchema, Message} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+
+type Body = Record<string, unknown>;
+
+/** Канал с гильдией: так ядро и Kitsunebi знают неймспейс. */
+export interface AttachmentChannel {
+	readonly guildId: bigint;
+	readonly channelId: bigint;
+}
+
+// --- Отправка ---
+
+interface OutgoingFile {
+	readonly file: Blob;
+	readonly name: string;
+}
+
+/**
+ * Тело multipart Fluxer: `payload_json` — то же, что JSON без файлов; `files[n]` — файлы, а
+ * `attachments[i].id` — номер `n` файла, `filename` — имя, которое человек мог поменять.
+ */
+export function readMultipart(request: BridgeRequest, form: FormData): {body: Body; files: Array<OutgoingFile>} {
+	let body: Body;
+	try {
+		const payload = form.get('payload_json');
+		body = typeof payload === 'string' ? (JSON.parse(payload) as Body) : {};
+	} catch {
+		throw fluxerError(request.method, request.path, 400, APIErrorCodes.INVALID_FORM_BODY, 'Тело сообщения не JSON');
+	}
+	const names = new Map<string, string>();
+	if (Array.isArray(body.attachments)) {
+		for (const entry of body.attachments as Array<{id?: unknown; filename?: unknown}>) {
+			if (typeof entry?.filename === 'string' && entry.filename !== '') names.set(String(entry.id), entry.filename);
+		}
+	}
+	const files: Array<{index: number; file: OutgoingFile}> = [];
+	for (const [key, value] of form.entries()) {
+		const index = /^files\[(\d+)\]$/u.exec(key)?.[1];
+		if (index === undefined || typeof value === 'string') continue;
+		files.push({index: Number(index), file: {file: value, name: names.get(index) ?? value.name}});
+	}
+	files.sort((a, b) => a.index - b.index);
+	return {body, files: files.map((entry) => entry.file)};
+}
+
+/** Картинка без метаданных; прочее — как есть, не читая целиком. */
+async function cleaned(file: Blob): Promise<Blob> {
+	const head = new Uint8Array(await file.slice(0, FORMAT_HEAD_BYTES).arrayBuffer());
+	if (!hasMetadataFormat(head)) return file;
+	const bytes = new Uint8Array(await file.arrayBuffer());
+	const stripped = stripImageMetadata(bytes);
+	return stripped === bytes ? file : new Blob([stripped as Uint8Array<ArrayBuffer>], {type: file.type});
+}
+
+interface Uploaded {
+	readonly blake3: string;
+}
+
+class KitsunebiRefused extends Error {
+	constructor(
+		readonly status: number,
+		readonly code: string | null,
+	) {
+		super(`Kitsunebi: ${status} ${code ?? ''}`);
+	}
+}
+
+/** `PUT` файла в Kitsunebi; `fetch` хода отправки не сообщает, поэтому XHR. */
+function put(
+	url: string,
+	passport: string,
+	body: Blob,
+	onProgress: (loaded: number) => void,
+	signal: AbortSignal | undefined,
+): Promise<Uploaded> {
+	return new Promise((resolve, reject) => {
+		if (signal?.aborted) {
+			reject(signal.reason);
+			return;
+		}
+		const xhr = new XMLHttpRequest();
+		const abort = () => xhr.abort();
+		const settle = () => signal?.removeEventListener('abort', abort);
+		xhr.open('PUT', url);
+		xhr.setRequestHeader('Authorization', `Bearer ${passport}`);
+		xhr.responseType = 'json';
+		xhr.upload.onprogress = (event) => onProgress(event.loaded);
+		xhr.onload = () => {
+			settle();
+			const response = xhr.response as {blake3?: unknown} | null;
+			if (xhr.status === 201 && typeof response?.blake3 === 'string') resolve({blake3: response.blake3});
+			else reject(new KitsunebiRefused(xhr.status, xhr.getResponseHeader('kitsunebi-error')));
+		};
+		xhr.onerror = () => {
+			settle();
+			reject(new KitsunebiRefused(0, null));
+		};
+		xhr.onabort = () => {
+			settle();
+			reject(signal?.reason ?? new DOMException('Загрузка отменена', 'AbortError'));
+		};
+		signal?.addEventListener('abort', abort, {once: true});
+		xhr.send(body);
+	});
+}
+
+function uploadError(request: BridgeRequest, error: unknown): unknown {
+	if (!(error instanceof KitsunebiRefused)) return error;
+	if (error.status === 413) {
+		const code = APIErrorCodes.FILE_SIZE_TOO_LARGE;
+		return fluxerError(request.method, request.path, 413, code, 'Файл больше предела инстанса');
+	}
+	const code = APIErrorCodes.SERVICE_UNAVAILABLE;
+	return fluxerError(request.method, request.path, 503, code, 'Хранилище файлов не приняло файл');
+}
+
+const hexToBytes = (hex: string): Uint8Array => Uint8Array.from(hex.match(/../gu) ?? [], (pair) => parseInt(pair, 16));
+
+/**
+ * Загрузить файлы сообщения по одному; ход — общий по всем. Возвращает ссылки для `SendMessage`.
+ * Файл без ссылки в сообщении Kitsunebi уберёт сам через сутки (Р205).
+ */
+export async function uploadFiles(
+	request: BridgeRequest,
+	channelId: bigint,
+	files: ReadonlyArray<OutgoingFile>,
+): Promise<Array<MessageInitShape<typeof AttachmentRefSchema>>> {
+	const blobs = await Promise.all(files.map((entry) => cleaned(entry.file)));
+	const total = blobs.reduce((sum, blob) => sum + blob.size, 0);
+	let done = 0;
+	const report = (loaded: number) =>
+		request.onProgress?.(new ProgressEvent('progress', {lengthComputable: total > 0, loaded: done + loaded, total}));
+	const refs: Array<MessageInitShape<typeof AttachmentRefSchema>> = [];
+	for (const [index, blob] of blobs.entries()) {
+		const upload = await request.api.message.requestAttachmentUpload(
+			{channelId, sizeBytes: BigInt(blob.size)},
+			{signal: request.signal},
+		);
+		const uploaded = await put(upload.uploadUrl, upload.passport, blob, report, request.signal).catch(
+			(error: unknown) => {
+				throw uploadError(request, error);
+			},
+		);
+		done += blob.size;
+		report(0);
+		refs.push({blake3: hexToBytes(uploaded.blake3), fileName: files[index].name});
+	}
+	return refs;
+}
+
+// --- Билеты ---
+
+const ticketOf = (response: {blobUrl: string; passport: string; expiresAtMs: bigint}): AttachmentTicket => ({
+	blobUrl: response.blobUrl,
+	passport: response.passport,
+	expiresAtMs: Number(response.expiresAtMs),
+});
+
+/** Билет канала у ядра, если сессии нечем открыть его файлы; ядро отказало — без билета. */
+export async function fetchTicket(request: BridgeRequest, channel: AttachmentChannel): Promise<AttachmentTicket | null> {
+	const tickets = requireGateway(request).attachmentTickets;
+	const known = tickets.current(channel.guildId, channel.channelId, Date.now());
+	if (known !== undefined) return known;
+	try {
+		const response = await request.api.message.getAttachmentTicket(
+			{channelId: channel.channelId},
+			{signal: request.signal},
+		);
+		const ticket = ticketOf(response);
+		tickets.observe(channel.guildId, channel.channelId, ticket);
+		return ticket;
+	} catch (error) {
+		if (request.signal?.aborted) throw error;
+		console.warn('[kitsulan] нет билета на вложения канала', channel.channelId, error);
+		return null;
+	}
+}
+
+/**
+ * Билеты для сообщений с вложениями — до их перевода: иначе адреса придут без билета и Fluxer
+ * сначала продлит их. Без вложений ядра не спрашивает.
+ */
+export async function ticketsFor(request: BridgeRequest, messages: ReadonlyArray<Message>): Promise<void> {
+	const channels = new Map<bigint, AttachmentChannel>();
+	for (const message of messages) {
+		if (message.attachments.length === 0) continue;
+		channels.set(message.channelId, {guildId: message.guildId, channelId: message.channelId});
+	}
+	if (channels.size === 0 || request.gateway === null) return;
+	// Один билет на неймспейс: каналы одного сообщества хватит спросить через один.
+	const byNamespace = new Map<string, AttachmentChannel>();
+	for (const channel of channels.values()) {
+		byNamespace.set(attachmentNamespace(channel.guildId, channel.channelId), channel);
+	}
+	await Promise.all([...byNamespace.values()].map((channel) => fetchTicket(request, channel)));
+}
+
+export const ATTACHMENT_ROUTES: ReadonlyArray<Route> = [
+	/**
+	 * Продление адресов (`AttachmentUrlRefresher` Fluxer): по каналу из адреса — билет ядра, ядро
+	 * проверяет доступ к каналу. Адрес чужого узла, без канала или не того неймспейса не продлевается.
+	 */
+	route('POST', '/attachments/refresh-urls', async (request) => {
+		const gateway = requireGateway(request);
+		const urls = (request.body as Body | null)?.attachment_urls;
+		if (!Array.isArray(urls)) {
+			throw fluxerError(request.method, request.path, 400, APIErrorCodes.INVALID_FORM_BODY, 'Нет списка адресов');
+		}
+		const filesUrl = gateway.attachmentTickets.filesUrl();
+		const files = new Map<string, KitsunebiFile & {readonly channelId: bigint}>();
+		const channels = new Map<bigint, Promise<AttachmentTicket | null>>();
+		for (const url of urls) {
+			if (typeof url !== 'string' || filesUrl === null) continue;
+			const file = parseKitsunebiFile(url, filesUrl);
+			if (file === null || file.channelId === null) continue;
+			const guildId = gateway.guildOf(file.channelId);
+			if (guildId === undefined) continue;
+			files.set(url, {...file, channelId: file.channelId});
+			if (!channels.has(file.channelId)) {
+				channels.set(file.channelId, fetchTicket(request, {guildId, channelId: file.channelId}));
+			}
+		}
+		const refreshed: Array<{original: string; refreshed: string}> = [];
+		for (const [original, file] of files) {
+			const ticket = await channels.get(file.channelId);
+			if (ticket == null || ticket.blobUrl !== file.blobUrl) continue;
+			const url = new URL(kitsunebiFileUrl(ticket.blobUrl, file.hex, file.channelId, ticket.passport));
+			// Прочие параметры адреса (размер для Kitsunebi) остаются.
+			for (const [key, value] of new URL(original).searchParams) {
+				if (!url.searchParams.has(key)) url.searchParams.append(key, value);
+			}
+			refreshed.push({original, refreshed: url.toString()});
+		}
+		return {refreshed_urls: refreshed};
+	}),
+];
