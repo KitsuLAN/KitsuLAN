@@ -1,0 +1,14 @@
+# Хук ввода macOS для оболочки Tauri (Ш7в, Р271): из fluxer_desktop/native/macos-input-hook и
+# mac-tcc без napi (clients/NOTICE.md).
+[package]
+name = "kitsulan-macos-input-hook"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10.1"
+core-graphics = "0.25.0"
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGEvent"] }
+objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "hidsystem"] }

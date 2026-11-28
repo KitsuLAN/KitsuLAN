@@ -21,6 +21,11 @@ Public License версии 3 или более поздней (`LICENSE`); из
 - Сборка WASM — `tools/ci/src/app_wasm.rs` и часть `tools/ci/src/common.rs` →
   `clients/tools/wasm_build`, без изменений; профили Cargo — из `Cargo.toml` Fluxer.
 
+- Хуки ввода для push-to-talk вне фокуса (Ш7в): `fluxer_desktop/native/macos-input-hook` и часть
+  `mac-tcc` → `clients/native/macos-input-hook`, `fluxer_desktop/native/windows-input-hook` →
+  `clients/native/windows-input-hook` — на том же коммите; без обвязки napi (события — в обработчик
+  Rust), остальное без изменений.
+
 Все правки KitsuLAN — в истории git после коммита импорта.
 
 ## Сторонние ресурсы

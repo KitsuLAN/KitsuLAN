@@ -1,5 +1,5 @@
 # Рабочее пространство Rust клиента: ядро клиента KitsuLAN (core, Р64), WASM-крейты из Fluxer и
-# утилита их сборки; позже — оболочка Tauri (Ш5.5). Профили — как в Cargo.toml Fluxer (clients/NOTICE.md).
+# утилита их сборки; хуки ввода и оболочка Tauri (Ш7в, Р254). Профили — как в Cargo.toml Fluxer (clients/NOTICE.md).
 [workspace]
 resolver = "3"
 members = [
@@ -8,6 +8,8 @@ members = [
 	"packages/markdown_parser/rust",
 	"desktop/rust/libfluxcore",
 	"desktop/rust/libfluxwebp",
+	"native/macos-input-hook",
+	"native/windows-input-hook",
 ]
 exclude = ["packages/markdown_parser/rust/fuzz"]
 
