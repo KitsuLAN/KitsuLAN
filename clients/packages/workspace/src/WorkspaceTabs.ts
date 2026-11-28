@@ -4,6 +4,10 @@
 // адрес, новая открывается явно. Окно у аккаунта одно (Р109), поэтому у каждого места есть «своя»
 // вкладка — та, чей адрес окно сейчас показывает; переход на другую вкладку того же места ведёт окно
 // на её адрес. Модуль без React и DOM: те же правила потом повторит GPUI.
+//
+// Сплит (Р181): до трёх панелей в ряд, в каждой — окно своего аккаунта (аккаунт живёт в одной панели,
+// Р164). Панель в фокусе — место активной вкладки; вкладка аккаунта, которого нет на экране, встаёт в
+// панель в фокусе. Ширины — долями (`weight`), пиксели решает отрисовщик.
 
 /** Подпись вкладки — её присылает окно: оно знает каналы, сообщества и собеседников. */
 export interface TabLabel {
@@ -23,6 +27,12 @@ export interface Tab {
 	readonly label: TabLabel | null;
 }
 
+/** Панель сплита: окно места и доля ширины. */
+export interface Pane {
+	readonly slotId: string;
+	readonly weight: number;
+}
+
 export interface Workspace {
 	readonly tabs: ReadonlyArray<Tab>;
 	readonly activeTabId: string | null;
@@ -30,9 +40,13 @@ export interface Workspace {
 	readonly frameTabs: Readonly<Record<string, string>>;
 	/** Недавние вкладки, первая — самая свежая: кого показать при выборе места. */
 	readonly recent: ReadonlyArray<string>;
+	/** Панели сплита слева направо; пусто — одна панель, место активной вкладки. */
+	readonly panes: ReadonlyArray<Pane>;
 }
 
-export const EMPTY_WORKSPACE: Workspace = {tabs: [], activeTabId: null, frameTabs: {}, recent: []};
+export const MAX_PANES = 3;
+
+export const EMPTY_WORKSPACE: Workspace = {tabs: [], activeTabId: null, frameTabs: {}, recent: [], panes: []};
 
 export function activeTab(workspace: Workspace): Tab | null {
 	return workspace.tabs.find((tab) => tab.id === workspace.activeTabId) ?? null;
@@ -48,16 +62,47 @@ function withoutKey(record: Readonly<Record<string, string>>, key: string): Reco
 	return next;
 }
 
-/** Сделать вкладку активной: её окно показывает её адрес, она — самая свежая. */
+/**
+ * Сделать вкладку активной: её окно показывает её адрес, она — самая свежая. При сплите её место
+ * получает фокус; места нет на экране — оно встаёт вместо места в фокусе.
+ */
 export function activateTab(workspace: Workspace, id: string): Workspace {
 	const tab = tabById(workspace, id);
 	if (tab === null) return workspace;
+	let panes = workspace.panes;
+	if (panes.length > 0 && !panes.some((pane) => pane.slotId === tab.slotId)) {
+		const focused = activeTab(workspace)?.slotId;
+		const at = panes.findIndex((pane) => pane.slotId === focused);
+		const replaced = at < 0 ? panes.length - 1 : at;
+		panes = panes.map((pane, index) => (index === replaced ? {...pane, slotId: tab.slotId} : pane));
+	}
 	return {
 		...workspace,
 		activeTabId: id,
 		frameTabs: {...workspace.frameTabs, [tab.slotId]: id},
 		recent: [id, ...workspace.recent.filter((other) => other !== id)],
+		panes,
 	};
+}
+
+/** Места на экране слева направо: панели сплита или одно место активной вкладки. */
+export function displayedSlots(workspace: Workspace): Array<string> {
+	if (workspace.panes.length > 0) return workspace.panes.map((pane) => pane.slotId);
+	const tab = activeTab(workspace);
+	return tab === null ? [] : [tab.slotId];
+}
+
+/** Убрать панель места; останется одна — сплита нет. */
+function withoutPane(panes: ReadonlyArray<Pane>, slotId: string): ReadonlyArray<Pane> {
+	const rest = panes.filter((pane) => pane.slotId !== slotId);
+	return rest.length <= 1 ? [] : rest;
+}
+
+/** Соседняя панель места: слева, нет — справа. */
+function neighbourPane(panes: ReadonlyArray<Pane>, slotId: string): string | null {
+	const at = panes.findIndex((pane) => pane.slotId === slotId);
+	if (at < 0) return null;
+	return panes[at - 1]?.slotId ?? panes[at + 1]?.slotId ?? null;
 }
 
 export interface OpenTab {
@@ -105,10 +150,18 @@ export function closeTab(workspace: Workspace, id: string): Workspace {
 		const fallback = recent.find((other) => tabs.some((tab) => tab.id === other && tab.slotId === closed.slotId));
 		frameTabs = fallback === undefined ? withoutKey(frameTabs, closed.slotId) : {...frameTabs, [closed.slotId]: fallback};
 	}
-	const next: Workspace = {...workspace, tabs, recent, frameTabs};
+	// Последняя вкладка места в сплите — уходит и его панель: окну без вкладки нечего показывать.
+	const slotEmptied = !tabs.some((tab) => tab.slotId === closed.slotId);
+	const neighbourSlot = slotEmptied ? neighbourPane(workspace.panes, closed.slotId) : null;
+	const panes = slotEmptied ? withoutPane(workspace.panes, closed.slotId) : workspace.panes;
+	const next: Workspace = {...workspace, tabs, recent, frameTabs, panes};
 	if (workspace.activeTabId !== id) return next;
-	const neighbour = tabs[Math.min(index, tabs.length - 1)];
-	return activateTab({...next, activeTabId: null}, neighbour.id);
+	// При сплите фокус остаётся в панели: своя следующая вкладка места или соседняя панель.
+	const inPane = workspace.panes.some((pane) => pane.slotId === closed.slotId);
+	const paneSlot = !inPane ? null : slotEmptied ? neighbourSlot : closed.slotId;
+	const paneTab = paneSlot === null ? undefined : frameTabs[paneSlot];
+	const neighbour = paneTab ?? tabs[Math.min(index, tabs.length - 1)].id;
+	return activateTab({...next, activeTabId: null}, neighbour);
 }
 
 /** Переставить вкладку на место `index` (перетаскивание). */
@@ -157,14 +210,65 @@ export function showSlot(workspace: Workspace, slotId: string, path: string, new
 	return openTab(workspace, {id: newId, slotId, path, activate: true});
 }
 
-/** Место убрали из колонки — его вкладки уходят. */
+/** Место убрали из колонки — его вкладки и панель уходят. */
 export function removeSlot(workspace: Workspace, slotId: string): Workspace {
 	const tabs = workspace.tabs.filter((tab) => tab.slotId !== slotId);
 	const recent = workspace.recent.filter((id) => tabs.some((tab) => tab.id === id));
-	const next: Workspace = {...workspace, tabs, recent, frameTabs: withoutKey(workspace.frameTabs, slotId)};
+	const neighbourSlot = neighbourPane(workspace.panes, slotId);
+	const frameTabs = withoutKey(workspace.frameTabs, slotId);
+	const next: Workspace = {...workspace, tabs, recent, frameTabs, panes: withoutPane(workspace.panes, slotId)};
 	if (tabs.some((tab) => tab.id === workspace.activeTabId)) return next;
-	const fallback = recent[0] ?? tabs[0]?.id;
+	const fallback = (neighbourSlot === null ? undefined : frameTabs[neighbourSlot]) ?? recent[0] ?? tabs[0]?.id;
 	return fallback === undefined ? {...next, activeTabId: null} : activateTab({...next, activeTabId: null}, fallback);
+}
+
+/**
+ * «Открыть рядом» (Р181): место вкладки — новой панелью справа (или слева) от панели в фокусе, фокус —
+ * ей. Место
+ * уже на экране — просто фокус; то же место, что в фокусе, — не сплит оболочки (два канала одного
+ * аккаунта рядом — сплит внутри его окна). Панелей уже три — заменяется крайняя справа не в фокусе.
+ */
+export function openBeside(workspace: Workspace, tabId: string, side: 'left' | 'right' = 'right'): Workspace {
+	const tab = tabById(workspace, tabId);
+	const focused = activeTab(workspace);
+	if (tab === null || focused === null || tab.slotId === focused.slotId) return workspace;
+	if (workspace.panes.some((pane) => pane.slotId === tab.slotId)) return activateTab(workspace, tabId);
+	const panes = workspace.panes.length > 0 ? [...workspace.panes] : [{slotId: focused.slotId, weight: 1}];
+	const weight = panes.reduce((sum, pane) => sum + pane.weight, 0) / panes.length;
+	if (panes.length >= MAX_PANES) {
+		// Крайняя справа панель не в фокусе: в фокусе всегда одна, так что такая есть.
+		const index = panes.findLastIndex((pane) => pane.slotId !== focused.slotId);
+		panes[index] = {slotId: tab.slotId, weight: panes[index].weight};
+	} else {
+		const at = panes.findIndex((pane) => pane.slotId === focused.slotId);
+		panes.splice(side === 'right' ? at + 1 : at, 0, {slotId: tab.slotId, weight});
+	}
+	return activateTab({...workspace, panes}, tabId);
+}
+
+/** Закрыть панель места (вкладки остаются); фокус — соседней панели. */
+export function closePane(workspace: Workspace, slotId: string): Workspace {
+	if (!workspace.panes.some((pane) => pane.slotId === slotId)) return workspace;
+	const neighbourSlot = neighbourPane(workspace.panes, slotId);
+	const next: Workspace = {...workspace, panes: withoutPane(workspace.panes, slotId)};
+	if (activeTab(workspace)?.slotId !== slotId || neighbourSlot === null) return next;
+	const tabId = workspace.frameTabs[neighbourSlot];
+	return tabId === undefined ? next : activateTab({...next, activeTabId: null}, tabId);
+}
+
+/** Доли панелей после перетаскивания ручки; длина — как у панелей, доли — больше нуля. */
+export function setPaneWeights(workspace: Workspace, weights: ReadonlyArray<number>): Workspace {
+	if (weights.length !== workspace.panes.length || weights.some((weight) => !(weight > 0))) return workspace;
+	return {...workspace, panes: workspace.panes.map((pane, index) => ({...pane, weight: weights[index]}))};
+}
+
+/** Окно места получило фокус (щелчок в панели): его вкладка — активная. */
+export function focusSlot(workspace: Workspace, slotId: string): Workspace {
+	if (activeTab(workspace)?.slotId === slotId || !workspace.panes.some((pane) => pane.slotId === slotId)) {
+		return workspace;
+	}
+	const tabId = workspace.frameTabs[slotId];
+	return tabId === undefined ? workspace : activateTab(workspace, tabId);
 }
 
 /** Подпись пришла от окна места — всем его вкладкам с этим адресом. */
@@ -216,8 +320,30 @@ export function restoreWorkspace(raw: unknown, slotIds: ReadonlySet<string>): Wo
 	}
 	const activeTabId =
 		typeof stored.activeTabId === 'string' && ids.has(stored.activeTabId) ? stored.activeTabId : (tabs[0]?.id ?? null);
-	const workspace: Workspace = {tabs, activeTabId: null, frameTabs, recent};
+	const activeSlot = tabs.find((tab) => tab.id === activeTabId)?.slotId;
+	const panes = restorePanes(stored.panes, tabs);
+	// Место активной вкладки не на экране — сплит не восстанавливается.
+	const workspace: Workspace = {
+		tabs,
+		activeTabId: null,
+		frameTabs,
+		recent,
+		panes: panes.some((pane) => pane.slotId === activeSlot) ? panes : [],
+	};
 	return activeTabId === null ? workspace : activateTab(workspace, activeTabId);
+}
+
+function restorePanes(raw: unknown, tabs: ReadonlyArray<Tab>): ReadonlyArray<Pane> {
+	if (!Array.isArray(raw)) return [];
+	const panes: Array<Pane> = [];
+	for (const item of raw.slice(0, MAX_PANES)) {
+		if (typeof item !== 'object' || item === null) return [];
+		const pane = item as Partial<Record<keyof Pane, unknown>>;
+		if (typeof pane.slotId !== 'string' || typeof pane.weight !== 'number' || !(pane.weight > 0)) return [];
+		if (!tabs.some((tab) => tab.slotId === pane.slotId) || panes.some((other) => other.slotId === pane.slotId)) return [];
+		panes.push({slotId: pane.slotId, weight: pane.weight});
+	}
+	return panes.length <= 1 ? [] : panes;
 }
 
 function restoreTab(raw: unknown, slotIds: ReadonlySet<string>): Array<Tab> {

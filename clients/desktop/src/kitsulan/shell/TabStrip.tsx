@@ -2,7 +2,8 @@
 // Полоса вкладок оболочки (Ш5.4г, Р180): одна на все инстансы. Ярлык — значок канала или
 // собеседника (нет — буквы), подпись и упоминания; подсказка — где вкладка: сообщество и инстанс.
 // Щелчок выбирает, средняя кнопка и крестик закрывают (последнюю — нельзя), перетаскивание меняет
-// порядок, «+» открывает главную инстанса активной вкладки.
+// порядок, «+» открывает главную инстанса активной вкладки. Меню вкладки и перетаскивание к краю окон —
+// «Открыть рядом» (сплит, Р181).
 
 import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
 import {initials} from '@app/kitsulan/home/initials';
@@ -11,13 +12,24 @@ import type {ShellState} from '@app/kitsulan/shell/ShellSlots';
 import {shellText} from '@app/kitsulan/shell/ShellText';
 import styles from '@app/kitsulan/shell/TabStrip.module.css';
 import type {Tab} from '@kitsulan/workspace/src/WorkspaceTabs';
-import {type DragEvent, useState, useSyncExternalStore} from 'react';
+import {type DragEvent, useEffect, useState, useSyncExternalStore} from 'react';
 
-const DRAG_TYPE = 'application/x-kitsulan-tab';
+/** Тип данных перетаскивания вкладки: его принимают полоса (порядок) и края окон (сплит). */
+export const TAB_DRAG_TYPE = 'application/x-kitsulan-tab';
 
 interface TabStripProps {
 	readonly workspace: ShellWorkspace;
 	readonly slots: ShellState;
+	/** Узкий экран: сплита нет — нет и «Открыть рядом». */
+	readonly narrow: boolean;
+	/** Начали или закончили тащить вкладку — края окон принимают её. */
+	readonly onDragTab: (tabId: string | null) => void;
+}
+
+interface TabMenu {
+	readonly tabId: string;
+	readonly x: number;
+	readonly y: number;
 }
 
 function tooltip(tab: Tab, instanceName: string | null): string {
@@ -25,22 +37,39 @@ function tooltip(tab: Tab, instanceName: string | null): string {
 	return [tab.label?.title ?? tab.path, ...new Set(where)].join(' — ');
 }
 
-export function TabStrip({workspace, slots}: TabStripProps) {
+export function TabStrip({workspace, slots, narrow, onDragTab}: TabStripProps) {
 	const {workspace: state, counters} = useSyncExternalStore(workspace.subscribe, workspace.snapshot);
 	const [dropIndex, setDropIndex] = useState<number | null>(null);
+	const [menu, setMenu] = useState<TabMenu | null>(null);
+
+	useEffect(() => {
+		if (menu === null) return;
+		const close = () => setMenu(null);
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') close();
+		};
+		window.addEventListener('pointerdown', close);
+		window.addEventListener('blur', close);
+		window.addEventListener('keydown', onKey);
+		return () => {
+			window.removeEventListener('pointerdown', close);
+			window.removeEventListener('blur', close);
+			window.removeEventListener('keydown', onKey);
+		};
+	}, [menu]);
 	const severalInstances = new Set(state.tabs.map((tab) => tab.slotId)).size > 1;
 	const closable = state.tabs.length > 1;
 	const active = state.tabs.find((tab) => tab.id === state.activeTabId);
 
 	const dropAt = (event: DragEvent<HTMLElement>, index: number) => {
-		if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+		if (!event.dataTransfer.types.includes(TAB_DRAG_TYPE)) return;
 		event.preventDefault();
 		const rect = event.currentTarget.getBoundingClientRect();
 		setDropIndex(event.clientX < rect.left + rect.width / 2 ? index : index + 1);
 	};
 
 	const drop = (event: DragEvent<HTMLElement>) => {
-		const id = event.dataTransfer.getData(DRAG_TYPE);
+		const id = event.dataTransfer.getData(TAB_DRAG_TYPE);
 		if (id === '' || dropIndex === null) return;
 		event.preventDefault();
 		const from = state.tabs.findIndex((tab) => tab.id === id);
@@ -80,11 +109,19 @@ export function TabStrip({workspace, slots}: TabStripProps) {
 						].join(' ')}
 						draggable
 						onDragStart={(event) => {
-							event.dataTransfer.setData(DRAG_TYPE, tab.id);
+							event.dataTransfer.setData(TAB_DRAG_TYPE, tab.id);
 							event.dataTransfer.effectAllowed = 'move';
+							onDragTab(tab.id);
 						}}
 						onDragOver={(event) => dropAt(event, index)}
-						onDragEnd={() => setDropIndex(null)}
+						onDragEnd={() => {
+							setDropIndex(null);
+							onDragTab(null);
+						}}
+						onContextMenu={(event) => {
+							event.preventDefault();
+							setMenu({tabId: tab.id, x: event.clientX, y: event.clientY});
+						}}
 						onClick={() => workspace.activate(tab.id)}
 						onAuxClick={(event) => {
 							if (event.button === 1 && closable) workspace.close(tab.id);
@@ -138,6 +175,15 @@ export function TabStrip({workspace, slots}: TabStripProps) {
 					</div>
 				);
 			})}
+			{menu !== null && (
+				<TabContextMenu
+					menu={menu}
+					workspace={workspace}
+					narrow={narrow}
+					closable={closable}
+					onClose={() => setMenu(null)}
+				/>
+			)}
 			{active !== undefined && (
 				<button
 					type="button"
@@ -154,6 +200,58 @@ export function TabStrip({workspace, slots}: TabStripProps) {
 					</svg>
 				</button>
 			)}
+		</div>
+	);
+}
+
+/** Меню вкладки: «Открыть рядом» — для аккаунта не в фокусе, «Закрыть панель» — если он в сплите. */
+function TabContextMenu({
+	menu,
+	workspace,
+	narrow,
+	closable,
+	onClose,
+}: {
+	menu: TabMenu;
+	workspace: ShellWorkspace;
+	narrow: boolean;
+	closable: boolean;
+	onClose: () => void;
+}) {
+	const {workspace: state} = workspace.snapshot();
+	const tab = state.tabs.find((candidate) => candidate.id === menu.tabId);
+	const focusedSlot = state.tabs.find((candidate) => candidate.id === state.activeTabId)?.slotId;
+	if (tab === undefined) return null;
+	const items: Array<{label: string; run: () => void}> = [];
+	if (!narrow && tab.slotId !== focusedSlot && !state.panes.some((pane) => pane.slotId === tab.slotId)) {
+		items.push({label: shellText.openBeside, run: () => workspace.openBeside(tab.id, 'right')});
+	}
+	if (!narrow && state.panes.some((pane) => pane.slotId === tab.slotId)) {
+		items.push({label: shellText.closePane, run: () => workspace.closePane(tab.slotId)});
+	}
+	if (closable) items.push({label: shellText.closeTab, run: () => workspace.close(tab.id)});
+	if (items.length === 0) return null;
+	return (
+		<div
+			className={styles.menu}
+			role="menu"
+			style={{left: menu.x, top: menu.y}}
+			onPointerDown={(event) => event.stopPropagation()}
+		>
+			{items.map((item) => (
+				<button
+					key={item.label}
+					type="button"
+					role="menuitem"
+					className={styles.menuItem}
+					onClick={() => {
+						onClose();
+						item.run();
+					}}
+				>
+					{item.label}
+				</button>
+			))}
 		</div>
 	);
 }

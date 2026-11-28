@@ -43,7 +43,9 @@ export type FrameToShell =
 	/** Открыть адрес этого окна новой вкладкой: Ctrl+щелчок, средняя кнопка, пункт меню. */
 	| {readonly type: 'open-tab'; readonly path: string; readonly activate: boolean}
 	/** Alt+1…9 в окне: фокус почти всегда в окне, а вкладки — у оболочки. */
-	| {readonly type: 'tab-key'; readonly digit: number};
+	| {readonly type: 'tab-key'; readonly digit: number}
+	/** Окно получило фокус (щелчок в панели сплита): его вкладка — активная (Р181). */
+	| {readonly type: 'focused'};
 
 /** Что окно знает об адресе вкладки: подпись и счётчики. */
 export interface TabInfo {

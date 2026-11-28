@@ -9,14 +9,18 @@ import type {ShellSlots} from '@app/kitsulan/shell/ShellSlots';
 import {
 	activateTab,
 	activeTab,
+	closePane,
 	closeTab,
 	EMPTY_WORKSPACE,
+	focusSlot,
 	frameNavigated,
 	moveTab,
+	openBeside,
 	openTab,
 	removeSlot,
 	restoreWorkspace,
 	setLabel,
+	setPaneWeights,
 	showSlot,
 	tabForDigit,
 	type Workspace,
@@ -119,6 +123,24 @@ export class ShellWorkspace {
 		this.setWorkspace(moveTab(this.snapshotValue.workspace, tabId, index));
 	}
 
+	/** «Открыть рядом»: место вкладки — панелью сплита (Р181). */
+	openBeside(tabId: string, side: 'left' | 'right'): void {
+		this.setWorkspace(openBeside(this.snapshotValue.workspace, tabId, side));
+	}
+
+	closePane(slotId: string): void {
+		this.setWorkspace(closePane(this.snapshotValue.workspace, slotId));
+	}
+
+	setPaneWeights(weights: ReadonlyArray<number>): void {
+		this.setWorkspace(setPaneWeights(this.snapshotValue.workspace, weights));
+	}
+
+	/** Щелчок в окне или по шапке панели — фокус её месту. */
+	focusSlot(slotId: string): void {
+		this.setWorkspace(focusSlot(this.snapshotValue.workspace, slotId));
+	}
+
 	open(slotId: string, path: string, activate: boolean): void {
 		this.setWorkspace(openTab(this.snapshotValue.workspace, {id: crypto.randomUUID(), slotId, path, activate}));
 	}
@@ -138,6 +160,9 @@ export class ShellWorkspace {
 				return true;
 			case 'tab-key':
 				this.activateDigit(message.digit);
+				return true;
+			case 'focused':
+				this.focusSlot(slotId);
 				return true;
 			default:
 				return false;

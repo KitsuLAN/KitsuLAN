@@ -18,6 +18,10 @@ const TEXT = {
 		newTab: 'Новая вкладка — главная инстанса',
 		closeTab: 'Закрыть вкладку',
 		loading: 'Загрузка…',
+		openBeside: 'Открыть рядом',
+		closePane: 'Закрыть панель',
+		dropLeft: 'Открыть слева',
+		dropRight: 'Открыть справа',
 	},
 	en: {
 		addInstance: 'Add an instance',
@@ -34,6 +38,10 @@ const TEXT = {
 		newTab: 'New tab — instance home',
 		closeTab: 'Close tab',
 		loading: 'Loading…',
+		openBeside: 'Open beside',
+		closePane: 'Close pane',
+		dropLeft: 'Open on the left',
+		dropRight: 'Open on the right',
 	},
 } as const;
 
