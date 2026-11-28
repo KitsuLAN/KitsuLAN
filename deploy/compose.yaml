@@ -78,11 +78,33 @@ services:
       # Бюджет узла в байтах (пусто — 90 % диска с данными) и от скольких раздающих рой здоров (Ш6г).
       KITSUNEBI_MAX_BYTES: ${KITSUNEBI_MAX_BYTES:-}
       KITSUNEBI_HEALTHY_SEEDERS: ${KITSUNEBI_HEALTHY_SEEDERS:-2}
+      # Пир узла (Ш6д): возвращает отпущенные копии из роя и проверяет раздающих. Его API видно только
+      # во внутренней сети; адрес для раздающих — внешний `ip:порт` сервера (Р244).
+      KITSUNEBI_PEER_URL: http://kitsunebi-peer:4300
+      KITSUNEBI_PEER_TOKEN: ${KITSUNEBI_PEER_TOKEN:-kitsunebi-peer}
+      KITSUNEBI_PEER_ADDRESS: ${KITSUNEBI_PEER_ADDRESS:-kitsunebi-peer:6881}
+      KITSUNEBI_RECALL_DIR: /recall
     volumes:
       - kitsunebi:/data
       - issuer:/issuer:ro
+      - recall:/recall:ro
     ports:
       - "${KITSUNEBI_PORT:-4200}:4200"
+    restart: unless-stopped
+
+  # Пир узла Kitsunebi (Ш6д): libtorrent рядом с узлом. Порт 6881 TCP и UDP должен быть открыт снаружи
+  # (Р244): к нему подключаются раздающие за NAT.
+  kitsunebi-peer:
+    build:
+      context: ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#main}
+      dockerfile: peer/Dockerfile
+    environment:
+      KITSUNEBI_PEER_TOKEN: ${KITSUNEBI_PEER_TOKEN:-kitsunebi-peer}
+    volumes:
+      - recall:/recall
+    ports:
+      - "${KITSUNEBI_PEER_PORT:-6881}:6881/tcp"
+      - "${KITSUNEBI_PEER_PORT:-6881}:6881/udp"
     restart: unless-stopped
 
 volumes:
@@ -90,3 +112,4 @@ volumes:
   core:
   kitsunebi:
   issuer:
+  recall:
