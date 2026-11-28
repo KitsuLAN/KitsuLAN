@@ -39017,3 +39017,18 @@ msgstr "Layout not applied: {problem}"
 #: src/kitsulan/layout/ThemeLayoutField.tsx
 msgid "App layout"
 msgstr "App layout"
+
+#. Context menu item of a channel or conversation: show it next to the current chat.
+#: src/kitsulan/shell/ShellTabMenu.tsx
+msgid "Open beside"
+msgstr "Open beside"
+
+#. Context menu item of a channel or conversation: move its chat into its own browser window.
+#: src/kitsulan/shell/ShellTabMenu.tsx
+msgid "Open in a separate window"
+msgstr "Open in a separate window"
+
+#. Toast when the browser blocks the window a chat was moved into. Keep it short.
+#: src/kitsulan/shell/ChatPopout.tsx
+msgid "The browser did not open a separate window. Allow pop-ups for this site."
+msgstr "The browser did not open a separate window. Allow pop-ups for this site."

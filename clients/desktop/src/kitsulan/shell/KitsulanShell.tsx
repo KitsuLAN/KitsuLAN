@@ -5,7 +5,8 @@
 // экране и по настройке, без колонки — тогда инстансы списком под домиком в рейле окна (Р167).
 // Над окнами — вкладки из разных инстансов (Ш5.4г, Р180): видно окно места активной вкладки, выбор
 // вкладки ведёт окно на её адрес; на телефоне вкладок нет (Р182). Сплит (Р181) — до трёх окон рядом,
-// окна кладёт `ShellPanes`; видны окна панелей, фокус — у окна активной вкладки.
+// окна кладёт `ShellPanes`; видны окна панелей, фокус — у окна активной вкладки. Чат в отдельном окне
+// (Р185) открывает окно его аккаунта — оболочка говорит какой.
 
 import {LayoutView} from '@app/kitsulan/layout/LayoutView';
 import {
@@ -80,6 +81,8 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 	const watched = useRef(new Map<string, string>());
 	/** Чаты рядом, о которых окно места уже знает. */
 	const sentChats = useRef(new Map<string, string>());
+	/** Чат в отдельном окне, о котором окно места уже знает. */
+	const sentPopout = useRef(new Map<string, string | null>());
 	const narrow = useNarrow();
 	const listMode = narrow || state.presentation === 'list';
 	const [adding, setAdding] = useState(false);
@@ -126,6 +129,9 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 					const panes = chatPanes(workspace.snapshot().workspace, id);
 					sentChats.current.set(id, JSON.stringify(panes));
 					post(id, {type: 'chats', panes});
+					const popout = workspace.detachedPathOf(id);
+					sentPopout.current.set(id, popout);
+					post(id, {type: 'popout', path: popout});
 					const own = workspace.startPathOf(id);
 					if (startedAt.current.has(id) && own !== startedAt.current.get(id)) post(id, {type: 'navigate', path: own});
 				} else if (message.type === 'add-instance') {
@@ -152,15 +158,21 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 		for (const id of frames.current.keys()) post(id, {type: 'visibility', visible: displayed.includes(id)});
 	}, [displayedKey]);
 
-	// Выбрана вкладка — окно её места переходит на её адрес, если оно сейчас не там.
+	// Окно места показывает свою вкладку: выбрали другую, закрыли или вынесли его вкладку — окно
+	// переходит на адрес своей, если оно сейчас не там.
+	useEffect(() => {
+		for (const id of frames.current.keys()) {
+			const own = tabs.tabs.find((tab) => tab.id === tabs.frameTabs[id]);
+			const route = workspace.routeOf(id);
+			if (own !== undefined && route !== null && route !== own.path) post(id, {type: 'navigate', path: own.path});
+		}
+	}, [tabs]);
+
+	// Адресная строка — адрес активной вкладки, как в браузере: перезагрузка возвращает её же, а
+	// скопированный адрес ведёт на открытый канал.
 	const current = activeTab(tabs);
 	useEffect(() => {
-		if (current === null) return;
-		const route = workspace.routeOf(current.slotId);
-		if (route !== null && route !== current.path) post(current.slotId, {type: 'navigate', path: current.path});
-		// Адресная строка — адрес активной вкладки, как в браузере: перезагрузка возвращает её же, а
-		// скопированный адрес ведёт на открытый канал.
-		if (location.pathname !== current.path) history.replaceState(history.state, '', current.path);
+		if (current !== null && location.pathname !== current.path) history.replaceState(history.state, '', current.path);
 	}, [current?.id, current?.path]);
 
 	// Окну — адреса его вкладок: оно присылает подписи и счётчики.
@@ -184,6 +196,17 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 			post(id, {type: 'chats', panes});
 		}
 	}, [tabs]);
+
+	// Окну — его чат в отдельном окне (Р185) и просьбы поднять это окно.
+	useEffect(() => {
+		for (const id of frames.current.keys()) {
+			const path = workspace.detachedPathOf(id);
+			if (sentPopout.current.get(id) === path) continue;
+			sentPopout.current.set(id, path);
+			post(id, {type: 'popout', path});
+		}
+	}, [tabs]);
+	useEffect(() => workspace.onRaise((id) => post(id, {type: 'popout-raise'})), []);
 
 	// Alt+1…9, когда фокус в самой оболочке (полоса вкладок, колонка); из окон их пересылают окна.
 	useEffect(() => {

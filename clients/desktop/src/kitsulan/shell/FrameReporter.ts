@@ -3,7 +3,8 @@
 // перезапуск), упоминания и непрочитанное (как у значка приложения Fluxer); что выполняет —
 // «открой главную» по повторному щелчку по значку; что узнаёт — видно ли окно (Ш5.4б) и места
 // колонки для списка инстансов под домиком (Р167). Вкладки (Ш5.4г, Р180): окно сообщает свой адрес,
-// переходит на адрес выбранной вкладки и подписывает вкладки своего аккаунта.
+// переходит на адрес выбранной вкладки и подписывает вкладки своего аккаунта; держит чаты рядом и чат в
+// отдельном окне (`FrameChats`).
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
@@ -94,6 +95,12 @@ export function startFrameReporter(): () => void {
 				return;
 			case 'chats':
 				FrameChats.apply(message.panes);
+				return;
+			case 'popout':
+				FrameChats.applyPopout(message.path);
+				return;
+			case 'popout-raise':
+				FrameChats.raisePopout();
 				return;
 		}
 	});

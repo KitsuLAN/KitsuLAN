@@ -39017,3 +39017,18 @@ msgstr "Раскладка не применена: {problem}"
 #: src/kitsulan/layout/ThemeLayoutField.tsx
 msgid "App layout"
 msgstr "Раскладка"
+
+#. Context menu item of a channel or conversation: show it next to the current chat.
+#: src/kitsulan/shell/ShellTabMenu.tsx
+msgid "Open beside"
+msgstr "Открыть рядом"
+
+#. Context menu item of a channel or conversation: move its chat into its own browser window.
+#: src/kitsulan/shell/ShellTabMenu.tsx
+msgid "Open in a separate window"
+msgstr "В отдельное окно"
+
+#. Toast when the browser blocks the window a chat was moved into. Keep it short.
+#: src/kitsulan/shell/ChatPopout.tsx
+msgid "The browser did not open a separate window. Allow pop-ups for this site."
+msgstr "Браузер не открыл отдельное окно. Разрешите всплывающие окна для этого сайта."

@@ -56,6 +56,18 @@
 	font-weight: 600;
 }
 
+/* Чат вкладки — в отдельном окне (Р185): ярлык приглушён, рядом — метка окна. */
+.tabDetached {
+	color: var(--text-tertiary);
+}
+
+.detachedMark {
+	flex: 0 0 auto;
+	width: 0.875rem;
+	height: 0.875rem;
+	color: var(--text-tertiary);
+}
+
 .icon {
 	position: relative;
 	display: flex;

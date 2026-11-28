@@ -3,22 +3,18 @@
 // канал адреса окна, обычный вид Fluxer; соседний — тот же вид по своему каналу в режиме `side`. Щелчок
 // в соседний чат переводит адрес на его канал без записи в историю — он становится чатом в фокусе;
 // один канал — в одном чате. Пока оболочка не прислала новый ряд после перехода, чат в фокусе уже
-// показывает новый адрес. Лента соседнего чата грузится здесь: Fluxer грузит только канал адреса.
+// показывает новый адрес. Вид и загрузка ленты — общие с чатом в отдельном окне (`ChatView`).
 // Участники — у чата в фокусе, когда ему хватает ширины (Р184): правило Fluxer меряет окно, а не чат.
 // Канала соседнего чата больше нет (удалили канал, закрыли беседу) — окно просит оболочку убрать чат;
 // судить можно только после готовности шлюза: до неё каналов нет совсем.
 
-import {DMChannelView} from '@app/features/channel/components/channel_view/DMChannelView';
-import {GuildChannelView} from '@app/features/channel/components/channel_view/GuildChannelView';
 import Channels from '@app/features/channel/state/Channels';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
-import {ChannelMessages} from '@app/features/messaging/state/ChannelMessages';
-import Messages from '@app/features/messaging/state/MessagingMessages';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import styles from '@app/kitsulan/shell/ChatSplit.module.css';
+import {ChatView, ensureChatLoaded} from '@app/kitsulan/shell/ChatView';
 import FrameChats, {chatChannelId} from '@app/kitsulan/shell/FrameChats';
 import {postToShell} from '@app/kitsulan/shell/FrameLink';
-import {ME} from '@fluxer/constants/src/AppConstants';
 import {observer} from 'mobx-react-lite';
 import {type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
@@ -26,53 +22,6 @@ import {type PointerEvent as ReactPointerEvent, useEffect, useLayoutEffect, useR
 const MIN_CHAT_PX = 360;
 /** Чат с участниками: лента не уже ~30rem и список участников (16.5rem). */
 const MEMBERS_FIT_PX = 760;
-
-/** Лента соседнего чата: Fluxer грузит сообщения только канала адреса — догрузить, если пусто. */
-function ensureLoaded(channelId: string): void {
-	const messages = ChannelMessages.get(channelId);
-	if (messages !== undefined && (messages.length > 0 || messages.ready)) return;
-	const channel = Channels.getChannel(channelId);
-	if (channel === undefined) return;
-	Messages.handleChannelSelect({guildId: channel.guildId ?? (channel.isPrivate() ? ME : undefined), channelId});
-}
-
-const ChatPane = observer(
-	({
-		channelId,
-		focused,
-		messageId,
-		membersFit,
-	}: {
-		channelId: string;
-		focused: boolean;
-		messageId?: string;
-		membersFit: boolean;
-	}) => {
-		const channel = Channels.getChannel(channelId);
-		if (channel === undefined) return null;
-		const pane = focused ? 'main' : 'side';
-		if (channel.isPrivate()) {
-			return (
-				<DMChannelView
-					channelId={channelId}
-					pane={pane}
-					membersFit={membersFit}
-					data-flx="kitsulan.chat-split.dm-channel-view"
-				/>
-			);
-		}
-		return (
-			<GuildChannelView
-				channelId={channelId}
-				guildId={channel.guildId}
-				messageId={focused ? messageId : undefined}
-				pane={pane}
-				membersFit={membersFit}
-				data-flx="kitsulan.chat-split.guild-channel-view"
-			/>
-		);
-	},
-);
 
 interface ChatSplitProps {
 	/** Канал адреса окна — чат в фокусе. */
@@ -97,7 +46,7 @@ export const ChatSplit = observer(({routeChannelId, messageId}: ChatSplitProps) 
 	const sideKey = ids.filter((id, index) => id !== null && index !== focusedIndex).join(' ');
 
 	useEffect(() => {
-		for (const id of sideKey.split(' ')) if (id !== '') ensureLoaded(id);
+		for (const id of sideKey.split(' ')) if (id !== '') ensureChatLoaded(id);
 	}, [sideKey]);
 
 	// Канала соседнего чата нет, а шлюз готов — чат убирается.
@@ -180,9 +129,9 @@ export const ChatSplit = observer(({routeChannelId, messageId}: ChatSplitProps) 
 						}}
 					>
 						{channelId !== null && (
-							<ChatPane
+							<ChatView
 								channelId={channelId}
-								focused={focused}
+								pane={focused ? 'main' : 'side'}
 								messageId={focused ? messageId : undefined}
 								membersFit={(widths[index] ?? 0) >= MEMBERS_FIT_PX}
 							/>

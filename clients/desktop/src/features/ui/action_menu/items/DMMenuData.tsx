@@ -121,7 +121,7 @@ import {VOICE_CALL_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescr
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {channelPath} from '@app/kitsulan/shell/FrameTabs';
-import {useOpenInNewTabGroup} from '@app/kitsulan/shell/OpenInNewTabMenu';
+import {useShellTabGroup} from '@app/kitsulan/shell/ShellTabMenu';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
@@ -428,8 +428,9 @@ export function useDMMenuData(
 		});
 		onClose();
 	}, [recipient, i18n, onClose]);
-	// KitsuLAN: «Открыть в новой вкладке» — первым пунктом (Ш5.4г, Р180).
-	const newTabGroup = useOpenInNewTabGroup(channelPath(null, channel.id), onClose);
+	// KitsuLAN: «Открыть в новой вкладке», «Открыть рядом» и «В отдельное окно» — первыми пунктами
+	// (Ш5.4г, Р180, Р184, Р187).
+	const newTabGroup = useShellTabGroup(channelPath(null, channel.id), onClose);
 	const groups = useMemo(() => {
 		const menuGroups: Array<MenuGroupType> = [];
 		if (newTabGroup !== null) menuGroups.push(newTabGroup);

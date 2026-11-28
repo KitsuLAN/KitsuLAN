@@ -76,8 +76,8 @@ import UserSettings from '@app/features/user/state/UserSettings';
 import CompactVoiceCallHeight, {getGuildVoiceCallExpansionKey} from '@app/features/voice/state/CompactVoiceCallHeight';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
-import {useOpenInNewTabGroup} from '@app/kitsulan/shell/OpenInNewTabMenu';
 import {channelPath} from '@app/kitsulan/shell/FrameTabs';
+import {useShellTabGroup} from '@app/kitsulan/shell/ShellTabMenu';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
@@ -381,8 +381,9 @@ export function useChannelMenuData(
 		}),
 		[channel, deleteMyMessagesInChannel, guild, i18n.locale, onClose, onOpenMuteSheet],
 	);
-	// KitsuLAN: «Открыть в новой вкладке» — первым пунктом у текстового канала (Ш5.4г, Р180).
-	const newTabGroup = useOpenInNewTabGroup(
+	// KitsuLAN: «Открыть в новой вкладке», «Открыть рядом» и «В отдельное окно» — первыми пунктами у
+	// текстового канала (Ш5.4г, Р180, Р184, Р187).
+	const newTabGroup = useShellTabGroup(
 		guild && state.isTextChannel ? channelPath(guild.id, channel.id) : null,
 		onClose,
 	);

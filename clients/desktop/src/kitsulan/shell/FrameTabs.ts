@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Вкладки оболочки со стороны окна (Ш5.4г, Р180): окно знает каналы, сообщества и собеседников,
 // поэтому подписи вкладок и их счётчики делает оно — для адресов, которые прислала оболочка. Отсюда же
-// — новая вкладка (Ctrl+щелчок, средняя кнопка, пункт меню) и пересылка Alt+1…9: фокус почти всегда в
-// окне, а вкладки — у оболочки. На телефоне вкладок нет (Р182) — и новая вкладка не открывается.
+// — новая вкладка (Ctrl+щелчок, средняя кнопка, пункт меню), «Открыть рядом», «В отдельное окно» и
+// пересылка Alt+1…9: фокус почти всегда в окне, а вкладки — у оболочки. На телефоне вкладок нет (Р182) — и новая вкладка не открывается.
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import Channels from '@app/features/channel/state/Channels';
@@ -106,6 +106,16 @@ export function wantsNewTab(event: {readonly button?: number; readonly ctrlKey: 
 /** Открыть адрес этого окна новой вкладкой; средняя кнопка — в фоне. */
 export function openInNewTab(path: string, activate = true): void {
 	postToShell({type: 'open-tab', path, activate});
+}
+
+/** «Открыть рядом» из меню канала: чатом рядом в этом окне (Р184). */
+export function openBeside(path: string): void {
+	postToShell({type: 'open-beside', path});
+}
+
+/** «В отдельное окно» из меню канала (Р187): окно откроет это же окно, когда оболочка ответит. */
+export function openInSeparateWindow(path: string): void {
+	postToShell({type: 'open-popout', path});
 }
 
 /** Адрес канала: сообщества — `/channels/<сообщество>/<канал>`, личный — `/channels/@me/<канал>`. */

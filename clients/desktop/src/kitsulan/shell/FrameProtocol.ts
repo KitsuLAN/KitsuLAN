@@ -49,7 +49,15 @@ export type FrameToShell =
 	/** Доли чатов рядом после перетаскивания ручки в окне (Р183). */
 	| {readonly type: 'chat-weights'; readonly weights: ReadonlyArray<number>}
 	/** Канала чата рядом больше нет (удалён канал, закрыта беседа) — убрать чат, вкладка остаётся. */
-	| {readonly type: 'close-chat'; readonly path: string};
+	| {readonly type: 'close-chat'; readonly path: string}
+	/** «Открыть рядом» в меню канала или беседы этого окна: чатом рядом (Р184). */
+	| {readonly type: 'open-beside'; readonly path: string}
+	/** «В отдельное окно» в меню канала или беседы этого окна (Р187). */
+	| {readonly type: 'open-popout'; readonly path: string}
+	/** Отдельного окна с чатом `path` больше нет: его закрыли или канал исчез. Вкладка снова обычная (Р185). */
+	| {readonly type: 'popout-closed'; readonly path: string}
+	/** «Вернуть» в отдельном окне или браузер не дал его открыть: чат — снова на экране, вкладка активная. */
+	| {readonly type: 'popout-restore'; readonly path: string};
 
 /** Чат рядом в окне аккаунта: адрес вкладки и доля ширины (Р183). */
 export interface ChatPaneInfo {
@@ -109,7 +117,14 @@ export type ShellToFrame =
 	 * Чаты рядом в окне (Р183): пусто — один чат. Чат в фокусе — адрес окна; щелчок в соседний чат
 	 * окно делает переходом на его адрес.
 	 */
-	| {readonly type: 'chats'; readonly panes: ReadonlyArray<ChatPaneInfo>};
+	| {readonly type: 'chats'; readonly panes: ReadonlyArray<ChatPaneInfo>}
+	/**
+	 * Чат этого окна в отдельном окне (Р185): `null` — такого нет. Окно открывает его само — браузер
+	 * даёт это сделать в первые секунды после щелчка и окнам того же источника, что оболочка.
+	 */
+	| {readonly type: 'popout'; readonly path: string | null}
+	/** Поднять отдельное окно: щелчок по его вкладке или Alt+цифра. */
+	| {readonly type: 'popout-raise'};
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;

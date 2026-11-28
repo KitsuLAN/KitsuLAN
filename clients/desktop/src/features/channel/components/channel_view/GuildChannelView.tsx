@@ -84,9 +84,10 @@ interface GuildChannelViewProps {
 	messageId?: string;
 	/**
 	 * KitsuLAN: чат рядом (Ш5.4г, Р183, Р184): `side` — соседний чат не в фокусе: без автопрочтения,
-	 * участников и поиска, не трогает заголовок окна и общий Escape.
+	 * участников и поиска, не трогает заголовок окна и общий Escape. `popout` — чат в отдельном окне
+	 * (г4, Р185): так же, но прочитан, когда в фокусе его окно.
 	 */
-	pane?: 'main' | 'side';
+	pane?: 'main' | 'side' | 'popout';
 	/** KitsuLAN: участникам хватает ширины чата (чаты рядом, Р184); нет — по ширине окна, как у Fluxer. */
 	membersFit?: boolean;
 }
@@ -171,7 +172,7 @@ const VoiceChannelJoinEmptyState = observer(function VoiceChannelJoinEmptyState(
 	);
 });
 export const GuildChannelView = observer(({channelId, guildId, pane = 'main', membersFit}: GuildChannelViewProps) => {
-	const side = pane === 'side';
+	const side = pane !== 'main';
 	const channel = Channels.getChannel(channelId);
 	const guild = guildId ? Guilds.getGuild(guildId) : null;
 	const isVoiceChannel = channel?.type === ChannelTypes.GUILD_VOICE;
@@ -500,7 +501,7 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 							<Messages
 								key={channel.id}
 								channel={channel}
-								allowAutoAck={!isVoiceTextCallExpanded && !side}
+								allowAutoAck={!isVoiceTextCallExpanded && pane !== 'side'}
 								data-flx="channel.channel-view.guild-channel-view.messages"
 							/>
 						}
@@ -564,7 +565,7 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 						<Messages
 							key={channel.id}
 							channel={channel}
-							allowAutoAck={!side}
+							allowAutoAck={pane !== 'side'}
 							data-flx="channel.channel-view.guild-channel-view.messages--2"
 						/>
 					}
