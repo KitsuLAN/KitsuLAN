@@ -31,6 +31,8 @@ message InstanceLimits {
   // С какого размера вложение большое (Р202, Р219, по умолчанию 50 МиБ): оно
   // грузится по частям («tus 2.0», Р220), у него есть торрент (Ш6б).
   uint64 large_attachment_bytes = 6;
+  // Голос (Ш7, Р261): верхний предел битрейта голосового канала, бит/с.
+  uint32 max_voice_bitrate = 7;
 }
 
 service InstanceService {
@@ -160,6 +162,9 @@ message GetInstanceInfoResponse {
   // Адрес узла Kitsunebi — вложения (Ш6а), без `/` в конце. Пусто — вложений
   // на инстансе нет: клиент прячет загрузку файлов.
   string files_url = 10;
+  // Голос настроен (Ш7): у инстанса есть LiveKit. Нет — клиент прячет вход в
+  // голосовые каналы.
+  bool voice = 11;
 }
 
 message SetupInstanceRequest {
