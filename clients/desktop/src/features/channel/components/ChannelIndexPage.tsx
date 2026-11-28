@@ -8,6 +8,8 @@ import Channels from '@app/features/channel/state/Channels';
 import GuildMatureContentAgree, {MatureContentGateReason} from '@app/features/guild/state/GuildMatureContentAgree';
 import * as NavigationCommands from '@app/features/navigation/commands/NavigationCommands';
 import {useLocation, useParams} from '@app/features/platform/components/router/RouterReact';
+import {ChatSplit} from '@app/kitsulan/shell/ChatSplit';
+import FrameChats from '@app/kitsulan/shell/FrameChats';
 import {FAVORITES_GUILD_ID} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {observer} from 'mobx-react-lite';
@@ -70,6 +72,10 @@ export const ChannelIndexPage = observer(() => {
 	}
 	if (channel && (channel.type === ChannelTypes.GUILD_CATEGORY || channel.type === ChannelTypes.GUILD_LINK)) {
 		return null;
+	}
+	// KitsuLAN: чаты рядом (Ш5.4г, г3, Р183) — ряд чатов, чат в фокусе — канал этого адреса.
+	if (FrameChats.split && channel !== undefined && !isInFavorites) {
+		return <ChatSplit routeChannelId={channelId} messageId={messageId} />;
 	}
 	if (channel?.isPrivate()) {
 		return <DMChannelView channelId={channelId} data-flx="channel.channel-index-page.dm-channel-view" />;

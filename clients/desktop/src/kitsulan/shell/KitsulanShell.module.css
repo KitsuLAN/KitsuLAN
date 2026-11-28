@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 
 .shell {
+	position: relative;
 	display: flex;
 	width: 100vw;
 	height: 100vh;

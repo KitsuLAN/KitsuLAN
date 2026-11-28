@@ -9,6 +9,7 @@ import type {ShellSlots} from '@app/kitsulan/shell/ShellSlots';
 import {
 	activateTab,
 	activeTab,
+	closeChat,
 	closePane,
 	closeTab,
 	EMPTY_WORKSPACE,
@@ -19,6 +20,7 @@ import {
 	openTab,
 	removeSlot,
 	restoreWorkspace,
+	setChatWeights,
 	setLabel,
 	setPaneWeights,
 	showSlot,
@@ -132,6 +134,11 @@ export class ShellWorkspace {
 		this.setWorkspace(closePane(this.snapshotValue.workspace, slotId));
 	}
 
+	/** Убрать чат рядом в окне места (вкладка остаётся, Р183). */
+	closeChat(slotId: string, tabId: string): void {
+		this.setWorkspace(closeChat(this.snapshotValue.workspace, slotId, tabId));
+	}
+
 	setPaneWeights(weights: ReadonlyArray<number>): void {
 		this.setWorkspace(setPaneWeights(this.snapshotValue.workspace, weights));
 	}
@@ -163,6 +170,9 @@ export class ShellWorkspace {
 				return true;
 			case 'focused':
 				this.focusSlot(slotId);
+				return true;
+			case 'chat-weights':
+				this.setWorkspace(setChatWeights(this.snapshotValue.workspace, slotId, message.weights));
 				return true;
 			default:
 				return false;

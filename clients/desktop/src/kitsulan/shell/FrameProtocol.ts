@@ -45,7 +45,15 @@ export type FrameToShell =
 	/** Alt+1…9 в окне: фокус почти всегда в окне, а вкладки — у оболочки. */
 	| {readonly type: 'tab-key'; readonly digit: number}
 	/** Окно получило фокус (щелчок в панели сплита): его вкладка — активная (Р181). */
-	| {readonly type: 'focused'};
+	| {readonly type: 'focused'}
+	/** Доли чатов рядом после перетаскивания ручки в окне (Р183). */
+	| {readonly type: 'chat-weights'; readonly weights: ReadonlyArray<number>};
+
+/** Чат рядом в окне аккаунта: адрес вкладки и доля ширины (Р183). */
+export interface ChatPaneInfo {
+	readonly path: string;
+	readonly weight: number;
+}
 
 /** Что окно знает об адресе вкладки: подпись и счётчики. */
 export interface TabInfo {
@@ -94,7 +102,12 @@ export type ShellToFrame =
 	/** Перейти на адрес выбранной вкладки (Ш5.4г). */
 	| {readonly type: 'navigate'; readonly path: string}
 	/** Адреса вкладок этого окна: на них окно отвечает `tab-info` и обновляет его при изменениях. */
-	| {readonly type: 'watch-paths'; readonly paths: ReadonlyArray<string>};
+	| {readonly type: 'watch-paths'; readonly paths: ReadonlyArray<string>}
+	/**
+	 * Чаты рядом в окне (Р183): пусто — один чат. Чат в фокусе — адрес окна; щелчок в соседний чат
+	 * окно делает переходом на его адрес.
+	 */
+	| {readonly type: 'chats'; readonly panes: ReadonlyArray<ChatPaneInfo>};
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;

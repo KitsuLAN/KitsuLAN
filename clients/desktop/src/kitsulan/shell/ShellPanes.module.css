@@ -92,8 +92,17 @@
 	background-color: var(--brand-primary);
 }
 
+/* Слой окон на корне оболочки — под меню и формами оболочки, над деревом раскладки. */
+.frames {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	pointer-events: none;
+}
+
 .frame {
 	position: absolute;
+	pointer-events: auto;
 	inset: 0;
 	width: 100%;
 	height: 100%;

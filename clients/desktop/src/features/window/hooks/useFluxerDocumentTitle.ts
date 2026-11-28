@@ -18,7 +18,11 @@ export const updateDocumentTitleBadge = (mentionCount: number, hasUnread: boolea
 	setDocumentTitleBadge(mentionCount, hasUnread, getFormattingLocale);
 };
 
-export const useFluxerDocumentTitle = (title?: TitleInput) => {
+// KitsuLAN: `enabled = false` — заголовок не трогать: соседний чат рядом не заголовок окна (Ш5.4г, Р183).
+export const useFluxerDocumentTitle = (title?: TitleInput, enabled = true) => {
 	const partsKey = JSON.stringify(normalizeTitleParts(title));
-	useEffect(() => pushDocumentTitleParts(JSON.parse(partsKey) as Array<string>), [partsKey]);
+	useEffect(() => {
+		if (!enabled) return;
+		return pushDocumentTitleParts(JSON.parse(partsKey) as Array<string>);
+	}, [partsKey, enabled]);
 };
