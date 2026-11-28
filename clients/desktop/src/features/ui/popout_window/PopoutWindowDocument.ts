@@ -246,6 +246,15 @@ export function mountMirroredDocument(
 	targetWindow: Window,
 	{title, exclude}: MirroredDocumentOptions,
 ): MirroredDocument {
+	// KitsuLAN: пустое окно `window.open('')` — документ без <!DOCTYPE html>, в режиме совместимости
+	// (quirks): там простой `:hover` совпадает только со ссылками, и подсказки, проверяющие
+	// `matches(':hover')`, гаснут сразу, а вёрстка расходится с главным окном. Документ переписывается в
+	// обычном режиме, пока в нём ничего нет (Ш5.4г, г4).
+	if (targetWindow.document.compatMode !== 'CSS1Compat') {
+		targetWindow.document.open();
+		targetWindow.document.write('<!DOCTYPE html><html><head></head><body></body></html>');
+		targetWindow.document.close();
+	}
 	const targetDocument = targetWindow.document;
 	targetDocument.body.replaceChildren();
 	for (const node of Array.from(targetDocument.head.querySelectorAll(`[${MIRROR_NODE_ATTRIBUTE}]`))) {

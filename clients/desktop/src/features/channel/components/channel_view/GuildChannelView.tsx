@@ -85,7 +85,7 @@ interface GuildChannelViewProps {
 	/**
 	 * KitsuLAN: чат рядом (Ш5.4г, Р183, Р184): `side` — соседний чат не в фокусе: без автопрочтения,
 	 * участников и поиска, не трогает заголовок окна и общий Escape. `popout` — чат в отдельном окне
-	 * (г4, Р185): так же, но прочитан, когда в фокусе его окно.
+	 * (г4, Р185): так же, но прочитан, когда в фокусе его окно, и без кнопки списка каналов.
 	 */
 	pane?: 'main' | 'side' | 'popout';
 	/** KitsuLAN: участникам хватает ширины чата (чаты рядом, Р184); нет — по ширине окна, как у Fluxer. */
@@ -336,6 +336,7 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 					channel={channel}
 					showMembersToggle={false}
 					showPins={false}
+					channelListButton={pane !== 'popout'}
 					data-flx="channel.channel-view.guild-channel-view.channel-header"
 				/>
 				<MatureContentChannelGate
@@ -469,6 +470,7 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 							channel={channel}
 							showMembersToggle={true}
 							showPins={true}
+							channelListButton={pane !== 'popout'}
 							onSearchSubmit={handleSearchSubmit}
 							onSearchClose={handleSearchClose}
 							isSearchResultsOpen={isSearchActive}
@@ -553,6 +555,7 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 					channel={channel}
 					showMembersToggle={!side}
 					showPins={true}
+					channelListButton={pane !== 'popout'}
 					onSearchSubmit={handleSearchSubmit}
 					onSearchClose={handleSearchClose}
 					isSearchResultsOpen={isSearchActive}
