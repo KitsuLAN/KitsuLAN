@@ -134,8 +134,11 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 	const channel = Channels.getChannel(channelId);
 	const guildId = channel?.guildId ?? null;
 	const guild = guildId ? Guilds.getGuild(guildId) : null;
+	// KitsuLAN: регионов голоса нет — узел LiveKit один (Capabilities.voiceRegions).
 	const canUpdateRtcRegion =
-		guildId !== null ? Permission.can(Permissions.UPDATE_RTC_REGION, {guildId, channelId}) : false;
+		KitsulanCapabilities.voiceRegions && guildId !== null
+			? Permission.can(Permissions.UPDATE_RTC_REGION, {guildId, channelId})
+			: false;
 	const canManageChannel = guildId !== null ? Permission.can(Permissions.MANAGE_CHANNELS, {guildId, channelId}) : false;
 	const isVoiceChannel = channel?.type === ChannelTypes.GUILD_VOICE;
 	const maxBitrateKbps = getMaxBitrateKbps(guild?.features);
@@ -490,7 +493,7 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 						/>
 					</div>
 				)}
-				{/* KitsuLAN: битрейт и предел голосового канала — с Ш7 (Capabilities.voiceChannelSettings); региона нет. */}
+				{/* KitsuLAN: битрейт и предел голосового канала — с Ш7 (Capabilities.voiceChannelSettings). */}
 				{KitsulanCapabilities.voiceChannelSettings && showVoiceSection && (
 					<div className={styles.settingsGroup} data-flx="channel.channel-tabs.channel-overview-tab.settings-group--3">
 						{canManageChannel && (
