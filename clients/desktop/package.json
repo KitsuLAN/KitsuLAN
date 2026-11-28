@@ -180,6 +180,7 @@
 		"@fluxer/snowflake": "workspace:*",
 		"@fluxer/voice_engine_v2": "workspace:*",
 		"@kitsulan/layout": "workspace:*",
+		"@kitsulan/workspace": "workspace:*",
 		"@kitsulan/proto": "link:../../packages/proto-ts",
 		"@lexical/history": "catalog:",
 		"@lexical/react": "catalog:",

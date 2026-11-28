@@ -374,55 +374,158 @@
 	},
 	"shell": {
 		"desktop": {
-			"kind": "row",
-			"width": null,
-			"height": null,
-			"flex": null,
-			"minWidth": null,
-			"maxWidth": null,
-			"minHeight": null,
-			"maxHeight": null,
-			"hideBelow": null,
-			"children": [
+			"kind": "screens",
+			"screens": [
 				{
-					"kind": "region",
-					"region": "instances",
-					"id": "instances",
-					"resizable": false,
-					"width": null,
-					"height": null,
-					"flex": null,
-					"minWidth": null,
-					"maxWidth": null,
-					"minHeight": null,
-					"maxHeight": null,
-					"hideBelow": null,
-					"at": {
-						"line": 58,
-						"column": 5
+					"name": "column",
+					"node": {
+						"kind": "row",
+						"width": null,
+						"height": null,
+						"flex": null,
+						"minWidth": null,
+						"maxWidth": null,
+						"minHeight": null,
+						"maxHeight": null,
+						"hideBelow": null,
+						"children": [
+							{
+								"kind": "region",
+								"region": "instances",
+								"id": "instances",
+								"resizable": false,
+								"width": null,
+								"height": null,
+								"flex": null,
+								"minWidth": null,
+								"maxWidth": null,
+								"minHeight": null,
+								"maxHeight": null,
+								"hideBelow": null,
+								"at": {
+									"line": 62,
+									"column": 7
+								}
+							},
+							{
+								"kind": "column",
+								"width": null,
+								"height": null,
+								"flex": 1,
+								"minWidth": null,
+								"maxWidth": null,
+								"minHeight": null,
+								"maxHeight": null,
+								"hideBelow": null,
+								"children": [
+									{
+										"kind": "region",
+										"region": "tabs",
+										"id": "tabs",
+										"resizable": false,
+										"width": null,
+										"height": null,
+										"flex": null,
+										"minWidth": null,
+										"maxWidth": null,
+										"minHeight": null,
+										"maxHeight": null,
+										"hideBelow": null,
+										"at": {
+											"line": 64,
+											"column": 8
+										}
+									},
+									{
+										"kind": "region",
+										"region": "windows",
+										"id": "windows",
+										"resizable": false,
+										"width": null,
+										"height": null,
+										"flex": 1,
+										"minWidth": null,
+										"maxWidth": null,
+										"minHeight": null,
+										"maxHeight": null,
+										"hideBelow": null,
+										"at": {
+											"line": 65,
+											"column": 8
+										}
+									}
+								],
+								"at": {
+									"line": 63,
+									"column": 7
+								}
+							}
+						],
+						"at": {
+							"line": 60,
+							"column": 6
+						}
 					}
 				},
 				{
-					"kind": "region",
-					"region": "windows",
-					"id": "windows",
-					"resizable": false,
-					"width": null,
-					"height": null,
-					"flex": 1,
-					"minWidth": null,
-					"maxWidth": null,
-					"minHeight": null,
-					"maxHeight": null,
-					"hideBelow": null,
-					"at": {
-						"line": 59,
-						"column": 5
+					"name": "list",
+					"node": {
+						"kind": "column",
+						"width": null,
+						"height": null,
+						"flex": null,
+						"minWidth": null,
+						"maxWidth": null,
+						"minHeight": null,
+						"maxHeight": null,
+						"hideBelow": null,
+						"children": [
+							{
+								"kind": "region",
+								"region": "tabs",
+								"id": "tabs",
+								"resizable": false,
+								"width": null,
+								"height": null,
+								"flex": null,
+								"minWidth": null,
+								"maxWidth": null,
+								"minHeight": null,
+								"maxHeight": null,
+								"hideBelow": null,
+								"at": {
+									"line": 71,
+									"column": 7
+								}
+							},
+							{
+								"kind": "region",
+								"region": "windows",
+								"id": "windows",
+								"resizable": false,
+								"width": null,
+								"height": null,
+								"flex": 1,
+								"minWidth": null,
+								"maxWidth": null,
+								"minHeight": null,
+								"maxHeight": null,
+								"hideBelow": null,
+								"at": {
+									"line": 72,
+									"column": 7
+								}
+							}
+						],
+						"at": {
+							"line": 70,
+							"column": 6
+						}
 					}
 				}
 			],
 			"at": {
-				"line": 56,
+				"line": 58,
 				"column": 4
 			}
 		},
@@ -451,13 +554,13 @@
 					"maxHeight": null,
 					"hideBelow": null,
 					"at": {
-						"line": 64,
+						"line": 79,
 						"column": 5
 					}
 				}
 			],
 			"at": {
-				"line": 63,
+				"line": 78,
 				"column": 4
 			}
 		}

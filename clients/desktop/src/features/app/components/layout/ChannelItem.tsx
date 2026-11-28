@@ -53,6 +53,7 @@ import {CategoryContextMenu} from '@app/features/ui/action_menu/CategoryContextM
 import {ChannelContextMenu} from '@app/features/ui/action_menu/ChannelContextMenu';
 import {AvatarStack} from '@app/features/ui/avatars/AvatarStack';
 import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuCommands';
+import {channelPath, openInNewTab, wantsNewTab} from '@app/kitsulan/shell/FrameTabs';
 import * as LayoutCommands from '@app/features/ui/commands/LayoutCommands';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
@@ -413,10 +414,15 @@ export const ChannelItem = observer(
 			if (!channelIsVoice) return;
 			CompactVoiceCallHeight.setExpandedForKey(getGuildVoiceCallExpansionKey(channel.id), false);
 		}, [channelIsVoice, channel.id]);
-		const handleSelect = useCallback(() => {
+		const handleSelect = useCallback((event?: React.MouseEvent<HTMLElement>) => {
 			markDirectSelection(DirectSelectionSurface.CHANNEL_LIST);
 			if (channel.type === ChannelTypes.GUILD_CATEGORY) {
 				onToggle?.();
+				return;
+			}
+			// KitsuLAN: Ctrl+щелчок или средняя кнопка — канал новой вкладкой оболочки (Ш5.4г, Р180).
+			if (event !== undefined && !channelIsVoice && wantsNewTab(event)) {
+				openInNewTab(channelPath(guild.id, channel.id), event.button !== 1);
 				return;
 			}
 			if (LinkChannelCommands.openLinkChannel(channel)) {
@@ -427,7 +433,7 @@ export const ChannelItem = observer(
 				return;
 			}
 			navigateToChannel();
-		}, [channel, onToggle, singleClickConnectsToVoice, startVoiceConnection, navigateToChannel]);
+		}, [channel, channelIsVoice, guild.id, onToggle, singleClickConnectsToVoice, startVoiceConnection, navigateToChannel]);
 		const handleDoubleClick = useCallback(() => {
 			if (!channelIsVoice || isVoiceSelected) return;
 			if (!Permission.can(Permissions.CONNECT, channel)) return;
@@ -792,6 +798,9 @@ export const ChannelItem = observer(
 				aria-expanded={channelIsCategory ? !isCollapsed : undefined}
 				className={channelItemClassName}
 				onClick={handleSelect}
+				onAuxClick={(event) => {
+					if (event.button === 1) handleSelect(event);
+				}}
 				onDoubleClick={handleDoubleClick}
 				onContextMenu={handleContextMenu}
 				onKeyDown={handleKeyDown}

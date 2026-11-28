@@ -120,6 +120,8 @@ import {hasActiveDirectCallWithUser} from '@app/features/voice/utils/PrivateCall
 import {VOICE_CALL_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescriptors';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
+import {channelPath} from '@app/kitsulan/shell/FrameTabs';
+import {useOpenInNewTabGroup} from '@app/kitsulan/shell/OpenInNewTabMenu';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
@@ -426,8 +428,11 @@ export function useDMMenuData(
 		});
 		onClose();
 	}, [recipient, i18n, onClose]);
+	// KitsuLAN: «Открыть в новой вкладке» — первым пунктом (Ш5.4г, Р180).
+	const newTabGroup = useOpenInNewTabGroup(channelPath(null, channel.id), onClose);
 	const groups = useMemo(() => {
 		const menuGroups: Array<MenuGroupType> = [];
+		if (newTabGroup !== null) menuGroups.push(newTabGroup);
 		if (showMarkAsReadItem) {
 			menuGroups.push({
 				items: [
@@ -651,6 +656,7 @@ export function useDMMenuData(
 		menuGroups.push({items: copyItems});
 		return menuGroups;
 	}, [
+		newTabGroup,
 		showMarkAsReadItem,
 		isFavorited,
 		recipient,

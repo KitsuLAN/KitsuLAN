@@ -2,6 +2,7 @@
 
 import Accessibility, {DMMessagePreviewMode} from '@app/features/accessibility/state/Accessibility';
 import {LongPressable} from '@app/features/app/components/LongPressable';
+import {channelPath, openInNewTab, wantsNewTab} from '@app/kitsulan/shell/FrameTabs';
 import {getChannelUnreadState} from '@app/features/app/components/layout/utils/ChannelUnreadState';
 import {CustomStatusDisplay} from '@app/features/app/components/shared/custom_status_display/CustomStatusDisplay';
 import {GroupDMAvatar} from '@app/features/app/components/shared/GroupDMAvatar';
@@ -198,10 +199,18 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 		guild: null,
 		preloadMemberList: false,
 	});
-	const handleNavigate = useCallback(() => {
-		preloadChannelNow();
-		handlers.navigateTo();
-	}, [handlers.navigateTo, preloadChannelNow]);
+	const handleNavigate = useCallback(
+		(event?: React.MouseEvent<HTMLElement>) => {
+			// KitsuLAN: Ctrl+щелчок или средняя кнопка — беседа новой вкладкой оболочки (Ш5.4г, Р180).
+			if (event !== undefined && wantsNewTab(event)) {
+				openInNewTab(channelPath(null, channel.id), event.button !== 1);
+				return;
+			}
+			preloadChannelNow();
+			handlers.navigateTo();
+		},
+		[channel.id, handlers.navigateTo, preloadChannelNow],
+	);
 	const mobileMenuGroups = buildMobileMenuGroups({
 		channel,
 		recipient,
@@ -485,6 +494,9 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 				ref={setDesktopRef}
 				className={clsx(itemClassName, isMuted && styles.dmItemMuted, contextMenuOpen && styles.contextMenuActive)}
 				onClick={handleNavigate}
+				onAuxClick={(event) => {
+					if (event.button === 1) handleNavigate(event);
+				}}
 				onContextMenu={handleContextMenu}
 				onMouseEnter={scheduleChannelPreload}
 				onMouseLeave={cancelChannelPreload}

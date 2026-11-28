@@ -21,7 +21,10 @@ interface GenericChannelItemProps {
 	isDragging?: boolean;
 	isOver?: boolean;
 	dropIndicator?: {position: 'top' | 'bottom'; isValid: boolean} | null;
-	onClick?: () => void;
+	// KitsuLAN: щелчок — с событием, средняя кнопка — отдельно: Ctrl+щелчок и средняя кнопка открывают
+	// канал новой вкладкой оболочки (Ш5.4г, Р180).
+	onClick?: (event?: React.MouseEvent<HTMLElement>) => void;
+	onAuxClick?: (event: React.MouseEvent<HTMLElement>) => void;
 	onDoubleClick?: (event: React.MouseEvent) => void;
 	onContextMenu?: (event: React.MouseEvent) => void;
 	onKeyDown?: (event: React.KeyboardEvent) => void;
@@ -64,6 +67,7 @@ export const GenericChannelItem = React.forwardRef<HTMLDivElement, GenericChanne
 			isOver,
 			dropIndicator,
 			onClick,
+			onAuxClick,
 			onDoubleClick,
 			onContextMenu,
 			onKeyDown,
@@ -132,6 +136,7 @@ export const GenericChannelItem = React.forwardRef<HTMLDivElement, GenericChanne
 						)}
 						pressedClassName={pressedClassName ?? channelItemStyles.channelItemPressed}
 						onClick={onClick}
+						onAuxClick={onAuxClick}
 						onDoubleClick={onDoubleClick}
 						onContextMenu={onContextMenu}
 						onKeyDown={handleKeyDown}

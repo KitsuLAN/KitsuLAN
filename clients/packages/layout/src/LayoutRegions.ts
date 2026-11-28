@@ -5,7 +5,7 @@
 import type {LayoutLevel} from './LayoutTypes';
 
 export const WINDOW_REGIONS = ['guild-rail', 'sidebar', 'content', 'nagbars', 'user-area'] as const;
-export const SHELL_REGIONS = ['instances', 'windows'] as const;
+export const SHELL_REGIONS = ['instances', 'tabs', 'windows'] as const;
 
 export type WindowRegion = (typeof WINDOW_REGIONS)[number];
 export type ShellRegion = (typeof SHELL_REGIONS)[number];

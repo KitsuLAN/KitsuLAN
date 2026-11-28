@@ -35,7 +35,26 @@ export type FrameToShell =
 	/** «+ Добавить инстанс» из списка под домиком: форму показывает оболочка. */
 	| {readonly type: 'add-instance'}
 	/** Вид инстансов на ПК: колонкой или списком под домиком (Р167, Р176). */
-	| {readonly type: 'presentation'; readonly presentation: Presentation};
+	| {readonly type: 'presentation'; readonly presentation: Presentation}
+	/** Адрес окна сменился: его вкладка — вкладка браузера, переход меняет её (Ш5.4г, Р180). */
+	| {readonly type: 'route'; readonly path: string}
+	/** Подписи и счётчики вкладок этого окна — для адресов из `watch-paths`. */
+	| {readonly type: 'tab-info'; readonly tabs: ReadonlyArray<TabInfo>}
+	/** Открыть адрес этого окна новой вкладкой: Ctrl+щелчок, средняя кнопка, пункт меню. */
+	| {readonly type: 'open-tab'; readonly path: string; readonly activate: boolean}
+	/** Alt+1…9 в окне: фокус почти всегда в окне, а вкладки — у оболочки. */
+	| {readonly type: 'tab-key'; readonly digit: number};
+
+/** Что окно знает об адресе вкладки: подпись и счётчики. */
+export interface TabInfo {
+	readonly path: string;
+	readonly title: string;
+	/** Где: сообщество, «Личные сообщения», инстанс. */
+	readonly subtitle: string | null;
+	readonly iconUrl: string | null;
+	readonly mentions: number;
+	readonly unread: boolean;
+}
 
 /** Как показывать инстансы: колонкой слева или списком под домиком в рейле окна (Р167). */
 export type Presentation = 'column' | 'list';
@@ -69,7 +88,11 @@ export type ShellToFrame =
 			readonly activeId: string;
 			readonly presentation: Presentation;
 			readonly listMode: boolean;
-	  };
+	  }
+	/** Перейти на адрес выбранной вкладки (Ш5.4г). */
+	| {readonly type: 'navigate'; readonly path: string}
+	/** Адреса вкладок этого окна: на них окно отвечает `tab-info` и обновляет его при изменениях. */
+	| {readonly type: 'watch-paths'; readonly paths: ReadonlyArray<string>};
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;
@@ -123,6 +146,13 @@ export function readFrameBinding(name: string): FrameBinding | null {
 	} catch {
 		return null;
 	}
+}
+
+/** Alt+1…9 без других модификаторов — выбрать вкладку (Ш5.4г, как в larperCord и браузерах). */
+export function tabDigit(event: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'code'>): number | null {
+	if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
+	const match = /^Digit([1-9])$/.exec(event.code);
+	return match === null ? null : Number(match[1]);
 }
 
 /** Верхнее окно вкладки — оболочка; окно внутри неё — Fluxer. */

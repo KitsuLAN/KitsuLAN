@@ -32,7 +32,12 @@ describe('раскладка по умолчанию', () => {
 			'nagbars',
 			'content',
 		]);
-		expect(shell && visibleRegions(resolveLevel(shell, ctx))).toEqual(['instances', 'windows']);
+		expect(shell && visibleRegions(resolveLevel(shell, {...ctx, screen: 'column'}))).toEqual([
+			'instances',
+			'tabs',
+			'windows',
+		]);
+		expect(shell && visibleRegions(resolveLevel(shell, {...ctx, screen: 'list'}))).toEqual(['tabs', 'windows']);
 		expect(shell && visibleRegions(resolveLevel(shell, {...ctx, formFactor: 'phone'}))).toEqual(['windows']);
 	});
 });
