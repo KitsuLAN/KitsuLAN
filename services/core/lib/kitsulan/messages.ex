@@ -91,25 +91,30 @@ defmodule Kitsulan.Messages do
   end
 
   @doc """
-  Убрать превью ссылок сообщения или вернуть их (Р226). Ответ — `pts` изменения; повтор — 0.
+  Убрать превью ссылок сообщения или вернуть их (Р226). Ответ — `pts` изменения (повтор — 0) и
+  сообщение; вернули — ссылки разворачиваются заново.
   """
   def suppress_embeds(guild_id, actor, channel_id, message_id, suppressed) do
-    result =
-      if(guild_id == 0,
-        do:
-          DirectServer.run(
-            channel_id,
-            &DirectCommands.suppress_embeds(&1, actor, message_id, suppressed)
-          ),
-        else:
-          Server.run(
-            guild_id,
-            &Commands.suppress_embeds(&1, actor, channel_id, message_id, suppressed)
-          )
-      )
-      |> unfurl_after(guild_id)
+    if(guild_id == 0,
+      do:
+        DirectServer.run(
+          channel_id,
+          &DirectCommands.suppress_embeds(&1, actor, message_id, suppressed)
+        ),
+      else:
+        Server.run(
+          guild_id,
+          &Commands.suppress_embeds(&1, actor, channel_id, message_id, suppressed)
+        )
+    )
+    |> case do
+      {:ok, %{pts: pts, message: message}} = result when pts > 0 ->
+        Embeds.schedule(guild_id, message)
+        result
 
-    with {:ok, %{pts: pts}} <- result, do: {:ok, pts}
+      result ->
+        result
+    end
   end
 
   @doc false

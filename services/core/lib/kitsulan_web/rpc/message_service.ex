@@ -132,15 +132,20 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   def suppress_embeds(%V1.SuppressEmbedsRequest{} = r, ctx) do
     with {:ok, guild_id} <- Messages.route(r.channel_id),
-         {:ok, pts} <-
+         {:ok, %{pts: pts, message: message}} <-
            Messages.suppress_embeds(
              guild_id,
              ctx.user.id,
              r.channel_id,
              r.message_id,
              r.suppressed
-           ),
-         do: {:ok, %V1.SuppressEmbedsResponse{pts: pts}}
+           ) do
+      {:ok,
+       %V1.SuppressEmbedsResponse{
+         pts: pts,
+         message: Proto.message(message, guild_id, ctx.user.id, replies(message))
+       }}
+    end
   end
 
   def get_pinned_messages(%V1.GetPinnedMessagesRequest{} = r, ctx) do
