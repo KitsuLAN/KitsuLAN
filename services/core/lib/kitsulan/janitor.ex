@@ -114,9 +114,12 @@ defmodule Kitsulan.Janitor do
         count
       end)
 
-    if count == @purge_batch,
-      do: purge_messages(channel_id, removed + count),
-      else: removed + count
+    if count == @purge_batch do
+      purge_messages(channel_id, removed + count)
+    else
+      Kitsulan.Files.Holds.forget_channel!(channel_id)
+      removed + count
+    end
   end
 
   defp drop_stale do

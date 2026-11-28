@@ -12,6 +12,8 @@ defmodule Kitsulan.Files do
     и получает от Kitsunebi тип, размер и сведения о картинке; удаляя — кладёт снятие
     в очередь `file_releases` той же транзакцией (`release!/1`), а `Files.Releaser`
     доносит его фоном с повторами.
+  - Большие файлы (Ш6г, Р227–Р231): ставя ссылку, ядро даёт файлу срок на узле или закреп
+    (`Kitsulan.Files.Holds`); снимая ссылку — снимает и закреп.
   - Превью ссылок (Ш6в, Р222): страницу загружает и разбирает Kitsunebi (`preview/2`),
     картинка карточки — файл неймспейса, ссылку на неё ставит ядро, как на вложение.
 
@@ -38,6 +40,12 @@ defmodule Kitsulan.Files do
   # Kitsunebi загружает страницу и картинку — по 10 секунд — и перекодирует картинку.
   @preview_timeout 30_000
   @embed_kinds ~w(link article image)
+
+  @typedoc """
+  Как держать большие файлы сообщения на узле (Ш6г): `large` — с какого размера файл большой,
+  `keep` — закреп (`:pin`) или срок (`{:until, unix}`).
+  """
+  @type hold :: %{large: pos_integer(), keep: :pin | {:until, integer()}}
 
   @typedoc "Вложение из запроса: файл в Kitsunebi и то, что человек о нём сказал (Р212)."
   @type ref :: %{
@@ -163,10 +171,10 @@ defmodule Kitsulan.Files do
   снимаются (через очередь), и ошибка: файла нет (`invalid_argument`) или Kitsunebi
   недоступен (`unavailable`).
   """
-  @spec attach(String.t(), [ref()], pos_integer()) :: {:ok, [map()]} | {:error, Error.t()}
-  def attach(_namespace, [], _max), do: {:ok, []}
+  @spec attach(String.t(), [ref()], pos_integer(), hold()) :: {:ok, [map()]} | {:error, Error.t()}
+  def attach(_namespace, [], _max, _hold), do: {:ok, []}
 
-  def attach(namespace, refs, max) do
+  def attach(namespace, refs, max, hold) do
     cond do
       length(refs) > max ->
         {:error, Error.invalid("attachments", "не больше #{max} вложений")}
@@ -182,8 +190,13 @@ defmodule Kitsulan.Files do
         with {:ok, base} <- internal_base() do
           refs
           |> Enum.reduce_while({:ok, []}, fn ref, {:ok, done} ->
-            case call(base, namespace, ref.blake3, "ref") do
-              {:ok, info} -> {:cont, {:ok, [attachment(namespace, ref, info) | done]}}
+            with {:ok, info} <- call(base, namespace, ref.blake3, "ref"),
+                 file = attachment(namespace, ref, info),
+                 {:ok, file} <- keep(base, file, hold) do
+              {:cont, {:ok, [file | done]}}
+            else
+              # Ссылка на файл уже стоит, срок — нет: снимается вместе с остальными.
+              {:error, error, file} -> {:halt, {:error, error, [file | done]}}
               {:error, error} -> {:halt, {:error, error, done}}
             end
           end)
@@ -286,31 +299,60 @@ defmodule Kitsulan.Files do
   defp text(value) when is_binary(value), do: value
   defp text(_), do: ""
 
-  @doc "Снять ссылки на вложения — в очередь, в транзакции вызывающего."
+  # Большой файл — срок на узле или закреп (Ш6г); маленький — как есть.
+  defp keep(base, %{"size" => size} = file, %{large: large, keep: keep})
+       when is_integer(size) and size >= large do
+    {body, mark} =
+      case keep do
+        :pin -> {%{pin: true}, %{"pinned" => true}}
+        {:until, until} -> {%{until: until}, %{"node_until" => until}}
+      end
+
+    case call(base, file["ns"], Base.decode16!(file["blake3"], case: :lower), "hold", body) do
+      {:ok, _} -> {:ok, Map.merge(file, mark)}
+      {:error, error} -> {:error, error, file}
+    end
+  end
+
+  defp keep(_base, file, _hold), do: {:ok, file}
+
+  @doc """
+  Удержание файла на узле (Ш6г): `%{pin: true | false}` — закреп и его снятие (Р229), `%{until:
+  unix}` — срок. Ответ узла — `{:ok, %{"on_node" => …}}`: есть ли копия.
+  """
+  @spec hold(String.t(), binary(), %{pin: boolean()} | %{until: integer()}) ::
+          {:ok, map()} | {:error, Error.t()}
+  def hold(namespace, hash, change) do
+    with {:ok, base} <- internal_base(), do: call(base, namespace, hash, "hold", change)
+  end
+
+  @doc "Снять ссылки на вложения — в очередь, в транзакции вызывающего; закреплённые — с закрепом."
   @spec release!([map()]) :: :ok
   def release!(attachments) do
     now = DateTime.utc_now()
 
     rows =
-      for %{"ns" => ns, "blake3" => hex} <- attachments,
+      for %{"ns" => ns, "blake3" => hex} = file <- attachments,
           {:ok, hash} <- [Base.decode16(hex, case: :lower)],
-          do: %{namespace: ns, blake3: hash, inserted_at: now}
+          do: %{namespace: ns, blake3: hash, pinned: file["pinned"] == true, inserted_at: now}
 
     if rows != [], do: Repo.insert_all("file_releases", rows)
     :ok
   end
 
-  @doc "Снять одну ссылку сейчас; `:ok` и когда файла уже нет."
-  @spec unref(String.t(), binary()) :: :ok | {:error, Error.t()}
-  def unref(namespace, hash) do
-    with {:ok, base} <- internal_base() do
-      case call(base, namespace, hash, "unref") do
-        {:ok, _} -> :ok
-        {:error, %Error{code: :invalid_argument}} -> :ok
-        error -> error
-      end
+  @doc "Снять одну ссылку сейчас — и закреп, если он был; `:ok` и когда файла уже нет."
+  @spec unref(String.t(), binary(), boolean()) :: :ok | {:error, Error.t()}
+  def unref(namespace, hash, pinned \\ false) do
+    with {:ok, base} <- internal_base(),
+         :ok <-
+           if(pinned, do: gone_ok(call(base, namespace, hash, "hold", %{pin: false})), else: :ok) do
+      gone_ok(call(base, namespace, hash, "unref"))
     end
   end
+
+  defp gone_ok({:ok, _}), do: :ok
+  defp gone_ok({:error, %Error{code: :invalid_argument}}), do: :ok
+  defp gone_ok(error), do: error
 
   @doc "Подписать паспорт ключом инстанса: JWT, EdDSA."
   @spec sign(map()) :: String.t()
@@ -363,7 +405,7 @@ defmodule Kitsulan.Files do
     end
   end
 
-  defp call(base, namespace, hash, action) do
+  defp call(base, namespace, hash, action, body \\ nil) do
     hex = Base.encode16(hash, case: :lower)
     now = now()
 
@@ -385,6 +427,8 @@ defmodule Kitsulan.Files do
         retry: :transient,
         max_retries: 2
       )
+
+    request = if body, do: Req.merge(request, json: body), else: request
 
     case Req.post(request) do
       {:ok, %{status: 200, body: body}} when is_map(body) ->

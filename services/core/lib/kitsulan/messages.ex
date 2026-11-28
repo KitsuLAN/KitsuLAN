@@ -117,6 +117,75 @@ defmodule Kitsulan.Messages do
     end
   end
 
+  @doc """
+  Закрепить большое вложение на узле или открепить (Ш6г, Р229) — администратору инстанса, в канале,
+  который он читает. Узел меняется до писателя канала (сеть не держит его команды); писатель не
+  принял — изменение узла откатывается. Ответ — `pts` (0 — уже так) и сообщение.
+  """
+  def pin_attachment(guild_id, actor, channel_id, message_id, hash, pinned) do
+    hex = Base.encode16(hash, case: :lower)
+
+    with :ok <- authorize(guild_id, actor, channel_id, [:view_channel, :read_history]),
+         {:ok, message} <- Store.fetch(channel_id, message_id),
+         {:ok, file} <- large_file(message, hex) do
+      if file["pinned"] == true == pinned do
+        {:ok, %{pts: 0, message: Store.with_reactors(message)}}
+      else
+        until = Kitsulan.Files.Holds.fresh_until()
+        undo = fn -> Kitsulan.Files.hold(file["ns"], hash, %{pin: not pinned}) end
+
+        with :ok <- node_pin(file, hash, pinned, until, undo) do
+          case write_pin(guild_id, channel_id, message_id, hex, pinned, until) do
+            {:ok, %{pts: pts}} = result when pts > 0 ->
+              result
+
+            other ->
+              undo.()
+              other
+          end
+        end
+      end
+    end
+  end
+
+  defp large_file(message, hex) do
+    case Kitsulan.Files.Holds.large_file(message, hex) do
+      {:ok, file} -> {:ok, file}
+      :not_found -> {:error, Error.new(:not_found, "большого вложения нет")}
+    end
+  end
+
+  # Закреп на узле; без копии закреплять нечего. Откреплённому без срока — срок, как при отправке.
+  defp node_pin(file, hash, pinned, until, undo) do
+    with {:ok, node} <- Kitsulan.Files.hold(file["ns"], hash, %{pin: pinned}) do
+      cond do
+        pinned and node["on_node"] == false ->
+          undo.()
+          {:error, Error.new(:conflict, "копии на узле уже нет: файл только торрентом")}
+
+        not pinned and not is_integer(file["node_until"]) ->
+          with {:ok, _} <- Kitsulan.Files.hold(file["ns"], hash, %{until: until}), do: :ok
+
+        true ->
+          :ok
+      end
+    end
+  end
+
+  defp write_pin(0, channel_id, message_id, hex, pinned, until),
+    do:
+      DirectServer.run(
+        channel_id,
+        &DirectCommands.pin_attachment(&1, message_id, hex, pinned, until)
+      )
+
+  defp write_pin(guild_id, channel_id, message_id, hex, pinned, until),
+    do:
+      Server.run(
+        guild_id,
+        &Commands.pin_attachment(&1, channel_id, message_id, hex, pinned, until)
+      )
+
   @doc false
   # Карточки фоновой задачи (`Kitsulan.Messages.Embeds`) — писателю канала.
   def apply_embeds(guild_id, channel_id, message_id, content, fresh) do

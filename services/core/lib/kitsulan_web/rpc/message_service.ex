@@ -4,6 +4,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.message.v1.MessageService"
 
   alias Kitsulan.{Error, Files, Instance, Messages, Repo}
+  alias Kitsulan.Files.Holds
   alias Kitsulan.Message.V1, as: V1
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Rpc.Proto
@@ -32,6 +33,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "UnpinMessage", V1.UnpinMessageRequest, V1.UnpinMessageResponse
   rpc "GetPinnedMessages", V1.GetPinnedMessagesRequest, V1.GetPinnedMessagesResponse
   rpc "SuppressEmbeds", V1.SuppressEmbedsRequest, V1.SuppressEmbedsResponse
+
+  # Закреп на узле (Ш6г, Р229) — только администратору инстанса.
+  rpc "PinAttachmentToNode", V1.PinAttachmentToNodeRequest, V1.PinAttachmentToNodeResponse,
+    auth: :admin
 
   # Вложения (Ш6а): паспорт загрузки и билет на скачивание — без побочных действий.
   rpc "RequestAttachmentUpload",
@@ -62,6 +67,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
                  :send_messages,
                  :attach_files
                ]),
+             :ok <- upload_quota(ctx.user, guild_id, r.channel_id, r.size_bytes),
              {:ok, up} <-
                Files.upload(ctx.user.id, Files.namespace(guild_id, r.channel_id), r.size_bytes) do
           {:ok,
@@ -72,6 +78,32 @@ defmodule KitsulanWeb.Rpc.MessageService do
              expires_at_ms: up.expires_at * 1000
            }}
         end
+    end
+  end
+
+  # Большой файл — в квоты человека и сообщества на узле (Ш6г). Хеша ещё нет: файл считается новым.
+  defp upload_quota(user, guild_id, channel_id, size) do
+    if size >= Instance.limits().large_attachment_bytes,
+      do: Holds.check(user, guild_id, [{Files.namespace(guild_id, channel_id), :new, size}]),
+      else: :ok
+  end
+
+  def pin_attachment_to_node(%V1.PinAttachmentToNodeRequest{} = r, ctx) do
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, %{pts: pts, message: message}} <-
+           Messages.pin_attachment(
+             guild_id,
+             ctx.user.id,
+             r.channel_id,
+             r.message_id,
+             r.blake3,
+             r.pinned
+           ) do
+      {:ok,
+       %V1.PinAttachmentToNodeResponse{
+         pts: pts,
+         message: Proto.message(message, guild_id, ctx.user.id, replies(message))
+       }}
     end
   end
 
@@ -198,8 +230,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
            Files.attach(
              Files.namespace(guild_id, r.channel_id),
              refs,
-             Instance.limits().max_attachments_per_message
-           ) do
+             Instance.limits().max_attachments_per_message,
+             Holds.policy(ctx.user)
+           ),
+         :ok <- send_quota(ctx.user, guild_id, attachments) do
       attrs = %{
         content: r.content,
         nonce: r.nonce,
@@ -219,6 +253,24 @@ defmodule KitsulanWeb.Rpc.MessageService do
           if attachments != [], do: Repo.transaction(fn -> Files.release!(attachments) end)
           error
       end
+    end
+  end
+
+  # Большие файлы сообщения — в квоты (Ш6г): тот же файл, что узел уже держит, места не занимает.
+  # Не влезли — ссылки на все файлы сообщения снимаются.
+  defp send_quota(user, guild_id, attachments) do
+    held =
+      for %{"node_until" => until} = file <- attachments,
+          is_integer(until),
+          do: {file["ns"], Base.decode16!(file["blake3"], case: :lower), file["size"]}
+
+    case Holds.check(user, guild_id, held) do
+      :ok ->
+        :ok
+
+      error ->
+        Repo.transaction(fn -> Files.release!(attachments) end)
+        error
     end
   end
 

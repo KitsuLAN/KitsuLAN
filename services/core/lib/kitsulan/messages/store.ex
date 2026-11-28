@@ -127,6 +127,16 @@ defmodule Kitsulan.Messages.Store do
     {updated, touch!(message)}
   end
 
+  @doc """
+  Сведения о вложениях сообщения (закреп на узле, Ш6г) — без отметки правки: `pts` и `:upsert` в
+  журнале.
+  """
+  @spec set_attachments!(Message.t(), [map()]) :: {Message.t(), pos_integer()}
+  def set_attachments!(%Message{} = message, attachments) do
+    updated = message |> Ecto.Changeset.change(attachments: attachments) |> Repo.update!()
+    {updated, touch!(message)}
+  end
+
   @doc "Файлы сообщения в Kitsunebi: вложения и картинки превью — их ссылки снимаются с ним."
   @spec files(%{attachments: [map()], embeds: [map()]}) :: [map()]
   def files(%{attachments: attachments, embeds: embeds}), do: attachments ++ Embeds.files(embeds)
@@ -135,6 +145,7 @@ defmodule Kitsulan.Messages.Store do
   @spec delete!(non_neg_integer(), [non_neg_integer()]) :: pos_integer()
   def delete!(channel_id, ids) do
     Repo.delete_all(from m in Message, where: m.channel_id == ^channel_id and m.id in ^ids)
+    Kitsulan.Files.Holds.forget!(channel_id, ids)
 
     last =
       Repo.one(from m in Message, where: m.channel_id == ^channel_id, select: max(m.id)) || 0

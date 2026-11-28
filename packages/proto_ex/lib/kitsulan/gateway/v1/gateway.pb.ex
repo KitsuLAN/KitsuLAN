@@ -1247,6 +1247,11 @@ defmodule Kitsulan.Gateway.V1.Mutation do
     type: Kitsulan.Message.V1.SuppressEmbedsRequest,
     json_name: "suppressEmbeds",
     oneof: 0
+
+  field :pin_attachment_to_node, 23,
+    type: Kitsulan.Message.V1.PinAttachmentToNodeRequest,
+    json_name: "pinAttachmentToNode",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.MutationResult do

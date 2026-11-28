@@ -31,6 +31,8 @@ defmodule Kitsulan.Message.V1.Attachment do
   field :thumbhash, 8, type: :bytes
   field :spoiler, 9, type: :bool
   field :description, 10, type: :string
+  field :node_until_ms, 11, type: :int64, json_name: "nodeUntilMs"
+  field :pinned_to_node, 12, type: :bool, json_name: "pinnedToNode"
 end
 
 defmodule Kitsulan.Message.V1.Embed do
@@ -602,6 +604,28 @@ end
 defmodule Kitsulan.Message.V1.SuppressEmbedsResponse do
   use Protobuf,
     full_name: "kitsulan.message.v1.SuppressEmbedsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+  field :message, 2, type: Kitsulan.Message.V1.Message
+end
+
+defmodule Kitsulan.Message.V1.PinAttachmentToNodeRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.PinAttachmentToNodeRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :blake3, 3, type: :bytes
+  field :pinned, 4, type: :bool
+end
+
+defmodule Kitsulan.Message.V1.PinAttachmentToNodeResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.PinAttachmentToNodeResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 

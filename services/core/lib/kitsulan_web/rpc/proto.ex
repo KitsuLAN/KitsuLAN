@@ -280,7 +280,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       thumbnail_blake3: hex_bytes(a["thumbnail"]),
       thumbhash: base64_bytes(a["thumbhash"]),
       spoiler: a["spoiler"] == true,
-      description: a["description"] || ""
+      description: a["description"] || "",
+      node_until_ms: if(is_integer(a["node_until"]), do: a["node_until"] * 1000, else: 0),
+      pinned_to_node: a["pinned"] == true
     }
   end
 

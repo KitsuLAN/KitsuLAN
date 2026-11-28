@@ -16,6 +16,7 @@ defmodule Kitsulan.Direct.Commands do
 
   alias Kitsulan.{Account, Direct, Error, OfflineAction, Repo}
   alias Kitsulan.Direct.{Participant, State}
+  alias Kitsulan.Files.Holds
   alias Kitsulan.Messages.{Embeds, ReadStates, Store}
   alias Kitsulan.Settings.NotificationSetting
 
@@ -57,6 +58,7 @@ defmodule Kitsulan.Direct.Commands do
             attachments: Map.get(attrs, :attachments, [])
           })
 
+        Holds.record!(message, nil)
         ReadStates.mark_read!(nil, me.user_id, channel_id, message.id)
         ReadStates.add_mention!(nil, %{peer.user_id => peer.joined_at}, channel_id)
         {message, pts}
@@ -163,7 +165,7 @@ defmodule Kitsulan.Direct.Commands do
   @doc "Свежие карточки от фоновой задачи (`Kitsulan.Messages.Embeds`)."
   def apply_embeds(%State{} = state, message_id, content, fresh) do
     with {:ok, message} <- Store.fetch(state.channel_id, message_id),
-         do: embeds_changed(state, Embeds.apply_fresh(message, content, fresh))
+         do: updated(state, Embeds.apply_fresh(message, content, fresh))
   end
 
   @doc "Убрать или вернуть превью (Р226): модераторов нет — только автору."
@@ -177,14 +179,26 @@ defmodule Kitsulan.Direct.Commands do
           {:ok, %{message: message, pts: 0}, state, []}
 
         changed ->
-          embeds_changed(state, changed)
+          updated(state, changed)
       end
     end
   end
 
-  defp embeds_changed(state, :unchanged), do: {:ok, %{message: nil, pts: 0}, state, []}
+  @doc "Закреп большого вложения на узле (Ш6г, Р229): как в гильдии."
+  def pin_attachment(%State{} = state, message_id, hex, pinned, until) do
+    with {:ok, message} <- Store.fetch(state.channel_id, message_id) do
+      case Holds.set_pinned(message, hex, pinned, until) do
+        :not_found -> {:error, Error.new(:not_found, "большого вложения нет")}
+        :unchanged -> {:ok, %{message: Store.with_reactors(message), pts: 0}, state, []}
+        changed -> updated(state, changed)
+      end
+    end
+  end
 
-  defp embeds_changed(state, {:changed, message, pts}) do
+  # Сообщение изменилось без правки текста (превью, закреп файла): `message_updated` с `pts`.
+  defp updated(state, :unchanged), do: {:ok, %{message: nil, pts: 0}, state, []}
+
+  defp updated(state, {:changed, message, pts}) do
     message = Store.with_reactors(message)
 
     {:ok, %{message: message, pts: pts}, state,

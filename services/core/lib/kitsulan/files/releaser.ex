@@ -25,10 +25,10 @@ defmodule Kitsulan.Files.Releaser do
         from r in "file_releases",
           order_by: r.id,
           limit: @batch,
-          select: %{id: r.id, namespace: r.namespace, blake3: r.blake3}
+          select: %{id: r.id, namespace: r.namespace, blake3: r.blake3, pinned: r.pinned}
       )
 
-    done = for row <- rows, Files.unref(row.namespace, row.blake3) == :ok, do: row.id
+    done = for row <- rows, Files.unref(row.namespace, row.blake3, row.pinned) == :ok, do: row.id
     if done != [], do: Repo.delete_all(from r in "file_releases", where: r.id in ^done)
 
     if length(rows) == @batch and length(done) == @batch,

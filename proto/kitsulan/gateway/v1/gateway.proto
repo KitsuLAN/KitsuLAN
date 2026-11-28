@@ -689,6 +689,8 @@ message Mutation {
     kitsulan.home.v1.AckHomeRequest ack_home = 21;
     // Убрать или вернуть превью ссылок (Ш6в, Р226).
     kitsulan.message.v1.SuppressEmbedsRequest suppress_embeds = 22;
+    // Закрепить вложение на узле (Ш6г, Р229) — администратору инстанса.
+    kitsulan.message.v1.PinAttachmentToNodeRequest pin_attachment_to_node = 23;
   }
 }
 

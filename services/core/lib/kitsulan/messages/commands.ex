@@ -14,6 +14,7 @@ defmodule Kitsulan.Messages.Commands do
   """
 
   alias Kitsulan.{Error, OfflineAction, Relationships, Repo}
+  alias Kitsulan.Files.Holds
   alias Kitsulan.Guilds.{Permissions, State}
   alias Kitsulan.Messages.{Embeds, Mentions, ReadStates, Store}
 
@@ -191,7 +192,7 @@ defmodule Kitsulan.Messages.Commands do
   @doc "Свежие карточки от фоновой задачи (`Kitsulan.Messages.Embeds`): прав не нужно."
   def apply_embeds(%State{} = state, channel_id, message_id, content, fresh) do
     with {:ok, message} <- Store.fetch(channel_id, message_id),
-         do: embeds_changed(state, Embeds.apply_fresh(message, content, fresh))
+         do: updated(state, Embeds.apply_fresh(message, content, fresh))
   end
 
   @doc "Убрать или вернуть превью (Р226): автору и с правом manage_messages."
@@ -215,14 +216,29 @@ defmodule Kitsulan.Messages.Commands do
           {:ok, %{message: message, pts: 0}, state, []}
 
         changed ->
-          embeds_changed(state, changed)
+          updated(state, changed)
       end
     end
   end
 
-  defp embeds_changed(state, :unchanged), do: {:ok, %{message: nil, pts: 0}, state, []}
+  @doc """
+  Закреп большого вложения на узле (Ш6г, Р229): узел уже закрепил или открепил копию, право
+  администратора проверено; `until` — срок откреплённому файлу без своего.
+  """
+  def pin_attachment(%State{} = state, channel_id, message_id, hex, pinned, until) do
+    with {:ok, message} <- Store.fetch(channel_id, message_id) do
+      case Holds.set_pinned(message, hex, pinned, until) do
+        :not_found -> {:error, Error.new(:not_found, "большого вложения нет")}
+        :unchanged -> {:ok, %{message: Store.with_reactors(message), pts: 0}, state, []}
+        changed -> updated(state, changed)
+      end
+    end
+  end
 
-  defp embeds_changed(state, {:changed, message, pts}) do
+  # Сообщение изменилось без правки текста (превью, закреп файла): `message_updated` с `pts`.
+  defp updated(state, :unchanged), do: {:ok, %{message: nil, pts: 0}, state, []}
+
+  defp updated(state, {:changed, message, pts}) do
     message = Store.with_reactors(message)
 
     {:ok, %{message: message, pts: pts}, state,
@@ -258,6 +274,7 @@ defmodule Kitsulan.Messages.Commands do
           })
 
         guild_id = state.guild.id
+        Holds.record!(message, guild_id)
         ReadStates.mark_read!(guild_id, actor, channel_id, message.id)
 
         joined = Map.new(notified, &{&1, state.members[&1].joined_at})
