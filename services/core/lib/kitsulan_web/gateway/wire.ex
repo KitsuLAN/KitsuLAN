@@ -286,6 +286,9 @@ defmodule KitsulanWeb.Gateway.Wire do
   defp stream_kind(:account), do: :STREAM_KIND_ACCOUNT
   defp stream_kind(:guild), do: :STREAM_KIND_GUILD
 
+  def account_security_updated(totp_enabled),
+    do: {:account_security_updated, %GW.AccountSecurityUpdated{totp_enabled: totp_enabled}}
+
   def user_settings_updated(setting),
     do: {:user_settings_updated, %GW.UserSettingsUpdated{settings: Proto.user_settings(setting)}}
 

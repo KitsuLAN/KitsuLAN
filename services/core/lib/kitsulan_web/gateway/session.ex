@@ -447,6 +447,10 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_info({:user_settings_changed, setting}, state),
     do: emit(state, Wire.user_settings_updated(setting))
 
+  # Вход с кодом из приложения включили или выключили (Ш5.5а) — PubSub `user:<id>`.
+  def handle_info({:account_security_changed, totp_enabled}, state),
+    do: emit(state, Wire.account_security_updated(totp_enabled))
+
   # Поток аккаунта дошёл до версии (Р87) — следом за событием изменения.
   def handle_info({:account_version, version}, state),
     do: emit(state, Wire.stream_version(:account, state.user.id, version))

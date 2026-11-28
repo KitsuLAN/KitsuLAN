@@ -199,6 +199,7 @@ defmodule Kitsulan.Identity do
       |> case do
         {:ok, %{session: session} = steps} ->
           reset_password_failures(user.id)
+          if steps.totp > 0, do: SecondFactor.announce(user.id, false)
           steps |> Map.get(:revoked_others, []) |> Enum.each(&announce_revoked/1)
 
           {:ok,

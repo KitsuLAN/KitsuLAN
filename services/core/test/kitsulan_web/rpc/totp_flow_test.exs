@@ -7,8 +7,10 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
 
   alias Kitsulan.{Admin, Audit, Repo}
   alias Kitsulan.Identity.{Credential, Totp}
+  alias Kitsulan.Gateway.V1, as: GW
   alias Kitsulan.Identity.V1, as: Id
   alias Kitsulan.Instance.V1, as: Inst
+  alias KitsulanWeb.GatewayClient, as: Client
 
   @identity "kitsulan.identity.v1.IdentityService"
   @instance "kitsulan.instance.v1.InstanceService"
@@ -45,6 +47,20 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
     call(conn, @identity, "EnableTotp", request, token: token)
   end
 
+  # Своим сессиям — `AccountSecurityUpdated`, долговечное (`seq` > 0).
+  defp security_updated(client) do
+    {client,
+     %GW.ServerFrame{seq: seq, kind: {:event, %{kind: {:account_security_updated, event}}}}} =
+      Client.recv_until(
+        client,
+        &match?(%GW.ServerFrame{kind: {:event, %{kind: {:account_security_updated, _}}}}, &1),
+        2_000
+      )
+
+    assert seq > 0
+    {client, event.totp_enabled}
+  end
+
   defp rewind(user_id),
     do:
       Repo.update_all(from(c in Credential, where: c.user_id == ^user_id and c.kind == :totp),
@@ -54,6 +70,7 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
   test "включить: пароль, секрет и первый код проверяет ядро; новые коды; повторно — нельзя",
        %{conn: conn, port: port} = ctx do
     secret = :crypto.strong_rand_bytes(20)
+    {phone, %{totp_enabled: false}, _hello} = sync(port, ctx.user)
 
     assert {:error, "permission_denied", %{field_violations: [%{field: "password"}]}, _} =
              enable(conn, ctx.user, secret, code(secret), "не-тот")
@@ -68,6 +85,7 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
 
     {:ok, %{recovery_codes: codes}} = enable(conn, ctx.user, secret, code(secret))
     assert length(codes) == 10
+    assert {phone, true} = security_updated(phone)
 
     assert {:error, "already_exists", _, _} = enable(conn, ctx.user, secret, code(secret, 1))
 
@@ -79,6 +97,11 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
 
     {_client, synced, _hello} = sync(port, ctx.user)
     assert synced.totp_enabled
+
+    rewind(ctx.user_id)
+    disable = %Id.DisableTotpRequest{code: code(secret)}
+    {:ok, _} = call(conn, @identity, "DisableTotp", disable, token: ctx.user)
+    assert {_phone, false} = security_updated(phone)
   end
 
   test "вход в два шага: билет вместо сессии, код один раз, код восстановления, пауза",
