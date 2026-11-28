@@ -205,8 +205,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 			SECURITY_DESCRIPTOR,
 		],
 		description: ENABLE_TWO_FACTOR_AUTHENTICATION_DESCRIPTOR,
-		// KitsuLAN: второго фактора пока нет (passkey — Р29).
-		isVisible: () => KitsulanCapabilities.mfa && shouldShowClaimedAccountSettings(),
+		// KitsuLAN: второй фактор — код из приложения (Ш5.5а).
+		isVisible: () => KitsulanCapabilities.totp && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-backup-codes',
@@ -215,8 +215,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 		label: BACKUP_CODES_DESCRIPTOR,
 		keywords: [BACKUP_CODES_DESCRIPTOR, RECOVERY_DESCRIPTOR, CODES_DESCRIPTOR, TWO_FACTOR_BACKUP_DESCRIPTOR],
 		description: VIEW_OR_REGENERATE_BACKUP_CODES_DESCRIPTOR,
-		// KitsuLAN: второго фактора пока нет (passkey — Р29).
-		isVisible: () => KitsulanCapabilities.mfa && shouldShowClaimedAccountSettings(),
+		// KitsuLAN: резервные коды — наши коды восстановления, своя строка.
+		isVisible: () => KitsulanCapabilities.mfaBackupCodes && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-passkeys',
@@ -237,8 +237,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 			ADD_PASSKEY_DESCRIPTOR,
 		],
 		description: USE_PASSKEYS_TO_SIGN_IN_WITHOUT_A_PASSWORD_DESCRIPTOR,
-		// KitsuLAN: второго фактора пока нет (passkey — Р29).
-		isVisible: () => KitsulanCapabilities.mfa && shouldShowClaimedAccountSettings(),
+		// KitsuLAN: passkey — позже (Р29).
+		isVisible: () => KitsulanCapabilities.passkeys && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-passkey-two-factor',
@@ -257,8 +257,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 			SECURITY_DESCRIPTOR,
 		],
 		description: ASK_FOR_A_PASSKEY_AFTER_YOUR_PASSWORD_DESCRIPTOR,
-		// KitsuLAN: второго фактора пока нет (passkey — Р29).
-		isVisible: () => KitsulanCapabilities.mfa && shouldShowClaimedAccountSettings(),
+		// KitsuLAN: passkey — позже (Р29).
+		isVisible: () => KitsulanCapabilities.passkeys && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-disable',

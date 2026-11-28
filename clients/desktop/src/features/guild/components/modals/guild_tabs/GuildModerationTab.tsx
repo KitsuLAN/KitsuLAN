@@ -515,8 +515,8 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 							data-flx="guild.guild-tabs.guild-moderation-tab.controller--member-dms"
 						/>
 					</div>
-					{/* KitsuLAN: второго фактора пока нет — и требовать его не от чего. */}
-					{KitsulanCapabilities.mfa && isGuildOwner && (
+					{/* KitsuLAN: требования второго фактора в сообществе у ядра нет. */}
+					{KitsulanCapabilities.guildMfaRequirement && isGuildOwner && (
 						<div className={styles.section} data-flx="guild.guild-tabs.guild-moderation-tab.section--4">
 							<h3 className={styles.sectionTitle} data-flx="guild.guild-tabs.guild-moderation-tab.section-title--4">
 								<Trans>2FA requirement</Trans>

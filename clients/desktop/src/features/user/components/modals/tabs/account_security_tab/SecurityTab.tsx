@@ -300,9 +300,8 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 		);
 		return (
 			<>
-				{/* KitsuLAN: второго фактора пока нет (passkey — Р29). */}
-				{KitsulanCapabilities.mfa && (
-				<>
+				{/* KitsuLAN: второй фактор — код из приложения (Ш5.5а); passkey — позже (Р29). */}
+				{KitsulanCapabilities.totp && (
 				<AccountSecurityCard
 					title={i18n._(TWO_FACTOR_AUTHENTICATION_DESCRIPTOR)}
 					description={i18n._(TWO_FACTOR_CARD_DESCRIPTION_DESCRIPTOR)}
@@ -364,7 +363,8 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 							</Button>
 						)}
 					</AccountSecurityRow>
-					{hasAnyMfa && (
+					{/* KitsuLAN: резервные коды — наши коды восстановления, своя строка в учётной записи. */}
+					{KitsulanCapabilities.mfaBackupCodes && hasAnyMfa && (
 						<AccountSecurityRow
 							label={<Trans>Backup codes</Trans>}
 							description={<Trans>View and manage your backup codes for account recovery</Trans>}
@@ -390,6 +390,8 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 						</AccountSecurityRow>
 					)}
 				</AccountSecurityCard>
+				)}
+				{KitsulanCapabilities.passkeys && (
 				<AccountSecurityCard
 					title={<Trans>Passkeys</Trans>}
 					description={
@@ -472,7 +474,6 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 						</AccountSecuritySwitchRow>
 					)}
 				</AccountSecurityCard>
-				</>
 				)}
 				{onManageLinkedDevices && (
 					<AccountSecurityCard

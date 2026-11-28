@@ -5,6 +5,7 @@ import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {id, userPartial} from '@app/kitsulan/rest/Convert';
 import {AccountTiers} from '@fluxer/constants/src/AccountTierConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
+import {UserAuthenticatorTypes} from '@fluxer/constants/src/UserConstants';
 import type {UserPartial, UserPrivate} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {PresenceStatus} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -21,11 +22,12 @@ export const userRef = (userId: bigint): UserPartial => ({id: id(userId)}) as Us
 export const unknownUser = (userId: bigint): UserPartial => ({...userPartial(undefined), id: id(userId)});
 
 /**
- * Своя учётная запись. Почты, премиума, MFA и возраста у KitsuLAN нет: поля Fluxer — нейтральные,
+ * Своя учётная запись. Почты, премиума и возраста у KitsuLAN нет: поля Fluxer — нейтральные,
  * учётная запись подтверждена и с паролем (Р8), чтобы Fluxer не просил «закрепить» её. Когда сменён
  * пароль, карточка ядра не знает: оно приходит из `GetAccount` (`passwordChangedAtMs`), иначе — null.
+ * Второй фактор — код из приложения (Ш5.5а): `totpEnabled` из `Synced` или `GetAccount`.
  */
-export function selfUser(user: User, passwordChangedAtMs = 0n): UserPrivate {
+export function selfUser(user: User, passwordChangedAtMs = 0n, totpEnabled = false): UserPrivate {
 	return {
 		...userCard(user),
 		bio: null,
@@ -34,9 +36,10 @@ export function selfUser(user: User, passwordChangedAtMs = 0n): UserPrivate {
 		accent_color: null,
 		is_staff: false,
 		email: null,
-		mfa_enabled: false,
+		// Второй фактор — только код из приложения (Ш5.5а); знают `Synced`, `GetAccount` и событие.
+		mfa_enabled: totpEnabled,
 		has_verified_phone: false,
-		authenticator_types: [],
+		authenticator_types: totpEnabled ? [UserAuthenticatorTypes.TOTP] : [],
 		verified: true,
 		premium_type: null,
 		premium_since: null,
@@ -75,8 +78,22 @@ export function selfUser(user: User, passwordChangedAtMs = 0n): UserPrivate {
  * Своя карточка для обновления, а не для снимка: без времени смены пароля — Fluxer оставит то, что
  * узнал из `GetAccount`, а не затрёт его null.
  */
-export function selfUpdate(user: User): Omit<UserPrivate, 'password_last_changed_at'> {
-	const {password_last_changed_at: _unknown, ...rest} = selfUser(user);
+export function selfUpdate(
+	user: User,
+): Omit<UserPrivate, 'password_last_changed_at' | 'mfa_enabled' | 'authenticator_types'> {
+	// Второго фактора карточка тоже не знает: его приносит `AccountSecurityUpdated` (Ш5.5а).
+	const {
+		password_last_changed_at: _password,
+		mfa_enabled: _mfa,
+		authenticator_types: _authenticators,
+		...rest
+	} = selfUser(user);
+	return rest;
+}
+
+/** Своя запись с новым состоянием второго фактора — на `AccountSecurityUpdated` (Ш5.5а). */
+export function selfSecurityUpdate(user: User, totpEnabled: boolean): Omit<UserPrivate, 'password_last_changed_at'> {
+	const {password_last_changed_at: _password, ...rest} = selfUser(user, 0n, totpEnabled);
 	return rest;
 }
 

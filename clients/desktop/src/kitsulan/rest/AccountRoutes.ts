@@ -56,13 +56,38 @@ function profileError(request: BridgeRequest, error: unknown): unknown {
 
 /**
  * Без текущего пароля — 403 `SUDO_MODE_REQUIRED`: Fluxer спросит пароль и повторит запрос с ним
- * (`password`). Неверный — ошибка у поля `password`: Fluxer спросит снова.
+ * (`password`). Неверный — ошибка у поля `password`: Fluxer спросит снова. Способ подтверждения —
+ * только пароль, и при включённом коде из приложения (П10): иначе Fluxer спросил бы код.
  */
 function currentPassword(request: BridgeRequest): string {
 	const password = bodyOf(request).password;
 	if (typeof password === 'string' && password.length > 0) return password;
-	throw fluxerError(request.method, request.path, 403, APIErrorCodes.SUDO_MODE_REQUIRED, 'Нужен текущий пароль');
+	const error = fluxerError(request.method, request.path, 403, APIErrorCodes.SUDO_MODE_REQUIRED, 'Нужен текущий пароль');
+	Object.assign(error.body as object, {
+		methods: {password: true, totp: false, webauthn: false, backup_codes: false, email_code: false},
+	});
+	throw error;
 }
+
+const text = (request: BridgeRequest, key: string): string => {
+	const value = bodyOf(request)[key];
+	return typeof value === 'string' ? value : '';
+};
+
+/** Ошибка кода из приложения или поля формы ядра → ошибка у поля формы Fluxer (Ш5.5а). */
+function totpError(request: BridgeRequest, error: unknown): unknown {
+	if (!(error instanceof ConnectError)) return error;
+	if (error.code === Code.PermissionDenied) return invalidForm(request, 'password', 'Неверный пароль');
+	if (error.code === Code.Unauthenticated || error.code === Code.InvalidArgument) {
+		const violation = kitsulanError(error)?.fieldViolations[0];
+		return invalidForm(request, 'code', violation?.description || kitsulanError(error)?.message || error.rawMessage);
+	}
+	return error;
+}
+
+const backupCodes = (codes: ReadonlyArray<string>) => ({
+	backup_codes: codes.map((code) => ({code, consumed: false})),
+});
 
 function passwordError(request: BridgeRequest, error: unknown): unknown {
 	if (!(error instanceof ConnectError)) return error;
@@ -109,7 +134,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	/** Своя учётная запись: Fluxer спрашивает её при входе и переключении учётных записей. */
 	route('GET', '/users/@me', async (request) => {
 		const account = (await request.api.identity.getAccount({}, {signal: request.signal})).account;
-		return selfUser(presentUser(request, account?.user), account?.passwordChangedAtMs);
+		return selfUser(presentUser(request, account?.user), account?.passwordChangedAtMs, account?.totpEnabled);
 	}),
 
 	/**
@@ -183,6 +208,47 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 				throw passwordError(request, error);
 			});
 		return {codes: response.recoveryCodes};
+	}),
+
+	/**
+	 * Включить вход с кодом из приложения (Ш5.5а, П8, П9): секрет создал экран Fluxer, ядро проверяет его и
+	 * первый код; ответ — новые коды восстановления, Fluxer сразу их показывает.
+	 */
+	route('POST', '/users/@me/mfa/totp/enable', async (request) => {
+		const password = currentPassword(request);
+		const response = await request.api.identity
+			.enableTotp({secret: text(request, 'secret'), code: text(request, 'code'), password}, {signal: request.signal})
+			.catch((error: unknown) => {
+				throw totpError(request, error);
+			});
+		return backupCodes(response.recoveryCodes);
+	}),
+
+	/** Выключить — кодом из приложения или своим кодом восстановления (П10). */
+	route('POST', '/users/@me/mfa/totp/disable', async (request) => {
+		await request.api.identity
+			.disableTotp({code: text(request, 'code')}, {signal: request.signal})
+			.catch((error: unknown) => {
+				throw totpError(request, error);
+			});
+		return undefined;
+	}),
+
+	/**
+	 * Резервные коды Fluxer — это коды восстановления ядра. Показать прежние нельзя: в ядре только их хеши;
+	 * новые — после пароля.
+	 */
+	route('POST', '/users/@me/mfa/backup-codes', async (request) => {
+		if (bodyOf(request).regenerate !== true) {
+			throw invalidForm(request, 'regenerate', 'Коды восстановления показываются один раз — создайте новые');
+		}
+		const password = currentPassword(request);
+		const response = await request.api.identity
+			.regenerateRecoveryCodes({password}, {signal: request.signal})
+			.catch((error: unknown) => {
+				throw passwordError(request, error);
+			});
+		return backupCodes(response.recoveryCodes);
 	}),
 
 	route('GET', '/auth/sessions', async (request) => {
