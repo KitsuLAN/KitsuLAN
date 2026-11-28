@@ -30,6 +30,7 @@ defmodule Kitsulan.Instance.V1.InstanceLimits do
   field :max_attachments_per_message, 3, type: :uint32, json_name: "maxAttachmentsPerMessage"
   field :max_guilds_per_user, 4, type: :uint32, json_name: "maxGuildsPerUser"
   field :presence_full_guild_limit, 5, type: :uint32, json_name: "presenceFullGuildLimit"
+  field :large_attachment_bytes, 6, type: :uint64, json_name: "largeAttachmentBytes"
 end
 
 defmodule Kitsulan.Instance.V1.GetInstanceInfoRequest do

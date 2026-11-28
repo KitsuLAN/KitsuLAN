@@ -26,6 +26,9 @@ defmodule Kitsulan.Files do
   @core_ttl 60
   @ticket_bucket 3_600
   @ticket_ttl 86_400
+  # Пропуск в рой (Р216): окно — сутки, срок — 30 дней от него.
+  @swarm_bucket 86_400
+  @swarm_ttl 30 * 86_400
   @max_name 255
   # Описание вложения — как у Fluxer (`MAX_ATTACHMENT_ALT_TEXT_LENGTH`): окно правки не обрежет его
   # раньше ядра.
@@ -114,6 +117,32 @@ defmodule Kitsulan.Files do
           "sub" => Integer.to_string(user_id),
           "namespace" => namespace,
           "action" => "cas:download",
+          "resource" => "*",
+          "iat" => bucket,
+          "exp" => exp
+        })
+
+      {:ok, %{url: blob_url(base, namespace), passport: passport, expires_at: exp}}
+    end
+  end
+
+  @doc """
+  Пропуск в рой торрентов неймспейса (Ш6б, Р216): паспорт `cas:swarm` на 30 дней — трекер, веб-сид
+  и `.torrent` узла. Окно — начало суток: весь день пропуск один и тот же, и `.torrent` тоже.
+  """
+  @spec swarm_pass(non_neg_integer(), String.t()) ::
+          {:ok, %{url: String.t(), passport: String.t(), expires_at: integer()}}
+          | {:error, Error.t()}
+  def swarm_pass(user_id, namespace) do
+    with {:ok, base} <- base() do
+      bucket = div(now(), @swarm_bucket) * @swarm_bucket
+      exp = bucket + @swarm_ttl
+
+      passport =
+        sign(%{
+          "sub" => Integer.to_string(user_id),
+          "namespace" => namespace,
+          "action" => "cas:swarm",
           "resource" => "*",
           "iat" => bucket,
           "exp" => exp

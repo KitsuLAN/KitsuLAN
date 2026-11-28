@@ -59,6 +59,19 @@ config :kitsulan,
   # Куда положить `iss` ключа инстанса для Kitsunebi; пусто — никуда.
   issuer_file: System.get_env("KITSULAN_ISSUER_FILE")
 
+# Размеры вложений (Р219): предел и с какого размера вложение большое.
+for {env, key} <- [
+      {"KITSULAN_MAX_ATTACHMENT_BYTES", :max_attachment_bytes},
+      {"KITSULAN_LARGE_ATTACHMENT_BYTES", :large_attachment_bytes}
+    ],
+    value = System.get_env(env),
+    value not in [nil, ""] do
+  case Integer.parse(value) do
+    {bytes, ""} when bytes > 0 -> config :kitsulan, [{key, bytes}]
+    _ -> raise "#{env} — число байтов, получено: #{value}"
+  end
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

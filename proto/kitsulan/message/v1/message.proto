@@ -253,6 +253,12 @@ service MessageService {
   rpc GetAttachmentTicket(GetAttachmentTicketRequest) returns (GetAttachmentTicketResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Пропуск в рой торрентов вложений канала (Ш6б, Р216): паспорт `cas:swarm`
+  // на неймспейс на 30 дней — трекер, веб-сид и `.torrent` узла Kitsunebi.
+  // Членство проверяется при выдаче, как у билета.
+  rpc GetAttachmentSwarmPass(GetAttachmentSwarmPassRequest) returns (GetAttachmentSwarmPassResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc GetPinnedMessages(GetPinnedMessagesRequest) returns (GetPinnedMessagesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -510,6 +516,18 @@ message RequestAttachmentUploadResponse {
 
 message GetAttachmentTicketRequest {
   fixed64 channel_id = 1;
+}
+
+message GetAttachmentSwarmPassRequest {
+  fixed64 channel_id = 1;
+}
+
+message GetAttachmentSwarmPassResponse {
+  // Адрес неймспейса без `/` в конце: `.torrent` файла —
+  // `{blob_url}/{blake3 hex}/torrent?passport={passport}&name={имя}`.
+  string blob_url = 1;
+  string passport = 2;
+  int64 expires_at_ms = 3;
 }
 
 message GetAttachmentTicketResponse {

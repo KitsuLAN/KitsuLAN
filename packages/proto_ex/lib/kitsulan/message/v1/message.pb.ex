@@ -533,6 +533,26 @@ defmodule Kitsulan.Message.V1.GetAttachmentTicketRequest do
   field :channel_id, 1, type: :fixed64, json_name: "channelId"
 end
 
+defmodule Kitsulan.Message.V1.GetAttachmentSwarmPassRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetAttachmentSwarmPassRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Message.V1.GetAttachmentSwarmPassResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetAttachmentSwarmPassResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :blob_url, 1, type: :string, json_name: "blobUrl"
+  field :passport, 2, type: :string
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+end
+
 defmodule Kitsulan.Message.V1.GetAttachmentTicketResponse do
   use Protobuf,
     full_name: "kitsulan.message.v1.GetAttachmentTicketResponse",
