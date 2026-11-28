@@ -8,7 +8,11 @@
 //   вложениями, а когда Fluxer продлевает адреса (`refresh-urls`), — заново: ядро проверяет, что
 //   человек всё ещё видит канал.
 
+import {blake3Hex} from '@app/kitsulan/files/Blake3';
+import {fileExists, KitsunebiRefused, uploadInParts, uploadWhole} from '@app/kitsulan/files/KitsunebiUpload';
+import {stripLargeVideo} from '@app/kitsulan/files/LargeFiles';
 import SendMode from '@app/kitsulan/files/SendMode';
+import {currentLargeAttachmentBytes} from '@app/kitsulan/instance/InstanceFiles';
 import {encodeWebp} from '@app/kitsulan/files/Webp';
 import {
 	type BridgeRequest,
@@ -100,6 +104,8 @@ const withExtension = (name: string, extension: string): string => `${name.repla
  */
 async function compressed(entry: OutgoingFile, signal: AbortSignal | undefined): Promise<OutgoingFile> {
 	const {file} = entry;
+	// Большой файл целиком не читается: у видео чистятся только боксы метаданных (Ш6б).
+	if (file.size > currentLargeAttachmentBytes()) return {...entry, file: await stripLargeVideo(file)};
 	const head = new Uint8Array(await file.slice(0, FORMAT_HEAD_BYTES).arrayBuffer());
 	if (!hasMetadataFormat(head)) return entry;
 	const bytes = new Uint8Array(await file.arrayBuffer());
@@ -119,58 +125,6 @@ async function compressed(entry: OutgoingFile, signal: AbortSignal | undefined):
 	return {...entry, file: new Blob([stripped as Uint8Array<ArrayBuffer>], {type: file.type})};
 }
 
-interface Uploaded {
-	readonly blake3: string;
-}
-
-class KitsunebiRefused extends Error {
-	constructor(
-		readonly status: number,
-		readonly code: string | null,
-	) {
-		super(`Kitsunebi: ${status} ${code ?? ''}`);
-	}
-}
-
-/** `PUT` файла в Kitsunebi; `fetch` хода отправки не сообщает, поэтому XHR. */
-function put(
-	url: string,
-	passport: string,
-	body: Blob,
-	onProgress: (loaded: number) => void,
-	signal: AbortSignal | undefined,
-): Promise<Uploaded> {
-	return new Promise((resolve, reject) => {
-		if (signal?.aborted) {
-			reject(signal.reason);
-			return;
-		}
-		const xhr = new XMLHttpRequest();
-		const abort = () => xhr.abort();
-		const settle = () => signal?.removeEventListener('abort', abort);
-		xhr.open('PUT', url);
-		xhr.setRequestHeader('Authorization', `Bearer ${passport}`);
-		xhr.responseType = 'json';
-		xhr.upload.onprogress = (event) => onProgress(event.loaded);
-		xhr.onload = () => {
-			settle();
-			const response = xhr.response as {blake3?: unknown} | null;
-			if (xhr.status === 201 && typeof response?.blake3 === 'string') resolve({blake3: response.blake3});
-			else reject(new KitsunebiRefused(xhr.status, xhr.getResponseHeader('kitsunebi-error')));
-		};
-		xhr.onerror = () => {
-			settle();
-			reject(new KitsunebiRefused(0, null));
-		};
-		xhr.onabort = () => {
-			settle();
-			reject(signal?.reason ?? new DOMException('Загрузка отменена', 'AbortError'));
-		};
-		signal?.addEventListener('abort', abort, {once: true});
-		xhr.send(body);
-	});
-}
-
 function uploadError(request: BridgeRequest, error: unknown): unknown {
 	if (!(error instanceof KitsunebiRefused)) return error;
 	if (error.status === 413) {
@@ -182,6 +136,26 @@ function uploadError(request: BridgeRequest, error: unknown): unknown {
 }
 
 const hexToBytes = (hex: string): Uint8Array => Uint8Array.from(hex.match(/../gu) ?? [], (pair) => parseInt(pair, 16));
+
+/**
+ * Большой файл (Ш6б): BLAKE3 до загрузки — если такой файл в неймспейсе уже есть, он не грузится
+ * второй раз (Р214); иначе — по частям, с продолжением после обрыва («tus 2.0», Р220).
+ */
+async function uploadLarge(
+	request: BridgeRequest,
+	channelId: bigint,
+	file: Blob,
+	report: (loaded: number) => void,
+): Promise<{blake3: string}> {
+	// Хеш — до паспорта: паспорт загрузки живёт 5 минут, а гигабайты хешируются не мгновенно.
+	const hex = await blake3Hex(file, request.signal);
+	const upload = await request.api.message.requestAttachmentUpload(
+		{channelId, sizeBytes: BigInt(file.size)},
+		{signal: request.signal},
+	);
+	if (await fileExists(upload.uploadUrl, hex, upload.passport, request.signal)) return {blake3: hex};
+	return uploadInParts(upload.uploadUrl, upload.passport, file, report, request.signal);
+}
 
 /**
  * Загрузить файлы сообщения по одному; ход — общий по всем. Возвращает ссылки для `SendMessage`.
@@ -202,16 +176,17 @@ export async function uploadFiles(
 	const report = (loaded: number) =>
 		request.onProgress?.(new ProgressEvent('progress', {lengthComputable: total > 0, loaded: done + loaded, total}));
 	const refs: Array<MessageInitShape<typeof AttachmentRefSchema>> = [];
+	const large = currentLargeAttachmentBytes();
 	for (const {file, name, spoiler, description} of prepared) {
-		const upload = await request.api.message.requestAttachmentUpload(
-			{channelId, sizeBytes: BigInt(file.size)},
-			{signal: request.signal},
-		);
-		const uploaded = await put(upload.uploadUrl, upload.passport, file, report, request.signal).catch(
-			(error: unknown) => {
-				throw uploadError(request, error);
-			},
-		);
+		const uploading =
+			file.size > large
+				? uploadLarge(request, channelId, file, report)
+				: request.api.message
+						.requestAttachmentUpload({channelId, sizeBytes: BigInt(file.size)}, {signal: request.signal})
+						.then((upload) => uploadWhole(upload.uploadUrl, upload.passport, file, report, request.signal));
+		const uploaded = await uploading.catch((error: unknown) => {
+			throw uploadError(request, error);
+		});
 		done += file.size;
 		report(0);
 		refs.push({blake3: hexToBytes(uploaded.blake3), fileName: name, spoiler, description});

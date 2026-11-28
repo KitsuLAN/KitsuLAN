@@ -97,3 +97,12 @@ describe('HEIF', () => {
 		expect(stripMetadata(broken)).toBe(broken);
 	});
 });
+
+test('HEIF is told from video by the ftyp brands', async () => {
+	const {isHeif} = await import('./Isobmff');
+	const ftyp = (...brands: Array<string>) =>
+		concat([u32(8 + 4 + 4 * brands.length, false), ascii('ftyp'), ascii(brands[0]), u32(0, false), ...brands.slice(1).map(ascii)]);
+	expect(isHeif(ftyp('heic', 'mif1', 'heic'))).toBe(true);
+	expect(isHeif(ftyp('isom', 'isom', 'mp41'))).toBe(false);
+	expect(isHeif(ascii('not a box at all'))).toBe(false);
+});

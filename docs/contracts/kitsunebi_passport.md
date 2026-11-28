@@ -106,6 +106,9 @@
 | Подсказка размера (Р210) | `?width=&height=` у скачивания — рамка показа в пикселях устройства; копия картинки её покрывает (по каждой заданной стороне) — отдаётся копия (`ETag` — её хеш), иначе и без подсказки — оригинал. Прочие параметры адреса узел не читает |
 | Картинки (Р209, Р211) | `meta` в ответе `ref`: `width`, `height` (как покажут, с поворотом EXIF), `thumbhash` (base64), `preview` (hex копии WebP до 800×800), `preview_width`, `preview_height`; у анимации копии нет |
 | Видео и звук | MP4 и MOV: `meta` — `width`, `height` кадра видеодорожки, с поворотом; MP4 без видео, но со звуком — тип `audio/mp4`; HEIC и HEIF — `image/heic`, `image/heif` |
+| Загрузка по частям (Ш6б, Р220) | «tus 2.0» — черновик IETF «Resumable Uploads for HTTP», draft-16, `Upload-Draft-Interop-Version: 11`: `PUT …/blob` с `Upload-Complete` создаёт загрузку (`104` клиентам той же версии, `201` и `Location`), `HEAD`/`PATCH`/`DELETE /v1/uploads/{id}`; адрес — секрет, живёт сутки |
+| Есть ли файл (Р214) | `HEAD …/blob/{hex}` с паспортом `cas:upload` — `204` есть в неймспейсе, `404` нет |
+| Торренты (Ш6б, Р216, Р217) | пропуск `cas:swarm` (неймспейс, `resource` `*`) открывает и скачивание; `GET …/blob/{hex}/torrent?passport=&name=` — `.torrent` (гибрид v1+v2+v3, `private`); трекер — `GET /v1/ns/{ns}/swarm/{пропуск}/announce`; веб-сид — `/v1/ns/{ns}/swarm/{пропуск}/blob/{hex}` (пропуск в пути: libtorrent в локальной сети не берёт адреса со строкой запроса) |
 | Ссылки ядра (Р205) | `POST …/blob/{hex}/ref` и `…/unref`; паспорта `cas:ref` и `cas:unref` с `resource` `blake3:<hex>`; ответ `{size, mime, refs, meta}`. Вместо `cas:delete`: файл без ссылок старше суток убирает сборщик |
 | Неймспейс | имя целиком в адресе (`kitsulan:guild:<id>`, `kitsulan:direct:<id>`, `kitsulan:instance`), сверяется с `namespace` паспорта по имени; rapidhash v3 — только ключ хранения. Куски — общие на узел (Р214), файлы и доступ — по неймспейсам |
 | Паспорт | `?passport=`, заголовок `Kitsunebi-Passport` или `Authorization: Bearer`; `iss` — `kitsulan:<hex ключа>`, узел доверяет списку `KITSUNEBI_TRUSTED_ISSUERS`; `exp` и `iat` обязательны, допуск часов 30 с |
@@ -125,6 +128,10 @@
   (`cas:ref`, `sub` — `core`) и берёт размер, тип и сведения о картинке из ответа Kitsunebi; спойлер и
   описание (до 4096 символов, Р212) хранит в сообщении.
 - Удаление сообщения — снятие ссылок (`cas:unref`) через очередь с повторами.
+- `GetAttachmentSwarmPass{channel_id}` → `{blob_url, passport, expires_at_ms}` (Ш6б): `cas:swarm` на
+  неймспейс, окно — начало суток, срок — 30 дней; право читать канал.
+- `InstanceLimits`: `max_attachment_bytes` — 4 ГиБ, `large_attachment_bytes` — 50 МиБ (больше —
+  загрузка по частям и торрент); оба — из окружения ядра.
 - Ядро пишет свой `iss` в `KITSULAN_ISSUER_FILE`; Kitsunebi читает подписантов из
   `KITSUNEBI_TRUSTED_ISSUERS_FILE`. Внешний адрес узла — `KITSULAN_FILES_URL` (в `GetInstanceInfo`),
   адрес для ядра — `KITSULAN_FILES_INTERNAL_URL`.
@@ -137,3 +144,5 @@
 - Загрузка — `PUT` с `Authorization: Bearer`; до неё клиент готовит файл по режиму (Р213): «со
   сжатием» — картинки в WebP, с прочего — метаданные; «оригинал» — байт в байт.
 - Лента просит размер подсказкой (Р210), просмотр и скачивание — оригинал.
+- Большой файл: BLAKE3 → `HEAD` «есть ли» → иначе загрузка по частям; «Скачать торрентом» — пропуск
+  роя у ядра и `.torrent` с узла.

@@ -18,6 +18,7 @@ import {MediaContextMenu} from '@app/features/ui/action_menu/MediaContextMenu';
 import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuCommands';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
+import {TorrentButton} from '@app/kitsulan/files/TorrentButton';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
@@ -302,6 +303,13 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 							</div>
 						</Tooltip>
 					) : (
+						<>
+							{/* KitsuLAN: у большого файла — ещё и торрент (Ш6б). */}
+							<TorrentButton
+								attachment={attachment}
+								className={attachmentFileStyles.downloadButton}
+								iconSize={remFromPx(20)}
+							/>
 						<button
 							type="button"
 							onClick={handleDownload}
@@ -316,6 +324,7 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 								data-flx="channel.embeds.attachments.attachment-file.download-simple-icon"
 							/>
 						</button>
+						</>
 					)}
 				</div>
 			)}
