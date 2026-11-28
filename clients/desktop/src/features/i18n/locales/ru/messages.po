@@ -38766,7 +38766,7 @@ msgstr "Только адреса https, без имени и пароля."
 #. Error under the address of an embedded page in the instance home page editor.
 #: src/kitsulan/home/HomeEditor.tsx
 msgid "Pages from the domain of the client or the instance cannot be embedded."
-msgstr "Страницы с домена клиента или инстанса встраивать нельзя."
+msgstr "Страницы с домена клиента или сервера встраивать нельзя."
 
 #. Heading of the instance home page section with unread channels and recent direct messages.
 #: src/kitsulan/home/HomeCatchUp.tsx
@@ -38796,7 +38796,7 @@ msgstr "новых: {count}"
 #. Reminder to the instance admin on the instance home page.
 #: src/kitsulan/home/InstanceHome.tsx
 msgid "The instance description is empty: people see it before they sign in."
-msgstr "Визитка инстанса пуста, а её видят до входа."
+msgstr "Визитка сервера пуста, а её видят до входа."
 
 #. Opens the instance home page editor where the instance description is set.
 #: src/kitsulan/home/InstanceHome.tsx
@@ -38861,17 +38861,17 @@ msgstr "Изменить лобби"
 #. Button under the home button of the community rail: opens the list of instances and accounts.
 #: src/kitsulan/shell/InstancesRailToggle.tsx
 msgid "Instances"
-msgstr "Инстансы"
+msgstr "Серверы"
 
 #. Entry of the instance list for a window where nobody has signed in yet.
 #: src/kitsulan/shell/InstancesRailToggle.tsx
 msgid "Sign in to an instance"
-msgstr "Вход в инстанс"
+msgstr "Вход на сервер"
 
 #. Adds another instance to the instance list.
 #: src/kitsulan/shell/InstancesRailToggle.tsx
 msgid "+ Add an instance"
-msgstr "+ Добавить инстанс"
+msgstr "+ Добавить сервер"
 
 #. Switches the instance list back to the instance column on the left.
 #: src/kitsulan/shell/InstancesRailToggle.tsx
@@ -39058,52 +39058,52 @@ msgstr "Скачать торрентом"
 msgid "Could not get the torrent of this file"
 msgstr "Не удалось получить торрент этого файла"
 
-#. Under a large attachment: the instance file node keeps a copy at least until this date.
+#. Under a large attachment: the instance (server) keeps a copy at least until this date.
 #: src/kitsulan/files/NodeCopyLine.tsx
-msgid "On the node until {date}"
-msgstr "На узле до {date}"
+msgid "On the instance until {date}"
+msgstr "На сервере до {date}"
 
-#. Under a large attachment: its term is over, but the file node still keeps a copy.
+#. Under a large attachment: its term is over, but the instance (server) still keeps a copy.
 #: src/kitsulan/files/NodeCopyLine.tsx
-msgid "On the node"
-msgstr "На узле"
+msgid "On the instance"
+msgstr "На сервере"
 
-#. Under a large attachment: the instance admin pinned it, the file node keeps it for good.
+#. Under a large attachment: the instance admin pinned it, the instance (server) keeps it for good.
 #: src/kitsulan/files/NodeCopyLine.tsx
-msgid "Pinned on the node"
-msgstr "Закреплено на узле"
+msgid "Pinned on the instance"
+msgstr "Закреплено на сервере"
 
-#. Under a large attachment: the file node let its copy go, the file is fetched only as a torrent.
+#. Under a large attachment: the instance (server) let its copy go, the file is fetched only as a torrent.
 #: src/kitsulan/files/NodeCopyLine.tsx
 msgid "Torrent only"
 msgstr "Только торрентом"
 
-#. Under a large attachment the file node still keeps: how many people seed it in the torrent swarm too.
+#. Under a large attachment the instance (server) still keeps: how many people seed it in the torrent swarm too.
 #: src/kitsulan/files/NodeCopyLine.tsx
 msgid "also with {count, plural, one {# person} other {# people}}"
 msgstr "и ещё у {count, plural, one {# человека} few {# человек} many {# человек} other {# человека}}"
 
-#. Under a large attachment the file node let go: how many people seed it in the torrent swarm.
+#. Under a large attachment the instance (server) let go: how many people seed it in the torrent swarm.
 #: src/kitsulan/files/NodeCopyLine.tsx
 msgid "with {count, plural, one {# person} other {# people}}"
 msgstr "есть у {count, plural, one {# человека} few {# человек} many {# человек} other {# человека}}"
 
-#. Under a large attachment the file node let go: nobody seeds it now; it downloads once someone does.
+#. Under a large attachment the instance (server) let go: nobody seeds it now; it downloads once someone does.
 #: src/kitsulan/files/NodeCopyLine.tsx
 msgid "waiting for seeders"
 msgstr "ждёт раздающих"
 
-#. Menu item of a large attachment for the instance admin: the file node keeps a copy for good.
+#. Menu item of a large attachment for the instance admin: the instance (server) keeps a copy for good.
 #: src/kitsulan/files/NodePinItems.ts
-msgid "Pin on the node"
-msgstr "Закрепить на узле"
+msgid "Pin on the instance"
+msgstr "Закрепить на сервере"
 
-#. Menu item of a pinned large attachment for the instance admin: its term on the file node applies again.
+#. Menu item of a pinned large attachment for the instance admin: its term on the instance (server) applies again.
 #: src/kitsulan/files/NodePinItems.ts
-msgid "Unpin from the node"
-msgstr "Открепить с узла"
+msgid "Unpin from the instance"
+msgstr "Открепить с сервера"
 
-#. Error toast when pinning or unpinning a large attachment on the file node failed.
+#. Error toast when pinning or unpinning a large attachment on the instance (server) failed.
 #: src/kitsulan/files/NodePinItems.ts
-msgid "Could not change the pin on the node"
-msgstr "Не удалось изменить закреп на узле"
+msgid "Could not change the pin on the instance"
+msgstr "Не удалось изменить закреп на сервере"

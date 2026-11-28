@@ -161,7 +161,7 @@ defmodule Kitsulan.Messages do
       cond do
         pinned and node["on_node"] == false ->
           undo.()
-          {:error, Error.new(:conflict, "копии на узле уже нет: файл только торрентом")}
+          {:error, Error.new(:conflict, "копии на сервере уже нет: файл только торрентом")}
 
         not pinned and not is_integer(file["node_until"]) ->
           with {:ok, _} <- Kitsulan.Files.hold(file["ns"], hash, %{until: until}), do: :ok
