@@ -118,6 +118,13 @@ voice =
 
 if voice != [], do: config(:kitsulan, :voice, voice)
 
+# Край (Ш7б, Р264): от кого верить адресу клиента в `X-Real-IP` — адреса, сети или имена служб
+# Compose через запятую (`edge`). Пусто — никому: адрес — сам источник соединения.
+case System.get_env("KITSULAN_TRUSTED_PROXIES", "") |> String.split(",", trim: true) do
+  [] -> :ok
+  proxies -> config :kitsulan, trusted_proxies: Enum.map(proxies, &String.trim/1)
+end
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||
