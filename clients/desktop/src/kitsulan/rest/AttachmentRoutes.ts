@@ -9,6 +9,7 @@
 //   человек всё ещё видит канал.
 
 import {blake3Hex} from '@app/kitsulan/files/Blake3';
+import {hasFiles} from '@app/kitsulan/gateway/translate/Message';
 import {fileExists, KitsunebiRefused, uploadInParts, uploadWhole} from '@app/kitsulan/files/KitsunebiUpload';
 import {stripLargeVideo} from '@app/kitsulan/files/LargeFiles';
 import SendMode from '@app/kitsulan/files/SendMode';
@@ -205,14 +206,14 @@ export function fetchTicket(request: BridgeRequest, channel: AttachmentChannel):
 }
 
 /**
- * Билеты для сообщений с вложениями — до их перевода: иначе адреса придут без билета и Fluxer
- * сначала продлит их. Без вложений ядра не спрашивает.
+ * Билеты для сообщений с файлами — вложениями и картинками превью — до их перевода: иначе адреса
+ * придут без билета и Fluxer сначала продлит их. Без файлов ядра не спрашивает.
  */
 export async function ticketsFor(request: BridgeRequest, messages: ReadonlyArray<Message>): Promise<void> {
 	if (request.gateway === null) return;
 	const byNamespace = new Map<string, AttachmentChannel>();
 	for (const message of messages) {
-		if (message.attachments.length === 0) continue;
+		if (!hasFiles(message)) continue;
 		byNamespace.set(attachmentNamespace(message.guildId, message.channelId), message);
 	}
 	await Promise.all([...byNamespace.values()].map((channel) => fetchTicket(request, channel)));

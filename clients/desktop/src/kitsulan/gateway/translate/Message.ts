@@ -6,7 +6,14 @@ import type {ReactionEmojiData, TranslateContext} from '@app/kitsulan/gateway/tr
 import {memberFields} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
-import {MessageAttachmentFlags, MessageReferenceTypes, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
+import {
+	MessageAttachmentFlags,
+	MessageEmbedTypes,
+	MessageFlags,
+	MessageReferenceTypes,
+	MessageTypes,
+} from '@fluxer/constants/src/ChannelConstants';
+import type {EmbedMedia, MessageEmbed} from '@fluxer/schema/src/domains/message/EmbedSchemas';
 import type {
 	MessageAttachment,
 	MessageMention,
@@ -17,7 +24,13 @@ import type {
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import type {Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
-import type {Message, Reaction, ReplyPreview} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
+import {
+	type Attachment,
+	EmbedKind,
+	type Message,
+	type Reaction,
+	type ReplyPreview,
+} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 
 /** Эмодзи реакции ядра — Unicode-эмодзи строкой; у Fluxer это `name` без `id`. */
 export const reactionEmoji = (emoji: string): ReactionEmojiData => ({id: null, name: emoji});
@@ -143,6 +156,55 @@ function attachments(message: Message, known: Parties): Array<MessageAttachment>
 	return result;
 }
 
+/** Есть ли у сообщения файлы Kitsunebi — вложения или картинки превью: им нужен билет до перевода. */
+export const hasFiles = (message: Message): boolean =>
+	message.attachments.length > 0 || message.embeds.some((embed) => embed.image !== undefined);
+
+/** Картинка превью — файл неймспейса сообщения (Р223), по тому же билету, что вложения. */
+function embedMedia(message: Message, image: Attachment, known: Parties): EmbedMedia | undefined {
+	if (image.width === 0 || image.height === 0) return undefined;
+	const hex = hexOf(image.blake3);
+	const url = known.attachmentUrl(message.guildId, message.channelId, hex);
+	if (url === null) return undefined;
+	return {
+		url,
+		proxy_url: url,
+		...(image.mimeType !== '' && {content_type: image.mimeType}),
+		content_hash: hex,
+		width: image.width,
+		height: image.height,
+		...(image.thumbhash.length > 0 && {placeholder: base64Of(image.thumbhash)}),
+		flags: 0,
+	};
+}
+
+/**
+ * Превью ссылок ядра (Ш6в) в вид Fluxer. Картинка — `thumbnail`: у ссылки Fluxer ставит её сбоку, у
+ * статьи и картинки — большой. У карточки-картинки ни текста, ни сайта: так Fluxer рисует её одной
+ * картинкой, без рамки. Убранные превью (Р226) — флаг `SUPPRESS_EMBEDS`, карточек нет.
+ */
+function embeds(message: Message, known: Parties): Array<MessageEmbed> {
+	const result: Array<MessageEmbed> = [];
+	if (message.embedsSuppressed) return result;
+	for (const embed of message.embeds) {
+		const thumbnail = embed.image !== undefined ? embedMedia(message, embed.image, known) : undefined;
+		if (embed.kind === EmbedKind.IMAGE) {
+			if (thumbnail !== undefined) result.push({type: MessageEmbedTypes.IMAGE, url: embed.url, thumbnail});
+			continue;
+		}
+		result.push({
+			type: embed.kind === EmbedKind.ARTICLE ? MessageEmbedTypes.ARTICLE : MessageEmbedTypes.LINK,
+			url: embed.url,
+			...(embed.title !== '' && {title: embed.title}),
+			...(embed.description !== '' && {description: embed.description}),
+			...(embed.color !== undefined && {color: embed.color}),
+			...(embed.siteName !== '' && {provider: {name: embed.siteName}}),
+			...(thumbnail !== undefined && {thumbnail}),
+		});
+	}
+	return result;
+}
+
 /** Сообщение для Fluxer. Время создания — из snowflake. */
 export function wireMessage(message: Message, source: MessageParties, context: TranslateContext): WireMessage {
 	return translateWith(parties(source, context), message);
@@ -175,6 +237,7 @@ function translateWith(known: Parties, message: Message): WireMessage {
 	const reply = message.replyTo;
 	return {
 		...base(headOf(message), known),
+		flags: message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0,
 		type: reply !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT,
 		...(authorMember !== undefined && message.guildId !== 0n && {member: memberFields(authorMember)}),
 		content: message.content,
@@ -185,6 +248,7 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		mentions,
 		mention_roles: message.mentionRoleIds.map(id),
 		attachments: attachments(message, known),
+		embeds: embeds(message, known),
 		...(nonce !== undefined && {nonce}),
 		...(reply !== undefined && {
 			message_reference: messageReference(message, reply),

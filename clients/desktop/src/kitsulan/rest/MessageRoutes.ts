@@ -20,7 +20,7 @@ import {mutate} from '@app/kitsulan/rest/Mutations';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
-import {MessageReferenceTypes} from '@fluxer/constants/src/ChannelConstants';
+import {MessageFlags, MessageReferenceTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {ErrorCode} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {
@@ -38,6 +38,8 @@ import {
 	RemoveReactionResponseSchema,
 	SendMessageRequestSchema,
 	SendMessageResponseSchema,
+	SuppressEmbedsRequestSchema,
+	SuppressEmbedsResponseSchema,
 	UnpinMessageRequestSchema,
 	UnpinMessageResponseSchema,
 } from '@kitsulan/proto/kitsulan/message/v1/message_pb';
@@ -265,10 +267,28 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		return sent(request, response.message, target);
 	}),
 
-	/** Правка — только текст; время действия — сейчас, мутацией: очередь ядра доставит и после обрыва. */
+	/**
+	 * Правка — только текст; время действия — сейчас, мутацией: очередь ядра доставит и после обрыва.
+	 * Флаги без текста — «Убрать превью» Fluxer (`SUPPRESS_EMBEDS`): у ядра это своя команда (Р226).
+	 */
 	route('PATCH', '/channels/:channel_id/messages/:message_id', async (request) => {
 		const target = channelTarget(request);
 		const content = field(request.body, 'content');
+		const flags = field(request.body, 'flags');
+		if (content === undefined && typeof flags === 'number') {
+			const response = await mutate(
+				request,
+				'suppressEmbeds',
+				SuppressEmbedsRequestSchema,
+				{
+					channelId: target.channelId,
+					messageId: snowflake(request.params.message_id),
+					suppressed: (flags & MessageFlags.SUPPRESS_EMBEDS) !== 0,
+				},
+				SuppressEmbedsResponseSchema,
+			);
+			return sent(request, response.message, target);
+		}
 		if (typeof content !== 'string') throw notYet(request, 'Пока меняется только текст сообщения');
 		const response = await mutate(
 			request,
