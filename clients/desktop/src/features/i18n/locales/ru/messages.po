@@ -39073,10 +39073,15 @@ msgstr "На сервере"
 msgid "Pinned on the instance"
 msgstr "Закреплено на сервере"
 
-#. Under a large attachment: the instance (server) let its copy go, the file is fetched only as a torrent.
+#. Under a large attachment: the instance (server) let its copy go; downloading gathers it from the people who seed it.
 #: src/kitsulan/files/NodeCopyLine.tsx
-msgid "Torrent only"
-msgstr "Только торрентом"
+msgid "In the swarm"
+msgstr "В рое"
+
+#. Under a large attachment: the instance (server) is gathering the file back from the torrent swarm.
+#: src/kitsulan/files/NodeCopyLine.tsx
+msgid "Gathering from the swarm: {percent} %"
+msgstr "Собирается из роя: {percent} %"
 
 #. Under a large attachment the instance (server) still keeps: how many people seed it in the torrent swarm too.
 #: src/kitsulan/files/NodeCopyLine.tsx

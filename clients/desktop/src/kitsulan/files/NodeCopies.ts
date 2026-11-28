@@ -21,6 +21,8 @@ export interface SwarmStatus {
 	readonly onNode: boolean;
 	readonly seeders: number;
 	readonly leechers: number;
+	/** Сервер собирает файл из роя (Ш6д): доля собранного, 0…1; не собирает — null. */
+	readonly gathering: number | null;
 }
 
 const copies = observable.map<string, NodeCopy>({}, {deep: false});
@@ -28,6 +30,8 @@ const statuses = observable.map<string, SwarmStatus>({}, {deep: false});
 const fetchedAt = new Map<string, number>();
 const passes = new Map<string, Promise<{blobUrl: string; passport: string; expiresAtMs: bigint}>>();
 const STATUS_TTL_MS = 60_000;
+// Пока сервер собирает файл из роя, ход сбора спрашивается чаще.
+const GATHERING_TTL_MS = 3_000;
 
 const key = (messageId: string, hex: string): string => `${messageId}:${hex}`;
 
@@ -68,7 +72,8 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 	if (file?.channelId == null) return undefined;
 	const statusKey = `${file.blobUrl}/${file.hex}`;
 	const at = fetchedAt.get(statusKey) ?? 0;
-	if (Date.now() - at > STATUS_TTL_MS) {
+	const ttl = statuses.get(statusKey)?.gathering != null ? GATHERING_TTL_MS : STATUS_TTL_MS;
+	if (Date.now() - at > ttl) {
 		fetchedAt.set(statusKey, Date.now());
 		void swarmPass(file.channelId)
 			.then(async (pass) => {
@@ -76,9 +81,23 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 				status.searchParams.set('passport', pass.passport);
 				const response = await fetch(status, {credentials: 'omit'});
 				if (!response.ok) return;
-				const body = (await response.json()) as {on_node: boolean; seeders: number; leechers: number};
+				const body = (await response.json()) as {
+					on_node: boolean;
+					seeders: number;
+					leechers: number;
+					recall?: {progress: number; peers: number} | null;
+				};
 				runInAction(() =>
-					statuses.set(statusKey, {onNode: body.on_node, seeders: body.seeders, leechers: body.leechers}),
+					statuses.set(statusKey, {
+						onNode: body.on_node,
+						seeders: body.seeders,
+						leechers: body.leechers,
+						// Сбор без единого пира и куска — это ещё ожидание раздающих, а не сбор.
+						gathering:
+							body.recall != null && (body.recall.progress > 0 || body.recall.peers > 0)
+								? body.recall.progress
+								: null,
+					}),
 				);
 			})
 			.catch((error: unknown) => console.warn('[kitsulan] нет состояния роя', error));
