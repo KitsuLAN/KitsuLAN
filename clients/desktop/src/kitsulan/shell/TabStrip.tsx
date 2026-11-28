@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Полоса вкладок оболочки (Ш5.4г, Р180): одна на все инстансы. Ярлык — значок канала или
+// собеседника (нет — буквы), подпись и упоминания; подсказка — где вкладка: сообщество и инстанс.
+// Щелчок выбирает, средняя кнопка и крестик закрывают (последнюю — нельзя), перетаскивание меняет
+// порядок, «+» открывает главную инстанса активной вкладки.
+
+import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
+import {initials} from '@app/kitsulan/home/initials';
+import {countersKey, type ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
+import type {ShellState} from '@app/kitsulan/shell/ShellSlots';
+import {shellText} from '@app/kitsulan/shell/ShellText';
+import styles from '@app/kitsulan/shell/TabStrip.module.css';
+import type {Tab} from '@kitsulan/workspace/src/WorkspaceTabs';
+import {type DragEvent, useState, useSyncExternalStore} from 'react';
+
+const DRAG_TYPE = 'application/x-kitsulan-tab';
+
+interface TabStripProps {
+	readonly workspace: ShellWorkspace;
+	readonly slots: ShellState;
+}
+
+function tooltip(tab: Tab, instanceName: string | null): string {
+	const where = [tab.label?.subtitle, instanceName].filter((part): part is string => Boolean(part));
+	return [tab.label?.title ?? tab.path, ...new Set(where)].join(' — ');
+}
+
+export function TabStrip({workspace, slots}: TabStripProps) {
+	const {workspace: state, counters} = useSyncExternalStore(workspace.subscribe, workspace.snapshot);
+	const [dropIndex, setDropIndex] = useState<number | null>(null);
+	const severalInstances = new Set(state.tabs.map((tab) => tab.slotId)).size > 1;
+	const closable = state.tabs.length > 1;
+	const active = state.tabs.find((tab) => tab.id === state.activeTabId);
+
+	const dropAt = (event: DragEvent<HTMLElement>, index: number) => {
+		if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+		event.preventDefault();
+		const rect = event.currentTarget.getBoundingClientRect();
+		setDropIndex(event.clientX < rect.left + rect.width / 2 ? index : index + 1);
+	};
+
+	const drop = (event: DragEvent<HTMLElement>) => {
+		const id = event.dataTransfer.getData(DRAG_TYPE);
+		if (id === '' || dropIndex === null) return;
+		event.preventDefault();
+		const from = state.tabs.findIndex((tab) => tab.id === id);
+		// Вставка правее себя сдвигается на одну позицию: сам ярлык из ряда уходит.
+		workspace.move(id, from >= 0 && from < dropIndex ? dropIndex - 1 : dropIndex);
+		setDropIndex(null);
+	};
+
+	return (
+		<div
+			className={styles.strip}
+			role="tablist"
+			aria-label={shellText.tabs}
+			onDragLeave={(event) => {
+				if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropIndex(null);
+			}}
+			onDrop={drop}
+		>
+			{state.tabs.map((tab, index) => {
+				const slot = slots.slots.find((candidate) => candidate.id === tab.slotId);
+				const count = counters.get(countersKey(tab.slotId, tab.path));
+				const selected = tab.id === state.activeTabId;
+				const title = tab.label?.title ?? shellText.loading;
+				return (
+					<div
+						key={tab.id}
+						role="tab"
+						tabIndex={selected ? 0 : -1}
+						aria-selected={selected}
+						title={tooltip(tab, slot?.instanceName ?? null)}
+						className={[
+							styles.tab,
+							selected ? styles.tabActive : '',
+							count?.unread === true ? styles.tabUnread : '',
+							dropIndex === index ? styles.dropBefore : '',
+							dropIndex === index + 1 && index === state.tabs.length - 1 ? styles.dropAfter : '',
+						].join(' ')}
+						draggable
+						onDragStart={(event) => {
+							event.dataTransfer.setData(DRAG_TYPE, tab.id);
+							event.dataTransfer.effectAllowed = 'move';
+						}}
+						onDragOver={(event) => dropAt(event, index)}
+						onDragEnd={() => setDropIndex(null)}
+						onClick={() => workspace.activate(tab.id)}
+						onAuxClick={(event) => {
+							if (event.button === 1 && closable) workspace.close(tab.id);
+						}}
+						onMouseDown={(event) => {
+							// Средняя кнопка в браузере включает прокрутку — вкладке она не нужна.
+							if (event.button === 1) event.preventDefault();
+						}}
+						onKeyDown={(event) => {
+							if (event.key === 'Enter' || event.key === ' ') workspace.activate(tab.id);
+						}}
+					>
+						<span
+							className={styles.icon}
+							style={tab.label?.iconUrl ? {backgroundImage: `url("${tab.label.iconUrl}")`} : undefined}
+						>
+							{/* Без картинки — буквы того, где вкладка (сообщество, инстанс), а не канала. */}
+							{tab.label?.iconUrl ? null : initials(tab.label?.subtitle ?? tab.label?.title ?? '')}
+							{severalInstances && slot && (
+								<span
+									className={styles.instance}
+									style={slot.iconUrl ? {backgroundImage: `url("${slot.iconUrl}")`} : undefined}
+								>
+									{slot.iconUrl ? null : initials(slot.instanceName ?? '')}
+								</span>
+							)}
+						</span>
+						<span className={styles.title}>{title}</span>
+						{count !== undefined && count.mentions > 0 && (
+							<span className={styles.badge}>{count.mentions > 99 ? '99+' : count.mentions}</span>
+						)}
+						{closable && (
+							<button
+								type="button"
+								className={styles.close}
+								aria-label={shellText.closeTab}
+								title={shellText.closeTab}
+								onClick={(event) => {
+									event.stopPropagation();
+									workspace.close(tab.id);
+								}}
+							>
+								<svg viewBox="0 0 256 256" aria-hidden="true">
+									<path
+										fill="currentColor"
+										d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"
+									/>
+								</svg>
+							</button>
+						)}
+					</div>
+				);
+			})}
+			{active !== undefined && (
+				<button
+					type="button"
+					className={styles.add}
+					aria-label={shellText.newTab}
+					title={shellText.newTab}
+					onClick={() => workspace.open(active.slotId, HOME_PATH, true)}
+				>
+					<svg viewBox="0 0 256 256" aria-hidden="true">
+						<path
+							fill="currentColor"
+							d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"
+						/>
+					</svg>
+				</button>
+			)}
+		</div>
+	);
+}

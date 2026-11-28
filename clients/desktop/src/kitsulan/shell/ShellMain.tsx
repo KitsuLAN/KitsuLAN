@@ -3,10 +3,16 @@
 
 import {KitsulanShell} from '@app/kitsulan/shell/KitsulanShell';
 import {ShellSlots} from '@app/kitsulan/shell/ShellSlots';
+import {ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
 import {createRoot} from 'react-dom/client';
+
+/** С какого адреса открылась вкладка браузера: ссылку на канал или инвайт получает выбранное окно. */
+const OPENED_AT = `${location.pathname}${location.search}${location.hash}`;
 
 const container = document.getElementById('root');
 if (container !== null) {
 	container.replaceChildren();
-	createRoot(container).render(<KitsulanShell slots={new ShellSlots()} />);
+	const slots = new ShellSlots();
+	const workspace = new ShellWorkspace(slots, OPENED_AT);
+	createRoot(container).render(<KitsulanShell slots={slots} workspace={workspace} />);
 }

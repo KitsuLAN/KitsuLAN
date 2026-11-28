@@ -2,10 +2,12 @@
 // Связь окна с оболочкой (Ш5.3д): что окно сообщает — кто вошёл и на каком инстансе (значок колонки,
 // перезапуск), упоминания и непрочитанное (как у значка приложения Fluxer); что выполняет —
 // «открой главную» по повторному щелчку по значку; что узнаёт — видно ли окно (Ш5.4б) и места
-// колонки для списка инстансов под домиком (Р167).
+// колонки для списка инстансов под домиком (Р167). Вкладки (Ш5.4г, Р180): окно сообщает свой адрес,
+// переходит на адрес выбранной вкладки и подписывает вкладки своего аккаунта.
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
+import Navigation from '@app/features/navigation/state/Navigation';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import Users from '@app/features/user/state/Users';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
@@ -13,6 +15,7 @@ import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
 import {inShellFrame, onShellMessage, postToShell} from '@app/kitsulan/shell/FrameLink';
 import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
 import FrameShellSlots from '@app/kitsulan/shell/FrameShellSlots';
+import {forwardTabKeys, watchTabPaths} from '@app/kitsulan/shell/FrameTabs';
 import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
 import {compareStructural, reaction} from 'mobx';
 
@@ -44,10 +47,18 @@ function counters(): Counters {
 	};
 }
 
+type Route = Extract<FrameToShell, {type: 'route'}>;
+
+/** Адрес окна — для его вкладки; вне приложения (вход, регистрация) адреса нет. */
+function route(): Route | null {
+	const path = Navigation.pathname;
+	return SessionManager.currentAccountKey === null || path === '' ? null : {type: 'route', path};
+}
+
 /** Начать сообщать оболочке; возвращает остановку. Вне окна оболочки ничего не делает. */
 export function startFrameReporter(): () => void {
 	if (!inShellFrame()) return () => {};
-	const stops = [identity, counters].map((read) =>
+	const stops: Array<() => void> = [identity, counters, route].map((read) =>
 		reaction(
 			read,
 			(current: FrameToShell | null) => {
@@ -56,10 +67,19 @@ export function startFrameReporter(): () => void {
 			{fireImmediately: true, equals: compareStructural},
 		),
 	);
+	stops.push(forwardTabKeys());
+	let stopWatching = () => {};
 	const stopCommands = onShellMessage((message) => {
 		switch (message.type) {
 			case 'open-home':
 				RouterUtils.transitionTo(HOME_PATH);
+				return;
+			case 'navigate':
+				RouterUtils.transitionTo(message.path);
+				return;
+			case 'watch-paths':
+				stopWatching();
+				stopWatching = watchTabPaths(message.paths);
 				return;
 			case 'visibility':
 				FrameVisibility.set(message.visible);
@@ -73,6 +93,7 @@ export function startFrameReporter(): () => void {
 	postToShell({type: 'ready'});
 	return () => {
 		for (const stop of stops) stop();
+		stopWatching();
 		stopCommands();
 	};
 }

@@ -14,6 +14,10 @@ const TEXT = {
 		collapse: 'Свернуть колонку',
 		expand: 'Показать колонку инстансов',
 		asList: 'Показывать списком под домиком',
+		tabs: 'Вкладки',
+		newTab: 'Новая вкладка — главная инстанса',
+		closeTab: 'Закрыть вкладку',
+		loading: 'Загрузка…',
 	},
 	en: {
 		addInstance: 'Add an instance',
@@ -26,6 +30,10 @@ const TEXT = {
 		collapse: 'Collapse the column',
 		expand: 'Show the instance column',
 		asList: 'Show as a list under the home button',
+		tabs: 'Tabs',
+		newTab: 'New tab — instance home',
+		closeTab: 'Close tab',
+		loading: 'Loading…',
 	},
 } as const;
 
