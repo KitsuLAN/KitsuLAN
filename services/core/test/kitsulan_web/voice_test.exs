@@ -448,6 +448,30 @@ defmodule KitsulanWeb.VoiceTest do
     assert left.state.connection_id == 4242 and left.state.channel_id == 0
   end
 
+  test "настройки голосового канала: предел и битрейт, медленный режим «выключен» проходит",
+       %{conn: conn} = ctx do
+    update = fn fields ->
+      request =
+        struct(%G.UpdateChannelRequest{guild_id: ctx.guild_id, channel_id: ctx.voice}, fields)
+
+      call(conn, @guilds, "UpdateChannel", request, token: ctx.owner)
+    end
+
+    # Клиент Fluxer шлёт с голосовым каналом и `rate_limit_per_user: 0`.
+    {:ok, %{channel: channel}} = update.(user_limit: 2, bitrate: 32_000, slowmode_ms: 0)
+    assert {channel.user_limit, channel.bitrate} == {2, 32_000}
+
+    assert {:error, "invalid_argument", _, _} = update.(slowmode_ms: 1_000)
+    assert {:error, "invalid_argument", _, _} = update.(bitrate: 1_000_000)
+    assert {:error, "invalid_argument", _, _} = update.(user_limit: 100)
+
+    # У текстового канала предела и битрейта нет.
+    text = %G.UpdateChannelRequest{guild_id: ctx.guild_id, channel_id: ctx.public, user_limit: 2}
+
+    assert {:error, "invalid_argument", _, _} =
+             call(conn, @guilds, "UpdateChannel", text, token: ctx.owner)
+  end
+
   test "вебхук с чужой подписью — 401", %{port: port} = ctx do
     response =
       Req.post!("http://127.0.0.1:#{port}/livekit/webhook",

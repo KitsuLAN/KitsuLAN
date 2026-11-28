@@ -1149,6 +1149,10 @@ defmodule Kitsulan.Guilds.Commands do
           else:
             {:halt, {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}}
 
+      # Медленный режим — только у текстового; ноль («выключен») клиент шлёт и с другими каналами.
+      {:slowmode_ms, 0}, {:ok, changes} when channel.kind != :text ->
+        {:cont, {:ok, changes}}
+
       {:slowmode_ms, ms}, {:ok, changes} ->
         cond do
           channel.kind != :text ->
