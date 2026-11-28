@@ -1,14 +1,32 @@
+# LiveKit — голос KitsuLAN (Ш7, docs/REVIEW_voice.md § 6): один узел, без Redis (§ 7 плана).
+#
+# Ключ — файл, общий с ядром: его создаёт ядро при первом запуске (`Kitsulan.Voice.Keys`), права
+# 0600 — их требует LiveKit. Адрес, который LiveKit объявляет клиентам для медиа, — флаг
+# `--node-ip` в Compose (`KITSULAN_VOICE_NODE_IP`).
+#
+# Порты (Р262): 7880 — сигналинг и Server API (до Ш7б — напрямую, потом за Angie; `/twirp`
+# наружу не нужен), 7881/TCP — медиа по TCP, 7882/UDP — всё медиа на одном порту. TURN —
+# с краем Angie (Ш7б): ему нужно своё имя и сертификат.
 port: 7880
+key_file: /keys/keys.yaml
+
 rtc:
   tcp_port: 7881
-  port_range_start: 50000
-  port_range_end: 50200
-  use_external_ip: true # Важно для локальной разработки
+  # Один порт на всё медиа: Docker bridge годится, диапазон портов и host network не нужны.
+  udp_port: 7882
+  use_external_ip: false
 
-redis:
-  address: localhost:6379 # Если используется network_mode: host
-  # address: redis:6379 # Если используется стандартная сеть Docker (на Windows/Mac)
+# Кто вошёл в голосовую комнату и кто вышел — ядру; подписано тем же ключом.
+webhook:
+  api_key: kitsulan
+  urls:
+    - http://core:4000/livekit/webhook
 
-keys:
-  # DEV KEY (Никогда не используйте это в проде!)
-  devkey: secret
+room:
+  # Комнату создаёт первый вошедший; пустая живёт 20 с после ухода последнего.
+  auto_create: true
+  empty_timeout: 300
+  departure_timeout: 20
+
+logging:
+  level: info

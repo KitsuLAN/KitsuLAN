@@ -6,8 +6,8 @@
 # Версию сборки (коммит, незакоммиченные правки) в /health подставляет
 # deploy/build.sh; без него там "unknown".
 #
-# Ядро, Postgres и Kitsunebi — хранилище вложений (Ш6а, отдельный репозиторий
-# KitsuLAN/kitsunebi; KITSUNEBI_SOURCE — свой путь или ветка). LiveKit — в Ш7.
+# Ядро, Postgres, Kitsunebi — хранилище вложений (Ш6а, отдельный репозиторий
+# KitsuLAN/kitsunebi; KITSUNEBI_SOURCE — свой путь или ветка) — и LiveKit — голос (Ш7).
 # Прототип на Go — в теге `prototype-go`; его инфраструктура —
 # deploy/compose.prototype-go.yml.
 
@@ -55,10 +55,19 @@ services:
       KITSULAN_LARGE_QUOTA_GUILD_BYTES: ${KITSULAN_LARGE_QUOTA_GUILD_BYTES:-}
       # Kitsunebi доверяет паспортам ключа инстанса: ядро кладёт свой iss сюда.
       KITSULAN_ISSUER_FILE: /issuer/kitsulan
+      # Голос (Ш7): LiveKit — внутренний адрес для ядра и внешний для клиентов (сигналинг). Ключ
+      # LiveKit ядро создаёт само в общем томе. Предел людей в голосе на сервер и битрейта канала
+      # (пусто — без предела и 128 кбит/с, Р261).
+      KITSULAN_LIVEKIT_URL: http://livekit:7880
+      KITSULAN_LIVEKIT_PUBLIC_URL: ${KITSULAN_LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
+      KITSULAN_LIVEKIT_KEYS_FILE: /livekit/keys.yaml
+      KITSULAN_VOICE_MAX_PARTICIPANTS: ${KITSULAN_VOICE_MAX_PARTICIPANTS:-}
+      KITSULAN_VOICE_MAX_BITRATE: ${KITSULAN_VOICE_MAX_BITRATE:-}
     volumes:
       # Каталог данных инстанса: секрет подписи создаётся здесь при первом запуске.
       - core:/data
       - issuer:/issuer
+      - livekit-keys:/livekit
     ports:
       - "${KITSULAN_PORT:-4000}:4000"
     depends_on:
@@ -103,6 +112,24 @@ services:
     ports:
       - "${KITSUNEBI_PEER_PORT:-6881}:6881/tcp"
       - "${KITSUNEBI_PEER_PORT:-6881}:6881/udp"
+    restart: unless-stopped
+
+  # Голос (Ш7, Р262): LiveKit, один узел, без Redis. Медиа идёт мимо ядра: 7881/TCP и 7882/UDP
+  # должны быть открыты снаружи, а `KITSULAN_VOICE_NODE_IP` — адрес сервера, по которому до него
+  # достают клиенты (в своей сети — адрес в ней). Ключ создаёт ядро — LiveKit ждёт его,
+  # перезапускаясь.
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/etc/livekit.yaml", "--node-ip", "${KITSULAN_VOICE_NODE_IP:-127.0.0.1}"]
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+      - livekit-keys:/keys:ro
+    ports:
+      - "${KITSULAN_LIVEKIT_PORT:-7880}:7880"
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    depends_on:
+      - core
     restart: unless-stopped
 
   # Бэкап сервера через restic (Ш6ж, Р250–Р253): выключен, пока не включён профиль `backup`, —
@@ -151,3 +178,4 @@ volumes:
   recall:
   backup-secrets:
   backup-cache:
+  livekit-keys:
