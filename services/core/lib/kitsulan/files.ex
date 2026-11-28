@@ -27,6 +27,17 @@ defmodule Kitsulan.Files do
   @ticket_bucket 3_600
   @ticket_ttl 86_400
   @max_name 255
+  # Описание вложения — как у Fluxer (`MAX_ATTACHMENT_ALT_TEXT_LENGTH`): окно правки не обрежет его
+  # раньше ядра.
+  @max_description 4096
+
+  @typedoc "Вложение из запроса: файл в Kitsunebi и то, что человек о нём сказал (Р212)."
+  @type ref :: %{
+          blake3: binary(),
+          name: String.t(),
+          spoiler: boolean(),
+          description: String.t()
+        }
 
   @doc "Адрес Kitsunebi без `/` в конце; `nil` — вложений на инстансе нет."
   @spec url() :: String.t() | nil
@@ -113,13 +124,12 @@ defmodule Kitsulan.Files do
   end
 
   @doc """
-  Сослаться на загруженные файлы сообщения: `refs` — `[{blake3, имя}]`. Возвращает
-  сведения о вложениях для сообщения. Не вышло с одним — ссылки на уже отмеченные
+  Сослаться на загруженные файлы сообщения (`t:ref/0`). Возвращает сведения о вложениях для
+  сообщения. Не вышло с одним — ссылки на уже отмеченные
   снимаются (через очередь), и ошибка: файла нет (`invalid_argument`) или Kitsunebi
   недоступен (`unavailable`).
   """
-  @spec attach(String.t(), [{binary(), String.t()}], pos_integer()) ::
-          {:ok, [map()]} | {:error, Error.t()}
+  @spec attach(String.t(), [ref()], pos_integer()) :: {:ok, [map()]} | {:error, Error.t()}
   def attach(_namespace, [], _max), do: {:ok, []}
 
   def attach(namespace, refs, max) do
@@ -127,15 +137,19 @@ defmodule Kitsulan.Files do
       length(refs) > max ->
         {:error, Error.invalid("attachments", "не больше #{max} вложений")}
 
-      Enum.any?(refs, fn {hash, _} -> byte_size(hash) != 32 end) ->
+      Enum.any?(refs, &(byte_size(&1.blake3) != 32)) ->
         {:error, Error.invalid("attachments.blake3", "32 байта BLAKE3")}
+
+      Enum.any?(refs, &(String.length(&1.description) > @max_description)) ->
+        {:error,
+         Error.invalid("attachments.description", "не длиннее #{@max_description} символов")}
 
       true ->
         with {:ok, base} <- internal_base() do
           refs
-          |> Enum.reduce_while({:ok, []}, fn {hash, name}, {:ok, done} ->
-            case call(base, namespace, hash, "ref") do
-              {:ok, info} -> {:cont, {:ok, [attachment(namespace, hash, name, info) | done]}}
+          |> Enum.reduce_while({:ok, []}, fn ref, {:ok, done} ->
+            case call(base, namespace, ref.blake3, "ref") do
+              {:ok, info} -> {:cont, {:ok, [attachment(namespace, ref, info) | done]}}
               {:error, error} -> {:halt, {:error, error, done}}
             end
           end)
@@ -190,13 +204,15 @@ defmodule Kitsulan.Files do
   @spec issuer() :: String.t()
   def issuer, do: "kitsulan:" <> Base.encode16(Key.public_key(), case: :lower)
 
-  defp attachment(namespace, hash, name, info) do
+  defp attachment(namespace, ref, info) do
     meta = info["meta"] || %{}
 
     %{
       "ns" => namespace,
-      "blake3" => Base.encode16(hash, case: :lower),
-      "name" => clean_name(name),
+      "blake3" => Base.encode16(ref.blake3, case: :lower),
+      "name" => clean_name(ref.name),
+      "spoiler" => ref.spoiler,
+      "description" => String.trim(ref.description),
       "size" => info["size"],
       "mime" => info["mime"],
       "width" => meta["width"] || 0,

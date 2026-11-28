@@ -6,7 +6,7 @@ import type {ReactionEmojiData, TranslateContext} from '@app/kitsulan/gateway/tr
 import {memberFields} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
-import {MessageReferenceTypes, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
+import {MessageAttachmentFlags, MessageReferenceTypes, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {
 	MessageAttachment,
 	MessageMention,
@@ -136,7 +136,8 @@ function attachments(message: Message, known: Parties): Array<MessageAttachment>
 			proxy_url: url,
 			...(attachment.width > 0 && attachment.height > 0 && {width: attachment.width, height: attachment.height}),
 			...(attachment.thumbhash.length > 0 && {placeholder: base64Of(attachment.thumbhash)}),
-			flags: 0,
+			...(attachment.description !== '' && {description: attachment.description}),
+			flags: attachment.spoiler ? MessageAttachmentFlags.IS_SPOILER : 0,
 		});
 	});
 	return result;

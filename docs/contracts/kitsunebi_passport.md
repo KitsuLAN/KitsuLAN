@@ -120,8 +120,9 @@
   предел `InstanceLimits.max_attachment_bytes` (50 МБ); `max_bytes` паспорта — заявленный размер.
 - `MessageService.GetAttachmentTicket{channel_id}` → `{blob_url, passport, expires_at_ms}`: право читать
   канал; окно — начало часа, срок — сутки; внутри часа билет один и тот же.
-- `SendMessage.attachments` — `{blake3, file_name}`: ядро ставит ссылку (`cas:ref`, `sub` — `core`) и
-  берёт размер, тип и сведения о картинке из ответа Kitsunebi.
+- `SendMessage.attachments` — `{blake3, file_name, spoiler, description}`: ядро ставит ссылку
+  (`cas:ref`, `sub` — `core`) и берёт размер, тип и сведения о картинке из ответа Kitsunebi; спойлер и
+  описание (до 4096 символов, Р212) хранит в сообщении.
 - Удаление сообщения — снятие ссылок (`cas:unref`) через очередь с повторами.
 - Ядро пишет свой `iss` в `KITSULAN_ISSUER_FILE`; Kitsunebi читает подписантов из
   `KITSUNEBI_TRUSTED_ISSUERS_FILE`. Внешний адрес узла — `KITSULAN_FILES_URL` (в `GetInstanceInfo`),

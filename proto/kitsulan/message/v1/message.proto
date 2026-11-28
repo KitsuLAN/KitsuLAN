@@ -60,6 +60,10 @@ message Attachment {
   bytes thumbnail_blake3 = 7;
   // Заглушка ThumbHash (около 25 байтов): её видно, пока грузится картинка.
   bytes thumbhash = 8;
+  // Спрятано под спойлер (Р212).
+  bool spoiler = 9;
+  // Описание: для незрячих и подпись картинки; пусто — нет.
+  string description = 10;
 }
 
 // Краткий вид сообщения, на которое ответили.
@@ -141,6 +145,10 @@ message ReadState {
 message AttachmentRef {
   bytes blake3 = 1;
   string file_name = 2;
+  // Спрятать под спойлер (Р212).
+  bool spoiler = 3;
+  // Описание, до 4096 символов Unicode; длиннее — INVALID_ARGUMENT.
+  string description = 4;
 }
 
 // Одно изменение канала при догонке.

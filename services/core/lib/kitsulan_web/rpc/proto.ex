@@ -259,7 +259,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       width: a["width"] || 0,
       height: a["height"] || 0,
       thumbnail_blake3: hex_bytes(a["thumbnail"]),
-      thumbhash: base64_bytes(a["thumbhash"])
+      thumbhash: base64_bytes(a["thumbhash"]),
+      spoiler: a["spoiler"] == true,
+      description: a["description"] || ""
     }
   end
 
