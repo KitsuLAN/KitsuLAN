@@ -76,7 +76,8 @@ defmodule KitsulanWeb.Gateway.Wire do
              end,
            read_states: Enum.map(read_views, &Proto.read_state/1),
            instance_version: home.version,
-           home: home.page
+           home: home.page,
+           totp_enabled: account.totp_enabled
          }}
     }
   end

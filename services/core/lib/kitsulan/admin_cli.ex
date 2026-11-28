@@ -147,7 +147,11 @@ defmodule Kitsulan.AdminCLI do
 
   defp line(view) do
     flags =
-      [if(view.admin, do: "администратор"), if(view.deactivated_at, do: "отключён")]
+      [
+        if(view.admin, do: "администратор"),
+        if(view.deactivated_at, do: "отключён"),
+        if(view.totp, do: "код из приложения")
+      ]
       |> Enum.reject(&is_nil/1)
 
     name =

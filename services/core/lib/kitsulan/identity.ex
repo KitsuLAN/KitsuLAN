@@ -14,7 +14,16 @@ defmodule Kitsulan.Identity do
 
   alias Ecto.Multi
   alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
-  alias Kitsulan.Identity.{Credential, Device, RecoveryCode, User, Username}
+
+  alias Kitsulan.Identity.{
+    Attempts,
+    Credential,
+    Device,
+    RecoveryCode,
+    SecondFactor,
+    User,
+    Username
+  }
 
   @recovery_code_count 10
   # identity.v1.UserFlag: бит N — значение N перечисления.
@@ -92,80 +101,72 @@ defmodule Kitsulan.Identity do
 
   # --- Вход ---
 
-  # Перебор пароля (Р151): после стольких неудач подряд — пауза, дальше она
-  # удваивается с каждой неудачей до часа. Учётная запись не запирается: чужой
-  # не может закрыть вход владельцу навсегда, а passkey и коды восстановления
-  # паузой не закрыты.
-  @free_attempts 10
-  @first_pause_ms 60_000
-  @max_pause_ms 60 * 60_000
-
   @doc """
   Вход по имени пользователя и паролю. Для несуществующего имени — пустая
   проверка Argon2 той же стоимости: по времени ответа не узнать, есть ли
   такой пользователь. Пока идёт пауза после неудач подряд (Р151), пароль не
-  проверяется — `RATE_LIMITED` с временем до её конца.
+  проверяется — `RATE_LIMITED` с временем до её конца. Включён вход с кодом
+  из приложения (Ш5.5а) — вместо сессии билет второго шага
+  (`login_second_factor/2`).
   """
   @spec login(String.t(), String.t(), device_attrs()) ::
-          {:ok, %{user: User.t(), session: session()}} | {:error, Error.t()}
+          {:ok, %{user: User.t(), session: session()}}
+          | {:ok, %{second_factor: SecondFactor.challenge()}}
+          | {:error, Error.t()}
   def login(username, password, device) do
     user = Repo.get_by(User, username: Username.normalize(username))
     credential = user && Repo.get_by(Credential, user_id: user.id, kind: :password)
 
     cond do
-      credential && paused_ms(credential) > 0 ->
-        {:error,
-         Error.new(:rate_limited, "слишком много неудачных попыток входа, повторите позже",
-           retry_after_ms: paused_ms(credential),
-           rate_limit_scope: :command
-         )}
+      credential && Attempts.paused_ms(credential) > 0 ->
+        {:error, Attempts.paused_error(credential)}
 
       credential && credential.can_login && Argon2.verify_pass(password, credential.secret) ->
         touch_credential(credential)
 
-        # Отключён администратором (Р125) — пароль верный, но входа нет.
-        if user.deactivated_at,
-          do: {:error, deactivated()},
-          else: {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
+        cond do
+          # Отключён администратором (Р125) — пароль верный, но входа нет.
+          user.deactivated_at ->
+            {:error, deactivated()}
+
+          SecondFactor.enabled?(user.id) ->
+            {:ok, %{second_factor: SecondFactor.challenge(credential, device)}}
+
+          true ->
+            {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
+        end
 
       true ->
-        if credential, do: count_failure(credential), else: Argon2.no_user_verify()
+        if credential, do: Attempts.count_failure(credential), else: Argon2.no_user_verify()
         {:error, Error.new(:unauthenticated, "Неверное имя пользователя или пароль")}
+    end
+  end
+
+  @doc """
+  Второй шаг входа (Ш5.5а, Р153): билет из `login/3` и код из приложения или
+  свой код восстановления (П10). Билет гаснет сам через 5 минут и сразу — если
+  с тех пор сменили пароль; отключённого (Р125) не пускает и здесь.
+  """
+  @spec login_second_factor(String.t(), String.t()) ::
+          {:ok, %{user: User.t(), session: session()}} | {:error, Error.t()}
+  def login_second_factor(ticket, code) do
+    with {:ok, opened} <- SecondFactor.open_ticket(ticket),
+         %User{deactivated_at: nil} = user <- Repo.get(User, opened.user_id),
+         %Credential{} = password <- Repo.get_by(Credential, user_id: user.id, kind: :password),
+         true <- SecondFactor.same_password?(opened, password),
+         %Credential{} = totp <- SecondFactor.credential(user.id),
+         :ok <- SecondFactor.check_code(totp, code) do
+      {:ok, %{user: user, session: create_session(Repo, user.id, opened.device)}}
+    else
+      %User{} -> {:error, deactivated()}
+      {:error, %Error{}} = error -> error
+      _ -> {:error, SecondFactor.stale_ticket()}
     end
   end
 
   @doc "Пауза перед следующей попыткой после `failures` неудач подряд, мс; 0 — без паузы."
   @spec pause_ms(non_neg_integer()) :: non_neg_integer()
-  def pause_ms(failures) when failures < @free_attempts, do: 0
-
-  def pause_ms(failures),
-    do: min(@first_pause_ms * Integer.pow(2, min(failures - @free_attempts, 10)), @max_pause_ms)
-
-  defp paused_ms(%Credential{locked_until: nil}), do: 0
-
-  defp paused_ms(%Credential{locked_until: until}),
-    do: max(DateTime.diff(until, DateTime.utc_now(), :millisecond), 0)
-
-  # Неудача — счётчик атомарно; с десятой — пауза от нового значения.
-  defp count_failure(credential) do
-    {1, [failures]} =
-      Repo.update_all(
-        from(c in Credential, where: c.id == ^credential.id, select: c.failed_attempts),
-        inc: [failed_attempts: 1]
-      )
-
-    case pause_ms(failures) do
-      0 ->
-        :ok
-
-      pause ->
-        until = DateTime.add(DateTime.utc_now(), pause, :millisecond)
-
-        Repo.update_all(from(c in Credential, where: c.id == ^credential.id),
-          set: [locked_until: until]
-        )
-    end
-  end
+  defdelegate pause_ms(failures), to: Attempts
 
   @doc """
   Вход по коду восстановления. Код гасится атомарно: два одновременных
@@ -181,10 +182,15 @@ defmodule Kitsulan.Identity do
     with :ok <- if(new_password, do: check_password(new_password, "new_password"), else: :ok),
          %User{} = user <- Repo.get_by(User, username: Username.normalize(username)) do
       Multi.new()
-      |> Multi.run(:code, fn repo, _ -> spend_recovery_code(repo, user.id, code) end)
+      |> Multi.run(:code, fn repo, _ -> spend_recovery_code(repo, user.id, code, :any) end)
       # Отключённый (Р125) не восстанавливается; код остаётся непогашенным — откат.
       |> Multi.run(:active, fn _, _ ->
         if user.deactivated_at, do: {:error, :deactivated}, else: {:ok, true}
+      end)
+      # Код сброса от администратора (Р12) снимает и вход с кодом из приложения (П11): иначе
+      # человек, потерявший и телефон, и коды, не войдёт. Свой код TOTP не снимает.
+      |> Multi.run(:totp, fn repo, %{code: kind} ->
+        {:ok, if(kind == :admin, do: SecondFactor.remove(repo, user.id, :admin_code), else: 0)}
       end)
       |> maybe_replace_password(user.id, new_password)
       |> Multi.run(:session, fn repo, _ -> {:ok, create_session(repo, user.id, device)} end)
@@ -378,10 +384,7 @@ defmodule Kitsulan.Identity do
     credential = Repo.get_by(Credential, user_id: user_id, kind: :password)
 
     if credential && Argon2.verify_pass(password, credential.secret) do
-      Repo.transaction(fn repo ->
-        repo.delete_all(from r in RecoveryCode, where: r.user_id == ^user_id)
-        insert_recovery_codes(repo, user_id)
-      end)
+      Repo.transaction(fn repo -> replace_recovery_codes(repo, user_id) end)
     else
       unless credential, do: Argon2.no_user_verify()
       {:error, Error.new(:permission_denied, "неверный пароль")}
@@ -546,6 +549,43 @@ defmodule Kitsulan.Identity do
     %{device: device, token: token}
   end
 
+  @doc """
+  Новый набор кодов восстановления вместо старых — в транзакции вызывающего (включение TOTP, П9).
+  Коды показываются один раз; в базе — хеши.
+  """
+  @spec replace_recovery_codes(Ecto.Repo.t() | module(), non_neg_integer()) :: [String.t()]
+  def replace_recovery_codes(repo, user_id) do
+    repo.delete_all(from r in RecoveryCode, where: r.user_id == ^user_id)
+    insert_recovery_codes(repo, user_id)
+  end
+
+  @doc """
+  Погасить код восстановления атомарно. `:own` — только свои коды (второй шаг входа, выключение
+  TOTP — П10), `:any` — и код сброса от администратора до его срока (П2). `{:ok, :own | :admin}` —
+  какой код погашен.
+  """
+  @spec spend_recovery_code(Ecto.Repo.t() | module(), non_neg_integer(), String.t(), :own | :any) ::
+          {:ok, :own | :admin} | {:error, :invalid}
+  def spend_recovery_code(repo, user_id, code, which) do
+    now = DateTime.utc_now()
+
+    query =
+      from r in RecoveryCode,
+        where:
+          r.user_id == ^user_id and r.code_hash == ^Secret.code_hash(code) and is_nil(r.used_at),
+        # Код сброса от администратора — до срока (П2).
+        where: is_nil(r.expires_at) or r.expires_at > ^now,
+        select: r.expires_at
+
+    query = if which == :own, do: where(query, [r], is_nil(r.expires_at)), else: query
+
+    case repo.update_all(query, set: [used_at: now]) do
+      {1, [nil]} -> {:ok, :own}
+      {1, [_expires_at]} -> {:ok, :admin}
+      {0, _} -> {:error, :invalid}
+    end
+  end
+
   defp insert_recovery_codes(repo, user_id) do
     codes = for _ <- 1..@recovery_code_count, do: Secret.code()
     now = DateTime.utc_now()
@@ -556,22 +596,6 @@ defmodule Kitsulan.Identity do
     )
 
     codes
-  end
-
-  defp spend_recovery_code(repo, user_id, code) do
-    now = DateTime.utc_now()
-
-    query =
-      from r in RecoveryCode,
-        where:
-          r.user_id == ^user_id and r.code_hash == ^Secret.code_hash(code) and is_nil(r.used_at),
-        # Код сброса от администратора — до срока (П2).
-        where: is_nil(r.expires_at) or r.expires_at > ^now
-
-    case repo.update_all(query, set: [used_at: DateTime.utc_now()]) do
-      {1, _} -> {:ok, :spent}
-      {0, _} -> {:error, :invalid}
-    end
   end
 
   defp maybe_revoke_other_sessions(multi, _user_id, nil), do: multi

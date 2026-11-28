@@ -101,6 +101,8 @@ message InstanceUser {
   int64 last_seen_at_ms = 5;
   // Действующих устройств.
   uint32 devices = 6;
+  // Вход с кодом из приложения включён (Ш5.5а).
+  bool totp_enabled = 7;
 }
 
 message ListUsersRequest {

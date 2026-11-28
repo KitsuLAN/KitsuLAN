@@ -8,7 +8,7 @@ defmodule Kitsulan.Admin do
   import Ecto.Query
 
   alias Kitsulan.{Audit, Error, Identity, Instance, Repo}
-  alias Kitsulan.Identity.{Device, User, Username}
+  alias Kitsulan.Identity.{Credential, Device, User, Username}
   alias Kitsulan.Instance.Settings
 
   @admin_flag Bitwise.bsl(1, 2)
@@ -21,7 +21,8 @@ defmodule Kitsulan.Admin do
           deactivated_at: DateTime.t() | nil,
           created_at: DateTime.t() | nil,
           last_seen_at: DateTime.t() | nil,
-          devices: non_neg_integer()
+          devices: non_neg_integer(),
+          totp: boolean()
         }
 
   # --- Люди ---
@@ -73,6 +74,13 @@ defmodule Kitsulan.Admin do
       )
       |> Map.new(fn {id, count, seen} -> {id, {count, seen}} end)
 
+    totp =
+      MapSet.new(
+        Repo.all(
+          from c in Credential, where: c.user_id in ^ids and c.kind == :totp, select: c.user_id
+        )
+      )
+
     for user <- users do
       {count, seen} = Map.get(devices, user.id, {0, nil})
 
@@ -82,7 +90,8 @@ defmodule Kitsulan.Admin do
         deactivated_at: user.deactivated_at,
         created_at: user.inserted_at,
         last_seen_at: seen,
-        devices: count
+        devices: count,
+        totp: MapSet.member?(totp, user.id)
       }
     end
   end
@@ -242,10 +251,14 @@ defmodule Kitsulan.Admin do
   @settings %{
     "device_ttl_days" => {:device_ttl_days, :days_or_zero},
     "audit_log_days" => {:audit_log_days, :days},
-    "admin_recovery" => {:admin_recovery, :boolean}
+    "admin_recovery" => {:admin_recovery, :boolean},
+    "admin_totp_required" => {:admin_totp_required, :boolean}
   }
 
-  @doc "Настройки администрирования: срок устройств (Р152), журнала (Р149), сброс доступа (Р12)."
+  @doc """
+  Настройки администрирования: срок устройств (Р152), журнала (Р149), сброс доступа (Р12), код из
+  приложения администратору обязательно (П12).
+  """
   @spec settings() :: %{String.t() => term()}
   def settings do
     current = Instance.settings()

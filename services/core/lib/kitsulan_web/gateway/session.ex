@@ -630,7 +630,9 @@ defmodule KitsulanWeb.Gateway.Session do
       user_settings: if(since == 0 or user_settings.version > since, do: user_settings),
       blocks: blocks,
       direct: direct,
-      users: Messages.Store.users(Enum.uniq(people))
+      users: Messages.Store.users(Enum.uniq(people)),
+      # Вход с кодом из приложения (Ш5.5а) — всегда, видно только самому человеку.
+      totp_enabled: Kitsulan.Identity.SecondFactor.enabled?(user_id)
     }
   end
 

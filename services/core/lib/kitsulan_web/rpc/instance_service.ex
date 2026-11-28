@@ -52,7 +52,8 @@ defmodule KitsulanWeb.Rpc.InstanceService do
       deactivated_at_ms: Proto.to_ms(view.deactivated_at),
       created_at_ms: Proto.to_ms(view.created_at),
       last_seen_at_ms: Proto.to_ms(view.last_seen_at),
-      devices: view.devices
+      devices: view.devices,
+      totp_enabled: view.totp
     }
   end
 

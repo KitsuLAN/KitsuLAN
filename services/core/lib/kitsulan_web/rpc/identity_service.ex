@@ -4,12 +4,14 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
   alias Kitsulan.{Identity, Profiles, Registration}
-  alias Kitsulan.Identity.Username
+  alias Kitsulan.Identity.{SecondFactor, Username}
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
   rpc "Register", V1.RegisterRequest, V1.RegisterResponse, auth: :none
   rpc "Login", V1.LoginRequest, V1.LoginResponse, auth: :none
+
+  rpc "LoginSecondFactor", V1.LoginSecondFactorRequest, V1.LoginSecondFactorResponse, auth: :none
   rpc "RecoverWithCode", V1.RecoverWithCodeRequest, V1.RecoverWithCodeResponse, auth: :none
   rpc "Logout", V1.LogoutRequest, V1.LogoutResponse
   rpc "GetAccount", V1.GetAccountRequest, V1.GetAccountResponse
@@ -18,6 +20,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       V1.RegenerateRecoveryCodesRequest,
       V1.RegenerateRecoveryCodesResponse
 
+  rpc "EnableTotp", V1.EnableTotpRequest, V1.EnableTotpResponse
+  rpc "DisableTotp", V1.DisableTotpRequest, V1.DisableTotpResponse
   rpc "UpdateProfile", V1.UpdateProfileRequest, V1.UpdateProfileResponse
   rpc "ChangePassword", V1.ChangePasswordRequest, V1.ChangePasswordResponse
   rpc "ListDevices", V1.ListDevicesRequest, V1.ListDevicesResponse
@@ -47,9 +51,44 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     device = Proto.device_attrs(request.device_name, request.client)
 
     with :ok <- Limits.check(:login, context.remote_ip, Username.normalize(request.username)),
+         {:ok, result} <- Identity.login(request.username, request.password, device) do
+      case result do
+        %{second_factor: challenge} ->
+          {:ok,
+           %V1.LoginResponse{
+             second_factor: %V1.SecondFactorChallenge{
+               ticket: challenge.ticket,
+               expires_at_ms: Proto.to_ms(challenge.expires_at)
+             }
+           }}
+
+        %{user: user, session: session} ->
+          {:ok, %V1.LoginResponse{user: Proto.user(user), session: Proto.session(session)}}
+      end
+    end
+  end
+
+  def login_second_factor(%V1.LoginSecondFactorRequest{} = request, context) do
+    with :ok <- Limits.check(:second_factor, context.remote_ip),
          {:ok, %{user: user, session: session}} <-
-           Identity.login(request.username, request.password, device) do
-      {:ok, %V1.LoginResponse{user: Proto.user(user), session: Proto.session(session)}}
+           Identity.login_second_factor(request.ticket, request.code) do
+      {:ok,
+       %V1.LoginSecondFactorResponse{user: Proto.user(user), session: Proto.session(session)}}
+    end
+  end
+
+  def enable_totp(%V1.EnableTotpRequest{} = request, context) do
+    with :ok <- Limits.check(:totp, context.remote_ip, Integer.to_string(context.user.id)),
+         {:ok, codes} <-
+           SecondFactor.enable(context.user, request.secret, request.code, request.password) do
+      {:ok, %V1.EnableTotpResponse{recovery_codes: codes}}
+    end
+  end
+
+  def disable_totp(%V1.DisableTotpRequest{} = request, context) do
+    with :ok <- Limits.check(:totp, context.remote_ip, Integer.to_string(context.user.id)),
+         :ok <- SecondFactor.disable(context.user, request.code) do
+      {:ok, %V1.DisableTotpResponse{}}
     end
   end
 
@@ -88,7 +127,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
          credentials: Enum.map(account.credentials, &Proto.credential/1),
          linked_accounts: [],
          recovery_codes_left: account.recovery_codes_left,
-         password_changed_at_ms: Proto.to_ms(account.password_changed_at)
+         password_changed_at_ms: Proto.to_ms(account.password_changed_at),
+         totp_enabled: Enum.any?(account.credentials, &(&1.kind == :totp))
        }
      }}
   end

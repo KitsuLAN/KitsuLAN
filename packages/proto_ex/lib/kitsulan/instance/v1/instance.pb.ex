@@ -75,6 +75,7 @@ defmodule Kitsulan.Instance.V1.InstanceUser do
   field :created_at_ms, 4, type: :int64, json_name: "createdAtMs"
   field :last_seen_at_ms, 5, type: :int64, json_name: "lastSeenAtMs"
   field :devices, 6, type: :uint32
+  field :totp_enabled, 7, type: :bool, json_name: "totpEnabled"
 end
 
 defmodule Kitsulan.Instance.V1.ListUsersRequest do

@@ -467,6 +467,7 @@ defmodule Kitsulan.Gateway.V1.Synced do
   field :users, 11, repeated: true, type: Kitsulan.Identity.V1.User
   field :instance_version, 12, type: :uint64, json_name: "instanceVersion"
   field :home, 13, type: Kitsulan.Page.V1.Page
+  field :totp_enabled, 14, type: :bool, json_name: "totpEnabled"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
