@@ -38,7 +38,13 @@ curl http://localhost:4000/health     # версия, коммит, база
    deploy/build.sh
    docker compose -f deploy/compose.yaml up -d
    docker compose -f deploy/compose.yaml ps       # у core — healthy
+   curl http://127.0.0.1:4000/readyz              # база пишет, файлы и голос отвечают
    ```
+
+   `/health` говорит, что ядро живо и база читается: по нему Compose ставит `healthy`. `/readyz`
+   отвечает 503, если база не принимает запись или не отвечает настроенная служба (Kitsunebi,
+   LiveKit), и в теле видно, какая именно. `/readyz` есть только на `127.0.0.1` хоста: каждый вызов
+   пишет в базу, поэтому край его наружу не пускает.
 
 4. **Порты** откройте в файрволе и на роутере: 80/TCP, 443/TCP и UDP, 6881/TCP и UDP, 7881/TCP, 7882/UDP,
    3478/UDP («Край» ниже — какой для чего).

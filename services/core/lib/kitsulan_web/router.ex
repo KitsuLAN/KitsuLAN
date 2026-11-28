@@ -1,9 +1,10 @@
 defmodule KitsulanWeb.Router do
   use KitsulanWeb, :router
 
-  # Служебное: жив ли инстанс и какая это сборка.
+  # Служебное: жив ли инстанс и какая это сборка; готов ли он работать (Ш9б).
   scope "/", KitsulanWeb do
     get "/health", HealthController, :show
+    get "/readyz", ReadyController, :show
   end
 
   # Шлюз сессии — WebSocket (docs/contracts/transport.md § 2).

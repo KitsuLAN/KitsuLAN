@@ -8,7 +8,7 @@ config :kitsulan, KitsulanWeb.Endpoint,
     rewrite_on: [:x_forwarded_proto],
     exclude: [
       # Вебхук LiveKit (Ш7) приходит изнутри сети Compose по `http://core:4000`, подписанный.
-      paths: ["/health", "/livekit/webhook"],
+      paths: ["/health", "/readyz", "/livekit/webhook"],
       hosts: ["localhost", "127.0.0.1"]
     ]
   ]
