@@ -19,7 +19,7 @@ services:
       - "7881:7881"   # TCP (RTC)
       - "7882:7882"   # UDP (RTC)
     volumes:
-      - ./livekit.yaml:/etc/livekit.yaml
+      - ./livekit.prototype-go.yaml:/etc/livekit.yaml
     network_mode: "host" # Для локальной разработки LiveKit лучше использовать host networking (на Linux)
     # Если ты на Windows/Mac, убери network_mode и раскомментируй порты UDP диапазона ниже:
     # ports:
