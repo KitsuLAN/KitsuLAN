@@ -21,6 +21,11 @@ defmodule Kitsulan.Guilds.Channel do
     # Медленный режим (Р44); 0 — выключен.
     field :slowmode_ms, :integer, default: 0
 
+    # Голосовой канал (Ш7, Р261): предел участников (0 — без предела) и битрейт, бит/с (0 — по
+    # умолчанию инстанса).
+    field :user_limit, :integer, default: 0
+    field :bitrate, :integer, default: 0
+
     # Мягкое удаление (REVIEW_db.md § 7.3): канала уже нет, сообщения стирает уборка.
     field :deleted_at, :utc_datetime_usec
     field :overwrites, {:array, :any}, virtual: true, default: []

@@ -64,7 +64,12 @@ defmodule KitsulanWeb.Gateway.Session do
     member_lists: %{},
     # Гильдии, чьи обновления списка ушли в никуда без соединения: следующая
     # подписка клиента получит все диапазоны заново.
-    member_lists_missed: MapSet.new()
+    member_lists_missed: MapSet.new(),
+    # Голос (Ш7): кого клиенту сказано в голосе — connection_id => {guild_id, user_id};
+    # гильдии, чьи голосовые события ушли в никуда без соединения, — после `Resumed`
+    # клиент получит их голос заново, с уходами.
+    voice_sent: %{},
+    voice_stale: MapSet.new()
   ]
 
   # --- Входы для соединения ---
@@ -127,6 +132,12 @@ defmodule KitsulanWeb.Gateway.Session do
   @doc "`SubscribeMemberList`: ответы — `MemberListUpdate`."
   def subscribe_member_list(session, guild_id, channel_id, ranges),
     do: GenServer.cast(session, {:member_list, guild_id, channel_id, ranges})
+
+  @doc """
+  `UpdateVoiceState` (Ш7): вход, флаги, выход. Ответ — этому соединению: `VoiceServerUpdated`
+  или `VoiceRejected`.
+  """
+  def voice(session, %{} = frame), do: GenServer.cast(session, {:voice, frame})
 
   @doc "`RequestMembers`: ответ — `MembersChunk` текущему соединению."
   def request_members(session, %{} = request),
@@ -299,6 +310,26 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
+  def handle_cast({:voice, frame}, state) do
+    reply =
+      if Map.has_key?(state.guilds, frame.guild_id),
+        do: GuildServer.voice_update(frame.guild_id, self(), state.user.id, frame),
+        else: {:error, :permission_denied}
+
+    case reply do
+      {:ok, {:server, info}} ->
+        ephemeral(state, Wire.voice_server_updated(info))
+
+      {:ok, :updated} ->
+        :ok
+
+      {:error, reason} ->
+        ephemeral(state, Wire.voice_rejected(frame.guild_id, frame.channel_id, reason))
+    end
+
+    {:noreply, state}
+  end
+
   def handle_cast({:request_members, request}, state) do
     # Не участник — пустой ответ: клиент ждёт кусок со своим nonce.
     rows =
@@ -343,7 +374,8 @@ defmodule KitsulanWeb.Gateway.Session do
     emit_all(state, kinds ++ updates)
   end
 
-  def handle_info({:guild_snapshot, _guild_id, snapshot}, state) do
+  def handle_info({:guild_snapshot, guild_id, snapshot}, state) do
+    state = voice_known(state, guild_id, snapshot.voice_states)
     emit(state, Wire.guild_created(Wire.guild_snapshot(snapshot)))
   end
 
@@ -461,6 +493,23 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, state}
   end
 
+  # Голос (Ш7) — мимолётное. Без соединения — запомнить гильдию: после `Resumed` её голос
+  # придёт заново.
+  def handle_info({:voice_state, view}, %{connection: nil} = state) do
+    state = voice_seen(state, view)
+    {:noreply, %{state | voice_stale: MapSet.put(state.voice_stale, view.guild_id)}}
+  end
+
+  def handle_info({:voice_state, view}, state) do
+    ephemeral(state, Wire.voice_state_updated(view))
+    {:noreply, voice_seen(state, view)}
+  end
+
+  def handle_info({:voice_server, info}, state) do
+    ephemeral(state, Wire.voice_server_updated(info))
+    {:noreply, state}
+  end
+
   def handle_info(:device_revoked, state) do
     close(state, 4009, "устройство отозвано")
     {:stop, :normal, state}
@@ -539,6 +588,7 @@ defmodule KitsulanWeb.Gateway.Session do
     case GuildServer.subscribe(guild_id, self(), state.user.id) do
       {:ok, guild_pid, snapshot} ->
         ref = Process.monitor(guild_pid)
+        state = voice_known(state, guild_id, snapshot.voice_states)
         {:ok, snapshot, %{state | guilds: Map.put(state.guilds, guild_id, ref)}}
 
       {:error, _} ->
@@ -550,6 +600,9 @@ defmodule KitsulanWeb.Gateway.Session do
     state = %{
       state
       | counts_stale: Map.delete(state.counts_stale, guild_id),
+        voice_sent:
+          Map.reject(state.voice_sent, fn {_id, {guild, _user}} -> guild == guild_id end),
+        voice_stale: MapSet.delete(state.voice_stale, guild_id),
         member_lists: Map.delete(state.member_lists, guild_id),
         member_lists_missed: MapSet.delete(state.member_lists_missed, guild_id)
     }
@@ -634,9 +687,42 @@ defmodule KitsulanWeb.Gateway.Session do
       end)
 
     counts = for {guild_id, {m, o}} <- state.counts_stale, do: Wire.guild_counts(guild_id, m, o)
-    frames = for kind <- presence ++ counts, do: Wire.encode(Wire.event(0, kind))
+    {voice, state} = voice_resync(state)
+    frames = for kind <- presence ++ counts ++ voice, do: Wire.encode(Wire.event(0, kind))
 
     {frames, %{state | presence_sent: sent, presence_stale: MapSet.new(), counts_stale: %{}}}
+  end
+
+  # --- Голос (Ш7) ---
+
+  # Снимок гильдии: кто в голосе — сказано заново.
+  defp voice_known(state, guild_id, views) do
+    sent = Map.reject(state.voice_sent, fn {_id, {guild, _user}} -> guild == guild_id end)
+    Enum.reduce(views, %{state | voice_sent: sent}, &voice_seen(&2, &1))
+  end
+
+  defp voice_seen(state, %{channel_id: 0} = view),
+    do: %{state | voice_sent: Map.delete(state.voice_sent, view.connection_id)}
+
+  defp voice_seen(state, view),
+    do: put_in(state.voice_sent[view.connection_id], {view.guild_id, view.user_id})
+
+  # После `Resumed`: голос гильдий, чьи события пропали, — текущий, и уходы тех, кого клиент
+  # ещё считает в голосе.
+  defp voice_resync(state) do
+    Enum.flat_map_reduce(state.voice_stale, %{state | voice_stale: MapSet.new()}, fn guild_id,
+                                                                                     state ->
+      current = GuildServer.voice_states(guild_id, state.user.id)
+      ids = MapSet.new(current, & &1.connection_id)
+
+      gone =
+        for {id, {^guild_id, user_id}} <- state.voice_sent, not MapSet.member?(ids, id) do
+          Wire.voice_state_updated(Wire.voice_left(guild_id, user_id, id))
+        end
+
+      {gone ++ Enum.map(current, &Wire.voice_state_updated/1),
+       voice_known(state, guild_id, current)}
+    end)
   end
 
   # Мимолётное: seq 0, мимо буфера; без соединения — пропадает.

@@ -9,6 +9,7 @@ defmodule Kitsulan.Application do
   def start(_type, _args) do
     Kitsulan.Snowflake.init!(Application.fetch_env!(:kitsulan, :node_id))
     Kitsulan.Instance.Key.load!(Application.fetch_env!(:kitsulan, :data_dir))
+    Kitsulan.Voice.Keys.load!()
 
     children = [
       KitsulanWeb.Telemetry,
@@ -22,6 +23,9 @@ defmodule Kitsulan.Application do
       # Списки участников каналов (Kitsulan.Guilds.MemberList): запускает и
       # останавливает процесс гильдии, пока на список кто-то подписан.
       {DynamicSupervisor, name: Kitsulan.Guilds.MemberLists, strategy: :one_for_one},
+      # Голос (Ш7): вызовы LiveKit в фоне, одно подключение на человека и сверка.
+      {Task.Supervisor, name: Kitsulan.Voice.Tasks},
+      Kitsulan.Voice,
       # Процессы личных каналов: по одному на активный канал (Kitsulan.Direct.Server).
       {Registry, keys: :unique, name: Kitsulan.Direct.Registry},
       {DynamicSupervisor, name: Kitsulan.Direct.Supervisor, strategy: :one_for_one},

@@ -136,6 +136,10 @@ defmodule Kitsulan.Guilds do
   def update_member(guild_id, actor, user_id, attrs),
     do: run(guild_id, &Commands.update_member(&1, actor, user_id, attrs))
 
+  @doc "Перенести участника в другой голосовой канал или отключить (Ш7, Р259)."
+  def move_voice_member(guild_id, actor, user_id, channel_id),
+    do: run(guild_id, &Kitsulan.Guilds.Voice.move(&1, actor, user_id, channel_id))
+
   def kick_member(guild_id, actor, user_id),
     do: run(guild_id, &Commands.kick_member(&1, actor, user_id))
 

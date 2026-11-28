@@ -16,6 +16,10 @@ defmodule Kitsulan.Guilds.Member do
     field :user_id, :id, primary_key: true
     field :nickname, :string, default: ""
     field :joined_at, :utc_datetime_usec
+
+    # Заглушён и оглушён модератором во всём сообществе (Ш7, Р256).
+    field :voice_mute, :boolean, default: false
+    field :voice_deaf, :boolean, default: false
     field :role_ids, {:array, :any}, virtual: true, default: []
   end
 

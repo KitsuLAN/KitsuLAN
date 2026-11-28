@@ -82,6 +82,42 @@ for {env, key} <- [
   end
 end
 
+# Голос (Ш7): LiveKit. Внутренний адрес — для Server API ядра, внешний — сигналинг для клиентов
+# (`ws://` или `wss://`); без них голос выключен. Ключ — свой (`…_API_KEY` и `…_API_SECRET`) или
+# файл ключей, общий с LiveKit: его ядро создаёт само (`Kitsulan.Voice.Keys`). Предел людей в
+# голосе на инстанс (0 — без предела) и битрейта канала (Р261).
+voice =
+  for {env, key, kind} <- [
+        {"KITSULAN_LIVEKIT_URL", :url, :url},
+        {"KITSULAN_LIVEKIT_PUBLIC_URL", :public_url, :url},
+        {"KITSULAN_LIVEKIT_API_KEY", :api_key, :string},
+        {"KITSULAN_LIVEKIT_API_SECRET", :api_secret, :string},
+        {"KITSULAN_LIVEKIT_KEYS_FILE", :keys_file, :string},
+        {"KITSULAN_VOICE_MAX_PARTICIPANTS", :max_participants, :integer},
+        {"KITSULAN_VOICE_MAX_BITRATE", :max_bitrate, :integer}
+      ],
+      value = System.get_env(env, "") |> String.trim(),
+      value != "" do
+    case kind do
+      :url ->
+        if not String.match?(value, ~r{^(https?|wss?)://[^/]}),
+          do: raise("#{env} — адрес вида http://livekit:7880, получено: #{value}")
+
+        {key, String.trim_trailing(value, "/")}
+
+      :string ->
+        {key, value}
+
+      :integer ->
+        case Integer.parse(value) do
+          {number, ""} when number >= 0 -> {key, number}
+          _ -> raise "#{env} — число, получено: #{value}"
+        end
+    end
+  end
+
+if voice != [], do: config(:kitsulan, :voice, voice)
+
 if config_env() == :prod do
   database_url =
     System.get_env("DATABASE_URL") ||

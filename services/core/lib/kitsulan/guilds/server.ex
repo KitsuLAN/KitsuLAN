@@ -26,7 +26,7 @@ defmodule Kitsulan.Guilds.Server do
   require Logger
 
   alias Kitsulan.{Account, Error, Repo}
-  alias Kitsulan.Guilds.{Fanout, MemberList, Permissions, Snapshot, State}
+  alias Kitsulan.Guilds.{Fanout, MemberList, Permissions, Snapshot, State, Voice}
   alias Kitsulan.Presence
 
   @registry Kitsulan.Guilds.Registry
@@ -122,6 +122,45 @@ defmodule Kitsulan.Guilds.Server do
   def subscribe_member_list(guild_id, session, channel_id, ranges, reset?),
     do: cast_running(guild_id, {:member_list, session, channel_id, ranges, reset?})
 
+  # --- Голос (Ш7, `Kitsulan.Guilds.Voice`) ---
+
+  @doc """
+  Кадр `UpdateVoiceState` от сессии участника. Ответ — `{:server, сведения}`, `:updated` или
+  отказ (`Kitsulan.Guilds.Voice.update/4`).
+  """
+  def voice_update(guild_id, session, user_id, frame) do
+    case ensure_started(guild_id) do
+      {:ok, pid} -> GenServer.call(pid, {:voice_update, session, user_id, frame})
+      :not_found -> {:error, :permission_denied}
+    end
+  catch
+    :exit, {reason, _} when reason in [:noproc, :normal] ->
+      voice_update(guild_id, session, user_id, frame)
+  end
+
+  @doc "Кто в голосе в каналах, видимых участнику, — для сессии после `Resume`."
+  def voice_states(guild_id, user_id) do
+    case Registry.lookup(@registry, guild_id) do
+      [{pid, _}] -> GenServer.call(pid, {:voice_states, user_id})
+      [] -> []
+    end
+  catch
+    :exit, _ -> []
+  end
+
+  @doc """
+  Событие голоса от LiveKit, сверки или другого сообщества (`Kitsulan.Voice`): процесс
+  запускается, если не запущен, — после перезапуска ядра звонки восстанавливает он. Сообщества нет
+  — `:not_found`.
+  """
+  @spec voice_event(non_neg_integer(), term()) :: :ok | :not_found
+  def voice_event(guild_id, event) do
+    case ensure_started(guild_id) do
+      {:ok, pid} -> GenServer.cast(pid, {:voice_event, event})
+      :not_found -> :not_found
+    end
+  end
+
   defp cast_running(guild_id, message) do
     case Registry.lookup(@registry, guild_id) do
       [{pid, _}] -> GenServer.cast(pid, message)
@@ -165,6 +204,18 @@ defmodule Kitsulan.Guilds.Server do
     end
   end
 
+  def handle_call({:voice_update, session, user_id, frame}, _from, %State{} = state) do
+    if Map.get(state.sessions, session) == user_id do
+      {reply, state} = Voice.update(state, session, user_id, frame)
+      {:reply, reply, state, @idle_ms}
+    else
+      {:reply, {:error, :permission_denied}, state, @idle_ms}
+    end
+  end
+
+  def handle_call({:voice_states, user_id}, _from, %State{} = state),
+    do: {:reply, Voice.states_for(state, user_id), state, @idle_ms}
+
   def handle_call({:run, command}, _from, %State{} = state) do
     case command.(state) do
       {:ok, reply, %State{} = new_state, events} ->
@@ -190,7 +241,10 @@ defmodule Kitsulan.Guilds.Server do
               online: state.online,
               watchers: state.watchers,
               member_lists: state.member_lists,
-              lists: state.lists
+              lists: state.lists,
+              voice: state.voice,
+              voice_ended: state.voice_ended,
+              voice_strays: state.voice_strays
           }
 
           {:reply, {:error, Error.new(:internal, "команда гильдии упала")},
@@ -264,6 +318,9 @@ defmodule Kitsulan.Guilds.Server do
         {:noreply, %{state | typing: typing}, @idle_ms}
     end
   end
+
+  def handle_cast({:voice_event, event}, %State{} = state),
+    do: {:noreply, Voice.event(state, event), @idle_ms}
 
   def handle_cast({:watch, session, user_ids}, %State{} = state) do
     if Map.has_key?(state.sessions, session) do
@@ -350,9 +407,15 @@ defmodule Kitsulan.Guilds.Server do
     {:noreply, %{state | counts_sent: counts, counts_timer: nil}, @idle_ms}
   end
 
-  # Простой: без подписанных сессий процесс не нужен.
-  def handle_info(:timeout, %State{sessions: sessions} = state) when map_size(sessions) == 0,
-    do: {:stop, :normal, state}
+  # Ждущее подтверждения голосовое подключение так и не дошло до LiveKit.
+  def handle_info({:voice_expire, connection_id}, state),
+    do: {:noreply, Voice.event(state, {:expire, connection_id}), @idle_ms}
+
+  # Простой: без подписанных сессий и без голоса процесс не нужен. Голос держит процесс и без
+  # сессий: шлюз у людей мог оборваться, а звонок идёт.
+  def handle_info(:timeout, %State{sessions: sessions, voice: voice} = state)
+      when map_size(sessions) == 0 and map_size(voice) == 0,
+      do: {:stop, :normal, state}
 
   def handle_info(:timeout, state), do: {:noreply, state, @idle_ms}
 
@@ -544,6 +607,9 @@ defmodule Kitsulan.Guilds.Server do
         else: new
 
     new = %{new | sessions: sessions, watchers: watchers, typing: Map.drop(new.typing, sent)}
-    sync_member_lists(old, new, events)
+    new = sync_member_lists(old, new, events)
+
+    # Права голосовых подключений — после любой команды (Р256, Р259).
+    Voice.after_change(old, new)
   end
 end

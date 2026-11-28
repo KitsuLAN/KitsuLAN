@@ -157,7 +157,9 @@ defmodule KitsulanWeb.Rpc.Proto do
         since_ms: channel.public_since_ms
       },
       nsfw: channel.nsfw,
-      slowmode_ms: channel.slowmode_ms
+      slowmode_ms: channel.slowmode_ms,
+      user_limit: channel.user_limit,
+      bitrate: if(channel.kind == :voice, do: Kitsulan.Voice.bitrate(channel), else: 0)
     }
   end
 
@@ -198,7 +200,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       user_id: member.user_id,
       nickname: member.nickname,
       role_ids: member.role_ids,
-      joined_at_ms: to_ms(member.joined_at)
+      joined_at_ms: to_ms(member.joined_at),
+      voice_mute: member.voice_mute,
+      voice_deaf: member.voice_deaf
     }
   end
 
