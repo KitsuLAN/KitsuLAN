@@ -65,6 +65,8 @@ enum CredentialKind {
   CREDENTIAL_KIND_PASSKEY = 2;
   CREDENTIAL_KIND_EMAIL = 3;
   CREDENTIAL_KIND_PHONE = 4;
+  // Код из приложения-аутентификатора (Ш5.5а, Р153): второй шаг входа, не вход сам по себе.
+  CREDENTIAL_KIND_TOTP = 5;
 }
 
 // Способ входа, без секретов.
@@ -139,6 +141,8 @@ message Account {
   // Когда пароль задан или сменён последний раз (регистрация, смена,
   // восстановление с новым паролем); 0 — пароля нет.
   int64 password_changed_at_ms = 5;
+  // Вход спрашивает код из приложения (Ш5.5а, Р153).
+  bool totp_enabled = 6;
 }
 
 // Вход, восстановление, профиль и устройства. Команды — по HTTP
@@ -149,8 +153,13 @@ service IdentityService {
   // потерянного ответа даёт ALREADY_EXISTS — тогда войти по паролю и
   // перевыпустить коды.
   rpc Register(RegisterRequest) returns (RegisterResponse);
-  // Вход по имени пользователя и паролю. Без сессии.
+  // Вход по имени пользователя и паролю. Без сессии. Включён TOTP — в ответе
+  // вместо сессии `second_factor`: билет для `LoginSecondFactor`.
   rpc Login(LoginRequest) returns (LoginResponse);
+  // Второй шаг входа (Ш5.5а, Р153): билет из `Login` и код из приложения или
+  // свой код восстановления (П10). Тот же код второй раз не проходит; неверные
+  // подряд — нарастающая пауза, как у пароля (Р151). Без сессии.
+  rpc LoginSecondFactor(LoginSecondFactorRequest) returns (LoginSecondFactorResponse);
   // Вход по коду восстановления; код гасится. Без сессии.
   rpc RecoverWithCode(RecoverWithCodeRequest) returns (RecoverWithCodeResponse);
   // Закрыть текущую сессию. Офлайн-действие (Р23), выполняется всегда:
@@ -164,6 +173,12 @@ service IdentityService {
   }
   // Выдать новый набор кодов; старые гаснут.
   rpc RegenerateRecoveryCodes(RegenerateRecoveryCodesRequest) returns (RegenerateRecoveryCodesResponse);
+  // Включить вход с кодом из приложения (Ш5.5а, Р153): секрет создаёт клиент
+  // (П8), первый код подтверждает, что приложение его приняло. Выдаёт новые коды
+  // восстановления, старые гаснут (П9). Уже включён — ALREADY_EXISTS.
+  rpc EnableTotp(EnableTotpRequest) returns (EnableTotpResponse);
+  // Выключить: код из приложения или свой код восстановления (П10).
+  rpc DisableTotp(DisableTotpRequest) returns (DisableTotpResponse);
   // Изменить имя пользователя и отображаемое имя. Только в сети, не
   // офлайн-действие: занято ли имя, решается в момент изменения. Новое видят
   // все, кто видит пользователя, — событием `UserUpdated`.
@@ -209,6 +224,27 @@ message LoginRequest {
 }
 
 message LoginResponse {
+  // Нет, если нужен второй шаг (`second_factor`).
+  User user = 1;
+  Session session = 2;
+  SecondFactorChallenge second_factor = 3;
+}
+
+// Пароль верный, нужен второй шаг входа (Ш5.5а).
+message SecondFactorChallenge {
+  // Непрозрачный, подписан ядром: человек и устройство из `Login`.
+  string ticket = 1;
+  int64 expires_at_ms = 2;
+}
+
+message LoginSecondFactorRequest {
+  string ticket = 1;
+  // Шесть цифр из приложения или код восстановления; пробелы и дефисы
+  // не важны.
+  string code = 2;
+}
+
+message LoginSecondFactorResponse {
   User user = 1;
   Session session = 2;
 }
@@ -247,6 +283,26 @@ message RegenerateRecoveryCodesRequest {
 message RegenerateRecoveryCodesResponse {
   repeated string recovery_codes = 1;
 }
+
+message EnableTotpRequest {
+  // 20 байт (160 бит) в base32 без `=` (RFC 4648), как в otpauth://.
+  string secret = 1;
+  // Текущий код из приложения с этим секретом.
+  string code = 2;
+  // Повторное подтверждение паролем.
+  string password = 3;
+}
+
+message EnableTotpResponse {
+  // Новые коды восстановления (П9); показываются один раз.
+  repeated string recovery_codes = 1;
+}
+
+message DisableTotpRequest {
+  string code = 1;
+}
+
+message DisableTotpResponse {}
 
 // Незаданное поле не меняется. Правила — как у `RegisterRequest`.
 message UpdateProfileRequest {

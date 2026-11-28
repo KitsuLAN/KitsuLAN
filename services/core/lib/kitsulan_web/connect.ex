@@ -155,9 +155,23 @@ defmodule KitsulanWeb.Connect do
   @spec authorize(:none | :required | :admin, Kitsulan.Identity.User.t()) ::
           :ok | {:error, Error.t()}
   def authorize(:admin, user) do
-    if Identity.admin?(user),
-      do: :ok,
-      else: {:error, Error.new(:permission_denied, "только администратор инстанса")}
+    cond do
+      not Identity.admin?(user) ->
+        {:error, Error.new(:permission_denied, "только администратор инстанса")}
+
+      # «Администратору — обязательно» (Ш5.5а, П12): вход и обычная работа остаются, админ-команды —
+      # после включения кода из приложения; `kitsulan-admin` на сервере не затронут.
+      Kitsulan.Instance.settings().admin_totp_required and
+          not Identity.SecondFactor.enabled?(user.id) ->
+        {:error,
+         Error.new(
+           :permission_denied,
+           "администратору сервера нужен вход с кодом из приложения — включите его в настройках безопасности"
+         )}
+
+      true ->
+        :ok
+    end
   end
 
   def authorize(_auth, _user), do: :ok

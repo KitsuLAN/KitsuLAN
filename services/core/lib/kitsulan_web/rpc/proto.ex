@@ -28,7 +28,8 @@ defmodule KitsulanWeb.Rpc.Proto do
     password: :CREDENTIAL_KIND_PASSWORD,
     passkey: :CREDENTIAL_KIND_PASSKEY,
     email: :CREDENTIAL_KIND_EMAIL,
-    phone: :CREDENTIAL_KIND_PHONE
+    phone: :CREDENTIAL_KIND_PHONE,
+    totp: :CREDENTIAL_KIND_TOTP
   }
 
   # --- Инстанс ---

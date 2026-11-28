@@ -30,6 +30,7 @@ defmodule Kitsulan.Identity.V1.CredentialKind do
   field :CREDENTIAL_KIND_PASSKEY, 2
   field :CREDENTIAL_KIND_EMAIL, 3
   field :CREDENTIAL_KIND_PHONE, 4
+  field :CREDENTIAL_KIND_TOTP, 5
 end
 
 defmodule Kitsulan.Identity.V1.LinkedProvider do
@@ -192,6 +193,7 @@ defmodule Kitsulan.Identity.V1.Account do
 
   field :recovery_codes_left, 4, type: :uint32, json_name: "recoveryCodesLeft"
   field :password_changed_at_ms, 5, type: :int64, json_name: "passwordChangedAtMs"
+  field :totp_enabled, 6, type: :bool, json_name: "totpEnabled"
 end
 
 defmodule Kitsulan.Identity.V1.RegisterRequest do
@@ -234,6 +236,44 @@ end
 defmodule Kitsulan.Identity.V1.LoginResponse do
   use Protobuf,
     full_name: "kitsulan.identity.v1.LoginResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :session, 2, type: Kitsulan.Identity.V1.Session
+
+  field :second_factor, 3,
+    type: Kitsulan.Identity.V1.SecondFactorChallenge,
+    json_name: "secondFactor"
+end
+
+defmodule Kitsulan.Identity.V1.SecondFactorChallenge do
+  @moduledoc """
+  Пароль верный, нужен второй шаг входа (Ш5.5а).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SecondFactorChallenge",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ticket, 1, type: :string
+  field :expires_at_ms, 2, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.LoginSecondFactorRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LoginSecondFactorRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ticket, 1, type: :string
+  field :code, 2, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.LoginSecondFactorResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LoginSecondFactorResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
@@ -311,6 +351,42 @@ defmodule Kitsulan.Identity.V1.RegenerateRecoveryCodesResponse do
     syntax: :proto3
 
   field :recovery_codes, 1, repeated: true, type: :string, json_name: "recoveryCodes"
+end
+
+defmodule Kitsulan.Identity.V1.EnableTotpRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.EnableTotpRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :secret, 1, type: :string
+  field :code, 2, type: :string
+  field :password, 3, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.EnableTotpResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.EnableTotpResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :recovery_codes, 1, repeated: true, type: :string, json_name: "recoveryCodes"
+end
+
+defmodule Kitsulan.Identity.V1.DisableTotpRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DisableTotpRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.DisableTotpResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DisableTotpResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end
 
 defmodule Kitsulan.Identity.V1.UpdateProfileRequest do

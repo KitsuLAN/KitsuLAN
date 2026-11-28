@@ -24,6 +24,9 @@ defmodule Kitsulan.Instance.Settings do
     field :device_ttl_days, :integer, default: 180
     field :audit_log_days, :integer, default: 90
     field :admin_recovery, :boolean, default: true
+
+    # Администратору — вход с кодом из приложения обязательно (Ш5.5а, П12).
+    field :admin_totp_required, :boolean, default: false
     timestamps()
   end
 

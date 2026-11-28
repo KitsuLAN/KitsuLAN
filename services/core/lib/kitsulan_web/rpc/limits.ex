@@ -16,11 +16,14 @@ defmodule KitsulanWeb.Rpc.Limits do
   # {попыток, окно} на адрес и на имя пользователя.
   @rules %{
     login: {20, 10},
+    # Второй шаг входа (Ш5.5а): по адресу; перебор кода по человеку держит пауза TOTP (Р151).
+    second_factor: {20, nil},
     recover: {10, 5},
     register: {10, nil},
     setup: {10, nil},
     regenerate_codes: {nil, 5},
     change_password: {nil, 5},
+    totp: {nil, 5},
     transfer_ownership: {nil, 5}
   }
 

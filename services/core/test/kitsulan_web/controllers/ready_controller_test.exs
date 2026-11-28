@@ -9,7 +9,9 @@ defmodule KitsulanWeb.ReadyControllerTest do
 
     assert %{"status" => "ready", "database" => "ok", "files" => "off"} = body
     assert is_binary(body["commit"])
-    assert [%NaiveDateTime{}] = Kitsulan.Repo.all(from p in "readiness_probe", select: p.checked_at)
+
+    assert [%NaiveDateTime{}] =
+             Kitsulan.Repo.all(from p in "readiness_probe", select: p.checked_at)
 
     # Второй раз — та же строка, а не новая.
     conn |> recycle() |> get(~p"/readyz") |> json_response(200)
