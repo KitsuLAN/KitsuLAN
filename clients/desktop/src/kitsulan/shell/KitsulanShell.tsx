@@ -18,7 +18,7 @@ import {
 } from '@app/kitsulan/shell/FrameProtocol';
 import {AddInstanceForm, InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
-import {ShellPanes} from '@app/kitsulan/shell/ShellPanes';
+import {type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
 import type {ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
 import {TabStrip} from '@app/kitsulan/shell/TabStrip';
 import type {ShellRegion} from '@kitsulan/layout/src/LayoutRegions';
@@ -26,7 +26,12 @@ import defaultLayout from '@kitsulan/layout/src/default-layout.json';
 import type {LayoutDocument} from '@kitsulan/layout/src/LayoutTypes';
 import {resolveLevel} from '@kitsulan/layout/src/ResolveLayout';
 import type {ShellSlots, ShellState} from '@app/kitsulan/shell/ShellSlots';
-import {activeTab, displayedSlots, slotPaths} from '@kitsulan/workspace/src/WorkspaceTabs';
+import {
+	activeTab,
+	displayedSlots,
+	slotPaths,
+	type Workspace,
+} from '@kitsulan/workspace/src/WorkspaceTabs';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 
 /** Уже этого колонка не помещается рядом с окном (порог телефона Fluxer). */
@@ -57,6 +62,14 @@ function summaries(state: ShellState): ReadonlyArray<SlotSummary> {
 	}));
 }
 
+/** Чаты рядом в окне места — адреса вкладок и доли; нет — пусто. */
+function chatPanes(workspace: Workspace, slotId: string): Array<{path: string; weight: number}> {
+	return (workspace.chats[slotId] ?? []).flatMap((chat) => {
+		const tab = workspace.tabs.find((candidate) => candidate.id === chat.tabId);
+		return tab === undefined ? [] : [{path: tab.path, weight: chat.weight}];
+	});
+}
+
 export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace: ShellWorkspace}) {
 	const state = useSyncExternalStore(slots.subscribe, slots.snapshot);
 	const {workspace: tabs} = useSyncExternalStore(workspace.subscribe, workspace.snapshot);
@@ -65,10 +78,15 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 	const startedAt = useRef(new Map<string, string>());
 	/** Адреса вкладок, о которых окно места уже знает. */
 	const watched = useRef(new Map<string, string>());
+	/** Чаты рядом, о которых окно места уже знает. */
+	const sentChats = useRef(new Map<string, string>());
 	const narrow = useNarrow();
 	const listMode = narrow || state.presentation === 'list';
 	const [adding, setAdding] = useState(false);
 	const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
+	/** Корень оболочки и места панелей от него: окна живут вне дерева раскладки (`ShellFrames`). */
+	const shellRef = useRef<HTMLDivElement>(null);
+	const [rects, setRects] = useState<ReadonlyMap<string, Rect>>(new Map());
 	// Видны окна панелей сплита (на телефоне сплита нет — только место активной вкладки).
 	const displayed = narrow ? [state.activeId] : displayedSlots(tabs);
 	const displayedKey = displayed.join(' ');
@@ -105,6 +123,9 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 					const paths = slotPaths(workspace.snapshot().workspace, id);
 					watched.current.set(id, JSON.stringify(paths));
 					post(id, {type: 'watch-paths', paths});
+					const panes = chatPanes(workspace.snapshot().workspace, id);
+					sentChats.current.set(id, JSON.stringify(panes));
+					post(id, {type: 'chats', panes});
 					const own = workspace.startPathOf(id);
 					if (startedAt.current.has(id) && own !== startedAt.current.get(id)) post(id, {type: 'navigate', path: own});
 				} else if (message.type === 'add-instance') {
@@ -150,6 +171,17 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 			if (watched.current.get(id) === key) continue;
 			watched.current.set(id, key);
 			post(id, {type: 'watch-paths', paths});
+		}
+	}, [tabs]);
+
+	// Окну — его чаты рядом (Р183).
+	useEffect(() => {
+		for (const id of frames.current.keys()) {
+			const panes = chatPanes(tabs, id);
+			const key = JSON.stringify(panes);
+			if (sentChats.current.get(id) === key) continue;
+			sentChats.current.set(id, key);
+			post(id, {type: 'chats', panes});
 		}
 	}, [tabs]);
 
@@ -221,8 +253,8 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 				narrow={narrow}
 				draggingTabId={draggingTabId}
 				onDropTab={() => setDraggingTabId(null)}
-				startPathOf={startPathOf}
-				register={register}
+				origin={() => shellRef.current}
+				onRects={(next) => setRects((previous) => (sameRects(previous, next) ? previous : next))}
 			/>
 		</main>
 	);
@@ -241,8 +273,16 @@ export function KitsulanShell({slots, workspace}: {slots: ShellSlots; workspace:
 	};
 
 	return (
-		<div className={styles.shell}>
+		<div className={styles.shell} ref={shellRef}>
 			{tree === null ? windows : <LayoutView box={tree} axis="column" render={render} />}
+			<ShellFrames
+				slots={state}
+				shown={new Set(displayed)}
+				focusedSlot={current?.slotId ?? state.activeId}
+				rects={rects}
+				startPathOf={startPathOf}
+				register={register}
+			/>
 			{adding && (
 				<div onPointerDown={(event) => event.stopPropagation()}>
 					<AddInstanceForm

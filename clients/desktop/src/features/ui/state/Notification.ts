@@ -41,6 +41,7 @@ import type {User} from '@app/features/user/models/User';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import Users from '@app/features/user/state/Users';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
+import FrameChats from '@app/kitsulan/shell/FrameChats';
 import {FAVORITES_GUILD_ID as ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes, MessageFlags, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
@@ -218,7 +219,10 @@ class NotificationState {
 	}
 
 	isViewingChannel(channelId: string): boolean {
-		return this.getVisibleChannelId() === channelId || Navigation.threadId === channelId;
+		// KitsuLAN: и чат рядом в этом окне — его видно, уведомление не всплывает (Ш5.4г, Р183).
+		return (
+			this.getVisibleChannelId() === channelId || Navigation.threadId === channelId || FrameChats.isVisible(channelId)
+		);
 	}
 
 	private validateNotificationData(message: WireMessage): NotificationData | null {

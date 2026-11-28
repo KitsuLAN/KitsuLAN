@@ -82,6 +82,13 @@ interface GuildChannelViewProps {
 	channelId: string;
 	guildId?: string | null;
 	messageId?: string;
+	/**
+	 * KitsuLAN: чат рядом (Ш5.4г, Р183, Р184): `side` — соседний чат не в фокусе: без автопрочтения,
+	 * участников и поиска, не трогает заголовок окна и общий Escape.
+	 */
+	pane?: 'main' | 'side';
+	/** KitsuLAN: участникам хватает ширины чата (чаты рядом, Р184); нет — по ширине окна, как у Fluxer. */
+	membersFit?: boolean;
 }
 
 const VoiceChannelJoinEmptyState = observer(function VoiceChannelJoinEmptyState({
@@ -163,7 +170,8 @@ const VoiceChannelJoinEmptyState = observer(function VoiceChannelJoinEmptyState(
 		</div>
 	);
 });
-export const GuildChannelView = observer(({channelId, guildId}: GuildChannelViewProps) => {
+export const GuildChannelView = observer(({channelId, guildId, pane = 'main', membersFit}: GuildChannelViewProps) => {
+	const side = pane === 'side';
 	const channel = Channels.getChannel(channelId);
 	const guild = guildId ? Guilds.getGuild(guildId) : null;
 	const isVoiceChannel = channel?.type === ChannelTypes.GUILD_VOICE;
@@ -198,7 +206,7 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 		activeSearchQuery,
 		activeSearchSegments,
 	} = searchState;
-	const isSearchPanelVisible = isSearchActive && !isMobileLayout;
+	const isSearchPanelVisible = isSearchActive && !isMobileLayout && !side;
 	const {
 		showFullscreenView: showVoiceCallFullscreenView,
 		fullscreenRequestNonce: voiceCallFullscreenRequestNonce,
@@ -299,6 +307,7 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 	useChannelPanelVisibility(channelId, isSearchPanelVisible);
 	useChannelPanelVisibility(channelId, isMemberListVisible && !isMobileLayout);
 	useEffect(() => {
+		if (side) return;
 		const handleGlobalKeydown = (event: Event) => {
 			const keyboardEvent = event as KeyboardEvent;
 			if (keyboardEvent.key === 'Escape' && isSearchActive) {
@@ -310,12 +319,12 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 		return () => {
 			document.removeEventListener('keydown', handleGlobalKeydown, options);
 		};
-	}, [isSearchActive, searchState]);
+	}, [isSearchActive, searchState, side]);
 	const channelTitlePart = channel
 		? `${channel.type === ChannelTypes.GUILD_VOICE ? '' : '#'}${channel.name ?? ''}`
 		: null;
 	const guildTitlePart = guild ? guild.name : null;
-	useFluxerDocumentTitle(channel ? [channelTitlePart, guildTitlePart] : undefined);
+	useFluxerDocumentTitle(channel ? [channelTitlePart, guildTitlePart] : undefined, !side);
 	if (!(guild && channel)) {
 		return null;
 	}
@@ -491,7 +500,7 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 							<Messages
 								key={channel.id}
 								channel={channel}
-								allowAutoAck={!isVoiceTextCallExpanded}
+								allowAutoAck={!isVoiceTextCallExpanded && !side}
 								data-flx="channel.channel-view.guild-channel-view.messages"
 							/>
 						}
@@ -506,7 +515,8 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 			/>
 		);
 	}
-	const shouldRenderMemberList = isMemberListVisible && !isMobileLayout && !isSearchActive && !threadPanelOpen;
+	const shouldRenderMemberList =
+		isMemberListVisible && !isMobileLayout && !isSearchActive && !threadPanelOpen && !side && membersFit !== false;
 	const isThreadChannel = channel.isThread();
 	let sidePanel: React.ReactNode = null;
 	if (isSearchPanelVisible) {
@@ -540,7 +550,7 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 			header={
 				<ChannelHeader
 					channel={channel}
-					showMembersToggle={true}
+					showMembersToggle={!side}
 					showPins={true}
 					onSearchSubmit={handleSearchSubmit}
 					onSearchClose={handleSearchClose}
@@ -554,6 +564,7 @@ export const GuildChannelView = observer(({channelId, guildId}: GuildChannelView
 						<Messages
 							key={channel.id}
 							channel={channel}
+							allowAutoAck={!side}
 							data-flx="channel.channel-view.guild-channel-view.messages--2"
 						/>
 					}

@@ -8,6 +8,9 @@
 // Сплит (Р181): до трёх панелей в ряд, в каждой — окно своего аккаунта (аккаунт живёт в одной панели,
 // Р164). Панель в фокусе — место активной вкладки; вкладка аккаунта, которого нет на экране, встаёт в
 // панель в фокусе. Ширины — долями (`weight`), пиксели решает отрисовщик.
+//
+// Чаты рядом внутри окна аккаунта (Р183): до двух вкладок одного аккаунта рядом. Чат в фокусе —
+// вкладка, чей адрес окно показывает (`frameTabs`); один адрес — в одном чате.
 
 /** Подпись вкладки — её присылает окно: оно знает каналы, сообщества и собеседников. */
 export interface TabLabel {
@@ -33,6 +36,12 @@ export interface Pane {
 	readonly weight: number;
 }
 
+/** Чат рядом в окне аккаунта: вкладка этого аккаунта и доля ширины. */
+export interface Chat {
+	readonly tabId: string;
+	readonly weight: number;
+}
+
 export interface Workspace {
 	readonly tabs: ReadonlyArray<Tab>;
 	readonly activeTabId: string | null;
@@ -42,11 +51,14 @@ export interface Workspace {
 	readonly recent: ReadonlyArray<string>;
 	/** Панели сплита слева направо; пусто — одна панель, место активной вкладки. */
 	readonly panes: ReadonlyArray<Pane>;
+	/** Место → чаты рядом слева направо; нет — в окне один чат, своя вкладка места. */
+	readonly chats: Readonly<Record<string, ReadonlyArray<Chat>>>;
 }
 
 export const MAX_PANES = 3;
+export const MAX_CHATS = 2;
 
-export const EMPTY_WORKSPACE: Workspace = {tabs: [], activeTabId: null, frameTabs: {}, recent: [], panes: []};
+export const EMPTY_WORKSPACE: Workspace = {tabs: [], activeTabId: null, frameTabs: {}, recent: [], panes: [], chats: {}};
 
 export function activeTab(workspace: Workspace): Tab | null {
 	return workspace.tabs.find((tab) => tab.id === workspace.activeTabId) ?? null;
@@ -56,7 +68,7 @@ function tabById(workspace: Workspace, id: string): Tab | null {
 	return workspace.tabs.find((tab) => tab.id === id) ?? null;
 }
 
-function withoutKey(record: Readonly<Record<string, string>>, key: string): Record<string, string> {
+function withoutKey<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
 	const next = {...record};
 	delete next[key];
 	return next;
@@ -77,12 +89,35 @@ export function activateTab(workspace: Workspace, id: string): Workspace {
 		panes = panes.map((pane, index) => (index === replaced ? {...pane, slotId: tab.slotId} : pane));
 	}
 	return {
-		...workspace,
+		...focusChat(workspace, tab.slotId, id),
 		activeTabId: id,
-		frameTabs: {...workspace.frameTabs, [tab.slotId]: id},
 		recent: [id, ...workspace.recent.filter((other) => other !== id)],
 		panes,
 	};
+}
+
+/**
+ * Окно места показывает вкладку `tabId`: она — чат в фокусе. При чатах рядом вкладка не на экране
+ * встаёт вместо чата в фокусе.
+ */
+function focusChat(workspace: Workspace, slotId: string, tabId: string): Workspace {
+	const chats = workspace.chats[slotId];
+	let next = workspace.chats;
+	if (chats !== undefined && !chats.some((chat) => chat.tabId === tabId)) {
+		const at = chats.findIndex((chat) => chat.tabId === workspace.frameTabs[slotId]);
+		const replaced = at < 0 ? chats.length - 1 : at;
+		next = {...next, [slotId]: chats.map((chat, index) => (index === replaced ? {...chat, tabId} : chat))};
+	}
+	return {...workspace, chats: next, frameTabs: {...workspace.frameTabs, [slotId]: tabId}};
+}
+
+/** Вкладки на экране в окне места слева направо: чаты рядом или одна своя вкладка. */
+export function displayedChats(workspace: Workspace, slotId: string): Array<Tab> {
+	const chats = workspace.chats[slotId];
+	if (chats !== undefined) return chats.flatMap((chat) => tabById(workspace, chat.tabId) ?? []);
+	const own = workspace.frameTabs[slotId];
+	const tab = own === undefined ? null : tabById(workspace, own);
+	return tab === null ? [] : [tab];
 }
 
 /** Места на экране слева направо: панели сплита или одно место активной вкладки. */
@@ -145,17 +180,26 @@ export function closeTab(workspace: Workspace, id: string): Workspace {
 	const closed = workspace.tabs[index];
 	const tabs = workspace.tabs.filter((tab) => tab.id !== id);
 	const recent = workspace.recent.filter((other) => other !== id);
+	// Вкладка была чатом рядом — уходит и чат; второй чат остаётся в окне один.
+	const slotChats = workspace.chats[closed.slotId];
+	const otherChat = slotChats?.some((chat) => chat.tabId === id)
+		? slotChats.find((chat) => chat.tabId !== id)?.tabId
+		: undefined;
+	const chats = otherChat === undefined ? workspace.chats : withoutChat(workspace.chats, closed.slotId, id);
 	let frameTabs: Record<string, string> = {...workspace.frameTabs};
 	if (frameTabs[closed.slotId] === id) {
-		const fallback = recent.find((other) => tabs.some((tab) => tab.id === other && tab.slotId === closed.slotId));
+		const fallback =
+			otherChat ?? recent.find((other) => tabs.some((tab) => tab.id === other && tab.slotId === closed.slotId));
 		frameTabs = fallback === undefined ? withoutKey(frameTabs, closed.slotId) : {...frameTabs, [closed.slotId]: fallback};
 	}
 	// Последняя вкладка места в сплите — уходит и его панель: окну без вкладки нечего показывать.
 	const slotEmptied = !tabs.some((tab) => tab.slotId === closed.slotId);
 	const neighbourSlot = slotEmptied ? neighbourPane(workspace.panes, closed.slotId) : null;
 	const panes = slotEmptied ? withoutPane(workspace.panes, closed.slotId) : workspace.panes;
-	const next: Workspace = {...workspace, tabs, recent, frameTabs, panes};
+	const next: Workspace = {...workspace, tabs, recent, frameTabs, panes, chats};
 	if (workspace.activeTabId !== id) return next;
+	// Фокус остаётся в окне: второй чат рядом.
+	if (otherChat !== undefined) return activateTab({...next, activeTabId: null}, otherChat);
 	// При сплите фокус остаётся в панели: своя следующая вкладка места или соседняя панель.
 	const inPane = workspace.panes.some((pane) => pane.slotId === closed.slotId);
 	const paneSlot = !inPane ? null : slotEmptied ? neighbourSlot : closed.slotId;
@@ -189,7 +233,7 @@ export function frameNavigated(workspace: Workspace, slotId: string, path: strin
 	const twin = workspace.tabs.find((tab) => tab.slotId === slotId && tab.path === path && tab.id !== own.id);
 	if (twin !== undefined) {
 		if (workspace.activeTabId === own.id) return activateTab(workspace, twin.id);
-		return {...workspace, frameTabs: {...workspace.frameTabs, [slotId]: twin.id}};
+		return focusChat(workspace, slotId, twin.id);
 	}
 	const tabs = workspace.tabs.map((tab) => (tab.id === own.id ? {...tab, path, label: null} : tab));
 	return {...workspace, tabs};
@@ -216,22 +260,29 @@ export function removeSlot(workspace: Workspace, slotId: string): Workspace {
 	const recent = workspace.recent.filter((id) => tabs.some((tab) => tab.id === id));
 	const neighbourSlot = neighbourPane(workspace.panes, slotId);
 	const frameTabs = withoutKey(workspace.frameTabs, slotId);
-	const next: Workspace = {...workspace, tabs, recent, frameTabs, panes: withoutPane(workspace.panes, slotId)};
+	const next: Workspace = {
+		...workspace,
+		tabs,
+		recent,
+		frameTabs,
+		panes: withoutPane(workspace.panes, slotId),
+		chats: withoutKey(workspace.chats, slotId),
+	};
 	if (tabs.some((tab) => tab.id === workspace.activeTabId)) return next;
 	const fallback = (neighbourSlot === null ? undefined : frameTabs[neighbourSlot]) ?? recent[0] ?? tabs[0]?.id;
 	return fallback === undefined ? {...next, activeTabId: null} : activateTab({...next, activeTabId: null}, fallback);
 }
 
 /**
- * «Открыть рядом» (Р181): место вкладки — новой панелью справа (или слева) от панели в фокусе, фокус —
- * ей. Место
- * уже на экране — просто фокус; то же место, что в фокусе, — не сплит оболочки (два канала одного
- * аккаунта рядом — сплит внутри его окна). Панелей уже три — заменяется крайняя справа не в фокусе.
+ * «Открыть рядом» (Р181, Р183): место вкладки — новой панелью справа (или слева) от панели в фокусе,
+ * фокус — ей. Место уже на экране — просто фокус. Вкладка того же аккаунта, что в фокусе, — чатом
+ * рядом внутри его окна. Панелей уже три (чатов — два) — заменяется крайняя справа не в фокусе.
  */
 export function openBeside(workspace: Workspace, tabId: string, side: 'left' | 'right' = 'right'): Workspace {
 	const tab = tabById(workspace, tabId);
 	const focused = activeTab(workspace);
-	if (tab === null || focused === null || tab.slotId === focused.slotId) return workspace;
+	if (tab === null || focused === null || tab.id === focused.id) return workspace;
+	if (tab.slotId === focused.slotId) return openChatBeside(workspace, tab, focused, side);
 	if (workspace.panes.some((pane) => pane.slotId === tab.slotId)) return activateTab(workspace, tabId);
 	const panes = workspace.panes.length > 0 ? [...workspace.panes] : [{slotId: focused.slotId, weight: 1}];
 	const weight = panes.reduce((sum, pane) => sum + pane.weight, 0) / panes.length;
@@ -244,6 +295,54 @@ export function openBeside(workspace: Workspace, tabId: string, side: 'left' | '
 		panes.splice(side === 'right' ? at + 1 : at, 0, {slotId: tab.slotId, weight});
 	}
 	return activateTab({...workspace, panes}, tabId);
+}
+
+function openChatBeside(workspace: Workspace, tab: Tab, focused: Tab, side: 'left' | 'right'): Workspace {
+	const current = workspace.chats[tab.slotId];
+	if (current?.some((chat) => chat.tabId === tab.id)) return activateTab(workspace, tab.id);
+	const chats = current !== undefined ? [...current] : [{tabId: focused.id, weight: 1}];
+	if (chats.length >= MAX_CHATS) {
+		const index = chats.findLastIndex((chat) => chat.tabId !== focused.id);
+		chats[index] = {tabId: tab.id, weight: chats[index].weight};
+	} else {
+		const weight = chats.reduce((sum, chat) => sum + chat.weight, 0) / chats.length;
+		const at = chats.findIndex((chat) => chat.tabId === focused.id);
+		chats.splice(side === 'right' ? at + 1 : at, 0, {tabId: tab.id, weight});
+	}
+	return activateTab({...workspace, chats: {...workspace.chats, [tab.slotId]: chats}}, tab.id);
+}
+
+/** Убрать чат вкладки; останется один — чатов рядом нет. */
+function withoutChat(
+	all: Readonly<Record<string, ReadonlyArray<Chat>>>,
+	slotId: string,
+	tabId: string,
+): Readonly<Record<string, ReadonlyArray<Chat>>> {
+	const rest = (all[slotId] ?? []).filter((chat) => chat.tabId !== tabId);
+	return rest.length <= 1 ? withoutKey(all, slotId) : {...all, [slotId]: rest};
+}
+
+/** Закрыть чат рядом (вкладка остаётся); фокус — второму чату. */
+export function closeChat(workspace: Workspace, slotId: string, tabId: string): Workspace {
+	const chats = workspace.chats[slotId];
+	if (!chats?.some((chat) => chat.tabId === tabId)) return workspace;
+	const other = chats.find((chat) => chat.tabId !== tabId)?.tabId;
+	const next: Workspace = {...workspace, chats: withoutChat(workspace.chats, slotId, tabId)};
+	if (other === undefined || workspace.frameTabs[slotId] !== tabId) return next;
+	if (workspace.activeTabId === tabId) return activateTab({...next, activeTabId: null}, other);
+	return {...next, frameTabs: {...next.frameTabs, [slotId]: other}};
+}
+
+/** Доли чатов места после перетаскивания ручки. */
+export function setChatWeights(workspace: Workspace, slotId: string, weights: ReadonlyArray<number>): Workspace {
+	const chats = workspace.chats[slotId];
+	if (chats === undefined || weights.length !== chats.length || weights.some((weight) => !(weight > 0))) {
+		return workspace;
+	}
+	return {
+		...workspace,
+		chats: {...workspace.chats, [slotId]: chats.map((chat, index) => ({...chat, weight: weights[index]}))},
+	};
 }
 
 /** Закрыть панель места (вкладки остаются); фокус — соседней панели. */
@@ -329,8 +428,32 @@ export function restoreWorkspace(raw: unknown, slotIds: ReadonlySet<string>): Wo
 		frameTabs,
 		recent,
 		panes: panes.some((pane) => pane.slotId === activeSlot) ? panes : [],
+		chats: restoreChats(stored.chats, tabs, frameTabs),
 	};
 	return activeTabId === null ? workspace : activateTab(workspace, activeTabId);
+}
+
+/** Чаты места — вкладки этого места, без повторов, от двух до предела, и среди них — чат в фокусе. */
+function restoreChats(
+	raw: unknown,
+	tabs: ReadonlyArray<Tab>,
+	frameTabs: Readonly<Record<string, string>>,
+): Readonly<Record<string, ReadonlyArray<Chat>>> {
+	if (typeof raw !== 'object' || raw === null) return {};
+	const result: Record<string, ReadonlyArray<Chat>> = {};
+	for (const [slotId, list] of Object.entries(raw)) {
+		if (!Array.isArray(list) || list.length < 2 || list.length > MAX_CHATS) continue;
+		const chats: Array<Chat> = [];
+		for (const item of list) {
+			const chat = (typeof item === 'object' && item !== null ? item : {}) as Partial<Record<keyof Chat, unknown>>;
+			if (typeof chat.tabId !== 'string' || typeof chat.weight !== 'number' || !(chat.weight > 0)) break;
+			if (!tabs.some((tab) => tab.id === chat.tabId && tab.slotId === slotId)) break;
+			if (chats.some((other) => other.tabId === chat.tabId)) break;
+			chats.push({tabId: chat.tabId, weight: chat.weight});
+		}
+		if (chats.length === list.length && chats.some((chat) => chat.tabId === frameTabs[slotId])) result[slotId] = chats;
+	}
+	return result;
 }
 
 function restorePanes(raw: unknown, tabs: ReadonlyArray<Tab>): ReadonlyArray<Pane> {

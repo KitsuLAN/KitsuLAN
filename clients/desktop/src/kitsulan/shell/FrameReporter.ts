@@ -14,6 +14,7 @@ import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {HOME_PATH} from '@app/kitsulan/home/HomeRoutes';
 import {inShellFrame, onShellMessage, postToShell} from '@app/kitsulan/shell/FrameLink';
 import type {FrameToShell} from '@app/kitsulan/shell/FrameProtocol';
+import FrameChats from '@app/kitsulan/shell/FrameChats';
 import FrameShellSlots from '@app/kitsulan/shell/FrameShellSlots';
 import {forwardTabKeys, watchTabPaths} from '@app/kitsulan/shell/FrameTabs';
 import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
@@ -90,6 +91,9 @@ export function startFrameReporter(): () => void {
 				return;
 			case 'slots':
 				FrameShellSlots.apply(message);
+				return;
+			case 'chats':
+				FrameChats.apply(message.panes);
 				return;
 		}
 	});

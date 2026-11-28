@@ -74,9 +74,13 @@ import {type ReactNode, useCallback, useEffect, useMemo, useRef, useState} from 
 
 interface DMChannelViewProps {
 	channelId: string;
+	/** KitsuLAN: чат рядом не в фокусе (Ш5.4г, Р183, Р184) — как у `GuildChannelView`. */
+	pane?: 'main' | 'side';
+	membersFit?: boolean;
 }
 
-export const DMChannelView = observer(({channelId}: DMChannelViewProps) => {
+export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: DMChannelViewProps) => {
+	const side = pane === 'side';
 	const {i18n} = useLingui();
 	const channel = Channels.getChannel(channelId);
 	const recipientId = channel?.recipientIds?.[0];
@@ -107,11 +111,11 @@ export const DMChannelView = observer(({channelId}: DMChannelViewProps) => {
 		activeSearchSegments,
 	} = searchState;
 	const {enabled: isMobileLayout} = MobileLayout;
-	const isSearchPanelVisible = isSearchActive && !isMobileLayout;
+	const isSearchPanelVisible = isSearchActive && !isMobileLayout && !side;
 	useChannelPanelVisibility(channelId, isSearchPanelVisible);
 	const displayName = channel ? ChannelUtils.getDMDisplayName(channel) : null;
 	const title = isDM && displayName ? `@${displayName}` : displayName;
-	useFluxerDocumentTitle(title);
+	useFluxerDocumentTitle(title, !side);
 	const callHeaderState = useCallHeaderState(channel);
 	const call = callHeaderState.call;
 	const isInCallVariant = callHeaderState.controlsVariant === 'inCall';
@@ -227,7 +231,9 @@ export const DMChannelView = observer(({channelId}: DMChannelViewProps) => {
 	const handleIgnoreIncomingCall = useCallback(() => {
 		if (currentChannelId) CallCommands.ignoreCall(currentChannelId);
 	}, [currentChannelId]);
-	const shouldRenderMemberList = Boolean(isGroupDM && isMemberListVisible && !isSearchActive);
+	const shouldRenderMemberList = Boolean(
+		isGroupDM && isMemberListVisible && !isSearchActive && !side && membersFit !== false,
+	);
 	const callStatusLabel = useMemo(() => {
 		switch (controlsVariant) {
 			case 'incoming':
@@ -457,7 +463,7 @@ export const DMChannelView = observer(({channelId}: DMChannelViewProps) => {
 		>
 			<ChannelHeader
 				channel={channel}
-				showMembersToggle={Boolean(isGroupDM)}
+				showMembersToggle={Boolean(isGroupDM) && !side}
 				showPins={!isSystemDm}
 				onSearchSubmit={handleSearchSubmit}
 				onSearchClose={handleSearchClose}
@@ -472,7 +478,12 @@ export const DMChannelView = observer(({channelId}: DMChannelViewProps) => {
 		</div>
 	);
 	const channelMessages = (
-		<Messages key={channel.id} channel={channel} data-flx="channel.channel-view.dm-channel-view.messages" />
+		<Messages
+			key={channel.id}
+			channel={channel}
+			allowAutoAck={!side}
+			data-flx="channel.channel-view.dm-channel-view.messages"
+		/>
 	);
 	let channelTextarea: ReactNode;
 	if (isSystemDm) {

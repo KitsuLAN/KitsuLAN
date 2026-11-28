@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Окна аккаунтов и сплит оболочки (Ш5.4г, Р181). Панели — ряд мест с долями ширины и ручками между
 // ними; окна аккаунтов — iframe, а iframe, переставленный в DOM, перезагружается. Поэтому окна живут
-// в одном слое в одном порядке, а оболочка меряет места панелей и кладёт окно поверх своего места,
+// в одном слое (`ShellFrames`) на корне оболочки — вне дерева раскладки, которое меняется при смене
+// ширины и вида, — а `ShellPanes` в дереве меряет места панелей; окно кладётся поверх своего места,
 // как VS Code — встроенные окна. Окно не на экране скрыто и сохраняет размер панели в фокусе: списки
 // Fluxer не пересчитывают раскладку при показе. При сплите у панели шапка: чей аккаунт и «закрыть»;
 // щелчок в окно или по шапке — фокус панели. Пока тащат вкладку — края области принимают её как
@@ -26,14 +27,14 @@ import {
 /** Самая узкая панель: уже окно Fluxer переходит на телефонную раскладку и теряет смысл рядом. */
 const MIN_PANE_PX = 360;
 
-interface Rect {
+export interface Rect {
 	readonly left: number;
 	readonly top: number;
 	readonly width: number;
 	readonly height: number;
 }
 
-function sameRects(a: ReadonlyMap<string, Rect>, b: ReadonlyMap<string, Rect>): boolean {
+export function sameRects(a: ReadonlyMap<string, Rect>, b: ReadonlyMap<string, Rect>): boolean {
 	if (a.size !== b.size) return false;
 	for (const [key, rect] of a) {
 		const other = b.get(key);
@@ -83,6 +84,35 @@ function ShellFrame({
 	);
 }
 
+interface ShellFramesProps {
+	readonly slots: ShellState;
+	/** Места на экране и место в фокусе — его размер у скрытых окон. */
+	readonly shown: ReadonlySet<string>;
+	readonly focusedSlot: string;
+	/** Места панелей относительно корня оболочки — их меряет `ShellPanes`. */
+	readonly rects: ReadonlyMap<string, Rect>;
+	readonly startPathOf: (slotId: string) => string;
+	readonly register: (id: string, frame: HTMLIFrameElement | null) => void;
+}
+
+/** Слой окон аккаунтов на корне оболочки: порядок и место в DOM не меняются никогда. */
+export function ShellFrames({slots, shown, focusedSlot, rects, startPathOf, register}: ShellFramesProps) {
+	return (
+		<div className={styles.frames}>
+			{slots.slots.map((slot) => (
+				<ShellFrame
+					key={slot.id}
+					slot={slot}
+					visible={shown.has(slot.id)}
+					rect={rects.get(shown.has(slot.id) ? slot.id : focusedSlot)}
+					startPath={startPathOf(slot.id)}
+					register={register}
+				/>
+			))}
+		</div>
+	);
+}
+
 interface ShellPanesProps {
 	readonly slots: ShellState;
 	readonly workspace: ShellWorkspace;
@@ -91,14 +121,14 @@ interface ShellPanesProps {
 	/** Вкладка, которую сейчас тащат, — края области принимают её. */
 	readonly draggingTabId: string | null;
 	readonly onDropTab: () => void;
-	readonly startPathOf: (slotId: string) => string;
-	readonly register: (id: string, frame: HTMLIFrameElement | null) => void;
+	/** Корень оболочки: места панелей меряются от него. */
+	readonly origin: () => HTMLElement | null;
+	readonly onRects: (rects: ReadonlyMap<string, Rect>) => void;
 }
 
-export function ShellPanes({slots, workspace, narrow, draggingTabId, onDropTab, startPathOf, register}: ShellPanesProps) {
+export function ShellPanes({slots, workspace, narrow, draggingTabId, onDropTab, origin, onRects}: ShellPanesProps) {
 	const {workspace: state} = useSyncExternalStore(workspace.subscribe, workspace.snapshot);
 	const area = useRef<HTMLDivElement>(null);
-	const [rects, setRects] = useState<ReadonlyMap<string, Rect>>(new Map());
 	const [resizing, setResizing] = useState(false);
 	const [dropSide, setDropSide] = useState<'left' | 'right' | null>(null);
 
@@ -113,7 +143,7 @@ export function ShellPanes({slots, workspace, narrow, draggingTabId, onDropTab, 
 		const root = area.current;
 		if (root === null) return;
 		const measure = () => {
-			const base = root.getBoundingClientRect();
+			const base = (origin() ?? root).getBoundingClientRect();
 			const next = new Map<string, Rect>();
 			for (const body of root.querySelectorAll<HTMLElement>('[data-pane-body]')) {
 				const rect = body.getBoundingClientRect();
@@ -124,13 +154,18 @@ export function ShellPanes({slots, workspace, narrow, draggingTabId, onDropTab, 
 					height: rect.height,
 				});
 			}
-			setRects((previous) => (sameRects(previous, next) ? previous : next));
+			onRects(next);
 		};
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(root);
 		for (const body of root.querySelectorAll('[data-pane-body]')) observer.observe(body);
-		return () => observer.disconnect();
+		// Ширина окна меняет и место области, а не только её размер.
+		window.addEventListener('resize', measure);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('resize', measure);
+		};
 	}, [layoutKey, split]);
 
 	// Ручка между панелями `index` и `index + 1`: доли — ширинами в пикселях, не уже предела.
@@ -160,7 +195,16 @@ export function ShellPanes({slots, workspace, narrow, draggingTabId, onDropTab, 
 	};
 
 	const draggedTab = state.tabs.find((tab) => tab.id === draggingTabId);
-	const dropZones = !narrow && draggedTab !== undefined && draggedTab.slotId !== focusedSlot;
+	// Края принимают вкладку, которая встанет рядом: другого аккаунта не на экране — панелью, своего —
+	// чатом в окне (Р183).
+	const draggedInChats =
+		draggedTab !== undefined && state.chats[draggedTab.slotId]?.some((chat) => chat.tabId === draggedTab.id) === true;
+	const dropZones =
+		!narrow &&
+		draggedTab !== undefined &&
+		draggedTab.id !== state.activeTabId &&
+		!draggedInChats &&
+		(draggedTab.slotId === focusedSlot || !shown.has(draggedTab.slotId));
 	const dropOver = (side: 'left' | 'right') => (event: DragEvent<HTMLDivElement>) => {
 		if (!event.dataTransfer.types.includes(TAB_DRAG_TYPE)) return;
 		event.preventDefault();
@@ -224,16 +268,6 @@ export function ShellPanes({slots, workspace, narrow, draggingTabId, onDropTab, 
 					];
 				})}
 			</div>
-			{slots.slots.map((slot) => (
-				<ShellFrame
-					key={slot.id}
-					slot={slot}
-					visible={shown.has(slot.id)}
-					rect={rects.get(shown.has(slot.id) ? slot.id : focusedSlot)}
-					startPath={startPathOf(slot.id)}
-					register={register}
-				/>
-			))}
 			{/* Тащат ручку — окна не перехватывают указатель. */}
 			{resizing && <div className={styles.shield} />}
 			{dropZones && (

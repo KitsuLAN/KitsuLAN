@@ -223,10 +223,16 @@ function TabContextMenu({
 	const focusedSlot = state.tabs.find((candidate) => candidate.id === state.activeTabId)?.slotId;
 	if (tab === undefined) return null;
 	const items: Array<{label: string; run: () => void}> = [];
-	if (!narrow && tab.slotId !== focusedSlot && !state.panes.some((pane) => pane.slotId === tab.slotId)) {
+	const inChats = state.chats[tab.slotId]?.some((chat) => chat.tabId === tab.id) === true;
+	const inPanes = state.panes.some((pane) => pane.slotId === tab.slotId);
+	// Рядом: другой аккаунт — панелью оболочки, свой — чатом в окне (Р181, Р183).
+	const besideable = tab.id !== state.activeTabId && !inChats && (tab.slotId === focusedSlot || !inPanes);
+	if (!narrow && besideable) {
 		items.push({label: shellText.openBeside, run: () => workspace.openBeside(tab.id, 'right')});
 	}
-	if (!narrow && state.panes.some((pane) => pane.slotId === tab.slotId)) {
+	if (!narrow && inChats) {
+		items.push({label: shellText.closePane, run: () => workspace.closeChat(tab.slotId, tab.id)});
+	} else if (!narrow && inPanes) {
 		items.push({label: shellText.closePane, run: () => workspace.closePane(tab.slotId)});
 	}
 	if (closable) items.push({label: shellText.closeTab, run: () => workspace.close(tab.id)});

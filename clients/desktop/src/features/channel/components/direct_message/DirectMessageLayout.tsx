@@ -3,6 +3,8 @@
 import {Routes} from '@app/app/Routes';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {DMChannelView} from '@app/features/channel/components/channel_view/DMChannelView';
+import {ChatSplit} from '@app/kitsulan/shell/ChatSplit';
+import FrameChats from '@app/kitsulan/shell/FrameChats';
 import styles from '@app/features/channel/components/direct_message/DirectMessageLayout.module.css';
 import {DMList} from '@app/features/channel/components/direct_message/DirectMessageList';
 import {DMFriendsView} from '@app/features/channel/components/direct_message/DMFriendsView';
@@ -57,6 +59,10 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 		}
 		if (location.pathname === Routes.MENTIONS) {
 			return <RecentMentionsPage data-flx="channel.direct-message.dm-layout.render-content.recent-mentions-page" />;
+		}
+		// KitsuLAN: чаты рядом (Ш5.4г, г3, Р183) — беседа в фокусе рядом с другим чатом окна.
+		if (channelId && FrameChats.split) {
+			return <ChatSplit routeChannelId={channelId} />;
 		}
 		if (channelId) {
 			return (

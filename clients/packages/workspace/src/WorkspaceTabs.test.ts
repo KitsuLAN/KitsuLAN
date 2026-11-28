@@ -4,8 +4,10 @@ import {describe, expect, it} from 'vitest';
 import {
 	activateTab,
 	activeTab,
+	closeChat,
 	closePane,
 	closeTab,
+	displayedChats,
 	displayedSlots,
 	EMPTY_WORKSPACE,
 	focusSlot,
@@ -16,6 +18,7 @@ import {
 	removeSlot,
 	restoreWorkspace,
 	setLabel,
+	setChatWeights,
 	setPaneWeights,
 	showSlot,
 	slotPaths,
@@ -199,9 +202,11 @@ describe('split', () => {
 		expect(slots(openBeside(three(), 'b1', 'left'))).toBe('BA');
 	});
 
-	it('does not split one account with itself (that is a split inside its window)', () => {
-		const ws = three();
-		expect(openBeside(ws, 'a1')).toBe(ws);
+	it('opens a tab of the same account as a chat beside, not as a shell pane', () => {
+		const ws = openBeside(three(), 'a1');
+		expect(ws.panes).toEqual([]);
+		expect(displayedChats(ws, 'A').map((tab) => tab.id)).toEqual(['a2', 'a1']);
+		expect(ws.activeTabId).toBe('a1');
 	});
 
 	it('focuses an account already on screen instead of adding a pane', () => {
@@ -281,5 +286,72 @@ describe('split', () => {
 		expect(slots(restored)).toBe('AB');
 		const lost = restoreWorkspace(JSON.parse(JSON.stringify(ws)), new Set(['A', 'C']));
 		expect(lost.panes).toEqual([]);
+	});
+});
+
+describe('chats beside', () => {
+	/** Аккаунт A: общий и флуд рядом, в фокусе — флуд; ещё вкладка новостей A в фоне. */
+	function chatting(): Workspace {
+		let ws = openBeside(three(), 'a1', 'left');
+		ws = activateTab(ws, 'a2');
+		return openTab(ws, {id: 'a3', slotId: 'A', path: '/channels/g/news', activate: false});
+	}
+	const chats = (ws: Workspace) => displayedChats(ws, 'A').map((tab) => tab.id).join(' ');
+
+	it('opens on the chosen side and focuses the clicked chat', () => {
+		const ws = chatting();
+		expect(chats(ws)).toBe('a1 a2');
+		expect(ws.frameTabs.A).toBe('a2');
+	});
+
+	it('puts a tab of the account that is not on screen into the focused chat', () => {
+		const ws = activateTab(chatting(), 'a3');
+		expect(chats(ws)).toBe('a1 a3');
+		expect(ws.tabs.find((tab) => tab.id === 'a2')?.path).toBe('/channels/g/flood');
+	});
+
+	it('replaces the other chat past two', () => {
+		const ws = openBeside(chatting(), 'a3');
+		expect(chats(ws)).toBe('a3 a2');
+		expect(ws.activeTabId).toBe('a3');
+	});
+
+	it('navigating to the other chat focuses it and keeps both paths', () => {
+		const ws = frameNavigated(chatting(), 'A', '/channels/g/general');
+		expect(ws.activeTabId).toBe('a1');
+		expect(chats(ws)).toBe('a1 a2');
+		expect(ws.tabs.find((tab) => tab.id === 'a2')?.path).toBe('/channels/g/flood');
+	});
+
+	it('navigating to a new channel changes the focused chat', () => {
+		const ws = frameNavigated(chatting(), 'A', '/channels/g/memes');
+		expect(chats(ws)).toBe('a1 a2');
+		expect(ws.tabs.find((tab) => tab.id === 'a2')?.path).toBe('/channels/g/memes');
+	});
+
+	it('closing a chat tab leaves the other chat alone in the window, focused', () => {
+		const ws = closeTab(chatting(), 'a2');
+		expect(ws.chats).toEqual({});
+		expect(ws.activeTabId).toBe('a1');
+		expect(ws.frameTabs.A).toBe('a1');
+	});
+
+	it('closing a chat keeps its tab', () => {
+		const ws = closeChat(chatting(), 'A', 'a2');
+		expect(ws.chats).toEqual({});
+		expect(ws.activeTabId).toBe('a1');
+		expect(ids(ws)).toContain('a2');
+	});
+
+	it('takes chat weights and survives a reload', () => {
+		let ws = setChatWeights(chatting(), 'A', [3, 1]);
+		expect(ws.chats.A.map((chat) => chat.weight)).toEqual([3, 1]);
+		ws = restoreWorkspace(JSON.parse(JSON.stringify(ws)), new Set(['A', 'B', 'C']));
+		expect(chats(ws)).toBe('a1 a2');
+		expect(ws.chats.A.map((chat) => chat.weight)).toEqual([3, 1]);
+	});
+
+	it('removing the slot drops its chats', () => {
+		expect(removeSlot(chatting(), 'A').chats).toEqual({});
 	});
 });
