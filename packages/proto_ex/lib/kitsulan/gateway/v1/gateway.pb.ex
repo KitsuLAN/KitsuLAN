@@ -58,6 +58,20 @@ defmodule Kitsulan.Gateway.V1.MemberListGroupKind do
   field :MEMBER_LIST_GROUP_KIND_OFFLINE, 3
 end
 
+defmodule Kitsulan.Gateway.V1.VoiceRejectReason do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.gateway.v1.VoiceRejectReason",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :VOICE_REJECT_REASON_UNSPECIFIED, 0
+  field :VOICE_REJECT_REASON_PERMISSION_DENIED, 1
+  field :VOICE_REJECT_REASON_CHANNEL_FULL, 2
+  field :VOICE_REJECT_REASON_INSTANCE_FULL, 3
+  field :VOICE_REJECT_REASON_UNAVAILABLE, 4
+end
+
 defmodule Kitsulan.Gateway.V1.StreamKind do
   use Protobuf,
     enum: true,
@@ -112,6 +126,11 @@ defmodule Kitsulan.Gateway.V1.ClientFrame do
     oneof: 0
 
   field :mutation, 9, type: Kitsulan.Gateway.V1.Mutation, oneof: 0
+
+  field :update_voice_state, 10,
+    type: Kitsulan.Gateway.V1.UpdateVoiceState,
+    json_name: "updateVoiceState",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ServerFrame do
@@ -315,6 +334,35 @@ defmodule Kitsulan.Gateway.V1.SubscribeMemberList do
   field :ranges, 3, repeated: true, type: Kitsulan.Gateway.V1.RowRange
 end
 
+defmodule Kitsulan.Gateway.V1.UpdateVoiceState do
+  @moduledoc """
+  Голос (Ш7): войти в голосовой канал, выйти или поменять свои флаги.
+
+  Вход — `channel_id` голосового канала и `connection_id` = 0: ядро проверяет
+  права и пределы и отвечает этой сессии `VoiceServerUpdated` (токен LiveKit)
+  или `VoiceRejected`. Остальным человек виден (`VoiceStateUpdated`), когда
+  LiveKit подтвердит, что он вошёл. У человека одно голосовое подключение на
+  инстансе (Р257): новый вход выбивает прежний, где бы тот ни был.
+
+  Флаги — тот же кадр с тем же каналом и `connection_id`; выход —
+  `channel_id` = 0. Кадр с чужим или устаревшим `connection_id` ядро
+  отбрасывает.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.UpdateVoiceState",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :connection_id, 3, type: :fixed64, json_name: "connectionId"
+  field :self_mute, 4, type: :bool, json_name: "selfMute"
+  field :self_deaf, 5, type: :bool, json_name: "selfDeaf"
+  field :self_video, 6, type: :bool, json_name: "selfVideo"
+  field :self_stream, 7, type: :bool, json_name: "selfStream"
+end
+
 defmodule Kitsulan.Gateway.V1.Hello do
   @moduledoc """
   --- Кадры сервера ---
@@ -365,6 +413,11 @@ defmodule Kitsulan.Gateway.V1.GuildSnapshot do
 
   field :lobby_version, 8, type: :uint64, json_name: "lobbyVersion"
   field :lobby, 9, type: Kitsulan.Page.V1.Page
+
+  field :voice_states, 10,
+    repeated: true,
+    type: Kitsulan.Gateway.V1.VoiceState,
+    json_name: "voiceStates"
 end
 
 defmodule Kitsulan.Gateway.V1.Synced do
@@ -434,6 +487,11 @@ defmodule Kitsulan.Gateway.V1.GuildSync do
   field :online_count, 6, type: :uint32, json_name: "onlineCount"
   field :lobby_version, 7, type: :uint64, json_name: "lobbyVersion"
   field :lobby, 8, type: Kitsulan.Page.V1.Page
+
+  field :voice_states, 9,
+    repeated: true,
+    type: Kitsulan.Gateway.V1.VoiceState,
+    json_name: "voiceStates"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildStructure do
@@ -672,6 +730,21 @@ defmodule Kitsulan.Gateway.V1.Event do
   field :guild_lobby_updated, 32,
     type: Kitsulan.Gateway.V1.GuildLobbyUpdated,
     json_name: "guildLobbyUpdated",
+    oneof: 0
+
+  field :voice_state_updated, 33,
+    type: Kitsulan.Gateway.V1.VoiceStateUpdated,
+    json_name: "voiceStateUpdated",
+    oneof: 0
+
+  field :voice_server_updated, 34,
+    type: Kitsulan.Gateway.V1.VoiceServerUpdated,
+    json_name: "voiceServerUpdated",
+    oneof: 0
+
+  field :voice_rejected, 35,
+    type: Kitsulan.Gateway.V1.VoiceRejected,
+    json_name: "voiceRejected",
     oneof: 0
 end
 
@@ -1148,6 +1221,83 @@ defmodule Kitsulan.Gateway.V1.MemberListUpdate do
   field :online_count, 5, type: :uint32, json_name: "onlineCount"
   field :groups, 6, repeated: true, type: Kitsulan.Gateway.V1.MemberListGroup
   field :syncs, 7, repeated: true, type: Kitsulan.Gateway.V1.MemberListSync
+end
+
+defmodule Kitsulan.Gateway.V1.VoiceState do
+  @moduledoc """
+  Голосовое состояние человека (Ш7, Р258): в каком голосовом канале и с
+  какими флагами. Живёт в процессе сообщества, без базы; после перезапуска
+  ядра восстанавливается из LiveKit.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.VoiceState",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :user_id, 3, type: :fixed64, json_name: "userId"
+  field :connection_id, 4, type: :fixed64, json_name: "connectionId"
+  field :mute, 5, type: :bool
+  field :deaf, 6, type: :bool
+  field :self_mute, 7, type: :bool, json_name: "selfMute"
+  field :self_deaf, 8, type: :bool, json_name: "selfDeaf"
+  field :self_video, 9, type: :bool, json_name: "selfVideo"
+  field :self_stream, 10, type: :bool, json_name: "selfStream"
+  field :suppress, 11, type: :bool
+  field :user, 12, type: Kitsulan.Identity.V1.User
+  field :member, 13, type: Kitsulan.Guild.V1.Member
+end
+
+defmodule Kitsulan.Gateway.V1.VoiceStateUpdated do
+  @moduledoc """
+  Мимолётное: голосовое состояние изменилось — вошёл (после подтверждения
+  LiveKit), вышел, перенесли, поменял флаги. Всем, кто видит канал; своё —
+  и самому человеку на всех его сессиях. Вход в другой канал — одно событие с
+  новым каналом.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.VoiceStateUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :state, 1, type: Kitsulan.Gateway.V1.VoiceState
+end
+
+defmodule Kitsulan.Gateway.V1.VoiceServerUpdated do
+  @moduledoc """
+  Мимолётное, только сессии, приславшей `UpdateVoiceState`: куда и с чем
+  подключиться к LiveKit. Приходит и при переносе модератором — с новым
+  каналом.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.VoiceServerUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :connection_id, 3, type: :fixed64, json_name: "connectionId"
+  field :token, 4, type: :string
+  field :endpoint, 5, type: :string
+end
+
+defmodule Kitsulan.Gateway.V1.VoiceRejected do
+  @moduledoc """
+  Мимолётное, только сессии, приславшей `UpdateVoiceState`: войти нельзя.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.VoiceRejected",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :reason, 3, type: Kitsulan.Gateway.V1.VoiceRejectReason, enum: true
 end
 
 defmodule Kitsulan.Gateway.V1.StreamVersion do

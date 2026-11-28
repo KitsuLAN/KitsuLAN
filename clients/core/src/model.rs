@@ -187,6 +187,8 @@ impl<S: Store> Model<S> {
                 }
                 None => {}
             }
+            // Голос мимолётен (Р258): интерфейсу — из этого `Synced`, в базу — нет.
+            meta.voice_states.clear();
             batch.put(guild_key(sync.guild_id, META), meta.encode_to_vec());
         }
         // Главную сервер шлёт, только если версия другая; пустые байты — пустая страница.
@@ -385,6 +387,8 @@ impl<S: Store> Model<S> {
                     online_count: snapshot.online_count,
                     lobby_version: snapshot.lobby_version,
                     lobby: Vec::new(),
+                    // Голос мимолётен (Р258): в базе его нет.
+                    voice_states: Vec::new(),
                 }
             }
         };

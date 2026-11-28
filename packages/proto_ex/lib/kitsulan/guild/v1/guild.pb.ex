@@ -32,6 +32,10 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_MOVE_MEMBERS, 19
   field :PERMISSION_ADD_REACTIONS, 20
   field :PERMISSION_PIN_MESSAGES, 21
+  field :PERMISSION_VIDEO, 22
+  field :PERMISSION_STREAM, 23
+  field :PERMISSION_USE_VAD, 24
+  field :PERMISSION_DEAFEN_MEMBERS, 25
 end
 
 defmodule Kitsulan.Guild.V1.ChannelKind do
@@ -146,6 +150,8 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :public_archive, 9, type: Kitsulan.Guild.V1.PublicArchive, json_name: "publicArchive"
   field :nsfw, 10, type: :bool
   field :slowmode_ms, 11, type: :uint32, json_name: "slowmodeMs"
+  field :user_limit, 12, type: :uint32, json_name: "userLimit"
+  field :bitrate, 13, type: :uint32
 end
 
 defmodule Kitsulan.Guild.V1.PublicArchive do
@@ -190,6 +196,8 @@ defmodule Kitsulan.Guild.V1.Member do
   field :nickname, 3, type: :string
   field :role_ids, 4, repeated: true, type: :fixed64, json_name: "roleIds"
   field :joined_at_ms, 5, type: :int64, json_name: "joinedAtMs"
+  field :voice_mute, 6, type: :bool, json_name: "voiceMute"
+  field :voice_deaf, 7, type: :bool, json_name: "voiceDeaf"
 end
 
 defmodule Kitsulan.Guild.V1.Invite do
@@ -392,6 +400,8 @@ defmodule Kitsulan.Guild.V1.CreateChannelRequest do
   field :nsfw, 7, type: :bool
   field :slowmode_ms, 8, type: :uint32, json_name: "slowmodeMs"
   field :overwrites, 9, repeated: true, type: Kitsulan.Guild.V1.PermissionOverwrite
+  field :user_limit, 10, type: :uint32, json_name: "userLimit"
+  field :bitrate, 11, type: :uint32
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelResponse do
@@ -427,6 +437,9 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
     type: Kitsulan.Guild.V1.PublicArchiveMode,
     json_name: "publicArchive",
     enum: true
+
+  field :user_limit, 10, proto3_optional: true, type: :uint32, json_name: "userLimit"
+  field :bitrate, 11, proto3_optional: true, type: :uint32
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do
@@ -670,6 +683,8 @@ defmodule Kitsulan.Guild.V1.UpdateMemberRequest do
   field :nickname, 3, proto3_optional: true, type: :string
   field :replace_roles, 4, type: :bool, json_name: "replaceRoles"
   field :role_ids, 5, repeated: true, type: :fixed64, json_name: "roleIds"
+  field :voice_mute, 6, proto3_optional: true, type: :bool, json_name: "voiceMute"
+  field :voice_deaf, 7, proto3_optional: true, type: :bool, json_name: "voiceDeaf"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateMemberResponse do
@@ -679,6 +694,30 @@ defmodule Kitsulan.Guild.V1.UpdateMemberResponse do
     syntax: :proto3
 
   field :member, 1, type: Kitsulan.Guild.V1.Member
+end
+
+defmodule Kitsulan.Guild.V1.MoveVoiceMemberRequest do
+  @moduledoc """
+  Участник не в голосе — FAILED_PRECONDITION. Перенос — в голосовой канал
+  этого сообщества, где у переносящего есть `connect`; у переносимого права
+  входа не проверяются, как в Discord, но предел канала — да.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.MoveVoiceMemberRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+  field :channel_id, 3, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Guild.V1.MoveVoiceMemberResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.MoveVoiceMemberResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end
 
 defmodule Kitsulan.Guild.V1.KickMemberRequest do

@@ -42,6 +42,15 @@ enum Permission {
   PERMISSION_ADD_REACTIONS = 20;
   // Закрепить и открепить сообщение в канале.
   PERMISSION_PIN_MESSAGES = 21;
+  // Голос (Ш7, Р256). Включить камеру.
+  PERMISSION_VIDEO = 22;
+  // Показать экран вместе с его звуком.
+  PERMISSION_STREAM = 23;
+  // Говорить по голосовой активности; снятое в канале — там только
+  // push-to-talk. Есть у @everyone новой гильдии.
+  PERMISSION_USE_VAD = 24;
+  // Оглушить участника во всём сообществе (`Member.voice_deaf`).
+  PERMISSION_DEAFEN_MEMBERS = 25;
 }
 
 message Guild {
@@ -110,6 +119,12 @@ message Channel {
   // Медленный режим (Р44): участник пишет не чаще раза в этот срок; 0 — выключен.
   // Не действует на `manage_messages` и `manage_channels`.
   uint32 slowmode_ms = 11;
+  // Голосовой канал (Ш7, Р261): сколько человек в нём может быть; 0 — без
+  // предела.
+  uint32 user_limit = 12;
+  // Голосовой канал: битрейт звука, бит/с; не больше
+  // `InstanceLimits.max_voice_bitrate`.
+  uint32 bitrate = 13;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
   // только метаданные канала.
@@ -157,6 +172,10 @@ message Member {
   // Роли кроме @everyone.
   repeated fixed64 role_ids = 4;
   int64 joined_at_ms = 5;
+  // Заглушён и оглушён модератором во всём сообществе (Ш7, Р256): держится и
+  // вне голоса, как в Discord. Ставят `mute_members` и `deafen_members`.
+  bool voice_mute = 6;
+  bool voice_deaf = 7;
 }
 
 message Invite {
@@ -248,6 +267,11 @@ service GuildService {
   }
 
   rpc UpdateMember(UpdateMemberRequest) returns (UpdateMemberResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Перенести участника в другой голосовой канал или отключить от голоса
+  // (Ш7, Р259): нужно `move_members`.
+  rpc MoveVoiceMember(MoveVoiceMemberRequest) returns (MoveVoiceMemberResponse) {
     option idempotency_level = IDEMPOTENT;
   }
   rpc KickMember(KickMemberRequest) returns (KickMemberResponse) {
@@ -386,6 +410,10 @@ message CreateChannelRequest {
   // Свои переопределения; пусто — наследовать категорию (Р34). Нужно право
   // `manage_roles`, выдать можно только то, что есть у самого.
   repeated PermissionOverwrite overwrites = 9;
+  // Только у голосового (Р261): предел участников (до 99, 0 — без предела) и
+  // битрейт (0 — по умолчанию инстанса).
+  uint32 user_limit = 10;
+  uint32 bitrate = 11;
 }
 
 message CreateChannelResponse {
@@ -405,6 +433,9 @@ message UpdateChannelRequest {
   optional uint32 slowmode_ms = 8;
   // Нужно право `manage_guild`. Каждое включение задаёт границу заново.
   optional PublicArchiveMode public_archive = 9;
+  // Только у голосового (Р261).
+  optional uint32 user_limit = 10;
+  optional uint32 bitrate = 11;
 }
 
 message UpdateChannelResponse {
@@ -527,11 +558,27 @@ message UpdateMemberRequest {
   optional string nickname = 3;
   bool replace_roles = 4;
   repeated fixed64 role_ids = 5;
+  // Заглушить или оглушить во всём сообществе (Ш7, Р256, Р259): нужно
+  // `mute_members` или `deafen_members`.
+  optional bool voice_mute = 6;
+  optional bool voice_deaf = 7;
 }
 
 message UpdateMemberResponse {
   Member member = 1;
 }
+
+// Участник не в голосе — FAILED_PRECONDITION. Перенос — в голосовой канал
+// этого сообщества, где у переносящего есть `connect`; у переносимого права
+// входа не проверяются, как в Discord, но предел канала — да.
+message MoveVoiceMemberRequest {
+  fixed64 guild_id = 1;
+  fixed64 user_id = 2;
+  // 0 — отключить от голоса.
+  fixed64 channel_id = 3;
+}
+
+message MoveVoiceMemberResponse {}
 
 message KickMemberRequest {
   fixed64 guild_id = 1;

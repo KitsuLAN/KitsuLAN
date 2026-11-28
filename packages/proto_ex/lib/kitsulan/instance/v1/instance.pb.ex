@@ -56,6 +56,7 @@ defmodule Kitsulan.Instance.V1.InstanceLimits do
   field :max_guilds_per_user, 4, type: :uint32, json_name: "maxGuildsPerUser"
   field :presence_full_guild_limit, 5, type: :uint32, json_name: "presenceFullGuildLimit"
   field :large_attachment_bytes, 6, type: :uint64, json_name: "largeAttachmentBytes"
+  field :max_voice_bitrate, 7, type: :uint32, json_name: "maxVoiceBitrate"
 end
 
 defmodule Kitsulan.Instance.V1.PlacementRule do
@@ -150,6 +151,7 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
   field :setup_required, 8, type: :bool, json_name: "setupRequired"
   field :static_url, 9, type: :string, json_name: "staticUrl"
   field :files_url, 10, type: :string, json_name: "filesUrl"
+  field :voice, 11, type: :bool
 end
 
 defmodule Kitsulan.Instance.V1.SetupInstanceRequest do

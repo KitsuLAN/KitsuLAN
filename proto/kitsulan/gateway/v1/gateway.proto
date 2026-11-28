@@ -19,7 +19,7 @@ syntax = "proto3";
 // прочитанное, настройки, блокировки — идут через шлюз мутациями (`Mutation`,
 // Ш5.3г, Р104). Остальные команды (создать канал, управлять сообществом) и
 // чтение истории — по HTTP. Ещё через шлюз — то, что живёт вместе с
-// соединением: присутствие, «печатает…», запрос участников.
+// соединением: присутствие, «печатает…», запрос участников, голос.
 package kitsulan.gateway.v1;
 
 import "kitsulan/common/v1/common.proto";
@@ -44,6 +44,7 @@ message ClientFrame {
     WatchPresence watch_presence = 7;
     SubscribeMemberList subscribe_member_list = 8;
     Mutation mutation = 9;
+    UpdateVoiceState update_voice_state = 10;
   }
 }
 
@@ -206,6 +207,29 @@ message SubscribeMemberList {
   repeated RowRange ranges = 3;
 }
 
+// Голос (Ш7): войти в голосовой канал, выйти или поменять свои флаги.
+//
+// Вход — `channel_id` голосового канала и `connection_id` = 0: ядро проверяет
+// права и пределы и отвечает этой сессии `VoiceServerUpdated` (токен LiveKit)
+// или `VoiceRejected`. Остальным человек виден (`VoiceStateUpdated`), когда
+// LiveKit подтвердит, что он вошёл. У человека одно голосовое подключение на
+// инстансе (Р257): новый вход выбивает прежний, где бы тот ни был.
+//
+// Флаги — тот же кадр с тем же каналом и `connection_id`; выход —
+// `channel_id` = 0. Кадр с чужим или устаревшим `connection_id` ядро
+// отбрасывает.
+message UpdateVoiceState {
+  fixed64 guild_id = 1;
+  // 0 — выйти.
+  fixed64 channel_id = 2;
+  // `VoiceServerUpdated.connection_id`; 0 — новый вход.
+  fixed64 connection_id = 3;
+  bool self_mute = 4;
+  bool self_deaf = 5;
+  bool self_video = 6;
+  bool self_stream = 7;
+}
+
 // --- Кадры сервера ---
 
 message Hello {
@@ -237,6 +261,8 @@ message GuildSnapshot {
   // Лобби (Р169) — целиком: снимок приходит вступившему или при смене прав.
   uint64 lobby_version = 8;
   kitsulan.page.v1.Page lobby = 9;
+  // Кто сейчас в голосовых каналах, видимых человеку (Р258).
+  repeated VoiceState voice_states = 10;
 }
 
 // Ответ на `Sync`: разница по каждому потоку (Ш5.3б).
@@ -289,6 +315,9 @@ message GuildSync {
   // собирает его сам (Р172).
   uint64 lobby_version = 7;
   kitsulan.page.v1.Page lobby = 8;
+  // Кто сейчас в голосовых каналах, видимых человеку (Р258) — всегда:
+  // голосовое состояние мимолётно и версий не имеет.
+  repeated VoiceState voice_states = 9;
 }
 
 // Структура сообщества целиком (Р86): видимые человеку каналы.
@@ -366,6 +395,10 @@ message Event {
     // Долговечное.
     InstanceHomeUpdated instance_home_updated = 31;
     GuildLobbyUpdated guild_lobby_updated = 32;
+    // Мимолётные: голос (Ш7, Р258).
+    VoiceStateUpdated voice_state_updated = 33;
+    VoiceServerUpdated voice_server_updated = 34;
+    VoiceRejected voice_rejected = 35;
   }
 }
 
@@ -635,6 +668,71 @@ message MemberListUpdate {
   uint32 online_count = 5;
   repeated MemberListGroup groups = 6;
   repeated MemberListSync syncs = 7;
+}
+
+// Голосовое состояние человека (Ш7, Р258): в каком голосовом канале и с
+// какими флагами. Живёт в процессе сообщества, без базы; после перезапуска
+// ядра восстанавливается из LiveKit.
+message VoiceState {
+  fixed64 guild_id = 1;
+  // 0 — вышел.
+  fixed64 channel_id = 2;
+  fixed64 user_id = 3;
+  fixed64 connection_id = 4;
+  // Заглушён и оглушён модератором (`guild.v1.Member.voice_mute`,
+  // `voice_deaf`).
+  bool mute = 5;
+  bool deaf = 6;
+  bool self_mute = 7;
+  bool self_deaf = 8;
+  bool self_video = 9;
+  bool self_stream = 10;
+  // Нет права говорить в этом канале (`speak`, Р256).
+  bool suppress = 11;
+  // Кто — с профилем и участием: ленту участников ведёт сервер (Р76), и
+  // клиент может человека ещё не знать. У вышедшего — пусто.
+  kitsulan.identity.v1.User user = 12;
+  kitsulan.guild.v1.Member member = 13;
+}
+
+// Мимолётное: голосовое состояние изменилось — вошёл (после подтверждения
+// LiveKit), вышел, перенесли, поменял флаги. Всем, кто видит канал; своё —
+// и самому человеку на всех его сессиях. Вход в другой канал — одно событие с
+// новым каналом.
+message VoiceStateUpdated {
+  VoiceState state = 1;
+}
+
+// Мимолётное, только сессии, приславшей `UpdateVoiceState`: куда и с чем
+// подключиться к LiveKit. Приходит и при переносе модератором — с новым
+// каналом.
+message VoiceServerUpdated {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 connection_id = 3;
+  // Токен LiveKit: действует 5 минут на вход (Р128).
+  string token = 4;
+  // Адрес сигналинга LiveKit (`wss://…` или `ws://…`).
+  string endpoint = 5;
+}
+
+enum VoiceRejectReason {
+  VOICE_REJECT_REASON_UNSPECIFIED = 0;
+  // Нет `view_channel` или `connect`, или это не голосовой канал.
+  VOICE_REJECT_REASON_PERMISSION_DENIED = 1;
+  // В канале уже `Channel.user_limit` человек.
+  VOICE_REJECT_REASON_CHANNEL_FULL = 2;
+  // На инстансе уже предельное число людей в голосе (Р261).
+  VOICE_REJECT_REASON_INSTANCE_FULL = 3;
+  // Голос на инстансе не настроен или LiveKit недоступен.
+  VOICE_REJECT_REASON_UNAVAILABLE = 4;
+}
+
+// Мимолётное, только сессии, приславшей `UpdateVoiceState`: войти нельзя.
+message VoiceRejected {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  VoiceRejectReason reason = 3;
 }
 
 // Поток дошёл до версии (Ш5.3б): приходит следом за событиями изменения
