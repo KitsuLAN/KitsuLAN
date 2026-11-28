@@ -11,6 +11,7 @@ import {
 } from '@app/features/platform/state/PersistentStorage';
 import {makePersistent} from '@app/features/platform/utils/MobXPersistence';
 import {initializeStore} from '@app/features/platform/utils/StoreInitialization';
+import FrameChats from '@app/kitsulan/shell/FrameChats';
 import {FAVORITES_GUILD_ID, ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Channel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
@@ -163,6 +164,8 @@ class SelectedChannel {
 		if (existingSelection !== channelId) {
 			this.selectedChannelIds.set(normalizedGuildId, channelId);
 		}
+		// KitsuLAN: щелчок в соседний чат — смена фокуса, а не переход (Ш5.4г, Р183).
+		if (FrameChats.consumeFocusSwitch(channelId)) return;
 		this.updateRecentVisit(normalizedGuildId, channelId);
 		this.recordViewedChannel(normalizedGuildId, channelId);
 	}

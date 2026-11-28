@@ -17,6 +17,7 @@ import {AccountScopedWork} from '@app/features/platform/state/AccountScopedWork'
 import Relationships from '@app/features/relationship/state/Relationships';
 import Dimension from '@app/features/ui/state/Dimension';
 import Users from '@app/features/user/state/Users';
+import FrameChats from '@app/kitsulan/shell/FrameChats';
 import {FAVORITES_GUILD_ID, ME} from '@fluxer/constants/src/AppConstants';
 import {MessageStates} from '@fluxer/constants/src/ChannelConstants';
 import {type JumpType, JumpTypes} from '@fluxer/constants/src/JumpConstants';
@@ -726,12 +727,17 @@ class Messages {
 			if (this.seededAnchors.has(messages.channelId)) {
 				if (messages.channelId === selectedChannelId) {
 					didHydrateSelectedChannel = this.refetchSeededWindow(messages.channelId);
+				} else if (FrameChats.isVisible(messages.channelId)) {
+					// KitsuLAN: чат рядом виден — его окно тоже освежается (Ш5.4г, Р183).
+					this.refetchSeededWindow(messages.channelId);
 				}
 				return;
 			}
 			if (messages.channelId === selectedChannelId && Channels.getChannel(messages.channelId) != null) {
 				this.startChannelHydration(messages.channelId, {forceScrollToBottom: this.pendingFullHydration});
 				didHydrateSelectedChannel = true;
+			} else if (FrameChats.isVisible(messages.channelId) && Channels.getChannel(messages.channelId) != null) {
+				this.startChannelHydration(messages.channelId);
 			} else {
 				this.commitMessages(messages.withPatch({ready: false, loadingMore: false}));
 			}
@@ -982,7 +988,9 @@ class Messages {
 	}
 
 	private refetchStaleWindow(channelId: string, request: StaleWindowRefetch): boolean {
-		if (!GatewaySessions.foregroundConnection.isConnected || SelectedChannel.currentChannelId !== channelId) {
+		// KitsuLAN: и для видимого чата рядом (Ш5.4г, Р183).
+		const shown = SelectedChannel.currentChannelId === channelId || FrameChats.isVisible(channelId);
+		if (!GatewaySessions.foregroundConnection.isConnected || !shown) {
 			return false;
 		}
 		const lastAttemptAt = staleWindowRefetchedAt.get(channelId) ?? 0;

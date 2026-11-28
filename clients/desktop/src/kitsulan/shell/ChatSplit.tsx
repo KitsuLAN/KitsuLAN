@@ -5,10 +5,13 @@
 // один канал — в одном чате. Пока оболочка не прислала новый ряд после перехода, чат в фокусе уже
 // показывает новый адрес. Лента соседнего чата грузится здесь: Fluxer грузит только канал адреса.
 // Участники — у чата в фокусе, когда ему хватает ширины (Р184): правило Fluxer меряет окно, а не чат.
+// Канала соседнего чата больше нет (удалили канал, закрыли беседу) — окно просит оболочку убрать чат;
+// судить можно только после готовности шлюза: до неё каналов нет совсем.
 
 import {DMChannelView} from '@app/features/channel/components/channel_view/DMChannelView';
 import {GuildChannelView} from '@app/features/channel/components/channel_view/GuildChannelView';
 import Channels from '@app/features/channel/state/Channels';
+import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import {ChannelMessages} from '@app/features/messaging/state/ChannelMessages';
 import Messages from '@app/features/messaging/state/MessagingMessages';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
@@ -97,6 +100,16 @@ export const ChatSplit = observer(({routeChannelId, messageId}: ChatSplitProps) 
 		for (const id of sideKey.split(' ')) if (id !== '') ensureLoaded(id);
 	}, [sideKey]);
 
+	// Канала соседнего чата нет, а шлюз готов — чат убирается.
+	const gatewayReady = GatewaySessions.foregroundConnection.isReady;
+	const goneSide = FrameChats.panes.find((pane, index) => {
+		const id = chatChannelId(pane.path);
+		return index !== focusedIndex && id !== null && Channels.getChannel(id) === undefined;
+	});
+	useEffect(() => {
+		if (gatewayReady && goneSide !== undefined) postToShell({type: 'close-chat', path: goneSide.path});
+	}, [gatewayReady, goneSide?.path]);
+
 	// Ширины чатов — для участников.
 	useLayoutEffect(() => {
 		const root = row.current;
@@ -161,7 +174,9 @@ export const ChatSplit = observer(({routeChannelId, messageId}: ChatSplitProps) 
 						style={{flex: `${weights[index] ?? 1} 1 0`}}
 						// Щелчок в соседний чат — он в фокусе: адрес окна — его канал, без записи в историю.
 						onPointerDownCapture={() => {
-							if (!focused && path !== undefined) RouterUtils.replaceWith(path);
+							if (focused || path === undefined || channelId === null) return;
+							FrameChats.switchFocusTo(channelId);
+							RouterUtils.replaceWith(path);
 						}}
 					>
 						{channelId !== null && (

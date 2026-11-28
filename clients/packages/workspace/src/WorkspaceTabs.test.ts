@@ -289,6 +289,30 @@ describe('split', () => {
 	});
 });
 
+describe('one channel, one tab', () => {
+	it('a jump to a message in a channel open in another tab shows that tab', () => {
+		const ws = frameNavigated(sample(), 'A', '/channels/g/general/m1');
+		expect(ws.activeTabId).toBe('a1');
+		expect(ws.tabs.find((tab) => tab.id === 'a1')?.path).toBe('/channels/g/general/m1');
+		expect(ws.tabs.find((tab) => tab.id === 'a2')?.path).toBe('/channels/g/flood');
+	});
+
+	it('a jump to a message in the same channel keeps the tab and its label', () => {
+		let ws = setLabel(sample(), 'A', '/channels/g/flood', {title: '#флуд', subtitle: null, iconUrl: null});
+		ws = frameNavigated(ws, 'A', '/channels/g/flood/m2');
+		expect(ws.activeTabId).toBe('a2');
+		expect(ws.tabs.find((tab) => tab.id === 'a2')?.label?.title).toBe('#флуд');
+	});
+
+	it('opening a channel that is open at a message shows that tab', () => {
+		let ws = frameNavigated(sample(), 'A', '/channels/g/general/m1');
+		ws = activateTab(ws, 'b1');
+		ws = openTab(ws, {id: 'x', slotId: 'A', path: '/channels/g/general', activate: true});
+		expect(ids(ws)).toEqual(['a1', 'b1', 'a2']);
+		expect(ws.activeTabId).toBe('a1');
+	});
+});
+
 describe('chats beside', () => {
 	/** Аккаунт A: общий и флуд рядом, в фокусе — флуд; ещё вкладка новостей A в фоне. */
 	function chatting(): Workspace {
@@ -314,6 +338,13 @@ describe('chats beside', () => {
 		const ws = openBeside(chatting(), 'a3');
 		expect(chats(ws)).toBe('a3 a2');
 		expect(ws.activeTabId).toBe('a3');
+	});
+
+	it('a jump to a message in the other chat focuses it, never two chats of one channel', () => {
+		const ws = frameNavigated(chatting(), 'A', '/channels/g/general/m1');
+		expect(ws.activeTabId).toBe('a1');
+		expect(chats(ws)).toBe('a1 a2');
+		expect(ws.tabs.find((tab) => tab.id === 'a2')?.path).toBe('/channels/g/flood');
 	});
 
 	it('navigating to the other chat focuses it and keeps both paths', () => {

@@ -17,9 +17,28 @@ export function chatChannelId(path: string): string | null {
 
 class FrameChats {
 	panes: ReadonlyArray<ChatPaneInfo> = [];
+	/** Канал, на который адрес переводит щелчок в соседний чат: это смена фокуса, а не переход. */
+	private focusSwitch: string | null = null;
 
 	constructor() {
-		makeAutoObservable(this, {panes: observableRef}, {autoBind: true});
+		makeAutoObservable<FrameChats, 'focusSwitch'>(this, {panes: observableRef, focusSwitch: false}, {autoBind: true});
+	}
+
+	/** Щелчок в соседний чат: адрес — на его канал, без записи в историю и «недавние». */
+	switchFocusTo(channelId: string): void {
+		this.focusSwitch = channelId;
+	}
+
+	/** Переход на `channelId` — смена фокуса чата (раз): история каналов его не записывает. */
+	consumeFocusSwitch(channelId: string): boolean {
+		if (this.focusSwitch !== channelId) return false;
+		this.focusSwitch = null;
+		return true;
+	}
+
+	/** Канал показан в чате рядом — не в фокусе. */
+	isSide(channelId: string, focusedChannelId: string | null): boolean {
+		return this.isVisible(channelId) && channelId !== focusedChannelId;
 	}
 
 	apply(panes: ReadonlyArray<ChatPaneInfo>): void {

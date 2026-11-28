@@ -67,6 +67,7 @@ import Users from '@app/features/user/state/Users';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import Window from '@app/features/window/state/Window';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import FrameChats from '@app/kitsulan/shell/FrameChats';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {MAX_MESSAGES_PER_CHANNEL} from '@fluxer/constants/src/LimitConstants';
 import {extractTimestamp} from '@fluxer/snowflake/src/SnowflakeUtils';
@@ -214,6 +215,9 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 	const isGatewayConnected = GatewaySessions.foregroundConnection.isConnected;
 	const selectedChannelId = SelectedChannel.currentChannelId;
 	const openThreadPanelId = Navigation.threadId;
+	// KitsuLAN: соседний чат рядом (Ш5.4г, Р183) — его лента тоже восстанавливается, а клавиши — у чата в фокусе.
+	const shownInChats = FrameChats.isVisible(channel.id);
+	const sideChat = FrameChats.isSide(channel.id, selectedChannelId);
 	const placeholderSpecs = useMessageListPlaceholderSpecs({
 		channelId: channel.id,
 		compact: state.messageDisplayCompact,
@@ -503,7 +507,7 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 		if (
 			!windowNeedsPage ||
 			!isGatewayConnected ||
-			(selectedChannelId !== channel.id && openThreadPanelId !== channel.id)
+			(selectedChannelId !== channel.id && openThreadPanelId !== channel.id && !shownInChats)
 		) {
 			if (recoveryFetchChannelIdRef.current === channel.id) {
 				recoveryFetchChannelIdRef.current = null;
@@ -519,7 +523,15 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 				recoveryFetchChannelIdRef.current = null;
 			}
 		});
-	}, [channel.id, isGatewayConnected, selectedChannelId, openThreadPanelId, windowNeedsPage, state.messageVersion]);
+	}, [
+		channel.id,
+		isGatewayConnected,
+		selectedChannelId,
+		openThreadPanelId,
+		shownInChats,
+		windowNeedsPage,
+		state.messageVersion,
+	]);
 	useMessageListKeyboardNavigation({
 		containerRef: scrollManager.ref,
 		channelId: channel.id,
@@ -545,7 +557,7 @@ const CachedMessages = observer(function CachedMessages({channel, allowAutoAck =
 		onNavigatePastNewest: () => {
 			ComponentBus.dispatch('FOCUS_TEXTAREA', {channelId: channel.id, enterKeyboardMode: true});
 		},
-		allowWhenInactive: true,
+		allowWhenInactive: !sideChat,
 	});
 	useEffect(() => {
 		return () => {

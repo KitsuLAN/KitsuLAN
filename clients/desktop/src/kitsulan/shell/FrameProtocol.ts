@@ -47,7 +47,9 @@ export type FrameToShell =
 	/** Окно получило фокус (щелчок в панели сплита): его вкладка — активная (Р181). */
 	| {readonly type: 'focused'}
 	/** Доли чатов рядом после перетаскивания ручки в окне (Р183). */
-	| {readonly type: 'chat-weights'; readonly weights: ReadonlyArray<number>};
+	| {readonly type: 'chat-weights'; readonly weights: ReadonlyArray<number>}
+	/** Канала чата рядом больше нет (удалён канал, закрыта беседа) — убрать чат, вкладка остаётся. */
+	| {readonly type: 'close-chat'; readonly path: string};
 
 /** Чат рядом в окне аккаунта: адрес вкладки и доля ширины (Р183). */
 export interface ChatPaneInfo {
