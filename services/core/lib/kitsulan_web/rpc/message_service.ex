@@ -4,7 +4,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.message.v1.MessageService"
 
   alias Kitsulan.{Error, Files, Instance, Messages, Repo}
-  alias Kitsulan.Files.Holds
+  alias Kitsulan.Files.{Holds, Placement}
   alias Kitsulan.Message.V1, as: V1
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Rpc.Proto
@@ -81,11 +81,13 @@ defmodule KitsulanWeb.Rpc.MessageService do
     end
   end
 
-  # Большой файл — в квоты человека и сообщества на узле (Ш6г). Хеша ещё нет: файл считается новым.
+  # Большой файл — в квоты человека и сообщества на узле (Ш6г), если правило размещения не вывело его
+  # из квоты (Ш6е). Хеша ещё нет: файл считается новым.
   defp upload_quota(user, guild_id, channel_id, size) do
-    if size >= Instance.limits().large_attachment_bytes,
-      do: Holds.check(user, guild_id, [{Files.namespace(guild_id, channel_id), :new, size}]),
-      else: :ok
+    if size >= Instance.limits().large_attachment_bytes and
+         not Placement.decider(user, guild_id, channel_id).(size).outside_quota,
+       do: Holds.check(user, guild_id, [{Files.namespace(guild_id, channel_id), :new, size}]),
+       else: :ok
   end
 
   def pin_attachment_to_node(%V1.PinAttachmentToNodeRequest{} = r, ctx) do
@@ -231,7 +233,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
              Files.namespace(guild_id, r.channel_id),
              refs,
              Instance.limits().max_attachments_per_message,
-             Holds.policy(ctx.user)
+             %{
+               large: Instance.limits().large_attachment_bytes,
+               decide: Placement.decider(ctx.user, guild_id, r.channel_id)
+             }
            ),
          :ok <- send_quota(ctx.user, guild_id, attachments) do
       attrs = %{
@@ -261,7 +266,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   defp send_quota(user, guild_id, attachments) do
     held =
       for %{"node_until" => until} = file <- attachments,
-          is_integer(until),
+          is_integer(until) and file["outside_quota"] != true,
           do: {file["ns"], Base.decode16!(file["blake3"], case: :lower), file["size"]}
 
     case Holds.check(user, guild_id, held) do

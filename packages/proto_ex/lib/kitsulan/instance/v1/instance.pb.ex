@@ -15,6 +15,31 @@ defmodule Kitsulan.Instance.V1.RegistrationMode do
   field :REGISTRATION_MODE_CLOSED, 3
 end
 
+defmodule Kitsulan.Instance.V1.PlacementBuiltin do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.instance.v1.PlacementBuiltin",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :PLACEMENT_BUILTIN_UNSPECIFIED, 0
+  field :PLACEMENT_BUILTIN_DEFAULT, 1
+  field :PLACEMENT_BUILTIN_INSTANCE_ADMIN, 2
+end
+
+defmodule Kitsulan.Instance.V1.PlacementKeep do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.instance.v1.PlacementKeep",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :PLACEMENT_KEEP_UNSPECIFIED, 0
+  field :PLACEMENT_KEEP_DAYS, 1
+  field :PLACEMENT_KEEP_FOREVER, 2
+  field :PLACEMENT_KEEP_UNTIL_SWARM_HEALTHY, 3
+end
+
 defmodule Kitsulan.Instance.V1.InstanceLimits do
   @moduledoc """
   Пределы инстанса, которые клиент проверяет до отправки.
@@ -31,6 +56,69 @@ defmodule Kitsulan.Instance.V1.InstanceLimits do
   field :max_guilds_per_user, 4, type: :uint32, json_name: "maxGuildsPerUser"
   field :presence_full_guild_limit, 5, type: :uint32, json_name: "presenceFullGuildLimit"
   field :large_attachment_bytes, 6, type: :uint64, json_name: "largeAttachmentBytes"
+end
+
+defmodule Kitsulan.Instance.V1.PlacementRule do
+  @moduledoc """
+  Правило размещения большого файла (Р219): где и сколько его держать.
+  Срабатывает одно, самое точное (Р246): администратор сервера → канал → роль
+  в сообществе (самая высокая из ролей отправителя) → сообщество → по
+  умолчанию; на одном уровне правило с условием размера важнее.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.PlacementRule",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :rule_id, 1, type: :fixed64, json_name: "ruleId"
+  field :title, 2, type: :string
+  field :builtin, 3, type: Kitsulan.Instance.V1.PlacementBuiltin, enum: true
+  field :guild_id, 4, type: :fixed64, json_name: "guildId"
+  field :role_id, 5, type: :fixed64, json_name: "roleId"
+  field :channel_id, 6, type: :fixed64, json_name: "channelId"
+  field :size_above_bytes, 7, type: :uint64, json_name: "sizeAboveBytes"
+  field :keep, 8, type: Kitsulan.Instance.V1.PlacementKeep, enum: true
+  field :keep_days, 9, type: :uint32, json_name: "keepDays"
+  field :healthy_people, 10, type: :uint32, json_name: "healthyPeople"
+  field :outside_quota, 11, type: :bool, json_name: "outsideQuota"
+end
+
+defmodule Kitsulan.Instance.V1.GetPlacementRulesRequest do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.GetPlacementRulesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Instance.V1.GetPlacementRulesResponse do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.GetPlacementRulesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :rules, 1, repeated: true, type: Kitsulan.Instance.V1.PlacementRule
+  field :version, 2, type: :uint64
+end
+
+defmodule Kitsulan.Instance.V1.SavePlacementRulesRequest do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.SavePlacementRulesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :rules, 1, repeated: true, type: Kitsulan.Instance.V1.PlacementRule
+  field :expected_version, 2, type: :uint64, json_name: "expectedVersion"
+end
+
+defmodule Kitsulan.Instance.V1.SavePlacementRulesResponse do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.SavePlacementRulesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :rules, 1, repeated: true, type: Kitsulan.Instance.V1.PlacementRule
+  field :version, 2, type: :uint64
 end
 
 defmodule Kitsulan.Instance.V1.GetInstanceInfoRequest do

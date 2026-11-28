@@ -49,10 +49,8 @@ services:
       KITSULAN_FILES_INTERNAL_URL: http://kitsunebi:4200
       # Превью ссылок разворачивает Kitsunebi (Ш6в); off — без превью.
       KITSULAN_LINK_PREVIEWS: ${KITSULAN_LINK_PREVIEWS:-on}
-      # Большие файлы на узле (Ш6г): срок копии в днях, закреп файлов администратора, квоты человека
-      # и сообщества в байтах (пусто — 8 и 32 ГиБ).
-      KITSULAN_LARGE_HOLD_DAYS: ${KITSULAN_LARGE_HOLD_DAYS:-7}
-      KITSULAN_PIN_ADMIN_FILES: ${KITSULAN_PIN_ADMIN_FILES:-on}
+      # Большие файлы на узле (Ш6г): квоты человека и сообщества в байтах (пусто — 8 и 32 ГиБ). Срок и
+      # закреп — правила размещения в настройках сервера (Ш6е).
       KITSULAN_LARGE_QUOTA_USER_BYTES: ${KITSULAN_LARGE_QUOTA_USER_BYTES:-}
       KITSULAN_LARGE_QUOTA_GUILD_BYTES: ${KITSULAN_LARGE_QUOTA_GUILD_BYTES:-}
       # Kitsunebi доверяет паспортам ключа инстанса: ядро кладёт свой iss сюда.

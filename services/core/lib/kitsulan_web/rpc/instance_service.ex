@@ -4,6 +4,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.instance.v1.InstanceService"
 
   alias Kitsulan.{Instance, Registration}
+  alias Kitsulan.Files.Placement
   alias Kitsulan.Instance.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
@@ -17,6 +18,69 @@ defmodule KitsulanWeb.Rpc.InstanceService do
   rpc "UpdateInstanceSettings",
       V1.UpdateInstanceSettingsRequest,
       V1.UpdateInstanceSettingsResponse, auth: :admin
+
+  # Правила размещения больших файлов (Ш6е) — только администратору.
+  rpc "GetPlacementRules", V1.GetPlacementRulesRequest, V1.GetPlacementRulesResponse, auth: :admin
+
+  rpc "SavePlacementRules", V1.SavePlacementRulesRequest, V1.SavePlacementRulesResponse,
+    auth: :admin
+
+  def get_placement_rules(%V1.GetPlacementRulesRequest{}, _context) do
+    %{version: version, rules: rules} = Placement.get()
+    {:ok, %V1.GetPlacementRulesResponse{rules: Enum.map(rules, &rule/1), version: version}}
+  end
+
+  def save_placement_rules(%V1.SavePlacementRulesRequest{} = request, _context) do
+    with {:ok, %{version: version, rules: rules}} <-
+           Placement.save(Enum.map(request.rules, &rule_attrs/1), request.expected_version) do
+      {:ok, %V1.SavePlacementRulesResponse{rules: Enum.map(rules, &rule/1), version: version}}
+    end
+  end
+
+  @builtins %{
+    nil => :PLACEMENT_BUILTIN_UNSPECIFIED,
+    "default" => :PLACEMENT_BUILTIN_DEFAULT,
+    "instance_admin" => :PLACEMENT_BUILTIN_INSTANCE_ADMIN
+  }
+  @keeps %{
+    "days" => :PLACEMENT_KEEP_DAYS,
+    "forever" => :PLACEMENT_KEEP_FOREVER,
+    "until_swarm_healthy" => :PLACEMENT_KEEP_UNTIL_SWARM_HEALTHY
+  }
+
+  defp rule(r) do
+    %V1.PlacementRule{
+      rule_id: r["id"],
+      title: r["title"],
+      builtin: @builtins[r["builtin"]],
+      guild_id: r["guild_id"] || 0,
+      role_id: r["role_id"] || 0,
+      channel_id: r["channel_id"] || 0,
+      size_above_bytes: r["size_above"] || 0,
+      keep: @keeps[r["keep"]],
+      keep_days: r["keep_days"] || 0,
+      healthy_people: r["healthy_people"],
+      outside_quota: r["outside_quota"] == true
+    }
+  end
+
+  defp rule_attrs(%V1.PlacementRule{} = r) do
+    %{
+      "id" => r.rule_id,
+      "title" => r.title,
+      "builtin" => key_of(@builtins, r.builtin),
+      "guild_id" => r.guild_id,
+      "role_id" => r.role_id,
+      "channel_id" => r.channel_id,
+      "size_above" => r.size_above_bytes,
+      "keep" => key_of(@keeps, r.keep),
+      "keep_days" => r.keep_days,
+      "healthy_people" => r.healthy_people,
+      "outside_quota" => r.outside_quota
+    }
+  end
+
+  defp key_of(map, value), do: Enum.find_value(map, fn {k, v} -> v == value && k end)
 
   def get_instance_info(%V1.GetInstanceInfoRequest{}, _context) do
     info = Instance.info()

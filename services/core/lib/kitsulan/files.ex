@@ -42,10 +42,13 @@ defmodule Kitsulan.Files do
   @embed_kinds ~w(link article image)
 
   @typedoc """
-  Как держать большие файлы сообщения на узле (Ш6г): `large` — с какого размера файл большой,
-  `keep` — закреп (`:pin`) или срок (`{:until, unix}`).
+  Как держать большие файлы сообщения на узле (Ш6г, Ш6е): `large` — с какого размера файл большой,
+  `decide` — итог правила размещения по размеру файла (`Kitsulan.Files.Placement.decider/4`).
   """
-  @type hold :: %{large: pos_integer(), keep: :pin | {:until, integer()}}
+  @type hold :: %{
+          large: pos_integer(),
+          decide: (non_neg_integer() -> Kitsulan.Files.Placement.decision())
+        }
 
   @typedoc "Вложение из запроса: файл в Kitsunebi и то, что человек о нём сказал (Р212)."
   @type ref :: %{
@@ -299,14 +302,19 @@ defmodule Kitsulan.Files do
   defp text(value) when is_binary(value), do: value
   defp text(_), do: ""
 
-  # Большой файл — срок на узле или закреп (Ш6г); маленький — как есть.
-  defp keep(base, %{"size" => size} = file, %{large: large, keep: keep})
+  # Большой файл — срок на узле или закреп по правилу размещения (Ш6г, Ш6е), порог здоровья роя — ему
+  # же; маленький — как есть.
+  defp keep(base, %{"size" => size} = file, %{large: large, decide: decide})
        when is_integer(size) and size >= large do
+    decision = decide.(size)
+
     {body, mark} =
-      case keep do
-        :pin -> {%{pin: true}, %{"pinned" => true}}
-        {:until, until} -> {%{until: until}, %{"node_until" => until}}
+      case decision.keep do
+        :pin -> {%{pin: true, healthy: decision.healthy}, %{"pinned" => true}}
+        {:until, until} -> {%{until: until, healthy: decision.healthy}, %{"node_until" => until}}
       end
+
+    mark = Map.put(mark, "outside_quota", decision.outside_quota)
 
     case call(base, file["ns"], Base.decode16!(file["blake3"], case: :lower), "hold", body) do
       {:ok, _} -> {:ok, Map.merge(file, mark)}

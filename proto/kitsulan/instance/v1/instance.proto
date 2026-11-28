@@ -54,6 +54,87 @@ service InstanceService {
   rpc UpdateInstanceSettings(UpdateInstanceSettingsRequest) returns (UpdateInstanceSettingsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+
+  // Правила размещения больших файлов (Ш6е, Р241, Р245–Р249) — только
+  // администратору.
+  rpc GetPlacementRules(GetPlacementRulesRequest) returns (GetPlacementRulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Заменить правила целиком (как главную, Р113): `expected_version` — версия,
+  // которую правил администратор; другая — CONFLICT. Неверное правило —
+  // INVALID_ARGUMENT с полем `rules[N].…`. Встроенные правила нельзя удалить и
+  // нельзя менять их условия. Правка не трогает уже отправленные файлы: итог
+  // правила лёг на вложение снимком.
+  rpc SavePlacementRules(SavePlacementRulesRequest) returns (SavePlacementRulesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+// Правило размещения большого файла (Р219): где и сколько его держать.
+// Срабатывает одно, самое точное (Р246): администратор сервера → канал → роль
+// в сообществе (самая высокая из ролей отправителя) → сообщество → по
+// умолчанию; на одном уровне правило с условием размера важнее.
+message PlacementRule {
+  // Номер правила; у нового — 0, ядро выдаст.
+  fixed64 rule_id = 1;
+  // Название для администратора, до 100 символов.
+  string title = 2;
+  PlacementBuiltin builtin = 3;
+
+  // Условия (Р247); незаданное — любое. Роль и канал — только вместе с их
+  // сообществом.
+  fixed64 guild_id = 4;
+  fixed64 role_id = 5;
+  fixed64 channel_id = 6;
+  // Файл больше стольких байтов; 0 — любой большой.
+  uint64 size_above_bytes = 7;
+
+  // Действия (Р248).
+  PlacementKeep keep = 8;
+  // Для PLACEMENT_KEEP_DAYS: 1–3650.
+  uint32 keep_days = 9;
+  // Рой здоров от стольких разных людей с пройденной пробой (Р235), 1–10.
+  uint32 healthy_people = 10;
+  // Вне квот человека и сообщества (Р228).
+  bool outside_quota = 11;
+}
+
+enum PlacementBuiltin {
+  // Правило администратора.
+  PLACEMENT_BUILTIN_UNSPECIFIED = 0;
+  // «По умолчанию»: срабатывает, если не сработало другое; условий нет.
+  PLACEMENT_BUILTIN_DEFAULT = 1;
+  // «Администратор сервера»: файлы, которые он прислал; другого условия нет.
+  PLACEMENT_BUILTIN_INSTANCE_ADMIN = 2;
+}
+
+enum PlacementKeep {
+  PLACEMENT_KEEP_UNSPECIFIED = 0;
+  // Держать `keep_days` дней, потом — по здоровью роя и месту (Р227).
+  PLACEMENT_KEEP_DAYS = 1;
+  // Закреп: держать всегда (Р229).
+  PLACEMENT_KEEP_FOREVER = 2;
+  // Без срока: сервер отпускает копию, как только рой здоров (срок 0).
+  PLACEMENT_KEEP_UNTIL_SWARM_HEALTHY = 3;
+}
+
+message GetPlacementRulesRequest {}
+
+message GetPlacementRulesResponse {
+  // Встроенные — первыми, затем правила администратора в его порядке.
+  repeated PlacementRule rules = 1;
+  uint64 version = 2;
+}
+
+message SavePlacementRulesRequest {
+  repeated PlacementRule rules = 1;
+  uint64 expected_version = 2;
+}
+
+message SavePlacementRulesResponse {
+  repeated PlacementRule rules = 1;
+  uint64 version = 2;
 }
 
 message GetInstanceInfoRequest {}
