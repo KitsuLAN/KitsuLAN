@@ -106,6 +106,7 @@ import {
 	type ResolvedVoiceProcessing,
 	resolveVoiceProcessingFromStateForDeviceLabel,
 } from '@app/features/voice/utils/VoiceProcessingProfile';
+import {adaptiveAudioBitrate} from '@app/kitsulan/voice/AdaptiveAudioBitrate';
 import {resolveVoiceChannelBitrate} from '@fluxer/constants/src/GuildConstants';
 import type {
 	VoiceEngineV2AudioControls,
@@ -629,7 +630,8 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 			logger.warn('No sender found for active microphone track');
 			return;
 		}
-		const maxBitrate = this.getMicrophonePublishOptions(channelId)?.audioPreset?.maxBitrate;
+		// KitsuLAN: битрейт канала — потолок, ниже его держит подстройка под канал отправителя (Р263).
+		const maxBitrate = adaptiveAudioBitrate.effective(this.getMicrophonePublishOptions(channelId)?.audioPreset?.maxBitrate);
 		const senderParameters = sender.getParameters();
 		const encodings = senderParameters.encodings?.length ? senderParameters.encodings : [{}];
 		const isAlreadyApplied = encodings.every((encoding) => encoding.maxBitrate === maxBitrate);
@@ -966,6 +968,14 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 			for (const track of tracks) {
 				await ctx.room.localParticipant.publishTrack(track, this.getMicrophonePublishOptions(ctx.channelId));
 				state.microphoneWasPublished = true;
+			}
+			// KitsuLAN: битрейт микрофона подстраивается под канал отправителя (Р263).
+			const publishedSender = this.getLocalAudioTrack(ctx.room)?.sender;
+			if (publishedSender) {
+				adaptiveAudioBitrate.attach(
+					publishedSender,
+					() => this.getMicrophonePublishOptions(ctx.channelId)?.audioPreset?.maxBitrate,
+				);
 			}
 			await this.refreshMicrophonePublishSettings(ctx.room, ctx.channelId);
 			const audioTrack = this.getLocalAudioTrack(ctx.room);
