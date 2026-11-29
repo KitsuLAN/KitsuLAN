@@ -21,6 +21,7 @@ import {ScreenShareWatchErrorCode, ScreenShareWatchFailures} from '@app/features
 import {monitorScreenShareDecodeHealth} from '@app/features/voice/utils/ScreenShareCodecDiagnostics';
 import {markScreenShareDecodeFailure} from '@app/features/voice/utils/VideoDecoderCapabilities';
 import {parseVoiceParticipantIdentity} from '@app/features/voice/utils/VoiceParticipantIdentity';
+import {enterVoiceAudioSession, leaveVoiceAudioSession} from '@app/kitsulan/voice/MobileVoiceAudio';
 import type {
 	LocalParticipant,
 	LocalTrackPublication,
@@ -331,6 +332,8 @@ export function bindRoomEvents(
 			bindScreenShareNegotiation();
 			dependencies.permissions.applyDeafen(room, getEffectiveAudioState().effectiveDeaf);
 			dependencies.connection.markConnected();
+			// KitsuLAN: на iPhone — сессия разговора на время голоса (`MobileVoiceAudio`).
+			enterVoiceAudioSession();
 			await callbacks.onConnected();
 			const {userId, connectionId} = parseVoiceParticipantIdentity(room.localParticipant.identity);
 			if (userId) {
@@ -353,6 +356,8 @@ export function bindRoomEvents(
 	room.on(
 		RoomEvent.Disconnected,
 		guard(attemptId, (reason?: DisconnectReason) => {
+			// KitsuLAN: вышли из голоса — звуковую сессию iPhone решает система.
+			leaveVoiceAudioSession();
 			roomReconnecting = false;
 			screenSharePublicationAwaitingReconnect = null;
 			participantSpeakingDisposers.forEach(({dispose}) => dispose());
