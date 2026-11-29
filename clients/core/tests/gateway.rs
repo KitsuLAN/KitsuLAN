@@ -298,6 +298,24 @@ fn resync_sends_model_versions_and_gets_a_full_snapshot_from_a_difference() {
     assert_eq!(channels[0].name, "общий");
 }
 
+/// Вход с кодом из приложения (Ш5.5а): полный `Synced` интерфейсу несёт флаг из присланного.
+#[test]
+fn synced_passes_totp_flag_to_the_interface() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let synced = frame(
+        0,
+        server_frame::Kind::Synced(gw::Synced {
+            session_id: b"session".to_vec(),
+            totp_enabled: true,
+            ..Default::default()
+        }),
+    );
+    assert!(emitted_synced(&g.handle(20, Input::Frame(synced))).totp_enabled);
+}
+
 /// Главная инстанса (Ш5.4а): ядро хранит страницу байтами и отдаёт как есть.
 #[test]
 fn instance_home_is_kept_by_version_and_updated_by_event() {
