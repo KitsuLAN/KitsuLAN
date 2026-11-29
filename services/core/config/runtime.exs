@@ -38,6 +38,10 @@ end
 
 config :kitsulan, static_url: static_url
 
+# Номер раздаваемой сборки веб-клиента (Р279): `kitsulan-build.json` из каталога клиента краю, ядру — на
+# чтение; нет — клиентам не с чем сравнить свою сборку.
+config :kitsulan, client_build_file: System.get_env("KITSULAN_CLIENT_BUILD_FILE")
+
 # Адрес узла Kitsunebi — вложения (Ш6а, GetInstanceInfo.files_url); пусто —
 # вложений на инстансе нет. Kitsunebi должен доверять ключу инстанса:
 # KITSUNEBI_TRUSTED_ISSUERS = Kitsulan.Files.issuer().

@@ -70,11 +70,15 @@ services:
       KITSULAN_LIVEKIT_KEYS_FILE: /livekit/keys.yaml
       KITSULAN_VOICE_MAX_PARTICIPANTS: ${KITSULAN_VOICE_MAX_PARTICIPANTS:-}
       KITSULAN_VOICE_MAX_BITRATE: ${KITSULAN_VOICE_MAX_BITRATE:-}
+      # Номер раздаваемой сборки веб-клиента (Р279): новую — открытым страницам `ClientUpdate`.
+      KITSULAN_CLIENT_BUILD_FILE: /client/kitsulan-build.json
     volumes:
       # Каталог данных инстанса: секрет подписи создаётся здесь при первом запуске.
       - core:/data
       - issuer:/issuer
       - livekit-keys:/livekit
+      # Веб-клиент — тот же, что раздаёт край (Р279): ядру — только номер его сборки.
+      - ${KITSULAN_CLIENT_DIR:-client}:/client:ro
     ports:
       - "127.0.0.1:${KITSULAN_PORT:-4000}:4000"
     # Ядро отвечает (Ш9б): миграции прошли, база на связи.

@@ -230,7 +230,13 @@ defmodule KitsulanWeb.Gateway.Session do
 
     # Главная — только если у клиента другая версия.
     {home_version, page} = Kitsulan.Home.current()
-    home = %{version: home_version, page: if(home_version != known.instance_version, do: page)}
+
+    # Сборка веб-клиента на сервере (Р279) — всегда: другая у клиента — пора перезагрузиться.
+    home = %{
+      version: home_version,
+      page: if(home_version != known.instance_version, do: page),
+      client_build: Kitsulan.ClientBuild.expected()
+    }
 
     frame = Wire.synced(state.id, state.user, account, guilds, ids, heads, views, home)
 
@@ -466,6 +472,12 @@ defmodule KitsulanWeb.Gateway.Session do
   # Поток аккаунта дошёл до версии (Р87) — следом за событием изменения.
   def handle_info({:account_version, version}, state),
     do: emit(state, Wire.stream_version(:account, state.user.id, version))
+
+  # На сервере новая сборка веб-клиента (Р279) — мимолётное: пропущенное придёт в `Synced`.
+  def handle_info({:client_update, build, urgent}, state) do
+    ephemeral(state, Wire.client_update(build, urgent))
+    {:noreply, state}
+  end
 
   # Главная инстанса изменилась (Ш5.4а): страница целиком несёт и версию.
   def handle_info({:instance_home, version, page}, state),
