@@ -42,13 +42,15 @@ defmodule KitsulanWeb.Gateway.Session do
     :detach_timer,
     :presence_ref,
     status: :online,
+    # Клиент сессии — на телефоне (`Sync.client`): присутствие «с телефона» (29.11).
+    mobile: false,
     seq: 0,
     buffer: :queue.new(),
     buffer_count: 0,
     buffer_bytes: 0,
     # guild_id => ref наблюдения за процессом гильдии
     guilds: %{},
-    # Что клиент знает о присутствии: user_id => статус; нет ключа — не в сети.
+    # Что клиент знает о присутствии: user_id => {статус, с телефона}; нет ключа — не в сети.
     presence_sent: %{},
     # Без соединения: чьи статусы могли измениться и последние счётчики гильдий.
     presence_stale: MapSet.new(),
@@ -87,11 +89,20 @@ defmodule KitsulanWeb.Gateway.Session do
             account_version: non_neg_integer(),
             guilds: %{non_neg_integer() => non_neg_integer()},
             instance_version: non_neg_integer()
-          }
+          },
+          boolean()
         ) :: {:ok, pid(), binary()} | {:error, term()}
-  def start(user, device, connection, status, known) do
+  def start(user, device, connection, status, known, mobile \\ false) do
     id = :crypto.strong_rand_bytes(16)
-    args = %{id: id, user: user, device_id: device.id, connection: connection, status: status}
+
+    args = %{
+      id: id,
+      user: user,
+      device_id: device.id,
+      connection: connection,
+      status: status,
+      mobile: mobile
+    }
 
     with {:ok, pid} <- DynamicSupervisor.start_child(@supervisor, {__MODULE__, args}) do
       {:ok, pid, GenServer.call(pid, {:sync, known}, 30_000)}
@@ -165,7 +176,8 @@ defmodule KitsulanWeb.Gateway.Session do
        connection: args.connection,
        connection_ref: Process.monitor(args.connection),
        presence_ref: Process.monitor(Presence),
-       status: args.status
+       status: args.status,
+       mobile: args.mobile
      }}
   end
 
@@ -175,7 +187,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
     # Статус — до подписок: запущенные гильдии разошлют его, а запускаемые
     # подписками прочтут уже из Presence.
-    :ok = Presence.set(user_id, self(), state.status)
+    :ok = Presence.set(user_id, self(), state.status, state.mobile)
 
     # Версия аккаунта — до чтения его строк: изменение между ними придёт
     # строкой новее версии и повторится, а не потеряется.
@@ -247,7 +259,7 @@ defmodule KitsulanWeb.Gateway.Session do
       if state.detach_timer, do: Process.cancel_timer(state.detach_timer)
 
       frames = for {seq, frame} <- :queue.to_list(state.buffer), seq > last_seq, do: frame
-      :ok = Presence.set(state.user.id, self(), state.status)
+      :ok = Presence.set(state.user.id, self(), state.status, state.mobile)
       {ephemeral, state} = flush_stale(state)
 
       {:reply, {:ok, frames ++ ephemeral},
@@ -266,7 +278,7 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_cast({:update_presence, status}, %{status: status} = state), do: {:noreply, state}
 
   def handle_cast({:update_presence, status}, state) do
-    :ok = Presence.set(state.user.id, self(), status)
+    :ok = Presence.set(state.user.id, self(), status, state.mobile)
     {:noreply, %{state | status: status}}
   end
 
@@ -340,7 +352,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
     sent =
       Enum.reduce(rows, state.presence_sent, fn row, sent ->
-        remember(sent, row.user.id, row.status)
+        remember(sent, row.user.id, {row.status, Presence.mobile?(row.user.id)})
       end)
 
     ephemeral(state, Wire.members_chunk(request.guild_id, rows, request.nonce))
@@ -563,7 +575,7 @@ defmodule KitsulanWeb.Gateway.Session do
     state = %{state | presence_ref: Process.monitor(Presence)}
 
     try do
-      if state.connection, do: Presence.set(state.user.id, self(), state.status)
+      if state.connection, do: Presence.set(state.user.id, self(), state.status, state.mobile)
     catch
       :exit, _ -> :ok
     end
@@ -671,16 +683,16 @@ defmodule KitsulanWeb.Gateway.Session do
   # Статус пользователя — текущий, из Presence (сообщение гильдии могло
   # устареть); `nil` — клиент его уже знает.
   defp presence_change(state, user_id) do
-    status = Presence.status(user_id)
+    {status, _mobile} = current = {Presence.status(user_id), Presence.mobile?(user_id)}
 
-    if Map.get(state.presence_sent, user_id, :offline) == status,
+    if Map.get(state.presence_sent, user_id, {:offline, false}) == current,
       do: nil,
       else:
-        {Wire.presence_updated(user_id, status), remember(state.presence_sent, user_id, status)}
+        {Wire.presence_updated(user_id, status), remember(state.presence_sent, user_id, current)}
   end
 
-  defp remember(sent, user_id, :offline), do: Map.delete(sent, user_id)
-  defp remember(sent, user_id, status), do: Map.put(sent, user_id, status)
+  defp remember(sent, user_id, {:offline, _mobile}), do: Map.delete(sent, user_id)
+  defp remember(sent, user_id, presence), do: Map.put(sent, user_id, presence)
 
   # Накопленное без соединения — кадрами после `Resumed`.
   defp flush_stale(state) do

@@ -42,6 +42,31 @@ defmodule KitsulanWeb.GatewayPresenceTest do
     next_ephemeral(client, :members_chunk)
   end
 
+  test "с телефона: все сессии человека — телефон; компьютер рядом снимает значок",
+       %{port: port} = ctx do
+    phone = %{client: %Kitsulan.Common.V1.ClientInfo{kind: :CLIENT_KIND_MOBILE}}
+    {owner, _, _} = sync(port, ctx.owner)
+
+    {fox_phone, _, _} = sync(port, ctx.user, :PRESENCE_STATUS_UNSPECIFIED, phone)
+    {owner, %{presence: p}} = presence(owner)
+    assert {p.user_id, p.status, p.mobile} == {ctx.user_id, :PRESENCE_STATUS_ONLINE, true}
+
+    # Список участников по запросу — тоже с телефона.
+    {owner, %{presences: presences}} = request_members(owner, ctx.guild_id, "", 1)
+    assert %{mobile: true} = Enum.find(presences, &(&1.user_id == ctx.user_id))
+
+    # Вторая сессия с компьютера — уже не «с телефона».
+    {fox_desk, _, _} = sync(port, ctx.user)
+    {owner, %{presence: p}} = presence(owner)
+    assert {p.user_id, p.mobile} == {ctx.user_id, false}
+
+    # Компьютер ушёл — снова телефон.
+    Client.close(fox_desk)
+    {_owner, %{presence: p}} = presence(owner)
+    assert {p.user_id, p.status, p.mobile} == {ctx.user_id, :PRESENCE_STATUS_ONLINE, true}
+    Client.close(fox_phone)
+  end
+
   test "статус — один раз на пользователя при двух общих гильдиях; невидимка не видна",
        %{conn: conn, port: port} = ctx do
     second_shared_guild(conn, ctx)

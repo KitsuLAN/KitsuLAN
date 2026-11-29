@@ -2,6 +2,7 @@
 // Наши сообщения Protobuf → формы данных Fluxer (snake_case JSON, id — строки).
 
 import {normalizeLocale} from '@app/app/I18n';
+import {Platform} from '@app/features/platform/types/Platform';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {type User, UserFlag} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -41,9 +42,12 @@ export function userPartial(user: User | undefined): UserPartial {
 	};
 }
 
-/** Что клиент сообщает о себе при входе. */
+/**
+ * Что клиент сообщает о себе при входе и в `Sync`: веб-клиент на телефоне — `MOBILE` (значок телефона у
+ * других и имя устройства в списке, 29.11).
+ */
 export function clientInfo() {
-	return {kind: ClientKind.WEB, version: '0.1.0'};
+	return {kind: Platform.isMobileBrowser ? ClientKind.MOBILE : ClientKind.WEB, version: '0.1.0'};
 }
 
 /** Язык интерфейса, загруженный на устройстве. */

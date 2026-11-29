@@ -187,6 +187,7 @@ defmodule Kitsulan.Gateway.V1.Presence do
 
   field :user_id, 1, type: :fixed64, json_name: "userId"
   field :status, 2, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
+  field :mobile, 3, type: :bool
 end
 
 defmodule Kitsulan.Gateway.V1.Sync do
@@ -1182,6 +1183,7 @@ defmodule Kitsulan.Gateway.V1.MemberListMember do
   field :member, 1, type: Kitsulan.Guild.V1.Member
   field :user, 2, type: Kitsulan.Identity.V1.User
   field :status, 3, type: Kitsulan.Gateway.V1.PresenceStatus, enum: true
+  field :mobile, 4, type: :bool
 end
 
 defmodule Kitsulan.Gateway.V1.MemberListRow do

@@ -2,7 +2,8 @@ defmodule Kitsulan.Presence do
   @moduledoc """
   Присутствие пользователей (Р21). Статус — у пользователя, не у гильдии и
   не у устройства: действует последний явно выставленный статус среди его
-  подключённых сессий; подключённых нет — `:offline`.
+  подключённых сессий; подключённых нет — `:offline`. «С телефона» (29.11) —
+  все подключённые сессии с телефона: значок телефона, как в Discord.
 
   Читается из ETS без блокировок (`status/1`); пишет только этот процесс.
   Он следит за сессиями (`monitor`): сессия завершилась — её статус снят.
@@ -25,18 +26,27 @@ defmodule Kitsulan.Presence do
   @spec status(non_neg_integer()) :: status()
   def status(user_id) do
     case :ets.lookup(@table, user_id) do
-      [{^user_id, status}] -> status
+      [{^user_id, status, _mobile}] -> status
       [] -> :offline
     end
   end
 
+  @doc "Все подключённые сессии пользователя — с телефона; не в сети — `false`."
+  @spec mobile?(non_neg_integer()) :: boolean()
+  def mobile?(user_id) do
+    case :ets.lookup(@table, user_id) do
+      [{^user_id, _status, mobile}] -> mobile
+      [] -> false
+    end
+  end
+
   @doc """
-  Статус сессии. `:offline` от подключённой сессии — «невидимка»; сессия
-  без соединения снимает свой статус через `disconnect/2`.
+  Статус сессии и с телефона ли она. `:offline` от подключённой сессии —
+  «невидимка»; сессия без соединения снимает свой статус через `disconnect/2`.
   """
-  @spec set(non_neg_integer(), pid(), status()) :: :ok
-  def set(user_id, session, status),
-    do: GenServer.call(__MODULE__, {:set, user_id, session, status})
+  @spec set(non_neg_integer(), pid(), status(), boolean()) :: :ok
+  def set(user_id, session, status, mobile \\ false),
+    do: GenServer.call(__MODULE__, {:set, user_id, session, status, mobile})
 
   @doc "Соединение сессии оборвалось — её статус больше не в счёт (до `set/3` после Resume)."
   @spec disconnect(non_neg_integer(), pid()) :: :ok
@@ -48,21 +58,22 @@ defmodule Kitsulan.Presence do
   @impl true
   def init(nil) do
     :ets.new(@table, [:named_table, :protected, :set, read_concurrency: true])
-    # sessions: user_id => %{session_pid => {status, установлен_когда}};
+
+    # sessions: user_id => %{session_pid => {status, установлен_когда, с_телефона}};
     # monitors: ref => {user_id, pid}; watched: pid => ref — чтобы не следить дважды.
     {:ok, %{sessions: %{}, monitors: %{}, watched: %{}}}
   end
 
   @impl true
-  def handle_call({:set, user_id, session, status}, _from, state) do
+  def handle_call({:set, user_id, session, status, mobile}, _from, state) do
     state = ensure_monitor(state, user_id, session)
     stamp = System.monotonic_time()
 
     state =
       update_in(
         state.sessions,
-        &Map.update(&1, user_id, %{session => {status, stamp}}, fn s ->
-          Map.put(s, session, {status, stamp})
+        &Map.update(&1, user_id, %{session => {status, stamp, mobile}}, fn s ->
+          Map.put(s, session, {status, stamp, mobile})
         end)
       )
 
@@ -121,18 +132,26 @@ defmodule Kitsulan.Presence do
     %{state | sessions: sessions}
   end
 
-  # Итог — последний выставленный статус среди подключённых сессий.
+  # Итог — последний выставленный статус среди подключённых сессий; с телефона —
+  # если все они с телефона. Изменился любой — рассылка, как смена статуса.
   defp recompute(state, user_id) do
-    effective =
+    {effective, mobile} =
       case Map.get(state.sessions, user_id) do
-        nil -> :offline
-        own -> own |> Map.values() |> Enum.max_by(fn {_status, stamp} -> stamp end) |> elem(0)
+        nil ->
+          {:offline, false}
+
+        own ->
+          sessions = Map.values(own)
+          {status, _stamp, _mobile} = Enum.max_by(sessions, fn {_status, stamp, _} -> stamp end)
+          {status, Enum.all?(sessions, fn {_status, _stamp, mobile} -> mobile end)}
       end
 
-    if effective != status(user_id) do
+    mobile = effective != :offline and mobile
+
+    if {effective, mobile} != {status(user_id), mobile?(user_id)} do
       if effective == :offline,
         do: :ets.delete(@table, user_id),
-        else: :ets.insert(@table, {user_id, effective})
+        else: :ets.insert(@table, {user_id, effective, mobile})
 
       announce(user_id, effective)
     end

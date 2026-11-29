@@ -48,9 +48,9 @@ function listItem(row: MemberListRow) {
 		case 'group':
 			return {group: listGroup(row.kind.value)};
 		case 'member': {
-			const {member, user, status} = row.kind.value;
+			const {member, user, status, mobile} = row.kind.value;
 			if (member === undefined || user === undefined) return null;
-			return {member: {...guildMember(member, userCard(user)), presence: {status: fluxerStatus(status)}}};
+			return {member: {...guildMember(member, userCard(user)), presence: {status: fluxerStatus(status), mobile}}};
 		}
 		default:
 			return null;
@@ -167,6 +167,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 					presences: chunk.presences.map((presence) => ({
 						user: userRef(presence.userId),
 						status: fluxerStatus(presence.status),
+						mobile: presence.mobile,
 					})),
 					...(request?.nonce !== undefined && {nonce: request.nonce}),
 				}),
@@ -283,8 +284,14 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 		case 'presenceUpdated': {
 			const presence = kind.value.presence;
 			if (presence === undefined) return [];
-			// Присутствие одно на пользователя (Р21), без гильдии.
-			return [dispatch('PRESENCE_UPDATE', {user: userRef(presence.userId), status: fluxerStatus(presence.status)})];
+			// Присутствие одно на пользователя (Р21), без гильдии; `mobile` — значок телефона (29.11).
+			return [
+				dispatch('PRESENCE_UPDATE', {
+					user: userRef(presence.userId),
+					status: fluxerStatus(presence.status),
+					mobile: presence.mobile,
+				}),
+			];
 		}
 		case 'typingStarted': {
 			const {guildId, channelId, userId} = kind.value;
