@@ -14,6 +14,7 @@ events {
 }
 
 http {
+    include /etc/angie/mime.types;
     default_type application/octet-stream;
     server_tokens off;
 
@@ -77,15 +78,49 @@ http {
         set $kitsunebi http://kitsunebi:4200;
         set $livekit http://livekit:7880;
 
-        # Ядро: клиент, команды `/rpc`, шлюз `/gateway` (WebSocket).
-        location / {
+        # Ядро: команды `/rpc`, шлюз `/gateway` (WebSocket), здоровье, картинки эмодзи.
+        location /rpc/ {
             proxy_pass $core;
             proxy_read_timeout 300s;
+        }
+
+        location = /gateway {
+            proxy_pass $core;
+            proxy_read_timeout 300s;
+        }
+
+        location = /health {
+            proxy_pass $core;
+        }
+
+        location /emoji/ {
+            proxy_pass $core;
         }
 
         # Готовность ядра (Ш9б) пишет в базу — только изнутри: Compose и `127.0.0.1` хоста.
         location = /readyz {
             return 404;
+        }
+
+        # Веб-клиент (П4): собранный `dist` в /srv/client. Файлы сборки — как есть, с именами по
+        # содержимому — на год; остальные пути — страницы клиента (index.html, без кеша). Сборки нет —
+        # всё, как раньше, к ядру.
+        root /srv/client;
+
+        location /assets/ {
+            expires 1y;
+            try_files $uri =404;
+        }
+
+        # Страницы и файлы в корне (index.html, manifest.json) — без кеша: новая сборка видна сразу.
+        location / {
+            expires -1;
+            try_files $uri /index.html @core;
+        }
+
+        location @core {
+            proxy_pass $core;
+            proxy_read_timeout 300s;
         }
 
         # Файлы — Kitsunebi (Р265): потоком в обе стороны.
