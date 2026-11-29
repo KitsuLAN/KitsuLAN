@@ -172,6 +172,9 @@ services:
       KITSULAN_VOICE_NODE_IP: ${KITSULAN_VOICE_NODE_IP:-}
     volumes:
       - edge:/var/lib/angie
+      # Веб-клиент (П4): собранный `clients/desktop/dist` — путь в KITSULAN_CLIENT_DIR; не задан — пустой
+      # том, и край, как раньше, отдаёт всё ядру.
+      - ${KITSULAN_CLIENT_DIR:-client}:/srv/client:ro
     ports:
       - "${KITSULAN_HTTP_PORT:-80}:80"
       - "${KITSULAN_HTTPS_PORT:-443}:443/tcp"
@@ -230,3 +233,5 @@ volumes:
   backup-cache:
   livekit-keys:
   edge:
+  # Веб-клиент для края (П4), если KITSULAN_CLIENT_DIR не задан: пустой.
+  client:
