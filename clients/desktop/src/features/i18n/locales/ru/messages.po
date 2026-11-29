@@ -39306,7 +39306,7 @@ msgstr "Отключить…"
 #. Field shown before disabling an account: the reason goes to the server audit log.
 #: src/kitsulan/server/PeopleTab.tsx
 msgid "Reason for the audit log (optional)"
-msgstr "Причина для журнала аудита (необязательно)"
+msgstr "Причина — в журнал аудита"
 
 #. Button: confirm disabling an account.
 #: src/kitsulan/server/PeopleTab.tsx
