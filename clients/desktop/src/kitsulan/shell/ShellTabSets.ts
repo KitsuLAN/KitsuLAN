@@ -5,6 +5,7 @@
 // целиком, и отдельное окно закрывается (Р193). Файл и аккаунт на ядре — тот же формат (Р192): окно
 // аккаунта присылает, что лежит в аккаунте, и записывает туда по просьбе.
 
+import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import type {ShellSlots} from '@app/kitsulan/shell/ShellSlots';
 import type {ShellWorkspace} from '@app/kitsulan/shell/ShellWorkspace';
 import {
@@ -34,7 +35,7 @@ const STORAGE_KEY = 'kitsulan.shell.tab-sets.v1';
 
 function load(): TabSets {
 	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
+		const raw = getProtectedLocalStorage()?.getItem(STORAGE_KEY) ?? null;
 		return raw === null ? NO_TAB_SETS : restoreTabSets(JSON.parse(raw));
 	} catch {
 		return NO_TAB_SETS;
@@ -43,7 +44,7 @@ function load(): TabSets {
 
 function save(state: TabSets): void {
 	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+		getProtectedLocalStorage()?.setItem(STORAGE_KEY, JSON.stringify(state));
 	} catch {
 		// Хранилище закрыто — наборы живут до перезагрузки.
 	}

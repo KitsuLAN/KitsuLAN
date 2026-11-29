@@ -39342,3 +39342,18 @@ msgstr "Account disabled"
 #: src/features/app/components/dialogs/LoadableSettingsModals.tsx
 msgid "The app has been updated. Reload the page to continue."
 msgstr "The app has been updated. Reload the page to continue."
+
+#. Banner when the server has a newer web client build than the open page.
+#: src/features/app/components/layout/app_layout/nagbars/ClientUpdateNagbar.tsx
+msgid "A new version of KitsuLAN is out. Reload the page to switch to it."
+msgstr "A new version of KitsuLAN is out. Reload the page to switch to it."
+
+#. Banner with a countdown when the server admin asked all pages to update right away.
+#: src/features/app/components/layout/app_layout/nagbars/ClientUpdateNagbar.tsx
+msgid "The server asks to update: the page reloads in {seconds} s."
+msgstr "The server asks to update: the page reloads in {seconds} s."
+
+#. Banner in the desktop app, where reloading would bring back the same build: the app needs an update.
+#: src/features/app/components/layout/app_layout/nagbars/ClientUpdateNagbar.tsx
+msgid "A new version of KitsuLAN is out. Update the app to switch to it."
+msgstr "A new version of KitsuLAN is out. Update the app to switch to it."

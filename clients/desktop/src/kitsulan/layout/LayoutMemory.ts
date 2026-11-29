@@ -6,6 +6,7 @@
 //   аккаунта свои темы, ему — раскладка по умолчанию до разбора.
 // Без импортов приложения: модуль читает и скрипт заставки. Хранилище закрыто — помнить нечего.
 
+import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import type {LevelLayout} from '@kitsulan/layout/src/LayoutTypes';
 import {ACTIVE_ACCOUNT_STORAGE_KEY} from '@fluxer/desktop_ipc/src/StorageContract';
 
@@ -25,7 +26,7 @@ interface ThemeWindowRecord extends ThemeWindow {
 
 function read(key: string): unknown {
 	try {
-		return JSON.parse(localStorage.getItem(key) ?? 'null');
+		return JSON.parse(getProtectedLocalStorage()?.getItem(key) ?? 'null');
 	} catch {
 		return null;
 	}
@@ -33,8 +34,8 @@ function read(key: string): unknown {
 
 function write(key: string, value: unknown): void {
 	try {
-		if (value === null) localStorage.removeItem(key);
-		else localStorage.setItem(key, JSON.stringify(value));
+		if (value === null) getProtectedLocalStorage()?.removeItem(key);
+		else getProtectedLocalStorage()?.setItem(key, JSON.stringify(value));
 	} catch {
 		// Хранилище закрыто: живёт до перезагрузки.
 	}
@@ -42,7 +43,7 @@ function write(key: string, value: unknown): void {
 
 function activeAccount(): string {
 	try {
-		return localStorage.getItem(ACTIVE_ACCOUNT_STORAGE_KEY) ?? '';
+		return getProtectedLocalStorage()?.getItem(ACTIVE_ACCOUNT_STORAGE_KEY) ?? '';
 	} catch {
 		return '';
 	}

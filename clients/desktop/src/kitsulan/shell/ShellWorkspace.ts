@@ -5,6 +5,7 @@
 // памяти, их присылают окна. Чат в отдельном окне (Р185) держит окно аккаунта; оболочка говорит ему,
 // какой, и просит поднять окно — щелчком по вкладке или Alt+цифрой.
 
+import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import type {FrameToShell, TabInfo} from '@app/kitsulan/shell/FrameProtocol';
 import type {ShellSlots} from '@app/kitsulan/shell/ShellSlots';
 import {
@@ -54,7 +55,7 @@ export function countersKey(slotId: string, path: string): string {
 
 function load(slotIds: ReadonlySet<string>): Workspace {
 	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
+		const raw = getProtectedLocalStorage()?.getItem(STORAGE_KEY) ?? null;
 		return raw === null ? EMPTY_WORKSPACE : restoreWorkspace(JSON.parse(raw), slotIds);
 	} catch {
 		return EMPTY_WORKSPACE;
@@ -63,7 +64,7 @@ function load(slotIds: ReadonlySet<string>): Workspace {
 
 function save(workspace: Workspace): void {
 	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
+		getProtectedLocalStorage()?.setItem(STORAGE_KEY, JSON.stringify(workspace));
 	} catch {
 		// Хранилище закрыто — вкладки живут до перезагрузки.
 	}

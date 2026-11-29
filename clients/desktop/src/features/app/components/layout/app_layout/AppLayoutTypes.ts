@@ -8,6 +8,8 @@ export const NagbarType = {
 	CORRUPTED_INSTALLATION: 'corrupted-installation',
 	SCHEDULED_MAINTENANCE: 'scheduled-maintenance',
 	INSTANCE_NOTICE: 'instance-notice',
+	// KitsuLAN: на сервере новая сборка веб-клиента (Р279).
+	CLIENT_UPDATE: 'client-update',
 	UNCLAIMED_ACCOUNT: 'unclaimed-account',
 	EMAIL_VERIFICATION: 'email-verification',
 	ACCOUNT_LIMITED: 'account-limited',
@@ -42,6 +44,8 @@ export interface NagbarConditions {
 	canShowCorruptedInstallation: boolean;
 	canShowScheduledMaintenance: boolean;
 	canShowInstanceNotice: boolean;
+	// KitsuLAN: на сервере новая сборка веб-клиента (Р279).
+	canShowClientUpdate: boolean;
 	userIsUnclaimed: boolean;
 	userNeedsVerification: boolean;
 	canShowAccountLimited: boolean;
