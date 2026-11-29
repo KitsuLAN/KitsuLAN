@@ -3,6 +3,7 @@
 // колонкой или списком под домиком (Р167). Всё, кроме счётчиков, хранится на устройстве; счётчики —
 // только в памяти, их присылают сами окна.
 
+import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import type {FrameToShell, Presentation} from '@app/kitsulan/shell/FrameProtocol';
 
 /** Место в колонке: одно окно Fluxer, один аккаунт на одном инстансе. */
@@ -60,7 +61,7 @@ const FLUXER_ACTIVE_ACCOUNT_KEY = 'fluxer:auth:active-account-key';
 // Хранилище недоступно (приватное окно, запрет сайта) — колонка живёт в памяти до перезагрузки.
 function load(): ShellState {
 	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
+		const raw = getProtectedLocalStorage()?.getItem(STORAGE_KEY) ?? null;
 		if (raw !== null) {
 			const stored = JSON.parse(raw) as Stored;
 			const slots = stored.slots.map((slot) => ({...slot, mentions: 0, unread: false}));
@@ -77,7 +78,7 @@ function load(): ShellState {
 	} catch {}
 	let accountKey: string | null = null;
 	try {
-		accountKey = localStorage.getItem(FLUXER_ACTIVE_ACCOUNT_KEY) || null;
+		accountKey = getProtectedLocalStorage()?.getItem(FLUXER_ACTIVE_ACCOUNT_KEY) || null;
 	} catch {}
 	const first = {...newSlot(), accountKey};
 	return {slots: [first], activeId: first.id, collapsed: false, presentation: 'column'};
@@ -98,7 +99,7 @@ function save(state: ShellState): void {
 		})),
 	};
 	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+		getProtectedLocalStorage()?.setItem(STORAGE_KEY, JSON.stringify(stored));
 	} catch {}
 }
 

@@ -34,6 +34,7 @@ import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import {instanceFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
 import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
+import ClientUpdate from '@app/kitsulan/update/ClientUpdate';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {GatewayCloseCodes, type GatewayErrorCode, GatewayErrorCodes} from '@fluxer/constants/src/GatewayConstants';
@@ -747,11 +748,22 @@ export class KitsulanGatewaySocket
 		// Главная инстанса и лобби сообществ — свои хранилища, мимо READY Fluxer (Ш5.4а, Ш5.4в2).
 		HomeStore.applySynced(synced);
 		LobbyStore.applySynced(synced);
+		// Сборка веб-клиента на сервере (Р279) — если страница открыта с этого сервера.
+		ClientUpdate.observeSynced(synced.clientBuild, this.servesPage());
 		this.sessionId = data.session_id;
 		this.log.info(`Gateway READY, session=${this.sessionId}`);
 		this.setState(GatewayState.Connected);
 		this.emits.push(0, null, () => this.emit('ready', data));
 		this.pushDispatch({type: 'READY', data}, byteSize);
+	}
+
+	/** Страница открыта с сервера этого сокета: его сборка клиента — сборка страницы (Р279). */
+	private servesPage(): boolean {
+		try {
+			return new URL(this.options.rpcBaseUrl, window.location.href).origin === window.location.origin;
+		} catch {
+			return false;
+		}
 	}
 
 	private handleEvent(event: Event, byteSize: number): void {
@@ -761,6 +773,10 @@ export class KitsulanGatewaySocket
 			this.emits.push(0, null, () =>
 				this.emit('gatewayError', {code, message: `голос: отказ ядра в канале ${id(channelId)}`}),
 			);
+			return;
+		}
+		if (event.kind.case === 'clientUpdate') {
+			ClientUpdate.applyEvent(event.kind.value, this.servesPage());
 			return;
 		}
 		const dispatches = translateEvent(event, this.mirror.context(Date.now(), deviceLocale()));

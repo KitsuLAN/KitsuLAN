@@ -12,6 +12,7 @@ import {DesktopDownloadNagbar} from '@app/features/app/components/layout/app_lay
 import {DesktopNotificationNagbar} from '@app/features/app/components/layout/app_layout/nagbars/DesktopNotificationNagbar';
 import {EmailVerificationNagbar} from '@app/features/app/components/layout/app_layout/nagbars/EmailVerificationNagbar';
 import {GuildMembershipCtaNagbar} from '@app/features/app/components/layout/app_layout/nagbars/GuildMembershipCtaNagbar';
+import {ClientUpdateNagbar} from '@app/features/app/components/layout/app_layout/nagbars/ClientUpdateNagbar';
 import {InstanceNoticeNagbar} from '@app/features/app/components/layout/app_layout/nagbars/InstanceNoticeNagbar';
 import {ScheduledMaintenanceNagbar} from '@app/features/app/components/layout/app_layout/nagbars/ScheduledMaintenanceNagbar';
 import {StreamerModeNagbar} from '@app/features/app/components/layout/app_layout/nagbars/StreamerModeNagbar';
@@ -46,6 +47,8 @@ const NAGBARS: Record<NagbarType, NagbarEntry> = {
 	[NagbarType.TERMS_ACCEPTANCE]: {Component: TermsAcceptanceNagbar},
 	[NagbarType.SCHEDULED_MAINTENANCE]: {Component: ScheduledMaintenanceNagbar},
 	[NagbarType.INSTANCE_NOTICE]: {Component: InstanceNoticeNagbar},
+	// KitsuLAN: новая сборка веб-клиента на сервере (Р279).
+	[NagbarType.CLIENT_UPDATE]: {Component: ClientUpdateNagbar},
 	[NagbarType.UNCLAIMED_ACCOUNT]: {Component: UnclaimedAccountNagbar},
 	[NagbarType.EMAIL_VERIFICATION]: {Component: EmailVerificationNagbar},
 	[NagbarType.ACCOUNT_LIMITED]: {Component: AccountLimitedNagbar},

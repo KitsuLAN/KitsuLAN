@@ -39,6 +39,7 @@ import CallState from '@app/features/voice/state/CallState';
 import SoftwareEncoderWarning from '@app/features/voice/state/SoftwareEncoderWarning';
 import VoiceSessionRestore from '@app/features/voice/state/VoiceSessionRestore';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import ClientUpdate from '@app/kitsulan/update/ClientUpdate';
 import {
 	getVoiceSessionRestoreSnapshotKey,
 	isRestorableVoiceChannelType,
@@ -137,6 +138,8 @@ export const useNagbarConditions = (): NagbarConditions => {
 	})();
 	useInstanceNoticeRefresh();
 	const canShowInstanceNotice = useVisibleInstanceNotice() !== null;
+	// KitsuLAN: на сервере новая сборка веб-клиента (Р279).
+	const canShowClientUpdate = ClientUpdate.outdated;
 	void nagbarState.scheduledMaintenanceDismissalVersion;
 	const canShowScheduledMaintenance = (() => {
 		const scheduledMaintenance = StatusPage.scheduledMaintenance;
@@ -229,6 +232,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowCorruptedInstallation,
 		canShowScheduledMaintenance,
 		canShowInstanceNotice,
+		canShowClientUpdate,
 		userIsUnclaimed,
 		userNeedsVerification,
 		canShowAccountLimited,
@@ -281,6 +285,13 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				type: NagbarType.INSTANCE_NOTICE,
 				priority: -1.5,
 				visible: conditions.canShowInstanceNotice,
+				dismissible: true,
+			},
+			// KitsuLAN: новая сборка веб-клиента (Р279) — выше объявлений, ниже связи.
+			{
+				type: NagbarType.CLIENT_UPDATE,
+				priority: -50,
+				visible: conditions.canShowClientUpdate,
 				dismissible: true,
 			},
 			{

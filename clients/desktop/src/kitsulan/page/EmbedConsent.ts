@@ -3,6 +3,7 @@
 // нажал «Загрузить» — на этом устройстве страница этого блока с этого домена дальше грузится сама, пока
 // он не нажмёт «Выгрузить». Ключ — инстанс, блок и домен: сменил администратор домен — снова вопрос.
 
+import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import {makeAutoObservable} from 'mobx';
 
 const STORAGE_KEY = 'kitsulan.home.embedConsent.v1';
@@ -11,7 +12,7 @@ const MAX_KEYS = 200;
 
 function read(): ReadonlyArray<string> {
 	try {
-		const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+		const parsed: unknown = JSON.parse(getProtectedLocalStorage()?.getItem(STORAGE_KEY) ?? '[]');
 		return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : [];
 	} catch {
 		return [];
@@ -20,7 +21,7 @@ function read(): ReadonlyArray<string> {
 
 function write(keys: ReadonlyArray<string>): void {
 	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(keys));
+		getProtectedLocalStorage()?.setItem(STORAGE_KEY, JSON.stringify(keys));
 	} catch {
 		// Хранилище закрыто (приватный режим): согласие живёт до перезагрузки.
 	}
