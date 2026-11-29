@@ -62,20 +62,17 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 	}
 	if (mobileLayout.enabled) {
 		if (!channelId) {
+			// KitsuLAN: корень избранного на телефоне — экран «список» (рейл и колонка, Р166): приветствие с
+			// «Отключить избранное» — в колонку; в странице его на этом экране не видно.
 			if (showWelcomeScreen) {
 				return (
-					<div className={styles.guildLayoutContainer} data-flx="app.favorites-layout.guild-layout-container--2">
-						<div
-							className={styles.guildMainContentWithTopDragRegion}
-							data-flx="app.favorites-layout.guild-main-content--2"
-						>
-							<NativeDragRegion
-								className={styles.guildMainTopDragRegion}
-								data-flx="app.favorites-layout.empty-favorites-drag-region--2"
-							/>
-							<FavoritesWelcomeSection data-flx="app.favorites-layout.favorites-welcome-section--2" />
-						</div>
-					</div>
+					<RegionSlot region="sidebar">
+						<GuildSidebar
+							header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--welcome" />}
+							content={<FavoritesWelcomeSection data-flx="app.favorites-layout.favorites-welcome-section--2" />}
+							data-flx="app.favorites-layout.guild-sidebar--welcome"
+						/>
+					</RegionSlot>
 				);
 			}
 			return (
