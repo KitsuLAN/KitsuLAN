@@ -39337,3 +39337,8 @@ msgstr "Не удалось изменить учётную запись"
 #: src/kitsulan/server/PeopleTab.tsx
 msgid "Account disabled"
 msgstr "Учётная запись отключена"
+
+#. The page holds an old build of the app while a new one is out: a reload fixes it.
+#: src/features/app/components/dialogs/LoadableSettingsModals.tsx
+msgid "The app has been updated. Reload the page to continue."
+msgstr "Приложение обновилось. Перезагрузите страницу, чтобы продолжить."

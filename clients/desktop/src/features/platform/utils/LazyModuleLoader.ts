@@ -7,6 +7,9 @@ const DEFAULT_LAZY_MODULE_RETRY_DELAY_MS = 250;
 const MAX_LAZY_MODULE_RETRY_DELAY_MS = 2000;
 
 const RECOVERY_RELOAD_STORAGE_KEY = 'fluxer.lazyModuleRecoveryReload';
+// KitsuLAN: перезагрузка-спасение — не чаще раза в 10 минут, а не раз на всю жизнь вкладки: новая сборка
+// выходит не однажды, а от петли перезагрузок защищает и окно.
+const RECOVERY_RELOAD_WINDOW_MS = 10 * 60_000;
 
 let recoveryReloadUsed = false;
 
@@ -17,6 +20,22 @@ function errorText(error: unknown): string {
 	return String(error).toLowerCase();
 }
 
+/**
+ * KitsuLAN: старая страница и новая сборка (сервер разработки пересобрал клиент или выложили новую версию):
+ * блок новой сборки зовёт модуль, фабрики которого в старом runtime нет, — Chrome «reading 'call'»,
+ * Firefox «can't access property "call"», Safari «….call')»; повторная загрузка частично выполненного
+ * модуля — «before initialization». Повтор тут не поможет — только перезагрузка страницы.
+ */
+export function isStaleBuildError(error: unknown): boolean {
+	const text = errorText(error);
+	return (
+		text.includes("reading 'call'") ||
+		text.includes('can\'t access property "call"') ||
+		text.includes(".call')") ||
+		text.includes('before initialization')
+	);
+}
+
 export function isLazyModuleLoadError(error: unknown): boolean {
 	const text = errorText(error);
 	return (
@@ -25,7 +44,8 @@ export function isLazyModuleLoadError(error: unknown): boolean {
 		text.includes('loading css chunk') ||
 		text.includes('failed to fetch dynamically imported module') ||
 		text.includes('error loading dynamically imported module') ||
-		text.includes('importing a module script failed')
+		text.includes('importing a module script failed') ||
+		isStaleBuildError(error)
 	);
 }
 
@@ -53,7 +73,12 @@ function hasUsedRecoveryReload(): boolean {
 	if (mark === undefined) {
 		return true;
 	}
-	return mark !== null;
+	if (mark === null) {
+		return false;
+	}
+	// KitsuLAN: отметка — время перезагрузки; старше окна — можно снова.
+	const at = Number(mark);
+	return !Number.isFinite(at) || Date.now() - at < RECOVERY_RELOAD_WINDOW_MS;
 }
 
 function markRecoveryReloadUsed(): boolean {
@@ -112,6 +137,12 @@ export async function loadLazyModule<Module>(load: () => Promise<Module>): Promi
 		try {
 			return await load();
 		} catch (error) {
+			// KitsuLAN: блок не загрузился, и дело не в сети, — страница перезагружается сама (не чаще раза в
+			// окно), а не ждёт, пока человек нажмёт «Повторить»; устаревшую сборку и повторять незачем.
+			if (isStaleBuildError(error) || (attempt >= attempts && isLazyModuleLoadError(error))) {
+				attemptLazyModuleRecoveryReload();
+				throw error;
+			}
 			if (attempt >= attempts || !isLazyModuleLoadError(error) || isBrowserOffline()) {
 				throw error;
 			}
