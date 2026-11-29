@@ -313,8 +313,14 @@ defmodule KitsulanWeb.Gateway.Wire do
     Enum.find_value(@statuses, :online, fn {status, proto} -> if proto == value, do: status end)
   end
 
-  def presence(user_id, status),
-    do: %GW.Presence{user_id: user_id, status: presence_status(status)}
+  # С телефона ли человек — нынешнее из `Kitsulan.Presence` (29.11).
+  def presence(user_id, status) do
+    %GW.Presence{
+      user_id: user_id,
+      status: presence_status(status),
+      mobile: status != :offline and Kitsulan.Presence.mobile?(user_id)
+    }
+  end
 
   def presence_updated(user_id, status),
     do: {:presence_updated, %GW.PresenceUpdated{presence: presence(user_id, status)}}
@@ -446,7 +452,8 @@ defmodule KitsulanWeb.Gateway.Wire do
          %GW.MemberListMember{
            member: Proto.member(member),
            user: Proto.user(user),
-           status: presence_status(status)
+           status: presence_status(status),
+           mobile: status != :offline and Kitsulan.Presence.mobile?(user.id)
          }}
     }
   end

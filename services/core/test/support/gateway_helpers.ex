@@ -162,7 +162,9 @@ defmodule KitsulanWeb.GatewayHelpers do
 
           %GW.GuildVersion{guild_id: id, version: version, lobby_version: lobby}
         end,
-      instance_version: Map.get(known, :instance_version, 0)
+      instance_version: Map.get(known, :instance_version, 0),
+      # `known.client` — что клиент говорит о себе (`ClientInfo`), например телефон.
+      client: Map.get(known, :client)
     }
 
     client = Client.send_frame(client, %GW.ClientFrame{kind: {:sync, sync}})

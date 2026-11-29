@@ -223,7 +223,9 @@ defmodule KitsulanWeb.Gateway.Connection do
       instance_version: sync.instance_version
     }
 
-    {:ok, session, ready} = Session.start(user, device, self(), status, known)
+    # Клиент на телефоне — присутствие «с телефона» (29.11).
+    mobile = match?(%{kind: :CLIENT_KIND_MOBILE}, sync.client)
+    {:ok, session, ready} = Session.start(user, device, self(), status, known, mobile)
     {:push, {:binary, ready}, enter(state, session, user, device)}
   end
 

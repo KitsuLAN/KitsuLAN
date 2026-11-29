@@ -110,6 +110,9 @@ enum PresenceStatus {
 message Presence {
   fixed64 user_id = 1;
   PresenceStatus status = 2;
+  // Все сессии человека в сети — с телефона (29.11): значок телефона, как в
+  // Discord. Вид клиента — из `Sync.client`.
+  bool mobile = 3;
 }
 
 // --- Кадры клиента ---
@@ -643,6 +646,8 @@ message MemberListMember {
   kitsulan.guild.v1.Member member = 1;
   kitsulan.identity.v1.User user = 2;
   PresenceStatus status = 3;
+  // Как `Presence.mobile`.
+  bool mobile = 4;
 }
 
 // Строка списка: заголовок группы или участник под ним.
