@@ -47,6 +47,8 @@ declare global {
 		readonly PROD: boolean;
 		readonly BUILD_VERSION?: string;
 		readonly BUILD_CHANNEL?: 'stable' | 'canary' | 'development';
+		/** KitsuLAN: номер сборки клиента (`ClientUpdate`); сервер разработки — `dev`. */
+		readonly KITSULAN_CLIENT_BUILD?: string;
 	}
 	interface ImportMetaHot {
 		readonly data: Record<string, unknown>;

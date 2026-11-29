@@ -469,6 +469,7 @@ defmodule Kitsulan.Gateway.V1.Synced do
   field :instance_version, 12, type: :uint64, json_name: "instanceVersion"
   field :home, 13, type: Kitsulan.Page.V1.Page
   field :totp_enabled, 14, type: :bool, json_name: "totpEnabled"
+  field :client_build, 15, type: :string, json_name: "clientBuild"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -753,6 +754,30 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.AccountSecurityUpdated,
     json_name: "accountSecurityUpdated",
     oneof: 0
+
+  field :client_update, 37,
+    type: Kitsulan.Gateway.V1.ClientUpdate,
+    json_name: "clientUpdate",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.ClientUpdate do
+  @moduledoc """
+  На сервере новая сборка веб-клиента (Р279): её выложили — ядро заметило
+  само, или администратор попросил обновиться (`kitsulan-admin
+  clients-update`). Клиент с другой сборкой перезагружается: обычное —
+  когда страница не на виду и человек не в голосе, срочное (`urgent`) —
+  сразу, после короткого предупреждения. Пропущенное узнаётся из
+  `Synced.client_build`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ClientUpdate",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :build, 1, type: :string
+  field :urgent, 2, type: :bool
 end
 
 defmodule Kitsulan.Gateway.V1.AccountSecurityUpdated do

@@ -77,7 +77,8 @@ defmodule KitsulanWeb.Gateway.Wire do
            read_states: Enum.map(read_views, &Proto.read_state/1),
            instance_version: home.version,
            home: home.page,
-           totp_enabled: account.totp_enabled
+           totp_enabled: account.totp_enabled,
+           client_build: home.client_build
          }}
     }
   end
@@ -285,6 +286,9 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   defp stream_kind(:account), do: :STREAM_KIND_ACCOUNT
   defp stream_kind(:guild), do: :STREAM_KIND_GUILD
+
+  def client_update(build, urgent),
+    do: {:client_update, %GW.ClientUpdate{build: build, urgent: urgent}}
 
   def account_security_updated(totp_enabled),
     do: {:account_security_updated, %GW.AccountSecurityUpdated{totp_enabled: totp_enabled}}

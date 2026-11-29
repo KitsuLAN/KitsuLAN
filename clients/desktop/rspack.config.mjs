@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, readdirSync, readFileSync} from 'node:fs';
 import path, {dirname} from 'node:path';
@@ -612,6 +613,20 @@ function resolveBuildInfo() {
 	};
 }
 
+// KitsuLAN: номер сборки клиента — ядро сверяет его и шлёт `ClientUpdate`, когда на сервере новая сборка.
+// Сборка — коммит и время (две сборки одного коммита различимы); сервер разработки — `dev`, ему ядро не
+// указ. Задать явно — KITSULAN_CLIENT_BUILD.
+function resolveKitsulanClientBuild() {
+	const explicit = process.env.KITSULAN_CLIENT_BUILD?.trim();
+	if (explicit) return explicit;
+	if (!isProduction) return 'dev';
+	let commit = 'unknown';
+	try {
+		commit = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {cwd: ROOT_DIR}).toString().trim();
+	} catch {}
+	return `${commit}.${Date.now().toString(36)}`;
+}
+
 function getChunkRuntimeNames(runtime) {
 	if (runtime == null) {
 		return [];
@@ -653,6 +668,7 @@ function jsFilename(pathData) {
 export default () => {
 	const linguiSwcPlugin = getLinguiSwcPluginConfig();
 	const buildInfo = resolveBuildInfo();
+	const kitsulanClientBuild = resolveKitsulanClientBuild();
 	const assetBaseUrl = isDesktopRenderer ? undefined : envString('PUBLIC_ASSET_BASE_URL');
 	const staticCdnEndpoint = isDesktopRenderer
 		? ''
@@ -1023,6 +1039,7 @@ export default () => {
 				'import.meta.env.MODE': JSON.stringify(mode),
 				'import.meta.env.BUILD_VERSION': JSON.stringify(buildInfo.version),
 				'import.meta.env.BUILD_CHANNEL': JSON.stringify(buildInfo.channel),
+				'import.meta.env.KITSULAN_CLIENT_BUILD': JSON.stringify(kitsulanClientBuild),
 			}),
 			{
 				apply(compiler) {
@@ -1037,6 +1054,11 @@ export default () => {
 								};
 								const source = new RawSource(JSON.stringify(versionData));
 								compilation.emitAsset('version.json', source);
+								// KitsuLAN: номер сборки рядом с ней — его читает ядро (`Kitsulan.ClientBuild`).
+								compilation.emitAsset(
+									'kitsulan-build.json',
+									new RawSource(JSON.stringify({build: kitsulanClientBuild})),
+								);
 							},
 						);
 					});

@@ -33,6 +33,8 @@ defmodule Kitsulan.Application do
       {DynamicSupervisor, name: Kitsulan.Direct.Supervisor, strategy: :one_for_one},
       # Присутствие пользователей: рассылает статусы через процессы гильдий.
       Kitsulan.Presence,
+      # Сборка веб-клиента на сервере (Р279): новую — всем сессиям `ClientUpdate`.
+      Kitsulan.ClientBuild,
       # Уборка журнала изменений и ключей идемпотентности.
       Kitsulan.Janitor,
       # Снятие ссылок на вложения в Kitsunebi — из очереди, с повторами (Ш6а).

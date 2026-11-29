@@ -310,10 +310,13 @@ fn synced_passes_totp_flag_to_the_interface() {
         server_frame::Kind::Synced(gw::Synced {
             session_id: b"session".to_vec(),
             totp_enabled: true,
+            client_build: "abc123.1".to_string(),
             ..Default::default()
         }),
     );
-    assert!(emitted_synced(&g.handle(20, Input::Frame(synced))).totp_enabled);
+    let full = emitted_synced(&g.handle(20, Input::Frame(synced)));
+    assert!(full.totp_enabled);
+    assert_eq!(full.client_build, "abc123.1");
 }
 
 /// Главная инстанса (Ш5.4а): ядро хранит страницу байтами и отдаёт как есть.

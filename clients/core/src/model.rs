@@ -451,6 +451,8 @@ impl<S: Store> Model<S> {
             // Вход с кодом из приложения (Ш5.5а): сервер шлёт его в каждом `Synced`, модели хранить
             // нечего.
             totp_enabled: synced.totp_enabled,
+            // Сборка веб-клиента на сервере (Р279) — тоже из каждого `Synced`.
+            client_build: synced.client_build,
         }
     }
 

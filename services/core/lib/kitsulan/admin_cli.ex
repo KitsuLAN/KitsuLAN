@@ -24,6 +24,8 @@ defmodule Kitsulan.AdminCLI do
     audit [N]                      последние N записей журнала инстанса (20)
     status                         состояние сервера
     support-bundle                 отчёт для поддержки (JSON) без секретов и личных данных
+    clients-update [--now]         открытым страницам — перейти на сборку клиента на сервере;
+                                   --now — сразу, иначе когда страница не на виду (Р279)
     backup                         как сделать бэкап сервера
   """
 
@@ -124,6 +126,26 @@ defmodule Kitsulan.AdminCLI do
 
   defp run(["status"]), do: {:ok, Jason.encode!(Admin.status(), pretty: true)}
   defp run(["support-bundle"]), do: {:ok, Jason.encode!(Admin.support_bundle(), pretty: true)}
+
+  defp run(["clients-update" | flags]) when flags in [[], ["--now"]] do
+    urgent = flags == ["--now"]
+    build = Kitsulan.ClientBuild.check()
+
+    case Kitsulan.ClientBuild.announce(urgent) do
+      :ok ->
+        Audit.instance!(:cli, %{
+          kind: "clients.update",
+          target_kind: "client_build",
+          changes: %{"build" => [nil, build], "urgent" => [nil, urgent]}
+        })
+
+        {:ok, "клиентам ушло: сборка #{build}#{if urgent, do: ", сразу", else: ""}"}
+
+      {:error, :unknown} ->
+        {:error,
+         "сборка клиента на сервере не известна: нет kitsulan-build.json (KITSULAN_CLIENT_DIR)"}
+    end
+  end
 
   # Бэкап — служба `backup` на restic (Ш6ж, П1): у ядра нет доступа к томам других служб.
   defp run(["backup"]) do
