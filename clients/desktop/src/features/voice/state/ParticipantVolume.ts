@@ -15,6 +15,7 @@ import {
 	composeVoiceVolumeGain,
 	recalibrateStoredVoiceVolumes,
 } from '@app/features/voice/utils/VoiceVolumeUtils';
+import {participantVolume} from '@app/kitsulan/voice/MobileVoiceAudio';
 import type {RemoteAudioTrack, RemoteParticipant, Room} from 'livekit-client';
 import {makeAutoObservable} from 'mobx';
 
@@ -223,7 +224,8 @@ class ParticipantVolume {
 			const track = pub.track;
 			if (isRemoteAudioTrack(track)) {
 				try {
-					track.setVolume(nextVolume);
+					// KitsuLAN: на телефоне громкость держит `<audio>` — не больше 1 (`MobileVoiceAudio`).
+					track.setVolume(participantVolume(nextVolume));
 				} catch (error) {
 					logger.warn(`Failed to set remote track volume for participant ${userId}`, {
 						error,

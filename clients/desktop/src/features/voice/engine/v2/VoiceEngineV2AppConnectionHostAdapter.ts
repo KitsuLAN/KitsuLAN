@@ -64,6 +64,7 @@ import type {
 } from 'livekit-client';
 import {Room as LiveKitRoom, Track} from 'livekit-client';
 import {makeObservable, observableRef} from 'mobx';
+import {voiceThroughWebAudio} from '@app/kitsulan/voice/MobileVoiceAudio';
 import type {Subscription} from 'rxjs';
 import {timer} from 'rxjs';
 
@@ -141,6 +142,8 @@ async function getRoomVideoDecoderExclusions(): Promise<RoomOptions['subscriberV
 }
 
 function createWebAudioMixOption(): RoomOptions['webAudioMix'] {
+	// KitsuLAN: на телефоне голоса — мимо Web Audio, как звонок (`MobileVoiceAudio`).
+	if (!voiceThroughWebAudio()) return false;
 	const audioContext = getSharedVoiceAudioContext();
 	if (audioContext) {
 		assert.notEqual(audioContext.state, 'closed', 'shared voice AudioContext handed to LiveKit must not be closed');
