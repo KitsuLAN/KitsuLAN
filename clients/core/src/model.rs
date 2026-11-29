@@ -448,6 +448,9 @@ impl<S: Store> Model<S> {
             users: self.values(USERS),
             instance_version: self.instance_version,
             home: self.store.get(HOME).unwrap_or_default(),
+            // Вход с кодом из приложения (Ш5.5а): сервер шлёт его в каждом `Synced`, модели хранить
+            // нечего.
+            totp_enabled: synced.totp_enabled,
         }
     }
 
