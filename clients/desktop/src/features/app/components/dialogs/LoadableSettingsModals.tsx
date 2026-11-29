@@ -10,10 +10,12 @@ import {
 	type LoadableErrorProps,
 } from '@app/features/platform/components/loadable/LoadableComponent';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
+import {isBrowserOffline, isLazyModuleLoadError} from '@app/features/platform/utils/LazyModuleLoader';
 import {Spinner, SpinnerSize} from '@app/features/ui/components/Spinner';
 import LayerManager from '@app/features/ui/state/LayerManager';
 import {ModalStackContext} from '@app/features/ui/utils/ModalStackContext';
 import type {UserSettingsModal as UserSettingsModalComponent} from '@app/features/user/components/modals/UserSettingsModal';
+import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
@@ -41,14 +43,27 @@ const SettingsModalPending = observer(function SettingsModalPending() {
 	);
 });
 
-function SettingsModalUnavailable({retry}: LoadableErrorProps): React.JSX.Element {
+// KitsuLAN: устаревшая сборка — повтор не поможет; сама страница уже перезагружалась недавно
+// (`LazyModuleLoader`), так что перезагрузить — по кнопке.
+const RELOAD_DESCRIPTOR = msg({message: 'Reload', comment: 'Button: reload the page to get the new version of the app.'});
+
+function SettingsModalUnavailable({error, retry}: LoadableErrorProps): React.JSX.Element {
 	const {i18n} = useLingui();
+	const stale = isLazyModuleLoadError(error) && !isBrowserOffline();
 	return (
 		<ConfirmModal
 			title={<Trans>Couldn't load settings</Trans>}
-			description={<Trans>Check your connection and try again.</Trans>}
-			primaryText={i18n._(TRY_AGAIN_DESCRIPTOR)}
-			onPrimary={retry}
+			description={
+				stale ? (
+					<Trans comment="The page holds an old build of the app while a new one is out: a reload fixes it.">
+						The app has been updated. Reload the page to continue.
+					</Trans>
+				) : (
+					<Trans>Check your connection and try again.</Trans>
+				)
+			}
+			primaryText={i18n._(stale ? RELOAD_DESCRIPTOR : TRY_AGAIN_DESCRIPTOR)}
+			onPrimary={stale ? () => window.location.reload() : retry}
 			secondaryText={i18n._(CLOSE_DESCRIPTOR)}
 			disableAutoDismiss
 			data-flx="app.loadable-settings-modals.settings-modal-unavailable.confirm-modal"
