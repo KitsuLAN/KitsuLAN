@@ -12,7 +12,7 @@ import {
 import {mediaUrl, setPathQueryParams} from '@app/features/messaging/utils/MessagingUrlUtils';
 import {getAppRemScale} from '@app/features/ui/utils/AppZoomUtils';
 import type {User} from '@app/features/user/models/User';
-// KitsuLAN: адреса аватаров и баннеров — из Kitsunebi.
+// KitsuLAN: адреса аватаров, баннеров и значков — из Kitsunebi.
 import ProfileImages from '@app/kitsulan/files/ProfileImages';
 import avatar0 from '@app/media/images/avatars/0.png';
 import avatar1 from '@app/media/images/avatars/1.png';
@@ -178,9 +178,10 @@ const parseMediaHashForRequest = (value: string, animated = false) => {
 		animated: shouldAnimate ? true : undefined,
 	};
 };
-// KitsuLAN: аватары и баннеры — картинки в Kitsunebi (`kitsulan:instance`, Р22), а не пути медиа-сервера
-// Fluxer; билет — у окна своего инстанса, для чужого (переключатель аккаунтов) адреса нет — заглушка.
-const KITSULAN_PROFILE_PATHS: ReadonlySet<string> = new Set(['avatars', 'banners']);
+// KitsuLAN: аватары, баннеры (Р22) и значки сообществ (Р282) — картинки в Kitsunebi (`kitsulan:instance`), а
+// не пути медиа-сервера Fluxer; билет — у окна своего инстанса, для чужого (переключатель аккаунтов) адреса
+// нет — заглушка.
+const KITSULAN_PROFILE_PATHS: ReadonlySet<string> = new Set(['avatars', 'banners', 'icons']);
 const kitsulanProfileImageURL = (path: string, hash: string, size?: number, endpoint?: string): string | null => {
 	if (!KITSULAN_PROFILE_PATHS.has(path)) return null;
 	if (endpoint !== undefined && endpoint !== RuntimeConfig.mediaEndpoint) return '';

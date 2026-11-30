@@ -7,7 +7,7 @@ import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember} from '@app/kitsulan/gateway/translate/Guild';
 import {selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {id, snowflake, userBanner} from '@app/kitsulan/rest/Convert';
-import {uploadWhole} from '@app/kitsulan/files/KitsunebiUpload';
+import {imageField} from '@app/kitsulan/rest/ImageFields';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
@@ -45,55 +45,6 @@ function presentUser(request: BridgeRequest, user: User | undefined): User {
 
 /** Поля профиля Fluxer, которые есть у ядра: имена, аватар и баннер (30.11, Р22). */
 const PROFILE_FIELDS = new Set(['username', 'global_name', 'avatar', 'banner']);
-
-/** Картинки профиля: поле Fluxer → вид картинки у ядра. */
-const PROFILE_IMAGES = {avatar: ProfileImageKind.AVATAR, banner: ProfileImageKind.BANNER} as const;
-
-/** Картинка от Fluxer — data URL (после окна обрезки); байты — без `fetch`: его ограничивает CSP. */
-function dataUrlBlob(value: string): Blob | null {
-	const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(value);
-	if (match === null) return null;
-	const [, mime = 'application/octet-stream', base64, payload = ''] = match;
-	const text = base64 ? atob(payload) : decodeURIComponent(payload);
-	const bytes = Uint8Array.from(text, (char) => char.charCodeAt(0));
-	return new Blob([bytes], {type: mime});
-}
-
-const bytesOfHex = (value: string): Uint8Array =>
-	Uint8Array.from(value.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
-
-/**
- * Картинка профиля для `UpdateProfile`: `null` — убрать (пустые байты); data URL — загрузить в Kitsunebi по
- * паспорту ядра (`kitsulan:instance`) и отдать BLAKE3; поля нет — `undefined`.
- */
-async function profileImage(
-	request: BridgeRequest,
-	field: keyof typeof PROFILE_IMAGES,
-): Promise<Uint8Array | undefined> {
-	const value = bodyOf(request)[field];
-	if (value === undefined) return undefined;
-	if (value === null) return new Uint8Array();
-	const blob = typeof value === 'string' ? dataUrlBlob(value) : null;
-	if (blob === null) throw invalidForm(request, field, 'Неверная картинка');
-	const upload = await request.api.identity
-		.requestProfileImageUpload({kind: PROFILE_IMAGES[field], sizeBytes: BigInt(blob.size)}, {signal: request.signal})
-		.catch((error: unknown) => {
-			throw imageError(request, field, error);
-		});
-	const {blake3} = await uploadWhole(upload.uploadUrl, upload.passport, blob, () => {}, request.signal).catch(
-		() => {
-			throw invalidForm(request, field, 'Не удалось загрузить картинку');
-		},
-	);
-	return bytesOfHex(blake3);
-}
-
-/** Ошибка ядра у картинки (`size_bytes`, `avatar_blake3`, `banner_blake3`) → ошибка у поля Fluxer. */
-function imageError(request: BridgeRequest, field: string, error: unknown): unknown {
-	if (!(error instanceof ConnectError) || error.code !== Code.InvalidArgument) return error;
-	const violation = kitsulanError(error)?.fieldViolations[0];
-	return invalidForm(request, field, violation?.description || error.rawMessage);
-}
 
 /** Ошибка поля ядра (`username`, `display_name`) → ошибка у поля формы Fluxer. */
 function profileError(request: BridgeRequest, error: unknown): unknown {
@@ -195,8 +146,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	/**
-	 * Имя пользователя (`username`) и отображаемое (`global_name`). Остальное (аватар, баннер, о себе…) у KitsuLAN
-	 * нет, их редакторы спрятаны (`Capabilities`); пришло — 501 на весь запрос. Новое Fluxer
+	 * Имя пользователя (`username`), отображаемое (`global_name`), аватар и баннер (Р22). Остального (о себе…)
+	 * у KitsuLAN нет, его редакторы спрятаны (`Capabilities`); пришло — 501 на весь запрос. Новое Fluxer
 	 * получит и событием `UserUpdated`.
 	 */
 	route('PATCH', '/users/@me', async (request) => {
@@ -212,8 +163,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			throw invalidForm(request, 'global_name', 'Неверное имя');
 		}
 		// Картинки — сначала в Kitsunebi, потом ядру одним изменением профиля вместе с именами.
-		const avatar = await profileImage(request, 'avatar');
-		const banner = await profileImage(request, 'banner');
+		const avatar = await imageField(request, 'avatar', ProfileImageKind.AVATAR);
+		const banner = await imageField(request, 'banner', ProfileImageKind.BANNER);
 		const response = await request.api.identity
 			.updateProfile(
 				{

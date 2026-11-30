@@ -183,8 +183,8 @@ export function renderGuildCreateFields({
 	const guidelinesUrl = Routes.guidelines();
 	return (
 		<div className={styles.iconSection} data-flx={iconSectionDataFlx}>
-			{/* KitsuLAN: значок сообщества — с блобами в Ш6 (Capabilities.guildImages). */}
-			{KitsulanCapabilities.guildImages && (
+			{/* KitsuLAN: значок сообщества — картинка в Kitsunebi (Р282, Capabilities.guildIcon). */}
+			{KitsulanCapabilities.guildIcon && (
 			<div className={styles.iconSectionInner} data-flx={`${dataFlx}.icon-section-inner`}>
 				<div className={styles.iconLabel} data-flx={`${dataFlx}.icon-label`}>
 					<Trans>Community icon</Trans>
