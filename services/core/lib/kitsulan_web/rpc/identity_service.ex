@@ -3,7 +3,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
-  alias Kitsulan.{Identity, Profiles, Registration}
+  alias Kitsulan.{Error, Files, Identity, Instance, Profiles, Registration}
   alias Kitsulan.Identity.{SecondFactor, Username}
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
@@ -23,6 +23,15 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "EnableTotp", V1.EnableTotpRequest, V1.EnableTotpResponse
   rpc "DisableTotp", V1.DisableTotpRequest, V1.DisableTotpResponse
   rpc "UpdateProfile", V1.UpdateProfileRequest, V1.UpdateProfileResponse
+
+  rpc "RequestProfileImageUpload",
+      V1.RequestProfileImageUploadRequest,
+      V1.RequestProfileImageUploadResponse
+
+  rpc "GetProfileImagesTicket",
+      V1.GetProfileImagesTicketRequest,
+      V1.GetProfileImagesTicketResponse
+
   rpc "ChangePassword", V1.ChangePasswordRequest, V1.ChangePasswordResponse
   rpc "ListDevices", V1.ListDevicesRequest, V1.ListDevicesResponse
   rpc "RevokeDevice", V1.RevokeDeviceRequest, V1.RevokeDeviceResponse
@@ -142,10 +151,52 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   end
 
   def update_profile(%V1.UpdateProfileRequest{} = request, context) do
-    attrs = %{username: request.username, display_name: request.display_name}
+    attrs = %{
+      username: request.username,
+      display_name: request.display_name,
+      avatar_blake3: request.avatar_blake3,
+      banner_blake3: request.banner_blake3
+    }
 
     with {:ok, user} <- Profiles.update(context.user, attrs) do
       {:ok, %V1.UpdateProfileResponse{user: Proto.user(user)}}
+    end
+  end
+
+  # Аватар и баннер (30.11, Р22): паспорт загрузки одной картинки в `kitsulan:instance`.
+  def request_profile_image_upload(%V1.RequestProfileImageUploadRequest{} = request, context) do
+    max = Instance.limits().max_profile_image_bytes
+
+    cond do
+      request.kind == :PROFILE_IMAGE_KIND_UNSPECIFIED ->
+        {:error, Error.invalid("kind", "аватар или баннер")}
+
+      request.size_bytes == 0 or request.size_bytes > max ->
+        {:error, Error.invalid("size_bytes", "картинка не больше #{div(max, 1024 * 1024)} МиБ")}
+
+      true ->
+        with {:ok, upload} <-
+               Files.upload(context.user.id, Files.profile_namespace(), request.size_bytes) do
+          {:ok,
+           %V1.RequestProfileImageUploadResponse{
+             upload_url: upload.url,
+             passport: upload.passport,
+             max_bytes: upload.max_bytes,
+             expires_at_ms: upload.expires_at * 1000
+           }}
+        end
+    end
+  end
+
+  # Билет на чтение аватаров и баннеров — любому вошедшему человеку инстанса (Р22).
+  def get_profile_images_ticket(%V1.GetProfileImagesTicketRequest{}, context) do
+    with {:ok, ticket} <- Files.ticket(context.user.id, Files.profile_namespace()) do
+      {:ok,
+       %V1.GetProfileImagesTicketResponse{
+         blob_url: ticket.url,
+         passport: ticket.passport,
+         expires_at_ms: ticket.expires_at * 1000
+       }}
     end
   end
 

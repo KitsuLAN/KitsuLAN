@@ -99,6 +99,56 @@ defmodule Kitsulan.Files do
   def namespace(0, channel_id), do: "kitsulan:direct:#{channel_id}"
   def namespace(guild_id, _channel_id), do: "kitsulan:guild:#{guild_id}"
 
+  @profile_namespace "kitsulan:instance"
+  @profile_mimes ~w(image/png image/jpeg image/gif image/webp image/avif)
+
+  @doc """
+  Неймспейс аватаров и баннеров (Р22): читает любой человек инстанса (`ticket/2`), загружают по
+  паспорту ядра на одну картинку (`upload/3`).
+  """
+  @spec profile_namespace() :: String.t()
+  def profile_namespace, do: @profile_namespace
+
+  @doc """
+  Сослаться на загруженную картинку профиля: файл есть, это картинка (`#{Enum.join(@profile_mimes, ", ")}`
+  по содержимому — Kitsunebi смотрит сам) и не больше `max_bytes`. Не подошла — ссылка снимается,
+  ошибка у поля `field`.
+  """
+  @spec profile_image(binary(), pos_integer(), String.t()) :: :ok | {:error, Error.t()}
+  def profile_image(hash, max_bytes, field) do
+    with {:ok, base} <- internal_base() do
+      case call(base, @profile_namespace, hash, "ref") do
+        {:ok, %{"mime" => mime, "size" => size}}
+        when mime in @profile_mimes and is_integer(size) and size <= max_bytes ->
+          :ok
+
+        {:ok, _other} ->
+          unref(@profile_namespace, hash)
+
+          {:error,
+           Error.invalid(
+             field,
+             "картинка png, jpeg, gif, webp или avif не больше #{div(max_bytes, 1024 * 1024)} МиБ"
+           )}
+
+        {:error, %Error{code: :invalid_argument}} ->
+          {:error, Error.invalid(field, "картинки нет: загрузите её заново")}
+
+        {:error, error} ->
+          {:error, error}
+      end
+    end
+  end
+
+  @doc "Снять ссылки на картинки профиля — в очередь, в транзакции вызывающего."
+  @spec release_profile_images!([binary()]) :: :ok
+  def release_profile_images!(hashes) do
+    release!(
+      for hash <- hashes,
+          do: %{"ns" => @profile_namespace, "blake3" => Base.encode16(hash, case: :lower)}
+    )
+  end
+
   @doc "Паспорт загрузки одного файла не больше `max_bytes`."
   @spec upload(non_neg_integer(), String.t(), pos_integer()) ::
           {:ok,

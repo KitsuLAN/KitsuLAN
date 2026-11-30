@@ -30,7 +30,8 @@ message User {
   string username = 2;
   // Отображаемое имя; пустое — показывать имя пользователя.
   string display_name = 3;
-  // Аватар в Kitsunebi; пусто — аватара нет.
+  // Аватар в Kitsunebi, неймспейс `kitsulan:instance` (Р22); пусто — аватара
+  // нет. Адрес — `GetProfileImagesTicket`.
   bytes avatar_blake3 = 4;
   // Маска UserFlag.
   fixed32 flags = 5;
@@ -38,6 +39,8 @@ message User {
   // Р95) — его дом и id там: по ним клиент узнаёт одного человека на разных
   // инстансах.
   UserHome home = 6;
+  // Баннер профиля там же, где аватар; пусто — баннера нет.
+  bytes banner_blake3 = 7;
 }
 
 // Дом человека из другого инстанса (Р98): глобальная ссылка — пара
@@ -179,11 +182,18 @@ service IdentityService {
   rpc EnableTotp(EnableTotpRequest) returns (EnableTotpResponse);
   // Выключить: код из приложения или свой код восстановления (П10).
   rpc DisableTotp(DisableTotpRequest) returns (DisableTotpResponse);
-  // Изменить имя пользователя и отображаемое имя. Только в сети, не
-  // офлайн-действие: занято ли имя, решается в момент изменения. Новое видят
-  // все, кто видит пользователя, — событием `UserUpdated`.
+  // Изменить имя пользователя, отображаемое имя, аватар и баннер. Только в
+  // сети, не офлайн-действие: занято ли имя, решается в момент изменения.
+  // Новое видят все, кто видит пользователя, — событием `UserUpdated`.
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {
     option idempotency_level = IDEMPOTENT;
+  }
+  // Паспорт загрузки аватара или баннера в Kitsunebi (неймспейс
+  // `kitsulan:instance`, Р22): потом `UpdateProfile` с его BLAKE3.
+  rpc RequestProfileImageUpload(RequestProfileImageUploadRequest) returns (RequestProfileImageUploadResponse);
+  // Билет на чтение аватаров и баннеров — любому человеку инстанса (Р22).
+  rpc GetProfileImagesTicket(GetProfileImagesTicketRequest) returns (GetProfileImagesTicketResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
   }
   // Сменить пароль, подтвердив текущим. Сессии остальных устройств гаснут
   // (их шлюз закрывается с кодом 4009); сессия этого устройства остаётся.
@@ -311,6 +321,42 @@ message UpdateProfileRequest {
   optional string username = 1;
   // Пустое — показывать имя пользователя.
   optional string display_name = 2;
+  // BLAKE3 загруженной картинки (`RequestProfileImageUpload`); пусто —
+  // убрать. Ядро проверяет: файл есть, это картинка (png, jpeg, gif, webp,
+  // avif), не больше `InstanceLimits.max_profile_image_bytes`.
+  optional bytes avatar_blake3 = 3;
+  optional bytes banner_blake3 = 4;
+}
+
+enum ProfileImageKind {
+  PROFILE_IMAGE_KIND_UNSPECIFIED = 0;
+  PROFILE_IMAGE_KIND_AVATAR = 1;
+  PROFILE_IMAGE_KIND_BANNER = 2;
+}
+
+message RequestProfileImageUploadRequest {
+  ProfileImageKind kind = 1;
+  // Размер файла; больше `InstanceLimits.max_profile_image_bytes` —
+  // INVALID_ARGUMENT.
+  uint64 size_bytes = 2;
+}
+
+message RequestProfileImageUploadResponse {
+  // Куда грузить: `PUT` байтов, паспорт — в `Authorization: Bearer`. Ответ
+  // Kitsunebi — JSON `{blake3, size, mime, meta}`.
+  string upload_url = 1;
+  string passport = 2;
+  uint64 max_bytes = 3;
+  int64 expires_at_ms = 4;
+}
+
+message GetProfileImagesTicketRequest {}
+
+message GetProfileImagesTicketResponse {
+  // Адрес неймспейса без `/` в конце: картинка — `{blob_url}/{blake3 hex}?passport={passport}`.
+  string blob_url = 1;
+  string passport = 2;
+  int64 expires_at_ms = 3;
 }
 
 message UpdateProfileResponse {

@@ -10,6 +10,9 @@ defmodule Kitsulan.Identity.User do
     field :username, :string
     field :display_name, :string, default: ""
     field :avatar_blake3, :binary
+
+    # Баннер профиля — там же, где аватар (Kitsunebi, `kitsulan:instance`).
+    field :banner_blake3, :binary
     field :flags, :integer, default: 0
 
     # Отключён администратором (Р125): вход, восстановление и сессии закрыты, данные на месте.

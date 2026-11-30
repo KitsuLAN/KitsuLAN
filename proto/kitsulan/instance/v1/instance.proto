@@ -33,6 +33,8 @@ message InstanceLimits {
   uint64 large_attachment_bytes = 6;
   // Голос (Ш7, Р261): верхний предел битрейта голосового канала, бит/с.
   uint32 max_voice_bitrate = 7;
+  // Аватар или баннер профиля, байты (по умолчанию 10 МиБ).
+  uint64 max_profile_image_bytes = 8;
 }
 
 service InstanceService {

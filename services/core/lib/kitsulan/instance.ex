@@ -30,7 +30,9 @@ defmodule Kitsulan.Instance do
     large_attachment_bytes: 50 * 1024 * 1024,
     max_attachments_per_message: 10,
     max_guilds_per_user: 100,
-    presence_full_guild_limit: 250
+    presence_full_guild_limit: 250,
+    # Аватар или баннер профиля (30.11): анимированный GIF бывает тяжёлым.
+    max_profile_image_bytes: 10 * 1024 * 1024
   }
 
   @doc "Пределы инстанса (`InstanceLimits`)."
