@@ -39357,3 +39357,48 @@ msgstr "The server asks to update: the page reloads in {seconds} s."
 #: src/features/app/components/layout/app_layout/nagbars/ClientUpdateNagbar.tsx
 msgid "A new version of KitsuLAN is out. Update the app to switch to it."
 msgstr "A new version of KitsuLAN is out. Update the app to switch to it."
+
+#. Community settings section: who inherits the community.
+#: src/kitsulan/guild/GuildHeirsSection.tsx
+msgid "Heirs"
+msgstr "Heirs"
+
+#. Description of the community heirs section for the owner.
+#: src/kitsulan/guild/GuildHeirsSection.tsx
+msgid "If you delete your account, stay away longer than the term below, or a server admin disables you for more than 7 days, ownership passes to the first heir who is still in the community. Everyone in the community sees the heirs; an heir can decline."
+msgstr "If you delete your account, stay away longer than the term below, or a server admin disables you for more than 7 days, ownership passes to the first heir who is still in the community. Everyone in the community sees the heirs; an heir can decline."
+
+#. Description of the community heirs section for people who are not the owner.
+#: src/kitsulan/guild/GuildHeirsSection.tsx
+msgid "Who becomes the owner if the current one leaves for good."
+msgstr "Who becomes the owner if the current one leaves for good."
+
+#. The community has no heirs.
+#: src/kitsulan/guild/GuildHeirsSection.tsx
+msgid "No heirs yet."
+msgstr "No heirs yet."
+
+#. Member search placeholder in the community heirs section.
+#: src/kitsulan/guild/GuildHeirsSection.tsx
+msgid "Add an heir"
+msgstr "Add an heir"
+
+#. Label of the owner absence term in the community heirs section.
+#: src/kitsulan/guild/GuildHeirsSection.tsx
+msgid "Pass ownership if I am away for"
+msgstr "Pass ownership if I am away for"
+
+#. Owner absence term option in the community heirs section.
+#: src/kitsulan/guild/GuildHeirsSection.tsx
+msgid "{days} days"
+msgstr "{days} days"
+
+#. Owner absence term option: ownership never passes because of absence.
+#: src/kitsulan/guild/GuildHeirsSection.tsx
+msgid "Do not pass for absence"
+msgstr "Do not pass for absence"
+
+#. Community menu item for an heir of the community: stop being an heir.
+#: src/kitsulan/guild/HeirMenu.tsx
+msgid "Decline being heir #{position}"
+msgstr "Decline being heir #{position}"

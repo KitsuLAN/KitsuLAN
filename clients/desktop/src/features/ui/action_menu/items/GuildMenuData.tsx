@@ -79,6 +79,7 @@ import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import {canOpenProfileEditor} from '@app/features/user/utils/ProfileEditAccess';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {heirMenuItem} from '@app/kitsulan/guild/HeirMenu';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {ContentWarningLevel} from '@fluxer/constants/src/GuildConstants';
@@ -459,6 +460,9 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 				danger: true,
 			});
 		}
+		// KitsuLAN: наследник видит своё место в очереди и может отказаться (Р288).
+		const heir = heirMenuItem(guild.id, i18n);
+		if (heir !== null) menuGroups.push({items: [heir]});
 		// KitsuLAN: у владельца без «Удалить мои сообщения» группа пуста.
 		if (dangerActions.length > 0) menuGroups.push({items: dangerActions});
 		if (developerMode && hasCurrentGuildMatureContentGate && GuildMatureContentAgree.hasAgreedToGuild(guild.id)) {

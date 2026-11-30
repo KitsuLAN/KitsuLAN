@@ -42,11 +42,13 @@ import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import Users from '@app/features/user/state/Users';
 import {canOpenProfileEditor} from '@app/features/user/utils/ProfileEditAccess';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {declineHeir, declineHeirLabel, heirPosition} from '@app/kitsulan/guild/HeirMenu';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {
 	BellIcon,
+	CrownSimpleIcon,
 	DoorOpenIcon,
 	FolderPlusIcon,
 	GearIcon,
@@ -358,6 +360,14 @@ export const GuildHeaderPopout = observer(({guild}: {guild: Guild}) => {
 				onChange={handleToggleHideMutedChannels}
 				data-flx="guild.guild-header-popout.guild-header-popout-checkbox-item.toggle-hide-muted-channels"
 			/>
+			{/* KitsuLAN: наследник видит своё место в очереди и может отказаться (Р288). */}
+			{heirPosition(guild.id) > 0 && (
+				<GuildHeaderPopoutItem
+					icon={CrownSimpleIcon}
+					title={declineHeirLabel(i18n, heirPosition(guild.id))}
+					onClick={() => declineHeir(guild.id)}
+				/>
+			)}
 			{!guild.isOwner(Authentication.currentUserId) && (
 				<>
 					{/* KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport). */}

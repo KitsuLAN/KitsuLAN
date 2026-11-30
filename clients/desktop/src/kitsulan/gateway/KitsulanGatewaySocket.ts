@@ -34,6 +34,7 @@ import {type MutationKind, mutationField} from '@app/kitsulan/rest/Mutations';
 import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import {instanceFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
+import GuildHeirs from '@app/kitsulan/guild/GuildHeirs';
 import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
 import ClientUpdate from '@app/kitsulan/update/ClientUpdate';
 import ProfileImages from '@app/kitsulan/files/ProfileImages';
@@ -754,6 +755,8 @@ export class KitsulanGatewaySocket
 		// Главная инстанса и лобби сообществ — свои хранилища, мимо READY Fluxer (Ш5.4а, Ш5.4в2).
 		HomeStore.applySynced(synced);
 		LobbyStore.applySynced(synced);
+		// Наследники сообществ (Р288) — тоже своё хранилище.
+		GuildHeirs.applySynced(synced);
 		// Сборка веб-клиента на сервере (Р279) — если страница открыта с этого сервера.
 		ClientUpdate.observeSynced(synced.clientBuild, this.servesPage());
 		// Аватары и баннеры (Р22): билет на `kitsulan:instance` — до READY: Fluxer считает адреса один раз.
@@ -803,6 +806,7 @@ export class KitsulanGatewaySocket
 		this.mirror.observeEvent(event);
 		HomeStore.applyEvent(event);
 		LobbyStore.applyEvent(event);
+		GuildHeirs.applyEvent(event);
 		for (const item of dispatches) this.pushDispatch(item, Math.ceil(byteSize / dispatches.length));
 	}
 

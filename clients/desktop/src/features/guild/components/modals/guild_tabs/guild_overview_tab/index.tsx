@@ -19,6 +19,7 @@ import {GUILD_OVERVIEW_TAB_ID, useGuildOverviewData} from '@app/features/guild/u
 import * as UnsavedChangesCommands from '@app/features/ui/commands/UnsavedChangesCommands';
 import {Form} from '@app/features/ui/components/form/Form';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {GuildHeirsSection} from '@app/kitsulan/guild/GuildHeirsSection';
 import {useRemoteFormReset} from '@app/lib/forms/RemoteFormReset';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -184,6 +185,8 @@ const GuildOverviewTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 				</SettingsSection>
 				)}
 				<OwnerTransferSection guildId={guildId} data-flx="guild.guild-tabs.guild-overview-tab.owner-transfer-section" />
+				{/* KitsuLAN: наследники сообщества (Р288). */}
+				<GuildHeirsSection guildId={guildId} />
 			</Form>
 		</div>
 	);
