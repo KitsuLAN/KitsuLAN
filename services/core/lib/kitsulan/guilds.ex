@@ -9,8 +9,20 @@ defmodule Kitsulan.Guilds do
 
   import Ecto.Query
 
-  alias Kitsulan.{Account, Error, Files, Instance, Repo, Secret, Snowflake}
-  alias Kitsulan.Guilds.{Channel, Commands, Guild, Invite, Member, Permissions, Role, Server}
+  alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
+
+  alias Kitsulan.Guilds.{
+    Channel,
+    Commands,
+    Guild,
+    Images,
+    Invite,
+    Member,
+    Permissions,
+    Role,
+    Server
+  }
+
   alias Kitsulan.Messages.Stream
 
   @max_guilds_per_user 100
@@ -31,7 +43,8 @@ defmodule Kitsulan.Guilds do
     with {:ok, name} <- Commands.check_name(attrs.name, "name", 100),
          :ok <- guild_count_ok(owner_id),
          {:ok, channels} <- plan_channels(initial),
-         {:ok, icon} <- ref_icon(attrs.icon_blake3) do
+         {:ok, _refs, _attrs} <- Images.ref(%{icon_blake3: attrs.icon_blake3}) do
+      icon = if attrs.icon_blake3 in [nil, ""], do: nil, else: attrs.icon_blake3
       guild_id = Snowflake.next_id()
       now = DateTime.utc_now()
 
@@ -79,18 +92,19 @@ defmodule Kitsulan.Guilds do
   # --- Команды существующей гильдии ---
 
   @doc """
-  Изменить сообщество. Новый значок (Р282) — ссылка на картинку до процесса сообщества: запрос в
-  Kitsunebi не задерживает его команды. Команда не прошла — ссылка снимается; прошла — заменённый
-  значок отпускает она сама, в той же транзакции.
+  Изменить сообщество. Новые картинки — значок, баннер, заставка, фон карточки (Р282, Р289,
+  `Kitsulan.Guilds.Images`) — ссылки до процесса сообщества: запрос в Kitsunebi не задерживает его
+  команды. Команда не прошла — ссылки снимаются; прошла — заменённые картинки отпускает она сама, в
+  той же транзакции.
   """
   def update_guild(guild_id, actor, attrs) do
-    with {:ok, icon} <- ref_icon(Map.get(attrs, :icon_blake3)) do
+    with {:ok, refs, attrs} <- Images.ref(attrs) do
       case run_structure(guild_id, &Commands.update_guild(&1, actor, attrs)) do
         {:ok, guild} ->
           {:ok, guild}
 
         {:error, _} = error ->
-          release_icon(icon)
+          Images.release(refs)
           error
       end
     end
@@ -274,25 +288,6 @@ defmodule Kitsulan.Guilds do
       nil -> {:error, Error.new(:not_found, "инвайт недействителен или исчерпан")}
       guild_id -> run(guild_id, command)
     end
-  end
-
-  # Значок: 32 байта — новая картинка, ссылка на неё; пусто или нет — ссылки не нужно.
-  defp ref_icon(nil), do: {:ok, nil}
-  defp ref_icon(""), do: {:ok, nil}
-
-  defp ref_icon(<<_::binary-size(32)>> = hash) do
-    with :ok <-
-           Files.profile_image(hash, Instance.limits().max_profile_image_bytes, "icon_blake3"),
-         do: {:ok, hash}
-  end
-
-  defp ref_icon(_other), do: {:error, Error.invalid("icon_blake3", "32 байта BLAKE3")}
-
-  defp release_icon(nil), do: :ok
-
-  defp release_icon(hash) do
-    {:ok, :ok} = Repo.transaction(fn -> Files.release_profile_images!([hash]) end)
-    :ok
   end
 
   defp guild_count_ok(user_id) do

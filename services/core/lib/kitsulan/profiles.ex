@@ -54,7 +54,7 @@ defmodule Kitsulan.Profiles do
       hash = Map.fetch!(attrs, field)
 
       case Files.profile_image(hash, max, Atom.to_string(field)) do
-        :ok -> {:cont, {:ok, [hash | done]}}
+        {:ok, _size} -> {:cont, {:ok, [hash | done]}}
         {:error, error} -> {:halt, {:error, error, done}}
       end
     end)

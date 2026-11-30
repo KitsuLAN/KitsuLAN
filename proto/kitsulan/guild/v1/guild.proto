@@ -84,6 +84,31 @@ message Guild {
   // Через сколько дней без входа владельца передать владение: 30, 90 или 180;
   // 0 — за отсутствие не передавать.
   uint32 inherit_after_days = 10;
+  // Картинки сообщества (Р289) — там же, где значок (`kitsulan:instance`);
+  // пусто — нет. Размеры — из Kitsunebi: по ним клиент держит пропорции.
+  // Баннер — над списком каналов.
+  bytes banner_blake3 = 11;
+  uint32 banner_width = 12;
+  uint32 banner_height = 13;
+  // Баннер отдельным блоком, а не фоном шапки списка каналов.
+  bool detached_banner = 14;
+  // Заставка — фон страницы и окна приглашения.
+  bytes splash_blake3 = 15;
+  uint32 splash_width = 16;
+  uint32 splash_height = 17;
+  SplashCardAlignment splash_card_alignment = 18;
+  // Фон карточки приглашения в чате.
+  bytes embed_splash_blake3 = 19;
+  uint32 embed_splash_width = 20;
+  uint32 embed_splash_height = 21;
+}
+
+// Где карточка приглашения на заставке.
+enum SplashCardAlignment {
+  SPLASH_CARD_ALIGNMENT_UNSPECIFIED = 0;
+  SPLASH_CARD_ALIGNMENT_CENTER = 1;
+  SPLASH_CARD_ALIGNMENT_LEFT = 2;
+  SPLASH_CARD_ALIGNMENT_RIGHT = 3;
 }
 
 enum ChannelKind {
@@ -381,6 +406,14 @@ message UpdateGuildRequest {
   optional kitsulan.settings.v1.NotificationLevel default_notification_level = 5;
   optional bool invites_paused = 6;
   optional bool join_from_home = 7;
+  // Баннер, заставка и фон карточки (Р289) — как значок: загрузка по
+  // `RequestProfileImageUpload` с видом `GUILD_*`, пусто — убрать, ошибка — у
+  // своего поля.
+  optional bytes banner_blake3 = 8;
+  optional bytes splash_blake3 = 9;
+  optional bytes embed_splash_blake3 = 10;
+  optional bool detached_banner = 11;
+  optional SplashCardAlignment splash_card_alignment = 12;
 }
 
 message UpdateGuildResponse {
@@ -725,6 +758,16 @@ message GetInviteResponse {
   GuildPreview preview = 2;
   // Кто пригласил; нет — автор удалён.
   kitsulan.identity.v1.User inviter = 3;
+  // Значок и заставка сообщества для страницы приглашения до входа (Р289):
+  // адрес с паспортом на чтение ровно этого файла, на час.
+  repeated PublicImage public_images = 4;
+}
+
+// Картинка, которую можно показать без входа: адрес с паспортом на один файл.
+message PublicImage {
+  bytes blake3 = 1;
+  string url = 2;
+  int64 expires_at_ms = 3;
 }
 
 message ListInvitesRequest {

@@ -349,6 +349,11 @@ enum ProfileImageKind {
   PROFILE_IMAGE_KIND_BANNER = 2;
   // Значок сообщества (Р282).
   PROFILE_IMAGE_KIND_GUILD_ICON = 3;
+  // Баннер, заставка приглашения и фон карточки приглашения в чате (Р289) —
+  // по тем же правилам, что значок.
+  PROFILE_IMAGE_KIND_GUILD_BANNER = 4;
+  PROFILE_IMAGE_KIND_GUILD_SPLASH = 5;
+  PROFILE_IMAGE_KIND_GUILD_EMBED_SPLASH = 6;
 }
 
 message RequestProfileImageUploadRequest {
@@ -356,7 +361,7 @@ message RequestProfileImageUploadRequest {
   // Размер файла; больше `InstanceLimits.max_profile_image_bytes` —
   // INVALID_ARGUMENT.
   uint64 size_bytes = 2;
-  // Только для `GUILD_ICON` (Р282): сообщество, чей значок меняют, — нужно
+  // Только для `GUILD_*` (Р282, Р289): сообщество, чью картинку меняют, — нужно
   // право `manage_guild` в нём, иначе PERMISSION_DENIED (сообщества нет —
   // NOT_FOUND). 0 — значок нового сообщества: человек ещё может создавать
   // сообщества. Отказ — до загрузки; окончательно право проверяет

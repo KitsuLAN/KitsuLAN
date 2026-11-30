@@ -18,6 +18,7 @@ defmodule Kitsulan.Guilds.Commands do
     Ban,
     Channel,
     Heirs,
+    Images,
     Invite,
     Lobby,
     Member,
@@ -31,6 +32,7 @@ defmodule Kitsulan.Guilds.Commands do
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.Stream
 
+  @image_keys Kitsulan.Guilds.Images.keys()
   @max_channels 500
   @max_roles 250
   @max_guilds_per_user 100
@@ -42,25 +44,14 @@ defmodule Kitsulan.Guilds.Commands do
   def update_guild(%State{} = state, actor, attrs) do
     with :ok <- require_guild(state, actor, :manage_guild),
          {:ok, changes} <- guild_changes(attrs) do
+      changes = changes ++ Images.changes(attrs)
       guild = state.guild |> Ecto.Changeset.change(changes) |> Repo.update!()
 
-      # Команда структуры — в транзакции: отпуск значка уходит вместе с записью.
-      Files.release_profile_images!(released_icons(state.guild.icon_blake3, attrs))
+      # Команда структуры — в транзакции: отпуск картинок (Р282, Р289) уходит вместе с записью.
+      Files.release_profile_images!(Images.released(state.guild, attrs))
       {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}]}
     end
   end
-
-  # Значок (Р282): ссылку на присланный поставил `Guilds.update_guild/3`. Заменённый или убранный —
-  # отпустить; прислали тот же, что стоит, — отпустить лишнюю ссылку на него.
-  defp released_icons(old, %{icon_blake3: new}) when is_binary(new) do
-    cond do
-      new == old -> [new]
-      old == nil -> []
-      true -> [old]
-    end
-  end
-
-  defp released_icons(_old, _attrs), do: []
 
   @doc "Есть ли у участника право `manage_guild` — до загрузки значка (Р282)."
   def may_manage(%State{} = state, actor) do
@@ -1229,11 +1220,16 @@ defmodule Kitsulan.Guilds.Commands do
       {:description, description}, {:ok, changes} ->
         {:cont, {:ok, [description: String.slice(description, 0, 1024)] ++ changes}}
 
-      {:icon_blake3, ""}, {:ok, changes} ->
-        {:cont, {:ok, [icon_blake3: nil] ++ changes}}
+      # Картинки и их размеры пишет `Images.changes/1` (Р282, Р289).
+      {key, _value}, acc when key in @image_keys ->
+        {:cont, acc}
 
-      {:icon_blake3, icon}, {:ok, changes} ->
-        {:cont, {:ok, [icon_blake3: icon] ++ changes}}
+      {:detached_banner, detached}, {:ok, changes} ->
+        {:cont, {:ok, [detached_banner: detached] ++ changes}}
+
+      {:splash_card_alignment, alignment}, {:ok, changes}
+      when alignment in [:center, :left, :right] ->
+        {:cont, {:ok, [splash_card_alignment: alignment] ++ changes}}
 
       {:default_notification_level, level}, {:ok, changes}
       when level in [:inherit, :all, :mentions, :none] ->

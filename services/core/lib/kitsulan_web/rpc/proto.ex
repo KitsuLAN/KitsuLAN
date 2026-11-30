@@ -139,6 +139,12 @@ defmodule KitsulanWeb.Rpc.Proto do
   def notification_level(value), do: from_proto(@notification_levels, value)
   def overwrite_target(value), do: from_proto(@overwrite_targets, value)
 
+  @splash_alignments %{
+    center: :SPLASH_CARD_ALIGNMENT_CENTER,
+    left: :SPLASH_CARD_ALIGNMENT_LEFT,
+    right: :SPLASH_CARD_ALIGNMENT_RIGHT
+  }
+
   def guild(guild) do
     %Kitsulan.Guild.V1.Guild{
       guild_id: guild.id,
@@ -151,7 +157,19 @@ defmodule KitsulanWeb.Rpc.Proto do
       invites_paused: guild.invites_paused,
       join_from_home: guild.join_from_home,
       heir_ids: guild.heir_ids,
-      inherit_after_days: guild.inherit_after_days
+      inherit_after_days: guild.inherit_after_days,
+      # Картинки сообщества (Р289).
+      banner_blake3: guild.banner_blake3 || "",
+      banner_width: guild.banner_width || 0,
+      banner_height: guild.banner_height || 0,
+      detached_banner: guild.detached_banner,
+      splash_blake3: guild.splash_blake3 || "",
+      splash_width: guild.splash_width || 0,
+      splash_height: guild.splash_height || 0,
+      splash_card_alignment: Map.fetch!(@splash_alignments, guild.splash_card_alignment),
+      embed_splash_blake3: guild.embed_splash_blake3 || "",
+      embed_splash_width: guild.embed_splash_width || 0,
+      embed_splash_height: guild.embed_splash_height || 0
     }
   end
 
