@@ -106,7 +106,9 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 		app_public: {
 			branding: {
 				product_name: info.instance?.name || null,
-				icon_url: null,
+				// Визитка (Р111, Р291): значок над формой входа и фон за ней — до входа, по адресу на один файл.
+				icon_url: publicImageUrl(info, info.instance?.iconBlake3),
+				sign_in_backdrop_url: publicImageUrl(info, info.instance?.backgroundBlake3),
 				symbol_url: null,
 				logo_url: null,
 				wordmark_url: null,
@@ -119,6 +121,16 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 		},
 	};
 }
+
+/** Гостевой адрес картинки визитки из ответа ядра; картинки нет — `null`. */
+function publicImageUrl(info: GetInstanceInfoResponse, blake3: Uint8Array | undefined): string | null {
+	if (blake3 === undefined || blake3.length === 0) return null;
+	const image = info.publicImages.find((candidate) => equalBytes(candidate.blake3, blake3));
+	return image?.url || null;
+}
+
+const equalBytes = (a: Uint8Array, b: Uint8Array): boolean =>
+	a.length === b.length && a.every((byte, index) => byte === b[index]);
 
 // «По приглашению» у Fluxer — закрытая регистрация, куда входят по инвайту.
 function registrationMode(mode: RegistrationMode): 'open' | 'closed' {

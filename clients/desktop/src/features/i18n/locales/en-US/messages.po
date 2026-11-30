@@ -39412,3 +39412,18 @@ msgstr "Heir #{position}"
 #: src/kitsulan/files/AttachmentSpoiler.ts
 msgid "Could not change the spoiler"
 msgstr "Could not change the spoiler"
+
+#. Instance icon field in the home page editor.
+#: src/kitsulan/home/InstanceImages.tsx
+msgid "Instance icon"
+msgstr "Instance icon"
+
+#. Hint under the instance icon field in the home page editor.
+#: src/kitsulan/home/InstanceImages.tsx
+msgid "Shown on the sign-in screen and in the instance column."
+msgstr "Shown on the sign-in screen and in the instance column."
+
+#. Hint under the sign-in background field in the home page editor.
+#: src/kitsulan/home/InstanceImages.tsx
+msgid "Behind the sign-in and registration forms."
+msgstr "Behind the sign-in and registration forms."

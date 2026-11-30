@@ -2,6 +2,7 @@
 
 import {PRODUCT_NAME} from '@app/features/app/config/ProductConstants';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/RuntimeConfigSnapshot';
+import {instanceFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
 import {isOfficialInstanceHost} from '@fluxer/instance_bootstrap/src/OfficialInstance';
 
 type BrandingSnapshot = Pick<
@@ -50,6 +51,11 @@ function instanceAssetOrigins(snapshot: BrandingSnapshot): ReadonlySet<string> {
 		if (origin != null && origin !== 'null') {
 			origins.add(origin);
 		}
+	}
+	// KitsuLAN: значок и фон экрана входа лежат на узле Kitsunebi инстанса (Р291).
+	const files = originOf(instanceFilesUrl(snapshot.apiEndpoint));
+	if (files != null && files !== 'null') {
+		origins.add(files);
 	}
 	return origins;
 }

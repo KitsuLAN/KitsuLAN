@@ -3,9 +3,8 @@
 // (Р282). Fluxer шлёт картинку data URL в теле запроса; мост грузит её в Kitsunebi по паспорту ядра и
 // отдаёт команде ядра BLAKE3. Ссылку на файл ставит ядро, когда команда проверит картинку.
 
-import {uploadWhole} from '@app/kitsulan/files/KitsunebiUpload';
+import {ProfileImageUploadFailed, uploadProfileImage} from '@app/kitsulan/files/ProfileImageUpload';
 import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
-import {bytesOfHex} from '@app/kitsulan/rest/Convert';
 import type {BridgeRequest} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
@@ -37,17 +36,11 @@ export async function imageField(
 	if (value === null) return new Uint8Array();
 	const blob = typeof value === 'string' ? dataUrlBlob(value) : null;
 	if (blob === null) throw invalidField(request, field, 'Неверная картинка');
-	const upload = await request.api.identity
-		.requestProfileImageUpload({kind, sizeBytes: BigInt(blob.size), guildId}, {signal: request.signal})
-		.catch((error: unknown) => {
-			throw imageError(request, error, field);
-		});
-	const {blake3} = await uploadWhole(upload.uploadUrl, upload.passport, blob, () => {}, request.signal).catch(
-		() => {
-			throw invalidField(request, field, 'Не удалось загрузить картинку');
-		},
-	);
-	return bytesOfHex(blake3);
+	return uploadProfileImage(request.api, kind, blob, {signal: request.signal, guildId}).catch((error: unknown) => {
+		throw error instanceof ProfileImageUploadFailed
+			? invalidField(request, field, 'Не удалось загрузить картинку')
+			: imageError(request, error, field);
+	});
 }
 
 /**

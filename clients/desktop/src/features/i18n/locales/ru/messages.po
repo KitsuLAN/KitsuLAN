@@ -39412,3 +39412,18 @@ msgstr "Наследник №{position}"
 #: src/kitsulan/files/AttachmentSpoiler.ts
 msgid "Could not change the spoiler"
 msgstr "Не удалось изменить спойлер"
+
+#. Instance icon field in the home page editor.
+#: src/kitsulan/home/InstanceImages.tsx
+msgid "Instance icon"
+msgstr "Значок инстанса"
+
+#. Hint under the instance icon field in the home page editor.
+#: src/kitsulan/home/InstanceImages.tsx
+msgid "Shown on the sign-in screen and in the instance column."
+msgstr "Виден на экране входа и в колонке инстансов."
+
+#. Hint under the sign-in background field in the home page editor.
+#: src/kitsulan/home/InstanceImages.tsx
+msgid "Behind the sign-in and registration forms."
+msgstr "За формами входа и регистрации."
