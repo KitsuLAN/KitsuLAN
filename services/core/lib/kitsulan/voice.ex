@@ -1,17 +1,19 @@
 defmodule Kitsulan.Voice do
   @moduledoc """
-  Голос инстанса (Ш7, `docs/REVIEW_voice.md`). Голосовое состояние живёт в процессах сообществ
-  (`Kitsulan.Guilds.Voice`, Р258); здесь — то, что выше одного сообщества:
+  Голос инстанса (Ш7, `docs/REVIEW_voice.md`). Голосовое состояние живёт в процессах мест
+  (Р258, `Kitsulan.Voice.Place`): голосовой канал — в процессе сообщества, звонок в личном канале
+  (Р283) — в процессе этого канала. Здесь — то, что выше одного места:
 
   - **Одно подключение на человека** (Р257): кто где в голосе — `claim/3`; новый вход выбивает
     прежний, где бы тот ни был. Здесь же — предел людей в голосе на инстанс (Р261).
   - **Сверка с LiveKit** раз в 30 с поверх вебхуков (Р128): комнаты и участники — процессам
-    сообществ, они сравнивают со своим состоянием. Три неудачи подряд — голосовое состояние
+    мест, они сравнивают со своим состоянием. Три неудачи подряд — голосовое состояние
     сбрасывается; сами звонки в LiveKit при этом не трогаются: звонок живёт дольше ядра.
-  - **Вебхуки** LiveKit — процессу сообщества по имени комнаты.
-  - **Имена:** комната — `kl-<ключ инстанса>-<сообщество>-<канал>` (Р128), участник —
-    `user_<человек>_<соединение>`: этот вид разбирает клиент Fluxer. В атрибутах участника —
-    подпись ядра (`kitsulan_proof`): по ней после перезапуска ядро узнаёт свои подключения.
+  - **Вебхуки** LiveKit — процессу места по имени комнаты.
+  - **Имена:** комната — `kl-<ключ инстанса>-<сообщество>-<канал>` (Р128; личный канал —
+    сообщество 0), участник — `user_<человек>_<соединение>`: этот вид разбирает клиент Fluxer.
+    В атрибутах участника — подпись ядра (`kitsulan_proof`): по ней после перезапуска ядро узнаёт
+    свои подключения.
   """
 
   use GenServer
@@ -20,6 +22,12 @@ defmodule Kitsulan.Voice do
 
   alias Kitsulan.Guilds.Server
   alias Kitsulan.Voice.{Keys, LiveKit}
+
+  @typedoc "Место голоса: сообщество или личный канал (`Kitsulan.Voice.Place`)."
+  @type place :: {:guild, non_neg_integer()} | {:direct, non_neg_integer()}
+
+  @typedoc "Отказ во входе."
+  @type reject :: :permission_denied | :channel_full | :instance_full | :unavailable
 
   @proof "kitsulan_proof"
   @max_failures 3
@@ -52,18 +60,24 @@ defmodule Kitsulan.Voice do
 
   # --- Имена ---
 
-  @doc "Имя комнаты голосового канала (Р128)."
-  @spec room(non_neg_integer(), non_neg_integer()) :: String.t()
-  def room(guild_id, channel_id), do: "#{room_prefix()}#{guild_id}-#{channel_id}"
+  @doc "Имя комнаты голосового канала места (Р128)."
+  @spec room(place(), non_neg_integer()) :: String.t()
+  def room(place, channel_id), do: "#{room_prefix()}#{guild_id(place)}-#{channel_id}"
 
-  @doc "Комната этого инстанса → `{сообщество, канал}`."
-  @spec parse_room(String.t()) :: {:ok, non_neg_integer(), non_neg_integer()} | :error
+  @doc "Сообщество места для контракта: у личного канала — 0."
+  @spec guild_id(place()) :: non_neg_integer()
+  def guild_id({:guild, guild_id}), do: guild_id
+  def guild_id({:direct, _channel_id}), do: 0
+
+  @doc "Комната этого инстанса → `{место, канал}`."
+  @spec parse_room(String.t()) :: {:ok, place(), non_neg_integer()} | :error
   def parse_room(name) when is_binary(name) do
     with rest when is_binary(rest) <- strip(name, room_prefix()),
          [guild, channel] <- String.split(rest, "-"),
          {guild_id, ""} <- Integer.parse(guild),
-         {channel_id, ""} <- Integer.parse(channel) do
-      {:ok, guild_id, channel_id}
+         {channel_id, ""} <- Integer.parse(channel),
+         {:ok, place} <- place_of(guild_id, channel_id) do
+      {:ok, place, channel_id}
     else
       _ -> :error
     end
@@ -76,6 +90,10 @@ defmodule Kitsulan.Voice do
       (Kitsulan.Instance.Key.public_key() |> Base.encode16(case: :lower) |> binary_part(0, 16)) <>
       "-"
   end
+
+  # Сообщество 0 — личный канал (Р283): его звонки — следующей частью.
+  defp place_of(0, _channel_id), do: :error
+  defp place_of(guild_id, _channel_id), do: {:ok, {:guild, guild_id}}
 
   defp strip(name, prefix) do
     if String.starts_with?(name, prefix),
@@ -160,14 +178,14 @@ defmodule Kitsulan.Voice do
   # --- Одно подключение на человека (Р257) ---
 
   @doc """
-  Человек входит в голос в сообществе `guild_id` соединением `connection_id`. Ответ — прежнее
+  Человек входит в голос в месте `place` соединением `connection_id`. Ответ — прежнее
   подключение человека (его выбивает вызывающий) или `nil`; на инстансе уже предел людей —
   `{:error, :instance_full}`.
   """
-  @spec claim(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
-          {:ok, {non_neg_integer(), non_neg_integer()} | nil} | {:error, :instance_full}
-  def claim(user_id, guild_id, connection_id),
-    do: GenServer.call(__MODULE__, {:claim, user_id, guild_id, connection_id})
+  @spec claim(non_neg_integer(), place(), non_neg_integer()) ::
+          {:ok, {place(), non_neg_integer()} | nil} | {:error, :instance_full}
+  def claim(user_id, place, connection_id),
+    do: GenServer.call(__MODULE__, {:claim, user_id, place, connection_id})
 
   @doc "Подключение закончилось; другое, новее, не трогается."
   @spec release(non_neg_integer(), non_neg_integer()) :: :ok
@@ -179,18 +197,25 @@ defmodule Kitsulan.Voice do
 
   # --- Вебхук ---
 
-  @doc "Событие вебхука LiveKit (уже проверенное) — процессу сообщества."
+  @doc """
+  Событие голоса процессу места: от LiveKit, сверки или другого места (`{:kick, …}`). Процесса
+  места нет и не будет — `:not_found`.
+  """
+  @spec event(place(), term()) :: :ok | :not_found
+  def event({:guild, guild_id}, event), do: Server.voice_event(guild_id, event)
+
+  @doc "Событие вебхука LiveKit (уже проверенное) — процессу места."
   @spec webhook(map()) :: :ok
   def webhook(%{"event" => event} = body) do
     room = get_in(body, ["room", "name"])
 
-    with {:ok, guild_id, channel_id} <- parse_room(room) do
+    with {:ok, place, channel_id} <- parse_room(room) do
       case event do
         event
         when event in ["participant_joined", "participant_left", "participant_connection_aborted"] ->
           with {:ok, participant} <- participant(room, body["participant"] || %{}) do
             kind = if event == "participant_joined", do: :joined, else: :left
-            deliver(guild_id, room, participant, {kind, channel_id, participant})
+            deliver(place, room, participant, {kind, channel_id, participant})
           end
 
         # `room_finished` и дорожки не нужны: уход каждого приходит `participant_left`, флаги
@@ -205,9 +230,9 @@ defmodule Kitsulan.Voice do
 
   def webhook(_body), do: :ok
 
-  # Сообщества уже нет — участника из его комнаты прочь.
-  defp deliver(guild_id, room, participant, event) do
-    case Server.voice_event(guild_id, event) do
+  # Места уже нет — участника из его комнаты прочь.
+  defp deliver(place, room, participant, event) do
+    case event(place, event) do
       :ok -> :ok
       :not_found -> async(fn -> LiveKit.remove_participant(room, participant.identity) end)
     end
@@ -222,15 +247,15 @@ defmodule Kitsulan.Voice do
   end
 
   @impl true
-  def handle_call({:claim, user_id, guild_id, connection_id}, _from, state) do
+  def handle_call({:claim, user_id, place, connection_id}, _from, state) do
     previous = Map.get(state.claims, user_id)
     max = config(:max_participants) || 0
 
     if previous == nil and max > 0 and map_size(state.claims) >= max do
       {:reply, {:error, :instance_full}, state}
     else
-      claims = Map.put(state.claims, user_id, {guild_id, connection_id})
-      previous = if previous == {guild_id, connection_id}, do: nil, else: previous
+      claims = Map.put(state.claims, user_id, {place, connection_id})
+      previous = if previous == {place, connection_id}, do: nil, else: previous
       {:reply, {:ok, previous}, %{state | claims: claims}}
     end
   end
@@ -239,7 +264,7 @@ defmodule Kitsulan.Voice do
   def handle_cast({:release, user_id, connection_id}, state) do
     claims =
       case state.claims do
-        %{^user_id => {_guild, ^connection_id}} -> Map.delete(state.claims, user_id)
+        %{^user_id => {_place, ^connection_id}} -> Map.delete(state.claims, user_id)
         claims -> claims
       end
 
@@ -271,14 +296,14 @@ defmodule Kitsulan.Voice do
 
   defp interval, do: config(:reconcile_interval_ms) || 30_000
 
-  # Комнаты этого инстанса и их участники: сообщество → канал → участники.
+  # Комнаты этого инстанса и их участники: место → канал → участники.
   defp fetch_rooms do
     with {:ok, rooms} <- LiveKit.list_rooms() do
       Enum.reduce_while(rooms, {:ok, %{}}, fn room, {:ok, acc} ->
-        with {:ok, guild_id, channel_id} <- parse_room(room["name"]),
+        with {:ok, place, channel_id} <- parse_room(room["name"]),
              {:ok, participants} <- LiveKit.list_participants(room["name"]) do
           parsed = for p <- participants, {:ok, p} <- [participant(room["name"], p)], do: p
-          {:cont, {:ok, put_in(acc, [Access.key(guild_id, %{}), channel_id], parsed)}}
+          {:cont, {:ok, put_in(acc, [Access.key(place, %{}), channel_id], parsed)}}
         else
           :error -> {:cont, {:ok, acc}}
           error -> {:halt, error}
@@ -288,14 +313,14 @@ defmodule Kitsulan.Voice do
   end
 
   defp reconciled(state, {:ok, rooms}) do
-    guilds = MapSet.new(Map.keys(rooms) ++ for({_user, {guild, _}} <- state.claims, do: guild))
+    places = MapSet.new(Map.keys(rooms) ++ for({_user, {place, _}} <- state.claims, do: place))
 
-    for guild_id <- guilds do
-      channels = Map.get(rooms, guild_id, %{})
+    for place <- places do
+      channels = Map.get(rooms, place, %{})
 
-      if Server.voice_event(guild_id, {:reconcile, channels}) == :not_found do
+      if event(place, {:reconcile, channels}) == :not_found do
         for {channel_id, participants} <- channels, p <- participants do
-          room = room(guild_id, channel_id)
+          room = room(place, channel_id)
           async(fn -> LiveKit.remove_participant(room, p.identity) end)
         end
       end
@@ -311,8 +336,8 @@ defmodule Kitsulan.Voice do
     if failures >= @max_failures and state.claims != %{} do
       # Не знаем, кто в голосе: состояние — прочь из интерфейса. Звонки в LiveKit не трогаем —
       # станет доступен, и сверка вернёт их.
-      for guild_id <- state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
-          do: Server.voice_event(guild_id, :lost)
+      for place <- state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
+          do: event(place, :lost)
 
       %{state | failures: failures, claims: %{}}
     else

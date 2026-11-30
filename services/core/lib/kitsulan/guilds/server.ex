@@ -242,9 +242,7 @@ defmodule Kitsulan.Guilds.Server do
               watchers: state.watchers,
               member_lists: state.member_lists,
               lists: state.lists,
-              voice: state.voice,
-              voice_ended: state.voice_ended,
-              voice_strays: state.voice_strays
+              voice: state.voice
           }
 
           {:reply, {:error, Error.new(:internal, "команда гильдии упала")},
@@ -413,11 +411,11 @@ defmodule Kitsulan.Guilds.Server do
 
   # Простой: без подписанных сессий и без голоса процесс не нужен. Голос держит процесс и без
   # сессий: шлюз у людей мог оборваться, а звонок идёт.
-  def handle_info(:timeout, %State{sessions: sessions, voice: voice} = state)
-      when map_size(sessions) == 0 and map_size(voice) == 0,
-      do: {:stop, :normal, state}
-
-  def handle_info(:timeout, state), do: {:noreply, state, @idle_ms}
+  def handle_info(:timeout, %State{sessions: sessions, voice: voice} = state) do
+    if map_size(sessions) == 0 and Kitsulan.Voice.Connections.empty?(voice),
+      do: {:stop, :normal, state},
+      else: {:noreply, state, @idle_ms}
+  end
 
   defp session_down(state, session) do
     state = drop_member_list(state, session)
