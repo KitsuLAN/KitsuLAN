@@ -221,7 +221,12 @@ message SubscribeMemberList {
 // Флаги — тот же кадр с тем же каналом и `connection_id`; выход —
 // `channel_id` = 0. Кадр с чужим или устаревшим `connection_id` ядро
 // отбрасывает.
+//
+// Звонок в личном канале (Р283) — тот же кадр с `guild_id` = 0 и id личного
+// канала: войти может участник канала, которому можно писать собеседнику
+// (`DirectChannel.can_send`, Р285).
 message UpdateVoiceState {
+  // 0 — личный канал.
   fixed64 guild_id = 1;
   // 0 — выйти.
   fixed64 channel_id = 2;
@@ -309,6 +314,9 @@ message Synced {
   // Билет на аватары и баннеры (Р22) — сразу, до первой отрисовки людей; нет —
   // вложений на инстансе нет. Свежий — `GetProfileImagesTicket`.
   kitsulan.identity.v1.ProfileImagesTicket profile_images = 16;
+  // Звонки, идущие в личных каналах пользователя (Р283): после
+  // переподключения клиент видит их сразу.
+  repeated DirectCall direct_calls = 17;
 }
 
 // Сообщество в `Synced`.
@@ -415,6 +423,9 @@ message Event {
     AccountSecurityUpdated account_security_updated = 36;
     // Мимолётное: на сервере новая сборка веб-клиента.
     ClientUpdate client_update = 37;
+    // Мимолётные: звонок в личном канале (Р283).
+    DirectCallUpdated direct_call_updated = 38;
+    DirectCallEnded direct_call_ended = 39;
   }
 }
 
@@ -707,9 +718,11 @@ message MemberListUpdate {
 }
 
 // Голосовое состояние человека (Ш7, Р258): в каком голосовом канале и с
-// какими флагами. Живёт в процессе сообщества, без базы; после перезапуска
-// ядра восстанавливается из LiveKit.
+// какими флагами. Живёт в процессе сообщества или личного канала, без базы;
+// после перезапуска ядра восстанавливается из LiveKit.
 message VoiceState {
+  // 0 — звонок в личном канале (Р283): модераторов и прав там нет, `mute`,
+  // `deaf` и `suppress` всегда ложь, `member` пусто.
   fixed64 guild_id = 1;
   // 0 — вышел.
   fixed64 channel_id = 2;
@@ -743,6 +756,7 @@ message VoiceStateUpdated {
 // подключиться к LiveKit. Приходит и при переносе модератором — с новым
 // каналом.
 message VoiceServerUpdated {
+  // 0 — личный канал.
   fixed64 guild_id = 1;
   fixed64 channel_id = 2;
   fixed64 connection_id = 3;
@@ -754,7 +768,8 @@ message VoiceServerUpdated {
 
 enum VoiceRejectReason {
   VOICE_REJECT_REASON_UNSPECIFIED = 0;
-  // Нет `view_channel` или `connect`, или это не голосовой канал.
+  // Нет `view_channel` или `connect`, или это не голосовой канал; в личном
+  // канале — не участник или писать собеседнику нельзя.
   VOICE_REJECT_REASON_PERMISSION_DENIED = 1;
   // В канале уже `Channel.user_limit` человек.
   VOICE_REJECT_REASON_CHANNEL_FULL = 2;
@@ -769,6 +784,32 @@ message VoiceRejected {
   fixed64 guild_id = 1;
   fixed64 channel_id = 2;
   VoiceRejectReason reason = 3;
+}
+
+// Звонок в личном канале (Р283): идёт, пока кто-то в голосе канала или
+// кому-то звонят. Вызов (`direct.v1.RingDirectCall`) звенит собеседнику на
+// всех его устройствах 30 секунд или пока он не войдёт, не откажется
+// (`StopDirectCallRinging`) или звонящий не отменит вызов. Звонок кончается,
+// когда из голоса ушёл последний и никому не звонят.
+message DirectCall {
+  fixed64 channel_id = 1;
+  // Сообщение-звонок в истории канала (Р284); 0 — его нет.
+  fixed64 message_id = 2;
+  // Кому сейчас звонят.
+  repeated fixed64 ringing = 3;
+  // Кто в голосе звонка — весь список: кого в нём нет, того в звонке нет.
+  repeated VoiceState voice_states = 4;
+}
+
+// Мимолётное: звонок начался или изменился. Обоим участникам канала, если
+// канал им виден; вызов делает канал видимым собеседнику.
+message DirectCallUpdated {
+  DirectCall call = 1;
+}
+
+// Мимолётное: звонок кончился.
+message DirectCallEnded {
+  fixed64 channel_id = 1;
 }
 
 // Поток дошёл до версии (Ш5.3б): приходит следом за событиями изменения

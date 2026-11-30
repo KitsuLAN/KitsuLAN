@@ -455,6 +455,8 @@ impl<S: Store> Model<S> {
             client_build: synced.client_build,
             // Билет на аватары и баннеры (Р22) — из каждого `Synced`, до первой отрисовки людей.
             profile_images: synced.profile_images,
+            // Идущие звонки в личных каналах (Р283) — мимолётное, модели хранить нечего.
+            direct_calls: synced.direct_calls,
         }
     }
 

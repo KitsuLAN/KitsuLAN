@@ -1,5 +1,8 @@
 defmodule Kitsulan.Direct.State do
-  @moduledoc "Состояние личного канала в его процессе: два участника и глушение «печатает…»."
+  @moduledoc """
+  Состояние личного канала в его процессе: два участника, глушение «печатает…» и звонок (Р283) —
+  голосовые подключения (`Kitsulan.Voice.Connections`) и вызов (`Kitsulan.Direct.Call`).
+  """
 
   import Ecto.Query
 
@@ -9,10 +12,18 @@ defmodule Kitsulan.Direct.State do
   @type t :: %__MODULE__{
           channel_id: non_neg_integer(),
           participants: %{non_neg_integer() => Participant.t()},
-          typing: %{non_neg_integer() => integer()}
+          typing: %{non_neg_integer() => integer()},
+          voice: Kitsulan.Voice.Connections.t(),
+          call: Kitsulan.Direct.Call.t() | nil
         }
 
-  defstruct [:channel_id, participants: %{}, typing: %{}]
+  defstruct [
+    :channel_id,
+    participants: %{},
+    typing: %{},
+    voice: %Kitsulan.Voice.Connections{},
+    call: nil
+  ]
 
   @spec load(non_neg_integer()) :: {:ok, t()} | :not_found
   def load(channel_id) do

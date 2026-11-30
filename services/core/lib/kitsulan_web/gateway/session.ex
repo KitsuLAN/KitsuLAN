@@ -71,7 +71,10 @@ defmodule KitsulanWeb.Gateway.Session do
     # гильдии, чьи голосовые события ушли в никуда без соединения, — после `Resumed`
     # клиент получит их голос заново, с уходами.
     voice_sent: %{},
-    voice_stale: MapSet.new()
+    voice_stale: MapSet.new(),
+    # Звонки в личных каналах (Р283), чьи события ушли в никуда без соединения: после
+    # `Resumed` — звонок заново или его конец.
+    calls_stale: MapSet.new()
   ]
 
   # --- Входы для соединения ---
@@ -241,7 +244,9 @@ defmodule KitsulanWeb.Gateway.Session do
         case Kitsulan.Files.ticket(user_id, Kitsulan.Files.profile_namespace()) do
           {:ok, ticket} -> KitsulanWeb.Rpc.Proto.profile_images_ticket(ticket)
           {:error, _} -> nil
-        end
+        end,
+      # Идущие звонки в личных каналах (Р283).
+      direct_calls: Kitsulan.Direct.calls(Enum.map(direct, & &1.participant.channel_id))
     }
 
     frame = Wire.synced(state.id, state.user, account, guilds, ids, heads, views, home)
@@ -336,9 +341,28 @@ defmodule KitsulanWeb.Gateway.Session do
 
   def handle_cast({:voice, frame}, state) do
     reply =
-      if Map.has_key?(state.guilds, frame.guild_id),
-        do: GuildServer.voice_update(frame.guild_id, self(), state.user.id, frame),
-        else: {:error, :permission_denied}
+      cond do
+        # Выход из звонка в личном канале (Р283): клиент канала не называет — он там, где
+        # подключение человека.
+        frame.guild_id == 0 and frame.channel_id == 0 ->
+          case Kitsulan.Voice.claimed(state.user.id) do
+            {{:direct, channel_id}, _connection_id} ->
+              Kitsulan.Direct.Server.voice_update(channel_id, self(), state.user.id, frame)
+
+            _ ->
+              {:ok, :updated}
+          end
+
+        # Звонок в личном канале (Р283): пускать ли — решает процесс канала.
+        frame.guild_id == 0 ->
+          Kitsulan.Direct.Server.voice_update(frame.channel_id, self(), state.user.id, frame)
+
+        Map.has_key?(state.guilds, frame.guild_id) ->
+          GuildServer.voice_update(frame.guild_id, self(), state.user.id, frame)
+
+        true ->
+          {:error, :permission_denied}
+      end
 
     case reply do
       {:ok, {:server, info}} ->
@@ -544,6 +568,32 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, state}
   end
 
+  # Звонок в личном канале (Р283) — мимолётное. Без соединения — запомнить канал: после
+  # `Resumed` звонок придёт заново целиком (список голоса в нём полный).
+  def handle_info({:direct_voice_state, channel_id, _view}, %{connection: nil} = state),
+    do: {:noreply, call_stale(state, channel_id)}
+
+  def handle_info({:direct_voice_state, _channel_id, view}, state) do
+    ephemeral(state, Wire.voice_state_updated(view))
+    {:noreply, state}
+  end
+
+  def handle_info({:direct_call, view}, %{connection: nil} = state),
+    do: {:noreply, call_stale(state, view.channel_id)}
+
+  def handle_info({:direct_call, view}, state) do
+    ephemeral(state, Wire.direct_call_updated(view))
+    {:noreply, state}
+  end
+
+  def handle_info({:direct_call_ended, channel_id}, %{connection: nil} = state),
+    do: {:noreply, call_stale(state, channel_id)}
+
+  def handle_info({:direct_call_ended, channel_id}, state) do
+    ephemeral(state, Wire.direct_call_ended(channel_id))
+    {:noreply, state}
+  end
+
   def handle_info(:device_revoked, state) do
     close(state, 4009, "устройство отозвано")
     {:stop, :normal, state}
@@ -724,9 +774,32 @@ defmodule KitsulanWeb.Gateway.Session do
 
     counts = for {guild_id, {m, o}} <- state.counts_stale, do: Wire.guild_counts(guild_id, m, o)
     {voice, state} = voice_resync(state)
-    frames = for kind <- presence ++ counts ++ voice, do: Wire.encode(Wire.event(0, kind))
+    calls = calls_resync(state)
 
-    {frames, %{state | presence_sent: sent, presence_stale: MapSet.new(), counts_stale: %{}}}
+    frames =
+      for kind <- presence ++ counts ++ voice ++ calls, do: Wire.encode(Wire.event(0, kind))
+
+    {frames,
+     %{
+       state
+       | presence_sent: sent,
+         presence_stale: MapSet.new(),
+         counts_stale: %{},
+         calls_stale: MapSet.new()
+     }}
+  end
+
+  defp call_stale(state, channel_id),
+    do: %{state | calls_stale: MapSet.put(state.calls_stale, channel_id)}
+
+  # Звонки, чьи события пропали: идёт — целиком, нет — конец.
+  defp calls_resync(state) do
+    for channel_id <- state.calls_stale do
+      case Kitsulan.Direct.Server.call_view(channel_id) do
+        nil -> Wire.direct_call_ended(channel_id)
+        view -> Wire.direct_call_updated(view)
+      end
+    end
   end
 
   # --- Голос (Ш7) ---

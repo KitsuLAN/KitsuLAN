@@ -8,6 +8,11 @@ defmodule KitsulanWeb.Rpc.DirectService do
   alias KitsulanWeb.Rpc.Proto
 
   rpc "OpenDirectChannel", V1.OpenDirectChannelRequest, V1.OpenDirectChannelResponse
+  rpc "RingDirectCall", V1.RingDirectCallRequest, V1.RingDirectCallResponse
+
+  rpc "StopDirectCallRinging",
+      V1.StopDirectCallRingingRequest,
+      V1.StopDirectCallRingingResponse
 
   def open_direct_channel(%V1.OpenDirectChannelRequest{} = r, ctx) do
     with {:ok, view} <- Direct.open(ctx.user.id, r.user_id) do
@@ -18,5 +23,16 @@ defmodule KitsulanWeb.Rpc.DirectService do
          peer: Proto.user(view.peer)
        }}
     end
+  end
+
+  # Звонок в личном канале (Р283).
+  def ring_direct_call(%V1.RingDirectCallRequest{} = r, ctx) do
+    with {:ok, _} <- Direct.ring(r.channel_id, ctx.user.id),
+         do: {:ok, %V1.RingDirectCallResponse{}}
+  end
+
+  def stop_direct_call_ringing(%V1.StopDirectCallRingingRequest{} = r, ctx) do
+    with {:ok, _} <- Direct.stop_ringing(r.channel_id, ctx.user.id, r.user_ids),
+         do: {:ok, %V1.StopDirectCallRingingResponse{}}
   end
 end

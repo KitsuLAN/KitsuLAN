@@ -91,8 +91,8 @@ defmodule Kitsulan.Voice do
       "-"
   end
 
-  # Сообщество 0 — личный канал (Р283): его звонки — следующей частью.
-  defp place_of(0, _channel_id), do: :error
+  # Сообщество 0 — личный канал (Р283).
+  defp place_of(0, channel_id), do: {:ok, {:direct, channel_id}}
   defp place_of(guild_id, _channel_id), do: {:ok, {:guild, guild_id}}
 
   defp strip(name, prefix) do
@@ -187,6 +187,10 @@ defmodule Kitsulan.Voice do
   def claim(user_id, place, connection_id),
     do: GenServer.call(__MODULE__, {:claim, user_id, place, connection_id})
 
+  @doc "Где человек в голосе: `{место, соединение}` или `nil`."
+  @spec claimed(non_neg_integer()) :: {place(), non_neg_integer()} | nil
+  def claimed(user_id), do: GenServer.call(__MODULE__, {:claimed, user_id})
+
   @doc "Подключение закончилось; другое, новее, не трогается."
   @spec release(non_neg_integer(), non_neg_integer()) :: :ok
   def release(user_id, connection_id),
@@ -203,6 +207,9 @@ defmodule Kitsulan.Voice do
   """
   @spec event(place(), term()) :: :ok | :not_found
   def event({:guild, guild_id}, event), do: Server.voice_event(guild_id, event)
+
+  def event({:direct, channel_id}, event),
+    do: Kitsulan.Direct.Server.voice_event(channel_id, event)
 
   @doc "Событие вебхука LiveKit (уже проверенное) — процессу места."
   @spec webhook(map()) :: :ok
@@ -259,6 +266,9 @@ defmodule Kitsulan.Voice do
       {:reply, {:ok, previous}, %{state | claims: claims}}
     end
   end
+
+  def handle_call({:claimed, user_id}, _from, state),
+    do: {:reply, Map.get(state.claims, user_id), state}
 
   @impl true
   def handle_cast({:release, user_id, connection_id}, state) do

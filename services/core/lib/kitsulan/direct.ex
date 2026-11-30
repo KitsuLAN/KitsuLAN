@@ -143,6 +143,32 @@ defmodule Kitsulan.Direct do
     )
   end
 
+  # --- Звонок (Р283) ---
+
+  @doc "Позвонить собеседнику в личном канале (`Kitsulan.Direct.Call.ring/2`)."
+  @spec ring(non_neg_integer(), non_neg_integer()) :: {:ok, map()} | {:error, Error.t()}
+  def ring(channel_id, actor), do: Server.run(channel_id, &Kitsulan.Direct.Call.ring(&1, actor))
+
+  @doc "Перестать звонить (`Kitsulan.Direct.Call.stop_ringing/3`)."
+  @spec stop_ringing(non_neg_integer(), non_neg_integer(), [non_neg_integer()]) ::
+          {:ok, map()} | {:error, Error.t()}
+  def stop_ringing(channel_id, actor, user_ids),
+    do: Server.run(channel_id, &Kitsulan.Direct.Call.stop_ringing(&1, actor, user_ids))
+
+  @doc "Идущие звонки в этих личных каналах — для `Synced`."
+  @spec calls([non_neg_integer()]) :: [map()]
+  def calls(channel_ids), do: for(id <- channel_ids, call = Server.call_view(id), do: call)
+
+  @doc "Личный канал этих двоих, виден он кому-то или нет (звонок, Р283), — или `nil`."
+  @spec channel_between(non_neg_integer(), non_neg_integer()) :: non_neg_integer() | nil
+  def channel_between(user_id, peer_id) do
+    Repo.one(
+      from p in Participant,
+        where: p.user_id == ^user_id and p.peer_id == ^peer_id,
+        select: p.channel_id
+    )
+  end
+
   @doc "Кто видит пользователя собеседником: его каналы видимы им (Р52)."
   @spec peer_viewers(non_neg_integer()) :: [non_neg_integer()]
   def peer_viewers(user_id),
