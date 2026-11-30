@@ -164,20 +164,24 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     end
   end
 
-  # Аватар, баннер (30.11, Р22) и значок сообщества (Р282): паспорт загрузки одной картинки в
+  # Картинки сообщества (Р282, Р289): паспорт — с правом поставить их.
+  @guild_kinds [
+    :PROFILE_IMAGE_KIND_GUILD_ICON,
+    :PROFILE_IMAGE_KIND_GUILD_BANNER,
+    :PROFILE_IMAGE_KIND_GUILD_SPLASH,
+    :PROFILE_IMAGE_KIND_GUILD_EMBED_SPLASH
+  ]
+
+  # Аватар, баннер (30.11, Р22) и картинки сообщества (Р282, Р289): паспорт загрузки одной картинки в
   # `kitsulan:instance`. Значок — только тому, кто может его поставить: отказ до загрузки.
   def request_profile_image_upload(%V1.RequestProfileImageUploadRequest{} = request, context) do
     max = Instance.limits().max_profile_image_bytes
 
     cond do
-      request.kind not in [
-        :PROFILE_IMAGE_KIND_AVATAR,
-        :PROFILE_IMAGE_KIND_BANNER,
-        :PROFILE_IMAGE_KIND_GUILD_ICON
-      ] ->
-        {:error, Error.invalid("kind", "аватар, баннер или значок сообщества")}
+      request.kind not in [:PROFILE_IMAGE_KIND_AVATAR, :PROFILE_IMAGE_KIND_BANNER | @guild_kinds] ->
+        {:error, Error.invalid("kind", "аватар, баннер или картинка сообщества")}
 
-      request.guild_id != 0 and request.kind != :PROFILE_IMAGE_KIND_GUILD_ICON ->
+      request.guild_id != 0 and request.kind not in @guild_kinds ->
         {:error, Error.invalid("guild_id", "только для значка сообщества")}
 
       request.size_bytes == 0 or request.size_bytes > max ->
@@ -198,7 +202,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     end
   end
 
-  defp may_upload(%{kind: :PROFILE_IMAGE_KIND_GUILD_ICON, guild_id: guild_id}, user_id),
+  defp may_upload(%{kind: kind, guild_id: guild_id}, user_id) when kind in @guild_kinds,
     do: Guilds.may_set_icon(guild_id, user_id)
 
   defp may_upload(_request, _user_id), do: :ok

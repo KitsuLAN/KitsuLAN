@@ -21,7 +21,8 @@ defmodule KitsulanWeb.Rpc.ProfileFakeKitsunebi do
         send_resp(conn, 404, "")
 
       {mime, size} ->
-        body = Jason.encode!(%{size: size, mime: mime, refs: 1, meta: %{}})
+        meta = %{width: 960, height: 540}
+        body = Jason.encode!(%{size: size, mime: mime, refs: 1, meta: meta})
         conn |> put_resp_content_type("application/json") |> send_resp(200, body)
     end
   end
@@ -29,8 +30,8 @@ end
 
 defmodule KitsulanWeb.Rpc.ProfileImageTest do
   @moduledoc """
-  Аватар, баннер (30.11, Р22) и значок сообщества (Р282): паспорт, билет, ссылки в Kitsunebi,
-  снятие заменённых.
+  Аватар, баннер (30.11, Р22), значок (Р282) и картинки сообщества (Р289): паспорт, билет, ссылки в
+  Kitsunebi, размеры, снятие заменённых, гостевые паспорта приглашения.
   """
   use KitsulanWeb.ConnCase, async: false
 
@@ -271,6 +272,78 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
       assert released() == []
       assert %{deleted_guilds: 1} = Janitor.purge_deleted()
       assert released() == [{"kitsulan:instance", @gif}]
+    end
+  end
+
+  describe "баннер, заставка и фон карточки сообщества (Р289)" do
+    defp update_guild(conn, ctx, token, fields) do
+      request = struct(G.UpdateGuildRequest, Map.put(fields, :guild_id, ctx.guild_id))
+      call(conn, @guilds, "UpdateGuild", request, token: token)
+    end
+
+    test "картинки с размерами, отдельный баннер и выравнивание; замена и снятие отпускают",
+         %{conn: conn} = ctx do
+      {:ok, %{guild: g}} =
+        update_guild(conn, ctx, ctx.owner, %{
+          banner_blake3: @png,
+          splash_blake3: @gif,
+          embed_splash_blake3: @png,
+          detached_banner: true,
+          splash_card_alignment: :SPLASH_CARD_ALIGNMENT_LEFT
+        })
+
+      assert {g.banner_blake3, g.banner_width, g.banner_height} == {@png, 960, 540}
+      assert {g.splash_blake3, g.embed_splash_blake3} == {@gif, @png}
+      assert {g.detached_banner, g.splash_card_alignment} == {true, :SPLASH_CARD_ALIGNMENT_LEFT}
+
+      # Не картинка — отказ у своего поля, прежний баннер на месте.
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "banner_blake3"}]}, _} =
+               update_guild(conn, ctx, ctx.owner, %{banner_blake3: @zip})
+
+      # Заменить баннер, убрать заставку.
+      {:ok, %{guild: g}} =
+        update_guild(conn, ctx, ctx.owner, %{banner_blake3: @gif, splash_blake3: ""})
+
+      assert {g.banner_blake3, g.splash_blake3, g.splash_width} == {@gif, "", 0}
+
+      assert Enum.sort(released()) ==
+               Enum.sort([{"kitsulan:instance", @png}, {"kitsulan:instance", @gif}])
+
+      # Без права — ни паспорта, ни записи.
+      upload = %Id.RequestProfileImageUploadRequest{
+        kind: :PROFILE_IMAGE_KIND_GUILD_BANNER,
+        size_bytes: 100,
+        guild_id: ctx.guild_id
+      }
+
+      assert {:error, "permission_denied", _, _} =
+               call(conn, @identity, "RequestProfileImageUpload", upload, token: ctx.user)
+
+      assert {:error, "permission_denied", _, _} =
+               update_guild(conn, ctx, ctx.user, %{splash_blake3: @png})
+    end
+
+    test "приглашение до входа: значок и заставка с паспортом на один файл",
+         %{conn: conn} = ctx do
+      {:ok, _} = update_guild(conn, ctx, ctx.owner, %{icon_blake3: @png, splash_blake3: @gif})
+
+      {:ok, %{invite: invite}} =
+        call(conn, @guilds, "CreateInvite", %G.CreateInviteRequest{guild_id: ctx.guild_id},
+          token: ctx.owner
+        )
+
+      {:ok, response} =
+        call(conn, @guilds, "GetInvite", %G.GetInviteRequest{code: invite.code})
+
+      assert Enum.map(response.public_images, & &1.blake3) == [@png, @gif]
+
+      for image <- response.public_images do
+        [_, passport] = String.split(image.url, "?passport=")
+        hex = Base.encode16(image.blake3, case: :lower)
+        assert String.contains?(image.url, "/v1/ns/kitsulan:instance/blob/#{hex}")
+
+        assert %{"action" => "cas:download", "resource" => "blake3:" <> ^hex} = claims(passport)
+      end
     end
   end
 end

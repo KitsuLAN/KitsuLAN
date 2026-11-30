@@ -108,7 +108,13 @@ defmodule KitsulanWeb.Rpc.GuildService do
         r.default_notification_level &&
           (Proto.notification_level(r.default_notification_level) || :unknown),
       invites_paused: r.invites_paused,
-      join_from_home: r.join_from_home
+      join_from_home: r.join_from_home,
+      # Картинки сообщества (Р289).
+      banner_blake3: r.banner_blake3,
+      splash_blake3: r.splash_blake3,
+      embed_splash_blake3: r.embed_splash_blake3,
+      detached_banner: r.detached_banner,
+      splash_card_alignment: splash_card_alignment(r.splash_card_alignment)
     }
 
     with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do
@@ -381,10 +387,28 @@ defmodule KitsulanWeb.Rpc.GuildService do
          do: {:ok, %V1.RevokeInviteResponse{}}
   end
 
+  # Заставка: UNSPECIFIED — не менять.
+  defp splash_card_alignment(nil), do: nil
+  defp splash_card_alignment(:SPLASH_CARD_ALIGNMENT_UNSPECIFIED), do: nil
+  defp splash_card_alignment(:SPLASH_CARD_ALIGNMENT_CENTER), do: :center
+  defp splash_card_alignment(:SPLASH_CARD_ALIGNMENT_LEFT), do: :left
+  defp splash_card_alignment(:SPLASH_CARD_ALIGNMENT_RIGHT), do: :right
+  defp splash_card_alignment(_unknown), do: :unknown
+
+  # Значок и заставка — гостю до входа (Р289): адрес с паспортом на один файл.
+  defp public_images(guild) do
+    for hash <- [guild.icon_blake3, guild.splash_blake3],
+        hash != nil,
+        {:ok, image} <- [Kitsulan.Files.public_image(hash)] do
+      %V1.PublicImage{blake3: hash, url: image.url, expires_at_ms: image.expires_at * 1000}
+    end
+  end
+
   def get_invite(%V1.GetInviteRequest{code: code}, _ctx) do
     with {:ok, preview} <- Guilds.get_invite(code) do
       {:ok,
        %V1.GetInviteResponse{
+         public_images: public_images(preview.guild),
          invite: Proto.invite(preview.invite),
          preview: %V1.GuildPreview{
            guild: Proto.guild(preview.guild),

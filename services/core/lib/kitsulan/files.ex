@@ -114,13 +114,17 @@ defmodule Kitsulan.Files do
   по содержимому — Kitsunebi смотрит сам) и не больше `max_bytes`. Не подошла — ссылка снимается,
   ошибка у поля `field`.
   """
-  @spec profile_image(binary(), pos_integer(), String.t()) :: :ok | {:error, Error.t()}
+  @spec profile_image(binary(), pos_integer(), String.t()) ::
+          {:ok, %{width: non_neg_integer() | nil, height: non_neg_integer() | nil}}
+          | {:error, Error.t()}
   def profile_image(hash, max_bytes, field) do
     with {:ok, base} <- internal_base() do
       case call(base, @profile_namespace, hash, "ref") do
-        {:ok, %{"mime" => mime, "size" => size}}
+        {:ok, %{"mime" => mime, "size" => size} = info}
         when mime in @profile_mimes and is_integer(size) and size <= max_bytes ->
-          :ok
+          # Размеры — из сведений Kitsunebi о картинке: по ним клиент держит пропорции баннера (Р289).
+          meta = info["meta"] || %{}
+          {:ok, %{width: meta["width"], height: meta["height"]}}
 
         {:ok, _other} ->
           unref(@profile_namespace, hash)
@@ -137,6 +141,37 @@ defmodule Kitsulan.Files do
         {:error, error} ->
           {:error, error}
       end
+    end
+  end
+
+  @public_ttl 3600
+
+  @doc """
+  Адрес картинки из `kitsulan:instance` для гостя до входа (Р289): паспорт на чтение ровно этого
+  файла (`resource: blake3:…`) на час. Вложений на инстансе нет — `{:error, _}`.
+  """
+  @spec public_image(binary()) ::
+          {:ok, %{url: String.t(), expires_at: integer()}} | {:error, Error.t()}
+  def public_image(hash) do
+    with {:ok, base} <- base() do
+      hex = Base.encode16(hash, case: :lower)
+      exp = now() + @public_ttl
+
+      passport =
+        sign(%{
+          "sub" => "guest",
+          "namespace" => @profile_namespace,
+          "action" => "cas:download",
+          "resource" => "blake3:" <> hex,
+          "iat" => now(),
+          "exp" => exp
+        })
+
+      {:ok,
+       %{
+         url: "#{blob_url(base, @profile_namespace)}/#{hex}?passport=#{passport}",
+         expires_at: exp
+       }}
     end
   end
 

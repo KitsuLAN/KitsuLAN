@@ -111,10 +111,19 @@ defmodule Kitsulan.Janitor do
 
     {:ok, guilds} =
       Repo.transaction(fn ->
-        {guilds, icons} =
-          Repo.delete_all(from g in Guild, where: not is_nil(g.deleted_at), select: g.icon_blake3)
+        # Картинки стёртых сообществ (Р282, Р289) — в очередь снятия ссылок.
+        {guilds, images} =
+          Repo.delete_all(
+            from g in Guild,
+              where: not is_nil(g.deleted_at),
+              select: map(g, ^Kitsulan.Guilds.Images.fields())
+          )
 
-        Files.release_profile_images!(Enum.reject(icons, &is_nil/1))
+        images
+        |> Enum.flat_map(&Map.values/1)
+        |> Enum.reject(&is_nil/1)
+        |> Files.release_profile_images!()
+
         guilds
       end)
 

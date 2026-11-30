@@ -38,6 +38,23 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_DEAFEN_MEMBERS, 25
 end
 
+defmodule Kitsulan.Guild.V1.SplashCardAlignment do
+  @moduledoc """
+  Где карточка приглашения на заставке.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.SplashCardAlignment",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :SPLASH_CARD_ALIGNMENT_UNSPECIFIED, 0
+  field :SPLASH_CARD_ALIGNMENT_CENTER, 1
+  field :SPLASH_CARD_ALIGNMENT_LEFT, 2
+  field :SPLASH_CARD_ALIGNMENT_RIGHT, 3
+end
+
 defmodule Kitsulan.Guild.V1.ChannelKind do
   use Protobuf,
     enum: true,
@@ -117,6 +134,22 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :join_from_home, 8, type: :bool, json_name: "joinFromHome"
   field :heir_ids, 9, repeated: true, type: :fixed64, json_name: "heirIds"
   field :inherit_after_days, 10, type: :uint32, json_name: "inheritAfterDays"
+  field :banner_blake3, 11, type: :bytes, json_name: "bannerBlake3"
+  field :banner_width, 12, type: :uint32, json_name: "bannerWidth"
+  field :banner_height, 13, type: :uint32, json_name: "bannerHeight"
+  field :detached_banner, 14, type: :bool, json_name: "detachedBanner"
+  field :splash_blake3, 15, type: :bytes, json_name: "splashBlake3"
+  field :splash_width, 16, type: :uint32, json_name: "splashWidth"
+  field :splash_height, 17, type: :uint32, json_name: "splashHeight"
+
+  field :splash_card_alignment, 18,
+    type: Kitsulan.Guild.V1.SplashCardAlignment,
+    json_name: "splashCardAlignment",
+    enum: true
+
+  field :embed_splash_blake3, 19, type: :bytes, json_name: "embedSplashBlake3"
+  field :embed_splash_width, 20, type: :uint32, json_name: "embedSplashWidth"
+  field :embed_splash_height, 21, type: :uint32, json_name: "embedSplashHeight"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -300,6 +333,21 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
 
   field :invites_paused, 6, proto3_optional: true, type: :bool, json_name: "invitesPaused"
   field :join_from_home, 7, proto3_optional: true, type: :bool, json_name: "joinFromHome"
+  field :banner_blake3, 8, proto3_optional: true, type: :bytes, json_name: "bannerBlake3"
+  field :splash_blake3, 9, proto3_optional: true, type: :bytes, json_name: "splashBlake3"
+
+  field :embed_splash_blake3, 10,
+    proto3_optional: true,
+    type: :bytes,
+    json_name: "embedSplashBlake3"
+
+  field :detached_banner, 11, proto3_optional: true, type: :bool, json_name: "detachedBanner"
+
+  field :splash_card_alignment, 12,
+    proto3_optional: true,
+    type: Kitsulan.Guild.V1.SplashCardAlignment,
+    json_name: "splashCardAlignment",
+    enum: true
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do
@@ -911,6 +959,26 @@ defmodule Kitsulan.Guild.V1.GetInviteResponse do
   field :invite, 1, type: Kitsulan.Guild.V1.Invite
   field :preview, 2, type: Kitsulan.Guild.V1.GuildPreview
   field :inviter, 3, type: Kitsulan.Identity.V1.User
+
+  field :public_images, 4,
+    repeated: true,
+    type: Kitsulan.Guild.V1.PublicImage,
+    json_name: "publicImages"
+end
+
+defmodule Kitsulan.Guild.V1.PublicImage do
+  @moduledoc """
+  Картинка, которую можно показать без входа: адрес с паспортом на один файл.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.PublicImage",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :blake3, 1, type: :bytes
+  field :url, 2, type: :string
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
 end
 
 defmodule Kitsulan.Guild.V1.ListInvitesRequest do

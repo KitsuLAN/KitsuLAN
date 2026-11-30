@@ -28,6 +28,24 @@ defmodule Kitsulan.Guilds.Guild do
     field :heir_ids, {:array, :integer}, default: []
     field :inherit_after_days, :integer, default: 90
 
+    # Картинки сообщества (Р289, `Kitsulan.Guilds.Images`): баннер, заставка приглашения и фон карточки
+    # приглашения в чате — BLAKE3 в `kitsulan:instance` и размеры из Kitsunebi.
+    field :banner_blake3, :binary
+    field :banner_width, :integer
+    field :banner_height, :integer
+    field :detached_banner, :boolean, default: false
+    field :splash_blake3, :binary
+    field :splash_width, :integer
+    field :splash_height, :integer
+
+    field :splash_card_alignment, Ecto.Enum,
+      values: [center: 1, left: 2, right: 3],
+      default: :center
+
+    field :embed_splash_blake3, :binary
+    field :embed_splash_width, :integer
+    field :embed_splash_height, :integer
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec

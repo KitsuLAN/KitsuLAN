@@ -86,6 +86,9 @@ defmodule Kitsulan.Identity.V1.ProfileImageKind do
   field :PROFILE_IMAGE_KIND_AVATAR, 1
   field :PROFILE_IMAGE_KIND_BANNER, 2
   field :PROFILE_IMAGE_KIND_GUILD_ICON, 3
+  field :PROFILE_IMAGE_KIND_GUILD_BANNER, 4
+  field :PROFILE_IMAGE_KIND_GUILD_SPLASH, 5
+  field :PROFILE_IMAGE_KIND_GUILD_EMBED_SPLASH, 6
 end
 
 defmodule Kitsulan.Identity.V1.User do
