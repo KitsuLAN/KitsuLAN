@@ -20,7 +20,7 @@ defmodule Kitsulan.Janitor do
 
   require Logger
 
-  alias Kitsulan.{Instance, Repo}
+  alias Kitsulan.{Files, Instance, Repo}
   alias Kitsulan.Guilds.{Channel, Guild}
   alias Kitsulan.Identity.{Device, RecoveryCode}
   alias Kitsulan.Messages.{Message, Stream}
@@ -86,7 +86,8 @@ defmodule Kitsulan.Janitor do
   Стирает мягко удалённое: сообщения удалённых каналов и всех каналов
   удалённых сообществ — порциями по #{@purge_batch}; затем потоки (каскад
   уносит канал сообщества, голову потока, журнал, прочитанное, настройки,
-  права); затем сообщества (каскад — участники, роли, баны, инвайты).
+  права); затем сообщества (каскад — участники, роли, баны, инвайты), а их
+  значки — в очередь снятия ссылок (Р282).
   """
   @spec purge_deleted() :: %{atom() => non_neg_integer()}
   def purge_deleted do
@@ -101,7 +102,15 @@ defmodule Kitsulan.Janitor do
 
     messages = Enum.reduce(channel_ids, 0, &(purge_messages(&1) + &2))
     {channels, _} = Repo.delete_all(from s in Stream, where: s.id in ^channel_ids)
-    {guilds, _} = Repo.delete_all(from g in Guild, where: not is_nil(g.deleted_at))
+
+    {:ok, guilds} =
+      Repo.transaction(fn ->
+        {guilds, icons} =
+          Repo.delete_all(from g in Guild, where: not is_nil(g.deleted_at), select: g.icon_blake3)
+
+        Files.release_profile_images!(Enum.reject(icons, &is_nil/1))
+        guilds
+      end)
 
     %{deleted_messages: messages, deleted_channels: channels, deleted_guilds: guilds}
   end

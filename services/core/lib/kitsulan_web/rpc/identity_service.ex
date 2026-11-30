@@ -3,7 +3,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
-  alias Kitsulan.{Error, Files, Identity, Instance, Profiles, Registration}
+  alias Kitsulan.{Error, Files, Guilds, Identity, Instance, Profiles, Registration}
   alias Kitsulan.Identity.{SecondFactor, Username}
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
@@ -163,19 +163,28 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     end
   end
 
-  # Аватар и баннер (30.11, Р22): паспорт загрузки одной картинки в `kitsulan:instance`.
+  # Аватар, баннер (30.11, Р22) и значок сообщества (Р282): паспорт загрузки одной картинки в
+  # `kitsulan:instance`. Значок — только тому, кто может его поставить: отказ до загрузки.
   def request_profile_image_upload(%V1.RequestProfileImageUploadRequest{} = request, context) do
     max = Instance.limits().max_profile_image_bytes
 
     cond do
-      request.kind == :PROFILE_IMAGE_KIND_UNSPECIFIED ->
-        {:error, Error.invalid("kind", "аватар или баннер")}
+      request.kind not in [
+        :PROFILE_IMAGE_KIND_AVATAR,
+        :PROFILE_IMAGE_KIND_BANNER,
+        :PROFILE_IMAGE_KIND_GUILD_ICON
+      ] ->
+        {:error, Error.invalid("kind", "аватар, баннер или значок сообщества")}
+
+      request.guild_id != 0 and request.kind != :PROFILE_IMAGE_KIND_GUILD_ICON ->
+        {:error, Error.invalid("guild_id", "только для значка сообщества")}
 
       request.size_bytes == 0 or request.size_bytes > max ->
         {:error, Error.invalid("size_bytes", "картинка не больше #{div(max, 1024 * 1024)} МиБ")}
 
       true ->
-        with {:ok, upload} <-
+        with :ok <- may_upload(request, context.user.id),
+             {:ok, upload} <-
                Files.upload(context.user.id, Files.profile_namespace(), request.size_bytes) do
           {:ok,
            %V1.RequestProfileImageUploadResponse{
@@ -187,6 +196,11 @@ defmodule KitsulanWeb.Rpc.IdentityService do
         end
     end
   end
+
+  defp may_upload(%{kind: :PROFILE_IMAGE_KIND_GUILD_ICON, guild_id: guild_id}, user_id),
+    do: Guilds.may_set_icon(guild_id, user_id)
+
+  defp may_upload(_request, _user_id), do: :ok
 
   # Билет на чтение аватаров и баннеров — любому вошедшему человеку инстанса (Р22).
   def get_profile_images_ticket(%V1.GetProfileImagesTicketRequest{}, context) do

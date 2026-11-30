@@ -9,7 +9,7 @@ defmodule Kitsulan.Guilds do
 
   import Ecto.Query
 
-  alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
+  alias Kitsulan.{Account, Error, Files, Instance, Repo, Secret, Snowflake}
   alias Kitsulan.Guilds.{Channel, Commands, Guild, Invite, Member, Permissions, Role, Server}
   alias Kitsulan.Messages.Stream
 
@@ -18,7 +18,8 @@ defmodule Kitsulan.Guilds do
 
   @doc """
   Новая гильдия: @everyone (Р36), владелец — участник, начальные каналы от
-  клиента (Р33); без них — один текстовый «general».
+  клиента (Р33); без них — один текстовый «general». Значок — ссылка на
+  картинку в `kitsulan:instance` (Р282), как при смене.
   """
   @spec create_guild(non_neg_integer(), map()) :: {:ok, Guild.t()} | {:error, Error.t()}
   def create_guild(owner_id, attrs) do
@@ -29,7 +30,8 @@ defmodule Kitsulan.Guilds do
 
     with {:ok, name} <- Commands.check_name(attrs.name, "name", 100),
          :ok <- guild_count_ok(owner_id),
-         {:ok, channels} <- plan_channels(initial) do
+         {:ok, channels} <- plan_channels(initial),
+         {:ok, icon} <- ref_icon(attrs.icon_blake3) do
       guild_id = Snowflake.next_id()
       now = DateTime.utc_now()
 
@@ -38,7 +40,7 @@ defmodule Kitsulan.Guilds do
           Repo.insert!(%Guild{
             id: guild_id,
             name: name,
-            icon_blake3: empty_to_nil(attrs.icon_blake3),
+            icon_blake3: icon,
             owner_id: owner_id
           })
 
@@ -76,8 +78,35 @@ defmodule Kitsulan.Guilds do
 
   # --- Команды существующей гильдии ---
 
-  def update_guild(guild_id, actor, attrs),
-    do: run_structure(guild_id, &Commands.update_guild(&1, actor, attrs))
+  @doc """
+  Изменить сообщество. Новый значок (Р282) — ссылка на картинку до процесса сообщества: запрос в
+  Kitsunebi не задерживает его команды. Команда не прошла — ссылка снимается; прошла — заменённый
+  значок отпускает она сама, в той же транзакции.
+  """
+  def update_guild(guild_id, actor, attrs) do
+    with {:ok, icon} <- ref_icon(Map.get(attrs, :icon_blake3)) do
+      case run_structure(guild_id, &Commands.update_guild(&1, actor, attrs)) do
+        {:ok, guild} ->
+          {:ok, guild}
+
+        {:error, _} = error ->
+          release_icon(icon)
+          error
+      end
+    end
+  end
+
+  @doc """
+  Можно ли грузить значок сообщества (Р282) — до загрузки, чтобы не грузить зря: в сообществе нужно
+  право `manage_guild`; `0` — значок нового сообщества, человек ещё не упёрся в предел сообществ.
+  Окончательно право проверяет `update_guild/3`.
+  """
+  @spec may_set_icon(non_neg_integer(), non_neg_integer()) :: :ok | {:error, Error.t()}
+  def may_set_icon(0, actor), do: guild_count_ok(actor)
+
+  def may_set_icon(guild_id, actor) do
+    with {:ok, :ok} <- run(guild_id, &Commands.may_manage(&1, actor)), do: :ok
+  end
 
   @doc """
   Заменить лобби (Ш5.4в2, Р169): `{:ok, {:updated, версия, страница}}` или
@@ -216,6 +245,25 @@ defmodule Kitsulan.Guilds do
     end
   end
 
+  # Значок: 32 байта — новая картинка, ссылка на неё; пусто или нет — ссылки не нужно.
+  defp ref_icon(nil), do: {:ok, nil}
+  defp ref_icon(""), do: {:ok, nil}
+
+  defp ref_icon(<<_::binary-size(32)>> = hash) do
+    with :ok <-
+           Files.profile_image(hash, Instance.limits().max_profile_image_bytes, "icon_blake3"),
+         do: {:ok, hash}
+  end
+
+  defp ref_icon(_other), do: {:error, Error.invalid("icon_blake3", "32 байта BLAKE3")}
+
+  defp release_icon(nil), do: :ok
+
+  defp release_icon(hash) do
+    {:ok, :ok} = Repo.transaction(fn -> Files.release_profile_images!([hash]) end)
+    :ok
+  end
+
   defp guild_count_ok(user_id) do
     if Repo.aggregate(Member.of_user(user_id), :count) <
          @max_guilds_per_user,
@@ -285,7 +333,4 @@ defmodule Kitsulan.Guilds do
       {Map.put(ids, channel.index, id), Map.put(siblings, parent_id, position + 1)}
     end)
   end
-
-  defp empty_to_nil(""), do: nil
-  defp empty_to_nil(value), do: value
 end

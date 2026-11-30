@@ -188,10 +188,12 @@ service IdentityService {
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {
     option idempotency_level = IDEMPOTENT;
   }
-  // Паспорт загрузки аватара или баннера в Kitsunebi (неймспейс
-  // `kitsulan:instance`, Р22): потом `UpdateProfile` с его BLAKE3.
+  // Паспорт загрузки аватара, баннера или значка сообщества в Kitsunebi
+  // (неймспейс `kitsulan:instance`, Р22, Р282): потом `UpdateProfile`,
+  // `CreateGuild` или `UpdateGuild` с его BLAKE3.
   rpc RequestProfileImageUpload(RequestProfileImageUploadRequest) returns (RequestProfileImageUploadResponse);
-  // Билет на чтение аватаров и баннеров — любому человеку инстанса (Р22).
+  // Билет на чтение аватаров, баннеров и значков сообществ — любому человеку
+  // инстанса (Р22).
   rpc GetProfileImagesTicket(GetProfileImagesTicketRequest) returns (GetProfileImagesTicketResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -328,10 +330,13 @@ message UpdateProfileRequest {
   optional bytes banner_blake3 = 4;
 }
 
+// Картинки в `kitsulan:instance`: их видит любой человек инстанса.
 enum ProfileImageKind {
   PROFILE_IMAGE_KIND_UNSPECIFIED = 0;
   PROFILE_IMAGE_KIND_AVATAR = 1;
   PROFILE_IMAGE_KIND_BANNER = 2;
+  // Значок сообщества (Р282).
+  PROFILE_IMAGE_KIND_GUILD_ICON = 3;
 }
 
 message RequestProfileImageUploadRequest {
@@ -339,6 +344,12 @@ message RequestProfileImageUploadRequest {
   // Размер файла; больше `InstanceLimits.max_profile_image_bytes` —
   // INVALID_ARGUMENT.
   uint64 size_bytes = 2;
+  // Только для `GUILD_ICON` (Р282): сообщество, чей значок меняют, — нужно
+  // право `manage_guild` в нём, иначе PERMISSION_DENIED (сообщества нет —
+  // NOT_FOUND). 0 — значок нового сообщества: человек ещё может создавать
+  // сообщества. Отказ — до загрузки; окончательно право проверяет
+  // `UpdateGuild`.
+  fixed64 guild_id = 3;
 }
 
 message RequestProfileImageUploadResponse {

@@ -71,6 +71,10 @@ defmodule Kitsulan.Identity.V1.LinkedVisibility do
 end
 
 defmodule Kitsulan.Identity.V1.ProfileImageKind do
+  @moduledoc """
+  Картинки в `kitsulan:instance`: их видит любой человек инстанса.
+  """
+
   use Protobuf,
     enum: true,
     full_name: "kitsulan.identity.v1.ProfileImageKind",
@@ -80,6 +84,7 @@ defmodule Kitsulan.Identity.V1.ProfileImageKind do
   field :PROFILE_IMAGE_KIND_UNSPECIFIED, 0
   field :PROFILE_IMAGE_KIND_AVATAR, 1
   field :PROFILE_IMAGE_KIND_BANNER, 2
+  field :PROFILE_IMAGE_KIND_GUILD_ICON, 3
 end
 
 defmodule Kitsulan.Identity.V1.User do
@@ -426,6 +431,7 @@ defmodule Kitsulan.Identity.V1.RequestProfileImageUploadRequest do
 
   field :kind, 1, type: Kitsulan.Identity.V1.ProfileImageKind, enum: true
   field :size_bytes, 2, type: :uint64, json_name: "sizeBytes"
+  field :guild_id, 3, type: :fixed64, json_name: "guildId"
 end
 
 defmodule Kitsulan.Identity.V1.RequestProfileImageUploadResponse do
