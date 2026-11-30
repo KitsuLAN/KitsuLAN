@@ -7,6 +7,7 @@
 // отдельном окне (`FrameChats`), переносит наборы вкладок через аккаунт (`FrameTabSets`).
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import {resolveInstanceBrandIconUrl} from '@app/features/auth/InstanceBranding';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
 import Navigation from '@app/features/navigation/state/Navigation';
 import SessionManager from '@app/features/platform/state/AuthSession';
@@ -36,7 +37,8 @@ function identity(): Identity | null {
 		accountKey,
 		instanceUrl: RuntimeConfig.apiEndpoint,
 		instanceName: RuntimeConfig.productName || new URL(RuntimeConfig.apiEndpoint).host,
-		iconUrl: null,
+		// Значок инстанса (Р291) — гостевой адрес из описания инстанса; нет — буквы имени.
+		iconUrl: resolveInstanceBrandIconUrl(snapshot),
 		userName: user.globalName ?? user.username,
 	};
 }

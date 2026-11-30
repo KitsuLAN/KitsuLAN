@@ -5,6 +5,14 @@
 
 import Guilds from '@app/features/guild/state/Guilds';
 import HomeStore, {homeApi} from '@app/kitsulan/home/HomeStore';
+import {
+	BACKGROUND_KIND,
+	draftBlake3,
+	ICON_KIND,
+	type ImageDraft,
+	imageDraft,
+	InstanceImages,
+} from '@app/kitsulan/home/InstanceImages';
 import {ADD_EMBED, ADD_LINKS, ADD_TEXT, type BlockAdd, PageEditor} from '@app/kitsulan/page/PageEditor';
 import styles from '@app/kitsulan/page/PageEditor.module.css';
 import {create} from '@bufbuild/protobuf';
@@ -200,11 +208,18 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 	const [baseVersion] = useState(HomeStore.version);
 	const [notice, setNotice] = useState(HomeStore.page.notice);
 	const [description, setDescription] = useState<string | null>(null);
+	// Значок и фон экрана входа (Р291) — визитка рядом с описанием.
+	const [icon, setIcon] = useState<ImageDraft>(imageDraft(undefined));
+	const [background, setBackground] = useState<ImageDraft>(imageDraft(undefined));
 
 	useEffect(() => {
 		homeApi()
 			.instance.getInstanceInfo({})
-			.then((info) => setDescription(info.instance?.description ?? ''))
+			.then((info) => {
+				setDescription(info.instance?.description ?? '');
+				setIcon(imageDraft(info.instance?.iconBlake3));
+				setBackground(imageDraft(info.instance?.backgroundBlake3));
+			})
 			.catch(() => setDescription(''));
 	}, []);
 
@@ -212,7 +227,10 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 		const page = create(PageSchema, {blocks, notice});
 		await homeApi().home.updateInstanceHome({expectedVersion: baseVersion, page});
 		if (description !== null) {
-			await homeApi().instance.updateInstanceSettings({description});
+			const api = homeApi();
+			const iconBlake3 = await draftBlake3(api, icon, ICON_KIND);
+			const backgroundBlake3 = await draftBlake3(api, background, BACKGROUND_KIND);
+			await api.instance.updateInstanceSettings({description, iconBlake3, backgroundBlake3});
 			HomeStore.setDescription(description);
 		}
 	};
@@ -230,6 +248,10 @@ export const HomeEditor = observer(({onClose}: {onClose: () => void}) => {
 				/>
 				<span className={styles.hint}>{i18n._(DESCRIPTION_HINT)}</span>
 			</label>
+
+			{description !== null && (
+				<InstanceImages icon={icon} background={background} onIcon={setIcon} onBackground={setBackground} />
+			)}
 
 			<div className={styles.field}>
 				<span className={styles.fieldLabel}>{i18n._(NOTICE)}</span>

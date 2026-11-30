@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Визитка инстанса в редакторе главной (Р291): образец картинки и кнопки рядом. */
+.row {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+
+.icon,
+.background {
+	flex: none;
+	border: 1px solid var(--background-modifier-accent);
+	background-color: var(--background-secondary);
+	background-position: center;
+	background-size: cover;
+}
+
+.icon {
+	width: 4rem;
+	height: 4rem;
+	border-radius: 1rem;
+}
+
+.background {
+	width: 10rem;
+	height: 5.625rem;
+	border-radius: 0.5rem;
+}
+
+.actions {
+	display: flex;
+	gap: 0.5rem;
+}
