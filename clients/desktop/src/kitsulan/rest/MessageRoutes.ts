@@ -3,11 +3,12 @@
 // реакции и закрепы — шаг 5.2в, часть 6 (Р75).
 
 import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
+import {knownMessage} from '@app/kitsulan/gateway/MessageWindow';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
 import {fetchTicket, readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
-import {notSupported} from '@app/kitsulan/rest/ChannelRoutes';
-import {id, snowflake} from '@app/kitsulan/rest/Convert';
+import {invalidField, notSupported} from '@app/kitsulan/rest/ChannelRoutes';
+import {bytesOfHex, id, snowflake} from '@app/kitsulan/rest/Convert';
 import {
 	type BridgeGateway,
 	type BridgeRequest,
@@ -20,7 +21,7 @@ import {mutate} from '@app/kitsulan/rest/Mutations';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
-import {MessageFlags, MessageReferenceTypes} from '@fluxer/constants/src/ChannelConstants';
+import {MessageAttachmentFlags, MessageFlags, MessageReferenceTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {ErrorCode} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {
@@ -28,6 +29,9 @@ import {
 	AddReactionResponseSchema,
 	DeleteMessagesRequestSchema,
 	DeleteMessagesResponseSchema,
+	type EditAttachmentRequest,
+	EditAttachmentRequestSchema,
+	EditAttachmentResponseSchema,
 	EditMessageRequestSchema,
 	EditMessageResponseSchema,
 	type GetHistoryRequest,
@@ -66,6 +70,55 @@ function channelTarget(request: BridgeRequest): ChannelTarget {
 
 const notYet = (request: BridgeRequest, message: string) =>
 	fluxerError(request.method, request.path, 501, APIErrorCodes.NOT_IMPLEMENTED, message);
+
+type AttachmentChange = Omit<EditAttachmentRequest, '$typeName' | '$unknown'>;
+
+/**
+ * Вложения в правке Fluxer — весь список сообщения: `{id}` — оставить, с `description` или `flags` —
+ * поменять подпись или спойлер («Изменить замещающий текст», Р290). Изменённые сверх того, что Fluxer
+ * уже показывает, — команды ядра `EditAttachment`. Номер вложения у ядра — из id: `id` сообщения +
+ * номер (`translate/Message`). Новых файлов и удаления вложений в правке у ядра нет.
+ */
+function attachmentChanges(
+	request: BridgeRequest,
+	channelId: bigint,
+	messageId: bigint,
+	known: WireMessage | undefined,
+	value: unknown,
+): Array<AttachmentChange> {
+	if (!Array.isArray(value)) throw invalidField(request, 'attachments');
+	const current = known?.attachments ?? [];
+	const listed = new Set<string>();
+	const changes: Array<AttachmentChange> = [];
+	for (const entry of value as Array<Body | null>) {
+		const attachment = current.find((item) => item.id === String(entry?.id));
+		if (entry === null || attachment === undefined || !attachment.content_hash) {
+			throw notYet(request, 'Новые файлы при правке сообщения появятся позже');
+		}
+		listed.add(attachment.id);
+		const spoiler =
+			typeof entry.flags === 'number' ? (entry.flags & MessageAttachmentFlags.IS_SPOILER) !== 0 : undefined;
+		const description =
+			typeof entry.description === 'string' || entry.description === null ? (entry.description ?? '') : undefined;
+		const wasSpoiler = ((attachment.flags ?? 0) & MessageAttachmentFlags.IS_SPOILER) !== 0;
+		const change = {
+			...(spoiler !== undefined && spoiler !== wasSpoiler && {spoiler}),
+			...(description !== undefined && description !== (attachment.description ?? '') && {description}),
+		};
+		if (Object.keys(change).length === 0) continue;
+		changes.push({
+			channelId,
+			messageId,
+			index: Number(snowflake(attachment.id) - messageId),
+			blake3: bytesOfHex(attachment.content_hash),
+			...change,
+		});
+	}
+	if (current.some((attachment) => !listed.has(attachment.id))) {
+		throw notYet(request, 'Убрать вложение при правке сообщения пока нельзя');
+	}
+	return changes;
+}
 
 async function sent(request: BridgeRequest, message: Message | undefined, target: ChannelTarget): Promise<WireMessage> {
 	if (message === undefined) {
@@ -268,14 +321,18 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	/**
-	 * Правка — только текст; время действия — сейчас, мутацией: очередь ядра доставит и после обрыва.
-	 * Флаги без текста — «Убрать превью» Fluxer (`SUPPRESS_EMBEDS`): у ядра это своя команда (Р226).
+	 * Правка — текст и сведения о вложениях; время действия — сейчас, мутацией: очередь ядра доставит и
+	 * после обрыва. Флаги без текста — «Убрать превью» Fluxer (`SUPPRESS_EMBEDS`): у ядра это своя
+	 * команда (Р226). Подпись и спойлер вложения — тоже своя (Р290): Fluxer шлёт их с прежним текстом,
+	 * а текст, который не изменился, ядру не уходит — сообщение не помечается изменённым, и модератору
+	 * не нужно права править чужой текст.
 	 */
 	route('PATCH', '/channels/:channel_id/messages/:message_id', async (request) => {
 		const target = channelTarget(request);
 		const content = field(request.body, 'content');
 		const flags = field(request.body, 'flags');
-		if (content === undefined && typeof flags === 'number') {
+		const attachments = field(request.body, 'attachments');
+		if (content === undefined && attachments === undefined && typeof flags === 'number') {
 			const response = await mutate(
 				request,
 				'suppressEmbeds',
@@ -289,21 +346,38 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 			);
 			return sent(request, response.message, target);
 		}
-		if (typeof content !== 'string') throw notYet(request, 'Пока меняется только текст сообщения');
-		const response = await mutate(
-			request,
-			'editMessage',
-			EditMessageRequestSchema,
-			{
-				channelId: target.channelId,
-				messageId: snowflake(request.params.message_id),
-				content,
-				issuedAtMs: BigInt(Date.now()),
-			},
-			EditMessageResponseSchema,
-		);
-		// `applied: false` — правка старше уже применённой; в ответе текущее сообщение.
-		return sent(request, response.message, target);
+		if (content !== undefined && typeof content !== 'string') throw invalidField(request, 'content');
+		if (content === undefined && attachments === undefined) {
+			throw notYet(request, 'Пока меняются только текст и вложения сообщения');
+		}
+		const messageId = snowflake(request.params.message_id);
+		const known = knownMessage(id(target.channelId), id(messageId));
+		let message: Message | undefined;
+		if (attachments !== undefined) {
+			for (const change of attachmentChanges(request, target.channelId, messageId, known, attachments)) {
+				const response = await mutate(
+					request,
+					'editAttachment',
+					EditAttachmentRequestSchema,
+					change,
+					EditAttachmentResponseSchema,
+				);
+				message = response.message;
+			}
+		}
+		if (typeof content === 'string' && content !== known?.content) {
+			const response = await mutate(
+				request,
+				'editMessage',
+				EditMessageRequestSchema,
+				{channelId: target.channelId, messageId, content, issuedAtMs: BigInt(Date.now())},
+				EditMessageResponseSchema,
+			);
+			// `applied: false` — правка старше уже применённой; в ответе текущее сообщение.
+			message = response.message;
+		}
+		if (message === undefined && known !== undefined) return known;
+		return sent(request, message, target);
 	}),
 
 	/** «Печатает…» уходит кадром шлюза, а не командой; частоту держит ядро. */

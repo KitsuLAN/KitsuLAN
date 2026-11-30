@@ -15,6 +15,7 @@ import {stripLargeVideo} from '@app/kitsulan/files/LargeFiles';
 import SendMode from '@app/kitsulan/files/SendMode';
 import {currentLargeAttachmentBytes} from '@app/kitsulan/instance/InstanceFiles';
 import {encodeWebp} from '@app/kitsulan/files/Webp';
+import {bytesOfHex} from '@app/kitsulan/rest/Convert';
 import {
 	type BridgeRequest,
 	fluxerError,
@@ -136,8 +137,6 @@ function uploadError(request: BridgeRequest, error: unknown): unknown {
 	return fluxerError(request.method, request.path, 503, code, 'Хранилище файлов не приняло файл');
 }
 
-const hexToBytes = (hex: string): Uint8Array => Uint8Array.from(hex.match(/../gu) ?? [], (pair) => parseInt(pair, 16));
-
 /**
  * Большой файл (Ш6б): BLAKE3 до загрузки — если такой файл в неймспейсе уже есть, он не грузится
  * второй раз (Р214); иначе — по частям, с продолжением после обрыва («tus 2.0», Р220).
@@ -190,7 +189,7 @@ export async function uploadFiles(
 		});
 		done += file.size;
 		report(0);
-		refs.push({blake3: hexToBytes(uploaded.blake3), fileName: name, spoiler, description});
+		refs.push({blake3: bytesOfHex(uploaded.blake3), fileName: name, spoiler, description});
 	}
 	return refs;
 }
