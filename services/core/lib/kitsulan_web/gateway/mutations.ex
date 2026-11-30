@@ -34,6 +34,7 @@ defmodule KitsulanWeb.Gateway.Mutations do
     pin_message: {MessageService, "PinMessage"},
     unpin_message: {MessageService, "UnpinMessage"},
     suppress_embeds: {MessageService, "SuppressEmbeds"},
+    edit_attachment: {MessageService, "EditAttachment"},
     pin_attachment_to_node: {MessageService, "PinAttachmentToNode"},
     ack_read: {MessageService, "AckRead"},
     set_user_settings: {SettingsService, "SetUserSettings"},

@@ -1524,6 +1524,11 @@ defmodule Kitsulan.Gateway.V1.Mutation do
     type: Kitsulan.Message.V1.PinAttachmentToNodeRequest,
     json_name: "pinAttachmentToNode",
     oneof: 0
+
+  field :edit_attachment, 24,
+    type: Kitsulan.Message.V1.EditAttachmentRequest,
+    json_name: "editAttachment",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.MutationResult do

@@ -17,7 +17,7 @@ defmodule Kitsulan.Direct.Commands do
   alias Kitsulan.{Account, Direct, Error, OfflineAction, Repo}
   alias Kitsulan.Direct.{Participant, State}
   alias Kitsulan.Files.Holds
-  alias Kitsulan.Messages.{Embeds, ReadStates, Store}
+  alias Kitsulan.Messages.{Attachments, Embeds, ReadStates, Store}
   alias Kitsulan.Settings.NotificationSetting
 
   @levels [:inherit, :all, :mentions, :none]
@@ -182,6 +182,25 @@ defmodule Kitsulan.Direct.Commands do
 
         changed ->
           updated(state, changed)
+      end
+    end
+  end
+
+  @doc "Спойлер и описание вложения после отправки (Р290): модераторов нет — только автору."
+  def edit_attachment(%State{} = state, actor, message_id, index, blake3, changes) do
+    with {:ok, _me} <- participant(state, actor),
+         {:ok, message} <- Store.fetch(state.channel_id, message_id),
+         :ok <- own(message, actor, "вложение меняет автор") do
+      case Attachments.edit(message, index, blake3, changes) do
+        :unchanged ->
+          [message] = Store.with_reactions([message], actor)
+          {:ok, %{message: message, pts: 0}, state, []}
+
+        {:changed, _message, _pts} = changed ->
+          updated(state, changed)
+
+        {:error, _error} = error ->
+          error
       end
     end
   end

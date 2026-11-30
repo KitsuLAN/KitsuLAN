@@ -634,6 +634,30 @@ defmodule Kitsulan.Message.V1.SuppressEmbedsResponse do
   field :message, 2, type: Kitsulan.Message.V1.Message
 end
 
+defmodule Kitsulan.Message.V1.EditAttachmentRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.EditAttachmentRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :index, 3, type: :uint32
+  field :blake3, 4, type: :bytes
+  field :spoiler, 5, proto3_optional: true, type: :bool
+  field :description, 6, proto3_optional: true, type: :string
+end
+
+defmodule Kitsulan.Message.V1.EditAttachmentResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.EditAttachmentResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+  field :message, 2, type: Kitsulan.Message.V1.Message
+end
+
 defmodule Kitsulan.Message.V1.PinAttachmentToNodeRequest do
   use Protobuf,
     full_name: "kitsulan.message.v1.PinAttachmentToNodeRequest",

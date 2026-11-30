@@ -16,7 +16,7 @@ defmodule Kitsulan.Messages.Commands do
   alias Kitsulan.{Error, OfflineAction, Relationships, Repo}
   alias Kitsulan.Files.Holds
   alias Kitsulan.Guilds.{Permissions, State}
-  alias Kitsulan.Messages.{Embeds, Mentions, ReadStates, Store}
+  alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store}
 
   def send(%State{} = state, actor, channel_id, attrs) do
     attachments = Map.get(attrs, :attachments, [])
@@ -199,26 +199,43 @@ defmodule Kitsulan.Messages.Commands do
   def suppress_embeds(%State{} = state, actor, channel_id, message_id, suppressed) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
          {:ok, message} <- Store.fetch(channel_id, message_id),
-         :ok <-
-           if(
-             message.author_id == actor or
-               Permissions.has?(
-                 Permissions.in_channel(state, actor, channel_id),
-                 :manage_messages
-               ),
-             do: :ok,
-             else:
-               {:error, Error.new(:permission_denied, "превью чужого — право manage_messages")}
-           ) do
+         :ok <- author_or_manager(state, actor, message, "превью чужого — право manage_messages") do
       case Embeds.suppress(message, suppressed) do
-        :unchanged ->
-          [message] = Store.with_reactions([message], actor)
-          {:ok, %{message: message, pts: 0}, state, []}
-
-        changed ->
-          updated(state, changed)
+        :unchanged -> current(state, message, actor)
+        changed -> updated(state, changed)
       end
     end
+  end
+
+  @doc "Спойлер и описание вложения после отправки (Р290): автору и с правом manage_messages."
+  def edit_attachment(%State{} = state, actor, channel_id, message_id, index, blake3, changes) do
+    with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         {:ok, message} <- Store.fetch(channel_id, message_id),
+         :ok <-
+           author_or_manager(state, actor, message, "вложение чужого — право manage_messages") do
+      case Attachments.edit(message, index, blake3, changes) do
+        :unchanged -> current(state, message, actor)
+        {:changed, _message, _pts} = changed -> updated(state, changed)
+        {:error, _error} = error -> error
+      end
+    end
+  end
+
+  # Сообщение без правки текста меняет автор или тот, кто управляет сообщениями канала.
+  defp author_or_manager(state, actor, message, text) do
+    if message.author_id == actor or
+         Permissions.has?(
+           Permissions.in_channel(state, actor, message.channel_id),
+           :manage_messages
+         ),
+       do: :ok,
+       else: {:error, Error.new(:permission_denied, text)}
+  end
+
+  # Уже так: ответ — текущее сообщение, `pts` 0, без событий.
+  defp current(state, message, actor) do
+    [message] = Store.with_reactions([message], actor)
+    {:ok, %{message: message, pts: 0}, state, []}
   end
 
   @doc """

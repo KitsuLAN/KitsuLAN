@@ -33,6 +33,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "UnpinMessage", V1.UnpinMessageRequest, V1.UnpinMessageResponse
   rpc "GetPinnedMessages", V1.GetPinnedMessagesRequest, V1.GetPinnedMessagesResponse
   rpc "SuppressEmbeds", V1.SuppressEmbedsRequest, V1.SuppressEmbedsResponse
+  rpc "EditAttachment", V1.EditAttachmentRequest, V1.EditAttachmentResponse
 
   # Закреп на узле (Ш6г, Р229) — только администратору инстанса.
   rpc "PinAttachmentToNode", V1.PinAttachmentToNodeRequest, V1.PinAttachmentToNodeResponse,
@@ -176,6 +177,28 @@ defmodule KitsulanWeb.Rpc.MessageService do
            ) do
       {:ok,
        %V1.SuppressEmbedsResponse{
+         pts: pts,
+         message: Proto.message(message, guild_id, ctx.user.id, replies(message))
+       }}
+    end
+  end
+
+  def edit_attachment(%V1.EditAttachmentRequest{} = r, ctx) do
+    changes = %{spoiler: r.spoiler, description: r.description}
+
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, %{pts: pts, message: message}} <-
+           Messages.edit_attachment(
+             guild_id,
+             ctx.user.id,
+             r.channel_id,
+             r.message_id,
+             r.index,
+             r.blake3,
+             changes
+           ) do
+      {:ok,
+       %V1.EditAttachmentResponse{
          pts: pts,
          message: Proto.message(message, guild_id, ctx.user.id, replies(message))
        }}
