@@ -962,23 +962,8 @@ defmodule Kitsulan.Guild.V1.GetInviteResponse do
 
   field :public_images, 4,
     repeated: true,
-    type: Kitsulan.Guild.V1.PublicImage,
+    type: Kitsulan.Common.V1.PublicImage,
     json_name: "publicImages"
-end
-
-defmodule Kitsulan.Guild.V1.PublicImage do
-  @moduledoc """
-  Картинка, которую можно показать без входа: адрес с паспортом на один файл.
-  """
-
-  use Protobuf,
-    full_name: "kitsulan.guild.v1.PublicImage",
-    protoc_gen_elixir_version: "0.17.1",
-    syntax: :proto3
-
-  field :blake3, 1, type: :bytes
-  field :url, 2, type: :string
-  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
 end
 
 defmodule Kitsulan.Guild.V1.ListInvitesRequest do

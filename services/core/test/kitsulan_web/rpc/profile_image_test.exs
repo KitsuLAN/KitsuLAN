@@ -30,8 +30,8 @@ end
 
 defmodule KitsulanWeb.Rpc.ProfileImageTest do
   @moduledoc """
-  Аватар, баннер (30.11, Р22), значок (Р282) и картинки сообщества (Р289): паспорт, билет, ссылки в
-  Kitsunebi, размеры, снятие заменённых, гостевые паспорта приглашения.
+  Аватар, баннер (30.11, Р22), значок (Р282), картинки сообщества (Р289) и визитка инстанса (Р291):
+  паспорт, билет, ссылки в Kitsunebi, размеры, снятие заменённых, гостевые паспорта.
   """
   use KitsulanWeb.ConnCase, async: false
 
@@ -41,11 +41,13 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
   alias Kitsulan.Gateway.V1, as: GW
   alias Kitsulan.Guild.V1, as: G
   alias Kitsulan.Identity.V1, as: Id
+  alias Kitsulan.Instance.V1, as: Inst
   alias Kitsulan.{Janitor, Repo}
   alias KitsulanWeb.GatewayClient, as: Client
 
   @identity "kitsulan.identity.v1.IdentityService"
   @guilds "kitsulan.guild.v1.GuildService"
+  @instance "kitsulan.instance.v1.InstanceService"
   @png Base.decode16!(String.duplicate("aa", 32), case: :lower)
   @gif Base.decode16!(String.duplicate("bb", 32), case: :lower)
   @zip Base.decode16!(String.duplicate("cc", 32), case: :lower)
@@ -342,6 +344,77 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
         hex = Base.encode16(image.blake3, case: :lower)
         assert String.contains?(image.url, "/v1/ns/kitsulan:instance/blob/#{hex}")
 
+        assert %{"action" => "cas:download", "resource" => "blake3:" <> ^hex} = claims(passport)
+      end
+    end
+  end
+
+  describe "значок и фон экрана входа (Р291)" do
+    defp update_instance(conn, token, fields) do
+      request = struct(Inst.UpdateInstanceSettingsRequest, fields)
+      call(conn, @instance, "UpdateInstanceSettings", request, token: token)
+    end
+
+    test "только администратору: паспорт до загрузки и запись; замена и снятие отпускают",
+         %{conn: conn} = ctx do
+      upload = fn kind, token ->
+        request = %Id.RequestProfileImageUploadRequest{kind: kind, size_bytes: 100}
+        call(conn, @identity, "RequestProfileImageUpload", request, token: token)
+      end
+
+      assert {:error, "permission_denied", _, _} =
+               upload.(:PROFILE_IMAGE_KIND_INSTANCE_ICON, ctx.user)
+
+      assert {:ok, _} = upload.(:PROFILE_IMAGE_KIND_INSTANCE_BACKGROUND, ctx.owner)
+
+      assert {:error, "permission_denied", _, _} =
+               update_instance(conn, ctx.user, %{icon_blake3: @png})
+
+      {:ok, %{instance: info}} =
+        update_instance(conn, ctx.owner, %{icon_blake3: @png, background_blake3: @gif})
+
+      assert {info.icon_blake3, info.background_blake3} == {@png, @gif}
+
+      # Не картинка — отказ у своего поля, прежний значок на месте.
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "icon_blake3"}]}, _} =
+               update_instance(conn, ctx.owner, %{icon_blake3: @zip})
+
+      # Заменить значок, убрать фон; в журнале инстанса — hex.
+      {:ok, %{instance: info}} =
+        update_instance(conn, ctx.owner, %{icon_blake3: @gif, background_blake3: ""})
+
+      assert {info.icon_blake3, info.background_blake3} == {@gif, ""}
+
+      assert Enum.sort(released()) ==
+               Enum.sort([{"kitsulan:instance", @png}, {"kitsulan:instance", @gif}])
+
+      [changes | _] =
+        Repo.all(
+          from a in "audit_log",
+            where: a.kind == "instance.settings",
+            order_by: [desc: a.id],
+            select: a.changes
+        )
+
+      assert changes["icon_blake3"] ==
+               [Base.encode16(@png, case: :lower), Base.encode16(@gif, case: :lower)]
+    end
+
+    test "до входа GetInstanceInfo отдаёт значок и фон с паспортом на один файл",
+         %{conn: conn} = ctx do
+      {:ok, response} = call(conn, @instance, "GetInstanceInfo", %Inst.GetInstanceInfoRequest{})
+      assert response.public_images == []
+
+      {:ok, _} = update_instance(conn, ctx.owner, %{icon_blake3: @png, background_blake3: @gif})
+
+      {:ok, response} = call(conn, @instance, "GetInstanceInfo", %Inst.GetInstanceInfoRequest{})
+      assert {response.instance.icon_blake3, response.instance.background_blake3} == {@png, @gif}
+      assert Enum.map(response.public_images, & &1.blake3) == [@png, @gif]
+
+      for image <- response.public_images do
+        [_, passport] = String.split(image.url, "?passport=")
+        hex = Base.encode16(image.blake3, case: :lower)
+        assert String.contains?(image.url, "/v1/ns/kitsulan:instance/blob/#{hex}")
         assert %{"action" => "cas:download", "resource" => "blake3:" <> ^hex} = claims(passport)
       end
     end

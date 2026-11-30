@@ -26,7 +26,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/common/v1/common.proto.
  */
 export const file_kitsulan_common_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("Ch9raXRzdWxhbi9jb21tb24vdjEvY29tbW9uLnByb3RvEhJraXRzdWxhbi5jb21tb24udjEiNAoORmllbGRWaW9sYXRpb24SDQoFZmllbGQYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAki9gEKBUVycm9yEisKBGNvZGUYASABKA4yHS5raXRzdWxhbi5jb21tb24udjEuRXJyb3JDb2RlEg8KB21lc3NhZ2UYAiABKAkSPAoQZmllbGRfdmlvbGF0aW9ucxgDIAMoCzIiLmtpdHN1bGFuLmNvbW1vbi52MS5GaWVsZFZpb2xhdGlvbhIWCg5yZXRyeV9hZnRlcl9tcxgEIAEoDRI8ChByYXRlX2xpbWl0X3Njb3BlGAUgASgOMiIua2l0c3VsYW4uY29tbW9uLnYxLlJhdGVMaW1pdFNjb3BlEhsKE3JhdGVfbGltaXRfc2NvcGVfaWQYBiABKAYiSwoKQ2xpZW50SW5mbxIsCgRraW5kGAEgASgOMh4ua2l0c3VsYW4uY29tbW9uLnYxLkNsaWVudEtpbmQSDwoHdmVyc2lvbhgCIAEoCSJFCgxJbnN0YW5jZUluZm8SEgoKcHVibGljX2tleRgBIAEoDBIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJKs0CCglFcnJvckNvZGUSGgoWRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEh8KG0VSUk9SX0NPREVfSU5WQUxJRF9BUkdVTUVOVBABEh4KGkVSUk9SX0NPREVfVU5BVVRIRU5USUNBVEVEEAISIAocRVJST1JfQ09ERV9QRVJNSVNTSU9OX0RFTklFRBADEhgKFEVSUk9SX0NPREVfTk9UX0ZPVU5EEAQSHQoZRVJST1JfQ09ERV9BTFJFQURZX0VYSVNUUxAFEhcKE0VSUk9SX0NPREVfQ09ORkxJQ1QQBhIbChdFUlJPUl9DT0RFX1JBVEVfTElNSVRFRBAHEh0KGUVSUk9SX0NPREVfTElNSVRfRVhDRUVERUQQCBIaChZFUlJPUl9DT0RFX1VOQVZBSUxBQkxFEAkSFwoTRVJST1JfQ09ERV9JTlRFUk5BTBAKKosBCg5SYXRlTGltaXRTY29wZRIgChxSQVRFX0xJTUlUX1NDT1BFX1VOU1BFQ0lGSUVEEAASHAoYUkFURV9MSU1JVF9TQ09QRV9DT01NQU5EEAESHAoYUkFURV9MSU1JVF9TQ09QRV9DSEFOTkVMEAISGwoXUkFURV9MSU1JVF9TQ09QRV9DTElFTlQQAyqEAQoKQ2xpZW50S2luZBIbChdDTElFTlRfS0lORF9VTlNQRUNJRklFRBAAEhcKE0NMSUVOVF9LSU5EX0RFU0tUT1AQARITCg9DTElFTlRfS0lORF9XRUIQAhIWChJDTElFTlRfS0lORF9NT0JJTEUQAxITCg9DTElFTlRfS0lORF9CT1QQBGIGcHJvdG8z");
+  fileDesc("Ch9raXRzdWxhbi9jb21tb24vdjEvY29tbW9uLnByb3RvEhJraXRzdWxhbi5jb21tb24udjEiNAoORmllbGRWaW9sYXRpb24SDQoFZmllbGQYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAki9gEKBUVycm9yEisKBGNvZGUYASABKA4yHS5raXRzdWxhbi5jb21tb24udjEuRXJyb3JDb2RlEg8KB21lc3NhZ2UYAiABKAkSPAoQZmllbGRfdmlvbGF0aW9ucxgDIAMoCzIiLmtpdHN1bGFuLmNvbW1vbi52MS5GaWVsZFZpb2xhdGlvbhIWCg5yZXRyeV9hZnRlcl9tcxgEIAEoDRI8ChByYXRlX2xpbWl0X3Njb3BlGAUgASgOMiIua2l0c3VsYW4uY29tbW9uLnYxLlJhdGVMaW1pdFNjb3BlEhsKE3JhdGVfbGltaXRfc2NvcGVfaWQYBiABKAYiSwoKQ2xpZW50SW5mbxIsCgRraW5kGAEgASgOMh4ua2l0c3VsYW4uY29tbW9uLnYxLkNsaWVudEtpbmQSDwoHdmVyc2lvbhgCIAEoCSJ1CgxJbnN0YW5jZUluZm8SEgoKcHVibGljX2tleRgBIAEoDBIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhMKC2ljb25fYmxha2UzGAQgASgMEhkKEWJhY2tncm91bmRfYmxha2UzGAUgASgMIkEKC1B1YmxpY0ltYWdlEg4KBmJsYWtlMxgBIAEoDBILCgN1cmwYAiABKAkSFQoNZXhwaXJlc19hdF9tcxgDIAEoAyrNAgoJRXJyb3JDb2RlEhoKFkVSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIfChtFUlJPUl9DT0RFX0lOVkFMSURfQVJHVU1FTlQQARIeChpFUlJPUl9DT0RFX1VOQVVUSEVOVElDQVRFRBACEiAKHEVSUk9SX0NPREVfUEVSTUlTU0lPTl9ERU5JRUQQAxIYChRFUlJPUl9DT0RFX05PVF9GT1VORBAEEh0KGUVSUk9SX0NPREVfQUxSRUFEWV9FWElTVFMQBRIXChNFUlJPUl9DT0RFX0NPTkZMSUNUEAYSGwoXRVJST1JfQ09ERV9SQVRFX0xJTUlURUQQBxIdChlFUlJPUl9DT0RFX0xJTUlUX0VYQ0VFREVEEAgSGgoWRVJST1JfQ09ERV9VTkFWQUlMQUJMRRAJEhcKE0VSUk9SX0NPREVfSU5URVJOQUwQCiqLAQoOUmF0ZUxpbWl0U2NvcGUSIAocUkFURV9MSU1JVF9TQ09QRV9VTlNQRUNJRklFRBAAEhwKGFJBVEVfTElNSVRfU0NPUEVfQ09NTUFORBABEhwKGFJBVEVfTElNSVRfU0NPUEVfQ0hBTk5FTBACEhsKF1JBVEVfTElNSVRfU0NPUEVfQ0xJRU5UEAMqhAEKCkNsaWVudEtpbmQSGwoXQ0xJRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIXChNDTElFTlRfS0lORF9ERVNLVE9QEAESEwoPQ0xJRU5UX0tJTkRfV0VCEAISFgoSQ0xJRU5UX0tJTkRfTU9CSUxFEAMSEwoPQ0xJRU5UX0tJTkRfQk9UEARiBnByb3RvMw");
 
 /**
  * Нарушение правила конкретного поля запроса.
@@ -163,6 +163,20 @@ export type InstanceInfo = Message<"kitsulan.common.v1.InstanceInfo"> & {
    * @generated from field: string description = 3;
    */
   description: string;
+
+  /**
+   * Визитка, Р291: значок и фон экрана входа — BLAKE3 картинок в
+   * `kitsulan:instance`; пусто — нет. До входа их адреса — в
+   * `GetInstanceInfoResponse.public_images`.
+   *
+   * @generated from field: bytes icon_blake3 = 4;
+   */
+  iconBlake3: Uint8Array;
+
+  /**
+   * @generated from field: bytes background_blake3 = 5;
+   */
+  backgroundBlake3: Uint8Array;
 };
 
 /**
@@ -171,6 +185,36 @@ export type InstanceInfo = Message<"kitsulan.common.v1.InstanceInfo"> & {
  */
 export const InstanceInfoSchema: GenMessage<InstanceInfo> = /*@__PURE__*/
   messageDesc(file_kitsulan_common_v1_common, 3);
+
+/**
+ * Картинка, которую можно показать без входа (Р289, Р291): адрес с паспортом
+ * на чтение ровно этого файла.
+ *
+ * @generated from message kitsulan.common.v1.PublicImage
+ */
+export type PublicImage = Message<"kitsulan.common.v1.PublicImage"> & {
+  /**
+   * @generated from field: bytes blake3 = 1;
+   */
+  blake3: Uint8Array;
+
+  /**
+   * @generated from field: string url = 2;
+   */
+  url: string;
+
+  /**
+   * @generated from field: int64 expires_at_ms = 3;
+   */
+  expiresAtMs: bigint;
+};
+
+/**
+ * Describes the message kitsulan.common.v1.PublicImage.
+ * Use `create(PublicImageSchema)` to create a new message.
+ */
+export const PublicImageSchema: GenMessage<PublicImage> = /*@__PURE__*/
+  messageDesc(file_kitsulan_common_v1_common, 4);
 
 /**
  * Код ошибки команды или шлюза.

@@ -7,6 +7,7 @@ syntax = "proto3";
 // гильдии, без поиска по базе.
 package kitsulan.guild.v1;
 
+import "kitsulan/common/v1/common.proto";
 import "kitsulan/identity/v1/identity.proto";
 import "kitsulan/page/v1/page.proto";
 import "kitsulan/settings/v1/settings.proto";
@@ -760,14 +761,7 @@ message GetInviteResponse {
   kitsulan.identity.v1.User inviter = 3;
   // Значок и заставка сообщества для страницы приглашения до входа (Р289):
   // адрес с паспортом на чтение ровно этого файла, на час.
-  repeated PublicImage public_images = 4;
-}
-
-// Картинка, которую можно показать без входа: адрес с паспортом на один файл.
-message PublicImage {
-  bytes blake3 = 1;
-  string url = 2;
-  int64 expires_at_ms = 3;
+  repeated kitsulan.common.v1.PublicImage public_images = 4;
 }
 
 message ListInvitesRequest {

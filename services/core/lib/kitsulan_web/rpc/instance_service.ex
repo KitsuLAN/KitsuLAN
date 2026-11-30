@@ -131,7 +131,8 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        setup_required: info.setup_required,
        static_url: info.static_url,
        files_url: info.files_url,
-       voice: info.voice
+       voice: info.voice,
+       public_images: Proto.public_images([info.icon_blake3, info.background_blake3])
      }}
   end
 
@@ -180,7 +181,9 @@ defmodule KitsulanWeb.Rpc.InstanceService do
       name: request.instance_name,
       registration_mode: Proto.registration_mode(request.registration),
       change_log_days: request.change_log_days,
-      description: request.description
+      description: request.description,
+      icon_blake3: request.icon_blake3,
+      background_blake3: request.background_blake3
     }
 
     with {:ok, settings} <- Instance.update_settings({:rpc, context.user.id}, attrs) do

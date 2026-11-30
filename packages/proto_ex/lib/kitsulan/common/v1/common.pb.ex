@@ -127,4 +127,22 @@ defmodule Kitsulan.Common.V1.InstanceInfo do
   field :public_key, 1, type: :bytes, json_name: "publicKey"
   field :name, 2, type: :string
   field :description, 3, type: :string
+  field :icon_blake3, 4, type: :bytes, json_name: "iconBlake3"
+  field :background_blake3, 5, type: :bytes, json_name: "backgroundBlake3"
+end
+
+defmodule Kitsulan.Common.V1.PublicImage do
+  @moduledoc """
+  Картинка, которую можно показать без входа (Р289, Р291): адрес с паспортом
+  на чтение ровно этого файла.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.common.v1.PublicImage",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :blake3, 1, type: :bytes
+  field :url, 2, type: :string
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
 end

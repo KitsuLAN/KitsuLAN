@@ -9,7 +9,7 @@
 // (Р289) — `rememberPublic`.
 
 import type {KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
-import type {PublicImage} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import type {PublicImage} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import type {ProfileImagesTicket} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {makeAutoObservable, runInAction} from 'mobx';
 

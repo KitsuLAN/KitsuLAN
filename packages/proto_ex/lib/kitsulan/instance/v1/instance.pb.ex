@@ -230,6 +230,11 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
   field :static_url, 9, type: :string, json_name: "staticUrl"
   field :files_url, 10, type: :string, json_name: "filesUrl"
   field :voice, 11, type: :bool
+
+  field :public_images, 12,
+    repeated: true,
+    type: Kitsulan.Common.V1.PublicImage,
+    json_name: "publicImages"
 end
 
 defmodule Kitsulan.Instance.V1.SetupInstanceRequest do
@@ -297,6 +302,8 @@ defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsRequest do
 
   field :change_log_days, 3, proto3_optional: true, type: :uint32, json_name: "changeLogDays"
   field :description, 4, proto3_optional: true, type: :string
+  field :icon_blake3, 5, proto3_optional: true, type: :bytes, json_name: "iconBlake3"
+  field :background_blake3, 6, proto3_optional: true, type: :bytes, json_name: "backgroundBlake3"
 end
 
 defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsResponse do

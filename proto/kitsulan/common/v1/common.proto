@@ -99,4 +99,17 @@ message InstanceInfo {
   // Визитка (Р111): строка описания до 200 символов — её видно до входа, на
   // экране «добавить сервер» и по ссылке-приглашению.
   string description = 3;
+  // Визитка, Р291: значок и фон экрана входа — BLAKE3 картинок в
+  // `kitsulan:instance`; пусто — нет. До входа их адреса — в
+  // `GetInstanceInfoResponse.public_images`.
+  bytes icon_blake3 = 4;
+  bytes background_blake3 = 5;
+}
+
+// Картинка, которую можно показать без входа (Р289, Р291): адрес с паспортом
+// на чтение ровно этого файла.
+message PublicImage {
+  bytes blake3 = 1;
+  string url = 2;
+  int64 expires_at_ms = 3;
 }
