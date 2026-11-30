@@ -866,6 +866,8 @@ message Mutation {
     kitsulan.message.v1.SuppressEmbedsRequest suppress_embeds = 22;
     // Закрепить вложение на узле (Ш6г, Р229) — администратору инстанса.
     kitsulan.message.v1.PinAttachmentToNodeRequest pin_attachment_to_node = 23;
+    // Спойлер и описание вложения после отправки (Р290).
+    kitsulan.message.v1.EditAttachmentRequest edit_attachment = 24;
   }
 }
 

@@ -141,12 +141,22 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
         token: stranger.session.token
       )
 
+    {:ok, member} =
+      call(conn, "kitsulan.identity.v1.IdentityService", "Register", %Id.RegisterRequest{
+        username: "member",
+        password: "пароль-участника",
+        instance_invite: invite.code
+      })
+
     {:ok,
      %{
        owner: owner,
+       owner_id: setup.admin.user_id,
        guild_id: guild.guild_id,
        channel_id: channel_id,
-       stranger: stranger.session.token
+       stranger: stranger.session.token,
+       member: member.session.token,
+       member_id: member.user.user_id
      }}
   end
 
@@ -158,8 +168,11 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
   defp calls, do: Agent.get(:fake_kitsunebi, &Enum.reverse/1)
 
   defp send_with(conn, ctx, hexes, content \\ "", extra \\ []) do
+    {token, extra} = Keyword.pop(extra, :token, ctx.owner)
+    {channel_id, extra} = Keyword.pop(extra, :channel_id, ctx.channel_id)
+
     request = %M.SendMessageRequest{
-      channel_id: ctx.channel_id,
+      channel_id: channel_id,
       content: content,
       attachments:
         for(
@@ -175,7 +188,22 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
         )
     }
 
-    call(conn, @messages, "SendMessage", request, token: ctx.owner)
+    call(conn, @messages, "SendMessage", request, token: token)
+  end
+
+  defp edit_attachment(conn, message, hex, token, changes) do
+    request =
+      struct!(
+        %M.EditAttachmentRequest{
+          channel_id: message.channel_id,
+          message_id: message.message_id,
+          index: 0,
+          blake3: Base.decode16!(hex, case: :lower)
+        },
+        changes
+      )
+
+    call(conn, @messages, "EditAttachment", request, token: token)
   end
 
   test "an upload passport for the channel namespace with the instance limit",
@@ -302,6 +330,87 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
 
     assert {:error, "invalid_argument", _, _} =
              send_with(conn, ctx, [hex], "", description: String.duplicate("я", 4097))
+  end
+
+  test "after sending the author hides a file under a spoiler and describes it; the text stays unedited",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("e", 64)
+    {:ok, %{message: message}} = send_with(conn, ctx, [hex], "кот")
+
+    {:ok, %{pts: pts, message: changed}} =
+      edit_attachment(conn, message, hex, ctx.owner, spoiler: true, description: "  рыжий кот  ")
+
+    assert pts > 0
+    assert [%M.Attachment{spoiler: true, description: "рыжий кот"}] = changed.attachments
+    assert {changed.content, changed.edited_at_ms} == {"кот", 0}
+
+    # Уже так — успех без изменения; что не задано, остаётся.
+    assert {:ok, %{pts: 0}} = edit_attachment(conn, message, hex, ctx.owner, spoiler: true)
+
+    {:ok, %{message: changed}} = edit_attachment(conn, message, hex, ctx.owner, description: "")
+    assert [%M.Attachment{spoiler: true, description: ""}] = changed.attachments
+
+    {:ok, %{messages: [stored]}} =
+      call(
+        conn,
+        @messages,
+        "GetHistory",
+        %M.GetHistoryRequest{channel_id: ctx.channel_id, limit: 1},
+        token: ctx.owner
+      )
+
+    assert [%M.Attachment{spoiler: true, description: ""}] = stored.attachments
+  end
+
+  test "someone else's file — only with manage_messages; the file must be at its place",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("e", 64)
+    {:ok, %{message: owners}} = send_with(conn, ctx, [hex])
+    {:ok, %{message: members}} = send_with(conn, ctx, [hex], "", token: ctx.member)
+
+    assert {:error, "permission_denied", _, _} =
+             edit_attachment(conn, owners, hex, ctx.member, spoiler: true)
+
+    # Владелец сообщества управляет сообщениями: прячет чужую картинку.
+    assert {:ok, %{message: %{attachments: [%M.Attachment{spoiler: true}]}}} =
+             edit_attachment(conn, members, hex, ctx.owner, spoiler: true)
+
+    assert {:error, "not_found", _, _} =
+             edit_attachment(conn, owners, String.duplicate("f", 64), ctx.owner, spoiler: true)
+
+    assert {:error, "not_found", _, _} =
+             edit_attachment(conn, owners, hex, ctx.owner, index: 1, spoiler: true)
+
+    assert {:error, "invalid_argument", _, _} =
+             edit_attachment(conn, owners, hex, ctx.owner,
+               description: String.duplicate("я", 4097)
+             )
+
+    assert {:error, _, _, _} = edit_attachment(conn, owners, hex, ctx.stranger, spoiler: true)
+  end
+
+  test "in a direct channel only the author changes the file", %{conn: conn} = ctx do
+    {:ok, %{channel: channel}} =
+      call(
+        conn,
+        "kitsulan.direct.v1.DirectService",
+        "OpenDirectChannel",
+        %Kitsulan.Direct.V1.OpenDirectChannelRequest{user_id: ctx.member_id},
+        token: ctx.owner
+      )
+
+    hex = String.duplicate("e", 64)
+
+    {:ok, %{message: message}} =
+      send_with(conn, ctx, [hex], "", channel_id: channel.channel_id)
+
+    assert {:error, "permission_denied", _, _} =
+             edit_attachment(conn, message, hex, ctx.member, spoiler: true)
+
+    assert {:ok, %{pts: pts, message: %{attachments: [%M.Attachment{spoiler: true}]}}} =
+             edit_attachment(conn, message, hex, ctx.owner, spoiler: true)
+
+    assert pts > 0
   end
 
   test "a reply to a message with only files says so, already in the send answer",

@@ -118,6 +118,24 @@ defmodule Kitsulan.Messages do
   end
 
   @doc """
+  Спойлер и описание вложения после отправки (Р290): `changes` — что поменять (`nil` — оставить).
+  Ответ — `pts` изменения (повтор — 0) и сообщение.
+  """
+  def edit_attachment(guild_id, actor, channel_id, message_id, index, blake3, changes) do
+    if guild_id == 0 do
+      DirectServer.run(
+        channel_id,
+        &DirectCommands.edit_attachment(&1, actor, message_id, index, blake3, changes)
+      )
+    else
+      Server.run(
+        guild_id,
+        &Commands.edit_attachment(&1, actor, channel_id, message_id, index, blake3, changes)
+      )
+    end
+  end
+
+  @doc """
   Закрепить большое вложение на узле или открепить (Ш6г, Р229) — администратору инстанса, в канале,
   который он читает. Узел меняется до писателя канала (сеть не держит его команды); писатель не
   принял — изменение узла откатывается. Ответ — `pts` (0 — уже так) и сообщение.

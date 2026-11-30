@@ -50,6 +50,10 @@ defmodule Kitsulan.Files do
           decide: (non_neg_integer() -> Kitsulan.Files.Placement.decision())
         }
 
+  @doc "Предел описания вложения, символов Unicode: при отправке (Р212) и после неё (Р290)."
+  @spec max_description() :: pos_integer()
+  def max_description, do: @max_description
+
   @typedoc "Вложение из запроса: файл в Kitsunebi и то, что человек о нём сказал (Р212)."
   @type ref :: %{
           blake3: binary(),

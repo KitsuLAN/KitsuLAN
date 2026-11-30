@@ -128,8 +128,8 @@ defmodule Kitsulan.Messages.Store do
   end
 
   @doc """
-  Сведения о вложениях сообщения (закреп на узле, Ш6г) — без отметки правки: `pts` и `:upsert` в
-  журнале.
+  Сведения о вложениях сообщения (закреп на узле, Ш6г; спойлер и описание, Р290) — без отметки
+  правки: `pts` и `:upsert` в журнале.
   """
   @spec set_attachments!(Message.t(), [map()]) :: {Message.t(), pos_integer()}
   def set_attachments!(%Message{} = message, attachments) do

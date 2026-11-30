@@ -339,6 +339,12 @@ service MessageService {
   rpc SuppressEmbeds(SuppressEmbedsRequest) returns (SuppressEmbedsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Спойлер и описание вложения после отправки (Р290): автору, в гильдии — и
+  // с правом PERMISSION_MANAGE_MESSAGES. Текст не меняется, сообщение не
+  // помечается изменённым. Повтор — успех с `pts` 0.
+  rpc EditAttachment(EditAttachmentRequest) returns (EditAttachmentResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
   // Закрепить большое вложение на узле или открепить (Ш6г, Р229) — только
   // администратору инстанса, в канале, который он читает. Закреплённое узел
   // держит всегда, вне квот; открепили — снова действует срок. Копии на узле
@@ -624,6 +630,28 @@ message SuppressEmbedsRequest {
 }
 
 message SuppressEmbedsResponse {
+  // Изменение канала; событие `MessageUpdated` с тем же `pts` клиент
+  // пропускает. 0 — уже так.
+  uint64 pts = 1;
+  // Сообщение после изменения (или текущее, если уже так).
+  Message message = 2;
+}
+
+message EditAttachmentRequest {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+  // Какое вложение: номер в `Message.attachments` с 0 и его `blake3` — файл
+  // на этом месте должен совпасть, иначе NOT_FOUND.
+  uint32 index = 3;
+  bytes blake3 = 4;
+  // Что поменять; не задано — оставить как есть.
+  optional bool spoiler = 5;
+  // Описание, до 4096 символов Unicode, пробелы по краям срезаются; пусто —
+  // убрать.
+  optional string description = 6;
+}
+
+message EditAttachmentResponse {
   // Изменение канала; событие `MessageUpdated` с тем же `pts` клиент
   // пропускает. 0 — уже так.
   uint64 pts = 1;
