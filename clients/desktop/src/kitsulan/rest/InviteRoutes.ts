@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Инвайты: превью, вступление, создание, списки, отзыв — REST Fluxer → GuildService (шаг 5.2в, часть 3).
 
+import ProfileImages from '@app/kitsulan/files/ProfileImages';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {channelType, guildChannel, guildProperties} from '@app/kitsulan/gateway/translate/Guild';
 import {userCard} from '@app/kitsulan/gateway/translate/User';
@@ -98,6 +99,8 @@ export const INVITE_ROUTES: ReadonlyArray<Route> = [
 		if (invite === undefined || guild === undefined) {
 			throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_INVITE, 'Инвайт недействителен');
 		}
+		// Значок и заставка — и до входа: адреса с паспортом на один файл (Р289).
+		ProfileImages.rememberPublic(response.publicImages);
 		return guildInvite(invite, {
 			guild,
 			channel: inviteChannel(request.gateway, invite, response.preview?.channelKind ?? ChannelKind.TEXT),

@@ -4,9 +4,12 @@
 // (`GetProfileImagesTicket`). Билет один на окно аккаунта: окно — один инстанс. Он приходит в `Synced`
 // — раньше, чем Fluxer рисует людей: компоненты Fluxer считают адрес аватара один раз и билет, пришедший
 // позже, не заметили бы. Для долгой сессии он обновляется запросом до конца срока. Адрес картинки
-// собирает `AvatarUtils` Fluxer через `url`; без билета адреса нет — заглушка.
+// собирает `AvatarUtils` Fluxer через `url`; без билета адреса нет — заглушка. До входа (страница приглашения)
+// билета нет: значок и заставку сообщества ядро отдаёт в `GetInvite` адресами с паспортом на один файл
+// (Р289) — `rememberPublic`.
 
 import type {KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
+import type {PublicImage} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {ProfileImagesTicket} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {makeAutoObservable, runInAction} from 'mobx';
 
@@ -20,8 +23,12 @@ interface Ticket {
 	readonly expiresAtMs: number;
 }
 
+const hexOf = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
 class ProfileImages {
 	ticket: Ticket | null = null;
+	/** Картинки для гостя: hex BLAKE3 → адрес с паспортом на этот файл и до какого времени он годен. */
+	publicImages = new Map<string, {readonly url: string; readonly expiresAtMs: number}>();
 	private api: KitsulanApi | null = null;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -43,13 +50,26 @@ class ProfileImages {
 	 */
 	url(hash: string, size?: number): string | null {
 		const ticket = this.ticket;
-		if (ticket === null || !/^[0-9a-f]{64}$/.test(hash)) return null;
+		if (!/^[0-9a-f]{64}$/.test(hash)) return null;
+		if (ticket === null) return this.publicUrl(hash);
 		const params = new URLSearchParams({passport: ticket.passport});
 		if (size) {
 			params.set('width', String(size));
 			params.set('height', String(size));
 		}
 		return `${ticket.blobUrl}/${hash}?${params}`;
+	}
+
+	/** `GetInvite`: картинки сообщества для страницы приглашения до входа. */
+	rememberPublic(images: ReadonlyArray<PublicImage>): void {
+		for (const image of images) {
+			this.publicImages.set(hexOf(image.blake3), {url: image.url, expiresAtMs: Number(image.expiresAtMs)});
+		}
+	}
+
+	private publicUrl(hash: string): string | null {
+		const image = this.publicImages.get(hash);
+		return image !== undefined && image.expiresAtMs > Date.now() ? image.url : null;
 	}
 
 	private async refresh(): Promise<void> {
