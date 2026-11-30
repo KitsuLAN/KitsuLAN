@@ -12,8 +12,21 @@ defmodule Kitsulan.Guilds.Commands do
   import Bitwise, only: [|||: 2, &&&: 2, bnot: 1]
   import Ecto.Query
 
-  alias Kitsulan.{Account, Error, Files, Pages, Repo, Secret, Snowflake}
-  alias Kitsulan.Guilds.{Ban, Channel, Invite, Lobby, Member, Overwrite, Permissions, Role, State}
+  alias Kitsulan.{Account, Audit, Error, Files, Pages, Repo, Secret, Snowflake}
+
+  alias Kitsulan.Guilds.{
+    Ban,
+    Channel,
+    Heirs,
+    Invite,
+    Lobby,
+    Member,
+    Overwrite,
+    Permissions,
+    Role,
+    State
+  }
+
   alias Kitsulan.Page.V1, as: P
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.Stream
@@ -121,6 +134,103 @@ defmodule Kitsulan.Guilds.Commands do
       true ->
         guild = state.guild |> Ecto.Changeset.change(owner_id: user_id) |> Repo.update!()
         {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}, :permissions_changed]}
+    end
+  end
+
+  # --- Наследники (Р288, `Kitsulan.Guilds.Heirs`) ---
+
+  @doc """
+  Очередь наследников и срок отсутствия — только владелец. Наследник — участник, не сам владелец,
+  не бот, не отключён и не удаляет учётную запись; до трёх, без повторов.
+  """
+  def set_heirs(%State{} = state, actor, heir_ids, days) do
+    cond do
+      not Permissions.owner?(state, actor) ->
+        deny_or_hide(state, actor, "наследников назначает только владелец")
+
+      days not in Heirs.days() ->
+        {:error, Error.invalid("inherit_after_days", "0, 30, 90 или 180 дней")}
+
+      length(heir_ids) > Heirs.max_heirs() ->
+        {:error, Error.invalid("heir_ids", "не больше трёх наследников")}
+
+      Enum.uniq(heir_ids) != heir_ids ->
+        {:error, Error.invalid("heir_ids", "наследник в очереди один раз")}
+
+      actor in heir_ids ->
+        {:error, Error.invalid("heir_ids", "владелец не наследует сам себе")}
+
+      not Enum.all?(heir_ids, &Map.has_key?(state.members, &1)) ->
+        {:error, Error.invalid("heir_ids", "наследник — участник сообщества")}
+
+      MapSet.size(Heirs.eligible(heir_ids)) != length(heir_ids) ->
+        {:error,
+         Error.invalid(
+           "heir_ids",
+           "наследник не может быть ботом, отключённым или удаляющим учётную запись"
+         )}
+
+      true ->
+        save_heirs(state, heir_ids, days)
+    end
+  end
+
+  @doc "Человек больше не наследник: отказался, ушёл, исключён, забанен. Не был — без изменений."
+  def drop_heir(%State{} = state, user_id) do
+    if user_id in state.guild.heir_ids,
+      do:
+        save_heirs(
+          state,
+          List.delete(state.guild.heir_ids, user_id),
+          state.guild.inherit_after_days
+        ),
+      else: {:ok, state.guild, state, []}
+  end
+
+  @doc """
+  Передать владение первому в очереди, кто ещё действующий участник, — если повод ещё держится
+  (`Kitsulan.Guilds.Heirs.reason_holds?/3`). Ответ — новый владелец или `nil`.
+  """
+  def inherit(%State{guild: guild} = state, reason) do
+    owner = guild.owner_id
+    eligible = Heirs.eligible(guild.heir_ids)
+
+    heir =
+      Enum.find(
+        guild.heir_ids,
+        &(Map.has_key?(state.members, &1) and MapSet.member?(eligible, &1))
+      )
+
+    if heir != nil and Heirs.reason_holds?(reason, owner, guild) do
+      updated =
+        guild
+        |> Ecto.Changeset.change(owner_id: heir, heir_ids: List.delete(guild.heir_ids, heir))
+        |> Repo.update!()
+
+      Audit.guild!(guild.id, :server, %{
+        kind: "guild.ownership_inherited",
+        target_kind: "user",
+        target_id: heir,
+        reason: Heirs.describe(reason),
+        changes: %{"owner_id" => [owner, heir]}
+      })
+
+      {:ok, heir, %{state | guild: updated}, [{:guild_updated, updated}, :permissions_changed]}
+    else
+      {:ok, nil, state, []}
+    end
+  end
+
+  defp save_heirs(%State{guild: guild} = state, heir_ids, days) do
+    if {guild.heir_ids, guild.inherit_after_days} == {heir_ids, days} do
+      {:ok, guild, state, []}
+    else
+      updated =
+        guild
+        |> Ecto.Changeset.change(heir_ids: heir_ids, inherit_after_days: days)
+        |> Repo.update!()
+
+      {:ok, updated, %{state | guild: updated}, [{:guild_updated, updated}]}
     end
   end
 

@@ -58,7 +58,9 @@ defmodule Kitsulan.Janitor do
       devices: Kitsulan.Identity.expire_devices(settings.device_ttl_days, @max_devices),
       audit_log: Kitsulan.Audit.sweep(settings.audit_log_days),
       # Учётные записи, чей срок удаления вышел, — надгробия (Р287).
-      accounts_deleted: Kitsulan.Identity.Deletion.finalize_due()
+      accounts_deleted: Kitsulan.Identity.Deletion.finalize_due(),
+      # Сообщества отсутствующих и отключённых владельцев — наследникам (Р288).
+      guilds_inherited: Kitsulan.Guilds.Heirs.sweep()
     }
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())

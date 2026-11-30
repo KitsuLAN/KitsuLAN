@@ -12,6 +12,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "DeleteGuild", V1.DeleteGuildRequest, V1.DeleteGuildResponse
   rpc "UpdateGuildLobby", V1.UpdateGuildLobbyRequest, V1.UpdateGuildLobbyResponse
   rpc "TransferOwnership", V1.TransferOwnershipRequest, V1.TransferOwnershipResponse
+  rpc "SetGuildHeirs", V1.SetGuildHeirsRequest, V1.SetGuildHeirsResponse
+  rpc "DeclineGuildHeir", V1.DeclineGuildHeirRequest, V1.DeclineGuildHeirResponse
 
   rpc "CreateChannel", V1.CreateChannelRequest, V1.CreateChannelResponse, idempotency_key: true
   rpc "UpdateChannel", V1.UpdateChannelRequest, V1.UpdateChannelResponse
@@ -117,6 +119,19 @@ defmodule KitsulanWeb.Rpc.GuildService do
   def delete_guild(%V1.DeleteGuildRequest{} = r, ctx) do
     with {:ok, _} <- Guilds.delete_guild(r.guild_id, ctx.user.id),
          do: {:ok, %V1.DeleteGuildResponse{}}
+  end
+
+  # Наследники сообщества (Р288).
+  def set_guild_heirs(%V1.SetGuildHeirsRequest{} = r, ctx) do
+    with {:ok, guild} <-
+           Guilds.set_heirs(r.guild_id, ctx.user.id, r.heir_ids, r.inherit_after_days) do
+      {:ok, %V1.SetGuildHeirsResponse{guild: Proto.guild(guild)}}
+    end
+  end
+
+  def decline_guild_heir(%V1.DeclineGuildHeirRequest{} = r, ctx) do
+    with {:ok, _guild} <- Guilds.decline_heir(r.guild_id, ctx.user.id),
+         do: {:ok, %V1.DeclineGuildHeirResponse{}}
   end
 
   def transfer_ownership(%V1.TransferOwnershipRequest{} = r, ctx) do

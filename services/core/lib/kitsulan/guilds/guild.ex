@@ -23,6 +23,11 @@ defmodule Kitsulan.Guilds.Guild do
     # Вход с главной инстанса без инвайта (Р114): согласие сообщества.
     field :join_from_home, :boolean, default: false
 
+    # Наследники (Р288, `Kitsulan.Guilds.Heirs`): очередь до трёх участников и через сколько дней
+    # без входа владельца передать владение (0 — за отсутствие не передавать).
+    field :heir_ids, {:array, :integer}, default: []
+    field :inherit_after_days, :integer, default: 90
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec

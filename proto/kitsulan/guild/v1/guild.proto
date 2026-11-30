@@ -73,6 +73,17 @@ message Guild {
   // сообщество на главной, вступить можно без инвайта. Согласие самого
   // сообщества — ставит `manage_guild`.
   bool join_from_home = 8;
+  // Наследники (Р288): очередь до трёх участников по порядку. Владение
+  // переходит первому, кто ещё действующий участник, когда владелец удалил
+  // учётную запись, не входил `inherit_after_days` дней или отключён
+  // администратором инстанса дольше 7 дней. Остальные остаются наследниками
+  // нового владельца. Видят все участники; задаёт владелец
+  // (`SetGuildHeirs`), наследник может отказаться (`DeclineGuildHeir`). Ушёл
+  // из сообщества — уходит и из очереди.
+  repeated fixed64 heir_ids = 9;
+  // Через сколько дней без входа владельца передать владение: 30, 90 или 180;
+  // 0 — за отсутствие не передавать.
+  uint32 inherit_after_days = 10;
 }
 
 enum ChannelKind {
@@ -228,6 +239,17 @@ service GuildService {
   // Новый владелец видит гильдию с полными правами, прежний остаётся
   // участником со своими ролями. Все получают `GuildUpdated`.
   rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Наследники и срок отсутствия (Р288, `Guild.heir_ids`) — только владелец.
+  // Наследник — участник, не сам владелец, не бот, не отключён и не удаляет
+  // учётную запись; до трёх, без повторов — иначе INVALID_ARGUMENT у
+  // `heir_ids`. Срок — 0, 30, 90 или 180. Все получают `GuildUpdated`.
+  rpc SetGuildHeirs(SetGuildHeirsRequest) returns (SetGuildHeirsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Отказаться быть наследником сообщества; не наследник — успех.
+  rpc DeclineGuildHeir(DeclineGuildHeirRequest) returns (DeclineGuildHeirResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -399,6 +421,23 @@ message TransferOwnershipRequest {
 message TransferOwnershipResponse {
   Guild guild = 1;
 }
+
+message SetGuildHeirsRequest {
+  fixed64 guild_id = 1;
+  // По порядку: первый наследует первым.
+  repeated fixed64 heir_ids = 2;
+  uint32 inherit_after_days = 3;
+}
+
+message SetGuildHeirsResponse {
+  Guild guild = 1;
+}
+
+message DeclineGuildHeirRequest {
+  fixed64 guild_id = 1;
+}
+
+message DeclineGuildHeirResponse {}
 
 // Канал создаётся сразу целиком: закрытый канал ни мгновения не бывает
 // открытым.

@@ -149,7 +149,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       default_notification_level:
         Map.fetch!(@notification_levels, guild.default_notification_level),
       invites_paused: guild.invites_paused,
-      join_from_home: guild.join_from_home
+      join_from_home: guild.join_from_home,
+      heir_ids: guild.heir_ids,
+      inherit_after_days: guild.inherit_after_days
     }
   end
 
