@@ -39402,3 +39402,8 @@ msgstr "Не передавать за отсутствие"
 #: src/kitsulan/guild/HeirMenu.tsx
 msgid "Decline being heir #{position}"
 msgstr "Отказаться быть наследником №{position}"
+
+#. Tooltip of the community heir badge in the member list.
+#: src/kitsulan/guild/HeirBadge.tsx
+msgid "Heir #{position}"
+msgstr "Наследник №{position}"

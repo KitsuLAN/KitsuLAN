@@ -39402,3 +39402,8 @@ msgstr "Do not pass for absence"
 #: src/kitsulan/guild/HeirMenu.tsx
 msgid "Decline being heir #{position}"
 msgstr "Decline being heir #{position}"
+
+#. Tooltip of the community heir badge in the member list.
+#: src/kitsulan/guild/HeirBadge.tsx
+msgid "Heir #{position}"
+msgstr "Heir #{position}"

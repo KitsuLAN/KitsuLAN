@@ -23,6 +23,7 @@ import type {User} from '@app/features/user/models/User';
 import type {CustomStatus} from '@app/features/user/state/CustomStatus';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
+import {HeirBadge} from '@app/kitsulan/guild/HeirBadge';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import type {StatusType} from '@fluxer/constants/src/StatusConstants';
 import {isOfflineStatus} from '@fluxer/constants/src/StatusConstants';
@@ -240,6 +241,8 @@ export const MemberListItem: React.FC<MemberListItemProps> = observer((props) =>
 										</Tooltip>
 									</div>
 								)}
+								{/* KitsuLAN: наследник сообщества — значок рядом с короной владельца (Р288). */}
+								<HeirBadge guildId={guildId} userId={user.id} className={styles.ownerIcon} />
 								{user.bot && (
 									<UserTag
 										className={styles.userTag}
