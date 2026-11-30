@@ -196,7 +196,7 @@ defmodule KitsulanWeb.VoiceTest do
     # Р128: имя комнаты с ключом инстанса, 5 минут, без канала данных; источники — по правам
     # @everyone (Р256): микрофон, камера, экран.
     assert token["sub"] == "user_#{ctx.user_id}_#{server.connection_id}"
-    assert token["video"]["room"] == Voice.room(ctx.guild_id, ctx.voice)
+    assert token["video"]["room"] == Voice.room({:guild, ctx.guild_id}, ctx.voice)
     assert token["exp"] - token["nbf"] == 360
     assert token["video"]["canPublishData"] == false
     assert token["video"]["canUpdateOwnMetadata"] == false
@@ -352,7 +352,7 @@ defmodule KitsulanWeb.VoiceTest do
     {:ok, _} = call(conn, @guilds, "MoveVoiceMember", move, token: ctx.owner)
     {fox, moved} = next_ephemeral(fox, :voice_server_updated)
     assert moved.channel_id == ctx.small and moved.connection_id == server.connection_id
-    assert claims(moved.token)["video"]["room"] == Voice.room(ctx.guild_id, ctx.small)
+    assert claims(moved.token)["video"]["room"] == Voice.room({:guild, ctx.guild_id}, ctx.small)
     {owner, relocated} = voice_state(owner)
     assert relocated.state.channel_id == ctx.small
 
@@ -410,7 +410,7 @@ defmodule KitsulanWeb.VoiceTest do
   test "сверка: после перезапуска ядра звонок восстанавливается, пропавший снимается на втором проходе",
        %{port: port} = ctx do
     {owner, _, _} = sync(port, ctx.owner)
-    room = Voice.room(ctx.guild_id, ctx.voice)
+    room = Voice.room({:guild, ctx.guild_id}, ctx.voice)
     identity = Voice.identity(ctx.user_id, 4242)
 
     # В комнате LiveKit — участник с подписью ядра, которого ядро не помнит (перезапуск).

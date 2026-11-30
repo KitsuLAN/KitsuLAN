@@ -1,0 +1,555 @@
+defmodule Kitsulan.Voice.Connections do
+  @moduledoc """
+  Голосовые подключения места (Ш7, Р258; место — `Kitsulan.Voice.Place`): жизнь подключения
+  одна для голосового канала сообщества и звонка в личном канале. Здесь — без базы, в процессе
+  места; функции меняют его состояние (поле `voice`) и сами рассылают события через место; LiveKit
+  вызывается в фоне (`Kitsulan.Voice.async/1`).
+
+  **Подключение** проходит два шага:
+  1. Вход (`update/5`): место разрешает (`Place.enter/3`), одно подключение на человека (Р257) и
+     предел инстанса (Р261) — `Kitsulan.Voice.claim/3`. Ответ — токен LiveKit; подключение «ждёт
+     подтверждения» 30 с, его никому не видно.
+  2. Вебхук `participant_joined` или сверка видят участника в комнате — подключение
+     подтверждено, его видят все, кому место его показывает.
+
+  **Звонок живёт дольше ядра.** Обрыв шлюза сессии подключение не трогает. Ушёл из LiveKit сам
+  (`participant_left`, обрыв сети) — подключение снято, но вернись он с тем же именем (LiveKit
+  переподключает клиента сам) — его примут снова. После перезапуска ядра подключения
+  восстанавливаются сверкой: участник с подписью ядра в атрибутах, которого место пускает, —
+  наш. Закончило подключение ядро (выход, выбили, модератор отключил) — его имя 15 минут
+  не принимается: так выгнанный не вернётся с продлённым LiveKit токеном.
+
+  **Сверка** (раз в 30 с, `Kitsulan.Voice`): расхождение исправляется, только если оно видно два
+  прохода подряд — снимок LiveKit мог отстать от вебхуков.
+
+  Процесс места обрабатывает `{:voice_expire, id соединения}` вызовом `event/3` с
+  `{:expire, id}`: так гаснет подключение, которое не дошло до LiveKit.
+  """
+
+  alias Kitsulan.Identity.User
+  alias Kitsulan.{Repo, Snowflake}
+  alias Kitsulan.Voice
+  alias Kitsulan.Voice.LiveKit
+
+  @pending_ms 30_000
+  @ended_ms 15 * 60_000
+  @mismatch_passes 2
+
+  @typedoc """
+  * `by_id` — подключения: id соединения → подключение;
+  * `ended` — закончившиеся по воле ядра, их имя LiveKit не принимается (id → до какого момента);
+  * `strays` — участники комнат, которых ядро не знает: {канал, соединение} → сколько проходов
+    сверки подряд.
+  """
+  @type t :: %__MODULE__{by_id: map(), ended: map(), strays: map()}
+  defstruct by_id: %{}, ended: %{}, strays: %{}
+
+  @typedoc "Кадр `UpdateVoiceState` в виде ядра."
+  @type frame :: %{
+          channel_id: non_neg_integer(),
+          connection_id: non_neg_integer(),
+          self_mute: boolean(),
+          self_deaf: boolean(),
+          self_video: boolean(),
+          self_stream: boolean()
+        }
+
+  @spec new() :: t()
+  def new, do: %__MODULE__{}
+
+  @doc "Никого в голосе: процессу места не нужно жить ради звонка."
+  @spec empty?(t()) :: boolean()
+  def empty?(%__MODULE__{by_id: by_id}), do: map_size(by_id) == 0
+
+  @doc "Подключения места."
+  @spec all(Kitsulan.Voice.Place.state()) :: [map()]
+  def all(state), do: Map.values(state.voice.by_id)
+
+  @doc "Подключение человека в этом месте или `nil`."
+  @spec of_user(Kitsulan.Voice.Place.state(), non_neg_integer()) :: map() | nil
+  def of_user(state, user_id) do
+    Enum.find_value(state.voice.by_id, fn {_id, conn} -> if conn.user_id == user_id, do: conn end)
+  end
+
+  @doc "Сколько подключений в канале, кроме подключения этого человека (предел канала)."
+  @spec count_in(Kitsulan.Voice.Place.state(), non_neg_integer(), non_neg_integer()) ::
+          non_neg_integer()
+  def count_in(state, channel_id, except_user) do
+    Enum.count(state.voice.by_id, fn {_id, conn} ->
+      conn.channel_id == channel_id and conn.user_id != except_user
+    end)
+  end
+
+  # --- От сессии ---
+
+  @doc """
+  Кадр `UpdateVoiceState` от сессии человека: вход, смена канала, флаги или выход. Ответ —
+  `{:server, сведения}` (подключиться к LiveKit), `:updated` или отказ.
+  """
+  @spec update(Kitsulan.Voice.Place.state(), module(), pid(), non_neg_integer(), frame()) ::
+          {{:ok, :updated | {:server, map()}} | {:error, Voice.reject()},
+           Kitsulan.Voice.Place.state()}
+  def update(state, place, session, user_id, frame) do
+    existing = of_user(state, user_id)
+
+    cond do
+      frame.channel_id == 0 ->
+        {{:ok, :updated}, leave(state, place, user_id, frame.connection_id)}
+
+      match?(
+        %{connection_id: id, channel_id: ch}
+        when id == frame.connection_id and ch == frame.channel_id,
+        existing
+      ) ->
+        {{:ok, :updated}, flags(state, place, existing, session, frame)}
+
+      true ->
+        enter(state, place, session, user_id, frame, existing)
+    end
+  end
+
+  @doc "Выйти из голоса: подключение человека (`connection_id` 0 — любое его)."
+  @spec leave(Kitsulan.Voice.Place.state(), module(), non_neg_integer(), non_neg_integer()) ::
+          Kitsulan.Voice.Place.state()
+  def leave(state, place, user_id, connection_id) do
+    case of_user(state, user_id) do
+      %{connection_id: id} when connection_id in [0, id] -> drop(state, place, id, :ended)
+      _ -> state
+    end
+  end
+
+  @doc "Отключить подключение по воле ядра или модератора."
+  @spec disconnect(Kitsulan.Voice.Place.state(), module(), non_neg_integer()) ::
+          Kitsulan.Voice.Place.state()
+  def disconnect(state, place, connection_id), do: drop(state, place, connection_id, :ended)
+
+  @doc "Перенести подключение в другой канал места (модератор): новый токен — его сессиям."
+  @spec move(Kitsulan.Voice.Place.state(), module(), map(), non_neg_integer()) ::
+          Kitsulan.Voice.Place.state()
+  def move(state, place, conn, channel_id) do
+    {info, state} = relocate(state, place, conn, channel_id)
+    send_server(state, place, conn, info)
+    state
+  end
+
+  defp flags(state, place, conn, session, frame) do
+    updated = %{conn | session: session} |> Map.merge(self_flags(frame))
+    state = put(state, updated)
+
+    if conn.confirmed and self_flags(conn) != self_flags(updated),
+      do: broadcast(state, place, updated),
+      else: state
+  end
+
+  defp self_flags(source),
+    do: Map.take(source, [:self_mute, :self_deaf, :self_video, :self_stream])
+
+  defp enter(state, place, session, user_id, frame, existing) do
+    with :ok <- if(Voice.enabled?(), do: :ok, else: {:error, :unavailable}),
+         :ok <- place.enter(state, user_id, frame.channel_id) do
+      case existing do
+        # Своё подключение — в другой канал: то же соединение, новая комната.
+        %{connection_id: id} = conn when id == frame.connection_id and id != 0 ->
+          conn = Map.merge(%{conn | session: session}, self_flags(frame))
+          {info, state} = relocate(state, place, conn, frame.channel_id)
+          {{:ok, {:server, info}}, state}
+
+        _ ->
+          join(state, place, session, user_id, frame)
+      end
+    else
+      {:error, reason} -> {{:error, reason}, state}
+    end
+  end
+
+  defp join(state, place, session, user_id, frame) do
+    connection_id = Snowflake.next_id()
+
+    case Voice.claim(user_id, place.place(state), connection_id) do
+      {:error, reason} ->
+        {{:error, reason}, state}
+
+      {:ok, previous} ->
+        state = drop_previous(state, place, user_id, previous)
+
+        conn =
+          Map.merge(
+            %{
+              connection_id: connection_id,
+              user_id: user_id,
+              channel_id: frame.channel_id,
+              session: session,
+              confirmed: false,
+              grant: nil,
+              shown: nil,
+              user: nil,
+              missing: 0
+            },
+            self_flags(frame)
+          )
+
+        Process.send_after(self(), {:voice_expire, connection_id}, @pending_ms)
+        {info, conn} = server_info(state, place, conn)
+        {{:ok, {:server, info}}, put(state, conn)}
+    end
+  end
+
+  # Прежнее подключение человека: здесь — снять, в другом месте — попросить его процесс.
+  defp drop_previous(state, place, user_id, previous) do
+    state =
+      case of_user(state, user_id) do
+        nil -> state
+        conn -> drop(state, place, conn.connection_id, :ended)
+      end
+
+    case previous do
+      {other, connection_id} ->
+        if other != place.place(state),
+          do: Voice.event(other, {:kick, user_id, connection_id})
+
+      nil ->
+        :ok
+    end
+
+    state
+  end
+
+  # Сменить комнату подключения: новый токен, старая комната — без него. Видно уже в новом канале.
+  defp relocate(state, place, conn, channel_id) do
+    old = conn.channel_id
+    if old != channel_id, do: remove_from_livekit(state, place, conn)
+    {info, moved} = server_info(state, place, %{conn | channel_id: channel_id, missing: 0})
+    state = put(state, moved)
+
+    state =
+      if conn.confirmed and old != channel_id,
+        do: broadcast_move(state, place, moved, old),
+        else: state
+
+    {info, state}
+  end
+
+  defp server_info(state, place, conn) do
+    where = place.place(state)
+    room = Voice.room(where, conn.channel_id)
+    identity = Voice.identity(conn.user_id, conn.connection_id)
+    grant = place.grant(state, conn.user_id, conn.channel_id)
+
+    token =
+      LiveKit.join_token(
+        room,
+        identity,
+        to_string(conn.user_id),
+        grant,
+        Voice.attributes(room, identity)
+      )
+
+    info = %{
+      guild_id: Voice.guild_id(where),
+      channel_id: conn.channel_id,
+      connection_id: conn.connection_id,
+      token: token,
+      endpoint: LiveKit.public_url()
+    }
+
+    {info, %{conn | grant: grant}}
+  end
+
+  # Новый токен — сессии, что вошла; её уже нет — всем сессиям человека.
+  defp send_server(state, place, conn, info) do
+    if is_pid(conn.session) and Process.alive?(conn.session) do
+      send(conn.session, {:voice_server, info})
+    else
+      user_id = conn.user_id
+      place.deliver(state, &if(&1 == user_id, do: {:voice_server, info}))
+    end
+  end
+
+  # --- От LiveKit и сверки ---
+
+  @doc "Событие LiveKit, сверки или другого места (`Kitsulan.Voice`)."
+  @spec event(Kitsulan.Voice.Place.state(), module(), term()) :: Kitsulan.Voice.Place.state()
+  def event(state, place, {:joined, channel_id, participant}) do
+    case state.voice.by_id[participant.connection_id] do
+      %{user_id: user_id, channel_id: ^channel_id} = conn when user_id == participant.user_id ->
+        confirm(state, place, conn)
+
+      _ ->
+        adopt(state, place, channel_id, participant)
+    end
+  end
+
+  def event(state, place, {:left, channel_id, participant}) do
+    case state.voice.by_id[participant.connection_id] do
+      %{user_id: user_id, channel_id: ^channel_id} when user_id == participant.user_id ->
+        drop(state, place, participant.connection_id, :gone)
+
+      _ ->
+        state
+    end
+  end
+
+  def event(state, place, {:kick, user_id, connection_id}) do
+    case state.voice.by_id[connection_id] do
+      %{user_id: ^user_id} -> drop(state, place, connection_id, :ended)
+      _ -> state
+    end
+  end
+
+  # Не знаем, кто в голосе: снять из интерфейса, звонков не трогая.
+  def event(state, place, :lost) do
+    state = put_voice(state, %{state.voice | strays: %{}})
+    Enum.reduce(Map.keys(state.voice.by_id), state, &drop(&2, place, &1, :gone))
+  end
+
+  def event(state, place, {:reconcile, channels}), do: reconcile(state, place, channels)
+
+  def event(state, place, {:expire, connection_id}) do
+    case state.voice.by_id[connection_id] do
+      %{confirmed: false} -> drop(state, place, connection_id, :ended)
+      _ -> state
+    end
+  end
+
+  defp confirm(state, place, %{confirmed: true} = conn) do
+    # Вошёл снова с тем же именем — с токеном, который LiveKit продлил со старыми правами.
+    push_grant(state, place, conn, conn.grant)
+    put(state, %{conn | missing: 0})
+  end
+
+  defp confirm(state, place, conn) do
+    conn = %{conn | confirmed: true, missing: 0, user: Repo.get(User, conn.user_id)}
+    broadcast(put(state, conn), place, conn)
+  end
+
+  # Участник, которого ядро не ждало: после перезапуска ядра, после обрыва в LiveKit. Свой —
+  # принять, чужой или закончившийся — прочь.
+  defp adopt(state, place, channel_id, participant) do
+    with true <- participant.ours,
+         false <- ended?(state, participant.connection_id),
+         true <- place.admits?(state, participant.user_id, channel_id),
+         {:ok, previous} <-
+           Voice.claim(participant.user_id, place.place(state), participant.connection_id) do
+      state = drop_previous(state, place, participant.user_id, previous)
+
+      conn = %{
+        connection_id: participant.connection_id,
+        user_id: participant.user_id,
+        channel_id: channel_id,
+        session: nil,
+        confirmed: true,
+        self_mute: participant.mic_muted,
+        self_deaf: false,
+        self_video: participant.video,
+        self_stream: participant.stream,
+        grant: place.grant(state, participant.user_id, channel_id),
+        shown: nil,
+        user: Repo.get(User, participant.user_id),
+        missing: 0
+      }
+
+      push_grant(state, place, conn, conn.grant)
+      broadcast(put(state, conn), place, conn)
+    else
+      _ ->
+        room = Voice.room(place.place(state), channel_id)
+        Voice.async(fn -> LiveKit.remove_participant(room, participant.identity) end)
+        state
+    end
+  end
+
+  defp reconcile(state, place, channels) do
+    seen =
+      for {channel_id, participants} <- channels,
+          p <- participants,
+          into: %{},
+          do: {{channel_id, p.connection_id}, {channel_id, p}}
+
+    # Подтверждённые, которых нет в комнате, — снять на втором проходе подряд; ждущие, которые
+    # уже в комнате, — подтвердить.
+    state =
+      Enum.reduce(Map.values(state.voice.by_id), state, fn conn, state ->
+        present? = Map.has_key?(seen, {conn.channel_id, conn.connection_id})
+
+        cond do
+          present? and not conn.confirmed -> confirm(state, place, conn)
+          present? -> put(state, %{conn | missing: 0})
+          not conn.confirmed -> state
+          conn.missing + 1 >= @mismatch_passes -> drop(state, place, conn.connection_id, :gone)
+          true -> put(state, %{conn | missing: conn.missing + 1})
+        end
+      end)
+
+    # Участники в комнатах, которых ядро не знает (или знает в другом канале), — на втором
+    # проходе подряд: принять своего, остальных прочь.
+    {strays, state} =
+      Enum.reduce(seen, {%{}, state}, fn {key, {channel_id, p}}, {strays, state} ->
+        known? = match?(%{channel_id: ^channel_id}, state.voice.by_id[p.connection_id])
+        passes = Map.get(state.voice.strays, key, 0) + 1
+
+        cond do
+          known? -> {strays, state}
+          passes >= @mismatch_passes -> {strays, stray(state, place, channel_id, p)}
+          true -> {Map.put(strays, key, passes), state}
+        end
+      end)
+
+    put_voice(state, %{state.voice | strays: strays})
+  end
+
+  # Своё подключение в чужой комнате (не дошёл переход) — прочь только оттуда.
+  defp stray(state, place, channel_id, participant) do
+    if Map.has_key?(state.voice.by_id, participant.connection_id) do
+      room = Voice.room(place.place(state), channel_id)
+      Voice.async(fn -> LiveKit.remove_participant(room, participant.identity) end)
+      state
+    else
+      adopt(state, place, channel_id, participant)
+    end
+  end
+
+  # --- После команд места ---
+
+  @doc """
+  После команды места: права подключений пересчитать. Место больше не пускает — отключить;
+  изменились права — `UpdateParticipant`; изменилось видимое (заглушён модератором, нет права
+  говорить) — разослать.
+  """
+  @spec recheck(Kitsulan.Voice.Place.state(), module()) :: Kitsulan.Voice.Place.state()
+  def recheck(state, place) do
+    Enum.reduce(Map.values(state.voice.by_id), state, fn conn, state ->
+      if place.admits?(state, conn.user_id, conn.channel_id) do
+        grant = place.grant(state, conn.user_id, conn.channel_id)
+        if conn.confirmed and grant != conn.grant, do: push_grant(state, place, conn, grant)
+        conn = %{conn | grant: grant}
+        state = put(state, conn)
+
+        if conn.confirmed and shown(place.view(state, conn)) != conn.shown,
+          do: broadcast(state, place, conn),
+          else: state
+      else
+        drop(state, place, conn.connection_id, :ended)
+      end
+    end)
+  end
+
+  defp push_grant(state, place, conn, grant) do
+    room = Voice.room(place.place(state), conn.channel_id)
+    identity = Voice.identity(conn.user_id, conn.connection_id)
+    Voice.async(fn -> LiveKit.update_participant(room, identity, grant) end)
+  end
+
+  # --- Снимок ---
+
+  @doc "Подтверждённые подключения в каналах, которые человек видит (снимок места)."
+  @spec states_for(Kitsulan.Voice.Place.state(), module(), non_neg_integer()) :: [map()]
+  def states_for(state, place, viewer) do
+    for {_id, conn} <- state.voice.by_id,
+        conn.confirmed,
+        place.visible?(state, viewer, conn.channel_id),
+        do: place.view(state, conn)
+  end
+
+  # --- Общее ---
+
+  defp put(state, conn),
+    do:
+      put_voice(state, %{
+        state.voice
+        | by_id: Map.put(state.voice.by_id, conn.connection_id, conn)
+      })
+
+  defp put_voice(state, voice), do: %{state | voice: voice}
+
+  # Снять подключение. `:ended` — закончило ядро: убрать из LiveKit, имя не принимать 15 минут;
+  # `:gone` — LiveKit его уже не знает.
+  defp drop(state, place, connection_id, how) do
+    case Map.pop(state.voice.by_id, connection_id) do
+      {nil, _} ->
+        state
+
+      {conn, rest} ->
+        voice = %{state.voice | by_id: rest}
+
+        voice =
+          if how == :ended do
+            remove_from_livekit(state, place, conn)
+            now = System.monotonic_time(:millisecond)
+            ended = Map.reject(voice.ended, fn {_id, until} -> until < now end)
+            %{voice | ended: Map.put(ended, connection_id, now + @ended_ms)}
+          else
+            voice
+          end
+
+        state = put_voice(state, voice)
+        Voice.release(conn.user_id, connection_id)
+        if conn.confirmed, do: broadcast_left(state, place, conn, conn.channel_id)
+        state
+    end
+  end
+
+  defp ended?(state, connection_id) do
+    case state.voice.ended[connection_id] do
+      nil -> false
+      until -> until >= System.monotonic_time(:millisecond)
+    end
+  end
+
+  defp remove_from_livekit(state, place, conn) do
+    room = Voice.room(place.place(state), conn.channel_id)
+    identity = Voice.identity(conn.user_id, conn.connection_id)
+    Voice.async(fn -> LiveKit.remove_participant(room, identity) end)
+  end
+
+  # --- Рассылка ---
+
+  # То, что видно другим, — чтобы `recheck` рассылал только изменения.
+  defp shown(view), do: {view.mute, view.deaf, view.suppress}
+
+  # Разослать подключение и запомнить, что видно другим.
+  defp broadcast(state, place, conn) do
+    view = place.view(state, conn)
+    message = {:voice_state, view}
+
+    place.deliver(state, fn viewer ->
+      if viewer == conn.user_id or place.visible?(state, viewer, conn.channel_id), do: message
+    end)
+
+    put(state, %{conn | shown: shown(view)})
+  end
+
+  defp broadcast_left(state, place, conn, channel_id) do
+    message = {:voice_state, left(place.view(state, conn))}
+
+    # Канала уже нет — сказать всем: по самому уходу ничего не узнать.
+    if place.channel?(state, channel_id) do
+      place.deliver(state, fn viewer ->
+        if viewer == conn.user_id or place.visible?(state, viewer, channel_id), do: message
+      end)
+    else
+      place.deliver(state, fn _viewer -> message end)
+    end
+  end
+
+  defp broadcast_move(state, place, conn, old_channel) do
+    view = place.view(state, conn)
+    left = left(view)
+
+    place.deliver(state, fn viewer ->
+      cond do
+        viewer == conn.user_id or place.visible?(state, viewer, conn.channel_id) ->
+          {:voice_state, view}
+
+        place.visible?(state, viewer, old_channel) ->
+          {:voice_state, left}
+
+        true ->
+          nil
+      end
+    end)
+
+    put(state, %{conn | shown: shown(view)})
+  end
+
+  defp left(view), do: %{view | channel_id: 0, user: nil, member: nil}
+end

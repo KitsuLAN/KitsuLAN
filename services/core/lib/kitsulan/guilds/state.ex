@@ -31,7 +31,8 @@ defmodule Kitsulan.Guilds.State do
           counts_timer: reference() | nil,
           last_sent: %{{non_neg_integer(), non_neg_integer()} => integer()},
           member_lists: %{pid() => map()},
-          lists: %{non_neg_integer() => map()}
+          lists: %{non_neg_integer() => map()},
+          voice: Kitsulan.Voice.Connections.t()
         }
 
   # mention_filters — кто из участников отключил @everyone или упоминания ролей
@@ -53,10 +54,7 @@ defmodule Kitsulan.Guilds.State do
   # * member_lists — на какой список участников подписана сессия:
   #   pid → %{list_id, channel_id, ranges} (Р76);
   # * lists — запущенные списки участников: list_id → %{pid, ref, idle};
-  # * voice — голосовые подключения (Ш7, Р258): id соединения → подключение
-  #   (`Kitsulan.Guilds.Voice`); voice_ended — закончившиеся по воле ядра, их имя LiveKit
-  #   не принимается (id → до какого момента); voice_strays — участники комнат, которых ядро не
-  #   знает: {канал, соединение} → сколько проходов сверки подряд.
+  # * voice — голосовые подключения (Ш7, Р258; `Kitsulan.Voice.Connections`).
   defstruct [
     :guild,
     roles: %{},
@@ -74,9 +72,7 @@ defmodule Kitsulan.Guilds.State do
     last_sent: %{},
     member_lists: %{},
     lists: %{},
-    voice: %{},
-    voice_ended: %{},
-    voice_strays: %{}
+    voice: %Kitsulan.Voice.Connections{}
   ]
 
   @doc """
