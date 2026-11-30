@@ -39407,3 +39407,8 @@ msgstr "Отказаться быть наследником №{position}"
 #: src/kitsulan/guild/HeirBadge.tsx
 msgid "Heir #{position}"
 msgstr "Наследник №{position}"
+
+#. Error toast when marking a sent attachment as a spoiler or removing the spoiler failed.
+#: src/kitsulan/files/AttachmentSpoiler.ts
+msgid "Could not change the spoiler"
+msgstr "Не удалось изменить спойлер"

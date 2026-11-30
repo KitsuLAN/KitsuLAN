@@ -23,6 +23,10 @@ export function snowflake(value: unknown): bigint {
 
 export const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
+/** Обратное к `hex`: BLAKE3 и прочие байты из строки Fluxer. */
+export const bytesOfHex = (value: string): Uint8Array =>
+	Uint8Array.from(value.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
+
 /** Флаг `UserFlag` в маске `User.flags`: номер бита, как у прав. */
 export const hasUserFlag = (user: User, flag: UserFlag): boolean => ((BigInt(user.flags) >> BigInt(flag)) & 1n) === 1n;
 

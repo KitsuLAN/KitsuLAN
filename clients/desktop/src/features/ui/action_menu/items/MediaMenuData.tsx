@@ -51,7 +51,14 @@ import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import type {I18n, MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {MagnetIcon, PencilSimpleIcon, PushPinIcon, PushPinSlashIcon} from '@phosphor-icons/react';
+import {EyeIcon, EyeSlashIcon, MagnetIcon, PencilSimpleIcon, PushPinIcon, PushPinSlashIcon} from '@phosphor-icons/react';
+import {
+	HIDE_UNDER_SPOILER,
+	isSpoiler,
+	REMOVE_SPOILER,
+	SPOILER_FAILED,
+	setAttachmentSpoiler,
+} from '@app/kitsulan/files/AttachmentSpoiler';
 import {downloadTorrent, hasTorrent} from '@app/kitsulan/files/Torrent';
 import {DOWNLOAD_TORRENT, TORRENT_FAILED} from '@app/kitsulan/files/TorrentButton';
 import {nodeCopyOf, pinToNode} from '@app/kitsulan/files/NodeCopies';
@@ -765,6 +772,22 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 			ToastCommands.error(kitsulanError(error)?.message || i18n._(NODE_PIN_FAILED));
 		});
 	}, [torrentAttachment, nodeCopy, message, onClose, i18n]);
+	// KitsuLAN: спойлер вложения после отправки (Р290) — автору и тому, кто управляет сообщениями, любой файл.
+	const spoilerAttachment = useMemo(() => {
+		if (!attachmentId || snapshotIndex !== undefined || message.messageSnapshots) return undefined;
+		if (currentUserId !== message.author?.id && !canManageMessages) return undefined;
+		return message.attachments.find((att) => att.id === attachmentId);
+	}, [attachmentId, snapshotIndex, message, currentUserId, canManageMessages]);
+	const handleSpoiler = useCallback(() => {
+		if (spoilerAttachment === undefined) return;
+		onClose();
+		setAttachmentSpoiler(message, spoilerAttachment.id, !isSpoiler(spoilerAttachment.flags)).catch(
+			(error: unknown) => {
+				console.warn('[kitsulan] спойлер вложения не изменён', error);
+				ToastCommands.error(i18n._(SPOILER_FAILED));
+			},
+		);
+	}, [spoilerAttachment, message, onClose, i18n]);
 	const groups = useMemo(() => {
 		const result: Array<MenuGroupType> = [];
 		if (isGifFavoriteMedia) {
@@ -843,20 +866,41 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 				],
 			});
 		}
-		if (canEditAltText) {
+		// KitsuLAN: спойлер (Р290) — в одной группе с замещающим текстом.
+		const spoilerItems =
+			spoilerAttachment === undefined
+				? []
+				: [
+						{
+							id: 'kitsulan-attachment-spoiler',
+							icon: isSpoiler(spoilerAttachment.flags) ? (
+								<EyeIcon size={remFromPx(20)} weight="bold" />
+							) : (
+								<EyeSlashIcon size={remFromPx(20)} weight="bold" />
+							),
+							label: i18n._(isSpoiler(spoilerAttachment.flags) ? REMOVE_SPOILER : HIDE_UNDER_SPOILER),
+							onClick: handleSpoiler,
+						},
+					];
+		if (canEditAltText || spoilerItems.length > 0) {
 			result.push({
 				items: [
-					{
-						id: mediaMenuItemIds.editAltText,
-						icon: (
-							<PencilSimpleIcon
-								size={remFromPx(20)}
-								data-flx="ui.action-menu.items.media-menu-data.groups.pencil-simple-icon"
-							/>
-						),
-						label: i18n._(EDIT_ALT_TEXT_DESCRIPTOR),
-						onClick: handleEditAltText,
-					},
+					...(canEditAltText
+						? [
+								{
+									id: mediaMenuItemIds.editAltText,
+									icon: (
+										<PencilSimpleIcon
+											size={remFromPx(20)}
+											data-flx="ui.action-menu.items.media-menu-data.groups.pencil-simple-icon"
+										/>
+									),
+									label: i18n._(EDIT_ALT_TEXT_DESCRIPTOR),
+									onClick: handleEditAltText,
+								},
+							]
+						: []),
+					...spoilerItems,
 				],
 			});
 		}
@@ -947,6 +991,8 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 		handleDownloadTorrent,
 		nodeCopy,
 		handleNodePin,
+		spoilerAttachment,
+		handleSpoiler,
 		i18n.locale,
 	]);
 	return {

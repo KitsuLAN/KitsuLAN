@@ -7,6 +7,7 @@ import * as MessageCommands from '@app/features/messaging/commands/MessageComman
 import Messages from '@app/features/messaging/state/MessagingMessages';
 import type {KnownChannelMessages, LatestPage} from '@app/kitsulan/gateway/translate/Changes';
 import {snowflake} from '@app/kitsulan/rest/Convert';
+import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 
 /** Знание Fluxer о канале на эту минуту — читать в момент применения, а не приёма догонки. */
 export function knownChannelMessages(channelId: string): KnownChannelMessages {
@@ -16,6 +17,11 @@ export function knownChannelMessages(channelId: string): KnownChannelMessages {
 		has: (messageId) => window?.has(messageId) ?? false,
 		lastMessageId: lastMessageId === null ? null : snowflake(lastMessageId),
 	};
+}
+
+/** Сообщение, каким его сейчас показывает Fluxer; нет в окне — `undefined`. */
+export function knownMessage(channelId: string, messageId: string): WireMessage | undefined {
+	return Messages.getMessage(channelId, messageId)?.toJSON();
 }
 
 /**

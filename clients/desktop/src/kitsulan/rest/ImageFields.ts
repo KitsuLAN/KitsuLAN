@@ -5,6 +5,7 @@
 
 import {uploadWhole} from '@app/kitsulan/files/KitsunebiUpload';
 import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
+import {bytesOfHex} from '@app/kitsulan/rest/Convert';
 import type {BridgeRequest} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
@@ -19,9 +20,6 @@ function dataUrlBlob(value: string): Blob | null {
 	const bytes = Uint8Array.from(text, (char) => char.charCodeAt(0));
 	return new Blob([bytes], {type: mime});
 }
-
-const bytesOfHex = (value: string): Uint8Array =>
-	Uint8Array.from(value.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
 
 /**
  * Картинка из поля `field` тела запроса: `null` — убрать (пустые байты); data URL — загрузить и отдать

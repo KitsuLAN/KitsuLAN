@@ -8,6 +8,7 @@
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {ownKitsunebiFile} from '@app/kitsulan/files/AttachmentUrls';
+import {bytesOfHex} from '@app/kitsulan/rest/Convert';
 import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {observable, runInAction} from 'mobx';
 
@@ -109,7 +110,7 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 export async function pinToNode(channelId: string, messageId: string, url: string, pinned: boolean): Promise<void> {
 	const file = ownKitsunebiFile(url);
 	if (file === null) throw new Error('не файл узла инстанса');
-	const blake3 = Uint8Array.from(file.hex.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16));
+	const blake3 = bytesOfHex(file.hex);
 	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
 	await api.message.pinAttachmentToNode({
 		channelId: BigInt(channelId),
