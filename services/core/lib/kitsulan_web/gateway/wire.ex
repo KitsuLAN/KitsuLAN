@@ -78,7 +78,8 @@ defmodule KitsulanWeb.Gateway.Wire do
            instance_version: home.version,
            home: home.page,
            totp_enabled: account.totp_enabled,
-           client_build: home.client_build
+           client_build: home.client_build,
+           profile_images: home.profile_images
          }}
     }
   end

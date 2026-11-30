@@ -470,6 +470,10 @@ defmodule Kitsulan.Gateway.V1.Synced do
   field :home, 13, type: Kitsulan.Page.V1.Page
   field :totp_enabled, 14, type: :bool, json_name: "totpEnabled"
   field :client_build, 15, type: :string, json_name: "clientBuild"
+
+  field :profile_images, 16,
+    type: Kitsulan.Identity.V1.ProfileImagesTicket,
+    json_name: "profileImages"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do

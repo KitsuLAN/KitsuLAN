@@ -191,12 +191,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   # Билет на чтение аватаров и баннеров — любому вошедшему человеку инстанса (Р22).
   def get_profile_images_ticket(%V1.GetProfileImagesTicketRequest{}, context) do
     with {:ok, ticket} <- Files.ticket(context.user.id, Files.profile_namespace()) do
-      {:ok,
-       %V1.GetProfileImagesTicketResponse{
-         blob_url: ticket.url,
-         passport: ticket.passport,
-         expires_at_ms: ticket.expires_at * 1000
-       }}
+      {:ok, %V1.GetProfileImagesTicketResponse{ticket: Proto.profile_images_ticket(ticket)}}
     end
   end
 

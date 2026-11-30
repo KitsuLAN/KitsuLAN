@@ -80,6 +80,15 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  @doc "Билет на аватары и баннеры (`kitsulan:instance`, Р22) из `Kitsulan.Files.ticket/2`."
+  def profile_images_ticket(ticket) do
+    %IdentityV1.ProfileImagesTicket{
+      blob_url: ticket.url,
+      passport: ticket.passport,
+      expires_at_ms: ticket.expires_at * 1000
+    }
+  end
+
   def credential(credential) do
     %IdentityV1.Credential{
       credential_id: credential.id,
