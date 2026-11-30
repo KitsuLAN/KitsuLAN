@@ -3,7 +3,8 @@
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
 
 export interface VoiceState {
-	guild_id: string;
+	// KitsuLAN: в звонке в личном канале сервер шлёт null, как сервер Fluxer (`voice/entry.gleam`).
+	guild_id: string | null;
 	channel_id: string | null;
 	user_id: string;
 	connection_id: string;

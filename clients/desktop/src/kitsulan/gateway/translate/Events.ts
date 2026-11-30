@@ -316,7 +316,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 					token,
 					endpoint,
 					connection_id: id(connectionId),
-					guild_id: id(guildId),
+					...guildIdOrNothing(guildId),
 					channel_id: id(channelId),
 				}),
 			];

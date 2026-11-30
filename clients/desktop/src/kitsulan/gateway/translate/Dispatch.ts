@@ -18,6 +18,7 @@ import type {GuildRoleCreatePayload} from '@app/features/guild/events/GuildRoleC
 import type {GuildRoleDeletePayload} from '@app/features/guild/events/GuildRoleDelete';
 import type {GuildRoleUpdatePayload} from '@app/features/guild/events/GuildRoleUpdate';
 import type {MessageAckPayload} from '@app/features/messaging/events/MessageAck';
+import type {GatewayCallData} from '@app/features/voice/state/CallStateMachine';
 import type {RelationshipWire} from '@app/features/relationship/models/Relationship';
 import type {UserUpdatePayload} from '@app/features/user/events/UserUpdate';
 import type {GatewayGuildSettings} from '@app/features/user/state/UserGuildSettings';
@@ -26,6 +27,7 @@ import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMember
 import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import type {UserSettingsResponse} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
+import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
@@ -127,14 +129,21 @@ interface DispatchDataMap {
 	// Голос (Ш7).
 	VOICE_STATE_UPDATE: VoiceState;
 	VOICE_SERVER_UPDATE: VoiceServerUpdateData;
+	// Звонки в личных каналах (Р283).
+	CALL_CREATE: GatewayCallData;
+	CALL_UPDATE: GatewayCallData;
+	CALL_DELETE: {readonly channel_id: string};
 }
 
-/** Куда и с чем подключиться к LiveKit — только сессии, которая просила войти. */
+/**
+ * Куда и с чем подключиться к LiveKit — только сессии, которая просила войти. Звонок в личном канале —
+ * без `guild_id`, как у сервера Fluxer: строку "0" клиент отбросил бы.
+ */
 export interface VoiceServerUpdateData {
 	readonly token: string;
 	readonly endpoint: string;
 	readonly connection_id: string;
-	readonly guild_id: string;
+	readonly guild_id?: string;
 	readonly channel_id: string;
 }
 
@@ -186,6 +195,8 @@ export interface TranslateContext {
 	guildCounts(guildId: bigint): GuildCounts | undefined;
 	/** Адрес вложения в Kitsunebi с билетом сессии (Ш6а); узла нет — null. */
 	attachmentUrl(guildId: bigint, channelId: bigint, hex: string): string | null;
+	/** Личный канал сессии — с `can_send` (Р285); не личный или неизвестный — undefined. */
+	directChannel(channelId: bigint): DirectChannel | undefined;
 }
 
 export interface GuildCounts {

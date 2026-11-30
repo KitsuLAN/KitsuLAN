@@ -176,11 +176,11 @@ export type GuildParts = Pick<
 
 /**
  * Голосовое состояние (Ш7, Р258) — `VoiceState` Fluxer. Участник — с карточкой: без неё Fluxer не
- * рисует человека в канале. Канал 0 — вышел.
+ * рисует человека в канале. Канал 0 — вышел. Звонок в личном канале (Р283) — без сообщества: `null`.
  */
 export function voiceState(state: VoiceState): WireVoiceState {
 	return {
-		guild_id: id(state.guildId),
+		guild_id: idOrNull(state.guildId),
 		channel_id: idOrNull(state.channelId),
 		user_id: id(state.userId),
 		connection_id: id(state.connectionId),

@@ -694,9 +694,11 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 															</span>
 														</button>
 													)}
-													{/* KitsuLAN: звонков нет (Capabilities.voice). */}
+													{/* KitsuLAN: звонки — Capabilities.voice; друзей нет — звонить можно
+													    незаблокированному, общее сообщество проверит ядро (Р286). */}
 													{KitsulanCapabilities.voice &&
-														relationshipType === RelationshipTypes.FRIEND &&
+														(relationshipType === RelationshipTypes.FRIEND ||
+															(!KitsulanCapabilities.friends && relationshipType !== RelationshipTypes.BLOCKED)) &&
 														!user.bot &&
 														!hasActiveDirectCall &&
 														!RuntimeConfig.directMessagesDisabled && (
