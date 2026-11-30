@@ -14,7 +14,12 @@ import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import type {AuthSessionResponse} from '@fluxer/schema/src/domains/auth/AuthSchemas';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
-import {type Device, ProfileImageKind, type User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {
+	AccountDeletionBlockedSchema,
+	type Device,
+	ProfileImageKind,
+	type User,
+} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -91,6 +96,20 @@ function totpError(request: BridgeRequest, error: unknown): unknown {
 		return invalidForm(request, 'code', violation?.description || kitsulanError(error)?.message || error.rawMessage);
 	}
 	return error;
+}
+
+/**
+ * Отказ ядра в удалении учётной записи (Р287) → ошибка Fluxer: свои сообщества — `USER_OWNS_GUILDS`
+ * (Fluxer и сам предупреждает до запроса), последний администратор — сообщение ядра; неверный пароль —
+ * у поля `password`.
+ */
+function deletionError(request: BridgeRequest, error: unknown): unknown {
+	if (!(error instanceof ConnectError)) return error;
+	if (error.code === Code.PermissionDenied) return invalidForm(request, 'password', 'Неверный пароль');
+	const blocked = error.findDetails(AccountDeletionBlockedSchema)[0];
+	if (blocked === undefined) return error;
+	const code = blocked.ownedGuildIds.length > 0 ? APIErrorCodes.USER_OWNS_GUILDS : APIErrorCodes.BAD_REQUEST;
+	return fluxerError(request.method, request.path, 400, code, kitsulanError(error)?.message || error.rawMessage);
 }
 
 const backupCodes = (codes: ReadonlyArray<string>) => ({
@@ -235,6 +254,20 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 				throw totpError(request, error);
 			});
 		return backupCodes(response.recoveryCodes);
+	}),
+
+	/**
+	 * Удалить свою учётную запись (Р92, Р287): после пароля — через срок надгробие, все сессии гаснут; вход
+	 * до срока отменяет удаление. Fluxer после ответа уходит на страницу входа.
+	 */
+	route('POST', '/users/@me/delete', async (request) => {
+		const password = currentPassword(request);
+		const response = await request.api.identity
+			.deleteAccount({password}, {signal: request.signal})
+			.catch((error: unknown) => {
+				throw deletionError(request, error);
+			});
+		return {pending_deletion_at: isoFromMs(response.deletionAtMs)};
 	}),
 
 	/** Выключить — кодом из приложения или своим кодом восстановления (П10). */

@@ -156,7 +156,7 @@ export const accountSecuritySections = [
 			PERMANENT_DELETION_DESCRIPTOR,
 		],
 		isAdvanced: false,
-		// KitsuLAN: удалить или отключить учётную запись — решение отложено (Р77).
+		// KitsuLAN: удаление учётной записи — Р287 (Capabilities.accountDeletion).
 		isVisible: () => KitsulanCapabilities.accountDeletion,
 	},
 	{

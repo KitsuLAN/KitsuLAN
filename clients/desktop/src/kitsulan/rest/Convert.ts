@@ -3,6 +3,7 @@
 
 import {normalizeLocale} from '@app/app/I18n';
 import {Platform} from '@app/features/platform/types/Platform';
+import {DELETED_USER_USERNAME} from '@fluxer/constants/src/UserConstants';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {type User, UserFlag} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -34,6 +35,18 @@ export const userBanner = (user: User | undefined): string | null =>
  * Аватар — hex BLAKE3 картинки в Kitsunebi (`kitsulan:instance`, Р22); адрес собирает `ProfileImages`.
  */
 export function userPartial(user: User | undefined): UserPartial {
+	// Надгробие удалённой учётной записи (Р287) — как у сервера Fluxer: без имени и аватара.
+	if (user !== undefined && hasUserFlag(user, UserFlag.DELETED)) {
+		return {
+			id: id(user.userId),
+			username: DELETED_USER_USERNAME,
+			discriminator: '0',
+			global_name: 'Удалённый пользователь',
+			avatar: null,
+			avatar_color: null,
+			flags: 0,
+		};
+	}
 	return {
 		id: user ? id(user.userId) : '0',
 		username: user?.username ?? '',

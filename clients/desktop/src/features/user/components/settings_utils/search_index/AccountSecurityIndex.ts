@@ -267,8 +267,8 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 		label: DISABLE_ACCOUNT_DESCRIPTOR,
 		keywords: [DISABLE_DESCRIPTOR, DEACTIVATE_DESCRIPTOR, SUSPEND_DESCRIPTOR],
 		description: TEMPORARILY_DISABLE_YOUR_ACCOUNT_DESCRIPTOR,
-		// KitsuLAN: удалить или отключить учётную запись — решение отложено (Р77).
-		isVisible: () => KitsulanCapabilities.accountDeletion && shouldShowClaimedAccountSettings(),
+		// KitsuLAN: отключать свою учётную запись нельзя — только удалить (Р287, Capabilities.accountDisable).
+		isVisible: () => KitsulanCapabilities.accountDisable && shouldShowClaimedAccountSettings(),
 	},
 	{
 		id: 'account-delete',
@@ -277,7 +277,7 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 		label: DELETE_ACCOUNT_DESCRIPTOR,
 		keywords: [DELETE_DESCRIPTOR, REMOVE_DESCRIPTOR, CLOSE_ACCOUNT_DESCRIPTOR, DEACTIVATE_DESCRIPTOR],
 		description: DELETE_YOUR_ACCOUNT_DESCRIPTOR,
-		// KitsuLAN: решение отложено (Р77).
+		// KitsuLAN: удаление учётной записи — Р287 (Capabilities.accountDeletion).
 		isVisible: () => KitsulanCapabilities.accountDeletion,
 	},
 ];

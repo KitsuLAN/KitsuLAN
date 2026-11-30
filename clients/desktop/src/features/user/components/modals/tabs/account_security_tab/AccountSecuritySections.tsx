@@ -74,7 +74,7 @@ export const AccountSecuritySections: React.FC<AccountSecuritySectionsProps> = o
 						data-flx="user.account-security-sections.security-tab-content"
 					/>
 				</SettingsSection>
-				{/* KitsuLAN: удалить или отключить учётную запись — решение отложено (Р77). */}
+				{/* KitsuLAN: удаление учётной записи — Р287 (Capabilities.accountDeletion). */}
 				{KitsulanCapabilities.accountDeletion && (
 					<SettingsSection
 						id="danger_zone"

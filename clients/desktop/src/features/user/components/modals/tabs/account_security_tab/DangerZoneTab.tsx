@@ -13,6 +13,7 @@ import {
 	AccountSecurityRow,
 } from '@app/features/user/components/modals/tabs/account_security_tab/AccountSecurityCard';
 import type {User} from '@app/features/user/models/User';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -61,7 +62,8 @@ export const DangerZoneTabContent: React.FC<DangerZoneTabProps> = observer(({use
 			aria-label={i18n._(DANGER_ZONE_ACTIONS_DESCRIPTOR)}
 			data-flx="user.account-security-tab.danger-zone-tab.card"
 		>
-			{isClaimed && (
+			{/* KitsuLAN: отключать свою учётную запись нельзя — только удалить (Р287, Capabilities.accountDisable). */}
+			{isClaimed && KitsulanCapabilities.accountDisable && (
 				<AccountSecurityRow
 					label={i18n._(DISABLE_ACCOUNT_DESCRIPTOR)}
 					description={<Trans>Temporarily disable your account. You can reactivate it later by signing back in.</Trans>}
