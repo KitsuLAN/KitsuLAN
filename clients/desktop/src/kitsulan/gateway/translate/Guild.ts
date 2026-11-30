@@ -8,7 +8,12 @@ import {idOrNull, isoFromMs, permissions} from '@app/kitsulan/gateway/translate/
 import {userCard} from '@app/kitsulan/gateway/translate/User';
 import {hex, id} from '@app/kitsulan/rest/Convert';
 import {ChannelOverwriteTypes, ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import {GuildFeatures, GuildOperations} from '@fluxer/constants/src/GuildConstants';
+import {
+	GuildFeatures,
+	GuildOperations,
+	GuildSplashCardAlignment,
+	type GuildSplashCardAlignmentValue,
+} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import type {ChannelOverwrite, Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
@@ -25,6 +30,7 @@ import {
 	OverwriteTarget,
 	type PermissionOverwrite,
 	type Role,
+	SplashCardAlignment,
 } from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {ChannelState} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
@@ -39,22 +45,51 @@ function bitrateFeatures(): Array<string> {
 	return [];
 }
 
+const imageHash = (bytes: Uint8Array): string | null => (bytes.length > 0 ? hex(bytes) : null);
+const imageSize = (value: number): number | null => (value > 0 ? value : null);
+
+/** Выравнивание карточки на заставке: ядро → Fluxer. */
+const SPLASH_ALIGNMENTS: Readonly<Record<SplashCardAlignment, GuildSplashCardAlignmentValue>> = {
+	[SplashCardAlignment.UNSPECIFIED]: GuildSplashCardAlignment.CENTER,
+	[SplashCardAlignment.CENTER]: GuildSplashCardAlignment.CENTER,
+	[SplashCardAlignment.LEFT]: GuildSplashCardAlignment.LEFT,
+	[SplashCardAlignment.RIGHT]: GuildSplashCardAlignment.RIGHT,
+};
+
 /**
- * Гильдия без ролей. Значок — hex BLAKE3 картинки в Kitsunebi (`kitsulan:instance`, Р282); адрес собирает
- * `ProfileImages`. Нет — `null`: заглушка Fluxer с буквами.
+ * Гильдия без ролей. Картинки — значок (Р282), баннер, заставка и фон карточки приглашения (Р289): hex
+ * BLAKE3 в Kitsunebi (`kitsulan:instance`), адрес собирает `ProfileImages`; нет — `null`, у значка это
+ * заглушка Fluxer с буквами. Баннер и заставку Fluxer показывает с функциями `BANNER` и `INVITE_SPLASH`:
+ * у KitsuLAN они у каждого сообщества.
  */
 export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 	return {
 		id: id(guild.guildId),
 		name: guild.name,
-		icon: guild.iconBlake3.length > 0 ? hex(guild.iconBlake3) : null,
+		icon: imageHash(guild.iconBlake3),
+		banner: imageHash(guild.bannerBlake3),
+		banner_width: imageSize(guild.bannerWidth),
+		banner_height: imageSize(guild.bannerHeight),
+		splash: imageHash(guild.splashBlake3),
+		splash_width: imageSize(guild.splashWidth),
+		splash_height: imageSize(guild.splashHeight),
+		splash_card_alignment: SPLASH_ALIGNMENTS[guild.splashCardAlignment] ?? GuildSplashCardAlignment.CENTER,
+		embed_splash: imageHash(guild.embedSplashBlake3),
+		embed_splash_width: imageSize(guild.embedSplashWidth),
+		embed_splash_height: imageSize(guild.embedSplashHeight),
 		// Fluxer отличает гильдию по этому ключу (`Guild.isGuildInput`): он нужен и пустым.
 		vanity_url_code: null,
 		owner_id: id(guild.ownerId),
 		system_channel_id: null,
 		// Пауза инвайтов (Р44) — у Fluxer и функция гильдии, и выключенная операция; предел битрейта
 		// голоса — тоже функция гильдии у Fluxer, у KitsuLAN он от инстанса (Р261, Д8).
-		features: [...(guild.invitesPaused ? [GuildFeatures.INVITES_DISABLED] : []), ...bitrateFeatures()],
+		features: [
+			...(guild.invitesPaused ? [GuildFeatures.INVITES_DISABLED] : []),
+			GuildFeatures.BANNER,
+			GuildFeatures.INVITE_SPLASH,
+			...(guild.detachedBanner ? [GuildFeatures.DETACHED_BANNER] : []),
+			...bitrateFeatures(),
+		],
 		// У Fluxer умолчание гильдии — только «всё» или «упоминания»; «ничего» — ближе ко второму.
 		default_message_notifications:
 			guild.defaultNotificationLevel === NotificationLevel.MENTIONS ||

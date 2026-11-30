@@ -178,10 +178,10 @@ const parseMediaHashForRequest = (value: string, animated = false) => {
 		animated: shouldAnimate ? true : undefined,
 	};
 };
-// KitsuLAN: аватары, баннеры (Р22) и значки сообществ (Р282) — картинки в Kitsunebi (`kitsulan:instance`), а
-// не пути медиа-сервера Fluxer; билет — у окна своего инстанса, для чужого (переключатель аккаунтов) адреса
-// нет — заглушка.
-const KITSULAN_PROFILE_PATHS: ReadonlySet<string> = new Set(['avatars', 'banners', 'icons']);
+// KitsuLAN: аватары, баннеры (Р22), значки, заставки и фоны карточек сообществ (Р282, Р289) — картинки в
+// Kitsunebi (`kitsulan:instance`), а не пути медиа-сервера Fluxer; билет — у окна своего инстанса, для чужого
+// (переключатель аккаунтов) адреса нет — заглушка.
+const KITSULAN_PROFILE_PATHS: ReadonlySet<string> = new Set(['avatars', 'banners', 'icons', 'splashes', 'embed-splashes']);
 const kitsulanProfileImageURL = (path: string, hash: string, size?: number, endpoint?: string): string | null => {
 	if (!KITSULAN_PROFILE_PATHS.has(path)) return null;
 	if (endpoint !== undefined && endpoint !== RuntimeConfig.mediaEndpoint) return '';
