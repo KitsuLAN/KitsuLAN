@@ -122,6 +122,15 @@ voice =
 
 if voice != [], do: config(:kitsulan, :voice, voice)
 
+# Удаление учётной записи (Р287): через сколько часов после запроса она станет надгробием; до срока
+# вход отменяет удаление. По умолчанию — 14 дней, как у Fluxer.
+with value when value not in [nil, ""] <- System.get_env("KITSULAN_ACCOUNT_DELETION_GRACE_HOURS") do
+  case Integer.parse(String.trim(value)) do
+    {hours, ""} when hours >= 0 -> config :kitsulan, account_deletion_grace_hours: hours
+    _ -> raise "KITSULAN_ACCOUNT_DELETION_GRACE_HOURS — часы, получено: #{value}"
+  end
+end
+
 # Край (Ш7б, Р264): от кого верить адресу клиента в `X-Real-IP` — адреса, сети или имена служб
 # Compose через запятую (`edge`). Пусто — никому: адрес — сам источник соединения.
 case System.get_env("KITSULAN_TRUSTED_PROXIES", "") |> String.split(",", trim: true) do

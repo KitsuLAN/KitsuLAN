@@ -1,0 +1,220 @@
+defmodule Kitsulan.Identity.Deletion do
+  @moduledoc """
+  Удаление учётной записи (Р92, Р287) — обезличиванием, а не стиранием.
+
+  **Запрос** (`schedule/2`): человек подтверждает паролем; учётная запись помечается к удалению
+  через срок (по умолчанию 14 дней, `:account_deletion_grace_hours`), все сессии гаснут, голос
+  обрывается. Нельзя, пока человек владеет сообществами (сначала передать или удалить) или он
+  последний администратор инстанса (сначала назначить другого). Вход до срока отменяет удаление
+  (`cancel/2` — в создании сессии).
+
+  **Надгробие** (`finalize_due/0` — уборка ядра): строка человека остаётся, переписка у других не
+  рвётся. Имя становится `deleted-<id>` — освобождается, а занять такое при регистрации нельзя (в
+  именах нет дефиса). Профиль, аватар и баннер, вход (пароль, код из приложения, коды
+  восстановления), устройства, настройки, блокировки, прочитанное и ответы мутаций стираются;
+  человек выходит из всех сообществ. Сообщения, реакции, личные каналы, приглашения и баны в
+  сообществах остаются: автор — «удалённый пользователь» (`USER_FLAG_DELETED`). Стереть и свои
+  сообщения — по выбору человека, позже (Р92).
+  """
+
+  import Ecto.Query
+
+  require Logger
+
+  alias Kitsulan.{Audit, Error, Files, Guilds, Identity, Profiles, Repo, Voice}
+  alias Kitsulan.Guilds.Guild
+  alias Kitsulan.Identity.User
+
+  @default_grace_hours 14 * 24
+  @deleted_flag Bitwise.bsl(1, 3)
+
+  # Таблицы, где у человека только его личное: при надгробии — прочь.
+  @personal [
+    "credentials",
+    "devices",
+    "recovery_codes",
+    "idempotency_keys",
+    "read_states",
+    "mutations",
+    "notification_settings",
+    "user_settings",
+    "account_states"
+  ]
+
+  @doc "Сколько часов до надгробия после запроса."
+  @spec grace_hours() :: pos_integer()
+  def grace_hours,
+    do: Application.get_env(:kitsulan, :account_deletion_grace_hours, @default_grace_hours)
+
+  @doc "Удалена ли учётная запись (надгробие)."
+  @spec deleted?(User.t()) :: boolean()
+  def deleted?(%User{deleted_at: deleted_at}), do: deleted_at != nil
+
+  @doc """
+  Запросить удаление: `{:ok, когда станет надгробием}`. Неверный пароль — PERMISSION_DENIED у
+  поля `password`; свои сообщества — `{:error, {:owns_guilds, ids}}`; последний администратор —
+  `{:error, :last_admin}`.
+  """
+  @spec schedule(User.t(), String.t()) ::
+          {:ok, DateTime.t()}
+          | {:error, Error.t() | {:owns_guilds, [non_neg_integer()]} | :last_admin}
+  def schedule(%User{} = user, password) do
+    with {:ok, _credential} <- Identity.verify_password(user.id, password, "password"),
+         :ok <- no_owned_guilds(user.id),
+         :ok <- not_last_admin(user) do
+      at = DateTime.add(DateTime.utc_now(), grace_hours() * 3600, :second)
+
+      Repo.transaction(fn ->
+        Repo.update_all(from(u in User, where: u.id == ^user.id), set: [deletion_at: at])
+
+        Audit.instance!({:rpc, user.id}, %{
+          kind: "user.delete_requested",
+          target_kind: "user",
+          target_id: user.id,
+          changes: %{"deletion_at" => [nil, DateTime.to_iso8601(at)]}
+        })
+      end)
+
+      Identity.close_sessions(user.id)
+      leave_voice(user.id)
+      {:ok, at}
+    end
+  end
+
+  @doc "Вход до срока отменяет удаление — в транзакции создания сессии."
+  @spec cancel(Ecto.Repo.t() | module(), non_neg_integer()) :: :ok
+  def cancel(repo, user_id) do
+    repo.update_all(
+      from(u in User, where: u.id == ^user_id and not is_nil(u.deletion_at)),
+      set: [deletion_at: nil]
+    )
+
+    :ok
+  end
+
+  @doc "Надгробия тем, чей срок вышел (уборка ядра); сколько сделано."
+  @spec finalize_due() :: non_neg_integer()
+  def finalize_due do
+    now = DateTime.utc_now()
+
+    from(u in User,
+      where: u.deletion_at <= ^now and is_nil(u.deleted_at),
+      select: u.id
+    )
+    |> Repo.all()
+    |> Enum.count(&(finalize(&1) == :ok))
+  end
+
+  @doc """
+  Сделать надгробие сейчас. Вход отменил удаление — `:cancelled`; человек всё ещё владеет
+  сообществом (владение передали ему за время срока) — `:postponed`, следующая уборка попробует
+  снова.
+  """
+  @spec finalize(non_neg_integer()) :: :ok | :cancelled | :postponed
+  def finalize(user_id) do
+    case Repo.get(User, user_id) do
+      %User{deletion_at: nil} ->
+        :cancelled
+
+      %User{} = user ->
+        case owned_guild_ids(user_id) do
+          [] ->
+            tombstone(user)
+
+          owned ->
+            Logger.warning("удаление #{user_id} отложено: владеет сообществами #{inspect(owned)}")
+            :postponed
+        end
+
+      nil ->
+        :cancelled
+    end
+  end
+
+  # --- Надгробие ---
+
+  defp tombstone(user) do
+    {:ok, dead} =
+      Repo.transaction(fn ->
+        for table <- @personal,
+            do: Repo.delete_all(from(r in table, where: field(r, :user_id) == ^user.id))
+
+        Repo.delete_all(
+          from(b in "blocks", where: b.user_id == ^user.id or b.blocked_id == ^user.id)
+        )
+
+        Files.release_profile_images!(
+          Enum.reject([user.avatar_blake3, user.banner_blake3], &is_nil/1)
+        )
+
+        dead =
+          user
+          |> Ecto.Changeset.change(
+            username: "deleted-#{user.id}",
+            display_name: "",
+            avatar_blake3: nil,
+            banner_blake3: nil,
+            flags: @deleted_flag,
+            deletion_at: nil,
+            deleted_at: DateTime.utc_now()
+          )
+          |> Repo.update!()
+
+        Audit.instance!(:server, %{kind: "user.delete", target_kind: "user", target_id: user.id})
+        dead
+      end)
+
+    # Сначала — всем, кто его видит, пока он ещё в сообществах; потом — выход из них.
+    Profiles.announce(dead)
+    leave_voice(user.id)
+    now_ms = System.system_time(:millisecond)
+
+    for guild_id <- Guilds.member_guild_ids(user.id),
+        do: Guilds.leave_guild(guild_id, user.id, now_ms)
+
+    :ok
+  end
+
+  defp leave_voice(user_id) do
+    case Voice.claimed(user_id) do
+      {place, connection_id} -> Voice.event(place, {:kick, user_id, connection_id})
+      nil -> :ok
+    end
+  end
+
+  # --- Проверки ---
+
+  defp no_owned_guilds(user_id) do
+    case owned_guild_ids(user_id) do
+      [] -> :ok
+      ids -> {:error, {:owns_guilds, ids}}
+    end
+  end
+
+  defp owned_guild_ids(user_id),
+    do:
+      Repo.all(
+        from g in Guild,
+          where: g.owner_id == ^user_id and is_nil(g.deleted_at),
+          select: g.id,
+          order_by: g.id
+      )
+
+  # Последний администратор: других действующих — ни одного (удаляемые не в счёт).
+  defp not_last_admin(user) do
+    if Identity.admin?(user) and not other_admins?(user.id),
+      do: {:error, :last_admin},
+      else: :ok
+  end
+
+  defp other_admins?(user_id) do
+    admin = Bitwise.bsl(1, 2)
+
+    Repo.exists?(
+      from u in User,
+        where:
+          u.id != ^user_id and fragment("(? & ?) != 0", u.flags, ^admin) and
+            is_nil(u.deleted_at) and is_nil(u.deletion_at) and is_nil(u.deactivated_at)
+    )
+  end
+end

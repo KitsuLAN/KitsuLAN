@@ -234,7 +234,10 @@ defmodule Kitsulan.Admin do
     admins =
       Repo.aggregate(
         from(u in User,
-          where: fragment("? & ? <> 0", u.flags, ^@admin_flag) and is_nil(u.deactivated_at)
+          # Удаляющий учётную запись (Р287) — уже не в счёт: через срок его не будет.
+          where:
+            fragment("? & ? <> 0", u.flags, ^@admin_flag) and is_nil(u.deactivated_at) and
+              is_nil(u.deletion_at)
         ),
         :count
       )

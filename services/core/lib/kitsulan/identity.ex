@@ -560,8 +560,10 @@ defmodule Kitsulan.Identity do
 
   # --- Внутреннее ---
 
+  # Любой вход — новая сессия; вход до срока отменяет удаление учётной записи (Р287).
   defp create_session(repo, user_id, device) do
     token = Secret.token()
+    Kitsulan.Identity.Deletion.cancel(repo, user_id)
 
     device =
       repo.insert!(%Device{

@@ -12,6 +12,7 @@ defmodule Kitsulan.Identity.V1.UserFlag do
   field :USER_FLAG_UNSPECIFIED, 0
   field :USER_FLAG_BOT, 1
   field :USER_FLAG_INSTANCE_ADMIN, 2
+  field :USER_FLAG_DELETED, 3
 end
 
 defmodule Kitsulan.Identity.V1.CredentialKind do
@@ -484,6 +485,38 @@ defmodule Kitsulan.Identity.V1.UpdateProfileResponse do
     syntax: :proto3
 
   field :user, 1, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Identity.V1.DeleteAccountRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DeleteAccountRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :password, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.DeleteAccountResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DeleteAccountResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :deletion_at_ms, 1, type: :int64, json_name: "deletionAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.AccountDeletionBlocked do
+  @moduledoc """
+  Почему удалить нельзя (`details` ошибки CONFLICT у `DeleteAccount`).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.AccountDeletionBlocked",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :owned_guild_ids, 1, repeated: true, type: :fixed64, json_name: "ownedGuildIds"
+  field :last_admin, 2, type: :bool, json_name: "lastAdmin"
 end
 
 defmodule Kitsulan.Identity.V1.ChangePasswordRequest do

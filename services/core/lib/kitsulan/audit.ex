@@ -11,10 +11,13 @@ defmodule Kitsulan.Audit do
   alias Kitsulan.{Repo, Snowflake}
 
   @scopes %{instance: 1, guild: 2}
-  @sources %{rpc: 1, cli: 2}
+  @sources %{rpc: 1, cli: 2, server: 3}
 
-  @typedoc "Кто действует: человек командой (Connect) или администратор CLI на сервере."
-  @type actor :: {:rpc, non_neg_integer()} | :cli
+  @typedoc """
+  Кто действует: человек командой (Connect), администратор CLI на сервере или сам сервер по сроку
+  (уборка, например надгробие удалённой учётной записи, Р287).
+  """
+  @type actor :: {:rpc, non_neg_integer()} | :cli | :server
 
   @type entry :: %{
           optional(:target_kind) => String.t(),
@@ -38,6 +41,7 @@ defmodule Kitsulan.Audit do
       case actor do
         {:rpc, user_id} -> {user_id, :rpc}
         :cli -> {nil, :cli}
+        :server -> {nil, :server}
       end
 
     repo.insert_all("audit_log", [
@@ -79,7 +83,12 @@ defmodule Kitsulan.Audit do
           inserted_at: a.inserted_at
         }
     )
-    |> Enum.map(&%{&1 | source: if(&1.source == @sources.cli, do: :cli, else: :rpc)})
+    |> Enum.map(&%{&1 | source: source_name(&1.source)})
+  end
+
+  defp source_name(code) do
+    {name, ^code} = Enum.find(@sources, fn {_name, value} -> value == code end)
+    name
   end
 
   @doc "Убрать записи старше `days` дней; сколько убрано."

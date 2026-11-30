@@ -35,6 +35,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "ChangePassword", V1.ChangePasswordRequest, V1.ChangePasswordResponse
   rpc "ListDevices", V1.ListDevicesRequest, V1.ListDevicesResponse
   rpc "RevokeDevice", V1.RevokeDeviceRequest, V1.RevokeDeviceResponse
+  rpc "DeleteAccount", V1.DeleteAccountRequest, V1.DeleteAccountResponse
 
   def register(%V1.RegisterRequest{} = request, context) do
     attrs = %{
@@ -220,6 +221,33 @@ defmodule KitsulanWeb.Rpc.IdentityService do
              request.new_password
            ) do
       {:ok, %V1.ChangePasswordResponse{revoked_devices: result.revoked_devices}}
+    end
+  end
+
+  # Удаление учётной записи (Р92, Р287): пароль, через срок — надгробие; почему нельзя — в `details`.
+  # Перебор паролей держит тот же предел, что у смены пароля.
+  def delete_account(%V1.DeleteAccountRequest{} = request, context) do
+    with :ok <-
+           Limits.check(:change_password, context.remote_ip, Integer.to_string(context.user.id)) do
+      case Kitsulan.Identity.Deletion.schedule(context.user, request.password) do
+        {:ok, at} ->
+          {:ok, %V1.DeleteAccountResponse{deletion_at_ms: DateTime.to_unix(at, :millisecond)}}
+
+        {:error, {:owns_guilds, ids}} ->
+          {:error,
+           Error.new(:conflict, "сначала передайте или удалите свои сообщества",
+             details: [%V1.AccountDeletionBlocked{owned_guild_ids: ids}]
+           )}
+
+        {:error, :last_admin} ->
+          {:error,
+           Error.new(:conflict, "вы последний администратор сервера — сначала назначьте другого",
+             details: [%V1.AccountDeletionBlocked{last_admin: true}]
+           )}
+
+        {:error, %Error{}} = error ->
+          error
+      end
     end
   end
 

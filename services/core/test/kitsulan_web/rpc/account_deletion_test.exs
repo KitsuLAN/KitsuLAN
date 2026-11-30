@@ -1,0 +1,128 @@
+defmodule KitsulanWeb.Rpc.AccountDeletionTest do
+  @moduledoc """
+  Удаление учётной записи (Р92, Р287): отказы, срок и отмена входом, надгробие — имя свободно,
+  вход и настройки стёрты, сообщения на месте, сообщества видят «удалённого».
+  """
+  use KitsulanWeb.ConnCase, async: false
+
+  import Ecto.Query
+  import KitsulanWeb.{GatewayHelpers, RpcHelpers}
+
+  alias Kitsulan.Gateway.V1, as: GW
+  alias Kitsulan.Guild.V1, as: G
+  alias Kitsulan.Identity.Deletion
+  alias Kitsulan.Identity.User
+  alias Kitsulan.Identity.V1, as: Id
+  alias Kitsulan.Repo
+  alias KitsulanWeb.GatewayClient, as: Client
+
+  @identity "kitsulan.identity.v1.IdentityService"
+  @guilds "kitsulan.guild.v1.GuildService"
+
+  setup_all :start_gateway
+  setup [:put_client_ip, :reset_runtime, :gateway_world]
+
+  defp delete_account(conn, token, password),
+    do:
+      call(conn, @identity, "DeleteAccount", %Id.DeleteAccountRequest{password: password},
+        token: token
+      )
+
+  defp login(conn, username, password) do
+    request = %Id.LoginRequest{username: username, password: password, device_name: "тест"}
+    call(conn, @identity, "Login", request)
+  end
+
+  test "владелец сообщества и последний администратор — отказ; неверный пароль — отказ",
+       %{conn: conn} = ctx do
+    assert {:error, "aborted", %{code: :ERROR_CODE_CONFLICT}, error} =
+             delete_account(conn, ctx.owner, "пароль-владельца")
+
+    assert error_detail(error, Id.AccountDeletionBlocked).owned_guild_ids == [ctx.guild_id]
+
+    assert {:error, "permission_denied", %{field_violations: [%{field: "password"}]}, _} =
+             delete_account(conn, ctx.user, "не тот")
+
+    # Лиса — единственный администратор: удалить нельзя.
+    {:ok, _} = Kitsulan.Admin.set_admin(:cli, ctx.user_id, true)
+    {:ok, _} = Kitsulan.Admin.set_admin(:cli, ctx.owner_id, false)
+
+    assert {:error, "aborted", %{code: :ERROR_CODE_CONFLICT}, error} =
+             delete_account(conn, ctx.user, "пароль-лисы")
+
+    assert error_detail(error, Id.AccountDeletionBlocked).last_admin
+  end
+
+  test "срок: сессии гаснут, вход до срока отменяет удаление", %{conn: conn} = ctx do
+    {:ok, %{deletion_at_ms: at}} = delete_account(conn, ctx.user, "пароль-лисы")
+    days = (at - System.system_time(:millisecond)) / 86_400_000
+    assert days > 13.9 and days <= 14
+
+    # Сессия погасла.
+    assert {:error, "unauthenticated", _, _} = delete_account(conn, ctx.user, "пароль-лисы")
+
+    # Владение удаляющему не передать.
+    transfer = %G.TransferOwnershipRequest{
+      guild_id: ctx.guild_id,
+      user_id: ctx.user_id,
+      password: "пароль-владельца"
+    }
+
+    assert {:error, "permission_denied", _, _} =
+             call(conn, @guilds, "TransferOwnership", transfer, token: ctx.owner)
+
+    # Вход отменяет удаление.
+    {:ok, %{session: _}} = login(conn, "fox", "пароль-лисы")
+    assert Repo.get(User, ctx.user_id).deletion_at == nil
+    assert Deletion.finalize(ctx.user_id) == :cancelled
+  end
+
+  test "надгробие: имя свободно, вход и настройки стёрты, сообщения на месте",
+       %{conn: conn, port: port} = ctx do
+    _ = say(conn, ctx.user, ctx.public, "прощайте")
+    {owner, _, _} = sync(port, ctx.owner)
+    {:ok, _} = delete_account(conn, ctx.user, "пароль-лисы")
+
+    Repo.update_all(from(u in User, where: u.id == ^ctx.user_id),
+      set: [deletion_at: DateTime.add(DateTime.utc_now(), -1, :second)]
+    )
+
+    assert Deletion.finalize_due() == 1
+
+    dead = Repo.get(User, ctx.user_id)
+    assert {dead.username, dead.display_name, dead.flags} == {"deleted-#{ctx.user_id}", "", 8}
+    assert dead.deleted_at != nil
+
+    for table <- ~w(credentials devices user_settings read_states),
+        do:
+          assert(Repo.aggregate(from(r in table, where: r.user_id == ^ctx.user_id), :count) == 0)
+
+    # Сообщение на месте, автор — тот же id.
+    assert Repo.exists?(
+             from m in "messages", where: m.author_id == ^ctx.user_id and m.content == "прощайте"
+           )
+
+    # Сообщество увидело надгробие, затем уход.
+    {owner, %GW.ServerFrame{kind: {:event, %{kind: {:user_updated, %{user: seen}}}}}} =
+      Client.recv_until(
+        owner,
+        &match?(%GW.ServerFrame{kind: {:event, %{kind: {:user_updated, _}}}}, &1),
+        2_000
+      )
+
+    assert {seen.username, seen.flags} == {"deleted-#{ctx.user_id}", 8}
+
+    {_owner, %GW.ServerFrame{kind: {:event, %{kind: {:member_removed, removed}}}}} =
+      Client.recv_until(
+        owner,
+        &match?(%GW.ServerFrame{kind: {:event, %{kind: {:member_removed, _}}}}, &1),
+        2_000
+      )
+
+    assert removed.user_id == ctx.user_id
+
+    # Войти нельзя, имя свободно.
+    assert {:error, "unauthenticated", _, _} = login(conn, "fox", "пароль-лисы")
+    refute Repo.exists?(from u in User, where: u.username == "fox")
+  end
+end
