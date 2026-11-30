@@ -4,6 +4,7 @@ import styles from '@app/features/app/components/shared/SpoilerOverlay.module.cs
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
+import {EyeSlashIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import type {FC, ReactNode} from 'react';
 import {useCallback, useLayoutEffect, useRef} from 'react';
@@ -63,8 +64,10 @@ export const SpoilerOverlay: FC<SpoilerOverlayProps> = ({hidden, onReveal, child
 						aria-label={ariaLabel}
 						data-flx="app.spoiler-overlay.overlay-button.reveal"
 					>
+						{/* KitsuLAN: на маленькой картинке слово не влезает — вместо него значок (стили). */}
 						<span className={styles.overlayLabel} data-flx="app.spoiler-overlay.overlay-label">
-							{label ?? i18n._(SPOILER_DESCRIPTOR)}
+							<span className={styles.overlayText}>{label ?? i18n._(SPOILER_DESCRIPTOR)}</span>
+							<EyeSlashIcon className={styles.overlayIcon} size={16} weight="bold" aria-hidden={true} />
 						</span>
 					</button>
 				</FocusRing>

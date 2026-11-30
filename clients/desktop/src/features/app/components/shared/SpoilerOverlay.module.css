@@ -67,3 +67,32 @@
 	background-color: color-mix(in srgb, var(--background-secondary) 30%, transparent);
 	border-radius: var(--radius-sm);
 }
+
+/* KitsuLAN: слово «Спойлер» не переносится по буквам. Плашка уже слова (картинка в пару десятков
+   пикселей) — вместо слова значок; название кнопки для диктора остаётся. */
+.overlayButton {
+	container-type: size;
+}
+
+.overlayText {
+	white-space: nowrap;
+}
+
+.overlayIcon {
+	display: none;
+}
+
+@container (max-width: 6rem) or (max-height: 2rem) {
+	.overlayLabel {
+		display: flex;
+		padding: 0.25rem;
+	}
+
+	.overlayText {
+		display: none;
+	}
+
+	.overlayIcon {
+		display: block;
+	}
+}
