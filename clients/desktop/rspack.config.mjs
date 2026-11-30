@@ -297,6 +297,9 @@ function kitsulanBootLayout(compilation) {
 		platform: 'browser',
 		target: INLINE_SCRIPT_TARGETS,
 		legalComments: 'none',
+		// Заставка идёт до приложения: хранилища у окна ещё есть, а защиту их (`ProtectedWebStorage`
+		// в сборке для выкладки убирает `localStorage` у окна) ставит само приложение — не заставка.
+		define: {'import.meta.env.PROD': 'false'},
 	});
 	for (const input of Object.keys(result.metafile.inputs)) {
 		compilation.fileDependencies.add(path.resolve(ROOT_DIR, input));
