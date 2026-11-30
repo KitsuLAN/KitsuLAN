@@ -44,6 +44,9 @@ export type Guild = Message<"kitsulan.guild.v1.Guild"> & {
   description: string;
 
   /**
+   * Значок в Kitsunebi, неймспейс `kitsulan:instance` (Р282); пусто — значка
+   * нет. Адрес — `GetProfileImagesTicket`.
+   *
    * @generated from field: bytes icon_blake3 = 4;
    */
   iconBlake3: Uint8Array;
@@ -475,6 +478,9 @@ export type CreateGuildRequest = Message<"kitsulan.guild.v1.CreateGuildRequest">
   name: string;
 
   /**
+   * Значок (`RequestProfileImageUpload` с видом `GUILD_ICON`); пусто — без
+   * значка. Проверка — как у `UpdateGuildRequest.icon_blake3`.
+   *
    * @generated from field: bytes icon_blake3 = 2;
    */
   iconBlake3: Uint8Array;
@@ -566,6 +572,10 @@ export type UpdateGuildRequest = Message<"kitsulan.guild.v1.UpdateGuildRequest">
   description?: string | undefined;
 
   /**
+   * BLAKE3 загруженного значка; пусто — убрать. Ядро проверяет: файл есть,
+   * это картинка (png, jpeg, gif, webp, avif), не больше
+   * `InstanceLimits.max_profile_image_bytes`; нет — INVALID_ARGUMENT у поля.
+   *
    * @generated from field: optional bytes icon_blake3 = 4;
    */
   iconBlake3?: Uint8Array | undefined;

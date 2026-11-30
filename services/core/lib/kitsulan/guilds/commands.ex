@@ -12,7 +12,7 @@ defmodule Kitsulan.Guilds.Commands do
   import Bitwise, only: [|||: 2, &&&: 2, bnot: 1]
   import Ecto.Query
 
-  alias Kitsulan.{Account, Error, Pages, Repo, Secret, Snowflake}
+  alias Kitsulan.{Account, Error, Files, Pages, Repo, Secret, Snowflake}
   alias Kitsulan.Guilds.{Ban, Channel, Invite, Lobby, Member, Overwrite, Permissions, Role, State}
   alias Kitsulan.Page.V1, as: P
   alias Kitsulan.Identity.User
@@ -30,8 +30,28 @@ defmodule Kitsulan.Guilds.Commands do
     with :ok <- require_guild(state, actor, :manage_guild),
          {:ok, changes} <- guild_changes(attrs) do
       guild = state.guild |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+      # Команда структуры — в транзакции: отпуск значка уходит вместе с записью.
+      Files.release_profile_images!(released_icons(state.guild.icon_blake3, attrs))
       {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}]}
     end
+  end
+
+  # Значок (Р282): ссылку на присланный поставил `Guilds.update_guild/3`. Заменённый или убранный —
+  # отпустить; прислали тот же, что стоит, — отпустить лишнюю ссылку на него.
+  defp released_icons(old, %{icon_blake3: new}) when is_binary(new) do
+    cond do
+      new == old -> [new]
+      old == nil -> []
+      true -> [old]
+    end
+  end
+
+  defp released_icons(_old, _attrs), do: []
+
+  @doc "Есть ли у участника право `manage_guild` — до загрузки значка (Р282)."
+  def may_manage(%State{} = state, actor) do
+    with :ok <- require_guild(state, actor, :manage_guild), do: {:ok, :ok, state, []}
   end
 
   @doc """

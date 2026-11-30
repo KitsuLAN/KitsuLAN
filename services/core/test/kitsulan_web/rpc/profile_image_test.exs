@@ -28,18 +28,23 @@ defmodule KitsulanWeb.Rpc.ProfileFakeKitsunebi do
 end
 
 defmodule KitsulanWeb.Rpc.ProfileImageTest do
-  @moduledoc "Аватар и баннер (30.11, Р22): паспорт, билет, ссылки в Kitsunebi, снятие заменённых."
+  @moduledoc """
+  Аватар, баннер (30.11, Р22) и значок сообщества (Р282): паспорт, билет, ссылки в Kitsunebi,
+  снятие заменённых.
+  """
   use KitsulanWeb.ConnCase, async: false
 
   import Ecto.Query
   import KitsulanWeb.{GatewayHelpers, RpcHelpers}
 
   alias Kitsulan.Gateway.V1, as: GW
+  alias Kitsulan.Guild.V1, as: G
   alias Kitsulan.Identity.V1, as: Id
-  alias Kitsulan.Repo
+  alias Kitsulan.{Janitor, Repo}
   alias KitsulanWeb.GatewayClient, as: Client
 
   @identity "kitsulan.identity.v1.IdentityService"
+  @guilds "kitsulan.guild.v1.GuildService"
   @png Base.decode16!(String.duplicate("aa", 32), case: :lower)
   @gif Base.decode16!(String.duplicate("bb", 32), case: :lower)
   @zip Base.decode16!(String.duplicate("cc", 32), case: :lower)
@@ -88,6 +93,16 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
 
   defp released do
     Repo.all(from r in "file_releases", select: {r.namespace, r.blake3})
+  end
+
+  defp set_icon(conn, token, guild_id, icon) do
+    request = %G.UpdateGuildRequest{guild_id: guild_id, icon_blake3: icon}
+    call(conn, @guilds, "UpdateGuild", request, token: token)
+  end
+
+  defp refs(hash) do
+    hex = Base.encode16(hash, case: :lower)
+    Enum.count(calls(), &(&1 == {"ref", "kitsulan:instance", hex}))
   end
 
   test "паспорт загрузки и билет — неймспейс kitsulan:instance, предел 10 МиБ",
@@ -171,5 +186,91 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
              save_profile(conn, ctx.user, username: "owner", avatar_blake3: @png)
 
     assert released() == [{"kitsulan:instance", @png}]
+  end
+
+  describe "значок сообщества (Р282)" do
+    test "паспорт — с правом manage_guild, до загрузки; 0 — новое сообщество",
+         %{conn: conn} = ctx do
+      request = fn token, kind, guild_id ->
+        call(
+          conn,
+          @identity,
+          "RequestProfileImageUpload",
+          %Id.RequestProfileImageUploadRequest{kind: kind, size_bytes: 2048, guild_id: guild_id},
+          token: token
+        )
+      end
+
+      assert {:ok, _} = request.(ctx.owner, :PROFILE_IMAGE_KIND_GUILD_ICON, ctx.guild_id)
+
+      assert {:error, "permission_denied", _, _} =
+               request.(ctx.user, :PROFILE_IMAGE_KIND_GUILD_ICON, ctx.guild_id)
+
+      assert {:error, "not_found", _, _} =
+               request.(ctx.owner, :PROFILE_IMAGE_KIND_GUILD_ICON, 424_242)
+
+      assert {:ok, _} = request.(ctx.user, :PROFILE_IMAGE_KIND_GUILD_ICON, 0)
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "guild_id"}]}, _} =
+               request.(ctx.owner, :PROFILE_IMAGE_KIND_AVATAR, ctx.guild_id)
+    end
+
+    test "смена: ссылка на новый, проверка, заменённый и лишний — в очередь снятия",
+         %{conn: conn} = ctx do
+      {:ok, %{guild: guild}} = set_icon(conn, ctx.owner, ctx.guild_id, @png)
+      assert guild.icon_blake3 == @png
+      assert refs(@png) == 1
+
+      # Тот же значок ещё раз: ссылку поставили снова — лишняя уходит в очередь.
+      {:ok, %{guild: guild}} = set_icon(conn, ctx.owner, ctx.guild_id, @png)
+      assert guild.icon_blake3 == @png
+      assert refs(@png) == 2
+      assert released() == [{"kitsulan:instance", @png}]
+
+      {:ok, %{guild: guild}} = set_icon(conn, ctx.owner, ctx.guild_id, @gif)
+      assert guild.icon_blake3 == @gif
+      assert Enum.count(released(), &(&1 == {"kitsulan:instance", @png})) == 2
+
+      # Не картинка — отказ у поля, ссылка снята сразу; значок прежний.
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "icon_blake3"}]}, _} =
+               set_icon(conn, ctx.owner, ctx.guild_id, @zip)
+
+      assert {"unref", "kitsulan:instance", String.duplicate("cc", 32)} in calls()
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "icon_blake3"}]}, _} =
+               set_icon(conn, ctx.owner, ctx.guild_id, "короткий")
+
+      # Без права: ссылку успели поставить — снимается.
+      assert {:error, "permission_denied", _, _} = set_icon(conn, ctx.user, ctx.guild_id, @png)
+      assert Enum.count(released(), &(&1 == {"kitsulan:instance", @png})) == 3
+
+      {:ok, %{guild: guild}} = set_icon(conn, ctx.owner, ctx.guild_id, "")
+      assert guild.icon_blake3 == ""
+      assert {"kitsulan:instance", @gif} in released()
+    end
+
+    test "новое сообщество со значком; уборка удалённого отпускает значок", %{conn: conn} = ctx do
+      create = fn icon ->
+        call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Нора", icon_blake3: icon},
+          token: ctx.user
+        )
+      end
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "icon_blake3"}]}, _} =
+               create.(@zip)
+
+      {:ok, %{guild: guild}} = create.(@gif)
+      assert guild.icon_blake3 == @gif
+      assert refs(@gif) == 1
+
+      {:ok, _} =
+        call(conn, @guilds, "DeleteGuild", %G.DeleteGuildRequest{guild_id: guild.guild_id},
+          token: ctx.user
+        )
+
+      assert released() == []
+      assert %{deleted_guilds: 1} = Janitor.purge_deleted()
+      assert released() == [{"kitsulan:instance", @gif}]
+    end
   end
 end
