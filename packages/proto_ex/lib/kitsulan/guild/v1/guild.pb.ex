@@ -115,6 +115,8 @@ defmodule Kitsulan.Guild.V1.Guild do
 
   field :invites_paused, 7, type: :bool, json_name: "invitesPaused"
   field :join_from_home, 8, type: :bool, json_name: "joinFromHome"
+  field :heir_ids, 9, repeated: true, type: :fixed64, json_name: "heirIds"
+  field :inherit_after_days, 10, type: :uint32, json_name: "inheritAfterDays"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -378,6 +380,42 @@ defmodule Kitsulan.Guild.V1.TransferOwnershipResponse do
     syntax: :proto3
 
   field :guild, 1, type: Kitsulan.Guild.V1.Guild
+end
+
+defmodule Kitsulan.Guild.V1.SetGuildHeirsRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetGuildHeirsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :heir_ids, 2, repeated: true, type: :fixed64, json_name: "heirIds"
+  field :inherit_after_days, 3, type: :uint32, json_name: "inheritAfterDays"
+end
+
+defmodule Kitsulan.Guild.V1.SetGuildHeirsResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetGuildHeirsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild, 1, type: Kitsulan.Guild.V1.Guild
+end
+
+defmodule Kitsulan.Guild.V1.DeclineGuildHeirRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeclineGuildHeirRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.DeclineGuildHeirResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeclineGuildHeirResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelRequest do

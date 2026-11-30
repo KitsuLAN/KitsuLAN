@@ -169,11 +169,19 @@ defmodule Kitsulan.Guilds do
   def move_voice_member(guild_id, actor, user_id, channel_id),
     do: run(guild_id, &Kitsulan.Guilds.Voice.move(&1, actor, user_id, channel_id))
 
-  def kick_member(guild_id, actor, user_id),
-    do: run(guild_id, &Commands.kick_member(&1, actor, user_id))
+  def kick_member(guild_id, actor, user_id) do
+    with {:ok, _} = result <- run(guild_id, &Commands.kick_member(&1, actor, user_id)) do
+      drop_heir(guild_id, user_id)
+      result
+    end
+  end
 
-  def ban_member(guild_id, actor, user_id, reason),
-    do: run(guild_id, &Commands.ban_member(&1, actor, user_id, reason))
+  def ban_member(guild_id, actor, user_id, reason) do
+    with {:ok, _} = result <- run(guild_id, &Commands.ban_member(&1, actor, user_id, reason)) do
+      drop_heir(guild_id, user_id)
+      result
+    end
+  end
 
   def unban_member(guild_id, actor, user_id),
     do: run(guild_id, &Commands.unban_member(&1, actor, user_id))
@@ -196,8 +204,31 @@ defmodule Kitsulan.Guilds do
   def list_invites(guild_id, actor, channel_id),
     do: run(guild_id, &Commands.list_invites(&1, actor, channel_id))
 
-  def leave_guild(guild_id, actor, issued_at_ms),
-    do: run(guild_id, &Commands.leave_guild(&1, actor, issued_at_ms))
+  def leave_guild(guild_id, actor, issued_at_ms) do
+    with {:ok, true} = result <- run(guild_id, &Commands.leave_guild(&1, actor, issued_at_ms)) do
+      drop_heir(guild_id, actor)
+      result
+    end
+  end
+
+  # --- Наследники (Р288) ---
+
+  @doc "Очередь наследников и срок отсутствия (`Commands.set_heirs/4`)."
+  def set_heirs(guild_id, actor, heir_ids, days),
+    do: run_structure(guild_id, &Commands.set_heirs(&1, actor, heir_ids, days))
+
+  @doc "Отказаться быть наследником; не наследник — успех."
+  def decline_heir(guild_id, actor),
+    do: run_structure(guild_id, &Commands.drop_heir(&1, actor))
+
+  @doc "Передать владение наследнику по поводу (`Kitsulan.Guilds.Heirs`): новый владелец или `nil`."
+  @spec inherit(non_neg_integer(), Kitsulan.Guilds.Heirs.reason()) ::
+          {:ok, non_neg_integer() | nil} | {:error, Error.t()}
+  def inherit(guild_id, reason), do: run_structure(guild_id, &Commands.inherit(&1, reason))
+
+  # Ушедший из сообщества уходит и из очереди наследников — изменением структуры.
+  defp drop_heir(guild_id, user_id),
+    do: run_structure(guild_id, &Commands.drop_heir(&1, user_id))
 
   # --- По коду инвайта ---
 

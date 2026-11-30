@@ -22,6 +22,10 @@ defmodule Kitsulan.Identity.User do
     # когда стала (`Kitsulan.Identity.Deletion`).
     field :deletion_at, :utc_datetime_usec
     field :deleted_at, :utc_datetime_usec
+
+    # Когда человек был последний раз (вход, запрос с сессией; не чаще шага устройства): по нему
+    # наследники получают сообщество за отсутствие владельца (Р288).
+    field :last_active_at, :utc_datetime_usec
     timestamps()
   end
 end

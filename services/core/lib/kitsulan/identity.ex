@@ -565,6 +565,10 @@ defmodule Kitsulan.Identity do
     token = Secret.token()
     Kitsulan.Identity.Deletion.cancel(repo, user_id)
 
+    repo.update_all(from(u in User, where: u.id == ^user_id),
+      set: [last_active_at: DateTime.utc_now()]
+    )
+
     device =
       repo.insert!(%Device{
         id: Snowflake.next_id(),
@@ -697,11 +701,12 @@ defmodule Kitsulan.Identity do
   end
 
   # Отметку «последний раз видели» пишем не чаще раза в минуту.
-  defp touch_device(%Device{id: id, last_seen_at: last_seen_at}) do
+  defp touch_device(%Device{id: id, user_id: user_id, last_seen_at: last_seen_at}) do
     now = DateTime.utc_now()
 
     if DateTime.diff(now, last_seen_at) >= @last_seen_step_s do
       Repo.update_all(from(d in Device, where: d.id == ^id), set: [last_seen_at: now])
+      Repo.update_all(from(u in User, where: u.id == ^user_id), set: [last_active_at: now])
     end
   end
 
