@@ -27,8 +27,10 @@ import type {Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {
 	type Attachment,
+	type CallInfo,
 	EmbedKind,
 	type Message,
+	MessageKind,
 	type Reaction,
 	type ReplyPreview,
 } from '@kitsulan/proto/kitsulan/message/v1/message_pb';
@@ -232,6 +234,18 @@ export function wireMessagesNewestFirst(
 	return result;
 }
 
+/** Вид Fluxer: звонок (Р284), ответ или обычное. */
+function messageType(message: Message): number {
+	if (message.kind === MessageKind.CALL) return MessageTypes.CALL;
+	return message.replyTo !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT;
+}
+
+/** Звонок в сообщении-звонке: кто побывал в голосе и когда кончился; идёт — без конца. */
+const callInfo = (call: CallInfo) => ({
+	participants: call.participantIds.map(id),
+	ended_timestamp: call.endedAtMs !== 0n ? isoFromMs(call.endedAtMs) : null,
+});
+
 function translateWith(known: Parties, message: Message): WireMessage {
 	const authorMember = known.member(message.authorId);
 	// Nonce ядра — свой, случайный: у Fluxer он с точностью до миллисекунды и совпадает у
@@ -248,7 +262,8 @@ function translateWith(known: Parties, message: Message): WireMessage {
 	return {
 		...base(headOf(message), known),
 		flags: message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0,
-		type: reply !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT,
+		type: messageType(message),
+		...(message.call !== undefined && message.kind === MessageKind.CALL && {call: callInfo(message.call)}),
 		...(authorMember !== undefined && message.guildId !== 0n && {member: memberFields(authorMember)}),
 		content: message.content,
 		pinned: message.pinnedAtMs !== 0n,

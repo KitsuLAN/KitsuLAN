@@ -2,6 +2,7 @@
 
 import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import type {AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
+import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Event, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -60,7 +61,8 @@ export class SessionMirror {
 	/** Участники, которых сессия видела: гильдия → пользователь → участие. */
 	private readonly members = new Map<bigint, Map<bigint, Member>>();
 	private readonly channels = new Map<bigint, Channel>();
-	private readonly directChannels = new Set<bigint>();
+	/** Личные каналы сессии — с `can_send`: им мост отвечает, можно ли звонить (Р285). */
+	private readonly directChannels = new Map<bigint, DirectChannel>();
 	private readonly notifications = new Map<bigint, Map<bigint, NotificationSettings>>();
 	/** Свой nonce запроса участников → общий учёт запроса Fluxer (по id он делится на части). */
 	private readonly requests = new Map<bigint, MemberRequestGroup>();
@@ -97,6 +99,7 @@ export class SessionMirror {
 			fluxerNonce: (nonce) => this.nonces.fluxer(nonce),
 			guildCounts: (guildId) => this.counts.get(guildId),
 			attachmentUrl: (guildId, channelId, hex) => this.tickets.fileUrl(guildId, channelId, hex, nowMs),
+			directChannel: (channelId) => this.directChannels.get(channelId),
 		};
 	}
 
@@ -107,8 +110,8 @@ export class SessionMirror {
 	}
 
 	/** Личный канал, открытый командой этой сессии. */
-	observeDirectChannel(channelId: bigint, peer: User | undefined): void {
-		this.directChannels.add(channelId);
+	observeDirectChannel(channel: DirectChannel, peer: User | undefined): void {
+		this.directChannels.set(channel.channelId, channel);
 		if (peer !== undefined) this.rememberUser(peer);
 	}
 
@@ -191,7 +194,7 @@ export class SessionMirror {
 			for (const channel of structure.channels) this.channels.set(channel.channelId, channel);
 			if (structure.guild !== undefined) this.guilds.set(structure.guild.guildId, structure.guild);
 		}
-		for (const channel of synced.directChannels) this.directChannels.add(channel.channelId);
+		for (const channel of synced.directChannels) this.directChannels.set(channel.channelId, channel);
 		for (const row of synced.notificationSettings) this.rememberNotification(row);
 		this.settings = synced.userSettings;
 	}
@@ -264,8 +267,11 @@ export class SessionMirror {
 				for (const member of kind.value.members) this.rememberMember(member);
 				return;
 			case 'directChannelCreated':
-				if (kind.value.channel !== undefined) this.directChannels.add(kind.value.channel.channelId);
+				if (kind.value.channel !== undefined) this.directChannels.set(kind.value.channel.channelId, kind.value.channel);
 				if (kind.value.peer !== undefined) this.rememberUser(kind.value.peer);
+				return;
+			case 'directChannelUpdated':
+				if (kind.value.channel !== undefined) this.directChannels.set(kind.value.channel.channelId, kind.value.channel);
 				return;
 			case 'notificationSettingsUpdated':
 				if (kind.value.settings !== undefined) this.rememberNotification(kind.value.settings);

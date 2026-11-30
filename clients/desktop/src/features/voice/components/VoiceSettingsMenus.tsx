@@ -62,6 +62,7 @@ import {
 	VOICE_SETTINGS_DESCRIPTOR,
 } from '@app/features/voice/utils/VoiceSharedMessageDescriptors';
 import {VOICE_VOLUME_MAX_PERCENT} from '@app/features/voice/utils/VoiceVolumeUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {AUTOMATIC_VOICE_REGION_ID} from '@fluxer/constants/src/ChannelConstants';
 import type {RtcRegionResponse} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
 import {msg} from '@lingui/core/macro';
@@ -719,7 +720,8 @@ export const VoiceMoreOptionsMenu: React.FC<VoiceMoreOptionsMenuProps> = observe
 	return (
 		<>
 			<MenuGroup data-flx="voice.voice-settings-menus.voice-more-options-menu.menu-group">
-				{isDmVoiceCall && (
+				{/* KitsuLAN: регион звонка — узел LiveKit один (Capabilities.voiceRegions). */}
+				{isDmVoiceCall && KitsulanCapabilities.voiceRegions && (
 					<MenuItemSubmenu
 						label={i18n._(VOICE_REGION_DESCRIPTOR)}
 						hint={regionHint}

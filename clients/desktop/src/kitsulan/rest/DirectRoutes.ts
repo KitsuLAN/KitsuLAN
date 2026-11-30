@@ -41,7 +41,7 @@ export const DIRECT_ROUTES: ReadonlyArray<Route> = [
 			const code = APIErrorCodes.INTERNAL_SERVER_ERROR;
 			throw fluxerError(request.method, request.path, 502, code, 'Ядро не вернуло канал');
 		}
-		request.gateway?.directChannelOpened(channel.channelId, response.peer);
+		request.gateway?.directChannelOpened(channel, response.peer);
 		const peer = response.peer !== undefined ? userCard(response.peer) : unknownUser(channel.peerId);
 		return directChannel(channel, peer, response.state);
 	}),

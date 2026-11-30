@@ -25,6 +25,7 @@ import {channelChanges, latestPage} from '@app/kitsulan/gateway/translate/Change
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
 import {hasFiles} from '@app/kitsulan/gateway/translate/Message';
+import {CallTranslator} from '@app/kitsulan/gateway/translate/Calls';
 import {readyPayload} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings} from '@app/kitsulan/gateway/translate/Settings';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
@@ -42,6 +43,7 @@ import {GatewayCloseCodes, type GatewayErrorCode, GatewayErrorCodes} from '@flux
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {type AttachmentTicket, AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
 import {attachmentNamespace} from '@kitsulan/files/src/KitsunebiUrl';
+import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import {
 	ClientFrameSchema,
 	type Event,
@@ -206,6 +208,8 @@ export class KitsulanGatewaySocket
 	private readonly memberLists = new Map<string, string>();
 	/** Гильдия последнего входа в голос — для выхода без гильдии. */
 	private voiceGuildId: string | null = null;
+	/** Звонки в личных каналах (Р283): какие уже сказаны Fluxer. */
+	private readonly calls = new CallTranslator();
 
 	constructor(private readonly options: KitsulanGatewaySocketOptions) {
 		super();
@@ -339,8 +343,8 @@ export class KitsulanGatewaySocket
 		return new Promise((resolve, reject) => this.mutations.set(id, {resolve, reject}));
 	}
 
-	directChannelOpened(channelId: bigint, peer: User | undefined): void {
-		this.mirror.observeDirectChannel(channelId, peer);
+	directChannelOpened(channel: DirectChannel, peer: User | undefined): void {
+		this.mirror.observeDirectChannel(channel, peer);
 	}
 
 	notificationSettingsObserved(row: NotificationSettings): void {
@@ -486,12 +490,13 @@ export class KitsulanGatewaySocket
 	}
 
 	/**
-	 * Голос (Ш7): op 4 Fluxer → `UpdateVoiceState` ядра. Выход Fluxer шлёт и без гильдии — тогда она
-	 * от последнего входа. Звонки в личных — позже (Р260): кадра нет.
+	 * Голос (Ш7): op 4 Fluxer → `UpdateVoiceState` ядра. Канал без гильдии — звонок в личном канале
+	 * (Р283): у ядра это гильдия 0. Выход Fluxer шлёт и без гильдии — тогда она от последнего входа; выход
+	 * из звонка ядро находит само.
 	 */
 	updateVoiceStateExplicit(params: GatewayVoiceStateUpdateParams): boolean {
-		const guildId = params.guild_id ?? (params.channel_id === null ? this.voiceGuildId : null);
-		if (guildId === null || this.core === null) return false;
+		if (this.core === null) return false;
+		const guildId = params.guild_id ?? (params.channel_id === null ? (this.voiceGuildId ?? '0') : '0');
 		this.voiceGuildId = params.channel_id === null ? null : guildId;
 		this.send({
 			case: 'updateVoiceState',
@@ -758,6 +763,8 @@ export class KitsulanGatewaySocket
 		this.setState(GatewayState.Connected);
 		this.emits.push(0, null, () => this.emit('ready', data));
 		this.pushDispatch({type: 'READY', data}, byteSize);
+		// Идущие звонки в личных (Р283) — после READY, как у сервера Fluxer.
+		for (const item of this.calls.synced(synced.directCalls)) this.pushDispatch(item, 0);
 	}
 
 	/** Страница открыта с сервера этого сокета: его сборка клиента — сборка страницы (Р279). */
@@ -780,6 +787,16 @@ export class KitsulanGatewaySocket
 		}
 		if (event.kind.case === 'clientUpdate') {
 			ClientUpdate.applyEvent(event.kind.value, this.servesPage());
+			return;
+		}
+		// Звонок в личном канале (Р283): начало, изменение или конец — решает переводчик звонков.
+		if (event.kind.case === 'directCallUpdated') {
+			const call = event.kind.value.call;
+			if (call !== undefined) this.pushDispatch(this.calls.updated(call), byteSize);
+			return;
+		}
+		if (event.kind.case === 'directCallEnded') {
+			this.pushDispatch(this.calls.ended(event.kind.value.channelId), byteSize);
 			return;
 		}
 		const dispatches = translateEvent(event, this.mirror.context(Date.now(), deviceLocale()));
