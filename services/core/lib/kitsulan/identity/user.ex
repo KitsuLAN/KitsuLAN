@@ -17,6 +17,11 @@ defmodule Kitsulan.Identity.User do
 
     # Отключён администратором (Р125): вход, восстановление и сессии закрыты, данные на месте.
     field :deactivated_at, :utc_datetime_usec
+
+    # Удаление учётной записи (Р92, Р287): когда она станет надгробием (вход до срока отменяет) и
+    # когда стала (`Kitsulan.Identity.Deletion`).
+    field :deletion_at, :utc_datetime_usec
+    field :deleted_at, :utc_datetime_usec
     timestamps()
   end
 end

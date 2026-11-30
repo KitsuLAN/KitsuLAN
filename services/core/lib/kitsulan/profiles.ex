@@ -75,7 +75,9 @@ defmodule Kitsulan.Profiles do
     :ok
   end
 
-  defp announce(user) do
+  @doc "Показать профиль тем, кто видит пользователя (`UserUpdated`): и после надгробия (Р287)."
+  @spec announce(User.t()) :: :ok
+  def announce(user) do
     viewers =
       Enum.uniq([user.id | Direct.peer_viewers(user.id) ++ Relationships.blocker_ids(user.id)])
 

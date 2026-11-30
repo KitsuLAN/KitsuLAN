@@ -20,6 +20,10 @@ enum UserFlag {
   USER_FLAG_BOT = 1;
   // Администратор инстанса.
   USER_FLAG_INSTANCE_ADMIN = 2;
+  // Учётная запись удалена (Р92, Р287): человек остался надгробием — имя
+  // `deleted-<id>`, отображаемого имени, аватара и баннера нет. Его сообщения и
+  // реакции на месте.
+  USER_FLAG_DELETED = 3;
 }
 
 // Пользователь глазами других: в гильдиях, упоминаниях, списках.
@@ -207,6 +211,14 @@ service IdentityService {
   rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Удалить свою учётную запись (Р92, Р287): через срок (по умолчанию 14
+  // дней) она станет надгробием — имя освободится, профиль, вход, устройства и
+  // настройки сотрутся, человек выйдет из сообществ; сообщения и реакции
+  // останутся. Все сессии гаснут сразу; вход до срока отменяет удаление.
+  // Неверный пароль — PERMISSION_DENIED у поля `password`. Человек владеет
+  // сообществами или он последний администратор инстанса — CONFLICT с
+  // `AccountDeletionBlocked` в `details`.
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
 }
 
 message RegisterRequest {
@@ -377,6 +389,23 @@ message ProfileImagesTicket {
 
 message UpdateProfileResponse {
   User user = 1;
+}
+
+message DeleteAccountRequest {
+  string password = 1;
+}
+
+message DeleteAccountResponse {
+  // Когда учётная запись станет надгробием.
+  int64 deletion_at_ms = 1;
+}
+
+// Почему удалить нельзя (`details` ошибки CONFLICT у `DeleteAccount`).
+message AccountDeletionBlocked {
+  // Сообщества человека: сначала передать владение или удалить их.
+  repeated fixed64 owned_guild_ids = 1;
+  // Последний администратор инстанса: сначала назначить другого.
+  bool last_admin = 2;
 }
 
 message ChangePasswordRequest {

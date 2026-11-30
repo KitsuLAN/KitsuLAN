@@ -11,7 +11,9 @@ defmodule Kitsulan.Janitor do
     сообщения порциями, каждая своей короткой транзакцией, затем строки;
   * приглашения, истёкшие больше 30 дней назад, устройства, отозванные больше
     30 дней назад, и коды восстановления, использованные больше 30 дней назад
-    (§ 2.4).
+    (§ 2.4);
+  * учётные записи, чей срок удаления вышел, — надгробия (Р287,
+    `Kitsulan.Identity.Deletion`).
   """
 
   use GenServer
@@ -54,7 +56,9 @@ defmodule Kitsulan.Janitor do
       mutations: mutations,
       # Устройства без входа дольше срока и сверх ста у человека (Р152), журнал — по сроку (Р149).
       devices: Kitsulan.Identity.expire_devices(settings.device_ttl_days, @max_devices),
-      audit_log: Kitsulan.Audit.sweep(settings.audit_log_days)
+      audit_log: Kitsulan.Audit.sweep(settings.audit_log_days),
+      # Учётные записи, чей срок удаления вышел, — надгробия (Р287).
+      accounts_deleted: Kitsulan.Identity.Deletion.finalize_due()
     }
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())

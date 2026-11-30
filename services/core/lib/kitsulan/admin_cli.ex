@@ -198,6 +198,7 @@ defmodule Kitsulan.AdminCLI do
     who =
       case entry.source do
         :cli -> "CLI"
+        :server -> "сервер"
         :rpc -> "человек #{entry.actor_id}"
       end
 
