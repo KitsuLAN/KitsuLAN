@@ -231,6 +231,9 @@ message GetInstanceInfoResponse {
   // Голос настроен (Ш7): у инстанса есть LiveKit. Нет — клиент прячет вход в
   // голосовые каналы.
   bool voice = 11;
+  // Значок и фон экрана входа (Р291) — до входа: адрес с паспортом на чтение
+  // ровно этого файла, на час. Картинки нет — нет и записи.
+  repeated kitsulan.common.v1.PublicImage public_images = 12;
 }
 
 message SetupInstanceRequest {
@@ -278,6 +281,10 @@ message UpdateInstanceSettingsRequest {
   optional uint32 change_log_days = 3;
   // Визитка (Р111): строка описания, до 200 символов; пустая — без описания.
   optional string description = 4;
+  // Значок и фон экрана входа (Р291): BLAKE3 загруженной по паспорту
+  // `INSTANCE_ICON` / `INSTANCE_BACKGROUND` картинки; пусто — убрать.
+  optional bytes icon_blake3 = 5;
+  optional bytes background_blake3 = 6;
 }
 
 message UpdateInstanceSettingsResponse {

@@ -11,7 +11,8 @@ defmodule Kitsulan.Instance do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Kitsulan.{Audit, Error, Repo, Secret, Snowflake}
+  alias Kitsulan.{Audit, Error, Files, Repo, Secret, Snowflake}
+  alias Kitsulan.Files.ImageFields
   alias Kitsulan.Instance.{Invite, Key, Settings}
 
   @default_name "KitsuLAN"
@@ -19,6 +20,10 @@ defmodule Kitsulan.Instance do
   @default_registration :invite_only
 
   @protocol_versions {1, 1}
+
+  # Визитка (Р291): значок и фон экрана входа; размеры не нужны.
+  @images [icon_blake3: nil, background_blake3: nil]
+  @image_keys ImageFields.keys(@images)
 
   # Пределы инстанса, которые клиент проверяет до отправки
   # (instance.v1.InstanceLimits). Размеры вложений задаёт администратор
@@ -85,6 +90,8 @@ defmodule Kitsulan.Instance do
       public_key: Key.public_key(),
       name: settings.name,
       description: settings.description,
+      icon_blake3: settings.icon_blake3,
+      background_blake3: settings.background_blake3,
       registration: settings.registration_mode,
       limits: limits(),
       min_protocol_version: min_version,
@@ -98,21 +105,32 @@ defmodule Kitsulan.Instance do
   end
 
   @doc """
-  Имя, описание, режим регистрации и срок журнала; незаданное не меняется. Изменённое — в журнал
-  инстанса (Р149, П6) «было → стало».
+  Имя, описание, значок и фон (Р291), режим регистрации и срок журнала; незаданное не меняется.
+  Картинка — BLAKE3 загруженного файла, пустая строка — убрать; ссылка ставится до транзакции,
+  заменённая картинка отпускается в ней (`Kitsulan.Files.ImageFields`). Изменённое — в журнал
+  инстанса (Р149, П6) «было → стало», картинки — hex.
   """
   @spec update_settings(Audit.actor(), map()) :: {:ok, Settings.t()} | {:error, Error.t()}
   def update_settings(actor, attrs) do
-    with {:ok, changes} <- check_settings(attrs) do
-      current = settings()
+    with {:ok, changes} <- check_settings(Map.drop(attrs, @image_keys)),
+         {:ok, refs, attrs} <- ImageFields.ref(@images, attrs) do
+      changes = changes ++ ImageFields.changes(@images, attrs)
 
-      diff =
-        for {field, value} <- changes, Map.fetch!(current, field) != value, into: %{} do
-          {Atom.to_string(field), [Map.fetch!(current, field), value]}
-        end
+      # Строка настроек создаётся при первом обращении — до замка.
+      settings()
 
       Repo.transaction(fn ->
+        # Строка под замком: две правки картинок не отпустят одну и ту же дважды.
+        current = Repo.one!(from s in Settings, where: s.id == 1, lock: "FOR UPDATE")
+
+        diff =
+          for {field, value} <- changes, Map.fetch!(current, field) != value, into: %{} do
+            {Atom.to_string(field),
+             [audit_value(field, Map.fetch!(current, field)), audit_value(field, value)]}
+          end
+
         updated = current |> Ecto.Changeset.change(changes) |> Repo.update!()
+        Files.release_profile_images!(ImageFields.released(@images, current, attrs))
 
         if diff != %{},
           do:
@@ -124,8 +142,21 @@ defmodule Kitsulan.Instance do
 
         updated
       end)
+      |> case do
+        {:ok, updated} ->
+          {:ok, updated}
+
+        error ->
+          ImageFields.release(refs)
+          error
+      end
     end
   end
+
+  defp audit_value(field, hash) when field in @image_keys and is_binary(hash),
+    do: Base.encode16(hash, case: :lower)
+
+  defp audit_value(_field, value), do: value
 
   @doc "Проверка имени и режима; общая для настройки и обновления."
   @spec check_settings(map()) :: {:ok, keyword()} | {:error, Error.t()}

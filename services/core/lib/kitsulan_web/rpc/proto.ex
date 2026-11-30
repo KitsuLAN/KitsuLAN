@@ -38,8 +38,22 @@ defmodule KitsulanWeb.Rpc.Proto do
     do: %Common.InstanceInfo{
       public_key: info.public_key,
       name: info.name,
-      description: info.description
+      description: info.description,
+      icon_blake3: info.icon_blake3 || "",
+      background_blake3: info.background_blake3 || ""
     }
+
+  @doc """
+  Картинки для гостя (Р289, Р291): адрес с паспортом на чтение ровно этого файла; `nil` и файлы без
+  Kitsunebi пропускаются.
+  """
+  def public_images(hashes) do
+    for hash <- hashes,
+        hash != nil,
+        {:ok, image} <- [Kitsulan.Files.public_image(hash)] do
+      %Common.PublicImage{blake3: hash, url: image.url, expires_at_ms: image.expires_at * 1000}
+    end
+  end
 
   def registration(mode), do: Map.fetch!(@registration, mode)
 

@@ -16,8 +16,12 @@ defmodule Kitsulan.Instance.Settings do
     field :setup_completed_at, :utc_datetime_usec
     # Срок журнала изменений каналов (Р38).
     field :change_log_days, :integer, default: 30
-    # Визитка до входа (Р111): строка описания.
+
+    # Визитка до входа (Р111): строка описания; значок и фон экрана входа (Р291) — BLAKE3 картинок
+    # в `kitsulan:instance` (`Kitsulan.Files.ImageFields`).
     field :description, :string, default: ""
+    field :icon_blake3, :binary
+    field :background_blake3, :binary
 
     # Администрирование (Ш9а): срок жизни устройств (Р152), журнала (Р149), сброс доступа
     # администратором (Р12).

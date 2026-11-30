@@ -354,6 +354,10 @@ enum ProfileImageKind {
   PROFILE_IMAGE_KIND_GUILD_BANNER = 4;
   PROFILE_IMAGE_KIND_GUILD_SPLASH = 5;
   PROFILE_IMAGE_KIND_GUILD_EMBED_SPLASH = 6;
+  // Визитка инстанса (Р291): значок и фон экрана входа — только администратору
+  // инстанса, иначе PERMISSION_DENIED.
+  PROFILE_IMAGE_KIND_INSTANCE_ICON = 7;
+  PROFILE_IMAGE_KIND_INSTANCE_BACKGROUND = 8;
 }
 
 message RequestProfileImageUploadRequest {

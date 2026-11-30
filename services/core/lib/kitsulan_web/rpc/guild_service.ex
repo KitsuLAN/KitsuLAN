@@ -396,13 +396,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
   defp splash_card_alignment(_unknown), do: :unknown
 
   # Значок и заставка — гостю до входа (Р289): адрес с паспортом на один файл.
-  defp public_images(guild) do
-    for hash <- [guild.icon_blake3, guild.splash_blake3],
-        hash != nil,
-        {:ok, image} <- [Kitsulan.Files.public_image(hash)] do
-      %V1.PublicImage{blake3: hash, url: image.url, expires_at_ms: image.expires_at * 1000}
-    end
-  end
+  defp public_images(guild), do: Proto.public_images([guild.icon_blake3, guild.splash_blake3])
 
   def get_invite(%V1.GetInviteRequest{code: code}, _ctx) do
     with {:ok, preview} <- Guilds.get_invite(code) do
