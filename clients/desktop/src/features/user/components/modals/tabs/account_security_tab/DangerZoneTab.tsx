@@ -14,6 +14,7 @@ import {
 } from '@app/features/user/components/modals/tabs/account_security_tab/AccountSecurityCard';
 import type {User} from '@app/features/user/models/User';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import GuildHeirs from '@app/kitsulan/guild/GuildHeirs';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -39,7 +40,8 @@ export const DangerZoneTabContent: React.FC<DangerZoneTabProps> = observer(({use
 		);
 	};
 	const handleDeleteAccount = () => {
-		const ownedGuilds = Guilds.getOwnedGuilds(user.id);
+		// KitsuLAN: сообщество с наследником к сроку удаления перейдёт ему — удалению не мешает (Р288).
+		const ownedGuilds = Guilds.getOwnedGuilds(user.id).filter((guild) => GuildHeirs.get(guild.id).heirIds.length === 0);
 		if (ownedGuilds.length > 0) {
 			ModalCommands.push(
 				modal(() => (
