@@ -25,9 +25,13 @@ export const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toS
 /** Флаг `UserFlag` в маске `User.flags`: номер бита, как у прав. */
 export const hasUserFlag = (user: User, flag: UserFlag): boolean => ((BigInt(user.flags) >> BigInt(flag)) & 1n) === 1n;
 
+/** Баннер профиля — hex BLAKE3 в Kitsunebi, как аватар; нет — `null`. */
+export const userBanner = (user: User | undefined): string | null =>
+	user && user.bannerBlake3.length > 0 ? hex(user.bannerBlake3) : null;
+
 /**
  * Краткая карточка пользователя Fluxer. Discriminator у нас нет (Р11), имя пользователя — то же `username`.
- * Аватар — BLAKE3 файла в Ambershard; картинки появятся с вложениями (Ш6).
+ * Аватар — hex BLAKE3 картинки в Kitsunebi (`kitsulan:instance`, Р22); адрес собирает `ProfileImages`.
  */
 export function userPartial(user: User | undefined): UserPartial {
 	return {

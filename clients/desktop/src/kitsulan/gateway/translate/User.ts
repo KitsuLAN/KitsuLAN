@@ -2,7 +2,7 @@
 // Пользователи: карточка, ссылка по id, своя учётная запись.
 
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
-import {id, userPartial} from '@app/kitsulan/rest/Convert';
+import {id, userBanner, userPartial} from '@app/kitsulan/rest/Convert';
 import {AccountTiers} from '@fluxer/constants/src/AccountTierConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import {UserAuthenticatorTypes} from '@fluxer/constants/src/UserConstants';
@@ -32,7 +32,7 @@ export function selfUser(user: User, passwordChangedAtMs = 0n, totpEnabled = fal
 		...userCard(user),
 		bio: null,
 		pronouns: null,
-		banner: null,
+		banner: userBanner(user),
 		accent_color: null,
 		is_staff: false,
 		email: null,

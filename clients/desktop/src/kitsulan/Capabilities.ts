@@ -17,8 +17,8 @@ export const KitsulanCapabilities = {
 	savedMessages: false,
 	/** Предложения скачать приложение: у Fluxer — его собственные, наши — с оболочкой Tauri (Ш5.5). */
 	appDownloads: false,
-	/** Аватар и баннер профиля: загрузка блобов в Ambershard — Ш6. */
-	profileImages: false,
+	/** Аватар и баннер профиля — картинки в Kitsunebi (`kitsulan:instance`, Р22, 30.11). */
+	profileImages: true,
 	/**
 	 * Остальной профиль Fluxer: о себе, местоимения, часовой пояс, цвет, значки, профиль в сообществе.
 	 * У KitsuLAN профиль — имя пользователя и отображаемое имя (Р58: может появиться).

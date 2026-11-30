@@ -35,6 +35,7 @@ import HomeStore from '@app/kitsulan/home/HomeStore';
 import {instanceFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
 import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
 import ClientUpdate from '@app/kitsulan/update/ClientUpdate';
+import ProfileImages from '@app/kitsulan/files/ProfileImages';
 import {create, fromBinary, type MessageInitShape, toBinary} from '@bufbuild/protobuf';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {GatewayCloseCodes, type GatewayErrorCode, GatewayErrorCodes} from '@fluxer/constants/src/GatewayConstants';
@@ -750,6 +751,8 @@ export class KitsulanGatewaySocket
 		LobbyStore.applySynced(synced);
 		// Сборка веб-клиента на сервере (Р279) — если страница открыта с этого сервера.
 		ClientUpdate.observeSynced(synced.clientBuild, this.servesPage());
+		// Аватары и баннеры (Р22): билет на `kitsulan:instance` — до READY: Fluxer считает адреса один раз.
+		ProfileImages.start(this.rpc(), synced.profileImages);
 		this.sessionId = data.session_id;
 		this.log.info(`Gateway READY, session=${this.sessionId}`);
 		this.setState(GatewayState.Connected);
