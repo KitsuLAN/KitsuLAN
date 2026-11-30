@@ -13,7 +13,7 @@ defmodule Kitsulan.Identity do
   import Ecto.Query
 
   alias Ecto.Multi
-  alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
+  alias Kitsulan.{Account, Error, Files, Repo, Secret, Snowflake}
 
   alias Kitsulan.Identity.{
     Attempts,
@@ -395,11 +395,11 @@ defmodule Kitsulan.Identity do
   # --- Профиль и пароль ---
 
   @doc """
-  Изменить имя пользователя и отображаемое имя: `attrs` — `%{username:
-  строка | nil, display_name: строка | nil}`, nil — не менять. Правила — как
-  при регистрации; занятое имя — ALREADY_EXISTS. Ошибки — у полей запроса
-  `UpdateProfile`: `username` и `display_name`. Кому показать новое — решает
-  вызывающий (`Kitsulan.Profiles`).
+  Изменить профиль: `attrs` — `%{username: строка | nil, display_name: строка | nil}` и, по желанию,
+  `avatar_blake3` и `banner_blake3` (32 байта BLAKE3; пусто — убрать; нет или nil — не менять). Правила
+  имён — как при регистрации; занятое имя — ALREADY_EXISTS. Ошибки — у полей запроса `UpdateProfile`.
+  Ссылку в Kitsunebi на новую картинку ставит вызывающий (`Kitsulan.Profiles`), ссылка на заменённую
+  снимается здесь — в той же транзакции. Кому показать новое — решает вызывающий.
   """
   @spec update_profile(User.t(), map()) :: {:ok, User.t()} | {:error, Error.t()}
   def update_profile(%User{} = user, attrs) do
@@ -418,6 +418,11 @@ defmodule Kitsulan.Identity do
           |> Ecto.Changeset.change(Map.put(changes, :version, version))
           |> Ecto.Changeset.unique_constraint(:username)
           |> Repo.update()
+          |> tap(fn
+            # Заменённые и убранные картинки — в очередь снятия ссылок (30.11).
+            {:ok, _updated} -> Files.release_profile_images!(replaced_images(user, changes))
+            _error -> :ok
+          end)
         end)
         |> case do
           {:ok, user, _version} -> {:ok, user}
@@ -431,9 +436,31 @@ defmodule Kitsulan.Identity do
 
   defp profile_changes(attrs) do
     with {:ok, username} <- maybe(attrs.username, &check_username/1),
-         {:ok, name} <- maybe(attrs.display_name, &check_display_name/1) do
-      {:ok, Map.reject(%{username: username, display_name: name}, fn {_k, v} -> is_nil(v) end)}
+         {:ok, name} <- maybe(attrs.display_name, &check_display_name/1),
+         {:ok, images} <- image_changes(attrs) do
+      names = Map.reject(%{username: username, display_name: name}, fn {_k, v} -> is_nil(v) end)
+      {:ok, Map.merge(names, images)}
     end
+  end
+
+  # Картинки профиля: нет ключа или nil — не менять, пусто — убрать (nil в базе), 32 байта — новая.
+  defp image_changes(attrs) do
+    Enum.reduce_while([:avatar_blake3, :banner_blake3], {:ok, %{}}, fn field, {:ok, acc} ->
+      case Map.get(attrs, field) do
+        nil -> {:cont, {:ok, acc}}
+        "" -> {:cont, {:ok, Map.put(acc, field, nil)}}
+        <<_::binary-size(32)>> = hash -> {:cont, {:ok, Map.put(acc, field, hash)}}
+        _other -> {:halt, {:error, Error.invalid(Atom.to_string(field), "32 байта BLAKE3")}}
+      end
+    end)
+  end
+
+  defp replaced_images(user, changes) do
+    for field <- [:avatar_blake3, :banner_blake3],
+        Map.has_key?(changes, field),
+        old = Map.get(user, field),
+        old != nil,
+        do: old
   end
 
   defp maybe(nil, _check), do: {:ok, nil}

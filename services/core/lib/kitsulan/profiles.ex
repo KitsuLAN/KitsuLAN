@@ -1,7 +1,9 @@
 defmodule Kitsulan.Profiles do
   @moduledoc """
-  Профиль пользователя — имя пользователя и отображаемое имя — и кому показать его
-  изменение. `UserUpdated` получают все, кто видит пользователя:
+  Профиль пользователя — имя пользователя, отображаемое имя, аватар и баннер — и кому показать
+  его изменение. Новая картинка — ссылка на неё в Kitsunebi (`kitsulan:instance`, Р22) до записи:
+  ядро проверяет, что файл есть, это картинка и он не больше предела; запись не удалась — ссылка
+  снимается. `UserUpdated` получают все, кто видит пользователя:
 
   * его устройства;
   * участники общих гильдий — через процессы гильдий, только подписанные
@@ -14,22 +16,63 @@ defmodule Kitsulan.Profiles do
   шлёт клиенту одно — самое новое (по `updated_at`).
   """
 
-  alias Kitsulan.{Account, Direct, Guilds, Identity, Relationships}
+  alias Kitsulan.{Account, Direct, Files, Guilds, Identity, Instance, Relationships, Repo}
   alias Kitsulan.Identity.User
 
   @doc "Изменить профиль и показать новое тем, кто видит пользователя."
   @spec update(User.t(), map()) :: {:ok, User.t()} | {:error, Kitsulan.Error.t()}
   def update(%User{} = user, attrs) do
-    with {:ok, updated} <- Identity.update_profile(user, attrs) do
-      if updated.version != user.version do
-        announce(updated)
+    with {:ok, fresh} <- ref_images(user, attrs) do
+      case Identity.update_profile(user, attrs) do
+        {:ok, updated} ->
+          if updated.version != user.version do
+            announce(updated)
 
-        # Свой профиль — поток аккаунта: версия — следом за UserUpdated.
-        Account.announce(updated.id, updated.version)
+            # Свой профиль — поток аккаунта: версия — следом за UserUpdated.
+            Account.announce(updated.id, updated.version)
+          end
+
+          {:ok, updated}
+
+        {:error, _} = error ->
+          release(fresh)
+          error
       end
-
-      {:ok, updated}
     end
+  end
+
+  # Ссылки на новые картинки (не те, что уже стоят); не вышло с одной — снять поставленные.
+  defp ref_images(user, attrs) do
+    max = Instance.limits().max_profile_image_bytes
+
+    [:avatar_blake3, :banner_blake3]
+    |> Enum.filter(fn field ->
+      hash = Map.get(attrs, field)
+      is_binary(hash) and byte_size(hash) == 32 and hash != Map.get(user, field)
+    end)
+    |> Enum.reduce_while({:ok, []}, fn field, {:ok, done} ->
+      hash = Map.fetch!(attrs, field)
+
+      case Files.profile_image(hash, max, Atom.to_string(field)) do
+        :ok -> {:cont, {:ok, [hash | done]}}
+        {:error, error} -> {:halt, {:error, error, done}}
+      end
+    end)
+    |> case do
+      {:ok, done} ->
+        {:ok, done}
+
+      {:error, error, done} ->
+        release(done)
+        {:error, error}
+    end
+  end
+
+  defp release([]), do: :ok
+
+  defp release(hashes) do
+    {:ok, :ok} = Repo.transaction(fn -> Files.release_profile_images!(hashes) end)
+    :ok
   end
 
   defp announce(user) do

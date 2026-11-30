@@ -61,6 +61,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       username: user.username,
       display_name: user.display_name,
       avatar_blake3: user.avatar_blake3 || "",
+      banner_blake3: user.banner_blake3 || "",
       flags: user.flags
     }
   end

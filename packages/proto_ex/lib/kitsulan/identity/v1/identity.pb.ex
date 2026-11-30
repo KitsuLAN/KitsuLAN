@@ -70,6 +70,18 @@ defmodule Kitsulan.Identity.V1.LinkedVisibility do
   field :LINKED_VISIBILITY_MUTUAL_GUILDS, 3
 end
 
+defmodule Kitsulan.Identity.V1.ProfileImageKind do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.ProfileImageKind",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :PROFILE_IMAGE_KIND_UNSPECIFIED, 0
+  field :PROFILE_IMAGE_KIND_AVATAR, 1
+  field :PROFILE_IMAGE_KIND_BANNER, 2
+end
+
 defmodule Kitsulan.Identity.V1.User do
   @moduledoc """
   Пользователь глазами других: в гильдиях, упоминаниях, списках.
@@ -86,6 +98,7 @@ defmodule Kitsulan.Identity.V1.User do
   field :avatar_blake3, 4, type: :bytes, json_name: "avatarBlake3"
   field :flags, 5, type: :fixed32
   field :home, 6, type: Kitsulan.Identity.V1.UserHome
+  field :banner_blake3, 7, type: :bytes, json_name: "bannerBlake3"
 end
 
 defmodule Kitsulan.Identity.V1.UserHome do
@@ -401,6 +414,48 @@ defmodule Kitsulan.Identity.V1.UpdateProfileRequest do
 
   field :username, 1, proto3_optional: true, type: :string
   field :display_name, 2, proto3_optional: true, type: :string, json_name: "displayName"
+  field :avatar_blake3, 3, proto3_optional: true, type: :bytes, json_name: "avatarBlake3"
+  field :banner_blake3, 4, proto3_optional: true, type: :bytes, json_name: "bannerBlake3"
+end
+
+defmodule Kitsulan.Identity.V1.RequestProfileImageUploadRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RequestProfileImageUploadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :kind, 1, type: Kitsulan.Identity.V1.ProfileImageKind, enum: true
+  field :size_bytes, 2, type: :uint64, json_name: "sizeBytes"
+end
+
+defmodule Kitsulan.Identity.V1.RequestProfileImageUploadResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RequestProfileImageUploadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :upload_url, 1, type: :string, json_name: "uploadUrl"
+  field :passport, 2, type: :string
+  field :max_bytes, 3, type: :uint64, json_name: "maxBytes"
+  field :expires_at_ms, 4, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.GetProfileImagesTicketRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetProfileImagesTicketRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetProfileImagesTicketResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetProfileImagesTicketResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :blob_url, 1, type: :string, json_name: "blobUrl"
+  field :passport, 2, type: :string
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
 end
 
 defmodule Kitsulan.Identity.V1.UpdateProfileResponse do

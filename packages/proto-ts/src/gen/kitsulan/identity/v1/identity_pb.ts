@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/identity/v1/identity.proto.
  */
 export const file_kitsulan_identity_v1_identity: GenFile = /*@__PURE__*/
-  fileDesc("CiNraXRzdWxhbi9pZGVudGl0eS92MS9pZGVudGl0eS5wcm90bxIUa2l0c3VsYW4uaWRlbnRpdHkudjEikwEKBFVzZXISDwoHdXNlcl9pZBgBIAEoBhIQCgh1c2VybmFtZRgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFQoNYXZhdGFyX2JsYWtlMxgEIAEoDBINCgVmbGFncxgFIAEoBxIsCgRob21lGAYgASgLMh4ua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlckhvbWUiMQoIVXNlckhvbWUSFAoMaW5zdGFuY2Vfa2V5GAEgASgMEg8KB3VzZXJfaWQYAiABKAYiQgoHU2Vzc2lvbhINCgV0b2tlbhgBIAEoCRIRCglkZXZpY2VfaWQYAiABKAYSFQoNZXhwaXJlc19hdF9tcxgDIAEoAyKnAQoKQ3JlZGVudGlhbBIVCg1jcmVkZW50aWFsX2lkGAEgASgGEjIKBGtpbmQYAiABKA4yJC5raXRzdWxhbi5pZGVudGl0eS52MS5DcmVkZW50aWFsS2luZBINCgVsYWJlbBgDIAEoCRIRCgljYW5fbG9naW4YBCABKAgSEwoLY2FuX3JlY292ZXIYBSABKAgSFwoPbGFzdF91c2VkX2F0X21zGAYgASgDItkBCg1MaW5rZWRBY2NvdW50EhkKEWxpbmtlZF9hY2NvdW50X2lkGAEgASgGEjYKCHByb3ZpZGVyGAIgASgOMiQua2l0c3VsYW4uaWRlbnRpdHkudjEuTGlua2VkUHJvdmlkZXISEwoLZXh0ZXJuYWxfaWQYAyABKAkSDAoEbmFtZRgEIAEoCRIWCg52ZXJpZmllZF9hdF9tcxgFIAEoAxISCgp2aXNpYmlsaXR5GAYgASgHEhEKCWNhbl9sb2dpbhgHIAEoCBITCgtjYW5fcmVjb3ZlchgIIAEoCCKBAQoGRGV2aWNlEhEKCWRldmljZV9pZBgBIAEoBhIMCgRuYW1lGAIgASgJEiwKBGtpbmQYAyABKA4yHi5raXRzdWxhbi5jb21tb24udjEuQ2xpZW50S2luZBIXCg9sYXN0X3NlZW5fYXRfbXMYBCABKAMSDwoHY3VycmVudBgFIAEoCCL7AQoHQWNjb3VudBIoCgR1c2VyGAEgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlchI1CgtjcmVkZW50aWFscxgCIAMoCzIgLmtpdHN1bGFuLmlkZW50aXR5LnYxLkNyZWRlbnRpYWwSPAoPbGlua2VkX2FjY291bnRzGAMgAygLMiMua2l0c3VsYW4uaWRlbnRpdHkudjEuTGlua2VkQWNjb3VudBIbChNyZWNvdmVyeV9jb2Rlc19sZWZ0GAQgASgNEh4KFnBhc3N3b3JkX2NoYW5nZWRfYXRfbXMYBSABKAMSFAoMdG90cF9lbmFibGVkGAYgASgIIqkBCg9SZWdpc3RlclJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAkSFAoMZGlzcGxheV9uYW1lGAMgASgJEhMKC2RldmljZV9uYW1lGAQgASgJEi4KBmNsaWVudBgFIAEoCzIeLmtpdHN1bGFuLmNvbW1vbi52MS5DbGllbnRJbmZvEhcKD2luc3RhbmNlX2ludml0ZRgGIAEoCSKEAQoQUmVnaXN0ZXJSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlchIuCgdzZXNzaW9uGAIgASgLMh0ua2l0c3VsYW4uaWRlbnRpdHkudjEuU2Vzc2lvbhIWCg5yZWNvdmVyeV9jb2RlcxgDIAMoCSJ3CgxMb2dpblJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAkSEwoLZGV2aWNlX25hbWUYAyABKAkSLgoGY2xpZW50GAQgASgLMh4ua2l0c3VsYW4uY29tbW9uLnYxLkNsaWVudEluZm8irQEKDUxvZ2luUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXISLgoHc2Vzc2lvbhgCIAEoCzIdLmtpdHN1bGFuLmlkZW50aXR5LnYxLlNlc3Npb24SQgoNc2Vjb25kX2ZhY3RvchgDIAEoCzIrLmtpdHN1bGFuLmlkZW50aXR5LnYxLlNlY29uZEZhY3RvckNoYWxsZW5nZSI+ChVTZWNvbmRGYWN0b3JDaGFsbGVuZ2USDgoGdGlja2V0GAEgASgJEhUKDWV4cGlyZXNfYXRfbXMYAiABKAMiOAoYTG9naW5TZWNvbmRGYWN0b3JSZXF1ZXN0Eg4KBnRpY2tldBgBIAEoCRIMCgRjb2RlGAIgASgJInUKGUxvZ2luU2Vjb25kRmFjdG9yUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXISLgoHc2Vzc2lvbhgCIAEoCzIdLmtpdHN1bGFuLmlkZW50aXR5LnYxLlNlc3Npb24isgEKFlJlY292ZXJXaXRoQ29kZVJlcXVlc3QSEAoIdXNlcm5hbWUYASABKAkSFQoNcmVjb3ZlcnlfY29kZRgCIAEoCRIZCgxuZXdfcGFzc3dvcmQYAyABKAlIAIgBARITCgtkZXZpY2VfbmFtZRgEIAEoCRIuCgZjbGllbnQYBSABKAsyHi5raXRzdWxhbi5jb21tb24udjEuQ2xpZW50SW5mb0IPCg1fbmV3X3Bhc3N3b3JkIpABChdSZWNvdmVyV2l0aENvZGVSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlchIuCgdzZXNzaW9uGAIgASgLMh0ua2l0c3VsYW4uaWRlbnRpdHkudjEuU2Vzc2lvbhIbChNyZWNvdmVyeV9jb2Rlc19sZWZ0GAMgASgNIg8KDUxvZ291dFJlcXVlc3QiEAoOTG9nb3V0UmVzcG9uc2UiEwoRR2V0QWNjb3VudFJlcXVlc3QiRAoSR2V0QWNjb3VudFJlc3BvbnNlEi4KB2FjY291bnQYASABKAsyHS5raXRzdWxhbi5pZGVudGl0eS52MS5BY2NvdW50IjIKHlJlZ2VuZXJhdGVSZWNvdmVyeUNvZGVzUmVxdWVzdBIQCghwYXNzd29yZBgBIAEoCSI5Ch9SZWdlbmVyYXRlUmVjb3ZlcnlDb2Rlc1Jlc3BvbnNlEhYKDnJlY292ZXJ5X2NvZGVzGAEgAygJIkMKEUVuYWJsZVRvdHBSZXF1ZXN0Eg4KBnNlY3JldBgBIAEoCRIMCgRjb2RlGAIgASgJEhAKCHBhc3N3b3JkGAMgASgJIiwKEkVuYWJsZVRvdHBSZXNwb25zZRIWCg5yZWNvdmVyeV9jb2RlcxgBIAMoCSIiChJEaXNhYmxlVG90cFJlcXVlc3QSDAoEY29kZRgBIAEoCSIVChNEaXNhYmxlVG90cFJlc3BvbnNlImYKFFVwZGF0ZVByb2ZpbGVSZXF1ZXN0EhUKCHVzZXJuYW1lGAEgASgJSACIAQESGQoMZGlzcGxheV9uYW1lGAIgASgJSAGIAQFCCwoJX3VzZXJuYW1lQg8KDV9kaXNwbGF5X25hbWUiQQoVVXBkYXRlUHJvZmlsZVJlc3BvbnNlEigKBHVzZXIYASABKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyIkcKFUNoYW5nZVBhc3N3b3JkUmVxdWVzdBIYChBjdXJyZW50X3Bhc3N3b3JkGAEgASgJEhQKDG5ld19wYXNzd29yZBgCIAEoCSIxChZDaGFuZ2VQYXNzd29yZFJlc3BvbnNlEhcKD3Jldm9rZWRfZGV2aWNlcxgBIAEoDSIUChJMaXN0RGV2aWNlc1JlcXVlc3QiRAoTTGlzdERldmljZXNSZXNwb25zZRItCgdkZXZpY2VzGAEgAygLMhwua2l0c3VsYW4uaWRlbnRpdHkudjEuRGV2aWNlIigKE1Jldm9rZURldmljZVJlcXVlc3QSEQoJZGV2aWNlX2lkGAEgASgGIhYKFFJldm9rZURldmljZVJlc3BvbnNlKlYKCFVzZXJGbGFnEhkKFVVTRVJfRkxBR19VTlNQRUNJRklFRBAAEhEKDVVTRVJfRkxBR19CT1QQARIcChhVU0VSX0ZMQUdfSU5TVEFOQ0VfQURNSU4QAiq8AQoOQ3JlZGVudGlhbEtpbmQSHwobQ1JFREVOVElBTF9LSU5EX1VOU1BFQ0lGSUVEEAASHAoYQ1JFREVOVElBTF9LSU5EX1BBU1NXT1JEEAESGwoXQ1JFREVOVElBTF9LSU5EX1BBU1NLRVkQAhIZChVDUkVERU5USUFMX0tJTkRfRU1BSUwQAxIZChVDUkVERU5USUFMX0tJTkRfUEhPTkUQBBIYChRDUkVERU5USUFMX0tJTkRfVE9UUBAFKt4BCg5MaW5rZWRQcm92aWRlchIfChtMSU5LRURfUFJPVklERVJfVU5TUEVDSUZJRUQQABIZChVMSU5LRURfUFJPVklERVJfU1RFQU0QARIdChlMSU5LRURfUFJPVklERVJfTUlORUNSQUZUEAISHgoaTElOS0VEX1BST1ZJREVSX0JBVFRMRV9ORVQQAxIYChRMSU5LRURfUFJPVklERVJfT0lEQxAEEhoKFkxJTktFRF9QUk9WSURFUl9ET01BSU4QBRIbChdMSU5LRURfUFJPVklERVJfQkxVRVNLWRAGKpkBChBMaW5rZWRWaXNpYmlsaXR5EiEKHUxJTktFRF9WSVNJQklMSVRZX1VOU1BFQ0lGSUVEEAASHgoaTElOS0VEX1ZJU0lCSUxJVFlfRVZFUllPTkUQARIdChlMSU5LRURfVklTSUJJTElUWV9GUklFTkRTEAISIwofTElOS0VEX1ZJU0lCSUxJVFlfTVVUVUFMX0dVSUxEUxADMuMKCg9JZGVudGl0eVNlcnZpY2USWQoIUmVnaXN0ZXISJS5raXRzdWxhbi5pZGVudGl0eS52MS5SZWdpc3RlclJlcXVlc3QaJi5raXRzdWxhbi5pZGVudGl0eS52MS5SZWdpc3RlclJlc3BvbnNlElAKBUxvZ2luEiIua2l0c3VsYW4uaWRlbnRpdHkudjEuTG9naW5SZXF1ZXN0GiMua2l0c3VsYW4uaWRlbnRpdHkudjEuTG9naW5SZXNwb25zZRJ0ChFMb2dpblNlY29uZEZhY3RvchIuLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxvZ2luU2Vjb25kRmFjdG9yUmVxdWVzdBovLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxvZ2luU2Vjb25kRmFjdG9yUmVzcG9uc2USbgoPUmVjb3ZlcldpdGhDb2RlEiwua2l0c3VsYW4uaWRlbnRpdHkudjEuUmVjb3ZlcldpdGhDb2RlUmVxdWVzdBotLmtpdHN1bGFuLmlkZW50aXR5LnYxLlJlY292ZXJXaXRoQ29kZVJlc3BvbnNlElgKBkxvZ291dBIjLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxvZ291dFJlcXVlc3QaJC5raXRzdWxhbi5pZGVudGl0eS52MS5Mb2dvdXRSZXNwb25zZSIDkAICEmQKCkdldEFjY291bnQSJy5raXRzdWxhbi5pZGVudGl0eS52MS5HZXRBY2NvdW50UmVxdWVzdBooLmtpdHN1bGFuLmlkZW50aXR5LnYxLkdldEFjY291bnRSZXNwb25zZSIDkAIBEoYBChdSZWdlbmVyYXRlUmVjb3ZlcnlDb2RlcxI0LmtpdHN1bGFuLmlkZW50aXR5LnYxLlJlZ2VuZXJhdGVSZWNvdmVyeUNvZGVzUmVxdWVzdBo1LmtpdHN1bGFuLmlkZW50aXR5LnYxLlJlZ2VuZXJhdGVSZWNvdmVyeUNvZGVzUmVzcG9uc2USXwoKRW5hYmxlVG90cBInLmtpdHN1bGFuLmlkZW50aXR5LnYxLkVuYWJsZVRvdHBSZXF1ZXN0Gigua2l0c3VsYW4uaWRlbnRpdHkudjEuRW5hYmxlVG90cFJlc3BvbnNlEmIKC0Rpc2FibGVUb3RwEigua2l0c3VsYW4uaWRlbnRpdHkudjEuRGlzYWJsZVRvdHBSZXF1ZXN0Gikua2l0c3VsYW4uaWRlbnRpdHkudjEuRGlzYWJsZVRvdHBSZXNwb25zZRJtCg1VcGRhdGVQcm9maWxlEioua2l0c3VsYW4uaWRlbnRpdHkudjEuVXBkYXRlUHJvZmlsZVJlcXVlc3QaKy5raXRzdWxhbi5pZGVudGl0eS52MS5VcGRhdGVQcm9maWxlUmVzcG9uc2UiA5ACAhJrCg5DaGFuZ2VQYXNzd29yZBIrLmtpdHN1bGFuLmlkZW50aXR5LnYxLkNoYW5nZVBhc3N3b3JkUmVxdWVzdBosLmtpdHN1bGFuLmlkZW50aXR5LnYxLkNoYW5nZVBhc3N3b3JkUmVzcG9uc2USZwoLTGlzdERldmljZXMSKC5raXRzdWxhbi5pZGVudGl0eS52MS5MaXN0RGV2aWNlc1JlcXVlc3QaKS5raXRzdWxhbi5pZGVudGl0eS52MS5MaXN0RGV2aWNlc1Jlc3BvbnNlIgOQAgESagoMUmV2b2tlRGV2aWNlEikua2l0c3VsYW4uaWRlbnRpdHkudjEuUmV2b2tlRGV2aWNlUmVxdWVzdBoqLmtpdHN1bGFuLmlkZW50aXR5LnYxLlJldm9rZURldmljZVJlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_common_v1_common]);
+  fileDesc("CiNraXRzdWxhbi9pZGVudGl0eS92MS9pZGVudGl0eS5wcm90bxIUa2l0c3VsYW4uaWRlbnRpdHkudjEiqgEKBFVzZXISDwoHdXNlcl9pZBgBIAEoBhIQCgh1c2VybmFtZRgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFQoNYXZhdGFyX2JsYWtlMxgEIAEoDBINCgVmbGFncxgFIAEoBxIsCgRob21lGAYgASgLMh4ua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlckhvbWUSFQoNYmFubmVyX2JsYWtlMxgHIAEoDCIxCghVc2VySG9tZRIUCgxpbnN0YW5jZV9rZXkYASABKAwSDwoHdXNlcl9pZBgCIAEoBiJCCgdTZXNzaW9uEg0KBXRva2VuGAEgASgJEhEKCWRldmljZV9pZBgCIAEoBhIVCg1leHBpcmVzX2F0X21zGAMgASgDIqcBCgpDcmVkZW50aWFsEhUKDWNyZWRlbnRpYWxfaWQYASABKAYSMgoEa2luZBgCIAEoDjIkLmtpdHN1bGFuLmlkZW50aXR5LnYxLkNyZWRlbnRpYWxLaW5kEg0KBWxhYmVsGAMgASgJEhEKCWNhbl9sb2dpbhgEIAEoCBITCgtjYW5fcmVjb3ZlchgFIAEoCBIXCg9sYXN0X3VzZWRfYXRfbXMYBiABKAMi2QEKDUxpbmtlZEFjY291bnQSGQoRbGlua2VkX2FjY291bnRfaWQYASABKAYSNgoIcHJvdmlkZXIYAiABKA4yJC5raXRzdWxhbi5pZGVudGl0eS52MS5MaW5rZWRQcm92aWRlchITCgtleHRlcm5hbF9pZBgDIAEoCRIMCgRuYW1lGAQgASgJEhYKDnZlcmlmaWVkX2F0X21zGAUgASgDEhIKCnZpc2liaWxpdHkYBiABKAcSEQoJY2FuX2xvZ2luGAcgASgIEhMKC2Nhbl9yZWNvdmVyGAggASgIIoEBCgZEZXZpY2USEQoJZGV2aWNlX2lkGAEgASgGEgwKBG5hbWUYAiABKAkSLAoEa2luZBgDIAEoDjIeLmtpdHN1bGFuLmNvbW1vbi52MS5DbGllbnRLaW5kEhcKD2xhc3Rfc2Vlbl9hdF9tcxgEIAEoAxIPCgdjdXJyZW50GAUgASgIIvsBCgdBY2NvdW50EigKBHVzZXIYASABKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyEjUKC2NyZWRlbnRpYWxzGAIgAygLMiAua2l0c3VsYW4uaWRlbnRpdHkudjEuQ3JlZGVudGlhbBI8Cg9saW5rZWRfYWNjb3VudHMYAyADKAsyIy5raXRzdWxhbi5pZGVudGl0eS52MS5MaW5rZWRBY2NvdW50EhsKE3JlY292ZXJ5X2NvZGVzX2xlZnQYBCABKA0SHgoWcGFzc3dvcmRfY2hhbmdlZF9hdF9tcxgFIAEoAxIUCgx0b3RwX2VuYWJsZWQYBiABKAgiqQEKD1JlZ2lzdGVyUmVxdWVzdBIQCgh1c2VybmFtZRgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSEwoLZGV2aWNlX25hbWUYBCABKAkSLgoGY2xpZW50GAUgASgLMh4ua2l0c3VsYW4uY29tbW9uLnYxLkNsaWVudEluZm8SFwoPaW5zdGFuY2VfaW52aXRlGAYgASgJIoQBChBSZWdpc3RlclJlc3BvbnNlEigKBHVzZXIYASABKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyEi4KB3Nlc3Npb24YAiABKAsyHS5raXRzdWxhbi5pZGVudGl0eS52MS5TZXNzaW9uEhYKDnJlY292ZXJ5X2NvZGVzGAMgAygJIncKDExvZ2luUmVxdWVzdBIQCgh1c2VybmFtZRgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRITCgtkZXZpY2VfbmFtZRgDIAEoCRIuCgZjbGllbnQYBCABKAsyHi5raXRzdWxhbi5jb21tb24udjEuQ2xpZW50SW5mbyKtAQoNTG9naW5SZXNwb25zZRIoCgR1c2VyGAEgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlchIuCgdzZXNzaW9uGAIgASgLMh0ua2l0c3VsYW4uaWRlbnRpdHkudjEuU2Vzc2lvbhJCCg1zZWNvbmRfZmFjdG9yGAMgASgLMisua2l0c3VsYW4uaWRlbnRpdHkudjEuU2Vjb25kRmFjdG9yQ2hhbGxlbmdlIj4KFVNlY29uZEZhY3RvckNoYWxsZW5nZRIOCgZ0aWNrZXQYASABKAkSFQoNZXhwaXJlc19hdF9tcxgCIAEoAyI4ChhMb2dpblNlY29uZEZhY3RvclJlcXVlc3QSDgoGdGlja2V0GAEgASgJEgwKBGNvZGUYAiABKAkidQoZTG9naW5TZWNvbmRGYWN0b3JSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlchIuCgdzZXNzaW9uGAIgASgLMh0ua2l0c3VsYW4uaWRlbnRpdHkudjEuU2Vzc2lvbiKyAQoWUmVjb3ZlcldpdGhDb2RlUmVxdWVzdBIQCgh1c2VybmFtZRgBIAEoCRIVCg1yZWNvdmVyeV9jb2RlGAIgASgJEhkKDG5ld19wYXNzd29yZBgDIAEoCUgAiAEBEhMKC2RldmljZV9uYW1lGAQgASgJEi4KBmNsaWVudBgFIAEoCzIeLmtpdHN1bGFuLmNvbW1vbi52MS5DbGllbnRJbmZvQg8KDV9uZXdfcGFzc3dvcmQikAEKF1JlY292ZXJXaXRoQ29kZVJlc3BvbnNlEigKBHVzZXIYASABKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyEi4KB3Nlc3Npb24YAiABKAsyHS5raXRzdWxhbi5pZGVudGl0eS52MS5TZXNzaW9uEhsKE3JlY292ZXJ5X2NvZGVzX2xlZnQYAyABKA0iDwoNTG9nb3V0UmVxdWVzdCIQCg5Mb2dvdXRSZXNwb25zZSITChFHZXRBY2NvdW50UmVxdWVzdCJEChJHZXRBY2NvdW50UmVzcG9uc2USLgoHYWNjb3VudBgBIAEoCzIdLmtpdHN1bGFuLmlkZW50aXR5LnYxLkFjY291bnQiMgoeUmVnZW5lcmF0ZVJlY292ZXJ5Q29kZXNSZXF1ZXN0EhAKCHBhc3N3b3JkGAEgASgJIjkKH1JlZ2VuZXJhdGVSZWNvdmVyeUNvZGVzUmVzcG9uc2USFgoOcmVjb3ZlcnlfY29kZXMYASADKAkiQwoRRW5hYmxlVG90cFJlcXVlc3QSDgoGc2VjcmV0GAEgASgJEgwKBGNvZGUYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkiLAoSRW5hYmxlVG90cFJlc3BvbnNlEhYKDnJlY292ZXJ5X2NvZGVzGAEgAygJIiIKEkRpc2FibGVUb3RwUmVxdWVzdBIMCgRjb2RlGAEgASgJIhUKE0Rpc2FibGVUb3RwUmVzcG9uc2UiwgEKFFVwZGF0ZVByb2ZpbGVSZXF1ZXN0EhUKCHVzZXJuYW1lGAEgASgJSACIAQESGQoMZGlzcGxheV9uYW1lGAIgASgJSAGIAQESGgoNYXZhdGFyX2JsYWtlMxgDIAEoDEgCiAEBEhoKDWJhbm5lcl9ibGFrZTMYBCABKAxIA4gBAUILCglfdXNlcm5hbWVCDwoNX2Rpc3BsYXlfbmFtZUIQCg5fYXZhdGFyX2JsYWtlM0IQCg5fYmFubmVyX2JsYWtlMyJsCiBSZXF1ZXN0UHJvZmlsZUltYWdlVXBsb2FkUmVxdWVzdBI0CgRraW5kGAEgASgOMiYua2l0c3VsYW4uaWRlbnRpdHkudjEuUHJvZmlsZUltYWdlS2luZBISCgpzaXplX2J5dGVzGAIgASgEInMKIVJlcXVlc3RQcm9maWxlSW1hZ2VVcGxvYWRSZXNwb25zZRISCgp1cGxvYWRfdXJsGAEgASgJEhAKCHBhc3Nwb3J0GAIgASgJEhEKCW1heF9ieXRlcxgDIAEoBBIVCg1leHBpcmVzX2F0X21zGAQgASgDIh8KHUdldFByb2ZpbGVJbWFnZXNUaWNrZXRSZXF1ZXN0IlsKHkdldFByb2ZpbGVJbWFnZXNUaWNrZXRSZXNwb25zZRIQCghibG9iX3VybBgBIAEoCRIQCghwYXNzcG9ydBgCIAEoCRIVCg1leHBpcmVzX2F0X21zGAMgASgDIkEKFVVwZGF0ZVByb2ZpbGVSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlciJHChVDaGFuZ2VQYXNzd29yZFJlcXVlc3QSGAoQY3VycmVudF9wYXNzd29yZBgBIAEoCRIUCgxuZXdfcGFzc3dvcmQYAiABKAkiMQoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZRIXCg9yZXZva2VkX2RldmljZXMYASABKA0iFAoSTGlzdERldmljZXNSZXF1ZXN0IkQKE0xpc3REZXZpY2VzUmVzcG9uc2USLQoHZGV2aWNlcxgBIAMoCzIcLmtpdHN1bGFuLmlkZW50aXR5LnYxLkRldmljZSIoChNSZXZva2VEZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoBiIWChRSZXZva2VEZXZpY2VSZXNwb25zZSpWCghVc2VyRmxhZxIZChVVU0VSX0ZMQUdfVU5TUEVDSUZJRUQQABIRCg1VU0VSX0ZMQUdfQk9UEAESHAoYVVNFUl9GTEFHX0lOU1RBTkNFX0FETUlOEAIqvAEKDkNyZWRlbnRpYWxLaW5kEh8KG0NSRURFTlRJQUxfS0lORF9VTlNQRUNJRklFRBAAEhwKGENSRURFTlRJQUxfS0lORF9QQVNTV09SRBABEhsKF0NSRURFTlRJQUxfS0lORF9QQVNTS0VZEAISGQoVQ1JFREVOVElBTF9LSU5EX0VNQUlMEAMSGQoVQ1JFREVOVElBTF9LSU5EX1BIT05FEAQSGAoUQ1JFREVOVElBTF9LSU5EX1RPVFAQBSreAQoOTGlua2VkUHJvdmlkZXISHwobTElOS0VEX1BST1ZJREVSX1VOU1BFQ0lGSUVEEAASGQoVTElOS0VEX1BST1ZJREVSX1NURUFNEAESHQoZTElOS0VEX1BST1ZJREVSX01JTkVDUkFGVBACEh4KGkxJTktFRF9QUk9WSURFUl9CQVRUTEVfTkVUEAMSGAoUTElOS0VEX1BST1ZJREVSX09JREMQBBIaChZMSU5LRURfUFJPVklERVJfRE9NQUlOEAUSGwoXTElOS0VEX1BST1ZJREVSX0JMVUVTS1kQBiqZAQoQTGlua2VkVmlzaWJpbGl0eRIhCh1MSU5LRURfVklTSUJJTElUWV9VTlNQRUNJRklFRBAAEh4KGkxJTktFRF9WSVNJQklMSVRZX0VWRVJZT05FEAESHQoZTElOS0VEX1ZJU0lCSUxJVFlfRlJJRU5EUxACEiMKH0xJTktFRF9WSVNJQklMSVRZX01VVFVBTF9HVUlMRFMQAyp0ChBQcm9maWxlSW1hZ2VLaW5kEiIKHlBST0ZJTEVfSU1BR0VfS0lORF9VTlNQRUNJRklFRBAAEh0KGVBST0ZJTEVfSU1BR0VfS0lORF9BVkFUQVIQARIdChlQUk9GSUxFX0lNQUdFX0tJTkRfQkFOTkVSEAIy/QwKD0lkZW50aXR5U2VydmljZRJZCghSZWdpc3RlchIlLmtpdHN1bGFuLmlkZW50aXR5LnYxLlJlZ2lzdGVyUmVxdWVzdBomLmtpdHN1bGFuLmlkZW50aXR5LnYxLlJlZ2lzdGVyUmVzcG9uc2USUAoFTG9naW4SIi5raXRzdWxhbi5pZGVudGl0eS52MS5Mb2dpblJlcXVlc3QaIy5raXRzdWxhbi5pZGVudGl0eS52MS5Mb2dpblJlc3BvbnNlEnQKEUxvZ2luU2Vjb25kRmFjdG9yEi4ua2l0c3VsYW4uaWRlbnRpdHkudjEuTG9naW5TZWNvbmRGYWN0b3JSZXF1ZXN0Gi8ua2l0c3VsYW4uaWRlbnRpdHkudjEuTG9naW5TZWNvbmRGYWN0b3JSZXNwb25zZRJuCg9SZWNvdmVyV2l0aENvZGUSLC5raXRzdWxhbi5pZGVudGl0eS52MS5SZWNvdmVyV2l0aENvZGVSZXF1ZXN0Gi0ua2l0c3VsYW4uaWRlbnRpdHkudjEuUmVjb3ZlcldpdGhDb2RlUmVzcG9uc2USWAoGTG9nb3V0EiMua2l0c3VsYW4uaWRlbnRpdHkudjEuTG9nb3V0UmVxdWVzdBokLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxvZ291dFJlc3BvbnNlIgOQAgISZAoKR2V0QWNjb3VudBInLmtpdHN1bGFuLmlkZW50aXR5LnYxLkdldEFjY291bnRSZXF1ZXN0Gigua2l0c3VsYW4uaWRlbnRpdHkudjEuR2V0QWNjb3VudFJlc3BvbnNlIgOQAgEShgEKF1JlZ2VuZXJhdGVSZWNvdmVyeUNvZGVzEjQua2l0c3VsYW4uaWRlbnRpdHkudjEuUmVnZW5lcmF0ZVJlY292ZXJ5Q29kZXNSZXF1ZXN0GjUua2l0c3VsYW4uaWRlbnRpdHkudjEuUmVnZW5lcmF0ZVJlY292ZXJ5Q29kZXNSZXNwb25zZRJfCgpFbmFibGVUb3RwEicua2l0c3VsYW4uaWRlbnRpdHkudjEuRW5hYmxlVG90cFJlcXVlc3QaKC5raXRzdWxhbi5pZGVudGl0eS52MS5FbmFibGVUb3RwUmVzcG9uc2USYgoLRGlzYWJsZVRvdHASKC5raXRzdWxhbi5pZGVudGl0eS52MS5EaXNhYmxlVG90cFJlcXVlc3QaKS5raXRzdWxhbi5pZGVudGl0eS52MS5EaXNhYmxlVG90cFJlc3BvbnNlEm0KDVVwZGF0ZVByb2ZpbGUSKi5raXRzdWxhbi5pZGVudGl0eS52MS5VcGRhdGVQcm9maWxlUmVxdWVzdBorLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVwZGF0ZVByb2ZpbGVSZXNwb25zZSIDkAICEowBChlSZXF1ZXN0UHJvZmlsZUltYWdlVXBsb2FkEjYua2l0c3VsYW4uaWRlbnRpdHkudjEuUmVxdWVzdFByb2ZpbGVJbWFnZVVwbG9hZFJlcXVlc3QaNy5raXRzdWxhbi5pZGVudGl0eS52MS5SZXF1ZXN0UHJvZmlsZUltYWdlVXBsb2FkUmVzcG9uc2USiAEKFkdldFByb2ZpbGVJbWFnZXNUaWNrZXQSMy5raXRzdWxhbi5pZGVudGl0eS52MS5HZXRQcm9maWxlSW1hZ2VzVGlja2V0UmVxdWVzdBo0LmtpdHN1bGFuLmlkZW50aXR5LnYxLkdldFByb2ZpbGVJbWFnZXNUaWNrZXRSZXNwb25zZSIDkAIBEmsKDkNoYW5nZVBhc3N3b3JkEisua2l0c3VsYW4uaWRlbnRpdHkudjEuQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0Giwua2l0c3VsYW4uaWRlbnRpdHkudjEuQ2hhbmdlUGFzc3dvcmRSZXNwb25zZRJnCgtMaXN0RGV2aWNlcxIoLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxpc3REZXZpY2VzUmVxdWVzdBopLmtpdHN1bGFuLmlkZW50aXR5LnYxLkxpc3REZXZpY2VzUmVzcG9uc2UiA5ACARJqCgxSZXZva2VEZXZpY2USKS5raXRzdWxhbi5pZGVudGl0eS52MS5SZXZva2VEZXZpY2VSZXF1ZXN0Gioua2l0c3VsYW4uaWRlbnRpdHkudjEuUmV2b2tlRGV2aWNlUmVzcG9uc2UiA5ACAmIGcHJvdG8z", [file_kitsulan_common_v1_common]);
 
 /**
  * Пользователь глазами других: в гильдиях, упоминаниях, списках.
@@ -51,7 +51,8 @@ export type User = Message<"kitsulan.identity.v1.User"> & {
   displayName: string;
 
   /**
-   * Аватар в Kitsunebi; пусто — аватара нет.
+   * Аватар в Kitsunebi, неймспейс `kitsulan:instance` (Р22); пусто — аватара
+   * нет. Адрес — `GetProfileImagesTicket`.
    *
    * @generated from field: bytes avatar_blake3 = 4;
    */
@@ -72,6 +73,13 @@ export type User = Message<"kitsulan.identity.v1.User"> & {
    * @generated from field: kitsulan.identity.v1.UserHome home = 6;
    */
   home?: UserHome | undefined;
+
+  /**
+   * Баннер профиля там же, где аватар; пусто — баннера нет.
+   *
+   * @generated from field: bytes banner_blake3 = 7;
+   */
+  bannerBlake3: Uint8Array;
 };
 
 /**
@@ -815,6 +823,20 @@ export type UpdateProfileRequest = Message<"kitsulan.identity.v1.UpdateProfileRe
    * @generated from field: optional string display_name = 2;
    */
   displayName?: string | undefined;
+
+  /**
+   * BLAKE3 загруженной картинки (`RequestProfileImageUpload`); пусто —
+   * убрать. Ядро проверяет: файл есть, это картинка (png, jpeg, gif, webp,
+   * avif), не больше `InstanceLimits.max_profile_image_bytes`.
+   *
+   * @generated from field: optional bytes avatar_blake3 = 3;
+   */
+  avatarBlake3?: Uint8Array | undefined;
+
+  /**
+   * @generated from field: optional bytes banner_blake3 = 4;
+   */
+  bannerBlake3?: Uint8Array | undefined;
 };
 
 /**
@@ -823,6 +845,108 @@ export type UpdateProfileRequest = Message<"kitsulan.identity.v1.UpdateProfileRe
  */
 export const UpdateProfileRequestSchema: GenMessage<UpdateProfileRequest> = /*@__PURE__*/
   messageDesc(file_kitsulan_identity_v1_identity, 26);
+
+/**
+ * @generated from message kitsulan.identity.v1.RequestProfileImageUploadRequest
+ */
+export type RequestProfileImageUploadRequest = Message<"kitsulan.identity.v1.RequestProfileImageUploadRequest"> & {
+  /**
+   * @generated from field: kitsulan.identity.v1.ProfileImageKind kind = 1;
+   */
+  kind: ProfileImageKind;
+
+  /**
+   * Размер файла; больше `InstanceLimits.max_profile_image_bytes` —
+   * INVALID_ARGUMENT.
+   *
+   * @generated from field: uint64 size_bytes = 2;
+   */
+  sizeBytes: bigint;
+};
+
+/**
+ * Describes the message kitsulan.identity.v1.RequestProfileImageUploadRequest.
+ * Use `create(RequestProfileImageUploadRequestSchema)` to create a new message.
+ */
+export const RequestProfileImageUploadRequestSchema: GenMessage<RequestProfileImageUploadRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_identity_v1_identity, 27);
+
+/**
+ * @generated from message kitsulan.identity.v1.RequestProfileImageUploadResponse
+ */
+export type RequestProfileImageUploadResponse = Message<"kitsulan.identity.v1.RequestProfileImageUploadResponse"> & {
+  /**
+   * Куда грузить: `PUT` байтов, паспорт — в `Authorization: Bearer`. Ответ
+   * Kitsunebi — JSON `{blake3, size, mime, meta}`.
+   *
+   * @generated from field: string upload_url = 1;
+   */
+  uploadUrl: string;
+
+  /**
+   * @generated from field: string passport = 2;
+   */
+  passport: string;
+
+  /**
+   * @generated from field: uint64 max_bytes = 3;
+   */
+  maxBytes: bigint;
+
+  /**
+   * @generated from field: int64 expires_at_ms = 4;
+   */
+  expiresAtMs: bigint;
+};
+
+/**
+ * Describes the message kitsulan.identity.v1.RequestProfileImageUploadResponse.
+ * Use `create(RequestProfileImageUploadResponseSchema)` to create a new message.
+ */
+export const RequestProfileImageUploadResponseSchema: GenMessage<RequestProfileImageUploadResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_identity_v1_identity, 28);
+
+/**
+ * @generated from message kitsulan.identity.v1.GetProfileImagesTicketRequest
+ */
+export type GetProfileImagesTicketRequest = Message<"kitsulan.identity.v1.GetProfileImagesTicketRequest"> & {
+};
+
+/**
+ * Describes the message kitsulan.identity.v1.GetProfileImagesTicketRequest.
+ * Use `create(GetProfileImagesTicketRequestSchema)` to create a new message.
+ */
+export const GetProfileImagesTicketRequestSchema: GenMessage<GetProfileImagesTicketRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_identity_v1_identity, 29);
+
+/**
+ * @generated from message kitsulan.identity.v1.GetProfileImagesTicketResponse
+ */
+export type GetProfileImagesTicketResponse = Message<"kitsulan.identity.v1.GetProfileImagesTicketResponse"> & {
+  /**
+   * Адрес неймспейса без `/` в конце: картинка — `{blob_url}/{blake3 hex}?passport={passport}`.
+   *
+   * @generated from field: string blob_url = 1;
+   */
+  blobUrl: string;
+
+  /**
+   * @generated from field: string passport = 2;
+   */
+  passport: string;
+
+  /**
+   * @generated from field: int64 expires_at_ms = 3;
+   */
+  expiresAtMs: bigint;
+};
+
+/**
+ * Describes the message kitsulan.identity.v1.GetProfileImagesTicketResponse.
+ * Use `create(GetProfileImagesTicketResponseSchema)` to create a new message.
+ */
+export const GetProfileImagesTicketResponseSchema: GenMessage<GetProfileImagesTicketResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_identity_v1_identity, 30);
 
 /**
  * @generated from message kitsulan.identity.v1.UpdateProfileResponse
@@ -839,7 +963,7 @@ export type UpdateProfileResponse = Message<"kitsulan.identity.v1.UpdateProfileR
  * Use `create(UpdateProfileResponseSchema)` to create a new message.
  */
 export const UpdateProfileResponseSchema: GenMessage<UpdateProfileResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_identity_v1_identity, 27);
+  messageDesc(file_kitsulan_identity_v1_identity, 31);
 
 /**
  * @generated from message kitsulan.identity.v1.ChangePasswordRequest
@@ -865,7 +989,7 @@ export type ChangePasswordRequest = Message<"kitsulan.identity.v1.ChangePassword
  * Use `create(ChangePasswordRequestSchema)` to create a new message.
  */
 export const ChangePasswordRequestSchema: GenMessage<ChangePasswordRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_identity_v1_identity, 28);
+  messageDesc(file_kitsulan_identity_v1_identity, 32);
 
 /**
  * @generated from message kitsulan.identity.v1.ChangePasswordResponse
@@ -884,7 +1008,7 @@ export type ChangePasswordResponse = Message<"kitsulan.identity.v1.ChangePasswor
  * Use `create(ChangePasswordResponseSchema)` to create a new message.
  */
 export const ChangePasswordResponseSchema: GenMessage<ChangePasswordResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_identity_v1_identity, 29);
+  messageDesc(file_kitsulan_identity_v1_identity, 33);
 
 /**
  * @generated from message kitsulan.identity.v1.ListDevicesRequest
@@ -897,7 +1021,7 @@ export type ListDevicesRequest = Message<"kitsulan.identity.v1.ListDevicesReques
  * Use `create(ListDevicesRequestSchema)` to create a new message.
  */
 export const ListDevicesRequestSchema: GenMessage<ListDevicesRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_identity_v1_identity, 30);
+  messageDesc(file_kitsulan_identity_v1_identity, 34);
 
 /**
  * @generated from message kitsulan.identity.v1.ListDevicesResponse
@@ -914,7 +1038,7 @@ export type ListDevicesResponse = Message<"kitsulan.identity.v1.ListDevicesRespo
  * Use `create(ListDevicesResponseSchema)` to create a new message.
  */
 export const ListDevicesResponseSchema: GenMessage<ListDevicesResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_identity_v1_identity, 31);
+  messageDesc(file_kitsulan_identity_v1_identity, 35);
 
 /**
  * @generated from message kitsulan.identity.v1.RevokeDeviceRequest
@@ -931,7 +1055,7 @@ export type RevokeDeviceRequest = Message<"kitsulan.identity.v1.RevokeDeviceRequ
  * Use `create(RevokeDeviceRequestSchema)` to create a new message.
  */
 export const RevokeDeviceRequestSchema: GenMessage<RevokeDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_identity_v1_identity, 32);
+  messageDesc(file_kitsulan_identity_v1_identity, 36);
 
 /**
  * @generated from message kitsulan.identity.v1.RevokeDeviceResponse
@@ -944,7 +1068,7 @@ export type RevokeDeviceResponse = Message<"kitsulan.identity.v1.RevokeDeviceRes
  * Use `create(RevokeDeviceResponseSchema)` to create a new message.
  */
 export const RevokeDeviceResponseSchema: GenMessage<RevokeDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_identity_v1_identity, 33);
+  messageDesc(file_kitsulan_identity_v1_identity, 37);
 
 /**
  * Флаги пользователя: номера битов в `User.flags`.
@@ -1113,6 +1237,32 @@ export const LinkedVisibilitySchema: GenEnum<LinkedVisibility> = /*@__PURE__*/
   enumDesc(file_kitsulan_identity_v1_identity, 3);
 
 /**
+ * @generated from enum kitsulan.identity.v1.ProfileImageKind
+ */
+export enum ProfileImageKind {
+  /**
+   * @generated from enum value: PROFILE_IMAGE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PROFILE_IMAGE_KIND_AVATAR = 1;
+   */
+  AVATAR = 1,
+
+  /**
+   * @generated from enum value: PROFILE_IMAGE_KIND_BANNER = 2;
+   */
+  BANNER = 2,
+}
+
+/**
+ * Describes the enum kitsulan.identity.v1.ProfileImageKind.
+ */
+export const ProfileImageKindSchema: GenEnum<ProfileImageKind> = /*@__PURE__*/
+  enumDesc(file_kitsulan_identity_v1_identity, 4);
+
+/**
  * Вход, восстановление, профиль и устройства. Команды — по HTTP
  * (docs/contracts/transport.md).
  *
@@ -1218,9 +1368,9 @@ export const IdentityService: GenService<{
     output: typeof DisableTotpResponseSchema;
   },
   /**
-   * Изменить имя пользователя и отображаемое имя. Только в сети, не
-   * офлайн-действие: занято ли имя, решается в момент изменения. Новое видят
-   * все, кто видит пользователя, — событием `UserUpdated`.
+   * Изменить имя пользователя, отображаемое имя, аватар и баннер. Только в
+   * сети, не офлайн-действие: занято ли имя, решается в момент изменения.
+   * Новое видят все, кто видит пользователя, — событием `UserUpdated`.
    *
    * @generated from rpc kitsulan.identity.v1.IdentityService.UpdateProfile
    */
@@ -1228,6 +1378,27 @@ export const IdentityService: GenService<{
     methodKind: "unary";
     input: typeof UpdateProfileRequestSchema;
     output: typeof UpdateProfileResponseSchema;
+  },
+  /**
+   * Паспорт загрузки аватара или баннера в Kitsunebi (неймспейс
+   * `kitsulan:instance`, Р22): потом `UpdateProfile` с его BLAKE3.
+   *
+   * @generated from rpc kitsulan.identity.v1.IdentityService.RequestProfileImageUpload
+   */
+  requestProfileImageUpload: {
+    methodKind: "unary";
+    input: typeof RequestProfileImageUploadRequestSchema;
+    output: typeof RequestProfileImageUploadResponseSchema;
+  },
+  /**
+   * Билет на чтение аватаров и баннеров — любому человеку инстанса (Р22).
+   *
+   * @generated from rpc kitsulan.identity.v1.IdentityService.GetProfileImagesTicket
+   */
+  getProfileImagesTicket: {
+    methodKind: "unary";
+    input: typeof GetProfileImagesTicketRequestSchema;
+    output: typeof GetProfileImagesTicketResponseSchema;
   },
   /**
    * Сменить пароль, подтвердив текущим. Сессии остальных устройств гаснут

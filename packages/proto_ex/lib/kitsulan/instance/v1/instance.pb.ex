@@ -57,6 +57,7 @@ defmodule Kitsulan.Instance.V1.InstanceLimits do
   field :presence_full_guild_limit, 5, type: :uint32, json_name: "presenceFullGuildLimit"
   field :large_attachment_bytes, 6, type: :uint64, json_name: "largeAttachmentBytes"
   field :max_voice_bitrate, 7, type: :uint32, json_name: "maxVoiceBitrate"
+  field :max_profile_image_bytes, 8, type: :uint64, json_name: "maxProfileImageBytes"
 end
 
 defmodule Kitsulan.Instance.V1.InstanceUser do
