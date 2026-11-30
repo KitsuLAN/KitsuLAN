@@ -59,6 +59,13 @@ defmodule Kitsulan.Relationships do
         {:ok, :applied, version} ->
           Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:block_changed, current})
           Account.announce(user_id, version)
+
+          # Звонок между ними (Р283, Р285) — закрыть.
+          with true <- current.blocked,
+               channel_id when is_integer(channel_id) <-
+                 Kitsulan.Direct.channel_between(user_id, target_id),
+               do: Kitsulan.Direct.Server.recheck(channel_id)
+
           {:ok, %{blocked: current.blocked, applied: true}}
 
         {:error, :stale} ->

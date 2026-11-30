@@ -298,7 +298,8 @@ fn resync_sends_model_versions_and_gets_a_full_snapshot_from_a_difference() {
     assert_eq!(channels[0].name, "общий");
 }
 
-/// Вход с кодом из приложения (Ш5.5а): полный `Synced` интерфейсу несёт флаг из присланного.
+/// Мимолётное из `Synced` — флаг кода из приложения (Ш5.5а), сборка клиента, билет на картинки,
+/// звонки в личных (Р283): полный `Synced` интерфейсу несёт их из присланного.
 #[test]
 fn synced_passes_totp_flag_to_the_interface() {
     let mut g = gateway();
@@ -316,6 +317,11 @@ fn synced_passes_totp_flag_to_the_interface() {
                 passport: "p".to_string(),
                 expires_at_ms: 1,
             }),
+            direct_calls: vec![gw::DirectCall {
+                channel_id: 7,
+                ringing: vec![2],
+                ..Default::default()
+            }],
             ..Default::default()
         }),
     );
@@ -323,6 +329,8 @@ fn synced_passes_totp_flag_to_the_interface() {
     assert!(full.totp_enabled);
     assert_eq!(full.client_build, "abc123.1");
     assert_eq!(full.profile_images.map(|t| t.passport).as_deref(), Some("p"));
+    assert_eq!(full.direct_calls.len(), 1);
+    assert_eq!(full.direct_calls[0].ringing, vec![2]);
 }
 
 /// Главная инстанса (Ш5.4а): ядро хранит страницу байтами и отдаёт как есть.

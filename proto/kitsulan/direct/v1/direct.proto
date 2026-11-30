@@ -31,6 +31,20 @@ service DirectService {
   rpc OpenDirectChannel(OpenDirectChannelRequest) returns (OpenDirectChannelResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Позвонить собеседнику (Р283): звонок начинается, если ещё не идёт, и
+  // звенит собеседнику 30 секунд (`gateway.v1.DirectCall`). Обычно звонящий
+  // сначала входит в голос канала (`UpdateVoiceState` с `guild_id` = 0).
+  // Нельзя писать собеседнику (Р285) — PERMISSION_DENIED; не участник —
+  // NOT_FOUND. Собеседник уже в голосе — ему не звенит. Повтор начинает
+  // 30 секунд заново.
+  rpc RingDirectCall(RingDirectCallRequest) returns (RingDirectCallResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Перестать звонить: собеседнику (звонящий отменил вызов) или себе
+  // (отклонил). Звонок от этого не кончается: кто в голосе, тот остаётся.
+  rpc StopDirectCallRinging(StopDirectCallRingingRequest) returns (StopDirectCallRingingResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 message OpenDirectChannelRequest {
@@ -42,3 +56,17 @@ message OpenDirectChannelResponse {
   kitsulan.message.v1.ChannelState state = 2;
   kitsulan.identity.v1.User peer = 3;
 }
+
+message RingDirectCallRequest {
+  fixed64 channel_id = 1;
+}
+
+message RingDirectCallResponse {}
+
+message StopDirectCallRingingRequest {
+  fixed64 channel_id = 1;
+  // Кому перестать звонить: участники канала; пусто — себе.
+  repeated fixed64 user_ids = 2;
+}
+
+message StopDirectCallRingingResponse {}

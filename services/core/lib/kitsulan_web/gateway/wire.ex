@@ -79,7 +79,8 @@ defmodule KitsulanWeb.Gateway.Wire do
            home: home.page,
            totp_enabled: account.totp_enabled,
            client_build: home.client_build,
-           profile_images: home.profile_images
+           profile_images: home.profile_images,
+           direct_calls: Enum.map(home.direct_calls, &direct_call/1)
          }}
     }
   end
@@ -389,6 +390,22 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def voice_state_updated(view),
     do: {:voice_state_updated, %GW.VoiceStateUpdated{state: voice_state(view)}}
+
+  @doc "Звонок в личном канале (`Kitsulan.Direct.Call.view/1`) в виде контракта (Р283)."
+  def direct_call(view) do
+    %GW.DirectCall{
+      channel_id: view.channel_id,
+      message_id: view.message_id,
+      ringing: view.ringing,
+      voice_states: Enum.map(view.voice_states, &voice_state/1)
+    }
+  end
+
+  def direct_call_updated(view),
+    do: {:direct_call_updated, %GW.DirectCallUpdated{call: direct_call(view)}}
+
+  def direct_call_ended(channel_id),
+    do: {:direct_call_ended, %GW.DirectCallEnded{channel_id: channel_id}}
 
   def voice_server_updated(info) do
     {:voice_server_updated,

@@ -2,11 +2,14 @@ defmodule Kitsulan.Direct.Server do
   @moduledoc """
   Процесс личного канала — единственный писатель его данных, как процесс
   гильдии (Р37): выдаёт `pts`, пишет сообщения и участников. Команда —
-  функция над `Kitsulan.Direct.State` (`Kitsulan.Direct.Commands`).
+  функция над `Kitsulan.Direct.State` (`Kitsulan.Direct.Commands`). Здесь же
+  живёт звонок (Р283): голос канала (`Kitsulan.Direct.Voice`) и вызов
+  (`Kitsulan.Direct.Call`).
 
   События уходят двум участникам через их PubSub `user:<id>`: подписываться
   на канал сессиям не нужно. Запускается при первом обращении и
-  останавливается после 30 минут без вызовов.
+  останавливается после 30 минут без вызовов — если не идёт звонок: шлюз у
+  людей мог оборваться, а звонок идёт.
   """
 
   use GenServer, restart: :transient
@@ -14,7 +17,7 @@ defmodule Kitsulan.Direct.Server do
   require Logger
 
   alias Kitsulan.{Direct, Error}
-  alias Kitsulan.Direct.State
+  alias Kitsulan.Direct.{Call, State, Voice}
 
   @registry Kitsulan.Direct.Registry
   @supervisor Kitsulan.Direct.Supervisor
@@ -34,6 +37,53 @@ defmodule Kitsulan.Direct.Server do
       {:ok, pid} -> call(pid, channel_id, command)
       :not_found -> {:error, Error.new(:not_found, "канал не найден")}
     end
+  end
+
+  # --- Звонок (Р283) ---
+
+  @doc """
+  Кадр `UpdateVoiceState` с `guild_id` 0 от сессии участника. Ответ — `{:server, сведения}`,
+  `:updated` или отказ (`Kitsulan.Voice.Connections.update/5`); канала нет — отказ.
+  """
+  def voice_update(channel_id, session, user_id, frame) do
+    case ensure_started(channel_id) do
+      {:ok, pid} -> GenServer.call(pid, {:voice_update, session, user_id, frame})
+      :not_found -> {:error, :permission_denied}
+    end
+  catch
+    :exit, {reason, _} when reason in [:noproc, :normal] ->
+      voice_update(channel_id, session, user_id, frame)
+  end
+
+  @doc """
+  Событие голоса от LiveKit, сверки или другого места (`Kitsulan.Voice`). Канала нет —
+  `:not_found`: участников его комнаты LiveKit уберут.
+  """
+  @spec voice_event(non_neg_integer(), term()) :: :ok | :not_found
+  def voice_event(channel_id, event) do
+    case ensure_started(channel_id) do
+      {:ok, pid} -> GenServer.cast(pid, {:voice_event, event})
+      :not_found -> :not_found
+    end
+  end
+
+  @doc "Пересчитать звонок: кто-то кого-то заблокировал. Процесс не запущен — звонка нет."
+  def recheck(channel_id) do
+    case Registry.lookup(@registry, channel_id) do
+      [{pid, _}] -> GenServer.cast(pid, :recheck)
+      [] -> :ok
+    end
+  end
+
+  @doc "Идущий звонок канала (`DirectCall`) или `nil`; процесс не запущен — звонка нет."
+  @spec call_view(non_neg_integer()) :: map() | nil
+  def call_view(channel_id) do
+    case Registry.lookup(@registry, channel_id) do
+      [{pid, _}] -> GenServer.call(pid, :call_view)
+      [] -> nil
+    end
+  catch
+    :exit, _ -> nil
   end
 
   @doc "«Печатает…» в личном канале — от сессии участника."
@@ -73,6 +123,14 @@ defmodule Kitsulan.Direct.Server do
   end
 
   @impl true
+  def handle_call({:voice_update, session, user_id, frame}, _from, %State{} = state) do
+    {reply, state} = Voice.update(state, session, user_id, frame)
+    {:reply, reply, refresh(state), @idle_ms}
+  end
+
+  def handle_call(:call_view, _from, %State{} = state),
+    do: {:reply, Call.view(state), state, @idle_ms}
+
   def handle_call({:run, command}, _from, %State{} = state) do
     case command.(state) do
       {:ok, reply, %State{} = new_state, events} ->
@@ -86,6 +144,9 @@ defmodule Kitsulan.Direct.Server do
     exception ->
       Logger.error(Exception.format(:error, exception, __STACKTRACE__))
       {:ok, fresh} = State.load(state.channel_id)
+
+      # Состояние времени работы — не из базы, его сохранить: звонок идёт.
+      fresh = %{fresh | typing: state.typing, voice: state.voice, call: state.call}
       {:reply, {:error, Error.new(:internal, "команда личного канала упала")}, fresh, @idle_ms}
   end
 
@@ -110,8 +171,34 @@ defmodule Kitsulan.Direct.Server do
     end
   end
 
+  def handle_cast({:voice_event, event}, %State{} = state),
+    do: {:noreply, state |> Voice.event(event) |> refresh(), @idle_ms}
+
+  def handle_cast(:recheck, %State{} = state),
+    do: {:noreply, state |> Voice.recheck() |> refresh(), @idle_ms}
+
   @impl true
-  def handle_info(:timeout, state), do: {:stop, :normal, state}
+  def handle_info({:voice_expire, connection_id}, state),
+    do: {:noreply, state |> Voice.event({:expire, connection_id}) |> refresh(), @idle_ms}
+
+  def handle_info({:ring_timeout, user_id, token}, state) do
+    {state, events} = Call.ring_timeout(state, user_id, token)
+    dispatch(state, events)
+    {:noreply, state, @idle_ms}
+  end
+
+  def handle_info(:timeout, state) do
+    if Call.active?(state),
+      do: {:noreply, state, @idle_ms},
+      else: {:stop, :normal, state}
+  end
+
+  # Звонок после изменения голоса: разослать новое.
+  defp refresh(state) do
+    {state, events} = Call.refresh(state)
+    dispatch(state, events)
+    state
+  end
 
   # События — тем участникам, кто видит канал; адресные — своему адресату.
   defp dispatch(state, events) do
@@ -131,6 +218,13 @@ defmodule Kitsulan.Direct.Server do
         # Версия потока аккаунта — следом за событием изменения (Р87).
         {:account_version, user_id, version} ->
           Kitsulan.Account.announce(user_id, version)
+
+        # Звонок (Р283) — мимолётное, тем, кому канал виден.
+        {:direct_call, view} ->
+          for user_id <- visible, do: send_to(user_id, {:direct_call, view})
+
+        {:direct_call_ended, channel_id} ->
+          for user_id <- visible, do: send_to(user_id, {:direct_call_ended, channel_id})
 
         message_event ->
           for user_id <- visible,

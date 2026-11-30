@@ -348,6 +348,10 @@ defmodule Kitsulan.Gateway.V1.UpdateVoiceState do
   Флаги — тот же кадр с тем же каналом и `connection_id`; выход —
   `channel_id` = 0. Кадр с чужим или устаревшим `connection_id` ядро
   отбрасывает.
+
+  Звонок в личном канале (Р283) — тот же кадр с `guild_id` = 0 и id личного
+  канала: войти может участник канала, которому можно писать собеседнику
+  (`DirectChannel.can_send`, Р285).
   """
 
   use Protobuf,
@@ -474,6 +478,11 @@ defmodule Kitsulan.Gateway.V1.Synced do
   field :profile_images, 16,
     type: Kitsulan.Identity.V1.ProfileImagesTicket,
     json_name: "profileImages"
+
+  field :direct_calls, 17,
+    repeated: true,
+    type: Kitsulan.Gateway.V1.DirectCall,
+    json_name: "directCalls"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -762,6 +771,16 @@ defmodule Kitsulan.Gateway.V1.Event do
   field :client_update, 37,
     type: Kitsulan.Gateway.V1.ClientUpdate,
     json_name: "clientUpdate",
+    oneof: 0
+
+  field :direct_call_updated, 38,
+    type: Kitsulan.Gateway.V1.DirectCallUpdated,
+    json_name: "directCallUpdated",
+    oneof: 0
+
+  field :direct_call_ended, 39,
+    type: Kitsulan.Gateway.V1.DirectCallEnded,
+    json_name: "directCallEnded",
     oneof: 0
 end
 
@@ -1278,8 +1297,8 @@ end
 defmodule Kitsulan.Gateway.V1.VoiceState do
   @moduledoc """
   Голосовое состояние человека (Ш7, Р258): в каком голосовом канале и с
-  какими флагами. Живёт в процессе сообщества, без базы; после перезапуска
-  ядра восстанавливается из LiveKit.
+  какими флагами. Живёт в процессе сообщества или личного канала, без базы;
+  после перезапуска ядра восстанавливается из LiveKit.
   """
 
   use Protobuf,
@@ -1350,6 +1369,57 @@ defmodule Kitsulan.Gateway.V1.VoiceRejected do
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :reason, 3, type: Kitsulan.Gateway.V1.VoiceRejectReason, enum: true
+end
+
+defmodule Kitsulan.Gateway.V1.DirectCall do
+  @moduledoc """
+  Звонок в личном канале (Р283): идёт, пока кто-то в голосе канала или
+  кому-то звонят. Вызов (`direct.v1.RingDirectCall`) звенит собеседнику на
+  всех его устройствах 30 секунд или пока он не войдёт, не откажется
+  (`StopDirectCallRinging`) или звонящий не отменит вызов. Звонок кончается,
+  когда из голоса ушёл последний и никому не звонят.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.DirectCall",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :ringing, 3, repeated: true, type: :fixed64
+
+  field :voice_states, 4,
+    repeated: true,
+    type: Kitsulan.Gateway.V1.VoiceState,
+    json_name: "voiceStates"
+end
+
+defmodule Kitsulan.Gateway.V1.DirectCallUpdated do
+  @moduledoc """
+  Мимолётное: звонок начался или изменился. Обоим участникам канала, если
+  канал им виден; вызов делает канал видимым собеседнику.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.DirectCallUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :call, 1, type: Kitsulan.Gateway.V1.DirectCall
+end
+
+defmodule Kitsulan.Gateway.V1.DirectCallEnded do
+  @moduledoc """
+  Мимолётное: звонок кончился.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.DirectCallEnded",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
 end
 
 defmodule Kitsulan.Gateway.V1.StreamVersion do

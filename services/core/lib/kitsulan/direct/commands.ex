@@ -296,9 +296,13 @@ defmodule Kitsulan.Direct.Commands do
     do:
       if(message.author_id == actor, do: :ok, else: {:error, Error.new(:permission_denied, text)})
 
-  defp reveal_peer(state, %Participant{visible: true}), do: {state, []}
+  @doc """
+  Показать канал собеседнику, если он его ещё не видит (первое сообщение, вызов в звонок):
+  состояние и события `DirectChannelCreated` и версии его аккаунта.
+  """
+  def reveal_peer(state, %Participant{visible: true}), do: {state, []}
 
-  defp reveal_peer(state, peer) do
+  def reveal_peer(state, peer) do
     {peer, version} = show!(peer)
 
     {put_in(state.participants[peer.user_id], peer),

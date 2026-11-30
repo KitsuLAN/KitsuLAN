@@ -1,0 +1,172 @@
+defmodule KitsulanWeb.DirectCallTest do
+  @moduledoc """
+  Звонок в личном канале (Р283, Р285): голос с `guild_id` 0, вызов, отказ, время вызова, конец,
+  блокировка посреди звонка, звонок в `Synced`.
+  """
+  use KitsulanWeb.ConnCase, async: false
+
+  import KitsulanWeb.{GatewayHelpers, RpcHelpers, VoiceHelpers}
+
+  alias Kitsulan.Direct.V1, as: D
+  alias Kitsulan.Gateway.V1, as: GW
+  alias Kitsulan.Relationship.V1, as: R
+  alias Kitsulan.Voice
+
+  @direct "kitsulan.direct.v1.DirectService"
+
+  setup_all :start_gateway
+  setup [:put_client_ip, :reset_runtime, :gateway_world, :fake_livekit, :direct_channel]
+
+  # Барсук (владелец) открыл личный канал с лисой: ему канал виден, ей — нет.
+  defp direct_channel(%{conn: conn} = ctx) do
+    request = %D.OpenDirectChannelRequest{user_id: ctx.user_id}
+
+    {:ok, %{channel: channel}} =
+      call(conn, @direct, "OpenDirectChannel", request, token: ctx.owner)
+
+    {:ok, dm: channel.channel_id}
+  end
+
+  # --- Помощники ---
+
+  defp join(client, ctx, connection_id \\ 0) do
+    frame = %GW.UpdateVoiceState{guild_id: 0, channel_id: ctx.dm, connection_id: connection_id}
+    send_kind(client, :update_voice_state, frame)
+  end
+
+  defp leave(client, connection_id) do
+    frame = %GW.UpdateVoiceState{guild_id: 0, channel_id: 0, connection_id: connection_id}
+    send_kind(client, :update_voice_state, frame)
+  end
+
+  # Вошёл и LiveKit подтвердил: `{клиент, сведения}`.
+  defp enter(client, ctx, port) do
+    client = join(client, ctx)
+    {client, server} = next_ephemeral(client, :voice_server_updated)
+    token = claims(server.token)
+    webhook(port, "participant_joined", token["video"]["room"], token["sub"], token["attributes"])
+    {client, server}
+  end
+
+  defp ring(conn, ctx, token),
+    do:
+      call(conn, @direct, "RingDirectCall", %D.RingDirectCallRequest{channel_id: ctx.dm},
+        token: token
+      )
+
+  defp stop_ringing(conn, ctx, token, user_ids) do
+    request = %D.StopDirectCallRingingRequest{channel_id: ctx.dm, user_ids: user_ids}
+    call(conn, @direct, "StopDirectCallRinging", request, token: token)
+  end
+
+  # Звонок, каким его увидел клиент, когда он стал таким, как ждём.
+  defp call_until(client, check, timeout \\ 2_000) do
+    case next_ephemeral(client, :direct_call_updated, timeout) do
+      {client, :timeout} ->
+        flunk("звонок не дошёл до нужного вида: #{inspect(client)}")
+
+      {client, %{call: call}} ->
+        if check.(call), do: {client, call}, else: call_until(client, check, timeout)
+    end
+  end
+
+  defp in_voice(call), do: call.voice_states |> Enum.map(& &1.user_id) |> Enum.sort()
+
+  # --- Тесты ---
+
+  test "вызов, вход второго, звонок в Synced, конец", %{conn: conn, port: port} = ctx do
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+
+    # Звонящий входит в голос канала: комната — сообщество 0.
+    {owner, server} = enter(owner, ctx, port)
+    assert {server.guild_id, server.channel_id} == {0, ctx.dm}
+    token = claims(server.token)
+    assert token["video"]["room"] == Voice.room({:direct, ctx.dm}, ctx.dm)
+    assert "camera" in token["video"]["canPublishSources"]
+
+    # Вызов: лисе канал становится виден, звонок звенит ей.
+    {:ok, _} = ring(conn, ctx, ctx.owner)
+    {fox, created} = next_event(fox)
+
+    assert {:event, %{kind: {:direct_channel_created, %{channel: %{channel_id: dm}}}}} =
+             created.kind
+
+    assert dm == ctx.dm
+    {fox, call} = call_until(fox, &(&1.ringing == [ctx.user_id]))
+    assert {call.channel_id, in_voice(call)} == {ctx.dm, [ctx.owner_id]}
+    assert hd(call.voice_states).guild_id == 0
+    {owner, _} = call_until(owner, &(&1.ringing == [ctx.user_id]))
+
+    # Лиса принимает: входит — вызов гаснет, оба в голосе.
+    {fox, fox_server} = enter(fox, ctx, port)
+    {fox, call} = call_until(fox, &(in_voice(&1) == Enum.sort([ctx.owner_id, ctx.user_id])))
+    assert call.ringing == []
+
+    # Новая сессия видит звонок сразу.
+    {_, synced, _} = sync(port, ctx.owner)
+    assert [%GW.DirectCall{channel_id: dm, ringing: []}] = synced.direct_calls
+    assert dm == ctx.dm
+
+    # Оба вышли — звонок кончился.
+    owner = leave(owner, server.connection_id)
+    _fox = leave(fox, fox_server.connection_id)
+    assert {_owner, %{channel_id: dm}} = next_ephemeral(owner, :direct_call_ended)
+    assert dm == ctx.dm
+  end
+
+  test "отказ и время вызова: звонок без голоса кончается", %{conn: conn, port: port} = ctx do
+    previous = Application.get_env(:kitsulan, :voice)
+    Application.put_env(:kitsulan, :voice, Keyword.put(previous, :ring_ms, 200))
+    on_exit(fn -> Application.put_env(:kitsulan, :voice, previous) end)
+
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+
+    # Отказ: лиса перестала звонить себе — никого в голосе, никому не звенит.
+    {:ok, _} = ring(conn, ctx, ctx.owner)
+    {fox, _} = call_until(fox, &(&1.ringing == [ctx.user_id]))
+    {:ok, _} = stop_ringing(conn, ctx, ctx.user, [])
+    assert {fox, %{channel_id: _}} = next_ephemeral(fox, :direct_call_ended)
+
+    # Никто не ответил за отведённое время.
+    {:ok, _} = ring(conn, ctx, ctx.owner)
+    {owner, _} = call_until(owner, &(&1.ringing == [ctx.user_id]))
+    assert {_owner, %{channel_id: _}} = next_ephemeral(owner, :direct_call_ended, 2_000)
+
+    # Звонящий в голосе: отмена вызова звонок не кончает.
+    {owner, _server} = enter(owner, ctx, port)
+    {:ok, _} = ring(conn, ctx, ctx.owner)
+    {owner, _} = call_until(owner, &(&1.ringing == [ctx.user_id]))
+    {:ok, _} = stop_ringing(conn, ctx, ctx.owner, [ctx.user_id])
+    {_owner, call} = call_until(owner, &(&1.ringing == [] and in_voice(&1) == [ctx.owner_id]))
+    assert call.channel_id == ctx.dm
+    _ = fox
+  end
+
+  test "нельзя писать — нельзя и звонить; блокировка посреди звонка его закрывает",
+       %{conn: conn, port: port} = ctx do
+    {owner, _, _} = sync(port, ctx.owner)
+
+    {owner, _server} = enter(owner, ctx, port)
+    {owner, _} = call_until(owner, &(in_voice(&1) == [ctx.owner_id]))
+
+    block = %R.SetBlockedRequest{user_id: ctx.owner_id, blocked: true}
+
+    {:ok, _} =
+      call(conn, "kitsulan.relationship.v1.RelationshipService", "SetBlocked", block,
+        token: ctx.user
+      )
+
+    # Звонящего выбило: звонок кончился.
+    assert {owner, %{channel_id: dm}} = next_ephemeral(owner, :direct_call_ended)
+    assert dm == ctx.dm
+
+    assert {:error, "permission_denied", _, _} = ring(conn, ctx, ctx.owner)
+
+    owner = join(owner, ctx)
+
+    assert {_owner, %{reason: :VOICE_REJECT_REASON_PERMISSION_DENIED, guild_id: 0}} =
+             next_ephemeral(owner, :voice_rejected)
+  end
+end

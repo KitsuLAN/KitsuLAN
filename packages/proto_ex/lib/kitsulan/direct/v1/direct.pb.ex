@@ -28,3 +28,36 @@ defmodule Kitsulan.Direct.V1.OpenDirectChannelResponse do
   field :state, 2, type: Kitsulan.Message.V1.ChannelState
   field :peer, 3, type: Kitsulan.Identity.V1.User
 end
+
+defmodule Kitsulan.Direct.V1.RingDirectCallRequest do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.RingDirectCallRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Direct.V1.RingDirectCallResponse do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.RingDirectCallResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Direct.V1.StopDirectCallRingingRequest do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.StopDirectCallRingingRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :user_ids, 2, repeated: true, type: :fixed64, json_name: "userIds"
+end
+
+defmodule Kitsulan.Direct.V1.StopDirectCallRingingResponse do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.StopDirectCallRingingResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
