@@ -154,6 +154,28 @@ message Message {
   repeated Embed embeds = 15;
   // Превью убраны (Р226, `SuppressEmbeds`): их нет и после правки.
   bool embeds_suppressed = 16;
+  // Вид сообщения: обычное или системное (Р284).
+  MessageKind kind = 17;
+  // Звонок (`MESSAGE_KIND_CALL`); у остальных — не задано.
+  CallInfo call = 18;
+}
+
+enum MessageKind {
+  // Обычное сообщение.
+  MESSAGE_KIND_UNSPECIFIED = 0;
+  // Звонок в личном канале (Р284): ядро создаёт его при первом вызове
+  // (`direct.v1.RingDirectCall`), автор — звонящий, текста нет. По концу
+  // звонка сообщение меняется (`MessageUpdated`) — в `call` кто был и когда
+  // кончился. Править и удалять его нельзя.
+  MESSAGE_KIND_CALL = 1;
+}
+
+message CallInfo {
+  // Кто побывал в голосе звонка; после конца нет получателя в списке — звонок
+  // он пропустил.
+  repeated fixed64 participant_ids = 1;
+  // Когда звонок кончился; 0 — идёт.
+  int64 ended_at_ms = 2;
 }
 
 // Реакции сообщения одним эмодзи.

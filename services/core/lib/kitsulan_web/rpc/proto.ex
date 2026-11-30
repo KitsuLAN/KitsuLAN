@@ -262,9 +262,24 @@ defmodule KitsulanWeb.Rpc.Proto do
       pinned_at_ms: to_ms(message.pinned_at),
       attachments: Enum.map(message.attachments, &attachment/1),
       embeds: Enum.map(message.embeds, &embed/1),
-      embeds_suppressed: message.embeds_suppressed
+      embeds_suppressed: message.embeds_suppressed,
+      kind: message_kind(message.kind),
+      call: call_info(message)
     }
   end
+
+  # Сообщение-звонок в личном канале (Р284).
+  defp message_kind(:call), do: :MESSAGE_KIND_CALL
+  defp message_kind(_kind), do: :MESSAGE_KIND_UNSPECIFIED
+
+  defp call_info(%{kind: :call} = message) do
+    %Kitsulan.Message.V1.CallInfo{
+      participant_ids: message.call_participant_ids,
+      ended_at_ms: to_ms(message.call_ended_at)
+    }
+  end
+
+  defp call_info(_message), do: nil
 
   # Превью ссылки (Ш6в, `Kitsulan.Messages.Embeds`); картинка — как вложение, без имени.
   defp embed(e) do
