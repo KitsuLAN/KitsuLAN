@@ -353,6 +353,11 @@ message RequestProfileImageUploadResponse {
 message GetProfileImagesTicketRequest {}
 
 message GetProfileImagesTicketResponse {
+  ProfileImagesTicket ticket = 1;
+}
+
+// Билет на чтение аватаров и баннеров (`kitsulan:instance`, Р22).
+message ProfileImagesTicket {
   // Адрес неймспейса без `/` в конце: картинка — `{blob_url}/{blake3 hex}?passport={passport}`.
   string blob_url = 1;
   string passport = 2;

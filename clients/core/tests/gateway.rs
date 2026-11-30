@@ -311,12 +311,18 @@ fn synced_passes_totp_flag_to_the_interface() {
             session_id: b"session".to_vec(),
             totp_enabled: true,
             client_build: "abc123.1".to_string(),
+            profile_images: Some(kitsulan_client_core::proto::kitsulan::identity::v1::ProfileImagesTicket {
+                blob_url: "http://files/v1/ns/kitsulan:instance/blob".to_string(),
+                passport: "p".to_string(),
+                expires_at_ms: 1,
+            }),
             ..Default::default()
         }),
     );
     let full = emitted_synced(&g.handle(20, Input::Frame(synced)));
     assert!(full.totp_enabled);
     assert_eq!(full.client_build, "abc123.1");
+    assert_eq!(full.profile_images.map(|t| t.passport).as_deref(), Some("p"));
 }
 
 /// Главная инстанса (Ш5.4а): ядро хранит страницу байтами и отдаёт как есть.

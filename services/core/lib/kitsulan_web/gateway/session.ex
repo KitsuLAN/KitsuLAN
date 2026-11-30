@@ -235,7 +235,13 @@ defmodule KitsulanWeb.Gateway.Session do
     home = %{
       version: home_version,
       page: if(home_version != known.instance_version, do: page),
-      client_build: Kitsulan.ClientBuild.expected()
+      client_build: Kitsulan.ClientBuild.expected(),
+      # Билет на аватары и баннеры (Р22) — до первой отрисовки людей у клиента.
+      profile_images:
+        case Kitsulan.Files.ticket(user_id, Kitsulan.Files.profile_namespace()) do
+          {:ok, ticket} -> KitsulanWeb.Rpc.Proto.profile_images_ticket(ticket)
+          {:error, _} -> nil
+        end
     }
 
     frame = Wire.synced(state.id, state.user, account, guilds, ids, heads, views, home)

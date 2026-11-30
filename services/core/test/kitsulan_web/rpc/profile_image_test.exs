@@ -120,10 +120,14 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
         token: ctx.owner
       )
 
-    assert String.ends_with?(ticket.blob_url, "/v1/ns/kitsulan:instance/blob")
+    assert String.ends_with?(ticket.ticket.blob_url, "/v1/ns/kitsulan:instance/blob")
 
     assert %{"namespace" => "kitsulan:instance", "action" => "cas:download", "resource" => "*"} =
-             claims(ticket.passport)
+             claims(ticket.ticket.passport)
+
+    # И сразу в `Synced` — до первой отрисовки людей у клиента.
+    {_client, synced, _hello} = sync(ctx.port, ctx.user)
+    assert synced.profile_images.blob_url == ticket.ticket.blob_url
   end
 
   test "аватар и баннер: ссылка на новую, проверка картинки, заменённая — в очередь снятия",

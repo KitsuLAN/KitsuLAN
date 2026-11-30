@@ -453,6 +453,8 @@ impl<S: Store> Model<S> {
             totp_enabled: synced.totp_enabled,
             // Сборка веб-клиента на сервере (Р279) — тоже из каждого `Synced`.
             client_build: synced.client_build,
+            // Билет на аватары и баннеры (Р22) — из каждого `Synced`, до первой отрисовки людей.
+            profile_images: synced.profile_images,
         }
     }
 
