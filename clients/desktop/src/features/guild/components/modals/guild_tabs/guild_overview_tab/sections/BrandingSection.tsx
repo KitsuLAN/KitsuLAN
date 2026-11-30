@@ -148,8 +148,8 @@ export const BrandingSection: React.FC<{
 				className={styles.brandingContent}
 				data-flx="guild.guild-tabs.guild-overview-tab.branding-section.branding-content"
 			>
-				{/* KitsuLAN: значок сообщества — с блобами в Ш6 (Capabilities.guildImages). */}
-				{KitsulanCapabilities.guildImages && (
+				{/* KitsuLAN: значок сообщества — картинка в Kitsunebi (Р282, Capabilities.guildIcon). */}
+				{KitsulanCapabilities.guildIcon && (
 					<GuildIconUploadField
 						guild={guild}
 						form={form}

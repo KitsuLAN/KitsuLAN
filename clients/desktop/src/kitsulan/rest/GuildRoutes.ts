@@ -7,6 +7,7 @@ import {guildMember, guildProperties, role} from '@app/kitsulan/gateway/translat
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {invalidField, notSupported, rejectUnknown} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
+import {imageError, imageField} from '@app/kitsulan/rest/ImageFields';
 import {
 	type BridgeGateway,
 	type BridgeRequest,
@@ -21,6 +22,7 @@ import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {type Guild, type Member, MemberSort} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import {ProfileImageKind} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {NotificationLevel} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -117,40 +119,51 @@ async function setRoles(request: BridgeRequest, add: boolean): Promise<undefined
 	return undefined;
 }
 
-const GUILD_FIELDS = new Set(['name', 'default_message_notifications', 'features']);
+const GUILD_FIELDS = new Set(['name', 'icon', 'default_message_notifications', 'features']);
 const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable']);
 
 export const GUILD_ROUTES: ReadonlyArray<Route> = [
 	/**
-	 * Новое сообщество. Значок — с блобами (Ш6), шаблоны спрятаны (`Capabilities`). Каналы — по
-	 * умолчанию ядра; гильдия придёт и событием `GuildCreated`.
+	 * Новое сообщество. Значок (Р282) — в Kitsunebi до команды; шаблоны спрятаны (`Capabilities`).
+	 * Каналы — по умолчанию ядра; гильдия придёт и событием `GuildCreated`.
 	 */
 	route('POST', '/guilds', async (request) => {
 		const body = bodyOf(request);
-		if (body.icon !== null && body.icon !== undefined) throw notSupported(request, 'значок сообщества');
 		if (body.template !== undefined) throw notSupported(request, 'шаблон сообщества');
-		const response = await request.api.guild.createGuild(
-			{name: typeof body.name === 'string' ? body.name : ''},
-			{signal: request.signal},
-		);
+		const icon = await imageField(request, 'icon', ProfileImageKind.GUILD_ICON);
+		const response = await request.api.guild
+			.createGuild(
+				{name: typeof body.name === 'string' ? body.name : '', ...(icon !== undefined && {iconBlake3: icon})},
+				{signal: request.signal},
+			)
+			.catch((error: unknown) => {
+				throw imageError(request, error, 'icon', ['icon_blake3']);
+			});
 		return guildShape(present(request, response.guild, 'сообщество'));
 	}),
 
-	/** Имя, уведомления по умолчанию, пауза инвайтов. Остального у ядра нет — спрятано. */
+	/** Имя, значок (Р282), уведомления по умолчанию, пауза инвайтов. Остального у ядра нет — спрятано. */
 	route('PATCH', '/guilds/:guild_id', async (request) => {
 		const body = bodyOf(request);
 		rejectUnknown(request, body, GUILD_FIELDS);
-		const response = await request.api.guild.updateGuild(
-			{
-				guildId: guildIdOf(request),
-				...(typeof body.name === 'string' && {name: body.name}),
-				...('default_message_notifications' in body && {
-					defaultNotificationLevel: defaultLevel(request, body.default_message_notifications),
-				}),
-				...('features' in body && {invitesPaused: invitesPausedOf(request, body.features)}),
-			},
-			{signal: request.signal},
-		);
+		const guildId = guildIdOf(request);
+		const icon = await imageField(request, 'icon', ProfileImageKind.GUILD_ICON, guildId);
+		const response = await request.api.guild
+			.updateGuild(
+				{
+					guildId,
+					...(typeof body.name === 'string' && {name: body.name}),
+					...(icon !== undefined && {iconBlake3: icon}),
+					...('default_message_notifications' in body && {
+						defaultNotificationLevel: defaultLevel(request, body.default_message_notifications),
+					}),
+					...('features' in body && {invitesPaused: invitesPausedOf(request, body.features)}),
+				},
+				{signal: request.signal},
+			)
+			.catch((error: unknown) => {
+				throw imageError(request, error, 'icon', ['icon_blake3']);
+			});
 		return guildShape(present(request, response.guild, 'сообщество'));
 	}),
 

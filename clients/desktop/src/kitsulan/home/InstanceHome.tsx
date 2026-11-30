@@ -13,12 +13,14 @@ import {Button} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Scroller} from '@app/features/ui/components/Scroller';
+import {getGuildIconURL} from '@app/features/user/utils/AvatarUtils';
 import styles from '@app/kitsulan/home/InstanceHome.module.css';
 import {HomeCatchUp} from '@app/kitsulan/home/HomeCatchUp';
 import {HomeEditor} from '@app/kitsulan/home/HomeEditor';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import {initials} from '@app/kitsulan/home/initials';
 import {PageGrid} from '@app/kitsulan/page/PageGrid';
+import {hex} from '@app/kitsulan/rest/Convert';
 import {Audience, type Block, type CommunitiesBlock} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -61,6 +63,18 @@ function openAddGuild(view: AddGuildModalView): void {
 	ModalCommands.push(modal(() => <AddGuildModal initialView={view} />));
 }
 
+/** Значок сообщества (Р282); нет или нет билета на картинки — буквы имени. */
+const CommunityIcon = observer(
+	({className, guildId, icon, name}: {className: string; guildId: string; icon: string | null; name: string}) => {
+		const url = icon ? getGuildIconURL({id: guildId, icon}) : '';
+		return (
+			<span className={className} style={url ? {backgroundImage: `url("${url}")`} : undefined}>
+				{url ? null : initials(name)}
+			</span>
+		);
+	},
+);
+
 const CommunityCards = observer(({communities}: {communities: CommunitiesBlock}) => {
 	const {i18n} = useLingui();
 	const [joining, setJoining] = useState<bigint | null>(null);
@@ -82,7 +96,12 @@ const CommunityCards = observer(({communities}: {communities: CommunitiesBlock})
 				};
 				return (
 					<div key={id} className={styles.card}>
-						<div className={styles.cardIcon}>{initials(name)}</div>
+						<CommunityIcon
+							className={styles.cardIcon}
+							guildId={id}
+							icon={guild && guild.iconBlake3.length > 0 ? hex(guild.iconBlake3) : null}
+							name={name}
+						/>
 						<div className={styles.cardBody}>
 							<div className={styles.cardName}>{name}</div>
 							{guild?.description ? <div className={styles.cardDescription}>{guild.description}</div> : null}
@@ -126,7 +145,7 @@ const MyCommunities = observer(() => {
 				<div className={styles.mine}>
 					{guilds.map((guild) => (
 						<button key={guild.id} type="button" className={styles.mineItem} onClick={() => selectGuild(guild.id)}>
-							<span className={styles.mineIcon}>{initials(guild.name)}</span>
+							<CommunityIcon className={styles.mineIcon} guildId={guild.id} icon={guild.icon} name={guild.name} />
 							<span className={styles.mineName}>{guild.name}</span>
 							{GuildReadState.guildIsUnread(guild.id) && <span className={styles.unread} />}
 						</button>

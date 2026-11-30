@@ -6,7 +6,7 @@ import type {VoiceState as WireVoiceState} from '@app/features/gateway/types/Gat
 import {currentMaxVoiceBitrate} from '@app/kitsulan/instance/InstanceVoice';
 import {idOrNull, isoFromMs, permissions} from '@app/kitsulan/gateway/translate/Common';
 import {userCard} from '@app/kitsulan/gateway/translate/User';
-import {id} from '@app/kitsulan/rest/Convert';
+import {hex, id} from '@app/kitsulan/rest/Convert';
 import {ChannelOverwriteTypes, ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {GuildFeatures, GuildOperations} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
@@ -30,10 +30,7 @@ import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {ChannelState} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import {NotificationLevel} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
-/**
- * Гильдия без ролей. Иконки — null до вложений (Ш6): адреса картинки в Ambershard у Fluxer нет,
- * и пустая картинка хуже его заглушки с буквами.
- */
+/** Функции битрейта голоса Fluxer по пределу инстанса (Р261). */
 function bitrateFeatures(): Array<string> {
 	const max = currentMaxVoiceBitrate();
 	if (max >= 384_000) return [GuildFeatures.AUDIO_BITRATE_384_KBPS];
@@ -42,11 +39,15 @@ function bitrateFeatures(): Array<string> {
 	return [];
 }
 
+/**
+ * Гильдия без ролей. Значок — hex BLAKE3 картинки в Kitsunebi (`kitsulan:instance`, Р282); адрес собирает
+ * `ProfileImages`. Нет — `null`: заглушка Fluxer с буквами.
+ */
 export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 	return {
 		id: id(guild.guildId),
 		name: guild.name,
-		icon: null,
+		icon: guild.iconBlake3.length > 0 ? hex(guild.iconBlake3) : null,
 		// Fluxer отличает гильдию по этому ключу (`Guild.isGuildInput`): он нужен и пустым.
 		vanity_url_code: null,
 		owner_id: id(guild.ownerId),
