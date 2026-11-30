@@ -12,6 +12,8 @@ import {
 import {mediaUrl, setPathQueryParams} from '@app/features/messaging/utils/MessagingUrlUtils';
 import {getAppRemScale} from '@app/features/ui/utils/AppZoomUtils';
 import type {User} from '@app/features/user/models/User';
+// KitsuLAN: адреса аватаров и баннеров — из Kitsunebi.
+import ProfileImages from '@app/kitsulan/files/ProfileImages';
 import avatar0 from '@app/media/images/avatars/0.png';
 import avatar1 from '@app/media/images/avatars/1.png';
 import avatar2 from '@app/media/images/avatars/2.png';
@@ -176,7 +178,17 @@ const parseMediaHashForRequest = (value: string, animated = false) => {
 		animated: shouldAnimate ? true : undefined,
 	};
 };
+// KitsuLAN: аватары и баннеры — картинки в Kitsunebi (`kitsulan:instance`, Р22), а не пути медиа-сервера
+// Fluxer; билет — у окна своего инстанса, для чужого (переключатель аккаунтов) адреса нет — заглушка.
+const KITSULAN_PROFILE_PATHS: ReadonlySet<string> = new Set(['avatars', 'banners']);
+const kitsulanProfileImageURL = (path: string, hash: string, size?: number, endpoint?: string): string | null => {
+	if (!KITSULAN_PROFILE_PATHS.has(path)) return null;
+	if (endpoint !== undefined && endpoint !== RuntimeConfig.mediaEndpoint) return '';
+	return ProfileImages.url(hash, size) ?? '';
+};
 const getMediaURL = ({path, id, hash, size, format, animated, endpoint, instanceKey}: MediaURLParams) => {
+	const kitsulanUrl = kitsulanProfileImageURL(path, hash, size, endpoint);
+	if (kitsulanUrl !== null) return kitsulanUrl;
 	const baseEndpoint = endpoint === undefined ? RuntimeConfig.mediaEndpoint : endpoint;
 	if (!baseEndpoint) {
 		return '';
@@ -201,6 +213,9 @@ type GuildMemberMediaURLParams = {
 };
 
 const getGuildMemberMediaURL = ({path, guildId, userId, hash, size, format, animated}: GuildMemberMediaURLParams) => {
+	// KitsuLAN: своих картинок в сообществе нет — та же картинка профиля (`profileDetails`).
+	const kitsulanUrl = kitsulanProfileImageURL(path, hash, size);
+	if (kitsulanUrl !== null) return kitsulanUrl;
 	const baseEndpoint = RuntimeConfig.mediaEndpoint;
 	if (!baseEndpoint) {
 		return '';

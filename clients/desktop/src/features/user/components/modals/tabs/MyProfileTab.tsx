@@ -547,6 +547,9 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 					updateData.timezone = data.timezone;
 					updateData.timezone_privacy_flags = data.timezone_privacy_flags;
 				}
+				// KitsuLAN: значков и премиума нет (Capabilities.profileDetails, Р61) — и их полей в запросе: мост
+				// отвечает на незнакомые поля отказом, и сохранение аватара не проходило (30.11).
+				if (KitsulanCapabilities.profileDetails) {
 				if (
 					data.hidden_profile_badges !== undefined &&
 					user?.hiddenProfileBadges !== undefined &&
@@ -571,6 +574,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 					data.operator_pass_badge_count_hidden !== (user?.operatorPassBadgeCountHidden ?? false)
 				) {
 					updateData.operator_pass_badge_count_hidden = data.operator_pass_badge_count_hidden;
+				}
 				}
 				const newUser = await UserCommands.update(updateData);
 				UserProfileCommands.clearCurrentUserProfiles();

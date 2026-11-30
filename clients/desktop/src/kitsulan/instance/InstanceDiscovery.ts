@@ -42,7 +42,8 @@ export async function discoverKitsulanInstance(
 
 /**
  * Пределы Fluxer: всё, как у его self-hosted без премиума (Р61), кроме того, что задаёт ядро, —
- * размер и число вложений (Р202). Длина сообщения та же, что проверяет ядро, — 4000 символов.
+ * размер и число вложений (Р202), размер аватара и баннера. Длина сообщения та же, что проверяет ядро, —
+ * 4000 символов.
  */
 function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	const instance = info.limits;
@@ -51,6 +52,8 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 		...DEFAULT_STOCK_LIMITS,
 		max_attachment_file_size: Number(instance.maxAttachmentBytes),
 		max_attachments_per_message: instance.maxAttachmentsPerMessage,
+		// Аватар и баннер (30.11): предел ядра; старое ядро не прислало — предел Fluxer.
+		...(instance.maxProfileImageBytes > 0n && {avatar_max_size: Number(instance.maxProfileImageBytes)}),
 	};
 }
 
