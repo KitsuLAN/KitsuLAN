@@ -2,6 +2,7 @@
 
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/RuntimeConfig';
 import {isDesktop} from '@app/features/ui/utils/NativeUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {isOfficialInstanceHost} from '@fluxer/instance_bootstrap/src/OfficialInstance';
 
 const DESKTOP_PASSKEY_RELYING_PARTIES: ReadonlyArray<string> = Object.freeze(['fluxer.app', 'fluxer.com']);
@@ -59,6 +60,8 @@ function isPasskeyAvailableForInstance({snapshot, currentHost, desktop}: Passkey
 }
 
 export function isPasskeyAvailableForCurrentClient(snapshot: RuntimeConfigSnapshot | null | undefined): boolean {
+	// KitsuLAN: ключей доступа у ядра пока нет (Р29) — ни кнопки входа, ни второго фактора по ним.
+	if (!KitsulanCapabilities.passkeys) return false;
 	let currentHost = '';
 	if (globalThis.window != null) {
 		currentHost = window.location.hostname;
