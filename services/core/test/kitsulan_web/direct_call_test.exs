@@ -72,6 +72,15 @@ defmodule KitsulanWeb.DirectCallTest do
 
   defp in_voice(call), do: call.voice_states |> Enum.map(& &1.user_id) |> Enum.sort()
 
+  # Следующее долговечное событие вида `kind` (пропуская прочие).
+  defp event_until(client, kind) do
+    case next_event(client) do
+      {_client, :timeout} -> flunk("нет события #{kind}")
+      {client, %{kind: {:event, %{kind: {^kind, event}}}}} -> {client, event}
+      {client, _other} -> event_until(client, kind)
+    end
+  end
+
   # --- Тесты ---
 
   test "вызов, вход второго, звонок в Synced, конец", %{conn: conn, port: port} = ctx do
@@ -85,7 +94,7 @@ defmodule KitsulanWeb.DirectCallTest do
     assert token["video"]["room"] == Voice.room({:direct, ctx.dm}, ctx.dm)
     assert "camera" in token["video"]["canPublishSources"]
 
-    # Вызов: лисе канал становится виден, звонок звенит ей.
+    # Вызов: лисе канал становится виден, в истории — запись о звонке, звонок звенит ей.
     {:ok, _} = ring(conn, ctx, ctx.owner)
     {fox, created} = next_event(fox)
 
@@ -93,8 +102,15 @@ defmodule KitsulanWeb.DirectCallTest do
              created.kind
 
     assert dm == ctx.dm
+    {fox, %{message: record}} = event_until(fox, :message_created)
+
+    assert {record.kind, record.author_id, record.content} ==
+             {:MESSAGE_KIND_CALL, ctx.owner_id, ""}
+
+    assert record.call.ended_at_ms == 0
     {fox, call} = call_until(fox, &(&1.ringing == [ctx.user_id]))
-    assert {call.channel_id, in_voice(call)} == {ctx.dm, [ctx.owner_id]}
+    assert {call.channel_id, call.message_id} == {ctx.dm, record.message_id}
+    assert in_voice(call) == [ctx.owner_id]
     assert hd(call.voice_states).guild_id == 0
     {owner, _} = call_until(owner, &(&1.ringing == [ctx.user_id]))
 
@@ -108,9 +124,24 @@ defmodule KitsulanWeb.DirectCallTest do
     assert [%GW.DirectCall{channel_id: dm, ringing: []}] = synced.direct_calls
     assert dm == ctx.dm
 
-    # Оба вышли — звонок кончился.
+    # Запись не удалить.
+    delete = %Kitsulan.Message.V1.DeleteMessagesRequest{
+      channel_id: ctx.dm,
+      message_ids: [record.message_id]
+    }
+
+    assert {:error, "permission_denied", _, _} =
+             call(conn, "kitsulan.message.v1.MessageService", "DeleteMessages", delete,
+               token: ctx.owner
+             )
+
+    # Оба вышли — звонок кончился, в записи — оба и время конца.
     owner = leave(owner, server.connection_id)
     _fox = leave(fox, fox_server.connection_id)
+    {owner, %{message: ended}} = event_until(owner, :message_updated)
+    assert ended.message_id == record.message_id
+    assert Enum.sort(ended.call.participant_ids) == Enum.sort([ctx.owner_id, ctx.user_id])
+    assert ended.call.ended_at_ms > 0
     assert {_owner, %{channel_id: dm}} = next_ephemeral(owner, :direct_call_ended)
     assert dm == ctx.dm
   end
@@ -129,10 +160,12 @@ defmodule KitsulanWeb.DirectCallTest do
     {:ok, _} = stop_ringing(conn, ctx, ctx.user, [])
     assert {fox, %{channel_id: _}} = next_ephemeral(fox, :direct_call_ended)
 
-    # Никто не ответил за отведённое время.
+    # Никто не ответил за отведённое время: в записи никого — лиса звонок пропустила.
     {:ok, _} = ring(conn, ctx, ctx.owner)
     {owner, _} = call_until(owner, &(&1.ringing == [ctx.user_id]))
-    assert {_owner, %{channel_id: _}} = next_ephemeral(owner, :direct_call_ended, 2_000)
+    {owner, %{message: missed}} = event_until(owner, :message_updated)
+    assert {missed.call.participant_ids, missed.call.ended_at_ms > 0} == {[], true}
+    assert {owner, %{channel_id: _}} = next_ephemeral(owner, :direct_call_ended, 2_000)
 
     # Звонящий в голосе: отмена вызова звонок не кончает.
     {owner, _server} = enter(owner, ctx, port)

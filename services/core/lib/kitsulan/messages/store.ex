@@ -137,6 +137,21 @@ defmodule Kitsulan.Messages.Store do
     {updated, touch!(message)}
   end
 
+  @doc """
+  Звонок в сообщении-звонке (Р284) — кто побывал в голосе и когда кончился, без отметки правки:
+  `pts` и `:upsert` в журнале.
+  """
+  @spec set_call!(Message.t(), [non_neg_integer()], DateTime.t() | nil) ::
+          {Message.t(), pos_integer()}
+  def set_call!(%Message{kind: :call} = message, participant_ids, ended_at) do
+    updated =
+      message
+      |> Ecto.Changeset.change(call_participant_ids: participant_ids, call_ended_at: ended_at)
+      |> Repo.update!()
+
+    {updated, touch!(message)}
+  end
+
   @doc "Файлы сообщения в Kitsunebi: вложения и картинки превью — их ссылки снимаются с ним."
   @spec files(%{attachments: [map()], embeds: [map()]}) :: [map()]
   def files(%{attachments: attachments, embeds: embeds}), do: attachments ++ Embeds.files(embeds)

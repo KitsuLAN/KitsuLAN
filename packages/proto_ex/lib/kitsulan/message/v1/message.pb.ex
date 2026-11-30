@@ -11,6 +11,17 @@ defmodule Kitsulan.Message.V1.EmbedKind do
   field :EMBED_KIND_IMAGE, 3
 end
 
+defmodule Kitsulan.Message.V1.MessageKind do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.message.v1.MessageKind",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :MESSAGE_KIND_UNSPECIFIED, 0
+  field :MESSAGE_KIND_CALL, 1
+end
+
 defmodule Kitsulan.Message.V1.Attachment do
   @moduledoc """
   Вложение — блоб в Kitsunebi (docs/contracts/kitsunebi_passport.md).
@@ -94,6 +105,18 @@ defmodule Kitsulan.Message.V1.Message do
   field :pinned_at_ms, 14, type: :int64, json_name: "pinnedAtMs"
   field :embeds, 15, repeated: true, type: Kitsulan.Message.V1.Embed
   field :embeds_suppressed, 16, type: :bool, json_name: "embedsSuppressed"
+  field :kind, 17, type: Kitsulan.Message.V1.MessageKind, enum: true
+  field :call, 18, type: Kitsulan.Message.V1.CallInfo
+end
+
+defmodule Kitsulan.Message.V1.CallInfo do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.CallInfo",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :participant_ids, 1, repeated: true, type: :fixed64, json_name: "participantIds"
+  field :ended_at_ms, 2, type: :int64, json_name: "endedAtMs"
 end
 
 defmodule Kitsulan.Message.V1.Reaction do

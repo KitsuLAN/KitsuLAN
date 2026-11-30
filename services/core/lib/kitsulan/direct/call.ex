@@ -13,10 +13,17 @@ defmodule Kitsulan.Direct.Call do
   **Что видят участники** — `DirectCall` (`view/1`): кому звонят и кто в голосе. После каждого
   изменения процесс канала вызывает `refresh/1` и рассылает события, которые тот вернул: новое —
   `{:direct_call, вид}`, конец — `{:direct_call_ended, канал}`.
+
+  **Запись в истории** (Р284) — сообщение-звонок: создаётся при первом вызове (вход в голос без
+  вызова записи не делает — собеседнику не звонили), автор — звонящий; собеседнику оно
+  непрочитанное, как обычное сообщение. По концу звонка в нём — кто побывал в голосе и когда
+  звонок кончился: кого в списке нет, тот звонок пропустил. Побывавшим оно прочитано, если после
+  него в канале ничего не писали.
   """
 
-  alias Kitsulan.{Direct, Error}
+  alias Kitsulan.{Direct, Error, Repo}
   alias Kitsulan.Direct.{Commands, State, Voice}
+  alias Kitsulan.Messages.{ChannelState, ReadStates, Store}
   alias Kitsulan.Voice.Connections
 
   @ring_ms 30_000
@@ -46,6 +53,7 @@ defmodule Kitsulan.Direct.Call do
     with {:ok, me} <- participant(state, actor),
          :ok <- deliverable(actor, me.peer_id) do
       {state, shown} = Commands.reveal_peer(state, state.participants[me.peer_id])
+      {state, written} = record(state, me)
 
       state =
         if Connections.of_user(state, me.peer_id),
@@ -53,7 +61,7 @@ defmodule Kitsulan.Direct.Call do
           else: start_ringing(state, me.peer_id)
 
       {state, events} = refresh(state)
-      {:ok, %{}, state, shown ++ events}
+      {:ok, %{}, state, shown ++ written ++ events}
     end
   end
 
@@ -99,7 +107,7 @@ defmodule Kitsulan.Direct.Call do
         {state, []}
 
       not active? ->
-        {%{state | call: nil}, [{:direct_call_ended, state.channel_id}]}
+        {%{state | call: nil}, finish(state, call) ++ [{:direct_call_ended, state.channel_id}]}
 
       true ->
         states = Voice.states(state)
@@ -127,6 +135,82 @@ defmodule Kitsulan.Direct.Call do
   @doc "Идёт ли звонок: процесс канала не засыпает, пока идёт."
   @spec active?(State.t()) :: boolean()
   def active?(%State{call: call, voice: voice}), do: call != nil or not Connections.empty?(voice)
+
+  # --- Запись в истории (Р284) ---
+
+  # Первый вызов звонка — сообщение-звонок от звонящего; собеседнику — непрочитанное.
+  defp record(%State{call: %__MODULE__{message_id: id}} = state, _me) when id != 0,
+    do: {state, []}
+
+  defp record(state, me) do
+    peer = state.participants[me.peer_id]
+    channel_id = state.channel_id
+    in_voice = state |> Voice.states() |> Enum.map(& &1.user_id) |> Enum.uniq()
+
+    {:ok, {message, pts}} =
+      Repo.transaction(fn ->
+        {message, pts} =
+          Store.insert!(%{
+            channel_id: channel_id,
+            author_id: me.user_id,
+            content: "",
+            kind: :call,
+            call_participant_ids: in_voice
+          })
+
+        ReadStates.mark_read!(nil, me.user_id, channel_id, message.id)
+        ReadStates.add_mention!(nil, %{peer.user_id => peer.joined_at}, channel_id)
+        {message, pts}
+      end)
+
+    call = state.call || %__MODULE__{}
+
+    {%{state | call: %{call | message_id: message.id}},
+     [
+       {:message_created, message, pts, Commands.batch_people([message])},
+       {:read_states_changed, channel_id, [me.user_id, peer.user_id]}
+     ]}
+  end
+
+  # Звонок кончился: в записи — кто побывал в голосе и когда кончился.
+  defp finish(_state, %__MODULE__{message_id: 0}), do: []
+
+  defp finish(state, call) do
+    channel_id = state.channel_id
+    joined = call.joined |> MapSet.to_list() |> Enum.sort()
+
+    case Store.fetch(channel_id, call.message_id) do
+      {:ok, message} ->
+        {:ok, {updated, pts, read}} =
+          Repo.transaction(fn ->
+            {updated, pts} = Store.set_call!(message, joined, DateTime.utc_now())
+            {updated, pts, mark_read(channel_id, updated, joined)}
+          end)
+
+        updated = Store.with_reactors(updated)
+
+        [{:message_updated, updated, pts, Commands.batch_people([updated])}] ++
+          if(read == [], do: [], else: [{:read_states_changed, channel_id, read}])
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  # Побывавшим в звонке запись прочитана — если после неё в канале ничего не писали: прочитанное
+  # сбрасывает и упоминания.
+  defp mark_read(channel_id, message, joined) do
+    readers = Enum.reject(joined, &(&1 == message.author_id))
+
+    case Repo.get(ChannelState, channel_id) do
+      %ChannelState{last_message_id: last} when last == message.id and readers != [] ->
+        for user_id <- readers, do: ReadStates.mark_read!(nil, user_id, channel_id, message.id)
+        readers
+
+      _ ->
+        []
+    end
+  end
 
   # --- Общее ---
 

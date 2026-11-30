@@ -81,6 +81,7 @@ defmodule Kitsulan.Direct.Commands do
     with {:ok, _me} <- participant(state, actor),
          {:ok, message} <- Store.fetch(state.channel_id, message_id),
          :ok <- own(message, actor, "править можно только своё"),
+         :ok <- not_call(message, "звонок не правится"),
          {:ok, content} <- Store.check_content(content) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
@@ -114,7 +115,7 @@ defmodule Kitsulan.Direct.Commands do
           {:ok, 0, state, []}
 
         found ->
-          if Enum.all?(found, &(&1.author_id == actor)) do
+          if Enum.all?(found, &(&1.author_id == actor and &1.kind != :call)) do
             ids = Enum.map(found, & &1.id)
 
             # Ссылки на вложения снимаются той же транзакцией — через очередь (Р205).
@@ -126,7 +127,8 @@ defmodule Kitsulan.Direct.Commands do
 
             {:ok, pts, state, [{:messages_deleted, state.channel_id, ids, pts}]}
           else
-            {:error, Error.new(:permission_denied, "в личном канале удаляют только своё")}
+            {:error,
+             Error.new(:permission_denied, "в личном канале удаляют только своё и не звонки")}
           end
       end
     end
@@ -295,6 +297,10 @@ defmodule Kitsulan.Direct.Commands do
   defp own(message, actor, text),
     do:
       if(message.author_id == actor, do: :ok, else: {:error, Error.new(:permission_denied, text)})
+
+  # Сообщение-звонок (Р284) ведёт ядро: ни правки, ни удаления.
+  defp not_call(%{kind: :call}, text), do: {:error, Error.new(:permission_denied, text)}
+  defp not_call(_message, _text), do: :ok
 
   @doc """
   Показать канал собеседнику, если он его ещё не видит (первое сообщение, вызов в звонок):
