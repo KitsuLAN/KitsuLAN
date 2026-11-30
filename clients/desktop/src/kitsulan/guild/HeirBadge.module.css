@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Значок наследника (Р288): размер — как у короны владельца, цвет — серый: золото только у владельца. */
+
+.icon {
+	height: 0.875rem;
+	width: 0.875rem;
+	color: var(--text-secondary);
+}

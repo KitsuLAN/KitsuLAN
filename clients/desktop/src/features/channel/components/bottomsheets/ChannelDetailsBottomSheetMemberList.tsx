@@ -29,6 +29,7 @@ import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
+import {HeirBadge} from '@app/kitsulan/guild/HeirBadge';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {MEMBER_LIST_RANGE_MAX_SPAN} from '@fluxer/constants/src/GatewayConstants';
 import {GuildFeatures, GuildOperations} from '@fluxer/constants/src/GuildConstants';
@@ -216,6 +217,8 @@ const MobileMemberListItem = observer(
 									</Tooltip>
 								</div>
 							)}
+							{/* KitsuLAN: наследник сообщества — значок рядом с короной владельца (Р288). */}
+							<HeirBadge guildId={guild.id} userId={member.user.id} className={styles.crownContainer} />
 							{member.user.bot && (
 								<UserTag
 									className={styles.memberTag}
