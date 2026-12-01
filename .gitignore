@@ -9,6 +9,9 @@ Thumbs.db
 # --- Secrets & Local configs ---
 .env
 .env.local
+
+# Дампы базы перед обновлением (deploy/update.sh, Р297).
+deploy/pre-update/
 *.secret
 secret.yaml
 

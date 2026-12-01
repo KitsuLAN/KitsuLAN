@@ -7,6 +7,9 @@ set -u
 require_repository
 password
 
+# Ядро видит, что бэкап включён и по какому расписанию (Р297).
+status_write schedule started
+
 sleep "$(( ${BACKUP_FIRST_DELAY_MINUTES:-5} * 60 ))"
 while true; do
   if backup.sh; then

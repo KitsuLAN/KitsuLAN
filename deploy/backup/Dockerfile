@@ -5,8 +5,9 @@
 FROM docker.io/postgres:18-alpine
 
 RUN apk add --no-cache restic rclone sqlite tini
-COPY backup.sh schedule.sh restore.sh common.sh /usr/local/bin/
-RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/schedule.sh /usr/local/bin/restore.sh
+COPY backup.sh schedule.sh restore.sh restore-check.sh common.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/schedule.sh /usr/local/bin/restore.sh \
+  /usr/local/bin/restore-check.sh
 
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["schedule.sh"]
