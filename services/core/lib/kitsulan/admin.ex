@@ -345,8 +345,8 @@ defmodule Kitsulan.Admin do
       voice: Kitsulan.Voice.enabled?(),
       settings: settings(),
       registration: Instance.settings().registration_mode,
-      # Сверка часов (Р296): итог и ответ каждого источника.
-      clock: Kitsulan.Clock.report()
+      # Состояние сервера (Р296, Р297): часы с ответом каждого источника, диск, бэкап.
+      health: Kitsulan.Health.report()
     }
   end
 

@@ -1,4 +1,4 @@
-defmodule Kitsulan.Clock.Sntp do
+defmodule Kitsulan.Health.Sntp do
   @moduledoc """
   Запрос времени по SNTP (RFC 4330) для сверки часов (Р296). Только спрашивает — часы не трогает:
   один пакет 48 байт по UDP, ответ сервера NTP.
