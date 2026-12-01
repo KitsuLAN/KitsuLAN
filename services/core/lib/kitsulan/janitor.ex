@@ -115,7 +115,7 @@ defmodule Kitsulan.Janitor do
         # Картинки стёртых сообществ (Р282, Р289) и их эмодзи (Р292; строки уходят каскадом) — в
         # очередь снятия ссылок.
         (Expressions.purged_images(Kitsulan.Guilds.Emoji) ++
-           Expressions.purged_images(Kitsulan.Guilds.Sticker))
+           Expressions.purged_images(Kitsulan.Guilds.Sticker) ++ purged_role_icons())
         |> Files.release_profile_images!()
 
         {guilds, images} =
@@ -134,6 +134,17 @@ defmodule Kitsulan.Janitor do
       end)
 
     %{deleted_messages: messages, deleted_channels: channels, deleted_guilds: guilds}
+  end
+
+  # Значки ролей стёртых сообществ (Р292); роли уходят каскадом.
+  defp purged_role_icons do
+    Repo.all(
+      from r in Kitsulan.Guilds.Role,
+        join: g in Guild,
+        on: g.id == r.guild_id,
+        where: not is_nil(g.deleted_at) and not is_nil(r.icon_blake3),
+        select: r.icon_blake3
+    )
   end
 
   defp purge_messages(channel_id, removed \\ 0) do

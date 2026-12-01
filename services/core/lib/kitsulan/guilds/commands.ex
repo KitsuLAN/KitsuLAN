@@ -58,6 +58,11 @@ defmodule Kitsulan.Guilds.Commands do
     with :ok <- require_guild(state, actor, :manage_guild), do: {:ok, :ok, state, []}
   end
 
+  @doc "Право на роли — для паспорта значка роли (Р292) до загрузки."
+  def may_manage_roles(%State{} = state, actor) do
+    with :ok <- require_guild(state, actor, :manage_roles), do: {:ok, :ok, state, []}
+  end
+
   @doc """
   Заменить лобби (Ш5.4в2, Р169): только с `manage_guild`, страница целиком
   против версии, которую правили; другая — ответ `{:conflict, версия,
@@ -588,6 +593,7 @@ defmodule Kitsulan.Guilds.Commands do
       state = if position, do: move_role(state, role, position), else: state
       role = Map.fetch!(state.roles, role.id)
       updated = role |> Ecto.Changeset.change(changes) |> Repo.update!()
+      Files.release_profile_images!(released_icons(role, updated, attrs))
 
       extra =
         if position || Keyword.has_key?(changes, :permissions),
@@ -604,6 +610,7 @@ defmodule Kitsulan.Guilds.Commands do
          :ok <- not_everyone(state, role),
          :ok <- manageable_role(state, actor, role) do
       Repo.delete!(role)
+      Files.release_profile_images!(List.wrap(role.icon_blake3))
 
       Repo.update_all(
         from(r in Role, where: r.guild_id == ^state.guild.id and r.position > ^role.position),
@@ -1374,7 +1381,33 @@ defmodule Kitsulan.Guilds.Commands do
 
       {key, value}, {:ok, changes} when key in [:color, :hoist, :mentionable] ->
         {:cont, {:ok, [{key, value}] ++ changes}}
+
+      # Значок (Р292): картинка или Unicode-эмодзи — заданное одно убирает другое; пусто — убрать.
+      {:icon_blake3, ""}, {:ok, changes} ->
+        {:cont, {:ok, [icon_blake3: nil] ++ changes}}
+
+      {:icon_blake3, hash}, {:ok, changes} ->
+        {:cont, {:ok, [icon_blake3: hash, unicode_emoji: ""] ++ changes}}
+
+      {:unicode_emoji, ""}, {:ok, changes} ->
+        {:cont, {:ok, [unicode_emoji: ""] ++ changes}}
+
+      {:unicode_emoji, emoji}, {:ok, changes} ->
+        case Kitsulan.Messages.Emoji.check(emoji) do
+          {:ok, emoji} -> {:cont, {:ok, [unicode_emoji: emoji, icon_blake3: nil] ++ changes}}
+          {:error, _} -> {:halt, {:error, Error.invalid("unicode_emoji", "один Unicode-эмодзи")}}
+        end
     end)
+  end
+
+  # Значок роли (Р292): прежний — если сменился или убран; поставленный заново тот же — лишняя ссылка.
+  defp released_icons(role, updated, attrs) do
+    old = role.icon_blake3
+    placed = Map.get(attrs, :icon_blake3)
+    placed = if is_binary(placed) and placed != "", do: placed
+
+    if(old != nil and old != updated.icon_blake3, do: [old], else: []) ++
+      if placed != nil and placed == old, do: [placed], else: []
   end
 
   defp nickname_change(_state, _actor, member, nil), do: {:ok, member.nickname}

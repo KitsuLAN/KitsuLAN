@@ -93,6 +93,7 @@ defmodule Kitsulan.Identity.V1.ProfileImageKind do
   field :PROFILE_IMAGE_KIND_INSTANCE_BACKGROUND, 8
   field :PROFILE_IMAGE_KIND_GUILD_EMOJI, 9
   field :PROFILE_IMAGE_KIND_GUILD_STICKER, 10
+  field :PROFILE_IMAGE_KIND_GUILD_ROLE_ICON, 11
 end
 
 defmodule Kitsulan.Identity.V1.User do

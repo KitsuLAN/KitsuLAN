@@ -30,11 +30,13 @@ defmodule Kitsulan.Files.ImageFields do
 
   @doc """
   Ссылки на присланные картинки: `{:ok, поставленные, атрибуты с размерами}`. Не картинка, больше
-  предела, нет файла — ошибка у своего поля, уже поставленные ссылки сняты.
+  предела, нет файла — ошибка у своего поля, уже поставленные ссылки сняты. `opts`: `max_bytes` —
+  предел (по умолчанию — картинки профиля инстанса), `static: true` — без анимации (значок роли).
   """
-  @spec ref(t(), map()) :: {:ok, [binary()], map()} | {:error, Error.t()}
-  def ref(fields, attrs) do
-    max = Instance.limits().max_profile_image_bytes
+  @spec ref(t(), map(), keyword()) :: {:ok, [binary()], map()} | {:error, Error.t()}
+  def ref(fields, attrs, opts \\ []) do
+    max = Keyword.get_lazy(opts, :max_bytes, fn -> Instance.limits().max_profile_image_bytes end)
+    static? = Keyword.get(opts, :static, false)
 
     Enum.reduce_while(fields, {:ok, [], attrs}, fn {field, sizes}, {:ok, refs, attrs} ->
       case Map.get(attrs, field) do
@@ -43,8 +45,15 @@ defmodule Kitsulan.Files.ImageFields do
 
         <<_::binary-size(32)>> = hash ->
           case Files.profile_image(hash, max, Atom.to_string(field)) do
-            {:ok, size} -> {:cont, {:ok, [hash | refs], put_size(attrs, sizes, size)}}
-            {:error, error} -> {:halt, {:error, error, refs}}
+            {:ok, %{animated: true}} when static? ->
+              error = Error.invalid(Atom.to_string(field), "картинка без анимации")
+              {:halt, {:error, error, [hash | refs]}}
+
+            {:ok, size} ->
+              {:cont, {:ok, [hash | refs], put_size(attrs, sizes, size)}}
+
+            {:error, error} ->
+              {:halt, {:error, error, refs}}
           end
 
         _other ->
