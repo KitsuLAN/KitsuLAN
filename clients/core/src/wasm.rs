@@ -358,7 +358,9 @@ pub struct Blake3 {
 impl Blake3 {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Blake3 {
-        Blake3 { hasher: blake3::Hasher::new() }
+        Blake3 {
+            hasher: blake3::Hasher::new(),
+        }
     }
 
     pub fn update(&mut self, data: &[u8]) {

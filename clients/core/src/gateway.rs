@@ -865,6 +865,10 @@ impl Gateway {
             Some(Kind::ReactionUpdated(reaction)) => {
                 Some((reaction.guild_id, reaction.channel_id, reaction.pts))
             }
+            // Сняты все реакции или все одним эмодзи (Р294).
+            Some(Kind::ReactionsCleared(cleared)) => {
+                Some((cleared.guild_id, cleared.channel_id, cleared.pts))
+            }
             Some(Kind::PinUpdated(pin)) => Some((pin.guild_id, pin.channel_id, pin.pts)),
             _ => None,
         };

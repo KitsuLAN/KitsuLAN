@@ -314,11 +314,13 @@ fn synced_passes_totp_flag_to_the_interface() {
             session_id: b"session".to_vec(),
             totp_enabled: true,
             client_build: "abc123.1".to_string(),
-            profile_images: Some(kitsulan_client_core::proto::kitsulan::identity::v1::ProfileImagesTicket {
-                blob_url: "http://files/v1/ns/kitsulan:instance/blob".to_string(),
-                passport: "p".to_string(),
-                expires_at_ms: 1,
-            }),
+            profile_images: Some(
+                kitsulan_client_core::proto::kitsulan::identity::v1::ProfileImagesTicket {
+                    blob_url: "http://files/v1/ns/kitsulan:instance/blob".to_string(),
+                    passport: "p".to_string(),
+                    expires_at_ms: 1,
+                },
+            ),
             direct_calls: vec![gw::DirectCall {
                 channel_id: 7,
                 ringing: vec![2],
@@ -330,7 +332,10 @@ fn synced_passes_totp_flag_to_the_interface() {
     let full = emitted_synced(&g.handle(20, Input::Frame(synced)));
     assert!(full.totp_enabled);
     assert_eq!(full.client_build, "abc123.1");
-    assert_eq!(full.profile_images.map(|t| t.passport).as_deref(), Some("p"));
+    assert_eq!(
+        full.profile_images.map(|t| t.passport).as_deref(),
+        Some("p")
+    );
     assert_eq!(full.direct_calls.len(), 1);
     assert_eq!(full.direct_calls[0].ringing, vec![2]);
 }
@@ -587,15 +592,17 @@ fn guild_emojis_and_stickers_from_events_stay_in_the_model() {
     let stickers = frame(
         2,
         server_frame::Kind::Event(gw::Event {
-            kind: Some(event::Kind::GuildStickersUpdated(gw::GuildStickersUpdated {
-                guild_id: GUILD,
-                stickers: vec![GuildSticker {
-                    sticker_id: 10,
+            kind: Some(event::Kind::GuildStickersUpdated(
+                gw::GuildStickersUpdated {
                     guild_id: GUILD,
-                    name: "ура".into(),
-                    ..Default::default()
-                }],
-            })),
+                    stickers: vec![GuildSticker {
+                        sticker_id: 10,
+                        guild_id: GUILD,
+                        name: "ура".into(),
+                        ..Default::default()
+                    }],
+                },
+            )),
         }),
     );
     g.handle(30, Input::Frame(emojis));
@@ -1419,6 +1426,60 @@ fn pin_updated(seq: u64, channel_id: u64, pts: u64) -> Vec<u8> {
             })),
         }),
     )
+}
+
+fn reactions_cleared(seq: u64, channel_id: u64, pts: u64) -> Vec<u8> {
+    frame(
+        seq,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::ReactionsCleared(gw::ReactionsCleared {
+                guild_id: 1,
+                channel_id,
+                message_id: 1,
+                emoji: String::new(),
+                pts,
+            })),
+        }),
+    )
+}
+
+// Снятие всех реакций (Р294) — тоже изменение канала: по `pts`, пропуск — догонка.
+#[test]
+fn reactions_cleared_is_ordered_by_pts() {
+    let mut g = gateway();
+    connect(
+        &mut g,
+        vec![ChannelState {
+            guild_id: 1,
+            channel_id: 10,
+            pts: 5,
+            last_message_id: 0,
+        }],
+    );
+    g.handle(
+        30,
+        Input::HistoryLoaded {
+            guild_id: 1,
+            channel_id: 10,
+            pts: 5,
+        },
+    );
+
+    let cleared = reactions_cleared(2, 10, 6);
+    let out = g.handle(40, Input::Frame(cleared.clone()));
+    assert_eq!(emitted_frames(&out), vec![cleared]);
+    let out = g.handle(41, Input::Frame(reactions_cleared(3, 10, 6)));
+    assert!(emitted_frames(&out).is_empty());
+
+    let out = g.handle(42, Input::Frame(reactions_cleared(4, 10, 8)));
+    assert_eq!(
+        out,
+        vec![Output::FetchChanges(Fetch {
+            guild_id: 1,
+            channel_id: 10,
+            since_pts: 6
+        })]
+    );
 }
 
 #[test]
