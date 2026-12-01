@@ -39443,11 +39443,6 @@ msgstr "Waiting for the server…"
 msgid "Not enough browser storage for this file"
 msgstr "Not enough browser storage for this file"
 
-#. A download could not start: another browser tab is downloading the same file.
-#: src/kitsulan/downloads/DownloadsButton.tsx
-msgid "Already downloading in another tab"
-msgstr "Already downloading in another tab"
-
 #. A download failed: the server keeps no copy of the file and nobody seeds it to the server.
 #: src/kitsulan/downloads/DownloadsButton.tsx
 msgid "The server has no copy — download it as a torrent"
@@ -39487,3 +39482,13 @@ msgstr "Download started — see Downloads next to the settings button"
 #: src/kitsulan/downloads/LargeDownload.ts
 msgid "Could not start the download"
 msgstr "Could not start the download"
+
+#. A download failed: the server has no such file any more (deleted or never uploaded there).
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "The file is no longer on the server"
+msgstr "The file is no longer on the server"
+
+#. A download failed: the server refused the access pass for this file.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "No access to this file"
+msgstr "No access to this file"
