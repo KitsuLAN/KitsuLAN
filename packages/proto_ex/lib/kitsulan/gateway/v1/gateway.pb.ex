@@ -489,6 +489,10 @@ defmodule Kitsulan.Gateway.V1.Synced do
     json_name: "directCalls"
 
   field :about, 18, type: Kitsulan.Identity.V1.ProfileAbout
+
+  field :instance_health, 19,
+    type: Kitsulan.Gateway.V1.InstanceHealth,
+    json_name: "instanceHealth"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -805,6 +809,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.ReactionsCleared,
     json_name: "reactionsCleared",
     oneof: 0
+
+  field :instance_health_updated, 43,
+    type: Kitsulan.Gateway.V1.InstanceHealthUpdated,
+    json_name: "instanceHealthUpdated",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ClientUpdate do
@@ -824,6 +833,30 @@ defmodule Kitsulan.Gateway.V1.ClientUpdate do
 
   field :build, 1, type: :string
   field :urgent, 2, type: :bool
+end
+
+defmodule Kitsulan.Gateway.V1.InstanceHealth do
+  @moduledoc """
+  Есть ли беда на сервере (Р298) — по проверкам состояния ядра: часы, место на
+  диске, бэкап. Подробности — в панели администратора (`/admin`). Только
+  администратору инстанса: в `Synced` и событием, когда набор бед меняется.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.InstanceHealth",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :problems, 1, repeated: true, type: :string
+end
+
+defmodule Kitsulan.Gateway.V1.InstanceHealthUpdated do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.InstanceHealthUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :health, 1, type: Kitsulan.Gateway.V1.InstanceHealth
 end
 
 defmodule Kitsulan.Gateway.V1.AccountSecurityUpdated do

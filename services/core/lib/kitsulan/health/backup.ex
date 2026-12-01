@@ -27,8 +27,9 @@ defmodule Kitsulan.Health.Backup do
   @impl true
   def name, do: :backup
 
+  # До первой проверки — «неизвестно», а не «выключено»: файлов ещё не читали.
   @impl true
-  def initial, do: evaluate(%{}, DateTime.utc_now())
+  def initial, do: %{evaluate(%{}, DateTime.utc_now()) | status: "unknown", checked_at: nil}
 
   @impl true
   def first_ms, do: 10_000

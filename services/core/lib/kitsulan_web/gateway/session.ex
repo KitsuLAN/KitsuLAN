@@ -173,6 +173,10 @@ defmodule KitsulanWeb.Gateway.Session do
     # правка между ними придёт событием и не потеряется.
     Phoenix.PubSub.subscribe(Kitsulan.PubSub, Kitsulan.Home.topic())
 
+    # Беда на сервере (Р298) — администраторам: подписка до `Sync`, как у главной.
+    if Kitsulan.Identity.admin?(args.user),
+      do: Phoenix.PubSub.subscribe(Kitsulan.PubSub, Kitsulan.Health.problems_topic())
+
     {:ok,
      %__MODULE__{
        id: args.id,
@@ -250,7 +254,9 @@ defmodule KitsulanWeb.Gateway.Session do
           {:error, _} -> nil
         end,
       # Идущие звонки в личных каналах (Р283).
-      direct_calls: Kitsulan.Direct.calls(Enum.map(direct, & &1.participant.channel_id))
+      direct_calls: Kitsulan.Direct.calls(Enum.map(direct, & &1.participant.channel_id)),
+      # Беда на сервере (Р298) — только администратору; дальше — событием.
+      instance_health: if(Kitsulan.Identity.admin?(state.user), do: Kitsulan.Health.problems())
     }
 
     frame = Wire.synced(state.id, state.user, account, guilds, ids, heads, views, home)
@@ -515,6 +521,13 @@ defmodule KitsulanWeb.Gateway.Session do
   # Поток аккаунта дошёл до версии (Р87) — следом за событием изменения.
   def handle_info({:account_version, version}, state),
     do: emit(state, Wire.stream_version(:account, state.user.id, version))
+
+  # Беда на сервере появилась или ушла (Р298) — только сессиям администраторов, мимолётное:
+  # пропущенное придёт в `Synced`.
+  def handle_info({:instance_health, problems}, state) do
+    ephemeral(state, Wire.instance_health_updated(problems))
+    {:noreply, state}
+  end
 
   # На сервере новая сборка веб-клиента (Р279) — мимолётное: пропущенное придёт в `Synced`.
   def handle_info({:client_update, build, urgent}, state) do

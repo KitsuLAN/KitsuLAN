@@ -11,13 +11,14 @@ defmodule Kitsulan.Audit do
   alias Kitsulan.{Repo, Snowflake}
 
   @scopes %{instance: 1, guild: 2}
-  @sources %{rpc: 1, cli: 2, server: 3}
+  @sources %{rpc: 1, cli: 2, server: 3, panel: 4}
 
   @typedoc """
-  Кто действует: человек командой (Connect), администратор CLI на сервере или сам сервер по сроку
-  (уборка, например надгробие удалённой учётной записи, Р287).
+  Кто действует: человек командой (Connect), администратор в панели администратора (Р298),
+  администратор CLI на сервере или сам сервер по сроку (уборка, например надгробие удалённой
+  учётной записи, Р287).
   """
-  @type actor :: {:rpc, non_neg_integer()} | :cli | :server
+  @type actor :: {:rpc, non_neg_integer()} | {:panel, non_neg_integer()} | :cli | :server
 
   @type entry :: %{
           optional(:target_kind) => String.t(),
@@ -40,6 +41,7 @@ defmodule Kitsulan.Audit do
     {actor_id, source} =
       case actor do
         {:rpc, user_id} -> {user_id, :rpc}
+        {:panel, user_id} -> {user_id, :panel}
         :cli -> {nil, :cli}
         :server -> {nil, :server}
       end

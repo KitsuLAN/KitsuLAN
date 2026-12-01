@@ -30,6 +30,14 @@ config :kitsulan, KitsulanWeb.Endpoint,
   pubsub_server: Kitsulan.PubSub,
   live_view: [signing_salt: "VtZupI1B"]
 
+# Стили панели администратора (Р298): Tailwind v4, классы — из шаблонов панели.
+config :tailwind,
+  version: "4.1.18",
+  admin: [
+    args: ~w(--input=assets/admin.css --output=priv/static/admin/app.css),
+    cd: Path.expand("..", __DIR__)
+  ]
+
 # Configure Elixir's Logger
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",

@@ -50,6 +50,13 @@ defmodule Kitsulan.MixProject do
       {:bandit, "~> 1.5"},
       {:argon2_elixir, "~> 4.1"},
       {:req, "~> 0.5"},
+      # Панель администратора (Р298): страницы на сервере по образцу fluxer_admin, живые по событиям.
+      {:phoenix_live_view, "~> 1.2"},
+      {:phoenix_html, "~> 4.4"},
+      # Стили панели — Tailwind отдельной программой, без Node (mix tailwind.install).
+      {:tailwind, "~> 0.5.2", runtime: Mix.env() == :dev},
+      # Разбор HTML в тестах LiveView.
+      {:lazy_html, "~> 0.1.16", only: :test},
       # WebSocket-клиент для тестов шлюза.
       {:mint_web_socket, "~> 1.0", only: :test},
       # Сгенерированный контракт (proto/kitsulan/*/v1), tools/proto/generate.sh.
@@ -69,6 +76,10 @@ defmodule Kitsulan.MixProject do
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
+      # Стили панели администратора (Р298): в релиз — сжатые.
+      "assets.setup": ["tailwind.install --if-missing"],
+      "assets.build": ["tailwind admin"],
+      "assets.deploy": ["tailwind admin --minify"],
       precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
     ]
   end

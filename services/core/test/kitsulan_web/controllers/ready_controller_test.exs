@@ -5,6 +5,8 @@ defmodule KitsulanWeb.ReadyControllerTest do
   import Ecto.Query
 
   test "GET /readyz: база принимает запись, не настроенное — не мешает", %{conn: conn} do
+    # Бэкап проверен — «выключено», а не «ещё не проверяли».
+    %{status: "off"} = Kitsulan.Health.check_now(:backup)
     body = conn |> get(~p"/readyz") |> json_response(200)
 
     assert %{"status" => "ready", "database" => "ok", "files" => "off"} = body

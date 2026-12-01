@@ -1,0 +1,78 @@
+defmodule KitsulanWeb.Admin.SessionController do
+  @moduledoc """
+  Вход в панель администратора и выход (Р298, `KitsulanWeb.Admin.Auth`): имя и пароль, затем, если
+  включён, код из приложения. Попытки считает тот же предел, что у входа в клиенте (Р151).
+  Не администратору сессия не остаётся: устройство тут же отзывается.
+  """
+
+  use KitsulanWeb, :controller
+
+  alias Kitsulan.{Error, Identity}
+  alias Kitsulan.Identity.Username
+  alias KitsulanWeb.Admin.Auth
+  alias KitsulanWeb.Rpc.Limits
+
+  plug :put_view, html: KitsulanWeb.Admin.SessionHTML
+  plug :put_layout, false
+
+  def new(conn, _params) do
+    case Auth.current(get_session(conn, Auth.session_key())) do
+      {:ok, _user, _device} -> redirect(conn, to: ~p"/admin")
+      :error -> render(conn, :login, error: nil, username: "")
+    end
+  end
+
+  def create(conn, %{"username" => username, "password" => password}) do
+    device = %{name: Auth.device_name(), client_kind: :web, client_version: ""}
+
+    with :ok <- Limits.check(:login, remote_ip(conn), Username.normalize(username)),
+         {:ok, result} <- Identity.login(username, password, device) do
+      case result do
+        %{second_factor: challenge} ->
+          render(conn, :code, error: nil, ticket: challenge.ticket)
+
+        %{user: user, session: session} ->
+          finish(conn, user, session)
+      end
+    else
+      {:error, %Error{} = error} ->
+        conn |> put_status(401) |> render(:login, error: error.message, username: username)
+    end
+  end
+
+  def code(conn, %{"ticket" => ticket, "code" => code}) do
+    with :ok <- Limits.check(:second_factor, remote_ip(conn)),
+         {:ok, %{user: user, session: session}} <- Identity.login_second_factor(ticket, code) do
+      finish(conn, user, session)
+    else
+      {:error, %Error{} = error} ->
+        conn |> put_status(401) |> render(:code, error: error.message, ticket: ticket)
+    end
+  end
+
+  def delete(conn, _params) do
+    case Auth.current(get_session(conn, Auth.session_key())) do
+      {:ok, _user, device} -> Identity.logout(device)
+      :error -> :ok
+    end
+
+    conn |> configure_session(drop: true) |> redirect(to: ~p"/admin/login")
+  end
+
+  # Сессия — только администратору; иначе её устройство тут же отзывается.
+  defp finish(conn, user, session) do
+    case KitsulanWeb.Connect.authorize(:admin, user) do
+      :ok ->
+        conn
+        |> configure_session(renew: true)
+        |> put_session(Auth.session_key(), session.token)
+        |> redirect(to: ~p"/admin")
+
+      {:error, %Error{} = error} ->
+        Identity.logout(session.device)
+        conn |> put_status(403) |> render(:login, error: error.message, username: user.username)
+    end
+  end
+
+  defp remote_ip(conn), do: conn.remote_ip |> :inet.ntoa() |> to_string()
+end
