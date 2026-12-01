@@ -32,19 +32,35 @@ defmodule Kitsulan.Files.Holds do
   @doc """
   Кто занял больше всех квоты больших файлов (для панели администратора, Р299): `[{id, байты}]` людей
   (`:user`) или сообществ (`:guild`), больше первыми. Считается, как в `check/3`: файл — один раз,
-  закреплённые, после срока и вне квоты — не в счёт.
+  закреплённые, после срока и вне квоты — не в счёт; у сообществ — и файлы их релизов (Р307).
   """
   @spec top(:user | :guild, pos_integer()) :: [{non_neg_integer(), non_neg_integer()}]
   def top(kind, limit) do
     owner = if kind == :user, do: :user_id, else: :guild_id
     now = NaiveDateTime.utc_now()
 
-    files =
+    held =
       from h in "held_files",
         where: h.until > ^now and not h.pinned and not h.outside_quota,
         where: not is_nil(field(h, ^owner)),
-        distinct: true,
         select: %{owner: field(h, ^owner), namespace: h.namespace, blake3: h.blake3, size: h.size}
+
+    # Файлы релизов (Р307) — в квоте сообщества, как в `check_release/2`; `union` — каждый файл один раз.
+    files =
+      if kind == :guild do
+        released =
+          from f in "release_files",
+            select: %{
+              owner: f.guild_id,
+              namespace: fragment("'kitsulan:public:' || ?::text", f.guild_id),
+              blake3: f.blake3,
+              size: f.size
+            }
+
+        union(held, ^released)
+      else
+        distinct(held, true)
+      end
 
     Repo.all(
       from f in subquery(files),

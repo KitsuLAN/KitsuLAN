@@ -280,13 +280,31 @@ defmodule KitsulanWeb.Admin.FilesTest do
     held!(ctx.owner_id, ctx.guild_id, 3, 2_000_000)
     held!(ctx.owner_id, ctx.guild_id, 4, 9_000_000, in_s: -60)
 
+    # Файлы релизов (Р307) — в квоте сообщества, не человека; файл двух версий — один раз.
+    Repo.insert_all("release_files", [
+      %{
+        guild_id: ctx.guild_id,
+        name: "r",
+        seq: 1,
+        blake3: :binary.copy(<<5>>, 32),
+        size: 1_000_000
+      },
+      %{
+        guild_id: ctx.guild_id,
+        name: "r",
+        seq: 2,
+        blake3: :binary.copy(<<5>>, 32),
+        size: 1_000_000
+      }
+    ])
+
     assert Holds.top(:user, 10) == [{ctx.user_id, 3_000_000}, {ctx.owner_id, 2_000_000}]
-    assert Holds.top(:guild, 10) == [{ctx.guild_id, 5_000_000}]
+    assert Holds.top(:guild, 10) == [{ctx.guild_id, 6_000_000}]
 
     {:ok, view, _html} = live(conn, ~p"/admin/files")
     people = view |> element("#top-people") |> render()
     assert people =~ ~r/@fox.*2,9 МиБ.*@owner.*1,9 МиБ/s
-    assert view |> element("#top-guilds") |> render() =~ "4,8 МиБ"
+    assert view |> element("#top-guilds") |> render() =~ "5,7 МиБ"
   end
 
   test "бюджет узла — в журнал инстанса «было → стало»; ничего не поменялось — без записи", ctx do
