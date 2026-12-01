@@ -284,6 +284,14 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		mention_roles: message.mentionRoleIds.map(id),
 		attachments: attachments(message, known),
 		embeds: embeds(message, known),
+		// Стикеры (Р292): картинку Fluxer строит по id (`/stickers/{id}` ядра).
+		...(message.stickers.length > 0 && {
+			stickers: message.stickers.map((sticker) => ({
+				id: id(sticker.stickerId),
+				name: sticker.name,
+				animated: sticker.animated,
+			})),
+		}),
 		...(nonce !== undefined && {nonce}),
 		...(reply !== undefined && {
 			message_reference: messageReference(message, reply),

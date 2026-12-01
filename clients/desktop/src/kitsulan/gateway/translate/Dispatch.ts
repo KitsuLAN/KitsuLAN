@@ -11,6 +11,7 @@ import type {PresenceRecord} from '@app/features/gateway/types/GatewayPresenceTy
 import type {GuildCountsUpdatePayload} from '@app/features/guild/events/GuildCountsUpdate';
 import type {GuildDeletePayload} from '@app/features/guild/events/GuildDelete';
 import type {GuildEmojisUpdatePayload} from '@app/features/guild/events/GuildEmojisUpdate';
+import type {GuildStickersUpdatePayload} from '@app/features/guild/events/GuildStickersUpdate';
 import type {GuildMemberAddPayload} from '@app/features/guild/events/GuildMemberAdd';
 import type {GuildMemberListUpdatePayload} from '@app/features/guild/events/GuildMemberListUpdate';
 import type {GuildMemberRemovePayload} from '@app/features/guild/events/GuildMemberRemove';
@@ -104,6 +105,7 @@ interface DispatchDataMap {
 	GUILD_ROLE_UPDATE: GuildRoleUpdatePayload;
 	GUILD_ROLE_DELETE: GuildRoleDeletePayload;
 	GUILD_EMOJIS_UPDATE: GuildEmojisUpdatePayload;
+	GUILD_STICKERS_UPDATE: GuildStickersUpdatePayload;
 	GUILD_MEMBER_ADD: GuildMemberAddPayload;
 	GUILD_MEMBER_UPDATE: GuildMemberUpdatePayload;
 	GUILD_MEMBER_REMOVE: GuildMemberRemovePayload;

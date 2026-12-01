@@ -434,7 +434,7 @@ const InputButtonsContent = observer(() => {
 				data-flx="user.advanced-settings-tab.switch-group-item.media-button"
 			/>
 			)}
-			{KitsulanCapabilities.expressions && (
+			{KitsulanCapabilities.stickers && (
 			<SwitchGroupItem
 				label={i18n._(SHOW_STICKERS_BUTTON_DESCRIPTOR)}
 				value={Accessibility.showStickersButton}

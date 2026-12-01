@@ -16,7 +16,10 @@ import {
 } from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import type {ChannelOverwrite, Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
-import type {GuildEmoji as WireGuildEmoji} from '@fluxer/schema/src/domains/guild/GuildEmojiSchemas';
+import type {
+	GuildEmoji as WireGuildEmoji,
+	GuildSticker as WireGuildSticker,
+} from '@fluxer/schema/src/domains/guild/GuildEmojiSchemas';
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
 import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
 import type {GuildRole} from '@fluxer/schema/src/domains/guild/GuildRoleSchemas';
@@ -28,6 +31,7 @@ import {
 	ChannelKind,
 	type Guild,
 	type GuildEmoji,
+	type GuildSticker,
 	type Member,
 	OverwriteTarget,
 	type PermissionOverwrite,
@@ -212,12 +216,22 @@ export type GuildParts = Pick<
 	| 'channels'
 	| 'roles'
 	| 'emojis'
+	| 'stickers'
 	| 'selfMember'
 	| 'memberCount'
 	| 'onlineCount'
 	| 'channelStates'
 	| 'voiceStates'
 >;
+
+/** Стикер сообщества (Р292) — `GuildSticker` Fluxer: картинку он строит по id (`/stickers/{id}`). */
+export const guildSticker = (sticker: GuildSticker): WireGuildSticker => ({
+	id: id(sticker.stickerId),
+	name: sticker.name,
+	description: sticker.description,
+	tags: [...sticker.tags],
+	animated: sticker.animated,
+});
 
 /** Свой эмодзи (Р292) — `GuildEmoji` Fluxer: картинку он строит по id (`/emojis/{id}` ядра). */
 export const guildEmoji = (emoji: GuildEmoji): WireGuildEmoji => ({
@@ -263,7 +277,7 @@ export function guildReadyData(snapshot: GuildParts, self: User | undefined): Gu
 		channels: guildChannels(snapshot.channels, snapshot.channelStates),
 		roles: snapshot.roles.map(role),
 		emojis: snapshot.emojis.map(guildEmoji),
-		stickers: [],
+		stickers: snapshot.stickers.map(guildSticker),
 		members: selfMember !== undefined && self !== undefined ? [guildMember(selfMember, userCard(self))] : [],
 		member_count: snapshot.memberCount,
 		online_count: snapshot.onlineCount,

@@ -326,6 +326,17 @@ impl<S: Store> Model<S> {
             Kind::RoleDeleted(e) => self.update_structure(&mut batch, e.guild_id, |structure| {
                 structure.roles.retain(|r| r.role_id != e.role_id);
             }),
+            // Свои эмодзи и стикеры (Р292) — часть структуры: список целиком.
+            Kind::GuildEmojisUpdated(e) => {
+                self.update_structure(&mut batch, e.guild_id, |structure| {
+                    structure.emojis = e.emojis.clone();
+                })
+            }
+            Kind::GuildStickersUpdated(e) => {
+                self.update_structure(&mut batch, e.guild_id, |structure| {
+                    structure.stickers = e.stickers.clone();
+                })
+            }
             Kind::StreamVersion(version) => match StreamKind::try_from(version.kind) {
                 Ok(StreamKind::Account) => self.advance_account(version.version),
                 Ok(StreamKind::Guild) => self.update_meta(&mut batch, version.id, |meta| {
@@ -364,6 +375,8 @@ impl<S: Store> Model<S> {
             guild: Some(guild.clone()),
             channels: snapshot.channels.clone(),
             roles: snapshot.roles.clone(),
+            emojis: snapshot.emojis.clone(),
+            stickers: snapshot.stickers.clone(),
         };
         batch.put(guild_key(id, STRUCTURE), structure.encode_to_vec());
         // Лобби снимок несёт целиком.

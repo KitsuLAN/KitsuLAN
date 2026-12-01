@@ -1336,11 +1336,12 @@ export default () => {
 			webSocketServer: false,
 			historyApiFallback: true,
 			allowedHosts: 'all',
-			// KitsuLAN: команды, шлюз и картинки эмодзи — к ядру, как будет, когда ядро само раздаёт
-			// веб-клиент (Ш9): клиент считает своим инстансом адрес, с которого его открыли.
+			// KitsuLAN: команды, шлюз, картинки эмодзи Twemoji, свои эмодзи и стикеры по id (Р292) — к
+			// ядру, как будет, когда ядро само раздаёт веб-клиент (Ш9): клиент считает своим инстансом
+			// адрес, с которого его открыли.
 			proxy: [
 				{
-					context: ['/rpc', '/gateway', '/health', '/emoji'],
+					context: ['/rpc', '/gateway', '/health', '/emoji/', '/emojis/', '/stickers/'],
 					target: process.env.KITSULAN_CORE_URL || 'http://localhost:4000',
 					ws: true,
 					changeOrigin: true,

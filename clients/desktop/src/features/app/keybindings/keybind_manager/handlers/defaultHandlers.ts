@@ -501,7 +501,7 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'gifs'});
 	});
 	host.register('chat_toggle_sticker', ({type}) => {
-		if (type !== 'press' || !host.currentChannelId || !KitsulanCapabilities.expressions) return;
+		if (type !== 'press' || !host.currentChannelId || !KitsulanCapabilities.stickers) return;
 		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'stickers'});
 	});

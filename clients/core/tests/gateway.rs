@@ -193,6 +193,8 @@ fn structure(channels: &[(u64, &str)]) -> gw::GuildStructure {
             })
             .collect(),
         roles: vec![],
+        emojis: vec![],
+        stickers: vec![],
     }
 }
 
@@ -552,6 +554,64 @@ fn structure_events_and_versions_update_the_model() {
         sent(&out).as_slice(),
         [client_frame::Kind::Sync(sync)] if sync.account_version == 7
     ));
+}
+
+#[test]
+fn guild_emojis_and_stickers_from_events_stay_in_the_model() {
+    use kitsulan_client_core::proto::kitsulan::guild::v1::{GuildEmoji, GuildSticker};
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    g.handle(
+        20,
+        Input::Frame(synced_with(5, 3, Some(structure(&[(70, "общий")])))),
+    );
+
+    // Свои эмодзи и стикеры (Р292) — событием, списком целиком.
+    let emojis = frame(
+        1,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::GuildEmojisUpdated(gw::GuildEmojisUpdated {
+                guild_id: GUILD,
+                emojis: vec![GuildEmoji {
+                    emoji_id: 9,
+                    guild_id: GUILD,
+                    name: "fox".into(),
+                    animated: true,
+                    ..Default::default()
+                }],
+            })),
+        }),
+    );
+    let stickers = frame(
+        2,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::GuildStickersUpdated(gw::GuildStickersUpdated {
+                guild_id: GUILD,
+                stickers: vec![GuildSticker {
+                    sticker_id: 10,
+                    guild_id: GUILD,
+                    name: "ура".into(),
+                    ..Default::default()
+                }],
+            })),
+        }),
+    );
+    g.handle(30, Input::Frame(emojis));
+    g.handle(31, Input::Frame(stickers));
+    g.handle(
+        32,
+        Input::Frame(stream_version(3, gw::StreamKind::Guild, GUILD, 5)),
+    );
+
+    // Разница без структуры — эмодзи и стикеры из модели.
+    resync(&mut g, 100);
+    let full = emitted_synced(&g.handle(140, Input::Frame(synced_with(5, 5, None))));
+    let structure = full.guilds[0].structure.as_ref().expect("структура");
+    assert_eq!(structure.emojis[0].name, "fox");
+    assert!(structure.emojis[0].animated);
+    assert_eq!(structure.stickers[0].name, "ура");
 }
 
 #[test]

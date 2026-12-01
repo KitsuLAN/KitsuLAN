@@ -110,7 +110,7 @@ export type ExpressionPickerTabType = 'gifs' | 'memes' | 'stickers' | 'emojis';
 
 // KitsuLAN: вкладки, которые есть у ядра: GIF и медиа — Capabilities.gifsAndMedia, стикеры — expressions.
 export const kitsulanPickerTab = (type: ExpressionPickerTabType): boolean =>
-	type === 'emojis' || (type === 'stickers' ? KitsulanCapabilities.expressions : KitsulanCapabilities.gifsAndMedia);
+	type === 'emojis' || (type === 'stickers' ? KitsulanCapabilities.stickers : KitsulanCapabilities.gifsAndMedia);
 
 interface ExpressionPickerCategory {
 	type: ExpressionPickerTabType;

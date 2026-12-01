@@ -173,7 +173,7 @@ export const TextareaPlusMenu = observer(
 									{i18n._(SHOW_MEDIA_BUTTON_DESCRIPTOR)}
 								</CheckboxItem>
 								)}
-								{KitsulanCapabilities.expressions && (
+								{KitsulanCapabilities.stickers && (
 								<CheckboxItem
 									checked={showStickersButton}
 									onCheckedChange={(checked) => AccessibilityCommands.update({showStickersButton: checked})}
