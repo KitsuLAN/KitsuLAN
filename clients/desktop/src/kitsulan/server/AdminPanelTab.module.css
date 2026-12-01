@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.title {
+	margin: 0;
+	color: var(--text-primary);
+	font-size: 1.25rem;
+	font-weight: 600;
+}
+
+/* Беды сервера — списком с точками. */
+.problems {
+	margin: 0.25rem 0 0;
+	padding-left: 1.25rem;
+	list-style: disc;
+	color: var(--text-primary);
+}
