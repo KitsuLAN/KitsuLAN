@@ -347,6 +347,20 @@ async fn post_proto(url: &str, token: &str, body: &[u8]) -> Result<Vec<u8>, Fetc
     Ok(Uint8Array::new(&buffer).to_vec())
 }
 
+/// Проверить ответ узла Kitsunebi `…/verified` на запрос байтов `start..end` по адресу файла
+/// (Р301): данные целых групп по 16 КиБ или ошибка — байты не те.
+#[wasm_bindgen(js_name = verifyRange)]
+pub fn verify_range(
+    root: &[u8],
+    size: u64,
+    start: u64,
+    end: u64,
+    encoded: &[u8],
+) -> Result<Vec<u8>, JsError> {
+    crate::files::verify_range(root, size, start, end, encoded)
+        .map_err(|reason| JsError::new(&reason))
+}
+
 /// BLAKE3 файла (Ш6б, Р214) — тот же адрес, что у Kitsunebi: до загрузки большого файла клиент
 /// спрашивает узел, нет ли его уже в неймспейсе. Байты подаются частями — файл не читается целиком.
 #[wasm_bindgen]

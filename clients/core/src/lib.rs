@@ -8,9 +8,11 @@
 //!   пропуск.
 //! - [`model`] — модель потоков аккаунта и структуры сообществ с версиями (Ш5.3в) поверх
 //!   хранилища [`store`]; в браузере — в памяти (Р107).
+//! - [`files`] — проверка ответов узла Kitsunebi по адресу файла (Р301, общий код — `kitsunebi-core`).
 //! - драйвер браузера (`wasm`) — WebSocket, таймеры и `fetch` вокруг машины состояний.
 
 pub mod channels;
+pub mod files;
 pub mod gateway;
 pub mod model;
 pub mod proto;
