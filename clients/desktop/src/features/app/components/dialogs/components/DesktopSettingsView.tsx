@@ -52,6 +52,8 @@ import {
 import userSettingsStyles from '@app/features/user/components/modals/UserSettingsModal.module.css';
 import {getSettingsTabComponent} from '@app/features/user/components/settings_utils/DesktopSettingsTabs';
 import type {SettingsTab} from '@app/features/user/components/settings_utils/SettingsConstants';
+import HomeStore from '@app/kitsulan/home/HomeStore';
+import {SERVER_ATTENTION_DESCRIPTOR} from '@app/kitsulan/server/AdminPanelTab';
 import {
 	getCategoryLabel,
 	getSectionIdsForTab,
@@ -589,7 +591,10 @@ export const DesktopSettingsView: React.FC<DesktopSettingsViewProps> = observer(
 																	attentionLabel={
 																		tab.type === 'privacy_safety' && privacySetupPending
 																			? i18n._(PRIVACY_REVIEW_NEEDED_DESCRIPTOR)
-																			: undefined
+																			: // KitsuLAN: на сервере беда — точка у «Панель администратора» (Р298).
+																				tab.type === 'kitsulan_admin_panel' && HomeStore.serverNeedsAttention
+																				? i18n._(SERVER_ATTENTION_DESCRIPTOR)
+																				: undefined
 																	}
 																	onClick={() => handleTabSelect(tab.type)}
 																	onRequestContentFocus={focusContentPanel}

@@ -39427,3 +39427,48 @@ msgstr "Виден на экране входа и в колонке инста�
 #: src/kitsulan/home/InstanceImages.tsx
 msgid "Behind the sign-in and registration forms."
 msgstr "За формами входа и регистрации."
+
+#. Heading of the server admin panel settings tab.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Admin panel"
+msgstr "Панель администратора"
+
+#. Explanation at the top of the server admin panel settings tab.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "The admin panel opens in the browser: server state, settings, people and the audit log. Sign in with this account; if you use a code from an authenticator app, it is asked there too."
+msgstr "Панель администратора открывается в браузере: состояние сервера, настройки, люди и журнал. Войдите этой же учётной записью; если у вас вход с кодом из приложения, он понадобится и там."
+
+#. Button: open the server admin panel in the browser.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Open admin panel"
+msgstr "Открыть панель администратора"
+
+#. Server health: no problems found.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "The server checks are fine."
+msgstr "Проверки сервера в порядке."
+
+#. Server health: a list of failing checks follows.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "The server needs attention:"
+msgstr "Серверу нужно внимание:"
+
+#. Server health problem: the server clock drifts.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Clock is off"
+msgstr "Часы расходятся"
+
+#. Server health problem: little free disk space.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Disk is almost full"
+msgstr "Диск почти заполнен"
+
+#. Server health problem: the backup failed or has not run for too long.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Backup failed or is overdue"
+msgstr "Бэкап не удался или давно не делался"
+
+#. Screen reader text for the red dot on the admin panel settings item and the settings button when a server check fails.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "The server needs attention"
+msgstr "Серверу нужно внимание"

@@ -39427,3 +39427,48 @@ msgstr "Shown on the sign-in screen and in the instance column."
 #: src/kitsulan/home/InstanceImages.tsx
 msgid "Behind the sign-in and registration forms."
 msgstr "Behind the sign-in and registration forms."
+
+#. Heading of the server admin panel settings tab.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Admin panel"
+msgstr "Admin panel"
+
+#. Explanation at the top of the server admin panel settings tab.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "The admin panel opens in the browser: server state, settings, people and the audit log. Sign in with this account; if you use a code from an authenticator app, it is asked there too."
+msgstr "The admin panel opens in the browser: server state, settings, people and the audit log. Sign in with this account; if you use a code from an authenticator app, it is asked there too."
+
+#. Button: open the server admin panel in the browser.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Open admin panel"
+msgstr "Open admin panel"
+
+#. Server health: no problems found.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "The server checks are fine."
+msgstr "The server checks are fine."
+
+#. Server health: a list of failing checks follows.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "The server needs attention:"
+msgstr "The server needs attention:"
+
+#. Server health problem: the server clock drifts.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Clock is off"
+msgstr "Clock is off"
+
+#. Server health problem: little free disk space.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Disk is almost full"
+msgstr "Disk is almost full"
+
+#. Server health problem: the backup failed or has not run for too long.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "Backup failed or is overdue"
+msgstr "Backup failed or is overdue"
+
+#. Screen reader text for the red dot on the admin panel settings item and the settings button when a server check fails.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "The server needs attention"
+msgstr "The server needs attention"

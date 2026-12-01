@@ -472,6 +472,8 @@ impl<S: Store> Model<S> {
             direct_calls: synced.direct_calls,
             // Свои «о себе» и местоимения (Р293) — сервер шлёт их в каждом `Synced`.
             about: synced.about,
+            // Беда на сервере (Р298) — администратору, в каждом `Synced`.
+            instance_health: synced.instance_health,
         }
     }
 
