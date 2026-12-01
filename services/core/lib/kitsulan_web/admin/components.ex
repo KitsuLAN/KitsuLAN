@@ -9,6 +9,11 @@ defmodule KitsulanWeb.Admin.Components do
 
   use Phoenix.Component
 
+  use Phoenix.VerifiedRoutes,
+    endpoint: KitsulanWeb.Endpoint,
+    router: KitsulanWeb.Router,
+    statics: KitsulanWeb.static_paths()
+
   import KitsulanWeb.Admin.Text, only: [t: 1]
 
   @doc "Заголовок страницы с пояснением."
@@ -272,6 +277,21 @@ defmodule KitsulanWeb.Admin.Components do
   @spec display_name(map()) :: String.t()
   def display_name(%{display_name: name, username: username}),
     do: if(name in [nil, ""], do: username, else: name)
+
+  @doc "Ссылка на карточку человека: имя и `@имя_пользователя`."
+  attr :user, :map, required: true
+
+  def person_link(assigns) do
+    ~H"""
+    <.link
+      navigate={~p"/admin/people/#{@user.id}"}
+      class="flex flex-col rounded hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+    >
+      <span class="font-medium wrap-anywhere">{display_name(@user)}</span>
+      <span class="text-xs text-neutral-500 wrap-anywhere">@{@user.username}</span>
+    </.link>
+    """
+  end
 
   @doc "Пометки человека (`Kitsulan.Admin.user_view/0`): администратор, отключён, удаляется, вы."
   attr :view, :map, required: true

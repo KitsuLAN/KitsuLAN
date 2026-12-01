@@ -8,6 +8,7 @@ defmodule Kitsulan.Admin do
   import Ecto.Query
 
   alias Kitsulan.{Audit, Error, Identity, Instance, Repo}
+  alias Kitsulan.Guilds.{Channel, Guild, Member}
   alias Kitsulan.Identity.{Credential, Device, User, Username}
   alias Kitsulan.Instance.Settings
 
@@ -71,8 +72,8 @@ defmodule Kitsulan.Admin do
 
   defp guilds_of(user_id) do
     Repo.all(
-      from m in Kitsulan.Guilds.Member.of_user(user_id),
-        join: g in Kitsulan.Guilds.Guild,
+      from m in Member.of_user(user_id),
+        join: g in Guild,
         on: g.id == m.guild_id,
         order_by: g.name,
         select: %{id: g.id, name: g.name, owner: g.owner_id == ^user_id, joined_at: m.joined_at}
@@ -271,6 +272,153 @@ defmodule Kitsulan.Admin do
   end
 
   defp keep_an_admin(_user, true), do: :ok
+
+  # --- Сообщества ---
+
+  @typedoc "Сообщество глазами администратора: владелец, сколько участников и каналов (без категорий)."
+  @type guild_view :: %{
+          guild: Guild.t(),
+          owner: User.t() | nil,
+          members: non_neg_integer(),
+          channels: non_neg_integer()
+        }
+
+  @doc """
+  Сообщества сервера (Р298) по началу имени или по id, страницами по id. Удалённые, но ещё не
+  убранные (`Guild.deleted_at`) — тоже: панель их помечает.
+  """
+  @spec list_guilds(String.t(), non_neg_integer(), non_neg_integer()) :: [guild_view()]
+  def list_guilds(query, limit, after_id) do
+    limit = if limit == 0, do: 100, else: min(limit, @max_limit)
+    query = String.trim(query)
+    prefix = String.downcase(query) <> "%"
+    by_name = dynamic([g], like(fragment("lower(?)", g.name), ^prefix))
+
+    matches =
+      case {query, Integer.parse(query)} do
+        {"", _} -> dynamic(true)
+        {_, {id, ""}} -> dynamic([g], g.id == ^id or ^by_name)
+        _ -> by_name
+      end
+
+    Repo.all(
+      from g in Guild,
+        where: g.id > ^after_id,
+        where: ^matches,
+        order_by: g.id,
+        limit: ^limit
+    )
+    |> guild_views()
+  end
+
+  @doc """
+  Карточка сообщества для панели (Р298): вид, каналы (категории — тоже, по месту) и наследники
+  владения (Р288) по очереди.
+  """
+  @spec guild(non_neg_integer()) ::
+          {:ok, %{view: guild_view(), channels: [Channel.t()], heirs: [User.t()]}}
+          | {:error, Error.t()}
+  def guild(guild_id) do
+    case Repo.get(Guild, guild_id) do
+      nil ->
+        {:error, Error.new(:not_found, "нет такого сообщества")}
+
+      guild ->
+        channels =
+          Repo.all(
+            from c in Channel,
+              where: c.guild_id == ^guild_id and is_nil(c.deleted_at),
+              order_by: [c.position, c.id]
+          )
+
+        heirs = Repo.all(from u in User, where: u.id in ^guild.heir_ids) |> Map.new(&{&1.id, &1})
+
+        {:ok,
+         %{
+           view: hd(guild_views([guild])),
+           channels: channels,
+           heirs: for(id <- guild.heir_ids, heirs[id], do: heirs[id])
+         }}
+    end
+  end
+
+  @doc "Участники сообщества страницами по id человека."
+  @spec guild_members(non_neg_integer(), non_neg_integer(), non_neg_integer()) :: [
+          %{user: User.t(), nickname: String.t(), joined_at: DateTime.t()}
+        ]
+  def guild_members(guild_id, limit, after_id) do
+    Repo.all(
+      from m in Member,
+        join: u in User,
+        on: u.id == m.user_id,
+        where: m.guild_id == ^guild_id and m.user_id > ^after_id,
+        order_by: m.user_id,
+        limit: ^min(limit, @max_limit),
+        select: %{user: u, nickname: m.nickname, joined_at: m.joined_at}
+    )
+  end
+
+  defp guild_views([]), do: []
+
+  defp guild_views(guilds) do
+    ids = Enum.map(guilds, & &1.id)
+
+    members =
+      Repo.all(
+        from m in Member,
+          where: m.guild_id in ^ids,
+          group_by: m.guild_id,
+          select: {m.guild_id, count()}
+      )
+      |> Map.new()
+
+    channels =
+      Repo.all(
+        from c in Channel,
+          where: c.guild_id in ^ids and is_nil(c.deleted_at) and c.kind != :category,
+          group_by: c.guild_id,
+          select: {c.guild_id, count()}
+      )
+      |> Map.new()
+
+    owners = users_by_id(Enum.map(guilds, & &1.owner_id))
+
+    for guild <- guilds do
+      %{
+        guild: guild,
+        owner: owners[guild.owner_id],
+        members: Map.get(members, guild.id, 0),
+        channels: Map.get(channels, guild.id, 0)
+      }
+    end
+  end
+
+  defp users_by_id(ids),
+    do: Repo.all(from u in User, where: u.id in ^Enum.uniq(ids)) |> Map.new(&{&1.id, &1})
+
+  # --- Журнал ---
+
+  @doc """
+  Журнал для панели (Р298): записи `Kitsulan.Audit.entries/2` и люди — кто действовал (`actor`) и
+  над кем, если цель — человек (`target_user`); сервер и CLI — `nil`.
+  """
+  @spec journal(Audit.scope(), keyword()) :: [map()]
+  def journal(scope, opts) do
+    entries = Audit.entries(scope, opts)
+
+    users =
+      users_by_id(
+        for entry <- entries,
+            id <- [entry.actor_id, entry.target_kind == "user" and entry.target_id],
+            is_integer(id),
+            do: id
+      )
+
+    for entry <- entries do
+      target = if entry.target_kind == "user", do: users[entry.target_id]
+      Map.merge(entry, %{actor: users[entry.actor_id], target_user: target})
+    end
+  end
 
   # --- Настройки администрирования ---
 

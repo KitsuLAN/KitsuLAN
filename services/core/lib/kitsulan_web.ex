@@ -60,6 +60,18 @@ defmodule KitsulanWeb do
     end
   end
 
+  @doc "Составные части страниц панели со своим состоянием — например, журнал страницами."
+  def admin_live_component do
+    quote do
+      use Phoenix.LiveComponent
+
+      import KitsulanWeb.Admin.Components
+      import KitsulanWeb.Admin.Text, only: [t: 1, t: 2]
+
+      unquote(verified_routes())
+    end
+  end
+
   @doc "Страницы панели администратора без LiveView — вход."
   def admin_html do
     quote do

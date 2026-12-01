@@ -20,6 +20,8 @@ defmodule KitsulanWeb.Admin.Layouts do
      [
        {:overview, :nav_overview, "/admin"},
        {:people, :nav_people, "/admin/people"},
+       {:guilds, :nav_guilds, "/admin/guilds"},
+       {:journal, :nav_journal, "/admin/journal"},
        {:settings, :nav_settings, "/admin/settings"}
      ]}
   ]

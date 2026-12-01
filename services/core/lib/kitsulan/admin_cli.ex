@@ -200,6 +200,7 @@ defmodule Kitsulan.AdminCLI do
         :cli -> "CLI"
         :server -> "сервер"
         :rpc -> "человек #{entry.actor_id}"
+        :panel -> "панель, человек #{entry.actor_id}"
       end
 
     target =
@@ -214,8 +215,4 @@ defmodule Kitsulan.AdminCLI do
 
   defp date(nil), do: "—"
   defp date(%DateTime{} = at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-
-  # Время журнала — UTC без пояса (схема без Ecto): помечаем, чтобы не спутать с местным.
-  defp date(%NaiveDateTime{} = at),
-    do: (at |> NaiveDateTime.truncate(:second) |> NaiveDateTime.to_iso8601()) <> "Z"
 end
