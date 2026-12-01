@@ -8,6 +8,8 @@ export const isTextChannel = (ch: Channel) =>
 	ch.type === ChannelTypes.GUILD_TEXT ||
 	ch.type === ChannelTypes.GUILD_ANNOUNCEMENT ||
 	ch.type === ChannelTypes.GUILD_LINK ||
+	// KitsuLAN: «Релизы» (Р307) — в списке среди текстовых.
+	ch.type === ChannelTypes.GUILD_RELEASES ||
 	ch.isThreadOnly();
 const isVoiceChannel = (ch: Channel) => ch.type === ChannelTypes.GUILD_VOICE;
 export const isCategory = (ch: Channel) => ch.type === ChannelTypes.GUILD_CATEGORY;

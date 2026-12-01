@@ -313,7 +313,11 @@ async function request(job: Job, source: number, start: number, end: number): Pr
 
 	try {
 		const response = await fetch(`${job.meta.blobUrl}/${job.meta.hex}/verified`, {
-			headers: {'Kitsunebi-Passport': job.passport, Range: `bytes=${start}-${end - 1}`},
+			// Публичный файл (Р307) — без пропуска: лишний заголовок узел не просит, а CORS его не пустит.
+			headers: {
+				Range: `bytes=${start}-${end - 1}`,
+				...(job.passport !== '' && {'Kitsunebi-Passport': job.passport}),
+			},
 			signal: abort.signal,
 			cache: 'no-store',
 		});

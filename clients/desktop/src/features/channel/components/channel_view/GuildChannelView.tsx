@@ -54,6 +54,8 @@ import {
 } from '@app/features/voice/utils/MobileVoiceTextChatHistory';
 import {useFluxerDocumentTitle} from '@app/features/window/hooks/useFluxerDocumentTitle';
 import Window from '@app/features/window/state/Window';
+// KitsuLAN: канал «Релизы» (Р307).
+import {ReleaseComposer} from '@app/kitsulan/releases/ReleaseComposer';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -366,6 +368,8 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 	) : null;
 	const passesVerification = channel.isPrivate() || GuildVerification.canAccessGuild(channel.guildId || '');
 	const renderComposer = (inputSuppressed: boolean) => {
+		// KitsuLAN: в канале «Релизы» (Р307) версии публикуют окном, обычных сообщений нет.
+		if (channel.type === ChannelTypes.GUILD_RELEASES) return <ReleaseComposer channel={channel} />;
 		if (channel.type === ChannelTypes.GUILD_ANNOUNCEMENT && !Permission.can(Permissions.SEND_MESSAGES, channel)) {
 			return (
 				<AnnouncementFollowBarrier

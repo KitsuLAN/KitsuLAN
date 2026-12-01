@@ -39492,3 +39492,152 @@ msgstr "The file is no longer on the server"
 #: src/kitsulan/downloads/DownloadsButton.tsx
 msgid "No access to this file"
 msgstr "No access to this file"
+
+#. Permission name (KitsuLAN): allows publishing and withdrawing releases — public files anyone can download without signing in — in release channels.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Publish releases"
+msgstr "Publish releases"
+
+#. Permission description in the role editor (KitsuLAN) for publishing releases at community scope.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Publish new versions in release channels and withdraw releases. Anyone can download their files, even without an account."
+msgstr "Publish new versions in release channels and withdraw releases. Anyone can download their files, even without an account."
+
+#. Permission description in the channel permissions editor (KitsuLAN) for publishing releases.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Publish new versions in this release channel and withdraw releases."
+msgstr "Publish new versions in this release channel and withdraw releases."
+
+#. Channel type option in the create channel modal (KitsuLAN): versions of mods, game clients and hotfixes.
+#: src/features/channel/utils/ChannelCreateModalUtils.ts
+msgid "Releases"
+msgstr "Releases"
+
+#. One-line description of the release channel type in the create channel modal (KitsuLAN).
+#: src/features/channel/utils/ChannelCreateModalUtils.ts
+msgid "Publish versions of files anyone can download, even without an account"
+msgstr "Publish versions of files anyone can download, even without an account"
+
+#. Title of the window that publishes a release version (KitsuLAN).
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "New release version"
+msgstr "New release version"
+
+#. Explanation in the window that publishes a release version (KitsuLAN): release files are public.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "Anyone with the link can download these files, even without an account and while the server core is down."
+msgstr "Anyone with the link can download these files, even without an account and while the server core is down."
+
+#. Field label (KitsuLAN): name of the release; a new version keeps the same name.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "Release name"
+msgstr "Release name"
+
+#. Hint under the release name field (KitsuLAN).
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "A new version of an existing release uses the same name."
+msgstr "A new version of an existing release uses the same name."
+
+#. Field label (KitsuLAN): release notes.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "What changed"
+msgstr "What changed"
+
+#. Button (KitsuLAN): pick files for a release version.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "Add files"
+msgstr "Add files"
+
+#. Button (KitsuLAN): pick a whole folder; paths inside it are kept.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "Add a folder"
+msgstr "Add a folder"
+
+#. Summary of the picked release files (KitsuLAN): how many and their total size.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "{count, plural, one {# file} other {# files}}, {size}"
+msgstr "{count, plural, one {# file} other {# files}}, {size}"
+
+#. Error (KitsuLAN): some picked release files are empty. {names} lists their paths.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "Empty files cannot be published: {names}"
+msgstr "Empty files cannot be published: {names}"
+
+#. Button (KitsuLAN) while a release version is being uploaded.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "Publishing…"
+msgstr "Publishing…"
+
+#. Toast (KitsuLAN): a release version was published.
+#: src/kitsulan/releases/ReleasePublishModal.tsx
+msgid "Version published"
+msgstr "Version published"
+
+#. Badge on a release version card (KitsuLAN): a newer version was published; this one is no longer kept pinned.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Replaced by a newer version"
+msgstr "Replaced by a newer version"
+
+#. Badge on a release version card (KitsuLAN): the release was withdrawn and its files removed from the server.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Withdrawn"
+msgstr "Withdrawn"
+
+#. Release card button (KitsuLAN): show the list of files of the version.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Files"
+msgstr "Files"
+
+#. Release card button (KitsuLAN): hide the list of files.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Hide files"
+msgstr "Hide files"
+
+#. Release card button (KitsuLAN): copy the link to the public page of the release, readable without an account.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Copy page link"
+msgstr "Copy page link"
+
+#. Release card button (KitsuLAN): publish a new version of this release.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "New version"
+msgstr "New version"
+
+#. Release card button (KitsuLAN): withdraw the release from publication.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Withdraw"
+msgstr "Withdraw"
+
+#. Confirmation title (KitsuLAN).
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Withdraw release {name}?"
+msgstr "Withdraw release {name}?"
+
+#. Confirmation text (KitsuLAN) before withdrawing a release.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "The files of all its versions will be removed from the server and its page will say it was withdrawn. Copies other people or mirrors made stay with them."
+msgstr "The files of all its versions will be removed from the server and its page will say it was withdrawn. Copies other people or mirrors made stay with them."
+
+#. Release card (KitsuLAN): the manifest with the list of files could not be loaded.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Could not load the list of files"
+msgstr "Could not load the list of files"
+
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "<0/> published version {version} of {name}."
+msgstr "<0/> published version {version} of {name}."
+
+#. Bar instead of the message box in a release channel (KitsuLAN).
+#: src/kitsulan/releases/ReleaseComposer.tsx
+msgid "Releases are published here. Anyone with the link downloads their files, even without an account."
+msgstr "Releases are published here. Anyone with the link downloads their files, even without an account."
+
+#. Bar in a release channel (KitsuLAN) when the server administrator has not enabled public files.
+#: src/kitsulan/releases/ReleaseComposer.tsx
+msgid "Public files are turned off on this server."
+msgstr "Public files are turned off on this server."
+
+#. Button in a release channel (KitsuLAN): publish a release.
+#: src/kitsulan/releases/ReleaseComposer.tsx
+msgid "New release"
+msgstr "New release"

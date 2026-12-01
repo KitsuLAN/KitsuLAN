@@ -19,6 +19,7 @@ import {
 	type ToWorker,
 } from '@app/kitsulan/downloads/DownloadProtocol';
 import {type AttachmentLike, largeFile, swarmPass} from '@app/kitsulan/files/SwarmPass';
+import {currentFilesUrl, currentLargeAttachmentBytes} from '@app/kitsulan/instance/InstanceFiles';
 import {makeAutoObservable, observable, runInAction} from 'mobx';
 
 /** Запись списка неизменяема: каждый ход — новая запись. Так `meta` остаётся простым объектом и уходит
@@ -93,12 +94,48 @@ class Downloads {
 		return 'started';
 	}
 
+	/** Можно ли качать файл релиза загрузчиком: большой, браузер умеет OPFS (Р307). */
+	canDownloadPublic(size: number): boolean {
+		return supported() && currentFilesUrl() !== null && size >= currentLargeAttachmentBytes();
+	}
+
+	/**
+	 * «Скачать» файл релиза (Р307) — публичный, без пропуска: узел отдаёт его по адресу
+	 * (`{files_url}/v1/public/{hex}`). Уже скачан — сразу сохранить на диск.
+	 */
+	async startPublic(file: {readonly hex: string; readonly size: number; readonly name: string}): Promise<'started' | 'saved'> {
+		const filesUrl = currentFilesUrl();
+		if (filesUrl === null || !supported()) throw new Error('публичный файл не качается загрузчиком');
+		const known = this.items.get(file.hex);
+		if (known?.state === 'done') {
+			await this.save(file.hex);
+			return 'saved';
+		}
+		const meta: DownloadMeta = known?.meta ?? {
+			hex: file.hex,
+			size: file.size,
+			name: file.name,
+			blobUrl: `${filesUrl}/v1/public`,
+			channelId: '',
+			instance: RuntimeConfig.apiEndpoint,
+			createdAtMs: Date.now(),
+		};
+		runInAction(() => {
+			this.items.set(file.hex, {meta, verified: known?.verified ?? 0, state: 'running', rate: 0, seenAtMs: Date.now()});
+		});
+		this.send({type: 'start', meta, passport: ''});
+		return 'started';
+	}
+
 	/** Продолжить загрузку на паузе или после ошибки. */
 	async resume(hex: string): Promise<void> {
 		const item = this.items.get(hex);
 		if (item === undefined || item.state === 'done') return;
 		this.update(hex, {state: 'running', reason: undefined});
-		const passport = await swarmPass({blobUrl: item.meta.blobUrl, channelId: BigInt(item.meta.channelId)});
+		const passport =
+			item.meta.channelId === ''
+				? ''
+				: await swarmPass({blobUrl: item.meta.blobUrl, channelId: BigInt(item.meta.channelId)});
 		this.send({type: 'start', meta: item.meta, passport});
 	}
 

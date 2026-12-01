@@ -10,6 +10,7 @@ import {IdentityService} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb'
 import {InstanceService} from '@kitsulan/proto/kitsulan/instance/v1/instance_pb';
 import {MessageService} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import {RelationshipService} from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
+import {ReleaseService} from '@kitsulan/proto/kitsulan/release/v1/release_pb';
 import {SettingsService} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
 /** Команды одного инстанса: по клиенту на сервис контракта. */
@@ -23,6 +24,8 @@ export interface KitsulanApi {
 	readonly relationship: Client<typeof RelationshipService>;
 	readonly direct: Client<typeof DirectService>;
 	readonly home: Client<typeof HomeService>;
+	/** Релизы сообщества (Р307). */
+	readonly release: Client<typeof ReleaseService>;
 }
 
 /** Адрес ядра → адрес команд: `https://chat.example` → `https://chat.example/rpc`. */
@@ -55,6 +58,7 @@ export function createKitsulanApi(instanceUrl: string, getToken: () => string | 
 		relationship: createClient(RelationshipService, transport),
 		direct: createClient(DirectService, transport),
 		home: createClient(HomeService, transport),
+		release: createClient(ReleaseService, transport),
 	};
 }
 

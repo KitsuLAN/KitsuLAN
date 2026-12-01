@@ -14,6 +14,8 @@ export const ChannelTypes = {
 	PRIVATE_THREAD: 12,
 	GUILD_FORUM: 15,
 	GUILD_MEDIA: 16,
+	// KitsuLAN: релизы сообщества (Р307) — сообщения-версии с публичными файлами.
+	GUILD_RELEASES: 997,
 	GUILD_LINK: 998,
 	DM_PERSONAL_NOTES: 999,
 } as const;
@@ -24,6 +26,8 @@ export const GUILD_TEXT_BASED_CHANNEL_TYPES = new Set<number>([
 	ChannelTypes.GUILD_TEXT,
 	ChannelTypes.GUILD_VOICE,
 	ChannelTypes.GUILD_ANNOUNCEMENT,
+	// KitsuLAN: у канала «Релизы» (Р307) — история сообщений, как у текстового.
+	ChannelTypes.GUILD_RELEASES,
 ]);
 export const TEXT_BASED_CHANNEL_TYPES = new Set<number>([
 	...GUILD_TEXT_BASED_CHANNEL_TYPES,
@@ -68,6 +72,8 @@ export const MessageTypes = {
 	REPLY: 19,
 	THREAD_STARTER_MESSAGE: 21,
 	CLIENT_SYSTEM: 99,
+	// KitsuLAN: версия релиза (Р307) — карточка вместо текста.
+	KITSULAN_RELEASE: 997,
 } as const;
 
 export type MessageTypeValue = ValueOf<typeof MessageTypes>;
@@ -86,6 +92,8 @@ const MESSAGE_TYPE_DELETABLE = {
 	[MessageTypes.CHANNEL_NAME_CHANGE]: false,
 	[MessageTypes.CHANNEL_ICON_CHANGE]: false,
 	[MessageTypes.CLIENT_SYSTEM]: false,
+	// KitsuLAN: версию релиза не удаляют — релиз снимают с публикации (Р307).
+	[MessageTypes.KITSULAN_RELEASE]: false,
 } as const satisfies Record<MessageTypeValue, boolean>;
 
 export function isMessageTypeDeletable(type: number): boolean {
@@ -209,6 +217,8 @@ export const Permissions = {
 	VIEW_CHANNEL_MEMBERS: 1n << 54n,
 	// KitsuLAN: камера — отдельным правом от показа экрана (Ш7, Р256); у Fluxer на оба один STREAM.
 	VIDEO: 1n << 55n,
+	// KitsuLAN: публиковать релизы в канале «Релизы» (Р307).
+	PUBLISH_FILES: 1n << 56n,
 } as const;
 export const PermissionsDescriptions: Record<keyof typeof Permissions, string> = {
 	CREATE_INSTANT_INVITE: 'Allows creation of instant invites',
@@ -250,6 +260,8 @@ export const PermissionsDescriptions: Record<keyof typeof Permissions, string> =
 	VIEW_CHANNEL_MEMBERS: 'Allows viewing the member list in a channel',
 	// KitsuLAN: камера (Р256).
 	VIDEO: 'Allows turning on a camera in voice channels',
+	// KitsuLAN: релизы (Р307).
+	PUBLISH_FILES: 'Allows publishing and withdrawing releases in release channels',
 };
 export const ALL_PERMISSIONS = Object.values(Permissions).reduce((acc, p) => acc | p, 0n);
 export const DEFAULT_PERMISSIONS =

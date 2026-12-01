@@ -112,6 +112,7 @@ const CHANNEL_TYPES: Readonly<Record<ChannelKind, number>> = {
 	[ChannelKind.TEXT]: ChannelTypes.GUILD_TEXT,
 	[ChannelKind.VOICE]: ChannelTypes.GUILD_VOICE,
 	[ChannelKind.CATEGORY]: ChannelTypes.GUILD_CATEGORY,
+	[ChannelKind.RELEASES]: ChannelTypes.GUILD_RELEASES,
 };
 
 export const channelType = (kind: ChannelKind): number => CHANNEL_TYPES[kind] ?? ChannelTypes.GUILD_TEXT;

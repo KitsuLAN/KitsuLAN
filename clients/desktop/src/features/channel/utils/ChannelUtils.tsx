@@ -28,7 +28,7 @@ import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {FLUXERBOT_ID} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
-import {CaretDownIcon, ChatsIcon, type IconProps, ImagesSquareIcon, NotePencilIcon} from '@phosphor-icons/react';
+import {CaretDownIcon, ChatsIcon, type IconProps, ImagesSquareIcon, NotePencilIcon, PackageIcon} from '@phosphor-icons/react';
 
 const VOICE_MATURE_DESCRIPTOR = msg({
 	message: 'Voice (mature)',
@@ -183,6 +183,9 @@ export function getIcon(
 			return <ForumChannelIcon data-flx="channel.channel-utils.get-icon.forum-icon" {...props} />;
 		case ChannelTypes.GUILD_MEDIA:
 			return <ImagesSquareIcon data-flx="channel.channel-utils.get-icon.media-icon" {...props} />;
+		// KitsuLAN: «Релизы» (Р307).
+		case ChannelTypes.GUILD_RELEASES:
+			return <PackageIcon weight="bold" data-flx="channel.channel-utils.get-icon.releases-icon" {...props} />;
 		default:
 			return <TextChannelIcon data-flx="channel.channel-utils.get-icon.text-channel-icon--2" {...props} />;
 	}
