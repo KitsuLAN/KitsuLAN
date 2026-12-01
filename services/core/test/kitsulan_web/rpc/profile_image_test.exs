@@ -571,6 +571,11 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
       hex = Base.encode16(@png, case: :lower)
       assert location =~ "/v1/ns/kitsulan:instance/blob/#{hex}?passport="
       assert String.ends_with?(location, "&width=48&height=48")
+
+      # Без движения — неподвижный первый кадр анимации (Р292).
+      still = get(build_conn(), "/emojis/#{fox.emoji_id}.webp?size=48")
+      [still_location] = get_resp_header(still, "location")
+      assert String.ends_with?(still_location, "&width=48&height=48&still=1")
       [_, passport] = Regex.run(~r/passport=([^&]+)/, location)
       assert %{"resource" => "blake3:" <> ^hex, "action" => "cas:download"} = claims(passport)
 
@@ -777,7 +782,9 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
           conn,
           @guilds,
           "CreateRole",
-          %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Лисы"}, token: ctx.owner)
+          %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Лисы"},
+          token: ctx.owner
+        )
 
       {:ok, %{role: with_icon}} = update_role(conn, ctx, role.role_id, %{icon_blake3: @png})
       assert {with_icon.icon_blake3, with_icon.unicode_emoji} == {@png, ""}
