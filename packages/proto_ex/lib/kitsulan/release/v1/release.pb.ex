@@ -75,3 +75,41 @@ defmodule Kitsulan.Release.V1.WithdrawReleaseResponse do
 
   field :pts, 1, type: :uint64
 end
+
+defmodule Kitsulan.Release.V1.GetReleaseSourcesRequest do
+  use Protobuf,
+    full_name: "kitsulan.release.v1.GetReleaseSourcesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Release.V1.GetReleaseSourcesResponse do
+  use Protobuf,
+    full_name: "kitsulan.release.v1.GetReleaseSourcesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :instance, 1, type: :string
+  field :mirrors, 2, repeated: true, type: :string
+end
+
+defmodule Kitsulan.Release.V1.SetReleaseSourcesRequest do
+  use Protobuf,
+    full_name: "kitsulan.release.v1.SetReleaseSourcesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :mirrors, 2, repeated: true, type: :string
+end
+
+defmodule Kitsulan.Release.V1.SetReleaseSourcesResponse do
+  use Protobuf,
+    full_name: "kitsulan.release.v1.SetReleaseSourcesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :mirrors, 1, repeated: true, type: :string
+end

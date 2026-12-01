@@ -47,6 +47,21 @@ defmodule Kitsulan.Files.Public do
   @spec sign_pointer(map()) :: String.t()
   def sign_pointer(claims), do: Files.sign(claims, "kitsunebi-release")
 
+  @doc "Подписать список источников неймспейса (В3) ключом инстанса."
+  @spec sign_sources(map()) :: String.t()
+  def sign_sources(claims), do: Files.sign(claims, "kitsunebi-sources")
+
+  @doc "Отдать список источников узлу: он проверит подпись и номер; зеркала возьмут его оттуда."
+  @spec put_sources(String.t()) :: :ok | {:error, Error.t()}
+  def put_sources(token) do
+    with {:ok, base} <- Files.internal_base(),
+         {:ok, _} <-
+           request(nil, base, :put, "/v1/public/sources", body: token)
+           |> reply("отдать список источников") do
+      :ok
+    end
+  end
+
   @doc "Отдать указатель узлу: он проверит подпись, номер и манифест."
   @spec put_pointer(String.t()) :: :ok | {:error, Error.t()}
   def put_pointer(token) do

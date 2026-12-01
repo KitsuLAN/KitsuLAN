@@ -31,6 +31,17 @@ service ReleaseService {
   rpc WithdrawRelease(WithdrawReleaseRequest) returns (WithdrawReleaseResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Зеркала сообщества (В3): узлы, которые держат копию его публичного. Узел
+  // инстанса — всегда первый источник; список ядро подписывает ключом инстанса
+  // и отдаёт узлу (`kitsunebi-sources`), зеркала и клиенты берут его оттуда.
+  rpc GetReleaseSources(GetReleaseSourcesRequest) returns (GetReleaseSourcesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Заменить список зеркал: право `PERMISSION_PUBLISH_FILES` в канале
+  // «Релизы» и включённые публичные файлы.
+  rpc SetReleaseSources(SetReleaseSourcesRequest) returns (SetReleaseSourcesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 }
 
 message RequestReleaseUploadRequest {
@@ -84,4 +95,27 @@ message WithdrawReleaseRequest {
 message WithdrawReleaseResponse {
   // `pts` канала после отметки сообщений; 0 — релиз уже снят.
   uint64 pts = 1;
+}
+
+message GetReleaseSourcesRequest {
+  // Канал «Релизы» сообщества; читать список может тот, кто видит канал.
+  fixed64 channel_id = 1;
+}
+
+message GetReleaseSourcesResponse {
+  // Узел инстанса — адрес API узла (`{files_url}`); пусто — вложений нет.
+  string instance = 1;
+  // Зеркала по порядку: адреса API узлов без `/` в конце.
+  repeated string mirrors = 2;
+}
+
+message SetReleaseSourcesRequest {
+  fixed64 channel_id = 1;
+  // До 15 адресов: `http://` или `https://` и хост, без запроса, фрагмента и
+  // `/` в конце; без повторов и без узла самого инстанса.
+  repeated string mirrors = 2;
+}
+
+message SetReleaseSourcesResponse {
+  repeated string mirrors = 1;
 }
