@@ -131,6 +131,13 @@ http {
             try_files $uri =404;
         }
 
+        # Страница релиза (Р307): свой документ сборки, без кеша. Ядро ей не нужно — указатель и файлы
+        # она берёт с узла за `/files/`.
+        location /r/ {
+            expires -1;
+            try_files /release.html =404;
+        }
+
         # Страницы и файлы в корне (index.html, manifest.json) — без кеша: новая сборка видна сразу.
         location / {
             expires -1;
