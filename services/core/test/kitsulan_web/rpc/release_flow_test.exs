@@ -37,6 +37,12 @@ defmodule KitsulanWeb.Rpc.FakeReleaseNode do
     json(conn, 201, %{blake3: Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)})
   end
 
+  put "/v1/public/sources" do
+    {:ok, token, conn} = read_body(conn)
+    note({"sources", token})
+    json(conn, 200, %{seq: 1})
+  end
+
   put "/v1/public/releases" do
     {:ok, token, conn} = read_body(conn)
     note({"pointer", token})
@@ -172,8 +178,8 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
     )
   end
 
-  # Поля указателя — после проверки подписи ключом инстанса.
-  defp pointer!(token) do
+  # Поля подписанного документа — после проверки подписи ключом инстанса.
+  defp pointer!(token, typ \\ "kitsunebi-release") do
     [header64, claims64, signature64] = String.split(token, ".")
     signature = Base.url_decode64!(signature64, padding: false)
 
@@ -183,7 +189,7 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
            ])
 
     assert Base.url_decode64!(header64, padding: false) ==
-             ~s({"alg":"EdDSA","typ":"kitsunebi-release"})
+             ~s({"alg":"EdDSA","typ":"#{typ}"})
 
     Jason.decode!(Base.url_decode64!(claims64, padding: false))
   end
@@ -432,5 +438,63 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
       )
 
     assert {hash(1), true} in queued
+  end
+
+  test "mirrors: the community sets them, the core signs the list with its node first",
+       %{conn: conn} = ctx do
+    set = fn mirrors, token ->
+      call(
+        conn,
+        @releases,
+        "SetReleaseSources",
+        %R.SetReleaseSourcesRequest{channel_id: ctx.releases, mirrors: mirrors},
+        token: token
+      )
+    end
+
+    get = fn token ->
+      call(
+        conn,
+        @releases,
+        "GetReleaseSources",
+        %R.GetReleaseSourcesRequest{channel_id: ctx.releases},
+        token: token
+      )
+    end
+
+    assert {:error, "permission_denied", _, _} = set.(["https://mirror.example"], ctx.owner)
+    public_files!(true)
+
+    {:ok, %{mirrors: mirrors}} =
+      set.([" https://mirror.example ", "http://10.0.0.5:4200"], ctx.owner)
+
+    assert mirrors == ["https://mirror.example", "http://10.0.0.5:4200"]
+
+    [{"public", ns, _}, {"sources", token}] = calls()
+    assert ns == ctx.ns
+
+    assert %{
+             "iss" => issuer,
+             "namespace" => namespace,
+             "sources" => sources,
+             "seq" => 1
+           } = pointer!(token, "kitsunebi-sources")
+
+    assert {issuer, namespace} == {Files.issuer(), ctx.ns}
+    assert sources == [Files.url(), "https://mirror.example", "http://10.0.0.5:4200"]
+
+    # Видит список и участник; менять — только с правом публиковать.
+    {:ok, got} = get.(ctx.member)
+    assert {got.instance, got.mirrors} == {Files.url(), mirrors}
+    assert {:error, "permission_denied", _, _} = set.([], ctx.member)
+
+    for bad <- [["https://x/"], ["ftp://x"], ["https://a", "https://a"], [Files.url()]],
+        do: assert({:error, "invalid_argument", _, _} = set.(bad, ctx.owner))
+
+    forget_calls()
+    {:ok, %{mirrors: []}} = set.([], ctx.owner)
+    [{"public", _, _}, {"sources", token}] = calls()
+    assert %{"sources" => [instance], "seq" => 2} = pointer!(token, "kitsunebi-sources")
+    assert instance == Files.url()
   end
 end

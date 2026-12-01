@@ -10,6 +10,8 @@ defmodule KitsulanWeb.Rpc.ReleaseService do
   rpc "RequestReleaseUpload", V1.RequestReleaseUploadRequest, V1.RequestReleaseUploadResponse
   rpc "PublishRelease", V1.PublishReleaseRequest, V1.PublishReleaseResponse, limit: :messages
   rpc "WithdrawRelease", V1.WithdrawReleaseRequest, V1.WithdrawReleaseResponse
+  rpc "GetReleaseSources", V1.GetReleaseSourcesRequest, V1.GetReleaseSourcesResponse
+  rpc "SetReleaseSources", V1.SetReleaseSourcesRequest, V1.SetReleaseSourcesResponse
 
   def request_release_upload(%V1.RequestReleaseUploadRequest{} = r, ctx) do
     with {:ok, up} <- Releases.upload(ctx.user, r.channel_id, r.size_bytes) do
@@ -38,6 +40,18 @@ defmodule KitsulanWeb.Rpc.ReleaseService do
          message: Proto.message(message, guild_id, ctx.user.id, %{}),
          pts: pts
        }}
+    end
+  end
+
+  def get_release_sources(%V1.GetReleaseSourcesRequest{} = r, ctx) do
+    with {:ok, sources} <- Releases.sources(ctx.user, r.channel_id) do
+      {:ok, %V1.GetReleaseSourcesResponse{instance: sources.instance, mirrors: sources.mirrors}}
+    end
+  end
+
+  def set_release_sources(%V1.SetReleaseSourcesRequest{} = r, ctx) do
+    with {:ok, mirrors} <- Releases.set_sources(ctx.user, r.channel_id, r.mirrors) do
+      {:ok, %V1.SetReleaseSourcesResponse{mirrors: mirrors}}
     end
   end
 

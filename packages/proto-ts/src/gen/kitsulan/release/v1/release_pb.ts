@@ -24,7 +24,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/release/v1/release.proto.
  */
 export const file_kitsulan_release_v1_release: GenFile = /*@__PURE__*/
-  fileDesc("CiFraXRzdWxhbi9yZWxlYXNlL3YxL3JlbGVhc2UucHJvdG8SE2tpdHN1bGFuLnJlbGVhc2UudjEiRQobUmVxdWVzdFJlbGVhc2VVcGxvYWRSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKc2l6ZV9ieXRlcxgCIAEoBCJuChxSZXF1ZXN0UmVsZWFzZVVwbG9hZFJlc3BvbnNlEhIKCnVwbG9hZF91cmwYASABKAkSEAoIcGFzc3BvcnQYAiABKAkSEQoJbWF4X2J5dGVzGAMgASgEEhUKDWV4cGlyZXNfYXRfbXMYBCABKAMiKwoLUmVsZWFzZUZpbGUSDAoEcGF0aBgBIAEoCRIOCgZibGFrZTMYAiABKAwiigEKFVB1Ymxpc2hSZWxlYXNlUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRINCgVub3RlcxgEIAEoCRIvCgVmaWxlcxgFIAMoCzIgLmtpdHN1bGFuLnJlbGVhc2UudjEuUmVsZWFzZUZpbGUiVAoWUHVibGlzaFJlbGVhc2VSZXNwb25zZRItCgdtZXNzYWdlGAEgASgLMhwua2l0c3VsYW4ubWVzc2FnZS52MS5NZXNzYWdlEgsKA3B0cxgCIAEoBCI6ChZXaXRoZHJhd1JlbGVhc2VSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSDAoEbmFtZRgCIAEoCSImChdXaXRoZHJhd1JlbGVhc2VSZXNwb25zZRILCgNwdHMYASABKAQy8QIKDlJlbGVhc2VTZXJ2aWNlEoABChRSZXF1ZXN0UmVsZWFzZVVwbG9hZBIwLmtpdHN1bGFuLnJlbGVhc2UudjEuUmVxdWVzdFJlbGVhc2VVcGxvYWRSZXF1ZXN0GjEua2l0c3VsYW4ucmVsZWFzZS52MS5SZXF1ZXN0UmVsZWFzZVVwbG9hZFJlc3BvbnNlIgOQAgESaQoOUHVibGlzaFJlbGVhc2USKi5raXRzdWxhbi5yZWxlYXNlLnYxLlB1Ymxpc2hSZWxlYXNlUmVxdWVzdBorLmtpdHN1bGFuLnJlbGVhc2UudjEuUHVibGlzaFJlbGVhc2VSZXNwb25zZRJxCg9XaXRoZHJhd1JlbGVhc2USKy5raXRzdWxhbi5yZWxlYXNlLnYxLldpdGhkcmF3UmVsZWFzZVJlcXVlc3QaLC5raXRzdWxhbi5yZWxlYXNlLnYxLldpdGhkcmF3UmVsZWFzZVJlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_message_v1_message]);
+  fileDesc("CiFraXRzdWxhbi9yZWxlYXNlL3YxL3JlbGVhc2UucHJvdG8SE2tpdHN1bGFuLnJlbGVhc2UudjEiRQobUmVxdWVzdFJlbGVhc2VVcGxvYWRSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKc2l6ZV9ieXRlcxgCIAEoBCJuChxSZXF1ZXN0UmVsZWFzZVVwbG9hZFJlc3BvbnNlEhIKCnVwbG9hZF91cmwYASABKAkSEAoIcGFzc3BvcnQYAiABKAkSEQoJbWF4X2J5dGVzGAMgASgEEhUKDWV4cGlyZXNfYXRfbXMYBCABKAMiKwoLUmVsZWFzZUZpbGUSDAoEcGF0aBgBIAEoCRIOCgZibGFrZTMYAiABKAwiigEKFVB1Ymxpc2hSZWxlYXNlUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGEgwKBG5hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRINCgVub3RlcxgEIAEoCRIvCgVmaWxlcxgFIAMoCzIgLmtpdHN1bGFuLnJlbGVhc2UudjEuUmVsZWFzZUZpbGUiVAoWUHVibGlzaFJlbGVhc2VSZXNwb25zZRItCgdtZXNzYWdlGAEgASgLMhwua2l0c3VsYW4ubWVzc2FnZS52MS5NZXNzYWdlEgsKA3B0cxgCIAEoBCI6ChZXaXRoZHJhd1JlbGVhc2VSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSDAoEbmFtZRgCIAEoCSImChdXaXRoZHJhd1JlbGVhc2VSZXNwb25zZRILCgNwdHMYASABKAQiLgoYR2V0UmVsZWFzZVNvdXJjZXNSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYiPgoZR2V0UmVsZWFzZVNvdXJjZXNSZXNwb25zZRIQCghpbnN0YW5jZRgBIAEoCRIPCgdtaXJyb3JzGAIgAygJIj8KGFNldFJlbGVhc2VTb3VyY2VzUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGEg8KB21pcnJvcnMYAiADKAkiLAoZU2V0UmVsZWFzZVNvdXJjZXNSZXNwb25zZRIPCgdtaXJyb3JzGAEgAygJMuMECg5SZWxlYXNlU2VydmljZRKAAQoUUmVxdWVzdFJlbGVhc2VVcGxvYWQSMC5raXRzdWxhbi5yZWxlYXNlLnYxLlJlcXVlc3RSZWxlYXNlVXBsb2FkUmVxdWVzdBoxLmtpdHN1bGFuLnJlbGVhc2UudjEuUmVxdWVzdFJlbGVhc2VVcGxvYWRSZXNwb25zZSIDkAIBEmkKDlB1Ymxpc2hSZWxlYXNlEioua2l0c3VsYW4ucmVsZWFzZS52MS5QdWJsaXNoUmVsZWFzZVJlcXVlc3QaKy5raXRzdWxhbi5yZWxlYXNlLnYxLlB1Ymxpc2hSZWxlYXNlUmVzcG9uc2UScQoPV2l0aGRyYXdSZWxlYXNlEisua2l0c3VsYW4ucmVsZWFzZS52MS5XaXRoZHJhd1JlbGVhc2VSZXF1ZXN0Giwua2l0c3VsYW4ucmVsZWFzZS52MS5XaXRoZHJhd1JlbGVhc2VSZXNwb25zZSIDkAICEncKEUdldFJlbGVhc2VTb3VyY2VzEi0ua2l0c3VsYW4ucmVsZWFzZS52MS5HZXRSZWxlYXNlU291cmNlc1JlcXVlc3QaLi5raXRzdWxhbi5yZWxlYXNlLnYxLkdldFJlbGVhc2VTb3VyY2VzUmVzcG9uc2UiA5ACARJ3ChFTZXRSZWxlYXNlU291cmNlcxItLmtpdHN1bGFuLnJlbGVhc2UudjEuU2V0UmVsZWFzZVNvdXJjZXNSZXF1ZXN0Gi4ua2l0c3VsYW4ucmVsZWFzZS52MS5TZXRSZWxlYXNlU291cmNlc1Jlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_message_v1_message]);
 
 /**
  * @generated from message kitsulan.release.v1.RequestReleaseUploadRequest
@@ -225,6 +225,93 @@ export const WithdrawReleaseResponseSchema: GenMessage<WithdrawReleaseResponse> 
   messageDesc(file_kitsulan_release_v1_release, 6);
 
 /**
+ * @generated from message kitsulan.release.v1.GetReleaseSourcesRequest
+ */
+export type GetReleaseSourcesRequest = Message<"kitsulan.release.v1.GetReleaseSourcesRequest"> & {
+  /**
+   * Канал «Релизы» сообщества; читать список может тот, кто видит канал.
+   *
+   * @generated from field: fixed64 channel_id = 1;
+   */
+  channelId: bigint;
+};
+
+/**
+ * Describes the message kitsulan.release.v1.GetReleaseSourcesRequest.
+ * Use `create(GetReleaseSourcesRequestSchema)` to create a new message.
+ */
+export const GetReleaseSourcesRequestSchema: GenMessage<GetReleaseSourcesRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_release_v1_release, 7);
+
+/**
+ * @generated from message kitsulan.release.v1.GetReleaseSourcesResponse
+ */
+export type GetReleaseSourcesResponse = Message<"kitsulan.release.v1.GetReleaseSourcesResponse"> & {
+  /**
+   * Узел инстанса — адрес API узла (`{files_url}`); пусто — вложений нет.
+   *
+   * @generated from field: string instance = 1;
+   */
+  instance: string;
+
+  /**
+   * Зеркала по порядку: адреса API узлов без `/` в конце.
+   *
+   * @generated from field: repeated string mirrors = 2;
+   */
+  mirrors: string[];
+};
+
+/**
+ * Describes the message kitsulan.release.v1.GetReleaseSourcesResponse.
+ * Use `create(GetReleaseSourcesResponseSchema)` to create a new message.
+ */
+export const GetReleaseSourcesResponseSchema: GenMessage<GetReleaseSourcesResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_release_v1_release, 8);
+
+/**
+ * @generated from message kitsulan.release.v1.SetReleaseSourcesRequest
+ */
+export type SetReleaseSourcesRequest = Message<"kitsulan.release.v1.SetReleaseSourcesRequest"> & {
+  /**
+   * @generated from field: fixed64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * До 15 адресов: `http://` или `https://` и хост, без запроса, фрагмента и
+   * `/` в конце; без повторов и без узла самого инстанса.
+   *
+   * @generated from field: repeated string mirrors = 2;
+   */
+  mirrors: string[];
+};
+
+/**
+ * Describes the message kitsulan.release.v1.SetReleaseSourcesRequest.
+ * Use `create(SetReleaseSourcesRequestSchema)` to create a new message.
+ */
+export const SetReleaseSourcesRequestSchema: GenMessage<SetReleaseSourcesRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_release_v1_release, 9);
+
+/**
+ * @generated from message kitsulan.release.v1.SetReleaseSourcesResponse
+ */
+export type SetReleaseSourcesResponse = Message<"kitsulan.release.v1.SetReleaseSourcesResponse"> & {
+  /**
+   * @generated from field: repeated string mirrors = 1;
+   */
+  mirrors: string[];
+};
+
+/**
+ * Describes the message kitsulan.release.v1.SetReleaseSourcesResponse.
+ * Use `create(SetReleaseSourcesResponseSchema)` to create a new message.
+ */
+export const SetReleaseSourcesResponseSchema: GenMessage<SetReleaseSourcesResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_release_v1_release, 10);
+
+/**
  * @generated from service kitsulan.release.v1.ReleaseService
  */
 export const ReleaseService: GenService<{
@@ -262,6 +349,29 @@ export const ReleaseService: GenService<{
     methodKind: "unary";
     input: typeof WithdrawReleaseRequestSchema;
     output: typeof WithdrawReleaseResponseSchema;
+  },
+  /**
+   * Зеркала сообщества (В3): узлы, которые держат копию его публичного. Узел
+   * инстанса — всегда первый источник; список ядро подписывает ключом инстанса
+   * и отдаёт узлу (`kitsunebi-sources`), зеркала и клиенты берут его оттуда.
+   *
+   * @generated from rpc kitsulan.release.v1.ReleaseService.GetReleaseSources
+   */
+  getReleaseSources: {
+    methodKind: "unary";
+    input: typeof GetReleaseSourcesRequestSchema;
+    output: typeof GetReleaseSourcesResponseSchema;
+  },
+  /**
+   * Заменить список зеркал: право `PERMISSION_PUBLISH_FILES` в канале
+   * «Релизы» и включённые публичные файлы.
+   *
+   * @generated from rpc kitsulan.release.v1.ReleaseService.SetReleaseSources
+   */
+  setReleaseSources: {
+    methodKind: "unary";
+    input: typeof SetReleaseSourcesRequestSchema;
+    output: typeof SetReleaseSourcesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kitsulan_release_v1_release, 0);

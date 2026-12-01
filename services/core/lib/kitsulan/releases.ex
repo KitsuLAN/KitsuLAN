@@ -231,6 +231,98 @@ defmodule Kitsulan.Releases do
     end
   end
 
+  @max_mirrors 15
+  @max_mirror_url 512
+
+  @doc """
+  Зеркала сообщества (В3) — тому, кто видит канал: узел инстанса (адрес API) и зеркала по порядку.
+  """
+  @spec sources(Kitsulan.Identity.User.t(), non_neg_integer()) ::
+          {:ok, %{instance: String.t(), mirrors: [String.t()]}} | {:error, Error.t()}
+  def sources(user, channel_id) do
+    with {:ok, guild_id} <- guild(channel_id),
+         :ok <- Messages.authorize(guild_id, user.id, channel_id, [:view_channel]) do
+      {:ok, %{instance: Files.url() || "", mirrors: mirrors(guild_id)}}
+    end
+  end
+
+  @doc """
+  Заменить зеркала сообщества: право публиковать в канале «Релизы», публичные файлы включены. Ядро
+  подписывает список источников — узел инстанса первым — и отдаёт его узлу.
+  """
+  @spec set_sources(Kitsulan.Identity.User.t(), non_neg_integer(), [String.t()]) ::
+          {:ok, [String.t()]} | {:error, Error.t()}
+  def set_sources(user, channel_id, mirrors) do
+    mirrors = Enum.map(mirrors, &String.trim/1)
+
+    with :ok <- enabled(),
+         {:ok, guild_id} <- guild(channel_id),
+         :ok <- authorize(guild_id, user.id, channel_id),
+         {:ok, instance} <- instance_files(),
+         :ok <- check_mirrors(mirrors, instance) do
+      namespace = Public.namespace(guild_id)
+      now = DateTime.utc_now()
+
+      {1, [%{seq: seq}]} =
+        Repo.insert_all(
+          "release_sources",
+          [%{guild_id: guild_id, mirrors: mirrors, seq: 1, inserted_at: now, updated_at: now}],
+          on_conflict: [inc: [seq: 1], set: [mirrors: mirrors, updated_at: now]],
+          conflict_target: [:guild_id],
+          returning: [:seq]
+        )
+
+      token =
+        Public.sign_sources(%{
+          "namespace" => namespace,
+          "sources" => [instance | mirrors],
+          "seq" => seq,
+          "iat" => System.system_time(:second)
+        })
+
+      with :ok <- Public.open(namespace),
+           :ok <- Public.put_sources(token),
+           do: {:ok, mirrors}
+    end
+  end
+
+  defp mirrors(guild_id) do
+    Repo.one(from s in "release_sources", where: s.guild_id == ^guild_id, select: s.mirrors) || []
+  end
+
+  defp instance_files do
+    case Files.url() do
+      nil -> {:error, Error.new(:unavailable, "вложений на инстансе нет")}
+      url -> {:ok, url}
+    end
+  end
+
+  # Адрес узла — как в `kitsunebi-core`: http(s), хост, без запроса, фрагмента, пробелов и `/` в конце.
+  defp check_mirrors(mirrors, instance) do
+    cond do
+      length(mirrors) > @max_mirrors ->
+        {:error, Error.invalid("mirrors", "не больше #{@max_mirrors} зеркал")}
+
+      bad = Enum.find(mirrors, &(not mirror?(&1))) ->
+        {:error,
+         Error.invalid("mirrors", "«#{bad}» — не адрес узла: http(s)://хост, без «/» в конце")}
+
+      length(Enum.uniq(mirrors)) != length(mirrors) ->
+        {:error, Error.invalid("mirrors", "зеркала повторяются")}
+
+      instance in mirrors ->
+        {:error, Error.invalid("mirrors", "узел самого сервера — источник и так")}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp mirror?(url) do
+    byte_size(url) <= @max_mirror_url and url =~ ~r{\Ahttps?://[^/\s?#]+[^\s?#]*\z} and
+      not String.ends_with?(url, "/") and not String.match?(url, ~r/[[:cntrl:]]/u)
+  end
+
   @doc """
   Релизы для панели администратора: сообщество, название, номер, снят ли, сколько файлов и байтов
   держат все его версии.
