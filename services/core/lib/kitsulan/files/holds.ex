@@ -7,9 +7,8 @@ defmodule Kitsulan.Files.Holds do
     сам, когда файл раздают или нужно место (`Kitsunebi.Retention`).
   - Закреп (Р229) — копия держится всегда, вне квот. Любое вложение закрепляет и открепляет
     администратор сервера.
-  - Квоты (Р228, Р231) — сколько файлов на сроке узел держит за человека
-    (`KITSULAN_LARGE_QUOTA_USER_BYTES`, 8 ГиБ) и за сообщество (`KITSULAN_LARGE_QUOTA_GUILD_BYTES`,
-    32 ГиБ). Тот же файл, отправленный снова, — тот же объём. Файлы после срока, закреплённые и
+  - Квоты (Р228, Р231) — сколько файлов на сроке узел держит за человека (8 ГиБ) и за сообщество
+    (32 ГиБ); их меняет администратор — настройки инстанса (Р299). Тот же файл, отправленный снова, — тот же объём. Файлы после срока, закреплённые и
     «вне квоты» по правилу не в счёт: узел не обязан их держать или держит по решению
     администратора.
 
@@ -22,12 +21,39 @@ defmodule Kitsulan.Files.Holds do
   alias Kitsulan.Messages.Message
 
   @gib 1024 * 1024 * 1024
-  @defaults %{
-    large_quota_user_bytes: 8 * @gib,
-    large_quota_guild_bytes: 32 * @gib
-  }
 
-  defp setting(key), do: Application.get_env(:kitsulan, key, @defaults[key])
+  @doc "Квоты больших файлов: на человека и на сообщество, байты (настройки инстанса)."
+  @spec quotas() :: %{user: pos_integer(), guild: pos_integer()}
+  def quotas do
+    settings = Kitsulan.Instance.settings()
+    %{user: settings.large_quota_user_bytes, guild: settings.large_quota_guild_bytes}
+  end
+
+  @doc """
+  Кто занял больше всех квоты больших файлов (для панели администратора, Р299): `[{id, байты}]` людей
+  (`:user`) или сообществ (`:guild`), больше первыми. Считается, как в `check/3`: файл — один раз,
+  закреплённые, после срока и вне квоты — не в счёт.
+  """
+  @spec top(:user | :guild, pos_integer()) :: [{non_neg_integer(), non_neg_integer()}]
+  def top(kind, limit) do
+    owner = if kind == :user, do: :user_id, else: :guild_id
+    now = NaiveDateTime.utc_now()
+
+    files =
+      from h in "held_files",
+        where: h.until > ^now and not h.pinned and not h.outside_quota,
+        where: not is_nil(field(h, ^owner)),
+        distinct: true,
+        select: %{owner: field(h, ^owner), namespace: h.namespace, blake3: h.blake3, size: h.size}
+
+    Repo.all(
+      from f in subquery(files),
+        group_by: f.owner,
+        order_by: [desc: sum(f.size)],
+        limit: ^limit,
+        select: {f.owner, type(sum(f.size), :integer)}
+    )
+  end
 
   @doc """
   Влезет ли ещё `files` — `[{неймспейс, blake3, байты}]` — в квоты человека и сообщества (`guild_id`
@@ -41,8 +67,9 @@ defmodule Kitsulan.Files.Holds do
 
   def check(user, guild_id, files) do
     now = NaiveDateTime.utc_now()
+    quotas = quotas()
 
-    with :ok <- fits(held(where: [user_id: user.id], now: now), files, :user, "ваши файлы"),
+    with :ok <- fits(held(where: [user_id: user.id], now: now), files, quotas.user, "ваши файлы"),
          do:
            if(guild_id == 0,
              do: :ok,
@@ -50,7 +77,7 @@ defmodule Kitsulan.Files.Holds do
                fits(
                  held(where: [guild_id: guild_id], now: now),
                  files,
-                 :guild,
+                 quotas.guild,
                  "файлы сообщества"
                )
            )
@@ -70,8 +97,7 @@ defmodule Kitsulan.Files.Holds do
     end)
   end
 
-  defp fits(held, files, kind, whose) do
-    quota = setting(if kind == :user, do: :large_quota_user_bytes, else: :large_quota_guild_bytes)
+  defp fits(held, files, quota, whose) do
     used = held |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.sum()
 
     adding =

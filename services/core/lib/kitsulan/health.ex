@@ -1,7 +1,7 @@
 defmodule Kitsulan.Health do
   @moduledoc """
-  Состояние сервера (Р296, Р297): периодические проверки того, что сломается не сразу, но
-  обязательно, — часы, место на диске, бэкап. Каждая проверка — модуль с поведением
+  Состояние сервера (Р296, Р297, Р299): периодические проверки того, что сломается не сразу, но
+  обязательно, — часы, место на диске, бэкап, хранилище файлов. Каждая проверка — модуль с поведением
   `Kitsulan.Health.Check` и свой процесс (`Kitsulan.Health.Runner`) со своим интервалом; итог —
   в общей таблице, её читают `/readyz`, `kitsulan-admin status` и потом панель администратора.
 
@@ -11,7 +11,12 @@ defmodule Kitsulan.Health do
   use Supervisor
 
   @table __MODULE__
-  @checks [Kitsulan.Health.Clock, Kitsulan.Health.Disk, Kitsulan.Health.Backup]
+  @checks [
+    Kitsulan.Health.Clock,
+    Kitsulan.Health.Disk,
+    Kitsulan.Health.Backup,
+    Kitsulan.Health.Files
+  ]
 
   def start_link(_opts), do: Supervisor.start_link(__MODULE__, nil, name: __MODULE__)
 

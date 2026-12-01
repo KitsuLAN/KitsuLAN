@@ -39388,6 +39388,11 @@ msgstr "Часы расходятся"
 msgid "Disk is almost full"
 msgstr "Диск почти заполнен"
 
+#. Server health problem: the file storage node is almost full, does not respond, or file cleanup is stuck.
+#: src/kitsulan/server/AdminPanelTab.tsx
+msgid "File storage is full or unreachable"
+msgstr "Хранилище файлов заполнено или не отвечает"
+
 #. Server health problem: the backup failed or has not run for too long.
 #: src/kitsulan/server/AdminPanelTab.tsx
 msgid "Backup failed or is overdue"

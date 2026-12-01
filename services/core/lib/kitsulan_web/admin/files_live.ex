@@ -1,0 +1,529 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Раскладка — по образцу страниц узлов панели администратора Fluxer (fluxer_admin,
+# src/templates/pages/gateway.rs и voice_servers.rs, © Fluxer Platform AB, AGPL-3.0-or-later).
+defmodule KitsulanWeb.Admin.FilesLive do
+  @moduledoc """
+  «Файлы» панели администратора (Р299): узел Kitsunebi (`Kitsulan.Files.Node.stats/0` — место,
+  файлы, большие файлы, рой, обслуживание, версия), проверка «Хранилище файлов»
+  (`Kitsulan.Health.Files`), очередь снятия ссылок ядра, квоты больших файлов с теми, кто занял больше
+  всех, и правила размещения — списком: правят их в клиенте. Узел спрашивается фоном: страница
+  открывается сразу.
+  """
+
+  use KitsulanWeb, :admin_live
+
+  import Ecto.Query
+
+  alias Kitsulan.{Admin, Error, Health, Repo}
+  alias Kitsulan.Files.{Holds, Node, Placement}
+  alias Kitsulan.Guilds.{Channel, Guild, Role}
+  alias Kitsulan.Identity.User
+
+  @top 10
+  @mib 1024 * 1024
+  @gib 1024 * @mib
+
+  # Поля формы «Настройки файлов»: настройка, единица в форме.
+  @file_settings [
+    {"max_attachment_bytes", @mib},
+    {"large_attachment_bytes", @mib},
+    {"large_quota_user_bytes", @gib},
+    {"large_quota_guild_bytes", @gib}
+  ]
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket), do: Phoenix.PubSub.subscribe(Kitsulan.PubSub, Health.topic())
+
+    socket =
+      socket
+      |> assign(page_title: t(:nav_files), node: :loading, health: Health.report(:files))
+      |> assign_core()
+
+    {:ok, if(connected?(socket), do: ask_node(socket), else: socket)}
+  end
+
+  defp ask_node(socket), do: start_async(socket, :node, &Node.stats/0)
+
+  defp assign_core(socket) do
+    {pending, oldest} = Health.Files.releases()
+    people = Holds.top(:user, @top)
+    guilds = Holds.top(:guild, @top)
+
+    assign(socket,
+      releases: %{pending: pending, oldest: oldest && DateTime.from_naive!(oldest, "Etc/UTC")},
+      quotas: Holds.quotas(),
+      top_people: with_records(people, User),
+      top_guilds: with_records(guilds, Guild),
+      rules: Placement.get().rules |> describe_rules(),
+      settings: Admin.settings(),
+      files_url: Kitsulan.Files.url(),
+      internal_url:
+        case Kitsulan.Files.internal_base() do
+          {:ok, url} -> url
+          _ -> nil
+        end
+    )
+  end
+
+  defp actor(socket), do: {:panel, socket.assigns.admin.id}
+
+  defp with_records(rows, schema) do
+    records = Repo.all(from r in schema, where: r.id in ^Enum.map(rows, &elem(&1, 0)))
+    by_id = Map.new(records, &{&1.id, &1})
+    for {id, bytes} <- rows, by_id[id], do: %{record: by_id[id], bytes: bytes}
+  end
+
+  @impl true
+  def handle_event("refresh", _params, socket),
+    do: {:noreply, socket |> assign(node: :loading) |> assign_core() |> ask_node()}
+
+  # Меняются только тронутые поля — сравнение с тем, что форма показала. Большое вложение не больше
+  # предельного: если оба растут, сначала предел, если падают — сначала большое.
+  def handle_event("save_files", params, socket) do
+    current = socket.assigns.settings
+
+    changes =
+      for {name, unit} <- @file_settings,
+          raw = String.trim(params[name] || ""),
+          raw != units(current[name], unit) do
+        {name, unit, raw}
+      end
+
+    order =
+      if bytes_of(changes, "large_attachment_bytes") > current["max_attachment_bytes"],
+        do: ["max_attachment_bytes"],
+        else: ["large_attachment_bytes"]
+
+    changes = Enum.sort_by(changes, fn {name, _, _} -> if name in order, do: 0, else: 1 end)
+    previews = if params["link_previews"] == "true", do: "true", else: "false"
+
+    previews =
+      if previews != to_string(current["link_previews"]),
+        do: [{"link_previews", previews}],
+        else: []
+
+    result =
+      Enum.reduce_while(changes, :ok, fn {name, unit, raw}, :ok ->
+        with {:ok, bytes} <- parse_units(raw, unit, name),
+             {:ok, _} <- Admin.set_setting(actor(socket), name, to_string(bytes)) do
+          {:cont, :ok}
+        else
+          error -> {:halt, error}
+        end
+      end)
+
+    result =
+      with :ok <- result,
+           [{name, value}] <- previews,
+           {:ok, _} <- Admin.set_setting(actor(socket), name, value) do
+        :ok
+      else
+        [] -> :ok
+        error -> error
+      end
+
+    case result do
+      :ok ->
+        {:noreply, socket |> put_flash(:info, t(:saved)) |> assign_core()}
+
+      {:error, %Error{} = error} ->
+        {:noreply, socket |> put_flash(:error, error.message) |> assign_core()}
+    end
+  end
+
+  def handle_event("save_budget", %{"budget" => raw}, socket) do
+    with {:ok, bytes} <- budget(String.trim(raw)),
+         {:ok, _} <- Kitsulan.Files.Node.put_max_bytes(actor(socket), bytes) do
+      {:noreply,
+       socket |> put_flash(:info, t(:budget_saved)) |> assign(node: :loading) |> ask_node()}
+    else
+      {:error, %Error{} = error} -> {:noreply, put_flash(socket, :error, error.message)}
+      {:error, _reason} -> {:noreply, put_flash(socket, :error, t(:node_unavailable))}
+    end
+  end
+
+  defp budget(""), do: {:ok, nil}
+  defp budget(raw), do: parse_units(raw, @gib, "max_bytes")
+
+  defp bytes_of(changes, name) do
+    with {^name, unit, raw} <- List.keyfind(changes, name, 0),
+         {:ok, bytes} <- parse_units(raw, unit, name) do
+      bytes
+    else
+      _ -> 0
+    end
+  end
+
+  # Число в единицах формы (МиБ, ГиБ), можно с дробью → байты.
+  defp parse_units(raw, unit, name) do
+    case Float.parse(String.replace(raw, ",", ".")) do
+      {value, ""} when value > 0 -> {:ok, round(value * unit)}
+      _ -> {:error, Error.invalid(name, t(:bad_number))}
+    end
+  end
+
+  # Байты → число в единицах формы: целое, а не делится — с двумя знаками.
+  defp units(nil, _unit), do: ""
+  defp units(bytes, unit) when rem(bytes, unit) == 0, do: Integer.to_string(div(bytes, unit))
+
+  defp units(bytes, unit),
+    do: :erlang.float_to_binary(bytes / unit, [:compact, decimals: 2])
+
+  @impl true
+  def handle_async(:node, {:ok, {:ok, stats}}, socket),
+    do: {:noreply, assign(socket, node: stats)}
+
+  def handle_async(:node, {:ok, {:error, reason}}, socket),
+    do: {:noreply, assign(socket, node: reason)}
+
+  def handle_async(:node, {:exit, _reason}, socket),
+    do: {:noreply, assign(socket, node: :unavailable)}
+
+  @impl true
+  def handle_info({:health, :files, report}, socket),
+    do: {:noreply, assign(socket, health: report)}
+
+  def handle_info({:health, _name, _report}, socket), do: {:noreply, socket}
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.app admin={@admin} active={:files} flash={@flash}>
+      <.page_header title={t(:nav_files)} description={t(:files_page_intro)}>
+        <:actions><.button phx-click="refresh">{t(:refresh)}</.button></:actions>
+      </.page_header>
+
+      <div class="grid gap-4 lg:grid-cols-2">
+        <.section_card id="node" title={t(:node_title)}>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:node_state)}>
+              <.status_badge status={@health.status} />
+              <span :if={@health[:problem]} class="ml-2">{@health.problem}</span>
+            </.data_field>
+            <.data_field label={t(:checked_at)}>{when_text(@health[:checked_at])}</.data_field>
+          </dl>
+          <p :if={@node == :loading} class="text-sm text-neutral-500">{t(:node_loading)}</p>
+          <p :if={@node == :off} class="text-sm text-neutral-500">{t(:node_off)}</p>
+          <p :if={@node == :unavailable} class="text-sm text-red-700">{t(:node_unavailable)}</p>
+          <p :if={@node == :outdated} class="text-sm text-neutral-500">{t(:files_outdated)}</p>
+          <dl :if={is_map(@node)} class="flex flex-col gap-2">
+            <.data_field label={t(:node_version)}>
+              {@node["version"]["version"]} · <span class="font-mono">{@node["version"]["commit"]}</span>
+              <span :if={@node["version"]["dirty"]} class="text-neutral-500">· {t(:dirty)}</span>
+            </.data_field>
+            <.data_field label={t(:commit_time)}>{when_text(@node["version"]["commit_time"])}</.data_field>
+            <.data_field label={t(:built_at)}>{when_text(@node["version"]["built_at"])}</.data_field>
+            <.data_field label={t(:node_computed)}>{when_text(@node["computed_at"])}</.data_field>
+          </dl>
+        </.section_card>
+
+        <.section_card :if={is_map(@node)} id="space" title={t(:space_title)}>
+          <% space = @node["space"] %>
+          <meter
+            :if={space["budget_bytes"]}
+            id="space-meter"
+            class="h-3 w-full"
+            min="0"
+            max={space["budget_bytes"]}
+            low={round(space["budget_bytes"] * 0.75)}
+            high={round(space["budget_bytes"] * 0.9)}
+            optimum="0"
+            value={space["used_bytes"]}
+          >
+            {size_text(space["used_bytes"])}
+          </meter>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:space_used)}>{size_text(space["used_bytes"])}</.data_field>
+            <.data_field label={t(:space_budget)}>
+              {if space["max_bytes"],
+                do: t(:space_budget_set, bytes: size_text(space["budget_bytes"])),
+                else: t(:space_budget_default, bytes: size_text(space["budget_bytes"]))}
+            </.data_field>
+            <.data_field :if={space["disk_total_bytes"]} label={t(:space_disk)}>
+              {t(:space_disk_value,
+                free: size_text(space["disk_free_bytes"]),
+                total: size_text(space["disk_total_bytes"])
+              )}
+            </.data_field>
+            <.data_field label={t(:space_shards)}>
+              {t(:count_bytes, count: space["shards"], bytes: size_text(space["shard_bytes"]))}
+            </.data_field>
+            <.data_field label={t(:space_garbage)}>{size_text(space["garbage_bytes"])}</.data_field>
+          </dl>
+          <form id="node-budget" phx-submit="save_budget" class="flex flex-col gap-3 border-t border-neutral-200 pt-4 sm:flex-row sm:items-end">
+            <.form_field
+              name="budget"
+              type="number"
+              label={t(:budget_gib)}
+              value={units(space["max_bytes"], 1024 * 1024 * 1024)}
+              hint={t(:budget_hint)}
+              min="0"
+              step="any"
+            />
+            <div><.button type="submit" variant={:primary}>{t(:save)}</.button></div>
+          </form>
+        </.section_card>
+      </div>
+
+      <div :if={is_map(@node)} class="mt-4 grid gap-4 lg:grid-cols-2">
+        <.section_card id="node-files" title={t(:node_files_title)}>
+          <% files = @node["files"] %>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:node_files_count)}>{files["files"]}</.data_field>
+            <.data_field label={t(:node_files_contents)}>{files["contents"]}</.data_field>
+            <.data_field label={t(:node_files_bytes)}>{size_text(files["bytes"])}</.data_field>
+            <.data_field label={t(:node_files_images)}><.count_bytes pair={files["images"]} /></.data_field>
+            <.data_field label={t(:node_files_videos)}><.count_bytes pair={files["videos"]} /></.data_field>
+          </dl>
+        </.section_card>
+
+        <.section_card id="large" title={t(:large_title)} description={t(:large_intro)}>
+          <% large = @node["large"] %>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:large_pinned)}><.count_bytes pair={large["pinned"]} /></.data_field>
+            <.data_field label={t(:large_held)}><.count_bytes pair={large["held"]} /></.data_field>
+            <.data_field label={t(:large_past)}><.count_bytes pair={large["past_term"]} /></.data_field>
+            <.data_field label={t(:large_released)}><.count_bytes pair={large["released"]} /></.data_field>
+          </dl>
+        </.section_card>
+
+        <.section_card id="swarm" title={t(:swarm_title)}>
+          <% swarm = @node["swarm"] %>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:swarm_peer)}><.status_badge status={swarm["peer"]} /></.data_field>
+            <.data_field label={t(:swarm_swarms)}>{swarm["swarms"]}</.data_field>
+            <.data_field label={t(:swarm_people)}>{swarm["people"]}</.data_field>
+            <.data_field label={t(:swarm_seeders)}>{swarm["seeders"]}</.data_field>
+            <.data_field label={t(:swarm_probes)}>
+              {t(:swarm_probes_value, ok: swarm["probes_ok"], failed: swarm["probes_failed"])}
+            </.data_field>
+            <.data_field label={t(:swarm_recalls)}>{swarm["recalls"]}</.data_field>
+          </dl>
+        </.section_card>
+
+        <.section_card id="maintenance" title={t(:maintenance_title)}>
+          <% maintenance = @node["maintenance"] %>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:maintenance_last)}>
+              <%= if last = maintenance["last"] do %>
+                {when_text(last["at"])}:
+                {t(:maintenance_last_value,
+                  collected: last["collected"],
+                  released: last["released"],
+                  compacted: last["compacted"]
+                )}
+              <% else %>
+                {t(:never)}
+              <% end %>
+            </.data_field>
+            <.data_field label={t(:maintenance_next)}>{when_text(maintenance["next_at"])}</.data_field>
+            <.data_field label={t(:maintenance_backup)}>
+              {if maintenance["backup_hold"], do: t(:yes), else: t(:no)}
+            </.data_field>
+            <.data_field label={t(:maintenance_uploads)}>{@node["uploads"]}</.data_field>
+            <.data_field label={t(:maintenance_previews)}>{@node["previews"]}</.data_field>
+          </dl>
+        </.section_card>
+      </div>
+
+      <div class="mt-4 grid gap-4 lg:grid-cols-2">
+        <.section_card id="core-queue" title={t(:core_queue_title)} description={t(:core_queue_intro)}>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:core_queue_pending)}>{@releases.pending}</.data_field>
+            <.data_field :if={@releases.oldest} label={t(:core_queue_oldest)}>
+              {when_text(@releases.oldest)}
+            </.data_field>
+          </dl>
+        </.section_card>
+
+        <.section_card id="quotas" title={t(:quotas_title)} description={t(:quotas_intro)}>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:quota_user)}>{size_text(@quotas.user)}</.data_field>
+            <.data_field label={t(:quota_guild)}>{size_text(@quotas.guild)}</.data_field>
+          </dl>
+          <h3 class="text-sm text-neutral-900">{t(:quota_top_people)}</h3>
+          <p :if={@top_people == []} class="text-sm text-neutral-500">{t(:quota_none)}</p>
+          <ul :if={@top_people != []} id="top-people" class="flex flex-col divide-y divide-neutral-200">
+            <li :for={row <- @top_people} class="flex items-center justify-between gap-2 py-1.5 text-sm">
+              <.person_link user={row.record} />
+              <span>{size_text(row.bytes)}</span>
+            </li>
+          </ul>
+          <h3 class="text-sm text-neutral-900">{t(:quota_top_guilds)}</h3>
+          <p :if={@top_guilds == []} class="text-sm text-neutral-500">{t(:quota_none)}</p>
+          <ul :if={@top_guilds != []} id="top-guilds" class="flex flex-col divide-y divide-neutral-200">
+            <li :for={row <- @top_guilds} class="flex items-center justify-between gap-2 py-1.5 text-sm">
+              <.link navigate={~p"/admin/guilds/#{row.record.id}"} class="hover:underline">
+                {row.record.name}
+              </.link>
+              <span>{size_text(row.bytes)}</span>
+            </li>
+          </ul>
+        </.section_card>
+      </div>
+
+      <div :if={is_map(@node)} class="mt-4">
+        <.section_card id="node-config" title={t(:config_title)} description={t(:config_intro)}>
+          <% config = @node["config"] || %{} %>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:config_files_url)}><.setting value={@files_url} /></.data_field>
+            <.data_field label={t(:config_internal_url)}><.setting value={@internal_url} /></.data_field>
+            <.data_field label={t(:config_public_url)}><.setting value={config["public_url"]} /></.data_field>
+            <.data_field label={t(:config_cors)}><.setting value={config["cors_origins"]} /></.data_field>
+            <.data_field label={t(:config_proxies)}><.setting value={config["trusted_proxies"]} /></.data_field>
+            <.data_field label={t(:config_issuers)}>{config["trusted_issuers"]}</.data_field>
+            <.data_field label={t(:config_peer)}>
+              {cond do
+                config["peer"] && config["peer_address"] ->
+                  t(:config_peer_address, address: config["peer_address"])
+
+                config["peer"] ->
+                  t(:yes)
+
+                true ->
+                  t(:no)
+              end}
+            </.data_field>
+          </dl>
+        </.section_card>
+      </div>
+
+      <div class="mt-4">
+        <.section_card id="file-settings" title={t(:file_settings_title)} description={t(:file_settings_intro)}>
+          <form id="files-form" phx-submit="save_files" class="grid gap-4 @lg:grid-cols-2">
+            <.form_field
+              name="max_attachment_bytes"
+              type="number"
+              label={t(:max_attachment_mib)}
+              value={units(@settings["max_attachment_bytes"], 1024 * 1024)}
+              hint={t(:max_attachment_hint)}
+              min="1"
+              step="any"
+            />
+            <.form_field
+              name="large_attachment_bytes"
+              type="number"
+              label={t(:large_attachment_mib)}
+              value={units(@settings["large_attachment_bytes"], 1024 * 1024)}
+              hint={t(:large_attachment_hint)}
+              min="1"
+              step="any"
+            />
+            <.form_field
+              name="large_quota_user_bytes"
+              type="number"
+              label={t(:quota_user_gib)}
+              value={units(@settings["large_quota_user_bytes"], 1024 * 1024 * 1024)}
+              hint={t(:quota_hint)}
+              min="0"
+              step="any"
+            />
+            <.form_field
+              name="large_quota_guild_bytes"
+              type="number"
+              label={t(:quota_guild_gib)}
+              value={units(@settings["large_quota_guild_bytes"], 1024 * 1024 * 1024)}
+              hint={t(:quota_hint)}
+              min="0"
+              step="any"
+            />
+            <div class="@lg:col-span-2">
+              <.form_field
+                name="link_previews"
+                type="checkbox"
+                label={t(:link_previews)}
+                value={@settings["link_previews"]}
+                hint={t(:link_previews_hint)}
+              />
+            </div>
+            <div class="@lg:col-span-2"><.button type="submit" variant={:primary}>{t(:save)}</.button></div>
+          </form>
+        </.section_card>
+      </div>
+
+      <div class="mt-4">
+        <.section_card id="placement" title={t(:placement_title)} description={t(:placement_intro)}>
+          <.table id="rules" rows={@rules} row_id={&"rule-#{&1.id}"}>
+            <:col :let={rule} label={t(:col_rule)}>{rule.title}</:col>
+            <:col :let={rule} label={t(:col_condition)}>{rule.condition}</:col>
+            <:col :let={rule} label={t(:col_action)}>{rule.action}</:col>
+          </.table>
+        </.section_card>
+      </div>
+    </Layouts.app>
+    """
+  end
+
+  attr :value, :any, required: true
+
+  # Значение окружения: адрес или список адресов — моноширинно; нет — «не задан».
+  defp setting(%{value: value} = assigns) when value in [nil, "", []],
+    do: ~H|<span class="text-neutral-500">{t(:config_not_set)}</span>|
+
+  defp setting(%{value: value} = assigns) when is_list(value),
+    do: ~H|<span class="break-all font-mono text-xs">{Enum.join(@value, ", ")}</span>|
+
+  defp setting(assigns), do: ~H|<span class="break-all font-mono text-xs">{@value}</span>|
+
+  attr :pair, :map, required: true
+
+  defp count_bytes(assigns) do
+    ~H"""
+    {t(:count_bytes, count: @pair["files"], bytes: size_text(@pair["bytes"]))}
+    """
+  end
+
+  # Правила словами: условие и действие; места — по именам.
+  defp describe_rules(rules) do
+    names = fn schema, key ->
+      ids = for rule <- rules, (id = rule[key] || 0) != 0, do: id
+      Repo.all(from r in schema, where: r.id in ^ids, select: {r.id, r.name}) |> Map.new()
+    end
+
+    guilds = names.(Guild, "guild_id")
+    roles = names.(Role, "role_id")
+    channels = names.(Channel, "channel_id")
+
+    for rule <- rules do
+      %{
+        id: rule["id"],
+        title: rule["title"],
+        condition: condition(rule, guilds, roles, channels),
+        action: action(rule)
+      }
+    end
+  end
+
+  defp condition(%{"builtin" => "instance_admin"}, _guilds, _roles, _channels),
+    do: t(:placement_admin)
+
+  defp condition(rule, guilds, roles, channels) do
+    parts =
+      [
+        place(rule["guild_id"], guilds, :placement_guild),
+        place(rule["role_id"], roles, :placement_role),
+        place(rule["channel_id"], channels, :placement_channel),
+        (rule["size_above"] || 0) > 0 && t(:placement_size, size: size_text(rule["size_above"]))
+      ]
+      |> Enum.filter(& &1)
+
+    if parts == [], do: t(:placement_any), else: Enum.join(parts, ", ")
+  end
+
+  defp place(id, _names, _key) when id in [nil, 0], do: false
+  defp place(id, names, key), do: t(key, name: Map.get(names, id, to_string(id)))
+
+  defp action(rule) do
+    keep =
+      case rule["keep"] do
+        "forever" -> t(:placement_keep_forever)
+        "until_swarm_healthy" -> t(:placement_keep_swarm)
+        _ -> t(:placement_keep_days, days: rule["keep_days"])
+      end
+
+    [keep, t(:placement_healthy, people: rule["healthy_people"])]
+    |> Kernel.++(if rule["outside_quota"], do: [t(:placement_outside)], else: [])
+    |> Enum.join(", ")
+  end
+end

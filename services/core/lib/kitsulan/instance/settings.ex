@@ -31,6 +31,14 @@ defmodule Kitsulan.Instance.Settings do
 
     # Администратору — вход с кодом из приложения обязательно (Ш5.5а, П12).
     field :admin_totp_required, :boolean, default: false
+
+    # Файлы (Р299, прежде — окружение ядра): предел вложения и с какого размера оно большое (Р219),
+    # квоты больших файлов человека и сообщества (Р228), превью ссылок (Ш6в).
+    field :max_attachment_bytes, :integer, default: 4 * 1024 * 1024 * 1024
+    field :large_attachment_bytes, :integer, default: 50 * 1024 * 1024
+    field :large_quota_user_bytes, :integer, default: 8 * 1024 * 1024 * 1024
+    field :large_quota_guild_bytes, :integer, default: 32 * 1024 * 1024 * 1024
+    field :link_previews, :boolean, default: true
     timestamps()
   end
 

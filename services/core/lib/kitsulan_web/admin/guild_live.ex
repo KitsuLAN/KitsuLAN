@@ -3,8 +3,8 @@
 # src/templates/pages/guild_detail.rs и guild_detail_tabs, © Fluxer Platform AB, AGPL-3.0-or-later).
 defmodule KitsulanWeb.Admin.GuildLive do
   @moduledoc """
-  Карточка сообщества в панели администратора (Р298), только просмотр: владелец, наследники, каналы
-  по категориям, участники страницами и журнал сообщества. Менять сообщество — дело его владельца и
+  Карточка сообщества в панели администратора (Р298), только просмотр: владелец, наследники, его файлы
+  на узле Kitsunebi (Р299, фоном), каналы по категориям, участники страницами и журнал сообщества. Менять сообщество — дело его владельца и
   модераторов в клиенте.
   """
 
@@ -19,14 +19,32 @@ defmodule KitsulanWeb.Admin.GuildLive do
   def mount(%{"id" => id}, _session, socket) do
     with {guild_id, ""} <- Integer.parse(id),
          {:ok, card} <- Admin.guild(guild_id) do
-      {:ok,
-       socket
-       |> assign(guild_id: guild_id, card: card, page_title: card.view.guild.name, members: [])
-       |> load_members(0)}
+      socket =
+        socket
+        |> assign(guild_id: guild_id, card: card, page_title: card.view.guild.name, members: [])
+        |> assign(files: :loading)
+        |> load_members(0)
+
+      {:ok, if(connected?(socket), do: ask_files(socket), else: socket)}
     else
       _ -> {:ok, assign(socket, card: nil, page_title: t(:guild_not_found))}
     end
   end
+
+  # Файлы сообщества — неймспейс его вложений на узле.
+  defp ask_files(socket) do
+    namespace = Kitsulan.Files.namespace(socket.assigns.guild_id, 0)
+
+    start_async(socket, :files, fn ->
+      with {:ok, usage} <- Kitsulan.Files.Node.usage([namespace]), do: {:ok, usage[namespace]}
+    end)
+  end
+
+  @impl true
+  def handle_async(:files, {:ok, {:ok, files}}, socket),
+    do: {:noreply, assign(socket, files: files)}
+
+  def handle_async(:files, _result, socket), do: {:noreply, assign(socket, files: :unknown)}
 
   @impl true
   def handle_event("more_members", _params, socket),
@@ -83,6 +101,9 @@ defmodule KitsulanWeb.Admin.GuildLive do
               </.data_field>
               <.data_field label={t(:guild_members)}>{view.members}</.data_field>
               <.data_field label={t(:guild_channels)}>{view.channels}</.data_field>
+              <.data_field label={t(:guild_files)}>
+                <span id="guild-files">{files_text(@files)}</span>
+              </.data_field>
               <.data_field label={t(:guild_invites)}>
                 {if guild.invites_paused, do: t(:guild_invites_paused), else: t(:guild_invites_active)}
               </.data_field>
@@ -169,6 +190,17 @@ defmodule KitsulanWeb.Admin.GuildLive do
     top = if by_parent[nil], do: [{nil, by_parent[nil]}], else: []
     top ++ for(category <- categories, do: {category, Map.get(by_parent, category.id, [])})
   end
+
+  defp files_text(:loading), do: "…"
+  defp files_text(:unknown), do: "—"
+
+  defp files_text(files),
+    do:
+      t(:guild_files_value,
+        count: files["files"],
+        bytes: size_text(files["bytes"]),
+        node: size_text(files["node_bytes"])
+      )
 
   defp channel_kind(:text), do: t(:channel_text)
   defp channel_kind(:voice), do: t(:channel_voice)

@@ -31,7 +31,12 @@ const BACKUP = msg({
 	comment: 'Server health problem: the backup failed or has not run for too long.',
 });
 
-const PROBLEM_LABELS = {clock: CLOCK, disk: DISK, backup: BACKUP} as const;
+const FILES = msg({
+	message: 'File storage is full or unreachable',
+	comment: 'Server health problem: the file storage node is almost full, does not respond, or file cleanup is stuck.',
+});
+
+const PROBLEM_LABELS = {clock: CLOCK, disk: DISK, backup: BACKUP, files: FILES} as const;
 
 /** Подпись точки у «Панель администратора» и у кнопки настроек: на сервере беда (Р298). */
 export const SERVER_ATTENTION_DESCRIPTOR = msg({

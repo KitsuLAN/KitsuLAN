@@ -115,7 +115,7 @@ defmodule Kitsulan.HealthTest do
         end)
 
       assert Health.report(:clock).status == "skewed"
-      assert Health.report() |> Map.keys() |> Enum.sort() == [:backup, :clock, :disk]
+      assert Health.report() |> Map.keys() |> Enum.sort() == [:backup, :clock, :disk, :files]
       assert [_one] = Regex.scan(~r/Часы сервера отстают от точного времени на 7/, log)
 
       # Статус сменился и вернулся — снова предупреждение.

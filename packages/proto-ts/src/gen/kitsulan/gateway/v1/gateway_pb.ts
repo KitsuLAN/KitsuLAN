@@ -1469,14 +1469,15 @@ export const ClientUpdateSchema: GenMessage<ClientUpdate> = /*@__PURE__*/
 
 /**
  * Есть ли беда на сервере (Р298) — по проверкам состояния ядра: часы, место на
- * диске, бэкап. Подробности — в панели администратора (`/admin`). Только
+ * диске, бэкап, хранилище файлов. Подробности — в панели администратора (`/admin`). Только
  * администратору инстанса: в `Synced` и событием, когда набор бед меняется.
  *
  * @generated from message kitsulan.gateway.v1.InstanceHealth
  */
 export type InstanceHealth = Message<"kitsulan.gateway.v1.InstanceHealth"> & {
   /**
-   * Проверки с бедой: "clock", "disk", "backup"; пусто — всё в порядке.
+   * Проверки с бедой: "clock", "disk", "backup", "files" (хранилище файлов,
+   * Р299); пусто — всё в порядке.
    *
    * @generated from field: repeated string problems = 1;
    */

@@ -142,6 +142,11 @@ http {
             proxy_read_timeout 300s;
         }
 
+        # Статистика и настройки узла Kitsunebi (Р299) — только ядру по внутреннему адресу.
+        location ^~ /files/v1/node/ {
+            return 404;
+        }
+
         # Файлы — Kitsunebi (Р265): потоком в обе стороны.
         location /files/ {
             rewrite ^/files(/.*)$ $1 break;

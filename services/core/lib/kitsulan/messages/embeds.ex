@@ -14,7 +14,8 @@ defmodule Kitsulan.Messages.Embeds do
   - Правка оставляет превью ссылок, что остались в тексте (`kept/2`), и разворачивает только
     новые.
   - Убрать превью (Р226, `suppress/2`) — пусто и `embeds_suppressed`; правка их не вернёт.
-  - Выключаются у инстанса `KITSULAN_LINK_PREVIEWS=off`; без Kitsunebi превью нет.
+  - Выключаются настройкой инстанса `link_previews` (Р299, панель или `kitsulan-admin settings`); без
+    Kitsunebi превью нет.
   """
 
   alias Kitsulan.{Files, Messages, Repo}
@@ -28,7 +29,7 @@ defmodule Kitsulan.Messages.Embeds do
 
   @doc "Включены ли превью: инстанс не выключил их, и у него есть Kitsunebi."
   @spec enabled?() :: boolean()
-  def enabled?, do: Application.get_env(:kitsulan, :link_previews, true) and Files.url() != nil
+  def enabled?, do: Files.url() != nil and Kitsulan.Instance.settings().link_previews
 
   @doc "Ссылки текста для превью — в его порядке, без повторов, не больше #{@max}."
   @spec urls(String.t()) :: [String.t()]

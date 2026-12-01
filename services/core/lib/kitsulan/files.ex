@@ -94,9 +94,12 @@ defmodule Kitsulan.Files do
     end
   end
 
-  # Адрес для запросов самого ядра (ссылки): в Compose узел виден ядру по имени
-  # сервиса, а не по внешнему адресу.
-  defp internal_base do
+  @doc """
+  Адрес Kitsunebi для запросов самого ядра (ссылки, узел целиком — `Kitsulan.Files.Node`): в
+  Compose узел виден ядру по имени сервиса, а не по внешнему адресу.
+  """
+  @spec internal_base() :: {:ok, String.t()} | {:error, Error.t()}
+  def internal_base do
     case Application.get_env(:kitsulan, :files_internal_url) do
       url when is_binary(url) and url != "" -> {:ok, String.trim_trailing(url, "/")}
       _ -> base()
