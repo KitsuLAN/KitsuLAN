@@ -32,7 +32,7 @@ config :kitsulan, KitsulanWeb.Endpoint,
 
 # Стили панели администратора (Р298): Tailwind v4, классы — из шаблонов панели.
 config :tailwind,
-  version: "4.1.18",
+  version: "4.3.5",
   admin: [
     args: ~w(--input=assets/admin.css --output=priv/static/admin/app.css),
     cd: Path.expand("..", __DIR__)
