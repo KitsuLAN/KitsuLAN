@@ -347,6 +347,12 @@ async fn post_proto(url: &str, token: &str, body: &[u8]) -> Result<Vec<u8>, Fetc
     Ok(Uint8Array::new(&buffer).to_vec())
 }
 
+/// Доказывает ли ответ узла Kitsunebi `…/size-proof`, что файл с этим адресом такого размера (Р303).
+#[wasm_bindgen(js_name = verifySize)]
+pub fn verify_size(root: &[u8], size: u64, proof: &[u8]) -> bool {
+    crate::files::verify_size(root, size, proof)
+}
+
 /// Проверить ответ узла Kitsunebi `…/verified` на запрос байтов `start..end` по адресу файла
 /// (Р301): данные целых групп по 16 КиБ или ошибка — байты не те.
 #[wasm_bindgen(js_name = verifyRange)]
