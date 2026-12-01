@@ -431,7 +431,9 @@ export const CallInfoSchema: GenMessage<CallInfo> = /*@__PURE__*/
 export type Reaction = Message$1<"kitsulan.message.v1.Reaction"> & {
   /**
    * Unicode-эмодзи — одна графема, как её прислал клиент: с вариантом
-   * `U+FE0F`, тонами кожи, ZWJ-последовательностями и флагами.
+   * `U+FE0F`, тонами кожи, ZWJ-последовательностями и флагами. Свой эмодзи
+   * сообщества (Р292) — `<:name:id>`, анимированный — `<a:name:id>`: имя —
+   * каким оно было при первой такой реакции, одна реакция на один id.
    *
    * @generated from field: string emoji = 1;
    */
@@ -1316,7 +1318,8 @@ export type AddReactionRequest = Message$1<"kitsulan.message.v1.AddReactionReque
   messageId: bigint;
 
   /**
-   * `Reaction.emoji`.
+   * `Reaction.emoji`. Свой эмодзи — `<:name:id>`: ядро возьмёт имя и
+   * анимацию из сообщества; поставить — если состоишь в нём (Р61).
    *
    * @generated from field: string emoji = 4;
    */

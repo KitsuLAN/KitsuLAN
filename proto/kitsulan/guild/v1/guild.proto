@@ -52,6 +52,8 @@ enum Permission {
   PERMISSION_USE_VAD = 24;
   // Оглушить участника во всём сообществе (`Member.voice_deaf`).
   PERMISSION_DEAFEN_MEMBERS = 25;
+  // Свои эмодзи и стикеры сообщества (Р292): добавить, переименовать, удалить.
+  PERMISSION_MANAGE_EXPRESSIONS = 26;
 }
 
 message Guild {
@@ -203,6 +205,23 @@ message Role {
   bool mentionable = 8;
 }
 
+// Свой эмодзи сообщества (Р292). Им пользуется в любом канале и в личных
+// всякий, кто состоит в сообществе (Р61); в тексте — `<:name:id>`, у
+// анимированного — `<a:name:id>`. Картинка — `GET /emojis/{id}` ядра:
+// переадресация на файл с паспортом на этот файл.
+message GuildEmoji {
+  fixed64 emoji_id = 1;
+  fixed64 guild_id = 2;
+  // 2–32 символа: латиница, цифры, `_`; в сообществе без повторов.
+  string name = 3;
+  // Картинка в `kitsulan:instance`, до 512 КиБ.
+  bytes blake3 = 4;
+  // Анимирована (GIF, анимированный WebP) — так её разобрал Kitsunebi.
+  bool animated = 5;
+  // Кто добавил; 0 — неизвестно.
+  fixed64 creator_id = 6;
+}
+
 message Member {
   fixed64 guild_id = 1;
   fixed64 user_id = 2;
@@ -313,6 +332,24 @@ service GuildService {
   }
   // Переставить роли одной записью.
   rpc ReorderRoles(ReorderRolesRequest) returns (ReorderRolesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Свои эмодзи (Р292) — с правом `manage_expressions`. Картинку грузят по
+  // паспорту `GUILD_EMOJI`; до 500 обычных и 500 анимированных в сообществе.
+  // Каждый эмодзи пачки проверяется сам: что не прошло — в `failed`,
+  // остальные добавлены.
+  // Список для настроек сообщества — участнику; с карточками тех, кто добавил.
+  rpc ListGuildEmojis(ListGuildEmojisRequest) returns (ListGuildEmojisResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateGuildEmojis(CreateGuildEmojisRequest) returns (CreateGuildEmojisResponse);
+  rpc UpdateGuildEmoji(UpdateGuildEmojiRequest) returns (UpdateGuildEmojiResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Удалённый эмодзи отпускает свою картинку: в старых сообщениях от него
+  // остаётся `:name:`.
+  rpc DeleteGuildEmoji(DeleteGuildEmojiRequest) returns (DeleteGuildEmojiResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -615,6 +652,54 @@ message DeleteRoleRequest {
 }
 
 message DeleteRoleResponse {}
+
+message ListGuildEmojisRequest {
+  fixed64 guild_id = 1;
+}
+
+message ListGuildEmojisResponse {
+  repeated GuildEmoji emojis = 1;
+  // Кто добавил — кого ещё можно показать.
+  repeated kitsulan.identity.v1.User users = 2;
+}
+
+message CreateGuildEmojisRequest {
+  fixed64 guild_id = 1;
+  // До 50 за раз.
+  repeated NewGuildEmoji emojis = 2;
+}
+
+message NewGuildEmoji {
+  string name = 1;
+  bytes blake3 = 2;
+}
+
+message CreateGuildEmojisResponse {
+  repeated GuildEmoji created = 1;
+  repeated GuildEmojiFailure failed = 2;
+}
+
+message GuildEmojiFailure {
+  string name = 1;
+  kitsulan.common.v1.Error error = 2;
+}
+
+message UpdateGuildEmojiRequest {
+  fixed64 guild_id = 1;
+  fixed64 emoji_id = 2;
+  string name = 3;
+}
+
+message UpdateGuildEmojiResponse {
+  GuildEmoji emoji = 1;
+}
+
+message DeleteGuildEmojiRequest {
+  fixed64 guild_id = 1;
+  fixed64 emoji_id = 2;
+}
+
+message DeleteGuildEmojiResponse {}
 
 // Нужно право `manage_roles`. `role_ids` — новый порядок перечисленных ролей
 // снизу вверх; они занимают те же места, что занимали. Неперечисленные (выше

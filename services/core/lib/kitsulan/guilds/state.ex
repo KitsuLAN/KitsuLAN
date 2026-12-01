@@ -18,6 +18,7 @@ defmodule Kitsulan.Guilds.State do
   @type t :: %__MODULE__{
           guild: Guild.t(),
           roles: %{non_neg_integer() => Role.t()},
+          emojis: %{non_neg_integer() => Kitsulan.Guilds.Emoji.t()},
           channels: %{non_neg_integer() => Channel.t()},
           members: %{non_neg_integer() => Member.t()},
           bans: MapSet.t(non_neg_integer()),
@@ -58,6 +59,7 @@ defmodule Kitsulan.Guilds.State do
   defstruct [
     :guild,
     roles: %{},
+    emojis: %{},
     channels: %{},
     members: %{},
     bans: MapSet.new(),
@@ -120,6 +122,9 @@ defmodule Kitsulan.Guilds.State do
     %__MODULE__{
       guild: guild,
       roles: Repo.all(from r in Role, where: r.guild_id == ^id) |> Map.new(&{&1.id, &1}),
+      emojis:
+        Repo.all(from e in Kitsulan.Guilds.Emoji, where: e.guild_id == ^id)
+        |> Map.new(&{&1.id, &1}),
       channels:
         Repo.all(from c in Channel, where: c.guild_id == ^id and is_nil(c.deleted_at))
         |> Map.new(&{&1.id, %{&1 | overwrites: Map.get(overwrites, &1.id, [])}}),

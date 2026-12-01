@@ -38,6 +38,11 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "DeleteRole", V1.DeleteRoleRequest, V1.DeleteRoleResponse
   rpc "ReorderRoles", V1.ReorderRolesRequest, V1.ReorderRolesResponse
 
+  rpc "ListGuildEmojis", V1.ListGuildEmojisRequest, V1.ListGuildEmojisResponse
+  rpc "CreateGuildEmojis", V1.CreateGuildEmojisRequest, V1.CreateGuildEmojisResponse
+  rpc "UpdateGuildEmoji", V1.UpdateGuildEmojiRequest, V1.UpdateGuildEmojiResponse
+  rpc "DeleteGuildEmoji", V1.DeleteGuildEmojiRequest, V1.DeleteGuildEmojiResponse
+
   rpc "UpdateMember", V1.UpdateMemberRequest, V1.UpdateMemberResponse
   rpc "MoveVoiceMember", V1.MoveVoiceMemberRequest, V1.MoveVoiceMemberResponse
   rpc "KickMember", V1.KickMemberRequest, V1.KickMemberResponse
@@ -289,6 +294,45 @@ defmodule KitsulanWeb.Rpc.GuildService do
     with {:ok, roles} <- Guilds.reorder_roles(r.guild_id, ctx.user.id, r.role_ids) do
       {:ok, %V1.ReorderRolesResponse{roles: Enum.map(roles, &Proto.role/1)}}
     end
+  end
+
+  # --- Свои эмодзи (Р292) ---
+
+  def list_guild_emojis(%V1.ListGuildEmojisRequest{} = r, ctx) do
+    with {:ok, emojis} <- Guilds.list_emojis(r.guild_id, ctx.user.id) do
+      creators = emojis |> Enum.map(& &1.creator_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+      {:ok,
+       %V1.ListGuildEmojisResponse{
+         emojis: Enum.map(emojis, &Proto.guild_emoji/1),
+         users: creators |> Kitsulan.Messages.Store.users() |> Enum.map(&Proto.user/1)
+       }}
+    end
+  end
+
+  def create_guild_emojis(%V1.CreateGuildEmojisRequest{} = r, ctx) do
+    items = for e <- r.emojis, do: %{name: e.name, blake3: e.blake3}
+
+    with {:ok, created, failed} <- Guilds.create_emojis(r.guild_id, ctx.user.id, items) do
+      {:ok,
+       %V1.CreateGuildEmojisResponse{
+         created: Enum.map(created, &Proto.guild_emoji/1),
+         failed:
+           for {name, error} <- failed do
+             %V1.GuildEmojiFailure{name: name, error: KitsulanWeb.Connect.error_proto(error)}
+           end
+       }}
+    end
+  end
+
+  def update_guild_emoji(%V1.UpdateGuildEmojiRequest{} = r, ctx) do
+    with {:ok, emoji} <- Guilds.update_emoji(r.guild_id, ctx.user.id, r.emoji_id, r.name),
+         do: {:ok, %V1.UpdateGuildEmojiResponse{emoji: Proto.guild_emoji(emoji)}}
+  end
+
+  def delete_guild_emoji(%V1.DeleteGuildEmojiRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.delete_emoji(r.guild_id, ctx.user.id, r.emoji_id),
+         do: {:ok, %V1.DeleteGuildEmojiResponse{}}
   end
 
   # --- Участники ---

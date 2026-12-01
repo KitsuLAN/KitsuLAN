@@ -91,6 +91,7 @@ defmodule Kitsulan.Identity.V1.ProfileImageKind do
   field :PROFILE_IMAGE_KIND_GUILD_EMBED_SPLASH, 6
   field :PROFILE_IMAGE_KIND_INSTANCE_ICON, 7
   field :PROFILE_IMAGE_KIND_INSTANCE_BACKGROUND, 8
+  field :PROFILE_IMAGE_KIND_GUILD_EMOJI, 9
 end
 
 defmodule Kitsulan.Identity.V1.User do

@@ -21,7 +21,12 @@ defmodule KitsulanWeb.Rpc.ProfileFakeKitsunebi do
         send_resp(conn, 404, "")
 
       {mime, size} ->
-        meta = %{width: 960, height: 540}
+        # Анимации Kitsunebi уменьшенной копии не делает (Р210): у GIF её нет.
+        meta =
+          if mime == "image/gif",
+            do: %{width: 960, height: 540},
+            else: %{width: 960, height: 540, preview: String.duplicate("e", 64)}
+
         body = Jason.encode!(%{size: size, mime: mime, refs: 1, meta: meta})
         conn |> put_resp_content_type("application/json") |> send_resp(200, body)
     end
@@ -42,12 +47,14 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
   alias Kitsulan.Guild.V1, as: G
   alias Kitsulan.Identity.V1, as: Id
   alias Kitsulan.Instance.V1, as: Inst
+  alias Kitsulan.Message.V1, as: M
   alias Kitsulan.{Janitor, Repo}
   alias KitsulanWeb.GatewayClient, as: Client
 
   @identity "kitsulan.identity.v1.IdentityService"
   @guilds "kitsulan.guild.v1.GuildService"
   @instance "kitsulan.instance.v1.InstanceService"
+  @messages "kitsulan.message.v1.MessageService"
   @png Base.decode16!(String.duplicate("aa", 32), case: :lower)
   @gif Base.decode16!(String.duplicate("bb", 32), case: :lower)
   @zip Base.decode16!(String.duplicate("cc", 32), case: :lower)
@@ -417,6 +424,215 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
         assert String.contains?(image.url, "/v1/ns/kitsulan:instance/blob/#{hex}")
         assert %{"action" => "cas:download", "resource" => "blake3:" <> ^hex} = claims(passport)
       end
+    end
+  end
+
+  describe "свои эмодзи (Р292)" do
+    defp create_emojis(conn, token, guild_id, emojis) do
+      request = %G.CreateGuildEmojisRequest{
+        guild_id: guild_id,
+        emojis: for({name, hash} <- emojis, do: %G.NewGuildEmoji{name: name, blake3: hash})
+      }
+
+      call(conn, @guilds, "CreateGuildEmojis", request, token: token)
+    end
+
+    defp emoji_event(client) do
+      {client, %GW.ServerFrame{kind: {:event, %{kind: {:guild_emojis_updated, event}}}}} =
+        Client.recv_until(
+          client,
+          &match?(%GW.ServerFrame{kind: {:event, %{kind: {:guild_emojis_updated, _}}}}, &1),
+          2_000
+        )
+
+      {client, event}
+    end
+
+    defp react(conn, token, message, emoji, method \\ "AddReaction") do
+      request =
+        struct(
+          if(method == "AddReaction", do: M.AddReactionRequest, else: M.RemoveReactionRequest),
+          channel_id: message.channel_id,
+          message_id: message.message_id,
+          emoji: emoji
+        )
+
+      call(conn, @messages, method, request, token: token)
+    end
+
+    test "паспорт и пачка — с правом manage_expressions; анимация по Kitsunebi; событие всем",
+         %{conn: conn} = ctx do
+      upload = fn token, size ->
+        request = %Id.RequestProfileImageUploadRequest{
+          kind: :PROFILE_IMAGE_KIND_GUILD_EMOJI,
+          size_bytes: size,
+          guild_id: ctx.guild_id
+        }
+
+        call(conn, @identity, "RequestProfileImageUpload", request, token: token)
+      end
+
+      assert {:error, "permission_denied", _, _} = upload.(ctx.user, 100)
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "size_bytes"}]}, _} =
+               upload.(ctx.owner, 600 * 1024)
+
+      assert {:ok, _} = upload.(ctx.owner, 100)
+
+      {client, _synced, _hello} = sync(ctx.port, ctx.user)
+
+      {:ok, response} =
+        create_emojis(conn, ctx.owner, ctx.guild_id, [
+          {"fox", @png},
+          {"fox_dance", @gif},
+          {"x", @png},
+          {"big", @huge},
+          {"fox", @png}
+        ])
+
+      assert Enum.map(response.created, &{&1.name, &1.animated, &1.creator_id}) ==
+               [{"fox", false, ctx.owner_id}, {"fox_dance", true, ctx.owner_id}]
+
+      assert Enum.map(response.failed, & &1.name) == ["x", "big", "fox"]
+
+      # Повтор имени отпустил свою ссылку той же транзакцией.
+      assert released() == [{"kitsulan:instance", @png}]
+
+      {_client, event} = emoji_event(client)
+
+      assert {event.guild_id, Enum.map(event.emojis, & &1.name)} ==
+               {ctx.guild_id, ["fox", "fox_dance"]}
+
+      [fox, dance] = response.created
+
+      assert {:error, "permission_denied", _, _} =
+               call(
+                 conn,
+                 @guilds,
+                 "UpdateGuildEmoji",
+                 %G.UpdateGuildEmojiRequest{
+                   guild_id: ctx.guild_id,
+                   emoji_id: fox.emoji_id,
+                   name: "lis"
+                 },
+                 token: ctx.user
+               )
+
+      assert {:error, "invalid_argument", _, _} =
+               call(
+                 conn,
+                 @guilds,
+                 "UpdateGuildEmoji",
+                 %G.UpdateGuildEmojiRequest{
+                   guild_id: ctx.guild_id,
+                   emoji_id: fox.emoji_id,
+                   name: "fox_dance"
+                 },
+                 token: ctx.owner
+               )
+
+      assert {:ok, %{emoji: %{name: "lis"}}} =
+               call(
+                 conn,
+                 @guilds,
+                 "UpdateGuildEmoji",
+                 %G.UpdateGuildEmojiRequest{
+                   guild_id: ctx.guild_id,
+                   emoji_id: fox.emoji_id,
+                   name: "lis"
+                 },
+                 token: ctx.owner
+               )
+
+      assert {:ok, _} =
+               call(
+                 conn,
+                 @guilds,
+                 "DeleteGuildEmoji",
+                 %G.DeleteGuildEmojiRequest{guild_id: ctx.guild_id, emoji_id: dance.emoji_id},
+                 token: ctx.owner
+               )
+
+      assert {"kitsulan:instance", @gif} in released()
+
+      # Новая сессия получает эмодзи в структуре сообщества.
+      {_client, synced, _hello} = sync(ctx.port, ctx.user)
+      [guild] = Enum.filter(synced.guilds, &(&1.guild_id == ctx.guild_id))
+      assert Enum.map(guild.structure.emojis, & &1.name) == ["lis"]
+    end
+
+    test "картинка по id: переадресация с паспортом на один файл; нет эмодзи — 404",
+         %{conn: conn} = ctx do
+      {:ok, %{created: [fox]}} = create_emojis(conn, ctx.owner, ctx.guild_id, [{"fox", @png}])
+
+      redirect = get(build_conn(), "/emojis/#{fox.emoji_id}.webp?size=48&animated=true")
+      assert redirect.status == 302
+      [location] = get_resp_header(redirect, "location")
+      hex = Base.encode16(@png, case: :lower)
+      assert location =~ "/v1/ns/kitsulan:instance/blob/#{hex}?passport="
+      assert String.ends_with?(location, "&width=48&height=48")
+      [_, passport] = Regex.run(~r/passport=([^&]+)/, location)
+      assert %{"resource" => "blake3:" <> ^hex, "action" => "cas:download"} = claims(passport)
+
+      assert get(build_conn(), "/emojis/123.webp").status == 404
+      assert get(build_conn(), "/emojis/abc.webp").status == 404
+    end
+
+    test "текст и реакции: свой эмодзи — участнику его сообщества, чужой — :name:",
+         %{conn: conn} = ctx do
+      {:ok, %{created: [fox]}} = create_emojis(conn, ctx.owner, ctx.guild_id, [{"fox", @gif}])
+
+      # Чужое сообщество — его эмодзи лисе недоступен.
+      {:ok, %{guild: other}} =
+        call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Чужое"}, token: ctx.owner)
+
+      {:ok, %{created: [owl]}} = create_emojis(conn, ctx.owner, other.guild_id, [{"owl", @png}])
+
+      %{message: message} =
+        say(
+          conn,
+          ctx.user,
+          ctx.public,
+          "привет <:old:#{fox.emoji_id}> <:owl:#{owl.emoji_id}> <:ghost:1>"
+        )
+
+      assert message.content == "привет <a:fox:#{fox.emoji_id}> :owl: :ghost:"
+
+      assert {:ok, %{pts: pts}} = react(conn, ctx.user, message, "<:fox:#{fox.emoji_id}>")
+      assert pts > 0
+
+      assert {:error, "invalid_argument", _, _} =
+               react(conn, ctx.user, message, "<:owl:#{owl.emoji_id}>")
+
+      # Переименовали — та же реакция: ключ остаётся прежним.
+      {:ok, _} =
+        call(
+          conn,
+          @guilds,
+          "UpdateGuildEmoji",
+          %G.UpdateGuildEmojiRequest{guild_id: ctx.guild_id, emoji_id: fox.emoji_id, name: "lis"},
+          token: ctx.owner
+        )
+
+      assert {:ok, _} = react(conn, ctx.owner, message, "<:lis:#{fox.emoji_id}>")
+
+      {:ok, %{messages: [stored]}} =
+        call(
+          conn,
+          @messages,
+          "GetHistory",
+          %M.GetHistoryRequest{channel_id: ctx.public, limit: 1},
+          token: ctx.owner
+        )
+
+      assert Enum.map(stored.reactions, &{&1.emoji, &1.count}) ==
+               [{"<a:fox:#{fox.emoji_id}>", 2}]
+
+      # Снять можно по id, как бы ни звался эмодзи.
+      assert {:ok, %{pts: removed}} =
+               react(conn, ctx.user, message, "<:whatever:#{fox.emoji_id}>", "RemoveReaction")
+
+      assert removed > 0
     end
   end
 end

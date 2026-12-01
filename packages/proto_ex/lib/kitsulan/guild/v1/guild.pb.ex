@@ -36,6 +36,7 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_STREAM, 23
   field :PERMISSION_USE_VAD, 24
   field :PERMISSION_DEAFEN_MEMBERS, 25
+  field :PERMISSION_MANAGE_EXPRESSIONS, 26
 end
 
 defmodule Kitsulan.Guild.V1.SplashCardAlignment do
@@ -218,6 +219,27 @@ defmodule Kitsulan.Guild.V1.Role do
   field :permissions, 6, type: :fixed64
   field :hoist, 7, type: :bool
   field :mentionable, 8, type: :bool
+end
+
+defmodule Kitsulan.Guild.V1.GuildEmoji do
+  @moduledoc """
+  Свой эмодзи сообщества (Р292). Им пользуется в любом канале и в личных
+  всякий, кто состоит в сообществе (Р61); в тексте — `<:name:id>`, у
+  анимированного — `<a:name:id>`. Картинка — `GET /emojis/{id}` ядра:
+  переадресация на файл с паспортом на этот файл.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GuildEmoji",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :emoji_id, 1, type: :fixed64, json_name: "emojiId"
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :name, 3, type: :string
+  field :blake3, 4, type: :bytes
+  field :animated, 5, type: :bool
+  field :creator_id, 6, type: :fixed64, json_name: "creatorId"
 end
 
 defmodule Kitsulan.Guild.V1.Member do
@@ -723,6 +745,102 @@ end
 defmodule Kitsulan.Guild.V1.DeleteRoleResponse do
   use Protobuf,
     full_name: "kitsulan.guild.v1.DeleteRoleResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.ListGuildEmojisRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListGuildEmojisRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.ListGuildEmojisResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListGuildEmojisResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :emojis, 1, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Guild.V1.CreateGuildEmojisRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CreateGuildEmojisRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :emojis, 2, repeated: true, type: Kitsulan.Guild.V1.NewGuildEmoji
+end
+
+defmodule Kitsulan.Guild.V1.NewGuildEmoji do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.NewGuildEmoji",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, type: :string
+  field :blake3, 2, type: :bytes
+end
+
+defmodule Kitsulan.Guild.V1.CreateGuildEmojisResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CreateGuildEmojisResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :created, 1, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
+  field :failed, 2, repeated: true, type: Kitsulan.Guild.V1.GuildEmojiFailure
+end
+
+defmodule Kitsulan.Guild.V1.GuildEmojiFailure do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GuildEmojiFailure",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, type: :string
+  field :error, 2, type: Kitsulan.Common.V1.Error
+end
+
+defmodule Kitsulan.Guild.V1.UpdateGuildEmojiRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.UpdateGuildEmojiRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :emoji_id, 2, type: :fixed64, json_name: "emojiId"
+  field :name, 3, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.UpdateGuildEmojiResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.UpdateGuildEmojiResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :emoji, 1, type: Kitsulan.Guild.V1.GuildEmoji
+end
+
+defmodule Kitsulan.Guild.V1.DeleteGuildEmojiRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeleteGuildEmojiRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :emoji_id, 2, type: :fixed64, json_name: "emojiId"
+end
+
+defmodule Kitsulan.Guild.V1.DeleteGuildEmojiResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeleteGuildEmojiResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 end

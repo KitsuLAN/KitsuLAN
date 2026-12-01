@@ -34,7 +34,7 @@ defmodule Kitsulan.Direct.Commands do
     attachments = Map.get(attrs, :attachments, [])
 
     with {:ok, me} <- participant(state, actor),
-         {:ok, content} <- Store.check_content(attrs.content, attachments != []) do
+         {:ok, content} <- Store.check_content(attrs.content, actor, attachments != []) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP.
       if Direct.deliverable?(actor, me.peer_id),
         do: create(state, me, content, attrs),
@@ -82,7 +82,7 @@ defmodule Kitsulan.Direct.Commands do
          {:ok, message} <- Store.fetch(state.channel_id, message_id),
          :ok <- own(message, actor, "править можно только своё"),
          :ok <- not_call(message, "звонок не правится"),
-         {:ok, content} <- Store.check_content(content) do
+         {:ok, content} <- Store.check_content(content, actor) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
       if message.edit_issued_at_ms > issued do

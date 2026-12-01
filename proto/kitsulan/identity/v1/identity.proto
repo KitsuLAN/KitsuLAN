@@ -358,6 +358,9 @@ enum ProfileImageKind {
   // инстанса, иначе PERMISSION_DENIED.
   PROFILE_IMAGE_KIND_INSTANCE_ICON = 7;
   PROFILE_IMAGE_KIND_INSTANCE_BACKGROUND = 8;
+  // Свой эмодзи сообщества (Р292): `guild_id` и право `manage_expressions`;
+  // до 512 КиБ.
+  PROFILE_IMAGE_KIND_GUILD_EMOJI = 9;
 }
 
 message RequestProfileImageUploadRequest {

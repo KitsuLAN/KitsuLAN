@@ -18,6 +18,7 @@ defmodule Kitsulan.Messages.Store do
   import Ecto.Query
 
   alias Kitsulan.{Error, Repo, Snowflake}
+  alias Kitsulan.Guilds.Emojis
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.{Change, ChannelState, Embeds, Emoji, Message, Reaction, Revision}
 
@@ -35,8 +36,13 @@ defmodule Kitsulan.Messages.Store do
 
   # --- Проверки ---
 
-  @spec check_content(String.t() | nil) :: {:ok, String.t()} | {:error, Error.t()}
-  def check_content(content, attachments? \\ false) do
+  @doc """
+  Текст сообщения автора `author_id`: обрезан, не пуст (с вложениями — может быть пуст), не длиннее
+  предела. Свои эмодзи (Р292) — те, что автор может ставить (Р61), чужие и удалённые — `:name:`.
+  """
+  @spec check_content(String.t() | nil, non_neg_integer(), boolean()) ::
+          {:ok, String.t()} | {:error, Error.t()}
+  def check_content(content, author_id, attachments? \\ false) do
     content = String.trim(content || "")
 
     cond do
@@ -48,7 +54,7 @@ defmodule Kitsulan.Messages.Store do
         {:error, Error.new(:limit_exceeded, "сообщение длиннее #{@max_content} символов")}
 
       true ->
-        {:ok, content}
+        {:ok, Emojis.own_content(content, author_id)}
     end
   end
 
@@ -182,8 +188,10 @@ defmodule Kitsulan.Messages.Store do
   @spec add_reaction(non_neg_integer(), non_neg_integer(), non_neg_integer(), String.t()) ::
           {:ok, change()} | {:error, Error.t()}
   def add_reaction(channel_id, message_id, user_id, emoji) do
-    with {:ok, emoji} <- Emoji.check(emoji),
+    with {:ok, emoji} <- reaction_emoji(emoji, user_id),
          {:ok, message} <- fetch(channel_id, message_id) do
+      emoji = same_key(message, emoji)
+
       cond do
         reacted?(message, user_id, emoji) ->
           {:ok, :unchanged}
@@ -203,14 +211,40 @@ defmodule Kitsulan.Messages.Store do
   @spec remove_reaction(non_neg_integer(), non_neg_integer(), non_neg_integer(), String.t()) ::
           {:ok, change()} | {:error, Error.t()}
   def remove_reaction(channel_id, message_id, user_id, emoji) do
-    with {:ok, emoji} <- Emoji.check(emoji),
+    with {:ok, emoji} <- removable_emoji(emoji),
          {:ok, message} <- fetch(channel_id, message_id) do
+      emoji = same_key(message, emoji)
+
       if reacted?(message, user_id, emoji) do
         {:ok, change} = Repo.transaction(fn -> react!(message, user_id, emoji, -1) end)
         {:ok, {:changed, change}}
       else
         {:ok, :unchanged}
       end
+    end
+  end
+
+  # Эмодзи реакции: Unicode (Р75) или свой эмодзи сообщества, которое человек может ставить (Р292).
+  defp reaction_emoji(emoji, user_id) do
+    case Emojis.reaction_key(emoji, user_id) do
+      :not_custom -> Emoji.check(emoji)
+      result -> result
+    end
+  end
+
+  # Снять можно и свой эмодзи сообщества, из которого вышел, и удалённый: по id.
+  defp removable_emoji(emoji) do
+    case Emojis.custom_id(emoji) do
+      {:ok, _id} -> {:ok, emoji}
+      :not_custom -> Emoji.check(emoji)
+    end
+  end
+
+  # Свой эмодзи — одна реакция на id: если он уже стоит у сообщения под прежним именем — тот ключ.
+  defp same_key(message, emoji) do
+    case Emojis.custom_id(emoji) do
+      {:ok, id} -> Enum.find(message.reaction_emojis, emoji, &(Emojis.custom_id(&1) == {:ok, id}))
+      :not_custom -> emoji
     end
   end
 

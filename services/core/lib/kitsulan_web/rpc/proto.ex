@@ -226,6 +226,18 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  @doc "Свой эмодзи сообщества (Р292)."
+  def guild_emoji(emoji) do
+    %Kitsulan.Guild.V1.GuildEmoji{
+      emoji_id: emoji.id,
+      guild_id: emoji.guild_id,
+      name: emoji.name,
+      blake3: emoji.blake3,
+      animated: emoji.animated,
+      creator_id: emoji.creator_id || 0
+    }
+  end
+
   def role(role) do
     %Kitsulan.Guild.V1.Role{
       role_id: role.id,

@@ -111,7 +111,17 @@ defmodule Kitsulan.Janitor do
 
     {:ok, guilds} =
       Repo.transaction(fn ->
-        # Картинки стёртых сообществ (Р282, Р289) — в очередь снятия ссылок.
+        # Картинки стёртых сообществ (Р282, Р289) и их эмодзи (Р292; строки уходят каскадом) — в
+        # очередь снятия ссылок.
+        Repo.all(
+          from e in Kitsulan.Guilds.Emoji,
+            join: g in Guild,
+            on: g.id == e.guild_id,
+            where: not is_nil(g.deleted_at),
+            select: e.blake3
+        )
+        |> Files.release_profile_images!()
+
         {guilds, images} =
           Repo.delete_all(
             from g in Guild,
