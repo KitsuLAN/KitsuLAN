@@ -113,6 +113,8 @@ message Presence {
   // Все сессии человека в сети — с телефона (29.11): значок телефона, как в
   // Discord. Вид клиента — из `Sync.client`.
   bool mobile = 3;
+  // Статус-текст (Р293) — у того, кто в сети; погасший не приходит.
+  kitsulan.settings.v1.CustomStatus custom_status = 4;
 }
 
 // --- Кадры клиента ---
@@ -702,8 +704,9 @@ message MemberListMember {
   kitsulan.guild.v1.Member member = 1;
   kitsulan.identity.v1.User user = 2;
   PresenceStatus status = 3;
-  // Как `Presence.mobile`.
+  // Как `Presence.mobile` и `Presence.custom_status`.
   bool mobile = 4;
+  kitsulan.settings.v1.CustomStatus custom_status = 5;
 }
 
 // Строка списка: заголовок группы или участник под ним.

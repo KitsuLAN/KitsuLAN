@@ -183,13 +183,30 @@ defmodule Kitsulan.Settings.V1.DomainList do
   field :domains, 1, repeated: true, type: :string
 end
 
+defmodule Kitsulan.Settings.V1.CustomStatus do
+  @moduledoc """
+  Статус-текст (Р293): строка рядом со статусом. Видят все, кому виден статус
+  человека (`gateway.v1.Presence.custom_status`); у невидимки — никто, кроме
+  него самого.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.settings.v1.CustomStatus",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :text, 1, type: :string
+  field :emoji, 2, type: :string
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+end
+
 defmodule Kitsulan.Settings.V1.UserSettings do
   @moduledoc """
   Настройки аккаунта — у аккаунта, а не у устройства (Р46). Приходят в
   `Synced`, изменение — всем устройствам событием `UserSettingsUpdated`.
 
   Незаданное поле — умолчание клиента: ядро умолчаний не знает. Из этих
-  настроек ядро само читает только `status`. Строки — до 64 байт.
+  настроек ядро само читает `status` и `custom_status`. Строки — до 64 байт.
   """
 
   use Protobuf,
@@ -285,6 +302,8 @@ defmodule Kitsulan.Settings.V1.UserSettings do
     proto3_optional: true,
     type: :bool,
     json_name: "homeWelcomeDismissed"
+
+  field :custom_status, 29, type: Kitsulan.Settings.V1.CustomStatus, json_name: "customStatus"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
@@ -387,6 +406,7 @@ defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
     json_name: "clientPreferences"
 
   field :client_preferences_version, 26, type: :uint64, json_name: "clientPreferencesVersion"
+  field :custom_status, 29, type: Kitsulan.Settings.V1.CustomStatus, json_name: "customStatus"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsResponse do

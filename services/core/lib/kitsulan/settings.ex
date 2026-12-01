@@ -17,7 +17,14 @@ defmodule Kitsulan.Settings do
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.{Channel, Guild, Server}
-  alias Kitsulan.Settings.{AccountFields, Commands, NotificationSetting, UserSetting}
+
+  alias Kitsulan.Settings.{
+    AccountFields,
+    Commands,
+    CustomStatus,
+    NotificationSetting,
+    UserSetting
+  }
 
   # Как у synced_preferences Fluxer.
   @max_preferences_bytes 512 * 1024
@@ -75,6 +82,18 @@ defmodule Kitsulan.Settings do
   end
 
   @doc """
+  Статус-текст из настроек (Р293) и версия настроек — по ней `Kitsulan.Presence` берёт
+  новейший из того, что ему говорят сессии.
+  """
+  @spec custom_status(UserSetting.t()) :: {CustomStatus.t() | nil, non_neg_integer()}
+  def custom_status(%UserSetting{} = setting) do
+    case setting.fields do
+      %{custom_status: {status, _at}} -> {status, setting.version}
+      _ -> {nil, setting.version}
+    end
+  end
+
+  @doc """
   Изменить настройки аккаунта. `attrs`:
 
   * `changes` — `%{поле => значение}` из `AccountFields`; каждое поле —
@@ -94,6 +113,7 @@ defmodule Kitsulan.Settings do
           | {:error, Kitsulan.Error.t()}
   def set_user_settings(user_id, attrs) do
     with :ok <- AccountFields.validate(attrs.changes),
+         {:ok, attrs} <- own_custom_status(attrs, user_id),
          :ok <- check_preferences(attrs.preferences) do
       issued = OfflineAction.issued_at(attrs.issued_at_ms)
 
@@ -169,6 +189,14 @@ defmodule Kitsulan.Settings do
        welcome_dismissed: Map.get(values, :home_welcome_dismissed, false)
      }}
   end
+
+  # Статус-текст — текст без пробелов по краям, свой эмодзи — из сообщества, где человек состоит.
+  defp own_custom_status(%{changes: %{custom_status: status}} = attrs, user_id) do
+    with {:ok, status} <- CustomStatus.own(status, user_id),
+         do: {:ok, put_in(attrs.changes.custom_status, status)}
+  end
+
+  defp own_custom_status(attrs, _user_id), do: {:ok, attrs}
 
   defp check_preferences(preferences) when byte_size(preferences) > @max_preferences_bytes do
     description = "блок настроек клиента больше #{div(@max_preferences_bytes, 1024)} КиБ"

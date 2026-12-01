@@ -342,17 +342,18 @@ defmodule KitsulanWeb.Gateway.Wire do
     Enum.find_value(@statuses, :online, fn {status, proto} -> if proto == value, do: status end)
   end
 
-  # С телефона ли человек — нынешнее из `Kitsulan.Presence` (29.11).
-  def presence(user_id, status) do
+  @doc "Присутствие (`t:Kitsulan.Presence.t/0`); погасший статус-текст не уходит (Р293)."
+  def presence(user_id, {status, mobile, custom}) do
     %GW.Presence{
       user_id: user_id,
       status: presence_status(status),
-      mobile: status != :offline and Kitsulan.Presence.mobile?(user_id)
+      mobile: mobile,
+      custom_status: Proto.custom_status(custom)
     }
   end
 
-  def presence_updated(user_id, status),
-    do: {:presence_updated, %GW.PresenceUpdated{presence: presence(user_id, status)}}
+  def presence_updated(user_id, presence),
+    do: {:presence_updated, %GW.PresenceUpdated{presence: presence(user_id, presence)}}
 
   def typing_started(guild_id, channel_id, user_id, ttl_ms) do
     {:typing_started,
@@ -461,7 +462,7 @@ defmodule KitsulanWeb.Gateway.Wire do
        guild_id: guild_id,
        members: Enum.map(rows, &Proto.member(&1.member)),
        users: Enum.map(rows, &Proto.user(&1.user)),
-       presences: Enum.map(rows, &presence(&1.user.id, &1.status)),
+       presences: Enum.map(rows, &presence(&1.user.id, &1.presence)),
        nonce: nonce,
        done: true
      }}
@@ -490,7 +491,7 @@ defmodule KitsulanWeb.Gateway.Wire do
   defp list_row({:group, group, count}),
     do: %GW.MemberListRow{kind: {:group, list_group(group, count)}}
 
-  defp list_row({:member, member, user, status}) do
+  defp list_row({:member, member, user, {status, mobile, custom}}) do
     %GW.MemberListRow{
       kind:
         {:member,
@@ -498,7 +499,8 @@ defmodule KitsulanWeb.Gateway.Wire do
            member: Proto.member(member),
            user: Proto.user(user),
            status: presence_status(status),
-           mobile: status != :offline and Kitsulan.Presence.mobile?(user.id)
+           mobile: mobile,
+           custom_status: Proto.custom_status(custom)
          }}
     }
   end

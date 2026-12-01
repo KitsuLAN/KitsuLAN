@@ -44,13 +44,15 @@ defmodule KitsulanWeb.Gateway.Session do
     status: :online,
     # Клиент сессии — на телефоне (`Sync.client`): присутствие «с телефона» (29.11).
     mobile: false,
+    # Статус-текст из настроек и их версия (Р293) — для `Presence`.
+    custom_status: {nil, 0},
     seq: 0,
     buffer: :queue.new(),
     buffer_count: 0,
     buffer_bytes: 0,
     # guild_id => ref наблюдения за процессом гильдии
     guilds: %{},
-    # Что клиент знает о присутствии: user_id => {статус, с телефона}; нет ключа — не в сети.
+    # Что клиент знает о присутствии: user_id => `t:Kitsulan.Presence.t/0`; нет ключа — не в сети.
     presence_sent: %{},
     # Без соединения: чьи статусы могли измениться и последние счётчики гильдий.
     presence_stale: MapSet.new(),
@@ -189,8 +191,10 @@ defmodule KitsulanWeb.Gateway.Session do
     user_id = state.user.id
 
     # Статус — до подписок: запущенные гильдии разошлют его, а запускаемые
-    # подписками прочтут уже из Presence.
-    :ok = Presence.set(user_id, self(), state.status, state.mobile)
+    # подписками прочтут уже из Presence. Статус-текст — из настроек: правка
+    # после чтения придёт событием (подписка на `user:` — в `init`).
+    state = %{state | custom_status: Settings.custom_status(Settings.user_settings(user_id))}
+    :ok = Presence.set(user_id, self(), state.status, state.mobile, state.custom_status)
 
     # Версия аккаунта — до чтения его строк: изменение между ними придёт
     # строкой новее версии и повторится, а не потеряется.
@@ -276,7 +280,7 @@ defmodule KitsulanWeb.Gateway.Session do
       if state.detach_timer, do: Process.cancel_timer(state.detach_timer)
 
       frames = for {seq, frame} <- :queue.to_list(state.buffer), seq > last_seq, do: frame
-      :ok = Presence.set(state.user.id, self(), state.status, state.mobile)
+      :ok = Presence.set(state.user.id, self(), state.status, state.mobile, state.custom_status)
       {ephemeral, state} = flush_stale(state)
 
       {:reply, {:ok, frames ++ ephemeral},
@@ -295,7 +299,7 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_cast({:update_presence, status}, %{status: status} = state), do: {:noreply, state}
 
   def handle_cast({:update_presence, status}, state) do
-    :ok = Presence.set(state.user.id, self(), status, state.mobile)
+    :ok = Presence.set(state.user.id, self(), status, state.mobile, state.custom_status)
     {:noreply, %{state | status: status}}
   end
 
@@ -388,7 +392,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
     sent =
       Enum.reduce(rows, state.presence_sent, fn row, sent ->
-        remember(sent, row.user.id, {row.status, Presence.mobile?(row.user.id)})
+        remember(sent, row.user.id, row.presence)
       end)
 
     ephemeral(state, Wire.members_chunk(request.guild_id, rows, request.nonce))
@@ -493,8 +497,16 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   # Настройки аккаунта с этого или другого устройства — PubSub `user:<id>`.
-  def handle_info({:user_settings_changed, setting}, state),
-    do: emit(state, Wire.user_settings_updated(setting))
+  # Статус-текст (Р293) — и в Presence: другим он виден там. Без соединения
+  # сессия скажет его, когда вернётся (`attach`).
+  def handle_info({:user_settings_changed, setting}, state) do
+    custom = Settings.custom_status(setting)
+
+    if custom != state.custom_status and state.connection,
+      do: Presence.put_custom_status(state.user.id, custom)
+
+    emit(%{state | custom_status: custom}, Wire.user_settings_updated(setting))
+  end
 
   # Вход с кодом из приложения включили или выключили (Ш5.5а) — PubSub `user:<id>`.
   def handle_info({:account_security_changed, totp_enabled}, state),
@@ -644,7 +656,8 @@ defmodule KitsulanWeb.Gateway.Session do
     state = %{state | presence_ref: Process.monitor(Presence)}
 
     try do
-      if state.connection, do: Presence.set(state.user.id, self(), state.status, state.mobile)
+      if state.connection,
+        do: Presence.set(state.user.id, self(), state.status, state.mobile, state.custom_status)
     catch
       :exit, _ -> :ok
     end
@@ -749,18 +762,18 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
-  # Статус пользователя — текущий, из Presence (сообщение гильдии могло
+  # Присутствие пользователя — текущее, из Presence (сообщение гильдии могло
   # устареть); `nil` — клиент его уже знает.
   defp presence_change(state, user_id) do
-    {status, _mobile} = current = {Presence.status(user_id), Presence.mobile?(user_id)}
+    current = Presence.current(user_id)
 
-    if Map.get(state.presence_sent, user_id, {:offline, false}) == current,
+    if Map.get(state.presence_sent, user_id, {:offline, false, nil}) == current,
       do: nil,
       else:
-        {Wire.presence_updated(user_id, status), remember(state.presence_sent, user_id, current)}
+        {Wire.presence_updated(user_id, current), remember(state.presence_sent, user_id, current)}
   end
 
-  defp remember(sent, user_id, {:offline, _mobile}), do: Map.delete(sent, user_id)
+  defp remember(sent, user_id, {:offline, _mobile, _custom}), do: Map.delete(sent, user_id)
   defp remember(sent, user_id, presence), do: Map.put(sent, user_id, presence)
 
   # Накопленное без соединения — кадрами после `Resumed`.

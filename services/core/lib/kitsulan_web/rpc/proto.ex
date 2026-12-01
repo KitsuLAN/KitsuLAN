@@ -540,6 +540,10 @@ defmodule KitsulanWeb.Rpc.Proto do
     do: Enum.map(list.folders, &(&1 |> Map.from_struct() |> Map.take(@folder_keys)))
 
   defp account_change(:trusted_domains, list), do: list.domains
+
+  defp account_change(:custom_status, status),
+    do: %{text: status.text, emoji: status.emoji, expires_at_ms: status.expires_at_ms}
+
   defp account_change(_name, value), do: value
 
   def user_settings(setting) do
@@ -567,7 +571,24 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp account_value(:trusted_domains, domains),
     do: %Kitsulan.Settings.V1.DomainList{domains: domains}
 
+  defp account_value(:custom_status, status), do: custom_status(status)
+
   defp account_value(_name, value), do: value
+
+  @doc "Статус-текст (Р293); погасший и убранный — `nil`: ядро его не отдаёт."
+  def custom_status(status) do
+    case Kitsulan.Settings.CustomStatus.live(status) do
+      nil ->
+        nil
+
+      status ->
+        %Kitsulan.Settings.V1.CustomStatus{
+          text: status.text,
+          emoji: status.emoji,
+          expires_at_ms: status.expires_at_ms
+        }
+    end
+  end
 
   def notification_settings(setting) do
     %Kitsulan.Settings.V1.NotificationSettings{
