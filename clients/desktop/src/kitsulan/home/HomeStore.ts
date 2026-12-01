@@ -29,6 +29,11 @@ class HomeStore {
 	seenVersion = 0n;
 	welcomeDismissed = false;
 	isAdmin = false;
+	/**
+	 * Беда на сервере (Р298) — только администратору: проверки с бедой (`clock`, `disk`, `backup`).
+	 * Подробности — в панели администратора (`/admin`).
+	 */
+	serverProblems: ReadonlyArray<string> = [];
 	/** Визитка инстанса — администратору, для напоминания о пустой (Р136); `null` — ещё не узнали. */
 	description: string | null = null;
 	/** Карточки закреплённых сообществ по id (`GetHomeLive`); нет — ещё не пришли. */
@@ -54,6 +59,11 @@ class HomeStore {
 		return this.page.blocks.filter((block) => block.audience !== Audience.NEWCOMERS || this.newcomer);
 	}
 
+	/** Точка у «Сервер» в настройках: на сервере беда, а это администратор. */
+	get serverNeedsAttention(): boolean {
+		return this.isAdmin && this.serverProblems.length > 0;
+	}
+
 	/** Срочное объявление в форме полосы Fluxer (`InstanceNoticeNagbar`). */
 	get notice(): InstanceNotice | null {
 		const notice = this.page.notice;
@@ -73,6 +83,7 @@ class HomeStore {
 		this.version = synced.instanceVersion;
 		this.page = synced.home ?? create(PageSchema);
 		this.isAdmin = ((synced.user?.flags ?? 0) & (1 << UserFlag.INSTANCE_ADMIN)) !== 0;
+		this.serverProblems = synced.instanceHealth?.problems ?? [];
 		this.applySettings(synced.userSettings);
 	}
 
@@ -86,6 +97,9 @@ class HomeStore {
 				return;
 			case 'userSettingsUpdated':
 				this.applySettings(event.kind.value.settings);
+				return;
+			case 'instanceHealthUpdated':
+				this.serverProblems = event.kind.value.health?.problems ?? [];
 				return;
 			default:
 				return;

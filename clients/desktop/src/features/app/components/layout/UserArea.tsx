@@ -31,6 +31,8 @@ import {
 } from '@app/features/user/components/settings_utils/SettingsConstants';
 import type {User} from '@app/features/user/models/User';
 import UserSettings from '@app/features/user/state/UserSettings';
+import HomeStore from '@app/kitsulan/home/HomeStore';
+import {SERVER_ATTENTION_DESCRIPTOR} from '@app/kitsulan/server/AdminPanelTab';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import * as VoiceStateCommands from '@app/features/voice/commands/VoiceStateCommands';
 import {LazyVoiceAudioSettingsMenu} from '@app/features/voice/components/LazyVoiceComponents';
@@ -149,9 +151,13 @@ const UserAreaInner = observer(
 			));
 		};
 		const privacySetupPending = UserSettings.isPrivacySetupPending();
+		// KitsuLAN: на сервере беда — та же точка у кнопки настроек, администратору (Р298).
+		const serverAttention = HomeStore.serverNeedsAttention;
 		const settingsLabel = privacySetupPending
 			? i18n._(USER_SETTINGS_PRIVACY_REVIEW_NEEDED_DESCRIPTOR)
-			: i18n._(USER_SETTINGS_LABEL_DESCRIPTOR);
+			: serverAttention
+				? `${i18n._(USER_SETTINGS_LABEL_DESCRIPTOR)}, ${i18n._(SERVER_ATTENTION_DESCRIPTOR)}`
+				: i18n._(USER_SETTINGS_LABEL_DESCRIPTOR);
 		const storeConnectedChannelId = VoiceRuntime.channelId;
 		const hasVoiceConnection = !MobileLayout.enabled && !!storeConnectedChannelId;
 		useEffect(() => {
@@ -454,10 +460,13 @@ const UserAreaInner = observer(
 									data-flx="app.user-area.user-area-inner.control-button.settings-click"
 								>
 									<GearIcon
-										className={clsx(styles.controlIcon, privacySetupPending && styles.controlIconWithDot)}
+										className={clsx(
+											styles.controlIcon,
+											(privacySetupPending || serverAttention) && styles.controlIconWithDot,
+										)}
 										data-flx="app.user-area.user-area-inner.control-icon--5"
 									/>
-									{privacySetupPending && (
+									{(privacySetupPending || serverAttention) && (
 										<NotificationDot
 											className={styles.controlDot}
 											data-flx="app.user-area.user-area-inner.privacy-review-dot"
