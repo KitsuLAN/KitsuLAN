@@ -28,6 +28,29 @@ defmodule Kitsulan.Health do
     end
   end
 
+  @doc """
+  Тема PubSub итогов: `{:health, имя, отчёт}` после каждой проверки — для открытых страниц панели
+  администратора (Р298).
+  """
+  @spec topic() :: String.t()
+  def topic, do: "health"
+
+  # Статусы, которые значат беду: администратору пора смотреть.
+  @problem_statuses ~w(skewed low failed stale)
+
+  @doc "Проверки с бедой — для администраторов в клиенте (Р298): `[:backup]`; пусто — всё в порядке."
+  @spec problems() :: [atom()]
+  def problems do
+    for check <- @checks, report(check.name()).status in @problem_statuses, do: check.name()
+  end
+
+  @doc """
+  Тема PubSub набора бед: `{:instance_health, проблемы}`, когда он меняется, — сессиям шлюза
+  администраторов (`InstanceHealthUpdated`).
+  """
+  @spec problems_topic() :: String.t()
+  def problems_topic, do: "health:problems"
+
   @doc "Проверить сейчас, не дожидаясь срока, и вернуть итог."
   @spec check_now(atom()) :: map()
   def check_now(name), do: Kitsulan.Health.Runner.check_now(name)

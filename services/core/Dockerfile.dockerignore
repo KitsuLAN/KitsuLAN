@@ -11,3 +11,6 @@
 !services/core/lib/**
 !services/core/priv/**
 !services/core/rel/**
+# Стили панели администратора (Р298) — вход Tailwind; собранный app.css образ делает сам.
+!services/core/assets/**
+services/core/priv/static/admin/app.css

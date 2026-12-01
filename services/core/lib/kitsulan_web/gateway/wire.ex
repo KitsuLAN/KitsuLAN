@@ -82,10 +82,18 @@ defmodule KitsulanWeb.Gateway.Wire do
            about: Proto.profile_about(user),
            client_build: home.client_build,
            profile_images: home.profile_images,
-           direct_calls: Enum.map(home.direct_calls, &direct_call/1)
+           direct_calls: Enum.map(home.direct_calls, &direct_call/1),
+           # Беда на сервере (Р298) — только администратору.
+           instance_health: home.instance_health && instance_health(home.instance_health)
          }}
     }
   end
+
+  defp instance_health(problems),
+    do: %GW.InstanceHealth{problems: Enum.map(problems, &Atom.to_string/1)}
+
+  def instance_health_updated(problems),
+    do: {:instance_health_updated, %GW.InstanceHealthUpdated{health: instance_health(problems)}}
 
   def instance_home_updated(version, page),
     do: {:instance_home_updated, %GW.InstanceHomeUpdated{version: version, page: page}}

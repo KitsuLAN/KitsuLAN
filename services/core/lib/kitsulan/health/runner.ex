@@ -55,7 +55,19 @@ defmodule Kitsulan.Health.Runner do
         error -> %{status: "unknown", error: Exception.message(error)}
       end
 
+    problems = Health.problems()
     Health.put(check.name(), report)
+    Phoenix.PubSub.broadcast(Kitsulan.PubSub, Health.topic(), {:health, check.name(), report})
+
+    # Набор бед сменился — администраторам в клиенте (точка у «Сервер»).
+    with changed when changed != problems <- Health.problems(),
+         do:
+           Phoenix.PubSub.broadcast(
+             Kitsulan.PubSub,
+             Health.problems_topic(),
+             {:instance_health, changed}
+           )
+
     {report, warn(state, report, check.warning(report))}
   end
 

@@ -3,7 +3,26 @@ defmodule KitsulanWeb.Endpoint do
 
   # Ядро — API без cookie и форм: сессия — токен в Authorization, тела
   # команд читает KitsulanWeb.Connect сам, поэтому ни Plug.Session, ни
-  # Plug.Parsers, ни MethodOverride здесь нет.
+  # Plug.Parsers, ни MethodOverride здесь нет. Исключение — панель
+  # администратора (Р298): её cookie и формы — только в её конвейере
+  # (`KitsulanWeb.Router`, `:admin`).
+
+  socket "/admin/live", Phoenix.LiveView.Socket,
+    websocket: [connect_info: [session: KitsulanWeb.Admin.Cookie.options()]],
+    longpoll: false
+
+  # Стили и скрипты панели: свои (Tailwind — `mix assets.build`) и клиент LiveView из зависимостей.
+  plug Plug.Static,
+    at: "/admin/assets",
+    from: {:kitsulan, "priv/static/admin"},
+    only: ~w(app.css app.js)
+
+  plug Plug.Static, at: "/admin/assets", from: {:phoenix, "priv/static"}, only: ~w(phoenix.min.js)
+
+  plug Plug.Static,
+    at: "/admin/assets",
+    from: {:phoenix_live_view, "priv/static"},
+    only: ~w(phoenix_live_view.min.js)
 
   plug Plug.Static,
     at: "/",

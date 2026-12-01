@@ -61,6 +61,8 @@ RUN mkdir config
 # to be re-compiled.
 COPY services/core/config/config.exs services/core/config/${MIX_ENV}.exs config/
 RUN mix deps.compile
+# Tailwind для стилей панели администратора (Р298) — отдельная программа под эту платформу.
+RUN mix assets.setup
 
 COPY services/core/priv priv
 # Эмодзи — заранее сжатыми копиями рядом с SVG: Plug.Static отдаёт `.gz`, если
@@ -68,6 +70,10 @@ COPY services/core/priv priv
 RUN find priv/static/emoji -name '*.svg' -exec gzip -9 -k -n {} +
 
 COPY services/core/lib lib
+
+# Стили панели администратора (Р298): классы — из её шаблонов в lib/.
+COPY services/core/assets assets
+RUN mix assets.deploy
 
 # Версия сборки для GET /health (Kitsulan.BuildInfo); передаёт deploy/build.sh.
 ARG KITSULAN_COMMIT=unknown

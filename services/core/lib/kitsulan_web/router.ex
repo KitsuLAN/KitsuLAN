@@ -1,6 +1,36 @@
 defmodule KitsulanWeb.Router do
   use KitsulanWeb, :router
 
+  # Панель администратора (Р298): страницы на сервере, cookie и формы — только здесь.
+  pipeline :admin do
+    plug :accepts, ["html"]
+    plug Plug.Parsers, parsers: [:urlencoded], pass: ["*/*"]
+    plug Plug.Session, KitsulanWeb.Admin.Cookie.options()
+    plug :fetch_session
+    plug :fetch_live_flash
+    plug :put_root_layout, html: {KitsulanWeb.Admin.Layouts, :root}
+    plug :protect_from_forgery
+
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" =>
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; " <>
+          "connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    }
+  end
+
+  scope "/admin", KitsulanWeb.Admin do
+    pipe_through :admin
+
+    get "/login", SessionController, :new
+    post "/login", SessionController, :create
+    post "/login/code", SessionController, :code
+    post "/logout", SessionController, :delete
+
+    live_session :admin, on_mount: KitsulanWeb.Admin.Auth do
+      live "/", OverviewLive
+    end
+  end
+
   # Служебное: жив ли инстанс и какая это сборка; готов ли он работать (Ш9б).
   scope "/", KitsulanWeb do
     get "/health", HealthController, :show

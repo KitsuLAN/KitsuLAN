@@ -26,6 +26,7 @@ defmodule KitsulanWeb do
       # Import common connection and controller functions to use in pipelines
       import Plug.Conn
       import Phoenix.Controller
+      import Phoenix.LiveView.Router
     end
   end
 
@@ -40,6 +41,32 @@ defmodule KitsulanWeb do
       use Phoenix.Controller, formats: [:html, :json]
 
       import Plug.Conn
+
+      unquote(verified_routes())
+    end
+  end
+
+  @doc "Страница LiveView панели администратора (Р298)."
+  def admin_live do
+    quote do
+      use Phoenix.LiveView
+
+      import KitsulanWeb.Admin.Components
+      import KitsulanWeb.Admin.Text, only: [t: 1, t: 2]
+
+      alias KitsulanWeb.Admin.Layouts
+
+      unquote(verified_routes())
+    end
+  end
+
+  @doc "Страницы панели администратора без LiveView — вход."
+  def admin_html do
+    quote do
+      use Phoenix.Component
+
+      import KitsulanWeb.Admin.Components
+      import KitsulanWeb.Admin.Text, only: [t: 1, t: 2]
 
       unquote(verified_routes())
     end

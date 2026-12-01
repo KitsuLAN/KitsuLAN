@@ -324,6 +324,8 @@ message Synced {
   repeated DirectCall direct_calls = 17;
   // Свои «о себе» и местоимения (Р293): в карточке `user` их нет.
   kitsulan.identity.v1.ProfileAbout about = 18;
+  // Беда на сервере (Р298) — только администратору инстанса; другим нет.
+  InstanceHealth instance_health = 19;
 }
 
 // Сообщество в `Synced`.
@@ -441,6 +443,8 @@ message Event {
     GuildStickersUpdated guild_stickers_updated = 41;
     // Долговечное: сняты все реакции сообщения или все одним эмодзи (Р294).
     ReactionsCleared reactions_cleared = 42;
+    // Мимолётное, только администраторам: беда на сервере появилась или ушла (Р298).
+    InstanceHealthUpdated instance_health_updated = 43;
   }
 }
 
@@ -453,6 +457,18 @@ message Event {
 message ClientUpdate {
   string build = 1;
   bool urgent = 2;
+}
+
+// Есть ли беда на сервере (Р298) — по проверкам состояния ядра: часы, место на
+// диске, бэкап. Подробности — в панели администратора (`/admin`). Только
+// администратору инстанса: в `Synced` и событием, когда набор бед меняется.
+message InstanceHealth {
+  // Проверки с бедой: "clock", "disk", "backup"; пусто — всё в порядке.
+  repeated string problems = 1;
+}
+
+message InstanceHealthUpdated {
+  InstanceHealth health = 1;
 }
 
 // Вход с кодом из приложения включили или выключили — на этом или другом
