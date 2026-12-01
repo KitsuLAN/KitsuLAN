@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Панель администратора (Р298): подключение LiveView, меню на телефоне, подтверждение опасных кнопок.
+// Панель администратора (Р298): подключение LiveView и подтверждение опасных кнопок. Меню на
+// телефоне — командами LiveView (`KitsulanWeb.Admin.Layouts`).
 (() => {
   const csrf = document.querySelector("meta[name='csrf-token']")?.getAttribute("content");
   const liveSocket = new window.LiveView.LiveSocket("/admin/live", window.Phoenix.Socket, {
@@ -20,15 +21,4 @@
     },
     true,
   );
-
-  // Меню на телефоне.
-  const toggle = (open) => {
-    for (const element of document.querySelectorAll("[data-sidebar], [data-sidebar-overlay]")) {
-      element.toggleAttribute("data-open", open);
-    }
-  };
-  document.addEventListener("click", (event) => {
-    if (event.target.closest("[data-sidebar-toggle]")) toggle(true);
-    else if (event.target.closest("[data-sidebar-close], [data-sidebar-overlay]")) toggle(false);
-  });
 })();

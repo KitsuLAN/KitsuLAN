@@ -12,6 +12,8 @@ defmodule KitsulanWeb.Admin.Layouts do
   import KitsulanWeb.Admin.Components
   import KitsulanWeb.Admin.Text, only: [t: 1]
 
+  alias Phoenix.LiveView.JS
+
   # Разделы меню: заголовок → пункты `{ключ, подпись, путь}`. Следующие части панели добавят свои.
   @nav [
     {:nav_server, [{:overview, :nav_overview, "/admin"}, {:people, :nav_people, "/admin/people"}]}
@@ -68,7 +70,7 @@ defmodule KitsulanWeb.Admin.Layouts do
           </a>
           <button
             type="button"
-            data-sidebar-close
+            phx-click={close_menu()}
             class="inline-flex h-11 w-11 items-center justify-center rounded-md text-neutral-200 hover:bg-neutral-800 lg:hidden"
             aria-label={t(:close_menu)}
           >
@@ -99,6 +101,7 @@ defmodule KitsulanWeb.Admin.Layouts do
       </aside>
       <div
         data-sidebar-overlay
+        phx-click={close_menu()}
         class="pointer-events-none fixed inset-0 z-30 bg-black/50 opacity-0 transition-opacity duration-200 lg:hidden"
         aria-hidden="true"
       >
@@ -108,7 +111,7 @@ defmodule KitsulanWeb.Admin.Layouts do
           <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
-              data-sidebar-toggle
+              phx-click={open_menu()}
               aria-label={t(:open_menu)}
               aria-controls="admin-sidebar"
               class="inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md border border-neutral-300 text-neutral-700 hover:bg-neutral-100 lg:hidden"
@@ -138,4 +141,11 @@ defmodule KitsulanWeb.Admin.Layouts do
     </div>
     """
   end
+
+  # Меню на узком экране — командами LiveView: их изменения DOM переживают перерисовку страницы
+  # (итоги проверок приходят сами), а свой JS LiveView стёр бы при первом же обновлении.
+  @menu "[data-sidebar], [data-sidebar-overlay]"
+
+  defp open_menu, do: JS.set_attribute({"data-open", ""}, to: @menu)
+  defp close_menu, do: JS.remove_attribute("data-open", to: @menu)
 end

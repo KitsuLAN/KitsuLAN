@@ -52,9 +52,10 @@ main:focus {
   top: 1rem;
 }
 
-/* Меню на телефоне открыто. */
+/* Меню на телефоне открыто. Tailwind v4 сдвигает его свойством `translate` (`-translate-x-full`),
+   а не `transform`, — возвращать надо его же. */
 [data-sidebar][data-open] {
-  transform: translateX(0);
+  translate: 0 0;
 }
 
 [data-sidebar-overlay][data-open] {
