@@ -110,7 +110,8 @@ defmodule KitsulanWeb.Gateway.Wire do
         |> Enum.sort_by(&{&1.parent_id || 0, &1.position})
         |> Enum.map(&Proto.channel/1),
       roles: snapshot.roles |> Enum.sort_by(& &1.position) |> Enum.map(&Proto.role/1),
-      emojis: Enum.map(snapshot.emojis, &Proto.guild_emoji/1)
+      emojis: Enum.map(snapshot.emojis, &Proto.guild_emoji/1),
+      stickers: Enum.map(snapshot.stickers, &Proto.guild_sticker/1)
     }
   end
 
@@ -136,6 +137,7 @@ defmodule KitsulanWeb.Gateway.Wire do
         |> Enum.map(&Proto.channel/1),
       roles: snapshot.roles |> Enum.sort_by(& &1.position) |> Enum.map(&Proto.role/1),
       emojis: Enum.map(snapshot.emojis, &Proto.guild_emoji/1),
+      stickers: Enum.map(snapshot.stickers, &Proto.guild_sticker/1),
       self_member: Proto.member(snapshot.self_member),
       member_count: snapshot.member_count,
       online_count: snapshot.online_count,
@@ -185,6 +187,14 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def guild_event({:role_deleted, role_id}, guild_id, _viewer),
     do: {:role_deleted, %GW.RoleDeleted{guild_id: guild_id, role_id: role_id}}
+
+  def guild_event({:stickers_updated, stickers}, guild_id, _viewer),
+    do:
+      {:guild_stickers_updated,
+       %GW.GuildStickersUpdated{
+         guild_id: guild_id,
+         stickers: Enum.map(stickers, &Proto.guild_sticker/1)
+       }}
 
   def guild_event({:emojis_updated, emojis}, guild_id, _viewer),
     do:

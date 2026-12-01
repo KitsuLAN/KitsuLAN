@@ -158,6 +158,15 @@ message Message {
   MessageKind kind = 17;
   // Звонок (`MESSAGE_KIND_CALL`); у остальных — не задано.
   CallInfo call = 18;
+  // Стикеры (Р292): какими они были при отправке; картинка — по id.
+  repeated MessageSticker stickers = 19;
+}
+
+// Стикер в сообщении (Р292).
+message MessageSticker {
+  fixed64 sticker_id = 1;
+  string name = 2;
+  bool animated = 3;
 }
 
 enum MessageKind {
@@ -368,6 +377,9 @@ message SendMessageRequest {
   // Ответ на сообщение; 0 — не ответ.
   fixed64 reply_to_id = 5;
   repeated AttachmentRef attachments = 6;
+  // Стикеры (Р292), до 3: из сообществ, где автор состоит (Р61); иначе
+  // INVALID_ARGUMENT. Со стикером текст не обязателен.
+  repeated fixed64 sticker_ids = 7;
 }
 
 message SendMessageResponse {

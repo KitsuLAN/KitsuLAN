@@ -28,7 +28,7 @@ defmodule Kitsulan.Messages.Commands do
 
     with :ok <- text_channel(state, channel_id),
          :ok <- require_channel(state, actor, channel_id, needed),
-         {:ok, content} <- Store.check_content(attrs.content, actor, attachments != []) do
+         {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
       # nonce — только эхо автору: так его окно узнаёт своё ожидающее сообщение.
       with :ok <- slowmode(state, actor, channel_id),
@@ -287,7 +287,8 @@ defmodule Kitsulan.Messages.Commands do
             mention_role_ids: mentions.role_ids,
             mention_everyone: mentions.everyone,
             nonce: attrs.nonce,
-            attachments: Map.get(attrs, :attachments, [])
+            attachments: Map.get(attrs, :attachments, []),
+            stickers: Map.get(attrs, :stickers, [])
           })
 
         guild_id = state.guild.id
@@ -349,4 +350,8 @@ defmodule Kitsulan.Messages.Commands do
       replies: replies
     }
   end
+
+  # Со вложениями (Ш6а) или стикерами (Р292) текст не обязателен.
+  defp payload?(attrs),
+    do: Map.get(attrs, :attachments, []) != [] or Map.get(attrs, :stickers, []) != []
 end

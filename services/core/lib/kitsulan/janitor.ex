@@ -22,6 +22,7 @@ defmodule Kitsulan.Janitor do
 
   require Logger
 
+  alias Kitsulan.Guilds.Expressions
   alias Kitsulan.{Files, Instance, Repo}
   alias Kitsulan.Guilds.{Channel, Guild}
   alias Kitsulan.Identity.{Device, RecoveryCode}
@@ -113,13 +114,8 @@ defmodule Kitsulan.Janitor do
       Repo.transaction(fn ->
         # Картинки стёртых сообществ (Р282, Р289) и их эмодзи (Р292; строки уходят каскадом) — в
         # очередь снятия ссылок.
-        Repo.all(
-          from e in Kitsulan.Guilds.Emoji,
-            join: g in Guild,
-            on: g.id == e.guild_id,
-            where: not is_nil(g.deleted_at),
-            select: e.blake3
-        )
+        (Expressions.purged_images(Kitsulan.Guilds.Emoji) ++
+           Expressions.purged_images(Kitsulan.Guilds.Sticker))
         |> Files.release_profile_images!()
 
         {guilds, images} =

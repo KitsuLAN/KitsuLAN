@@ -271,8 +271,9 @@ message GuildSnapshot {
   kitsulan.page.v1.Page lobby = 9;
   // Кто сейчас в голосовых каналах, видимых человеку (Р258).
   repeated VoiceState voice_states = 10;
-  // Свои эмодзи (Р292).
+  // Свои эмодзи и стикеры (Р292).
   repeated kitsulan.guild.v1.GuildEmoji emojis = 11;
+  repeated kitsulan.guild.v1.GuildSticker stickers = 12;
 }
 
 // Ответ на `Sync`: разница по каждому потоку (Ш5.3б).
@@ -347,8 +348,9 @@ message GuildStructure {
   kitsulan.guild.v1.Guild guild = 1;
   repeated kitsulan.guild.v1.Channel channels = 2;
   repeated kitsulan.guild.v1.Role roles = 3;
-  // Свои эмодзи (Р292).
+  // Свои эмодзи и стикеры (Р292).
   repeated kitsulan.guild.v1.GuildEmoji emojis = 4;
+  repeated kitsulan.guild.v1.GuildSticker stickers = 5;
 }
 
 // Resume принят; дальше идут пропущенные долговечные события начиная с
@@ -432,6 +434,7 @@ message Event {
     DirectCallEnded direct_call_ended = 39;
     // Долговечное: свои эмодзи сообщества (Р292).
     GuildEmojisUpdated guild_emojis_updated = 40;
+    GuildStickersUpdated guild_stickers_updated = 41;
   }
 }
 
@@ -504,6 +507,12 @@ message RoleCreated {
 message GuildEmojisUpdated {
   fixed64 guild_id = 1;
   repeated kitsulan.guild.v1.GuildEmoji emojis = 2;
+}
+
+// Стикеры сообщества изменились (Р292) — список целиком.
+message GuildStickersUpdated {
+  fixed64 guild_id = 1;
+  repeated kitsulan.guild.v1.GuildSticker stickers = 2;
 }
 
 message RoleUpdated {

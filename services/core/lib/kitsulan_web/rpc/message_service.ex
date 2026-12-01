@@ -251,6 +251,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
           }
 
     with {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, stickers} <- Kitsulan.Guilds.Stickers.for_message(ctx.user.id, r.sticker_ids),
          {:ok, attachments} <-
            Files.attach(
              Files.namespace(guild_id, r.channel_id),
@@ -266,7 +267,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
         content: r.content,
         nonce: r.nonce,
         reply_to_id: r.reply_to_id,
-        attachments: attachments
+        attachments: attachments,
+        stickers: stickers
       }
 
       case Messages.send_message(guild_id, ctx.user.id, r.channel_id, attrs) do

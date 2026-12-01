@@ -67,6 +67,7 @@ defmodule Kitsulan.Guilds.Fanout do
               :role_deleted,
               # Свои эмодзи (Р292) видят все участники.
               :emojis_updated,
+              :stickers_updated,
               :member_updated,
               :member_removed,
               # Лобби видят все участники (Р172).

@@ -107,6 +107,22 @@ defmodule Kitsulan.Message.V1.Message do
   field :embeds_suppressed, 16, type: :bool, json_name: "embedsSuppressed"
   field :kind, 17, type: Kitsulan.Message.V1.MessageKind, enum: true
   field :call, 18, type: Kitsulan.Message.V1.CallInfo
+  field :stickers, 19, repeated: true, type: Kitsulan.Message.V1.MessageSticker
+end
+
+defmodule Kitsulan.Message.V1.MessageSticker do
+  @moduledoc """
+  Стикер в сообщении (Р292).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.MessageSticker",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sticker_id, 1, type: :fixed64, json_name: "stickerId"
+  field :name, 2, type: :string
+  field :animated, 3, type: :bool
 end
 
 defmodule Kitsulan.Message.V1.CallInfo do
@@ -255,6 +271,7 @@ defmodule Kitsulan.Message.V1.SendMessageRequest do
   field :nonce, 4, type: :fixed64
   field :reply_to_id, 5, type: :fixed64, json_name: "replyToId"
   field :attachments, 6, repeated: true, type: Kitsulan.Message.V1.AttachmentRef
+  field :sticker_ids, 7, repeated: true, type: :fixed64, json_name: "stickerIds"
 end
 
 defmodule Kitsulan.Message.V1.SendMessageResponse do

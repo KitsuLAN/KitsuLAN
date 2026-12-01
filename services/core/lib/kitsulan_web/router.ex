@@ -10,8 +10,9 @@ defmodule KitsulanWeb.Router do
   # Шлюз сессии — WebSocket (docs/contracts/transport.md § 2).
   get "/gateway", KitsulanWeb.Gateway.Upgrade, []
 
-  # Картинка своего эмодзи по id (Р292): переадресация на файл в Kitsunebi.
-  get "/emojis/:file", KitsulanWeb.ExpressionImage, []
+  # Картинка своего эмодзи и стикера по id (Р292): переадресация на файл в Kitsunebi.
+  get "/emojis/:file", KitsulanWeb.ExpressionImage, kind: :emoji
+  get "/stickers/:file", KitsulanWeb.ExpressionImage, kind: :sticker
 
   # Вебхук LiveKit (Ш7): кто вошёл в голосовую комнату и кто вышел.
   post "/livekit/webhook", KitsulanWeb.LiveKitWebhook, []

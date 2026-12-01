@@ -21,7 +21,8 @@ defmodule Kitsulan.Guilds do
     Member,
     Permissions,
     Role,
-    Server
+    Server,
+    Stickers
   }
 
   alias Kitsulan.Messages.Stream
@@ -206,10 +207,32 @@ defmodule Kitsulan.Guilds do
   def delete_emoji(guild_id, actor, emoji_id),
     do: run_structure(guild_id, &Emojis.delete(&1, actor, emoji_id))
 
-  @doc "Паспорт загрузки эмодзи — только с правом `manage_expressions` (Р292)."
-  def may_upload_emoji(guild_id, actor) do
+  @doc "Паспорт загрузки эмодзи или стикера — только с правом `manage_expressions` (Р292)."
+  def may_upload_expression(guild_id, actor) do
     with {:ok, :ok} <- run(guild_id, &Emojis.may_upload(&1, actor)), do: :ok
   end
+
+  def list_stickers(guild_id, actor), do: run(guild_id, &Stickers.list_for(&1, actor))
+
+  @doc "Добавить стикер (Р292): ссылка на картинку — до процесса сообщества; не прошёл — снята."
+  def create_sticker(guild_id, actor, attrs) do
+    with {:ok, ready} <- Stickers.ref(attrs) do
+      case run_structure(guild_id, &Stickers.create(&1, actor, ready)) do
+        {:ok, sticker} ->
+          {:ok, sticker}
+
+        {:error, _} = error ->
+          Images.release([ready.blake3])
+          error
+      end
+    end
+  end
+
+  def update_sticker(guild_id, actor, sticker_id, attrs),
+    do: run_structure(guild_id, &Stickers.update(&1, actor, sticker_id, attrs))
+
+  def delete_sticker(guild_id, actor, sticker_id),
+    do: run_structure(guild_id, &Stickers.delete(&1, actor, sticker_id))
 
   def update_member(guild_id, actor, user_id, attrs),
     do: run(guild_id, &Commands.update_member(&1, actor, user_id, attrs))

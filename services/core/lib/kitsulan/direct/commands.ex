@@ -31,10 +31,8 @@ defmodule Kitsulan.Direct.Commands do
   ]
 
   def send(%State{} = state, actor, attrs) do
-    attachments = Map.get(attrs, :attachments, [])
-
     with {:ok, me} <- participant(state, actor),
-         {:ok, content} <- Store.check_content(attrs.content, actor, attachments != []) do
+         {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP.
       if Direct.deliverable?(actor, me.peer_id),
         do: create(state, me, content, attrs),
@@ -55,7 +53,8 @@ defmodule Kitsulan.Direct.Commands do
             content: content,
             reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),
             nonce: attrs.nonce,
-            attachments: Map.get(attrs, :attachments, [])
+            attachments: Map.get(attrs, :attachments, []),
+            stickers: Map.get(attrs, :stickers, [])
           })
 
         Holds.record!(message, nil)
@@ -303,6 +302,10 @@ defmodule Kitsulan.Direct.Commands do
     from s in NotificationSetting,
       where: s.user_id == ^user_id and s.channel_id == ^channel_id and is_nil(s.guild_id)
   end
+
+  # Со вложениями (Ш6а) или стикерами (Р292) текст не обязателен.
+  defp payload?(attrs),
+    do: Map.get(attrs, :attachments, []) != [] or Map.get(attrs, :stickers, []) != []
 
   # --- Внутреннее ---
 

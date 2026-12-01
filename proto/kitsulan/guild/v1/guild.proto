@@ -222,6 +222,25 @@ message GuildEmoji {
   fixed64 creator_id = 6;
 }
 
+// Стикер сообщества (Р292). Его, как и свои эмодзи, шлёт в любой канал и в
+// личные всякий, кто состоит в сообществе (Р61). Картинка — `GET
+// /stickers/{id}` ядра: переадресация на файл с паспортом на этот файл.
+message GuildSticker {
+  fixed64 sticker_id = 1;
+  fixed64 guild_id = 2;
+  // 2–30 символов.
+  string name = 3;
+  // До 500 символов; пусто — нет.
+  string description = 4;
+  // Связанные слова (Unicode-эмодзи или имена) для подсказок: до 10, каждое
+  // 1–30 символов.
+  repeated string tags = 5;
+  // Картинка в `kitsulan:instance`, до 512 КиБ.
+  bytes blake3 = 6;
+  bool animated = 7;
+  fixed64 creator_id = 8;
+}
+
 message Member {
   fixed64 guild_id = 1;
   fixed64 user_id = 2;
@@ -350,6 +369,20 @@ service GuildService {
   // Удалённый эмодзи отпускает свою картинку: в старых сообщениях от него
   // остаётся `:name:`.
   rpc DeleteGuildEmoji(DeleteGuildEmojiRequest) returns (DeleteGuildEmojiResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Стикеры (Р292) — те же права и путь картинки, что у эмодзи (паспорт
+  // `GUILD_STICKER`); до 500 в сообществе.
+  rpc ListGuildStickers(ListGuildStickersRequest) returns (ListGuildStickersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateGuildSticker(CreateGuildStickerRequest) returns (CreateGuildStickerResponse);
+  rpc UpdateGuildSticker(UpdateGuildStickerRequest) returns (UpdateGuildStickerResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Удалённый стикер отпускает картинку: в старых сообщениях она пропадает.
+  rpc DeleteGuildSticker(DeleteGuildStickerRequest) returns (DeleteGuildStickerResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -700,6 +733,49 @@ message DeleteGuildEmojiRequest {
 }
 
 message DeleteGuildEmojiResponse {}
+
+message ListGuildStickersRequest {
+  fixed64 guild_id = 1;
+}
+
+message ListGuildStickersResponse {
+  repeated GuildSticker stickers = 1;
+  repeated kitsulan.identity.v1.User users = 2;
+}
+
+message CreateGuildStickerRequest {
+  fixed64 guild_id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string tags = 4;
+  bytes blake3 = 5;
+}
+
+message CreateGuildStickerResponse {
+  GuildSticker sticker = 1;
+}
+
+message UpdateGuildStickerRequest {
+  fixed64 guild_id = 1;
+  fixed64 sticker_id = 2;
+  // Не задано — не менять.
+  optional string name = 3;
+  optional string description = 4;
+  // Менять ли теги: `tags` — новый список целиком.
+  bool replace_tags = 5;
+  repeated string tags = 6;
+}
+
+message UpdateGuildStickerResponse {
+  GuildSticker sticker = 1;
+}
+
+message DeleteGuildStickerRequest {
+  fixed64 guild_id = 1;
+  fixed64 sticker_id = 2;
+}
+
+message DeleteGuildStickerResponse {}
 
 // Нужно право `manage_roles`. `role_ids` — новый порядок перечисленных ролей
 // снизу вверх; они занимают те же места, что занимали. Неперечисленные (выше

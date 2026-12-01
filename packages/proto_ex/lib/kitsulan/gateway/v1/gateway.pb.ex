@@ -425,6 +425,7 @@ defmodule Kitsulan.Gateway.V1.GuildSnapshot do
     json_name: "voiceStates"
 
   field :emojis, 11, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
+  field :stickers, 12, repeated: true, type: Kitsulan.Guild.V1.GuildSticker
 end
 
 defmodule Kitsulan.Gateway.V1.Synced do
@@ -526,6 +527,7 @@ defmodule Kitsulan.Gateway.V1.GuildStructure do
   field :channels, 2, repeated: true, type: Kitsulan.Guild.V1.Channel
   field :roles, 3, repeated: true, type: Kitsulan.Guild.V1.Role
   field :emojis, 4, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
+  field :stickers, 5, repeated: true, type: Kitsulan.Guild.V1.GuildSticker
 end
 
 defmodule Kitsulan.Gateway.V1.Resumed do
@@ -790,6 +792,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.GuildEmojisUpdated,
     json_name: "guildEmojisUpdated",
     oneof: 0
+
+  field :guild_stickers_updated, 41,
+    type: Kitsulan.Gateway.V1.GuildStickersUpdated,
+    json_name: "guildStickersUpdated",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ClientUpdate do
@@ -935,6 +942,20 @@ defmodule Kitsulan.Gateway.V1.GuildEmojisUpdated do
 
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :emojis, 2, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
+end
+
+defmodule Kitsulan.Gateway.V1.GuildStickersUpdated do
+  @moduledoc """
+  Стикеры сообщества изменились (Р292) — список целиком.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildStickersUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :stickers, 2, repeated: true, type: Kitsulan.Guild.V1.GuildSticker
 end
 
 defmodule Kitsulan.Gateway.V1.RoleUpdated do

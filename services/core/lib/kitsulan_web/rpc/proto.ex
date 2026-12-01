@@ -238,6 +238,20 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  @doc "Стикер сообщества (Р292)."
+  def guild_sticker(sticker) do
+    %Kitsulan.Guild.V1.GuildSticker{
+      sticker_id: sticker.id,
+      guild_id: sticker.guild_id,
+      name: sticker.name,
+      description: sticker.description,
+      tags: sticker.tags,
+      blake3: sticker.blake3,
+      animated: sticker.animated,
+      creator_id: sticker.creator_id || 0
+    }
+  end
+
   def role(role) do
     %Kitsulan.Guild.V1.Role{
       role_id: role.id,
@@ -310,7 +324,15 @@ defmodule KitsulanWeb.Rpc.Proto do
       embeds: Enum.map(message.embeds, &embed/1),
       embeds_suppressed: message.embeds_suppressed,
       kind: message_kind(message.kind),
-      call: call_info(message)
+      call: call_info(message),
+      stickers:
+        for s <- message.stickers do
+          %Kitsulan.Message.V1.MessageSticker{
+            sticker_id: s["id"],
+            name: s["name"],
+            animated: s["animated"] == true
+          }
+        end
     }
   end
 
