@@ -79,14 +79,39 @@ JWS compact, подпись Ed25519 ключом издателя:
 Ответ — `Cache-Control: public, max-age=30`. Из нескольких верных указателей одного издателя берут
 больший `seq`.
 
-## 4. Ссылки
+## 4. Источники и зеркала (В3)
+
+Список источников неймспейса — подписанный издателем документ, JWS `{"alg":"EdDSA","typ":"kitsunebi-sources"}`:
+поля `iss`, `namespace`, `sources` (до 16 адресов API узлов: `http://` или `https://` и хост, без запроса,
+фрагмента и `/` в конце; к адресу добавляют `/v1/public/…`), `seq` (растёт), `iat`; лишние поля — отказ.
+У KitsuLAN первый источник — узел инстанса (`files_url`), за ним зеркала сообщества
+(`release.v1.SetReleaseSources`).
+
+- `PUT /v1/public/sources` — документ как тело; условия и ответы — как у указателя (`400 sources_invalid`,
+  `409 not_public`, `409 stale`).
+- `GET /v1/public/sources/{неймспейс}` — `{"sources": [...]}`, по одному у подписанта.
+- `GET /v1/public/namespaces[?issuer=…]` — `{"namespaces": [{"issuer", "name"}]}`: что брать зеркалу.
+
+**Зеркало** — узел Kitsunebi с `KITSUNEBI_FOLLOW=издатель@источник,…`. Раз в
+`KITSUNEBI_MIRROR_INTERVAL` секунд (300) оно берёт у источников публичные неймспейсы издателя, списки
+источников, указатели, манифесты и файлы последних версий — целиком, файл принимается, только если его
+байты сходятся с адресом, — и отдаёт их теми же путями. Прежние версии отпускает, снятые релизы убирает.
+Документы издателя, за которым следит, зеркало принимает, паспорта — нет; ходит оно только к источникам из
+своей настройки, не по адресам из подписанного списка.
+
+**Клиенты.** Карточка релиза берёт манифест у первого ответившего источника и сверяет его с адресом;
+большой файл загрузчик качает со всех источников сразу, отказ одного источника — не отказ загрузки.
+Страница релиза запоминает подписанный список источников и, если узел инстанса не ответил, берёт релиз с
+зеркал (подпись издателя проверяется заново).
+
+## 5. Ссылки
 
 - Страница релиза инстанса — `{адрес инстанса}/r/{guild_id}/{название}`: отдельный документ сборки
   клиента, читается без входа и без ядра; узел — за `{адрес инстанса}/files/`.
 - Ссылка для лаунчеров и зеркал — `kitsulan-release:{издатель}/{неймспейс}/{название}`: издатель
   в ссылке — ключ, которым проверяется указатель из любого источника.
 
-## 5. Общий вектор
+## 6. Общие векторы
 
 Ключ Ed25519 из 32 байтов `0x07`; издатель
 `kitsulan:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c`. Поля — в порядке возрастания
@@ -102,5 +127,15 @@ JWS compact, подпись Ed25519 ключом издателя:
 eyJhbGciOiJFZERTQSIsInR5cCI6ImtpdHN1bmViaS1yZWxlYXNlIn0.eyJpYXQiOjE3OTYwODMyMDAsImlzcyI6ImtpdHN1bGFuOmVhNGE2YzYzZTI5YzUyMGFiZWY1NTA3YjEzMmVjNWY5OTU0Nzc2YWViZWJlN2I5MjQyMWVlYTY5MTQ0NmQyMmMiLCJtYW5pZmVzdCI6IjVhOGJlMmVjNTZmOWYyNGM3YzFhNGNkNTVhNWE4ZTNhOGExYzNhMmJlMWU1M2UxYmQzYTBiNmRiZTdlNThjMjIiLCJuYW1lIjoi0KHQsdC-0YDQutCwIFdvVyIsIm5hbWVzcGFjZSI6ImtpdHN1bGFuOnB1YmxpYzoxIiwic2VxIjozLCJ3aXRoZHJhd24iOmZhbHNlfQ.eo8wXDXQj__LRJq3JlILHAOLwbDOl10T2x7sh5CRt9OYjtKbi03-G-w-uQg7Qwdi5GjA25n3zSrEVcpTwFxHAg
 ```
 
-Вектор проверяют `kitsunebi-core` (`release::tests`) и узел (`Kitsunebi.ReleaseTest`): подпись на Rust
-и на Elixir даёт эту строку, разбор — эти поля.
+Список источников — тот же ключ, поля:
+
+```json
+{"iat":1796083200,"iss":"kitsulan:ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c","namespace":"kitsulan:public:1","seq":2,"sources":["https://chat.example/files","https://mirror.example"]}
+```
+
+```
+eyJhbGciOiJFZERTQSIsInR5cCI6ImtpdHN1bmViaS1zb3VyY2VzIn0.eyJpYXQiOjE3OTYwODMyMDAsImlzcyI6ImtpdHN1bGFuOmVhNGE2YzYzZTI5YzUyMGFiZWY1NTA3YjEzMmVjNWY5OTU0Nzc2YWViZWJlN2I5MjQyMWVlYTY5MTQ0NmQyMmMiLCJuYW1lc3BhY2UiOiJraXRzdWxhbjpwdWJsaWM6MSIsInNlcSI6Miwic291cmNlcyI6WyJodHRwczovL2NoYXQuZXhhbXBsZS9maWxlcyIsImh0dHBzOi8vbWlycm9yLmV4YW1wbGUiXX0.OB37PKng5KgQPv4fOHG1HGV8M5DcJiOXBQpTYU3auQXzbZJDMGPfpxgCf5EO_IkElRc61a3QSu-kQPv1x5XKBw
+```
+
+Векторы проверяют `kitsunebi-core` (`release::tests`) и узел (`Kitsunebi.ReleaseTest`): подпись на Rust и
+на Elixir даёт эти строки, разбор — эти поля.
