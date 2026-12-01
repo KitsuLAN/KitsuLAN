@@ -514,6 +514,54 @@ impl Default for Blake3 {
     }
 }
 
+// --- Релизы публичных неймспейсов (Р307, `kitsunebi_core::release`) ---
+
+/// Проверить подпись указателя релиза ключом из его `iss`:
+/// `{issuer, namespace, name, seq, manifest: Uint8Array | null, issuedAt}`. Доверять ли издателю —
+/// решает вызывающий. Ошибка — подпись или поля не те.
+#[wasm_bindgen(js_name = verifyReleasePointer)]
+pub fn verify_release_pointer(token: &str) -> Result<Object, JsError> {
+    let pointer = kitsunebi_core::release::Pointer::verify(token).map_err(|e| JsError::new(&e))?;
+    let out = Object::new();
+    let _ = Reflect::set(&out, &"issuer".into(), &pointer.issuer.into());
+    let _ = Reflect::set(&out, &"namespace".into(), &pointer.namespace.into());
+    let _ = Reflect::set(&out, &"name".into(), &pointer.name.into());
+    let _ = Reflect::set(&out, &"seq".into(), &(pointer.seq as f64).into());
+    let manifest: JsValue = match pointer.manifest {
+        Some(hash) => Uint8Array::from(hash.as_slice()).into(),
+        None => JsValue::NULL,
+    };
+    let _ = Reflect::set(&out, &"manifest".into(), &manifest);
+    let _ = Reflect::set(&out, &"issuedAt".into(), &(pointer.issued_at as f64).into());
+    Ok(out)
+}
+
+/// Разобрать и проверить манифест версии релиза: пути не выводят за пределы релиза.
+/// `{name, version, notes, files: [{path, blake3: Uint8Array, size}], includes: [Uint8Array]}`.
+#[wasm_bindgen(js_name = parseReleaseManifest)]
+pub fn parse_release_manifest(bytes: &[u8]) -> Result<Object, JsError> {
+    let manifest = kitsunebi_core::release::Manifest::parse(bytes).map_err(|e| JsError::new(&e))?;
+    let out = Object::new();
+    let _ = Reflect::set(&out, &"name".into(), &manifest.name.into());
+    let _ = Reflect::set(&out, &"version".into(), &manifest.version.into());
+    let _ = Reflect::set(&out, &"notes".into(), &manifest.notes.into());
+    let files = js_sys::Array::new();
+    for file in manifest.files {
+        let item = Object::new();
+        let _ = Reflect::set(&item, &"path".into(), &file.path.into());
+        let _ = Reflect::set(&item, &"blake3".into(), &Uint8Array::from(file.blake3.as_slice()));
+        let _ = Reflect::set(&item, &"size".into(), &(file.size as f64).into());
+        files.push(&item);
+    }
+    let _ = Reflect::set(&out, &"files".into(), &files);
+    let includes = js_sys::Array::new();
+    for hash in manifest.includes {
+        includes.push(&Uint8Array::from(hash.as_slice()));
+    }
+    let _ = Reflect::set(&out, &"includes".into(), &includes);
+    Ok(out)
+}
+
 /// Шлюз сессии инстанса для интерфейса.
 #[wasm_bindgen]
 pub struct GatewayCore {

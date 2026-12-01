@@ -703,6 +703,8 @@ export default () => {
 			: {
 					main: path.join(SRC_DIR, 'index.tsx'),
 					sw: {import: path.join(SRC_DIR, 'features', 'platform', 'service_worker', 'Worker.ts'), runtime: false},
+					// KitsuLAN: страница релиза (Р307) — без приложения: читается без входа и без ядра.
+					release: path.join(SRC_DIR, 'kitsulan', 'release-page', 'ReleasePage.ts'),
 				},
 		output: {
 			path: DIST_DIR,
@@ -1005,11 +1007,24 @@ export default () => {
 				hash: isDevelopment,
 				inject: 'body',
 				scriptLoading: 'module',
-				excludeChunks: ['sw'],
+				// KitsuLAN: у страницы релиза (Р307) — свой документ.
+				excludeChunks: ['sw', 'release'],
 				...(isDesktopRenderer
 					? {publicPath: '/', meta: {[BOOT_STATE_FORMAT_META_NAME]: bootStatePayloadFormat(SNAPSHOT_SCHEMA_EPOCH)}}
 					: {meta: {[APP_SHELL_BUILD_META_NAME]: buildInfo.version}}),
 			}),
+			// KitsuLAN: страница релиза (Р307): `/r/{сообщество}/{название}` — край и сервер разработки отдают её.
+			...(isDesktopRenderer
+				? []
+				: [
+						new HtmlRspackPlugin({
+							template: path.join(ROOT_DIR, 'release.html'),
+							filename: 'release.html',
+							chunks: ['release'],
+							inject: 'body',
+							scriptLoading: 'module',
+						}),
+					]),
 			new CopyRspackPlugin({
 				patterns: [
 					{
@@ -1334,7 +1349,8 @@ export default () => {
 			liveReload: false,
 			client: false,
 			webSocketServer: false,
-			historyApiFallback: true,
+			// KitsuLAN: страница релиза (Р307) — своим документом, как у края.
+			historyApiFallback: {rewrites: [{from: /^\/r\//, to: '/release.html'}]},
 			allowedHosts: 'all',
 			// KitsuLAN: команды, шлюз, картинки эмодзи Twemoji, свои эмодзи и стикеры по id (Р292), панель
 			// администратора (Р298) — к ядру, как будет, когда ядро само раздаёт веб-клиент (Ш9): клиент
@@ -1344,6 +1360,14 @@ export default () => {
 					context: ['/rpc', '/gateway', '/health', '/emoji/', '/emojis/', '/stickers/', '/admin'],
 					target: process.env.KITSULAN_CORE_URL || 'http://localhost:4000',
 					ws: true,
+					changeOrigin: true,
+				},
+				// KitsuLAN: узел Kitsunebi за `/files`, как за краем (Р265): страница релиза (Р307) берёт его
+				// с того же адреса.
+				{
+					context: ['/files/'],
+					target: process.env.KITSULAN_FILES_URL || 'http://localhost:4200',
+					pathRewrite: {'^/files': ''},
 					changeOrigin: true,
 				},
 			],
