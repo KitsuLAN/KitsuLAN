@@ -173,7 +173,7 @@ const GUILD_FIELDS = new Set([
 	'default_message_notifications',
 	'features',
 ]);
-const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable']);
+const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable', 'icon', 'unicode_emoji']);
 
 export const GUILD_ROUTES: ReadonlyArray<Route> = [
 	/**
@@ -280,22 +280,34 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		return role(present(request, response.role, 'роль'));
 	}),
 
-	/** Значок и эмодзи роли — пока спрятаны (`Capabilities.roleIcons`, Р292). */
+	/**
+	 * Правка роли. Значок (Р292): картинка data URL грузится по паспорту ядра `GUILD_ROLE_ICON`,
+	 * `null` — убрать; или Unicode-эмодзи (`unicode_emoji`) — заданное одно убирает другое у ядра.
+	 */
 	route('PATCH', '/guilds/:guild_id/roles/:role_id', async (request) => {
 		const body = bodyOf(request);
 		rejectUnknown(request, body, ROLE_FIELDS);
-		const response = await request.api.guild.updateRole(
-			{
-				guildId: guildIdOf(request),
-				roleId: snowflake(request.params.role_id),
-				...(typeof body.name === 'string' && {name: body.name}),
-				...(typeof body.color === 'number' && {color: body.color}),
-				...('permissions' in body && {permissions: corePermissions(body.permissions)}),
-				...(typeof body.hoist === 'boolean' && {hoist: body.hoist}),
-				...(typeof body.mentionable === 'boolean' && {mentionable: body.mentionable}),
-			},
-			{signal: request.signal},
-		);
+		const guildId = guildIdOf(request);
+		const icon = await imageField(request, 'icon', ProfileImageKind.GUILD_ROLE_ICON, guildId);
+		const unicodeEmoji = body.unicode_emoji;
+		const response = await request.api.guild
+			.updateRole(
+				{
+					guildId,
+					roleId: snowflake(request.params.role_id),
+					...(typeof body.name === 'string' && {name: body.name}),
+					...(typeof body.color === 'number' && {color: body.color}),
+					...('permissions' in body && {permissions: corePermissions(body.permissions)}),
+					...(typeof body.hoist === 'boolean' && {hoist: body.hoist}),
+					...(typeof body.mentionable === 'boolean' && {mentionable: body.mentionable}),
+					...(icon !== undefined && {iconBlake3: icon}),
+					...('unicode_emoji' in body && {unicodeEmoji: typeof unicodeEmoji === 'string' ? unicodeEmoji : ''}),
+				},
+				{signal: request.signal},
+			)
+			.catch((error: unknown) => {
+				throw imageError(request, error, 'icon', ['icon_blake3']);
+			});
 		return role(present(request, response.role, 'роль'));
 	}),
 
