@@ -194,8 +194,10 @@ export const EmojiRenderer = observer(function EmojiRenderer({
 		node.kind.kind === EmojiKind.Custom
 			? `<${node.kind.animated ? 'a' : ''}:${node.kind.name}:${node.kind.id}>`
 			: node.kind.raw;
+	// KitsuLAN: картинки своего эмодзи нет (удалён, Р292) — остаётся текст `:имя:`, а не пустая клетка.
+	const showImage = emojiUrl != null && !(hasFailed && isCustomEmoji);
 	const renderEmojiElement = (contextMenu: boolean, dataFlx: string) =>
-		emojiUrl ? (
+		showImage ? (
 			<img
 				draggable={false}
 				className={className}
