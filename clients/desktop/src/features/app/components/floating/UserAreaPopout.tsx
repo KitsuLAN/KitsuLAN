@@ -477,7 +477,7 @@ export const UserAreaPopout = observer(() => {
 							}
 							data-flx="app.floating.user-area-popout.profile-card-user-info"
 						/>
-						{/* KitsuLAN: своего статус-текста пока нет (Р58). */}
+						{/* KitsuLAN: статус-текст — по флагу ядра (Р293). */}
 						{KitsulanCapabilities.customStatus && (
 						<div className={styles.customStatusRow} data-flx="app.floating.user-area-popout.custom-status-row">
 							{hasCustomStatus ? (
