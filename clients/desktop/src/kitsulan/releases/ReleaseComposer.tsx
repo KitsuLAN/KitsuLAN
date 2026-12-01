@@ -5,6 +5,7 @@ import type {Channel} from '@app/features/channel/models/Channel';
 import Permission from '@app/features/permissions/state/Permission';
 import {Button} from '@app/features/ui/button/Button';
 import {currentPublicFiles} from '@app/kitsulan/instance/InstanceFiles';
+import {openReleaseMirrorsModal} from '@app/kitsulan/releases/ReleaseMirrorsModal';
 import {openReleasePublishModal} from '@app/kitsulan/releases/ReleasePublishModal';
 import styles from '@app/kitsulan/releases/Releases.module.css';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -22,6 +23,7 @@ const OFF = msg({
 	comment: 'Bar in a release channel (KitsuLAN) when the server administrator has not enabled public files.',
 });
 const NEW_RELEASE = msg({message: 'New release', comment: 'Button in a release channel (KitsuLAN): publish a release.'});
+const MIRRORS = msg({message: 'Mirrors', comment: 'Button in a release channel (KitsuLAN): open the list of mirrors.'});
 
 export const ReleaseComposer = observer(({channel}: {channel: Channel}) => {
 	const {i18n} = useLingui();
@@ -31,9 +33,14 @@ export const ReleaseComposer = observer(({channel}: {channel: Channel}) => {
 		<div className={styles.composer}>
 			<span>{i18n._(enabled ? HERE : OFF)}</span>
 			{canPublish && (
-				<Button small leftIcon={<PackageIcon />} onClick={() => openReleasePublishModal(channel.id)}>
-					{i18n._(NEW_RELEASE)}
-				</Button>
+				<div className={styles.actions}>
+					<Button variant="secondary" small onClick={() => openReleaseMirrorsModal(channel.id)}>
+						{i18n._(MIRRORS)}
+					</Button>
+					<Button small leftIcon={<PackageIcon />} onClick={() => openReleasePublishModal(channel.id)}>
+						{i18n._(NEW_RELEASE)}
+					</Button>
+				</div>
 			)}
 		</div>
 	);

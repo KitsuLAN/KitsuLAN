@@ -39641,3 +39641,33 @@ msgstr "Public files are turned off on this server."
 #: src/kitsulan/releases/ReleaseComposer.tsx
 msgid "New release"
 msgstr "New release"
+
+#. Title of the window with mirrors of a community’s releases (KitsuLAN).
+#: src/kitsulan/releases/ReleaseMirrorsModal.tsx
+msgid "Mirrors"
+msgstr "Mirrors"
+
+#. Explanation in the mirrors window (KitsuLAN).
+#: src/kitsulan/releases/ReleaseMirrorsModal.tsx
+msgid "Mirrors are Kitsunebi nodes that keep a copy of this community’s releases. If the server’s node is down, the app and the release page take files from them. Each file is checked by its address, so a mirror cannot swap it."
+msgstr "Mirrors are Kitsunebi nodes that keep a copy of this community’s releases. If the server’s node is down, the app and the release page take files from them. Each file is checked by its address, so a mirror cannot swap it."
+
+#. Mirrors window (KitsuLAN): the server’s own node, always the first source.
+#: src/kitsulan/releases/ReleaseMirrorsModal.tsx
+msgid "This server’s node: {address}"
+msgstr "This server’s node: {address}"
+
+#. Field label in the mirrors window (KitsuLAN).
+#: src/kitsulan/releases/ReleaseMirrorsModal.tsx
+msgid "Mirror addresses, one per line"
+msgstr "Mirror addresses, one per line"
+
+#. Hint under the mirror list (KitsuLAN): an address example and what the mirror admin sets.
+#: src/kitsulan/releases/ReleaseMirrorsModal.tsx
+msgid "For example https://mirror.example. The mirror’s administrator follows this server: KITSUNEBI_FOLLOW."
+msgstr "For example https://mirror.example. The mirror’s administrator follows this server: KITSUNEBI_FOLLOW."
+
+#. Toast (KitsuLAN): the mirror list was saved and signed.
+#: src/kitsulan/releases/ReleaseMirrorsModal.tsx
+msgid "Mirrors saved"
+msgstr "Mirrors saved"

@@ -35,7 +35,7 @@ import coreWasmUrl from '@pkgs/kitsulan_client_core/kitsulan_client_core_bg.wasm
 
 declare const self: DedicatedWorkerGlobalScope;
 
-/** Источник пока один — узел инстанса; узлы друзей и зеркала добавятся своими номерами. */
+/** Узел инстанса — источник 1; зеркала публичного файла (В3) — следующими номерами. */
 const NODE = 1;
 const TICK_MS = 1_000;
 /** Ждать нового пропуска от окна; придёт раньше — продолжим сразу. */
@@ -62,6 +62,12 @@ interface Job {
 	readonly store: FileSystemSyncAccessHandle;
 	passport: string;
 	state: DownloadState;
+	/** Источники: номер → адрес (`…/blob` узла или `…/v1/public` узла и зеркал). */
+	readonly sources: Map<number, string>;
+	/** Отказавшие насовсем: отказали все — загрузка не удалась. */
+	readonly refused: Set<number>;
+	/** Перехват хвоста: источнику хватит байтов до этого места — дальше запрос обрывается. */
+	readonly cuts: Map<number, number>;
 	/** Открытый запрос каждого источника. */
 	readonly inflight: Map<number, AbortController>;
 	/** Есть проверенное, не попавшее в карту на диске. */
@@ -256,10 +262,25 @@ async function run(meta: DownloadMeta, passport: string): Promise<void> {
 	const stopped = new Promise<void>((resolve) => {
 		release = resolve;
 	});
-	const job: Job = {meta, core, data, store, passport, state: 'running', inflight: new Map(), dirty: false, release};
+	const sources = new Map<number, string>([[NODE, meta.blobUrl]]);
+	(meta.mirrors ?? []).forEach((mirror, index) => sources.set(NODE + 1 + index, mirror));
+	const job: Job = {
+		meta,
+		core,
+		data,
+		store,
+		passport,
+		state: 'running',
+		sources,
+		refused: new Set(),
+		cuts: new Map(),
+		inflight: new Map(),
+		dirty: false,
+		release,
+	};
 	jobs.set(meta.hex, job);
 	save(job);
-	core.addSource(NODE, Date.now());
+	for (const source of sources.keys()) core.addSource(source, Date.now());
 	progress(job);
 	pump(job);
 	return stopped;
@@ -294,8 +315,8 @@ function pump(job: Job): void {
 				finish(job, 'failed', 'gave_up');
 				return;
 			case 'shorten':
-				// Источник пока один — перехватывать хвост не у кого. С несколькими источниками запрос
-				// надо оборвать, дойдя до `end`, и сказать ядру `end`.
+				// Хвост перехватил другой источник: дойдя до `end`, запрос обрывается (`request`).
+				job.cuts.set(step.source, step.end);
 				break;
 		}
 	}
@@ -304,19 +325,23 @@ function pump(job: Job): void {
 async function request(job: Job, source: number, start: number, end: number): Promise<void> {
 	// Новый запрос источнику заменяет прежний (ядро уже забыло его ответ).
 	job.inflight.get(source)?.abort();
+	job.cuts.delete(source);
 	const abort = new AbortController();
 	job.inflight.set(source, abort);
+	const base = job.sources.get(source) ?? job.meta.blobUrl;
+	// Пропуск — только узлу инстанса и только у файла под паспортом.
+	const passport = source === NODE ? job.passport : '';
 	const current = () => alive(job) && job.inflight.get(source) === abort;
 	const close = () => {
 		job.inflight.delete(source);
 	};
 
 	try {
-		const response = await fetch(`${job.meta.blobUrl}/${job.meta.hex}/verified`, {
+		const response = await fetch(`${base}/${job.meta.hex}/verified`, {
 			// Публичный файл (Р307) — без пропуска: лишний заголовок узел не просит, а CORS его не пустит.
 			headers: {
 				Range: `bytes=${start}-${end - 1}`,
-				...(job.passport !== '' && {'Kitsunebi-Passport': job.passport}),
+				...(passport !== '' && {'Kitsunebi-Passport': passport}),
 			},
 			signal: abort.signal,
 			cache: 'no-store',
@@ -325,6 +350,7 @@ async function request(job: Job, source: number, start: number, end: number): Pr
 
 		if (response.status === 200 && response.body !== null) {
 			const reader = response.body.getReader();
+			let reached = start;
 			for (;;) {
 				const {done, value} = await reader.read();
 				if (!current()) return;
@@ -341,10 +367,19 @@ async function request(job: Job, source: number, start: number, end: number): Pr
 					pump(job);
 					return;
 				}
-				for (const piece of pieces) job.data.write(piece.data, {at: piece.offset});
+				for (const piece of pieces) {
+					job.data.write(piece.data, {at: piece.offset});
+					reached = Math.max(reached, piece.offset + piece.data.length);
+				}
 				if (pieces.length > 0) {
 					job.dirty = true;
 					job.state = 'running';
+				}
+				// Остаток после `cut` взял другой источник: дальше не читать.
+				const cut = job.cuts.get(source);
+				if (cut !== undefined && reached >= cut) {
+					abort.abort();
+					break;
 				}
 				pump(job);
 			}
@@ -358,7 +393,7 @@ async function request(job: Job, source: number, start: number, end: number): Pr
 		close();
 		const error = response.headers.get('kitsunebi-error');
 		const now = Date.now();
-		if (response.status === 401 && error === 'passport_expired') {
+		if (source === NODE && response.status === 401 && error === 'passport_expired') {
 			// Пропуск кончился: окно возьмёт у ядра новый и пришлёт `pass`.
 			job.core.fail(source, 'busy', PASS_WAIT_MS, now);
 			job.state = 'waiting';
@@ -371,9 +406,13 @@ async function request(job: Job, source: number, start: number, end: number): Pr
 			job.state = 'waiting';
 			progress(job, error ?? 'busy');
 		} else if (response.status >= 400 && response.status < 500) {
+			// Источник отказал насовсем; не удалась загрузка — когда отказали все.
 			job.core.fail(source, 'refused', 0, now);
-			finish(job, 'failed', error ?? `http_${response.status}`);
-			return;
+			job.refused.add(source);
+			if (job.refused.size >= job.sources.size) {
+				finish(job, 'failed', error ?? `http_${response.status}`);
+				return;
+			}
 		} else {
 			broken(job, source, now);
 		}
