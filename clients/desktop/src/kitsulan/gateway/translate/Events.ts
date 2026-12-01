@@ -238,6 +238,13 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			const removed = dispatch('MESSAGE_REACTION_REMOVE', data);
 			return count === 0 ? [removed, dispatch('MESSAGE_REACTION_REMOVE_EMOJI', where)] : [removed];
 		}
+		case 'reactionsCleared': {
+			// Модератор снял все реакции или все одним эмодзи (Р294).
+			const {guildId, channelId, messageId, emoji} = kind.value;
+			const where = {channel_id: id(channelId), message_id: id(messageId), ...guildIdOrNothing(guildId)};
+			if (emoji === '') return [dispatch('MESSAGE_REACTION_REMOVE_ALL', where)];
+			return [dispatch('MESSAGE_REACTION_REMOVE_EMOJI', {...where, emoji: reactionEmoji(emoji)})];
+		}
 		case 'pinUpdated': {
 			// Сообщения в событии нет — только признак; список закреплённых Fluxer перечитает сам.
 			const {guildId, channelId, messageId, pinnedAtMs} = kind.value;

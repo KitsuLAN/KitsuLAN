@@ -234,7 +234,7 @@ export const useMessageActionMenuData = (
 					shortcut: <KeybindHint action="message_react" data-flx="channel.message-action-menu.groups.keybind-hint" />,
 				});
 			}
-			// KitsuLAN: списка поставивших у ядра нет (Capabilities.reactionUsers).
+			// KitsuLAN: кто поставил — по флагу ядра (Capabilities.reactionUsers, Р294).
 			if (KitsulanCapabilities.reactionUsers && reactions.length > 0 && onOpenReactionsSheet && !permissions?.isPreviewing) {
 				reactionActions.push({
 					id: messageActionMenuItemIds.viewReactions,
@@ -243,7 +243,7 @@ export const useMessageActionMenuData = (
 					onClick: onOpenReactionsSheet,
 				});
 			}
-			// KitsuLAN: чужие реакции ядро не снимает (Capabilities.reactionModeration).
+			// KitsuLAN: чужие реакции — по флагу ядра (Capabilities.reactionModeration, Р294).
 			if (KitsulanCapabilities.reactionModeration && canManageMessages && reactions.length > 0) {
 				reactionActions.push({
 					id: messageActionMenuItemIds.removeAllReactions,

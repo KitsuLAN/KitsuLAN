@@ -39,7 +39,7 @@ interface ReactionTooltipProps {
 
 export function ReactionTooltip(props: ReactionTooltipProps) {
 	const [armed, setArmed] = useState<{focusTarget: HTMLElement | null} | null>(null);
-	// KitsuLAN: кто поставил — у ядра не узнать (Capabilities.reactionUsers): ни подсказки, ни окна.
+	// KitsuLAN: кто поставил — по флагу ядра (Capabilities.reactionUsers, Р294); без него ни подсказки, ни окна.
 	if (!KitsulanCapabilities.reactionUsers) return props.children;
 	if (armed !== null)
 		return (

@@ -77,6 +77,12 @@ export interface MessageReactionRemoveEmojiData {
 	readonly emoji: ReactionEmojiData;
 }
 
+export interface MessageReactionRemoveAllData {
+	readonly channel_id: string;
+	readonly message_id: string;
+	readonly guild_id?: string;
+}
+
 /** Часть сообщения, которую Fluxer сливает в известное: закреп меняет только `pinned`. */
 export interface MessagePinnedData {
 	readonly id: string;
@@ -123,6 +129,7 @@ interface DispatchDataMap {
 	MESSAGE_REACTION_ADD: MessageReactionData;
 	MESSAGE_REACTION_REMOVE: MessageReactionData;
 	MESSAGE_REACTION_REMOVE_EMOJI: MessageReactionRemoveEmojiData;
+	MESSAGE_REACTION_REMOVE_ALL: MessageReactionRemoveAllData;
 	CHANNEL_PINS_UPDATE: ChannelPinsUpdatePayload;
 	USER_UPDATE: UserUpdatePayload;
 	USER_SETTINGS_UPDATE: UserSettingsResponse;

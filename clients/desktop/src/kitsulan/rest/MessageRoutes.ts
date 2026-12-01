@@ -7,8 +7,8 @@ import {knownMessage} from '@app/kitsulan/gateway/MessageWindow';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
 import {fetchTicket, readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
-import {invalidField, notSupported} from '@app/kitsulan/rest/ChannelRoutes';
-import {bytesOfHex, id, snowflake} from '@app/kitsulan/rest/Convert';
+import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
+import {bytesOfHex, id, snowflake, userPartial} from '@app/kitsulan/rest/Convert';
 import {
 	type BridgeGateway,
 	type BridgeRequest,
@@ -27,6 +27,8 @@ import {ErrorCode} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {
 	AddReactionRequestSchema,
 	AddReactionResponseSchema,
+	ClearReactionsRequestSchema,
+	ClearReactionsResponseSchema,
 	DeleteMessagesRequestSchema,
 	DeleteMessagesResponseSchema,
 	type EditAttachmentRequest,
@@ -218,19 +220,37 @@ function pinError(request: BridgeRequest, target: ChannelTarget, error: unknown)
 	return fluxerError(request.method, request.path, 400, KitsulanErrorCodes.MAX_PINS, 'В канале уже 50 закреплённых');
 }
 
-async function removeOwnReaction(request: BridgeRequest): Promise<undefined> {
+/**
+ * Снять реакцию: свою (`userId` 0) или, с правом управлять сообщениями, чужую (Р294). Отказ ядра —
+ * как есть: своя снимается всегда, а чужая в личном канале — не «не доставлено», а нельзя.
+ */
+async function removeReaction(request: BridgeRequest, userId: bigint): Promise<undefined> {
 	const target = messageTarget(request);
 	await mutate(
 		request,
 		'removeReaction',
 		RemoveReactionRequestSchema,
-		{...where(target), emoji: reactionEmojiParam(request)},
+		{...where(target), emoji: reactionEmojiParam(request), userId},
 		RemoveReactionResponseSchema,
-	).catch((error: unknown) => {
-		throw reactionError(request, target, error);
-	});
+	);
 	return undefined;
 }
+
+/** Снять все реакции сообщения (`emoji` пусто) или все одним эмодзи (Р294). */
+async function clearReactions(request: BridgeRequest, emoji: string): Promise<undefined> {
+	const target = messageTarget(request);
+	await mutate(
+		request,
+		'clearReactions',
+		ClearReactionsRequestSchema,
+		{...where(target), emoji},
+		ClearReactionsResponseSchema,
+	);
+	return undefined;
+}
+
+/** Fluxer просит не больше 100 за раз; без `limit` ядро отдаёт 25, как сервер Fluxer. */
+const REACTION_USERS_MAX = 100;
 
 const PINS_PAGE = 25;
 
@@ -427,25 +447,37 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		});
 		return undefined;
 	}),
-	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji/@me', removeOwnReaction),
-
-	/** Чужую реакцию ядро не снимает (`Capabilities.reactionModeration`); свою по id — можно. */
-	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji/:user_id', async (request) => {
-		const self = request.gateway?.translateContext().selfId;
-		if (self === undefined || snowflake(request.params.user_id) !== self) {
-			throw notSupported(request, 'снять чужую реакцию');
-		}
-		return removeOwnReaction(request);
-	}),
-	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji', async (request) => {
-		throw notSupported(request, 'снять все реакции одним эмодзи');
-	}),
-	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions', async (request) => {
-		throw notSupported(request, 'снять все реакции');
-	}),
-	/** Кто поставил — списка у ядра нет (`Capabilities.reactionUsers`). */
+	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji/@me', (request) =>
+		removeReaction(request, 0n),
+	),
+	/** Чужую — с правом управлять сообщениями в сообществе; ядро проверит его само (Р294). */
+	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji/:user_id', (request) =>
+		removeReaction(request, snowflake(request.params.user_id)),
+	),
+	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions/:emoji', (request) =>
+		clearReactions(request, reactionEmojiParam(request)),
+	),
+	route('DELETE', '/channels/:channel_id/messages/:message_id/reactions', (request) => clearReactions(request, '')),
+	/** Кто поставил (Р294): по возрастанию id страницами, курсор — id последнего полученного. */
 	route('GET', '/channels/:channel_id/messages/:message_id/reactions/:emoji/users', async (request) => {
-		throw notSupported(request, 'список поставивших реакцию');
+		const target = messageTarget(request);
+		const after = request.query.get('after');
+		const limit = Number(request.query.get('limit') ?? 0);
+		const response = await request.api.message.getReactionUsers(
+			{
+				...where(target),
+				emoji: reactionEmojiParam(request),
+				afterUserId: after ? snowflake(after) : 0n,
+				limit: Number.isInteger(limit) && limit > 0 ? Math.min(limit, REACTION_USERS_MAX) : 0,
+			},
+			{signal: request.signal},
+		);
+		const items = response.users.map(userPartial);
+		return {
+			items,
+			has_more: response.hasMore,
+			next_after: response.hasMore ? (items.at(-1)?.id ?? null) : null,
+		};
 	}),
 
 	// --- Закрепы (Р75) ---
