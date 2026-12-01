@@ -23,6 +23,56 @@ defmodule Kitsulan.Message.V1.MessageKind do
   field :MESSAGE_KIND_RELEASE, 2
 end
 
+defmodule Kitsulan.Message.V1.SearchScope do
+  @moduledoc """
+  Где искать (Р309).
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.message.v1.SearchScope",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :SEARCH_SCOPE_UNSPECIFIED, 0
+  field :SEARCH_SCOPE_GUILD, 1
+  field :SEARCH_SCOPE_DIRECT, 2
+  field :SEARCH_SCOPE_GUILDS, 3
+  field :SEARCH_SCOPE_ALL, 4
+end
+
+defmodule Kitsulan.Message.V1.SearchHas do
+  @moduledoc """
+  Что есть в сообщении (`has:`).
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.message.v1.SearchHas",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :SEARCH_HAS_UNSPECIFIED, 0
+  field :SEARCH_HAS_FILE, 1
+  field :SEARCH_HAS_IMAGE, 2
+  field :SEARCH_HAS_VIDEO, 3
+  field :SEARCH_HAS_SOUND, 4
+  field :SEARCH_HAS_STICKER, 5
+  field :SEARCH_HAS_EMBED, 6
+  field :SEARCH_HAS_LINK, 7
+end
+
+defmodule Kitsulan.Message.V1.SearchSort do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.message.v1.SearchSort",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :SEARCH_SORT_UNSPECIFIED, 0
+  field :SEARCH_SORT_RELEVANCE, 1
+end
+
 defmodule Kitsulan.Message.V1.Attachment do
   @moduledoc """
   Вложение — блоб в Kitsunebi (docs/contracts/kitsunebi_passport.md).
@@ -776,4 +826,63 @@ defmodule Kitsulan.Message.V1.GetAttachmentTicketResponse do
   field :blob_url, 1, type: :string, json_name: "blobUrl"
   field :passport, 2, type: :string
   field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Message.V1.SearchMessagesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SearchMessagesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :scope, 1, type: Kitsulan.Message.V1.SearchScope, enum: true
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :channel_ids, 3, repeated: true, type: :fixed64, json_name: "channelIds"
+  field :exclude_channel_ids, 4, repeated: true, type: :fixed64, json_name: "excludeChannelIds"
+  field :text, 5, type: :string
+  field :phrases, 6, repeated: true, type: :string
+  field :author_ids, 7, repeated: true, type: :fixed64, json_name: "authorIds"
+  field :exclude_author_ids, 8, repeated: true, type: :fixed64, json_name: "excludeAuthorIds"
+  field :mention_user_ids, 9, repeated: true, type: :fixed64, json_name: "mentionUserIds"
+
+  field :exclude_mention_user_ids, 10,
+    repeated: true,
+    type: :fixed64,
+    json_name: "excludeMentionUserIds"
+
+  field :mention_everyone, 11, type: :bool, json_name: "mentionEveryone"
+  field :pinned, 12, proto3_optional: true, type: :bool
+  field :has, 13, repeated: true, type: Kitsulan.Message.V1.SearchHas, enum: true
+
+  field :exclude_has, 14,
+    repeated: true,
+    type: Kitsulan.Message.V1.SearchHas,
+    json_name: "excludeHas",
+    enum: true
+
+  field :link_hosts, 15, repeated: true, type: :string, json_name: "linkHosts"
+  field :exclude_link_hosts, 16, repeated: true, type: :string, json_name: "excludeLinkHosts"
+  field :filenames, 17, repeated: true, type: :string
+  field :exclude_filenames, 18, repeated: true, type: :string, json_name: "excludeFilenames"
+  field :extensions, 19, repeated: true, type: :string
+  field :exclude_extensions, 20, repeated: true, type: :string, json_name: "excludeExtensions"
+  field :min_id, 21, type: :fixed64, json_name: "minId"
+  field :max_id, 22, type: :fixed64, json_name: "maxId"
+  field :sort, 23, type: Kitsulan.Message.V1.SearchSort, enum: true
+  field :ascending, 24, type: :bool
+  field :include_nsfw, 25, type: :bool, json_name: "includeNsfw"
+  field :page, 26, type: :uint32
+  field :limit, 27, type: :uint32
+end
+
+defmodule Kitsulan.Message.V1.SearchMessagesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SearchMessagesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :messages, 1, repeated: true, type: Kitsulan.Message.V1.Message
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+  field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
+  field :total, 4, type: :uint32
+  field :total_capped, 5, type: :bool, json_name: "totalCapped"
 end

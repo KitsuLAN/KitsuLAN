@@ -385,6 +385,11 @@ service MessageService {
   rpc GetAttachmentSwarmPass(GetAttachmentSwarmPassRequest) returns (GetAttachmentSwarmPassResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Поиск по сообщениям (Д12, Р156, Р309): только в каналах, где у человека
+  // есть `VIEW_CHANNEL` и `READ_HISTORY`, и в его личных каналах.
+  rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   rpc GetPinnedMessages(GetPinnedMessagesRequest) returns (GetPinnedMessagesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -771,4 +776,95 @@ message GetAttachmentTicketResponse {
   string blob_url = 1;
   string passport = 2;
   int64 expires_at_ms = 3;
+}
+
+// Где искать (Р309).
+enum SearchScope {
+  // Только в `channel_ids`.
+  SEARCH_SCOPE_UNSPECIFIED = 0;
+  // Сообщество `guild_id` — все его каналы, что человек читает.
+  SEARCH_SCOPE_GUILD = 1;
+  // Все личные каналы человека.
+  SEARCH_SCOPE_DIRECT = 2;
+  // Все его сообщества.
+  SEARCH_SCOPE_GUILDS = 3;
+  // Сообщества и личные каналы.
+  SEARCH_SCOPE_ALL = 4;
+}
+
+// Что есть в сообщении (`has:`).
+enum SearchHas {
+  SEARCH_HAS_UNSPECIFIED = 0;
+  // Любое вложение.
+  SEARCH_HAS_FILE = 1;
+  SEARCH_HAS_IMAGE = 2;
+  SEARCH_HAS_VIDEO = 3;
+  SEARCH_HAS_SOUND = 4;
+  SEARCH_HAS_STICKER = 5;
+  // Превью ссылки.
+  SEARCH_HAS_EMBED = 6;
+  // Адрес в тексте.
+  SEARCH_HAS_LINK = 7;
+}
+
+enum SearchSort {
+  // Новые первыми (`ascending` — старые первыми).
+  SEARCH_SORT_UNSPECIFIED = 0;
+  // Сначала точнее совпавшие, при равенстве — новые.
+  SEARCH_SORT_RELEVANCE = 1;
+}
+
+message SearchMessagesRequest {
+  SearchScope scope = 1;
+  // Для `SEARCH_SCOPE_GUILD`.
+  fixed64 guild_id = 2;
+  // Внутри области — только эти каналы; у `SEARCH_SCOPE_UNSPECIFIED` — где
+  // искать. Канал без прав — INVALID_ARGUMENT.
+  repeated fixed64 channel_ids = 3;
+  repeated fixed64 exclude_channel_ids = 4;
+  // Слова: каждое — словоформами (русский и английский) и с начала слова; от
+  // трёх букв — ещё и как часть слова (имя файла, адрес, ник). Все слова
+  // должны найтись.
+  string text = 5;
+  // Точные фразы: слова подряд, словоформами.
+  repeated string phrases = 6;
+  repeated fixed64 author_ids = 7;
+  repeated fixed64 exclude_author_ids = 8;
+  repeated fixed64 mention_user_ids = 9;
+  repeated fixed64 exclude_mention_user_ids = 10;
+  // Только с @everyone.
+  bool mention_everyone = 11;
+  // Задано — только закреплённые (`true`) или только не закреплённые.
+  optional bool pinned = 12;
+  repeated SearchHas has = 13;
+  repeated SearchHas exclude_has = 14;
+  // Хост адреса в тексте: `example.org` находит и его поддомены.
+  repeated string link_hosts = 15;
+  repeated string exclude_link_hosts = 16;
+  // Часть имени вложения.
+  repeated string filenames = 17;
+  repeated string exclude_filenames = 18;
+  // Расширение имени вложения, без точки.
+  repeated string extensions = 19;
+  repeated string exclude_extensions = 20;
+  // Сообщения с id больше `min_id` и меньше `max_id` (0 — без границы): даты
+  // клиент переводит в snowflake.
+  fixed64 min_id = 21;
+  fixed64 max_id = 22;
+  SearchSort sort = 23;
+  bool ascending = 24;
+  // Каналы 18+ — только с этим флагом.
+  bool include_nsfw = 25;
+  // Страница с 1; по `limit` (1–25, 0 — 25) сообщений.
+  uint32 page = 26;
+  uint32 limit = 27;
+}
+
+message SearchMessagesResponse {
+  repeated Message messages = 1;
+  repeated kitsulan.identity.v1.User users = 2;
+  repeated kitsulan.guild.v1.Member members = 3;
+  // Сколько найдено всего; больше 10 000 не считается — тогда `total_capped`.
+  uint32 total = 4;
+  bool total_capped = 5;
 }

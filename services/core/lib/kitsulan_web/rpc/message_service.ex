@@ -34,6 +34,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "PinMessage", V1.PinMessageRequest, V1.PinMessageResponse
   rpc "UnpinMessage", V1.UnpinMessageRequest, V1.UnpinMessageResponse
   rpc "GetPinnedMessages", V1.GetPinnedMessagesRequest, V1.GetPinnedMessagesResponse
+  rpc "SearchMessages", V1.SearchMessagesRequest, V1.SearchMessagesResponse
   rpc "SuppressEmbeds", V1.SuppressEmbedsRequest, V1.SuppressEmbedsResponse
   rpc "EditAttachment", V1.EditAttachmentRequest, V1.EditAttachmentResponse
 
@@ -381,6 +382,78 @@ defmodule KitsulanWeb.Rpc.MessageService do
          has_older: page.has_older,
          has_newer: page.has_newer,
          state: Proto.channel_state(page.state, guild_id)
+       }}
+    end
+  end
+
+  @search_scopes %{
+    SEARCH_SCOPE_GUILD: :guild,
+    SEARCH_SCOPE_DIRECT: :direct,
+    SEARCH_SCOPE_GUILDS: :guilds,
+    SEARCH_SCOPE_ALL: :all
+  }
+
+  @search_has %{
+    SEARCH_HAS_FILE: :file,
+    SEARCH_HAS_IMAGE: :image,
+    SEARCH_HAS_VIDEO: :video,
+    SEARCH_HAS_SOUND: :sound,
+    SEARCH_HAS_STICKER: :sticker,
+    SEARCH_HAS_EMBED: :embed,
+    SEARCH_HAS_LINK: :link
+  }
+
+  # Поиск (Р309): сообщество каждого сообщения — из ответа, люди — один раз.
+  def search_messages(%V1.SearchMessagesRequest{} = r, ctx) do
+    has = &for(value <- &1, kind = @search_has[value], do: kind)
+
+    request = %{
+      scope: Map.get(@search_scopes, r.scope, :channels),
+      guild_id: r.guild_id,
+      channel_ids: r.channel_ids,
+      exclude_channel_ids: r.exclude_channel_ids,
+      text: r.text,
+      phrases: r.phrases,
+      author_ids: r.author_ids,
+      exclude_author_ids: r.exclude_author_ids,
+      mention_user_ids: r.mention_user_ids,
+      exclude_mention_user_ids: r.exclude_mention_user_ids,
+      mention_everyone: r.mention_everyone,
+      pinned: r.pinned,
+      has: has.(r.has),
+      exclude_has: has.(r.exclude_has),
+      link_hosts: r.link_hosts,
+      exclude_link_hosts: r.exclude_link_hosts,
+      filenames: r.filenames,
+      exclude_filenames: r.exclude_filenames,
+      extensions: r.extensions,
+      exclude_extensions: r.exclude_extensions,
+      min_id: r.min_id,
+      max_id: r.max_id,
+      sort: if(r.sort == :SEARCH_SORT_RELEVANCE, do: :relevance, else: :time),
+      ascending: r.ascending,
+      include_nsfw: r.include_nsfw,
+      page: r.page,
+      limit: r.limit
+    }
+
+    with {:ok, found} <- Kitsulan.Messages.Search.search(ctx.user.id, request) do
+      {:ok,
+       %V1.SearchMessagesResponse{
+         messages:
+           Enum.map(
+             found.messages,
+             &Proto.message(
+               &1,
+               Map.fetch!(found.guilds, &1.channel_id),
+               ctx.user.id,
+               found.replies
+             )
+           ),
+         users: Enum.map(found.users, &Proto.user/1),
+         members: Enum.map(found.members, &Proto.member/1),
+         total: found.total,
+         total_capped: found.capped
        }}
     end
   end
