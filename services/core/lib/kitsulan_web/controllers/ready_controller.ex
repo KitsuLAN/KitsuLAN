@@ -5,8 +5,8 @@ defmodule KitsulanWeb.ReadyController do
   администратора на `127.0.0.1` хоста; край наружу её не пропускает — каждый вызов пишет в базу.
 
   200 — всё готово; 503 — нет, и в теле видно, что именно (`unavailable`). `off` — служба не
-  настроена, готовности не мешает. `clock` — итог последней сверки часов (`Kitsulan.Clock`, Р296):
-  готовности не мешает и он.
+  настроена, готовности не мешает. `health` — итоги проверок состояния (`Kitsulan.Health`: часы,
+  место на диске, бэкап — Р296, Р297): готовности не мешают и они.
   """
 
   use KitsulanWeb, :controller
@@ -31,9 +31,16 @@ defmodule KitsulanWeb.ReadyController do
     |> json(
       Kitsulan.BuildInfo.info()
       |> Map.merge(checks)
-      |> Map.put(:clock, Map.take(Kitsulan.Clock.report(), [:status, :offset_ms, :checked_at]))
+      |> Map.put(:health, health())
       |> Map.put(:status, if(ready, do: "ready", else: "not_ready"))
     )
+  end
+
+  # Без списков (ответ каждого источника времени) — они в `kitsulan-admin status`.
+  defp health do
+    Map.new(Kitsulan.Health.report(), fn {name, report} ->
+      {name, Map.reject(report, fn {_key, value} -> is_list(value) end)}
+    end)
   end
 
   defp database do

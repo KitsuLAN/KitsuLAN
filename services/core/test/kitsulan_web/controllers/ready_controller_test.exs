@@ -9,8 +9,13 @@ defmodule KitsulanWeb.ReadyControllerTest do
 
     assert %{"status" => "ready", "database" => "ok", "files" => "off"} = body
 
-    # Сверка часов в тестах выключена (Р296) — готовности не мешает.
-    assert %{"status" => "off", "offset_ms" => nil} = body["clock"]
+    # Состояние сервера (Р296, Р297): сверка часов в тестах выключена, бэкапа нет — готовности не
+    # мешают; списков (ответ каждого источника) здесь нет.
+    assert %{"clock" => %{"status" => "off"}, "backup" => %{"status" => "off"}, "disk" => disk} =
+             body["health"]
+
+    assert disk["status"] in ["unknown", "ok", "low"]
+    refute Map.has_key?(body["health"]["clock"], "sources")
     assert is_binary(body["commit"])
 
     assert [%NaiveDateTime{}] =
