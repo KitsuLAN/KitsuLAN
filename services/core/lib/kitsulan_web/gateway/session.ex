@@ -221,7 +221,7 @@ defmodule KitsulanWeb.Gateway.Session do
       for(
         snapshot <- snapshots,
         channel <- snapshot.channels,
-        channel.kind == :text,
+        Kitsulan.Guilds.Channel.messages?(channel.kind),
         do: %{
           channel_id: channel.id,
           guild_id: snapshot.guild.id,

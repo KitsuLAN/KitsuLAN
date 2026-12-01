@@ -165,6 +165,31 @@ message Message {
   CallInfo call = 18;
   // Стикеры (Р292): какими они были при отправке; картинка — по id.
   repeated MessageSticker stickers = 19;
+  // Версия релиза (`MESSAGE_KIND_RELEASE`, Р307); у остальных — не задано.
+  ReleaseInfo release = 20;
+}
+
+// Версия релиза в канале «Релизы» (Р307, `release.v1`): что опубликовало это
+// сообщение. Список файлов с путями — в манифесте: его и файлы узел отдаёт без
+// входа (`{files_url}/v1/public/{blake3}`).
+message ReleaseInfo {
+  // Название — одно у всех версий релиза, уникально в сообществе.
+  string name = 1;
+  string version = 2;
+  string notes = 3;
+  // Номер в указателе релиза: у следующей версии — больше.
+  uint64 seq = 4;
+  // Адрес манифеста (BLAKE3, 32 байта).
+  bytes manifest = 5;
+  // Сколько в версии файлов и байтов.
+  uint32 file_count = 6;
+  uint64 size_bytes = 7;
+  // Публичный неймспейс сообщества на узле (`kitsulan:public:<id>`).
+  string namespace = 8;
+  // Эту версию сменила следующая: её файлы больше не закреплены на узле.
+  bool superseded = 9;
+  // Релиз снят с публикации: файлов всех его версий на узле больше нет.
+  bool withdrawn = 10;
 }
 
 // Стикер в сообщении (Р292).
@@ -182,6 +207,10 @@ enum MessageKind {
   // звонка сообщение меняется (`MessageUpdated`) — в `call` кто был и когда
   // кончился. Править и удалять его нельзя.
   MESSAGE_KIND_CALL = 1;
+  // Версия релиза (Р307): ядро пишет его по `release.v1.PublishRelease`, в
+  // `release` — что опубликовано. Править и удалять его нельзя; снятие с
+  // публикации и следующая версия меняют его (`MessageUpdated`).
+  MESSAGE_KIND_RELEASE = 2;
 }
 
 message CallInfo {

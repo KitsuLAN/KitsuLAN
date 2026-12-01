@@ -158,6 +158,27 @@ defmodule Kitsulan.Messages.Store do
     {updated, touch!(message)}
   end
 
+  @doc """
+  Версия релиза в сообщении-версии (Р307) — сменена следующей или снята с публикации, без отметки
+  правки: `pts` и `:upsert` в журнале.
+  """
+  @spec set_release!(Message.t(), map()) :: {Message.t(), pos_integer()}
+  def set_release!(%Message{kind: :release} = message, release) do
+    updated = message |> Ecto.Changeset.change(release: release) |> Repo.update!()
+    {updated, touch!(message)}
+  end
+
+  @doc "Сообщения-версии релиза `name` в канале (Р307), старые первыми."
+  @spec releases(non_neg_integer(), String.t()) :: [Message.t()]
+  def releases(channel_id, name) do
+    Repo.all(
+      from m in Message,
+        where: m.channel_id == ^channel_id and m.kind == :release,
+        where: fragment("?->>'name' = ?", m.release, ^name),
+        order_by: m.id
+    )
+  end
+
   @doc "Файлы сообщения в Kitsunebi: вложения и картинки превью — их ссылки снимаются с ним."
   @spec files(%{attachments: [map()], embeds: [map()]}) :: [map()]
   def files(%{attachments: attachments, embeds: embeds}), do: attachments ++ Embeds.files(embeds)

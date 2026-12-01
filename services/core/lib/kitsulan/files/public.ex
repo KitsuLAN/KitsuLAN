@@ -1,0 +1,105 @@
+defmodule Kitsulan.Files.Public do
+  @moduledoc """
+  Публичный неймспейс сообщества на узле Kitsunebi (Р307, разбор «В»): его файлы узел отдаёт без
+  паспорта по адресу (`{files_url}/v1/public/{blake3}`), а последнюю версию релиза называет указатель,
+  подписанный ключом инстанса (`docs/contracts/kitsunebi_release.md`). Здесь — запросы ядра к узлу:
+  открыть неймспейс, положить манифест, отправить указатель. Что публиковать и кому — решает
+  `Kitsulan.Releases`.
+  """
+
+  alias Kitsulan.{Error, Files}
+
+  require Logger
+
+  @ttl 60
+
+  @doc "Публичный неймспейс сообщества."
+  @spec namespace(non_neg_integer()) :: String.t()
+  def namespace(guild_id), do: "kitsulan:public:#{guild_id}"
+
+  @doc "Сделать неймспейс публичным на узле; повтор — не ошибка."
+  @spec open(String.t()) :: :ok | {:error, Error.t()}
+  def open(namespace) do
+    with {:ok, base} <- Files.internal_base() do
+      passport(namespace, %{"action" => "ns:public"})
+      |> request(base, :put, "/v1/ns/#{namespace}/public", json: %{public: true})
+      |> reply("открыть публичный неймспейс")
+      |> case do
+        {:ok, _body} -> :ok
+        error -> error
+      end
+    end
+  end
+
+  @doc "Положить файл — манифест релиза — в неймспейс: адрес BLAKE3 (hex)."
+  @spec put(String.t(), binary()) :: {:ok, String.t()} | {:error, Error.t()}
+  def put(namespace, bytes) do
+    with {:ok, base} <- Files.internal_base(),
+         {:ok, %{"blake3" => hex}} <-
+           passport(namespace, %{"action" => "cas:upload", "max_bytes" => byte_size(bytes)})
+           |> request(base, :put, "/v1/ns/#{namespace}/blob", body: bytes, auth: :bearer)
+           |> reply("положить манифест") do
+      {:ok, hex}
+    end
+  end
+
+  @doc "Подписать указатель релиза ключом инстанса."
+  @spec sign_pointer(map()) :: String.t()
+  def sign_pointer(claims), do: Files.sign(claims, "kitsunebi-release")
+
+  @doc "Отдать указатель узлу: он проверит подпись, номер и манифест."
+  @spec put_pointer(String.t()) :: :ok | {:error, Error.t()}
+  def put_pointer(token) do
+    with {:ok, base} <- Files.internal_base(),
+         {:ok, _} <-
+           request(nil, base, :put, "/v1/public/releases", body: token)
+           |> reply("отдать указатель") do
+      :ok
+    end
+  end
+
+  defp passport(namespace, claims) do
+    now = System.system_time(:second)
+
+    Map.merge(
+      %{"sub" => "core", "namespace" => namespace, "iat" => now, "exp" => now + @ttl},
+      claims
+    )
+    |> Files.sign()
+  end
+
+  defp request(passport, base, method, path, options) do
+    {auth, options} = Keyword.pop(options, :auth, :header)
+
+    headers =
+      case {passport, auth} do
+        {nil, _} -> []
+        {passport, :bearer} -> [{"authorization", "Bearer " <> passport}]
+        {passport, :header} -> [{"kitsunebi-passport", passport}]
+      end
+
+    Req.request(
+      [
+        method: method,
+        url: base <> path,
+        headers: headers,
+        receive_timeout: 10_000,
+        retry: :transient,
+        max_retries: 2
+      ] ++ options
+    )
+  end
+
+  defp reply({:ok, %{status: status, body: body}}, _what) when status in [200, 201],
+    do: {:ok, body}
+
+  defp reply({:ok, %{status: status, body: body}}, what) do
+    Logger.warning("kitsunebi: #{what} → #{status}: #{inspect(body)}")
+    {:error, Error.new(:unavailable, "хранилище файлов отказало: #{what}")}
+  end
+
+  defp reply({:error, reason}, what) do
+    Logger.warning("kitsunebi: #{what}: #{inspect(reason)}")
+    {:error, Error.new(:unavailable, "хранилище файлов недоступно")}
+  end
+end

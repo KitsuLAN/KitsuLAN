@@ -37,6 +37,7 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_USE_VAD, 24
   field :PERMISSION_DEAFEN_MEMBERS, 25
   field :PERMISSION_MANAGE_EXPRESSIONS, 26
+  field :PERMISSION_PUBLISH_FILES, 27
 end
 
 defmodule Kitsulan.Guild.V1.SplashCardAlignment do
@@ -67,6 +68,7 @@ defmodule Kitsulan.Guild.V1.ChannelKind do
   field :CHANNEL_KIND_TEXT, 1
   field :CHANNEL_KIND_VOICE, 2
   field :CHANNEL_KIND_CATEGORY, 3
+  field :CHANNEL_KIND_RELEASES, 4
 end
 
 defmodule Kitsulan.Guild.V1.OverwriteTarget do

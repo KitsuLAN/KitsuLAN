@@ -378,6 +378,22 @@ defmodule KitsulanWeb.Admin.Text do
     link_previews: "Превью ссылок",
     link_previews_hint:
       "Ссылки в сообщениях разворачивает Kitsunebi: заголовок, описание, картинка.",
+    public_files: "Публичные файлы",
+    public_files_hint:
+      "Каналы «Релизы» сообществ публикуют файлы, которые скачивают без входа и без ядра. Это трафик сервера и ответственность за раздаваемое; уже опубликованное снимают ниже.",
+    releases_title: "Публичные релизы",
+    releases_intro:
+      "Что сообщества опубликовали в каналах «Релизы». Снятие с публикации отзывает релиз у узла и убирает файлы всех его версий; копии, которые успели сделать зеркала, остаются у них.",
+    releases_empty: "Релизов нет.",
+    col_release: "Релиз",
+    col_release_seq: "Номер",
+    col_release_files: "Файлы",
+    col_release_state: "Состояние",
+    release_published: "опубликован",
+    release_withdrawn: "снят",
+    release_withdraw: "Снять с публикации",
+    release_withdraw_confirm: "Снять релиз с публикации? Файлы всех версий уйдут с узла.",
+    release_withdrawn_flash: "Релиз снят с публикации.",
     budget_gib: "Бюджет узла, ГиБ",
     budget_hint:
       "Пусто — 90 % диска узла. Выше бюджета узел отпускает копии больших файлов в рой, потом отказывает в загрузке.",
@@ -441,6 +457,7 @@ defmodule KitsulanWeb.Admin.Text do
     "instance.invite_revoke" => "Приглашение отозвано",
     "instance.settings" => "Настройки изменены",
     "placement.rules_save" => "Правила размещения файлов",
+    "release.withdraw" => "Релиз снят с публикации",
     "user.access_reset" => "Сброс доступа",
     "user.admin_grant" => "Выдан администратор",
     "user.admin_revoke" => "Снят администратор",

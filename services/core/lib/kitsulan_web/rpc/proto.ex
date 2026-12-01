@@ -131,7 +131,8 @@ defmodule KitsulanWeb.Rpc.Proto do
   @channel_kinds %{
     text: :CHANNEL_KIND_TEXT,
     voice: :CHANNEL_KIND_VOICE,
-    category: :CHANNEL_KIND_CATEGORY
+    category: :CHANNEL_KIND_CATEGORY,
+    releases: :CHANNEL_KIND_RELEASES
   }
 
   @overwrite_targets %{role: :OVERWRITE_TARGET_ROLE, member: :OVERWRITE_TARGET_MEMBER}
@@ -331,6 +332,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       embeds_suppressed: message.embeds_suppressed,
       kind: message_kind(message.kind),
       call: call_info(message),
+      release: release_info(message),
       stickers:
         for s <- message.stickers do
           %Kitsulan.Message.V1.MessageSticker{
@@ -344,6 +346,8 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   # Сообщение-звонок в личном канале (Р284).
   defp message_kind(:call), do: :MESSAGE_KIND_CALL
+  # Версия релиза (Р307).
+  defp message_kind(:release), do: :MESSAGE_KIND_RELEASE
   defp message_kind(_kind), do: :MESSAGE_KIND_UNSPECIFIED
 
   defp call_info(%{kind: :call} = message) do
@@ -354,6 +358,23 @@ defmodule KitsulanWeb.Rpc.Proto do
   end
 
   defp call_info(_message), do: nil
+
+  defp release_info(%{kind: :release, release: %{} = r}) do
+    %Kitsulan.Message.V1.ReleaseInfo{
+      name: r["name"],
+      version: r["version"],
+      notes: r["notes"],
+      seq: r["seq"],
+      manifest: Base.decode16!(r["manifest"], case: :lower),
+      file_count: r["file_count"],
+      size_bytes: r["size"],
+      namespace: r["namespace"],
+      superseded: r["superseded"] == true,
+      withdrawn: r["withdrawn"] == true
+    }
+  end
+
+  defp release_info(_message), do: nil
 
   # Превью ссылки (Ш6в, `Kitsulan.Messages.Embeds`); картинка — как вложение, без имени.
   defp embed(e) do

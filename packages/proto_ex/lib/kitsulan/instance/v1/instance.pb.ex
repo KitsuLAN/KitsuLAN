@@ -235,6 +235,8 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
     repeated: true,
     type: Kitsulan.Common.V1.PublicImage,
     json_name: "publicImages"
+
+  field :public_files, 13, type: :bool, json_name: "publicFiles"
 end
 
 defmodule Kitsulan.Instance.V1.SetupInstanceRequest do

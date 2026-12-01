@@ -1,0 +1,485 @@
+defmodule Kitsulan.Releases do
+  @moduledoc """
+  Релизы сообщества (Р307, разбор «В» — `docs/REVIEW_public_content.md`): публичные файлы, которые
+  читаются без входа и без ядра. Канал «Релизы»; сообщение в нём — версия релиза; файлы — в
+  публичном неймспейсе сообщества на узле Kitsunebi (`Kitsulan.Files.Public`); список файлов —
+  манифест; последняя версия — указатель, подписанный ключом инстанса.
+
+  Публикуют люди с правом `publish_files` в канале «Релизы», когда администратор включил публичные
+  файлы (`Instance.settings().public_files`). Снимают — они же и администратор инстанса; снять можно
+  и при выключенных публичных файлах.
+
+  Публикация — как отправка вложений: запросы к узлу — до процесса сообщества, запись — в нём
+  (`Kitsulan.Messages.Commands.publish_release/5`):
+
+  1. права и проверка запроса (`Kitsulan.Releases.Manifest`);
+  2. неймспейс открыт; ссылки на файлы — узел называет размеры; квота сообщества;
+  3. манифест — файлом в неймспейс; закрепы файлов и манифеста;
+  4. номер указателя (растёт и при снятии), подпись, указатель — на узел;
+  5. сообщение-версия и учёт; закрепы прежней версии снимаются.
+
+  Что не вышло после ссылок — снимается через очередь (`Kitsulan.Files.release!/1`). Учёт: `releases`
+  — последний номер, манифест (снят — нет) и сообщение последней версии; `release_files` — файлы
+  всех версий: по ним снимаются закрепы и ссылки и считается квота сообщества
+  (`Kitsulan.Files.Holds`).
+  """
+
+  import Ecto.Query
+
+  alias Kitsulan.{Error, Files, Instance, Messages, Repo}
+  alias Kitsulan.Files.{Holds, Public}
+  alias Kitsulan.Guilds.Server
+  alias Kitsulan.Messages.Commands
+  alias Kitsulan.Releases.Manifest
+
+  require Logger
+
+  @doc "Паспорт загрузки файла релиза в публичный неймспейс сообщества."
+  @spec upload(Kitsulan.Identity.User.t(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def upload(user, channel_id, size) do
+    max = Instance.limits().max_attachment_bytes
+
+    cond do
+      size == 0 ->
+        {:error, Error.invalid("size_bytes", "пустой файл")}
+
+      size > max ->
+        {:error, Error.new(:limit_exceeded, "файл больше #{max} байтов")}
+
+      true ->
+        with :ok <- enabled(),
+             {:ok, guild_id} <- guild(channel_id),
+             :ok <- authorize(guild_id, user.id, channel_id) do
+          Files.upload(user.id, Public.namespace(guild_id), size)
+        end
+    end
+  end
+
+  @doc """
+  Опубликовать версию релиза: `attrs` — `name`, `version`, `notes`, `files` (`path`, `blake3`).
+  `{:ok, %{message, pts}}`.
+  """
+  @spec publish(Kitsulan.Identity.User.t(), non_neg_integer(), map()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def publish(user, channel_id, attrs) do
+    with :ok <- enabled(),
+         {:ok, guild_id} <- guild(channel_id),
+         :ok <- authorize(guild_id, user.id, channel_id),
+         {:ok, attrs} <- Manifest.check(attrs),
+         :ok <- same_channel(guild_id, attrs.name, channel_id) do
+      namespace = Public.namespace(guild_id)
+
+      with :ok <- Public.open(namespace),
+           {:ok, files} <- reference(namespace, attrs.files) do
+        hold(user, guild_id, channel_id, namespace, attrs, files)
+      end
+    end
+  end
+
+  # Ссылки стоят: квота, манифест, закрепы, указатель, запись. Отказ — ссылки и закрепы снимаются.
+  defp hold(user, guild_id, channel_id, namespace, attrs, files) do
+    sizes = files |> Enum.map(fn {_path, hash, size} -> {hash, size} end) |> Enum.uniq()
+
+    with :ok <- Holds.check_release(guild_id, sizes),
+         manifest_json = Manifest.encode(attrs, files),
+         {:ok, manifest_hex} <- Public.put(namespace, manifest_json),
+         manifest = Base.decode16!(manifest_hex, case: :lower),
+         {:ok, _} <- Files.reference(namespace, manifest) do
+      held = Enum.uniq([{manifest, byte_size(manifest_json)} | sizes])
+
+      case pin(namespace, held) do
+        :ok ->
+          release = %{
+            "name" => attrs.name,
+            "version" => attrs.version,
+            "notes" => attrs.notes,
+            "manifest" => manifest_hex,
+            "file_count" => length(files),
+            "size" => files |> Enum.map(&elem(&1, 2)) |> Enum.sum(),
+            "namespace" => namespace,
+            "superseded" => false,
+            "withdrawn" => false
+          }
+
+          announce(user, guild_id, channel_id, namespace, release, held)
+
+        {:error, error, pinned} ->
+          undo(namespace, held, pinned)
+          {:error, error}
+      end
+    else
+      {:error, error} ->
+        undo(namespace, sizes, [])
+        {:error, error}
+    end
+  end
+
+  # Номер, указатель и запись. Узел уже держит файлы. Указатель принят, а записать версию не вышло
+  # (права сняли за это время) — узлу снова называется прежняя версия, а без неё релиз снят: иначе
+  # указатель вёл бы к манифесту, который уйдёт с узла.
+  defp announce(user, guild_id, channel_id, namespace, release, held) do
+    seq = next_seq!(guild_id, release["name"], channel_id)
+    release = Map.put(release, "seq", seq)
+
+    pointer =
+      Public.sign_pointer(%{
+        "namespace" => namespace,
+        "name" => release["name"],
+        "seq" => seq,
+        "manifest" => release["manifest"],
+        "withdrawn" => false,
+        "iat" => System.system_time(:second)
+      })
+
+    pinned = Enum.map(held, &elem(&1, 0))
+
+    with {:pointer, :ok} <- {:pointer, Public.put_pointer(pointer)},
+         {:ok, result} <-
+           Server.run(
+             guild_id,
+             &Commands.publish_release(&1, user.id, channel_id, release, held)
+           ) do
+      unpin_previous(guild_id, namespace, release["name"], seq)
+      {:ok, result}
+    else
+      {:pointer, {:error, error}} ->
+        undo(namespace, held, pinned)
+        {:error, error}
+
+      {:error, error} ->
+        restore_pointer(guild_id, namespace, release["name"], channel_id)
+        undo(namespace, held, pinned)
+        {:error, error}
+    end
+  end
+
+  # Указатель на последнюю записанную версию — или отзывающий, если записанной нет.
+  defp restore_pointer(guild_id, namespace, name, channel_id) do
+    manifest =
+      Repo.one(
+        from r in "releases",
+          where: r.guild_id == ^guild_id and r.name == ^name,
+          select: r.manifest
+      )
+
+    pointer =
+      Public.sign_pointer(%{
+        "namespace" => namespace,
+        "name" => name,
+        "seq" => next_seq!(guild_id, name, channel_id),
+        "manifest" => manifest && Base.encode16(manifest, case: :lower),
+        "withdrawn" => is_nil(manifest),
+        "iat" => System.system_time(:second)
+      })
+
+    with {:error, error} <- Public.put_pointer(pointer) do
+      Logger.warning("релиз: прежний указатель не вернулся на узел: #{inspect(error)}")
+    end
+  end
+
+  @doc """
+  Снять релиз `name` с публикации: отзывающий указатель на узел, затем отметки в сообщениях и снятие
+  ссылок на файлы всех версий. Снятый — `{:ok, 0}`.
+  """
+  @spec withdraw(Kitsulan.Identity.User.t(), non_neg_integer(), String.t()) ::
+          {:ok, non_neg_integer()} | {:error, Error.t()}
+  def withdraw(user, channel_id, name) do
+    with {:ok, guild_id} <- guild(channel_id),
+         :ok <- authorize(guild_id, user.id, channel_id) do
+      withdraw_in(guild_id, String.trim(name), channel_id)
+    end
+  end
+
+  @doc "Снять релиз сообщества с публикации — администратор инстанса (панель)."
+  @spec withdraw_by_admin(non_neg_integer(), String.t()) ::
+          {:ok, non_neg_integer()} | {:error, Error.t()}
+  def withdraw_by_admin(guild_id, name), do: withdraw_in(guild_id, name, nil)
+
+  defp withdraw_in(guild_id, name, channel_id) do
+    case Repo.one(
+           from r in "releases",
+             where: r.guild_id == ^guild_id and r.name == ^name,
+             select: %{channel_id: r.channel_id, withdrawn_at: r.withdrawn_at}
+         ) do
+      nil ->
+        {:error, Error.new(:not_found, "релиза нет")}
+
+      %{channel_id: release_channel} when channel_id not in [nil, release_channel] ->
+        {:error, Error.new(:not_found, "релиза нет")}
+
+      %{withdrawn_at: at} when not is_nil(at) ->
+        {:ok, 0}
+
+      %{channel_id: release_channel} ->
+        namespace = Public.namespace(guild_id)
+        seq = next_seq!(guild_id, name, release_channel)
+
+        pointer =
+          Public.sign_pointer(%{
+            "namespace" => namespace,
+            "name" => name,
+            "seq" => seq,
+            "manifest" => nil,
+            "withdrawn" => true,
+            "iat" => System.system_time(:second)
+          })
+
+        with :ok <- Public.put_pointer(pointer) do
+          Server.run(guild_id, &Commands.withdraw_release(&1, release_channel, name))
+        end
+    end
+  end
+
+  @doc """
+  Релизы для панели администратора: сообщество, название, номер, снят ли, сколько файлов и байтов
+  держат все его версии.
+  """
+  @spec list() :: [map()]
+  def list do
+    Repo.all(
+      from r in "releases",
+        left_join: f in "release_files",
+        on: f.guild_id == r.guild_id and f.name == r.name,
+        group_by: [r.guild_id, r.name, r.seq, r.withdrawn_at, r.updated_at],
+        order_by: [desc: r.updated_at],
+        select: %{
+          guild_id: r.guild_id,
+          name: r.name,
+          seq: r.seq,
+          withdrawn: not is_nil(r.withdrawn_at),
+          updated_at: r.updated_at,
+          files: count(f.blake3),
+          bytes: type(coalesce(sum(f.size), 0), :integer)
+        }
+    )
+  end
+
+  # --- Для процесса сообщества (`Kitsulan.Messages.Commands`) ---
+
+  @doc """
+  Учёт опубликованной версии — в транзакции записи сообщения: файлы версии и последняя версия
+  релиза. Сообщение прежней последней версии — его сменяет новая; `nil` — версия первая.
+  """
+  @spec record_version!(non_neg_integer(), non_neg_integer(), map(), [{binary(), integer()}]) ::
+          non_neg_integer() | nil
+  def record_version!(guild_id, channel_id, message, files) do
+    name = message.release["name"]
+    seq = message.release["seq"]
+    now = DateTime.utc_now()
+
+    previous =
+      Repo.one(
+        from r in "releases",
+          where: r.guild_id == ^guild_id and r.name == ^name,
+          select: r.message_id
+      )
+
+    Repo.insert_all(
+      "release_files",
+      for {hash, size} <- files do
+        %{guild_id: guild_id, name: name, seq: seq, blake3: hash, size: size}
+      end,
+      on_conflict: :nothing
+    )
+
+    Repo.update_all(
+      from(r in "releases", where: r.guild_id == ^guild_id and r.name == ^name),
+      set: [
+        channel_id: channel_id,
+        manifest: Base.decode16!(message.release["manifest"], case: :lower),
+        message_id: message.id,
+        withdrawn_at: nil,
+        updated_at: now
+      ]
+    )
+
+    previous
+  end
+
+  @doc """
+  Релиз снят — в транзакции отметки сообщений: ссылки на файлы всех версий — в очередь снятия
+  (последняя версия ещё закреплена — и закреп), учёт файлов — прочь.
+  """
+  @spec forget_files!(non_neg_integer(), String.t()) :: :ok
+  def forget_files!(guild_id, name) do
+    namespace = Public.namespace(guild_id)
+
+    latest =
+      Repo.one(
+        from f in "release_files",
+          where: f.guild_id == ^guild_id and f.name == ^name,
+          select: max(f.seq)
+      )
+
+    rows =
+      Repo.all(
+        from f in "release_files",
+          where: f.guild_id == ^guild_id and f.name == ^name,
+          select: {f.seq, f.blake3}
+      )
+
+    Files.release!(
+      for {seq, hash} <- rows do
+        %{
+          "ns" => namespace,
+          "blake3" => Base.encode16(hash, case: :lower),
+          "pinned" => seq == latest
+        }
+      end
+    )
+
+    Repo.delete_all(from f in "release_files", where: f.guild_id == ^guild_id and f.name == ^name)
+
+    Repo.update_all(
+      from(r in "releases", where: r.guild_id == ^guild_id and r.name == ^name),
+      set: [manifest: nil, withdrawn_at: DateTime.utc_now(), updated_at: DateTime.utc_now()]
+    )
+
+    :ok
+  end
+
+  # --- Внутреннее ---
+
+  defp enabled do
+    if Instance.settings().public_files,
+      do: :ok,
+      else: {:error, Error.new(:permission_denied, "публичные файлы на сервере выключены")}
+  end
+
+  defp guild(channel_id) do
+    case Messages.route(channel_id) do
+      {:ok, 0} -> {:error, Error.invalid("channel_id", "публикуют только в канале «Релизы»")}
+      other -> other
+    end
+  end
+
+  defp authorize(guild_id, actor, channel_id) do
+    Server.run(guild_id, fn state ->
+      with :ok <- Commands.releases_channel(state, actor, channel_id), do: {:ok, :ok, state, []}
+    end)
+    |> case do
+      {:ok, :ok} -> :ok
+      error -> error
+    end
+  end
+
+  # Релиз живёт в одном канале: одноимённый в другом канале сообщества — отказ.
+  defp same_channel(guild_id, name, channel_id) do
+    case Repo.one(
+           from r in "releases",
+             where: r.guild_id == ^guild_id and r.name == ^name,
+             select: r.channel_id
+         ) do
+      nil -> :ok
+      ^channel_id -> :ok
+      _other -> {:error, Error.invalid("name", "релиз с таким названием есть в другом канале")}
+    end
+  end
+
+  # Ссылки на файлы версии — по одной на содержимое (одно содержимое бывает под двумя путями): узел
+  # называет размер. Файлы — `{путь, blake3, размер}` в порядке запроса. Отказ — ссылки в очередь
+  # снятия.
+  defp reference(namespace, files) do
+    files
+    |> Enum.map(& &1.blake3)
+    |> Enum.uniq()
+    |> Enum.reduce_while({:ok, %{}}, fn hash, {:ok, sizes} ->
+      case Files.reference(namespace, hash) do
+        {:ok, %{"size" => size}} when is_integer(size) ->
+          {:cont, {:ok, Map.put(sizes, hash, size)}}
+
+        {:ok, _info} ->
+          {:halt, {:error, Error.new(:unavailable, "хранилище не назвало размер файла"), sizes}}
+
+        {:error, error} ->
+          {:halt, {:error, error, sizes}}
+      end
+    end)
+    |> case do
+      {:ok, sizes} ->
+        {:ok, for(file <- files, do: {file.path, file.blake3, Map.fetch!(sizes, file.blake3)})}
+
+      {:error, error, sizes} ->
+        undo(namespace, Map.to_list(sizes), [])
+        {:error, error}
+    end
+  end
+
+  defp pin(namespace, held) do
+    Enum.reduce_while(held, {:ok, []}, fn {hash, _size}, {:ok, pinned} ->
+      case Files.hold(namespace, hash, %{pin: true}) do
+        {:ok, _} -> {:cont, {:ok, [hash | pinned]}}
+        {:error, error} -> {:halt, {:error, error, pinned}}
+      end
+    end)
+    |> case do
+      {:ok, _pinned} -> :ok
+      error -> error
+    end
+  end
+
+  # Снять ссылки (и закрепы `pinned`) через очередь: узел может быть недоступен прямо сейчас.
+  defp undo(namespace, held, pinned) do
+    Files.release!(
+      for {hash, _size} <- held do
+        %{
+          "ns" => namespace,
+          "blake3" => Base.encode16(hash, case: :lower),
+          "pinned" => hash in pinned
+        }
+      end
+    )
+  end
+
+  # Номер указателя растёт с каждой версией и снятием; гонку двух публикаций решает узел — меньший
+  # номер он не примет.
+  defp next_seq!(guild_id, name, channel_id) do
+    now = DateTime.utc_now()
+
+    {1, [%{seq: seq}]} =
+      Repo.insert_all(
+        "releases",
+        [
+          %{
+            guild_id: guild_id,
+            name: name,
+            channel_id: channel_id,
+            seq: 1,
+            inserted_at: now,
+            updated_at: now
+          }
+        ],
+        on_conflict: [inc: [seq: 1], set: [updated_at: now]],
+        conflict_target: [:guild_id, :name],
+        returning: [:seq]
+      )
+
+    seq
+  end
+
+  # Прежняя версия сменена: её закрепы снимаются (общие с новой версией файлы держит закреп новой).
+  defp unpin_previous(guild_id, namespace, name, seq) do
+    previous =
+      Repo.one(
+        from f in "release_files",
+          where: f.guild_id == ^guild_id and f.name == ^name and f.seq < ^seq,
+          select: max(f.seq)
+      )
+
+    if previous do
+      for hash <-
+            Repo.all(
+              from f in "release_files",
+                where: f.guild_id == ^guild_id and f.name == ^name and f.seq == ^previous,
+                select: f.blake3
+            ) do
+        with {:error, error} <- Files.hold(namespace, hash, %{pin: false}) do
+          Logger.warning("релиз: закреп прежней версии не снят: #{inspect(error)}")
+        end
+      end
+    end
+
+    :ok
+  end
+end

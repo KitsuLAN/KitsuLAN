@@ -42,11 +42,15 @@ defmodule Kitsulan.Messages.Message do
     field :embeds, {:array, :map}, default: []
     field :embeds_suppressed, :boolean, default: false
 
-    # Вид (Р284): обычное или звонок в личном канале; у звонка — кто побывал в голосе и когда он
-    # кончился (nil — идёт).
-    field :kind, Ecto.Enum, values: [default: 0, call: 1], default: :default
+    # Вид (Р284): обычное, звонок в личном канале или версия релиза (Р307); у звонка — кто побывал в
+    # голосе и когда он кончился (nil — идёт).
+    field :kind, Ecto.Enum, values: [default: 0, call: 1, release: 2], default: :default
     field :call_participant_ids, Kitsulan.OptionalList, of: :integer, default: []
     field :call_ended_at, :utc_datetime_usec
+
+    # Версия релиза (Р307, `Kitsulan.Releases`): строковые ключи "name", "version", "notes", "seq",
+    # "manifest" (hex), "file_count", "size", "namespace", "superseded", "withdrawn".
+    field :release, :map
 
     # Кто чем отреагировал: user_id => [эмодзи] — только для тех, кому
     # сообщение уходит (`Kitsulan.Messages.Store.with_reactions/2` и

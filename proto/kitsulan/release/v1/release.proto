@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+// Релизы (Р307, разбор «В» — `docs/REVIEW_public_content.md`): публичное без
+// бэкенда. Канал вида «Релизы» сообщества (`CHANNEL_KIND_RELEASES`); сообщение
+// в нём — версия релиза (`MESSAGE_KIND_RELEASE`). Файлы лежат в публичном
+// неймспейсе сообщества `kitsulan:public:<id>` узла Kitsunebi и читаются без
+// входа по адресу; список файлов с путями — манифест, последняя версия —
+// указатель, подписанный ключом инстанса (`docs/contracts/kitsunebi_release.md`).
+// Публикует ядро; читать релиз ядро не нужно.
+//
+// Публикуют и снимают люди с правом `PERMISSION_PUBLISH_FILES` в канале, и
+// только когда администратор инстанса включил публичные файлы
+// (`GetInstanceInfoResponse.public_files`); иначе — PERMISSION_DENIED.
+package kitsulan.release.v1;
+
+import "kitsulan/message/v1/message.proto";
+
+service ReleaseService {
+  // Паспорт загрузки файла релиза в публичный неймспейс сообщества. Ничего не
+  // меняет.
+  rpc RequestReleaseUpload(RequestReleaseUploadRequest) returns (RequestReleaseUploadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Опубликовать версию: ссылки и закрепы файлов на узле, манифест, указатель,
+  // сообщение в канал. Прежнюю версию сменяет новая — у её сообщения
+  // `superseded`, её закрепы снимаются. Файлы считаются в квоту сообщества.
+  rpc PublishRelease(PublishReleaseRequest) returns (PublishReleaseResponse);
+  // Снять релиз с публикации: отзывающий указатель; ссылки на файлы всех
+  // версий снимаются, и узел их убирает; сообщения остаются с `withdrawn`.
+  // Повтор по уже снятому — успех.
+  rpc WithdrawRelease(WithdrawReleaseRequest) returns (WithdrawReleaseResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message RequestReleaseUploadRequest {
+  fixed64 channel_id = 1;
+  // Размер файла; больше `InstanceLimits.max_attachment_bytes` —
+  // LIMIT_EXCEEDED.
+  uint64 size_bytes = 2;
+}
+
+message RequestReleaseUploadResponse {
+  // Куда грузить: `PUT` байтов файла, паспорт — в `Authorization: Bearer`.
+  // Ответ Kitsunebi — JSON `{blake3, size, mime, meta}`.
+  string upload_url = 1;
+  string passport = 2;
+  uint64 max_bytes = 3;
+  int64 expires_at_ms = 4;
+}
+
+// Файл версии: куда он ляжет у скачавшего и что в нём.
+message ReleaseFile {
+  // Путь внутри релиза: части через `/`, без пустых, `.`, `..`, `\`, `:` и
+  // управляющих символов, до 1024 байтов; пути не повторяются.
+  string path = 1;
+  // BLAKE3 загруженного файла, 32 байта.
+  bytes blake3 = 2;
+}
+
+message PublishReleaseRequest {
+  fixed64 channel_id = 1;
+  // Название: от 1 до 64 символов, без `/`, управляющих символов и пробелов по
+  // краям. Новая версия релиза — то же название.
+  string name = 2;
+  // Версия: от 1 до 64 символов.
+  string version = 3;
+  // Заметки к версии, до 16 КиБ.
+  string notes = 4;
+  // От 1 до 1000 файлов.
+  repeated ReleaseFile files = 5;
+}
+
+message PublishReleaseResponse {
+  kitsulan.message.v1.Message message = 1;
+  uint64 pts = 2;
+}
+
+message WithdrawReleaseRequest {
+  fixed64 channel_id = 1;
+  string name = 2;
+}
+
+message WithdrawReleaseResponse {
+  // `pts` канала после отметки сообщений; 0 — релиз уже снят.
+  uint64 pts = 1;
+}

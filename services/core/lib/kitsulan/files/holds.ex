@@ -75,12 +75,46 @@ defmodule Kitsulan.Files.Holds do
              do: :ok,
              else:
                fits(
-                 held(where: [guild_id: guild_id], now: now),
+                 guild_held(guild_id, now),
                  files,
                  quotas.guild,
                  "файлы сообщества"
                )
            )
+  end
+
+  @doc """
+  Влезет ли версия релиза (Р307) в квоту сообщества — `[{blake3, байты}]`: публичные файлы релизов в
+  одной квоте с большими вложениями на сроке. Файл, который сообщество уже держит, места не занимает.
+  """
+  @spec check_release(non_neg_integer(), [{binary(), non_neg_integer()}]) ::
+          :ok | {:error, Error.t()}
+  def check_release(guild_id, files) do
+    namespace = Kitsulan.Files.Public.namespace(guild_id)
+
+    fits(
+      guild_held(guild_id, NaiveDateTime.utc_now()),
+      for({hash, size} <- files, do: {namespace, hash, size}),
+      quotas().guild,
+      "файлы сообщества"
+    )
+  end
+
+  # Занятое сообществом: большие вложения на сроке и файлы всех версий его релизов (Р307) — у них
+  # срока нет, держит их релиз.
+  defp guild_held(guild_id, now) do
+    namespace = Kitsulan.Files.Public.namespace(guild_id)
+
+    released =
+      from(f in "release_files",
+        where: f.guild_id == ^guild_id,
+        distinct: true,
+        select: {f.blake3, f.size}
+      )
+      |> Repo.all()
+      |> Map.new(fn {hash, size} -> {{namespace, hash}, {size, nil}} end)
+
+    Map.merge(held(where: [guild_id: guild_id], now: now), released)
   end
 
   # Сколько уже занято — по файлу один раз, с последним сроком.
@@ -111,7 +145,7 @@ defmodule Kitsulan.Files.Holds do
       :ok
     else
       frees =
-        case held |> Map.values() |> Enum.map(&elem(&1, 1)) do
+        case held |> Map.values() |> Enum.map(&elem(&1, 1)) |> Enum.reject(&is_nil/1) do
           [] ->
             ""
 
