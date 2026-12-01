@@ -7,7 +7,8 @@ defmodule Kitsulan.Health.Files do
   * `ok`;
   * `low` — занято от 90 % бюджета узла или на его диске мало места (как у `Kitsulan.Health.Disk`):
     узел начнёт отпускать копии больших файлов, а потом отказывать в загрузке;
-  * `failed` — узел не отвечает или снятие ссылок не доходит до него больше часа (`problem`);
+  * `failed` — узел не отвечает, снятие ссылок не доходит до него больше часа или на его диске
+    испорчены файлы (Р301: байты куска не сошлись с его BLAKE3) — `problem`;
   * `unknown` — до первой проверки или узел старый и статистики не знает (`outdated`).
   """
 
@@ -96,12 +97,22 @@ defmodule Kitsulan.Health.Files do
           disk_free_bytes: space["disk_free_bytes"],
           garbage_bytes: space["garbage_bytes"],
           files: node["files"]["files"],
+          damaged_files: damaged(node),
           node_commit: node["version"]["commit"],
           status: if(full?(space), do: "low", else: "ok")
         })
         |> stuck(stuck?, pending)
+        |> spoiled()
     end
   end
+
+  # Порча на диске узла — беда, даже если место и очередь в порядке.
+  defp spoiled(%{damaged_files: n} = report) when n > 0,
+    do: Map.merge(report, %{status: "failed", problem: "на диске узла испорчены файлы: #{n}"})
+
+  defp spoiled(report), do: report
+
+  defp damaged(node), do: get_in(node, ["integrity", "damaged_files"]) || 0
 
   defp stuck(report, false, _pending), do: report
 

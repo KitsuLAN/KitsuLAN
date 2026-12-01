@@ -313,6 +313,15 @@ defmodule KitsulanWeb.Admin.Text do
     maintenance_next: "Следующий проход",
     maintenance_backup: "Идёт бэкап",
     maintenance_uploads: "Загрузок по частям",
+    integrity_title: "Проверка диска",
+    integrity_intro:
+      "Узел сверяет каждый кусок со своим BLAKE3 при чтении и раз в неделю проходит весь диск.",
+    integrity_round: "Последний полный круг",
+    integrity_checked: "Проверено в этом круге",
+    integrity_damaged: "Испорчено",
+    integrity_damaged_value: "кусков %{chunks}, файлов %{files}",
+    integrity_repair:
+      "Файл с роем узел соберёт из роя заново; другой починит та же загрузка снова.",
     maintenance_previews: "Превью ссылок в кеше",
     core_queue_title: "Очередь ядра",
     core_queue_intro:
