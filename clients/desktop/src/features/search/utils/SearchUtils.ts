@@ -3,6 +3,8 @@
 import {EXAMPLE_DOMAIN} from '@app/features/app/config/I18nDisplayConstants';
 import {Channel, type ChannelWire} from '@app/features/channel/models/Channel';
 import {Message} from '@app/features/messaging/models/MessagingMessage';
+// KitsuLAN: ответы в выдаче поиска (Р309) — в кеш ссылок, как у истории.
+import MessageReferences from '@app/features/messaging/state/MessageReferences';
 import {http} from '@app/features/platform/transport/RestTransport';
 import SearchHistory from '@app/features/search/state/SearchHistory';
 import {addUniqueSearchParam as addUnique, parseQuery} from '@app/features/search/utils/SearchQueryParser';
@@ -226,6 +228,11 @@ export async function searchMessages(
 	const searchResponse = body as ApiMessageSearchResponse;
 	if (searchResponse.threads) {
 		ingestSearchThreads(searchResponse.threads, searchResponse.members ?? []);
+	}
+	// KitsuLAN: сообщение, на которое ответили, Fluxer кладёт в кеш ссылок только с историей канала:
+	// в выдаче поиска превью ответа на незагруженный канал было «не удалось загрузить» (Р309).
+	for (const found of searchResponse.messages ?? []) {
+		MessageReferences.handleMessagesFetchSuccess(found.channel_id, [found]);
 	}
 	return {
 		messages: searchResponse.messages?.map((msg) => new Message(msg)) ?? [],
