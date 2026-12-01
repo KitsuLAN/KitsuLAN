@@ -219,6 +219,8 @@ defmodule Kitsulan.Guild.V1.Role do
   field :permissions, 6, type: :fixed64
   field :hoist, 7, type: :bool
   field :mentionable, 8, type: :bool
+  field :icon_blake3, 9, type: :bytes, json_name: "iconBlake3"
+  field :unicode_emoji, 10, type: :string, json_name: "unicodeEmoji"
 end
 
 defmodule Kitsulan.Guild.V1.GuildEmoji do
@@ -743,6 +745,8 @@ defmodule Kitsulan.Guild.V1.UpdateRoleRequest do
   field :position, 6, proto3_optional: true, type: :uint32
   field :hoist, 7, proto3_optional: true, type: :bool
   field :mentionable, 8, proto3_optional: true, type: :bool
+  field :icon_blake3, 9, proto3_optional: true, type: :bytes, json_name: "iconBlake3"
+  field :unicode_emoji, 10, proto3_optional: true, type: :string, json_name: "unicodeEmoji"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateRoleResponse do

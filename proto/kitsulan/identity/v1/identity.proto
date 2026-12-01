@@ -363,6 +363,8 @@ enum ProfileImageKind {
   PROFILE_IMAGE_KIND_GUILD_EMOJI = 9;
   // Стикер сообщества (Р292): как эмодзи.
   PROFILE_IMAGE_KIND_GUILD_STICKER = 10;
+  // Значок роли (Р292): `guild_id` и право `manage_roles`; до 256 КиБ.
+  PROFILE_IMAGE_KIND_GUILD_ROLE_ICON = 11;
 }
 
 message RequestProfileImageUploadRequest {

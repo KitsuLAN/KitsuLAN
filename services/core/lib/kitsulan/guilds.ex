@@ -25,9 +25,13 @@ defmodule Kitsulan.Guilds do
     Stickers
   }
 
+  alias Kitsulan.Files.ImageFields
   alias Kitsulan.Messages.Stream
 
   @max_guilds_per_user 100
+  # Значок роли (Р292): картинка без размеров, до 256 КиБ, без анимации — как у Fluxer.
+  @role_icon [icon_blake3: nil]
+  @role_icon_bytes 256 * 1024
   @max_initial_channels 50
 
   @doc """
@@ -172,8 +176,31 @@ defmodule Kitsulan.Guilds do
   def create_role(guild_id, actor, attrs),
     do: run_structure(guild_id, &Commands.create_role(&1, actor, attrs))
 
-  def update_role(guild_id, actor, role_id, attrs),
-    do: run_structure(guild_id, &Commands.update_role(&1, actor, role_id, attrs))
+  @doc """
+  Правка роли. Значок-картинка (Р292): ссылка — до процесса сообщества, не больше 256 КиБ и без
+  анимации; правка не прошла — ссылка снята.
+  """
+  def update_role(guild_id, actor, role_id, attrs) do
+    with {:ok, refs, attrs} <-
+           ImageFields.ref(@role_icon, attrs, max_bytes: @role_icon_bytes, static: true) do
+      case run_structure(guild_id, &Commands.update_role(&1, actor, role_id, attrs)) do
+        {:ok, _role} = ok ->
+          ok
+
+        {:error, _} = error ->
+          ImageFields.release(refs)
+          error
+      end
+    end
+  end
+
+  @doc "Паспорт загрузки значка роли — только с правом `manage_roles` (Р292)."
+  def may_set_role_icon(guild_id, actor) do
+    with {:ok, :ok} <- run(guild_id, &Commands.may_manage_roles(&1, actor)), do: :ok
+  end
+
+  @doc "Предел значка роли."
+  def role_icon_bytes, do: @role_icon_bytes
 
   def delete_role(guild_id, actor, role_id),
     do: run_structure(guild_id, &Commands.delete_role(&1, actor, role_id))

@@ -203,6 +203,10 @@ message Role {
   // Показывать участников роли отдельной группой.
   bool hoist = 7;
   bool mentionable = 8;
+  // Значок роли (Р292) — картинка в `kitsulan:instance` (до 256 КиБ, без
+  // анимации) или Unicode-эмодзи; одно из двух, пусто — нет.
+  bytes icon_blake3 = 9;
+  string unicode_emoji = 10;
 }
 
 // Свой эмодзи сообщества (Р292). Им пользуется в любом канале и в личных
@@ -673,6 +677,10 @@ message UpdateRoleRequest {
   optional uint32 position = 6;
   optional bool hoist = 7;
   optional bool mentionable = 8;
+  // Значок (Р292): картинка по паспорту `GUILD_ROLE_ICON` или Unicode-эмодзи;
+  // заданное одно убирает другое, пусто — убрать.
+  optional bytes icon_blake3 = 9;
+  optional string unicode_emoji = 10;
 }
 
 message UpdateRoleResponse {

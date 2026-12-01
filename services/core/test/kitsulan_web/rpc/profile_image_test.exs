@@ -744,4 +744,69 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
       assert get(build_conn(), "/stickers/1.webp").status == 404
     end
   end
+
+  describe "значок роли (Р292)" do
+    defp update_role(conn, ctx, role_id, fields) do
+      request =
+        struct(
+          G.UpdateRoleRequest,
+          Map.merge(fields, %{guild_id: ctx.guild_id, role_id: role_id})
+        )
+
+      call(conn, @guilds, "UpdateRole", request, token: ctx.owner)
+    end
+
+    test "картинка без анимации или Unicode-эмодзи — одно из двух; замена и удаление отпускают",
+         %{conn: conn} = ctx do
+      passport = fn token, size ->
+        request = %Id.RequestProfileImageUploadRequest{
+          kind: :PROFILE_IMAGE_KIND_GUILD_ROLE_ICON,
+          size_bytes: size,
+          guild_id: ctx.guild_id
+        }
+
+        call(conn, @identity, "RequestProfileImageUpload", request, token: token)
+      end
+
+      assert {:error, "permission_denied", _, _} = passport.(ctx.user, 100)
+      assert {:error, "invalid_argument", _, _} = passport.(ctx.owner, 300 * 1024)
+      assert {:ok, _} = passport.(ctx.owner, 100)
+
+      {:ok, %{role: role}} =
+        call(
+          conn,
+          @guilds,
+          "CreateRole",
+          %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Лисы"}, token: ctx.owner)
+
+      {:ok, %{role: with_icon}} = update_role(conn, ctx, role.role_id, %{icon_blake3: @png})
+      assert {with_icon.icon_blake3, with_icon.unicode_emoji} == {@png, ""}
+
+      # Анимация — отказ у поля, её ссылка снята; прежний значок на месте.
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "icon_blake3"}]}, _} =
+               update_role(conn, ctx, role.role_id, %{icon_blake3: @gif})
+
+      assert {"kitsulan:instance", @gif} in released()
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "unicode_emoji"}]}, _} =
+               update_role(conn, ctx, role.role_id, %{unicode_emoji: "лиса"})
+
+      {:ok, %{role: with_emoji}} = update_role(conn, ctx, role.role_id, %{unicode_emoji: "🦊"})
+      assert {with_emoji.icon_blake3, with_emoji.unicode_emoji} == {"", "🦊"}
+      assert {"kitsulan:instance", @png} in released()
+
+      {:ok, %{role: _}} = update_role(conn, ctx, role.role_id, %{icon_blake3: @png})
+
+      {:ok, _} =
+        call(
+          conn,
+          @guilds,
+          "DeleteRole",
+          %G.DeleteRoleRequest{guild_id: ctx.guild_id, role_id: role.role_id},
+          token: ctx.owner
+        )
+
+      assert Enum.count(released(), &(&1 == {"kitsulan:instance", @png})) == 2
+    end
+  end
 end

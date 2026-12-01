@@ -12,6 +12,10 @@ defmodule Kitsulan.Guilds.Role do
     field :permissions, :integer, default: 0
     field :hoist, :boolean, default: false
     field :mentionable, :boolean, default: false
+
+    # Значок (Р292): картинка в `kitsulan:instance` или Unicode-эмодзи — одно из двух.
+    field :icon_blake3, :binary
+    field :unicode_emoji, :string, default: ""
     timestamps()
   end
 end

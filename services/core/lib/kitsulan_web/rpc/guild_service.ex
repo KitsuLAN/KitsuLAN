@@ -282,7 +282,9 @@ defmodule KitsulanWeb.Rpc.GuildService do
       color: r.color,
       position: r.position,
       hoist: r.hoist,
-      mentionable: r.mentionable
+      mentionable: r.mentionable,
+      icon_blake3: r.icon_blake3,
+      unicode_emoji: r.unicode_emoji
     }
 
     with {:ok, role} <- Guilds.update_role(r.guild_id, ctx.user.id, r.role_id, attrs) do
