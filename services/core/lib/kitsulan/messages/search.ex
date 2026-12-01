@@ -9,7 +9,9 @@ defmodule Kitsulan.Messages.Search do
     стеммером, латиница — английским, у версии релиза — и название, версия, заметки. Каждое слово
     запроса ищется словоформами и с начала слова (`загру` — «загружаем»), а от трёх букв — ещё и как
     часть текста по триграммам `pg_trgm` (`sunebi` — kitsunebi, `v2` в `modpack-v2.zip` — как
-    `modpack-v2.zip` целиком). Все слова должны найтись. Фразы — слова подряд, словоформами.
+    `modpack-v2.zip` целиком). Все слова должны найтись; стоп-слова словаря («на», «и», «the») в
+    колонке не хранятся — от трёх букв они ищутся только частью текста, короче — не ищутся. Фразы —
+    слова подряд, словоформами.
   - **Фильтры** — как у Fluxer: автор, упоминания, `@everyone`, закреп, что есть в сообщении (файл,
     картинка, видео, звук, стикер, превью, ссылка), хост ссылки, имя и расширение вложения, вид и
     сайт превью, границы по id (даты), каждый — и в исключение.
@@ -49,9 +51,13 @@ defmodule Kitsulan.Messages.Search do
       if channels == %{} or offset >= @max_total do
         {:ok, empty()}
       else
-        query = filtered(Map.keys(channels), request)
+        terms = terms(request.text)
+        query = filtered(Map.keys(channels), request, terms)
         total = count(query)
-        messages = query |> ordered(request) |> offset(^offset) |> limit(^limit) |> Repo.all()
+
+        messages =
+          query |> ordered(request, terms) |> offset(^offset) |> limit(^limit) |> Repo.all()
+
         {:ok, Map.merge(people(viewer, messages, channels), total)}
       end
     end
@@ -154,9 +160,9 @@ defmodule Kitsulan.Messages.Search do
 
   # --- Запрос ---
 
-  defp filtered(channel_ids, r) do
+  defp filtered(channel_ids, r, terms) do
     from(m in Message, where: m.channel_id in ^channel_ids)
-    |> where(^words(r.text))
+    |> where(^words(terms))
     |> where(^phrases(r.phrases))
     |> where(^ids(:author_id, r.author_ids, r.exclude_author_ids))
     |> where(^mentions(r.mention_user_ids, r.exclude_mention_user_ids))
@@ -173,14 +179,37 @@ defmodule Kitsulan.Messages.Search do
     |> where(^bounds(r.min_id, r.max_id))
   end
 
-  # Каждое слово — словоформами и с начала слова; от трёх букв — ещё и частью текста.
-  defp words(text) do
-    text
-    |> String.split(~r/\s+/u, trim: true)
-    |> Enum.uniq()
-    |> Enum.take(@max_terms)
-    |> Enum.reduce(dynamic(true), fn term, acc ->
-      tokens = Regex.scan(~r/[\p{L}\p{N}_]+/u, term) |> List.flatten()
+  # Слова запроса и их буквенно-цифровые части без стоп-слов словаря (`на`, `и`, `the`): в колонке
+  # `search` их нет, и слово из одного стоп-слова иначе не нашло бы ничего.
+  defp terms(text) do
+    terms =
+      text
+      |> String.split(~r/\s+/u, trim: true)
+      |> Enum.uniq()
+      |> Enum.take(@max_terms)
+      |> Enum.map(&{&1, Regex.scan(~r/[\p{L}\p{N}_]+/u, &1) |> List.flatten()})
+
+    stop = stop_words(terms |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq())
+
+    Enum.map(terms, fn {term, tokens} ->
+      {term, Enum.reject(tokens, &MapSet.member?(stop, &1))}
+    end)
+  end
+
+  defp stop_words([]), do: MapSet.new()
+
+  defp stop_words(tokens) do
+    "SELECT t FROM unnest($1::text[]) t WHERE length(to_tsvector('russian', t)) = 0"
+    |> Repo.query!([tokens])
+    |> Map.fetch!(:rows)
+    |> List.flatten()
+    |> MapSet.new()
+  end
+
+  # Каждое слово — словоформами и с начала слова; от трёх букв — ещё и частью текста. Короткое
+  # стоп-слово не ищется вовсе.
+  defp words(terms) do
+    Enum.reduce(terms, dynamic(true), fn {term, tokens}, acc ->
       fts = if tokens != [], do: prefix_query(tokens)
 
       match =
@@ -359,8 +388,8 @@ defmodule Kitsulan.Messages.Search do
     dynamic(^min and ^max)
   end
 
-  defp ordered(query, %{sort: :relevance, text: text}) when text != "" do
-    tokens = Regex.scan(~r/[\p{L}\p{N}_]+/u, text) |> List.flatten() |> Enum.uniq()
+  defp ordered(query, %{sort: :relevance}, terms) do
+    tokens = terms |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
 
     if tokens == [] do
       order_by(query, [m], desc: m.id)
@@ -374,8 +403,8 @@ defmodule Kitsulan.Messages.Search do
     end
   end
 
-  defp ordered(query, %{ascending: true}), do: order_by(query, [m], asc: m.id)
-  defp ordered(query, _request), do: order_by(query, [m], desc: m.id)
+  defp ordered(query, %{ascending: true}, _terms), do: order_by(query, [m], asc: m.id)
+  defp ordered(query, _request, _terms), do: order_by(query, [m], desc: m.id)
 
   defp count(query) do
     found =

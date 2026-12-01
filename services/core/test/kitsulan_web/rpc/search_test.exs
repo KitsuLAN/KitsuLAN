@@ -44,6 +44,16 @@ defmodule KitsulanWeb.Rpc.SearchTest do
            ]
 
     assert found(conn, ctx.user, guild(ctx, text: "файлы upload")) == []
+
+    # Стоп-слова словаря («на», «for the») в колонке не хранятся: они не мешают найти остальные.
+    assert found(conn, ctx.user, guild(ctx, text: "файлы на сервер")) == [
+             "Загружаем файлы модов на сервер"
+           ]
+
+    assert found(conn, ctx.user, guild(ctx, text: "files for the server")) == [
+             "uploading files for the Running server"
+           ]
+
     # Фраза — слова подряд.
     assert found(conn, ctx.user, guild(ctx, phrases: ["файлы модов"])) == [
              "Загружаем файлы модов на сервер"
