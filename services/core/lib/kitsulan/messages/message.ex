@@ -33,6 +33,9 @@ defmodule Kitsulan.Messages.Message do
     # "thumbnail" (hex), "thumbhash" (base64).
     field :attachments, {:array, :map}, default: []
 
+    # Стикеры (Р292): %{"id", "name", "animated"} — какими были при отправке.
+    field :stickers, {:array, :map}, default: []
+
     # Превью ссылок (Ш6в, `Kitsulan.Messages.Embeds`): строковые ключи "url", "kind" ("link",
     # "article", "image"), "title", "description", "site_name", "color" (RGB или nil), "image" —
     # сведения о файле, как у вложения, или nil. Убраны (Р226) — пусто и `embeds_suppressed`.

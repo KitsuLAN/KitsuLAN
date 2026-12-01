@@ -361,6 +361,8 @@ enum ProfileImageKind {
   // Свой эмодзи сообщества (Р292): `guild_id` и право `manage_expressions`;
   // до 512 КиБ.
   PROFILE_IMAGE_KIND_GUILD_EMOJI = 9;
+  // Стикер сообщества (Р292): как эмодзи.
+  PROFILE_IMAGE_KIND_GUILD_STICKER = 10;
 }
 
 message RequestProfileImageUploadRequest {

@@ -37,17 +37,17 @@ defmodule Kitsulan.Messages.Store do
   # --- Проверки ---
 
   @doc """
-  Текст сообщения автора `author_id`: обрезан, не пуст (с вложениями — может быть пуст), не длиннее
+  Текст сообщения автора `author_id`: обрезан, не пуст (с вложениями и стикерами — может), не длиннее
   предела. Свои эмодзи (Р292) — те, что автор может ставить (Р61), чужие и удалённые — `:name:`.
   """
   @spec check_content(String.t() | nil, non_neg_integer(), boolean()) ::
           {:ok, String.t()} | {:error, Error.t()}
-  def check_content(content, author_id, attachments? \\ false) do
+  def check_content(content, author_id, payload? \\ false) do
     content = String.trim(content || "")
 
     cond do
-      # С вложениями текст не обязателен (Ш6а).
-      content == "" and not attachments? ->
+      # Со вложениями (Ш6а) и стикерами (Р292) текст не обязателен.
+      content == "" and not payload? ->
         {:error, Error.invalid("content", "пустое сообщение")}
 
       String.length(content) > @max_content ->

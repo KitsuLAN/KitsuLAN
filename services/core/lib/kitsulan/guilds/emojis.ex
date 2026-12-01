@@ -12,22 +12,15 @@ defmodule Kitsulan.Guilds.Emojis do
   процесса сообщества (`ref/1`), запись и отпуск лишних ссылок — в транзакции структуры.
   """
 
-  import Ecto.Query
-
   alias Kitsulan.{Error, Files, Repo, Snowflake}
-  alias Kitsulan.Guilds.{Emoji, Guild, Member, Permissions, State}
+  alias Kitsulan.Guilds.{Emoji, Expressions, State}
 
   @max_per_kind 500
-  @max_bytes 512 * 1024
   @max_batch 50
   @name ~r/^[A-Za-z0-9_]{2,32}$/
   # Свой эмодзи в тексте и в ключе реакции; id — 19 цифр, чтобы влезть в bigint.
   @markup ~r/<(a?):(\w{1,32}):(\d{1,19})>/
   @exact ~r/^<(a?):(\w{1,32}):(\d{1,19})>$/
-
-  @doc "Предел картинки эмодзи — для паспорта загрузки."
-  @spec max_bytes() :: pos_integer()
-  def max_bytes, do: @max_bytes
 
   @spec max_batch() :: pos_integer()
   def max_batch, do: @max_batch
@@ -45,9 +38,8 @@ defmodule Kitsulan.Guilds.Emojis do
     {ready, failed} =
       Enum.reduce(items, {[], []}, fn item, {ready, failed} ->
         with {:ok, name} <- check_name(item.name),
-             :ok <- check_hash(item.blake3),
-             {:ok, image} <- Files.profile_image(item.blake3, @max_bytes, "blake3") do
-          {[%{name: name, blake3: item.blake3, animated: image.animated} | ready], failed}
+             {:ok, animated} <- Expressions.ref_image(item.blake3) do
+          {[%{name: name, blake3: item.blake3, animated: animated} | ready], failed}
         else
           {:error, error} -> {ready, [{item.name, error} | failed]}
         end
@@ -63,7 +55,7 @@ defmodule Kitsulan.Guilds.Emojis do
   отказ у этого эмодзи, его ссылка отпускается в той же транзакции.
   """
   def create(%State{} = state, actor, ready) do
-    with :ok <- may_manage(state, actor) do
+    with :ok <- Expressions.may_manage(state, actor) do
       start = {[], [], kind_counts(state), MapSet.new(Map.values(state.emojis), & &1.name)}
 
       {created, refused, _counts, _names} =
@@ -106,7 +98,7 @@ defmodule Kitsulan.Guilds.Emojis do
 
   @doc "Переименовать."
   def update(%State{} = state, actor, emoji_id, name) do
-    with :ok <- may_manage(state, actor),
+    with :ok <- Expressions.may_manage(state, actor),
          {:ok, emoji} <- fetch(state, emoji_id),
          {:ok, name} <- check_name(name) do
       cond do
@@ -126,7 +118,7 @@ defmodule Kitsulan.Guilds.Emojis do
 
   @doc "Удалить; картинка — в очередь снятия ссылок той же транзакцией."
   def delete(%State{} = state, actor, emoji_id) do
-    with :ok <- may_manage(state, actor),
+    with :ok <- Expressions.may_manage(state, actor),
          {:ok, emoji} <- fetch(state, emoji_id) do
       Repo.delete!(emoji)
       Files.release_profile_images!([emoji.blake3])
@@ -137,7 +129,7 @@ defmodule Kitsulan.Guilds.Emojis do
 
   @doc "Право на эмодзи сообщества — паспорт загрузки до неё (как `may_set_icon`)."
   def may_upload(%State{} = state, actor) do
-    with :ok <- may_manage(state, actor), do: {:ok, :ok, state, []}
+    with :ok <- Expressions.may_manage(state, actor), do: {:ok, :ok, state, []}
   end
 
   @doc "Список для настроек — участнику сообщества."
@@ -205,47 +197,14 @@ defmodule Kitsulan.Guilds.Emojis do
 
   @doc "Картинка эмодзи по id для `GET /emojis/{id}`; эмодзи нет или сообщество удалено — `nil`."
   @spec image(non_neg_integer()) :: binary() | nil
-  def image(emoji_id) do
-    Repo.one(
-      from e in Emoji,
-        join: g in Guild,
-        on: g.id == e.guild_id,
-        where: e.id == ^emoji_id and is_nil(g.deleted_at),
-        select: e.blake3
-    )
-  end
+  def image(emoji_id), do: Expressions.image(Emoji, emoji_id)
 
-  defp usable(_user_id, []), do: %{}
-
-  defp usable(user_id, ids) do
-    from(e in Emoji,
-      join: g in Guild,
-      on: g.id == e.guild_id and is_nil(g.deleted_at),
-      join: m in Member,
-      on: m.guild_id == e.guild_id and m.user_id == ^user_id,
-      where: e.id in ^Enum.uniq(ids)
-    )
-    |> Repo.all()
-    |> Map.new(&{&1.id, &1})
-  end
+  defp usable(user_id, ids), do: Expressions.usable(Emoji, user_id, ids)
 
   defp markup(%Emoji{} = emoji),
     do: "<#{if emoji.animated, do: "a", else: ""}:#{emoji.name}:#{emoji.id}>"
 
   # --- Проверки ---
-
-  defp may_manage(state, actor) do
-    cond do
-      not Map.has_key?(state.members, actor) ->
-        {:error, Error.new(:not_found, "гильдия не найдена")}
-
-      Permissions.has?(Permissions.in_guild(state, actor), :manage_expressions) ->
-        :ok
-
-      true ->
-        {:error, Error.new(:permission_denied, "нет права manage_expressions")}
-    end
-  end
 
   defp fetch(state, emoji_id) do
     case state.emojis[emoji_id] do
@@ -259,9 +218,6 @@ defmodule Kitsulan.Guilds.Emojis do
       do: {:ok, name},
       else: {:error, Error.invalid("name", "имя эмодзи: 2–32 символа, латиница, цифры и _")}
   end
-
-  defp check_hash(<<_::binary-size(32)>>), do: :ok
-  defp check_hash(_other), do: {:error, Error.invalid("blake3", "32 байта BLAKE3")}
 
   defp kind_counts(state) do
     Enum.reduce(Map.values(state.emojis), %{static: 0, animated: 0}, fn emoji, counts ->

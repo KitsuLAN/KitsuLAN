@@ -43,6 +43,11 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "UpdateGuildEmoji", V1.UpdateGuildEmojiRequest, V1.UpdateGuildEmojiResponse
   rpc "DeleteGuildEmoji", V1.DeleteGuildEmojiRequest, V1.DeleteGuildEmojiResponse
 
+  rpc "ListGuildStickers", V1.ListGuildStickersRequest, V1.ListGuildStickersResponse
+  rpc "CreateGuildSticker", V1.CreateGuildStickerRequest, V1.CreateGuildStickerResponse
+  rpc "UpdateGuildSticker", V1.UpdateGuildStickerRequest, V1.UpdateGuildStickerResponse
+  rpc "DeleteGuildSticker", V1.DeleteGuildStickerRequest, V1.DeleteGuildStickerResponse
+
   rpc "UpdateMember", V1.UpdateMemberRequest, V1.UpdateMemberResponse
   rpc "MoveVoiceMember", V1.MoveVoiceMemberRequest, V1.MoveVoiceMemberResponse
   rpc "KickMember", V1.KickMemberRequest, V1.KickMemberResponse
@@ -333,6 +338,43 @@ defmodule KitsulanWeb.Rpc.GuildService do
   def delete_guild_emoji(%V1.DeleteGuildEmojiRequest{} = r, ctx) do
     with {:ok, _} <- Guilds.delete_emoji(r.guild_id, ctx.user.id, r.emoji_id),
          do: {:ok, %V1.DeleteGuildEmojiResponse{}}
+  end
+
+  # --- Стикеры (Р292) ---
+
+  def list_guild_stickers(%V1.ListGuildStickersRequest{} = r, ctx) do
+    with {:ok, stickers} <- Guilds.list_stickers(r.guild_id, ctx.user.id) do
+      creators = stickers |> Enum.map(& &1.creator_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
+
+      {:ok,
+       %V1.ListGuildStickersResponse{
+         stickers: Enum.map(stickers, &Proto.guild_sticker/1),
+         users: creators |> Kitsulan.Messages.Store.users() |> Enum.map(&Proto.user/1)
+       }}
+    end
+  end
+
+  def create_guild_sticker(%V1.CreateGuildStickerRequest{} = r, ctx) do
+    attrs = %{name: r.name, description: r.description, tags: r.tags, blake3: r.blake3}
+
+    with {:ok, sticker} <- Guilds.create_sticker(r.guild_id, ctx.user.id, attrs),
+         do: {:ok, %V1.CreateGuildStickerResponse{sticker: Proto.guild_sticker(sticker)}}
+  end
+
+  def update_guild_sticker(%V1.UpdateGuildStickerRequest{} = r, ctx) do
+    attrs = %{
+      name: r.name,
+      description: r.description,
+      tags: if(r.replace_tags, do: r.tags)
+    }
+
+    with {:ok, sticker} <- Guilds.update_sticker(r.guild_id, ctx.user.id, r.sticker_id, attrs),
+         do: {:ok, %V1.UpdateGuildStickerResponse{sticker: Proto.guild_sticker(sticker)}}
+  end
+
+  def delete_guild_sticker(%V1.DeleteGuildStickerRequest{} = r, ctx) do
+    with {:ok, _} <- Guilds.delete_sticker(r.guild_id, ctx.user.id, r.sticker_id),
+         do: {:ok, %V1.DeleteGuildStickerResponse{}}
   end
 
   # --- Участники ---

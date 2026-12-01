@@ -242,6 +242,28 @@ defmodule Kitsulan.Guild.V1.GuildEmoji do
   field :creator_id, 6, type: :fixed64, json_name: "creatorId"
 end
 
+defmodule Kitsulan.Guild.V1.GuildSticker do
+  @moduledoc """
+  Стикер сообщества (Р292). Его, как и свои эмодзи, шлёт в любой канал и в
+  личные всякий, кто состоит в сообществе (Р61). Картинка — `GET
+  /stickers/{id}` ядра: переадресация на файл с паспортом на этот файл.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GuildSticker",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sticker_id, 1, type: :fixed64, json_name: "stickerId"
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :name, 3, type: :string
+  field :description, 4, type: :string
+  field :tags, 5, repeated: true, type: :string
+  field :blake3, 6, type: :bytes
+  field :animated, 7, type: :bool
+  field :creator_id, 8, type: :fixed64, json_name: "creatorId"
+end
+
 defmodule Kitsulan.Guild.V1.Member do
   use Protobuf,
     full_name: "kitsulan.guild.v1.Member",
@@ -841,6 +863,87 @@ end
 defmodule Kitsulan.Guild.V1.DeleteGuildEmojiResponse do
   use Protobuf,
     full_name: "kitsulan.guild.v1.DeleteGuildEmojiResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.ListGuildStickersRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListGuildStickersRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.ListGuildStickersResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListGuildStickersResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :stickers, 1, repeated: true, type: Kitsulan.Guild.V1.GuildSticker
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Guild.V1.CreateGuildStickerRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CreateGuildStickerRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :name, 2, type: :string
+  field :description, 3, type: :string
+  field :tags, 4, repeated: true, type: :string
+  field :blake3, 5, type: :bytes
+end
+
+defmodule Kitsulan.Guild.V1.CreateGuildStickerResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CreateGuildStickerResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sticker, 1, type: Kitsulan.Guild.V1.GuildSticker
+end
+
+defmodule Kitsulan.Guild.V1.UpdateGuildStickerRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.UpdateGuildStickerRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :sticker_id, 2, type: :fixed64, json_name: "stickerId"
+  field :name, 3, proto3_optional: true, type: :string
+  field :description, 4, proto3_optional: true, type: :string
+  field :replace_tags, 5, type: :bool, json_name: "replaceTags"
+  field :tags, 6, repeated: true, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.UpdateGuildStickerResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.UpdateGuildStickerResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sticker, 1, type: Kitsulan.Guild.V1.GuildSticker
+end
+
+defmodule Kitsulan.Guild.V1.DeleteGuildStickerRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeleteGuildStickerRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :sticker_id, 2, type: :fixed64, json_name: "stickerId"
+end
+
+defmodule Kitsulan.Guild.V1.DeleteGuildStickerResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeleteGuildStickerResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 end

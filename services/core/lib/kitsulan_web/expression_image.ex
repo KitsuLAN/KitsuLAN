@@ -1,10 +1,11 @@
 defmodule KitsulanWeb.ExpressionImage do
   @moduledoc """
-  `GET /emojis/{id}.{расширение}` — картинка своего эмодзи по id (Р292). Клиент Fluxer строит адрес
-  эмодзи только из id — так он показывает и эмодзи сообществ, где человека нет. Ядро отвечает
+  `GET /emojis/{id}.{расширение}` и `GET /stickers/{id}.{расширение}` — картинка своего эмодзи или
+  стикера по id (Р292). Клиент Fluxer строит их адрес только из id — так он показывает и эмодзи
+  сообществ, где человека нет. Ядро отвечает
   переадресацией на файл в Kitsunebi с паспортом на чтение ровно этого файла
   (`Kitsulan.Files.public_image/1`); подсказка `size` клиента — рамка для уменьшенной копии (Р210).
-  Эмодзи нет или его сообщество удалено — 404: клиент покажет `:name:`.
+  Нет такого или сообщество удалено — 404: эмодзи клиент покажет `:name:`.
 
   Переадресацию браузер помнит 10 минут — паспорт живёт час.
   """
@@ -12,17 +13,18 @@ defmodule KitsulanWeb.ExpressionImage do
   import Plug.Conn
 
   alias Kitsulan.Files
-  alias Kitsulan.Guilds.Emojis
+  alias Kitsulan.Guilds.{Emojis, Stickers}
 
   @cache "public, max-age=600"
 
-  def init(opts), do: opts
+  @doc "`kind: :emoji | :sticker`."
+  def init(opts), do: Keyword.fetch!(opts, :kind)
 
-  def call(%Plug.Conn{path_params: %{"file" => file}} = conn, _opts) do
+  def call(%Plug.Conn{path_params: %{"file" => file}} = conn, kind) do
     conn = fetch_query_params(conn)
 
     with {:ok, id} <- id_of(file),
-         hash when is_binary(hash) <- Emojis.image(id),
+         hash when is_binary(hash) <- image(kind, id),
          {:ok, image} <- Files.public_image(hash) do
       conn
       |> put_resp_header("location", image.url <> size_hint(conn.query_params["size"]))
@@ -32,6 +34,9 @@ defmodule KitsulanWeb.ExpressionImage do
       _ -> send_resp(conn, 404, "")
     end
   end
+
+  defp image(:emoji, id), do: Emojis.image(id)
+  defp image(:sticker, id), do: Stickers.image(id)
 
   # «123.webp» → 123; id — до 19 цифр, чтобы влезть в bigint.
   defp id_of(file) do

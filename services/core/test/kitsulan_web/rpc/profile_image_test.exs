@@ -635,4 +635,113 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
       assert removed > 0
     end
   end
+
+  describe "стикеры (Р292)" do
+    defp create_sticker(conn, token, guild_id, fields) do
+      request = struct(G.CreateGuildStickerRequest, Map.put(fields, :guild_id, guild_id))
+      call(conn, @guilds, "CreateGuildSticker", request, token: token)
+    end
+
+    test "добавить, поправить, удалить — с правом manage_expressions; событие всем",
+         %{conn: conn} = ctx do
+      passport = %Id.RequestProfileImageUploadRequest{
+        kind: :PROFILE_IMAGE_KIND_GUILD_STICKER,
+        size_bytes: 100,
+        guild_id: ctx.guild_id
+      }
+
+      assert {:error, "permission_denied", _, _} =
+               call(conn, @identity, "RequestProfileImageUpload", passport, token: ctx.user)
+
+      assert {:error, "permission_denied", _, _} =
+               create_sticker(conn, ctx.user, ctx.guild_id, %{name: "лис", blake3: @png})
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "name"}]}, _} =
+               create_sticker(conn, ctx.owner, ctx.guild_id, %{name: "x", blake3: @png})
+
+      {client, _synced, _hello} = sync(ctx.port, ctx.user)
+
+      {:ok, %{sticker: sticker}} =
+        create_sticker(conn, ctx.owner, ctx.guild_id, %{
+          name: " лис ",
+          description: "рыжий",
+          tags: ["🦊", "fox", "fox"],
+          blake3: @gif
+        })
+
+      assert {sticker.name, sticker.description, sticker.tags, sticker.animated} ==
+               {"лис", "рыжий", ["🦊", "fox"], true}
+
+      {_client, %GW.ServerFrame{kind: {:event, %{kind: {:guild_stickers_updated, event}}}}} =
+        Client.recv_until(
+          client,
+          &match?(%GW.ServerFrame{kind: {:event, %{kind: {:guild_stickers_updated, _}}}}, &1),
+          2_000
+        )
+
+      assert Enum.map(event.stickers, & &1.name) == ["лис"]
+
+      {:ok, %{sticker: updated}} =
+        call(
+          conn,
+          @guilds,
+          "UpdateGuildSticker",
+          %G.UpdateGuildStickerRequest{
+            guild_id: ctx.guild_id,
+            sticker_id: sticker.sticker_id,
+            name: "лисица",
+            replace_tags: true,
+            tags: []
+          },
+          token: ctx.owner
+        )
+
+      assert {updated.name, updated.description, updated.tags} == {"лисица", "рыжий", []}
+
+      {:ok, _} =
+        call(
+          conn,
+          @guilds,
+          "DeleteGuildSticker",
+          %G.DeleteGuildStickerRequest{guild_id: ctx.guild_id, sticker_id: sticker.sticker_id},
+          token: ctx.owner
+        )
+
+      assert {"kitsulan:instance", @gif} in released()
+    end
+
+    test "в сообщении — до трёх своих стикеров, текст не обязателен; картинка по id",
+         %{conn: conn} = ctx do
+      {:ok, %{sticker: fox}} =
+        create_sticker(conn, ctx.owner, ctx.guild_id, %{name: "лис", blake3: @png})
+
+      {:ok, %{guild: other}} =
+        call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Чужое"}, token: ctx.owner)
+
+      {:ok, %{sticker: owl}} =
+        create_sticker(conn, ctx.owner, other.guild_id, %{name: "сова", blake3: @png})
+
+      send = fn token, ids ->
+        request = %M.SendMessageRequest{channel_id: ctx.public, content: "", sticker_ids: ids}
+        call(conn, @messages, "SendMessage", request, token: token)
+      end
+
+      {:ok, %{message: message}} = send.(ctx.user, [fox.sticker_id])
+
+      assert Enum.map(message.stickers, &{&1.sticker_id, &1.name, &1.animated}) ==
+               [{fox.sticker_id, "лис", false}]
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "sticker_ids"}]}, _} =
+               send.(ctx.user, [owl.sticker_id])
+
+      assert {:error, "invalid_argument", _, _} =
+               send.(ctx.owner, [fox.sticker_id, owl.sticker_id, 1, 2])
+
+      redirect = get(build_conn(), "/stickers/#{fox.sticker_id}.webp?size=320")
+      assert redirect.status == 302
+      [location] = get_resp_header(redirect, "location")
+      assert location =~ "/blob/#{Base.encode16(@png, case: :lower)}?passport="
+      assert get(build_conn(), "/stickers/1.webp").status == 404
+    end
+  end
 end

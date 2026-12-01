@@ -174,7 +174,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   @instance_kinds [:PROFILE_IMAGE_KIND_INSTANCE_ICON, :PROFILE_IMAGE_KIND_INSTANCE_BACKGROUND]
   # Свой эмодзи (Р292): право `manage_expressions` в сообществе и свой предел размера.
-  @expression_kinds [:PROFILE_IMAGE_KIND_GUILD_EMOJI]
+  @expression_kinds [:PROFILE_IMAGE_KIND_GUILD_EMOJI, :PROFILE_IMAGE_KIND_GUILD_STICKER]
 
   # Аватар, баннер (30.11, Р22), картинки сообщества (Р282, Р289), визитка инстанса (Р291) и свои
   # эмодзи (Р292): паспорт загрузки одной картинки в `kitsulan:instance`. Картинку сообщества или
@@ -182,7 +182,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def request_profile_image_upload(%V1.RequestProfileImageUploadRequest{} = request, context) do
     max =
       if request.kind in @expression_kinds,
-        do: Kitsulan.Guilds.Emojis.max_bytes(),
+        do: Kitsulan.Guilds.Expressions.max_bytes(),
         else: Instance.limits().max_profile_image_bytes
 
     kinds = [
@@ -198,7 +198,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
         {:error, Error.invalid("guild_id", "только для картинок сообщества")}
 
       request.kind in @expression_kinds and request.guild_id == 0 ->
-        {:error, Error.invalid("guild_id", "эмодзи — в сообществе")}
+        {:error, Error.invalid("guild_id", "эмодзи и стикеры — в сообществе")}
 
       request.size_bytes == 0 or request.size_bytes > max ->
         {:error, Error.invalid("size_bytes", "картинка не больше #{Files.size_text(max)}")}
@@ -222,7 +222,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     do: Guilds.may_set_icon(guild_id, user.id)
 
   defp may_upload(%{kind: kind, guild_id: guild_id}, user) when kind in @expression_kinds,
-    do: Guilds.may_upload_emoji(guild_id, user.id)
+    do: Guilds.may_upload_expression(guild_id, user.id)
 
   defp may_upload(%{kind: kind}, user) when kind in @instance_kinds do
     if Identity.admin?(user),
