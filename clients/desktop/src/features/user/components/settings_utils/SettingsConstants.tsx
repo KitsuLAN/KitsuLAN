@@ -56,7 +56,6 @@ import {
 	TranslateIcon,
 	UserIcon,
 	UserListIcon,
-	UsersThreeIcon,
 } from '@phosphor-icons/react';
 import type React from 'react';
 
@@ -103,10 +102,6 @@ const THEMES_DESCRIPTOR = msg({
 const KITSULAN_ADMIN_PANEL_DESCRIPTOR = msg({
 	message: 'Admin panel',
 	comment: 'Server settings tab for the server admin: open the admin panel, see server problems.',
-});
-const KITSULAN_PEOPLE_DESCRIPTOR = msg({
-	message: 'People',
-	comment: 'Server settings tab for the server admin: people of the server, disabling accounts.',
 });
 const KITSULAN_STORAGE_DESCRIPTOR = msg({
 	message: 'Storage',
@@ -248,20 +243,13 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		label: ADVANCED_SETTINGS_DESCRIPTOR,
 		icon: GearIcon,
 	},
-	// KitsuLAN: «Сервер → Панель администратора», «Люди» и «Хранение» — только администратору сервера
-	// (Р298; Ш9а, Р125; Ш6е, Р249).
+	// KitsuLAN: «Сервер → Панель администратора» и «Хранение» — только администратору сервера (Р298;
+	// Ш6е, Р249). Люди сервера — в панели администратора (Р298), вкладки в клиенте больше нет.
 	{
 		type: 'kitsulan_admin_panel',
 		category: 'kitsulan_server',
 		label: KITSULAN_ADMIN_PANEL_DESCRIPTOR,
 		icon: GaugeIcon,
-		isVisible: () => HomeStore.isAdmin,
-	},
-	{
-		type: 'kitsulan_people',
-		category: 'kitsulan_server',
-		label: KITSULAN_PEOPLE_DESCRIPTOR,
-		icon: UsersThreeIcon,
 		isVisible: () => HomeStore.isAdmin,
 	},
 	{

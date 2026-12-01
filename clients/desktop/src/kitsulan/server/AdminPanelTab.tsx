@@ -7,7 +7,7 @@ import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import pageStyles from '@app/kitsulan/page/PageEditor.module.css';
-import styles from '@app/kitsulan/server/PeopleTab.module.css';
+import styles from '@app/kitsulan/server/AdminPanelTab.module.css';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -54,7 +54,7 @@ const AdminPanelTab = observer(() => {
 			) : (
 				<div role="alert">
 					<p className={pageStyles.hint}>{i18n._(PROBLEMS)}</p>
-					<ul>
+					<ul className={styles.problems}>
 						{problems.map((problem) => (
 							<li key={problem}>
 								{problem in PROBLEM_LABELS
