@@ -60,6 +60,7 @@ import {
 	setAttachmentSpoiler,
 } from '@app/kitsulan/files/AttachmentSpoiler';
 import {downloadTorrent, hasTorrent} from '@app/kitsulan/files/Torrent';
+import {downloadLarge} from '@app/kitsulan/downloads/LargeDownload';
 import {DOWNLOAD_TORRENT, TORRENT_FAILED} from '@app/kitsulan/files/TorrentButton';
 import {nodeCopyOf, pinToNode} from '@app/kitsulan/files/NodeCopies';
 import {NODE_PIN_FAILED, PIN_TO_NODE, UNPIN_FROM_NODE} from '@app/kitsulan/files/NodePinItems';
@@ -692,11 +693,19 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 			if (type === 'file') return 'file';
 			return 'image';
 		})();
+		// KitsuLAN: большое вложение узла качает загрузчик (Р304).
+		const attachment = attachmentId
+			? (snapshotAttachments ?? message.attachments).find((att) => att.id === attachmentId)
+			: undefined;
+		if (attachment !== undefined && downloadLarge(attachment, i18n)) {
+			onClose();
+			return;
+		}
 		const baseProxyURL = proxyURL ? stripMediaProxyParams(proxyURL) : null;
 		const urlToSave = baseProxyURL || originalSrc;
 		createDownloadHandler(urlToSave, mediaType)();
 		onClose();
-	}, [originalSrc, proxyURL, type, onClose, i18n]);
+	}, [originalSrc, proxyURL, type, onClose, i18n, attachmentId, snapshotAttachments, message]);
 	const handleCopyLink = useCallback(async () => {
 		await copyMediaLinkToClipboard({i18n, originalSrc});
 		onClose();

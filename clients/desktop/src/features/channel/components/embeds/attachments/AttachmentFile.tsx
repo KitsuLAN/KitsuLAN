@@ -19,6 +19,7 @@ import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuComma
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {TorrentButton} from '@app/kitsulan/files/TorrentButton';
+import {downloadLarge} from '@app/kitsulan/downloads/LargeDownload';
 import {NodeCopyLine} from '@app/kitsulan/files/NodeCopyLine';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
@@ -194,6 +195,8 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 		e.preventDefault();
 		const downloadUrl = attachment.proxy_url ?? attachment.url;
 		if (!downloadUrl || isExpired) return;
+		// KitsuLAN: большой файл узла качает загрузчик — с проверкой и продолжением после обрыва (Р304).
+		if (downloadLarge({url: attachment.url ?? null, size: attachment.size, filename: fileName}, i18n)) return;
 		await downloadFile(downloadUrl, 'file', fileName);
 	};
 	const handleDelete = useDeleteAttachment(message, attachment.id);
