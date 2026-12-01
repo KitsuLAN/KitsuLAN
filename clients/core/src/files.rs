@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Файлы Kitsunebi (Р301, Р302): проверка ответа узла `…/blob/{hex}/verified` по адресу файла — корню
-//! его дерева BLAKE3. Код дерева общий с узлом (`kitsunebi-core`). Ответ начинается с размера файла;
+//! Файлы Kitsunebi (Р301, Р302, Р303): проверка ответа узла `…/blob/{hex}/verified` и доказательства
+//! размера `…/size-proof` по адресу файла — корню его дерева BLAKE3. Код дерева общий с узлом (`kitsunebi-core`). Ответ начинается с размера файла;
 //! он должен совпасть с тем, что клиент знает от ядра.
 //!
 //! Скачивания пока идут без проверки: пользоваться ею начнёт загрузчик с нескольких источников
 //! («Б»), а `<img>` в браузере проверять не умеет.
 
-use kitsunebi_core::tree;
+use kitsunebi_core::{size, tree};
 
 /// Проверить ответ на запрос байтов `start..end` файла `root` размера `size`: данные целых групп по
 /// 16 КиБ, покрывающих запрос, или причина отказа.
@@ -21,6 +21,12 @@ pub fn verify_range(
         .try_into()
         .map_err(|_| "адрес файла — не 32 байта".to_string())?;
     tree::decode(root, size, start, end, encoded)
+}
+
+/// Доказывает ли `proof` (Р303, ответ узла `…/size-proof`), что файл с адресом `root` длиной ровно
+/// `size` байтов: размер от источника, которому не доверяют, проверяется одним адресом.
+pub fn verify_size(root: &[u8], size: u64, proof: &[u8]) -> bool {
+    <[u8; 32]>::try_from(root).is_ok_and(|root| size::verify(root, size, proof))
 }
 
 #[cfg(test)]
@@ -63,5 +69,17 @@ mod tests {
         encoded[last] ^= 1;
         assert!(verify_range(&root, 200_000, 20_000, 70_000, &encoded).is_err());
         assert!(verify_range(&root[..31], 200_000, 20_000, 70_000, &encoded).is_err());
+    }
+
+    #[test]
+    fn a_size_proof_checks_by_the_address() {
+        let data: Vec<u8> = (0..100_000u32).map(|i| (i * 3 + i / 7) as u8).collect();
+        let size = data.len() as u64;
+        let (root, answer) = answer(&data, size::tail_start(size), size);
+        let proof = size::proof_from_answer(root, size, &answer).unwrap();
+
+        assert!(verify_size(&root, size, &proof));
+        assert!(!verify_size(&root, size - 1, &proof));
+        assert!(!verify_size(&root[..31], size, &proof));
     }
 }
