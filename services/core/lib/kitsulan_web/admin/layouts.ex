@@ -14,7 +14,7 @@ defmodule KitsulanWeb.Admin.Layouts do
 
   # Разделы меню: заголовок → пункты `{ключ, подпись, путь}`. Следующие части панели добавят свои.
   @nav [
-    {:nav_server, [{:overview, :nav_overview, "/admin"}]}
+    {:nav_server, [{:overview, :nav_overview, "/admin"}, {:people, :nav_people, "/admin/people"}]}
   ]
 
   attr :inner_content, :any, required: true

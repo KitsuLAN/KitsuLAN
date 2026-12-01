@@ -56,6 +56,29 @@ defmodule Kitsulan.Admin do
     end
   end
 
+  @doc """
+  Человек для панели администратора (Р298): вид, действующие устройства (свежие первыми) и
+  сообщества, где он состоит, — по имени.
+  """
+  @spec person(non_neg_integer()) ::
+          {:ok, %{view: user_view(), devices: [Device.t()], guilds: [map()]}}
+          | {:error, Error.t()}
+  def person(user_id) do
+    with {:ok, user} <- fetch(user_id) do
+      {:ok, %{view: view(user), devices: Identity.list_devices(user), guilds: guilds_of(user_id)}}
+    end
+  end
+
+  defp guilds_of(user_id) do
+    Repo.all(
+      from m in Kitsulan.Guilds.Member.of_user(user_id),
+        join: g in Kitsulan.Guilds.Guild,
+        on: g.id == m.guild_id,
+        order_by: g.name,
+        select: %{id: g.id, name: g.name, owner: g.owner_id == ^user_id, joined_at: m.joined_at}
+    )
+  end
+
   @doc "Вид одного человека."
   @spec view(User.t()) :: user_view()
   def view(user), do: hd(views([user]))
@@ -319,7 +342,7 @@ defmodule Kitsulan.Admin do
     end
   end
 
-  defp not_self({:rpc, user_id}, user_id, message),
+  defp not_self({source, user_id}, user_id, message) when source in [:rpc, :panel],
     do: {:error, Error.invalid("user_id", message)}
 
   defp not_self(_actor, _user_id, _message), do: :ok
