@@ -5,6 +5,9 @@ defmodule KitsulanWeb.ExpressionImage do
   сообществ, где человека нет. Ядро отвечает
   переадресацией на файл в Kitsunebi с паспортом на чтение ровно этого файла
   (`Kitsulan.Files.public_image/1`); подсказка `size` клиента — рамка для уменьшенной копии (Р210).
+  Без `animated=true` клиент не хочет движения (окно не в фокусе, анимация выключена) — Kitsunebi
+  отдаёт неподвижный первый кадр анимации (`still=1`); у неподвижной картинки его нет, и параметр
+  ничего не меняет.
   Нет такого или сообщество удалено — 404: эмодзи клиент покажет `:name:`.
 
   Переадресацию браузер помнит 10 минут — паспорт живёт час.
@@ -27,7 +30,10 @@ defmodule KitsulanWeb.ExpressionImage do
          hash when is_binary(hash) <- image(kind, id),
          {:ok, image} <- Files.public_image(hash) do
       conn
-      |> put_resp_header("location", image.url <> size_hint(conn.query_params["size"]))
+      |> put_resp_header(
+        "location",
+        image.url <> size_hint(conn.query_params["size"]) <> still(conn.query_params["animated"])
+      )
       |> put_resp_header("cache-control", @cache)
       |> send_resp(302, "")
     else
@@ -45,6 +51,9 @@ defmodule KitsulanWeb.ExpressionImage do
       nil -> :error
     end
   end
+
+  defp still("true"), do: ""
+  defp still(_animated), do: "&still=1"
 
   defp size_hint(size) do
     case Integer.parse(size || "") do
