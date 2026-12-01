@@ -63,14 +63,8 @@ services:
       # Вложения: внешний адрес Kitsunebi — за краем (`/files/`, Р265), внутренний — для ядра.
       KITSULAN_FILES_URL: ${KITSULAN_FILES_URL:-${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}/files}
       KITSULAN_FILES_INTERNAL_URL: http://kitsunebi:4200
-      # Превью ссылок разворачивает Kitsunebi (Ш6в); off — без превью.
-      KITSULAN_LINK_PREVIEWS: ${KITSULAN_LINK_PREVIEWS:-on}
       # Сверка часов (Р296): источники точного времени через запятую; пусто — по умолчанию, off — нет.
       KITSULAN_TIME_SOURCES: ${KITSULAN_TIME_SOURCES:-}
-      # Большие файлы на узле (Ш6г): квоты человека и сообщества в байтах (пусто — 8 и 32 ГиБ). Срок и
-      # закреп — правила размещения в настройках сервера (Ш6е).
-      KITSULAN_LARGE_QUOTA_USER_BYTES: ${KITSULAN_LARGE_QUOTA_USER_BYTES:-}
-      KITSULAN_LARGE_QUOTA_GUILD_BYTES: ${KITSULAN_LARGE_QUOTA_GUILD_BYTES:-}
       # Kitsunebi доверяет паспортам ключа инстанса: ядро кладёт свой iss сюда.
       KITSULAN_ISSUER_FILE: /issuer/kitsulan
       # Голос (Ш7): LiveKit — внутренний адрес для ядра и внешний для клиентов (сигналинг). Ключ
@@ -108,6 +102,11 @@ services:
   kitsunebi:
     build:
       context: ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#main}
+      # Версия сборки для статистики узла в панели (Р299): считает deploy/build.sh.
+      args:
+        KITSUNEBI_COMMIT: ${KITSUNEBI_COMMIT:-unknown}
+        KITSUNEBI_COMMIT_TIME: ${KITSUNEBI_COMMIT_TIME:-unknown}
+        KITSUNEBI_DIRTY: ${KITSUNEBI_DIRTY:-false}
     environment:
       KITSUNEBI_TRUSTED_ISSUERS_FILE: /issuer/kitsulan
       # Откуда браузерный клиент грузит и читает файлы: адрес инстанса.
@@ -115,9 +114,6 @@ services:
       # За краем (Р265): адреса трекера и веб-сида — от него; адрес раздающего — из заголовка края.
       KITSUNEBI_PUBLIC_URL: ${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}/files
       KITSUNEBI_TRUSTED_PROXIES: edge
-      # Бюджет узла в байтах (пусто — 90 % диска с данными). От скольких людей рой здоров — правило
-      # размещения в настройках сервера (Ш6е).
-      KITSUNEBI_MAX_BYTES: ${KITSUNEBI_MAX_BYTES:-}
       # Пир узла (Ш6д): возвращает отпущенные копии из роя и проверяет раздающих. Его API видно только
       # во внутренней сети; адрес для раздающих — внешний `ip:порт` сервера (Р244).
       KITSUNEBI_PEER_URL: http://kitsunebi-peer:4300

@@ -133,6 +133,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
   defp target_label("client_build", _id), do: t(:target_client_build)
   defp target_label("instance_home", _id), do: t(:target_instance_home)
   defp target_label("placement_policy", _id), do: t(:target_placement_policy)
+  defp target_label("files_node", _id), do: t(:target_files_node)
   defp target_label(kind, _id), do: kind
 
   # «Было → стало» — `[было, стало]`; другое — как записано.
@@ -163,7 +164,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
        do: :success
 
   defp kind_variant(kind)
-       when kind in ~w(instance.settings instance.home_save placement.rules_save clients.update guild.ownership_inherited),
+       when kind in ~w(instance.settings instance.home_save placement.rules_save clients.update guild.ownership_inherited files.node_settings),
        do: :info
 
   defp kind_variant(_kind), do: :default

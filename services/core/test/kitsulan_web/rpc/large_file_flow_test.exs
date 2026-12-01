@@ -56,14 +56,15 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
     on_exit(fn ->
       Application.put_env(:kitsulan, :files_url, previous)
 
-      for key <- [:large_quota_user_bytes, :large_quota_guild_bytes],
-          do: Application.delete_env(:kitsulan, key)
-
       for {_, pid, _, _} <- DynamicSupervisor.which_children(Guilds.Supervisor) do
         DynamicSupervisor.terminate_child(Guilds.Supervisor, pid)
       end
     end)
   end
+
+  # Квота больших файлов — настройка инстанса (Р299).
+  defp quota!(name, bytes),
+    do: {:ok, _} = Kitsulan.Admin.set_setting(:cli, name, to_string(bytes))
 
   setup %{conn: conn} do
     {:ok, setup} =
@@ -212,7 +213,7 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
 
   test "quotas count files in their term: the same file again takes no room",
        %{conn: conn} = ctx do
-    Application.put_env(:kitsulan, :large_quota_user_bytes, 100 * @mib)
+    quota!("large_quota_user_bytes", 100 * @mib)
     assert {:ok, _} = send_large(conn, ctx, @big, ctx.member)
     assert {:ok, _} = send_large(conn, ctx, @big, ctx.member)
 
@@ -232,8 +233,8 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
            ]
 
     # Квота сообщества — общая для всех его участников.
-    Application.put_env(:kitsulan, :large_quota_user_bytes, 1024 * @mib)
-    Application.put_env(:kitsulan, :large_quota_guild_bytes, 100 * @mib)
+    quota!("large_quota_user_bytes", 1024 * @mib)
+    quota!("large_quota_guild_bytes", 100 * @mib)
 
     assert {:error, "failed_precondition", %{message: guild_text}, _} =
              request_upload(conn, ctx, 60 * @mib, ctx.member)
@@ -243,7 +244,7 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
 
   test "the admin pins someone's file: it leaves the quota; unpinned, its term is back",
        %{conn: conn} = ctx do
-    Application.put_env(:kitsulan, :large_quota_user_bytes, 100 * @mib)
+    quota!("large_quota_user_bytes", 100 * @mib)
     {:ok, %{message: message}} = send_large(conn, ctx, @big, ctx.member)
     [%{node_until_ms: term}] = message.attachments
 

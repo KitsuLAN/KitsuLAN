@@ -26,13 +26,10 @@ defmodule Kitsulan.Instance do
   @image_keys ImageFields.keys(@images)
 
   # Пределы инстанса, которые клиент проверяет до отправки
-  # (instance.v1.InstanceLimits). Размеры вложений задаёт администратор
-  # (`KITSULAN_MAX_ATTACHMENT_BYTES`, `KITSULAN_LARGE_ATTACHMENT_BYTES`).
+  # (instance.v1.InstanceLimits). Размеры вложений — настройки инстанса (Р219, Р299): по умолчанию
+  # до 4 ГиБ, больше 50 МиБ — большое (по частям и с торрентом, Р202); их меняет администратор.
   @limits %{
     max_message_length: 4_000,
-    # Р219: вложение — до 4 ГиБ; больше 50 МиБ — большое: по частям и с торрентом (Р202).
-    max_attachment_bytes: 4 * 1024 * 1024 * 1024,
-    large_attachment_bytes: 50 * 1024 * 1024,
     max_attachments_per_message: 10,
     max_guilds_per_user: 100,
     presence_full_guild_limit: 250,
@@ -40,18 +37,15 @@ defmodule Kitsulan.Instance do
     max_profile_image_bytes: 10 * 1024 * 1024
   }
 
-  @doc "Пределы инстанса (`InstanceLimits`)."
-  @spec limits() :: map()
-  def limits do
-    %{
-      @limits
-      | presence_full_guild_limit: presence_full_guild_limit(),
-        max_attachment_bytes:
-          Application.get_env(:kitsulan, :max_attachment_bytes, @limits.max_attachment_bytes),
-        large_attachment_bytes:
-          Application.get_env(:kitsulan, :large_attachment_bytes, @limits.large_attachment_bytes)
-    }
-    |> Map.put(:max_voice_bitrate, Kitsulan.Voice.max_bitrate())
+  @doc "Пределы инстанса (`InstanceLimits`); размеры вложений — из настроек."
+  @spec limits(Settings.t()) :: map()
+  def limits(settings \\ settings()) do
+    Map.merge(@limits, %{
+      presence_full_guild_limit: presence_full_guild_limit(),
+      max_attachment_bytes: settings.max_attachment_bytes,
+      large_attachment_bytes: settings.large_attachment_bytes,
+      max_voice_bitrate: Kitsulan.Voice.max_bitrate()
+    })
   end
 
   @doc """
@@ -93,7 +87,7 @@ defmodule Kitsulan.Instance do
       icon_blake3: settings.icon_blake3,
       background_blake3: settings.background_blake3,
       registration: settings.registration_mode,
-      limits: limits(),
+      limits: limits(settings),
       min_protocol_version: min_version,
       max_protocol_version: max_version,
       server_time_ms: System.os_time(:millisecond),

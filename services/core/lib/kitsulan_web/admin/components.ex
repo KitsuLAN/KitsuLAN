@@ -217,7 +217,7 @@ defmodule KitsulanWeb.Admin.Components do
   attr :value, :any, default: nil
   attr :hint, :string, default: nil
   attr :options, :list, default: []
-  attr :rest, :global, include: ~w(min max maxlength required autocomplete)
+  attr :rest, :global, include: ~w(min max maxlength required autocomplete step)
 
   def form_field(%{type: "checkbox"} = assigns) do
     ~H"""
@@ -332,11 +332,27 @@ defmodule KitsulanWeb.Admin.Components do
     """
   end
 
+  @doc "Размер по-человечески: «512 Б», «3,4 МиБ», «1,2 ГиБ»; нет — «—»."
+  @spec size_text(non_neg_integer() | nil) :: String.t()
+  def size_text(nil), do: "—"
+  def size_text(bytes) when bytes < 1024, do: "#{bytes} Б"
+
+  def size_text(bytes) do
+    {power, unit} =
+      Enum.find([{4, "ТиБ"}, {3, "ГиБ"}, {2, "МиБ"}, {1, "КиБ"}], fn {power, _} ->
+        bytes >= Integer.pow(1024, power)
+      end)
+
+    value = bytes / Integer.pow(1024, power)
+    (:erlang.float_to_binary(value, decimals: 1) |> String.replace(".", ",")) <> " " <> unit
+  end
+
   @doc "Время ISO 8601 — коротко, по UTC: «01.12.2026 06:37 UTC»; нет — «не было»."
   @spec when_text(String.t() | DateTime.t() | nil) :: String.t()
   def when_text(nil), do: t(:never)
 
   def when_text(%DateTime{} = time), do: Calendar.strftime(time, "%d.%m.%Y %H:%M UTC")
+  def when_text(unix) when is_integer(unix), do: unix |> DateTime.from_unix!() |> when_text()
 
   def when_text(iso) when is_binary(iso) do
     case DateTime.from_iso8601(iso) do

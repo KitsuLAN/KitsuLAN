@@ -77,29 +77,6 @@ case "KITSULAN_TIME_SOURCES" |> System.get_env("") |> String.trim() do
     config :kitsulan, time_sources: sources
 end
 
-# Превью ссылок (Ш6в): ссылки сообщений разворачивает Kitsunebi; `off` — не разворачивать.
-case "KITSULAN_LINK_PREVIEWS" |> System.get_env("on") |> String.trim() |> String.downcase() do
-  value when value in ["on", "true", "1", ""] -> config :kitsulan, link_previews: true
-  value when value in ["off", "false", "0"] -> config :kitsulan, link_previews: false
-  value -> raise "KITSULAN_LINK_PREVIEWS — on или off, получено: #{value}"
-end
-
-# Размеры вложений (Р219): предел и с какого размера вложение большое. Большие файлы на узле
-# (Ш6г, Р228): квоты человека и сообщества на файлы на сроке.
-for {env, key} <- [
-      {"KITSULAN_MAX_ATTACHMENT_BYTES", :max_attachment_bytes},
-      {"KITSULAN_LARGE_ATTACHMENT_BYTES", :large_attachment_bytes},
-      {"KITSULAN_LARGE_QUOTA_USER_BYTES", :large_quota_user_bytes},
-      {"KITSULAN_LARGE_QUOTA_GUILD_BYTES", :large_quota_guild_bytes}
-    ],
-    value = System.get_env(env),
-    value not in [nil, ""] do
-  case Integer.parse(value) do
-    {bytes, ""} when bytes > 0 -> config :kitsulan, [{key, bytes}]
-    _ -> raise "#{env} — число байтов, получено: #{value}"
-  end
-end
-
 # Голос (Ш7): LiveKit. Внутренний адрес — для Server API ядра, внешний — сигналинг для клиентов
 # (`ws://` или `wss://`); без них голос выключен. Ключ — свой (`…_API_KEY` и `…_API_SECRET`) или
 # файл ключей, общий с LiveKit: его ядро создаёт само (`Kitsulan.Voice.Keys`). Предел людей в

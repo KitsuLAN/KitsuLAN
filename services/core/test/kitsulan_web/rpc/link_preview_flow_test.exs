@@ -101,7 +101,6 @@ defmodule KitsulanWeb.Rpc.LinkPreviewFlowTest do
 
     on_exit(fn ->
       Application.put_env(:kitsulan, :files_url, previous)
-      Application.delete_env(:kitsulan, :link_previews)
 
       for {_, pid, _, _} <- DynamicSupervisor.which_children(Guilds.Supervisor) do
         DynamicSupervisor.terminate_child(Guilds.Supervisor, pid)
@@ -412,7 +411,7 @@ defmodule KitsulanWeb.Rpc.LinkPreviewFlowTest do
   end
 
   test "previews switched off by the instance: links stay links", %{conn: conn} = ctx do
-    Application.put_env(:kitsulan, :link_previews, false)
+    {:ok, false} = Kitsulan.Admin.set_setting(:cli, "link_previews", "off")
     message = send_text(conn, ctx, "https://fox.example/page")
     settle()
     assert {%{embeds: []}, _} = stored(conn, ctx, message.message_id)

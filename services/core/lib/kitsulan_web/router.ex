@@ -32,6 +32,7 @@ defmodule KitsulanWeb.Router do
       live "/people/:id", PersonLive
       live "/guilds", GuildsLive
       live "/guilds/:id", GuildLive
+      live "/files", FilesLive
       live "/journal", JournalLive
       live "/settings", SettingsLive
     end

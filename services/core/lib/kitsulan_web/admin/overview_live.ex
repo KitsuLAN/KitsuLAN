@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 defmodule KitsulanWeb.Admin.OverviewLive do
   @moduledoc """
-  «Обзор» панели администратора (Р298): состояние сервера (`Kitsulan.Health` — часы, диск, бэкап),
-  отвечают ли Kitsunebi и LiveKit, версия, числа и сборка веб-клиента. Состояние приходит само:
+  «Обзор» панели администратора (Р298): состояние сервера (`Kitsulan.Health` — часы, диск, бэкап,
+  хранилище файлов, Р299), отвечает ли LiveKit, версия, числа и сборка веб-клиента. Состояние приходит само:
   страница подписана на итоги проверок. «Проверить сейчас» — не дожидаясь срока.
   """
 
@@ -21,7 +21,7 @@ defmodule KitsulanWeb.Admin.OverviewLive do
       |> assign(:page_title, t(:overview_title))
       |> assign(:health, Health.report())
       |> assign(:checking, MapSet.new())
-      |> assign(:services, %{files: "unknown", voice: "unknown"})
+      |> assign(:voice, "unknown")
       |> assign(:build, Kitsulan.BuildInfo.info())
       |> assign(:client_build, ClientBuild.expected())
       |> assign_numbers()
@@ -42,11 +42,8 @@ defmodule KitsulanWeb.Admin.OverviewLive do
   end
 
   defp start_services(socket) do
-    start_async(socket, :services, fn ->
-      %{
-        files: service_status(Kitsulan.Files.ready(@service_timeout_ms)),
-        voice: service_status(Kitsulan.Voice.LiveKit.ready(@service_timeout_ms))
-      }
+    start_async(socket, :voice, fn ->
+      service_status(Kitsulan.Voice.LiveKit.ready(@service_timeout_ms))
     end)
   end
 
@@ -92,11 +89,10 @@ defmodule KitsulanWeb.Admin.OverviewLive do
   end
 
   @impl true
-  def handle_async(:services, {:ok, services}, socket),
-    do: {:noreply, assign(socket, :services, services)}
+  def handle_async(:voice, {:ok, status}, socket), do: {:noreply, assign(socket, :voice, status)}
 
-  def handle_async(:services, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, :services, %{files: "unavailable", voice: "unavailable"})}
+  def handle_async(:voice, {:exit, _reason}, socket),
+    do: {:noreply, assign(socket, :voice, "unavailable")}
 
   def handle_async({:check, name}, _result, socket),
     do: {:noreply, update(socket, :checking, &MapSet.delete(&1, name))}
@@ -111,7 +107,7 @@ defmodule KitsulanWeb.Admin.OverviewLive do
     <Layouts.app admin={@admin} active={:overview} flash={@flash}>
       <.page_header title={t(:overview_title)} description={t(:overview_intro, name: @instance_name)} />
 
-      <div class="grid gap-4 lg:grid-cols-3">
+      <div class="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
         <.section_card id="health-clock" title={t(:clock_title)} description={t(:clock_intro)}>
           <:actions><.check_button name={:clock} checking={@checking} /></:actions>
           <.clock report={@health.clock} />
@@ -126,18 +122,19 @@ defmodule KitsulanWeb.Admin.OverviewLive do
           <:actions><.check_button name={:backup} checking={@checking} /></:actions>
           <.backup report={@health.backup} />
         </.section_card>
+
+        <.section_card id="health-files" title={t(:files_title)} description={t(:files_intro)}>
+          <:actions><.check_button name={:files} checking={@checking} /></:actions>
+          <.files report={@health.files} />
+        </.section_card>
       </div>
 
       <div class="mt-4 grid gap-4 lg:grid-cols-2">
-        <.section_card id="service-files" title={t(:files_title)}>
+        <.section_card id="service-voice" title={t(:voice_title)}>
           <:actions>
             <.button phx-click="refresh_services">{t(:check_now)}</.button>
           </:actions>
-          <.service status={@services.files} />
-        </.section_card>
-
-        <.section_card id="service-voice" title={t(:voice_title)}>
-          <.service status={@services.voice} />
+          <.service status={@voice} />
         </.section_card>
       </div>
 
@@ -263,6 +260,41 @@ defmodule KitsulanWeb.Admin.OverviewLive do
           {when_text(@report[:last_restore_check_at])}
         </.data_field>
       <% end %>
+    </dl>
+    """
+  end
+
+  attr :report, :map, required: true
+
+  defp files(assigns) do
+    ~H"""
+    <dl class="flex flex-col gap-2">
+      <.data_field label={t(:files_used)}>
+        <.status_badge status={@report.status} />
+        <span :if={@report[:used_bytes]} class="ml-2">
+          {if @report[:budget_bytes],
+            do:
+              t(:files_used_value,
+                used: size_text(@report.used_bytes),
+                budget: size_text(@report.budget_bytes)
+              ),
+            else: size_text(@report.used_bytes)}
+        </span>
+      </.data_field>
+      <p :if={@report.status == "off"} class="text-sm text-neutral-500">{t(:service_off)}</p>
+      <.data_field :if={@report[:problem]} label={t(:backup_problem)}>{@report.problem}</.data_field>
+      <p :if={@report[:outdated]} class="text-sm text-neutral-500">{t(:files_outdated)}</p>
+      <.data_field :if={@report[:releases_pending]} label={t(:files_releases)}>
+        {@report.releases_pending}
+      </.data_field>
+      <.data_field label={t(:checked_at)}>{when_text(@report[:checked_at])}</.data_field>
+      <.link
+        :if={@report.status != "off"}
+        navigate={~p"/admin/files"}
+        class="text-sm text-neutral-600 underline hover:text-neutral-900"
+      >
+        {t(:files_more)}
+      </.link>
     </dl>
     """
   end

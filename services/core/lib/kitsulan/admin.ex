@@ -422,16 +422,25 @@ defmodule Kitsulan.Admin do
 
   # --- Настройки администрирования ---
 
+  @mib 1024 * 1024
+  @tib 1024 * 1024 * @mib
+
   @settings %{
     "device_ttl_days" => {:device_ttl_days, :days_or_zero},
     "audit_log_days" => {:audit_log_days, :days},
     "admin_recovery" => {:admin_recovery, :boolean},
-    "admin_totp_required" => {:admin_totp_required, :boolean}
+    "admin_totp_required" => {:admin_totp_required, :boolean},
+    "max_attachment_bytes" => {:max_attachment_bytes, {:bytes, @mib, @tib}},
+    "large_attachment_bytes" => {:large_attachment_bytes, {:bytes, @mib, @tib}},
+    "large_quota_user_bytes" => {:large_quota_user_bytes, {:bytes, @mib, 1024 * @tib}},
+    "large_quota_guild_bytes" => {:large_quota_guild_bytes, {:bytes, @mib, 1024 * @tib}},
+    "link_previews" => {:link_previews, :boolean}
   }
 
   @doc """
   Настройки администрирования: срок устройств (Р152), журнала (Р149), сброс доступа (Р12), код из
-  приложения администратору обязательно (П12).
+  приложения администратору обязательно (П12); файлы (Р299) — предел вложения и с какого размера оно
+  большое, квоты больших файлов человека и сообщества (байты), превью ссылок.
   """
   @spec settings() :: %{String.t() => term()}
   def settings do
@@ -443,8 +452,10 @@ defmodule Kitsulan.Admin do
   @spec set_setting(Audit.actor(), String.t(), String.t()) :: {:ok, term()} | {:error, Error.t()}
   def set_setting(actor, name, raw) do
     with {:ok, {field, kind}} <- Map.fetch(@settings, name) |> known(name),
-         {:ok, value} <- parse(kind, raw, name) do
-      before = Map.fetch!(Instance.settings(), field)
+         {:ok, value} <- parse(kind, raw, name),
+         current = Instance.settings(),
+         :ok <- consistent(field, value, current) do
+      before = Map.fetch!(current, field)
 
       Repo.transaction(fn ->
         Repo.update_all(from(s in Settings, where: s.id == 1), set: [{field, value}])
@@ -474,6 +485,13 @@ defmodule Kitsulan.Admin do
   defp parse(:boolean, raw, _name) when raw in ["false", "off", "no", "0"], do: {:ok, false}
   defp parse(:boolean, _raw, name), do: {:error, Error.invalid(name, "on или off")}
 
+  defp parse({:bytes, min, max}, raw, name) do
+    case Integer.parse(raw) do
+      {bytes, ""} when bytes >= min and bytes <= max -> {:ok, bytes}
+      _ -> {:error, Error.invalid(name, "число байтов от #{min} до #{max}")}
+    end
+  end
+
   defp parse(kind, raw, name) when kind in [:days, :days_or_zero] do
     min = if kind == :days_or_zero, do: 0, else: 1
 
@@ -482,6 +500,27 @@ defmodule Kitsulan.Admin do
       _ -> {:error, Error.invalid(name, "число дней от #{min} до 3650")}
     end
   end
+
+  # Большое вложение — не больше предельного: иначе большим не станет ни одно.
+  defp consistent(:large_attachment_bytes, large, settings)
+       when large > settings.max_attachment_bytes,
+       do:
+         {:error,
+          Error.invalid(
+            "large_attachment_bytes",
+            "не больше предела вложения (max_attachment_bytes)"
+          )}
+
+  defp consistent(:max_attachment_bytes, max, settings)
+       when max < settings.large_attachment_bytes,
+       do:
+         {:error,
+          Error.invalid(
+            "max_attachment_bytes",
+            "не меньше размера большого вложения (large_attachment_bytes)"
+          )}
+
+  defp consistent(_field, _value, _settings), do: :ok
 
   defp fetch(user_id) do
     case Repo.get(User, user_id) do
