@@ -15,6 +15,7 @@ defmodule KitsulanWeb.Admin.Text do
     nav_server: "Сервер",
     nav_overview: "Обзор",
     nav_people: "Люди",
+    nav_settings: "Настройки",
     check_now: "Проверить сейчас",
     checking: "Проверяю…",
     never: "не было",
@@ -163,7 +164,69 @@ defmodule KitsulanWeb.Admin.Text do
       "Эти действия панель не делает: с угнанной учётной записью администратора ими захватили бы остальных. Команды — в терминале сервера.",
     cli_grant: "Сделать администратором",
     cli_revoke: "Снять администратора",
-    cli_reset: "Сбросить доступ (код восстановления на сутки)"
+    cli_reset: "Сбросить доступ (код восстановления на сутки)",
+
+    # Настройки
+    settings_title: "Настройки",
+    settings_intro:
+      "Настройки сервера. Каждое изменение попадает в журнал инстанса «было → стало».",
+    save: "Сохранить",
+    saved: "Сохранено.",
+    instance_title: "Сервер",
+    instance_name: "Имя сервера",
+    instance_name_hint: "От 1 до 64 символов; видно на экране входа и в клиенте.",
+    registration_hint: "Кто может завести учётную запись.",
+    registration_open_option: "Открыта — любой",
+    registration_invite_option: "По приглашению — только с кодом",
+    registration_closed_option: "Закрыта — учётные записи заводит администратор",
+    change_log_days: "Срок журнала изменений каналов, дней",
+    change_log_days_hint:
+      "Сколько клиент может отсутствовать и догнать канал по изменениям (1–365).",
+    branding_title: "Визитка",
+    branding_text:
+      "Описание, значок и фон экрана входа меняются в клиенте: «Главная» → «Редактировать».",
+    admin_settings_title: "Администрирование",
+    device_ttl_days: "Срок жизни устройства, дней",
+    device_ttl_days_hint: "Устройство без входа дольше стольких дней отзывается; 0 — без срока.",
+    audit_log_days: "Срок журнала инстанса, дней",
+    audit_log_days_hint: "Сколько хранятся записи журнала действий администраторов.",
+    admin_recovery: "Сброс доступа через администратора",
+    admin_recovery_hint:
+      "Администратор выдаёт человеку код восстановления на сутки — командой kitsulan-admin reset-access на сервере.",
+    admin_totp_required: "Администратору — только с кодом из приложения",
+    admin_totp_required_hint:
+      "Без кода из приложения администратор не войдёт в панель и не выполнит команды администратора.",
+    admin_totp_self_warning:
+      "У вас самих вход с кодом из приложения не включён — сохранив это, вы потеряете доступ к панели.",
+    invites_title: "Приглашения на инстанс",
+    invites_intro:
+      "Код показывается один раз. По приглашению регистрируются, когда регистрация — «по приглашению».",
+    invite_expires: "Срок",
+    invite_expires_hour: "1 час",
+    invite_expires_day: "1 день",
+    invite_expires_week: "7 дней",
+    invite_expires_month: "30 дней",
+    invite_expires_never: "Без срока",
+    invite_max_uses: "Сколько раз можно использовать (0 — без предела)",
+    invite_create: "Создать приглашение",
+    invite_created: "Приглашение создано. Скопируйте сейчас — потом код не показать.",
+    invite_code: "Код",
+    invite_link: "Ссылка",
+    invites_empty: "Приглашений нет.",
+    col_invite_created: "Создано",
+    col_invite_by: "Кем",
+    col_invite_expires: "Действует до",
+    col_invite_uses: "Использовано",
+    col_invite_status: "Состояние",
+    invite_unlimited: "без предела",
+    invite_no_expiry: "без срока",
+    invite_active: "действует",
+    invite_expired: "истекло",
+    invite_used_up: "исчерпано",
+    invite_revoked: "отозвано",
+    invite_revoke: "Отозвать",
+    invite_revoke_confirm: "Приглашение перестанет действовать. Отозвать?",
+    invite_revoked_done: "Приглашение отозвано."
   }
 
   @doc "Строка по ключу."

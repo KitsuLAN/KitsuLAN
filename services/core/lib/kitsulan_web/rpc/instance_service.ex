@@ -166,7 +166,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
 
   def create_instance_invite(%V1.CreateInstanceInviteRequest{} = request, context) do
     {:ok, code, invite} =
-      Instance.create_invite(context.user.id, request.expires_in_s, request.max_uses)
+      Instance.create_invite({:rpc, context.user.id}, request.expires_in_s, request.max_uses)
 
     {:ok,
      %V1.CreateInstanceInviteResponse{
