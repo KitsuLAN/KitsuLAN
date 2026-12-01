@@ -18,7 +18,7 @@ prost = "0.14"
 # BLAKE3 файла (Ш6б, Р214): тот же адрес, что у Kitsunebi, — до загрузки клиент узнаёт, есть ли файл.
 blake3 = "1.8"
 # Дерево BLAKE3 и проверка ответов узла (Р301) — общая библиотека с Kitsunebi (Р302).
-kitsunebi-core = { git = "https://github.com/KitsuLAN/kitsunebi-core", rev = "1e92c83b2f552e49031c58b75ff2877cd437f376" }
+kitsunebi-core = { git = "https://github.com/KitsuLAN/kitsunebi-core", rev = "03b930dee95cae445543291bbafa23d6847e8855" }
 
 # Версии привязаны к wasm-bindgen 0.2.128, которым собраны остальные WASM-крейты (wasm_build
 # требует одну версию в Cargo.lock).
