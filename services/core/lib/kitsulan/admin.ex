@@ -344,7 +344,9 @@ defmodule Kitsulan.Admin do
       files: Kitsulan.Files.url() != nil,
       voice: Kitsulan.Voice.enabled?(),
       settings: settings(),
-      registration: Instance.settings().registration_mode
+      registration: Instance.settings().registration_mode,
+      # Сверка часов (Р296): итог и ответ каждого источника.
+      clock: Kitsulan.Clock.report()
     }
   end
 

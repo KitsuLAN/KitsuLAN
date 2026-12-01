@@ -8,6 +8,9 @@ defmodule KitsulanWeb.ReadyControllerTest do
     body = conn |> get(~p"/readyz") |> json_response(200)
 
     assert %{"status" => "ready", "database" => "ok", "files" => "off"} = body
+
+    # Сверка часов в тестах выключена (Р296) — готовности не мешает.
+    assert %{"status" => "off", "offset_ms" => nil} = body["clock"]
     assert is_binary(body["commit"])
 
     assert [%NaiveDateTime{}] =

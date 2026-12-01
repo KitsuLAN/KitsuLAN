@@ -14,7 +14,10 @@ config :kitsulan,
   node_id: 0,
   # Каталог данных инстанса: ключ Ed25519, секрет подписи. В релизе —
   # KITSULAN_DATA_DIR (том /data в Compose).
-  data_dir: Path.expand("../tmp/data", __DIR__)
+  data_dir: Path.expand("../tmp/data", __DIR__),
+  # Источники точного времени для сверки часов (Р296): три разных поставщика, медиана ответивших.
+  # В релизе — KITSULAN_TIME_SOURCES (`off` — не сверять), config/runtime.exs.
+  time_sources: ["ru.pool.ntp.org", "time.cloudflare.com", "ntp.ix.ru"]
 
 # Configure the endpoint
 config :kitsulan, KitsulanWeb.Endpoint,

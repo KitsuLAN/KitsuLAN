@@ -35,6 +35,8 @@ defmodule Kitsulan.Application do
       {DynamicSupervisor, name: Kitsulan.Direct.Supervisor, strategy: :one_for_one},
       # Присутствие пользователей: рассылает статусы через процессы гильдий.
       Kitsulan.Presence,
+      # Сверка часов с источниками точного времени (Р296): только измеряет.
+      Kitsulan.Clock,
       # Сборка веб-клиента на сервере (Р279): новую — всем сессиям `ClientUpdate`.
       Kitsulan.ClientBuild,
       # Уборка журнала изменений и ключей идемпотентности.
