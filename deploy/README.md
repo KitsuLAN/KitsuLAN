@@ -97,6 +97,13 @@ curl http://localhost:4000/health     # версия, коммит, база
    git pull && deploy/update.sh
    ```
 
+   Второй сервер на той же машине — своё имя проекта и свой файл окружения; скрипт их понимает
+   через переменные Compose (так обновлялся стенд для локальной сети, Р306):
+
+   ```bash
+   COMPOSE_PROJECT_NAME=kitsulan-lan COMPOSE_ENV_FILES=/полный/путь/lan.env deploy/update.sh
+   ```
+
    **Откат из дампа** — вернуть прежний код и базу:
 
    ```bash
