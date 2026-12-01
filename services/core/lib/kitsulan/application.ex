@@ -12,6 +12,8 @@ defmodule Kitsulan.Application do
     Kitsulan.Voice.Keys.load!()
 
     children = [
+      # Отметка «выдано до» генератора id (Р295) — до всех, кто выдаёт id.
+      Kitsulan.Snowflake.Lease,
       KitsulanWeb.Telemetry,
       Kitsulan.Repo,
       Kitsulan.RateLimit,
