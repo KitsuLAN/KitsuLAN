@@ -103,7 +103,13 @@ class Downloads {
 	 * «Скачать» файл релиза (Р307) — публичный, без пропуска: узел отдаёт его по адресу
 	 * (`{files_url}/v1/public/{hex}`). Уже скачан — сразу сохранить на диск.
 	 */
-	async startPublic(file: {readonly hex: string; readonly size: number; readonly name: string}): Promise<'started' | 'saved'> {
+	async startPublic(file: {
+		readonly hex: string;
+		readonly size: number;
+		readonly name: string;
+		/** Зеркала (В3): адреса API узлов — качается со всех сразу. */
+		readonly mirrors?: ReadonlyArray<string>;
+	}): Promise<'started' | 'saved'> {
 		const filesUrl = currentFilesUrl();
 		if (filesUrl === null || !supported()) throw new Error('публичный файл не качается загрузчиком');
 		const known = this.items.get(file.hex);
@@ -116,6 +122,7 @@ class Downloads {
 			size: file.size,
 			name: file.name,
 			blobUrl: `${filesUrl}/v1/public`,
+			mirrors: (file.mirrors ?? []).map((mirror) => `${mirror}/v1/public`),
 			channelId: '',
 			instance: RuntimeConfig.apiEndpoint,
 			createdAtMs: Date.now(),

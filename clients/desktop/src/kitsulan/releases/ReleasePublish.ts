@@ -74,6 +74,34 @@ export async function publishRelease(
 	);
 }
 
+export interface ReleaseSources {
+	/** Узел инстанса — адрес API; пусто — вложений нет. */
+	readonly instance: string;
+	readonly mirrors: ReadonlyArray<string>;
+}
+
+const sourcesCache = new Map<string, {readonly at: number; readonly sources: Promise<ReleaseSources>}>();
+const SOURCES_TTL_MS = 5 * 60_000;
+
+/** Источники публичного сообщества (В3): узел инстанса и зеркала; минут пять помнятся. */
+export function releaseSources(channelId: string): Promise<ReleaseSources> {
+	const cached = sourcesCache.get(channelId);
+	if (cached !== undefined && Date.now() - cached.at < SOURCES_TTL_MS) return cached.sources;
+	const sources = releaseApi()
+		.release.getReleaseSources({channelId: BigInt(channelId)})
+		.then(({instance, mirrors}) => ({instance, mirrors}));
+	sourcesCache.set(channelId, {at: Date.now(), sources});
+	sources.catch(() => sourcesCache.delete(channelId));
+	return sources;
+}
+
+/** Заменить зеркала сообщества (В3). */
+export async function setReleaseSources(channelId: string, mirrors: ReadonlyArray<string>): Promise<Array<string>> {
+	const response = await releaseApi().release.setReleaseSources({channelId: BigInt(channelId), mirrors: [...mirrors]});
+	sourcesCache.delete(channelId);
+	return response.mirrors;
+}
+
 /** Снять релиз с публикации (Р307). */
 export async function withdrawRelease(channelId: bigint, name: string): Promise<void> {
 	await releaseApi().release.withdrawRelease({channelId, name});

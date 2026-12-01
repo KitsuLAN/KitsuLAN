@@ -6,8 +6,13 @@ export interface DownloadMeta {
 	readonly hex: string;
 	readonly size: number;
 	readonly name: string;
-	/** Адрес неймспейса на узле: `{узел}/v1/ns/{неймспейс}/blob`. */
+	/** Адрес неймспейса на узле: `{узел}/v1/ns/{неймспейс}/blob`; у публичного — `{узел}/v1/public`. */
 	readonly blobUrl: string;
+	/**
+	 * Зеркала публичного файла (В3): `{узел}/v1/public` каждого, кроме узла инстанса. Качается со всех
+	 * сразу; отказ одного — не отказ загрузки.
+	 */
+	readonly mirrors?: ReadonlyArray<string>;
 	/** Канал — через него окно берёт у ядра пропуск; пусто — публичный файл (Р307): пропуск не нужен. */
 	readonly channelId: string;
 	/** Сервер (адрес API): OPFS одна на источник страницы, а пропуск даёт ядро своего сервера. */

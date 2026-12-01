@@ -19,10 +19,11 @@ import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
 import Downloads from '@app/kitsulan/downloads/Downloads';
 import {DOWNLOAD_FAILED, DOWNLOAD_STARTED} from '@app/kitsulan/downloads/LargeDownload';
+import {blake3Hex} from '@app/kitsulan/files/Blake3';
 import {currentFilesUrl, currentPublicFiles} from '@app/kitsulan/instance/InstanceFiles';
 import {type ReleaseVersion, releaseOf} from '@app/kitsulan/releases/ReleaseMessages';
 import {openReleasePublishModal} from '@app/kitsulan/releases/ReleasePublishModal';
-import {releasePageUrl, withdrawRelease} from '@app/kitsulan/releases/ReleasePublish';
+import {releasePageUrl, releaseSources, withdrawRelease} from '@app/kitsulan/releases/ReleasePublish';
 import styles from '@app/kitsulan/releases/Releases.module.css';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -71,23 +72,44 @@ interface ManifestFile {
 
 const baseName = (path: string): string => path.split('/').pop() || path;
 
-async function loadManifest(release: ReleaseVersion): Promise<Array<ManifestFile>> {
-	const filesUrl = currentFilesUrl();
-	if (filesUrl === null) throw new Error('у сервера нет узла файлов');
-	const response = await fetch(`${filesUrl}/v1/public/${release.manifest}`);
-	if (!response.ok) throw new Error(`узел ответил ${response.status}`);
-	const manifest = (await response.json()) as {files?: Array<ManifestFile>};
-	return manifest.files ?? [];
+interface Loaded {
+	readonly files: Array<ManifestFile>;
+	/** Источник, ответивший первым: с него ссылки на файлы. */
+	readonly base: string;
+	/** Остальные источники — загрузчику вместе с первым (В3). */
+	readonly others: Array<string>;
+}
+
+/**
+ * Манифест версии — с первого ответившего источника (узел инстанса, затем зеркала, В3); байты
+ * сверяются с адресом манифеста: зеркалу не верят на слово.
+ */
+async function loadManifest(release: ReleaseVersion): Promise<Loaded> {
+	const sources = await releaseSources(release.channelId).catch(() => null);
+	const instance = sources?.instance || currentFilesUrl();
+	const bases = [...(instance ? [instance] : []), ...(sources?.mirrors ?? [])];
+	for (const base of bases) {
+		try {
+			const response = await fetch(`${base}/v1/public/${release.manifest}`);
+			if (!response.ok) continue;
+			const bytes = await response.blob();
+			if ((await blake3Hex(bytes)) !== release.manifest) continue;
+			const manifest = JSON.parse(await bytes.text()) as {files?: Array<ManifestFile>};
+			return {files: manifest.files ?? [], base, others: bases.filter((other) => other !== base)};
+		} catch {
+			// Следующий источник.
+		}
+	}
+	throw new Error('ни один источник не отдал манифест');
 }
 
 const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; channel: Channel}) => {
 	const {i18n} = useLingui();
 	const locale = getFormattingLocale();
-	const [files, setFiles] = useState<Array<ManifestFile> | null>(null);
+	const [loaded, setLoaded] = useState<Loaded | null>(null);
 	const [open, setOpen] = useState(false);
 	const [failed, setFailed] = useState(false);
 	const canPublish = Permission.can(Permissions.PUBLISH_FILES, channel);
-	const filesUrl = currentFilesUrl();
 	const live = !release.withdrawn;
 
 	const toggle = () => {
@@ -96,15 +118,16 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 			return;
 		}
 		setOpen(true);
-		if (files !== null) return;
+		if (loaded !== null) return;
 		setFailed(false);
 		loadManifest(release)
-			.then(setFiles)
+			.then(setLoaded)
 			.catch(() => setFailed(true));
 	};
 
-	const download = (file: ManifestFile) => {
-		Downloads.startPublic({hex: file.blake3, size: file.size, name: baseName(file.path)})
+	const download = (file: ManifestFile, from: Loaded) => {
+		const mirrors = [from.base, ...from.others].filter((base) => base !== currentFilesUrl());
+		Downloads.startPublic({hex: file.blake3, size: file.size, name: baseName(file.path), mirrors})
 			.then((outcome) => outcome === 'started' && ToastCommands.success(i18n._(DOWNLOAD_STARTED)))
 			.catch(() => ToastCommands.error(i18n._(DOWNLOAD_FAILED)));
 	};
@@ -167,9 +190,9 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 				</div>
 			)}
 			{live && open && failed && <div className={styles.error}>{i18n._(MANIFEST_FAILED)}</div>}
-			{live && open && files !== null && filesUrl !== null && (
+			{live && open && loaded !== null && (
 				<ul className={styles.fileList}>
-					{files.map((file) => (
+					{loaded.files.map((file) => (
 						<li key={file.path} className={styles.fileRow}>
 							<span className={styles.filePath} title={file.path}>
 								{file.path}
@@ -177,11 +200,11 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 							<span className={styles.fileSize}>
 								{formatFileSize(locale, file.size)}{' '}
 								{Downloads.canDownloadPublic(file.size) ? (
-									<button type="button" className={styles.link} onClick={() => download(file)}>
+									<button type="button" className={styles.link} onClick={() => download(file, loaded)}>
 										{i18n._(DOWNLOAD)}
 									</button>
 								) : (
-									<a className={styles.link} href={`${filesUrl}/v1/public/${file.blake3}`} download={baseName(file.path)}>
+									<a className={styles.link} href={`${loaded.base}/v1/public/${file.blake3}`} download={baseName(file.path)}>
 										{i18n._(DOWNLOAD)}
 									</a>
 								)}
