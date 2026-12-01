@@ -63,6 +63,20 @@ config :kitsulan,
   # Куда положить `iss` ключа инстанса для Kitsunebi; пусто — никуда.
   issuer_file: System.get_env("KITSULAN_ISSUER_FILE")
 
+# Сверка часов (Р296): источники точного времени через запятую (`host` или `host:port`); пусто — по
+# умолчанию из config.exs, `off` — не сверять.
+case "KITSULAN_TIME_SOURCES" |> System.get_env("") |> String.trim() do
+  "" ->
+    :ok
+
+  value when value in ["off", "false", "0"] ->
+    config :kitsulan, time_sources: []
+
+  value ->
+    sources = value |> String.split(",") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))
+    config :kitsulan, time_sources: sources
+end
+
 # Превью ссылок (Ш6в): ссылки сообщений разворачивает Kitsunebi; `off` — не разворачивать.
 case "KITSULAN_LINK_PREVIEWS" |> System.get_env("on") |> String.trim() |> String.downcase() do
   value when value in ["on", "true", "1", ""] -> config :kitsulan, link_previews: true
