@@ -176,8 +176,8 @@ export const RoleEditor: React.FC<RoleEditorProps> = observer(
 										/>
 									</div>
 								</div>
-								{/* KitsuLAN: значков и эмодзи ролей у ядра нет (Capabilities.expressions). */}
-								{KitsulanCapabilities.expressions && !selectedRoleWithUpdates.isEveryone && (
+								{/* KitsuLAN: значок и эмодзи роли (Capabilities.roleIcons, Р292). */}
+								{KitsulanCapabilities.roleIcons && !selectedRoleWithUpdates.isEveryone && (
 									<RoleIconField
 										key={selectedRoleWithUpdates.id}
 										role={selectedRoleWithUpdates}

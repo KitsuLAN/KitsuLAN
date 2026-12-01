@@ -280,7 +280,7 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		return role(present(request, response.role, 'роль'));
 	}),
 
-	/** Значок и эмодзи роли спрятаны (`Capabilities.expressions`). */
+	/** Значок и эмодзи роли — пока спрятаны (`Capabilities.roleIcons`, Р292). */
 	route('PATCH', '/guilds/:guild_id/roles/:role_id', async (request) => {
 		const body = bodyOf(request);
 		rejectUnknown(request, body, ROLE_FIELDS);

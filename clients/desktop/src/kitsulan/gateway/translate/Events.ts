@@ -13,6 +13,7 @@ import {
 	guildMember,
 	guildProperties,
 	guildReadyData,
+	guildSticker,
 	role,
 	voiceState,
 } from '@app/kitsulan/gateway/translate/Guild';
@@ -127,6 +128,13 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 		}
 		case 'roleDeleted':
 			return [dispatch('GUILD_ROLE_DELETE', {guild_id: id(kind.value.guildId), role_id: id(kind.value.roleId)})];
+		case 'guildStickersUpdated':
+			return [
+				dispatch('GUILD_STICKERS_UPDATE', {
+					guild_id: id(kind.value.guildId),
+					stickers: kind.value.stickers.map(guildSticker),
+				}),
+			];
 		case 'guildEmojisUpdated':
 			return [
 				dispatch('GUILD_EMOJIS_UPDATE', {

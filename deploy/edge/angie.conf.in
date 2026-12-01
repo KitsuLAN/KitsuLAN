@@ -78,7 +78,8 @@ http {
         set $kitsunebi http://kitsunebi:4200;
         set $livekit http://livekit:7880;
 
-        # Ядро: команды `/rpc`, шлюз `/gateway` (WebSocket), здоровье, картинки эмодзи.
+        # Ядро: команды `/rpc`, шлюз `/gateway` (WebSocket), здоровье, картинки эмодзи Twemoji, свои
+        # эмодзи и стикеры по id (Р292: переадресация на файл в Kitsunebi).
         location /rpc/ {
             proxy_pass $core;
             proxy_read_timeout 300s;
@@ -94,6 +95,14 @@ http {
         }
 
         location /emoji/ {
+            proxy_pass $core;
+        }
+
+        location /emojis/ {
+            proxy_pass $core;
+        }
+
+        location /stickers/ {
             proxy_pass $core;
         }
 

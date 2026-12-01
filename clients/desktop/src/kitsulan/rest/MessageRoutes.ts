@@ -71,6 +71,13 @@ function channelTarget(request: BridgeRequest): ChannelTarget {
 const notYet = (request: BridgeRequest, message: string) =>
 	fluxerError(request.method, request.path, 501, APIErrorCodes.NOT_IMPLEMENTED, message);
 
+/** `sticker_ids` Fluxer (Р292): нет — пусто. */
+function stickerIdsOf(request: BridgeRequest, value: unknown): Array<bigint> {
+	if (value === undefined || value === null) return [];
+	if (!Array.isArray(value)) throw invalidField(request, 'sticker_ids');
+	return value.map((stickerId) => snowflake(stickerId));
+}
+
 type AttachmentChange = Omit<EditAttachmentRequest, '$typeName' | '$unknown'>;
 
 /**
@@ -315,6 +322,8 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 				nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
 				replyToId: snowflake(reference?.message_id),
 				attachments,
+				// Стикеры (Р292): до трёх из сообществ, где автор состоит, — проверит ядро.
+				stickerIds: stickerIdsOf(request, field(body, 'sticker_ids')),
 			},
 			SendMessageResponseSchema,
 		).catch((error: unknown) => {

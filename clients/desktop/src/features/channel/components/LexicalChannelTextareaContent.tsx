@@ -304,10 +304,10 @@ export const LexicalChannelTextareaContent = observer(
 			setIsFocused(false);
 			setIsInputAreaFocused(false);
 		}, [inputSuppressed]);
-		// KitsuLAN: GIF и медиа (Capabilities.gifsAndMedia), стикеров нет (Capabilities.expressions).
+		// KitsuLAN: GIF и медиа (Capabilities.gifsAndMedia), стикеры (Capabilities.stickers, Р292).
 		const showGifButton = KitsulanCapabilities.gifsAndMedia && Accessibility.showGifButton && RuntimeConfig.gifEnabled;
 		const showMemesButton = KitsulanCapabilities.gifsAndMedia && Accessibility.showMemesButton;
-		const showStickersButton = KitsulanCapabilities.expressions && Accessibility.showStickersButton;
+		const showStickersButton = KitsulanCapabilities.stickers && Accessibility.showStickersButton;
 		const showEmojiButton = Accessibility.showEmojiButton;
 		const showMessageSendButton = Accessibility.showMessageSendButton;
 		const mobileLayout = MobileLayout;
