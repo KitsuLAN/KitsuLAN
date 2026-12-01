@@ -147,7 +147,9 @@ defmodule KitsulanWeb.Admin.PersonLive do
             <p :if={@person.guilds == []} class="text-sm text-neutral-500">{t(:guilds_empty)}</p>
             <ul :if={@person.guilds != []} class="flex flex-col divide-y divide-neutral-200">
               <li :for={guild <- @person.guilds} class="flex flex-wrap items-center gap-2 py-2 text-sm">
-                <span class="text-neutral-900">{guild.name}</span>
+                <.link navigate={~p"/admin/guilds/#{guild.id}"} class="text-neutral-900 hover:underline">
+                  {guild.name}
+                </.link>
                 <.badge :if={guild.owner}>{t(:guild_owner)}</.badge>
                 <span class="text-xs text-neutral-500">{t(:joined, date: when_text(guild.joined_at))}</span>
               </li>

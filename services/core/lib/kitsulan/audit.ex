@@ -65,14 +65,22 @@ defmodule Kitsulan.Audit do
     :ok
   end
 
-  @doc "Последние записи инстанса — новые первыми."
-  @spec instance_entries(pos_integer()) :: [map()]
-  def instance_entries(limit) do
-    Repo.all(
+  @typedoc "Чей журнал: инстанса или сообщества."
+  @type scope :: :instance | {:guild, non_neg_integer()}
+
+  @doc """
+  Записи журнала — новые первыми. Страницами: `before_id` — id последней записи прошлой страницы;
+  `kind` — только этот вид; `limit` — сколько (50).
+  """
+  @spec entries(scope(), keyword()) :: [map()]
+  def entries(scope, opts \\ []) do
+    {code, scope_id} = scope_key(scope)
+
+    query =
       from a in "audit_log",
-        where: a.scope == ^@scopes.instance,
+        where: a.scope == ^code and a.scope_id == ^scope_id,
         order_by: [desc: a.id],
-        limit: ^limit,
+        limit: ^Keyword.get(opts, :limit, 50),
         select: %{
           id: a.id,
           actor_id: a.actor_id,
@@ -82,11 +90,44 @@ defmodule Kitsulan.Audit do
           target_id: a.target_id,
           reason: a.reason,
           changes: a.changes,
-          inserted_at: a.inserted_at
+          inserted_at: type(a.inserted_at, :utc_datetime_usec)
         }
-    )
-    |> Enum.map(&%{&1 | source: source_name(&1.source)})
+
+    query =
+      case Keyword.get(opts, :kind) do
+        nil -> query
+        kind -> where(query, [a], a.kind == ^kind)
+      end
+
+    query =
+      case Keyword.get(opts, :before_id) do
+        nil -> query
+        before_id -> where(query, [a], a.id < ^before_id)
+      end
+
+    query |> Repo.all() |> Enum.map(&%{&1 | source: source_name(&1.source)})
   end
+
+  @doc "Последние записи инстанса — новые первыми."
+  @spec instance_entries(pos_integer()) :: [map()]
+  def instance_entries(limit), do: entries(:instance, limit: limit)
+
+  @doc "Какие виды записей есть в журнале — для отбора."
+  @spec kinds(scope()) :: [String.t()]
+  def kinds(scope) do
+    {code, scope_id} = scope_key(scope)
+
+    Repo.all(
+      from a in "audit_log",
+        where: a.scope == ^code and a.scope_id == ^scope_id,
+        distinct: true,
+        order_by: a.kind,
+        select: a.kind
+    )
+  end
+
+  defp scope_key(:instance), do: {@scopes.instance, 0}
+  defp scope_key({:guild, guild_id}), do: {@scopes.guild, guild_id}
 
   defp source_name(code) do
     {name, ^code} = Enum.find(@sources, fn {_name, value} -> value == code end)

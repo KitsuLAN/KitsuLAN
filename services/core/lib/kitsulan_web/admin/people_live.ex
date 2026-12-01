@@ -62,15 +62,7 @@ defmodule KitsulanWeb.Admin.PeopleLive do
       <p :if={@people == []} class="py-12 text-center text-sm text-neutral-500">{t(:people_empty)}</p>
 
       <.table :if={@people != []} id="people" rows={@people} row_id={&"person-#{&1.user.id}"}>
-        <:col :let={person} label={t(:col_person)}>
-          <.link
-            navigate={~p"/admin/people/#{person.user.id}"}
-            class="flex flex-col rounded hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-          >
-            <span class="font-medium">{display_name(person.user)}</span>
-            <span class="text-xs text-neutral-500">@{person.user.username}</span>
-          </.link>
-        </:col>
+        <:col :let={person} label={t(:col_person)}><.person_link user={person.user} /></:col>
         <:col :let={person} label={t(:col_marks)}>
           <.person_marks view={person} self_id={@admin.id} />
         </:col>
@@ -80,7 +72,7 @@ defmodule KitsulanWeb.Admin.PeopleLive do
       </.table>
 
       <div :if={@more} class="mt-4">
-        <.button phx-click="more">{t(:people_more)}</.button>
+        <.button phx-click="more">{t(:more)}</.button>
       </div>
     </Layouts.app>
     """

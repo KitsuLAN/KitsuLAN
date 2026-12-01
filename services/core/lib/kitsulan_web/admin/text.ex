@@ -16,6 +16,9 @@ defmodule KitsulanWeb.Admin.Text do
     nav_overview: "Обзор",
     nav_people: "Люди",
     nav_settings: "Настройки",
+    nav_journal: "Журнал",
+    nav_guilds: "Сообщества",
+    more: "Показать ещё",
     check_now: "Проверить сейчас",
     checking: "Проверяю…",
     never: "не было",
@@ -102,7 +105,6 @@ defmodule KitsulanWeb.Admin.Text do
     people_title: "Люди",
     people_intro: "Люди сервера: поиск по началу имени, карточка человека, отключение и сессии.",
     people_search: "Имя начинается с",
-    people_more: "Показать ещё",
     people_empty: "Никого не нашлось.",
     col_person: "Человек",
     col_marks: "Пометки",
@@ -226,12 +228,105 @@ defmodule KitsulanWeb.Admin.Text do
     invite_revoked: "отозвано",
     invite_revoke: "Отозвать",
     invite_revoke_confirm: "Приглашение перестанет действовать. Отозвать?",
-    invite_revoked_done: "Приглашение отозвано."
+    invite_revoked_done: "Приглашение отозвано.",
+
+    # Журнал
+    journal_title: "Журнал",
+    journal_intro:
+      "Действия администраторов и самого сервера: кто, откуда, что изменилось, причина. Записи хранятся %{days} дн. — срок в «Настройках».",
+    journal_kind: "Вид записи",
+    journal_all: "Все",
+    journal_empty: "Записей нет.",
+    col_action: "Действие",
+    col_actor: "Кто",
+    col_target: "Над чем",
+    col_details: "Подробности",
+    source_rpc: "из клиента",
+    source_panel: "из панели",
+    source_cli: "командой на сервере",
+    source_server: "сам, по сроку",
+    actor_server: "Сервер",
+    actor_cli: "Администратор на сервере",
+    actor_unknown: "человек %{id}",
+    journal_reason: "Причина",
+    target_setting: "настройка",
+    target_instance_invite: "приглашение на инстанс",
+    target_client_build: "сборка клиента",
+    target_instance_home: "главная инстанса",
+    target_placement_policy: "правила размещения файлов",
+
+    # Сообщества
+    guilds_intro:
+      "Сообщества сервера: поиск по началу имени или по id. Только просмотр — сообщества ведут их владельцы и модераторы в клиенте.",
+    guilds_search: "Имя начинается с — или id",
+    guilds_none: "Ни одного сообщества не нашлось.",
+    col_guild: "Сообщество",
+    col_owner: "Владелец",
+    col_members: "Участники",
+    col_channels: "Каналы",
+    mark_guild_deleted: "удалено",
+    back_to_guilds: "Сообщества",
+    guild_not_found: "Такого сообщества нет.",
+    guild_info_title: "Сообщество",
+    guild_id: "Id",
+    guild_created: "Создано",
+    guild_description: "Описание",
+    guild_owner_label: "Владелец",
+    guild_members: "Участники",
+    guild_channels: "Каналы",
+    guild_invites: "Приглашения",
+    guild_invites_paused: "на паузе",
+    guild_invites_active: "действуют",
+    guild_join_from_home: "Вход с главной инстанса",
+    guild_heirs: "Наследники владения",
+    guild_heirs_none: "не назначены",
+    guild_inherit_after: "Передать владение",
+    guild_inherit_days: "через %{days} дн. без входа владельца",
+    guild_inherit_off: "за отсутствие не передавать",
+    guild_deleted_at: "Удалено",
+    guild_deleted_note: "Сообщество удалено; уборка сотрёт его данные порциями.",
+    channels_title: "Каналы",
+    channels_empty: "Каналов нет.",
+    channels_uncategorized: "Без категории",
+    channel_text: "текстовый",
+    channel_voice: "голосовой",
+    channel_archive: "публичный архив",
+    channel_nsfw: "18+",
+    members_title: "Участники",
+    members_empty: "Участников нет.",
+    col_joined: "Вступил",
+    guild_journal_title: "Журнал сообщества",
+    guild_journal_intro:
+      "Что сервер сделал с сообществом сам — например, передал владение наследнику."
+  }
+
+  # Виды записей журнала (`Kitsulan.Audit`) — по-русски; неизвестный вид показывается как есть.
+  @audit_kinds %{
+    "clients.update" => "Обновление клиентов",
+    "guild.ownership_inherited" => "Владение наследнику",
+    "instance.home_save" => "Главная инстанса изменена",
+    "instance.invite_create" => "Приглашение создано",
+    "instance.invite_revoke" => "Приглашение отозвано",
+    "instance.settings" => "Настройки изменены",
+    "placement.rules_save" => "Правила размещения файлов",
+    "user.access_reset" => "Сброс доступа",
+    "user.admin_grant" => "Выдан администратор",
+    "user.admin_revoke" => "Снят администратор",
+    "user.deactivate" => "Учётная запись отключена",
+    "user.reactivate" => "Учётная запись включена",
+    "user.delete" => "Учётная запись удалена",
+    "user.delete_requested" => "Удаление запрошено",
+    "user.sessions_close" => "Сессии закрыты",
+    "user.totp_remove" => "Код из приложения снят"
   }
 
   @doc "Строка по ключу."
   @spec t(atom()) :: String.t()
   def t(key), do: Map.fetch!(@strings, key)
+
+  @doc "Вид записи журнала по-русски; неизвестный — как есть."
+  @spec audit_kind(String.t()) :: String.t()
+  def audit_kind(kind), do: Map.get(@audit_kinds, kind, kind)
 
   @doc "Строка по ключу с подстановкой `%{имя}`."
   @spec t(atom(), keyword()) :: String.t()
