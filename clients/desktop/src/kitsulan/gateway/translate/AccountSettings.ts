@@ -5,6 +5,7 @@
 import {normalizeLocale} from '@app/app/I18n';
 import {PRIVACY_SETUP_VERSION} from '@app/features/user/constants/PrivacySetupConstants';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
+import {fluxerCustomStatus} from '@app/kitsulan/gateway/translate/CustomStatus';
 import {id} from '@app/kitsulan/rest/Convert';
 import {base64Encode} from '@bufbuild/protobuf/wire';
 import {type StatusType, StatusTypes} from '@fluxer/constants/src/StatusConstants';
@@ -131,8 +132,9 @@ const defaultFolders = (): UserSettingsResponse['guild_folders'] => [
  * Настройки Fluxer из настроек ядра. Не заданное у ядра — умолчание Fluxer для новой учётной записи
  * (`UserSettings.getDefaultUserSettings` его сервера, вариант для взрослого: возраста у KitsuLAN
  * нет); язык — тот, что уже на устройстве (`deviceLocale`), иначе READY переключил бы интерфейс.
- * Полей, которых у ядра нет (друзья, звонки, ограничения личных сообщений, фильтры медиа в них, свой
- * статус-текст), Fluxer получает тоже умолчания; фильтр для сообществ — показ каналов NSFW (Р82).
+ * Полей, которых у ядра нет (друзья, звонки, ограничения личных сообщений, фильтры медиа в них),
+ * Fluxer получает тоже умолчания; фильтр для сообществ — показ каналов NSFW (Р82). Статус-текст —
+ * пока не погас (Р293).
  * Мастер приватности считается пройденным: его настроек у KitsuLAN нет.
  */
 export function accountSettings(s: UserSettings | undefined, deviceLocale: string): UserSettingsResponse {
@@ -161,7 +163,7 @@ export function accountSettings(s: UserSettings | undefined, deviceLocale: strin
 		incoming_call_flags: IncomingCallFlags.FRIENDS_ONLY,
 		group_dm_add_permission_flags: GroupDmAddPermissionFlags.FRIENDS_ONLY,
 		guild_folders: s?.guildFolders !== undefined ? s.guildFolders.folders.map(folder) : defaultFolders(),
-		custom_status: null,
+		custom_status: fluxerCustomStatus(s?.customStatus),
 		afk_timeout: s?.afkTimeoutMs ? Math.round(s.afkTimeoutMs / 1000) : 600,
 		time_format: fluxerOf(TIME_FORMATS, s?.timeFormat, TimeFormatTypes.AUTO),
 		timestamp_format: fluxerOf(TIMESTAMP_FORMATS, s?.timestampFormat, TimestampFormatTypes.AUTO),

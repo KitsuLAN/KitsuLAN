@@ -14,6 +14,7 @@ import {
 	TIME_FORMATS,
 	TIMESTAMP_FORMATS,
 } from '@app/kitsulan/gateway/translate/AccountSettings';
+import Emoji from '@app/features/emoji/state/Emoji';
 import {deviceLocale, hex, snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {mutate} from '@app/kitsulan/rest/Mutations';
@@ -23,6 +24,7 @@ import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {GuildFolderFlags} from '@fluxer/constants/src/UserConstants';
 import {
+	type CustomStatusSchema,
 	type GuildFolderSchema,
 	SetUserSettingsRequestSchema,
 	SetUserSettingsResponseSchema,
@@ -34,6 +36,7 @@ import {sha256} from '@noble/hashes/sha2.js';
 
 type Patch = MessageInitShape<typeof SetUserSettingsRequestSchema>;
 type FolderInit = MessageInitShape<typeof GuildFolderSchema>;
+type CustomStatusInit = MessageInitShape<typeof CustomStatusSchema>;
 /** Значение Fluxer → значение ядра; не подходит — undefined. */
 type Parse<T> = (value: unknown) => T | undefined;
 /** Поле Fluxer → часть запроса ядра; значение не подходит — null. */
@@ -92,6 +95,33 @@ const folders: Parse<Array<FolderInit>> = (value) => {
 	return result;
 };
 
+/**
+ * Эмодзи статус-текста → строка ядра, как у реакции: Unicode — сам эмодзи, свой — `<:name:id>`. Fluxer
+ * шлёт свой эмодзи одним id: имя берётся из эмодзи, которые знает клиент; ядро всё равно сверит его
+ * с сообществом (Р61).
+ */
+const statusEmoji = (emojiId: unknown, emojiName: unknown): string | undefined => {
+	if (emojiId != null) {
+		if (typeof emojiId !== 'string') return undefined;
+		const emoji = Emoji.getEmojiById(emojiId);
+		return emoji?.id === undefined ? undefined : `<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>`;
+	}
+	if (emojiName != null) return typeof emojiName === 'string' ? emojiName : undefined;
+	return '';
+};
+
+/** Статус-текст Fluxer (Р293); null — убрать: у ядра это статус без текста и эмодзи. */
+const customStatus: Parse<CustomStatusInit> = (value) => {
+	if (value === null) return {};
+	if (typeof value !== 'object') return undefined;
+	const status = value as Readonly<Record<string, unknown>>;
+	const text = status.text ?? '';
+	const expiresAtMs = status.expires_at == null ? 0n : isoMs(status.expires_at);
+	const emoji = statusEmoji(status.emoji_id, status.emoji_name);
+	if (typeof text !== 'string' || expiresAtMs === undefined || emoji === undefined) return undefined;
+	return {text, emoji, expiresAtMs};
+};
+
 /** Поля Fluxer, которые есть у ядра; остальных у KitsuLAN нет (друзья, звонки, фильтры…). */
 const FIELDS = new Map<string, Reader>([
 	['status', read(oneOf(STATUSES), (status) => ({status}))],
@@ -119,6 +149,7 @@ const FIELDS = new Map<string, Reader>([
 	['afk_timeout', read(secondsAsMs, (afkTimeoutMs) => ({afkTimeoutMs}))],
 	['guild_folders', read(folders, (list) => ({guildFolders: {folders: list}}))],
 	['trusted_domains', read(strings, (domains) => ({trustedDomains: {domains}}))],
+	['custom_status', read(customStatus, (status) => ({customStatus: status}))],
 	// Фильтр Fluxer для сообществ — показ каналов NSFW (Р41, Р82).
 	['sensitive_content_guild_filter', read(oneOf(NSFW_DISPLAYS), (nsfwDisplay) => ({nsfwDisplay}))],
 ]);

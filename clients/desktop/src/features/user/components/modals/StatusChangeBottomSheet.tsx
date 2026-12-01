@@ -186,7 +186,7 @@ const CustomStatusSection = observer(({onOpenEditor}: CustomStatusSectionProps) 
 	const normalizedExisting = normalizeCustomStatus(existingCustomStatus);
 	const hasExistingStatus = Boolean(normalizedExisting);
 	const [isSaving, setIsSaving] = useState(false);
-	// KitsuLAN: своего статус-текста пока нет (Р58) — ни показа, ни редактора.
+	// KitsuLAN: статус-текст — по флагу ядра (Р293); без него — ни показа, ни редактора.
 	if (!KitsulanCapabilities.customStatus || !hasExistingStatus || !normalizedExisting) {
 		return null;
 	}

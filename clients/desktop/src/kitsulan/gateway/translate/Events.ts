@@ -4,6 +4,7 @@
 
 import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
+import {fluxerCustomStatus} from '@app/kitsulan/gateway/translate/CustomStatus';
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {
 	channelType,
@@ -44,15 +45,19 @@ function listGroup(group: MemberListGroup): {id: string; count: number} {
 	return {id: groupId, count: group.count};
 }
 
-/** Строка списка участников → элемент SYNC Fluxer: заголовок группы или участник со статусом. */
+/**
+ * Строка списка участников → элемент SYNC Fluxer: заголовок группы или участник со статусом и
+ * статус-текстом (Р293).
+ */
 function listItem(row: MemberListRow) {
 	switch (row.kind.case) {
 		case 'group':
 			return {group: listGroup(row.kind.value)};
 		case 'member': {
-			const {member, user, status, mobile} = row.kind.value;
+			const {member, user, status, mobile, customStatus} = row.kind.value;
 			if (member === undefined || user === undefined) return null;
-			return {member: {...guildMember(member, userCard(user)), presence: {status: fluxerStatus(status), mobile}}};
+			const presence = {status: fluxerStatus(status), mobile, custom_status: fluxerCustomStatus(customStatus)};
+			return {member: {...guildMember(member, userCard(user)), presence}};
 		}
 		default:
 			return null;
@@ -184,6 +189,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 						user: userRef(presence.userId),
 						status: fluxerStatus(presence.status),
 						mobile: presence.mobile,
+						custom_status: fluxerCustomStatus(presence.customStatus),
 					})),
 					...(request?.nonce !== undefined && {nonce: request.nonce}),
 				}),
@@ -308,12 +314,14 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 		case 'presenceUpdated': {
 			const presence = kind.value.presence;
 			if (presence === undefined) return [];
-			// Присутствие одно на пользователя (Р21), без гильдии; `mobile` — значок телефона (29.11).
+			// Присутствие одно на пользователя (Р21), без гильдии; `mobile` — значок телефона (29.11),
+			// статус-текст — Р293.
 			return [
 				dispatch('PRESENCE_UPDATE', {
 					user: userRef(presence.userId),
 					status: fluxerStatus(presence.status),
 					mobile: presence.mobile,
+					custom_status: fluxerCustomStatus(presence.customStatus),
 				}),
 			];
 		}
