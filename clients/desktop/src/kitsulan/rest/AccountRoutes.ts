@@ -49,7 +49,16 @@ function presentUser(request: BridgeRequest, user: User | undefined): User {
 }
 
 /** Поля профиля Fluxer, которые есть у ядра: имена, аватар и баннер (30.11, Р22). */
-const PROFILE_FIELDS = new Set(['username', 'global_name', 'avatar', 'banner']);
+const PROFILE_FIELDS = new Set(['username', 'global_name', 'avatar', 'banner', 'bio', 'pronouns']);
+
+/** «О себе» и местоимения (Р293): строка или null — убрать; нет поля — не менять. */
+function aboutField(request: BridgeRequest, field: 'bio' | 'pronouns'): string | undefined {
+	const value = bodyOf(request)[field];
+	if (value === undefined) return undefined;
+	if (value === null) return '';
+	if (typeof value !== 'string') throw invalidForm(request, field, 'Неверное значение');
+	return value;
+}
 
 /** Ошибка поля ядра (`username`, `display_name`) → ошибка у поля формы Fluxer. */
 function profileError(request: BridgeRequest, error: unknown): unknown {
@@ -161,7 +170,12 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	/** Своя учётная запись: Fluxer спрашивает её при входе и переключении учётных записей. */
 	route('GET', '/users/@me', async (request) => {
 		const account = (await request.api.identity.getAccount({}, {signal: request.signal})).account;
-		return selfUser(presentUser(request, account?.user), account?.passwordChangedAtMs, account?.totpEnabled);
+		return selfUser(
+			presentUser(request, account?.user),
+			account?.passwordChangedAtMs,
+			account?.totpEnabled,
+			account?.about,
+		);
 	}),
 
 	/**
@@ -181,6 +195,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		if (name !== undefined && name !== null && typeof name !== 'string') {
 			throw invalidForm(request, 'global_name', 'Неверное имя');
 		}
+		const bio = aboutField(request, 'bio');
+		const pronouns = aboutField(request, 'pronouns');
 		// Картинки — сначала в Kitsunebi, потом ядру одним изменением профиля вместе с именами.
 		const avatar = await imageField(request, 'avatar', ProfileImageKind.AVATAR);
 		const banner = await imageField(request, 'banner', ProfileImageKind.BANNER);
@@ -191,13 +207,20 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 					...(name !== undefined && {displayName: name ?? ''}),
 					...(avatar !== undefined && {avatarBlake3: avatar}),
 					...(banner !== undefined && {bannerBlake3: banner}),
+					...(bio !== undefined && {bio}),
+					...(pronouns !== undefined && {pronouns}),
 				},
 				{signal: request.signal},
 			)
 			.catch((error: unknown) => {
 				throw profileError(request, error);
 			});
-		return selfUpdate(presentUser(request, response.user));
+		// Ответ несёт свои «о себе» и местоимения (Р293): форма профиля берёт их отсюда.
+		return {
+			...selfUpdate(presentUser(request, response.user)),
+			bio: response.about?.bio || null,
+			pronouns: response.about?.pronouns || null,
+		};
 	}),
 
 	/**
@@ -318,6 +341,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	 * Профиль — из памяти сессии: карточка, участие в гильдии запроса, общие гильдии. Общие — те,
 	 * где сессия видела пользователя участником (куски участников, события, сообщения): других
 	 * участников, кроме себя, ядро в `Synced` не шлёт (Р21). Друзей и привязок у KitsuLAN нет.
+	 * «О себе» и местоимения (Р293) — у ядра (`GetUserProfile`); не отдало — пусто.
 	 */
 	route('GET', '/users/:user_id/profile', async (request) => {
 		const context = requireGateway(request).translateContext();
@@ -327,13 +351,22 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_USER, 'Пользователь не найден');
 		}
 		const card = userCard(user);
+		const about = await request.api.identity
+			.getUserProfile({userId}, {signal: request.signal})
+			.then((response) => response.about)
+			.catch(() => undefined);
 		const guildId = snowflake(request.query.get('guild_id') ?? '');
 		const member = guildId !== 0n ? context.member(guildId, userId) : undefined;
 		const mutualGuilds = userId === context.selfId ? [] : context.memberGuildIds(userId);
 		const profile: ProfileWire = {
 			user: userId === context.selfId ? selfUpdate(user) : card,
 			// Баннер — картинка профиля в Kitsunebi (30.11); остального профиля у KitsuLAN нет.
-			user_profile: {...EMPTY_PROFILE, banner: userBanner(user)},
+			user_profile: {
+				...EMPTY_PROFILE,
+				banner: userBanner(user),
+				bio: about?.bio || null,
+				pronouns: about?.pronouns || null,
+			},
 			timezone_offset: null,
 			...(member !== undefined && {guild_member: guildMember(member, card)}),
 			profile_badges: [],

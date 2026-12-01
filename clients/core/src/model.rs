@@ -470,6 +470,8 @@ impl<S: Store> Model<S> {
             profile_images: synced.profile_images,
             // Идущие звонки в личных каналах (Р283) — мимолётное, модели хранить нечего.
             direct_calls: synced.direct_calls,
+            // Свои «о себе» и местоимения (Р293) — сервер шлёт их в каждом `Synced`.
+            about: synced.about,
         }
     }
 

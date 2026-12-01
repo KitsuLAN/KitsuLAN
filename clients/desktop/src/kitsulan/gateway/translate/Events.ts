@@ -259,8 +259,16 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 		case 'userUpdated': {
 			const user = kind.value.user;
 			if (user === undefined) return [];
-			// Свою запись Fluxer обновляет, только если в событии есть поля учётной записи.
-			return [dispatch('USER_UPDATE', user.userId === context.selfId ? selfUpdate(user) : userCard(user))];
+			// Свою запись Fluxer обновляет, только если в событии есть поля учётной записи. О себе ядро
+			// присылает и «о себе» с местоимениями (Р293); в чужих событиях их нет — и в карточке тоже.
+			if (user.userId !== context.selfId) return [dispatch('USER_UPDATE', userCard(user))];
+			const about = kind.value.about;
+			return [
+				dispatch('USER_UPDATE', {
+					...selfUpdate(user),
+					...(about !== undefined && {bio: about.bio || null, pronouns: about.pronouns || null}),
+				}),
+			];
 		}
 		case 'accountSecurityUpdated': {
 			// Вход с кодом из приложения включили или выключили (Ш5.5а) — своя запись целиком.
