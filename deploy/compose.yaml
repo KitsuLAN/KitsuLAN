@@ -115,15 +115,17 @@ services:
       KITSUNEBI_PUBLIC_URL: ${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}/files
       KITSUNEBI_TRUSTED_PROXIES: edge
       # Пир узла (Ш6д): возвращает отпущенные копии из роя и проверяет раздающих. Его API видно только
-      # во внутренней сети; адрес для раздающих — внешний `ip:порт` сервера (Р244).
+      # во внутренней сети; адрес для раздающих — внешний `ip:порт` сервера (Р244). Токен к API пир
+      # пишет при каждом запуске в общий том, узел читает его оттуда (Р306).
       KITSUNEBI_PEER_URL: http://kitsunebi-peer:4300
-      KITSUNEBI_PEER_TOKEN: ${KITSUNEBI_PEER_TOKEN:-kitsunebi-peer}
+      KITSUNEBI_PEER_TOKEN_FILE: /peer-auth/token
       KITSUNEBI_PEER_ADDRESS: ${KITSUNEBI_PEER_ADDRESS:-kitsunebi-peer:6881}
       KITSUNEBI_RECALL_DIR: /recall
     volumes:
       - kitsunebi:/data
       - issuer:/issuer:ro
       - recall:/recall:ro
+      - peer-auth:/peer-auth:ro
     ports:
       - "127.0.0.1:${KITSUNEBI_PORT:-4200}:4200"
     restart: unless-stopped
@@ -136,9 +138,11 @@ services:
       context: ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#main}
       dockerfile: peer/Dockerfile
     environment:
-      KITSUNEBI_PEER_TOKEN: ${KITSUNEBI_PEER_TOKEN:-kitsunebi-peer}
+      # Новый случайный токен при каждом запуске (Р306): его знает только узел.
+      KITSUNEBI_PEER_TOKEN_FILE: /peer-auth/token
     volumes:
       - recall:/recall
+      - peer-auth:/peer-auth
     ports:
       - "${KITSUNEBI_PEER_PORT:-6881}:6881/tcp"
       - "${KITSUNEBI_PEER_PORT:-6881}:6881/udp"
@@ -246,6 +250,8 @@ volumes:
   kitsunebi:
   issuer:
   recall:
+  # Токен к API пира узла (Р306): пир пишет, узел читает.
+  peer-auth:
   backup-secrets:
   backup-cache:
   livekit-keys:
