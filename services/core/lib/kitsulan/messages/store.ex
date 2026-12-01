@@ -207,7 +207,7 @@ defmodule Kitsulan.Messages.Store do
     end
   end
 
-  @doc "Снять свою реакцию. Её нет — `:unchanged`."
+  @doc "Снять реакцию `user_id`. Её нет — `:unchanged`. Права проверил писатель."
   @spec remove_reaction(non_neg_integer(), non_neg_integer(), non_neg_integer(), String.t()) ::
           {:ok, change()} | {:error, Error.t()}
   def remove_reaction(channel_id, message_id, user_id, emoji) do
@@ -221,6 +221,59 @@ defmodule Kitsulan.Messages.Store do
       else
         {:ok, :unchanged}
       end
+    end
+  end
+
+  @doc """
+  Снять все реакции сообщения (`emoji` — `nil`) или все одним эмодзи (Р294). Снимать нечего —
+  `:unchanged`. Права проверил писатель.
+  """
+  @spec clear_reactions(non_neg_integer(), non_neg_integer(), String.t() | nil) ::
+          {:ok, change()} | {:error, Error.t()}
+  def clear_reactions(channel_id, message_id, emoji) do
+    with {:ok, emoji} <- clearable_emoji(emoji),
+         {:ok, message} <- fetch(channel_id, message_id) do
+      key = emoji && same_key(message, emoji)
+
+      if (key == nil and message.reaction_emojis == []) or
+           (key != nil and key not in message.reaction_emojis) do
+        {:ok, :unchanged}
+      else
+        {:ok, change} = Repo.transaction(fn -> clear!(message, key) end)
+        {:ok, {:changed, change}}
+      end
+    end
+  end
+
+  @doc """
+  Кто поставил реакцию `emoji` (Р294): по возрастанию id, после `after_id`, не больше `limit`; второе —
+  есть ли ещё. Свой эмодзи — по id, под каким бы именем он ни стоял. Права проверил вызывающий.
+  """
+  @spec reaction_users(
+          non_neg_integer(),
+          non_neg_integer(),
+          String.t(),
+          non_neg_integer(),
+          pos_integer()
+        ) :: {:ok, [User.t()], boolean()} | {:error, Error.t()}
+  def reaction_users(channel_id, message_id, emoji, after_id, limit) do
+    with {:ok, emoji} <- removable_emoji(emoji),
+         {:ok, message} <- fetch(channel_id, message_id) do
+      key = same_key(message, emoji)
+
+      users =
+        Repo.all(
+          from r in Reaction,
+            join: u in User,
+            on: u.id == r.user_id,
+            where: r.channel_id == ^channel_id and r.message_id == ^message_id,
+            where: r.emoji == ^key and r.user_id > ^after_id,
+            order_by: r.user_id,
+            limit: ^(limit + 1),
+            select: u
+        )
+
+      {:ok, Enum.take(users, limit), length(users) > limit}
     end
   end
 
@@ -239,6 +292,9 @@ defmodule Kitsulan.Messages.Store do
       :not_custom -> Emoji.check(emoji)
     end
   end
+
+  defp clearable_emoji(nil), do: {:ok, nil}
+  defp clearable_emoji(emoji), do: removable_emoji(emoji)
 
   # Свой эмодзи — одна реакция на id: если он уже стоит у сообщения под прежним именем — тот ключ.
   defp same_key(message, emoji) do
@@ -443,6 +499,38 @@ defmodule Kitsulan.Messages.Store do
       added: delta > 0,
       count: count,
       pts: pts
+    }
+  end
+
+  # Все реакции (`emoji` nil) или все одним эмодзи — из строк и из сводки.
+  defp clear!(message, emoji) do
+    rows =
+      from r in Reaction,
+        where: r.channel_id == ^message.channel_id and r.message_id == ^message.id
+
+    {emojis, counts} =
+      case emoji do
+        nil ->
+          Repo.delete_all(rows)
+          {[], []}
+
+        emoji ->
+          Repo.delete_all(from r in rows, where: r.emoji == ^emoji)
+          index = Enum.find_index(message.reaction_emojis, &(&1 == emoji))
+
+          {List.delete_at(message.reaction_emojis, index),
+           List.delete_at(message.reaction_counts, index)}
+      end
+
+    message
+    |> Ecto.Changeset.change(reaction_emojis: emojis, reaction_counts: counts)
+    |> Repo.update!()
+
+    %{
+      channel_id: message.channel_id,
+      message_id: message.id,
+      emoji: emoji || "",
+      pts: touch!(message)
     }
   end
 

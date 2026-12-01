@@ -634,6 +634,22 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
       assert Enum.map(stored.reactions, &{&1.emoji, &1.count}) ==
                [{"<a:fox:#{fox.emoji_id}>", 2}]
 
+      # Кто поставил (Р294) — тоже по id, под любым именем.
+      {:ok, %{users: users}} =
+        call(
+          conn,
+          @messages,
+          "GetReactionUsers",
+          %M.GetReactionUsersRequest{
+            channel_id: ctx.public,
+            message_id: message.message_id,
+            emoji: "<:lis:#{fox.emoji_id}>"
+          },
+          token: ctx.user
+        )
+
+      assert Enum.sort(Enum.map(users, & &1.user_id)) == Enum.sort([ctx.owner_id, ctx.user_id])
+
       # Снять можно по id, как бы ни звался эмодзи.
       assert {:ok, %{pts: removed}} =
                react(conn, ctx.user, message, "<:whatever:#{fox.emoji_id}>", "RemoveReaction")

@@ -439,6 +439,8 @@ message Event {
     // Долговечное: свои эмодзи сообщества (Р292).
     GuildEmojisUpdated guild_emojis_updated = 40;
     GuildStickersUpdated guild_stickers_updated = 41;
+    // Долговечное: сняты все реакции сообщения или все одним эмодзи (Р294).
+    ReactionsCleared reactions_cleared = 42;
   }
 }
 
@@ -543,10 +545,10 @@ message MemberRemoved {
 }
 
 // Изменения канала несут `pts`: `MessageCreated`, `MessageUpdated`,
-// `MessagesDeleted`, `ReactionUpdated`, `PinUpdated`. Клиент применяет
-// событие, если `pts == свой + 1`; меньше или равно — уже применено; больше — пропуск:
-// придержать события канала, догнать `GetChannelChanges`, применить
-// придержанное.
+// `MessagesDeleted`, `ReactionUpdated`, `ReactionsCleared`, `PinUpdated`.
+// Клиент применяет событие, если `pts == свой + 1`; меньше или равно —
+// уже применено; больше — пропуск: придержать события канала, догнать
+// `GetChannelChanges`, применить придержанное.
 
 message MessageCreated {
   kitsulan.message.v1.Message message = 1;
@@ -589,6 +591,18 @@ message ReactionUpdated {
   // эмодзи (было 0) встаёт в её конец.
   uint32 count = 7;
   uint64 pts = 8;
+}
+
+// Модератор снял все реакции сообщения или все одним эмодзи (Р294): сводка
+// теряет этот эмодзи или пустеет целиком. Сообщения нет в кеше — событие
+// пропускается, а `pts` двигается.
+message ReactionsCleared {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 message_id = 3;
+  // Пусто — сняты все реакции.
+  string emoji = 4;
+  uint64 pts = 5;
 }
 
 // Сообщение закреплено или откреплено (Р75): у сообщения в кеше меняется
@@ -897,6 +911,8 @@ message Mutation {
     kitsulan.message.v1.PinAttachmentToNodeRequest pin_attachment_to_node = 23;
     // Спойлер и описание вложения после отправки (Р290).
     kitsulan.message.v1.EditAttachmentRequest edit_attachment = 24;
+    // Снять чужие реакции (Р294).
+    kitsulan.message.v1.ClearReactionsRequest clear_reactions = 25;
   }
 }
 

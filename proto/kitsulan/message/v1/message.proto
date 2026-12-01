@@ -23,11 +23,16 @@ syntax = "proto3";
 //
 // Реакции и закрепы (Ш4в, Р75) — и в гильдиях, и в личных каналах:
 //
-// * Реакция — Unicode-эмодзи; свои эмодзи гильдий — позже (Р59). Одна
+// * Реакция — Unicode-эмодзи или свой эмодзи сообщества (Р292). Одна
 //   реакция пользователя на эмодзи; разных эмодзи у сообщения — не больше
 //   20: 21-й — `LIMIT_EXCEEDED`, к уже стоящим присоединяться можно.
 //   В гильдии ставить — право PERMISSION_ADD_REACTIONS (и чтение истории),
-//   снять свою — всегда; чужие не снимаются.
+//   снять свою — всегда.
+// * Кто поставил (Р294) — `GetReactionUsers`, всем, кто читает канал.
+//   Чужие реакции снимает в гильдии тот, у кого PERMISSION_MANAGE_MESSAGES:
+//   одну (`RemoveReaction.user_id`), все одним эмодзи или все сразу
+//   (`ClearReactions`, событие `ReactionsCleared`). В личном канале чужие
+//   не снимаются.
 // * Закреплённых в канале — не больше 50: 51-й — `LIMIT_EXCEEDED`.
 //   В гильдии — право PERMISSION_PIN_MESSAGES.
 // * В личном канале ставить реакцию и закреплять можно тогда же, когда
@@ -309,8 +314,18 @@ service MessageService {
   rpc AddReaction(AddReactionRequest) returns (AddReactionResponse) {
     option idempotency_level = IDEMPOTENT;
   }
-  // Снять свою реакцию. Уже снята — успех с `pts` 0.
+  // Снять свою реакцию или, с правом, чужую. Уже снята — успех с `pts` 0.
   rpc RemoveReaction(RemoveReactionRequest) returns (RemoveReactionResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Кто поставил реакцию этим эмодзи (Р294): по возрастанию id людей,
+  // страницами.
+  rpc GetReactionUsers(GetReactionUsersRequest) returns (GetReactionUsersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Снять все реакции сообщения или все одним эмодзи (Р294). Реакций нет —
+  // успех с `pts` 0.
+  rpc ClearReactions(ClearReactionsRequest) returns (ClearReactionsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
   // Закрепить сообщение (Р75). Уже закреплено — успех с `pts` 0.
@@ -557,10 +572,43 @@ message RemoveReactionRequest {
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
   string emoji = 4;
+  // Чью реакцию снять: 0 или свой id — свою; чужую — в гильдии с правом
+  // PERMISSION_MANAGE_MESSAGES (Р294).
+  fixed64 user_id = 5;
 }
 
 message RemoveReactionResponse {
   // 0 — реакции уже не было.
+  uint64 pts = 1;
+}
+
+message GetReactionUsersRequest {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+  // `Reaction.emoji`; свой эмодзи сообщества — по id, имя не важно.
+  string emoji = 3;
+  // Люди с id больше этого; 0 — с начала.
+  fixed64 after_user_id = 4;
+  // 1–100; 0 — 25.
+  uint32 limit = 5;
+}
+
+message GetReactionUsersResponse {
+  // По возрастанию id.
+  repeated kitsulan.identity.v1.User users = 1;
+  // За страницей есть ещё.
+  bool has_more = 2;
+}
+
+message ClearReactionsRequest {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+  // Снять все реакции этим эмодзи; пусто — все реакции сообщения.
+  string emoji = 3;
+}
+
+message ClearReactionsResponse {
+  // 0 — снимать было нечего.
   uint64 pts = 1;
 }
 

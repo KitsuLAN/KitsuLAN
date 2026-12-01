@@ -31,6 +31,7 @@ defmodule KitsulanWeb.Gateway.Mutations do
     delete_messages: {MessageService, "DeleteMessages"},
     add_reaction: {MessageService, "AddReaction"},
     remove_reaction: {MessageService, "RemoveReaction"},
+    clear_reactions: {MessageService, "ClearReactions"},
     pin_message: {MessageService, "PinMessage"},
     unpin_message: {MessageService, "UnpinMessage"},
     suppress_embeds: {MessageService, "SuppressEmbeds"},

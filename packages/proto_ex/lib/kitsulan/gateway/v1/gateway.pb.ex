@@ -800,6 +800,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.GuildStickersUpdated,
     json_name: "guildStickersUpdated",
     oneof: 0
+
+  field :reactions_cleared, 42,
+    type: Kitsulan.Gateway.V1.ReactionsCleared,
+    json_name: "reactionsCleared",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ClientUpdate do
@@ -1012,10 +1017,10 @@ end
 defmodule Kitsulan.Gateway.V1.MessageCreated do
   @moduledoc """
   Изменения канала несут `pts`: `MessageCreated`, `MessageUpdated`,
-  `MessagesDeleted`, `ReactionUpdated`, `PinUpdated`. Клиент применяет
-  событие, если `pts == свой + 1`; меньше или равно — уже применено; больше — пропуск:
-  придержать события канала, догнать `GetChannelChanges`, применить
-  придержанное.
+  `MessagesDeleted`, `ReactionUpdated`, `ReactionsCleared`, `PinUpdated`.
+  Клиент применяет событие, если `pts == свой + 1`; меньше или равно —
+  уже применено; больше — пропуск: придержать события канала, догнать
+  `GetChannelChanges`, применить придержанное.
   """
 
   use Protobuf,
@@ -1079,6 +1084,25 @@ defmodule Kitsulan.Gateway.V1.ReactionUpdated do
   field :added, 6, type: :bool
   field :count, 7, type: :uint32
   field :pts, 8, type: :uint64
+end
+
+defmodule Kitsulan.Gateway.V1.ReactionsCleared do
+  @moduledoc """
+  Модератор снял все реакции сообщения или все одним эмодзи (Р294): сводка
+  теряет этот эмодзи или пустеет целиком. Сообщения нет в кеше — событие
+  пропускается, а `pts` двигается.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ReactionsCleared",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+  field :emoji, 4, type: :string
+  field :pts, 5, type: :uint64
 end
 
 defmodule Kitsulan.Gateway.V1.PinUpdated do
@@ -1576,6 +1600,11 @@ defmodule Kitsulan.Gateway.V1.Mutation do
   field :edit_attachment, 24,
     type: Kitsulan.Message.V1.EditAttachmentRequest,
     json_name: "editAttachment",
+    oneof: 0
+
+  field :clear_reactions, 25,
+    type: Kitsulan.Message.V1.ClearReactionsRequest,
+    json_name: "clearReactions",
     oneof: 0
 end
 

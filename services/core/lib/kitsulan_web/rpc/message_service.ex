@@ -29,6 +29,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   rpc "AddReaction", V1.AddReactionRequest, V1.AddReactionResponse
   rpc "RemoveReaction", V1.RemoveReactionRequest, V1.RemoveReactionResponse
+  rpc "GetReactionUsers", V1.GetReactionUsersRequest, V1.GetReactionUsersResponse
+  rpc "ClearReactions", V1.ClearReactionsRequest, V1.ClearReactionsResponse
   rpc "PinMessage", V1.PinMessageRequest, V1.PinMessageResponse
   rpc "UnpinMessage", V1.UnpinMessageRequest, V1.UnpinMessageResponse
   rpc "GetPinnedMessages", V1.GetPinnedMessagesRequest, V1.GetPinnedMessagesResponse
@@ -148,8 +150,40 @@ defmodule KitsulanWeb.Rpc.MessageService do
   def remove_reaction(%V1.RemoveReactionRequest{} = r, ctx) do
     with {:ok, guild_id} <- Messages.route(r.channel_id),
          {:ok, pts} <-
-           Messages.remove_reaction(guild_id, ctx.user.id, r.channel_id, r.message_id, r.emoji),
+           Messages.remove_reaction(
+             guild_id,
+             ctx.user.id,
+             r.channel_id,
+             r.message_id,
+             r.emoji,
+             r.user_id
+           ),
          do: {:ok, %V1.RemoveReactionResponse{pts: pts}}
+  end
+
+  def get_reaction_users(%V1.GetReactionUsersRequest{} = r, ctx) do
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, users, more} <-
+           Messages.reaction_users(
+             guild_id,
+             ctx.user.id,
+             r.channel_id,
+             r.message_id,
+             r.emoji,
+             r.after_user_id,
+             r.limit
+           ) do
+      {:ok, %V1.GetReactionUsersResponse{users: Enum.map(users, &Proto.user/1), has_more: more}}
+    end
+  end
+
+  def clear_reactions(%V1.ClearReactionsRequest{} = r, ctx) do
+    emoji = if r.emoji == "", do: nil, else: r.emoji
+
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, pts} <-
+           Messages.clear_reactions(guild_id, ctx.user.id, r.channel_id, r.message_id, emoji),
+         do: {:ok, %V1.ClearReactionsResponse{pts: pts}}
   end
 
   def pin_message(%V1.PinMessageRequest{} = r, ctx) do
