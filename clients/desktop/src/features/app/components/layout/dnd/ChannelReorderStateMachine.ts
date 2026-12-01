@@ -61,7 +61,9 @@ function isTextType(channelType: number): boolean {
 		channelType === ChannelTypes.GUILD_ANNOUNCEMENT ||
 		channelType === ChannelTypes.GUILD_LINK ||
 		channelType === ChannelTypes.GUILD_FORUM ||
-		channelType === ChannelTypes.GUILD_MEDIA
+		channelType === ChannelTypes.GUILD_MEDIA ||
+		// KitsuLAN: «Релизы» (Р307).
+		channelType === ChannelTypes.GUILD_RELEASES
 	);
 }
 

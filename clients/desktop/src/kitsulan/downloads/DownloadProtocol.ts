@@ -8,7 +8,7 @@ export interface DownloadMeta {
 	readonly name: string;
 	/** Адрес неймспейса на узле: `{узел}/v1/ns/{неймспейс}/blob`. */
 	readonly blobUrl: string;
-	/** Канал — через него окно берёт у ядра пропуск. */
+	/** Канал — через него окно берёт у ядра пропуск; пусто — публичный файл (Р307): пропуск не нужен. */
 	readonly channelId: string;
 	/** Сервер (адрес API): OPFS одна на источник страницы, а пропуск даёт ядро своего сервера. */
 	readonly instance: string;

@@ -35,7 +35,7 @@ export async function discoverKitsulanInstance(
 ): Promise<KitsulanInstanceDiscovery> {
 	const base = instanceBaseUrl(input);
 	const info = await api.instance.getInstanceInfo({}, {signal});
-	rememberInstanceFiles(base, info.filesUrl, Number(info.limits?.largeAttachmentBytes ?? 0n));
+	rememberInstanceFiles(base, info.filesUrl, Number(info.limits?.largeAttachmentBytes ?? 0n), info.publicFiles);
 	rememberInstanceVoice(base, info.limits?.maxVoiceBitrate ?? 0);
 	return {url: base, info, document: parseInstanceDiscoveryDocument(fluxerDocument(base, info))};
 }

@@ -46,6 +46,8 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.PIN_MESSAGES, Permissions.PIN_MESSAGES],
 	// Свои эмодзи и стикеры (Р292).
 	[Permission.MANAGE_EXPRESSIONS, Permissions.MANAGE_EXPRESSIONS],
+	// Релизы (Р307).
+	[Permission.PUBLISH_FILES, Permissions.PUBLISH_FILES],
 ];
 
 /** Права Fluxer, у которых есть пара у ядра: только их показывают редакторы ролей и каналов. */

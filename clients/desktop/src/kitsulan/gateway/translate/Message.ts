@@ -6,6 +6,7 @@ import type {ReactionEmojiData, TranslateContext} from '@app/kitsulan/gateway/tr
 import {memberFields} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {mayBeOffNode, rememberNodeCopy} from '@app/kitsulan/files/NodeCopies';
+import {rememberRelease} from '@app/kitsulan/releases/ReleaseMessages';
 import {id} from '@app/kitsulan/rest/Convert';
 import {
 	MessageAttachmentFlags,
@@ -244,9 +245,10 @@ export function wireMessagesNewestFirst(
 	return result;
 }
 
-/** Вид Fluxer: звонок (Р284), ответ или обычное. */
+/** Вид Fluxer: звонок (Р284), версия релиза (Р307), ответ или обычное. */
 function messageType(message: Message): number {
 	if (message.kind === MessageKind.CALL) return MessageTypes.CALL;
+	if (message.kind === MessageKind.RELEASE) return MessageTypes.KITSULAN_RELEASE;
 	return message.replyTo !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT;
 }
 
@@ -269,6 +271,9 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		mentions.push({...userCard(user), ...(member !== undefined && {member: memberFields(member)})});
 	}
 	const reply = message.replyTo;
+	// Версия релиза (Р307) — карточке, по id сообщения.
+	if (message.kind === MessageKind.RELEASE && message.release !== undefined)
+		rememberRelease(id(message.messageId), id(message.guildId), id(message.channelId), message.release);
 	return {
 		...base(headOf(message), known),
 		flags: message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0,

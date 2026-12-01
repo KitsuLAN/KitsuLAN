@@ -34,6 +34,7 @@ const KINDS: Readonly<Record<number, ChannelKind>> = {
 	[ChannelTypes.GUILD_TEXT]: ChannelKind.TEXT,
 	[ChannelTypes.GUILD_VOICE]: ChannelKind.VOICE,
 	[ChannelTypes.GUILD_CATEGORY]: ChannelKind.CATEGORY,
+	[ChannelTypes.GUILD_RELEASES]: ChannelKind.RELEASES,
 };
 
 export const notSupported = (request: BridgeRequest, what: string) =>

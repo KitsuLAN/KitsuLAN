@@ -16,6 +16,8 @@ import {getPostForum} from '@app/features/forum/utils/ForumChannelUtils';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {ThreadCreatedMessage, ThreadStarterMessage} from '@app/features/threads/components/ThreadSystemMessages';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
+// KitsuLAN: версия релиза (Р307).
+import {ReleaseMessage} from '@app/kitsulan/releases/ReleaseMessage';
 import {MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import type React from 'react';
 
@@ -49,6 +51,9 @@ export function getMessageComponent(message: Message, _channel: Channel): React.
 					data-flx="messaging.message-component-utils.get-message-component.recipient-remove-message"
 				/>
 			);
+		// KitsuLAN: версия релиза (Р307).
+		case MessageTypes.KITSULAN_RELEASE:
+			return <ReleaseMessage message={message} />;
 		case MessageTypes.CALL:
 			return (
 				<CallMessage

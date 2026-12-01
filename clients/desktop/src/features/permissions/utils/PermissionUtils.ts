@@ -308,6 +308,8 @@ function generateGuildTextPermissionSpec(i18n: I18n): PermissionSpec {
 			makePermissionEntry(i18n, Permissions.PIN_MESSAGES),
 			makePermissionEntry(i18n, Permissions.EMBED_LINKS),
 			makePermissionEntry(i18n, Permissions.ATTACH_FILES),
+			// KitsuLAN: релизы (Р307).
+			makePermissionEntry(i18n, Permissions.PUBLISH_FILES),
 			makePermissionEntry(i18n, Permissions.READ_MESSAGE_HISTORY),
 			makePermissionEntry(i18n, Permissions.MENTION_EVERYONE),
 			makePermissionEntry(i18n, Permissions.USE_EXTERNAL_EMOJIS),
@@ -385,6 +387,8 @@ function generateChannelTextPermissionSpec(i18n: I18n): PermissionSpec {
 			makePermissionEntry(i18n, Permissions.PIN_MESSAGES, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.EMBED_LINKS, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.ATTACH_FILES, {scope: 'channel'}),
+			// KitsuLAN: релизы (Р307).
+			makePermissionEntry(i18n, Permissions.PUBLISH_FILES, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.READ_MESSAGE_HISTORY, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.MENTION_EVERYONE, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.USE_EXTERNAL_EMOJIS, {scope: 'channel'}),
