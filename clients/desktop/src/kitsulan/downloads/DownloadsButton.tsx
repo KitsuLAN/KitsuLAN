@@ -57,13 +57,17 @@ const NO_SPACE = msg({
 	message: 'Not enough browser storage for this file',
 	comment: 'A download could not start: the browser storage has no room for the whole file.',
 });
-const LOCKED = msg({
-	message: 'Already downloading in another tab',
-	comment: 'A download could not start: another browser tab is downloading the same file.',
-});
 const SWARM_ONLY = msg({
 	message: 'The server has no copy — download it as a torrent',
 	comment: 'A download failed: the server keeps no copy of the file and nobody seeds it to the server.',
+});
+const NOT_FOUND = msg({
+	message: 'The file is no longer on the server',
+	comment: 'A download failed: the server has no such file any more (deleted or never uploaded there).',
+});
+const NO_ACCESS = msg({
+	message: 'No access to this file',
+	comment: 'A download failed: the server refused the access pass for this file.',
 });
 const FAILED = msg({
 	message: 'Download failed',
@@ -105,8 +109,11 @@ function status(i18n: I18n, item: DownloadItem): {text: string; problem: boolean
 			return {text: text(DONE, {total: sizes.total}), problem: false};
 		case 'failed':
 			if (item.reason === 'no_space') return {text: text(NO_SPACE), problem: true};
-			if (item.reason === 'locked') return {text: text(LOCKED), problem: true};
 			if (item.reason === 'swarm_only') return {text: text(SWARM_ONLY), problem: true};
+			if (item.reason === 'not_found') return {text: text(NOT_FOUND), problem: true};
+			if (item.reason === 'passport_forbidden' || item.reason === 'passport_invalid') {
+				return {text: text(NO_ACCESS), problem: true};
+			}
 			return {text: text(FAILED), problem: true};
 	}
 }

@@ -2,6 +2,8 @@
 // Загрузки больших файлов (Р304) в окне: список для панели загрузок, пропуск в рой для воркера,
 // сохранение готового на диск. Качает воркер (`DownloadWorker.ts`): проверяет каждую группу по адресу
 // файла и пишет в OPFS; после перезагрузки страницы загрузки остаются в списке и продолжаются с места.
+// Во всех вкладках и фреймах учётных записей список один (Р305): загрузку качает одна вкладка, остальные
+// видят её ход и управляют ею через свои воркеры.
 //
 // «Скачать» у большого вложения идёт сюда, а не прямой ссылкой: так файл в гигабайты не начинается
 // заново после обрыва, а испорченный кусок не попадает на диск.
@@ -161,7 +163,14 @@ class Downloads {
 		switch (message.type) {
 			case 'progress': {
 				const item = this.items.get(message.hex);
-				if (item === undefined) return;
+				if (item === undefined) {
+					// Загрузка другой вкладки, о которой это окно ещё не знало.
+					const {meta} = message;
+					if (meta === undefined || meta.instance !== RuntimeConfig.apiEndpoint) return;
+					const {verified, state, reason} = message;
+					this.items.set(meta.hex, {meta, verified, state, reason, rate: 0, seenAtMs: Date.now()});
+					return;
+				}
 				const now = Date.now();
 				const seconds = (now - item.seenAtMs) / 1_000;
 				let rate = 0;
@@ -178,6 +187,9 @@ class Downloads {
 				});
 				return;
 			}
+			case 'removed':
+				this.items.delete(message.hex);
+				return;
 			case 'need_pass': {
 				const item = this.items.get(message.hex);
 				if (item === undefined) return;
@@ -187,10 +199,10 @@ class Downloads {
 				return;
 			}
 			case 'list':
-				for (const {meta, verified, done} of message.downloads) {
+				for (const {meta, verified, state, reason} of message.downloads) {
 					// Загрузки других серверов из той же OPFS — не наши: пропуск к ним у другой учётной записи.
 					if (meta.instance !== RuntimeConfig.apiEndpoint || this.items.has(meta.hex)) continue;
-					this.items.set(meta.hex, {meta, verified, state: done ? 'done' : 'paused', rate: 0, seenAtMs: Date.now()});
+					this.items.set(meta.hex, {meta, verified, state, reason, rate: 0, seenAtMs: Date.now()});
 				}
 				return;
 		}
