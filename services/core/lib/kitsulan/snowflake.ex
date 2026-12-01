@@ -7,14 +7,20 @@ defmodule Kitsulan.Snowflake do
       биты 21–12  — номер узла (10 бит)
       биты 11–0   — счётчик в миллисекунде (12 бит)
 
-  Генератор без блокировок: состояние — одно 64-битное `:atomics`, в нём
-  упакованы последняя выданная миллисекунда и счётчик; новое значение
-  ставится через `compare_exchange`. Номер узла задаётся один раз при старте
+  Генератор без блокировок: состояние — `:atomics`, в первой ячейке
+  упакованы последняя выданная миллисекунда и счётчик (новое значение
+  ставится через `compare_exchange`), во второй — отметка «выдано до»
+  (`Kitsulan.Snowflake.Lease`). Номер узла задаётся один раз при старте
   (`init!/1`).
 
-  Если часы ушли назад, генератор продолжает с последней выданной
-  миллисекунды и ждёт настоящего времени, только когда кончится счётчик:
-  повторов не бывает, а скачок часов NTP не останавливает выдачу id.
+  Часы ушли назад — генератор продолжает с последней выданной миллисекунды,
+  а кончился её счётчик — берёт следующую, не дожидаясь часов (Р295): id
+  растут и не повторяются, выдача не встаёт. Время в id тогда уходит вперёд
+  настоящего на 1 мс за 4096 id, пока часы не догонят.
+
+  Id со временем позже отметки «выдано до» не выдаются: сначала отметка
+  сдвигается вперёд и записывается на диск. После перезапуска генератор
+  продолжает после неё — отставшие часы не повторят выданные до сбоя id.
   """
 
   import Bitwise
@@ -63,11 +69,12 @@ defmodule Kitsulan.Snowflake do
 
   @doc """
   Готовит генератор для узла `node`. Вызывается один раз при старте
-  приложения, до первого `next_id/0`.
+  приложения, до первого `next_id/0`; отметку «выдано до» ставит
+  `Kitsulan.Snowflake.Lease`, без неё id не выдаются.
   """
   @spec init!(non_neg_integer()) :: :ok
   def init!(node) when is_integer(node) and node in 0..@max_node do
-    state = :atomics.new(1, signed: false)
+    state = :atomics.new(2, signed: false)
     :persistent_term.put(@state_key, {state, node})
   end
 
@@ -85,22 +92,70 @@ defmodule Kitsulan.Snowflake do
   defp next_id(state, node) do
     last = :atomics.get(state, 1)
     last_ts = last >>> @seq_bits
-    last_seq = last &&& @max_seq
-    now_ts = System.os_time(:millisecond) - @epoch_ms
 
-    cond do
-      now_ts > last_ts ->
-        claim(state, node, last, now_ts, 0)
-
-      last_seq < @max_seq ->
-        # Та же миллисекунда или часы ушли назад: продолжаем с последней.
-        claim(state, node, last, last_ts, last_seq + 1)
-
-      true ->
-        # Счётчик миллисекунды кончился: ждём следующую.
+    case step(last_ts, last &&& @max_seq, System.os_time(:millisecond) - @epoch_ms) do
+      :wait ->
         wait_past(last_ts)
         next_id(state, node)
+
+      {ts, seq} ->
+        if ts > :atomics.get(state, 2) do
+          reserve!(ts)
+          next_id(state, node)
+        else
+          claim(state, node, last, ts, seq)
+        end
     end
+  end
+
+  @doc false
+  # Следующие миллисекунда и счётчик после выданных `last_ts`, `last_seq` при
+  # часах `now_ts` (всё — от эпохи); `:wait` — ждать следующей миллисекунды.
+  @spec step(integer(), non_neg_integer(), integer()) ::
+          {non_neg_integer(), non_neg_integer()} | :wait
+  def step(last_ts, last_seq, now_ts) do
+    cond do
+      now_ts > last_ts -> {now_ts, 0}
+      # Та же миллисекунда или часы позади: продолжаем с последней.
+      last_seq < @max_seq -> {last_ts, last_seq + 1}
+      # Часы позади, счётчик кончился — следующая, не дожидаясь часов (Р295).
+      now_ts < last_ts -> {last_ts + 1, 0}
+      # Та же миллисекунда, счётчик кончился — ждём следующую.
+      true -> :wait
+    end
+  end
+
+  defp reserve!(ts) do
+    case Kitsulan.Snowflake.Lease.reserve(ts) do
+      :ok -> :ok
+      {:error, reason} -> raise "Snowflake: отметку «выдано до» не записать — #{inspect(reason)}"
+    end
+  end
+
+  @doc false
+  # Для `Kitsulan.Snowflake.Lease` при старте: продолжать после отметки
+  # `floor_ts` (мс от эпохи) — она же действующая отметка.
+  @spec put_floor(non_neg_integer()) :: :ok
+  def put_floor(floor_ts) do
+    {state, _node} = :persistent_term.get(@state_key)
+    raise_last(state, floor_ts <<< @seq_bits ||| @max_seq)
+    put_reserved(floor_ts)
+  end
+
+  @doc false
+  # Для `Kitsulan.Snowflake.Lease`: отметка записана на диск.
+  @spec put_reserved(non_neg_integer()) :: :ok
+  def put_reserved(reserved_ts) do
+    {state, _node} = :persistent_term.get(@state_key)
+    :atomics.put(state, 2, reserved_ts)
+  end
+
+  defp raise_last(state, floor) do
+    last = :atomics.get(state, 1)
+
+    if last < floor and :atomics.compare_exchange(state, 1, last, floor) != :ok,
+      do: raise_last(state, floor),
+      else: :ok
   end
 
   defp claim(state, node, last, ts, seq) when ts <= @max_timestamp do

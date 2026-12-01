@@ -66,6 +66,23 @@ defmodule Kitsulan.SnowflakeTest do
       assert MapSet.size(MapSet.new(ids)) == 80_000
     end
 
+    test "шаг: новая миллисекунда, счётчик, часы позади — без ожидания (Р295)" do
+      max = 4095
+      # Часы впереди — их миллисекунда с нуля.
+      assert Snowflake.step(100, 7, 105) == {105, 0}
+
+      # Та же миллисекунда — счётчик дальше; кончился — ждать следующей.
+      assert Snowflake.step(100, 7, 100) == {100, 8}
+      assert Snowflake.step(100, max, 100) == :wait
+
+      # Часы позади — с последней миллисекунды; кончился счётчик — следующая сразу.
+      assert Snowflake.step(100, 7, 40) == {100, 8}
+      assert Snowflake.step(100, max, 40) == {101, 0}
+
+      # Часы до эпохи (плата без часов с батарейкой) — то же.
+      assert Snowflake.step(100, max, -5_000) == {101, 0}
+    end
+
     test "неверный номер узла отвергается" do
       assert_raise ArgumentError, fn -> Snowflake.init!(1024) end
       assert_raise ArgumentError, fn -> Snowflake.init!(-1) end
