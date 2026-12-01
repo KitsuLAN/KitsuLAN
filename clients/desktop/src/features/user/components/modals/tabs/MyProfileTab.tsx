@@ -536,10 +536,13 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 				);
 				ToastCommands.createToast({type: 'success', children: i18n._(COMMUNITY_PROFILE_UPDATED_DESCRIPTOR)});
 			} else {
-				// KitsuLAN: без подробного профиля (Capabilities.profileDetails) у ядра есть только имя.
+				// KitsuLAN: без подробного профиля (Capabilities.profileDetails) у ядра имя, «о себе» и
+				// местоимения (Capabilities.profileAbout, Р293).
 				const updateData: Record<string, unknown> = KitsulanCapabilities.profileDetails
 					? {bio: data.bio, global_name: data.global_name, pronouns: data.pronouns, accent_color: data.accent_color}
-					: {global_name: data.global_name};
+					: KitsulanCapabilities.profileAbout
+						? {bio: data.bio, global_name: data.global_name, pronouns: data.pronouns}
+						: {global_name: data.global_name};
 				assignProfileAssetUploadPatch(updateData, 'avatar', avatarAsset);
 				assignProfileAssetUploadPatch(updateData, 'banner', bannerAsset);
 				// KitsuLAN: часового пояса в профиле ядра нет.
@@ -882,8 +885,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											/>
 										</div>
 									)}
-									{/* KitsuLAN: местоимений, часового пояса, цвета и «о себе» нет (Capabilities.profileDetails). */}
-									{KitsulanCapabilities.profileDetails && (
+									{/* KitsuLAN: местоимения и «о себе» — Capabilities.profileAbout (Р293); часового пояса и цвета нет. */}
+									{KitsulanCapabilities.profileAbout && (
 									<div data-flx="user.my-profile-tab.my-profile-tab-component.div--3">
 										<Input
 											data-flx="user.my-profile-tab.my-profile-tab-component.input--3"
@@ -958,7 +961,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 										/>
 									</div>
 									)}
-									{KitsulanCapabilities.profileDetails && (
+									{KitsulanCapabilities.profileAbout && (
 									<div
 										className={isPerGuildProfile && !hasPerGuildProfiles ? styles.opacityHalf : ''}
 										data-flx="user.my-profile-tab.my-profile-tab-component.opacity-half--2"

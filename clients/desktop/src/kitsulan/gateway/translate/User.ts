@@ -8,7 +8,7 @@ import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import {UserAuthenticatorTypes} from '@fluxer/constants/src/UserConstants';
 import type {UserPartial, UserPrivate} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {PresenceStatus} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
-import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import type {ProfileAbout, User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 
 export const userCard = (user: User): UserPartial => userPartial(user);
 
@@ -25,13 +25,19 @@ export const unknownUser = (userId: bigint): UserPartial => ({...userPartial(und
  * Своя учётная запись. Почты, премиума и возраста у KitsuLAN нет: поля Fluxer — нейтральные,
  * учётная запись подтверждена и с паролем (Р8), чтобы Fluxer не просил «закрепить» её. Когда сменён
  * пароль, карточка ядра не знает: оно приходит из `GetAccount` (`passwordChangedAtMs`), иначе — null.
- * Второй фактор — код из приложения (Ш5.5а): `totpEnabled` из `Synced` или `GetAccount`.
+ * Второй фактор — код из приложения (Ш5.5а): `totpEnabled` из `Synced` или `GetAccount`. «О себе» и
+ * местоимения (Р293) — не в карточке, а рядом: `about` из `Synced`, `GetAccount` или `UpdateProfile`.
  */
-export function selfUser(user: User, passwordChangedAtMs = 0n, totpEnabled = false): UserPrivate {
+export function selfUser(
+	user: User,
+	passwordChangedAtMs = 0n,
+	totpEnabled = false,
+	about?: ProfileAbout,
+): UserPrivate {
 	return {
 		...userCard(user),
-		bio: null,
-		pronouns: null,
+		bio: about?.bio || null,
+		pronouns: about?.pronouns || null,
 		banner: userBanner(user),
 		accent_color: null,
 		is_staff: false,
@@ -76,16 +82,19 @@ export function selfUser(user: User, passwordChangedAtMs = 0n, totpEnabled = fal
 
 /**
  * Своя карточка для обновления, а не для снимка: без времени смены пароля — Fluxer оставит то, что
- * узнал из `GetAccount`, а не затрёт его null.
+ * узнал из `GetAccount`, а не затрёт его null. «О себе» и местоимения — так же: в карточке события их
+ * нет (Р293), и пустые затёрли бы известные.
  */
 export function selfUpdate(
 	user: User,
-): Omit<UserPrivate, 'password_last_changed_at' | 'mfa_enabled' | 'authenticator_types'> {
+): Omit<UserPrivate, 'password_last_changed_at' | 'mfa_enabled' | 'authenticator_types' | 'bio' | 'pronouns'> {
 	// Второго фактора карточка тоже не знает: его приносит `AccountSecurityUpdated` (Ш5.5а).
 	const {
 		password_last_changed_at: _password,
 		mfa_enabled: _mfa,
 		authenticator_types: _authenticators,
+		bio: _bio,
+		pronouns: _pronouns,
 		...rest
 	} = selfUser(user);
 	return rest;
