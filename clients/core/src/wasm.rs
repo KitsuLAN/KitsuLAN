@@ -347,6 +347,121 @@ async fn post_proto(url: &str, token: &str, body: &[u8]) -> Result<Vec<u8>, Fetc
     Ok(Uint8Array::new(&buffer).to_vec())
 }
 
+/// Загрузка большого файла для воркера загрузок (Р304): планировщик и проверка ответов узла — см.
+/// `download::Download`. Байтовые смещения — числа JS (до 2^53).
+#[wasm_bindgen]
+pub struct DownloadCore {
+    inner: crate::download::Download,
+}
+
+#[wasm_bindgen]
+impl DownloadCore {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        root: &[u8],
+        size: f64,
+        snapshot: Option<Vec<u8>>,
+        now: f64,
+    ) -> Result<DownloadCore, JsError> {
+        crate::download::Download::new(root, size as u64, snapshot.as_deref(), now as u64)
+            .map(|inner| DownloadCore { inner })
+            .map_err(|reason| JsError::new(&reason))
+    }
+
+    #[wasm_bindgen(js_name = addSource)]
+    pub fn add_source(&mut self, source: u32, now: f64) {
+        self.inner.add_source(source, now as u64);
+    }
+
+    pub fn tick(&mut self, now: f64) {
+        self.inner.tick(now as u64);
+    }
+
+    /// Шаги: `{kind: 'request' | 'shorten' | 'done' | 'give_up', source?, start?, end?}`.
+    pub fn poll(&mut self) -> js_sys::Array {
+        let steps = js_sys::Array::new();
+        for step in self.inner.poll() {
+            let item = Object::new();
+            let set = |key: &str, value: JsValue| {
+                let _ = Reflect::set(&item, &JsValue::from_str(key), &value);
+            };
+            match step {
+                crate::download::Step::Request { source, start, end } => {
+                    set("kind", "request".into());
+                    set("source", source.into());
+                    set("start", (start as f64).into());
+                    set("end", (end as f64).into());
+                }
+                crate::download::Step::Shorten { source, end } => {
+                    set("kind", "shorten".into());
+                    set("source", source.into());
+                    set("end", (end as f64).into());
+                }
+                crate::download::Step::Done => set("kind", "done".into()),
+                crate::download::Step::GiveUp => set("kind", "give_up".into()),
+            }
+            steps.push(&item);
+        }
+        steps
+    }
+
+    /// Ещё байты ответа источника: проверенные группы `[{offset, data}]` — записать с их смещений.
+    /// Ошибка — байты не те: запрос оборвать, остаток попросится снова.
+    pub fn receive(
+        &mut self,
+        source: u32,
+        bytes: &[u8],
+        now: f64,
+    ) -> Result<js_sys::Array, JsError> {
+        let pieces = self
+            .inner
+            .receive(source, bytes, now as u64)
+            .map_err(|reason| JsError::new(&reason))?;
+        let out = js_sys::Array::new();
+        for piece in pieces {
+            let item = Object::new();
+            let _ = Reflect::set(&item, &"offset".into(), &(piece.offset as f64).into());
+            let _ = Reflect::set(
+                &item,
+                &"data".into(),
+                &js_sys::Uint8Array::from(piece.data.as_slice()),
+            );
+            out.push(&item);
+        }
+        Ok(out)
+    }
+
+    /// Ответ источника кончился (и не оборван драйвером).
+    pub fn end(&mut self, source: u32, now: f64) {
+        self.inner.end(source, now as u64);
+    }
+
+    /// Запрос не удался: `kind` — `broken`, `busy` (с `retry_after_ms`) или `refused`.
+    pub fn fail(&mut self, source: u32, kind: &str, retry_after_ms: f64, now: f64) {
+        let failure = match kind {
+            "busy" => crate::download::Failure::Busy {
+                retry_after_ms: retry_after_ms as u64,
+            },
+            "refused" => crate::download::Failure::Refused,
+            _ => crate::download::Failure::Broken,
+        };
+        self.inner.fail(source, failure, now as u64);
+    }
+
+    pub fn snapshot(&self) -> Vec<u8> {
+        self.inner.snapshot()
+    }
+
+    #[wasm_bindgen(js_name = verifiedBytes)]
+    pub fn verified_bytes(&self) -> f64 {
+        self.inner.verified_bytes() as f64
+    }
+
+    pub fn size(&self) -> f64 {
+        self.inner.size() as f64
+    }
+}
+
 /// Доказывает ли ответ узла Kitsunebi `…/size-proof`, что файл с этим адресом такого размера (Р303).
 #[wasm_bindgen(js_name = verifySize)]
 pub fn verify_size(root: &[u8], size: u64, proof: &[u8]) -> bool {
