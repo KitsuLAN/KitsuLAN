@@ -133,10 +133,10 @@ defmodule KitsulanWeb.Gateway.Wire do
   @doc "Снимок гильдии глазами участника; `pts` каналов — из базы."
   def guild_snapshot(snapshot) do
     guild_id = snapshot.guild.id
-    text_ids = for c <- snapshot.channels, c.kind == :text, do: c.id
+    stream_ids = for c <- snapshot.channels, Kitsulan.Guilds.Channel.messages?(c.kind), do: c.id
 
     states =
-      Repo.all(from s in ChannelState, where: s.channel_id in ^text_ids)
+      Repo.all(from s in ChannelState, where: s.channel_id in ^stream_ids)
       |> Map.new(&{&1.channel_id, &1})
 
     %GW.GuildSnapshot{
@@ -155,7 +155,7 @@ defmodule KitsulanWeb.Gateway.Wire do
       lobby: snapshot.lobby.page,
       voice_states: Enum.map(snapshot.voice_states, &voice_state/1),
       channel_states:
-        for id <- text_ids do
+        for id <- stream_ids do
           state = Map.get(states, id, %ChannelState{channel_id: id, pts: 0, last_message_id: 0})
           Proto.channel_state(state, guild_id)
         end

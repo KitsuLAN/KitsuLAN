@@ -234,6 +234,9 @@ message GetInstanceInfoResponse {
   // Значок и фон экрана входа (Р291) — до входа: адрес с паспортом на чтение
   // ровно этого файла, на час. Картинки нет — нет и записи.
   repeated kitsulan.common.v1.PublicImage public_images = 12;
+  // Публичные файлы (Р307) включены администратором: в каналах «Релизы»
+  // можно публиковать. Нет — клиент прячет публикацию.
+  bool public_files = 13;
 }
 
 message SetupInstanceRequest {

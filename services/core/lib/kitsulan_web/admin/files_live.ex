@@ -14,7 +14,7 @@ defmodule KitsulanWeb.Admin.FilesLive do
 
   import Ecto.Query
 
-  alias Kitsulan.{Admin, Error, Health, Repo}
+  alias Kitsulan.{Admin, Error, Health, Releases, Repo}
   alias Kitsulan.Files.{Holds, Node, Placement}
   alias Kitsulan.Guilds.{Channel, Guild, Role}
   alias Kitsulan.Identity.User
@@ -22,6 +22,9 @@ defmodule KitsulanWeb.Admin.FilesLive do
   @top 10
   @mib 1024 * 1024
   @gib 1024 * @mib
+
+  # Выключатели формы «Настройки файлов» (Р299, Р307).
+  @file_switches ~w(link_previews public_files)
 
   # Поля формы «Настройки файлов»: настройка, единица в форме.
   @file_settings [
@@ -57,6 +60,7 @@ defmodule KitsulanWeb.Admin.FilesLive do
       top_guilds: with_records(guilds, Guild),
       rules: Placement.get().rules |> describe_rules(),
       settings: Admin.settings(),
+      public_releases: with_guilds(Releases.list()),
       files_url: Kitsulan.Files.url(),
       internal_url:
         case Kitsulan.Files.internal_base() do
@@ -67,6 +71,18 @@ defmodule KitsulanWeb.Admin.FilesLive do
   end
 
   defp actor(socket), do: {:panel, socket.assigns.admin.id}
+
+  defp with_guilds(releases) do
+    names =
+      Repo.all(
+        from g in Guild,
+          where: g.id in ^Enum.map(releases, & &1.guild_id),
+          select: {g.id, g.name}
+      )
+      |> Map.new()
+
+    for release <- releases, do: Map.put(release, :guild, names[release.guild_id])
+  end
 
   defp with_records(rows, schema) do
     records = Repo.all(from r in schema, where: r.id in ^Enum.map(rows, &elem(&1, 0)))
@@ -96,12 +112,12 @@ defmodule KitsulanWeb.Admin.FilesLive do
         else: ["large_attachment_bytes"]
 
     changes = Enum.sort_by(changes, fn {name, _, _} -> if name in order, do: 0, else: 1 end)
-    previews = if params["link_previews"] == "true", do: "true", else: "false"
 
-    previews =
-      if previews != to_string(current["link_previews"]),
-        do: [{"link_previews", previews}],
-        else: []
+    switches =
+      for name <- @file_switches,
+          value = if(params[name] == "true", do: "true", else: "false"),
+          value != to_string(current[name]),
+          do: {name, value}
 
     result =
       Enum.reduce_while(changes, :ok, fn {name, unit, raw}, :ok ->
@@ -114,18 +130,30 @@ defmodule KitsulanWeb.Admin.FilesLive do
       end)
 
     result =
-      with :ok <- result,
-           [{name, value}] <- previews,
-           {:ok, _} <- Admin.set_setting(actor(socket), name, value) do
-        :ok
-      else
-        [] -> :ok
-        error -> error
-      end
+      Enum.reduce_while(switches, result, fn
+        {name, value}, :ok ->
+          case Admin.set_setting(actor(socket), name, value) do
+            {:ok, _} -> {:cont, :ok}
+            error -> {:halt, error}
+          end
+
+        _switch, error ->
+          {:halt, error}
+      end)
 
     case result do
       :ok ->
         {:noreply, socket |> put_flash(:info, t(:saved)) |> assign_core()}
+
+      {:error, %Error{} = error} ->
+        {:noreply, socket |> put_flash(:error, error.message) |> assign_core()}
+    end
+  end
+
+  def handle_event("withdraw_release", %{"guild" => guild, "name" => name}, socket) do
+    case Admin.withdraw_release(actor(socket), String.to_integer(guild), name) do
+      {:ok, _pts} ->
+        {:noreply, socket |> put_flash(:info, t(:release_withdrawn_flash)) |> assign_core()}
 
       {:error, %Error{} = error} ->
         {:noreply, socket |> put_flash(:error, error.message) |> assign_core()}
@@ -457,8 +485,53 @@ defmodule KitsulanWeb.Admin.FilesLive do
                 hint={t(:link_previews_hint)}
               />
             </div>
+            <div class="@lg:col-span-2">
+              <.form_field
+                name="public_files"
+                type="checkbox"
+                label={t(:public_files)}
+                value={@settings["public_files"]}
+                hint={t(:public_files_hint)}
+              />
+            </div>
             <div class="@lg:col-span-2"><.button type="submit" variant={:primary}>{t(:save)}</.button></div>
           </form>
+        </.section_card>
+      </div>
+
+      <div class="mt-4">
+        <.section_card id="releases" title={t(:releases_title)} description={t(:releases_intro)}>
+          <p :if={@public_releases == []} class="text-sm text-neutral-500">{t(:releases_empty)}</p>
+          <.table
+            :if={@public_releases != []}
+            id="public-releases"
+            rows={@public_releases}
+            row_id={&"release-#{&1.guild_id}-#{&1.name}"}
+          >
+            <:col :let={r} label={t(:col_release)}>
+              <span class="font-medium">{r.name}</span>
+              <span class="text-neutral-500"> · {r.guild || r.guild_id}</span>
+            </:col>
+            <:col :let={r} label={t(:col_release_seq)}>{r.seq}</:col>
+            <:col :let={r} label={t(:col_release_files)}>
+              {t(:count_bytes, count: r.files, bytes: size_text(r.bytes))}
+            </:col>
+            <:col :let={r} label={t(:col_release_state)}>
+              {if r.withdrawn, do: t(:release_withdrawn), else: t(:release_published)}
+            </:col>
+            <:col :let={r} label="">
+              <.button
+                :if={not r.withdrawn}
+                variant={:danger}
+                phx-click="withdraw_release"
+                phx-value-guild={r.guild_id}
+                phx-value-name={r.name}
+                data-confirm={t(:release_withdraw_confirm)}
+              >
+                {t(:release_withdraw)}
+              </.button>
+            </:col>
+          </.table>
         </.section_card>
       </div>
 

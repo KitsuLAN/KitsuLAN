@@ -1086,7 +1086,7 @@ defmodule Kitsulan.Guilds.Commands do
       else: {:error, Error.invalid(field, "название: от 1 до #{max} символов")}
   end
 
-  defp check_kind(kind) when kind in [:text, :voice, :category], do: :ok
+  defp check_kind(kind) when kind in [:text, :voice, :category, :releases], do: :ok
   defp check_kind(_kind), do: {:error, Error.invalid("kind", "неизвестный вид канала")}
 
   defp check_parent(_state, _kind, nil), do: :ok

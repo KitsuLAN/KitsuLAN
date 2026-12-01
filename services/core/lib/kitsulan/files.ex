@@ -449,6 +449,15 @@ defmodule Kitsulan.Files do
   defp keep(_base, file, _hold), do: {:ok, file}
 
   @doc """
+  Поставить ссылку на файл неймспейса (Р205) — без сведений для сообщения: ответ узла (`size`,
+  `mime`, `meta`). Нет файла — `invalid_argument`.
+  """
+  @spec reference(String.t(), binary()) :: {:ok, map()} | {:error, Error.t()}
+  def reference(namespace, hash) do
+    with {:ok, base} <- internal_base(), do: call(base, namespace, hash, "ref")
+  end
+
+  @doc """
   Удержание файла на узле (Ш6г): `%{pin: true | false}` — закреп и его снятие (Р229), `%{until:
   unix}` — срок. Ответ узла — `{:ok, %{"on_node" => …}}`: есть ли копия.
   """
@@ -486,10 +495,13 @@ defmodule Kitsulan.Files do
   defp gone_ok({:error, %Error{code: :invalid_argument}}), do: :ok
   defp gone_ok(error), do: error
 
-  @doc "Подписать паспорт ключом инстанса: JWT, EdDSA."
-  @spec sign(map()) :: String.t()
-  def sign(claims) do
-    header = encode(%{"alg" => "EdDSA", "typ" => "JWT"})
+  @doc """
+  Подписать ключом инстанса: JWS, EdDSA. `typ` — `JWT` у паспорта, `kitsunebi-release` у указателя
+  релиза (Р307, `Kitsulan.Files.Public`): узел по нему не примет одно за другое.
+  """
+  @spec sign(map(), String.t()) :: String.t()
+  def sign(claims, typ \\ "JWT") do
+    header = encode(%{"alg" => "EdDSA", "typ" => typ})
     payload = claims |> Map.put("iss", issuer()) |> encode()
     input = header <> "." <> payload
     input <> "." <> Base.url_encode64(Key.sign(input), padding: false)

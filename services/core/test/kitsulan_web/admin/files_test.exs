@@ -35,6 +35,13 @@ defmodule KitsulanWeb.Admin.FakeNode do
     reply(conn, "node:settings", &settings/1)
   end
 
+  # Указатель релиза (Р307): узел принимает его без паспорта — проверяет подпись сам.
+  put "/v1/public/releases" do
+    {:ok, token, conn} = read_body(conn)
+    Agent.update(:fake_node, &%{&1 | calls: [{:pointer, token} | &1.calls]})
+    conn |> put_resp_content_type("application/json") |> send_resp(200, ~s({"seq":2}))
+  end
+
   defp reply(conn, action, build) do
     state = Agent.get(:fake_node, & &1)
 
@@ -396,6 +403,65 @@ defmodule KitsulanWeb.Admin.FilesTest do
     {:ok, _view, html} = live(conn, ~p"/admin/journal")
     assert html =~ "Бюджет узла файлов"
     assert html =~ "узел Kitsunebi"
+  end
+
+  test "публичные релизы: выключатель, список и снятие с публикации в журнал",
+       %{conn: conn} = ctx do
+    fake_node()
+    now = DateTime.utc_now()
+
+    Repo.insert_all("releases", [
+      %{
+        guild_id: ctx.guild_id,
+        name: "Сборка",
+        channel_id: ctx.public,
+        seq: 1,
+        manifest: :binary.copy(<<7>>, 32),
+        inserted_at: now,
+        updated_at: now
+      }
+    ])
+
+    Repo.insert_all("release_files", [
+      %{
+        guild_id: ctx.guild_id,
+        name: "Сборка",
+        seq: 1,
+        blake3: :binary.copy(<<7>>, 32),
+        size: 700
+      },
+      %{
+        guild_id: ctx.guild_id,
+        name: "Сборка",
+        seq: 1,
+        blake3: :binary.copy(<<8>>, 32),
+        size: 800
+      }
+    ])
+
+    {:ok, view, html} = live(conn, ~p"/admin/files")
+    assert html =~ "Публичные файлы"
+    releases = view |> element("#public-releases") |> render()
+    assert releases =~ "Сборка"
+    assert releases =~ "опубликован"
+
+    html =
+      view
+      |> element(~s(#public-releases button[phx-value-name="Сборка"]))
+      |> render_click()
+
+    assert html =~ "Релиз снят с публикации."
+    assert view |> element("#public-releases") |> render() =~ "снят"
+
+    [{:pointer, token}] = for {:pointer, _} = call <- Agent.get(:fake_node, & &1.calls), do: call
+    [_, claims64, _] = String.split(token, ".")
+    claims = Jason.decode!(Base.url_decode64!(claims64, padding: false))
+    assert %{"name" => "Сборка", "seq" => 2, "withdrawn" => true} = claims
+
+    assert Repo.aggregate(from(r in "file_releases"), :count) == 2
+    assert [entry] = Audit.entries(:instance, kind: "release.withdraw")
+    assert entry.source == :panel
+    assert entry.changes == %{"release" => ["Сборка", nil]}
   end
 
   test "очередь ядра: сколько ждёт и самая старая", %{conn: conn} do

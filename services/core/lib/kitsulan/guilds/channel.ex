@@ -4,12 +4,12 @@ defmodule Kitsulan.Guilds.Channel do
 
   @type t :: %__MODULE__{}
 
-  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–3 —
-  # значения guild.v1.ChannelKind.
+  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–4 —
+  # значения guild.v1.ChannelKind; «Релизы» (Р307) — сообщения-версии релизов.
   schema "guild_channels" do
     field :guild_id, :id
     field :parent_id, :id
-    field :kind, Ecto.Enum, values: [text: 1, voice: 2, category: 3]
+    field :kind, Ecto.Enum, values: [text: 1, voice: 2, category: 3, releases: 4]
     field :name, :string
     field :topic, :string, default: ""
     field :position, :integer, default: 0
@@ -31,4 +31,8 @@ defmodule Kitsulan.Guilds.Channel do
     field :overwrites, {:array, :any}, virtual: true, default: []
     timestamps()
   end
+
+  @doc "Есть ли у канала вида `kind` сообщения: текстовый и «Релизы» (Р307)."
+  @spec messages?(atom()) :: boolean()
+  def messages?(kind), do: kind in [:text, :releases]
 end

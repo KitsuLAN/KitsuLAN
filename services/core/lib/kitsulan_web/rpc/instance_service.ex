@@ -132,6 +132,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        static_url: info.static_url,
        files_url: info.files_url,
        voice: info.voice,
+       public_files: info.public_files,
        public_images: Proto.public_images([info.icon_blake3, info.background_blake3])
      }}
   end

@@ -406,7 +406,8 @@ defmodule Kitsulan.Guilds do
     end)
   end
 
-  defp check_initial_kind(kind, _field) when kind in [:text, :voice, :category], do: :ok
+  defp check_initial_kind(kind, _field) when kind in [:text, :voice, :category, :releases],
+    do: :ok
 
   defp check_initial_kind(_kind, field),
     do: {:error, Error.invalid(field <> ".kind", "неизвестный вид канала")}

@@ -94,7 +94,8 @@ defmodule Kitsulan.Instance do
       setup_required: setup_required?(settings),
       static_url: Application.get_env(:kitsulan, :static_url, ""),
       files_url: Kitsulan.Files.url() || "",
-      voice: Kitsulan.Voice.enabled?()
+      voice: Kitsulan.Voice.enabled?(),
+      public_files: settings.public_files and Kitsulan.Files.url() != nil
     }
   end
 

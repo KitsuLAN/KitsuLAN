@@ -39,6 +39,9 @@ defmodule Kitsulan.Instance.Settings do
     field :large_quota_user_bytes, :integer, default: 8 * 1024 * 1024 * 1024
     field :large_quota_guild_bytes, :integer, default: 32 * 1024 * 1024 * 1024
     field :link_previews, :boolean, default: true
+
+    # Публичные файлы (Р307): каналы «Релизы» сообществ публикуют файлы, читаемые без входа.
+    field :public_files, :boolean, default: false
     timestamps()
   end
 

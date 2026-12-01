@@ -20,6 +20,7 @@ defmodule Kitsulan.Message.V1.MessageKind do
 
   field :MESSAGE_KIND_UNSPECIFIED, 0
   field :MESSAGE_KIND_CALL, 1
+  field :MESSAGE_KIND_RELEASE, 2
 end
 
 defmodule Kitsulan.Message.V1.Attachment do
@@ -108,6 +109,31 @@ defmodule Kitsulan.Message.V1.Message do
   field :kind, 17, type: Kitsulan.Message.V1.MessageKind, enum: true
   field :call, 18, type: Kitsulan.Message.V1.CallInfo
   field :stickers, 19, repeated: true, type: Kitsulan.Message.V1.MessageSticker
+  field :release, 20, type: Kitsulan.Message.V1.ReleaseInfo
+end
+
+defmodule Kitsulan.Message.V1.ReleaseInfo do
+  @moduledoc """
+  Версия релиза в канале «Релизы» (Р307, `release.v1`): что опубликовало это
+  сообщение. Список файлов с путями — в манифесте: его и файлы узел отдаёт без
+  входа (`{files_url}/v1/public/{blake3}`).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ReleaseInfo",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, type: :string
+  field :version, 2, type: :string
+  field :notes, 3, type: :string
+  field :seq, 4, type: :uint64
+  field :manifest, 5, type: :bytes
+  field :file_count, 6, type: :uint32, json_name: "fileCount"
+  field :size_bytes, 7, type: :uint64, json_name: "sizeBytes"
+  field :namespace, 8, type: :string
+  field :superseded, 9, type: :bool
+  field :withdrawn, 10, type: :bool
 end
 
 defmodule Kitsulan.Message.V1.MessageSticker do

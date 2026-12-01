@@ -458,13 +458,34 @@ defmodule Kitsulan.Admin do
     "large_attachment_bytes" => {:large_attachment_bytes, {:bytes, @mib, @tib}},
     "large_quota_user_bytes" => {:large_quota_user_bytes, {:bytes, @mib, 1024 * @tib}},
     "large_quota_guild_bytes" => {:large_quota_guild_bytes, {:bytes, @mib, 1024 * @tib}},
-    "link_previews" => {:link_previews, :boolean}
+    "link_previews" => {:link_previews, :boolean},
+    "public_files" => {:public_files, :boolean}
   }
+
+  @doc """
+  Снять релиз сообщества с публикации (Р307) — из панели: отзывающий указатель, файлы всех версий
+  уходят с узла; в журнал инстанса.
+  """
+  @spec withdraw_release(Audit.actor(), non_neg_integer(), String.t()) ::
+          {:ok, non_neg_integer()} | {:error, Error.t()}
+  def withdraw_release(actor, guild_id, name) do
+    with {:ok, pts} <- Kitsulan.Releases.withdraw_by_admin(guild_id, name) do
+      Audit.instance!(actor, %{
+        kind: "release.withdraw",
+        target_kind: "guild",
+        target_id: guild_id,
+        changes: %{"release" => [name, nil]}
+      })
+
+      {:ok, pts}
+    end
+  end
 
   @doc """
   Настройки администрирования: срок устройств (Р152), журнала (Р149), сброс доступа (Р12), код из
   приложения администратору обязательно (П12); файлы (Р299) — предел вложения и с какого размера оно
-  большое, квоты больших файлов человека и сообщества (байты), превью ссылок.
+  большое, квоты больших файлов человека и сообщества (байты), превью ссылок; публичные файлы — каналы
+  «Релизы» (Р307).
   """
   @spec settings() :: %{String.t() => term()}
   def settings do

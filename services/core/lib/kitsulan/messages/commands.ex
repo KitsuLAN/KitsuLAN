@@ -81,6 +81,7 @@ defmodule Kitsulan.Messages.Commands do
   def edit(%State{} = state, actor, channel_id, message_id, content, issued_at_ms) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
          {:ok, message} <- Store.fetch(channel_id, message_id),
+         :ok <- not_release(message, "версия релиза не правится"),
          :ok <-
            if(message.author_id == actor,
              do: :ok,
@@ -133,6 +134,14 @@ defmodule Kitsulan.Messages.Commands do
       cond do
         found == [] ->
           {:ok, 0, state, []}
+
+        # Версию релиза (Р307) убирает снятие релиза с публикации: файлы держит релиз, не сообщение.
+        Enum.any?(found, &(&1.kind == :release)) ->
+          {:error,
+           Error.new(
+             :permission_denied,
+             "версия релиза не удаляется — снимите релиз с публикации"
+           )}
 
         not may_manage and Enum.any?(found, &(&1.author_id != actor)) ->
           {:error,
@@ -324,6 +333,109 @@ defmodule Kitsulan.Messages.Commands do
 
     {:ok, %{message: message, pts: pts}, state, events}
   end
+
+  # --- Релизы (Р307) ---
+
+  @doc """
+  Канал «Релизы», и у человека есть право публиковать: для паспорта загрузки, публикации и снятия
+  (`Kitsulan.Releases`).
+  """
+  def releases_channel(state, actor, channel_id) do
+    case Map.get(state.channels, channel_id) do
+      %{kind: :releases} ->
+        require_channel(state, actor, channel_id, [:view_channel, :publish_files])
+
+      %{} ->
+        {:error, Error.invalid("channel_id", "публикуют только в канале «Релизы»")}
+
+      nil ->
+        {:error, Error.new(:not_found, "канал не найден")}
+    end
+  end
+
+  @doc """
+  Версия релиза опубликована (`Kitsulan.Releases.publish/3`): сообщение-версия, учёт файлов версии и
+  релиза; прежняя версия — сменена. Узел уже держит файлы и указатель; права проверены снова — между
+  проверкой и записью их могли снять.
+  """
+  def publish_release(%State{} = state, actor, channel_id, release, files) do
+    with :ok <- releases_channel(state, actor, channel_id) do
+      guild_id = state.guild.id
+
+      {:ok, {message, pts, previous}} =
+        Repo.transaction(fn ->
+          {message, pts} =
+            Store.insert!(%{
+              channel_id: channel_id,
+              author_id: actor,
+              content: "",
+              kind: :release,
+              release: release
+            })
+
+          previous = Kitsulan.Releases.record_version!(guild_id, channel_id, message, files)
+          ReadStates.mark_read!(guild_id, actor, channel_id, message.id)
+          {message, pts, supersede!(channel_id, previous)}
+        end)
+
+      updated =
+        case previous do
+          {old, old_pts} ->
+            old = Store.with_reactors(old)
+            [{:message_updated, old, old_pts, people(state, [old])}]
+
+          nil ->
+            []
+        end
+
+      {:ok, %{message: message, pts: pts}, state,
+       [{:message_created, message, pts, people(state, [message])}] ++
+         updated ++
+         [{:read_states_changed, channel_id, [actor]}]}
+    end
+  end
+
+  @doc """
+  Релиз снят с публикации (`Kitsulan.Releases.withdraw/3`): у всех его сообщений-версий —
+  `withdrawn`, ссылки на файлы всех версий — в очередь снятия. Право проверено вызывающим.
+  """
+  def withdraw_release(%State{} = state, channel_id, name) do
+    {:ok, changed} =
+      Repo.transaction(fn ->
+        Kitsulan.Releases.forget_files!(state.guild.id, name)
+
+        for message <- Store.releases(channel_id, name), message.release["withdrawn"] != true do
+          Store.set_release!(message, Map.put(message.release, "withdrawn", true))
+        end
+      end)
+
+    events =
+      for {message, pts} <- changed do
+        message = Store.with_reactors(message)
+        {:message_updated, message, pts, people(state, [message])}
+      end
+
+    pts = changed |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
+    {:ok, pts, state, events}
+  end
+
+  # Прежнюю версию сменила новая: отметка в её сообщении.
+  defp supersede!(_channel_id, nil), do: nil
+
+  defp supersede!(channel_id, message_id) do
+    case Store.fetch(channel_id, message_id) do
+      {:ok, %{kind: :release, release: release} = old} ->
+        if release["superseded"] == true,
+          do: nil,
+          else: Store.set_release!(old, Map.put(release, "superseded", true))
+
+      _ ->
+        nil
+    end
+  end
+
+  defp not_release(%{kind: :release}, text), do: {:error, Error.new(:permission_denied, text)}
+  defp not_release(_message, _text), do: :ok
 
   # --- Проверки ---
 
