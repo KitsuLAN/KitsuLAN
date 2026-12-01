@@ -50,6 +50,11 @@ defmodule Kitsulan.Files do
           decide: (non_neg_integer() -> Kitsulan.Files.Placement.decision())
         }
 
+  @doc "Размер для отказа: «512 КиБ», «10 МиБ»."
+  @spec size_text(pos_integer()) :: String.t()
+  def size_text(bytes) when bytes >= 1024 * 1024, do: "#{div(bytes, 1024 * 1024)} МиБ"
+  def size_text(bytes), do: "#{div(bytes, 1024)} КиБ"
+
   @doc "Предел описания вложения, символов Unicode: при отправке (Р212) и после неё (Р290)."
   @spec max_description() :: pos_integer()
   def max_description, do: @max_description
@@ -119,7 +124,8 @@ defmodule Kitsulan.Files do
   ошибка у поля `field`.
   """
   @spec profile_image(binary(), pos_integer(), String.t()) ::
-          {:ok, %{width: non_neg_integer() | nil, height: non_neg_integer() | nil}}
+          {:ok,
+           %{width: non_neg_integer() | nil, height: non_neg_integer() | nil, animated: boolean()}}
           | {:error, Error.t()}
   def profile_image(hash, max_bytes, field) do
     with {:ok, base} <- internal_base() do
@@ -127,8 +133,16 @@ defmodule Kitsulan.Files do
         {:ok, %{"mime" => mime, "size" => size} = info}
         when mime in @profile_mimes and is_integer(size) and size <= max_bytes ->
           # Размеры — из сведений Kitsunebi о картинке: по ним клиент держит пропорции баннера (Р289).
+          # Анимации Kitsunebi не делает уменьшенную копию (Р210): разобрана, а копии нет —
+          # анимирована (свои эмодзи, Р292).
           meta = info["meta"] || %{}
-          {:ok, %{width: meta["width"], height: meta["height"]}}
+
+          {:ok,
+           %{
+             width: meta["width"],
+             height: meta["height"],
+             animated: is_integer(meta["width"]) and not Map.has_key?(meta, "preview")
+           }}
 
         {:ok, _other} ->
           unref(@profile_namespace, hash)
@@ -136,7 +150,7 @@ defmodule Kitsulan.Files do
           {:error,
            Error.invalid(
              field,
-             "картинка png, jpeg, gif, webp или avif не больше #{div(max_bytes, 1024 * 1024)} МиБ"
+             "картинка png, jpeg, gif, webp или avif не больше #{size_text(max_bytes)}"
            )}
 
         {:error, %Error{code: :invalid_argument}} ->

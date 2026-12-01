@@ -47,7 +47,9 @@ defmodule Kitsulan.Guilds.Permissions do
     video: 22,
     stream: 23,
     use_vad: 24,
-    deafen_members: 25
+    deafen_members: 25,
+    # Свои эмодзи и стикеры (Р292).
+    manage_expressions: 26
   }
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)

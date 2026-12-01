@@ -423,6 +423,8 @@ defmodule Kitsulan.Gateway.V1.GuildSnapshot do
     repeated: true,
     type: Kitsulan.Gateway.V1.VoiceState,
     json_name: "voiceStates"
+
+  field :emojis, 11, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
 end
 
 defmodule Kitsulan.Gateway.V1.Synced do
@@ -523,6 +525,7 @@ defmodule Kitsulan.Gateway.V1.GuildStructure do
   field :guild, 1, type: Kitsulan.Guild.V1.Guild
   field :channels, 2, repeated: true, type: Kitsulan.Guild.V1.Channel
   field :roles, 3, repeated: true, type: Kitsulan.Guild.V1.Role
+  field :emojis, 4, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
 end
 
 defmodule Kitsulan.Gateway.V1.Resumed do
@@ -782,6 +785,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.DirectCallEnded,
     json_name: "directCallEnded",
     oneof: 0
+
+  field :guild_emojis_updated, 40,
+    type: Kitsulan.Gateway.V1.GuildEmojisUpdated,
+    json_name: "guildEmojisUpdated",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ClientUpdate do
@@ -913,6 +921,20 @@ defmodule Kitsulan.Gateway.V1.RoleCreated do
     syntax: :proto3
 
   field :role, 1, type: Kitsulan.Guild.V1.Role
+end
+
+defmodule Kitsulan.Gateway.V1.GuildEmojisUpdated do
+  @moduledoc """
+  Эмодзи сообщества изменились (Р292) — список целиком, как у Fluxer.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.GuildEmojisUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :emojis, 2, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
 end
 
 defmodule Kitsulan.Gateway.V1.RoleUpdated do

@@ -173,27 +173,35 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   ]
 
   @instance_kinds [:PROFILE_IMAGE_KIND_INSTANCE_ICON, :PROFILE_IMAGE_KIND_INSTANCE_BACKGROUND]
+  # Свой эмодзи (Р292): право `manage_expressions` в сообществе и свой предел размера.
+  @expression_kinds [:PROFILE_IMAGE_KIND_GUILD_EMOJI]
 
-  # Аватар, баннер (30.11, Р22), картинки сообщества (Р282, Р289) и визитка инстанса (Р291): паспорт
-  # загрузки одной картинки в `kitsulan:instance`. Картинку сообщества или инстанса — только тому, кто
-  # может её поставить: отказ до загрузки.
+  # Аватар, баннер (30.11, Р22), картинки сообщества (Р282, Р289), визитка инстанса (Р291) и свои
+  # эмодзи (Р292): паспорт загрузки одной картинки в `kitsulan:instance`. Картинку сообщества или
+  # инстанса — только тому, кто может её поставить: отказ до загрузки.
   def request_profile_image_upload(%V1.RequestProfileImageUploadRequest{} = request, context) do
-    max = Instance.limits().max_profile_image_bytes
+    max =
+      if request.kind in @expression_kinds,
+        do: Kitsulan.Guilds.Emojis.max_bytes(),
+        else: Instance.limits().max_profile_image_bytes
 
     kinds = [
       :PROFILE_IMAGE_KIND_AVATAR,
-      :PROFILE_IMAGE_KIND_BANNER | @guild_kinds ++ @instance_kinds
+      :PROFILE_IMAGE_KIND_BANNER | @guild_kinds ++ @instance_kinds ++ @expression_kinds
     ]
 
     cond do
       request.kind not in kinds ->
         {:error, Error.invalid("kind", "аватар, баннер, картинка сообщества или инстанса")}
 
-      request.guild_id != 0 and request.kind not in @guild_kinds ->
-        {:error, Error.invalid("guild_id", "только для значка сообщества")}
+      request.guild_id != 0 and request.kind not in (@guild_kinds ++ @expression_kinds) ->
+        {:error, Error.invalid("guild_id", "только для картинок сообщества")}
+
+      request.kind in @expression_kinds and request.guild_id == 0 ->
+        {:error, Error.invalid("guild_id", "эмодзи — в сообществе")}
 
       request.size_bytes == 0 or request.size_bytes > max ->
-        {:error, Error.invalid("size_bytes", "картинка не больше #{div(max, 1024 * 1024)} МиБ")}
+        {:error, Error.invalid("size_bytes", "картинка не больше #{Files.size_text(max)}")}
 
       true ->
         with :ok <- may_upload(request, context.user),
@@ -212,6 +220,9 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   defp may_upload(%{kind: kind, guild_id: guild_id}, user) when kind in @guild_kinds,
     do: Guilds.may_set_icon(guild_id, user.id)
+
+  defp may_upload(%{kind: kind, guild_id: guild_id}, user) when kind in @expression_kinds,
+    do: Guilds.may_upload_emoji(guild_id, user.id)
 
   defp may_upload(%{kind: kind}, user) when kind in @instance_kinds do
     if Identity.admin?(user),

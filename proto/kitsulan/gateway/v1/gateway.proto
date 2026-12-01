@@ -271,6 +271,8 @@ message GuildSnapshot {
   kitsulan.page.v1.Page lobby = 9;
   // Кто сейчас в голосовых каналах, видимых человеку (Р258).
   repeated VoiceState voice_states = 10;
+  // Свои эмодзи (Р292).
+  repeated kitsulan.guild.v1.GuildEmoji emojis = 11;
 }
 
 // Ответ на `Sync`: разница по каждому потоку (Ш5.3б).
@@ -345,6 +347,8 @@ message GuildStructure {
   kitsulan.guild.v1.Guild guild = 1;
   repeated kitsulan.guild.v1.Channel channels = 2;
   repeated kitsulan.guild.v1.Role roles = 3;
+  // Свои эмодзи (Р292).
+  repeated kitsulan.guild.v1.GuildEmoji emojis = 4;
 }
 
 // Resume принят; дальше идут пропущенные долговечные события начиная с
@@ -426,6 +430,8 @@ message Event {
     // Мимолётные: звонок в личном канале (Р283).
     DirectCallUpdated direct_call_updated = 38;
     DirectCallEnded direct_call_ended = 39;
+    // Долговечное: свои эмодзи сообщества (Р292).
+    GuildEmojisUpdated guild_emojis_updated = 40;
   }
 }
 
@@ -492,6 +498,12 @@ message ChannelDeleted {
 
 message RoleCreated {
   kitsulan.guild.v1.Role role = 1;
+}
+
+// Эмодзи сообщества изменились (Р292) — список целиком, как у Fluxer.
+message GuildEmojisUpdated {
+  fixed64 guild_id = 1;
+  repeated kitsulan.guild.v1.GuildEmoji emojis = 2;
 }
 
 message RoleUpdated {

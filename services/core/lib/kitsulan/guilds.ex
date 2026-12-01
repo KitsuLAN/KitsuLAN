@@ -14,6 +14,7 @@ defmodule Kitsulan.Guilds do
   alias Kitsulan.Guilds.{
     Channel,
     Commands,
+    Emojis,
     Guild,
     Images,
     Invite,
@@ -175,6 +176,40 @@ defmodule Kitsulan.Guilds do
 
   def delete_role(guild_id, actor, role_id),
     do: run_structure(guild_id, &Commands.delete_role(&1, actor, role_id))
+
+  @doc """
+  Добавить свои эмодзи (Р292): `{:ok, добавленные, отказы}` — отказ у своего эмодзи, остальные
+  добавлены. Ссылки на картинки — до процесса сообщества; команда не прошла — сняты.
+  """
+  def create_emojis(guild_id, actor, items) do
+    if length(items) > Emojis.max_batch() do
+      {:error, Error.invalid("emojis", "не больше #{Emojis.max_batch()} эмодзи за раз")}
+    else
+      {ready, failed} = Emojis.ref(items)
+
+      case run_structure(guild_id, &Emojis.create(&1, actor, ready)) do
+        {:ok, {created, refused}} ->
+          {:ok, created, failed ++ refused}
+
+        {:error, _} = error ->
+          Images.release(Enum.map(ready, & &1.blake3))
+          error
+      end
+    end
+  end
+
+  def list_emojis(guild_id, actor), do: run(guild_id, &Emojis.list_for(&1, actor))
+
+  def update_emoji(guild_id, actor, emoji_id, name),
+    do: run_structure(guild_id, &Emojis.update(&1, actor, emoji_id, name))
+
+  def delete_emoji(guild_id, actor, emoji_id),
+    do: run_structure(guild_id, &Emojis.delete(&1, actor, emoji_id))
+
+  @doc "Паспорт загрузки эмодзи — только с правом `manage_expressions` (Р292)."
+  def may_upload_emoji(guild_id, actor) do
+    with {:ok, :ok} <- run(guild_id, &Emojis.may_upload(&1, actor)), do: :ok
+  end
 
   def update_member(guild_id, actor, user_id, attrs),
     do: run(guild_id, &Commands.update_member(&1, actor, user_id, attrs))

@@ -28,7 +28,7 @@ defmodule Kitsulan.Messages.Commands do
 
     with :ok <- text_channel(state, channel_id),
          :ok <- require_channel(state, actor, channel_id, needed),
-         {:ok, content} <- Store.check_content(attrs.content, attachments != []) do
+         {:ok, content} <- Store.check_content(attrs.content, actor, attachments != []) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
       # nonce — только эхо автору: так его окно узнаёт своё ожидающее сообщение.
       with :ok <- slowmode(state, actor, channel_id),
@@ -86,7 +86,7 @@ defmodule Kitsulan.Messages.Commands do
              do: :ok,
              else: {:error, Error.new(:permission_denied, "править можно только своё")}
            ),
-         {:ok, content} <- Store.check_content(content) do
+         {:ok, content} <- Store.check_content(content, actor) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
       if message.edit_issued_at_ms > issued do
