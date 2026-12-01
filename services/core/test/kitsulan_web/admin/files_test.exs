@@ -10,7 +10,9 @@ defmodule KitsulanWeb.Admin.FakeNode do
   plug :dispatch
 
   get "/v1/node/stats" do
-    reply(conn, "node:stats", fn state -> stats(state.max_bytes, state.used) end)
+    reply(conn, "node:stats", fn state ->
+      stats(state.max_bytes, state.used, Map.get(state, :damaged, 0))
+    end)
   end
 
   post "/v1/node/usage" do
@@ -58,7 +60,7 @@ defmodule KitsulanWeb.Admin.FakeNode do
       disk_total_bytes: 10_000
     }
 
-  defp stats(max_bytes, used) do
+  defp stats(max_bytes, used, damaged) do
     %{
       computed_at: 1_796_100_000,
       version: %{
@@ -112,6 +114,13 @@ defmodule KitsulanWeb.Admin.FakeNode do
         trusted_issuers: 1,
         peer: true,
         peer_address: "chat.example:6881"
+      },
+      integrity: %{
+        round_started_at: 1_796_000_000,
+        round_done_at: 1_795_900_000,
+        checked_bytes: 4096,
+        damaged_chunks: damaged,
+        damaged_files: damaged
       },
       uploads: 0,
       previews: 7
@@ -223,6 +232,10 @@ defmodule KitsulanWeb.Admin.FilesTest do
     assert view |> element("#maintenance") |> render() =~
              "убрано файлов 2, отпущено копий 1, сжато шардов 0"
 
+    integrity = view |> element("#integrity") |> render()
+    assert integrity =~ "4,0 КиБ"
+    refute integrity =~ "кусков"
+
     config = view |> element("#node-config") |> render()
     assert config =~ "https://chat.example/files"
     assert config =~ "chat.example:6881 — адрес для раздающих"
@@ -240,6 +253,12 @@ defmodule KitsulanWeb.Admin.FilesTest do
     Agent.update(:fake_node, &%{&1 | used: 8_500})
     assert %{status: "low"} = Health.check_now(:files)
     assert :files in Health.problems()
+
+    # Порча на диске узла — беда, даже когда места хватает.
+    Agent.update(:fake_node, &Map.merge(&1, %{used: 1_000, damaged: 2}))
+
+    assert %{status: "failed", problem: "на диске узла испорчены файлы: 2"} =
+             Health.check_now(:files)
 
     Agent.update(:fake_node, &%{&1 | mode: :outdated})
     assert %{status: "unknown", outdated: true} = Health.check_now(:files)

@@ -302,6 +302,26 @@ defmodule KitsulanWeb.Admin.FilesLive do
           </dl>
         </.section_card>
 
+        <.section_card id="integrity" title={t(:integrity_title)} description={t(:integrity_intro)}>
+          <% integrity = @node["integrity"] || %{} %>
+          <dl class="flex flex-col gap-2">
+            <.data_field label={t(:integrity_round)}>{when_text(integrity["round_done_at"])}</.data_field>
+            <.data_field label={t(:integrity_checked)}>{size_text(integrity["checked_bytes"])}</.data_field>
+            <.data_field label={t(:integrity_damaged)}>
+              <.badge :if={(integrity["damaged_files"] || 0) > 0} variant={:danger}>
+                {t(:integrity_damaged_value,
+                  chunks: integrity["damaged_chunks"],
+                  files: integrity["damaged_files"]
+                )}
+              </.badge>
+              <span :if={(integrity["damaged_files"] || 0) == 0}>{t(:no)}</span>
+            </.data_field>
+          </dl>
+          <p :if={(integrity["damaged_files"] || 0) > 0} class="text-sm text-neutral-600">
+            {t(:integrity_repair)}
+          </p>
+        </.section_card>
+
         <.section_card id="maintenance" title={t(:maintenance_title)}>
           <% maintenance = @node["maintenance"] %>
           <dl class="flex flex-col gap-2">

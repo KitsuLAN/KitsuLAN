@@ -35,6 +35,14 @@ defmodule Kitsulan.Health.FilesTest do
     assert %{status: "low"} = Files.evaluate(node(1, 100, 100 * @gib, 5 * @gib), {0, nil}, @now)
   end
 
+  test "порча на диске узла — беда" do
+    {:ok, node} = node(1, 100)
+    node = Map.put(node, "integrity", %{"damaged_files" => 3})
+
+    assert %{status: "failed", problem: "на диске узла испорчены файлы: 3", damaged_files: 3} =
+             Files.evaluate({:ok, node}, {0, nil}, @now)
+  end
+
   test "снятие ссылок стоит больше часа — беда, и у старого узла тоже" do
     fresh = ~N[2026-12-01 11:30:00]
     stuck = ~N[2026-12-01 10:30:00]
