@@ -187,8 +187,9 @@ export function role(source: Role): GuildRole {
 		permissions: permissions(source.permissions),
 		hoist: source.hoist,
 		mentionable: source.mentionable,
-		icon: null,
-		unicode_emoji: null,
+		// Значок (Р292): hex BLAKE3 картинки — адрес собирает `ProfileImages`; или Unicode-эмодзи.
+		icon: imageHash(source.iconBlake3),
+		unicode_emoji: source.unicodeEmoji !== '' ? source.unicodeEmoji : null,
 	};
 }
 
