@@ -14,11 +14,10 @@ defmodule KitsulanWeb.Admin.PeopleTest do
 
   setup [:put_client_ip, :reset_runtime, :gateway_world]
 
-  setup %{conn: conn} do
-    conn =
-      post(conn, ~p"/admin/login", %{"username" => "owner", "password" => "пароль-владельца"})
-
-    %{conn: conn}
+  # Сессия панели — токеном владельца в её cookie: вход формой проверяет `PanelTest`, а предел
+  # частоты входа считает попытки и по имени.
+  setup %{conn: conn, owner: token} do
+    %{conn: Plug.Test.init_test_session(conn, %{"admin_token" => token}), rpc: conn}
   end
 
   defp active_devices(user_id),

@@ -30,6 +30,7 @@ defmodule KitsulanWeb.Router do
       live "/", OverviewLive
       live "/people", PeopleLive
       live "/people/:id", PersonLive
+      live "/settings", SettingsLive
     end
   end
 

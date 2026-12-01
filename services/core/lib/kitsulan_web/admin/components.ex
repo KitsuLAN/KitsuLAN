@@ -202,6 +202,72 @@ defmodule KitsulanWeb.Admin.Components do
     """
   end
 
+  @doc """
+  Поле формы: `type` — `text`, `number`, `select` (`options` — `{подпись, значение}`) или
+  `checkbox` (без галочки уходит `false`, с ней — `true`).
+  """
+  attr :name, :string, required: true
+  attr :label, :string, required: true
+  attr :type, :string, default: "text"
+  attr :value, :any, default: nil
+  attr :hint, :string, default: nil
+  attr :options, :list, default: []
+  attr :rest, :global, include: ~w(min max maxlength required autocomplete)
+
+  def form_field(%{type: "checkbox"} = assigns) do
+    ~H"""
+    <div class="flex flex-col gap-1">
+      <label class="flex items-start gap-2 text-sm text-neutral-800">
+        <input type="hidden" name={@name} value="false" />
+        <input
+          type="checkbox"
+          name={@name}
+          value="true"
+          checked={@value == true}
+          class="mt-0.5 h-4 w-4 rounded border-neutral-300"
+          {@rest}
+        />
+        <span>{@label}</span>
+      </label>
+      <p :if={@hint} class="pl-6 text-xs text-neutral-500">{@hint}</p>
+    </div>
+    """
+  end
+
+  def form_field(%{type: "select"} = assigns) do
+    ~H"""
+    <label class="flex flex-col gap-1.5 text-sm text-neutral-700">
+      {@label}
+      <select
+        name={@name}
+        class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 focus:border-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-300"
+        {@rest}
+      >
+        <option :for={{label, value} <- @options} value={value} selected={to_string(value) == to_string(@value)}>
+          {label}
+        </option>
+      </select>
+      <span :if={@hint} class="text-xs text-neutral-500">{@hint}</span>
+    </label>
+    """
+  end
+
+  def form_field(assigns) do
+    ~H"""
+    <label class="flex flex-col gap-1.5 text-sm text-neutral-700">
+      {@label}
+      <input
+        type={@type}
+        name={@name}
+        value={@value}
+        class="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base text-neutral-900 focus:border-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-300"
+        {@rest}
+      />
+      <span :if={@hint} class="text-xs text-neutral-500">{@hint}</span>
+    </label>
+    """
+  end
+
   @doc "Имя человека: отображаемое, а нет — имя пользователя."
   @spec display_name(map()) :: String.t()
   def display_name(%{display_name: name, username: username}),

@@ -203,10 +203,13 @@ defmodule Kitsulan.Instance do
     end)
   end
 
-  @doc "Новое приглашение; код показывается один раз, в базе — только хеш."
-  @spec create_invite(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+  @doc """
+  Новое приглашение; код показывается один раз, в базе — только хеш. Создаёт администратор командой
+  или в панели (`{:rpc | :panel, id}`), это и пишется в журнал.
+  """
+  @spec create_invite(Audit.actor(), non_neg_integer(), non_neg_integer()) ::
           {:ok, String.t(), Invite.t()}
-  def create_invite(created_by_id, expires_in_s, max_uses) do
+  def create_invite({_source, created_by_id} = actor, expires_in_s, max_uses) do
     code = Secret.code()
 
     expires_at =
@@ -223,7 +226,7 @@ defmodule Kitsulan.Instance do
             max_uses: max_uses
           })
 
-        Audit.instance!({:rpc, created_by_id}, %{
+        Audit.instance!(actor, %{
           kind: "instance.invite_create",
           target_kind: "instance_invite",
           target_id: invite.id,
@@ -234,6 +237,66 @@ defmodule Kitsulan.Instance do
       end)
 
     {:ok, code, invite}
+  end
+
+  @typedoc "Приглашение для панели администратора: с создателем и состоянием."
+  @type invite_view :: %{
+          invite: Invite.t(),
+          created_by: String.t() | nil,
+          status: :active | :expired | :used_up | :revoked
+        }
+
+  @doc "Приглашения на инстанс для панели администратора (Р298): свежие первыми, с состоянием."
+  @spec list_invites() :: [invite_view()]
+  def list_invites do
+    now = DateTime.utc_now()
+
+    Repo.all(
+      from i in Invite,
+        left_join: u in Kitsulan.Identity.User,
+        on: u.id == i.created_by_id,
+        order_by: [desc: i.id],
+        select: {i, u.username}
+    )
+    |> Enum.map(fn {invite, username} ->
+      %{invite: invite, created_by: username, status: invite_status(invite, now)}
+    end)
+  end
+
+  defp invite_status(invite, now) do
+    cond do
+      invite.revoked_at -> :revoked
+      invite.expires_at && DateTime.compare(invite.expires_at, now) != :gt -> :expired
+      invite.max_uses > 0 and invite.uses >= invite.max_uses -> :used_up
+      true -> :active
+    end
+  end
+
+  @doc "Отозвать приглашение (Р298): больше не тратится. Уже отозвано — успех."
+  @spec revoke_invite(Audit.actor(), non_neg_integer()) :: :ok | {:error, Error.t()}
+  def revoke_invite(actor, invite_id) do
+    Repo.transaction(fn ->
+      case Repo.one(from i in Invite, where: i.id == ^invite_id, lock: "FOR UPDATE") do
+        nil ->
+          Repo.rollback(Error.new(:not_found, "нет такого приглашения"))
+
+        %Invite{revoked_at: nil} = invite ->
+          invite |> Ecto.Changeset.change(revoked_at: DateTime.utc_now()) |> Repo.update!()
+
+          Audit.instance!(actor, %{
+            kind: "instance.invite_revoke",
+            target_kind: "instance_invite",
+            target_id: invite_id
+          })
+
+        _revoked ->
+          :ok
+      end
+    end)
+    |> case do
+      {:ok, _} -> :ok
+      error -> error
+    end
   end
 
   @doc """
@@ -249,7 +312,7 @@ defmodule Kitsulan.Instance do
       query =
         from i in Invite,
           where:
-            i.code_hash == ^Secret.code_hash(code) and
+            i.code_hash == ^Secret.code_hash(code) and is_nil(i.revoked_at) and
               (is_nil(i.expires_at) or i.expires_at > ^now) and
               (i.max_uses == 0 or i.uses < i.max_uses)
 
