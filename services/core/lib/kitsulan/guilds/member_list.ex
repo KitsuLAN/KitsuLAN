@@ -39,7 +39,7 @@ defmodule Kitsulan.Guilds.MemberList do
   @type group :: {:role, non_neg_integer()} | :online | :offline
   @type row ::
           {:group, group(), pos_integer()}
-          | {:member, Member.t(), User.t(), Presence.status()}
+          | {:member, Member.t(), User.t(), Presence.t()}
 
   @typedoc "Что уходит сессии: `{:member_list, guild_id, update}`."
   @type update :: %{
@@ -52,7 +52,7 @@ defmodule Kitsulan.Guilds.MemberList do
         }
 
   # * perms — гильдия, роли и участники процесса гильдии: из них права и группы;
-  # * users — карточки участников; statuses — статусы тех, кто в сети;
+  # * users — карточки участников; presences — присутствие тех, кто в сети;
   # * keys — ключи сортировки участников, которым виден канал;
   # * subscribers — сессия → канал, диапазоны, хеши отправленных строк и шапки;
   # * rows, header — посчитанные строки (кортеж) и шапка; nil — пересчитать.
@@ -62,7 +62,7 @@ defmodule Kitsulan.Guilds.MemberList do
     :rules,
     perms: %State{},
     users: %{},
-    statuses: %{},
+    presences: %{},
     keys: %{},
     subscribers: %{},
     rows: nil,
@@ -119,7 +119,8 @@ defmodule Kitsulan.Guilds.MemberList do
   @doc "Изменились гильдия, роли или участники; `users` — карточки вступивших."
   def parts(list, parts), do: GenServer.cast(list, {:parts, parts})
 
-  def presence(list, user_id, status), do: GenServer.cast(list, {:presence, user_id, status})
+  @doc "Присутствие участника изменилось (`t:Kitsulan.Presence.t/0`)."
+  def presence(list, user_id, presence), do: GenServer.cast(list, {:presence, user_id, presence})
   def user_updated(list, user), do: GenServer.cast(list, {:user_updated, user})
   def stop(list), do: GenServer.cast(list, :stop)
 
@@ -144,13 +145,13 @@ defmodule Kitsulan.Guilds.MemberList do
           select: u
       )
 
-    statuses =
+    presences =
       for {user_id, _} <- state.perms.members,
-          (status = Presence.status(user_id)) != :offline,
+          (presence = Presence.current(user_id)) |> elem(0) != :offline,
           into: %{},
-          do: {user_id, status}
+          do: {user_id, presence}
 
-    state = %{state | users: Map.new(users, &{&1.id, &1}), statuses: statuses}
+    state = %{state | users: Map.new(users, &{&1.id, &1}), presences: presences}
     {:noreply, members_changed(state)}
   end
 
@@ -190,14 +191,14 @@ defmodule Kitsulan.Guilds.MemberList do
     {:noreply, members_changed(%{state | perms: perms, users: users})}
   end
 
-  def handle_cast({:presence, user_id, status}, state) do
+  def handle_cast({:presence, user_id, {status, _mobile, _custom} = presence}, state) do
     if Map.has_key?(state.perms.members, user_id) do
-      statuses =
+      presences =
         if status == :offline,
-          do: Map.delete(state.statuses, user_id),
-          else: Map.put(state.statuses, user_id, status)
+          do: Map.delete(state.presences, user_id),
+          else: Map.put(state.presences, user_id, presence)
 
-      state = %{state | statuses: statuses}
+      state = %{state | presences: presences}
       {:noreply, if(Map.has_key?(state.keys, user_id), do: changed(state), else: state)}
     else
       {:noreply, state}
@@ -260,7 +261,7 @@ defmodule Kitsulan.Guilds.MemberList do
       state
       | users: users,
         keys: keys,
-        statuses: Map.take(state.statuses, Map.keys(members))
+        presences: Map.take(state.presences, Map.keys(members))
     })
   end
 
@@ -288,7 +289,7 @@ defmodule Kitsulan.Guilds.MemberList do
     by_group =
       state.keys
       |> Enum.group_by(fn {user_id, _key} ->
-        group(members[user_id], Map.get(state.statuses, user_id, :offline), hoisted)
+        group(members[user_id], status(state, user_id), hoisted)
       end)
 
     order = Enum.map(hoisted, &{:role, elem(&1, 0)}) ++ [:online | offline_group(state)]
@@ -304,17 +305,24 @@ defmodule Kitsulan.Guilds.MemberList do
           {:group, group, length(user_ids)}
           | Enum.map(user_ids, fn user_id ->
               {:member, members[user_id], state.users[user_id],
-               Map.get(state.statuses, user_id, :offline)}
+               Map.get(state.presences, user_id, {:offline, false, nil})}
             end)
         ]
       end)
 
-    online = Enum.count(state.keys, fn {user_id, _} -> Map.has_key?(state.statuses, user_id) end)
+    online = Enum.count(state.keys, fn {user_id, _} -> Map.has_key?(state.presences, user_id) end)
     header = {map_size(state.keys), online, Enum.map(groups, fn {g, ids} -> {g, length(ids)} end)}
     %{state | rows: List.to_tuple(rows), header: header}
   end
 
   defp computed(state), do: state
+
+  defp status(state, user_id) do
+    case Map.fetch(state.presences, user_id) do
+      {:ok, {status, _mobile, _custom}} -> status
+      :error -> :offline
+    end
+  end
 
   # В большой гильдии «не в сети» не показывается (как у Discord): строк было бы
   # больше, чем стоит держать и слать; счётчики его всё равно учитывают.

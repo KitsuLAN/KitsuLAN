@@ -141,11 +141,26 @@ message DomainList {
   repeated string domains = 1;
 }
 
+// Статус-текст (Р293): строка рядом со статусом. Видят все, кому виден статус
+// человека (`gateway.v1.Presence.custom_status`); у невидимки — никто, кроме
+// него самого.
+message CustomStatus {
+  // До 128 символов, без пробелов по краям.
+  string text = 1;
+  // Эмодзи перед текстом: Unicode ("🦊") или свой эмодзи сообщества
+  // `<:name:id>` / `<a:name:id>`, который человек может ставить (Р61), —
+  // ядро берёт имя и анимацию из сообщества. Пусто — без эмодзи.
+  string emoji = 2;
+  // Когда статус гаснет; 0 — не гаснет. Погасший ядро не отдаёт ни в
+  // настройках, ни в присутствии; кто его уже видит — гасит сам по времени.
+  int64 expires_at_ms = 3;
+}
+
 // Настройки аккаунта — у аккаунта, а не у устройства (Р46). Приходят в
 // `Synced`, изменение — всем устройствам событием `UserSettingsUpdated`.
 //
 // Незаданное поле — умолчание клиента: ядро умолчаний не знает. Из этих
-// настроек ядро само читает только `status`. Строки — до 64 байт.
+// настроек ядро само читает `status` и `custom_status`. Строки — до 64 байт.
 message UserSettings {
   optional NsfwDisplay nsfw_display = 1;
   // Время действия последнего изменения; 0 — не менялись.
@@ -202,6 +217,9 @@ message UserSettings {
   // (меньше версии потока — точка «новое») и нажал ли «Понятно».
   optional uint64 home_seen_version = 27;
   optional bool home_welcome_dismissed = 28;
+
+  // Нет — не задан или погас.
+  CustomStatus custom_status = 29;
 }
 
 service SettingsService {
@@ -260,6 +278,9 @@ message SetUserSettingsRequest {
   // `UserSettings.client_preferences_version`, на которой построены
   // `client_preferences`; без них не смотрится.
   uint64 client_preferences_version = 26;
+
+  // Без текста и эмодзи — убрать.
+  CustomStatus custom_status = 29;
 }
 
 message SetUserSettingsResponse {

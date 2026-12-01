@@ -292,6 +292,40 @@ defmodule KitsulanWeb.GatewayMemberListTest do
     assert statuses(third)["zed"] == :PRESENCE_STATUS_OFFLINE
   end
 
+  test "статус-текст (Р293) доходит строкой списка и без смены статуса",
+       %{conn: conn, port: port} = ctx do
+    people = crowd(conn, ctx)
+    {owner, _, _} = sync(port, ctx.owner)
+    owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
+    {owner, _first} = update(owner)
+
+    session = fake_session()
+    :ok = Kitsulan.Presence.set(people.zed, session, :online)
+    {owner, _online} = update(owner)
+
+    status = %{text: "в шахте", emoji: "⛏️", expires_at_ms: 0}
+    :ok = Kitsulan.Presence.put_custom_status(people.zed, {status, 1})
+    {owner, changed} = update(owner)
+
+    assert [%GW.MemberListMember{status: :PRESENCE_STATUS_ONLINE} = zed] =
+             for(
+               sync <- changed.syncs,
+               %GW.MemberListRow{kind: {:member, m}} <- sync.rows,
+               m.user.username == "zed",
+               do: m
+             )
+
+    assert {zed.custom_status.text, zed.custom_status.emoji} == {"в шахте", "⛏️"}
+
+    # Старая версия настроек не перебивает новую.
+    :ok = Kitsulan.Presence.put_custom_status(people.zed, {nil, 0})
+    assert {owner, :timeout} = update(owner, 700)
+    assert {:online, false, ^status} = Kitsulan.Presence.current(people.zed)
+
+    send(session, :stop)
+    {_owner, _offline} = update(owner)
+  end
+
   test "диапазоны: только запрошенные строки; уже присланные без изменений не повторяются",
        %{conn: conn, port: port} = ctx do
     crowd(conn, ctx)

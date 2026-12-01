@@ -100,9 +100,12 @@ defmodule Kitsulan.Guilds.Server do
 
   defp via(guild_id), do: {:via, Registry, {@registry, guild_id}}
 
-  @doc "Статус участника изменился (Kitsulan.Presence). Гильдия не запущена — некому слать."
-  def presence(guild_id, user_id, status),
-    do: cast_running(guild_id, {:presence, user_id, status})
+  @doc """
+  Присутствие участника изменилось (`t:Kitsulan.Presence.t/0`). Гильдия не запущена — некому
+  слать.
+  """
+  def presence(guild_id, user_id, presence),
+    do: cast_running(guild_id, {:presence, user_id, presence})
 
   @doc "Профиль участника изменился (`Kitsulan.Profiles`): всем подписанным сессиям."
   def user_updated(guild_id, user), do: cast_running(guild_id, {:user_updated, user})
@@ -256,7 +259,7 @@ defmodule Kitsulan.Guilds.Server do
   # --- Присутствие, «печатает…», наблюдение (мимолётное, Р21) ---
 
   @impl true
-  def handle_cast({:presence, user_id, status}, %State{} = state) do
+  def handle_cast({:presence, user_id, {status, _mobile, _custom} = presence}, %State{} = state) do
     if Map.has_key?(state.members, user_id) do
       online =
         if status == :offline,
@@ -272,7 +275,7 @@ defmodule Kitsulan.Guilds.Server do
 
       # Списки участников — всегда: в большой гильдии статус доходит до
       # клиента их строками.
-      for {_id, list} <- state.lists, do: MemberList.presence(list.pid, user_id, status)
+      for {_id, list} <- state.lists, do: MemberList.presence(list.pid, user_id, presence)
 
       {:noreply, schedule_counts(%{state | online: online}), @idle_ms}
     else

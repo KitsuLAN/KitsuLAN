@@ -189,6 +189,101 @@ defmodule KitsulanWeb.AccountSettingsTest do
     assert Kitsulan.Presence.status(ctx.owner_id) == :idle
   end
 
+  describe "статус-текст (Р293)" do
+    defp presence(client, timeout \\ 2_000),
+      do: next_ephemeral(client, :presence_updated, timeout)
+
+    test "обрезка, Unicode-эмодзи; виден в присутствии и списке по запросу; пустой убирает",
+         %{conn: conn, port: port} = ctx do
+      {owner, _, _} = sync(port, ctx.owner)
+      {_fox, _, _} = sync(port, ctx.user)
+      {owner, _online} = presence(owner)
+
+      status = %S.CustomStatus{text: "  чиню трубы  ", emoji: "🦊", expires_at_ms: 0}
+
+      {:ok, %{settings: settings}} =
+        set(conn, ctx.user, custom_status: status, issued_at_ms: now())
+
+      assert settings.custom_status == %S.CustomStatus{text: "чиню трубы", emoji: "🦊"}
+
+      {owner, %{presence: p}} = presence(owner)
+      assert {p.user_id, p.status} == {ctx.user_id, :PRESENCE_STATUS_ONLINE}
+      assert p.custom_status == %S.CustomStatus{text: "чиню трубы", emoji: "🦊"}
+
+      request = %GW.RequestMembers{guild_id: ctx.guild_id, query: "", nonce: 1}
+      owner = send_kind(owner, :request_members, request)
+      {owner, %{presences: presences}} = next_ephemeral(owner, :members_chunk)
+
+      assert %{custom_status: %{text: "чиню трубы"}} =
+               Enum.find(presences, &(&1.user_id == ctx.user_id))
+
+      # Новая сессия знает его сразу — из настроек.
+      {_desk, synced, _} = sync(port, ctx.user)
+      assert synced.user_settings.custom_status.text == "чиню трубы"
+
+      # Без текста и эмодзи — убран.
+      {:ok, %{settings: settings}} =
+        set(conn, ctx.user, custom_status: %S.CustomStatus{}, issued_at_ms: now())
+
+      assert settings.custom_status == nil
+      {_owner, %{presence: p}} = presence(owner)
+      assert {p.user_id, p.custom_status} == {ctx.user_id, nil}
+    end
+
+    test "невидимке и погасший не видны; новая сессия не воскрешает старый",
+         %{conn: conn, port: port} = ctx do
+      {owner, _, _} = sync(port, ctx.owner)
+
+      # Невидимка: статус-текст есть в его настройках, другим — ни кадра.
+      {_ghost, _, _} = sync(port, ctx.user, :PRESENCE_STATUS_OFFLINE)
+      status = %S.CustomStatus{text: "тут меня нет", expires_at_ms: 0}
+
+      {:ok, %{settings: settings}} =
+        set(conn, ctx.user, custom_status: status, issued_at_ms: now())
+
+      assert settings.custom_status.text == "тут меня нет"
+      assert {owner, :timeout} = presence(owner, 300)
+      assert Kitsulan.Presence.current(ctx.user_id) == {:offline, false, nil}
+
+      # Погасший: в настройках его нет, в присутствии — тоже.
+      gone = %S.CustomStatus{text: "на обеде", expires_at_ms: now() - 1_000}
+      {:ok, %{settings: settings}} = set(conn, ctx.user, custom_status: gone, issued_at_ms: now())
+      assert settings.custom_status == nil
+
+      {_fox, _, _} = sync(port, ctx.user)
+      {_owner, %{presence: p}} = presence(owner)
+      assert {p.user_id, p.status, p.custom_status} == {ctx.user_id, :PRESENCE_STATUS_ONLINE, nil}
+    end
+
+    test "проверка: длина, вид эмодзи, чужой свой эмодзи", %{conn: conn} = ctx do
+      long = %S.CustomStatus{text: String.duplicate("я", 129)}
+
+      assert {:error, "failed_precondition",
+              %{code: :ERROR_CODE_LIMIT_EXCEEDED, field_violations: [%{field: "custom_status"}]},
+              _} = set(conn, ctx.user, custom_status: long, issued_at_ms: now())
+
+      assert {:ok, _} =
+               set(conn, ctx.user,
+                 custom_status: %S.CustomStatus{text: String.duplicate("я", 128)},
+                 issued_at_ms: now()
+               )
+
+      for emoji <- ["лиса", ":fox:", "🦊🦊"] do
+        assert {:error, "invalid_argument", %{field_violations: [%{field: "custom_status"}]}, _} =
+                 set(conn, ctx.user,
+                   custom_status: %S.CustomStatus{emoji: emoji},
+                   issued_at_ms: now()
+                 )
+      end
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "custom_status"}]}, _} =
+               set(conn, ctx.user,
+                 custom_status: %S.CustomStatus{emoji: "<:fox:123456789>"},
+                 issued_at_ms: now()
+               )
+    end
+  end
+
   test "проверка: незнакомое значение, пределы", %{conn: conn} = ctx do
     assert {:error, "invalid_argument", %{field_violations: [%{field: "status"}]}, _} =
              set(conn, ctx.user, status: 9, issued_at_ms: now())

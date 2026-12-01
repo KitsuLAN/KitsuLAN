@@ -8,13 +8,14 @@ defmodule Kitsulan.Settings.AccountFields do
 
   Значения: перечисления — атомы (`:default` — UNSPECIFIED), папка гильдий —
   `%{folder_id, name, color, icon, icon_when_collapsed, guild_ids}`, домены —
-  список строк. Незнакомое из базы пропускается: поле могли убрать из
-  контракта.
+  список строк, статус-текст — `t:Kitsulan.Settings.CustomStatus.t/0` или `nil`
+  (убран). Незнакомое из базы пропускается: поле могли убрать из контракта.
   """
 
   use Ecto.Type
 
   alias Kitsulan.Error
+  alias Kitsulan.Settings.CustomStatus
 
   @statuses [:default, :online, :idle, :do_not_disturb, :invisible]
 
@@ -42,6 +43,7 @@ defmodule Kitsulan.Settings.AccountFields do
     afk_timeout_ms: :time,
     guild_folders: :guild_folders,
     trusted_domains: :domains,
+    custom_status: :custom_status,
     # Отметки главной (Ш5.4а, Р115): пишет только `Kitsulan.Settings.ack_home/3`
     # своим слиянием, в `SetUserSettings` их нет.
     home_seen_version: :version,
@@ -139,6 +141,14 @@ defmodule Kitsulan.Settings.AccountFields do
     end
   end
 
+  defp check(:custom_status, name, value) do
+    case CustomStatus.check(value) do
+      :ok -> :ok
+      {:invalid, description} -> invalid(name, description)
+      {:limit, description} -> too_many(name, description)
+    end
+  end
+
   defp check(_type, name, _value), do: invalid(name, "значение не того вида")
 
   defp check_folder(name, folder) do
@@ -217,6 +227,11 @@ defmodule Kitsulan.Settings.AccountFields do
     end)
   end
 
+  defp encode(:custom_status, nil), do: nil
+
+  defp encode(:custom_status, status),
+    do: %{"text" => status.text, "emoji" => status.emoji, "expires_at_ms" => status.expires_at_ms}
+
   defp encode(_type, value), do: value
 
   defp decode({:enum, allowed}, raw) when is_binary(raw) do
@@ -239,6 +254,12 @@ defmodule Kitsulan.Settings.AccountFields do
     folders = Enum.map(raw, &decode_folder/1)
     if Enum.all?(folders, &is_map/1), do: {:ok, folders}, else: :error
   end
+
+  defp decode(:custom_status, nil), do: {:ok, nil}
+
+  defp decode(:custom_status, %{"text" => text, "emoji" => emoji, "expires_at_ms" => expires})
+       when is_binary(text) and is_binary(emoji) and is_integer(expires),
+       do: {:ok, %{text: text, emoji: emoji, expires_at_ms: expires}}
 
   defp decode(_type, _raw), do: :error
 

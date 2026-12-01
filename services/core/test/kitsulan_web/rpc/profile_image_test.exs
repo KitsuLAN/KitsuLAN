@@ -48,6 +48,7 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
   alias Kitsulan.Identity.V1, as: Id
   alias Kitsulan.Instance.V1, as: Inst
   alias Kitsulan.Message.V1, as: M
+  alias Kitsulan.Settings.V1, as: S
   alias Kitsulan.{Janitor, Repo}
   alias KitsulanWeb.GatewayClient, as: Client
 
@@ -862,6 +863,36 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
         )
 
       assert {:error, "not_found", _, _} = profile.(ctx.owner, ctx.user_id)
+    end
+
+    test "статус-текст со своим эмодзи — из сообщества, где состоишь (Р61)",
+         %{conn: conn} = ctx do
+      {:ok, %{created: [fox]}} = create_emojis(conn, ctx.owner, ctx.guild_id, [{"fox", @gif}])
+
+      set = fn emoji ->
+        request = %S.SetUserSettingsRequest{
+          custom_status: %S.CustomStatus{text: "в норе", emoji: emoji},
+          issued_at_ms: System.os_time(:millisecond)
+        }
+
+        call(conn, "kitsulan.settings.v1.SettingsService", "SetUserSettings", request,
+          token: ctx.user
+        )
+      end
+
+      # Имя и анимация — из сообщества, а не от клиента.
+      assert {:ok, %{settings: %{custom_status: %{emoji: emoji}}}} =
+               set.("<:old_name:#{fox.emoji_id}>")
+
+      assert emoji == "<a:fox:#{fox.emoji_id}>"
+
+      {:ok, _} =
+        call(conn, @guilds, "LeaveGuild", %G.LeaveGuildRequest{guild_id: ctx.guild_id},
+          token: ctx.user
+        )
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "custom_status"}]}, _} =
+               set.("<a:fox:#{fox.emoji_id}>")
     end
   end
 end

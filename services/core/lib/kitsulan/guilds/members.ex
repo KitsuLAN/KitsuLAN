@@ -21,7 +21,7 @@ defmodule Kitsulan.Guilds.Members do
   @max_roles 10
   @max_bigint 9_223_372_036_854_775_807
 
-  @type row :: %{member: Member.t(), user: User.t(), status: Presence.status()}
+  @type row :: %{member: Member.t(), user: User.t(), presence: Presence.t()}
 
   @doc "Участники по началу имени пользователя, отображаемого имени или ника; пустой запрос — все. Не участнику — NOT_FOUND."
   @spec search(non_neg_integer(), non_neg_integer(), String.t(), non_neg_integer()) ::
@@ -184,7 +184,7 @@ defmodule Kitsulan.Guilds.Members do
       %{
         member: %{member | role_ids: Map.get(roles, member.user_id, [])},
         user: user,
-        status: Presence.status(user.id)
+        presence: Presence.current(user.id)
       }
     end
   end
