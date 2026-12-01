@@ -39402,3 +39402,88 @@ msgstr "Бэкап не удался или давно не делался"
 #: src/kitsulan/server/AdminPanelTab.tsx
 msgid "The server needs attention"
 msgstr "Серверу нужно внимание"
+
+#. Download progress, e.g. "1.2 GB of 2 GB". Preserve {done} and {total}; they are inserted by code.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "{done} of {total}"
+msgstr "{done} из {total}"
+
+#. Download progress with speed, e.g. "1.2 GB of 2 GB · 12 MB/s". Preserve {done}, {total} and {speed}; they are inserted by code.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "{done} of {total} · {speed}/s"
+msgstr "{done} из {total} · {speed}/с"
+
+#. A paused download. Preserve {done} and {total}; they are inserted by code.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Paused · {done} of {total}"
+msgstr "На паузе · {done} из {total}"
+
+#. A finished download, ready to be saved to disk. Preserve {total}; it is inserted by code.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Downloaded · {total}"
+msgstr "Скачано · {total}"
+
+#. A download waits for a new access pass from the server.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Renewing access to the file…"
+msgstr "Обновляем доступ к файлу…"
+
+#. A download waits: the server has no copy of the file and gathers it from other peers first.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "The server is fetching the file from the swarm…"
+msgstr "Сервер собирает файл из роя…"
+
+#. A download waits for the server to answer again.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Waiting for the server…"
+msgstr "Ждём сервер…"
+
+#. A download could not start: the browser storage has no room for the whole file.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Not enough browser storage for this file"
+msgstr "В хранилище браузера не хватает места для этого файла"
+
+#. A download could not start: another browser tab is downloading the same file.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Already downloading in another tab"
+msgstr "Уже качается в другой вкладке"
+
+#. A download failed: the server keeps no copy of the file and nobody seeds it to the server.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "The server has no copy — download it as a torrent"
+msgstr "Копии на сервере нет — скачайте торрентом"
+
+#. A download failed for another reason.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Download failed"
+msgstr "Не удалось скачать"
+
+#. Button: resume a paused or failed download.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Resume download"
+msgstr "Продолжить загрузку"
+
+#. Button: save a finished download to a file on disk.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Save to disk"
+msgstr "Сохранить на диск"
+
+#. Button: stop a download, remove it from the downloads panel and free its browser storage; a file already saved to disk stays.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Delete download"
+msgstr "Удалить загрузку"
+
+#. Error toast: a finished download could not be written to disk.
+#: src/kitsulan/downloads/DownloadsButton.tsx
+msgid "Could not save the file"
+msgstr "Не удалось сохранить файл"
+
+#. Toast after pressing Download on a large file: it is downloaded in the background, with a panel next to the settings button.
+#: src/kitsulan/downloads/LargeDownload.ts
+msgid "Download started — see Downloads next to the settings button"
+msgstr "Загрузка началась — она в «Скачанных файлах» рядом с настройками"
+
+#. Error toast: a large file download could not start.
+#: src/kitsulan/downloads/LargeDownload.ts
+msgid "Could not start the download"
+msgstr "Не удалось начать загрузку"
