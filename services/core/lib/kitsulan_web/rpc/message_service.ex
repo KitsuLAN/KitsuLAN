@@ -403,9 +403,17 @@ defmodule KitsulanWeb.Rpc.MessageService do
     SEARCH_HAS_LINK: :link
   }
 
+  # Вид превью — как в колонке `embeds` (`Kitsulan.Messages.Embeds`).
+  @search_embed_kinds %{
+    EMBED_KIND_LINK: "link",
+    EMBED_KIND_ARTICLE: "article",
+    EMBED_KIND_IMAGE: "image"
+  }
+
   # Поиск (Р309): сообщество каждого сообщения — из ответа, люди — один раз.
   def search_messages(%V1.SearchMessagesRequest{} = r, ctx) do
     has = &for(value <- &1, kind = @search_has[value], do: kind)
+    embed_kinds = &for(value <- &1, kind = @search_embed_kinds[value], do: kind)
 
     request = %{
       scope: Map.get(@search_scopes, r.scope, :channels),
@@ -428,6 +436,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
       exclude_filenames: r.exclude_filenames,
       extensions: r.extensions,
       exclude_extensions: r.exclude_extensions,
+      embed_kinds: embed_kinds.(r.embed_kinds),
+      exclude_embed_kinds: embed_kinds.(r.exclude_embed_kinds),
+      embed_sites: r.embed_sites,
+      exclude_embed_sites: r.exclude_embed_sites,
       min_id: r.min_id,
       max_id: r.max_id,
       sort: if(r.sort == :SEARCH_SORT_RELEVANCE, do: :relevance, else: :time),

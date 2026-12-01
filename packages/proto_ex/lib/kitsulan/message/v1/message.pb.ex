@@ -872,6 +872,21 @@ defmodule Kitsulan.Message.V1.SearchMessagesRequest do
   field :include_nsfw, 25, type: :bool, json_name: "includeNsfw"
   field :page, 26, type: :uint32
   field :limit, 27, type: :uint32
+
+  field :embed_kinds, 28,
+    repeated: true,
+    type: Kitsulan.Message.V1.EmbedKind,
+    json_name: "embedKinds",
+    enum: true
+
+  field :exclude_embed_kinds, 29,
+    repeated: true,
+    type: Kitsulan.Message.V1.EmbedKind,
+    json_name: "excludeEmbedKinds",
+    enum: true
+
+  field :embed_sites, 30, repeated: true, type: :string, json_name: "embedSites"
+  field :exclude_embed_sites, 31, repeated: true, type: :string, json_name: "excludeEmbedSites"
 end
 
 defmodule Kitsulan.Message.V1.SearchMessagesResponse do

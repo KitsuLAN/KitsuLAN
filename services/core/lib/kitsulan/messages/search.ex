@@ -11,8 +11,8 @@ defmodule Kitsulan.Messages.Search do
     часть текста по триграммам `pg_trgm` (`sunebi` — kitsunebi, `v2` в `modpack-v2.zip` — как
     `modpack-v2.zip` целиком). Все слова должны найтись. Фразы — слова подряд, словоформами.
   - **Фильтры** — как у Fluxer: автор, упоминания, `@everyone`, закреп, что есть в сообщении (файл,
-    картинка, видео, звук, стикер, превью, ссылка), хост ссылки, имя и расширение вложения, границы
-    по id (даты), каждый — и в исключение.
+    картинка, видео, звук, стикер, превью, ссылка), хост ссылки, имя и расширение вложения, вид и
+    сайт превью, границы по id (даты), каждый — и в исключение.
   - **Порядок** — по времени или по совпадению (`ts_rank`); страница до 25, общее число — точно до
     10 000.
   """
@@ -72,7 +72,8 @@ defmodule Kitsulan.Messages.Search do
     lists =
       ~w(channel_ids exclude_channel_ids author_ids exclude_author_ids mention_user_ids
          exclude_mention_user_ids link_hosts exclude_link_hosts filenames exclude_filenames
-         extensions exclude_extensions)a
+         extensions exclude_extensions embed_kinds exclude_embed_kinds embed_sites
+         exclude_embed_sites)a
 
     cond do
       String.length(request.text) > @max_text ->
@@ -167,6 +168,8 @@ defmodule Kitsulan.Messages.Search do
       ^all_of(Enum.map(r.filenames, &filename/1), Enum.map(r.exclude_filenames, &filename/1))
     )
     |> where(^all_of(extensions(r.extensions), extensions(r.exclude_extensions), :any))
+    |> where(^embeds("kind", r.embed_kinds, r.exclude_embed_kinds))
+    |> where(^embeds("site_name", sites(r.embed_sites), sites(r.exclude_embed_sites)))
     |> where(^bounds(r.min_id, r.max_id))
   end
 
@@ -323,6 +326,32 @@ defmodule Kitsulan.Messages.Search do
       )
     end
   end
+
+  # Превью с полем `key` из списка: хоть одно — у включённых, ни одного — у исключённых. Сайт
+  # сравнивается без учёта регистра.
+  defp embeds(_key, [], []), do: dynamic(true)
+
+  defp embeds(key, include, exclude) do
+    include = if include == [], do: dynamic(true), else: embed_in(key, include)
+    exclude = if exclude == [], do: dynamic(true), else: dynamic(not (^embed_in(key, exclude)))
+    dynamic(^include and ^exclude)
+  end
+
+  defp embed_in(key, values) do
+    dynamic(
+      [m],
+      fragment(
+        "EXISTS (SELECT 1 FROM unnest(?) e WHERE lower(e->>?) = ANY(?))",
+        m.embeds,
+        ^key,
+        ^values
+      )
+    )
+  end
+
+  defp sites(sites),
+    do:
+      for(site <- sites, site = site |> String.trim() |> String.downcase(), site != "", do: site)
 
   defp bounds(min, max) do
     min = if min > 0, do: dynamic([m], m.id > ^min), else: dynamic(true)
