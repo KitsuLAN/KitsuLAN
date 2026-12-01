@@ -18,6 +18,14 @@
 
 name: kitsulan
 
+# Журналы служб (Р297): Docker по умолчанию их не обрезает, и за месяцы они заполнили бы диск (на
+# плате — SD-карту). До 5 файлов по 10 МБ на службу; `docker compose logs` — как прежде.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:18-alpine
@@ -35,6 +43,7 @@ services:
       timeout: 3s
       retries: 30
     restart: unless-stopped
+    logging: *logging
 
   core:
     build:
@@ -94,6 +103,7 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
   kitsunebi:
     build:
@@ -121,6 +131,7 @@ services:
     ports:
       - "127.0.0.1:${KITSUNEBI_PORT:-4200}:4200"
     restart: unless-stopped
+    logging: *logging
 
   # Пир узла Kitsunebi (Ш6д): libtorrent рядом с узлом. Порт 6881 TCP и UDP должен быть открыт снаружи
   # (Р244): к нему подключаются раздающие за NAT.
@@ -136,6 +147,7 @@ services:
       - "${KITSUNEBI_PEER_PORT:-6881}:6881/tcp"
       - "${KITSUNEBI_PEER_PORT:-6881}:6881/udp"
     restart: unless-stopped
+    logging: *logging
 
   # Голос (Ш7, Р262, Р264, Р267): LiveKit, один узел, без Redis. Медиа идёт мимо ядра и края:
   # 7881/TCP, 7882/UDP и 3478/UDP (TURN и свой STUN) открыты снаружи, а `KITSULAN_VOICE_NODE_IP` —
@@ -161,6 +173,7 @@ services:
     depends_on:
       - core
     restart: unless-stopped
+    logging: *logging
 
   # Край (Ш7б, Р255, Р264–Р266): Angie — HTTPS и HTTP/3 на 443, ACME на 80; `/` — ядро, `/files/` —
   # Kitsunebi, `/livekit/rtc` — сигналинг; TURN/TLS по имени TURN — в LiveKit. Сертификаты ACME и
@@ -190,6 +203,7 @@ services:
       - kitsunebi
       - livekit
     restart: unless-stopped
+    logging: *logging
 
   # Бэкап сервера через restic (Ш6ж, Р250–Р253): выключен, пока не включён профиль `backup`, —
   # у администратора сначала должен быть репозиторий (deploy/README.md, «Бэкап»):
@@ -228,6 +242,7 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
 volumes:
   postgres:

@@ -32,3 +32,42 @@ require_repository() {
   fi
   export RESTIC_REPOSITORY
 }
+
+# Состояние бэкапа для ядра (Р297): файл на событие в каталоге данных ядра (том ядра смонтирован в
+# /core), строки «ключ=значение». Ядро читает их раз в 10 минут (`Kitsulan.Health.Backup`) и
+# показывает в /readyz и kitsulan-admin status. События: schedule, backup, check, read-check,
+# restore-check.
+STATUS_DIR=/core/backup-status
+
+# status_write событие статус [шаг] [ключ=значение…]
+status_write() {
+  event=$1
+  status=$2
+  step=${3:-}
+  shift 2
+  [ $# -gt 0 ] && shift
+  mkdir -p "$STATUS_DIR"
+  tmp="$STATUS_DIR/.$event.tmp"
+  {
+    echo "status=$status"
+    echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "epoch=$(date -u +%s)"
+    echo "step=$step"
+    echo "interval_hours=${BACKUP_INTERVAL_HOURS:-24}"
+    for pair in "$@"; do echo "$pair"; done
+  } > "$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$STATUS_DIR/$event"
+}
+
+# status_value событие ключ — значение из прошлой записи события.
+status_value() {
+  sed -n "s/^$2=//p" "$STATUS_DIR/$1" 2>/dev/null | head -n 1
+}
+
+# status_due событие дней — пора: события не было или последнее старше стольких дней.
+status_due() {
+  epoch=$(status_value "$1" epoch)
+  [ -z "$epoch" ] && return 0
+  [ $(( $(date -u +%s) - epoch )) -ge $(( $2 * 86400 )) ]
+}
