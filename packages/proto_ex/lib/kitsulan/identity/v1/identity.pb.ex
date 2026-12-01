@@ -221,6 +221,7 @@ defmodule Kitsulan.Identity.V1.Account do
   field :recovery_codes_left, 4, type: :uint32, json_name: "recoveryCodesLeft"
   field :password_changed_at_ms, 5, type: :int64, json_name: "passwordChangedAtMs"
   field :totp_enabled, 6, type: :bool, json_name: "totpEnabled"
+  field :about, 7, type: Kitsulan.Identity.V1.ProfileAbout
 end
 
 defmodule Kitsulan.Identity.V1.RegisterRequest do
@@ -430,6 +431,43 @@ defmodule Kitsulan.Identity.V1.UpdateProfileRequest do
   field :display_name, 2, proto3_optional: true, type: :string, json_name: "displayName"
   field :avatar_blake3, 3, proto3_optional: true, type: :bytes, json_name: "avatarBlake3"
   field :banner_blake3, 4, proto3_optional: true, type: :bytes, json_name: "bannerBlake3"
+  field :bio, 5, proto3_optional: true, type: :string
+  field :pronouns, 6, proto3_optional: true, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.GetUserProfileRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetUserProfileRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Identity.V1.GetUserProfileResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetUserProfileResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :about, 2, type: Kitsulan.Identity.V1.ProfileAbout
+end
+
+defmodule Kitsulan.Identity.V1.ProfileAbout do
+  @moduledoc """
+  «О себе» и местоимения (Р293) — не в карточке `User`, которая едет с каждым
+  сообщением и участником: чужие — по запросу (`GetUserProfile`), когда
+  открывают профиль; свои — в `Account`, `Synced` и ответе `UpdateProfile`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ProfileAbout",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :bio, 1, type: :string
+  field :pronouns, 2, type: :string
 end
 
 defmodule Kitsulan.Identity.V1.RequestProfileImageUploadRequest do
@@ -493,6 +531,7 @@ defmodule Kitsulan.Identity.V1.UpdateProfileResponse do
     syntax: :proto3
 
   field :user, 1, type: Kitsulan.Identity.V1.User
+  field :about, 2, type: Kitsulan.Identity.V1.ProfileAbout
 end
 
 defmodule Kitsulan.Identity.V1.DeleteAccountRequest do

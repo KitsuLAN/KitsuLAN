@@ -78,6 +78,8 @@ defmodule KitsulanWeb.Gateway.Wire do
            instance_version: home.version,
            home: home.page,
            totp_enabled: account.totp_enabled,
+           # Свои «о себе» и местоимения (Р293).
+           about: Proto.profile_about(user),
            client_build: home.client_build,
            profile_images: home.profile_images,
            direct_calls: Enum.map(home.direct_calls, &direct_call/1)
@@ -291,7 +293,11 @@ defmodule KitsulanWeb.Gateway.Wire do
      }}
   end
 
-  def user_updated(user), do: {:user_updated, %GW.UserUpdated{user: Proto.user(user)}}
+  @doc "Профиль изменился; о самом себе — с «о себе» и местоимениями (Р293)."
+  def user_updated(user, own? \\ false),
+    do:
+      {:user_updated,
+       %GW.UserUpdated{user: Proto.user(user), about: if(own?, do: Proto.profile_about(user))}}
 
   def block_updated(block),
     do: {:block_updated, %GW.BlockUpdated{user_id: block.blocked_id, blocked: block.blocked}}

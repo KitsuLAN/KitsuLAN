@@ -466,8 +466,9 @@ defmodule KitsulanWeb.Gateway.Session do
       {:noreply, state}
     else
       state = %{state | users_sent: Map.put(state.users_sent, user.id, user.updated_at)}
-      state = if user.id == state.user.id, do: %{state | user: user}, else: state
-      emit(state, Wire.user_updated(user))
+      own? = user.id == state.user.id
+      state = if own?, do: %{state | user: user}, else: state
+      emit(state, Wire.user_updated(user, own?))
     end
   end
 

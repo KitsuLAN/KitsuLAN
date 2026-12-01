@@ -437,10 +437,27 @@ defmodule Kitsulan.Identity do
   defp profile_changes(attrs) do
     with {:ok, username} <- maybe(attrs.username, &check_username/1),
          {:ok, name} <- maybe(attrs.display_name, &check_display_name/1),
+         {:ok, bio} <- maybe(Map.get(attrs, :bio), &check_about(&1, "bio", 320, "«о себе»")),
+         {:ok, pronouns} <-
+           maybe(Map.get(attrs, :pronouns), &check_about(&1, "pronouns", 40, "местоимения")),
          {:ok, images} <- image_changes(attrs) do
-      names = Map.reject(%{username: username, display_name: name}, fn {_k, v} -> is_nil(v) end)
+      names =
+        Map.reject(
+          %{username: username, display_name: name, bio: bio, pronouns: pronouns},
+          fn {_k, v} -> is_nil(v) end
+        )
+
       {:ok, Map.merge(names, images)}
     end
+  end
+
+  # «О себе» и местоимения (Р293): обрезаются по краям, пусто — убрать.
+  defp check_about(value, field, max, what) do
+    value = String.trim(value)
+
+    if String.length(value) <= max,
+      do: {:ok, value},
+      else: {:error, Error.invalid(field, "#{what}: не длиннее #{max} символов")}
   end
 
   # Картинки профиля: нет ключа или nil — не менять, пусто — убрать (nil в базе), 32 байта — новая.

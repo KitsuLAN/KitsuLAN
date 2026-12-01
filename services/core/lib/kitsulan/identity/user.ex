@@ -13,6 +13,10 @@ defmodule Kitsulan.Identity.User do
 
     # Баннер профиля — там же, где аватар (Kitsunebi, `kitsulan:instance`).
     field :banner_blake3, :binary
+
+    # «О себе» и местоимения (Р293): не в карточке, а по запросу профиля.
+    field :bio, :string, default: ""
+    field :pronouns, :string, default: ""
     field :flags, :integer, default: 0
 
     # Отключён администратором (Р125): вход, восстановление и сессии закрыты, данные на месте.

@@ -226,6 +226,10 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  @doc "«О себе» и местоимения (Р293)."
+  def profile_about(user),
+    do: %Kitsulan.Identity.V1.ProfileAbout{bio: user.bio || "", pronouns: user.pronouns || ""}
+
   @doc "Свой эмодзи сообщества (Р292)."
   def guild_emoji(emoji) do
     %Kitsulan.Guild.V1.GuildEmoji{

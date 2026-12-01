@@ -486,6 +486,8 @@ defmodule Kitsulan.Gateway.V1.Synced do
     repeated: true,
     type: Kitsulan.Gateway.V1.DirectCall,
     json_name: "directCalls"
+
+  field :about, 18, type: Kitsulan.Identity.V1.ProfileAbout
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -1119,6 +1121,7 @@ defmodule Kitsulan.Gateway.V1.UserUpdated do
     syntax: :proto3
 
   field :user, 1, type: Kitsulan.Identity.V1.User
+  field :about, 2, type: Kitsulan.Identity.V1.ProfileAbout
 end
 
 defmodule Kitsulan.Gateway.V1.NotificationSettingsUpdated do

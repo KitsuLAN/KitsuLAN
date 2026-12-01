@@ -150,6 +150,8 @@ message Account {
   int64 password_changed_at_ms = 5;
   // Вход спрашивает код из приложения (Ш5.5а, Р153).
   bool totp_enabled = 6;
+  // Свои «о себе» и местоимения (Р293).
+  ProfileAbout about = 7;
 }
 
 // Вход, восстановление, профиль и устройства. Команды — по HTTP
@@ -191,6 +193,12 @@ service IdentityService {
   // Новое видят все, кто видит пользователя, — событием `UserUpdated`.
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {
     option idempotency_level = IDEMPOTENT;
+  }
+  // Профиль человека с «о себе» и местоимениями (Р293) — тому, кто его видит:
+  // сам, участник общего сообщества, собеседник личного канала; иначе
+  // NOT_FOUND.
+  rpc GetUserProfile(GetUserProfileRequest) returns (GetUserProfileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
   }
   // Паспорт загрузки аватара, баннера или значка сообщества в Kitsunebi
   // (неймспейс `kitsulan:instance`, Р22, Р282): потом `UpdateProfile`,
@@ -340,6 +348,27 @@ message UpdateProfileRequest {
   // avif), не больше `InstanceLimits.max_profile_image_bytes`.
   optional bytes avatar_blake3 = 3;
   optional bytes banner_blake3 = 4;
+  // «О себе» (Р293): до 320 символов, пусто — убрать.
+  optional string bio = 5;
+  // Местоимения (Р293): до 40 символов, пусто — убрать.
+  optional string pronouns = 6;
+}
+
+message GetUserProfileRequest {
+  fixed64 user_id = 1;
+}
+
+message GetUserProfileResponse {
+  User user = 1;
+  ProfileAbout about = 2;
+}
+
+// «О себе» и местоимения (Р293) — не в карточке `User`, которая едет с каждым
+// сообщением и участником: чужие — по запросу (`GetUserProfile`), когда
+// открывают профиль; свои — в `Account`, `Synced` и ответе `UpdateProfile`.
+message ProfileAbout {
+  string bio = 1;
+  string pronouns = 2;
 }
 
 // Картинки в `kitsulan:instance`: их видит любой человек инстанса.
@@ -405,6 +434,7 @@ message ProfileImagesTicket {
 
 message UpdateProfileResponse {
   User user = 1;
+  ProfileAbout about = 2;
 }
 
 message DeleteAccountRequest {

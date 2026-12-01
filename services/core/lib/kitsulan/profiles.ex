@@ -75,6 +75,21 @@ defmodule Kitsulan.Profiles do
     :ok
   end
 
+  @doc """
+  Видит ли `viewer_id` профиль `user_id` (Р293): сам, участник общего сообщества, собеседник
+  видимого ему личного канала — те же, кому `announce/1` шлёт изменения профиля.
+  """
+  @spec visible?(non_neg_integer(), non_neg_integer()) :: boolean()
+  def visible?(user_id, user_id), do: true
+
+  def visible?(viewer_id, user_id) do
+    viewer_id in Direct.peer_viewers(user_id) or
+      not MapSet.disjoint?(
+        MapSet.new(Guilds.member_guild_ids(viewer_id)),
+        MapSet.new(Guilds.member_guild_ids(user_id))
+      )
+  end
+
   @doc "Показать профиль тем, кто видит пользователя (`UserUpdated`): и после надгробия (Р287)."
   @spec announce(User.t()) :: :ok
   def announce(user) do
