@@ -10,6 +10,7 @@ import type {VoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
 import type {PresenceRecord} from '@app/features/gateway/types/GatewayPresenceTypes';
 import type {GuildCountsUpdatePayload} from '@app/features/guild/events/GuildCountsUpdate';
 import type {GuildDeletePayload} from '@app/features/guild/events/GuildDelete';
+import type {GuildEmojisUpdatePayload} from '@app/features/guild/events/GuildEmojisUpdate';
 import type {GuildMemberAddPayload} from '@app/features/guild/events/GuildMemberAdd';
 import type {GuildMemberListUpdatePayload} from '@app/features/guild/events/GuildMemberListUpdate';
 import type {GuildMemberRemovePayload} from '@app/features/guild/events/GuildMemberRemove';
@@ -54,10 +55,11 @@ export interface TypingStartData {
 	readonly guild_id?: string;
 }
 
-/** Эмодзи реакции у Fluxer: у Unicode-эмодзи id нет (своих эмодзи у KitsuLAN нет, Р59). */
+/** Эмодзи реакции у Fluxer: у Unicode-эмодзи id нет; свой эмодзи сообщества (Р292) — с id. */
 export interface ReactionEmojiData {
-	readonly id: null;
+	readonly id: string | null;
 	readonly name: string;
+	readonly animated?: boolean;
 }
 
 export interface MessageReactionData {
@@ -101,6 +103,7 @@ interface DispatchDataMap {
 	GUILD_ROLE_CREATE: GuildRoleCreatePayload;
 	GUILD_ROLE_UPDATE: GuildRoleUpdatePayload;
 	GUILD_ROLE_DELETE: GuildRoleDeletePayload;
+	GUILD_EMOJIS_UPDATE: GuildEmojisUpdatePayload;
 	GUILD_MEMBER_ADD: GuildMemberAddPayload;
 	GUILD_MEMBER_UPDATE: GuildMemberUpdatePayload;
 	GUILD_MEMBER_REMOVE: GuildMemberRemovePayload;

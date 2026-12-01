@@ -35,8 +35,18 @@ import {
 	type ReplyPreview,
 } from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 
-/** Эмодзи реакции ядра — Unicode-эмодзи строкой; у Fluxer это `name` без `id`. */
-export const reactionEmoji = (emoji: string): ReactionEmojiData => ({id: null, name: emoji});
+const CUSTOM_EMOJI = /^<(a?):(\w{1,32}):(\d{1,19})>$/;
+
+/**
+ * Эмодзи реакции ядра: Unicode-эмодзи строкой — у Fluxer `name` без `id`; свой эмодзи сообщества
+ * `<:name:id>` (Р292) — с `id` и `animated`.
+ */
+export function reactionEmoji(emoji: string): ReactionEmojiData {
+	const custom = CUSTOM_EMOJI.exec(emoji);
+	if (custom === null) return {id: null, name: emoji};
+	const [, animated, name = '', emojiId = ''] = custom;
+	return {id: emojiId, name, animated: animated === 'a'};
+}
 
 /** Сводка реакций: порядок появления и `me` глазами получателя — как их считает ядро (Р75). */
 const reactions = (list: ReadonlyArray<Reaction>): Array<MessageReaction> =>

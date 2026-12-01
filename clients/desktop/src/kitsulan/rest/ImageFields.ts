@@ -11,7 +11,7 @@ import {Code, ConnectError} from '@connectrpc/connect';
 import type {ProfileImageKind} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 
 /** Картинка от Fluxer — data URL (после окна обрезки); байты — без `fetch`: его ограничивает CSP. */
-function dataUrlBlob(value: string): Blob | null {
+export function dataUrlBlob(value: string): Blob | null {
 	const match = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(value);
 	if (match === null) return null;
 	const [, mime = 'application/octet-stream', base64, payload = ''] = match;

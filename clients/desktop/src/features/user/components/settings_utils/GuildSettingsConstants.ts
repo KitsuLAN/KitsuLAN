@@ -245,7 +245,7 @@ const KITSULAN_HIDDEN_TABS: ReadonlySet<GuildSettingsTabType> = new Set(
 			['moderation', KitsulanCapabilities.guildExtras],
 			['vanity_url', KitsulanCapabilities.guildExtras],
 			['audit_log', KitsulanCapabilities.auditLog],
-			['emoji', KitsulanCapabilities.expressions],
+			['emoji', KitsulanCapabilities.customEmoji],
 			['stickers', KitsulanCapabilities.expressions],
 			['webhooks', KitsulanCapabilities.webhooks],
 		] as const

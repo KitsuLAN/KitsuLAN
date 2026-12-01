@@ -44,6 +44,8 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.DEAFEN_MEMBERS, Permissions.DEAFEN_MEMBERS],
 	[Permission.ADD_REACTIONS, Permissions.ADD_REACTIONS],
 	[Permission.PIN_MESSAGES, Permissions.PIN_MESSAGES],
+	// Свои эмодзи и стикеры (Р292).
+	[Permission.MANAGE_EXPRESSIONS, Permissions.MANAGE_EXPRESSIONS],
 ];
 
 /** Права Fluxer, у которых есть пара у ядра: только их показывают редакторы ролей и каналов. */
@@ -67,7 +69,8 @@ export function corePermissions(mask: unknown): bigint {
 /**
  * Маска прав ядра (бит — номер `Permission`) → маска Fluxer десятичной строкой. Список участников
  * канала у ядра видит каждый, кому виден канал (Р76); у Fluxer на это своё право
- * `VIEW_CHANNEL_MEMBERS` — оно идёт вместе с `VIEW_CHANNEL` и в редакторе прав не показывается.
+ * `VIEW_CHANNEL_MEMBERS` — оно идёт вместе с `VIEW_CHANNEL` и в редакторе прав не показывается. Так же
+ * `CREATE_EXPRESSIONS` идёт вместе с `MANAGE_EXPRESSIONS` (Р292).
  */
 export function permissions(mask: bigint): string {
 	let result = 0n;
@@ -75,5 +78,7 @@ export function permissions(mask: bigint): string {
 		if (((mask >> BigInt(bit)) & 1n) === 1n) result |= fluxer;
 	}
 	if ((result & Permissions.VIEW_CHANNEL) !== 0n) result |= Permissions.VIEW_CHANNEL_MEMBERS;
+	// Добавлять эмодзи и стикеры у Fluxer — своё право; у ядра оно одно с управлением (Р292).
+	if ((result & Permissions.MANAGE_EXPRESSIONS) !== 0n) result |= Permissions.CREATE_EXPRESSIONS;
 	return result.toString();
 }
