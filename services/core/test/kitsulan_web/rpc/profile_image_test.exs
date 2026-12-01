@@ -816,4 +816,52 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
       assert Enum.count(released(), &(&1 == {"kitsulan:instance", @png})) == 2
     end
   end
+
+  describe "«о себе» и местоимения (Р293)" do
+    test "сохраняются с обрезкой, пусто убирает; видит тот, кто видит человека",
+         %{conn: conn} = ctx do
+      {:ok, %{user: _}} =
+        save_profile(conn, ctx.user, %{
+          bio: "  Лиса из норы. Люблю Factorio.  ",
+          pronouns: " она "
+        })
+
+      profile = fn token, user_id ->
+        call(conn, @identity, "GetUserProfile", %Id.GetUserProfileRequest{user_id: user_id},
+          token: token
+        )
+      end
+
+      assert {:ok,
+              %{
+                about: %{bio: "Лиса из норы. Люблю Factorio.", pronouns: "она"},
+                user: %{user_id: id}
+              }} = profile.(ctx.owner, ctx.user_id)
+
+      assert id == ctx.user_id
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "bio"}]}, _} =
+               save_profile(conn, ctx.user, %{bio: String.duplicate("я", 321)})
+
+      assert {:error, "invalid_argument", %{field_violations: [%{field: "pronouns"}]}, _} =
+               save_profile(conn, ctx.user, %{pronouns: String.duplicate("я", 41)})
+
+      {:ok, %{about: %{pronouns: ""}}} = save_profile(conn, ctx.user, %{pronouns: ""})
+
+      assert {:ok, %{about: %{pronouns: "", bio: "Лиса из норы. Люблю Factorio."}}} =
+               profile.(ctx.user, ctx.user_id)
+
+      # Свои — и в снимке сессии.
+      {_client, synced, _hello} = sync(ctx.port, ctx.user)
+      assert synced.about.bio == "Лиса из норы. Люблю Factorio."
+
+      # Вышла из общего сообщества — владелец её больше не видит.
+      {:ok, _} =
+        call(conn, @guilds, "LeaveGuild", %G.LeaveGuildRequest{guild_id: ctx.guild_id},
+          token: ctx.user
+        )
+
+      assert {:error, "not_found", _, _} = profile.(ctx.owner, ctx.user_id)
+    end
+  end
 end

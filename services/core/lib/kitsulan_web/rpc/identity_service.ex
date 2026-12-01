@@ -23,6 +23,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "EnableTotp", V1.EnableTotpRequest, V1.EnableTotpResponse
   rpc "DisableTotp", V1.DisableTotpRequest, V1.DisableTotpResponse
   rpc "UpdateProfile", V1.UpdateProfileRequest, V1.UpdateProfileResponse
+  rpc "GetUserProfile", V1.GetUserProfileRequest, V1.GetUserProfileResponse
 
   rpc "RequestProfileImageUpload",
       V1.RequestProfileImageUploadRequest,
@@ -138,7 +139,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
          linked_accounts: [],
          recovery_codes_left: account.recovery_codes_left,
          password_changed_at_ms: Proto.to_ms(account.password_changed_at),
-         totp_enabled: Enum.any?(account.credentials, &(&1.kind == :totp))
+         totp_enabled: Enum.any?(account.credentials, &(&1.kind == :totp)),
+         about: Proto.profile_about(account.user)
        }
      }}
   end
@@ -156,11 +158,23 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       username: request.username,
       display_name: request.display_name,
       avatar_blake3: request.avatar_blake3,
-      banner_blake3: request.banner_blake3
+      banner_blake3: request.banner_blake3,
+      bio: request.bio,
+      pronouns: request.pronouns
     }
 
     with {:ok, user} <- Profiles.update(context.user, attrs) do
-      {:ok, %V1.UpdateProfileResponse{user: Proto.user(user)}}
+      {:ok, %V1.UpdateProfileResponse{user: Proto.user(user), about: Proto.profile_about(user)}}
+    end
+  end
+
+  # «О себе» и местоимения (Р293) — тому, кто видит человека; иначе его будто нет.
+  def get_user_profile(%V1.GetUserProfileRequest{user_id: user_id}, context) do
+    with %Kitsulan.Identity.User{} = user <- Kitsulan.Repo.get(Kitsulan.Identity.User, user_id),
+         true <- Profiles.visible?(context.user.id, user_id) do
+      {:ok, %V1.GetUserProfileResponse{user: Proto.user(user), about: Proto.profile_about(user)}}
+    else
+      _ -> {:error, Error.new(:not_found, "пользователь не найден")}
     end
   end
 

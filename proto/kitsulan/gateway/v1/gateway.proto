@@ -320,6 +320,8 @@ message Synced {
   // Звонки, идущие в личных каналах пользователя (Р283): после
   // переподключения клиент видит их сразу.
   repeated DirectCall direct_calls = 17;
+  // Свои «о себе» и местоимения (Р293): в карточке `user` их нет.
+  kitsulan.identity.v1.ProfileAbout about = 18;
 }
 
 // Сообщество в `Synced`.
@@ -609,6 +611,9 @@ message ReadStateUpdated {
 
 message UserUpdated {
   kitsulan.identity.v1.User user = 1;
+  // Свои «о себе» и местоимения (Р293) — только самому человеку, о себе; другим
+  // — пусто: их профиль открывают по запросу (`GetUserProfile`).
+  kitsulan.identity.v1.ProfileAbout about = 2;
 }
 
 // Настройка уведомлений изменилась на другом устройстве.
