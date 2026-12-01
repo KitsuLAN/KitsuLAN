@@ -187,11 +187,14 @@ const where = (target: MessageTarget) => ({
 	messageId: target.messageId,
 });
 
-/** Эмодзи из пути Fluxer: Unicode как есть, свой эмодзи — `имя:id`; своих у KitsuLAN пока нет (Р59). */
-function unicodeEmoji(request: BridgeRequest): string {
+/**
+ * Эмодзи из пути Fluxer: Unicode как есть, свой эмодзи сообщества — `имя:id` → `<:имя:id>` ядра
+ * (Р292): имя и анимацию ядро возьмёт из сообщества.
+ */
+function reactionEmojiParam(request: BridgeRequest): string {
 	const emoji = request.params.emoji;
-	if (/:\d+$/.test(emoji)) throw notYet(request, 'Свои эмодзи появятся позже');
-	return emoji;
+	const custom = /^(\w{1,32}):(\d{1,19})$/.exec(emoji);
+	return custom === null ? emoji : `<:${custom[1]}:${custom[2]}>`;
 }
 
 const limitExceeded = (error: unknown): boolean => kitsulanError(error)?.code === ErrorCode.LIMIT_EXCEEDED;
@@ -214,7 +217,7 @@ async function removeOwnReaction(request: BridgeRequest): Promise<undefined> {
 		request,
 		'removeReaction',
 		RemoveReactionRequestSchema,
-		{...where(target), emoji: unicodeEmoji(request)},
+		{...where(target), emoji: reactionEmojiParam(request)},
 		RemoveReactionResponseSchema,
 	).catch((error: unknown) => {
 		throw reactionError(request, target, error);
@@ -408,7 +411,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 			request,
 			'addReaction',
 			AddReactionRequestSchema,
-			{...where(target), emoji: unicodeEmoji(request)},
+			{...where(target), emoji: reactionEmojiParam(request)},
 			AddReactionResponseSchema,
 		).catch((error: unknown) => {
 			throw reactionError(request, target, error);

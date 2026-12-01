@@ -16,6 +16,7 @@ import {
 } from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import type {ChannelOverwrite, Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
+import type {GuildEmoji as WireGuildEmoji} from '@fluxer/schema/src/domains/guild/GuildEmojiSchemas';
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
 import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
 import type {GuildRole} from '@fluxer/schema/src/domains/guild/GuildRoleSchemas';
@@ -26,6 +27,7 @@ import {
 	type Channel,
 	ChannelKind,
 	type Guild,
+	type GuildEmoji,
 	type Member,
 	OverwriteTarget,
 	type PermissionOverwrite,
@@ -206,8 +208,23 @@ export const guildMember = (member: Member, user: UserPartial): GuildMemberData 
  */
 export type GuildParts = Pick<
 	GuildSnapshot,
-	'guild' | 'channels' | 'roles' | 'selfMember' | 'memberCount' | 'onlineCount' | 'channelStates' | 'voiceStates'
+	| 'guild'
+	| 'channels'
+	| 'roles'
+	| 'emojis'
+	| 'selfMember'
+	| 'memberCount'
+	| 'onlineCount'
+	| 'channelStates'
+	| 'voiceStates'
 >;
+
+/** Свой эмодзи (Р292) — `GuildEmoji` Fluxer: картинку он строит по id (`/emojis/{id}` ядра). */
+export const guildEmoji = (emoji: GuildEmoji): WireGuildEmoji => ({
+	id: id(emoji.emojiId),
+	name: emoji.name,
+	animated: emoji.animated,
+});
 
 /**
  * Голосовое состояние (Ш7, Р258) — `VoiceState` Fluxer. Участник — с карточкой: без неё Fluxer не
@@ -233,8 +250,8 @@ export function voiceState(state: VoiceState): WireVoiceState {
 
 /**
  * Гильдия снимка. Участников в снимке нет (Р21) — только свой; остальных Fluxer запросит
- * `RequestMembers`. Эмодзи и стикеров у KitsuLAN нет, но массивы нужны: без них Fluxer считает
- * гильдию недоступной.
+ * `RequestMembers`. Массивы эмодзи и стикеров нужны и пустыми: без них Fluxer считает гильдию
+ * недоступной.
  */
 export function guildReadyData(snapshot: GuildParts, self: User | undefined): GuildReadyData | null {
 	const guild = snapshot.guild;
@@ -245,7 +262,7 @@ export function guildReadyData(snapshot: GuildParts, self: User | undefined): Gu
 		properties: guildProperties(guild),
 		channels: guildChannels(snapshot.channels, snapshot.channelStates),
 		roles: snapshot.roles.map(role),
-		emojis: [],
+		emojis: snapshot.emojis.map(guildEmoji),
 		stickers: [],
 		members: selfMember !== undefined && self !== undefined ? [guildMember(selfMember, userCard(self))] : [],
 		member_count: snapshot.memberCount,

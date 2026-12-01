@@ -9,6 +9,7 @@ import {
 	channelType,
 	directChannel,
 	guildChannel,
+	guildEmoji,
 	guildMember,
 	guildProperties,
 	guildReadyData,
@@ -126,6 +127,13 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 		}
 		case 'roleDeleted':
 			return [dispatch('GUILD_ROLE_DELETE', {guild_id: id(kind.value.guildId), role_id: id(kind.value.roleId)})];
+		case 'guildEmojisUpdated':
+			return [
+				dispatch('GUILD_EMOJIS_UPDATE', {
+					guild_id: id(kind.value.guildId),
+					emojis: kind.value.emojis.map(guildEmoji),
+				}),
+			];
 
 		case 'memberAdded': {
 			const {member, user} = kind.value;

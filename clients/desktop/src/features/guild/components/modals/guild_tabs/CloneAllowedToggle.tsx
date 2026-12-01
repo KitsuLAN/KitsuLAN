@@ -10,6 +10,7 @@ import {Logger} from '@app/features/platform/utils/AppLogger';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -29,7 +30,8 @@ export const CloneAllowedToggle = observer(({guildId, kind}: CloneAllowedToggleP
 	const canManageGuild = Permission.can(Permissions.MANAGE_GUILD, {guildId});
 	const manageCommunityPermissionLabel = formatPermissionLabel(i18n, Permissions.MANAGE_GUILD);
 	const [saving, setSaving] = useState(false);
-	if (!guild) return null;
+	// KitsuLAN: клонировать чужие эмодзи и стикеры — не сейчас (Р292); разрешать нечего.
+	if (!guild || !KitsulanCapabilities.expressionCloning) return null;
 	const allowed = kind === 'emoji' ? guild.cloneEmojiAllowed : guild.cloneStickerAllowed;
 	const handleChange = async (nextAllowed: boolean) => {
 		if (saving || !canManageGuild) return;

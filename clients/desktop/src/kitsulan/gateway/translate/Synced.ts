@@ -44,6 +44,7 @@ export function guildPartsOf(sync: GuildSync, channelStates: ReadonlyArray<Chann
 		guild: structure.guild,
 		channels: structure.channels,
 		roles: structure.roles,
+		emojis: structure.emojis,
 		selfMember: sync.selfMember,
 		memberCount: sync.memberCount,
 		onlineCount: sync.onlineCount,

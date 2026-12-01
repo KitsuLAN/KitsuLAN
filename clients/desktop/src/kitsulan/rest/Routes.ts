@@ -7,6 +7,7 @@ import {AUTH_ROUTES} from '@app/kitsulan/rest/AuthRoutes';
 import {CALL_ROUTES} from '@app/kitsulan/rest/CallRoutes';
 import {CHANNEL_ROUTES} from '@app/kitsulan/rest/ChannelRoutes';
 import {DIRECT_ROUTES} from '@app/kitsulan/rest/DirectRoutes';
+import {EXPRESSION_ROUTES} from '@app/kitsulan/rest/ExpressionRoutes';
 import {GUILD_ROUTES} from '@app/kitsulan/rest/GuildRoutes';
 import {INVITE_ROUTES} from '@app/kitsulan/rest/InviteRoutes';
 import {MESSAGE_ROUTES} from '@app/kitsulan/rest/MessageRoutes';
@@ -28,6 +29,7 @@ export const ROUTES: ReadonlyArray<Route> = [
 	...NOTIFICATION_ROUTES,
 	...RELATIONSHIP_ROUTES,
 	...GUILD_ROUTES,
+	...EXPRESSION_ROUTES,
 	...CHANNEL_ROUTES,
 	...INVITE_ROUTES,
 ];
