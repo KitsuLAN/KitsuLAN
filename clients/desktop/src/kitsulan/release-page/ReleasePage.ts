@@ -3,12 +3,16 @@
 // инстанса (`/files` того же адреса — его отдаёт край) даёт указатель релиза и манифест; подпись
 // указателя, адрес манифеста и пути в нём проверяет ядро клиента (WASM, `kitsunebi-core::release`).
 // Файлы — прямые ссылки на узел по адресу содержимого. Отдельный вход сборки: без Fluxer и React.
+//
+// Зеркала (В3): удачно открыв релиз, страница запоминает подписанный список источников сообщества; узел
+// сервера не ответил — она берёт релиз с зеркал из этого списка (подпись издателя проверяется заново).
 
 import './ReleasePage.css';
 import initCore, {
 	Blake3,
 	parseReleaseManifest,
 	verifyReleasePointer,
+	verifyReleaseSources,
 } from '@pkgs/kitsulan_client_core/kitsulan_client_core';
 import coreWasmUrl from '@pkgs/kitsulan_client_core/kitsulan_client_core_bg.wasm';
 
@@ -41,6 +45,7 @@ const RU = {
 	copy: 'Скопировать',
 	copied: 'Скопировано',
 	checked: 'Подпись проверена. Издатель:',
+	mirror: (host: string) => `Узел сервера не ответил — релиз с зеркала ${host}.`,
 	bytes: ['Б', 'КиБ', 'МиБ', 'ГиБ', 'ТиБ'],
 };
 const EN: typeof RU = {
@@ -56,6 +61,7 @@ const EN: typeof RU = {
 	copy: 'Copy',
 	copied: 'Copied',
 	checked: 'Signature verified. Publisher:',
+	mirror: (host: string) => `The server’s node did not answer — the release comes from the mirror ${host}.`,
 	bytes: ['B', 'KiB', 'MiB', 'GiB', 'TiB'],
 };
 const t = navigator.language.toLowerCase().startsWith('ru') ? RU : EN;
@@ -141,7 +147,72 @@ async function manifestOf(files: string, address: Uint8Array): Promise<Manifest>
 	return parseReleaseManifest(bytes) as Manifest;
 }
 
-function render(files: string, pointer: Pointer, manifest: Manifest): void {
+interface Sources {
+	readonly issuer: string;
+	readonly namespace: string;
+	readonly sources: ReadonlyArray<string>;
+	readonly seq: number;
+}
+
+const cacheKey = (namespace: string): string => `kitsulan-release-sources:${namespace}`;
+
+function remembered(namespace: string): string | null {
+	try {
+		return localStorage.getItem(cacheKey(namespace));
+	} catch {
+		return null;
+	}
+}
+
+// Подписанный список источников неймспейса — с узла, запомнить на случай, когда узел не ответит.
+async function remember(files: string, pointer: Pointer): Promise<void> {
+	try {
+		const response = await fetch(`${files}/v1/public/sources/${encodeURIComponent(pointer.namespace)}`);
+		if (!response.ok) return;
+		const {sources} = (await response.json()) as {sources: Array<string>};
+		let best: {token: string; seq: number} | null = null;
+		for (const token of sources) {
+			const list = verifyReleaseSources(token) as Sources;
+			if (list.issuer !== pointer.issuer || list.namespace !== pointer.namespace) continue;
+			if (best === null || list.seq > best.seq) best = {token, seq: list.seq};
+		}
+		if (best !== null) localStorage.setItem(cacheKey(pointer.namespace), best.token);
+	} catch {
+		// Не вышло — в следующий раз.
+	}
+}
+
+type Found = {readonly pointer: Pointer; readonly manifest: Manifest | null; readonly files: string} | null;
+
+async function load(files: string, namespace: string, name: string, issuer?: string): Promise<Found> {
+	const pointer = await latest(files, namespace, name);
+	if (pointer === null || (issuer !== undefined && pointer.issuer !== issuer)) return null;
+	return {pointer, manifest: pointer.manifest === null ? null : await manifestOf(files, pointer.manifest), files};
+}
+
+/** Узел не ответил: источники из запомненного списка, кроме него самого, по порядку. */
+async function fromMirrors(instance: string, namespace: string, name: string): Promise<Found> {
+	const token = remembered(namespace);
+	if (token === null) return null;
+	let list: Sources;
+	try {
+		list = verifyReleaseSources(token) as Sources;
+	} catch {
+		return null;
+	}
+	for (const source of list.sources) {
+		if (source === instance) continue;
+		try {
+			const found = await load(source, namespace, name, list.issuer);
+			if (found !== null) return found;
+		} catch {
+			// Следующее зеркало.
+		}
+	}
+	return null;
+}
+
+function render(files: string, pointer: Pointer, manifest: Manifest, instance: string): void {
 	document.title = `${manifest.name} ${manifest.version} — KitsuLAN`;
 	const total = manifest.files.reduce((sum, file) => sum + file.size, 0);
 	const link = `kitsulan-release:${pointer.issuer}/${pointer.namespace}/${pointer.name}`;
@@ -177,6 +248,7 @@ function render(files: string, pointer: Pointer, manifest: Manifest): void {
 		element('p', {class: 'note'}, t.launcher),
 		element('div', {class: 'launcher'}, element('code', {}, link), copy),
 		element('p', {class: 'note'}, `${t.checked} ${pointer.issuer.slice(0, 24)}…`),
+		...(files !== instance ? [element('p', {class: 'note'}, t.mirror(new URL(files).host))] : []),
 	);
 }
 
@@ -188,19 +260,28 @@ async function main(): Promise<void> {
 		return;
 	}
 	// Узел инстанса — за краем того же адреса; ядро для этого не нужно.
-	const files = `${window.location.origin}/files`;
+	const instance = `${window.location.origin}/files`;
+	const namespace = `kitsulan:public:${at.guildId}`;
 	try {
 		await initCore({module_or_path: coreWasmUrl});
-		const pointer = await latest(files, `kitsulan:public:${at.guildId}`, at.name);
-		if (pointer === null) {
+		let found: Found;
+		try {
+			found = await load(instance, namespace, at.name);
+			if (found !== null) void remember(instance, found.pointer);
+		} catch (error) {
+			// Узел не ответил: зеркала из запомненного списка; их тоже нет — та же ошибка.
+			found = await fromMirrors(instance, namespace, at.name);
+			if (found === null) throw error;
+		}
+		if (found === null) {
 			state(t.notFound);
 			return;
 		}
-		if (pointer.manifest === null) {
+		if (found.manifest === null) {
 			state(t.withdrawn);
 			return;
 		}
-		render(files, pointer, await manifestOf(files, pointer.manifest));
+		render(found.files, found.pointer, found.manifest, instance);
 	} catch (error) {
 		state(t.failed + (error instanceof Error ? error.message : String(error)), true);
 	}

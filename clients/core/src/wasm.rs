@@ -536,6 +536,23 @@ pub fn verify_release_pointer(token: &str) -> Result<Object, JsError> {
     Ok(out)
 }
 
+/// Проверить подпись списка источников неймспейса (В3) ключом из его `iss`:
+/// `{issuer, namespace, sources: [адрес], seq}`. Доверять ли издателю — решает вызывающий.
+#[wasm_bindgen(js_name = verifyReleaseSources)]
+pub fn verify_release_sources(token: &str) -> Result<Object, JsError> {
+    let sources = kitsunebi_core::release::Sources::verify(token).map_err(|e| JsError::new(&e))?;
+    let out = Object::new();
+    let _ = Reflect::set(&out, &"issuer".into(), &sources.issuer.into());
+    let _ = Reflect::set(&out, &"namespace".into(), &sources.namespace.into());
+    let list = js_sys::Array::new();
+    for source in sources.sources {
+        list.push(&source.into());
+    }
+    let _ = Reflect::set(&out, &"sources".into(), &list);
+    let _ = Reflect::set(&out, &"seq".into(), &(sources.seq as f64).into());
+    Ok(out)
+}
+
 /// Разобрать и проверить манифест версии релиза: пути не выводят за пределы релиза.
 /// `{name, version, notes, files: [{path, blake3: Uint8Array, size}], includes: [Uint8Array]}`.
 #[wasm_bindgen(js_name = parseReleaseManifest)]

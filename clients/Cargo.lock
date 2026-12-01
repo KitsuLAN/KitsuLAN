@@ -2210,7 +2210,7 @@ dependencies = [
 [[package]]
 name = "kitsunebi-core"
 version = "0.1.0"
-source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=1e92c83b2f552e49031c58b75ff2877cd437f376#1e92c83b2f552e49031c58b75ff2877cd437f376"
+source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=03b930dee95cae445543291bbafa23d6847e8855#03b930dee95cae445543291bbafa23d6847e8855"
 dependencies = [
  "bao-tree",
  "base64 0.22.1",
