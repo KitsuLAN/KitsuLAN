@@ -158,6 +158,74 @@ defmodule KitsulanWeb.Admin.Components do
     do:
       "border border-neutral-300 bg-white text-neutral-700 hover:border-neutral-400 hover:text-neutral-900 focus-visible:ring-neutral-400"
 
+  @doc "Таблица (по образцу `table.rs` fluxer_admin): столбцы — слоты `:col` с `label`."
+  attr :id, :string, required: true
+  attr :rows, :list, required: true
+  attr :row_id, :any, default: nil
+
+  slot :col, required: true do
+    attr :label, :string
+    attr :muted, :boolean
+  end
+
+  def table(assigns) do
+    ~H"""
+    <div class="-mx-3 sm:mx-0">
+      <div class="relative overflow-x-auto border-y border-neutral-200 bg-white sm:rounded-lg sm:border">
+        <table id={@id} class="min-w-full divide-y divide-neutral-200">
+          <thead class="bg-neutral-50">
+            <tr>
+              <th
+                :for={col <- @col}
+                class="whitespace-nowrap px-3 py-3 text-left text-xs uppercase tracking-wider text-neutral-600 sm:px-6"
+              >
+                {col[:label]}
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-neutral-200 bg-white">
+            <tr :for={row <- @rows} id={@row_id && @row_id.(row)} class="transition-colors hover:bg-neutral-50">
+              <td
+                :for={col <- @col}
+                class={[
+                  "px-3 py-3 text-sm sm:px-6",
+                  if(col[:muted], do: "whitespace-nowrap text-neutral-500", else: "text-neutral-900")
+                ]}
+              >
+                {render_slot(col, row)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    """
+  end
+
+  @doc "Имя человека: отображаемое, а нет — имя пользователя."
+  @spec display_name(map()) :: String.t()
+  def display_name(%{display_name: name, username: username}),
+    do: if(name in [nil, ""], do: username, else: name)
+
+  @doc "Пометки человека (`Kitsulan.Admin.user_view/0`): администратор, отключён, удаляется, вы."
+  attr :view, :map, required: true
+  attr :self_id, :integer, required: true
+
+  def person_marks(assigns) do
+    ~H"""
+    <div class="flex flex-wrap gap-1">
+      <.badge :if={@view.user.id == @self_id} variant={:info}>{t(:mark_you)}</.badge>
+      <.badge :if={@view.admin}>{t(:mark_admin)}</.badge>
+      <.badge :if={@view.deactivated_at} variant={:danger}>{t(:mark_disabled)}</.badge>
+      <.badge :if={@view.user.deleted_at} variant={:danger}>{t(:mark_deleted)}</.badge>
+      <.badge :if={is_nil(@view.user.deleted_at) and @view.user.deletion_at} variant={:warning}>
+        {t(:mark_deleting)}
+      </.badge>
+      <.badge :if={@view.totp} variant={:success}>{t(:mark_totp)}</.badge>
+    </div>
+    """
+  end
+
   @doc "Сообщение над страницей: `kind` — `:info` или `:error`."
   attr :kind, :atom, required: true
   attr :message, :string, default: nil

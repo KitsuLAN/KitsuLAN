@@ -28,6 +28,8 @@ defmodule KitsulanWeb.Router do
 
     live_session :admin, on_mount: KitsulanWeb.Admin.Auth do
       live "/", OverviewLive
+      live "/people", PeopleLive
+      live "/people/:id", PersonLive
     end
   end
 
