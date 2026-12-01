@@ -509,11 +509,55 @@ defmodule Kitsulan.Message.V1.RemoveReactionRequest do
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :message_id, 3, type: :fixed64, json_name: "messageId"
   field :emoji, 4, type: :string
+  field :user_id, 5, type: :fixed64, json_name: "userId"
 end
 
 defmodule Kitsulan.Message.V1.RemoveReactionResponse do
   use Protobuf,
     full_name: "kitsulan.message.v1.RemoveReactionResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.GetReactionUsersRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetReactionUsersRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :emoji, 3, type: :string
+  field :after_user_id, 4, type: :fixed64, json_name: "afterUserId"
+  field :limit, 5, type: :uint32
+end
+
+defmodule Kitsulan.Message.V1.GetReactionUsersResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetReactionUsersResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :users, 1, repeated: true, type: Kitsulan.Identity.V1.User
+  field :has_more, 2, type: :bool, json_name: "hasMore"
+end
+
+defmodule Kitsulan.Message.V1.ClearReactionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ClearReactionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :emoji, 3, type: :string
+end
+
+defmodule Kitsulan.Message.V1.ClearReactionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ClearReactionsResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 

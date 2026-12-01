@@ -107,9 +107,9 @@ defmodule Kitsulan.Guilds.Fanout do
       do: {:guild_event, guild_id, {kind, Message.for_viewer(message, user_id), pts, people}}
   end
 
-  # Реакции и закрепы (Р75) — всем, кто видит канал, одно и то же.
+  # Реакции и закрепы (Р75, Р294) — всем, кто видит канал, одно и то же.
   defp deliver({kind, %{channel_id: channel_id}} = e, guild_id, user_id, _old, new)
-       when kind in [:reaction_updated, :pin_updated] do
+       when kind in [:reaction_updated, :reactions_cleared, :pin_updated] do
     if Snapshot.visible?(new, user_id, channel_id), do: {:guild_event, guild_id, e}
   end
 

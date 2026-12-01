@@ -142,11 +142,23 @@ defmodule Kitsulan.Direct.Commands do
          do: changed(state, :reaction_updated, change)
   end
 
-  def remove_reaction(%State{} = state, actor, message_id, emoji) do
+  # В личном канале — только свою (Р294).
+  def remove_reaction(%State{} = state, actor, message_id, emoji, user_id) do
     with {:ok, _me} <- participant(state, actor),
+         :ok <- own_reaction(actor, user_id),
          {:ok, change} <- Store.remove_reaction(state.channel_id, message_id, actor, emoji),
          do: changed(state, :reaction_updated, change)
   end
+
+  @doc "Снять все реакции — в личном канале нельзя никому (Р294)."
+  def clear_reactions(%State{} = state, actor) do
+    with {:ok, _me} <- participant(state, actor), do: own_reaction(actor, nil)
+  end
+
+  defp own_reaction(actor, user_id) when user_id in [0, actor], do: :ok
+
+  defp own_reaction(_actor, _user_id),
+    do: {:error, Error.new(:permission_denied, "в личном канале чужие реакции не снимаются")}
 
   def pin(%State{} = state, actor, message_id) do
     with {:ok, me} <- participant(state, actor),

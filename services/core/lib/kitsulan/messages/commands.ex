@@ -166,11 +166,28 @@ defmodule Kitsulan.Messages.Commands do
          do: changed(state, :reaction_updated, change)
   end
 
-  # Свою реакцию снять можно и без права ставить.
-  def remove_reaction(%State{} = state, actor, channel_id, message_id, emoji) do
-    with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
-         {:ok, change} <- Store.remove_reaction(channel_id, message_id, actor, emoji),
+  # Свою реакцию снять можно и без права ставить; чужую — с правом управлять сообщениями (Р294).
+  def remove_reaction(%State{} = state, actor, channel_id, message_id, emoji, user_id) do
+    {owner, permissions} =
+      if user_id in [0, actor],
+        do: {actor, [:view_channel]},
+        else: {user_id, [:view_channel, :read_history, :manage_messages]}
+
+    with :ok <- require_channel(state, actor, channel_id, permissions),
+         {:ok, change} <- Store.remove_reaction(channel_id, message_id, owner, emoji),
          do: changed(state, :reaction_updated, change)
+  end
+
+  # Все реакции сообщения или все одним эмодзи — с правом управлять сообщениями (Р294).
+  def clear_reactions(%State{} = state, actor, channel_id, message_id, emoji) do
+    with :ok <-
+           require_channel(state, actor, channel_id, [
+             :view_channel,
+             :read_history,
+             :manage_messages
+           ]),
+         {:ok, change} <- Store.clear_reactions(channel_id, message_id, emoji),
+         do: changed(state, :reactions_cleared, change)
   end
 
   def pin(%State{} = state, actor, channel_id, message_id) do

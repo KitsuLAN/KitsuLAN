@@ -251,6 +251,17 @@ defmodule KitsulanWeb.Gateway.Wire do
      }}
   end
 
+  def guild_event({:reactions_cleared, r}, guild_id, _viewer) do
+    {:reactions_cleared,
+     %GW.ReactionsCleared{
+       guild_id: guild_id,
+       channel_id: r.channel_id,
+       message_id: r.message_id,
+       emoji: r.emoji,
+       pts: r.pts
+     }}
+  end
+
   def guild_event({:pin_updated, p}, guild_id, _viewer) do
     {:pin_updated,
      %GW.PinUpdated{

@@ -32,6 +32,9 @@ defmodule Kitsulan.Messages do
 
   @history_default 50
   @history_max 100
+  # Кто поставил реакцию — страницей, как у Fluxer (Р294).
+  @reaction_users_default 25
+  @reaction_users_max 100
   # Пачка `histories/2`: как у `POST /channels/messages/bulk` Fluxer.
   @histories_channels 25
   @histories_messages 250
@@ -241,12 +244,38 @@ defmodule Kitsulan.Messages do
   def add_reaction(guild_id, actor, channel_id, message_id, emoji),
     do: Server.run(guild_id, &Commands.add_reaction(&1, actor, channel_id, message_id, emoji))
 
-  def remove_reaction(0, actor, channel_id, message_id, emoji),
+  # `user_id` — чью реакцию: 0 или свой — свою; чужую — с правом (Р294).
+  def remove_reaction(0, actor, channel_id, message_id, emoji, user_id),
     do:
-      DirectServer.run(channel_id, &DirectCommands.remove_reaction(&1, actor, message_id, emoji))
+      DirectServer.run(
+        channel_id,
+        &DirectCommands.remove_reaction(&1, actor, message_id, emoji, user_id)
+      )
 
-  def remove_reaction(guild_id, actor, channel_id, message_id, emoji),
-    do: Server.run(guild_id, &Commands.remove_reaction(&1, actor, channel_id, message_id, emoji))
+  def remove_reaction(guild_id, actor, channel_id, message_id, emoji, user_id),
+    do:
+      Server.run(
+        guild_id,
+        &Commands.remove_reaction(&1, actor, channel_id, message_id, emoji, user_id)
+      )
+
+  @doc "Снять все реакции сообщения (`emoji` — `nil`) или все одним эмодзи (Р294)."
+  def clear_reactions(0, actor, channel_id, _message_id, _emoji),
+    do: DirectServer.run(channel_id, &DirectCommands.clear_reactions(&1, actor))
+
+  def clear_reactions(guild_id, actor, channel_id, message_id, emoji),
+    do: Server.run(guild_id, &Commands.clear_reactions(&1, actor, channel_id, message_id, emoji))
+
+  @doc """
+  Кто поставил реакцию (Р294) — тем, кто читает канал: `{:ok, люди, есть_ещё}` по возрастанию id
+  после `after_id`; `limit` 0 — #{@reaction_users_default}, не больше #{@reaction_users_max}.
+  """
+  def reaction_users(guild_id, viewer, channel_id, message_id, emoji, after_id, limit) do
+    limit = clamp(limit, @reaction_users_default, @reaction_users_max)
+
+    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]),
+         do: Store.reaction_users(channel_id, message_id, emoji, after_id, limit)
+  end
 
   def pin_message(0, actor, channel_id, message_id),
     do: DirectServer.run(channel_id, &DirectCommands.pin(&1, actor, message_id))

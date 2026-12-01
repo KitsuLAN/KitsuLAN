@@ -46,6 +46,41 @@ defmodule KitsulanWeb.ReactionsPinsTest do
     call(conn, @messages, "RemoveReaction", request, token: token)
   end
 
+  # Чужая реакция (Р294): `user_id` — чью снять.
+  defp unreact_of(conn, token, channel_id, message_id, emoji, user_id) do
+    request = %M.RemoveReactionRequest{
+      channel_id: channel_id,
+      message_id: message_id,
+      emoji: emoji,
+      user_id: user_id
+    }
+
+    call(conn, @messages, "RemoveReaction", request, token: token)
+  end
+
+  defp clear(conn, token, channel_id, message_id, emoji) do
+    request = %M.ClearReactionsRequest{
+      channel_id: channel_id,
+      message_id: message_id,
+      emoji: emoji
+    }
+
+    call(conn, @messages, "ClearReactions", request, token: token)
+  end
+
+  defp reactors(conn, token, channel_id, message_id, emoji, after_id \\ 0, limit \\ 0) do
+    request = %M.GetReactionUsersRequest{
+      channel_id: channel_id,
+      message_id: message_id,
+      emoji: emoji,
+      after_user_id: after_id,
+      limit: limit
+    }
+
+    with {:ok, page} <- call(conn, @messages, "GetReactionUsers", request, token: token),
+         do: {:ok, Enum.map(page.users, & &1.user_id), page.has_more}
+  end
+
   defp pin(conn, token, channel_id, message_id) do
     request = %M.PinMessageRequest{
       channel_id: channel_id,
@@ -396,6 +431,119 @@ defmodule KitsulanWeb.ReactionsPinsTest do
   end
 
   # --- Личный канал ---
+
+  describe "кто поставил и чужие реакции (Р294)" do
+    test "кто поставил: по возрастанию id страницами — тем, кто читает канал",
+         %{conn: conn} = ctx do
+      id = say(conn, ctx.owner, ctx.public, "кто за?").message.message_id
+      {:ok, _} = react(conn, ctx.user, ctx.public, id, "👍")
+      {:ok, _} = react(conn, ctx.owner, ctx.public, id, "👍")
+      {:ok, _} = react(conn, ctx.user, ctx.public, id, "🔥")
+      [first, second] = Enum.sort([ctx.owner_id, ctx.user_id])
+
+      assert {:ok, [^first, ^second], false} = reactors(conn, ctx.user, ctx.public, id, "👍")
+      assert {:ok, [^first], true} = reactors(conn, ctx.user, ctx.public, id, "👍", 0, 1)
+      assert {:ok, [^second], false} = reactors(conn, ctx.user, ctx.public, id, "👍", first, 1)
+      assert {:ok, [], false} = reactors(conn, ctx.user, ctx.public, id, "🌚")
+
+      assert {:error, "invalid_argument", _, _} = reactors(conn, ctx.user, ctx.public, id, "a")
+
+      # Без чтения истории — не видно и кто поставил.
+      overwrite(conn, ctx, [], [:read_history])
+
+      assert {:error, "permission_denied", _, _} =
+               reactors(conn, ctx.user, ctx.public, id, "👍")
+    end
+
+    test "чужую и все разом — с manage_messages; события с pts; повтор безвреден",
+         %{conn: conn, port: port} = ctx do
+      {fox, _, _} = sync(port, ctx.user)
+      id = say(conn, ctx.owner, ctx.public, "голосуем").message.message_id
+      {:ok, _} = react(conn, ctx.user, ctx.public, id, "👍")
+      {:ok, _} = react(conn, ctx.user, ctx.public, id, "❤️")
+      {:ok, _} = react(conn, ctx.owner, ctx.public, id, "👍")
+      {:ok, _} = react(conn, ctx.owner, ctx.public, id, "🔥")
+
+      for _ <- 1..4, do: {_, _, _} = event(fox, :reaction_updated)
+
+      # Без права — ни чужой, ни всех.
+      assert {:error, "permission_denied", _, _} =
+               unreact_of(conn, ctx.user, ctx.public, id, "👍", ctx.owner_id)
+
+      assert {:error, "permission_denied", _, _} = clear(conn, ctx.user, ctx.public, id, "")
+      assert {:error, "permission_denied", _, _} = clear(conn, ctx.user, ctx.public, id, "👍")
+
+      # Своя по своему id — как без него.
+      assert {:ok, %{pts: own}} = unreact_of(conn, ctx.user, ctx.public, id, "❤️", ctx.user_id)
+      {fox, _, %{emoji: "❤️", count: 0, pts: ^own}} = event(fox, :reaction_updated)
+
+      # Владелец снимает реакцию Лисы: в событии — чья она.
+      assert {:ok, %{pts: one}} = unreact_of(conn, ctx.owner, ctx.public, id, "👍", ctx.user_id)
+      {fox, _, removed} = event(fox, :reaction_updated)
+      assert %{user_id: user_id, emoji: "👍", added: false, count: 1, pts: ^one} = removed
+      assert user_id == ctx.user_id
+      assert {:ok, %{pts: 0}} = unreact_of(conn, ctx.owner, ctx.public, id, "👍", ctx.user_id)
+
+      # Все одним эмодзи.
+      assert {:ok, %{pts: emoji_pts}} = clear(conn, ctx.owner, ctx.public, id, "👍")
+      {fox, seq, cleared} = event(fox, :reactions_cleared)
+      assert seq > 0
+
+      assert %GW.ReactionsCleared{message_id: ^id, emoji: "👍", pts: ^emoji_pts} = cleared
+      assert {cleared.guild_id, cleared.channel_id} == {ctx.guild_id, ctx.public}
+      assert {:ok, %{pts: 0}} = clear(conn, ctx.owner, ctx.public, id, "👍")
+
+      [message] =
+        Enum.filter(history(conn, ctx.user, ctx.public).messages, &(&1.message_id == id))
+
+      assert summary(message) == [{"🔥", 1, false}]
+
+      # Все разом.
+      {:ok, _} = react(conn, ctx.user, ctx.public, id, "🎉")
+      {fox, _, _} = event(fox, :reaction_updated)
+      assert {:ok, %{pts: all_pts}} = clear(conn, ctx.owner, ctx.public, id, "")
+      {_fox, _, %GW.ReactionsCleared{emoji: "", pts: ^all_pts}} = event(fox, :reactions_cleared)
+      assert {:ok, %{pts: 0}} = clear(conn, ctx.owner, ctx.public, id, "")
+
+      [message] =
+        Enum.filter(history(conn, ctx.user, ctx.public).messages, &(&1.message_id == id))
+
+      assert summary(message) == []
+
+      assert Repo.aggregate(from(r in Reaction, where: r.message_id == ^id), :count) == 0
+
+      # Догонка — сообщением целиком.
+      got = changes(conn, ctx.user, ctx.public, emoji_pts)
+      assert [%{kind: {:upserted, %{message_id: ^id, reactions: []}}}] = got.changes
+      assert got.pts == all_pts
+    end
+
+    test "личный канал: чужие не снимаются, свою по своему id — можно", %{conn: conn} = ctx do
+      {:ok, %{channel: %{channel_id: dm}}} =
+        call(
+          conn,
+          "kitsulan.direct.v1.DirectService",
+          "OpenDirectChannel",
+          %D.OpenDirectChannelRequest{user_id: ctx.user_id},
+          token: ctx.owner
+        )
+
+      send = %M.SendMessageRequest{channel_id: dm, content: "привет", nonce: 8}
+      {:ok, sent} = call(conn, @messages, "SendMessage", send, token: ctx.owner)
+      id = sent.message.message_id
+      {:ok, _} = react(conn, ctx.user, dm, id, "👋")
+
+      assert {:ok, [user_id], false} = reactors(conn, ctx.owner, dm, id, "👋")
+      assert user_id == ctx.user_id
+
+      assert {:error, "permission_denied", _, _} =
+               unreact_of(conn, ctx.owner, dm, id, "👋", ctx.user_id)
+
+      assert {:error, "permission_denied", _, _} = clear(conn, ctx.owner, dm, id, "")
+      assert {:ok, %{pts: pts}} = unreact_of(conn, ctx.user, dm, id, "👋", ctx.user_id)
+      assert pts > 0
+    end
+  end
 
   test "личный канал: реакции и закреп обоим; после блокировки ставить нельзя, снять своё можно",
        %{conn: conn, port: port} = ctx do
