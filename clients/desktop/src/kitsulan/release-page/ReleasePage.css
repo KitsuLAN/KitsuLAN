@@ -1,0 +1,167 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Страница релиза (Р307): одна колонка, тёмная и светлая тема по системе. */
+
+:root {
+	--bg: #1a181e;
+	--panel: #23212a;
+	--line: #34313d;
+	--text: #ecebf0;
+	--muted: #a4a1b0;
+	--accent: #f08a45;
+	--danger: #f0606a;
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+	:root {
+		--bg: #f6f5f8;
+		--panel: #ffffff;
+		--line: #e1dfe8;
+		--text: #1d1b22;
+		--muted: #6a6676;
+		--accent: #c4581a;
+		--danger: #c0303b;
+		color-scheme: light;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+main {
+	max-width: 760px;
+	margin: 0 auto;
+	padding: 32px 16px 48px;
+}
+
+h1 {
+	margin: 0 0 4px;
+	font-size: 26px;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+.version {
+	color: var(--muted);
+	font-size: 16px;
+	font-weight: 500;
+}
+
+.meta {
+	color: var(--muted);
+	font-size: 13px;
+	margin-bottom: 20px;
+}
+
+.notes {
+	white-space: pre-wrap;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 12px 14px;
+	margin-bottom: 20px;
+	overflow-wrap: anywhere;
+}
+
+.summary {
+	font-weight: 600;
+	margin: 0 0 8px;
+}
+
+.files {
+	list-style: none;
+	margin: 0 0 24px;
+	padding: 0;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--panel);
+}
+
+.files li {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 14px;
+	border-top: 1px solid var(--line);
+}
+
+.files li:first-child {
+	border-top: none;
+}
+
+.path {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 13px;
+}
+
+.size {
+	color: var(--muted);
+	font-size: 13px;
+	white-space: nowrap;
+}
+
+a {
+	color: var(--accent);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+.launcher {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin-bottom: 8px;
+}
+
+.launcher code {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	padding: 6px 10px;
+	border-radius: 6px;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	font-size: 12px;
+}
+
+button {
+	padding: 6px 12px;
+	border-radius: 6px;
+	border: 1px solid var(--line);
+	background: var(--panel);
+	color: var(--text);
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.note {
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.state {
+	padding: 48px 0;
+	text-align: center;
+	color: var(--muted);
+}
+
+.state.error {
+	color: var(--danger);
+}
