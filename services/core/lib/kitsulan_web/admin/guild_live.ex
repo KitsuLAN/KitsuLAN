@@ -4,7 +4,8 @@
 defmodule KitsulanWeb.Admin.GuildLive do
   @moduledoc """
   Карточка сообщества в панели администратора (Р298), только просмотр: владелец, наследники, его файлы
-  на узле Kitsunebi (Р299, фоном), каналы по категориям, участники страницами и журнал сообщества. Менять сообщество — дело его владельца и
+  на узле Kitsunebi (Р299, фоном), каналы по категориям с файлами каждого (Р300, из сообщений),
+  участники страницами и журнал сообщества. Менять сообщество — дело его владельца и
   модераторов в клиенте.
   """
 
@@ -22,7 +23,7 @@ defmodule KitsulanWeb.Admin.GuildLive do
       socket =
         socket
         |> assign(guild_id: guild_id, card: card, page_title: card.view.guild.name, members: [])
-        |> assign(files: :loading)
+        |> assign(files: :loading, channel_files: %{})
         |> load_members(0)
 
       {:ok, if(connected?(socket), do: ask_files(socket), else: socket)}
@@ -31,13 +32,16 @@ defmodule KitsulanWeb.Admin.GuildLive do
     end
   end
 
-  # Файлы сообщества — неймспейс его вложений на узле.
+  # Файлы сообщества — неймспейс его вложений на узле; по каналам — из сообщений (Р300).
   defp ask_files(socket) do
     namespace = Kitsulan.Files.namespace(socket.assigns.guild_id, 0)
+    channel_ids = Enum.map(socket.assigns.card.channels, & &1.id)
 
-    start_async(socket, :files, fn ->
+    socket
+    |> start_async(:files, fn ->
       with {:ok, usage} <- Kitsulan.Files.Node.usage([namespace]), do: {:ok, usage[namespace]}
     end)
+    |> start_async(:channel_files, fn -> Admin.channel_files(channel_ids) end)
   end
 
   @impl true
@@ -45,6 +49,11 @@ defmodule KitsulanWeb.Admin.GuildLive do
     do: {:noreply, assign(socket, files: files)}
 
   def handle_async(:files, _result, socket), do: {:noreply, assign(socket, files: :unknown)}
+
+  def handle_async(:channel_files, {:ok, files}, socket),
+    do: {:noreply, assign(socket, channel_files: files)}
+
+  def handle_async(:channel_files, _result, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("more_members", _params, socket),
@@ -140,6 +149,9 @@ defmodule KitsulanWeb.Admin.GuildLive do
                   <.badge>{channel_kind(channel.kind)}</.badge>
                   <.badge :if={channel.public_archive} variant={:info}>{t(:channel_archive)}</.badge>
                   <.badge :if={channel.nsfw} variant={:warning}>{t(:channel_nsfw)}</.badge>
+                  <span :if={files = @channel_files[channel.id]} class="ml-auto text-xs text-neutral-500">
+                    {t(:count_bytes, count: files.files, bytes: size_text(files.bytes))}
+                  </span>
                 </li>
               </ul>
             </div>
