@@ -106,6 +106,16 @@ http {
             proxy_pass $core;
         }
 
+        # Панель администратора (Р298): страницы, стили и WebSocket LiveView (`/admin/live`) — к ядру.
+        location = /admin {
+            proxy_pass $core;
+        }
+
+        location /admin/ {
+            proxy_pass $core;
+            proxy_read_timeout 300s;
+        }
+
         # Готовность ядра (Ш9б) пишет в базу — только изнутри: Compose и `127.0.0.1` хоста.
         location = /readyz {
             return 404;
