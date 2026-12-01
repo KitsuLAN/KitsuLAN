@@ -2,6 +2,7 @@ defmodule KitsulanWeb.Rpc.SearchTest do
   @moduledoc "Д12, Р156, Р309: поиск по сообщениям — словоформы, части слов, фильтры, права."
   use KitsulanWeb.ConnCase, async: false
 
+  import Ecto.Query
   import KitsulanWeb.{GatewayHelpers, RpcHelpers}
 
   alias Kitsulan.Direct.V1, as: D
@@ -134,6 +135,42 @@ defmodule KitsulanWeb.Rpc.SearchTest do
 
     assert hd(found(conn, ctx.user, guild(ctx, []))) == "третье <@#{ctx.user_id}>"
     assert hd(found(conn, ctx.user, guild(ctx, ascending: true))) == "первое от владельца"
+  end
+
+  test "link previews: by kind and by site", %{conn: conn} = ctx do
+    %{message: article} = say(conn, ctx.owner, ctx.public, "статья https://news.example/a")
+    %{message: picture} = say(conn, ctx.owner, ctx.public, "картинка https://img.example/b.png")
+    say(conn, ctx.owner, ctx.public, "без превью")
+
+    # Превью собирает `Kitsulan.Messages.Embeds` из сети — здесь они записаны сразу.
+    preview = fn message, kind, site ->
+      Kitsulan.Repo.update_all(
+        from(m in Kitsulan.Messages.Message,
+          where: m.channel_id == ^ctx.public and m.id == ^message.message_id
+        ),
+        set: [embeds: [%{"kind" => kind, "url" => "https://x", "site_name" => site}]]
+      )
+    end
+
+    preview.(article, "article", "News Example")
+    preview.(picture, "image", "img.example")
+
+    assert found(conn, ctx.user, guild(ctx, embed_kinds: [:EMBED_KIND_ARTICLE])) == [
+             "статья https://news.example/a"
+           ]
+
+    assert found(conn, ctx.user, guild(ctx, embed_sites: ["news example"])) == [
+             "статья https://news.example/a"
+           ]
+
+    assert found(
+             conn,
+             ctx.user,
+             guild(ctx, has: [:SEARCH_HAS_EMBED], exclude_embed_kinds: [:EMBED_KIND_ARTICLE])
+           ) ==
+             ["картинка https://img.example/b.png"]
+
+    assert length(found(conn, ctx.user, guild(ctx, exclude_embed_sites: ["IMG.example"]))) == 2
   end
 
   test "pages and the total", %{conn: conn} = ctx do

@@ -858,6 +858,13 @@ message SearchMessagesRequest {
   // Страница с 1; по `limit` (1–25, 0 — 25) сообщений.
   uint32 page = 26;
   uint32 limit = 27;
+  // Вид превью ссылки: хоть одно превью такого вида; исключённые — ни одного.
+  repeated EmbedKind embed_kinds = 28;
+  repeated EmbedKind exclude_embed_kinds = 29;
+  // Сайт превью (`Embed.site_name`) без учёта регистра: хоть одно превью с
+  // таким сайтом; исключённые — ни одного.
+  repeated string embed_sites = 30;
+  repeated string exclude_embed_sites = 31;
 }
 
 message SearchMessagesResponse {
