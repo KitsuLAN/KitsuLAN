@@ -150,7 +150,7 @@ defmodule KitsulanWeb.Admin.FilesTest do
   # Сессия панели — токеном владельца в её cookie: вход формой проверяет `PanelTest`, а предел
   # частоты входа считает попытки и по имени.
   setup %{conn: conn, owner: token} do
-    %{conn: Plug.Test.init_test_session(conn, %{"admin_token" => token})}
+    %{conn: Plug.Test.init_test_session(conn, %{"admin_token" => token}), rpc: conn}
   end
 
   defp fake_node(mode \\ :ok, used \\ 1_000) do
@@ -279,12 +279,27 @@ defmodule KitsulanWeb.Admin.FilesTest do
              Node.put_max_bytes(:cli, 0)
   end
 
-  test "карточка сообщества — его файлы на узле; обзор — проверка хранилища",
+  test "карточка сообщества — его файлы на узле и по каналам; обзор — проверка хранилища",
        %{conn: conn} = ctx do
     fake_node()
+    sent = say(ctx.rpc, ctx.owner, ctx.public, "два файла")
+
+    Repo.update_all(
+      from(m in Kitsulan.Messages.Message,
+        where: m.channel_id == ^ctx.public and m.id == ^sent.message.message_id
+      ),
+      set: [attachments: [%{"size" => 1_048_576}, %{"size" => 2_097_152}]]
+    )
+
+    assert Kitsulan.Admin.channel_files([ctx.public, ctx.secret]) == %{
+             ctx.public => %{files: 2, bytes: 3_145_728}
+           }
+
     {:ok, view, _html} = live(conn, ~p"/admin/guilds/#{ctx.guild_id}")
     render_async(view)
     assert view |> element("#guild-files") |> render() =~ "3 · 1,0 МиБ, на узле 512,0 КиБ"
+    assert view |> element("#channel-#{ctx.public}") |> render() =~ "2 · 3,0 МиБ"
+    refute view |> element("#channel-#{ctx.secret}") |> render() =~ "МиБ"
 
     {:ok, view, _html} = live(conn, ~p"/admin")
     assert has_element?(view, "#health-files")

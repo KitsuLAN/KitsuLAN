@@ -342,6 +342,30 @@ defmodule Kitsulan.Admin do
     end
   end
 
+  @doc """
+  Вложения каналов (Р300): `%{канал => %{files, bytes}}` — сколько файлов в сообщениях канала и их
+  объём; тот же файл в двух сообщениях — дважды. Считает ядро: оно знает канал каждого вложения, узлу
+  каналы не нужны. Канал без вложений — нет в ответе.
+  """
+  @spec channel_files([non_neg_integer()]) :: %{
+          non_neg_integer() => %{files: non_neg_integer(), bytes: non_neg_integer()}
+        }
+  def channel_files([]), do: %{}
+
+  def channel_files(channel_ids) do
+    Repo.all(
+      from m in Kitsulan.Messages.Message,
+        inner_lateral_join: a in fragment("SELECT unnest(?) AS file", m.attachments),
+        on: true,
+        where: m.channel_id in ^channel_ids,
+        group_by: m.channel_id,
+        select:
+          {m.channel_id, count(),
+           type(coalesce(sum(fragment("(?->>'size')::bigint", a.file)), 0), :integer)}
+    )
+    |> Map.new(fn {channel_id, files, bytes} -> {channel_id, %{files: files, bytes: bytes}} end)
+  end
+
   @doc "Участники сообщества страницами по id человека."
   @spec guild_members(non_neg_integer(), non_neg_integer(), non_neg_integer()) :: [
           %{user: User.t(), nickname: String.t(), joined_at: DateTime.t()}
