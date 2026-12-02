@@ -612,7 +612,8 @@ defmodule Kitsulan.Files do
 
   defp base do
     case url() do
-      nil -> {:error, Error.new(:unavailable, "вложений на инстансе нет")}
+      # Не сбой, а состояние инстанса: повтор не поможет (UNAVAILABLE клиент повторял бы сам).
+      nil -> {:error, Error.new(:failed_precondition, "вложений на инстансе нет")}
       url -> {:ok, url}
     end
   end

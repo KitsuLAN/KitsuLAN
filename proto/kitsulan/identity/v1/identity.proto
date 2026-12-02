@@ -225,8 +225,8 @@ service IdentityService {
   // настройки сотрутся, человек выйдет из сообществ; сообщения и реакции
   // останутся. Все сессии гаснут сразу; вход до срока отменяет удаление.
   // Неверный пароль — PERMISSION_DENIED у поля `password`. Человек владеет
-  // сообществами или он последний администратор инстанса — CONFLICT с
-  // `AccountDeletionBlocked` в `details`.
+  // сообществами или он последний администратор инстанса —
+  // FAILED_PRECONDITION с `AccountDeletionBlocked` в `details`.
   rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
 
   // Вход с другого устройства (Ш5.5, Р29), как в Telegram: новое устройство
@@ -501,7 +501,7 @@ message DeleteAccountResponse {
   int64 deletion_at_ms = 1;
 }
 
-// Почему удалить нельзя (`details` ошибки CONFLICT у `DeleteAccount`).
+// Почему удалить нельзя (`details` ошибки FAILED_PRECONDITION у `DeleteAccount`).
 message AccountDeletionBlocked {
   // Сообщества человека: сначала передать владение или удалить их.
   repeated fixed64 owned_guild_ids = 1;

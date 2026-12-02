@@ -280,7 +280,7 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
 
     Agent.update(:fake_holds, &%{&1 | on_node: false})
     forget_calls()
-    assert {:error, "aborted", _, _} = pin(conn, ctx, message, @big, true, ctx.owner)
+    assert {:error, "failed_precondition", _, _} = pin(conn, ctx, message, @big, true, ctx.owner)
     assert [{"hold", _, _, %{"pin" => true}}, {"hold", _, _, %{"pin" => false}}] = holds()
   end
 

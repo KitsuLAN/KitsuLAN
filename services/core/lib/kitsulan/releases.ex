@@ -292,7 +292,7 @@ defmodule Kitsulan.Releases do
 
   defp instance_files do
     case Files.url() do
-      nil -> {:error, Error.new(:unavailable, "вложений на инстансе нет")}
+      nil -> {:error, Error.new(:failed_precondition, "вложений на инстансе нет")}
       url -> {:ok, url}
     end
   end

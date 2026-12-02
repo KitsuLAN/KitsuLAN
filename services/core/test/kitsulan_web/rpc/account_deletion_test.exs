@@ -28,7 +28,9 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
         conn,
         @identity,
         "DeleteAccount",
-        %Id.DeleteAccountRequest{confirmation: {:password, password}}, token: token)
+        %Id.DeleteAccountRequest{confirmation: {:password, password}},
+        token: token
+      )
 
   defp login(conn, username, password) do
     request = %Id.LoginRequest{username: username, password: password, device_name: "тест"}
@@ -37,7 +39,7 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
 
   test "владелец сообщества и последний администратор — отказ; неверный пароль — отказ",
        %{conn: conn} = ctx do
-    assert {:error, "aborted", %{code: :ERROR_CODE_CONFLICT}, error} =
+    assert {:error, "failed_precondition", %{code: :ERROR_CODE_FAILED_PRECONDITION}, error} =
              delete_account(conn, ctx.owner, "пароль-владельца")
 
     assert error_detail(error, Id.AccountDeletionBlocked).owned_guild_ids == [ctx.guild_id]
@@ -49,7 +51,7 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
     {:ok, _} = Kitsulan.Admin.set_admin(:cli, ctx.user_id, true)
     {:ok, _} = Kitsulan.Admin.set_admin(:cli, ctx.owner_id, false)
 
-    assert {:error, "aborted", %{code: :ERROR_CODE_CONFLICT}, error} =
+    assert {:error, "failed_precondition", %{code: :ERROR_CODE_FAILED_PRECONDITION}, error} =
              delete_account(conn, ctx.user, "пароль-лисы")
 
     assert error_detail(error, Id.AccountDeletionBlocked).last_admin

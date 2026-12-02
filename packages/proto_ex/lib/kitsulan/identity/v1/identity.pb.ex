@@ -578,7 +578,7 @@ end
 
 defmodule Kitsulan.Identity.V1.AccountDeletionBlocked do
   @moduledoc """
-  Почему удалить нельзя (`details` ошибки CONFLICT у `DeleteAccount`).
+  Почему удалить нельзя (`details` ошибки FAILED_PRECONDITION у `DeleteAccount`).
   """
 
   use Protobuf,
