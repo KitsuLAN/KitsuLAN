@@ -457,11 +457,30 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
-  def handle_info({:read_state_changed, guild_id, channel_id}, state) do
+  # Готовое прочитанное (Р311 шаг 4): отметка и упоминания — из записи; непрочитанное, если его не
+  # прислали, — одним запросом. `nil` — перечитать целиком.
+  def handle_info({:read_state_changed, guild_id, channel_id, nil}, state) do
     case Messages.read_state(guild_id, state.user.id, channel_id) do
       {:ok, view} -> emit(state, Wire.read_state_updated(view))
       {:error, _} -> {:noreply, state}
     end
+  end
+
+  def handle_info({:read_state_changed, guild_id, channel_id, mark}, state) do
+    unread =
+      mark.unread ||
+        Messages.ReadStates.unread_count(state.user.id, channel_id, mark.last_read)
+
+    emit(
+      state,
+      Wire.read_state_updated(%{
+        guild_id: guild_id,
+        channel_id: channel_id,
+        last_read_message_id: mark.last_read,
+        unread_count: unread,
+        mention_count: mark.mention_count
+      })
+    )
   end
 
   def handle_info({:notification_settings_updated, setting}, state),

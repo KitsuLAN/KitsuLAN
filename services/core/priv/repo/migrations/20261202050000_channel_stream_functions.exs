@@ -10,7 +10,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
     # признаки поиска по ним; журнал; прочитанное автора; +1 упоминание оповещённым — кроме заблокировавших
     # автора (Р49), строки нет — с отсчётом от вступления (`p_notified_read`). Вложения — сведения о файлах
     # (`Kitsulan.Files`) списком `jsonb`, как их читает `message_views`. Ответ — id, pts, время, превью
-    # ответа и кому упоминание засчитано.
+    # ответа и кому упоминание засчитано — с их отметкой и числом упоминаний: событие несёт готовые числа.
     execute(
       """
       CREATE FUNCTION send_message(
@@ -20,13 +20,14 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
           p_release jsonb, p_call_participants bigint[], p_notified bigint[], p_notified_read bigint[])
         RETURNS TABLE (message_id bigint, message_pts bigint, created_at timestamptz,
                        reply_id bigint, reply_author_id bigint, reply_content text,
-                       reply_has_file boolean, notified bigint[])
+                       reply_has_file boolean, notified bigint[], notified_last_read bigint[],
+                       notified_mentions int[])
         LANGUAGE plpgsql
         AS $$
         DECLARE
           v_id bigint; v_pts bigint; v_at timestamptz := clock_timestamp();
           r_id bigint; r_author bigint; r_content text; r_file boolean;
-          v_notified bigint[];
+          v_notified bigint[]; v_reads bigint[]; v_mentions int[];
         BEGIN
           IF p_reply_to IS NOT NULL AND p_reply_to <> 0 THEN
             SELECT m.id, m.author_id, m.content, m.has_file INTO r_id, r_author, r_content, r_file
@@ -80,11 +81,15 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
             WHERE NOT EXISTS (SELECT 1 FROM blocks b
                               WHERE b.user_id = t.u AND b.blocked_id = p_author AND b.blocked)
             ON CONFLICT (user_id, channel_id) DO UPDATE SET mention_count = r.mention_count + 1
-            RETURNING r.user_id
+            RETURNING r.user_id, r.last_read_message_id, r.mention_count
           )
-          SELECT coalesce(array_agg(c.user_id), '{}') INTO v_notified FROM counted c;
+          SELECT coalesce(array_agg(c.user_id ORDER BY c.user_id), '{}'),
+                 coalesce(array_agg(c.last_read_message_id ORDER BY c.user_id), '{}'),
+                 coalesce(array_agg(c.mention_count ORDER BY c.user_id), '{}')
+          INTO v_notified, v_reads, v_mentions FROM counted c;
 
-          RETURN QUERY SELECT v_id, v_pts, v_at, r_id, r_author, r_content, r_file, v_notified;
+          RETURN QUERY SELECT v_id, v_pts, v_at, r_id, r_author, r_content, r_file, v_notified, v_reads,
+            v_mentions;
         END $$
       """,
       "DROP FUNCTION send_message(bigint, bigint, bigint, bigint, text, bigint, bigint, bigint[], bigint[], boolean, jsonb, jsonb, smallint, jsonb, bigint[], bigint[], bigint[])"
@@ -376,6 +381,76 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
         END $$
       """,
       "DROP FUNCTION pin_message(bigint, bigint, boolean, int)"
+    )
+
+    # Непрочитанное человека в канале: сообщения после отметки, кроме своих, не больше `p_cap`.
+    execute(
+      """
+      CREATE FUNCTION unread_count(p_user bigint, p_channel bigint, p_last_read bigint, p_cap int)
+        RETURNS int LANGUAGE sql STABLE AS $$
+        SELECT count(*)::int FROM (
+          SELECT 1 FROM messages m
+          WHERE m.channel_id = p_channel AND m.id > p_last_read
+            AND (m.author_id IS NULL OR m.author_id <> p_user)
+          LIMIT p_cap) page
+      $$
+      """,
+      "DROP FUNCTION unread_count(bigint, bigint, bigint, int)"
+    )
+
+    # Отметка прочитанного (`Kitsulan.Messages.ReadStates.ack!/6`): только растёт; строки нет — та, что
+    # получилась бы при вступлении (`p_default_last_read`). Упоминания пересчитываются после новой
+    # отметки: в личном канале — всё непрочитанное собеседника (`p_all_unread`, Р51); в сообществе —
+    # прямые, ролей (`p_role_ids`; отключены — пусто) и `@everyone` (`p_everyone`; отключено — нет, Р45),
+    # без авторов, которых человек заблокировал (Р49). Строка заблокирована только на время вызова —
+    # отправка в канал, которая прибавляет упоминание, ждёт микросекунды. Ответ — отметка,
+    # непрочитанное и упоминания.
+    execute(
+      """
+      CREATE FUNCTION ack_read(p_user bigint, p_guild bigint, p_channel bigint, p_message bigint,
+          p_default_last_read bigint, p_all_unread boolean, p_everyone boolean, p_role_ids bigint[],
+          p_cap int)
+        RETURNS TABLE (last_read bigint, unread int, mentions int)
+        LANGUAGE plpgsql
+        AS $$
+        DECLARE v_last bigint; v_unread int; v_mentions int;
+        BEGIN
+          INSERT INTO read_states (user_id, guild_id, channel_id, last_read_message_id, mention_count)
+          VALUES (p_user, p_guild, p_channel, p_default_last_read, 0)
+          ON CONFLICT (user_id, channel_id) DO NOTHING;
+
+          SELECT GREATEST(r.last_read_message_id, p_message) INTO v_last FROM read_states r
+          WHERE r.user_id = p_user AND r.channel_id = p_channel
+          FOR UPDATE;
+
+          v_unread := unread_count(p_user, p_channel, v_last, p_cap);
+
+          IF p_all_unread THEN
+            v_mentions := v_unread;
+          ELSE
+            SELECT count(*)::int INTO v_mentions FROM (
+              SELECT 1 FROM messages m
+              WHERE m.channel_id = p_channel AND m.id > v_last
+                AND (m.author_id IS NULL OR m.author_id <> p_user)
+                AND NOT EXISTS (SELECT 1 FROM blocks b
+                                WHERE b.user_id = p_user AND b.blocked_id = m.author_id AND b.blocked)
+                AND ((p_everyone AND m.mention_everyone)
+                     OR EXISTS (SELECT 1 FROM message_user_mentions u
+                                WHERE u.channel_id = m.channel_id AND u.message_id = m.id
+                                  AND u.user_id = p_user)
+                     OR EXISTS (SELECT 1 FROM message_role_mentions r
+                                WHERE r.channel_id = m.channel_id AND r.message_id = m.id
+                                  AND r.role_id = ANY(p_role_ids)))
+              LIMIT p_cap) page;
+          END IF;
+
+          UPDATE read_states r SET last_read_message_id = v_last, mention_count = v_mentions
+          WHERE r.user_id = p_user AND r.channel_id = p_channel;
+
+          RETURN QUERY SELECT v_last, v_unread, v_mentions;
+        END $$
+      """,
+      "DROP FUNCTION ack_read(bigint, bigint, bigint, bigint, bigint, boolean, boolean, bigint[], int)"
     )
   end
 end

@@ -209,8 +209,9 @@ defmodule Kitsulan.Direct.Server do
         {:direct_channel_created, user_id, view} ->
           send_to(user_id, {:direct_channel_created, view})
 
-        {:read_states_changed, channel_id, user_ids} ->
-          for user_id <- user_ids, do: send_to(user_id, {:read_state_changed, 0, channel_id})
+        {:read_states_changed, channel_id, marks} ->
+          for {user_id, mark} <- marks,
+              do: send_to(user_id, {:read_state_changed, 0, channel_id, mark})
 
         {:notification_settings_updated, user_id, setting} ->
           send_to(user_id, {:notification_settings_updated, setting})

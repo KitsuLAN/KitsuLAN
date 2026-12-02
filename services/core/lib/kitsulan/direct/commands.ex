@@ -17,7 +17,7 @@ defmodule Kitsulan.Direct.Commands do
   alias Kitsulan.{Account, Direct, Error, OfflineAction, Repo}
   alias Kitsulan.Direct.{Participant, State}
   alias Kitsulan.Files.Holds
-  alias Kitsulan.Messages.{Attachments, Embeds, Store}
+  alias Kitsulan.Messages.{Attachments, Embeds, ReadStates, Store}
   alias Kitsulan.Settings.NotificationSetting
 
   @levels [:inherit, :all, :mentions, :none]
@@ -44,7 +44,7 @@ defmodule Kitsulan.Direct.Commands do
     peer = state.participants[me.peer_id]
     channel_id = state.channel_id
 
-    %{message: message, pts: pts, replies: replies} =
+    %{message: message, pts: pts, replies: replies, notified: notified} =
       Store.send!(
         %{
           channel_id: channel_id,
@@ -66,7 +66,8 @@ defmodule Kitsulan.Direct.Commands do
       revealed ++
         [
           {:message_created, message, pts, people([message], replies)},
-          {:read_states_changed, channel_id, [me.user_id, peer.user_id]}
+          {:read_states_changed, channel_id,
+           Map.put(notified, me.user_id, ReadStates.read_up_to(message.id))}
         ]
 
     {:ok, %{message: message, pts: pts, replies: replies}, state, events}
