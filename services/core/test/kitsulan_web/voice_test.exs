@@ -157,6 +157,40 @@ defmodule KitsulanWeb.VoiceTest do
     assert eventually(fn -> length(livekit_calls("RemoveParticipant")) == 2 end)
   end
 
+  test "кто что смотрит: только показы того же канала, без своего и повторов (Ш7г)",
+       %{port: port} = ctx do
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+
+    {owner, owner_server, _} = enter(owner, ctx, ctx.voice, port)
+    {fox, fox_server, _} = enter(fox, ctx, ctx.voice, port)
+    {owner, _} = voice_state(owner)
+    {owner, _} = voice_state(owner)
+
+    # Лиса смотрит показ хозяина; свой, чужой и повтор ядро отбрасывает.
+    stranger = 4242
+
+    fox =
+      join(fox, ctx, ctx.voice, fox_server.connection_id,
+        self_mute: true,
+        watching: [
+          owner_server.connection_id,
+          fox_server.connection_id,
+          stranger,
+          owner_server.connection_id
+        ]
+      )
+
+    {owner, seen} = voice_state(owner)
+    assert seen.state.user_id == ctx.user_id
+    assert seen.state.watching == [owner_server.connection_id]
+
+    # Пустой список — снят.
+    _fox = join(fox, ctx, ctx.voice, fox_server.connection_id, self_mute: true, watching: [])
+    {_owner, seen} = voice_state(owner)
+    assert seen.state.user_id == ctx.user_id and seen.state.watching == []
+  end
+
   test "отказы: голос не настроен, нет права, канал полон; модератор входит в полный",
        %{conn: conn, port: port} = ctx do
     {fox, _, _} = sync(port, ctx.user)

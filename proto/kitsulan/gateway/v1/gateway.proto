@@ -238,6 +238,10 @@ message UpdateVoiceState {
   bool self_deaf = 5;
   bool self_video = 6;
   bool self_stream = 7;
+  // Чьи показы экрана смотрит это подключение (Ш7г): номера подключений в
+  // том же канале. Ядро отбрасывает чужие и лишние (не больше 16); по списку
+  // клиенты знают, кто смотрит показ, а показывающий — для кого выбирать кодек.
+  repeated fixed64 watching = 8;
 }
 
 // --- Кадры сервера ---
@@ -809,6 +813,8 @@ message VoiceState {
   // клиент может человека ещё не знать. У вышедшего — пусто.
   kitsulan.identity.v1.User user = 12;
   kitsulan.guild.v1.Member member = 13;
+  // Чьи показы экрана смотрит (`UpdateVoiceState.watching`).
+  repeated fixed64 watching = 14;
 }
 
 // Мимолётное: голосовое состояние изменилось — вошёл (после подтверждения

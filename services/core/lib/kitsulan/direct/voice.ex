@@ -76,6 +76,7 @@ defmodule Kitsulan.Direct.Voice do
       self_deaf: conn.self_deaf,
       self_video: conn.self_video,
       self_stream: conn.self_stream,
+      watching: conn.watching,
       suppress: false,
       user: conn.user,
       member: nil
