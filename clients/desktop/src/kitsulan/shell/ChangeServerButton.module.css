@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* «Сменить сервер» — внизу экрана входа окна оболочки (Р330). */
+
+.anchor {
+	position: fixed;
+	bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+	left: 50%;
+	z-index: 5;
+	transform: translateX(-50%);
+}

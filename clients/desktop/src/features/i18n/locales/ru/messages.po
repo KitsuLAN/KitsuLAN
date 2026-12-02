@@ -40665,3 +40665,8 @@ msgstr "Сквозное шифрование звонков"
 #: src/kitsulan/voice/e2ee/CallE2EESwitch.tsx
 msgid "Only the participants know the keys: neither the server nor the media server can listen in, which the four emoji in the voice panel confirm. Changing this ends the call in progress."
 msgstr "Ключи знают только участники: ни сервер, ни медиасервер не могут подслушать — это подтверждают четыре эмодзи в панели голоса. Смена завершит идущий звонок."
+
+#. Button under the sign-in, registration and connection error screens (KitsuLAN): asks for the address of another server to sign in to.
+#: src/kitsulan/shell/ChangeServerButton.tsx
+msgid "Change server"
+msgstr "Сменить сервер"

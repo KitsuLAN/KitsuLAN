@@ -17,6 +17,8 @@ export interface Slot {
 	readonly userName: string | null;
 	readonly mentions: number;
 	readonly unread: boolean;
+	/** Сколько раз месту меняли сервер (`setInstance`): окно места пересоздаётся. Не хранится. */
+	readonly revision: number;
 }
 
 export interface ShellState {
@@ -49,6 +51,7 @@ function newSlot(): Slot {
 		userName: null,
 		mentions: 0,
 		unread: false,
+		revision: 0,
 	};
 }
 
@@ -64,7 +67,7 @@ function load(): ShellState {
 		const raw = getProtectedLocalStorage()?.getItem(STORAGE_KEY) ?? null;
 		if (raw !== null) {
 			const stored = JSON.parse(raw) as Stored;
-			const slots = stored.slots.map((slot) => ({...slot, mentions: 0, unread: false}));
+			const slots = stored.slots.map((slot) => ({...slot, mentions: 0, unread: false, revision: 0}));
 			if (slots.length > 0) {
 				const activeId = slots.some((slot) => slot.id === stored.activeId) ? stored.activeId : slots[0].id;
 				return {
@@ -141,6 +144,25 @@ export class ShellSlots {
 	add(instanceUrl: string): void {
 		const slot = {...newSlot(), instanceUrl};
 		this.set({...this.state, slots: [...this.state.slots, slot], activeId: slot.id});
+	}
+
+	/**
+	 * Сервер места (Р330): первый адрес в приложении Tauri или «Сменить сервер» на экране входа. Окно
+	 * места создаётся заново — уже для этого сервера.
+	 */
+	setInstance(id: string, instanceUrl: string): void {
+		const slot = this.state.slots.find((candidate) => candidate.id === id);
+		if (slot === undefined) return;
+		this.update(id, {
+			instanceUrl,
+			accountKey: null,
+			instanceName: null,
+			iconUrl: null,
+			userName: null,
+			mentions: 0,
+			unread: false,
+			revision: slot.revision + 1,
+		});
 	}
 
 	/** Убрать окно из колонки (аккаунт в его хранилище остаётся до выхода). Последнее не убирается. */
