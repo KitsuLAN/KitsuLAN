@@ -24,7 +24,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
         LANGUAGE plpgsql
         AS $$
         DECLARE
-          v_id bigint; v_pts bigint; v_at timestamptz := now();
+          v_id bigint; v_pts bigint; v_at timestamptz := clock_timestamp();
           r_id bigint; r_author bigint; r_content text; r_file boolean;
           v_notified bigint[];
         BEGIN
@@ -88,6 +88,136 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
         END $$
       """,
       "DROP FUNCTION send_message(bigint, bigint, bigint, bigint, text, bigint, bigint, bigint[], bigint[], boolean, jsonb, jsonb, smallint, jsonb, bigint[], bigint[], bigint[])"
+    )
+
+    # Файл вложения больше не нужен сообщению — ссылка на него в очередь снятия (Р205): удаление
+    # сообщения, уборка канала, любой путь, который убирает строку вложения. Закреплённый (Ш6г) —
+    # с закрепом: его снимают до ссылки.
+    execute(
+      """
+      CREATE FUNCTION message_attachments_release() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        INSERT INTO file_releases (namespace, blake3, pinned, inserted_at)
+        VALUES (OLD.namespace, OLD.blake3, OLD.pinned, now());
+        RETURN NULL;
+      END $$
+      """,
+      "DROP FUNCTION message_attachments_release()"
+    )
+
+    execute(
+      """
+      CREATE TRIGGER message_attachments_release AFTER DELETE ON message_attachments
+      FOR EACH ROW EXECUTE FUNCTION message_attachments_release()
+      """,
+      "DROP TRIGGER message_attachments_release ON message_attachments"
+    )
+
+    # Картинки превью ссылок (Ш6в) — в очередь снятия: их сведения — как у вложения ("ns", "blake3").
+    execute(
+      """
+      CREATE FUNCTION release_embed_images(p_embeds jsonb) RETURNS void LANGUAGE sql AS $$
+        INSERT INTO file_releases (namespace, blake3, pinned, inserted_at)
+        SELECT e->'image'->>'ns', decode(e->'image'->>'blake3', 'hex'), false, now()
+        FROM jsonb_array_elements(p_embeds) e
+        WHERE jsonb_typeof(e->'image') = 'object'
+      $$
+      """,
+      "DROP FUNCTION release_embed_images(jsonb)"
+    )
+
+    # Правка (`Kitsulan.Messages.Store.update!/4`): прежний текст — в версии, если текст изменился
+    # (Р42; до 100 версий, Р48); строка; упоминания — если ядро передало новые (NULL — те же); превью
+    # ссылок — оставшиеся, картинки ушедших — в очередь снятия; pts и журнал. Ответ — pts и время правки.
+    execute(
+      """
+      CREATE FUNCTION edit_message(
+          p_channel bigint, p_id bigint, p_content text, p_issued_at timestamptz, p_embeds jsonb,
+          p_dropped_embeds jsonb, p_revision_id bigint, p_mention_users bigint[], p_mention_roles bigint[],
+          p_mention_everyone boolean)
+        RETURNS TABLE (message_pts bigint, edited_at timestamptz)
+        LANGUAGE plpgsql
+        AS $$
+        DECLARE v_old text; v_since timestamptz; v_at timestamptz := clock_timestamp(); v_pts bigint;
+        BEGIN
+          SELECT m.content, coalesce(m.edited_at, m.inserted_at) INTO v_old, v_since
+          FROM messages m WHERE m.channel_id = p_channel AND m.id = p_id;
+
+          IF v_old IS DISTINCT FROM p_content THEN
+            INSERT INTO message_revisions (id, channel_id, message_id, content, created_at)
+            VALUES (p_revision_id, p_channel, p_id, v_old, v_since);
+
+            DELETE FROM message_revisions r
+            WHERE r.channel_id = p_channel AND r.message_id = p_id
+              AND r.id NOT IN (SELECT x.id FROM message_revisions x
+                               WHERE x.channel_id = p_channel AND x.message_id = p_id
+                               ORDER BY x.created_at DESC, x.id DESC LIMIT 100);
+          END IF;
+
+          UPDATE messages m
+          SET content = p_content, edited_at = v_at, edit_issued_at = p_issued_at, embeds = p_embeds,
+              mention_everyone = coalesce(p_mention_everyone, m.mention_everyone)
+          WHERE m.channel_id = p_channel AND m.id = p_id;
+
+          IF p_mention_users IS NOT NULL THEN
+            DELETE FROM message_user_mentions u WHERE u.channel_id = p_channel AND u.message_id = p_id;
+            INSERT INTO message_user_mentions (channel_id, message_id, user_id)
+            SELECT p_channel, p_id, u FROM unnest(p_mention_users) u;
+          END IF;
+
+          IF p_mention_roles IS NOT NULL THEN
+            DELETE FROM message_role_mentions r WHERE r.channel_id = p_channel AND r.message_id = p_id;
+            INSERT INTO message_role_mentions (channel_id, message_id, role_id)
+            SELECT p_channel, p_id, r FROM unnest(p_mention_roles) r;
+          END IF;
+
+          PERFORM release_embed_images(p_dropped_embeds);
+
+          UPDATE channel_states s SET pts = s.pts + 1 WHERE s.channel_id = p_channel RETURNING s.pts INTO v_pts;
+          INSERT INTO channel_changes (channel_id, pts, op, message_ids, inserted_at)
+          VALUES (p_channel, v_pts, 1, ARRAY[p_id], v_at);
+
+          RETURN QUERY SELECT v_pts, v_at;
+        END $$
+      """,
+      "DROP FUNCTION edit_message(bigint, bigint, text, timestamptz, jsonb, jsonb, bigint, bigint[], bigint[], boolean)"
+    )
+
+    # Удаление пачки (`Kitsulan.Messages.Store.delete!/2`): строки — с версиями, упоминаниями, реакциями
+    # и вложениями каскадом (файлы вложений — в очередь триггером), картинки превью — в очередь; последнее
+    # сообщение канала, pts, надгробие. Ответ — pts и какие сообщения удалены.
+    execute(
+      """
+      CREATE FUNCTION delete_messages(p_channel bigint, p_ids bigint[])
+        RETURNS TABLE (message_pts bigint, deleted bigint[])
+        LANGUAGE plpgsql
+        AS $$
+        DECLARE v_ids bigint[]; v_embeds jsonb; v_pts bigint;
+        BEGIN
+          WITH gone AS (
+            DELETE FROM messages m WHERE m.channel_id = p_channel AND m.id = ANY(p_ids)
+            RETURNING m.id, m.embeds
+          )
+          SELECT coalesce(array_agg(g.id ORDER BY g.id), '{}'),
+                 coalesce(jsonb_agg(e) FILTER (WHERE e IS NOT NULL), '[]')
+          INTO v_ids, v_embeds
+          FROM gone g LEFT JOIN LATERAL jsonb_array_elements(g.embeds) e ON true;
+
+          PERFORM release_embed_images(v_embeds);
+
+          UPDATE channel_states s
+          SET pts = s.pts + 1,
+              last_message_id = coalesce((SELECT max(m.id) FROM messages m WHERE m.channel_id = p_channel), 0)
+          WHERE s.channel_id = p_channel
+          RETURNING s.pts INTO v_pts;
+
+          INSERT INTO channel_changes (channel_id, pts, op, message_ids, inserted_at)
+          VALUES (p_channel, v_pts, 2, v_ids, now());
+
+          RETURN QUERY SELECT v_pts, v_ids;
+        END $$
+      """,
+      "DROP FUNCTION delete_messages(bigint, bigint[])"
     )
   end
 end

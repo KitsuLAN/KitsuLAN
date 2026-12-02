@@ -21,7 +21,7 @@ defmodule Kitsulan.Messages.Store do
   alias Kitsulan.{Error, Repo, Snowflake}
   alias Kitsulan.Guilds.Emojis
   alias Kitsulan.Identity.User
-  alias Kitsulan.Messages.{Change, ChannelState, Embeds, Emoji, Message, Reaction, Revision}
+  alias Kitsulan.Messages.{Change, ChannelState, Embeds, Emoji, Message, Reaction}
 
   @max_content 4_000
   @max_delete 100
@@ -158,50 +158,47 @@ defmodule Kitsulan.Messages.Store do
   end
 
   @doc """
-  Правка: прежний текст — в версии (если текст изменился), строка, `pts`,
-  журнал. `changes` — прочие поля, например упоминания. Превью ссылок, которых
-  в новом тексте нет, уходят — ссылки на их картинки снимаются (Ш6в).
+  Правка — один вызов функции базы `edit_message` (Р311, шаг 4): прежний текст — в версии (если
+  текст изменился; до #{@max_revisions}, Р48), строка, `pts`, журнал. `changes` — упоминания
+  (`mention_user_ids`, `mention_role_ids`, `mention_everyone`); не изменились — строки упоминаний не
+  трогаются. Превью ссылок, которых в новом тексте нет, уходят — ссылки на их картинки снимаются
+  (Ш6в).
   """
   @spec update!(Message.t(), String.t(), integer(), keyword()) :: {Message.t(), pos_integer()}
   def update!(%Message{} = message, content, issued_at_ms, changes \\ []) do
-    if content != message.content, do: keep_revision!(message)
     embeds = Embeds.kept(message.embeds, content)
-    Kitsulan.Files.release!(Embeds.files(message.embeds -- embeds))
+    users = Keyword.get(changes, :mention_user_ids, message.mention_user_ids)
+    roles = Keyword.get(changes, :mention_role_ids, message.mention_role_ids)
+    everyone = Keyword.get(changes, :mention_everyone, message.mention_everyone)
+    issued_at = Kitsulan.Time.from_ms(issued_at_ms)
 
-    # Упоминания — строками (Р311), не полями строки сообщения.
-    {mentions, changes} = Keyword.split(changes, [:mention_user_ids, :mention_role_ids])
-
-    updated =
-      message
-      |> Ecto.Changeset.change(
+    %{rows: [[pts, edited_at]]} =
+      Repo.query!(
+        "SELECT * FROM edit_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         [
-          content: content,
-          edited_at: DateTime.utc_now(),
-          edit_issued_at: Kitsulan.Time.from_ms(issued_at_ms),
-          embeds: embeds
-        ] ++ changes
+          message.channel_id,
+          message.id,
+          content,
+          issued_at,
+          embeds,
+          message.embeds -- embeds,
+          Snowflake.next_id(),
+          if(users == message.mention_user_ids, do: nil, else: users),
+          if(roles == message.mention_role_ids, do: nil, else: roles),
+          everyone
+        ]
       )
-      |> Repo.update!()
 
-    updated =
-      if mentions == [] do
-        updated
-      else
-        users = Keyword.get(mentions, :mention_user_ids, message.mention_user_ids)
-        roles = Keyword.get(mentions, :mention_role_ids, message.mention_role_ids)
-
-        if {users, roles} != {message.mention_user_ids, message.mention_role_ids} do
-          Repo.delete_all(mention_rows("message_user_mentions", message))
-          Repo.delete_all(mention_rows("message_role_mentions", message))
-          put_mentions!(message, users, roles)
-        end
-
-        %{updated | mention_user_ids: users, mention_role_ids: roles}
-      end
-
-    pts = bump_pts(message.channel_id, nil)
-    record_change(message.channel_id, pts, :upsert, [updated.id])
-    {updated, pts}
+    {%{
+       message
+       | content: content,
+         edited_at: edited_at,
+         edit_issued_at: issued_at,
+         embeds: embeds,
+         mention_user_ids: users,
+         mention_role_ids: roles,
+         mention_everyone: everyone
+     }, pts}
   end
 
   @doc """
@@ -282,21 +279,16 @@ defmodule Kitsulan.Messages.Store do
     )
   end
 
-  @doc "Файлы сообщения в Kitsunebi: вложения и картинки превью — их ссылки снимаются с ним."
-  @spec files(%{attachments: [map()], embeds: [map()]}) :: [map()]
-  def files(%{attachments: attachments, embeds: embeds}), do: attachments ++ Embeds.files(embeds)
-
-  @doc "Удаление пачки: строки (версии — каскадом), последнее сообщение, `pts`, надгробие."
+  @doc """
+  Удаление пачки — один вызов функции базы `delete_messages` (Р311, шаг 4): строки — с версиями,
+  упоминаниями, реакциями и вложениями каскадом; ссылки на файлы вложений и картинки превью — в
+  очередь снятия (Р205; вложения — триггером); последнее сообщение, `pts`, надгробие.
+  """
   @spec delete!(non_neg_integer(), [non_neg_integer()]) :: pos_integer()
   def delete!(channel_id, ids) do
-    # Вложения, упоминания, реакции — каскадом.
-    Repo.delete_all(from m in Message, where: m.channel_id == ^channel_id and m.id in ^ids)
+    %{rows: [[pts, _deleted]]} =
+      Repo.query!("SELECT * FROM delete_messages($1, $2)", [channel_id, ids])
 
-    last =
-      Repo.one(from m in Message, where: m.channel_id == ^channel_id, select: max(m.id)) || 0
-
-    pts = bump_pts(channel_id, {:set, last})
-    record_change(channel_id, pts, :delete, ids)
     pts
   end
 
@@ -567,57 +559,6 @@ defmodule Kitsulan.Messages.Store do
 
   defp held_until(%{"node_until" => unix}) when is_integer(unix), do: DateTime.from_unix!(unix)
   defp held_until(_file), do: nil
-
-  # Упоминания сообщения — строками (Р311).
-  defp put_mentions!(message, users, roles) do
-    key = %{channel_id: message.channel_id, message_id: message.id}
-
-    if users != [],
-      do: Repo.insert_all("message_user_mentions", Enum.map(users, &Map.put(key, :user_id, &1)))
-
-    if roles != [],
-      do: Repo.insert_all("message_role_mentions", Enum.map(roles, &Map.put(key, :role_id, &1)))
-
-    :ok
-  end
-
-  defp mention_rows(table, message),
-    do:
-      from(r in table,
-        where: r.channel_id == ^message.channel_id and r.message_id == ^message.id
-      )
-
-  # --- Внутреннее ---
-
-  # Прежний текст и когда он появился — создание или прошлая правка.
-  defp keep_revision!(message) do
-    Repo.insert!(%Revision{
-      id: Snowflake.next_id(),
-      channel_id: message.channel_id,
-      message_id: message.id,
-      content: message.content,
-      created_at: message.edited_at || message.inserted_at
-    })
-
-    # Сотая версия с конца — граница; всё старше уходит.
-    boundary =
-      Repo.one(
-        from r in Revision,
-          where: r.channel_id == ^message.channel_id and r.message_id == ^message.id,
-          order_by: [desc: r.created_at],
-          offset: ^(@max_revisions - 1),
-          limit: 1,
-          select: r.created_at
-      )
-
-    if boundary do
-      Repo.delete_all(
-        from r in Revision,
-          where: r.channel_id == ^message.channel_id and r.message_id == ^message.id,
-          where: r.created_at < ^boundary
-      )
-    end
-  end
 
   defp reacted?(message, user_id, emoji),
     do: Repo.exists?(reaction_query(message, user_id, emoji))

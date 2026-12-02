@@ -151,18 +151,14 @@ defmodule Kitsulan.Janitor do
     batch =
       from m in Message, where: m.channel_id == ^channel_id, select: m.id, limit: @purge_batch
 
-    # Порция и снятие ссылок на её вложения — одной транзакцией (Р205).
+    # Порция и снятие ссылок на её файлы — одной транзакцией (Р205): вложения ставит в очередь
+    # триггер их таблицы, картинки превью — здесь.
     {:ok, count} =
       Repo.transaction(fn ->
-        {count, messages} =
-          Repo.delete_all(
-            from(m in Message,
-              where: m.id in subquery(batch),
-              select: %{attachments: m.attachments, embeds: m.embeds}
-            )
-          )
+        {count, embeds} =
+          Repo.delete_all(from(m in Message, where: m.id in subquery(batch), select: m.embeds))
 
-        Kitsulan.Files.release!(Enum.flat_map(messages, &Kitsulan.Messages.Store.files/1))
+        Kitsulan.Files.release!(Enum.flat_map(embeds, &Kitsulan.Messages.Embeds.files/1))
         count
       end)
 

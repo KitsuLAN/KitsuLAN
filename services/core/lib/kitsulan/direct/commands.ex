@@ -84,8 +84,7 @@ defmodule Kitsulan.Direct.Commands do
         [message] = Store.with_reactions([message], actor)
         {:ok, %{message: message, pts: 0, applied: false}, state, []}
       else
-        {:ok, {updated, pts}} =
-          Repo.transaction(fn -> Store.update!(message, content, issued) end)
+        {updated, pts} = Store.update!(message, content, issued)
 
         updated = Store.with_reactors(updated)
 
@@ -113,12 +112,8 @@ defmodule Kitsulan.Direct.Commands do
           if Enum.all?(found, &(&1.author_id == actor and &1.kind != :call)) do
             ids = Enum.map(found, & &1.id)
 
-            # Ссылки на вложения снимаются той же транзакцией — через очередь (Р205).
-            {:ok, pts} =
-              Repo.transaction(fn ->
-                Kitsulan.Files.release!(Enum.flat_map(found, &Store.files/1))
-                Store.delete!(state.channel_id, ids)
-              end)
+            # Ссылки на вложения и картинки превью снимает та же функция — через очередь (Р205).
+            pts = Store.delete!(state.channel_id, ids)
 
             {:ok, pts, state, [{:messages_deleted, state.channel_id, ids, pts}]}
           else
