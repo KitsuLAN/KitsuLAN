@@ -85,6 +85,7 @@ message Credential {
   bool can_login = 4;
   bool can_recover = 5;
   int64 last_used_at_ms = 6;
+  int64 created_at_ms = 7;
 }
 
 // Внешний провайдер привязки.
@@ -246,6 +247,31 @@ service IdentityService {
   rpc GetLoginHandoff(GetLoginHandoffRequest) returns (GetLoginHandoffResponse);
   rpc ApproveLoginHandoff(ApproveLoginHandoffRequest) returns (ApproveLoginHandoffResponse);
   rpc DenyLoginHandoff(DenyLoginHandoffRequest) returns (DenyLoginHandoffResponse);
+
+  // Passkey (WebAuthn, Ш5.5, Р29). Ключ привязан к имени инстанса (RP ID —
+  // `KITSULAN_HOST`); инстанс по голому IP ключей не знает
+  // (`InstanceInfo.passkeys`) — команды отвечают FAILED_PRECONDITION. Вызов
+  // ключа живёт 5 минут и годится один раз. Ключ проверяет человека (PIN,
+  // палец) — вход ключом не спрашивает код из приложения.
+  //
+  // Регистрация: варианты (вызов, имя инстанса, человек, уже известные ключи),
+  // затем ответ браузера с подтверждением паролем или другим ключом.
+  rpc GetPasskeyRegistrationOptions(GetPasskeyRegistrationOptionsRequest) returns (GetPasskeyRegistrationOptionsResponse);
+  rpc RegisterPasskey(RegisterPasskeyRequest) returns (RegisterPasskeyResponse);
+  rpc RenamePasskey(RenamePasskeyRequest) returns (RenamePasskeyResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Удалить свой ключ — с подтверждением. Чужой или нет — NOT_FOUND.
+  rpc DeletePasskey(DeletePasskeyRequest) returns (DeletePasskeyResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Вход без имени пользователя: браузер предлагает ключи инстанса, ответ
+  // ключа — сессия. Без сессии.
+  rpc GetPasskeyLoginOptions(GetPasskeyLoginOptionsRequest) returns (GetPasskeyLoginOptionsResponse);
+  rpc LoginWithPasskey(LoginWithPasskeyRequest) returns (LoginWithPasskeyResponse);
+  // Подтверждение действия ключом вместо пароля (`passkey` в запросах выше):
+  // вызов только для своих ключей; ключей нет — FAILED_PRECONDITION.
+  rpc GetPasskeyConfirmOptions(GetPasskeyConfirmOptionsRequest) returns (GetPasskeyConfirmOptionsResponse);
 }
 
 message RegisterRequest {
@@ -327,8 +353,11 @@ message GetAccountResponse {
 }
 
 message RegenerateRecoveryCodesRequest {
-  // Повторное подтверждение паролем.
-  string password = 1;
+  // Повторное подтверждение: пароль или свой ключ (Ш5.5).
+  oneof confirmation {
+    string password = 1;
+    PasskeyAssertion passkey = 2;
+  }
 }
 
 message RegenerateRecoveryCodesResponse {
@@ -340,8 +369,11 @@ message EnableTotpRequest {
   string secret = 1;
   // Текущий код из приложения с этим секретом.
   string code = 2;
-  // Повторное подтверждение паролем.
-  string password = 3;
+  // Повторное подтверждение: пароль или свой ключ (Ш5.5).
+  oneof confirmation {
+    string password = 3;
+    PasskeyAssertion passkey = 4;
+  }
 }
 
 message EnableTotpResponse {
@@ -457,7 +489,11 @@ message UpdateProfileResponse {
 }
 
 message DeleteAccountRequest {
-  string password = 1;
+  // Подтверждение: пароль или свой ключ (Ш5.5).
+  oneof confirmation {
+    string password = 1;
+    PasskeyAssertion passkey = 2;
+  }
 }
 
 message DeleteAccountResponse {
@@ -474,8 +510,13 @@ message AccountDeletionBlocked {
 }
 
 message ChangePasswordRequest {
-  // Неверный — PERMISSION_DENIED.
-  string current_password = 1;
+  // Текущий пароль — или ключ, которым можно восстанавливать доступ
+  // (`Credential.can_recover`, Ш5.5): забывший пароль входит ключом и задаёт
+  // новый. Неверное — PERMISSION_DENIED.
+  oneof confirmation {
+    string current_password = 1;
+    PasskeyAssertion passkey = 3;
+  }
   // Правила — как у `RegisterRequest.password`.
   string new_password = 2;
 }
@@ -571,3 +612,107 @@ message DenyLoginHandoffRequest {
 }
 
 message DenyLoginHandoffResponse {}
+
+// --- Passkey (Ш5.5, Р29) ---
+
+// Ответ ключа на вызов ядра (WebAuthn `AuthenticatorAssertionResponse`): байты
+// как их отдал браузер.
+message PasskeyAssertion {
+  // Вызов из `GetPasskeyLoginOptions` или `GetPasskeyConfirmOptions`.
+  bytes challenge = 1;
+  bytes credential_id = 2;
+  bytes client_data_json = 3;
+  bytes authenticator_data = 4;
+  bytes signature = 5;
+  // `userHandle`; пусто — ключ не сообщил.
+  bytes user_handle = 6;
+}
+
+// Варианты для `navigator.credentials.get`.
+message PasskeyRequestOptions {
+  bytes challenge = 1;
+  string rp_id = 2;
+  uint32 timeout_ms = 3;
+  // Пусто — любой ключ инстанса (вход без имени пользователя).
+  repeated bytes allow_credential_ids = 4;
+}
+
+message GetPasskeyRegistrationOptionsRequest {}
+
+// Варианты для `navigator.credentials.create`: ключ, который хранит себя сам
+// (resident key), с проверкой человека, без аттестации.
+message GetPasskeyRegistrationOptionsResponse {
+  bytes challenge = 1;
+  string rp_id = 2;
+  // Название инстанса.
+  string rp_name = 3;
+  // `user.id`: id человека, 8 байт big-endian.
+  bytes user_handle = 4;
+  string user_name = 5;
+  string user_display_name = 6;
+  uint32 timeout_ms = 7;
+  // Уже зарегистрированные ключи человека: второй на том же устройстве браузер
+  // не создаст.
+  repeated bytes exclude_credential_ids = 8;
+}
+
+message RegisterPasskeyRequest {
+  // Вызов из `GetPasskeyRegistrationOptions`.
+  bytes challenge = 1;
+  bytes client_data_json = 2;
+  bytes attestation_object = 3;
+  // Имя ключа для списка: «Телефон», «YubiKey»; до 64 символов.
+  string label = 4;
+  // Подтверждение: текущий пароль или другой свой ключ.
+  oneof confirmation {
+    string password = 5;
+    PasskeyAssertion passkey = 6;
+  }
+}
+
+message RegisterPasskeyResponse {
+  Credential credential = 1;
+}
+
+message RenamePasskeyRequest {
+  fixed64 credential_id = 1;
+  string label = 2;
+}
+
+message RenamePasskeyResponse {
+  Credential credential = 1;
+}
+
+message DeletePasskeyRequest {
+  fixed64 credential_id = 1;
+  // Подтверждение: пароль или свой ключ (хоть этот же).
+  oneof confirmation {
+    string password = 2;
+    PasskeyAssertion passkey = 3;
+  }
+}
+
+message DeletePasskeyResponse {}
+
+message GetPasskeyLoginOptionsRequest {}
+
+message GetPasskeyLoginOptionsResponse {
+  PasskeyRequestOptions options = 1;
+}
+
+message LoginWithPasskeyRequest {
+  PasskeyAssertion assertion = 1;
+  string device_name = 2;
+  kitsulan.common.v1.ClientInfo client = 3;
+}
+
+message LoginWithPasskeyResponse {
+  User user = 1;
+  Session session = 2;
+}
+
+message GetPasskeyConfirmOptionsRequest {}
+
+message GetPasskeyConfirmOptionsResponse {
+  PasskeyRequestOptions options = 1;
+}

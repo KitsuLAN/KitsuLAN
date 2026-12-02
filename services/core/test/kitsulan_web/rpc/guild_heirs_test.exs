@@ -74,7 +74,7 @@ defmodule KitsulanWeb.Rpc.GuildHeirsTest do
        %{conn: conn} = ctx do
     {:ok, _} = Kitsulan.Admin.set_admin(:cli, ctx.user_id, true)
 
-    delete = %Id.DeleteAccountRequest{password: "пароль-владельца"}
+    delete = %Id.DeleteAccountRequest{confirmation: {:password, "пароль-владельца"}}
 
     assert {:error, "aborted", _, _} =
              call(conn, "kitsulan.identity.v1.IdentityService", "DeleteAccount", delete,

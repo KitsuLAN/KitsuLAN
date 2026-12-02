@@ -55,15 +55,15 @@ defmodule Kitsulan.Identity.Deletion do
   def deleted?(%User{deleted_at: deleted_at}), do: deleted_at != nil
 
   @doc """
-  Запросить удаление: `{:ok, когда станет надгробием}`. Неверный пароль — PERMISSION_DENIED у
-  поля `password`; свои сообщества — `{:error, {:owns_guilds, ids}}`; последний администратор —
-  `{:error, :last_admin}`.
+  Запросить удаление: `{:ok, когда станет надгробием}`. Подтверждение — пароль или ключ (Ш5.5);
+  неверное — PERMISSION_DENIED у поля `password` (`passkey`); свои сообщества —
+  `{:error, {:owns_guilds, ids}}`; последний администратор — `{:error, :last_admin}`.
   """
-  @spec schedule(User.t(), String.t()) ::
+  @spec schedule(User.t(), Identity.proof()) ::
           {:ok, DateTime.t()}
           | {:error, Error.t() | {:owns_guilds, [non_neg_integer()]} | :last_admin}
-  def schedule(%User{} = user, password) do
-    with {:ok, _credential} <- Identity.verify_password(user.id, password, "password"),
+  def schedule(%User{} = user, proof) do
+    with :ok <- Identity.confirm(user.id, proof),
          :ok <- no_owned_guilds(user.id),
          :ok <- not_last_admin(user) do
       at = DateTime.add(DateTime.utc_now(), grace_hours() * 3600, :second)

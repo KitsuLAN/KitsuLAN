@@ -158,13 +158,13 @@ defmodule Kitsulan.Identity.SecondFactor do
   # --- Включить и выключить ---
 
   @doc """
-  Включить (П8, П9): секрет — 160 бит в base32, `code` — текущий код с этим секретом, пароль —
-  повторное подтверждение. Ответ — новые коды восстановления; старые гаснут.
+  Включить (П8, П9): секрет — 160 бит в base32, `code` — текущий код с этим секретом, пароль или
+  ключ (Ш5.5) — повторное подтверждение. Ответ — новые коды восстановления; старые гаснут.
   """
-  @spec enable(User.t(), String.t(), String.t(), String.t()) ::
+  @spec enable(User.t(), String.t(), String.t(), Identity.proof()) ::
           {:ok, [String.t()]} | {:error, Error.t()}
-  def enable(%User{id: user_id}, secret_base32, code, password) do
-    with {:ok, _password} <- Identity.verify_password(user_id, password, "password"),
+  def enable(%User{id: user_id}, secret_base32, code, proof) do
+    with :ok <- Identity.confirm(user_id, proof),
          :ok <- if(enabled?(user_id), do: {:error, already_enabled()}, else: :ok),
          {:ok, secret} <- decode(secret_base32),
          {:ok, step} <- first_code(secret, code) do
@@ -196,7 +196,7 @@ defmodule Kitsulan.Identity.SecondFactor do
           {0, _} -> repo.rollback(already_enabled())
         end
       end)
-      |> tap(fn result -> if match?({:ok, _}, result), do: announce(user_id, true) end)
+      |> tap(fn result -> if match?({:ok, _}, result), do: announce(user_id) end)
     end
   end
 
@@ -210,23 +210,18 @@ defmodule Kitsulan.Identity.SecondFactor do
       totp ->
         with :ok <- check_code(totp, code) do
           Repo.delete_all(from c in Credential, where: c.id == ^totp.id)
-          announce(user_id, false)
+          announce(user_id)
         end
     end
   end
 
   @doc """
-  Сказать своим сессиям человека, включён ли TOTP (`AccountSecurityUpdated`). После транзакции:
-  `remove/3` зовёт её вызывающий, когда транзакция прошла.
+  Сказать своим сессиям человека, что TOTP включили или выключили (`AccountSecurityUpdated`,
+  `Kitsulan.Identity.announce_security/1`). После транзакции: `remove/3` зовёт её вызывающий, когда
+  транзакция прошла.
   """
-  @spec announce(non_neg_integer(), boolean()) :: :ok
-  def announce(user_id, totp_enabled) do
-    Phoenix.PubSub.broadcast(
-      Kitsulan.PubSub,
-      "user:#{user_id}",
-      {:account_security_changed, totp_enabled}
-    )
-  end
+  @spec announce(non_neg_integer()) :: :ok
+  def announce(user_id), do: Identity.announce_security(user_id)
 
   @doc """
   Снять TOTP без кода — в транзакции вызывающего: код сброса от администратора (П11). Снятое — в

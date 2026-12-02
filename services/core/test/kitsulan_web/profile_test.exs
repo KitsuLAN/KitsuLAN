@@ -25,7 +25,11 @@ defmodule KitsulanWeb.ProfileTest do
   end
 
   defp change_password(conn, token, current, new) do
-    request = %Id.ChangePasswordRequest{current_password: current, new_password: new}
+    request = %Id.ChangePasswordRequest{
+      confirmation: {:current_password, current},
+      new_password: new
+    }
+
     call(conn, @identity, "ChangePassword", request, token: token)
   end
 

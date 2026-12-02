@@ -40,7 +40,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       name: info.name,
       description: info.description,
       icon_blake3: info.icon_blake3 || "",
-      background_blake3: info.background_blake3 || ""
+      background_blake3: info.background_blake3 || "",
+      passkeys: Kitsulan.Identity.Passkeys.available?()
     }
 
   @doc """
@@ -110,7 +111,44 @@ defmodule KitsulanWeb.Rpc.Proto do
       label: credential.label,
       can_login: credential.can_login,
       can_recover: credential.can_recover,
-      last_used_at_ms: to_ms(credential.last_used_at)
+      last_used_at_ms: to_ms(credential.last_used_at),
+      created_at_ms: to_ms(credential.inserted_at)
+    }
+  end
+
+  # --- Passkey (Ш5.5) ---
+
+  @doc """
+  Подтверждение действия из `oneof confirmation` запроса (Ш5.5): пароль или ответ ключа; ничего —
+  пустой пароль, он не подойдёт.
+  """
+  @spec proof({atom(), term()} | nil) :: Kitsulan.Identity.proof()
+  def proof({:passkey, %IdentityV1.PasskeyAssertion{} = passkey}),
+    do: {:passkey, assertion(passkey)}
+
+  def proof({_password, password}) when is_binary(password), do: password
+  def proof(nil), do: ""
+
+  @doc "Ответ ключа — в `t:Kitsulan.Identity.Passkeys.assertion/0`."
+  def assertion(%IdentityV1.PasskeyAssertion{} = a) do
+    %{
+      challenge: a.challenge,
+      credential_id: a.credential_id,
+      client_data_json: a.client_data_json,
+      authenticator_data: a.authenticator_data,
+      signature: a.signature,
+      user_handle: a.user_handle
+    }
+  end
+
+  def assertion(nil), do: assertion(%IdentityV1.PasskeyAssertion{})
+
+  def passkey_options(options) do
+    %IdentityV1.PasskeyRequestOptions{
+      challenge: options.challenge,
+      rp_id: options.rp_id,
+      timeout_ms: options.timeout_ms,
+      allow_credential_ids: options.allow
     }
   end
 

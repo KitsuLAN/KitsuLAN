@@ -202,7 +202,7 @@ defmodule Kitsulan.Identity do
       |> case do
         {:ok, %{session: session} = steps} ->
           reset_password_failures(user.id)
-          if steps.totp > 0, do: SecondFactor.announce(user.id, false)
+          if steps.totp > 0, do: SecondFactor.announce(user.id)
           steps |> Map.get(:revoked_others, []) |> Enum.each(&announce_revoked/1)
 
           {:ok,
@@ -260,6 +260,31 @@ defmodule Kitsulan.Identity do
       {device, user} -> {:ok, {device, user}}
       nil -> :none
     end
+  end
+
+  @typedoc "Способы входа глазами своих сессий: включён ли код из приложения и ключи доступа."
+  @type security :: %{totp_enabled: boolean(), passkeys: [Credential.t()]}
+
+  @doc "Способы входа человека для своих сессий (`Synced`, `AccountSecurityUpdated`)."
+  @spec security(non_neg_integer()) :: security()
+  def security(user_id) do
+    %{
+      totp_enabled: SecondFactor.enabled?(user_id),
+      passkeys: Kitsulan.Identity.Passkeys.list(user_id)
+    }
+  end
+
+  @doc """
+  Способы входа изменились (код из приложения, ключи; Ш5.5а, Ш5.5) — своим сессиям
+  `AccountSecurityUpdated` с ними целиком. Звать после фиксации записи.
+  """
+  @spec announce_security(non_neg_integer()) :: :ok
+  def announce_security(user_id) do
+    Phoenix.PubSub.broadcast(
+      Kitsulan.PubSub,
+      "user:#{user_id}",
+      {:account_security_changed, security(user_id)}
+    )
   end
 
   @doc """
@@ -403,18 +428,11 @@ defmodule Kitsulan.Identity do
     }
   end
 
-  @doc "Новый набор кодов восстановления после проверки пароля; старые гаснут."
-  @spec regenerate_recovery_codes(User.t(), String.t()) ::
-          {:ok, [String.t()]} | {:error, Error.t()}
-  def regenerate_recovery_codes(%User{id: user_id}, password) do
-    credential = Repo.get_by(Credential, user_id: user_id, kind: :password)
-
-    if credential && Argon2.verify_pass(password, credential.secret) do
-      Repo.transaction(fn repo -> replace_recovery_codes(repo, user_id) end)
-    else
-      unless credential, do: Argon2.no_user_verify()
-      {:error, Error.new(:permission_denied, "неверный пароль")}
-    end
+  @doc "Новый набор кодов восстановления после подтверждения паролем или ключом; старые гаснут."
+  @spec regenerate_recovery_codes(User.t(), proof()) :: {:ok, [String.t()]} | {:error, Error.t()}
+  def regenerate_recovery_codes(%User{id: user_id}, proof) do
+    with :ok <- confirm(user_id, proof),
+         do: Repo.transaction(fn repo -> replace_recovery_codes(repo, user_id) end)
   end
 
   # --- Профиль и пароль ---
@@ -513,20 +531,22 @@ defmodule Kitsulan.Identity do
   defp maybe(value, check), do: check.(value)
 
   @doc """
-  Сменить пароль, подтвердив текущим. Сессии остальных устройств гаснут, как
-  при смене пароля через восстановление (Р31): кто-то мог знать старый.
-  Сессия `current` остаётся — с этого устройства пароль и меняют.
+  Сменить пароль, подтвердив текущим — или ключом, которым можно восстанавливать доступ (Ш5.5):
+  забывший пароль входит ключом и задаёт новый. Сессии остальных устройств гаснут, как при смене
+  пароля через восстановление (Р31): кто-то мог знать старый. Сессия `current` остаётся — с этого
+  устройства пароль и меняют.
   """
-  @spec change_password(User.t(), Device.t(), String.t(), String.t()) ::
+  @spec change_password(User.t(), Device.t(), proof(), String.t()) ::
           {:ok, %{revoked_devices: non_neg_integer()}} | {:error, Error.t()}
-  def change_password(%User{id: user_id}, %Device{} = current, current_password, new_password) do
+  def change_password(%User{id: user_id}, %Device{} = current, proof, new_password) do
     with :ok <- check_password(new_password, "new_password"),
-         {:ok, credential} <- verify_password(user_id, current_password) do
+         :ok <- confirm(user_id, proof, "current_password", recover: true) do
       hash = Argon2.hash_pwd_salt(new_password)
 
       {:ok, ids} =
         Repo.transaction(fn repo ->
-          repo.update_all(from(c in Credential, where: c.id == ^credential.id),
+          repo.update_all(
+            from(c in Credential, where: c.user_id == ^user_id and c.kind == :password),
             set: [
               secret: hash,
               secret_changed_at: DateTime.utc_now(),
@@ -549,6 +569,35 @@ defmodule Kitsulan.Identity do
       Enum.each(ids, &announce_revoked/1)
       {:ok, %{revoked_devices: length(ids)}}
     end
+  end
+
+  @typedoc "Подтверждение действия: пароль или ответ своего ключа (Ш5.5)."
+  @type proof :: String.t() | {:passkey, Kitsulan.Identity.Passkeys.assertion()}
+
+  @doc """
+  Подтверждение действия паролем или ключом (Ш5.5): `:ok` или PERMISSION_DENIED у поля `field`
+  запроса (у ключа — `passkey`). `recover: true` — только ключом, которым можно восстанавливать
+  доступ: смена пароля без текущего.
+  """
+  @spec confirm(non_neg_integer(), proof(), String.t(), keyword()) :: :ok | {:error, Error.t()}
+  def confirm(user_id, proof, field \\ "password", opts \\ [])
+
+  def confirm(user_id, {:passkey, assertion}, _field, opts) do
+    case Kitsulan.Identity.Passkeys.confirm(user_id, assertion, opts) do
+      :ok ->
+        :ok
+
+      {:error, %Error{code: :failed_precondition}} = error ->
+        error
+
+      # Отказ ключа — не 401: клиент принял бы его за истёкшую сессию.
+      {:error, %Error{message: message}} ->
+        {:error, Error.new(:permission_denied, message, field_violations: [{"passkey", message}])}
+    end
+  end
+
+  def confirm(user_id, password, field, _opts) when is_binary(password) do
+    with {:ok, _credential} <- verify_password(user_id, password, field), do: :ok
   end
 
   @doc """

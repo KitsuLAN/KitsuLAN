@@ -14,6 +14,7 @@ defmodule Kitsulan.Error do
           | :conflict
           | :rate_limited
           | :limit_exceeded
+          | :failed_precondition
           | :unavailable
           | :internal
 

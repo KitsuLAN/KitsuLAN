@@ -326,6 +326,8 @@ message Synced {
   kitsulan.identity.v1.ProfileAbout about = 18;
   // Беда на сервере (Р298) — только администратору инстанса; другим нет.
   InstanceHealth instance_health = 19;
+  // Свои ключи доступа (passkey, Ш5.5) — без секретов.
+  repeated kitsulan.identity.v1.Credential passkeys = 20;
 }
 
 // Сообщество в `Synced`.
@@ -475,11 +477,14 @@ message InstanceHealthUpdated {
   InstanceHealth health = 1;
 }
 
-// Вход с кодом из приложения включили или выключили — на этом или другом
-// устройстве, или его снял код сброса от администратора (Ш5.5а, П11).
-// Переподключившийся узнает то же из `Synced.totp_enabled`.
+// Способы входа изменились — на этом или другом устройстве: включили или
+// выключили код из приложения, его снял код сброса от администратора (Ш5.5а,
+// П11), добавили, переименовали или удалили ключ (Ш5.5). Событие несёт всё
+// целиком. Переподключившийся узнает то же из `Synced.totp_enabled` и
+// `Synced.passkeys`.
 message AccountSecurityUpdated {
   bool totp_enabled = 1;
+  repeated kitsulan.identity.v1.Credential passkeys = 2;
 }
 
 // Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.

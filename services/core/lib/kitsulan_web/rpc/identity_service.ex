@@ -4,7 +4,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
   alias Kitsulan.{Error, Files, Guilds, Identity, Instance, Profiles, Registration}
-  alias Kitsulan.Identity.{Handoff, SecondFactor, Username}
+  alias Kitsulan.Identity.{Handoff, Passkeys, SecondFactor, Username}
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
@@ -48,6 +48,26 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "GetLoginHandoff", V1.GetLoginHandoffRequest, V1.GetLoginHandoffResponse
   rpc "ApproveLoginHandoff", V1.ApproveLoginHandoffRequest, V1.ApproveLoginHandoffResponse
   rpc "DenyLoginHandoff", V1.DenyLoginHandoffRequest, V1.DenyLoginHandoffResponse
+
+  # Passkey (Ш5.5): вход — без сессии, свои ключи и подтверждение — с ней.
+  rpc "GetPasskeyRegistrationOptions",
+      V1.GetPasskeyRegistrationOptionsRequest,
+      V1.GetPasskeyRegistrationOptionsResponse
+
+  rpc "RegisterPasskey", V1.RegisterPasskeyRequest, V1.RegisterPasskeyResponse
+  rpc "RenamePasskey", V1.RenamePasskeyRequest, V1.RenamePasskeyResponse
+  rpc "DeletePasskey", V1.DeletePasskeyRequest, V1.DeletePasskeyResponse
+
+  rpc "GetPasskeyLoginOptions",
+      V1.GetPasskeyLoginOptionsRequest,
+      V1.GetPasskeyLoginOptionsResponse,
+      auth: :none
+
+  rpc "LoginWithPasskey", V1.LoginWithPasskeyRequest, V1.LoginWithPasskeyResponse, auth: :none
+
+  rpc "GetPasskeyConfirmOptions",
+      V1.GetPasskeyConfirmOptionsRequest,
+      V1.GetPasskeyConfirmOptionsResponse
 
   def register(%V1.RegisterRequest{} = request, context) do
     attrs = %{
@@ -102,7 +122,12 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def enable_totp(%V1.EnableTotpRequest{} = request, context) do
     with :ok <- Limits.check(:totp, context.remote_ip, Integer.to_string(context.user.id)),
          {:ok, codes} <-
-           SecondFactor.enable(context.user, request.secret, request.code, request.password) do
+           SecondFactor.enable(
+             context.user,
+             request.secret,
+             request.code,
+             Proto.proof(request.confirmation)
+           ) do
       {:ok, %V1.EnableTotpResponse{recovery_codes: codes}}
     end
   end
@@ -159,7 +184,11 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def regenerate_recovery_codes(%V1.RegenerateRecoveryCodesRequest{} = request, context) do
     with :ok <-
            Limits.check(:regenerate_codes, context.remote_ip, Integer.to_string(context.user.id)),
-         {:ok, codes} <- Identity.regenerate_recovery_codes(context.user, request.password) do
+         {:ok, codes} <-
+           Identity.regenerate_recovery_codes(
+             context.user,
+             Proto.proof(request.confirmation)
+           ) do
       {:ok, %V1.RegenerateRecoveryCodesResponse{recovery_codes: codes}}
     end
   end
@@ -280,7 +309,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
            Identity.change_password(
              context.user,
              context.device,
-             request.current_password,
+             Proto.proof(request.confirmation),
              request.new_password
            ) do
       {:ok, %V1.ChangePasswordResponse{revoked_devices: result.revoked_devices}}
@@ -292,7 +321,10 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def delete_account(%V1.DeleteAccountRequest{} = request, context) do
     with :ok <-
            Limits.check(:change_password, context.remote_ip, Integer.to_string(context.user.id)) do
-      case Kitsulan.Identity.Deletion.schedule(context.user, request.password) do
+      case Kitsulan.Identity.Deletion.schedule(
+             context.user,
+             Proto.proof(request.confirmation)
+           ) do
         {:ok, at} ->
           {:ok, %V1.DeleteAccountResponse{deletion_at_ms: DateTime.to_unix(at, :millisecond)}}
 
@@ -402,4 +434,83 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   defp handoff_status(:pending), do: :LOGIN_HANDOFF_STATUS_PENDING
   defp handoff_status(:denied), do: :LOGIN_HANDOFF_STATUS_DENIED
   defp handoff_status(:expired), do: :LOGIN_HANDOFF_STATUS_EXPIRED
+
+  # --- Passkey (Ш5.5) ---
+
+  def get_passkey_registration_options(%V1.GetPasskeyRegistrationOptionsRequest{}, context) do
+    with :ok <- passkey_limit(context),
+         {:ok, options} <- Passkeys.registration_options(context.user) do
+      {:ok,
+       %V1.GetPasskeyRegistrationOptionsResponse{
+         challenge: options.challenge,
+         rp_id: options.rp_id,
+         rp_name: options.rp_name,
+         user_handle: options.user_handle,
+         user_name: options.user_name,
+         user_display_name: options.user_display_name,
+         timeout_ms: options.timeout_ms,
+         exclude_credential_ids: options.exclude
+       }}
+    end
+  end
+
+  def register_passkey(%V1.RegisterPasskeyRequest{} = request, context) do
+    attrs = %{
+      challenge: request.challenge,
+      client_data_json: request.client_data_json,
+      attestation_object: request.attestation_object,
+      label: request.label
+    }
+
+    with :ok <- passkey_limit(context),
+         :ok <- Identity.confirm(context.user.id, Proto.proof(request.confirmation)),
+         {:ok, credential} <- Passkeys.register(context.user, attrs) do
+      Identity.announce_security(context.user.id)
+      {:ok, %V1.RegisterPasskeyResponse{credential: Proto.credential(credential)}}
+    end
+  end
+
+  def rename_passkey(%V1.RenamePasskeyRequest{} = request, context) do
+    with {:ok, credential} <-
+           Passkeys.rename(context.user, request.credential_id, request.label) do
+      Identity.announce_security(context.user.id)
+      {:ok, %V1.RenamePasskeyResponse{credential: Proto.credential(credential)}}
+    end
+  end
+
+  def delete_passkey(%V1.DeletePasskeyRequest{} = request, context) do
+    with :ok <- passkey_limit(context),
+         :ok <- Identity.confirm(context.user.id, Proto.proof(request.confirmation)),
+         :ok <- Passkeys.delete(context.user, request.credential_id) do
+      Identity.announce_security(context.user.id)
+      {:ok, %V1.DeletePasskeyResponse{}}
+    end
+  end
+
+  def get_passkey_login_options(%V1.GetPasskeyLoginOptionsRequest{}, context) do
+    with :ok <- Limits.check(:passkey_login, context.remote_ip),
+         {:ok, options} <- Passkeys.login_options() do
+      {:ok, %V1.GetPasskeyLoginOptionsResponse{options: Proto.passkey_options(options)}}
+    end
+  end
+
+  def login_with_passkey(%V1.LoginWithPasskeyRequest{} = request, context) do
+    device = Proto.device_attrs(request.device_name, request.client)
+
+    with :ok <- Limits.check(:passkey_login, context.remote_ip),
+         {:ok, %{user: user, session: session}} <-
+           Passkeys.login(Proto.assertion(request.assertion), device) do
+      {:ok, %V1.LoginWithPasskeyResponse{user: Proto.user(user), session: Proto.session(session)}}
+    end
+  end
+
+  def get_passkey_confirm_options(%V1.GetPasskeyConfirmOptionsRequest{}, context) do
+    with :ok <- passkey_limit(context),
+         {:ok, options} <- Passkeys.confirm_options(context.user) do
+      {:ok, %V1.GetPasskeyConfirmOptionsResponse{options: Proto.passkey_options(options)}}
+    end
+  end
+
+  defp passkey_limit(context),
+    do: Limits.check(:passkey_manage, context.remote_ip, Integer.to_string(context.user.id))
 end

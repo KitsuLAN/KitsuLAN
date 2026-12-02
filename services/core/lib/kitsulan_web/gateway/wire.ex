@@ -77,7 +77,8 @@ defmodule KitsulanWeb.Gateway.Wire do
            read_states: Enum.map(read_views, &Proto.read_state/1),
            instance_version: home.version,
            home: home.page,
-           totp_enabled: account.totp_enabled,
+           totp_enabled: account.security.totp_enabled,
+           passkeys: Enum.map(account.security.passkeys, &Proto.credential/1),
            # Свои «о себе» и местоимения (Р293).
            about: Proto.profile_about(user),
            client_build: home.client_build,
@@ -334,8 +335,13 @@ defmodule KitsulanWeb.Gateway.Wire do
   def client_update(build, urgent),
     do: {:client_update, %GW.ClientUpdate{build: build, urgent: urgent}}
 
-  def account_security_updated(totp_enabled),
-    do: {:account_security_updated, %GW.AccountSecurityUpdated{totp_enabled: totp_enabled}}
+  def account_security_updated(security) do
+    {:account_security_updated,
+     %GW.AccountSecurityUpdated{
+       totp_enabled: security.totp_enabled,
+       passkeys: Enum.map(security.passkeys, &Proto.credential/1)
+     }}
+  end
 
   # Вход с другого устройства (Ш5.5): новое устройство, его адрес и кто подтвердил.
   def new_login(%{device: device, remote_ip: remote_ip, approved_by: approved_by}) do

@@ -37,6 +37,7 @@ export async function mutate<I extends DescMessage, O extends DescMessage>(
 const CODE_BY_ERROR: Partial<Record<ErrorCode, Code>> = {
 	[ErrorCode.INVALID_ARGUMENT]: Code.InvalidArgument,
 	[ErrorCode.LIMIT_EXCEEDED]: Code.FailedPrecondition,
+	[ErrorCode.FAILED_PRECONDITION]: Code.FailedPrecondition,
 	[ErrorCode.UNAUTHENTICATED]: Code.Unauthenticated,
 	[ErrorCode.PERMISSION_DENIED]: Code.PermissionDenied,
 	[ErrorCode.NOT_FOUND]: Code.NotFound,

@@ -493,6 +493,8 @@ defmodule Kitsulan.Gateway.V1.Synced do
   field :instance_health, 19,
     type: Kitsulan.Gateway.V1.InstanceHealth,
     json_name: "instanceHealth"
+
+  field :passkeys, 20, repeated: true, type: Kitsulan.Identity.V1.Credential
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -863,9 +865,11 @@ end
 
 defmodule Kitsulan.Gateway.V1.AccountSecurityUpdated do
   @moduledoc """
-  Вход с кодом из приложения включили или выключили — на этом или другом
-  устройстве, или его снял код сброса от администратора (Ш5.5а, П11).
-  Переподключившийся узнает то же из `Synced.totp_enabled`.
+  Способы входа изменились — на этом или другом устройстве: включили или
+  выключили код из приложения, его снял код сброса от администратора (Ш5.5а,
+  П11), добавили, переименовали или удалили ключ (Ш5.5). Событие несёт всё
+  целиком. Переподключившийся узнает то же из `Synced.totp_enabled` и
+  `Synced.passkeys`.
   """
 
   use Protobuf,
@@ -874,6 +878,7 @@ defmodule Kitsulan.Gateway.V1.AccountSecurityUpdated do
     syntax: :proto3
 
   field :totp_enabled, 1, type: :bool, json_name: "totpEnabled"
+  field :passkeys, 2, repeated: true, type: Kitsulan.Identity.V1.Credential
 end
 
 defmodule Kitsulan.Gateway.V1.GuildLobbyUpdated do

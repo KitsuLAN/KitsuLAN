@@ -36,6 +36,9 @@ enum ErrorCode {
   ERROR_CODE_LIMIT_EXCEEDED = 8;
   ERROR_CODE_UNAVAILABLE = 9;
   ERROR_CODE_INTERNAL = 10;
+  // Действие сейчас невозможно по состоянию, которое запрос не исправит:
+  // у инстанса нет ключей доступа (голый IP), у человека нет ни одного ключа.
+  ERROR_CODE_FAILED_PRECONDITION = 11;
 }
 
 // Нарушение правила конкретного поля запроса.
@@ -104,6 +107,9 @@ message InstanceInfo {
   // `GetInstanceInfoResponse.public_images`.
   bytes icon_blake3 = 4;
   bytes background_blake3 = 5;
+  // Вход и подтверждение ключом (passkey, Ш5.5): у инстанса есть имя в DNS (или
+  // это localhost); по голому IP ключей нет.
+  bool passkeys = 6;
 }
 
 // Картинка, которую можно показать без входа (Р289, Р291): адрес с паспортом
