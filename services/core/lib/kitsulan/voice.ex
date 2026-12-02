@@ -215,6 +215,39 @@ defmodule Kitsulan.Voice do
   def event({:direct, channel_id}, event),
     do: Kitsulan.Direct.Server.voice_event(channel_id, event)
 
+  @doc """
+  Кадр своего показа экрана для превью (Ш7г) — процессу места: сообщество (`guild_id` > 0) или звонок
+  в личном канале (`guild_id` 0).
+  """
+  @spec put_preview(map(), non_neg_integer(), binary()) :: :ok | {:error, Kitsulan.Error.t()}
+  def put_preview(%{guild_id: guild_id, channel_id: channel_id} = ref, user_id, image) do
+    command = fn state ->
+      with {:ok, state} <-
+             Kitsulan.Voice.Connections.put_preview(state, user_id, ref.connection_id, image),
+           do: {:ok, :ok, state, []}
+    end
+
+    with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
+  end
+
+  @doc "Превью показа экрана для `viewer` (Ш7г): `{JPEG, мс Unix}`."
+  @spec preview(map(), non_neg_integer()) ::
+          {:ok, {binary(), integer()}} | {:error, Kitsulan.Error.t()}
+  def preview(%{guild_id: guild_id, channel_id: channel_id} = ref, viewer) do
+    place = if guild_id == 0, do: Kitsulan.Direct.Voice, else: Kitsulan.Guilds.Voice
+
+    command = fn state ->
+      with {:ok, preview} <-
+             Kitsulan.Voice.Connections.preview(state, place, viewer, ref.connection_id),
+           do: {:ok, preview, state, []}
+    end
+
+    run_place(guild_id, channel_id, command)
+  end
+
+  defp run_place(0, channel_id, command), do: Kitsulan.Direct.Server.run(channel_id, command)
+  defp run_place(guild_id, _channel_id, command), do: Server.run(guild_id, command)
+
   @doc "Событие вебхука LiveKit (уже проверенное) — процессу места."
   @spec webhook(map()) :: :ok
   def webhook(%{"event" => event} = body) do

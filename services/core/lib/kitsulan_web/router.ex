@@ -65,6 +65,7 @@ defmodule KitsulanWeb.Router do
       KitsulanWeb.Rpc.SettingsService,
       KitsulanWeb.Rpc.RelationshipService,
       KitsulanWeb.Rpc.DirectService,
-      KitsulanWeb.Rpc.HomeService
+      KitsulanWeb.Rpc.HomeService,
+      KitsulanWeb.Rpc.VoiceService
     ]
 end

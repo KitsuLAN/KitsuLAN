@@ -41,10 +41,15 @@ defmodule Kitsulan.Voice.Connections do
   * `by_id` — подключения: id соединения → подключение;
   * `ended` — закончившиеся по воле ядра, их имя LiveKit не принимается (id → до какого момента);
   * `strays` — участники комнат, которых ядро не знает: {канал, соединение} → сколько проходов
-    сверки подряд.
+    сверки подряд;
+  * `previews` — последний кадр показа экрана подключения (Ш7г): id соединения → `{JPEG, мс Unix}`;
+    живёт, пока идёт показ.
   """
-  @type t :: %__MODULE__{by_id: map(), ended: map(), strays: map()}
-  defstruct by_id: %{}, ended: %{}, strays: %{}
+  @type t :: %__MODULE__{by_id: map(), ended: map(), strays: map(), previews: map()}
+  defstruct by_id: %{}, ended: %{}, strays: %{}, previews: %{}
+
+  # Превью показа экрана (Ш7г): JPEG, не больше 256 КиБ.
+  @max_preview_bytes 256 * 1024
 
   @typedoc "Кадр `UpdateVoiceState` в виде ядра."
   @type frame :: %{
@@ -82,6 +87,59 @@ defmodule Kitsulan.Voice.Connections do
       conn.channel_id == channel_id and conn.user_id != except_user
     end)
   end
+
+  # --- Превью показа экрана (Ш7г) ---
+
+  @doc "Предел кадра превью, байты."
+  @spec max_preview_bytes() :: pos_integer()
+  def max_preview_bytes, do: @max_preview_bytes
+
+  @doc """
+  Кадр своего показа экрана: только подтверждённое подключение этого человека, которое показывает
+  экран; JPEG не больше `max_preview_bytes/0`.
+  """
+  @spec put_preview(Kitsulan.Voice.Place.state(), non_neg_integer(), non_neg_integer(), binary()) ::
+          {:ok, Kitsulan.Voice.Place.state()} | {:error, Kitsulan.Error.t()}
+  def put_preview(state, user_id, connection_id, image) do
+    cond do
+      not match?(
+        %{user_id: ^user_id, confirmed: true, self_stream: true},
+        state.voice.by_id[connection_id]
+      ) ->
+        {:error, no_stream()}
+
+      byte_size(image) > @max_preview_bytes ->
+        {:error,
+         Kitsulan.Error.invalid("image", "превью: не больше 256 КиБ",
+           reason: :too_long,
+           params: %{max: @max_preview_bytes, unit: :bytes}
+         )}
+
+      not match?(<<0xFF, 0xD8, 0xFF, _::binary>>, image) ->
+        {:error, Kitsulan.Error.invalid("image", "превью: нужен JPEG", reason: :bad_format)}
+
+      true ->
+        previews =
+          Map.put(state.voice.previews, connection_id, {image, System.os_time(:millisecond)})
+
+        {:ok, put_voice(state, %{state.voice | previews: previews})}
+    end
+  end
+
+  @doc "Превью показа экрана для `viewer`: он видит канал показывающего или это он сам."
+  @spec preview(Kitsulan.Voice.Place.state(), module(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, {binary(), integer()}} | {:error, Kitsulan.Error.t()}
+  def preview(state, place, viewer, connection_id) do
+    with %{} = conn <- state.voice.by_id[connection_id],
+         true <- viewer == conn.user_id or place.visible?(state, viewer, conn.channel_id),
+         {_image, _at} = preview <- state.voice.previews[connection_id] do
+      {:ok, preview}
+    else
+      _ -> {:error, no_stream()}
+    end
+  end
+
+  defp no_stream, do: Kitsulan.Error.new(:not_found, "показ экрана не найден")
 
   # --- От сессии ---
 
@@ -494,12 +552,19 @@ defmodule Kitsulan.Voice.Connections do
 
   # --- Общее ---
 
-  defp put(state, conn),
-    do:
-      put_voice(state, %{
-        state.voice
-        | by_id: Map.put(state.voice.by_id, conn.connection_id, conn)
-      })
+  # Показ экрана кончился — его превью уходит.
+  defp put(state, conn) do
+    previews =
+      if conn[:self_stream],
+        do: state.voice.previews,
+        else: Map.delete(state.voice.previews, conn.connection_id)
+
+    put_voice(state, %{
+      state.voice
+      | by_id: Map.put(state.voice.by_id, conn.connection_id, conn),
+        previews: previews
+    })
+  end
 
   defp put_voice(state, voice), do: %{state | voice: voice}
 
@@ -511,7 +576,11 @@ defmodule Kitsulan.Voice.Connections do
         state
 
       {conn, rest} ->
-        voice = %{state.voice | by_id: rest}
+        voice = %{
+          state.voice
+          | by_id: rest,
+            previews: Map.delete(state.voice.previews, connection_id)
+        }
 
         voice =
           if how == :ended do
