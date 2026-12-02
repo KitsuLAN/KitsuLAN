@@ -16,6 +16,11 @@ defmodule Kitsulan.Application do
       Kitsulan.Snowflake.Lease,
       KitsulanWeb.Telemetry,
       Kitsulan.Repo,
+      # Рассылка между процессами и узлами — раньше всех, кто на неё подписан (кеш, гильдии, шлюз).
+      {Phoenix.PubSub, name: Kitsulan.PubSub},
+      # Кеш в памяти (Р311): хранилище и его служебное состояние — до первых чтений настроек.
+      Kitsulan.Cache.Store,
+      Kitsulan.Cache.Keeper,
       Kitsulan.RateLimit,
       # Доверенные прокси (край, Ш7б): их имена перерешиваются.
       KitsulanWeb.ClientAddress.Proxies,
@@ -51,7 +56,6 @@ defmodule Kitsulan.Application do
       {Registry, keys: :duplicate, name: KitsulanWeb.Gateway.Connections},
       {DynamicSupervisor, name: KitsulanWeb.Gateway.Supervisor, strategy: :one_for_one},
       {DNSCluster, query: Application.get_env(:kitsulan, :dns_cluster_query) || :ignore},
-      {Phoenix.PubSub, name: Kitsulan.PubSub},
       # Start a worker by calling: Kitsulan.Worker.start_link(arg)
       # {Kitsulan.Worker, arg},
       # Start to serve requests, typically the last entry
