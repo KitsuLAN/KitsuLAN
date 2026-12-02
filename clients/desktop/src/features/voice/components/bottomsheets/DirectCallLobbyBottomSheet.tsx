@@ -2,7 +2,9 @@
 
 import {Routes} from '@app/app/Routes';
 import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
+import {CallParticipantsRow} from '@app/features/channel/components/channel_view/dm_channel_view/CallParticipantsRow';
 import {useCallHeaderState} from '@app/features/channel/components/channel_view/useCallHeaderState';
+import dmStyles from '@app/features/channel/components/direct_message/DMChannelView.module.css';
 import type {Channel} from '@app/features/channel/models/Channel';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
 import {INCOMING_CALL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
@@ -23,6 +25,7 @@ import {
 	VoiceLobbyControls,
 } from '@app/features/voice/components/bottomsheets/VoiceLobbyShared';
 import {CompactVoiceCallView} from '@app/features/voice/components/CompactVoiceCallView';
+import {useVoiceParticipantAvatarEntries} from '@app/features/voice/components/VoiceParticipantAvatarList';
 import {CameraPreviewModalInRoom} from '@app/features/voice/components/modals/CameraPreviewModal';
 import MediaEngine, {useMediaEngineVersion} from '@app/features/voice/engine/MediaEngineFacade';
 import {VOICE_CAMERA_USER_LIMIT_REACHED_DESCRIPTOR} from '@app/features/voice/engine/media_engine_facade/shared';
@@ -30,6 +33,7 @@ import {useCameraUserCapBlocked} from '@app/features/voice/hooks/useCameraUserCa
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
 import VoiceSettings from '@app/features/voice/state/VoiceSettings';
+import {CallE2EEEmoji} from '@app/kitsulan/voice/e2ee/CallE2EEEmoji';
 import {
 	INCOMING_CALL_ACCEPT_ACTION_DESCRIPTOR,
 	INCOMING_CALL_IGNORE_ACTION_DESCRIPTOR,
@@ -105,6 +109,11 @@ export const DirectCallLobbyBottomSheet = observer(function DirectCallLobbyBotto
 	const {i18n} = useLingui();
 	useMediaEngineVersion();
 	const callHeaderState = useCallHeaderState(channel);
+	// KitsuLAN: аватары участников для превью звонка без камер.
+	const participantAvatarEntries = useVoiceParticipantAvatarEntries({
+		guildId: channel.guildId ?? null,
+		channelId: channel.id,
+	});
 	const voiceState = MediaEngine.getCurrentUserVoiceState(channel.guildId ?? null);
 	const localSelfMute = VoiceStateCommands.getCurrentSelfMute();
 	const localSelfDeaf = LocalVoiceState.getSelfDeaf();
@@ -305,11 +314,26 @@ export const DirectCallLobbyBottomSheet = observer(function DirectCallLobbyBotto
 				</div>
 				{callHeaderState.controlsVariant === 'inCall' && callHeaderState.isDeviceInRoomForChannelCall && (
 					<div className={styles.callPreview} data-flx="voice.direct-call-lobby-bottom-sheet.call-preview">
-						{/* KitsuLAN: превью — во всю высоту своей рамки, иначе оно нулевой высоты (`.callPreview`). */}
+						{/*
+						 * KitsuLAN: превью — во всю высоту своей рамки (`.callPreview`), без своих кнопок — они ниже,
+						 * у шторки; без камер — аватары участников, как в чате личного канала.
+						 */}
 						<CompactVoiceCallView
 							channel={channel}
 							hideHeader={true}
+							hideControlBar={true}
 							fillHeight={true}
+							avatarFallback={
+								callHeaderState.call ? (
+									<CallParticipantsRow
+										call={callHeaderState.call}
+										channel={channel}
+										participantAvatarEntries={participantAvatarEntries}
+										className={dmStyles.compactCallParticipantsRow}
+										data-flx="voice.direct-call-lobby-bottom-sheet.call-participants-row"
+									/>
+								) : undefined
+							}
 							data-flx="voice.direct-call-lobby-bottom-sheet.compact-voice-call-view"
 						/>
 					</div>
@@ -331,6 +355,8 @@ export const DirectCallLobbyBottomSheet = observer(function DirectCallLobbyBotto
 					onToggleCamera={handleToggleCamera}
 					onOpenVoiceSettings={handleOpenVoiceSettings}
 				/>
+				{/* KitsuLAN: 4 эмодзи сверки зашифрованного звонка и на телефоне (Ш7д). */}
+				{isConnected && <CallE2EEEmoji data-flx="voice.direct-call-lobby-bottom-sheet.call-e2ee-emoji" />}
 				{isConnected && (
 					<VoiceLobbyConnectionStats
 						data-flx="voice.direct-call-lobby-bottom-sheet"
