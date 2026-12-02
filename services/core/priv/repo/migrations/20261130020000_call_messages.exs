@@ -6,7 +6,7 @@ defmodule Kitsulan.Repo.Migrations.CallMessages do
     alter table(:messages) do
       add :kind, :smallint, null: false, default: 0
       add :call_participant_ids, {:array, :bigint}
-      add :call_ended_at, :utc_datetime_usec
+      add :call_ended_at, :timestamptz
     end
 
     # Обычное, звонок, версия релиза (Р284, Р307).

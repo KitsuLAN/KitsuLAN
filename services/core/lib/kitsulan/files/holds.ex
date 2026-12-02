@@ -37,7 +37,7 @@ defmodule Kitsulan.Files.Holds do
   @spec top(:user | :guild, pos_integer()) :: [{non_neg_integer(), non_neg_integer()}]
   def top(kind, limit) do
     owner = if kind == :user, do: :user_id, else: :guild_id
-    now = NaiveDateTime.utc_now()
+    now = DateTime.utc_now()
 
     held =
       from h in "held_files",
@@ -82,7 +82,7 @@ defmodule Kitsulan.Files.Holds do
   def check(_user, _guild_id, []), do: :ok
 
   def check(user, guild_id, files) do
-    now = NaiveDateTime.utc_now()
+    now = DateTime.utc_now()
     quotas = quotas()
 
     with :ok <- fits(held(where: [user_id: user.id], now: now), files, quotas.user, "ваши файлы"),
@@ -109,7 +109,7 @@ defmodule Kitsulan.Files.Holds do
     namespace = Kitsulan.Files.Public.namespace(guild_id)
 
     fits(
-      guild_held(guild_id, NaiveDateTime.utc_now()),
+      guild_held(guild_id, DateTime.utc_now()),
       for({hash, size} <- files, do: {namespace, hash, size}),
       quotas().guild,
       "файлы сообщества"
@@ -143,7 +143,7 @@ defmodule Kitsulan.Files.Holds do
     |> Repo.all()
     |> Enum.group_by(fn {ns, hash, _, _} -> {ns, hash} end)
     |> Map.new(fn {key, rows} ->
-      {key, {rows |> hd() |> elem(2), rows |> Enum.map(&elem(&1, 3)) |> Enum.max(NaiveDateTime)}}
+      {key, {rows |> hd() |> elem(2), rows |> Enum.map(&elem(&1, 3)) |> Enum.max(DateTime)}}
     end)
   end
 
@@ -166,7 +166,7 @@ defmodule Kitsulan.Files.Holds do
             ""
 
           untils ->
-            "; место начнёт освобождаться #{Calendar.strftime(Enum.min(untils, NaiveDateTime), "%d.%m")}"
+            "; место начнёт освобождаться #{Calendar.strftime(Enum.min(untils, DateTime), "%d.%m")}"
         end
 
       {:error,
@@ -196,7 +196,7 @@ defmodule Kitsulan.Files.Holds do
           namespace: ns,
           blake3: Base.decode16!(hex, case: :lower),
           size: size,
-          until: naive(file["node_until"] || 0),
+          until: at(file["node_until"] || 0),
           pinned: file["pinned"] == true,
           outside_quota: file["outside_quota"] == true
         }
@@ -264,7 +264,7 @@ defmodule Kitsulan.Files.Holds do
                 where: h.channel_id == ^message.channel_id and h.message_id == ^message.id,
                 where: h.blake3 == ^Base.decode16!(hex, case: :lower)
               ),
-              set: [pinned: pinned, until: naive(changes["node_until"])]
+              set: [pinned: pinned, until: at(changes["node_until"])]
             )
 
             Kitsulan.Messages.Store.set_attachments!(message, attachments)
@@ -275,5 +275,5 @@ defmodule Kitsulan.Files.Holds do
     end
   end
 
-  defp naive(unix), do: unix |> DateTime.from_unix!() |> DateTime.to_naive()
+  defp at(unix), do: DateTime.from_unix!(unix)
 end

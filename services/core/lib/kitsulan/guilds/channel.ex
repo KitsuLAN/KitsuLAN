@@ -14,9 +14,9 @@ defmodule Kitsulan.Guilds.Channel do
     field :topic, :string, default: ""
     field :position, :integer, default: 0
 
-    # Публичный архив (Р40, Р47): открыт с public_since_ms; 0 — вся история.
+    # Публичный архив (Р40, Р47): открыт с public_since; nil — вся история.
     field :public_archive, :boolean, default: false
-    field :public_since_ms, :integer, default: 0
+    field :public_since, :utc_datetime_usec
     field :nsfw, :boolean, default: false
     # Медленный режим (Р44); 0 — выключен.
     field :slowmode_ms, :integer, default: 0

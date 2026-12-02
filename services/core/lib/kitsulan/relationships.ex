@@ -23,7 +23,7 @@ defmodule Kitsulan.Relationships do
 
   def set_blocked(user_id, target_id, blocked, issued_at_ms) do
     if Repo.exists?(from u in User, where: u.id == ^target_id) do
-      issued = OfflineAction.issued_at(issued_at_ms)
+      issued = Kitsulan.Time.from_ms(OfflineAction.issued_at(issued_at_ms))
 
       # Строка потока аккаунта (Р87): не применилось (есть изменение новее) —
       # откат, версия не тратится.
@@ -36,14 +36,14 @@ defmodule Kitsulan.Relationships do
                      user_id: user_id,
                      blocked_id: target_id,
                      blocked: blocked,
-                     updated_at_ms: issued,
+                     updated_at: issued,
                      version: version
                    }
                  ],
                  on_conflict:
                    from(b in Block,
-                     where: b.updated_at_ms <= ^issued,
-                     update: [set: [blocked: ^blocked, updated_at_ms: ^issued, version: ^version]]
+                     where: b.updated_at <= ^issued,
+                     update: [set: [blocked: ^blocked, updated_at: ^issued, version: ^version]]
                    ),
                  conflict_target: [:user_id, :blocked_id]
                ) do

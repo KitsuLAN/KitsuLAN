@@ -1352,13 +1352,13 @@ defmodule Kitsulan.Guilds.Commands do
         {:error, Error.invalid("public_archive", "только у текстового канала")}
 
       mode == :off ->
-        {:ok, [public_archive: false, public_since_ms: 0]}
+        {:ok, [public_archive: false, public_since: nil]}
 
       mode == :whole_history ->
-        {:ok, [public_archive: true, public_since_ms: 0]}
+        {:ok, [public_archive: true, public_since: nil]}
 
       mode == :from_now ->
-        {:ok, [public_archive: true, public_since_ms: System.os_time(:millisecond)]}
+        {:ok, [public_archive: true, public_since: DateTime.utc_now()]}
     end
   end
 

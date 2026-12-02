@@ -19,12 +19,12 @@ defmodule Kitsulan.Settings.NotificationSetting do
     field :channel_id, :id
     field :level, Ecto.Enum, values: [inherit: 0, all: 1, mentions: 2, none: 3], default: :inherit
     field :muted, :boolean, default: false
-    field :muted_until_ms, :integer, default: 0
+    field :muted_until, :utc_datetime_usec
     field :suppress_everyone, :boolean, default: false
     field :suppress_roles, :boolean, default: false
     field :hide_unread_badge, :boolean, default: false
     field :hide_muted_channels, :boolean, default: false
     field :collapsed, :boolean, default: false
-    field :updated_at_ms, :integer
+    field :updated_at, :utc_datetime_usec
   end
 end

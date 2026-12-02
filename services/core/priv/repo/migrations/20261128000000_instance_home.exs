@@ -9,7 +9,7 @@ defmodule Kitsulan.Repo.Migrations.InstanceHome do
       add :version, :bigint, null: false, default: 0
       add :page, :binary, null: false
       add :updated_by, references(:users, on_delete: :nilify_all)
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :timestamptz)
     end
 
     create constraint(:instance_home, :single_row, check: "id = 1")

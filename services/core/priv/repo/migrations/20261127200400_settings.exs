@@ -10,7 +10,8 @@ defmodule Kitsulan.Repo.Migrations.Settings do
       add :fields, :map, null: false, default: fragment("'{}'::jsonb")
       add :preferences, :binary
       add :preferences_version, :bigint, null: false, default: 0
-      add :updated_at_ms, :bigint, null: false, default: 0
+      # Время действия последней применённой правки — побеждает позднее; пусто — не правили.
+      add :updated_at, :timestamptz
     end
 
     # Уведомления (Р45, Р52): сообщества (`channel_id` NULL), его канала или
@@ -22,14 +23,15 @@ defmodule Kitsulan.Repo.Migrations.Settings do
       add :channel_id, references(:channels, type: :bigint, on_delete: :delete_all)
       add :level, :smallint, null: false, default: 0
       add :muted, :boolean, null: false, default: false
-      add :muted_until_ms, :bigint, null: false, default: 0
+      # Заглушено до; пусто — без срока.
+      add :muted_until, :timestamptz
       add :suppress_everyone, :boolean, null: false, default: false
       add :suppress_roles, :boolean, null: false, default: false
       add :hide_unread_badge, :boolean, null: false, default: false
       add :hide_muted_channels, :boolean, null: false, default: false
       # Категория свёрнута в списке каналов.
       add :collapsed, :boolean, null: false, default: false
-      add :updated_at_ms, :bigint, null: false
+      add :updated_at, :timestamptz, null: false
     end
 
     create constraint(:notification_settings, :has_target,
@@ -60,7 +62,7 @@ defmodule Kitsulan.Repo.Migrations.Settings do
         primary_key: true
 
       add :blocked, :boolean, null: false
-      add :updated_at_ms, :bigint, null: false
+      add :updated_at, :timestamptz, null: false
     end
 
     create index(:blocks, [:blocked_id], where: "blocked")

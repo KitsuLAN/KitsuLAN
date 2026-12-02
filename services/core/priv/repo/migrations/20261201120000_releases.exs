@@ -21,8 +21,8 @@ defmodule Kitsulan.Repo.Migrations.Releases do
       add :seq, :bigint, null: false
       add :manifest, :binary
       add :message_id, :bigint
-      add :withdrawn_at, :utc_datetime_usec
-      timestamps(type: :utc_datetime_usec)
+      add :withdrawn_at, :timestamptz
+      timestamps(type: :timestamptz)
     end
 
     create table(:release_files, primary_key: false) do

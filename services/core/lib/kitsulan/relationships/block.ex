@@ -11,6 +11,6 @@ defmodule Kitsulan.Relationships.Block do
     field :user_id, :id, primary_key: true
     field :blocked_id, :id, primary_key: true
     field :blocked, :boolean
-    field :updated_at_ms, :integer
+    field :updated_at, :utc_datetime_usec
   end
 end

@@ -13,7 +13,7 @@ defmodule Kitsulan.Repo.Migrations.Mutations do
 
       # `gateway.v1.MutationResult` в бинарном виде: повтор отдаёт его как есть.
       add :result, :binary, null: false
-      timestamps(type: :utc_datetime_usec, updated_at: false)
+      timestamps(type: :timestamptz, updated_at: false)
     end
 
     create index(:mutations, [:inserted_at])

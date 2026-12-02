@@ -14,7 +14,7 @@ defmodule Kitsulan.Repo.Migrations.HeldFiles do
       add :namespace, :text, null: false
       add :blake3, :blake3, null: false
       add :size, :bigint, null: false
-      add :until, :utc_datetime_usec, null: false
+      add :until, :timestamptz, null: false
       add :pinned, :boolean, null: false, default: false
     end
 

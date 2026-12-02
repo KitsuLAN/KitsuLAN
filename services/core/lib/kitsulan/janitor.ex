@@ -41,7 +41,7 @@ defmodule Kitsulan.Janitor do
   def sweep do
     days = Instance.settings().change_log_days
     changes_before = DateTime.add(DateTime.utc_now(), -days * 86_400, :second)
-    keys_before = NaiveDateTime.add(NaiveDateTime.utc_now(), -86_400, :second)
+    keys_before = DateTime.add(DateTime.utc_now(), -86_400, :second)
 
     changes = drop_changes(changes_before)
 

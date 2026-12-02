@@ -243,9 +243,9 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
     INSERT INTO messages (channel_id, id, author_id, content, nonce, reply_to_id, mention_user_ids,
         mention_everyone, created_pts, inserted_at)
       VALUES (p_channel, v_id, p_author, p_content, p_nonce, v_reply, p_mentions, p_everyone, v_pts,
-        now() AT TIME ZONE 'utc');
+        now());
     INSERT INTO channel_changes (channel_id, pts, op, message_ids, inserted_at)
-      VALUES (p_channel, v_pts, 1, ARRAY[v_id], now() AT TIME ZONE 'utc');
+      VALUES (p_channel, v_pts, 1, ARRAY[v_id], now());
     INSERT INTO read_states AS r (user_id, guild_id, channel_id, last_read_message_id, mention_count)
       VALUES (p_author, p_guild, p_channel, v_id, 0)
       ON CONFLICT (user_id, channel_id) DO UPDATE

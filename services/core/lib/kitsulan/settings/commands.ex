@@ -23,10 +23,10 @@ defmodule Kitsulan.Settings.Commands do
 
     with :ok <- check_target(state, user_id, channel_id),
          :ok <- check_values(attrs, channel_id) do
-      issued = OfflineAction.issued_at(attrs.issued_at_ms)
+      issued = Kitsulan.Time.from_ms(OfflineAction.issued_at(attrs.issued_at_ms))
       current = Repo.one(target(key))
 
-      if current && current.updated_at_ms > issued do
+      if current && Kitsulan.Time.after?(current.updated_at, issued) do
         {:ok, %{setting: current, applied: false}, state, []}
       else
         # Строка потока аккаунта (Р87): версия — в той же транзакции.
@@ -95,8 +95,9 @@ defmodule Kitsulan.Settings.Commands do
 
   defp values(attrs, issued) do
     attrs
-    |> Map.take([:level, :muted, :muted_until_ms | @guild_only ++ @channel_only])
-    |> Map.put(:updated_at_ms, issued)
+    |> Map.take([:level, :muted | @guild_only ++ @channel_only])
+    |> Map.put(:muted_until, Kitsulan.Time.from_ms(attrs.muted_until_ms))
+    |> Map.put(:updated_at, issued)
   end
 
   # Строка остаётся и тогда, когда всё вернули по умолчанию: она хранит время

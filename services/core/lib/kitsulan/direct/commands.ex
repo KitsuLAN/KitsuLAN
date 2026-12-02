@@ -84,7 +84,7 @@ defmodule Kitsulan.Direct.Commands do
          {:ok, content} <- Store.check_content(content, actor) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
-      if message.edit_issued_at_ms > issued do
+      if Kitsulan.Time.after?(message.edit_issued_at, Kitsulan.Time.from_ms(issued)) do
         [message] = Store.with_reactions([message], actor)
         {:ok, %{message: message, pts: 0, applied: false}, state, []}
       else
@@ -274,11 +274,11 @@ defmodule Kitsulan.Direct.Commands do
   def set_notifications(%State{} = state, user_id, attrs) do
     with {:ok, _me} <- participant(state, user_id),
          :ok <- check_values(attrs) do
-      issued = OfflineAction.issued_at(attrs.issued_at_ms)
+      issued = Kitsulan.Time.from_ms(OfflineAction.issued_at(attrs.issued_at_ms))
       target = setting_query(user_id, state.channel_id)
       current = Repo.one(target)
 
-      if current && current.updated_at_ms > issued do
+      if current && Kitsulan.Time.after?(current.updated_at, issued) do
         {:ok, %{setting: current, applied: false}, state, []}
       else
         # Строка потока аккаунта (Р87): версия — в той же транзакции.
@@ -287,8 +287,8 @@ defmodule Kitsulan.Direct.Commands do
             values = %{
               level: attrs.level,
               muted: attrs.muted,
-              muted_until_ms: attrs.muted_until_ms,
-              updated_at_ms: issued,
+              muted_until: Kitsulan.Time.from_ms(attrs.muted_until_ms),
+              updated_at: issued,
               version: version
             }
 

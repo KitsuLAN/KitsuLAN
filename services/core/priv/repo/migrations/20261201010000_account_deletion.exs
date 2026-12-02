@@ -5,8 +5,8 @@ defmodule Kitsulan.Repo.Migrations.AccountDeletion do
   # стала.
   def change do
     alter table(:users) do
-      add :deletion_at, :utc_datetime_usec
-      add :deleted_at, :utc_datetime_usec
+      add :deletion_at, :timestamptz
+      add :deleted_at, :timestamptz
     end
 
     create index(:users, [:deletion_at], where: "deletion_at IS NOT NULL")

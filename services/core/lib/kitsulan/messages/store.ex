@@ -108,7 +108,7 @@ defmodule Kitsulan.Messages.Store do
         [
           content: content,
           edited_at: DateTime.utc_now(),
-          edit_issued_at_ms: issued_at_ms,
+          edit_issued_at: Kitsulan.Time.from_ms(issued_at_ms),
           embeds: embeds
         ] ++ changes
       )

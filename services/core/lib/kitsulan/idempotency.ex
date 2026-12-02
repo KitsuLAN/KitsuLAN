@@ -24,8 +24,8 @@ defmodule Kitsulan.Idempotency do
   @doc "Занимает ключ или сообщает, что с ним уже было."
   @spec claim(non_neg_integer(), String.t(), String.t(), binary()) :: claim()
   def claim(user_id, key, procedure, request_hash) do
-    # Запросы без схемы: столбец timestamp без зоны ждёт NaiveDateTime.
-    now = NaiveDateTime.utc_now()
+    # Запросы без схемы: столбец `timestamptz` (Р311) — `DateTime`.
+    now = DateTime.utc_now()
 
     entry = %{
       user_id: user_id,
@@ -54,7 +54,7 @@ defmodule Kitsulan.Idempotency do
             claim(user_id, key, procedure, request_hash)
 
           %{inserted_at: inserted_at} = existing ->
-            if NaiveDateTime.diff(now, inserted_at) > @ttl_s do
+            if DateTime.diff(now, inserted_at) > @ttl_s do
               release(user_id, key)
               claim(user_id, key, procedure, request_hash)
             else
