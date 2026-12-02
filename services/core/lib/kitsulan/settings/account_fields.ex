@@ -106,7 +106,7 @@ defmodule Kitsulan.Settings.AccountFields do
   defp check(:domains, name, domains) when is_list(domains) do
     cond do
       length(domains) > @max_domains ->
-        too_many(name, "доменов больше #{@max_domains}")
+        too_many(name, "доменов больше #{@max_domains}", :too_many, %{max: @max_domains})
 
       Enum.any?(domains, &(&1 == "")) ->
         invalid(name, "пустой домен")
@@ -126,10 +126,12 @@ defmodule Kitsulan.Settings.AccountFields do
 
     cond do
       length(folders) > @max_folders ->
-        too_many(name, "папок больше #{@max_folders}")
+        too_many(name, "папок больше #{@max_folders}", :too_many, %{max: @max_folders})
 
       guilds > @max_folder_guilds ->
-        too_many(name, "гильдий в папках больше #{@max_folder_guilds}")
+        too_many(name, "гильдий в папках больше #{@max_folder_guilds}", :too_many, %{
+          max: @max_folder_guilds
+        })
 
       true ->
         Enum.reduce_while(folders, :ok, fn folder, :ok ->
@@ -143,9 +145,14 @@ defmodule Kitsulan.Settings.AccountFields do
 
   defp check(:custom_status, name, value) do
     case CustomStatus.check(value) do
-      :ok -> :ok
-      {:invalid, description} -> invalid(name, description)
-      {:limit, description} -> too_many(name, description)
+      :ok ->
+        :ok
+
+      {:invalid, description} ->
+        invalid(name, description)
+
+      {:limit, description, max} ->
+        too_many(name, description, :too_long, %{max: max, unit: :chars})
     end
   end
 
@@ -163,7 +170,10 @@ defmodule Kitsulan.Settings.AccountFields do
         invalid(name, "имя папки — не UTF-8")
 
       String.length(folder.name) > @max_folder_name ->
-        too_many(name, "имя папки длиннее #{@max_folder_name}")
+        too_many(name, "имя папки длиннее #{@max_folder_name}", :too_long, %{
+          max: @max_folder_name,
+          unit: :chars
+        })
 
       true ->
         check_string(name, folder.icon, @max_icon_bytes)
@@ -172,17 +182,29 @@ defmodule Kitsulan.Settings.AccountFields do
 
   defp check_string(name, value, max) do
     cond do
-      not is_binary(value) or not String.valid?(value) -> invalid(name, "строка — не UTF-8")
-      byte_size(value) > max -> too_many(name, "длиннее #{max} байт")
-      true -> :ok
+      not is_binary(value) or not String.valid?(value) ->
+        invalid(name, "строка — не UTF-8")
+
+      byte_size(value) > max ->
+        too_many(name, "длиннее #{max} байт", :too_long, %{max: max, unit: :bytes})
+
+      true ->
+        :ok
     end
   end
 
   defp invalid(name, description), do: {:error, Error.invalid(to_string(name), description)}
 
-  defp too_many(name, description) do
+  # Предел настройки: ошибка — «настройки больше предела», нарушение — у поля, со своей причиной.
+  defp too_many(name, description, field_reason, params) do
     {:error,
-     Error.new(:limit_exceeded, description, field_violations: [{to_string(name), description}])}
+     Error.new(:limit_exceeded, description,
+       reason: :settings_too_large,
+       params: params,
+       field_violations: [
+         Error.violation(to_string(name), description, reason: field_reason, params: params)
+       ]
+     )}
   end
 
   # --- Ecto.Type ---

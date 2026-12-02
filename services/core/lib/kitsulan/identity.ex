@@ -91,7 +91,8 @@ defmodule Kitsulan.Identity do
   @spec account_error(atom(), term()) :: Error.t()
   def account_error(:user, %Ecto.Changeset{errors: [{:username, _} | _]}) do
     Error.new(:already_exists, "Имя пользователя занято",
-      field_violations: [{"username", "Имя пользователя занято"}]
+      reason: :username_taken,
+      field_violations: [Error.violation("username", "Имя пользователя занято", reason: :taken)]
     )
   end
 
@@ -141,7 +142,11 @@ defmodule Kitsulan.Identity do
 
       true ->
         if credential, do: Attempts.count_failure(credential), else: Argon2.no_user_verify()
-        {:error, Error.new(:unauthenticated, "Неверное имя пользователя или пароль")}
+
+        {:error,
+         Error.new(:unauthenticated, "Неверное имя пользователя или пароль",
+           reason: :wrong_credentials
+         )}
     end
   end
 
@@ -161,10 +166,17 @@ defmodule Kitsulan.Identity do
          :ok <- SecondFactor.check_code(totp, code) do
       {:ok, %{user: user, session: create_session(Repo, user.id, opened.device)}}
     else
-      %User{} -> {:error, deactivated()}
-      {:error, :wrong_code} -> {:error, Error.new(:unauthenticated, "Неверный код")}
-      {:error, %Error{}} = error -> error
-      _ -> {:error, SecondFactor.stale_ticket()}
+      %User{} ->
+        {:error, deactivated()}
+
+      {:error, :wrong_code} ->
+        {:error, Error.new(:unauthenticated, "Неверный код", reason: :wrong_code)}
+
+      {:error, %Error{}} = error ->
+        error
+
+      _ ->
+        {:error, SecondFactor.stale_ticket()}
     end
   end
 
@@ -505,17 +517,30 @@ defmodule Kitsulan.Identity do
 
     if String.length(value) <= max,
       do: {:ok, value},
-      else: {:error, Error.invalid(field, "#{what}: не длиннее #{max} символов")}
+      else:
+        {:error,
+         Error.invalid(field, "#{what}: не длиннее #{max} символов",
+           reason: :too_long,
+           params: %{max: max, unit: :chars}
+         )}
   end
 
   # Картинки профиля: нет ключа или nil — не менять, пусто — убрать (nil в базе), 32 байта — новая.
   defp image_changes(attrs) do
     Enum.reduce_while([:avatar_blake3, :banner_blake3], {:ok, %{}}, fn field, {:ok, acc} ->
       case Map.get(attrs, field) do
-        nil -> {:cont, {:ok, acc}}
-        "" -> {:cont, {:ok, Map.put(acc, field, nil)}}
-        <<_::binary-size(32)>> = hash -> {:cont, {:ok, Map.put(acc, field, hash)}}
-        _other -> {:halt, {:error, Error.invalid(Atom.to_string(field), "32 байта BLAKE3")}}
+        nil ->
+          {:cont, {:ok, acc}}
+
+        "" ->
+          {:cont, {:ok, Map.put(acc, field, nil)}}
+
+        <<_::binary-size(32)>> = hash ->
+          {:cont, {:ok, Map.put(acc, field, hash)}}
+
+        _other ->
+          {:halt,
+           {:error, Error.invalid(Atom.to_string(field), "32 байта BLAKE3", reason: :bad_format)}}
       end
     end)
   end
@@ -593,7 +618,11 @@ defmodule Kitsulan.Identity do
 
       # Отказ ключа — не 401: клиент принял бы его за истёкшую сессию.
       {:error, %Error{message: message}} ->
-        {:error, Error.new(:permission_denied, message, field_violations: [{"passkey", message}])}
+        {:error,
+         Error.new(:permission_denied, message,
+           reason: :passkey_refused,
+           field_violations: [Error.violation("passkey", message, reason: :wrong)]
+         )}
     end
   end
 
@@ -617,7 +646,8 @@ defmodule Kitsulan.Identity do
 
       {:error,
        Error.new(:permission_denied, "неверный пароль",
-         field_violations: [{field, "неверный пароль"}]
+         reason: :wrong_password,
+         field_violations: [Error.violation(field, "неверный пароль", reason: :wrong)]
        )}
     end
   end
@@ -628,18 +658,29 @@ defmodule Kitsulan.Identity do
     username = Username.normalize(username)
 
     case Username.validate(username) do
-      :ok -> {:ok, username}
-      {:error, reason} -> {:error, Error.invalid("username", reason)}
+      :ok ->
+        {:ok, username}
+
+      {:error, text, reason, params} ->
+        {:error, Error.invalid("username", text, reason: reason, params: params)}
     end
   end
 
   defp check_password(password, field \\ "password") do
     cond do
       String.length(password) < 8 ->
-        {:error, Error.invalid(field, "пароль: не короче 8 символов")}
+        {:error,
+         Error.invalid(field, "пароль: не короче 8 символов",
+           reason: :too_short,
+           params: %{min: 8, unit: :chars}
+         )}
 
       byte_size(password) > 1024 ->
-        {:error, Error.invalid(field, "пароль: не длиннее 1024 байт")}
+        {:error,
+         Error.invalid(field, "пароль: не длиннее 1024 байт",
+           reason: :too_long,
+           params: %{max: 1024, unit: :bytes}
+         )}
 
       true ->
         :ok
@@ -651,7 +692,12 @@ defmodule Kitsulan.Identity do
 
     if String.length(name) <= 64,
       do: {:ok, name},
-      else: {:error, Error.invalid("display_name", "имя: не длиннее 64 символов")}
+      else:
+        {:error,
+         Error.invalid("display_name", "имя: не длиннее 64 символов",
+           reason: :too_long,
+           params: %{max: 64, unit: :chars}
+         )}
   end
 
   # --- Внутреннее ---
@@ -820,8 +866,14 @@ defmodule Kitsulan.Identity do
   end
 
   defp wrong_code,
-    do: Error.new(:unauthenticated, "Неверное имя пользователя или код восстановления")
+    do:
+      Error.new(:unauthenticated, "Неверное имя пользователя или код восстановления",
+        reason: :wrong_recovery_code
+      )
 
   defp deactivated,
-    do: Error.new(:permission_denied, "Учётная запись отключена администратором сервера")
+    do:
+      Error.new(:permission_denied, "Учётная запись отключена администратором сервера",
+        reason: :account_deactivated
+      )
 end

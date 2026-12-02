@@ -110,11 +110,13 @@ defmodule Kitsulan.Files.Public do
 
   defp reply({:ok, %{status: status, body: body}}, what) do
     Logger.warning("kitsunebi: #{what} → #{status}: #{inspect(body)}")
-    {:error, Error.new(:unavailable, "хранилище файлов отказало: #{what}")}
+
+    {:error,
+     Error.new(:unavailable, "хранилище файлов отказало: #{what}", reason: :storage_unavailable)}
   end
 
   defp reply({:error, reason}, what) do
     Logger.warning("kitsunebi: #{what}: #{inspect(reason)}")
-    {:error, Error.new(:unavailable, "хранилище файлов недоступно")}
+    {:error, Error.new(:unavailable, "хранилище файлов недоступно", reason: :storage_unavailable)}
   end
 end

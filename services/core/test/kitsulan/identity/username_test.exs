@@ -27,7 +27,7 @@ defmodule Kitsulan.Identity.UsernameTest do
           "everyone",
           "here"
         ] do
-      assert {:error, _} = Username.validate(username), username
+      assert {:error, _text, _reason, _params} = Username.validate(username), username
     end
   end
 end

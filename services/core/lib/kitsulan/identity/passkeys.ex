@@ -105,7 +105,7 @@ defmodule Kitsulan.Identity.Passkeys do
           {:ok, credential}
 
         {:error, _changeset} ->
-          {:error, Error.new(:already_exists, "Этот ключ уже добавлен")}
+          {:error, Error.new(:already_exists, "Этот ключ уже добавлен", reason: :passkey_exists)}
       end
     end
   end
@@ -175,7 +175,9 @@ defmodule Kitsulan.Identity.Passkeys do
       if user.deactivated_at,
         do:
           {:error,
-           Error.new(:permission_denied, "Учётная запись отключена администратором сервера")},
+           Error.new(:permission_denied, "Учётная запись отключена администратором сервера",
+             reason: :account_deactivated
+           )},
         else: {:ok, %{user: user, session: Identity.create_session(Repo, user.id, device)}}
     else
       {:error, %Error{}} = error -> error
@@ -190,8 +192,12 @@ defmodule Kitsulan.Identity.Passkeys do
   def confirm_options(%User{id: user_id}) do
     with {:ok, config} <- enabled() do
       case passkey_ids(user_id) do
-        [] -> {:error, Error.new(:failed_precondition, "У вас нет ключей доступа")}
-        ids -> {:ok, request_options(config, issue(:confirm, user_id), ids)}
+        [] ->
+          {:error,
+           Error.new(:failed_precondition, "У вас нет ключей доступа", reason: :no_passkeys)}
+
+        ids ->
+          {:ok, request_options(config, issue(:confirm, user_id), ids)}
       end
     end
   end
@@ -238,7 +244,8 @@ defmodule Kitsulan.Identity.Passkeys do
         {:error,
          Error.new(
            :failed_precondition,
-           "Ключи доступа работают, когда у сервера есть имя в DNS, — не по IP-адресу"
+           "Ключи доступа работают, когда у сервера есть имя в DNS, — не по IP-адресу",
+           reason: :passkeys_unavailable
          )}
 
       config ->
@@ -285,10 +292,16 @@ defmodule Kitsulan.Identity.Passkeys do
       # Вызов истёк или потрачен. Вход без сессии — не впустили (UNAUTHENTICATED); регистрация и
       # подтверждение идут при живой сессии — ей 401 нельзя (`Kitsulan.Error`).
       {0, _} when purpose == :login ->
-        {:error, Error.new(:unauthenticated, "Время на ключ вышло — попробуйте ещё раз")}
+        {:error,
+         Error.new(:unauthenticated, "Время на ключ вышло — попробуйте ещё раз",
+           reason: :challenge_expired
+         )}
 
       {0, _} ->
-        {:error, Error.new(:failed_precondition, "Время на ключ вышло — попробуйте ещё раз")}
+        {:error,
+         Error.new(:failed_precondition, "Время на ключ вышло — попробуйте ещё раз",
+           reason: :challenge_expired
+         )}
     end
   end
 
@@ -392,9 +405,18 @@ defmodule Kitsulan.Identity.Passkeys do
     label = String.trim(label || "")
 
     cond do
-      label == "" -> {:ok, "Ключ доступа"}
-      String.length(label) <= @max_label -> {:ok, label}
-      true -> {:error, Error.invalid("label", "имя ключа: не длиннее #{@max_label} символов")}
+      label == "" ->
+        {:ok, "Ключ доступа"}
+
+      String.length(label) <= @max_label ->
+        {:ok, label}
+
+      true ->
+        {:error,
+         Error.invalid("label", "имя ключа: не длиннее #{@max_label} символов",
+           reason: :too_long,
+           params: %{max: @max_label, unit: :chars}
+         )}
     end
   end
 
@@ -407,13 +429,13 @@ defmodule Kitsulan.Identity.Passkeys do
         error
 
       {:error, _exception} when is_binary(message) ->
-        {:error, Error.invalid("attestation_object", message)}
+        {:error, Error.invalid("attestation_object", message, reason: :bad_format)}
 
       {:error, _exception} ->
         {:error, refused()}
     end
   end
 
-  defp refused, do: Error.new(:unauthenticated, "Ключ не подошёл")
+  defp refused, do: Error.new(:unauthenticated, "Ключ не подошёл", reason: :passkey_refused)
   defp not_found, do: Error.new(:not_found, "ключ не найден")
 end

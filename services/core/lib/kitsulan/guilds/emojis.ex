@@ -64,11 +64,16 @@ defmodule Kitsulan.Guilds.Emojis do
 
           cond do
             MapSet.member?(names, item.name) ->
-              error = Error.invalid("name", "эмодзи «#{item.name}» уже есть")
+              error = Error.invalid("name", "эмодзи «#{item.name}» уже есть", reason: :taken)
               {created, [{item, error} | refused], counts, names}
 
             counts[kind] >= @max_per_kind ->
-              error = Error.new(:limit_exceeded, "предел эмодзи в сообществе: #{@max_per_kind}")
+              error =
+                Error.new(:limit_exceeded, "предел эмодзи в сообществе: #{@max_per_kind}",
+                  reason: :emoji_limit,
+                  params: %{max: @max_per_kind}
+                )
+
               {created, [{item, error} | refused], counts, names}
 
             true ->

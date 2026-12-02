@@ -325,7 +325,9 @@ defmodule Kitsulan.Pages do
   end
 
   defp count(list, max, _field, _message) when length(list) <= max, do: :ok
-  defp count(_list, _max, field, message), do: {:error, Error.invalid(field, message)}
+
+  defp count(_list, max, field, message),
+    do: {:error, Error.invalid(field, message, reason: :too_many, params: %{max: max})}
 
   defp unique(id, ids, field) do
     if MapSet.member?(ids, id),

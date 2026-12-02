@@ -41,7 +41,8 @@ defmodule Kitsulan.Messages.EmojiTest do
   test "отказ — нарушение поля emoji" do
     assert {:ok, "🦊"} = Emoji.check("🦊")
 
-    assert {:error, %Kitsulan.Error{code: :invalid_argument, field_violations: [{"emoji", _}]}} =
+    assert {:error,
+            %Kitsulan.Error{code: :invalid_argument, field_violations: [%{field: "emoji"}]}} =
              Emoji.check("fox")
   end
 end

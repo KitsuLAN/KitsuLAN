@@ -146,6 +146,8 @@ defmodule KitsulanWeb.Gateway.Mutations do
   end
 
   defp result(mutation, {:error, %Error{} = error}) do
+    error = Connect.stamp(error)
+
     %GW.MutationResult{
       mutation_id: mutation.mutation_id,
       error: Connect.error_proto(error),

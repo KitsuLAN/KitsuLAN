@@ -240,7 +240,7 @@ defmodule Kitsulan.Guilds.Commands do
     overwrites = Map.get(attrs, :overwrites, [])
 
     with :ok <- require_guild(state, actor, :manage_channels),
-         :ok <- below_limit(map_size(state.channels), @max_channels, "каналов в гильдии"),
+         :ok <- below_limit(map_size(state.channels), @max_channels, :channel_limit),
          {:ok, name} <- check_name(attrs.name, "name", 100),
          :ok <- check_kind(attrs.kind),
          :ok <- check_parent(state, attrs.kind, attrs.parent_id),
@@ -554,7 +554,7 @@ defmodule Kitsulan.Guilds.Commands do
 
   def create_role(%State{} = state, actor, attrs) do
     with :ok <- require_guild(state, actor, :manage_roles),
-         :ok <- below_limit(map_size(state.roles), @max_roles, "ролей в гильдии"),
+         :ok <- below_limit(map_size(state.roles), @max_roles, :role_limit),
          {:ok, name} <- check_name(attrs.name, "name", 100),
          :ok <- within_own(state, actor, attrs.permissions) do
       # Новая роль — сразу над @everyone, остальные сдвигаются вверх.
@@ -1081,13 +1081,26 @@ defmodule Kitsulan.Guilds.Commands do
       else: :ok
   end
 
-  defp below_limit(count, max, what) do
-    if count < max, do: :ok, else: {:error, Error.new(:limit_exceeded, "предел #{what}: #{max}")}
+  @limit_texts %{
+    channel_limit: "каналов в гильдии",
+    role_limit: "ролей в гильдии",
+    guild_limit: "гильдий у пользователя"
+  }
+
+  defp below_limit(count, max, reason) do
+    if count < max,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:limit_exceeded, "предел #{@limit_texts[reason]}: #{max}",
+           reason: reason,
+           params: %{max: max}
+         )}
   end
 
   defp guild_count_ok(user_id) do
     count = Repo.aggregate(Member.of_user(user_id), :count)
-    below_limit(count, @max_guilds_per_user, "гильдий у пользователя")
+    below_limit(count, @max_guilds_per_user, :guild_limit)
   end
 
   def check_name(name, field, max) do
@@ -1095,7 +1108,12 @@ defmodule Kitsulan.Guilds.Commands do
 
     if String.length(name) in 1..max,
       do: {:ok, name},
-      else: {:error, Error.invalid(field, "название: от 1 до #{max} символов")}
+      else:
+        {:error,
+         Error.invalid(field, "название: от 1 до #{max} символов",
+           reason: if(name == "", do: :required, else: :too_long),
+           params: %{max: max, unit: :chars}
+         )}
   end
 
   defp check_kind(kind) when kind in [:text, :voice, :category, :releases], do: :ok

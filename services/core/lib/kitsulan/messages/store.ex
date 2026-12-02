@@ -49,10 +49,14 @@ defmodule Kitsulan.Messages.Store do
     cond do
       # Со вложениями (Ш6а) и стикерами (Р292) текст не обязателен.
       content == "" and not payload? ->
-        {:error, Error.invalid("content", "пустое сообщение")}
+        {:error, Error.invalid("content", "пустое сообщение", reason: :required)}
 
       String.length(content) > @max_content ->
-        {:error, Error.new(:limit_exceeded, "сообщение длиннее #{@max_content} символов")}
+        {:error,
+         Error.new(:limit_exceeded, "сообщение длиннее #{@max_content} символов",
+           reason: :message_too_long,
+           params: %{max: @max_content}
+         )}
 
       true ->
         {:ok, Emojis.own_content(content, author_id)}
@@ -356,7 +360,11 @@ defmodule Kitsulan.Messages.Store do
         {:ok, :unchanged}
 
       "limit" ->
-        {:error, Error.new(:limit_exceeded, "у сообщения уже #{@max_reactions} разных реакций")}
+        {:error,
+         Error.new(:limit_exceeded, "у сообщения уже #{@max_reactions} разных реакций",
+           reason: :reaction_limit,
+           params: %{max: @max_reactions}
+         )}
 
       "not_found" ->
         {:error, Error.new(:not_found, "сообщение не найдено")}
@@ -496,7 +504,11 @@ defmodule Kitsulan.Messages.Store do
         {:ok, :unchanged}
 
       "limit" ->
-        {:error, Error.new(:limit_exceeded, "в канале уже #{@max_pins} закреплённых")}
+        {:error,
+         Error.new(:limit_exceeded, "в канале уже #{@max_pins} закреплённых",
+           reason: :pin_limit,
+           params: %{max: @max_pins}
+         )}
 
       "not_found" ->
         {:error, Error.new(:not_found, "сообщение не найдено")}

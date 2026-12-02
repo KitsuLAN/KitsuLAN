@@ -203,7 +203,14 @@ defmodule Kitsulan.Settings do
 
     {:error,
      Kitsulan.Error.new(:limit_exceeded, description,
-       field_violations: [{"client_preferences", description}]
+       reason: :settings_too_large,
+       params: %{max: @max_preferences_bytes},
+       field_violations: [
+         Kitsulan.Error.violation("client_preferences", description,
+           reason: :too_long,
+           params: %{max: @max_preferences_bytes, unit: :bytes}
+         )
+       ]
      )}
   end
 

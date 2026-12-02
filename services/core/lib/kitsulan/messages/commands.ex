@@ -51,6 +51,7 @@ defmodule Kitsulan.Messages.Commands do
       {:ok, at} when interval > 0 and not exempt and now - at < interval ->
         {:error,
          Error.new(:rate_limited, "медленный режим канала",
+           reason: :slowmode,
            retry_after_ms: interval - (now - at),
            rate_limit_scope: :channel,
            rate_limit_scope_id: channel_id
@@ -138,8 +139,9 @@ defmodule Kitsulan.Messages.Commands do
         Enum.any?(found, &(&1.kind == :release)) ->
           {:error,
            Error.new(
-             :permission_denied,
-             "версия релиза не удаляется — снимите релиз с публикации"
+             :failed_precondition,
+             "версия релиза не удаляется — снимите релиз с публикации",
+             reason: :release_message_locked
            )}
 
         not may_manage and Enum.any?(found, &(&1.author_id != actor)) ->
@@ -440,7 +442,10 @@ defmodule Kitsulan.Messages.Commands do
     end
   end
 
-  defp not_release(%{kind: :release}, text), do: {:error, Error.new(:permission_denied, text)}
+  # Запрещает состояние сообщения, а не права: даже администратор не правит версию релиза (Р307).
+  defp not_release(%{kind: :release}, text),
+    do: {:error, Error.new(:failed_precondition, text, reason: :release_message_locked)}
+
   defp not_release(_message, _text), do: :ok
 
   # --- Проверки ---

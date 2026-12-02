@@ -64,10 +64,14 @@ defmodule Kitsulan.Releases.Manifest do
   defp check_text(field, text, max) do
     cond do
       String.length(text) not in 1..max ->
-        {:error, Error.invalid(field, "от 1 до #{max} символов")}
+        {:error,
+         Error.invalid(field, "от 1 до #{max} символов",
+           reason: if(text == "", do: :required, else: :too_long),
+           params: %{max: max, unit: :chars}
+         )}
 
       String.match?(text, ~r/[[:cntrl:]]/u) ->
-        {:error, Error.invalid(field, "без управляющих символов")}
+        {:error, Error.invalid(field, "без управляющих символов", reason: :bad_format)}
 
       true ->
         :ok

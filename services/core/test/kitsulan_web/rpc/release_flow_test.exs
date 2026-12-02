@@ -291,7 +291,7 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
            }
 
     # Версию релиза не правят и не удаляют.
-    assert {:error, "permission_denied", _, _} =
+    assert {:error, "failed_precondition", _, _} =
              call(
                conn,
                @messages,
@@ -303,7 +303,7 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
                token: ctx.owner
              )
 
-    assert {:error, "permission_denied", _, _} =
+    assert {:error, "failed_precondition", _, _} =
              call(
                conn,
                @messages,

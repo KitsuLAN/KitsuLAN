@@ -33,6 +33,8 @@ defmodule KitsulanWeb.Rpc.HomeService do
       {:conflict, version, page} ->
         {:error,
          Error.new(:conflict, "главную уже изменили: версия #{version}",
+           reason: :version_changed,
+           params: %{version: version},
            details: [%V1.HomeState{version: version, page: page}]
          )}
 

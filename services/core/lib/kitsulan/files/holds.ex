@@ -87,7 +87,7 @@ defmodule Kitsulan.Files.Holds do
     quotas = quotas()
 
     with :ok <-
-           fits(held(where: [author_id: user.id], now: now), files, quotas.user, "ваши файлы"),
+           fits(held(where: [author_id: user.id], now: now), files, quotas.user, :user),
          do:
            if(guild_id == 0,
              do: :ok,
@@ -96,7 +96,7 @@ defmodule Kitsulan.Files.Holds do
                  guild_held(guild_id, now),
                  files,
                  quotas.guild,
-                 "файлы сообщества"
+                 :guild
                )
            )
   end
@@ -114,7 +114,7 @@ defmodule Kitsulan.Files.Holds do
       guild_held(guild_id, DateTime.utc_now()),
       for({hash, size} <- files, do: {namespace, hash, size}),
       quotas().guild,
-      "файлы сообщества"
+      :guild
     )
   end
 
@@ -149,7 +149,7 @@ defmodule Kitsulan.Files.Holds do
     end)
   end
 
-  defp fits(held, files, quota, whose) do
+  defp fits(held, files, quota, scope) do
     used = held |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.sum()
 
     adding =
@@ -162,19 +162,31 @@ defmodule Kitsulan.Files.Holds do
     if adding == 0 or used + adding <= quota do
       :ok
     else
-      frees =
-        case held |> Map.values() |> Enum.map(&elem(&1, 1)) |> Enum.reject(&is_nil/1) do
-          [] ->
-            ""
+      whose = if scope == :user, do: "ваши файлы", else: "файлы сообщества"
 
-          untils ->
-            "; место начнёт освобождаться #{Calendar.strftime(Enum.min(untils, DateTime), "%d.%m")}"
+      frees_at =
+        case held |> Map.values() |> Enum.map(&elem(&1, 1)) |> Enum.reject(&is_nil/1) do
+          [] -> nil
+          untils -> Enum.min(untils, DateTime)
         end
+
+      frees =
+        if frees_at,
+          do: "; место начнёт освобождаться #{Calendar.strftime(frees_at, "%d.%m")}",
+          else: ""
+
+      params = %{used: used, quota: quota, scope: scope}
 
       {:error,
        Error.new(
          :limit_exceeded,
-         "квота больших файлов на сервере: #{whose} — #{amount(used)} из #{amount(quota)}#{frees}"
+         "квота больших файлов на сервере: #{whose} — #{amount(used)} из #{amount(quota)}#{frees}",
+         reason: :file_quota,
+         params:
+           if(frees_at,
+             do: Map.put(params, :frees_at_ms, DateTime.to_unix(frees_at, :millisecond)),
+             else: params
+           )
        )}
     end
   end

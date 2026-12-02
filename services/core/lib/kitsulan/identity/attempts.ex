@@ -33,6 +33,7 @@ defmodule Kitsulan.Identity.Attempts do
   @spec paused_error(Credential.t()) :: Error.t()
   def paused_error(credential) do
     Error.new(:rate_limited, "слишком много неудачных попыток входа, повторите позже",
+      reason: :login_paused,
       retry_after_ms: paused_ms(credential),
       rate_limit_scope: :command
     )
