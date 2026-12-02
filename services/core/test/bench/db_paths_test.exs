@@ -13,10 +13,9 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
 
   import KitsulanWeb.{GatewayHelpers, RpcHelpers}
 
-  alias Kitsulan.{Guilds, Messages, Repo, Snowflake}
+  alias Kitsulan.{Messages, Repo}
   alias Kitsulan.Direct.V1, as: D
   alias Kitsulan.Message.V1, as: M
-  alias Kitsulan.Messages.{ReadStates, Store}
 
   @moduletag :bench
   @moduletag timeout: :infinity
@@ -223,38 +222,6 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
     end)
   end
 
-  # Прототип записи: то же, что транзакция `Commands.create/5` — id и pts от головы потока, строка,
-  # журнал, прочитанное автора, +1 упоминание упомянутым, — одним вызовом.
-  @send_function """
-  CREATE FUNCTION bench_send_message(
-    p_channel bigint, p_guild bigint, p_author bigint, p_candidate bigint, p_content text,
-    p_nonce bigint, p_reply_to bigint, p_mentions bigint[], p_everyone boolean,
-    p_notified bigint[], p_notified_read bigint[]
-  ) RETURNS TABLE (message_id bigint, message_pts bigint) LANGUAGE plpgsql AS $$
-  DECLARE v_id bigint; v_pts bigint; v_reply bigint;
-  BEGIN
-    SELECT m.id INTO v_reply FROM messages m WHERE m.channel_id = p_channel AND m.id = p_reply_to;
-    SELECT i.message_id, i.message_pts INTO v_id, v_pts
-      FROM channel_issue_message_id(p_channel, p_candidate) i;
-    INSERT INTO messages (channel_id, id, author_id, content, nonce, reply_to_id, mention_everyone,
-        created_pts, inserted_at)
-      VALUES (p_channel, v_id, p_author, p_content, p_nonce, v_reply, p_everyone, v_pts, now());
-    INSERT INTO message_user_mentions (channel_id, message_id, user_id)
-      SELECT p_channel, v_id, u FROM unnest(p_mentions) AS u;
-    INSERT INTO channel_changes (channel_id, pts, op, message_ids, inserted_at)
-      VALUES (p_channel, v_pts, 1, ARRAY[v_id], now());
-    INSERT INTO read_states AS r (user_id, guild_id, channel_id, last_read_message_id, mention_count)
-      VALUES (p_author, p_guild, p_channel, v_id, 0)
-      ON CONFLICT (user_id, channel_id) DO UPDATE
-        SET last_read_message_id = GREATEST(r.last_read_message_id, EXCLUDED.last_read_message_id),
-            mention_count = 0;
-    INSERT INTO read_states AS r (user_id, guild_id, channel_id, last_read_message_id, mention_count)
-      SELECT u, p_guild, p_channel, lr, 1 FROM unnest(p_notified, p_notified_read) AS t(u, lr)
-      ON CONFLICT (user_id, channel_id) DO UPDATE SET mention_count = r.mention_count + 1;
-    RETURN QUERY SELECT v_id, v_pts;
-  END $$
-  """
-
   # Прототип чтения: страница истории с ответами, своими реакциями, людьми и головой потока — одним
   # вызовом, ответ — jsonb.
   @history_function """
@@ -286,58 +253,11 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
   $$
   """
 
-  test "prototypes: one call instead of the transaction and the batch",
-       %{conn: conn, log: log} = ctx do
-    replied = say(conn, ctx.owner, ctx.public, "на это ответят").message
+  # Отправка — уже функция базы (`send_message`, шаг 4): её меряют горячие пути выше.
+  test "prototype: the history page in one jsonb call", %{log: log} = ctx do
+    conn = ctx.conn
     for i <- 1..120, do: say(conn, ctx.user, ctx.public, "наполнение #{i}")
-    Repo.query!(@send_function)
     Repo.query!(@history_function)
-
-    {:ok, state} = Guilds.state(ctx.guild_id)
-    joined = state.members[ctx.user_id]
-    joined_read = ReadStates.default_last_read(joined)
-
-    IO.puts("\n== отправка: транзакция ядра против функции (упоминание и ответ)\n")
-
-    measure(log, "сейчас: транзакция", fn i ->
-      Repo.transaction(fn ->
-        {message, _pts} =
-          Store.insert!(%{
-            channel_id: ctx.public,
-            author_id: ctx.owner_id,
-            content: "<@#{ctx.user_id}> ответ #{i}",
-            reply_to_id: Store.reply_to(ctx.public, replied.message_id),
-            mention_user_ids: [ctx.user_id],
-            mention_role_ids: [],
-            mention_everyone: false,
-            nonce: 0,
-            attachments: [],
-            stickers: []
-          })
-
-        ReadStates.mark_read!(ctx.guild_id, ctx.owner_id, ctx.public, message.id)
-        ReadStates.add_mention!(ctx.guild_id, %{ctx.user_id => joined}, ctx.public)
-      end)
-    end)
-
-    measure(log, "функция", fn i ->
-      Repo.query!(
-        "SELECT * FROM bench_send_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-        [
-          ctx.public,
-          ctx.guild_id,
-          ctx.owner_id,
-          Snowflake.next_id(),
-          "<@#{ctx.user_id}> ответ #{i}",
-          0,
-          replied.message_id,
-          [ctx.user_id],
-          false,
-          [ctx.user_id],
-          [joined_read]
-        ]
-      )
-    end)
 
     IO.puts("\n== история (50): страница ядра против функции\n")
 

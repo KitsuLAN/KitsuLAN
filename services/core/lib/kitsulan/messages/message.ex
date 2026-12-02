@@ -58,14 +58,12 @@ defmodule Kitsulan.Messages.Message do
     # "manifest" (hex), "file_count", "size", "namespace", "superseded", "withdrawn".
     field :release, :map
 
-    # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`). По вложениям — ставит
-    # `Store.insert!/2` (вложения в своей таблице и потом не меняются, Р311); остальные — вычисляемые
-    # колонки базы из закрепа, стикеров, превью и текста. Ядро их не читает.
-    for flag <- ~w(has_file has_image has_video has_sound)a do
-      field flag, :boolean, default: false, load_in_query: false
-    end
+    # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`). По вложениям — ставит функция
+    # отправки (вложения в своей таблице и потом не меняются, Р311); остальные — вычисляемые колонки
+    # базы из закрепа, стикеров, превью и текста. Ядро читает только «есть файл» — для превью ответа.
+    field :has_file, :boolean, default: false, writable: :never
 
-    for flag <- ~w(is_pinned has_sticker has_embed has_link)a do
+    for flag <- ~w(has_image has_video has_sound is_pinned has_sticker has_embed has_link)a do
       field flag, :boolean, writable: :never, load_in_query: false
     end
 

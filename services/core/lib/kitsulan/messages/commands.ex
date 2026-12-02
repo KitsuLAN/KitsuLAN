@@ -13,10 +13,10 @@ defmodule Kitsulan.Messages.Commands do
   `{:reaction_updated, изменение}` и `{:pin_updated, изменение}`.
   """
 
-  alias Kitsulan.{Error, OfflineAction, Relationships, Repo}
+  alias Kitsulan.{Error, OfflineAction, Repo}
   alias Kitsulan.Files.Holds
   alias Kitsulan.Guilds.{Permissions, State}
-  alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store}
+  alias Kitsulan.Messages.{Attachments, Embeds, Mentions, Store}
 
   def send(%State{} = state, actor, channel_id, attrs) do
     attachments = Map.get(attrs, :attachments, [])
@@ -298,45 +298,34 @@ defmodule Kitsulan.Messages.Commands do
     mentions = Mentions.parse(content, state, actor, channel_id)
     recipients = Mentions.recipients(mentions, state, actor, channel_id)
 
-    # Заблокировавшим автора его упоминание не в счёт (Р49).
-    notified = recipients -- Relationships.blockers_of(actor, recipients)
+    # Заблокировавшим автора его упоминание не в счёт (Р49) — это отсеивает функция отправки.
+    sent =
+      Store.send!(
+        %{
+          channel_id: channel_id,
+          author_id: actor,
+          content: content,
+          reply_to_id: attrs.reply_to_id,
+          mention_user_ids: mentions.user_ids,
+          mention_role_ids: mentions.role_ids,
+          mention_everyone: mentions.everyone,
+          nonce: attrs.nonce,
+          attachments: Map.get(attrs, :attachments, []),
+          stickers: Map.get(attrs, :stickers, [])
+        },
+        state.guild.id,
+        Map.new(recipients, &{&1, state.members[&1]})
+      )
 
-    {:ok, {message, pts}} =
-      Repo.transaction(fn ->
-        {message, pts} =
-          Store.insert!(
-            %{
-              channel_id: channel_id,
-              author_id: actor,
-              content: content,
-              reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),
-              mention_user_ids: mentions.user_ids,
-              mention_role_ids: mentions.role_ids,
-              mention_everyone: mentions.everyone,
-              nonce: attrs.nonce,
-              attachments: Map.get(attrs, :attachments, []),
-              stickers: Map.get(attrs, :stickers, [])
-            },
-            state.guild.id
-          )
-
-        guild_id = state.guild.id
-        ReadStates.mark_read!(guild_id, actor, channel_id, message.id)
-
-        joined = Map.new(notified, &{&1, state.members[&1]})
-        ReadStates.add_mention!(guild_id, joined, channel_id)
-        {message, pts}
-      end)
-
-    people = people(state, [message])
+    people = people(state, [sent.message], sent.replies)
 
     events = [
-      {:message_created, message, pts, people},
-      {:read_states_changed, channel_id, [actor | notified]}
+      {:message_created, sent.message, sent.pts, people},
+      {:read_states_changed, channel_id, [actor | sent.notified]}
     ]
 
     # Превью ответа — и событию, и ответу команды: второй раз его не читают.
-    {:ok, %{message: message, pts: pts, replies: people.replies}, state, events}
+    {:ok, %{message: sent.message, pts: sent.pts, replies: people.replies}, state, events}
   end
 
   # --- Поиск (Р309) ---
@@ -383,17 +372,19 @@ defmodule Kitsulan.Messages.Commands do
 
       {:ok, {message, pts, previous}} =
         Repo.transaction(fn ->
-          {message, pts} =
-            Store.insert!(%{
-              channel_id: channel_id,
-              author_id: actor,
-              content: "",
-              kind: :release,
-              release: release
-            })
+          %{message: message, pts: pts} =
+            Store.send!(
+              %{
+                channel_id: channel_id,
+                author_id: actor,
+                content: "",
+                kind: :release,
+                release: release
+              },
+              guild_id
+            )
 
           previous = Kitsulan.Releases.record_version!(guild_id, channel_id, message, files)
-          ReadStates.mark_read!(guild_id, actor, channel_id, message.id)
           {message, pts, supersede!(channel_id, previous)}
         end)
 
@@ -488,8 +479,8 @@ defmodule Kitsulan.Messages.Commands do
   end
 
   @doc "Люди пачки сообщений (Р20): авторы, упомянутые, авторы ответов — и их участие в гильдии."
-  def people(%State{} = state, messages) do
-    replies = Store.replies(messages)
+  def people(%State{} = state, messages, replies \\ nil) do
+    replies = replies || Store.replies(messages)
     user_ids = Store.user_ids(messages, replies)
 
     %{

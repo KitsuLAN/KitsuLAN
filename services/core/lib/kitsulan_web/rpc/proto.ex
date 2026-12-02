@@ -450,7 +450,7 @@ defmodule KitsulanWeb.Rpc.Proto do
           message_id: id,
           author_id: reply.author_id || 0,
           content_preview: String.slice(reply.content, 0, 100),
-          has_attachments: Map.get(reply, :attachments, []) != []
+          has_attachments: reply.has_file
         }
     end
   end

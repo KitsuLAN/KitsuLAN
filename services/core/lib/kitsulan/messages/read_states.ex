@@ -72,33 +72,6 @@ defmodule Kitsulan.Messages.ReadStates do
   end
 
   @doc """
-  +1 упоминание каждому из `joined` (пользователь → участник сообщества или
-  личного канала, `default_last_read/1`); строки нет — создаётся с отсчётом
-  от вступления.
-  """
-  def add_mention!(_guild_id, joined, _channel_id) when map_size(joined) == 0, do: :ok
-
-  def add_mention!(guild_id, joined, channel_id) do
-    rows =
-      for {user_id, member} <- joined do
-        %{
-          user_id: user_id,
-          channel_id: channel_id,
-          guild_id: guild_id,
-          last_read_message_id: default_last_read(member),
-          mention_count: 1
-        }
-      end
-
-    Repo.insert_all(ReadState, rows,
-      on_conflict: from(r in ReadState, update: [inc: [mention_count: 1]]),
-      conflict_target: [:user_id, :channel_id]
-    )
-
-    :ok
-  end
-
-  @doc """
   Отметка прочитанного: только растёт (повтор и старый id безвредны);
   упоминания пересчитываются после новой отметки — с учётом отключённого
   участником (`filter`, Р45) и без авторов, которых он заблокировал
@@ -106,7 +79,8 @@ defmodule Kitsulan.Messages.ReadStates do
 
   Пишет процесс запроса, а не писатель канала, поэтому строка читается под
   блокировкой: два устройства не откатят отметку друг друга, а упоминание,
-  которое писатель добавит между подсчётом и записью (`add_mention!`), не
+  которое писатель добавит между подсчётом и записью (функция отправки
+  `send_message`), не
   затрётся — он ждёт блокировки и прибавит после.
   """
   @spec ack!(
@@ -121,7 +95,7 @@ defmodule Kitsulan.Messages.ReadStates do
     {:ok, state} =
       Repo.transaction(fn ->
         # Строки ещё нет — та, что получилась бы при вступлении: упоминаний
-        # не было, иначе `add_mention!` создал бы её сам.
+        # не было, иначе функция отправки создала бы её сама.
         default = %{default_state(user_id, channel_id, member) | guild_id: guild_id}
 
         Repo.insert_all(ReadState, [Map.take(default, ReadState.__schema__(:fields))],
