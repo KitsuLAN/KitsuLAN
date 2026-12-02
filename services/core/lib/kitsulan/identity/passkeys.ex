@@ -17,6 +17,8 @@ defmodule Kitsulan.Identity.Passkeys do
 
   import Ecto.Query
 
+  require Logger
+
   alias Kitsulan.{Error, Identity, Instance, Repo, Secret, Snowflake}
   alias Kitsulan.Identity.{Credential, User}
 
@@ -353,8 +355,9 @@ defmodule Kitsulan.Identity.Passkeys do
         else: from(c in Credential, where: c.id == ^credential.id and c.sign_count < ^count)
 
     case Repo.update_all(query, set: [sign_count: count, last_used_at: DateTime.utc_now()]) do
+      # Своим сессиям — новая отметка «использован» в списке ключей (`AccountSecurityUpdated`).
       {1, _} ->
-        :ok
+        Identity.announce_security(credential.user_id)
 
       {0, _} ->
         {:error,
@@ -428,10 +431,13 @@ defmodule Kitsulan.Identity.Passkeys do
       {:error, %Error{}} = error ->
         error
 
-      {:error, _exception} when is_binary(message) ->
+      # Почему ключ не прошёл — в журнал: человеку хватит «не подошёл», администратору — нет.
+      {:error, exception} when is_binary(message) ->
+        Logger.info("passkey: регистрация отклонена — #{Exception.message(exception)}")
         {:error, Error.invalid("attestation_object", message, reason: :bad_format)}
 
-      {:error, _exception} ->
+      {:error, exception} ->
+        Logger.info("passkey: ответ ключа отклонён — #{Exception.message(exception)}")
         {:error, refused()}
     end
   end
