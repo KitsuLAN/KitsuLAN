@@ -80,8 +80,9 @@ defmodule Kitsulan.Messages.Store do
 
   @doc """
   Новое сообщение: id и `pts` от головы потока, строка, запись в журнал.
-  `fields` — поля `Message` без `id`. Id — Snowflake, но не меньше «последний
-  выданный + 1»: после перезапуска с отставшими часами id не идут назад.
+  `fields` — поля `Message` без `id`. Id — Snowflake узла; не больше
+  последнего выданного в канале — id выдаёт база (Р313): id канала только
+  растут и уникальны в пределах инстанса.
   """
   @spec insert!(map()) :: {Message.t(), pos_integer()}
   def insert!(%{channel_id: channel_id} = fields) do
@@ -613,31 +614,16 @@ defmodule Kitsulan.Messages.Store do
     pts
   end
 
-  # Id нового сообщения и его pts одним обновлением головы потока: id — не
-  # меньше «последний выданный + 1», чтобы порядок по id не зависел от часов.
+  # Id нового сообщения и его pts одним вызовом (`channel_issue_message_id`, Р313): кандидат узла
+  # или, если узел отстал от канала, id запасного генератора базы — тогда узел подтягивается за ним.
   defp issue!(channel_id, candidate) do
-    {1, [%{pts: pts, last_issued_id: id}]} =
-      Repo.insert_all(
-        ChannelState,
-        [
-          %{channel_id: channel_id, pts: 1, last_message_id: candidate, last_issued_id: candidate}
-        ],
-        on_conflict:
-          from(s in ChannelState,
-            update: [
-              inc: [pts: 1],
-              set: [
-                last_issued_id:
-                  fragment("GREATEST(?, EXCLUDED.last_issued_id)", s.last_issued_id + 1),
-                last_message_id:
-                  fragment("GREATEST(?, EXCLUDED.last_issued_id)", s.last_issued_id + 1)
-              ]
-            ]
-          ),
-        conflict_target: :channel_id,
-        returning: [:pts, :last_issued_id]
-      )
+    %{rows: [[id, pts]]} =
+      Repo.query!("SELECT message_id, message_pts FROM channel_issue_message_id($1, $2)", [
+        channel_id,
+        candidate
+      ])
 
+    if id != candidate, do: Snowflake.advance_past(id)
     {id, pts}
   end
 

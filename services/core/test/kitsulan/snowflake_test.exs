@@ -83,7 +83,8 @@ defmodule Kitsulan.SnowflakeTest do
       assert Snowflake.step(100, max, -5_000) == {101, 0}
     end
 
-    test "неверный номер узла отвергается" do
+    test "неверный номер узла отвергается; 1023 — у базы (Р313)" do
+      assert_raise ArgumentError, fn -> Snowflake.init!(1023) end
       assert_raise ArgumentError, fn -> Snowflake.init!(1024) end
       assert_raise ArgumentError, fn -> Snowflake.init!(-1) end
     end

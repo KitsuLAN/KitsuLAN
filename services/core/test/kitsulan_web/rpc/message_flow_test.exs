@@ -13,6 +13,7 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
   alias Kitsulan.Message.V1, as: M
   alias Kitsulan.Messages.Change
   alias Kitsulan.Repo
+  alias Kitsulan.Snowflake
 
   @messages "kitsulan.message.v1.MessageService"
 
@@ -244,12 +245,11 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     assert too_long.pts == 4
   end
 
+  # Голова потока помнит id из «будущего» — процесс канала на узле, чей генератор отстал (другой
+  # узел, часы без батарейки): id выдаёт запасной генератор базы, дальше узел снова сам (Р313).
   test "id сообщений канала не идут назад и при отставших часах", %{conn: conn} = ctx do
     {:ok, first} = send_message(conn, ctx, ctx.owner, "раньше")
-
-    # Голова потока помнит id из «будущего» — как после перезапуска ядра с
-    # часами, отставшими от прошлого запуска.
-    ahead = first.message.message_id + (1 <<< 40)
+    ahead = Snowflake.compose(Snowflake.parse(first.message.message_id).unix_ms + 200, 5, 7)
 
     Repo.update_all(
       from(s in Kitsulan.Messages.ChannelState, where: s.channel_id == ^ctx.channel_id),
@@ -257,10 +257,26 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     )
 
     {:ok, second} = send_message(conn, ctx, ctx.owner, "позже")
-    assert second.message.message_id == ahead + 1
+
+    assert Snowflake.parse(second.message.message_id) == %{
+             Snowflake.parse(ahead)
+             | node: 1023,
+               seq: 0
+           }
+
+    {:ok, third} = send_message(conn, ctx, ctx.owner, "ещё позже")
+    assert third.message.message_id > second.message.message_id
+    assert Snowflake.parse(third.message.message_id).node != 1023
 
     {:ok, page} = history(conn, ctx, ctx.owner)
-    assert Enum.map(Enum.take(page.messages, -2), & &1.content) == ["раньше", "позже"]
+
+    assert Enum.map(Enum.take(page.messages, -3), & &1.content) ==
+             ["раньше", "позже", "ещё позже"]
+
+    # Генератор узла теперь впереди часов: ждём, пока часы догонят, — иначе следующий тест получит
+    # id «из будущего» (сообщение до вступления окажется после отметки вступления).
+    lead = Snowflake.parse(third.message.message_id).unix_ms - System.os_time(:millisecond)
+    Process.sleep(max(lead + 1, 0))
   end
 
   test "выход из сообщества уносит прочитанное", %{conn: conn} = ctx do

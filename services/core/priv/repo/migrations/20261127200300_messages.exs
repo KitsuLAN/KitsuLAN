@@ -158,8 +158,8 @@ defmodule Kitsulan.Repo.Migrations.Messages do
     create index(:message_revisions, [:channel_id, :message_id, :created_at])
 
     # Голова потока канала: последний pts и последнее сообщение; последний
-    # выданный id — чтобы id не пошли назад после перезапуска с отставшими
-    # часами; горизонт — самый старый pts, от которого журнал ещё даёт разницу.
+    # выданный id — id сообщений канала только растут; горизонт — самый старый
+    # pts, от которого журнал ещё даёт разницу.
     create table(:channel_states, primary_key: false) do
       add :channel_id, references(:channels, type: :bigint, on_delete: :delete_all),
         primary_key: true
@@ -169,6 +169,82 @@ defmodule Kitsulan.Repo.Migrations.Messages do
       add :last_issued_id, :bigint, null: false, default: 0
       add :horizon_pts, :bigint, null: false, default: 0
     end
+
+    # Запасной генератор Snowflake (Р313, `docs/contracts/snowflake.md`). Id сообщения выдаёт узел
+    # ядра; если его id не больше последнего выданного в канале (процесс канала попал на узел с
+    # отставшим генератором), id выдаёт база — с номером узла 1023, которого нет ни у одного узла
+    # ядра. Строка — последний выданный базой id; двигается в транзакции сообщения: откат — id не
+    # использован. Её берут только такие отправки.
+    create table(:snowflake_fallback, primary_key: false) do
+      add :id, :smallint, primary_key: true
+      add :last_id, :bigint, null: false
+    end
+
+    create constraint(:snowflake_fallback, :single_row, check: "id = 1")
+    execute("INSERT INTO snowflake_fallback VALUES (1, 0)", "DELETE FROM snowflake_fallback")
+
+    # Наименьший id узла 1023 больше `p_floor`. Раскладка: мс от эпохи << 22 | узел << 12 | счётчик;
+    # у операторов битов в Postgres один приоритет — скобки везде.
+    execute(
+      """
+      CREATE FUNCTION snowflake_fallback_after(p_floor bigint) RETURNS bigint
+        LANGUAGE sql IMMUTABLE PARALLEL SAFE
+        AS $$ SELECT CASE
+                WHEN ((p_floor >> 12) & 1023) < 1023 THEN ((p_floor >> 22) << 22) | (1023 << 12)
+                WHEN (p_floor & 4095) < 4095 THEN p_floor + 1
+                ELSE (((p_floor >> 22) + 1) << 22) | (1023 << 12)
+              END $$
+      """,
+      "DROP FUNCTION snowflake_fallback_after(bigint)"
+    )
+
+    # Следующий id базы: позже выданного ей, позже `p_after` и не раньше часов базы. Эпоха —
+    # 24.12.2025 00:00 UTC (`Kitsulan.Snowflake.epoch_ms/0`).
+    execute(
+      """
+      CREATE FUNCTION snowflake_fallback_next(p_after bigint) RETURNS bigint
+        LANGUAGE sql VOLATILE
+        AS $$ UPDATE snowflake_fallback
+              SET last_id = snowflake_fallback_after(GREATEST(last_id, p_after,
+                ((floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint - 1766534400000) << 22) - 1))
+              WHERE id = 1
+              RETURNING last_id $$
+      """,
+      "DROP FUNCTION snowflake_fallback_next(bigint)"
+    )
+
+    # Id нового сообщения и pts — одним вызовом. Кандидат ядра больше последнего выданного в канале —
+    # он и есть id; нет — строка канала уже заблокирована (`ON CONFLICT … WHERE` блокирует и
+    # не обновлённую), id выдаёт запасной генератор.
+    execute(
+      """
+      CREATE FUNCTION channel_issue_message_id(p_channel bigint, p_candidate bigint,
+          OUT message_id bigint, OUT message_pts bigint)
+        LANGUAGE plpgsql
+        AS $$
+        DECLARE v_last bigint;
+        BEGIN
+          INSERT INTO channel_states AS s (channel_id, pts, last_message_id, last_issued_id)
+          VALUES (p_channel, 1, p_candidate, p_candidate)
+          ON CONFLICT (channel_id) DO UPDATE
+            SET pts = s.pts + 1, last_message_id = EXCLUDED.last_issued_id,
+                last_issued_id = EXCLUDED.last_issued_id
+            WHERE s.last_issued_id < EXCLUDED.last_issued_id
+          RETURNING s.last_issued_id, s.pts INTO message_id, message_pts;
+
+          IF NOT FOUND THEN
+            SELECT s.last_issued_id INTO v_last FROM channel_states s WHERE s.channel_id = p_channel;
+            message_id := snowflake_fallback_next(v_last);
+
+            UPDATE channel_states s
+            SET pts = s.pts + 1, last_message_id = message_id, last_issued_id = message_id
+            WHERE s.channel_id = p_channel
+            RETURNING s.pts INTO message_pts;
+          END IF;
+        END $$
+      """,
+      "DROP FUNCTION channel_issue_message_id(bigint, bigint)"
+    )
 
     # Журнал изменений канала (Р19, Р38): upsert — сообщения целиком, delete —
     # надгробия.

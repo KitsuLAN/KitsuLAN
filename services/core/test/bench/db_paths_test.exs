@@ -234,12 +234,8 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
   DECLARE v_id bigint; v_pts bigint; v_reply bigint;
   BEGIN
     SELECT m.id INTO v_reply FROM messages m WHERE m.channel_id = p_channel AND m.id = p_reply_to;
-    INSERT INTO channel_states AS s (channel_id, pts, last_message_id, last_issued_id)
-      VALUES (p_channel, 1, p_candidate, p_candidate)
-      ON CONFLICT (channel_id) DO UPDATE SET pts = s.pts + 1,
-        last_issued_id = GREATEST(s.last_issued_id + 1, EXCLUDED.last_issued_id),
-        last_message_id = GREATEST(s.last_issued_id + 1, EXCLUDED.last_issued_id)
-      RETURNING s.pts, s.last_issued_id INTO v_pts, v_id;
+    SELECT i.message_id, i.message_pts INTO v_id, v_pts
+      FROM channel_issue_message_id(p_channel, p_candidate) i;
     INSERT INTO messages (channel_id, id, author_id, content, nonce, reply_to_id, mention_everyone,
         created_pts, inserted_at)
       VALUES (p_channel, v_id, p_author, p_content, p_nonce, v_reply, p_everyone, v_pts, now());
