@@ -105,11 +105,13 @@ defmodule Kitsulan.Guilds.Heirs do
     end
   end
 
-  @doc "Как повод записан в журнале сообщества."
-  @spec describe(reason()) :: String.t()
-  def describe(:owner_deleted), do: "владелец удалил учётную запись"
-  def describe(:owner_inactive), do: "владелец долго не заходил"
-  def describe(:owner_deactivated), do: "владелец отключён администратором сервера"
+  @doc """
+  Повод в журнале сообщества — кодом (Р328): текст на языке сервера пишет панель
+  (`KitsulanWeb.Admin.Text.audit_reason/2`), в базу он не попадает (Р318).
+  """
+  @spec code(reason()) :: String.t()
+  def code(reason) when reason in [:owner_deleted, :owner_inactive, :owner_deactivated],
+    do: Atom.to_string(reason)
 
   @doc """
   Уборка (раз в час): сообщества с очередью, чей владелец не был дольше срока или отключён дольше

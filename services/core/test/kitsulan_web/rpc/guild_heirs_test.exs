@@ -122,9 +122,13 @@ defmodule KitsulanWeb.Rpc.GuildHeirsTest do
     assert Heirs.sweep() == 1
     assert guild(ctx).owner_id == ctx.user_id
 
-    assert Repo.exists?(
-             from a in "audit_log",
-               where: a.scope_id == ^ctx.guild_id and a.kind == "guild.ownership_inherited"
-           )
+    # Повод — кодом, не текстом на языке сервера (Р328).
+    assert ["owner_inactive", "owner_deactivated"] ==
+             Repo.all(
+               from a in "audit_log",
+                 where: a.scope_id == ^ctx.guild_id and a.kind == "guild.ownership_inherited",
+                 order_by: a.id,
+                 select: a.reason
+             )
   end
 end

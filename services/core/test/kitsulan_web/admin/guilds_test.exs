@@ -57,7 +57,7 @@ defmodule KitsulanWeb.Admin.GuildsTest do
         kind: "guild.ownership_inherited",
         target_kind: "user",
         target_id: ctx.user_id,
-        reason: "владелец не входил 90 дней",
+        reason: "owner_inactive",
         changes: %{"owner_id" => [ctx.owner_id, ctx.user_id]}
       })
 
@@ -71,7 +71,8 @@ defmodule KitsulanWeb.Admin.GuildsTest do
     journal = view |> element("#guild-journal") |> render()
     assert journal =~ "Владение наследнику"
     assert journal =~ "@fox"
-    assert journal =~ "владелец не входил 90 дней"
+    # Повод — кодом в базе, по-русски в панели (Р328).
+    assert journal =~ "владелец долго не заходил"
 
     {:ok, _view, html} = live(conn, ~p"/admin/journal")
     refute html =~ "Владение наследнику"
