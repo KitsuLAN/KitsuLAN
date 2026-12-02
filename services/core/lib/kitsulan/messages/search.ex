@@ -14,8 +14,8 @@ defmodule Kitsulan.Messages.Search do
   - **Фильтры** — как у Fluxer: автор, упоминания, `@everyone`, закреп, что есть в сообщении (файл,
     картинка, видео, звук, стикер, превью, ссылка), хост ссылки, имя и расширение вложения, вид и
     сайт превью, границы по id (даты), каждый — и в исключение. Каналы, автор, `@everyone`,
-    закреп, признаки и границы фильтрует сам индекс; упоминания, хост, имя, расширение и превью —
-    проверка строк после него.
+    закреп, признаки и границы фильтрует сам индекс; упоминания, имя и расширение вложения — тоже
+    он, по набору id сообщений из своих таблиц (Р311); хост и превью — проверка строк после него.
   - **Порядок** — по времени или по совпадению (BM25); первые N индекс отбирает сам. Страница до 25,
     общее число — точно до 10 000.
   """
@@ -179,9 +179,18 @@ defmodule Kitsulan.Messages.Search do
     |> where(^all_of(Enum.map(r.has, &has/1), Enum.map(r.exclude_has, &has/1)))
     |> where(^all_of(hosts(r.link_hosts), hosts(r.exclude_link_hosts), :any))
     |> where(
-      ^all_of(Enum.map(r.filenames, &filename/1), Enum.map(r.exclude_filenames, &filename/1))
+      ^all_of(
+        Enum.map(r.filenames, &filename(channel_ids, &1)),
+        Enum.map(r.exclude_filenames, &filename(channel_ids, &1))
+      )
     )
-    |> where(^all_of(extensions(r.extensions), extensions(r.exclude_extensions), :any))
+    |> where(
+      ^all_of(
+        extensions(channel_ids, r.extensions),
+        extensions(channel_ids, r.exclude_extensions),
+        :any
+      )
+    )
     |> where(^embeds("kind", r.embed_kinds, r.exclude_embed_kinds))
     |> where(^embeds("site_name", sites(r.embed_sites), sites(r.exclude_embed_sites)))
     |> where(^bounds(r.min_id, r.max_id))
@@ -355,13 +364,15 @@ defmodule Kitsulan.Messages.Search do
 
   defp has(kind), do: dynamic([m], field(m, ^Map.fetch!(@has, kind)))
 
-  defp filename(part) do
+  # Имя и расширение файла — по строкам `message_attachments` (Р311), набором id сообщений для индекса,
+  # как упоминания: соединение с таблицей лишило бы индекс отбора первых N.
+  defp filename(channel_ids, part) do
     dynamic(
       [m],
       fragment(
-        "EXISTS (SELECT 1 FROM message_attachments a WHERE a.channel_id = ? AND a.message_id = ? AND a.name ILIKE ?)",
-        m.channel_id,
+        "? = ANY(ARRAY(SELECT a.message_id FROM message_attachments a WHERE a.channel_id = ANY(?) AND a.name ILIKE ?))",
         m.id,
+        type(^Enum.to_list(channel_ids), {:array, :integer}),
         ^contains(part)
       )
     )
@@ -382,16 +393,16 @@ defmodule Kitsulan.Messages.Search do
     end
   end
 
-  defp extensions(extensions) do
+  defp extensions(channel_ids, extensions) do
     for ext <- extensions,
         ext = ext |> String.trim() |> String.trim_leading(".") |> String.downcase(),
         ext =~ ~r/\A[a-z0-9]+\z/ do
       dynamic(
         [m],
         fragment(
-          "EXISTS (SELECT 1 FROM message_attachments a WHERE a.channel_id = ? AND a.message_id = ? AND lower(a.name) LIKE ?)",
-          m.channel_id,
+          "? = ANY(ARRAY(SELECT a.message_id FROM message_attachments a WHERE a.channel_id = ANY(?) AND lower(a.name) LIKE ?))",
           m.id,
+          type(^Enum.to_list(channel_ids), {:array, :integer}),
           ^("%." <> ext)
         )
       )
