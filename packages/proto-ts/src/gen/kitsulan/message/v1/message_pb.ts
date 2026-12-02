@@ -2173,10 +2173,11 @@ export type SearchMessagesRequest = Message$1<"kitsulan.message.v1.SearchMessage
   excludeChannelIds: bigint[];
 
   /**
-   * Слова: каждое — словоформами (русский и английский) и с начала слова; от
-   * трёх букв — ещё и как часть слова (имя файла, адрес, ник). Все слова
-   * должны найтись. Стоп-слова (`на`, `и`, `the`) от трёх букв ищутся только
-   * частью слова, короче — не ищутся.
+   * Слова — через пробел; часть слова — буквы и цифры (`modpack-v2.zip` —
+   * modpack, v2, zip). Каждая часть — словоформами (русский и английский) или
+   * как часть слова: от трёх букв — где угодно в слове (имя файла, адрес,
+   * ник), короче — с начала. Все слова должны найтись. Ни буквы, ни цифры во
+   * всём запросе — пустой ответ.
    *
    * @generated from field: string text = 5;
    */
@@ -2772,8 +2773,8 @@ export const MessageService: GenService<{
     output: typeof GetAttachmentSwarmPassResponseSchema;
   },
   /**
-   * Поиск по сообщениям (Д12, Р156, Р309): только в каналах, где у человека
-   * есть `VIEW_CHANNEL` и `READ_HISTORY`, и в его личных каналах.
+   * Поиск по сообщениям (Д12, Р156, Р309, Р310): только в каналах, где у
+   * человека есть `VIEW_CHANNEL` и `READ_HISTORY`, и в его личных каналах.
    *
    * @generated from rpc kitsulan.message.v1.MessageService.SearchMessages
    */
