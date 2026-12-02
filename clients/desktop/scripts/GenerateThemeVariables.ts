@@ -34,7 +34,8 @@ const PRIORITY_CSS_SOURCES: ReadonlyArray<CssSource> = [
 	},
 ];
 const PRIORITY_SOURCE_INDEX = new Map(PRIORITY_CSS_SOURCES.map((source, index) => [source.file, index]));
-const IGNORED_SOURCE_PREFIXES = ['src/theme/'];
+// KitsuLAN: страница релиза (Р307) — свой документ без приложения, её :root — не переменные темы.
+const IGNORED_SOURCE_PREFIXES = ['src/theme/', 'src/kitsulan/release-page/'];
 
 const BUNDLED_FONT_VARIABLES_CSS = resolve(
 	import.meta.dirname,
@@ -478,62 +479,7 @@ const SKELETON_SURFACE_INVARIANTS: ReadonlyArray<SkeletonSurfaceInvariant> = [
 			'--guilds-layout-item-bg: color-mix(in srgb, var(--guild-list-foreground) 72%, var(--background-primary) 28%);': 1,
 		},
 	},
-	{
-		file: 'src/features/app/components/skeleton/ChatSkeleton.module.css',
-		minimums: {[SKELETON_CHROME_BORDER_TOKEN]: 1},
-		forbidsPattern: ['border[a-z-]*:\\s*[^;]*var\\(--background-modifier-accent\\)'],
-		forbids: ['scopeBadge', 'scope-badge'],
-	},
-	{
-		file: 'src/features/app/components/skeleton/ChatSkeleton.tsx',
-		requires: [
-			"import composerWrapperStyles from '@app/features/channel/components/textarea/InputWrapper.module.css';",
-			'composerWrapperStyles.composerRoot',
-			"'--chat-horizontal-padding': remFromPx(messagePresentation.messageGutterPx),",
-			"'--font-size': remFromPx(messagePresentation.fontSizePx),",
-			"'--message-group-spacing': remFromPx(messagePresentation.groupSpacingPx),",
-			"'--message-compact-timestamp-width': remFromPx(messagePresentation.compactTimestampWidthPx),",
-		],
-		forbids: ['scopeBadge', 'scope-badge', '@tanstack/react-virtual'],
-	},
-	{
-		file: 'src/features/app/components/skeleton/FriendsSkeleton.module.css',
-		minimums: {[SKELETON_CHROME_BORDER_TOKEN]: 4},
-		forbidsPattern: ['border[a-z-]*:\\s*[^;]*var\\(--background-modifier-accent\\)'],
-		forbids: ['.activeNowPreview'],
-	},
-	{
-		file: 'src/features/app/components/skeleton/FriendsSkeleton.tsx',
-		forbids: ['LIVE_BADGE', 'CONTEXT_CHEVRON', 'ACTIVE_NOW_CONTEXT_ICON_SIZE'],
-		requires: ['function resolveFriendsListSections('],
-	},
-	{
-		file: 'src/features/app/components/skeleton/GuildRailSkeleton.module.css',
-		requires: [
-			'.outageSlot {\n\tmin-height: var(--guild-list-item-box-size);\n}',
-			'.sectionTrailingGap {\n\tpadding-bottom: var(--guild-list-item-gap);\n}',
-			'.itemsTrailingGapCancel {\n\tmargin-bottom: calc(-1 * var(--guild-list-item-gap));\n}',
-			'background-color: var(--guilds-layout-item-bg);',
-			".item[data-selected='true'] .fluxerIcon",
-			'clip-path: inset(0);',
-			'\ttransform: translateY(0rem);',
-		],
-		forbids: ['--guild-list-indicator-', '::before'],
-		counts: {'z-index: 0;': 3, 'z-index: 1;': 3},
-	},
-	{
-		file: 'src/features/app/components/skeleton/GuildRailSkeleton.tsx',
-		requires: [
-			"import guildStyles from '@app/features/app/components/layout/GuildsLayout.module.css';",
-			'guildStyles.guildIndicator',
-			'guildStyles.guildIndicatorBar',
-			'resolveGuildListIndicatorBarTarget(',
-			'const InlineDMPlaceholder = ',
-		],
-		requiresPattern: ['<ChatCircleIcon[^>]*weight="fill"[^>]*className=\\{styles\\.fluxerIconGlyph\\}'],
-		forbids: ['data-indicator', 'GUILD_RAIL_INDICATOR_METRICS', 'Math.round'],
-		counts: {'styles.sectionTrailingGap': 2, 'styles.itemsTrailingGapCancel': 1},
-	},
+	// KitsuLAN: скелетоны чата, друзей и ленты сообществ удалены (Р166) — пустое окно рисует WindowSkeleton.
 	{
 		file: 'src/features/ui/components/Scroller.module.css',
 		counts: {'clip-path: inset(0);': 1},
