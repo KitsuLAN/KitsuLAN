@@ -27,7 +27,13 @@ defmodule Kitsulan.Voice do
   @type place :: {:guild, non_neg_integer()} | {:direct, non_neg_integer()}
 
   @typedoc "Отказ во входе."
-  @type reject :: :permission_denied | :channel_full | :instance_full | :unavailable
+  @type reject ::
+          :permission_denied
+          | :channel_full
+          | :instance_full
+          | :unavailable
+          | :e2e_required
+          | :e2e_stale
 
   @proof "kitsulan_proof"
   @max_failures 3
@@ -244,6 +250,65 @@ defmodule Kitsulan.Voice do
 
     run_place(guild_id, channel_id, command)
   end
+
+  # --- Журнал зашифрованного звонка (Ш7д, `Kitsulan.Voice.E2E`) ---
+
+  @doc "Журнал звонка для `viewer` (`GetCallChain`)."
+  @spec call_chain(map(), non_neg_integer(), integer(), integer()) ::
+          {:ok, map()} | {:error, Kitsulan.Error.t()}
+  def call_chain(
+        %{guild_id: guild_id, channel_id: channel_id},
+        viewer,
+        from_height,
+        from_broadcast
+      ) do
+    place = place_module(guild_id)
+
+    run_place(guild_id, channel_id, fn state ->
+      with {:ok, view} <-
+             Kitsulan.Voice.E2E.view(
+               state,
+               place,
+               viewer,
+               channel_id,
+               from_height,
+               from_broadcast
+             ),
+           do: {:ok, view, state, []}
+    end)
+  end
+
+  @doc "Блок журнала от того, кто уже в звонке (`ApplyCallBlock`)."
+  @spec apply_call_block(map(), non_neg_integer(), binary()) :: :ok | {:error, Kitsulan.Error.t()}
+  def apply_call_block(%{guild_id: guild_id, channel_id: channel_id}, user_id, block) do
+    place = place_module(guild_id)
+
+    command = fn state ->
+      with {:ok, state} <-
+             Kitsulan.Voice.E2E.apply_block(state, place, user_id, channel_id, block),
+           do: {:ok, :ok, state, []}
+    end
+
+    with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
+  end
+
+  @doc "Рассылка сверки эмодзи (`SendCallBroadcast`)."
+  @spec send_call_broadcast(map(), non_neg_integer(), binary()) ::
+          :ok | {:error, Kitsulan.Error.t()}
+  def send_call_broadcast(%{guild_id: guild_id, channel_id: channel_id}, user_id, message) do
+    place = place_module(guild_id)
+
+    command = fn state ->
+      with {:ok, state} <-
+             Kitsulan.Voice.E2E.broadcast(state, place, user_id, channel_id, message),
+           do: {:ok, :ok, state, []}
+    end
+
+    with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
+  end
+
+  defp place_module(0), do: Kitsulan.Direct.Voice
+  defp place_module(_guild_id), do: Kitsulan.Guilds.Voice
 
   defp run_place(0, channel_id, command), do: Kitsulan.Direct.Server.run(channel_id, command)
   defp run_place(guild_id, _channel_id, command), do: Server.run(guild_id, command)

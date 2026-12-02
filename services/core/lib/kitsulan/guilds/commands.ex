@@ -286,10 +286,14 @@ defmodule Kitsulan.Guilds.Commands do
     slowmode_ms = Map.get(attrs, :slowmode_ms, 0)
     user_limit = Map.get(attrs, :user_limit, 0)
     bitrate = Map.get(attrs, :bitrate, 0)
+    e2ee = Map.get(attrs, :e2ee, false)
 
     cond do
       (user_limit != 0 or bitrate != 0) and attrs.kind != :voice ->
         {:error, Error.invalid("user_limit", "предел и битрейт — только у голосового канала")}
+
+      e2ee and attrs.kind != :voice ->
+        {:error, Error.invalid("e2ee", "шифрование звонка — только у голосового канала")}
 
       error = voice_limits_error(user_limit, bitrate) ->
         {:error, error}
@@ -310,7 +314,8 @@ defmodule Kitsulan.Guilds.Commands do
            nsfw: nsfw,
            slowmode_ms: slowmode_ms,
            user_limit: user_limit,
-           bitrate: bitrate
+           bitrate: bitrate,
+           e2ee: e2ee
          ]}
     end
   end
@@ -1347,6 +1352,18 @@ defmodule Kitsulan.Guilds.Commands do
           true ->
             {:cont, {:ok, [{key, value}] ++ changes}}
         end
+
+      # Шифрование звонка (Ш7д, Р326): смена заканчивает идущий звонок — подключения помнят
+      # прежний флаг (`Kitsulan.Voice.Connections.recheck/2`).
+      {:e2ee, false}, {:ok, changes} when channel.kind != :voice ->
+        {:cont, {:ok, changes}}
+
+      {:e2ee, e2ee}, {:ok, changes} ->
+        if channel.kind == :voice,
+          do: {:cont, {:ok, [e2ee: e2ee] ++ changes}},
+          else:
+            {:halt,
+             {:error, Error.invalid("e2ee", "шифрование звонка — только у голосового канала")}}
 
       {:public_archive, mode}, {:ok, changes} ->
         case public_archive(state, actor, channel, mode) do

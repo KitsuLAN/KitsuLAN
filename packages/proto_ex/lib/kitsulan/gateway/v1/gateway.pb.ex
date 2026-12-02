@@ -70,6 +70,8 @@ defmodule Kitsulan.Gateway.V1.VoiceRejectReason do
   field :VOICE_REJECT_REASON_CHANNEL_FULL, 2
   field :VOICE_REJECT_REASON_INSTANCE_FULL, 3
   field :VOICE_REJECT_REASON_UNAVAILABLE, 4
+  field :VOICE_REJECT_REASON_E2E_REQUIRED, 5
+  field :VOICE_REJECT_REASON_E2E_STALE, 6
 end
 
 defmodule Kitsulan.Gateway.V1.StreamKind do
@@ -353,6 +355,12 @@ defmodule Kitsulan.Gateway.V1.UpdateVoiceState do
   Звонок в личном канале (Р283) — тот же кадр с `guild_id` = 0 и id личного
   канала: войти может участник канала, которому можно писать собеседнику
   (`DirectChannel.can_send`, Р285).
+
+  Зашифрованный звонок (Ш7д, Р324–Р327; голосовой канал с `Channel.e2ee`,
+  звонок в личном — всегда): вход — с блоком журнала звонка (`e2e_block`).
+  Ядро проверяет блок и вписывает его в журнал до токена LiveKit; без блока
+  или с неверным — `VOICE_REJECT_REASON_E2E_REQUIRED`, журнал ушёл вперёд —
+  `VOICE_REJECT_REASON_E2E_STALE`.
   """
 
   use Protobuf,
@@ -368,6 +376,7 @@ defmodule Kitsulan.Gateway.V1.UpdateVoiceState do
   field :self_video, 6, type: :bool, json_name: "selfVideo"
   field :self_stream, 7, type: :bool, json_name: "selfStream"
   field :watching, 8, repeated: true, type: :fixed64
+  field :e2e_block, 9, type: :bytes, json_name: "e2eBlock"
 end
 
 defmodule Kitsulan.Gateway.V1.Hello do
@@ -819,6 +828,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     oneof: 0
 
   field :new_login, 44, type: Kitsulan.Gateway.V1.NewLogin, json_name: "newLogin", oneof: 0
+
+  field :call_chain_updated, 45,
+    type: Kitsulan.Gateway.V1.CallChainUpdated,
+    json_name: "callChainUpdated",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ClientUpdate do
@@ -1468,6 +1482,7 @@ defmodule Kitsulan.Gateway.V1.VoiceServerUpdated do
   field :connection_id, 3, type: :fixed64, json_name: "connectionId"
   field :token, 4, type: :string
   field :endpoint, 5, type: :string
+  field :e2ee, 6, type: :bool
 end
 
 defmodule Kitsulan.Gateway.V1.VoiceRejected do
@@ -1483,6 +1498,36 @@ defmodule Kitsulan.Gateway.V1.VoiceRejected do
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :reason, 3, type: Kitsulan.Gateway.V1.VoiceRejectReason, enum: true
+end
+
+defmodule Kitsulan.Gateway.V1.CallChainUpdated do
+  @moduledoc """
+  Мимолётное: журнал зашифрованного звонка изменился (Ш7д, Р324–Р327) — сессиям
+  людей, чьи подключения в этом канале (и ждущие подтверждения LiveKit).
+
+  Журнал — по образцу групповых звонков Telegram (`tde2e`): блоки с составом
+  участников и общим ключом, зашифрованным для каждого, и рассылки сверки эмодзи
+  (обязательство, затем раскрытие). Ядро только проверяет и упорядочивает их и
+  ключа не знает. Журнал живёт в памяти, пока идёт звонок (Р326): после
+  перезапуска ядра он начинается заново — нулевым блоком первого вошедшего.
+
+  Пропуск видно по номерам: следующий блок — высоты `height` + число блоков,
+  следующая рассылка — номер `broadcast_offset` + их число; пропущенное — из
+  `voice.v1.GetCallChain`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.CallChainUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :blocks, 3, repeated: true, type: :bytes
+  field :height, 4, type: :int64
+  field :broadcasts, 5, repeated: true, type: :bytes
+  field :broadcast_offset, 6, type: :int64, json_name: "broadcastOffset"
+  field :departed, 7, repeated: true, type: :fixed64
 end
 
 defmodule Kitsulan.Gateway.V1.DirectCall do

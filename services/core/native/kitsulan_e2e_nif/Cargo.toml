@@ -1,0 +1,19 @@
+# NIF ядра для журнала зашифрованных звонков (Ш7д, Р325): ядро проверяет и упорядочивает блоки и
+# рассылки сверки тем же крейтом, что и клиенты (clients/e2e), — ключей не зная.
+[package]
+name = "kitsulan_e2e_nif"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rustler = { version = "=0.38.0", default-features = false, features = ["nif_version_2_15"] }
+kitsulan-e2e = { path = "../../../../clients/e2e" }
+
+[profile.release]
+lto = true
+codegen-units = 1

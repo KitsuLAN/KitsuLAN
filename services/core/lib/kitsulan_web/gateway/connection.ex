@@ -156,7 +156,8 @@ defmodule KitsulanWeb.Gateway.Connection do
         self_deaf: voice.self_deaf,
         self_video: voice.self_video,
         self_stream: voice.self_stream,
-        watching: voice.watching
+        watching: voice.watching,
+        e2e_block: voice.e2e_block
       })
     end)
   end

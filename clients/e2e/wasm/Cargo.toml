@@ -1,0 +1,22 @@
+# Сквозное шифрование звонков (Ш7д, Р324–Р327) в браузере: `kitsulan-e2e` для WASM. Главный поток —
+# журнал звонка и сверка эмодзи (`CallSession`), воркер шифрования LiveKit — кадры (`FrameCrypto`).
+# Отдельным крейтом: сам `kitsulan-e2e` запрещает `unsafe`, а код wasm-bindgen его содержит.
+[package]
+name = "kitsulan-e2e-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+kitsulan-e2e = { path = ".." }
+
+# Версии привязаны к wasm-bindgen 0.2.128, которым собраны остальные WASM-крейты (wasm_build
+# требует одну версию в Cargo.lock).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.128"
+js-sys = "=0.3.105"

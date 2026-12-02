@@ -153,7 +153,7 @@ struct BlockchainTester {
 impl BlockchainTester {
     fn apply(&mut self, block: &Block) -> Result<(), kitsulan_e2e::Error> {
         let bytes = block.to_tl_serialized().unwrap();
-        let server = self.server.try_apply_block(&bytes);
+        let server = self.server.try_apply_block(&bytes).map(|_| ());
         let client = self.client.try_apply_block(&bytes).map(|_| ());
         assert_eq!(
             server.is_err(),

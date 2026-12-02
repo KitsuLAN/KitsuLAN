@@ -30,6 +30,7 @@ import {
 	webAuthnCredential,
 } from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
+import {CALL_E2EE_MARKER} from '@app/kitsulan/voice/e2ee/CallE2EE';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {
 	type Event,
@@ -358,7 +359,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			return state === undefined ? [] : [dispatch('VOICE_STATE_UPDATE', voiceState(state))];
 		}
 		case 'voiceServerUpdated': {
-			const {token, endpoint, connectionId, guildId, channelId} = kind.value;
+			const {token, endpoint, connectionId, guildId, channelId, e2ee} = kind.value;
 			return [
 				dispatch('VOICE_SERVER_UPDATE', {
 					token,
@@ -366,6 +367,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 					connection_id: id(connectionId),
 					...guildIdOrNothing(guildId),
 					channel_id: id(channelId),
+					e2ee_key: e2ee ? CALL_E2EE_MARKER : null,
 				}),
 			];
 		}

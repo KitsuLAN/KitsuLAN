@@ -21,6 +21,8 @@ export interface FormInputs {
 	default_auto_archive_duration?: number;
 	default_thread_rate_limit_per_user?: number;
 	rtc_p2p: boolean;
+	// KitsuLAN: сквозное шифрование звонков голосового канала (Ш7д, Р326).
+	kitsulan_e2ee?: boolean;
 }
 
 export const CHANNEL_OVERVIEW_TAB_ID = 'overview';

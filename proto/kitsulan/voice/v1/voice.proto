@@ -14,6 +14,26 @@ service VoiceService {
   rpc GetStreamPreview(GetStreamPreviewRequest) returns (GetStreamPreviewResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Журнал зашифрованного звонка (Ш7д, Р324–Р327; `gateway.v1.CallChainUpdated`):
+  // последний блок перед входом или пропущенное после разрыва. Тому, кто может
+  // войти в канал (в личном — участнику звонка) или уже в звонке.
+  rpc GetCallChain(GetCallChainRequest) returns (GetCallChainResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Блок журнала от того, кто уже подключён к звонку (вход — кадром
+  // `UpdateVoiceState` с блоком): либо он сам входит в журнал с новым ключом —
+  // после переноса модератором или когда журнал начался заново (перезапуск
+  // ядра), нулевым блоком, если журнала нет; либо убирает ушедших
+  // (`CallChainUpdated.departed`) — состав прежний без них, общий ключ новый.
+  // Журнал ушёл вперёд — CONFLICT (`VERSION_CHANGED`, `version` — высота
+  // последнего блока): взять новое и решить снова; убирать уже некого — так и
+  // бывает, когда успел другой участник. Не в звонке — NOT_FOUND.
+  rpc ApplyCallBlock(ApplyCallBlockRequest) returns (ApplyCallBlockResponse);
+  // Рассылка сверки эмодзи участника звонка: обязательство или раскрытие для
+  // последнего блока. Рассылка для прошлого блока принимается и не
+  // рассылается — она уже не нужна.
+  rpc SendCallBroadcast(SendCallBroadcastRequest) returns (SendCallBroadcastResponse);
 }
 
 // Показ экрана: подключение показывающего в голосовом канале или звонке.
@@ -39,3 +59,53 @@ message GetStreamPreviewResponse {
   bytes image = 1;
   int64 updated_at_ms = 2;
 }
+
+// Звонок: голосовой канал сообщества или личный канал.
+message CallRef {
+  // 0 — звонок в личном канале.
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+}
+
+message GetCallChainRequest {
+  CallRef call = 1;
+  // С какой высоты блоки; -1 — только последний блок.
+  int64 from_height = 2;
+  // С какого номера рассылки сверки; -1 — без рассылок.
+  int64 from_broadcast = 3;
+}
+
+message GetCallChainResponse {
+  // Звонок шифруется: флаг голосового канала (`guild.v1.Channel.e2ee`), звонок в
+  // личном — всегда. Ложь — остальные поля пусты.
+  bool e2ee = 1;
+  // Высота последнего блока; -1 — журнала нет, первый вошедший начинает его
+  // нулевым блоком.
+  int64 last_height = 2;
+  // Блоки (формат tde2e, серверный), первый — высоты `height`. Ядро держит
+  // последние блоки звонка, не все: отставшему дальше — войти заново.
+  repeated bytes blocks = 3;
+  int64 height = 4;
+  // Рассылки сверки (серверный формат) для последнего блока, первая — номер
+  // `broadcast_offset`.
+  repeated bytes broadcasts = 5;
+  int64 broadcast_offset = 6;
+  // Как в `gateway.v1.CallChainUpdated.departed`.
+  repeated fixed64 departed = 7;
+}
+
+message ApplyCallBlockRequest {
+  CallRef call = 1;
+  // Формат tde2e, локальный.
+  bytes block = 2;
+}
+
+message ApplyCallBlockResponse {}
+
+message SendCallBroadcastRequest {
+  CallRef call = 1;
+  // Формат tde2e, локальный.
+  bytes broadcast = 2;
+}
+
+message SendCallBroadcastResponse {}

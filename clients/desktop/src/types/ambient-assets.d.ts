@@ -70,6 +70,12 @@ declare module '@pkgs/kitsulan_client_core/kitsulan_client_core_bg.wasm' {
 	export default url;
 }
 
+// KitsuLAN: WASM шифрования звонков (Ш7д) — главный поток и воркер шифрования.
+declare module '@pkgs/kitsulan_e2e/kitsulan_e2e_bg.wasm' {
+	const url: string;
+	export default url;
+}
+
 declare module '@pkgs/libfluxwebp/libfluxwebp_bg.wasm' {
 	const url: string;
 	export default url;

@@ -14,3 +14,12 @@
 # Стили панели администратора (Р298) — вход Tailwind; собранный app.css образ делает сам.
 !services/core/assets/**
 services/core/priv/static/admin/app.css
+# NIF журнала звонков (Ш7д, Р325): исходники крейта и общий с клиентами крейт; собранное на машине
+# разработчика — нет, образ собирает своё.
+!services/core/native/kitsulan_e2e_nif/Cargo.toml
+!services/core/native/kitsulan_e2e_nif/Cargo.lock
+!services/core/native/kitsulan_e2e_nif/rust-toolchain.toml
+!services/core/native/kitsulan_e2e_nif/src/**
+!clients/e2e/Cargo.toml
+!clients/e2e/src/**
+services/core/priv/native

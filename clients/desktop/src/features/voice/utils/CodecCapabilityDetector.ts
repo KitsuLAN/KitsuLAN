@@ -25,6 +25,7 @@ import {
 } from '@app/features/voice/utils/ScreenShareCodecSelection';
 import {isH264SoftwareClamped} from '@app/features/voice/utils/ScreenShareOptions';
 import {getProbedVideoDecoderExclusionsSync} from '@app/features/voice/utils/VideoDecoderCapabilities';
+import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
 import type {TrackPublishDefaults, TrackPublishOptions} from 'livekit-client';
 import {BackupCodecPolicy, supportsVideoCodec, type VideoCodec} from 'livekit-client';
 
@@ -165,6 +166,15 @@ function getScreenShareCodecPolicyUnsupported(
 	codec: keyof CodecCapabilities,
 	context: CodecPolicyContext,
 ): Omit<CodecSupportInfo, 'hardwareAccelerated'> | null {
+	// KitsuLAN: в зашифрованном звонке AV1 выключен (Ш7д, Р327): пакет tde2e длиннее исходных данных и
+	// не ложится в разметку OBU, а кадр, который не зашифровать, не уходит.
+	if (codec === 'av1' && CallE2EE.inCall) {
+		return {
+			supported: false,
+			reason: 'unsupported-system',
+			detail: 'AV1 is not available in end-to-end encrypted calls.',
+		};
+	}
 	if (codec === 'av1' && !VoiceSettings.getScreenShareAv1OptIn()) {
 		return {
 			supported: false,

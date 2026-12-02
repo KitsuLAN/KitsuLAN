@@ -47,6 +47,6 @@ pub use keys::{PrivateKey, PublicKey, Signature};
 #[cfg(feature = "getrandom")]
 pub use rng::OsRng;
 pub use rng::{DeterministicRng, Rng};
-pub use server::ServerBlockchain;
+pub use server::{BlockInfo, ServerBlockchain};
 pub use time::Timestamp;
 pub use zeroize::Zeroizing;

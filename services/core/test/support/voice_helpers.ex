@@ -30,9 +30,14 @@ defmodule KitsulanWeb.FakeLiveKit do
 end
 
 defmodule KitsulanWeb.VoiceHelpers do
-  @moduledoc "Помощники тестов голоса: поддельный LiveKit, разбор токена, вебхук LiveKit."
+  @moduledoc """
+  Помощники тестов голоса: поддельный LiveKit, разбор токена, вебхук LiveKit, блок входа в
+  зашифрованный звонок (Ш7д).
+  """
 
   alias Kitsulan.Voice
+  alias Kitsulan.Voice.E2E.Native
+  alias Kitsulan.Voice.V1, as: VoiceV1
 
   @doc "Поддельный LiveKit (`KitsulanWeb.FakeLiveKit`) вместо настоящего — на время теста."
   def fake_livekit(_ctx) do
@@ -56,6 +61,32 @@ defmodule KitsulanWeb.VoiceHelpers do
     end)
 
     :ok
+  end
+
+  @doc """
+  Журнал звонка глазами `token` (`GetCallChain`): `from_height` -1 — только последний блок,
+  `from_broadcast` -1 — без рассылок.
+  """
+  def call_chain(conn, token, guild_id, channel_id, from_height \\ -1, from_broadcast \\ -1) do
+    request = %VoiceV1.GetCallChainRequest{
+      call: %VoiceV1.CallRef{guild_id: guild_id, channel_id: channel_id},
+      from_height: from_height,
+      from_broadcast: from_broadcast
+    }
+
+    KitsulanWeb.RpcHelpers.call(conn, "kitsulan.voice.v1.VoiceService", "GetCallChain", request,
+      token: token
+    )
+  end
+
+  @doc """
+  Блок входа в зашифрованный звонок (Ш7д) участника `e2e` (`Native.client_new/2`): нулевой, если
+  журнала нет, иначе «вхожу сам» поверх последнего блока.
+  """
+  def e2e_join_block(conn, token, guild_id, channel_id, e2e) do
+    {:ok, view} = call_chain(conn, token, guild_id, channel_id)
+    {:ok, block} = Native.client_join_block(e2e, List.last(view.blocks), nil)
+    block
   end
 
   @doc "Поля токена LiveKit (JWT)."

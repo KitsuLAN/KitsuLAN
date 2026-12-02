@@ -160,6 +160,11 @@ export interface VoiceServerUpdateData {
 	readonly connection_id: string;
 	readonly guild_id?: string;
 	readonly channel_id: string;
+	/**
+	 * Зашифрованный звонок (Ш7д): метка `CALL_E2EE_MARKER` — по ней Fluxer подключает комнату с воркером
+	 * шифрования; ключи воркер берёт из журнала звонка, а не отсюда.
+	 */
+	readonly e2ee_key: string | null;
 }
 
 export type DispatchType = keyof DispatchDataMap;

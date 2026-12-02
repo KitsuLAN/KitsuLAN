@@ -246,7 +246,9 @@ defmodule KitsulanWeb.VoiceTest do
         conn,
         service,
         "PutStreamPreview",
-        %VoiceV1.PutStreamPreviewRequest{stream: stream, image: image}, token: token)
+        %VoiceV1.PutStreamPreviewRequest{stream: stream, image: image},
+        token: token
+      )
     end
 
     get = fn token ->

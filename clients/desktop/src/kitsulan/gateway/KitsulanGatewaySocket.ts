@@ -28,6 +28,7 @@ import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gate
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
 import {hasFiles} from '@app/kitsulan/gateway/translate/Message';
 import {CallTranslator} from '@app/kitsulan/gateway/translate/Calls';
+import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
 import {readyPayload} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings} from '@app/kitsulan/gateway/translate/Settings';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
@@ -163,7 +164,12 @@ const VOICE_REJECTS: Partial<Record<VoiceRejectReason, GatewayErrorCode>> = {
 	[VoiceRejectReason.CHANNEL_FULL]: GatewayErrorCodes.VOICE_CHANNEL_FULL,
 	[VoiceRejectReason.INSTANCE_FULL]: GatewayErrorCodes.VOICE_CONNECTION_LIMIT_REACHED,
 	[VoiceRejectReason.UNAVAILABLE]: GatewayErrorCodes.VOICE_TOKEN_FAILED,
+	// Зашифрованный звонок (Ш7д): блока журнала нет или он неверный.
+	[VoiceRejectReason.E2E_REQUIRED]: GatewayErrorCodes.VOICE_E2EE_REQUIRED,
 };
+
+/** Сколько раз войти снова, когда журнал звонка ушёл вперёд, пока готовился блок (Ш7д). */
+const E2E_STALE_RETRIES = 3;
 
 export class KitsulanGatewaySocket
 	extends EventEmitter<GatewaySocketEvents>
@@ -211,6 +217,12 @@ export class KitsulanGatewaySocket
 	private readonly memberLists = new Map<string, string>();
 	/** Гильдия последнего входа в голос — для выхода без гильдии. */
 	private voiceGuildId: string | null = null;
+	/** Канал, куда ушёл последний вход: кадр с другим каналом — снова вход, ему нужен блок журнала (Ш7д). */
+	private voiceChannelId: string | null = null;
+	/** Кадры голоса — строго по порядку: вход ждёт блок журнала звонка (Ш7д). */
+	private voiceQueue: Promise<void> = Promise.resolve();
+	/** Последний вход и сколько раз его повторили после «журнал ушёл вперёд». */
+	private voiceEntry: {params: GatewayVoiceStateUpdateParams; retries: number} | null = null;
 	/** Звонки в личных каналах (Р283): какие уже сказаны Fluxer. */
 	private readonly calls = new CallTranslator();
 
@@ -499,22 +511,51 @@ export class KitsulanGatewaySocket
 	 */
 	updateVoiceStateExplicit(params: GatewayVoiceStateUpdateParams): boolean {
 		if (this.core === null) return false;
+		const entering =
+			params.channel_id !== null && (!params.connection_id || params.channel_id !== this.voiceChannelId);
+		if (entering) this.voiceEntry = {params, retries: 0};
+		this.queueVoice(params, entering);
+		return true;
+	}
+
+	/**
+	 * Кадр голоса — после предыдущих. Вход — с блоком журнала, если звонок шифруется (Ш7д): блок
+	 * готовится по последнему блоку журнала (`CallE2EE.prepareEntry`).
+	 */
+	private queueVoice(params: GatewayVoiceStateUpdateParams, entering: boolean): void {
 		const guildId = params.guild_id ?? (params.channel_id === null ? (this.voiceGuildId ?? '0') : '0');
 		this.voiceGuildId = params.channel_id === null ? null : guildId;
-		this.send({
-			case: 'updateVoiceState',
-			value: {
-				guildId: snowflake(guildId),
-				channelId: params.channel_id === null ? 0n : snowflake(params.channel_id),
-				connectionId: params.connection_id ? snowflake(params.connection_id) : 0n,
-				selfMute: params.self_mute,
-				selfDeaf: params.self_deaf,
-				selfVideo: params.self_video,
-				selfStream: params.self_stream,
-				watching: watchedConnections(params.viewer_stream_keys),
-			},
+		this.voiceChannelId = params.channel_id;
+		if (params.channel_id === null) {
+			this.voiceEntry = null;
+			CallE2EE.onLeft();
+		}
+		const channelId = params.channel_id === null ? 0n : snowflake(params.channel_id);
+		this.voiceQueue = this.voiceQueue.then(async () => {
+			let e2eBlock = new Uint8Array();
+			if (entering) {
+				try {
+					e2eBlock = new Uint8Array(await CallE2EE.prepareEntry(snowflake(guildId), channelId));
+				} catch (error) {
+					// Отказ скажет ядро: без блока в зашифрованный звонок оно не пустит.
+					this.log.warn('блок журнала звонка не готов', error);
+				}
+			}
+			this.send({
+				case: 'updateVoiceState',
+				value: {
+					guildId: snowflake(guildId),
+					channelId,
+					connectionId: params.connection_id ? snowflake(params.connection_id) : 0n,
+					selfMute: params.self_mute,
+					selfDeaf: params.self_deaf,
+					selfVideo: params.self_video,
+					selfStream: params.self_stream,
+					watching: watchedConnections(params.viewer_stream_keys),
+					e2eBlock,
+				},
+			});
 		});
-		return true;
 	}
 
 	sendVoiceSignal(_params: GatewayVoiceSignalParams): VoiceSignalSendResult {
@@ -731,6 +772,8 @@ export class KitsulanGatewaySocket
 				this.handleSynced(frame.kind.value, byteSize);
 				return;
 			case 'resumed':
+				// Пропущенное за разрыв в журнале звонка — догнать (Ш7д).
+				CallE2EE.onReconnected();
 				this.setState(GatewayState.Connected);
 				this.emits.push(0, null, () => this.emit('resumed', {}));
 				this.pushDispatch({type: 'RESUMED', data: {}}, 0);
@@ -760,6 +803,9 @@ export class KitsulanGatewaySocket
 		LobbyStore.applySynced(synced);
 		// Наследники сообществ (Р288) — тоже своё хранилище.
 		GuildHeirs.applySynced(synced);
+		// Зашифрованный звонок (Ш7д): команды этого инстанса; новая сессия — догнать журнал звонка.
+		CallE2EE.bind(this.rpc());
+		CallE2EE.onReconnected();
 		// Сборка веб-клиента на сервере (Р279) — если страница открыта с этого сервера.
 		ClientUpdate.observeSynced(synced.clientBuild, this.servesPage());
 		// Аватары и баннеры (Р22): билет на `kitsulan:instance` — до READY: Fluxer считает адреса один раз.
@@ -783,8 +829,26 @@ export class KitsulanGatewaySocket
 	}
 
 	private handleEvent(event: Event, byteSize: number): void {
+		// Журнал зашифрованного звонка (Ш7д) — не событие Fluxer.
+		if (event.kind.case === 'callChainUpdated') {
+			CallE2EE.onChainUpdated(event.kind.value);
+			return;
+		}
+		// Вход принят: звонок начинается со своего блока журнала — до того, как Fluxer подключит комнату.
+		if (event.kind.case === 'voiceServerUpdated') {
+			const {guildId, channelId, e2ee} = event.kind.value;
+			CallE2EE.onVoiceServer(guildId, channelId, e2ee);
+		}
 		if (event.kind.case === 'voiceRejected') {
 			const {channelId, reason} = event.kind.value;
+			// Журнал ушёл вперёд, пока готовился блок, — войти снова с новым.
+			const entry = this.voiceEntry;
+			if (reason === VoiceRejectReason.E2E_STALE && entry !== null && entry.retries < E2E_STALE_RETRIES) {
+				entry.retries += 1;
+				this.queueVoice(entry.params, true);
+				return;
+			}
+			CallE2EE.onRejected();
 			const code = VOICE_REJECTS[reason] ?? GatewayErrorCodes.VOICE_TOKEN_FAILED;
 			this.emits.push(0, null, () =>
 				this.emit('gatewayError', {code, message: `голос: отказ ядра в канале ${id(channelId)}`}),

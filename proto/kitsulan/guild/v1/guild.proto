@@ -173,6 +173,10 @@ message Channel {
   // Голосовой канал: битрейт звука, бит/с; не больше
   // `InstanceLimits.max_voice_bitrate`.
   uint32 bitrate = 13;
+  // Голосовой канал: звонок шифруется сквозным шифрованием (Ш7д, Р326) —
+  // ключи знают только участники, ядро и LiveKit — нет. Включает и выключает
+  // тот, у кого есть `manage_channels`; смена заканчивает идущий в канале звонок.
+  bool e2ee = 14;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
   // только метаданные канала.
@@ -575,6 +579,8 @@ message CreateChannelRequest {
   // битрейт (0 — по умолчанию инстанса).
   uint32 user_limit = 10;
   uint32 bitrate = 11;
+  // Только у голосового (Ш7д): сквозное шифрование звонка.
+  bool e2ee = 12;
 }
 
 message CreateChannelResponse {
@@ -597,6 +603,8 @@ message UpdateChannelRequest {
   // Только у голосового (Р261).
   optional uint32 user_limit = 10;
   optional uint32 bitrate = 11;
+  // Только у голосового (Ш7д): смена заканчивает идущий в канале звонок.
+  optional bool e2ee = 12;
 }
 
 message UpdateChannelResponse {

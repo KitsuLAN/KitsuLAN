@@ -17,3 +17,4 @@ desktop/rust/*/target/
 desktop/pkgs/libfluxcore/
 desktop/pkgs/libfluxwebp/
 desktop/pkgs/kitsulan_client_core/
+desktop/pkgs/kitsulan_e2e/

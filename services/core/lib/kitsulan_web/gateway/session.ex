@@ -622,6 +622,15 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, state}
   end
 
+  # Журнал зашифрованного звонка (Ш7д) — мимолётное. Без соединения — ничего: после разрыва клиент
+  # сам догоняет журнал (`voice.v1.GetCallChain`).
+  def handle_info({:call_chain, _view}, %{connection: nil} = state), do: {:noreply, state}
+
+  def handle_info({:call_chain, view}, state) do
+    ephemeral(state, Wire.call_chain_updated(view))
+    {:noreply, state}
+  end
+
   # Звонок в личном канале (Р283) — мимолётное. Без соединения — запомнить канал: после
   # `Resumed` звонок придёт заново целиком (список голоса в нём полный).
   def handle_info({:direct_voice_state, channel_id, _view}, %{connection: nil} = state),

@@ -40640,3 +40640,23 @@ msgstr "Wrong."
 #: src/kitsulan/ErrorTexts.ts
 msgid "Not allowed here."
 msgstr "Not allowed here."
+
+#. Tooltip over the four emoji in the voice panel of an end-to-end encrypted call (KitsuLAN). The emoji are a fingerprint of the current call key; they change when someone joins or leaves.
+#: src/kitsulan/voice/e2ee/CallE2EEEmoji.tsx
+msgid "This call is end-to-end encrypted. Compare these emoji with the other participants: if everyone sees the same ones, nobody, not even the server, can listen in."
+msgstr "This call is end-to-end encrypted. Compare these emoji with the other participants: if everyone sees the same ones, nobody, not even the server, can listen in."
+
+#. Voice panel of an end-to-end encrypted call (KitsuLAN) while the participants exchange the data that produces the four verification emoji.
+#: src/kitsulan/voice/e2ee/CallE2EEEmoji.tsx
+msgid "Checking the encryption key…"
+msgstr "Checking the encryption key…"
+
+#. Voice channel setting (KitsuLAN): turns on end-to-end encryption for calls in this voice channel.
+#: src/kitsulan/voice/e2ee/CallE2EESwitch.tsx
+msgid "End-to-end encrypted calls"
+msgstr "End-to-end encrypted calls"
+
+#. Description under the end-to-end encrypted calls switch in voice channel settings (KitsuLAN). The four emoji are shown to every participant of an encrypted call.
+#: src/kitsulan/voice/e2ee/CallE2EESwitch.tsx
+msgid "Only the participants know the keys: neither the server nor the media server can listen in, which the four emoji in the voice panel confirm. Changing this ends the call in progress."
+msgstr "Only the participants know the keys: neither the server nor the media server can listen in, which the four emoji in the voice panel confirm. Changing this ends the call in progress."

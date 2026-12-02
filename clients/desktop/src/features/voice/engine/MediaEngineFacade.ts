@@ -186,6 +186,7 @@ import {
 } from '@app/features/voice/utils/VoicePermissionUtils';
 import {getActiveVoiceProcessingMode} from '@app/features/voice/utils/VoiceProcessingProfile';
 import type {NativeAudioStartOptions} from '@app/types/electron.d';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {AccountTiers, type TierGatedAction, TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {resolveVerificationNeed} from '@fluxer/constants/src/AccountTierRules';
 import {ME} from '@fluxer/constants/src/AppConstants';
@@ -892,6 +893,9 @@ class MediaEngineFacade extends Store {
 	}
 
 	private initializeE2EEStatusSync(): void {
+		// KitsuLAN: шифрование комнаты включается при подключении и не выключается молча (Ш7д, Р324):
+		// без поддержки в зашифрованный звонок ядро не пускает.
+		if (KitsulanCapabilities.callE2EE) return;
 		let previousRoom: Room | null = null;
 		let previousStatus: ChannelE2EEStatus | null = null;
 		const syncE2EEStatus = () => {
