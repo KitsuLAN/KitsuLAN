@@ -1,0 +1,39 @@
+# Цели cargo-fuzz для kitsulan-e2e: разбор и применение блоков, рассылки проверки, расшифровка
+# пакетов. Вне рабочего пространства (как фаззинг Markdown-парсера): `cargo +nightly fuzz run
+# <цель>` из этого каталога.
+[package]
+name = "kitsulan_e2e_fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+kitsulan-e2e = { path = ".." }
+libfuzzer-sys = "0.4.13"
+
+[[bin]]
+name = "block"
+path = "fuzz_targets/block.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "broadcast"
+path = "fuzz_targets/broadcast.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "packet"
+path = "fuzz_targets/packet.rs"
+test = false
+doc = false
+bench = false

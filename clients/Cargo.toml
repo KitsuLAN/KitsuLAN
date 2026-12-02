@@ -11,8 +11,9 @@ members = [
 	"native/macos-input-hook",
 	"native/windows-input-hook",
 	"tauri",
+	"e2e",
 ]
-exclude = ["packages/markdown_parser/rust/fuzz"]
+exclude = ["packages/markdown_parser/rust/fuzz", "e2e/fuzz"]
 
 [profile.release]
 lto = "fat"
