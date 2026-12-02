@@ -279,8 +279,16 @@ defmodule Kitsulan.Identity.Passkeys do
         else: where(query, [c], is_nil(c.user_id))
 
     case Repo.delete_all(query) do
-      {1, _} -> :ok
-      {0, _} -> {:error, Error.new(:unauthenticated, "Время на ключ вышло — попробуйте ещё раз")}
+      {1, _} ->
+        :ok
+
+      # Вызов истёк или потрачен. Вход без сессии — не впустили (UNAUTHENTICATED); регистрация и
+      # подтверждение идут при живой сессии — ей 401 нельзя (`Kitsulan.Error`).
+      {0, _} when purpose == :login ->
+        {:error, Error.new(:unauthenticated, "Время на ключ вышло — попробуйте ещё раз")}
+
+      {0, _} ->
+        {:error, Error.new(:failed_precondition, "Время на ключ вышло — попробуйте ещё раз")}
     end
   end
 

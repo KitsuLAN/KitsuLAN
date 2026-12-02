@@ -176,7 +176,9 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
       call(conn, @identity, "DisableTotp", %Id.DisableTotpRequest{code: c}, token: ctx.user)
     end
 
-    assert {:error, "unauthenticated", _, _} = disable.("000000")
+    assert {:error, "permission_denied", %{field_violations: [%{field: "code"}]}, _} =
+             disable.("000000")
+
     rewind(ctx.user_id)
     assert {:ok, _} = disable.(code(secret))
     assert {:error, "not_found", _, _} = disable.(code(secret))

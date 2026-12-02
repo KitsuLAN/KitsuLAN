@@ -112,7 +112,9 @@ defmodule KitsulanWeb.Rpc.PasskeyFlowTest do
                conn,
                @identity,
                "RegisterPasskey",
-               %{request | confirmation: {:password, "пароль-лисы"}}, token: ctx.user)
+               %{request | confirmation: {:password, "пароль-лисы"}},
+               token: ctx.user
+             )
 
     assert credential.kind == :CREDENTIAL_KIND_PASSKEY
     assert credential.label == "Ноутбук"
@@ -152,12 +154,14 @@ defmodule KitsulanWeb.Rpc.PasskeyFlowTest do
                token: ctx.user
              )
 
-    assert {:error, "unauthenticated", _, _} =
+    assert {:error, "failed_precondition", _, _} =
              call(
                conn,
                @identity,
                "RegisterPasskey",
-               %{request | confirmation: {:password, "пароль-лисы"}}, token: ctx.user)
+               %{request | confirmation: {:password, "пароль-лисы"}},
+               token: ctx.user
+             )
   end
 
   test "вход без имени: сессия без кода из приложения; вызов — один раз; копия ключа — отказ",

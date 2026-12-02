@@ -99,9 +99,13 @@ const text = (request: BridgeRequest, key: string): string => {
 /** Ошибка кода из приложения или поля формы ядра → ошибка у поля формы Fluxer (Ш5.5а). */
 function totpError(request: BridgeRequest, error: unknown): unknown {
 	if (!(error instanceof ConnectError)) return error;
-	if (error.code === Code.PermissionDenied) return invalidForm(request, 'password', 'Неверный пароль');
-	if (error.code === Code.Unauthenticated || error.code === Code.InvalidArgument) {
-		const violation = kitsulanError(error)?.fieldViolations[0];
+	const violation = kitsulanError(error)?.fieldViolations[0];
+	if (error.code === Code.PermissionDenied) {
+		// Неверный код при выключении — у поля `code`; иначе не подошло подтверждение паролем.
+		if (violation?.field === 'code') return invalidForm(request, 'code', violation.description);
+		return invalidForm(request, 'password', 'Неверный пароль');
+	}
+	if (error.code === Code.InvalidArgument) {
 		return invalidForm(request, 'code', violation?.description || kitsulanError(error)?.message || error.rawMessage);
 	}
 	return error;
