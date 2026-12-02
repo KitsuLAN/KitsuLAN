@@ -1,7 +1,7 @@
 defmodule Kitsulan.Identity.Credential do
   @moduledoc """
   Способ входа. Пароль хранится строкой Argon2id; секрет TOTP (Ш5.5а) — base32 открыто, как ключ
-  инстанса: хешем его не проверить.
+  инстанса: хешем его не проверить; passkey (Ш5.5) — открытый ключ, секрета у ядра нет.
   """
   use Kitsulan.Schema
 
@@ -26,6 +26,11 @@ defmodule Kitsulan.Identity.Credential do
 
     # TOTP: последний принятый шаг (30 с) — код этого шага и раньше второй раз не проходит (Р153).
     field :totp_step, :integer
+
+    # Passkey (Ш5.5): id ключа у браузера, открытый ключ COSE в CBOR, счётчик подписей.
+    field :passkey_id, :binary
+    field :public_key, :binary, redact: true
+    field :sign_count, :integer, default: 0
     timestamps()
   end
 end

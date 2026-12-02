@@ -20,6 +20,7 @@ defmodule Kitsulan.Common.V1.ErrorCode do
   field :ERROR_CODE_LIMIT_EXCEEDED, 8
   field :ERROR_CODE_UNAVAILABLE, 9
   field :ERROR_CODE_INTERNAL, 10
+  field :ERROR_CODE_FAILED_PRECONDITION, 11
 end
 
 defmodule Kitsulan.Common.V1.RateLimitScope do
@@ -129,6 +130,7 @@ defmodule Kitsulan.Common.V1.InstanceInfo do
   field :description, 3, type: :string
   field :icon_blake3, 4, type: :bytes, json_name: "iconBlake3"
   field :background_blake3, 5, type: :bytes, json_name: "backgroundBlake3"
+  field :passkeys, 6, type: :bool
 end
 
 defmodule Kitsulan.Common.V1.PublicImage do

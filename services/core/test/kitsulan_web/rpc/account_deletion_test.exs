@@ -24,9 +24,11 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
 
   defp delete_account(conn, token, password),
     do:
-      call(conn, @identity, "DeleteAccount", %Id.DeleteAccountRequest{password: password},
-        token: token
-      )
+      call(
+        conn,
+        @identity,
+        "DeleteAccount",
+        %Id.DeleteAccountRequest{confirmation: {:password, password}}, token: token)
 
   defp login(conn, username, password) do
     request = %Id.LoginRequest{username: username, password: password, device_name: "тест"}

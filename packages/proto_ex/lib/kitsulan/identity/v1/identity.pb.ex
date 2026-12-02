@@ -175,6 +175,7 @@ defmodule Kitsulan.Identity.V1.Credential do
   field :can_login, 4, type: :bool, json_name: "canLogin"
   field :can_recover, 5, type: :bool, json_name: "canRecover"
   field :last_used_at_ms, 6, type: :int64, json_name: "lastUsedAtMs"
+  field :created_at_ms, 7, type: :int64, json_name: "createdAtMs"
 end
 
 defmodule Kitsulan.Identity.V1.LinkedAccount do
@@ -383,7 +384,10 @@ defmodule Kitsulan.Identity.V1.RegenerateRecoveryCodesRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :password, 1, type: :string
+  oneof :confirmation, 0
+
+  field :password, 1, type: :string, oneof: 0
+  field :passkey, 2, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
 end
 
 defmodule Kitsulan.Identity.V1.RegenerateRecoveryCodesResponse do
@@ -401,9 +405,12 @@ defmodule Kitsulan.Identity.V1.EnableTotpRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
+  oneof :confirmation, 0
+
   field :secret, 1, type: :string
   field :code, 2, type: :string
-  field :password, 3, type: :string
+  field :password, 3, type: :string, oneof: 0
+  field :passkey, 4, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
 end
 
 defmodule Kitsulan.Identity.V1.EnableTotpResponse do
@@ -554,7 +561,10 @@ defmodule Kitsulan.Identity.V1.DeleteAccountRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :password, 1, type: :string
+  oneof :confirmation, 0
+
+  field :password, 1, type: :string, oneof: 0
+  field :passkey, 2, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
 end
 
 defmodule Kitsulan.Identity.V1.DeleteAccountResponse do
@@ -586,7 +596,10 @@ defmodule Kitsulan.Identity.V1.ChangePasswordRequest do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :current_password, 1, type: :string, json_name: "currentPassword"
+  oneof :confirmation, 0
+
+  field :current_password, 1, type: :string, json_name: "currentPassword", oneof: 0
+  field :passkey, 3, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
   field :new_password, 2, type: :string, json_name: "newPassword"
 end
 
@@ -746,4 +759,189 @@ defmodule Kitsulan.Identity.V1.DenyLoginHandoffResponse do
     full_name: "kitsulan.identity.v1.DenyLoginHandoffResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.PasskeyAssertion do
+  @moduledoc """
+  Ответ ключа на вызов ядра (WebAuthn `AuthenticatorAssertionResponse`): байты
+  как их отдал браузер.
+  --- Passkey (Ш5.5, Р29) ---
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PasskeyAssertion",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :challenge, 1, type: :bytes
+  field :credential_id, 2, type: :bytes, json_name: "credentialId"
+  field :client_data_json, 3, type: :bytes, json_name: "clientDataJson"
+  field :authenticator_data, 4, type: :bytes, json_name: "authenticatorData"
+  field :signature, 5, type: :bytes
+  field :user_handle, 6, type: :bytes, json_name: "userHandle"
+end
+
+defmodule Kitsulan.Identity.V1.PasskeyRequestOptions do
+  @moduledoc """
+  Варианты для `navigator.credentials.get`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PasskeyRequestOptions",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :challenge, 1, type: :bytes
+  field :rp_id, 2, type: :string, json_name: "rpId"
+  field :timeout_ms, 3, type: :uint32, json_name: "timeoutMs"
+  field :allow_credential_ids, 4, repeated: true, type: :bytes, json_name: "allowCredentialIds"
+end
+
+defmodule Kitsulan.Identity.V1.GetPasskeyRegistrationOptionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetPasskeyRegistrationOptionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetPasskeyRegistrationOptionsResponse do
+  @moduledoc """
+  Варианты для `navigator.credentials.create`: ключ, который хранит себя сам
+  (resident key), с проверкой человека, без аттестации.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetPasskeyRegistrationOptionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :challenge, 1, type: :bytes
+  field :rp_id, 2, type: :string, json_name: "rpId"
+  field :rp_name, 3, type: :string, json_name: "rpName"
+  field :user_handle, 4, type: :bytes, json_name: "userHandle"
+  field :user_name, 5, type: :string, json_name: "userName"
+  field :user_display_name, 6, type: :string, json_name: "userDisplayName"
+  field :timeout_ms, 7, type: :uint32, json_name: "timeoutMs"
+
+  field :exclude_credential_ids, 8,
+    repeated: true,
+    type: :bytes,
+    json_name: "excludeCredentialIds"
+end
+
+defmodule Kitsulan.Identity.V1.RegisterPasskeyRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RegisterPasskeyRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :confirmation, 0
+
+  field :challenge, 1, type: :bytes
+  field :client_data_json, 2, type: :bytes, json_name: "clientDataJson"
+  field :attestation_object, 3, type: :bytes, json_name: "attestationObject"
+  field :label, 4, type: :string
+  field :password, 5, type: :string, oneof: 0
+  field :passkey, 6, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
+end
+
+defmodule Kitsulan.Identity.V1.RegisterPasskeyResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RegisterPasskeyResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :credential, 1, type: Kitsulan.Identity.V1.Credential
+end
+
+defmodule Kitsulan.Identity.V1.RenamePasskeyRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RenamePasskeyRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :credential_id, 1, type: :fixed64, json_name: "credentialId"
+  field :label, 2, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.RenamePasskeyResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RenamePasskeyResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :credential, 1, type: Kitsulan.Identity.V1.Credential
+end
+
+defmodule Kitsulan.Identity.V1.DeletePasskeyRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DeletePasskeyRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :confirmation, 0
+
+  field :credential_id, 1, type: :fixed64, json_name: "credentialId"
+  field :password, 2, type: :string, oneof: 0
+  field :passkey, 3, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
+end
+
+defmodule Kitsulan.Identity.V1.DeletePasskeyResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DeletePasskeyResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetPasskeyLoginOptionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetPasskeyLoginOptionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetPasskeyLoginOptionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetPasskeyLoginOptionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :options, 1, type: Kitsulan.Identity.V1.PasskeyRequestOptions
+end
+
+defmodule Kitsulan.Identity.V1.LoginWithPasskeyRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LoginWithPasskeyRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :assertion, 1, type: Kitsulan.Identity.V1.PasskeyAssertion
+  field :device_name, 2, type: :string, json_name: "deviceName"
+  field :client, 3, type: Kitsulan.Common.V1.ClientInfo
+end
+
+defmodule Kitsulan.Identity.V1.LoginWithPasskeyResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.LoginWithPasskeyResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :session, 2, type: Kitsulan.Identity.V1.Session
+end
+
+defmodule Kitsulan.Identity.V1.GetPasskeyConfirmOptionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetPasskeyConfirmOptionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetPasskeyConfirmOptionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetPasskeyConfirmOptionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :options, 1, type: Kitsulan.Identity.V1.PasskeyRequestOptions
 end

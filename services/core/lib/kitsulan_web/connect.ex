@@ -31,6 +31,7 @@ defmodule KitsulanWeb.Connect do
   @codes %{
     invalid_argument: {"invalid_argument", 400, :ERROR_CODE_INVALID_ARGUMENT},
     limit_exceeded: {"failed_precondition", 400, :ERROR_CODE_LIMIT_EXCEEDED},
+    failed_precondition: {"failed_precondition", 400, :ERROR_CODE_FAILED_PRECONDITION},
     unauthenticated: {"unauthenticated", 401, :ERROR_CODE_UNAUTHENTICATED},
     permission_denied: {"permission_denied", 403, :ERROR_CODE_PERMISSION_DENIED},
     not_found: {"not_found", 404, :ERROR_CODE_NOT_FOUND},

@@ -41,7 +41,7 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
     request = %Id.EnableTotpRequest{
       secret: Totp.encode_secret(secret),
       code: code,
-      password: password
+      confirmation: {:password, password}
     }
 
     call(conn, @identity, "EnableTotp", request, token: token)
@@ -78,7 +78,11 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
     assert {:error, "invalid_argument", %{field_violations: [%{field: "code"}]}, _} =
              enable(conn, ctx.user, secret, "000000")
 
-    short = %Id.EnableTotpRequest{secret: "ABCDEF", code: "123456", password: "пароль-лисы"}
+    short = %Id.EnableTotpRequest{
+      secret: "ABCDEF",
+      code: "123456",
+      confirmation: {:password, "пароль-лисы"}
+    }
 
     assert {:error, "invalid_argument", %{field_violations: [%{field: "secret"}]}, _} =
              call(conn, @identity, "EnableTotp", short, token: ctx.user)
@@ -151,7 +155,7 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
     {:ok, %{second_factor: %{ticket: ticket}}} = login(conn)
 
     change = %Id.ChangePasswordRequest{
-      current_password: "пароль-лисы",
+      confirmation: {:current_password, "пароль-лисы"},
       new_password: "новый-пароль-лисы"
     }
 

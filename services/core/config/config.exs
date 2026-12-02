@@ -17,7 +17,10 @@ config :kitsulan,
   data_dir: Path.expand("../tmp/data", __DIR__),
   # Источники точного времени для сверки часов (Р296): три разных поставщика, медиана ответивших.
   # В релизе — KITSULAN_TIME_SOURCES (`off` — не сверять), config/runtime.exs.
-  time_sources: ["ru.pool.ntp.org", "time.cloudflare.com", "ntp.ix.ru"]
+  time_sources: ["ru.pool.ntp.org", "time.cloudflare.com", "ntp.ix.ru"],
+  # Passkey (Ш5.5): имя инстанса и страницы, с которых спрашивают ключ; в релизе — по KITSULAN_HOST и
+  # KITSULAN_ORIGINS, config/runtime.exs; nil — ключей нет (инстанс по голому IP).
+  passkeys: [rp_id: "localhost", origins: ["http://localhost:3000", "http://localhost:4000"]]
 
 # Configure the endpoint
 config :kitsulan, KitsulanWeb.Endpoint,

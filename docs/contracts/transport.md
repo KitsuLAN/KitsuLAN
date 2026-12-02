@@ -50,6 +50,7 @@ Idempotency-Key:          <ключ>                    для создающи�
 |---|---|---|
 | `INVALID_ARGUMENT` | `invalid_argument` | 400 |
 | `LIMIT_EXCEEDED` | `failed_precondition` | 400 |
+| `FAILED_PRECONDITION` | `failed_precondition` | 400 |
 | `UNAUTHENTICATED` | `unauthenticated` | 401 |
 | `PERMISSION_DENIED` | `permission_denied` | 403 |
 | `NOT_FOUND` | `not_found` | 404 |

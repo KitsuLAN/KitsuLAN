@@ -64,6 +64,9 @@ services:
       DATABASE_URL: ecto://kitsulan_app:${KITSULAN_DB_APP_PASSWORD:-kitsulan_app}@postgres/kitsulan
       MIGRATION_DATABASE_URL: ecto://kitsulan:${KITSULAN_DB_PASSWORD:-kitsulan}@postgres/kitsulan
       PHX_HOST: ${KITSULAN_HOST:-localhost}
+      # Passkey (Ш5.5): с каких страниц, кроме самого инстанса, спрашивают ключ — веб-клиент на своём
+      # адресе (разработка). Ключи — по имени инстанса; по голому IP их нет.
+      KITSULAN_ORIGINS: ${KITSULAN_ORIGINS:-}
       # Адрес клиента — из заголовка края, и только от него (Ш7б).
       KITSULAN_TRUSTED_PROXIES: edge
       KITSULAN_NODE_ID: "0"

@@ -232,7 +232,10 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		const next = bodyOf(request).new_password;
 		if (typeof next !== 'string') throw invalidForm(request, 'new_password', 'Нужен новый пароль');
 		await request.api.identity
-			.changePassword({currentPassword: password, newPassword: next}, {signal: request.signal})
+			.changePassword(
+				{confirmation: {case: 'currentPassword', value: password}, newPassword: next},
+				{signal: request.signal},
+			)
 			.catch((error: unknown) => {
 				throw passwordError(request, error);
 			});
@@ -258,7 +261,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/users/@me/recovery-codes', async (request) => {
 		const password = currentPassword(request);
 		const response = await request.api.identity
-			.regenerateRecoveryCodes({password}, {signal: request.signal})
+			.regenerateRecoveryCodes({confirmation: {case: 'password', value: password}}, {signal: request.signal})
 			.catch((error: unknown) => {
 				throw passwordError(request, error);
 			});
@@ -272,7 +275,14 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/users/@me/mfa/totp/enable', async (request) => {
 		const password = currentPassword(request);
 		const response = await request.api.identity
-			.enableTotp({secret: text(request, 'secret'), code: text(request, 'code'), password}, {signal: request.signal})
+			.enableTotp(
+				{
+					secret: text(request, 'secret'),
+					code: text(request, 'code'),
+					confirmation: {case: 'password', value: password},
+				},
+				{signal: request.signal},
+			)
 			.catch((error: unknown) => {
 				throw totpError(request, error);
 			});
@@ -286,7 +296,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/users/@me/delete', async (request) => {
 		const password = currentPassword(request);
 		const response = await request.api.identity
-			.deleteAccount({password}, {signal: request.signal})
+			.deleteAccount({confirmation: {case: 'password', value: password}}, {signal: request.signal})
 			.catch((error: unknown) => {
 				throw deletionError(request, error);
 			});
@@ -313,7 +323,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		}
 		const password = currentPassword(request);
 		const response = await request.api.identity
-			.regenerateRecoveryCodes({password}, {signal: request.signal})
+			.regenerateRecoveryCodes({confirmation: {case: 'password', value: password}}, {signal: request.signal})
 			.catch((error: unknown) => {
 				throw passwordError(request, error);
 			});

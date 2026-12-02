@@ -533,9 +533,9 @@ defmodule KitsulanWeb.Gateway.Session do
     emit(%{state | custom_status: custom}, Wire.user_settings_updated(setting))
   end
 
-  # Вход с кодом из приложения включили или выключили (Ш5.5а) — PubSub `user:<id>`.
-  def handle_info({:account_security_changed, totp_enabled}, state),
-    do: emit(state, Wire.account_security_updated(totp_enabled))
+  # Способы входа изменились (код из приложения, ключи; Ш5.5а, Ш5.5) — PubSub `user:<id>`.
+  def handle_info({:account_security_changed, security}, state),
+    do: emit(state, Wire.account_security_updated(security))
 
   # Новое устройство вошло с подтверждением с другого (Ш5.5) — мимолётное, кроме подтвердившей сессии
   # и самого нового устройства.
@@ -770,8 +770,9 @@ defmodule KitsulanWeb.Gateway.Session do
       blocks: blocks,
       direct: direct,
       users: Messages.Store.users(Enum.uniq(people)),
-      # Вход с кодом из приложения (Ш5.5а) — всегда, видно только самому человеку.
-      totp_enabled: Kitsulan.Identity.SecondFactor.enabled?(user_id)
+      # Способы входа: код из приложения (Ш5.5а) и ключи (Ш5.5) — всегда, видно только самому
+      # человеку.
+      security: Kitsulan.Identity.security(user_id)
     }
   end
 

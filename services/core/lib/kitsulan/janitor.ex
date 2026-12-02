@@ -66,7 +66,9 @@ defmodule Kitsulan.Janitor do
       # Сообщества отсутствующих и отключённых владельцев — наследникам (Р288).
       guilds_inherited: Kitsulan.Guilds.Heirs.sweep(),
       # Просьбы войти с другого устройства после срока (Ш5.5).
-      login_handoffs: Kitsulan.Identity.Handoff.sweep()
+      login_handoffs: Kitsulan.Identity.Handoff.sweep(),
+      # …и вызовы ключей (Ш5.5).
+      passkey_challenges: Kitsulan.Identity.Passkeys.sweep()
     }
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())

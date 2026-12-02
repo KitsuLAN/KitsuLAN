@@ -177,6 +177,23 @@ if config_env() == :prod do
 
   config :kitsulan, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
+  # Passkey (Ш5.5, Р29): RP ID — имя инстанса, ключ привязан к нему; по голому IP ключей нет. Страницы,
+  # с которых спрашивают ключ, — сам инстанс и `KITSULAN_ORIGINS` (веб-клиент на своём адресе).
+  passkey_origins =
+    System.get_env("KITSULAN_ORIGINS", "")
+    |> String.split(",", trim: true)
+    |> Enum.map(&String.trim/1)
+
+  config :kitsulan,
+         :passkeys,
+         (case :inet.parse_address(String.to_charlist(host)) do
+            {:ok, _ip} ->
+              nil
+
+            {:error, _} ->
+              [rp_id: host, origins: Enum.uniq(["https://#{host}" | passkey_origins])]
+          end)
+
   config :kitsulan, KitsulanWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [
