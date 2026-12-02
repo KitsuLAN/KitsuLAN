@@ -174,8 +174,12 @@ defmodule Kitsulan.Guilds.Server do
   @impl true
   def init(guild_id) do
     case State.load(guild_id) do
-      {:ok, state} -> {:ok, %{state | online: online(state)}, @idle_ms}
-      :not_found -> :ignore
+      {:ok, state} ->
+        Kitsulan.Messages.Store.catch_up_guild(guild_id)
+        {:ok, %{state | online: online(state)}, @idle_ms}
+
+      :not_found ->
+        :ignore
     end
   end
 

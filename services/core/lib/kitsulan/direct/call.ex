@@ -159,7 +159,7 @@ defmodule Kitsulan.Direct.Call do
           })
 
         ReadStates.mark_read!(nil, me.user_id, channel_id, message.id)
-        ReadStates.add_mention!(nil, %{peer.user_id => peer.joined_at}, channel_id)
+        ReadStates.add_mention!(nil, %{peer.user_id => peer}, channel_id)
         {message, pts}
       end)
 

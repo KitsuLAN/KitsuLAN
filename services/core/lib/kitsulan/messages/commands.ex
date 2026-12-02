@@ -321,7 +321,7 @@ defmodule Kitsulan.Messages.Commands do
         Holds.record!(message, guild_id)
         ReadStates.mark_read!(guild_id, actor, channel_id, message.id)
 
-        joined = Map.new(notified, &{&1, state.members[&1].joined_at})
+        joined = Map.new(notified, &{&1, state.members[&1]})
         ReadStates.add_mention!(guild_id, joined, channel_id)
         {message, pts}
       end)

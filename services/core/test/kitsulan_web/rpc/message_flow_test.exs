@@ -272,11 +272,34 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
 
     assert Enum.map(Enum.take(page.messages, -3), & &1.content) ==
              ["раньше", "позже", "ещё позже"]
+  end
 
-    # Генератор узла теперь впереди часов: ждём, пока часы догонят, — иначе следующий тест получит
-    # id «из будущего» (сообщение до вступления окажется после отметки вступления).
-    lead = Snowflake.parse(third.message.message_id).unix_ms - System.os_time(:millisecond)
-    Process.sleep(max(lead + 1, 0))
+  # Р313: генератор узла впереди часов (догнал id базы, часы ушли назад) кладёт id подряд в одну
+  # миллисекунду; вступление — рубеж генератора, а не часы.
+  test "генератор впереди часов — сообщения до вступления прочитаны", %{conn: conn} = ctx do
+    Snowflake.advance_past(Snowflake.compose(System.os_time(:millisecond) + 200, 0, 0))
+    {:ok, _} = send_message(conn, ctx, ctx.owner, "впереди часов")
+
+    {:ok, %{invite: invite}} =
+      call(
+        conn,
+        "kitsulan.guild.v1.GuildService",
+        "CreateInvite",
+        %G.CreateInviteRequest{guild_id: ctx.guild_id},
+        token: ctx.owner
+      )
+
+    register = %Id.RegisterRequest{
+      username: "wolf",
+      password: "пароль-волка",
+      instance_invite: invite.code
+    }
+
+    {:ok, wolf} = call(conn, "kitsulan.identity.v1.IdentityService", "Register", register)
+    assert %{unread_count: 0} = read_state(conn, ctx, wolf.session.token)
+
+    {:ok, _} = send_message(conn, ctx, ctx.owner, "после вступления")
+    assert %{unread_count: 1} = read_state(conn, ctx, wolf.session.token)
   end
 
   test "выход из сообщества уносит прочитанное", %{conn: conn} = ctx do

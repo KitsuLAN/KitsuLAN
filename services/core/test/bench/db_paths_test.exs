@@ -294,7 +294,7 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
     Repo.query!(@history_function)
 
     {:ok, state} = Guilds.state(ctx.guild_id)
-    joined = state.members[ctx.user_id].joined_at
+    joined = state.members[ctx.user_id]
     joined_read = ReadStates.default_last_read(joined)
 
     IO.puts("\n== отправка: транзакция ядра против функции (упоминание и ответ)\n")

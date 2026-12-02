@@ -27,8 +27,15 @@ defmodule Kitsulan.Messages.ReadStates do
   Отсчёт по умолчанию: всё, что создано начиная с миллисекунды вступления, —
   непрочитанное. Поэтому на единицу меньше `compose(ms, 0, 0)`: первое
   сообщение той же миллисекунды (узел 0, счётчик 0) имеет ровно этот id.
+  Участник сообщества — от рубежа вступления (`joined_id`,
+  `Snowflake.fence/0`, Р313): id сообщений могут опережать часы. Личный
+  канал — от времени: до открытия в нём сообщений нет.
   """
-  @spec default_last_read(DateTime.t()) :: non_neg_integer()
+  @spec default_last_read(Kitsulan.Guilds.Member.t() | %{joined_at: DateTime.t()} | DateTime.t()) ::
+          non_neg_integer()
+  def default_last_read(%Kitsulan.Guilds.Member{joined_id: joined_id}), do: joined_id - 1
+  def default_last_read(%{joined_at: %DateTime{} = joined_at}), do: default_last_read(joined_at)
+
   def default_last_read(%DateTime{} = joined_at) do
     ms = max(DateTime.to_unix(joined_at, :millisecond), Snowflake.epoch_ms() + 1)
     Snowflake.compose(ms, 0, 0) - 1
@@ -65,19 +72,20 @@ defmodule Kitsulan.Messages.ReadStates do
   end
 
   @doc """
-  +1 упоминание каждому из `joined` (пользователь → когда вступил); строки
-  нет — создаётся с отсчётом от вступления.
+  +1 упоминание каждому из `joined` (пользователь → участник сообщества или
+  личного канала, `default_last_read/1`); строки нет — создаётся с отсчётом
+  от вступления.
   """
   def add_mention!(_guild_id, joined, _channel_id) when map_size(joined) == 0, do: :ok
 
   def add_mention!(guild_id, joined, channel_id) do
     rows =
-      for {user_id, joined_at} <- joined do
+      for {user_id, member} <- joined do
         %{
           user_id: user_id,
           channel_id: channel_id,
           guild_id: guild_id,
-          last_read_message_id: default_last_read(joined_at),
+          last_read_message_id: default_last_read(member),
           mention_count: 1
         }
       end
@@ -150,7 +158,7 @@ defmodule Kitsulan.Messages.ReadStates do
     %ReadState{
       user_id: user_id,
       channel_id: channel_id,
-      last_read_message_id: default_last_read(member.joined_at),
+      last_read_message_id: default_last_read(member),
       mention_count: 0
     }
   end
