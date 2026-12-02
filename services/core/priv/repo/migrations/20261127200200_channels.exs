@@ -52,6 +52,25 @@ defmodule Kitsulan.Repo.Migrations.Channels do
       add :deny, :bigint, null: false, default: 0
     end
 
+    # Цель — роль или участник (Р311): из пары `target`/`target_id` — вычисляемые `role_id` и `user_id`
+    # с внешними ключами. Удаление роли или человека уносит их переопределения каскадом; несуществующую
+    # цель база не примет.
+    create constraint(:permission_overwrites, :target, check: "target IN (1, 2)")
+
+    execute(
+      """
+      ALTER TABLE permission_overwrites
+        ADD COLUMN role_id bigint GENERATED ALWAYS AS (CASE WHEN target = 1 THEN target_id END) STORED
+          REFERENCES roles (id) ON DELETE CASCADE,
+        ADD COLUMN user_id bigint GENERATED ALWAYS AS (CASE WHEN target = 2 THEN target_id END) STORED
+          REFERENCES users (id) ON DELETE CASCADE
+      """,
+      "ALTER TABLE permission_overwrites DROP COLUMN role_id, DROP COLUMN user_id"
+    )
+
+    create index(:permission_overwrites, [:role_id], where: "role_id IS NOT NULL")
+    create index(:permission_overwrites, [:user_id], where: "user_id IS NOT NULL")
+
     create table(:guild_invites, primary_key: false) do
       add :code, :text, primary_key: true
       add :guild_id, references(:guilds, type: :bigint, on_delete: :delete_all), null: false

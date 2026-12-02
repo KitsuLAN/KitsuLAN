@@ -629,8 +629,20 @@ defmodule Kitsulan.Guilds.Commands do
           {id, %{m | role_ids: List.delete(m.role_ids, role.id)}}
         end)
 
-      {:ok, :deleted, %{state | roles: roles, members: members},
-       [{:role_deleted, role.id}, :permissions_changed]}
+      # Переопределения роли база удалила каскадом (Р311) — и в памяти их больше нет.
+      touched =
+        for {_id, channel} <- state.channels,
+            Enum.any?(channel.overwrites, &same_target?(&1, :role, role.id)),
+            do: %{
+              channel
+              | overwrites: Enum.reject(channel.overwrites, &same_target?(&1, :role, role.id))
+            }
+
+      channels = Enum.reduce(touched, state.channels, &Map.put(&2, &1.id, &1))
+
+      {:ok, :deleted, %{state | roles: roles, members: members, channels: channels},
+       [{:role_deleted, role.id}] ++
+         Enum.map(touched, &{:channel_updated, &1}) ++ [:permissions_changed]}
     end
   end
 
