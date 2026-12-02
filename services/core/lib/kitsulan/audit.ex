@@ -134,11 +134,13 @@ defmodule Kitsulan.Audit do
     name
   end
 
-  @doc "Убрать записи старше `days` дней; сколько убрано."
-  @spec sweep(pos_integer()) :: non_neg_integer()
-  def sweep(days) do
-    before = DateTime.add(DateTime.utc_now(), -days * 86_400, :second)
-    {count, _} = Repo.delete_all(from a in "audit_log", where: a.inserted_at < ^before)
+  @doc """
+  Убрать записи старше срока из настроек инстанса (Р149) — функцией базы `sweep_audit_log` (Р314):
+  удалять из журнала рабочая роль ядра не может, а записи моложе суток функция не трогает. Сколько убрано.
+  """
+  @spec sweep() :: non_neg_integer()
+  def sweep do
+    %{rows: [[count]]} = Repo.query!("SELECT sweep_audit_log()")
     count
   end
 end

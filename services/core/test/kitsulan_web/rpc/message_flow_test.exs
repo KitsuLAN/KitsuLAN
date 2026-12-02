@@ -232,9 +232,11 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     # в голове потока.
     long_ago = DateTime.add(DateTime.utc_now(), -31 * 86_400, :second)
 
-    Repo.update_all(from(c in Change, where: c.channel_id == ^ctx.channel_id and c.pts < 4),
-      set: [inserted_at: long_ago]
-    )
+    Kitsulan.DataCase.as_owner(fn ->
+      Repo.update_all(from(c in Change, where: c.channel_id == ^ctx.channel_id and c.pts < 4),
+        set: [inserted_at: long_ago]
+      )
+    end)
 
     assert %{changes: 3} = Kitsulan.Janitor.sweep()
     assert Repo.get(Kitsulan.Messages.ChannelState, ctx.channel_id).horizon_pts == 3
@@ -251,10 +253,12 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     {:ok, first} = send_message(conn, ctx, ctx.owner, "раньше")
     ahead = Snowflake.compose(Snowflake.parse(first.message.message_id).unix_ms + 200, 5, 7)
 
-    Repo.update_all(
-      from(s in Kitsulan.Messages.ChannelState, where: s.channel_id == ^ctx.channel_id),
-      set: [last_issued_id: ahead]
-    )
+    Kitsulan.DataCase.as_owner(fn ->
+      Repo.update_all(
+        from(s in Kitsulan.Messages.ChannelState, where: s.channel_id == ^ctx.channel_id),
+        set: [last_issued_id: ahead]
+      )
+    end)
 
     {:ok, second} = send_message(conn, ctx, ctx.owner, "позже")
 
@@ -562,13 +566,15 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
   test "уборка удаляет журнал старше срока инстанса", ctx do
     old = DateTime.add(DateTime.utc_now(), -31 * 86_400, :second)
 
-    Repo.insert!(%Change{
-      channel_id: ctx.channel_id,
-      pts: 1_000,
-      op: :upsert,
-      message_ids: [1],
-      inserted_at: old
-    })
+    Kitsulan.DataCase.as_owner(fn ->
+      Repo.insert!(%Change{
+        channel_id: ctx.channel_id,
+        pts: 1_000,
+        op: :upsert,
+        message_ids: [1],
+        inserted_at: old
+      })
+    end)
 
     assert %{changes: removed} = Kitsulan.Janitor.sweep()
     assert removed >= 1

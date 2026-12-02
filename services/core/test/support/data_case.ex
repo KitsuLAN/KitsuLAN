@@ -38,6 +38,29 @@ defmodule Kitsulan.DataCase do
   def setup_sandbox(tags) do
     pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Kitsulan.Repo, shared: not tags[:async])
     on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+
+    # Ядро работает рабочей ролью (Р314) — и тесты тоже: так весь набор проверяет, что её прав хватает.
+    # Владельцем — только тесты с меткой `:owner`, которые сами кладут данные в таблицы потока канала.
+    unless tags[:owner], do: Kitsulan.Repo.query!("SET LOCAL ROLE #{app_role()}")
+  end
+
+  @doc """
+  Данные теста в таблицы потока канала — владельцем базы, дальше снова рабочей ролью (Р314): так
+  проверяемое действие (уборка, догонка, квоты) идёт с правами ядра.
+  """
+  def as_owner(fun) do
+    Kitsulan.Repo.query!("RESET ROLE")
+
+    try do
+      fun.()
+    after
+      Kitsulan.Repo.query!("SET LOCAL ROLE #{app_role()}")
+    end
+  end
+
+  @doc "Рабочая роль базы в тестах: `<пользователь Repo>_app`."
+  def app_role do
+    ~s("#{Application.fetch_env!(:kitsulan, Kitsulan.Repo)[:username]}_app")
   end
 
   @doc """

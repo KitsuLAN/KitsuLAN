@@ -78,7 +78,8 @@ defmodule Kitsulan.MixProject do
       setup: ["deps.get", "ecto.setup"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
-      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
+      # Рабочая роль (Р314) — до миграций: они выдают ей права.
+      test: ["ecto.create --quiet", "kitsulan.app_role", "ecto.migrate --quiet", "test"],
       # Стили панели администратора (Р298): в релиз — сжатые.
       "assets.setup": ["tailwind.install --if-missing"],
       "assets.build": ["tailwind admin"],

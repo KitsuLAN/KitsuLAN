@@ -46,29 +46,9 @@ defmodule Kitsulan.Messages.ReadStates do
   канала (nil — личный): по нему выход уносит строку каскадом.
   """
   def mark_read!(guild_id, user_id, channel_id, message_id) do
-    Repo.insert_all(
-      ReadState,
-      [
-        %{
-          user_id: user_id,
-          channel_id: channel_id,
-          guild_id: guild_id,
-          last_read_message_id: message_id,
-          mention_count: 0
-        }
-      ],
-      on_conflict:
-        from(r in ReadState,
-          update: [
-            set: [
-              last_read_message_id:
-                fragment("GREATEST(?, EXCLUDED.last_read_message_id)", r.last_read_message_id),
-              mention_count: 0
-            ]
-          ]
-        ),
-      conflict_target: [:user_id, :channel_id]
-    )
+    # Функцией базы `mark_read`: прочитанное пишет только она и функции потока (Р314).
+    Repo.query!("SELECT mark_read($1, $2, $3, $4)", [user_id, guild_id, channel_id, message_id])
+    :ok
   end
 
   @doc """

@@ -26,7 +26,7 @@ defmodule Kitsulan.Janitor do
   alias Kitsulan.{Files, Instance, Repo}
   alias Kitsulan.Guilds.{Channel, Guild}
   alias Kitsulan.Identity.{Device, RecoveryCode}
-  alias Kitsulan.Messages.{Message, Stream}
+  alias Kitsulan.Messages.Stream
 
   @interval_ms 60 * 60_000
   @purge_batch 5_000
@@ -57,7 +57,7 @@ defmodule Kitsulan.Janitor do
       mutations: mutations,
       # Устройства без входа дольше срока и сверх ста у человека (Р152), журнал — по сроку (Р149).
       devices: Kitsulan.Identity.expire_devices(settings.device_ttl_days, @max_devices),
-      audit_log: Kitsulan.Audit.sweep(settings.audit_log_days),
+      audit_log: Kitsulan.Audit.sweep(),
       # Учётные записи, чей срок удаления вышел, — надгробия (Р287).
       accounts_deleted: Kitsulan.Identity.Deletion.finalize_due(),
       # Сообщества отсутствующих и отключённых владельцев — наследникам (Р288).
@@ -70,22 +70,8 @@ defmodule Kitsulan.Janitor do
   # Журнал старше срока и горизонт головы потока — одним запросом: голова
   # помнит, после какого pts журнал ещё даёт разницу.
   defp drop_changes(before) do
-    %{rows: [[count]]} =
-      Repo.query!(
-        """
-        WITH gone AS (
-          DELETE FROM channel_changes WHERE inserted_at < $1 RETURNING channel_id, pts
-        ), heads AS (
-          UPDATE channel_states s SET horizon_pts = GREATEST(s.horizon_pts, g.pts)
-          FROM (SELECT channel_id, max(pts) AS pts FROM gone GROUP BY channel_id) g
-          WHERE s.channel_id = g.channel_id
-          RETURNING 1
-        )
-        SELECT count(*) FROM gone
-        """,
-        [before]
-      )
-
+    # Функцией базы `trim_channel_changes`: журнал и головы потока рабочая роль не пишет (Р314).
+    %{rows: [[count]]} = Repo.query!("SELECT trim_channel_changes($1)", [before])
     count
   end
 
@@ -148,19 +134,10 @@ defmodule Kitsulan.Janitor do
   end
 
   defp purge_messages(channel_id, removed \\ 0) do
-    batch =
-      from m in Message, where: m.channel_id == ^channel_id, select: m.id, limit: @purge_batch
-
-    # Порция и снятие ссылок на её файлы — одной транзакцией (Р205): вложения ставит в очередь
-    # триггер их таблицы, картинки превью — здесь.
-    {:ok, count} =
-      Repo.transaction(fn ->
-        {count, embeds} =
-          Repo.delete_all(from(m in Message, where: m.id in subquery(batch), select: m.embeds))
-
-        Kitsulan.Files.release!(Enum.flat_map(embeds, &Kitsulan.Messages.Embeds.files/1))
-        count
-      end)
+    # Порция и снятие ссылок на её файлы — одним вызовом функции базы `purge_channel_messages` (Р205,
+    # Р314): вложения ставит в очередь триггер их таблицы, картинки превью — функция.
+    %{rows: [[count]]} =
+      Repo.query!("SELECT purge_channel_messages($1, $2)", [channel_id, @purge_batch])
 
     if count == @purge_batch,
       do: purge_messages(channel_id, removed + count),

@@ -144,7 +144,10 @@ defmodule KitsulanWeb.SoftDeleteTest do
         }
       end
 
-    rows |> Enum.chunk_every(2_000) |> Enum.each(&Repo.insert_all(Message, &1))
+    Kitsulan.DataCase.as_owner(fn ->
+      rows |> Enum.chunk_every(2_000) |> Enum.each(&Repo.insert_all(Message, &1))
+    end)
+
     assert messages_in(ctx.flood) == 5_001
 
     Repo.update_all(from(c in Channel, where: c.id == ^ctx.flood),
