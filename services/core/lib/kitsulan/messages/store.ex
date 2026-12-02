@@ -21,7 +21,7 @@ defmodule Kitsulan.Messages.Store do
   alias Kitsulan.{Error, Repo, Snowflake}
   alias Kitsulan.Guilds.Emojis
   alias Kitsulan.Identity.User
-  alias Kitsulan.Messages.{Change, ChannelState, Embeds, Emoji, Message, Reaction}
+  alias Kitsulan.Messages.{ChannelState, Embeds, Emoji, Message, Reaction}
 
   @max_content 4_000
   @max_delete 100
@@ -305,22 +305,7 @@ defmodule Kitsulan.Messages.Store do
           {:ok, change()} | {:error, Error.t()}
   def add_reaction(channel_id, message_id, user_id, emoji) do
     with {:ok, emoji} <- reaction_emoji(emoji, user_id),
-         {:ok, message} <- fetch(channel_id, message_id) do
-      emoji = same_key(message, emoji)
-
-      cond do
-        reacted?(message, user_id, emoji) ->
-          {:ok, :unchanged}
-
-        emoji not in message.reaction_emojis and
-            length(message.reaction_emojis) >= @max_reactions ->
-          {:error, Error.new(:limit_exceeded, "у сообщения уже #{@max_reactions} разных реакций")}
-
-        true ->
-          {:ok, change} = Repo.transaction(fn -> react!(message, user_id, emoji, 1) end)
-          {:ok, {:changed, change}}
-      end
-    end
+         do: react(channel_id, message_id, user_id, emoji, true)
   end
 
   @doc "Снять реакцию `user_id`. Её нет — `:unchanged`. Права проверил писатель."
@@ -328,15 +313,52 @@ defmodule Kitsulan.Messages.Store do
           {:ok, change()} | {:error, Error.t()}
   def remove_reaction(channel_id, message_id, user_id, emoji) do
     with {:ok, emoji} <- removable_emoji(emoji),
-         {:ok, message} <- fetch(channel_id, message_id) do
-      emoji = same_key(message, emoji)
+         do: react(channel_id, message_id, user_id, emoji, false)
+  end
 
-      if reacted?(message, user_id, emoji) do
-        {:ok, change} = Repo.transaction(fn -> react!(message, user_id, emoji, -1) end)
-        {:ok, {:changed, change}}
-      else
+  # Реакция — один вызов функции базы `react` (Р311, шаг 4): сообщение есть, тот же ключ своего
+  # эмодзи, повтор, предел разных эмодзи, `pts` и журнал.
+  defp react(channel_id, message_id, user_id, emoji, add) do
+    %{rows: [[status, key, count, pts]]} =
+      Repo.query!("SELECT * FROM react($1, $2, $3, $4, $5, $6, $7)", [
+        channel_id,
+        message_id,
+        user_id,
+        emoji,
+        custom_id(emoji),
+        add,
+        @max_reactions
+      ])
+
+    case status do
+      "changed" ->
+        {:ok,
+         {:changed,
+          %{
+            channel_id: channel_id,
+            message_id: message_id,
+            user_id: user_id,
+            emoji: key,
+            added: add,
+            count: count,
+            pts: pts
+          }}}
+
+      "unchanged" ->
         {:ok, :unchanged}
-      end
+
+      "limit" ->
+        {:error, Error.new(:limit_exceeded, "у сообщения уже #{@max_reactions} разных реакций")}
+
+      "not_found" ->
+        {:error, Error.new(:not_found, "сообщение не найдено")}
+    end
+  end
+
+  defp custom_id(emoji) do
+    case Emojis.custom_id(emoji) do
+      {:ok, id} -> id
+      :not_custom -> nil
     end
   end
 
@@ -347,16 +369,26 @@ defmodule Kitsulan.Messages.Store do
   @spec clear_reactions(non_neg_integer(), non_neg_integer(), String.t() | nil) ::
           {:ok, change()} | {:error, Error.t()}
   def clear_reactions(channel_id, message_id, emoji) do
-    with {:ok, emoji} <- clearable_emoji(emoji),
-         {:ok, message} <- fetch(channel_id, message_id) do
-      key = emoji && same_key(message, emoji)
+    with {:ok, emoji} <- clearable_emoji(emoji) do
+      %{rows: [[status, key, pts]]} =
+        Repo.query!("SELECT * FROM clear_reactions($1, $2, $3, $4)", [
+          channel_id,
+          message_id,
+          emoji,
+          emoji && custom_id(emoji)
+        ])
 
-      if (key == nil and message.reaction_emojis == []) or
-           (key != nil and key not in message.reaction_emojis) do
-        {:ok, :unchanged}
-      else
-        {:ok, change} = Repo.transaction(fn -> clear!(message, key) end)
-        {:ok, {:changed, change}}
+      case status do
+        "changed" ->
+          {:ok,
+           {:changed,
+            %{channel_id: channel_id, message_id: message_id, emoji: key || "", pts: pts}}}
+
+        "unchanged" ->
+          {:ok, :unchanged}
+
+        "not_found" ->
+          {:error, Error.new(:not_found, "сообщение не найдено")}
       end
     end
   end
@@ -423,35 +455,43 @@ defmodule Kitsulan.Messages.Store do
   @doc "Закрепить. Уже закреплено — `:unchanged`; сверх #{@max_pins} в канале — `LIMIT_EXCEEDED`."
   @spec pin(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
           {:ok, change()} | {:error, Error.t()}
-  def pin(channel_id, message_id, user_id) do
-    with {:ok, message} <- fetch(channel_id, message_id) do
-      cond do
-        message.pinned_at != nil ->
-          {:ok, :unchanged}
-
-        pinned_count(channel_id) >= @max_pins ->
-          {:error, Error.new(:limit_exceeded, "в канале уже #{@max_pins} закреплённых")}
-
-        true ->
-          {:ok, change} =
-            Repo.transaction(fn -> set_pin!(message, user_id, DateTime.utc_now()) end)
-
-          {:ok, {:changed, change}}
-      end
-    end
-  end
+  def pin(channel_id, message_id, user_id), do: set_pin(channel_id, message_id, user_id, true)
 
   @doc "Открепить. Не закреплено — `:unchanged`."
   @spec unpin(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
           {:ok, change()} | {:error, Error.t()}
-  def unpin(channel_id, message_id, user_id) do
-    with {:ok, message} <- fetch(channel_id, message_id) do
-      if message.pinned_at do
-        {:ok, change} = Repo.transaction(fn -> set_pin!(message, user_id, nil) end)
-        {:ok, {:changed, change}}
-      else
+  def unpin(channel_id, message_id, user_id), do: set_pin(channel_id, message_id, user_id, false)
+
+  # Закреп — один вызов функции базы `pin_message` (Р311, шаг 4): сообщение есть, уже так, предел.
+  defp set_pin(channel_id, message_id, user_id, pin) do
+    %{rows: [[status, pinned_at, pts]]} =
+      Repo.query!("SELECT * FROM pin_message($1, $2, $3, $4)", [
+        channel_id,
+        message_id,
+        pin,
+        @max_pins
+      ])
+
+    case status do
+      "changed" ->
+        {:ok,
+         {:changed,
+          %{
+            channel_id: channel_id,
+            message_id: message_id,
+            user_id: user_id,
+            pinned_at: pinned_at,
+            pts: pts
+          }}}
+
+      "unchanged" ->
         {:ok, :unchanged}
-      end
+
+      "limit" ->
+        {:error, Error.new(:limit_exceeded, "в канале уже #{@max_pins} закреплённых")}
+
+      "not_found" ->
+        {:error, Error.new(:not_found, "сообщение не найдено")}
     end
   end
 
@@ -560,103 +600,11 @@ defmodule Kitsulan.Messages.Store do
   defp held_until(%{"node_until" => unix}) when is_integer(unix), do: DateTime.from_unix!(unix)
   defp held_until(_file), do: nil
 
-  defp reacted?(message, user_id, emoji),
-    do: Repo.exists?(reaction_query(message, user_id, emoji))
-
-  defp reaction_query(message, user_id, emoji) do
-    from r in Reaction,
-      where: r.channel_id == ^message.channel_id and r.message_id == ^message.id,
-      where: r.user_id == ^user_id and r.emoji == ^emoji
-  end
-
-  defp pinned_count(channel_id) do
-    Repo.aggregate(
-      from(m in Message, where: m.channel_id == ^channel_id and not is_nil(m.pinned_at)),
-      :count
-    )
-  end
-
-  # Реакция ставится (+1) или снимается (-1): строка реакции, сводка в
-  # сообщении, `pts`, журнал.
-  defp react!(message, user_id, emoji, delta) do
-    if delta > 0 do
-      Repo.insert!(%Reaction{
-        channel_id: message.channel_id,
-        message_id: message.id,
-        user_id: user_id,
-        emoji: emoji
-      })
-    else
-      Repo.delete_all(reaction_query(message, user_id, emoji))
-    end
-
-    # Сводку в базе ведёт триггер (Р311); здесь — только число для события.
-    {_emojis, _counts, count} =
-      summary(message.reaction_emojis, message.reaction_counts, emoji, delta)
-
-    pts = touch!(message)
-
-    %{
-      channel_id: message.channel_id,
-      message_id: message.id,
-      user_id: user_id,
-      emoji: emoji,
-      added: delta > 0,
-      count: count,
-      pts: pts
-    }
-  end
-
-  # Все реакции (`emoji` nil) или все одним эмодзи — из строк и из сводки.
-  defp clear!(message, emoji) do
-    rows =
-      from r in Reaction,
-        where: r.channel_id == ^message.channel_id and r.message_id == ^message.id
-
-    # Сводку в базе ведёт триггер (Р311).
-    case emoji do
-      nil -> Repo.delete_all(rows)
-      emoji -> Repo.delete_all(from r in rows, where: r.emoji == ^emoji)
-    end
-
-    %{
-      channel_id: message.channel_id,
-      message_id: message.id,
-      emoji: emoji || "",
-      pts: touch!(message)
-    }
-  end
-
-  # Новый эмодзи — в конец сводки; эмодзи без реакций уходит.
-  defp summary(emojis, counts, emoji, delta) do
-    case Enum.find_index(emojis, &(&1 == emoji)) do
-      nil ->
-        {emojis ++ [emoji], counts ++ [delta], delta}
-
-      index ->
-        case Enum.at(counts, index) + delta do
-          0 -> {List.delete_at(emojis, index), List.delete_at(counts, index), 0}
-          count -> {emojis, List.replace_at(counts, index, count), count}
-        end
-    end
-  end
-
-  defp set_pin!(message, user_id, pinned_at) do
-    message |> Ecto.Changeset.change(pinned_at: pinned_at) |> Repo.update!()
-
-    %{
-      channel_id: message.channel_id,
-      message_id: message.id,
-      user_id: user_id,
-      pinned_at: pinned_at,
-      pts: touch!(message)
-    }
-  end
-
-  # Сообщение изменилось: следующий `pts` и `:upsert` в журнале.
+  # Сообщение изменилось: следующий `pts` и `upsert` в журнале — функцией базы `touch_message`.
   defp touch!(message) do
-    pts = bump_pts(message.channel_id, nil)
-    record_change(message.channel_id, pts, :upsert, [message.id])
+    %{rows: [[pts]]} =
+      Repo.query!("SELECT touch_message($1, $2)", [message.channel_id, message.id])
+
     pts
   end
 
@@ -679,32 +627,5 @@ defmodule Kitsulan.Messages.Store do
 
     if is_integer(last) and last > 0, do: Snowflake.advance_past(last)
     :ok
-  end
-
-  # Следующий pts канала; `{:set, id}` заодно ставит последнее сообщение.
-  defp bump_pts(channel_id, last) do
-    {on_conflict, initial_last} =
-      case last do
-        {:set, id} ->
-          {from(s in ChannelState, update: [inc: [pts: 1], set: [last_message_id: ^id]]), id}
-
-        nil ->
-          {from(s in ChannelState, update: [inc: [pts: 1]]), 0}
-      end
-
-    {1, [%{pts: pts}]} =
-      Repo.insert_all(
-        ChannelState,
-        [%{channel_id: channel_id, pts: 1, last_message_id: initial_last}],
-        on_conflict: on_conflict,
-        conflict_target: :channel_id,
-        returning: [:pts]
-      )
-
-    pts
-  end
-
-  defp record_change(channel_id, pts, op, ids) do
-    Repo.insert!(%Change{channel_id: channel_id, pts: pts, op: op, message_ids: ids})
   end
 end
