@@ -36,6 +36,29 @@ Public License версии 3 или более поздней (`LICENSE`); из
 
 Все правки KitsuLAN — в истории git после коммита импорта.
 
+## Сквозное шифрование звонков (Ш7д)
+
+`e2e/` (крейт `kitsulan-e2e`) — перенос на Rust той части tde2e из
+[tdlib](https://github.com/tdlib/td) (коммит `d18edaa2992e9caf2968d44b5fb8bec52ebd1e66`,
+01.12.2026), которая нужна групповым звонкам Telegram, совместимый с C++ байт в байт. Copyright ©
+Aliaksei Levin, Arseny Smirnov 2014–2026, Boost Software License 1.0 — её текст лежит рядом,
+`e2e/LICENSE_1_0.txt`; перенос распространяется под AGPL-3.0-or-later. Откуда что взято:
+
+- `td/e2e/Keys.*`, `tdutils/td/utils/Ed25519.*` → `src/keys.rs`, `src/field.rs` (общий секрет
+  X25519 из ключей Ed25519); `tdutils/td/utils/crypto.*` → `src/crypto.rs`;
+  `tl_storers.h`, `tl_parsers.h`, `tl_helpers.h`, `td/tl/tl_object_*.h` → `src/tl.rs`.
+- `td/e2e/MessageEncryption.*` → `src/message_encryption.rs`; `td/e2e/BitString.*`, `Trie.*` →
+  `src/bitstring.rs`, `src/trie.rs` (без снимков и сетевых доказательств).
+- `td/e2e/Blockchain.*`, схема `td/generate/scheme/e2e_api.tl` и код, который по ней генерирует
+  tdlib, → `src/blockchain.rs`; `td/e2e/Call.*` и звонковая часть `td/e2e/e2e_api.*` →
+  `src/call.rs`; `td/e2e/e2e_errors.h` → `src/error.rs`.
+- `Mnemonic::generate_verification_words` и `td/e2e/bip39.cpp` → `src/mnemonic.rs`, `src/bip39.rs`;
+  `get_emoji_fingerprints` из `td/telegram/misc.cpp` → `src/emoji.rs`; `ServerBlockchain` из
+  `td/e2e/TestBlockchain.*` → `src/server.rs`.
+- Тесты: `tde2e/test/EncryptionTestVectors.h`, `encryption.cpp`, `blockchain.cpp` и звонковые
+  тесты `e2e.cpp` → `tests/`. `interop/harness.cpp` связывается с самим tde2e и сверяет обе
+  реализации (`interop/README.md`).
+
 ## Сторонние ресурсы
 
 - Шрифты — изменённые версии IBM Plex и Noto Sans Bengali, SIL Open Font License 1.1:
