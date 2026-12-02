@@ -44,7 +44,11 @@ defmodule Kitsulan.Instance do
       presence_full_guild_limit: presence_full_guild_limit(),
       max_attachment_bytes: settings.max_attachment_bytes,
       large_attachment_bytes: settings.large_attachment_bytes,
-      max_voice_bitrate: Kitsulan.Voice.max_bitrate()
+      max_voice_bitrate: settings.max_voice_bitrate,
+      max_screen_share_height: settings.max_screen_share_height,
+      max_screen_share_fps: settings.max_screen_share_fps,
+      max_screen_share_bitrate: settings.max_screen_share_bitrate,
+      max_camera_height: settings.max_camera_height
     })
   end
 

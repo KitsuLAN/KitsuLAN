@@ -458,7 +458,15 @@ defmodule Kitsulan.Admin do
     "large_quota_user_bytes" => {:large_quota_user_bytes, {:bytes, @mib, 1024 * @tib}},
     "large_quota_guild_bytes" => {:large_quota_guild_bytes, {:bytes, @mib, 1024 * @tib}},
     "link_previews" => {:link_previews, :boolean},
-    "public_files" => {:public_files, :boolean}
+    "public_files" => {:public_files, :boolean},
+    "max_voice_bitrate" => {:max_voice_bitrate, {:int, 8_000, 510_000, "бит/с"}},
+    "max_voice_participants" =>
+      {:max_voice_participants, {:int, 0, 100_000, "людей, 0 — без предела"}},
+    "max_screen_share_height" => {:max_screen_share_height, {:one_of, [720, 1080, 1440, 2160]}},
+    "max_screen_share_fps" => {:max_screen_share_fps, {:one_of, [15, 30, 60, 120]}},
+    "max_screen_share_bitrate" =>
+      {:max_screen_share_bitrate, {:int, 1_000_000, 50_000_000, "бит/с"}},
+    "max_camera_height" => {:max_camera_height, {:one_of, [480, 720, 1080]}}
   }
 
   @doc """
@@ -484,7 +492,8 @@ defmodule Kitsulan.Admin do
   Настройки администрирования: срок устройств (Р152), журнала (Р149), сброс доступа (Р12), код из
   приложения администратору обязательно (П12); файлы (Р299) — предел вложения и с какого размера оно
   большое, квоты больших файлов человека и сообщества (байты), превью ссылок; публичные файлы — каналы
-  «Релизы» (Р307).
+  «Релизы» (Р307); потолки голоса и видео (Р323) — битрейт звука и людей в голосе, высота, частота
+  кадров и битрейт показа экрана, высота камеры.
   """
   @spec settings() :: %{String.t() => term()}
   def settings do
@@ -534,6 +543,25 @@ defmodule Kitsulan.Admin do
     case Integer.parse(raw) do
       {bytes, ""} when bytes >= min and bytes <= max -> {:ok, bytes}
       _ -> {:error, Error.invalid(name, "число байтов от #{min} до #{max}")}
+    end
+  end
+
+  defp parse({:int, min, max, unit}, raw, name) do
+    case Integer.parse(raw) do
+      {value, ""} when value >= min and value <= max -> {:ok, value}
+      _ -> {:error, Error.invalid(name, "число от #{min} до #{max} (#{unit})")}
+    end
+  end
+
+  defp parse({:one_of, values}, raw, name) do
+    case Integer.parse(raw) do
+      {value, ""} ->
+        if value in values,
+          do: {:ok, value},
+          else: {:error, Error.invalid(name, "одно из: #{Enum.join(values, ", ")}")}
+
+      _ ->
+        {:error, Error.invalid(name, "одно из: #{Enum.join(values, ", ")}")}
     end
   end
 

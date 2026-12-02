@@ -100,6 +100,54 @@ defmodule KitsulanWeb.Admin.SettingsTest do
              "число дней"
   end
 
+  test "голос и видео: потолки в кбит/с и Мбит/с — настройки в бит/с, пределы инстанса", %{
+    conn: conn
+  } do
+    {:ok, view, html} = live(conn, ~p"/admin/settings")
+    assert html =~ "Голос и видео"
+
+    # По умолчанию (Р323): звук 128 кбит/с, без предела людей, экран 1080p/60/9 Мбит/с, камера 720p.
+    assert %{
+             max_voice_bitrate: 128_000,
+             max_screen_share_height: 1080,
+             max_screen_share_fps: 60,
+             max_screen_share_bitrate: 9_000_000,
+             max_camera_height: 720
+           } = Instance.limits()
+
+    view
+    |> form("#voice-form", %{
+      "max_voice_bitrate" => "256",
+      "max_voice_participants" => "40",
+      "max_screen_share_height" => "1440",
+      "max_screen_share_fps" => "60",
+      "max_screen_share_bitrate" => "20",
+      "max_camera_height" => "1080"
+    })
+    |> render_submit()
+
+    assert %{
+             "max_voice_bitrate" => 256_000,
+             "max_voice_participants" => 40,
+             "max_screen_share_height" => 1440,
+             "max_screen_share_bitrate" => 20_000_000,
+             "max_camera_height" => 1080
+           } = Admin.settings()
+
+    # Каждая изменённая — своей записью; частота кадров не менялась.
+    assert length(panel_audit("instance.settings")) == 5
+    assert Kitsulan.Voice.max_bitrate() == 256_000 and Kitsulan.Voice.max_participants() == 40
+    assert %{max_screen_share_height: 1440, max_camera_height: 1080} = Instance.limits()
+
+    assert view |> form("#voice-form", %{"max_screen_share_bitrate" => "80"}) |> render_submit() =~
+             "число от 1000000 до 50000000"
+
+    assert {:error, %{message: message}} =
+             Admin.set_setting({:cli, nil}, "max_screen_share_fps", "45")
+
+    assert message =~ "одно из: 15, 30, 60, 120"
+  end
+
   test "приглашение: код один раз, по нему регистрируются; отозванное не тратится",
        %{conn: conn, rpc: rpc} do
     {:ok, view, _html} = live(conn, ~p"/admin/settings")
