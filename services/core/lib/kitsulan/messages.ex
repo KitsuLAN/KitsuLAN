@@ -12,7 +12,7 @@ defmodule Kitsulan.Messages do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Relationships, Repo}
+  alias Kitsulan.{Error, Repo}
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.{Server, State}
@@ -504,13 +504,8 @@ defmodule Kitsulan.Messages do
 
   def ack_read(guild_id, viewer, channel_id, message_id) do
     with {:ok, {member, filter}} <- reader(guild_id, viewer, channel_id) do
-      # Чьи сообщения не в счёт — читается здесь, не в процессе гильдии. В личном канале в счёт всё
-      # непрочитанное (`all_unread`), блокировки не нужны.
-      filter =
-        if guild_id == 0,
-          do: filter,
-          else: Map.put(filter, :blocked, Relationships.blocked_ids(viewer))
-
+      # Авторов, которых человек заблокировал (Р49), функция отметки не считает сама; в личном канале
+      # в счёт всё непрочитанное (`all_unread`).
       owner = if guild_id == 0, do: nil, else: guild_id
 
       view =
@@ -518,11 +513,16 @@ defmodule Kitsulan.Messages do
         |> ReadStates.ack!(viewer, channel_id, message_id, member, filter)
         |> Map.put(:guild_id, guild_id)
 
-      # Другим устройствам того же пользователя — ReadStateUpdated.
+      # Другим устройствам того же пользователя — ReadStateUpdated с готовыми числами.
       Phoenix.PubSub.broadcast(
         Kitsulan.PubSub,
         "user:#{viewer}",
-        {:read_state_changed, guild_id, channel_id}
+        {:read_state_changed, guild_id, channel_id,
+         %{
+           last_read: view.last_read_message_id,
+           mention_count: view.mention_count,
+           unread: view.unread_count
+         }}
       )
 
       {:ok, view}

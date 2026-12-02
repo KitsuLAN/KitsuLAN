@@ -82,13 +82,14 @@ defmodule Kitsulan.Messages.Store do
 
   `fields` — поля `Message` без id; `reply_to_id` — как прислал клиент (0 — не ответ). `guild_id` —
   сообщество канала (nil — личный): квоты больших файлов и прочитанное. Ответ — сообщение, `pts`,
-  превью ответа (как у `replies/1`) и кому упоминание засчитано.
+  превью ответа (как у `replies/1`) и кому упоминание засчитано — с готовой отметкой для события
+  (`t:Kitsulan.Messages.ReadStates.mark/0`; непрочитанное досчитывает сессия получателя).
   """
   @spec send!(map(), non_neg_integer() | nil, %{non_neg_integer() => struct()}) :: %{
           message: Message.t(),
           pts: pos_integer(),
           replies: %{non_neg_integer() => Message.t()},
-          notified: [non_neg_integer()]
+          notified: %{non_neg_integer() => Kitsulan.Messages.ReadStates.mark()}
         }
   def send!(%{channel_id: channel_id, author_id: author_id} = fields, guild_id, joined \\ %{}) do
     message = struct(Message, fields)
@@ -103,7 +104,11 @@ defmodule Kitsulan.Messages.Store do
       end)
       |> Enum.unzip()
 
-    %{rows: [[id, pts, at, reply_id, reply_author, reply_content, reply_file, counted]]} =
+    %{
+      rows: [
+        [id, pts, at, reply_id, reply_author, reply_content, reply_file, counted, reads, mentions]
+      ]
+    } =
       Repo.query!(
         "SELECT * FROM send_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
         [
@@ -153,7 +158,10 @@ defmodule Kitsulan.Messages.Store do
       },
       pts: pts,
       replies: replies,
-      notified: counted
+      notified:
+        Map.new(Enum.zip([counted, reads, mentions]), fn {user_id, last_read, mention_count} ->
+          {user_id, %{last_read: last_read, mention_count: mention_count, unread: nil}}
+        end)
     }
   end
 

@@ -9,14 +9,15 @@ defmodule Kitsulan.Messages.Commands do
 
   События — для шлюза (Ш4.2): `{:message_created, сообщение, pts, люди}`,
   `{:message_updated, …}`, `{:messages_deleted, канал, id, pts}`,
-  `{:read_states_changed, канал, пользователи}`, а с Ш4в —
+  `{:read_states_changed, канал, %{пользователь => готовое прочитанное}}` (Р311 шаг 4,
+  `t:Kitsulan.Messages.ReadStates.mark/0`), а с Ш4в —
   `{:reaction_updated, изменение}` и `{:pin_updated, изменение}`.
   """
 
   alias Kitsulan.{Error, OfflineAction, Repo}
   alias Kitsulan.Files.Holds
   alias Kitsulan.Guilds.{Permissions, State}
-  alias Kitsulan.Messages.{Attachments, Embeds, Mentions, Store}
+  alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store}
 
   def send(%State{} = state, actor, channel_id, attrs) do
     attachments = Map.get(attrs, :attachments, [])
@@ -315,7 +316,8 @@ defmodule Kitsulan.Messages.Commands do
 
     events = [
       {:message_created, sent.message, sent.pts, people},
-      {:read_states_changed, channel_id, [actor | sent.notified]}
+      {:read_states_changed, channel_id,
+       Map.put(sent.notified, actor, ReadStates.read_up_to(sent.message.id))}
     ]
 
     # Превью ответа — и событию, и ответу команды: второй раз его не читают.
@@ -395,7 +397,7 @@ defmodule Kitsulan.Messages.Commands do
       {:ok, %{message: message, pts: pts}, state,
        [{:message_created, message, pts, people(state, [message])}] ++
          updated ++
-         [{:read_states_changed, channel_id, [actor]}]}
+         [{:read_states_changed, channel_id, %{actor => ReadStates.read_up_to(message.id)}}]}
     end
   end
 

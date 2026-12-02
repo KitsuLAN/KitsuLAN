@@ -77,11 +77,11 @@ defmodule Kitsulan.Messages.ReadStates do
   участником (`filter`, Р45) и без авторов, которых он заблокировал
   (`filter.blocked`, Р49).
 
-  Пишет процесс запроса, а не писатель канала, поэтому строка читается под
-  блокировкой: два устройства не откатят отметку друг друга, а упоминание,
-  которое писатель добавит между подсчётом и записью (функция отправки
-  `send_message`), не
-  затрётся — он ждёт блокировки и прибавит после.
+  Один вызов функции базы `ack_read` (Р311, шаг 4): строка заблокирована
+  только на время вызова — два устройства не откатят отметку друг друга, а
+  упоминание, которое отправка добавит в тот же миг, не затрётся: она ждёт
+  микросекунды и прибавит после. Ответ — вид с отметкой, непрочитанным и
+  упоминаниями.
   """
   @spec ack!(
           non_neg_integer() | nil,
@@ -92,33 +92,56 @@ defmodule Kitsulan.Messages.ReadStates do
           map()
         ) :: view()
   def ack!(guild_id, user_id, channel_id, message_id, member, filter) do
-    {:ok, state} =
-      Repo.transaction(fn ->
-        # Строки ещё нет — та, что получилась бы при вступлении: упоминаний
-        # не было, иначе функция отправки создала бы её сама.
-        default = %{default_state(user_id, channel_id, member) | guild_id: guild_id}
+    all_unread = Map.get(filter, :all_unread, false)
 
-        Repo.insert_all(ReadState, [Map.take(default, ReadState.__schema__(:fields))],
-          on_conflict: :nothing,
-          conflict_target: [:user_id, :channel_id]
-        )
+    %{rows: [[last_read, unread, mentions]]} =
+      Repo.query!("SELECT * FROM ack_read($1, $2, $3, $4, $5, $6, $7, $8, $9)", [
+        user_id,
+        guild_id,
+        channel_id,
+        message_id,
+        default_last_read(member),
+        all_unread,
+        not all_unread and not filter.everyone,
+        if(all_unread or filter.roles, do: [], else: member.role_ids),
+        @count_cap
+      ])
 
-        current =
-          Repo.one!(
-            from r in ReadState,
-              where: r.user_id == ^user_id and r.channel_id == ^channel_id,
-              lock: "FOR UPDATE"
-          )
+    %{
+      channel_id: channel_id,
+      last_read_message_id: last_read,
+      unread_count: unread,
+      mention_count: mentions
+    }
+  end
 
-        last_read = max(current.last_read_message_id, message_id)
-        mentions = count_mentions(channel_id, user_id, member.role_ids, last_read, filter)
+  @typedoc """
+  Готовое прочитанное для события (`read_states_changed`): отметка и упоминания из записи;
+  непрочитанное — если известно (автор сообщения, отметка с этого же устройства), иначе `nil` — его
+  досчитывает сессия получателя (`unread_count/3`).
+  """
+  @type mark :: %{
+          last_read: non_neg_integer(),
+          mention_count: non_neg_integer(),
+          unread: non_neg_integer() | nil
+        }
 
-        current
-        |> Ecto.Changeset.change(last_read_message_id: last_read, mention_count: mentions)
-        |> Repo.update!()
-      end)
+  @doc "Готовое прочитанное автора сообщения: прочитано всё до его сообщения включительно."
+  @spec read_up_to(non_neg_integer()) :: mark()
+  def read_up_to(message_id), do: %{last_read: message_id, mention_count: 0, unread: 0}
 
-    view(state)
+  @doc "Непрочитанное человека в канале после отметки — функцией базы `unread_count`."
+  @spec unread_count(non_neg_integer(), non_neg_integer(), non_neg_integer()) :: non_neg_integer()
+  def unread_count(user_id, channel_id, last_read) do
+    %{rows: [[count]]} =
+      Repo.query!("SELECT unread_count($1, $2, $3, $4)", [
+        user_id,
+        channel_id,
+        last_read,
+        @count_cap
+      ])
+
+    count
   end
 
   @doc "Прочитанное в канале; строки нет — отсчёт от вступления."
@@ -241,37 +264,6 @@ defmodule Kitsulan.Messages.ReadStates do
     from m in Message,
       where: m.channel_id == ^channel_id and m.id > ^last_read,
       where: is_nil(m.author_id) or m.author_id != ^user_id
-  end
-
-  # Личный канал: каждое непрочитанное сообщение собеседника — упоминание (Р51).
-  defp count_mentions(channel_id, user_id, _role_ids, last_read, %{all_unread: true}),
-    do: count(unread_query(channel_id, user_id, last_read))
-
-  defp count_mentions(channel_id, user_id, role_ids, last_read, filter) do
-    everyone = not filter.everyone
-    role_ids = if filter.roles, do: [], else: role_ids
-    blocked = Map.get(filter, :blocked, [])
-
-    channel_id
-    |> unread_query(user_id, last_read)
-    |> where([m], m.author_id not in ^blocked)
-    |> where(
-      [m],
-      (^everyone and m.mention_everyone) or
-        fragment(
-          "EXISTS (SELECT 1 FROM message_user_mentions u WHERE u.channel_id = ? AND u.message_id = ? AND u.user_id = ?)",
-          m.channel_id,
-          m.id,
-          ^user_id
-        ) or
-        fragment(
-          "EXISTS (SELECT 1 FROM message_role_mentions r WHERE r.channel_id = ? AND r.message_id = ? AND r.role_id = ANY(?))",
-          m.channel_id,
-          m.id,
-          type(^role_ids, {:array, :integer})
-        )
-    )
-    |> count()
   end
 
   defp count(query) do

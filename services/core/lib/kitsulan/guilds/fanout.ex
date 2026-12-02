@@ -117,8 +117,10 @@ defmodule Kitsulan.Guilds.Fanout do
     if Snapshot.visible?(new, user_id, channel_id), do: {:guild_event, guild_id, e}
   end
 
-  defp deliver({:read_states_changed, channel_id, user_ids}, guild_id, user_id, _old, _new) do
-    if user_id in user_ids, do: {:read_state_changed, guild_id, channel_id}
+  # Готовое прочитанное (Р311 шаг 4) — каждому его; `nil` — сессия перечитает сама.
+  defp deliver({:read_states_changed, channel_id, marks}, guild_id, user_id, _old, _new) do
+    if Map.has_key?(marks, user_id),
+      do: {:read_state_changed, guild_id, channel_id, Map.fetch!(marks, user_id)}
   end
 
   # Личная настройка — только устройствам её владельца.

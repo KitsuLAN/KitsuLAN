@@ -147,7 +147,7 @@ defmodule Kitsulan.Direct.Call do
     channel_id = state.channel_id
     in_voice = state |> Voice.states() |> Enum.map(& &1.user_id) |> Enum.uniq()
 
-    %{message: message, pts: pts} =
+    %{message: message, pts: pts, notified: notified} =
       Store.send!(
         %{
           channel_id: channel_id,
@@ -165,7 +165,8 @@ defmodule Kitsulan.Direct.Call do
     {%{state | call: %{call | message_id: message.id}},
      [
        {:message_created, message, pts, Commands.batch_people([message])},
-       {:read_states_changed, channel_id, [me.user_id, peer.user_id]}
+       {:read_states_changed, channel_id,
+        Map.put(notified, me.user_id, ReadStates.read_up_to(message.id))}
      ]}
   end
 
@@ -187,7 +188,10 @@ defmodule Kitsulan.Direct.Call do
         updated = Store.with_reactors(updated)
 
         [{:message_updated, updated, pts, Commands.batch_people([updated])}] ++
-          if(read == [], do: [], else: [{:read_states_changed, channel_id, read}])
+          if(read == [],
+            do: [],
+            else: [{:read_states_changed, channel_id, Map.new(read, &{&1, nil})}]
+          )
 
       {:error, _} ->
         []
