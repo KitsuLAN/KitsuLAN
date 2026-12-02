@@ -357,14 +357,10 @@ defmodule Kitsulan.Admin do
 
   def channel_files(channel_ids) do
     Repo.all(
-      from m in Kitsulan.Messages.Message,
-        inner_lateral_join: a in fragment("SELECT unnest(?) AS file", m.attachments),
-        on: true,
-        where: m.channel_id in ^channel_ids,
-        group_by: m.channel_id,
-        select:
-          {m.channel_id, count(),
-           type(coalesce(sum(fragment("(?->>'size')::bigint", a.file)), 0), :integer)}
+      from a in "message_attachments",
+        where: a.channel_id in ^channel_ids,
+        group_by: a.channel_id,
+        select: {a.channel_id, count(), type(sum(a.size), :integer)}
     )
     |> Map.new(fn {channel_id, files, bytes} -> {channel_id, %{files: files, bytes: bytes}} end)
   end

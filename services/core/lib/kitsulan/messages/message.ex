@@ -4,8 +4,8 @@ defmodule Kitsulan.Messages.Message do
   канала строго растёт: его выдаёт голова потока (`Kitsulan.Messages.Store`).
 
   Источник — представление `message_views` (Р311): строка `messages` и её дочерние строки
-  (упоминания, сводка реакций) одним запросом. Собранные поля (`writable: :never`) не пишутся —
-  упоминания пишет `Store`, сводку реакций ведёт триггер базы.
+  (упоминания, сводка реакций, вложения) одним запросом. Собранные поля (`writable: :never`) не
+  пишутся — упоминания и вложения пишет `Store` строками, сводку реакций ведёт триггер базы.
   """
   use Ecto.Schema
 
@@ -34,32 +34,38 @@ defmodule Kitsulan.Messages.Message do
 
     # Вложения (Ш6а): сведения о файлах в Kitsunebi (`Kitsulan.Files`) — строковые
     # ключи: "ns", "blake3" (hex), "name", "size", "mime", "width", "height",
-    # "thumbnail" (hex), "thumbhash" (base64).
-    field :attachments, {:array, :map}, default: []
+    # "thumbnail" (hex), "thumbhash" (base64), "spoiler", "description"; у большого файла
+    # (Ш6г) — "pinned", "node_until" (секунды Unix), "outside_quota". Строки
+    # `message_attachments` (Р311), пишет `Store`.
+    field :attachments, Kitsulan.JsonList, default: [], writable: :never
 
     # Стикеры (Р292): %{"id", "name", "animated"} — какими были при отправке.
-    field :stickers, {:array, :map}, default: []
+    field :stickers, Kitsulan.JsonList, default: []
 
     # Превью ссылок (Ш6в, `Kitsulan.Messages.Embeds`): строковые ключи "url", "kind" ("link",
     # "article", "image"), "title", "description", "site_name", "color" (RGB или nil), "image" —
     # сведения о файле, как у вложения, или nil. Убраны (Р226) — пусто и `embeds_suppressed`.
-    field :embeds, {:array, :map}, default: []
+    field :embeds, Kitsulan.JsonList, default: []
     field :embeds_suppressed, :boolean, default: false
 
     # Вид (Р284): обычное, звонок в личном канале или версия релиза (Р307); у звонка — кто побывал в
     # голосе и когда он кончился (nil — идёт).
     field :kind, Ecto.Enum, values: [default: 0, call: 1, release: 2], default: :default
-    field :call_participant_ids, Kitsulan.OptionalList, of: :integer, default: []
+    field :call_participant_ids, {:array, :integer}, default: []
     field :call_ended_at, :utc_datetime_usec
 
     # Версия релиза (Р307, `Kitsulan.Releases`): строковые ключи "name", "version", "notes", "seq",
     # "manifest" (hex), "file_count", "size", "namespace", "superseded", "withdrawn".
     field :release, :map
 
-    # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`): вычисляемые колонки базы — их
-    # считает Postgres из закрепа, вложений, стикеров, превью и текста; ядро их не пишет и не читает.
-    for flag <-
-          ~w(is_pinned has_file has_image has_video has_sound has_sticker has_embed has_link)a do
+    # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`). По вложениям — ставит
+    # `Store.insert!/2` (вложения в своей таблице и потом не меняются, Р311); остальные — вычисляемые
+    # колонки базы из закрепа, стикеров, превью и текста. Ядро их не читает.
+    for flag <- ~w(has_file has_image has_video has_sound)a do
+      field flag, :boolean, default: false, load_in_query: false
+    end
+
+    for flag <- ~w(is_pinned has_sticker has_embed has_link)a do
       field flag, :boolean, writable: :never, load_in_query: false
     end
 

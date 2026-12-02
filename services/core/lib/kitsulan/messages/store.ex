@@ -82,13 +82,24 @@ defmodule Kitsulan.Messages.Store do
   Новое сообщение: id и `pts` от головы потока, строка, запись в журнал.
   `fields` — поля `Message` без `id`. Id — Snowflake узла; не больше
   последнего выданного в канале — id выдаёт база (Р313): id канала только
-  растут и уникальны в пределах инстанса.
+  растут и уникальны в пределах инстанса. Вложения — строками (Р311) с
+  сообществом канала `guild_id` (nil — личный): по нему квоты больших файлов.
   """
-  @spec insert!(map()) :: {Message.t(), pos_integer()}
-  def insert!(%{channel_id: channel_id} = fields) do
+  @spec insert!(map(), non_neg_integer() | nil) :: {Message.t(), pos_integer()}
+  def insert!(%{channel_id: channel_id} = fields, guild_id \\ nil) do
+    attachments = Map.get(fields, :attachments, [])
     {id, pts} = issue!(channel_id, Snowflake.next_id())
-    message = Repo.insert!(struct(Message, Map.merge(fields, %{id: id, created_pts: pts})))
+
+    message =
+      Repo.insert!(
+        struct(
+          Message,
+          fields |> Map.merge(%{id: id, created_pts: pts}) |> Map.merge(kinds(attachments))
+        )
+      )
+
     put_mentions!(message, message.mention_user_ids, message.mention_role_ids)
+    put_attachments!(message, attachments, guild_id)
     record_change(channel_id, pts, :upsert, [id])
     {message, pts}
   end
@@ -160,8 +171,26 @@ defmodule Kitsulan.Messages.Store do
   """
   @spec set_attachments!(Message.t(), [map()]) :: {Message.t(), pos_integer()}
   def set_attachments!(%Message{} = message, attachments) do
-    updated = message |> Ecto.Changeset.change(attachments: attachments) |> Repo.update!()
-    {updated, touch!(message)}
+    changed =
+      Enum.zip([message.attachments, attachments, Stream.iterate(0, &(&1 + 1))])
+
+    # Меняются только сведения о файле; сам файл и порядок — нет.
+    for {old, new, position} <- changed, old != new do
+      Repo.update_all(
+        from(a in "message_attachments",
+          where: a.channel_id == ^message.channel_id and a.message_id == ^message.id,
+          where: a.position == ^position
+        ),
+        set: [
+          spoiler: new["spoiler"] == true,
+          description: new["description"] || "",
+          pinned: new["pinned"] == true,
+          held_until: held_until(new)
+        ]
+      )
+    end
+
+    {%{message | attachments: attachments}, touch!(message)}
   end
 
   @doc """
@@ -207,8 +236,8 @@ defmodule Kitsulan.Messages.Store do
   @doc "Удаление пачки: строки (версии — каскадом), последнее сообщение, `pts`, надгробие."
   @spec delete!(non_neg_integer(), [non_neg_integer()]) :: pos_integer()
   def delete!(channel_id, ids) do
+    # Вложения, упоминания, реакции — каскадом.
     Repo.delete_all(from m in Message, where: m.channel_id == ^channel_id and m.id in ^ids)
-    Kitsulan.Files.Holds.forget!(channel_id, ids)
 
     last =
       Repo.one(from m in Message, where: m.channel_id == ^channel_id, select: max(m.id)) || 0
@@ -462,6 +491,57 @@ defmodule Kitsulan.Messages.Store do
 
   def users([]), do: []
   def users(user_ids), do: Repo.all(from u in User, where: u.id in ^user_ids)
+
+  # Вложения сообщения — строками по порядку (Р311); большие (Ш6г) — со сроком на узле или закрепом.
+  defp put_attachments!(_message, [], _guild_id), do: :ok
+
+  defp put_attachments!(message, attachments, guild_id) do
+    rows =
+      for {file, position} <- Enum.with_index(attachments) do
+        %{
+          channel_id: message.channel_id,
+          message_id: message.id,
+          position: position,
+          author_id: message.author_id,
+          guild_id: guild_id,
+          namespace: file["ns"],
+          blake3: Base.decode16!(file["blake3"], case: :lower),
+          name: file["name"] || "file",
+          size: file["size"] || 0,
+          mime: file["mime"] || "",
+          width: file["width"] || 0,
+          height: file["height"] || 0,
+          thumbnail: thumbnail(file["thumbnail"]),
+          thumbhash: file["thumbhash"] || "",
+          spoiler: file["spoiler"] == true,
+          description: file["description"] || "",
+          held_until: held_until(file),
+          pinned: file["pinned"] == true,
+          outside_quota: file["outside_quota"] == true
+        }
+      end
+
+    Repo.insert_all("message_attachments", rows)
+    :ok
+  end
+
+  defp thumbnail(hex) when is_binary(hex) and hex != "", do: Base.decode16!(hex, case: :lower)
+  defp thumbnail(_), do: nil
+
+  defp held_until(%{"node_until" => unix}) when is_integer(unix), do: DateTime.from_unix!(unix)
+  defp held_until(_file), do: nil
+
+  # Признаки поиска по вложениям (Р310): ставятся при отправке.
+  defp kinds(attachments) do
+    mimes = Enum.map(attachments, &(&1["mime"] || ""))
+
+    %{
+      has_file: attachments != [],
+      has_image: Enum.any?(mimes, &String.starts_with?(&1, "image/")),
+      has_video: Enum.any?(mimes, &String.starts_with?(&1, "video/")),
+      has_sound: Enum.any?(mimes, &String.starts_with?(&1, "audio/"))
+    }
+  end
 
   # Упоминания сообщения — строками (Р311).
   defp put_mentions!(message, users, roles) do

@@ -406,9 +406,9 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
     # Вне квоты — в учёте квот файл не занимает места.
     assert [true] =
              Repo.all(
-               from h in "held_files",
-                 where: h.message_id == ^m2.message_id,
-                 select: h.outside_quota
+               from a in "message_attachments",
+                 where: a.message_id == ^m2.message_id,
+                 select: a.outside_quota
              )
 
     {:ok, %{version: 3}} =
@@ -474,7 +474,7 @@ defmodule KitsulanWeb.Rpc.LargeFileFlowTest do
         token: ctx.owner
       )
 
-    assert Repo.aggregate("held_files", :count) == 0
+    assert Repo.aggregate("message_attachments", :count) == 0
     forget_calls()
     assert Files.Releaser.drain() == 1
 

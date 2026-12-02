@@ -320,7 +320,7 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     assert rows.() == 0
   end
 
-  test "без упоминаний и реакций строк нет, сообщение читается с пустыми списками",
+  test "без упоминаний, реакций и вложений строк нет, сообщение читается с пустыми списками",
        %{conn: conn} = ctx do
     {:ok, sent} = send_message(conn, ctx, ctx.owner, "без упоминаний")
     id = sent.message.message_id
@@ -330,19 +330,20 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
         """
         SELECT (SELECT count(*) FROM message_user_mentions WHERE message_id = $1) +
                (SELECT count(*) FROM message_role_mentions WHERE message_id = $1) +
-               (SELECT count(*) FROM message_reaction_counts WHERE message_id = $1),
+               (SELECT count(*) FROM message_reaction_counts WHERE message_id = $1) +
+               (SELECT count(*) FROM message_attachments WHERE message_id = $1),
                call_participant_ids
         FROM messages WHERE id = $1
         """,
         [id]
       )
 
-    assert {rows, participants} == {0, nil}
+    assert {rows, participants} == {0, []}
 
-    assert %{rows: [[[], [], [], []]]} =
+    assert %{rows: [[[], [], [], [], []]]} =
              Repo.query!(
                """
-               SELECT mention_user_ids, mention_role_ids, reaction_emojis, reaction_counts
+               SELECT mention_user_ids, mention_role_ids, reaction_emojis, reaction_counts, attachments
                FROM message_views WHERE id = $1
                """,
                [id]

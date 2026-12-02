@@ -266,7 +266,7 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
              m.embeds, m.stickers, m.kind, m.inserted_at
       FROM message_views m WHERE m.channel_id = p_channel ORDER BY m.id DESC LIMIT p_limit
     ), replies AS (
-      SELECT r.id, r.author_id, left(r.content, 100) AS content, cardinality(r.attachments) > 0 AS files
+      SELECT r.id, r.author_id, left(r.content, 100) AS content, r.has_file AS files
       FROM messages r
       WHERE r.channel_id = p_channel AND r.id IN (SELECT reply_to_id FROM page WHERE reply_to_id IS NOT NULL)
     ), mine AS (

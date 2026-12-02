@@ -5,7 +5,7 @@ defmodule Kitsulan.Repo.Migrations.CallMessages do
   def change do
     alter table(:messages) do
       add :kind, :smallint, null: false, default: 0
-      add :call_participant_ids, {:array, :bigint}
+      add :call_participant_ids, {:array, :bigint}, null: false, default: []
       add :call_ended_at, :timestamptz
     end
 
