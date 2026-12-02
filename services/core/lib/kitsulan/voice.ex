@@ -32,7 +32,6 @@ defmodule Kitsulan.Voice do
   @proof "kitsulan_proof"
   @max_failures 3
   @default_bitrate 64_000
-  @max_bitrate 128_000
   @min_bitrate 8_000
 
   def start_link(_), do: GenServer.start_link(__MODULE__, [], name: __MODULE__)
@@ -42,9 +41,13 @@ defmodule Kitsulan.Voice do
   @doc "Голос включён: LiveKit настроен."
   defdelegate enabled?, to: LiveKit
 
-  @doc "Верхний предел битрейта голосового канала, бит/с (Р261)."
+  @doc "Верхний предел битрейта голосового канала, бит/с — настройка инстанса (Р261, Р323)."
   @spec max_bitrate() :: pos_integer()
-  def max_bitrate, do: config(:max_bitrate) || @max_bitrate
+  def max_bitrate, do: Kitsulan.Instance.settings().max_voice_bitrate
+
+  @doc "Сколько людей в голосе на сервере (Р261, Р323); 0 — без предела."
+  @spec max_participants() :: non_neg_integer()
+  def max_participants, do: Kitsulan.Instance.settings().max_voice_participants
 
   @doc "Нижний предел битрейта, бит/с."
   def min_bitrate, do: @min_bitrate
@@ -185,7 +188,8 @@ defmodule Kitsulan.Voice do
   @spec claim(non_neg_integer(), place(), non_neg_integer()) ::
           {:ok, {place(), non_neg_integer()} | nil} | {:error, :instance_full}
   def claim(user_id, place, connection_id),
-    do: GenServer.call(__MODULE__, {:claim, user_id, place, connection_id})
+    # Предел берёт вызывающий (процесс места): процесс учёта не ходит в базу.
+    do: GenServer.call(__MODULE__, {:claim, user_id, place, connection_id, max_participants()})
 
   @doc "Где человек в голосе: `{место, соединение}` или `nil`."
   @spec claimed(non_neg_integer()) :: {place(), non_neg_integer()} | nil
@@ -254,9 +258,8 @@ defmodule Kitsulan.Voice do
   end
 
   @impl true
-  def handle_call({:claim, user_id, place, connection_id}, _from, state) do
+  def handle_call({:claim, user_id, place, connection_id, max}, _from, state) do
     previous = Map.get(state.claims, user_id)
-    max = config(:max_participants) || 0
 
     if previous == nil and max > 0 and map_size(state.claims) >= max do
       {:reply, {:error, :instance_full}, state}

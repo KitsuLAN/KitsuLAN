@@ -5,7 +5,8 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   @moduledoc """
   «Настройки» панели администратора (Р298): сервер (имя, регистрация, срок журнала изменений —
   `Kitsulan.Instance.update_settings/2`), администрирование (сроки устройств и журнала, сброс доступа,
-  обязательный код из приложения — `Kitsulan.Admin.set_setting/3`) и приглашения на инстанс: создать
+  обязательный код из приложения — `Kitsulan.Admin.set_setting/3`), потолки голоса и видео (Р323) и
+  приглашения на инстанс: создать
   (код — один раз), список, отозвать. Визитка — в редакторе главной в клиенте. Каждое изменение —
   в журнал инстанса с пометкой «панель».
   """
@@ -16,6 +17,15 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   alias Kitsulan.Instance.Settings
 
   @admin_settings ~w(device_ttl_days audit_log_days admin_recovery admin_totp_required)
+  # Голос и видео (Р323): в форме битрейты — кбит/с и Мбит/с, в настройках — бит/с.
+  @voice_settings %{
+    "max_voice_bitrate" => 1_000,
+    "max_voice_participants" => 1,
+    "max_screen_share_height" => 1,
+    "max_screen_share_fps" => 1,
+    "max_screen_share_bitrate" => 1_000_000,
+    "max_camera_height" => 1
+  }
   @expires %{
     "hour" => 3_600,
     "day" => 86_400,
@@ -57,12 +67,31 @@ defmodule KitsulanWeb.Admin.SettingsLive do
     end
   end
 
-  def handle_event("save_admin", params, socket) do
+  def handle_event("save_admin", params, socket),
+    do: save_settings(socket, @admin_settings, params, fn _name, raw -> raw end)
+
+  def handle_event("save_voice", params, socket) do
+    save_settings(socket, Map.keys(@voice_settings), params, fn name, raw ->
+      case Integer.parse(raw) do
+        {value, ""} -> to_string(value * @voice_settings[name])
+        _ -> raw
+      end
+    end)
+  end
+
+  def handle_event("create_invite", %{"expires" => expires, "max_uses" => max_uses}, socket) do
+    create_invite(socket, expires, max_uses)
+  end
+
+  def handle_event("revoke_invite", %{"id" => id}, socket), do: revoke_invite(socket, id)
+
+  # Изменённые поля формы — по одной настройке (`Admin.set_setting/3`): каждая в журнал.
+  defp save_settings(socket, names, params, to_raw) do
     current = socket.assigns.admin_settings
 
     result =
-      Enum.reduce_while(@admin_settings, :ok, fn name, :ok ->
-        raw = to_string(params[name] || "")
+      Enum.reduce_while(names, :ok, fn name, :ok ->
+        raw = to_raw.(name, String.trim(to_string(params[name] || "")))
 
         if raw == to_string(current[name]) do
           {:cont, :ok}
@@ -83,7 +112,7 @@ defmodule KitsulanWeb.Admin.SettingsLive do
     end
   end
 
-  def handle_event("create_invite", %{"expires" => expires, "max_uses" => max_uses}, socket) do
+  defp create_invite(socket, expires, max_uses) do
     with {:ok, seconds} <- Map.fetch(@expires, expires) |> known(),
          {:ok, uses} <- integer(max_uses, "max_uses"),
          true <-
@@ -101,7 +130,7 @@ defmodule KitsulanWeb.Admin.SettingsLive do
     end
   end
 
-  def handle_event("revoke_invite", %{"id" => id}, socket) do
+  defp revoke_invite(socket, id) do
     with {:ok, invite_id} <- integer(id, "id"),
          :ok <- Instance.revoke_invite(actor(socket), invite_id) do
       {:noreply, socket |> put_flash(:info, t(:invite_revoked_done)) |> load()}
@@ -213,6 +242,59 @@ defmodule KitsulanWeb.Admin.SettingsLive do
             >
               {t(:admin_totp_self_warning)}
             </p>
+            <div><.button type="submit" variant={:primary}>{t(:save)}</.button></div>
+          </form>
+        </.section_card>
+
+        <.section_card id="voice-settings" title={t(:voice_settings_title)} description={t(:voice_settings_intro)}>
+          <form id="voice-form" phx-submit="save_voice" class="flex flex-col gap-4">
+            <.form_field
+              name="max_voice_bitrate"
+              type="number"
+              label={t(:max_voice_bitrate)}
+              value={div(@admin_settings["max_voice_bitrate"], 1_000)}
+              hint={t(:max_voice_bitrate_hint)}
+              min="8"
+              max="510"
+            />
+            <.form_field
+              name="max_voice_participants"
+              type="number"
+              label={t(:max_voice_participants)}
+              value={@admin_settings["max_voice_participants"]}
+              hint={t(:max_voice_participants_hint)}
+              min="0"
+            />
+            <.form_field
+              name="max_screen_share_height"
+              type="select"
+              label={t(:max_screen_share_height)}
+              value={@admin_settings["max_screen_share_height"]}
+              options={for h <- [720, 1080, 1440, 2160], do: {"#{h}p", h}}
+            />
+            <.form_field
+              name="max_screen_share_fps"
+              type="select"
+              label={t(:max_screen_share_fps)}
+              value={@admin_settings["max_screen_share_fps"]}
+              options={for f <- [15, 30, 60, 120], do: {"#{f}", f}}
+            />
+            <.form_field
+              name="max_screen_share_bitrate"
+              type="number"
+              label={t(:max_screen_share_bitrate)}
+              value={div(@admin_settings["max_screen_share_bitrate"], 1_000_000)}
+              hint={t(:max_screen_share_bitrate_hint)}
+              min="1"
+              max="50"
+            />
+            <.form_field
+              name="max_camera_height"
+              type="select"
+              label={t(:max_camera_height)}
+              value={@admin_settings["max_camera_height"]}
+              options={for h <- [480, 720, 1080], do: {"#{h}p", h}}
+            />
             <div><.button type="submit" variant={:primary}>{t(:save)}</.button></div>
           </form>
         </.section_card>

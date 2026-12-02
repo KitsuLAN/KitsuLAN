@@ -44,8 +44,8 @@ export async function discoverKitsulanInstance(
 
 /**
  * Пределы Fluxer: всё, как у его self-hosted без премиума (Р61), кроме того, что задаёт ядро, —
- * размер и число вложений (Р202), размер аватара и баннера. Длина сообщения та же, что проверяет ядро, —
- * 4000 символов.
+ * размер и число вложений (Р202), размер аватара и баннера, потолки видео (Р323). Длина сообщения та
+ * же, что проверяет ядро, — 4000 символов.
  */
 function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	const instance = info.limits;
@@ -56,6 +56,15 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 		max_attachments_per_message: instance.maxAttachmentsPerMessage,
 		// Аватар и баннер (30.11): предел ядра; старое ядро не прислало — предел Fluxer.
 		...(instance.maxProfileImageBytes > 0n && {avatar_max_size: Number(instance.maxProfileImageBytes)}),
+		// Потолки видео (Ш7г, Р323) задаёт администратор: «высокое качество» Fluxer выключено, и он берёт
+		// эти пределы; старое ядро их не прислало — пределы Fluxer по умолчанию.
+		...(instance.maxScreenShareHeight > 0 && {
+			feature_higher_video_quality: 0,
+			max_screen_share_resolution: instance.maxScreenShareHeight,
+			max_screen_share_frame_rate: instance.maxScreenShareFps,
+			max_screen_share_bitrate: instance.maxScreenShareBitrate,
+			max_camera_resolution: instance.maxCameraHeight,
+		}),
 	};
 }
 

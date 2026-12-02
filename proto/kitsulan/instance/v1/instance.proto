@@ -35,6 +35,13 @@ message InstanceLimits {
   uint32 max_voice_bitrate = 7;
   // Аватар или баннер профиля, байты (по умолчанию 10 МиБ).
   uint64 max_profile_image_bytes = 8;
+  // Потолки видео (Ш7г, Р323) — задаёт администратор: высота показа экрана в
+  // точках (720, 1080, 1440, 2160), его частота кадров (15, 30, 60, 120) и
+  // битрейт, бит/с; высота камеры (480, 720, 1080).
+  uint32 max_screen_share_height = 9;
+  uint32 max_screen_share_fps = 10;
+  uint32 max_screen_share_bitrate = 11;
+  uint32 max_camera_height = 12;
 }
 
 service InstanceService {

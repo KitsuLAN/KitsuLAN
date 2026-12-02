@@ -58,6 +58,10 @@ defmodule Kitsulan.Instance.V1.InstanceLimits do
   field :large_attachment_bytes, 6, type: :uint64, json_name: "largeAttachmentBytes"
   field :max_voice_bitrate, 7, type: :uint32, json_name: "maxVoiceBitrate"
   field :max_profile_image_bytes, 8, type: :uint64, json_name: "maxProfileImageBytes"
+  field :max_screen_share_height, 9, type: :uint32, json_name: "maxScreenShareHeight"
+  field :max_screen_share_fps, 10, type: :uint32, json_name: "maxScreenShareFps"
+  field :max_screen_share_bitrate, 11, type: :uint32, json_name: "maxScreenShareBitrate"
+  field :max_camera_height, 12, type: :uint32, json_name: "maxCameraHeight"
 end
 
 defmodule Kitsulan.Instance.V1.InstanceUser do
