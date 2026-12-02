@@ -10,7 +10,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
 
   use KitsulanWeb, :admin_live_component
 
-  import KitsulanWeb.Admin.Text, only: [t: 1, t: 2, audit_kind: 1]
+  import KitsulanWeb.Admin.Text, only: [t: 1, t: 2, audit_kind: 1, audit_reason: 2]
 
   alias Kitsulan.Admin
 
@@ -115,7 +115,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
         <span class="break-all">{change_text(change)}</span>
       </div>
       <p :if={@entry.reason != ""}>
-        <span class="text-neutral-500">{t(:journal_reason)}:</span> {@entry.reason}
+        <span class="text-neutral-500">{t(:journal_reason)}:</span> {audit_reason(@entry.kind, @entry.reason)}
       </p>
       <span :if={@entry.changes == %{} and @entry.reason == ""} class="text-neutral-500">—</span>
     </div>

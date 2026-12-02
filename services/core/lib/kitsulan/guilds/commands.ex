@@ -207,7 +207,7 @@ defmodule Kitsulan.Guilds.Commands do
         kind: "guild.ownership_inherited",
         target_kind: "user",
         target_id: heir,
-        reason: Heirs.describe(reason),
+        reason: Heirs.code(reason),
         changes: %{"owner_id" => [owner, heir]}
       })
 

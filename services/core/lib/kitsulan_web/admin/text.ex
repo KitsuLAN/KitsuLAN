@@ -483,6 +483,15 @@ defmodule KitsulanWeb.Admin.Text do
     "user.totp_remove" => "Код из приложения снят"
   }
 
+  # Причины, которые сервер пишет в журнал кодом (Р318, Р328), — по-русски по виду записи.
+  @audit_reasons %{
+    "guild.ownership_inherited" => %{
+      "owner_deleted" => "владелец удалил учётную запись",
+      "owner_inactive" => "владелец долго не заходил",
+      "owner_deactivated" => "владелец отключён администратором сервера"
+    }
+  }
+
   @doc "Строка по ключу."
   @spec t(atom()) :: String.t()
   def t(key), do: Map.fetch!(@strings, key)
@@ -490,6 +499,13 @@ defmodule KitsulanWeb.Admin.Text do
   @doc "Вид записи журнала по-русски; неизвестный — как есть."
   @spec audit_kind(String.t()) :: String.t()
   def audit_kind(kind), do: Map.get(@audit_kinds, kind, kind)
+
+  @doc """
+  Причина записи журнала: код, который пишет сервер, — по-русски; текст человека (модератора,
+  администратора) — как есть.
+  """
+  @spec audit_reason(String.t(), String.t()) :: String.t()
+  def audit_reason(kind, reason), do: get_in(@audit_reasons, [kind, reason]) || reason
 
   @doc "Строка по ключу с подстановкой `%{имя}`."
   @spec t(atom(), keyword()) :: String.t()
