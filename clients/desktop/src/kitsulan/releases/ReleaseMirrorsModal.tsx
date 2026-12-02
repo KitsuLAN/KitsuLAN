@@ -10,11 +10,11 @@ import {Textarea} from '@app/features/ui/components/form/FormInput';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {releaseApi, setReleaseSources} from '@app/kitsulan/releases/ReleasePublish';
 import styles from '@app/kitsulan/releases/Releases.module.css';
-import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import {useEffect, useState} from 'react';
+import {connectErrorDetails, connectErrorText} from '@app/kitsulan/ErrorTexts';
 
 const MODAL_KEY = 'kitsulan-release-mirrors';
 const TITLE = msg({message: 'Mirrors', comment: 'Title of the window with mirrors of a community’s releases (KitsuLAN).'});
@@ -46,7 +46,7 @@ const ReleaseMirrorsModal = observer(({channelId}: {channelId: string}) => {
 				setInstance(instance);
 				setText(mirrors.join('\n'));
 			})
-			.catch((cause) => setError(kitsulanError(cause)?.message ?? String(cause)))
+			.catch((cause) => setError(connectErrorText(cause)))
 			.finally(() => setBusy(false));
 	}, [channelId]);
 
@@ -64,9 +64,7 @@ const ReleaseMirrorsModal = observer(({channelId}: {channelId: string}) => {
 			close();
 			ToastCommands.success(i18n._(SAVED));
 		} catch (cause) {
-			const detail = kitsulanError(cause);
-			const violations = detail?.fieldViolations.map((v) => v.description).join('; ');
-			setError(violations || detail?.message || String(cause));
+			setError(connectErrorDetails(cause));
 			setBusy(false);
 		}
 	};

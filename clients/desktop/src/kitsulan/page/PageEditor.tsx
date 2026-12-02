@@ -6,7 +6,6 @@
 // которой началась правка: её изменили — «обновите и правьте заново».
 
 import {Button} from '@app/features/ui/button/Button';
-import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {checkEmbed} from '@app/kitsulan/page/EmbedBlock';
 import styles from '@app/kitsulan/page/PageEditor.module.css';
 import {create} from '@bufbuild/protobuf';
@@ -26,6 +25,7 @@ import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import {type DragEvent, type ReactNode, useState} from 'react';
+import {connectErrorDetails} from '@app/kitsulan/ErrorTexts';
 
 const SAVE = msg({message: 'Save'});
 const CANCEL = msg({message: 'Cancel'});
@@ -268,9 +268,7 @@ export const PageEditor = observer(
 				if (cause instanceof ConnectError && cause.code === Code.Aborted) {
 					setConflicted(true);
 				} else {
-					const detail = kitsulanError(cause);
-					const violations = detail?.fieldViolations.map((v) => v.description).join('; ');
-					setError(violations || detail?.message || String(cause));
+					setError(connectErrorDetails(cause));
 				}
 			} finally {
 				setSaving(false);

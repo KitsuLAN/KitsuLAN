@@ -39706,3 +39706,288 @@ msgstr "New sign-in: {device} ({address}). If it was not you, sign out that devi
 #: src/kitsulan/auth/LoginHandoffMessages.ts
 msgid "On the device you are signing in to, select \"Sign in from another device\" and enter the code it shows here. Only enter a code from a device you control."
 msgstr "On the device you are signing in to, select \"Sign in from another device\" and enter the code it shows here. Only enter a code from a device you control."
+
+#. Shown with an unexpected server error (KitsuLAN). id is the request ID the administrator finds in the server log.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Server error. Tell the administrator the request ID: {id}"
+msgstr "Server error. Tell the administrator the request ID: {id}"
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Sign in to continue."
+msgstr "Sign in to continue."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Your session has ended. Sign in again."
+msgstr "Your session has ended. Sign in again."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Wrong username or password."
+msgstr "Wrong username or password."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Wrong username or recovery code."
+msgstr "Wrong username or recovery code."
+
+#. Server error reason (KitsuLAN): the authenticator app or recovery code.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Wrong code."
+msgstr "Wrong code."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Wrong password."
+msgstr "Wrong password."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The passkey didn't work."
+msgstr "The passkey didn't work."
+
+#. Server error reason (KitsuLAN): the second sign-in step expired.
+#: src/kitsulan/ErrorTexts.ts
+msgid "The time to enter the code is up. Sign in again."
+msgstr "The time to enter the code is up. Sign in again."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The time for the passkey is up. Try again."
+msgstr "The time for the passkey is up. Try again."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The server administrator has disabled this account."
+msgstr "The server administrator has disabled this account."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "This server has no file storage."
+msgstr "This server has no file storage."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Passkeys work when the server has a domain name, not just an IP address."
+msgstr "Passkeys work when the server has a domain name, not just an IP address."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "You have no passkeys."
+msgstr "You have no passkeys."
+
+#. Server error reason (KitsuLAN): the account owns communities and cannot be deleted yet.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Transfer or delete your communities first."
+msgstr "Transfer or delete your communities first."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "You are the last server administrator. Appoint another one first."
+msgstr "You are the last server administrator. Appoint another one first."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Server administrators need sign-in with an authenticator app code. Turn it on in security settings."
+msgstr "Server administrators need sign-in with an authenticator app code. Turn it on in security settings."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The server no longer has a copy of this file. It is only available by torrent."
+msgstr "The server no longer has a copy of this file. It is only available by torrent."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "A release version can't be edited or deleted. Withdraw the release instead."
+msgstr "A release version can't be edited or deleted. Withdraw the release instead."
+
+#. Server error reason (KitsuLAN). max is the instance limit.
+#: src/kitsulan/ErrorTexts.ts
+msgid "The message is longer than {max, plural, one {# character} other {# characters}}."
+msgstr "The message is longer than {max, plural, one {# character} other {# characters}}."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "You are already in {max, plural, one {# community} other {# communities}}, the limit of this server."
+msgstr "You are already in {max, plural, one {# community} other {# communities}}, the limit of this server."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The community already has {max, plural, one {# channel} other {# channels}}, the limit."
+msgstr "The community already has {max, plural, one {# channel} other {# channels}}, the limit."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The community already has {max, plural, one {# role} other {# roles}}, the limit."
+msgstr "The community already has {max, plural, one {# role} other {# roles}}, the limit."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The message already has {max, plural, one {# different reaction} other {# different reactions}}, the limit."
+msgstr "The message already has {max, plural, one {# different reaction} other {# different reactions}}, the limit."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The channel already has {max, plural, one {# pinned message} other {# pinned messages}}, the limit."
+msgstr "The channel already has {max, plural, one {# pinned message} other {# pinned messages}}, the limit."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The community already has {max, plural, one {# emoji} other {# emoji}} of this kind, the limit."
+msgstr "The community already has {max, plural, one {# emoji} other {# emoji}} of this kind, the limit."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The community already has {max, plural, one {# sticker} other {# stickers}}, the limit."
+msgstr "The community already has {max, plural, one {# sticker} other {# stickers}}, the limit."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The settings are too large."
+msgstr "The settings are too large."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Too often. Try again in a moment."
+msgstr "Too often. Try again in a moment."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Too many attempts. Try again later."
+msgstr "Too many attempts. Try again later."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Too many failed sign-ins. Try again later."
+msgstr "Too many failed sign-ins. Try again later."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Slow mode is on in this channel."
+msgstr "Slow mode is on in this channel."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The same request is still running."
+msgstr "The same request is still running."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Someone has already changed this. Reload and try again."
+msgstr "Someone has already changed this. Reload and try again."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "This username is taken."
+msgstr "This username is taken."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "This passkey has already been added."
+msgstr "This passkey has already been added."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Sign-in with an authenticator app code is already on."
+msgstr "Sign-in with an authenticator app code is already on."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The file storage isn't responding. Try again later."
+msgstr "The file storage isn't responding. Try again later."
+
+#. Server error reason (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "The server is running out of space: file uploads are paused. Messages still go through."
+msgstr "The server is running out of space: file uploads are paused. Messages still go through."
+
+#. Server error reason (KitsuLAN). size is the limit, such as 4 GB.
+#: src/kitsulan/ErrorTexts.ts
+msgid "The file is larger than {size}."
+msgstr "The file is larger than {size}."
+
+#. Server error reason (KitsuLAN). used and quota are sizes, such as 1.5 GB.
+#: src/kitsulan/ErrorTexts.ts
+msgid "The large file quota is used up: {used} of {quota}."
+msgstr "The large file quota is used up: {used} of {quota}."
+
+#. Server error reason (KitsuLAN). used and quota are sizes; date is when the oldest held file expires.
+#: src/kitsulan/ErrorTexts.ts
+msgid "The large file quota is used up: {used} of {quota}. Space starts to free up on {date}."
+msgstr "The large file quota is used up: {used} of {quota}. Space starts to free up on {date}."
+
+#. Form field error (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "At least {min, plural, one {# character} other {# characters}}."
+msgstr "At least {min, plural, one {# character} other {# characters}}."
+
+#. Form field error (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "At most {max, plural, one {# character} other {# characters}}."
+msgstr "At most {max, plural, one {# character} other {# characters}}."
+
+#. Form field error (KitsuLAN). size is a size, such as 16 KB.
+#: src/kitsulan/ErrorTexts.ts
+msgid "At most {size}."
+msgstr "At most {size}."
+
+#. Form field error (KitsuLAN): a number range.
+#: src/kitsulan/ErrorTexts.ts
+msgid "From {min} to {max}."
+msgstr "From {min} to {max}."
+
+#. Form field error (KitsuLAN): a number.
+#: src/kitsulan/ErrorTexts.ts
+msgid "At least {min}."
+msgstr "At least {min}."
+
+#. Form field error (KitsuLAN): a number.
+#: src/kitsulan/ErrorTexts.ts
+msgid "At most {max}."
+msgstr "At most {max}."
+
+#. Form field error (KitsuLAN): items in a list.
+#: src/kitsulan/ErrorTexts.ts
+msgid "No more than {max}."
+msgstr "No more than {max}."
+
+#. Form field error (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Required."
+msgstr "Required."
+
+#. Form field error (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Invalid format."
+msgstr "Invalid format."
+
+#. Form field error (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Unknown value."
+msgstr "Unknown value."
+
+#. Form field error (KitsuLAN): a value repeats in a list.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Repeated."
+msgstr "Repeated."
+
+#. Form field error (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Already taken."
+msgstr "Already taken."
+
+#. Form field error (KitsuLAN): refers to something that does not exist.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Not found."
+msgstr "Not found."
+
+#. Form field error (KitsuLAN): a wrong password, code or passkey.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Wrong."
+msgstr "Wrong."
+
+#. Form field error (KitsuLAN).
+#: src/kitsulan/ErrorTexts.ts
+msgid "Not allowed here."
+msgstr "Not allowed here."

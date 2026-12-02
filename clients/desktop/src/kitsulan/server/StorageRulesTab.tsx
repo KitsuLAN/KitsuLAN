@@ -23,6 +23,7 @@ import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import {useEffect, useState} from 'react';
+import {connectErrorText, fieldText} from '@app/kitsulan/ErrorTexts';
 
 const MIB = 1024n * 1024n;
 
@@ -251,7 +252,7 @@ const StorageRulesTab = observer(() => {
 			setRules(response.rules);
 			setVersion(response.version);
 		} catch (error: unknown) {
-			setNotice({error: true, text: kitsulanError(error)?.message || i18n._(LOAD_FAILED)});
+			setNotice({error: true, text: kitsulanError(error) ? connectErrorText(error) : i18n._(LOAD_FAILED)});
 		}
 	};
 
@@ -276,7 +277,7 @@ const StorageRulesTab = observer(() => {
 			const field = detail?.fieldViolations[0];
 			setNotice({
 				error: true,
-				text: [detail?.message || i18n._(SAVE_FAILED), field ? `${field.field}: ${field.description}` : '']
+				text: [detail ? connectErrorText(error) : i18n._(SAVE_FAILED), field ? `${field.field}: ${fieldText(field)}` : '']
 					.filter(Boolean)
 					.join(' — '),
 			});
