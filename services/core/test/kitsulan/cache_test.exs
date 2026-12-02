@@ -105,6 +105,25 @@ defmodule Kitsulan.CacheTest do
     assert Task.await(leader) == :crashed
   end
 
+  test "many keys: hits from the cache, misses in one load, absences remembered", %{calls: calls} do
+    [a, b, c] = for _ <- 1..3, do: {:test, make_ref()}
+
+    load = fn keys ->
+      Agent.update(calls, &(&1 + 1))
+      Map.new(keys -- [c], &{&1, :loaded})
+    end
+
+    deps = [deps: fn _ -> [{:user, 9}] end]
+    assert Cache.fetch_many([a, c], load, deps) == %{a => :loaded}
+    assert Cache.fetch_many([a, b, c], load, deps) == %{a => :loaded, b => :loaded}
+    # `c` — отсутствие запомнено; `b` догружен один.
+    assert calls(calls) == 2
+
+    Cache.invalidate_dep({:user, 9})
+    assert Cache.fetch_many([a, b], load, deps) == %{a => :loaded, b => :loaded}
+    assert calls(calls) == 3
+  end
+
   test "a disabled cache calls the loader every time", %{calls: calls, key: key} do
     Application.put_env(:kitsulan, Kitsulan.Cache, enabled: false)
     Cache.fetch(key, loader(calls, {:ok, 1}))

@@ -53,6 +53,33 @@ defmodule Kitsulan.Cache do
     end
   end
 
+  @doc """
+  Значения по многим ключам разом (карточки людей пачки, Р311 шаг 4): найденные в кеше — из него,
+  остальные — одним вызовом `loader` со списком промахов; он отдаёт `%{ключ => значение}`, не
+  найденное запоминается как отсутствие. Ответ — `%{ключ => значение}` без отсутствующих. Опции — как у
+  `fetch/3`. Одной загрузки на ключ здесь нет: одновременные промахи грузят каждый свою пачку.
+  """
+  @spec fetch_many([key()], ([key()] -> %{key() => term()}), keyword()) :: %{key() => term()}
+  def fetch_many(keys, loader, opts \\ []) do
+    if enabled?() do
+      {hits, misses} =
+        Enum.reduce(keys, {%{}, []}, fn key, {hits, misses} ->
+          found = lookup(key)
+          event(if(found == :miss, do: :miss, else: :hit), key)
+
+          case found do
+            {:hit, {:ok, value}} -> {Map.put(hits, key, value), misses}
+            {:hit, :none} -> {hits, misses}
+            :miss -> {hits, [key | misses]}
+          end
+        end)
+
+      load_many(Enum.reverse(misses), hits, loader, opts)
+    else
+      loader.(keys)
+    end
+  end
+
   @doc "Сбросить ключ на всех узлах."
   @spec invalidate(key()) :: :ok
   def invalidate(key), do: broadcast({:key, key})
@@ -154,6 +181,22 @@ defmodule Kitsulan.Cache do
             wait(key, pid, loader, opts, waited + step, min(step * 2, 50))
         end
     end
+  end
+
+  defp load_many([], hits, _loader, _opts), do: hits
+
+  defp load_many(misses, hits, loader, opts) do
+    epoch = Keeper.epoch()
+    started = System.monotonic_time()
+    loaded = loader.(misses)
+    event(:load, hd(misses), System.monotonic_time() - started)
+
+    for key <- misses do
+      result = if Map.has_key?(loaded, key), do: {:ok, Map.fetch!(loaded, key)}, else: :none
+      store(key, result, epoch, opts)
+    end
+
+    Map.merge(hits, loaded)
   end
 
   # Положить, только если со старта загрузки ничего не сбрасывали.

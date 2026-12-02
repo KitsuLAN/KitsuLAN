@@ -147,21 +147,18 @@ defmodule Kitsulan.Direct.Call do
     channel_id = state.channel_id
     in_voice = state |> Voice.states() |> Enum.map(& &1.user_id) |> Enum.uniq()
 
-    {:ok, {message, pts}} =
-      Repo.transaction(fn ->
-        {message, pts} =
-          Store.insert!(%{
-            channel_id: channel_id,
-            author_id: me.user_id,
-            content: "",
-            kind: :call,
-            call_participant_ids: in_voice
-          })
-
-        ReadStates.mark_read!(nil, me.user_id, channel_id, message.id)
-        ReadStates.add_mention!(nil, %{peer.user_id => peer}, channel_id)
-        {message, pts}
-      end)
+    %{message: message, pts: pts} =
+      Store.send!(
+        %{
+          channel_id: channel_id,
+          author_id: me.user_id,
+          content: "",
+          kind: :call,
+          call_participant_ids: in_voice
+        },
+        nil,
+        %{peer.user_id => peer}
+      )
 
     call = state.call || %__MODULE__{}
 

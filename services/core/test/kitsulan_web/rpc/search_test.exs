@@ -128,7 +128,7 @@ defmodule KitsulanWeb.Rpc.SearchTest do
         attachments: attachments
       }
 
-      {:ok, _} = Repo.transaction(fn -> Store.insert!(fields, ctx.guild_id) end)
+      %{message: _} = Store.send!(fields, ctx.guild_id)
     end
 
     assert Enum.sort(found(conn, ctx.user, guild(ctx, has: [:SEARCH_HAS_FILE]))) ==

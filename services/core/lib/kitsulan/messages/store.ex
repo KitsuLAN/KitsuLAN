@@ -7,8 +7,9 @@ defmodule Kitsulan.Messages.Store do
 
   Права и рассылка — у писателя канала: процесса гильдии
   (`Kitsulan.Messages.Commands`) или процесса личного канала
-  (`Kitsulan.Direct.Commands`). `insert!/1`, `update!/4` и `delete!/2`
-  вызываются внутри его транзакции; реакции и закрепы открывают свою.
+  (`Kitsulan.Direct.Commands`). Отправка — один вызов функции базы
+  (`send!/3`, Р311 шаг 4); `update!/4` и `delete!/2` вызываются внутри
+  транзакции писателя; реакции и закрепы открывают свою.
   Писатель у канала один, поэтому пределы проверяются без гонок.
 
   Реакция и закреп — изменение сообщения: `pts` +1 и `:upsert` в журнале,
@@ -65,13 +66,6 @@ defmodule Kitsulan.Messages.Store do
     end
   end
 
-  @doc "Ответ только на сообщение того же канала; иначе — не ответ."
-  def reply_to(_channel_id, 0), do: nil
-
-  def reply_to(channel_id, id) do
-    if Repo.exists?(from m in Message, where: m.channel_id == ^channel_id and m.id == ^id), do: id
-  end
-
   @doc "Сообщения канала среди `ids` — для удаления."
   def found(channel_id, ids),
     do: Repo.all(from m in Message, where: m.channel_id == ^channel_id and m.id in ^ids)
@@ -79,29 +73,88 @@ defmodule Kitsulan.Messages.Store do
   # --- Изменения ---
 
   @doc """
-  Новое сообщение: id и `pts` от головы потока, строка, запись в журнал.
-  `fields` — поля `Message` без `id`. Id — Snowflake узла; не больше
-  последнего выданного в канале — id выдаёт база (Р313): id канала только
-  растут и уникальны в пределах инстанса. Вложения — строками (Р311) с
-  сообществом канала `guild_id` (nil — личный): по нему квоты больших файлов.
-  """
-  @spec insert!(map(), non_neg_integer() | nil) :: {Message.t(), pos_integer()}
-  def insert!(%{channel_id: channel_id} = fields, guild_id \\ nil) do
-    attachments = Map.get(fields, :attachments, [])
-    {id, pts} = issue!(channel_id, Snowflake.next_id())
+  Новое сообщение — один вызов функции базы `send_message` (Р311, шаг 4): ответ — есть ли такое
+  сообщение в канале; id и `pts` от головы потока — id узла или, если узел отстал от канала, id
+  запасного генератора базы (Р313), и тогда узел подтягивается за ним; строка, упоминания, вложения
+  строками с признаками поиска, журнал, прочитанное автора и +1 упоминание оповещённым `joined`
+  (пользователь → участник сообщества или личного канала: отсчёт для новой строки —
+  `ReadStates.default_last_read/1`), кроме заблокировавших автора (Р49).
 
-    message =
-      Repo.insert!(
-        struct(
-          Message,
-          fields |> Map.merge(%{id: id, created_pts: pts}) |> Map.merge(kinds(attachments))
-        )
+  `fields` — поля `Message` без id; `reply_to_id` — как прислал клиент (0 — не ответ). `guild_id` —
+  сообщество канала (nil — личный): квоты больших файлов и прочитанное. Ответ — сообщение, `pts`,
+  превью ответа (как у `replies/1`) и кому упоминание засчитано.
+  """
+  @spec send!(map(), non_neg_integer() | nil, %{non_neg_integer() => struct()}) :: %{
+          message: Message.t(),
+          pts: pos_integer(),
+          replies: %{non_neg_integer() => Message.t()},
+          notified: [non_neg_integer()]
+        }
+  def send!(%{channel_id: channel_id, author_id: author_id} = fields, guild_id, joined \\ %{}) do
+    message = struct(Message, fields)
+    candidate = Snowflake.next_id()
+    {:ok, nonce} = Ecto.Type.dump(Kitsulan.UInt64, message.nonce)
+    {:ok, kind} = Ecto.Type.dump(Message.__schema__(:type, :kind), message.kind)
+
+    {notified, reads} =
+      joined
+      |> Enum.map(fn {user_id, member} ->
+        {user_id, Kitsulan.Messages.ReadStates.default_last_read(member)}
+      end)
+      |> Enum.unzip()
+
+    %{rows: [[id, pts, at, reply_id, reply_author, reply_content, reply_file, counted]]} =
+      Repo.query!(
+        "SELECT * FROM send_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
+        [
+          channel_id,
+          guild_id,
+          author_id,
+          candidate,
+          message.content,
+          nonce,
+          message.reply_to_id || 0,
+          message.mention_user_ids,
+          message.mention_role_ids,
+          message.mention_everyone,
+          message.attachments,
+          message.stickers,
+          kind,
+          message.release,
+          message.call_participant_ids,
+          notified,
+          reads
+        ]
       )
 
-    put_mentions!(message, message.mention_user_ids, message.mention_role_ids)
-    put_attachments!(message, attachments, guild_id)
-    record_change(channel_id, pts, :upsert, [id])
-    {message, pts}
+    if id != candidate, do: Snowflake.advance_past(id)
+
+    replies =
+      if reply_id,
+        do: %{
+          reply_id => %Message{
+            channel_id: channel_id,
+            id: reply_id,
+            author_id: reply_author,
+            content: reply_content,
+            has_file: reply_file
+          }
+        },
+        else: %{}
+
+    %{
+      message: %{
+        message
+        | id: id,
+          created_pts: pts,
+          inserted_at: at,
+          reply_to_id: reply_id,
+          has_file: message.attachments != []
+      },
+      pts: pts,
+      replies: replies,
+      notified: counted
+    }
   end
 
   @doc """
@@ -489,59 +542,31 @@ defmodule Kitsulan.Messages.Store do
     |> Enum.uniq()
   end
 
+  @doc """
+  Карточки людей пачки — из кеша (Р311, шаг 4), промахи — одним запросом. Сбрасывает
+  `Kitsulan.Identity.user_changed/1`: правка профиля, администратор, удаление учётной записи.
+  """
+  @spec users([non_neg_integer()]) :: [User.t()]
   def users([]), do: []
-  def users(user_ids), do: Repo.all(from u in User, where: u.id in ^user_ids)
 
-  # Вложения сообщения — строками по порядку (Р311); большие (Ш6г) — со сроком на узле или закрепом.
-  defp put_attachments!(_message, [], _guild_id), do: :ok
+  def users(user_ids) do
+    user_ids
+    |> Enum.map(&{:user_card, &1})
+    |> Kitsulan.Cache.fetch_many(
+      fn keys ->
+        ids = for {:user_card, id} <- keys, do: id
 
-  defp put_attachments!(message, attachments, guild_id) do
-    rows =
-      for {file, position} <- Enum.with_index(attachments) do
-        %{
-          channel_id: message.channel_id,
-          message_id: message.id,
-          position: position,
-          author_id: message.author_id,
-          guild_id: guild_id,
-          namespace: file["ns"],
-          blake3: Base.decode16!(file["blake3"], case: :lower),
-          name: file["name"] || "file",
-          size: file["size"] || 0,
-          mime: file["mime"] || "",
-          width: file["width"] || 0,
-          height: file["height"] || 0,
-          thumbnail: thumbnail(file["thumbnail"]),
-          thumbhash: file["thumbhash"] || "",
-          spoiler: file["spoiler"] == true,
-          description: file["description"] || "",
-          held_until: held_until(file),
-          pinned: file["pinned"] == true,
-          outside_quota: file["outside_quota"] == true
-        }
-      end
-
-    Repo.insert_all("message_attachments", rows)
-    :ok
+        Repo.all(from u in User, where: u.id in ^ids)
+        |> Map.new(&{{:user_card, &1.id}, &1})
+      end,
+      deps: fn user -> [{:user, user.id}] end,
+      ttl: :timer.minutes(10)
+    )
+    |> Map.values()
   end
-
-  defp thumbnail(hex) when is_binary(hex) and hex != "", do: Base.decode16!(hex, case: :lower)
-  defp thumbnail(_), do: nil
 
   defp held_until(%{"node_until" => unix}) when is_integer(unix), do: DateTime.from_unix!(unix)
   defp held_until(_file), do: nil
-
-  # Признаки поиска по вложениям (Р310): ставятся при отправке.
-  defp kinds(attachments) do
-    mimes = Enum.map(attachments, &(&1["mime"] || ""))
-
-    %{
-      has_file: attachments != [],
-      has_image: Enum.any?(mimes, &String.starts_with?(&1, "image/")),
-      has_video: Enum.any?(mimes, &String.starts_with?(&1, "video/")),
-      has_sound: Enum.any?(mimes, &String.starts_with?(&1, "audio/"))
-    }
-  end
 
   # Упоминания сообщения — строками (Р311).
   defp put_mentions!(message, users, roles) do
@@ -713,19 +738,6 @@ defmodule Kitsulan.Messages.Store do
 
     if is_integer(last) and last > 0, do: Snowflake.advance_past(last)
     :ok
-  end
-
-  # Id нового сообщения и его pts одним вызовом (`channel_issue_message_id`, Р313): кандидат узла
-  # или, если узел отстал от канала, id запасного генератора базы — тогда узел подтягивается за ним.
-  defp issue!(channel_id, candidate) do
-    %{rows: [[id, pts]]} =
-      Repo.query!("SELECT message_id, message_pts FROM channel_issue_message_id($1, $2)", [
-        channel_id,
-        candidate
-      ])
-
-    if id != candidate, do: Snowflake.advance_past(id)
-    {id, pts}
   end
 
   # Следующий pts канала; `{:set, id}` заодно ставит последнее сообщение.

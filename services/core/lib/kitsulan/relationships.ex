@@ -104,18 +104,6 @@ defmodule Kitsulan.Relationships do
     do:
       Repo.all(from b in Block, where: b.blocked_id == ^user_id and b.blocked, select: b.user_id)
 
-  @doc "Кто из `user_ids` заблокировал `author` — им его упоминания не в счёт (Р49)."
-  @spec blockers_of(non_neg_integer(), [non_neg_integer()]) :: [non_neg_integer()]
-  def blockers_of(_author, []), do: []
-
-  def blockers_of(author, user_ids) do
-    Repo.all(
-      from b in Block,
-        where: b.blocked_id == ^author and b.blocked and b.user_id in ^user_ids,
-        select: b.user_id
-    )
-  end
-
   @doc "Заблокировал ли кто-то из двоих другого."
   @spec blocked_between?(non_neg_integer(), non_neg_integer()) :: boolean()
   def blocked_between?(a, b) do

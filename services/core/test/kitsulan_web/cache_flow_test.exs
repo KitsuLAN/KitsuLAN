@@ -57,6 +57,15 @@ defmodule KitsulanWeb.CacheFlowTest do
     assert {:ok, %{user: %{display_name: "Новое имя"}}} = Identity.authenticate(ctx.user)
   end
 
+  test "a person's card for history and events is cached; a profile change drops it", ctx do
+    {:ok, %{user: user}} = Identity.authenticate(ctx.user)
+    assert [%{display_name: name}] = Messages.Store.users([ctx.user_id])
+    assert name == user.display_name
+
+    {:ok, _} = Kitsulan.Profiles.update(user, %{username: nil, display_name: "Лиса из кеша"})
+    assert [%{display_name: "Лиса из кеша"}] = Messages.Store.users([ctx.user_id])
+  end
+
   test "instance settings and the placement policy are fresh after a save", ctx do
     assert Instance.settings().audit_log_days != 30
     {:ok, 30} = Admin.set_setting(:cli, "audit_log_days", "30")

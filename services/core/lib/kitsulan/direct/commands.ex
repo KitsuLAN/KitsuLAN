@@ -17,7 +17,7 @@ defmodule Kitsulan.Direct.Commands do
   alias Kitsulan.{Account, Direct, Error, OfflineAction, Repo}
   alias Kitsulan.Direct.{Participant, State}
   alias Kitsulan.Files.Holds
-  alias Kitsulan.Messages.{Attachments, Embeds, ReadStates, Store}
+  alias Kitsulan.Messages.{Attachments, Embeds, Store}
   alias Kitsulan.Settings.NotificationSetting
 
   @levels [:inherit, :all, :mentions, :none]
@@ -44,23 +44,20 @@ defmodule Kitsulan.Direct.Commands do
     peer = state.participants[me.peer_id]
     channel_id = state.channel_id
 
-    {:ok, {message, pts}} =
-      Repo.transaction(fn ->
-        {message, pts} =
-          Store.insert!(%{
-            channel_id: channel_id,
-            author_id: me.user_id,
-            content: content,
-            reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),
-            nonce: attrs.nonce,
-            attachments: Map.get(attrs, :attachments, []),
-            stickers: Map.get(attrs, :stickers, [])
-          })
-
-        ReadStates.mark_read!(nil, me.user_id, channel_id, message.id)
-        ReadStates.add_mention!(nil, %{peer.user_id => peer}, channel_id)
-        {message, pts}
-      end)
+    %{message: message, pts: pts, replies: replies} =
+      Store.send!(
+        %{
+          channel_id: channel_id,
+          author_id: me.user_id,
+          content: content,
+          reply_to_id: attrs.reply_to_id,
+          nonce: attrs.nonce,
+          attachments: Map.get(attrs, :attachments, []),
+          stickers: Map.get(attrs, :stickers, [])
+        },
+        nil,
+        %{peer.user_id => peer}
+      )
 
     # Собеседник узнаёт о канале с первым сообщением — до самого сообщения.
     {state, revealed} = reveal_peer(state, peer)
@@ -68,11 +65,11 @@ defmodule Kitsulan.Direct.Commands do
     events =
       revealed ++
         [
-          {:message_created, message, pts, people([message])},
+          {:message_created, message, pts, people([message], replies)},
           {:read_states_changed, channel_id, [me.user_id, peer.user_id]}
         ]
 
-    {:ok, %{message: message, pts: pts}, state, events}
+    {:ok, %{message: message, pts: pts, replies: replies}, state, events}
   end
 
   def edit(%State{} = state, actor, message_id, content, issued_at_ms) do
@@ -382,8 +379,8 @@ defmodule Kitsulan.Direct.Commands do
   end
 
   # Люди пачки (Р20): участие в гильдии у личного канала нет.
-  defp people(messages) do
-    replies = Store.replies(messages)
+  defp people(messages, replies \\ nil) do
+    replies = replies || Store.replies(messages)
     %{users: Store.users(Store.user_ids(messages, replies)), members: [], replies: replies}
   end
 
