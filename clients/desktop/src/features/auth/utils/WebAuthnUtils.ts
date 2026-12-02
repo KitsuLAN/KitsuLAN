@@ -6,6 +6,8 @@ import {NATIVE_PASSKEY_ERROR_NAME, PasskeysUnsupportedError} from '@app/features
 import {parsePasskeyPinFailure} from '@app/features/auth/utils/PasskeyPinErrors';
 import {Platform} from '@app/features/platform/types/Platform';
 import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
+import {passkeyBridgeActive} from '@app/kitsulan/passkey/BridgeAvailability';
+import {bridgeAuthentication, bridgeRegistration} from '@app/kitsulan/passkey/PasskeyBridge';
 import {PASSKEY_MIGRATION_RP_ID} from '@fluxer/constants/src/PasskeyConstants';
 import {
 	type AuthenticationResponseJSON,
@@ -60,6 +62,10 @@ async function rememberMigratedPasskeyUse<T>(rpId: string | undefined, ceremony:
 }
 
 export async function isWebAuthnSupported(): Promise<boolean> {
+	// KitsuLAN: в окне приложения Tauri ключ спрашивает системный браузер — мост (Р315, Р331).
+	if (passkeyBridgeActive()) {
+		return true;
+	}
 	if (Platform.isElectron) {
 		const electronApi = getElectronAPI();
 		return electronApi != null && (await electronApi.passkeyIsSupported?.()) === true;
@@ -77,6 +83,10 @@ export async function performRegistration(
 	options: PublicKeyCredentialCreationOptionsJSON,
 ): Promise<RegistrationResponseJSON> {
 	await assertWebAuthnSupported();
+	// KitsuLAN: мост через системный браузер (Р331).
+	if (passkeyBridgeActive()) {
+		return bridgeRegistration(options);
+	}
 	if (Platform.isElectron) {
 		const electronApi = getElectronAPI();
 		const nativeSupported = electronApi && (await electronApi.passkeyIsSupported?.());
@@ -96,6 +106,10 @@ export async function performAuthentication(
 	instanceKey: string | null = null,
 ): Promise<AuthenticationResponseJSON> {
 	await assertWebAuthnSupported();
+	// KitsuLAN: мост через системный браузер (Р331).
+	if (passkeyBridgeActive()) {
+		return bridgeAuthentication(options);
+	}
 	if (Platform.isElectron) {
 		const electronApi = getElectronAPI();
 		const nativeSupported = electronApi && (await electronApi.passkeyIsSupported?.());

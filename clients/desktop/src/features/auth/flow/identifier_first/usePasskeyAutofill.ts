@@ -9,6 +9,7 @@ import {
 } from '@app/features/auth/state/AuthFlow';
 import {Platform} from '@app/features/platform/types/Platform';
 import {Logger} from '@app/features/platform/utils/AppLogger';
+import {passkeyBridgeActive} from '@app/kitsulan/passkey/BridgeAvailability';
 import {browserSupportsWebAuthnAutofill, startAuthentication, WebAuthnAbortService} from '@simplewebauthn/browser';
 import {useEffect, useRef} from 'react';
 
@@ -23,7 +24,8 @@ export function usePasskeyAutofill(
 	const onSignedInRef = useRef(onSignedIn);
 	onSignedInRef.current = onSignedIn;
 	useEffect(() => {
-		if (!enabled || Platform.isElectron) return;
+		// KitsuLAN: в окне Tauri подставлять ключ некому — его спрашивает браузер по кнопке (Р331).
+		if (!enabled || Platform.isElectron || passkeyBridgeActive()) return;
 		let active = true;
 		let pending = false;
 		const start = async () => {

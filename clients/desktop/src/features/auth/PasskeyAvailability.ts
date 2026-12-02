@@ -3,6 +3,7 @@
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/RuntimeConfig';
 import {isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {passkeyBridgeActive} from '@app/kitsulan/passkey/BridgeAvailability';
 import {isOfficialInstanceHost} from '@fluxer/instance_bootstrap/src/OfficialInstance';
 
 const DESKTOP_PASSKEY_RELYING_PARTIES: ReadonlyArray<string> = Object.freeze(['fluxer.app', 'fluxer.com']);
@@ -68,8 +69,10 @@ function isPasskeyAvailableForInstance({snapshot, currentHost, desktop}: Passkey
 }
 
 export function isPasskeyAvailableForCurrentClient(snapshot: RuntimeConfigSnapshot | null | undefined): boolean {
-	// KitsuLAN: ключи — когда инстанс их знает и это не окно Tauri (Р29, Ш5.5, `InstancePasskeys`).
+	// KitsuLAN: ключи — когда инстанс их знает (Р29, Ш5.5, `InstancePasskeys`). В окне Tauri страница —
+	// не сервер: ключ спрашивает системный браузер на странице сервера (мост, Р331).
 	if (!KitsulanCapabilities.passkeys) return false;
+	if (passkeyBridgeActive()) return true;
 	let currentHost = '';
 	if (globalThis.window != null) {
 		currentHost = window.location.hostname;

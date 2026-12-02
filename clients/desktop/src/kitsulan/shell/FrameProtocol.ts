@@ -79,7 +79,22 @@ export type FrameToShell =
 	| {readonly type: 'shortcuts-sync'; readonly payload: GlobalShortcutsSyncPayload}
 	| {readonly type: 'shortcuts-paused'; readonly paused: boolean}
 	| {readonly type: 'shortcuts-recheck'}
-	| {readonly type: 'voice'; readonly connected: boolean};
+	| {readonly type: 'voice'; readonly connected: boolean}
+	/**
+	 * Ключ доступа через системный браузер (Р315, Р331): оболочка Tauri открывает страницу `page`
+	 * сервера и отвечает `passkey-result` с тем же `id`. `options` — варианты WebAuthn в JSON
+	 * (`@simplewebauthn/browser`).
+	 */
+	| {
+			readonly type: 'passkey';
+			readonly id: string;
+			readonly page: string;
+			readonly kind: 'get' | 'create';
+			readonly options: unknown;
+	  }
+	/** Открыть страницу церемонии `id` ещё раз или отменить её. */
+	| {readonly type: 'passkey-reopen'; readonly id: string}
+	| {readonly type: 'passkey-cancel'; readonly id: string};
 
 /** Чат рядом в окне аккаунта: адрес вкладки и доля ширины (Р183). */
 export interface ChatPaneInfo {
@@ -152,7 +167,9 @@ export type ShellToFrame =
 	/** Сочетание этого окна нажато или отпущено (Ш7в) — только переход, без сырых клавиш (Р271). */
 	| {readonly type: 'shortcut'; readonly event: GlobalShortcutEvent}
 	/** Статус хука ввода — при изменении и в ответ на `ready`. */
-	| {readonly type: 'shortcuts-status'; readonly status: GlobalShortcutsStatus};
+	| {readonly type: 'shortcuts-status'; readonly status: GlobalShortcutsStatus}
+	/** Чем кончилась церемония ключа `id` (Р331): ответ ключа в JSON или код ошибки моста. */
+	| {readonly type: 'passkey-result'; readonly id: string; readonly response: unknown; readonly error: string | null};
 
 interface Envelope<T> {
 	readonly protocol: typeof PROTOCOL;

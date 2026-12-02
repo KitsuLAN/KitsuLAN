@@ -116,6 +116,16 @@ http {
             proxy_read_timeout 300s;
         }
 
+        # Страница ключа доступа для приложения Tauri (Р331) и её скрипт и стили — к ядру, а не
+        # страницам веб-клиента.
+        location = /passkey {
+            proxy_pass $core;
+        }
+
+        location /passkey/ {
+            proxy_pass $core;
+        }
+
         # Готовность ядра (Ш9б) пишет в базу — только изнутри: Compose и `127.0.0.1` хоста.
         location = /readyz {
             return 404;

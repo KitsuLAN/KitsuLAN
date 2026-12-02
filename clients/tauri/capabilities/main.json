@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Окно оболочки: сочетания клавиш для push-to-talk вне фокуса (Ш7в).",
+  "description": "Окно оболочки: сочетания клавиш для push-to-talk вне фокуса (Ш7в), ключ доступа через системный браузер (Р331).",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -11,6 +11,9 @@
     "allow-shortcuts-drop",
     "allow-shortcuts-status",
     "allow-shortcuts-recheck",
-    "allow-open-input-monitoring-settings"
+    "allow-open-input-monitoring-settings",
+    "allow-passkey-ceremony",
+    "allow-passkey-reopen",
+    "allow-passkey-cancel"
   ]
 }

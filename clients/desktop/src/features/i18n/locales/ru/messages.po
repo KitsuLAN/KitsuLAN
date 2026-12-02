@@ -40670,3 +40670,15 @@ msgstr "Ключи знают только участники: ни сервер
 #: src/kitsulan/shell/ChangeServerButton.tsx
 msgid "Change server"
 msgstr "Сменить сервер"
+
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "Finish in your browser"
+msgstr "Завершите в браузере"
+
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "KitsuLAN opened the passkey page of your server in the browser. Use your passkey there, and the app will continue on its own."
+msgstr "KitsuLAN открыл в браузере страницу ключа доступа вашего сервера. Воспользуйтесь ключом там — приложение продолжит само."
+
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "Open again"
+msgstr "Открыть снова"

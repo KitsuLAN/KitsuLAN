@@ -13,6 +13,12 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "=2.12.7", features = [] }
 serde = { version = "1", features = ["derive"] }
+# Мост WebAuthn (Р331): браузер — системный, ответ — на одноразовый адрес 127.0.0.1.
+tauri-plugin-opener = "=2.7.3"
+serde_json = "1"
+base64 = "0.22"
+url = "2"
+getrandom = "0.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 kitsulan-macos-input-hook = { path = "../native/macos-input-hook" }
