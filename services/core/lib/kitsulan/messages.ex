@@ -441,24 +441,24 @@ defmodule Kitsulan.Messages do
     %{columns: [_side | columns], rows: rows} =
       Repo.query!(
         """
-        SELECT r.side, v.* FROM unnest($1::bigint[], $2::bigint[], $3::int[], $4::bigint[], $5::int[])
+        SELECT r.* FROM unnest($1::bigint[], $2::bigint[], $3::int[], $4::bigint[], $5::int[])
           AS c(id, older_than, older_limit, newer_than, newer_limit)
         CROSS JOIN LATERAL (
-          (SELECT 0 AS side, o.id FROM messages o
+          (SELECT 0 AS side, o.* FROM message_views o
            WHERE o.channel_id = c.id AND o.id < c.older_than ORDER BY o.id DESC LIMIT c.older_limit)
           UNION ALL
-          (SELECT 1 AS side, n.id FROM messages n
+          (SELECT 1 AS side, n.* FROM message_views n
            WHERE n.channel_id = c.id AND n.id > c.newer_than ORDER BY n.id ASC LIMIT c.newer_limit)
         ) r
-        JOIN message_views v ON v.channel_id = c.id AND v.id = r.id
         """,
         bounds
         |> Enum.map(fn {channel_id, {ot, ol, nt, nl}} -> [channel_id, ot, ol, nt, nl] end)
         |> Enum.zip_with(& &1)
       )
 
-    # Сначала id по таблице, потом представление — только для отобранных: иначе на небольшом канале
-    # Postgres сортирует все его сообщения и собирает упоминания, реакции и вложения каждого.
+    # Стороны — прямо по представлению: обход по индексу собирает упоминания, реакции и вложения только
+    # отобранных строк. «Сначала id, потом представление» Postgres соединяет хешем по всему каналу —
+    # медленнее (замер шага 5.3 в плане). Порядок внутри стороны — здесь.
     sides =
       rows
       |> Enum.group_by(
