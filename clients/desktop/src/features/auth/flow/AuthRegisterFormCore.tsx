@@ -39,6 +39,7 @@ import {failureValidationErrors} from '@app/features/platform/utils/ResponseInsp
 import {Button} from '@app/features/ui/button/Button';
 import {useUsernameSuggestions} from '@app/features/user/hooks/useUsernameSuggestions';
 import {openRecoveryCodesModal} from '@app/kitsulan/auth/RecoveryCodesModal';
+import {isRegistrationClosed} from '@app/kitsulan/auth/RegistrationGate';
 import type {ThemeType} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -157,7 +158,8 @@ export const AuthRegisterFormCore = observer(function AuthRegisterFormCore({
 		[location.search],
 	);
 	const registrationTarget = useMemo(() => instanceTargetFromSnapshot(runtimeSnapshot), [runtimeSnapshot]);
-	const isPublicRegistrationClosed = runtimeSnapshot.registration.mode === 'closed' && !registrationUrlCode;
+	// KitsuLAN: в режиме «По приглашению» регистрацию открывает и инвайт сообщества (Р28).
+	const isPublicRegistrationClosed = isRegistrationClosed(runtimeSnapshot, {registrationUrlCode, inviteCode});
 	const [ageBlocked] = useState(() => isAgeBlocked());
 	const collectDateOfBirth = asksDateOfBirthAtSignUp(runtimeSnapshot);
 	const {getRegisterFormDraft, setRegisterFormDraft, clearRegisterFormDraft} = useAuthRegisterDraftContext();
