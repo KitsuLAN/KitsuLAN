@@ -162,6 +162,7 @@ defmodule Kitsulan.Identity do
       {:ok, %{user: user, session: create_session(Repo, user.id, opened.device)}}
     else
       %User{} -> {:error, deactivated()}
+      {:error, :wrong_code} -> {:error, Error.new(:unauthenticated, "Неверный код")}
       {:error, %Error{}} = error -> error
       _ -> {:error, SecondFactor.stale_ticket()}
     end

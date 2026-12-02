@@ -108,9 +108,11 @@ defmodule Kitsulan.Identity.SecondFactor do
 
   @doc """
   Проверить код человека с включённым TOTP: код из приложения (шаг новее принятого) или свой код
-  восстановления (П10). Неверный — неудача подряд и, с десятой, пауза.
+  восстановления (П10). Неверный — неудача подряд и, с десятой, пауза. Ошибку неверного кода строит
+  вызывающий: без сессии (второй шаг входа) это UNAUTHENTICATED, с сессией — PERMISSION_DENIED у
+  поля `code` (`Kitsulan.Error`).
   """
-  @spec check_code(Credential.t(), String.t()) :: :ok | {:error, Error.t()}
+  @spec check_code(Credential.t(), String.t()) :: :ok | {:error, Error.t() | :wrong_code}
   def check_code(%Credential{kind: :totp} = totp, code) do
     cond do
       Attempts.paused_ms(totp) > 0 ->
@@ -125,7 +127,7 @@ defmodule Kitsulan.Identity.SecondFactor do
 
       true ->
         Attempts.count_failure(totp)
-        {:error, wrong_code()}
+        {:error, :wrong_code}
     end
   end
 
@@ -152,8 +154,6 @@ defmodule Kitsulan.Identity.SecondFactor do
       _ -> :error
     end
   end
-
-  defp wrong_code, do: Error.new(:unauthenticated, "Неверный код")
 
   # --- Включить и выключить ---
 
@@ -208,9 +208,20 @@ defmodule Kitsulan.Identity.SecondFactor do
         {:error, Error.new(:not_found, "вход с кодом из приложения не включён")}
 
       totp ->
-        with :ok <- check_code(totp, code) do
-          Repo.delete_all(from c in Credential, where: c.id == ^totp.id)
-          announce(user_id)
+        case check_code(totp, code) do
+          :ok ->
+            Repo.delete_all(from c in Credential, where: c.id == ^totp.id)
+            announce(user_id)
+
+          # Сессия цела — не подошёл код у поля запроса.
+          {:error, :wrong_code} ->
+            {:error,
+             Error.new(:permission_denied, "Неверный код",
+               field_violations: [{"code", "Неверный код"}]
+             )}
+
+          {:error, %Error{}} = error ->
+            error
         end
     end
   end
