@@ -2,6 +2,10 @@ defmodule Kitsulan.Messages.SnowflakeFallbackTest do
   # Запасной генератор базы (Р313): одна строка на инстанс — тесты по очереди.
   use Kitsulan.DataCase, async: false
 
+  # Проверяет внутренние функции базы (выдача id, запасной генератор): рабочей роли они недоступны —
+  # их зовут функции потока от владельца (Р314).
+  @moduletag :owner
+
   alias Kitsulan.Snowflake
 
   @node Snowflake.fallback_node()

@@ -35,7 +35,6 @@ defmodule Kitsulan.Identity.Deletion do
     "devices",
     "recovery_codes",
     "idempotency_keys",
-    "read_states",
     "mutations",
     "notification_settings",
     "user_settings",
@@ -144,6 +143,9 @@ defmodule Kitsulan.Identity.Deletion do
       Repo.transaction(fn ->
         for table <- @personal,
             do: Repo.delete_all(from(r in table, where: field(r, :user_id) == ^user.id))
+
+        # Прочитанное рабочая роль ядра не пишет — функцией базы (Р314).
+        Repo.query!("SELECT forget_read_states($1)", [user.id])
 
         Repo.delete_all(
           from(b in "blocks", where: b.user_id == ^user.id or b.blocked_id == ^user.id)
