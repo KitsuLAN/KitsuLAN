@@ -184,21 +184,31 @@ defmodule KitsulanWeb.Admin.FilesTest do
     on_exit(fn -> Application.put_env(:kitsulan, :files_url, previous) end)
   end
 
+  # Большое вложение (Р311): строка вложения со сроком — у своего сообщения в своём канале.
   defp held!(user_id, guild_id, hash, size, opts \\ []) do
     until = DateTime.add(DateTime.utc_now(), Keyword.get(opts, :in_s, 86_400))
+    [channel_id, message_id] = for _ <- 1..2, do: System.unique_integer([:positive])
 
-    Repo.insert_all("held_files", [
+    Repo.query!("INSERT INTO channels (id, kind, inserted_at) VALUES ($1, 1, now())", [channel_id])
+
+    Repo.query!(
+      "INSERT INTO messages (channel_id, id, author_id, content, created_pts, inserted_at) VALUES ($1, $2, $3, '', 1, now())",
+      [channel_id, message_id, user_id]
+    )
+
+    Repo.insert_all("message_attachments", [
       %{
-        user_id: user_id,
+        channel_id: channel_id,
+        message_id: message_id,
+        position: 0,
+        author_id: user_id,
         guild_id: guild_id,
-        channel_id: 1,
-        message_id: System.unique_integer([:positive]),
         namespace: "kitsulan:guild:#{guild_id}",
         blake3: :binary.copy(<<hash>>, 32),
+        name: "file",
         size: size,
-        until: until,
-        pinned: Keyword.get(opts, :pinned, false),
-        outside_quota: false
+        held_until: until,
+        pinned: Keyword.get(opts, :pinned, false)
       }
     ])
   end
@@ -328,11 +338,21 @@ defmodule KitsulanWeb.Admin.FilesTest do
     fake_node()
     sent = say(ctx.rpc, ctx.owner, ctx.public, "два файла")
 
-    Repo.update_all(
-      from(m in Kitsulan.Messages.Message,
-        where: m.channel_id == ^ctx.public and m.id == ^sent.message.message_id
-      ),
-      set: [attachments: [%{"size" => 1_048_576}, %{"size" => 2_097_152}]]
+    Repo.insert_all(
+      "message_attachments",
+      for {size, position} <- Enum.with_index([1_048_576, 2_097_152]) do
+        %{
+          channel_id: ctx.public,
+          message_id: sent.message.message_id,
+          position: position,
+          author_id: ctx.owner_id,
+          guild_id: ctx.guild_id,
+          namespace: "kitsulan:guild:#{ctx.guild_id}",
+          blake3: :binary.copy(<<position>>, 32),
+          name: "file",
+          size: size
+        }
+      end
     )
 
     assert Kitsulan.Admin.channel_files([ctx.public, ctx.secret]) == %{

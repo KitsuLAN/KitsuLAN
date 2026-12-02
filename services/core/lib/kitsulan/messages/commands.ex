@@ -304,21 +304,23 @@ defmodule Kitsulan.Messages.Commands do
     {:ok, {message, pts}} =
       Repo.transaction(fn ->
         {message, pts} =
-          Store.insert!(%{
-            channel_id: channel_id,
-            author_id: actor,
-            content: content,
-            reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),
-            mention_user_ids: mentions.user_ids,
-            mention_role_ids: mentions.role_ids,
-            mention_everyone: mentions.everyone,
-            nonce: attrs.nonce,
-            attachments: Map.get(attrs, :attachments, []),
-            stickers: Map.get(attrs, :stickers, [])
-          })
+          Store.insert!(
+            %{
+              channel_id: channel_id,
+              author_id: actor,
+              content: content,
+              reply_to_id: Store.reply_to(channel_id, attrs.reply_to_id),
+              mention_user_ids: mentions.user_ids,
+              mention_role_ids: mentions.role_ids,
+              mention_everyone: mentions.everyone,
+              nonce: attrs.nonce,
+              attachments: Map.get(attrs, :attachments, []),
+              stickers: Map.get(attrs, :stickers, [])
+            },
+            state.guild.id
+          )
 
         guild_id = state.guild.id
-        Holds.record!(message, guild_id)
         ReadStates.mark_read!(guild_id, actor, channel_id, message.id)
 
         joined = Map.new(notified, &{&1, state.members[&1]})

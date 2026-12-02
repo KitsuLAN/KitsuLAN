@@ -359,8 +359,9 @@ defmodule Kitsulan.Messages.Search do
     dynamic(
       [m],
       fragment(
-        "EXISTS (SELECT 1 FROM unnest(?) a WHERE a->>'name' ILIKE ?)",
-        m.attachments,
+        "EXISTS (SELECT 1 FROM message_attachments a WHERE a.channel_id = ? AND a.message_id = ? AND a.name ILIKE ?)",
+        m.channel_id,
+        m.id,
         ^contains(part)
       )
     )
@@ -388,8 +389,9 @@ defmodule Kitsulan.Messages.Search do
       dynamic(
         [m],
         fragment(
-          "EXISTS (SELECT 1 FROM unnest(?) a WHERE lower(a->>'name') LIKE ?)",
-          m.attachments,
+          "EXISTS (SELECT 1 FROM message_attachments a WHERE a.channel_id = ? AND a.message_id = ? AND lower(a.name) LIKE ?)",
+          m.channel_id,
+          m.id,
           ^("%." <> ext)
         )
       )
@@ -410,7 +412,7 @@ defmodule Kitsulan.Messages.Search do
     dynamic(
       [m],
       fragment(
-        "EXISTS (SELECT 1 FROM unnest(?) e WHERE lower(e->>?) = ANY(?))",
+        "EXISTS (SELECT 1 FROM jsonb_array_elements(?) e WHERE lower(e->>?) = ANY(?))",
         m.embeds,
         ^key,
         ^values

@@ -7,7 +7,8 @@ defmodule Kitsulan.Repo.Migrations.MessageSearchPgSearch do
   #
   # Текст для поиска — сообщение и, у версии релиза, название, версия, заметки: функция, а не колонка, —
   # копии текста в таблице нет. Индексируется дважды: русским и английским стеммером. Признаки `has:` и
-  # закреп — вычисляемые колонки: по ним фильтрует индекс.
+  # закреп — колонки, по ним фильтрует индекс: из строки сообщения — вычисляемые, по вложениям (они в
+  # своей таблице, Р311) — ставит ядро при отправке: вложения сообщения потом не меняются.
   def up do
     execute "CREATE EXTENSION IF NOT EXISTS pg_search CASCADE"
 
@@ -24,20 +25,14 @@ defmodule Kitsulan.Repo.Migrations.MessageSearchPgSearch do
     """
 
     execute """
-    CREATE FUNCTION messages_has_mime(attachments jsonb[], prefix text) RETURNS boolean
-      LANGUAGE sql IMMUTABLE PARALLEL SAFE
-      AS $$ SELECT EXISTS (SELECT 1 FROM unnest(attachments) a WHERE starts_with(a->>'mime', prefix)) $$
-    """
-
-    execute """
     ALTER TABLE messages
       ADD COLUMN is_pinned boolean GENERATED ALWAYS AS (pinned_at IS NOT NULL) STORED,
-      ADD COLUMN has_file boolean GENERATED ALWAYS AS (cardinality(attachments) > 0) STORED,
-      ADD COLUMN has_image boolean GENERATED ALWAYS AS (messages_has_mime(attachments, 'image/')) STORED,
-      ADD COLUMN has_video boolean GENERATED ALWAYS AS (messages_has_mime(attachments, 'video/')) STORED,
-      ADD COLUMN has_sound boolean GENERATED ALWAYS AS (messages_has_mime(attachments, 'audio/')) STORED,
-      ADD COLUMN has_sticker boolean GENERATED ALWAYS AS (cardinality(stickers) > 0) STORED,
-      ADD COLUMN has_embed boolean GENERATED ALWAYS AS (cardinality(embeds) > 0) STORED,
+      ADD COLUMN has_file boolean NOT NULL DEFAULT false,
+      ADD COLUMN has_image boolean NOT NULL DEFAULT false,
+      ADD COLUMN has_video boolean NOT NULL DEFAULT false,
+      ADD COLUMN has_sound boolean NOT NULL DEFAULT false,
+      ADD COLUMN has_sticker boolean GENERATED ALWAYS AS (jsonb_array_length(stickers) > 0) STORED,
+      ADD COLUMN has_embed boolean GENERATED ALWAYS AS (jsonb_array_length(embeds) > 0) STORED,
       ADD COLUMN has_link boolean GENERATED ALWAYS AS (content ~* 'https?://') STORED
     """
 
@@ -60,7 +55,6 @@ defmodule Kitsulan.Repo.Migrations.MessageSearchPgSearch do
       DROP COLUMN has_sound, DROP COLUMN has_sticker, DROP COLUMN has_embed, DROP COLUMN has_link
     """
 
-    execute "DROP FUNCTION messages_has_mime(jsonb[], text)"
     execute "DROP FUNCTION messages_search_text(text, jsonb)"
     execute "DROP EXTENSION pg_search"
     execute "CREATE EXTENSION IF NOT EXISTS pg_trgm"

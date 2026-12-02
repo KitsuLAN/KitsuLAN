@@ -4,7 +4,7 @@ defmodule Kitsulan.Repo.Migrations.Messages do
   # Сообщения и поток канала (Р19, Р83, Р91; Ш5.3а). Ключи — под разбиение по
   # каналу: сообщение и его дети несут `channel_id` (Р91), хотя разбиения нет.
   def change do
-    # Реакция и закреп переписывают строку: запас места на странице даёт
+    # Закреп, превью и звонок переписывают строку: запас места на странице даёт
     # Postgres обновить её на месте, не трогая индексы (REVIEW_db.md § 2.3).
     create table(:messages, primary_key: false, options: "WITH (fillfactor = 90)") do
       add :channel_id, references(:channels, type: :bigint, on_delete: :delete_all),

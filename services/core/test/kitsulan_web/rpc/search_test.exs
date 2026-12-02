@@ -7,7 +7,7 @@ defmodule KitsulanWeb.Rpc.SearchTest do
 
   alias Kitsulan.Direct.V1, as: D
   alias Kitsulan.Message.V1, as: M
-  alias Kitsulan.Messages.{Message, Search}
+  alias Kitsulan.Messages.{Message, Search, Store}
   alias Kitsulan.Repo
 
   @messages "kitsulan.message.v1.MessageService"
@@ -101,6 +101,64 @@ defmodule KitsulanWeb.Rpc.SearchTest do
 
     assert found(conn, ctx.owner, guild(ctx, text: "секрет", exclude_channel_ids: [ctx.secret])) ==
              ["секрет на виду"]
+  end
+
+  test "files: kinds, names and extensions come from the attachment rows (R311)",
+       %{conn: conn} = ctx do
+    file = fn name, mime ->
+      %{
+        "ns" => "kitsulan:guild:#{ctx.guild_id}",
+        "blake3" => String.duplicate("ab", 32),
+        "name" => name,
+        "size" => 10,
+        "mime" => mime
+      }
+    end
+
+    for {content, attachments} <- [
+          {"картинка", [file.("cat.PNG", "image/png")]},
+          {"архив и звук",
+           [file.("modpack-v2.zip", "application/zip"), file.("song.ogg", "audio/ogg")]},
+          {"без файлов", []}
+        ] do
+      fields = %{
+        channel_id: ctx.public,
+        author_id: ctx.owner_id,
+        content: content,
+        attachments: attachments
+      }
+
+      {:ok, _} = Repo.transaction(fn -> Store.insert!(fields, ctx.guild_id) end)
+    end
+
+    assert Enum.sort(found(conn, ctx.user, guild(ctx, has: [:SEARCH_HAS_FILE]))) ==
+             ["архив и звук", "картинка"]
+
+    assert found(conn, ctx.user, guild(ctx, has: [:SEARCH_HAS_IMAGE])) == ["картинка"]
+    assert found(conn, ctx.user, guild(ctx, has: [:SEARCH_HAS_SOUND])) == ["архив и звук"]
+    assert found(conn, ctx.user, guild(ctx, has: [:SEARCH_HAS_VIDEO])) == []
+    assert found(conn, ctx.user, guild(ctx, filenames: ["modpack"])) == ["архив и звук"]
+    assert found(conn, ctx.user, guild(ctx, extensions: ["png"])) == ["картинка"]
+
+    assert found(conn, ctx.user, guild(ctx, has: [:SEARCH_HAS_FILE], exclude_extensions: ["zip"])) ==
+             ["картинка"]
+
+    # Сообщение читает вложения списком по порядку — как их отдаёт протокол.
+    {:ok, page} =
+      call(
+        conn,
+        @messages,
+        "GetHistory",
+        %M.GetHistoryRequest{channel_id: ctx.public},
+        token: ctx.user
+      )
+
+    assert [["modpack-v2.zip", "song.ogg"]] =
+             for(
+               m <- page.messages,
+               m.content == "архив и звук",
+               do: Enum.map(m.attachments, & &1.file_name)
+             )
   end
 
   test "filters: author, mention, link, pin, id bounds, order", %{conn: conn} = ctx do

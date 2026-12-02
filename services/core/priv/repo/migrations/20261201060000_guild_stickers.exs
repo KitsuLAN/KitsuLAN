@@ -19,7 +19,8 @@ defmodule Kitsulan.Repo.Migrations.GuildStickers do
     create index(:guild_stickers, [:guild_id])
 
     alter table(:messages) do
-      add :stickers, {:array, :map}, null: false, default: []
+      # Какими были при отправке (Р292); список — один `jsonb` (Р311).
+      add :stickers, :map, null: false, default: fragment("'[]'::jsonb")
     end
   end
 end

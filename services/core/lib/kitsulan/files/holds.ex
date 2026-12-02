@@ -12,7 +12,8 @@ defmodule Kitsulan.Files.Holds do
     «вне квоты» по правилу не в счёт: узел не обязан их держать или держит по решению
     администратора.
 
-  Строка `held_files` — большое вложение сообщения: пишется с сообщением, уходит с ним.
+  Большое вложение — строка `message_attachments` со сроком на узле или закрепом (Р311): пишется с
+  сообщением (`Kitsulan.Messages.Store.insert!/2`), уходит с ним каскадом.
   """
 
   import Ecto.Query
@@ -36,14 +37,14 @@ defmodule Kitsulan.Files.Holds do
   """
   @spec top(:user | :guild, pos_integer()) :: [{non_neg_integer(), non_neg_integer()}]
   def top(kind, limit) do
-    owner = if kind == :user, do: :user_id, else: :guild_id
+    owner = if kind == :user, do: :author_id, else: :guild_id
     now = DateTime.utc_now()
 
     held =
-      from h in "held_files",
-        where: h.until > ^now and not h.pinned and not h.outside_quota,
-        where: not is_nil(field(h, ^owner)),
-        select: %{owner: field(h, ^owner), namespace: h.namespace, blake3: h.blake3, size: h.size}
+      from a in "message_attachments",
+        where: a.held_until > ^now and not a.pinned and not a.outside_quota,
+        where: not is_nil(field(a, ^owner)),
+        select: %{owner: field(a, ^owner), namespace: a.namespace, blake3: a.blake3, size: a.size}
 
     # Файлы релизов (Р307) — в квоте сообщества, как в `check_release/2`; `union` — каждый файл один раз.
     files =
@@ -85,7 +86,8 @@ defmodule Kitsulan.Files.Holds do
     now = DateTime.utc_now()
     quotas = quotas()
 
-    with :ok <- fits(held(where: [user_id: user.id], now: now), files, quotas.user, "ваши файлы"),
+    with :ok <-
+           fits(held(where: [author_id: user.id], now: now), files, quotas.user, "ваши файлы"),
          do:
            if(guild_id == 0,
              do: :ok,
@@ -135,10 +137,10 @@ defmodule Kitsulan.Files.Holds do
 
   # Сколько уже занято — по файлу один раз, с последним сроком.
   defp held(where: filter, now: now) do
-    from(h in "held_files",
+    from(a in "message_attachments",
       where: ^filter,
-      where: h.until > ^now and not h.pinned and not h.outside_quota,
-      select: {h.namespace, h.blake3, h.size, h.until}
+      where: a.held_until > ^now and not a.pinned and not a.outside_quota,
+      select: {a.namespace, a.blake3, a.size, a.held_until}
     )
     |> Repo.all()
     |> Enum.group_by(fn {ns, hash, _, _} -> {ns, hash} end)
@@ -182,47 +184,6 @@ defmodule Kitsulan.Files.Holds do
 
   defp amount(bytes), do: "#{div(bytes, 1024 * 1024)} МиБ"
 
-  @doc "Большие вложения сообщения — в учёт, в транзакции отправки; `guild_id` nil — личный канал."
-  @spec record!(Message.t(), non_neg_integer() | nil) :: :ok
-  def record!(%Message{} = message, guild_id) do
-    rows =
-      for %{"ns" => ns, "blake3" => hex, "size" => size} = file <- message.attachments,
-          file["pinned"] == true or is_integer(file["node_until"]) do
-        %{
-          user_id: message.author_id,
-          guild_id: guild_id,
-          channel_id: message.channel_id,
-          message_id: message.id,
-          namespace: ns,
-          blake3: Base.decode16!(hex, case: :lower),
-          size: size,
-          until: at(file["node_until"] || 0),
-          pinned: file["pinned"] == true,
-          outside_quota: file["outside_quota"] == true
-        }
-      end
-
-    if rows != [], do: Repo.insert_all("held_files", rows)
-    :ok
-  end
-
-  @doc "Сообщения удалены — их файлы из учёта, в транзакции удаления."
-  @spec forget!(non_neg_integer(), [non_neg_integer()]) :: :ok
-  def forget!(channel_id, message_ids) do
-    Repo.delete_all(
-      from h in "held_files", where: h.channel_id == ^channel_id and h.message_id in ^message_ids
-    )
-
-    :ok
-  end
-
-  @doc "Канал убран целиком (уборка удалённых) — его файлы из учёта."
-  @spec forget_channel!(non_neg_integer()) :: :ok
-  def forget_channel!(channel_id) do
-    Repo.delete_all(from h in "held_files", where: h.channel_id == ^channel_id)
-    :ok
-  end
-
   @doc "Вложение `hex` сообщения — большое: у него срок на узле или закреп."
   @spec large?(map()) :: boolean()
   def large?(file), do: file["pinned"] == true or is_integer(file["node_until"])
@@ -259,14 +220,6 @@ defmodule Kitsulan.Files.Holds do
 
         {:ok, {updated, pts}} =
           Repo.transaction(fn ->
-            Repo.update_all(
-              from(h in "held_files",
-                where: h.channel_id == ^message.channel_id and h.message_id == ^message.id,
-                where: h.blake3 == ^Base.decode16!(hex, case: :lower)
-              ),
-              set: [pinned: pinned, until: at(changes["node_until"])]
-            )
-
             Kitsulan.Messages.Store.set_attachments!(message, attachments)
           end)
 
@@ -274,6 +227,4 @@ defmodule Kitsulan.Files.Holds do
       end
     end
   end
-
-  defp at(unix), do: DateTime.from_unix!(unix)
 end
