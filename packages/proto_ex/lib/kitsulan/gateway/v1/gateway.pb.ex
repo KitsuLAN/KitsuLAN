@@ -814,6 +814,8 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.InstanceHealthUpdated,
     json_name: "instanceHealthUpdated",
     oneof: 0
+
+  field :new_login, 44, type: Kitsulan.Gateway.V1.NewLogin, json_name: "newLogin", oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ClientUpdate do
@@ -1666,4 +1668,24 @@ defmodule Kitsulan.Gateway.V1.ErrorDetail do
 
   field :type, 1, type: :string
   field :value, 2, type: :bytes
+end
+
+defmodule Kitsulan.Gateway.V1.NewLogin do
+  @moduledoc """
+  Новое устройство вошло в учётную запись: его вход подтвердили с другого
+  устройства (Ш5.5). Все сессии человека, кроме подтвердившей, показывают, кто
+  и откуда вошёл: если это был не он — устройство можно отозвать. Мимолётное:
+  пропустившему — список устройств.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.NewLogin",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :device_id, 1, type: :fixed64, json_name: "deviceId"
+  field :device_name, 2, type: :string, json_name: "deviceName"
+  field :client, 3, type: Kitsulan.Common.V1.ClientInfo
+  field :remote_ip, 4, type: :string, json_name: "remoteIp"
+  field :approved_by_device_id, 5, type: :fixed64, json_name: "approvedByDeviceId"
 end

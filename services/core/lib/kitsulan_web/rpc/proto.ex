@@ -114,6 +114,10 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  @doc "Клиент устройства — в `common.v1.ClientInfo`."
+  def client_info(kind, version),
+    do: %Common.ClientInfo{kind: Map.fetch!(@client_kinds, kind), version: version}
+
   @doc "Устройство из запроса входа: имя и `ClientInfo` (может отсутствовать)."
   def device_attrs(name, client) do
     client = client || %Common.ClientInfo{}

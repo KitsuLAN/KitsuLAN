@@ -227,6 +227,25 @@ service IdentityService {
   // сообществами или он последний администратор инстанса — CONFLICT с
   // `AccountDeletionBlocked` в `details`.
   rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+
+  // Вход с другого устройства (Ш5.5, Р29), как в Telegram: новое устройство
+  // показывает код и QR, устройство с открытой сессией подтверждает его.
+  //
+  // Новое устройство: `StartLoginHandoff` — код и секрет опроса, 5 минут;
+  // `PollLoginHandoff` раз в пару секунд — пока не придёт сессия, отказ или
+  // конец срока; `CancelLoginHandoff` — передумало. Без сессии.
+  rpc StartLoginHandoff(StartLoginHandoffRequest) returns (StartLoginHandoffResponse);
+  rpc PollLoginHandoff(PollLoginHandoffRequest) returns (PollLoginHandoffResponse);
+  rpc CancelLoginHandoff(CancelLoginHandoffRequest) returns (CancelLoginHandoffResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Устройство с сессией: `GetLoginHandoff` показывает, кто просит вход, —
+  // только после него `ApproveLoginHandoff` или `DenyLoginHandoff`. Нет кода,
+  // истёк или уже решён — NOT_FOUND. Сведения по одному коду — не больше трёх
+  // раз.
+  rpc GetLoginHandoff(GetLoginHandoffRequest) returns (GetLoginHandoffResponse);
+  rpc ApproveLoginHandoff(ApproveLoginHandoffRequest) returns (ApproveLoginHandoffResponse);
+  rpc DenyLoginHandoff(DenyLoginHandoffRequest) returns (DenyLoginHandoffResponse);
 }
 
 message RegisterRequest {
@@ -477,3 +496,78 @@ message RevokeDeviceRequest {
 }
 
 message RevokeDeviceResponse {}
+
+// --- Вход с другого устройства (Ш5.5, Р29) ---
+
+message StartLoginHandoffRequest {
+  // Новое устройство — как в `Login`: его покажут тому, кто подтверждает.
+  string device_name = 1;
+  kitsulan.common.v1.ClientInfo client = 2;
+}
+
+message StartLoginHandoffResponse {
+  // 12 знаков из `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, без разделителей; клиент
+  // показывает его группами по шесть. Его вводят на другом устройстве или он
+  // приходит туда в QR.
+  string code = 1;
+  // Сессию по коду получит только тот, кто держит этот секрет: подсмотренный
+  // код входа не даёт. Ядро хранит только его хеш.
+  string poll_secret = 2;
+  int64 expires_at_ms = 3;
+}
+
+message PollLoginHandoffRequest {
+  string code = 1;
+  string poll_secret = 2;
+}
+
+enum LoginHandoffStatus {
+  LOGIN_HANDOFF_STATUS_UNSPECIFIED = 0;
+  // Ждёт подтверждения.
+  LOGIN_HANDOFF_STATUS_PENDING = 1;
+  // Подтверждён: в ответе сессия нового устройства — один раз.
+  LOGIN_HANDOFF_STATUS_APPROVED = 2;
+  LOGIN_HANDOFF_STATUS_DENIED = 3;
+  // Срок вышел, вход отменён, сессия уже выдана или секрет не тот.
+  LOGIN_HANDOFF_STATUS_EXPIRED = 4;
+}
+
+message PollLoginHandoffResponse {
+  LoginHandoffStatus status = 1;
+  // Только при `APPROVED`.
+  User user = 2;
+  Session session = 3;
+}
+
+message CancelLoginHandoffRequest {
+  string code = 1;
+  string poll_secret = 2;
+}
+
+message CancelLoginHandoffResponse {}
+
+message GetLoginHandoffRequest {
+  // Код с разделителями или без, в любом регистре.
+  string code = 1;
+}
+
+message GetLoginHandoffResponse {
+  // Имя и клиент — со слов нового устройства; адрес — каким его видит ядро.
+  string device_name = 1;
+  kitsulan.common.v1.ClientInfo client = 2;
+  string remote_ip = 3;
+  int64 started_at_ms = 4;
+  int64 expires_at_ms = 5;
+}
+
+message ApproveLoginHandoffRequest {
+  string code = 1;
+}
+
+message ApproveLoginHandoffResponse {}
+
+message DenyLoginHandoffRequest {
+  string code = 1;
+}
+
+message DenyLoginHandoffResponse {}

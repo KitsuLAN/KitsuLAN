@@ -11,6 +11,7 @@ defmodule KitsulanWeb.ClientAddress do
 
   @behaviour Plug
 
+  import Bitwise
   import Plug.Conn
 
   alias KitsulanWeb.ClientAddress.Proxies
@@ -20,14 +21,23 @@ defmodule KitsulanWeb.ClientAddress do
 
   @impl true
   def call(conn, _opts) do
+    conn = %{conn | remote_ip: unmap(conn.remote_ip)}
+
     with [value | _] <- get_req_header(conn, "x-real-ip"),
          true <- Proxies.trusted?(conn.remote_ip),
          {:ok, address} <- value |> String.trim() |> String.to_charlist() |> :inet.parse_address() do
-      %{conn | remote_ip: address}
+      %{conn | remote_ip: unmap(address)}
     else
       _ -> conn
     end
   end
+
+  # IPv4 через IPv6 (`::ffff:a.b.c.d` — слушатель на `::`) — как IPv4: у человека один ключ пределов
+  # частоты, а в сведениях о входе с другого устройства (Ш5.5) — адрес без приставки.
+  defp unmap({0, 0, 0, 0, 0, 0xFFFF, high, low}),
+    do: {high >>> 8, high &&& 0xFF, low >>> 8, low &&& 0xFF}
+
+  defp unmap(address), do: address
 end
 
 defmodule KitsulanWeb.ClientAddress.Proxies do

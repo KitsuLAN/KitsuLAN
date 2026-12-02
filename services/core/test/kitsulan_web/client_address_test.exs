@@ -33,6 +33,14 @@ defmodule KitsulanWeb.ClientAddressTest do
     Proxies.refresh()
   end
 
+  test "IPv4 через IPv6 — как IPv4: и сам адрес, и проверка прокси, и заголовок" do
+    trust([])
+    assert from({0, 0, 0, 0, 0, 0xFFFF, 0xC0A8, 0x6B01}, nil) == {192, 168, 107, 1}
+
+    trust(["172.20.0.0/16"])
+    assert from({0, 0, 0, 0, 0, 0xFFFF, 0xAC14, 0x0005}, "::ffff:203.0.113.7") == {203, 0, 113, 7}
+  end
+
   test "без доверенных прокси заголовок не верится" do
     trust([])
     assert from({172, 20, 0, 5}, "203.0.113.7") == {172, 20, 0, 5}
