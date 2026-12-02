@@ -25,13 +25,13 @@ import {type ReleaseVersion, releaseOf} from '@app/kitsulan/releases/ReleaseMess
 import {openReleasePublishModal} from '@app/kitsulan/releases/ReleasePublishModal';
 import {releasePageUrl, releaseSources, withdrawRelease} from '@app/kitsulan/releases/ReleasePublish';
 import styles from '@app/kitsulan/releases/Releases.module.css';
-import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {PackageIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import {useState} from 'react';
+import {connectErrorText} from '@app/kitsulan/ErrorTexts';
 
 const SUPERSEDED = msg({
 	message: 'Replaced by a newer version',
@@ -144,7 +144,7 @@ const ReleaseCard = observer(({release, channel}: {release: ReleaseVersion; chan
 						try {
 							await withdrawRelease(BigInt(release.channelId), release.name);
 						} catch (cause) {
-							ToastCommands.error(kitsulanError(cause)?.message ?? String(cause));
+							ToastCommands.error(connectErrorText(cause));
 						}
 					}}
 				/>

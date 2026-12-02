@@ -4,12 +4,13 @@
 import {HttpError} from '@app/features/platform/types/EndpointError';
 import {clientInfo, deviceName, id, userPartial} from '@app/kitsulan/rest/Convert';
 import {type Route, route, toHttpError} from '@app/kitsulan/rest/RestBridge';
-import {type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
+import type {KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {LoginHandoffStatus} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
 import type {GuildEntryResult} from '@fluxer/schema/src/domains/user/AccountSchemas';
+import {connectErrorText} from '@app/kitsulan/ErrorTexts';
 
 type Body = Record<string, unknown>;
 const text = (body: unknown, key: string): string => {
@@ -154,7 +155,7 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 		} catch (error) {
 			// Неверный код или билет истёк — ошибка у поля кода: так её показывает экран Fluxer.
 			if (error instanceof ConnectError && error.code === Code.Unauthenticated) {
-				const message = kitsulanError(error)?.message || error.rawMessage;
+				const message = connectErrorText(error);
 				throw new HttpError({
 					method,
 					path,

@@ -12,12 +12,12 @@ import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
 import {publishRelease, type ReleaseFileInput, releasePaths} from '@app/kitsulan/releases/ReleasePublish';
 import styles from '@app/kitsulan/releases/Releases.module.css';
-import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {FilePlusIcon, FolderPlusIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import {useRef, useState} from 'react';
+import {connectErrorDetails} from '@app/kitsulan/ErrorTexts';
 
 const MODAL_KEY = 'kitsulan-release-publish';
 const TITLE = msg({message: 'New release version', comment: 'Title of the window that publishes a release version (KitsuLAN).'});
@@ -103,9 +103,7 @@ const ReleasePublishModal = observer(({channelId, name: initialName = ''}: Props
 			ToastCommands.success(i18n._(PUBLISHED));
 		} catch (cause) {
 			if (abort.current?.signal.aborted) return;
-			const detail = kitsulanError(cause);
-			const violations = detail?.fieldViolations.map((v) => v.description).join('; ');
-			setError(violations || detail?.message || String(cause));
+			setError(connectErrorDetails(cause));
 			setProgress(null);
 		}
 	};

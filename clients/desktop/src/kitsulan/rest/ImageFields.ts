@@ -9,6 +9,7 @@ import type {BridgeRequest} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
 import type {ProfileImageKind} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {fieldText} from '@app/kitsulan/ErrorTexts';
 
 /** Картинка от Fluxer — data URL (после окна обрезки); байты — без `fetch`: его ограничивает CSP. */
 export function dataUrlBlob(value: string): Blob | null {
@@ -56,5 +57,5 @@ export function imageError(
 	if (!(error instanceof ConnectError) || error.code !== Code.InvalidArgument) return error;
 	const violation = kitsulanError(error)?.fieldViolations[0];
 	if (coreFields !== undefined && !coreFields.includes(violation?.field ?? '')) return error;
-	return invalidField(request, field, violation?.description || error.rawMessage);
+	return invalidField(request, field, violation ? fieldText(violation) : error.rawMessage);
 }

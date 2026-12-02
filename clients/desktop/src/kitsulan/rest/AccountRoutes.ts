@@ -20,6 +20,7 @@ import {
 	ProfileImageKind,
 	type User,
 } from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {connectErrorText, fieldText} from '@app/kitsulan/ErrorTexts';
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -73,7 +74,7 @@ function profileError(request: BridgeRequest, error: unknown): unknown {
 				: violation?.field === 'banner_blake3'
 					? 'banner'
 					: 'username';
-	return invalidForm(request, field, violation?.description || error.rawMessage);
+	return invalidForm(request, field, violation ? fieldText(violation) : error.rawMessage);
 }
 
 /**
@@ -102,11 +103,11 @@ function totpError(request: BridgeRequest, error: unknown): unknown {
 	const violation = kitsulanError(error)?.fieldViolations[0];
 	if (error.code === Code.PermissionDenied) {
 		// Неверный код при выключении — у поля `code`; иначе не подошло подтверждение паролем.
-		if (violation?.field === 'code') return invalidForm(request, 'code', violation.description);
+		if (violation?.field === 'code') return invalidForm(request, 'code', fieldText(violation));
 		return invalidForm(request, 'password', 'Неверный пароль');
 	}
 	if (error.code === Code.InvalidArgument) {
-		return invalidForm(request, 'code', violation?.description || kitsulanError(error)?.message || error.rawMessage);
+		return invalidForm(request, 'code', violation ? fieldText(violation) : connectErrorText(error));
 	}
 	return error;
 }
@@ -122,7 +123,7 @@ function deletionError(request: BridgeRequest, error: unknown): unknown {
 	const blocked = error.findDetails(AccountDeletionBlockedSchema)[0];
 	if (blocked === undefined) return error;
 	const code = blocked.ownedGuildIds.length > 0 ? APIErrorCodes.USER_OWNS_GUILDS : APIErrorCodes.BAD_REQUEST;
-	return fluxerError(request.method, request.path, 400, code, kitsulanError(error)?.message || error.rawMessage);
+	return fluxerError(request.method, request.path, 400, code, connectErrorText(error));
 }
 
 const backupCodes = (codes: ReadonlyArray<string>) => ({

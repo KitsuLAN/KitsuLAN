@@ -19,6 +19,7 @@ import type {GuildEmojiWithUser, GuildStickerWithUser} from '@fluxer/schema/src/
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import type {GuildEmoji, GuildSticker} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import {ProfileImageKind} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {connectErrorText, fieldText} from '@app/kitsulan/ErrorTexts';
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -56,8 +57,10 @@ function tagsOf(request: BridgeRequest, value: unknown): Array<string> {
 }
 
 /** Отказ ядра у одного эмодзи — строкой для списка «не добавлены» Fluxer. */
-const reason = (error: unknown): string =>
-	kitsulanError(error)?.fieldViolations[0]?.description || kitsulanError(error)?.message || String(error);
+const reason = (error: unknown): string => {
+	const violation = kitsulanError(error)?.fieldViolations[0];
+	return violation ? fieldText(violation) : connectErrorText(error);
+};
 
 export const EXPRESSION_ROUTES: ReadonlyArray<Route> = [
 	route('GET', '/guilds/:guild_id/emojis', async (request) => {

@@ -12,6 +12,7 @@ import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {MutationResult} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+import {errorText, fieldText} from '@app/kitsulan/ErrorTexts';
 
 /**
  * Мост REST Fluxer → команды KitsuLAN (Р56). Фичи Fluxer шлют запросы «метод + путь» своего
@@ -201,8 +202,8 @@ export function toHttpError(method: HttpMethod, path: string, error: unknown): u
 	const detail = kitsulanError(error);
 	const status = STATUS_BY_CODE[error.code] ?? 500;
 	const code = FLUXER_CODE_BY_CODE[error.code] ?? APIErrorCodes.INTERNAL_SERVER_ERROR;
-	const errors = detail?.fieldViolations.map((v) => ({path: v.field, message: v.description}));
-	const httpError = fluxerError(method, path, status, code, detail?.message || error.rawMessage, errors);
+	const errors = detail?.fieldViolations.map((v) => ({path: v.field, message: fieldText(v)}));
+	const httpError = fluxerError(method, path, status, code, detail ? errorText(detail) : error.rawMessage, errors);
 	if (detail && detail.retryAfterMs > 0) {
 		Object.assign(httpError.body as object, {retry_after: detail.retryAfterMs / 1000, global: false});
 	}

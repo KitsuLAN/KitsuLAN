@@ -101,7 +101,10 @@ defmodule KitsulanWeb.Connect do
           )
 
           domain_error(conn, %{
-            Error.new(:internal, "внутренняя ошибка сервера — сообщите администратору id запроса")
+            Error.new(
+              :internal,
+              "внутренняя ошибка сервера — сообщите администратору id запроса: #{id}"
+            )
             | request_id: id
           })
       end

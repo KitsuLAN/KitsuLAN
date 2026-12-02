@@ -18,6 +18,7 @@ import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import {useState} from 'react';
+import {connectErrorText, fieldText} from '@app/kitsulan/ErrorTexts';
 
 /**
  * Вход по коду восстановления (Р12, Р31): имя пользователя, одноразовый код из выданных при регистрации и
@@ -74,8 +75,8 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 			}
 			const detail = kitsulanError(error);
 			const byField: Record<string, string> = {};
-			for (const violation of detail?.fieldViolations ?? []) byField[violation.field] = violation.description;
-			if (Object.keys(byField).length === 0) byField.form = detail?.message ?? String(error);
+			for (const violation of detail?.fieldViolations ?? []) byField[violation.field] = fieldText(violation);
+			if (Object.keys(byField).length === 0) byField.form = connectErrorText(error);
 			setErrors(byField);
 		} finally {
 			setBusy(false);
