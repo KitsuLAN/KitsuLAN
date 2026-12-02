@@ -38,6 +38,8 @@ export type FrameToShell =
 	| {readonly type: 'activate'; readonly slotId: string}
 	/** «+ Добавить инстанс» из списка под домиком: форму показывает оболочка. */
 	| {readonly type: 'add-instance'}
+	/** «Сменить сервер» на экране входа окна (Р330): оболочка спрашивает адрес для его места. */
+	| {readonly type: 'change-instance'}
 	/** Вид инстансов на ПК: колонкой или списком под домиком (Р167, Р176). */
 	| {readonly type: 'presentation'; readonly presentation: Presentation}
 	/** Адрес окна сменился: его вкладка — вкладка браузера, переход меняет её (Ш5.4г, Р180). */

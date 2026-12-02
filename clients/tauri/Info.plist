@@ -8,5 +8,15 @@
 	<string>KitsuLAN нужна камера, когда вы включаете видео в голосовом канале.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>KitsuLAN подключается к серверам в вашей локальной сети.</string>
+	<!--
+		Клиент внутри приложения (Р330) ходит к серверу по адресу, который ввёл человек. Серверы в
+		локальной сети бывают и по http (адрес IP, имя .local): их пускаем, остальная защита ATS
+		остаётся. Свои сертификаты LAN-серверов — через свой корневой сертификат (Р268), не обходом.
+	-->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

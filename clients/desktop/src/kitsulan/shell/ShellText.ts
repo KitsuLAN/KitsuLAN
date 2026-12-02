@@ -49,6 +49,18 @@ const TEXT = {
 		inputMonitoring:
 			'Push-to-talk вне окна не работает: дайте KitsuLAN «Мониторинг ввода» в Системных настройках.',
 		openSettings: 'Открыть настройки',
+		chooseTitle: 'Адрес сервера',
+		chooseIntro:
+			'Введите адрес сервера KitsuLAN, на который хотите войти, — например, chat.example.org или http://192.168.1.10:4000 в локальной сети.',
+		chooseContinue: 'Продолжить',
+		chooseChecking: 'Проверяем сервер…',
+		chooseUnreachable: 'Сервер не ответил. Проверьте адрес и что сервер доступен с этого устройства.',
+		chooseNotKitsulan: 'По этому адресу нет сервера KitsuLAN.',
+		chooseFound: (name: string) => `Сервер «${name}»`,
+		chooseFoundSetup: 'Сервер ещё не настроен: после входа его настроит администратор кодом из журнала сервера.',
+		chooseSignIn: 'Войти на этот сервер',
+		chooseOther: 'Другой адрес',
+		chooseCancel: 'Отмена',
 		imported: (added: number, replaced: number, skipped: number) =>
 			[
 				`Добавлено наборов: ${added}`,
@@ -102,6 +114,18 @@ const TEXT = {
 		storeSent: 'Sets saved to the account',
 		inputMonitoring: 'Push-to-talk outside the window is off: allow KitsuLAN Input Monitoring in System Settings.',
 		openSettings: 'Open settings',
+		chooseTitle: 'Instance address',
+		chooseIntro:
+			'Enter the address of the KitsuLAN instance you want to sign in to, such as chat.example.org or http://192.168.1.10:4000 on a local network.',
+		chooseContinue: 'Continue',
+		chooseChecking: 'Checking the instance…',
+		chooseUnreachable: 'The instance did not answer. Check the address and that the instance is reachable from this device.',
+		chooseNotKitsulan: 'There is no KitsuLAN instance at this address.',
+		chooseFound: (name: string) => `Instance “${name}”`,
+		chooseFoundSetup: 'The instance is not set up yet: its administrator sets it up with the code from the server log.',
+		chooseSignIn: 'Sign in to this instance',
+		chooseOther: 'Another address',
+		chooseCancel: 'Cancel',
 		imported: (added: number, replaced: number, skipped: number) =>
 			[`Sets added: ${added}`, replaced > 0 ? `replaced: ${replaced}` : null, skipped > 0 ? `did not fit: ${skipped}` : null]
 				.filter(Boolean)

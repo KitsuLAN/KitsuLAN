@@ -720,7 +720,8 @@ export default () => {
 			webAssemblyModuleFilename: isProduction ? 'assets/[contenthash:16].wasm' : 'assets/[name].[hash].wasm',
 			clean: true,
 		},
-		devtool: 'source-map',
+		// KitsuLAN: приложение Tauri — клиент внутри приложения без карт исходников (Р330, −80 МБ).
+		devtool: process.env.KITSULAN_NO_SOURCE_MAPS === '1' ? false : 'source-map',
 		target: ['web', 'browserslist'],
 		lazyCompilation: false,
 		performance: false,

@@ -24,7 +24,7 @@ function title(slot: Slot): string {
 }
 
 /** `chat.example.org` → `https://chat.example.org`; не адрес http(s) — `null`. */
-function instanceAddress(input: string): string | null {
+export function instanceAddress(input: string): string | null {
 	const trimmed = input.trim();
 	if (trimmed === '') return null;
 	try {

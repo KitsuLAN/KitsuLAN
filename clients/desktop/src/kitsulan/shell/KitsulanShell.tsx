@@ -7,7 +7,9 @@
 // вкладки ведёт окно на её адрес; на телефоне вкладок нет (Р182). Сплит (Р181) — до трёх окон рядом,
 // окна кладёт `ShellPanes`; видны окна панелей, фокус — у окна активной вкладки. Чат в отдельном окне
 // (Р185) открывает окно его аккаунта — оболочка говорит какой. Пока ни в одном месте никто не вошёл
-// (первый вход), оболочка — только окно входа во весь экран, без колонки и вкладок (Р189).
+// (первый вход), оболочка — только окно входа во весь экран, без колонки и вкладок (Р189). В приложении
+// Tauri месту без сервера окна нет — оболочка спрашивает адрес сервера (Р330); его же — по «Сменить
+// сервер» на экране входа окна.
 
 import {LayoutView} from '@app/kitsulan/layout/LayoutView';
 import {
@@ -19,9 +21,10 @@ import {
 	tabSetStep,
 	unwrap,
 } from '@app/kitsulan/shell/FrameProtocol';
+import {InstanceChooser} from '@app/kitsulan/shell/InstanceChooser';
 import {AddInstanceForm, InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
-import {type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
+import {hasInstance, type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
 import shellShortcuts from '@app/kitsulan/shell/ShellShortcuts';
 import {shellText} from '@app/kitsulan/shell/ShellText';
 import type {ShellTabSets} from '@app/kitsulan/shell/ShellTabSets';
@@ -100,6 +103,8 @@ export function KitsulanShell({
 	const listMode = narrow || state.presentation === 'list';
 	const signedIn = state.slots.some((slot) => slot.accountKey !== null);
 	const [adding, setAdding] = useState(false);
+	/** Место, которому выбирают другой сервер по «Сменить сервер» в его окне. */
+	const [choosing, setChoosing] = useState<string | null>(null);
 	const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
 	/** Корень оболочки и места панелей от него: окна живут вне дерева раскладки (`ShellFrames`). */
 	const shellRef = useRef<HTMLDivElement>(null);
@@ -158,6 +163,8 @@ export function KitsulanShell({
 					if (startedAt.current.has(id) && own !== startedAt.current.get(id)) post(id, {type: 'navigate', path: own});
 				} else if (message.type === 'add-instance') {
 					setAdding(true);
+				} else if (message.type === 'change-instance') {
+					setChoosing(id);
 				} else if (message.type === 'tab-set-key') {
 					tabSets.step(message.step);
 				} else if (message.type === 'account-tab-sets') {
@@ -272,6 +279,10 @@ export function KitsulanShell({
 
 	const mentions = state.slots.reduce((sum, slot) => sum + slot.mentions, 0);
 	const active = state.slots.find((slot) => slot.id === state.activeId);
+	// Адрес сервера спрашиваем у места, которое попросило, или у выбранного места без сервера (Р330).
+	const chooserSlot =
+		state.slots.find((slot) => slot.id === choosing) ??
+		(active !== undefined && !hasInstance(active) ? active : undefined);
 	const unread = state.slots.some((slot) => slot.unread);
 	useEffect(() => {
 		const name = active?.instanceName ?? 'KitsuLAN';
@@ -359,6 +370,17 @@ export function KitsulanShell({
 						{shellText.openSettings}
 					</button>
 				</div>
+			)}
+			{chooserSlot !== undefined && (
+				<InstanceChooser
+					key={`${chooserSlot.id}:${chooserSlot.revision}`}
+					initial={chooserSlot.instanceUrl}
+					onChoose={(instanceUrl) => {
+						slots.setInstance(chooserSlot.id, instanceUrl);
+						setChoosing(null);
+					}}
+					onCancel={hasInstance(chooserSlot) ? () => setChoosing(null) : null}
+				/>
 			)}
 			{adding && (
 				<div onPointerDown={(event) => event.stopPropagation()}>

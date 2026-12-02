@@ -118,8 +118,10 @@ services:
         KITSUNEBI_DIRTY: ${KITSUNEBI_DIRTY:-false}
     environment:
       KITSUNEBI_TRUSTED_ISSUERS_FILE: /issuer/kitsulan
-      # Откуда браузерный клиент грузит и читает файлы: адрес инстанса.
-      KITSUNEBI_CORS_ORIGINS: ${KITSULAN_ORIGINS:-${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}}
+      # Откуда клиент грузит и читает файлы: адрес инстанса — всегда, дополнительные адреса
+      # (`KITSULAN_ORIGINS`) — к нему, а не вместо; окно приложения Tauri (Р330) — клиент внутри
+      # приложения, его адрес `tauri://localhost` (macOS) или `http(s)://tauri.localhost` (Windows).
+      KITSUNEBI_CORS_ORIGINS: ${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}},${KITSULAN_ORIGINS:-},tauri://localhost,http://tauri.localhost,https://tauri.localhost
       # За краем (Р265): адреса трекера и веб-сида — от него; адрес раздающего — из заголовка края.
       KITSUNEBI_PUBLIC_URL: ${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}/files
       KITSUNEBI_TRUSTED_PROXIES: edge

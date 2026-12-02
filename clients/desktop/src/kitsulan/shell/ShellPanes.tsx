@@ -8,6 +8,7 @@
 // щелчок в окно или по шапке — фокус панели. Пока тащат вкладку — края области принимают её как
 // «Открыть рядом».
 
+import {pageServesInstance} from '@app/kitsulan/instance/PageInstance';
 import {frameName} from '@app/kitsulan/shell/FrameProtocol';
 import {nativeShell} from '@app/kitsulan/shell/ShellShortcuts';
 import styles from '@app/kitsulan/shell/ShellPanes.module.css';
@@ -102,13 +103,19 @@ interface ShellFramesProps {
 	readonly register: (id: string, frame: HTMLIFrameElement | null) => void;
 }
 
+/** Окну места есть куда входить: свой сервер или сервер адреса страницы. */
+export function hasInstance(slot: Slot): boolean {
+	return slot.instanceUrl !== null || pageServesInstance();
+}
+
 /** Слой окон аккаунтов на корне оболочки: порядок и место в DOM не меняются никогда. */
 export function ShellFrames({slots, shown, focusedSlot, rects, startPathOf, register}: ShellFramesProps) {
 	return (
 		<div className={styles.frames}>
-			{slots.slots.map((slot) => (
+			{/* Месту без сервера в приложении Tauri окна нет: адрес спрашивает оболочка (Р330). */}
+			{slots.slots.filter(hasInstance).map((slot) => (
 				<ShellFrame
-					key={slot.id}
+					key={`${slot.id}:${slot.revision}`}
 					slot={slot}
 					visible={shown.has(slot.id)}
 					rect={rects.get(shown.has(slot.id) ? slot.id : focusedSlot)}

@@ -15,6 +15,7 @@ import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scrolle
 import {hasUnavailableElectronNativeContext, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {useNativeTitleBar} from '@app/features/window/hooks/useNativeTitleBar';
 import {flxElementClassName} from '@app/lib/react';
+import {ChangeServerButton} from '@app/kitsulan/shell/ChangeServerButton';
 import {frameInstanceUrl} from '@app/kitsulan/shell/FrameLink';
 import type {GuildSplashCardAlignmentValue} from '@fluxer/constants/src/GuildConstants';
 import {GuildSplashCardAlignment} from '@fluxer/constants/src/GuildConstants';
@@ -80,6 +81,8 @@ export function AuthShell({
 	const chrome = (
 		<>
 			<NativeDragRegion className={styles.topDragRegion} data-flx="app.auth-shell.top-drag-region" />
+			{/* KitsuLAN: другой сервер — с любого экрана входа окна оболочки (Р330). */}
+			<ChangeServerButton data-flx="app.auth-shell.change-server-button" />
 			{showCorruptedInstallationNagbar && (
 				<flx-app-auth-layout-nagbar-host
 					className={flxElementClassName(styles.nagbarHost)}
