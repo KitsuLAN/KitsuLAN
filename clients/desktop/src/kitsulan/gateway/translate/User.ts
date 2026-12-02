@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Пользователи: карточка, ссылка по id, своя учётная запись.
 
+import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredentials';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {id, userBanner, userPartial} from '@app/kitsulan/rest/Convert';
 import {AccountTiers} from '@fluxer/constants/src/AccountTierConstants';
@@ -8,7 +9,7 @@ import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import {UserAuthenticatorTypes} from '@fluxer/constants/src/UserConstants';
 import type {UserPartial, UserPrivate} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {PresenceStatus} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
-import type {ProfileAbout, User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import type {Credential, ProfileAbout, User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 
 export const userCard = (user: User): UserPartial => userPartial(user);
 
@@ -101,6 +102,20 @@ export function selfUpdate(
 }
 
 /** Своя запись с новым состоянием второго фактора — на `AccountSecurityUpdated` (Ш5.5а). */
+/**
+ * Свой ключ доступа (Ш5.5) — запись списка Fluxer. `rp_id` у ключей KitsuLAN — имя инстанса, на чьей
+ * странице клиент: ключей старого домена Fluxer у нас нет (`passkey_migration`).
+ */
+export function webAuthnCredential(credential: Credential): WebAuthnCredential {
+	return {
+		id: id(credential.credentialId),
+		name: credential.label,
+		created_at: isoFromMs(credential.createdAtMs),
+		last_used_at: credential.lastUsedAtMs > 0n ? isoFromMs(credential.lastUsedAtMs) : null,
+		rp_id: typeof location === 'undefined' ? '' : location.hostname,
+	};
+}
+
 export function selfSecurityUpdate(user: User, totpEnabled: boolean): Omit<UserPrivate, 'password_last_changed_at'> {
 	const {password_last_changed_at: _password, ...rest} = selfUser(user, 0n, totpEnabled);
 	return rest;

@@ -21,7 +21,14 @@ import {
 import {reactionEmoji, wireMessage} from '@app/kitsulan/gateway/translate/Message';
 import {blockRelationship} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
-import {fluxerStatus, selfSecurityUpdate, selfUpdate, userCard, userRef} from '@app/kitsulan/gateway/translate/User';
+import {
+	fluxerStatus,
+	selfSecurityUpdate,
+	selfUpdate,
+	userCard,
+	userRef,
+	webAuthnCredential,
+} from '@app/kitsulan/gateway/translate/User';
 import {id} from '@app/kitsulan/rest/Convert';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {
@@ -284,10 +291,12 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			];
 		}
 		case 'accountSecurityUpdated': {
-			// Вход с кодом из приложения включили или выключили (Ш5.5а) — своя запись целиком.
+			// Способы входа изменились: код из приложения (Ш5.5а) — своя запись целиком, ключи (Ш5.5) —
+			// список целиком.
+			const passkeys = dispatch('WEBAUTHN_CREDENTIALS_UPDATE', kind.value.passkeys.map(webAuthnCredential));
 			const self = context.user(context.selfId);
-			if (self === undefined) return [];
-			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled))];
+			if (self === undefined) return [passkeys];
+			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled)), passkeys];
 		}
 		case 'notificationSettingsUpdated': {
 			const row = kind.value.settings;

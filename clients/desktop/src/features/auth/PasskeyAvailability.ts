@@ -60,7 +60,7 @@ function isPasskeyAvailableForInstance({snapshot, currentHost, desktop}: Passkey
 }
 
 export function isPasskeyAvailableForCurrentClient(snapshot: RuntimeConfigSnapshot | null | undefined): boolean {
-	// KitsuLAN: ключей доступа у ядра пока нет (Р29) — ни кнопки входа, ни второго фактора по ним.
+	// KitsuLAN: ключи — когда инстанс их знает и это не окно Tauri (Р29, Ш5.5, `InstancePasskeys`).
 	if (!KitsulanCapabilities.passkeys) return false;
 	let currentHost = '';
 	if (globalThis.window != null) {

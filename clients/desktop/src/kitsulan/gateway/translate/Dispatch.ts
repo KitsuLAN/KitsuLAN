@@ -23,6 +23,7 @@ import type {MessageAckPayload} from '@app/features/messaging/events/MessageAck'
 import type {GatewayCallData} from '@app/features/voice/state/CallStateMachine';
 import type {RelationshipWire} from '@app/features/relationship/models/Relationship';
 import type {UserUpdatePayload} from '@app/features/user/events/UserUpdate';
+import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredentials';
 import type {GatewayGuildSettings} from '@app/features/user/state/UserGuildSettings';
 import type {Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
@@ -132,6 +133,8 @@ interface DispatchDataMap {
 	MESSAGE_REACTION_REMOVE_ALL: MessageReactionRemoveAllData;
 	CHANNEL_PINS_UPDATE: ChannelPinsUpdatePayload;
 	USER_UPDATE: UserUpdatePayload;
+	/** Свои ключи доступа (Ш5.5) — список целиком. */
+	WEBAUTHN_CREDENTIALS_UPDATE: ReadonlyArray<WebAuthnCredential>;
 	USER_SETTINGS_UPDATE: UserSettingsResponse;
 	USER_GUILD_SETTINGS_UPDATE: GatewayGuildSettings;
 	RELATIONSHIP_ADD: RelationshipWire;

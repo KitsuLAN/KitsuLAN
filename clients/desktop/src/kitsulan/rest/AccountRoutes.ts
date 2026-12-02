@@ -21,6 +21,7 @@ import {
 	type User,
 } from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {connectErrorText, fieldText} from '@app/kitsulan/ErrorTexts';
+import {confirmation, confirmationError} from '@app/kitsulan/rest/PasskeyRoutes';
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -77,21 +78,6 @@ function profileError(request: BridgeRequest, error: unknown): unknown {
 	return invalidForm(request, field, violation ? fieldText(violation) : error.rawMessage);
 }
 
-/**
- * Без текущего пароля — 403 `SUDO_MODE_REQUIRED`: Fluxer спросит пароль и повторит запрос с ним
- * (`password`). Неверный — ошибка у поля `password`: Fluxer спросит снова. Способ подтверждения —
- * только пароль, и при включённом коде из приложения (П10): иначе Fluxer спросил бы код.
- */
-function currentPassword(request: BridgeRequest): string {
-	const password = bodyOf(request).password;
-	if (typeof password === 'string' && password.length > 0) return password;
-	const error = fluxerError(request.method, request.path, 403, APIErrorCodes.SUDO_MODE_REQUIRED, 'Нужен текущий пароль');
-	Object.assign(error.body as object, {
-		methods: {password: true, totp: false, webauthn: false, backup_codes: false, email_code: false},
-	});
-	throw error;
-}
-
 const text = (request: BridgeRequest, key: string): string => {
 	const value = bodyOf(request)[key];
 	return typeof value === 'string' ? value : '';
@@ -102,9 +88,9 @@ function totpError(request: BridgeRequest, error: unknown): unknown {
 	if (!(error instanceof ConnectError)) return error;
 	const violation = kitsulanError(error)?.fieldViolations[0];
 	if (error.code === Code.PermissionDenied) {
-		// Неверный код при выключении — у поля `code`; иначе не подошло подтверждение паролем.
+		// Неверный код при выключении — у поля `code`; иначе не подошло подтверждение (пароль или ключ).
 		if (violation?.field === 'code') return invalidForm(request, 'code', fieldText(violation));
-		return invalidForm(request, 'password', 'Неверный пароль');
+		return confirmationError(request, error);
 	}
 	if (error.code === Code.InvalidArgument) {
 		return invalidForm(request, 'code', violation ? fieldText(violation) : connectErrorText(error));
@@ -114,12 +100,12 @@ function totpError(request: BridgeRequest, error: unknown): unknown {
 
 /**
  * Отказ ядра в удалении учётной записи (Р287) → ошибка Fluxer: свои сообщества — `USER_OWNS_GUILDS`
- * (Fluxer и сам предупреждает до запроса), последний администратор — сообщение ядра; неверный пароль —
- * у поля `password`.
+ * (Fluxer и сам предупреждает до запроса), последний администратор — сообщение ядра; не подошло
+ * подтверждение — у поля окна sudo (`confirmationError`).
  */
 function deletionError(request: BridgeRequest, error: unknown): unknown {
 	if (!(error instanceof ConnectError)) return error;
-	if (error.code === Code.PermissionDenied) return invalidForm(request, 'password', 'Неверный пароль');
+	if (error.code === Code.PermissionDenied) return confirmationError(request, error);
 	const blocked = error.findDetails(AccountDeletionBlockedSchema)[0];
 	if (blocked === undefined) return error;
 	const code = blocked.ownedGuildIds.length > 0 ? APIErrorCodes.USER_OWNS_GUILDS : APIErrorCodes.BAD_REQUEST;
@@ -132,7 +118,7 @@ const backupCodes = (codes: ReadonlyArray<string>) => ({
 
 function passwordError(request: BridgeRequest, error: unknown): unknown {
 	if (!(error instanceof ConnectError)) return error;
-	if (error.code === Code.PermissionDenied) return invalidForm(request, 'password', 'Неверный пароль');
+	if (error.code === Code.PermissionDenied) return confirmationError(request, error);
 	if (error.code === Code.InvalidArgument) return invalidForm(request, 'new_password', error.rawMessage);
 	return error;
 }
@@ -233,12 +219,13 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	 * и id своего устройства.
 	 */
 	route('POST', '/users/@me/password', async (request) => {
-		const password = currentPassword(request);
+		// Забывший пароль подтверждает ключом для восстановления (Ш5.5): текущий пароль не нужен.
+		const confirm = confirmation(request, 'currentPassword');
 		const next = bodyOf(request).new_password;
 		if (typeof next !== 'string') throw invalidForm(request, 'new_password', 'Нужен новый пароль');
 		await request.api.identity
 			.changePassword(
-				{confirmation: {case: 'currentPassword', value: password}, newPassword: next},
+				{confirmation: confirm, newPassword: next},
 				{signal: request.signal},
 			)
 			.catch((error: unknown) => {
@@ -264,9 +251,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	route('POST', '/users/@me/recovery-codes', async (request) => {
-		const password = currentPassword(request);
 		const response = await request.api.identity
-			.regenerateRecoveryCodes({confirmation: {case: 'password', value: password}}, {signal: request.signal})
+			.regenerateRecoveryCodes({confirmation: confirmation(request)}, {signal: request.signal})
 			.catch((error: unknown) => {
 				throw passwordError(request, error);
 			});
@@ -278,13 +264,13 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	 * первый код; ответ — новые коды восстановления, Fluxer сразу их показывает.
 	 */
 	route('POST', '/users/@me/mfa/totp/enable', async (request) => {
-		const password = currentPassword(request);
+		const confirm = confirmation(request);
 		const response = await request.api.identity
 			.enableTotp(
 				{
 					secret: text(request, 'secret'),
 					code: text(request, 'code'),
-					confirmation: {case: 'password', value: password},
+					confirmation: confirm,
 				},
 				{signal: request.signal},
 			)
@@ -299,9 +285,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	 * до срока отменяет удаление. Fluxer после ответа уходит на страницу входа.
 	 */
 	route('POST', '/users/@me/delete', async (request) => {
-		const password = currentPassword(request);
 		const response = await request.api.identity
-			.deleteAccount({confirmation: {case: 'password', value: password}}, {signal: request.signal})
+			.deleteAccount({confirmation: confirmation(request)}, {signal: request.signal})
 			.catch((error: unknown) => {
 				throw deletionError(request, error);
 			});
@@ -326,9 +311,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		if (bodyOf(request).regenerate !== true) {
 			throw invalidForm(request, 'regenerate', 'Коды восстановления показываются один раз — создайте новые');
 		}
-		const password = currentPassword(request);
 		const response = await request.api.identity
-			.regenerateRecoveryCodes({confirmation: {case: 'password', value: password}}, {signal: request.signal})
+			.regenerateRecoveryCodes({confirmation: confirmation(request)}, {signal: request.signal})
 			.catch((error: unknown) => {
 				throw passwordError(request, error);
 			});
