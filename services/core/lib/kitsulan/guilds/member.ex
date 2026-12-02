@@ -17,6 +17,9 @@ defmodule Kitsulan.Guilds.Member do
     field :nickname, :string, default: ""
     field :joined_at, :utc_datetime_usec
 
+    # Рубеж вступления (`Kitsulan.Snowflake.fence/0`, Р313): от него отсчёт непрочитанного.
+    field :joined_id, :integer, default: 0
+
     # Заглушён и оглушён модератором во всём сообществе (Ш7, Р256).
     field :voice_mute, :boolean, default: false
     field :voice_deaf, :boolean, default: false

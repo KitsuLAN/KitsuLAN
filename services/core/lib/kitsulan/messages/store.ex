@@ -614,6 +614,27 @@ defmodule Kitsulan.Messages.Store do
     pts
   end
 
+  @doc """
+  Генератор узла — позже последних id каналов сообщества (Р313). Процесс
+  сообщества стартует на узле, чей генератор мог отстать (другой узел
+  кластера, отставшие часы): дальше его id больше всех выданных в сообществе,
+  и рубеж вступления (`Kitsulan.Snowflake.fence/0`) отделяет прошлое.
+  """
+  @spec catch_up_guild(non_neg_integer()) :: :ok
+  def catch_up_guild(guild_id) do
+    last =
+      Repo.one(
+        from s in ChannelState,
+          join: c in "guild_channels",
+          on: c.id == s.channel_id,
+          where: c.guild_id == ^guild_id,
+          select: max(s.last_issued_id)
+      )
+
+    if is_integer(last) and last > 0, do: Snowflake.advance_past(last)
+    :ok
+  end
+
   # Id нового сообщения и его pts одним вызовом (`channel_issue_message_id`, Р313): кандидат узла
   # или, если узел отстал от канала, id запасного генератора базы — тогда узел подтягивается за ним.
   defp issue!(channel_id, candidate) do

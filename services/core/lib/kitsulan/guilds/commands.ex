@@ -1528,13 +1528,15 @@ defmodule Kitsulan.Guilds.Commands do
   end
 
   # Своё участие — строка потока аккаунта вступившего (Р87); вызывать в
-  # транзакции вступления.
+  # транзакции вступления. Отсчёт непрочитанного — от рубежа генератора узла
+  # (Р313), а не от часов: id сообщений могут их опережать.
   defp insert_member!(guild_id, user_id) do
     member =
       Repo.insert!(%Member{
         guild_id: guild_id,
         user_id: user_id,
         joined_at: DateTime.utc_now(),
+        joined_id: Kitsulan.Snowflake.fence(),
         version: Account.bump!(user_id)
       })
 

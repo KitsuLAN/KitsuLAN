@@ -54,6 +54,10 @@ defmodule Kitsulan.Repo.Migrations.Guilds do
 
       add :nickname, :text, null: false, default: ""
       add :joined_at, :timestamptz, null: false
+
+      # Рубеж вступления (Р313): сообщения сообщества с id меньше — до вступления, прочитаны. Id
+      # сообщений могут опережать часы, поэтому отсчёт — не от `joined_at`.
+      add :joined_id, :bigint, null: false
     end
 
     create index(:members, [:user_id])

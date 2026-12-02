@@ -83,6 +83,20 @@ defmodule Kitsulan.SnowflakeTest do
       assert Snowflake.step(100, max, -5_000) == {101, 0}
     end
 
+    test "рубеж: выданные раньше — в миллисекундах до него, следующие — не раньше (Р313)" do
+      # Генератор впереди часов: id подряд в одной миллисекунде.
+      Snowflake.advance_past(Snowflake.compose(System.os_time(:millisecond) + 50, 0, 0))
+      before = for _ <- 1..3, do: Snowflake.next_id()
+      assert before |> Enum.map(&Snowflake.parse(&1).unix_ms) |> Enum.uniq() |> length() == 1
+
+      fence = Snowflake.fence()
+      later = Snowflake.next_id()
+
+      assert Enum.all?(before, &(&1 < fence))
+      assert later >= fence
+      assert %{node: 0, seq: 0} = Snowflake.parse(fence)
+    end
+
     test "неверный номер узла отвергается; 1023 — у базы (Р313)" do
       assert_raise ArgumentError, fn -> Snowflake.init!(1023) end
       assert_raise ArgumentError, fn -> Snowflake.init!(1024) end

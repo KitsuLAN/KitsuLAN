@@ -166,6 +166,32 @@ defmodule Kitsulan.Snowflake do
     raise_last(state, (id >>> @timestamp_shift) <<< @seq_bits ||| @max_seq)
   end
 
+  @doc """
+  Рубеж (Р313): id, меньше которого — все id, уже выданные узлом, а не
+  меньше — все следующие (начало миллисекунды, `compose(ms, 0, 0)`). Это
+  отметка вступления в сообщество: его сообщения выдаёт его процесс, поэтому
+  «до вступления» и «после» не делят одну миллисекунду — и когда генератор
+  впереди часов и кладёт id подряд в одну. Цена — остаток текущей
+  миллисекунды узла.
+  """
+  @spec fence() :: t()
+  def fence do
+    {state, _node} = :persistent_term.get(@state_key)
+    fence(state)
+  end
+
+  defp fence(state) do
+    last = :atomics.get(state, 1)
+    ts = max(System.os_time(:millisecond) - @epoch_ms, (last >>> @seq_bits) + 1)
+
+    # Последним выданным считается конец миллисекунды перед рубежом — дальше `step/3` даёт не
+    # раньше рубежа.
+    case :atomics.compare_exchange(state, 1, last, (ts - 1) <<< @seq_bits ||| @max_seq) do
+      :ok -> ts <<< @timestamp_shift
+      _changed -> fence(state)
+    end
+  end
+
   @doc false
   # Для `Kitsulan.Snowflake.Lease`: отметка записана на диск.
   @spec put_reserved(non_neg_integer()) :: :ok

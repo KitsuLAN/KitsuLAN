@@ -225,14 +225,14 @@ defmodule KitsulanWeb.Gateway.Session do
         do: %{
           channel_id: channel.id,
           guild_id: snapshot.guild.id,
-          default_last_read: ReadStates.default_last_read(snapshot.self_member.joined_at)
+          default_last_read: ReadStates.default_last_read(snapshot.self_member)
         }
       ) ++
         for view <- direct do
           %{
             channel_id: view.participant.channel_id,
             guild_id: 0,
-            default_last_read: ReadStates.default_last_read(view.participant.joined_at)
+            default_last_read: ReadStates.default_last_read(view.participant)
           }
         end
 

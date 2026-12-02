@@ -78,6 +78,7 @@ defmodule Kitsulan.Guilds do
           guild_id: guild_id,
           user_id: owner_id,
           joined_at: now,
+          joined_id: Snowflake.fence(),
           version: version
         })
 
