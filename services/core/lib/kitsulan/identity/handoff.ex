@@ -13,7 +13,8 @@ defmodule Kitsulan.Identity.Handoff do
      входа не даёт.
 
   Подтверждение гаснет, если до опроса подтвердившее устройство отозвали или учётную запись отключили.
-  Вход — запись в журнал инстанса и событие `NewLogin` остальным сессиям человека.
+  Выданная сессия — запись в журнал инстанса (кто впустил какое устройство, без адресов) и событие
+  `NewLogin` остальным сессиям человека.
   """
 
   import Ecto.Query
@@ -149,7 +150,7 @@ defmodule Kitsulan.Identity.Handoff do
                ),
                set: changes
              ) do
-          {1, [row]} -> audit(row)
+          {1, [_row]} -> :ok
           _ -> Repo.rollback(not_found())
         end
       end)
@@ -161,17 +162,6 @@ defmodule Kitsulan.Identity.Handoff do
       :error -> {:error, not_found()}
     end
   end
-
-  defp audit(%LoginHandoff{state: :approved} = row) do
-    Audit.instance!({:rpc, row.approver_id}, %{
-      kind: "user.login_handoff",
-      target_kind: "user",
-      target_id: row.approver_id,
-      reason: device_label(row)
-    })
-  end
-
-  defp audit(_row), do: :ok
 
   # Подтверждённое — в сессию: строка гаснет в той же транзакции, второй опрос сессии не получит.
   defp redeem(row) do
@@ -189,7 +179,16 @@ defmodule Kitsulan.Identity.Handoff do
           client_version: row.client_version
         }
 
-        %{user: user, session: Identity.create_session(Repo, user.id, device)}
+        session = Identity.create_session(Repo, user.id, device)
+
+        # Журнал (Р149) — кто чьё устройство впустил; без адресов и имён устройств.
+        Audit.instance!(Repo, {:rpc, row.approver_id}, %{
+          kind: "user.login_handoff",
+          target_kind: "device",
+          target_id: session.device.id
+        })
+
+        %{user: user, session: session}
       else
         # Строка уже удалена — сессию забрал другой опрос; иначе подтверждение погасло, строку не
         # возвращаем.
@@ -224,9 +223,6 @@ defmodule Kitsulan.Identity.Handoff do
       from h in LoginHandoff, where: h.code_hash == ^hash and h.expires_at > ^DateTime.utc_now()
     )
   end
-
-  defp device_label(%LoginHandoff{device_name: "", remote_ip: ip}), do: ip
-  defp device_label(%LoginHandoff{device_name: name, remote_ip: ip}), do: "#{name}, #{ip}"
 
   # Код с разделителями и в любом регистре → хеш канонического вида; чужие знаки — `:error`.
   defp code_hash(code) do
