@@ -14,9 +14,8 @@ defmodule Kitsulan.Direct do
 
   import Ecto.Query
 
-  alias Kitsulan.{Account, Error, Relationships, Repo, Snowflake}
+  alias Kitsulan.{Account, Error, Repo, Snowflake}
   alias Kitsulan.Direct.{Channel, Commands, Participant, Server}
-  alias Kitsulan.Guilds.Member
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.{ChannelState, Stream}
 
@@ -90,47 +89,86 @@ defmodule Kitsulan.Direct do
     Ecto.ConstraintError -> open(user_id, peer_id)
   end
 
-  @doc "Вид канала глазами участника."
+  @doc "Вид канала глазами участника: голова канала и `can_send` — одним запросом, собеседник — из кеша."
   @spec view(Participant.t()) :: view()
   def view(%Participant{} = participant) do
-    %{
-      participant: participant,
-      peer: Repo.get!(User, participant.peer_id),
-      can_send: can_send?(participant.user_id, participant.peer_id),
-      state:
-        Repo.get(ChannelState, participant.channel_id) ||
-          %ChannelState{channel_id: participant.channel_id, pts: 0, last_message_id: 0}
-    }
+    [view] =
+      views(
+        from p in Participant,
+          where: p.channel_id == ^participant.channel_id and p.user_id == ^participant.user_id
+      )
+
+    view
   end
 
-  @doc "Видимые пользователю каналы — для `Ready`."
+  @doc "Видимые пользователю каналы — для `Ready`: одним запросом, собеседники — из кеша карточек (Р311 шаг 5)."
   @spec list(non_neg_integer()) :: [view()]
-  def list(user_id) do
-    Repo.all(from p in Participant, where: p.user_id == ^user_id and p.visible)
-    |> Enum.map(&view/1)
+  def list(user_id), do: views(from p in Participant, where: p.user_id == ^user_id and p.visible)
+
+  defp views(participants) do
+    rows =
+      Repo.all(
+        from p in participants,
+          left_join: s in ChannelState,
+          on: s.channel_id == p.channel_id,
+          select: {p, s, fragment("direct_can_send(?, ?)", p.user_id, p.peer_id)}
+      )
+
+    peers =
+      rows
+      |> Enum.map(fn {p, _, _} -> p.peer_id end)
+      |> Kitsulan.Messages.Store.users()
+      |> Map.new(&{&1.id, &1})
+
+    for {participant, state, can_send} <- rows do
+      %{
+        participant: participant,
+        peer: Map.fetch!(peers, participant.peer_id),
+        can_send: can_send,
+        state:
+          state || %ChannelState{channel_id: participant.channel_id, pts: 0, last_message_id: 0}
+      }
+    end
   end
 
   @doc """
   Что показать пользователю: есть общая гильдия и он сам не заблокировал
-  собеседника. Блокировку со стороны собеседника поле не выдаёт.
+  собеседника. Блокировку со стороны собеседника поле не выдаёт. Функция базы
+  `direct_can_send` — один запрос.
   """
   @spec can_send?(non_neg_integer(), non_neg_integer()) :: boolean()
-  def can_send?(user_id, peer_id),
-    do: shared_guild?(user_id, peer_id) and peer_id not in Relationships.blocked_ids(user_id)
+  def can_send?(user_id, peer_id), do: Map.fetch!(can_send_many(user_id, [peer_id]), peer_id)
 
-  @doc "Дойдёт ли сообщение: общая гильдия и никто из двоих не заблокировал другого."
+  @doc "`can_send?/2` со многими собеседниками разом — для пересчёта в сессии: один запрос."
+  @spec can_send_many(non_neg_integer(), [non_neg_integer()]) :: %{non_neg_integer() => boolean()}
+  def can_send_many(_user_id, []), do: %{}
+
+  def can_send_many(user_id, peer_ids) do
+    %{rows: rows} =
+      Repo.query!(
+        "SELECT p, direct_can_send($1, p) FROM unnest($2::bigint[]) AS p",
+        [user_id, Enum.uniq(peer_ids)]
+      )
+
+    Map.new(rows, fn [peer_id, can_send] -> {peer_id, can_send} end)
+  end
+
+  @doc """
+  Дойдёт ли сообщение: общая гильдия и никто из двоих не заблокировал другого —
+  функцией базы `direct_deliverable`, одним запросом.
+  """
   @spec deliverable?(non_neg_integer(), non_neg_integer()) :: boolean()
-  def deliverable?(user_id, peer_id),
-    do: shared_guild?(user_id, peer_id) and not Relationships.blocked_between?(user_id, peer_id)
+  def deliverable?(user_id, peer_id) do
+    %{rows: [[deliverable]]} =
+      Repo.query!("SELECT direct_deliverable($1, $2)", [user_id, peer_id])
+
+    deliverable
+  end
 
   @spec shared_guild?(non_neg_integer(), non_neg_integer()) :: boolean()
   def shared_guild?(a, b) do
-    Repo.exists?(
-      from x in Member.of_user(a),
-        join: y in Member,
-        on: y.guild_id == x.guild_id,
-        where: y.user_id == ^b
-    )
+    %{rows: [[shared]]} = Repo.query!("SELECT direct_shared_guild($1, $2)", [a, b])
+    shared
   end
 
   @doc "Каналы пользователя с этим собеседником — для пересчёта `can_send` сессией."
