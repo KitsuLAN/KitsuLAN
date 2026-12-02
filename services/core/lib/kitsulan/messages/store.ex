@@ -519,13 +519,16 @@ defmodule Kitsulan.Messages.Store do
       [] ->
         messages
 
-      [%Message{channel_id: channel_id} | _] = reacted ->
+      reacted ->
+        # Сообщения могут быть из разных каналов (`Messages.histories/2`): id уникален в пределах
+        # инстанса (Р313), канал — для ключа таблицы.
         ids = Enum.map(reacted, & &1.id)
+        channel_ids = reacted |> Enum.map(& &1.channel_id) |> Enum.uniq()
 
         mine =
           Repo.all(
             from r in Reaction,
-              where: r.channel_id == ^channel_id and r.message_id in ^ids,
+              where: r.channel_id in ^channel_ids and r.message_id in ^ids,
               where: r.user_id == ^viewer,
               select: {r.message_id, r.emoji}
           )
@@ -566,9 +569,10 @@ defmodule Kitsulan.Messages.Store do
         %{}
 
       ids ->
-        channel_id = hd(messages).channel_id
+        # Ответ — сообщение того же канала; пачка может быть из нескольких каналов.
+        channel_ids = messages |> Enum.map(& &1.channel_id) |> Enum.uniq()
 
-        Repo.all(from m in Message, where: m.channel_id == ^channel_id and m.id in ^ids)
+        Repo.all(from m in Message, where: m.channel_id in ^channel_ids and m.id in ^ids)
         |> Map.new(&{&1.id, &1})
     end
   end
