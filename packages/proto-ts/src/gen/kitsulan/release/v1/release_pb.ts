@@ -12,7 +12,8 @@
 //
 // Публикуют и снимают люди с правом `PERMISSION_PUBLISH_FILES` в канале, и
 // только когда администратор инстанса включил публичные файлы
-// (`GetInstanceInfoResponse.public_files`); иначе — PERMISSION_DENIED.
+// (`GetInstanceInfoResponse.public_files`). Нет права — PERMISSION_DENIED;
+// публичные файлы выключены — FAILED_PRECONDITION.
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";

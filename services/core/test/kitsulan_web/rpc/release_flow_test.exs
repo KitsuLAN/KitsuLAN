@@ -199,7 +199,7 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
   test "publishing waits for the instance switch and the publish right", %{conn: conn} = ctx do
     request = %R.RequestReleaseUploadRequest{channel_id: ctx.releases, size_bytes: 1000}
 
-    assert {:error, "permission_denied", _, _} =
+    assert {:error, "failed_precondition", _, _} =
              call(conn, @releases, "RequestReleaseUpload", request, token: ctx.owner)
 
     {:ok, info} =
@@ -462,7 +462,7 @@ defmodule KitsulanWeb.Rpc.ReleaseFlowTest do
       )
     end
 
-    assert {:error, "permission_denied", _, _} = set.(["https://mirror.example"], ctx.owner)
+    assert {:error, "failed_precondition", _, _} = set.(["https://mirror.example"], ctx.owner)
     public_files!(true)
 
     {:ok, %{mirrors: mirrors}} =

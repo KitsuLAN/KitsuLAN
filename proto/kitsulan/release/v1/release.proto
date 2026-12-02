@@ -10,7 +10,8 @@ syntax = "proto3";
 //
 // Публикуют и снимают люди с правом `PERMISSION_PUBLISH_FILES` в канале, и
 // только когда администратор инстанса включил публичные файлы
-// (`GetInstanceInfoResponse.public_files`); иначе — PERMISSION_DENIED.
+// (`GetInstanceInfoResponse.public_files`). Нет права — PERMISSION_DENIED;
+// публичные файлы выключены — FAILED_PRECONDITION.
 package kitsulan.release.v1;
 
 import "kitsulan/message/v1/message.proto";
