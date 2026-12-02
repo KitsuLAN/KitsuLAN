@@ -4,9 +4,10 @@
 import {HttpError} from '@app/features/platform/types/EndpointError';
 import {clientInfo, deviceName, id, userPartial} from '@app/kitsulan/rest/Convert';
 import {type Route, route, toHttpError} from '@app/kitsulan/rest/RestBridge';
-import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
+import {type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
+import type {GuildEntryResult} from '@fluxer/schema/src/domains/user/AccountSchemas';
 
 type Body = Record<string, unknown>;
 const text = (body: unknown, key: string): string => {
@@ -19,6 +20,21 @@ const text = (body: unknown, key: string): string => {
  * код восстановления (П10) — у Fluxer это одно поле `code`; passkey — позже (Р29).
  */
 const SECOND_FACTOR_CHALLENGE = {mfa: true, totp: true, webauthn: false, backup_codes: true};
+
+/**
+ * Сообщество инвайта для ответа регистрации — `entry` Fluxer: ядро само делает новичка участником
+ * (Р28), а форма по `entry` открывает это сообщество. Превью не далось — `null`, тогда главная.
+ */
+async function inviteEntry(api: KitsulanApi, code: string): Promise<GuildEntryResult | null> {
+	if (!code) return null;
+	try {
+		const response = await api.guild.getInvite({code});
+		const guildId = response.invite?.guildId ?? 0n;
+		return guildId === 0n ? null : {guild_id: id(guildId), mode: 'member'};
+	} catch {
+		return null;
+	}
+}
 
 export const AUTH_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/auth/login', async ({body, api, method, path}) => {
@@ -77,12 +93,16 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	route('POST', '/auth/register', async ({body, api}) => {
+	const registrationUrlCode = text(body, 'registration_url_code');
+	const inviteCode = text(body, 'invite_code');
+	// Сообщество узнаём до регистрации: она может потратить последнее использование инвайта.
+	const entry = registrationUrlCode ? null : await inviteEntry(api, inviteCode);
 	const response = await api.identity.register({
 		username: text(body, 'username'),
 		displayName: text(body, 'global_name'),
 		password: text(body, 'password'),
 		// Приглашение на инстанс (регистрационная ссылка) или инвайт гильдии — ядру всё равно.
-		instanceInvite: text(body, 'registration_url_code') || text(body, 'invite_code'),
+		instanceInvite: registrationUrlCode || inviteCode,
 		deviceName: deviceName(),
 		client: clientInfo(),
 	});
@@ -91,6 +111,7 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 		user_id: id(response.user?.userId ?? 0n),
 		user: userPartial(response.user),
 		recovery_codes: response.recoveryCodes,
+		entry,
 	};
 }),
 
