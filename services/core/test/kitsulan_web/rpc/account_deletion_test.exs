@@ -77,6 +77,26 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
     assert Deletion.finalize(ctx.user_id) == :cancelled
   end
 
+  # Р287: выход из сообществ идёт после транзакции надгробия; сбой между ними — уборка доводит выход.
+  test "надгробие, не вышедшее из сообществ, — уборка выводит его, повтор ничего не делает",
+       ctx do
+    member? = fn ->
+      Repo.exists?(
+        from m in "members", where: m.guild_id == ^ctx.guild_id and m.user_id == ^ctx.user_id
+      )
+    end
+
+    # Состояние после сбоя: надгробие записано, выхода не было.
+    Repo.update_all(from(u in User, where: u.id == ^ctx.user_id),
+      set: [username: "deleted-#{ctx.user_id}", flags: 8, deleted_at: DateTime.utc_now()]
+    )
+
+    assert member?.()
+    assert %{accounts_left: 1} = Kitsulan.Janitor.sweep()
+    refute member?.()
+    assert Deletion.leave_leftovers() == 0
+  end
+
   test "надгробие: имя свободно, вход и настройки стёрты, сообщения на месте",
        %{conn: conn, port: port} = ctx do
     _ = say(conn, ctx.user, ctx.public, "прощайте")
