@@ -205,7 +205,11 @@ defmodule Kitsulan.Files do
     )
   end
 
-  @doc "Паспорт загрузки одного файла не больше `max_bytes`."
+  @doc """
+  Паспорт загрузки одного файла не больше `max_bytes`. Диск сервера на исходе (`Kitsulan.Health.Disk`,
+  `low`) — отказ `unavailable`: место нужно базе, а без него встанет и чат; сообщения пишутся дальше
+  (`docs/REVIEW_db_split.md` § 7). Свой запас перед загрузкой держит и Kitsunebi.
+  """
   @spec upload(non_neg_integer(), String.t(), pos_integer()) ::
           {:ok,
            %{
@@ -216,7 +220,8 @@ defmodule Kitsulan.Files do
            }}
           | {:error, Error.t()}
   def upload(user_id, namespace, max_bytes) do
-    with {:ok, base} <- base() do
+    with :ok <- disk_room(),
+         {:ok, base} <- base() do
       now = now()
       exp = now + @upload_ttl
 
@@ -237,6 +242,20 @@ defmodule Kitsulan.Files do
          max_bytes: max_bytes,
          expires_at: exp
        }}
+    end
+  end
+
+  defp disk_room do
+    case Kitsulan.Health.report(:disk) do
+      %{status: "low"} ->
+        {:error,
+         Error.new(
+           :unavailable,
+           "на сервере кончается место — загрузка файлов временно выключена, сообщения пишутся"
+         )}
+
+      _ ->
+        :ok
     end
   end
 

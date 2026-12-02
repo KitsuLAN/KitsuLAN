@@ -251,6 +251,27 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
              )
   end
 
+  test "the disk is running out: no upload passport, messages still go", %{conn: conn} = ctx do
+    previous = Kitsulan.Health.report(:disk)
+    on_exit(fn -> Kitsulan.Health.put(:disk, previous) end)
+    Kitsulan.Health.put(:disk, %{status: "low", free_bytes: 1, total_bytes: 100})
+
+    assert {:error, "unavailable", %{message: message}, _} =
+             call(
+               conn,
+               @messages,
+               "RequestAttachmentUpload",
+               %M.RequestAttachmentUploadRequest{channel_id: ctx.channel_id, size_bytes: 1000},
+               token: ctx.owner
+             )
+
+    assert message =~ "кончается место"
+    text = %M.SendMessageRequest{channel_id: ctx.channel_id, content: "без файла"}
+
+    assert {:ok, %{message: %{content: "без файла"}}} =
+             call(conn, @messages, "SendMessage", text, token: ctx.owner)
+  end
+
   test "a swarm pass is for the namespace, lasts 30 days and is the same all day; strangers get none",
        %{conn: conn} = ctx do
     request = %M.GetAttachmentSwarmPassRequest{channel_id: ctx.channel_id}
