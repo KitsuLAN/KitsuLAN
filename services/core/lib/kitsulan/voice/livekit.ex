@@ -61,8 +61,8 @@ defmodule Kitsulan.Voice.LiveKit do
   # --- Токены ---
 
   @doc """
-  Токен входа в комнату `room` (Р128): на 5 минут, без канала данных и без правки своих метаданных;
-  источники и подписка — по `grant`. `attributes` — строки, клиент их не меняет.
+  Токен входа в комнату `room` (Р128): на 5 минут, с каналом данных (Р322) и без правки своих
+  метаданных; источники и подписка — по `grant`. `attributes` — строки, клиент их не меняет.
   """
   @spec join_token(String.t(), String.t(), String.t(), grant(), %{String.t() => String.t()}) ::
           String.t()
@@ -87,14 +87,16 @@ defmodule Kitsulan.Voice.LiveKit do
   `ParticipantPermission` для `UpdateParticipant` (источники — значения перечисления).
 
   Пустой список источников у LiveKit значит «все»: без источников `canPublish` — `false`. Канал
-  данных закрыт всегда (Р128) — его `canPublish` иначе открыл бы по умолчанию.
+  данных открыт всем в комнате, даже тем, кто ничего не публикует (Р322): по нему клиент Fluxer
+  выбирает кодек показа экрана и переводит показ на другой кодек; задан явно — без него он шёл бы за
+  `canPublish`.
   """
   @spec permission(grant(), :token | :api) :: map()
   def permission(grant, :token) do
     %{
       "canPublish" => grant.sources != [],
       "canSubscribe" => grant.subscribe,
-      "canPublishData" => false,
+      "canPublishData" => true,
       "canPublishSources" => Enum.map(grant.sources, &Atom.to_string/1)
     }
   end
@@ -103,7 +105,7 @@ defmodule Kitsulan.Voice.LiveKit do
     %{
       "canPublish" => grant.sources != [],
       "canSubscribe" => grant.subscribe,
-      "canPublishData" => false,
+      "canPublishData" => true,
       "canUpdateMetadata" => false,
       "canPublishSources" => Enum.map(grant.sources, &(&1 |> Atom.to_string() |> String.upcase()))
     }
