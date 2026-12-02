@@ -18,6 +18,7 @@ import {RELATIONSHIP_ROUTES} from '@app/kitsulan/rest/RelationshipRoutes';
 import type {Route} from '@app/kitsulan/rest/RestBridge';
 import {SEARCH_ROUTES} from '@app/kitsulan/rest/SearchRoutes';
 import {SETTINGS_ROUTES} from '@app/kitsulan/rest/SettingsRoutes';
+import {STREAM_ROUTES} from '@app/kitsulan/rest/StreamRoutes';
 
 export const ROUTES: ReadonlyArray<Route> = [
 	...AUTH_ROUTES,
@@ -29,6 +30,7 @@ export const ROUTES: ReadonlyArray<Route> = [
 	...READ_STATE_ROUTES,
 	...DIRECT_ROUTES,
 	...CALL_ROUTES,
+	...STREAM_ROUTES,
 	...SETTINGS_ROUTES,
 	...NOTIFICATION_ROUTES,
 	...RELATIONSHIP_ROUTES,

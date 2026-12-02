@@ -9,6 +9,7 @@ defmodule KitsulanWeb.VoiceTest do
   alias Kitsulan.Guilds.Permissions
   alias Kitsulan.Voice
   alias Kitsulan.Voice.LiveKit
+  alias Kitsulan.Voice.V1, as: VoiceV1
 
   @guilds "kitsulan.guild.v1.GuildService"
 
@@ -223,6 +224,59 @@ defmodule KitsulanWeb.VoiceTest do
 
     {_owner, off} = voice_state(owner)
     assert {off.state.self_video, off.state.self_stream} == {false, false}
+  end
+
+  test "превью показа экрана: заливает показывающий, видит канал — смотрит; показ кончился — нет (Ш7г)",
+       %{conn: conn, port: port} = ctx do
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, server, _} = enter(fox, ctx, ctx.voice, port)
+    {_owner, _} = voice_state(owner)
+
+    service = "kitsulan.voice.v1.VoiceService"
+
+    stream = %VoiceV1.StreamRef{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.voice,
+      connection_id: server.connection_id
+    }
+
+    put = fn token, image ->
+      call(
+        conn,
+        service,
+        "PutStreamPreview",
+        %VoiceV1.PutStreamPreviewRequest{stream: stream, image: image}, token: token)
+    end
+
+    get = fn token ->
+      call(conn, service, "GetStreamPreview", %VoiceV1.GetStreamPreviewRequest{stream: stream},
+        token: token
+      )
+    end
+
+    jpeg = <<0xFF, 0xD8, 0xFF, 0xE0>> <> :binary.copy(<<1>>, 100)
+
+    # Экран не показывается — превью не принять.
+    assert {:error, "not_found", _, _} = put.(ctx.user, jpeg)
+
+    fox = join(fox, ctx, ctx.voice, server.connection_id, self_stream: true)
+    {fox, _} = voice_state(fox)
+
+    # Чужой показ не залить; не JPEG — отказ у поля.
+    assert {:error, "not_found", _, _} = put.(ctx.owner, jpeg)
+
+    assert {:error, "invalid_argument", %{field_violations: [%{field: "image"}]}, _} =
+             put.(ctx.user, "png?")
+
+    assert {:ok, _} = put.(ctx.user, jpeg)
+
+    assert {:ok, %{image: ^jpeg, updated_at_ms: at}} = get.(ctx.owner)
+    assert at > 0
+
+    # Показ кончился — превью ушло.
+    _fox = join(fox, ctx, ctx.voice, server.connection_id, self_stream: false)
+    assert eventually(fn -> match?({:error, "not_found", _, _}, get.(ctx.owner)) end)
   end
 
   test "отказы: голос не настроен, нет права, канал полон; модератор входит в полный",

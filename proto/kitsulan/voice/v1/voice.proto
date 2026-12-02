@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package kitsulan.voice.v1;
+
+// Голос сообщества и звонков в личных (Ш7) — то, что не идёт кадрами шлюза.
+// Вход, флаги и выход — кадр `UpdateVoiceState` (`gateway.v1`).
+service VoiceService {
+  // Кадр своего показа экрана для превью (Ш7г): ядро держит последний в
+  // памяти, пока идёт показ, — без базы и без узла файлов. Заливает только сам
+  // показывающий; JPEG не больше 256 КиБ. Показа нет — NOT_FOUND.
+  rpc PutStreamPreview(PutStreamPreviewRequest) returns (PutStreamPreviewResponse);
+  // Превью показа экрана — тому, кто видит канал (в личном — собеседнику).
+  // Показа или кадра нет — NOT_FOUND.
+  rpc GetStreamPreview(GetStreamPreviewRequest) returns (GetStreamPreviewResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// Показ экрана: подключение показывающего в голосовом канале или звонке.
+message StreamRef {
+  // 0 — звонок в личном канале.
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 connection_id = 3;
+}
+
+message PutStreamPreviewRequest {
+  StreamRef stream = 1;
+  bytes image = 2;
+}
+
+message PutStreamPreviewResponse {}
+
+message GetStreamPreviewRequest {
+  StreamRef stream = 1;
+}
+
+message GetStreamPreviewResponse {
+  bytes image = 1;
+  int64 updated_at_ms = 2;
+}
