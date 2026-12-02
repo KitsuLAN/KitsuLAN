@@ -103,15 +103,4 @@ defmodule Kitsulan.Relationships do
   def blocker_ids(user_id),
     do:
       Repo.all(from b in Block, where: b.blocked_id == ^user_id and b.blocked, select: b.user_id)
-
-  @doc "Заблокировал ли кто-то из двоих другого."
-  @spec blocked_between?(non_neg_integer(), non_neg_integer()) :: boolean()
-  def blocked_between?(a, b) do
-    Repo.exists?(
-      from x in Block,
-        where: x.blocked,
-        where:
-          (x.user_id == ^a and x.blocked_id == ^b) or (x.user_id == ^b and x.blocked_id == ^a)
-    )
-  end
 end

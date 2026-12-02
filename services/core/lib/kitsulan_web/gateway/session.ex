@@ -769,9 +769,20 @@ defmodule KitsulanWeb.Gateway.Session do
   # Пересчитать `can_send` личных каналов с этими собеседниками (или со всеми)
   # и вернуть DirectChannelUpdated для изменившихся.
   defp refresh_direct(state, peers) do
+    # `can_send` всех затронутых собеседников — одним запросом (Р311 шаг 5).
+    fresh =
+      Kitsulan.Direct.can_send_many(
+        state.user.id,
+        for(
+          {_, entry} <- state.direct,
+          peers == :all or entry.peer_id in peers,
+          do: entry.peer_id
+        )
+      )
+
     Enum.reduce(state.direct, {state, []}, fn {channel_id, entry}, {state, updates} ->
       if peers == :all or entry.peer_id in peers do
-        can_send = Kitsulan.Direct.can_send?(state.user.id, entry.peer_id)
+        can_send = Map.fetch!(fresh, entry.peer_id)
 
         if can_send == entry.can_send do
           {state, updates}
