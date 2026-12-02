@@ -490,7 +490,7 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
   test "without a Kitsunebi address there are no attachments", %{conn: conn} = ctx do
     Application.put_env(:kitsulan, :files_url, "")
 
-    assert {:error, "unavailable", _, _} =
+    assert {:error, "failed_precondition", _, _} =
              call(
                conn,
                @messages,

@@ -408,7 +408,7 @@ service MessageService {
   // Закрепить большое вложение на узле или открепить (Ш6г, Р229) — только
   // администратору инстанса, в канале, который он читает. Закреплённое узел
   // держит всегда, вне квот; открепили — снова действует срок. Копии на узле
-  // уже нет — CONFLICT. Повтор — успех с `pts` 0.
+  // уже нет — FAILED_PRECONDITION. Повтор — успех с `pts` 0.
   rpc PinAttachmentToNode(PinAttachmentToNodeRequest) returns (PinAttachmentToNodeResponse) {
     option idempotency_level = IDEMPOTENT;
   }

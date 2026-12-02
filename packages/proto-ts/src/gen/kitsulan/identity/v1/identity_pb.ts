@@ -1166,7 +1166,7 @@ export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> = /*
   messageDesc(file_kitsulan_identity_v1_identity, 37);
 
 /**
- * Почему удалить нельзя (`details` ошибки CONFLICT у `DeleteAccount`).
+ * Почему удалить нельзя (`details` ошибки FAILED_PRECONDITION у `DeleteAccount`).
  *
  * @generated from message kitsulan.identity.v1.AccountDeletionBlocked
  */
@@ -2495,8 +2495,8 @@ export const IdentityService: GenService<{
    * настройки сотрутся, человек выйдет из сообществ; сообщения и реакции
    * останутся. Все сессии гаснут сразу; вход до срока отменяет удаление.
    * Неверный пароль — PERMISSION_DENIED у поля `password`. Человек владеет
-   * сообществами или он последний администратор инстанса — CONFLICT с
-   * `AccountDeletionBlocked` в `details`.
+   * сообществами или он последний администратор инстанса —
+   * FAILED_PRECONDITION с `AccountDeletionBlocked` в `details`.
    *
    * @generated from rpc kitsulan.identity.v1.IdentityService.DeleteAccount
    */

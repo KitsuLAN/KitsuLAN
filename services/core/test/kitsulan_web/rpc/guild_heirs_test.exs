@@ -76,7 +76,7 @@ defmodule KitsulanWeb.Rpc.GuildHeirsTest do
 
     delete = %Id.DeleteAccountRequest{confirmation: {:password, "пароль-владельца"}}
 
-    assert {:error, "aborted", _, _} =
+    assert {:error, "failed_precondition", _, _} =
              call(conn, "kitsulan.identity.v1.IdentityService", "DeleteAccount", delete,
                token: ctx.owner
              )

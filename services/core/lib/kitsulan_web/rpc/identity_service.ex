@@ -330,13 +330,15 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
         {:error, {:owns_guilds, ids}} ->
           {:error,
-           Error.new(:conflict, "сначала передайте или удалите свои сообщества",
+           Error.new(:failed_precondition, "сначала передайте или удалите свои сообщества",
              details: [%V1.AccountDeletionBlocked{owned_guild_ids: ids}]
            )}
 
         {:error, :last_admin} ->
           {:error,
-           Error.new(:conflict, "вы последний администратор сервера — сначала назначьте другого",
+           Error.new(
+             :failed_precondition,
+             "вы последний администратор сервера — сначала назначьте другого",
              details: [%V1.AccountDeletionBlocked{last_admin: true}]
            )}
 

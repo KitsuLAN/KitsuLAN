@@ -2819,7 +2819,7 @@ export const MessageService: GenService<{
    * Закрепить большое вложение на узле или открепить (Ш6г, Р229) — только
    * администратору инстанса, в канале, который он читает. Закреплённое узел
    * держит всегда, вне квот; открепили — снова действует срок. Копии на узле
-   * уже нет — CONFLICT. Повтор — успех с `pts` 0.
+   * уже нет — FAILED_PRECONDITION. Повтор — успех с `pts` 0.
    *
    * @generated from rpc kitsulan.message.v1.MessageService.PinAttachmentToNode
    */
