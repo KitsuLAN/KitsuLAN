@@ -26,7 +26,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/common/v1/common.proto.
  */
 export const file_kitsulan_common_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("Ch9raXRzdWxhbi9jb21tb24vdjEvY29tbW9uLnByb3RvEhJraXRzdWxhbi5jb21tb24udjEiNAoORmllbGRWaW9sYXRpb24SDQoFZmllbGQYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAki9gEKBUVycm9yEisKBGNvZGUYASABKA4yHS5raXRzdWxhbi5jb21tb24udjEuRXJyb3JDb2RlEg8KB21lc3NhZ2UYAiABKAkSPAoQZmllbGRfdmlvbGF0aW9ucxgDIAMoCzIiLmtpdHN1bGFuLmNvbW1vbi52MS5GaWVsZFZpb2xhdGlvbhIWCg5yZXRyeV9hZnRlcl9tcxgEIAEoDRI8ChByYXRlX2xpbWl0X3Njb3BlGAUgASgOMiIua2l0c3VsYW4uY29tbW9uLnYxLlJhdGVMaW1pdFNjb3BlEhsKE3JhdGVfbGltaXRfc2NvcGVfaWQYBiABKAYiSwoKQ2xpZW50SW5mbxIsCgRraW5kGAEgASgOMh4ua2l0c3VsYW4uY29tbW9uLnYxLkNsaWVudEtpbmQSDwoHdmVyc2lvbhgCIAEoCSKHAQoMSW5zdGFuY2VJbmZvEhIKCnB1YmxpY19rZXkYASABKAwSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRITCgtpY29uX2JsYWtlMxgEIAEoDBIZChFiYWNrZ3JvdW5kX2JsYWtlMxgFIAEoDBIQCghwYXNza2V5cxgGIAEoCCJBCgtQdWJsaWNJbWFnZRIOCgZibGFrZTMYASABKAwSCwoDdXJsGAIgASgJEhUKDWV4cGlyZXNfYXRfbXMYAyABKAMq8QIKCUVycm9yQ29kZRIaChZFUlJPUl9DT0RFX1VOU1BFQ0lGSUVEEAASHwobRVJST1JfQ09ERV9JTlZBTElEX0FSR1VNRU5UEAESHgoaRVJST1JfQ09ERV9VTkFVVEhFTlRJQ0FURUQQAhIgChxFUlJPUl9DT0RFX1BFUk1JU1NJT05fREVOSUVEEAMSGAoURVJST1JfQ09ERV9OT1RfRk9VTkQQBBIdChlFUlJPUl9DT0RFX0FMUkVBRFlfRVhJU1RTEAUSFwoTRVJST1JfQ09ERV9DT05GTElDVBAGEhsKF0VSUk9SX0NPREVfUkFURV9MSU1JVEVEEAcSHQoZRVJST1JfQ09ERV9MSU1JVF9FWENFRURFRBAIEhoKFkVSUk9SX0NPREVfVU5BVkFJTEFCTEUQCRIXChNFUlJPUl9DT0RFX0lOVEVSTkFMEAoSIgoeRVJST1JfQ09ERV9GQUlMRURfUFJFQ09ORElUSU9OEAsqiwEKDlJhdGVMaW1pdFNjb3BlEiAKHFJBVEVfTElNSVRfU0NPUEVfVU5TUEVDSUZJRUQQABIcChhSQVRFX0xJTUlUX1NDT1BFX0NPTU1BTkQQARIcChhSQVRFX0xJTUlUX1NDT1BFX0NIQU5ORUwQAhIbChdSQVRFX0xJTUlUX1NDT1BFX0NMSUVOVBADKoQBCgpDbGllbnRLaW5kEhsKF0NMSUVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASFwoTQ0xJRU5UX0tJTkRfREVTS1RPUBABEhMKD0NMSUVOVF9LSU5EX1dFQhACEhYKEkNMSUVOVF9LSU5EX01PQklMRRADEhMKD0NMSUVOVF9LSU5EX0JPVBAEYgZwcm90bzM");
+  fileDesc("Ch9raXRzdWxhbi9jb21tb24vdjEvY29tbW9uLnByb3RvEhJraXRzdWxhbi5jb21tb24udjEi1AEKDkZpZWxkVmlvbGF0aW9uEg0KBWZpZWxkGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEi8KBnJlYXNvbhgDIAEoDjIfLmtpdHN1bGFuLmNvbW1vbi52MS5GaWVsZFJlYXNvbhI+CgZwYXJhbXMYBCADKAsyLi5raXRzdWxhbi5jb21tb24udjEuRmllbGRWaW9sYXRpb24uUGFyYW1zRW50cnkaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKhAwoFRXJyb3ISKwoEY29kZRgBIAEoDjIdLmtpdHN1bGFuLmNvbW1vbi52MS5FcnJvckNvZGUSDwoHbWVzc2FnZRgCIAEoCRI8ChBmaWVsZF92aW9sYXRpb25zGAMgAygLMiIua2l0c3VsYW4uY29tbW9uLnYxLkZpZWxkVmlvbGF0aW9uEhYKDnJldHJ5X2FmdGVyX21zGAQgASgNEjwKEHJhdGVfbGltaXRfc2NvcGUYBSABKA4yIi5raXRzdWxhbi5jb21tb24udjEuUmF0ZUxpbWl0U2NvcGUSGwoTcmF0ZV9saW1pdF9zY29wZV9pZBgGIAEoBhIvCgZyZWFzb24YByABKA4yHy5raXRzdWxhbi5jb21tb24udjEuRXJyb3JSZWFzb24SNQoGcGFyYW1zGAggAygLMiUua2l0c3VsYW4uY29tbW9uLnYxLkVycm9yLlBhcmFtc0VudHJ5EhIKCnJlcXVlc3RfaWQYCSABKAkaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJLCgpDbGllbnRJbmZvEiwKBGtpbmQYASABKA4yHi5raXRzdWxhbi5jb21tb24udjEuQ2xpZW50S2luZBIPCgd2ZXJzaW9uGAIgASgJIocBCgxJbnN0YW5jZUluZm8SEgoKcHVibGljX2tleRgBIAEoDBIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhMKC2ljb25fYmxha2UzGAQgASgMEhkKEWJhY2tncm91bmRfYmxha2UzGAUgASgMEhAKCHBhc3NrZXlzGAYgASgIIkEKC1B1YmxpY0ltYWdlEg4KBmJsYWtlMxgBIAEoDBILCgN1cmwYAiABKAkSFQoNZXhwaXJlc19hdF9tcxgDIAEoAyrxAgoJRXJyb3JDb2RlEhoKFkVSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIfChtFUlJPUl9DT0RFX0lOVkFMSURfQVJHVU1FTlQQARIeChpFUlJPUl9DT0RFX1VOQVVUSEVOVElDQVRFRBACEiAKHEVSUk9SX0NPREVfUEVSTUlTU0lPTl9ERU5JRUQQAxIYChRFUlJPUl9DT0RFX05PVF9GT1VORBAEEh0KGUVSUk9SX0NPREVfQUxSRUFEWV9FWElTVFMQBRIXChNFUlJPUl9DT0RFX0NPTkZMSUNUEAYSGwoXRVJST1JfQ09ERV9SQVRFX0xJTUlURUQQBxIdChlFUlJPUl9DT0RFX0xJTUlUX0VYQ0VFREVEEAgSGgoWRVJST1JfQ09ERV9VTkFWQUlMQUJMRRAJEhcKE0VSUk9SX0NPREVfSU5URVJOQUwQChIiCh5FUlJPUl9DT0RFX0ZBSUxFRF9QUkVDT05ESVRJT04QCyr6AgoLRmllbGRSZWFzb24SHAoYRklFTERfUkVBU09OX1VOU1BFQ0lGSUVEEAASGQoVRklFTERfUkVBU09OX1JFUVVJUkVEEAESGgoWRklFTERfUkVBU09OX1RPT19TSE9SVBACEhkKFUZJRUxEX1JFQVNPTl9UT09fTE9ORxADEh0KGUZJRUxEX1JFQVNPTl9PVVRfT0ZfUkFOR0UQBBIZChVGSUVMRF9SRUFTT05fVE9PX01BTlkQBRIbChdGSUVMRF9SRUFTT05fQkFEX0ZPUk1BVBAGEh4KGkZJRUxEX1JFQVNPTl9VTktOT1dOX1ZBTFVFEAcSGgoWRklFTERfUkVBU09OX0RVUExJQ0FURRAIEhYKEkZJRUxEX1JFQVNPTl9UQUtFThAJEhoKFkZJRUxEX1JFQVNPTl9OT1RfRk9VTkQQChIWChJGSUVMRF9SRUFTT05fV1JPTkcQCxIcChhGSUVMRF9SRUFTT05fTk9UX0FMTE9XRUQQDCqLCwoLRXJyb3JSZWFzb24SHAoYRVJST1JfUkVBU09OX1VOU1BFQ0lGSUVEEAASIQodRVJST1JfUkVBU09OX1NFU1NJT05fUkVRVUlSRUQQARIgChxFUlJPUl9SRUFTT05fU0VTU0lPTl9JTlZBTElEEAISIgoeRVJST1JfUkVBU09OX1dST05HX0NSRURFTlRJQUxTEAMSJAogRVJST1JfUkVBU09OX1dST05HX1JFQ09WRVJZX0NPREUQBBIbChdFUlJPUl9SRUFTT05fV1JPTkdfQ09ERRAFEh8KG0VSUk9SX1JFQVNPTl9XUk9OR19QQVNTV09SRBAGEiAKHEVSUk9SX1JFQVNPTl9QQVNTS0VZX1JFRlVTRUQQBxIjCh9FUlJPUl9SRUFTT05fTE9HSU5fVElDS0VUX1NUQUxFEAgSIgoeRVJST1JfUkVBU09OX0NIQUxMRU5HRV9FWFBJUkVEEAkSJAogRVJST1JfUkVBU09OX0FDQ09VTlRfREVBQ1RJVkFURUQQChIlCiFFUlJPUl9SRUFTT05fQVRUQUNITUVOVFNfRElTQUJMRUQQFBImCiJFUlJPUl9SRUFTT05fUFVCTElDX0ZJTEVTX0RJU0FCTEVEEBUSJQohRVJST1JfUkVBU09OX1BBU1NLRVlTX1VOQVZBSUxBQkxFEBYSHAoYRVJST1JfUkVBU09OX05PX1BBU1NLRVlTEBcSHAoYRVJST1JfUkVBU09OX09XTlNfR1VJTERTEBgSGwoXRVJST1JfUkVBU09OX0xBU1RfQURNSU4QGRIkCiBFUlJPUl9SRUFTT05fQURNSU5fVE9UUF9SRVFVSVJFRBAaEh8KG0VSUk9SX1JFQVNPTl9OT0RFX0NPUFlfR09ORRAbEicKI0VSUk9SX1JFQVNPTl9SRUxFQVNFX01FU1NBR0VfTE9DS0VEEBwSIQodRVJST1JfUkVBU09OX01FU1NBR0VfVE9PX0xPTkcQKBIfChtFUlJPUl9SRUFTT05fRklMRV9UT09fTEFSR0UQKRIcChhFUlJPUl9SRUFTT05fR1VJTERfTElNSVQQKhIeChpFUlJPUl9SRUFTT05fQ0hBTk5FTF9MSU1JVBArEhsKF0VSUk9SX1JFQVNPTl9ST0xFX0xJTUlUECwSHwobRVJST1JfUkVBU09OX1JFQUNUSU9OX0xJTUlUEC0SGgoWRVJST1JfUkVBU09OX1BJTl9MSU1JVBAuEhwKGEVSUk9SX1JFQVNPTl9FTU9KSV9MSU1JVBAvEh4KGkVSUk9SX1JFQVNPTl9TVElDS0VSX0xJTUlUEDASGwoXRVJST1JfUkVBU09OX0ZJTEVfUVVPVEEQMRIjCh9FUlJPUl9SRUFTT05fU0VUVElOR1NfVE9PX0xBUkdFEDISHQoZRVJST1JfUkVBU09OX1RPT19GUkVRVUVOVBA8EiIKHkVSUk9SX1JFQVNPTl9UT09fTUFOWV9BVFRFTVBUUxA9Eh0KGUVSUk9SX1JFQVNPTl9MT0dJTl9QQVVTRUQQPhIZChVFUlJPUl9SRUFTT05fU0xPV01PREUQPxIkCiBFUlJPUl9SRUFTT05fUkVRVUVTVF9JTl9QUk9HUkVTUxBGEiAKHEVSUk9SX1JFQVNPTl9WRVJTSU9OX0NIQU5HRUQQRxIfChtFUlJPUl9SRUFTT05fVVNFUk5BTUVfVEFLRU4QUBIfChtFUlJPUl9SRUFTT05fUEFTU0tFWV9FWElTVFMQURIdChlFUlJPUl9SRUFTT05fVE9UUF9FTkFCTEVEEFISJAogRVJST1JfUkVBU09OX1NUT1JBR0VfVU5BVkFJTEFCTEUQWhIZChVFUlJPUl9SRUFTT05fRElTS19MT1cQWyqLAQoOUmF0ZUxpbWl0U2NvcGUSIAocUkFURV9MSU1JVF9TQ09QRV9VTlNQRUNJRklFRBAAEhwKGFJBVEVfTElNSVRfU0NPUEVfQ09NTUFORBABEhwKGFJBVEVfTElNSVRfU0NPUEVfQ0hBTk5FTBACEhsKF1JBVEVfTElNSVRfU0NPUEVfQ0xJRU5UEAMqhAEKCkNsaWVudEtpbmQSGwoXQ0xJRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIXChNDTElFTlRfS0lORF9ERVNLVE9QEAESEwoPQ0xJRU5UX0tJTkRfV0VCEAISFgoSQ0xJRU5UX0tJTkRfTU9CSUxFEAMSEwoPQ0xJRU5UX0tJTkRfQk9UEARiBnByb3RvMw");
 
 /**
  * Нарушение правила конкретного поля запроса.
@@ -35,19 +35,34 @@ export const file_kitsulan_common_v1_common: GenFile = /*@__PURE__*/
  */
 export type FieldViolation = Message<"kitsulan.common.v1.FieldViolation"> & {
   /**
-   * Путь к полю в запросе: "username", "overwrite.allow".
+   * Путь к полю в запросе: имя из `.proto`, вложенное — через точку, элемент
+   * списка — номером: "username", "overwrite.allow", "attachments.0.blake3".
    *
    * @generated from field: string field = 1;
    */
   field: string;
 
   /**
-   * Объяснение для разработчика клиента. Текст для пользователя клиент
-   * строит сам по коду ошибки.
+   * Текст для человека по-русски, у этого поля формы. Клиент, знающий
+   * `reason`, строит свой текст на языке интерфейса.
    *
    * @generated from field: string description = 2;
    */
   description: string;
+
+  /**
+   * Почему поле не годится; UNSPECIFIED — только `description`.
+   *
+   * @generated from field: kitsulan.common.v1.FieldReason reason = 3;
+   */
+  reason: FieldReason;
+
+  /**
+   * Значения для текста причины — ключи у каждой причины в `FieldReason`.
+   *
+   * @generated from field: map<string, string> params = 4;
+   */
+  params: { [key: string]: string };
 };
 
 /**
@@ -70,7 +85,8 @@ export type Error = Message<"kitsulan.common.v1.Error"> & {
   code: ErrorCode;
 
   /**
-   * Сообщение для разработчика, не для показа пользователю.
+   * Текст для человека по-русски (язык инстанса). Клиент показывает его,
+   * когда своего текста для `reason` не знает.
    *
    * @generated from field: string message = 2;
    */
@@ -100,6 +116,28 @@ export type Error = Message<"kitsulan.common.v1.Error"> & {
    * @generated from field: fixed64 rate_limit_scope_id = 6;
    */
   rateLimitScopeId: bigint;
+
+  /**
+   * Почему — точнее кода; UNSPECIFIED — хватает кода и `message`.
+   *
+   * @generated from field: kitsulan.common.v1.ErrorReason reason = 7;
+   */
+  reason: ErrorReason;
+
+  /**
+   * Значения для текста причины: ключи — у каждой причины в `ErrorReason`.
+   *
+   * @generated from field: map<string, string> params = 8;
+   */
+  params: { [key: string]: string };
+
+  /**
+   * Для ERROR_CODE_INTERNAL: id запроса в журнале сервера — его называют
+   * администратору, он находит по нему запись.
+   *
+   * @generated from field: string request_id = 9;
+   */
+  requestId: string;
 };
 
 /**
@@ -313,6 +351,424 @@ export const ErrorCodeSchema: GenEnum<ErrorCode> = /*@__PURE__*/
   enumDesc(file_kitsulan_common_v1_common, 0);
 
 /**
+ * Почему поле запроса не годится: общие правила полей.
+ *
+ * @generated from enum kitsulan.common.v1.FieldReason
+ */
+export enum FieldReason {
+  /**
+   * @generated from enum value: FIELD_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Пусто или не задано.
+   *
+   * @generated from enum value: FIELD_REASON_REQUIRED = 1;
+   */
+  REQUIRED = 1,
+
+  /**
+   * Короче `min`; `unit` — "chars" (символы) или "bytes".
+   *
+   * @generated from enum value: FIELD_REASON_TOO_SHORT = 2;
+   */
+  TOO_SHORT = 2,
+
+  /**
+   * Длиннее `max`; `unit` — "chars" или "bytes".
+   *
+   * @generated from enum value: FIELD_REASON_TOO_LONG = 3;
+   */
+  TOO_LONG = 3,
+
+  /**
+   * Число вне `min`..`max` (одной из границ может не быть).
+   *
+   * @generated from enum value: FIELD_REASON_OUT_OF_RANGE = 4;
+   */
+  OUT_OF_RANGE = 4,
+
+  /**
+   * В списке больше `max` элементов.
+   *
+   * @generated from enum value: FIELD_REASON_TOO_MANY = 5;
+   */
+  TOO_MANY = 5,
+
+  /**
+   * Не тот вид значения: адрес, хеш BLAKE3, base32, эмодзи, имя.
+   *
+   * @generated from enum value: FIELD_REASON_BAD_FORMAT = 6;
+   */
+  BAD_FORMAT = 6,
+
+  /**
+   * Значение, которого ядро не знает: режим, вид, уровень, настройка.
+   *
+   * @generated from enum value: FIELD_REASON_UNKNOWN_VALUE = 7;
+   */
+  UNKNOWN_VALUE = 7,
+
+  /**
+   * Значение в списке повторяется.
+   *
+   * @generated from enum value: FIELD_REASON_DUPLICATE = 8;
+   */
+  DUPLICATE = 8,
+
+  /**
+   * Занято: имя уже у другого.
+   *
+   * @generated from enum value: FIELD_REASON_TAKEN = 9;
+   */
+  TAKEN = 9,
+
+  /**
+   * Ссылается на то, чего нет или не видно: роль, участник, файл, эмодзи.
+   *
+   * @generated from enum value: FIELD_REASON_NOT_FOUND = 10;
+   */
+  NOT_FOUND = 10,
+
+  /**
+   * Неверное подтверждение действия: пароль, код, ключ.
+   *
+   * @generated from enum value: FIELD_REASON_WRONG = 11;
+   */
+  WRONG = 11,
+
+  /**
+   * Значение здесь не допускается: настройка не для этого вида канала,
+   * действие над собой и т. п.
+   *
+   * @generated from enum value: FIELD_REASON_NOT_ALLOWED = 12;
+   */
+  NOT_ALLOWED = 12,
+}
+
+/**
+ * Describes the enum kitsulan.common.v1.FieldReason.
+ */
+export const FieldReasonSchema: GenEnum<FieldReason> = /*@__PURE__*/
+  enumDesc(file_kitsulan_common_v1_common, 1);
+
+/**
+ * Почему — точнее, чем `ErrorCode`: по причине клиент строит свой текст на
+ * языке интерфейса и решает, что показать. Причины сгруппированы по коду, с
+ * которым приходят; параметры (`Error.params`) — у каждой. Новые причины
+ * добавляются, старые не меняют смысла; незнакомую клиент понимает по коду.
+ *
+ * @generated from enum kitsulan.common.v1.ErrorReason
+ */
+export enum ErrorReason {
+  /**
+   * @generated from enum value: ERROR_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * --- Вход и сессия: UNAUTHENTICATED, подтверждение — PERMISSION_DENIED ---
+   * Нет токена сессии.
+   *
+   * @generated from enum value: ERROR_REASON_SESSION_REQUIRED = 1;
+   */
+  SESSION_REQUIRED = 1,
+
+  /**
+   * Токен не подошёл: сессию закрыли или устройство отозвали.
+   *
+   * @generated from enum value: ERROR_REASON_SESSION_INVALID = 2;
+   */
+  SESSION_INVALID = 2,
+
+  /**
+   * Неверное имя пользователя или пароль.
+   *
+   * @generated from enum value: ERROR_REASON_WRONG_CREDENTIALS = 3;
+   */
+  WRONG_CREDENTIALS = 3,
+
+  /**
+   * Неверное имя пользователя или код восстановления.
+   *
+   * @generated from enum value: ERROR_REASON_WRONG_RECOVERY_CODE = 4;
+   */
+  WRONG_RECOVERY_CODE = 4,
+
+  /**
+   * Неверный код из приложения или код восстановления.
+   *
+   * @generated from enum value: ERROR_REASON_WRONG_CODE = 5;
+   */
+  WRONG_CODE = 5,
+
+  /**
+   * Неверный пароль подтверждения действия.
+   *
+   * @generated from enum value: ERROR_REASON_WRONG_PASSWORD = 6;
+   */
+  WRONG_PASSWORD = 6,
+
+  /**
+   * Ключ доступа не подошёл.
+   *
+   * @generated from enum value: ERROR_REASON_PASSKEY_REFUSED = 7;
+   */
+  PASSKEY_REFUSED = 7,
+
+  /**
+   * Билет второго шага входа истёк или пароль с тех пор сменили — войти
+   * заново.
+   *
+   * @generated from enum value: ERROR_REASON_LOGIN_TICKET_STALE = 8;
+   */
+  LOGIN_TICKET_STALE = 8,
+
+  /**
+   * Вызов ключа истёк или потрачен — спросить ключ заново.
+   *
+   * @generated from enum value: ERROR_REASON_CHALLENGE_EXPIRED = 9;
+   */
+  CHALLENGE_EXPIRED = 9,
+
+  /**
+   * Учётную запись отключил администратор сервера (Р125).
+   *
+   * @generated from enum value: ERROR_REASON_ACCOUNT_DEACTIVATED = 10;
+   */
+  ACCOUNT_DEACTIVATED = 10,
+
+  /**
+   * --- Состояние: FAILED_PRECONDITION ---
+   * У инстанса нет хранилища файлов (адреса Kitsunebi).
+   *
+   * @generated from enum value: ERROR_REASON_ATTACHMENTS_DISABLED = 20;
+   */
+  ATTACHMENTS_DISABLED = 20,
+
+  /**
+   * Администратор не включил публичные файлы (Р307).
+   *
+   * @generated from enum value: ERROR_REASON_PUBLIC_FILES_DISABLED = 21;
+   */
+  PUBLIC_FILES_DISABLED = 21,
+
+  /**
+   * Инстанс по голому IP: ключей доступа нет.
+   *
+   * @generated from enum value: ERROR_REASON_PASSKEYS_UNAVAILABLE = 22;
+   */
+  PASSKEYS_UNAVAILABLE = 22,
+
+  /**
+   * У человека нет ни одного ключа доступа.
+   *
+   * @generated from enum value: ERROR_REASON_NO_PASSKEYS = 23;
+   */
+  NO_PASSKEYS = 23,
+
+  /**
+   * Человек владеет сообществами; какими — `AccountDeletionBlocked` в
+   * `details`.
+   *
+   * @generated from enum value: ERROR_REASON_OWNS_GUILDS = 24;
+   */
+  OWNS_GUILDS = 24,
+
+  /**
+   * Человек — последний администратор сервера.
+   *
+   * @generated from enum value: ERROR_REASON_LAST_ADMIN = 25;
+   */
+  LAST_ADMIN = 25,
+
+  /**
+   * Администратору сервера нужен вход с кодом из приложения (П12).
+   *
+   * @generated from enum value: ERROR_REASON_ADMIN_TOTP_REQUIRED = 26;
+   */
+  ADMIN_TOTP_REQUIRED = 26,
+
+  /**
+   * Копии файла на узле уже нет: только торрентом (Р229).
+   *
+   * @generated from enum value: ERROR_REASON_NODE_COPY_GONE = 27;
+   */
+  NODE_COPY_GONE = 27,
+
+  /**
+   * Версию релиза не правят и не удаляют — релиз снимают с публикации
+   * (Р307).
+   *
+   * @generated from enum value: ERROR_REASON_RELEASE_MESSAGE_LOCKED = 28;
+   */
+  RELEASE_MESSAGE_LOCKED = 28,
+
+  /**
+   * --- Пределы: LIMIT_EXCEEDED ---
+   * Сообщение длиннее `max` символов.
+   *
+   * @generated from enum value: ERROR_REASON_MESSAGE_TOO_LONG = 40;
+   */
+  MESSAGE_TOO_LONG = 40,
+
+  /**
+   * Файл больше `max` байтов.
+   *
+   * @generated from enum value: ERROR_REASON_FILE_TOO_LARGE = 41;
+   */
+  FILE_TOO_LARGE = 41,
+
+  /**
+   * У человека уже `max` сообществ.
+   *
+   * @generated from enum value: ERROR_REASON_GUILD_LIMIT = 42;
+   */
+  GUILD_LIMIT = 42,
+
+  /**
+   * В сообществе уже `max` каналов.
+   *
+   * @generated from enum value: ERROR_REASON_CHANNEL_LIMIT = 43;
+   */
+  CHANNEL_LIMIT = 43,
+
+  /**
+   * В сообществе уже `max` ролей.
+   *
+   * @generated from enum value: ERROR_REASON_ROLE_LIMIT = 44;
+   */
+  ROLE_LIMIT = 44,
+
+  /**
+   * У сообщения уже `max` разных реакций.
+   *
+   * @generated from enum value: ERROR_REASON_REACTION_LIMIT = 45;
+   */
+  REACTION_LIMIT = 45,
+
+  /**
+   * В канале уже `max` закреплённых сообщений.
+   *
+   * @generated from enum value: ERROR_REASON_PIN_LIMIT = 46;
+   */
+  PIN_LIMIT = 46,
+
+  /**
+   * В сообществе уже `max` эмодзи этого вида.
+   *
+   * @generated from enum value: ERROR_REASON_EMOJI_LIMIT = 47;
+   */
+  EMOJI_LIMIT = 47,
+
+  /**
+   * В сообществе уже `max` стикеров.
+   *
+   * @generated from enum value: ERROR_REASON_STICKER_LIMIT = 48;
+   */
+  STICKER_LIMIT = 48,
+
+  /**
+   * Квота больших файлов (Р219): `used` из `quota` байтов, чья — `scope`
+   * ("user" или "guild"); `frees_at_ms` — когда начнёт освобождаться, если
+   * известно.
+   *
+   * @generated from enum value: ERROR_REASON_FILE_QUOTA = 49;
+   */
+  FILE_QUOTA = 49,
+
+  /**
+   * Настройки больше `max` байтов.
+   *
+   * @generated from enum value: ERROR_REASON_SETTINGS_TOO_LARGE = 50;
+   */
+  SETTINGS_TOO_LARGE = 50,
+
+  /**
+   * --- Частота: RATE_LIMITED, всегда с `retry_after_ms` ---
+   * Команда чаще предела.
+   *
+   * @generated from enum value: ERROR_REASON_TOO_FREQUENT = 60;
+   */
+  TOO_FREQUENT = 60,
+
+  /**
+   * Слишком много попыток: вход, восстановление, коды.
+   *
+   * @generated from enum value: ERROR_REASON_TOO_MANY_ATTEMPTS = 61;
+   */
+  TOO_MANY_ATTEMPTS = 61,
+
+  /**
+   * Пауза после неудачных входов подряд (Р151).
+   *
+   * @generated from enum value: ERROR_REASON_LOGIN_PAUSED = 62;
+   */
+  LOGIN_PAUSED = 62,
+
+  /**
+   * Медленный режим канала.
+   *
+   * @generated from enum value: ERROR_REASON_SLOWMODE = 63;
+   */
+  SLOWMODE = 63,
+
+  /**
+   * --- Конфликты: CONFLICT ---
+   * Запрос с этим `Idempotency-Key` ещё выполняется.
+   *
+   * @generated from enum value: ERROR_REASON_REQUEST_IN_PROGRESS = 70;
+   */
+  REQUEST_IN_PROGRESS = 70,
+
+  /**
+   * Уже изменили: версия `version` новее той, что правил клиент.
+   *
+   * @generated from enum value: ERROR_REASON_VERSION_CHANGED = 71;
+   */
+  VERSION_CHANGED = 71,
+
+  /**
+   * --- Уже есть: ALREADY_EXISTS ---
+   *
+   * @generated from enum value: ERROR_REASON_USERNAME_TAKEN = 80;
+   */
+  USERNAME_TAKEN = 80,
+
+  /**
+   * @generated from enum value: ERROR_REASON_PASSKEY_EXISTS = 81;
+   */
+  PASSKEY_EXISTS = 81,
+
+  /**
+   * @generated from enum value: ERROR_REASON_TOTP_ENABLED = 82;
+   */
+  TOTP_ENABLED = 82,
+
+  /**
+   * --- Сбои: UNAVAILABLE ---
+   * Хранилище файлов отказало или недоступно.
+   *
+   * @generated from enum value: ERROR_REASON_STORAGE_UNAVAILABLE = 90;
+   */
+  STORAGE_UNAVAILABLE = 90,
+
+  /**
+   * На сервере кончается место: загрузка файлов временно выключена.
+   *
+   * @generated from enum value: ERROR_REASON_DISK_LOW = 91;
+   */
+  DISK_LOW = 91,
+}
+
+/**
+ * Describes the enum kitsulan.common.v1.ErrorReason.
+ */
+export const ErrorReasonSchema: GenEnum<ErrorReason> = /*@__PURE__*/
+  enumDesc(file_kitsulan_common_v1_common, 2);
+
+/**
  * Что именно ограничено по частоте: клиент блокирует только это.
  *
  * @generated from enum kitsulan.common.v1.RateLimitScope
@@ -349,7 +805,7 @@ export enum RateLimitScope {
  * Describes the enum kitsulan.common.v1.RateLimitScope.
  */
 export const RateLimitScopeSchema: GenEnum<RateLimitScope> = /*@__PURE__*/
-  enumDesc(file_kitsulan_common_v1_common, 1);
+  enumDesc(file_kitsulan_common_v1_common, 3);
 
 /**
  * Вид клиента.
@@ -387,5 +843,5 @@ export enum ClientKind {
  * Describes the enum kitsulan.common.v1.ClientKind.
  */
 export const ClientKindSchema: GenEnum<ClientKind> = /*@__PURE__*/
-  enumDesc(file_kitsulan_common_v1_common, 2);
+  enumDesc(file_kitsulan_common_v1_common, 4);
 

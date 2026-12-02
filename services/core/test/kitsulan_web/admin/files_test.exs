@@ -333,7 +333,7 @@ defmodule KitsulanWeb.Admin.FilesTest do
            ] =
              Audit.entries(:instance, kind: "files.node_settings")
 
-    assert {:error, %Kitsulan.Error{field_violations: [{"max_bytes", _}]}} =
+    assert {:error, %Kitsulan.Error{field_violations: [%{field: "max_bytes"}]}} =
              Node.put_max_bytes(:cli, 0)
   end
 

@@ -214,7 +214,7 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
       call(conn, @instance, "ListUsers", %Inst.ListUsersRequest{}, token: ctx.owner)
     end
 
-    assert {:error, "permission_denied", _, _} = list.()
+    assert {:error, "failed_precondition", _, _} = list.()
     # Обычная работа — как была.
     assert {:ok, _} =
              call(conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: ctx.owner)

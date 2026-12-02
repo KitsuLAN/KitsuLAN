@@ -23,17 +23,26 @@ defmodule Kitsulan.Settings.CustomStatus do
   Вид значения для `AccountFields`: `nil` (убрать) или текст до #{@max_text} символов, эмодзи
   Unicode или `<:name:id>` и срок не меньше нуля.
   """
-  @spec check(term()) :: :ok | {:invalid, String.t()} | {:limit, String.t()}
+  @spec check(term()) :: :ok | {:invalid, String.t()} | {:limit, String.t(), pos_integer()}
   def check(nil), do: :ok
 
   def check(%{text: text, emoji: emoji, expires_at_ms: expires})
       when is_binary(text) and is_binary(emoji) and is_integer(expires) do
     cond do
-      not String.valid?(text) -> {:invalid, "текст — не UTF-8"}
-      String.length(text) > @max_text -> {:limit, "текст длиннее #{@max_text} символов"}
-      expires < 0 -> {:invalid, "срок не может быть отрицательным"}
-      not emoji?(emoji) -> {:invalid, "эмодзи — Unicode или свой эмодзи сообщества"}
-      true -> :ok
+      not String.valid?(text) ->
+        {:invalid, "текст — не UTF-8"}
+
+      String.length(text) > @max_text ->
+        {:limit, "текст длиннее #{@max_text} символов", @max_text}
+
+      expires < 0 ->
+        {:invalid, "срок не может быть отрицательным"}
+
+      not emoji?(emoji) ->
+        {:invalid, "эмодзи — Unicode или свой эмодзи сообщества"}
+
+      true ->
+        :ok
     end
   end
 

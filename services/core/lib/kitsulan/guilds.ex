@@ -382,7 +382,10 @@ defmodule Kitsulan.Guilds do
        do: :ok,
        else:
          {:error,
-          Error.new(:limit_exceeded, "предел гильдий у пользователя: #{@max_guilds_per_user}")}
+          Error.new(:limit_exceeded, "предел гильдий у пользователя: #{@max_guilds_per_user}",
+            reason: :guild_limit,
+            params: %{max: @max_guilds_per_user}
+          )}
   end
 
   # Проверка начальных каналов: родитель — категория раньше по списку.

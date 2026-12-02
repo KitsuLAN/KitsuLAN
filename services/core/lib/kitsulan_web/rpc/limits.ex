@@ -60,6 +60,7 @@ defmodule KitsulanWeb.Rpc.Limits do
       {:error, retry_after_ms} ->
         {:error,
          Error.new(:rate_limited, "слишком часто, повторите позже",
+           reason: :too_frequent,
            retry_after_ms: retry_after_ms,
            rate_limit_scope: :command
          )}
@@ -87,6 +88,7 @@ defmodule KitsulanWeb.Rpc.Limits do
       {:error, retry_after_ms} ->
         {:error,
          Error.new(:rate_limited, "слишком много попыток, повторите позже",
+           reason: :too_many_attempts,
            retry_after_ms: retry_after_ms,
            rate_limit_scope: :command
          )}

@@ -42,10 +42,14 @@ defmodule Kitsulan.Releases do
 
     cond do
       size == 0 ->
-        {:error, Error.invalid("size_bytes", "пустой файл")}
+        {:error, Error.invalid("size_bytes", "пустой файл", reason: :required)}
 
       size > max ->
-        {:error, Error.new(:limit_exceeded, "файл больше #{max} байтов")}
+        {:error,
+         Error.new(:limit_exceeded, "файл больше #{max} байтов",
+           reason: :file_too_large,
+           params: %{max: max}
+         )}
 
       true ->
         with :ok <- enabled(),
@@ -292,8 +296,14 @@ defmodule Kitsulan.Releases do
 
   defp instance_files do
     case Files.url() do
-      nil -> {:error, Error.new(:failed_precondition, "вложений на инстансе нет")}
-      url -> {:ok, url}
+      nil ->
+        {:error,
+         Error.new(:failed_precondition, "вложений на инстансе нет",
+           reason: :attachments_disabled
+         )}
+
+      url ->
+        {:ok, url}
     end
   end
 
@@ -436,7 +446,11 @@ defmodule Kitsulan.Releases do
   defp enabled do
     if Instance.settings().public_files,
       do: :ok,
-      else: {:error, Error.new(:failed_precondition, "публичные файлы на сервере выключены")}
+      else:
+        {:error,
+         Error.new(:failed_precondition, "публичные файлы на сервере выключены",
+           reason: :public_files_disabled
+         )}
   end
 
   defp guild(channel_id) do
@@ -482,7 +496,11 @@ defmodule Kitsulan.Releases do
           {:cont, {:ok, Map.put(sizes, hash, size)}}
 
         {:ok, _info} ->
-          {:halt, {:error, Error.new(:unavailable, "хранилище не назвало размер файла"), sizes}}
+          {:halt,
+           {:error,
+            Error.new(:unavailable, "хранилище не назвало размер файла",
+              reason: :storage_unavailable
+            ), sizes}}
 
         {:error, error} ->
           {:halt, {:error, error, sizes}}

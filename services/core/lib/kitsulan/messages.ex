@@ -195,7 +195,9 @@ defmodule Kitsulan.Messages do
           undo.()
 
           {:error,
-           Error.new(:failed_precondition, "копии на сервере уже нет: файл только торрентом")}
+           Error.new(:failed_precondition, "копии на сервере уже нет: файл только торрентом",
+             reason: :node_copy_gone
+           )}
 
         not pinned and not is_integer(file["node_until"]) ->
           with {:ok, _} <- Kitsulan.Files.hold(file["ns"], hash, %{until: until}), do: :ok

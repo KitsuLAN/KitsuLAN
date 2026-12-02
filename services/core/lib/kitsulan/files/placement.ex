@@ -98,7 +98,12 @@ defmodule Kitsulan.Files.Placement do
           ) || 0
 
         if current != expected_version do
-          Repo.rollback(Error.new(:conflict, "правила уже изменили — загрузите их заново"))
+          Repo.rollback(
+            Error.new(:conflict, "правила уже изменили — загрузите их заново",
+              reason: :version_changed,
+              params: %{version: current}
+            )
+          )
         else
           version = current + 1
 

@@ -23,6 +23,90 @@ defmodule Kitsulan.Common.V1.ErrorCode do
   field :ERROR_CODE_FAILED_PRECONDITION, 11
 end
 
+defmodule Kitsulan.Common.V1.FieldReason do
+  @moduledoc """
+  Почему поле запроса не годится: общие правила полей.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.common.v1.FieldReason",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :FIELD_REASON_UNSPECIFIED, 0
+  field :FIELD_REASON_REQUIRED, 1
+  field :FIELD_REASON_TOO_SHORT, 2
+  field :FIELD_REASON_TOO_LONG, 3
+  field :FIELD_REASON_OUT_OF_RANGE, 4
+  field :FIELD_REASON_TOO_MANY, 5
+  field :FIELD_REASON_BAD_FORMAT, 6
+  field :FIELD_REASON_UNKNOWN_VALUE, 7
+  field :FIELD_REASON_DUPLICATE, 8
+  field :FIELD_REASON_TAKEN, 9
+  field :FIELD_REASON_NOT_FOUND, 10
+  field :FIELD_REASON_WRONG, 11
+  field :FIELD_REASON_NOT_ALLOWED, 12
+end
+
+defmodule Kitsulan.Common.V1.ErrorReason do
+  @moduledoc """
+  Почему — точнее, чем `ErrorCode`: по причине клиент строит свой текст на
+  языке интерфейса и решает, что показать. Причины сгруппированы по коду, с
+  которым приходят; параметры (`Error.params`) — у каждой. Новые причины
+  добавляются, старые не меняют смысла; незнакомую клиент понимает по коду.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.common.v1.ErrorReason",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ERROR_REASON_UNSPECIFIED, 0
+  field :ERROR_REASON_SESSION_REQUIRED, 1
+  field :ERROR_REASON_SESSION_INVALID, 2
+  field :ERROR_REASON_WRONG_CREDENTIALS, 3
+  field :ERROR_REASON_WRONG_RECOVERY_CODE, 4
+  field :ERROR_REASON_WRONG_CODE, 5
+  field :ERROR_REASON_WRONG_PASSWORD, 6
+  field :ERROR_REASON_PASSKEY_REFUSED, 7
+  field :ERROR_REASON_LOGIN_TICKET_STALE, 8
+  field :ERROR_REASON_CHALLENGE_EXPIRED, 9
+  field :ERROR_REASON_ACCOUNT_DEACTIVATED, 10
+  field :ERROR_REASON_ATTACHMENTS_DISABLED, 20
+  field :ERROR_REASON_PUBLIC_FILES_DISABLED, 21
+  field :ERROR_REASON_PASSKEYS_UNAVAILABLE, 22
+  field :ERROR_REASON_NO_PASSKEYS, 23
+  field :ERROR_REASON_OWNS_GUILDS, 24
+  field :ERROR_REASON_LAST_ADMIN, 25
+  field :ERROR_REASON_ADMIN_TOTP_REQUIRED, 26
+  field :ERROR_REASON_NODE_COPY_GONE, 27
+  field :ERROR_REASON_RELEASE_MESSAGE_LOCKED, 28
+  field :ERROR_REASON_MESSAGE_TOO_LONG, 40
+  field :ERROR_REASON_FILE_TOO_LARGE, 41
+  field :ERROR_REASON_GUILD_LIMIT, 42
+  field :ERROR_REASON_CHANNEL_LIMIT, 43
+  field :ERROR_REASON_ROLE_LIMIT, 44
+  field :ERROR_REASON_REACTION_LIMIT, 45
+  field :ERROR_REASON_PIN_LIMIT, 46
+  field :ERROR_REASON_EMOJI_LIMIT, 47
+  field :ERROR_REASON_STICKER_LIMIT, 48
+  field :ERROR_REASON_FILE_QUOTA, 49
+  field :ERROR_REASON_SETTINGS_TOO_LARGE, 50
+  field :ERROR_REASON_TOO_FREQUENT, 60
+  field :ERROR_REASON_TOO_MANY_ATTEMPTS, 61
+  field :ERROR_REASON_LOGIN_PAUSED, 62
+  field :ERROR_REASON_SLOWMODE, 63
+  field :ERROR_REASON_REQUEST_IN_PROGRESS, 70
+  field :ERROR_REASON_VERSION_CHANGED, 71
+  field :ERROR_REASON_USERNAME_TAKEN, 80
+  field :ERROR_REASON_PASSKEY_EXISTS, 81
+  field :ERROR_REASON_TOTP_ENABLED, 82
+  field :ERROR_REASON_STORAGE_UNAVAILABLE, 90
+  field :ERROR_REASON_DISK_LOW, 91
+end
+
 defmodule Kitsulan.Common.V1.RateLimitScope do
   @moduledoc """
   Что именно ограничено по частоте: клиент блокирует только это.
@@ -58,6 +142,17 @@ defmodule Kitsulan.Common.V1.ClientKind do
   field :CLIENT_KIND_BOT, 4
 end
 
+defmodule Kitsulan.Common.V1.FieldViolation.ParamsEntry do
+  use Protobuf,
+    full_name: "kitsulan.common.v1.FieldViolation.ParamsEntry",
+    map: true,
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :key, 1, type: :string
+  field :value, 2, type: :string
+end
+
 defmodule Kitsulan.Common.V1.FieldViolation do
   @moduledoc """
   Нарушение правила конкретного поля запроса.
@@ -70,6 +165,19 @@ defmodule Kitsulan.Common.V1.FieldViolation do
 
   field :field, 1, type: :string
   field :description, 2, type: :string
+  field :reason, 3, type: Kitsulan.Common.V1.FieldReason, enum: true
+  field :params, 4, repeated: true, type: Kitsulan.Common.V1.FieldViolation.ParamsEntry, map: true
+end
+
+defmodule Kitsulan.Common.V1.Error.ParamsEntry do
+  use Protobuf,
+    full_name: "kitsulan.common.v1.Error.ParamsEntry",
+    map: true,
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :key, 1, type: :string
+  field :value, 2, type: :string
 end
 
 defmodule Kitsulan.Common.V1.Error do
@@ -99,6 +207,9 @@ defmodule Kitsulan.Common.V1.Error do
     enum: true
 
   field :rate_limit_scope_id, 6, type: :fixed64, json_name: "rateLimitScopeId"
+  field :reason, 7, type: Kitsulan.Common.V1.ErrorReason, enum: true
+  field :params, 8, repeated: true, type: Kitsulan.Common.V1.Error.ParamsEntry, map: true
+  field :request_id, 9, type: :string, json_name: "requestId"
 end
 
 defmodule Kitsulan.Common.V1.ClientInfo do

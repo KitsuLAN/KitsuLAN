@@ -36,7 +36,11 @@ defmodule Kitsulan.Guilds.Stickers do
         if map_size(state.stickers) < @max_stickers,
           do: :ok,
           else:
-            {:error, Error.new(:limit_exceeded, "предел стикеров в сообществе: #{@max_stickers}")}
+            {:error,
+             Error.new(:limit_exceeded, "предел стикеров в сообществе: #{@max_stickers}",
+               reason: :sticker_limit,
+               params: %{max: @max_stickers}
+             )}
       end
 
     case result do

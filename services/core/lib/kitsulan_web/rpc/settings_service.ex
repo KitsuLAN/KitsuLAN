@@ -35,6 +35,8 @@ defmodule KitsulanWeb.Rpc.SettingsService do
          Error.new(
            :conflict,
            "блок настроек клиента уже изменён: версия #{current.preferences_version}",
+           reason: :version_changed,
+           params: %{version: current.preferences_version},
            details: [Proto.user_settings(current)]
          )}
 

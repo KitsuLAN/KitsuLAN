@@ -99,7 +99,11 @@ defmodule Kitsulan.Identity.SecondFactor do
 
   @doc "Ошибка для истёкшего или чужого билета: войти заново."
   @spec stale_ticket() :: Error.t()
-  def stale_ticket, do: Error.new(:unauthenticated, "Время на ввод кода вышло — войдите снова")
+  def stale_ticket,
+    do:
+      Error.new(:unauthenticated, "Время на ввод кода вышло — войдите снова",
+        reason: :login_ticket_stale
+      )
 
   defp changed_us(%Credential{secret_changed_at: nil}), do: 0
   defp changed_us(%Credential{secret_changed_at: at}), do: DateTime.to_unix(at, :microsecond)
@@ -217,7 +221,8 @@ defmodule Kitsulan.Identity.SecondFactor do
           {:error, :wrong_code} ->
             {:error,
              Error.new(:permission_denied, "Неверный код",
-               field_violations: [{"code", "Неверный код"}]
+               reason: :wrong_code,
+               field_violations: [Error.violation("code", "Неверный код", reason: :wrong)]
              )}
 
           {:error, %Error{}} = error ->
@@ -259,17 +264,26 @@ defmodule Kitsulan.Identity.SecondFactor do
 
   defp decode(secret_base32) do
     case Totp.decode_secret(secret_base32) do
-      {:ok, secret} -> {:ok, secret}
-      :error -> {:error, Error.invalid("secret", "секрет — 160 бит в base32")}
+      {:ok, secret} ->
+        {:ok, secret}
+
+      :error ->
+        {:error, Error.invalid("secret", "секрет — 160 бит в base32", reason: :bad_format)}
     end
   end
 
   defp first_code(secret, code) do
     case Totp.verify(secret, code, nil) do
-      {:ok, step} -> {:ok, step}
-      :error -> {:error, Error.invalid("code", "код не подошёл — проверьте время на телефоне")}
+      {:ok, step} ->
+        {:ok, step}
+
+      :error ->
+        {:error,
+         Error.invalid("code", "код не подошёл — проверьте время на телефоне", reason: :wrong)}
     end
   end
 
-  defp already_enabled, do: Error.new(:already_exists, "вход с кодом из приложения уже включён")
+  defp already_enabled,
+    do:
+      Error.new(:already_exists, "вход с кодом из приложения уже включён", reason: :totp_enabled)
 end

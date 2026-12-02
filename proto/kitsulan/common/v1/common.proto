@@ -43,11 +43,152 @@ enum ErrorCode {
 
 // Нарушение правила конкретного поля запроса.
 message FieldViolation {
-  // Путь к полю в запросе: "username", "overwrite.allow".
+  // Путь к полю в запросе: имя из `.proto`, вложенное — через точку, элемент
+  // списка — номером: "username", "overwrite.allow", "attachments.0.blake3".
   string field = 1;
-  // Объяснение для разработчика клиента. Текст для пользователя клиент
-  // строит сам по коду ошибки.
+  // Текст для человека по-русски, у этого поля формы. Клиент, знающий
+  // `reason`, строит свой текст на языке интерфейса.
   string description = 2;
+  // Почему поле не годится; UNSPECIFIED — только `description`.
+  FieldReason reason = 3;
+  // Значения для текста причины — ключи у каждой причины в `FieldReason`.
+  map<string, string> params = 4;
+}
+
+// Почему поле запроса не годится: общие правила полей.
+enum FieldReason {
+  FIELD_REASON_UNSPECIFIED = 0;
+  // Пусто или не задано.
+  FIELD_REASON_REQUIRED = 1;
+  // Короче `min`; `unit` — "chars" (символы) или "bytes".
+  FIELD_REASON_TOO_SHORT = 2;
+  // Длиннее `max`; `unit` — "chars" или "bytes".
+  FIELD_REASON_TOO_LONG = 3;
+  // Число вне `min`..`max` (одной из границ может не быть).
+  FIELD_REASON_OUT_OF_RANGE = 4;
+  // В списке больше `max` элементов.
+  FIELD_REASON_TOO_MANY = 5;
+  // Не тот вид значения: адрес, хеш BLAKE3, base32, эмодзи, имя.
+  FIELD_REASON_BAD_FORMAT = 6;
+  // Значение, которого ядро не знает: режим, вид, уровень, настройка.
+  FIELD_REASON_UNKNOWN_VALUE = 7;
+  // Значение в списке повторяется.
+  FIELD_REASON_DUPLICATE = 8;
+  // Занято: имя уже у другого.
+  FIELD_REASON_TAKEN = 9;
+  // Ссылается на то, чего нет или не видно: роль, участник, файл, эмодзи.
+  FIELD_REASON_NOT_FOUND = 10;
+  // Неверное подтверждение действия: пароль, код, ключ.
+  FIELD_REASON_WRONG = 11;
+  // Значение здесь не допускается: настройка не для этого вида канала,
+  // действие над собой и т. п.
+  FIELD_REASON_NOT_ALLOWED = 12;
+}
+
+// Почему — точнее, чем `ErrorCode`: по причине клиент строит свой текст на
+// языке интерфейса и решает, что показать. Причины сгруппированы по коду, с
+// которым приходят; параметры (`Error.params`) — у каждой. Новые причины
+// добавляются, старые не меняют смысла; незнакомую клиент понимает по коду.
+enum ErrorReason {
+  ERROR_REASON_UNSPECIFIED = 0;
+
+  // --- Вход и сессия: UNAUTHENTICATED, подтверждение — PERMISSION_DENIED ---
+  // Нет токена сессии.
+  ERROR_REASON_SESSION_REQUIRED = 1;
+  // Токен не подошёл: сессию закрыли или устройство отозвали.
+  ERROR_REASON_SESSION_INVALID = 2;
+  // Неверное имя пользователя или пароль.
+  ERROR_REASON_WRONG_CREDENTIALS = 3;
+  // Неверное имя пользователя или код восстановления.
+  ERROR_REASON_WRONG_RECOVERY_CODE = 4;
+  // Неверный код из приложения или код восстановления.
+  ERROR_REASON_WRONG_CODE = 5;
+  // Неверный пароль подтверждения действия.
+  ERROR_REASON_WRONG_PASSWORD = 6;
+  // Ключ доступа не подошёл.
+  ERROR_REASON_PASSKEY_REFUSED = 7;
+  // Билет второго шага входа истёк или пароль с тех пор сменили — войти
+  // заново.
+  ERROR_REASON_LOGIN_TICKET_STALE = 8;
+  // Вызов ключа истёк или потрачен — спросить ключ заново.
+  ERROR_REASON_CHALLENGE_EXPIRED = 9;
+  // Учётную запись отключил администратор сервера (Р125).
+  ERROR_REASON_ACCOUNT_DEACTIVATED = 10;
+
+  // --- Состояние: FAILED_PRECONDITION ---
+  // У инстанса нет хранилища файлов (адреса Kitsunebi).
+  ERROR_REASON_ATTACHMENTS_DISABLED = 20;
+  // Администратор не включил публичные файлы (Р307).
+  ERROR_REASON_PUBLIC_FILES_DISABLED = 21;
+  // Инстанс по голому IP: ключей доступа нет.
+  ERROR_REASON_PASSKEYS_UNAVAILABLE = 22;
+  // У человека нет ни одного ключа доступа.
+  ERROR_REASON_NO_PASSKEYS = 23;
+  // Человек владеет сообществами; какими — `AccountDeletionBlocked` в
+  // `details`.
+  ERROR_REASON_OWNS_GUILDS = 24;
+  // Человек — последний администратор сервера.
+  ERROR_REASON_LAST_ADMIN = 25;
+  // Администратору сервера нужен вход с кодом из приложения (П12).
+  ERROR_REASON_ADMIN_TOTP_REQUIRED = 26;
+  // Копии файла на узле уже нет: только торрентом (Р229).
+  ERROR_REASON_NODE_COPY_GONE = 27;
+  // Версию релиза не правят и не удаляют — релиз снимают с публикации
+  // (Р307).
+  ERROR_REASON_RELEASE_MESSAGE_LOCKED = 28;
+
+  // --- Пределы: LIMIT_EXCEEDED ---
+  // Сообщение длиннее `max` символов.
+  ERROR_REASON_MESSAGE_TOO_LONG = 40;
+  // Файл больше `max` байтов.
+  ERROR_REASON_FILE_TOO_LARGE = 41;
+  // У человека уже `max` сообществ.
+  ERROR_REASON_GUILD_LIMIT = 42;
+  // В сообществе уже `max` каналов.
+  ERROR_REASON_CHANNEL_LIMIT = 43;
+  // В сообществе уже `max` ролей.
+  ERROR_REASON_ROLE_LIMIT = 44;
+  // У сообщения уже `max` разных реакций.
+  ERROR_REASON_REACTION_LIMIT = 45;
+  // В канале уже `max` закреплённых сообщений.
+  ERROR_REASON_PIN_LIMIT = 46;
+  // В сообществе уже `max` эмодзи этого вида.
+  ERROR_REASON_EMOJI_LIMIT = 47;
+  // В сообществе уже `max` стикеров.
+  ERROR_REASON_STICKER_LIMIT = 48;
+  // Квота больших файлов (Р219): `used` из `quota` байтов, чья — `scope`
+  // ("user" или "guild"); `frees_at_ms` — когда начнёт освобождаться, если
+  // известно.
+  ERROR_REASON_FILE_QUOTA = 49;
+  // Настройки больше `max` байтов.
+  ERROR_REASON_SETTINGS_TOO_LARGE = 50;
+
+  // --- Частота: RATE_LIMITED, всегда с `retry_after_ms` ---
+  // Команда чаще предела.
+  ERROR_REASON_TOO_FREQUENT = 60;
+  // Слишком много попыток: вход, восстановление, коды.
+  ERROR_REASON_TOO_MANY_ATTEMPTS = 61;
+  // Пауза после неудачных входов подряд (Р151).
+  ERROR_REASON_LOGIN_PAUSED = 62;
+  // Медленный режим канала.
+  ERROR_REASON_SLOWMODE = 63;
+
+  // --- Конфликты: CONFLICT ---
+  // Запрос с этим `Idempotency-Key` ещё выполняется.
+  ERROR_REASON_REQUEST_IN_PROGRESS = 70;
+  // Уже изменили: версия `version` новее той, что правил клиент.
+  ERROR_REASON_VERSION_CHANGED = 71;
+
+  // --- Уже есть: ALREADY_EXISTS ---
+  ERROR_REASON_USERNAME_TAKEN = 80;
+  ERROR_REASON_PASSKEY_EXISTS = 81;
+  ERROR_REASON_TOTP_ENABLED = 82;
+
+  // --- Сбои: UNAVAILABLE ---
+  // Хранилище файлов отказало или недоступно.
+  ERROR_REASON_STORAGE_UNAVAILABLE = 90;
+  // На сервере кончается место: загрузка файлов временно выключена.
+  ERROR_REASON_DISK_LOW = 91;
 }
 
 // Что именно ограничено по частоте: клиент блокирует только это.
@@ -65,7 +206,8 @@ enum RateLimitScope {
 // `details` с типом `kitsulan.common.v1.Error` (docs/contracts/transport.md).
 message Error {
   ErrorCode code = 1;
-  // Сообщение для разработчика, не для показа пользователю.
+  // Текст для человека по-русски (язык инстанса). Клиент показывает его,
+  // когда своего текста для `reason` не знает.
   string message = 2;
   repeated FieldViolation field_violations = 3;
   // Для ERROR_CODE_RATE_LIMITED и ERROR_CODE_CONFLICT (тот же
@@ -74,6 +216,13 @@ message Error {
   // Для ERROR_CODE_RATE_LIMITED.
   RateLimitScope rate_limit_scope = 5;
   fixed64 rate_limit_scope_id = 6;
+  // Почему — точнее кода; UNSPECIFIED — хватает кода и `message`.
+  ErrorReason reason = 7;
+  // Значения для текста причины: ключи — у каждой причины в `ErrorReason`.
+  map<string, string> params = 8;
+  // Для ERROR_CODE_INTERNAL: id запроса в журнале сервера — его называют
+  // администратору, он находит по нему запись.
+  string request_id = 9;
 }
 
 // Вид клиента.

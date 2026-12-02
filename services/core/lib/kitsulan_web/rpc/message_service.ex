@@ -58,10 +58,14 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
     cond do
       r.size_bytes == 0 ->
-        {:error, Error.invalid("size_bytes", "пустой файл")}
+        {:error, Error.invalid("size_bytes", "пустой файл", reason: :required)}
 
       r.size_bytes > max ->
-        {:error, Error.new(:limit_exceeded, "файл больше #{max} байтов")}
+        {:error,
+         Error.new(:limit_exceeded, "файл больше #{max} байтов",
+           reason: :file_too_large,
+           params: %{max: max}
+         )}
 
       true ->
         with {:ok, guild_id} <- Messages.route(r.channel_id),

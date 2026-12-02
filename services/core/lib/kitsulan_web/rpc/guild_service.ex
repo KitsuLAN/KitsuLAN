@@ -101,6 +101,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       {:ok, {:conflict, version, page}} ->
         {:error,
          Error.new(:conflict, "лобби уже изменили: версия #{version}",
+           reason: :version_changed,
+           params: %{version: version},
            details: [%V1.GuildLobbyState{version: version, page: page}]
          )}
 

@@ -153,11 +153,13 @@ defmodule Kitsulan.Files do
           {:error,
            Error.invalid(
              field,
-             "картинка png, jpeg, gif, webp или avif не больше #{size_text(max_bytes)}"
+             "картинка png, jpeg, gif, webp или avif не больше #{size_text(max_bytes)}",
+             reason: :bad_format,
+             params: %{max: max_bytes, unit: :bytes}
            )}
 
         {:error, %Error{code: :invalid_argument}} ->
-          {:error, Error.invalid(field, "картинки нет: загрузите её заново")}
+          {:error, Error.invalid(field, "картинки нет: загрузите её заново", reason: :not_found)}
 
         {:error, error} ->
           {:error, error}
@@ -251,7 +253,8 @@ defmodule Kitsulan.Files do
         {:error,
          Error.new(
            :unavailable,
-           "на сервере кончается место — загрузка файлов временно выключена, сообщения пишутся"
+           "на сервере кончается место — загрузка файлов временно выключена, сообщения пишутся",
+           reason: :disk_low
          )}
 
       _ ->
@@ -323,14 +326,21 @@ defmodule Kitsulan.Files do
   def attach(namespace, refs, max, hold) do
     cond do
       length(refs) > max ->
-        {:error, Error.invalid("attachments", "не больше #{max} вложений")}
+        {:error,
+         Error.invalid("attachments", "не больше #{max} вложений",
+           reason: :too_many,
+           params: %{max: max}
+         )}
 
       Enum.any?(refs, &(byte_size(&1.blake3) != 32)) ->
-        {:error, Error.invalid("attachments.blake3", "32 байта BLAKE3")}
+        {:error, Error.invalid("attachments.blake3", "32 байта BLAKE3", reason: :bad_format)}
 
       Enum.any?(refs, &(String.length(&1.description) > @max_description)) ->
         {:error,
-         Error.invalid("attachments.description", "не длиннее #{@max_description} символов")}
+         Error.invalid("attachments.description", "не длиннее #{@max_description} символов",
+           reason: :too_long,
+           params: %{max: @max_description, unit: :chars}
+         )}
 
       true ->
         with {:ok, base} <- internal_base() do
@@ -598,23 +608,36 @@ defmodule Kitsulan.Files do
         {:ok, body}
 
       {:ok, %{status: 404}} ->
-        {:error, Error.invalid("attachments.blake3", "файла нет: загрузите его заново")}
+        {:error,
+         Error.invalid("attachments.blake3", "файла нет: загрузите его заново",
+           reason: :not_found
+         )}
 
       {:ok, %{status: status, body: body}} ->
         Logger.warning("kitsunebi #{action} → #{status}: #{inspect(body)}")
-        {:error, Error.new(:unavailable, "хранилище файлов отказало")}
+
+        {:error,
+         Error.new(:unavailable, "хранилище файлов отказало", reason: :storage_unavailable)}
 
       {:error, reason} ->
         Logger.warning("kitsunebi #{action}: #{inspect(reason)}")
-        {:error, Error.new(:unavailable, "хранилище файлов недоступно")}
+
+        {:error,
+         Error.new(:unavailable, "хранилище файлов недоступно", reason: :storage_unavailable)}
     end
   end
 
   defp base do
     case url() do
       # Не сбой, а состояние инстанса: повтор не поможет (UNAVAILABLE клиент повторял бы сам).
-      nil -> {:error, Error.new(:failed_precondition, "вложений на инстансе нет")}
-      url -> {:ok, url}
+      nil ->
+        {:error,
+         Error.new(:failed_precondition, "вложений на инстансе нет",
+           reason: :attachments_disabled
+         )}
+
+      url ->
+        {:ok, url}
     end
   end
 

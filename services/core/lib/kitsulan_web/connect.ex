@@ -8,7 +8,8 @@ defmodule KitsulanWeb.Connect do
   Запрос: `POST /rpc/<пакет>.<Сервис>/<Метод>`, `Content-Type:
   application/proto`. Успех — `200` и сообщение ответа. Ошибка — конверт
   Connect в JSON, в `details` — `kitsulan.common.v1.Error` в бинарном виде,
-  за ним — `Kitsulan.Error.details`, если есть.
+  за ним — `Kitsulan.Error.details`, если есть. Исключение в команде — ошибка
+  `internal` с id запроса (`stamp/1`); подробности — в журнал.
 
   Чего нет: потоковых вызовов (события идут по шлюзу), `GET` для
   `NO_SIDE_EFFECTS`, сжатия тела. Такой запрос получает ошибку протокола.
@@ -17,6 +18,8 @@ defmodule KitsulanWeb.Connect do
   @behaviour Plug
 
   import Plug.Conn
+
+  require Logger
 
   alias Kitsulan.{Error, Idempotency, Identity, Secret}
   alias Kitsulan.Common.V1, as: Common
@@ -41,6 +44,17 @@ defmodule KitsulanWeb.Connect do
     internal: {"internal", 500, :ERROR_CODE_INTERNAL},
     unavailable: {"unavailable", 503, :ERROR_CODE_UNAVAILABLE}
   }
+
+  # Причина домена → значение перечисления контракта (`ErrorReason`, `FieldReason`): атомы — при
+  # сборке, сверку каталогов держит тест `Kitsulan.ErrorTest`.
+  @error_reasons Map.new(
+                   Error.reasons(),
+                   &{&1, :"ERROR_REASON_#{&1 |> Atom.to_string() |> String.upcase()}"}
+                 )
+  @field_reasons Map.new(
+                   Error.field_reasons(),
+                   &{&1, :"FIELD_REASON_#{&1 |> Atom.to_string() |> String.upcase()}"}
+                 )
 
   @scopes %{
     command: :RATE_LIMIT_SCOPE_COMMAND,
@@ -72,9 +86,25 @@ defmodule KitsulanWeb.Connect do
          {:ok, body, conn} <- read_whole_body(conn),
          {:ok, request} <- decode(rpc.request, body),
          {:ok, context} <- authenticate(conn, rpc) do
-      conn
-      |> execute(module, rpc, request, context, procedure, body)
-      |> respond(conn, rpc)
+      try do
+        conn
+        |> execute(module, rpc, request, context, procedure, body)
+        |> respond(conn, rpc)
+      rescue
+        exception ->
+          # Команда упала: клиенту — `internal` с id запроса, в журнал — исключение с тем же id.
+          id = request_id()
+
+          Logger.error(
+            "команда #{procedure} упала (запрос #{id}):\n" <>
+              Exception.format(:error, exception, __STACKTRACE__)
+          )
+
+          domain_error(conn, %{
+            Error.new(:internal, "внутренняя ошибка сервера — сообщите администратору id запроса")
+            | request_id: id
+          })
+      end
     else
       {:protocol, status, code, message} -> protocol_error(conn, status, code, message)
       {:error, %Error{} = error} -> domain_error(conn, error)
@@ -118,8 +148,15 @@ defmodule KitsulanWeb.Connect do
     request = module.decode(body)
 
     case NumberRange.check(request) do
-      :ok -> {:ok, request}
-      {:error, path} -> {:error, Error.invalid(path, "число больше 2^63−1")}
+      :ok ->
+        {:ok, request}
+
+      {:error, path} ->
+        {:error,
+         Error.invalid(path, "число больше 2^63−1",
+           reason: :out_of_range,
+           params: %{max: 9_223_372_036_854_775_807}
+         )}
     end
   rescue
     Protobuf.DecodeError ->
@@ -136,7 +173,10 @@ defmodule KitsulanWeb.Connect do
         {:ok, context}
 
       {_auth, nil} ->
-        {:error, Error.new(:unauthenticated, "нужна сессия: Authorization: Bearer <токен>")}
+        {:error,
+         Error.new(:unauthenticated, "нужна сессия: Authorization: Bearer <токен>",
+           reason: :session_required
+         )}
 
       {auth, token} ->
         case Identity.authenticate(token) do
@@ -144,7 +184,8 @@ defmodule KitsulanWeb.Connect do
             with :ok <- authorize(auth, user), do: {:ok, %{context | user: user, device: device}}
 
           :error ->
-            {:error, Error.new(:unauthenticated, "сессия недействительна")}
+            {:error,
+             Error.new(:unauthenticated, "сессия недействительна", reason: :session_invalid)}
         end
     end
   end
@@ -164,10 +205,12 @@ defmodule KitsulanWeb.Connect do
       # после включения кода из приложения; `kitsulan-admin` на сервере не затронут.
       Kitsulan.Instance.settings().admin_totp_required and
           not Identity.SecondFactor.enabled?(user.id) ->
+        # Право есть, не выполнено условие — FAILED_PRECONDITION (`Kitsulan.Error`).
         {:error,
          Error.new(
-           :permission_denied,
-           "администратору сервера нужен вход с кодом из приложения — включите его в настройках безопасности"
+           :failed_precondition,
+           "администратору сервера нужен вход с кодом из приложения — включите его в настройках безопасности",
+           reason: :admin_totp_required
          )}
 
       true ->
@@ -224,11 +267,15 @@ defmodule KitsulanWeb.Connect do
       :in_progress ->
         {:error,
          Error.new(:conflict, "запрос с этим Idempotency-Key ещё выполняется",
+           reason: :request_in_progress,
            retry_after_ms: 1_000
          )}
 
       :mismatch ->
-        {:error, Error.invalid("Idempotency-Key", "ключ уже использован с другим запросом")}
+        {:error,
+         Error.invalid("Idempotency-Key", "ключ уже использован с другим запросом",
+           reason: :duplicate
+         )}
     end
   end
 
@@ -252,7 +299,10 @@ defmodule KitsulanWeb.Connect do
 
   defp respond({:error, %Error{} = error}, conn, _rpc), do: domain_error(conn, error)
 
-  @doc "Ошибка ядра → `common.v1.Error` контракта: в Connect и в ответе мутации шлюза."
+  @doc """
+  Ошибка ядра → `common.v1.Error` контракта: в Connect и в ответе мутации шлюза. `:internal` — после
+  `stamp/1`, с id запроса.
+  """
   @spec error_proto(Error.t()) :: Common.Error.t()
   def error_proto(%Error{} = error) do
     {_code, _status, proto_code} = Map.fetch!(@codes, error.code)
@@ -260,18 +310,53 @@ defmodule KitsulanWeb.Connect do
     %Common.Error{
       code: proto_code,
       message: error.message,
+      reason: Map.get(@error_reasons, error.reason, :ERROR_REASON_UNSPECIFIED),
+      params: error.params,
       field_violations:
         for(
-          {field, description} <- error.field_violations,
-          do: %Common.FieldViolation{field: field, description: description}
+          violation <- error.field_violations,
+          do: %Common.FieldViolation{
+            field: violation.field,
+            description: violation.description,
+            reason: Map.get(@field_reasons, violation.reason, :FIELD_REASON_UNSPECIFIED),
+            params: violation.params
+          }
         ),
       retry_after_ms: error.retry_after_ms,
       rate_limit_scope: Map.get(@scopes, error.rate_limit_scope, :RATE_LIMIT_SCOPE_UNSPECIFIED),
-      rate_limit_scope_id: error.rate_limit_scope_id
+      rate_limit_scope_id: error.rate_limit_scope_id,
+      request_id: error.request_id || ""
     }
   end
 
+  @doc """
+  Ошибка `:internal` перед отправкой: id запроса — тот, что дал `Plug.RequestId` (у мутации шлюза —
+  новый), и запись в журнал с ним же: по id администратор находит её. Остальные — как есть.
+  """
+  @spec stamp(Error.t()) :: Error.t()
+  def stamp(%Error{code: :internal, request_id: nil} = error) do
+    id = request_id()
+    Logger.error("внутренняя ошибка (запрос #{id}): #{error.message}")
+    %{error | request_id: id}
+  end
+
+  def stamp(%Error{} = error), do: error
+
+  # Id запроса процесса (`Plug.RequestId` кладёт его в метаданные журнала); нет — новый, и в метаданные.
+  defp request_id do
+    case Logger.metadata()[:request_id] do
+      nil ->
+        id = Base.url_encode64(:crypto.strong_rand_bytes(15), padding: false)
+        Logger.metadata(request_id: id)
+        id
+
+      id ->
+        id
+    end
+  end
+
   defp domain_error(conn, %Error{} = error) do
+    error = stamp(error)
     {code, status, _proto_code} = Map.fetch!(@codes, error.code)
     detail = Common.Error.encode(error_proto(error))
 

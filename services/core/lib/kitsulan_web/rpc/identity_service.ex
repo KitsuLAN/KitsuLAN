@@ -331,6 +331,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
         {:error, {:owns_guilds, ids}} ->
           {:error,
            Error.new(:failed_precondition, "сначала передайте или удалите свои сообщества",
+             reason: :owns_guilds,
              details: [%V1.AccountDeletionBlocked{owned_guild_ids: ids}]
            )}
 
@@ -339,6 +340,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
            Error.new(
              :failed_precondition,
              "вы последний администратор сервера — сначала назначьте другого",
+             reason: :last_admin,
              details: [%V1.AccountDeletionBlocked{last_admin: true}]
            )}
 
