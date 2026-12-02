@@ -101,12 +101,12 @@ defmodule KitsulanWeb.VoiceTest do
     assert server.channel_id == ctx.voice and server.endpoint =~ "ws://127.0.0.1"
     token = claims(server.token)
 
-    # Р128: имя комнаты с ключом инстанса, 5 минут, без канала данных; источники — по правам
+    # Р128: имя комнаты с ключом инстанса, 5 минут; канал данных открыт (Р322); источники — по правам
     # @everyone (Р256): микрофон, камера, экран.
     assert token["sub"] == "user_#{ctx.user_id}_#{server.connection_id}"
     assert token["video"]["room"] == Voice.room({:guild, ctx.guild_id}, ctx.voice)
     assert token["exp"] - token["nbf"] == 360
-    assert token["video"]["canPublishData"] == false
+    assert token["video"]["canPublishData"] == true
     assert token["video"]["canUpdateOwnMetadata"] == false
 
     assert Enum.sort(token["video"]["canPublishSources"]) ==
@@ -219,8 +219,9 @@ defmodule KitsulanWeb.VoiceTest do
     [update] = eventually(fn -> livekit_calls("UpdateParticipant") end)
     assert update["identity"] == token["sub"]
 
+    # Заглушённый не говорит, но канал данных у него остаётся: зрителю он тоже нужен (Р322).
     assert update["permission"]["canSubscribe"] and
-             update["permission"]["canPublishData"] == false
+             update["permission"]["canPublishData"] == true
 
     refute "MICROPHONE" in update["permission"]["canPublishSources"]
     assert "CAMERA" in update["permission"]["canPublishSources"]
