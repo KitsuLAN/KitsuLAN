@@ -7,7 +7,7 @@ defmodule Kitsulan.Repo.Migrations.ReleaseSources do
       add :guild_id, :bigint, null: false, primary_key: true
       add :mirrors, {:array, :text}, null: false, default: []
       add :seq, :bigint, null: false
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :timestamptz)
     end
   end
 end

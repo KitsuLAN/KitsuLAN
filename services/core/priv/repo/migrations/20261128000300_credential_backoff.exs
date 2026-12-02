@@ -6,7 +6,7 @@ defmodule Kitsulan.Repo.Migrations.CredentialBackoff do
   def change do
     alter table(:credentials) do
       add :failed_attempts, :integer, null: false, default: 0
-      add :locked_until, :utc_datetime_usec
+      add :locked_until, :timestamptz
     end
   end
 end

@@ -20,7 +20,7 @@ defmodule KitsulanWeb.ReadyControllerTest do
     refute Map.has_key?(body["health"]["clock"], "sources")
     assert is_binary(body["commit"])
 
-    assert [%NaiveDateTime{}] =
+    assert [%DateTime{}] =
              Kitsulan.Repo.all(from p in "readiness_probe", select: p.checked_at)
 
     # Второй раз — та же строка, а не новая.

@@ -5,7 +5,7 @@ defmodule Kitsulan.Repo.Migrations.InstanceAdmin do
   # восстановление через администратора (Р12), журнал инстанса (Р149).
   def change do
     alter table(:users) do
-      add :deactivated_at, :utc_datetime_usec
+      add :deactivated_at, :timestamptz
     end
 
     alter table(:instance_settings) do
@@ -20,7 +20,7 @@ defmodule Kitsulan.Repo.Migrations.InstanceAdmin do
 
     # Код, выданный администратором при сбросе доступа, действует сутки (П2); свои коды — бессрочно.
     alter table(:recovery_codes) do
-      add :expires_at, :utc_datetime_usec
+      add :expires_at, :timestamptz
     end
 
     # Журнал (Р149): одна таблица с областью — инстанс (scope_id 0) или сообщество.
@@ -40,7 +40,7 @@ defmodule Kitsulan.Repo.Migrations.InstanceAdmin do
 
       # «Было → стало»: {"поле": [было, стало]}, без адресов и личных данных.
       add :changes, :map, null: false, default: %{}
-      add :inserted_at, :utc_datetime_usec, null: false
+      add :inserted_at, :timestamptz, null: false
     end
 
     # Журнал читается по области, новые первыми (`Audit.entries/2`: порядок по id).

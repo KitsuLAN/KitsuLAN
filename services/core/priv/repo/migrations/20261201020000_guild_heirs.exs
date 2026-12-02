@@ -10,7 +10,7 @@ defmodule Kitsulan.Repo.Migrations.GuildHeirs do
     end
 
     alter table(:users) do
-      add :last_active_at, :utc_datetime_usec
+      add :last_active_at, :timestamptz
     end
 
     execute(

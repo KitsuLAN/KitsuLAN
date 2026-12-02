@@ -200,7 +200,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       overwrites: Enum.map(channel.overwrites, &overwrite/1),
       public_archive: %Kitsulan.Guild.V1.PublicArchive{
         enabled: channel.public_archive,
-        since_ms: channel.public_since_ms
+        since_ms: Kitsulan.Time.to_ms(channel.public_since)
       },
       nsfw: channel.nsfw,
       slowmode_ms: channel.slowmode_ms,
@@ -489,7 +489,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   def block(block),
     do: %Kitsulan.Relationship.V1.Block{
       user_id: block.blocked_id,
-      updated_at_ms: block.updated_at_ms,
+      updated_at_ms: Kitsulan.Time.to_ms(block.updated_at),
       blocked: block.blocked
     }
 
@@ -569,7 +569,7 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   def user_settings(setting) do
     base = %Kitsulan.Settings.V1.UserSettings{
-      updated_at_ms: setting.updated_at_ms,
+      updated_at_ms: Kitsulan.Time.to_ms(setting.updated_at),
       client_preferences: setting.preferences,
       client_preferences_version: setting.preferences_version
     }
@@ -617,8 +617,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       channel_id: setting.channel_id || 0,
       level: Map.fetch!(@notification_levels, setting.level),
       muted: setting.muted,
-      muted_until_ms: setting.muted_until_ms,
-      updated_at_ms: setting.updated_at_ms,
+      muted_until_ms: Kitsulan.Time.to_ms(setting.muted_until),
+      updated_at_ms: Kitsulan.Time.to_ms(setting.updated_at),
       suppress_everyone: setting.suppress_everyone,
       suppress_roles: setting.suppress_roles,
       hide_unread_badge: setting.hide_unread_badge,

@@ -23,6 +23,6 @@ defmodule Kitsulan.Settings.UserSetting do
     field :preferences_version, :integer, default: 0
 
     # Время действия последнего изменения; 0 — не менялись.
-    field :updated_at_ms, :integer, default: 0
+    field :updated_at, :utc_datetime_usec
   end
 end

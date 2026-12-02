@@ -12,10 +12,10 @@ defmodule Kitsulan.Repo.Migrations.Identity do
       add :id, :smallint, primary_key: true, default: 1
       add :name, :text, null: false
       add :registration_mode, :smallint, null: false
-      add :setup_completed_at, :utc_datetime_usec
+      add :setup_completed_at, :timestamptz
       # Срок журнала изменений каналов (Р38).
       add :change_log_days, :integer, null: false, default: 30
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :timestamptz)
     end
 
     create constraint(:instance_settings, :single_row, check: "id = 1")
@@ -31,7 +31,7 @@ defmodule Kitsulan.Repo.Migrations.Identity do
       add :display_name, :text, null: false, default: ""
       add :avatar_blake3, :blake3
       add :flags, :integer, null: false, default: 0
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :timestamptz)
     end
 
     create unique_index(:users, [:username])
@@ -52,10 +52,10 @@ defmodule Kitsulan.Repo.Migrations.Identity do
       add :label, :text, null: false, default: ""
       add :can_login, :boolean, null: false, default: true
       add :can_recover, :boolean, null: false, default: false
-      add :last_used_at, :utc_datetime_usec
+      add :last_used_at, :timestamptz
       # Когда сменили секрет — для «пароль изменён …».
-      add :secret_changed_at, :utc_datetime_usec
-      timestamps(type: :utc_datetime_usec)
+      add :secret_changed_at, :timestamptz
+      timestamps(type: :timestamptz)
     end
 
     create index(:credentials, [:user_id])
@@ -73,8 +73,8 @@ defmodule Kitsulan.Repo.Migrations.Identity do
         primary_key: true
 
       add :code_hash, :binary, null: false, primary_key: true
-      add :used_at, :utc_datetime_usec
-      timestamps(type: :utc_datetime_usec, updated_at: false)
+      add :used_at, :timestamptz
+      timestamps(type: :timestamptz, updated_at: false)
     end
 
     create index(:recovery_codes, [:used_at], where: "used_at IS NOT NULL")
@@ -87,9 +87,9 @@ defmodule Kitsulan.Repo.Migrations.Identity do
       add :client_kind, :smallint, null: false, default: 0
       add :client_version, :text, null: false, default: ""
       add :token_hash, :binary, null: false
-      add :last_seen_at, :utc_datetime_usec, null: false
-      add :revoked_at, :utc_datetime_usec
-      timestamps(type: :utc_datetime_usec)
+      add :last_seen_at, :timestamptz, null: false
+      add :revoked_at, :timestamptz
+      timestamps(type: :timestamptz)
     end
 
     create unique_index(:devices, [:token_hash])
@@ -104,10 +104,10 @@ defmodule Kitsulan.Repo.Migrations.Identity do
       add :id, :bigint, primary_key: true
       add :code_hash, :binary, null: false
       add :created_by_id, references(:users, type: :bigint, on_delete: :nilify_all)
-      add :expires_at, :utc_datetime_usec
+      add :expires_at, :timestamptz
       add :max_uses, :integer, null: false, default: 0
       add :uses, :integer, null: false, default: 0
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :timestamptz)
     end
 
     create unique_index(:instance_invites, [:code_hash])
@@ -124,7 +124,7 @@ defmodule Kitsulan.Repo.Migrations.Identity do
       add :procedure, :text, null: false
       add :request_hash, :binary, null: false
       add :response, :binary
-      timestamps(type: :utc_datetime_usec, updated_at: false)
+      timestamps(type: :timestamptz, updated_at: false)
     end
 
     create index(:idempotency_keys, [:inserted_at])

@@ -14,10 +14,10 @@ defmodule Kitsulan.Repo.Migrations.Messages do
       add :id, :bigint, primary_key: true
       add :author_id, references(:users, type: :bigint, on_delete: :nilify_all)
       add :content, :text, null: false
-      add :edited_at, :utc_datetime_usec
+      add :edited_at, :timestamptz
 
-      # Время действия последней применённой правки (офлайн-действия, Р23).
-      add :edit_issued_at_ms, :bigint, null: false, default: 0
+      # Время действия последней применённой правки (офлайн-действия, Р23); пусто — правок не было.
+      add :edit_issued_at, :timestamptz
       add :reply_to_id, :bigint
 
       # NULL — пусто: пустой массив занимает 16 байт в каждой строке.
@@ -33,8 +33,8 @@ defmodule Kitsulan.Repo.Migrations.Messages do
       # Сводка реакций (Р75): эмодзи в порядке появления и сколько каждым.
       add :reaction_emojis, {:array, :text}
       add :reaction_counts, {:array, :integer}
-      add :pinned_at, :utc_datetime_usec
-      timestamps(type: :utc_datetime_usec, updated_at: false)
+      add :pinned_at, :timestamptz
+      timestamps(type: :timestamptz, updated_at: false)
     end
 
     create unique_index(:messages, [:author_id, :nonce],
@@ -61,7 +61,7 @@ defmodule Kitsulan.Repo.Migrations.Messages do
 
       add :user_id, references(:users, type: :bigint, on_delete: :delete_all), primary_key: true
       add :emoji, :text, primary_key: true
-      timestamps(type: :utc_datetime_usec, updated_at: false)
+      timestamps(type: :timestamptz, updated_at: false)
     end
 
     create index(:message_reactions, [:user_id])
@@ -81,7 +81,7 @@ defmodule Kitsulan.Repo.Migrations.Messages do
           null: false
 
       add :content, :text, null: false
-      add :created_at, :utc_datetime_usec, null: false
+      add :created_at, :timestamptz, null: false
     end
 
     create index(:message_revisions, [:channel_id, :message_id, :created_at])
@@ -108,7 +108,7 @@ defmodule Kitsulan.Repo.Migrations.Messages do
       add :pts, :bigint, primary_key: true
       add :op, :smallint, null: false
       add :message_ids, {:array, :bigint}, null: false
-      timestamps(type: :utc_datetime_usec, updated_at: false)
+      timestamps(type: :timestamptz, updated_at: false)
     end
 
     create index(:channel_changes, [:inserted_at])

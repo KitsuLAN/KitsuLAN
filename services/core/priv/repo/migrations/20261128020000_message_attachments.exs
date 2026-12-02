@@ -13,7 +13,7 @@ defmodule Kitsulan.Repo.Migrations.MessageAttachments do
     create table(:file_releases) do
       add :namespace, :text, null: false
       add :blake3, :blake3, null: false
-      timestamps(updated_at: false, type: :utc_datetime_usec)
+      timestamps(updated_at: false, type: :timestamptz)
     end
   end
 end

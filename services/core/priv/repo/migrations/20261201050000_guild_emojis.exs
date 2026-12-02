@@ -11,7 +11,7 @@ defmodule Kitsulan.Repo.Migrations.GuildEmojis do
       add :blake3, :blake3, null: false
       add :animated, :boolean, null: false, default: false
       add :creator_id, :bigint
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :timestamptz)
     end
 
     create unique_index(:guild_emojis, [:guild_id, :name])

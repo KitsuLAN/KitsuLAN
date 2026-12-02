@@ -185,7 +185,7 @@ defmodule KitsulanWeb.Admin.FilesTest do
   end
 
   defp held!(user_id, guild_id, hash, size, opts \\ []) do
-    until = NaiveDateTime.add(NaiveDateTime.utc_now(), Keyword.get(opts, :in_s, 86_400))
+    until = DateTime.add(DateTime.utc_now(), Keyword.get(opts, :in_s, 86_400))
 
     Repo.insert_all("held_files", [
       %{

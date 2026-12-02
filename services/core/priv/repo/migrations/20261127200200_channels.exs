@@ -9,7 +9,7 @@ defmodule Kitsulan.Repo.Migrations.Channels do
     create table(:channels, primary_key: false) do
       add :id, :bigint, primary_key: true
       add :kind, :smallint, null: false
-      timestamps(type: :utc_datetime_usec, updated_at: false)
+      timestamps(type: :timestamptz, updated_at: false)
     end
 
     # Канал сообщества. Вид: 1 — текстовый, 2 — голосовой, 3 — категория.
@@ -22,16 +22,16 @@ defmodule Kitsulan.Repo.Migrations.Channels do
       add :topic, :text, null: false, default: ""
       add :position, :integer, null: false, default: 0
 
-      # Публичный архив (Р40, Р47): открыт с public_since_ms; 0 — вся история.
+      # Публичный архив (Р40, Р47): открыт с public_since; пусто — вся история.
       add :public_archive, :boolean, null: false, default: false
-      add :public_since_ms, :bigint, null: false, default: 0
+      add :public_since, :timestamptz
       add :nsfw, :boolean, null: false, default: false
       # Медленный режим (Р44); 0 — выключен.
       add :slowmode_ms, :integer, null: false, default: 0
 
       # Мягкое удаление (Р85): сообщения стирает уборка порциями.
-      add :deleted_at, :utc_datetime_usec
-      timestamps(type: :utc_datetime_usec)
+      add :deleted_at, :timestamptz
+      timestamps(type: :timestamptz)
     end
 
     create index(:guild_channels, [:guild_id])
@@ -76,10 +76,10 @@ defmodule Kitsulan.Repo.Migrations.Channels do
       add :guild_id, references(:guilds, type: :bigint, on_delete: :delete_all), null: false
       add :channel_id, references(:guild_channels, type: :bigint, on_delete: :nilify_all)
       add :inviter_id, references(:users, type: :bigint, on_delete: :nilify_all)
-      add :expires_at, :utc_datetime_usec
+      add :expires_at, :timestamptz
       add :max_uses, :integer, null: false, default: 0
       add :uses, :integer, null: false, default: 0
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :timestamptz)
     end
 
     create index(:guild_invites, [:guild_id])
@@ -108,7 +108,7 @@ defmodule Kitsulan.Repo.Migrations.Channels do
       add :user_id, references(:users, type: :bigint, on_delete: :delete_all), primary_key: true
       add :peer_id, references(:users, type: :bigint, on_delete: :delete_all), null: false
       add :visible, :boolean, null: false, default: false
-      add :joined_at, :utc_datetime_usec, null: false
+      add :joined_at, :timestamptz, null: false
     end
 
     create unique_index(:direct_participants, [:user_id, :peer_id])

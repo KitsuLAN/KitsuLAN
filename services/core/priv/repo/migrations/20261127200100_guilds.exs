@@ -16,8 +16,8 @@ defmodule Kitsulan.Repo.Migrations.Guilds do
       add :invites_paused, :boolean, null: false, default: false
 
       # Мягкое удаление (Р85): уборка стирает сообщество порциями.
-      add :deleted_at, :utc_datetime_usec
-      timestamps(type: :utc_datetime_usec)
+      add :deleted_at, :timestamptz
+      timestamps(type: :timestamptz)
     end
 
     # @everyone — роль с id гильдии.
@@ -30,7 +30,7 @@ defmodule Kitsulan.Repo.Migrations.Guilds do
       add :permissions, :bigint, null: false, default: 0
       add :hoist, :boolean, null: false, default: false
       add :mentionable, :boolean, null: false, default: false
-      timestamps(type: :utc_datetime_usec)
+      timestamps(type: :timestamptz)
     end
 
     create index(:roles, [:guild_id])
@@ -53,7 +53,7 @@ defmodule Kitsulan.Repo.Migrations.Guilds do
         primary_key: true
 
       add :nickname, :text, null: false, default: ""
-      add :joined_at, :utc_datetime_usec, null: false
+      add :joined_at, :timestamptz, null: false
     end
 
     create index(:members, [:user_id])
@@ -89,7 +89,7 @@ defmodule Kitsulan.Repo.Migrations.Guilds do
 
       add :reason, :text, null: false, default: ""
       add :banned_by_id, references(:users, type: :bigint, on_delete: :nilify_all)
-      timestamps(type: :utc_datetime_usec, updated_at: false)
+      timestamps(type: :timestamptz, updated_at: false)
     end
 
     create index(:bans, [:user_id])

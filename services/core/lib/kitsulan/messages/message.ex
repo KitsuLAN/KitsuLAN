@@ -15,7 +15,7 @@ defmodule Kitsulan.Messages.Message do
     field :author_id, :id
     field :content, :string
     field :edited_at, :utc_datetime_usec
-    field :edit_issued_at_ms, :integer, default: 0
+    field :edit_issued_at, :utc_datetime_usec
     field :reply_to_id, :id
     field :mention_user_ids, Kitsulan.OptionalList, of: :integer, default: []
     field :mention_role_ids, Kitsulan.OptionalList, of: :integer, default: []

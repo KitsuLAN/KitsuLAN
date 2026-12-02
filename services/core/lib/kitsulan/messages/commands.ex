@@ -90,7 +90,7 @@ defmodule Kitsulan.Messages.Commands do
          {:ok, content} <- Store.check_content(content, actor) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
-      if message.edit_issued_at_ms > issued do
+      if Kitsulan.Time.after?(message.edit_issued_at, Kitsulan.Time.from_ms(issued)) do
         # Офлайн-правка старше уже применённой (Р23).
         [message] = Store.with_reactions([message], actor)
         {:ok, %{message: message, pts: 0, applied: false}, state, []}

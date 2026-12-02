@@ -222,7 +222,7 @@ defmodule Kitsulan.Settings do
           |> Ecto.Changeset.change(
             Map.merge(preferences || %{}, %{
               fields: fields,
-              updated_at_ms: max(current.updated_at_ms, issued),
+              updated_at: Kitsulan.Time.latest(current.updated_at, Kitsulan.Time.from_ms(issued)),
               version: Account.bump!(user_id)
             })
           )
