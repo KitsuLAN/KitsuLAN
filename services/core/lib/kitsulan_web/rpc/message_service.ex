@@ -287,16 +287,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
     with {:ok, guild_id} <- Messages.route(r.channel_id),
          {:ok, stickers} <- Kitsulan.Guilds.Stickers.for_message(ctx.user.id, r.sticker_ids),
-         {:ok, attachments} <-
-           Files.attach(
-             Files.namespace(guild_id, r.channel_id),
-             refs,
-             Instance.limits().max_attachments_per_message,
-             %{
-               large: Instance.limits().large_attachment_bytes,
-               decide: Placement.decider(ctx.user, guild_id, r.channel_id)
-             }
-           ),
+         {:ok, attachments} <- attach(refs, ctx.user, guild_id, r.channel_id),
          :ok <- send_quota(ctx.user, guild_id, attachments) do
       attrs = %{
         content: r.content,
@@ -307,10 +298,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
       }
 
       case Messages.send_message(guild_id, ctx.user.id, r.channel_id, attrs) do
-        {:ok, %{message: message, pts: pts}} ->
+        {:ok, %{message: message, pts: pts} = result} ->
           {:ok,
            %V1.SendMessageResponse{
-             message: Proto.message(message, guild_id, ctx.user.id, replies(message)),
+             message: Proto.message(message, guild_id, ctx.user.id, replies(result)),
              pts: pts
            }}
 
@@ -319,6 +310,23 @@ defmodule KitsulanWeb.Rpc.MessageService do
           error
       end
     end
+  end
+
+  # Без вложений — ни лимитов, ни правил размещения (Р311: ни чтения, ни вызова процесса сообщества).
+  defp attach([], _user, _guild_id, _channel_id), do: {:ok, []}
+
+  defp attach(refs, user, guild_id, channel_id) do
+    limits = Instance.limits()
+
+    Files.attach(
+      Files.namespace(guild_id, channel_id),
+      refs,
+      limits.max_attachments_per_message,
+      %{
+        large: limits.large_attachment_bytes,
+        decide: Placement.decider(user, guild_id, channel_id)
+      }
+    )
   end
 
   # Большие файлы сообщения — в квоты (Ш6г): тот же файл, что узел уже держит, места не занимает.
@@ -340,7 +348,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
   end
 
   # Пересказ сообщения, на которое ответили: без него ответ команды выглядит ответом на удалённое.
-  defp replies(message), do: Messages.Store.replies([message])
+  # Процесс сообщества уже собрал его для события; личный канал — читаем.
+  defp replies(%Messages.Message{} = message), do: Messages.Store.replies([message])
+  defp replies(%{replies: replies}), do: replies
+  defp replies(%{message: message}), do: Messages.Store.replies([message])
 
   def edit_message(%V1.EditMessageRequest{} = r, ctx) do
     with {:ok, guild_id} <- Messages.route(r.channel_id),
@@ -355,7 +366,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
            ) do
       {:ok,
        %V1.EditMessageResponse{
-         message: Proto.message(result.message, guild_id, ctx.user.id, replies(result.message)),
+         message: Proto.message(result.message, guild_id, ctx.user.id, replies(result)),
          pts: result.pts,
          applied: result.applied
        }}

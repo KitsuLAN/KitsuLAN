@@ -82,6 +82,7 @@ defmodule Kitsulan.Registration do
       |> case do
         {:ok, %{configured: settings} = steps} ->
           SetupCode.clear()
+          Instance.settings_changed()
           {:ok, %{settings: settings, account: account(steps)}}
 
         {:error, :settings, :already_configured, _} ->

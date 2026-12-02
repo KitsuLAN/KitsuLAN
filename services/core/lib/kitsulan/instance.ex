@@ -57,9 +57,20 @@ defmodule Kitsulan.Instance do
     Application.get_env(:kitsulan, :presence_full_guild_limit, @limits.presence_full_guild_limit)
   end
 
-  @doc "Настройки; строка создаётся при первом обращении."
+  @settings_key {:instance, :settings}
+
+  @doc "Настройки; строка создаётся при первом обращении. Из кеша (Р311), сброс — `settings_changed/0`."
   @spec settings() :: Settings.t()
   def settings do
+    {:ok, settings} = Kitsulan.Cache.fetch(@settings_key, fn -> {:ok, load_settings()} end)
+    settings
+  end
+
+  @doc "Настройки записаны — сбросить кеш; звать после фиксации транзакции."
+  @spec settings_changed() :: :ok
+  def settings_changed, do: Kitsulan.Cache.invalidate(@settings_key)
+
+  defp load_settings do
     Repo.get(Settings, 1) ||
       (
         Repo.insert!(
@@ -139,6 +150,7 @@ defmodule Kitsulan.Instance do
       end)
       |> case do
         {:ok, updated} ->
+          settings_changed()
           {:ok, updated}
 
         error ->

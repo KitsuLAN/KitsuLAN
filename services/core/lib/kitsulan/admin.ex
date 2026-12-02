@@ -147,6 +147,7 @@ defmodule Kitsulan.Admin do
         end)
 
         Identity.close_sessions(user_id)
+        Identity.user_changed(user_id)
         {:ok, view(%{user | deactivated_at: now})}
       end
     end
@@ -172,6 +173,7 @@ defmodule Kitsulan.Admin do
           })
         end)
 
+        Identity.user_changed(user_id)
         {:ok, view(%{user | deactivated_at: nil})}
       end
     end
@@ -249,6 +251,7 @@ defmodule Kitsulan.Admin do
           })
         end)
 
+        Identity.user_changed(user_id)
         {:ok, view(%{user | flags: flags})}
       end
     end
@@ -512,6 +515,7 @@ defmodule Kitsulan.Admin do
         })
       end)
 
+      Instance.settings_changed()
       {:ok, value}
     end
   end

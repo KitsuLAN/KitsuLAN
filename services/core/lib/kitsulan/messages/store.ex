@@ -439,6 +439,7 @@ defmodule Kitsulan.Messages.Store do
     |> Enum.uniq()
   end
 
+  def users([]), do: []
   def users(user_ids), do: Repo.all(from u in User, where: u.id in ^user_ids)
 
   # --- Внутреннее ---
