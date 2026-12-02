@@ -367,6 +367,7 @@ defmodule Kitsulan.Gateway.V1.UpdateVoiceState do
   field :self_deaf, 5, type: :bool, json_name: "selfDeaf"
   field :self_video, 6, type: :bool, json_name: "selfVideo"
   field :self_stream, 7, type: :bool, json_name: "selfStream"
+  field :watching, 8, repeated: true, type: :fixed64
 end
 
 defmodule Kitsulan.Gateway.V1.Hello do
@@ -1431,6 +1432,7 @@ defmodule Kitsulan.Gateway.V1.VoiceState do
   field :suppress, 11, type: :bool
   field :user, 12, type: Kitsulan.Identity.V1.User
   field :member, 13, type: Kitsulan.Guild.V1.Member
+  field :watching, 14, repeated: true, type: :fixed64
 end
 
 defmodule Kitsulan.Gateway.V1.VoiceStateUpdated do

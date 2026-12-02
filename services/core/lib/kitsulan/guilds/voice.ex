@@ -145,6 +145,7 @@ defmodule Kitsulan.Guilds.Voice do
       self_deaf: conn.self_deaf,
       self_video: conn.self_video,
       self_stream: conn.self_stream,
+      watching: conn.watching,
       suppress: not Permissions.has?(mask, :speak),
       user: conn.user,
       member: member

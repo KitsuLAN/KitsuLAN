@@ -3,6 +3,7 @@
 
 import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
 import type {VoiceState as WireVoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
+import {getStreamKey} from '@app/features/voice/components/StreamKeys';
 import {currentMaxVoiceBitrate} from '@app/kitsulan/instance/InstanceVoice';
 import {idOrNull, isoFromMs, permissions} from '@app/kitsulan/gateway/translate/Common';
 import {userCard} from '@app/kitsulan/gateway/translate/User';
@@ -259,6 +260,11 @@ export function voiceState(state: VoiceState): WireVoiceState {
 		self_video: state.selfVideo,
 		self_stream: state.selfStream,
 		suppress: state.suppress,
+		// Чьи показы экрана смотрит (Ш7г) — ключами стримов Fluxer: без них он перестаёт показывать
+		// стрим на эхе своего состояния и не знает, кто смотрит.
+		viewer_stream_keys: state.watching.map((connection) =>
+			getStreamKey(idOrNull(state.guildId), idOrNull(state.channelId), id(connection)),
+		),
 		...(state.member !== undefined &&
 			state.user !== undefined && {member: guildMember(state.member, userCard(state.user))}),
 	};

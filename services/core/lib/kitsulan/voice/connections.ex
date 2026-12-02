@@ -32,6 +32,8 @@ defmodule Kitsulan.Voice.Connections do
   alias Kitsulan.Voice.LiveKit
 
   @pending_ms 30_000
+  # Сколько чужих показов экрана подключение может смотреть сразу (Ш7г).
+  @max_watching 16
   @ended_ms 15 * 60_000
   @mismatch_passes 2
 
@@ -51,7 +53,8 @@ defmodule Kitsulan.Voice.Connections do
           self_mute: boolean(),
           self_deaf: boolean(),
           self_video: boolean(),
-          self_stream: boolean()
+          self_stream: boolean(),
+          watching: [non_neg_integer()]
         }
 
   @spec new() :: t()
@@ -133,7 +136,7 @@ defmodule Kitsulan.Voice.Connections do
   end
 
   defp flags(state, place, conn, session, frame) do
-    updated = %{conn | session: session} |> Map.merge(self_flags(frame))
+    updated = %{conn | session: session} |> Map.merge(self_flags(state, conn, frame))
     state = put(state, updated)
 
     if conn.confirmed and self_flags(conn) != self_flags(updated),
@@ -142,7 +145,27 @@ defmodule Kitsulan.Voice.Connections do
   end
 
   defp self_flags(source),
-    do: Map.take(source, [:self_mute, :self_deaf, :self_video, :self_stream])
+    do: Map.take(source, [:self_mute, :self_deaf, :self_video, :self_stream, :watching])
+
+  # Флаги из кадра; чьи показы смотрит — только подключения того же канала, кроме своего, без
+  # повторов и не больше @max_watching (Ш7г).
+  defp self_flags(state, conn, frame) do
+    channel_id = Map.get(conn, :channel_id, frame.channel_id)
+    own = Map.get(conn, :connection_id)
+
+    watching =
+      frame
+      |> Map.get(:watching, [])
+      |> Enum.uniq()
+      |> Enum.filter(fn id ->
+        id != own and match?(%{channel_id: ^channel_id}, state.voice.by_id[id])
+      end)
+      |> Enum.take(@max_watching)
+
+    frame
+    |> Map.take([:self_mute, :self_deaf, :self_video, :self_stream])
+    |> Map.put(:watching, watching)
+  end
 
   defp enter(state, place, session, user_id, frame, existing) do
     with :ok <- if(Voice.enabled?(), do: :ok, else: {:error, :unavailable}),
@@ -150,7 +173,13 @@ defmodule Kitsulan.Voice.Connections do
       case existing do
         # Своё подключение — в другой канал: то же соединение, новая комната.
         %{connection_id: id} = conn when id == frame.connection_id and id != 0 ->
-          conn = Map.merge(%{conn | session: session}, self_flags(frame))
+          # В другом канале прежние показы не видны — список начинается заново.
+          conn =
+            Map.merge(
+              %{conn | session: session},
+              self_flags(state, %{}, Map.put(frame, :watching, []))
+            )
+
           {info, state} = relocate(state, place, conn, frame.channel_id)
           {{:ok, {:server, info}}, state}
 
@@ -185,7 +214,7 @@ defmodule Kitsulan.Voice.Connections do
               user: nil,
               missing: 0
             },
-            self_flags(frame)
+            self_flags(state, %{}, frame)
           )
 
         Process.send_after(self(), {:voice_expire, connection_id}, @pending_ms)
@@ -342,6 +371,7 @@ defmodule Kitsulan.Voice.Connections do
         self_deaf: false,
         self_video: participant.video,
         self_stream: participant.stream,
+        watching: [],
         grant: place.grant(state, participant.user_id, channel_id),
         shown: nil,
         user: Repo.get(User, participant.user_id),
