@@ -16,6 +16,7 @@ import type {GatewayGuildSubscriptions} from '@app/features/gateway/transport/Ga
 import {ATTACHMENT_URL_REFRESH_MARGIN_MS} from '@app/features/messaging/utils/AttachmentCdnUrl';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import type {GatewayCustomStatusPayload} from '@app/features/user/state/CustomStatus';
+import {showNewLogin} from '@app/kitsulan/auth/NewLoginNotice';
 import {DeferredEmits} from '@app/kitsulan/gateway/DeferredEmits';
 import {type CoreEvent, createGatewayCore, type GatewayCore} from '@app/kitsulan/gateway/GatewayCoreModule';
 import {knownChannelMessages, replaceWithLatestPage} from '@app/kitsulan/gateway/MessageWindow';
@@ -790,6 +791,11 @@ export class KitsulanGatewaySocket
 		}
 		if (event.kind.case === 'clientUpdate') {
 			ClientUpdate.applyEvent(event.kind.value, this.servesPage());
+			return;
+		}
+		// Новое устройство вошло с подтверждением с другого (Ш5.5) — человеку на виду.
+		if (event.kind.case === 'newLogin') {
+			showNewLogin(event.kind.value);
 			return;
 		}
 		// Звонок в личном канале (Р283): начало, изменение или конец — решает переводчик звонков.

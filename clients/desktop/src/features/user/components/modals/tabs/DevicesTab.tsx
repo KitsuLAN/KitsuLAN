@@ -35,6 +35,8 @@ import {
 	REVOKE_DEVICE_DESCRIPTOR,
 	UNKNOWN_DEVICE_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
+import {LoginHandoffApproveSection} from '@app/kitsulan/auth/LoginHandoff';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -396,6 +398,8 @@ const DevicesTabContent: React.FC = observer(() => {
 	}
 	const devicesContent = (
 		<>
+			{/* KitsuLAN: подтвердить вход на новом устройстве по его коду (Ш5.5). */}
+			{KitsulanCapabilities.loginHandoff ? <LoginHandoffApproveSection /> : null}
 			<SettingsTabSection title={<Trans>Current device</Trans>} data-flx="user.devices-tab.current-device">
 				<AuthSessionItem
 					authSession={currentSession}

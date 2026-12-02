@@ -56,9 +56,14 @@ function counters(): Counters {
 
 type Route = Extract<FrameToShell, {type: 'route'}>;
 
-/** Адрес окна — для его вкладки; вне приложения (вход, регистрация) адреса нет. */
+/**
+ * Адрес окна — для его вкладки; вне приложения (вход, регистрация) адреса нет. С запросом: иначе
+ * вкладка теряет его, и оболочка уводит окно, открытое по ссылке с запросом, на адрес без него
+ * (подтверждение входа `/login?handoff=1&code=…`, Ш5.5).
+ */
 function route(): Route | null {
-	const path = Navigation.pathname;
+	const location = Navigation.currentLocation;
+	const path = location === null ? '' : `${location.pathname}${location.search}`;
 	return SessionManager.currentAccountKey === null || path === '' ? null : {type: 'route', path};
 }
 

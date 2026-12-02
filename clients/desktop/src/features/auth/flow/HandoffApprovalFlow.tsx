@@ -14,6 +14,7 @@ import {Button} from '@app/features/ui/button/Button';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {Spinner} from '@app/features/ui/components/Spinner';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
+import {loginHandoffOnly, WHERE_THE_CODE_IS_DESCRIPTOR} from '@app/kitsulan/auth/LoginHandoffMessages';
 import {
 	formatDesktopHandoffCode,
 	isDesktopHandoffCode,
@@ -78,7 +79,9 @@ function DeviceCard({clientInfo}: {clientInfo: DesktopHandoffFlow['clientInfo']}
 	const platform = clientInfo?.platform ?? null;
 	const os = clientInfo?.os ?? null;
 	const location = clientInfo?.location ? formatLocation(clientInfo.location) : null;
-	if (!platform && !os && !location) {
+	// KitsuLAN: вместо местоположения — адрес нового устройства, каким его видит ядро (Ш5.5).
+	const address = clientInfo?.address ?? null;
+	if (!platform && !os && !location && !address) {
 		return null;
 	}
 	return (
@@ -110,6 +113,16 @@ function DeviceCard({clientInfo}: {clientInfo: DesktopHandoffFlow['clientInfo']}
 					</span>
 					<span className={styles.deviceValue} data-flx="auth.flow.handoff-approval-flow.device-value--3">
 						{location}
+					</span>
+				</div>
+			) : null}
+			{address ? (
+				<div className={styles.deviceRow} data-flx="auth.flow.handoff-approval-flow.device-row--4">
+					<span className={styles.deviceLabel} data-flx="auth.flow.handoff-approval-flow.device-label--4">
+						<Trans>IP address</Trans>
+					</span>
+					<span className={styles.deviceValue} data-flx="auth.flow.handoff-approval-flow.device-value--4">
+						{address}
 					</span>
 				</div>
 			) : null}
@@ -184,10 +197,15 @@ export function HandoffApprovalFlow({handoff, onRetry}: HandoffApprovalFlowProps
 					</Trans>
 				</h1>
 				<p className={styles.description} data-flx="auth.flow.handoff-approval-flow.description">
-					<Trans comment="Explains where the code comes from, under the title of the browser page where it is typed. The code is shown by the app the user is signing in to, not by an app that is already signed in. &quot;Signing in on another device?&quot; is the label of a button in that app and must match its translation exactly. PRODUCT_NAME is the app name, such as Fluxer.">
-						Open the {PRODUCT_NAME} app you're signing in to, select "Signing in on another device?" and type the code
-						it shows here. Only enter a code from a device you control.
-					</Trans>
+					{/* KitsuLAN: у нас код показывает кнопка «Войти с другого устройства» (Ш5.5). */}
+					{loginHandoffOnly() ? (
+						i18n._(WHERE_THE_CODE_IS_DESCRIPTOR)
+					) : (
+						<Trans comment="Explains where the code comes from, under the title of the browser page where it is typed. The code is shown by the app the user is signing in to, not by an app that is already signed in. &quot;Signing in on another device?&quot; is the label of a button in that app and must match its translation exactly. PRODUCT_NAME is the app name, such as Fluxer.">
+							Open the {PRODUCT_NAME} app you're signing in to, select "Signing in on another device?" and type the code
+							it shows here. Only enter a code from a device you control.
+						</Trans>
+					)}
 				</p>
 				<div className={styles.codeInputSection} data-flx="auth.flow.handoff-approval-flow.code-input-section">
 					<Input

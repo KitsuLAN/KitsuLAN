@@ -102,7 +102,8 @@ interface BrowserLoginHandoffURLRequest {
 	readonly startSso: boolean;
 }
 
-function buildBrowserLoginHandoffURL({
+// KitsuLAN: та же ссылка — в QR входа с другого устройства (`kitsulan/auth/LoginHandoff`, Ш5.5).
+export function buildBrowserLoginHandoffURL({
 	session,
 	prefillIdentifier,
 	prefillField,

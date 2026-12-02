@@ -57,10 +57,12 @@ function info(path: string, title: string, subtitle: string | null, iconUrl: str
 
 /** Подпись и счётчики адреса. Неизвестный адрес — сам адрес, без счётчиков. */
 export function describePath(path: string): TabInfo {
-	if (isHomePath(path)) return info(path, i18n._(HOME_DESCRIPTOR), instanceName(), null);
-	const page = PAGE_TITLES[path];
+	// Адрес вкладки может нести запрос (`FrameReporter`): подпись — по пути.
+	const pathname = path.split('?')[0];
+	if (isHomePath(pathname)) return info(path, i18n._(HOME_DESCRIPTOR), instanceName(), null);
+	const page = PAGE_TITLES[pathname];
 	if (page !== undefined) return info(path, i18n._(page), instanceName(), null);
-	const [, root, scope, second] = path.split('/');
+	const [, root, scope, second] = pathname.split('/');
 	if (root !== 'channels' || scope === undefined) return info(path, path, instanceName(), null);
 	const channelId = second === undefined || second === 'lobby' || second === 'members' ? undefined : second;
 	const channel = channelId === undefined ? undefined : Channels.getChannel(channelId);
