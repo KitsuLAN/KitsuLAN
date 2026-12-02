@@ -112,6 +112,7 @@ defmodule Kitsulan.Repo.Migrations.Messages do
     end
 
     create index(:channel_changes, [:inserted_at])
+    create constraint(:channel_changes, :op, check: "op IN (1, 2)")
 
     # Прочитанное. Строки нет — отсчёт от вступления. У канала сообщества —
     # `guild_id`: выход из сообщества уносит прочитанное каскадом через участие.

@@ -10,6 +10,8 @@ defmodule Kitsulan.Repo.Migrations.PlacementPolicy do
       add :rules, {:array, :map}, null: false, default: []
     end
 
+    create constraint(:placement_policy, :single_row, check: "id = 1")
+
     alter table(:held_files) do
       add :outside_quota, :boolean, null: false, default: false
     end

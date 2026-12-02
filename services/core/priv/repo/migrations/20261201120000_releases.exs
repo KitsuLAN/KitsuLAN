@@ -29,7 +29,7 @@ defmodule Kitsulan.Repo.Migrations.Releases do
       add :guild_id, :bigint, null: false, primary_key: true
       add :name, :text, null: false, primary_key: true
       add :seq, :bigint, null: false, primary_key: true
-      add :blake3, :binary, null: false, primary_key: true
+      add :blake3, :blake3, null: false, primary_key: true
       add :size, :bigint, null: false
     end
   end

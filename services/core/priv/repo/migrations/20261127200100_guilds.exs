@@ -7,7 +7,7 @@ defmodule Kitsulan.Repo.Migrations.Guilds do
       add :id, :bigint, primary_key: true
       add :name, :text, null: false
       add :description, :text, null: false, default: ""
-      add :icon_blake3, :binary
+      add :icon_blake3, :blake3
       add :owner_id, references(:users, type: :bigint, on_delete: :restrict), null: false
 
       # Уровень уведомлений для тех, кто не выбрал свой (Р45).
@@ -34,6 +34,12 @@ defmodule Kitsulan.Repo.Migrations.Guilds do
     end
 
     create index(:roles, [:guild_id])
+    create index(:guilds, [:owner_id])
+    create index(:guilds, [:deleted_at], where: "deleted_at IS NOT NULL")
+
+    create constraint(:guilds, :default_notification_level,
+             check: "default_notification_level BETWEEN 0 AND 3"
+           )
 
     # Участие. На него ссылаются роли участника, прочитанное и настройки
     # уведомлений сообщества: выход уносит их каскадом.
@@ -85,5 +91,8 @@ defmodule Kitsulan.Repo.Migrations.Guilds do
       add :banned_by_id, references(:users, type: :bigint, on_delete: :nilify_all)
       timestamps(type: :utc_datetime_usec, updated_at: false)
     end
+
+    create index(:bans, [:user_id])
+    create index(:bans, [:banned_by_id])
   end
 end

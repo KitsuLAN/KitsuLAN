@@ -4,6 +4,9 @@ defmodule Kitsulan.Repo.Migrations.Identity do
   # Схема написана заново вокруг потоков (Ш5.3а, Р94; до релиза — без переноса
   # данных, Р18). Здесь — инстанс и личность (Р8, Р11, Р28).
   def change do
+    # Адрес файла (BLAKE3, Р311) — ровно 32 байта: проверяет сама база, во всех таблицах.
+    execute "CREATE DOMAIN blake3 AS bytea CHECK (octet_length(VALUE) = 32)", "DROP DOMAIN blake3"
+
     # Настройки инстанса — ровно одна строка.
     create table(:instance_settings, primary_key: false) do
       add :id, :smallint, primary_key: true, default: 1
@@ -17,12 +20,16 @@ defmodule Kitsulan.Repo.Migrations.Identity do
 
     create constraint(:instance_settings, :single_row, check: "id = 1")
 
+    create constraint(:instance_settings, :registration_mode,
+             check: "registration_mode IN (1, 2, 3)"
+           )
+
     # Пользователь = Snowflake ID; имя пользователя и прочее — меняемые атрибуты.
     create table(:users, primary_key: false) do
       add :id, :bigint, primary_key: true
       add :username, :text, null: false
       add :display_name, :text, null: false, default: ""
-      add :avatar_blake3, :binary
+      add :avatar_blake3, :blake3
       add :flags, :integer, null: false, default: 0
       timestamps(type: :utc_datetime_usec)
     end
@@ -45,6 +52,7 @@ defmodule Kitsulan.Repo.Migrations.Identity do
     end
 
     create index(:credentials, [:user_id])
+    create constraint(:credentials, :kind, check: "kind BETWEEN 1 AND 5")
 
     create unique_index(:credentials, [:user_id],
              where: "kind = 1",
@@ -62,6 +70,8 @@ defmodule Kitsulan.Repo.Migrations.Identity do
       timestamps(type: :utc_datetime_usec, updated_at: false)
     end
 
+    create index(:recovery_codes, [:used_at], where: "used_at IS NOT NULL")
+
     # Устройство = сессия; отозванные убирает уборка через 30 дней.
     create table(:devices, primary_key: false) do
       add :id, :bigint, primary_key: true
@@ -77,6 +87,10 @@ defmodule Kitsulan.Repo.Migrations.Identity do
 
     create unique_index(:devices, [:token_hash])
     create index(:devices, [:user_id])
+    create constraint(:devices, :client_kind, check: "client_kind BETWEEN 0 AND 4")
+    # Уборка (Р311): забытые по сроку и отозванные давно.
+    create index(:devices, [:last_seen_at], where: "revoked_at IS NULL")
+    create index(:devices, [:revoked_at], where: "revoked_at IS NOT NULL")
 
     # Приглашения на инстанс (Р28): хранится хеш кода.
     create table(:instance_invites, primary_key: false) do
@@ -90,6 +104,8 @@ defmodule Kitsulan.Repo.Migrations.Identity do
     end
 
     create unique_index(:instance_invites, [:code_hash])
+    create index(:instance_invites, [:created_by_id])
+    create index(:instance_invites, [:expires_at], where: "expires_at IS NOT NULL")
 
     # Ключи идемпотентности создающих команд (transport.md § 1.2), 24 часа.
     create table(:idempotency_keys, primary_key: false) do

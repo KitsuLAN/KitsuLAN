@@ -43,7 +43,10 @@ defmodule Kitsulan.Repo.Migrations.InstanceAdmin do
       add :inserted_at, :utc_datetime_usec, null: false
     end
 
-    create index(:audit_log, [:scope, :scope_id, :inserted_at])
+    # Журнал читается по области, новые первыми (`Audit.entries/2`: порядок по id).
+    create index(:audit_log, [:scope, :scope_id, :id])
+    create constraint(:audit_log, :scope, check: "scope IN (1, 2)")
+    create constraint(:audit_log, :source, check: "source BETWEEN 1 AND 4")
     create index(:audit_log, [:inserted_at])
   end
 end

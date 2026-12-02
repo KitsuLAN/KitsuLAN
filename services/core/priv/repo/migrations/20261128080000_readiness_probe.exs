@@ -8,5 +8,7 @@ defmodule Kitsulan.Repo.Migrations.ReadinessProbe do
       add :id, :smallint, primary_key: true
       add :checked_at, :utc_datetime_usec, null: false
     end
+
+    create constraint(:readiness_probe, :single_row, check: "id = 1")
   end
 end

@@ -8,5 +8,8 @@ defmodule Kitsulan.Repo.Migrations.CallMessages do
       add :call_participant_ids, {:array, :bigint}
       add :call_ended_at, :utc_datetime_usec
     end
+
+    # Обычное, звонок, версия релиза (Р284, Р307).
+    create constraint(:messages, :kind, check: "kind IN (0, 1, 2)")
   end
 end

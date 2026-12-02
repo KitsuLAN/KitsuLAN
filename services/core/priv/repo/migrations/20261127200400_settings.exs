@@ -42,6 +42,7 @@ defmodule Kitsulan.Repo.Migrations.Settings do
            )
 
     create index(:notification_settings, [:channel_id])
+    create constraint(:notification_settings, :level, check: "level BETWEEN 0 AND 3")
 
     execute """
             ALTER TABLE notification_settings ADD CONSTRAINT notification_settings_member_fkey

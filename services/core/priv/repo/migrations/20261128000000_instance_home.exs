@@ -13,6 +13,7 @@ defmodule Kitsulan.Repo.Migrations.InstanceHome do
     end
 
     create constraint(:instance_home, :single_row, check: "id = 1")
+    create index(:instance_home, [:updated_by])
 
     alter table(:instance_settings) do
       add :description, :text, null: false, default: ""
