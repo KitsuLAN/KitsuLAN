@@ -2,6 +2,10 @@ defmodule Kitsulan.Messages.Message do
   @moduledoc """
   Сообщение канала. Ключ — (`channel_id`, `id`) (Р91); id — Snowflake, внутри
   канала строго растёт: его выдаёт голова потока (`Kitsulan.Messages.Store`).
+
+  Источник — представление `message_views` (Р311): строка `messages` и её дочерние строки
+  (упоминания, сводка реакций) одним запросом. Собранные поля (`writable: :never`) не пишутся —
+  упоминания пишет `Store`, сводку реакций ведёт триггер базы.
   """
   use Ecto.Schema
 
@@ -9,7 +13,7 @@ defmodule Kitsulan.Messages.Message do
 
   @primary_key false
   @timestamps_opts [type: :utc_datetime_usec]
-  schema "messages" do
+  schema "message_views" do
     field :channel_id, :id, primary_key: true
     field :id, :id, primary_key: true
     field :author_id, :id
@@ -17,15 +21,15 @@ defmodule Kitsulan.Messages.Message do
     field :edited_at, :utc_datetime_usec
     field :edit_issued_at, :utc_datetime_usec
     field :reply_to_id, :id
-    field :mention_user_ids, Kitsulan.OptionalList, of: :integer, default: []
-    field :mention_role_ids, Kitsulan.OptionalList, of: :integer, default: []
+    field :mention_user_ids, {:array, :integer}, default: [], writable: :never
+    field :mention_role_ids, {:array, :integer}, default: [], writable: :never
     field :mention_everyone, :boolean, default: false
     field :nonce, Kitsulan.UInt64, default: 0
     field :created_pts, :integer
 
     # Сводка реакций (Р75): эмодзи в порядке появления и сколько каждым.
-    field :reaction_emojis, Kitsulan.OptionalList, of: :string, default: []
-    field :reaction_counts, Kitsulan.OptionalList, of: :integer, default: []
+    field :reaction_emojis, {:array, :string}, default: [], writable: :never
+    field :reaction_counts, {:array, :integer}, default: [], writable: :never
     field :pinned_at, :utc_datetime_usec
 
     # Вложения (Ш6а): сведения о файлах в Kitsunebi (`Kitsulan.Files`) — строковые

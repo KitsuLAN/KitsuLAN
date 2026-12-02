@@ -13,8 +13,8 @@ defmodule Kitsulan.Messages.Search do
     найтись. Фразы — слова подряд, словоформами.
   - **Фильтры** — как у Fluxer: автор, упоминания, `@everyone`, закреп, что есть в сообщении (файл,
     картинка, видео, звук, стикер, превью, ссылка), хост ссылки, имя и расширение вложения, вид и
-    сайт превью, границы по id (даты), каждый — и в исключение. Каналы, автор, упоминание,
-    `@everyone`, закреп, признаки и границы фильтрует сам индекс; хост, имя, расширение и превью —
+    сайт превью, границы по id (даты), каждый — и в исключение. Каналы, автор, `@everyone`,
+    закреп, признаки и границы фильтрует сам индекс; упоминания, хост, имя, расширение и превью —
     проверка строк после него.
   - **Порядок** — по времени или по совпадению (BM25); первые N индекс отбирает сам. Страница до 25,
     общее число — точно до 10 000.
@@ -173,7 +173,7 @@ defmodule Kitsulan.Messages.Search do
     |> where(^phrases(r.phrases))
     |> where(^index_only(terms, r.phrases))
     |> where(^ids(:author_id, r.author_ids, r.exclude_author_ids))
-    |> where(^mentions(r.mention_user_ids, r.exclude_mention_user_ids))
+    |> where(^mentions(channel_ids, r.mention_user_ids, r.exclude_mention_user_ids))
     |> where(^everyone(r.mention_everyone))
     |> where(^pinned(r.pinned))
     |> where(^all_of(Enum.map(r.has, &has/1), Enum.map(r.exclude_has, &has/1)))
@@ -280,19 +280,30 @@ defmodule Kitsulan.Messages.Search do
     dynamic(^include and ^exclude)
   end
 
-  # Упомянут хоть один — по одному id (`= ANY` индекс фильтрует у себя); ни одного — по массиву.
-  # Пустой список упоминаний хранится как NULL (`Kitsulan.OptionalList`): без `coalesce` исключение
-  # отбросило бы и сообщения без упоминаний.
-  defp mentions(include, exclude) do
+  # Упоминания — строками `message_user_mentions` (Р311). Индекс получает готовый набор id упомянувших
+  # сообщений (подзапрос считается один раз, до поиска) и фильтрует у себя: соединение с таблицей лишило бы
+  # индекс отбора первых N. Набора id без канала достаточно: id сообщения уникален в пределах инстанса
+  # (`docs/contracts/snowflake.md`).
+  @mentioned "? = ANY(ARRAY(SELECT u.message_id FROM message_user_mentions u WHERE u.user_id = ANY(?) AND u.channel_id = ANY(?)))"
+
+  defp mentions(channel_ids, include, exclude) do
+    channel_ids = Enum.to_list(channel_ids)
+
     include =
       case include do
         [] ->
           dynamic(true)
 
         ids ->
-          Enum.reduce(ids, dynamic(false), fn id, acc ->
-            dynamic([m], ^acc or fragment("? = ANY(?)", ^id, m.mention_user_ids))
-          end)
+          dynamic(
+            [m],
+            fragment(
+              @mentioned,
+              m.id,
+              type(^ids, {:array, :integer}),
+              type(^channel_ids, {:array, :integer})
+            )
+          )
       end
 
     exclude =
@@ -301,7 +312,12 @@ defmodule Kitsulan.Messages.Search do
         else:
           dynamic(
             [m],
-            not fragment("coalesce(? && ?::bigint[], false)", m.mention_user_ids, ^exclude)
+            not fragment(
+              @mentioned,
+              m.id,
+              type(^exclude, {:array, :integer}),
+              type(^channel_ids, {:array, :integer})
+            )
           )
 
     dynamic(^include and ^exclude)

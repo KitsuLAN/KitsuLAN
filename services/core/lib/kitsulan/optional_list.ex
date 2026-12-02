@@ -4,7 +4,7 @@ defmodule Kitsulan.OptionalList do
   читается как `[]`. Пустой массив Postgres занимает 16 байт в каждой строке,
   NULL — один бит (`docs/REVIEW_db.md` § 2.6); код видит всегда список.
 
-      field :mention_user_ids, Kitsulan.OptionalList, of: :integer
+      field :call_participant_ids, Kitsulan.OptionalList, of: :integer
   """
   use Ecto.ParameterizedType
 

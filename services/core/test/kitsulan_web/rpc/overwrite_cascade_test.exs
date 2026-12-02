@@ -25,7 +25,9 @@ defmodule KitsulanWeb.Rpc.OverwriteCascadeTest do
         conn,
         @guilds,
         "CreateRole",
-        %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Лисы"}, token: ctx.owner)
+        %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Лисы"},
+        token: ctx.owner
+      )
 
     {:ok, _} =
       call(
@@ -54,7 +56,9 @@ defmodule KitsulanWeb.Rpc.OverwriteCascadeTest do
         %G.DeleteRoleRequest{
           guild_id: ctx.guild_id,
           role_id: role.role_id
-        }, token: ctx.owner)
+        },
+        token: ctx.owner
+      )
 
     assert overwrite_rows(role.role_id) == []
     {:ok, state} = Guilds.state(ctx.guild_id)

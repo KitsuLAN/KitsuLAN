@@ -87,6 +87,7 @@ defmodule Kitsulan.Messages.Store do
   def insert!(%{channel_id: channel_id} = fields) do
     {id, pts} = issue!(channel_id, Snowflake.next_id())
     message = Repo.insert!(struct(Message, Map.merge(fields, %{id: id, created_pts: pts})))
+    put_mentions!(message, message.mention_user_ids, message.mention_role_ids)
     record_change(channel_id, pts, :upsert, [id])
     {message, pts}
   end
@@ -102,6 +103,9 @@ defmodule Kitsulan.Messages.Store do
     embeds = Embeds.kept(message.embeds, content)
     Kitsulan.Files.release!(Embeds.files(message.embeds -- embeds))
 
+    # Упоминания — строками (Р311), не полями строки сообщения.
+    {mentions, changes} = Keyword.split(changes, [:mention_user_ids, :mention_role_ids])
+
     updated =
       message
       |> Ecto.Changeset.change(
@@ -113,6 +117,22 @@ defmodule Kitsulan.Messages.Store do
         ] ++ changes
       )
       |> Repo.update!()
+
+    updated =
+      if mentions == [] do
+        updated
+      else
+        users = Keyword.get(mentions, :mention_user_ids, message.mention_user_ids)
+        roles = Keyword.get(mentions, :mention_role_ids, message.mention_role_ids)
+
+        if {users, roles} != {message.mention_user_ids, message.mention_role_ids} do
+          Repo.delete_all(mention_rows("message_user_mentions", message))
+          Repo.delete_all(mention_rows("message_role_mentions", message))
+          put_mentions!(message, users, roles)
+        end
+
+        %{updated | mention_user_ids: users, mention_role_ids: roles}
+      end
 
     pts = bump_pts(message.channel_id, nil)
     record_change(message.channel_id, pts, :upsert, [updated.id])
@@ -442,6 +462,25 @@ defmodule Kitsulan.Messages.Store do
   def users([]), do: []
   def users(user_ids), do: Repo.all(from u in User, where: u.id in ^user_ids)
 
+  # Упоминания сообщения — строками (Р311).
+  defp put_mentions!(message, users, roles) do
+    key = %{channel_id: message.channel_id, message_id: message.id}
+
+    if users != [],
+      do: Repo.insert_all("message_user_mentions", Enum.map(users, &Map.put(key, :user_id, &1)))
+
+    if roles != [],
+      do: Repo.insert_all("message_role_mentions", Enum.map(roles, &Map.put(key, :role_id, &1)))
+
+    :ok
+  end
+
+  defp mention_rows(table, message),
+    do:
+      from(r in table,
+        where: r.channel_id == ^message.channel_id and r.message_id == ^message.id
+      )
+
   # --- Внутреннее ---
 
   # Прежний текст и когда он появился — создание или прошлая правка.
@@ -504,12 +543,9 @@ defmodule Kitsulan.Messages.Store do
       Repo.delete_all(reaction_query(message, user_id, emoji))
     end
 
-    {emojis, counts, count} =
+    # Сводку в базе ведёт триггер (Р311); здесь — только число для события.
+    {_emojis, _counts, count} =
       summary(message.reaction_emojis, message.reaction_counts, emoji, delta)
-
-    message
-    |> Ecto.Changeset.change(reaction_emojis: emojis, reaction_counts: counts)
-    |> Repo.update!()
 
     pts = touch!(message)
 
@@ -530,23 +566,11 @@ defmodule Kitsulan.Messages.Store do
       from r in Reaction,
         where: r.channel_id == ^message.channel_id and r.message_id == ^message.id
 
-    {emojis, counts} =
-      case emoji do
-        nil ->
-          Repo.delete_all(rows)
-          {[], []}
-
-        emoji ->
-          Repo.delete_all(from r in rows, where: r.emoji == ^emoji)
-          index = Enum.find_index(message.reaction_emojis, &(&1 == emoji))
-
-          {List.delete_at(message.reaction_emojis, index),
-           List.delete_at(message.reaction_counts, index)}
-      end
-
-    message
-    |> Ecto.Changeset.change(reaction_emojis: emojis, reaction_counts: counts)
-    |> Repo.update!()
+    # Сводку в базе ведёт триггер (Р311).
+    case emoji do
+      nil -> Repo.delete_all(rows)
+      emoji -> Repo.delete_all(from r in rows, where: r.emoji == ^emoji)
+    end
 
     %{
       channel_id: message.channel_id,

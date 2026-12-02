@@ -240,10 +240,11 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
         last_issued_id = GREATEST(s.last_issued_id + 1, EXCLUDED.last_issued_id),
         last_message_id = GREATEST(s.last_issued_id + 1, EXCLUDED.last_issued_id)
       RETURNING s.pts, s.last_issued_id INTO v_pts, v_id;
-    INSERT INTO messages (channel_id, id, author_id, content, nonce, reply_to_id, mention_user_ids,
-        mention_everyone, created_pts, inserted_at)
-      VALUES (p_channel, v_id, p_author, p_content, p_nonce, v_reply, p_mentions, p_everyone, v_pts,
-        now());
+    INSERT INTO messages (channel_id, id, author_id, content, nonce, reply_to_id, mention_everyone,
+        created_pts, inserted_at)
+      VALUES (p_channel, v_id, p_author, p_content, p_nonce, v_reply, p_everyone, v_pts, now());
+    INSERT INTO message_user_mentions (channel_id, message_id, user_id)
+      SELECT p_channel, v_id, u FROM unnest(p_mentions) AS u;
     INSERT INTO channel_changes (channel_id, pts, op, message_ids, inserted_at)
       VALUES (p_channel, v_pts, 1, ARRAY[v_id], now());
     INSERT INTO read_states AS r (user_id, guild_id, channel_id, last_read_message_id, mention_count)
@@ -267,7 +268,7 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
       SELECT m.channel_id, m.id, m.author_id, m.content, m.edited_at, m.reply_to_id, m.mention_user_ids,
              m.mention_everyone, m.reaction_emojis, m.reaction_counts, m.pinned_at, m.attachments,
              m.embeds, m.stickers, m.kind, m.inserted_at
-      FROM messages m WHERE m.channel_id = p_channel ORDER BY m.id DESC LIMIT p_limit
+      FROM message_views m WHERE m.channel_id = p_channel ORDER BY m.id DESC LIMIT p_limit
     ), replies AS (
       SELECT r.id, r.author_id, left(r.content, 100) AS content, cardinality(r.attachments) > 0 AS files
       FROM messages r
