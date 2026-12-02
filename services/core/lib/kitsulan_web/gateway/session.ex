@@ -537,6 +537,15 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_info({:account_security_changed, totp_enabled}, state),
     do: emit(state, Wire.account_security_updated(totp_enabled))
 
+  # Новое устройство вошло с подтверждением с другого (Ш5.5) — мимолётное, кроме подтвердившей сессии
+  # и самого нового устройства.
+  def handle_info({:new_login, login}, state) do
+    if state.device_id not in [login.device.id, login.approved_by],
+      do: ephemeral(state, Wire.new_login(login))
+
+    {:noreply, state}
+  end
+
   # Поток аккаунта дошёл до версии (Р87) — следом за событием изменения.
   def handle_info({:account_version, version}, state),
     do: emit(state, Wire.stream_version(:account, state.user.id, version))

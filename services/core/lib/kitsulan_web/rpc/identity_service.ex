@@ -4,7 +4,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
   alias Kitsulan.{Error, Files, Guilds, Identity, Instance, Profiles, Registration}
-  alias Kitsulan.Identity.{SecondFactor, Username}
+  alias Kitsulan.Identity.{Handoff, SecondFactor, Username}
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
@@ -37,6 +37,17 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "ListDevices", V1.ListDevicesRequest, V1.ListDevicesResponse
   rpc "RevokeDevice", V1.RevokeDeviceRequest, V1.RevokeDeviceResponse
   rpc "DeleteAccount", V1.DeleteAccountRequest, V1.DeleteAccountResponse
+
+  # Вход с другого устройства (Ш5.5): новое устройство — без сессии, подтверждающее — с ней.
+  rpc "StartLoginHandoff", V1.StartLoginHandoffRequest, V1.StartLoginHandoffResponse, auth: :none
+  rpc "PollLoginHandoff", V1.PollLoginHandoffRequest, V1.PollLoginHandoffResponse, auth: :none
+
+  rpc "CancelLoginHandoff", V1.CancelLoginHandoffRequest, V1.CancelLoginHandoffResponse,
+    auth: :none
+
+  rpc "GetLoginHandoff", V1.GetLoginHandoffRequest, V1.GetLoginHandoffResponse
+  rpc "ApproveLoginHandoff", V1.ApproveLoginHandoffRequest, V1.ApproveLoginHandoffResponse
+  rpc "DenyLoginHandoff", V1.DenyLoginHandoffRequest, V1.DenyLoginHandoffResponse
 
   def register(%V1.RegisterRequest{} = request, context) do
     attrs = %{
@@ -315,4 +326,80 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       {:ok, %V1.RevokeDeviceResponse{}}
     end
   end
+
+  # --- Вход с другого устройства (Ш5.5) ---
+
+  def start_login_handoff(%V1.StartLoginHandoffRequest{} = request, context) do
+    device = Proto.device_attrs(request.device_name, request.client)
+
+    with :ok <- Limits.check(:handoff_start, context.remote_ip) do
+      started = Handoff.start(device, context.remote_ip)
+
+      {:ok,
+       %V1.StartLoginHandoffResponse{
+         code: started.code,
+         poll_secret: started.poll_secret,
+         expires_at_ms: Proto.to_ms(started.expires_at)
+       }}
+    end
+  end
+
+  def poll_login_handoff(%V1.PollLoginHandoffRequest{} = request, context) do
+    with :ok <- Limits.check(:handoff_poll, context.remote_ip) do
+      case Handoff.poll(request.code, request.poll_secret) do
+        {:approved, %{user: user, session: session}} ->
+          {:ok,
+           %V1.PollLoginHandoffResponse{
+             status: :LOGIN_HANDOFF_STATUS_APPROVED,
+             user: Proto.user(user),
+             session: Proto.session(session)
+           }}
+
+        status ->
+          {:ok, %V1.PollLoginHandoffResponse{status: handoff_status(status)}}
+      end
+    end
+  end
+
+  def cancel_login_handoff(%V1.CancelLoginHandoffRequest{} = request, context) do
+    with :ok <- Limits.check(:handoff_poll, context.remote_ip) do
+      :ok = Handoff.cancel(request.code, request.poll_secret)
+      {:ok, %V1.CancelLoginHandoffResponse{}}
+    end
+  end
+
+  def get_login_handoff(%V1.GetLoginHandoffRequest{code: code}, context) do
+    with :ok <- handoff_limit(context),
+         {:ok, row} <- Handoff.view(context.user, code) do
+      {:ok,
+       %V1.GetLoginHandoffResponse{
+         device_name: row.device_name,
+         client: Proto.client_info(row.client_kind, row.client_version),
+         remote_ip: row.remote_ip,
+         started_at_ms: Proto.to_ms(row.inserted_at),
+         expires_at_ms: Proto.to_ms(row.expires_at)
+       }}
+    end
+  end
+
+  def approve_login_handoff(%V1.ApproveLoginHandoffRequest{code: code}, context) do
+    with :ok <- handoff_limit(context),
+         :ok <- Handoff.approve(context.user, context.device, code) do
+      {:ok, %V1.ApproveLoginHandoffResponse{}}
+    end
+  end
+
+  def deny_login_handoff(%V1.DenyLoginHandoffRequest{code: code}, context) do
+    with :ok <- handoff_limit(context),
+         :ok <- Handoff.deny(context.user, code) do
+      {:ok, %V1.DenyLoginHandoffResponse{}}
+    end
+  end
+
+  defp handoff_limit(context),
+    do: Limits.check(:handoff_code, context.remote_ip, Integer.to_string(context.user.id))
+
+  defp handoff_status(:pending), do: :LOGIN_HANDOFF_STATUS_PENDING
+  defp handoff_status(:denied), do: :LOGIN_HANDOFF_STATUS_DENIED
+  defp handoff_status(:expired), do: :LOGIN_HANDOFF_STATUS_EXPIRED
 end

@@ -96,6 +96,20 @@ defmodule Kitsulan.Identity.V1.ProfileImageKind do
   field :PROFILE_IMAGE_KIND_GUILD_ROLE_ICON, 11
 end
 
+defmodule Kitsulan.Identity.V1.LoginHandoffStatus do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.LoginHandoffStatus",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :LOGIN_HANDOFF_STATUS_UNSPECIFIED, 0
+  field :LOGIN_HANDOFF_STATUS_PENDING, 1
+  field :LOGIN_HANDOFF_STATUS_APPROVED, 2
+  field :LOGIN_HANDOFF_STATUS_DENIED, 3
+  field :LOGIN_HANDOFF_STATUS_EXPIRED, 4
+end
+
 defmodule Kitsulan.Identity.V1.User do
   @moduledoc """
   Пользователь глазами других: в гильдиях, упоминаниях, списках.
@@ -613,6 +627,123 @@ end
 defmodule Kitsulan.Identity.V1.RevokeDeviceResponse do
   use Protobuf,
     full_name: "kitsulan.identity.v1.RevokeDeviceResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.StartLoginHandoffRequest do
+  @moduledoc """
+  --- Вход с другого устройства (Ш5.5, Р29) ---
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.StartLoginHandoffRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :device_name, 1, type: :string, json_name: "deviceName"
+  field :client, 2, type: Kitsulan.Common.V1.ClientInfo
+end
+
+defmodule Kitsulan.Identity.V1.StartLoginHandoffResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.StartLoginHandoffResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :poll_secret, 2, type: :string, json_name: "pollSecret"
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.PollLoginHandoffRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PollLoginHandoffRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :poll_secret, 2, type: :string, json_name: "pollSecret"
+end
+
+defmodule Kitsulan.Identity.V1.PollLoginHandoffResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PollLoginHandoffResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :status, 1, type: Kitsulan.Identity.V1.LoginHandoffStatus, enum: true
+  field :user, 2, type: Kitsulan.Identity.V1.User
+  field :session, 3, type: Kitsulan.Identity.V1.Session
+end
+
+defmodule Kitsulan.Identity.V1.CancelLoginHandoffRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.CancelLoginHandoffRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :poll_secret, 2, type: :string, json_name: "pollSecret"
+end
+
+defmodule Kitsulan.Identity.V1.CancelLoginHandoffResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.CancelLoginHandoffResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetLoginHandoffRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetLoginHandoffRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.GetLoginHandoffResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetLoginHandoffResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :device_name, 1, type: :string, json_name: "deviceName"
+  field :client, 2, type: Kitsulan.Common.V1.ClientInfo
+  field :remote_ip, 3, type: :string, json_name: "remoteIp"
+  field :started_at_ms, 4, type: :int64, json_name: "startedAtMs"
+  field :expires_at_ms, 5, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.ApproveLoginHandoffRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ApproveLoginHandoffRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.ApproveLoginHandoffResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ApproveLoginHandoffResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.DenyLoginHandoffRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DenyLoginHandoffRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.DenyLoginHandoffResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DenyLoginHandoffResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 end

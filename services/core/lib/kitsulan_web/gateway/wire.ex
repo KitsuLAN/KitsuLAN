@@ -337,6 +337,18 @@ defmodule KitsulanWeb.Gateway.Wire do
   def account_security_updated(totp_enabled),
     do: {:account_security_updated, %GW.AccountSecurityUpdated{totp_enabled: totp_enabled}}
 
+  # Вход с другого устройства (Ш5.5): новое устройство, его адрес и кто подтвердил.
+  def new_login(%{device: device, remote_ip: remote_ip, approved_by: approved_by}) do
+    {:new_login,
+     %GW.NewLogin{
+       device_id: device.id,
+       device_name: device.name,
+       client: Proto.client_info(device.client_kind, device.client_version),
+       remote_ip: remote_ip,
+       approved_by_device_id: approved_by
+     }}
+  end
+
   def user_settings_updated(setting),
     do: {:user_settings_updated, %GW.UserSettingsUpdated{settings: Proto.user_settings(setting)}}
 

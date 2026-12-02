@@ -13,7 +13,8 @@ defmodule Kitsulan.Janitor do
     30 дней назад, и коды восстановления, использованные больше 30 дней назад
     (§ 2.4);
   * учётные записи, чей срок удаления вышел, — надгробия (Р287,
-    `Kitsulan.Identity.Deletion`).
+    `Kitsulan.Identity.Deletion`);
+  * просьбы войти с другого устройства после срока (Ш5.5).
   """
 
   use GenServer
@@ -63,7 +64,9 @@ defmodule Kitsulan.Janitor do
       # …и надгробия, не вышедшие из сообществ (сбой после надгробия), — выход.
       accounts_left: Kitsulan.Identity.Deletion.leave_leftovers(),
       # Сообщества отсутствующих и отключённых владельцев — наследникам (Р288).
-      guilds_inherited: Kitsulan.Guilds.Heirs.sweep()
+      guilds_inherited: Kitsulan.Guilds.Heirs.sweep(),
+      # Просьбы войти с другого устройства после срока (Ш5.5).
+      login_handoffs: Kitsulan.Identity.Handoff.sweep()
     }
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())

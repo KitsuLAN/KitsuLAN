@@ -3,7 +3,8 @@ defmodule Kitsulan.Identity do
   Личность и вход (docs/REWORK_PLAN.md § 3, контракт — identity.v1).
 
   Пользователь — Snowflake инстанса. Способы входа в Ш2 — пароль и коды
-  восстановления; passkey и вход по QR — в Ш5 (Р29). Устройство = сессия:
+  восстановления; вход с другого устройства — `Kitsulan.Identity.Handoff`,
+  passkey — в Ш5 (Р29). Устройство = сессия:
   клиент получает токен один раз, в базе только его SHA-256.
 
   О правилах инстанса (режим регистрации, приглашения) модуль не знает —
@@ -605,8 +606,12 @@ defmodule Kitsulan.Identity do
 
   # --- Внутреннее ---
 
-  # Любой вход — новая сессия; вход до срока отменяет удаление учётной записи (Р287).
-  defp create_session(repo, user_id, device) do
+  @doc """
+  Новая сессия — после проверки входа вызывающим (`Kitsulan.Identity.Handoff`). Любой вход — новая
+  сессия; вход до срока отменяет удаление учётной записи (Р287).
+  """
+  @spec create_session(Ecto.Repo.t() | module(), non_neg_integer(), device_attrs()) :: session()
+  def create_session(repo, user_id, device) do
     token = Secret.token()
     Kitsulan.Identity.Deletion.cancel(repo, user_id)
 
