@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {getElectronAPI, isLinuxWaylandDesktopSession} from '@app/features/ui/utils/NativeUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 export type DisplayShareEnvironment = 'web' | 'desktop-custom' | 'desktop-wayland';
 
@@ -45,7 +46,8 @@ export function canRestartDisplayShareWithoutPreselectedSource(environment: Disp
 }
 
 export function shouldShowDesktopDownloadCta(environment: DisplayShareEnvironment): boolean {
-	return environment === 'web';
+	// KitsuLAN: карточка зовёт скачать приложение Fluxer — пока своих загрузок нет (appDownloads), её нет.
+	return KitsulanCapabilities.appDownloads && environment === 'web';
 }
 
 export function supportsDeviceScreenShare(): boolean {
