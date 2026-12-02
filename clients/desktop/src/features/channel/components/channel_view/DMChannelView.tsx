@@ -450,13 +450,16 @@ export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: D
 			);
 		}
 	}
+	// KitsuLAN: на телефоне звонок в личном — полоса с кнопкой, а не видео под шапкой: шапка поверх него
+	// (прозрачная до наведения) прятала «назад» и имя и перехватывала нажатие на «Открыть звонок».
+	const headerOverCall = showCompactVoiceView && !isMobileExperience;
 	const channelHeader = (
 		<div
 			ref={voiceCallChromeRef}
 			className={clsx(
 				showCallBackground && styles.voiceActiveHeaderWrapper,
-				showCompactVoiceView && styles.voiceActiveHeaderWrapperOverlay,
-				showCompactVoiceView && isCompactCallExpanded && styles.voiceActiveHeaderWrapperExpanded,
+				headerOverCall && styles.voiceActiveHeaderWrapperOverlay,
+				headerOverCall && isCompactCallExpanded && styles.voiceActiveHeaderWrapperExpanded,
 			)}
 			data-voice-call-header-pinned={isVoiceCallChromePinned ? 'true' : undefined}
 			data-flx="channel.channel-view.dm-channel-view.voice-active-header-wrapper"

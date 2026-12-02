@@ -28,8 +28,8 @@ import MediaEngine, {useMediaEngineVersion} from '@app/features/voice/engine/Med
 import {VOICE_CAMERA_USER_LIMIT_REACHED_DESCRIPTOR} from '@app/features/voice/engine/media_engine_facade/shared';
 import {useCameraUserCapBlocked} from '@app/features/voice/hooks/useCameraUserCapBlocked';
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';
+import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
 import VoiceSettings from '@app/features/voice/state/VoiceSettings';
-import {CallE2EEEmoji} from '@app/kitsulan/voice/e2ee/CallE2EEEmoji';
 import {
 	INCOMING_CALL_ACCEPT_ACTION_DESCRIPTOR,
 	INCOMING_CALL_IGNORE_ACTION_DESCRIPTOR,
@@ -162,6 +162,10 @@ export const DirectCallLobbyBottomSheet = observer(function DirectCallLobbyBotto
 		const isMobile = MobileLayout.isMobileLayout();
 		navigateToWithMobileHistory(Routes.dmChannel(channel.id), isMobile);
 		LayoutCommands.updateMobileLayoutState(false, true);
+		// KitsuLAN: и правда открыть звонок, как обещает кнопка: на телефоне личный канал вместо звонка
+		// показывает полосу «В звонке», а полный экран звонка открывается только этим флагом
+		// (`DMChannelView`, `dm-call:<канал>`).
+		VoiceCallFullscreen.open(`dm-call:${channel.id}`);
 	}, [channel.id, onClose]);
 	const handleDisconnect = useCallback(() => {
 		onClose();
@@ -301,9 +305,11 @@ export const DirectCallLobbyBottomSheet = observer(function DirectCallLobbyBotto
 				</div>
 				{callHeaderState.controlsVariant === 'inCall' && callHeaderState.isDeviceInRoomForChannelCall && (
 					<div className={styles.callPreview} data-flx="voice.direct-call-lobby-bottom-sheet.call-preview">
+						{/* KitsuLAN: превью — во всю высоту своей рамки, иначе оно нулевой высоты (`.callPreview`). */}
 						<CompactVoiceCallView
 							channel={channel}
 							hideHeader={true}
+							fillHeight={true}
 							data-flx="voice.direct-call-lobby-bottom-sheet.compact-voice-call-view"
 						/>
 					</div>
@@ -325,8 +331,6 @@ export const DirectCallLobbyBottomSheet = observer(function DirectCallLobbyBotto
 					onToggleCamera={handleToggleCamera}
 					onOpenVoiceSettings={handleOpenVoiceSettings}
 				/>
-				{/* KitsuLAN: 4 эмодзи сверки зашифрованного звонка и на телефоне (Ш7д). */}
-				{isConnected && <CallE2EEEmoji data-flx="voice.direct-call-lobby-bottom-sheet.call-e2ee-emoji" />}
 				{isConnected && (
 					<VoiceLobbyConnectionStats
 						data-flx="voice.direct-call-lobby-bottom-sheet"
