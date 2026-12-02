@@ -55,6 +55,7 @@ import PopoutWindowManager, {
 	isVoicePopoutSupported,
 } from '@app/features/voice/state/PopoutWindowManager';
 import {VOICE_CALL_DESCRIPTOR as VOICE_CALL_TITLE_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescriptors';
+import {CallE2EEEmoji} from '@app/kitsulan/voice/e2ee/CallE2EEEmoji';
 import {
 	ENTER_FULLSCREEN_DESCRIPTOR,
 	EXIT_FULLSCREEN_DESCRIPTOR,
@@ -473,6 +474,13 @@ export const CompactVoiceCallViewInner: React.FC<CompactVoiceCallViewProps> = ob
 				className={clsx(styles.controlBarSection, voiceCallStyles.voiceChrome, voiceCallStyles.voiceEdgeFadeBottom)}
 				data-flx="voice.compact-voice-call-view.compact-voice-call-view-inner.control-bar-section"
 			>
+				{/* KitsuLAN: на телефоне панели голоса нет — 4 эмодзи сверки над кнопками звонка (Ш7д). */}
+				{isMobile && (
+					<CallE2EEEmoji
+						floating
+						data-flx="voice.compact-voice-call-view.compact-voice-call-view-inner.call-e2ee-emoji"
+					/>
+				)}
 				<div
 					className={styles.controlBarInner}
 					data-flx="voice.compact-voice-call-view.compact-voice-call-view-inner.control-bar-inner"

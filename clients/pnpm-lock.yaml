@@ -974,6 +974,8 @@ importers:
 
   desktop/pkgs/kitsulan_client_core: {}
 
+  desktop/pkgs/kitsulan_e2e: {}
+
   desktop/pkgs/libfluxcore: {}
 
   desktop/pkgs/livekit-client:

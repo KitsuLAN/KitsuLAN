@@ -35,6 +35,7 @@ import {
 	VOICE_UNDEAFEN_DESCRIPTOR,
 } from '@app/features/voice/utils/VoiceMessageDescriptors';
 import {isVoicePermissionMuteActive} from '@app/features/voice/utils/VoicePermissionUtils';
+import {CallE2EEEmoji} from '@app/kitsulan/voice/e2ee/CallE2EEEmoji';
 import {
 	CAMERA_OFF_DESCRIPTOR,
 	CONNECTION_ID_DESCRIPTOR,
@@ -242,6 +243,8 @@ export const VoiceLobbyBottomSheet = observer(function VoiceLobbyBottomSheet({
 					onToggleCamera={handleToggleCamera}
 					onOpenVoiceSettings={handleOpenVoiceSettings}
 				/>
+				{/* KitsuLAN: 4 эмодзи сверки зашифрованного звонка и на телефоне (Ш7д). */}
+				{isConnected && <CallE2EEEmoji data-flx="voice.voice-lobby-bottom-sheet.call-e2ee-emoji" />}
 				{isConnected && (
 					<VoiceLobbyConnectionStats
 						data-flx="voice.voice-lobby-bottom-sheet"

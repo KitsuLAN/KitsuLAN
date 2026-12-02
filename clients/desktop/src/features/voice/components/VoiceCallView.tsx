@@ -75,6 +75,7 @@ import VoiceCallLayout from '@app/features/voice/state/VoiceCallLayout';
 import {hasValidRoomForVoiceCallContext} from '@app/features/voice/utils/VoiceCallContext';
 import {VOICE_CALL_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescriptors';
 import {parseVoiceParticipantIdentity} from '@app/features/voice/utils/VoiceParticipantIdentity';
+import {CallE2EEEmoji} from '@app/kitsulan/voice/e2ee/CallE2EEEmoji';
 import {
 	DISCONNECTED_DESCRIPTOR,
 	ENTER_FULLSCREEN_DESCRIPTOR,
@@ -670,6 +671,10 @@ const VoiceCallViewInner = observer(
 						className={clsx(styles.controlBarContainer, styles.voiceChrome, styles.voiceEdgeFadeBottom)}
 						data-flx="voice.voice-call-view.voice-call-view-inner.control-bar-container"
 					>
+						{/* KitsuLAN: на телефоне панели голоса нет — 4 эмодзи сверки над кнопками звонка (Ш7д). */}
+						{isMobile && (
+							<CallE2EEEmoji floating data-flx="voice.voice-call-view.voice-call-view-inner.call-e2ee-emoji" />
+						)}
 						<VoiceControlBar data-flx="voice.voice-call-view.voice-call-view-inner.voice-control-bar" />
 					</div>
 					<VoiceCallCornerControls
