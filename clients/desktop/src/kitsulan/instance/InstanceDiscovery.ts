@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {rememberInstanceFiles} from '@app/kitsulan/instance/InstanceFiles';
+import {rememberInstancePasskeys} from '@app/kitsulan/instance/InstancePasskeys';
 import {rememberInstanceVoice} from '@app/kitsulan/instance/InstanceVoice';
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {
@@ -37,6 +38,7 @@ export async function discoverKitsulanInstance(
 	const info = await api.instance.getInstanceInfo({}, {signal});
 	rememberInstanceFiles(base, info.filesUrl, Number(info.limits?.largeAttachmentBytes ?? 0n), info.publicFiles);
 	rememberInstanceVoice(base, info.limits?.maxVoiceBitrate ?? 0);
+	rememberInstancePasskeys(base, info.instance?.passkeys ?? false);
 	return {url: base, info, document: parseInstanceDiscoveryDocument(fluxerDocument(base, info))};
 }
 

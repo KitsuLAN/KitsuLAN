@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {currentFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
+import {currentPasskeys} from '@app/kitsulan/instance/InstancePasskeys';
 
 /**
  * Чего ядро KitsuLAN пока не умеет (Р58, Р62): фичи Fluxer, которые не вырезаны, а спрятаны до
@@ -51,8 +52,16 @@ export const KitsulanCapabilities = {
 	dmPrivacy: false,
 	/** Второй фактор — код из приложения-аутентификатора (Ш5.5а, Р153). */
 	totp: true,
-	/** Passkey — вход и второй фактор (Р29, Ш5.5). */
-	passkeys: false,
+	/**
+	 * Passkey (Р29, Ш5.5): вход без имени пользователя, подтверждение действий и смена забытого пароля.
+	 * Есть, когда инстанс с именем в DNS и это не окно Tauri (`InstancePasskeys`); вторым фактором поверх
+	 * пароля ключ не бывает (Р315).
+	 */
+	get passkeys(): boolean {
+		return currentPasskeys();
+	},
+	/** Ключ вторым фактором поверх пароля (переключатель Fluxer): у KitsuLAN ключ — сам способ входа (Р315). */
+	passkeySecondFactor: false,
 	/**
 	 * Вход с другого устройства (Р29, Ш5.5): новое показывает код и QR, устройство с сессией подтверждает.
 	 * Экраны «handoff» Fluxer без Electron.

@@ -8,7 +8,7 @@ import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {idOrNull, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {directChannel, type GuildParts, guildReadyData} from '@app/kitsulan/gateway/translate/Guild';
 import {guildSettingsList} from '@app/kitsulan/gateway/translate/Settings';
-import {selfUser, unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
+import {selfUser, unknownUser, userCard, webAuthnCredential} from '@app/kitsulan/gateway/translate/User';
 import {hex, id} from '@app/kitsulan/rest/Convert';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
@@ -92,5 +92,7 @@ export function readyPayload(synced: Synced, deviceLocale: string): ReadyPayload
 		})),
 		user_guild_settings: guildSettingsList(synced.notificationSettings),
 		user_settings: accountSettings(synced.userSettings, deviceLocale),
+		// Свои ключи доступа (Ш5.5) — список в настройках безопасности.
+		webauthn_credentials: synced.passkeys.map(webAuthnCredential),
 	};
 }

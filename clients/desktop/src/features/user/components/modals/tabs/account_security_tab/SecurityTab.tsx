@@ -461,7 +461,8 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 							</AccountSecurityRow>
 						);
 					})}
-					{passkeys.length > 0 && (
+					{/* KitsuLAN: ключ — способ входа, вторым фактором поверх пароля не бывает (Р315). */}
+					{passkeys.length > 0 && KitsulanCapabilities.passkeySecondFactor && (
 						<AccountSecuritySwitchRow data-flx="user.account-security-tab.security-tab.passkey-two-factor-row">
 							<Switch
 								label={<Trans>Require a passkey as your second factor</Trans>}
