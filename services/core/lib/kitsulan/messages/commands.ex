@@ -110,7 +110,7 @@ defmodule Kitsulan.Messages.Commands do
         updated = Store.with_reactors(updated)
         people = people(state, [updated])
 
-        {:ok, %{message: updated, pts: pts, applied: true}, state,
+        {:ok, %{message: updated, pts: pts, applied: true, replies: people.replies}, state,
          [{:message_updated, updated, pts, people}]}
       end
     end
@@ -326,12 +326,15 @@ defmodule Kitsulan.Messages.Commands do
         {message, pts}
       end)
 
+    people = people(state, [message])
+
     events = [
-      {:message_created, message, pts, people(state, [message])},
+      {:message_created, message, pts, people},
       {:read_states_changed, channel_id, [actor | notified]}
     ]
 
-    {:ok, %{message: message, pts: pts}, state, events}
+    # Превью ответа — и событию, и ответу команды: второй раз его не читают.
+    {:ok, %{message: message, pts: pts, replies: people.replies}, state, events}
   end
 
   # --- Поиск (Р309) ---

@@ -57,13 +57,22 @@ defmodule Kitsulan.Files.Placement do
           rule_id: pos_integer()
         }
 
-  @doc "Правила и их версия; встроенные — первыми."
+  @policy_key {:placement, :policy}
+
+  @doc "Правила и их версия; встроенные — первыми. Из кеша (Р311), сброс — при сохранении."
   @spec get() :: %{version: non_neg_integer(), rules: [map()]}
   def get do
-    case Repo.one(from p in "placement_policy", where: p.id == 1, select: {p.version, p.rules}) do
-      {version, rules} -> %{version: version, rules: with_builtins(rules)}
-      nil -> %{version: 0, rules: @builtins}
-    end
+    {:ok, policy} =
+      Kitsulan.Cache.fetch(@policy_key, fn ->
+        case Repo.one(
+               from p in "placement_policy", where: p.id == 1, select: {p.version, p.rules}
+             ) do
+          {version, rules} -> {:ok, %{version: version, rules: with_builtins(rules)}}
+          nil -> {:ok, %{version: 0, rules: @builtins}}
+        end
+      end)
+
+    policy
   end
 
   # Встроенные правила есть всегда — первыми, с теми действиями, что задал администратор.
@@ -106,6 +115,10 @@ defmodule Kitsulan.Files.Placement do
 
           %{version: version, rules: with_builtins(rules)}
         end
+      end)
+      |> tap(fn
+        {:ok, _} -> Kitsulan.Cache.invalidate(@policy_key)
+        _ -> :ok
       end)
     end
   end

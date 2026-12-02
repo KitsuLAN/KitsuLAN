@@ -28,6 +28,16 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
   setup [:put_client_ip, :reset_runtime, :gateway_world]
 
   setup do
+    # Как в работе: кеш включён (Р311); в тестах он выключен по умолчанию.
+    previous = Application.get_env(:kitsulan, Kitsulan.Cache, [])
+    Application.put_env(:kitsulan, Kitsulan.Cache, enabled: true)
+    Kitsulan.Cache.clear()
+
+    on_exit(fn ->
+      Application.put_env(:kitsulan, Kitsulan.Cache, previous)
+      Kitsulan.Cache.clear()
+    end)
+
     {:ok, log} = Agent.start_link(fn -> [] end)
     id = "bench-#{System.unique_integer([:positive])}"
 

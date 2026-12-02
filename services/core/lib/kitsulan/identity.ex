@@ -29,6 +29,8 @@ defmodule Kitsulan.Identity do
   # identity.v1.UserFlag: бит N — значение N перечисления.
   @admin_flag Bitwise.bsl(1, 2)
   @last_seen_step_s 60
+  # Сессия в кеше (Р311): дольше — только если сброс где-то забыт.
+  @session_cache_ms :timer.minutes(5)
 
   @type device_attrs :: %{name: String.t(), client_kind: atom(), client_version: String.t()}
   @type session :: %{device: Device.t(), token: String.t()}
@@ -222,27 +224,49 @@ defmodule Kitsulan.Identity do
 
   # --- Сессии и устройства ---
 
-  @doc "Сессия по токену: действующее устройство и его пользователь."
+  @doc """
+  Сессия по токену: действующее устройство и его пользователь. Из кеша (Р311) на 5 минут; отзыв
+  устройства (`announce_revoked/1`) и изменение пользователя (`user_changed/1`) сбрасывают её сразу.
+  """
   @spec authenticate(String.t()) :: {:ok, %{user: User.t(), device: Device.t()}} | :error
   def authenticate(token) do
+    hash = Secret.hash(token)
+
+    case Kitsulan.Cache.fetch({:session, hash}, fn -> load_session(hash) end,
+           ttl: @session_cache_ms,
+           deps: fn {device, user} -> [{:device, device.id}, {:user, user.id}] end
+         ) do
+      {:ok, {device, user}} ->
+        touch_device(device)
+        {:ok, %{user: user, device: device}}
+
+      :none ->
+        :error
+    end
+  end
+
+  defp load_session(hash) do
     query =
       from d in Device,
         join: u in User,
         on: u.id == d.user_id,
-        where: d.token_hash == ^Secret.hash(token) and is_nil(d.revoked_at),
+        where: d.token_hash == ^hash and is_nil(d.revoked_at),
         # Отключённый (Р125): его устройства и так отозваны — здесь на случай гонки.
         where: is_nil(u.deactivated_at),
         select: {d, u}
 
     case Repo.one(query) do
-      {device, user} ->
-        touch_device(device)
-        {:ok, %{user: user, device: device}}
-
-      nil ->
-        :error
+      {device, user} -> {:ok, {device, user}}
+      nil -> :none
     end
   end
+
+  @doc """
+  Строка пользователя изменилась (профиль, отключение, права, удаление) — сессии в кеше перечитают её.
+  Звать после фиксации записи.
+  """
+  @spec user_changed(non_neg_integer()) :: :ok
+  def user_changed(user_id), do: Kitsulan.Cache.invalidate_dep({:user, user_id})
 
   @doc """
   Закрыть все сессии человека (Ш9а): устройства отозваны, сокеты шлюза закрываются с кодом 4009.
@@ -425,8 +449,12 @@ defmodule Kitsulan.Identity do
           end)
         end)
         |> case do
-          {:ok, user, _version} -> {:ok, user}
-          {:error, changeset} -> {:error, account_error(:user, changeset)}
+          {:ok, user, _version} ->
+            user_changed(user.id)
+            {:ok, user}
+
+          {:error, changeset} ->
+            {:error, account_error(:user, changeset)}
         end
 
       error ->
@@ -717,18 +745,22 @@ defmodule Kitsulan.Identity do
     )
   end
 
-  # Отметку «последний раз видели» пишем не чаще раза в минуту.
+  # Отметку «последний раз видели» пишем не чаще раза в минуту. Устройство из кеша сессий — со старой
+  # отметкой, поэтому раз в минуту считает `RateLimit`, а не строка.
   defp touch_device(%Device{id: id, user_id: user_id, last_seen_at: last_seen_at}) do
     now = DateTime.utc_now()
 
-    if DateTime.diff(now, last_seen_at) >= @last_seen_step_s do
+    if DateTime.diff(now, last_seen_at) >= @last_seen_step_s and
+         Kitsulan.RateLimit.hit({:device_seen, id}, 1, @last_seen_step_s * 1000) == :ok do
       Repo.update_all(from(d in Device, where: d.id == ^id), set: [last_seen_at: now])
       Repo.update_all(from(u in User, where: u.id == ^user_id), set: [last_active_at: now])
     end
   end
 
-  # Сессия шлюза отозванного устройства закрывается с кодом 4009.
+  # Сессия шлюза отозванного устройства закрывается с кодом 4009; сессия в кеше (Р311) — сбрасывается.
+  # Зовут после записи отзыва.
   defp announce_revoked(device_id) do
+    Kitsulan.Cache.invalidate_dep({:device, device_id})
     Phoenix.PubSub.broadcast(Kitsulan.PubSub, "device:#{device_id}", :device_revoked)
   end
 

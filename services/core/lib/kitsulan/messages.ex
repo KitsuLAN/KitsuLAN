@@ -52,8 +52,19 @@ defmodule Kitsulan.Messages do
   Кому принадлежит канал (Р90): id сообщества или 0 — личный. Запросы
   сообщений несут только канал; удалённого канала (Р85) уже нет.
   """
+  #
+  # Из кеша (Р311), без сброса: сообщество канала не меняется. Удалённый канал по старому маршруту
+  # дойдёт до процесса сообщества, и тот ответит «канала нет»; новый канал до фиксации никому не
+  # известен — «нет такого» под его id не запомнится. Отсутствие помнится 30 с.
   @spec route(non_neg_integer()) :: {:ok, non_neg_integer()} | {:error, Error.t()}
   def route(channel_id) do
+    case Kitsulan.Cache.fetch({:route, channel_id}, fn -> load_route(channel_id) end) do
+      {:ok, guild_id} -> {:ok, guild_id}
+      :none -> {:error, Error.new(:not_found, "канал не найден")}
+    end
+  end
+
+  defp load_route(channel_id) do
     query =
       from s in Stream,
         left_join: c in GuildChannel,
@@ -64,7 +75,7 @@ defmodule Kitsulan.Messages do
     case Repo.one(query) do
       {:direct, _, _} -> {:ok, 0}
       {:guild, guild_id, nil} -> {:ok, guild_id}
-      _ -> {:error, Error.new(:not_found, "канал не найден")}
+      _ -> :none
     end
   end
 
@@ -493,8 +504,12 @@ defmodule Kitsulan.Messages do
 
   def ack_read(guild_id, viewer, channel_id, message_id) do
     with {:ok, {member, filter}} <- reader(guild_id, viewer, channel_id) do
-      # Чьи сообщения не в счёт — читается здесь, не в процессе гильдии.
-      filter = Map.put(filter, :blocked, Relationships.blocked_ids(viewer))
+      # Чьи сообщения не в счёт — читается здесь, не в процессе гильдии. В личном канале в счёт всё
+      # непрочитанное (`all_unread`), блокировки не нужны.
+      filter =
+        if guild_id == 0,
+          do: filter,
+          else: Map.put(filter, :blocked, Relationships.blocked_ids(viewer))
 
       owner = if guild_id == 0, do: nil, else: guild_id
 

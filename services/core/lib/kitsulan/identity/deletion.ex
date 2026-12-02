@@ -123,7 +123,9 @@ defmodule Kitsulan.Identity.Deletion do
 
         case owned_guild_ids(user_id) do
           [] ->
-            tombstone(user)
+            result = tombstone(user)
+            Identity.user_changed(user_id)
+            result
 
           owned ->
             Logger.warning("удаление #{user_id} отложено: владеет сообществами #{inspect(owned)}")
