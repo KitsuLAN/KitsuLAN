@@ -191,6 +191,40 @@ defmodule KitsulanWeb.VoiceTest do
     assert seen.state.user_id == ctx.user_id and seen.state.watching == []
   end
 
+  test "сняли право на камеру или показ экрана — флаг гаснет у всех (Ш7г)",
+       %{conn: conn, port: port} = ctx do
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+
+    {fox, server, _} = enter(fox, ctx, ctx.voice, port)
+    {owner, _} = voice_state(owner)
+    _fox = join(fox, ctx, ctx.voice, server.connection_id, self_video: true, self_stream: true)
+    {owner, on} = voice_state(owner)
+    assert on.state.self_video and on.state.self_stream
+
+    deny = fn rights ->
+      %G.SetPermissionOverwriteRequest{
+        guild_id: ctx.guild_id,
+        channel_id: ctx.voice,
+        overwrite: %G.PermissionOverwrite{
+          target: :OVERWRITE_TARGET_ROLE,
+          target_id: ctx.guild_id,
+          deny: Permissions.mask(rights)
+        }
+      }
+    end
+
+    {:ok, _} = call(conn, @guilds, "SetPermissionOverwrite", deny.([:video]), token: ctx.owner)
+    {owner, off} = voice_state(owner)
+    assert {off.state.self_video, off.state.self_stream} == {false, true}
+
+    {:ok, _} =
+      call(conn, @guilds, "SetPermissionOverwrite", deny.([:video, :stream]), token: ctx.owner)
+
+    {_owner, off} = voice_state(owner)
+    assert {off.state.self_video, off.state.self_stream} == {false, false}
+  end
+
   test "отказы: голос не настроен, нет права, канал полон; модератор входит в полный",
        %{conn: conn, port: port} = ctx do
     {fox, _, _} = sync(port, ctx.user)

@@ -442,8 +442,9 @@ defmodule Kitsulan.Voice.Connections do
 
   @doc """
   После команды места: права подключений пересчитать. Место больше не пускает — отключить;
-  изменились права — `UpdateParticipant`; изменилось видимое (заглушён модератором, нет права
-  говорить) — разослать.
+  изменились права — `UpdateParticipant`; снято право на камеру или показ экрана — их флаги гаснут
+  (Ш7г): LiveKit дорожку снимет сам, а значок не должен висеть до нового кадра клиента; изменилось
+  видимое (заглушён модератором, нет права говорить, флаги) — разослать.
   """
   @spec recheck(Kitsulan.Voice.Place.state(), module()) :: Kitsulan.Voice.Place.state()
   def recheck(state, place) do
@@ -451,16 +452,27 @@ defmodule Kitsulan.Voice.Connections do
       if place.admits?(state, conn.user_id, conn.channel_id) do
         grant = place.grant(state, conn.user_id, conn.channel_id)
         if conn.confirmed and grant != conn.grant, do: push_grant(state, place, conn, grant)
-        conn = %{conn | grant: grant}
-        state = put(state, conn)
+        updated = %{conn | grant: grant} |> drop_lost_flags(grant)
+        state = put(state, updated)
 
-        if conn.confirmed and shown(place.view(state, conn)) != conn.shown,
-          do: broadcast(state, place, conn),
-          else: state
+        if updated.confirmed and
+             (shown(place.view(state, updated)) != updated.shown or
+                self_flags(updated) != self_flags(conn)),
+           do: broadcast(state, place, updated),
+           else: state
       else
         drop(state, place, conn.connection_id, :ended)
       end
     end)
+  end
+
+  # Камера и показ экрана без права на них — выключены.
+  defp drop_lost_flags(conn, %{sources: sources}) do
+    %{
+      conn
+      | self_video: conn.self_video and :camera in sources,
+        self_stream: conn.self_stream and :screen_share in sources
+    }
   end
 
   defp push_grant(state, place, conn, grant) do
