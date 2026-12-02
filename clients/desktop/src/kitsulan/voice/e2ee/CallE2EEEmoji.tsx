@@ -25,17 +25,26 @@ const VERIFYING_DESCRIPTOR = msg({
 });
 
 /**
- * `floating` — поверх экрана звонка над кнопками (телефон: панели голоса там нет); иначе — строкой в
- * панели голоса.
+ * Где показать (на телефоне панели голоса нет): `panel` — строкой в панели голоса, `floating` — поверх
+ * экрана звонка над кнопками, `header` — в шапке экрана звонка.
  */
-export const CallE2EEEmoji = observer(function CallE2EEEmoji({floating = false}: {floating?: boolean}) {
+export const CallE2EEEmoji = observer(function CallE2EEEmoji({
+	place = 'panel',
+}: {
+	place?: 'panel' | 'floating' | 'header';
+}) {
 	const {i18n} = useLingui();
 	if (!CallE2EE.encrypted) return null;
 	const emoji = CallE2EE.emoji;
 	return (
 		<Tooltip text={i18n._(VERIFY_HINT_DESCRIPTOR)} position="top" data-flx="kitsulan.voice.call-e2ee-emoji.tooltip">
 			<div
-				className={clsx(styles.row, floating && styles.floating, emoji === null && styles.pending)}
+				className={clsx(
+					styles.row,
+					place === 'floating' && styles.floating,
+					place === 'header' && styles.header,
+					emoji === null && styles.pending,
+				)}
 				role="status"
 				data-flx="kitsulan.voice.call-e2ee-emoji.row"
 			>

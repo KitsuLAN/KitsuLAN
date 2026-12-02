@@ -32,4 +32,6 @@
 	background-color: #000;
 	border-radius: var(--radius-lg);
 	overflow: hidden;
+	/* KitsuLAN: своя высота у рамки превью — без неё звонок в шторке нулевой высоты. */
+	height: 14rem;
 }

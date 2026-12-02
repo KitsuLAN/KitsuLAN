@@ -477,7 +477,7 @@ export const CompactVoiceCallViewInner: React.FC<CompactVoiceCallViewProps> = ob
 				{/* KitsuLAN: на телефоне панели голоса нет — 4 эмодзи сверки над кнопками звонка (Ш7д). */}
 				{isMobile && (
 					<CallE2EEEmoji
-						floating
+						place="floating"
 						data-flx="voice.compact-voice-call-view.compact-voice-call-view-inner.call-e2ee-emoji"
 					/>
 				)}

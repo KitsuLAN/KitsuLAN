@@ -25,6 +25,10 @@
 	white-space: nowrap;
 }
 
+.header {
+	padding: 0 0.25rem;
+}
+
 .lock {
 	flex-shrink: 0;
 }

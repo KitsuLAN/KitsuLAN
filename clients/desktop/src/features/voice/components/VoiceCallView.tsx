@@ -613,6 +613,10 @@ const VoiceCallViewInner = observer(
 									{connectionStateText}
 								</div>
 							)}
+							{/* KitsuLAN: на телефоне панели голоса нет — 4 эмодзи сверки в шапке звонка (Ш7д). */}
+							{isMobile && (
+								<CallE2EEEmoji place="header" data-flx="voice.voice-call-view.voice-call-view-inner.call-e2ee-emoji" />
+							)}
 							{statsButton}
 							{isMobile && (
 								<ChannelHeaderIcon
@@ -671,10 +675,6 @@ const VoiceCallViewInner = observer(
 						className={clsx(styles.controlBarContainer, styles.voiceChrome, styles.voiceEdgeFadeBottom)}
 						data-flx="voice.voice-call-view.voice-call-view-inner.control-bar-container"
 					>
-						{/* KitsuLAN: на телефоне панели голоса нет — 4 эмодзи сверки над кнопками звонка (Ш7д). */}
-						{isMobile && (
-							<CallE2EEEmoji floating data-flx="voice.voice-call-view.voice-call-view-inner.call-e2ee-emoji" />
-						)}
 						<VoiceControlBar data-flx="voice.voice-call-view.voice-call-view-inner.voice-control-bar" />
 					</div>
 					<VoiceCallCornerControls
