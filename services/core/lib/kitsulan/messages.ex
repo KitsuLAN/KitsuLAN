@@ -348,14 +348,189 @@ defmodule Kitsulan.Messages do
   """
   def histories(viewer, requests) do
     with :ok <- check_histories(requests) do
+      routes = Map.new(requests, fn {channel_id, _, _} -> {channel_id, route(channel_id)} end)
+      allowed = allowed(viewer, routes)
+
+      pages =
+        pages(
+          for {channel_id, anchor, limit} <- requests,
+              Map.get(allowed, channel_id) == :ok,
+              do: {channel_id, anchor, clamp(limit, @history_default, @history_max)}
+        )
+
+      messages =
+        pages |> Map.values() |> Enum.flat_map(&elem(&1, 0)) |> Store.with_reactions(viewer)
+
+      replies = Store.replies(messages)
+      users = messages |> Store.user_ids(replies) |> Store.users() |> Map.new(&{&1.id, &1})
+      members = members(routes, allowed, Map.keys(users))
+      states = channel_states(Map.keys(pages))
+      by_channel = Enum.group_by(messages, & &1.channel_id)
+
       {:ok,
-       Enum.map(requests, fn {channel_id, anchor, limit} ->
-         with {:ok, guild_id} <- route(channel_id),
-              {:ok, page} <- history(guild_id, viewer, channel_id, anchor, limit),
-              do: {:ok, {guild_id, page}}
+       Enum.map(requests, fn {channel_id, _anchor, _limit} ->
+         with {:ok, guild_id} <- routes[channel_id],
+              :ok <- allowed[channel_id] do
+           {_messages, has_older, has_newer} = pages[channel_id]
+           page_messages = Map.get(by_channel, channel_id, [])
+           page_replies = Map.take(replies, Enum.map(page_messages, & &1.reply_to_id))
+           user_ids = Store.user_ids(page_messages, page_replies)
+
+           {:ok,
+            {guild_id,
+             %{
+               has_older: has_older,
+               has_newer: has_newer,
+               messages: page_messages,
+               replies: page_replies,
+               users: users |> Map.take(user_ids) |> Map.values(),
+               members: members |> Map.get(guild_id, %{}) |> Map.take(user_ids) |> Map.values(),
+               state: states[channel_id] || empty_state(channel_id)
+             }}}
+         end
        end)}
     end
   end
+
+  # Права пачки: по вызову процесса на сообщество (а не на канал), личные каналы — каждый у своего.
+  defp allowed(viewer, routes) do
+    routes
+    |> Enum.flat_map(fn
+      {channel_id, {:ok, guild_id}} -> [{guild_id, channel_id}]
+      _ -> []
+    end)
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.flat_map(fn
+      {0, channel_ids} ->
+        for channel_id <- channel_ids do
+          case access(0, viewer, channel_id, []) do
+            {:ok, _} -> {channel_id, :ok}
+            {:error, _} = error -> {channel_id, error}
+          end
+        end
+
+      {guild_id, channel_ids} ->
+        result =
+          Server.run(guild_id, fn state ->
+            {:ok,
+             Map.new(
+               channel_ids,
+               &{&1, Commands.require_channel(state, viewer, &1, [:view_channel, :read_history])}
+             ), state, []}
+          end)
+
+        case result do
+          {:ok, checks} -> Map.to_list(checks)
+          {:error, _} = error -> Enum.map(channel_ids, &{&1, error})
+        end
+    end)
+    |> Map.new()
+  end
+
+  # Страницы всех каналов пачки — одним запросом (Р311 шаг 5): по каналу две стороны от якоря — старше
+  # (по убыванию id) и новее (по возрастанию), с запасом в одно сообщение, чтобы знать, есть ли ещё; как
+  # `page/3` у одного канала. Ответ — `%{канал => {сообщения по возрастанию, есть старше, есть новее}}`.
+  @max_id 9_223_372_036_854_775_807
+
+  defp pages([]), do: %{}
+
+  defp pages(wanted) do
+    bounds =
+      Enum.map(wanted, fn {channel_id, anchor, limit} -> {channel_id, sides(anchor, limit)} end)
+
+    %{columns: [_side | columns], rows: rows} =
+      Repo.query!(
+        """
+        SELECT r.side, v.* FROM unnest($1::bigint[], $2::bigint[], $3::int[], $4::bigint[], $5::int[])
+          AS c(id, older_than, older_limit, newer_than, newer_limit)
+        CROSS JOIN LATERAL (
+          (SELECT 0 AS side, o.id FROM messages o
+           WHERE o.channel_id = c.id AND o.id < c.older_than ORDER BY o.id DESC LIMIT c.older_limit)
+          UNION ALL
+          (SELECT 1 AS side, n.id FROM messages n
+           WHERE n.channel_id = c.id AND n.id > c.newer_than ORDER BY n.id ASC LIMIT c.newer_limit)
+        ) r
+        JOIN message_views v ON v.channel_id = c.id AND v.id = r.id
+        """,
+        bounds
+        |> Enum.map(fn {channel_id, {ot, ol, nt, nl}} -> [channel_id, ot, ol, nt, nl] end)
+        |> Enum.zip_with(& &1)
+      )
+
+    # Сначала id по таблице, потом представление — только для отобранных: иначе на небольшом канале
+    # Postgres сортирует все его сообщения и собирает упоминания, реакции и вложения каждого.
+    sides =
+      rows
+      |> Enum.group_by(
+        fn [side, channel_id | _] -> {channel_id, side} end,
+        fn [_side | values] -> Repo.load(Message, {columns, values}) end
+      )
+      |> Map.new(fn
+        {{_, 0} = key, older} -> {key, Enum.sort_by(older, & &1.id, :desc)}
+        {{_, 1} = key, newer} -> {key, Enum.sort_by(newer, & &1.id, :asc)}
+      end)
+
+    Map.new(wanted, fn {channel_id, anchor, limit} ->
+      older = Map.get(sides, {channel_id, 0}, [])
+      newer = Map.get(sides, {channel_id, 1}, [])
+      {channel_id, window(anchor, limit, older, newer)}
+    end)
+  end
+
+  # Границы сторон: `{старше чем, сколько, новее чем, сколько}`; 0 — сторона не нужна, 1 — только узнать,
+  # есть ли там что-то.
+  defp sides(nil, limit), do: {@max_id, limit + 1, @max_id, 0}
+  defp sides({:before_id, id}, limit), do: {id, limit + 1, id - 1, 1}
+  defp sides({:after_id, id}, limit), do: {id + 1, 1, id, limit + 1}
+
+  defp sides({:around_id, id}, limit) do
+    half = div(limit, 2)
+    {id, half + 1, id - 1, limit - half + 1}
+  end
+
+  defp window(nil, limit, older, _newer),
+    do: {older |> Enum.take(limit) |> Enum.reverse(), length(older) > limit, false}
+
+  defp window({:before_id, _}, limit, older, newer),
+    do: {older |> Enum.take(limit) |> Enum.reverse(), length(older) > limit, newer != []}
+
+  defp window({:after_id, _}, limit, older, newer),
+    do: {Enum.take(newer, limit), older != [], length(newer) > limit}
+
+  defp window({:around_id, _}, limit, older, newer) do
+    half = div(limit, 2)
+
+    {(older |> Enum.take(half) |> Enum.reverse()) ++ Enum.take(newer, limit - half),
+     length(older) > half, length(newer) > limit - half}
+  end
+
+  # Участники сообществ пачки среди людей: по вызову процесса на сообщество.
+  defp members(routes, allowed, user_ids) do
+    for {channel_id, {:ok, guild_id}} <- routes,
+        guild_id != 0,
+        allowed[channel_id] == :ok,
+        uniq: true do
+      guild_id
+    end
+    |> Map.new(fn guild_id ->
+      case Server.run(guild_id, fn state ->
+             {:ok, Map.take(state.members, user_ids), state, []}
+           end) do
+        {:ok, members} -> {guild_id, members}
+        {:error, _} -> {guild_id, %{}}
+      end
+    end)
+  end
+
+  defp channel_states([]), do: %{}
+
+  defp channel_states(channel_ids),
+    do:
+      Repo.all(from s in ChannelState, where: s.channel_id in ^channel_ids)
+      |> Map.new(&{&1.channel_id, &1})
+
+  defp empty_state(channel_id),
+    do: %ChannelState{channel_id: channel_id, pts: 0, last_message_id: 0}
 
   defp check_histories(requests) do
     channels = Enum.map(requests, &elem(&1, 0))

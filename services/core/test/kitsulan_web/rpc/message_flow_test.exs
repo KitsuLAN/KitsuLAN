@@ -511,6 +511,29 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     assert owner_id == ctx.owner_id
   end
 
+  # Р311 шаг 5: пачка читает страницы всех каналов одним запросом — окна те же, что у истории канала.
+  test "окна пачки историй — как у истории канала при любом якоре", %{conn: conn} = ctx do
+    sent =
+      for n <- 1..10, do: elem(send_message(conn, ctx, ctx.owner, "#{n}"), 1).message.message_id
+
+    middle = Enum.at(sent, 4)
+
+    for anchor <- [nil, {:before_id, middle}, {:after_id, middle}, {:around_id, middle}],
+        limit <- [3, 4, 50] do
+      single = %M.GetHistoryRequest{channel_id: ctx.channel_id, anchor: anchor, limit: limit}
+      {:ok, one} = call(conn, @messages, "GetHistory", single, token: ctx.user)
+
+      {:ok, %{channels: [%{result: {:page, batch}}]}} =
+        call(conn, @messages, "GetHistories", %M.GetHistoriesRequest{requests: [single]},
+          token: ctx.user
+        )
+
+      assert {Enum.map(batch.messages, & &1.message_id), batch.has_older, batch.has_newer} ==
+               {Enum.map(one.messages, & &1.message_id), one.has_older, one.has_newer},
+             "#{inspect(anchor)}, #{limit}"
+    end
+  end
+
   test "пачка историй проверяется целиком", %{conn: conn} = ctx do
     histories = fn requests ->
       call(conn, @messages, "GetHistories", %M.GetHistoriesRequest{requests: requests},
