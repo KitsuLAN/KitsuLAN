@@ -36,6 +36,13 @@ defmodule Kitsulan.Repo.Migrations.Identity do
 
     create unique_index(:users, [:username])
 
+    # Имя — без учёта регистра (Р11, Р312): ядро хранит его в нижнем регистре, база это проверяет, так
+    # что «Fox» и «fox» — одно имя и в обход ядра. Удалённая учётная запись — `deleted-<id>`: дефиса в
+    # живых именах нет, ни с кем не совпадёт (Р77).
+    create constraint(:users, :username_form,
+             check: "username ~ '^[a-z0-9._]{2,32}$' OR username ~ '^deleted-[0-9]+$'"
+           )
+
     # Способы входа и восстановления; пароль — не больше одного.
     create table(:credentials, primary_key: false) do
       add :id, :bigint, primary_key: true
