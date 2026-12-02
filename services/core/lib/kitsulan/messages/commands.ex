@@ -97,14 +97,12 @@ defmodule Kitsulan.Messages.Commands do
       else
         mentions = Mentions.parse(content, state, actor, channel_id)
 
-        {:ok, {updated, pts}} =
-          Repo.transaction(fn ->
-            Store.update!(message, content, issued,
-              mention_user_ids: mentions.user_ids,
-              mention_role_ids: mentions.role_ids,
-              mention_everyone: mentions.everyone
-            )
-          end)
+        {updated, pts} =
+          Store.update!(message, content, issued,
+            mention_user_ids: mentions.user_ids,
+            mention_role_ids: mentions.role_ids,
+            mention_everyone: mentions.everyone
+          )
 
         # Сводка реакций уходит с правкой; «сам» каждому — в рассылке.
         updated = Store.with_reactors(updated)
@@ -150,12 +148,8 @@ defmodule Kitsulan.Messages.Commands do
         true ->
           ids = Enum.map(found, & &1.id)
 
-          # Ссылки на вложения снимаются той же транзакцией — через очередь (Р205).
-          {:ok, pts} =
-            Repo.transaction(fn ->
-              Kitsulan.Files.release!(Enum.flat_map(found, &Store.files/1))
-              Store.delete!(channel_id, ids)
-            end)
+          # Ссылки на вложения и картинки превью снимает та же функция — через очередь (Р205).
+          pts = Store.delete!(channel_id, ids)
 
           {:ok, pts, state, [{:messages_deleted, channel_id, ids, pts}]}
       end
