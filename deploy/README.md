@@ -152,7 +152,7 @@ curl http://localhost:4000/health     # версия, коммит, база
 
 ## Состав
 
-- **postgres** — база ядра.
+- **postgres** — база ядра: свой образ без оболочки, с поиском `pg_search` (раздел «База»).
 - **core** — ядро (Elixir): вход, сообщества, сообщения, шлюз, голосовые токены.
 - **edge** — край (Angie): HTTPS, HTTP/3 и сертификаты, вход на сервер снаружи (Ш7б).
 - **kitsunebi** и **kitsunebi-peer** — хранилище вложений и его пир в рое (Ш6, порт пира 6881 TCP и
@@ -165,6 +165,31 @@ curl http://localhost:4000/health     # версия, коммит, база
 
 Прототип на Go (тег `prototype-go`) — `compose.prototype-go.yml` и `livekit.prototype-go.yaml`: там
 Redis, MinIO и LiveKit со старым ключом.
+
+## База (Р310)
+
+Postgres 18 в своём образе (`deploy/postgres`): программы и модули официального `postgres:18.7-trixie` и
+поиск `pg_search` (ParadeDB, с pgvector, который ему нужен) поверх distroless `cc-debian13` — без оболочки
+и пакетного менеджера. `COPY … TO PROGRAM` запускать нечем; `docker compose exec postgres sh` — тоже:
+внутри есть `psql`, `pg_dump`, `pg_restore`, `pg_isready`.
+
+```bash
+docker compose -f deploy/compose.yaml exec postgres psql -U kitsulan kitsulan
+```
+
+- **Первый запуск.** `initdb` без оболочки не работает, поэтому пустой кластер собран при сборке образа
+  (локаль `builtin C.UTF-8`, контрольные суммы страниц). Запускатель `kitsulan-postgres` копирует его в
+  пустой том, создаёт пользователя `POSTGRES_USER` с паролем `POSTGRES_PASSWORD` и базу `POSTGRES_DB` и
+  передаёт управление `postgres`. Сервер — uid 70, как в образе Alpine.
+- **Сборка** проверяет библиотеки: не найдена хоть одна — образ не собирается. Обновить Postgres или
+  `pg_search` — поменять теги и суммы в `Dockerfile`; смена формата индекса `pg_search` требует
+  `REINDEX INDEX messages_search`.
+- **Переход с `postgres:18-alpine`** (тома, созданные до Р310): данные открываются как есть, но строки
+  Alpine (musl) и Debian (glibc) сортируют по-разному — после обновления текстовые индексы перестроить:
+
+  ```bash
+  docker compose -f deploy/compose.yaml exec postgres psql -U kitsulan kitsulan -c 'REINDEX DATABASE kitsulan'
+  ```
 
 ## Состояние сервера (Р296, Р297, Р299)
 
