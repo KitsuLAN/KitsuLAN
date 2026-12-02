@@ -28,7 +28,9 @@ x-logging: &logging
 
 services:
   postgres:
-    image: postgres:18-alpine
+    # Postgres 18 с pg_search без оболочки (Р310, deploy/postgres): первый запуск — запускатель образа.
+    build:
+      context: postgres
     environment:
       POSTGRES_USER: kitsulan
       # База наружу не открыта, но пароль стоит задать своим.
@@ -38,7 +40,8 @@ services:
       # Postgres 18 хранит данные в подкаталоге версии: том — на /var/lib/postgresql.
       - postgres:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kitsulan -d kitsulan"]
+      # Без оболочки: в образе её нет.
+      test: ["CMD", "pg_isready", "-U", "kitsulan", "-d", "kitsulan"]
       interval: 2s
       timeout: 3s
       retries: 30

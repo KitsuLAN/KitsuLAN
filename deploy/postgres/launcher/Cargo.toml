@@ -1,0 +1,12 @@
+[package]
+name = "kitsulan-postgres"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Запуск Postgres в образе без оболочки: первый старт из кластера-заготовки, затем exec postgres"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
