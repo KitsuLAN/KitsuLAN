@@ -16,6 +16,10 @@ defmodule Kitsulan.Identity.Deletion do
   человек выходит из всех сообществ. Сообщения, реакции, личные каналы, приглашения и баны в
   сообществах остаются: автор — «удалённый пользователь» (`USER_FLAG_DELETED`). Стереть и свои
   сообщения — по выбору человека, позже (Р92).
+
+  **Выход из сообществ** — после транзакции надгробия, по сообществу (у каждого свой процесс). Сбой между
+  ними не оставит «удалённого пользователя» участником: уборка сверяет (`leave_leftovers/0`) и повторяет
+  выход, пока участий не останется.
   """
 
   import Ecto.Query
@@ -23,7 +27,7 @@ defmodule Kitsulan.Identity.Deletion do
   require Logger
 
   alias Kitsulan.{Audit, Error, Files, Guilds, Identity, Profiles, Repo, Voice}
-  alias Kitsulan.Guilds.Guild
+  alias Kitsulan.Guilds.{Guild, Member}
   alias Kitsulan.Identity.User
 
   @default_grace_hours 14 * 24
@@ -175,12 +179,42 @@ defmodule Kitsulan.Identity.Deletion do
     # Сначала — всем, кто его видит, пока он ещё в сообществах; потом — выход из них.
     Profiles.announce(dead)
     leave_voice(user.id)
-    now_ms = System.system_time(:millisecond)
-
-    for guild_id <- Guilds.member_guild_ids(user.id),
-        do: Guilds.leave_guild(guild_id, user.id, now_ms)
-
+    for guild_id <- Guilds.member_guild_ids(user.id), do: leave(guild_id, user.id)
     :ok
+  end
+
+  @doc """
+  Сверка участия надгробий (уборка ядра): кто уже надгробие, но всё ещё участник неудалённого
+  сообщества, — выходит. Надгробие и выход — разные шаги, и `finalize_due/0` надгробие больше не
+  выбирает: без сверки сбой между ними оставил бы «удалённого пользователя» участником навсегда. Повтор
+  безвреден. Сколько выходов сделано.
+  """
+  @spec leave_leftovers() :: non_neg_integer()
+  def leave_leftovers do
+    from(m in Member,
+      join: u in User,
+      on: u.id == m.user_id,
+      join: g in Guild,
+      on: g.id == m.guild_id and is_nil(g.deleted_at),
+      where: not is_nil(u.deleted_at),
+      select: {m.guild_id, m.user_id}
+    )
+    |> Repo.all()
+    |> Enum.count(fn {guild_id, user_id} -> leave(guild_id, user_id) end)
+  end
+
+  defp leave(guild_id, user_id) do
+    case Guilds.leave_guild(guild_id, user_id, System.system_time(:millisecond)) do
+      {:ok, true} ->
+        true
+
+      other ->
+        Logger.warning(
+          "надгробие #{user_id} не вышло из сообщества #{guild_id}: #{inspect(other)}"
+        )
+
+        false
+    end
   end
 
   defp leave_voice(user_id) do

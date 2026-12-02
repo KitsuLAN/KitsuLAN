@@ -60,6 +60,8 @@ defmodule Kitsulan.Janitor do
       audit_log: Kitsulan.Audit.sweep(),
       # Учётные записи, чей срок удаления вышел, — надгробия (Р287).
       accounts_deleted: Kitsulan.Identity.Deletion.finalize_due(),
+      # …и надгробия, не вышедшие из сообществ (сбой после надгробия), — выход.
+      accounts_left: Kitsulan.Identity.Deletion.leave_leftovers(),
       # Сообщества отсутствующих и отключённых владельцев — наследникам (Р288).
       guilds_inherited: Kitsulan.Guilds.Heirs.sweep()
     }
