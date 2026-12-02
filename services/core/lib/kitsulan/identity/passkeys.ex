@@ -410,12 +410,14 @@ defmodule Kitsulan.Identity.Passkeys do
     )
   end
 
+  # Имя ключа даёт человек: своего по умолчанию ядро не придумывает — в базе не должно быть текста на
+  # языке сервера (Р318).
   defp check_label(label) do
     label = String.trim(label || "")
 
     cond do
       label == "" ->
-        {:ok, "Ключ доступа"}
+        {:error, Error.invalid("label", "имя ключа: обязательно", reason: :required)}
 
       String.length(label) <= @max_label ->
         {:ok, label}

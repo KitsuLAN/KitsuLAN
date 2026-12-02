@@ -1756,7 +1756,9 @@ export type RegisterPasskeyRequest = Message<"kitsulan.identity.v1.RegisterPassk
   attestationObject: Uint8Array;
 
   /**
-   * Имя ключа для списка: «Телефон», «YubiKey»; до 64 символов.
+   * Имя ключа для списка: «Телефон», «YubiKey»; обязательно, до 64 символов.
+   * Своего имени по умолчанию ядро не даёт: клиент спрашивает его у человека
+   * или предлагает своё на языке интерфейса.
    *
    * @generated from field: string label = 4;
    */
@@ -1816,6 +1818,8 @@ export type RenamePasskeyRequest = Message<"kitsulan.identity.v1.RenamePasskeyRe
   credentialId: bigint;
 
   /**
+   * Обязательно, до 64 символов.
+   *
    * @generated from field: string label = 2;
    */
   label: string;
