@@ -29,6 +29,7 @@ import {VOICE_CAMERA_USER_LIMIT_REACHED_DESCRIPTOR} from '@app/features/voice/en
 import {useCameraUserCapBlocked} from '@app/features/voice/hooks/useCameraUserCapBlocked';
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';
 import VoiceSettings from '@app/features/voice/state/VoiceSettings';
+import {CallE2EEEmoji} from '@app/kitsulan/voice/e2ee/CallE2EEEmoji';
 import {
 	INCOMING_CALL_ACCEPT_ACTION_DESCRIPTOR,
 	INCOMING_CALL_IGNORE_ACTION_DESCRIPTOR,
@@ -324,6 +325,8 @@ export const DirectCallLobbyBottomSheet = observer(function DirectCallLobbyBotto
 					onToggleCamera={handleToggleCamera}
 					onOpenVoiceSettings={handleOpenVoiceSettings}
 				/>
+				{/* KitsuLAN: 4 эмодзи сверки зашифрованного звонка и на телефоне (Ш7д). */}
+				{isConnected && <CallE2EEEmoji data-flx="voice.direct-call-lobby-bottom-sheet.call-e2ee-emoji" />}
 				{isConnected && (
 					<VoiceLobbyConnectionStats
 						data-flx="voice.direct-call-lobby-bottom-sheet"

@@ -24,18 +24,28 @@ const VERIFYING_DESCRIPTOR = msg({
 		'Voice panel of an end-to-end encrypted call (KitsuLAN) while the participants exchange the data that produces the four verification emoji.',
 });
 
-export const CallE2EEEmoji = observer(function CallE2EEEmoji() {
+/**
+ * `floating` — поверх экрана звонка над кнопками (телефон: панели голоса там нет); иначе — строкой в
+ * панели голоса.
+ */
+export const CallE2EEEmoji = observer(function CallE2EEEmoji({floating = false}: {floating?: boolean}) {
 	const {i18n} = useLingui();
 	if (!CallE2EE.encrypted) return null;
 	const emoji = CallE2EE.emoji;
 	return (
 		<Tooltip text={i18n._(VERIFY_HINT_DESCRIPTOR)} position="top" data-flx="kitsulan.voice.call-e2ee-emoji.tooltip">
 			<div
-				className={clsx(styles.row, emoji === null && styles.pending)}
+				className={clsx(styles.row, floating && styles.floating, emoji === null && styles.pending)}
 				role="status"
 				data-flx="kitsulan.voice.call-e2ee-emoji.row"
 			>
-				<LockSimpleIcon weight="fill" aria-hidden data-flx="kitsulan.voice.call-e2ee-emoji.lock" />
+				<LockSimpleIcon
+					weight="fill"
+					size={14}
+					className={styles.lock}
+					aria-hidden
+					data-flx="kitsulan.voice.call-e2ee-emoji.lock"
+				/>
 				{emoji === null ? (
 					<span data-flx="kitsulan.voice.call-e2ee-emoji.verifying">{i18n._(VERIFYING_DESCRIPTOR)}</span>
 				) : (
