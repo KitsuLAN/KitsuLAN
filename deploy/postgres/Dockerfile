@@ -9,7 +9,7 @@
 FROM rust:1.99.1-slim-trixie AS launcher
 WORKDIR /src
 COPY launcher/ .
-RUN cargo build --release --locked && strip target/release/kitsulan-postgres
+RUN cargo test --release --locked && cargo build --release --locked && strip target/release/kitsulan-postgres
 
 # Пакет pg_search под архитектуру сборки, с проверкой sha256 (релиз ParadeDB v0.26.8).
 FROM postgres:18.7-trixie AS pg-amd64

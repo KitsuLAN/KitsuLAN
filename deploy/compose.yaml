@@ -36,6 +36,9 @@ services:
       # База наружу не открыта, но пароль стоит задать своим.
       POSTGRES_PASSWORD: ${KITSULAN_DB_PASSWORD:-kitsulan}
       POSTGRES_DB: kitsulan
+      # Рабочая роль ядра kitsulan_app (Р314): без схемы, поток канала — только функциями. Её пароль
+      # запускатель ставит на каждом старте — менять так же, как пароль владельца.
+      POSTGRES_APP_PASSWORD: ${KITSULAN_DB_APP_PASSWORD:-kitsulan_app}
     volumes:
       # Postgres 18 хранит данные в подкаталоге версии: том — на /var/lib/postgresql.
       - postgres:/var/lib/postgresql
@@ -57,7 +60,9 @@ services:
         KITSULAN_COMMIT_TIME: ${KITSULAN_COMMIT_TIME:-unknown}
         KITSULAN_DIRTY: ${KITSULAN_DIRTY:-false}
     environment:
-      DATABASE_URL: ecto://kitsulan:${KITSULAN_DB_PASSWORD:-kitsulan}@postgres/kitsulan
+      # Ядро — рабочей ролью, миграции при старте — владельцем базы (Р314).
+      DATABASE_URL: ecto://kitsulan_app:${KITSULAN_DB_APP_PASSWORD:-kitsulan_app}@postgres/kitsulan
+      MIGRATION_DATABASE_URL: ecto://kitsulan:${KITSULAN_DB_PASSWORD:-kitsulan}@postgres/kitsulan
       PHX_HOST: ${KITSULAN_HOST:-localhost}
       # Адрес клиента — из заголовка края, и только от него (Ш7б).
       KITSULAN_TRUSTED_PROXIES: edge

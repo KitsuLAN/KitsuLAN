@@ -12,6 +12,12 @@
 //! их создаёт только суперпользователь, а новая база получает их копированием. Исключение —
 //! `POSTGRES_USER=postgres`: это первая роль кластера, суперправа с неё не снять. Дальше — `exec postgres -D PGDATA <аргументы>`: первым процессом
 //! контейнера остаётся сам Postgres, сигналы остановки приходят ему.
+//!
+//! Рабочая роль ядра (Р314) — `<POSTGRES_USER>_app` с паролем `POSTGRES_APP_PASSWORD`: создаётся при первом
+//! запуске и приводится в порядок на каждом следующем (есть — новый пароль, нет — создаётся), тоже в
+//! однопользовательском режиме до `exec`. Так её получает и кластер, созданный раньше, а пароль меняется
+//! перезапуском. Права ей выдаёт миграция ядра (`grant_app_role()`). Не вышло (старый том, где первая роль
+//! — не `postgres`) — предупреждение, Postgres всё равно запускается.
 
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -25,11 +31,13 @@ const DEFAULT_PGDATA: &str = "/var/lib/postgresql/18/docker";
 
 fn main() {
     let data = PathBuf::from(env::var("PGDATA").unwrap_or_else(|_| DEFAULT_PGDATA.into()));
-    if !data.join("PG_VERSION").exists()
-        && let Err(error) = first_start(&data)
-    {
-        eprintln!("kitsulan-postgres: первый запуск: {error}");
-        std::process::exit(1);
+    if !data.join("PG_VERSION").exists() {
+        if let Err(error) = first_start(&data) {
+            eprintln!("kitsulan-postgres: первый запуск: {error}");
+            std::process::exit(1);
+        }
+    } else {
+        ensure_app_role(&data);
     }
     let error = Command::new("postgres")
         .arg("-D")
@@ -46,7 +54,12 @@ struct Setup {
     user: String,
     password: String,
     database: String,
+    /// Пароль рабочей роли ядра (Р314); нет — рабочей роли нет, всё одной ролью.
+    app_password: Option<String>,
 }
+
+/// Тег тела `DO`: пароль с ним не допускается, иначе он закончил бы тело раньше времени.
+const BODY_TAG: &str = "$kitsulan_app$";
 
 impl Setup {
     fn from_env(get: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
@@ -59,10 +72,13 @@ impl Setup {
         let database = get("POSTGRES_DB")
             .filter(|d| !d.is_empty())
             .unwrap_or_else(|| user.clone());
+        let app_password = get("POSTGRES_APP_PASSWORD").filter(|p| !p.is_empty());
+        let app = app_password.clone().unwrap_or_default();
         for (name, value) in [
             ("POSTGRES_USER", &user),
             ("POSTGRES_PASSWORD", &password),
             ("POSTGRES_DB", &database),
+            ("POSTGRES_APP_PASSWORD", &app),
         ] {
             // Однопользовательский режим читает по команде на строку.
             if value.contains(['\n', '\r', '\0']) {
@@ -71,11 +87,29 @@ impl Setup {
                 ));
             }
         }
+        if app.contains(BODY_TAG) {
+            return Err(format!("POSTGRES_APP_PASSWORD: «{BODY_TAG}» не допускается"));
+        }
         Ok(Setup {
             user,
             password,
             database,
+            app_password,
         })
+    }
+
+    /// Рабочая роль: есть — вход и новый пароль, без лишних прав; нет — создаётся. Одной строкой.
+    fn app_sql(&self) -> Option<String> {
+        let password = literal(self.app_password.as_deref()?);
+        let name = format!("{}_app", self.user);
+        let role = identifier(&name);
+        let tag = BODY_TAG;
+        Some(format!(
+            "DO {tag} BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = {}) THEN \
+             ALTER ROLE {role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD {password}; \
+             ELSE CREATE ROLE {role} LOGIN PASSWORD {password}; END IF; END {tag}\n",
+            literal(&name)
+        ))
     }
 
     /// Команды однопользовательского режима: по одной на строку.
@@ -92,6 +126,9 @@ impl Setup {
                 "CREATE DATABASE {} OWNER {user}\n",
                 identifier(&self.database)
             ));
+        }
+        if let Some(app) = self.app_sql() {
+            sql.push_str(&app);
         }
         sql
     }
@@ -125,6 +162,23 @@ fn first_start(data: &Path) -> Result<(), String> {
         setup.user, setup.database
     );
     Ok(())
+}
+
+/// Кластер уже есть: рабочая роль — в порядок. Не вышло — предупреждение: Postgres запускается всё равно,
+/// ядро без роли не войдёт и скажет об этом само.
+fn ensure_app_role(data: &Path) {
+    let sql = match Setup::from_env(|name| env::var(name).ok()) {
+        Ok(setup) => setup.app_sql(),
+        Err(error) => {
+            eprintln!("kitsulan-postgres: рабочая роль не проверена: {error}");
+            None
+        }
+    };
+    if let Some(sql) = sql
+        && let Err(error) = single_user(data, &sql)
+    {
+        eprintln!("kitsulan-postgres: рабочая роль не приведена в порядок: {error}");
+    }
 }
 
 /// `postgres --single`: команды — на вход; ошибка — по коду выхода или строке `ERROR:`/`FATAL:` в выводе.
@@ -218,6 +272,31 @@ mod tests {
         ]))
         .unwrap();
         assert_eq!(setup.database, "kitsulan");
+    }
+
+    #[test]
+    fn the_working_role_is_created_or_brought_in_line() {
+        let setup = Setup::from_env(env_of(&[
+            ("POSTGRES_USER", "kitsulan"),
+            ("POSTGRES_PASSWORD", "p"),
+            ("POSTGRES_APP_PASSWORD", "it's"),
+        ]))
+        .unwrap();
+        let app = setup.app_sql().unwrap();
+        assert!(app.starts_with("DO $kitsulan_app$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'kitsulan_app')"));
+        assert!(app.contains("ALTER ROLE \"kitsulan_app\" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'it''s';"));
+        assert!(app.contains("ELSE CREATE ROLE \"kitsulan_app\" LOGIN PASSWORD 'it''s';"));
+        assert_eq!(app.matches('\n').count(), 1, "одна строка — одна команда");
+        assert!(setup.sql().ends_with(&app));
+
+        let alone = Setup::from_env(env_of(&[("POSTGRES_USER", "kitsulan"), ("POSTGRES_PASSWORD", "p")])).unwrap();
+        assert_eq!(alone.app_sql(), None);
+
+        assert!(Setup::from_env(env_of(&[
+            ("POSTGRES_PASSWORD", "p"),
+            ("POSTGRES_APP_PASSWORD", "x$kitsulan_app$y"),
+        ]))
+        .is_err());
     }
 
     #[test]

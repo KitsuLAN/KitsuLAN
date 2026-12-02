@@ -19,10 +19,13 @@ defmodule Kitsulan.AppRoleTest do
   setup do
     [author, channel] = for _ <- 1..2, do: Kitsulan.Snowflake.next_id()
 
-    Repo.query!("INSERT INTO users (id, username, inserted_at, updated_at) VALUES ($1, $2, now(), now())", [
-      author,
-      "author#{rem(author, 100_000)}"
-    ])
+    Repo.query!(
+      "INSERT INTO users (id, username, inserted_at, updated_at) VALUES ($1, $2, now(), now())",
+      [
+        author,
+        "author#{rem(author, 100_000)}"
+      ]
+    )
 
     Repo.query!("INSERT INTO channels (id, kind, inserted_at) VALUES ($1, 1, now())", [channel])
 
