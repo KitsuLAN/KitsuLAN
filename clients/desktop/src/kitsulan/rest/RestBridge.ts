@@ -83,18 +83,35 @@ export interface Route {
 	readonly keys: ReadonlyArray<string>;
 	readonly template: string;
 	readonly handler: BridgeHandler;
+	/**
+	 * Адрес «подписанной» загрузки, который выдаёт сам мост (превью стрима, Ш7г): Fluxer зовёт его без
+	 * сессии (`auth: 'none'`), а команде ядра нужна сессия этого устройства.
+	 */
+	readonly ownSession: boolean;
 }
 
 const reportedMissing = new Set<string>();
 
 /** Маршрут вида `/channels/:channel_id/messages`; списки маршрутов — в `Routes.ts`. */
-export function route(method: HttpMethod, template: string, handler: BridgeHandler): Route {
+export function route(
+	method: HttpMethod,
+	template: string,
+	handler: BridgeHandler,
+	options: {ownSession?: boolean} = {},
+): Route {
 	const keys: Array<string> = [];
 	const source = template.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:(\w+)/g, (_match, key: string) => {
 		keys.push(key);
 		return '([^/]+)';
 	});
-	return {method, pattern: new RegExp(`^${source}$`), keys, template, handler};
+	return {
+		method,
+		pattern: new RegExp(`^${source}$`),
+		keys,
+		template,
+		handler,
+		ownSession: options.ownSession ?? false,
+	};
 }
 
 // Fluxer шлёт `/v1/…` к своему адресу API или полный адрес чужого инстанса.
@@ -130,7 +147,9 @@ export async function bridgeRequest<T>(
 	const params = Object.fromEntries(found.keys.map((key, i) => [key, decodeURIComponent(match[i + 1])]));
 	// Без сессии устройства (`auth: 'none'`) Fluxer передаёт токен другой учётной записи заголовком сам:
 	// проверка сохранённой учётной записи, её выход, подтверждение входа с другого устройства (Ш5.5).
-	const sessionToken = options.auth === 'none' ? (options.headers?.Authorization ?? null) : token;
+	// Адрес загрузки, выданный самим мостом, — с сессией этого устройства (`Route.ownSession`).
+	const sessionToken =
+		options.auth === 'none' && !found.ownSession ? (options.headers?.Authorization ?? null) : token;
 	try {
 		const body = await found.handler({
 			method,

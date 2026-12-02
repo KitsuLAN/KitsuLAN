@@ -49,10 +49,16 @@ export const STREAM_ROUTES: ReadonlyArray<Route> = [
 		};
 	}),
 
-	route('PUT', '/streams/:stream_key/preview', async (request) => {
-		await request.api.voice.putStreamPreview({stream: stream(request), image: await imageBytes(request.body)});
-		return undefined;
-	}),
+	// Fluxer кладёт кадр как на подписанный адрес — без сессии; команде она нужна (`ownSession`).
+	route(
+		'PUT',
+		'/streams/:stream_key/preview',
+		async (request) => {
+			await request.api.voice.putStreamPreview({stream: stream(request), image: await imageBytes(request.body)});
+			return undefined;
+		},
+		{ownSession: true},
+	),
 
 	route('GET', '/streams/:stream_key/preview', async (request) => {
 		const {image} = await request.api.voice.getStreamPreview({stream: stream(request)});
