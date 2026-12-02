@@ -6,6 +6,8 @@ import {clientInfo, deviceName, id, userPartial} from '@app/kitsulan/rest/Conver
 import {type Route, route, toHttpError} from '@app/kitsulan/rest/RestBridge';
 import {type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
+import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
+import {LoginHandoffStatus} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
 import type {GuildEntryResult} from '@fluxer/schema/src/domains/user/AccountSchemas';
 
@@ -35,6 +37,78 @@ async function inviteEntry(api: KitsulanApi, code: string): Promise<GuildEntryRe
 		return null;
 	}
 }
+
+/**
+ * Вход с другого устройства (Ш5.5, Р29): экраны «handoff» Fluxer. Новое устройство просит вход и
+ * опрашивает с секретом — без сессии; подтверждающее смотрит сведения, подтверждает или отклоняет —
+ * токеном выбранной на экране учётной записи (заголовок, `RestBridge`).
+ */
+const HANDOFF_STATUS: Record<LoginHandoffStatus, string> = {
+	[LoginHandoffStatus.UNSPECIFIED]: 'pending',
+	[LoginHandoffStatus.PENDING]: 'pending',
+	[LoginHandoffStatus.APPROVED]: 'completed',
+	[LoginHandoffStatus.DENIED]: 'denied',
+	[LoginHandoffStatus.EXPIRED]: 'expired',
+};
+
+const HANDOFF_DEVICE: Partial<Record<ClientKind, 'mobile' | 'desktop'>> = {
+	[ClientKind.MOBILE]: 'mobile',
+	[ClientKind.DESKTOP]: 'desktop',
+};
+
+const HANDOFF_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/auth/handoff/initiate', async ({api}) => {
+		const response = await api.identity.startLoginHandoff({deviceName: deviceName(), client: clientInfo()});
+		return {
+			code: response.code,
+			expires_at: new Date(Number(response.expiresAtMs)).toISOString(),
+			poll_secret: response.pollSecret,
+			return_method: 'code',
+		};
+	}),
+
+	route('POST', '/auth/handoff/:code/status', async ({api, params, body}) => {
+		const response = await api.identity.pollLoginHandoff({code: params.code, pollSecret: text(body, 'poll_secret')});
+		if (response.status !== LoginHandoffStatus.APPROVED) return {status: HANDOFF_STATUS[response.status]};
+		return {
+			status: 'completed',
+			token: response.session?.token ?? '',
+			user_id: id(response.user?.userId ?? 0n),
+			user: userPartial(response.user),
+		};
+	}),
+
+	// Сведения: имя устройства — строкой «Платформа», адрес — строкой «Откуда» (`HandoffApprovalFlow`);
+	// кода нет или срок вышел — `expired`, так экран Fluxer и ждёт.
+	route('GET', '/auth/handoff/:code/info', async ({api, params}) => {
+		try {
+			const info = await api.identity.getLoginHandoff({code: params.code});
+			return {
+				status: 'pending',
+				client_info: {
+					platform: info.deviceName || null,
+					// Заголовок страницы: приложение для телефона, для компьютера или просто приложение (браузер).
+					device: HANDOFF_DEVICE[info.client?.kind ?? ClientKind.UNSPECIFIED],
+					address: info.remoteIp || null,
+				},
+				return_method: 'code',
+			};
+		} catch (error) {
+			if (error instanceof ConnectError && error.code === Code.NotFound) return {status: 'expired'};
+			throw error;
+		}
+	}),
+
+	route('POST', '/auth/handoff/complete', async ({api, body}) => {
+		await api.identity.approveLoginHandoff({code: text(body, 'code')});
+		return undefined;
+	}),
+
+	route('POST', '/auth/handoff/:code/deny', async ({api, params}) => {
+		await api.identity.denyLoginHandoff({code: params.code});
+		return undefined;
+	}),
+];
 
 export const AUTH_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/auth/login', async ({body, api, method, path}) => {
@@ -119,4 +193,6 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 	await api.identity.logout({});
 	return undefined;
 }),
+
+	...HANDOFF_ROUTES,
 ];

@@ -39671,3 +39671,38 @@ msgstr "For example https://mirror.example. The mirror’s administrator follows
 #: src/kitsulan/releases/ReleaseMirrorsModal.tsx
 msgid "Mirrors saved"
 msgstr "Mirrors saved"
+
+#. Button and title on the sign-in page (KitsuLAN): this device shows a QR code and a code, and a device where the user is already signed in approves the sign-in.
+#: src/kitsulan/auth/LoginHandoffMessages.ts
+msgid "Sign in from another device"
+msgstr "Sign in from another device"
+
+#. Explanation above the QR code and the code on the device that wants to sign in (KitsuLAN). instanceName is the server name. signInAddress is the web address of the approval page, such as chat.example.com/login?handoff=1.
+#: src/kitsulan/auth/LoginHandoff.tsx
+msgid "On a device where you are already signed in to {instanceName}, scan this QR code with the camera, or open {signInAddress} there and enter the code."
+msgstr "On a device where you are already signed in to {instanceName}, scan this QR code with the camera, or open {signInAddress} there and enter the code."
+
+#. Section title in the Devices settings (KitsuLAN): approve a sign-in on a new device that shows a code or a QR code.
+#: src/kitsulan/auth/LoginHandoff.tsx
+msgid "Sign in on another device"
+msgstr "Sign in on another device"
+
+#. Description of the section in the Devices settings that approves a sign-in on a new device (KitsuLAN).
+#: src/kitsulan/auth/LoginHandoff.tsx
+msgid "If a new device shows a sign-in code, enter it here: you will see which device asks, and choose whether to let it in."
+msgstr "If a new device shows a sign-in code, enter it here: you will see which device asks, and choose whether to let it in."
+
+#. Button in the Devices settings (KitsuLAN) that opens the page where the user types the code shown by a new device.
+#: src/kitsulan/auth/LoginHandoff.tsx
+msgid "Enter a code"
+msgstr "Enter a code"
+
+#. Notification on the other devices of the account (KitsuLAN) after a sign-in on a new device was approved from another device. device is the name of the new device, such as "Chrome, macOS". address is its IP address. Devices is the name of the settings section.
+#: src/kitsulan/auth/NewLoginNotice.ts
+msgid "New sign-in: {device} ({address}). If it was not you, sign out that device in Devices."
+msgstr "New sign-in: {device} ({address}). If it was not you, sign out that device in Devices."
+
+#. Explains where the code comes from, on the page where it is typed (KitsuLAN). "Sign in from another device" is the label of the button on the sign-in page and must match its translation exactly.
+#: src/kitsulan/auth/LoginHandoffMessages.ts
+msgid "On the device you are signing in to, select \"Sign in from another device\" and enter the code it shows here. Only enter a code from a device you control."
+msgstr "On the device you are signing in to, select \"Sign in from another device\" and enter the code it shows here. Only enter a code from a device you control."

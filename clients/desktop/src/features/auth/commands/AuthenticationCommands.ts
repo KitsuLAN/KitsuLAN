@@ -149,6 +149,8 @@ interface DesktopHandoffInfoClientInfo {
 	platform?: string | null;
 	os?: string | null;
 	device?: 'mobile' | 'desktop';
+	// KitsuLAN: адрес нового устройства, каким его видит ядро, — вместо местоположения (Ш5.5).
+	address?: string | null;
 	location?: {
 		city?: string | null;
 		region?: string | null;
@@ -764,12 +766,21 @@ export async function completeDesktopHandoff({
 	return response.body?.return_url ?? null;
 }
 
-export async function denyDesktopHandoff({code, target}: {code: string; target: InstanceHTTPTarget}): Promise<void> {
+export async function denyDesktopHandoff({
+	code,
+	token,
+	target,
+}: {
+	code: string;
+	// KitsuLAN: отклоняет тот же человек, что смотрел сведения, — токеном выбранной учётной записи (Ш5.5).
+	token?: string | null;
+	target: InstanceHTTPTarget;
+}): Promise<void> {
 	await instanceRequest({
 		method: 'POST',
 		path: Endpoints.AUTH_HANDOFF_DENY(code),
 		target,
-		headers: withAuthLocaleHeader(),
+		headers: withAuthLocaleHeader(token ? {Authorization: token} : undefined),
 		auth: 'none',
 	});
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {loginHandoffOnly, SIGN_IN_FROM_ANOTHER_DEVICE_DESCRIPTOR} from '@app/kitsulan/auth/LoginHandoffMessages';
 import {msg} from '@lingui/core/macro';
 
 export const FORGOT_YOUR_PASSWORD_DESCRIPTOR = msg({
@@ -23,10 +24,13 @@ export const USE_A_PASSKEY_SAVED_FOR_HOST_DESCRIPTOR = msg({
 	comment:
 		'Action label on the sign-in screen that starts sign-in with a passkey or security key registered on the old web address. host is that address, for example web.fluxer.app.',
 });
-export const SIGN_IN_WITH_BROWSER_DESCRIPTOR = msg({
-	message: 'Sign in with your browser',
-	comment: 'Action label that hands sign-in off to the system web browser.',
-});
+// KitsuLAN: без Electron тот же шаг — вход с другого устройства (Ш5.5).
+export const SIGN_IN_WITH_BROWSER_DESCRIPTOR = loginHandoffOnly()
+	? SIGN_IN_FROM_ANOTHER_DEVICE_DESCRIPTOR
+	: msg({
+			message: 'Sign in with your browser',
+			comment: 'Action label that hands sign-in off to the system web browser.',
+		});
 export const NETWORK_BLOCKED_DESCRIPTOR = msg({
 	message: 'Network blocked',
 	comment: 'Title of the screen and dialog shown when the instance blocks the network a request came from.',

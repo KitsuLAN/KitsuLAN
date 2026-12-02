@@ -200,7 +200,8 @@ export function KitsulanShell({
 	// скопированный адрес ведёт на открытый канал.
 	const current = activeTab(tabs);
 	useEffect(() => {
-		if (current !== null && location.pathname !== current.path) history.replaceState(history.state, '', current.path);
+		if (current !== null && `${location.pathname}${location.search}` !== current.path)
+			history.replaceState(history.state, '', current.path);
 	}, [current?.id, current?.path]);
 
 	// Окну — адреса его вкладок: оно присылает подписи и счётчики.

@@ -37,6 +37,8 @@ import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {ArrowLeftIcon} from '@app/features/ui/icons/DirectionalIcons';
 import {SteppedCarousel, SteppedCarouselActions} from '@app/features/ui/stepped_carousel/SteppedCarousel';
 import {isDesktop} from '@app/features/ui/utils/NativeUtils';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {LoginHandoffHint, LoginHandoffQr, loginHandoffOnly} from '@app/kitsulan/auth/LoginHandoff';
 import {flxElementClassName} from '@app/lib/react';
 import {DesktopHandoffReturnMethod} from '@fluxer/desktop_ipc/src/BrowserHandoffContract';
 import {isOfficialInstanceHost, OFFICIAL_INSTANCE_NAME} from '@fluxer/instance_bootstrap/src/OfficialInstance';
@@ -85,7 +87,8 @@ const BROWSER_HANDOFF_FAILED_DESCRIPTOR = msg({
 const logger = new Logger('AuthLoginBrowserStep');
 
 export function resolveShouldOfferBrowserStep(): boolean {
-	return isDesktop();
+	// KitsuLAN: без Electron — вход с другого устройства (Ш5.5).
+	return isDesktop() || KitsulanCapabilities.loginHandoff;
 }
 
 export const BrowserHandoffStep = Object.freeze({
@@ -326,27 +329,39 @@ function OtherDeviceContent({
 	signInAddress: string;
 }) {
 	const remainingSeconds = handoff.remainingSeconds;
+	// KitsuLAN: вход с другого устройства — заголовок шага уже над карточкой; своя подсказка и QR над
+	// кодом (Ш5.5).
+	const handoffOnly = loginHandoffOnly();
 	return (
 		<flx-auth-login-browser-step-manual-panel
 			className={flxElementClassName(styles.browserManualPanel)}
 			data-flx="auth.flow.auth-login-core.auth-login-browser-step.other-device-panel"
 		>
-			<flx-auth-login-browser-step-status-title
-				className={flxElementClassName(styles.browserStatusTitle)}
-				data-flx="auth.flow.auth-login-core.auth-login-browser-step.other-device-title"
-			>
-				<Trans comment="Title in the desktop app above the code the user types into a browser on another device.">
-					Enter this code in your browser
-				</Trans>
-			</flx-auth-login-browser-step-status-title>
+			{handoffOnly ? null : (
+				<flx-auth-login-browser-step-status-title
+					className={flxElementClassName(styles.browserStatusTitle)}
+					data-flx="auth.flow.auth-login-core.auth-login-browser-step.other-device-title"
+				>
+					<Trans comment="Title in the desktop app above the code the user types into a browser on another device.">
+						Enter this code in your browser
+					</Trans>
+				</flx-auth-login-browser-step-status-title>
+			)}
 			<flx-auth-login-browser-step-status-text
 				className={flxElementClassName(styles.browserStatusText)}
 				data-flx="auth.flow.auth-login-core.auth-login-browser-step.other-device-text"
 			>
-				<Trans comment="One line explanation in the desktop app above the code. signInAddress is the web address of the sign-in page, such as web.fluxer.app/login?handoff=1.">
-					On your other device, sign in at {signInAddress} and enter this code when asked.
-				</Trans>
+				{handoffOnly ? (
+					<LoginHandoffHint instanceName={instanceName} signInAddress={signInAddress} />
+				) : (
+					<Trans comment="One line explanation in the desktop app above the code. signInAddress is the web address of the sign-in page, such as web.fluxer.app/login?handoff=1.">
+						On your other device, sign in at {signInAddress} and enter this code when asked.
+					</Trans>
+				)}
 			</flx-auth-login-browser-step-status-text>
+			{handoffOnly && handoff.hasCode && handoff.session != null && !handoff.hasStoppedWaiting ? (
+				<LoginHandoffQr session={handoff.session} />
+			) : null}
 			{handoff.hasCode ? (
 				<HandoffCode
 					code={handoff.displayCode}
@@ -519,13 +534,18 @@ export const AuthLoginBrowserStep = observer(function AuthLoginBrowserStep({
 			return;
 		}
 		startedRef.current = true;
-		if (canStart) {
-			handleOpenBrowser();
-		} else {
+		if (!canStart) {
 			setStep(BrowserHandoffStep.PROBLEM);
+		} else if (loginHandoffOnly()) {
+			// KitsuLAN: браузера, куда передать вход, нет — сразу код и QR для другого устройства (Ш5.5).
+			handleOtherDevice();
+		} else {
+			handleOpenBrowser();
 		}
-	}, [canStart, handleOpenBrowser]);
-	const activeBackAction = step === BrowserHandoffStep.OTHER_DEVICE ? handleBackToWaiting : handleCancel;
+	}, [canStart, handleOpenBrowser, handleOtherDevice]);
+	// KitsuLAN: без шага «ждём браузер» назад с кода — сразу к способам входа (Ш5.5).
+	const backFromOtherDevice = loginHandoffOnly() ? handleCancel : handleBackToWaiting;
+	const activeBackAction = step === BrowserHandoffStep.OTHER_DEVICE ? backFromOtherDevice : handleCancel;
 	useEffect(() => {
 		if (onBackActionChange == null) {
 			return;
@@ -557,7 +577,7 @@ export const AuthLoginBrowserStep = observer(function AuthLoginBrowserStep({
 						leftIcon={
 							<ButtonIcon icon="back" data-flx="auth.flow.auth-login-core.auth-login-browser-step.button-icon" />
 						}
-						onClick={handleBackToWaiting}
+						onClick={backFromOtherDevice}
 						data-flx="auth.flow.auth-login-core.auth-login-browser-step.button.back-to-waiting"
 					>
 						{i18n._(BACK_DESCRIPTOR)}

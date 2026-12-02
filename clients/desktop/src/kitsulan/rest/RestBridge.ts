@@ -127,6 +127,9 @@ export async function bridgeRequest<T>(
 	}
 	const match = target.path.match(found.pattern) as RegExpMatchArray;
 	const params = Object.fromEntries(found.keys.map((key, i) => [key, decodeURIComponent(match[i + 1])]));
+	// Без сессии устройства (`auth: 'none'`) Fluxer передаёт токен другой учётной записи заголовком сам:
+	// проверка сохранённой учётной записи, её выход, подтверждение входа с другого устройства (Ш5.5).
+	const sessionToken = options.auth === 'none' ? (options.headers?.Authorization ?? null) : token;
 	try {
 		const body = await found.handler({
 			method,
@@ -134,8 +137,8 @@ export async function bridgeRequest<T>(
 			params,
 			query: target.query,
 			body: options.body,
-			api: createKitsulanApi(target.base, () => (options.auth === 'none' ? null : token)),
-			token: options.auth === 'none' ? null : token,
+			api: createKitsulanApi(target.base, () => sessionToken),
+			token: sessionToken,
 			...(options.reason !== undefined && {reason: options.reason}),
 			// Шлюз — у инстанса текущей учётной записи; полный адрес чужого инстанса его не получает.
 			gateway: baseUrl !== null && target.base === baseUrl.replace(/\/+$/, '') ? gateway : null,

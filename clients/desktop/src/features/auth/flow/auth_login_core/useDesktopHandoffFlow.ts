@@ -247,7 +247,8 @@ export function useDesktopHandoffFlow({enabled, hasStoredAccounts, initialMode}:
 		setClientInfo(null);
 		setMode(DesktopHandoffMode.DENIED);
 		if (code == null || target == null) return;
-		AuthenticationCommands.denyDesktopHandoff({code, target}).catch((caught) => {
+		// KitsuLAN: с токеном учётной записи, смотревшей сведения (Ш5.5).
+		AuthenticationCommands.denyDesktopHandoff({code, token: tokenRef.current, target}).catch((caught) => {
 			logger.warn('Failed to tell the server that the sign-in request was declined', caught);
 		});
 	}, [handoffCode]);
