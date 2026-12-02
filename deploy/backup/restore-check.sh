@@ -12,11 +12,12 @@ password
 
 db=kitsulan_restore_check
 dump=/tmp/restore-check.dump
+list=/tmp/restore-check.list
 step=restic-dump
 
 finish() {
   code=$?
-  rm -f "$dump"
+  rm -f "$dump" "$list"
   dropdb --if-exists "$db" >/dev/null 2>&1 || true
   if [ "$code" -ne 0 ]; then
     status_write restore-check failed "$step"
@@ -32,7 +33,8 @@ dropdb --if-exists "$db"
 createdb "$db"
 
 step=pg_restore
-pg_restore --dbname="$db" --no-owner --exit-on-error "$dump"
+restore_list "$dump" "$list"
+pg_restore --dbname="$db" --no-owner --exit-on-error --use-list="$list" "$dump"
 
 step=users
 users=$(psql --dbname="$db" --no-align --tuples-only --command="SELECT count(*) FROM users")

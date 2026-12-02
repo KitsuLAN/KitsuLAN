@@ -3,9 +3,14 @@
 //!
 //! `initdb` без `/bin/sh` не работает (служебные процессы он поднимает через `popen`), поэтому пустой кластер
 //! собирается при сборке образа. Если в `PGDATA` кластера нет, запускатель копирует заготовку рядом с ним,
-//! в однопользовательском режиме создаёт пользователя `POSTGRES_USER` (суперпользователь, пароль —
-//! `POSTGRES_PASSWORD`) и базу `POSTGRES_DB`, затем переименовывает копию в `PGDATA`: прерванный первый
-//! запуск не оставит полкластера. Дальше — `exec postgres -D PGDATA <аргументы>`: первым процессом
+//! в однопользовательском режиме создаёт пользователя `POSTGRES_USER` (пароль — `POSTGRES_PASSWORD`) и его
+//! базу `POSTGRES_DB`, затем переименовывает копию в `PGDATA`: прерванный первый запуск не оставит
+//! полкластера.
+//!
+//! Пользователь — не суперпользователь (Р311): владелец своей базы и может создавать базы (проверке
+//! восстановления бэкапа нужна своя). Расширения (`vector`, `pg_search`) уже лежат в `template1` заготовки —
+//! их создаёт только суперпользователь, а новая база получает их копированием. Исключение —
+//! `POSTGRES_USER=postgres`: это первая роль кластера, суперправа с неё не снять. Дальше — `exec postgres -D PGDATA <аргументы>`: первым процессом
 //! контейнера остаётся сам Postgres, сигналы остановки приходят ему.
 
 use std::io::{Read, Write};
@@ -80,7 +85,7 @@ impl Setup {
         let mut sql = if self.user == "postgres" {
             format!("ALTER ROLE postgres PASSWORD {password}\n")
         } else {
-            format!("CREATE ROLE {user} SUPERUSER LOGIN PASSWORD {password}\n")
+            format!("CREATE ROLE {user} LOGIN CREATEDB PASSWORD {password}\n")
         };
         if self.database != "postgres" {
             sql.push_str(&format!(
@@ -195,7 +200,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             setup.sql(),
-            "CREATE ROLE \"kit\"\"su\" SUPERUSER LOGIN PASSWORD 'it''s'\nCREATE DATABASE \"db\" OWNER \"kit\"\"su\"\n"
+            "CREATE ROLE \"kit\"\"su\" LOGIN CREATEDB PASSWORD 'it''s'\nCREATE DATABASE \"db\" OWNER \"kit\"\"su\"\n"
         );
     }
 

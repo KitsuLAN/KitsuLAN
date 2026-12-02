@@ -45,7 +45,9 @@ cp "$target/work/kitsunebi-index.sqlite3" /kitsunebi/index.sqlite3
 chown -R "$(stat -c %u:%g /kitsunebi)" /kitsunebi/shards /kitsunebi/index.sqlite3
 
 echo "восстановление: Postgres"
-pg_restore --clean --if-exists --no-owner --dbname="${PGDATABASE:-kitsulan}" "$target/work/postgres.dump"
+restore_list "$target/work/postgres.dump" "$target/work/postgres.list"
+pg_restore --clean --if-exists --no-owner --use-list="$target/work/postgres.list" \
+  --dbname="${PGDATABASE:-kitsulan}" "$target/work/postgres.dump"
 
 find "$target" -mindepth 1 -delete
 echo "восстановление: готово — запустите сервер: docker compose up -d"

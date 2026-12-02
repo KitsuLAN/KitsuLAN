@@ -49,7 +49,9 @@ postgres:x:70:
 EOF
 
 # Кластер-заготовка: initdb один раз здесь, где есть /bin/sh. Суперпользователь — postgres без пароля (только
-# локально); пользователя и базу из POSTGRES_USER и POSTGRES_DB создаёт запускатель.
+# локально); пользователя (без суперправ) и базу из POSTGRES_USER и POSTGRES_DB создаёт запускатель.
+# Расширения — в template1 (Р311): vector создаёт только суперпользователь, а новые базы — и базу ядра, и
+# базу проверки восстановления — Postgres копирует из template1 вместе с ними.
 template="$owned/usr/share/kitsulan-postgres/template"
 mkdir -p "$(dirname "$template")" "$owned/var/lib/postgresql" "$owned/var/run/postgresql"
 chown -R postgres:postgres "$owned"
@@ -63,3 +65,11 @@ listen_addresses = '*'
 unix_socket_directories = '/var/run/postgresql'
 EOF
 echo 'host all all all scram-sha-256' >> "$template/pg_hba.conf"
+
+log=$(echo 'CREATE EXTENSION pg_search CASCADE' |
+  su postgres -s /bin/sh -c "postgres --single -D '$template' -c shared_preload_libraries=pg_search template1" 2>&1 >/dev/null)
+if echo "$log" | grep -qE 'ERROR|FATAL'; then
+  echo "rootfs: расширения в template1 не созданы:" >&2
+  echo "$log" >&2
+  exit 1
+fi
