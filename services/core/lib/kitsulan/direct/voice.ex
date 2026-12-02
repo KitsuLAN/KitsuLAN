@@ -87,6 +87,10 @@ defmodule Kitsulan.Direct.Voice do
   def visible?(state, viewer, channel_id),
     do: channel_id == state.channel_id and match?(%{visible: true}, state.participants[viewer])
 
+  @doc "Звонок в личном шифруется всегда (Ш7д, Р326)."
+  @impl Kitsulan.Voice.Place
+  def e2ee?(_state, _channel_id), do: true
+
   @impl Kitsulan.Voice.Place
   def channel?(state, channel_id), do: channel_id == state.channel_id
 

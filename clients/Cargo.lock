@@ -2246,6 +2246,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kitsulan-e2e-wasm"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "kitsulan-e2e",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "kitsulan-macos-input-hook"
 version = "0.1.0"
 dependencies = [

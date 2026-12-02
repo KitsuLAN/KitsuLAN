@@ -175,6 +175,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       slowmode_ms: r.slowmode_ms,
       user_limit: r.user_limit,
       bitrate: r.bitrate,
+      e2ee: r.e2ee,
       overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
     }
 
@@ -193,6 +194,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       slowmode_ms: r.slowmode_ms,
       user_limit: r.user_limit,
       bitrate: r.bitrate,
+      e2ee: r.e2ee,
       public_archive:
         r.public_archive && (Proto.public_archive_mode(r.public_archive) || :unknown)
     }

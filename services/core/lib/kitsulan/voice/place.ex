@@ -39,6 +39,12 @@ defmodule Kitsulan.Voice.Place do
   @callback visible?(state(), viewer :: non_neg_integer(), channel_id :: non_neg_integer()) ::
               boolean()
 
+  @doc """
+  Шифруется ли звонок в канале (Ш7д, Р326): вход — только с блоком журнала звонка
+  (`Kitsulan.Voice.E2E`).
+  """
+  @callback e2ee?(state(), channel_id :: non_neg_integer()) :: boolean()
+
   @doc "Есть ли ещё такой канал: ушедшего из удалённого канала показывают всем."
   @callback channel?(state(), channel_id :: non_neg_integer()) :: boolean()
 

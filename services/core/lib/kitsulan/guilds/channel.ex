@@ -26,6 +26,9 @@ defmodule Kitsulan.Guilds.Channel do
     field :user_limit, :integer, default: 0
     field :bitrate, :integer, default: 0
 
+    # Сквозное шифрование звонка (Ш7д, Р326): вход — только с блоком журнала звонка.
+    field :e2ee, :boolean, default: false
+
     # Мягкое удаление (REVIEW_db.md § 7.3): канала уже нет, сообщения стирает уборка.
     field :deleted_at, :utc_datetime_usec
     field :overwrites, {:array, :any}, virtual: true, default: []

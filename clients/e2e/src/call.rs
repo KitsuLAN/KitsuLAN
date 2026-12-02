@@ -942,6 +942,13 @@ impl Call {
         Ok(self.group_shared_key.clone())
     }
 
+    /// Хеш последнего блока — он же хеш эпохи текущего ключа. KitsuLAN: шифрование кадров живёт в
+    /// воркере отдельным `CallEncryption`, ему нужны эпоха, её хеш, ключ и состав.
+    pub fn last_block_hash(&self) -> Result<[u8; 32]> {
+        self.get_status()?;
+        Ok(self.blockchain.get_last_block_hash())
+    }
+
     /// Блок от сервера (серверный формат). Ошибка применения ломает звонок навсегда, как в
     /// tde2e: дальше все методы возвращают `CallFailed`.
     pub fn apply_block(

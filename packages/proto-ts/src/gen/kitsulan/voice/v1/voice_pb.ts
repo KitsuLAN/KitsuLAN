@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/voice/v1/voice.proto.
  */
 export const file_kitsulan_voice_v1_voice: GenFile = /*@__PURE__*/
-  fileDesc("Ch1raXRzdWxhbi92b2ljZS92MS92b2ljZS5wcm90bxIRa2l0c3VsYW4udm9pY2UudjEiSAoJU3RyZWFtUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiJWChdQdXRTdHJlYW1QcmV2aWV3UmVxdWVzdBIsCgZzdHJlYW0YASABKAsyHC5raXRzdWxhbi52b2ljZS52MS5TdHJlYW1SZWYSDQoFaW1hZ2UYAiABKAwiGgoYUHV0U3RyZWFtUHJldmlld1Jlc3BvbnNlIkcKF0dldFN0cmVhbVByZXZpZXdSZXF1ZXN0EiwKBnN0cmVhbRgBIAEoCzIcLmtpdHN1bGFuLnZvaWNlLnYxLlN0cmVhbVJlZiJAChhHZXRTdHJlYW1QcmV2aWV3UmVzcG9uc2USDQoFaW1hZ2UYASABKAwSFQoNdXBkYXRlZF9hdF9tcxgCIAEoAzLtAQoMVm9pY2VTZXJ2aWNlEmsKEFB1dFN0cmVhbVByZXZpZXcSKi5raXRzdWxhbi52b2ljZS52MS5QdXRTdHJlYW1QcmV2aWV3UmVxdWVzdBorLmtpdHN1bGFuLnZvaWNlLnYxLlB1dFN0cmVhbVByZXZpZXdSZXNwb25zZRJwChBHZXRTdHJlYW1QcmV2aWV3Eioua2l0c3VsYW4udm9pY2UudjEuR2V0U3RyZWFtUHJldmlld1JlcXVlc3QaKy5raXRzdWxhbi52b2ljZS52MS5HZXRTdHJlYW1QcmV2aWV3UmVzcG9uc2UiA5ACAWIGcHJvdG8z");
+  fileDesc("Ch1raXRzdWxhbi92b2ljZS92MS92b2ljZS5wcm90bxIRa2l0c3VsYW4udm9pY2UudjEiSAoJU3RyZWFtUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiJWChdQdXRTdHJlYW1QcmV2aWV3UmVxdWVzdBIsCgZzdHJlYW0YASABKAsyHC5raXRzdWxhbi52b2ljZS52MS5TdHJlYW1SZWYSDQoFaW1hZ2UYAiABKAwiGgoYUHV0U3RyZWFtUHJldmlld1Jlc3BvbnNlIkcKF0dldFN0cmVhbVByZXZpZXdSZXF1ZXN0EiwKBnN0cmVhbRgBIAEoCzIcLmtpdHN1bGFuLnZvaWNlLnYxLlN0cmVhbVJlZiJAChhHZXRTdHJlYW1QcmV2aWV3UmVzcG9uc2USDQoFaW1hZ2UYASABKAwSFQoNdXBkYXRlZF9hdF9tcxgCIAEoAyIvCgdDYWxsUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYibAoTR2V0Q2FsbENoYWluUmVxdWVzdBIoCgRjYWxsGAEgASgLMhoua2l0c3VsYW4udm9pY2UudjEuQ2FsbFJlZhITCgtmcm9tX2hlaWdodBgCIAEoAxIWCg5mcm9tX2Jyb2FkY2FzdBgDIAEoAyKZAQoUR2V0Q2FsbENoYWluUmVzcG9uc2USDAoEZTJlZRgBIAEoCBITCgtsYXN0X2hlaWdodBgCIAEoAxIOCgZibG9ja3MYAyADKAwSDgoGaGVpZ2h0GAQgASgDEhIKCmJyb2FkY2FzdHMYBSADKAwSGAoQYnJvYWRjYXN0X29mZnNldBgGIAEoAxIQCghkZXBhcnRlZBgHIAMoBiJQChVBcHBseUNhbGxCbG9ja1JlcXVlc3QSKAoEY2FsbBgBIAEoCzIaLmtpdHN1bGFuLnZvaWNlLnYxLkNhbGxSZWYSDQoFYmxvY2sYAiABKAwiGAoWQXBwbHlDYWxsQmxvY2tSZXNwb25zZSJXChhTZW5kQ2FsbEJyb2FkY2FzdFJlcXVlc3QSKAoEY2FsbBgBIAEoCzIaLmtpdHN1bGFuLnZvaWNlLnYxLkNhbGxSZWYSEQoJYnJvYWRjYXN0GAIgASgMIhsKGVNlbmRDYWxsQnJvYWRjYXN0UmVzcG9uc2UyqgQKDFZvaWNlU2VydmljZRJrChBQdXRTdHJlYW1QcmV2aWV3Eioua2l0c3VsYW4udm9pY2UudjEuUHV0U3RyZWFtUHJldmlld1JlcXVlc3QaKy5raXRzdWxhbi52b2ljZS52MS5QdXRTdHJlYW1QcmV2aWV3UmVzcG9uc2UScAoQR2V0U3RyZWFtUHJldmlldxIqLmtpdHN1bGFuLnZvaWNlLnYxLkdldFN0cmVhbVByZXZpZXdSZXF1ZXN0Gisua2l0c3VsYW4udm9pY2UudjEuR2V0U3RyZWFtUHJldmlld1Jlc3BvbnNlIgOQAgESZAoMR2V0Q2FsbENoYWluEiYua2l0c3VsYW4udm9pY2UudjEuR2V0Q2FsbENoYWluUmVxdWVzdBonLmtpdHN1bGFuLnZvaWNlLnYxLkdldENhbGxDaGFpblJlc3BvbnNlIgOQAgESZQoOQXBwbHlDYWxsQmxvY2sSKC5raXRzdWxhbi52b2ljZS52MS5BcHBseUNhbGxCbG9ja1JlcXVlc3QaKS5raXRzdWxhbi52b2ljZS52MS5BcHBseUNhbGxCbG9ja1Jlc3BvbnNlEm4KEVNlbmRDYWxsQnJvYWRjYXN0Eisua2l0c3VsYW4udm9pY2UudjEuU2VuZENhbGxCcm9hZGNhc3RSZXF1ZXN0Giwua2l0c3VsYW4udm9pY2UudjEuU2VuZENhbGxCcm9hZGNhc3RSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * Показ экрана: подключение показывающего в голосовом канале или звонке.
@@ -118,6 +118,198 @@ export const GetStreamPreviewResponseSchema: GenMessage<GetStreamPreviewResponse
   messageDesc(file_kitsulan_voice_v1_voice, 4);
 
 /**
+ * Звонок: голосовой канал сообщества или личный канал.
+ *
+ * @generated from message kitsulan.voice.v1.CallRef
+ */
+export type CallRef = Message<"kitsulan.voice.v1.CallRef"> & {
+  /**
+   * 0 — звонок в личном канале.
+   *
+   * @generated from field: fixed64 guild_id = 1;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: fixed64 channel_id = 2;
+   */
+  channelId: bigint;
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.CallRef.
+ * Use `create(CallRefSchema)` to create a new message.
+ */
+export const CallRefSchema: GenMessage<CallRef> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 5);
+
+/**
+ * @generated from message kitsulan.voice.v1.GetCallChainRequest
+ */
+export type GetCallChainRequest = Message<"kitsulan.voice.v1.GetCallChainRequest"> & {
+  /**
+   * @generated from field: kitsulan.voice.v1.CallRef call = 1;
+   */
+  call?: CallRef | undefined;
+
+  /**
+   * С какой высоты блоки; -1 — только последний блок.
+   *
+   * @generated from field: int64 from_height = 2;
+   */
+  fromHeight: bigint;
+
+  /**
+   * С какого номера рассылки сверки; -1 — без рассылок.
+   *
+   * @generated from field: int64 from_broadcast = 3;
+   */
+  fromBroadcast: bigint;
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.GetCallChainRequest.
+ * Use `create(GetCallChainRequestSchema)` to create a new message.
+ */
+export const GetCallChainRequestSchema: GenMessage<GetCallChainRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 6);
+
+/**
+ * @generated from message kitsulan.voice.v1.GetCallChainResponse
+ */
+export type GetCallChainResponse = Message<"kitsulan.voice.v1.GetCallChainResponse"> & {
+  /**
+   * Звонок шифруется: флаг голосового канала (`guild.v1.Channel.e2ee`), звонок в
+   * личном — всегда. Ложь — остальные поля пусты.
+   *
+   * @generated from field: bool e2ee = 1;
+   */
+  e2ee: boolean;
+
+  /**
+   * Высота последнего блока; -1 — журнала нет, первый вошедший начинает его
+   * нулевым блоком.
+   *
+   * @generated from field: int64 last_height = 2;
+   */
+  lastHeight: bigint;
+
+  /**
+   * Блоки (формат tde2e, серверный), первый — высоты `height`. Ядро держит
+   * последние блоки звонка, не все: отставшему дальше — войти заново.
+   *
+   * @generated from field: repeated bytes blocks = 3;
+   */
+  blocks: Uint8Array[];
+
+  /**
+   * @generated from field: int64 height = 4;
+   */
+  height: bigint;
+
+  /**
+   * Рассылки сверки (серверный формат) для последнего блока, первая — номер
+   * `broadcast_offset`.
+   *
+   * @generated from field: repeated bytes broadcasts = 5;
+   */
+  broadcasts: Uint8Array[];
+
+  /**
+   * @generated from field: int64 broadcast_offset = 6;
+   */
+  broadcastOffset: bigint;
+
+  /**
+   * Как в `gateway.v1.CallChainUpdated.departed`.
+   *
+   * @generated from field: repeated fixed64 departed = 7;
+   */
+  departed: bigint[];
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.GetCallChainResponse.
+ * Use `create(GetCallChainResponseSchema)` to create a new message.
+ */
+export const GetCallChainResponseSchema: GenMessage<GetCallChainResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 7);
+
+/**
+ * @generated from message kitsulan.voice.v1.ApplyCallBlockRequest
+ */
+export type ApplyCallBlockRequest = Message<"kitsulan.voice.v1.ApplyCallBlockRequest"> & {
+  /**
+   * @generated from field: kitsulan.voice.v1.CallRef call = 1;
+   */
+  call?: CallRef | undefined;
+
+  /**
+   * Формат tde2e, локальный.
+   *
+   * @generated from field: bytes block = 2;
+   */
+  block: Uint8Array;
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.ApplyCallBlockRequest.
+ * Use `create(ApplyCallBlockRequestSchema)` to create a new message.
+ */
+export const ApplyCallBlockRequestSchema: GenMessage<ApplyCallBlockRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 8);
+
+/**
+ * @generated from message kitsulan.voice.v1.ApplyCallBlockResponse
+ */
+export type ApplyCallBlockResponse = Message<"kitsulan.voice.v1.ApplyCallBlockResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.ApplyCallBlockResponse.
+ * Use `create(ApplyCallBlockResponseSchema)` to create a new message.
+ */
+export const ApplyCallBlockResponseSchema: GenMessage<ApplyCallBlockResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 9);
+
+/**
+ * @generated from message kitsulan.voice.v1.SendCallBroadcastRequest
+ */
+export type SendCallBroadcastRequest = Message<"kitsulan.voice.v1.SendCallBroadcastRequest"> & {
+  /**
+   * @generated from field: kitsulan.voice.v1.CallRef call = 1;
+   */
+  call?: CallRef | undefined;
+
+  /**
+   * Формат tde2e, локальный.
+   *
+   * @generated from field: bytes broadcast = 2;
+   */
+  broadcast: Uint8Array;
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.SendCallBroadcastRequest.
+ * Use `create(SendCallBroadcastRequestSchema)` to create a new message.
+ */
+export const SendCallBroadcastRequestSchema: GenMessage<SendCallBroadcastRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 10);
+
+/**
+ * @generated from message kitsulan.voice.v1.SendCallBroadcastResponse
+ */
+export type SendCallBroadcastResponse = Message<"kitsulan.voice.v1.SendCallBroadcastResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.SendCallBroadcastResponse.
+ * Use `create(SendCallBroadcastResponseSchema)` to create a new message.
+ */
+export const SendCallBroadcastResponseSchema: GenMessage<SendCallBroadcastResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 11);
+
+/**
  * Голос сообщества и звонков в личных (Ш7) — то, что не идёт кадрами шлюза.
  * Вход, флаги и выход — кадр `UpdateVoiceState` (`gateway.v1`).
  *
@@ -146,6 +338,47 @@ export const VoiceService: GenService<{
     methodKind: "unary";
     input: typeof GetStreamPreviewRequestSchema;
     output: typeof GetStreamPreviewResponseSchema;
+  },
+  /**
+   * Журнал зашифрованного звонка (Ш7д, Р324–Р327; `gateway.v1.CallChainUpdated`):
+   * последний блок перед входом или пропущенное после разрыва. Тому, кто может
+   * войти в канал (в личном — участнику звонка) или уже в звонке.
+   *
+   * @generated from rpc kitsulan.voice.v1.VoiceService.GetCallChain
+   */
+  getCallChain: {
+    methodKind: "unary";
+    input: typeof GetCallChainRequestSchema;
+    output: typeof GetCallChainResponseSchema;
+  },
+  /**
+   * Блок журнала от того, кто уже подключён к звонку (вход — кадром
+   * `UpdateVoiceState` с блоком): либо он сам входит в журнал с новым ключом —
+   * после переноса модератором или когда журнал начался заново (перезапуск
+   * ядра), нулевым блоком, если журнала нет; либо убирает ушедших
+   * (`CallChainUpdated.departed`) — состав прежний без них, общий ключ новый.
+   * Журнал ушёл вперёд — CONFLICT (`VERSION_CHANGED`, `version` — высота
+   * последнего блока): взять новое и решить снова; убирать уже некого — так и
+   * бывает, когда успел другой участник. Не в звонке — NOT_FOUND.
+   *
+   * @generated from rpc kitsulan.voice.v1.VoiceService.ApplyCallBlock
+   */
+  applyCallBlock: {
+    methodKind: "unary";
+    input: typeof ApplyCallBlockRequestSchema;
+    output: typeof ApplyCallBlockResponseSchema;
+  },
+  /**
+   * Рассылка сверки эмодзи участника звонка: обязательство или раскрытие для
+   * последнего блока. Рассылка для прошлого блока принимается и не
+   * рассылается — она уже не нужна.
+   *
+   * @generated from rpc kitsulan.voice.v1.VoiceService.SendCallBroadcast
+   */
+  sendCallBroadcast: {
+    methodKind: "unary";
+    input: typeof SendCallBroadcastRequestSchema;
+    output: typeof SendCallBroadcastResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kitsulan_voice_v1_voice, 0);

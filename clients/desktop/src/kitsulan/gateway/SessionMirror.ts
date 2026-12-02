@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
+import {replaceEncryptedChannels} from '@app/kitsulan/voice/e2ee/EncryptedChannels';
 import type {AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
 import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Event, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
@@ -197,10 +198,30 @@ export class SessionMirror {
 		for (const channel of synced.directChannels) this.directChannels.set(channel.channelId, channel);
 		for (const row of synced.notificationSettings) this.rememberNotification(row);
 		this.settings = synced.userSettings;
+		this.publishEncrypted();
+	}
+
+	/** Флаги шифрования звонков голосовых каналов — интерфейсу (Ш7д). */
+	private publishEncrypted(): void {
+		replaceEncryptedChannels(
+			[...this.channels.values()].filter((channel) => channel.e2ee).map((channel) => channel.channelId.toString()),
+		);
 	}
 
 	/** Запомнить, что принесло событие, — после перевода: переводчик видит состояние до него. */
 	observeEvent(event: Event): void {
+		this.rememberEvent(event);
+		switch (event.kind.case) {
+			case 'guildCreated':
+			case 'guildDeleted':
+			case 'channelCreated':
+			case 'channelUpdated':
+			case 'channelDeleted':
+				this.publishEncrypted();
+		}
+	}
+
+	private rememberEvent(event: Event): void {
 		const kind = event.kind;
 		switch (kind.case) {
 			case 'guildCreated': {

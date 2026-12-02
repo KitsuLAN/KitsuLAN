@@ -1,0 +1,4 @@
+# Тот же Rust, что у клиентов (clients/rust-toolchain.toml) и в образе ядра (services/core/Dockerfile).
+[toolchain]
+channel = "1.98.1"
+profile = "minimal"

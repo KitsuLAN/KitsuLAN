@@ -46,6 +46,8 @@ import {Input} from '@app/features/ui/components/form/FormInput';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useRemoteFormReset} from '@app/lib/forms/RemoteFormReset';
+import {CallE2EESwitch} from '@app/kitsulan/voice/e2ee/CallE2EESwitch';
+import {callEncrypted} from '@app/kitsulan/voice/e2ee/EncryptedChannels';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {
 	ANNOUNCEMENT_CONVERTIBLE_CHANNEL_TYPES,
@@ -162,6 +164,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 			voice_connection_limit: VOICE_CHANNEL_CONNECTION_LIMIT_DEFAULT,
 			rtc_region: null,
 			rtc_p2p: false,
+			// KitsuLAN: шифрование звонков канала (Ш7д).
+			kitsulan_e2ee: false,
 		},
 	});
 	const threadDefaultsActive =
@@ -190,6 +194,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 				voice_connection_limit: channel.voiceConnectionLimit ?? VOICE_CHANNEL_CONNECTION_LIMIT_DEFAULT,
 				rtc_region: channel.rtcRegion ?? null,
 				rtc_p2p: channel.rtcP2p,
+				// KitsuLAN: флаг канала ведёт зеркало сессии — у канала Fluxer его нет (Ш7д).
+				kitsulan_e2ee: callEncrypted(channel.guildId ?? null, channel.id),
 			}
 		: null;
 	useEffect(() => {
@@ -274,6 +280,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 					updateData.user_limit = data.user_limit;
 					updateData.voice_connection_limit = data.voice_connection_limit ?? VOICE_CHANNEL_CONNECTION_LIMIT_DEFAULT;
 					if (dirty.rtc_p2p) updateData.rtc_p2p = data.rtc_p2p;
+					// KitsuLAN: шифрование звонков канала (Ш7д): смена заканчивает идущий звонок.
+					if (dirty.kitsulan_e2ee) updateData.kitsulan_e2ee = data.kitsulan_e2ee;
 				} else if (channel.type === ChannelTypes.GUILD_LINK) {
 					updateData.url = data.url;
 				}
@@ -343,6 +351,7 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 							}
 						: {}),
 					rtc_p2p: data.rtc_p2p,
+					kitsulan_e2ee: data.kitsulan_e2ee ?? currentValues.kitsulan_e2ee ?? false,
 				});
 				ToastCommands.createToast({type: 'success', children: <Trans>Channel updated</Trans>});
 			};
@@ -513,6 +522,10 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 								stage={isStageChannel}
 								data-flx="channel.channel-tabs.channel-overview-tab.voice-settings"
 							/>
+						)}
+						{/* KitsuLAN: сквозное шифрование звонков голосового канала (Ш7д, Р326). */}
+						{KitsulanCapabilities.callE2EE && canManageChannel && !isStageChannel && (
+							<CallE2EESwitch form={form} data-flx="channel.channel-tabs.channel-overview-tab.call-e2ee-switch" />
 						)}
 						{canUpdateRtcRegion && (
 							<RtcRegionSelect

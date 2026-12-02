@@ -247,7 +247,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       nsfw: channel.nsfw,
       slowmode_ms: channel.slowmode_ms,
       user_limit: channel.user_limit,
-      bitrate: if(channel.kind == :voice, do: Kitsulan.Voice.bitrate(channel), else: 0)
+      bitrate: if(channel.kind == :voice, do: Kitsulan.Voice.bitrate(channel), else: 0),
+      e2ee: channel.e2ee
     }
   end
 

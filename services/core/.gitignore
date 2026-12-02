@@ -26,3 +26,6 @@ erl_crash.dump
 kitsulan-*.tar
 
 /priv/static/admin/app.css
+
+# NIF журнала звонков (Ш7д): Rustler собирает его при mix compile.
+/priv/native/

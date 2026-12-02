@@ -11,6 +11,7 @@ defmodule KitsulanWeb.DirectCallTest do
   alias Kitsulan.Gateway.V1, as: GW
   alias Kitsulan.Relationship.V1, as: R
   alias Kitsulan.Voice
+  alias Kitsulan.Voice.E2E.Native
 
   @direct "kitsulan.direct.v1.DirectService"
 
@@ -29,8 +30,23 @@ defmodule KitsulanWeb.DirectCallTest do
 
   # --- Помощники ---
 
-  defp join(client, ctx, connection_id \\ 0) do
-    frame = %GW.UpdateVoiceState{guild_id: 0, channel_id: ctx.dm, connection_id: connection_id}
+  # Звонок в личном шифруется всегда (Ш7д): вход — с блоком журнала; `token` nil — без блока.
+  defp join(client, ctx, token, connection_id \\ 0) do
+    block =
+      if token do
+        user_id = if token == ctx.owner, do: ctx.owner_id, else: ctx.user_id
+        e2e_join_block(ctx.conn, token, 0, ctx.dm, Native.client_new(user_id, token))
+      else
+        ""
+      end
+
+    frame = %GW.UpdateVoiceState{
+      guild_id: 0,
+      channel_id: ctx.dm,
+      connection_id: connection_id,
+      e2e_block: block
+    }
+
     send_kind(client, :update_voice_state, frame)
   end
 
@@ -40,8 +56,8 @@ defmodule KitsulanWeb.DirectCallTest do
   end
 
   # Вошёл и LiveKit подтвердил: `{клиент, сведения}`.
-  defp enter(client, ctx, port) do
-    client = join(client, ctx)
+  defp enter(client, ctx, port, token) do
+    client = join(client, ctx, token)
     {client, server} = next_ephemeral(client, :voice_server_updated)
     token = claims(server.token)
     webhook(port, "participant_joined", token["video"]["room"], token["sub"], token["attributes"])
@@ -88,7 +104,7 @@ defmodule KitsulanWeb.DirectCallTest do
     {fox, _, _} = sync(port, ctx.user)
 
     # Звонящий входит в голос канала: комната — сообщество 0.
-    {owner, server} = enter(owner, ctx, port)
+    {owner, server} = enter(owner, ctx, port, ctx.owner)
     assert {server.guild_id, server.channel_id} == {0, ctx.dm}
     token = claims(server.token)
     assert token["video"]["room"] == Voice.room({:direct, ctx.dm}, ctx.dm)
@@ -115,7 +131,7 @@ defmodule KitsulanWeb.DirectCallTest do
     {owner, _} = call_until(owner, &(&1.ringing == [ctx.user_id]))
 
     # Лиса принимает: входит — вызов гаснет, оба в голосе.
-    {fox, fox_server} = enter(fox, ctx, port)
+    {fox, fox_server} = enter(fox, ctx, port, ctx.user)
     {fox, call} = call_until(fox, &(in_voice(&1) == Enum.sort([ctx.owner_id, ctx.user_id])))
     assert call.ringing == []
 
@@ -168,7 +184,7 @@ defmodule KitsulanWeb.DirectCallTest do
     assert {owner, %{channel_id: _}} = next_ephemeral(owner, :direct_call_ended, 2_000)
 
     # Звонящий в голосе: отмена вызова звонок не кончает.
-    {owner, _server} = enter(owner, ctx, port)
+    {owner, _server} = enter(owner, ctx, port, ctx.owner)
     {:ok, _} = ring(conn, ctx, ctx.owner)
     {owner, _} = call_until(owner, &(&1.ringing == [ctx.user_id]))
     {:ok, _} = stop_ringing(conn, ctx, ctx.owner, [ctx.user_id])
@@ -181,7 +197,7 @@ defmodule KitsulanWeb.DirectCallTest do
        %{conn: conn, port: port} = ctx do
     {owner, _, _} = sync(port, ctx.owner)
 
-    {owner, _server} = enter(owner, ctx, port)
+    {owner, _server} = enter(owner, ctx, port, ctx.owner)
     {owner, _} = call_until(owner, &(in_voice(&1) == [ctx.owner_id]))
 
     block = %R.SetBlockedRequest{user_id: ctx.owner_id, blocked: true}
@@ -197,7 +213,7 @@ defmodule KitsulanWeb.DirectCallTest do
 
     assert {:error, "permission_denied", _, _} = ring(conn, ctx, ctx.owner)
 
-    owner = join(owner, ctx)
+    owner = join(owner, ctx, nil)
 
     assert {_owner, %{reason: :VOICE_REJECT_REASON_PERMISSION_DENIED, guild_id: 0}} =
              next_ephemeral(owner, :voice_rejected)

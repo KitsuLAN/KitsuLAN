@@ -135,7 +135,18 @@ const UPDATE_FIELDS = new Set([
 	'permission_overwrites',
 	'bitrate',
 	'user_limit',
+	// Сквозное шифрование звонков голосового канала (Ш7д, Р326): поле формы KitsuLAN.
+	'kitsulan_e2ee',
 ]);
+
+/** Флаг шифрования звонков голосового канала (Ш7д): только у голосового и только смена. */
+function e2eeOf(request: BridgeRequest, kind: ChannelKind, body: Body, current: boolean): {e2ee?: boolean} {
+	const value = body.kitsulan_e2ee;
+	if (value === undefined || value === null) return {};
+	if (typeof value !== 'boolean') throw invalidField(request, 'kitsulan_e2ee');
+	if (kind !== ChannelKind.VOICE) throw notSupported(request, 'шифрование звонков не голосового канала');
+	return value === current ? {} : {e2ee: value};
+}
 
 /** Битрейт и предел голосового канала из тела Fluxer; у других каналов и без изменений — ничего. */
 function voiceLimitsOf(
@@ -243,6 +254,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			...('topic' in body && {topic: typeof body.topic === 'string' ? body.topic : ''}),
 			...('rate_limit_per_user' in body && {slowmodeMs: slowmodeMs(request, body.rate_limit_per_user)}),
 			...voiceLimitsOf(request, channel.kind, body, channel),
+			...e2eeOf(request, channel.kind, body, channel.e2ee),
 		};
 		const nsfw = 'nsfw_override' in body ? nsfwOf(request, channel.kind, body.nsfw_override) : undefined;
 		let updated = channel;

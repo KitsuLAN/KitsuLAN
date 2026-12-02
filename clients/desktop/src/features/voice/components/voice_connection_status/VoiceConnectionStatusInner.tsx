@@ -38,6 +38,7 @@ import VoiceSettings from '@app/features/voice/state/VoiceSettings';
 import {readEffectiveNoiseSuppressionBackend} from '@app/features/voice/utils/noise_suppression/NoiseSuppressionRuntime';
 import {VOICE_DISCONNECT_DESCRIPTOR, VOICE_IN_CHAT_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescriptors';
 import {getActiveVoiceProcessingMode} from '@app/features/voice/utils/VoiceProcessingProfile';
+import {CallE2EEEmoji} from '@app/kitsulan/voice/e2ee/CallE2EEEmoji';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {ArrowClockwiseIcon, DesktopIcon, DeviceMobileIcon, PhoneXIcon, UsersIcon, XIcon} from '@phosphor-icons/react';
@@ -405,6 +406,8 @@ const ResolvedVoiceConnectionStatusInner = observer(function ResolvedVoiceConnec
 					data-flx="voice.voice-connection-status.voice-connection-status-inner.stage-voice-panel-prompt"
 				/>
 			)}
+			{/* KitsuLAN: 4 эмодзи сверки зашифрованного звонка (Ш7д). */}
+			{isConnected && <CallE2EEEmoji data-flx="voice.voice-connection-status.voice-connection-status-inner.call-e2ee-emoji" />}
 			<div
 				className={styles.mediaSection}
 				data-flx="voice.voice-connection-status.voice-connection-status-inner.media-section"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import styles from '@app/features/voice/components/VoiceE2EEIndicator.module.css';
 import VoiceMeshPeers from '@app/features/voice/engine/mesh/VoiceMeshPeers';
 import VoiceRuntime, {useVoiceRuntimeVersion} from '@app/features/voice/engine/VoiceRuntime';
@@ -50,7 +51,8 @@ export const VoiceE2EEIndicator = observer(function VoiceE2EEIndicator({
 		);
 	}
 	const dmCallEncrypted = VoiceRuntime.channelId === channelId && VoiceRuntime.room?.isE2EEEnabled === true;
-	const knownEncrypted = guildId !== null || dmCallEncrypted;
+	// KitsuLAN: звонок в личном шифруется всегда (Ш7д, Р326) — видно и до входа.
+	const knownEncrypted = guildId !== null || dmCallEncrypted || KitsulanCapabilities.callE2EE;
 	const status = knownEncrypted
 		? computeChannelE2EEStatus(guildId, channelId, {emptyChannelStatus: guildId === null ? 'none' : 'encrypted'})
 		: 'none';

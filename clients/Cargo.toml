@@ -12,6 +12,7 @@ members = [
 	"native/windows-input-hook",
 	"tauri",
 	"e2e",
+	"e2e/wasm",
 ]
 exclude = ["packages/markdown_parser/rust/fuzz", "e2e/fuzz"]
 

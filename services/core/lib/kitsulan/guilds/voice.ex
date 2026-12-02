@@ -155,6 +155,10 @@ defmodule Kitsulan.Guilds.Voice do
   @impl Kitsulan.Voice.Place
   def visible?(state, viewer, channel_id), do: Snapshot.visible?(state, viewer, channel_id)
 
+  @doc "Флаг голосового канала (`Channel.e2ee`, Ш7д)."
+  @impl Kitsulan.Voice.Place
+  def e2ee?(state, channel_id), do: match?(%{e2ee: true}, state.channels[channel_id])
+
   @impl Kitsulan.Voice.Place
   def channel?(state, channel_id), do: Map.has_key?(state.channels, channel_id)
 

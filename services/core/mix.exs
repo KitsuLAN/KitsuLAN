@@ -64,6 +64,9 @@ defmodule Kitsulan.MixProject do
       {:lazy_html, "~> 0.1.16", only: :test},
       # WebSocket-клиент для тестов шлюза.
       {:mint_web_socket, "~> 1.0", only: :test},
+      # Журнал зашифрованных звонков (Ш7д, Р325): NIF на Rust (native/kitsulan_e2e_nif) поверх
+      # того же крейта, что у клиентов (clients/e2e).
+      {:rustler, "0.38.0", runtime: false},
       # Сгенерированный контракт (proto/kitsulan/*/v1), tools/proto/generate.sh.
       {:kitsulan_proto, path: "../../packages/proto_ex"}
     ]

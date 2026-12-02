@@ -2,7 +2,6 @@
 // Перенесено без изменений из Fluxer `tools/ci/src/app_wasm.rs` (коммит 58062ed2e,
 // clients/NOTICE.md): сборка WASM-крейтов клиента — Markdown-парсера, libfluxcore и libfluxwebp.
 
-
 use crate::common::{CommandSpec, command_succeeds, output_text, run_command};
 use anyhow::{Context, Result, anyhow, ensure};
 use clap::Args;
@@ -36,8 +35,9 @@ pub fn run_build_app_wasm(args: BuildAppWasmArgs) -> Result<()> {
     build_markdown_parser_wasm(&app_dir)?;
     build_libfluxcore_wasm(&app_dir, &wasm_bindgen)?;
     build_libfluxwebp_wasm(&app_dir, &wasm_bindgen)?;
-    // KitsuLAN: ядро клиента (Р64) — своим модулем рядом.
-    crate::client_core::build_client_core_wasm(&app_dir, &wasm_bindgen)
+    // KitsuLAN: ядро клиента (Р64) и шифрование звонков (Ш7д) — своими модулями рядом.
+    crate::client_core::build_client_core_wasm(&app_dir, &wasm_bindgen)?;
+    crate::client_core::build_e2e_wasm(&app_dir, &wasm_bindgen)
 }
 
 const WASM_CC_ENV: &str = "CC_wasm32_unknown_unknown";

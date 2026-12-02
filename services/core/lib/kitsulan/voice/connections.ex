@@ -24,12 +24,17 @@ defmodule Kitsulan.Voice.Connections do
 
   Процесс места обрабатывает `{:voice_expire, id соединения}` вызовом `event/3` с
   `{:expire, id}`: так гаснет подключение, которое не дошло до LiveKit.
+
+  **Зашифрованный звонок** (Ш7д, `Kitsulan.Voice.E2E`): вход — только с блоком журнала, который
+  ядро проверило и записало до токена LiveKit; журналы каналов живут здесь же (`chains`).
+  Подключение помнит, шифровался ли звонок при входе: флаг канала сменился — звонок кончается
+  (Р326).
   """
 
   alias Kitsulan.Identity.User
   alias Kitsulan.{Repo, Snowflake}
   alias Kitsulan.Voice
-  alias Kitsulan.Voice.LiveKit
+  alias Kitsulan.Voice.{E2E, LiveKit}
 
   @pending_ms 30_000
   # Сколько чужих показов экрана подключение может смотреть сразу (Ш7г).
@@ -43,16 +48,25 @@ defmodule Kitsulan.Voice.Connections do
   * `strays` — участники комнат, которых ядро не знает: {канал, соединение} → сколько проходов
     сверки подряд;
   * `previews` — последний кадр показа экрана подключения (Ш7г): id соединения → `{JPEG, мс Unix}`;
-    живёт, пока идёт показ.
+    живёт, пока идёт показ;
+  * `chains` — журналы зашифрованных звонков (Ш7д): id канала → журнал (`Kitsulan.Voice.E2E`).
   """
-  @type t :: %__MODULE__{by_id: map(), ended: map(), strays: map(), previews: map()}
-  defstruct by_id: %{}, ended: %{}, strays: %{}, previews: %{}
+  @type t :: %__MODULE__{
+          by_id: map(),
+          ended: map(),
+          strays: map(),
+          previews: map(),
+          chains: %{non_neg_integer() => E2E.chain()}
+        }
+  defstruct by_id: %{}, ended: %{}, strays: %{}, previews: %{}, chains: %{}
 
   # Превью показа экрана (Ш7г): JPEG, не больше 256 КиБ.
   @max_preview_bytes 256 * 1024
 
   @typedoc "Кадр `UpdateVoiceState` в виде ядра."
   @type frame :: %{
+          # Блок журнала зашифрованного звонка (Ш7д) — только при входе.
+          optional(:e2e_block) => binary(),
           channel_id: non_neg_integer(),
           connection_id: non_neg_integer(),
           self_mute: boolean(),
@@ -151,6 +165,11 @@ defmodule Kitsulan.Voice.Connections do
           {{:ok, :updated | {:server, map()}} | {:error, Voice.reject()},
            Kitsulan.Voice.Place.state()}
   def update(state, place, session, user_id, frame) do
+    {reply, state} = do_update(state, place, session, user_id, frame)
+    {reply, E2E.sync(state, place)}
+  end
+
+  defp do_update(state, place, session, user_id, frame) do
     existing = of_user(state, user_id)
 
     cond do
@@ -174,15 +193,19 @@ defmodule Kitsulan.Voice.Connections do
           Kitsulan.Voice.Place.state()
   def leave(state, place, user_id, connection_id) do
     case of_user(state, user_id) do
-      %{connection_id: id} when connection_id in [0, id] -> drop(state, place, id, :ended)
-      _ -> state
+      %{connection_id: id} when connection_id in [0, id] ->
+        state |> drop(place, id, :ended) |> E2E.sync(place)
+
+      _ ->
+        state
     end
   end
 
   @doc "Отключить подключение по воле ядра или модератора."
   @spec disconnect(Kitsulan.Voice.Place.state(), module(), non_neg_integer()) ::
           Kitsulan.Voice.Place.state()
-  def disconnect(state, place, connection_id), do: drop(state, place, connection_id, :ended)
+  def disconnect(state, place, connection_id),
+    do: state |> drop(place, connection_id, :ended) |> E2E.sync(place)
 
   @doc "Перенести подключение в другой канал места (модератор): новый токен — его сессиям."
   @spec move(Kitsulan.Voice.Place.state(), module(), map(), non_neg_integer()) ::
@@ -190,7 +213,7 @@ defmodule Kitsulan.Voice.Connections do
   def move(state, place, conn, channel_id) do
     {info, state} = relocate(state, place, conn, channel_id)
     send_server(state, place, conn, info)
-    state
+    E2E.sync(state, place)
   end
 
   defp flags(state, place, conn, session, frame) do
@@ -227,7 +250,17 @@ defmodule Kitsulan.Voice.Connections do
 
   defp enter(state, place, session, user_id, frame, existing) do
     with :ok <- if(Voice.enabled?(), do: :ok, else: {:error, :unavailable}),
-         :ok <- place.enter(state, user_id, frame.channel_id) do
+         :ok <- place.enter(state, user_id, frame.channel_id),
+         # Зашифрованный звонок (Ш7д): блок входа проверен до всего остального, записан — когда
+         # подключение принято.
+         {:ok, pending} <-
+           E2E.check_entry(
+             state,
+             place,
+             user_id,
+             frame.channel_id,
+             Map.get(frame, :e2e_block, "")
+           ) do
       case existing do
         # Своё подключение — в другой канал: то же соединение, новая комната.
         %{connection_id: id} = conn when id == frame.connection_id and id != 0 ->
@@ -239,17 +272,17 @@ defmodule Kitsulan.Voice.Connections do
             )
 
           {info, state} = relocate(state, place, conn, frame.channel_id)
-          {{:ok, {:server, info}}, state}
+          {{:ok, {:server, info}}, E2E.commit(state, place, pending)}
 
         _ ->
-          join(state, place, session, user_id, frame)
+          join(state, place, session, user_id, frame, pending)
       end
     else
       {:error, reason} -> {{:error, reason}, state}
     end
   end
 
-  defp join(state, place, session, user_id, frame) do
+  defp join(state, place, session, user_id, frame, pending) do
     connection_id = Snowflake.next_id()
 
     case Voice.claim(user_id, place.place(state), connection_id) do
@@ -277,7 +310,7 @@ defmodule Kitsulan.Voice.Connections do
 
         Process.send_after(self(), {:voice_expire, connection_id}, @pending_ms)
         {info, conn} = server_info(state, place, conn)
-        {{:ok, {:server, info}}, put(state, conn)}
+        {{:ok, {:server, info}}, state |> put(conn) |> E2E.commit(place, pending)}
     end
   end
 
@@ -331,15 +364,18 @@ defmodule Kitsulan.Voice.Connections do
         Voice.attributes(room, identity)
       )
 
+    e2ee = place.e2ee?(state, conn.channel_id)
+
     info = %{
       guild_id: Voice.guild_id(where),
       channel_id: conn.channel_id,
       connection_id: conn.connection_id,
       token: token,
-      endpoint: LiveKit.public_url()
+      endpoint: LiveKit.public_url(),
+      e2ee: e2ee
     }
 
-    {info, %{conn | grant: grant}}
+    {info, conn |> Map.put(:grant, grant) |> Map.put(:e2ee, e2ee)}
   end
 
   # Новый токен — сессии, что вошла; её уже нет — всем сессиям человека.
@@ -356,7 +392,9 @@ defmodule Kitsulan.Voice.Connections do
 
   @doc "Событие LiveKit, сверки или другого места (`Kitsulan.Voice`)."
   @spec event(Kitsulan.Voice.Place.state(), module(), term()) :: Kitsulan.Voice.Place.state()
-  def event(state, place, {:joined, channel_id, participant}) do
+  def event(state, place, event), do: state |> do_event(place, event) |> E2E.sync(place)
+
+  defp do_event(state, place, {:joined, channel_id, participant}) do
     case state.voice.by_id[participant.connection_id] do
       %{user_id: user_id, channel_id: ^channel_id} = conn when user_id == participant.user_id ->
         confirm(state, place, conn)
@@ -366,7 +404,7 @@ defmodule Kitsulan.Voice.Connections do
     end
   end
 
-  def event(state, place, {:left, channel_id, participant}) do
+  defp do_event(state, place, {:left, channel_id, participant}) do
     case state.voice.by_id[participant.connection_id] do
       %{user_id: user_id, channel_id: ^channel_id} when user_id == participant.user_id ->
         drop(state, place, participant.connection_id, :gone)
@@ -376,7 +414,7 @@ defmodule Kitsulan.Voice.Connections do
     end
   end
 
-  def event(state, place, {:kick, user_id, connection_id}) do
+  defp do_event(state, place, {:kick, user_id, connection_id}) do
     case state.voice.by_id[connection_id] do
       %{user_id: ^user_id} -> drop(state, place, connection_id, :ended)
       _ -> state
@@ -384,14 +422,14 @@ defmodule Kitsulan.Voice.Connections do
   end
 
   # Не знаем, кто в голосе: снять из интерфейса, звонков не трогая.
-  def event(state, place, :lost) do
+  defp do_event(state, place, :lost) do
     state = put_voice(state, %{state.voice | strays: %{}})
     Enum.reduce(Map.keys(state.voice.by_id), state, &drop(&2, place, &1, :gone))
   end
 
-  def event(state, place, {:reconcile, channels}), do: reconcile(state, place, channels)
+  defp do_event(state, place, {:reconcile, channels}), do: reconcile(state, place, channels)
 
-  def event(state, place, {:expire, connection_id}) do
+  defp do_event(state, place, {:expire, connection_id}) do
     case state.voice.by_id[connection_id] do
       %{confirmed: false} -> drop(state, place, connection_id, :ended)
       _ -> state
@@ -431,6 +469,8 @@ defmodule Kitsulan.Voice.Connections do
         self_stream: participant.stream,
         watching: [],
         grant: place.grant(state, participant.user_id, channel_id),
+        # Журнала после перезапуска нет: клиенты начнут его заново (`ApplyCallBlock`).
+        e2ee: place.e2ee?(state, channel_id),
         shown: nil,
         user: Repo.get(User, participant.user_id),
         missing: 0
@@ -507,7 +547,9 @@ defmodule Kitsulan.Voice.Connections do
   @spec recheck(Kitsulan.Voice.Place.state(), module()) :: Kitsulan.Voice.Place.state()
   def recheck(state, place) do
     Enum.reduce(Map.values(state.voice.by_id), state, fn conn, state ->
-      if place.admits?(state, conn.user_id, conn.channel_id) do
+      # Флаг шифрования канала сменился (Ш7д, Р326) — звонок кончается.
+      if place.admits?(state, conn.user_id, conn.channel_id) and
+           Map.get(conn, :e2ee, false) == place.e2ee?(state, conn.channel_id) do
         grant = place.grant(state, conn.user_id, conn.channel_id)
         if conn.confirmed and grant != conn.grant, do: push_grant(state, place, conn, grant)
         updated = %{conn | grant: grant} |> drop_lost_flags(grant)
@@ -522,6 +564,7 @@ defmodule Kitsulan.Voice.Connections do
         drop(state, place, conn.connection_id, :ended)
       end
     end)
+    |> E2E.sync(place)
   end
 
   # Камера и показ экрана без права на них — выключены.

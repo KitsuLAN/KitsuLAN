@@ -190,6 +190,7 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :slowmode_ms, 11, type: :uint32, json_name: "slowmodeMs"
   field :user_limit, 12, type: :uint32, json_name: "userLimit"
   field :bitrate, 13, type: :uint32
+  field :e2ee, 14, type: :bool
 end
 
 defmodule Kitsulan.Guild.V1.PublicArchive do
@@ -536,6 +537,7 @@ defmodule Kitsulan.Guild.V1.CreateChannelRequest do
   field :overwrites, 9, repeated: true, type: Kitsulan.Guild.V1.PermissionOverwrite
   field :user_limit, 10, type: :uint32, json_name: "userLimit"
   field :bitrate, 11, type: :uint32
+  field :e2ee, 12, type: :bool
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelResponse do
@@ -574,6 +576,7 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
 
   field :user_limit, 10, proto3_optional: true, type: :uint32, json_name: "userLimit"
   field :bitrate, 11, proto3_optional: true, type: :uint32
+  field :e2ee, 12, proto3_optional: true, type: :bool
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do

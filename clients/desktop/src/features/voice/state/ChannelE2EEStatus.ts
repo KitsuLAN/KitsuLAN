@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import Guilds from '@app/features/guild/state/Guilds';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {callEncrypted} from '@app/kitsulan/voice/e2ee/EncryptedChannels';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 
@@ -40,6 +42,9 @@ export function computeChannelE2EEStatus(
 	options: ChannelE2EEStatusOptions = {},
 ): ChannelE2EEStatus {
 	if (!channelId) return 'none';
+	// KitsuLAN: шифруется звонок в личном и голосовой канал с флагом (Ш7д, Р326); без поддержки в такой
+	// звонок ядро не пускает — смеси участников, как у Fluxer, не бывает.
+	if (KitsulanCapabilities.callE2EE) return callEncrypted(guildId, channelId) ? 'encrypted' : 'none';
 	if (guildId !== null && !(Guilds.getGuild(guildId)?.features.has(GuildFeatures.VOICE_E2EE) ?? false)) {
 		return 'none';
 	}
