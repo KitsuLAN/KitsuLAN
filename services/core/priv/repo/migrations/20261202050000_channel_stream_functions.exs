@@ -1,14 +1,9 @@
 defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
   use Ecto.Migration
 
-  @definer "SECURITY DEFINER SET search_path = public, pg_temp"
-
   # Записи потока канала — функциями Postgres (Р311, шаг 4; `docs/REVIEW_db_postgres.md` § 3): одна запись —
   # один вызов, транзакция и блокировки головы потока живут внутри него. Права, решения и события — в ядре
   # (процесс сообщества знает роли, упоминания, медленный режим); здесь — инварианты хранения.
-  #
-  # Функции, которые пишут поток, — `SECURITY DEFINER` от владельца базы с фиксированным `search_path`
-  # (Р314): рабочая роль ядра таблицы потока только читает, писать в них может лишь через эти функции.
   def change do
     # Новое сообщение (`Kitsulan.Messages.Store.send!/3`): ответ — есть ли такое сообщение в канале; id и
     # pts от головы потока (`channel_issue_message_id`, Р313); строка, упоминания, вложения по порядку и
@@ -27,7 +22,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
                        reply_id bigint, reply_author_id bigint, reply_content text,
                        reply_has_file boolean, notified bigint[], notified_last_read bigint[],
                        notified_mentions int[])
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+        LANGUAGE plpgsql
         AS $$
         DECLARE
           v_id bigint; v_pts bigint; v_at timestamptz := clock_timestamp();
@@ -146,7 +141,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
           p_dropped_embeds jsonb, p_revision_id bigint, p_mention_users bigint[], p_mention_roles bigint[],
           p_mention_everyone boolean)
         RETURNS TABLE (message_pts bigint, edited_at timestamptz)
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+        LANGUAGE plpgsql
         AS $$
         DECLARE v_old text; v_since timestamptz; v_at timestamptz := clock_timestamp(); v_pts bigint;
         BEGIN
@@ -200,7 +195,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
       """
       CREATE FUNCTION delete_messages(p_channel bigint, p_ids bigint[])
         RETURNS TABLE (message_pts bigint, deleted bigint[])
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+        LANGUAGE plpgsql
         AS $$
         DECLARE v_ids bigint[]; v_embeds jsonb; v_pts bigint;
         BEGIN
@@ -233,8 +228,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
     # Изменилось сообщение без правки текста: следующий pts и `upsert` в журнале.
     execute(
       """
-      CREATE FUNCTION touch_message(p_channel bigint, p_id bigint) RETURNS bigint
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+      CREATE FUNCTION touch_message(p_channel bigint, p_id bigint) RETURNS bigint LANGUAGE plpgsql AS $$
       DECLARE v_pts bigint;
       BEGIN
         UPDATE channel_states s SET pts = s.pts + 1 WHERE s.channel_id = p_channel RETURNING s.pts INTO v_pts;
@@ -271,7 +265,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
       CREATE FUNCTION react(p_channel bigint, p_id bigint, p_user bigint, p_emoji text,
           p_custom_id bigint, p_add boolean, p_max int)
         RETURNS TABLE (status text, emoji text, reaction_count int, message_pts bigint)
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+        LANGUAGE plpgsql
         AS $$
         DECLARE v_key text; v_count int;
         BEGIN
@@ -327,7 +321,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
       """
       CREATE FUNCTION clear_reactions(p_channel bigint, p_id bigint, p_emoji text, p_custom_id bigint)
         RETURNS TABLE (status text, emoji text, message_pts bigint)
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+        LANGUAGE plpgsql
         AS $$
         DECLARE v_key text;
         BEGIN
@@ -359,7 +353,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
       """
       CREATE FUNCTION pin_message(p_channel bigint, p_id bigint, p_pin boolean, p_max int)
         RETURNS TABLE (status text, pinned_at timestamptz, message_pts bigint)
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+        LANGUAGE plpgsql
         AS $$
         DECLARE v_pinned timestamptz; v_at timestamptz;
         BEGIN
@@ -417,7 +411,7 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
           p_default_last_read bigint, p_all_unread boolean, p_everyone boolean, p_role_ids bigint[],
           p_cap int)
         RETURNS TABLE (last_read bigint, unread int, mentions int)
-        LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+        LANGUAGE plpgsql
         AS $$
         DECLARE v_last bigint; v_unread int; v_mentions int;
         BEGIN
@@ -457,77 +451,6 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
         END $$
       """,
       "DROP FUNCTION ack_read(bigint, bigint, bigint, bigint, bigint, boolean, boolean, bigint[], int)"
-    )
-
-    # Отметка прочитанного без пересчёта упоминаний — побывавшим в звонке (`Kitsulan.Direct.Call`): только
-    # растёт, упоминаний после неё нет.
-    execute(
-      """
-      CREATE FUNCTION mark_read(p_user bigint, p_guild bigint, p_channel bigint, p_message bigint)
-        RETURNS void LANGUAGE sql #{@definer} AS $$
-        INSERT INTO read_states AS r (user_id, guild_id, channel_id, last_read_message_id, mention_count)
-        VALUES (p_user, p_guild, p_channel, p_message, 0)
-        ON CONFLICT (user_id, channel_id) DO UPDATE
-          SET last_read_message_id = GREATEST(r.last_read_message_id, EXCLUDED.last_read_message_id),
-              mention_count = 0
-      $$
-      """,
-      "DROP FUNCTION mark_read(bigint, bigint, bigint, bigint)"
-    )
-
-    # Прочитанное человека — всё (надгробие учётной записи, Р287).
-    execute(
-      """
-      CREATE FUNCTION forget_read_states(p_user bigint) RETURNS void LANGUAGE sql #{@definer} AS $$
-        DELETE FROM read_states WHERE user_id = p_user
-      $$
-      """,
-      "DROP FUNCTION forget_read_states(bigint)"
-    )
-
-    # Уборка (`Kitsulan.Janitor`): порция сообщений стёртого канала — с детьми каскадом, файлы вложений —
-    # в очередь триггером, картинки превью — здесь. Ответ — сколько удалено.
-    execute(
-      """
-      CREATE FUNCTION purge_channel_messages(p_channel bigint, p_batch int)
-        RETURNS int LANGUAGE plpgsql #{@definer} AS $$
-        DECLARE v_count int; v_embeds jsonb;
-        BEGIN
-          WITH gone AS (
-            DELETE FROM messages m
-            WHERE m.channel_id = p_channel
-              AND m.id IN (SELECT x.id FROM messages x WHERE x.channel_id = p_channel LIMIT p_batch)
-            RETURNING m.embeds
-          )
-          SELECT count(*), coalesce(jsonb_agg(e) FILTER (WHERE e IS NOT NULL), '[]')
-          INTO v_count, v_embeds
-          FROM gone g LEFT JOIN LATERAL jsonb_array_elements(g.embeds) e ON true;
-
-          PERFORM release_embed_images(v_embeds);
-          RETURN v_count;
-        END $$
-      """,
-      "DROP FUNCTION purge_channel_messages(bigint, int)"
-    )
-
-    # Журнал старше срока и горизонт головы потока — одним запросом: голова помнит, после какого pts
-    # журнал ещё даёт разницу (Р38). Ответ — сколько записей ушло.
-    execute(
-      """
-      CREATE FUNCTION trim_channel_changes(p_before timestamptz)
-        RETURNS bigint LANGUAGE sql #{@definer} AS $$
-        WITH gone AS (
-          DELETE FROM channel_changes WHERE inserted_at < p_before RETURNING channel_id, pts
-        ), heads AS (
-          UPDATE channel_states s SET horizon_pts = GREATEST(s.horizon_pts, g.pts)
-          FROM (SELECT channel_id, max(pts) AS pts FROM gone GROUP BY channel_id) g
-          WHERE s.channel_id = g.channel_id
-          RETURNING 1
-        )
-        SELECT count(*) FROM gone
-      $$
-      """,
-      "DROP FUNCTION trim_channel_changes(timestamptz)"
     )
   end
 end
