@@ -1,5 +1,5 @@
 defmodule KitsulanWeb.Rpc.SearchTest do
-  @moduledoc "Д12, Р156, Р309: поиск по сообщениям — словоформы, части слов, фильтры, права."
+  @moduledoc "Д12, Р156, Р309, Р310: поиск по сообщениям — словоформы, части слов, фильтры, права, план."
   use KitsulanWeb.ConnCase, async: false
 
   import Ecto.Query
@@ -7,6 +7,8 @@ defmodule KitsulanWeb.Rpc.SearchTest do
 
   alias Kitsulan.Direct.V1, as: D
   alias Kitsulan.Message.V1, as: M
+  alias Kitsulan.Messages.{Message, Search}
+  alias Kitsulan.Repo
 
   @messages "kitsulan.message.v1.MessageService"
 
@@ -181,6 +183,84 @@ defmodule KitsulanWeb.Rpc.SearchTest do
              ["картинка https://img.example/b.png"]
 
     assert length(found(conn, ctx.user, guild(ctx, exclude_embed_sites: ["IMG.example"]))) == 2
+  end
+
+  test "short words by their start, release names, and excluded mentions keep the rest",
+       %{conn: conn} = ctx do
+    %{message: release} = say(conn, ctx.owner, ctx.public, "вышла версия")
+    say(conn, ctx.owner, ctx.public, "загружаем карты")
+    say(conn, ctx.owner, ctx.public, "привет <@#{ctx.user_id}>")
+
+    # Название, версия и заметки релиза ищутся вместе с текстом сообщения.
+    Repo.update_all(
+      from(m in Message, where: m.channel_id == ^ctx.public and m.id == ^release.message_id),
+      set: [release: %{"name" => "Сборка модов", "version" => "1.2", "notes" => "хотфикс"}]
+    )
+
+    assert found(conn, ctx.user, guild(ctx, text: "сборки")) == ["вышла версия"]
+    assert found(conn, ctx.user, guild(ctx, text: "хотфикс")) == ["вышла версия"]
+    # Короче трёх букв — с начала слова.
+    assert found(conn, ctx.user, guild(ctx, text: "за")) == ["загружаем карты"]
+    assert found(conn, ctx.user, guild(ctx, text: "ем")) == []
+
+    # Пустой список упоминаний хранится как NULL: исключение не теряет сообщения без упоминаний.
+    assert Enum.sort(found(conn, ctx.user, guild(ctx, exclude_mention_user_ids: [ctx.user_id]))) ==
+             ["вышла версия", "загружаем карты"]
+  end
+
+  # Запрос ядра с параметрами — как его шлёт Ecto; `generic` — общий план, который Postgres берёт
+  # после пяти повторов подготовленного запроса.
+  defp plan(channel_ids, fields, generic) do
+    request =
+      Map.merge(
+        %{
+          text: "",
+          phrases: [],
+          author_ids: [],
+          exclude_author_ids: [],
+          mention_user_ids: [],
+          exclude_mention_user_ids: [],
+          mention_everyone: false,
+          pinned: nil,
+          has: [],
+          exclude_has: [],
+          link_hosts: [],
+          exclude_link_hosts: [],
+          filenames: [],
+          exclude_filenames: [],
+          extensions: [],
+          exclude_extensions: [],
+          embed_kinds: [],
+          exclude_embed_kinds: [],
+          embed_sites: [],
+          exclude_embed_sites: [],
+          min_id: 0,
+          max_id: 0,
+          sort: :time,
+          ascending: false
+        },
+        fields
+      )
+
+    {sql, params} = Repo.to_sql(:all, channel_ids |> Search.query(request) |> limit(25))
+    if generic, do: Repo.query!("SET LOCAL plan_cache_mode = force_generic_plan")
+    %{rows: [[plan]]} = Repo.query!("EXPLAIN (FORMAT JSON) " <> sql, params)
+    Jason.encode!(plan)
+  end
+
+  test "the index picks the first 25 itself: words, relevance, filters only, generic plan", ctx do
+    channels = [ctx.public, ctx.secret]
+
+    for {fields, generic} <- [
+          {%{text: "сервер загру"}, false},
+          {%{text: "сервер", sort: :relevance}, false},
+          {%{has: [:file], author_ids: [ctx.owner_id], pinned: true}, false},
+          {%{text: "сервер", mention_user_ids: [ctx.user_id]}, true}
+        ] do
+      plan = plan(channels, fields, generic)
+      assert plan =~ "ParadeDB", "#{inspect(fields)}: #{plan}"
+      assert plan =~ "TopKScanExecState", "#{inspect(fields)}: #{plan}"
+    end
   end
 
   test "pages and the total", %{conn: conn} = ctx do

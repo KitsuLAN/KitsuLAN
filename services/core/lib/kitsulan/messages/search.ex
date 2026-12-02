@@ -1,22 +1,23 @@
 defmodule Kitsulan.Messages.Search do
   @moduledoc """
-  Поиск по сообщениям (Д12, Р156, Р309) — в Postgres, без внешнего движка.
+  Поиск по сообщениям (Д12, Р156, Р309, Р310) — в Postgres, индексом `pg_search` (BM25 на Tantivy,
+  `docs/REVIEW_search_engines.md`).
 
   - **Где.** Только каналы, где у человека есть `view_channel` и `read_history` (права считает процесс
     сообщества), и его личные каналы; каналы 18+ — по просьбе клиента. Область — канал, сообщество,
     личные, все сообщества или всё.
-  - **Слова.** Колонка `messages.search` — `tsvector` конфигурации `russian`: кириллица — русским
-    стеммером, латиница — английским, у версии релиза — и название, версия, заметки. Каждое слово
-    запроса ищется словоформами и с начала слова (`загру` — «загружаем»), а от трёх букв — ещё и как
-    часть текста по триграммам `pg_trgm` (`sunebi` — kitsunebi, `v2` в `modpack-v2.zip` — как
-    `modpack-v2.zip` целиком). Все слова должны найтись; стоп-слова словаря («на», «и», «the») в
-    колонке не хранятся — от трёх букв они ищутся только частью текста, короче — не ищутся. Фразы —
-    слова подряд, словоформами.
+  - **Слова.** Текст — сообщение и, у версии релиза, название, версия, заметки
+    (`messages_search_text`), в индексе — дважды: русским и английским стеммером. Каждая часть
+    каждого слова ищется словоформами или как часть слова в словаре индекса: от трёх букв — где
+    угодно в слове (`sunebi` — kitsunebi), короче — с начала (`за` — «загружаем»). Все слова должны
+    найтись. Фразы — слова подряд, словоформами.
   - **Фильтры** — как у Fluxer: автор, упоминания, `@everyone`, закреп, что есть в сообщении (файл,
     картинка, видео, звук, стикер, превью, ссылка), хост ссылки, имя и расширение вложения, вид и
-    сайт превью, границы по id (даты), каждый — и в исключение.
-  - **Порядок** — по времени или по совпадению (`ts_rank`); страница до 25, общее число — точно до
-    10 000.
+    сайт превью, границы по id (даты), каждый — и в исключение. Каналы, автор, упоминание,
+    `@everyone`, закреп, признаки и границы фильтрует сам индекс; хост, имя, расширение и превью —
+    проверка строк после него.
+  - **Порядок** — по времени или по совпадению (BM25); первые N индекс отбирает сам. Страница до 25,
+    общее число — точно до 10 000.
   """
 
   import Ecto.Query
@@ -32,6 +33,7 @@ defmodule Kitsulan.Messages.Search do
   @max_terms 16
   @max_phrases 8
   @max_list 100
+  # С этой длины часть слова ищется где угодно в слове, короче — с начала.
   @min_infix 3
 
   @type has :: :file | :image | :video | :sound | :sticker | :embed | :link
@@ -48,16 +50,14 @@ defmodule Kitsulan.Messages.Search do
       limit = if request.limit in 1..@per_page, do: request.limit, else: @per_page
       offset = (max(request.page, 1) - 1) * limit
 
-      if channels == %{} or offset >= @max_total do
+      terms = terms(request.text)
+
+      if channels == %{} or offset >= @max_total or terms == :nothing do
         {:ok, empty()}
       else
-        terms = terms(request.text)
-        query = filtered(Map.keys(channels), request, terms)
+        query = query(Map.keys(channels), request, terms)
         total = count(query)
-
-        messages =
-          query |> ordered(request, terms) |> offset(^offset) |> limit(^limit) |> Repo.all()
-
+        messages = query |> offset(^offset) |> limit(^limit) |> Repo.all()
         {:ok, Map.merge(people(viewer, messages, channels), total)}
       end
     end
@@ -160,10 +160,18 @@ defmodule Kitsulan.Messages.Search do
 
   # --- Запрос ---
 
+  @doc false
+  # Страница поиска без смещения — и для `search/2`, и для проверки плана в тестах.
+  def query(channel_ids, request), do: query(channel_ids, request, terms(request.text))
+
+  defp query(channel_ids, request, terms),
+    do: channel_ids |> filtered(request, terms) |> ordered(request, terms)
+
   defp filtered(channel_ids, r, terms) do
     from(m in Message, where: m.channel_id in ^channel_ids)
     |> where(^words(terms))
     |> where(^phrases(r.phrases))
+    |> where(^index_only(terms, r.phrases))
     |> where(^ids(:author_id, r.author_ids, r.exclude_author_ids))
     |> where(^mentions(r.mention_user_ids, r.exclude_mention_user_ids))
     |> where(^everyone(r.mention_everyone))
@@ -179,77 +187,86 @@ defmodule Kitsulan.Messages.Search do
     |> where(^bounds(r.min_id, r.max_id))
   end
 
-  # Слова запроса и их буквенно-цифровые части без стоп-слов словаря (`на`, `и`, `the`): в колонке
-  # `search` их нет, и слово из одного стоп-слова иначе не нашло бы ничего.
+  # Слова запроса — по пробелам; у слова — его буквенно-цифровые части в нижнем регистре
+  # (`modpack-v2.zip` — modpack, v2, zip). Слово без букв и цифр не ищется; запрос только из таких —
+  # `:nothing`: искать нечего, и находить всё было бы неправдой.
   defp terms(text) do
+    words = text |> String.split(~r/\s+/u, trim: true) |> Enum.uniq() |> Enum.take(@max_terms)
+
     terms =
-      text
-      |> String.split(~r/\s+/u, trim: true)
-      |> Enum.uniq()
-      |> Enum.take(@max_terms)
-      |> Enum.map(&{&1, Regex.scan(~r/[\p{L}\p{N}_]+/u, &1) |> List.flatten()})
+      for word <- words,
+          tokens = Regex.scan(~r/[\p{L}\p{N}_]+/u, String.downcase(word)) |> List.flatten(),
+          tokens != [],
+          do: {word, Enum.uniq(tokens)}
 
-    stop = stop_words(terms |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq())
-
-    Enum.map(terms, fn {term, tokens} ->
-      {term, Enum.reject(tokens, &MapSet.member?(stop, &1))}
-    end)
+    if terms == [] and words != [], do: :nothing, else: terms
   end
 
-  defp stop_words([]), do: MapSet.new()
+  # Каждая часть каждого слова: словоформы (русский или английский стеммер) или часть слова в словаре
+  # индекса — от трёх букв где угодно в слове, короче — с начала.
+  defp words(:nothing), do: dynamic(false)
 
-  defp stop_words(tokens) do
-    "SELECT t FROM unnest($1::text[]) t WHERE length(to_tsvector('russian', t)) = 0"
-    |> Repo.query!([tokens])
-    |> Map.fetch!(:rows)
-    |> List.flatten()
-    |> MapSet.new()
-  end
-
-  # Каждое слово — словоформами и с начала слова; от трёх букв — ещё и частью текста. Короткое
-  # стоп-слово не ищется вовсе.
   defp words(terms) do
-    Enum.reduce(terms, dynamic(true), fn {term, tokens}, acc ->
-      fts = if tokens != [], do: prefix_query(tokens)
-
-      match =
-        case {fts, String.length(term) >= @min_infix} do
-          {nil, false} ->
-            nil
-
-          {nil, true} ->
-            dynamic([m], ilike(m.content, ^contains(term)))
-
-          {fts, false} ->
-            dynamic([m], fragment("? @@ to_tsquery('russian', ?)", m.search, ^fts))
-
-          {fts, true} ->
-            dynamic(
-              [m],
-              fragment("? @@ to_tsquery('russian', ?)", m.search, ^fts) or
-                ilike(m.content, ^contains(term))
-            )
-        end
-
-      if match, do: dynamic(^acc and ^match), else: acc
-    end)
+    for {_word, tokens} <- terms, token <- tokens, reduce: dynamic(true) do
+      acc -> dynamic(^acc and ^token(token))
+    end
   end
 
-  # Буквы и цифры — в кавычках с `:*`: в `to_tsquery` их нечем сломать.
-  defp prefix_query(tokens), do: Enum.map_join(tokens, " & ", &"'#{&1}':*")
+  defp token(token) do
+    pattern = if String.length(token) >= @min_infix, do: ".*#{token}.*", else: "#{token}.*"
 
-  defp contains(text), do: "%" <> escape_like(text) <> "%"
+    dynamic(
+      [m],
+      fragment(
+        "messages_search_text(?, ?)::pdb.alias('search_ru') &&& ?",
+        m.content,
+        m.release,
+        ^token
+      ) or
+        fragment(
+          "messages_search_text(?, ?)::pdb.alias('search_en') &&& ?",
+          m.content,
+          m.release,
+          ^token
+        ) or
+        fragment(
+          "messages_search_text(?, ?)::pdb.alias('search_ru') @@@ pdb.regex(?)",
+          m.content,
+          m.release,
+          ^pattern
+        )
+    )
+  end
 
-  defp escape_like(text), do: String.replace(text, ["\\", "%", "_"], &("\\" <> &1))
-
+  # Фраза — слова подряд, словоформами.
   defp phrases(phrases) do
-    Enum.reduce(phrases, dynamic(true), fn phrase, acc ->
-      dynamic(
-        [m],
-        ^acc and fragment("? @@ phraseto_tsquery('russian', ?)", m.search, ^phrase)
-      )
-    end)
+    for phrase <- phrases, String.trim(phrase) != "", reduce: dynamic(true) do
+      acc ->
+        dynamic(
+          [m],
+          ^acc and
+            (fragment(
+               "messages_search_text(?, ?)::pdb.alias('search_ru') ### ?",
+               m.content,
+               m.release,
+               ^phrase
+             ) or
+               fragment(
+                 "messages_search_text(?, ?)::pdb.alias('search_en') ### ?",
+                 m.content,
+                 m.release,
+                 ^phrase
+               ))
+        )
+    end
   end
+
+  # Без слов и фраз поиск — одни фильтры (`has:file`, `from:`): `pdb.all()` ведёт и их через индекс,
+  # с первыми N в нём, а не перебором строк области.
+  defp index_only(terms, phrases) when terms in [[], :nothing] and phrases == [],
+    do: dynamic([m], fragment("? @@@ pdb.all()", m.id))
+
+  defp index_only(_terms, _phrases), do: dynamic(true)
 
   defp ids(_field, [], []), do: dynamic(true)
 
@@ -263,16 +280,29 @@ defmodule Kitsulan.Messages.Search do
     dynamic(^include and ^exclude)
   end
 
+  # Упомянут хоть один — по одному id (`= ANY` индекс фильтрует у себя); ни одного — по массиву.
+  # Пустой список упоминаний хранится как NULL (`Kitsulan.OptionalList`): без `coalesce` исключение
+  # отбросило бы и сообщения без упоминаний.
   defp mentions(include, exclude) do
     include =
-      if include == [],
-        do: dynamic(true),
-        else: dynamic([m], fragment("? && ?::bigint[]", m.mention_user_ids, ^include))
+      case include do
+        [] ->
+          dynamic(true)
+
+        ids ->
+          Enum.reduce(ids, dynamic(false), fn id, acc ->
+            dynamic([m], ^acc or fragment("? = ANY(?)", ^id, m.mention_user_ids))
+          end)
+      end
 
     exclude =
       if exclude == [],
         do: dynamic(true),
-        else: dynamic([m], not fragment("? && ?::bigint[]", m.mention_user_ids, ^exclude))
+        else:
+          dynamic(
+            [m],
+            not fragment("coalesce(? && ?::bigint[], false)", m.mention_user_ids, ^exclude)
+          )
 
     dynamic(^include and ^exclude)
   end
@@ -280,8 +310,8 @@ defmodule Kitsulan.Messages.Search do
   defp everyone(true), do: dynamic([m], m.mention_everyone)
   defp everyone(_), do: dynamic(true)
 
-  defp pinned(true), do: dynamic([m], not is_nil(m.pinned_at))
-  defp pinned(false), do: dynamic([m], is_nil(m.pinned_at))
+  defp pinned(true), do: dynamic([m], m.is_pinned)
+  defp pinned(false), do: dynamic([m], not m.is_pinned)
   defp pinned(nil), do: dynamic(true)
 
   # Включённые — все (`:all`) или хоть одно (`:any`) из условий; исключённые — ни одного.
@@ -296,26 +326,18 @@ defmodule Kitsulan.Messages.Search do
     Enum.reduce(exclude, include, &dynamic(^&2 and not (^&1)))
   end
 
-  defp has(:file), do: dynamic([m], fragment("cardinality(?) > 0", m.attachments))
-  defp has(:image), do: mime("image/%")
-  defp has(:video), do: mime("video/%")
-  defp has(:sound), do: mime("audio/%")
-  defp has(:sticker), do: dynamic([m], fragment("cardinality(?) > 0", m.stickers))
-  defp has(:embed), do: dynamic([m], fragment("cardinality(?) > 0", m.embeds))
+  # Признаки — вычисляемые колонки (миграция Р310): индекс фильтрует по ним у себя.
+  @has %{
+    file: :has_file,
+    image: :has_image,
+    video: :has_video,
+    sound: :has_sound,
+    sticker: :has_sticker,
+    embed: :has_embed,
+    link: :has_link
+  }
 
-  # `\\?` — знак вопроса в тексте фрагмента, не место параметра.
-  defp has(:link), do: dynamic([m], fragment("? ~* 'https\\?://'", m.content))
-
-  defp mime(pattern) do
-    dynamic(
-      [m],
-      fragment(
-        "EXISTS (SELECT 1 FROM unnest(?) a WHERE a->>'mime' LIKE ?)",
-        m.attachments,
-        ^pattern
-      )
-    )
-  end
+  defp has(kind), do: dynamic([m], field(m, ^Map.fetch!(@has, kind)))
 
   defp filename(part) do
     dynamic(
@@ -327,6 +349,8 @@ defmodule Kitsulan.Messages.Search do
       )
     )
   end
+
+  defp contains(text), do: "%" <> String.replace(text, ["\\", "%", "_"], &("\\" <> &1)) <> "%"
 
   # Хост и его поддомены после `http(s)://`; не похожее на имя хоста — пропускается.
   defp hosts(hosts) do
@@ -388,20 +412,11 @@ defmodule Kitsulan.Messages.Search do
     dynamic(^min and ^max)
   end
 
-  defp ordered(query, %{sort: :relevance}, terms) do
-    tokens = terms |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
-
-    if tokens == [] do
-      order_by(query, [m], desc: m.id)
-    else
-      ranked = Enum.map_join(tokens, " | ", &"'#{&1}':*")
-
-      order_by(query, [m],
-        desc: fragment("ts_rank(?, to_tsquery('russian', ?))", m.search, ^ranked),
-        desc: m.id
-      )
-    end
-  end
+  # По совпадению — оценка BM25 индекса (`pdb.score`), при равенстве — новые; без слов и фраз — по
+  # времени.
+  defp ordered(query, %{sort: :relevance} = r, terms)
+       when terms not in [[], :nothing] or r.phrases != [],
+       do: order_by(query, [m], desc: fragment("pdb.score(?)", m.id), desc: m.id)
 
   defp ordered(query, %{ascending: true}, _terms), do: order_by(query, [m], asc: m.id)
   defp ordered(query, _request, _terms), do: order_by(query, [m], desc: m.id)

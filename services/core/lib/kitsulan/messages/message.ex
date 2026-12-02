@@ -52,6 +52,13 @@ defmodule Kitsulan.Messages.Message do
     # "manifest" (hex), "file_count", "size", "namespace", "superseded", "withdrawn".
     field :release, :map
 
+    # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`): вычисляемые колонки базы — их
+    # считает Postgres из закрепа, вложений, стикеров, превью и текста; ядро их не пишет и не читает.
+    for flag <-
+          ~w(is_pinned has_file has_image has_video has_sound has_sticker has_embed has_link)a do
+      field flag, :boolean, writable: :never, load_in_query: false
+    end
+
     # Кто чем отреагировал: user_id => [эмодзи] — только для тех, кому
     # сообщение уходит (`Kitsulan.Messages.Store.with_reactions/2` и
     # `with_reactors/1`); по нему `Reaction.me` глазами получателя.
