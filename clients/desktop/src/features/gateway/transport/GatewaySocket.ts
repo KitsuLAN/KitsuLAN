@@ -57,6 +57,7 @@ const GATEWAY_TIMEOUTS = {
 	Hello: 20000,
 } as const;
 
+// KitsuLAN: пределы отложенных кадров и типы сокета нужны шлюзу KitsuLAN (`kitsulan/gateway`).
 export const MAX_DEFERRED_GATEWAY_EMITS = 1024;
 export const MAX_DEFERRED_GATEWAY_EMIT_BYTES = 16 * 1024 * 1024;
 const MAX_UTF8_BYTES_PER_UTF16_CODE_UNIT = 3;
@@ -70,7 +71,7 @@ export const GatewayState = {
 
 export type GatewayState = ValueOf<typeof GatewayState>;
 
-export interface GatewayPayload {
+interface GatewayPayload {
 	op: number;
 	d?: unknown;
 	s?: number;
@@ -114,6 +115,7 @@ export interface GatewayVoiceStateUpdateParams {
 	p2p?: boolean;
 }
 
+// KitsuLAN: нужен шлюзу KitsuLAN (`kitsulan/gateway`).
 export interface GatewayVoiceSignalParams {
 	guild_id: string | null;
 	channel_id: string;
@@ -131,7 +133,7 @@ export const VoiceSignalSendResult = {
 
 export type VoiceSignalSendResult = ValueOf<typeof VoiceSignalSendResult>;
 
-export interface GatewaySocketOptions {
+interface GatewaySocketOptions {
 	token: string;
 	apiVersion: number;
 	properties: GatewaySocketProperties;
@@ -186,6 +188,7 @@ function isGatewayErrorData(value: unknown): value is GatewayErrorData {
 	return isRecord(value) && typeof value.code === 'string' && typeof value.message === 'string';
 }
 
+// KitsuLAN: нужен шлюзу KitsuLAN (`kitsulan/gateway`).
 export interface GatewayDispatchReceipt {
 	readonly sequence: number;
 	readonly generation: number;
@@ -201,6 +204,7 @@ export interface GatewayDispatchDelivery {
 
 export const MAX_GATEWAY_AUTH_TOKEN_LENGTH = 16 * 1024;
 
+// KitsuLAN: нужен шлюзу KitsuLAN (`kitsulan/gateway`).
 export interface GatewaySocketEvents {
 	connecting: () => void;
 	connected: () => void;

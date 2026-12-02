@@ -2,7 +2,15 @@
 
 Клиент KitsuLAN (`clients/desktop`) и пакеты `clients/packages/*` основаны на клиенте
 [Fluxer](https://github.com/fluxerapp/fluxer) — `fluxer_app` и `packages/*` на коммите
-`58062ed2e5fc57f3a9754748874d365b23690148`.
+`99c155e35dae71810de02e044bc0975c861f3af0` (02.12.2026; импорт — с `58062ed2e5fc57f3a9754748874d365b23690148`).
+
+Обновление с upstream — трёхсторонним наложением, без слияния веток: дифф Fluxer между прежней и
+новой базой с путями `fluxer_app/` → `clients/desktop/`, `packages/X` → `clients/packages/X`
+накладывается `git apply --3way` (база есть в истории: импорт перенёс файлы байт в байт). Правки
+файлов, которые KitsuLAN вырезал (премиум, подарки, каталог серверов, свой мастер настройки), не
+возвращаются; конфликты решаются со швами `// KitsuLAN:`. Каталоги `.po` сливаются по записям, а
+не по строкам: запись, которую KitsuLAN не менял, берётся у Fluxer; новые записи — только те, что
+использует код KitsuLAN; новые без перевода переводятся и проверяются `lingui compile --strict`.
 
 Copyright © Fluxer Platform AB и участники Fluxer. Код распространяется под GNU Affero General
 Public License версии 3 или более поздней (`LICENSE`); изменения KitsuLAN — под той же лицензией.

@@ -11,6 +11,7 @@ export const OPERATOR_PASS_NAME = 'Operator Pass';
 export const DESKTOP_ENTRY_NAME = 'Fluxer';
 export const CANARY_DESKTOP_ENTRY_NAME = 'Fluxer Canary';
 export const BLUESKY_PROVIDER_NAME = 'Bluesky';
+export const APP_STORE_NAME = 'App Store';
 export const GOOGLE_PLAY_NAME = 'Google Play';
 export const SUPPORT_EMAIL = 'support@fluxer.com';
 export const SUPPORT_EMAIL_MAILTO = `mailto:${SUPPORT_EMAIL}`;
@@ -36,6 +37,7 @@ const DESKTOP_DOWNLOAD_URLS: Record<string, string> = {
 };
 
 export const DESKTOP_DOWNLOAD_URL = DESKTOP_DOWNLOAD_URLS[Config.RELEASE_CHANNEL] ?? DESKTOP_DOWNLOAD_URLS.stable;
+export const APP_STORE_URL = 'https://apps.apple.com/app/id6761338365';
 export const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.fluxer';
 export const YOUTUBE_PROVIDER_NAME = 'YouTube';
 export const EVERYONE_MENTION = '@everyone';

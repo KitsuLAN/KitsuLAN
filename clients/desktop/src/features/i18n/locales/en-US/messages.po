@@ -178,6 +178,11 @@ msgstr "{actor} changed the permission overrides of the link channel {channel}"
 msgid "{actor} changed the permission overrides of the media channel {channel}"
 msgstr "{actor} changed the permission overrides of the media channel {channel}"
 
+#. Activity log summary for an older entry that only recorded that the permission overrides of a stage channel were changed, without saying which. A permission override is a channel-level exception to the permissions of a role or member. Use the same word for override as the channel permissions settings, such as Add override. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the channel, shown as a channel chip with its name.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
+msgid "{actor} changed the permission overrides of the stage channel {channel}"
+msgstr "{actor} changed the permission overrides of the stage channel {channel}"
+
 #. Activity log summary for an older entry that only recorded that the permission overrides of a text channel were changed, without saying which. A permission override is a channel-level exception to the permissions of a role or member. It allows or denies chosen permissions in one channel or category only. Use the same word for override as the channel permissions settings, such as Add override. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the channel, shown as a channel chip with its name.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
 msgid "{actor} changed the permission overrides of the text channel {channel}"
@@ -287,6 +292,16 @@ msgstr "{actor} created the media channel {channel} in {category}"
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogRoleMessages.ts
 msgid "{actor} created the role {role}"
 msgstr "{actor} created the role {role}"
+
+#. Activity log summary when a stage channel was created. A stage channel is a voice channel where a few speakers talk to a large audience. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the new channel, shown as a channel chip with its name.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
+msgid "{actor} created the stage channel {channel}"
+msgstr "{actor} created the stage channel {channel}"
+
+#. Activity log summary when a stage channel was created inside a category. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the new channel, shown as a channel chip with its name. {category} is the category that holds it, shown as a channel chip with its name.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
+msgid "{actor} created the stage channel {channel} in {category}"
+msgstr "{actor} created the stage channel {channel} in {category}"
 
 #. Activity log summary when a text channel was created. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the new channel, shown as a channel chip with its name.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
@@ -413,6 +428,11 @@ msgstr "{actor} deleted the media channel {channel}"
 msgid "{actor} deleted the role {role}"
 msgstr "{actor} deleted the role {role}"
 
+#. Activity log summary when a stage channel was deleted. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the deleted channel, shown as a channel chip with the name it had.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
+msgid "{actor} deleted the stage channel {channel}"
+msgstr "{actor} deleted the stage channel {channel}"
+
 #. Activity log summary for a sticker that was deleted from the community. {actor} is the member who deleted it, shown as a clickable user chip, or the word System. {name} is the name of the deleted sticker, shown in bold. The app adds the bold, so do not add ** or <b>.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogExpressionMessageMessages.ts
 msgid "{actor} deleted the sticker {name}"
@@ -462,6 +482,11 @@ msgstr "{actor} disconnected from {channel}"
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogMemberMessages.ts
 msgid "{actor} disconnected from voice"
 msgstr "{actor} disconnected from voice"
+
+#. Activity log summary when a stage was ended. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the stage channel, shown as a channel chip with its name.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogStagePresentation.ts
+msgid "{actor} ended the stage in {channel}"
+msgstr "{actor} ended the stage in {channel}"
 
 #. Activity log summary when a member followed an announcement channel, so messages published there are now copied into a channel of this community. {actor} is the member who followed it, shown as a clickable user chip, or the word System. {channel} is the channel in this community that receives the copies, shown as a channel chip.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogInviteWebhookMessages.ts
@@ -668,6 +693,11 @@ msgstr "{actor} renamed the media channel {oldName} to {newName}"
 msgid "{actor} renamed the role {oldName} to {newName}"
 msgstr "{actor} renamed the role {oldName} to {newName}"
 
+#. Activity log summary when the only change to a stage channel was its name. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {oldName} is the name before the change and {newName} the name after, both shown in bold. The app adds the bold, so do not add ** or <b>.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
+msgid "{actor} renamed the stage channel {oldName} to {newName}"
+msgstr "{actor} renamed the stage channel {oldName} to {newName}"
+
 #. Activity log summary for a sticker that got a new name and no other change. Only the name changed. The sticker was not replaced with a different one. {actor} is the member who renamed it, shown as a clickable user chip, or the word System. {oldName} is the previous sticker name and {newName} is the new one, both shown in bold. The app adds the bold, so do not add ** or <b>.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogExpressionMessageMessages.ts
 msgid "{actor} renamed the sticker {oldName} to {newName}"
@@ -742,6 +772,11 @@ msgstr "{actor} set their community profile pronouns to {text}"
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogMemberMessages.ts
 msgid "{actor} set their nickname to {nick}"
 msgstr "{actor} set their nickname to {nick}"
+
+#. Activity log summary when a stage was started. A stage is a live event in a stage channel where a few speakers talk to a large audience. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the stage channel, shown as a channel chip with its name.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogStagePresentation.ts
+msgid "{actor} started the stage in {channel}"
+msgstr "{actor} started the stage in {channel}"
 
 #. Activity log summary when a thread was created. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the thread, shown as a channel chip with its name.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogThreadPresentation.ts
@@ -883,6 +918,16 @@ msgstr "{actor} updated the role {role}"
 msgid "{actor} updated the roles of {target}"
 msgstr "{actor} updated the roles of {target}"
 
+#. Activity log summary when settings of a stage channel were changed. The changes are listed as detail rows below it. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the channel, shown as a channel chip with its name.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
+msgid "{actor} updated the stage channel {channel}"
+msgstr "{actor} updated the stage channel {channel}"
+
+#. Activity log summary when a live stage was changed, for example its topic. The changes are listed as detail rows below it. {actor} is the member who made the change, shown as a clickable user chip, or the word System. {channel} is the stage channel, shown as a channel chip with its name.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogStagePresentation.ts
+msgid "{actor} updated the stage in {channel}"
+msgstr "{actor} updated the stage in {channel}"
+
 #. Activity log summary for a sticker that was edited. The changes are listed as detail lines below it. {actor} is the member who edited it, shown as a clickable user chip, or the word System. {name} is the sticker name, shown in bold. The app adds the bold, so do not add ** or <b>.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogExpressionMessageMessages.ts
 msgid "{actor} updated the sticker {name}"
@@ -926,10 +971,20 @@ msgstr "{altText} (dark theme preview)"
 msgid "{altText} (light theme preview)"
 msgstr "{altText} (light theme preview)"
 
+#. Tooltip on the desktop tray or menu bar icon while there are unread messages. {appName} is the desktop app name (typically Fluxer). {description} is the unread summary, such as "Unread messages: 3". Change the separator only if your language needs it.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{appName} - {description}"
+msgstr "{appName} - {description}"
+
 #. Native desktop dialog headline on installs that cannot update themselves. {version} is the new version number.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} {version} is available."
 msgstr "{appName} {version} is available."
+
+#. Title of the desktop window that holds the popped out Quick CSS editor. {appName} is the desktop app name (typically Fluxer). Use the same term for Quick CSS as in Settings > Themes.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{appName} | Quick CSS"
+msgstr "{appName} | Quick CSS"
 
 #. Body of the native dialog shown when the desktop app has repeatedly failed to load. {appName} is the desktop app name (typically Fluxer). The app keeps retrying on its own while the dialog is open.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
@@ -966,6 +1021,11 @@ msgstr "{appName} couldn't check for updates."
 msgid "{appName} couldn't finish updating."
 msgstr "{appName} couldn't finish updating."
 
+#. Explanation in the desktop update window when the update server cannot be reached and the app cannot open without an update. {appName} is the desktop app name (typically Fluxer).
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{appName} couldn't reach its update server to download app files. Check your internet connection, proxy or firewall. {appName} keeps retrying."
+msgstr "{appName} couldn't reach its update server to download app files. Check your internet connection, proxy or firewall. {appName} keeps retrying."
+
 #. Title of the native error dialog shown when the desktop app cannot boot. {appName} is the desktop app name (typically Fluxer).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} failed to start"
@@ -975,6 +1035,11 @@ msgstr "{appName} failed to start"
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "{appName} is up to date."
 msgstr "{appName} is up to date."
+
+#. Title of the small desktop window that checks for and installs updates before the app opens. {appName} is the desktop app name (typically Fluxer).
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{appName} Updater"
+msgstr "{appName} Updater"
 
 #. Native desktop dialog body under the update available headline when only the app files update. The window reloads and the app itself keeps running.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
@@ -1001,6 +1066,13 @@ msgstr "{authorName} sent a sticker"
 msgid "{authorName} sent an embed"
 msgstr "{authorName} sent an embed"
 
+#. Name of the message author shown before a short message preview, followed by the message text. {authorName} is a display name or the translated word for You. Keep the punctuation your language uses between a name and a quoted message.
+#. Name of the message author shown before a short message preview, followed by the message text. {authorName} is a display name or the translated word for You. Keep the punctuation your language uses between a name and a quoted message.
+#: src/features/channel/components/direct_message/DMListItem.tsx
+#: src/features/forum/utils/ForumMessageDescriptors.ts
+msgid "{authorName}:"
+msgstr "{authorName}:"
+
 #. Confirmation body when the recipient prefers no @mention on replies but the user enabled it. authorNickname is the recipient display name. The @ character is literal.
 #: src/features/channel/components/ChannelReplyBar.tsx
 msgid "{authorNickname} prefers replies without an @mention. Send with the mention anyway?"
@@ -1011,7 +1083,6 @@ msgstr "{authorNickname} prefers replies without an @mention. Send with the ment
 msgid "{authorNickname} prefers to be @mentioned on replies. Send without the mention anyway?"
 msgstr "{authorNickname} prefers to be @mentioned on replies. Send without the mention anyway?"
 
-#. Label in the background image gallery modal. Preserve {backgroundCount}, {maxBackgroundImages}; they are inserted by code.
 #. Label in the background image gallery modal. Preserve {backgroundCount}, {maxBackgroundImages}; they are inserted by code.
 #: src/features/theme/components/modals/BackgroundImageGalleryModal.tsx
 msgid "{backgroundCount} / {maxBackgroundImages} {backgroundCount, plural, one {custom background} other {custom backgrounds}}"
@@ -1177,6 +1248,11 @@ msgstr "{count, plural, one {# file} other {# files}}"
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# image} other {# images}}"
 
+#. Number of people listening in the audience of a stage channel. Shown in the channel list and the stage header. Large counts are rounded by the server, so the number can be a round figure like 1,200.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "{count, plural, one {# listening} other {# listening}}"
+msgstr "{count, plural, one {# listening} other {# listening}}"
+
 #. Status under the forum search box once results are in.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "{count, plural, one {# matching post} other {# matching posts}}"
@@ -1241,6 +1317,11 @@ msgstr "{count, plural, one {# reaction} other {# reactions}}"
 #: src/features/channel/components/MessageReactionsSheet.tsx
 msgid "{count, plural, one {# reactor} other {# reactors}}"
 msgstr "{count, plural, one {# reactor} other {# reactors}}"
+
+#. Number of audience members in a stage channel who asked to speak. Shown to stage moderators.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "{count, plural, one {# request to speak} other {# requests to speak}}"
+msgstr "{count, plural, one {# request to speak} other {# requests to speak}}"
 
 #. Option of the "Tab size" setting in the quick CSS editor.
 #: src/features/theme_settings/components/QuickCssEditorSettings.tsx
@@ -1473,6 +1554,11 @@ msgstr "{emojiName}: {reactionCountText}"
 #: src/features/channel/components/MessageReactions.tsx
 msgid "{emojiName}: {reactionCountText}, {actionText}"
 msgstr "{emojiName}: {reactionCountText}, {actionText}"
+
+#. File type filter in the desktop save dialog on Windows and Linux. {extension} is an uppercase file extension such as PNG or PDF.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{extension} file"
+msgstr "{extension} file"
 
 #. Time window preset label shown as a standalone duration in option lists. The number is interpolated.
 #: src/features/app/config/TimeWindowPresets.ts
@@ -1902,8 +1988,8 @@ msgstr "{productName} needs screen recording access. Allow screen recording in y
 
 #. Text under the date of birth heading. productName is the app name. It says the app never asks for ID or a face scan, what the date is used for, and that it cannot be changed once entered.
 #: src/features/auth/components/date_of_birth/DateOfBirthGate.tsx
-msgid "{productName} only asks for your date of birth, never for ID or a face scan. It's used to check the minimum age for your country and for age-restricted content, and it isn't shown to anyone. You can't change it later, so please make sure it's right."
-msgstr "{productName} only asks for your date of birth, never for ID or a face scan. It's used to check the minimum age for your country and for age-restricted content, and it isn't shown to anyone. You can't change it later, so please make sure it's right."
+msgid "{productName} only asks for your date of birth, never for ID or a face scan. It's used to apply the minimum age for your country and to decide which mature content you can see, and it isn't shown to anyone. You can't change it later, so please make sure it's right."
+msgstr "{productName} only asks for your date of birth, never for ID or a face scan. It's used to apply the minimum age for your country and to decide which mature content you can see, and it isn't shown to anyone. You can't change it later, so please make sure it's right."
 
 #. Title of the printed or downloaded recovery kit. productName is the app name.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
@@ -1941,7 +2027,7 @@ msgid "{productName} uses push notifications when installed as a mobile PWA. Reg
 msgstr "{productName} uses push notifications when installed as a mobile PWA. Registering lets the gateway send notifications to your device even when the app is in the background."
 
 #. Accessible label for the application wordmark.
-#: src/features/ui/components/icons/AppWordmark.tsx
+#: src/features/ui/components/icons/FluxerWordmark.tsx
 msgid "{productName} wordmark"
 msgstr "{productName} wordmark"
 
@@ -1958,6 +2044,16 @@ msgstr "{providerName} opens in your browser. Sign in there to connect your acco
 #: src/features/messaging/utils/ReactionUtils.ts
 msgid "{reactorCount, plural, one {{emojiName} reacted by {reactors}} other {{emojiName} reacted by {reactors}}}"
 msgstr "{reactorCount, plural, one {{emojiName} reacted by {reactors}} other {{emojiName} reacted by {reactors}}}"
+
+#. Download progress in the desktop update window. {received} and {total} are already formatted numbers of megabytes. Use the local abbreviation for megabytes.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{received} of {total} MB"
+msgstr "{received} of {total} MB"
+
+#. Download progress with the current speed in the desktop update window. {received} and {total} are already formatted numbers of megabytes. {speed} is a formatted speed such as "2.4 MB/s". Use the local abbreviation for megabytes.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{received} of {total} MB, {speed}"
+msgstr "{received} of {total} MB, {speed}"
 
 #. Client info web build identifier line. Example: "Canary Web 2026.518.0". Preserve placeholders.
 #. Client info web build identifier shown after the desktop build when the web and desktop channels differ. Example: "Stable Web 2026.518.0". Preserve placeholders.
@@ -2147,6 +2243,24 @@ msgstr "{username} changed the channel name to {newName}."
 msgid "{username} changed the channel name."
 msgstr "{username} changed the channel name."
 
+#. Plain text of the system message posted when a stage topic changes. {topic} is the new topic.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "{username} changed the stage topic to {topic}."
+msgstr "{username} changed the stage topic to {topic}."
+
+#. Plain text of the system message posted when someone ends a stage. {topic} is the stage topic.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "{username} ended the stage {topic}."
+msgstr "{username} ended the stage {topic}."
+
+#. Plain text of the system message posted when a stage ends.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "{username} ended the stage."
+msgstr "{username} ended the stage."
+
 #. Plain-text system message used in previews and screen readers when someone makes this channel follow an announcement channel. name is the follower webhook name, usually the source community and channel.
 #: src/features/messaging/utils/SystemMessageUtils.tsx
 msgid "{username} followed {name} into this channel. Messages published there will appear here."
@@ -2156,6 +2270,12 @@ msgstr "{username} followed {name} into this channel. Messages published there w
 #: src/features/messaging/utils/SystemMessageUtils.tsx
 msgid "{username} has left the group."
 msgstr "{username} has left the group."
+
+#. Plain text of the system message posted when someone becomes a speaker in a stage.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "{username} is now a speaker."
+msgstr "{username} is now a speaker."
 
 #. Option under "Theme to edit" for the current account's own theme. {username} is the account's username and {instanceName} is the instance it is on, like fluxer.app.
 #: src/features/theme_settings/components/ThisAccountSection.tsx
@@ -2187,6 +2307,12 @@ msgstr "{username} removed {userName} from the group."
 msgid "{username} removed someone from the group."
 msgstr "{username} removed someone from the group."
 
+#. Plain text of the system message posted when someone first asks to speak in a stage.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "{username} requested to speak."
+msgstr "{username} requested to speak."
+
 #. System message shown inline when a user starts a voice or video call in a DM or group DM.
 #: src/features/messaging/utils/SystemMessageUtils.tsx
 msgid "{username} started a call."
@@ -2196,6 +2322,28 @@ msgstr "{username} started a call."
 #: src/features/messaging/utils/SystemMessageUtils.tsx
 msgid "{username} started a thread: {threadName}"
 msgstr "{username} started a thread: {threadName}"
+
+#. Plain text of the system message posted when a stage starts. {topic} is the stage topic.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "{username} started the stage {topic}."
+msgstr "{username} started the stage {topic}."
+
+#. Plain text of the system message posted when a stage starts without a topic.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "{username} started the stage."
+msgstr "{username} started the stage."
+
+#. Download speed in kilobytes per second in the desktop update window. {value} is an already formatted number. Use the local abbreviation.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{value} KB/s"
+msgstr "{value} KB/s"
+
+#. Download speed in megabytes per second in the desktop update window. {value} is an already formatted number. Use the local abbreviation.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "{value} MB/s"
+msgstr "{value} MB/s"
 
 #. Screen reader value for the chat font size and group spacing sliders, shown on screen as 16px.
 #: src/features/user/components/modals/tabs/appearance_tab/ScalingTab.tsx
@@ -2291,6 +2439,11 @@ msgstr "<0/> started a call that lasted {durationText}."
 #: src/features/channel/components/CallMessage.tsx
 msgid "<0/> started a call."
 msgstr "<0/> started a call."
+
+#. One row in the list of people who can't be added to a group DM. {name} is their display name and {reasonText} is the already translated reason. Keep the punctuation your language uses between a label and its explanation.
+#: src/features/channel/components/modals/UnaddableRecipientsConfirmModal.tsx
+msgid "<0>{name}</0><1>: {reasonText}</1>"
+msgstr "<0>{name}</0><1>: {reasonText}</1>"
 
 #: src/features/moderation/components/modals/TimeoutMemberSheet.tsx
 msgid "<0>{targetUserTag}</0> is currently timed out. You can update their timeout duration or remove the timeout."
@@ -2585,6 +2738,11 @@ msgstr "A landscape image, at least 1920 by 1080 pixels."
 #: src/features/channel/components/CallMessage.tsx
 msgid "a minute"
 msgstr "a minute"
+
+#. Status line in the desktop update window when this version of the desktop app is too old to continue. A Download update button is shown below. {appName} is the desktop app name (typically Fluxer).
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "A new version of {appName} is required"
+msgstr "A new version of {appName} is required"
 
 #. Hint under the username field at sign-up on instances where usernames get a number tag. example is the username the person typed followed by a sample tag, such as anna#1234.
 #: src/features/auth/flow/identifier_first/AuthIdentifierProfileStep.tsx
@@ -2916,6 +3074,7 @@ msgstr "Actual size"
 #. Button or menu action label in the add custom search engine modal. Keep it concise.
 #: src/features/expressions/components/modals/AddFavoriteChannelModal.tsx
 #: src/features/expressions/components/modals/TagListField.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
 #: src/features/relationship/components/modals/AddFriendsToGroupModal.tsx
 #: src/features/user/components/modals/tabs/chat_settings_tab/AddCustomSearchEngineModal.tsx
 #: src/features/user/components/modals/tabs/LanguageTab.tsx
@@ -2996,6 +3155,11 @@ msgstr "Add a password or passkey, or confirm your email address to sign in with
 #: src/features/expressions/components/modals/TagListField.tsx
 msgid "Add a tag"
 msgstr "Add a tag"
+
+#. Error under the stage topic field when the topic is empty or only spaces.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Add a topic for the stage."
+msgstr "Add a topic for the stage."
 
 #. Placeholder inside the empty channel topic input in channel settings.
 #: src/features/channel/components/modals/channel_tabs/channel_overview_tab/ChannelOverviewTopicEditor.tsx
@@ -3693,11 +3857,6 @@ msgstr "After you sign in, try the action again."
 msgid "After your account is deleted, you will not be able to delete the messages you sent"
 msgstr "After your account is deleted, you will not be able to delete the messages you sent"
 
-#. Label in the sensitive content settings, shown when the Fluxer app for iPhone, iPad or Android has sent the age range that the Apple or Google account shares with apps.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "Age range from your Apple or Google account"
-msgstr "Age range from your Apple or Google account"
-
 #. US state name, shown next to the country name in the mature content gate.
 #: src/features/user/utils/UserGeo.ts
 msgctxt "us-state"
@@ -3790,6 +3949,11 @@ msgstr "All DMs only"
 #: src/features/user/components/modals/tabs/privacy_safety_tab/data_request_modal/DataRequestModal.tsx
 msgid "All except {count, plural, one {# community} other {# communities}}"
 msgstr "All except {count, plural, one {# community} other {# communities}}"
+
+#. File type filter in the desktop save dialog on Windows and Linux that shows files of any type.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "All files"
+msgstr "All files"
 
 #. Tab label in the friends list showing all friends.
 #: src/features/channel/components/friends/views/FriendsList.tsx
@@ -4101,6 +4265,12 @@ msgstr "Also report this message to the {productName} Safety Team"
 msgid "Alt"
 msgstr "Alt"
 
+#. Short badge on an image or video that has alt text. Opens the description on hover. Use the short abbreviation readers in your language know for alt text, at most four letters.
+#: src/features/channel/components/embeds/AltTextBadge.tsx
+msgctxt "alt text badge"
+msgid "ALT"
+msgstr "ALT"
+
 #. Form field label for the accessibility description of an image or video.
 #: src/features/expressions/components/modals/meme_form/MemeFormFields.tsx
 msgid "Alt text"
@@ -4173,12 +4343,9 @@ msgid "An error occurred while searching."
 msgstr "An error occurred while searching."
 
 #: src/features/connection/components/pages/ConnectionCallbackPage.tsx
+#: src/features/premium/components/pages/PremiumCallbackPage.tsx
 msgid "An invalid status was provided. You can now close this tab and return to the app."
 msgstr "An invalid status was provided. You can now close this tab and return to the app."
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "An invite to the instance or to any of its communities is needed"
-msgstr "An invite to the instance or to any of its communities is needed"
 
 #. Short label in the authentication auth form. Keep the tone plain and specific.
 #: src/features/auth/hooks/useAuthForm.ts
@@ -4458,18 +4625,6 @@ msgstr "Anyone who cannot connect directly cannot take part until someone switch
 msgid "Anyone who finds you can send a request. Turn this off to pick groups below."
 msgstr "Anyone who finds you can send a request. Turn this off to pick groups below."
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Anyone who knows the address can sign up"
-msgstr "Anyone who knows the address can sign up"
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Anyone with the address"
-msgstr "Anyone with the address"
-
-#: src/kitsulan/auth/RecoveryCodesModal.tsx
-msgid "Anyone with these codes can take over your account. Keep them where only you can reach them."
-msgstr "Anyone with these codes can take over your account. Keep them where only you can reach them."
-
 #. Warning under the recovery key in the recovery kit modal.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
 msgid "Anyone with this key can reset your password. Never share it."
@@ -4530,17 +4685,17 @@ msgid "Appearance"
 msgstr "Appearance"
 
 #. Slash-command description for /tableflip. Appends a kaomoji to the user's message.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Appends (╯°□°)╯︵ ┻━┻ to your message."
 msgstr "Appends (╯°□°)╯︵ ┻━┻ to your message."
 
 #. Slash-command description for /shrug. Appends a kaomoji to the user's message.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Appends ¯\\_(ツ)_/¯ to your message."
 msgstr "Appends ¯\\_(ツ)_/¯ to your message."
 
 #. Slash-command description for /unflip. Appends a kaomoji to the user's message.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Appends ┬─┬ ノ( ゜-゜ノ) to your message."
 msgstr "Appends ┬─┬ ノ( ゜-゜ノ) to your message."
 
@@ -4747,6 +4902,21 @@ msgstr "Ask for a passkey after your password when you sign in"
 msgid "Ask for a second step after your password when you sign in."
 msgstr "Ask for a second step after your password when you sign in."
 
+#. Permission description in the role/permission editor for the Request to Speak permission at community scope. Stage moderators are members who can manage the channel, mute members and move members.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Ask to speak in stage channels. Stage moderators decide who becomes a speaker."
+msgstr "Ask to speak in stage channels. Stage moderators decide who becomes a speaker."
+
+#. Permission description in the channel-scoped permissions editor for the Request to Speak permission.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Ask to speak in this stage. Stage moderators decide who becomes a speaker."
+msgstr "Ask to speak in this stage. Stage moderators decide who becomes a speaker."
+
+#. Status shown next to an audience member in a stage channel who asked to speak.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Asked to speak"
+msgstr "Asked to speak"
+
 #. Detail next to an uploaded theme asset in the completion list of the quick CSS editor.
 #: src/features/theme_settings/editor/CssCompletions.ts
 msgid "Asset"
@@ -4851,6 +5021,11 @@ msgstr "Attachments"
 #: src/features/app/components/setup/SetupAttachmentsStep.tsx
 msgid "Attachments stay until someone deletes them."
 msgstr "Attachments stay until someone deletes them."
+
+#. Heading above the list of people listening in a stage channel.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Audience"
+msgstr "Audience"
 
 #. Generic tab / section / category label for audio content or settings.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
@@ -5036,6 +5211,7 @@ msgid "Authorization"
 msgstr "Authorization"
 
 #: src/features/auth/components/pages/AuthorizeIPPage.tsx
+#: src/features/auth/components/pages/oauth_authorize_page/OAuthErrorState.tsx
 msgid "Authorization failed"
 msgstr "Authorization failed"
 
@@ -5425,7 +5601,7 @@ msgid "Ban {tag}"
 msgstr "Ban {tag}"
 
 #. Slash-command description for /ban. Bans a member from the current community (moderation action).
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Ban a member from this community."
 msgstr "Ban a member from this community."
 
@@ -5536,6 +5712,11 @@ msgstr "Be heard over other members while holding the push to talk (priority) ke
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Be the first to start a conversation here."
 msgstr "Be the first to start a conversation here."
+
+#. Action for stage moderators in the audience that makes them a speaker straight away.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Become a speaker"
+msgstr "Become a speaker"
 
 #. Short label in the guild members date range modal. Keep it concise.
 #: src/features/guild/components/modals/guild_tabs/GuildMembersDateRangeModal.tsx
@@ -5774,6 +5955,7 @@ msgstr "Bot"
 
 #. Audit log entry label. A bot account was added to the community.
 #: src/features/app/config/AuditLogConstants.ts
+#: src/features/auth/components/pages/oauth_authorize_page/OAuthSuccessState.tsx
 msgid "Bot added"
 msgstr "Bot added"
 
@@ -5835,6 +6017,11 @@ msgstr "Branding"
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Brightness"
 msgstr "Brightness"
+
+#. macOS Window menu item that brings every window of the desktop app to the front. Use the standard macOS term.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Bring all to front"
+msgstr "Bring all to front"
 
 #. Title of the modal shown when the browser autoplay policy blocks voice audio until the user interacts.
 #: src/features/voice/components/modals/AudioPlaybackPermissionModal.tsx
@@ -5973,6 +6160,7 @@ msgstr "Bulk delete"
 
 #. Collapsible group heading in the "Colors and fonts" list in Settings > Themes, for button color tokens.
 #: src/features/theme_settings/utils/TokenGroups.ts
+#: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
 msgid "Buttons"
 msgstr "Buttons"
 
@@ -5999,10 +6187,6 @@ msgstr "By creating an account, you agree to the <0>terms of service</0>."
 #: src/features/auth/flow/RegistrationLegalNotice.tsx
 msgid "By creating an account, you agree to the <0>terms of service</0>. The <1>privacy policy</1> explains how we handle your data."
 msgstr "By creating an account, you agree to the <0>terms of service</0>. The <1>privacy policy</1> explains how we handle your data."
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "By invite"
-msgstr "By invite"
 
 #. Legal notice in the updated policies modal when the Terms of service changed. productName is the Fluxer product name.
 #: src/features/auth/components/modals/TermsAcceptanceModal.tsx
@@ -6194,6 +6378,11 @@ msgstr "Can't find {path}. Using the last loaded version."
 msgid "Can't paste image here"
 msgstr "Can't paste image here"
 
+#. Status line in the desktop update window when the update server cannot be reached. {appName} is the desktop app name (typically Fluxer).
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Can't reach the {appName} update server"
+msgstr "Can't reach the {appName} update server"
+
 #. Shown for a linked theme in Settings > Themes when its CSS file exists but cannot be read, for example because it is too large or access was removed. {path} is the full path of the CSS file.
 #: src/features/theme_settings/utils/LinkedThemeFile.ts
 msgid "Can't read {path}. Using the last loaded version."
@@ -6220,6 +6409,7 @@ msgstr "Can't upload files here"
 #: src/features/auth/components/modals/PasskeyNameModal.tsx
 #: src/features/auth/components/modals/PasskeyPinModal.tsx
 #: src/features/auth/components/modals/SudoVerificationModal.tsx
+#: src/features/auth/flow/BrowserLoginHandoffModal.tsx
 #: src/features/channel/components/bottomsheets/CreateDMBottomSheet.tsx
 #: src/features/channel/components/MentionEveryonePopout.tsx
 #: src/features/channel/components/modals/ChannelDeleteModal.tsx
@@ -6249,6 +6439,7 @@ msgstr "Can't upload files here"
 #: src/features/user/components/modals/EmailChangeModal.tsx
 #: src/features/user/components/modals/FluxerTagChangeModal.tsx
 #: src/features/user/components/modals/PasswordChangeModal.tsx
+#: src/features/user/components/modals/tabs/AuthorizedAppsTab.tsx
 #: src/features/voice/components/modals/CameraPreviewModal.tsx
 msgid "Cancel"
 msgstr "Cancel"
@@ -6277,13 +6468,20 @@ msgstr "Cancel if you want to choose a different username instead."
 msgid "Cancel import"
 msgstr "Cancel import"
 
+#. Action for stage moderators that takes back an open invite to speak, so the member stays in the audience.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Cancel invite"
+msgstr "Cancel invite"
+
 #. Accessible label and tooltip for the cancel-reply button in the reply bar.
 #: src/features/channel/components/ChannelReplyBar.tsx
 msgid "Cancel reply"
 msgstr "Cancel reply"
 
+#. Button for audience members in a stage channel that withdraws their request to speak.
 #. Button or menu action label in the channel and chat mobile friend request item. Keep it concise.
 #: src/features/channel/components/friends/MobileFriendRequestItem.tsx
+#: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "Cancel request"
 msgstr "Cancel request"
 
@@ -6360,6 +6558,7 @@ msgstr "category"
 
 #. Channel type chip label for a community category container.
 #: src/features/channel/utils/ChannelUtils.tsx
+#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
 msgid "Category"
 msgstr "Category"
 
@@ -6633,7 +6832,7 @@ msgid "Change your nickname for a community profile"
 msgstr "Change your nickname for a community profile"
 
 #. Slash-command description for /nick. Changes the user's nickname in the current community.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Change your nickname in this community."
 msgstr "Change your nickname in this community."
 
@@ -6835,6 +7034,11 @@ msgstr "Changed the system channel from {oldChannel} to {newChannel}"
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
 msgid "Changed the topic from {oldText} to {newText}"
 msgstr "Changed the topic from {oldText} to {newText}"
+
+#. Activity log detail row under an updated stage whose topic changed. Past tense record, never an instruction. {oldTopic} and {newTopic} are shown as quoted text by the app.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogStagePresentation.ts
+msgid "Changed the topic from {oldTopic} to {newTopic}"
+msgstr "Changed the topic from {oldTopic} to {newTopic}"
 
 #. Activity log detail row under an updated voice channel whose maximum number of people who can join at once changed. It continues the entry summary, so it has no subject. It is a past tense record of a change the actor in the summary already made, never an instruction to the reader. Do not write it as a command, a button label or in first or second person. {oldCount} is the maximum before the change and {newCount} the maximum after, both plain numbers.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogChannelMessages.ts
@@ -7074,11 +7278,6 @@ msgstr "Channels"
 msgid "Channels I moderate"
 msgstr "Channels I moderate"
 
-#. Introduction at the top of the sensitive content settings in KitsuLAN, where the only option is NSFW channels.
-#: src/kitsulan/NsfwDisplay.ts
-msgid "Channels marked NSFW are not safe for work. Choose how they appear on all your devices."
-msgstr "Channels marked NSFW are not safe for work. Choose how they appear on all your devices."
-
 #. Character counter status indicating the input exceeds the limit by a number of characters.
 #: src/features/ui/character_counter/CharacterCountMessages.ts
 msgid "Character limit exceeded by {remaining}"
@@ -7153,6 +7352,7 @@ msgstr "Check your choices"
 #: src/features/app/components/BootstrapErrorScreen.tsx
 #: src/features/app/components/dialogs/LoadableSettingsModals.tsx
 #: src/features/channel/components/pickers/gif/GifPickerView.tsx
+#: src/features/user/components/modals/tabs/applications_tab/index.tsx
 msgid "Check your connection and try again."
 msgstr "Check your connection and try again."
 
@@ -7188,6 +7388,11 @@ msgstr "Check your report"
 #: src/features/ui/action_menu/items/ExpressionMenuConfig.ts
 msgid "Checking access..."
 msgstr "Checking access..."
+
+#. Status line in the desktop update window shown while the app looks for updates before it opens.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Checking for updates…"
+msgstr "Checking for updates…"
 
 #. Loading state in the screen-share picker while checking macOS screen recording permission.
 #: src/features/voice/components/modals/screen_share_picker_modal/ScreenSharePickerDisplayPermissionPrompt.tsx
@@ -7231,7 +7436,9 @@ msgid "Choose"
 msgstr "Choose"
 
 #. Form field label or placeholder for choosing a community.
+#. Placeholder of the community picker in the gift send dialog.
 #: src/features/expressions/components/modals/AddFavoriteChannelModal.tsx
+#: src/features/gift/components/GiftSendModal.tsx
 msgid "Choose a community"
 msgstr "Choose a community"
 
@@ -7906,10 +8113,6 @@ msgstr "Codes"
 msgid "Codes from your authenticator app are your second step when you sign in."
 msgstr "Codes from your authenticator app are your second step when you sign in."
 
-#: src/kitsulan/auth/RecoveryCodesRow.tsx
-msgid "Codes left: {left}. Each one lets you back in once if you forget the password."
-msgstr "Codes left: {left}. Each one lets you back in once if you forget the password."
-
 #. Short label in the unread channels content.
 #: src/features/app/components/floating/UnreadChannelsContent.tsx
 msgid "Collapse"
@@ -8101,12 +8304,14 @@ msgstr "Communities you join from now on will use this."
 msgid "Communities you join from now on will use this. Your current communities keep their settings."
 msgstr "Communities you join from now on will use this. Your current communities keep their settings."
 
+#. Accessible label of the field in the send dialog that picks the community whose members can claim the gift.
 #. Community settings sidebar category grouping Explore and the vanity URL.
 #. Field label in the follow announcement channel dialog. The user picks the community that receives updates.
 #. Generic label for a community. Used as a field label, filter label, or fallback community name.
 #. Tag shown next to messages copied from a followed announcement channel. Keep it one short word.
 #: src/features/channel/components/ChannelUserTag.tsx
 #: src/features/channel/components/modals/ChannelFollowModal.tsx
+#: src/features/gift/components/GiftSendModal.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/user/components/settings_utils/GuildSettingsConstants.ts
 msgid "Community"
@@ -9129,6 +9334,11 @@ msgstr "Copy details"
 msgid "Copy device ID"
 msgstr "Copy device ID"
 
+#. Small link button in the desktop update window that copies technical details about the update problem to the clipboard, for a support request.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Copy diagnostics"
+msgstr "Copy diagnostics"
+
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/AdvancedSettingsIndex.ts
 msgid "Copy emoji"
@@ -9223,8 +9433,12 @@ msgstr "Copy lines for hyprland.conf"
 msgid "Copy lines for hyprland.lua"
 msgstr "Copy lines for hyprland.lua"
 
+#. Button on a sent gift in the gift inventory. Copies the gift link.
 #. Generic action label that copies a URL to the clipboard.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
+#: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
+#: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 msgid "Copy link"
 msgstr "Copy link"
 
@@ -9410,11 +9624,6 @@ msgstr "Could not load the instance configuration. Try reloading the page."
 msgid "Could not load this page"
 msgstr "Could not load this page"
 
-#. Error title shown when making a new set of account recovery codes fails.
-#: src/kitsulan/auth/RecoveryCodesRow.tsx
-msgid "Could not make new recovery codes"
-msgstr "Could not make new recovery codes"
-
 #. Body of the modal shown when a screen share attempt fails. Advises the user to try sharing the full screen.
 #: src/features/voice/components/alerts/ScreenShareFailedModal.tsx
 msgid "Could not start the screen share. The selected source may no longer be available or may have blocked capture. Try sharing your entire screen or monitor instead of a specific window."
@@ -9511,6 +9720,11 @@ msgstr "Couldn't connect to {names}"
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
 msgid "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online."
 msgstr "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online."
+
+#. Instance selector error shown when no Fluxer instance answered at an IP address or a name that only works on a local network, where the instance often uses a certificate it signed itself. The certificate comes over plain HTTP, so the fingerprint check guards against a swapped file. Domain and certificate URL are interpolated.
+#: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
+msgid "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online. If the instance signs its own certificate, download it from {certificateUrl}, check that its SHA-256 fingerprint matches the one the instance's admin gives you, install it on this device, then try again."
+msgstr "Couldn't connect to a Fluxer instance at {domain}. Check the address and that the instance is online. If the instance signs its own certificate, download it from {certificateUrl}, check that its SHA-256 fingerprint matches the one the instance's admin gives you, install it on this device, then try again."
 
 #. Toast shown when joining a voice channel fails because the connection timed out or the transport dropped.
 #: src/features/voice/engine/media_engine_facade/shared.ts
@@ -9662,11 +9876,6 @@ msgstr "Couldn't load bans"
 #: src/features/guild/components/modals/guild_tabs/GuildInvitesTab.tsx
 msgid "Couldn't load invites"
 msgstr "Couldn't load invites"
-
-#. Shown in an unread channel card in the inbox when its message preview failed to load.
-#: src/features/app/components/floating/UnreadChannelsContent.tsx
-msgid "Couldn't load messages"
-msgstr "Couldn't load messages"
 
 #. Notice in a forum channel when loading posts fails.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
@@ -9925,6 +10134,11 @@ msgstr "Couldn't update the alt text. Please try again."
 msgid "Couldn't update the post: {detail}"
 msgstr "Couldn't update the post: {detail}"
 
+#. Title of the error modal shown when a stage action such as raising a hand or inviting a speaker fails.
+#: src/features/voice/commands/StageCommands.ts
+msgid "Couldn't update the stage"
+msgstr "Couldn't update the stage"
+
 #. Privacy > Active now: error modal title shown when the mass-update request fails.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/ActiveNowTab.tsx
 msgid "Couldn't update voice activity sharing right now"
@@ -10049,6 +10263,7 @@ msgid "Create an account"
 msgstr "Create an account"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/user/components/modals/tabs/applications_tab/index.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Create application"
 msgstr "Create application"
@@ -10163,10 +10378,6 @@ msgstr "Create role"
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Create tag"
 msgstr "Create tag"
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Create the administrator account"
-msgstr "Create the administrator account"
 
 #: src/features/channel/components/modals/UnaddableRecipientsConfirmModal.tsx
 msgid "Create the group DM with the remaining {addableCount, plural, one {# recipient} other {# recipients}} and skip the others?"
@@ -10650,6 +10861,7 @@ msgstr "Czech Republic"
 
 #. Short label in the account security tab. Keep it concise. Keep the tone plain and specific.
 #: src/features/user/components/modals/tabs/account_security_tab/AccountSecuritySections.tsx
+#: src/features/user/components/modals/tabs/applications_tab/ApplicationDetail.tsx
 msgid "Danger zone"
 msgstr "Danger zone"
 
@@ -11037,6 +11249,8 @@ msgstr "Delaware"
 #: src/features/messaging/commands/MessageCommands.tsx
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
 msgid "Delete"
 msgstr "Delete"
@@ -11395,6 +11609,7 @@ msgstr "Describe this media for screen readers"
 
 #. Generic form-field label for a free-form description.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/guild/components/modals/guild_tabs/GuildDiscoveryTab.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/user/components/settings_utils/search_index/MyProfileIndex.ts
 msgid "Description"
@@ -11514,6 +11729,7 @@ msgid "Detect while typing"
 msgstr "Detect while typing"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/user/components/settings_utils/SettingsConstants.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Developer"
 msgstr "Developer"
@@ -11617,6 +11833,7 @@ msgstr "Direct input"
 #. Generic singular label for a direct message conversation (distinct from the plural DIRECT_MESSAGES section heading).
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/channel/components/bottomsheets/channel_details_bottom_sheet/ChannelDetailsBottomSheetShared.ts
+#: src/features/channel/components/channel_header_components/developer_tools/MockingMenu.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/messaging/components/popouts/inbox/OtherAccountsInboxSection.tsx
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
@@ -11883,8 +12100,10 @@ msgctxt "voice-connection-status"
 msgid "Disconnected"
 msgstr "Disconnected"
 
+#. Action for stage moderators that turns down a request to speak.
 #. Generic button label that dismisses a banner, modal, sheet, or prompt without taking the primary action.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
+#: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -11946,7 +12165,6 @@ msgstr "Display mode"
 #. Settings search entry label. Also used as a search synonym in the settings search bar.
 #: src/features/auth/flow/InstantAccountForm.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Display name"
 msgstr "Display name"
 
@@ -12169,6 +12387,7 @@ msgstr "Donate"
 #. Button that closes the recovery kit modal once the kit is stored.
 #. Generic action or status label indicating that the current flow is complete.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
+#: src/features/auth/components/pages/oauth_authorize_page/OAuthSuccessState.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/input/components/KeybindRecorder.tsx
 #: src/features/moderation/components/report/ReportBreadcrumbs.tsx
@@ -12176,7 +12395,6 @@ msgstr "Donate"
 #: src/features/search/components/search/HasFilterSheet.tsx
 #: src/features/search/components/search/UserFilterSheet.tsx
 #: src/features/theme/components/modals/ThemeAcceptModal.tsx
-#: src/kitsulan/auth/RecoveryCodesModal.tsx
 msgid "Done"
 msgstr "Done"
 
@@ -12227,10 +12445,6 @@ msgstr "Download app"
 #: src/features/user/components/settings_utils/search_index/AppearanceIndex.ts
 msgid "Download app button in the sidebar"
 msgstr "Download app button in the sidebar"
-
-#: src/kitsulan/auth/RecoveryCodesModal.tsx
-msgid "Download as text"
-msgstr "Download as text"
 
 #. Media context menu action that downloads an audio attachment.
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
@@ -12296,6 +12510,11 @@ msgstr "Download source maps"
 msgid "Download source maps so stack traces and the developer tools point at real source"
 msgstr "Download source maps so stack traces and the developer tools point at real source"
 
+#. Status line in the desktop update window when an update download stopped making progress. {seconds} counts down each second. Use the short unit for seconds so the text reads well for any number, because plural forms are not available here.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Download stalled. Retrying in {seconds} sec…"
+msgstr "Download stalled. Retrying in {seconds} sec…"
+
 #. Nagbar button label in the desktop app that opens the desktop app download page.
 #: src/features/app/components/layout/app_layout/nagbars/CorruptedInstallationNagbar.tsx
 msgid "Download the app"
@@ -12306,10 +12525,20 @@ msgstr "Download the app"
 msgid "Download the new version to update {appName}."
 msgstr "Download the new version to update {appName}."
 
+#. Button in the desktop update window that opens the download page for the new version of the desktop app in the browser.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Download update"
+msgstr "Download update"
+
 #. Media context menu action that downloads a video attachment.
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
 msgid "Download video"
 msgstr "Download video"
+
+#. Status line in the desktop update window while update packages download. {current} is the package being downloaded and {total} is the number of packages. Both are already formatted numbers.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Downloading update {current} of {total}…"
+msgstr "Downloading update {current} of {total}…"
 
 #. Heading of the downloads panel.
 #: src/features/app/components/layout/NativeDownloads.tsx
@@ -12419,6 +12648,11 @@ msgstr "Drop to upload background"
 msgid "Due to mature content laws in {regionName}, mature content is not available from here."
 msgstr "Due to mature content laws in {regionName}, mature content is not available from here."
 
+#. Shown in place of a mature content channel when local law blocks it. regionName is the country or region the person is in.
+#: src/features/channel/components/MatureContentChannelGate.tsx
+msgid "Due to mature content laws in {regionName}, mature content is not available from here. <0>Learn more</0>"
+msgstr "Due to mature content laws in {regionName}, mature content is not available from here. <0>Learn more</0>"
+
 #. Body in the channel gate modal for regions where local law blocks mature content. {regionName} is a localized place name.
 #: src/features/channel/components/modals/ChannelAccessGateModal.tsx
 msgid "Due to mature content laws in {regionName}, this content is not available from here."
@@ -12428,8 +12662,13 @@ msgstr "Due to mature content laws in {regionName}, this content is not availabl
 msgid "Due to mature content laws in {regionName}, this media is not available from your current region."
 msgstr "Due to mature content laws in {regionName}, this media is not available from your current region."
 
+#: src/features/moderation/components/modals/MatureMediaGateDetailsModal.tsx
+msgid "Due to mature content laws in {regionName}, this media is not available from your current region. <0>Learn more</0>"
+msgstr "Due to mature content laws in {regionName}, this media is not available from your current region. <0>Learn more</0>"
+
 #. Menu item in Settings > Themes that makes a copy of a theme.
 #: src/features/theme_settings/components/YourThemesSection.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
 msgid "Duplicate"
 msgstr "Duplicate"
 
@@ -12459,14 +12698,6 @@ msgstr "Dutch"
 #: src/features/auth/components/modals/PasskeyNameModal.tsx
 msgid "e.g., YubiKey, iPhone, work computer"
 msgstr "e.g., YubiKey, iPhone, work computer"
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Each code lets you back in once if you forget the password. Keep them somewhere safe: they are shown only now. You can make new ones later in settings."
-msgstr "Each code lets you back in once if you forget the password. Keep them somewhere safe: they are shown only now. You can make new ones later in settings."
-
-#: src/kitsulan/auth/RecoveryCodesModal.tsx
-msgid "Each code lets you back in once if you forget the password. They are shown only now. You can make new ones later in settings."
-msgstr "Each code lets you back in once if you forget the password. They are shown only now. You can make new ones later in settings."
 
 #. Note under the two-factor backup codes heading in the printed or downloaded recovery kit.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
@@ -12520,11 +12751,13 @@ msgstr "Echo cancellation"
 
 #. Action label for opening the edit flow for the selected item.
 #. Button or menu action label in the linked accounts tab. Keep it concise.
+#. Menu action on a sent gift in the gift inventory. Opens the dialog to change who can claim it.
 #. Tooltip of the toggle that returns from the preview to editing a new forum post.
 #. Top-level native menu bar title (Edit menu, holds cut/copy/paste).
 #: src/features/emoji/components/stickers/StickerGridItem.tsx
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 #: src/features/platform/utils/DesktopLocaleBridge.ts
+#: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Edit"
 msgstr "Edit"
@@ -12746,6 +12979,11 @@ msgstr "Edit the color at the cursor"
 #: src/features/threads/utils/ThreadMessageDescriptors.ts
 msgid "Edit thread"
 msgstr "Edit thread"
+
+#. Button for stage moderators that changes the topic of the live stage.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Edit topic"
+msgstr "Edit topic"
 
 #. Button or menu action label in the add custom search engine modal. Keep it concise.
 #: src/features/user/components/modals/tabs/chat_settings_tab/AddCustomSearchEngineModal.tsx
@@ -13292,6 +13530,16 @@ msgstr "End date"
 msgid "End screen share"
 msgstr "End screen share"
 
+#. Button for stage moderators that ends the live stage for everyone.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "End stage"
+msgstr "End stage"
+
+#. Title of the confirmation dialog before a moderator ends a live stage.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "End the stage for everyone?"
+msgstr "End the stage for everyone?"
+
 #. Pre-join indicator shown beneath the Join button on a DM or group DM call where at least one connected participant (typically an outdated bot) does not support E2EE.
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
 msgid "End-to-end encryption is unavailable because an unsupported participant is in this call."
@@ -13514,10 +13762,6 @@ msgstr "Enter the new email you want to use. We'll send a code there next."
 msgid "Enter the PIN for your security key to continue."
 msgstr "Enter the PIN for your security key to continue."
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Enter the setup code"
-msgstr "Enter the setup code"
-
 #. Setup wizard body for entering SMTP details. SMTP must not be translated.
 #: src/features/app/components/setup/SetupEmailSteps.tsx
 msgid "Enter the SMTP details from your email provider."
@@ -13637,6 +13881,7 @@ msgstr "Entrance sounds unavailable"
 #. Heading shown above the error message in the channel search results error state.
 #: src/features/channel/components/bottomsheets/ChannelSearchBottomSheet.tsx
 #: src/features/channel/components/channel_search_results/ChannelSearchResultsShared.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/OverlaysTab.tsx
 msgid "Error"
 msgstr "Error"
 
@@ -13726,6 +13971,11 @@ msgstr "Every community that follows this channel gets a copy. If you edit or de
 #: src/features/user/components/modals/tabs/privacy_safety_tab/ConnectionsTab.tsx
 msgid "Everyone"
 msgstr "Everyone"
+
+#. Body of the confirmation dialog before a moderator ends a live stage for everyone.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Everyone in the stage is disconnected, and the topic is cleared."
+msgstr "Everyone in the stage is disconnected, and the topic is cleared."
 
 #. Description of the single community option in the setup wizard.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
@@ -14452,11 +14702,6 @@ msgstr "Filipino"
 #: src/features/auth/flow/SubmitTooltip.tsx
 msgid "Fill out the following fields: {fieldList}"
 msgstr "Fill out the following fields: {fieldList}"
-
-#: src/kitsulan/auth/RecoverWithCodePage.tsx
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Fill this in"
-msgstr "Fill this in"
 
 #. Where the sign-in background image appears and the recommended format, in the setup wizard. size is a file size such as 4 MB.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -15419,11 +15664,6 @@ msgstr "German"
 msgid "Germany"
 msgstr "Germany"
 
-#. Button in the Android app nagbar that opens the Fluxer listing on Google Play. {googlePlay} is the store brand name Google Play and must stay as is. Use the wording Google Play uses for its own "Get it on Google Play" badge in this language when one exists. Keep it short.
-#: src/features/app/components/layout/app_layout/nagbars/AndroidAppNagbar.tsx
-msgid "Get it on {googlePlay}"
-msgstr "Get it on {googlePlay}"
-
 #. Label in the notifications.
 #: src/features/user/components/modals/tabs/notifications_tab/Notifications.tsx
 msgid "Get notified when you receive messages. You may need to allow notifications for {productName} in your device settings. For per-channel/per-community controls, open notification settings from a community's menu."
@@ -15515,10 +15755,6 @@ msgstr "Give the role a name before saving."
 #: src/features/threads/utils/ThreadMessageDescriptors.ts
 msgid "Give the thread a name before you send."
 msgstr "Give the thread a name before you send."
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Give this instance a name"
-msgstr "Give this instance a name"
 
 #. Placeholder of the title field in the new post composer.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
@@ -16042,12 +16278,6 @@ msgstr "Hidden"
 msgid "Hide"
 msgstr "Hide"
 
-#. NSFW channels option: leave them out of the channel list. One of three options (Show, Warn, Hide).
-#: src/kitsulan/NsfwDisplay.ts
-msgctxt "nsfw-display"
-msgid "Hide"
-msgstr "Hide"
-
 #. macOS app menu / tray item. Hides the desktop app window.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Hide {appName}"
@@ -16169,6 +16399,11 @@ msgstr "Hide muted channels by default?"
 #: src/features/user/components/modals/tabs/advanced_settings_tab/AdvancedVideoControls.tsx
 msgid "Hide my stream preview thumbnail"
 msgstr "Hide my stream preview thumbnail"
+
+#. macOS app menu item that hides every other app window. Use the standard macOS term.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Hide others"
+msgstr "Hide others"
 
 #. Tooltip / aria label on the participants-panel toggle in the voice call view (currently visible).
 #: src/features/voice/components/VoiceCallLayoutContent.tsx
@@ -16305,6 +16540,11 @@ msgstr "Home screen"
 msgid "Host"
 msgstr "Host"
 
+#. One-line description of the stage channel type in the create channel modal.
+#: src/features/channel/utils/ChannelCreateModalUtils.ts
+msgid "Host talks and events for a large audience"
+msgstr "Host talks and events for a large audience"
+
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
 msgid "Hotkey"
@@ -16340,7 +16580,7 @@ msgid "How long they stay timed out."
 msgstr "How long they stay timed out."
 
 #. Description for the /ban delete_messages option.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "How much of the member's recent message history to delete."
 msgstr "How much of the member's recent message history to delete."
 
@@ -16443,10 +16683,6 @@ msgstr "I changed my mind"
 msgid "I confirm in good faith that the information and allegations in this notice are accurate and complete."
 msgstr "I confirm in good faith that the information and allegations in this notice are accurate and complete."
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "I saved them, continue"
-msgstr "I saved them, continue"
-
 #. Checkbox label in the modal that applies a shared theme. {site} is a web address like https://example.com. When checked, the site is trusted when the theme is applied.
 #: src/features/theme/components/modals/ThemeAcceptModal.tsx
 msgid "I trust {site}"
@@ -16457,10 +16693,6 @@ msgstr "I trust {site}"
 #: src/features/user/components/modals/tabs/UserVoiceTab.tsx
 msgid "I understand"
 msgstr "I understand"
-
-#: src/kitsulan/auth/RecoveryCodesModal.tsx
-msgid "I've stored my recovery codes somewhere safe"
-msgstr "I've stored my recovery codes somewhere safe"
 
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
 msgid "I've stored my recovery kit somewhere safe"
@@ -16525,7 +16757,7 @@ msgid "If someone is in immediate danger, contact local emergency services first
 msgstr "If someone is in immediate danger, contact local emergency services first."
 
 #. Console warning about self-XSS scams. productName is the app name. Keep the warning plain and serious.
-#: src/features/platform/utils/SelfXssNotice.ts
+#: src/features/devtools/utils/SelfXssNotice.ts
 msgid "If someone told you to paste something here, it is a scam that can hand them your {productName} account."
 msgstr "If someone told you to paste something here, it is a scam that can hand them your {productName} account."
 
@@ -17208,6 +17440,11 @@ msgstr "Insert emoji"
 msgid "Install the desktop app for the full source picker and smoother screen-sharing controls."
 msgstr "Install the desktop app for the full source picker and smoother screen-sharing controls."
 
+#. Status line in the desktop update window while update packages install. {current} is the package being installed and {total} is the number of packages. Both are already formatted numbers.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Installing update {current} of {total}…"
+msgstr "Installing update {current} of {total}…"
+
 #. Label for the server address in the printed or downloaded recovery kit.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
 msgid "Instance"
@@ -17217,10 +17454,6 @@ msgstr "Instance"
 #: src/features/app/components/setup/SetupBrandingPreview.tsx
 msgid "Instance list"
 msgstr "Instance list"
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Instance name"
-msgstr "Instance name"
 
 #. Accessible label for the authentication instance selector carousel.
 #: src/features/auth/flow/InstanceSelector.tsx
@@ -17311,6 +17544,7 @@ msgid "Invalid or expired code"
 msgstr "Invalid or expired code"
 
 #: src/features/connection/components/pages/ConnectionCallbackPage.tsx
+#: src/features/premium/components/pages/PremiumCallbackPage.tsx
 msgid "Invalid status"
 msgstr "Invalid status"
 
@@ -17476,6 +17710,11 @@ msgstr "Invite splash preview"
 msgid "Invite to community"
 msgstr "Invite to community"
 
+#. Action for stage moderators that invites an audience member to become a speaker.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Invite to speak"
+msgstr "Invite to speak"
+
 #. Title shown on an invite embed when the invite cannot be resolved due to a non-permanent failure.
 #: src/features/channel/components/InviteEmbed.tsx
 msgid "Invite unavailable"
@@ -17490,6 +17729,11 @@ msgstr "Invite-only community"
 #: src/features/channel/components/guild_members_page/MemberTableRow.tsx
 msgid "Invited by {inviterDisplay}"
 msgstr "Invited by {inviterDisplay}"
+
+#. Status shown next to an audience member in a stage channel who was invited to speak and has not responded yet.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Invited to speak"
+msgstr "Invited to speak"
 
 #: src/features/invite/components/InviteListItem.tsx
 msgid "Inviter"
@@ -17680,6 +17924,11 @@ msgstr "Join a community"
 msgid "Join a P2P call?"
 msgstr "Join a P2P call?"
 
+#. Button in the invite to speak prompt that accepts and makes the user a speaker.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Join as speaker"
+msgstr "Join as speaker"
+
 #. Action label in the DM channel header pill that joins an ongoing call.
 #. Primary CTA button in the mobile direct-call lobby bottom sheet. Joins the active call.
 #: src/features/channel/components/channel_view/dm_channel_view/shared.ts
@@ -17723,10 +17972,20 @@ msgstr "Join on this device"
 msgid "Join P2P calls without asking"
 msgstr "Join P2P calls without asking"
 
+#. Button that joins a stage channel as a listener.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Join stage"
+msgstr "Join stage"
+
 #. Call-to-action button label on an in-progress call system message.
 #: src/features/channel/components/CallMessage.tsx
 msgid "Join the call"
 msgstr "Join the call"
+
+#. Helper text for stage moderators on the join view of a stage channel that is not live yet. The Start stage button shows once they join.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Join the stage, then start it when you are ready. Anyone who joins before then can already hear the speakers."
+msgstr "Join the stage, then start it when you are ready. Anyone who joins before then can already hear the speakers."
 
 #. Notice above the composer when the user is not a member of the thread.
 #: src/features/threads/utils/ThreadMessageDescriptors.ts
@@ -17956,6 +18215,11 @@ msgstr "Keep Neko still"
 msgid "Keep running"
 msgstr "Keep running"
 
+#. Error under the stage topic field when the topic is too long. {max} is the largest number of characters allowed.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Keep the topic to {max} characters or fewer."
+msgstr "Keep the topic to {max} characters or fewer."
+
 #. Introduction at the top of the printed or downloaded recovery kit.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
 msgid "Keep this page somewhere safe. If you forget your password, you can use it to get back into your account. Anyone with this recovery key can reset your password, so never share it."
@@ -18068,7 +18332,7 @@ msgid "Kick"
 msgstr "Kick"
 
 #. Slash-command description for /kick. Removes a member from the current community (moderation action).
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Kick a member from this community."
 msgstr "Kick a member from this community."
 
@@ -18246,6 +18510,11 @@ msgstr "Leave group"
 msgid "Leave private thread"
 msgstr "Leave private thread"
 
+#. Button that leaves a stage channel without anyone being told.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Leave quietly"
+msgstr "Leave quietly"
+
 #. Switch label in the leave-group confirmation modal. Suppresses the system leave notice so other members are not pinged.
 #: src/features/guild/hooks/useLeaveGroup.tsx
 msgid "Leave silently"
@@ -18278,6 +18547,7 @@ msgstr "Leave voice call"
 
 #. Card alignment option that aligns content to the left.
 #: src/features/ui/card_alignment_controls/CardAlignmentControls.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/OverlaysTab.tsx
 msgid "Left"
 msgstr "Left"
 
@@ -18481,9 +18751,11 @@ msgstr "link"
 
 #. Channel type chip label for a linked external channel.
 #. Channel type option in the create channel modal.
+#. Column heading in the downloaded spreadsheet of gift links. The gift link.
 #. Label for the has:link option in the mobile content-type filter sheet.
 #: src/features/channel/utils/ChannelCreateModalUtils.ts
 #: src/features/channel/utils/ChannelUtils.tsx
+#: src/features/gift/utils/GiftLinkExport.ts
 #: src/features/search/components/search/HasFilterSheet.tsx
 msgid "Link"
 msgstr "Link"
@@ -18650,8 +18922,15 @@ msgstr "Lithuania"
 msgid "Lithuanian"
 msgstr "Lithuanian"
 
+#. Lowercase state label used inside channel-list accessible text for a stage channel with a stage running.
+#: src/features/app/components/layout/ChannelItem.tsx
+msgid "live"
+msgstr "live"
+
 #. Badge label shown on a live or actively-streaming surface.
+#. Status text next to the topic of a stage channel while a stage is running.
 #: src/features/ui/components/LiveBadge.tsx
+#: src/features/voice/utils/StageMessageDescriptors.ts
 msgid "Live"
 msgstr "Live"
 
@@ -18915,16 +19194,6 @@ msgstr "Make group owner"
 msgid "Make it look like yours"
 msgstr "Make it look like yours"
 
-#. Confirm button that replaces the account recovery codes with a new set.
-#: src/kitsulan/auth/RecoveryCodesRow.tsx
-msgid "Make new codes"
-msgstr "Make new codes"
-
-#. Title of the confirmation shown before replacing the account recovery codes with a new set.
-#: src/kitsulan/auth/RecoveryCodesRow.tsx
-msgid "Make new recovery codes?"
-msgstr "Make new recovery codes?"
-
 #. Shown above the code on the browser approval page when the app cannot be signed in automatically. PRODUCT_NAME is the app name, such as Fluxer.
 #: src/features/auth/flow/HandoffApprovalFlow.tsx
 msgid "Make sure this code matches the one in the {PRODUCT_NAME} app."
@@ -18979,11 +19248,6 @@ msgstr "Manage community features"
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
 msgid "Manage devices"
 msgstr "Manage devices"
-
-#. Security settings section description for the signed-in devices card.
-#: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
-msgid "Manage devices signed in to your account"
-msgstr "Manage devices signed in to your account"
 
 #. Permission name: allows editing or deleting custom emoji and stickers.
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
@@ -19133,6 +19397,7 @@ msgid "Mark top inbox channel as read"
 msgstr "Mark top inbox channel as read"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
 msgid "Markdown"
 msgstr "Markdown"
@@ -19244,6 +19509,11 @@ msgstr "NSFW not allowed"
 #: src/features/channel/components/modals/channel_tabs/channel_overview_tab/MatureContentSection.tsx
 msgid "Mature content override"
 msgstr "Mature content override"
+
+#. Label in the sensitive content settings, shown when mature content was unlocked in the Fluxer app for iPhone, iPad or Android, where the Apple or Google account confirmed that the person is an adult.
+#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
+msgid "Mature content unlocked in the Fluxer app"
+msgstr "Mature content unlocked in the Fluxer app"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #. Short label in the mature media gate details modal. Keep it concise.
@@ -20144,7 +20414,9 @@ msgstr "More"
 msgid "More about this image"
 msgstr "More about this image"
 
+#. Accessible label of the button that opens more actions for a gift in the gift inventory.
 #. Short label in the user profile modal. Keep it concise.
+#: src/features/user/components/modals/tabs/GiftInventoryTab.tsx
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "More actions"
 msgstr "More actions"
@@ -20324,6 +20596,11 @@ msgstr "Move the line up or down when the cursor isn't on a number"
 #: src/features/ui/action_menu/FavoritesChannelContextMenu.tsx
 msgid "Move to"
 msgstr "Move to"
+
+#. Action that moves a stage speaker back to the audience. Speakers can use it on themselves and moderators on others.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Move to audience"
+msgstr "Move to audience"
 
 #. Submenu label that moves the selected participant or content into another channel.
 #. Submenu label that moves the selected participant or content into another channel.
@@ -21035,7 +21312,6 @@ msgstr "New microphone"
 #. Label for the new password field on the account recovery page.
 #: src/features/auth/components/pages/RecoverAccountPage.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
-#: src/kitsulan/auth/RecoverWithCodePage.tsx
 msgid "New password"
 msgstr "New password"
 
@@ -21098,7 +21374,6 @@ msgstr "Newest first"
 
 #. Generic primary or pagination action label that advances to the next step, page, or item.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Next"
 msgstr "Next"
 
@@ -21260,10 +21535,6 @@ msgstr "No channels available"
 #: src/features/search/components/search/ChannelFilterSheet.tsx
 msgid "No channels found"
 msgstr "No channels found"
-
-#: src/kitsulan/auth/RecoveryCodesRow.tsx
-msgid "No codes left. Make new ones so you can get back in without the password."
-msgstr "No codes left. Make new ones so you can get back in without the password."
 
 #. Heading on the home page when the instance turns off direct messages and friends and the user is in no community.
 #: src/features/channel/components/direct_message/DirectMessageLayout.tsx
@@ -21715,19 +21986,10 @@ msgstr "No, every username is unique"
 msgid "No, keep everything"
 msgstr "No, keep everything"
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Nobody"
-msgstr "Nobody"
-
 #. Description of leaving personal notes off in the setup wizard.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
 msgid "Nobody can open or write personal notes."
 msgstr "Nobody can open or write personal notes."
-
-#. Description of the invite-only registration mode in the setup wizard.
-#: src/features/app/components/setup/SetupPolicySteps.tsx
-msgid "Nobody can sign up on their own. You make registration links in the admin panel and send them to people."
-msgstr "Nobody can sign up on their own. You make registration links in the admin panel and send them to people."
 
 #. Empty-state text in the channel and chat message reactions sheet.
 #: src/features/channel/components/MessageReactionsSheet.tsx
@@ -21823,6 +22085,11 @@ msgstr "Not applied yet"
 #: src/features/user/components/modals/tabs/components/SystemShortcutsSection.tsx
 msgid "Not assigned"
 msgstr "Not assigned"
+
+#. Explanation in the desktop update window when the computer has no free disk space left for the update files.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Not enough disk space to install the update"
+msgstr "Not enough disk space to install the update"
 
 #: src/features/expressions/components/FavoritesWelcomeSection.tsx
 msgid "Not for you? Turn it off anytime."
@@ -22000,6 +22267,11 @@ msgstr "Notifications not supported"
 msgid "Notify"
 msgstr "Notify"
 
+#. Switch in the start stage dialog that mentions everyone in the community when the stage starts.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Notify everyone"
+msgstr "Notify everyone"
+
 #. Description text in the channel and chat autocomplete mention. Keep the tone plain and specific.
 #: src/features/channel/components/AutocompleteMention.tsx
 msgid "Notify everyone online who has permission to view this channel."
@@ -22025,11 +22297,6 @@ msgstr "Notify users with this role who have permission to view this channel."
 msgctxt "short-relative-time"
 msgid "now"
 msgstr "now"
-
-#. Label of the setting that controls how channels marked NSFW are shown.
-#: src/kitsulan/NsfwDisplay.ts
-msgid "NSFW channels"
-msgstr "NSFW channels"
 
 #: src/features/input/utils/KeybindUtils.ts
 msgctxt "keyboard-key-name"
@@ -22273,7 +22540,7 @@ msgstr "Only moderators can apply this tag."
 msgid "Only moderators can use this tag"
 msgstr "Only moderators can use this tag"
 
-#. Registration mode option where only people with a registration link can sign up.
+#. Registration mode option where only people with an invite link can sign up.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
 msgid "Only people you invite"
 msgstr "Only people you invite"
@@ -22299,7 +22566,7 @@ msgid "Only report what you honestly believe breaks the rules. Misusing reports 
 msgstr "Only report what you honestly believe breaks the rules. Misusing reports goes against our <0>community guidelines</0>."
 
 #. Console warning line advising users not to run unknown code.
-#: src/features/platform/utils/SelfXssNotice.ts
+#: src/features/devtools/utils/SelfXssNotice.ts
 msgid "Only run code here if you understand exactly what it does."
 msgstr "Only run code here if you understand exactly what it does."
 
@@ -22316,10 +22583,6 @@ msgstr "Only show message previews for DMs with unread messages"
 #: src/features/voice/components/StreamSettingsMenuContent.tsx
 msgid "Only speakers"
 msgstr "Only speakers"
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Only the administrator adds new people"
-msgstr "Only the administrator adds new people"
 
 #. Tooltip on the 2FA-for-moderation switch in the community moderation settings tab when the viewer is not the owner. Plain explanatory tone.
 #: src/features/guild/components/modals/guild_tabs/GuildModerationTab.tsx
@@ -22688,8 +22951,15 @@ msgstr "Open in Themes"
 msgid "Open link"
 msgstr "Open link"
 
+#. Small link button in the desktop update window that opens the folder with the desktop app log files.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Open logs"
+msgstr "Open logs"
+
 #. Accessible label for the plus button that opens the textarea attachment and customization menu.
 #: src/features/channel/components/channel_textarea/shared.ts
+#: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/OverlaysTab.tsx
 msgid "Open menu"
 msgstr "Open menu"
 
@@ -23230,6 +23500,11 @@ msgstr "Passkeys"
 msgid "Passkeys are not available on this device. On a computer, connect a security key and try again, or use another sign-in method."
 msgstr "Passkeys are not available on this device. On a computer, connect a security key and try again, or use another sign-in method."
 
+#. Short note next to the passkey settings on a self-hosted instance opened at an IP address such as 192.0.2.10 instead of a domain name such as chat.example.com. Browsers refuse passkeys there.
+#: src/features/i18n/utils/CommonMessageDescriptors.ts
+msgid "Passkeys need a domain name. Browsers don't allow them on a page opened at an IP address, like this one."
+msgstr "Passkeys need a domain name. Browsers don't allow them on a page opened at an IP address, like this one."
+
 #. Sudo (re-auth) modal body shown on unsigned macOS desktop bundles where passkeys cannot work. Direct the user to install the signed client.
 #: src/features/auth/components/modals/SudoVerificationModal.tsx
 msgid "Passkeys require a signed macOS bundle with a valid application identifier. Install the signed desktop client and retry."
@@ -23240,7 +23515,6 @@ msgstr "Passkeys require a signed macOS bundle with a valid application identifi
 #: src/features/app/components/setup/SetupEmailSteps.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 #: src/features/user/components/modals/tabs/account_security_tab/AccountTab.tsx
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Password"
 msgstr "Password"
 
@@ -23491,10 +23765,6 @@ msgstr "People need to be your friend before they can message you. They can stil
 #: src/features/app/components/setup/SetupNameStep.tsx
 msgid "People see this name on the sign-in page and in the app."
 msgstr "People see this name on the sign-in page and in the app."
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "People see this name when they add your instance and in invites."
-msgstr "People see this name when they add your instance and in invites."
 
 #. Setup wizard title when the instance is fixed to username sign-in.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
@@ -24090,6 +24360,11 @@ msgstr "Post to"
 msgid "Post updates other communities can follow"
 msgstr "Post updates other communities can follow"
 
+#. Helper text under the Notify everyone switch in the start stage dialog.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Posts a message that mentions everyone in this community."
+msgstr "Posts a message that mentions everyone in this community."
+
 #. Description of the media channel type option in the channel create modal.
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Posts built around images and videos"
@@ -24231,6 +24506,7 @@ msgstr "Prevent members from sending messages, reacting, and joining voice for a
 #: src/features/expressions/components/modals/sticker_form/StickerPreview.tsx
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 #: src/features/guild/components/modals/guild_tabs/guild_overview_tab/fields/GuildInviteSplashSettingsField.tsx
+#: src/features/user/components/modals/tabs/EmbedDebuggerTab.tsx
 msgid "Preview"
 msgstr "Preview"
 
@@ -24795,6 +25071,12 @@ msgstr "Quiet"
 msgid "Quit"
 msgstr "Quit"
 
+#. Button in the desktop update window that closes the desktop app. Imperative verb.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgctxt "desktop-update-window"
+msgid "Quit"
+msgstr "Quit"
+
 #. macOS / tray menu item that fully quits the desktop app.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Quit {appName}"
@@ -24907,7 +25189,7 @@ msgid "Reason (optional)"
 msgstr "Reason (optional)"
 
 #. Description for an optional moderation slash-command reason.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Reason (optional)."
 msgstr "Reason (optional)."
 
@@ -25017,14 +25299,6 @@ msgstr "Recover your account"
 msgid "Recovery"
 msgstr "Recovery"
 
-#: src/kitsulan/auth/RecoverWithCodePage.tsx
-msgid "Recovery code"
-msgstr "Recovery code"
-
-#: src/kitsulan/auth/RecoveryCodesRow.tsx
-msgid "Recovery codes"
-msgstr "Recovery codes"
-
 #. Label for the account recovery key in the recovery kit modal and the printed kit.
 #. Label for the recovery key field on the account recovery page.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
@@ -25128,8 +25402,8 @@ msgid "Registration is currently closed."
 msgstr "Registration is currently closed."
 
 #: src/features/auth/flow/AuthRegisterFormCore.tsx
-msgid "Registration is currently closed. Use a registration link from an admin to create an account."
-msgstr "Registration is currently closed. Use a registration link from an admin to create an account."
+msgid "Registration is currently closed. Use an invite link from an admin to create an account."
+msgstr "Registration is currently closed. Use an invite link from an admin to create an account."
 
 #. Text in the code editor of the quick CSS editor. Search option.
 #: src/features/theme_settings/editor/EditorPhrases.ts
@@ -25209,7 +25483,7 @@ msgstr "Remember window size and position"
 #. Button or menu action label in the channel and chat message reactions sheet. Keep it concise. Keep the tone plain and specific.
 #. Button that clears the default reaction or deletes a tag in forum settings.
 #. Button that removes a branding image in the setup wizard.
-#. Confirm button in the dialog that deletes the stored age range.
+#. Confirm button in the dialog that removes the mature content unlock from the Fluxer app.
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #. Short label in the shared app saved message missing card. Keep the tone plain and specific.
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
@@ -25262,11 +25536,6 @@ msgstr "Remove {userName} from the group?"
 msgid "Remove {userName} from your friends?"
 msgstr "Remove {userName} from your friends?"
 
-#. Button in the sensitive content settings that opens a confirmation to delete the stored age range.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "Remove age range"
-msgstr "Remove age range"
-
 #. Confirm button label on the remove-all-reactions alert. Destructive.
 #: src/features/channel/components/MessageActionUtils.tsx
 msgid "Remove all"
@@ -25283,6 +25552,11 @@ msgstr "Remove all {emojiNameWithColons} reactions from this message?"
 #: src/features/channel/components/MessageActionUtils.tsx
 msgid "Remove all reactions"
 msgstr "Remove all reactions"
+
+#. Button in the sensitive content settings that opens a confirmation to remove the mature content unlock that came from the Fluxer app for iPhone, iPad or Android.
+#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
+msgid "Remove app unlock"
+msgstr "Remove app unlock"
 
 #. Button or menu action label in the channel attachment area. Keep it concise. Keep the tone plain and specific.
 #: src/features/channel/components/ChannelAttachmentArea.tsx
@@ -25363,6 +25637,11 @@ msgstr "Remove from recent instances"
 #: src/features/ui/action_menu/items/MediaMenuData.tsx
 msgid "Remove from saved media"
 msgstr "Remove from saved media"
+
+#. Action for stage moderators that disconnects someone from the stage channel.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Remove from stage"
+msgstr "Remove from stage"
 
 #. Moderation action that removes the selected member from a thread.
 #: src/features/threads/utils/ThreadMessageDescriptors.ts
@@ -25453,6 +25732,11 @@ msgstr "Remove spoiler"
 msgid "Remove sticker"
 msgstr "Remove sticker"
 
+#. Title of the confirmation shown before removing the mature content unlock that came from the Fluxer app for iPhone, iPad or Android.
+#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
+msgid "Remove the app unlock?"
+msgstr "Remove the app unlock?"
+
 #. Error message in the linked accounts tab. Keep the tone plain and specific.
 #: src/features/user/components/modals/tabs/LinkedAccountsTab.tsx
 msgid "Remove this connection? Can't be undone."
@@ -25473,11 +25757,6 @@ msgstr "Remove translator"
 #: src/features/channel/components/modals/channel_tabs/channel_permissions_tab/OverwriteContextMenu.tsx
 msgid "Remove user"
 msgstr "Remove user"
-
-#. Title of the confirmation shown before deleting the age range from an Apple or Google account.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "Remove your age range?"
-msgstr "Remove your age range?"
 
 #. Button or menu action label in the messaging commands. Keep it concise. Keep the tone plain and specific.
 #: src/features/messaging/commands/SavedMessageCommands.tsx
@@ -25918,6 +26197,13 @@ msgstr "Request a new reset link"
 #: src/features/user/components/modals/tabs/privacy_safety_tab/data_request_modal/DataRequestModal.tsx
 msgid "Request export"
 msgstr "Request export"
+
+#. Button for audience members in a stage channel that asks the moderators to let them speak.
+#. Permission name: allows members in the audience of a stage channel to ask to become a speaker. A stage channel is a voice channel where a few speakers talk and everyone else listens.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Request to speak"
+msgstr "Request to speak"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/PrivacySafetySections.ts
@@ -26387,6 +26673,11 @@ msgstr "Restart {productName}?"
 msgid "Restart now"
 msgstr "Restart now"
 
+#. Status line in the desktop update window right before the desktop app restarts to apply an update.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Restarting to finish the update…"
+msgstr "Restarting to finish the update…"
+
 #: src/features/auth/components/pages/EmailRevertPage.tsx
 msgid "Restore account"
 msgstr "Restore account"
@@ -26406,6 +26697,11 @@ msgstr "Resumed invites"
 #: src/features/platform/components/loadable/LoadableComponent.tsx
 msgid "Retry"
 msgstr "Retry"
+
+#. Button in the desktop update window that tries the update again right away.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Retry now"
+msgstr "Retry now"
 
 #: src/features/auth/components/pages/ForgotPasswordPage.tsx
 msgid "Return to sign-in"
@@ -26554,6 +26850,7 @@ msgstr "Rhode Island"
 
 #. Card alignment option that aligns content to the right.
 #: src/features/ui/card_alignment_controls/CardAlignmentControls.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/OverlaysTab.tsx
 msgid "Right"
 msgstr "Right"
 
@@ -26857,9 +27154,10 @@ msgstr "Save the theme or apply changes"
 msgid "Save theme"
 msgstr "Save theme"
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Save your recovery codes"
-msgstr "Save your recovery codes"
+#. Confirm button of the edit topic dialog for a live stage.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Save topic"
+msgstr "Save topic"
 
 #. Setup wizard title asking the administrator to save a recovery kit.
 #: src/features/app/components/setup/SetupRecoveryKitStep.tsx
@@ -27226,7 +27524,7 @@ msgid "Search filters"
 msgstr "Search filters"
 
 #. Slash-command description for /gif. Searches for and sends a GIF.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Search for and send a GIF."
 msgstr "Search for and send a GIF."
 
@@ -27752,9 +28050,14 @@ msgstr "Selection: {0} (max {1})"
 msgid "Selectors"
 msgstr "Selectors"
 
+#. Button in the bar above the message box that sends the gift just bought into the conversation.
+#. Button in the gift send dialog that sends the gift in the direct message the dialog was opened from.
 #. Button or menu action label in the share theme modal. Keep it concise.
 #. Send-message button label in the voice message composer modal.
+#: src/features/gift/components/ChatGiftSendBar.tsx
+#: src/features/gift/components/GiftSendModal.tsx
 #: src/features/theme/components/modals/ShareThemeModal.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
 #: src/features/voice/components/VoiceMessageComposerModal.tsx
 msgid "Send"
 msgstr "Send"
@@ -27765,7 +28068,7 @@ msgid "Send ({selectedCount}/{selectionLimit})"
 msgstr "Send ({selectedCount}/{selectionLimit})"
 
 #. Slash-command description for /dm. Sends a direct message to a user.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Send a direct message to a user."
 msgstr "Send a direct message to a user."
 
@@ -27794,27 +28097,27 @@ msgid "Send a new code in {seconds}s"
 msgstr "Send a new code in {seconds}s"
 
 #. Slash-command description for /favorites. Sends a saved / favorited media item.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Send a saved media item."
 msgstr "Send a saved media item."
 
 #. Slash-command description for /spoiler. Wraps the message in spoiler tags so recipients must click to reveal.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Send a spoiler message (wraps in spoiler tags)."
 msgstr "Send a spoiler message (wraps in spoiler tags)."
 
 #. Slash-command description for /sticker. Sends a sticker.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Send a sticker."
 msgstr "Send a sticker."
 
 #. Slash-command description for /tts. Sends a text-to-speech message played aloud for users with TTS enabled.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Send a text-to-speech message."
 msgstr "Send a text-to-speech message."
 
 #. Slash-command description for /me. Sends the message wrapped in italics, IRC-style.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Send an action message (wraps in italics)."
 msgstr "Send an action message (wraps in italics)."
 
@@ -27955,11 +28258,6 @@ msgstr "Send voice message"
 msgid "Send:"
 msgstr "Send:"
 
-#. Description in the modal shown when files are dropped or pasted while file uploads are not available yet.
-#: src/kitsulan/CapabilityMessages.ts
-msgid "Sending files isn't available yet."
-msgstr "Sending files isn't available yet."
-
 #. Short label under a destination row in the forward modal, shown when the community has messaging disabled.
 #: src/features/app/components/dialogs/shared/UseForwardDestinations.ts
 msgid "Sending messages is disabled in this community"
@@ -28024,6 +28322,12 @@ msgstr "Serial send"
 #: src/features/connection/components/modals/AddConnectionModal.tsx
 msgid "Serve the token file"
 msgstr "Serve the token file"
+
+#. macOS app menu submenu that lists system Services for the selected text. Use the standard macOS term.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgctxt "macos-app-menu"
+msgid "Services"
+msgstr "Services"
 
 #. Section heading in the voice connection status popout for current call/session debug stats.
 #: src/features/voice/components/voice_connection_status/shared.ts
@@ -28435,6 +28739,11 @@ msgstr "Set the system channel to {channel}"
 msgid "Set the topic to {text}"
 msgstr "Set the topic to {text}"
 
+#. Activity log detail row under a started stage. Past tense record, never an instruction. {topic} is the stage topic, shown as quoted text by the app.
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogStagePresentation.ts
+msgid "Set the topic to {topic}"
+msgstr "Set the topic to {topic}"
+
 #. Activity log detail line under a community settings update, shown when the community got a vanity URL, its custom invite link, when it had none. It continues the entry summary, so it has no subject. It is a past tense record of a change the actor in the summary already made, never an instruction to the reader. Do not write it as a command, a button label or in first or second person. Set is past tense here. {code} is the new vanity URL code, shown as boxed text.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogGuildMessages.ts
 msgid "Set the vanity URL to {code}"
@@ -28473,10 +28782,6 @@ msgstr "Set up email later"
 msgid "Set up later"
 msgstr "Set up later"
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Set up the instance"
-msgstr "Set up the instance"
-
 #. Permission name: allows changing the voice service region.
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
 msgid "Set voice region"
@@ -28513,6 +28818,8 @@ msgstr "Setting up your account"
 
 #. Generic action label / section header that opens settings.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
+#: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
 msgid "Settings"
 msgstr "Settings"
 
@@ -28525,10 +28832,6 @@ msgstr "settings link"
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "Settings sections"
 msgstr "Settings sections"
-
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Setup code"
-msgstr "Setup code"
 
 #. Alert when saving the setup fails. error is the reason from the server.
 #: src/features/app/components/setup/SetupReviewStep.tsx
@@ -28561,6 +28864,8 @@ msgid "Several people are typing..."
 msgstr "Several people are typing..."
 
 #: src/features/theme_settings/components/QuickCssFiles.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabButtonsTab.tsx
+#: src/features/user/components/modals/tabs/component_gallery_tab/index.tsx
 msgid "Share"
 msgstr "Share"
 
@@ -28706,12 +29011,6 @@ msgstr "Should old attachments be deleted to save disk space?"
 msgid "Should people have personal notes?"
 msgstr "Should people have personal notes?"
 
-#. NSFW channels option: open them right away. One of three options (Show, Warn, Hide).
-#: src/kitsulan/NsfwDisplay.ts
-msgctxt "nsfw-display"
-msgid "Show"
-msgstr "Show"
-
 #. Sensitive media filter option meaning the media is shown as-is. One of three mutually exclusive values (Show, Blur, Block); keep all three in the same grammatical form.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
 msgctxt "sensitive-media-filter-level"
@@ -28770,6 +29069,12 @@ msgstr "Show active now on the home screen to surface friends active in voice. Y
 #: src/features/messaging/components/popouts/inbox/OtherAccountsInboxSection.tsx
 msgid "Show activity on other accounts"
 msgstr "Show activity on other accounts"
+
+#. macOS app menu item that shows the windows of every hidden app again. Use the standard macOS term.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgctxt "macos-app-menu"
+msgid "Show all"
+msgstr "Show all"
 
 #. Tooltip for the +3 style button that opens the full list of badges.
 #: src/features/user/utils/UserMessageDescriptors.ts
@@ -29171,11 +29476,6 @@ msgstr "Show the ID of each voice connection next to people in calls and in voic
 msgid "Show the outline"
 msgstr "Show the outline"
 
-#. Helper text under "NSFW channels". Matches the three options: Show, Warn, Hide.
-#: src/kitsulan/NsfwDisplay.ts
-msgid "Show them right away, warn before opening, or hide them from the channel list."
-msgstr "Show them right away, warn before opening, or hide them from the channel list."
-
 #. Switch label in the role editor (hoist toggle). When on, members with this role appear in their own member-list section.
 #: src/features/guild/components/modals/guild_tabs/guild_roles_tab/RoleEditor.tsx
 msgid "Show this role separately"
@@ -29260,7 +29560,6 @@ msgstr "Sidebar"
 #. Generic authentication action label. Use for buttons, links, page titles, and accessible labels.
 #: src/features/auth/flow/HandoffApprovalFlow.tsx
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
-#: src/kitsulan/auth/RecoverWithCodePage.tsx
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -29328,10 +29627,6 @@ msgstr "Sign in to the {PRODUCT_NAME} mobile app"
 #: src/features/auth/AuthMessageDescriptors.ts
 msgid "Sign in with a passkey"
 msgstr "Sign in with a passkey"
-
-#: src/kitsulan/auth/RecoverWithCodePage.tsx
-msgid "Sign in with a recovery code"
-msgstr "Sign in with a recovery code"
 
 #. Button label on the authentication method picker.
 #: src/features/auth/flow/auth_login_core/AuthLoginMethodStep.tsx
@@ -30157,6 +30452,59 @@ msgstr "SSO sign-in timed out. Try again."
 msgid "Stack traces"
 msgstr "Stack traces"
 
+#. Channel type chip label for a stage channel. A stage channel is a voice channel where a few speakers talk and everyone else listens.
+#. Channel type option in the create channel modal. A stage channel is a voice channel where a few speakers talk and everyone else listens.
+#. Section heading in the permission editor for permissions that only apply to stage channels. A stage channel is a voice channel where a few speakers talk and everyone else listens.
+#: src/features/channel/utils/ChannelCreateModalUtils.ts
+#: src/features/channel/utils/ChannelUtils.tsx
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Stage"
+msgstr "Stage"
+
+#. Channel type chip label for a mature-content stage channel. A stage channel is a voice channel where a few speakers talk and everyone else listens.
+#: src/features/channel/utils/ChannelUtils.tsx
+msgid "Stage (mature)"
+msgstr "Stage (mature)"
+
+#. Generic channel-type token used inside a wider delete confirmation string.
+#. Lowercase channel type label used inside channel-list accessible text. A stage is a live event where a few speakers talk.
+#: src/features/app/components/layout/ChannelItem.tsx
+#: src/features/ui/action_menu/items/ChannelMenuItems.tsx
+msgid "stage channel"
+msgstr "stage channel"
+
+#. Generic label for a stage channel type. A stage channel is a voice channel where a few speakers talk and everyone else listens.
+#: src/features/i18n/utils/CommonMessageDescriptors.ts
+msgid "Stage channel"
+msgstr "Stage channel"
+
+#. Activity log action filter option for stages that were ended.
+#: src/features/app/config/AuditLogConstants.ts
+msgid "Stage ended"
+msgstr "Stage ended"
+
+#. Activity log action filter option for stages that were started in a stage channel.
+#: src/features/app/config/AuditLogConstants.ts
+msgid "Stage started"
+msgstr "Stage started"
+
+#. Activity log action filter option for live stages whose topic was changed.
+#: src/features/app/config/AuditLogConstants.ts
+msgid "Stage updated"
+msgstr "Stage updated"
+
+#. Information line in a stage channel. End-to-end encryption is turned off for stage channels.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Stages are not end-to-end encrypted"
+msgstr "Stages are not end-to-end encrypted"
+
+#. Body of the error modal shown when stage channels are turned off for the community or the instance.
+#. Error shown when someone tries to join a stage channel while stages are turned off for the community.
+#: src/features/voice/commands/StageCommands.ts
+#: src/features/voice/engine/media_engine_facade/shared.ts
+msgid "Stages aren't available in this community right now."
+msgstr "Stages aren't available in this community right now."
+
 #. Short label in the hdr tab. Keep it concise.
 #: src/features/user/components/modals/tabs/appearance_tab/AppearanceTabHdrTab.tsx
 msgid "Standard range"
@@ -30279,6 +30627,11 @@ msgstr "Start sharing"
 msgid "Start speaking"
 msgstr "Start speaking"
 
+#. Button for stage moderators that starts a live stage in a stage channel.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Start stage"
+msgstr "Start stage"
+
 #. Settings search entry description. One-line summary of what the settings search entry controls.
 #: src/features/user/components/settings_utils/search_index/ChatSettingsIndex.ts
 msgid "Start uploading attachments as soon as they are added to the message input"
@@ -30319,6 +30672,16 @@ msgstr "Started displaying members with this role separately"
 msgid "Starting"
 msgstr "Starting"
 
+#. Status line in the desktop update window when the app opens without checking for updates because the update server cannot be reached.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Starting offline…"
+msgstr "Starting offline…"
+
+#. Status line in the desktop update window while the desktop app opens after checking for updates.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Starting…"
+msgstr "Starting…"
+
 #. SMTP encryption option that upgrades only when the mail server offers STARTTLS.
 #: src/features/app/components/setup/SetupEmailSteps.tsx
 msgid "STARTTLS when the server offers it"
@@ -30339,7 +30702,9 @@ msgstr "Startup"
 msgid "Static Neko"
 msgstr "Static Neko"
 
+#. Column heading in the downloaded spreadsheet of gift links. Whether each gift was claimed.
 #. Tray menu submenu title for the user presence status picker.
+#: src/features/gift/utils/GiftLinkExport.ts
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Status"
 msgstr "Status"
@@ -30351,6 +30716,7 @@ msgstr "Status icon"
 
 #. Collapsible group heading in the "Colors and fonts" list in Settings > Themes, for presence and status color tokens.
 #: src/features/theme_settings/utils/TokenGroups.ts
+#: src/features/user/components/modals/tabs/component_gallery_tab/IndicatorsTab.tsx
 msgid "Status indicators"
 msgstr "Status indicators"
 
@@ -30373,6 +30739,11 @@ msgstr "Stay focused on a conversation with a thread, a temporary text channel."
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Stay fully interactive when unfocused"
 msgstr "Stay fully interactive when unfocused"
+
+#. Button in the invite to speak prompt that turns the invite down.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Stay in the audience"
+msgstr "Stay in the audience"
 
 #. Button label in a popped-out voice window titlebar that pins the window above other windows.
 #: src/features/ui/popout_window/PopoutTitlebar.tsx
@@ -30658,7 +31029,7 @@ msgid "Stop watching this folder?"
 msgstr "Stop watching this folder?"
 
 #. Large console warning headline shown when DevTools opens. Keep it direct and serious.
-#: src/features/platform/utils/SelfXssNotice.ts
+#: src/features/devtools/utils/SelfXssNotice.ts
 msgid "Stop."
 msgstr "Stop."
 
@@ -31391,6 +31762,7 @@ msgid "Text (mature)"
 msgstr "Text (mature)"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/user/components/modals/tabs/component_gallery_tab/ComponentGalleryTabInputsTab.tsx
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
 msgid "Text area"
 msgstr "Text area"
@@ -31520,10 +31892,10 @@ msgstr "That doesn't look like a valid color. Try hex, rgb(), hsl(), or a CSS co
 msgid "That doesn't look like a valid URL."
 msgstr "That doesn't look like a valid URL."
 
-#. Instance selector error shown when the typed address cannot be an address at all. Example instance domain is interpolated.
+#. Instance selector error shown when the typed address cannot be an address at all. Example instance domain is interpolated. Keep the IP address as written.
 #: src/features/auth/flow/instance_selector/InstanceDiscoveryFailure.ts
-msgid "That doesn't look like an instance address. Try a domain such as {exampleInstanceDomain}."
-msgstr "That doesn't look like an instance address. Try a domain such as {exampleInstanceDomain}."
+msgid "That doesn't look like an instance address. Try a domain such as {exampleInstanceDomain} or an IP address such as 192.168.1.20."
+msgstr "That doesn't look like an instance address. Try a domain such as {exampleInstanceDomain} or an IP address such as 192.168.1.20."
 
 #. Body of the accept-friend-request error modal when the request no longer exists.
 #: src/features/relationship/components/alerts/RelationshipErrorModalUtils.tsx
@@ -31653,11 +32025,6 @@ msgstr "The file was moved or deleted."
 msgid "The file you're trying to upload exceeds the maximum size limit of {maxSizeFormatted}."
 msgstr "The file you're trying to upload exceeds the maximum size limit of {maxSizeFormatted}."
 
-#. Helper text under "Age range from your Apple or Google account" in the sensitive content settings.
-#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "The Fluxer app for iPhone, iPad or Android sent us this age range. If it shows that you're 18 or older, you can see 18+ content in the UK and Brazil. It doesn't change your date of birth."
-msgstr "The Fluxer app for iPhone, iPad or Android sent us this age range. If it shows that you're 18 or older, you can see 18+ content in the UK and Brazil. It doesn't change your date of birth."
-
 #. Setup wizard body explaining the push relay.
 #: src/features/app/components/setup/SetupPolicySteps.tsx
 msgid "The Fluxer apps for iOS and Android get notifications through a push relay that Fluxer runs, which passes them to Apple and Google. To use it, you accept the push relay privacy notice."
@@ -31745,12 +32112,12 @@ msgid "The member is no longer temporary"
 msgstr "The member is no longer temporary"
 
 #. Description for the member option of a moderation slash command.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "The member to target."
 msgstr "The member to target."
 
 #. Description for a required message option in a slash command.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "The message to send."
 msgstr "The message to send."
 
@@ -31772,6 +32139,10 @@ msgstr "The name was reverted to what it was before. Please try again in a momen
 #: src/features/channel/components/modals/ChannelDuplicateModal.tsx
 msgid "The new channel will reuse the permissions from <0>{channelLabel}</0>."
 msgstr "The new channel will reuse the permissions from <0>{channelLabel}</0>."
+
+#: src/features/channel/components/modals/ChannelDuplicateModal.tsx
+msgid "The new stage channel will reuse the permissions, participant limit, and bitrate from <0>{channelLabel}</0>."
+msgstr "The new stage channel will reuse the permissions, participant limit, and bitrate from <0>{channelLabel}</0>."
 
 #: src/features/channel/components/modals/ChannelDuplicateModal.tsx
 msgid "The new voice channel will reuse the permissions, user limit, and bitrate from <0>{channelLabel}</0>."
@@ -31817,10 +32188,6 @@ msgctxt "screen-share"
 msgid "The screen share source stopped sending video, so your screen share was stopped."
 msgstr "The screen share source stopped sending video, so your screen share was stopped."
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it."
-msgstr "The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it."
-
 #. Setup wizard body explaining what the setup token is for.
 #: src/features/app/components/setup/SetupTokenStep.tsx
 msgid "The setup token shows that you're the person who installed this instance."
@@ -31855,6 +32222,23 @@ msgstr "The size of an avatar in pixels."
 #: src/features/app/components/setup/SetupBrandingAssetField.tsx
 msgid "The small image in the browser tab. Use a square PNG, at least 64 by 64 pixels and up to {size}."
 msgstr "The small image in the browser tab. Use a square PNG, at least 64 by 64 pixels and up to {size}."
+
+#. Plain text of the system message posted when a stage ends on its own. {topic} is the stage topic.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "The stage {topic} ended."
+msgstr "The stage {topic} ended."
+
+#. Plain text of the system message posted when a stage ends on its own.
+#: src/features/messaging/utils/SystemMessageUtils.tsx
+#: src/features/voice/components/stage/StageSystemMessage.tsx
+msgid "The stage ended."
+msgstr "The stage ended."
+
+#. Shown in a stage channel for a few minutes after the live stage ended.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "The stage has ended"
+msgstr "The stage has ended"
 
 #. Describes a CSS attribute in the "Reference" tab of the quick CSS editor.
 #: src/features/theme_settings/editor/AppSelectors.ts
@@ -32179,10 +32563,6 @@ msgstr "This account is unclaimed. Add an email to sign in on other devices."
 msgid "This account is unclaimed. Set a password to sign in on other devices."
 msgstr "This account is unclaimed. Set a password to sign in on other devices."
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "This account manages the instance. You sign in with a username and password, no email needed."
-msgstr "This account manages the instance. You sign in with a username and password, no email needed."
-
 #. Error modal body shown when an animated image has too many frames or pixels to crop in the browser.
 #: src/features/messaging/components/modals/ImageCropModal.tsx
 msgid "This animation is too long or too large to crop. Try a shorter or smaller file."
@@ -32211,7 +32591,7 @@ msgid "This browser can't save Fluxer's data. You'll need to sign in again after
 msgstr "This browser can't save Fluxer's data. You'll need to sign in again after you close it."
 
 #. Console warning line explaining that the browser console is meant for developers.
-#: src/features/platform/utils/SelfXssNotice.ts
+#: src/features/devtools/utils/SelfXssNotice.ts
 msgid "This browser console is a developer tool."
 msgstr "This browser console is a developer tool."
 
@@ -32260,11 +32640,6 @@ msgstr "This category no longer exists. It may have already been deleted."
 msgid "this channel"
 msgstr "this channel"
 
-#. Error message in the pin failed modal when the channel has reached its pin limit. max is the limit.
-#: src/features/messaging/components/alerts/PinFailedModal.tsx
-msgid "This channel already has {max} pinned messages. Unpin one to pin another."
-msgstr "This channel already has {max} pinned messages. Unpin one to pin another."
-
 #. Body of the alert shown when an announcement channel hit its publishing limit. {duration} is a localized short duration such as "4 minutes".
 #: src/features/messaging/components/alerts/MessageCrosspostLimitModal.tsx
 msgid "This channel can publish 10 messages in a row, then one more every 6 minutes. Try again in {duration}."
@@ -32285,8 +32660,8 @@ msgstr "This channel doesn't have any invite links yet. Create one to invite peo
 
 #. Warning in the follow announcement channel dialog when the followed channel has a content warning.
 #: src/features/channel/components/modals/ChannelFollowModal.tsx
-msgid "This channel has a content warning. Updates can only go to channels with a content warning or an age restriction."
-msgstr "This channel has a content warning. Updates can only go to channels with a content warning or an age restriction."
+msgid "This channel has a content warning. Updates can only go to mature channels or channels with a content warning."
+msgstr "This channel has a content warning. Updates can only go to mature channels or channels with a content warning."
 
 #. Error shown when enabling the camera is rejected because the channel already has the maximum number of users sharing video. {voiceChannelCameraUserLimit} is the configured cap.
 #: src/features/voice/engine/media_engine_facade/shared.ts
@@ -32557,6 +32932,11 @@ msgstr "This image is smaller than recommended and may look blurry."
 msgid "This image was not saved. Press \"Continue\" to try again."
 msgstr "This image was not saved. Press \"Continue\" to try again."
 
+#. Status line in the desktop update window when the installed desktop app is missing files it needs to start. {appName} is the desktop app name (typically Fluxer).
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "This installation is incomplete. Reinstall {appName}"
+msgstr "This installation is incomplete. Reinstall {appName}"
+
 #. Setup wizard explanation of why the sign-in method is fixed: accounts already exist.
 #: src/features/app/components/setup/SetupWizardSteps.tsx
 msgid "This instance already has accounts, so how people sign in can't change anymore. To use a different sign-in method, start again with an empty database."
@@ -32635,10 +33015,10 @@ msgstr "This is a custom emoji from a community."
 msgid "This is a custom sticker from a community."
 msgstr "This is a custom sticker from a community."
 
-#. Warning in the follow announcement channel dialog when the followed channel is age-restricted.
+#. Warning in the follow announcement channel dialog when the followed channel is a mature channel.
 #: src/features/channel/components/modals/ChannelFollowModal.tsx
-msgid "This is an age-restricted channel. Updates can only go to age-restricted channels."
-msgstr "This is an age-restricted channel. Updates can only go to age-restricted channels."
+msgid "This is a mature channel. Updates can only go to mature channels."
+msgstr "This is a mature channel. Updates can only go to mature channels."
 
 #. Label in the messages tab.
 #. Sample message text in the role icon preview of the community role editor.
@@ -32785,10 +33165,15 @@ msgstr "This member is no longer in the community. Refresh and try again."
 msgid "This member isn't connected to voice anymore."
 msgstr "This member isn't connected to voice anymore."
 
-#. Forward dialog error shown when the forwarded message contains age-restricted media and the target channel is not age-restricted.
+#. Body of the error modal shown when a stage action targets someone who has left the stage.
+#: src/features/voice/commands/StageCommands.ts
+msgid "This member isn't in the stage anymore."
+msgstr "This member isn't in the stage anymore."
+
+#. Forward dialog error shown when the forwarded message contains media that is only allowed in mature channels and the target channel is not a mature channel.
 #: src/features/app/components/dialogs/shared/UseForwardDestinations.ts
-msgid "This message can only be forwarded to age-restricted channels"
-msgstr "This message can only be forwarded to age-restricted channels"
+msgid "This message can only be forwarded to mature channels"
+msgstr "This message can only be forwarded to mature channels"
 
 #. Toast shown when someone tries to publish an announcement message that was already published.
 #: src/features/messaging/commands/MessageCommands.tsx
@@ -32921,6 +33306,31 @@ msgstr "This sign-in link expired or was already used."
 #: src/features/auth/flow/auth_login_core/useDesktopHandoffFlow.ts
 msgid "This sign-in request expired or was cancelled in the {productName} app. Start again from the app."
 msgstr "This sign-in request expired or was cancelled in the {productName} app. Start again from the app."
+
+#. Body of the error modal shown when inviting or promoting a stage speaker would go over the speaker limit.
+#: src/features/voice/commands/StageCommands.ts
+msgid "This stage already has as many speakers as it can have. Move someone to the audience first."
+msgstr "This stage already has as many speakers as it can have. Move someone to the audience first."
+
+#. Error shown when the gateway this session is connected to does not support stage channels yet, for example during an update.
+#: src/features/voice/engine/media_engine_facade/shared.ts
+msgid "This stage can't be joined from this connection yet. Reload Fluxer and try again."
+msgstr "This stage can't be joined from this connection yet. Reload Fluxer and try again."
+
+#. Shown in a stage channel when no stage is live. A stage is a live event where a few speakers talk.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "This stage hasn't started yet"
+msgstr "This stage hasn't started yet"
+
+#. Error shown when someone tries to join a stage channel that already has as many people as it can hold.
+#: src/features/voice/engine/media_engine_facade/shared.ts
+msgid "This stage is full right now. Try again in a little while."
+msgstr "This stage is full right now. Try again in a little while."
+
+#. Body of the error modal shown when a stage action needs a live stage, for example when the stage ended or has not started yet.
+#: src/features/voice/commands/StageCommands.ts
+msgid "This stage isn't live."
+msgstr "This stage isn't live."
 
 #. Label above the community a sticker comes from in the sticker info card.
 #: src/features/expressions/components/ExpressionInfoCard.tsx
@@ -33314,11 +33724,6 @@ msgstr "to create a post"
 msgid "To create a webhook, open <0>{channelWebhooksSettingsPath}</0>. You can still edit and organize all existing webhooks here."
 msgstr "To create a webhook, open <0>{channelWebhooksSettingsPath}</0>. You can still edit and organize all existing webhooks here."
 
-#. Last setup wizard screen when only invited people can sign up.
-#: src/features/app/components/setup/SetupWizardSteps.tsx
-msgid "To let people in, make a registration link in the admin panel."
-msgstr "To let people in, make a registration link in the admin panel."
-
 #. Description of the account settings row for single sign-on in the desktop app, which cannot connect it. providerName is the provider name typed by the admin.
 #: src/features/user/components/modals/tabs/account_security_tab/SsoConnectRow.tsx
 msgid "To sign in to this account with {providerName}, connect it in the web app in a browser."
@@ -33475,6 +33880,11 @@ msgstr "Too many codes sent. Wait {duration} and try again."
 msgid "Too many communities"
 msgstr "Too many communities"
 
+#. Body of the error modal shown when the stage request-to-speak queue is full.
+#: src/features/voice/commands/StageCommands.ts
+msgid "Too many people are asking to speak right now. Try again in a moment."
+msgstr "Too many people are asking to speak right now. Try again in a moment."
+
 #: src/features/platform/transport/RestTransport.ts
 msgid "Too many requests. Try again later."
 msgstr "Too many requests. Try again later."
@@ -33490,9 +33900,15 @@ msgid "Tooltip keybinds"
 msgstr "Tooltip keybinds"
 
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
+#: src/features/user/components/modals/tabs/component_gallery_tab/OverlaysTab.tsx
 #: src/features/user/components/settings_utils/section_registry/SharedDescriptors.ts
 msgid "Tooltips"
 msgstr "Tooltips"
+
+#. Label of the topic field in the start stage and edit topic dialogs.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Topic"
+msgstr "Topic"
 
 #. Label of the input in channel settings where a moderator writes the channel description shown in the channel header. Not an agenda item or a subject line.
 #: src/features/channel/components/modals/channel_tabs/channel_overview_tab/ChannelOverviewTopicEditor.tsx
@@ -34431,10 +34847,10 @@ msgstr "unknown user"
 #: src/features/channel/components/guild_members_page/MemberTableRow.tsx
 #: src/features/channel/components/modals/channel_tabs/ChannelPermissionsTab.tsx
 #: src/features/channel/utils/ChannelUtils.tsx
+#: src/features/devtools/utils/CommandUtils.ts
 #: src/features/guild/components/modals/guild_tabs/GuildAuditLogSentence.tsx
 #: src/features/guild/components/modals/guild_tabs/GuildAuditLogTab.tsx
 #: src/features/lexical/composer/nodes/SlashSlotNode.ts
-#: src/features/messaging/utils/CommandUtils.ts
 #: src/features/voice/utils/VoiceSharedMessageDescriptors.ts
 #: src/features/webhook/components/WebhookListItem.tsx
 msgid "Unknown user"
@@ -34790,11 +35206,6 @@ msgstr "Up to {maxParticipants, plural, one {# person} other {# people}}."
 msgid "Update {appName} from your software center."
 msgstr "Update {appName} from your software center."
 
-#. Tray menu item shown only while a desktop update is waiting. Clicking it installs the update. {appName} is the desktop app name (typically Fluxer).
-#: src/features/platform/utils/DesktopLocaleBridge.ts
-msgid "Update {appName} now"
-msgstr "Update {appName} now"
-
 #. Native desktop dialog body under the headline announcing a new version, shown on a Linux install managed by a package manager such as a deb, rpm or AUR package. {appName} is the desktop app name (typically Fluxer).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Update {appName} with your package manager, or download the new version."
@@ -34810,6 +35221,11 @@ msgstr "Update {productName} to use system-wide keybinds on Wayland."
 msgid "Update {productName} to view this message."
 msgstr "Update {productName} to view this message."
 
+#. Status line in the desktop update window when an update attempt failed. {seconds} counts down each second. Use the short unit for seconds so the text reads well for any number, because plural forms are not available here.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Update failed. Retrying in {seconds} sec…"
+msgstr "Update failed. Retrying in {seconds} sec…"
+
 #: src/features/user/components/modals/CustomStatusModal.tsx
 msgid "Update my status"
 msgstr "Update my status"
@@ -34823,6 +35239,11 @@ msgstr "Update now"
 #: src/features/auth/passkey_migration/PasskeyUpdateModal.tsx
 msgid "Update passkey"
 msgstr "Update passkey"
+
+#. Status line in the desktop update window when the app cannot open until a required update installs. A Retry now button is shown below.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Update required to continue"
+msgstr "Update required to continue"
 
 #. Short label in the settings dialog mobile settings view.
 #: src/features/app/components/dialogs/components/MobileSettingsView.tsx
@@ -34868,6 +35289,11 @@ msgstr "Updates are on their way!"
 #: src/features/webhook/components/FollowedChannelListItem.tsx
 msgid "Updates from this channel will stop arriving here. Messages already delivered stay. You can follow it again from the announcement channel."
 msgstr "Updates from this channel will stop arriving here. Messages already delivered stay. You can follow it again from the announcement channel."
+
+#. Status line in the desktop update window while a new version of the desktop app downloads. {appName} is the desktop app name (typically Fluxer).
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Updating {appName}…"
+msgstr "Updating {appName}…"
 
 #. Short label in the channel and chat gif picker grid item. Keep it concise.
 #: src/features/channel/components/pickers/gif/GifPickerGridItem.tsx
@@ -35265,10 +35691,6 @@ msgstr "Use light theme"
 msgid "Use native title bar"
 msgstr "Use native title bar"
 
-#: src/kitsulan/auth/RecoverWithCodePage.tsx
-msgid "Use one of the recovery codes you saved when you signed up, and choose a new password. Each code works once. Lost all of them? Ask your instance administrator."
-msgstr "Use one of the recovery codes you saved when you signed up, and choose a new password. Each code works once. Lost all of them? Ask your instance administrator."
-
 #. Security settings: confirmation modal title for turning on passkey-based two-factor authentication.
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
 msgid "Use passkeys for two-factor authentication?"
@@ -35499,8 +35921,6 @@ msgstr "User volume"
 #: src/features/user/components/modals/FluxerTagChangeModal.tsx
 #: src/features/user/components/modals/tabs/my_profile_tab/MyProfileTabUsernameSection.tsx
 #: src/features/user/components/settings_utils/search_index/MyProfileIndex.ts
-#: src/kitsulan/auth/RecoverWithCodePage.tsx
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "Username"
 msgstr "Username"
 
@@ -35700,6 +36120,11 @@ msgstr "Verify identity form"
 msgid "Verify it's you"
 msgstr "Verify it's you"
 
+#. Status line in the desktop update window while downloaded update files are checked.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Verifying files…"
+msgstr "Verifying files…"
+
 #: src/features/auth/components/pages/ResetPasswordPage.tsx
 msgid "Verifying your reset link…"
 msgstr "Verifying your reset link…"
@@ -35759,6 +36184,11 @@ msgstr "Video codec for screen sharing"
 #: src/features/user/components/settings_utils/section_registry/VoiceVideoSections.ts
 msgid "Video input"
 msgstr "Video input"
+
+#. Information line for stage speakers. Speakers can share camera or screen only while the stage is below the participant limit for video.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "Video is off while more than {count} people are in this stage."
+msgstr "Video is off while more than {count} people are in this stage."
 
 #. Short label in the channel and chat media action bottom sheet. Keep it concise.
 #: src/features/channel/components/MediaActionBottomSheet.tsx
@@ -36306,6 +36736,11 @@ msgstr "Waiting for approval"
 msgid "Waiting for connection..."
 msgstr "Waiting for connection..."
 
+#. Status line in the desktop update window on macOS while the system asks the user to allow access to the local network.
+#: src/features/platform/utils/DesktopLocaleBridge.ts
+msgid "Waiting for local network permission…"
+msgstr "Waiting for local network permission…"
+
 #: src/features/auth/components/modals/SudoVerificationModal.tsx
 msgid "Waiting for passkey…"
 msgstr "Waiting for passkey…"
@@ -36334,12 +36769,6 @@ msgstr "Waiting for your desktop…"
 msgctxt "keyboard-key-name"
 msgid "Wake up"
 msgstr "Wake up"
-
-#. NSFW channels option: show a warning before opening. One of three options (Show, Warn, Hide).
-#: src/kitsulan/NsfwDisplay.ts
-msgctxt "nsfw-display"
-msgid "Warn"
-msgstr "Warn"
 
 #. Markdown alert label for a warning callout when copied as plaintext.
 #. Warning text in the messaging block elements. Keep the tone plain and specific.
@@ -36473,20 +36902,20 @@ msgstr "We couldn't read that CSS file."
 msgid "We couldn't read this theme. It may be corrupted or invalid."
 msgstr "We couldn't read this theme. It may be corrupted or invalid."
 
-#. Error shown when deleting the stored age range fails.
+#. Error shown when removing the mature content unlock from the Fluxer app fails.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "We couldn't remove your age range. Please try again."
-msgstr "We couldn't remove your age range. Please try again."
+msgid "We couldn't remove the app unlock. Please try again."
+msgstr "We couldn't remove the app unlock. Please try again."
 
 #. Error message after saving a theme failed in Settings > Themes or the quick CSS editor window.
 #: src/features/theme_settings/utils/ThemeSettingsErrorModal.ts
 msgid "We couldn't save that theme."
 msgstr "We couldn't save that theme."
 
-#. Body of the confirmation shown before deleting the age range. App Attest is an Apple product name and stays in English.
+#. Body of the confirmation shown before removing the mature content unlock from the Fluxer app for iPhone, iPad or Android. App Attest is an Apple product name and stays in English.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
-msgid "We delete the age range, the time we got it and the App Attest keys for your Apple devices. In the UK and Brazil, you can't see 18+ content until the app sends an age range again. The app may send it again later if your Apple or Google account still shares it with Fluxer."
-msgstr "We delete the age range, the time we got it and the App Attest keys for your Apple devices. In the UK and Brazil, you can't see 18+ content until the app sends an age range again. The app may send it again later if your Apple or Google account still shares it with Fluxer."
+msgid "We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. If this is how you unlocked mature content, 18+ content in the UK and Brazil stays locked until you unlock it again in the app. The app may unlock it again later if your Apple or Google account still shares this with Fluxer."
+msgstr "We delete what your Apple or Google account shared, the time we got it and the App Attest keys for your Apple devices. If this is how you unlocked mature content, 18+ content in the UK and Brazil stays locked until you unlock it again in the app. The app may unlock it again later if your Apple or Google account still shares this with Fluxer."
 
 #: src/features/auth/components/modals/BackupCodesModal.tsx
 msgid "We recommend saving these codes now so that you don't get locked out of your account."
@@ -36789,6 +37218,11 @@ msgstr "West Virginia"
 msgid "What happened"
 msgstr "What happened"
 
+#. Placeholder of the topic field in the start stage dialog.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "What is this stage about?"
+msgstr "What is this stage about?"
+
 #. Display-name field placeholder in account registration forms.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "What should people call you?"
@@ -36805,7 +37239,7 @@ msgid "What to include"
 msgstr "What to include"
 
 #. Description for a media search slash-command query.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "What to search for."
 msgstr "What to search for."
 
@@ -36980,10 +37414,6 @@ msgstr "Who can message you?"
 msgid "Who can see your full profile"
 msgstr "Who can see your full profile"
 
-#: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "Who can sign up"
-msgstr "Who can sign up"
-
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Who is typing"
@@ -37120,6 +37550,11 @@ msgstr "With different display modes available"
 msgid "With reduced motion on, stickers only animate on interaction. Choose \"Always animate\" to override."
 msgstr "With reduced motion on, stickers only animate on interaction. Choose \"Always animate\" to override."
 
+#. Release card button (KitsuLAN): withdraw the release from publication.
+#: src/kitsulan/releases/ReleaseMessage.tsx
+msgid "Withdraw"
+msgstr "Withdraw"
+
 #. Permission description in the channel-scoped permissions editor for the Use Voice Activity permission. Explains the inverse: without it, the user must use push-to-talk in this voice channel.
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
 msgid "Without this permission, push-to-talk is required in this channel."
@@ -37166,10 +37601,6 @@ msgstr "Write quick CSS"
 #: src/features/theme_settings/components/QuickCssSection.tsx
 msgid "Write your own CSS to change anything in the app. The editor stays open while you use the app, and your CSS never applies to the editor itself, so you can always fix CSS that breaks the app."
 msgstr "Write your own CSS to change anything in the app. The editor stays open while you use the app, and your CSS never applies to the editor itself, so you can always fix CSS that breaks the app."
-
-#: src/kitsulan/auth/RecoverWithCodePage.tsx
-msgid "Wrong username or recovery code"
-msgstr "Wrong username or recovery code"
 
 #. US state name, shown next to the country name in the mature content gate.
 #: src/features/user/utils/UserGeo.ts
@@ -37276,6 +37707,11 @@ msgstr "You are using a {releaseChannel} build of {productName}."
 msgid "You aren't in any communities right now."
 msgstr "You aren't in any communities right now."
 
+#. Status line in the stage controls for someone who asked to speak.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "You asked to speak. A moderator will see your request."
+msgstr "You asked to speak. A moderator will see your request."
+
 #. Warning shown before opening or composing a DM with a user the current user has blocked. {userName} is the blocked user.
 #: src/features/i18n/utils/CommonMessageDescriptors.ts
 msgid "You blocked {userName}. You won't be able to send messages unless you unblock them."
@@ -37322,10 +37758,10 @@ msgstr "You can change this anytime in your privacy settings, including for each
 msgid "You can close this modal. The import will continue in the background."
 msgstr "You can close this modal. The import will continue in the background."
 
-#. Nagbar body telling people that the Fluxer app for Android phones can be installed from Google Play. {googlePlay} is the store brand name Google Play and must stay as is. Keep Fluxer and Android untranslated. Keep the tone calm and plain.
-#: src/features/app/components/layout/app_layout/nagbars/AndroidAppNagbar.tsx
-msgid "You can get the Fluxer app for Android on {googlePlay} and chat from your phone."
-msgstr "You can get the Fluxer app for Android on {googlePlay} and chat from your phone."
+#. Nagbar body shown on every device, telling people that the Fluxer app for phones and tablets can be installed from the App Store and Google Play. Two buttons with the store names follow it. {appStore} is the store brand name App Store and {googlePlay} is the store brand name Google Play, both must stay as is. Keep Fluxer, iPhone, iPad and Android untranslated. Keep the tone calm and plain.
+#: src/features/app/components/layout/app_layout/nagbars/MobileAppNagbar.tsx
+msgid "You can get the Fluxer app for iPhone, iPad and Android on the {appStore} and {googlePlay}."
+msgstr "You can get the Fluxer app for iPhone, iPad and Android on the {appStore} and {googlePlay}."
 
 #: src/features/theme/components/modals/BackgroundImageGalleryModal.tsx
 msgid "You can only have one custom background on the free tier. Picking a new one will replace your existing background."
@@ -37598,7 +38034,7 @@ msgid "You cannot remove this permission because it would remove it from you"
 msgstr "You cannot remove this permission because it would remove it from you"
 
 #. Local system message after the user changes their community nickname with a slash command. The bold markdown markers should remain around the two names.
-#: src/features/messaging/utils/CommandUtils.ts
+#: src/features/devtools/utils/CommandUtils.ts
 msgid "You changed your nickname in this community from **{previousNickname}** to **{newNickname}**."
 msgstr "You changed your nickname in this community from **{previousNickname}** to **{newNickname}**."
 
@@ -37823,6 +38259,11 @@ msgstr "You sign in with this username. Pick one you will remember."
 msgid "You signed in to a different account. Sign in with the account you're using here."
 msgstr "You signed in to a different account. Sign in with the account you're using here."
 
+#. Helper text under "Mature content unlocked in the Fluxer app" in the sensitive content settings.
+#: src/features/user/components/modals/tabs/privacy_safety_tab/AgeRangeSection.tsx
+msgid "You unlocked mature content in the Fluxer app for iPhone, iPad or Android, where your Apple or Google account confirmed that you're an adult. This lets you see 18+ content in the UK and Brazil. It doesn't change your date of birth."
+msgstr "You unlocked mature content in the Fluxer app for iPhone, iPad or Android, where your Apple or Google account confirmed that you're an adult. This lets you see 18+ content in the UK and Brazil. It doesn't change your date of birth."
+
 #. Voice chat status tooltip for the current user. A moderator deafened them so they cannot hear voice chat.
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
 msgid "You were deafened by moderators"
@@ -37862,6 +38303,11 @@ msgstr "You'll enter them right after you create your account."
 #: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
 msgid "You'll need one of your passkeys to sign in on a new device. If you lose every passkey you can be locked out of your account. Backup codes will be saved for you so you still have a way in."
 msgstr "You'll need one of your passkeys to sign in on a new device. If you lose every passkey you can be locked out of your account. Backup codes will be saved for you so you still have a way in."
+
+#. Status line in the stage controls for someone who can talk.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "You're a speaker"
+msgstr "You're a speaker"
 
 #. Privacy > Active now: confirmation modal body when turning sharing on.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/ActiveNowTab.tsx
@@ -37978,6 +38424,11 @@ msgstr "You're here, {username}! Good to have you with us."
 msgid "You're in preview mode"
 msgstr "You're in preview mode"
 
+#. Status line in the stage controls for someone who is listening.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "You're in the audience"
+msgstr "You're in the audience"
+
 #. Subtitle below the connected-call header confirming the user is connected.
 #: src/features/voice/components/bottomsheets/DirectCallLobbyBottomSheet.tsx
 msgid "You're in the call"
@@ -37987,6 +38438,11 @@ msgstr "You're in the call"
 #: src/features/voice/components/bottomsheets/VoiceLobbyBottomSheet.tsx
 msgid "You're in the voice channel"
 msgstr "You're in the voice channel"
+
+#. Prompt shown to an audience member when a stage moderator invites them to speak.
+#: src/features/voice/utils/StageMessageDescriptors.ts
+msgid "You're invited to speak"
+msgstr "You're invited to speak"
 
 #. Quiet toast when the preview of a community ends without the person ending it. community is its name. Previewing means reading before joining.
 #: src/features/guild/commands/GuildVisitCommands.ts
@@ -38196,11 +38652,6 @@ msgstr "Your code"
 msgid "Your code is ready"
 msgstr "Your code is ready"
 
-#. Body of the confirmation shown before replacing the account recovery codes with a new set.
-#: src/kitsulan/auth/RecoveryCodesRow.tsx
-msgid "Your current codes stop working as soon as the new ones are made."
-msgstr "Your current codes stop working as soon as the new ones are made."
-
 #. Body of the confirmation shown before replacing an existing account recovery kit.
 #: src/features/user/components/modals/tabs/account_security_tab/RecoveryKitSettings.tsx
 msgid "Your current kit stops working as soon as the new one is created."
@@ -38235,6 +38686,11 @@ msgstr "Your device will ask you to save an updated passkey for {name}. It repla
 #: src/features/auth/passkey_migration/PasskeyUpdateModal.tsx
 msgid "Your device will ask you to save an updated passkey for {name}. Use the same phone or security key you just used."
 msgstr "Your device will ask you to save an updated passkey for {name}. Use the same phone or security key you just used."
+
+#. Body of the error modal shown when raising a hand in a stage fails because the time sent from the device is far in the future.
+#: src/features/voice/commands/StageCommands.ts
+msgid "Your device's clock is set too far ahead. Check its date and time, then raise your hand again."
+msgstr "Your device's clock is set too far ahead. Check its date and time, then raise your hand again."
 
 #: src/features/auth/components/pages/VerifyEmailPage.tsx
 msgid "Your email has been verified. You can now sign in to your account."
@@ -38384,7 +38840,7 @@ msgid "Your new account is ready"
 msgstr "Your new account is ready"
 
 #. Description for the /nick nickname option.
-#: src/features/messaging/hooks/useCommands.ts
+#: src/features/devtools/hooks/useCommands.ts
 msgid "Your new nickname, or leave blank to reset it."
 msgstr "Your new nickname, or leave blank to reset it."
 
@@ -38442,10 +38898,6 @@ msgstr "Your provider reported an error."
 #: src/features/theme_settings/components/TrustedSitesSettings.tsx
 msgid "Your quick CSS and themes can load images from these sites."
 msgstr "Your quick CSS and themes can load images from these sites."
-
-#: src/kitsulan/auth/RecoveryCodesModal.tsx
-msgid "Your recovery codes"
-msgstr "Your recovery codes"
 
 #. Title of the modal that shows a newly created account recovery kit.
 #: src/features/auth/components/modals/RecoveryKitModal.tsx
@@ -38577,6 +39029,208 @@ msgstr "Zoom in"
 #: src/features/user/components/settings_utils/search_index/KeybindsIndex.ts
 msgid "Zoom out"
 msgstr "Zoom out"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "An invite to the instance or to any of its communities is needed"
+msgstr "An invite to the instance or to any of its communities is needed"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Anyone who knows the address can sign up"
+msgstr "Anyone who knows the address can sign up"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Anyone with the address"
+msgstr "Anyone with the address"
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "Anyone with these codes can take over your account. Keep them where only you can reach them."
+msgstr "Anyone with these codes can take over your account. Keep them where only you can reach them."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "By invite"
+msgstr "By invite"
+
+#. Introduction at the top of the sensitive content settings in KitsuLAN, where the only option is NSFW channels.
+#: src/kitsulan/NsfwDisplay.ts
+msgid "Channels marked NSFW are not safe for work. Choose how they appear on all your devices."
+msgstr "Channels marked NSFW are not safe for work. Choose how they appear on all your devices."
+
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Codes left: {left}. Each one lets you back in once if you forget the password."
+msgstr "Codes left: {left}. Each one lets you back in once if you forget the password."
+
+#. Error title shown when making a new set of account recovery codes fails.
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Could not make new recovery codes"
+msgstr "Could not make new recovery codes"
+
+#. Shown in an unread channel card in the inbox when its message preview failed to load.
+#: src/features/app/components/floating/UnreadChannelsContent.tsx
+msgid "Couldn't load messages"
+msgstr "Couldn't load messages"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Create the administrator account"
+msgstr "Create the administrator account"
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "Download as text"
+msgstr "Download as text"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Each code lets you back in once if you forget the password. Keep them somewhere safe: they are shown only now. You can make new ones later in settings."
+msgstr "Each code lets you back in once if you forget the password. Keep them somewhere safe: they are shown only now. You can make new ones later in settings."
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "Each code lets you back in once if you forget the password. They are shown only now. You can make new ones later in settings."
+msgstr "Each code lets you back in once if you forget the password. They are shown only now. You can make new ones later in settings."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Enter the setup code"
+msgstr "Enter the setup code"
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Fill this in"
+msgstr "Fill this in"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Give this instance a name"
+msgstr "Give this instance a name"
+
+#. NSFW channels option: leave them out of the channel list. One of three options (Show, Warn, Hide).
+#: src/kitsulan/NsfwDisplay.ts
+msgctxt "nsfw-display"
+msgid "Hide"
+msgstr "Hide"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "I saved them, continue"
+msgstr "I saved them, continue"
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "I've stored my recovery codes somewhere safe"
+msgstr "I've stored my recovery codes somewhere safe"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Instance name"
+msgstr "Instance name"
+
+#. Confirm button that replaces the account recovery codes with a new set.
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Make new codes"
+msgstr "Make new codes"
+
+#. Title of the confirmation shown before replacing the account recovery codes with a new set.
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Make new recovery codes?"
+msgstr "Make new recovery codes?"
+
+#. Security settings section description for the signed-in devices card.
+#: src/features/user/components/modals/tabs/account_security_tab/SecurityTab.tsx
+msgid "Manage devices signed in to your account"
+msgstr "Manage devices signed in to your account"
+
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "No codes left. Make new ones so you can get back in without the password."
+msgstr "No codes left. Make new ones so you can get back in without the password."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Nobody"
+msgstr "Nobody"
+
+#. Label of the setting that controls how channels marked NSFW are shown.
+#: src/kitsulan/NsfwDisplay.ts
+msgid "NSFW channels"
+msgstr "NSFW channels"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Only the administrator adds new people"
+msgstr "Only the administrator adds new people"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "People see this name when they add your instance and in invites."
+msgstr "People see this name when they add your instance and in invites."
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+msgid "Recovery code"
+msgstr "Recovery code"
+
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Recovery codes"
+msgstr "Recovery codes"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Save your recovery codes"
+msgstr "Save your recovery codes"
+
+#. Description in the modal shown when files are dropped or pasted while file uploads are not available yet.
+#: src/kitsulan/CapabilityMessages.ts
+msgid "Sending files isn't available yet."
+msgstr "Sending files isn't available yet."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Set up the instance"
+msgstr "Set up the instance"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Setup code"
+msgstr "Setup code"
+
+#. NSFW channels option: open them right away. One of three options (Show, Warn, Hide).
+#: src/kitsulan/NsfwDisplay.ts
+msgctxt "nsfw-display"
+msgid "Show"
+msgstr "Show"
+
+#. Helper text under "NSFW channels". Matches the three options: Show, Warn, Hide.
+#: src/kitsulan/NsfwDisplay.ts
+msgid "Show them right away, warn before opening, or hide them from the channel list."
+msgstr "Show them right away, warn before opening, or hide them from the channel list."
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+msgid "Sign in with a recovery code"
+msgstr "Sign in with a recovery code"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it."
+msgstr "The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it."
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "This account manages the instance. You sign in with a username and password, no email needed."
+msgstr "This account manages the instance. You sign in with a username and password, no email needed."
+
+#. Error message in the pin failed modal when the channel has reached its pin limit. max is the limit.
+#: src/features/messaging/components/alerts/PinFailedModal.tsx
+msgid "This channel already has {max} pinned messages. Unpin one to pin another."
+msgstr "This channel already has {max} pinned messages. Unpin one to pin another."
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+msgid "Use one of the recovery codes you saved when you signed up, and choose a new password. Each code works once. Lost all of them? Ask your instance administrator."
+msgstr "Use one of the recovery codes you saved when you signed up, and choose a new password. Each code works once. Lost all of them? Ask your instance administrator."
+
+#. NSFW channels option: show a warning before opening. One of three options (Show, Warn, Hide).
+#: src/kitsulan/NsfwDisplay.ts
+msgctxt "nsfw-display"
+msgid "Warn"
+msgstr "Warn"
+
+#: src/kitsulan/setup/InstanceSetupWizard.tsx
+msgid "Who can sign up"
+msgstr "Who can sign up"
+
+#: src/kitsulan/auth/RecoverWithCodePage.tsx
+msgid "Wrong username or recovery code"
+msgstr "Wrong username or recovery code"
+
+#. Body of the confirmation shown before replacing the account recovery codes with a new set.
+#: src/kitsulan/auth/RecoveryCodesRow.tsx
+msgid "Your current codes stop working as soon as the new ones are made."
+msgstr "Your current codes stop working as soon as the new ones are made."
+
+#: src/kitsulan/auth/RecoveryCodesModal.tsx
+msgid "Your recovery codes"
+msgstr "Your recovery codes"
 
 #. Card of a community pinned on the instance home page that does not allow joining from there.
 #: src/kitsulan/home/InstanceHome.tsx
@@ -39602,11 +40256,6 @@ msgstr "Copy page link"
 #: src/kitsulan/releases/ReleaseMessage.tsx
 msgid "New version"
 msgstr "New version"
-
-#. Release card button (KitsuLAN): withdraw the release from publication.
-#: src/kitsulan/releases/ReleaseMessage.tsx
-msgid "Withdraw"
-msgstr "Withdraw"
 
 #. Confirmation title (KitsuLAN).
 #: src/kitsulan/releases/ReleaseMessage.tsx

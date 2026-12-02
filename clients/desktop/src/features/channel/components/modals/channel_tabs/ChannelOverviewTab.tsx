@@ -51,10 +51,12 @@ import {
 	ANNOUNCEMENT_CONVERTIBLE_CHANNEL_TYPES,
 	ChannelTypes,
 	GUILD_TEXT_BASED_CHANNEL_TYPES,
+	isGuildVoiceLikeChannelType,
 	Permissions,
 } from '@fluxer/constants/src/ChannelConstants';
 import {ContentWarningLevel} from '@fluxer/constants/src/GuildConstants';
 import {VOICE_CHANNEL_CONNECTION_LIMIT_DEFAULT} from '@fluxer/constants/src/LimitConstants';
+import {STAGE_LIMITS} from '@fluxer/constants/src/StageConstants';
 import {
 	DEFAULT_THREAD_AUTO_ARCHIVE_DURATION,
 	TEXT_THREAD_PARENT_CHANNEL_TYPES,
@@ -140,8 +142,9 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 			? Permission.can(Permissions.UPDATE_RTC_REGION, {guildId, channelId})
 			: false;
 	const canManageChannel = guildId !== null ? Permission.can(Permissions.MANAGE_CHANNELS, {guildId, channelId}) : false;
-	const isVoiceChannel = channel?.type === ChannelTypes.GUILD_VOICE;
-	const maxBitrateKbps = getMaxBitrateKbps(guild?.features);
+	const isVoiceChannel = channel != null && isGuildVoiceLikeChannelType(channel.type);
+	const isStageChannel = channel?.type === ChannelTypes.GUILD_STAGE_VOICE;
+	const maxBitrateKbps = isStageChannel ? STAGE_LIMITS.MAX_BITRATE / 1000 : getMaxBitrateKbps(guild?.features);
 	const [rtcRegions, setRtcRegions] = useState<Array<ChannelRtcRegion>>([]);
 	const [isLoadingRegions, setIsLoadingRegions] = useState(false);
 	const form = useForm<FormInputs>({
@@ -259,7 +262,14 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 					updateData.topic = data.topic;
 					updateData.rate_limit_per_user = data.slowmode;
 				}
-				if (channel.type === ChannelTypes.GUILD_VOICE) {
+				if (channel.type === ChannelTypes.GUILD_STAGE_VOICE) {
+					updateData.bitrate =
+						Math.max(
+							STAGE_LIMITS.MIN_BITRATE / 1000,
+							Math.min(data.bitrate ?? STAGE_LIMITS.DEFAULT_BITRATE / 1000, maxBitrateKbps),
+						) * 1000;
+					updateData.user_limit = data.user_limit;
+				} else if (channel.type === ChannelTypes.GUILD_VOICE) {
 					updateData.bitrate = Math.min(data.bitrate ?? BITRATE_KBPS_DEFAULT, maxBitrateKbps) * 1000;
 					updateData.user_limit = data.user_limit;
 					updateData.voice_connection_limit = data.voice_connection_limit ?? VOICE_CHANNEL_CONNECTION_LIMIT_DEFAULT;
@@ -287,7 +297,7 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 					updateData.default_thread_rate_limit_per_user = data.default_thread_rate_limit_per_user;
 				}
 			}
-			if (channel.type === ChannelTypes.GUILD_VOICE && (canManageChannel || canUpdateRtcRegion) && dirty.rtc_region) {
+			if (isGuildVoiceLikeChannelType(channel.type) && (canManageChannel || canUpdateRtcRegion) && dirty.rtc_region) {
 				updateData.rtc_region = data.rtc_region ?? null;
 			}
 			if (Object.keys(updateData).length === 0) {
@@ -412,7 +422,7 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 	if (!channel) return null;
 	const isTextChannel = channel.type === ChannelTypes.GUILD_TEXT || channel.type === ChannelTypes.GUILD_ANNOUNCEMENT;
 	const isAnnouncementConvertible = ANNOUNCEMENT_CONVERTIBLE_CHANNEL_TYPES.has(channel.type);
-	const isGuildVoiceChannel = channel.type === ChannelTypes.GUILD_VOICE;
+	const isGuildVoiceChannel = isGuildVoiceLikeChannelType(channel.type);
 	const isMessageableGuildChannel = GUILD_TEXT_BASED_CHANNEL_TYPES.has(channel.type);
 	const isCategory = channel.type === ChannelTypes.GUILD_CATEGORY;
 	const isLinkChannel = channel.type === ChannelTypes.GUILD_LINK;
@@ -423,7 +433,7 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 		canManageChannel &&
 		Boolean(channel.guildId) &&
 		(isTextChannel || isGuildVoiceChannel || isLinkChannel || isCategory);
-	const showAdvancedSection = canManageChannel && isGuildVoiceChannel;
+	const showAdvancedSection = canManageChannel && channel.type === ChannelTypes.GUILD_VOICE;
 	return (
 		<div className={styles.sectionWrapper} data-flx="channel.channel-tabs.channel-overview-tab.section-wrapper">
 			<Form form={form} onSubmit={handleSave} data-flx="channel.channel-tabs.channel-overview-tab.form.save">
@@ -500,6 +510,7 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 							<VoiceSettings
 								form={form}
 								maxBitrateKbps={maxBitrateKbps}
+								stage={isStageChannel}
 								data-flx="channel.channel-tabs.channel-overview-tab.voice-settings"
 							/>
 						)}

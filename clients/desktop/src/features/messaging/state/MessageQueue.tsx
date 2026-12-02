@@ -19,6 +19,7 @@ import {
 } from '@app/features/messaging/state/MessageQueueStateMachine';
 import {planTextareaAttachmentCancellation} from '@app/features/messaging/state/TextareaAttachmentUploadCancellation';
 import {
+	abortMultipartAttachmentUploads,
 	canUsePresignedAttachmentUploads,
 	completeMultipartAttachmentUploads,
 	type MultipartAttachmentUpload,
@@ -804,7 +805,7 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 				});
 			} catch (error) {
 				if (isAbortError(error)) {
-					this.abortRemainingMultipartUploads(channelId, multipartUploadsToComplete);
+					abortMultipartAttachmentUploads(channelId, multipartUploadsToComplete);
 					return null;
 				}
 				if (exceedsMultipartFallbackRequestSize(files)) {
@@ -817,7 +818,7 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 				}
 				logger.warn('Presigned attachment upload failed; falling back to multipart message upload', error);
 				CloudUpload.updateSendingProgress(nonce, 0);
-				this.abortRemainingMultipartUploads(channelId, multipartUploadsToComplete);
+				abortMultipartAttachmentUploads(channelId, multipartUploadsToComplete);
 				return {attachments: rawAttachments, files};
 			}
 			if (multipartUploadsToComplete.length > 0) {
@@ -939,13 +940,6 @@ class MessageQueue extends Queue<MessageQueuePayload, RestResponse<Message> | un
 		} finally {
 			this.abortControllers.delete(nonce);
 		}
-	}
-
-	private abortRemainingMultipartUploads(channelId: string, uploads: Array<MultipartAttachmentUpload>): void {
-		if (uploads.length === 0) return;
-		logger.debug(
-			`Leaving ${uploads.length} multipart ${uploads.length === 1 ? 'upload' : 'uploads'} for server to GC in channel ${channelId}`,
-		);
 	}
 
 	private async sendMultipartMessage(
