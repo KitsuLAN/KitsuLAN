@@ -7,7 +7,7 @@ defmodule KitsulanWeb.Rpc.LoginHandoffFlowTest do
 
   alias Kitsulan.{Audit, Repo}
   alias Kitsulan.Common.V1, as: Common
-  alias Kitsulan.Identity.{Device, Handoff, LoginHandoff}
+  alias Kitsulan.Identity.{Device, Handoff, LoginHandoff, Totp}
   alias Kitsulan.Identity.V1, as: Id
 
   @identity "kitsulan.identity.v1.IdentityService"
@@ -115,12 +115,70 @@ defmodule KitsulanWeb.Rpc.LoginHandoffFlowTest do
     assert event.approved_by_device_id != 0
     assert {_approver, :timeout} = next_ephemeral(approver, :new_login, 300)
 
-    # Журнал: кто впустил какое устройство — без адреса и имени устройства (Р149).
-    assert [%{target_kind: "device", target_id: target} = entry] =
-             Audit.entries(:instance) |> Enum.filter(&(&1.kind == "user.login_handoff"))
+    # В журнал инстанса вход не пишется — как и вход паролем (Р317).
+    assert Audit.entries(:instance) == []
+  end
 
-    assert target == session.device_id
-    refute inspect(entry) =~ info.remote_ip
+  test "любой вход — «Новый вход» остальным сессиям: пароль, код из приложения; новой — нет",
+       %{conn: conn, port: port} = ctx do
+    {watcher, _synced, _hello} = sync(port, ctx.user)
+
+    {:ok, %{session: session}} =
+      call(conn, @identity, "Login", %Id.LoginRequest{
+        username: "fox",
+        password: "пароль-лисы",
+        device_name: "Рабочий ноутбук",
+        client: %Common.ClientInfo{kind: :CLIENT_KIND_DESKTOP, version: "0.9.2"}
+      })
+
+    {watcher, event} = next_ephemeral(watcher, :new_login)
+    assert event.device_id == session.device_id
+    assert event.device_name == "Рабочий ноутбук"
+    assert event.client == %Common.ClientInfo{kind: :CLIENT_KIND_DESKTOP, version: "0.9.2"}
+    assert event.remote_ip =~ ~r/^10\./
+    assert event.approved_by_device_id == 0
+
+    # Сама новая сессия о своём входе не узнаёт.
+    {fresh, _synced, _hello} = sync(port, session.token)
+    assert {_fresh, :timeout} = next_ephemeral(fresh, :new_login, 300)
+
+    # Вход с кодом из приложения: событие — после второго шага, не после пароля.
+    secret = :crypto.strong_rand_bytes(20)
+
+    # Код одного шага — один раз: второй шаг входа берёт следующий.
+    code = fn offset -> Totp.code(secret, Totp.step(System.os_time(:second)) + offset) end
+
+    {:ok, _} =
+      call(
+        conn,
+        @identity,
+        "EnableTotp",
+        %Id.EnableTotpRequest{
+          secret: Totp.encode_secret(secret),
+          code: code.(0),
+          confirmation: {:password, "пароль-лисы"}
+        },
+        token: ctx.user
+      )
+
+    {:ok, %{second_factor: challenge}} =
+      call(conn, @identity, "Login", %Id.LoginRequest{
+        username: "fox",
+        password: "пароль-лисы",
+        device_name: "Телефон"
+      })
+
+    assert {watcher, :timeout} = next_ephemeral(watcher, :new_login, 300)
+
+    {:ok, %{session: second}} =
+      call(conn, @identity, "LoginSecondFactor", %Id.LoginSecondFactorRequest{
+        ticket: challenge.ticket,
+        code: code.(1)
+      })
+
+    {_watcher, event} = next_ephemeral(watcher, :new_login)
+    assert {event.device_id, event.device_name} == {second.device_id, "Телефон"}
+    assert event.remote_ip =~ ~r/^10\./
   end
 
   test "подтвердить можно только после сведений и только тому, кто смотрел их последним", ctx do

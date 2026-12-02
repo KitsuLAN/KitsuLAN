@@ -165,8 +165,9 @@ defmodule KitsulanWeb.Rpc.PasskeyFlowTest do
   end
 
   test "вход без имени: сессия без кода из приложения; вызов — один раз; копия ключа — отказ",
-       %{conn: conn} = ctx do
+       %{conn: conn, port: port} = ctx do
     {key, _credential} = register(conn, ctx.user)
+    {watcher, _synced, _hello} = sync(port, ctx.user)
 
     # Код из приложения включён — ключ его не спрашивает: он сам проверил человека.
     secret = :crypto.strong_rand_bytes(20)
@@ -191,6 +192,10 @@ defmodule KitsulanWeb.Rpc.PasskeyFlowTest do
     signed = SoftPasskey.assert(key, options.challenge, count: 5)
     assert {:ok, %{user: user, session: session}} = login(conn, signed)
     assert user.user_id == ctx.user_id
+
+    # Остальные сессии узнают о входе ключом (Р317).
+    {_watcher, event} = next_ephemeral(watcher, :new_login)
+    assert {event.device_id, event.device_name} == {session.device_id, "Телефон"}
 
     assert {:ok, _} =
              call(conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: session.token)

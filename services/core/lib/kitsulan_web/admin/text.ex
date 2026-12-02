@@ -467,8 +467,7 @@ defmodule KitsulanWeb.Admin.Text do
     "user.delete" => "Учётная запись удалена",
     "user.delete_requested" => "Удаление запрошено",
     "user.sessions_close" => "Сессии закрыты",
-    "user.totp_remove" => "Код из приложения снят",
-    "user.login_handoff" => "Вход подтверждён с другого устройства"
+    "user.totp_remove" => "Код из приложения снят"
   }
 
   @doc "Строка по ключу."

@@ -90,7 +90,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   end
 
   def login(%V1.LoginRequest{} = request, context) do
-    device = Proto.device_attrs(request.device_name, request.client)
+    device = Proto.device_attrs(request.device_name, request.client, context.remote_ip)
 
     with :ok <- Limits.check(:login, context.remote_ip, Username.normalize(request.username)),
          {:ok, result} <- Identity.login(request.username, request.password, device) do
@@ -113,7 +113,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def login_second_factor(%V1.LoginSecondFactorRequest{} = request, context) do
     with :ok <- Limits.check(:second_factor, context.remote_ip),
          {:ok, %{user: user, session: session}} <-
-           Identity.login_second_factor(request.ticket, request.code) do
+           Identity.login_second_factor(request.ticket, request.code, context.remote_ip) do
       {:ok,
        %V1.LoginSecondFactorResponse{user: Proto.user(user), session: Proto.session(session)}}
     end
@@ -140,7 +140,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   end
 
   def recover_with_code(%V1.RecoverWithCodeRequest{} = request, context) do
-    device = Proto.device_attrs(request.device_name, request.client)
+    device = Proto.device_attrs(request.device_name, request.client, context.remote_ip)
 
     with :ok <- Limits.check(:recover, context.remote_ip, Username.normalize(request.username)),
          {:ok, result} <-
@@ -499,7 +499,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   end
 
   def login_with_passkey(%V1.LoginWithPasskeyRequest{} = request, context) do
-    device = Proto.device_attrs(request.device_name, request.client)
+    device = Proto.device_attrs(request.device_name, request.client, context.remote_ip)
 
     with :ok <- Limits.check(:passkey_login, context.remote_ip),
          {:ok, %{user: user, session: session}} <-

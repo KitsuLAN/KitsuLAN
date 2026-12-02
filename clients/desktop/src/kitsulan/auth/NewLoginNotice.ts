@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Вход с подтверждением с другого устройства (событие `NewLogin`, Ш5.5) — остальным устройствам человека.
+// Новый вход (событие `NewLogin`, Р317) — любым способом; остальным устройствам человека.
 
 import {UNKNOWN_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
@@ -10,7 +10,7 @@ import {msg} from '@lingui/core/macro';
 const NEW_LOGIN_DESCRIPTOR = msg({
 	message: 'New sign-in: {device} ({address}). If it was not you, sign out that device in Devices.',
 	comment:
-		'Notification on the other devices of the account after a sign-in on a new device was approved from another device. device is the name of the new device, such as "Chrome, macOS". address is its IP address. Devices is the name of the settings section.',
+		'Notification on the other devices of the account after a new device signed in (with a password, a passkey, a recovery code or approval from another device). device is the name of the new device, such as "Chrome, macOS". address is its IP address. Devices is the name of the settings section.',
 });
 
 /** Кто и откуда вошёл: если это был не человек — новое устройство отзывают в «Устройствах». */

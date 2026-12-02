@@ -33,7 +33,16 @@ defmodule Kitsulan.Identity do
   # Сессия в кеше (Р311): дольше — только если сброс где-то забыт.
   @session_cache_ms :timer.minutes(5)
 
-  @type device_attrs :: %{name: String.t(), client_kind: atom(), client_version: String.t()}
+  @typedoc """
+  Устройство, которое входит: имя и клиент — с его слов, `remote_ip` — каким его видит ядро. Адрес в
+  базе не хранится: он только для события «Новый вход» (`announce_login/3`).
+  """
+  @type device_attrs :: %{
+          required(:name) => String.t(),
+          required(:client_kind) => atom(),
+          required(:client_version) => String.t(),
+          optional(:remote_ip) => String.t()
+        }
   @type session :: %{device: Device.t(), token: String.t()}
 
   # --- Учётная запись ---
@@ -137,7 +146,9 @@ defmodule Kitsulan.Identity do
             {:ok, %{second_factor: SecondFactor.challenge(credential, device)}}
 
           true ->
-            {:ok, %{user: user, session: create_session(Repo, user.id, device)}}
+            session = create_session(Repo, user.id, device)
+            announce_login(session, device)
+            {:ok, %{user: user, session: session}}
         end
 
       true ->
@@ -155,16 +166,19 @@ defmodule Kitsulan.Identity do
   свой код восстановления (П10). Билет гаснет сам через 5 минут и сразу — если
   с тех пор сменили пароль; отключённого (Р125) не пускает и здесь.
   """
-  @spec login_second_factor(String.t(), String.t()) ::
+  @spec login_second_factor(String.t(), String.t(), String.t()) ::
           {:ok, %{user: User.t(), session: session()}} | {:error, Error.t()}
-  def login_second_factor(ticket, code) do
+  def login_second_factor(ticket, code, remote_ip) do
     with {:ok, opened} <- SecondFactor.open_ticket(ticket),
          %User{deactivated_at: nil} = user <- Repo.get(User, opened.user_id),
          %Credential{} = password <- Repo.get_by(Credential, user_id: user.id, kind: :password),
          true <- SecondFactor.same_password?(opened, password),
          %Credential{} = totp <- SecondFactor.credential(user.id),
          :ok <- SecondFactor.check_code(totp, code) do
-      {:ok, %{user: user, session: create_session(Repo, user.id, opened.device)}}
+      device = Map.put(opened.device, :remote_ip, remote_ip)
+      session = create_session(Repo, user.id, device)
+      announce_login(session, device)
+      {:ok, %{user: user, session: session}}
     else
       %User{} ->
         {:error, deactivated()}
@@ -217,6 +231,7 @@ defmodule Kitsulan.Identity do
           reset_password_failures(user.id)
           if steps.totp > 0, do: SecondFactor.announce(user.id)
           steps |> Map.get(:revoked_others, []) |> Enum.each(&announce_revoked/1)
+          announce_login(session, device)
 
           {:ok,
            %{user: user, session: session, recovery_codes_left: recovery_codes_left(user.id)}}
@@ -704,7 +719,8 @@ defmodule Kitsulan.Identity do
 
   @doc """
   Новая сессия — после проверки входа вызывающим (`Kitsulan.Identity.Handoff`). Любой вход — новая
-  сессия; вход до срока отменяет удаление учётной записи (Р287).
+  сессия; вход до срока отменяет удаление учётной записи (Р287). Об этом входе остальным сессиям
+  сообщает вызывающий после своей транзакции — `announce_login/3`.
   """
   @spec create_session(Ecto.Repo.t() | module(), non_neg_integer(), device_attrs()) :: session()
   def create_session(repo, user_id, device) do
@@ -727,6 +743,21 @@ defmodule Kitsulan.Identity do
       })
 
     %{device: device, token: token}
+  end
+
+  @doc """
+  «Новый вход» (Р317): остальным сессиям человека — какое устройство вошло и откуда; любой вход, кроме
+  создания учётной записи. Вызывается после транзакции входа. `approved_by` — устройство, которое
+  подтвердило вход с другого устройства: ему событие не нужно.
+  """
+  @spec announce_login(session(), device_attrs(), non_neg_integer() | nil) :: :ok
+  def announce_login(%{device: device}, attrs, approved_by \\ nil) do
+    Phoenix.PubSub.broadcast(
+      Kitsulan.PubSub,
+      "user:#{device.user_id}",
+      {:new_login,
+       %{device: device, remote_ip: Map.get(attrs, :remote_ip, ""), approved_by: approved_by}}
+    )
   end
 
   @doc """
