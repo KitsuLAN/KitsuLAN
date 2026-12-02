@@ -12,5 +12,7 @@ defmodule Kitsulan.Repo.Migrations.GuildLobbies do
       add :updated_by, references(:users, on_delete: :nilify_all)
       timestamps(type: :utc_datetime_usec)
     end
+
+    create index(:guild_lobbies, [:updated_by])
   end
 end

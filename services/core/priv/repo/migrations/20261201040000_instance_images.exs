@@ -5,8 +5,8 @@ defmodule Kitsulan.Repo.Migrations.InstanceImages do
   # `kitsulan:instance`.
   def change do
     alter table(:instance_settings) do
-      add :icon_blake3, :binary
-      add :background_blake3, :binary
+      add :icon_blake3, :blake3
+      add :background_blake3, :blake3
     end
   end
 end

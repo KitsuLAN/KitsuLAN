@@ -10,7 +10,7 @@ defmodule Kitsulan.Repo.Migrations.GuildStickers do
       add :name, :text, null: false
       add :description, :text, null: false, default: ""
       add :tags, {:array, :text}, null: false, default: []
-      add :blake3, :binary, null: false
+      add :blake3, :blake3, null: false
       add :animated, :boolean, null: false, default: false
       add :creator_id, :bigint
       timestamps(type: :utc_datetime_usec)

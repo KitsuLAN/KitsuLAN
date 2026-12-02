@@ -12,7 +12,7 @@ defmodule Kitsulan.Repo.Migrations.HeldFiles do
       add :channel_id, :bigint, null: false
       add :message_id, :bigint, null: false
       add :namespace, :text, null: false
-      add :blake3, :binary, null: false
+      add :blake3, :blake3, null: false
       add :size, :bigint, null: false
       add :until, :utc_datetime_usec, null: false
       add :pinned, :boolean, null: false, default: false

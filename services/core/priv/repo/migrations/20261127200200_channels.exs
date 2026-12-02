@@ -35,6 +35,10 @@ defmodule Kitsulan.Repo.Migrations.Channels do
     end
 
     create index(:guild_channels, [:guild_id])
+    create index(:guild_channels, [:parent_id])
+    create index(:guild_channels, [:deleted_at], where: "deleted_at IS NOT NULL")
+    create constraint(:channels, :kind, check: "kind IN (1, 2)")
+    create constraint(:guild_channels, :kind, check: "kind BETWEEN 1 AND 4")
 
     create table(:permission_overwrites, primary_key: false) do
       add :channel_id, references(:guild_channels, type: :bigint, on_delete: :delete_all),
@@ -60,6 +64,9 @@ defmodule Kitsulan.Repo.Migrations.Channels do
     end
 
     create index(:guild_invites, [:guild_id])
+    create index(:guild_invites, [:channel_id])
+    create index(:guild_invites, [:inviter_id])
+    create index(:guild_invites, [:expires_at], where: "expires_at IS NOT NULL")
 
     # Личный канал (Р25): упорядоченная пара — один канал на двоих.
     create table(:direct_channels, primary_key: false) do
@@ -70,6 +77,7 @@ defmodule Kitsulan.Repo.Migrations.Channels do
 
     create constraint(:direct_channels, :ordered_pair, check: "low_user_id < high_user_id")
     create unique_index(:direct_channels, [:low_user_id, :high_user_id])
+    create index(:direct_channels, [:high_user_id])
 
     # Участник личного канала глазами себя: видит ли канал (собеседник — с
     # первого сообщения), отсчёт непрочитанного. Уведомления — в общей
