@@ -300,8 +300,8 @@ fn resync_sends_model_versions_and_gets_a_full_snapshot_from_a_difference() {
     assert_eq!(channels[0].name, "общий");
 }
 
-/// Мимолётное из `Synced` — флаг кода из приложения (Ш5.5а), сборка клиента, билет на картинки,
-/// звонки в личных (Р283): полный `Synced` интерфейсу несёт их из присланного.
+/// Мимолётное из `Synced` — флаг кода из приложения (Ш5.5а), ключи доступа (Ш5.5), сборка клиента,
+/// билет на картинки, звонки в личных (Р283): полный `Synced` интерфейсу несёт их из присланного.
 #[test]
 fn synced_passes_totp_flag_to_the_interface() {
     let mut g = gateway();
@@ -313,6 +313,11 @@ fn synced_passes_totp_flag_to_the_interface() {
         server_frame::Kind::Synced(gw::Synced {
             session_id: b"session".to_vec(),
             totp_enabled: true,
+            passkeys: vec![kitsulan_client_core::proto::kitsulan::identity::v1::Credential {
+                credential_id: 9,
+                label: "Телефон".to_string(),
+                ..Default::default()
+            }],
             client_build: "abc123.1".to_string(),
             profile_images: Some(
                 kitsulan_client_core::proto::kitsulan::identity::v1::ProfileImagesTicket {
@@ -331,6 +336,8 @@ fn synced_passes_totp_flag_to_the_interface() {
     );
     let full = emitted_synced(&g.handle(20, Input::Frame(synced)));
     assert!(full.totp_enabled);
+    assert_eq!(full.passkeys.len(), 1);
+    assert_eq!(full.passkeys[0].label, "Телефон");
     assert_eq!(full.client_build, "abc123.1");
     assert_eq!(
         full.profile_images.map(|t| t.passport).as_deref(),

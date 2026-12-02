@@ -474,6 +474,8 @@ impl<S: Store> Model<S> {
             about: synced.about,
             // Беда на сервере (Р298) — администратору, в каждом `Synced`.
             instance_health: synced.instance_health,
+            // Свои ключи доступа (Ш5.5) — сервер шлёт их в каждом `Synced`, модели хранить нечего.
+            passkeys: synced.passkeys,
         }
     }
 
