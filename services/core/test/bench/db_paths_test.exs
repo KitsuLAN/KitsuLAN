@@ -14,7 +14,11 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
   import KitsulanWeb.{GatewayHelpers, RpcHelpers}
 
   alias Kitsulan.{Messages, Repo}
+  import Ecto.Query, only: [from: 2]
+
   alias Kitsulan.Direct.V1, as: D
+  alias Kitsulan.Guild.V1, as: G
+  alias Kitsulan.Identity.V1, as: Id
   alias Kitsulan.Message.V1, as: M
 
   @moduletag :bench
@@ -219,6 +223,104 @@ defmodule KitsulanWeb.Bench.DbPathsTest do
 
     measure(log, "отправка в личный канал", fn i ->
       say(conn, ctx.owner, dm.channel_id, "личное #{i}")
+    end)
+  end
+
+  # Шаг 5 (Р311): чтения пачкой против чтений по одному — «как раньше» воспроизведено тем же кодом
+  # (история канала в цикле; собеседник, общее сообщество, блокировки и голова на каждый личный канал).
+  # Статистика собрана (`ANALYZE`) — планы как на живой базе.
+  test "reads: batch history and direct channels, one by one and in one query",
+       %{conn: conn, log: log} = ctx do
+    created =
+      for i <- 1..23 do
+        request = %G.CreateChannelRequest{
+          guild_id: ctx.guild_id,
+          kind: :CHANNEL_KIND_TEXT,
+          name: "канал-#{i}"
+        }
+
+        {:ok, %{channel: channel}} =
+          call(conn, "kitsulan.guild.v1.GuildService", "CreateChannel", request, token: ctx.owner)
+
+        channel.channel_id
+      end
+
+    channels = [ctx.public, ctx.secret | created]
+    for channel <- channels, i <- 1..10, do: say(conn, ctx.owner, channel, "в канале #{i}")
+
+    {:ok, %{invite: invite}} =
+      call(
+        conn,
+        "kitsulan.guild.v1.GuildService",
+        "CreateInvite",
+        %G.CreateInviteRequest{guild_id: ctx.guild_id},
+        token: ctx.owner
+      )
+
+    peers =
+      for i <- 1..10 do
+        register = %Id.RegisterRequest{
+          username: "peer#{i}",
+          password: "пароль-собеседника-#{i}",
+          instance_invite: invite.code
+        }
+
+        # Каждый — со своего адреса: регистрация ограничена по адресу.
+        from_ip = %{conn | remote_ip: {10, 201, i, 1}}
+        {:ok, peer} = call(from_ip, "kitsulan.identity.v1.IdentityService", "Register", register)
+
+        {:ok, _} =
+          call(
+            conn,
+            "kitsulan.direct.v1.DirectService",
+            "OpenDirectChannel",
+            %D.OpenDirectChannelRequest{user_id: peer.user.user_id},
+            token: ctx.owner
+          )
+
+        peer.user.user_id
+      end
+
+    Repo.query!("ANALYZE")
+    requests = Enum.map(channels, &{&1, nil, 10})
+
+    IO.puts("\n== чтения (#{@runs} замеров)\n")
+
+    measure(log, "пачка 25 каналов: по одному", fn _ ->
+      for {channel, anchor, limit} <- requests,
+          do: {:ok, _} = Messages.history(ctx.guild_id, ctx.owner_id, channel, anchor, limit)
+    end)
+
+    measure(log, "пачка 25 каналов: пачкой", fn _ ->
+      {:ok, _} = Messages.histories(ctx.owner_id, requests)
+    end)
+
+    measure(log, "личные каналы (10): по одному", fn _ ->
+      for p <-
+            Repo.all(
+              from p in Kitsulan.Direct.Participant,
+                where: p.user_id == ^ctx.owner_id and p.visible
+            ) do
+        Repo.get!(Kitsulan.Identity.User, p.peer_id)
+        Kitsulan.Direct.shared_guild?(p.user_id, p.peer_id)
+        Kitsulan.Relationships.blocked_ids(p.user_id)
+        Repo.get(Kitsulan.Messages.ChannelState, p.channel_id)
+      end
+    end)
+
+    measure(log, "личные каналы (10): одним запросом", fn _ ->
+      Kitsulan.Direct.list(ctx.owner_id)
+    end)
+
+    measure(log, "can_send (10): по одному", fn _ ->
+      for peer <- peers,
+          do:
+            {Kitsulan.Direct.shared_guild?(ctx.owner_id, peer),
+             Kitsulan.Relationships.blocked_ids(ctx.owner_id)}
+    end)
+
+    measure(log, "can_send (10): одним запросом", fn _ ->
+      Kitsulan.Direct.can_send_many(ctx.owner_id, peers)
     end)
   end
 
