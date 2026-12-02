@@ -21,6 +21,10 @@ defmodule Kitsulan.Snowflake do
   Id со временем позже отметки «выдано до» не выдаются: сначала отметка
   сдвигается вперёд и записывается на диск. После перезапуска генератор
   продолжает после неё — отставшие часы не повторят выданные до сбоя id.
+
+  Номер узла 1023 — у запасного генератора базы (Р313): id сообщения, когда
+  id узла не больше последнего выданного в канале. Узел ядра с этим номером
+  не стартует; выданный базой id подтягивает генератор узла (`advance_past/1`).
   """
 
   import Bitwise
@@ -37,9 +41,16 @@ defmodule Kitsulan.Snowflake do
   @max_seq (1 <<< @seq_bits) - 1
   @max_timestamp (1 <<< @timestamp_bits) - 1
 
+  # Запасной генератор базы (Р313): `snowflake_fallback_next` в миграции сообщений.
+  @fallback_node @max_node
+
   @state_key {__MODULE__, :state}
 
   @type t :: non_neg_integer()
+
+  @doc "Номер узла запасного генератора базы (Р313) — у узлов ядра его нет."
+  @spec fallback_node() :: non_neg_integer()
+  def fallback_node, do: @fallback_node
 
   @doc "Эпоха в миллисекундах Unix."
   @spec epoch_ms() :: non_neg_integer()
@@ -73,13 +84,15 @@ defmodule Kitsulan.Snowflake do
   `Kitsulan.Snowflake.Lease`, без неё id не выдаются.
   """
   @spec init!(non_neg_integer()) :: :ok
-  def init!(node) when is_integer(node) and node in 0..@max_node do
+  def init!(node) when is_integer(node) and node >= 0 and node < @fallback_node do
     state = :atomics.new(2, signed: false)
     :persistent_term.put(@state_key, {state, node})
   end
 
   def init!(node) do
-    raise ArgumentError, "номер узла Snowflake — 0..#{@max_node}, получено #{inspect(node)}"
+    raise ArgumentError,
+          "номер узла Snowflake — 0..#{@fallback_node - 1} (#{@fallback_node} — у базы, Р313), " <>
+            "получено #{inspect(node)}"
   end
 
   @doc "Выдаёт следующий id узла. Никогда не возвращает 0 и не повторяется."
@@ -140,6 +153,17 @@ defmodule Kitsulan.Snowflake do
     {state, _node} = :persistent_term.get(@state_key)
     raise_last(state, floor_ts <<< @seq_bits ||| @max_seq)
     put_reserved(floor_ts)
+  end
+
+  @doc """
+  Следующие id узла — позже `id` (Р313): база выдала `id` запасным
+  генератором, потому что генератор узла отстал от канала. Дальше узел снова
+  выдаёт сам; время в его id опережает часы, пока они не догонят.
+  """
+  @spec advance_past(t()) :: :ok
+  def advance_past(id) when is_integer(id) and id > 0 do
+    {state, _node} = :persistent_term.get(@state_key)
+    raise_last(state, (id >>> @timestamp_shift) <<< @seq_bits ||| @max_seq)
   end
 
   @doc false
