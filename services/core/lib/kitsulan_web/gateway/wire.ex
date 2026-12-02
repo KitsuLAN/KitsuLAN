@@ -343,7 +343,7 @@ defmodule KitsulanWeb.Gateway.Wire do
      }}
   end
 
-  # Вход с другого устройства (Ш5.5): новое устройство, его адрес и кто подтвердил.
+  # Новый вход (Р317): новое устройство, его адрес и, при входе с другого устройства, кто подтвердил.
   def new_login(%{device: device, remote_ip: remote_ip, approved_by: approved_by}) do
     {:new_login,
      %GW.NewLogin{
@@ -351,7 +351,7 @@ defmodule KitsulanWeb.Gateway.Wire do
        device_name: device.name,
        client: Proto.client_info(device.client_kind, device.client_version),
        remote_ip: remote_ip,
-       approved_by_device_id: approved_by
+       approved_by_device_id: approved_by || 0
      }}
   end
 

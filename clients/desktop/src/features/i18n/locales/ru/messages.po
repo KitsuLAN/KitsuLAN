@@ -39697,7 +39697,7 @@ msgstr "Если новое устройство показывает код в�
 msgid "Enter a code"
 msgstr "Ввести код"
 
-#. Notification on the other devices of the account (KitsuLAN) after a sign-in on a new device was approved from another device. device is the name of the new device, such as "Chrome, macOS". address is its IP address. Devices is the name of the settings section.
+#. Notification on the other devices of the account after a new device signed in (with a password, a passkey, a recovery code or approval from another device). device is the name of the new device, such as "Chrome, macOS". address is its IP address. Devices is the name of the settings section.
 #: src/kitsulan/auth/NewLoginNotice.ts
 msgid "New sign-in: {device} ({address}). If it was not you, sign out that device in Devices."
 msgstr "Новый вход: {device} ({address}). Если это были не вы, завершите сеанс этого устройства в «Устройствах»."

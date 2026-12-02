@@ -180,11 +180,17 @@ defmodule Kitsulan.Identity.Passkeys do
            Error.new(:permission_denied, "Учётная запись отключена администратором сервера",
              reason: :account_deactivated
            )},
-        else: {:ok, %{user: user, session: Identity.create_session(Repo, user.id, device)}}
+        else: {:ok, %{user: user, session: login_session(user, device)}}
     else
       {:error, %Error{}} = error -> error
       _ -> {:error, refused()}
     end
+  end
+
+  defp login_session(user, device) do
+    session = Identity.create_session(Repo, user.id, device)
+    Identity.announce_login(session, device)
+    session
   end
 
   # --- Подтверждение ---

@@ -157,7 +157,7 @@ defmodule KitsulanWeb.Rpc.Proto do
     do: %Common.ClientInfo{kind: Map.fetch!(@client_kinds, kind), version: version}
 
   @doc "Устройство из запроса входа: имя и `ClientInfo` (может отсутствовать)."
-  def device_attrs(name, client) do
+  def device_attrs(name, client, remote_ip \\ "") do
     client = client || %Common.ClientInfo{}
 
     kind =
@@ -165,7 +165,7 @@ defmodule KitsulanWeb.Rpc.Proto do
         if proto == client.kind, do: kind
       end)
 
-    %{name: name, client_kind: kind, client_version: client.version}
+    %{name: name, client_kind: kind, client_version: client.version, remote_ip: remote_ip}
   end
 
   # --- Гильдии ---

@@ -23,7 +23,12 @@ defmodule KitsulanWeb.Admin.SessionController do
   end
 
   def create(conn, %{"username" => username, "password" => password}) do
-    device = %{name: Auth.device_name(), client_kind: :web, client_version: ""}
+    device = %{
+      name: Auth.device_name(),
+      client_kind: :web,
+      client_version: "",
+      remote_ip: remote_ip(conn)
+    }
 
     with :ok <- Limits.check(:login, remote_ip(conn), Username.normalize(username)),
          {:ok, result} <- Identity.login(username, password, device) do
@@ -42,7 +47,8 @@ defmodule KitsulanWeb.Admin.SessionController do
 
   def code(conn, %{"ticket" => ticket, "code" => code}) do
     with :ok <- Limits.check(:second_factor, remote_ip(conn)),
-         {:ok, %{user: user, session: session}} <- Identity.login_second_factor(ticket, code) do
+         {:ok, %{user: user, session: session}} <-
+           Identity.login_second_factor(ticket, code, remote_ip(conn)) do
       finish(conn, user, session)
     else
       {:error, %Error{} = error} ->

@@ -13,13 +13,13 @@ defmodule Kitsulan.Identity.Handoff do
      входа не даёт.
 
   Подтверждение гаснет, если до опроса подтвердившее устройство отозвали или учётную запись отключили.
-  Выданная сессия — запись в журнал инстанса (кто впустил какое устройство, без адресов) и событие
-  `NewLogin` остальным сессиям человека.
+  Выданная сессия — событие `NewLogin` остальным сессиям человека, кроме подтвердившей (Р317); в журнал
+  инстанса вход не пишется — как и вход паролем.
   """
 
   import Ecto.Query
 
-  alias Kitsulan.{Audit, Error, Identity, Repo, Secret}
+  alias Kitsulan.{Error, Identity, Repo, Secret}
   alias Kitsulan.Identity.{Device, LoginHandoff, User}
 
   @ttl_s 300
@@ -176,19 +176,11 @@ defmodule Kitsulan.Identity.Handoff do
         device = %{
           name: row.device_name,
           client_kind: row.client_kind,
-          client_version: row.client_version
+          client_version: row.client_version,
+          remote_ip: row.remote_ip
         }
 
-        session = Identity.create_session(Repo, user.id, device)
-
-        # Журнал (Р149) — кто чьё устройство впустил; без адресов и имён устройств.
-        Audit.instance!(Repo, {:rpc, row.approver_id}, %{
-          kind: "user.login_handoff",
-          target_kind: "device",
-          target_id: session.device.id
-        })
-
-        %{user: user, session: session}
+        %{user: user, session: Identity.create_session(Repo, user.id, device), device: device}
       else
         # Строка уже удалена — сессию забрал другой опрос; иначе подтверждение погасло, строку не
         # возвращаем.
@@ -199,24 +191,14 @@ defmodule Kitsulan.Identity.Handoff do
       {:ok, :expired} ->
         :expired
 
-      {:ok, approved} ->
-        announce(approved, row)
-        {:approved, approved}
+      {:ok, %{user: user, session: session, device: device}} ->
+        Identity.announce_login(session, device, row.approver_device_id)
+        {:approved, %{user: user, session: session}}
     end
   end
 
   defp approver_device_alive?(device_id),
     do: Repo.exists?(from d in Device, where: d.id == ^device_id and is_nil(d.revoked_at))
-
-  # Остальные сессии человека узнают о входе (событие `NewLogin`).
-  defp announce(%{user: user, session: %{device: device}}, row) do
-    Phoenix.PubSub.broadcast(
-      Kitsulan.PubSub,
-      "user:#{user.id}",
-      {:new_login,
-       %{device: device, remote_ip: row.remote_ip, approved_by: row.approver_device_id}}
-    )
-  end
 
   defp live(hash) do
     Repo.one(
