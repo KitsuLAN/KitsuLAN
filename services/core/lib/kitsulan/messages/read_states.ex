@@ -276,8 +276,18 @@ defmodule Kitsulan.Messages.ReadStates do
     |> where(
       [m],
       (^everyone and m.mention_everyone) or
-        fragment("? = ANY(?)", ^user_id, m.mention_user_ids) or
-        fragment("? && ?", m.mention_role_ids, type(^role_ids, {:array, :integer}))
+        fragment(
+          "EXISTS (SELECT 1 FROM message_user_mentions u WHERE u.channel_id = ? AND u.message_id = ? AND u.user_id = ?)",
+          m.channel_id,
+          m.id,
+          ^user_id
+        ) or
+        fragment(
+          "EXISTS (SELECT 1 FROM message_role_mentions r WHERE r.channel_id = ? AND r.message_id = ? AND r.role_id = ANY(?))",
+          m.channel_id,
+          m.id,
+          type(^role_ids, {:array, :integer})
+        )
     )
     |> count()
   end

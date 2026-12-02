@@ -10,6 +10,7 @@ defmodule Kitsulan.Repo.Migrations.Settings do
       add :fields, :map, null: false, default: fragment("'{}'::jsonb")
       add :preferences, :binary
       add :preferences_version, :bigint, null: false, default: 0
+
       # Время действия последней применённой правки — побеждает позднее; пусто — не правили.
       add :updated_at, :timestamptz
     end

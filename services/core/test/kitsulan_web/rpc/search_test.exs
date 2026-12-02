@@ -255,7 +255,8 @@ defmodule KitsulanWeb.Rpc.SearchTest do
           {%{text: "сервер загру"}, false},
           {%{text: "сервер", sort: :relevance}, false},
           {%{has: [:file], author_ids: [ctx.owner_id], pinned: true}, false},
-          {%{text: "сервер", mention_user_ids: [ctx.user_id]}, true}
+          {%{text: "сервер", mention_user_ids: [ctx.user_id]}, true},
+          {%{text: "сервер", exclude_mention_user_ids: [ctx.user_id]}, false}
         ] do
       plan = plan(channels, fields, generic)
       assert plan =~ "ParadeDB", "#{inspect(fields)}: #{plan}"

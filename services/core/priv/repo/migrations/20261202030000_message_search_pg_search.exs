@@ -43,7 +43,7 @@ defmodule Kitsulan.Repo.Migrations.MessageSearchPgSearch do
 
     execute """
     CREATE INDEX messages_search ON messages USING paradedb (
-      id, channel_id, author_id, mention_user_ids, mention_everyone, is_pinned,
+      id, channel_id, author_id, mention_everyone, is_pinned,
       has_file, has_image, has_video, has_sound, has_sticker, has_embed, has_link,
       (messages_search_text(content, release)::pdb.simple('alias=search_ru', 'stemmer=russian')),
       (messages_search_text(content, release)::pdb.simple('alias=search_en', 'stemmer=english'))

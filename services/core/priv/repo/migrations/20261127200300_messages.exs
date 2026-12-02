@@ -20,9 +20,7 @@ defmodule Kitsulan.Repo.Migrations.Messages do
       add :edit_issued_at, :timestamptz
       add :reply_to_id, :bigint
 
-      # NULL — пусто: пустой массив занимает 16 байт в каждой строке.
-      add :mention_user_ids, {:array, :bigint}
-      add :mention_role_ids, {:array, :bigint}
+      # Кого упомянули — строками `message_user_mentions` и `message_role_mentions` (Р311).
       add :mention_everyone, :boolean, null: false, default: false
 
       # Ключ идемпотентности автора; 0 — не задан (до таблицы мутаций, Р89).
@@ -30,9 +28,7 @@ defmodule Kitsulan.Repo.Migrations.Messages do
       # Изменение канала, которым сообщение появилось.
       add :created_pts, :bigint, null: false
 
-      # Сводка реакций (Р75): эмодзи в порядке появления и сколько каждым.
-      add :reaction_emojis, {:array, :text}
-      add :reaction_counts, {:array, :integer}
+      # Сводка реакций — `message_reaction_counts` (Р311): строка сообщения от реакций не меняется.
       add :pinned_at, :timestamptz
       timestamps(type: :timestamptz, updated_at: false)
     end
@@ -65,6 +61,81 @@ defmodule Kitsulan.Repo.Migrations.Messages do
     end
 
     create index(:message_reactions, [:user_id])
+
+    # Упоминания (Р311): строками, а не массивами в строке сообщения. Индекс по человеку — «входящие
+    # упоминания» и счёт непрочитанных упоминаний без перебора сообщений.
+    for {table, target} <- [message_user_mentions: :user_id, message_role_mentions: :role_id] do
+      create table(table, primary_key: false) do
+        add :channel_id, :bigint, primary_key: true
+
+        add :message_id,
+            references(:messages,
+              column: :id,
+              type: :bigint,
+              with: [channel_id: :channel_id],
+              on_delete: :delete_all
+            ),
+            primary_key: true
+
+        add target, :bigint, primary_key: true
+      end
+    end
+
+    create index(:message_user_mentions, [:user_id, :channel_id, :message_id])
+
+    # Сводка реакций (Р75, Р311): эмодзи, сколько и когда появилось — для порядка. Ведёт её триггер по
+    # `message_reactions`: производное — в базе, при любом пути записи (Р312).
+    create table(:message_reaction_counts, primary_key: false) do
+      add :channel_id, :bigint, primary_key: true
+
+      add :message_id,
+          references(:messages,
+            column: :id,
+            type: :bigint,
+            with: [channel_id: :channel_id],
+            on_delete: :delete_all
+          ),
+          primary_key: true
+
+      add :emoji, :text, primary_key: true
+      add :count, :integer, null: false
+      add :first_at, :timestamptz, null: false
+    end
+
+    create constraint(:message_reaction_counts, :count, check: "count > 0")
+
+    execute(
+      """
+      CREATE FUNCTION message_reaction_counts_track() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF TG_OP = 'INSERT' THEN
+          INSERT INTO message_reaction_counts AS c (channel_id, message_id, emoji, count, first_at)
+          VALUES (NEW.channel_id, NEW.message_id, NEW.emoji, 1, NEW.inserted_at)
+          ON CONFLICT (channel_id, message_id, emoji) DO UPDATE SET count = c.count + 1;
+        ELSE
+          DELETE FROM message_reaction_counts
+          WHERE channel_id = OLD.channel_id AND message_id = OLD.message_id AND emoji = OLD.emoji
+            AND count = 1;
+
+          IF NOT FOUND THEN
+            UPDATE message_reaction_counts SET count = count - 1
+            WHERE channel_id = OLD.channel_id AND message_id = OLD.message_id AND emoji = OLD.emoji;
+          END IF;
+        END IF;
+
+        RETURN NULL;
+      END $$
+      """,
+      "DROP FUNCTION message_reaction_counts_track()"
+    )
+
+    execute(
+      """
+      CREATE TRIGGER message_reaction_counts AFTER INSERT OR DELETE ON message_reactions
+      FOR EACH ROW EXECUTE FUNCTION message_reaction_counts_track()
+      """,
+      "DROP TRIGGER message_reaction_counts ON message_reactions"
+    )
 
     # Прежние версии текста (Р42, Р48): до 100 на сообщение.
     create table(:message_revisions, primary_key: false) do
