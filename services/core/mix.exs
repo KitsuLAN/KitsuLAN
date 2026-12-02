@@ -50,6 +50,9 @@ defmodule Kitsulan.MixProject do
       {:bandit, "~> 1.5"},
       {:argon2_elixir, "~> 4.1"},
       {:req, "~> 0.5"},
+      # Кеш в памяти (Р311): сессии, маршруты каналов, настройки — `Kitsulan.Cache` поверх Nebulex.
+      {:nebulex, "~> 3.1"},
+      {:nebulex_local, "~> 3.1"},
       # Панель администратора (Р298): страницы на сервере по образцу fluxer_admin, живые по событиям.
       {:phoenix_live_view, "~> 1.2"},
       {:phoenix_html, "~> 4.4"},

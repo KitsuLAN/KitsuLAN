@@ -54,3 +54,7 @@ config :kitsulan, :voice,
   api_key: "kitsulan",
   api_secret: "test-livekit-secret-0123456789abcdef",
   reconcile_interval_ms: 3_600_000
+
+# Кеш (Р311) — один на узел, а песочницы базы у параллельных тестов свои: выключен; его тесты включают на
+# время (`test/kitsulan/cache_test.exs`).
+config :kitsulan, Kitsulan.Cache, enabled: false

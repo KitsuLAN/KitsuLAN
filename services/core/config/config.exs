@@ -46,6 +46,13 @@ config :logger, :default_formatter,
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
+# Кеш в памяти (Р311, `Kitsulan.Cache`): ETS с двумя поколениями, смена поколения — раз в час; пределы
+# проверяются раз в 10 с.
+config :kitsulan, Kitsulan.Cache.Store,
+  gc_interval: :timer.hours(1),
+  max_size: 200_000,
+  gc_memory_check_interval: :timer.seconds(10)
+
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
 import_config "#{config_env()}.exs"
