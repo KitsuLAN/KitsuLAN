@@ -436,7 +436,7 @@ defmodule Kitsulan.Releases do
   defp enabled do
     if Instance.settings().public_files,
       do: :ok,
-      else: {:error, Error.new(:permission_denied, "публичные файлы на сервере выключены")}
+      else: {:error, Error.new(:failed_precondition, "публичные файлы на сервере выключены")}
   end
 
   defp guild(channel_id) do
