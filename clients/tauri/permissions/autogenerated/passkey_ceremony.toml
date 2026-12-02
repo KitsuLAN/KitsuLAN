@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-passkey-ceremony"
+description = "Enables the passkey_ceremony command without any pre-configured scope."
+commands.allow = ["passkey_ceremony"]
+
+[[permission]]
+identifier = "deny-passkey-ceremony"
+description = "Denies the passkey_ceremony command without any pre-configured scope."
+commands.deny = ["passkey_ceremony"]

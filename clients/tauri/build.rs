@@ -10,6 +10,9 @@ fn main() {
             "shortcuts_status",
             "shortcuts_recheck",
             "open_input_monitoring_settings",
+            "passkey_ceremony",
+            "passkey_reopen",
+            "passkey_cancel",
         ]),
     ))
     .expect("tauri-build");

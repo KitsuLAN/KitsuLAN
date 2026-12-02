@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Ключи доступа инстанса (Ш5.5, Р29, Р315): `GetInstanceInfo.instance.passkeys` — у инстанса есть имя в DNS
-// (по голому IP ключей нет); запоминается при обнаружении инстанса. В окне Tauri WebAuthn нет — мост
-// через системный браузер позже (Р315), там ключи спрятаны.
+// (по голому IP ключей нет); запоминается при обнаружении инстанса. В приложении Tauri ключ спрашивает
+// системный браузер — мост (Р331); он есть в окнах аккаунтов оболочки.
 
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import {insideTauri, passkeyBridgeActive} from '@app/kitsulan/passkey/BridgeAvailability';
 import {observable, runInAction} from 'mobx';
 
 const trimSlashes = (url: string): string => url.trim().replace(/\/+$/u, '');
@@ -18,17 +19,11 @@ export function rememberInstancePasskeys(instanceUrl: string, passkeys: boolean)
 	});
 }
 
-/** Клиент — внутри приложения Tauri (окно или фрейм аккаунта). */
-function insideTauri(): boolean {
-	try {
-		return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in (window.top ?? window);
-	} catch {
-		return false;
-	}
-}
-
-/** Можно ли здесь ключи доступа: инстанс текущей учётной записи их знает, и это не окно Tauri. */
+/**
+ * Можно ли здесь ключи доступа: инстанс текущей учётной записи их знает, и это не приложение Tauri
+ * без моста (окно вне оболочки).
+ */
 export function currentPasskeys(): boolean {
 	const api = RuntimeConfig.getSnapshotOrNull()?.apiEndpoint;
-	return api !== undefined && withPasskeys.has(trimSlashes(api)) && !insideTauri();
+	return api !== undefined && withPasskeys.has(trimSlashes(api)) && (!insideTauri() || passkeyBridgeActive());
 }

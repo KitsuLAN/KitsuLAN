@@ -25,6 +25,7 @@ import {InstanceChooser} from '@app/kitsulan/shell/InstanceChooser';
 import {AddInstanceForm, InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import {hasInstance, type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
+import shellPasskeys from '@app/kitsulan/shell/ShellPasskeys';
 import shellShortcuts from '@app/kitsulan/shell/ShellShortcuts';
 import {shellText} from '@app/kitsulan/shell/ShellText';
 import type {ShellTabSets} from '@app/kitsulan/shell/ShellTabSets';
@@ -146,6 +147,7 @@ export function KitsulanShell({
 			for (const [id, frame] of frames.current) {
 				if (frame.contentWindow !== event.source) continue;
 				if (shellShortcuts.receive(id, message)) return;
+				if (shellPasskeys.receive(id, message, post)) return;
 				if (message.type === 'ready') {
 					shellShortcuts.ready(id);
 					post(id, {type: 'visibility', visible: displayedRef.current.includes(id)});

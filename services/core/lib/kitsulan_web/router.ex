@@ -38,6 +38,25 @@ defmodule KitsulanWeb.Router do
     end
   end
 
+  # Страница ключа доступа для приложения Tauri (Р331): без cookie и форм, скрипт и стили — свои файлы
+  # (`/passkey/…`, `KitsulanWeb.Endpoint`); запрос приложения — после `#`, в Referer он не уйдёт.
+  pipeline :passkey_page do
+    plug :accepts, ["html"]
+
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" =>
+        "default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; " <>
+          "form-action 'none'; frame-ancestors 'none'",
+      "referrer-policy" => "no-referrer"
+    }
+  end
+
+  scope "/", KitsulanWeb do
+    pipe_through :passkey_page
+
+    get "/passkey", PasskeyController, :show
+  end
+
   # Служебное: жив ли инстанс и какая это сборка; готов ли он работать (Ш9б).
   scope "/", KitsulanWeb do
     get "/health", HealthController, :show

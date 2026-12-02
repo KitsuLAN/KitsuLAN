@@ -6,13 +6,16 @@
 //! аккаунтов не внедряются. Сочетания она пересылает окну аккаунта по `kitsulan.shell.v1` (Р272).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod passkey;
 mod shortcuts;
 
 use std::sync::Arc;
 
+use serde_json::Value;
 use shortcuts::engine::{Engine, ShellEvent, Status, SyncPayload};
 use tauri::ipc::Channel;
-use tauri::{Manager, State, WindowEvent};
+use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri_plugin_opener::OpenerExt;
 
 /// Получать события сочетаний и статус.
 #[tauri::command]
@@ -61,9 +64,63 @@ fn open_input_monitoring_settings() {
     }
 }
 
+/// Ключ доступа через системный браузер (Р315, Р331): открыть страницу `/passkey` сервера и ждать
+/// ответ ключа на одноразовом адресе `127.0.0.1`. Ошибка — код: `cancelled`, `expired`, `invalid`,
+/// `bad_answer`, `io`.
+#[tauri::command]
+async fn passkey_ceremony(
+    app: AppHandle,
+    page: String,
+    kind: String,
+    options: Value,
+) -> Result<Value, String> {
+    let bridge = app.state::<passkey::Bridge>();
+    let prepared = bridge
+        .prepare(&page, &kind, options)
+        .map_err(|failure| failure.code().to_owned())?;
+    let id = prepared.id;
+    if app
+        .opener()
+        .open_url(prepared.url.as_str(), None::<&str>)
+        .is_err()
+    {
+        bridge.finish(id);
+        return Err(passkey::Failure::Io.code().to_owned());
+    }
+    let outcome = tauri::async_runtime::spawn_blocking(move || prepared.wait())
+        .await
+        .unwrap_or(Err(passkey::Failure::Io));
+    app.state::<passkey::Bridge>().finish(id);
+    if outcome.is_ok()
+        && let Some(window) = app.get_webview_window("main")
+    {
+        // Ответ пришёл — человек возвращается из браузера в приложение.
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    outcome.map_err(|failure| failure.code().to_owned())
+}
+
+/// Открыть страницу идущей церемонии ещё раз: вкладку закрыли или потеряли.
+#[tauri::command]
+fn passkey_reopen(app: AppHandle) {
+    if let Some(url) = app.state::<passkey::Bridge>().current_url() {
+        let _ = app.opener().open_url(url.as_str(), None::<&str>);
+    }
+}
+
+/// Отменить идущую церемонию: `passkey_ceremony` вернёт `cancelled`.
+#[tauri::command]
+fn passkey_cancel(bridge: State<'_, passkey::Bridge>) {
+    bridge.cancel();
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .manage(Engine::new())
+        .manage(passkey::Bridge::default())
         .invoke_handler(tauri::generate_handler![
             shortcuts_listen,
             shortcuts_sync,
@@ -72,6 +129,9 @@ fn main() {
             shortcuts_status,
             shortcuts_recheck,
             open_input_monitoring_settings,
+            passkey_ceremony,
+            passkey_reopen,
+            passkey_cancel,
         ])
         .on_window_event(|window, event| {
             // Вернулись из Системных настроек — вдруг разрешение уже дали.

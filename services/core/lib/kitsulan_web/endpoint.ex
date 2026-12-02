@@ -24,6 +24,12 @@ defmodule KitsulanWeb.Endpoint do
     from: {:phoenix_live_view, "priv/static"},
     only: ~w(phoenix_live_view.min.js)
 
+  # Страница ключа доступа для приложения Tauri (Р331, `KitsulanWeb.PasskeyController`).
+  plug Plug.Static,
+    at: "/passkey",
+    from: {:kitsulan, "priv/static/passkey"},
+    only: ~w(passkey.js passkey.css)
+
   plug Plug.Static,
     at: "/",
     from: :kitsulan,
