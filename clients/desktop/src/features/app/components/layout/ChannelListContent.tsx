@@ -16,6 +16,7 @@ import {GenericChannelItem} from '@app/features/app/components/layout/GenericCha
 import {GuildDetachedBanner} from '@app/features/app/components/layout/GuildDetachedBanner';
 import {NullSpaceDropIndicator} from '@app/features/app/components/layout/NullSpaceDropIndicator';
 import {ScrollIndicatorOverlay} from '@app/features/app/components/layout/ScrollIndicatorOverlay';
+import {StageSidebarSummary} from '@app/features/app/components/layout/StageSidebarSummary';
 import {type DragItem, DragItemType, type DropResult} from '@app/features/app/components/layout/types/DndTypes';
 import {
 	shouldShowCategoryWhenHidingMutedChannels,
@@ -196,8 +197,7 @@ export const ChannelListContent = observer(({guild, scrollY, banner}: ChannelLis
 		);
 	});
 	const [activeDragItem, setActiveDragItem] = useState<DragItem | null>(null);
-	const clearActiveDragItem = useCallback(() => setActiveDragItem(null), []);
-	useStaleDragRecovery(isDraggingAnything || activeDragItem != null, clearActiveDragItem);
+	useStaleDragRecovery(isDraggingAnything);
 	const scrollerRef = useRef<ScrollerHandle>(null);
 	const showIntegratedBanner = banner.collapsible;
 	const channelGroupsContainerRef = useRef<HTMLDivElement | null>(null);
@@ -746,6 +746,9 @@ export const ChannelListContent = observer(({guild, scrollY, banner}: ChannelLis
 										return (
 											<React.Fragment key={ch.id}>
 												{channelRow}
+												{!group.isCollapsed && ch.isStage() && (
+													<StageSidebarSummary channel={ch} data-flx="app.channel-list-content.stage-sidebar-summary" />
+												)}
 												{!group.isCollapsed && (
 													<VoiceParticipantsList
 														guild={guild}

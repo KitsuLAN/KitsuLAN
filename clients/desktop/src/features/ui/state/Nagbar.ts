@@ -12,7 +12,7 @@ interface NagbarSettings {
 	pushNotificationDismissed: boolean;
 	desktopNotificationDismissed: boolean;
 	desktopDownloadDismissed: boolean;
-	androidAppDismissed: boolean;
+	mobileAppDismissed: boolean;
 	pendingBulkDeletionDismissed: Record<string, boolean>;
 	invitesDisabledDismissed: Record<string, boolean>;
 	guildMfaRequirementDismissed: Record<string, boolean>;
@@ -32,7 +32,7 @@ export class Nagbar implements NagbarSettings {
 	pushNotificationDismissed = false;
 	desktopNotificationDismissed = false;
 	desktopDownloadDismissed = false;
-	androidAppDismissed = false;
+	mobileAppDismissed = false;
 	pendingBulkDeletionDismissed: Record<string, boolean> = {};
 	invitesDisabledDismissed: Record<string, boolean> = {};
 	guildMfaRequirementDismissed: Record<string, boolean> = {};
@@ -56,7 +56,7 @@ export class Nagbar implements NagbarSettings {
 				'pushNotificationDismissed',
 				'desktopNotificationDismissed',
 				'desktopDownloadDismissed',
-				'androidAppDismissed',
+				'mobileAppDismissed',
 				'pendingBulkDeletionDismissed',
 				'invitesDisabledDismissed',
 				'guildMfaRequirementDismissed',
@@ -68,7 +68,9 @@ export class Nagbar implements NagbarSettings {
 				pushNotification: s.pushNotificationDismissed,
 				desktopNotification: s.desktopNotificationDismissed,
 				desktopDownload: s.desktopDownloadDismissed,
-				androidApp: s.androidAppDismissed,
+				mobileApp: s.mobileAppDismissed,
+				iosApp: s.mobileAppDismissed,
+				androidApp: s.mobileAppDismissed,
 				guildMembershipCta: s.guildMembershipCtaDismissed,
 				pendingBulkDeletion: {...s.pendingBulkDeletionDismissed},
 				invitesDisabled: {...s.invitesDisabledDismissed},
@@ -80,7 +82,7 @@ export class Nagbar implements NagbarSettings {
 				s.pushNotificationDismissed = m.pushNotification;
 				s.desktopNotificationDismissed = m.desktopNotification;
 				s.desktopDownloadDismissed = m.desktopDownload;
-				s.androidAppDismissed = m.androidApp;
+				s.mobileAppDismissed = m.mobileApp || m.iosApp || m.androidApp;
 				s.guildMembershipCtaDismissed = m.guildMembershipCta;
 				s.pendingBulkDeletionDismissed = {...m.pendingBulkDeletion};
 				s.invitesDisabledDismissed = {...m.invitesDisabled};

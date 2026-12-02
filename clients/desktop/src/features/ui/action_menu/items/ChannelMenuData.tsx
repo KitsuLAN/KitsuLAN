@@ -79,7 +79,7 @@ import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {channelPath} from '@app/kitsulan/shell/FrameTabs';
 import {useShellTabGroup} from '@app/kitsulan/shell/ShellTabMenu';
 import {ME} from '@fluxer/constants/src/AppConstants';
-import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {ChannelTypes, isGuildVoiceLikeChannelType, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {MegaphoneSimpleIcon} from '@phosphor-icons/react';
@@ -151,7 +151,7 @@ interface ChannelMenuState {
 
 function getChannelMenuState(channel: Channel, guild: Guild | undefined): ChannelMenuState {
 	const isTextChannel = channel.type === ChannelTypes.GUILD_TEXT || channel.type === ChannelTypes.GUILD_ANNOUNCEMENT;
-	const isVoiceChannel = channel.type === ChannelTypes.GUILD_VOICE;
+	const isVoiceChannel = isGuildVoiceLikeChannelType(channel.type);
 	const isLinkChannel = channel.type === ChannelTypes.GUILD_LINK;
 	const settingsGuildId = guild?.id ?? null;
 	const channelOverride = UserGuildSettings.getChannelOverride(settingsGuildId, channel.id);

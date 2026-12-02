@@ -6,7 +6,6 @@ import {
 	type NagbarState,
 	NagbarType,
 } from '@app/features/app/components/layout/app_layout/AppLayoutTypes';
-import {useAndroidAppNagbarStarted} from '@app/features/app/components/layout/app_layout/nagbars/AndroidAppNagbarSchedule';
 import {
 	useInstanceNoticeRefresh,
 	useVisibleInstanceNotice,
@@ -21,7 +20,6 @@ import Authentication from '@app/features/auth/state/Authentication';
 import Channels from '@app/features/channel/state/Channels';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import * as NotificationUtils from '@app/features/notification/utils/NotificationUtils';
-import {isIOSMobileOrTabletUserAgent} from '@app/features/platform/notifications/NotificationAlertOptions';
 import StreamerMode from '@app/features/streamer_mode/state/StreamerMode';
 import WindowsFont, {WINDOWS_FONT_CHANGED_AT_MS} from '@app/features/theme/state/WindowsFont';
 import ThemeSettingsState from '@app/features/theme_settings/state/ThemeSettingsState';
@@ -123,12 +121,10 @@ export const useNagbarConditions = (): NagbarConditions => {
 	// KitsuLAN: загрузка приложений — своими ссылками с оболочкой Tauri (Ш5.5).
 	const canShowDesktopDownload =
 		KitsulanCapabilities.appDownloads && isDesktopBrowser && syncedDismissalsLoaded && !nagbarState.desktopDownloadDismissed;
-	const androidAppNagbarStarted = useAndroidAppNagbarStarted();
-	const canShowAndroidApp = (() => {
+	const canShowMobileApp = (() => {
 		if (!KitsulanCapabilities.appDownloads) return false;
 		if (hasBrokenElectronNativeContext) return false;
-		if (isIOSMobileOrTabletUserAgent(navigator.userAgent, navigator.maxTouchPoints)) return false;
-		return androidAppNagbarStarted && syncedDismissalsLoaded && !nagbarState.androidAppDismissed;
+		return syncedDismissalsLoaded && !nagbarState.mobileAppDismissed;
 	})();
 	const canShowGuildMembershipCta = (() => {
 		if (!user) return false;
@@ -238,7 +234,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 		canShowAccountLimited,
 		canShowDesktopNotification,
 		canShowDesktopDownload,
-		canShowAndroidApp,
+		canShowMobileApp,
 		canShowGuildMembershipCta,
 		canShowVoiceSessionRestore,
 		needsTermsAcceptance,
@@ -325,9 +321,9 @@ export const useActiveNagbars = (conditions: NagbarConditions): Array<NagbarStat
 				dismissible: true,
 			},
 			{
-				type: NagbarType.ANDROID_APP,
+				type: NagbarType.MOBILE_APP,
 				priority: 7.5,
-				visible: conditions.canShowAndroidApp,
+				visible: conditions.canShowMobileApp,
 				dismissible: true,
 			},
 			{

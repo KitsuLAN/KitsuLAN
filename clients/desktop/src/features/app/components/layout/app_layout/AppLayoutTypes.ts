@@ -15,7 +15,7 @@ export const NagbarType = {
 	ACCOUNT_LIMITED: 'account-limited',
 	DESKTOP_NOTIFICATION: 'desktop-notification',
 	DESKTOP_DOWNLOAD: 'desktop-download',
-	ANDROID_APP: 'android-app',
+	MOBILE_APP: 'mobile-app',
 	GUILD_MEMBERSHIP_CTA: 'guild-membership-cta',
 	VOICE_SESSION_RESTORE: 'voice-session-restore',
 	TERMS_ACCEPTANCE: 'terms-acceptance',
@@ -51,7 +51,7 @@ export interface NagbarConditions {
 	canShowAccountLimited: boolean;
 	canShowDesktopNotification: boolean;
 	canShowDesktopDownload: boolean;
-	canShowAndroidApp: boolean;
+	canShowMobileApp: boolean;
 	canShowGuildMembershipCta: boolean;
 	canShowVoiceSessionRestore: boolean;
 	needsTermsAcceptance: boolean;

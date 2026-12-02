@@ -18,6 +18,7 @@ import {ThreadCreatedMessage, ThreadStarterMessage} from '@app/features/threads/
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 // KitsuLAN: версия релиза (Р307).
 import {ReleaseMessage} from '@app/kitsulan/releases/ReleaseMessage';
+import {StageSystemMessage} from '@app/features/voice/components/stage/StageSystemMessage';
 import {MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import type React from 'react';
 
@@ -99,6 +100,17 @@ export function getMessageComponent(message: Message, _channel: Channel): React.
 				/>
 			) : (
 				<UnknownMessage data-flx="messaging.message-component-utils.get-message-component.unknown-message--4" />
+			);
+		case MessageTypes.STAGE_START:
+		case MessageTypes.STAGE_END:
+		case MessageTypes.STAGE_SPEAKER:
+		case MessageTypes.STAGE_RAISE_HAND:
+		case MessageTypes.STAGE_TOPIC:
+			return (
+				<StageSystemMessage
+					message={message}
+					data-flx="messaging.message-component-utils.get-message-component.stage-system-message"
+				/>
 			);
 		case MessageTypes.DEFAULT:
 		case MessageTypes.REPLY:
