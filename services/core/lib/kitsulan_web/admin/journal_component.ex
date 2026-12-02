@@ -134,6 +134,7 @@ defmodule KitsulanWeb.Admin.JournalComponent do
   defp target_label("instance_home", _id), do: t(:target_instance_home)
   defp target_label("placement_policy", _id), do: t(:target_placement_policy)
   defp target_label("files_node", _id), do: t(:target_files_node)
+  defp target_label("device", _id), do: t(:target_device)
   defp target_label(kind, _id), do: kind
 
   # «Было → стало» — `[было, стало]`; другое — как записано.

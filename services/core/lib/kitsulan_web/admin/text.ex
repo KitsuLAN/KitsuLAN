@@ -262,6 +262,7 @@ defmodule KitsulanWeb.Admin.Text do
     target_instance_home: "главная инстанса",
     target_placement_policy: "правила размещения файлов",
     target_files_node: "узел Kitsunebi",
+    target_device: "устройство",
 
     # Файлы
     files_page_intro:

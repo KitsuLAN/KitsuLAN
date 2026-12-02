@@ -115,10 +115,12 @@ defmodule KitsulanWeb.Rpc.LoginHandoffFlowTest do
     assert event.approved_by_device_id != 0
     assert {_approver, :timeout} = next_ephemeral(approver, :new_login, 300)
 
-    assert [%{kind: "user.login_handoff", target_id: target}] =
+    # Журнал: кто впустил какое устройство — без адреса и имени устройства (Р149).
+    assert [%{target_kind: "device", target_id: target} = entry] =
              Audit.entries(:instance) |> Enum.filter(&(&1.kind == "user.login_handoff"))
 
-    assert target == ctx.user_id
+    assert target == session.device_id
+    refute inspect(entry) =~ info.remote_ip
   end
 
   test "подтвердить можно только после сведений и только тому, кто смотрел их последним", ctx do
