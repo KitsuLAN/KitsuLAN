@@ -219,5 +219,163 @@ defmodule Kitsulan.Repo.Migrations.ChannelStreamFunctions do
       """,
       "DROP FUNCTION delete_messages(bigint, bigint[])"
     )
+
+    # Изменилось сообщение без правки текста: следующий pts и `upsert` в журнале.
+    execute(
+      """
+      CREATE FUNCTION touch_message(p_channel bigint, p_id bigint) RETURNS bigint LANGUAGE plpgsql AS $$
+      DECLARE v_pts bigint;
+      BEGIN
+        UPDATE channel_states s SET pts = s.pts + 1 WHERE s.channel_id = p_channel RETURNING s.pts INTO v_pts;
+        INSERT INTO channel_changes (channel_id, pts, op, message_ids, inserted_at)
+        VALUES (p_channel, v_pts, 1, ARRAY[p_id], now());
+        RETURN v_pts;
+      END $$
+      """,
+      "DROP FUNCTION touch_message(bigint, bigint)"
+    )
+
+    # Ключ реакции: свой эмодзи сообщества (`p_custom_id`, Р292) — одна реакция на id; если он уже стоит
+    # у сообщения под прежним именем — тот ключ.
+    execute(
+      """
+      CREATE FUNCTION reaction_key(p_channel bigint, p_id bigint, p_emoji text, p_custom_id bigint)
+        RETURNS text LANGUAGE sql STABLE AS $$
+        SELECT coalesce(
+          (SELECT c.emoji FROM message_reaction_counts c
+           WHERE p_custom_id IS NOT NULL AND c.channel_id = p_channel AND c.message_id = p_id
+             AND c.emoji LIKE '<%:' || p_custom_id || '>'
+           ORDER BY c.first_at LIMIT 1),
+          p_emoji)
+      $$
+      """,
+      "DROP FUNCTION reaction_key(bigint, bigint, text, bigint)"
+    )
+
+    # Реакция человека (Р75): поставить (`p_add`) или снять. Ответ — `not_found` (сообщения нет),
+    # `unchanged` (уже стоит / не стояла), `limit` (новый эмодзи сверх `p_max` разных) или `changed` — с
+    # ключом эмодзи, сколько им теперь и pts. Сводку ведёт триггер `message_reactions`.
+    execute(
+      """
+      CREATE FUNCTION react(p_channel bigint, p_id bigint, p_user bigint, p_emoji text,
+          p_custom_id bigint, p_add boolean, p_max int)
+        RETURNS TABLE (status text, emoji text, reaction_count int, message_pts bigint)
+        LANGUAGE plpgsql
+        AS $$
+        DECLARE v_key text; v_count int;
+        BEGIN
+          PERFORM 1 FROM messages m WHERE m.channel_id = p_channel AND m.id = p_id;
+          IF NOT FOUND THEN
+            RETURN QUERY SELECT 'not_found', p_emoji, 0, 0::bigint;
+            RETURN;
+          END IF;
+
+          v_key := reaction_key(p_channel, p_id, p_emoji, p_custom_id);
+
+          IF p_add THEN
+            IF EXISTS (SELECT 1 FROM message_reactions r
+                       WHERE r.channel_id = p_channel AND r.message_id = p_id AND r.user_id = p_user
+                         AND r.emoji = v_key) THEN
+              RETURN QUERY SELECT 'unchanged', v_key, 0, 0::bigint;
+              RETURN;
+            END IF;
+
+            IF NOT EXISTS (SELECT 1 FROM message_reaction_counts c
+                           WHERE c.channel_id = p_channel AND c.message_id = p_id AND c.emoji = v_key)
+               AND (SELECT count(*) FROM message_reaction_counts c
+                    WHERE c.channel_id = p_channel AND c.message_id = p_id) >= p_max THEN
+              RETURN QUERY SELECT 'limit', v_key, 0, 0::bigint;
+              RETURN;
+            END IF;
+
+            INSERT INTO message_reactions (channel_id, message_id, user_id, emoji, inserted_at)
+            VALUES (p_channel, p_id, p_user, v_key, clock_timestamp());
+          ELSE
+            DELETE FROM message_reactions r
+            WHERE r.channel_id = p_channel AND r.message_id = p_id AND r.user_id = p_user
+              AND r.emoji = v_key;
+
+            IF NOT FOUND THEN
+              RETURN QUERY SELECT 'unchanged', v_key, 0, 0::bigint;
+              RETURN;
+            END IF;
+          END IF;
+
+          SELECT c.count INTO v_count FROM message_reaction_counts c
+          WHERE c.channel_id = p_channel AND c.message_id = p_id AND c.emoji = v_key;
+
+          RETURN QUERY SELECT 'changed', v_key, coalesce(v_count, 0), touch_message(p_channel, p_id);
+        END $$
+      """,
+      "DROP FUNCTION react(bigint, bigint, bigint, text, bigint, boolean, int)"
+    )
+
+    # Снять все реакции сообщения (`p_emoji` NULL) или все одним эмодзи (Р294). Ответ — как у `react`,
+    # без `limit`.
+    execute(
+      """
+      CREATE FUNCTION clear_reactions(p_channel bigint, p_id bigint, p_emoji text, p_custom_id bigint)
+        RETURNS TABLE (status text, emoji text, message_pts bigint)
+        LANGUAGE plpgsql
+        AS $$
+        DECLARE v_key text;
+        BEGIN
+          PERFORM 1 FROM messages m WHERE m.channel_id = p_channel AND m.id = p_id;
+          IF NOT FOUND THEN
+            RETURN QUERY SELECT 'not_found', p_emoji, 0::bigint;
+            RETURN;
+          END IF;
+
+          v_key := CASE WHEN p_emoji IS NOT NULL THEN reaction_key(p_channel, p_id, p_emoji, p_custom_id) END;
+
+          DELETE FROM message_reactions r
+          WHERE r.channel_id = p_channel AND r.message_id = p_id AND (v_key IS NULL OR r.emoji = v_key);
+
+          IF NOT FOUND THEN
+            RETURN QUERY SELECT 'unchanged', v_key, 0::bigint;
+            RETURN;
+          END IF;
+
+          RETURN QUERY SELECT 'changed', v_key, touch_message(p_channel, p_id);
+        END $$
+      """,
+      "DROP FUNCTION clear_reactions(bigint, bigint, text, bigint)"
+    )
+
+    # Закрепить (`p_pin`) или открепить (Р75). Ответ — `not_found`, `unchanged` (уже так), `limit`
+    # (в канале уже `p_max` закреплённых) или `changed` — с временем закрепа и pts.
+    execute(
+      """
+      CREATE FUNCTION pin_message(p_channel bigint, p_id bigint, p_pin boolean, p_max int)
+        RETURNS TABLE (status text, pinned_at timestamptz, message_pts bigint)
+        LANGUAGE plpgsql
+        AS $$
+        DECLARE v_pinned timestamptz; v_at timestamptz;
+        BEGIN
+          SELECT m.pinned_at INTO v_pinned FROM messages m WHERE m.channel_id = p_channel AND m.id = p_id;
+          IF NOT FOUND THEN
+            RETURN QUERY SELECT 'not_found', NULL::timestamptz, 0::bigint;
+            RETURN;
+          END IF;
+
+          IF (v_pinned IS NOT NULL) = p_pin THEN
+            RETURN QUERY SELECT 'unchanged', v_pinned, 0::bigint;
+            RETURN;
+          END IF;
+
+          IF p_pin AND (SELECT count(*) FROM messages m
+                        WHERE m.channel_id = p_channel AND m.pinned_at IS NOT NULL) >= p_max THEN
+            RETURN QUERY SELECT 'limit', NULL::timestamptz, 0::bigint;
+            RETURN;
+          END IF;
+
+          v_at := CASE WHEN p_pin THEN clock_timestamp() END;
+          UPDATE messages m SET pinned_at = v_at WHERE m.channel_id = p_channel AND m.id = p_id;
+
+          RETURN QUERY SELECT 'changed', v_at, touch_message(p_channel, p_id);
+        END $$
+      """,
+      "DROP FUNCTION pin_message(bigint, bigint, boolean, int)"
+    )
   end
 end
