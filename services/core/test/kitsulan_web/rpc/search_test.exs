@@ -314,7 +314,8 @@ defmodule KitsulanWeb.Rpc.SearchTest do
           {%{text: "сервер", sort: :relevance}, false},
           {%{has: [:file], author_ids: [ctx.owner_id], pinned: true}, false},
           {%{text: "сервер", mention_user_ids: [ctx.user_id]}, true},
-          {%{text: "сервер", exclude_mention_user_ids: [ctx.user_id]}, false}
+          {%{text: "сервер", exclude_mention_user_ids: [ctx.user_id]}, false},
+          {%{filenames: ["modpack"], exclude_extensions: ["zip"]}, true}
         ] do
       plan = plan(channels, fields, generic)
       assert plan =~ "ParadeDB", "#{inspect(fields)}: #{plan}"
