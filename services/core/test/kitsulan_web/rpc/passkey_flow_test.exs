@@ -107,6 +107,18 @@ defmodule KitsulanWeb.Rpc.PasskeyFlowTest do
     assert {:error, "permission_denied", _, _} =
              call(conn, @identity, "RegisterPasskey", request, token: ctx.user)
 
+    # Без имени — отказ у поля: своего имени ядро не придумывает; вызов не тратится.
+    assert {:error, "invalid_argument", %{field_violations: [violation]}, _} =
+             call(
+               conn,
+               @identity,
+               "RegisterPasskey",
+               %{request | label: "  ", confirmation: {:password, "пароль-лисы"}},
+               token: ctx.user
+             )
+
+    assert {violation.field, violation.reason} == {"label", :FIELD_REASON_REQUIRED}
+
     assert {:ok, %{credential: credential}} =
              call(
                conn,
@@ -356,6 +368,17 @@ defmodule KitsulanWeb.Rpc.PasskeyFlowTest do
                "RenamePasskey",
                %Id.RenamePasskeyRequest{credential_id: id, label: "Чужой"},
                token: ctx.owner
+             )
+
+    # Пустое имя не стирает старое — отказ у поля.
+    assert {:error, "invalid_argument", %{field_violations: [%{reason: :FIELD_REASON_REQUIRED}]},
+            _} =
+             call(
+               conn,
+               @identity,
+               "RenamePasskey",
+               %Id.RenamePasskeyRequest{credential_id: id, label: ""},
+               token: ctx.user
              )
 
     signed = SoftPasskey.assert(key, confirm_options(conn, ctx.user).challenge, count: 1)

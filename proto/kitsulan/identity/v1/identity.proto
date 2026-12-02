@@ -661,7 +661,9 @@ message RegisterPasskeyRequest {
   bytes challenge = 1;
   bytes client_data_json = 2;
   bytes attestation_object = 3;
-  // Имя ключа для списка: «Телефон», «YubiKey»; до 64 символов.
+  // Имя ключа для списка: «Телефон», «YubiKey»; обязательно, до 64 символов.
+  // Своего имени по умолчанию ядро не даёт: клиент спрашивает его у человека
+  // или предлагает своё на языке интерфейса.
   string label = 4;
   // Подтверждение: текущий пароль или другой свой ключ.
   oneof confirmation {
@@ -676,6 +678,7 @@ message RegisterPasskeyResponse {
 
 message RenamePasskeyRequest {
   fixed64 credential_id = 1;
+  // Обязательно, до 64 символов.
   string label = 2;
 }
 
