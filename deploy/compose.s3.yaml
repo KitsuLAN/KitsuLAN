@@ -1,0 +1,25 @@
+# Файлы в S3 (Р345): шарды Kitsunebi — объекты корзины, индекс копирует в неё же Litestream из образа
+# узла; диск узла — приёмка и кеш. Подойдёт любое хранилище, совместимое с S3 (AWS, Garage, MinIO, Ceph,
+# Yandex Object Storage). Поверх deploy/compose.yaml (и compose.cluster.yaml, если он есть):
+#
+#   docker compose -f deploy/compose.yaml -f deploy/compose.s3.yaml up -d
+#
+# Переменные — в deploy/.env. Старые файлы с диска переносятся командой из deploy/README.md («Файлы в
+# S3»), узел работает и во время переноса.
+
+services:
+  kitsunebi:
+    environment:
+      KITSUNEBI_S3_BUCKET: ${KITSUNEBI_S3_BUCKET:?нет KITSUNEBI_S3_BUCKET — корзина S3}
+      KITSUNEBI_S3_ENDPOINT: ${KITSUNEBI_S3_ENDPOINT:?нет KITSUNEBI_S3_ENDPOINT — адрес хранилища S3}
+      KITSUNEBI_S3_ACCESS_KEY_ID: ${KITSUNEBI_S3_ACCESS_KEY_ID:?нет KITSUNEBI_S3_ACCESS_KEY_ID}
+      KITSUNEBI_S3_SECRET_ACCESS_KEY: ${KITSUNEBI_S3_SECRET_ACCESS_KEY:?нет KITSUNEBI_S3_SECRET_ACCESS_KEY}
+      KITSUNEBI_S3_REGION: ${KITSUNEBI_S3_REGION:-us-east-1}
+      # Префикс ключей в корзине: шарды — `<префикс>shards/`, индекс — `<префикс>index`.
+      KITSUNEBI_S3_PREFIX: ${KITSUNEBI_S3_PREFIX:-}
+      # `false` — корзина в имени хоста (как у AWS), по умолчанию — в пути адреса.
+      KITSUNEBI_S3_PATH_STYLE: ${KITSUNEBI_S3_PATH_STYLE:-true}
+      # Сколько байтов кусков держать в корзине (пусто — без предела; бюджет из панели главнее) и кеш
+      # прочитанных кусков на диске (пусто — 1 ГиБ).
+      KITSUNEBI_S3_BUDGET_BYTES: ${KITSUNEBI_S3_BUDGET_BYTES:-}
+      KITSUNEBI_CACHE_BYTES: ${KITSUNEBI_CACHE_BYTES:-}

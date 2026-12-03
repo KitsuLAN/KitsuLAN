@@ -39,6 +39,8 @@ cp -a "$target/core/." /core/
 echo "восстановление: Kitsunebi"
 rm -rf /kitsunebi/shards
 rm -f /kitsunebi/index.sqlite3 /kitsunebi/index.sqlite3-wal /kitsunebi/index.sqlite3-shm /kitsunebi/.backup-hold
+# Учёт Litestream (файлы в S3, Р345) — от прежней базы: с восстановленной копия начнётся заново.
+rm -rf /kitsunebi/.index.sqlite3-litestream
 cp -a "$target/kitsunebi/shards" /kitsunebi/shards
 cp "$target/work/kitsunebi-index.sqlite3" /kitsunebi/index.sqlite3
 # Владелец — пользователь узла (как у каталога данных).
