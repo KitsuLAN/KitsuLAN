@@ -1,0 +1,69 @@
+# Голосовой узел KitsuLAN (Р341): LiveKit на сервере друга. Звонки сервера KitsuLAN идут на этот узел,
+# если он ближе людям в звонке или закреплён за каналом. Узел ничего не хранит: ни переписки, ни
+# учётных записей — только идущие звонки.
+#
+#   deploy/voice-node/setup.sh <код настройки из панели администратора>
+#   docker compose -f deploy/voice-node/compose.yaml up -d
+#
+# Наружу открыть: 80/TCP (ACME) и 443/TCP — край (сигналинг, Server API для ядра, TURN/TLS), 7881/TCP,
+# 7882/UDP и 3478/UDP — медиа и TURN. Без 443 и 80 (узел в своей сети, проверка на одной машине) —
+# только служба `livekit`: `up -d livekit`, адрес узла — `http://адрес:7880` (порт — на всех адресах,
+# `KITSULAN_LIVEKIT_BIND`).
+
+name: kitsulan-voice
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    entrypoint: ["/bin/sh", "/etc/kitsulan/livekit-start.sh"]
+    environment:
+      KITSULAN_CORE_URL: ${KITSULAN_CORE_URL:?нет KITSULAN_CORE_URL — запустите deploy/voice-node/setup.sh}
+      KITSULAN_NODE_KEY: ${KITSULAN_NODE_KEY:?нет ключа узла — запустите deploy/voice-node/setup.sh}
+      KITSULAN_NODE_SECRET: ${KITSULAN_NODE_SECRET:?нет секрета узла — запустите deploy/voice-node/setup.sh}
+      KITSULAN_VOICE_NODE_IP: ${KITSULAN_VOICE_NODE_IP:?нет KITSULAN_VOICE_NODE_IP — адреса для медиа}
+      KITSULAN_TURN_HOST: ${KITSULAN_TURN_HOST:-}
+      KITSULAN_TLS: ${KITSULAN_TLS:-auto}
+      KITSULAN_RTC_TCP_PORT: ${KITSULAN_RTC_TCP_PORT:-7881}
+      KITSULAN_RTC_UDP_PORT: ${KITSULAN_RTC_UDP_PORT:-7882}
+      KITSULAN_TURN_UDP_PORT: ${KITSULAN_TURN_UDP_PORT:-3478}
+    volumes:
+      - ./start.sh:/etc/kitsulan/livekit-start.sh:ro
+    ports:
+      - "${KITSULAN_LIVEKIT_BIND:-127.0.0.1}:${KITSULAN_LIVEKIT_PORT:-7880}:7880"
+      - "${KITSULAN_RTC_TCP_PORT:-7881}:${KITSULAN_RTC_TCP_PORT:-7881}/tcp"
+      - "${KITSULAN_RTC_UDP_PORT:-7882}:${KITSULAN_RTC_UDP_PORT:-7882}/udp"
+      - "${KITSULAN_TURN_UDP_PORT:-3478}:${KITSULAN_TURN_UDP_PORT:-3478}/udp"
+    restart: unless-stopped
+    logging: *logging
+
+  # Край узла (Angie, `deploy/edge` с KITSULAN_EDGE_ROLE=voice-node): HTTPS на 443 по KITSULAN_HOST —
+  # имя в DNS или публичный IP, сертификат ACME; TURN/TLS — если задан KITSULAN_TURN_HOST.
+  edge:
+    build:
+      context: ../edge
+    environment:
+      KITSULAN_EDGE_ROLE: voice-node
+      KITSULAN_HOST: ${KITSULAN_HOST:?нет KITSULAN_HOST — имени или адреса узла}
+      KITSULAN_TLS: ${KITSULAN_TLS:-auto}
+      KITSULAN_TURN_HOST: ${KITSULAN_TURN_HOST:-}
+      KITSULAN_ACME_DIRECTORY: ${KITSULAN_ACME_DIRECTORY:-}
+      KITSULAN_ACME_EMAIL: ${KITSULAN_ACME_EMAIL:-}
+      KITSULAN_VOICE_NODE_IP: ${KITSULAN_VOICE_NODE_IP:-}
+    volumes:
+      - edge:/var/lib/angie
+    ports:
+      - "${KITSULAN_HTTP_PORT:-80}:80"
+      - "${KITSULAN_HTTPS_PORT:-443}:443/tcp"
+    depends_on:
+      - livekit
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  edge:

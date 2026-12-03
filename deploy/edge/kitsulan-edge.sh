@@ -1,6 +1,8 @@
 #!/bin/sh
 # Запуск края KitsuLAN (Ш7б): режим сертификата по адресу сервера, конфиг Angie из angie.conf.in.
 #
+#   KITSULAN_EDGE_ROLE      core (по умолчанию) — край сервера KitsuLAN; voice-node — край голосового
+#                           узла друга (Р341, deploy/voice-node): всё — к LiveKit, конфиг voice-node.conf.in
 #   KITSULAN_HOST           имя или адрес сервера (по умолчанию localhost)
 #   KITSULAN_TLS            auto (по умолчанию) | acme | acme-ip | self
 #   KITSULAN_TURN_HOST      имя TURN (вторая DNS-запись) — TURN/TLS на 443; пусто — без него (Р146)
@@ -20,7 +22,14 @@ TURN_HOST="${KITSULAN_TURN_HOST:-}"
 DIRECTORY="${KITSULAN_ACME_DIRECTORY:-https://acme-v02.api.letsencrypt.org/directory}"
 EMAIL="${KITSULAN_ACME_EMAIL:-}"
 STATE=/var/lib/angie
-TEMPLATE=/etc/kitsulan-edge/angie.conf.in
+case "${KITSULAN_EDGE_ROLE:-core}" in
+  core) TEMPLATE=/etc/kitsulan-edge/angie.conf.in ;;
+  voice-node) TEMPLATE=/etc/kitsulan-edge/voice-node.conf.in ;;
+  *)
+    echo "kitsulan-edge: KITSULAN_EDGE_ROLE — core или voice-node, получено: $KITSULAN_EDGE_ROLE" >&2
+    exit 1
+    ;;
+esac
 CONFIG=/etc/angie/angie.conf
 
 log() { echo "kitsulan-edge: $*" >&2; }
