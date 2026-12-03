@@ -13,7 +13,11 @@ import '@app/app/globals.css';
 import '@app/features/theme/styles/generated/color-system.css';
 import '@app/features/theme/styles/generated/message-layout.css';
 import '@app/features/theme/styles/preflight.css';
+import {installPerfHook} from '@app/kitsulan/perf/PerfHook';
 import {isShellWindow} from '@app/kitsulan/shell/FrameProtocol';
+
+// KitsuLAN: крючок разбивки коммитов React для замеров (Р333) — до загрузки React; в обычной сборке пуст.
+installPerfHook();
 
 // KitsuLAN: верхнее окно вкладки — оболочка с колонкой инстансов, Fluxer живёт в её окнах по одному на
 // аккаунт (Ш5.3д, Р109). Оболочка грузится отдельным куском и Fluxer не тянет.

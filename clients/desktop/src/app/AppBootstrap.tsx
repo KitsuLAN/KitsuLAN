@@ -22,6 +22,7 @@ import {Logger} from '@app/features/platform/utils/AppLogger';
 import {loadLazyModule} from '@app/features/platform/utils/LazyModuleLoader';
 import {installSelfXssNotice} from '@app/features/platform/utils/SelfXssNotice';
 import {scheduleNonLatinScriptFaces} from '@app/features/theme/fonts/ScriptFontLoader';
+import {withPerfProfiler} from '@app/kitsulan/perf/PerfProfiler';
 import {frameInstanceUrl} from '@app/kitsulan/shell/FrameLink';
 import {i18n} from '@lingui/core';
 import {Trans} from '@lingui/react/macro';
@@ -63,33 +64,36 @@ function mountRoot(
 	const root = createRoot();
 	const render = (): void => {
 		root.render(
-			<>
-				<AppErrorBoundary
-					fallback={(error) => (
-						<AppI18nProvider i18n={i18n}>
-							<Suspense
-								fallback={
-									<button
-										type="button"
-										onClick={() => location.reload()}
-										data-flx="app.app-bootstrap.mount-root.button.reload"
-									>
-										<Trans>Reload app</Trans>
-									</button>
-								}
-							>
-								<ErrorFallback error={error ?? undefined} data-flx={`${dataFlxScope}.error-fallback`} />
-							</Suspense>
-						</AppI18nProvider>
+			// KitsuLAN: `<Profiler>` в профилирующей сборке для замеров (Р333); в обычной — без изменений.
+			withPerfProfiler(
+				<>
+					<AppErrorBoundary
+						fallback={(error) => (
+							<AppI18nProvider i18n={i18n}>
+								<Suspense
+									fallback={
+										<button
+											type="button"
+											onClick={() => location.reload()}
+											data-flx="app.app-bootstrap.mount-root.button.reload"
+										>
+											<Trans>Reload app</Trans>
+										</button>
+									}
+								>
+									<ErrorFallback error={error ?? undefined} data-flx={`${dataFlxScope}.error-fallback`} />
+								</Suspense>
+							</AppI18nProvider>
+						)}
+						data-flx={`${dataFlxScope}.app-error-boundary`}
+					>
+						{content}
+					</AppErrorBoundary>
+					{reveal === 'after-restored-paint' && RevealSignal !== undefined && (
+						<RevealSignal data-flx="app.app-bootstrap.mount-root.reveal-signal" />
 					)}
-					data-flx={`${dataFlxScope}.app-error-boundary`}
-				>
-					{content}
-				</AppErrorBoundary>
-				{reveal === 'after-restored-paint' && RevealSignal !== undefined && (
-					<RevealSignal data-flx="app.app-bootstrap.mount-root.reveal-signal" />
-				)}
-			</>,
+				</>,
+			),
 		);
 	};
 	if (reveal === 'after-restored-paint') {

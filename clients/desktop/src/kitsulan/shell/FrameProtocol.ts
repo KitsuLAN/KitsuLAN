@@ -94,7 +94,9 @@ export type FrameToShell =
 	  }
 	/** Открыть страницу церемонии `id` ещё раз или отменить её. */
 	| {readonly type: 'passkey-reopen'; readonly id: string}
-	| {readonly type: 'passkey-cancel'; readonly id: string};
+	| {readonly type: 'passkey-cancel'; readonly id: string}
+	/** Итог замеров клиента (Р333, только профилирующая сборка): оболочка Tauri пишет его в файл. */
+	| {readonly type: 'perf-report'; readonly json: string};
 
 /** Чат рядом в окне аккаунта: адрес вкладки и доля ширины (Р183). */
 export interface ChatPaneInfo {
