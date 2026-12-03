@@ -198,6 +198,10 @@ defmodule Kitsulan.Voice do
     # Предел берёт вызывающий (процесс места): процесс учёта не ходит в базу.
     do: GenServer.call(__MODULE__, {:claim, user_id, place, connection_id, max_participants()})
 
+  @doc "Сколько людей в голосе на инстансе (метрики, Р339)."
+  @spec participants() :: non_neg_integer()
+  def participants, do: GenServer.call(__MODULE__, :participants)
+
   @doc "Где человек в голосе: `{место, соединение}` или `nil`."
   @spec claimed(non_neg_integer()) :: {place(), non_neg_integer()} | nil
   def claimed(user_id), do: GenServer.call(__MODULE__, {:claimed, user_id})
@@ -360,6 +364,7 @@ defmodule Kitsulan.Voice do
           "#{identity} убран из #{room}"
       )
 
+      :telemetry.execute([:kitsulan, :voice, :video_over_ceiling], %{count: 1}, %{source: source})
       async(fn -> LiveKit.remove_participant(room, identity) end)
     end
 
@@ -417,6 +422,8 @@ defmodule Kitsulan.Voice do
 
   def handle_call({:claimed, user_id}, _from, state),
     do: {:reply, Map.get(state.claims, user_id), state}
+
+  def handle_call(:participants, _from, state), do: {:reply, map_size(state.claims), state}
 
   @impl true
   def handle_cast({:release, user_id, connection_id}, state) do

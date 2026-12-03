@@ -1,93 +1,187 @@
 defmodule KitsulanWeb.Telemetry do
+  @moduledoc """
+  Метрики ядра для Prometheus (Р339, по образцу шлюза Stoat): Peep копит события `:telemetry` в
+  памяти, Prometheus забирает их с отдельного порта `KITSULAN_METRICS_PORT` (`/metrics`). Порт
+  внутренний: в Compose не публикуется, край его не проксирует. Без порта метрики не отдаются.
+
+  - **VM** — память, очереди планировщиков, число процессов.
+  - **HTTP и RPC** — время по маршруту и по процедуре, ответы по статусу.
+  - **База и кеш** — время запросов и ожидания пула, попадания и промахи кеша (Р311).
+  - **Шлюз** — соединения и сессии, время Sync, исходы Resume.
+  - **Процессы** — сообществ, личных каналов, списков участников; люди в голосе и выкинутые за
+    видео сверх потолка.
+
+  VM, соединения, сессии, процессы и голос замеряет свой опросчик раз в 10 с (`measure/0`), уже
+  после старта Peep; опросчик `telemetry_poller` по умолчанию выключен (`config/config.exs`).
+  """
+
   use Supervisor
   import Telemetry.Metrics
 
-  def start_link(arg) do
-    Supervisor.start_link(__MODULE__, arg, name: __MODULE__)
-  end
+  @peep KitsulanWeb.Telemetry.Peep
+  @ms [peep_bucket_calculator: KitsulanWeb.Telemetry.Buckets]
+
+  def start_link(arg), do: Supervisor.start_link(__MODULE__, arg, name: __MODULE__)
 
   @impl true
   def init(_arg) do
-    children = [
-      # Telemetry poller will execute the given period measurements
-      # every 10_000ms. Learn more here: https://telemetry-metrics.hexdocs.pm
-      {:telemetry_poller, measurements: periodic_measurements(), period: 10_000}
-      # Add reporters as children of your supervision tree.
-      # {Telemetry.Metrics.ConsoleReporter, metrics: metrics()}
-    ]
+    children =
+      [
+        {Peep, name: @peep, metrics: metrics()},
+        {:telemetry_poller,
+         name: KitsulanWeb.Telemetry.Poller,
+         measurements: [
+           :memory,
+           :total_run_queue_lengths,
+           :system_counts,
+           {__MODULE__, :measure, []}
+         ],
+         period: 10_000}
+      ] ++ listener(Application.get_env(:kitsulan, :metrics, []))
 
     Supervisor.init(children, strategy: :one_for_one)
   end
 
+  @doc false
+  # `/metrics` на своём порту (`config :kitsulan, :metrics`): только он, остальное — 404.
+  def listener(config) do
+    case config[:port] do
+      nil ->
+        []
+
+      port ->
+        [
+          {Bandit,
+           plug: {Peep.Plug, peep_worker: @peep, on_unmatched_path: :halt},
+           scheme: :http,
+           ip: Keyword.get(config, :ip, {127, 0, 0, 1}),
+           port: port,
+           startup_log: false}
+        ]
+    end
+  end
+
   def metrics do
     [
-      # Phoenix Metrics
-      summary("phoenix.endpoint.start.system_time",
-        unit: {:native, :millisecond}
-      ),
-      summary("phoenix.endpoint.stop.duration",
-        unit: {:native, :millisecond}
-      ),
-      summary("phoenix.router_dispatch.start.system_time",
+      # VM
+      last_value("vm.memory.total", unit: :byte, description: "Память VM, байт"),
+      last_value("vm.memory.processes", unit: :byte, description: "Память процессов, байт"),
+      last_value("vm.memory.binary", unit: :byte, description: "Память двоичных данных, байт"),
+      last_value("vm.memory.ets", unit: :byte, description: "Память таблиц ETS, байт"),
+      last_value("vm.total_run_queue_lengths.total", description: "Очереди планировщиков"),
+      last_value("vm.total_run_queue_lengths.cpu", description: "Очереди планировщиков CPU"),
+      last_value("vm.total_run_queue_lengths.io", description: "Очереди планировщиков IO"),
+      last_value("vm.system_counts.process_count", description: "Процессов в VM"),
+      last_value("vm.system_counts.atom_count", description: "Атомов в VM"),
+      last_value("vm.system_counts.port_count", description: "Портов в VM"),
+
+      # HTTP и RPC
+      distribution("phoenix.router_dispatch.stop.duration",
         tags: [:route],
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        reporter_options: @ms,
+        description: "Время ответа по маршруту, мс"
       ),
-      summary("phoenix.router_dispatch.exception.duration",
+      counter("phoenix.router_dispatch.exception.count",
         tags: [:route],
-        unit: {:native, :millisecond}
+        description: "Упавшие запросы по маршруту"
       ),
-      summary("phoenix.router_dispatch.stop.duration",
-        tags: [:route],
-        unit: {:native, :millisecond}
+      distribution("kitsulan.rpc.stop.duration",
+        tags: [:procedure],
+        unit: {:native, :millisecond},
+        reporter_options: @ms,
+        description: "Время команды RPC, мс"
       ),
-      summary("phoenix.socket_connected.duration",
-        unit: {:native, :millisecond}
-      ),
-      sum("phoenix.socket_drain.count"),
-      summary("phoenix.channel_joined.duration",
-        unit: {:native, :millisecond}
-      ),
-      summary("phoenix.channel_handled_in.duration",
-        tags: [:event],
-        unit: {:native, :millisecond}
+      counter("kitsulan.rpc.stop.count",
+        tags: [:procedure, :status],
+        description: "Команды RPC по процедуре и статусу HTTP"
       ),
 
-      # Database Metrics
-      summary("kitsulan.repo.query.total_time",
+      # База и кеш
+      distribution("kitsulan.repo.query.total_time",
         unit: {:native, :millisecond},
-        description: "The sum of the other measurements"
+        reporter_options: @ms,
+        description: "Время запроса к базе, мс"
       ),
-      summary("kitsulan.repo.query.decode_time",
+      distribution("kitsulan.repo.query.queue_time",
         unit: {:native, :millisecond},
-        description: "The time spent decoding the data received from the database"
+        reporter_options: @ms,
+        description: "Ожидание соединения с базой, мс"
       ),
-      summary("kitsulan.repo.query.query_time",
+      counter("kitsulan.cache.hit.count", tags: [:kind], description: "Попадания в кеш"),
+      counter("kitsulan.cache.miss.count", tags: [:kind], description: "Промахи кеша"),
+      distribution("kitsulan.cache.load.duration",
+        tags: [:kind],
         unit: {:native, :millisecond},
-        description: "The time spent executing the query"
-      ),
-      summary("kitsulan.repo.query.queue_time",
-        unit: {:native, :millisecond},
-        description: "The time spent waiting for a database connection"
-      ),
-      summary("kitsulan.repo.query.idle_time",
-        unit: {:native, :millisecond},
-        description:
-          "The time the connection spent waiting before being checked out for the query"
+        reporter_options: @ms,
+        description: "Загрузка в кеш, мс"
       ),
 
-      # VM Metrics
-      summary("vm.memory.total", unit: {:byte, :kilobyte}),
-      summary("vm.total_run_queue_lengths.total"),
-      summary("vm.total_run_queue_lengths.cpu"),
-      summary("vm.total_run_queue_lengths.io")
+      # Шлюз
+      last_value("kitsulan.gateway.connections", description: "Соединения шлюза"),
+      last_value("kitsulan.gateway.sessions", description: "Сессии шлюза, с ждущими Resume"),
+      distribution("kitsulan.gateway.sync.stop.duration",
+        unit: {:native, :millisecond},
+        reporter_options: @ms,
+        description: "Sync: сессия и снимок Ready, мс"
+      ),
+      counter("kitsulan.gateway.resume.count",
+        tags: [:result],
+        description: "Resume: ok, invalid_seq, invalid"
+      ),
+
+      # Процессы и голос
+      last_value("kitsulan.processes.guilds", description: "Процессы сообществ"),
+      last_value("kitsulan.processes.direct", description: "Процессы личных каналов"),
+      last_value("kitsulan.processes.member_lists", description: "Процессы списков участников"),
+      last_value("kitsulan.voice.participants", description: "Людей в голосе"),
+      counter("kitsulan.voice.video_over_ceiling.count",
+        tags: [:source],
+        description: "Выкинуты из голоса за видео сверх потолка"
+      )
     ]
   end
 
-  defp periodic_measurements do
-    [
-      # A module, function and arguments to be invoked periodically.
-      # This function must call :telemetry.execute/3 and a metric must be added above.
-      # {KitsulanWeb, :count_users, []}
-    ]
+  @doc false
+  # Замер опросчика. Упавший замер опросчик выбрасывает насовсем, поэтому до старта процесса или
+  # без ответа — `nil`, его Peep пропускает.
+  def measure do
+    :telemetry.execute(
+      [:kitsulan, :gateway],
+      %{
+        connections: registry_count(KitsulanWeb.Gateway.Connections),
+        sessions: registry_count(KitsulanWeb.Gateway.Registry)
+      },
+      %{}
+    )
+
+    :telemetry.execute(
+      [:kitsulan, :processes],
+      %{
+        guilds: registry_count(Kitsulan.Guilds.Registry),
+        direct: registry_count(Kitsulan.Direct.Registry),
+        member_lists: children(Kitsulan.Guilds.MemberLists)
+      },
+      %{}
+    )
+
+    :telemetry.execute([:kitsulan, :voice], %{participants: voice_participants()}, %{})
   end
+
+  defp registry_count(name), do: if(Process.whereis(name), do: Registry.count(name))
+
+  defp children(name),
+    do: if(Process.whereis(name), do: DynamicSupervisor.count_children(name).active)
+
+  defp voice_participants do
+    if Process.whereis(Kitsulan.Voice), do: Kitsulan.Voice.participants()
+  catch
+    :exit, _ -> nil
+  end
+end
+
+defmodule KitsulanWeb.Telemetry.Buckets do
+  @moduledoc "Границы гистограмм времени, мс: от 1 мс до 10 с."
+  use Peep.Buckets.Custom,
+    buckets: [1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000]
 end

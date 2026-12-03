@@ -23,6 +23,18 @@ end
 config :kitsulan, KitsulanWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
+# Метрики для Prometheus (Р339, `KitsulanWeb.Telemetry`): `/metrics` на своём порту. В контейнере —
+# на всех адресах сети Compose (наружу порт не публикуется), вне его — только локально.
+case System.get_env("KITSULAN_METRICS_PORT", "") |> String.trim() do
+  "" ->
+    :ok
+
+  port ->
+    config :kitsulan, :metrics,
+      port: String.to_integer(port),
+      ip: if(config_env() == :prod, do: {0, 0, 0, 0, 0, 0, 0, 0}, else: {127, 0, 0, 1})
+end
+
 if node_id = System.get_env("KITSULAN_NODE_ID") do
   config :kitsulan, node_id: String.to_integer(node_id)
 end

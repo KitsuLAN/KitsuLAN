@@ -79,7 +79,16 @@ defmodule KitsulanWeb.Connect do
 
   def call(conn, _services), do: protocol_error(conn, 404, "unimplemented", "нет такой процедуры")
 
+  # Время и статус команды — в метрики по процедуре (Р339): процедура из известных сервисов, их число
+  # ограничено.
   defp serve(conn, module, rpc, procedure) do
+    :telemetry.span([:kitsulan, :rpc], %{procedure: procedure}, fn ->
+      conn = run(conn, module, rpc, procedure)
+      {conn, %{procedure: procedure, status: conn.status}}
+    end)
+  end
+
+  defp run(conn, module, rpc, procedure) do
     with :ok <- check_method(conn),
          :ok <- check_content_type(conn),
          :ok <- check_encoding(conn),
