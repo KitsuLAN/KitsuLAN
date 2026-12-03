@@ -70,7 +70,9 @@ defmodule Kitsulan.Application do
       # Start a worker by calling: Kitsulan.Worker.start_link(arg)
       # {Kitsulan.Worker, arg},
       # Start to serve requests, typically the last entry
-      KitsulanWeb.Endpoint
+      KitsulanWeb.Endpoint,
+      # Плавная остановка (Р343): при остановке уходит первым — выход из кластера, клиентам `Reconnect`.
+      Kitsulan.Cluster.Drain
     ]
 
     # See https://elixir.hexdocs.pm/Supervisor.html

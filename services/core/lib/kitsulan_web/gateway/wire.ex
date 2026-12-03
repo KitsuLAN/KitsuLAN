@@ -39,6 +39,10 @@ defmodule KitsulanWeb.Gateway.Wire do
   def heartbeat_ack, do: %GW.ServerFrame{kind: {:heartbeat_ack, %GW.HeartbeatAck{}}}
   def resumed, do: %GW.ServerFrame{kind: {:resumed, %GW.Resumed{}}}
 
+  @doc "Переподключиться через `delay_ms` (и случайную добавку клиента): узел останавливается (Р343)."
+  def reconnect(delay_ms),
+    do: %GW.ServerFrame{kind: {:reconnect, %GW.Reconnect{delay_ms: delay_ms}}}
+
   def invalid_session(resumable, identify_spread_ms) do
     %GW.ServerFrame{
       kind:
