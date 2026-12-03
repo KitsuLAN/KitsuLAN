@@ -65,6 +65,7 @@ import type {MenuGroupType, MenuItemType} from '@app/features/ui/menu_bottom_she
 import UserSettings from '@app/features/user/state/UserSettings';
 import TtsUtils from '@app/features/voice/utils/VoiceTtsUtils';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {COPY_SHORT_MESSAGE_LINK_DESCRIPTOR, copyShortMessageLink} from '@app/kitsulan/links/ShortLinkCopy';
 import {MessageStates, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -133,6 +134,8 @@ export const messageActionMenuItemIds = {
 	reportMessage: 'report_message',
 	copyMessage: 'copy_message',
 	copyMessageLink: 'message_copy_link',
+	// KitsuLAN: короткая ссылка на сообщение `/s/<код>` (Р340).
+	copyShortMessageLink: 'message_copy_short_link',
 	copyMessageId: 'message_copy_id',
 } as const;
 
@@ -375,6 +378,16 @@ export const useMessageActionMenuData = (
 					shortcut: (
 						<KeybindHint action="message_copy_link" data-flx="channel.message-action-menu.groups.keybind-hint--10" />
 					),
+				});
+				// KitsuLAN: рядом — короткая ссылка `/s/<код>` на то же сообщение (Р340).
+				utilityActions.push({
+					id: messageActionMenuItemIds.copyShortMessageLink,
+					icon: <CopyLinkIcon size={20} data-flx="channel.message-action-menu.groups.copy-short-link-icon" />,
+					label: i18n._(COPY_SHORT_MESSAGE_LINK_DESCRIPTOR),
+					onClick: () => {
+						copyShortMessageLink(message, i18n, channel);
+						onClose?.();
+					},
 				});
 			}
 			if (effectiveContent) {

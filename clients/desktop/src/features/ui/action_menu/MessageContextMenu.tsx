@@ -512,6 +512,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = observer(
 		const bookmarkMessageItem = itemById.get(ids.bookmarkMessage);
 		const markUnreadItem = itemById.get(ids.markUnread);
 		const copyMessageLinkItem = itemById.get(ids.copyMessageLink);
+		// KitsuLAN: короткая ссылка на сообщение (Р340).
+		const copyShortMessageLinkItem = itemById.get(ids.copyShortMessageLink);
 		const speakMessageItem = itemById.get(ids.speakMessage);
 		const suppressEmbedsItem = itemById.get(ids.suppressEmbeds);
 		const deleteItem = itemById.get(ids.deleteMessage);
@@ -615,6 +617,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = observer(
 					{bookmarkMessageItem && renderDataMenuItem(bookmarkMessageItem, 'bookmark-message')}
 					{markUnreadItem && renderDataMenuItem(markUnreadItem, 'mark-unread')}
 					{copyMessageLinkItem && renderDataMenuItem(copyMessageLinkItem, 'copy-message-link')}
+					{copyShortMessageLinkItem && renderDataMenuItem(copyShortMessageLinkItem, 'copy-short-message-link')}
 					{speakMessageItem && renderDataMenuItem(speakMessageItem, 'speak-message')}
 					{suppressEmbedsItem && renderDataMenuItem(suppressEmbedsItem, 'suppress-embeds')}
 				</MenuGroup>

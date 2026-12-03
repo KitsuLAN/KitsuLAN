@@ -12,9 +12,11 @@ import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 
 import {KeybindHint} from '@app/features/ui/keybind_hint/KeybindHint';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {currentExternalShortLinks} from '@app/kitsulan/instance/InstanceShortLinks';
+import {openShortLinkModal, SHORT_LINK_DESCRIPTOR} from '@app/kitsulan/links/ShortLinkModal';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {MicrophoneIcon, PaperclipIcon, UploadSimpleIcon} from '@phosphor-icons/react';
+import {LinkSimpleIcon, MicrophoneIcon, PaperclipIcon, UploadSimpleIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 
 const YOU_DO_NOT_HAVE_PERMISSION_TO_UPLOAD_FILES_DESCRIPTOR = msg({
@@ -145,6 +147,16 @@ export const TextareaPlusMenu = observer(
 						data-flx="channel.textarea.textarea-plus-menu.menu-item.send-voice-message"
 					>
 						{i18n._(SEND_VOICE_MESSAGE_DESCRIPTOR)}
+					</MenuItem>
+				)}
+				{/* KitsuLAN: короткая ссылка на чужой сайт — когда администратор их включил (Р340). */}
+				{currentExternalShortLinks() && (
+					<MenuItem
+						icon={<LinkSimpleIcon weight="bold" data-flx="channel.textarea.textarea-plus-menu.link-simple-icon" />}
+						onClick={openShortLinkModal}
+						data-flx="channel.textarea.textarea-plus-menu.menu-item.short-link"
+					>
+						{i18n._(SHORT_LINK_DESCRIPTOR)}
 					</MenuItem>
 				)}
 				<MenuItemSubmenu
