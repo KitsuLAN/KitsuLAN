@@ -69,7 +69,9 @@ defmodule Kitsulan.Janitor do
       login_handoffs: Kitsulan.Identity.Handoff.sweep(),
       # …и вызовы ключей (Ш5.5), и просьбы ответа ключа через ядро (Р334).
       passkey_challenges: Kitsulan.Identity.Passkeys.sweep(),
-      passkey_relays: Kitsulan.Identity.PasskeyRelays.sweep()
+      passkey_relays: Kitsulan.Identity.PasskeyRelays.sweep(),
+      # Короткие ссылки на чужие сайты после срока (Р340).
+      short_links: Kitsulan.ShortLinks.sweep()
     }
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())

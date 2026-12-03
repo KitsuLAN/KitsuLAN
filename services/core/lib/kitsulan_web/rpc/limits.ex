@@ -41,8 +41,10 @@ defmodule KitsulanWeb.Rpc.Limits do
     passkey_relay_start: {10, nil},
     passkey_relay_poll: {120, nil},
     passkey_relay_code: {20, nil},
-    # Короткие ссылки (Р340): открытие `/d/<код>` и `/s/<адрес>` — по адресу, против перебора.
+    # Короткие ссылки (Р340): открытие `/d/<код>` и `/s/<адрес>` — по адресу, против перебора;
+    # разворачивание ссылок в сообщениях — по человеку, с запасом на канал, полный ссылок.
     link_open: {60, nil},
+    short_link_resolve: {nil, 120},
     # Превью показа экрана (Ш7г): клиент шлёт кадр раз в несколько секунд, на старте — чаще.
     stream_preview: {nil, 60},
     # Журнал зашифрованного звонка (Ш7д): на каждый блок — по две рассылки сверки от участника,
@@ -72,6 +74,31 @@ defmodule KitsulanWeb.Rpc.Limits do
       {:error, retry_after_ms} ->
         {:error,
          Error.new(:rate_limited, "слишком часто, повторите позже",
+           reason: :too_frequent,
+           retry_after_ms: retry_after_ms,
+           rate_limit_scope: :command
+         )}
+    end
+  end
+
+  # Создание коротких ссылок (Р340): {в среднем, за мс, подряд до}.
+  @short_links {30, 3_600_000, 10}
+
+  @doc """
+  Предел создания коротких ссылок человеком (Р340): 30 в час, подряд до 10. Числа —
+  `config :kitsulan, :short_link_limits`.
+  """
+  @spec short_links(non_neg_integer()) :: :ok | {:error, Error.t()}
+  def short_links(user_id) do
+    {count, per_ms, burst} = Application.get_env(:kitsulan, :short_link_limits, @short_links)
+
+    case RateLimit.allow({:short_links, user_id}, count, per_ms, burst) do
+      :ok ->
+        :ok
+
+      {:error, retry_after_ms} ->
+        {:error,
+         Error.new(:rate_limited, "слишком много коротких ссылок, повторите позже",
            reason: :too_frequent,
            retry_after_ms: retry_after_ms,
            rate_limit_scope: :command

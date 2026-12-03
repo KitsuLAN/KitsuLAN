@@ -136,6 +136,8 @@ enum ErrorReason {
   // Версию релиза не правят и не удаляют — релиз снимают с публикации
   // (Р307).
   ERROR_REASON_RELEASE_MESSAGE_LOCKED = 28;
+  // Администратор не включил короткие ссылки на чужие сайты (Р340).
+  ERROR_REASON_EXTERNAL_LINKS_DISABLED = 29;
 
   // --- Пределы: LIMIT_EXCEEDED ---
   // Сообщение длиннее `max` символов.
@@ -162,6 +164,8 @@ enum ErrorReason {
   ERROR_REASON_FILE_QUOTA = 49;
   // Настройки больше `max` байтов.
   ERROR_REASON_SETTINGS_TOO_LARGE = 50;
+  // У человека уже `max` живых коротких ссылок (Р340).
+  ERROR_REASON_SHORT_LINK_LIMIT = 51;
 
   // --- Частота: RATE_LIMITED, всегда с `retry_after_ms` ---
   // Команда чаще предела.
