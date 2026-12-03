@@ -11,7 +11,9 @@ defmodule KitsulanWeb.Admin.FakeNode do
 
   get "/v1/node/stats" do
     reply(conn, "node:stats", fn state ->
-      stats(state.max_bytes, state.used, Map.get(state, :damaged, 0))
+      state.max_bytes
+      |> stats(state.used, Map.get(state, :damaged, 0))
+      |> s3(Map.get(state, :s3))
     end)
   end
 
@@ -66,6 +68,17 @@ defmodule KitsulanWeb.Admin.FakeNode do
       budget_bytes: state.max_bytes || 9_000,
       disk_total_bytes: 10_000
     }
+
+  # Узел с шардами в S3 (Р345) и удержанием для бэкапа (Р346).
+  defp s3(stats, nil), do: stats
+
+  defp s3(stats, keep_since) do
+    stats
+    |> put_in([:space, :backend], "s3")
+    |> put_in([:space, :cache_bytes], 5 * 1_048_576)
+    |> put_in([:space, :backup_kept_bytes], 3 * 1_048_576)
+    |> put_in([:maintenance, :backup_keep_since], keep_since)
+  end
 
   defp stats(max_bytes, used, damaged) do
     %{
@@ -263,6 +276,21 @@ defmodule KitsulanWeb.Admin.FilesTest do
     assert config =~ "edge"
 
     assert "node:stats" in Agent.get(:fake_node, & &1.calls)
+    assert space =~ "диск узла"
+    refute space =~ "Держит для бэкапа"
+  end
+
+  test "узел на S3: кеш и удалённое, которое держится для снимков бэкапа (Р345, Р346)", %{
+    conn: conn
+  } do
+    fake_node()
+    Agent.update(:fake_node, &Map.put(&1, :s3, 1_796_000_000))
+    {:ok, view, _html} = live(conn, ~p"/admin/files")
+    render_async(view)
+
+    space = view |> element("#space") |> render()
+    assert space =~ "S3, кеш прочитанного на диске — 5,0 МиБ"
+    assert space =~ "3,0 МиБ удалённого — снимки с 30.11.2026 00:53 UTC"
   end
 
   test "проверка «Хранилище файлов»: в порядке, мало места, узел не отвечает, старый узел" do

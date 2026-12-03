@@ -278,6 +278,21 @@ defmodule KitsulanWeb.Admin.FilesLive do
               {t(:count_bytes, count: space["shards"], bytes: size_text(space["shard_bytes"]))}
             </.data_field>
             <.data_field label={t(:space_garbage)}>{size_text(space["garbage_bytes"])}</.data_field>
+            <%!-- Где куски (Р345): на диске или в S3 с кешем; в S3 — ещё и то, что держится для бэкапа (Р346). --%>
+            <.data_field label={t(:space_backend)}>
+              {if space["backend"] == "s3",
+                do: t(:space_backend_s3, cache: size_text(space["cache_bytes"])),
+                else: t(:space_backend_disk)}
+            </.data_field>
+            <.data_field :if={space["backend"] == "s3"} label={t(:space_backup_kept)}>
+              {if maintenance_keep = @node["maintenance"]["backup_keep_since"],
+                do:
+                  t(:space_backup_kept_value,
+                    bytes: size_text(space["backup_kept_bytes"]),
+                    since: when_text(maintenance_keep)
+                  ),
+                else: t(:space_backup_kept_none)}
+            </.data_field>
           </dl>
           <form id="node-budget" phx-submit="save_budget" class="flex flex-col gap-3 border-t border-neutral-200 pt-4 sm:flex-row sm:items-end">
             <.form_field
