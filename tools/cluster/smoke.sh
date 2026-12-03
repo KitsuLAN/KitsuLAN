@@ -1,26 +1,44 @@
 #!/usr/bin/env bash
-# Проверка кластера ядра на стенде (Р342, Р343): копии ядра проекта Compose — состав, лидер, номера
-# Snowflake, владелец сообщества, переезд места при остановке и возвращении копии, общий защитный предел.
+# Проверка кластера ядра на стенде (Р342, Р343): копии ядра проекта Compose или релиза Helm — состав,
+# лидер, номера Snowflake, владелец сообщества, переезд места при остановке и возвращении копии, общий
+# защитный предел.
 #
-#   tools/cluster/smoke.sh                                   # проект kitsulan-fresh
-#   KITSULAN_PROJECT=kitsulan tools/cluster/smoke.sh          # другой проект Compose
+#   tools/cluster/smoke.sh                                         # проект Compose kitsulan-fresh
+#   KITSULAN_PROJECT=kitsulan tools/cluster/smoke.sh                # другой проект Compose
+#   KITSULAN_NAMESPACE=kitsulan KITSULAN_RELEASE=kitsulan tools/cluster/smoke.sh   # Kubernetes (Р344)
 #
-# Останавливает на время одну копию (`docker stop`) и запускает её снова (`docker start`); ничего не
-# удаляет и не пишет в базу, кроме обычной работы ядра. Resume на другом узле так не проверить — нужен
-# клиент шлюза (deploy/README.md, «Кластер ядра»).
+# Compose: останавливает на время одну копию (`docker stop`) и запускает её снова (`docker start`).
+# Kubernetes: удаляет под копии — Deployment поднимает новый, с новым адресом. Ничего больше не удаляет и
+# не пишет в базу, кроме обычной работы ядра. Resume на другом узле так не проверить — нужен клиент
+# шлюза (deploy/README.md, «Кластер ядра»).
 set -euo pipefail
 
 project=${KITSULAN_PROJECT:-kitsulan-fresh}
+namespace=${KITSULAN_NAMESPACE:-}
+release=${KITSULAN_RELEASE:-kitsulan}
 failed=0
 
 ok() { printf 'ок     %s\n' "$*"; }
 fail() { printf 'ОШИБКА %s\n' "$*"; failed=1; }
 
-rpc() { docker exec "$1" /app/bin/kitsulan rpc "$2" 2>/dev/null; }
+kc() { kubectl -n "$namespace" "$@"; }
+
+rpc() {
+  if [ -n "$namespace" ]; then
+    kc exec "$1" -c core -- /app/bin/kitsulan rpc "$2" 2>/dev/null
+  else
+    docker exec "$1" /app/bin/kitsulan rpc "$2" 2>/dev/null
+  fi
+}
 
 containers() {
-  docker ps --filter "label=com.docker.compose.project=$project" \
-    --filter "label=com.docker.compose.service=core" --format '{{.Names}}' | sort
+  if [ -n "$namespace" ]; then
+    kc get pods -l "app.kubernetes.io/instance=$release,app.kubernetes.io/component=core" \
+      --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | sort
+  else
+    docker ps --filter "label=com.docker.compose.project=$project" \
+      --filter "label=com.docker.compose.service=core" --format '{{.Names}}' | sort
+  fi
 }
 
 wait_healthy() {
@@ -31,14 +49,38 @@ wait_healthy() {
   return 1
 }
 
+stop_copy() {
+  if [ -n "$namespace" ]; then kc delete pod "$1" --wait=true >/dev/null; else docker stop "$1" >/dev/null; fi
+}
+
+# Копия снова в строю: в Compose — та же, в Kubernetes — новый под вместо удалённого (имя — в $returned).
+start_copy() {
+  returned=""
+  if [ -z "$namespace" ]; then
+    docker start "$1" >/dev/null
+    wait_healthy "$1" && returned=$1
+    return
+  fi
+  for _ in $(seq 1 60); do
+    returned=$(comm -13 <(printf '%s\n' "${cores[@]}" | sort) <(containers) | head -n 1)
+    if [ -n "$returned" ] && kc wait --for=condition=Ready "pod/$returned" --timeout=120s >/dev/null 2>&1; then
+      return
+    fi
+    sleep 2
+  done
+  returned=""
+}
+
 cores=()
 while IFS= read -r line; do cores+=("$line"); done < <(containers)
 count=${#cores[@]}
+where_from=${namespace:+релиз $release в $namespace}
+where_from=${where_from:-проект $project}
 if [ "$count" -lt 2 ]; then
-  echo "smoke.sh: в проекте $project копий ядра — $count; нужен кластер (deploy/compose.cluster.yaml)" >&2
+  echo "smoke.sh: $where_from — копий ядра $count; нужен кластер (deploy/compose.cluster.yaml, core.replicas)" >&2
   exit 1
 fi
-echo "проект $project: копий ядра $count"
+echo "$where_from: копий ядра $count"
 
 # --- Состав, лидер, номера Snowflake ---
 leaders=""
@@ -73,20 +115,20 @@ else
 
   # --- Переезд при остановке и возвращении копии ---
   other=$(printf '%s\n' "${cores[@]}" | grep -vx "$owner_container" | head -n 1)
-  docker stop "$owner_container" >/dev/null
+  stop_copy "$owner_container"
   sleep 3
   new_owner=$(rpc "$other" "IO.write(Kitsulan.Cluster.owner({:guild, $guild}))")
   rpc "$other" "{:ok, _} = Kitsulan.Guilds.state($guild); IO.write(:ok)" >/dev/null
   moved=$(rpc "$other" "IO.write(:erpc.call(Kitsulan.Cluster.owner({:guild, $guild}), Registry, :lookup, [Kitsulan.Guilds.Registry, $guild]) != [])")
   [ "$new_owner" != "$owner" ] && [ "$moved" = true ] && ok "владелец остановлен — сообщество у $new_owner" || fail "после остановки владельца: владелец $new_owner, процесс $moved"
 
-  docker start "$owner_container" >/dev/null
-  if wait_healthy "$owner_container"; then
+  start_copy "$owner_container"
+  if [ -n "$returned" ]; then
     sleep 3
-    back=$(rpc "$owner_container" "IO.write(\"#{Kitsulan.Cluster.owner({:guild, $guild})} #{node()}\")")
+    back=$(rpc "$returned" "IO.write(\"#{Kitsulan.Cluster.owner({:guild, $guild})} #{node()}\")")
     read -r back_owner back_name <<<"$back"
     rpc "$other" "{:ok, _} = Kitsulan.Guilds.state($guild); IO.write(:ok)" >/dev/null
-    home=$(rpc "$owner_container" "IO.write(Registry.lookup(Kitsulan.Guilds.Registry, $guild) != [])")
+    home=$(rpc "$returned" "IO.write(Registry.lookup(Kitsulan.Guilds.Registry, $guild) != [])")
     stale=$(rpc "$other" "IO.write(Registry.lookup(Kitsulan.Guilds.Registry, $guild) != [])")
     if [ "$back_owner" = "$back_name" ] && [ "$home" = true ] && [ "$stale" = false ]; then
       ok "копия вернулась ($back_name) — сообщество снова у неё, у прежнего временного владельца его нет"
@@ -96,13 +138,15 @@ else
       fail "после возвращения: владелец $back_owner, у копии $home, у другой $stale"
     fi
   else
-    fail "$owner_container не стала здоровой после запуска"
+    fail "$owner_container: копия не вернулась в строй"
   fi
 fi
 
 # --- Общий защитный предел ---
 key="smoke-$(date +%s)-$$"
 results=""
+cores=()
+while IFS= read -r line; do cores+=("$line"); done < <(containers)
 for i in 0 1 2; do
   c=${cores[$((i % count))]}
   r=$(rpc "$c" "IO.write(inspect(Kitsulan.RateLimit.hit_shared({:smoke, \"$key\"}, 2, 60_000)))")
