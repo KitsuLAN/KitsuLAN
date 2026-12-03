@@ -185,6 +185,41 @@ defmodule Kitsulan.Cluster do
   # Очереди планировщиков на единицу веса: сколько работы ждёт на долю мощности узла.
   defp own_load, do: (:erlang.statistics(:total_run_queue_lengths) + 1) / weight()
 
+  @doc """
+  Сведения об этом узле для панели (страница «Кластер», Р343): роли, вес, загрузка, номер
+  Snowflake, места, сессии и соединения шлюза, память.
+  """
+  @spec node_info() :: map()
+  def node_info do
+    %{
+      node: node(),
+      roles: roles(),
+      weight: weight(),
+      load: own_load(),
+      snowflake: Kitsulan.Snowflake.node_id(),
+      guilds: Registry.count(Kitsulan.Guilds.Registry),
+      direct: Registry.count(Kitsulan.Direct.Registry),
+      sessions: Registry.count(KitsulanWeb.Gateway.Registry),
+      connections: Registry.count(KitsulanWeb.Gateway.Connections),
+      memory: :erlang.memory(:total),
+      schedulers: System.schedulers_online()
+    }
+  end
+
+  @doc "Сведения обо всех узлах кластера: не ответивший — с `:unreachable`."
+  @spec nodes_info() :: [map()]
+  def nodes_info do
+    nodes = Enum.map(members(), & &1.node)
+
+    nodes
+    |> :erpc.multicall(__MODULE__, :node_info, [], 3_000)
+    |> Enum.zip(nodes)
+    |> Enum.map(fn
+      {{:ok, info}, _node} -> info
+      {_error, node} -> %{node: node, unreachable: true}
+    end)
+  end
+
   @doc "Узлы кластера, кроме этого: для рассылок `:erpc.multicall/4`."
   @spec others() :: [node()]
   def others, do: for(%{node: node} <- members(), node != node(), do: node)

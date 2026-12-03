@@ -23,6 +23,7 @@ defmodule KitsulanWeb.Admin.Layouts do
        {:guilds, :nav_guilds, "/admin/guilds"},
        {:files, :nav_files, "/admin/files"},
        {:voice, :nav_voice, "/admin/voice"},
+       {:cluster, :nav_cluster, "/admin/cluster"},
        {:links, :nav_links, "/admin/links"},
        {:journal, :nav_journal, "/admin/journal"},
        {:settings, :nav_settings, "/admin/settings"}

@@ -20,6 +20,7 @@ defmodule KitsulanWeb.Admin.Text do
     nav_guilds: "Сообщества",
     nav_files: "Файлы",
     nav_voice: "Голос",
+    nav_cluster: "Кластер",
     nav_links: "Короткие ссылки",
     more: "Показать ещё",
     check_now: "Проверить сейчас",
@@ -484,6 +485,29 @@ defmodule KitsulanWeb.Admin.Text do
     links_delete_all_confirm: "Удалить все короткие ссылки этого человека?",
     link_deleted: "Ссылка удалена.",
     links_deleted: "Удалено ссылок: %{count}.",
+    # Кластер ядра (Р342, Р343)
+    cluster_title: "Кластер",
+    cluster_intro:
+      "Узлы кластера ядра делят сообщества и личные каналы между собой: каждое живёт на одном узле-владельце, любой узел принимает любой запрос и передаёт его владельцу. Лидер — наименьший по имени узел: у него сверка голоса, уборка и снятие ссылок.",
+    cluster_nodes_title: "Узлы",
+    cluster_nodes_intro: "Узлов: %{count}. Сведения — от самих узлов, раз в 5 секунд.",
+    cluster_off:
+      "Кластер выключен: ядро на одном узле. Включить — deploy/compose.cluster.yaml и KITSULAN_CLUSTER_COOKIE (deploy/README.md, «Кластер ядра»).",
+    col_cluster_node: "Узел",
+    col_cluster_roles: "Роли",
+    col_cluster_power: "Мощность",
+    col_cluster_places: "Места",
+    col_cluster_gateway: "Шлюз",
+    col_cluster_node_extra: "Прочее",
+    cluster_leader: "лидер",
+    cluster_this: "этот",
+    cluster_unreachable: "не отвечает",
+    cluster_role_gateway: "соединения",
+    cluster_role_places: "места",
+    cluster_power: "вес %{weight}, загрузка %{load}, ядер %{schedulers}",
+    cluster_places: "сообществ %{guilds}, личных %{direct}",
+    cluster_gateway: "сессий %{sessions}, соединений %{connections}",
+    cluster_extra: "Snowflake %{snowflake}, память %{memory}",
     # Голосовые узлы (Р341)
     voice_page_title: "Голос",
     voice_intro:
