@@ -79,3 +79,20 @@ status_due() {
 restore_list() {
   pg_restore --list "$1" | awk '/^;/ || $NF != "postgres"' > "$2"
 }
+
+# Корзина узла Kitsunebi для rclone (Р346) — из KITSUNEBI_S3_*, как у самого узла; ключ — только в
+# окружении. $kitsunebi_shards — каталог шардов в ней (`<префикс>shards`).
+kitsunebi_remote() {
+  : "${KITSUNEBI_S3_BUCKET:?нет KITSUNEBI_S3_BUCKET — корзины узла нет (deploy/compose.s3.yaml)}"
+  path_style=true
+  [ "${KITSUNEBI_S3_PATH_STYLE:-true}" = false ] && path_style=false
+  export RCLONE_CONFIG_KITSUNEBI_TYPE=s3 RCLONE_CONFIG_KITSUNEBI_PROVIDER=Other \
+    RCLONE_CONFIG_KITSUNEBI_ENDPOINT="${KITSUNEBI_S3_ENDPOINT:?нет KITSUNEBI_S3_ENDPOINT}" \
+    RCLONE_CONFIG_KITSUNEBI_REGION="${KITSUNEBI_S3_REGION:-us-east-1}" \
+    RCLONE_CONFIG_KITSUNEBI_ACCESS_KEY_ID="${KITSUNEBI_S3_ACCESS_KEY_ID:?нет KITSUNEBI_S3_ACCESS_KEY_ID}" \
+    RCLONE_CONFIG_KITSUNEBI_SECRET_ACCESS_KEY="${KITSUNEBI_S3_SECRET_ACCESS_KEY:?нет KITSUNEBI_S3_SECRET_ACCESS_KEY}" \
+    RCLONE_CONFIG_KITSUNEBI_FORCE_PATH_STYLE="$path_style" \
+    RCLONE_CONFIG_KITSUNEBI_NO_CHECK_BUCKET=true
+  prefix=$(printf '%s' "${KITSUNEBI_S3_PREFIX:-}" | sed 's#^/*##; s#/*$##')
+  kitsunebi_shards="kitsunebi:$KITSUNEBI_S3_BUCKET/${prefix:+$prefix/}shards"
+}

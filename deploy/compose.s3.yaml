@@ -7,19 +7,31 @@
 # Переменные — в deploy/.env. Старые файлы с диска переносятся командой из deploy/README.md («Файлы в
 # S3»), узел работает и во время переноса.
 
+# Корзина узла — Kitsunebi и службе backup (зеркало, Р346).
+x-kitsunebi-s3: &kitsunebi-s3
+  KITSUNEBI_S3_BUCKET: ${KITSUNEBI_S3_BUCKET:?нет KITSUNEBI_S3_BUCKET — корзина S3}
+  KITSUNEBI_S3_ENDPOINT: ${KITSUNEBI_S3_ENDPOINT:?нет KITSUNEBI_S3_ENDPOINT — адрес хранилища S3}
+  KITSUNEBI_S3_ACCESS_KEY_ID: ${KITSUNEBI_S3_ACCESS_KEY_ID:?нет KITSUNEBI_S3_ACCESS_KEY_ID}
+  KITSUNEBI_S3_SECRET_ACCESS_KEY: ${KITSUNEBI_S3_SECRET_ACCESS_KEY:?нет KITSUNEBI_S3_SECRET_ACCESS_KEY}
+  KITSUNEBI_S3_REGION: ${KITSUNEBI_S3_REGION:-us-east-1}
+  # Префикс ключей в корзине: шарды — `<префикс>shards/`, индекс — `<префикс>index`.
+  KITSUNEBI_S3_PREFIX: ${KITSUNEBI_S3_PREFIX:-}
+  # `false` — корзина в имени хоста (как у AWS), по умолчанию — в пути адреса.
+  KITSUNEBI_S3_PATH_STYLE: ${KITSUNEBI_S3_PATH_STYLE:-true}
+
 services:
   kitsunebi:
     environment:
-      KITSUNEBI_S3_BUCKET: ${KITSUNEBI_S3_BUCKET:?нет KITSUNEBI_S3_BUCKET — корзина S3}
-      KITSUNEBI_S3_ENDPOINT: ${KITSUNEBI_S3_ENDPOINT:?нет KITSUNEBI_S3_ENDPOINT — адрес хранилища S3}
-      KITSUNEBI_S3_ACCESS_KEY_ID: ${KITSUNEBI_S3_ACCESS_KEY_ID:?нет KITSUNEBI_S3_ACCESS_KEY_ID}
-      KITSUNEBI_S3_SECRET_ACCESS_KEY: ${KITSUNEBI_S3_SECRET_ACCESS_KEY:?нет KITSUNEBI_S3_SECRET_ACCESS_KEY}
-      KITSUNEBI_S3_REGION: ${KITSUNEBI_S3_REGION:-us-east-1}
-      # Префикс ключей в корзине: шарды — `<префикс>shards/`, индекс — `<префикс>index`.
-      KITSUNEBI_S3_PREFIX: ${KITSUNEBI_S3_PREFIX:-}
-      # `false` — корзина в имени хоста (как у AWS), по умолчанию — в пути адреса.
-      KITSUNEBI_S3_PATH_STYLE: ${KITSUNEBI_S3_PATH_STYLE:-true}
+      <<: *kitsunebi-s3
       # Сколько байтов кусков держать в корзине (пусто — без предела; бюджет из панели главнее) и кеш
       # прочитанных кусков на диске (пусто — 1 ГиБ).
       KITSUNEBI_S3_BUDGET_BYTES: ${KITSUNEBI_S3_BUDGET_BYTES:-}
       KITSUNEBI_CACHE_BYTES: ${KITSUNEBI_CACHE_BYTES:-}
+
+  # Бэкап (профиль `backup`): restic хранит индекс, шарды — в корзине. Узел держит объекты, нужные
+  # хранимым снимкам (Р346); зеркало корзины — BACKUP_S3_MIRROR, rclone `remote:путь` (remote — в
+  # BACKUP_RCLONE_CONFIG). Пусто — без зеркала.
+  backup:
+    environment:
+      <<: *kitsunebi-s3
+      BACKUP_S3_MIRROR: ${BACKUP_S3_MIRROR:-}
