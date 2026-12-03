@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {
 	type GatewayDispatchDelivery,
 	type GatewayDispatchReceipt,
@@ -838,6 +839,11 @@ export class KitsulanGatewaySocket
 		if (event.kind.case === 'voiceServerUpdated') {
 			const {guildId, channelId, e2ee} = event.kind.value;
 			CallE2EE.onVoiceServer(guildId, channelId, e2ee);
+			// Потолки видео мог снизить администратор (Р323), а видео сверх них ядро выкидывает из звонка
+			// (Р339): при каждом входе в голос — свежие пределы инстанса, после выкидывания вход их и берёт.
+			RuntimeConfig.revalidateDiscovery().catch((error: unknown) => {
+				this.log.warn('не обновить пределы инстанса при входе в голос', error);
+			});
 		}
 		if (event.kind.case === 'voiceRejected') {
 			const {channelId, reason} = event.kind.value;
