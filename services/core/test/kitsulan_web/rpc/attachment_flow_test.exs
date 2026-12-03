@@ -482,7 +482,10 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
       )
 
     assert Repo.aggregate("file_releases", :count) == 1
-    assert Files.Releaser.drain() == 1
+
+    # Плановый проход очереди (у лидера кластера, Р342): узел Kitsunebi задан — снимает (Р343: раньше
+    # падал на проверке адреса).
+    assert {:noreply, :state} = Files.Releaser.handle_info(:drain, :state)
     assert Repo.aggregate("file_releases", :count) == 0
     assert List.last(calls()) == {"unref", "kitsulan:guild:#{ctx.guild_id}", hex}
   end

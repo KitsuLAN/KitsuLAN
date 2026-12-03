@@ -809,7 +809,11 @@ defmodule Kitsulan.Voice do
           error ->
             count = Map.get(state.failures, node_id, 0) + 1
 
-            Logger.warning(
+            # Выключенный в панели узел мог и вовсе уйти — не повод шуметь в журнале.
+            level = if match?(%{enabled: false}, Nodes.get(node_id)), do: :debug, else: :warning
+
+            Logger.log(
+              level,
               "голос: сверка с узлом #{node_name(node_id)} не удалась (#{count}) — #{inspect(error)}"
             )
 
