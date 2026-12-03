@@ -106,21 +106,32 @@ defmodule KitsulanWeb.Rpc.Limits do
     end
   end
 
+  # Защитные пределы — подбор пароля, кодов и секретов (Р343): одно окно на весь кластер ядра, иначе
+  # на N узлах попыток было бы в N раз больше. Остальные — на узле.
+  @shared ~w(login second_factor recover setup change_password regenerate_codes totp
+             transfer_ownership passkey_login handoff_code passkey_relay_code)a
+
   @doc "`:ok` или ошибка RATE_LIMITED с `retry_after_ms`."
   @spec check(atom(), String.t(), String.t() | nil) :: :ok | {:error, Error.t()}
   def check(action, remote_ip, subject \\ nil) do
     {per_ip, per_subject} = Map.fetch!(@rules, action)
+    shared? = action in @shared
 
-    with :ok <- hit({action, :ip, remote_ip}, per_ip),
-         :ok <- hit({action, :subject, subject}, if(subject, do: per_subject)) do
+    with :ok <- hit({action, :ip, remote_ip}, per_ip, shared?),
+         :ok <- hit({action, :subject, subject}, if(subject, do: per_subject), shared?) do
       :ok
     end
   end
 
-  defp hit(_key, nil), do: :ok
+  defp hit(_key, nil, _shared?), do: :ok
 
-  defp hit(key, limit) do
-    case RateLimit.hit(key, limit, @minute) do
+  defp hit(key, limit, shared?) do
+    result =
+      if shared?,
+        do: RateLimit.hit_shared(key, limit, @minute),
+        else: RateLimit.hit(key, limit, @minute)
+
+    case result do
       :ok ->
         :ok
 
