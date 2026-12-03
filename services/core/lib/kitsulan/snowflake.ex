@@ -95,6 +95,10 @@ defmodule Kitsulan.Snowflake do
             "получено #{inspect(node)}"
   end
 
+  @doc "Номер узла генератора (в кластере ядра — из аренды, Р342)."
+  @spec node_id() :: non_neg_integer()
+  def node_id, do: :persistent_term.get(@state_key) |> elem(1)
+
   @doc "Выдаёт следующий id узла. Никогда не возвращает 0 и не повторяется."
   @spec next_id() :: t()
   def next_id do

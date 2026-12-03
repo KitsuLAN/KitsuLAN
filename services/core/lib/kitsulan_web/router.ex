@@ -34,6 +34,7 @@ defmodule KitsulanWeb.Router do
       live "/guilds/:id", GuildLive
       live "/files", FilesLive
       live "/voice", VoiceLive
+      live "/cluster", ClusterLive
       live "/links", LinksLive
       live "/journal", JournalLive
       live "/settings", SettingsLive

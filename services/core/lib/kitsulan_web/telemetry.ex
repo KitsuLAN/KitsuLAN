@@ -10,6 +10,8 @@ defmodule KitsulanWeb.Telemetry do
   - **Шлюз** — соединения и сессии, время Sync, исходы Resume.
   - **Процессы** — сообществ, личных каналов, списков участников; люди в голосе и выкинутые за
     видео сверх потолка.
+  - **Кластер ядра** (Р342, Р343) — узлов, лидер ли этот, загрузка, мест отпущено при смене состава,
+    мест поднято здесь, когда владелец не ответил. Метрики — у каждого узла свои.
 
   VM, соединения, сессии, процессы и голос замеряет свой опросчик раз в 10 с (`measure/0`), уже
   после старта Peep; опросчик `telemetry_poller` по умолчанию выключен (`config/config.exs`).
@@ -138,6 +140,15 @@ defmodule KitsulanWeb.Telemetry do
       counter("kitsulan.voice.video_over_ceiling.count",
         tags: [:source],
         description: "Выкинуты из голоса за видео сверх потолка"
+      ),
+
+      # Кластер ядра (Р342, Р343)
+      last_value("kitsulan.cluster.members", description: "Узлов в кластере ядра"),
+      last_value("kitsulan.cluster.leader", description: "Этот узел — лидер (1) или нет (0)"),
+      last_value("kitsulan.cluster.load", description: "Загрузка узла: очереди на единицу веса"),
+      sum("kitsulan.cluster.handoff.count", description: "Мест отпущено к новым владельцам"),
+      counter("kitsulan.cluster.owner_fallback.count",
+        description: "Владелец не ответил — место поднято здесь"
       )
     ]
   end
@@ -166,6 +177,20 @@ defmodule KitsulanWeb.Telemetry do
     )
 
     :telemetry.execute([:kitsulan, :voice], %{participants: voice_participants()}, %{})
+
+    if Process.whereis(Kitsulan.Cluster) do
+      info = Kitsulan.Cluster.node_info()
+
+      :telemetry.execute(
+        [:kitsulan, :cluster],
+        %{
+          members: length(Kitsulan.Cluster.members()),
+          leader: if(Kitsulan.Cluster.leader?(), do: 1, else: 0),
+          load: info.load
+        },
+        %{}
+      )
+    end
   end
 
   defp registry_count(name), do: if(Process.whereis(name), do: Registry.count(name))

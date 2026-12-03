@@ -33,6 +33,8 @@ defmodule Kitsulan.Cluster.Places do
               "кластер: #{owner} не отвечает для #{inspect(key)} — здесь: #{inspect(error.original)}"
             )
 
+            :telemetry.execute([:kitsulan, :cluster, :owner_fallback], %{count: 1}, %{})
+
             apply(module, fun, args)
         end
     end
@@ -75,7 +77,11 @@ defmodule Kitsulan.Cluster.Places do
             end
         end
 
-      if moved > 0, do: Logger.info("кластер: #{moved} мест уходят к новым владельцам")
+      if moved > 0 do
+        Logger.info("кластер: #{moved} мест уходят к новым владельцам")
+        :telemetry.execute([:kitsulan, :cluster, :handoff], %{count: moved}, %{})
+      end
+
       {:noreply, state}
     end
 
