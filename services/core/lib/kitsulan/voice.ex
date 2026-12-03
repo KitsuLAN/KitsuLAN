@@ -15,6 +15,10 @@ defmodule Kitsulan.Voice do
     (`{:lost, узел}`); сами звонки в LiveKit при этом не трогаются: звонок живёт дольше ядра.
   - **Вебхуки** LiveKit — процессу места по имени комнаты, с узлом, чьим ключом подписаны; видео
     сверх потолков инстанса (Р323) — участника прочь из комнаты (Р339).
+  - **Кластер ядра** (Р342): учёт «одно подключение на человека» — у узла-владельца человека
+    (`Kitsulan.Cluster.owner/1`), предел инстанса — по всем узлам; сверка и проверка узлов LiveKit — у
+    лидера, здоровье узлов он рассылает всем (тема `voice`); «узел упал» и «узел потерян» — всем
+    узлам, каждый передаёт местам своих людей (события идемпотентны).
   - **Имена:** комната — `kl-<ключ инстанса>-<сообщество>-<канал>` (Р128; личный канал —
     сообщество 0), участник — `user_<человек>_<соединение>`: этот вид разбирает клиент Fluxer.
     В атрибутах участника — подпись ядра (`kitsulan_proof`): по ней после перезапуска ядро узнаёт
@@ -41,6 +45,7 @@ defmodule Kitsulan.Voice do
           | :e2e_stale
 
   @proof "kitsulan_proof"
+  @topic "voice"
   @max_failures 3
   @probe_ms 10_000
   @probe_timeout_ms 4_000
@@ -212,20 +217,41 @@ defmodule Kitsulan.Voice do
           {:ok, {place(), non_neg_integer()} | nil} | {:error, :instance_full}
   def claim(user_id, place, connection_id),
     # Предел берёт вызывающий (процесс места): процесс учёта не ходит в базу.
-    do: GenServer.call(__MODULE__, {:claim, user_id, place, connection_id, max_participants()})
+    do: call_owner(user_id, {:claim, user_id, place, connection_id, max_participants()})
 
-  @doc "Сколько людей в голосе на инстансе (метрики, Р339)."
+  @doc "Сколько людей в голосе учитывает этот узел (метрики, Р339; в кластере — сумма по узлам)."
   @spec participants() :: non_neg_integer()
   def participants, do: GenServer.call(__MODULE__, :participants)
 
   @doc "Где человек в голосе: `{место, соединение}` или `nil`."
   @spec claimed(non_neg_integer()) :: {place(), non_neg_integer()} | nil
-  def claimed(user_id), do: GenServer.call(__MODULE__, {:claimed, user_id})
+  def claimed(user_id), do: call_owner(user_id, {:claimed, user_id})
 
   @doc "Подключение закончилось; другое, новее, не трогается."
   @spec release(non_neg_integer(), non_neg_integer()) :: :ok
   def release(user_id, connection_id),
-    do: GenServer.cast(__MODULE__, {:release, user_id, connection_id})
+    do: GenServer.cast({__MODULE__, owner_of(user_id)}, {:release, user_id, connection_id})
+
+  # Учёт человека — у узла-владельца (Р342); не отвечает — здесь.
+  defp owner_of(user_id), do: Kitsulan.Cluster.owner({:user, user_id})
+
+  defp call_owner(user_id, message) do
+    case owner_of(user_id) do
+      owner when owner == node() ->
+        GenServer.call(__MODULE__, message)
+
+      owner ->
+        try do
+          GenServer.call({__MODULE__, owner}, message)
+        catch
+          :exit, _ -> GenServer.call(__MODULE__, message)
+        end
+    end
+  end
+
+  @doc false
+  # Места, где у людей этого узла есть подключения: сверка лидера спрашивает все узлы.
+  def claimed_places, do: GenServer.call(__MODULE__, :claimed_places)
 
   @doc "Сверить сейчас (тесты и первый проход после старта)."
   def reconcile_now, do: send(__MODULE__, :reconcile)
@@ -237,7 +263,15 @@ defmodule Kitsulan.Voice do
   Узла больше нет (удалён в панели, Р341) — его звонки переезжают на другие узлы, как с упавшего.
   """
   @spec node_down(non_neg_integer()) :: :ok
-  def node_down(node_id), do: GenServer.cast(__MODULE__, {:node_down, node_id})
+  def node_down(node_id), do: notify_all({:node_down, node_id})
+
+  # Событие узлов LiveKit — всем узлам кластера: места своих людей знает каждый узел сам.
+  defp notify_all(event), do: Phoenix.PubSub.broadcast(Kitsulan.PubSub, @topic, {:notify, event})
+
+  @doc "Голосовые узлы изменились в панели (Р341): узлы кластера перечитают их."
+  @spec nodes_changed() :: :ok
+  def nodes_changed,
+    do: Phoenix.PubSub.broadcast(Kitsulan.PubSub, @topic, {:nodes_changed, node()})
 
   # --- Вебхук ---
 
@@ -429,6 +463,7 @@ defmodule Kitsulan.Voice do
   @impl true
   def init(_) do
     Nodes.init_health()
+    Phoenix.PubSub.subscribe(Kitsulan.PubSub, @topic)
     first = config(:first_check_ms) || 1_000
     Process.send_after(self(), :reconcile, first)
     Process.send_after(self(), :probe, first)
@@ -439,7 +474,7 @@ defmodule Kitsulan.Voice do
   def handle_call({:claim, user_id, place, connection_id, max}, _from, state) do
     previous = Map.get(state.claims, user_id)
 
-    if previous == nil and max > 0 and map_size(state.claims) >= max do
+    if previous == nil and max > 0 and instance_participants(state) >= max do
       {:reply, {:error, :instance_full}, state}
     else
       claims = Map.put(state.claims, user_id, {place, connection_id})
@@ -453,6 +488,9 @@ defmodule Kitsulan.Voice do
 
   def handle_call(:participants, _from, state), do: {:reply, map_size(state.claims), state}
 
+  def handle_call(:claimed_places, _from, state),
+    do: {:reply, state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(), state}
+
   @impl true
   def handle_cast({:release, user_id, connection_id}, state) do
     claims =
@@ -464,26 +502,62 @@ defmodule Kitsulan.Voice do
     {:noreply, %{state | claims: claims}}
   end
 
-  @impl true
-  def handle_cast({:node_down, node_id}, state) do
-    notify(state, {:node_down, node_id})
-    {:noreply, state}
+  # Люди в голосе на всех узлах кластера — для предела инстанса (Р261); узел не ответил — без него.
+  defp instance_participants(state) do
+    others =
+      Kitsulan.Cluster.others()
+      |> :erpc.multicall(__MODULE__, :participants, [], 2_000)
+      |> Enum.flat_map(fn
+        {:ok, count} -> [count]
+        _ -> []
+      end)
+
+    map_size(state.claims) + Enum.sum(others)
   end
 
+  # Сверка и проверка узлов — у лидера кластера ядра (Р342); остальные ждут своей очереди.
   @impl true
   def handle_info(:reconcile, %{task: nil} = state) do
-    task = Task.Supervisor.async_nolink(Kitsulan.Voice.Tasks, &fetch_rooms/0)
-    {:noreply, %{state | task: task}}
+    if Kitsulan.Cluster.leader?() do
+      task = Task.Supervisor.async_nolink(Kitsulan.Voice.Tasks, &fetch_rooms/0)
+      {:noreply, %{state | task: task}}
+    else
+      schedule(:reconcile, interval())
+      {:noreply, state}
+    end
   end
 
   def handle_info(:reconcile, state), do: {:noreply, state}
 
   def handle_info(:probe, %{probe: nil} = state) do
-    task = Task.Supervisor.async_nolink(Kitsulan.Voice.Tasks, &probe_nodes/0)
-    {:noreply, %{state | probe: task}}
+    if Kitsulan.Cluster.leader?() do
+      task = Task.Supervisor.async_nolink(Kitsulan.Voice.Tasks, &probe_nodes/0)
+      {:noreply, %{state | probe: task}}
+    else
+      schedule(:probe, probe_interval())
+      {:noreply, state}
+    end
   end
 
   def handle_info(:probe, state), do: {:noreply, state}
+
+  # От лидера и панели (тема `voice`): события узлов LiveKit — местам своих людей, здоровье узлов —
+  # в таблицу этого узла, правка узлов — перечитать.
+  def handle_info({:notify, event}, state) do
+    notify(state, event)
+    {:noreply, state}
+  end
+
+  def handle_info({:health, node_id, health}, state) do
+    Nodes.put_health(node_id, health)
+    {:noreply, state}
+  end
+
+  # Свой узел уже перечитал сам.
+  def handle_info({:nodes_changed, origin}, state) do
+    if origin != node(), do: Nodes.forget()
+    {:noreply, state}
+  end
 
   def handle_info({ref, result}, %{task: %Task{ref: ref}} = state) do
     Process.demonitor(ref, [:flush])
@@ -517,6 +591,19 @@ defmodule Kitsulan.Voice do
   defp probe_interval, do: config(:probe_interval_ms) || @probe_ms
 
   # Местам, где кто-то в голосе.
+  # Места с подключениями людей всех узлов кластера ядра: своих — из учёта, чужих — спросить (Р342).
+  defp claimed_everywhere(state) do
+    others =
+      Kitsulan.Cluster.others()
+      |> :erpc.multicall(__MODULE__, :claimed_places, [], 5_000)
+      |> Enum.flat_map(fn
+        {:ok, places} -> places
+        _ -> []
+      end)
+
+    for({_user, {place, _}} <- state.claims, do: place) ++ others
+  end
+
   defp notify(state, event) do
     for place <- state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
         do: event(place, event)
@@ -547,12 +634,12 @@ defmodule Kitsulan.Voice do
       health = Nodes.health(node_id) || %{up: true, failures: 0}
       failures = if alive?, do: 0, else: health.failures + 1
       up = alive? or (health.up and failures < @max_failures)
-      Nodes.put_health(node_id, %{up: up, failures: failures})
+      share_health(node_id, %{up: up, failures: failures})
 
       cond do
         health.up and not up ->
           Logger.warning("голос: узел #{node_name(node_id)} не отвечает — звонки переезжают")
-          notify(state, {:node_down, node_id})
+          notify_all({:node_down, node_id})
 
         up and not health.up ->
           Logger.info("голос: узел #{node_name(node_id)} снова отвечает")
@@ -563,6 +650,12 @@ defmodule Kitsulan.Voice do
     end
 
     state
+  end
+
+  # Здоровье узла — сюда и всем узлам кластера ядра (Р342): узел звонка выбирает любой из них.
+  defp share_health(node_id, health) do
+    Nodes.put_health(node_id, health)
+    Phoenix.PubSub.broadcast_from(Kitsulan.PubSub, self(), @topic, {:health, node_id, health})
   end
 
   defp node_name(node_id) do
@@ -628,13 +721,13 @@ defmodule Kitsulan.Voice do
     for {node_id, {:ok, places}} <- known do
       channels = places |> Map.values() |> Enum.flat_map(&Map.values/1)
 
-      Nodes.put_health(node_id, %{
+      share_health(node_id, %{
         rooms: length(channels),
         participants: channels |> Enum.map(&length/1) |> Enum.sum()
       })
     end
 
-    places = MapSet.new(Map.keys(rooms) ++ for({_user, {place, _}} <- state.claims, do: place))
+    places = MapSet.new(Map.keys(rooms) ++ claimed_everywhere(state))
 
     for place <- places do
       channels = Map.get(rooms, place, %{})
@@ -663,7 +756,7 @@ defmodule Kitsulan.Voice do
 
             # Не знаем, кто на узле: его подключения — прочь из интерфейса. Звонки в LiveKit не
             # трогаем — узел станет доступен, и сверка вернёт их.
-            if count == @max_failures, do: notify(state, {:lost, node_id})
+            if count == @max_failures, do: notify_all({:lost, node_id})
             {node_id, count}
         end
       end)

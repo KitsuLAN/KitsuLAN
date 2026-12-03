@@ -1,5 +1,8 @@
 defmodule KitsulanWeb.Gateway.Upgrade do
-  @moduledoc "`GET /gateway` — переход на WebSocket шлюза (`KitsulanWeb.Gateway.Connection`)."
+  @moduledoc """
+  `GET /gateway` — переход на WebSocket шлюза (`KitsulanWeb.Gateway.Connection`). Узел кластера без
+  роли `gateway` (Р342) соединений не принимает — 503: балансировщик возьмёт другой узел.
+  """
 
   @behaviour Plug
 
@@ -12,6 +15,12 @@ defmodule KitsulanWeb.Gateway.Upgrade do
 
   @impl true
   def call(conn, _opts) do
+    if Kitsulan.Cluster.role?(:gateway),
+      do: upgrade(conn),
+      else: conn |> send_resp(503, "узел не принимает соединения шлюза") |> halt()
+  end
+
+  defp upgrade(conn) do
     conn
     |> WebSockAdapter.upgrade(
       KitsulanWeb.Gateway.Connection,

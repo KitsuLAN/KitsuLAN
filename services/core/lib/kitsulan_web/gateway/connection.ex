@@ -248,6 +248,7 @@ defmodule KitsulanWeb.Gateway.Connection do
   # Соединение вошло в сессию: контекст мутаций и учёт соединений человека.
   defp enter(state, session, user, device) do
     Registry.register(@connections, user.id, nil)
+    :ok = :pg.join(KitsulanWeb.Gateway.groups(), {:connections, user.id}, self())
 
     %{
       state
@@ -259,13 +260,13 @@ defmodule KitsulanWeb.Gateway.Connection do
   end
 
   # Предел соединений шлюза на человека (Р150): украденный токен или
-  # зациклившийся клиент не откроют их без счёта. Запись в реестре уходит
-  # сама, когда процесс соединения завершается.
+  # зациклившийся клиент не откроют их без счёта. Счёт — по всему кластеру ядра (Р342, группа `:pg`);
+  # запись уходит сама, когда процесс соединения завершается.
   defp connection_allowed?(user) do
     limit =
       Application.get_env(:kitsulan, :gateway, []) |> Keyword.get(:connections_per_user, 10)
 
-    length(Registry.lookup(@connections, user.id)) < limit
+    length(:pg.get_members(KitsulanWeb.Gateway.groups(), {:connections, user.id})) < limit
   end
 
   # Число вне предела контракта — тоже неразобранный кадр (KitsulanWeb.NumberRange).

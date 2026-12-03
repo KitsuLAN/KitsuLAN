@@ -65,6 +65,7 @@ defmodule KitsulanWeb.VoiceHelpers do
       Application.put_env(:kitsulan, :voice, previous)
       :sys.replace_state(Voice, &%{&1 | claims: %{}, failures: %{}})
       :ets.delete_all_objects(:kitsulan_voice_nodes)
+
       # Без чтения базы: песочница теста ещё не откатилась.
       Kitsulan.Voice.Nodes.forget()
     end)

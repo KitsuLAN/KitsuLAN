@@ -65,7 +65,9 @@ defmodule Kitsulan.ClientBuild do
     if build != expected() do
       :persistent_term.put(@key, build)
       Logger.info("сборка веб-клиента на сервере: #{build}")
-      if build != "", do: broadcast(build, false)
+
+      # Файл видит каждый узел кластера ядра (Р342) — каждый говорит только своим сессиям.
+      if build != "", do: broadcast(build, false, :local)
     end
   end
 
@@ -80,13 +82,15 @@ defmodule Kitsulan.ClientBuild do
     end
   end
 
-  defp broadcast(build, urgent),
-    do:
-      Phoenix.PubSub.broadcast(
-        Kitsulan.PubSub,
-        Kitsulan.Home.topic(),
-        {:client_update, build, urgent}
-      )
+  # По просьбе администратора — всем узлам; найденная проверкой — своим сессиям (`:local`).
+  defp broadcast(build, urgent, scope \\ :cluster) do
+    message = {:client_update, build, urgent}
+
+    case scope do
+      :cluster -> Phoenix.PubSub.broadcast(Kitsulan.PubSub, Kitsulan.Home.topic(), message)
+      :local -> Phoenix.PubSub.local_broadcast(Kitsulan.PubSub, Kitsulan.Home.topic(), message)
+    end
+  end
 
   defp schedule, do: Process.send_after(self(), :check, @check_ms)
 end
