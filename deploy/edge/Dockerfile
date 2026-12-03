@@ -7,6 +7,7 @@ RUN apk add --no-cache openssl
 
 COPY kitsulan-edge.sh /usr/local/bin/kitsulan-edge
 COPY angie.conf.in /etc/kitsulan-edge/angie.conf.in
+COPY voice-node.conf.in /etc/kitsulan-edge/voice-node.conf.in
 
 EXPOSE 80/tcp 443/tcp 443/udp
 ENTRYPOINT ["/bin/sh", "/usr/local/bin/kitsulan-edge"]

@@ -184,7 +184,13 @@ http {
             proxy_send_timeout 600s;
         }
 
-        # Сигналинг LiveKit: только `/rtc` (и `/rtc/v1/validate`); Server API и вебхук ядра — внутри.
+        # Вебхук голосовых узлов друзей (Р341): узел шлёт события звонков снаружи. Подпись — ключом
+        # узла, её проверяет ядро; чужая — 401.
+        location = /livekit/webhook {
+            proxy_pass $core;
+        }
+
+        # Сигналинг LiveKit: только `/rtc` (и `/rtc/v1/validate`); Server API — внутри.
         location /livekit/rtc {
             rewrite ^/livekit(/rtc.*)$ $1 break;
             proxy_pass $livekit;
