@@ -11,6 +11,7 @@ import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {Button, ButtonVariant} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {QRCodeCanvas} from '@app/features/ui/components/QRCodeCanvas';
+import {CopyLinkField} from '@app/kitsulan/auth/CopyLinkField';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import type {ReactElement} from 'react';
@@ -35,10 +36,24 @@ export function LoginHandoffHint({
 	return <>{i18n._(SCAN_OR_TYPE_DESCRIPTOR, {instanceName, signInAddress})}</>;
 }
 
+const LINK_LABEL_DESCRIPTOR = msg({
+	message: 'Or open this link on that device:',
+	comment:
+		'Label above a read-only field with a link and a Copy button next to it. The link opens the page that approves the sign-in, with the code already filled in.',
+});
+
+const handoffUrl = (session: BrowserLoginHandoffSession): string =>
+	buildBrowserLoginHandoffURL({session, prefillIdentifier: null, prefillField: 'login', startSso: false});
+
 /** QR со ссылкой на страницу подтверждения с кодом: камера телефона открывает её в браузере. */
 export function LoginHandoffQr({session}: {session: BrowserLoginHandoffSession}): ReactElement {
-	const url = buildBrowserLoginHandoffURL({session, prefillIdentifier: null, prefillField: 'login', startSso: false});
-	return <QRCodeCanvas data={url} size={160} data-flx="kitsulan.auth.login-handoff.qr" />;
+	return <QRCodeCanvas data={handoffUrl(session)} size={160} data-flx="kitsulan.auth.login-handoff.qr" />;
+}
+
+/** Та же ссылка, что в QR, — полем с кнопкой «Скопировать»: переслать её на устройство без камеры. */
+export function LoginHandoffLink({session}: {session: BrowserLoginHandoffSession}): ReactElement {
+	const {i18n} = useLingui();
+	return <CopyLinkField label={i18n._(LINK_LABEL_DESCRIPTOR)} link={handoffUrl(session)} />;
 }
 
 const APPROVE_TITLE_DESCRIPTOR = msg({

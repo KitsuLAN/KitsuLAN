@@ -228,6 +228,22 @@ defmodule Kitsulan.Identity.Passkeys do
     end
   end
 
+  @doc """
+  Живой ли вызов ядра одного из назначений `purposes`: ответ ключа через ядро (Р334) пускает только
+  варианты со своим вызовом. Вызов не тратится.
+  """
+  @spec live_challenge?(binary(), [:registration | :login | :confirm]) :: boolean()
+  def live_challenge?(bytes, purposes) when is_binary(bytes) and is_list(purposes) do
+    codes = Enum.map(purposes, &Map.fetch!(@purposes, &1))
+
+    Repo.exists?(
+      from c in "passkey_challenges",
+        where:
+          c.challenge_hash == ^Secret.hash(bytes) and c.purpose in ^codes and
+            c.expires_at > ^DateTime.utc_now()
+    )
+  end
+
   @doc "Просроченные вызовы — уборка (`Kitsulan.Janitor`). Сколько удалено."
   @spec sweep() :: non_neg_integer()
   def sweep do

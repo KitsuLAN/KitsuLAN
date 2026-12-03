@@ -20,13 +20,10 @@ defmodule Kitsulan.Identity.Handoff do
   import Ecto.Query
 
   alias Kitsulan.{Error, Identity, Repo, Secret}
-  alias Kitsulan.Identity.{Device, LoginHandoff, User}
+  alias Kitsulan.Identity.{Device, LoginHandoff, ShortCode, User}
 
   @ttl_s 300
   @max_lookups 3
-  # Как у клиента Fluxer (`DesktopHandoffCode`): без похожих знаков, 12 знаков — ~59 бит.
-  @alphabet "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-  @code_length 12
 
   @typedoc "Что видит новое устройство."
   @type started :: %{code: String.t(), poll_secret: String.t(), expires_at: DateTime.t()}
@@ -41,7 +38,7 @@ defmodule Kitsulan.Identity.Handoff do
   @doc "Новое устройство просит вход."
   @spec start(Identity.device_attrs(), String.t()) :: started()
   def start(device, remote_ip) do
-    code = new_code()
+    code = ShortCode.new()
     poll_secret = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
     now = DateTime.utc_now()
     expires_at = DateTime.add(now, @ttl_s, :second)
@@ -66,7 +63,7 @@ defmodule Kitsulan.Identity.Handoff do
   """
   @spec poll(String.t(), String.t()) :: poll()
   def poll(code, poll_secret) do
-    with {:ok, hash} <- code_hash(code),
+    with {:ok, hash} <- ShortCode.hash(code),
          %LoginHandoff{} = row <- live(hash),
          true <- Plug.Crypto.secure_compare(row.poll_secret_hash, Secret.hash(poll_secret)) do
       case row.state do
@@ -82,7 +79,7 @@ defmodule Kitsulan.Identity.Handoff do
   @doc "Новое устройство передумало: просьба гаснет. Неверный секрет или кода нет — тоже `:ok`."
   @spec cancel(String.t(), String.t()) :: :ok
   def cancel(code, poll_secret) do
-    with {:ok, hash} <- code_hash(code) do
+    with {:ok, hash} <- ShortCode.hash(code) do
       Repo.delete_all(
         from h in LoginHandoff,
           where: h.code_hash == ^hash and h.poll_secret_hash == ^Secret.hash(poll_secret)
@@ -98,7 +95,7 @@ defmodule Kitsulan.Identity.Handoff do
   """
   @spec view(User.t(), String.t()) :: {:ok, LoginHandoff.t()} | {:error, Error.t()}
   def view(%User{id: user_id}, code) do
-    with {:ok, hash} <- code_hash(code),
+    with {:ok, hash} <- ShortCode.hash(code),
          {1, [row]} <-
            Repo.update_all(
              from(h in LoginHandoff,
@@ -139,7 +136,7 @@ defmodule Kitsulan.Identity.Handoff do
   # --- Внутреннее ---
 
   defp decide(user_id, code, changes) do
-    with {:ok, hash} <- code_hash(code) do
+    with {:ok, hash} <- ShortCode.hash(code) do
       Repo.transaction(fn ->
         case Repo.update_all(
                from(h in LoginHandoff,
@@ -204,28 +201,6 @@ defmodule Kitsulan.Identity.Handoff do
     Repo.one(
       from h in LoginHandoff, where: h.code_hash == ^hash and h.expires_at > ^DateTime.utc_now()
     )
-  end
-
-  # Код с разделителями и в любом регистре → хеш канонического вида; чужие знаки — `:error`.
-  defp code_hash(code) do
-    normalized = code |> String.upcase() |> String.replace(~r/[^A-Z0-9]/u, "")
-
-    if String.length(normalized) == @code_length and
-         String.graphemes(normalized) |> Enum.all?(&String.contains?(@alphabet, &1)),
-       do: {:ok, Secret.hash(normalized)},
-       else: :error
-  end
-
-  # Равномерно по алфавиту: байты от 248 (8 × 31) отбрасываются.
-  defp new_code(acc \\ [])
-  defp new_code(acc) when length(acc) == @code_length, do: Enum.join(acc)
-
-  defp new_code(acc) do
-    <<byte>> = :crypto.strong_rand_bytes(1)
-
-    if byte < 248,
-      do: new_code([String.at(@alphabet, rem(byte, 31)) | acc]),
-      else: new_code(acc)
   end
 
   defp not_found, do: Error.new(:not_found, "Код не найден или срок вышел — попросите новый")

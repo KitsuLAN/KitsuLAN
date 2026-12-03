@@ -40,13 +40,15 @@ defmodule KitsulanWeb.Router do
 
   # Страница ключа доступа для приложения Tauri (Р331): без cookie и форм, скрипт и стили — свои файлы
   # (`/passkey/…`, `KitsulanWeb.Endpoint`); запрос приложения — после `#`, в Referer он не уйдёт.
+  # Ответ через ядро (Р334) скрипт отдаёт командой `/rpc` — отсюда `connect-src 'self'`.
   pipeline :passkey_page do
     plug :accepts, ["html"]
+    plug :fetch_query_params
 
     plug :put_secure_browser_headers, %{
       "content-security-policy" =>
-        "default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; " <>
-          "form-action 'none'; frame-ancestors 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " <>
+          "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "referrer-policy" => "no-referrer"
     }
   end

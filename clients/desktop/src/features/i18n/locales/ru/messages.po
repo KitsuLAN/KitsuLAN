@@ -40682,3 +40682,29 @@ msgstr "KitsuLAN открыл в браузере страницу ключа д
 #: src/kitsulan/passkey/PasskeyBridge.tsx
 msgid "Open again"
 msgstr "Открыть снова"
+
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "On another device"
+msgstr "На другом устройстве"
+
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "Scan the QR code or open the link on a device that has your passkey — a phone or another computer."
+msgstr "Наведите камеру на QR или откройте ссылку там, где есть ваш ключ доступа: на телефоне или другом компьютере."
+
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "The code has expired."
+msgstr "Срок кода вышел."
+
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "New code"
+msgstr "Новый код"
+
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "Couldn't get a code: {error}"
+msgstr "Не удалось получить код: {error}"
+
+#. Label above a read-only field with a link and a Copy button next to it. The link opens the page that approves the sign-in (or the passkey page of the server), with the code already filled in.
+#: src/kitsulan/auth/LoginHandoff.tsx
+#: src/kitsulan/passkey/PasskeyBridge.tsx
+msgid "Or open this link on that device:"
+msgstr "Или откройте эту ссылку на том устройстве:"

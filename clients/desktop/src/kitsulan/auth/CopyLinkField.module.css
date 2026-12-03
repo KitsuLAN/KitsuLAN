@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Ссылка с кодом и кнопка «Скопировать» рядом с полем, а не поверх него (Ш5.5, Р334). */
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-2);
+	width: 100%;
+}
+
+.label {
+	margin: 0;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--text-primary);
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-2);
+}
+
+.input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
