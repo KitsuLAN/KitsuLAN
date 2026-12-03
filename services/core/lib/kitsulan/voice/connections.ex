@@ -468,6 +468,17 @@ defmodule Kitsulan.Voice.Connections do
 
   # --- От LiveKit и сверки ---
 
+  @doc """
+  Состав кластера ядра сменился (Р343): заявить свои подключения владельцам учёта людей заново —
+  учёт мог уехать к другому узлу или пропасть с упавшим.
+  """
+  @spec reclaim(Kitsulan.Voice.Place.state(), module()) :: Kitsulan.Voice.Place.state()
+  def reclaim(state, place) do
+    where = place.place(state)
+    for {id, conn} <- state.voice.by_id, do: Voice.reassert(conn.user_id, where, id)
+    state
+  end
+
   @doc "Событие LiveKit, сверки или другого места (`Kitsulan.Voice`)."
   @spec event(Kitsulan.Voice.Place.state(), module(), term()) :: Kitsulan.Voice.Place.state()
   def event(state, place, event), do: state |> do_event(place, event) |> E2E.sync(place)

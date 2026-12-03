@@ -8,6 +8,7 @@ defmodule Kitsulan.Cluster.Places do
     держит база (Р311).
   - `Handoff` — состав сменился: процессы, чей владелец теперь другой узел, уходят (`:handoff`).
     Сессии переподписываются к новому владельцу, голос возвращает сверка, как после перезапуска.
+    Оставшиеся заново заявляют свои голосовые подключения владельцам учёта (`:reclaim`, Р343).
   """
 
   require Logger
@@ -63,11 +64,15 @@ defmodule Kitsulan.Cluster.Places do
       moved =
         for {registry, kind} <- @places,
             {id, pid} <- Registry.select(registry, [{{:"$1", :"$2", :_}, [], [{{:"$1", :"$2"}}]}]),
-            not Cluster.owner?({kind, id}),
             reduce: 0 do
           count ->
-            send(pid, :handoff)
-            count + 1
+            if Cluster.owner?({kind, id}) do
+              send(pid, :reclaim)
+              count
+            else
+              send(pid, :handoff)
+              count + 1
+            end
         end
 
       if moved > 0, do: Logger.info("кластер: #{moved} мест уходят к новым владельцам")

@@ -23,6 +23,31 @@ defmodule Kitsulan.RateLimit do
   """
   @spec hit(term(), pos_integer(), pos_integer()) :: :ok | {:error, pos_integer()}
   def hit(key, limit, window_ms) do
+    hit_here(key, limit, window_ms)
+  end
+
+  @doc """
+  Как `hit/3`, но одно окно на весь кластер ядра (Р343): счёт — у узла-владельца ключа. Защитные
+  пределы (вход, восстановление, пароль): на N узлах иначе было бы N попыток вместо одной. Владелец
+  не ответил — здесь.
+  """
+  @spec hit_shared(term(), pos_integer(), pos_integer()) :: :ok | {:error, pos_integer()}
+  def hit_shared(key, limit, window_ms) do
+    case Kitsulan.Cluster.owner({:rate_limit, key}, :any) do
+      owner when owner == node() ->
+        hit_here(key, limit, window_ms)
+
+      owner ->
+        try do
+          :erpc.call(owner, __MODULE__, :hit_here, [key, limit, window_ms], 2_000)
+        rescue
+          ErlangError -> hit_here(key, limit, window_ms)
+        end
+    end
+  end
+
+  @doc false
+  def hit_here(key, limit, window_ms) do
     now = System.monotonic_time(:millisecond)
 
     # Монотонное время BEAM обычно отрицательное, а `div` округляет к нулю: окно уехало бы на

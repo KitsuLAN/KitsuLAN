@@ -116,14 +116,19 @@ defmodule Kitsulan.Cluster do
 
   @doc """
   Узел-владелец ключа (`{:guild, id}`, `{:direct, id}`, `{:user, id}`) среди узлов с ролью `role`
-  (по умолчанию `places`), с которыми есть связь: упавший узел перестаёт быть владельцем сразу, не
+  (по умолчанию `places`; `:any` — среди всех), с которыми есть связь: упавший узел перестаёт быть владельцем сразу, не
   дожидаясь, пока `:pg` уберёт его из состава. Таких нет — этот узел.
   """
   @spec owner(term(), atom()) :: node()
   def owner(key, role \\ :places) do
     connected = [node() | Node.list()]
 
-    case for(member <- members(), role in member.roles, member.node in connected, do: member) do
+    case for(
+           member <- members(),
+           role == :any or role in member.roles,
+           member.node in connected,
+           do: member
+         ) do
       [] -> node()
       candidates -> owner_among(key, candidates)
     end

@@ -18,7 +18,9 @@ defmodule Kitsulan.Voice do
   - **Кластер ядра** (Р342): учёт «одно подключение на человека» — у узла-владельца человека
     (`Kitsulan.Cluster.owner/1`), предел инстанса — по всем узлам; сверка и проверка узлов LiveKit — у
     лидера, здоровье узлов он рассылает всем (тема `voice`); «узел упал» и «узел потерян» — всем
-    узлам, каждый передаёт местам своих людей (события идемпотентны).
+    узлам, каждый передаёт местам своих людей (события идемпотентны). Состав сменился (Р343) — учёт
+    людей, у которых теперь другой владелец, уходит к нему, места заново заявляют свои подключения
+    (`reassert/3`: учёт упавшего узла не теряется), а лидер сверяет голос сразу.
   - **Имена:** комната — `kl-<ключ инстанса>-<сообщество>-<канал>` (Р128; личный канал —
     сообщество 0), участник — `user_<человек>_<соединение>`: этот вид разбирает клиент Fluxer.
     В атрибутах участника — подпись ядра (`kitsulan_proof`): по ней после перезапуска ядро узнаёт
@@ -48,6 +50,8 @@ defmodule Kitsulan.Voice do
   @topic "voice"
   @max_failures 3
   @probe_ms 10_000
+  # Досрочная сверка после смены состава кластера (Р343).
+  @soon_ms 2_000
   @probe_timeout_ms 4_000
   @default_bitrate 64_000
   @min_bitrate 8_000
@@ -248,6 +252,18 @@ defmodule Kitsulan.Voice do
         end
     end
   end
+
+  @doc """
+  Подключение места уже идёт — заявить его владельцу учёта, если тот о нём не знает (Р343: после
+  смены состава кластера). Никого не выбивает и предела не проверяет.
+  """
+  @spec reassert(non_neg_integer(), place(), non_neg_integer()) :: :ok
+  def reassert(user_id, place, connection_id),
+    do:
+      GenServer.cast(
+        {__MODULE__, owner_of(user_id)},
+        {:adopt_claim, user_id, place, connection_id}
+      )
 
   @doc false
   # Места, где у людей этого узла есть подключения: сверка лидера спрашивает все узлы.
@@ -464,10 +480,14 @@ defmodule Kitsulan.Voice do
   def init(_) do
     Nodes.init_health()
     Phoenix.PubSub.subscribe(Kitsulan.PubSub, @topic)
+    Phoenix.PubSub.subscribe(Kitsulan.PubSub, Kitsulan.Cluster.topic())
     first = config(:first_check_ms) || 1_000
     Process.send_after(self(), :reconcile, first)
     Process.send_after(self(), :probe, first)
-    {:ok, %{claims: %{}, failures: %{}, task: nil, probe: nil}}
+
+    # `tick` — очередная сверка по расписанию: досрочная (смена состава) отменяет прежнюю; `soon` —
+    # досрочную просили, пока шла сверка.
+    {:ok, %{claims: %{}, failures: %{}, task: nil, probe: nil, tick: nil, soon: false}}
   end
 
   @impl true
@@ -492,6 +512,9 @@ defmodule Kitsulan.Voice do
     do: {:reply, state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(), state}
 
   @impl true
+  def handle_cast({:adopt_claim, user_id, place, connection_id}, state),
+    do: {:noreply, %{state | claims: Map.put_new(state.claims, user_id, {place, connection_id})}}
+
   def handle_cast({:release, user_id, connection_id}, state) do
     claims =
       case state.claims do
@@ -515,19 +538,44 @@ defmodule Kitsulan.Voice do
     map_size(state.claims) + Enum.sum(others)
   end
 
-  # Сверка и проверка узлов — у лидера кластера ядра (Р342); остальные ждут своей очереди.
+  # Сверка и проверка узлов — у лидера кластера ядра (Р342); остальные ждут своей очереди. Сверка по
+  # расписанию — с отметкой `tick`: отменённая досрочной не идёт.
   @impl true
+  def handle_info({:reconcile, tick}, %{tick: tick} = state), do: handle_info(:reconcile, state)
+  def handle_info({:reconcile, _stale}, state), do: {:noreply, state}
+
   def handle_info(:reconcile, %{task: nil} = state) do
     if Kitsulan.Cluster.leader?() do
       task = Task.Supervisor.async_nolink(Kitsulan.Voice.Tasks, &fetch_rooms/0)
       {:noreply, %{state | task: task}}
     else
-      schedule(:reconcile, interval())
-      {:noreply, state}
+      {:noreply, schedule_reconcile(state, interval())}
     end
   end
 
   def handle_info(:reconcile, state), do: {:noreply, state}
+
+  # Состав кластера сменился (Р343): учёт людей с другим владельцем — ему, местам — заявить свои
+  # подключения заново (`Kitsulan.Cluster.Places.Handoff`), лидеру — сверить через пару секунд.
+  def handle_info({:cluster_changed, _members}, state) do
+    {moved, kept} =
+      Enum.split_with(state.claims, fn {user_id, _} -> owner_of(user_id) != node() end)
+
+    for {user_id, {place, connection_id}} <- moved,
+        do:
+          GenServer.cast(
+            {__MODULE__, owner_of(user_id)},
+            {:adopt_claim, user_id, place, connection_id}
+          )
+
+    state = %{state | claims: Map.new(kept)}
+
+    cond do
+      not Kitsulan.Cluster.leader?() -> {:noreply, state}
+      state.task != nil -> {:noreply, %{state | soon: true}}
+      true -> {:noreply, schedule_reconcile(state, @soon_ms)}
+    end
+  end
 
   def handle_info(:probe, %{probe: nil} = state) do
     if Kitsulan.Cluster.leader?() do
@@ -561,8 +609,8 @@ defmodule Kitsulan.Voice do
 
   def handle_info({ref, result}, %{task: %Task{ref: ref}} = state) do
     Process.demonitor(ref, [:flush])
-    schedule(:reconcile, interval())
-    {:noreply, reconciled(%{state | task: nil}, result)}
+    state = schedule_reconcile(%{state | task: nil}, next_reconcile(state))
+    {:noreply, reconciled(state, result)}
   end
 
   def handle_info({ref, result}, %{probe: %Task{ref: ref}} = state) do
@@ -573,8 +621,7 @@ defmodule Kitsulan.Voice do
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{task: %Task{ref: ref}} = state) do
     Logger.warning("голос: сверка упала — #{inspect(reason)}")
-    schedule(:reconcile, interval())
-    {:noreply, %{state | task: nil}}
+    {:noreply, schedule_reconcile(%{state | task: nil}, next_reconcile(state))}
   end
 
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{probe: %Task{ref: ref}} = state) do
@@ -586,6 +633,15 @@ defmodule Kitsulan.Voice do
   def handle_info(_message, state), do: {:noreply, state}
 
   defp schedule(message, after_ms), do: Process.send_after(self(), message, after_ms)
+
+  defp schedule_reconcile(state, after_ms) do
+    tick = make_ref()
+    schedule({:reconcile, tick}, after_ms)
+    %{state | tick: tick, soon: false}
+  end
+
+  defp next_reconcile(%{soon: true}), do: @soon_ms
+  defp next_reconcile(_state), do: interval()
 
   defp interval, do: config(:reconcile_interval_ms) || 30_000
   defp probe_interval, do: config(:probe_interval_ms) || @probe_ms

@@ -37,6 +37,9 @@ defmodule Kitsulan.Guilds.Voice do
   @spec event(State.t(), term()) :: State.t()
   def event(state, event), do: Connections.event(state, __MODULE__, event)
 
+  @doc "Состав кластера сменился (Р343): подключения — владельцам учёта заново."
+  def reclaim(state), do: Connections.reclaim(state, __MODULE__)
+
   # --- Модерация (Р259) ---
 
   @doc """

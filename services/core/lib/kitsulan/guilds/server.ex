@@ -395,6 +395,9 @@ defmodule Kitsulan.Guilds.Server do
   # сессии переподпишутся к процессу на новом владельце.
   def handle_info(:handoff, state), do: {:stop, :normal, state}
 
+  # Состав сменился, а сообщество осталось здесь (Р343): голосовые подключения — владельцам учёта.
+  def handle_info(:reclaim, state), do: {:noreply, Voice.reclaim(state)}
+
   def handle_info({:member_list_idle, list_id}, state) do
     state =
       case Map.fetch(state.lists, list_id) do

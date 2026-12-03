@@ -203,6 +203,9 @@ defmodule Kitsulan.Direct.Server do
   # Узел больше не владелец канала (Р342): уйти после текущей команды.
   def handle_info(:handoff, state), do: {:stop, :normal, state}
 
+  # Состав сменился, а канал остался здесь (Р343): подключения звонка — владельцам учёта.
+  def handle_info(:reclaim, state), do: {:noreply, Voice.reclaim(state)}
+
   def handle_info({:voice_expire, connection_id}, state),
     do: {:noreply, state |> Voice.event({:expire, connection_id}) |> refresh(), @idle_ms}
 
