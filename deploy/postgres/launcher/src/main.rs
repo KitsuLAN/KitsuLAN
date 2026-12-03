@@ -37,6 +37,7 @@ fn main() {
             std::process::exit(1);
         }
     } else {
+        restrict(&data);
         ensure_app_role(&data);
     }
     let error = Command::new("postgres")
@@ -46,6 +47,14 @@ fn main() {
         .exec();
     eprintln!("kitsulan-postgres: postgres: {error}");
     std::process::exit(1);
+}
+
+/// Права каталога кластера — 0700 на каждом старте, как у официального образа: Kubernetes с `fsGroup`
+/// открывает том группе (Р344), и с правами g+rwx Postgres не запускается. Не вышло — предупреждение.
+fn restrict(data: &Path) {
+    if let Err(error) = fs::set_permissions(data, fs::Permissions::from_mode(0o700)) {
+        eprintln!("kitsulan-postgres: права {}: {error}", data.display());
+    }
 }
 
 /// Кто и что создаётся при первом запуске.
@@ -297,6 +306,17 @@ mod tests {
             ("POSTGRES_APP_PASSWORD", "x$kitsulan_app$y"),
         ]))
         .is_err());
+    }
+
+    #[test]
+    fn the_cluster_directory_is_closed_to_the_group() {
+        let dir = std::env::temp_dir().join(format!("kitsulan-postgres-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o2770)).unwrap();
+        restrict(&dir);
+        let mode = fs::metadata(&dir).unwrap().permissions().mode() & 0o7777;
+        fs::remove_dir(&dir).unwrap();
+        assert_eq!(mode, 0o700);
     }
 
     #[test]
