@@ -16,6 +16,9 @@ defmodule Kitsulan.Messages.Embeds do
   - Убрать превью (Р226, `suppress/2`) — пусто и `embeds_suppressed`; правка их не вернёт.
   - Выключаются настройкой инстанса `link_previews` (Р299, панель или `kitsulan-admin settings`); без
     Kitsunebi превью нет.
+  - Своя короткая ссылка (Р340, `Kitsulan.ShortLinks.unwrap/1`): на чужой сайт — карточка его цели
+    под адресом короткой ссылки (клик ведёт через страницу-предупреждение, правка её узнаёт); на свой
+    адрес и коды входа `/d/` — без карточки: клиент рисует цель сам.
   """
 
   alias Kitsulan.{Files, Messages, Repo}
@@ -76,6 +79,19 @@ defmodule Kitsulan.Messages.Embeds do
     end
   end
 
+  defp preview(namespace, url) do
+    case Kitsulan.ShortLinks.unwrap(url) do
+      :not_short ->
+        Files.preview(namespace, url)
+
+      {:url, target} ->
+        with {:ok, embed} <- Files.preview(namespace, target), do: {:ok, %{embed | "url" => url}}
+
+      _own_or_gone ->
+        :none
+    end
+  end
+
   @doc "Превью, что остаются после правки текста: ссылок, которые в нём есть, — в его порядке."
   @spec kept([map()], String.t()) :: [map()]
   def kept([], _content), do: []
@@ -118,7 +134,7 @@ defmodule Kitsulan.Messages.Embeds do
 
     fresh =
       urls
-      |> Task.async_stream(&{&1, Files.preview(namespace, &1)},
+      |> Task.async_stream(&{&1, preview(namespace, &1)},
         max_concurrency: @max,
         timeout: @timeout,
         on_timeout: :kill_task

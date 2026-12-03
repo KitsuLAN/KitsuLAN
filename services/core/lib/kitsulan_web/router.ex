@@ -33,6 +33,7 @@ defmodule KitsulanWeb.Router do
       live "/guilds", GuildsLive
       live "/guilds/:id", GuildLive
       live "/files", FilesLive
+      live "/links", LinksLive
       live "/journal", JournalLive
       live "/settings", SettingsLive
     end

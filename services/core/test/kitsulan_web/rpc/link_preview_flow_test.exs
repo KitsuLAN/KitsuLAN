@@ -410,6 +410,51 @@ defmodule KitsulanWeb.Rpc.LinkPreviewFlowTest do
     assert releases() == [FakePreviews.page_image()]
   end
 
+  # Р340: своя короткая ссылка на чужой сайт — карточка цели под адресом короткой; на свой адрес и
+  # коды входа — без карточки, узел их не видит.
+  test "own short links: the target's card under the short address; own paths and codes — none",
+       %{conn: conn} = ctx do
+    Kitsulan.Repo.update_all(Kitsulan.Instance.Settings, set: [external_short_links: true])
+    Kitsulan.Instance.settings_changed()
+    on_exit(fn -> Kitsulan.Instance.settings_changed() end)
+
+    {:ok, owner_id} = owner_id(ctx)
+    {:ok, ext, true} = Kitsulan.ShortLinks.create(owner_id, {:url, "https://fox.example/page"})
+    {:ok, own, true} = Kitsulan.ShortLinks.create(owner_id, {:path, "/channels/1/2/3"})
+
+    short = "https://localhost/s/#{String.downcase(ext.code)}"
+
+    message =
+      send_text(
+        conn,
+        ctx,
+        "#{short} https://localhost/s/#{own.code} https://localhost/d/ABCDEFGHJKMN https://localhost/s/AAAAAAAA"
+      )
+
+    settle()
+    {unfurled, _} = stored(conn, ctx, message.message_id)
+
+    assert [%M.Embed{url: ^short, title: "Лисьи огни"}] = unfurled.embeds
+
+    assert Enum.sort(calls()) ==
+             Enum.sort([
+               {"preview", ctx.ns, "https://fox.example/page"},
+               {"ref", ctx.ns, FakePreviews.page_image()}
+             ])
+
+    # Правка, где короткая ссылка осталась, карточку сохраняет и узел снова не спрашивает.
+    Agent.update(:fake_previews, fn _ -> [] end)
+    edit(conn, ctx, message, "опять #{short}")
+    settle()
+    {edited, _} = stored(conn, ctx, message.message_id)
+    assert [%M.Embed{url: ^short}] = edited.embeds
+    assert calls() == []
+  end
+
+  defp owner_id(_ctx) do
+    {:ok, Repo.one!(from u in Kitsulan.Identity.User, where: u.username == "owner", select: u.id)}
+  end
+
   test "previews switched off by the instance: links stay links", %{conn: conn} = ctx do
     {:ok, false} = Kitsulan.Admin.set_setting(:cli, "link_previews", "off")
     message = send_text(conn, ctx, "https://fox.example/page")

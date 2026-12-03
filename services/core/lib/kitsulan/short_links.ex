@@ -215,6 +215,26 @@ defmodule Kitsulan.ShortLinks do
     count
   end
 
+  @doc """
+  Своя короткая ссылка в тексте (Р340) — для превью ссылок: адрес своего имени (`PHX_HOST`) на `/s/`
+  или `/d/`. `:not_short` — чужой адрес или не короткая; `{:url, цель}` — живая на чужой сайт;
+  `{:path, путь}` — живая на свой адрес; `:gone` — код входа или ключа (`/d/`), нет или срок вышел.
+  """
+  @spec unwrap(String.t()) :: :not_short | {:url, String.t()} | {:path, String.t()} | :gone
+  def unwrap(url) when is_binary(url) do
+    with %URI{host: host, path: path} when is_binary(host) and is_binary(path) <- URI.parse(url),
+         true <- own_host?(host),
+         [_, kind, code] <- Regex.run(~r{^/([sSdD])/([A-Za-z0-9-]+)/?$}, path) do
+      case {String.downcase(kind), resolve(code)} do
+        {"s", {:ok, %ShortLink{external: true, target: target}}} -> {:url, target}
+        {"s", {:ok, %ShortLink{target: target}}} -> {:path, target}
+        _ -> :gone
+      end
+    else
+      _ -> :not_short
+    end
+  end
+
   # --- Цель ---
 
   @doc """
@@ -326,9 +346,11 @@ defmodule Kitsulan.ShortLinks do
   end
 
   # Адрес своего имени (`PHX_HOST`) на `/s/` или `/d/` — петля через страницы-предупреждения.
-  defp own_link?(%URI{host: host, path: path}) do
+  defp own_link?(%URI{host: host, path: path}), do: own_host?(host) and link_path?(path || "/")
+
+  defp own_host?(host) do
     own = KitsulanWeb.Endpoint.config(:url)[:host]
-    is_binary(own) and String.downcase(host) == String.downcase(own) and link_path?(path || "/")
+    is_binary(own) and String.downcase(host) == String.downcase(own)
   end
 
   defp filter_query(q, ""), do: q
