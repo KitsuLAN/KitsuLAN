@@ -95,15 +95,17 @@ defmodule KitsulanWeb.VoiceHelpers do
     payload |> Base.url_decode64!(padding: false) |> Jason.decode!()
   end
 
-  @doc "Подписанный вебхук LiveKit ядру."
-  def webhook(port, event, room, identity, attributes) do
+  @doc "Подписанный вебхук LiveKit ядру; `extra` — поля события сверх участника (`track`)."
+  def webhook(port, event, room, identity, attributes, extra \\ %{}) do
     body =
-      Jason.encode!(%{
+      %{
         "event" => event,
         "id" => Ecto.UUID.generate(),
         "room" => %{"name" => room},
         "participant" => %{"identity" => identity, "attributes" => attributes}
-      })
+      }
+      |> Map.merge(extra)
+      |> Jason.encode!()
 
     {key, secret} = Kitsulan.Voice.Keys.get()
     hash = Base.encode64(:crypto.hash(:sha256, body))

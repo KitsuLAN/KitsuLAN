@@ -102,11 +102,11 @@ defmodule KitsulanWeb.VoiceTest do
     assert server.channel_id == ctx.voice and server.endpoint =~ "ws://127.0.0.1"
     token = claims(server.token)
 
-    # Р128: имя комнаты с ключом инстанса, 5 минут; канал данных открыт (Р322); источники — по правам
-    # @everyone (Р256): микрофон, камера, экран.
+    # Р128: имя комнаты с ключом инстанса, минута (Р339) и минута запаса на часы; канал данных открыт
+    # (Р322); источники — по правам @everyone (Р256): микрофон, камера, экран.
     assert token["sub"] == "user_#{ctx.user_id}_#{server.connection_id}"
     assert token["video"]["room"] == Voice.room({:guild, ctx.guild_id}, ctx.voice)
-    assert token["exp"] - token["nbf"] == 360
+    assert token["exp"] - token["nbf"] == 120
     assert token["video"]["canPublishData"] == true
     assert token["video"]["canUpdateOwnMetadata"] == false
 
@@ -224,6 +224,41 @@ defmodule KitsulanWeb.VoiceTest do
 
     {_owner, off} = voice_state(owner)
     assert {off.state.self_video, off.state.self_stream} == {false, false}
+  end
+
+  test "видео сверх потолка инстанса — участника прочь из комнаты (Р339)", %{port: port} = ctx do
+    {fox, _, _} = sync(port, ctx.user)
+    {_fox, _server, token} = enter(fox, ctx, ctx.voice, port)
+    room = token["video"]["room"]
+
+    publish = fn track ->
+      webhook(port, "track_published", room, token["sub"], token["attributes"], %{
+        "track" => track
+      })
+    end
+
+    video = &%{"sid" => "TR_v", "type" => "VIDEO", "source" => &1, "width" => &2, "height" => &3}
+
+    # Потолки по умолчанию — экран 1080p, камера 720p (Р323); сравнивается площадь кадра, пропорции
+    # любые: экран 16:9, узкое окно, камера 4:3 и повёрнутая. Звук размеров не несёт.
+    publish.(video.("SCREEN_SHARE", 1920, 1080))
+    publish.(video.("SCREEN_SHARE", 900, 2000))
+    publish.(video.("CAMERA", 960, 720))
+    publish.(video.("CAMERA", 720, 1280))
+    publish.(%{"sid" => "TR_a", "type" => "AUDIO", "source" => "MICROPHONE"})
+
+    assert Voice.video_allowed?(:screen_share, 2000, 1125)
+    refute Voice.video_allowed?(:screen_share, 2560, 1440)
+
+    # Камера 1080p при потолке 720p — прочь, остальное не тронуто.
+    publish.(video.("CAMERA", 1920, 1080))
+
+    assert eventually(fn -> livekit_calls("RemoveParticipant") end) == [
+             %{"room" => room, "identity" => token["sub"]}
+           ]
+
+    Process.sleep(50)
+    assert length(livekit_calls("RemoveParticipant")) == 1
   end
 
   test "превью показа экрана: заливает показывающий, видит канал — смотрит; показ кончился — нет (Ш7г)",

@@ -9,7 +9,8 @@ defmodule Kitsulan.Voice do
   - **Сверка с LiveKit** раз в 30 с поверх вебхуков (Р128): комнаты и участники — процессам
     мест, они сравнивают со своим состоянием. Три неудачи подряд — голосовое состояние
     сбрасывается; сами звонки в LiveKit при этом не трогаются: звонок живёт дольше ядра.
-  - **Вебхуки** LiveKit — процессу места по имени комнаты.
+  - **Вебхуки** LiveKit — процессу места по имени комнаты; видео сверх потолков инстанса (Р323) —
+    участника прочь из комнаты (Р339).
   - **Имена:** комната — `kl-<ключ инстанса>-<сообщество>-<канал>` (Р128; личный канал —
     сообщество 0), участник — `user_<человек>_<соединение>`: этот вид разбирает клиент Fluxer.
     В атрибутах участника — подпись ядра (`kitsulan_proof`): по ней после перезапуска ядро узнаёт
@@ -327,8 +328,11 @@ defmodule Kitsulan.Voice do
             deliver(place, room, participant, {kind, channel_id, participant})
           end
 
-        # `room_finished` и дорожки не нужны: уход каждого приходит `participant_left`, флаги
-        # шлёт клиент, а потерянное находит сверка.
+        "track_published" ->
+          check_video(room, body["participant"] || %{}, body["track"] || %{})
+
+        # `room_finished` и прочие события дорожек не нужны: уход каждого приходит
+        # `participant_left`, флаги шлёт клиент, а потерянное находит сверка.
         _ ->
           :ok
       end
@@ -338,6 +342,49 @@ defmodule Kitsulan.Voice do
   end
 
   def webhook(_body), do: :ok
+
+  # --- Потолки видео (Р323, Р339) ---
+
+  # Видео сверх потолка инстанса — участника прочь из комнаты. Размеры кадра объявляет сам клиент:
+  # это защита от клиента, не соблюдающего потолки (старого, чужого), а не от злоумышленника;
+  # частоты кадров и битрейта в вебхуке нет.
+  defp check_video(room, %{"identity" => identity}, track) do
+    source = source(track)
+    width = track["width"]
+    height = track["height"]
+
+    if source in [:camera, :screen_share] and is_integer(width) and is_integer(height) and
+         not video_allowed?(source, width, height) do
+      Logger.warning(
+        "видео сверх потолка: #{source} #{width}x#{height}, потолок #{video_ceiling(source)}p — " <>
+          "#{identity} убран из #{room}"
+      )
+
+      async(fn -> LiveKit.remove_participant(room, identity) end)
+    end
+
+    :ok
+  end
+
+  defp check_video(_room, _participant, _track), do: :ok
+
+  @video_slack_percent 10
+
+  @doc """
+  Кадр `width`×`height` укладывается в потолок инстанса для камеры или показа экрана (Р323).
+  Клиент Fluxer держит число точек кадра не больше, чем у 16:9 с высотой потолка
+  (`ScreenShareOptions.resolveEffectiveScreenShareDimensions`, пресеты камеры), а пропорции —
+  любые: узкое окно, повёрнутая камера. Поэтому сравнивается площадь, с запасом 10 % на округление;
+  неизвестный размер (0) — не нарушение.
+  """
+  @spec video_allowed?(:camera | :screen_share, non_neg_integer(), non_neg_integer()) :: boolean()
+  def video_allowed?(source, width, height) do
+    ceiling = video_ceiling(source)
+    width * height * 9 * 100 <= ceiling * ceiling * 16 * (100 + @video_slack_percent)
+  end
+
+  defp video_ceiling(:camera), do: Kitsulan.Instance.settings().max_camera_height
+  defp video_ceiling(:screen_share), do: Kitsulan.Instance.settings().max_screen_share_height
 
   # Места уже нет — участника из его комнаты прочь.
   defp deliver(place, room, participant, event) do
