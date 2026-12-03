@@ -4,12 +4,15 @@ defmodule Kitsulan.Guilds.Server do
   § 5.1). Держит `Kitsulan.Guilds.State` и применяет команды по одной, так
   что гонок по позициям, использованиям инвайтов и правам нет.
 
-  Команда — функция над состоянием:
+  Команда — функция над состоянием, переданная данными `{модуль, функция, аргументы}`
+  (`Kitsulan.Command`, Р343): состояние — первым аргументом, ответ —
 
-      fn state -> {:ok, ответ, новое_состояние, события}
-                | {:stop, ответ, события}      # гильдия удалена
-                | {:error, %Kitsulan.Error{}}
-      end
+      {:ok, ответ, новое_состояние, события}
+      | {:stop, ответ, события}      # гильдия удалена
+      | {:error, %Kitsulan.Error{}}
+
+  Данными, а не замыканием: в кластере ядра команда уходит на узел-владелец, а при обновлении по одной
+  копии — на узел другой версии.
 
   После успешной записи события адресно уходят подписанным сессиям шлюза —
   тем, кому они видны (`Kitsulan.Guilds.Fanout`).
@@ -45,7 +48,7 @@ defmodule Kitsulan.Guilds.Server do
   def start_link(guild_id), do: GenServer.start_link(__MODULE__, guild_id, name: via(guild_id))
 
   @doc "Применяет команду к гильдии. Гильдии нет — NOT_FOUND."
-  @spec run(non_neg_integer(), (State.t() -> term())) :: {:ok, term()} | {:error, Error.t()}
+  @spec run(non_neg_integer(), Kitsulan.Command.t()) :: {:ok, term()} | {:error, Error.t()}
   def run(guild_id, command) do
     case ensure_started(guild_id) do
       {:ok, pid} -> call(pid, guild_id, command)
@@ -59,27 +62,27 @@ defmodule Kitsulan.Guilds.Server do
   изменения сессии получают `{:structure_version, версия}`. Отказ
   откатывает всё; без событий версия не растёт.
   """
-  def run_structure(guild_id, command), do: run(guild_id, structure(command))
+  def run_structure(guild_id, command), do: run(guild_id, {__MODULE__, :structured, [command]})
 
-  defp structure(command) do
-    fn state ->
-      Repo.transaction(fn ->
-        case command.(state) do
-          {:ok, _reply, _state, []} = unchanged ->
-            unchanged
+  @doc false
+  # Команда структуры в транзакции с подъёмом версии — тоже данными (`Kitsulan.Command`, Р343).
+  def structured(state, command) do
+    Repo.transaction(fn ->
+      case Kitsulan.Command.apply(command, state) do
+        {:ok, _reply, _state, []} = unchanged ->
+          unchanged
 
-          {:ok, reply, new_state, events} ->
-            new_state = State.bump_version!(new_state)
-            {:ok, reply, new_state, events ++ [{:structure_version, new_state.guild.version}]}
+        {:ok, reply, new_state, events} ->
+          new_state = State.bump_version!(new_state)
+          {:ok, reply, new_state, events ++ [{:structure_version, new_state.guild.version}]}
 
-          {:error, _} = error ->
-            Repo.rollback(error)
-        end
-      end)
-      |> case do
-        {:ok, result} -> result
-        {:error, error} -> error
+        {:error, _} = error ->
+          Repo.rollback(error)
       end
+    end)
+    |> case do
+      {:ok, result} -> result
+      {:error, error} -> error
     end
   end
 
@@ -249,7 +252,7 @@ defmodule Kitsulan.Guilds.Server do
     do: {:reply, Voice.states_for(state, user_id), state, @idle_ms}
 
   def handle_call({:run, command}, _from, %State{} = state) do
-    case command.(state) do
+    case Kitsulan.Command.apply(command, state) do
       {:ok, reply, %State{} = new_state, events} ->
         {:reply, {:ok, reply}, dispatch(state, new_state, events), @idle_ms}
 

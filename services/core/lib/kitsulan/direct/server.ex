@@ -31,7 +31,7 @@ defmodule Kitsulan.Direct.Server do
       )
 
   @doc "Применяет команду к каналу. Канала нет — NOT_FOUND."
-  @spec run(non_neg_integer(), (State.t() -> term())) :: {:ok, term()} | {:error, Error.t()}
+  @spec run(non_neg_integer(), Kitsulan.Command.t()) :: {:ok, term()} | {:error, Error.t()}
   def run(channel_id, command) do
     case ensure_started(channel_id) do
       {:ok, pid} -> call(pid, channel_id, command)
@@ -154,7 +154,7 @@ defmodule Kitsulan.Direct.Server do
     do: {:reply, Call.view(state), state, @idle_ms}
 
   def handle_call({:run, command}, _from, %State{} = state) do
-    case command.(state) do
+    case Kitsulan.Command.apply(command, state) do
       {:ok, reply, %State{} = new_state, events} ->
         dispatch(new_state, events)
         {:reply, {:ok, reply}, new_state, @idle_ms}

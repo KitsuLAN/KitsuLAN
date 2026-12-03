@@ -82,8 +82,8 @@ defmodule Kitsulan.Messages do
   # После отправки, правки и возврата превью ссылки разворачиваются фоном (Ш6в).
   def send_message(guild_id, actor, channel_id, attrs) do
     if(guild_id == 0,
-      do: DirectServer.run(channel_id, &DirectCommands.send(&1, actor, attrs)),
-      else: Server.run(guild_id, &Commands.send(&1, actor, channel_id, attrs))
+      do: DirectServer.run(channel_id, {DirectCommands, :send, [actor, attrs]}),
+      else: Server.run(guild_id, {Commands, :send, [actor, channel_id, attrs]})
     )
     |> unfurl_after(guild_id)
   end
@@ -93,12 +93,12 @@ defmodule Kitsulan.Messages do
       do:
         DirectServer.run(
           channel_id,
-          &DirectCommands.edit(&1, actor, message_id, content, issued_at_ms)
+          {DirectCommands, :edit, [actor, message_id, content, issued_at_ms]}
         ),
       else:
         Server.run(
           guild_id,
-          &Commands.edit(&1, actor, channel_id, message_id, content, issued_at_ms)
+          {Commands, :edit, [actor, channel_id, message_id, content, issued_at_ms]}
         )
     )
     |> unfurl_after(guild_id)
@@ -113,12 +113,12 @@ defmodule Kitsulan.Messages do
       do:
         DirectServer.run(
           channel_id,
-          &DirectCommands.suppress_embeds(&1, actor, message_id, suppressed)
+          {DirectCommands, :suppress_embeds, [actor, message_id, suppressed]}
         ),
       else:
         Server.run(
           guild_id,
-          &Commands.suppress_embeds(&1, actor, channel_id, message_id, suppressed)
+          {Commands, :suppress_embeds, [actor, channel_id, message_id, suppressed]}
         )
     )
     |> case do
@@ -139,12 +139,12 @@ defmodule Kitsulan.Messages do
     if guild_id == 0 do
       DirectServer.run(
         channel_id,
-        &DirectCommands.edit_attachment(&1, actor, message_id, index, blake3, changes)
+        {DirectCommands, :edit_attachment, [actor, message_id, index, blake3, changes]}
       )
     else
       Server.run(
         guild_id,
-        &Commands.edit_attachment(&1, actor, channel_id, message_id, index, blake3, changes)
+        {Commands, :edit_attachment, [actor, channel_id, message_id, index, blake3, changes]}
       )
     end
   end
@@ -212,14 +212,14 @@ defmodule Kitsulan.Messages do
     do:
       DirectServer.run(
         channel_id,
-        &DirectCommands.pin_attachment(&1, message_id, hex, pinned, until)
+        {DirectCommands, :pin_attachment, [message_id, hex, pinned, until]}
       )
 
   defp write_pin(guild_id, channel_id, message_id, hex, pinned, until),
     do:
       Server.run(
         guild_id,
-        &Commands.pin_attachment(&1, channel_id, message_id, hex, pinned, until)
+        {Commands, :pin_attachment, [channel_id, message_id, hex, pinned, until]}
       )
 
   @doc false
@@ -229,12 +229,12 @@ defmodule Kitsulan.Messages do
       do:
         DirectServer.run(
           channel_id,
-          &DirectCommands.apply_embeds(&1, message_id, content, fresh)
+          {DirectCommands, :apply_embeds, [message_id, content, fresh]}
         ),
       else:
         Server.run(
           guild_id,
-          &Commands.apply_embeds(&1, channel_id, message_id, content, fresh)
+          {Commands, :apply_embeds, [channel_id, message_id, content, fresh]}
         )
   end
 
@@ -246,40 +246,40 @@ defmodule Kitsulan.Messages do
   defp unfurl_after(result, _guild_id), do: result
 
   def delete_messages(0, actor, channel_id, message_ids),
-    do: DirectServer.run(channel_id, &DirectCommands.delete(&1, actor, message_ids))
+    do: DirectServer.run(channel_id, {DirectCommands, :delete, [actor, message_ids]})
 
   def delete_messages(guild_id, actor, channel_id, message_ids),
-    do: Server.run(guild_id, &Commands.delete(&1, actor, channel_id, message_ids))
+    do: Server.run(guild_id, {Commands, :delete, [actor, channel_id, message_ids]})
 
   # --- Реакции и закрепы (Р75): ответ — `pts` изменения, 0 — повтор ---
 
   def add_reaction(0, actor, channel_id, message_id, emoji),
-    do: DirectServer.run(channel_id, &DirectCommands.add_reaction(&1, actor, message_id, emoji))
+    do: DirectServer.run(channel_id, {DirectCommands, :add_reaction, [actor, message_id, emoji]})
 
   def add_reaction(guild_id, actor, channel_id, message_id, emoji),
-    do: Server.run(guild_id, &Commands.add_reaction(&1, actor, channel_id, message_id, emoji))
+    do: Server.run(guild_id, {Commands, :add_reaction, [actor, channel_id, message_id, emoji]})
 
   # `user_id` — чью реакцию: 0 или свой — свою; чужую — с правом (Р294).
   def remove_reaction(0, actor, channel_id, message_id, emoji, user_id),
     do:
       DirectServer.run(
         channel_id,
-        &DirectCommands.remove_reaction(&1, actor, message_id, emoji, user_id)
+        {DirectCommands, :remove_reaction, [actor, message_id, emoji, user_id]}
       )
 
   def remove_reaction(guild_id, actor, channel_id, message_id, emoji, user_id),
     do:
       Server.run(
         guild_id,
-        &Commands.remove_reaction(&1, actor, channel_id, message_id, emoji, user_id)
+        {Commands, :remove_reaction, [actor, channel_id, message_id, emoji, user_id]}
       )
 
   @doc "Снять все реакции сообщения (`emoji` — `nil`) или все одним эмодзи (Р294)."
   def clear_reactions(0, actor, channel_id, _message_id, _emoji),
-    do: DirectServer.run(channel_id, &DirectCommands.clear_reactions(&1, actor))
+    do: DirectServer.run(channel_id, {DirectCommands, :clear_reactions, [actor]})
 
   def clear_reactions(guild_id, actor, channel_id, message_id, emoji),
-    do: Server.run(guild_id, &Commands.clear_reactions(&1, actor, channel_id, message_id, emoji))
+    do: Server.run(guild_id, {Commands, :clear_reactions, [actor, channel_id, message_id, emoji]})
 
   @doc """
   Кто поставил реакцию (Р294) — тем, кто читает канал: `{:ok, люди, есть_ещё}` по возрастанию id
@@ -293,16 +293,16 @@ defmodule Kitsulan.Messages do
   end
 
   def pin_message(0, actor, channel_id, message_id),
-    do: DirectServer.run(channel_id, &DirectCommands.pin(&1, actor, message_id))
+    do: DirectServer.run(channel_id, {DirectCommands, :pin, [actor, message_id]})
 
   def pin_message(guild_id, actor, channel_id, message_id),
-    do: Server.run(guild_id, &Commands.pin(&1, actor, channel_id, message_id))
+    do: Server.run(guild_id, {Commands, :pin, [actor, channel_id, message_id]})
 
   def unpin_message(0, actor, channel_id, message_id),
-    do: DirectServer.run(channel_id, &DirectCommands.unpin(&1, actor, message_id))
+    do: DirectServer.run(channel_id, {DirectCommands, :unpin, [actor, message_id]})
 
   def unpin_message(guild_id, actor, channel_id, message_id),
-    do: Server.run(guild_id, &Commands.unpin(&1, actor, channel_id, message_id))
+    do: Server.run(guild_id, {Commands, :unpin, [actor, channel_id, message_id]})
 
   @doc """
   Есть ли у человека права `permissions` в канале — вне команды: для паспортов
@@ -415,13 +415,7 @@ defmodule Kitsulan.Messages do
 
       {guild_id, channel_ids} ->
         result =
-          Server.run(guild_id, fn state ->
-            {:ok,
-             Map.new(
-               channel_ids,
-               &{&1, Commands.require_channel(state, viewer, &1, [:view_channel, :read_history])}
-             ), state, []}
-          end)
+          Server.run(guild_id, {__MODULE__, :channel_checks_command, [viewer, channel_ids]})
 
         case result do
           {:ok, checks} -> Map.to_list(checks)
@@ -517,9 +511,7 @@ defmodule Kitsulan.Messages do
       guild_id
     end
     |> Map.new(fn guild_id ->
-      case Server.run(guild_id, fn state ->
-             {:ok, Map.take(state.members, user_ids), state, []}
-           end) do
+      case Server.run(guild_id, {__MODULE__, :members_command, [user_ids]}) do
         {:ok, members} -> {guild_id, members}
         {:error, _} -> {guild_id, %{}}
       end
@@ -735,15 +727,10 @@ defmodule Kitsulan.Messages do
   # Права в канале — у писателя; в ответ — участие читателя: участник
   # гильдии или строка участника личного канала.
   defp access(0, viewer, channel_id, _permissions),
-    do: DirectServer.run(channel_id, &DirectCommands.access(&1, viewer))
+    do: DirectServer.run(channel_id, {DirectCommands, :access, [viewer]})
 
-  defp access(guild_id, viewer, channel_id, permissions) do
-    Server.run(guild_id, fn state ->
-      with :ok <- Commands.require_channel(state, viewer, channel_id, permissions) do
-        {:ok, state.members[viewer], state, []}
-      end
-    end)
-  end
+  defp access(guild_id, viewer, channel_id, permissions),
+    do: Server.run(guild_id, {__MODULE__, :access_command, [viewer, channel_id, permissions]})
 
   # Для пересчёта упоминаний: участие и что отключено (Р45); в личном канале —
   # всё непрочитанное собеседника (Р51).
@@ -751,13 +738,41 @@ defmodule Kitsulan.Messages do
     with {:ok, me} <- access(0, viewer, channel_id, []), do: {:ok, {me, %{all_unread: true}}}
   end
 
-  defp reader(guild_id, viewer, channel_id) do
-    Server.run(guild_id, fn state ->
-      with :ok <- Commands.require_channel(state, viewer, channel_id, [:view_channel]) do
-        {:ok, {state.members[viewer], State.mention_filter(state, viewer)}, state, []}
-      end
-    end)
+  defp reader(guild_id, viewer, channel_id),
+    do: Server.run(guild_id, {__MODULE__, :reader_command, [viewer, channel_id]})
+
+  # --- Команды процесса сообщества для чтения (`Kitsulan.Command`, Р343) ---
+
+  @doc false
+  def access_command(state, viewer, channel_id, permissions) do
+    with :ok <- Commands.require_channel(state, viewer, channel_id, permissions) do
+      {:ok, state.members[viewer], state, []}
+    end
   end
+
+  @doc false
+  def reader_command(state, viewer, channel_id) do
+    with :ok <- Commands.require_channel(state, viewer, channel_id, [:view_channel]) do
+      {:ok, {state.members[viewer], State.mention_filter(state, viewer)}, state, []}
+    end
+  end
+
+  @doc false
+  def channel_checks_command(state, viewer, channel_ids) do
+    checks =
+      Map.new(
+        channel_ids,
+        &{&1, Commands.require_channel(state, viewer, &1, [:view_channel, :read_history])}
+      )
+
+    {:ok, checks, state, []}
+  end
+
+  @doc false
+  def members_command(state, user_ids), do: {:ok, Map.take(state.members, user_ids), state, []}
+
+  @doc false
+  def people_command(state, messages), do: {:ok, Commands.people(state, messages), state, []}
 
   # Пачка сообщений вместе с людьми (Р20), ответами и состоянием канала —
   # глазами читателя: его реакции отмечены.
@@ -769,7 +784,7 @@ defmodule Kitsulan.Messages do
         DirectCommands.batch_people(messages)
       else
         {:ok, people} =
-          Server.run(guild_id, fn state -> {:ok, Commands.people(state, messages), state, []} end)
+          Server.run(guild_id, {__MODULE__, :people_command, [messages]})
 
         people
       end

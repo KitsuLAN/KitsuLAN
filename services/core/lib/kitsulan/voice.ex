@@ -307,12 +307,7 @@ defmodule Kitsulan.Voice do
   """
   @spec put_preview(map(), non_neg_integer(), binary()) :: :ok | {:error, Kitsulan.Error.t()}
   def put_preview(%{guild_id: guild_id, channel_id: channel_id} = ref, user_id, image) do
-    command = fn state ->
-      with {:ok, state} <-
-             Kitsulan.Voice.Connections.put_preview(state, user_id, ref.connection_id, image),
-           do: {:ok, :ok, state, []}
-    end
-
+    command = {__MODULE__, :put_preview_command, [user_id, ref.connection_id, image]}
     with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
   end
 
@@ -320,14 +315,7 @@ defmodule Kitsulan.Voice do
   @spec preview(map(), non_neg_integer()) ::
           {:ok, {binary(), integer()}} | {:error, Kitsulan.Error.t()}
   def preview(%{guild_id: guild_id, channel_id: channel_id} = ref, viewer) do
-    place = if guild_id == 0, do: Kitsulan.Direct.Voice, else: Kitsulan.Guilds.Voice
-
-    command = fn state ->
-      with {:ok, preview} <-
-             Kitsulan.Voice.Connections.preview(state, place, viewer, ref.connection_id),
-           do: {:ok, preview, state, []}
-    end
-
+    command = {__MODULE__, :preview_command, [place_module(guild_id), viewer, ref.connection_id]}
     run_place(guild_id, channel_id, command)
   end
 
@@ -342,32 +330,18 @@ defmodule Kitsulan.Voice do
         from_height,
         from_broadcast
       ) do
-    place = place_module(guild_id)
+    command =
+      {__MODULE__, :call_chain_command,
+       [place_module(guild_id), viewer, channel_id, from_height, from_broadcast]}
 
-    run_place(guild_id, channel_id, fn state ->
-      with {:ok, view} <-
-             Kitsulan.Voice.E2E.view(
-               state,
-               place,
-               viewer,
-               channel_id,
-               from_height,
-               from_broadcast
-             ),
-           do: {:ok, view, state, []}
-    end)
+    run_place(guild_id, channel_id, command)
   end
 
   @doc "Блок журнала от того, кто уже в звонке (`ApplyCallBlock`)."
   @spec apply_call_block(map(), non_neg_integer(), binary()) :: :ok | {:error, Kitsulan.Error.t()}
   def apply_call_block(%{guild_id: guild_id, channel_id: channel_id}, user_id, block) do
-    place = place_module(guild_id)
-
-    command = fn state ->
-      with {:ok, state} <-
-             Kitsulan.Voice.E2E.apply_block(state, place, user_id, channel_id, block),
-           do: {:ok, :ok, state, []}
-    end
+    command =
+      {__MODULE__, :apply_block_command, [place_module(guild_id), user_id, channel_id, block]}
 
     with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
   end
@@ -376,15 +350,44 @@ defmodule Kitsulan.Voice do
   @spec send_call_broadcast(map(), non_neg_integer(), binary()) ::
           :ok | {:error, Kitsulan.Error.t()}
   def send_call_broadcast(%{guild_id: guild_id, channel_id: channel_id}, user_id, message) do
-    place = place_module(guild_id)
-
-    command = fn state ->
-      with {:ok, state} <-
-             Kitsulan.Voice.E2E.broadcast(state, place, user_id, channel_id, message),
-           do: {:ok, :ok, state, []}
-    end
+    command =
+      {__MODULE__, :broadcast_command, [place_module(guild_id), user_id, channel_id, message]}
 
     with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
+  end
+
+  # --- Команды процесса места (`Kitsulan.Command`, Р343) ---
+
+  @doc false
+  def put_preview_command(state, user_id, connection_id, image) do
+    with {:ok, state} <-
+           Kitsulan.Voice.Connections.put_preview(state, user_id, connection_id, image),
+         do: {:ok, :ok, state, []}
+  end
+
+  @doc false
+  def preview_command(state, place, viewer, connection_id) do
+    with {:ok, preview} <- Kitsulan.Voice.Connections.preview(state, place, viewer, connection_id),
+         do: {:ok, preview, state, []}
+  end
+
+  @doc false
+  def call_chain_command(state, place, viewer, channel_id, from_height, from_broadcast) do
+    with {:ok, view} <-
+           Kitsulan.Voice.E2E.view(state, place, viewer, channel_id, from_height, from_broadcast),
+         do: {:ok, view, state, []}
+  end
+
+  @doc false
+  def apply_block_command(state, place, user_id, channel_id, block) do
+    with {:ok, state} <- Kitsulan.Voice.E2E.apply_block(state, place, user_id, channel_id, block),
+         do: {:ok, :ok, state, []}
+  end
+
+  @doc false
+  def broadcast_command(state, place, user_id, channel_id, message) do
+    with {:ok, state} <- Kitsulan.Voice.E2E.broadcast(state, place, user_id, channel_id, message),
+         do: {:ok, :ok, state, []}
   end
 
   defp place_module(0), do: Kitsulan.Direct.Voice
