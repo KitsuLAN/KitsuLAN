@@ -27,7 +27,9 @@ config :kitsulan, KitsulanWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
   render_errors: [
-    formats: [json: KitsulanWeb.ErrorJSON],
+    # JSON — первым: клиенты API без `Accept` или с `*/*` получают его, как раньше; браузер просит
+    # `text/html` и получает страницу (`KitsulanWeb.ErrorHTML`).
+    formats: [json: KitsulanWeb.ErrorJSON, html: KitsulanWeb.ErrorHTML],
     layout: false
   ],
   pubsub_server: Kitsulan.PubSub,

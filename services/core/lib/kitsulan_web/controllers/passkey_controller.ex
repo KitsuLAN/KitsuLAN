@@ -19,6 +19,7 @@ defmodule KitsulanWeb.PasskeyController do
   alias Kitsulan.Error
   alias Kitsulan.Identity.{PasskeyRelays, Passkeys}
   alias Kitsulan.Instance
+  alias KitsulanWeb.PageLang
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
   plug :put_view, html: KitsulanWeb.PasskeyHTML
@@ -28,7 +29,7 @@ defmodule KitsulanWeb.PasskeyController do
   @key_algorithms [-7, -8, -257]
 
   def show(conn, params) do
-    lang = lang(conn)
+    lang = PageLang.from_conn(conn)
 
     conn
     |> put_resp_header("cache-control", "no-store")
@@ -117,20 +118,5 @@ defmodule KitsulanWeb.PasskeyController do
       end
 
     String.trim("#{name} #{version}")
-  end
-
-  # Язык страницы — первый из русского и английского в `Accept-Language`; иначе английский.
-  defp lang(conn) do
-    conn
-    |> get_req_header("accept-language")
-    |> List.first("")
-    |> String.split(",")
-    |> Enum.find_value(:en, fn tag ->
-      case tag |> String.split(";") |> hd() |> String.trim() |> String.downcase() do
-        "ru" <> _ -> :ru
-        "en" <> _ -> :en
-        _ -> nil
-      end
-    end)
   end
 end
