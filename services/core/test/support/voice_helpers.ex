@@ -1,19 +1,23 @@
 # Голос в тестах (Ш7, Р283): поддельный LiveKit, токен и вебхук.
 defmodule KitsulanWeb.FakeLiveKit do
-  @moduledoc "Поддельный LiveKit для тестов голоса: Server API (Twirp) по комнатам из `Agent`."
+  @moduledoc """
+  Поддельный LiveKit для тестов голоса: Server API (Twirp) по комнатам из `Agent` (`agent:` —
+  имя, по умолчанию `:fake_livekit`; узлы Р341 — каждый со своим) и `/` для проверки здоровья.
+  """
   import Plug.Conn
 
   def init(opts), do: opts
 
-  def call(%{path_info: ["twirp", "livekit.RoomService", method]} = conn, _opts) do
+  def call(%{path_info: ["twirp", "livekit.RoomService", method]} = conn, opts) do
+    agent = Keyword.get(opts, :agent, :fake_livekit)
     {:ok, body, conn} = read_body(conn)
     body = Jason.decode!(body)
     auth = conn |> get_req_header("authorization") |> List.first()
     # Вызов в фоне мог прийти уже после теста.
     rooms =
-      if Process.whereis(:fake_livekit) do
-        Agent.update(:fake_livekit, &%{&1 | calls: &1.calls ++ [{method, body, auth}]})
-        Agent.get(:fake_livekit, & &1.rooms)
+      if Process.whereis(agent) do
+        Agent.update(agent, &%{&1 | calls: &1.calls ++ [{method, body, auth}]})
+        Agent.get(agent, & &1.rooms)
       else
         %{}
       end
@@ -27,6 +31,8 @@ defmodule KitsulanWeb.FakeLiveKit do
 
     conn |> put_resp_content_type("application/json") |> send_resp(200, Jason.encode!(reply))
   end
+
+  def call(%{path_info: []} = conn, _opts), do: send_resp(conn, 200, "OK")
 end
 
 defmodule KitsulanWeb.VoiceHelpers do
@@ -57,10 +63,35 @@ defmodule KitsulanWeb.VoiceHelpers do
 
     ExUnit.Callbacks.on_exit(fn ->
       Application.put_env(:kitsulan, :voice, previous)
-      :sys.replace_state(Voice, &%{&1 | claims: %{}, failures: 0})
+      :sys.replace_state(Voice, &%{&1 | claims: %{}, failures: %{}})
+      :ets.delete_all_objects(:kitsulan_voice_nodes)
+      # Без чтения базы: песочница теста ещё не откатилась.
+      Kitsulan.Voice.Nodes.forget()
     end)
 
     :ok
+  end
+
+  @doc """
+  Узел друга (Р341) с поддельным LiveKit: `%{node:, port:, server:, agent:}`. `opts` — поля узла
+  (`e2ee_only:` и прочие), название — `name`.
+  """
+  def fake_node(name, opts \\ []) do
+    agent = :"fake_livekit_#{System.unique_integer([:positive])}"
+    {:ok, _} = Agent.start_link(fn -> %{calls: [], rooms: %{}} end, name: agent)
+
+    {:ok, server} =
+      Bandit.start_link(
+        plug: {KitsulanWeb.FakeLiveKit, agent: agent},
+        port: 0,
+        startup_log: false
+      )
+
+    {:ok, {_, port}} = ThousandIsland.listener_info(server)
+
+    attrs = Map.merge(%{name: name, url: "http://127.0.0.1:#{port}"}, Map.new(opts))
+    {:ok, node} = Kitsulan.Voice.Nodes.create(:cli, attrs)
+    %{node: node, port: port, server: server, agent: agent}
   end
 
   @doc """
@@ -96,7 +127,11 @@ defmodule KitsulanWeb.VoiceHelpers do
   end
 
   @doc "Подписанный вебхук LiveKit ядру; `extra` — поля события сверх участника (`track`)."
-  def webhook(port, event, room, identity, attributes, extra \\ %{}) do
+  def webhook(port, event, room, identity, attributes, extra \\ %{}),
+    do: node_webhook(Kitsulan.Voice.Keys.get(), port, event, room, identity, attributes, extra)
+
+  @doc "Вебхук узла (Р341), подписанный его ключом `{ключ, секрет}`."
+  def node_webhook({key, secret}, port, event, room, identity, attributes, extra \\ %{}) do
     body =
       %{
         "event" => event,
@@ -107,7 +142,6 @@ defmodule KitsulanWeb.VoiceHelpers do
       |> Map.merge(extra)
       |> Jason.encode!()
 
-    {key, secret} = Kitsulan.Voice.Keys.get()
     hash = Base.encode64(:crypto.hash(:sha256, body))
     now = System.system_time(:second)
     header = Base.url_encode64(~s({"alg":"HS256","typ":"JWT"}), padding: false)

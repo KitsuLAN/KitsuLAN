@@ -132,6 +132,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        static_url: info.static_url,
        files_url: info.files_url,
        voice: info.voice,
+       voice_nodes: Enum.map(info.voice_nodes, &struct(V1.VoiceNode, &1)),
        public_files: info.public_files,
        external_short_links: info.external_short_links,
        public_images: Proto.public_images([info.icon_blake3, info.background_blake3])

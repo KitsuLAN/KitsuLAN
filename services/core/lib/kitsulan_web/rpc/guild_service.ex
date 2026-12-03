@@ -176,6 +176,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       user_limit: r.user_limit,
       bitrate: r.bitrate,
       e2ee: r.e2ee,
+      voice_node: r.voice_node,
       overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
     }
 
@@ -195,6 +196,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       user_limit: r.user_limit,
       bitrate: r.bitrate,
       e2ee: r.e2ee,
+      voice_node: r.voice_node,
       public_archive:
         r.public_archive && (Proto.public_archive_mode(r.public_archive) || :unknown)
     }

@@ -91,6 +91,10 @@ defmodule Kitsulan.Direct.Voice do
   @impl Kitsulan.Voice.Place
   def e2ee?(_state, _channel_id), do: true
 
+  @doc "Звонок в личном — всегда «Автоматически» (Р341)."
+  @impl Kitsulan.Voice.Place
+  def voice_node(_state, _channel_id), do: 0
+
   @impl Kitsulan.Voice.Place
   def channel?(state, channel_id), do: channel_id == state.channel_id
 

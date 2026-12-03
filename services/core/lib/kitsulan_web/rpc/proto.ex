@@ -262,7 +262,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       slowmode_ms: channel.slowmode_ms,
       user_limit: channel.user_limit,
       bitrate: if(channel.kind == :voice, do: Kitsulan.Voice.bitrate(channel), else: 0),
-      e2ee: channel.e2ee
+      e2ee: channel.e2ee,
+      voice_node: Kitsulan.Voice.Nodes.known(channel.voice_node_id)
     }
   end
 

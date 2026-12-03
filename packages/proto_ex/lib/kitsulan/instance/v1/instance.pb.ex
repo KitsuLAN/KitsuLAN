@@ -242,6 +242,29 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
 
   field :public_files, 13, type: :bool, json_name: "publicFiles"
   field :external_short_links, 14, type: :bool, json_name: "externalShortLinks"
+
+  field :voice_nodes, 15,
+    repeated: true,
+    type: Kitsulan.Instance.V1.VoiceNode,
+    json_name: "voiceNodes"
+end
+
+defmodule Kitsulan.Instance.V1.VoiceNode do
+  @moduledoc """
+  Голосовой узел (Р341): LiveKit, на котором идут звонки. Звонок целиком живёт
+  на одном узле, пока в нём кто-то есть.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.VoiceNode",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :node_id, 1, type: :fixed64, json_name: "nodeId"
+  field :name, 2, type: :string
+  field :emoji, 3, type: :string
+  field :probe_url, 4, type: :string, json_name: "probeUrl"
+  field :e2ee_only, 5, type: :bool, json_name: "e2eeOnly"
 end
 
 defmodule Kitsulan.Instance.V1.SetupInstanceRequest do

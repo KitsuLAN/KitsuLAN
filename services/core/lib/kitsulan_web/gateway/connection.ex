@@ -164,7 +164,9 @@ defmodule KitsulanWeb.Gateway.Connection do
         self_video: voice.self_video,
         self_stream: voice.self_stream,
         watching: voice.watching,
-        e2e_block: voice.e2e_block
+        e2e_block: voice.e2e_block,
+        node_latencies:
+          for(l <- voice.node_latencies, do: %{node_id: l.node_id, rtt_ms: l.rtt_ms})
       })
     end)
   end
