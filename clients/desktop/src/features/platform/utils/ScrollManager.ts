@@ -494,8 +494,12 @@ export class ScrollManager {
 		const scrollerNode = this.ref.current?.getViewportElement();
 		if (!this.anchorAutomatic || !scrollerNode) return;
 		const anchorData = this.anchorGetData(this.anchorAutomatic.id, scrollTop, undefined, layout);
-		if (!anchorData) {
-			this.anchorSetAutomatic(null);
+		// KitsuLAN (Р335): якорь — сообщение на экране. Элемент ушёл из DOM (подгрузка истории) или вышел за край
+		// экрана — берём верхнее видимое сейчас, а не обнуляем и не держим далёкое: иначе поздняя смена высоты
+		// сообщений (догрузка картинок, превью) сдвигает вид — без якоря не компенсируется, с далёким якорем —
+		// перекомпенсируется (docs/REVIEW_client_perf.md § 7).
+		if (!anchorData || anchorData.offsetFromTop < 0 || anchorData.offsetFromTop > scrollerNode.offsetHeight) {
+			this.anchorSetAutomatic(this.anchorFindTopVisible());
 			return;
 		}
 		this.anchorSetAutomatic(anchorData);

@@ -6,6 +6,7 @@
 //
 //   node tools/client-bench/headless.mjs --channel /channels/<сообщество>/<канал> --runs 3 \
 //     [--css файл.css] [--scenarios scroll,switchChannels] [--label имя] [--out итог.json]
+//     [--collect имя,имя] — после прогона забрать из окна аккаунта глобальные значения (диагностика)
 //
 // Профиль Chrome — отдельный каталог (`--profile`, по умолчанию рядом с итогом): вход сохраняется между
 // прогонами. Вход — под `--account` (по умолчанию bench) с паролем из services/core/tmp/test-accounts.md:
@@ -231,7 +232,13 @@ async function main() {
 				results.push(result);
 				process.stderr.write(`прогон ${run}: ${name} — ${result.wallMs} мс ${result.note ?? ''}\n`);
 			}
-			runs.push({run, scenarios: results});
+			const collected = args.collect
+				? await evaluate(
+						cdp,
+						`(() => { const w = (${FRAME}).contentWindow; return Object.fromEntries(${JSON.stringify(args.collect.split(','))}.map((name) => [name, w[name] ?? null])); })()`,
+					)
+				: undefined;
+			runs.push({run, scenarios: results, ...(args.collect ? {collected} : {})});
 		}
 		const report = {label: args.label, css: args.css ?? null, channel: args.channel, at: new Date().toISOString(), runs};
 		writeFileSync(args.out, JSON.stringify(report, null, 2));

@@ -315,6 +315,42 @@ async function jumps(tries = 12): Promise<ScenarioResult> {
 	});
 }
 
+/**
+ * Якорь прокрутки: шаги по `step` пикселей вверх (с подгрузкой истории); после шага — положение полностью
+ * видимого сообщения сразу и через два кадра. Сдвиг больше 2 px — прыжок: сообщения над экраном изменили
+ * высоту, а якорь не удержал видимое. В выборке — размеры прыжков; в заметке — их число из шагов.
+ */
+async function anchor(steps = 80, step = 250): Promise<ScenarioResult> {
+	return measure('anchor', async (samples) => {
+		const scroller = document.querySelector<HTMLElement>(SCROLLER);
+		if (!scroller) return 'нет списка сообщений';
+		let checked = 0;
+		for (let i = 0; i < steps; i++) {
+			if (scroller.scrollTop <= 0) {
+				// Наверху — ждём подгрузку истории: она сдвинет прокрутку.
+				if (!(await until(() => scroller.scrollTop > 0, 5000))) break;
+			}
+			scroller.scrollTop = Math.max(0, scroller.scrollTop - step);
+			const box = scroller.getBoundingClientRect();
+			const reference = [...scroller.querySelectorAll<HTMLElement>(`[role="article"]${MESSAGE}`)].find((node) => {
+				const rect = node.getBoundingClientRect();
+				return rect.top >= box.top && rect.bottom <= box.bottom;
+			});
+			if (!reference) {
+				await frames(2);
+				continue;
+			}
+			const before = reference.getBoundingClientRect().top;
+			await frames(2);
+			await sleep(50);
+			checked += 1;
+			const shift = reference.getBoundingClientRect().top - before;
+			if (Math.abs(shift) > 2) samples.push(Math.round(shift));
+		}
+		return `прыжков ${samples.length} из ${checked} шагов${samples.length ? `: ${samples.join(', ')}` : ''}`;
+	});
+}
+
 /** Прокрутка списка участников (виртуализированного) до конца. */
 async function members(maxSteps = 400): Promise<ScenarioResult> {
 	return measure('members', async () => {
@@ -342,7 +378,7 @@ async function idle(seconds = 10): Promise<ScenarioResult> {
 	});
 }
 
-const SCENARIOS = {idle, typing, scroll, switchChannels, members, jumps} as const;
+const SCENARIOS = {idle, typing, scroll, switchChannels, members, jumps, anchor} as const;
 
 /**
  * Какие компоненты съели время в сценарии: тот же сценарий с разбивкой коммитов по компонентам. Обход
@@ -395,6 +431,7 @@ export interface PerfApi {
 	readonly switchChannels: typeof switchChannels;
 	readonly members: typeof members;
 	readonly jumps: typeof jumps;
+	readonly anchor: typeof anchor;
 	readonly breakdown: typeof breakdown;
 	readonly last: () => PerfReport | null;
 }
@@ -407,7 +444,18 @@ declare global {
 
 /** Поставить сборщик: окно получает `__kitsulanPerf` и сочетание Ctrl+Alt+Shift+P. */
 export function installPerfHarness(): void {
-	window.__kitsulanPerf = {runAll, idle, typing, scroll, switchChannels, members, jumps, breakdown, last: () => last};
+	window.__kitsulanPerf = {
+		runAll,
+		idle,
+		typing,
+		scroll,
+		switchChannels,
+		members,
+		jumps,
+		anchor,
+		breakdown,
+		last: () => last,
+	};
 	window.addEventListener('keydown', (event) => {
 		if (event.code === 'KeyP' && event.ctrlKey && event.altKey && event.shiftKey) {
 			event.preventDefault();
