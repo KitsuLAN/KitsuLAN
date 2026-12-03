@@ -81,6 +81,10 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		message: "A release version can't be edited or deleted. Withdraw the release instead.",
 		comment: 'Server error reason (KitsuLAN).',
 	}),
+	[ErrorReason.EXTERNAL_LINKS_DISABLED]: msg({
+		message: 'Short links to other sites are turned off on this server.',
+		comment: 'Server error reason (KitsuLAN): the administrator has not allowed short links to other sites.',
+	}),
 	[ErrorReason.MESSAGE_TOO_LONG]: msg({
 		message: 'The message is longer than {max, plural, one {# character} other {# characters}}.',
 		comment: 'Server error reason (KitsuLAN). max is the instance limit.',
@@ -114,6 +118,11 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		comment: 'Server error reason (KitsuLAN).',
 	}),
 	[ErrorReason.SETTINGS_TOO_LARGE]: msg({message: 'The settings are too large.', comment: 'Server error reason (KitsuLAN).'}),
+	[ErrorReason.SHORT_LINK_LIMIT]: msg({
+		message:
+			'You already have {max, plural, one {# short link} other {# short links}}, the limit. Delete the ones you no longer need in Privacy settings.',
+		comment: 'Server error reason (KitsuLAN). max is the limit of live short links per person.',
+	}),
 	[ErrorReason.TOO_FREQUENT]: msg({message: 'Too often. Try again in a moment.', comment: 'Server error reason (KitsuLAN).'}),
 	[ErrorReason.TOO_MANY_ATTEMPTS]: msg({message: 'Too many attempts. Try again later.', comment: 'Server error reason (KitsuLAN).'}),
 	[ErrorReason.LOGIN_PAUSED]: msg({

@@ -1415,6 +1415,13 @@ export default () => {
 					ws: true,
 					changeOrigin: true,
 				},
+				// KitsuLAN: страница ключа (Р331) и короткие ссылки `/s/`, `/d/` (Р340) — тоже к ядру, как у края,
+				// с адресом страницы в `Host`: ядро переадресует на него (`api=` у `/d/`).
+				{
+					context: ['/passkey', '/s/', '/d/'],
+					target: process.env.KITSULAN_CORE_URL || 'http://localhost:4000',
+					changeOrigin: false,
+				},
 				// KitsuLAN: узел Kitsunebi за `/files`, как за краем (Р265): страница релиза (Р307) берёт его
 				// с того же адреса.
 				{

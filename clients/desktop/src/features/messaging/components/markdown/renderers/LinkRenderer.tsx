@@ -66,6 +66,7 @@ import {
 } from '@app/features/user/components/settings_utils/SettingsConstants';
 import type {UserSettingsDeepLinkTarget} from '@app/features/user/components/settings_utils/UserSettingsDeepLinks';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
+import {useShortLinkTarget} from '@app/kitsulan/links/ShortLinks';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
@@ -613,7 +614,10 @@ export const LinkRenderer = observer(function LinkRenderer({
 	options,
 }: RendererProps<LinkNode>): React.ReactElement {
 	const i18n = options.i18n!;
-	const {url, text} = node;
+	// KitsuLAN: своя короткая ссылка `/s/<код>` (Р340) рисуется как её цель — переход к сообщению,
+	// приглашение, а о чужом сайте предупреждение — по настоящему адресу.
+	const url = useShortLinkTarget(node.url);
+	const {text} = node;
 	const openInBrowser = useOpenInBrowserOnMiddleClick(url);
 	const content = text ? renderChildren([text], LINK_CONTENT_OPTION_OVERRIDES) : decodeNonAsciiForDisplay(url);
 	const messageJumpTarget = parseMessageJumpLink(url);

@@ -153,7 +153,7 @@ defmodule KitsulanWeb.Rpc.ShortLinkFlowTest do
 
       body = html_response(conn, 200)
       assert body =~ "Ссылка ведёт на другой сайт"
-      assert body =~ "Хозяйка норы"
+      assert body =~ "Короткая ссылка от Хозяйка норы, "
       assert body =~ "<strong>xn--e1afmkfd.xn--p1ai:8443</strong>"
       assert body =~ "Перейти на xn--e1afmkfd.xn--p1ai:8443"
       assert body =~ ~s(href="https://xn--e1afmkfd.xn--p1ai:8443/login?next=%2Fa#top")

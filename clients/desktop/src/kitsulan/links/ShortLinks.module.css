@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Короткие ссылки (Р340): окно «Короткая ссылка» и список своих ссылок в настройках. */
+
+.fields {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-3);
+	padding: var(--spacing-2) var(--spacing-3);
+	border-radius: 8px;
+	background: var(--background-secondary);
+}
+
+.text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+	gap: 2px;
+}
+
+.short {
+	font-weight: 600;
+	color: var(--text-primary);
+	user-select: all;
+}
+
+.target,
+.meta {
+	overflow: hidden;
+	font-size: 13px;
+	color: var(--text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.empty {
+	margin: 0;
+	font-size: 14px;
+	color: var(--text-secondary);
+}
+
+.error {
+	color: var(--status-danger);
+	font-size: 13px;
+}

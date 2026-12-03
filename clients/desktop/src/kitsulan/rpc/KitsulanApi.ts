@@ -8,6 +8,7 @@ import {GuildService} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import {HomeService} from '@kitsulan/proto/kitsulan/home/v1/home_pb';
 import {IdentityService} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {InstanceService} from '@kitsulan/proto/kitsulan/instance/v1/instance_pb';
+import {LinkService} from '@kitsulan/proto/kitsulan/link/v1/link_pb';
 import {MessageService} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import {RelationshipService} from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
 import {ReleaseService} from '@kitsulan/proto/kitsulan/release/v1/release_pb';
@@ -29,6 +30,8 @@ export interface KitsulanApi {
 	readonly release: Client<typeof ReleaseService>;
 	/** Голос вне шлюза: превью показа экрана (Ш7г). */
 	readonly voice: Client<typeof VoiceService>;
+	/** Короткие ссылки `/s/<код>` (Р340). */
+	readonly link: Client<typeof LinkService>;
 }
 
 /** Адрес ядра → адрес команд: `https://chat.example` → `https://chat.example/rpc`. */
@@ -63,6 +66,7 @@ export function createKitsulanApi(instanceUrl: string, getToken: () => string | 
 		home: createClient(HomeService, transport),
 		release: createClient(ReleaseService, transport),
 		voice: createClient(VoiceService, transport),
+		link: createClient(LinkService, transport),
 	};
 }
 

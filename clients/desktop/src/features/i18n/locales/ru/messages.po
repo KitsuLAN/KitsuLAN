@@ -40708,3 +40708,88 @@ msgstr "Не удалось получить код: {error}"
 #: src/kitsulan/passkey/PasskeyBridge.tsx
 msgid "Or open this link on that device:"
 msgstr "Или откройте эту ссылку на том устройстве:"
+
+#. Message context menu item next to "Copy message link": creates a short link https://<server>/s/<code> to the message and copies it.
+#: src/kitsulan/links/ShortLinkCopy.tsx
+msgid "Copy short link"
+msgstr "Копировать короткую ссылку"
+
+#. Toast after a short link https://<server>/s/<code> was created and copied to the clipboard.
+#: src/kitsulan/links/ShortLinkCopy.tsx
+msgid "Short link copied"
+msgstr "Короткая ссылка скопирована"
+
+#. Title of the window that shortens a web address, and the plus menu item next to the message box that opens it (KitsuLAN).
+#: src/kitsulan/links/ShortLinkModal.tsx
+msgid "Short link"
+msgstr "Короткая ссылка"
+
+#. Explanation in the short link window (KitsuLAN).
+#: src/kitsulan/links/ShortLinkModal.tsx
+msgid "Paste a web address to get a short link on this server. Before opening a link to another site, people see where it leads and who made it. Links to other sites last 30 days."
+msgstr "Вставьте адрес — получите короткую ссылку на этом сервере. Прежде чем перейти на другой сайт, человек увидит, куда ведёт ссылка и кто её создал. Ссылки на другие сайты живут 30 дней."
+
+#. Field label in the short link window (KitsuLAN).
+#: src/kitsulan/links/ShortLinkModal.tsx
+msgid "Web address"
+msgstr "Адрес"
+
+#. Button in the short link window (KitsuLAN): creates the short link.
+#: src/kitsulan/links/ShortLinkModal.tsx
+msgid "Shorten"
+msgstr "Сократить"
+
+#. Label above the created short link and its Copy button (KitsuLAN).
+#: src/kitsulan/links/ShortLinkModal.tsx
+msgid "Short link:"
+msgstr "Короткая ссылка:"
+
+#. Error in the short link window (KitsuLAN) when the text is not a web address.
+#: src/kitsulan/links/ShortLinkModal.tsx
+msgid "Enter a full address that starts with https:// or http://."
+msgstr "Введите полный адрес — с https:// или http:// в начале."
+
+#. Settings section title (KitsuLAN): the short links you made.
+#: src/kitsulan/links/ShortLinksSection.tsx
+msgid "Short links"
+msgstr "Короткие ссылки"
+
+#. Settings section description (KitsuLAN) above the list of your short links.
+#: src/kitsulan/links/ShortLinksSection.tsx
+msgid "Short links you made: to messages and, if the server allows it, to other sites. A deleted link stops opening for everyone."
+msgstr "Короткие ссылки, которые вы создали: на сообщения и, если сервер разрешает, на другие сайты. Удалённая ссылка перестаёт открываться у всех."
+
+#. Settings (KitsuLAN): the list of your short links is empty.
+#: src/kitsulan/links/ShortLinksSection.tsx
+msgid "No short links yet. Make one with \"Copy short link\" in a message menu."
+msgstr "Коротких ссылок пока нет. Создать её можно пунктом «Копировать короткую ссылку» в меню сообщения."
+
+#. Settings (KitsuLAN): when a short link was made.
+#: src/kitsulan/links/ShortLinksSection.tsx
+msgid "Made {date}"
+msgstr "Создана {date}"
+
+#. Settings (KitsuLAN): when a short link to another site was made and until when it opens.
+#: src/kitsulan/links/ShortLinksSection.tsx
+msgid "Made {date}, works until {until}"
+msgstr "Создана {date}, открывается до {until}"
+
+#. Server error reason (KitsuLAN): the administrator has not allowed short links to other sites.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Short links to other sites are turned off on this server."
+msgstr "Короткие ссылки на другие сайты на этом сервере выключены."
+
+#. Server error reason (KitsuLAN). max is the limit of live short links per person.
+#: src/kitsulan/ErrorTexts.ts
+msgid "You already have {max, plural, one {# short link} other {# short links}}, the limit. Delete the ones you no longer need in Privacy settings."
+msgstr "У вас уже {max, plural, one {# короткая ссылка} few {# короткие ссылки} many {# коротких ссылок} other {# короткой ссылки}} — это предел. Удалите ненужные в настройках конфиденциальности."
+
+#. Title of the window that shows a newly made short link to a message when it could not be copied at once (KitsuLAN).
+#: src/kitsulan/links/ShortLinkCopy.tsx
+msgid "Short link to the message"
+msgstr "Короткая ссылка на сообщение"
+
+#. Label above the short link and its Copy button (KitsuLAN).
+#: src/kitsulan/links/ShortLinkCopy.tsx
+msgid "The link is ready:"
+msgstr "Ссылка готова:"

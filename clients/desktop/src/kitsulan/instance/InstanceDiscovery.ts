@@ -2,6 +2,7 @@
 
 import {rememberInstanceFiles} from '@app/kitsulan/instance/InstanceFiles';
 import {rememberInstancePasskeys} from '@app/kitsulan/instance/InstancePasskeys';
+import {rememberExternalShortLinks} from '@app/kitsulan/instance/InstanceShortLinks';
 import {rememberInstanceVoice} from '@app/kitsulan/instance/InstanceVoice';
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {
@@ -39,6 +40,7 @@ export async function discoverKitsulanInstance(
 	rememberInstanceFiles(base, info.filesUrl, Number(info.limits?.largeAttachmentBytes ?? 0n), info.publicFiles);
 	rememberInstanceVoice(base, info.limits?.maxVoiceBitrate ?? 0);
 	rememberInstancePasskeys(base, info.instance?.passkeys ?? false);
+	rememberExternalShortLinks(base, info.externalShortLinks);
 	return {url: base, info, document: parseInstanceDiscoveryDocument(fluxerDocument(base, info))};
 }
 
