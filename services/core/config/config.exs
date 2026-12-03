@@ -60,4 +60,8 @@ config :kitsulan, Kitsulan.Cache.Store,
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.
+# Опросчик `telemetry_poller` по умолчанию выключен: VM замеряет свой, в `KitsulanWeb.Telemetry`, —
+# после старта Peep, чтобы первый замер не пропал (Р339).
+config :telemetry_poller, :default, false
+
 import_config "#{config_env()}.exs"

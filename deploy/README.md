@@ -161,6 +161,7 @@ curl http://localhost:4000/health     # версия, коммит, база
   `peer-auth`, узел читает его оттуда (Р306).
 - **livekit** — голос (Ш7): один узел, без Redis.
 - **backup** — бэкап через restic, выключен, пока не включён профиль `backup` (Ш6ж).
+- **prometheus** — метрики ядра, выключен, пока не включён профиль `monitoring` (раздел «Метрики»).
 
 Журналы служб Docker обрезает (Р297): до 5 файлов по 10 МБ на службу, около 350 МБ на весь стек.
 
@@ -242,6 +243,36 @@ Postgres — база встанет целиком, и чат с ней (`docs/
   `- /mnt/files/kitsunebi:/kitsunebi`). Тогда большие загрузки базу не задевают вовсе. На Orange Pi и подобных платах с внешним диском так и просится: система
   и база — на карте или eMMC, файлы — на диске.
 
+## Метрики (Р339)
+
+Ядро отдаёт метрики для Prometheus на порту `KITSULAN_METRICS_PORT` (в Compose — 9568, `/metrics`). Порт
+открыт только в сети Compose: наружу он не публикуется, край его не проксирует. Собирает их Prometheus из
+профиля `monitoring`; его страница — только с этой машины, `127.0.0.1:9090` (с другой — SSH-туннелем
+`ssh -L 9090:127.0.0.1:9090 сервер`).
+
+```bash
+docker compose -f deploy/compose.yaml --profile monitoring up -d
+```
+
+Хранит 15 дней (`KITSULAN_METRICS_RETENTION`, например `30d`). Что собирается:
+
+| Метрика | Что это |
+|---|---|
+| `kitsulan_gateway_connections`, `kitsulan_gateway_sessions` | соединения и сессии шлюза (сессии — с ждущими Resume) |
+| `kitsulan_gateway_sync_stop_duration` | время Sync: сессия и снимок Ready, мс |
+| `kitsulan_gateway_resume_count{result}` | исходы Resume: `ok`, `invalid_seq`, `invalid` (клиенту — заново Sync) |
+| `kitsulan_rpc_stop_duration{procedure}`, `kitsulan_rpc_stop_count{procedure,status}` | время команд и ответы по статусу HTTP |
+| `phoenix_router_dispatch_stop_duration{route}` | время ответа по маршруту HTTP, мс |
+| `kitsulan_repo_query_total_time`, `kitsulan_repo_query_queue_time` | время запроса к базе и ожидание соединения, мс |
+| `kitsulan_cache_hit_count{kind}`, `kitsulan_cache_miss_count{kind}` | кеш ядра (Р311) |
+| `kitsulan_processes_guilds`, `_direct`, `_member_lists` | процессы сообществ, личных каналов, списков участников |
+| `kitsulan_voice_participants` | людей в голосе |
+| `kitsulan_voice_video_over_ceiling_count{source}` | выкинуты из голоса за видео сверх потолка (раздел «Голос») |
+| `vm_memory_total`, `vm_system_counts_process_count`, `vm_total_run_queue_lengths_total` | память, процессы и очереди виртуальной машины |
+
+Время — гистограммы с границами от 1 мс до 10 с: `histogram_quantile(0.95, sum by (le, procedure)
+(rate(kitsulan_rpc_stop_duration_bucket[5m])))` — p95 команд. Grafana и журналы (Loki) — позже.
+
 ## Край (Ш7б)
 
 Вход на сервер — служба `edge` (Angie): HTTPS и HTTP/3 на 443, порт 80 — для ACME и перехода на
@@ -319,6 +350,10 @@ LiveKit пересылает звук и видео мимо ядра; ядро 
   60 кадров/с, 9 Мбит/с) и камеры (720p). LiveKit пересылает каждый поток каждому зрителю без
   перекодирования: исходящий канал сервера — примерно битрейт показа, умноженный на число зрителей.
   Предел участников канала и его битрейт задают в настройках канала.
+- **Видео сверх потолка** (Р339): камеру или показ экрана с кадром больше потолка (по площади, с
+  запасом 10 %) ядро выкидывает из звонка — так ведёт себя только клиент, не соблюдающий потолки.
+  Снизили потолок — клиенты возьмут его при следующем входе в голос. Сколько выкинуто — метрика
+  `kitsulan_voice_video_over_ceiling_count` и предупреждение в журнале ядра.
 
 ## Время (Р295, Р296)
 

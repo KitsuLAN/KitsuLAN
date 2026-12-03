@@ -1,0 +1,10 @@
+# Prometheus профиля `monitoring` (Р339, `deploy/compose.yaml`): метрики ядра с его внутреннего порта
+# `KITSULAN_METRICS_PORT` — порт открыт только в сети Compose. Что там есть — `KitsulanWeb.Telemetry`.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: kitsulan-core
+    static_configs:
+      - targets: ["core:9568"]

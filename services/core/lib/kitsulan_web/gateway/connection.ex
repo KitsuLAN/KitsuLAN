@@ -98,20 +98,27 @@ defmodule KitsulanWeb.Gateway.Connection do
          {:ok, session} <- Session.lookup(resume.session_id) do
       case Session.attach(session, self(), resume.last_seq, device.id) do
         {:ok, frames} ->
+          resume_event(:ok)
           state = enter(state, session, user, device)
 
           {:push, [{:binary, Wire.encode(Wire.resumed())} | Enum.map(frames, &{:binary, &1})],
            state}
 
         {:error, :invalid_seq} ->
+          resume_event(:invalid_seq)
           close(4005, "такого seq у сессии не было", state)
 
         {:error, _expired_or_foreign} ->
+          resume_event(:invalid)
           invalid_session(state)
       end
     else
-      :too_many -> close(4010, "слишком много соединений", state)
-      :error -> invalid_session(state)
+      :too_many ->
+        close(4010, "слишком много соединений", state)
+
+      :error ->
+        resume_event(:invalid)
+        invalid_session(state)
     end
   end
 
@@ -227,7 +234,12 @@ defmodule KitsulanWeb.Gateway.Connection do
 
     # Клиент на телефоне — присутствие «с телефона» (29.11).
     mobile = match?(%{kind: :CLIENT_KIND_MOBILE}, sync.client)
-    {:ok, session, ready} = Session.start(user, device, self(), status, known, mobile)
+    # Время Sync — сессия и её снимок Ready (метрики, Р339).
+    {:ok, session, ready} =
+      :telemetry.span([:kitsulan, :gateway, :sync], %{}, fn ->
+        {Session.start(user, device, self(), status, known, mobile), %{}}
+      end)
+
     {:push, {:binary, ready}, enter(state, session, user, device)}
   end
 
@@ -302,6 +314,10 @@ defmodule KitsulanWeb.Gateway.Connection do
 
   # Разброс новых Identify (Ш-3 разбора larperCord): после перезапуска ядра клиенты не приходят
   # за Ready разом.
+  # Исход Resume — в метрики (Р339): `invalid` — сессии нет, истекла или чужая, клиенту — заново Sync.
+  defp resume_event(result),
+    do: :telemetry.execute([:kitsulan, :gateway, :resume], %{count: 1}, %{result: result})
+
   defp invalid_session(state) do
     spread =
       Application.get_env(:kitsulan, :gateway, []) |> Keyword.get(:identify_spread_ms, 5_000)
