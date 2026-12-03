@@ -24,7 +24,10 @@ defmodule Kitsulan.RateLimit do
   @spec hit(term(), pos_integer(), pos_integer()) :: :ok | {:error, pos_integer()}
   def hit(key, limit, window_ms) do
     now = System.monotonic_time(:millisecond)
-    window = div(now, window_ms)
+
+    # Монотонное время BEAM обычно отрицательное, а `div` округляет к нулю: окно уехало бы на
+    # целую длину вперёд и «повторите через» вышло бы до двух окон. Номер окна — с округлением вниз.
+    window = Integer.floor_div(now, window_ms)
     window_end = (window + 1) * window_ms
     entry = {key, window}
 

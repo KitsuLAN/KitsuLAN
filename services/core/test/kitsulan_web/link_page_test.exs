@@ -82,7 +82,7 @@ defmodule KitsulanWeb.LinkPageTest do
 
       limited = build_conn() |> Map.put(:remote_ip, ip) |> get("/d/AAAAAAAAAAAA")
       assert [seconds] = get_resp_header(limited, "retry-after")
-      assert String.to_integer(seconds) > 0
+      assert String.to_integer(seconds) in 1..60
     end
   end
 
