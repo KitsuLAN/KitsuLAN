@@ -6,11 +6,15 @@ defmodule Kitsulan.Voice do
 
   - **Одно подключение на человека** (Р257): кто где в голосе — `claim/3`; новый вход выбивает
     прежний, где бы тот ни был. Здесь же — предел людей в голосе на инстанс (Р261).
-  - **Сверка с LiveKit** раз в 30 с поверх вебхуков (Р128): комнаты и участники — процессам
-    мест, они сравнивают со своим состоянием. Три неудачи подряд — голосовое состояние
-    сбрасывается; сами звонки в LiveKit при этом не трогаются: звонок живёт дольше ядра.
-  - **Вебхуки** LiveKit — процессу места по имени комнаты; видео сверх потолков инстанса (Р323) —
-    участника прочь из комнаты (Р339).
+  - **Узлы** (Р341, `Kitsulan.Voice.Nodes`): звонок живёт на одном узле LiveKit, узел выбирает
+    процесс места. Здесь — проверка здоровья узлов раз в 10 с: три неудачи подряд — узел упал, его
+    звонки переезжают на другой (`{:node_down, узел}` местам).
+  - **Сверка с LiveKit** раз в 30 с поверх вебхуков (Р128) — с каждым узлом: комнаты и участники —
+    процессам мест, они сравнивают со своим состоянием; несверенные узлы — в списке неизвестных, их
+    подключения не трогаются. Три неудачи подряд — подключения этого узла уходят из интерфейса
+    (`{:lost, узел}`); сами звонки в LiveKit при этом не трогаются: звонок живёт дольше ядра.
+  - **Вебхуки** LiveKit — процессу места по имени комнаты, с узлом, чьим ключом подписаны; видео
+    сверх потолков инстанса (Р323) — участника прочь из комнаты (Р339).
   - **Имена:** комната — `kl-<ключ инстанса>-<сообщество>-<канал>` (Р128; личный канал —
     сообщество 0), участник — `user_<человек>_<соединение>`: этот вид разбирает клиент Fluxer.
     В атрибутах участника — подпись ядра (`kitsulan_proof`): по ней после перезапуска ядро узнаёт
@@ -22,7 +26,7 @@ defmodule Kitsulan.Voice do
   require Logger
 
   alias Kitsulan.Guilds.Server
-  alias Kitsulan.Voice.{Keys, LiveKit}
+  alias Kitsulan.Voice.{Keys, LiveKit, Nodes}
 
   @typedoc "Место голоса: сообщество или личный канал (`Kitsulan.Voice.Place`)."
   @type place :: {:guild, non_neg_integer()} | {:direct, non_neg_integer()}
@@ -38,6 +42,8 @@ defmodule Kitsulan.Voice do
 
   @proof "kitsulan_proof"
   @max_failures 3
+  @probe_ms 10_000
+  @probe_timeout_ms 4_000
   @default_bitrate 64_000
   @min_bitrate 8_000
 
@@ -45,8 +51,8 @@ defmodule Kitsulan.Voice do
 
   # --- Настройки ---
 
-  @doc "Голос включён: LiveKit настроен."
-  defdelegate enabled?, to: LiveKit
+  @doc "Голос включён: хотя бы один узел LiveKit включён (Р341)."
+  defdelegate enabled?, to: Nodes, as: :any?
 
   @doc "Верхний предел битрейта голосового канала, бит/с — настройка инстанса (Р261, Р323)."
   @spec max_bitrate() :: pos_integer()
@@ -132,19 +138,28 @@ defmodule Kitsulan.Voice do
   def attributes(room, identity), do: %{@proof => proof(room, identity)}
 
   defp proof(room, identity) do
-    {_key, secret} = Keys.get()
-
-    :crypto.mac(:hmac, :sha256, secret, "voice|" <> room <> "|" <> identity)
+    :crypto.mac(:hmac, :sha256, proof_secret(), "voice|" <> room <> "|" <> identity)
     |> binary_part(0, 16)
     |> Base.url_encode64(padding: false)
   end
 
+  # Ключ подписи — секрет встроенного LiveKit, как до узлов (Р341): подписи идущих звонков
+  # переживают обновление ядра. Без встроенного узла — ключ из ключа инстанса.
+  defp proof_secret do
+    if Keys.loaded?() do
+      {_key, secret} = Keys.get()
+      secret
+    else
+      :crypto.hash(:sha256, Kitsulan.Instance.Key.sign("kitsulan voice proof"))
+    end
+  end
+
   @doc """
   Участник LiveKit (из вебхука или `ListParticipants`) в виде ядра: человек, соединение, наша ли
-  подпись и что он сейчас публикует. Не наш вид имени — `:error`.
+  подпись, что он сейчас публикует и на каком узле (`node`, Р341). Не наш вид имени — `:error`.
   """
-  @spec participant(String.t(), map()) :: {:ok, map()} | :error
-  def participant(room, %{"identity" => identity} = participant) do
+  @spec participant(String.t(), map(), non_neg_integer()) :: {:ok, map()} | :error
+  def participant(room, %{"identity" => identity} = participant, node_id) do
     with {:ok, user_id, connection_id} <- parse_identity(identity) do
       attributes = participant["attributes"] || %{}
       tracks = participant["tracks"] || []
@@ -159,12 +174,13 @@ defmodule Kitsulan.Voice do
              Plug.Crypto.secure_compare(attributes[@proof], proof(room, identity)),
          mic_muted: not Enum.any?(tracks, &(source(&1) == :microphone and not &1["muted"])),
          video: Enum.any?(tracks, &(source(&1) == :camera)),
-         stream: Enum.any?(tracks, &(source(&1) == :screen_share))
+         stream: Enum.any?(tracks, &(source(&1) == :screen_share)),
+         node: node_id
        }}
     end
   end
 
-  def participant(_room, _participant), do: :error
+  def participant(_room, _participant, _node_id), do: :error
 
   # Перечисление TrackSource — строкой или числом, как его отдаст JSON.
   defp source(%{"source" => source}) when source in ["CAMERA", 1], do: :camera
@@ -213,6 +229,15 @@ defmodule Kitsulan.Voice do
 
   @doc "Сверить сейчас (тесты и первый проход после старта)."
   def reconcile_now, do: send(__MODULE__, :reconcile)
+
+  @doc "Проверить здоровье узлов сейчас (тесты)."
+  def probe_now, do: send(__MODULE__, :probe)
+
+  @doc """
+  Узла больше нет (удалён в панели, Р341) — его звонки переезжают на другие узлы, как с упавшего.
+  """
+  @spec node_down(non_neg_integer()) :: :ok
+  def node_down(node_id), do: GenServer.cast(__MODULE__, {:node_down, node_id})
 
   # --- Вебхук ---
 
@@ -318,22 +343,22 @@ defmodule Kitsulan.Voice do
   defp run_place(0, channel_id, command), do: Kitsulan.Direct.Server.run(channel_id, command)
   defp run_place(guild_id, _channel_id, command), do: Server.run(guild_id, command)
 
-  @doc "Событие вебхука LiveKit (уже проверенное) — процессу места."
-  @spec webhook(map()) :: :ok
-  def webhook(%{"event" => event} = body) do
+  @doc "Событие вебхука LiveKit (уже проверенное, с узлом, чьим ключом подписано) — процессу места."
+  @spec webhook(Nodes.voice_node(), map()) :: :ok
+  def webhook(node, %{"event" => event} = body) do
     room = get_in(body, ["room", "name"])
 
     with {:ok, place, channel_id} <- parse_room(room) do
       case event do
         event
         when event in ["participant_joined", "participant_left", "participant_connection_aborted"] ->
-          with {:ok, participant} <- participant(room, body["participant"] || %{}) do
+          with {:ok, participant} <- participant(room, body["participant"] || %{}, node.id) do
             kind = if event == "participant_joined", do: :joined, else: :left
-            deliver(place, room, participant, {kind, channel_id, participant})
+            deliver(place, node, room, participant, {kind, channel_id, participant})
           end
 
         "track_published" ->
-          check_video(room, body["participant"] || %{}, body["track"] || %{})
+          check_video(node, room, body["participant"] || %{}, body["track"] || %{})
 
         # `room_finished` и прочие события дорожек не нужны: уход каждого приходит
         # `participant_left`, флаги шлёт клиент, а потерянное находит сверка.
@@ -345,14 +370,14 @@ defmodule Kitsulan.Voice do
     :ok
   end
 
-  def webhook(_body), do: :ok
+  def webhook(_node, _body), do: :ok
 
   # --- Потолки видео (Р323, Р339) ---
 
   # Видео сверх потолка инстанса — участника прочь из комнаты. Размеры кадра объявляет сам клиент:
   # это защита от клиента, не соблюдающего потолки (старого, чужого), а не от злоумышленника;
   # частоты кадров и битрейта в вебхуке нет.
-  defp check_video(room, %{"identity" => identity}, track) do
+  defp check_video(node, room, %{"identity" => identity}, track) do
     source = source(track)
     width = track["width"]
     height = track["height"]
@@ -365,13 +390,13 @@ defmodule Kitsulan.Voice do
       )
 
       :telemetry.execute([:kitsulan, :voice, :video_over_ceiling], %{count: 1}, %{source: source})
-      async(fn -> LiveKit.remove_participant(room, identity) end)
+      async(fn -> LiveKit.remove_participant(node, room, identity) end)
     end
 
     :ok
   end
 
-  defp check_video(_room, _participant, _track), do: :ok
+  defp check_video(_node, _room, _participant, _track), do: :ok
 
   @video_slack_percent 10
 
@@ -392,10 +417,10 @@ defmodule Kitsulan.Voice do
   defp video_ceiling(:screen_share), do: Kitsulan.Instance.settings().max_screen_share_height
 
   # Места уже нет — участника из его комнаты прочь.
-  defp deliver(place, room, participant, event) do
+  defp deliver(place, node, room, participant, event) do
     case event(place, event) do
       :ok -> :ok
-      :not_found -> async(fn -> LiveKit.remove_participant(room, participant.identity) end)
+      :not_found -> async(fn -> LiveKit.remove_participant(node, room, participant.identity) end)
     end
   end
 
@@ -403,8 +428,11 @@ defmodule Kitsulan.Voice do
 
   @impl true
   def init(_) do
-    if enabled?(), do: schedule(1_000)
-    {:ok, %{claims: %{}, failures: 0, task: nil}}
+    Nodes.init_health()
+    first = config(:first_check_ms) || 1_000
+    Process.send_after(self(), :reconcile, first)
+    Process.send_after(self(), :probe, first)
+    {:ok, %{claims: %{}, failures: %{}, task: nil, probe: nil}}
   end
 
   @impl true
@@ -437,6 +465,12 @@ defmodule Kitsulan.Voice do
   end
 
   @impl true
+  def handle_cast({:node_down, node_id}, state) do
+    notify(state, {:node_down, node_id})
+    {:noreply, state}
+  end
+
+  @impl true
   def handle_info(:reconcile, %{task: nil} = state) do
     task = Task.Supervisor.async_nolink(Kitsulan.Voice.Tasks, &fetch_rooms/0)
     {:noreply, %{state | task: task}}
@@ -444,30 +478,124 @@ defmodule Kitsulan.Voice do
 
   def handle_info(:reconcile, state), do: {:noreply, state}
 
+  def handle_info(:probe, %{probe: nil} = state) do
+    task = Task.Supervisor.async_nolink(Kitsulan.Voice.Tasks, &probe_nodes/0)
+    {:noreply, %{state | probe: task}}
+  end
+
+  def handle_info(:probe, state), do: {:noreply, state}
+
   def handle_info({ref, result}, %{task: %Task{ref: ref}} = state) do
     Process.demonitor(ref, [:flush])
-    schedule(interval())
+    schedule(:reconcile, interval())
     {:noreply, reconciled(%{state | task: nil}, result)}
   end
 
+  def handle_info({ref, result}, %{probe: %Task{ref: ref}} = state) do
+    Process.demonitor(ref, [:flush])
+    schedule(:probe, probe_interval())
+    {:noreply, probed(%{state | probe: nil}, result)}
+  end
+
   def handle_info({:DOWN, ref, :process, _pid, reason}, %{task: %Task{ref: ref}} = state) do
-    schedule(interval())
-    {:noreply, reconciled(%{state | task: nil}, {:error, reason})}
+    Logger.warning("голос: сверка упала — #{inspect(reason)}")
+    schedule(:reconcile, interval())
+    {:noreply, %{state | task: nil}}
+  end
+
+  def handle_info({:DOWN, ref, :process, _pid, reason}, %{probe: %Task{ref: ref}} = state) do
+    Logger.warning("голос: проверка узлов упала — #{inspect(reason)}")
+    schedule(:probe, probe_interval())
+    {:noreply, %{state | probe: nil}}
   end
 
   def handle_info(_message, state), do: {:noreply, state}
 
-  defp schedule(after_ms), do: Process.send_after(self(), :reconcile, after_ms)
+  defp schedule(message, after_ms), do: Process.send_after(self(), message, after_ms)
 
   defp interval, do: config(:reconcile_interval_ms) || 30_000
+  defp probe_interval, do: config(:probe_interval_ms) || @probe_ms
 
-  # Комнаты этого инстанса и их участники: место → канал → участники.
+  # Местам, где кто-то в голосе.
+  defp notify(state, event) do
+    for place <- state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
+        do: event(place, event)
+
+    :ok
+  end
+
+  # --- Здоровье узлов (Р341) ---
+
+  # Все узлы, и выключенные: на них могут доживать звонки.
+  defp probe_nodes do
+    nodes = Nodes.all()
+
+    nodes
+    |> Task.async_stream(&{&1.id, LiveKit.alive?(&1, @probe_timeout_ms)},
+      timeout: @probe_timeout_ms + 1_000,
+      on_timeout: :kill_task
+    )
+    |> Enum.zip(nodes)
+    |> Enum.map(fn
+      {{:ok, result}, _node} -> result
+      {{:exit, _reason}, node} -> {node.id, false}
+    end)
+  end
+
+  defp probed(state, results) do
+    for {node_id, alive?} <- results do
+      health = Nodes.health(node_id) || %{up: true, failures: 0}
+      failures = if alive?, do: 0, else: health.failures + 1
+      up = alive? or (health.up and failures < @max_failures)
+      Nodes.put_health(node_id, %{up: up, failures: failures})
+
+      cond do
+        health.up and not up ->
+          Logger.warning("голос: узел #{node_name(node_id)} не отвечает — звонки переезжают")
+          notify(state, {:node_down, node_id})
+
+        up and not health.up ->
+          Logger.info("голос: узел #{node_name(node_id)} снова отвечает")
+
+        true ->
+          :ok
+      end
+    end
+
+    state
+  end
+
+  defp node_name(node_id) do
+    case Nodes.get(node_id) do
+      nil -> to_string(node_id)
+      node -> node.name
+    end
+  end
+
+  # --- Сверка ---
+
+  # Комнаты этого инстанса и их участники на каждом узле: узел → `{:ok, место → канал →
+  # участники}` или ошибка.
   defp fetch_rooms do
-    with {:ok, rooms} <- LiveKit.list_rooms() do
+    nodes = Nodes.all()
+
+    nodes
+    |> Task.async_stream(&{&1.id, fetch_node(&1)}, timeout: 30_000, on_timeout: :kill_task)
+    |> Enum.zip(nodes)
+    |> Map.new(fn
+      {{:ok, result}, _node} -> result
+      {{:exit, reason}, node} -> {node.id, {:error, reason}}
+    end)
+  end
+
+  defp fetch_node(node) do
+    with {:ok, rooms} <- LiveKit.list_rooms(node) do
       Enum.reduce_while(rooms, {:ok, %{}}, fn room, {:ok, acc} ->
         with {:ok, place, channel_id} <- parse_room(room["name"]),
-             {:ok, participants} <- LiveKit.list_participants(room["name"]) do
-          parsed = for p <- participants, {:ok, p} <- [participant(room["name"], p)], do: p
+             {:ok, participants} <- LiveKit.list_participants(node, room["name"]) do
+          parsed =
+            for p <- participants, {:ok, p} <- [participant(room["name"], p, node.id)], do: p
+
           {:cont, {:ok, put_in(acc, [Access.key(place, %{}), channel_id], parsed)}}
         else
           :error -> {:cont, {:ok, acc}}
@@ -477,36 +605,69 @@ defmodule Kitsulan.Voice do
     end
   end
 
-  defp reconciled(state, {:ok, rooms}) do
+  defp reconciled(state, results) do
+    {known, unknown} =
+      Enum.split_with(results, fn {_node, result} -> match?({:ok, _}, result) end)
+
+    unknown = MapSet.new(unknown, &elem(&1, 0))
+
+    # Место → канал → участники со всех сверенных узлов.
+    rooms =
+      Enum.reduce(known, %{}, fn {_node, {:ok, places}}, acc ->
+        Enum.reduce(places, acc, fn {place, channels}, acc ->
+          Enum.reduce(channels, acc, fn {channel_id, participants}, acc ->
+            update_in(
+              acc,
+              [Access.key(place, %{}), Access.key(channel_id, [])],
+              &(&1 ++ participants)
+            )
+          end)
+        end)
+      end)
+
+    for {node_id, {:ok, places}} <- known do
+      channels = places |> Map.values() |> Enum.flat_map(&Map.values/1)
+
+      Nodes.put_health(node_id, %{
+        rooms: length(channels),
+        participants: channels |> Enum.map(&length/1) |> Enum.sum()
+      })
+    end
+
     places = MapSet.new(Map.keys(rooms) ++ for({_user, {place, _}} <- state.claims, do: place))
 
     for place <- places do
       channels = Map.get(rooms, place, %{})
 
-      if event(place, {:reconcile, channels}) == :not_found do
+      if event(place, {:reconcile, channels, unknown}) == :not_found do
         for {channel_id, participants} <- channels, p <- participants do
           room = room(place, channel_id)
-          async(fn -> LiveKit.remove_participant(room, p.identity) end)
+          node = Nodes.get(p.node)
+          async(fn -> LiveKit.remove_participant(node, room, p.identity) end)
         end
       end
     end
 
-    %{state | failures: 0}
-  end
+    failures =
+      Map.new(results, fn {node_id, result} ->
+        case result do
+          {:ok, _} ->
+            {node_id, 0}
 
-  defp reconciled(state, error) do
-    failures = state.failures + 1
-    Logger.warning("голос: сверка с LiveKit не удалась (#{failures}) — #{inspect(error)}")
+          error ->
+            count = Map.get(state.failures, node_id, 0) + 1
 
-    if failures >= @max_failures and state.claims != %{} do
-      # Не знаем, кто в голосе: состояние — прочь из интерфейса. Звонки в LiveKit не трогаем —
-      # станет доступен, и сверка вернёт их.
-      for place <- state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
-          do: event(place, :lost)
+            Logger.warning(
+              "голос: сверка с узлом #{node_name(node_id)} не удалась (#{count}) — #{inspect(error)}"
+            )
 
-      %{state | failures: failures, claims: %{}}
-    else
-      %{state | failures: failures}
-    end
+            # Не знаем, кто на узле: его подключения — прочь из интерфейса. Звонки в LiveKit не
+            # трогаем — узел станет доступен, и сверка вернёт их.
+            if count == @max_failures, do: notify(state, {:lost, node_id})
+            {node_id, count}
+        end
+      end)
+
+    %{state | failures: failures}
   end
 end

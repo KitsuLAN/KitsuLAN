@@ -159,6 +159,15 @@ defmodule Kitsulan.Guilds.Voice do
   @impl Kitsulan.Voice.Place
   def e2ee?(state, channel_id), do: match?(%{e2ee: true}, state.channels[channel_id])
 
+  @doc "Узел голосового канала (`Channel.voice_node`, Р341)."
+  @impl Kitsulan.Voice.Place
+  def voice_node(state, channel_id) do
+    case state.channels[channel_id] do
+      %{voice_node_id: node_id} when is_integer(node_id) -> node_id
+      _ -> 0
+    end
+  end
+
   @impl Kitsulan.Voice.Place
   def channel?(state, channel_id), do: Map.has_key?(state.channels, channel_id)
 

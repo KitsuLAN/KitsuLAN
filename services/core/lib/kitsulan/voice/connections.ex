@@ -29,12 +29,20 @@ defmodule Kitsulan.Voice.Connections do
   ядро проверило и записало до токена LiveKit; журналы каналов живут здесь же (`chains`).
   Подключение помнит, шифровался ли звонок при входе: флаг канала сменился — звонок кончается
   (Р326).
+
+  **Узел звонка** (Р341, `Kitsulan.Voice.Nodes`): звонок в канале целиком на одном узле LiveKit
+  (`calls`), пока в канале кто-то есть; подключение помнит свой узел (`node`). Первый вошедший в
+  пустой канал — узел по закреплённому за каналом или по его задержкам. Узел упал или удалён — те,
+  кто в звонке, получают новый токен и адрес другого узла (`{:node_down, узел}`). События и сверка
+  чужого узла подключение не трогают: после переезда прежний узел ещё какое-то время его видит.
   """
+
+  require Logger
 
   alias Kitsulan.Identity.User
   alias Kitsulan.{Repo, Snowflake}
   alias Kitsulan.Voice
-  alias Kitsulan.Voice.{E2E, LiveKit}
+  alias Kitsulan.Voice.{E2E, LiveKit, Nodes}
 
   @pending_ms 30_000
   # Сколько чужих показов экрана подключение может смотреть сразу (Ш7г).
@@ -49,16 +57,18 @@ defmodule Kitsulan.Voice.Connections do
     сверки подряд;
   * `previews` — последний кадр показа экрана подключения (Ш7г): id соединения → `{JPEG, мс Unix}`;
     живёт, пока идёт показ;
-  * `chains` — журналы зашифрованных звонков (Ш7д): id канала → журнал (`Kitsulan.Voice.E2E`).
+  * `chains` — журналы зашифрованных звонков (Ш7д): id канала → журнал (`Kitsulan.Voice.E2E`);
+  * `calls` — узлы идущих звонков (Р341): id канала → id узла; уходит, когда канал пустеет.
   """
   @type t :: %__MODULE__{
           by_id: map(),
           ended: map(),
           strays: map(),
           previews: map(),
-          chains: %{non_neg_integer() => E2E.chain()}
+          chains: %{non_neg_integer() => E2E.chain()},
+          calls: %{non_neg_integer() => non_neg_integer()}
         }
-  defstruct by_id: %{}, ended: %{}, strays: %{}, previews: %{}, chains: %{}
+  defstruct by_id: %{}, ended: %{}, strays: %{}, previews: %{}, chains: %{}, calls: %{}
 
   # Превью показа экрана (Ш7г): JPEG, не больше 256 КиБ.
   @max_preview_bytes 256 * 1024
@@ -67,6 +77,8 @@ defmodule Kitsulan.Voice.Connections do
   @type frame :: %{
           # Блок журнала зашифрованного звонка (Ш7д) — только при входе.
           optional(:e2e_block) => binary(),
+          # Задержки клиента до узлов (Р341) — только при входе.
+          optional(:node_latencies) => [Nodes.latency()],
           channel_id: non_neg_integer(),
           connection_id: non_neg_integer(),
           self_mute: boolean(),
@@ -207,13 +219,23 @@ defmodule Kitsulan.Voice.Connections do
   def disconnect(state, place, connection_id),
     do: state |> drop(place, connection_id, :ended) |> E2E.sync(place)
 
-  @doc "Перенести подключение в другой канал места (модератор): новый токен — его сессиям."
+  @doc """
+  Перенести подключение в другой канал места (модератор): новый токен — его сессиям. Для звонка в
+  том канале нет годного узла — подключение остаётся, где было.
+  """
   @spec move(Kitsulan.Voice.Place.state(), module(), map(), non_neg_integer()) ::
           Kitsulan.Voice.Place.state()
   def move(state, place, conn, channel_id) do
-    {info, state} = relocate(state, place, conn, channel_id)
-    send_server(state, place, conn, info)
-    E2E.sync(state, place)
+    case call_node(state, place, channel_id, []) do
+      {:ok, node, state} ->
+        {info, state} = relocate(state, place, conn, channel_id, node)
+        send_server(state, place, conn, info)
+        E2E.sync(state, place)
+
+      {:error, :unavailable} ->
+        Logger.warning("голос: перенос в канал #{channel_id} — нет годного узла")
+        state
+    end
   end
 
   defp flags(state, place, conn, session, frame) do
@@ -260,7 +282,9 @@ defmodule Kitsulan.Voice.Connections do
              user_id,
              frame.channel_id,
              Map.get(frame, :e2e_block, "")
-           ) do
+           ),
+         {:ok, node, state} <-
+           call_node(state, place, frame.channel_id, Map.get(frame, :node_latencies, [])) do
       case existing do
         # Своё подключение — в другой канал: то же соединение, новая комната.
         %{connection_id: id} = conn when id == frame.connection_id and id != 0 ->
@@ -271,18 +295,18 @@ defmodule Kitsulan.Voice.Connections do
               self_flags(state, %{}, Map.put(frame, :watching, []))
             )
 
-          {info, state} = relocate(state, place, conn, frame.channel_id)
+          {info, state} = relocate(state, place, conn, frame.channel_id, node)
           {{:ok, {:server, info}}, E2E.commit(state, place, pending)}
 
         _ ->
-          join(state, place, session, user_id, frame, pending)
+          join(state, place, session, user_id, frame, pending, node)
       end
     else
       {:error, reason} -> {{:error, reason}, state}
     end
   end
 
-  defp join(state, place, session, user_id, frame, pending) do
+  defp join(state, place, session, user_id, frame, pending, node) do
     connection_id = Snowflake.next_id()
 
     case Voice.claim(user_id, place.place(state), connection_id) do
@@ -309,7 +333,7 @@ defmodule Kitsulan.Voice.Connections do
           )
 
         Process.send_after(self(), {:voice_expire, connection_id}, @pending_ms)
-        {info, conn} = server_info(state, place, conn)
+        {info, conn} = server_info(state, place, conn, node)
         {{:ok, {:server, info}}, state |> put(conn) |> E2E.commit(place, pending)}
     end
   end
@@ -335,11 +359,11 @@ defmodule Kitsulan.Voice.Connections do
   end
 
   # Сменить комнату подключения: новый токен, старая комната — без него. Видно уже в новом канале.
-  defp relocate(state, place, conn, channel_id) do
+  defp relocate(state, place, conn, channel_id, node) do
     old = conn.channel_id
     if old != channel_id, do: remove_from_livekit(state, place, conn)
-    {info, moved} = server_info(state, place, %{conn | channel_id: channel_id, missing: 0})
-    state = put(state, moved)
+    {info, moved} = server_info(state, place, %{conn | channel_id: channel_id, missing: 0}, node)
+    state = state |> put(moved) |> unpin_empty()
 
     state =
       if conn.confirmed and old != channel_id,
@@ -349,7 +373,60 @@ defmodule Kitsulan.Voice.Connections do
     {info, state}
   end
 
-  defp server_info(state, place, conn) do
+  # --- Узел звонка (Р341) ---
+
+  # Узел звонка в канале: звонок уже идёт — его узел, пока тот жив (выключенный администратором
+  # узел звонок доживает); иначе — новый (`Kitsulan.Voice.Nodes.choose/4`), и те, кто уже в звонке,
+  # переезжают на него. Годного узла нет — `:unavailable`.
+  defp call_node(state, place, channel_id, latencies) do
+    current = state.voice.calls[channel_id]
+    node = current && Nodes.get(current)
+
+    if node != nil and Nodes.up?(node.id) do
+      {:ok, node, state}
+    else
+      e2ee = place.e2ee?(state, channel_id)
+      pinned = place.voice_node(state, channel_id)
+
+      case Nodes.choose(e2ee, pinned, latencies, List.wrap(current)) do
+        nil ->
+          {:error, :unavailable}
+
+        chosen ->
+          Logger.info(
+            "голос: звонок #{Voice.room(place.place(state), channel_id)} — узел #{chosen.name}" <>
+              if(current, do: " (переезд с #{current})", else: "")
+          )
+
+          calls = Map.put(state.voice.calls, channel_id, chosen.id)
+          state = put_voice(state, %{state.voice | calls: calls})
+          {:ok, chosen, if(current, do: move_call(state, place, channel_id, chosen), else: state)}
+      end
+    end
+  end
+
+  # Звонок переезжает на другой узел: каждому в канале — новый токен и адрес. Прежний узел их не
+  # выгоняет: клиент уходит с него сам, остатки убирает сверка.
+  defp move_call(state, place, channel_id, node) do
+    state.voice.by_id
+    |> Map.values()
+    |> Enum.filter(&(&1.channel_id == channel_id and &1[:node] != node.id))
+    |> Enum.reduce(state, fn conn, state ->
+      {info, moved} = server_info(state, place, %{conn | missing: 0}, node)
+      state = put(state, moved)
+      send_server(state, place, moved, info)
+      state
+    end)
+  end
+
+  # Каналы без подключений — без узла звонка.
+  defp unpin_empty(state) do
+    busy = MapSet.new(Map.values(state.voice.by_id), & &1.channel_id)
+    calls = Map.filter(state.voice.calls, fn {channel_id, _node} -> channel_id in busy end)
+    put_voice(state, %{state.voice | calls: calls})
+  end
+
+  defp server_info(state, place, conn, node) do
     where = place.place(state)
     room = Voice.room(where, conn.channel_id)
     identity = Voice.identity(conn.user_id, conn.connection_id)
@@ -357,6 +434,7 @@ defmodule Kitsulan.Voice.Connections do
 
     token =
       LiveKit.join_token(
+        node,
         room,
         identity,
         to_string(conn.user_id),
@@ -371,11 +449,11 @@ defmodule Kitsulan.Voice.Connections do
       channel_id: conn.channel_id,
       connection_id: conn.connection_id,
       token: token,
-      endpoint: LiveKit.public_url(),
+      endpoint: node.public_url,
       e2ee: e2ee
     }
 
-    {info, conn |> Map.put(:grant, grant) |> Map.put(:e2ee, e2ee)}
+    {info, conn |> Map.put(:grant, grant) |> Map.put(:e2ee, e2ee) |> Map.put(:node, node.id)}
   end
 
   # Новый токен — сессии, что вошла; её уже нет — всем сессиям человека.
@@ -396,8 +474,9 @@ defmodule Kitsulan.Voice.Connections do
 
   defp do_event(state, place, {:joined, channel_id, participant}) do
     case state.voice.by_id[participant.connection_id] do
+      # С прежнего узла после переезда (Р341) — не в счёт.
       %{user_id: user_id, channel_id: ^channel_id} = conn when user_id == participant.user_id ->
-        confirm(state, place, conn)
+        if conn[:node] == participant.node, do: confirm(state, place, conn), else: state
 
       _ ->
         adopt(state, place, channel_id, participant)
@@ -406,7 +485,8 @@ defmodule Kitsulan.Voice.Connections do
 
   defp do_event(state, place, {:left, channel_id, participant}) do
     case state.voice.by_id[participant.connection_id] do
-      %{user_id: user_id, channel_id: ^channel_id} when user_id == participant.user_id ->
+      %{user_id: user_id, channel_id: ^channel_id} = conn
+      when user_id == participant.user_id and conn.node == participant.node ->
         drop(state, place, participant.connection_id, :gone)
 
       _ ->
@@ -421,13 +501,31 @@ defmodule Kitsulan.Voice.Connections do
     end
   end
 
-  # Не знаем, кто в голосе: снять из интерфейса, звонков не трогая.
-  defp do_event(state, place, :lost) do
+  # Не знаем, кто на узле: его подключения — прочь из интерфейса, звонков не трогая.
+  defp do_event(state, place, {:lost, node_id}) do
     state = put_voice(state, %{state.voice | strays: %{}})
-    Enum.reduce(Map.keys(state.voice.by_id), state, &drop(&2, place, &1, :gone))
+
+    for({id, conn} <- state.voice.by_id, conn[:node] == node_id, do: id)
+    |> Enum.reduce(state, &drop(&2, place, &1, :gone))
   end
 
-  defp do_event(state, place, {:reconcile, channels}), do: reconcile(state, place, channels)
+  # Узел упал или удалён (Р341): его звонки — на другие узлы.
+  defp do_event(state, place, {:node_down, node_id}) do
+    for({channel_id, ^node_id} <- state.voice.calls, do: channel_id)
+    |> Enum.reduce(state, fn channel_id, state ->
+      case call_node(state, place, channel_id, []) do
+        {:ok, _node, state} ->
+          state
+
+        {:error, :unavailable} ->
+          Logger.warning("голос: звонку в канале #{channel_id} некуда переехать")
+          state
+      end
+    end)
+  end
+
+  defp do_event(state, place, {:reconcile, channels, unknown}),
+    do: reconcile(state, place, channels, unknown)
 
   defp do_event(state, place, {:expire, connection_id}) do
     case state.voice.by_id[connection_id] do
@@ -473,7 +571,8 @@ defmodule Kitsulan.Voice.Connections do
         e2ee: place.e2ee?(state, channel_id),
         shown: nil,
         user: Repo.get(User, participant.user_id),
-        missing: 0
+        missing: 0,
+        node: participant.node
       }
 
       push_grant(state, place, conn, conn.grant)
@@ -481,38 +580,45 @@ defmodule Kitsulan.Voice.Connections do
     else
       _ ->
         room = Voice.room(place.place(state), channel_id)
-        Voice.async(fn -> LiveKit.remove_participant(room, participant.identity) end)
+        node = Nodes.get(participant.node)
+        Voice.async(fn -> LiveKit.remove_participant(node, room, participant.identity) end)
         state
     end
   end
 
-  defp reconcile(state, place, channels) do
+  # `unknown` — узлы, которые сверить не удалось: их подключения не трогаются.
+  defp reconcile(state, place, channels, unknown) do
     seen =
       for {channel_id, participants} <- channels,
           p <- participants,
           into: %{},
-          do: {{channel_id, p.connection_id}, {channel_id, p}}
+          do: {{channel_id, p.connection_id, p.node}, {channel_id, p}}
 
-    # Подтверждённые, которых нет в комнате, — снять на втором проходе подряд; ждущие, которые
-    # уже в комнате, — подтвердить.
+    # Подтверждённые, которых нет в комнате своего узла, — снять на втором проходе подряд; ждущие,
+    # которые уже в комнате, — подтвердить.
     state =
       Enum.reduce(Map.values(state.voice.by_id), state, fn conn, state ->
-        present? = Map.has_key?(seen, {conn.channel_id, conn.connection_id})
+        present? = Map.has_key?(seen, {conn.channel_id, conn.connection_id, conn[:node]})
 
         cond do
           present? and not conn.confirmed -> confirm(state, place, conn)
           present? -> put(state, %{conn | missing: 0})
+          conn[:node] in unknown -> state
           not conn.confirmed -> state
           conn.missing + 1 >= @mismatch_passes -> drop(state, place, conn.connection_id, :gone)
           true -> put(state, %{conn | missing: conn.missing + 1})
         end
       end)
 
-    # Участники в комнатах, которых ядро не знает (или знает в другом канале), — на втором
-    # проходе подряд: принять своего, остальных прочь.
+    # Участники в комнатах, которых ядро не знает (или знает в другом канале либо на другом узле), —
+    # на втором проходе подряд: принять своего, остальных прочь.
     {strays, state} =
       Enum.reduce(seen, {%{}, state}, fn {key, {channel_id, p}}, {strays, state} ->
-        known? = match?(%{channel_id: ^channel_id}, state.voice.by_id[p.connection_id])
+        node = p.node
+
+        known? =
+          match?(%{channel_id: ^channel_id, node: ^node}, state.voice.by_id[p.connection_id])
+
         passes = Map.get(state.voice.strays, key, 0) + 1
 
         cond do
@@ -525,11 +631,13 @@ defmodule Kitsulan.Voice.Connections do
     put_voice(state, %{state.voice | strays: strays})
   end
 
-  # Своё подключение в чужой комнате (не дошёл переход) — прочь только оттуда.
+  # Своё подключение в чужой комнате (не дошёл переход, прежний узел после переезда) — прочь только
+  # оттуда.
   defp stray(state, place, channel_id, participant) do
     if Map.has_key?(state.voice.by_id, participant.connection_id) do
       room = Voice.room(place.place(state), channel_id)
-      Voice.async(fn -> LiveKit.remove_participant(room, participant.identity) end)
+      node = Nodes.get(participant.node)
+      Voice.async(fn -> LiveKit.remove_participant(node, room, participant.identity) end)
       state
     else
       adopt(state, place, channel_id, participant)
@@ -579,7 +687,8 @@ defmodule Kitsulan.Voice.Connections do
   defp push_grant(state, place, conn, grant) do
     room = Voice.room(place.place(state), conn.channel_id)
     identity = Voice.identity(conn.user_id, conn.connection_id)
-    Voice.async(fn -> LiveKit.update_participant(room, identity, grant) end)
+    node = Nodes.get(conn[:node])
+    Voice.async(fn -> LiveKit.update_participant(node, room, identity, grant) end)
   end
 
   # --- Снимок ---
@@ -595,17 +704,24 @@ defmodule Kitsulan.Voice.Connections do
 
   # --- Общее ---
 
-  # Показ экрана кончился — его превью уходит.
+  # Показ экрана кончился — его превью уходит. Канал подключения без узла звонка (принят сверкой,
+  # канал опустел и снова занят) — получает его узел.
   defp put(state, conn) do
     previews =
       if conn[:self_stream],
         do: state.voice.previews,
         else: Map.delete(state.voice.previews, conn.connection_id)
 
+    calls =
+      if conn[:node],
+        do: Map.put_new(state.voice.calls, conn.channel_id, conn.node),
+        else: state.voice.calls
+
     put_voice(state, %{
       state.voice
       | by_id: Map.put(state.voice.by_id, conn.connection_id, conn),
-        previews: previews
+        previews: previews,
+        calls: calls
     })
   end
 
@@ -635,7 +751,7 @@ defmodule Kitsulan.Voice.Connections do
             voice
           end
 
-        state = put_voice(state, voice)
+        state = state |> put_voice(voice) |> unpin_empty()
         Voice.release(conn.user_id, connection_id)
         if conn.confirmed, do: broadcast_left(state, place, conn, conn.channel_id)
         state
@@ -652,7 +768,8 @@ defmodule Kitsulan.Voice.Connections do
   defp remove_from_livekit(state, place, conn) do
     room = Voice.room(place.place(state), conn.channel_id)
     identity = Voice.identity(conn.user_id, conn.connection_id)
-    Voice.async(fn -> LiveKit.remove_participant(room, identity) end)
+    node = Nodes.get(conn[:node])
+    Voice.async(fn -> LiveKit.remove_participant(node, room, identity) end)
   end
 
   # --- Рассылка ---

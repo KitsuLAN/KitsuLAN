@@ -45,6 +45,12 @@ defmodule Kitsulan.Voice.Place do
   """
   @callback e2ee?(state(), channel_id :: non_neg_integer()) :: boolean()
 
+  @doc """
+  Узел, закреплённый за каналом (Р341, `Kitsulan.Voice.Nodes`): на нём начинается звонок в пустом
+  канале; 0 — «Автоматически».
+  """
+  @callback voice_node(state(), channel_id :: non_neg_integer()) :: non_neg_integer()
+
   @doc "Есть ли ещё такой канал: ушедшего из удалённого канала показывают всем."
   @callback channel?(state(), channel_id :: non_neg_integer()) :: boolean()
 

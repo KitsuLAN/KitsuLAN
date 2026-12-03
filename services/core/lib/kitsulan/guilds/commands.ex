@@ -287,6 +287,7 @@ defmodule Kitsulan.Guilds.Commands do
     user_limit = Map.get(attrs, :user_limit, 0)
     bitrate = Map.get(attrs, :bitrate, 0)
     e2ee = Map.get(attrs, :e2ee, false)
+    voice_node = Map.get(attrs, :voice_node, 0)
 
     cond do
       (user_limit != 0 or bitrate != 0) and attrs.kind != :voice ->
@@ -295,7 +296,13 @@ defmodule Kitsulan.Guilds.Commands do
       e2ee and attrs.kind != :voice ->
         {:error, Error.invalid("e2ee", "шифрование звонка — только у голосового канала")}
 
+      voice_node != 0 and attrs.kind != :voice ->
+        {:error, Error.invalid("voice_node", "узел звонков — только у голосового канала")}
+
       error = voice_limits_error(user_limit, bitrate) ->
+        {:error, error}
+
+      error = voice_node_error(voice_node, e2ee) ->
         {:error, error}
 
       nsfw and attrs.kind not in [:text, :voice] ->
@@ -315,8 +322,43 @@ defmodule Kitsulan.Guilds.Commands do
            slowmode_ms: slowmode_ms,
            user_limit: user_limit,
            bitrate: bitrate,
-           e2ee: e2ee
+           e2ee: e2ee,
+           voice_node_id: voice_node
          ]}
+    end
+  end
+
+  # Узел звонков или шифрование меняются (Р341): узел, удалённый раньше, — уже «Автоматически».
+  defp check_voice_node(channel, changes) do
+    if Keyword.has_key?(changes, :voice_node_id) or Keyword.has_key?(changes, :e2ee) do
+      node_id =
+        Keyword.get_lazy(changes, :voice_node_id, fn ->
+          Kitsulan.Voice.Nodes.known(channel.voice_node_id)
+        end)
+
+      case voice_node_error(node_id, Keyword.get(changes, :e2ee, channel.e2ee)) do
+        nil -> :ok
+        error -> {:error, error}
+      end
+    else
+      :ok
+    end
+  end
+
+  # Узел звонков канала (Р341): есть такой, а «только зашифрованные звонки» — только у канала с
+  # шифрованием.
+  defp voice_node_error(0, _e2ee), do: nil
+
+  defp voice_node_error(node_id, e2ee) do
+    case Kitsulan.Voice.Nodes.get(node_id) do
+      nil ->
+        Error.invalid("voice_node", "такого голосового узла нет")
+
+      %{e2ee_only: true, name: name} when not e2ee ->
+        Error.invalid("voice_node", "узел «#{name}» принимает только зашифрованные звонки")
+
+      _ ->
+        nil
     end
   end
 
@@ -340,7 +382,8 @@ defmodule Kitsulan.Guilds.Commands do
   def update_channel(%State{} = state, actor, channel_id, attrs) do
     with :ok <- require_guild(state, actor, :manage_channels),
          {:ok, channel} <- fetch_channel(state, channel_id),
-         {:ok, changes} <- channel_changes(state, actor, channel, attrs) do
+         {:ok, changes} <- channel_changes(state, actor, channel, attrs),
+         :ok <- check_voice_node(channel, changes) do
       updated = channel |> Ecto.Changeset.change(changes) |> Repo.update!()
       updated = %{updated | overwrites: channel.overwrites}
       state = put_in(state.channels[channel.id], updated)
@@ -1364,6 +1407,18 @@ defmodule Kitsulan.Guilds.Commands do
           else:
             {:halt,
              {:error, Error.invalid("e2ee", "шифрование звонка — только у голосового канала")}}
+
+      # Узел звонков (Р341): идущий звонок доживает на прежнем узле. Ноль («Автоматически») клиент
+      # шлёт и с другими каналами.
+      {:voice_node, 0}, {:ok, changes} when channel.kind != :voice ->
+        {:cont, {:ok, changes}}
+
+      {:voice_node, node_id}, {:ok, changes} ->
+        if channel.kind == :voice,
+          do: {:cont, {:ok, [voice_node_id: node_id] ++ changes}},
+          else:
+            {:halt,
+             {:error, Error.invalid("voice_node", "узел звонков — только у голосового канала")}}
 
       {:public_archive, mode}, {:ok, changes} ->
         case public_archive(state, actor, channel, mode) do

@@ -29,6 +29,9 @@ defmodule Kitsulan.Guilds.Channel do
     # Сквозное шифрование звонка (Ш7д, Р326): вход — только с блоком журнала звонка.
     field :e2ee, :boolean, default: false
 
+    # Узел звонков (Р341, `Kitsulan.Voice.Nodes`); 0 — «Автоматически», удалённый узел — тоже.
+    field :voice_node_id, :integer, default: 0
+
     # Мягкое удаление (REVIEW_db.md § 7.3): канала уже нет, сообщения стирает уборка.
     field :deleted_at, :utc_datetime_usec
     field :overwrites, {:array, :any}, virtual: true, default: []

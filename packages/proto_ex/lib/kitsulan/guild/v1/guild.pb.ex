@@ -191,6 +191,7 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :user_limit, 12, type: :uint32, json_name: "userLimit"
   field :bitrate, 13, type: :uint32
   field :e2ee, 14, type: :bool
+  field :voice_node, 15, type: :fixed64, json_name: "voiceNode"
 end
 
 defmodule Kitsulan.Guild.V1.PublicArchive do
@@ -538,6 +539,7 @@ defmodule Kitsulan.Guild.V1.CreateChannelRequest do
   field :user_limit, 10, type: :uint32, json_name: "userLimit"
   field :bitrate, 11, type: :uint32
   field :e2ee, 12, type: :bool
+  field :voice_node, 13, type: :fixed64, json_name: "voiceNode"
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelResponse do
@@ -577,6 +579,7 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
   field :user_limit, 10, proto3_optional: true, type: :uint32, json_name: "userLimit"
   field :bitrate, 11, proto3_optional: true, type: :uint32
   field :e2ee, 12, proto3_optional: true, type: :bool
+  field :voice_node, 13, proto3_optional: true, type: :fixed64, json_name: "voiceNode"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do

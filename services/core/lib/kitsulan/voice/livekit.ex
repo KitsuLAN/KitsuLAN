@@ -10,10 +10,11 @@ defmodule Kitsulan.Voice.LiveKit do
   - **Вебхук** — заголовок `Authorization` с JWT того же ключа без «Bearer»; claim `sha256` —
     base64 SHA-256 сырого тела.
 
-  Ключ и секрет — `Kitsulan.Voice.Keys`; адреса — `config :kitsulan, :voice`.
+  Всё — на узле звонка (Р341, `Kitsulan.Voice.Nodes`): у каждого узла свои адреса, ключ и секрет.
+  Встроенный узел инстанса — `config :kitsulan, :voice` и `Kitsulan.Voice.Keys`.
   """
 
-  alias Kitsulan.Voice.Keys
+  alias Kitsulan.Voice.Nodes
 
   require Logger
 
@@ -32,34 +33,30 @@ defmodule Kitsulan.Voice.LiveKit do
           subscribe: boolean()
         }
 
-  @doc "Голос настроен: известны адреса LiveKit и ключ."
-  @spec enabled?() :: boolean()
-  def enabled?, do: url() != nil and public_url() != nil and Keys.loaded?()
-
-  @doc "Готов ли LiveKit (`/readyz`, Ш9б): отвечает на `/`; `:off` — голос не настроен."
+  @doc """
+  Готов ли встроенный LiveKit (`/readyz`, Ш9б): отвечает на `/`; `:off` — его нет. Узлы друзей
+  (Р341) в готовность ядра не входят: их состояние — в панели.
+  """
   @spec ready(pos_integer()) :: :ok | :off | :unavailable
   def ready(timeout_ms) do
-    with true <- enabled?() || :off,
-         {:ok, %{status: 200}} <-
-           Req.get(url() <> "/",
-             receive_timeout: timeout_ms,
-             connect_options: [timeout: timeout_ms],
-             retry: false
-           ) do
-      :ok
-    else
-      :off -> :off
-      _ -> :unavailable
+    case Nodes.builtin() do
+      nil -> :off
+      node -> if alive?(node, timeout_ms), do: :ok, else: :unavailable
     end
   end
 
-  @doc "Адрес сигналинга для клиентов (`ws://` или `wss://`)."
-  @spec public_url() :: String.t() | nil
-  def public_url, do: config(:public_url)
-
-  defp url, do: config(:url)
-
-  defp config(key), do: :kitsulan |> Application.get_env(:voice, []) |> Keyword.get(key)
+  @doc "Узел отвечает на `/` (проверка здоровья, Р341)."
+  @spec alive?(Nodes.voice_node(), pos_integer()) :: boolean()
+  def alive?(node, timeout_ms) do
+    match?(
+      {:ok, %{status: 200}},
+      Req.get(node.api_url <> "/",
+        receive_timeout: timeout_ms,
+        connect_options: [timeout: timeout_ms],
+        retry: false
+      )
+    )
+  end
 
   # --- Токены ---
 
@@ -67,10 +64,17 @@ defmodule Kitsulan.Voice.LiveKit do
   Токен входа в комнату `room` (Р128): на минуту (Р339), с каналом данных (Р322) и без правки своих
   метаданных; источники и подписка — по `grant`. `attributes` — строки, клиент их не меняет.
   """
-  @spec join_token(String.t(), String.t(), String.t(), grant(), %{String.t() => String.t()}) ::
-          String.t()
-  def join_token(room, identity, name, grant, attributes) do
+  @spec join_token(
+          Nodes.voice_node(),
+          String.t(),
+          String.t(),
+          String.t(),
+          grant(),
+          %{String.t() => String.t()}
+        ) :: String.t()
+  def join_token(node, room, identity, name, grant, attributes) do
     sign(
+      node,
       %{
         "sub" => identity,
         "name" => name,
@@ -114,44 +118,46 @@ defmodule Kitsulan.Voice.LiveKit do
     }
   end
 
-  defp sign(claims, ttl) do
+  defp sign(node, claims, ttl) do
     now = System.system_time(:second)
-    {key, secret} = Keys.get()
 
     claims =
-      Map.merge(claims, %{"iss" => key, "nbf" => now - @leeway_s, "exp" => now + ttl})
+      Map.merge(claims, %{"iss" => node.key, "nbf" => now - @leeway_s, "exp" => now + ttl})
 
     input =
       b64(Jason.encode!(%{"alg" => "HS256", "typ" => "JWT"})) <> "." <> b64(Jason.encode!(claims))
 
-    input <> "." <> b64(:crypto.mac(:hmac, :sha256, secret, input))
+    input <> "." <> b64(:crypto.mac(:hmac, :sha256, node.secret, input))
   end
 
   defp b64(data), do: Base.url_encode64(data, padding: false)
 
   # --- Server API ---
 
-  @doc "Комнаты LiveKit."
-  @spec list_rooms() :: {:ok, [map()]} | {:error, term()}
-  def list_rooms do
-    with {:ok, body} <- call("ListRooms", %{}, %{"roomList" => true}),
+  @doc "Комнаты узла."
+  @spec list_rooms(Nodes.voice_node()) :: {:ok, [map()]} | {:error, term()}
+  def list_rooms(node) do
+    with {:ok, body} <- call(node, "ListRooms", %{}, %{"roomList" => true}),
          do: {:ok, body["rooms"] || []}
   end
 
   @doc "Участники комнаты; комнаты нет — пусто."
-  @spec list_participants(String.t()) :: {:ok, [map()]} | {:error, term()}
-  def list_participants(room) do
-    case call("ListParticipants", %{"room" => room}, admin(room)) do
+  @spec list_participants(Nodes.voice_node(), String.t()) :: {:ok, [map()]} | {:error, term()}
+  def list_participants(node, room) do
+    case call(node, "ListParticipants", %{"room" => room}, admin(room)) do
       {:ok, body} -> {:ok, body["participants"] || []}
       {:error, :not_found} -> {:ok, []}
       error -> error
     end
   end
 
-  @doc "Выгнать участника; его уже нет — тоже `:ok`."
-  @spec remove_participant(String.t(), String.t()) :: :ok | {:error, term()}
-  def remove_participant(room, identity) do
-    case call("RemoveParticipant", %{"room" => room, "identity" => identity}, admin(room)) do
+  @doc "Выгнать участника; его уже нет или нет узла — тоже `:ok`."
+  @spec remove_participant(Nodes.voice_node() | nil, String.t(), String.t()) ::
+          :ok | {:error, term()}
+  def remove_participant(nil, _room, _identity), do: :ok
+
+  def remove_participant(node, room, identity) do
+    case call(node, "RemoveParticipant", %{"room" => room, "identity" => identity}, admin(room)) do
       {:ok, _} -> :ok
       {:error, :not_found} -> :ok
       error -> error
@@ -162,11 +168,14 @@ defmodule Kitsulan.Voice.LiveKit do
   Права участника на лету — всегда полным набором: LiveKit заменяет их целиком, пропущенное поле
   выключилось бы. Снятый источник LiveKit снимает и с уже опубликованных дорожек.
   """
-  @spec update_participant(String.t(), String.t(), grant()) :: :ok | {:error, term()}
-  def update_participant(room, identity, grant) do
+  @spec update_participant(Nodes.voice_node() | nil, String.t(), String.t(), grant()) ::
+          :ok | {:error, term()}
+  def update_participant(nil, _room, _identity, _grant), do: :ok
+
+  def update_participant(node, room, identity, grant) do
     body = %{"room" => room, "identity" => identity, "permission" => permission(grant, :api)}
 
-    case call("UpdateParticipant", body, admin(room)) do
+    case call(node, "UpdateParticipant", body, admin(room)) do
       {:ok, _} -> :ok
       {:error, :not_found} -> :ok
       error -> error
@@ -175,63 +184,57 @@ defmodule Kitsulan.Voice.LiveKit do
 
   defp admin(room), do: %{"roomAdmin" => true, "room" => room}
 
-  defp call(method, body, video) do
-    case url() do
-      nil ->
-        {:error, :not_configured}
+  defp call(node, method, body, video) do
+    token = sign(node, %{"video" => video}, @admin_ttl_s)
 
-      base ->
-        token = sign(%{"video" => video}, @admin_ttl_s)
+    Req.post(node.api_url <> "/twirp/livekit.RoomService/" <> method,
+      json: body,
+      headers: [{"authorization", "Bearer " <> token}],
+      receive_timeout: @timeout_ms,
+      connect_options: [timeout: @timeout_ms],
+      retry: false
+    )
+    |> case do
+      {:ok, %{status: 200, body: body}} when is_map(body) ->
+        {:ok, body}
 
-        Req.post(base <> "/twirp/livekit.RoomService/" <> method,
-          json: body,
-          headers: [{"authorization", "Bearer " <> token}],
-          receive_timeout: @timeout_ms,
-          connect_options: [timeout: @timeout_ms],
-          retry: false
-        )
-        |> case do
-          {:ok, %{status: 200, body: body}} when is_map(body) ->
-            {:ok, body}
+      {:ok, %{status: 404}} ->
+        {:error, :not_found}
 
-          {:ok, %{status: 404}} ->
-            {:error, :not_found}
+      {:ok, %{status: status, body: body}} ->
+        Logger.warning("LiveKit #{node.name} #{method}: #{status} #{inspect(body)}")
+        {:error, {:status, status}}
 
-          {:ok, %{status: status, body: body}} ->
-            Logger.warning("LiveKit #{method}: #{status} #{inspect(body)}")
-            {:error, {:status, status}}
-
-          {:error, reason} ->
-            {:error, reason}
-        end
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
   # --- Вебхук ---
 
   @doc """
-  Проверить вебхук: подпись заголовка, срок и хеш тела. Верно — событие (разобранное тело).
+  Проверить вебхук: узел — по ключу в `iss` (Р341), затем подпись его секретом, срок и хеш тела.
+  Верно — узел и событие (разобранное тело).
   """
-  @spec verify_webhook(binary(), String.t() | nil) :: {:ok, map()} | :error
+  @spec verify_webhook(binary(), String.t() | nil) :: {:ok, Nodes.voice_node(), map()} | :error
   def verify_webhook(body, authorization) when is_binary(authorization) and authorization != "" do
     token = String.replace_prefix(authorization, "Bearer ", "")
-    {key, secret} = Keys.get()
     now = System.system_time(:second)
 
     with [header, payload, signature] <- String.split(token, "."),
          {:ok, %{"alg" => "HS256"}} <- decode_part(header),
-         {:ok, claims} <- decode_part(payload),
+         {:ok, %{"iss" => key} = claims} when is_binary(key) <- decode_part(payload),
+         %{} = node <- Nodes.by_key(key),
          {:ok, given} <- Base.url_decode64(signature, padding: false),
          true <-
            Plug.Crypto.secure_compare(
              given,
-             :crypto.mac(:hmac, :sha256, secret, header <> "." <> payload)
+             :crypto.mac(:hmac, :sha256, node.secret, header <> "." <> payload)
            ),
-         true <- claims["iss"] == key,
          true <- fresh?(claims, now),
          true <- body_hash_matches?(claims["sha256"], body),
          {:ok, event} <- Jason.decode(body) do
-      {:ok, event}
+      {:ok, node, event}
     else
       _ -> :error
     end

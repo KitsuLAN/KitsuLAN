@@ -377,6 +377,21 @@ defmodule Kitsulan.Gateway.V1.UpdateVoiceState do
   field :self_stream, 7, type: :bool, json_name: "selfStream"
   field :watching, 8, repeated: true, type: :fixed64
   field :e2e_block, 9, type: :bytes, json_name: "e2eBlock"
+
+  field :node_latencies, 10,
+    repeated: true,
+    type: Kitsulan.Gateway.V1.VoiceNodeLatency,
+    json_name: "nodeLatencies"
+end
+
+defmodule Kitsulan.Gateway.V1.VoiceNodeLatency do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.VoiceNodeLatency",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :node_id, 1, type: :fixed64, json_name: "nodeId"
+  field :rtt_ms, 2, type: :uint32, json_name: "rttMs"
 end
 
 defmodule Kitsulan.Gateway.V1.Hello do
@@ -1469,7 +1484,8 @@ defmodule Kitsulan.Gateway.V1.VoiceServerUpdated do
   @moduledoc """
   Мимолётное, только сессии, приславшей `UpdateVoiceState`: куда и с чем
   подключиться к LiveKit. Приходит и при переносе модератором — с новым
-  каналом.
+  каналом, и при переезде звонка на другой узел (Р341: прежний узел упал или
+  удалён) — с тем же каналом и новым `endpoint`.
   """
 
   use Protobuf,

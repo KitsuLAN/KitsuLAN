@@ -19,6 +19,7 @@ defmodule KitsulanWeb.Admin.Text do
     nav_journal: "Журнал",
     nav_guilds: "Сообщества",
     nav_files: "Файлы",
+    nav_voice: "Голос",
     nav_links: "Короткие ссылки",
     more: "Показать ещё",
     check_now: "Проверить сейчас",
@@ -276,6 +277,7 @@ defmodule KitsulanWeb.Admin.Text do
     target_instance_home: "главная инстанса",
     target_placement_policy: "правила размещения файлов",
     target_files_node: "узел Kitsunebi",
+    target_voice_node: "голосовой узел",
     target_device: "устройство",
 
     # Файлы
@@ -482,6 +484,62 @@ defmodule KitsulanWeb.Admin.Text do
     links_delete_all_confirm: "Удалить все короткие ссылки этого человека?",
     link_deleted: "Ссылка удалена.",
     links_deleted: "Удалено ссылок: %{count}.",
+    # Голосовые узлы (Р341)
+    voice_page_title: "Голос",
+    voice_intro:
+      "Голосовые узлы — серверы LiveKit, на которых идут звонки. Звонок целиком живёт на одном узле: на закреплённом за каналом или на самом быстром для первого вошедшего. Упавший узел — звонки переезжают на другой.",
+    voice_nodes_title: "Узлы",
+    voice_nodes_intro:
+      "«Основной» — LiveKit этого сервера, он задан при установке. Состояние проверяется раз в 10 секунд, звонки и люди — по сверке раз в 30 секунд.",
+    voice_nodes_none: "Голос не настроен: узлов нет.",
+    col_voice_node: "Узел",
+    col_voice_address: "Адрес",
+    col_voice_state: "Состояние",
+    voice_node_builtin: "основной",
+    voice_node_e2ee_only: "только зашифрованные",
+    voice_node_disabled: "выключен",
+    voice_node_api: "ядро: %{url}",
+    voice_node_unchecked: "не проверен",
+    voice_node_up: "отвечает",
+    voice_node_down: "не отвечает",
+    voice_node_load: "звонков %{rooms}, людей %{participants}",
+    voice_node_disable: "Выключить",
+    voice_node_enable: "Включить",
+    voice_node_allow_all: "Пускать все звонки",
+    voice_node_only_e2ee: "Только зашифрованные",
+    voice_node_rotate: "Новый код",
+    voice_node_rotate_confirm:
+      "Выдать узлу новый ключ? Прежний код перестанет работать: узел не примет звонков, пока его не настроят новым кодом.",
+    voice_node_delete: "Удалить",
+    voice_node_delete_confirm:
+      "Удалить узел? Его звонки переедут на другие узлы, каналы с ним станут «Автоматически».",
+    voice_node_added: "Узел добавлен — передайте код настройки владельцу сервера.",
+    voice_node_rotated: "Новый ключ выдан — передайте новый код настройки.",
+    voice_node_deleted: "Узел удалён.",
+    voice_code_title: "Код настройки узла «%{name}»",
+    voice_code_intro:
+      "Владелец сервера запускает эту команду в каталоге KitsuLAN, затем поднимает узел: docker compose -f deploy/voice-node/compose.yaml up -d.",
+    voice_code_secret:
+      "В коде — секрет узла: передавайте его только владельцу сервера и только личным сообщением. После ухода со страницы код больше не покажется — понадобится «Новый код».",
+    voice_code_hide: "Скрыть код",
+    voice_add_title: "Добавить узел",
+    voice_add_intro:
+      "Узел друга: его сервер с открытыми портами 443/TCP, 7881/TCP, 7882/UDP и 3478/UDP. Сначала узнайте у владельца адрес сервера.",
+    voice_field_name: "Название",
+    voice_field_emoji: "Флаг",
+    voice_field_emoji_hint: "Эмодзи страны, например 🇩🇪. Клиенты видят его рядом с названием.",
+    voice_field_url: "Адрес узла",
+    voice_field_url_hint:
+      "https://voice.example.org или https://203.0.113.10 — по нему узел достают клиенты.",
+    voice_field_api_url: "Адрес для ядра",
+    voice_field_api_url_hint:
+      "Только если ядро достаёт узел по другому адресу (тот же сервер или своя сеть). Пусто — адрес узла.",
+    voice_field_e2ee_only: "Только зашифрованные звонки",
+    voice_field_e2ee_only_hint:
+      "Владелец узла видит, кто с кем говорит, а без шифрования может и слушать. Включено — на узел попадают только звонки в каналах со сквозным шифрованием и в личных.",
+    voice_field_core_url: "Адрес этого сервера для узла",
+    voice_field_core_url_hint: "Сюда узел шлёт события звонков (/livekit/webhook).",
+    voice_add: "Добавить",
     guild_journal_title: "Журнал сообщества",
     guild_journal_intro:
       "Что сервер сделал с сообществом сам — например, передал владение наследнику."
@@ -491,6 +549,10 @@ defmodule KitsulanWeb.Admin.Text do
   @audit_kinds %{
     "clients.update" => "Обновление клиентов",
     "files.node_settings" => "Бюджет узла файлов",
+    "voice_node.create" => "Голосовой узел добавлен",
+    "voice_node.update" => "Голосовой узел изменён",
+    "voice_node.rotate" => "Голосовому узлу выдан новый ключ",
+    "voice_node.delete" => "Голосовой узел удалён",
     "guild.ownership_inherited" => "Владение наследнику",
     "instance.home_save" => "Главная инстанса изменена",
     "instance.invite_create" => "Приглашение создано",
