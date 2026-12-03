@@ -7,8 +7,9 @@ config :kitsulan, KitsulanWeb.Endpoint,
   force_ssl: [
     rewrite_on: [:x_forwarded_proto],
     exclude: [
-      # Вебхук LiveKit (Ш7) приходит изнутри сети Compose по `http://core:4000`, подписанный.
-      paths: ["/health", "/readyz", "/livekit/webhook"],
+      # Вебхук LiveKit (Ш7) приходит изнутри сети Compose по `http://core:4000`, подписанный; подписанта
+      # паспортов init-контейнер Kitsunebi берёт по внутреннему адресу ядра (Kubernetes, Р344).
+      paths: ["/health", "/readyz", "/livekit/webhook", "/.well-known/kitsulan-issuer"],
       hosts: ["localhost", "127.0.0.1"]
     ]
   ]

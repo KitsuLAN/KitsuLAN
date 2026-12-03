@@ -3,12 +3,14 @@ defmodule Kitsulan.ClientBuild do
   Сборка веб-клиента, которую раздаёт сервер (Р279), — чтобы открытые страницы сами переходили на новую.
 
   Сборка клиента кладёт рядом с собой `kitsulan-build.json` (`{"build": "…"}`), край раздаёт её, а ядро
-  видит тот же каталог только на чтение (`KITSULAN_CLIENT_BUILD_FILE`). Раз в 30 секунд процесс сверяет
-  номер; сменился — новую сборку выложили, и всем сессиям уходит `ClientUpdate` (обычное: клиент
+  видит тот же каталог только на чтение (`KITSULAN_CLIENT_BUILD_FILE`) или, когда общего каталога нет
+  (Kubernetes, Р344), берёт файл у края по HTTP (`KITSULAN_CLIENT_BUILD_URL`). Раз в 30 секунд процесс
+  сверяет номер; сменился — новую сборку выложили, и всем сессиям уходит `ClientUpdate` (обычное: клиент
   перезагрузится, когда страница не на виду). Сессия узнаёт номер и из `Synced.client_build`.
 
   `announce(urgent)` — по просьбе администратора (`kitsulan-admin clients-update [--now]`).
-  Файла нет — номер пустой, и клиентам сравнивать не с чем.
+  Файла нет — номер пустой, и клиентам сравнивать не с чем. Край по HTTP не ответил — номер прежний:
+  перезапуск края — не новая сборка.
   """
 
   use GenServer
@@ -41,7 +43,7 @@ defmodule Kitsulan.ClientBuild do
 
   @impl true
   def init(nil) do
-    :persistent_term.put(@key, read())
+    :persistent_term.put(@key, with({:ok, build} <- read(), do: build, else: (_ -> "")))
     schedule()
     {:ok, nil}
   end
@@ -60,9 +62,7 @@ defmodule Kitsulan.ClientBuild do
   end
 
   defp refresh do
-    build = read()
-
-    if build != expected() do
+    with {:ok, build} <- read(), true <- build != expected() do
       :persistent_term.put(@key, build)
       Logger.info("сборка веб-клиента на сервере: #{build}")
 
@@ -71,13 +71,39 @@ defmodule Kitsulan.ClientBuild do
     end
   end
 
+  # `{:ok, номер}` (пустой — сборки нет) или `:error` — источник не ответил, номер не меняется.
   defp read do
-    with path when is_binary(path) and path != "" <-
-           Application.get_env(:kitsulan, :client_build_file),
-         {:ok, raw} <- File.read(path),
-         {:ok, %{"build" => build}} when is_binary(build) <- Jason.decode(raw) do
-      String.slice(String.trim(build), 0, 100)
-    else
+    case {Application.get_env(:kitsulan, :client_build_url),
+          Application.get_env(:kitsulan, :client_build_file)} do
+      {url, _} when is_binary(url) and url != "" -> fetch(url)
+      {_, path} when is_binary(path) and path != "" -> read_file(path)
+      _ -> {:ok, ""}
+    end
+  end
+
+  defp read_file(path) do
+    case File.read(path) do
+      {:ok, raw} -> {:ok, build(raw)}
+      {:error, _} -> {:ok, ""}
+    end
+  end
+
+  defp fetch(url) do
+    case Req.get(url,
+           receive_timeout: 2_000,
+           connect_options: [timeout: 2_000],
+           retry: false,
+           decode_body: false
+         ) do
+      {:ok, %{status: 200, body: raw}} -> {:ok, build(raw)}
+      {:ok, %{status: 404}} -> {:ok, ""}
+      _ -> :error
+    end
+  end
+
+  defp build(raw) do
+    case Jason.decode(raw) do
+      {:ok, %{"build" => build}} when is_binary(build) -> String.slice(String.trim(build), 0, 100)
       _ -> ""
     end
   end
