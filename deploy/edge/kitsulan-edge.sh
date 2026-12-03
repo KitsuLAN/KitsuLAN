@@ -4,12 +4,17 @@
 #   KITSULAN_EDGE_ROLE      core (по умолчанию) — край сервера KitsuLAN; voice-node — край голосового
 #                           узла друга (Р341, deploy/voice-node): всё — к LiveKit, конфиг voice-node.conf.in
 #   KITSULAN_HOST           имя или адрес сервера (по умолчанию localhost)
-#   KITSULAN_TLS            auto (по умолчанию) | acme | acme-ip | self
+#   KITSULAN_TLS            auto (по умолчанию) | acme | acme-ip | self | off — без TLS, маршрутизатор за
+#                           Ingress Kubernetes (Р344, router.conf.in): HTTP на KITSULAN_EDGE_PORT (8080)
 #   KITSULAN_TURN_HOST      имя TURN (вторая DNS-запись) — TURN/TLS на 443; пусто — без него (Р146)
 #   KITSULAN_ACME_DIRECTORY каталог ACME (по умолчанию Let's Encrypt)
 #   KITSULAN_ACME_EMAIL     почта для ACME (необязательно)
 #   KITSULAN_EXTRA_NAMES    ещё имена и адреса в свой сертификат, через запятую
 #   KITSULAN_VOICE_NODE_IP  адрес сервера для медиа — тоже в свой сертификат
+#   KITSULAN_EDGE_CORE      адрес ядра (core:4000), KITSULAN_EDGE_KITSUNEBI — Kitsunebi (kitsunebi:4200),
+#   KITSULAN_EDGE_LIVEKIT   LiveKit (livekit:7880; off — без LiveKit, сигналинг — 404)
+#   KITSULAN_EDGE_RESOLVER  DNS для имён служб (по умолчанию — первый из /etc/resolv.conf)
+#   KITSULAN_EDGE_TRUSTED   off: сети, чьему X-Forwarded-For верить, через запятую (по умолчанию частные)
 #
 # auto: имя в публичном DNS — ACME (HTTP-01, Р255); публичный IP — ACME на IP-адрес (Р266); частный
 # адрес или локальное имя (`.local`, `.lan`, без точки…) — свой сертификат, созданный при первом
@@ -70,11 +75,66 @@ fi
 
 case "$MODE" in
   acme | acme-ip | self) ;;
+  off)
+    if [ "${KITSULAN_EDGE_ROLE:-core}" != core ]; then
+      log "KITSULAN_TLS=off — только для края сервера (KITSULAN_EDGE_ROLE=core)"
+      exit 1
+    fi
+    TEMPLATE=/etc/kitsulan-edge/router.conf.in
+    ;;
   *)
-    log "KITSULAN_TLS — auto, acme, acme-ip или self, получено: $MODE"
+    log "KITSULAN_TLS — auto, acme, acme-ip, self или off, получено: $MODE"
     exit 1
     ;;
 esac
+
+# --- Службы и DNS ---
+
+RESOLVER="${KITSULAN_EDGE_RESOLVER:-$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)}"
+case "$RESOLVER" in
+  "") RESOLVER=127.0.0.11 ;;
+  \[*) ;;
+  *:*) RESOLVER="[$RESOLVER]" ;;
+esac
+CORE="${KITSULAN_EDGE_CORE:-core:4000}"
+KITSUNEBI="${KITSULAN_EDGE_KITSUNEBI:-kitsunebi:4200}"
+LIVEKIT="${KITSULAN_EDGE_LIVEKIT:-livekit:7880}"
+if [ "$LIVEKIT" = off ]; then
+  LIVEKIT=127.0.0.1:9
+  LIVEKIT_RTC='location /livekit/rtc {\n    return 404;\n}'
+else
+  LIVEKIT_RTC='location /livekit/rtc {\n    rewrite ^/livekit(/rtc.*)$ $1 break;\n    proxy_pass $livekit;\n    proxy_buffering off;\n    proxy_read_timeout 300s;\n}'
+fi
+
+awk -v rtc="$LIVEKIT_RTC" '
+  $0 == "@LIVEKIT_RTC@" { print rtc; next }
+  { print }
+' /etc/kitsulan-edge/routes.conf.in >/etc/angie/kitsulan-routes.conf
+
+# --- Маршрутизатор за Ingress (Р344) ---
+
+if [ "$MODE" = off ]; then
+  REAL_IP=""
+  for net in $(echo "${KITSULAN_EDGE_TRUSTED:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7}" | tr ',' ' '); do
+    REAL_IP="$REAL_IP        set_real_ip_from $net;\n"
+  done
+  awk \
+    -v real_ip="$REAL_IP" \
+    -v port="${KITSULAN_EDGE_PORT:-8080}" \
+    -v resolver="$RESOLVER" \
+    -v core="$CORE" \
+    -v kitsunebi="$KITSUNEBI" \
+    -v livekit="$LIVEKIT" '
+    $0 == "@REAL_IP@" { printf "%s", real_ip; next }
+    {
+      gsub(/@PORT@/, port); gsub(/@RESOLVER@/, resolver); gsub(/@CORE@/, core)
+      gsub(/@KITSUNEBI@/, kitsunebi); gsub(/@LIVEKIT@/, livekit); print
+    }
+  ' "$TEMPLATE" >"$CONFIG"
+  log "маршрутизатор за Ingress: порт ${KITSULAN_EDGE_PORT:-8080}, ядро $CORE, Kitsunebi $KITSUNEBI, LiveKit ${KITSULAN_EDGE_LIVEKIT:-$LIVEKIT}"
+  angie -t -q -c "$CONFIG"
+  exec angie -g 'daemon off;' -c "$CONFIG"
+fi
 
 # --- Свой сертификат ---
 
@@ -169,12 +229,19 @@ awk \
   -v tls="$WEB_TLS" \
   -v name="$SERVER_NAME" \
   -v route="$TURN_ROUTE" \
-  -v turn="$TURN_SERVER" '
+  -v turn="$TURN_SERVER" \
+  -v resolver="$RESOLVER" \
+  -v core="$CORE" \
+  -v kitsunebi="$KITSUNEBI" \
+  -v livekit="$LIVEKIT" '
   $0 == "@ACME_CLIENTS@" { print acme; next }
   $0 == "@WEB_TLS@" { print tls; next }
   $0 == "@TURN_ROUTE@" { print route; next }
   $0 == "@TURN_SERVER@" { print turn; next }
-  { gsub(/@SERVER_NAME@/, name); print }
+  {
+    gsub(/@SERVER_NAME@/, name); gsub(/@RESOLVER@/, resolver); gsub(/@CORE@/, core)
+    gsub(/@KITSUNEBI@/, kitsunebi); gsub(/@LIVEKIT@/, livekit); print
+  }
 ' "$TEMPLATE" >"$CONFIG"
 
 log "сервер $HOST, сертификат: $MODE${TURN_ROUTE:+, TURN/TLS: $TURN_HOST}"

@@ -1,0 +1,122 @@
+# Маршруты края KitsuLAN (Ш7б) — общие для режима с TLS (angie.conf.in) и маршрутизатора за Ingress
+# (router.conf.in, Р344). `kitsulan-edge` собирает из этого файла /etc/angie/kitsulan-routes.conf,
+# подставив @…@; переменные $core, $kitsunebi и $livekit задаёт сервер, который его включает.
+# Ядро: команды `/rpc`, шлюз `/gateway` (WebSocket), здоровье, картинки эмодзи Twemoji, свои
+# эмодзи и стикеры по id (Р292: переадресация на файл в Kitsunebi).
+location /rpc/ {
+    proxy_pass $core;
+    proxy_read_timeout 300s;
+}
+
+location = /gateway {
+    proxy_pass $core;
+    proxy_read_timeout 300s;
+}
+
+location = /health {
+    proxy_pass $core;
+}
+
+location /emoji/ {
+    proxy_pass $core;
+}
+
+location /emojis/ {
+    proxy_pass $core;
+}
+
+location /stickers/ {
+    proxy_pass $core;
+}
+
+# Панель администратора (Р298): страницы, стили и WebSocket LiveView (`/admin/live`) — к ядру.
+location = /admin {
+    proxy_pass $core;
+}
+
+location /admin/ {
+    proxy_pass $core;
+    proxy_read_timeout 300s;
+}
+
+# Страница ключа доступа для приложения Tauri (Р331) и её скрипт и стили — к ядру, а не
+# страницам веб-клиента.
+location = /passkey {
+    proxy_pass $core;
+}
+
+location /passkey/ {
+    proxy_pass $core;
+}
+
+# Короткие ссылки (Р340): коды входа и ключа `/d/…` и общие `/s/…` — ядро переадресует или
+# покажет страницу-предупреждение.
+location /d/ {
+    proxy_pass $core;
+}
+
+location /s/ {
+    proxy_pass $core;
+}
+
+# Готовность ядра (Ш9б) пишет в базу — только изнутри: Compose и `127.0.0.1` хоста.
+location = /readyz {
+    return 404;
+}
+
+# Веб-клиент (П4): собранный `dist` в /srv/client. Файлы сборки — как есть, с именами по
+# содержимому — на год; остальные пути — страницы клиента (index.html, без кеша). Сборки нет —
+# всё, как раньше, к ядру.
+root /srv/client;
+
+location /assets/ {
+    expires 1y;
+    try_files $uri =404;
+}
+
+# Страница релиза (Р307): свой документ сборки, без кеша. Ядро ей не нужно — указатель и файлы
+# она берёт с узла за `/files/`.
+location /r/ {
+    expires -1;
+    try_files /release.html =404;
+}
+
+# Страницы и файлы в корне (index.html, manifest.json) — без кеша: новая сборка видна сразу.
+location / {
+    expires -1;
+    try_files $uri /index.html @core;
+}
+
+location @core {
+    proxy_pass $core;
+    proxy_read_timeout 300s;
+}
+
+# Статистика и настройки узла Kitsunebi (Р299) — только ядру по внутреннему адресу.
+location ^~ /files/v1/node/ {
+    return 404;
+}
+
+# Файлы — Kitsunebi (Р265): потоком в обе стороны.
+location /files/ {
+    rewrite ^/files(/.*)$ $1 break;
+    proxy_pass $kitsunebi;
+    proxy_request_buffering off;
+    proxy_buffering off;
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
+}
+
+# Вебхук голосовых узлов друзей (Р341): узел шлёт события звонков снаружи. Подпись — ключом
+# узла, её проверяет ядро; чужая — 401.
+location = /livekit/webhook {
+    proxy_pass $core;
+}
+
+# Сигналинг LiveKit: только `/rtc` (и `/rtc/v1/validate`); Server API — внутри. Без LiveKit (в
+# Kubernetes — голос на голосовых узлах, Р344) — 404.
+@LIVEKIT_RTC@
+
+location /livekit/ {
+    return 404;
+}

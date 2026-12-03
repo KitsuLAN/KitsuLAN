@@ -1,0 +1,15 @@
+# Край с веб-клиентом (Р344): образ края и собранный клиент в /srv/client — для Kubernetes, где тома с
+# клиентом у края нет. Собирает deploy/build.sh, когда задан KITSULAN_CLIENT_DIR:
+#
+#   docker build -f deploy/edge/Dockerfile.client --build-context client-dist=<dist> \
+#     --build-arg EDGE_IMAGE=kitsulan-edge deploy/edge
+#
+# Карты исходников (`*.map`) в образ не идут: браузеру они не нужны.
+ARG EDGE_IMAGE=kitsulan-edge
+
+FROM docker.angie.software/angie:1.12.6-minimal AS client
+COPY --from=client-dist . /client
+RUN find /client -name '*.map' -type f -delete
+
+FROM ${EDGE_IMAGE}
+COPY --from=client /client /srv/client
