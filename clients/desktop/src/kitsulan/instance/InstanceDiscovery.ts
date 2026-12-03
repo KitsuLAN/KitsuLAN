@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {rememberInstanceFiles} from '@app/kitsulan/instance/InstanceFiles';
 import {rememberInstancePasskeys} from '@app/kitsulan/instance/InstancePasskeys';
 import {rememberExternalShortLinks} from '@app/kitsulan/instance/InstanceShortLinks';
@@ -111,7 +112,13 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 			mode: registrationMode(info.registration),
 			admin_registration_urls_enabled: info.registration === RegistrationMode.INVITE_ONLY,
 		},
-		community: {single_community: false, single_community_guild_id: null, direct_messages_disabled: false},
+		community: {
+			single_community: false,
+			single_community_guild_id: null,
+			direct_messages_disabled: false,
+			// «Личные заметки» Fluxer — канал, которого ядро не знает (Р348): без флага Fluxer их показывает.
+			personal_notes_enabled: KitsulanCapabilities.personalNotes,
+		},
 		services: {gif_enabled: false, youtube_enabled: false, bluesky_enabled: false, connection_providers: []},
 		// Премиума нет — всем всё (Р61): одно правило без фильтров, как у self-hosted Fluxer.
 		limits: {version: 1, traitDefinitions: [], rules: [{id: 'default', limits: limits(info)}]},
