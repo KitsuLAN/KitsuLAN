@@ -241,6 +241,8 @@ services:
       # Хранилища S3 и прочие, которым нужны ключи, — их переменные restic и rclone задаются здесь же.
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      # Регион хранилища S3 для restic, если он не us-east-1 (Яндекс — ru-central1, Garage — свой).
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
       PGHOST: postgres
       PGUSER: kitsulan
       PGDATABASE: kitsulan

@@ -415,9 +415,25 @@ docker compose -f deploy/compose.yaml -f deploy/compose.s3.yaml up -d
     /app/bin/kitsunebi rpc "IO.inspect(Kitsunebi.Shards.migrate_to_s3())"
   ```
 
-- **Бэкап** (служба `backup`) с S3 копирует только индекс и текущий шард. Компакция удаляет объекты
-  старых шардов, поэтому индекс из старого снимка restic находит не все куски: файлы восстанавливает
-  копия Litestream, а хранение старых версий объектов — забота хранилища.
+- **Бэкап** (служба `backup`) хранит индекс узла и текущий шард, шарды — в корзине. Узел не удаляет
+  объекты, которые может найти хранимый снимок (Р346): после хранения (`forget`) служба сообщает ему время
+  самого старого снимка. Восстановление из любого хранимого снимка находит все файлы. Цена — корзина держит
+  удалённое за срок бэкапов (до `BACKUP_KEEP_MONTHLY` месяцев): объём — в панели, «Файлы» → «Держит для
+  бэкапа». Бэкап выключен насовсем — удалите `.backup-keep-since` в томе Kitsunebi, иначе удалённое так и
+  будет держаться.
+- **Зеркало корзины** — от потери самой корзины (ошибка, утёкший ключ, хранилище на одном диске):
+  `BACKUP_S3_MIRROR` — rclone `remote:путь`, remote — в файле `BACKUP_RCLONE_CONFIG`. После каждого снимка
+  служба докопирует в зеркало шарды из его индекса (каждый — один раз, изменённый — ошибка) и удалит из
+  зеркала только то, что узел удалил сам после срока бэкапов: опустевшая корзина зеркало не очистит.
+  Индекса в зеркале нет — он в снимках restic.
+- **Корзина пропала** — новая корзина в `KITSUNEBI_S3_*`, шарды — из зеркала, остальное — из снимка:
+
+  ```bash
+  docker compose -f deploy/compose.yaml -f deploy/compose.s3.yaml stop core kitsunebi kitsunebi-peer
+  docker compose -f deploy/compose.yaml -f deploy/compose.s3.yaml --profile backup run --rm backup mirror-restore.sh --yes
+  docker compose -f deploy/compose.yaml -f deploy/compose.s3.yaml --profile backup run --rm backup restore.sh --yes
+  docker compose -f deploy/compose.yaml -f deploy/compose.s3.yaml up -d
+  ```
 
 ## Kubernetes (Helm, Р344)
 
@@ -622,7 +638,7 @@ Linux — UTC, и после каждой загрузки часы сдвига
 Служба `backup` — restic по расписанию: база Postgres (`pg_dump`), каталог данных ядра (в нём ключ
 сервера — без него восстановленный сервер не подпишет ни одного паспорта) и данные Kitsunebi (индекс
 онлайн-бэкапом SQLite и шарды). Большие файлы, которые сервер отпустил в рой, в бэкап не попадают —
-их держит рой. Служба выключена, пока не включён профиль `backup` (Р250).
+их держит рой. Файлы в S3 — шарды в корзине, удержание для снимков и зеркало: раздел «Файлы в S3». Служба выключена, пока не включён профиль `backup` (Р250).
 
 ```bash
 RESTIC_REPOSITORY=sftp:friend@vps.example:/backups/kitsulan docker compose -f deploy/compose.yaml --profile backup up -d
