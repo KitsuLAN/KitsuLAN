@@ -272,6 +272,27 @@ service IdentityService {
   // Подтверждение действия ключом вместо пароля (`passkey` в запросах выше):
   // вызов только для своих ключей; ключей нет — FAILED_PRECONDITION.
   rpc GetPasskeyConfirmOptions(GetPasskeyConfirmOptionsRequest) returns (GetPasskeyConfirmOptionsResponse);
+
+  // Ответ ключа через ядро (Р334): ключ спрашивает браузер любого устройства
+  // на странице сервера `/passkey?relay=<код>`, ответ ключа забирает
+  // приложение и отдаёт в обычную команду (`LoginWithPasskey`,
+  // `RegisterPasskey`, подтверждение). Для приложения, где в окне ключа нет
+  // (Tauri, Р331): ключ на другом устройстве или локальный адрес недоступен.
+  //
+  // Приложение: `StartPasskeyRelay` — варианты от ядра (вызов — живой вызов
+  // ядра нужного назначения), код и секрет опроса, 5 минут;
+  // `PollPasskeyRelay` раз в пару секунд — пока не придёт ответ ключа или
+  // конец срока; `CancelPasskeyRelay` — передумало. Без сессии.
+  rpc StartPasskeyRelay(StartPasskeyRelayRequest) returns (StartPasskeyRelayResponse);
+  rpc PollPasskeyRelay(PollPasskeyRelayRequest) returns (PollPasskeyRelayResponse);
+  rpc CancelPasskeyRelay(CancelPasskeyRelayRequest) returns (CancelPasskeyRelayResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Страница или другое устройство: `GetPasskeyRelay` — варианты и кто
+  // просит (не больше трёх раз на код), `CompletePasskeyRelay` — ответ
+  // ключа. Нет кода, истёк или ответ уже есть — NOT_FOUND. Без сессии.
+  rpc GetPasskeyRelay(GetPasskeyRelayRequest) returns (GetPasskeyRelayResponse);
+  rpc CompletePasskeyRelay(CompletePasskeyRelayRequest) returns (CompletePasskeyRelayResponse);
 }
 
 message RegisterRequest {
@@ -719,3 +740,119 @@ message GetPasskeyConfirmOptionsRequest {}
 message GetPasskeyConfirmOptionsResponse {
   PasskeyRequestOptions options = 1;
 }
+
+// --- Ответ ключа через ядро (Р334) ---
+
+// Варианты для `navigator.credentials.create` — те же, что в
+// `GetPasskeyRegistrationOptionsResponse`.
+message PasskeyCreationOptions {
+  bytes challenge = 1;
+  string rp_id = 2;
+  string rp_name = 3;
+  bytes user_handle = 4;
+  string user_name = 5;
+  string user_display_name = 6;
+  uint32 timeout_ms = 7;
+  repeated bytes exclude_credential_ids = 8;
+}
+
+// Ответ ключа на `navigator.credentials.create`
+// (`AuthenticatorAttestationResponse`): байты как их отдал браузер.
+message PasskeyAttestation {
+  // Вызов из `PasskeyCreationOptions`.
+  bytes challenge = 1;
+  bytes credential_id = 2;
+  bytes client_data_json = 3;
+  bytes attestation_object = 4;
+  // `getTransports()`: `internal`, `hybrid`, `usb`…; может быть пусто.
+  repeated string transports = 5;
+}
+
+message StartPasskeyRelayRequest {
+  // Что спросить у ключа: вход или подтверждение (`request`) либо новый ключ
+  // (`creation`). Вызов — живой вызов ядра: из `GetPasskeyLoginOptions`,
+  // `GetPasskeyConfirmOptions` или `GetPasskeyRegistrationOptions`; иначе —
+  // FAILED_PRECONDITION.
+  oneof options {
+    PasskeyRequestOptions request = 1;
+    PasskeyCreationOptions creation = 2;
+  }
+  // Кто просит — как в `Login`: его покажут на странице ключа.
+  string device_name = 3;
+  kitsulan.common.v1.ClientInfo client = 4;
+}
+
+message StartPasskeyRelayResponse {
+  // 12 знаков из `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, как у входа с другого
+  // устройства: на странице `/passkey?relay=<код>` и в QR.
+  string code = 1;
+  // Ответ ключа по коду получит только тот, кто держит этот секрет. Ядро
+  // хранит только его хеш.
+  string poll_secret = 2;
+  int64 expires_at_ms = 3;
+}
+
+message PollPasskeyRelayRequest {
+  string code = 1;
+  string poll_secret = 2;
+}
+
+enum PasskeyRelayStatus {
+  PASSKEY_RELAY_STATUS_UNSPECIFIED = 0;
+  // Ждёт ответа ключа.
+  PASSKEY_RELAY_STATUS_PENDING = 1;
+  // Ответ ключа в этом ответе — один раз.
+  PASSKEY_RELAY_STATUS_DONE = 2;
+  // Срок вышел, отменено, ответ уже забран или секрет не тот.
+  PASSKEY_RELAY_STATUS_EXPIRED = 3;
+}
+
+message PollPasskeyRelayResponse {
+  PasskeyRelayStatus status = 1;
+  // Только при `DONE`: `assertion` — на `request`, `attestation` — на
+  // `creation`.
+  oneof response {
+    PasskeyAssertion assertion = 2;
+    PasskeyAttestation attestation = 3;
+  }
+}
+
+message CancelPasskeyRelayRequest {
+  string code = 1;
+  string poll_secret = 2;
+}
+
+message CancelPasskeyRelayResponse {}
+
+message GetPasskeyRelayRequest {
+  // Код с разделителями или без, в любом регистре.
+  string code = 1;
+}
+
+message GetPasskeyRelayResponse {
+  oneof options {
+    PasskeyRequestOptions request = 1;
+    PasskeyCreationOptions creation = 2;
+  }
+  // Имя и клиент — со слов приложения; адрес — каким его видит ядро.
+  string device_name = 3;
+  kitsulan.common.v1.ClientInfo client = 4;
+  string remote_ip = 5;
+  // Этот запрос пришёл с того же адреса, что и просьба приложения. Нет —
+  // страница предупреждает: ключ просят с другого устройства или сети.
+  bool same_address = 6;
+  int64 started_at_ms = 7;
+  int64 expires_at_ms = 8;
+}
+
+message CompletePasskeyRelayRequest {
+  string code = 1;
+  // `assertion` — на `request`, `attestation` — на `creation`; вызов в
+  // ответе — вызов просьбы, иначе — INVALID_ARGUMENT.
+  oneof response {
+    PasskeyAssertion assertion = 2;
+    PasskeyAttestation attestation = 3;
+  }
+}
+
+message CompletePasskeyRelayResponse {}

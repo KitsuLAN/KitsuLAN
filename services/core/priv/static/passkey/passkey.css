@@ -76,6 +76,16 @@ p {
   color: var(--error);
 }
 
+/* Ответ через ядро (Р334): запрос пришёл с другого адреса, чем страница. */
+.warning {
+  padding: 10px 12px;
+  border: 1px solid var(--error);
+  border-radius: 8px;
+  color: var(--error);
+  font-size: 13px;
+  text-align: left;
+}
+
 button {
   margin-top: 8px;
   width: 100%;

@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Ответ ключа через ядро (Р334): QR, код и ссылка в окне «Завершите в браузере». */
+
+.relay {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	padding-top: 4px;
+}
+
+.code {
+	font-family: var(--font-mono, ui-monospace, monospace);
+	font-size: 18px;
+	letter-spacing: 0.08em;
+	color: var(--text-primary);
+}

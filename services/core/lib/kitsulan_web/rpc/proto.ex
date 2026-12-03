@@ -152,6 +152,20 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  @doc "Варианты ответа ключа через ядро (Р334) — из строки просьбы, в `oneof options`."
+  def passkey_relay_options(:get, blob),
+    do: {:request, IdentityV1.PasskeyRequestOptions.decode(blob)}
+
+  def passkey_relay_options(:create, blob),
+    do: {:creation, IdentityV1.PasskeyCreationOptions.decode(blob)}
+
+  @doc "Ответ ключа через ядро (Р334) — из строки просьбы, в `oneof response`."
+  def passkey_relay_response(:get, blob),
+    do: {:assertion, IdentityV1.PasskeyAssertion.decode(blob)}
+
+  def passkey_relay_response(:create, blob),
+    do: {:attestation, IdentityV1.PasskeyAttestation.decode(blob)}
+
   @doc "Клиент устройства — в `common.v1.ClientInfo`."
   def client_info(kind, version),
     do: %Common.ClientInfo{kind: Map.fetch!(@client_kinds, kind), version: version}

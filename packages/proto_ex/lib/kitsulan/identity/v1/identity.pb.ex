@@ -110,6 +110,19 @@ defmodule Kitsulan.Identity.V1.LoginHandoffStatus do
   field :LOGIN_HANDOFF_STATUS_EXPIRED, 4
 end
 
+defmodule Kitsulan.Identity.V1.PasskeyRelayStatus do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.PasskeyRelayStatus",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :PASSKEY_RELAY_STATUS_UNSPECIFIED, 0
+  field :PASSKEY_RELAY_STATUS_PENDING, 1
+  field :PASSKEY_RELAY_STATUS_DONE, 2
+  field :PASSKEY_RELAY_STATUS_EXPIRED, 3
+end
+
 defmodule Kitsulan.Identity.V1.User do
   @moduledoc """
   Пользователь глазами других: в гильдиях, упоминаниях, списках.
@@ -944,4 +957,160 @@ defmodule Kitsulan.Identity.V1.GetPasskeyConfirmOptionsResponse do
     syntax: :proto3
 
   field :options, 1, type: Kitsulan.Identity.V1.PasskeyRequestOptions
+end
+
+defmodule Kitsulan.Identity.V1.PasskeyCreationOptions do
+  @moduledoc """
+  Варианты для `navigator.credentials.create` — те же, что в
+  `GetPasskeyRegistrationOptionsResponse`.
+  --- Ответ ключа через ядро (Р334) ---
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PasskeyCreationOptions",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :challenge, 1, type: :bytes
+  field :rp_id, 2, type: :string, json_name: "rpId"
+  field :rp_name, 3, type: :string, json_name: "rpName"
+  field :user_handle, 4, type: :bytes, json_name: "userHandle"
+  field :user_name, 5, type: :string, json_name: "userName"
+  field :user_display_name, 6, type: :string, json_name: "userDisplayName"
+  field :timeout_ms, 7, type: :uint32, json_name: "timeoutMs"
+
+  field :exclude_credential_ids, 8,
+    repeated: true,
+    type: :bytes,
+    json_name: "excludeCredentialIds"
+end
+
+defmodule Kitsulan.Identity.V1.PasskeyAttestation do
+  @moduledoc """
+  Ответ ключа на `navigator.credentials.create`
+  (`AuthenticatorAttestationResponse`): байты как их отдал браузер.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PasskeyAttestation",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :challenge, 1, type: :bytes
+  field :credential_id, 2, type: :bytes, json_name: "credentialId"
+  field :client_data_json, 3, type: :bytes, json_name: "clientDataJson"
+  field :attestation_object, 4, type: :bytes, json_name: "attestationObject"
+  field :transports, 5, repeated: true, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.StartPasskeyRelayRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.StartPasskeyRelayRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :options, 0
+
+  field :request, 1, type: Kitsulan.Identity.V1.PasskeyRequestOptions, oneof: 0
+  field :creation, 2, type: Kitsulan.Identity.V1.PasskeyCreationOptions, oneof: 0
+  field :device_name, 3, type: :string, json_name: "deviceName"
+  field :client, 4, type: Kitsulan.Common.V1.ClientInfo
+end
+
+defmodule Kitsulan.Identity.V1.StartPasskeyRelayResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.StartPasskeyRelayResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :poll_secret, 2, type: :string, json_name: "pollSecret"
+  field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.PollPasskeyRelayRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PollPasskeyRelayRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :poll_secret, 2, type: :string, json_name: "pollSecret"
+end
+
+defmodule Kitsulan.Identity.V1.PollPasskeyRelayResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PollPasskeyRelayResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :response, 0
+
+  field :status, 1, type: Kitsulan.Identity.V1.PasskeyRelayStatus, enum: true
+  field :assertion, 2, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
+  field :attestation, 3, type: Kitsulan.Identity.V1.PasskeyAttestation, oneof: 0
+end
+
+defmodule Kitsulan.Identity.V1.CancelPasskeyRelayRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.CancelPasskeyRelayRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :poll_secret, 2, type: :string, json_name: "pollSecret"
+end
+
+defmodule Kitsulan.Identity.V1.CancelPasskeyRelayResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.CancelPasskeyRelayResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetPasskeyRelayRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetPasskeyRelayRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.GetPasskeyRelayResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetPasskeyRelayResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :options, 0
+
+  field :request, 1, type: Kitsulan.Identity.V1.PasskeyRequestOptions, oneof: 0
+  field :creation, 2, type: Kitsulan.Identity.V1.PasskeyCreationOptions, oneof: 0
+  field :device_name, 3, type: :string, json_name: "deviceName"
+  field :client, 4, type: Kitsulan.Common.V1.ClientInfo
+  field :remote_ip, 5, type: :string, json_name: "remoteIp"
+  field :same_address, 6, type: :bool, json_name: "sameAddress"
+  field :started_at_ms, 7, type: :int64, json_name: "startedAtMs"
+  field :expires_at_ms, 8, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Identity.V1.CompletePasskeyRelayRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.CompletePasskeyRelayRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :response, 0
+
+  field :code, 1, type: :string
+  field :assertion, 2, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
+  field :attestation, 3, type: Kitsulan.Identity.V1.PasskeyAttestation, oneof: 0
+end
+
+defmodule Kitsulan.Identity.V1.CompletePasskeyRelayResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.CompletePasskeyRelayResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end

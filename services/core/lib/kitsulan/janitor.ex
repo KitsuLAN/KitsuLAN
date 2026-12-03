@@ -67,8 +67,9 @@ defmodule Kitsulan.Janitor do
       guilds_inherited: Kitsulan.Guilds.Heirs.sweep(),
       # Просьбы войти с другого устройства после срока (Ш5.5).
       login_handoffs: Kitsulan.Identity.Handoff.sweep(),
-      # …и вызовы ключей (Ш5.5).
-      passkey_challenges: Kitsulan.Identity.Passkeys.sweep()
+      # …и вызовы ключей (Ш5.5), и просьбы ответа ключа через ядро (Р334).
+      passkey_challenges: Kitsulan.Identity.Passkeys.sweep(),
+      passkey_relays: Kitsulan.Identity.PasskeyRelays.sweep()
     }
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())

@@ -38,7 +38,7 @@ import {ArrowLeftIcon} from '@app/features/ui/icons/DirectionalIcons';
 import {SteppedCarousel, SteppedCarouselActions} from '@app/features/ui/stepped_carousel/SteppedCarousel';
 import {isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
-import {LoginHandoffHint, LoginHandoffQr, loginHandoffOnly} from '@app/kitsulan/auth/LoginHandoff';
+import {LoginHandoffHint, LoginHandoffLink, LoginHandoffQr, loginHandoffOnly} from '@app/kitsulan/auth/LoginHandoff';
 import {flxElementClassName} from '@app/lib/react';
 import {DesktopHandoffReturnMethod} from '@fluxer/desktop_ipc/src/BrowserHandoffContract';
 import {isOfficialInstanceHost, OFFICIAL_INSTANCE_NAME} from '@fluxer/instance_bootstrap/src/OfficialInstance';
@@ -329,8 +329,8 @@ function OtherDeviceContent({
 	signInAddress: string;
 }) {
 	const remainingSeconds = handoff.remainingSeconds;
-	// KitsuLAN: вход с другого устройства — заголовок шага уже над карточкой; своя подсказка и QR над
-	// кодом (Ш5.5).
+	// KitsuLAN: вход с другого устройства — заголовок шага уже над карточкой; своя подсказка, QR и
+	// ссылка с кнопкой «Скопировать» над кодом (Ш5.5).
 	const handoffOnly = loginHandoffOnly();
 	return (
 		<flx-auth-login-browser-step-manual-panel
@@ -360,7 +360,10 @@ function OtherDeviceContent({
 				)}
 			</flx-auth-login-browser-step-status-text>
 			{handoffOnly && handoff.hasCode && handoff.session != null && !handoff.hasStoppedWaiting ? (
-				<LoginHandoffQr session={handoff.session} />
+				<>
+					<LoginHandoffQr session={handoff.session} />
+					<LoginHandoffLink session={handoff.session} />
+				</>
 			) : null}
 			{handoff.hasCode ? (
 				<HandoffCode

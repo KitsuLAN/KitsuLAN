@@ -4,7 +4,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
   alias Kitsulan.{Error, Files, Guilds, Identity, Instance, Profiles, Registration}
-  alias Kitsulan.Identity.{Handoff, Passkeys, SecondFactor, Username}
+  alias Kitsulan.Identity.{Handoff, PasskeyRelays, Passkeys, SecondFactor, Username}
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
@@ -68,6 +68,17 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "GetPasskeyConfirmOptions",
       V1.GetPasskeyConfirmOptionsRequest,
       V1.GetPasskeyConfirmOptionsResponse
+
+  rpc "StartPasskeyRelay", V1.StartPasskeyRelayRequest, V1.StartPasskeyRelayResponse, auth: :none
+  rpc "PollPasskeyRelay", V1.PollPasskeyRelayRequest, V1.PollPasskeyRelayResponse, auth: :none
+
+  rpc "CancelPasskeyRelay", V1.CancelPasskeyRelayRequest, V1.CancelPasskeyRelayResponse,
+    auth: :none
+
+  rpc "GetPasskeyRelay", V1.GetPasskeyRelayRequest, V1.GetPasskeyRelayResponse, auth: :none
+
+  rpc "CompletePasskeyRelay", V1.CompletePasskeyRelayRequest, V1.CompletePasskeyRelayResponse,
+    auth: :none
 
   def register(%V1.RegisterRequest{} = request, context) do
     attrs = %{
@@ -517,4 +528,111 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   defp passkey_limit(context),
     do: Limits.check(:passkey_manage, context.remote_ip, Integer.to_string(context.user.id))
+
+  # --- Ответ ключа через ядро (Р334) ---
+
+  # Варианты и ответ ключа — небольшие: вызов, имя, до десятка ключей человека.
+  @max_relay_options 8 * 1024
+  @max_relay_response 16 * 1024
+
+  def start_passkey_relay(%V1.StartPasskeyRelayRequest{} = request, context) do
+    device = Proto.device_attrs(request.device_name, request.client)
+
+    with :ok <- Limits.check(:passkey_relay_start, context.remote_ip),
+         {:ok, kind, challenge, options} <- relay_options(request.options),
+         {:ok, started} <-
+           PasskeyRelays.start(kind, challenge, options, device, context.remote_ip) do
+      {:ok,
+       %V1.StartPasskeyRelayResponse{
+         code: started.code,
+         poll_secret: started.poll_secret,
+         expires_at_ms: Proto.to_ms(started.expires_at)
+       }}
+    end
+  end
+
+  def poll_passkey_relay(%V1.PollPasskeyRelayRequest{} = request, context) do
+    with :ok <- Limits.check(:passkey_relay_poll, context.remote_ip) do
+      case PasskeyRelays.poll(request.code, request.poll_secret) do
+        {:done, kind, response} ->
+          {:ok,
+           %V1.PollPasskeyRelayResponse{
+             status: :PASSKEY_RELAY_STATUS_DONE,
+             response: Proto.passkey_relay_response(kind, response)
+           }}
+
+        :pending ->
+          {:ok, %V1.PollPasskeyRelayResponse{status: :PASSKEY_RELAY_STATUS_PENDING}}
+
+        :expired ->
+          {:ok, %V1.PollPasskeyRelayResponse{status: :PASSKEY_RELAY_STATUS_EXPIRED}}
+      end
+    end
+  end
+
+  def cancel_passkey_relay(%V1.CancelPasskeyRelayRequest{} = request, context) do
+    with :ok <- Limits.check(:passkey_relay_poll, context.remote_ip) do
+      :ok = PasskeyRelays.cancel(request.code, request.poll_secret)
+      {:ok, %V1.CancelPasskeyRelayResponse{}}
+    end
+  end
+
+  def get_passkey_relay(%V1.GetPasskeyRelayRequest{code: code}, context) do
+    with :ok <- Limits.check(:passkey_relay_code, context.remote_ip),
+         {:ok, row, same_address} <- PasskeyRelays.view(code, context.remote_ip) do
+      {:ok,
+       %V1.GetPasskeyRelayResponse{
+         options: Proto.passkey_relay_options(row.kind, row.options),
+         device_name: row.device_name,
+         client: Proto.client_info(row.client_kind, row.client_version),
+         remote_ip: row.remote_ip,
+         same_address: same_address,
+         started_at_ms: Proto.to_ms(row.inserted_at),
+         expires_at_ms: Proto.to_ms(row.expires_at)
+       }}
+    end
+  end
+
+  def complete_passkey_relay(%V1.CompletePasskeyRelayRequest{} = request, context) do
+    with :ok <- Limits.check(:passkey_relay_code, context.remote_ip),
+         {:ok, kind, challenge, response} <- relay_response(request.response),
+         :ok <- PasskeyRelays.complete(request.code, kind, challenge, response) do
+      {:ok, %V1.CompletePasskeyRelayResponse{}}
+    end
+  end
+
+  defp relay_options({:request, %V1.PasskeyRequestOptions{} = options}),
+    do: relay_blob(:get, options.challenge, V1.PasskeyRequestOptions.encode(options), "options")
+
+  defp relay_options({:creation, %V1.PasskeyCreationOptions{} = options}),
+    do:
+      relay_blob(:create, options.challenge, V1.PasskeyCreationOptions.encode(options), "options")
+
+  defp relay_options(_none),
+    do: {:error, Error.invalid("options", "Нужны варианты ключа", reason: :required)}
+
+  defp relay_response({:assertion, %V1.PasskeyAssertion{} = assertion}),
+    do: relay_blob(:get, assertion.challenge, V1.PasskeyAssertion.encode(assertion), "response")
+
+  defp relay_response({:attestation, %V1.PasskeyAttestation{} = attestation}),
+    do:
+      relay_blob(
+        :create,
+        attestation.challenge,
+        V1.PasskeyAttestation.encode(attestation),
+        "response"
+      )
+
+  defp relay_response(_none),
+    do: {:error, Error.invalid("response", "Нужен ответ ключа", reason: :required)}
+
+  defp relay_blob(kind, challenge, blob, field) do
+    limit = if field == "options", do: @max_relay_options, else: @max_relay_response
+
+    if byte_size(blob) > limit,
+      do:
+        {:error,
+         Error.invalid(field, "Слишком большой запрос", reason: :too_long, params: %{max: limit})},
+      else: {:ok, kind, challenge, IO.iodata_to_binary(blob)}
+  end
 end
