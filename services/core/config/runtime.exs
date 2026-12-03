@@ -35,8 +35,52 @@ case System.get_env("KITSULAN_METRICS_PORT", "") |> String.trim() do
       ip: if(config_env() == :prod, do: {0, 0, 0, 0, 0, 0, 0, 0}, else: {127, 0, 0, 1})
 end
 
-if node_id = System.get_env("KITSULAN_NODE_ID") do
-  config :kitsulan, node_id: String.to_integer(node_id)
+# Пусто — не задан: в кластере ядра (Р342) номер тогда берётся арендой в базе.
+node_id =
+  case System.get_env("KITSULAN_NODE_ID", "") |> String.trim() do
+    "" -> nil
+    text -> String.to_integer(text)
+  end
+
+if node_id, do: config(:kitsulan, node_id: node_id)
+
+# Кластер ядра (Р342): включён, если задан KITSULAN_CLUSTER_COOKIE — им же rel/env.sh.eex включает
+# распределённый Erlang. Номер узла Snowflake тогда — аренда в базе (KITSULAN_NODE_ID — только этот
+# номер); роли — `gateway` (соединения клиентов) и `places` (сообщества и личные каналы), по умолчанию
+# обе; вес — доля мест узла, по умолчанию из ядер и памяти.
+if String.trim(System.get_env("KITSULAN_CLUSTER_COOKIE", "")) != "" do
+  roles =
+    case System.get_env("KITSULAN_NODE_ROLES", "") |> String.split(",", trim: true) do
+      [] ->
+        [:gateway, :places]
+
+      names ->
+        for name <- names, name = String.trim(name), name != "" do
+          if name in ~w(gateway places),
+            do: String.to_atom(name),
+            else: raise("KITSULAN_NODE_ROLES — gateway и/или places, получено: #{name}")
+        end
+        |> Enum.uniq()
+        |> Enum.sort()
+    end
+
+  weight =
+    case System.get_env("KITSULAN_NODE_WEIGHT", "") |> String.trim() do
+      "" ->
+        nil
+
+      text ->
+        case Integer.parse(text) do
+          {weight, ""} when weight in 1..1000 -> weight
+          _ -> raise "KITSULAN_NODE_WEIGHT — число от 1 до 1000, получено: #{text}"
+        end
+    end
+
+  config :kitsulan, :cluster,
+    enabled: true,
+    roles: roles,
+    weight: weight,
+    node_id: node_id
 end
 
 # Адрес статики (CDN) для GetInstanceInfo.static_url; пусто — статику раздаёт
@@ -169,6 +213,8 @@ if config_env() == :prod do
   config :kitsulan, data_dir: data_dir
   secret_key_base_path = Path.join(data_dir, "secret_key_base")
 
+  # Узлы кластера ядра в общем томе (Р342) стартуют разом: файл ставится жёсткой ссылкой, которая не
+  # перезаписывает существующий, — секрет у всех один (`Kitsulan.FileOnce`, здесь — без модулей ядра).
   secret_key_base =
     System.get_env("SECRET_KEY_BASE") ||
       case File.read(secret_key_base_path) do
@@ -178,9 +224,18 @@ if config_env() == :prod do
         {:error, :enoent} ->
           secret = 64 |> :crypto.strong_rand_bytes() |> Base.encode64(padding: false)
           File.mkdir_p!(data_dir)
-          File.write!(secret_key_base_path, secret)
-          File.chmod!(secret_key_base_path, 0o600)
-          secret
+          tmp = "#{secret_key_base_path}.#{System.unique_integer([:positive])}.tmp"
+          File.write!(tmp, secret)
+          File.chmod!(tmp, 0o600)
+
+          try do
+            case :file.make_link(tmp, secret_key_base_path) do
+              :ok -> secret
+              {:error, :eexist} -> secret_key_base_path |> File.read!() |> String.trim()
+            end
+          after
+            File.rm(tmp)
+          end
       end
 
   host = System.get_env("PHX_HOST") || "localhost"

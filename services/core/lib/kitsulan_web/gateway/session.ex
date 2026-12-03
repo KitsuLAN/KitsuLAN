@@ -114,11 +114,21 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
+  @doc """
+  Сессия по id — здесь или на другом узле кластера ядра (Р342, группа `:pg`): `Resume` мог прийти на
+  любой узел, соединение тогда работает с сессией там.
+  """
   @spec lookup(binary()) :: {:ok, pid()} | :error
   def lookup(id) do
     case Registry.lookup(@registry, id) do
-      [{pid, _}] -> {:ok, pid}
-      [] -> :error
+      [{pid, _}] ->
+        {:ok, pid}
+
+      [] ->
+        case :pg.get_members(KitsulanWeb.Gateway.groups(), {:session, id}) do
+          [pid | _] -> {:ok, pid}
+          [] -> :error
+        end
     end
   end
 
@@ -166,6 +176,8 @@ defmodule KitsulanWeb.Gateway.Session do
 
   @impl true
   def init(args) do
+    # Видна всему кластеру ядра (Р342): `Resume` на другом узле найдёт её.
+    :ok = :pg.join(KitsulanWeb.Gateway.groups(), {:session, args.id}, self())
     Phoenix.PubSub.subscribe(Kitsulan.PubSub, "user:#{args.user.id}")
     Phoenix.PubSub.subscribe(Kitsulan.PubSub, "device:#{args.device_id}")
 

@@ -117,10 +117,20 @@ defmodule Kitsulan.Messages.Embeds do
     if missing != [] and not message.embeds_suppressed and enabled?() do
       %{channel_id: channel_id, id: id, content: content} = message
 
-      {:ok, _} =
-        Task.Supervisor.start_child(@tasks, fn ->
-          unfurl(guild_id, channel_id, id, content, missing)
-        end)
+      # В кластере ядра (Р342) — на наименее загруженном узле; он не отвечает — здесь.
+      args = [guild_id, channel_id, id, content, missing]
+
+      try do
+        {:ok, _} =
+          Task.Supervisor.start_child(
+            {@tasks, Kitsulan.Cluster.least_loaded()},
+            __MODULE__,
+            :unfurl,
+            args
+          )
+      catch
+        :exit, _ -> {:ok, _} = Task.Supervisor.start_child(@tasks, __MODULE__, :unfurl, args)
+      end
     end
 
     :ok

@@ -69,18 +69,18 @@ defmodule Kitsulan.Direct.Server do
 
   @doc "Пересчитать звонок: кто-то кого-то заблокировал. Процесс не запущен — звонка нет."
   def recheck(channel_id) do
-    case Registry.lookup(@registry, channel_id) do
-      [{pid, _}] -> GenServer.cast(pid, :recheck)
-      [] -> :ok
+    case running(channel_id) do
+      {:ok, pid} -> GenServer.cast(pid, :recheck)
+      :none -> :ok
     end
   end
 
   @doc "Идущий звонок канала (`DirectCall`) или `nil`; процесс не запущен — звонка нет."
   @spec call_view(non_neg_integer()) :: map() | nil
   def call_view(channel_id) do
-    case Registry.lookup(@registry, channel_id) do
-      [{pid, _}] -> GenServer.call(pid, :call_view)
-      [] -> nil
+    case running(channel_id) do
+      {:ok, pid} -> GenServer.call(pid, :call_view)
+      :none -> nil
     end
   catch
     :exit, _ -> nil
@@ -100,7 +100,29 @@ defmodule Kitsulan.Direct.Server do
     :exit, {reason, _} when reason in [:noproc, :normal] -> run(channel_id, command)
   end
 
-  defp ensure_started(channel_id) do
+  # Процесс личного канала — на узле-владельце (Р342, как у сообществ): найти или запустить там.
+  defp ensure_started(channel_id),
+    do:
+      Kitsulan.Cluster.Places.at_owner({:direct, channel_id}, __MODULE__, :ensure_local, [
+        channel_id
+      ])
+
+  defp running(channel_id),
+    do:
+      Kitsulan.Cluster.Places.at_owner({:direct, channel_id}, __MODULE__, :running_local, [
+        channel_id
+      ])
+
+  @doc false
+  def running_local(channel_id) do
+    case Registry.lookup(@registry, channel_id) do
+      [{pid, _}] -> {:ok, pid}
+      [] -> :none
+    end
+  end
+
+  @doc false
+  def ensure_local(channel_id) do
     case Registry.lookup(@registry, channel_id) do
       [{pid, _}] ->
         {:ok, pid}
@@ -178,6 +200,9 @@ defmodule Kitsulan.Direct.Server do
     do: {:noreply, state |> Voice.recheck() |> refresh(), @idle_ms}
 
   @impl true
+  # Узел больше не владелец канала (Р342): уйти после текущей команды.
+  def handle_info(:handoff, state), do: {:stop, :normal, state}
+
   def handle_info({:voice_expire, connection_id}, state),
     do: {:noreply, state |> Voice.event({:expire, connection_id}) |> refresh(), @idle_ms}
 

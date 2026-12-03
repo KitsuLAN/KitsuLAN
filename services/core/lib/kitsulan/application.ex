@@ -7,17 +7,20 @@ defmodule Kitsulan.Application do
 
   @impl true
   def start(_type, _args) do
-    Kitsulan.Snowflake.init!(Application.fetch_env!(:kitsulan, :node_id))
     Kitsulan.Instance.Key.load!(Application.fetch_env!(:kitsulan, :data_dir))
     Kitsulan.Voice.Keys.load!()
 
     children = [
-      # Отметка «выдано до» генератора id (Р295) — до всех, кто выдаёт id.
-      Kitsulan.Snowflake.Lease,
       KitsulanWeb.Telemetry,
       Kitsulan.Repo,
+      # Номер узла и отметка «выдано до» генератора id (Р295, Р342) — до всех, кто выдаёт id; в
+      # кластере номер — аренда в базе, поэтому после неё.
+      Kitsulan.Snowflake.Lease,
       # Рассылка между процессами и узлами — раньше всех, кто на неё подписан (кеш, гильдии, шлюз).
       {Phoenix.PubSub, name: Kitsulan.PubSub},
+      # Кластер ядра (Р342): область `:pg` и состав узлов — до всех, кто ищет владельцев.
+      Kitsulan.Cluster.pg_child_spec(),
+      Kitsulan.Cluster,
       # Кеш в памяти (Р311): хранилище и его служебное состояние — до первых чтений настроек.
       Kitsulan.Cache.Store,
       Kitsulan.Cache.Keeper,
@@ -38,7 +41,11 @@ defmodule Kitsulan.Application do
       # Процессы личных каналов: по одному на активный канал (Kitsulan.Direct.Server).
       {Registry, keys: :unique, name: Kitsulan.Direct.Registry},
       {DynamicSupervisor, name: Kitsulan.Direct.Supervisor, strategy: :one_for_one},
-      # Присутствие пользователей: рассылает статусы через процессы гильдий.
+      # Состав кластера сменился — места, которые больше не свои, уходят к владельцам (Р342).
+      Kitsulan.Cluster.Places.Handoff,
+      # Присутствие пользователей: рассылает статусы через процессы гильдий; отметки сессий — на весь
+      # кластер ядра (Р342).
+      Kitsulan.Presence.Tracker,
       Kitsulan.Presence,
       # Состояние сервера (Р296, Р297): часы, место на диске, бэкап — только измеряет.
       Kitsulan.Health,
@@ -50,12 +57,16 @@ defmodule Kitsulan.Application do
       Kitsulan.Files.Releaser,
       # Превью ссылок (Ш6в): ссылки сообщений разворачиваются фоном.
       {Task.Supervisor, name: Kitsulan.Messages.Embeds.Tasks},
+      # Сессии и соединения шлюза на весь кластер ядра (Р342): Resume с любого узла, общий предел.
+      KitsulanWeb.Gateway.pg_child_spec(),
       # Сессии шлюза: живут отдельно от соединений ради Resume.
       {Registry, keys: :unique, name: KitsulanWeb.Gateway.Registry},
       # Соединения шлюза по человеку — предел на человека (Р150).
       {Registry, keys: :duplicate, name: KitsulanWeb.Gateway.Connections},
       {DynamicSupervisor, name: KitsulanWeb.Gateway.Supervisor, strategy: :one_for_one},
       {DNSCluster, query: Application.get_env(:kitsulan, :dns_cluster_query) || :ignore},
+      # Узел готов — вступает в кластер; при остановке выходит первым после HTTP.
+      Kitsulan.Cluster.Member,
       # Start a worker by calling: Kitsulan.Worker.start_link(arg)
       # {Kitsulan.Worker, arg},
       # Start to serve requests, typically the last entry

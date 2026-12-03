@@ -183,8 +183,9 @@ defmodule Kitsulan.Janitor do
 
   @impl true
   def handle_info(:sweep, interval) do
+    # В кластере ядра (Р342) — у лидера: уборка одна на кластер.
     try do
-      removed = sweep()
+      removed = if Kitsulan.Cluster.leader?(), do: sweep(), else: []
 
       if Enum.any?(removed, fn {_what, count} -> count > 0 end),
         do: Logger.info("уборка: #{inspect(removed)}")

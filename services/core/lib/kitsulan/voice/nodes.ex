@@ -217,11 +217,12 @@ defmodule Kitsulan.Voice.Nodes do
     end
   end
 
-  @doc "Перечитать узлы из базы (после правки в панели)."
+  @doc "Перечитать узлы из базы (после правки в панели); узлы кластера ядра (Р342) — тоже."
   @spec reload() :: :ok
   def reload do
     forget()
     stored()
+    Kitsulan.Voice.nodes_changed()
     :ok
   end
 

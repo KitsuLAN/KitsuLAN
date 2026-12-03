@@ -7,19 +7,22 @@ defmodule Kitsulan.Presence do
   Статус-текст (Р293) — из настроек аккаунта: его говорят сессии с версией
   настроек, действует новейший. У «не в сети» и невидимки его нет.
 
-  Читается из ETS без блокировок (`status/1`); пишет только этот процесс.
-  Он следит за сессиями (`monitor`): сессия завершилась — её статус снят.
-  Изменение итогового статуса уходит процессам гильдий пользователя
-  (тем, что запущены: у незапущенной гильдии нет подписанных сессий), а
-  они рассылают его тем, кому он виден.
+  Кластер ядра (Р342): сессии человека могут жить на разных узлах. Каждый узел отмечает свои сессии в
+  `Kitsulan.Presence.Tracker` (Phoenix.Tracker): статус, когда выставлен, с телефона ли, статус-текст с
+  версией настроек. Tracker копирует отметки на все узлы и сам снимает сессии упавшего узла. Итог
+  считается на каждом узле из этих отметок и читается из ETS без блокировок (`status/1`); рассылает его
+  процессам сообществ только узел-владелец человека (`Kitsulan.Cluster.owner/1`), чтобы не по разу на
+  узел. Один узел — он и владелец.
   """
 
   use GenServer
 
-  alias Kitsulan.Guilds
+  alias Kitsulan.{Cluster, Guilds}
   alias Kitsulan.Settings.CustomStatus
 
   @table __MODULE__
+  @tracker Kitsulan.Presence.Tracker
+  @topic "presence"
 
   @type status :: :online | :idle | :do_not_disturb | :offline
 
@@ -56,7 +59,7 @@ defmodule Kitsulan.Presence do
   @doc """
   Статус сессии, с телефона ли она и статус-текст, который она знает из
   настроек. `:offline` от подключённой сессии — «невидимка»; сессия без
-  соединения снимает свой статус через `disconnect/2`.
+  соединения снимает свой статус через `disconnect/2`. Сессия — этого узла.
   """
   @spec set(non_neg_integer(), pid(), status(), boolean(), custom()) :: :ok
   def set(user_id, session, status, mobile \\ false, custom \\ {nil, 0}),
@@ -80,110 +83,97 @@ defmodule Kitsulan.Presence do
   @impl true
   def init(nil) do
     :ets.new(@table, [:named_table, :protected, :set, read_concurrency: true])
-
-    # sessions: user_id => %{session_pid => {status, установлен_когда, с_телефона}};
-    # customs: user_id => `t:custom/0` — у тех, кто в sessions;
-    # monitors: ref => {user_id, pid}; watched: pid => ref — чтобы не следить дважды.
-    {:ok, %{sessions: %{}, customs: %{}, monitors: %{}, watched: %{}}}
+    {:ok, nil}
   end
 
   @impl true
-  def handle_call({:set, user_id, session, status, mobile, custom}, _from, state) do
-    state = state |> ensure_monitor(user_id, session) |> put_custom(user_id, custom)
-    stamp = System.monotonic_time()
+  def handle_call({:set, user_id, session, status, mobile, {custom, version}}, _from, state) do
+    {custom, version} = newest({custom, version}, known_custom(user_id, session))
 
-    state =
-      update_in(
-        state.sessions,
-        &Map.update(&1, user_id, %{session => {status, stamp, mobile}}, fn s ->
-          Map.put(s, session, {status, stamp, mobile})
-        end)
-      )
+    meta = %{
+      status: status,
+      at: System.system_time(:microsecond),
+      mobile: mobile,
+      custom: custom,
+      version: version
+    }
+
+    case Phoenix.Tracker.update(@tracker, session, @topic, key(user_id), meta) do
+      {:ok, _ref} ->
+        :ok
+
+      {:error, :nopresence} ->
+        {:ok, _ref} = Phoenix.Tracker.track(@tracker, session, @topic, key(user_id), meta)
+    end
 
     {:reply, :ok, recompute(state, user_id)}
   end
 
+  # Новейший статус-текст — в отметки сессий человека на этом узле: каждая его сессия в кластере
+  # получила ту же правку настроек и скажет её своему узлу.
   def handle_call({:custom_status, user_id, custom}, _from, state) do
-    if Map.has_key?(state.sessions, user_id),
-      do: {:reply, :ok, state |> put_custom(user_id, custom) |> recompute(user_id)},
-      else: {:reply, :ok, state}
+    for {session, meta} <- sessions(user_id), node(session) == node() do
+      case newest(custom, {meta.custom, meta.version}) do
+        ^custom ->
+          meta =
+            meta
+            |> Map.drop([:phx_ref, :phx_ref_prev])
+            |> Map.merge(%{custom: elem(custom, 0), version: elem(custom, 1)})
+
+          Phoenix.Tracker.update(@tracker, session, @topic, key(user_id), meta)
+
+        _older ->
+          :ok
+      end
+    end
+
+    {:reply, :ok, recompute(state, user_id)}
   end
 
   def handle_call({:disconnect, user_id, session}, _from, state) do
-    {:reply, :ok, state |> drop_session(user_id, session) |> recompute(user_id)}
+    Phoenix.Tracker.untrack(@tracker, session, @topic, key(user_id))
+    {:reply, :ok, recompute(state, user_id)}
   end
 
+  # Отметки изменились — здесь или на другом узле (`Kitsulan.Presence.Tracker`), в том числе ушли
+  # сессии упавшего узла.
   @impl true
-  def handle_info({:DOWN, ref, :process, session, _reason}, state) do
-    case Map.pop(state.monitors, ref) do
-      {{user_id, ^session}, monitors} ->
-        state = %{state | monitors: monitors, watched: Map.delete(state.watched, session)}
-        {:noreply, state |> drop_session(user_id, session) |> recompute(user_id)}
+  def handle_info({:diff, user_ids}, state),
+    do: {:noreply, Enum.reduce(user_ids, state, &recompute(&2, &1))}
 
-      {nil, _} ->
-        {:noreply, state}
-    end
-  end
+  def handle_info(_message, state), do: {:noreply, state}
 
   # --- Внутреннее ---
 
+  defp key(user_id), do: Integer.to_string(user_id)
+
+  defp sessions(user_id), do: Phoenix.Tracker.get_by_key(@tracker, @topic, key(user_id))
+
+  defp known_custom(user_id, session) do
+    case List.keyfind(sessions(user_id), session, 0) do
+      {_, meta} -> {meta.custom, meta.version}
+      nil -> {nil, 0}
+    end
+  end
+
   # Новейший по версии настроек: сессия могла прочесть их до чужой правки.
-  defp put_custom(state, user_id, {_status, version} = custom) do
-    customs =
-      Map.update(state.customs, user_id, custom, fn {_, known} = old ->
-        if version > known, do: custom, else: old
-      end)
-
-    %{state | customs: customs}
-  end
-
-  defp ensure_monitor(state, user_id, session) do
-    if Map.has_key?(state.watched, session) do
-      state
-    else
-      ref = Process.monitor(session)
-
-      %{
-        state
-        | monitors: Map.put(state.monitors, ref, {user_id, session}),
-          watched: Map.put(state.watched, session, ref)
-      }
-    end
-  end
-
-  defp drop_session(state, user_id, session) do
-    case Map.get(state.sessions, user_id) do
-      nil ->
-        state
-
-      own ->
-        case Map.delete(own, session) do
-          empty when empty == %{} ->
-            %{
-              state
-              | sessions: Map.delete(state.sessions, user_id),
-                customs: Map.delete(state.customs, user_id)
-            }
-
-          own ->
-            %{state | sessions: Map.put(state.sessions, user_id, own)}
-        end
-    end
-  end
+  defp newest({_, version} = custom, {_, known}) when version >= known, do: custom
+  defp newest(_custom, known), do: known
 
   # Итог — последний выставленный статус среди подключённых сессий; с телефона —
-  # если все они с телефона. Изменилось что угодно — рассылка, как смена статуса.
+  # если все они с телефона; статус-текст — новейший по версии настроек. Изменилось что угодно —
+  # в ETS этого узла; рассылка сообществам — с узла-владельца человека.
   defp recompute(state, user_id) do
     presence =
-      case Map.get(state.sessions, user_id) do
-        nil ->
+      case sessions(user_id) do
+        [] ->
           @offline
 
-        own ->
-          sessions = Map.values(own)
-          {status, _stamp, _mobile} = Enum.max_by(sessions, fn {_status, stamp, _} -> stamp end)
-          mobile = Enum.all?(sessions, fn {_status, _stamp, mobile} -> mobile end)
-          {custom, _version} = Map.get(state.customs, user_id, {nil, 0})
+        sessions ->
+          metas = Enum.map(sessions, &elem(&1, 1))
+          %{status: status} = Enum.max_by(metas, & &1.at)
+          mobile = Enum.all?(metas, & &1.mobile)
+          %{custom: custom} = Enum.max_by(metas, & &1.version)
           if status == :offline, do: @offline, else: {status, mobile, custom}
       end
 
@@ -193,7 +183,7 @@ defmodule Kitsulan.Presence do
         {status, mobile, custom} -> :ets.insert(@table, {user_id, status, mobile, custom})
       end
 
-      announce(user_id, presence)
+      if Cluster.owner?({:user, user_id}), do: announce(user_id, presence)
     end
 
     state
@@ -204,5 +194,38 @@ defmodule Kitsulan.Presence do
         do: Guilds.Server.presence(guild_id, user_id, presence)
 
     :ok
+  end
+end
+
+defmodule Kitsulan.Presence.Tracker do
+  @moduledoc """
+  Отметки сессий для присутствия (Р342, `Kitsulan.Presence`): Phoenix.Tracker копирует их между узлами
+  кластера ядра и снимает отметки упавшего узла. Об изменениях — процессу присутствия этого узла.
+  """
+  use Phoenix.Tracker
+
+  def start_link(opts) do
+    opts =
+      Keyword.merge(
+        [name: __MODULE__, pubsub_server: Kitsulan.PubSub, broadcast_period: 200],
+        opts
+      )
+
+    Phoenix.Tracker.start_link(__MODULE__, opts, opts)
+  end
+
+  @impl true
+  def init(_opts), do: {:ok, nil}
+
+  @impl true
+  def handle_diff(diff, state) do
+    user_ids =
+      for {_topic, {joins, leaves}} <- diff,
+          {key, _meta} <- joins ++ leaves,
+          uniq: true,
+          do: String.to_integer(key)
+
+    if user_ids != [], do: send(Kitsulan.Presence, {:diff, user_ids})
+    {:ok, state}
   end
 end

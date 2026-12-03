@@ -51,11 +51,10 @@ defmodule Kitsulan.Voice.Keys do
         end
 
       {:error, :enoent} ->
+        # Узлы кластера в общем томе (Р342) — один создаёт, остальные читают.
         secret = Base.encode16(:crypto.strong_rand_bytes(32), case: :lower)
-        File.mkdir_p!(Path.dirname(path))
-        File.write!(path, "#{@key_name}: #{secret}\n")
-        File.chmod!(path, 0o600)
-        {@key_name, secret}
+        Kitsulan.FileOnce.read_or_create!(path, "#{@key_name}: #{secret}\n")
+        from_file!(path)
     end
   end
 end

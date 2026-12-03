@@ -19,6 +19,12 @@ defmodule Kitsulan.Guilds.Server do
   Если команда упала, процесс отвечает INTERNAL и
   перечитывает состояние из базы: запись в базу атомарна, а память могла
   отстать от неё.
+
+  В кластере ядра (Р342) процесс живёт на узле-владельце сообщества (`Kitsulan.Cluster.owner/1`):
+  обращение с другого узла находит или запускает его там (`:erpc`), дальше вызовы идут прямо в
+  процесс. Состав кластера сменился и узел больше не владелец — процесс уходит (`:handoff`), сессии
+  переподписываются уже к новому. Владелец недоступен — процесс запускается здесь: короткое
+  пересечение двух процессов безопасно, порядок записей потока держит база (Р311).
   """
 
   use GenServer, restart: :transient
@@ -84,7 +90,13 @@ defmodule Kitsulan.Guilds.Server do
     :exit, {reason, _} when reason in [:noproc, :normal] -> run(guild_id, command)
   end
 
-  defp ensure_started(guild_id) do
+  # Процесс сообщества — на узле-владельце (Р342): найти или запустить там.
+  defp ensure_started(guild_id),
+    do:
+      Kitsulan.Cluster.Places.at_owner({:guild, guild_id}, __MODULE__, :ensure_local, [guild_id])
+
+  @doc false
+  def ensure_local(guild_id) do
     case Registry.lookup(@registry, guild_id) do
       [{pid, _}] ->
         {:ok, pid}
@@ -95,6 +107,19 @@ defmodule Kitsulan.Guilds.Server do
           {:error, {:already_started, pid}} -> {:ok, pid}
           :ignore -> :not_found
         end
+    end
+  end
+
+  # Запущенный процесс сообщества — на узле-владельце; не запущен — `:none`.
+  defp running(guild_id),
+    do:
+      Kitsulan.Cluster.Places.at_owner({:guild, guild_id}, __MODULE__, :running_local, [guild_id])
+
+  @doc false
+  def running_local(guild_id) do
+    case Registry.lookup(@registry, guild_id) do
+      [{pid, _}] -> {:ok, pid}
+      [] -> :none
     end
   end
 
@@ -143,9 +168,9 @@ defmodule Kitsulan.Guilds.Server do
 
   @doc "Кто в голосе в каналах, видимых участнику, — для сессии после `Resume`."
   def voice_states(guild_id, user_id) do
-    case Registry.lookup(@registry, guild_id) do
-      [{pid, _}] -> GenServer.call(pid, {:voice_states, user_id})
-      [] -> []
+    case running(guild_id) do
+      {:ok, pid} -> GenServer.call(pid, {:voice_states, user_id})
+      :none -> []
     end
   catch
     :exit, _ -> []
@@ -165,9 +190,9 @@ defmodule Kitsulan.Guilds.Server do
   end
 
   defp cast_running(guild_id, message) do
-    case Registry.lookup(@registry, guild_id) do
-      [{pid, _}] -> GenServer.cast(pid, message)
-      [] -> :ok
+    case running(guild_id) do
+      {:ok, pid} -> GenServer.cast(pid, message)
+      :none -> :ok
     end
   end
 
@@ -366,6 +391,10 @@ defmodule Kitsulan.Guilds.Server do
   end
 
   # Список без подписчиков постоял — остановить.
+  # Узел больше не владелец сообщества (Р342, `Kitsulan.Cluster.Handoff`): уйти после текущей команды —
+  # сессии переподпишутся к процессу на новом владельце.
+  def handle_info(:handoff, state), do: {:stop, :normal, state}
+
   def handle_info({:member_list_idle, list_id}, state) do
     state =
       case Map.fetch(state.lists, list_id) do

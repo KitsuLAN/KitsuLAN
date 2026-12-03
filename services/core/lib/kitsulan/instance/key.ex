@@ -17,20 +17,11 @@ defmodule Kitsulan.Instance.Key do
   def load!(data_dir) do
     path = Path.join(data_dir, @file_name)
 
+    # Узлы кластера в общем томе (Р342) — один создаёт, остальные читают.
     secret =
-      case File.read(path) do
-        {:ok, <<secret::binary-size(32)>>} ->
-          secret
-
-        {:ok, other} ->
-          raise "#{path}: ожидалось 32 байта ключа Ed25519, найдено #{byte_size(other)}"
-
-        {:error, :enoent} ->
-          secret = :crypto.strong_rand_bytes(32)
-          File.mkdir_p!(data_dir)
-          File.write!(path, secret)
-          File.chmod!(path, 0o600)
-          secret
+      case Kitsulan.FileOnce.read_or_create!(path, :crypto.strong_rand_bytes(32)) do
+        <<secret::binary-size(32)>> -> secret
+        other -> raise "#{path}: ожидалось 32 байта ключа Ed25519, найдено #{byte_size(other)}"
       end
 
     {public, ^secret} = :crypto.generate_key(:eddsa, :ed25519, secret)
