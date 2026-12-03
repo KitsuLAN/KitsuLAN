@@ -1,0 +1,49 @@
+{{- /*
+Миграции базы (Р344) с внешней базой: Job-хук перед установкой и обновлением. Не прошли — Helm
+останавливается, работающие копии ядра остаются прежними. Со встроенным Postgres миграции делает
+init-контейнер копий ядра (core.yaml): хук pre-install идёт раньше любой части релиза, базы ещё нет.
+*/ -}}
+{{- if not .Values.postgresql.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "kitsulan.fullname" . }}-migrate
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "kitsulan.selector" (dict "ctx" $ "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: migrate
+          image: {{ include "kitsulan.image" (dict "ctx" $ "repository" .Values.core.image.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/app/bin/migrate"]
+          env:
+            {{- include "kitsulan.dbAppEnv" . | nindent 12 }}
+            {{- include "kitsulan.dbOwnerEnv" . | nindent 12 }}
+            # Релизу при запуске нужен секрет подписи; миграциям он ни к чему — временный.
+            - name: SECRET_KEY_BASE
+              value: {{ randAlphaNum 64 | quote }}
+          {{- with .Values.migrations.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

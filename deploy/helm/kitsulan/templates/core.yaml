@@ -1,0 +1,269 @@
+{{- $fullname := include "kitsulan.fullname" . }}
+{{- $core := .Values.core }}
+# Ядро (Р342, Р344): копии — один кластер BEAM. Узлы находят друг друга через headless Service
+# (`DNS_CLUSTER_QUERY`), имя узла — kitsulan@<IP пода>, cookie — из Secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-core
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "core") | nindent 4 }}
+spec:
+  replicas: {{ $core.replicas }}
+  selector:
+    matchLabels:
+      {{- include "kitsulan.selector" (dict "ctx" $ "component" "core") | nindent 6 }}
+  strategy:
+    # По одной копии (Р343): новая встаёт в кластер, затем уходит старая.
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "kitsulan.selector" (dict "ctx" $ "component" "core") | nindent 8 }}
+      annotations:
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "kitsulan.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+      # Плавная остановка (Р343): копия выходит из кластера и просит клиентов переподключиться.
+      terminationGracePeriodSeconds: 30
+      {{- if .Values.postgresql.enabled }}
+      initContainers:
+        # Встроенный Postgres: миграции — здесь, а не Job-хуком (хук pre-install идёт раньше базы).
+        # Ecto берёт блокировку — копии не мешают друг другу; база ещё не поднялась — повтор.
+        - name: migrate
+          image: {{ include "kitsulan.image" (dict "ctx" $ "repository" $core.image.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+            - for i in $(seq 1 60); do /app/bin/migrate && exit 0; sleep 3; done; exit 1
+          env:
+            {{- include "kitsulan.dbAppEnv" . | nindent 12 }}
+            {{- include "kitsulan.dbOwnerEnv" . | nindent 12 }}
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kitsulan.secretName" . }}
+                  key: secret_key_base
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      {{- end }}
+      containers:
+        - name: core
+          image: {{ include "kitsulan.image" (dict "ctx" $ "repository" $core.image.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/app/bin/server"]
+          env:
+            {{- include "kitsulan.dbAppEnv" . | nindent 12 }}
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kitsulan.secretName" . }}
+                  key: secret_key_base
+            - name: KITSULAN_CLUSTER_COOKIE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kitsulan.secretName" . }}
+                  key: cluster_cookie
+            - name: KITSULAN_NODE_HOST
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: DNS_CLUSTER_QUERY
+              value: {{ include "kitsulan.serviceHost" (dict "ctx" $ "name" "core-nodes") }}
+            # Номер узла Snowflake — аренда в базе (Р342).
+            - name: KITSULAN_NODE_ID
+              value: ""
+            {{- with $core.roles }}
+            - name: KITSULAN_NODE_ROLES
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $core.weight }}
+            - name: KITSULAN_NODE_WEIGHT
+              value: {{ . | quote }}
+            {{- end }}
+            - name: PHX_HOST
+              value: {{ .Values.host | quote }}
+            - name: KITSULAN_ORIGINS
+              value: {{ .Values.extraOrigins | quote }}
+            # Адрес клиента — из заголовка края, и только от него: имя перерешивается раз в 30 с.
+            - name: KITSULAN_TRUSTED_PROXIES
+              value: {{ include "kitsulan.serviceHost" (dict "ctx" $ "name" "edge-pods") }}
+            - name: KITSULAN_FILES_URL
+              value: {{ printf "%s/files" (include "kitsulan.publicUrl" .) | quote }}
+            - name: KITSULAN_FILES_INTERNAL_URL
+              value: {{ printf "http://%s:4200" (include "kitsulan.serviceHost" (dict "ctx" $ "name" "kitsunebi")) | quote }}
+            # Номер сборки веб-клиента — у края по HTTP: общего каталога с ним нет.
+            - name: KITSULAN_CLIENT_BUILD_URL
+              value: {{ printf "http://%s:%d/kitsulan-build.json" (include "kitsulan.serviceHost" (dict "ctx" $ "name" "edge")) (int .Values.edge.service.port) | quote }}
+            - name: KITSULAN_METRICS_PORT
+              value: {{ $core.metrics.port | quote }}
+            {{- if .Values.livekit.enabled }}
+            - name: KITSULAN_LIVEKIT_URL
+              value: {{ printf "http://%s:7880" (include "kitsulan.serviceHost" (dict "ctx" $ "name" "livekit")) | quote }}
+            - name: KITSULAN_LIVEKIT_PUBLIC_URL
+              value: {{ printf "%s/livekit" (include "kitsulan.publicUrl" . | replace "https://" "wss://" | replace "http://" "ws://") | quote }}
+            - name: KITSULAN_LIVEKIT_API_KEY
+              value: kitsulan
+            - name: KITSULAN_LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kitsulan.secretName" . }}
+                  key: livekit_api_secret
+            {{- end }}
+            {{- with $core.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 4000
+            - name: metrics
+              containerPort: {{ $core.metrics.port }}
+            - name: epmd
+              containerPort: 4369
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # Жива ли сама копия — без базы: упавшая база не должна перезапускать ядро.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          lifecycle:
+            # Пока Ingress и край убирают копию из адресов, она ещё отвечает.
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            {{- toYaml $core.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: secrets
+              mountPath: /data/instance_ed25519
+              subPath: instance_ed25519
+              readOnly: true
+      volumes:
+        # Каталог данных копии — временный: ключ — из Secret, номер Snowflake — из базы.
+        - name: data
+          emptyDir: {}
+        - name: secrets
+          secret:
+            secretName: {{ include "kitsulan.secretName" . }}
+            defaultMode: 0440
+            items:
+              - key: instance_ed25519
+                path: instance_ed25519
+      {{- if or $core.affinity $core.spreadAcrossNodes }}
+      affinity:
+        {{- if $core.affinity }}
+        {{- toYaml $core.affinity | nindent 8 }}
+        {{- else }}
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "kitsulan.selector" (dict "ctx" $ "component" "core") | nindent 20 }}
+        {{- end }}
+      {{- end }}
+      {{- with $core.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $core.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-core
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "core") | nindent 4 }}
+spec:
+  selector:
+    {{- include "kitsulan.selector" (dict "ctx" $ "component" "core") | nindent 4 }}
+  ports:
+    - name: http
+      port: 4000
+      targetPort: http
+    - name: metrics
+      port: {{ $core.metrics.port }}
+      targetPort: metrics
+---
+# Узлы ядра по DNS (DNSCluster): адреса подов, в том числе ещё не готовых — кластер собирается раньше
+# готовности.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-core-nodes
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "core") | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "kitsulan.selector" (dict "ctx" $ "component" "core") | nindent 4 }}
+  ports:
+    - name: epmd
+      port: 4369
+      targetPort: epmd
+{{- if and $core.podDisruptionBudget.enabled (gt (int $core.replicas) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $fullname }}-core
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "core") | nindent 4 }}
+spec:
+  minAvailable: {{ $core.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "kitsulan.selector" (dict "ctx" $ "component" "core") | nindent 6 }}
+{{- end }}
+{{- if $core.metrics.serviceMonitor.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $fullname }}-core
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "core") | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "kitsulan.selector" (dict "ctx" $ "component" "core") | nindent 6 }}
+  endpoints:
+    - port: metrics
+      interval: {{ $core.metrics.serviceMonitor.interval }}
+{{- end }}

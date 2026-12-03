@@ -419,6 +419,76 @@ docker compose -f deploy/compose.yaml -f deploy/compose.s3.yaml up -d
   старых шардов, поэтому индекс из старого снимка restic находит не все куски: файлы восстанавливает
   копия Litestream, а хранение старых версий объектов — забота хранилища.
 
+## Kubernetes (Helm, Р344)
+
+Чарт — `deploy/helm/kitsulan` (Helm 3 и 4). Ядро — от двух копий кластером Р342, Kitsunebi — одна копия с
+томом или с шардами в S3 (Р345), край — маршрутизатор без TLS за Ingress с веб-клиентом в своём образе.
+Postgres — внешний (CloudNativePG и т. п.) или встроенный флажком. Голос — голосовые узлы снаружи или
+встроенный LiveKit флажком.
+
+**Образы** — собрать и отправить в свой реестр (`docker login` — заранее); тег — коммит:
+
+```bash
+KITSULAN_CLIENT_DIR=/полный/путь/к/clients/desktop/dist deploy/build.sh --push registry.example/kitsulan
+```
+
+**Установка** с внешней базой:
+
+```bash
+helm install kitsulan deploy/helm/kitsulan -n kitsulan --create-namespace \
+  --set host=chat.example.org \
+  --set image.registry=registry.example/kitsulan --set image.tag=<тег> \
+  --set externalDatabase.host=kitsulan-db-rw \
+  --set externalDatabase.owner.existingSecret=kitsulan-db-app \
+  --set externalDatabase.app.existingSecret=kitsulan-db-kitsulan-app \
+  --set ingress.className=nginx --set ingress.tlsSecretName=kitsulan-tls
+```
+
+- **База.** Postgres 18 с расширениями `pg_search` и `vector`, `pg_search` — в `shared_preload_libraries`
+  (для CloudNativePG — образ с ними, например сборка ParadeDB). Две роли (Р314): владелец базы — миграции
+  (у CNPG — `bootstrap.initdb.owner` и Secret `<кластер>-app`); рабочая роль `kitsulan_app` с входом —
+  ядро (у CNPG — `spec.managed.roles` и свой Secret с `username` и `password`). Права рабочей роли выдаёт
+  миграция ядра. Пароли — буквы и цифры: они идут в адрес базы. Без оператора — `postgresql.enabled=true`:
+  StatefulSet на образе KitsuLAN, пароли создаёт чарт.
+- **Миграции** — Job-хук перед установкой и обновлением: не прошли — Helm останавливается, работающие копии
+  остаются прежними. Со встроенным Postgres — init-контейнер копий ядра: хук перед установкой идёт раньше
+  базы.
+- **Секреты** — ключ инстанса, `secret_key_base`, cookie кластера, ключ LiveKit — чарт создаёт в Secret
+  `<релиз>-secrets` и сохраняет при обновлениях; `helm uninstall` его не удаляет. Сохраните его копию:
+  без ключа инстанса сервер для клиентов — другой. Перенос с Compose — свой Secret (`secrets.existingSecret`)
+  с ключами `instance_ed25519` (файл `data/instance_ed25519` тома ядра), `secret_key_base` (файл
+  `data/secret_key_base`), `cluster_cookie` и `livekit_api_secret`.
+- **Первый вход** — код настройки в журнале ядра; годится код любой копии:
+
+  ```bash
+  kubectl -n kitsulan logs -l app.kubernetes.io/component=core --tail=-1 | grep -A1 "настройки"
+  ```
+
+- **Ingress** — одно правило: всё к службе края (8080), а край сам разводит пути. Файлы идут потоком, шлюз —
+  долгий WebSocket: для ingress-nginx в `ingress.annotations` по умолчанию — без предела тела и буферизации,
+  тайм-ауты 10 минут; для других контроллеров — свои аннотации. Адресу клиента край верит из
+  X-Forwarded-For от сетей `edge.trustedNetworks` (по умолчанию частные) — сузьте их до сети
+  Ingress-контроллера.
+- **Файлы в S3** — `kitsunebi.s3.bucket`, `.endpoint`, `.region`, `.prefix` и Secret с ключами
+  `access-key-id` и `secret-access-key` (`kitsunebi.s3.existingSecret`); раздел «Файлы в S3».
+- **Голос** — по умолчанию LiveKit в кластере нет: голосовые узлы добавляются в панели («Голос»), кластеру не
+  нужен ни один UDP-порт. Встроенный — `livekit.enabled=true`: сеть узла (`hostNetwork`) на машине из
+  `livekit.nodeSelector`, адрес для медиа — `livekit.nodeIP` (пусто — адрес узла); открыть 7881/TCP,
+  7882/UDP и 3478/UDP.
+- **Пир Kitsunebi** — `kitsunebi.peer.enabled=true` и `kitsunebi.peer.address` (внешний `ip:порт`): в поде
+  узла, порт 6881 TCP и UDP — Service `LoadBalancer`.
+- **Проверить кластер ядра** — тот же скрипт: удаляет под копии-владельца и ждёт новый.
+
+  ```bash
+  KITSULAN_NAMESPACE=kitsulan KITSULAN_RELEASE=kitsulan tools/cluster/smoke.sh
+  ```
+
+- **Обновление** — `helm upgrade` с новым `image.tag`: миграции, затем копии ядра по одной. Новый под
+  StatefulSet (Kitsunebi, Postgres) не поднялся — Kubernetes сам его не заменит: верните прежний тег и
+  удалите упавший под (`kubectl delete pod`).
+- **Не входит:** NetworkPolicy, бэкап (у CNPG — свой, том Kitsunebi — снимками, S3 — средствами хранилища),
+  публикация чарта в реестр.
+
 ## Голос (Ш7)
 
 LiveKit пересылает звук и видео мимо ядра; ядро выдаёт токены и знает, кто в каком канале. Ключ LiveKit

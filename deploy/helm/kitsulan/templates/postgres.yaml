@@ -1,0 +1,107 @@
+{{- if .Values.postgresql.enabled }}
+{{- $fullname := include "kitsulan.fullname" . }}
+{{- $pg := .Values.postgresql }}
+# Встроенный Postgres (Р344) — для кластеров без оператора: образ KitsuLAN (Postgres 18, pg_search, без
+# оболочки, deploy/postgres). Запускатель образа при первом старте создаёт базу и рабочую роль
+# kitsulan_app (Р314), пароли ставит на каждом старте. Бэкап — снимками тома или своим инструментом.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $fullname }}-postgres
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "postgres") | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ $fullname }}-postgres
+  selector:
+    matchLabels:
+      {{- include "kitsulan.selector" (dict "ctx" $ "component" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kitsulan.selector" (dict "ctx" $ "component" "postgres") | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        # Группа тома — только когда корень не тот: не обходить весь том на каждом старте (у Postgres
+        # это ещё и права каталога данных).
+        fsGroupChangePolicy: OnRootMismatch
+      # Postgres завершает работу по SIGINT (быстрая остановка) — с запасом на контрольную точку.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: {{ include "kitsulan.image" (dict "ctx" $ "repository" $pg.image.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: POSTGRES_USER
+              value: kitsulan
+            - name: POSTGRES_DB
+              value: kitsulan
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullname }}-postgres
+                  key: owner-password
+            - name: POSTGRES_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullname }}-postgres
+                  key: app-password
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "kitsulan", "-d", "kitsulan"]
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: postgres
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            {{- toYaml $pg.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+      {{- with $pg.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $pg.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with $pg.storage.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $pg.storage.size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-postgres
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "postgres") | nindent 4 }}
+spec:
+  selector:
+    {{- include "kitsulan.selector" (dict "ctx" $ "component" "postgres") | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+{{- end }}

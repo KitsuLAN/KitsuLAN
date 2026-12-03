@@ -1,0 +1,152 @@
+{{- $fullname := include "kitsulan.fullname" . }}
+{{- $edge := .Values.edge }}
+# Край маршрутизатором за Ingress (Р344, KITSULAN_TLS=off): веб-клиент из образа, `/files/` — Kitsunebi,
+# `/livekit/rtc` — LiveKit, остальное — ядро.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-edge
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "edge") | nindent 4 }}
+spec:
+  replicas: {{ $edge.replicas }}
+  selector:
+    matchLabels:
+      {{- include "kitsulan.selector" (dict "ctx" $ "component" "edge") | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "kitsulan.selector" (dict "ctx" $ "component" "edge") | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "kitsulan.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: edge
+          image: {{ include "kitsulan.image" (dict "ctx" $ "repository" $edge.image.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: KITSULAN_TLS
+              value: "off"
+            - name: KITSULAN_EDGE_PORT
+              value: "8080"
+            - name: KITSULAN_EDGE_CORE
+              value: {{ printf "%s:4000" (include "kitsulan.serviceHost" (dict "ctx" $ "name" "core")) }}
+            - name: KITSULAN_EDGE_KITSUNEBI
+              value: {{ printf "%s:4200" (include "kitsulan.serviceHost" (dict "ctx" $ "name" "kitsunebi")) }}
+            - name: KITSULAN_EDGE_LIVEKIT
+              value: {{ if .Values.livekit.enabled }}{{ printf "%s:7880" (include "kitsulan.serviceHost" (dict "ctx" $ "name" "livekit")) }}{{ else }}"off"{{ end }}
+            {{- with $edge.trustedNetworks }}
+            - name: KITSULAN_EDGE_TRUSTED
+              value: {{ . | quote }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            {{- toYaml $edge.resources | nindent 12 }}
+      {{- with $edge.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $edge.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $edge.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-edge
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "edge") | nindent 4 }}
+  {{- with $edge.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $edge.service.type }}
+  selector:
+    {{- include "kitsulan.selector" (dict "ctx" $ "component" "edge") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $edge.service.port }}
+      targetPort: http
+---
+# Адреса подов края: ядро и Kitsunebi верят адресу клиента только от них (имя перерешивается раз в 30 с).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-edge-pods
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "edge") | nindent 4 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "kitsulan.selector" (dict "ctx" $ "component" "edge") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "kitsulan.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tlsSecretName }}
+  tls:
+    - hosts:
+        - {{ .Values.host | quote }}
+      secretName: {{ .Values.ingress.tlsSecretName }}
+  {{- end }}
+  rules:
+    - host: {{ required "host — имя сервера" .Values.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $fullname }}-edge
+                port:
+                  name: http
+{{- end }}

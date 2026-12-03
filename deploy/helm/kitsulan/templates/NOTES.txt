@@ -1,0 +1,21 @@
+KitsuLAN {{ .Chart.AppVersion }} — {{ include "kitsulan.publicUrl" . }}
+
+Ядро: {{ .Values.core.replicas }} копии кластером. Kitsunebi: {{ if .Values.kitsunebi.s3.bucket }}шарды в S3 ({{ .Values.kitsunebi.s3.bucket }}){{ else }}шарды на томе{{ end }}.
+Голос: {{ if .Values.livekit.enabled }}встроенный LiveKit (сеть узла){{ else }}голосовые узлы — добавьте их в панели администратора («Голос»){{ end }}.
+
+Первый вход — код настройки из журнала ядра (годится код любой копии):
+
+  kubectl -n {{ .Release.Namespace }} logs -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=core --tail=-1 | grep -A1 "настройки"
+
+Администрирование:
+
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "kitsulan.fullname" . }}-core -- kitsulan-admin help
+
+Состояние кластера ядра — панель администратора, «Кластер»; готовность — изнутри:
+
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "kitsulan.fullname" . }}-core -- curl -fsS localhost:4000/readyz
+{{- if not .Values.secrets.existingSecret }}
+
+Ключ инстанса и секреты — в Secret {{ include "kitsulan.secretName" . }} (helm uninstall его не удаляет). Сохраните его копию:
+без ключа инстанса сервер для клиентов — другой.
+{{- end }}

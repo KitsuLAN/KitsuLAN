@@ -1,0 +1,16 @@
+apiVersion: v2
+name: kitsulan
+description: KitsuLAN — свой сервер для общения (ядро на Elixir, Kitsunebi для файлов, голос на LiveKit)
+type: application
+version: 0.1.0
+# Тег образов по умолчанию: deploy/build.sh --tag <тег> / --push <реестр>.
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - chat
+  - voice
+  - self-hosted
+home: https://github.com/KitsuLAN/KitsuLAN
+sources:
+  - https://github.com/KitsuLAN/KitsuLAN
+  - https://github.com/KitsuLAN/kitsunebi
