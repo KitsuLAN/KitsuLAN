@@ -149,13 +149,18 @@ const MEMBERS = '[data-flx="channel.member-list-container.member-list-scroller"]
 
 const TEXT = 'Проверка набора текста в длинном канале, the quick brown fox jumps over the lazy dog. ';
 
-/** Набор `count` знаков в поле сообщения; задержка — от вставки знака до следующего кадра. Не отправляет. */
+/**
+ * Набор `count` знаков в поле сообщения; задержка — от вставки знака до следующего кадра. Не отправляет.
+ * В заметке — сколько прошло с загрузки окна, самый долгий знак и что грузилось за время набора.
+ */
 async function typing(count = 200): Promise<ScenarioResult> {
 	return measure('typing', async (samples) => {
 		const composer = document.querySelector<HTMLElement>(COMPOSER);
 		if (!composer) return 'нет поля сообщения';
 		composer.focus();
 		await frames(2);
+		const since = Math.round(performance.now());
+		const before = new Set(performance.getEntriesByType('resource').map((entry) => entry.name));
 		for (let i = 0; i < count; i++) {
 			const start = performance.now();
 			document.execCommand('insertText', false, TEXT[i % TEXT.length]);
@@ -164,7 +169,12 @@ async function typing(count = 200): Promise<ScenarioResult> {
 		}
 		document.execCommand('selectAll');
 		document.execCommand('delete');
-		return undefined;
+		const slowest = samples.indexOf(Math.max(...samples));
+		const loaded = performance
+			.getEntriesByType('resource')
+			.filter((entry) => !before.has(entry.name))
+			.map((entry) => `${new URL(entry.name).pathname.split('/').pop()} ${Math.round(entry.duration)}мс`);
+		return `с загрузки окна ${since} мс; самый долгий — знак ${slowest + 1}; загрузки: ${loaded.join(', ') || 'нет'}`;
 	});
 }
 
@@ -258,6 +268,53 @@ async function switchChannels(count = 10, rounds = 3): Promise<ScenarioResult> {
 	});
 }
 
+const JUMP = '[data-flx="channel.reply-preview.replied-text-preview.jump-to-replied-message.button"]';
+
+/**
+ * Переходы по ответам: на разной глубине канала — щелчок по цитате ответа, видно ли потом исходное
+ * сообщение (адрес окна кончается его id). Проверка якоря прокрутки, а не скорости: в заметке — попадания и
+ * промахи в пикселях от края списка.
+ */
+async function jumps(tries = 12): Promise<ScenarioResult> {
+	return measure('jumps', async (samples) => {
+		const scroller = document.querySelector<HTMLElement>(SCROLLER);
+		if (!scroller) return 'нет списка сообщений';
+		const misses: Array<number> = [];
+		let hits = 0;
+		for (let attempt = 0; attempt < tries; attempt++) {
+			const box = scroller.getBoundingClientRect();
+			const visible = [...scroller.querySelectorAll<HTMLElement>(JUMP)].filter((button) => {
+				const rect = button.getBoundingClientRect();
+				return rect.top > box.top && rect.bottom < box.bottom;
+			});
+			if (visible.length === 0) {
+				scroller.scrollTop = Math.max(0, scroller.scrollTop - scroller.clientHeight);
+				await sleep(800);
+				continue;
+			}
+			const before = location.pathname;
+			const start = performance.now();
+			visible[visible.length - 1].click();
+			await until(() => location.pathname !== before, 3000);
+			await sleep(1500);
+			const id = location.pathname.split('/').pop();
+			// Сама статья сообщения: у цитаты в ответе тот же `data-message-id`.
+			const target = id ? scroller.querySelector<HTMLElement>(`[role="article"][data-message-id="${id}"]`) : null;
+			const rect = target?.getBoundingClientRect();
+			const now = scroller.getBoundingClientRect();
+			if (rect && rect.bottom > now.top && rect.top < now.bottom) {
+				hits += 1;
+				samples.push(performance.now() - start - 1500);
+			} else {
+				misses.push(rect ? Math.round(rect.top < now.top ? rect.top - now.top : rect.bottom - now.bottom) : Number.NaN);
+			}
+			scroller.scrollTop = Math.max(0, scroller.scrollTop - scroller.clientHeight);
+			await sleep(800);
+		}
+		return `попаданий ${hits} из ${hits + misses.length}${misses.length ? `; промахи: ${misses.join(', ')}` : ''}`;
+	});
+}
+
 /** Прокрутка списка участников (виртуализированного) до конца. */
 async function members(maxSteps = 400): Promise<ScenarioResult> {
 	return measure('members', async () => {
@@ -285,7 +342,7 @@ async function idle(seconds = 10): Promise<ScenarioResult> {
 	});
 }
 
-const SCENARIOS = {idle, typing, scroll, switchChannels, members} as const;
+const SCENARIOS = {idle, typing, scroll, switchChannels, members, jumps} as const;
 
 /**
  * Какие компоненты съели время в сценарии: тот же сценарий с разбивкой коммитов по компонентам. Обход
@@ -337,6 +394,7 @@ export interface PerfApi {
 	readonly scroll: typeof scroll;
 	readonly switchChannels: typeof switchChannels;
 	readonly members: typeof members;
+	readonly jumps: typeof jumps;
 	readonly breakdown: typeof breakdown;
 	readonly last: () => PerfReport | null;
 }
@@ -349,7 +407,7 @@ declare global {
 
 /** Поставить сборщик: окно получает `__kitsulanPerf` и сочетание Ctrl+Alt+Shift+P. */
 export function installPerfHarness(): void {
-	window.__kitsulanPerf = {runAll, idle, typing, scroll, switchChannels, members, breakdown, last: () => last};
+	window.__kitsulanPerf = {runAll, idle, typing, scroll, switchChannels, members, jumps, breakdown, last: () => last};
 	window.addEventListener('keydown', (event) => {
 		if (event.code === 'KeyP' && event.ctrlKey && event.altKey && event.shiftKey) {
 			event.preventDefault();

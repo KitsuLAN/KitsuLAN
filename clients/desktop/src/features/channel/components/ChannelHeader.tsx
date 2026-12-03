@@ -1079,7 +1079,9 @@ export const ChannelHeader = observer(
 						</div>
 					</NativeDragRegion>
 				</header>
-				{channel && (
+				{/* KitsuLAN: шторки открываются только в мобильной раскладке — на компьютере их не монтируем:
+				    они перерисовывались при каждой смене канала (замеры, Р333). */}
+				{channel && isMobile && (
 					<>
 						<ChannelDetailsBottomSheet
 							isOpen={channelDetailsOpen}
