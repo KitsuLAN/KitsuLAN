@@ -138,13 +138,18 @@ defmodule Kitsulan.Messages.Search do
   defp within(error, _ids), do: error
 
   defp guild(viewer, guild_id, nsfw) do
-    case Server.run(guild_id, fn state ->
-           {:ok, Commands.searchable_channels(state, viewer, nsfw), state, []}
-         end) do
+    case Server.run(guild_id, {__MODULE__, :searchable_command, [viewer, nsfw]}) do
       {:ok, ids} -> {:ok, Map.new(ids, &{&1, guild_id})}
       error -> error
     end
   end
+
+  @doc false
+  # Команды процесса сообщества (`Kitsulan.Command`): каналы для поиска; люди пачки сообщений.
+  def searchable_command(state, viewer, nsfw),
+    do: {:ok, Commands.searchable_channels(state, viewer, nsfw), state, []}
+
+  def people_command(state, messages), do: {:ok, Commands.people(state, messages), state, []}
 
   defp guilds(viewer, nsfw) do
     for guild_id <- Guilds.member_guild_ids(viewer),
@@ -472,9 +477,7 @@ defmodule Kitsulan.Messages.Search do
           DirectCommands.batch_people(batch)
 
         {guild_id, batch} ->
-          case Server.run(guild_id, fn state ->
-                 {:ok, Commands.people(state, batch), state, []}
-               end) do
+          case Server.run(guild_id, {__MODULE__, :people_command, [batch]}) do
             {:ok, people} -> people
             _ -> %{users: [], members: [], replies: %{}}
           end

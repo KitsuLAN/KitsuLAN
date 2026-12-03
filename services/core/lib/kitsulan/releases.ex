@@ -142,7 +142,7 @@ defmodule Kitsulan.Releases do
          {:ok, result} <-
            Server.run(
              guild_id,
-             &Commands.publish_release(&1, user.id, channel_id, release, held)
+             {Commands, :publish_release, [user.id, channel_id, release, held]}
            ) do
       unpin_previous(guild_id, namespace, release["name"], seq)
       {:ok, result}
@@ -230,7 +230,7 @@ defmodule Kitsulan.Releases do
           })
 
         with :ok <- Public.put_pointer(pointer) do
-          Server.run(guild_id, &Commands.withdraw_release(&1, release_channel, name))
+          Server.run(guild_id, {Commands, :withdraw_release, [release_channel, name]})
         end
     end
   end
@@ -461,13 +461,17 @@ defmodule Kitsulan.Releases do
   end
 
   defp authorize(guild_id, actor, channel_id) do
-    Server.run(guild_id, fn state ->
-      with :ok <- Commands.releases_channel(state, actor, channel_id), do: {:ok, :ok, state, []}
-    end)
+    Server.run(guild_id, {__MODULE__, :authorize_command, [actor, channel_id]})
     |> case do
       {:ok, :ok} -> :ok
       error -> error
     end
+  end
+
+  @doc false
+  # Команда процесса сообщества (`Kitsulan.Command`): можно ли публиковать в канале.
+  def authorize_command(state, actor, channel_id) do
+    with :ok <- Commands.releases_channel(state, actor, channel_id), do: {:ok, :ok, state, []}
   end
 
   # Релиз живёт в одном канале: одноимённый в другом канале сообщества — отказ.

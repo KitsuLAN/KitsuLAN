@@ -106,7 +106,7 @@ defmodule Kitsulan.Guilds do
   """
   def update_guild(guild_id, actor, attrs) do
     with {:ok, refs, attrs} <- Images.ref(attrs) do
-      case run_structure(guild_id, &Commands.update_guild(&1, actor, attrs)) do
+      case run_structure(guild_id, {Commands, :update_guild, [actor, attrs]}) do
         {:ok, guild} ->
           {:ok, guild}
 
@@ -126,7 +126,7 @@ defmodule Kitsulan.Guilds do
   def may_set_icon(0, actor), do: guild_count_ok(actor)
 
   def may_set_icon(guild_id, actor) do
-    with {:ok, :ok} <- run(guild_id, &Commands.may_manage(&1, actor)), do: :ok
+    with {:ok, :ok} <- run(guild_id, {Commands, :may_manage, [actor]}), do: :ok
   end
 
   @doc """
@@ -136,46 +136,46 @@ defmodule Kitsulan.Guilds do
   структуры правка не двигает.
   """
   def update_lobby(guild_id, actor, expected_version, page, own_host),
-    do: run(guild_id, &Commands.update_lobby(&1, actor, expected_version, page, own_host))
+    do: run(guild_id, {Commands, :update_lobby, [actor, expected_version, page, own_host]})
 
-  def delete_guild(guild_id, actor), do: run(guild_id, &Commands.delete_guild(&1, actor))
+  def delete_guild(guild_id, actor), do: run(guild_id, {Commands, :delete_guild, [actor]})
 
   @doc "Передать владение (Р78): пароль владельца — до процесса гильдии, Argon2 его не держит."
   def transfer_ownership(guild_id, actor, user_id, password) do
     with {:ok, _credential} <- Kitsulan.Identity.verify_password(actor, password, "password"),
-         do: run_structure(guild_id, &Commands.transfer_ownership(&1, actor, user_id))
+         do: run_structure(guild_id, {Commands, :transfer_ownership, [actor, user_id]})
   end
 
   def create_channel(guild_id, actor, attrs),
-    do: run_structure(guild_id, &Commands.create_channel(&1, actor, attrs))
+    do: run_structure(guild_id, {Commands, :create_channel, [actor, attrs]})
 
   def update_channel(guild_id, actor, channel_id, attrs),
-    do: run_structure(guild_id, &Commands.update_channel(&1, actor, channel_id, attrs))
+    do: run_structure(guild_id, {Commands, :update_channel, [actor, channel_id, attrs]})
 
   def delete_channel(guild_id, actor, channel_id),
-    do: run_structure(guild_id, &Commands.delete_channel(&1, actor, channel_id))
+    do: run_structure(guild_id, {Commands, :delete_channel, [actor, channel_id]})
 
   def set_overwrite(guild_id, actor, channel_id, overwrite),
-    do: run_structure(guild_id, &Commands.set_overwrite(&1, actor, channel_id, overwrite))
+    do: run_structure(guild_id, {Commands, :set_overwrite, [actor, channel_id, overwrite]})
 
   def delete_overwrite(guild_id, actor, channel_id, target, target_id),
     do:
       run_structure(
         guild_id,
-        &Commands.delete_overwrite(&1, actor, channel_id, target, target_id)
+        {Commands, :delete_overwrite, [actor, channel_id, target, target_id]}
       )
 
   def replace_overwrites(guild_id, actor, channel_id, overwrites),
-    do: run_structure(guild_id, &Commands.replace_overwrites(&1, actor, channel_id, overwrites))
+    do: run_structure(guild_id, {Commands, :replace_overwrites, [actor, channel_id, overwrites]})
 
   def reorder_channels(guild_id, actor, placements),
-    do: run_structure(guild_id, &Commands.reorder_channels(&1, actor, placements))
+    do: run_structure(guild_id, {Commands, :reorder_channels, [actor, placements]})
 
   def reorder_roles(guild_id, actor, role_ids),
-    do: run_structure(guild_id, &Commands.reorder_roles(&1, actor, role_ids))
+    do: run_structure(guild_id, {Commands, :reorder_roles, [actor, role_ids]})
 
   def create_role(guild_id, actor, attrs),
-    do: run_structure(guild_id, &Commands.create_role(&1, actor, attrs))
+    do: run_structure(guild_id, {Commands, :create_role, [actor, attrs]})
 
   @doc """
   Правка роли. Значок-картинка (Р292): ссылка — до процесса сообщества, не больше 256 КиБ и без
@@ -184,7 +184,7 @@ defmodule Kitsulan.Guilds do
   def update_role(guild_id, actor, role_id, attrs) do
     with {:ok, refs, attrs} <-
            ImageFields.ref(@role_icon, attrs, max_bytes: @role_icon_bytes, static: true) do
-      case run_structure(guild_id, &Commands.update_role(&1, actor, role_id, attrs)) do
+      case run_structure(guild_id, {Commands, :update_role, [actor, role_id, attrs]}) do
         {:ok, _role} = ok ->
           ok
 
@@ -197,14 +197,14 @@ defmodule Kitsulan.Guilds do
 
   @doc "Паспорт загрузки значка роли — только с правом `manage_roles` (Р292)."
   def may_set_role_icon(guild_id, actor) do
-    with {:ok, :ok} <- run(guild_id, &Commands.may_manage_roles(&1, actor)), do: :ok
+    with {:ok, :ok} <- run(guild_id, {Commands, :may_manage_roles, [actor]}), do: :ok
   end
 
   @doc "Предел значка роли."
   def role_icon_bytes, do: @role_icon_bytes
 
   def delete_role(guild_id, actor, role_id),
-    do: run_structure(guild_id, &Commands.delete_role(&1, actor, role_id))
+    do: run_structure(guild_id, {Commands, :delete_role, [actor, role_id]})
 
   @doc """
   Добавить свои эмодзи (Р292): `{:ok, добавленные, отказы}` — отказ у своего эмодзи, остальные
@@ -216,7 +216,7 @@ defmodule Kitsulan.Guilds do
     else
       {ready, failed} = Emojis.ref(items)
 
-      case run_structure(guild_id, &Emojis.create(&1, actor, ready)) do
+      case run_structure(guild_id, {Emojis, :create, [actor, ready]}) do
         {:ok, {created, refused}} ->
           {:ok, created, failed ++ refused}
 
@@ -227,25 +227,25 @@ defmodule Kitsulan.Guilds do
     end
   end
 
-  def list_emojis(guild_id, actor), do: run(guild_id, &Emojis.list_for(&1, actor))
+  def list_emojis(guild_id, actor), do: run(guild_id, {Emojis, :list_for, [actor]})
 
   def update_emoji(guild_id, actor, emoji_id, name),
-    do: run_structure(guild_id, &Emojis.update(&1, actor, emoji_id, name))
+    do: run_structure(guild_id, {Emojis, :update, [actor, emoji_id, name]})
 
   def delete_emoji(guild_id, actor, emoji_id),
-    do: run_structure(guild_id, &Emojis.delete(&1, actor, emoji_id))
+    do: run_structure(guild_id, {Emojis, :delete, [actor, emoji_id]})
 
   @doc "Паспорт загрузки эмодзи или стикера — только с правом `manage_expressions` (Р292)."
   def may_upload_expression(guild_id, actor) do
-    with {:ok, :ok} <- run(guild_id, &Emojis.may_upload(&1, actor)), do: :ok
+    with {:ok, :ok} <- run(guild_id, {Emojis, :may_upload, [actor]}), do: :ok
   end
 
-  def list_stickers(guild_id, actor), do: run(guild_id, &Stickers.list_for(&1, actor))
+  def list_stickers(guild_id, actor), do: run(guild_id, {Stickers, :list_for, [actor]})
 
   @doc "Добавить стикер (Р292): ссылка на картинку — до процесса сообщества; не прошёл — снята."
   def create_sticker(guild_id, actor, attrs) do
     with {:ok, ready} <- Stickers.ref(attrs) do
-      case run_structure(guild_id, &Stickers.create(&1, actor, ready)) do
+      case run_structure(guild_id, {Stickers, :create, [actor, ready]}) do
         {:ok, sticker} ->
           {:ok, sticker}
 
@@ -257,36 +257,36 @@ defmodule Kitsulan.Guilds do
   end
 
   def update_sticker(guild_id, actor, sticker_id, attrs),
-    do: run_structure(guild_id, &Stickers.update(&1, actor, sticker_id, attrs))
+    do: run_structure(guild_id, {Stickers, :update, [actor, sticker_id, attrs]})
 
   def delete_sticker(guild_id, actor, sticker_id),
-    do: run_structure(guild_id, &Stickers.delete(&1, actor, sticker_id))
+    do: run_structure(guild_id, {Stickers, :delete, [actor, sticker_id]})
 
   def update_member(guild_id, actor, user_id, attrs),
-    do: run(guild_id, &Commands.update_member(&1, actor, user_id, attrs))
+    do: run(guild_id, {Commands, :update_member, [actor, user_id, attrs]})
 
   @doc "Перенести участника в другой голосовой канал или отключить (Ш7, Р259)."
   def move_voice_member(guild_id, actor, user_id, channel_id),
-    do: run(guild_id, &Kitsulan.Guilds.Voice.move(&1, actor, user_id, channel_id))
+    do: run(guild_id, {Kitsulan.Guilds.Voice, :move, [actor, user_id, channel_id]})
 
   def kick_member(guild_id, actor, user_id) do
-    with {:ok, _} = result <- run(guild_id, &Commands.kick_member(&1, actor, user_id)) do
+    with {:ok, _} = result <- run(guild_id, {Commands, :kick_member, [actor, user_id]}) do
       drop_heir(guild_id, user_id)
       result
     end
   end
 
   def ban_member(guild_id, actor, user_id, reason) do
-    with {:ok, _} = result <- run(guild_id, &Commands.ban_member(&1, actor, user_id, reason)) do
+    with {:ok, _} = result <- run(guild_id, {Commands, :ban_member, [actor, user_id, reason]}) do
       drop_heir(guild_id, user_id)
       result
     end
   end
 
   def unban_member(guild_id, actor, user_id),
-    do: run(guild_id, &Commands.unban_member(&1, actor, user_id))
+    do: run(guild_id, {Commands, :unban_member, [actor, user_id]})
 
-  def list_bans(guild_id, actor), do: run(guild_id, &Commands.list_bans(&1, actor))
+  def list_bans(guild_id, actor), do: run(guild_id, {Commands, :list_bans, [actor]})
 
   @doc """
   Поиск участников для страницы участников (Р76). Права проверяет процесс
@@ -294,18 +294,18 @@ defmodule Kitsulan.Guilds do
   (`Kitsulan.Guilds.Members.page/2`).
   """
   def search_members(guild_id, actor, params) do
-    with {:ok, :ok} <- run(guild_id, &Commands.check_member_search(&1, actor)),
+    with {:ok, :ok} <- run(guild_id, {Commands, :check_member_search, [actor]}),
          do: {:ok, Kitsulan.Guilds.Members.page(guild_id, params)}
   end
 
   def create_invite(guild_id, actor, channel_id, expires_in_s, max_uses),
-    do: run(guild_id, &Commands.create_invite(&1, actor, channel_id, expires_in_s, max_uses))
+    do: run(guild_id, {Commands, :create_invite, [actor, channel_id, expires_in_s, max_uses]})
 
   def list_invites(guild_id, actor, channel_id),
-    do: run(guild_id, &Commands.list_invites(&1, actor, channel_id))
+    do: run(guild_id, {Commands, :list_invites, [actor, channel_id]})
 
   def leave_guild(guild_id, actor, issued_at_ms) do
-    with {:ok, true} = result <- run(guild_id, &Commands.leave_guild(&1, actor, issued_at_ms)) do
+    with {:ok, true} = result <- run(guild_id, {Commands, :leave_guild, [actor, issued_at_ms]}) do
       drop_heir(guild_id, actor)
       result
     end
@@ -315,20 +315,20 @@ defmodule Kitsulan.Guilds do
 
   @doc "Очередь наследников и срок отсутствия (`Commands.set_heirs/4`)."
   def set_heirs(guild_id, actor, heir_ids, days),
-    do: run_structure(guild_id, &Commands.set_heirs(&1, actor, heir_ids, days))
+    do: run_structure(guild_id, {Commands, :set_heirs, [actor, heir_ids, days]})
 
   @doc "Отказаться быть наследником; не наследник — успех."
   def decline_heir(guild_id, actor),
-    do: run_structure(guild_id, &Commands.drop_heir(&1, actor))
+    do: run_structure(guild_id, {Commands, :drop_heir, [actor]})
 
   @doc "Передать владение наследнику по поводу (`Kitsulan.Guilds.Heirs`): новый владелец или `nil`."
   @spec inherit(non_neg_integer(), Kitsulan.Guilds.Heirs.reason()) ::
           {:ok, non_neg_integer() | nil} | {:error, Error.t()}
-  def inherit(guild_id, reason), do: run_structure(guild_id, &Commands.inherit(&1, reason))
+  def inherit(guild_id, reason), do: run_structure(guild_id, {Commands, :inherit, [reason]})
 
   # Ушедший из сообщества уходит и из очереди наследников — изменением структуры.
   defp drop_heir(guild_id, user_id),
-    do: run_structure(guild_id, &Commands.drop_heir(&1, user_id))
+    do: run_structure(guild_id, {Commands, :drop_heir, [user_id]})
 
   # --- По коду инвайта ---
 
@@ -350,8 +350,8 @@ defmodule Kitsulan.Guilds do
 
   # --- С главной инстанса (Ш5.4а) ---
 
-  def join_from_home(guild_id, actor), do: run(guild_id, &Commands.join_from_home(&1, actor))
-  def home_card(guild_id, actor), do: run(guild_id, &Commands.home_card(&1, actor))
+  def join_from_home(guild_id, actor), do: run(guild_id, {Commands, :join_from_home, [actor]})
+  def home_card(guild_id, actor), do: run(guild_id, {Commands, :home_card, [actor]})
 
   @doc "Гильдии, в которых пользователь — участник (для `Ready`)."
   @spec member_guild_ids(non_neg_integer()) :: [non_neg_integer()]
@@ -360,7 +360,10 @@ defmodule Kitsulan.Guilds do
   end
 
   @doc "Состояние гильдии — для тестов."
-  def state(guild_id), do: run(guild_id, &{:ok, &1, &1, []})
+  def state(guild_id), do: run(guild_id, {__MODULE__, :state_command, []})
+
+  @doc false
+  def state_command(state), do: {:ok, state, state, []}
 
   # --- Внутреннее ---
 

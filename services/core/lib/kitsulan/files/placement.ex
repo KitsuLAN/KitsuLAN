@@ -304,20 +304,21 @@ defmodule Kitsulan.Files.Placement do
   defp role_positions(0, _user_id), do: %{}
 
   defp role_positions(guild_id, user_id) do
-    case Server.run(guild_id, fn state ->
-           roles =
-             case state.members[user_id] do
-               nil ->
-                 %{}
-
-               member ->
-                 Map.new(member.role_ids, &{&1, state.roles[&1] && state.roles[&1].position})
-             end
-
-           {:ok, roles, state, []}
-         end) do
+    case Server.run(guild_id, {__MODULE__, :role_positions_command, [user_id]}) do
       {:ok, roles} -> Map.reject(roles, fn {_, position} -> is_nil(position) end)
       _ -> %{}
     end
+  end
+
+  @doc false
+  # Команда процесса сообщества (`Kitsulan.Command`): роли человека и их места.
+  def role_positions_command(state, user_id) do
+    roles =
+      case state.members[user_id] do
+        nil -> %{}
+        member -> Map.new(member.role_ids, &{&1, state.roles[&1] && state.roles[&1].position})
+      end
+
+    {:ok, roles, state, []}
   end
 end

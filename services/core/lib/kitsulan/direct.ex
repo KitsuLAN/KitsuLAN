@@ -33,7 +33,7 @@ defmodule Kitsulan.Direct do
   def open(user_id, peer_id) do
     case Repo.get_by(Participant, user_id: user_id, peer_id: peer_id) do
       %Participant{channel_id: channel_id} ->
-        Server.run(channel_id, &Commands.reveal(&1, user_id))
+        Server.run(channel_id, {Commands, :reveal, [user_id]})
 
       nil ->
         if shared_guild?(user_id, peer_id) and
@@ -185,13 +185,13 @@ defmodule Kitsulan.Direct do
 
   @doc "Позвонить собеседнику в личном канале (`Kitsulan.Direct.Call.ring/2`)."
   @spec ring(non_neg_integer(), non_neg_integer()) :: {:ok, map()} | {:error, Error.t()}
-  def ring(channel_id, actor), do: Server.run(channel_id, &Kitsulan.Direct.Call.ring(&1, actor))
+  def ring(channel_id, actor), do: Server.run(channel_id, {Kitsulan.Direct.Call, :ring, [actor]})
 
   @doc "Перестать звонить (`Kitsulan.Direct.Call.stop_ringing/3`)."
   @spec stop_ringing(non_neg_integer(), non_neg_integer(), [non_neg_integer()]) ::
           {:ok, map()} | {:error, Error.t()}
   def stop_ringing(channel_id, actor, user_ids),
-    do: Server.run(channel_id, &Kitsulan.Direct.Call.stop_ringing(&1, actor, user_ids))
+    do: Server.run(channel_id, {Kitsulan.Direct.Call, :stop_ringing, [actor, user_ids]})
 
   @doc "Идущие звонки в этих личных каналах — для `Synced`."
   @spec calls([non_neg_integer()]) :: [map()]

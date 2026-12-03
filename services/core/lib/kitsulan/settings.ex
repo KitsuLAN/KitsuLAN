@@ -57,10 +57,10 @@ defmodule Kitsulan.Settings do
           | {:error, Kitsulan.Error.t()}
   # Личный канал (Р52) — его процесс; настройка — в строке участника.
   def set_notifications(user_id, %{guild_id: 0, channel_id: channel_id} = attrs),
-    do: DirectServer.run(channel_id, &DirectCommands.set_notifications(&1, user_id, attrs))
+    do: DirectServer.run(channel_id, {DirectCommands, :set_notifications, [user_id, attrs]})
 
   def set_notifications(user_id, %{guild_id: guild_id} = attrs),
-    do: Server.run(guild_id, &Commands.set_notifications(&1, user_id, attrs))
+    do: Server.run(guild_id, {Commands, :set_notifications, [user_id, attrs]})
 
   @doc "Настройки аккаунта; строки нет — по умолчанию."
   @spec user_settings(non_neg_integer()) :: UserSetting.t()
