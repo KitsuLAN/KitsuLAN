@@ -1,0 +1,24 @@
+# Кластер ядра (Р342): несколько копий ядра — одна система. Сообщества и личные каналы делятся между
+# копиями, любая принимает любой запрос и передаёт владельцу; упала копия — её место берут другие.
+# Поверх deploy/compose.yaml:
+#
+#   docker compose -f deploy/compose.yaml -f deploy/compose.cluster.yaml up -d
+#
+# KITSULAN_CLUSTER_COOKIE — секрет кластера (deploy/setup.sh пишет его в deploy/.env): распределённый
+# Erlang доверяет узлу целиком, знать его должны только копии ядра. Копии находят друг друга по имени
+# службы `core` (DNSCluster), номер узла Snowflake каждая берёт арендой в базе, ключи — общие в томе
+# `core`. Край раздаёт запросы на все копии. На разных машинах — тот же образ с KITSULAN_NODE_HOST и
+# открытыми между машинами 4369/TCP и 9100–9109/TCP (deploy/README.md, «Кластер ядра»).
+
+services:
+  core:
+    deploy:
+      replicas: ${KITSULAN_CORE_REPLICAS:-3}
+    environment:
+      KITSULAN_CLUSTER_COOKIE: ${KITSULAN_CLUSTER_COOKIE:?нет KITSULAN_CLUSTER_COOKIE — запустите deploy/setup.sh}
+      DNS_CLUSTER_QUERY: core
+      # Номер узла — аренда в базе, а не общий для всех копий.
+      KITSULAN_NODE_ID: ""
+    # Каждой копии — свой порт на 127.0.0.1 хоста (для администратора), по порядку с KITSULAN_PORT.
+    ports: !override
+      - "127.0.0.1:${KITSULAN_PORT:-4000}-${KITSULAN_PORT_LAST:-4009}:4000"
