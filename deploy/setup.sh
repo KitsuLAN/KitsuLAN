@@ -1,6 +1,6 @@
 #!/bin/sh
 # Первая настройка сервера (Р339, по образцу generate_config.sh у Stoat): создаёт файл окружения
-# Compose `deploy/.env` — имя сервера, адрес голоса и пароли базы. Уже заданное не трогает, только
+# Compose `deploy/.env` — имя сервера, адрес голоса, пароли базы и секрет кластера ядра (Р342). Уже заданное не трогает, только
 # дописывает недостающее: Postgres берёт пароль, только когда создаёт базу, и новый пароль в файле
 # отрезал бы ядро от неё. Секрет подписи и ключ LiveKit ядро создаёт само в своих томах.
 #
@@ -105,6 +105,8 @@ has KITSULAN_DB_PASSWORD ||
   add KITSULAN_DB_PASSWORD "$(secret)" "Пароль владельца базы: Postgres берёт его при создании базы — не меняйте"
 has KITSULAN_DB_APP_PASSWORD ||
   add KITSULAN_DB_APP_PASSWORD "$(secret)" "Пароль рабочей роли ядра (Р314): ядро задаёт его роли при старте"
+has KITSULAN_CLUSTER_COOKIE ||
+  add KITSULAN_CLUSTER_COOKIE "$(secret)" "Секрет кластера ядра (Р342, deploy/compose.cluster.yaml): только для копий ядра"
 
 if [ -z "$added" ]; then
   echo "$env_file: всё уже задано, ничего не менял"
