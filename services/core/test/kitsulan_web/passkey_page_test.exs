@@ -7,6 +7,7 @@ defmodule KitsulanWeb.PasskeyPageTest do
     conn = get(conn, "/passkey")
 
     assert html_response(conn, 200) =~ ~s(src="/passkey/passkey.js")
+    assert conn.resp_body =~ ~s(href="/passkey/page.css")
     assert conn.resp_body =~ ~s(href="/passkey/passkey.css")
     assert conn.resp_body =~ ~s(data-available="true")
     assert conn.resp_body =~ Kitsulan.Instance.settings().name

@@ -1,0 +1,108 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Общий вид страниц ядра — страницы ключа доступа (Р331) и страницы ошибки (`KitsulanWeb.ErrorHTML`).
+   Цвета — как у клиента KitsuLAN (`color-system.css`): фон, текст и бренд. Файл лежит под `/passkey/`:
+   шлюз отдаёт ядру только свои пути (`deploy/edge/angie.conf.in`), остальные — веб-клиенту. */
+:root {
+  color-scheme: light dark;
+  --bg: hsl(220 10% 92.84%);
+  --card: hsl(220 10% 98.5%);
+  --border: hsl(220 10% 40% / 0.22);
+  --text: hsl(220 10% 15%);
+  --muted: hsl(220 10% 47.76%);
+  --accent: hsl(20.5 90% 55%);
+  --accent-text: hsl(0 0% 98%);
+  --error: #b91c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: hsl(258 10% 5%);
+    --card: hsl(258 10% 10.59%);
+    --border: hsl(258 13% 80% / 0.15);
+    --text: hsl(258 10% 96%);
+    --muted: hsl(258 10% 70.4%);
+    --error: #fca5a5;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.card {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  text-align: center;
+}
+
+.instance {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+h1 {
+  margin: 8px 0 16px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 13px;
+  user-select: all;
+}
+
+a {
+  color: var(--accent);
+}
+
+button,
+.button {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+[hidden] {
+  display: none !important;
+}

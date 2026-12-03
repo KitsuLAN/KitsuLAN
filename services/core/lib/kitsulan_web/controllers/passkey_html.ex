@@ -91,6 +91,7 @@ defmodule KitsulanWeb.PasskeyHTML do
         <meta name="referrer" content="no-referrer" />
         <meta name="robots" content="noindex" />
         <title>{@t.title} · {@instance}</title>
+        <link rel="stylesheet" href="/passkey/page.css" />
         <link rel="stylesheet" href="/passkey/passkey.css" />
         <script defer src="/passkey/passkey.js">
         </script>
