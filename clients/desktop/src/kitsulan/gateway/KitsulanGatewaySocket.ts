@@ -38,6 +38,8 @@ import {type MutationKind, mutationField} from '@app/kitsulan/rest/Mutations';
 import type {BridgeGateway} from '@app/kitsulan/rest/RestBridge';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import {instanceFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
+import {currentVoiceNodes} from '@app/kitsulan/instance/InstanceVoice';
+import {type NodeLatency, nodeLatencies} from '@app/kitsulan/voice/NodeLatency';
 import GuildHeirs from '@app/kitsulan/guild/GuildHeirs';
 import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
 import ClientUpdate from '@app/kitsulan/update/ClientUpdate';
@@ -521,7 +523,8 @@ export class KitsulanGatewaySocket
 
 	/**
 	 * Кадр голоса — после предыдущих. Вход — с блоком журнала, если звонок шифруется (Ш7д): блок
-	 * готовится по последнему блоку журнала (`CallE2EE.prepareEntry`).
+	 * готовится по последнему блоку журнала (`CallE2EE.prepareEntry`), — и с задержками до голосовых
+	 * узлов (Р341, `nodeLatencies`): по ним ядро выбирает узел нового звонка.
 	 */
 	private queueVoice(params: GatewayVoiceStateUpdateParams, entering: boolean): void {
 		const guildId = params.guild_id ?? (params.channel_id === null ? (this.voiceGuildId ?? '0') : '0');
@@ -534,13 +537,16 @@ export class KitsulanGatewaySocket
 		const channelId = params.channel_id === null ? 0n : snowflake(params.channel_id);
 		this.voiceQueue = this.voiceQueue.then(async () => {
 			let e2eBlock = new Uint8Array();
+			let latencies: Array<NodeLatency> = [];
 			if (entering) {
+				const measuring = nodeLatencies(currentVoiceNodes());
 				try {
 					e2eBlock = new Uint8Array(await CallE2EE.prepareEntry(snowflake(guildId), channelId));
 				} catch (error) {
 					// Отказ скажет ядро: без блока в зашифрованный звонок оно не пустит.
 					this.log.warn('блок журнала звонка не готов', error);
 				}
+				latencies = await measuring;
 			}
 			this.send({
 				case: 'updateVoiceState',
@@ -554,6 +560,7 @@ export class KitsulanGatewaySocket
 					selfStream: params.self_stream,
 					watching: watchedConnections(params.viewer_stream_keys),
 					e2eBlock,
+					nodeLatencies: latencies.map(({nodeId, rttMs}) => ({nodeId, rttMs})),
 				},
 			});
 		});

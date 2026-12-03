@@ -720,8 +720,8 @@ export const VoiceMoreOptionsMenu: React.FC<VoiceMoreOptionsMenuProps> = observe
 	return (
 		<>
 			<MenuGroup data-flx="voice.voice-settings-menus.voice-more-options-menu.menu-group">
-				{/* KitsuLAN: регион звонка — узел LiveKit один (Capabilities.voiceRegions). */}
-				{isDmVoiceCall && KitsulanCapabilities.voiceRegions && (
+				{/* KitsuLAN: у личных звонков регион только «Автоматически» (Р341, Capabilities.callRegions). */}
+				{isDmVoiceCall && KitsulanCapabilities.callRegions && (
 					<MenuItemSubmenu
 						label={i18n._(VOICE_REGION_DESCRIPTOR)}
 						hint={regionHint}

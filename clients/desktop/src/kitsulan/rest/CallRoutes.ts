@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Звонки в личных каналах (Р283): REST звонка Fluxer → `DirectService` ядра. Вход в голос звонка — не
-// здесь, а op 4 шлюза с каналом без гильдии; звонок и вызов приходят событиями `CALL_*`. Региона нет:
-// узел LiveKit один, его меню спрятано (`Capabilities.voiceRegions`).
+// здесь, а op 4 шлюза с каналом без гильдии; звонок и вызов приходят событиями `CALL_*`. Регион у
+// личного звонка только «Автоматически» (Р341): меню смены спрятано (`Capabilities.callRegions`).
 
 import {snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';

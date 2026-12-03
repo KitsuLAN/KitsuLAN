@@ -151,8 +151,13 @@ export function guildChannel(
 		nsfw: channel.nsfw,
 		nsfw_override: channel.nsfw,
 		rate_limit_per_user: Math.ceil(channel.slowmodeMs / 1000),
-		// Голосовой канал (Ш7, Р261): предел участников и битрейт — потолок микрофона (Р263).
-		...(channel.kind === ChannelKind.VOICE && {bitrate: channel.bitrate, user_limit: channel.userLimit}),
+		// Голосовой канал (Ш7, Р261): предел участников и битрейт — потолок микрофона (Р263); регион —
+		// узел звонков (Р341), `null` — «Автоматически».
+		...(channel.kind === ChannelKind.VOICE && {
+			bitrate: channel.bitrate,
+			user_limit: channel.userLimit,
+			rtc_region: idOrNull(channel.voiceNode),
+		}),
 		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
 	};
 }
