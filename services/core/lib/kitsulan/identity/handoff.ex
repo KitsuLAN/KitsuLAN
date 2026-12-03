@@ -76,6 +76,20 @@ defmodule Kitsulan.Identity.Handoff do
     end
   end
 
+  @doc """
+  Ждёт ли код решения — для короткой ссылки `/d/<код>` (Р340): срок не вышел, не подтверждён и не
+  отклонён. Просмотров не тратит: их считает `view/2`.
+  """
+  @spec waiting?(String.t()) :: boolean()
+  def waiting?(code) do
+    with {:ok, hash} <- ShortCode.hash(code),
+         %LoginHandoff{state: :pending} <- live(hash) do
+      true
+    else
+      _ -> false
+    end
+  end
+
   @doc "Новое устройство передумало: просьба гаснет. Неверный секрет или кода нет — тоже `:ok`."
   @spec cancel(String.t(), String.t()) :: :ok
   def cancel(code, poll_secret) do

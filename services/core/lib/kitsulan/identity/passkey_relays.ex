@@ -81,6 +81,20 @@ defmodule Kitsulan.Identity.PasskeyRelays do
     end
   end
 
+  @doc """
+  Ждёт ли код ответа — для короткой ссылки `/d/<код>` (Р340): срок не вышел, ответа нет. Просмотров
+  не тратит: их считает страница ключа.
+  """
+  @spec waiting?(String.t()) :: boolean()
+  def waiting?(code) do
+    with {:ok, hash} <- ShortCode.hash(code),
+         %PasskeyRelay{response: nil} <- live(hash) do
+      true
+    else
+      _ -> false
+    end
+  end
+
   @doc "Приложение передумало: просьба гаснет. Неверный секрет или кода нет — тоже `:ok`."
   @spec cancel(String.t(), String.t()) :: :ok
   def cancel(code, poll_secret) do

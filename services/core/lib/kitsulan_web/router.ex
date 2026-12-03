@@ -59,6 +59,24 @@ defmodule KitsulanWeb.Router do
     get "/passkey", PasskeyController, :show
   end
 
+  # Короткие ссылки (Р340): переадресация или страница ядра; без cookie, форм и скриптов.
+  pipeline :link_page do
+    plug :accepts, ["html"]
+
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" =>
+        "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; " <>
+          "frame-ancestors 'none'",
+      "referrer-policy" => "no-referrer"
+    }
+  end
+
+  scope "/", KitsulanWeb do
+    pipe_through :link_page
+
+    get "/d/:code", LinkController, :code
+  end
+
   # Служебное: жив ли инстанс и какая это сборка; готов ли он работать (Ш9б).
   scope "/", KitsulanWeb do
     get "/health", HealthController, :show

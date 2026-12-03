@@ -6,12 +6,12 @@
 import {Routes} from '@app/app/Routes';
 import {SettingsTabSection} from '@app/features/app/components/dialogs/shared/SettingsTabLayout';
 import type {BrowserLoginHandoffSession} from '@app/features/auth/flow/browser_handoff/BrowserLoginHandoffTransport';
-import {buildBrowserLoginHandoffURL} from '@app/features/auth/flow/browser_handoff/useBrowserLoginHandoff';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {Button, ButtonVariant} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {QRCodeCanvas} from '@app/features/ui/components/QRCodeCanvas';
 import {CopyLinkField} from '@app/kitsulan/auth/CopyLinkField';
+import {codeLink} from '@app/kitsulan/links/ShortLinks';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import type {ReactElement} from 'react';
@@ -42,8 +42,10 @@ const LINK_LABEL_DESCRIPTOR = msg({
 		'Label above a read-only field with a link and a Copy button next to it. The link opens the page that approves the sign-in, with the code already filled in.',
 });
 
+// Короткая ссылка `/d/<код>` (Р340): ядро переадресует на `/login?handoff=1&code=…` своего адреса — QR
+// меньше, ссылку проще переслать.
 const handoffUrl = (session: BrowserLoginHandoffSession): string =>
-	buildBrowserLoginHandoffURL({session, prefillIdentifier: null, prefillField: 'login', startSso: false});
+	codeLink(session.target.webAppEndpoint, session.code);
 
 /** QR со ссылкой на страницу подтверждения с кодом: камера телефона открывает её в браузере. */
 export function LoginHandoffQr({session}: {session: BrowserLoginHandoffSession}): ReactElement {

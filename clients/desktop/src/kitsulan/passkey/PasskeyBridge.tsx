@@ -4,9 +4,9 @@
 //
 // - локальный (Р331): системный браузер этого компьютера, ответ — через оболочку (`ShellPasskeys`,
 //   команда `passkey_ceremony`);
-// - через ядро (Р334): «На другом устройстве» — QR, код и ссылка, страница `/passkey?relay=<код>` на
-//   телефоне или другом компьютере, ответ приложение забирает опросом (`StartPasskeyRelay`,
-//   `PollPasskeyRelay`).
+// - через ядро (Р334): «На другом устройстве» — QR, код и короткая ссылка `/d/<код>` (Р340), ядро ведёт
+//   с неё на страницу `/passkey?relay=<код>` на телефоне или другом компьютере; ответ приложение
+//   забирает опросом (`StartPasskeyRelay`, `PollPasskeyRelay`).
 //
 // Экранам Fluxer мост отдаёт тот же JSON, что `@simplewebauthn/browser`, и те же имена ошибок, — вход,
 // окно подтверждения и свои ключи работают без правок. Пока ответа нет, окно показывает «Завершите в
@@ -19,6 +19,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {QRCodeCanvas} from '@app/features/ui/components/QRCodeCanvas';
 import {CopyLinkField} from '@app/kitsulan/auth/CopyLinkField';
+import {codeLink} from '@app/kitsulan/links/ShortLinks';
 import styles from '@app/kitsulan/passkey/PasskeyBridge.module.css';
 import {clientInfo, deviceName} from '@app/kitsulan/rest/Convert';
 import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
@@ -266,7 +267,7 @@ function startRelay(
 					return;
 				}
 				started = {code: reply.code, pollSecret: reply.pollSecret};
-				update({phase: 'waiting', code: reply.code, link: `${page}?relay=${reply.code}`});
+				update({phase: 'waiting', code: reply.code, link: codeLink(page, reply.code)});
 				timer = setTimeout(poll, POLL_MS);
 			},
 			(error: unknown) => {
