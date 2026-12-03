@@ -10,7 +10,9 @@
   кадрам. Нужно разрешение «Запись экрана» у терминала.
 - `coldstart-series.sh` — серия: KitsuLAN.app и Discord по `runs` раз (закрыть, 5 с, `coldstart.py`).
 - `headless.mjs` — те же сценарии в headless Chrome через CDP: не зависит от того, видно ли окно; для
-  сравнений «до/после» (`--css` — вариант стилей). Вход `bench` — паролем из `test-accounts.md`, не печатается.
+  сравнений «до/после» (`--css` — вариант стилей, `--compiler on|off` — проба React Compiler в сборке с
+  `KITSULAN_REACT_COMPILER=1`). Каждый прогон начинается с низа канала. Вход `bench` — паролем из
+  `test-accounts.md`, не печатается.
 - Сценарии интерфейса — профилирующая сборка клиента (`KITSULAN_PROFILE=1`): `window.__kitsulanPerf`
   (`runAll`, `idle`, `typing`, `scroll`, `switchChannels`, `members`, `jumps`, `anchor` — прыжки прокрутки) и Ctrl+Alt+Shift+P. В приложении
   Tauri итог пишется в файл `KITSULAN_PERF_OUT` (`open --env KITSULAN_PERF_OUT=… KitsuLAN.app`).

@@ -9,7 +9,9 @@
 // куча JS — `performance.memory` (Chrome).
 
 import Channels from '@app/features/channel/state/Channels';
+import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import {transitionTo} from '@app/features/navigation/utils/RouterUtils';
+import {COMPILER_FLAG_KEY, compilerEnabled} from '@app/kitsulan/perf/CompilerGate';
 import {commits} from '@app/kitsulan/perf/PerfCommits';
 import {type ComponentCost, startBreakdown, stopBreakdown} from '@app/kitsulan/perf/PerfHook';
 import {postToShell} from '@app/kitsulan/shell/FrameLink';
@@ -393,6 +395,13 @@ async function breakdown(name: keyof typeof SCENARIOS, top = 25): Promise<Array<
 	}
 }
 
+/** Проба React Compiler (Р333): версия функций для следующей загрузки окна (`CompilerGate`). */
+function setCompiler(enabled: boolean): void {
+	const storage = getProtectedLocalStorage();
+	if (enabled) storage?.removeItem(COMPILER_FLAG_KEY);
+	else storage?.setItem(COMPILER_FLAG_KEY, 'off');
+}
+
 let last: PerfReport | null = null;
 let running = false;
 
@@ -433,6 +442,9 @@ export interface PerfApi {
 	readonly jumps: typeof jumps;
 	readonly anchor: typeof anchor;
 	readonly breakdown: typeof breakdown;
+	/** Какая версия функций сейчас: скомпилированная React Compiler или исходная. */
+	readonly compiler: () => boolean;
+	readonly setCompiler: typeof setCompiler;
 	readonly last: () => PerfReport | null;
 }
 
@@ -454,6 +466,8 @@ export function installPerfHarness(): void {
 		jumps,
 		anchor,
 		breakdown,
+		compiler: compilerEnabled,
+		setCompiler,
 		last: () => last,
 	};
 	window.addEventListener('keydown', (event) => {

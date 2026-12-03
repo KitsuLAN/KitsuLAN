@@ -7,6 +7,7 @@
 //   node tools/client-bench/headless.mjs --channel /channels/<сообщество>/<канал> --runs 3 \
 //     [--css файл.css] [--scenarios scroll,switchChannels] [--label имя] [--out итог.json]
 //     [--collect имя,имя] — после прогона забрать из окна аккаунта глобальные значения (диагностика)
+//     [--compiler on|off] — проба React Compiler: какую версию функций взять (сборка с KITSULAN_REACT_COMPILER=1)
 //
 // Профиль Chrome — отдельный каталог (`--profile`, по умолчанию рядом с итогом): вход сохраняется между
 // прогонами. Вход — под `--account` (по умолчанию bench) с паролем из services/core/tmp/test-accounts.md:
@@ -198,6 +199,20 @@ async function openChannel(cdp, channel, css) {
 		30000,
 		'канал с сообщениями',
 	);
+	// Каждый прогон — с низа канала: Fluxer запоминает позицию (прогон прокрутки кончается высоко в истории,
+	// `jumps` уводит к старым сообщениям), и без этого следующий прогон начинается не там.
+	await evaluate(
+		cdp,
+		`(async () => {
+			const d = (${FRAME}).contentDocument;
+			d.querySelector('[data-flx="channel.messages.jump-to-present-bar.new-messages-bar-action"]')?.click();
+			for (let i = 0; i < 40 && d.querySelector('[data-flx="channel.messages.jump-to-present-bar"]'); i++) {
+				await new Promise((r) => setTimeout(r, 250));
+			}
+			const scroller = d.querySelector('[data-flx="channel.messages.scroller"]');
+			if (scroller) scroller.scrollTop = scroller.scrollHeight;
+		})()`,
+	);
 	if (css) {
 		await evaluate(
 			cdp,
@@ -223,6 +238,11 @@ async function main() {
 		await cdp.send('Page.navigate', {url: args.url});
 		await sleep(3000);
 		if (await signIn(cdp, args.account, accountPassword(args.account))) await sleep(3000);
+		if (args.compiler) {
+			// Проба React Compiler (Р333): флаг читается при загрузке окна — выставить и перезагрузить.
+			await openChannel(cdp, args.channel, '');
+			await evaluate(cdp, `(${FRAME}).contentWindow.__kitsulanPerf.setCompiler(${args.compiler === 'on'})`);
+		}
 		const runs = [];
 		for (let run = 1; run <= args.runs; run++) {
 			await openChannel(cdp, args.channel, css);
@@ -238,7 +258,8 @@ async function main() {
 						`(() => { const w = (${FRAME}).contentWindow; return Object.fromEntries(${JSON.stringify(args.collect.split(','))}.map((name) => [name, w[name] ?? null])); })()`,
 					)
 				: undefined;
-			runs.push({run, scenarios: results, ...(args.collect ? {collected} : {})});
+			const compiler = await evaluate(cdp, `(${FRAME}).contentWindow.__kitsulanPerf.compiler?.() ?? null`);
+			runs.push({run, compiler, scenarios: results, ...(args.collect ? {collected} : {})});
 		}
 		const report = {label: args.label, css: args.css ?? null, channel: args.channel, at: new Date().toISOString(), runs};
 		writeFileSync(args.out, JSON.stringify(report, null, 2));
@@ -256,7 +277,8 @@ function median(values) {
 
 function printSummary(report) {
 	const names = report.runs[0]?.scenarios.map((scenario) => scenario.name) ?? [];
-	console.log(`${report.label || 'прогон'}: ${report.runs.length} прогона, медианы`);
+	const compiler = report.runs.map((run) => run.compiler).join(',');
+	console.log(`${report.label || 'прогон'}: ${report.runs.length} прогона, медианы (компилятор: ${compiler})`);
 	for (const name of names) {
 		const all = report.runs.map((run) => run.scenarios.find((scenario) => scenario.name === name));
 		const pick = (get) => median(all.map(get));

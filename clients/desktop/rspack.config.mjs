@@ -616,6 +616,44 @@ function resolveBuildInfo() {
 	};
 }
 
+// Опции `builtin:swc-loader` для исходников клиента; `reactCompiler` — проба React Compiler (Р333) или `null`.
+function swcLoaderOptions(linguiSwcPlugin, reactCompiler) {
+	return {
+		jsc: {
+			parser: {
+				syntax: 'typescript',
+				tsx: true,
+			},
+			transform: {
+				react: {
+					runtime: 'automatic',
+					development: isDevelopment,
+					refresh: false,
+				},
+				...(reactCompiler ? {reactCompiler} : {}),
+			},
+			experimental: {
+				plugins: [linguiSwcPlugin],
+			},
+			target: 'es2022',
+		},
+	};
+}
+
+// KitsuLAN: файлы для пробы React Compiler (Р333) — исходники без MobX: без `observer(`, без импорта `mobx` и
+// хранилищ `/state/`. Модуль флага `CompilerGate` и сборщик метрик не компилируются.
+const REACT_COMPILER_UNSAFE = /\bobserver\(|from ['"]mobx|\/state\//;
+function collectReactCompilerFiles(srcDir) {
+	const files = new Set();
+	for (const entry of readdirSync(srcDir, {recursive: true})) {
+		const name = String(entry);
+		if (!/\.(tsx|ts)$/.test(name) || name.endsWith('.d.ts') || name.includes(`kitsulan${path.sep}perf`)) continue;
+		const file = path.join(srcDir, name);
+		if (!REACT_COMPILER_UNSAFE.test(readFileSync(file, 'utf8'))) files.add(file);
+	}
+	return files;
+}
+
 // KitsuLAN: номер сборки клиента — ядро сверяет его и шлёт `ClientUpdate`, когда на сервере новая сборка.
 // Сборка — коммит и время (две сборки одного коммита различимы); сервер разработки — `dev`, ему ядро не
 // указ. Задать явно — KITSULAN_CLIENT_BUILD.
@@ -675,6 +713,11 @@ export default () => {
 	// KitsuLAN: профилирующая сборка для замеров клиента (Р333) — `react-dom/profiling`, `<Profiler>` вокруг
 	// корня и сборщик метрик `window.__kitsulanPerf` (`src/kitsulan/perf`). Обычные сборки не затронуты.
 	const isKitsulanProfile = process.env.KITSULAN_PROFILE === '1';
+	// KitsuLAN: проба React Compiler (Р333) — только в профилирующей сборке и только файлы без MobX: компилятор
+	// кеширует отрисовку по входам, а MobX меняет данные на месте (`observer`, хранилища `/state/`). Обе версии
+	// функций — в сборке (`gating`), выбор — флагом `CompilerGate` при загрузке.
+	const isKitsulanReactCompiler = isKitsulanProfile && process.env.KITSULAN_REACT_COMPILER === '1';
+	const reactCompilerFiles = isKitsulanReactCompiler ? collectReactCompilerFiles(SRC_DIR) : new Set();
 	const assetBaseUrl = isDesktopRenderer ? undefined : envString('PUBLIC_ASSET_BASE_URL');
 	const staticCdnEndpoint = isDesktopRenderer
 		? ''
@@ -854,34 +897,36 @@ export default () => {
 				},
 				{
 					test: /\.(tsx|ts|jsx|js)$/,
-					exclude: [/node_modules/, /\.worklet\.js$/],
+					exclude: [/node_modules/, /\.worklet\.js$/, (resource) => reactCompilerFiles.has(resource)],
 					type: 'javascript/auto',
 					parser: {
 						dynamicImport: true,
 					},
 					use: {
 						loader: 'builtin:swc-loader',
-						options: {
-							jsc: {
-								parser: {
-									syntax: 'typescript',
-									tsx: true,
-								},
-								transform: {
-									react: {
-										runtime: 'automatic',
-										development: isDevelopment,
-										refresh: false,
-									},
-								},
-								experimental: {
-									plugins: [linguiSwcPlugin],
-								},
-								target: 'es2022',
-							},
-						},
+						options: swcLoaderOptions(linguiSwcPlugin, null),
 					},
 				},
+				// KitsuLAN: проба React Compiler (Р333) — файлы без MobX (`collectReactCompilerFiles`).
+				...(isKitsulanReactCompiler
+					? [
+							{
+								test: /\.(tsx|ts)$/,
+								include: (resource) => reactCompilerFiles.has(resource),
+								type: 'javascript/auto',
+								parser: {dynamicImport: true},
+								use: {
+									loader: 'builtin:swc-loader',
+									options: swcLoaderOptions(linguiSwcPlugin, {
+										compilationMode: 'infer',
+										panicThreshold: 'none',
+										target: '19',
+										gating: {source: '@app/kitsulan/perf/CompilerGate', importSpecifierName: 'compilerEnabled'},
+									}),
+								},
+							},
+						]
+					: []),
 				{
 					test: /\.module\.css$/,
 					use: [{loader: 'postcss-loader'}],
