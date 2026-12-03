@@ -1,0 +1,231 @@
+{{- $fullname := include "kitsulan.fullname" . }}
+{{- $k := .Values.kitsunebi }}
+{{- $s3 := $k.s3 }}
+# Kitsunebi — файлы (Ш6а): одна копия, индекс SQLite у одного писателя. Шарды — на томе или в S3 (Р345).
+# Подписанта паспортов узел узнаёт у ядра при запуске (`/.well-known/kitsulan-issuer`): общего тома с
+# ядром в Kubernetes нет.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $fullname }}-kitsunebi
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "kitsunebi") | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ $fullname }}-kitsunebi
+  selector:
+    matchLabels:
+      {{- include "kitsulan.selector" (dict "ctx" $ "component" "kitsunebi") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kitsulan.selector" (dict "ctx" $ "component" "kitsunebi") | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "kitsulan.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        # Группа тома — только когда корень не тот: не обходить все шарды на каждом старте.
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        # Подписант паспортов — у ядра; ядро ещё не поднялось — ждём.
+        - name: issuer
+          image: {{ include "kitsulan.image" (dict "ctx" $ "repository" .Values.core.image.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - /bin/sh
+            - -c
+            - >-
+              until curl -fsS -o /issuer/kitsulan
+              http://{{ include "kitsulan.serviceHost" (dict "ctx" $ "name" "core") }}:4000/.well-known/kitsulan-issuer
+              && grep -q '^kitsulan:' /issuer/kitsulan;
+              do echo "ждём ядро"; sleep 3; done; cat /issuer/kitsulan
+          volumeMounts:
+            - name: issuer
+              mountPath: /issuer
+      containers:
+        - name: kitsunebi
+          image: {{ include "kitsulan.image" (dict "ctx" $ "repository" $k.image.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: KITSUNEBI_TRUSTED_ISSUERS_FILE
+              value: /issuer/kitsulan
+            - name: KITSUNEBI_CORS_ORIGINS
+              value: {{ printf "%s,tauri://localhost,http://tauri.localhost,https://tauri.localhost" (include "kitsulan.origins" .) | quote }}
+            - name: KITSUNEBI_PUBLIC_URL
+              value: {{ printf "%s/files" (include "kitsulan.publicUrl" .) | quote }}
+            - name: KITSUNEBI_TRUSTED_PROXIES
+              value: {{ include "kitsulan.serviceHost" (dict "ctx" $ "name" "edge-pods") }}
+            {{- if $s3.bucket }}
+            - name: KITSUNEBI_S3_BUCKET
+              value: {{ $s3.bucket | quote }}
+            - name: KITSUNEBI_S3_ENDPOINT
+              value: {{ required "kitsunebi.s3.endpoint — адрес хранилища S3" $s3.endpoint | quote }}
+            - name: KITSUNEBI_S3_REGION
+              value: {{ $s3.region | quote }}
+            - name: KITSUNEBI_S3_PREFIX
+              value: {{ $s3.prefix | quote }}
+            - name: KITSUNEBI_S3_PATH_STYLE
+              value: {{ $s3.pathStyle | quote }}
+            - name: KITSUNEBI_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "kitsunebi.s3.existingSecret — Secret с ключом S3" $s3.existingSecret }}
+                  key: {{ $s3.accessKeyIdKey }}
+            - name: KITSUNEBI_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $s3.existingSecret }}
+                  key: {{ $s3.secretAccessKeyKey }}
+            - name: KITSUNEBI_S3_BUDGET_BYTES
+              value: {{ $s3.budgetBytes | quote }}
+            - name: KITSUNEBI_CACHE_BYTES
+              value: {{ $s3.cacheBytes | quote }}
+            {{- end }}
+            {{- if $k.peer.enabled }}
+            # Пир — в том же поде: API по 127.0.0.1, токен и собираемые файлы — в общих томах.
+            - name: KITSUNEBI_PEER_URL
+              value: http://127.0.0.1:4300
+            - name: KITSUNEBI_PEER_TOKEN_FILE
+              value: /peer-auth/token
+            - name: KITSUNEBI_PEER_ADDRESS
+              value: {{ required "kitsunebi.peer.address — внешний ip:порт пира" $k.peer.address | quote }}
+            - name: KITSUNEBI_RECALL_DIR
+              value: /recall
+            {{- end }}
+            {{- with $k.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 4200
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            {{- toYaml $k.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: issuer
+              mountPath: /issuer
+              readOnly: true
+            {{- if $k.peer.enabled }}
+            - name: recall
+              mountPath: /recall
+              readOnly: true
+            - name: peer-auth
+              mountPath: /peer-auth
+              readOnly: true
+            {{- end }}
+        {{- if $k.peer.enabled }}
+        - name: peer
+          image: {{ include "kitsulan.image" (dict "ctx" $ "repository" $k.peer.image.repository) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: KITSUNEBI_PEER_TOKEN_FILE
+              value: /peer-auth/token
+          ports:
+            - name: peer-tcp
+              containerPort: 6881
+              protocol: TCP
+            - name: peer-udp
+              containerPort: 6881
+              protocol: UDP
+          volumeMounts:
+            - name: recall
+              mountPath: /recall
+            - name: peer-auth
+              mountPath: /peer-auth
+        {{- end }}
+      volumes:
+        - name: issuer
+          emptyDir: {}
+        {{- if $k.peer.enabled }}
+        - name: recall
+          emptyDir: {}
+        - name: peer-auth
+          emptyDir:
+            medium: Memory
+        {{- end }}
+      {{- with $k.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $k.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $k.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with $k.storage.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $k.storage.size }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-kitsunebi
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "kitsunebi") | nindent 4 }}
+spec:
+  selector:
+    {{- include "kitsulan.selector" (dict "ctx" $ "component" "kitsunebi") | nindent 4 }}
+  ports:
+    - name: http
+      port: 4200
+      targetPort: http
+{{- if $k.peer.enabled }}
+---
+# Пир снаружи (Р244): к нему подключаются раздающие за NAT — порт 6881 TCP и UDP.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-kitsunebi-peer
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "kitsunebi") | nindent 4 }}
+  {{- with $k.peer.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ $k.peer.service.type }}
+  selector:
+    {{- include "kitsulan.selector" (dict "ctx" $ "component" "kitsunebi") | nindent 4 }}
+  ports:
+    - name: peer-tcp
+      port: {{ $k.peer.service.port }}
+      targetPort: peer-tcp
+      protocol: TCP
+    - name: peer-udp
+      port: {{ $k.peer.service.port }}
+      targetPort: peer-udp
+      protocol: UDP
+{{- end }}

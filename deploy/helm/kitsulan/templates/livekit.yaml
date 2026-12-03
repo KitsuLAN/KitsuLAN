@@ -1,0 +1,133 @@
+{{- define "kitsulan.livekitConfig" -}}
+port: 7880
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+turn:
+  enabled: true
+  udp_port: 3478
+  relay_range_start: 30000
+  relay_range_end: 30099
+webhook:
+  api_key: kitsulan
+  urls:
+    - http://{{ include "kitsulan.serviceHost" (dict "ctx" $ "name" "core") }}:4000/livekit/webhook
+room:
+  auto_create: true
+  empty_timeout: 300
+  departure_timeout: 20
+logging:
+  level: info
+{{- end -}}
+{{- if .Values.livekit.enabled }}
+{{- $fullname := include "kitsulan.fullname" . }}
+{{- $lk := .Values.livekit }}
+# Встроенный LiveKit (Р344, флажок): сеть узла на помеченной машине — WebRTC нужен прямой UDP. Открыть
+# снаружи 7881/TCP, 7882/UDP и 3478/UDP (TURN и свой STUN). Сигналинг — за краем (`/livekit/rtc`), ключ —
+# из Secret инстанса, события звонков — ядру.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullname }}-livekit
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "livekit") | nindent 4 }}
+data:
+  livekit.yaml: |
+    {{- include "kitsulan.livekitConfig" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}-livekit
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "livekit") | nindent 4 }}
+spec:
+  replicas: 1
+  # Порты сети узла заняты старой копией, пока она не ушла.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "kitsulan.selector" (dict "ctx" $ "component" "livekit") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kitsulan.selector" (dict "ctx" $ "component" "livekit") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "kitsulan.livekitConfig" . | sha256sum | trunc 16 }}
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: livekit
+          image: {{ $lk.image }}
+          args:
+            - --config
+            - /etc/livekit/livekit.yaml
+            - --node-ip
+            - $(NODE_IP)
+          env:
+            - name: NODE_IP
+              {{- if $lk.nodeIP }}
+              value: {{ $lk.nodeIP | quote }}
+              {{- else }}
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
+              {{- end }}
+            - name: LIVEKIT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kitsulan.secretName" . }}
+                  key: livekit_api_secret
+            # Ключи LiveKit — `имя: секрет`; имя — kitsulan, как у ядра.
+            - name: LIVEKIT_KEYS
+              value: "kitsulan: $(LIVEKIT_SECRET)"
+          ports:
+            - name: http
+              containerPort: 7880
+            - name: rtc-tcp
+              containerPort: 7881
+            - name: rtc-udp
+              containerPort: 7882
+              protocol: UDP
+            - name: turn-udp
+              containerPort: 3478
+              protocol: UDP
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          resources:
+            {{- toYaml $lk.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/livekit
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $fullname }}-livekit
+      {{- with $lk.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $lk.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $fullname }}-livekit
+  labels:
+    {{- include "kitsulan.componentLabels" (dict "ctx" $ "component" "livekit") | nindent 4 }}
+spec:
+  selector:
+    {{- include "kitsulan.selector" (dict "ctx" $ "component" "livekit") | nindent 4 }}
+  ports:
+    - name: http
+      port: 7880
+      targetPort: http
+{{- end }}

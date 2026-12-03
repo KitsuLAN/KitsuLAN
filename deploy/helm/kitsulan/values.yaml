@@ -1,0 +1,194 @@
+# KitsuLAN в Kubernetes (Р344). Разбор настроек — deploy/README.md, «Kubernetes (Helm)».
+
+# Имя сервера: адрес для клиентов — https://<host>. Обязательно.
+host: ""
+# Адрес сервера целиком, если он не https://<host> — например, проверка через port-forward
+# (http://localhost:8080). Пусто — https://<host>.
+publicUrl: ""
+# Ещё адреса страниц, с которых ходят к серверу (Passkey, CORS Kitsunebi), через запятую.
+extraOrigins: ""
+# Домен кластера — для полных имён служб (край и узлы ядра ищут друг друга по DNS).
+clusterDomain: cluster.local
+
+# Образы: <registry>/<repository>:<tag>. Собрать и отправить — deploy/build.sh --push <реестр>.
+image:
+  registry: ""
+  # Пусто — appVersion чарта.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Секреты инстанса: ключ инстанса (Ed25519, 32 байта — `instance_ed25519`), `secret_key_base`,
+# `cluster_cookie` и `livekit_api_secret`. Чарт создаёт их сам при установке и сохраняет при обновлениях;
+# свой Secret с теми же ключами — existingSecret (перенос с Compose: ключ — файл data/instance_ed25519).
+secrets:
+  existingSecret: ""
+
+core:
+  image:
+    repository: kitsulan-core
+  # Копии ядра — один кластер (Р342): сообщества делятся между копиями, любая принимает любой запрос.
+  replicas: 2
+  # Роли копий (`gateway`, `places`) и вес — пусто: обе роли, вес по ядрам и памяти.
+  roles: ""
+  weight: ""
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  # Мягкое разнесение копий по узлам кластера.
+  spreadAcrossNodes: true
+  # Метрики Prometheus (`/metrics`, Р339) на этом порту и ServiceMonitor (prometheus-operator).
+  metrics:
+    port: 9568
+    serviceMonitor:
+      enabled: false
+      interval: 30s
+  # Дополнительные переменные окружения ядра (KITSULAN_TIME_SOURCES и прочие из deploy/README.md).
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Миграции базы (Р344): с внешней базой — Job-хук перед установкой и обновлением; со встроенным Postgres
+# (postgresql.enabled) — init-контейнер копий ядра (Ecto берёт блокировку: одновременный запуск безопасен).
+migrations:
+  activeDeadlineSeconds: 600
+  resources: {}
+
+# База — внешняя (CloudNativePG и т. п.), Postgres 18 с расширением pg_search (ParadeDB). Две роли (Р314):
+# владелец базы — миграции; рабочая роль kitsulan_app — ядро. Логин и пароль каждой — из своего Secret.
+# Пароли должны годиться для адреса (буквы и цифры — как у CNPG по умолчанию).
+externalDatabase:
+  host: ""
+  port: 5432
+  database: kitsulan
+  owner:
+    existingSecret: ""
+    usernameKey: username
+    passwordKey: password
+  app:
+    existingSecret: ""
+    usernameKey: username
+    passwordKey: password
+
+# Встроенный Postgres — для кластеров без оператора: StatefulSet на образе KitsuLAN (Postgres 18 с
+# pg_search, deploy/postgres). Пароли создаёт чарт (Secret `<релиз>-postgres`).
+postgresql:
+  enabled: false
+  image:
+    repository: kitsulan-postgres
+  storage:
+    size: 20Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+  nodeSelector: {}
+  tolerations: []
+
+kitsunebi:
+  image:
+    repository: kitsunebi
+  # Одна копия: индекс SQLite — у одного писателя. Том — шарды (без S3), приёмка, кеш и индекс.
+  storage:
+    size: 50Gi
+    storageClass: ""
+  # Шарды в S3 (Р345): корзина, адрес хранилища, ключ — из Secret (`access-key-id`, `secret-access-key`).
+  # Индекс копирует в ту же корзину Litestream из образа узла. Пустой bucket — шарды на томе.
+  s3:
+    bucket: ""
+    endpoint: ""
+    region: us-east-1
+    prefix: ""
+    pathStyle: true
+    existingSecret: ""
+    accessKeyIdKey: access-key-id
+    secretAccessKeyKey: secret-access-key
+    # Сколько байтов кусков держать в корзине (пусто — без предела) и кеш прочитанного на томе (1 ГиБ).
+    budgetBytes: ""
+    cacheBytes: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 2Gi
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  # Пир узла (Ш6д): раздаёт отпущенные копии роем — нужен открытый снаружи порт 6881 TCP и UDP. Работает
+  # рядом с узлом в том же поде. address — внешний `ip:порт` пира для раздающих.
+  peer:
+    enabled: false
+    image:
+      repository: kitsunebi-peer
+    address: ""
+    service:
+      type: LoadBalancer
+      port: 6881
+      annotations: {}
+
+# Край (Ш7б) маршрутизатором за Ingress (Р344): раздаёт веб-клиент из своего образа и разводит пути —
+# `/files/` к Kitsunebi, `/livekit/rtc` к LiveKit, остальное к ядру. TLS — у Ingress.
+edge:
+  image:
+    repository: kitsulan-edge
+  replicas: 2
+  # Чьему X-Forwarded-For верить (Ingress-контроллер), через запятую; пусто — частные сети.
+  trustedNetworks: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+  service:
+    type: ClusterIP
+    port: 8080
+    annotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+ingress:
+  enabled: true
+  className: ""
+  # Файлы идут потоком и большими, шлюз — долгий WebSocket: для ingress-nginx — без предела тела и
+  # буферизации, тайм-ауты по 10 минут. Другие контроллеры эти аннотации пропускают — свои задайте здесь.
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
+  # Secret с сертификатом (или его имя для cert-manager — аннотацию cert-manager.io/cluster-issuer в
+  # annotations); пусто — без TLS на Ingress.
+  tlsSecretName: ""
+
+# Голос. По умолчанию LiveKit в кластере нет: звонки идут на голосовые узлы (Р341) — их добавляют в
+# панели администратора, кластеру не нужно открывать ни одного UDP-порта. Встроенный LiveKit — флажком:
+# сеть узла (hostNetwork) на помеченной машине с публичным адресом; открыть 7881/TCP, 7882/UDP, 3478/UDP.
+livekit:
+  enabled: false
+  image: livekit/livekit-server:v1.13.11
+  # Адрес машины для медиа (публичный); пусто — адрес узла Kubernetes (status.hostIP).
+  nodeIP: ""
+  # Машина для LiveKit: метка узла, например {kitsulan.org/voice: "true"}.
+  nodeSelector: {}
+  tolerations: []
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+
+# Учётная запись службы и контекст безопасности подов.
+serviceAccount:
+  create: true
+  name: ""
+podAnnotations: {}
