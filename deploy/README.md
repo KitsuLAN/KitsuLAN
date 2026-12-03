@@ -357,8 +357,14 @@ docker compose -f deploy/compose.yaml -f deploy/compose.cluster.yaml up -d
   — headless Service. Имя узла — `kitsulan@<адрес>`: адрес — `KITSULAN_NODE_HOST` (в Kubernetes — IP
   пода из downward API), иначе первый адрес машины. Между машинами открыть 4369/TCP (EPMD) и
   9100–9109/TCP.
-- **Число копий** — `KITSULAN_CORE_REPLICAS` (по умолчанию 3), порты на `127.0.0.1` хоста — с
-  `KITSULAN_PORT` по `KITSULAN_PORT_LAST`.
+- **Число копий** — `KITSULAN_CORE_REPLICAS` (по умолчанию 3). **Порт на `127.0.0.1` хоста**
+  (`KITSULAN_PORT`, для администратора и разработки) — один на кластер, у балансировщика `core-lb` (Р349):
+  запросы и WebSocket уходят на любую копию. Своих портов у копий нет — диапазон Docker раздавал бы их
+  заново при каждом запуске. Отдельная копия — через `docker compose exec`:
+
+  ```bash
+  docker compose -f deploy/compose.yaml -f deploy/compose.cluster.yaml exec --index 2 core curl -s localhost:4000/readyz
+  ```
 - **Вес** — доля сообществ копии: по умолчанию меньшее из ядер и гигабайт памяти (в контейнере — его
   пределы), `KITSULAN_NODE_WEIGHT` — вручную. Плата на 1 ГБ берёт меньше сообществ, чем сервер.
 - **Роли** — `KITSULAN_NODE_ROLES`: `gateway` (соединения клиентов) и `places` (сообщества и личные

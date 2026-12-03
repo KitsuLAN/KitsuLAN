@@ -9,6 +9,9 @@
 # службы `core` (DNSCluster), номер узла Snowflake каждая берёт арендой в базе, ключи — общие в томе
 # `core`. Край раздаёт запросы на все копии. На разных машинах — тот же образ с KITSULAN_NODE_HOST и
 # открытыми между машинами 4369/TCP и 9100–9109/TCP (deploy/README.md, «Кластер ядра»).
+#
+# Порт на 127.0.0.1 хоста (KITSULAN_PORT, для администратора и разработки) — один на кластер, у балансировщика
+# `core-lb` (Р349); отдельная копия — `docker compose exec`.
 
 services:
   core:
@@ -19,6 +22,21 @@ services:
       DNS_CLUSTER_QUERY: core
       # Номер узла — аренда в базе, а не общий для всех копий.
       KITSULAN_NODE_ID: ""
-    # Каждой копии — свой порт на 127.0.0.1 хоста (для администратора), по порядку с KITSULAN_PORT.
-    ports: !override
-      - "127.0.0.1:${KITSULAN_PORT:-4000}-${KITSULAN_PORT_LAST:-4009}:4000"
+    # Своих портов на хосте у копий нет (Р349): диапазон Docker раздаёт их заново при каждом запуске.
+    ports: !reset []
+
+  # Порт кластера на 127.0.0.1 хоста (Р349): запросы и WebSocket — на любую копию (deploy/cluster/core-lb.conf).
+  core-lb:
+    image: docker.angie.software/angie:1.12.6-minimal
+    volumes:
+      - ./cluster/core-lb.conf:/etc/angie/angie.conf:ro
+    ports:
+      - "127.0.0.1:${KITSULAN_PORT:-4000}:4000"
+    depends_on:
+      - core
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
