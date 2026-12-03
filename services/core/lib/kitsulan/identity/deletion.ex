@@ -148,6 +148,9 @@ defmodule Kitsulan.Identity.Deletion do
         for table <- @personal,
             do: Repo.delete_all(from(r in table, where: field(r, :user_id) == ^user.id))
 
+        # Короткие ссылки человека (Р340) уходят вместе с ним.
+        Repo.delete_all(from(l in "short_links", where: l.author_id == ^user.id))
+
         # Прочитанное рабочая роль ядра не пишет — функцией базы (Р314).
         Repo.query!("SELECT forget_read_states($1)", [user.id])
 

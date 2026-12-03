@@ -687,6 +687,17 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp from_proto(map, value),
     do: Enum.find_value(map, fn {atom, proto} -> if proto == value, do: atom end)
 
+  @doc "Короткая ссылка (Р340): свой путь или чужой адрес — `oneof target`."
+  def short_link(%Kitsulan.ShortLinks.ShortLink{} = link) do
+    %Kitsulan.Link.V1.ShortLink{
+      code: link.code,
+      target: if(link.external, do: {:url, link.target}, else: {:path, link.target}),
+      author_id: link.author_id,
+      created_at_ms: to_ms(link.inserted_at),
+      expires_at_ms: to_ms(link.expires_at)
+    }
+  end
+
   def to_ms(nil), do: 0
   def to_ms(%DateTime{} = at), do: DateTime.to_unix(at, :millisecond)
 end

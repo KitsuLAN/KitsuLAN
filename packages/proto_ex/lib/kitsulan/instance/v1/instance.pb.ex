@@ -241,6 +241,7 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
     json_name: "publicImages"
 
   field :public_files, 13, type: :bool, json_name: "publicFiles"
+  field :external_short_links, 14, type: :bool, json_name: "externalShortLinks"
 end
 
 defmodule Kitsulan.Instance.V1.SetupInstanceRequest do

@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+// Короткие ссылки (Р337, Р340): `https://<инстанс>/s/<код>`. Код — 8 знаков без
+// похожих (алфавит кодов входа), регистр не важен.
+//
+// Цель — свой адрес инстанса (путь: сообщение, канал, приглашение) или чужой
+// сайт (`http`/`https`), если администратор их включил
+// (`GetInstanceInfoResponse.external_short_links`). Свой адрес ядро открывает
+// сразу переадресацией; чужой — всегда страницей-предупреждением с полным
+// адресом, автором и датой, без автоперехода. Клиент разворачивает свои
+// короткие ссылки в сообщениях (`ResolveShortLink`): переход к сообщению,
+// карточка приглашения; о чужом сайте предупреждает по настоящей цели.
+//
+// Создают люди с сессией. Пределы: 30 в час, подряд до 10 (RATE_LIMITED);
+// живых ссылок у человека — до 500 (LIMIT_EXCEEDED, `SHORT_LINK_LIMIT`); та же
+// цель того же человека — та же ссылка. Срок: свои адреса — без срока, чужие —
+// 30 дней. Удаляют автор и администратор инстанса (панель, «Ссылки»).
+// Счётчиков переходов нет.
+package kitsulan.link.v1;
+
+service LinkService {
+  // Короткая ссылка на цель. Та же живая цель того же человека — прежняя
+  // ссылка (`created = false`). Цель не прошла проверку — INVALID_ARGUMENT у
+  // поля `path` или `url`; чужие сайты выключены — FAILED_PRECONDITION
+  // (`EXTERNAL_LINKS_DISABLED`).
+  rpc CreateShortLink(CreateShortLinkRequest) returns (CreateShortLinkResponse);
+  // Куда ведёт ссылка. Нет, удалена или срок вышел — NOT_FOUND. Ничего не
+  // меняет; не чаще 120 в минуту на человека.
+  rpc ResolveShortLink(ResolveShortLinkRequest) returns (ResolveShortLinkResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Свои живые ссылки, новые первыми.
+  rpc ListShortLinks(ListShortLinksRequest) returns (ListShortLinksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Удалить свою ссылку. Нет такой или она чужая — тоже успех: по ответу не
+  // узнать, чья она.
+  rpc DeleteShortLink(DeleteShortLinkRequest) returns (DeleteShortLinkResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message ShortLink {
+  // Код ссылки: 8 знаков, заглавные. Адрес — `<инстанс>/s/<код>`.
+  string code = 1;
+  oneof target {
+    // Свой адрес инстанса: путь от `/` с запросом и якорем, например
+    // `/channels/1/2/3`.
+    string path = 2;
+    // Чужой сайт: полный адрес `http`/`https`.
+    string url = 3;
+  }
+  fixed64 author_id = 4;
+  int64 created_at_ms = 5;
+  // 0 — без срока.
+  int64 expires_at_ms = 6;
+}
+
+message CreateShortLinkRequest {
+  oneof target {
+    // Свой адрес: путь от `/`, без `//` в начале, обратной косой черты и
+    // управляющих знаков, не на `/s/` и `/d/`; до 2048 знаков.
+    string path = 1;
+    // Чужой сайт: `http` или `https`, с именем сервера, без `user:pass@`; до
+    // 2048 знаков.
+    string url = 2;
+  }
+}
+
+message CreateShortLinkResponse {
+  ShortLink link = 1;
+  // false — такая ссылка у человека уже была.
+  bool created = 2;
+}
+
+message ResolveShortLinkRequest {
+  string code = 1;
+}
+
+message ResolveShortLinkResponse {
+  ShortLink link = 1;
+}
+
+message ListShortLinksRequest {}
+
+message ListShortLinksResponse {
+  repeated ShortLink links = 1;
+}
+
+message DeleteShortLinkRequest {
+  string code = 1;
+}
+
+message DeleteShortLinkResponse {}

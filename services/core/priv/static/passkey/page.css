@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Общий вид страниц ядра — страницы ключа доступа (Р331) и страницы ошибки (`KitsulanWeb.ErrorHTML`).
+/* Общий вид страниц ядра — страницы ключа доступа (Р331), ошибки (`KitsulanWeb.ErrorHTML`) и
+   предупреждения короткой ссылки (`KitsulanWeb.LinkHTML`, Р340).
    Цвета — как у клиента KitsuLAN (`color-system.css`): фон, текст и бренд. Файл лежит под `/passkey/`:
    шлюз отдаёт ядру только свои пути (`deploy/edge/angie.conf.in`), остальные — веб-клиенту. */
 :root {
@@ -96,6 +97,28 @@ button,
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+}
+
+/* Вторая кнопка — «Не переходить» и подобные: без заливки. */
+.button.secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-weight: 500;
+}
+
+/* Полный адрес чужого сайта: целиком, с переносом где угодно. */
+.target {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.target strong {
+  font-weight: 700;
 }
 
 button:disabled {

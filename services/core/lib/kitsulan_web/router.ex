@@ -75,6 +75,7 @@ defmodule KitsulanWeb.Router do
     pipe_through :link_page
 
     get "/d/:code", LinkController, :code
+    get "/s/:code", LinkController, :short
   end
 
   # Служебное: жив ли инстанс и какая это сборка; готов ли он работать (Ш9б).
@@ -101,6 +102,7 @@ defmodule KitsulanWeb.Router do
       KitsulanWeb.Rpc.GuildService,
       KitsulanWeb.Rpc.MessageService,
       KitsulanWeb.Rpc.ReleaseService,
+      KitsulanWeb.Rpc.LinkService,
       KitsulanWeb.Rpc.SettingsService,
       KitsulanWeb.Rpc.RelationshipService,
       KitsulanWeb.Rpc.DirectService,

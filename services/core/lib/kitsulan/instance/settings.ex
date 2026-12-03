@@ -43,6 +43,9 @@ defmodule Kitsulan.Instance.Settings do
     # Публичные файлы (Р307): каналы «Релизы» сообществ публикуют файлы, читаемые без входа.
     field :public_files, :boolean, default: false
 
+    # Короткие ссылки на чужие сайты (Р340); на свои адреса — всегда.
+    field :external_short_links, :boolean, default: false
+
     # Потолки голоса и видео (Ш7г, Р323): бит/с, людей (0 — без предела), точки, кадры/с.
     field :max_voice_bitrate, :integer, default: 128_000
     field :max_voice_participants, :integer, default: 0

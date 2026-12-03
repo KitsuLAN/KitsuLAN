@@ -115,6 +115,7 @@ defmodule Kitsulan.Error do
     :admin_totp_required,
     :node_copy_gone,
     :release_message_locked,
+    :external_links_disabled,
     # Пределы
     :message_too_long,
     :file_too_large,
@@ -127,6 +128,7 @@ defmodule Kitsulan.Error do
     :sticker_limit,
     :file_quota,
     :settings_too_large,
+    :short_link_limit,
     # Частота
     :too_frequent,
     :too_many_attempts,

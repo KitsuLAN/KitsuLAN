@@ -110,7 +110,8 @@ defmodule Kitsulan.Instance do
       static_url: Application.get_env(:kitsulan, :static_url, ""),
       files_url: Kitsulan.Files.url() || "",
       voice: Kitsulan.Voice.enabled?(),
-      public_files: settings.public_files and Kitsulan.Files.url() != nil
+      public_files: settings.public_files and Kitsulan.Files.url() != nil,
+      external_short_links: settings.external_short_links
     }
   end
 

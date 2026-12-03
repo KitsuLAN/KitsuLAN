@@ -8,13 +8,19 @@ defmodule KitsulanWeb.LinkController do
   его вводят: `/login?handoff=1&code=…` веб-клиента или `/passkey?relay=…` ядра. Код не найден, срок
   вышел или он уже решён — страница «Страницы нет». Сессия не нужна: у нового устройства её ещё нет.
 
+  `GET /s/<код>` — общая короткая ссылка (`Kitsulan.ShortLinks`). Свой адрес инстанса — сразу
+  переадресация на путь (это не открытая переадресация: путь свой). Чужой сайт — всегда страница-
+  предупреждение (`KitsulanWeb.LinkHTML`): кто и когда создал, имя сайта и полный адрес, «Перейти» и
+  «Не переходить», без автоперехода. Нет ссылки, удалена или срок вышел — «Страницы нет».
+
   Открытие — не больше 60 в минуту на адрес (`link_open`), против перебора.
   """
 
   use KitsulanWeb, :controller
 
-  alias Kitsulan.Error
+  alias Kitsulan.{Error, Instance, ShortLinks}
   alias Kitsulan.Identity.{Handoff, PasskeyRelays, ShortCode}
+  alias KitsulanWeb.PageLang
   alias KitsulanWeb.Rpc.Limits
 
   def code(conn, %{"code" => code}) do
@@ -32,13 +38,40 @@ defmodule KitsulanWeb.LinkController do
       end
     else
       {:error, :limited, retry_after_ms} ->
-        conn
-        |> put_resp_header("retry-after", Integer.to_string(div(retry_after_ms + 999, 1000)))
-        |> error_page(429)
+        limited(conn, retry_after_ms)
 
       :error ->
         error_page(conn, 404)
     end
+  end
+
+  def short(conn, %{"code" => code}) do
+    with :ok <- limit(conn),
+         {:ok, link, author} <- ShortLinks.resolve_with_author(code) do
+      if link.external do
+        conn
+        |> put_resp_header("cache-control", "no-store")
+        |> put_view(html: KitsulanWeb.LinkHTML)
+        |> render(:show,
+          lang: PageLang.from_conn(conn),
+          instance: Instance.settings().name,
+          url: link.target,
+          author: author,
+          created_at: link.inserted_at
+        )
+      else
+        go(conn, link.target)
+      end
+    else
+      {:error, :limited, retry_after_ms} -> limited(conn, retry_after_ms)
+      {:error, %Error{}} -> error_page(conn, 404)
+    end
+  end
+
+  defp limited(conn, retry_after_ms) do
+    conn
+    |> put_resp_header("retry-after", Integer.to_string(div(retry_after_ms + 999, 1000)))
+    |> error_page(429)
   end
 
   defp limit(conn) do
@@ -48,7 +81,7 @@ defmodule KitsulanWeb.LinkController do
     end
   end
 
-  # Переадресация внутри своего адреса: ссылка — с кода, страница — та, что его ждёт.
+  # Переадресация внутри своего адреса: путь — свой, проверен при создании (`ShortLinks.check_target/1`).
   defp go(conn, path) do
     conn
     |> put_resp_header("cache-control", "no-store")
