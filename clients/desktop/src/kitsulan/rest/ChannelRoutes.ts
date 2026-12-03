@@ -5,7 +5,8 @@
 import Permission from '@app/features/permissions/state/Permission';
 import {corePermissions} from '@app/kitsulan/gateway/translate/Common';
 import {guildChannel} from '@app/kitsulan/gateway/translate/Guild';
-import {snowflake} from '@app/kitsulan/rest/Convert';
+import {currentVoiceNodes} from '@app/kitsulan/instance/InstanceVoice';
+import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {
 	type BridgeGateway,
 	type BridgeRequest,
@@ -137,6 +138,8 @@ const UPDATE_FIELDS = new Set([
 	'user_limit',
 	// Сквозное шифрование звонков голосового канала (Ш7д, Р326): поле формы KitsuLAN.
 	'kitsulan_e2ee',
+	// Регион голосового канала — узел звонков (Р341).
+	'rtc_region',
 ]);
 
 /** Флаг шифрования звонков голосового канала (Ш7д): только у голосового и только смена. */
@@ -146,6 +149,30 @@ function e2eeOf(request: BridgeRequest, kind: ChannelKind, body: Body, current: 
 	if (typeof value !== 'boolean') throw invalidField(request, 'kitsulan_e2ee');
 	if (kind !== ChannelKind.VOICE) throw notSupported(request, 'шифрование звонков не голосового канала');
 	return value === current ? {} : {e2ee: value};
+}
+
+/**
+ * Регион голосового канала — узел звонков (Р341): id узла строкой, `null` — «Автоматически»; только у
+ * голосового и только смена.
+ */
+function voiceNodeOf(request: BridgeRequest, kind: ChannelKind, body: Body, current: bigint): {voiceNode?: bigint} {
+	if (!('rtc_region' in body)) return {};
+	const value = body.rtc_region;
+	if (value !== null && typeof value !== 'string') throw invalidField(request, 'rtc_region');
+	const voiceNode = value === null || value === '' ? 0n : snowflake(value);
+	if (voiceNode === current) return {};
+	if (kind !== ChannelKind.VOICE) throw notSupported(request, 'регион не голосового канала');
+	return {voiceNode};
+}
+
+/**
+ * Регионы голосового канала для Fluxer (`/channels/:id/rtc-regions`, Р341): голосовые узлы инстанса;
+ * узлы «только зашифрованные звонки» — только каналу с шифрованием, иначе ядро их не примет.
+ */
+function rtcRegionsOf(channel: Channel): Array<{id: string; name: string; emoji: string}> {
+	return currentVoiceNodes()
+		.filter((node) => channel.e2ee || !node.e2eeOnly)
+		.map((node) => ({id: id(node.nodeId), name: node.name, emoji: node.emoji}));
 }
 
 /** Битрейт и предел голосового канала из тела Fluxer; у других каналов и без изменений — ничего. */
@@ -255,6 +282,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			...('rate_limit_per_user' in body && {slowmodeMs: slowmodeMs(request, body.rate_limit_per_user)}),
 			...voiceLimitsOf(request, channel.kind, body, channel),
 			...e2eeOf(request, channel.kind, body, channel.e2ee),
+			...voiceNodeOf(request, channel.kind, body, channel.voiceNode),
 		};
 		const nsfw = 'nsfw_override' in body ? nsfwOf(request, channel.kind, body.nsfw_override) : undefined;
 		let updated = channel;
@@ -274,6 +302,13 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			updated = response.channel ?? updated;
 		}
 		return guildChannel(updated, parent, undefined);
+	}),
+
+	/** Регионы голосового канала — голосовые узлы инстанса (Р341). */
+	route('GET', '/channels/:channel_id/rtc-regions', async (request) => {
+		const gateway = requireGateway(request);
+		const {channel} = knownChannel(request, gateway, snowflake(request.params.channel_id));
+		return rtcRegionsOf(channel);
 	}),
 
 	route('DELETE', '/channels/:channel_id', async (request) => {

@@ -500,7 +500,12 @@ class VoiceEngineV2AppConnectionHostAdapter extends Store {
 		}
 		const resolvedChannelId = decision.resolvedChannelId;
 		this.clearVoiceServerTimeout();
-		let previousRoom = connected && existingRoom ? existingRoom : null;
+		// KitsuLAN: звонок переехал на другой узел (Р341), пока комната переподключалась к упавшему: новый
+		// адрес того же канала заменяет и её — иначе, сдавшись, она уронит уже новое подключение (менеджер
+		// переподключения зайдёт в канал заново).
+		const movedFromFailedNode =
+			!connected && existingRoom !== null && !isChannelMove && !!endpoint && endpoint !== currentEndpoint;
+		let previousRoom = (connected || movedFromFailedNode) && existingRoom ? existingRoom : null;
 		let shouldStopPreviousRoomTracks = true;
 		if (previousRoom) {
 			shouldStopPreviousRoomTracks = isChannelMove || onBeforeReconnect?.(isChannelMove, previousRoom) !== true;

@@ -138,10 +138,11 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 	const channel = Channels.getChannel(channelId);
 	const guildId = channel?.guildId ?? null;
 	const guild = guildId ? Guilds.getGuild(guildId) : null;
-	// KitsuLAN: регионов голоса нет — узел LiveKit один (Capabilities.voiceRegions).
+	// KitsuLAN: регион — голосовой узел (Р341, Capabilities.voiceRegions); закрепляет тот, у кого есть
+	// `manage_channels`: отдельного права на регион у ядра нет.
 	const canUpdateRtcRegion =
 		KitsulanCapabilities.voiceRegions && guildId !== null
-			? Permission.can(Permissions.UPDATE_RTC_REGION, {guildId, channelId})
+			? Permission.can(Permissions.MANAGE_CHANNELS, {guildId, channelId})
 			: false;
 	const canManageChannel = guildId !== null ? Permission.can(Permissions.MANAGE_CHANNELS, {guildId, channelId}) : false;
 	const isVoiceChannel = channel != null && isGuildVoiceLikeChannelType(channel.type);
