@@ -116,6 +116,23 @@ fn passkey_cancel(bridge: State<'_, passkey::Bridge>) {
     bridge.cancel();
 }
 
+/// Итог замеров клиента (Р333, профилирующая сборка): строка JSON дописывается в файл
+/// `KITSULAN_PERF_OUT`; без переменной окружения команда ничего не делает.
+#[tauri::command]
+fn perf_report(json: String) {
+    let Some(path) = std::env::var_os("KITSULAN_PERF_OUT") else {
+        return;
+    };
+    use std::io::Write;
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = writeln!(file, "{}", json.replace('\n', " "));
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -132,6 +149,7 @@ fn main() {
             passkey_ceremony,
             passkey_reopen,
             passkey_cancel,
+            perf_report,
         ])
         .on_window_event(|window, event| {
             // Вернулись из Системных настроек — вдруг разрешение уже дали.

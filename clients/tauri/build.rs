@@ -13,6 +13,7 @@ fn main() {
             "passkey_ceremony",
             "passkey_reopen",
             "passkey_cancel",
+            "perf_report",
         ]),
     ))
     .expect("tauri-build");

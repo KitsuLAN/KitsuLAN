@@ -672,6 +672,9 @@ export default () => {
 	const linguiSwcPlugin = getLinguiSwcPluginConfig();
 	const buildInfo = resolveBuildInfo();
 	const kitsulanClientBuild = resolveKitsulanClientBuild();
+	// KitsuLAN: профилирующая сборка для замеров клиента (Р333) — `react-dom/profiling`, `<Profiler>` вокруг
+	// корня и сборщик метрик `window.__kitsulanPerf` (`src/kitsulan/perf`). Обычные сборки не затронуты.
+	const isKitsulanProfile = process.env.KITSULAN_PROFILE === '1';
 	const assetBaseUrl = isDesktopRenderer ? undefined : envString('PUBLIC_ASSET_BASE_URL');
 	const staticCdnEndpoint = isDesktopRenderer
 		? ''
@@ -728,6 +731,8 @@ export default () => {
 		ignoreWarnings: [isAcceptedCssOrderConflict],
 		resolve: {
 			alias: {
+				// KitsuLAN: профилирующая сборка для замеров (Р333): `<Profiler>` React работает и в продакшн-сборке.
+				...(isKitsulanProfile ? {'react-dom/client$': 'react-dom/profiling'} : {}),
 				...resolveArboriumWasmAliases(),
 				'@arborium/arborium/arborium_host_bg.wasm': path.resolve(
 					ROOT_DIR,
@@ -1059,6 +1064,7 @@ export default () => {
 				'import.meta.env.BUILD_VERSION': JSON.stringify(buildInfo.version),
 				'import.meta.env.BUILD_CHANNEL': JSON.stringify(buildInfo.channel),
 				'import.meta.env.KITSULAN_CLIENT_BUILD': JSON.stringify(kitsulanClientBuild),
+				'import.meta.env.KITSULAN_PROFILE': JSON.stringify(isKitsulanProfile),
 			}),
 			{
 				apply(compiler) {
@@ -1331,8 +1337,9 @@ export default () => {
 			minimizer: [
 				new SwcJsMinimizerRspackPlugin({
 					minimizerOptions: {
-						compress: true,
-						mangle: true,
+						// KitsuLAN: в профилирующей сборке (Р333) имена функций и классов остаются — разбивка по компонентам.
+						compress: isKitsulanProfile ? {keep_fnames: true, keep_classnames: true} : true,
+						mangle: isKitsulanProfile ? {keep_fnames: true, keep_classnames: true} : true,
 						format: {
 							comments: false,
 							asciiOnly: isDesktopRenderer,
