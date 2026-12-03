@@ -274,11 +274,71 @@ defmodule Kitsulan.Cluster do
 
     def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
+    @doc "Выйти из кластера заранее — перед остановкой узла (`Kitsulan.Cluster.Drain`, Р343)."
+    def leave, do: GenServer.call(__MODULE__, :leave)
+
     @impl true
     def init(nil) do
       group = {:member, Kitsulan.Cluster.roles(), Kitsulan.Cluster.weight()}
       :ok = :pg.join(:kitsulan_cluster, group, self())
+      {:ok, group}
+    end
+
+    @impl true
+    def handle_call(:leave, _from, group) do
+      :pg.leave(:kitsulan_cluster, group, self())
+      {:reply, :ok, group}
+    end
+  end
+
+  defmodule Drain do
+    @moduledoc """
+    Плавная остановка узла (Р343): последний процесс дерева приложения — при остановке (SIGTERM,
+    `docker stop`, раскатка в Kubernetes) уходит первым. Узел выходит из кластера, и остальные
+    забирают его места — свои процессы мест он отпускает сам (`Kitsulan.Cluster.Places.Handoff`);
+    клиентам — кадр `Reconnect` с разбросом паузы: они переподключаются к другим узлам сразу, а не
+    по пропущенному пульсу, и не все разом. Сессии шлюза узла не переезжают: на другом узле клиент
+    получит отказ в Resume и быстро синхронизируется заново.
+    """
+    use GenServer
+
+    require Logger
+
+    @settle_ms 1_000
+    @spread_ms 3_000
+    @flush_ms 500
+
+    def child_spec(arg),
+      do: %{id: __MODULE__, start: {__MODULE__, :start_link, [arg]}, shutdown: 10_000}
+
+    def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+
+    @impl true
+    def init(nil) do
+      Process.flag(:trap_exit, true)
       {:ok, nil}
+    end
+
+    @impl true
+    def terminate(_reason, _state) do
+      if Kitsulan.Cluster.others() != [] do
+        Kitsulan.Cluster.Member.leave()
+        Process.sleep(@settle_ms)
+      end
+
+      connections =
+        KitsulanWeb.Gateway.Connections
+        |> Registry.select([{{:_, :"$1", :_}, [], [:"$1"]}])
+        |> Enum.uniq()
+
+      for pid <- connections, do: send(pid, {:drain, :rand.uniform(@spread_ms)})
+
+      if connections != [] do
+        Logger.info("узел останавливается: #{length(connections)} соединений переподключатся")
+        Process.sleep(@flush_ms)
+      end
+
+      :ok
     end
   end
 end

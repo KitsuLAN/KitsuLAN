@@ -200,6 +200,12 @@ defmodule KitsulanWeb.Gateway.Connection do
   def handle_info({:push, frame}, state), do: {:push, {:binary, frame}, state}
   def handle_info({:close, code, reason}, state), do: close(code, reason, state)
 
+  # Узел останавливается (`Kitsulan.Cluster.Drain`, Р343): клиенту — переподключиться через паузу.
+  def handle_info({:drain, delay_ms}, state) do
+    {:stop, :normal, {4000, "узел останавливается"},
+     [{:binary, Wire.encode(Wire.reconnect(delay_ms))}], state}
+  end
+
   def handle_info({:DOWN, ref, :process, _pid, _reason}, %{session_ref: ref} = state),
     do: close(4000, "сессия завершена", state)
 
