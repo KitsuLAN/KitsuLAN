@@ -23,8 +23,9 @@ http {
                     '$status $body_bytes_sent $request_time';
     access_log /dev/stdout edge;
 
-    # Службы Compose перерешиваются: контейнер, пересозданный с новым адресом, не ломает край.
-    resolver 127.0.0.11 valid=10s ipv6=off;
+    # Службы перерешиваются: контейнер, пересозданный с новым адресом, не ломает край. DNS — из
+    # /etc/resolv.conf (в Compose — 127.0.0.11).
+    resolver @RESOLVER@ valid=10s ipv6=off;
     resolver_timeout 5s;
 
     # Сигналинг LiveKit несёт SDP и токен в строке запроса.
@@ -74,138 +75,16 @@ http {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
 
-        set $core http://core:4000;
-        set $kitsunebi http://kitsunebi:4200;
-        set $livekit http://livekit:7880;
+        set $core http://@CORE@;
+        set $kitsunebi http://@KITSUNEBI@;
+        set $livekit http://@LIVEKIT@;
 
-        # Ядро: команды `/rpc`, шлюз `/gateway` (WebSocket), здоровье, картинки эмодзи Twemoji, свои
-        # эмодзи и стикеры по id (Р292: переадресация на файл в Kitsunebi).
-        location /rpc/ {
-            proxy_pass $core;
-            proxy_read_timeout 300s;
-        }
-
-        location = /gateway {
-            proxy_pass $core;
-            proxy_read_timeout 300s;
-        }
-
-        location = /health {
-            proxy_pass $core;
-        }
-
-        location /emoji/ {
-            proxy_pass $core;
-        }
-
-        location /emojis/ {
-            proxy_pass $core;
-        }
-
-        location /stickers/ {
-            proxy_pass $core;
-        }
-
-        # Панель администратора (Р298): страницы, стили и WebSocket LiveView (`/admin/live`) — к ядру.
-        location = /admin {
-            proxy_pass $core;
-        }
-
-        location /admin/ {
-            proxy_pass $core;
-            proxy_read_timeout 300s;
-        }
-
-        # Страница ключа доступа для приложения Tauri (Р331) и её скрипт и стили — к ядру, а не
-        # страницам веб-клиента.
-        location = /passkey {
-            proxy_pass $core;
-        }
-
-        location /passkey/ {
-            proxy_pass $core;
-        }
-
-        # Короткие ссылки (Р340): коды входа и ключа `/d/…` и общие `/s/…` — ядро переадресует или
-        # покажет страницу-предупреждение.
-        location /d/ {
-            proxy_pass $core;
-        }
-
-        location /s/ {
-            proxy_pass $core;
-        }
-
-        # Готовность ядра (Ш9б) пишет в базу — только изнутри: Compose и `127.0.0.1` хоста.
-        location = /readyz {
-            return 404;
-        }
-
-        # Веб-клиент (П4): собранный `dist` в /srv/client. Файлы сборки — как есть, с именами по
-        # содержимому — на год; остальные пути — страницы клиента (index.html, без кеша). Сборки нет —
-        # всё, как раньше, к ядру.
-        root /srv/client;
-
-        location /assets/ {
-            expires 1y;
-            try_files $uri =404;
-        }
-
-        # Страница релиза (Р307): свой документ сборки, без кеша. Ядро ей не нужно — указатель и файлы
-        # она берёт с узла за `/files/`.
-        location /r/ {
-            expires -1;
-            try_files /release.html =404;
-        }
-
-        # Страницы и файлы в корне (index.html, manifest.json) — без кеша: новая сборка видна сразу.
-        location / {
-            expires -1;
-            try_files $uri /index.html @core;
-        }
-
-        location @core {
-            proxy_pass $core;
-            proxy_read_timeout 300s;
-        }
-
-        # Статистика и настройки узла Kitsunebi (Р299) — только ядру по внутреннему адресу.
-        location ^~ /files/v1/node/ {
-            return 404;
-        }
-
-        # Файлы — Kitsunebi (Р265): потоком в обе стороны.
-        location /files/ {
-            rewrite ^/files(/.*)$ $1 break;
-            proxy_pass $kitsunebi;
-            proxy_request_buffering off;
-            proxy_buffering off;
-            proxy_read_timeout 600s;
-            proxy_send_timeout 600s;
-        }
-
-        # Вебхук голосовых узлов друзей (Р341): узел шлёт события звонков снаружи. Подпись — ключом
-        # узла, её проверяет ядро; чужая — 401.
-        location = /livekit/webhook {
-            proxy_pass $core;
-        }
-
-        # Сигналинг LiveKit: только `/rtc` (и `/rtc/v1/validate`); Server API — внутри.
-        location /livekit/rtc {
-            rewrite ^/livekit(/rtc.*)$ $1 break;
-            proxy_pass $livekit;
-            proxy_buffering off;
-            proxy_read_timeout 300s;
-        }
-
-        location /livekit/ {
-            return 404;
-        }
+        include /etc/angie/kitsulan-routes.conf;
     }
 }
 
 stream {
-    resolver 127.0.0.11 valid=10s ipv6=off;
+    resolver @RESOLVER@ valid=10s ipv6=off;
 
     map $ssl_preread_server_name $edge_backend {
         hostnames;

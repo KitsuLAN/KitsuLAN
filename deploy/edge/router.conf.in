@@ -1,0 +1,70 @@
+# Край KitsuLAN маршрутизатором за Ingress (Р344, `KITSULAN_TLS=off`): TLS, сертификаты и HTTP/3 — у
+# Ingress кластера, край раздаёт веб-клиент и разводит пути — `/files/` к Kitsunebi, `/livekit/rtc` к
+# LiveKit, остальное к ядру. Так у Ingress одно правило и не нужна перезапись путей, своя у каждого
+# контроллера. Собран `kitsulan-edge` из router.conf.in: строки @…@ подставлены при запуске.
+
+user angie;
+worker_processes 2;
+pid /run/angie/angie.pid;
+error_log /dev/stderr notice;
+
+events {
+    worker_connections 4096;
+}
+
+http {
+    include /etc/angie/mime.types;
+    default_type application/octet-stream;
+    server_tokens off;
+
+    # Токен LiveKit идёт в query (`access_token`): в журнал — путь без query.
+    log_format edge '$remote_addr [$time_local] "$request_method $uri $server_protocol" '
+                    '$status $body_bytes_sent $request_time';
+    access_log /dev/stdout edge;
+
+    # Службы перерешиваются: под, пересозданный с новым адресом, не ломает край. DNS — из
+    # /etc/resolv.conf; имена служб — полные (`…svc.cluster.local`): resolver не знает доменов поиска.
+    resolver @RESOLVER@ valid=10s ipv6=off;
+    resolver_timeout 5s;
+
+    large_client_header_buffers 4 16k;
+    client_max_body_size 0;
+
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        '' close;
+    }
+
+    # Схему знает Ingress (X-Forwarded-Proto); без заголовка — https: край в Kubernetes стоит за TLS, а
+    # ядро иначе отправит запрос на https.
+    map $http_x_forwarded_proto $edge_proto {
+        default $http_x_forwarded_proto;
+        '' https;
+    }
+
+    server {
+        listen @PORT@;
+        listen [::]:@PORT@;
+        server_name _;
+
+        # Адрес клиента — из X-Forwarded-For, который дописал Ingress: справа налево до первого адреса не
+        # из доверенных сетей (KITSULAN_EDGE_TRUSTED).
+@REAL_IP@
+        real_ip_header X-Forwarded-For;
+        real_ip_recursive on;
+
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $edge_proto;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        set $core http://@CORE@;
+        set $kitsunebi http://@KITSUNEBI@;
+        set $livekit http://@LIVEKIT@;
+
+        include /etc/angie/kitsulan-routes.conf;
+    }
+}
