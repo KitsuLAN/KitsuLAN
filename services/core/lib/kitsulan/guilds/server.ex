@@ -319,7 +319,15 @@ defmodule Kitsulan.Guilds.Server do
       # клиента их строками.
       for {_id, list} <- state.lists, do: MemberList.presence(list.pid, user_id, presence)
 
-      {:noreply, schedule_counts(%{state | online: online}), @idle_ms}
+      state = schedule_counts(%{state | online: online})
+
+      # Временный участник (паритет 2.2) ушёл из сети — участие удаляется.
+      state =
+        if status == :offline and state.members[user_id].temporary,
+          do: run_inside(state, {Kitsulan.Guilds.Commands, :remove_temporary, [user_id]}),
+          else: state
+
+      {:noreply, state, @idle_ms}
     else
       {:noreply, state, @idle_ms}
     end
@@ -712,6 +720,14 @@ defmodule Kitsulan.Guilds.Server do
   end
 
   defp schedule_counts(state), do: state
+
+  # Команда изнутри процесса сообщества (не по вызову снаружи) — с рассылкой событий, как `{:run, …}`.
+  defp run_inside(state, command) do
+    case Kitsulan.Command.apply(command, state) do
+      {:ok, _reply, %State{} = new_state, events} -> dispatch(state, new_state, events)
+      {:error, %Error{}} -> state
+    end
+  end
 
   # События — тем подписанным сессиям, кому они видны (Fanout); вступившим —
   # через их PubSub `user:<id>`, ведь их сессии ещё не подписаны.

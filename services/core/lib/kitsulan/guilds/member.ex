@@ -23,6 +23,9 @@ defmodule Kitsulan.Guilds.Member do
     # Заглушён и оглушён модератором во всём сообществе (Ш7, Р256).
     field :voice_mute, :boolean, default: false
     field :voice_deaf, :boolean, default: false
+
+    # Временное членство (паритет 2.2, Р362): удаляют, когда не осталось подключённых сессий; роль — снимает.
+    field :temporary, :boolean, default: false
     field :role_ids, {:array, :any}, virtual: true, default: []
 
     # Тайм-аут до (мс Unix), 0 — нет (паритет 2.2): из `member_timeouts`, `Kitsulan.Guilds.Timeouts`.

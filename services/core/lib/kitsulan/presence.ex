@@ -54,6 +54,13 @@ defmodule Kitsulan.Presence do
     end
   end
 
+  @doc """
+  Есть ли у человека подключённая сессия — на любом узле, невидимка тоже (временное членство, паритет 2.2).
+  Пауза «не в сети» сюда не входит: сессий нет — нет.
+  """
+  @spec connected?(non_neg_integer()) :: boolean()
+  def connected?(user_id), do: sessions(user_id) != []
+
   @doc "Статус пользователя; нет ни одной подключённой сессии — `:offline`."
   @spec status(non_neg_integer()) :: status()
   def status(user_id), do: elem(current(user_id), 0)

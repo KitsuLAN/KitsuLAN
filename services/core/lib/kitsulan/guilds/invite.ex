@@ -13,6 +13,8 @@ defmodule Kitsulan.Guilds.Invite do
     field :expires_at, :utc_datetime_usec
     field :max_uses, :integer, default: 0
     field :uses, :integer, default: 0
+    # Временное членство (паритет 2.2, Р362).
+    field :temporary, :boolean, default: false
     timestamps()
   end
 end

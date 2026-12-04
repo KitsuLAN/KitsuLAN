@@ -480,7 +480,14 @@ defmodule KitsulanWeb.Rpc.GuildService do
 
   def create_invite(%V1.CreateInviteRequest{} = r, ctx) do
     with {:ok, invite} <-
-           Guilds.create_invite(r.guild_id, ctx.user.id, r.channel_id, r.expires_in_s, r.max_uses) do
+           Guilds.create_invite(
+             r.guild_id,
+             ctx.user.id,
+             r.channel_id,
+             r.expires_in_s,
+             r.max_uses,
+             r.temporary
+           ) do
       {:ok, %V1.CreateInviteResponse{invite: Proto.invite(invite)}}
     end
   end

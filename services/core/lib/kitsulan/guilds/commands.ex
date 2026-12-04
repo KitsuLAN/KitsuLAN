@@ -160,6 +160,9 @@ defmodule Kitsulan.Guilds.Commands do
       not Enum.all?(heir_ids, &Map.has_key?(state.members, &1)) ->
         {:error, Error.invalid("heir_ids", "наследник — участник сообщества")}
 
+      Enum.any?(heir_ids, &state.members[&1].temporary) ->
+        {:error, Error.invalid("heir_ids", "временный участник наследником не становится")}
+
       MapSet.size(Heirs.eligible(heir_ids)) != length(heir_ids) ->
         {:error,
          Error.invalid(
@@ -762,8 +765,11 @@ defmodule Kitsulan.Guilds.Commands do
               Timeouts.put!(member.guild_id, member.user_id, until, attrs[:timeout_reason], actor)
           end
 
+          # Роль делает временное участие постоянным (паритет 2.2), как у Fluxer.
+          permanent = if member.temporary and role_ids != [], do: [temporary: false], else: []
+
           Repo.update_all(member_query(member),
-            set: [nickname: nickname, version: version] ++ voice
+            set: [nickname: nickname, version: version] ++ voice ++ permanent
           )
 
           if role_ids != member.role_ids do
@@ -789,6 +795,8 @@ defmodule Kitsulan.Guilds.Commands do
 
       updated =
         if timeout == :keep, do: updated, else: %{updated | timeout_until_ms: timeout}
+
+      updated = if role_ids != [], do: %{updated | temporary: false}, else: updated
 
       extra = if role_ids != member.role_ids, do: [:permissions_changed], else: []
 
@@ -872,6 +880,38 @@ defmodule Kitsulan.Guilds.Commands do
         {:ok, :expired, state, []}
     end
   end
+
+  @doc """
+  Временный участник (паритет 2.2) ушёл из сети: подключённых сессий нет — участие удаляется, как при выходе.
+  Сессия есть (невидимка, другой узел ещё не узнал) или участие уже постоянное — остаётся.
+  """
+  def remove_temporary(%State{} = state, user_id) do
+    case Map.fetch(state.members, user_id) do
+      {:ok, %{temporary: true} = member} ->
+        if Kitsulan.Presence.connected?(user_id) do
+          {:ok, :kept, state, []}
+        else
+          Repo.delete_all(member_query(member))
+          {:ok, :removed, remove_member(state, user_id), [{:member_removed, user_id}]}
+        end
+
+      _ ->
+        {:ok, :kept, state, []}
+    end
+  end
+
+  # Временный инвайт — только с подключённой сессией (паритет 2.2), как у Fluxer.
+  defp temporary_presence(%{temporary: true}, user_id) do
+    if Kitsulan.Presence.connected?(user_id),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:failed_precondition, "временный инвайт — только с подключённой сессией",
+           reason: :temporary_invite_requires_presence
+         )}
+  end
+
+  defp temporary_presence(_invite, _user_id), do: :ok
 
   def kick_member(%State{} = state, actor, user_id) do
     with :ok <- require_guild(state, actor, :kick_members),
@@ -1058,7 +1098,14 @@ defmodule Kitsulan.Guilds.Commands do
 
   # --- Инвайты и вступление ---
 
-  def create_invite(%State{} = state, actor, channel_id, expires_in_s, max_uses) do
+  def create_invite(
+        %State{} = state,
+        actor,
+        channel_id,
+        expires_in_s,
+        max_uses,
+        temporary \\ false
+      ) do
     with :ok <- invite_permission(state, actor, channel_id) do
       invite =
         Repo.insert!(%Invite{
@@ -1068,7 +1115,8 @@ defmodule Kitsulan.Guilds.Commands do
           inviter_id: actor,
           expires_at:
             if(expires_in_s > 0, do: DateTime.add(DateTime.utc_now(), expires_in_s, :second)),
-          max_uses: max_uses
+          max_uses: max_uses,
+          temporary: temporary
         })
 
       {:ok, invite, state, []}
@@ -1157,8 +1205,9 @@ defmodule Kitsulan.Guilds.Commands do
       true ->
         with {:ok, invite} <- usable_invite(state, code),
              :ok <- invites_open(state),
-             :ok <- guild_count_ok(user_id) do
-          admit(state, user_id, fn -> spend_invite!(invite) end)
+             :ok <- guild_count_ok(user_id),
+             :ok <- temporary_presence(invite, user_id) do
+          admit(state, user_id, fn -> spend_invite!(invite) end, invite.temporary)
         end
     end
   end
@@ -1205,11 +1254,11 @@ defmodule Kitsulan.Guilds.Commands do
 
   # Новый участник: членство — в одной транзакции с `also` (трата инвайта), затем
   # события вступления. Общее для инвайта и главной.
-  defp admit(state, user_id, also) do
+  defp admit(state, user_id, also, temporary \\ false) do
     member =
       Repo.transaction(fn ->
         also.()
-        insert_member!(state.guild.id, user_id)
+        insert_member!(state.guild.id, user_id, temporary)
       end)
       |> elem(1)
 
@@ -1230,7 +1279,7 @@ defmodule Kitsulan.Guilds.Commands do
       account_multi
       |> Ecto.Multi.run(:invite, fn _repo, _ -> {:ok, spend_invite!(invite)} end)
       |> Ecto.Multi.run(:member, fn _repo, %{user: user} ->
-        {:ok, insert_member!(state.guild.id, user.id)}
+        {:ok, insert_member!(state.guild.id, user.id, invite.temporary)}
       end)
       |> Repo.transaction()
       |> case do
@@ -1891,11 +1940,12 @@ defmodule Kitsulan.Guilds.Commands do
   # Своё участие — строка потока аккаунта вступившего (Р87); вызывать в
   # транзакции вступления. Отсчёт непрочитанного — от рубежа генератора узла
   # (Р313), а не от часов: id сообщений могут их опережать.
-  defp insert_member!(guild_id, user_id) do
+  defp insert_member!(guild_id, user_id, temporary) do
     member =
       Repo.insert!(%Member{
         guild_id: guild_id,
         user_id: user_id,
+        temporary: temporary,
         joined_at: DateTime.utc_now(),
         joined_id: Kitsulan.Snowflake.fence(),
         version: Account.bump!(user_id)
