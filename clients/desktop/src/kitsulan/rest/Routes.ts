@@ -12,6 +12,7 @@ import {GUILD_ROUTES} from '@app/kitsulan/rest/GuildRoutes';
 import {INVITE_ROUTES} from '@app/kitsulan/rest/InviteRoutes';
 import {MESSAGE_ROUTES} from '@app/kitsulan/rest/MessageRoutes';
 import {NEWS_ROUTES} from '@app/kitsulan/rest/NewsRoutes';
+import {THREAD_ROUTES} from '@app/kitsulan/rest/ThreadRoutes';
 import {NOTIFICATION_ROUTES} from '@app/kitsulan/rest/NotificationRoutes';
 import {PASSKEY_ROUTES} from '@app/kitsulan/rest/PasskeyRoutes';
 import {READ_STATE_ROUTES} from '@app/kitsulan/rest/ReadStateRoutes';
@@ -39,5 +40,6 @@ export const ROUTES: ReadonlyArray<Route> = [
 	...EXPRESSION_ROUTES,
 	...CHANNEL_ROUTES,
 	...NEWS_ROUTES,
+	...THREAD_ROUTES,
 	...INVITE_ROUTES,
 ];

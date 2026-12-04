@@ -69,12 +69,16 @@ defmodule Kitsulan.Messages do
       from s in Stream,
         left_join: c in GuildChannel,
         on: c.id == s.id,
+        left_join: t in Kitsulan.Threads.Thread,
+        on: t.id == s.id,
         where: s.id == ^channel_id,
-        select: {s.kind, c.guild_id, c.deleted_at}
+        select: {s.kind, c.guild_id, c.deleted_at, t.guild_id, t.deleted_at}
 
     case Repo.one(query) do
-      {:direct, _, _} -> {:ok, 0}
-      {:guild, guild_id, nil} -> {:ok, guild_id}
+      {:direct, _, _, _, _} -> {:ok, 0}
+      {:guild, guild_id, nil, _, _} -> {:ok, guild_id}
+      # Ветка (Р360) — у сообщества её канала.
+      {:thread, _, _, guild_id, nil} -> {:ok, guild_id}
       _ -> :none
     end
   end
@@ -351,12 +355,37 @@ defmodule Kitsulan.Messages do
     with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
       base = from m in Message, where: m.channel_id == ^channel_id
       {messages, has_older, has_newer} = page(base, anchor, limit)
+      starter = if has_older, do: nil, else: thread_starter(guild_id, viewer, channel_id)
+
+      # Исходное сообщение ветки (Р360) — со своими людьми, отдельно от страницы.
+      result = batch(guild_id, channel_id, List.wrap(starter) ++ messages, viewer)
 
       {:ok,
-       Map.merge(
-         %{has_older: has_older, has_newer: has_newer},
-         batch(guild_id, channel_id, messages, viewer)
-       )}
+       Map.merge(result, %{
+         has_older: has_older,
+         has_newer: has_newer,
+         messages: if(starter, do: tl(result.messages), else: result.messages),
+         thread_starter: if(starter, do: hd(result.messages))
+       })}
+    end
+  end
+
+  @doc """
+  Исходное сообщение ветки из сообщения (Р360) — в её канале, если `viewer` читает его историю; иначе (не
+  ветка, без сообщения, исходное удалено, истории канала не прочесть) — nil.
+  """
+  @spec thread_starter(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+          Message.t() | nil
+  def thread_starter(0, _viewer, _channel_id), do: nil
+
+  def thread_starter(guild_id, viewer, channel_id) do
+    with %{from_message: true, parent_id: parent_id} <-
+           Repo.get(Kitsulan.Threads.Thread, channel_id),
+         {:ok, _member} <- access(guild_id, viewer, parent_id, [:view_channel, :read_history]),
+         {:ok, message} <- Store.fetch(parent_id, channel_id) do
+      message
+    else
+      _ -> nil
     end
   end
 

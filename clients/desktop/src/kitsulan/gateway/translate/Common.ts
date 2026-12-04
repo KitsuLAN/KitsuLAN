@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Общее для переводчиков: id, время, права.
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {id} from '@app/kitsulan/rest/Convert';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {ThreadPermissionFlags} from '@fluxer/constants/src/ThreadPermissionUtils';
 import {snowflakeToDate} from '@fluxer/snowflake/src/Snowflake';
 import {Permission} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 
@@ -52,6 +54,15 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.SHARE_TORRENTS, Permissions.SHARE_TORRENTS],
 	// Подписки на новостные каналы (Р359).
 	[Permission.MANAGE_WEBHOOKS, Permissions.MANAGE_WEBHOOKS],
+	// Ветки (Р360) — только при включённых ветках: без них права веток Fluxer не показывает.
+	...(KitsulanCapabilities.threads
+		? ([
+				[Permission.MANAGE_THREADS, ThreadPermissionFlags.MANAGE_THREADS],
+				[Permission.CREATE_PUBLIC_THREADS, ThreadPermissionFlags.CREATE_PUBLIC_THREADS],
+				[Permission.CREATE_PRIVATE_THREADS, ThreadPermissionFlags.CREATE_PRIVATE_THREADS],
+				[Permission.SEND_MESSAGES_IN_THREADS, ThreadPermissionFlags.SEND_MESSAGES_IN_THREADS],
+			] as const)
+		: []),
 ];
 
 /** Права Fluxer, у которых есть пара у ядра: только их показывают редакторы ролей и каналов. */

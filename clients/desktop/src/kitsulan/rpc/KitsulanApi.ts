@@ -13,6 +13,7 @@ import {MessageService} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import {RelationshipService} from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
 import {ReleaseService} from '@kitsulan/proto/kitsulan/release/v1/release_pb';
 import {SettingsService} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+import {ThreadService} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 import {VoiceService} from '@kitsulan/proto/kitsulan/voice/v1/voice_pb';
 
 /** Команды одного инстанса: по клиенту на сервис контракта. */
@@ -32,6 +33,8 @@ export interface KitsulanApi {
 	readonly voice: Client<typeof VoiceService>;
 	/** Короткие ссылки `/s/<код>` (Р340). */
 	readonly link: Client<typeof LinkService>;
+	/** Ветки (Р360). */
+	readonly thread: Client<typeof ThreadService>;
 }
 
 /** Адрес ядра → адрес команд: `https://chat.example` → `https://chat.example/rpc`. */
@@ -67,6 +70,7 @@ export function createKitsulanApi(instanceUrl: string, getToken: () => string | 
 		release: createClient(ReleaseService, transport),
 		voice: createClient(VoiceService, transport),
 		link: createClient(LinkService, transport),
+		thread: createClient(ThreadService, transport),
 	};
 }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Что переводчик отдаёт Fluxer (событие его шлюза) и что ему нужно знать сверх кадра.
 
+import type {ChannelWire} from '@app/features/channel/models/Channel';
 import type {ChannelDeletePayload} from '@app/features/channel/events/ChannelDelete';
 import type {ChannelPinsUpdatePayload} from '@app/features/channel/events/ChannelPinsUpdate';
 import type {ChannelUpdatePayload} from '@app/features/channel/events/ChannelUpdate';
@@ -21,6 +22,9 @@ import type {GuildRoleDeletePayload} from '@app/features/guild/events/GuildRoleD
 import type {GuildRoleUpdatePayload} from '@app/features/guild/events/GuildRoleUpdate';
 import type {MessageAckPayload} from '@app/features/messaging/events/MessageAck';
 import type {GatewayCallData} from '@app/features/voice/state/CallStateMachine';
+import type {ThreadDeletePayload, ThreadListSyncPayload} from '@app/features/threads/state/ChannelThreads';
+import type {ThreadMemberListPayload} from '@app/features/threads/state/ThreadRoster';
+import type {ThreadMemberResponse} from '@fluxer/schema/src/domains/channel/ThreadSchemas';
 import type {RelationshipWire} from '@app/features/relationship/models/Relationship';
 import type {UserUpdatePayload} from '@app/features/user/events/UserUpdate';
 import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredentials';
@@ -34,6 +38,7 @@ import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 
 // Формы, которые обработчики Fluxer объявляют у себя, не выставляя наружу.
 
@@ -92,6 +97,15 @@ export interface MessagePinnedData {
 	readonly pinned: boolean;
 }
 
+/** Участники ветки изменились (Р360) — `THREAD_MEMBERS_UPDATE` Fluxer. */
+export interface ThreadMembersUpdateData {
+	readonly id: string;
+	readonly guild_id: string;
+	readonly member_count: number;
+	readonly added_members?: ReadonlyArray<Omit<ThreadMemberResponse, 'member'> & {readonly member?: GuildMemberData}>;
+	readonly removed_member_ids?: ReadonlyArray<string>;
+}
+
 export interface GuildMembersChunkData {
 	readonly guild_id: string;
 	readonly members: ReadonlyArray<GuildMemberData>;
@@ -148,6 +162,14 @@ interface DispatchDataMap {
 	CALL_CREATE: GatewayCallData;
 	CALL_UPDATE: GatewayCallData;
 	CALL_DELETE: {readonly channel_id: string};
+	// Ветки (Р360).
+	THREAD_CREATE: ChannelWire;
+	THREAD_UPDATE: ChannelWire;
+	THREAD_DELETE: ThreadDeletePayload;
+	THREAD_LIST_SYNC: ThreadListSyncPayload;
+	THREAD_MEMBER_UPDATE: ThreadMemberResponse & {guild_id: string};
+	THREAD_MEMBERS_UPDATE: ThreadMembersUpdateData;
+	THREAD_MEMBER_LIST_UPDATE: ThreadMemberListPayload;
 }
 
 /**
@@ -204,6 +226,8 @@ export interface TranslateContext {
 	/** Гильдии, где сессия видела пользователя участником; все они — свои. */
 	memberGuildIds(userId: bigint): ReadonlyArray<bigint>;
 	channel(channelId: bigint): Channel | undefined;
+	/** Ветка, которую сессия видела (Р360): из снимков, событий и ответов команд. */
+	thread(threadId: bigint): Thread | undefined;
 	/** Каналы категории. */
 	children(categoryId: bigint): ReadonlyArray<Channel>;
 	/** Настройки уведомлений гильдии: строка гильдии и строки её каналов. */

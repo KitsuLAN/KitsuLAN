@@ -69,6 +69,9 @@ defmodule KitsulanWeb.Gateway.Session do
     # Гильдии, чьи обновления списка ушли в никуда без соединения: следующая
     # подписка клиента получит все диапазоны заново.
     member_lists_missed: MapSet.new(),
+    # Подписка на ветки сообществ (Р360): guild_id => {active, member_list_thread_ids} — повторить, если
+    # процесс гильдии перезапустился.
+    thread_subs: %{},
     # Голос (Ш7): кого клиенту сказано в голосе — connection_id => {guild_id, user_id};
     # гильдии, чьи голосовые события ушли в никуда без соединения, — после `Resumed`
     # клиент получит их голос заново, с уходами.
@@ -159,6 +162,10 @@ defmodule KitsulanWeb.Gateway.Session do
   def subscribe_member_list(session, guild_id, channel_id, ranges),
     do: GenServer.cast(session, {:member_list, guild_id, channel_id, ranges})
 
+  @doc "`SubscribeThreads` (Р360): ответы — `ThreadListSync` и `ThreadMemberList`."
+  def subscribe_threads(session, guild_id, active, thread_ids),
+    do: GenServer.cast(session, {:threads, guild_id, active, thread_ids})
+
   @doc """
   `UpdateVoiceState` (Ш7): вход, флаги, выход. Ответ — этому соединению: `VoiceServerUpdated`
   или `VoiceRejected`.
@@ -228,14 +235,16 @@ defmodule KitsulanWeb.Gateway.Session do
     account = Map.put(personal(user_id, known.account_version, direct), :version, account_version)
     guilds = Enum.map(snapshots, &{&1, structure_stale?(&1, known), lobby_stale?(&1, known)})
 
-    # Головы и прочитанное всех видимых каналов — пачкой (Р106).
+    # Головы и прочитанное всех видимых каналов и активных веток, где человек участник (Р360), —
+    # пачкой (Р106).
     channels =
       for(
         snapshot <- snapshots,
-        channel <- snapshot.channels,
-        Kitsulan.Guilds.Channel.messages?(channel.kind),
+        id <-
+          for(c <- snapshot.channels, Kitsulan.Guilds.Channel.messages?(c.kind), do: c.id) ++
+            for(view <- snapshot.threads, do: view.thread.id),
         do: %{
-          channel_id: channel.id,
+          channel_id: id,
           guild_id: snapshot.guild.id,
           default_last_read: ReadStates.default_last_read(snapshot.self_member)
         }
@@ -361,6 +370,21 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
+  def handle_cast({:threads, guild_id, active, thread_ids}, state) do
+    if Map.has_key?(state.guilds, guild_id) do
+      GuildServer.subscribe_threads(guild_id, self(), active, thread_ids)
+
+      thread_subs =
+        if active or thread_ids != [],
+          do: Map.put(state.thread_subs, guild_id, {active, thread_ids}),
+          else: Map.delete(state.thread_subs, guild_id)
+
+      {:noreply, %{state | thread_subs: thread_subs}}
+    else
+      {:noreply, state}
+    end
+  end
+
   def handle_cast({:voice, frame}, state) do
     reply =
       cond do
@@ -442,6 +466,15 @@ defmodule KitsulanWeb.Gateway.Session do
       end
 
     emit_all(state, kinds ++ updates)
+  end
+
+  # Ответы подписки на ветки (Р360) — мимолётные: после Resume клиент подписывается заново.
+  def handle_info({:thread_ephemeral, _guild_id, _event}, %{connection: nil} = state),
+    do: {:noreply, state}
+
+  def handle_info({:thread_ephemeral, guild_id, event}, state) do
+    ephemeral(state, Wire.guild_event(event, guild_id, state.user.id))
+    {:noreply, state}
   end
 
   def handle_info({:guild_snapshot, guild_id, snapshot}, state) do
@@ -706,6 +739,10 @@ defmodule KitsulanWeb.Gateway.Session do
         with {:ok, {channel_id, ranges}} <- Map.fetch(state.member_lists, guild_id),
              do: GuildServer.subscribe_member_list(guild_id, self(), channel_id, ranges, true)
 
+        # И ветки (Р360).
+        with {:ok, {active, thread_ids}} <- Map.fetch(state.thread_subs, guild_id),
+             do: GuildServer.subscribe_threads(guild_id, self(), active, thread_ids)
+
         emit(state, Wire.guild_created(Wire.guild_snapshot(snapshot)))
 
       {:error, state} ->
@@ -764,7 +801,8 @@ defmodule KitsulanWeb.Gateway.Session do
           Map.reject(state.voice_sent, fn {_id, {guild, _user}} -> guild == guild_id end),
         voice_stale: MapSet.delete(state.voice_stale, guild_id),
         member_lists: Map.delete(state.member_lists, guild_id),
-        member_lists_missed: MapSet.delete(state.member_lists_missed, guild_id)
+        member_lists_missed: MapSet.delete(state.member_lists_missed, guild_id),
+        thread_subs: Map.delete(state.thread_subs, guild_id)
     }
 
     case Map.pop(state.guilds, guild_id) do

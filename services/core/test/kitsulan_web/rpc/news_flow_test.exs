@@ -290,7 +290,9 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
         conn,
         @guilds,
         "ListChannelFollows",
-        %G.ListChannelFollowsRequest{channel_id: ctx.feed}, token: ctx.owner)
+        %G.ListChannelFollowsRequest{channel_id: ctx.feed},
+        token: ctx.owner
+      )
 
     assert listed.follow_id == f.follow_id
 
@@ -398,7 +400,9 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
         conn,
         @guilds,
         "CreateRole",
-        %G.CreateRoleRequest{guild_id: ctx.source_guild, name: "Модераторы"}, token: ctx.owner)
+        %G.CreateRoleRequest{guild_id: ctx.source_guild, name: "Модераторы"},
+        token: ctx.owner
+      )
 
     file = String.duplicate("a", 64)
     gone = KitsulanWeb.Rpc.FakeNewsNode.gone()

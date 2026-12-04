@@ -117,6 +117,8 @@ defmodule Kitsulan.Error do
     :release_message_locked,
     :external_links_disabled,
     :channel_follows_others,
+    :thread_archived,
+    :thread_locked,
     # Пределы
     :message_too_long,
     :file_too_large,
@@ -131,6 +133,8 @@ defmodule Kitsulan.Error do
     :settings_too_large,
     :short_link_limit,
     :follow_limit,
+    :thread_limit,
+    :thread_member_limit,
     # Частота
     :too_frequent,
     :too_many_attempts,
@@ -145,6 +149,7 @@ defmodule Kitsulan.Error do
     :passkey_exists,
     :totp_enabled,
     :already_following,
+    :thread_exists,
     # Сбои
     :storage_unavailable,
     :disk_low

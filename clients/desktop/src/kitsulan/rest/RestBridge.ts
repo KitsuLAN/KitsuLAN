@@ -12,6 +12,7 @@ import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {MutationResult} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 import {errorText, fieldText} from '@app/kitsulan/ErrorTexts';
 
 /**
@@ -28,6 +29,8 @@ import {errorText, fieldText} from '@app/kitsulan/ErrorTexts';
 export interface BridgeGateway {
 	/** Гильдия канала: 0n — личный канал; undefined — сессия такого канала не знает. */
 	guildOf(channelId: bigint): bigint | undefined;
+	/** Ветка из ответа команды (Р360): сессия узнаёт её раньше события — сообщения в ней найдут сообщество. */
+	threadObserved(thread: Thread): void;
 	translateContext(): TranslateContext;
 	historyLoaded(guildId: bigint, channelId: bigint, pts: bigint): void;
 	/** Nonce ядра для nonce Fluxer: повтор отправки — тот же, иначе новый случайный. */

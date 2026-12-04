@@ -51,6 +51,7 @@ export function guildPartsOf(sync: GuildSync, channelStates: ReadonlyArray<Chann
 		onlineCount: sync.onlineCount,
 		channelStates: channelStates.filter((state) => state.guildId === sync.guildId),
 		voiceStates: sync.voiceStates,
+		threads: sync.threads,
 	};
 }
 

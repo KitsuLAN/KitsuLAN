@@ -22,6 +22,9 @@ defmodule Kitsulan.Message.V1.MessageKind do
   field :MESSAGE_KIND_CALL, 1
   field :MESSAGE_KIND_RELEASE, 2
   field :MESSAGE_KIND_CHANNEL_FOLLOW, 3
+  field :MESSAGE_KIND_THREAD_CREATED, 4
+  field :MESSAGE_KIND_THREAD_MEMBER_ADDED, 5
+  field :MESSAGE_KIND_THREAD_MEMBER_REMOVED, 6
 end
 
 defmodule Kitsulan.Message.V1.SearchScope do
@@ -166,6 +169,24 @@ defmodule Kitsulan.Message.V1.Message do
   field :published, 23, type: :bool
   field :crosspost, 24, type: Kitsulan.Message.V1.CrosspostInfo
   field :follow, 25, type: Kitsulan.Message.V1.ChannelFollowInfo
+  field :thread, 26, type: Kitsulan.Thread.V1.Thread
+  field :thread_notice, 27, type: Kitsulan.Message.V1.ThreadNotice, json_name: "threadNotice"
+end
+
+defmodule Kitsulan.Message.V1.ThreadNotice do
+  @moduledoc """
+  Что случилось с веткой (Р360): создана — в канале ветки, участник добавлен
+  или убран — в самой ветке.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ThreadNotice",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :name, 2, type: :string
+  field :user_id, 3, type: :fixed64, json_name: "userId"
 end
 
 defmodule Kitsulan.Message.V1.TrackedTorrent do
@@ -565,6 +586,7 @@ defmodule Kitsulan.Message.V1.GetHistoryResponse do
   field :has_older, 4, type: :bool, json_name: "hasOlder"
   field :has_newer, 5, type: :bool, json_name: "hasNewer"
   field :state, 6, type: Kitsulan.Message.V1.ChannelState
+  field :thread_starter, 7, type: Kitsulan.Message.V1.Message, json_name: "threadStarter"
 end
 
 defmodule Kitsulan.Message.V1.GetHistoriesRequest do

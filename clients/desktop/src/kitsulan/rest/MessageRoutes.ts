@@ -5,7 +5,7 @@
 import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
 import {knownMessage} from '@app/kitsulan/gateway/MessageWindow';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
-import {wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
+import {threadStarterMessage, wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
 import {fetchTicket, readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
 import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
 import {bytesOfHex, id, snowflake, userPartial} from '@app/kitsulan/rest/Convert';
@@ -345,8 +345,16 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		if (response.state !== undefined) {
 			target.gateway.historyLoaded(target.guildId, target.channelId, response.state.pts);
 		}
-		await ticketsFor(request, response.messages);
-		return wireMessagesNewestFirst(response.messages, response, target.gateway.translateContext());
+		const starter = response.threadStarter;
+		await ticketsFor(request, starter !== undefined ? [...response.messages, starter] : response.messages);
+		const context = target.gateway.translateContext();
+		const messages = wireMessagesNewestFirst(response.messages, response, context);
+		// Ветка из сообщения (Р360), страница дошла до её начала: первым — исходное, как у Fluxer.
+		const thread = context.thread(target.channelId);
+		if (thread?.fromMessage === true && !response.hasOlder) {
+			messages.push(threadStarterMessage(thread, starter, response, context));
+		}
+		return messages;
 	}),
 
 	/**

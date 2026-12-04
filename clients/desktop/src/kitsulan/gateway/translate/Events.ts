@@ -19,6 +19,13 @@ import {
 	voiceState,
 } from '@app/kitsulan/gateway/translate/Guild';
 import {reactionEmoji, wireMessage} from '@app/kitsulan/gateway/translate/Message';
+import {
+	threadChannel,
+	threadMember,
+	threadMemberWithGuild,
+	threadType,
+} from '@app/kitsulan/gateway/translate/Thread';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {blockRelationship} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
 import {
@@ -85,6 +92,95 @@ function channelUpdates(channel: Channel, context: TranslateContext): Array<Disp
 		}
 	}
 	return updates;
+}
+
+/** События веток (Р360) → события Fluxer. */
+function threadEvent(event: Event, context: TranslateContext): Array<Dispatch> {
+	const kind = event.kind;
+	switch (kind.case) {
+		case 'threadCreated': {
+			const thread = kind.value.thread;
+			if (thread === undefined) return [];
+			return [dispatch('THREAD_CREATE', {...threadChannel(thread), newly_created: kind.value.newlyCreated})];
+		}
+		case 'threadUpdated': {
+			const thread = kind.value.thread;
+			return thread !== undefined ? [dispatch('THREAD_UPDATE', threadChannel(thread))] : [];
+		}
+		case 'threadDeleted': {
+			const {guildId, threadId, parentId} = kind.value;
+			const known = context.thread(threadId);
+			return [
+				dispatch('THREAD_DELETE', {
+					id: id(threadId),
+					guild_id: id(guildId),
+					parent_id: id(parentId),
+					type: threadType(known?.kind ?? 0),
+				}),
+			];
+		}
+		case 'threadMemberUpdated': {
+			const member = kind.value.member;
+			if (member === undefined) return [];
+			// Вышел или убрали — у Fluxer это участники ветки без себя.
+			if (member.joinedAtMs === 0n) {
+				const thread = context.thread(member.threadId);
+				return [
+					dispatch('THREAD_MEMBERS_UPDATE', {
+						id: id(member.threadId),
+						guild_id: id(kind.value.guildId),
+						member_count: thread?.memberCount ?? 0,
+						removed_member_ids: [id(member.userId)],
+					}),
+				];
+			}
+			return [dispatch('THREAD_MEMBER_UPDATE', {...threadMember(member), guild_id: id(kind.value.guildId)})];
+		}
+		case 'threadMembersUpdated': {
+			const {guildId, threadId, memberCount, added, removedUserIds} = kind.value;
+			return [
+				dispatch('THREAD_MEMBERS_UPDATE', {
+					id: id(threadId),
+					guild_id: id(guildId),
+					member_count: memberCount,
+					added_members: added.flatMap((entry) => {
+						const member = threadMemberWithGuild(entry, context);
+						return member !== null ? [{...member, member: member.member ?? undefined}] : [];
+					}),
+					removed_member_ids: removedUserIds.map(id),
+				}),
+			];
+		}
+		case 'threadListSync': {
+			const {guildId, threads} = kind.value;
+			return [
+				dispatch('THREAD_LIST_SYNC', {
+					guild_id: id(guildId),
+					threads: threads.map(threadChannel),
+					members: threads.flatMap((thread) =>
+						thread.selfMember !== undefined ? [threadMember(thread.selfMember)] : [],
+					),
+				}),
+			];
+		}
+		case 'threadMemberList': {
+			const {guildId, threadId, members} = kind.value;
+			return [
+				dispatch('THREAD_MEMBER_LIST_UPDATE', {
+					guild_id: id(guildId),
+					thread_id: id(threadId),
+					members: members.flatMap((entry) => {
+						const member = threadMemberWithGuild(entry, context);
+						return member !== null
+							? [{user_id: member.user_id ?? '', join_timestamp: member.join_timestamp, flags: member.flags, member: member.member}]
+							: [];
+					}),
+				}),
+			];
+		}
+		default:
+			return [];
+	}
 }
 
 export function translateEvent(event: Event, context: TranslateContext): Array<Dispatch> {
@@ -371,6 +467,16 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 				}),
 			];
 		}
+		// Ветки (Р360) — только при включённых ветках: иначе сообщество для Fluxer без веток.
+		case 'threadCreated':
+		case 'threadUpdated':
+		case 'threadDeleted':
+		case 'threadMemberUpdated':
+		case 'threadMembersUpdated':
+		case 'threadListSync':
+		case 'threadMemberList':
+			return KitsulanCapabilities.threads ? threadEvent(event, context) : [];
+
 		case 'guildCountsUpdated': {
 			const {guildId, memberCount, onlineCount} = kind.value;
 			return [

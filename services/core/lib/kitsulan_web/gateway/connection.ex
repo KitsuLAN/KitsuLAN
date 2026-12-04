@@ -139,6 +139,17 @@ defmodule KitsulanWeb.Gateway.Connection do
     limited(state, fn -> Session.watch(state.session, watch.guild_id, watch.user_ids) end)
   end
 
+  defp handle_frame({:subscribe_threads, %GW.SubscribeThreads{} = subscribe}, state) do
+    limited(state, fn ->
+      Session.subscribe_threads(
+        state.session,
+        subscribe.guild_id,
+        subscribe.active,
+        subscribe.member_list_thread_ids
+      )
+    end)
+  end
+
   defp handle_frame({:subscribe_member_list, %GW.SubscribeMemberList{} = subscribe}, state) do
     ranges = Kitsulan.Guilds.MemberList.ranges(for r <- subscribe.ranges, do: {r.start, r.end})
 

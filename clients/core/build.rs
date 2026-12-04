@@ -20,6 +20,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     opaque(&mut descriptors, "GuildSync", "lobby");
     opaque(&mut descriptors, "GuildSnapshot", "lobby");
     opaque(&mut descriptors, "GuildLobbyUpdated", "page");
+    // Ветки (Р360): ядру нужны только головы их потоков и подписка — сами ветки и участники
+    // идут интерфейсу байтами.
+    for (message, field) in [
+        ("GuildSnapshot", "threads"),
+        ("GuildSync", "threads"),
+        ("ThreadCreated", "thread"),
+        ("ThreadUpdated", "thread"),
+        ("ThreadListSync", "threads"),
+        ("ThreadMemberUpdated", "member"),
+        ("ThreadMembersUpdated", "added"),
+        ("ThreadMemberList", "members"),
+    ] {
+        opaque(&mut descriptors, message, field);
+    }
+    opaque_in(
+        &mut descriptors,
+        "kitsulan.message.v1",
+        "GetHistoryResponse",
+        "thread_starter",
+    );
+    // Из сообщения ядру нужны только сообщество и канал (`pts` событий): вложенное — интерфейсу байтами,
+    // бюджет WASM (Р122) на кодек содержимого сообщений не тратится.
+    for field in [
+        "attachments",
+        "reply_to",
+        "reactions",
+        "embeds",
+        "call",
+        "stickers",
+        "release",
+        "forward",
+        "torrents",
+        "crosspost",
+        "follow",
+        "thread",
+        "thread_notice",
+    ] {
+        opaque_in(&mut descriptors, "kitsulan.message.v1", "Message", field);
+    }
     prost_build::Config::new().compile_fds(descriptors)?;
     Ok(())
 }
@@ -28,10 +67,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// одинаковы, а типизированное поле потянуло бы в WASM кодек чужих сообщений. Пустые байты и
 /// отсутствие поля для ядра неразличимы — такие поля читаются по версии, а не по наличию.
 fn opaque(descriptors: &mut prost_types::FileDescriptorSet, message: &str, field: &str) {
+    opaque_in(descriptors, "kitsulan.gateway.v1", message, field);
+}
+
+/// То же в другом пакете контракта.
+fn opaque_in(
+    descriptors: &mut prost_types::FileDescriptorSet,
+    package: &str,
+    message: &str,
+    field: &str,
+) {
     let found = descriptors
         .file
         .iter_mut()
-        .filter(|file| file.package() == "kitsulan.gateway.v1")
+        .filter(|file| file.package() == package)
         .flat_map(|file| file.message_type.iter_mut())
         .filter(|m| m.name() == message)
         .flat_map(|m| m.field.iter_mut())

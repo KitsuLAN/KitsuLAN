@@ -1666,6 +1666,44 @@ fn member_list_subscription_replaces_per_guild_and_unsubscribe_forgets() {
     assert_eq!(sent_bytes(&out), vec![other_channel]);
 }
 
+fn subscribe_threads(guild_id: u64, active: bool, lists: &[u64]) -> Vec<u8> {
+    ClientFrame {
+        kind: Some(client_frame::Kind::SubscribeThreads(gw::SubscribeThreads {
+            guild_id,
+            active,
+            member_list_thread_ids: lists.to_vec(),
+        })),
+    }
+    .encode_to_vec()
+}
+
+#[test]
+fn thread_subscriptions_are_resent_after_resumed_and_unsubscribe_forgets() {
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    let first = subscribe_threads(1, true, &[]);
+    assert_eq!(
+        g.handle(30, Input::Send(first.clone())),
+        vec![Output::Send(first.clone())]
+    );
+    // Та же подписка ещё раз — не кадр; новая по гильдии заменяет прежнюю.
+    assert!(g.handle(31, Input::Send(first)).is_empty());
+    let with_list = subscribe_threads(1, true, &[100]);
+    g.handle(32, Input::Send(with_list.clone()));
+    g.handle(33, Input::Send(subscribe_threads(2, true, &[])));
+
+    // Отписка уходит на сервер и забывается, повторная — не кадр.
+    let unsubscribe = subscribe_threads(2, false, &[]);
+    assert_eq!(
+        g.handle(34, Input::Send(unsubscribe.clone())),
+        vec![Output::Send(unsubscribe.clone())]
+    );
+    assert!(g.handle(35, Input::Send(unsubscribe)).is_empty());
+
+    let out = resume(&mut g, 40);
+    assert_eq!(sent_bytes(&out), vec![with_list]);
+}
+
 #[test]
 fn member_list_subscription_keeps_to_the_budget_and_waits_for_live_session() {
     let mut g = gateway();

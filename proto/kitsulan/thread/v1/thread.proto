@@ -1,0 +1,198 @@
+syntax = "proto3";
+
+// Ветки (Р360, паритет с Fluxer 1.2). Ветка — свой поток сообщений внутри
+// канала сообщества: сообщения, история, прочитанное, реакции, закрепы и
+// файлы — как у канала (`message.v1`, `channel_id` = id ветки). В структуру
+// сообщества ветка не входит (Р86): в списке каналов её нет.
+//
+// - **Где.** В текстовом канале — публичные и приватные ветки, в новостном —
+//   ветки новостей (публичные); у голосового чата и «Релизов» веток нет.
+// - **Права** — права канала ветки, только вместо `PERMISSION_SEND_MESSAGES`
+//   действует `PERMISSION_SEND_MESSAGES_IN_THREADS`; своих переопределений у
+//   ветки нет. Приватную ветку видят её участники и модераторы — владелец
+//   сообщества, администратор и `PERMISSION_MANAGE_THREADS`.
+// - **Участники.** Создатель и автор исходного сообщения — сразу участники,
+//   пишущий в ветку — тоже; в ветке не больше 1000 участников.
+// - **Кому что.** Снимок сообщества несёт активные ветки, где человек
+//   участник; все видимые активные ветки — сессии, подписанной на ветки
+//   сообщества (`gateway.v1.SubscribeThreads`). События сообщений ветки —
+//   её участникам и подписанным сессиям.
+package kitsulan.thread.v1;
+
+import "kitsulan/guild/v1/guild.proto";
+import "kitsulan/identity/v1/identity.proto";
+
+enum ThreadKind {
+  THREAD_KIND_UNSPECIFIED = 0;
+  // Публичная: её видит каждый, кто видит канал.
+  THREAD_KIND_PUBLIC = 1;
+  // Приватная: её видят участники и модераторы; только в текстовом канале и
+  // не из сообщения.
+  THREAD_KIND_PRIVATE = 2;
+  // Ветка новостного канала (публичная). Новостной канал, ставший текстовым, —
+  // её ветки становятся публичными, и обратно.
+  THREAD_KIND_ANNOUNCEMENT = 3;
+}
+
+message Thread {
+  fixed64 thread_id = 1;
+  fixed64 guild_id = 2;
+  // Канал ветки.
+  fixed64 parent_id = 3;
+  ThreadKind kind = 4;
+  // Создатель; 0 — учётной записи больше нет.
+  fixed64 owner_id = 5;
+  string name = 6;
+  // В архиве: ветка не в списке активных; новое сообщение достаёт её оттуда.
+  bool archived = 7;
+  // Заблокирована: пишут и меняют её только модераторы.
+  bool locked = 8;
+  // Приватная: не модераторы могут добавлять других. У остальных — true.
+  bool invitable = 9;
+  // Через сколько минут без сообщений ветка уходит в архив: 60, 1440, 4320
+  // или 10080.
+  uint32 auto_archive_minutes = 10;
+  // Когда ветка последний раз ушла в архив или вернулась; у новой — создание.
+  int64 archived_at_ms = 11;
+  int64 created_at_ms = 12;
+  // Медленный режим ветки (как `guild.v1.Channel.slowmode_ms`).
+  uint32 slowmode_ms = 13;
+  // Сообщений в ветке сейчас и отправлено за всё время.
+  uint32 message_count = 14;
+  uint32 total_message_sent = 15;
+  uint32 member_count = 16;
+  // Ветка создана из сообщения канала: у того сообщения тот же id, что у
+  // ветки (`message.v1.Message.thread`).
+  bool from_message = 17;
+  // Последнее сообщение; 0 — сообщений нет.
+  fixed64 last_message_id = 18;
+  // Своё участие; не задано — не участник.
+  ThreadMember self_member = 19;
+}
+
+// Как ветка уведомляет участника; не задано — как его канал.
+enum ThreadNotify {
+  THREAD_NOTIFY_UNSPECIFIED = 0;
+  THREAD_NOTIFY_ALL = 1;
+  THREAD_NOTIFY_MENTIONS = 2;
+  THREAD_NOTIFY_NONE = 3;
+}
+
+message ThreadMember {
+  fixed64 thread_id = 1;
+  fixed64 user_id = 2;
+  // Когда вступил (последний раз).
+  int64 joined_at_ms = 3;
+  // Писал в ветку или создал её.
+  bool interacted = 4;
+  ThreadNotify notify = 5;
+  bool muted = 6;
+  // До какого момента заглушена; 0 — пока не снимут.
+  int64 muted_until_ms = 7;
+}
+
+service ThreadService {
+  // Создать ветку в текстовом или новостном канале.
+  //
+  // Из сообщения (`message_id` ≠ 0) — публичная (в новостном — ветка
+  // новостей), id ветки — id сообщения: нужны `PERMISSION_CREATE_PUBLIC_THREADS`
+  // и чтение истории; ветка на сообщение одна (`ALREADY_EXISTS`
+  // `thread_exists`); из системного сообщения, пересылки и копии публикации —
+  // нельзя. Без сообщения — `kind`: публичная (`PERMISSION_CREATE_PUBLIC_THREADS`)
+  // или приватная (`PERMISSION_CREATE_PRIVATE_THREADS`, только в текстовом).
+  //
+  // Имя — от 1 до 100 символов. Создание — под медленным режимом канала. В
+  // сообществе не больше 1000 активных веток (`LIMIT_EXCEEDED`
+  // `thread_limit`). В канале — системное `MESSAGE_KIND_THREAD_CREATED`: у
+  // приватной его нет, у ветки из сообщения — только если сообщение не среди
+  // пяти последних.
+  rpc CreateThread(CreateThreadRequest) returns (CreateThreadResponse);
+  // Ветка — тому, кто её видит; с его участием.
+  rpc GetThread(GetThreadRequest) returns (GetThreadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Вступить в ветку, которую видишь.
+  rpc JoinThread(JoinThreadRequest) returns (JoinThreadResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Выйти из ветки; не участник — `NOT_FOUND`.
+  rpc LeaveThread(LeaveThreadRequest) returns (LeaveThreadResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Добавить в ветку участника сообщества, который видит канал: нужно право
+  // писать в ветке; в приватную без `invitable` — модератору или модератора.
+  // В ветке — системное `MESSAGE_KIND_THREAD_MEMBER_ADDED`.
+  rpc AddThreadMember(AddThreadMemberRequest) returns (AddThreadMemberResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Убрать участника: модератору, в приватной — и её создателю. В ветке —
+  // системное `MESSAGE_KIND_THREAD_MEMBER_REMOVED`.
+  rpc RemoveThreadMember(RemoveThreadMemberRequest) returns (RemoveThreadMemberResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message CreateThreadRequest {
+  // Канал ветки.
+  fixed64 channel_id = 1;
+  // Сообщение канала, из которого ветка; 0 — без сообщения.
+  fixed64 message_id = 2;
+  string name = 3;
+  // Без сообщения: публичная или приватная (в новостном — только ветка
+  // новостей; `THREAD_KIND_PUBLIC` там значит её же). Из сообщения не
+  // учитывается.
+  ThreadKind kind = 4;
+  // 0 — значение канала по умолчанию, у канала его нет — 4320 (3 дня).
+  uint32 auto_archive_minutes = 5;
+  // Медленный режим ветки; не задано — значение канала по умолчанию.
+  optional uint32 slowmode_ms = 6;
+  // Только приватная; не задано — true.
+  optional bool invitable = 7;
+}
+
+message CreateThreadResponse {
+  Thread thread = 1;
+}
+
+message GetThreadRequest {
+  fixed64 thread_id = 1;
+}
+
+message GetThreadResponse {
+  Thread thread = 1;
+}
+
+message JoinThreadRequest {
+  fixed64 thread_id = 1;
+}
+
+message JoinThreadResponse {}
+
+message LeaveThreadRequest {
+  fixed64 thread_id = 1;
+}
+
+message LeaveThreadResponse {}
+
+message AddThreadMemberRequest {
+  fixed64 thread_id = 1;
+  fixed64 user_id = 2;
+}
+
+message AddThreadMemberResponse {}
+
+message RemoveThreadMemberRequest {
+  fixed64 thread_id = 1;
+  fixed64 user_id = 2;
+}
+
+message RemoveThreadMemberResponse {}
+
+// Участник ветки с его участием в сообществе и карточкой — для списков
+// участников ветки (`gateway.v1.ThreadMembersUpdated`, `gateway.v1.ThreadMemberList`).
+message ThreadMemberEntry {
+  ThreadMember thread_member = 1;
+  // Нет — уже не участник сообщества.
+  kitsulan.guild.v1.Member member = 2;
+  kitsulan.identity.v1.User user = 3;
+}

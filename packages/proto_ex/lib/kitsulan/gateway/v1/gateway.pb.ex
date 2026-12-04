@@ -133,6 +133,11 @@ defmodule Kitsulan.Gateway.V1.ClientFrame do
     type: Kitsulan.Gateway.V1.UpdateVoiceState,
     json_name: "updateVoiceState",
     oneof: 0
+
+  field :subscribe_threads, 11,
+    type: Kitsulan.Gateway.V1.SubscribeThreads,
+    json_name: "subscribeThreads",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ServerFrame do
@@ -338,6 +343,31 @@ defmodule Kitsulan.Gateway.V1.SubscribeMemberList do
   field :ranges, 3, repeated: true, type: Kitsulan.Gateway.V1.RowRange
 end
 
+defmodule Kitsulan.Gateway.V1.SubscribeThreads do
+  @moduledoc """
+  Подписка на ветки сообщества (Р360), как у Fluxer. `active` — сессия видит
+  все активные ветки сообщества, которые видит человек: ответ —
+  `ThreadListSync`, дальше — их события и сообщения; без подписки — только
+  ветки, где человек участник. `member_list_thread_ids` — до 10 веток, чей
+  список участников нужен: ответ и изменения — `ThreadMemberList`. Каждый кадр
+  заменяет прежнюю подписку этой гильдии; `active` = false и пустой список —
+  отписаться. Ядро клиента повторяет подписку после `Synced` и `Resumed`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.SubscribeThreads",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :active, 2, type: :bool
+
+  field :member_list_thread_ids, 3,
+    repeated: true,
+    type: :fixed64,
+    json_name: "memberListThreadIds"
+end
+
 defmodule Kitsulan.Gateway.V1.UpdateVoiceState do
   @moduledoc """
   Голос (Ш7): войти в голосовой канал, выйти или поменять свои флаги.
@@ -452,6 +482,7 @@ defmodule Kitsulan.Gateway.V1.GuildSnapshot do
 
   field :emojis, 11, repeated: true, type: Kitsulan.Guild.V1.GuildEmoji
   field :stickers, 12, repeated: true, type: Kitsulan.Guild.V1.GuildSticker
+  field :threads, 13, repeated: true, type: Kitsulan.Thread.V1.Thread
 end
 
 defmodule Kitsulan.Gateway.V1.Synced do
@@ -545,6 +576,8 @@ defmodule Kitsulan.Gateway.V1.GuildSync do
     repeated: true,
     type: Kitsulan.Gateway.V1.VoiceState,
     json_name: "voiceStates"
+
+  field :threads, 10, repeated: true, type: Kitsulan.Thread.V1.Thread
 end
 
 defmodule Kitsulan.Gateway.V1.GuildStructure do
@@ -848,6 +881,153 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.CallChainUpdated,
     json_name: "callChainUpdated",
     oneof: 0
+
+  field :thread_created, 46,
+    type: Kitsulan.Gateway.V1.ThreadCreated,
+    json_name: "threadCreated",
+    oneof: 0
+
+  field :thread_updated, 47,
+    type: Kitsulan.Gateway.V1.ThreadUpdated,
+    json_name: "threadUpdated",
+    oneof: 0
+
+  field :thread_deleted, 48,
+    type: Kitsulan.Gateway.V1.ThreadDeleted,
+    json_name: "threadDeleted",
+    oneof: 0
+
+  field :thread_member_updated, 49,
+    type: Kitsulan.Gateway.V1.ThreadMemberUpdated,
+    json_name: "threadMemberUpdated",
+    oneof: 0
+
+  field :thread_members_updated, 50,
+    type: Kitsulan.Gateway.V1.ThreadMembersUpdated,
+    json_name: "threadMembersUpdated",
+    oneof: 0
+
+  field :thread_list_sync, 51,
+    type: Kitsulan.Gateway.V1.ThreadListSync,
+    json_name: "threadListSync",
+    oneof: 0
+
+  field :thread_member_list, 52,
+    type: Kitsulan.Gateway.V1.ThreadMemberList,
+    json_name: "threadMemberList",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.ThreadCreated do
+  @moduledoc """
+  Ветка появилась для получателя (Р360): создана, его в неё добавили или она
+  вернулась из архива. Получают участники и подписанные на ветки сообщества
+  сессии (`SubscribeThreads.active`), которым она видна.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ThreadCreated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread, 1, type: Kitsulan.Thread.V1.Thread
+  field :state, 2, type: Kitsulan.Message.V1.ChannelState
+  field :newly_created, 3, type: :bool, json_name: "newlyCreated"
+end
+
+defmodule Kitsulan.Gateway.V1.ThreadUpdated do
+  @moduledoc """
+  Ветка изменилась — тем же получателям.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ThreadUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread, 1, type: Kitsulan.Thread.V1.Thread
+end
+
+defmodule Kitsulan.Gateway.V1.ThreadDeleted do
+  @moduledoc """
+  Ветка удалена или больше не видна получателю.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ThreadDeleted",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :thread_id, 2, type: :fixed64, json_name: "threadId"
+  field :parent_id, 3, type: :fixed64, json_name: "parentId"
+end
+
+defmodule Kitsulan.Gateway.V1.ThreadMemberUpdated do
+  @moduledoc """
+  Своё участие в ветке изменилось — только своим сессиям. Не задано
+  `member.joined_at_ms` (0) — вышел или убрали.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ThreadMemberUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :member, 2, type: Kitsulan.Thread.V1.ThreadMember
+end
+
+defmodule Kitsulan.Gateway.V1.ThreadMembersUpdated do
+  @moduledoc """
+  Участники ветки изменились — добавленным, убранным, участникам и
+  подписанным сессиям.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ThreadMembersUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :thread_id, 2, type: :fixed64, json_name: "threadId"
+  field :member_count, 3, type: :uint32, json_name: "memberCount"
+  field :added, 4, repeated: true, type: Kitsulan.Thread.V1.ThreadMemberEntry
+  field :removed_user_ids, 5, repeated: true, type: :fixed64, json_name: "removedUserIds"
+end
+
+defmodule Kitsulan.Gateway.V1.ThreadListSync do
+  @moduledoc """
+  Активные ветки сообщества, видимые человеку, — ответ на
+  `SubscribeThreads.active`, и после того как человек стал видеть новые каналы
+  (`channel_ids` — какие: ветки остальных каналов у клиента верны).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ThreadListSync",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :threads, 2, repeated: true, type: Kitsulan.Thread.V1.Thread
+  field :states, 3, repeated: true, type: Kitsulan.Message.V1.ChannelState
+  field :channel_ids, 4, repeated: true, type: :fixed64, json_name: "channelIds"
+end
+
+defmodule Kitsulan.Gateway.V1.ThreadMemberList do
+  @moduledoc """
+  Список участников ветки целиком (`SubscribeThreads.member_list_thread_ids`):
+  после подписки и с каждым изменением.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ThreadMemberList",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :thread_id, 2, type: :fixed64, json_name: "threadId"
+  field :members, 3, repeated: true, type: Kitsulan.Thread.V1.ThreadMemberEntry
 end
 
 defmodule Kitsulan.Gateway.V1.ClientUpdate do
