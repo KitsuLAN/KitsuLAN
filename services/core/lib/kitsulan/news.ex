@@ -78,13 +78,14 @@ defmodule Kitsulan.News do
     end
   end
 
-  @doc "Отписать канал-получатель; уже пришедшие копии остаются. Подписки нет — тоже `:ok`."
+  @doc """
+  Отписать канал-получатель; уже пришедшие копии остаются. Подписки нет — тоже `:ok`. Командой сообщества
+  получателя (`Commands.unfollow/4`): так отписка попадает в журнал действий (Р363).
+  """
   def unfollow(actor, channel_id, follow_id) do
     with {:ok, guild_id} <- community(channel_id),
-         :ok <- Messages.authorize(guild_id, actor, channel_id, [:view_channel, :manage_webhooks]) do
-      Repo.delete_all(from f in Follow, where: f.id == ^follow_id and f.channel_id == ^channel_id)
-      :ok
-    end
+         {:ok, _} <- Server.run(guild_id, {Commands, :unfollow, [actor, channel_id, follow_id]}),
+         do: :ok
   end
 
   @doc "Сколько каналов и сообществ подписано на новостной канал — тем, кто его видит."
@@ -128,6 +129,9 @@ defmodule Kitsulan.News do
   end
 
   defp view(follow_id), do: Repo.one!(views(from f in Follow, where: f.id == ^follow_id))
+
+  @doc "Подписка с именами источника; нет — nil (журнал действий, Р363)."
+  def view_of(follow_id), do: Repo.one(views(from f in Follow, where: f.id == ^follow_id))
 
   defp views(query) do
     from f in query,

@@ -10,6 +10,8 @@ import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, type Route, route} from '@app/kitsulan/rest/RestBridge';
 import {ChannelOverwriteTypes, ChannelTypes, WebhookTypes} from '@fluxer/constants/src/ChannelConstants';
+import {GuildFeatures, GuildSplashCardAlignment} from '@fluxer/constants/src/GuildConstants';
+import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {
 	AuditAction,
 	type AuditChange,
@@ -46,6 +48,16 @@ const THREAD_TYPES: Readonly<Record<string, number>> = {
 	news: ChannelTypes.ANNOUNCEMENT_THREAD,
 };
 
+const SPLASH_ALIGNMENTS: Readonly<Record<string, number>> = {
+	center: GuildSplashCardAlignment.CENTER,
+	left: GuildSplashCardAlignment.LEFT,
+	right: GuildSplashCardAlignment.RIGHT,
+};
+
+/** Уведомления по умолчанию: у Fluxer два уровня — как в переводе сообщества (`Guild.ts`). */
+const notificationLevel: Translate = (value) =>
+	value === 'mentions' || value === 'none' ? MessageNotifications.ONLY_MENTIONS : MessageNotifications.ALL_MESSAGES;
+
 /** Поле ядра → ключ Fluxer и перевод значения; без записи — как есть. */
 const KEYS: Readonly<Record<string, readonly [string, Translate?]>> = {
 	parent_id: ['parent_id', idValue],
@@ -70,6 +82,16 @@ const KEYS: Readonly<Record<string, readonly [string, Translate?]>> = {
 	voice_deaf: ['deaf'],
 	timeout_until_ms: ['communication_disabled_until', msIso],
 	expires_at_ms: ['expires_at', msIso],
+	// Картинки — hex BLAKE3: вкладке важно, появилась, сменилась или убрана.
+	icon_blake3: ['icon_hash'],
+	banner_blake3: ['banner_hash'],
+	splash_blake3: ['splash_hash'],
+	embed_splash_blake3: ['embed_splash_hash'],
+	default_notification_level: ['default_message_notifications', notificationLevel],
+	splash_card_alignment: [
+		'splash_card_alignment',
+		(value) => (typeof value === 'string' ? (SPLASH_ALIGNMENTS[value] ?? null) : value),
+	],
 	banned_at_ms: ['banned_at', msIso],
 };
 
@@ -80,6 +102,29 @@ function parse(json: string): Json | undefined {
 	} catch {
 		return undefined;
 	}
+}
+
+// Флаги сообщества, которые у Fluxer — его возможности (`features`): вкладка ищет их в списках «было» и «стало».
+const FEATURE_FLAGS: Readonly<Record<string, string>> = {
+	invites_paused: GuildFeatures.INVITES_DISABLED,
+	detached_banner: GuildFeatures.DETACHED_BANNER,
+};
+
+function features(changes: ReadonlyArray<AuditChange>) {
+	const flags = changes.filter((source) => FEATURE_FLAGS[source.key] !== undefined);
+	if (flags.length === 0) return [];
+	const on = (json: string) => parse(json) === true;
+	return [
+		{
+			key: 'features',
+			old_value: flags.filter((flag) => on(flag.oldJson)).map((flag) => FEATURE_FLAGS[flag.key]),
+			new_value: flags.filter((flag) => on(flag.newJson)).map((flag) => FEATURE_FLAGS[flag.key]),
+		},
+	];
+}
+
+function changes(source: ReadonlyArray<AuditChange>) {
+	return [...source.filter((item) => FEATURE_FLAGS[item.key] === undefined).map(change), ...features(source)];
 }
 
 function change(source: AuditChange) {
@@ -145,7 +190,7 @@ export function auditEntry(entry: AuditEntry) {
 		target_id: typeof target === 'bigint' ? (target !== 0n ? id(target) : null) : target,
 		...(entry.reason !== '' && {reason: entry.reason}),
 		...(Object.keys(extra).length > 0 && {options: extra}),
-		...(entry.changes.length > 0 && {changes: entry.changes.map(change)}),
+		...(entry.changes.length > 0 && {changes: changes(entry.changes)}),
 	};
 }
 

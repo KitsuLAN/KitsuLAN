@@ -21,10 +21,16 @@ defmodule Kitsulan.Messages.Purges do
 
   def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
 
-  @doc "Задача: сообщения `author_id` в сообществе за последние `seconds` (в транзакции бана)."
-  def enqueue!(guild_id, author_id, seconds) do
+  @doc """
+  Задача: сообщения `author_id` в сообществе за последние `seconds` (в транзакции бана); `actor` — кто забанил,
+  для журнала действий (Р363).
+  """
+  def enqueue!(guild_id, author_id, seconds, actor) do
     since = DateTime.add(DateTime.utc_now(), -seconds, :second)
-    Repo.insert_all("message_purges", [%{guild_id: guild_id, author_id: author_id, since: since}])
+
+    Repo.insert_all("message_purges", [
+      %{guild_id: guild_id, author_id: author_id, since: since, actor_id: actor}
+    ])
   end
 
   # Граница — время записи (`inserted_at`, часы базы). Id сообщений могут опережать часы (Р313), но не
@@ -41,7 +47,13 @@ defmodule Kitsulan.Messages.Purges do
       from p in "message_purges",
         order_by: p.id,
         limit: @batch,
-        select: %{id: p.id, guild_id: p.guild_id, author_id: p.author_id, since: p.since}
+        select: %{
+          id: p.id,
+          guild_id: p.guild_id,
+          author_id: p.author_id,
+          since: p.since,
+          actor_id: p.actor_id
+        }
     )
     |> Enum.map(&Map.put(&1, :since_id, since_id(&1.since)))
     |> Enum.reduce(0, fn job, total ->
@@ -94,7 +106,9 @@ defmodule Kitsulan.Messages.Purges do
   end
 
   defp purge(job, channel_id) do
-    case Messages.purge_author(job.guild_id, channel_id, job.author_id, {job.since_id, job.since}) do
+    since = {job.since_id, job.since}
+
+    case Messages.purge_author(job.guild_id, channel_id, job.author_id, since, job.actor_id) do
       {:ok, 0} ->
         0
 

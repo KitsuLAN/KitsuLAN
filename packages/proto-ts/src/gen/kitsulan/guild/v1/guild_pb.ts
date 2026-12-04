@@ -3004,7 +3004,7 @@ export type KickMemberRequest = Message<"kitsulan.guild.v1.KickMemberRequest"> &
   userId: bigint;
 
   /**
-   * Для журнала модерации; пока его нет, ядро причину не хранит.
+   * Причина — в журнал действий сообщества (Р363), до 512 символов.
    *
    * @generated from field: string reason = 3;
    */

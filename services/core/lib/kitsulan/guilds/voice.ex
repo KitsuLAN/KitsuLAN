@@ -88,6 +88,15 @@ defmodule Kitsulan.Guilds.Voice do
 
   # --- Снимок ---
 
+  @doc "В каком голосовом канале участник сейчас; не в голосе — nil (журнал действий, Р363)."
+  @spec channel_of(State.t(), non_neg_integer()) :: non_neg_integer() | nil
+  def channel_of(state, user_id) do
+    case Connections.of_user(state, user_id) do
+      nil -> nil
+      conn -> conn.channel_id
+    end
+  end
+
   @doc "Кто в голосе в каналах, видимых участнику (для снимка сообщества)."
   @spec states_for(State.t(), non_neg_integer()) :: [map()]
   def states_for(state, viewer), do: Connections.states_for(state, __MODULE__, viewer)

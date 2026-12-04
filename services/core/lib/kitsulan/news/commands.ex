@@ -158,6 +158,25 @@ defmodule Kitsulan.News.Commands do
     end
   end
 
+  @doc """
+  Отписать канал-получатель (Р359) — с `manage_webhooks` в нём; уже пришедшие копии остаются, подписки нет —
+  тоже `:ok`. Командой сообщества получателя — для журнала действий (Р363).
+  """
+  def unfollow(%State{} = state, actor, channel_id, follow_id) do
+    with :ok <-
+           MessageCommands.require_channel(state, actor, channel_id, [
+             :view_channel,
+             :manage_webhooks
+           ]) do
+      {gone, _} =
+        Repo.delete_all(
+          from f in Follow, where: f.id == ^follow_id and f.channel_id == ^channel_id
+        )
+
+      {:ok, gone, state, []}
+    end
+  end
+
   @doc "Подписать текстовый канал `channel_id` этого сообщества на новостной `source` (`source/3`)."
   def follow(%State{} = state, actor, channel_id, source) do
     with :ok <-
