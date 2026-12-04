@@ -133,6 +133,8 @@ defmodule Kitsulan.Guilds.State do
       )
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
+    timeouts = Kitsulan.Guilds.Timeouts.load(id)
+
     %__MODULE__{
       guild: guild,
       roles: Repo.all(from r in Role, where: r.guild_id == ^id) |> Map.new(&{&1.id, &1}),
@@ -147,7 +149,14 @@ defmodule Kitsulan.Guilds.State do
         |> Map.new(&{&1.id, %{&1 | overwrites: Map.get(overwrites, &1.id, [])}}),
       members:
         Repo.all(from m in Member, where: m.guild_id == ^id)
-        |> Map.new(&{&1.user_id, %{&1 | role_ids: Map.get(member_roles, &1.user_id, [])}}),
+        |> Map.new(
+          &{&1.user_id,
+           %{
+             &1
+             | role_ids: Map.get(member_roles, &1.user_id, []),
+               timeout_until_ms: Map.get(timeouts, &1.user_id, 0)
+           }}
+        ),
       bans: Repo.all(from b in Ban, where: b.guild_id == ^id, select: b.user_id) |> MapSet.new(),
       mention_filters:
         Repo.all(

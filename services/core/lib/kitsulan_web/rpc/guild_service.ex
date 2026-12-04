@@ -409,7 +409,9 @@ defmodule KitsulanWeb.Rpc.GuildService do
       replace_roles: r.replace_roles,
       role_ids: r.role_ids,
       voice_mute: r.voice_mute,
-      voice_deaf: r.voice_deaf
+      voice_deaf: r.voice_deaf,
+      timeout_until_ms: r.timeout_until_ms,
+      timeout_reason: r.timeout_reason
     }
 
     with {:ok, member} <- Guilds.update_member(r.guild_id, ctx.user.id, r.user_id, attrs) do

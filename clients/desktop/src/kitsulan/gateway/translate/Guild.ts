@@ -218,6 +218,8 @@ export function memberFields(member: Member): Omit<GuildMemberData, 'user'> {
 		// Заглушён и оглушён модератором во всём сообществе (Ш7, Р256).
 		mute: member.voiceMute,
 		deaf: member.voiceDeaf,
+		// Тайм-аут (паритет 2.2): истёкший ядро не отдаёт.
+		communication_disabled_until: member.timeoutUntilMs > 0n ? isoFromMs(member.timeoutUntilMs) : null,
 	};
 }
 

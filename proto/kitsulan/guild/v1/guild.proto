@@ -84,6 +84,9 @@ enum Permission {
   // Писать в ветках канала — вместо `PERMISSION_SEND_MESSAGES`. Есть у
   // @everyone новой гильдии.
   PERMISSION_SEND_MESSAGES_IN_THREADS = 33;
+  // Тайм-аут участникам (паритет 2.2): ставить и снимать. Новая возможность —
+  // ни у кого, кроме владельца и администраторов, пока её не выдадут (Р361).
+  PERMISSION_MODERATE_MEMBERS = 34;
 }
 
 message Guild {
@@ -309,6 +312,11 @@ message Member {
   // вне голоса, как в Discord. Ставят `mute_members` и `deafen_members`.
   bool voice_mute = 6;
   bool voice_deaf = 7;
+  // Тайм-аут до этого момента (мс Unix; паритет 2.2); 0 — нет. Пока он идёт, у
+  // участника сняты права общаться: писать и править, реакции, файлы, ветки,
+  // свой ник, голос (`PERMISSION_SOURCE_TIMED_OUT`); видеть каналы и читать
+  // историю он может. Тайм-аут держится, даже если участник вышел и вернулся.
+  int64 timeout_until_ms = 8;
 }
 
 message Invite {
@@ -559,6 +567,8 @@ enum PermissionSource {
   PERMISSION_SOURCE_CHANNEL_MEMBER = 7;
   // В канале нет `PERMISSION_VIEW_CHANNEL` — остальные права в нём сняты.
   PERMISSION_SOURCE_NO_VIEW = 8;
+  // На участнике тайм-аут (`Member.timeout_until_ms`): право общаться снято.
+  PERMISSION_SOURCE_TIMED_OUT = 9;
 }
 
 message PermissionVerdict {
@@ -1016,6 +1026,13 @@ message UpdateMemberRequest {
   // `mute_members` или `deafen_members`.
   optional bool voice_mute = 6;
   optional bool voice_deaf = 7;
+  // Тайм-аут (паритет 2.2): до этого момента, мс Unix; 0 или прошедший —
+  // снять. Нужно `PERMISSION_MODERATE_MEMBERS` и быть выше участника по ролям;
+  // себе, владельцу и администратору — нельзя; не дальше 365 дней
+  // (`FIELD_REASON_OUT_OF_RANGE`).
+  optional int64 timeout_until_ms = 8;
+  // Причина тайм-аута, до 512 символов: для журнала действий сообщества.
+  string timeout_reason = 9;
 }
 
 message UpdateMemberResponse {

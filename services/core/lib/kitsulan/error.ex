@@ -120,6 +120,7 @@ defmodule Kitsulan.Error do
     :thread_archived,
     :thread_locked,
     :channel_has_threads,
+    :temporary_invite_requires_presence,
     # Пределы
     :message_too_long,
     :file_too_large,
@@ -153,7 +154,9 @@ defmodule Kitsulan.Error do
     :thread_exists,
     # Сбои
     :storage_unavailable,
-    :disk_low
+    :disk_low,
+    # Права
+    :timed_out
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

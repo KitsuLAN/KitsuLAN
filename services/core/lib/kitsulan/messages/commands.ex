@@ -16,7 +16,7 @@ defmodule Kitsulan.Messages.Commands do
 
   alias Kitsulan.{Error, Files, Instance, OfflineAction, Repo}
   alias Kitsulan.Files.Holds
-  alias Kitsulan.Guilds.{Permissions, State}
+  alias Kitsulan.Guilds.{Permissions, State, Timeouts}
   alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store, Torrents}
   alias Kitsulan.News.Commands, as: NewsCommands
   alias Kitsulan.News.Delivery
@@ -96,6 +96,7 @@ defmodule Kitsulan.Messages.Commands do
 
   def edit(%State{} = state, actor, channel_id, message_id, content, issued_at_ms) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         :ok <- communicates(state, actor),
          :ok <- ThreadCommands.writable(state, actor, channel_id),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <- not_release(message, "версия релиза не правится"),
@@ -267,6 +268,7 @@ defmodule Kitsulan.Messages.Commands do
   @doc "Спойлер и описание вложения после отправки (Р290): автору и с правом manage_messages."
   def edit_attachment(%State{} = state, actor, channel_id, message_id, index, blake3, changes) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         :ok <- communicates(state, actor),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <-
            author_or_manager(state, actor, message, "вложение чужого — право manage_messages") do
@@ -281,6 +283,7 @@ defmodule Kitsulan.Messages.Commands do
   @doc "Убрать вложение (Р352): только автору; без вложения сообщение пусто — удаляется целиком."
   def delete_attachment(%State{} = state, actor, channel_id, message_id, index, blake3) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         :ok <- communicates(state, actor),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <- not_release(message, "версия релиза не правится"),
          :ok <-
@@ -595,9 +598,18 @@ defmodule Kitsulan.Messages.Commands do
             :ok
 
           [missing | _] ->
-            {:error, Error.new(:permission_denied, "нет права #{missing} в канале")}
+            if missing in Permissions.timeout_masked() and Permissions.timed_out?(state, actor),
+              do: {:error, Timeouts.error(state.members[actor].timeout_until_ms)},
+              else: {:error, Error.new(:permission_denied, "нет права #{missing} в канале")}
         end
     end
+  end
+
+  @doc "Под тайм-аутом (паритет 2.2) своё не правят — как у Fluxer."
+  def communicates(state, actor) do
+    if Permissions.timed_out?(state, actor),
+      do: {:error, Timeouts.error(state.members[actor].timeout_until_ms)},
+      else: :ok
   end
 
   @doc "Люди пачки сообщений (Р20): авторы, упомянутые, авторы ответов — и их участие в гильдии."

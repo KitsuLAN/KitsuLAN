@@ -40948,3 +40948,18 @@ msgstr "в этом канале"
 #: src/kitsulan/permissions/ExplainPermissionsModal.tsx
 msgid "in the {name} category"
 msgstr "в категории «{name}»"
+
+#. Server error reason (KitsuLAN): a moderator timed the person out.
+#: src/kitsulan/ErrorTexts.ts
+msgid "You are timed out in this community and cannot communicate until it ends."
+msgstr "У вас тайм-аут в этом сообществе: общаться нельзя, пока он не кончится."
+
+#. Server error reason (KitsuLAN): a temporary membership invite needs a connected session.
+#: src/kitsulan/ErrorTexts.ts
+msgid "This invite grants temporary membership: join while you are connected."
+msgstr "Этот инвайт даёт временное членство: вступить можно, только будучи на связи."
+
+#. Why a member lacks a permission (KitsuLAN): a moderator timed them out.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Timed out: communicating is off until the timeout ends"
+msgstr "Тайм-аут: общаться нельзя, пока он не кончится"

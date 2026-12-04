@@ -24,6 +24,9 @@ defmodule Kitsulan.Guilds.Member do
     field :voice_mute, :boolean, default: false
     field :voice_deaf, :boolean, default: false
     field :role_ids, {:array, :any}, virtual: true, default: []
+
+    # Тайм-аут до (мс Unix), 0 — нет (паритет 2.2): из `member_timeouts`, `Kitsulan.Guilds.Timeouts`.
+    field :timeout_until_ms, :integer, virtual: true, default: 0
   end
 
   @doc "Участие пользователя в сообществах, кроме удалённых (`Guild.deleted_at`)."

@@ -49,6 +49,7 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_CREATE_PUBLIC_THREADS, 31
   field :PERMISSION_CREATE_PRIVATE_THREADS, 32
   field :PERMISSION_SEND_MESSAGES_IN_THREADS, 33
+  field :PERMISSION_MODERATE_MEMBERS, 34
 end
 
 defmodule Kitsulan.Guild.V1.SplashCardAlignment do
@@ -136,6 +137,7 @@ defmodule Kitsulan.Guild.V1.PermissionSource do
   field :PERMISSION_SOURCE_CHANNEL_ROLE, 6
   field :PERMISSION_SOURCE_CHANNEL_MEMBER, 7
   field :PERMISSION_SOURCE_NO_VIEW, 8
+  field :PERMISSION_SOURCE_TIMED_OUT, 9
 end
 
 defmodule Kitsulan.Guild.V1.MemberSort do
@@ -319,6 +321,7 @@ defmodule Kitsulan.Guild.V1.Member do
   field :joined_at_ms, 5, type: :int64, json_name: "joinedAtMs"
   field :voice_mute, 6, type: :bool, json_name: "voiceMute"
   field :voice_deaf, 7, type: :bool, json_name: "voiceDeaf"
+  field :timeout_until_ms, 8, type: :int64, json_name: "timeoutUntilMs"
 end
 
 defmodule Kitsulan.Guild.V1.Invite do
@@ -1182,6 +1185,8 @@ defmodule Kitsulan.Guild.V1.UpdateMemberRequest do
   field :role_ids, 5, repeated: true, type: :fixed64, json_name: "roleIds"
   field :voice_mute, 6, proto3_optional: true, type: :bool, json_name: "voiceMute"
   field :voice_deaf, 7, proto3_optional: true, type: :bool, json_name: "voiceDeaf"
+  field :timeout_until_ms, 8, proto3_optional: true, type: :int64, json_name: "timeoutUntilMs"
+  field :timeout_reason, 9, type: :string, json_name: "timeoutReason"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateMemberResponse do

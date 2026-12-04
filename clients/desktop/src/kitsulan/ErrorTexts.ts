@@ -149,6 +149,14 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		message: 'The server is running out of space: file uploads are paused. Messages still go through.',
 		comment: 'Server error reason (KitsuLAN).',
 	}),
+	[ErrorReason.TIMED_OUT]: msg({
+		message: 'You are timed out in this community and cannot communicate until it ends.',
+		comment: 'Server error reason (KitsuLAN): a moderator timed the person out.',
+	}),
+	[ErrorReason.TEMPORARY_INVITE_REQUIRES_PRESENCE]: msg({
+		message: 'This invite grants temporary membership: join while you are connected.',
+		comment: 'Server error reason (KitsuLAN): a temporary membership invite needs a connected session.',
+	}),
 };
 
 const FILE_TOO_LARGE_DESCRIPTOR = msg({

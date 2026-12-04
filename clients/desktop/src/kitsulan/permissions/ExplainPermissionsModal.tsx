@@ -115,6 +115,10 @@ const NO_VIEW = msg({
 	message: 'Cannot view the channel, so every other permission in it is removed',
 	comment: 'Why a member lacks a permission in a channel they cannot view (KitsuLAN).',
 });
+const TIMED_OUT = msg({
+	message: 'Timed out: communicating is off until the timeout ends',
+	comment: 'Why a member lacks a permission (KitsuLAN): a moderator timed them out.',
+});
 const THIS_CHANNEL = msg({message: 'in this channel', comment: 'Fills {place} in permission reasons (KitsuLAN).'});
 const IN_CATEGORY = msg({
 	message: 'in the {name} category',
@@ -162,6 +166,8 @@ function reason(i18n: I18n, verdict: PermissionVerdict, guildId: string, channel
 			return i18n._(verdict.allowed ? MEMBER_ALLOWED : MEMBER_DENIED, {place});
 		case PermissionSource.NO_VIEW:
 			return i18n._(NO_VIEW);
+		case PermissionSource.TIMED_OUT:
+			return i18n._(TIMED_OUT);
 		default:
 			return '';
 	}

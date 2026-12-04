@@ -180,9 +180,15 @@ defmodule Kitsulan.Guilds.Members do
       )
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
+    timeouts = Kitsulan.Guilds.Timeouts.load(guild_id, user_ids)
+
     for {member, user} <- pairs do
       %{
-        member: %{member | role_ids: Map.get(roles, member.user_id, [])},
+        member: %{
+          member
+          | role_ids: Map.get(roles, member.user_id, []),
+            timeout_until_ms: Map.get(timeouts, member.user_id, 0)
+        },
         user: user,
         presence: Presence.current(user.id)
       }
