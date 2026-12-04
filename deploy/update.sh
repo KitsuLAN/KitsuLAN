@@ -9,12 +9,21 @@
 #
 #   git pull && deploy/update.sh
 #
+# Кластер ядра (Р342) — с его файлами в COMPOSE_FILE: копии ядра меняются по одной (deploy/roll-core.sh,
+# Р354), клиенты обновления не замечают.
+#
+#   COMPOSE_FILE=deploy/compose.yaml:deploy/compose.cluster.yaml deploy/update.sh
+#
 # Аргументы уходят в deploy/build.sh (например, --no-cache).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
-compose() { docker compose -f deploy/compose.yaml "$@"; }
+if [ -n "${COMPOSE_FILE:-}" ]; then
+  compose() { docker compose "$@"; }
+else
+  compose() { docker compose -f deploy/compose.yaml "$@"; }
+fi
 
 echo "обновление: сборка образов — старая версия пока работает"
 deploy/build.sh "$@"
@@ -34,19 +43,27 @@ else
   ls -1t "$dir"/*.dump | tail -n +4 | while read -r old; do rm -f "$old"; done
 fi
 
+if [ "$(compose ps -q core | grep -c . || true)" -gt 1 ]; then
+  echo "обновление: кластер — копии ядра по одной"
+  deploy/roll-core.sh
+fi
+
 echo "обновление: запуск новой версии"
 compose up -d
 
 echo "обновление: жду готовности ядра"
-tries=0
-until compose exec -T core curl -fsS http://localhost:4000/readyz >/dev/null 2>&1; do
-  tries=$((tries + 1))
-  if [ "$tries" -ge 60 ]; then
-    echo "обновление: ядро не готово за 2 минуты — журнал: docker compose -f deploy/compose.yaml logs core" >&2
-    exit 1
-  fi
-  sleep 2
+# Каждая копия; у кластера после замены по одной номера копий новые — по id контейнеров.
+for id in $(compose ps -q core); do
+  tries=0
+  until docker exec "$id" curl -fsS http://localhost:4000/readyz >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 60 ]; then
+      echo "обновление: ядро не готово за 2 минуты — журнал: docker logs $id" >&2
+      exit 1
+    fi
+    sleep 2
+  done
+  docker exec "$id" curl -fsS http://localhost:4000/readyz
+  echo
 done
-compose exec -T core curl -fsS http://localhost:4000/readyz
-echo
 echo "обновление: готово"

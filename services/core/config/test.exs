@@ -20,6 +20,9 @@ config :kitsulan, data_dir: Path.expand("../tmp/test-data", __DIR__)
 # Сверка часов (Р296) в тестах — с подставным сервером времени, наружу не ходит.
 config :kitsulan, time_sources: []
 
+# «Не в сети» в тестах — сразу; пауза перед ним (Р354) — своим тестом.
+config :kitsulan, presence_offline_grace_ms: 0
+
 # Argon2 в тестах — дешёвый: проверяется логика, а не стойкость.
 config :argon2_elixir, t_cost: 1, m_cost: 8
 

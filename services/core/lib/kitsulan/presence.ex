@@ -13,6 +13,11 @@ defmodule Kitsulan.Presence do
   считается на каждом узле из этих отметок и читается из ETS без блокировок (`status/1`); рассылает его
   процессам сообществ только узел-владелец человека (`Kitsulan.Cluster.owner/1`), чтобы не по разу на
   узел. Один узел — он и владелец.
+
+  «Не в сети» — не сразу (Р354): сессий у человека не осталось, а присутствие держится ещё паузу
+  (`:presence_offline_grace_ms`, 15 с) — копию ядра обновили, сеть мигнула, человек переподключается.
+  Вернулся за паузу — для других ничего не менялось. Невидимка (статус «не в сети» от подключённой
+  сессии) — сразу.
   """
 
   use GenServer
@@ -36,6 +41,7 @@ defmodule Kitsulan.Presence do
   @type custom :: {CustomStatus.t() | nil, non_neg_integer()}
 
   @offline {:offline, false, nil}
+  @offline_grace_ms 15_000
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
@@ -83,7 +89,9 @@ defmodule Kitsulan.Presence do
   @impl true
   def init(nil) do
     :ets.new(@table, [:named_table, :protected, :set, read_concurrency: true])
-    {:ok, nil}
+
+    # Ждут конца паузы перед «не в сети»: пользователь → таймер.
+    {:ok, %{}}
   end
 
   @impl true
@@ -141,6 +149,10 @@ defmodule Kitsulan.Presence do
   def handle_info({:diff, user_ids}, state),
     do: {:noreply, Enum.reduce(user_ids, state, &recompute(&2, &1))}
 
+  # Пауза кончилась: сессий так и нет — теперь «не в сети».
+  def handle_info({:offline_grace, user_id}, state),
+    do: {:noreply, recompute(Map.delete(state, user_id), user_id, true)}
+
   def handle_info(_message, state), do: {:noreply, state}
 
   # --- Внутреннее ---
@@ -162,10 +174,13 @@ defmodule Kitsulan.Presence do
 
   # Итог — последний выставленный статус среди подключённых сессий; с телефона —
   # если все они с телефона; статус-текст — новейший по версии настроек. Изменилось что угодно —
-  # в ETS этого узла; рассылка сообществам — с узла-владельца человека.
-  defp recompute(state, user_id) do
+  # в ETS этого узла; рассылка сообществам — с узла-владельца человека. Сессий не осталось — сначала
+  # пауза (`final` — она уже прошла).
+  defp recompute(state, user_id, final \\ false) do
+    sessions = sessions(user_id)
+
     presence =
-      case sessions(user_id) do
+      case sessions do
         [] ->
           @offline
 
@@ -177,16 +192,27 @@ defmodule Kitsulan.Presence do
           if status == :offline, do: @offline, else: {status, mobile, custom}
       end
 
-    if presence != current(user_id) do
-      case presence do
-        @offline -> :ets.delete(@table, user_id)
-        {status, mobile, custom} -> :ets.insert(@table, {user_id, status, mobile, custom})
-      end
+    grace = Application.get_env(:kitsulan, :presence_offline_grace_ms, @offline_grace_ms)
 
-      if Cluster.owner?({:user, user_id}), do: announce(user_id, presence)
+    cond do
+      presence == current(user_id) ->
+        state
+
+      sessions == [] and not final and grace > 0 ->
+        if Map.has_key?(state, user_id),
+          do: state,
+          else:
+            Map.put(state, user_id, Process.send_after(self(), {:offline_grace, user_id}, grace))
+
+      true ->
+        case presence do
+          @offline -> :ets.delete(@table, user_id)
+          {status, mobile, custom} -> :ets.insert(@table, {user_id, status, mobile, custom})
+        end
+
+        if Cluster.owner?({:user, user_id}), do: announce(user_id, presence)
+        state
     end
-
-    state
   end
 
   defp announce(user_id, presence) do

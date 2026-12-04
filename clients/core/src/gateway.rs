@@ -754,8 +754,11 @@ impl Gateway {
                     }
                 }
             }
+            // Плановая остановка копии сервера (Р343): переподключиться через названную паузу.
+            // Интерфейсу — сам кадр: обрыв плановый, «нет связи» показывать рано (Р354).
             server_frame::Kind::Reconnect(reconnect) => {
                 self.server_delay = Some(u64::from(reconnect.delay_ms));
+                self.out.push(Output::Emit(Event::Frame(bytes)));
                 self.drop_connection();
             }
             // Ответ на мутацию (Ш5.3г): снять с очереди, ответ — интерфейсу. Предел частоты

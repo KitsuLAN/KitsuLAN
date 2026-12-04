@@ -932,6 +932,8 @@ fn server_reconnect_waits_the_requested_delay() {
     assert!(out.contains(&Output::Close { code: 4000 }));
     let delay = reconnect_delay(&out).unwrap();
     assert!((4_000..=6_000).contains(&delay), "{delay}");
+    // Интерфейс узнаёт, что обрыв плановый (Р354): кадр — ему.
+    assert!(out.iter().any(|o| matches!(o, Output::Emit(Event::Frame(_)))), "{out:?}");
 }
 
 #[test]
