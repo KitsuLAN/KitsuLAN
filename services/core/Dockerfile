@@ -62,8 +62,9 @@ RUN mix local.hex --force \
 ENV MIX_ENV="prod"
 
 # install mix dependencies
+# Загрузки — зависимости hex.pm и Tailwind — до кода контракта: они зависят только от mix.exs, mix.lock и
+# конфигурации, и новый контракт (почти каждый пункт плана) не качает их заново — только компилирует.
 COPY packages/proto_ex/mix.exs packages/proto_ex/mix.lock /src/packages/proto_ex/
-COPY packages/proto_ex/lib /src/packages/proto_ex/lib
 COPY services/core/mix.exs services/core/mix.lock ./
 RUN mix deps.get --only $MIX_ENV
 RUN mkdir config
@@ -72,9 +73,12 @@ RUN mkdir config
 # to ensure any relevant config change will trigger the dependencies
 # to be re-compiled.
 COPY services/core/config/config.exs services/core/config/${MIX_ENV}.exs config/
-RUN mix deps.compile
 # Tailwind для стилей панели администратора (Р298) — отдельная программа под эту платформу.
 RUN mix assets.setup
+
+# Код контракта — зависимость по пути: меняется чаще всего, поэтому после загрузок.
+COPY packages/proto_ex/lib /src/packages/proto_ex/lib
+RUN mix deps.compile
 
 COPY services/core/priv priv
 # Эмодзи — заранее сжатыми копиями рядом с SVG: Plug.Static отдаёт `.gz`, если
