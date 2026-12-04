@@ -80,7 +80,7 @@ defmodule Kitsulan.Direct.Commands do
          :ok <- own(message, actor, "править можно только своё"),
          :ok <- not_call(message, "звонок не правится"),
          :ok <- Store.not_forward(message),
-         {:ok, content} <- Store.check_content(content, actor) do
+         {:ok, content} <- Store.check_content(content, actor, Store.payload?(message)) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
       if Kitsulan.Time.after?(message.edit_issued_at, Kitsulan.Time.from_ms(issued)) do
@@ -187,6 +187,27 @@ defmodule Kitsulan.Direct.Commands do
 
         changed ->
           updated(state, changed)
+      end
+    end
+  end
+
+  @doc "Убрать вложение (Р352): только автору; без вложения сообщение пусто — удаляется целиком."
+  def delete_attachment(%State{} = state, actor, message_id, index, blake3) do
+    with {:ok, _me} <- participant(state, actor),
+         {:ok, message} <- Store.fetch(state.channel_id, message_id),
+         :ok <- not_call(message, "звонок не правится"),
+         :ok <- own(message, actor, "убрать вложение может только автор") do
+      case Attachments.remove(message, index, blake3) do
+        {:removed, message, pts} ->
+          {:ok, result, state, events} = updated(state, {:changed, message, pts})
+          {:ok, Map.put(result, :deleted, false), state, events}
+
+        {:deleted, id, pts} ->
+          {:ok, %{message: nil, pts: pts, deleted: true}, state,
+           [{:messages_deleted, state.channel_id, [id], pts}]}
+
+        {:error, _error} = error ->
+          error
       end
     end
   end

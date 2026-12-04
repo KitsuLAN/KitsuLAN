@@ -150,6 +150,24 @@ defmodule Kitsulan.Messages do
   end
 
   @doc """
+  Убрать вложение из сообщения (Р352). Ответ — `pts` изменения, сообщение без вложения и `deleted` —
+  было последним, что в сообщении было: удалено всё сообщение (`message` — nil).
+  """
+  def delete_attachment(guild_id, actor, channel_id, message_id, index, blake3) do
+    if guild_id == 0 do
+      DirectServer.run(
+        channel_id,
+        {DirectCommands, :delete_attachment, [actor, message_id, index, blake3]}
+      )
+    else
+      Server.run(
+        guild_id,
+        {Commands, :delete_attachment, [actor, channel_id, message_id, index, blake3]}
+      )
+    end
+  end
+
+  @doc """
   Закрепить большое вложение на узле или открепить (Ш6г, Р229) — администратору инстанса, в канале,
   который он читает. Узел меняется до писателя канала (сеть не держит его команды); писатель не
   принял — изменение узла откатывается. Ответ — `pts` (0 — уже так) и сообщение.

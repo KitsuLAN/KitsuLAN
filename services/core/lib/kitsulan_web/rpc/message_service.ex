@@ -38,6 +38,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "SearchMessages", V1.SearchMessagesRequest, V1.SearchMessagesResponse
   rpc "SuppressEmbeds", V1.SuppressEmbedsRequest, V1.SuppressEmbedsResponse
   rpc "EditAttachment", V1.EditAttachmentRequest, V1.EditAttachmentResponse
+  rpc "DeleteAttachment", V1.DeleteAttachmentRequest, V1.DeleteAttachmentResponse
 
   # Закреп на узле (Ш6г, Р229) — только администратору инстанса.
   rpc "PinAttachmentToNode", V1.PinAttachmentToNodeRequest, V1.PinAttachmentToNodeResponse,
@@ -241,6 +242,26 @@ defmodule KitsulanWeb.Rpc.MessageService do
        %V1.EditAttachmentResponse{
          pts: pts,
          message: Proto.message(message, guild_id, ctx.user.id, replies(message))
+       }}
+    end
+  end
+
+  def delete_attachment(%V1.DeleteAttachmentRequest{} = r, ctx) do
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, %{pts: pts, message: message, deleted: deleted}} <-
+           Messages.delete_attachment(
+             guild_id,
+             ctx.user.id,
+             r.channel_id,
+             r.message_id,
+             r.index,
+             r.blake3
+           ) do
+      {:ok,
+       %V1.DeleteAttachmentResponse{
+         pts: pts,
+         deleted: deleted,
+         message: message && Proto.message(message, guild_id, ctx.user.id, replies(message))
        }}
     end
   end

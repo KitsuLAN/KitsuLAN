@@ -845,6 +845,29 @@ defmodule Kitsulan.Message.V1.EditAttachmentResponse do
   field :message, 2, type: Kitsulan.Message.V1.Message
 end
 
+defmodule Kitsulan.Message.V1.DeleteAttachmentRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeleteAttachmentRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :index, 3, type: :uint32
+  field :blake3, 4, type: :bytes
+end
+
+defmodule Kitsulan.Message.V1.DeleteAttachmentResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeleteAttachmentResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+  field :message, 2, type: Kitsulan.Message.V1.Message
+  field :deleted, 3, type: :bool
+end
+
 defmodule Kitsulan.Message.V1.PinAttachmentToNodeRequest do
   use Protobuf,
     full_name: "kitsulan.message.v1.PinAttachmentToNodeRequest",

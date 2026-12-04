@@ -1709,6 +1709,11 @@ defmodule Kitsulan.Gateway.V1.Mutation do
     type: Kitsulan.Message.V1.ClearReactionsRequest,
     json_name: "clearReactions",
     oneof: 0
+
+  field :delete_attachment, 26,
+    type: Kitsulan.Message.V1.DeleteAttachmentRequest,
+    json_name: "deleteAttachment",
+    oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.MutationResult do
