@@ -430,7 +430,9 @@ defmodule KitsulanWeb.Rpc.GuildService do
   end
 
   def ban_member(%V1.BanMemberRequest{} = r, ctx) do
-    with {:ok, _} <- Guilds.ban_member(r.guild_id, ctx.user.id, r.user_id, r.reason),
+    opts = %{duration_s: r.duration_s, delete_message_s: r.delete_message_s}
+
+    with {:ok, _} <- Guilds.ban_member(r.guild_id, ctx.user.id, r.user_id, r.reason, opts),
          do: {:ok, %V1.BanMemberResponse{}}
   end
 

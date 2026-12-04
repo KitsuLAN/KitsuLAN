@@ -276,8 +276,10 @@ defmodule Kitsulan.Guilds do
     end
   end
 
-  def ban_member(guild_id, actor, user_id, reason) do
-    with {:ok, _} = result <- run(guild_id, {Commands, :ban_member, [actor, user_id, reason]}) do
+  @doc "Бан; `opts` — `duration_s` и `delete_message_s` (паритет 2.2, `Commands.ban_member/5`)."
+  def ban_member(guild_id, actor, user_id, reason, opts \\ %{}) do
+    with {:ok, _} = result <-
+           run(guild_id, {Commands, :ban_member, [actor, user_id, reason, opts]}) do
       drop_heir(guild_id, user_id)
       result
     end

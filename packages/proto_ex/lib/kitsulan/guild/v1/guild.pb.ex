@@ -1250,6 +1250,7 @@ defmodule Kitsulan.Guild.V1.Ban do
   field :reason, 2, type: :string
   field :banned_by_id, 3, type: :fixed64, json_name: "bannedById"
   field :banned_at_ms, 4, type: :int64, json_name: "bannedAtMs"
+  field :expires_at_ms, 5, type: :int64, json_name: "expiresAtMs"
 end
 
 defmodule Kitsulan.Guild.V1.BanMemberRequest do
@@ -1261,6 +1262,8 @@ defmodule Kitsulan.Guild.V1.BanMemberRequest do
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :user_id, 2, type: :fixed64, json_name: "userId"
   field :reason, 3, type: :string
+  field :duration_s, 4, type: :uint32, json_name: "durationS"
+  field :delete_message_s, 5, type: :uint32, json_name: "deleteMessageS"
 end
 
 defmodule Kitsulan.Guild.V1.BanMemberResponse do

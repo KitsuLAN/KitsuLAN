@@ -42,7 +42,9 @@ defmodule KitsulanWeb.MemberTimeoutTest do
       conn,
       @messages,
       "SendMessage",
-      %M.SendMessageRequest{channel_id: channel_id, content: content}, token: token)
+      %M.SendMessageRequest{channel_id: channel_id, content: content},
+      token: token
+    )
   end
 
   test "тайм-аут закрывает общение, но не чтение; снятие возвращает", %{conn: conn} = ctx do

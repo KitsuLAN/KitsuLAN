@@ -14,6 +14,8 @@ defmodule Kitsulan.Messages.Commands do
   `{:reaction_updated, изменение}` и `{:pin_updated, изменение}`.
   """
 
+  import Ecto.Query, only: [from: 2]
+
   alias Kitsulan.{Error, Files, Instance, OfflineAction, Repo}
   alias Kitsulan.Files.Holds
   alias Kitsulan.Guilds.{Permissions, State, Timeouts}
@@ -144,6 +146,35 @@ defmodule Kitsulan.Messages.Commands do
 
     {:ok, %{message: updated, pts: pts, applied: true, replies: people.replies}, state,
      [{:message_updated, updated, pts, people}]}
+  end
+
+  @doc """
+  Удаление сообщений при бане (паритет 2.2, `Kitsulan.Messages.Purges`): до `Store.max_delete/0` сообщений
+  автора в канале или ветке, записанных с момента `since` (`since_id` — id этого момента, для индекса), без
+  проверки прав — их проверил бан. Версии релиза
+  (Р307) не трогает: их снимают с публикации. Ответ — сколько удалено; меньше пачки — больше нет.
+  """
+  def purge_author(%State{} = state, channel_id, author_id, {since_id, since}) do
+    found =
+      Repo.all(
+        from m in Kitsulan.Messages.Message,
+          where: m.channel_id == ^channel_id and m.author_id == ^author_id and m.id >= ^since_id,
+          where: m.inserted_at >= ^since and m.kind != ^:release,
+          order_by: m.id,
+          limit: ^Store.max_delete(),
+          select: {m.id, m.published_at}
+      )
+
+    case found do
+      [] ->
+        {:ok, 0, state, []}
+
+      found ->
+        ids = Enum.map(found, &elem(&1, 0))
+        pts = Store.delete!(channel_id, ids)
+        if Enum.any?(found, &elem(&1, 1)), do: Delivery.kick()
+        {:ok, length(ids), state, [{:messages_deleted, channel_id, ids, pts}]}
+    end
   end
 
   def delete(%State{} = state, actor, channel_id, message_ids) do

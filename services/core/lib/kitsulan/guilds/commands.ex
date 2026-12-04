@@ -882,8 +882,20 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
-  def ban_member(%State{} = state, actor, user_id, reason) do
+  # Бан на срок и удаление сообщений при бане (паритет 2.2): пределы — как у Fluxer.
+  @ban_duration_s 60..(2 * 365 * 24 * 60 * 60)
+  @purge_max_s 7 * 24 * 60 * 60
+
+  @doc """
+  Бан: участника — с проверкой ранга. `opts` (паритет 2.2): `duration_s` — бан на срок (0 — бессрочный),
+  `delete_message_s` — удалить сообщения забаненного за последние секунды (в фоне, `Kitsulan.Messages.Purges`).
+  """
+  def ban_member(%State{} = state, actor, user_id, reason, opts \\ %{}) do
+    duration_s = Map.get(opts, :duration_s, 0)
+    delete_s = Map.get(opts, :delete_message_s, 0)
+
     with :ok <- require_guild(state, actor, :ban_members),
+         :ok <- ban_limits(duration_s, delete_s),
          :ok <-
            if(Map.has_key?(state.members, user_id),
              do: outranks(state, actor, user_id),
@@ -894,17 +906,29 @@ defmodule Kitsulan.Guilds.Commands do
              do: :ok,
              else: {:error, Error.new(:not_found, "пользователь не найден")}
            ) do
+      expires_ms = if duration_s > 0, do: System.os_time(:millisecond) + duration_s * 1000
+      expires_at = expires_ms && DateTime.from_unix!(expires_ms * 1000, :microsecond)
+
       Repo.transaction(fn ->
         Repo.insert!(
           %Ban{
             guild_id: state.guild.id,
             user_id: user_id,
             reason: String.slice(reason, 0, 512),
-            banned_by_id: actor
+            banned_by_id: actor,
+            expires_at: expires_at
           },
-          on_conflict: [set: [reason: String.slice(reason, 0, 512), banned_by_id: actor]],
+          on_conflict: [
+            set: [
+              reason: String.slice(reason, 0, 512),
+              banned_by_id: actor,
+              expires_at: expires_at
+            ]
+          ],
           conflict_target: [:guild_id, :user_id]
         )
+
+        if delete_s > 0, do: Kitsulan.Messages.Purges.enqueue!(state.guild.id, user_id, delete_s)
 
         Repo.delete_all(
           from m in Member, where: m.guild_id == ^state.guild.id and m.user_id == ^user_id
@@ -914,9 +938,51 @@ defmodule Kitsulan.Guilds.Commands do
       removed =
         if Map.has_key?(state.members, user_id), do: [{:member_removed, user_id}], else: []
 
-      state = %{remove_member(state, user_id) | bans: MapSet.put(state.bans, user_id)}
+      state = %{remove_member(state, user_id) | bans: Map.put(state.bans, user_id, expires_ms)}
+      if delete_s > 0, do: Kitsulan.Messages.Purges.kick()
       {:ok, :banned, state, removed ++ [{:ban_added, user_id}]}
     end
+  end
+
+  defp ban_limits(duration_s, delete_s) do
+    cond do
+      duration_s != 0 and duration_s not in @ban_duration_s ->
+        {:error,
+         Error.invalid("duration_s", "срок бана — от минуты до двух лет",
+           reason: :out_of_range,
+           params: %{min: @ban_duration_s.first, max: @ban_duration_s.last}
+         )}
+
+      delete_s > @purge_max_s ->
+        {:error,
+         Error.invalid("delete_message_s", "удалить можно сообщения не старше 7 дней",
+           reason: :out_of_range,
+           params: %{max: @purge_max_s}
+         )}
+
+      true ->
+        :ok
+    end
+  end
+
+  @doc """
+  Бан на срок истёк (`Kitsulan.Guilds.Expiry`): строка уходит, если срок и правда вышел; модераторам —
+  `ban_removed`. Бан, поставленный заново, остаётся.
+  """
+  def expire_ban(%State{} = state, user_id) do
+    {gone, _} =
+      Repo.delete_all(
+        from b in Ban,
+          where: b.guild_id == ^state.guild.id and b.user_id == ^user_id,
+          where: not is_nil(b.expires_at) and b.expires_at <= ^DateTime.utc_now()
+      )
+
+    # Решает база: бан, поставленный заново, сдвинул срок — под условие удаления он не попал.
+    if gone > 0,
+      do:
+        {:ok, :expired, %{state | bans: Map.delete(state.bans, user_id)},
+         [{:ban_removed, user_id}]},
+      else: {:ok, :kept, state, []}
   end
 
   def unban_member(%State{} = state, actor, user_id) do
@@ -925,7 +991,7 @@ defmodule Kitsulan.Guilds.Commands do
         from b in Ban, where: b.guild_id == ^state.guild.id and b.user_id == ^user_id
       )
 
-      {:ok, :unbanned, %{state | bans: MapSet.delete(state.bans, user_id)},
+      {:ok, :unbanned, %{state | bans: Map.delete(state.bans, user_id)},
        [{:ban_removed, user_id}]}
     end
   end
@@ -973,7 +1039,10 @@ defmodule Kitsulan.Guilds.Commands do
     with :ok <- require_guild(state, actor, :ban_members) do
       bans =
         Repo.all(
-          from b in Ban, where: b.guild_id == ^state.guild.id, order_by: [desc: b.inserted_at]
+          from b in Ban,
+            where: b.guild_id == ^state.guild.id,
+            where: is_nil(b.expires_at) or b.expires_at > ^DateTime.utc_now(),
+            order_by: [desc: b.inserted_at]
         )
 
       user_ids =
@@ -1082,7 +1151,7 @@ defmodule Kitsulan.Guilds.Commands do
       Map.has_key?(state.members, user_id) ->
         {:ok, state.guild, state, []}
 
-      MapSet.member?(state.bans, user_id) ->
+      State.banned?(state, user_id) ->
         {:error, Error.new(:permission_denied, "вы забанены в этой гильдии")}
 
       true ->
@@ -1104,7 +1173,7 @@ defmodule Kitsulan.Guilds.Commands do
       Map.has_key?(state.members, user_id) ->
         {:ok, state.guild, state, []}
 
-      MapSet.member?(state.bans, user_id) ->
+      State.banned?(state, user_id) ->
         {:error, Error.new(:permission_denied, "вы забанены в этой гильдии")}
 
       not state.guild.join_from_home ->
@@ -1128,7 +1197,7 @@ defmodule Kitsulan.Guilds.Commands do
       member: Map.has_key?(state.members, user_id),
       joinable:
         guild.join_from_home and not guild.invites_paused and
-          not MapSet.member?(state.bans, user_id)
+          not State.banned?(state, user_id)
     }
 
     {:ok, card, state, []}

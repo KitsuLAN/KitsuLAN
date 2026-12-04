@@ -279,6 +279,10 @@ defmodule Kitsulan.Messages do
   def delete_messages(guild_id, actor, channel_id, message_ids),
     do: at(guild_id, channel_id, {Commands, :delete, [actor, channel_id, message_ids]})
 
+  @doc "Пачка сообщений автора при бане (паритет 2.2): `Commands.purge_author/4`; ветка в архиве — тоже."
+  def purge_author(guild_id, channel_id, author_id, since),
+    do: at(guild_id, channel_id, {Commands, :purge_author, [channel_id, author_id, since]})
+
   # --- Реакции и закрепы (Р75): ответ — `pts` изменения, 0 — повтор ---
 
   def add_reaction(0, actor, channel_id, message_id, emoji),

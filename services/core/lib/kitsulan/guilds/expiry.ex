@@ -1,17 +1,21 @@
 defmodule Kitsulan.Guilds.Expiry do
   @moduledoc """
-  Истечение сроков модерации (паритет 2.2): раз в минуту у лидера кластера — истёкшие тайм-ауты. Права их и
-  так не считают (сравнение с часами, `Kitsulan.Guilds.Timeouts`); проход убирает строки и сообщает
-  сообществу: участник без тайм-аута — `member_updated`, интерфейс снимает отметку без своих часов. Решает
-  процесс сообщества (`Kitsulan.Guilds.Commands.expire_timeout/2`) — по свежим данным, так что тайм-аут,
-  поставленный заново, остаётся. До 500 за проход.
+  Истечение сроков модерации (паритет 2.2): раз в минуту у лидера кластера — истёкшие тайм-ауты и баны на
+  срок. Проверки их и так не считают (сравнение с часами: `Kitsulan.Guilds.Timeouts`,
+  `Kitsulan.Guilds.State.banned?/2`); проход убирает строки и сообщает сообществу: участник без тайм-аута —
+  `member_updated` (интерфейс снимает отметку без своих часов), снятый бан — `ban_removed` (список банов у
+  модераторов). Решает процесс сообщества (`Kitsulan.Guilds.Commands.expire_timeout/2`, `expire_ban/2`) —
+  по свежим данным, так что поставленное заново остаётся. До 500 каждого вида за проход.
   """
 
   use GenServer
 
   require Logger
 
-  alias Kitsulan.Guilds.{Commands, Server, Timeouts}
+  import Ecto.Query
+
+  alias Kitsulan.Guilds.{Ban, Commands, Server, Timeouts}
+  alias Kitsulan.Repo
 
   @interval_ms 60_000
   @batch 500
@@ -21,9 +25,24 @@ defmodule Kitsulan.Guilds.Expiry do
   @doc "Один проход: сколько сроков истекло."
   @spec sweep() :: non_neg_integer()
   def sweep do
-    Enum.count(Timeouts.expired(@batch), fn {guild_id, user_id} ->
-      safely(guild_id, {Commands, :expire_timeout, [user_id]}, "тайм-аут #{user_id}")
-    end)
+    timeouts =
+      Enum.count(Timeouts.expired(@batch), fn {guild_id, user_id} ->
+        safely(guild_id, {Commands, :expire_timeout, [user_id]}, "тайм-аут #{user_id}")
+      end)
+
+    bans =
+      Repo.all(
+        from b in Ban,
+          where: not is_nil(b.expires_at) and b.expires_at <= ^DateTime.utc_now(),
+          order_by: b.expires_at,
+          limit: @batch,
+          select: {b.guild_id, b.user_id}
+      )
+
+    timeouts +
+      Enum.count(bans, fn {guild_id, user_id} ->
+        safely(guild_id, {Commands, :expire_ban, [user_id]}, "бан #{user_id}")
+      end)
   end
 
   defp safely(guild_id, command, what) do
