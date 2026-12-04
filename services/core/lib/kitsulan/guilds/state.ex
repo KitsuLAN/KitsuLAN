@@ -23,7 +23,7 @@ defmodule Kitsulan.Guilds.State do
           channels: %{non_neg_integer() => Channel.t()},
           threads: %{non_neg_integer() => Kitsulan.Threads.Thread.t()},
           members: %{non_neg_integer() => Member.t()},
-          bans: MapSet.t(non_neg_integer()),
+          bans: %{non_neg_integer() => non_neg_integer() | nil},
           mention_filters: %{non_neg_integer() => mention_filter()},
           lobby: %{version: non_neg_integer(), page: P.Page.t()},
           sessions: %{pid() => non_neg_integer()},
@@ -74,7 +74,7 @@ defmodule Kitsulan.Guilds.State do
     channels: %{},
     threads: %{},
     members: %{},
-    bans: MapSet.new(),
+    bans: %{},
     mention_filters: %{},
     lobby: %{version: 0, page: %P.Page{}},
     sessions: %{},
@@ -157,7 +157,16 @@ defmodule Kitsulan.Guilds.State do
                timeout_until_ms: Map.get(timeouts, &1.user_id, 0)
            }}
         ),
-      bans: Repo.all(from b in Ban, where: b.guild_id == ^id, select: b.user_id) |> MapSet.new(),
+      bans:
+        Repo.all(
+          from b in Ban,
+            where:
+              b.guild_id == ^id and (is_nil(b.expires_at) or b.expires_at > ^DateTime.utc_now()),
+            select: {b.user_id, b.expires_at}
+        )
+        |> Map.new(fn {user_id, until} ->
+          {user_id, until && DateTime.to_unix(until, :millisecond)}
+        end),
       mention_filters:
         Repo.all(
           from s in NotificationSetting,
@@ -191,6 +200,16 @@ defmodule Kitsulan.Guilds.State do
 
   def put_mention_filter(%__MODULE__{} = state, user_id, filter),
     do: %{state | mention_filters: Map.put(state.mention_filters, user_id, filter)}
+
+  @doc "Забанен ли человек: бан есть и не истёк (паритет 2.2: бан на срок)."
+  @spec banned?(t(), non_neg_integer()) :: boolean()
+  def banned?(%__MODULE__{bans: bans}, user_id) do
+    case Map.fetch(bans, user_id) do
+      {:ok, nil} -> true
+      {:ok, until} -> until > System.os_time(:millisecond)
+      :error -> false
+    end
+  end
 
   @spec everyone(t()) :: Role.t()
   def everyone(%__MODULE__{guild: guild, roles: roles}), do: Map.fetch!(roles, guild.id)

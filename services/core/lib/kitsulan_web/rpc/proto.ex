@@ -376,7 +376,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       user_id: ban.user_id,
       reason: ban.reason,
       banned_by_id: ban.banned_by_id || 0,
-      banned_at_ms: to_ms(ban.inserted_at)
+      banned_at_ms: to_ms(ban.inserted_at),
+      expires_at_ms: if(ban.expires_at, do: to_ms(ban.expires_at), else: 0)
     }
   end
 

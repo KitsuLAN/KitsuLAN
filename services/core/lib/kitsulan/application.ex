@@ -60,6 +60,7 @@ defmodule Kitsulan.Application do
       # Автоархив веток (Р360) — у лидера.
       Kitsulan.Threads.Archiver,
       Kitsulan.Guilds.Expiry,
+      Kitsulan.Messages.Purges,
       # Превью ссылок (Ш6в): ссылки сообщений разворачиваются фоном.
       {Task.Supervisor, name: Kitsulan.Messages.Embeds.Tasks},
       # Сессии и соединения шлюза на весь кластер ядра (Р342): Resume с любого узла, общий предел.

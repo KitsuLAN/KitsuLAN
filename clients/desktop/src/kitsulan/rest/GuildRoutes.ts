@@ -31,6 +31,17 @@ type Body = Readonly<Record<string, unknown>>;
 const bodyOf = (request: BridgeRequest): Body => (request.body ?? {}) as Body;
 const guildIdOf = (request: BridgeRequest): bigint => snowflake(request.params.guild_id);
 
+/** Число секунд из тела: не задано — undefined; не целое неотрицательное — ошибка поля. */
+function seconds(request: BridgeRequest, body: Body, field: string): number | undefined {
+	const value = body[field];
+	if (value === undefined || value === null) return undefined;
+	// Поле контракта — uint32: больше не уйдёт; пределы помельче проверит ядро.
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+		throw invalidField(request, field);
+	}
+	return value;
+}
+
 /** Тайм-аут Fluxer (паритет 2.2): ISO-момент → мс; `null` — снять (0); поля нет — undefined. */
 function timeoutOf(request: BridgeRequest, body: Body): bigint | undefined {
 	if (!('communication_disabled_until' in body)) return undefined;
@@ -464,20 +475,27 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		};
 	}),
 
-	/** Бан с причиной. Удаление сообщений и бан на срок спрятаны (`Capabilities.moderationExtras`). */
+	/**
+	 * Бан с причиной. Паритет 2.2 (`Capabilities.moderationExtras`): `ban_duration_seconds` — бан на срок,
+	 * `delete_message_seconds` (или устаревшее `delete_message_days`) — удалить сообщения за последние секунды;
+	 * пределы проверяет ядро.
+	 */
 	route('PUT', '/guilds/:guild_id/bans/:user_id', async (request) => {
 		const body = bodyOf(request);
-		if (typeof body.delete_message_seconds === 'number' && body.delete_message_seconds > 0) {
+		const days = seconds(request, body, 'delete_message_days') ?? 0;
+		const deleteMessageS = seconds(request, body, 'delete_message_seconds') ?? days * 86400;
+		const durationS = seconds(request, body, 'ban_duration_seconds') ?? 0;
+		if (!KitsulanCapabilities.moderationExtras && deleteMessageS > 0) {
 			throw notSupported(request, 'удаление сообщений при бане');
 		}
-		if (typeof body.ban_duration_seconds === 'number' && body.ban_duration_seconds > 0) {
-			throw notSupported(request, 'бан на срок');
-		}
+		if (!KitsulanCapabilities.moderationExtras && durationS > 0) throw notSupported(request, 'бан на срок');
 		await request.api.guild.banMember(
 			{
 				guildId: guildIdOf(request),
 				userId: snowflake(request.params.user_id),
-				reason: typeof body.reason === 'string' ? body.reason : '',
+				reason: typeof body.reason === 'string' ? body.reason : (request.reason ?? ''),
+				durationS,
+				deleteMessageS,
 			},
 			{signal: request.signal},
 		);
@@ -502,7 +520,8 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 				reason: ban.reason || null,
 				moderator_id: ban.bannedById !== 0n ? id(ban.bannedById) : null,
 				banned_at: isoFromMs(ban.bannedAtMs),
-				expires_at: null,
+				// Бан на срок (паритет 2.2).
+				expires_at: ban.expiresAtMs > 0n ? isoFromMs(ban.expiresAtMs) : null,
 			};
 		});
 	}),

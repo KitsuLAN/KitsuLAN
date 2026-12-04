@@ -1065,6 +1065,9 @@ message Ban {
   string reason = 2;
   fixed64 banned_by_id = 3;
   int64 banned_at_ms = 4;
+  // Бан на срок (паритет 2.2): когда снимется сам, мс Unix; 0 — бессрочный.
+  // Истёкший в списке не показывается.
+  int64 expires_at_ms = 5;
 }
 
 message BanMemberRequest {
@@ -1072,6 +1075,12 @@ message BanMemberRequest {
   fixed64 user_id = 2;
   // Видна модераторам гильдии, не забаненному.
   string reason = 3;
+  // Бан на срок (паритет 2.2), секунды: от 60 до 2 лет; 0 — бессрочный.
+  uint32 duration_s = 4;
+  // Удалить сообщения забаненного за последние секунды (паритет 2.2): до 7
+  // дней, во всех каналах и ветках сообщества; 0 — не удалять. Удаляются в
+  // фоне, пачками — событиями `MessagesDeleted`.
+  uint32 delete_message_s = 5;
 }
 
 message BanMemberResponse {}
