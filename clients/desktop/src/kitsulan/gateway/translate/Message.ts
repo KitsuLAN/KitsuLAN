@@ -326,6 +326,8 @@ function messageType(message: Message): number {
 			return MessageTypes.RECIPIENT_ADD;
 		case MessageKind.THREAD_MEMBER_REMOVED:
 			return MessageTypes.RECIPIENT_REMOVE;
+		case MessageKind.THREAD_RENAMED:
+			return MessageTypes.CHANNEL_NAME_CHANGE;
 		default:
 			return message.replyTo !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT;
 	}
@@ -338,8 +340,11 @@ function messageType(message: Message): number {
  */
 function contentOf(message: Message, follow: ChannelFollowInfo | undefined): string {
 	if (follow !== undefined) return sourceName(follow.guildName, follow.channelName);
-	// «Создана ветка» (Р360): Fluxer пишет «начал(а) ветку {content}».
-	if (message.kind === MessageKind.THREAD_CREATED) return message.threadNotice?.name ?? '';
+	// «Создана ветка» и новое имя ветки (Р360): Fluxer пишет «начал(а) ветку {content}» и «сменил(а)
+	// название на {content}».
+	if (message.kind === MessageKind.THREAD_CREATED || message.kind === MessageKind.THREAD_RENAMED) {
+		return message.threadNotice?.name ?? '';
+	}
 	if (message.crosspost?.sourceDeleted === true) return CROSSPOST_SOURCE_DELETED_CONTENT;
 	return message.content;
 }
@@ -501,5 +506,6 @@ function threadNoticeFields(message: Message, known: Parties) {
 			},
 		};
 	}
+	if (message.kind === MessageKind.THREAD_RENAMED) return {};
 	return notice.userId !== 0n ? {mentions: [card(known, notice.userId)]} : {};
 }

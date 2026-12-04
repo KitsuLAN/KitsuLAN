@@ -209,6 +209,10 @@ message Channel {
   // `instance.v1.VoiceNode`); 0 — «Автоматически»: узел выбирают задержки
   // первого вошедшего в пустой канал.
   fixed64 voice_node = 15;
+  // Текстовый и новостной (Р360): срок автоархива новых веток (минуты; 0 — 3
+  // дня) и их медленный режим, как у Fluxer.
+  uint32 default_auto_archive_minutes = 16;
+  uint32 default_thread_slowmode_ms = 17;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
   // только метаданные канала.
@@ -692,6 +696,10 @@ message CreateChannelRequest {
   // Только у голосового (Р341): узел звонков, 0 — «Автоматически». Узел
   // «только зашифрованные звонки» — только вместе с `e2ee`.
   fixed64 voice_node = 13;
+  // Только у текстового и новостного (Р360): умолчания новых веток — срок
+  // автоархива (0, 60, 1440, 4320, 10080) и медленный режим (до 6 часов).
+  uint32 default_auto_archive_minutes = 14;
+  uint32 default_thread_slowmode_ms = 15;
 }
 
 message CreateChannelResponse {
@@ -722,8 +730,12 @@ message UpdateChannelRequest {
   // Вид (Р359): только текстовый ↔ новостной. Канал, подписанный на чужие
   // новости, новостным не становится (`FAILED_PRECONDITION`
   // `channel_follows_others`); новостной, ставший текстовым, теряет
-  // подписчиков.
+  // подписчиков. Публичные ветки меняют вид вместе с каналом (Р360); канал с
+  // приватными ветками новостным не становится (`channel_has_threads`).
   optional ChannelKind kind = 14;
+  // Только у текстового и новостного (Р360): умолчания новых веток.
+  optional uint32 default_auto_archive_minutes = 15;
+  optional uint32 default_thread_slowmode_ms = 16;
 }
 
 message UpdateChannelResponse {

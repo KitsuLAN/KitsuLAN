@@ -19,7 +19,7 @@ defmodule Kitsulan.Guilds.Fanout do
   получателя (`Kitsulan.Threads.view/2`).
   """
 
-  alias Kitsulan.Guilds.{Snapshot, State}
+  alias Kitsulan.Guilds.{Permissions, Snapshot, State}
   alias Kitsulan.Messages.Message
   alias Kitsulan.Threads
   alias Kitsulan.Threads.Thread
@@ -107,18 +107,26 @@ defmodule Kitsulan.Guilds.Fanout do
   defp deliver_to({:thread_joined, _thread, _other}, _guild_id, _pid, _user_id, _old, _new),
     do: nil
 
+  # Ветка — из события: архивной в памяти процесса уже нет, а получатели — и до, и после.
   defp deliver_to({:thread_updated, thread}, guild_id, pid, user_id, old, new) do
+    before = Map.get(old.threads, thread.id)
+
     cond do
       thread_recipient?(new, pid, user_id, thread) ->
         {:guild_event, guild_id, {:thread_updated, Threads.view(thread, user_id)}}
 
-      Map.has_key?(old.threads, thread.id) and
-          thread_recipient?(old, pid, user_id, old.threads[thread.id]) ->
+      before != nil and thread_recipient?(old, pid, user_id, before) ->
         {:guild_event, guild_id, {:thread_deleted, thread}}
 
       true ->
         nil
     end
+  end
+
+  # Ветку удалили — всем, кому она была видна.
+  defp deliver_to({:thread_removed, thread}, guild_id, _pid, user_id, old, _new) do
+    if Permissions.has?(Permissions.in_thread(old, user_id, thread), :view_channel),
+      do: {:guild_event, guild_id, {:thread_deleted, thread}}
   end
 
   defp deliver_to({:thread_gone, thread, user_id}, guild_id, _pid, user_id, _old, _new),
@@ -185,7 +193,7 @@ defmodule Kitsulan.Guilds.Fanout do
 
   # Ветку получает тот, кому она видна, — участник или подписанная сессия.
   defp thread_recipient?(state, pid, user_id, thread) do
-    Snapshot.visible?(state, user_id, thread.id) and
+    Permissions.has?(Permissions.in_thread(state, user_id, thread), :view_channel) and
       (Thread.member?(thread, user_id) or subscribed?(state, pid))
   end
 

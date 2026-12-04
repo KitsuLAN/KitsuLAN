@@ -2,13 +2,13 @@
 // Ветки (Р360): создание из сообщения и без него, ветка по id, участники — REST Fluxer → `ThreadService` ядра.
 // Ветка из ответа команды — сразу в память сессии: сообщения в ней найдут своё сообщество до события.
 
-import {threadChannel, threadKindOf} from '@app/kitsulan/gateway/translate/Thread';
+import {threadChannel, threadKindOf, threadMember} from '@app/kitsulan/gateway/translate/Thread';
 import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
 import {snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import {type Thread, ThreadKind} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
+import {ArchivedScope, type Thread, ThreadKind} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 
 /** Тело запроса Fluxer — объект; иное — пустой. */
 const bodyOf = (request: BridgeRequest): Record<string, unknown> =>
@@ -44,6 +44,84 @@ function observed(request: BridgeRequest, thread: Thread | undefined): Thread {
 	}
 	requireGateway(request).threadObserved(thread);
 	return thread;
+}
+
+/** Поле-флаг тела: не задано — undefined. */
+function flagOf(request: BridgeRequest, body: Record<string, unknown>, field: string): boolean | undefined {
+	const value = body[field];
+	if (value === undefined || value === null) return undefined;
+	if (typeof value !== 'boolean') throw invalidField(request, field);
+	return value;
+}
+
+/**
+ * Изменить ветку (PATCH канала с id ветки): имя, архив, блокировка, срок, медленный режим, `invitable` —
+ * правила проверяет ядро.
+ */
+export async function updateThread(request: BridgeRequest, threadId: bigint) {
+	const body = bodyOf(request);
+	if (body.name !== undefined && typeof body.name !== 'string') throw invalidField(request, 'name');
+	const minutes = body.auto_archive_duration;
+	if (minutes !== undefined && (typeof minutes !== 'number' || !Number.isInteger(minutes))) {
+		throw invalidField(request, 'auto_archive_duration');
+	}
+	const response = await request.api.thread.updateThread(
+		{
+			threadId,
+			name: body.name as string | undefined,
+			archived: flagOf(request, body, 'archived'),
+			locked: flagOf(request, body, 'locked'),
+			autoArchiveMinutes: minutes as number | undefined,
+			slowmodeMs: slowmodeOf(request, body),
+			invitable: flagOf(request, body, 'invitable'),
+		},
+		{signal: request.signal},
+	);
+	return threadChannel(observed(request, response.thread));
+}
+
+/** Удалить ветку (DELETE канала с id ветки) — модератору. */
+export async function deleteThread(request: BridgeRequest, threadId: bigint, thread: Thread) {
+	await request.api.thread.deleteThread({threadId}, {signal: request.signal});
+	return threadChannel(thread);
+}
+
+/**
+ * Архивные ветки канала: страница Fluxer — `before` (момент ухода в архив, ISO; у своих приватных — id
+ * ветки) и `limit`; ответ — ветки, своё участие в них и есть ли ещё.
+ */
+async function archivedThreads(request: BridgeRequest, scope: ArchivedScope) {
+	const before = request.query.get('before');
+	const limit = Number(request.query.get('limit') ?? 0);
+	let beforeMs = 0n;
+	let beforeThreadId = 0n;
+	if (before !== null && before !== '') {
+		if (scope === ArchivedScope.JOINED_PRIVATE) beforeThreadId = snowflake(before);
+		else {
+			const ms = Date.parse(before);
+			if (Number.isNaN(ms)) throw invalidField(request, 'before');
+			beforeMs = BigInt(ms);
+		}
+	}
+	const response = await request.api.thread.listArchivedThreads(
+		{
+			channelId: snowflake(request.params.channel_id),
+			scope,
+			beforeMs,
+			beforeThreadId,
+			limit: Number.isInteger(limit) && limit > 0 ? limit : 0,
+		},
+		{signal: request.signal},
+	);
+	const gateway = requireGateway(request);
+	for (const thread of response.threads) gateway.threadObserved(thread);
+	return {
+		threads: response.threads.map(threadChannel),
+		members: response.threads.flatMap((thread) =>
+			thread.selfMember !== undefined ? [threadMember(thread.selfMember)] : [],
+		),
+		has_more: response.hasMore,
+	};
 }
 
 /** Пользователь пути: `@me` — сам. */
@@ -95,6 +173,16 @@ export const THREAD_ROUTES: ReadonlyArray<Route> = [
 		);
 		return threadChannel(observed(request, response.thread));
 	}),
+
+	route('GET', '/channels/:channel_id/threads/archived/public', (request) =>
+		archivedThreads(request, ArchivedScope.PUBLIC),
+	),
+	route('GET', '/channels/:channel_id/threads/archived/private', (request) =>
+		archivedThreads(request, ArchivedScope.PRIVATE),
+	),
+	route('GET', '/channels/:channel_id/users/@me/threads/archived/private', (request) =>
+		archivedThreads(request, ArchivedScope.JOINED_PRIVATE),
+	),
 
 	/** Вступить или добавить участника. */
 	route('PUT', '/channels/:channel_id/thread-members/:user_id', async (request) => {

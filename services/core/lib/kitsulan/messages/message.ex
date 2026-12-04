@@ -58,7 +58,8 @@ defmodule Kitsulan.Messages.Message do
         channel_follow: 3,
         thread_created: 4,
         thread_member_added: 5,
-        thread_member_removed: 6
+        thread_member_removed: 6,
+        thread_renamed: 7
       ],
       default: :default
 

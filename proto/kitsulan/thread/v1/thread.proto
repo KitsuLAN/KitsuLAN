@@ -130,6 +130,27 @@ service ThreadService {
   rpc RemoveThreadMember(RemoveThreadMemberRequest) returns (RemoveThreadMemberResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Изменить ветку, как у Fluxer. Имя, срок автоархива, `invitable` и уход в
+  // архив — создателю и модератору; медленный режим — модератору; заблокировать
+  // может и создатель, снять блокировку — модератор. Достать из архива —
+  // модератору, а если ветка не заблокирована — и участнику или создателю. В
+  // заблокированной не модератор не меняет ничего; ветка остаётся в архиве —
+  // другие поля нельзя (`thread_archived`). Новое имя — системное
+  // `MESSAGE_KIND_THREAD_RENAMED` в ветке. Смена срока отсчитывает его заново.
+  rpc UpdateThread(UpdateThreadRequest) returns (UpdateThreadResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Удалить ветку с сообщениями и файлами — модератору. Исходное сообщение
+  // теряет `Message.thread`; «создана ветка» в канале остаётся.
+  rpc DeleteThread(DeleteThreadRequest) returns (DeleteThreadResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Архивные ветки канала — новые в архиве первыми. Публичные (и ветки
+  // новостей) — с чтением истории; приватные — модератору; свои приватные —
+  // приватные, где человек участник, по id ветки.
+  rpc ListArchivedThreads(ListArchivedThreadsRequest) returns (ListArchivedThreadsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message CreateThreadRequest {
@@ -187,6 +208,58 @@ message RemoveThreadMemberRequest {
 }
 
 message RemoveThreadMemberResponse {}
+
+// Незаданное поле не меняется.
+message UpdateThreadRequest {
+  fixed64 thread_id = 1;
+  optional string name = 2;
+  optional bool archived = 3;
+  optional bool locked = 4;
+  // 60, 1440, 4320 или 10080.
+  optional uint32 auto_archive_minutes = 5;
+  // До 6 часов.
+  optional uint32 slowmode_ms = 6;
+  // Только у приватной.
+  optional bool invitable = 7;
+}
+
+message UpdateThreadResponse {
+  Thread thread = 1;
+}
+
+message DeleteThreadRequest {
+  fixed64 thread_id = 1;
+}
+
+message DeleteThreadResponse {}
+
+enum ArchivedScope {
+  ARCHIVED_SCOPE_UNSPECIFIED = 0;
+  // Публичные и ветки новостей.
+  ARCHIVED_SCOPE_PUBLIC = 1;
+  // Все приватные — модератору веток.
+  ARCHIVED_SCOPE_PRIVATE = 2;
+  // Приватные, где человек участник.
+  ARCHIVED_SCOPE_JOINED_PRIVATE = 3;
+}
+
+message ListArchivedThreadsRequest {
+  // Канал веток.
+  fixed64 channel_id = 1;
+  ArchivedScope scope = 2;
+  // Страница, как у Fluxer: публичные и все приватные — ушедшие в архив раньше
+  // этого момента (`Thread.archived_at_ms`), свои приватные — с id меньше
+  // этого; 0 — с начала.
+  int64 before_ms = 3;
+  fixed64 before_thread_id = 4;
+  // От 2 до 100; 0 — 50.
+  uint32 limit = 5;
+}
+
+message ListArchivedThreadsResponse {
+  repeated Thread threads = 1;
+  bool has_more = 2;
+}
 
 // Участник ветки с его участием в сообществе и карточкой — для списков
 // участников ветки (`gateway.v1.ThreadMembersUpdated`, `gateway.v1.ThreadMemberList`).

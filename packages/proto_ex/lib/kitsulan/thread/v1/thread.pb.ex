@@ -28,6 +28,19 @@ defmodule Kitsulan.Thread.V1.ThreadNotify do
   field :THREAD_NOTIFY_NONE, 3
 end
 
+defmodule Kitsulan.Thread.V1.ArchivedScope do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.thread.v1.ArchivedScope",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ARCHIVED_SCOPE_UNSPECIFIED, 0
+  field :ARCHIVED_SCOPE_PUBLIC, 1
+  field :ARCHIVED_SCOPE_PRIVATE, 2
+  field :ARCHIVED_SCOPE_JOINED_PRIVATE, 3
+end
+
 defmodule Kitsulan.Thread.V1.Thread do
   use Protobuf,
     full_name: "kitsulan.thread.v1.Thread",
@@ -176,6 +189,78 @@ defmodule Kitsulan.Thread.V1.RemoveThreadMemberResponse do
     full_name: "kitsulan.thread.v1.RemoveThreadMemberResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Thread.V1.UpdateThreadRequest do
+  @moduledoc """
+  Незаданное поле не меняется.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.UpdateThreadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :name, 2, proto3_optional: true, type: :string
+  field :archived, 3, proto3_optional: true, type: :bool
+  field :locked, 4, proto3_optional: true, type: :bool
+
+  field :auto_archive_minutes, 5,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "autoArchiveMinutes"
+
+  field :slowmode_ms, 6, proto3_optional: true, type: :uint32, json_name: "slowmodeMs"
+  field :invitable, 7, proto3_optional: true, type: :bool
+end
+
+defmodule Kitsulan.Thread.V1.UpdateThreadResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.UpdateThreadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread, 1, type: Kitsulan.Thread.V1.Thread
+end
+
+defmodule Kitsulan.Thread.V1.DeleteThreadRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.DeleteThreadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+end
+
+defmodule Kitsulan.Thread.V1.DeleteThreadResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.DeleteThreadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Thread.V1.ListArchivedThreadsRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.ListArchivedThreadsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :scope, 2, type: Kitsulan.Thread.V1.ArchivedScope, enum: true
+  field :before_ms, 3, type: :int64, json_name: "beforeMs"
+  field :before_thread_id, 4, type: :fixed64, json_name: "beforeThreadId"
+  field :limit, 5, type: :uint32
+end
+
+defmodule Kitsulan.Thread.V1.ListArchivedThreadsResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.ListArchivedThreadsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :threads, 1, repeated: true, type: Kitsulan.Thread.V1.Thread
+  field :has_more, 2, type: :bool, json_name: "hasMore"
 end
 
 defmodule Kitsulan.Thread.V1.ThreadMemberEntry do

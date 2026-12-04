@@ -163,6 +163,11 @@ export function guildChannel(
 			rtc_region: idOrNull(channel.voiceNode),
 		}),
 		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
+		// Умолчания новых веток (Р360) — у текстового и новостного.
+		...((channel.kind === ChannelKind.TEXT || channel.kind === ChannelKind.NEWS) && {
+			default_auto_archive_duration: channel.defaultAutoArchiveMinutes || null,
+			default_thread_rate_limit_per_user: Math.ceil(channel.defaultThreadSlowmodeMs / 1000),
+		}),
 	};
 }
 

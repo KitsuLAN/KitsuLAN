@@ -52,6 +52,25 @@ defmodule Kitsulan.Threads do
   def remove_member(actor, thread_id, user_id),
     do: run(thread_id, :remove_member, [actor, thread_id, user_id])
 
+  @doc "Изменить ветку (`Kitsulan.Threads.Commands.update/4`)."
+  def update(actor, thread_id, changes), do: run(thread_id, :update, [actor, thread_id, changes])
+
+  @doc "Удалить ветку — модератору."
+  def delete(actor, thread_id), do: run(thread_id, :delete, [actor, thread_id])
+
+  @doc """
+  Архивные ветки канала (`Kitsulan.Threads.Commands.list_archived/7`): `scope` — `:public`, `:private`,
+  `:joined_private`.
+  """
+  def list_archived(actor, channel_id, scope, before_ms, before_id, limit) do
+    with {:ok, guild_id} <- community(channel_id),
+         do:
+           Server.run(
+             guild_id,
+             {Commands, :list_archived, [actor, channel_id, scope, before_ms, before_id, limit]}
+           )
+  end
+
   defp run(thread_id, fun, args) do
     with {:ok, guild_id} <- community(thread_id),
          do: Server.run(guild_id, {Commands, fun, args})
@@ -86,6 +105,51 @@ defmodule Kitsulan.Threads do
       {thread.id,
        %{thread | members: Map.new(Map.get(members, thread.id, []), &{&1.user_id, &1})}}
     end)
+  end
+
+  @doc "Ветка сообщества с участниками — активная или архивная; удалённой и чужой — nil."
+  @spec load(non_neg_integer(), non_neg_integer()) :: Thread.t() | nil
+  def load(guild_id, thread_id) do
+    case Repo.get(Thread, thread_id) do
+      %Thread{guild_id: ^guild_id, deleted_at: nil} = thread -> hd(with_members([thread]))
+      _ -> nil
+    end
+  end
+
+  @doc "Ветки с участниками (`members`) — одним запросом."
+  @spec with_members([Thread.t()]) :: [Thread.t()]
+  def with_members([]), do: []
+
+  def with_members(threads) do
+    ids = Enum.map(threads, & &1.id)
+
+    members =
+      Repo.all(from m in Member, where: m.thread_id in ^ids) |> Enum.group_by(& &1.thread_id)
+
+    for thread <- threads,
+        do: %{thread | members: Map.new(Map.get(members, thread.id, []), &{&1.user_id, &1})}
+  end
+
+  @doc "Есть ли в канале приватные ветки (Р360): такой канал новостным не становится."
+  @spec private_in?(non_neg_integer()) :: boolean()
+  def private_in?(channel_id) do
+    Repo.exists?(
+      from t in Thread,
+        where: t.parent_id == ^channel_id and t.kind == :private and is_nil(t.deleted_at)
+    )
+  end
+
+  @doc """
+  Канал стал новостным (`:news`) или текстовым (`:text`): его публичные ветки — ветки новостей и обратно
+  (в транзакции вызывающего).
+  """
+  @spec retype!(non_neg_integer(), :news | :text) :: {non_neg_integer(), nil}
+  def retype!(channel_id, kind) do
+    {from, to} = if kind == :news, do: {:public, :announcement}, else: {:announcement, :public}
+
+    Repo.update_all(from(t in Thread, where: t.parent_id == ^channel_id and t.kind == ^from),
+      set: [kind: to]
+    )
   end
 
   @doc "Ветка глазами `user_id` (`t:view/0`)."

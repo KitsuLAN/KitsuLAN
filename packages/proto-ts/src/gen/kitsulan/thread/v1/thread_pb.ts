@@ -32,7 +32,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/thread/v1/thread.proto.
  */
 export const file_kitsulan_thread_v1_thread: GenFile = /*@__PURE__*/
-  fileDesc("Ch9raXRzdWxhbi90aHJlYWQvdjEvdGhyZWFkLnByb3RvEhJraXRzdWxhbi50aHJlYWQudjEi1AMKBlRocmVhZBIRCgl0aHJlYWRfaWQYASABKAYSEAoIZ3VpbGRfaWQYAiABKAYSEQoJcGFyZW50X2lkGAMgASgGEiwKBGtpbmQYBCABKA4yHi5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkS2luZBIQCghvd25lcl9pZBgFIAEoBhIMCgRuYW1lGAYgASgJEhAKCGFyY2hpdmVkGAcgASgIEg4KBmxvY2tlZBgIIAEoCBIRCglpbnZpdGFibGUYCSABKAgSHAoUYXV0b19hcmNoaXZlX21pbnV0ZXMYCiABKA0SFgoOYXJjaGl2ZWRfYXRfbXMYCyABKAMSFQoNY3JlYXRlZF9hdF9tcxgMIAEoAxITCgtzbG93bW9kZV9tcxgNIAEoDRIVCg1tZXNzYWdlX2NvdW50GA4gASgNEhoKEnRvdGFsX21lc3NhZ2Vfc2VudBgPIAEoDRIUCgxtZW1iZXJfY291bnQYECABKA0SFAoMZnJvbV9tZXNzYWdlGBEgASgIEhcKD2xhc3RfbWVzc2FnZV9pZBgSIAEoBhI1CgtzZWxmX21lbWJlchgTIAEoCzIgLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWRNZW1iZXIitQEKDFRocmVhZE1lbWJlchIRCgl0aHJlYWRfaWQYASABKAYSDwoHdXNlcl9pZBgCIAEoBhIUCgxqb2luZWRfYXRfbXMYAyABKAMSEgoKaW50ZXJhY3RlZBgEIAEoCBIwCgZub3RpZnkYBSABKA4yIC5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkTm90aWZ5Eg0KBW11dGVkGAYgASgIEhYKDm11dGVkX3VudGlsX21zGAcgASgDIucBChNDcmVhdGVUaHJlYWRSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKbWVzc2FnZV9pZBgCIAEoBhIMCgRuYW1lGAMgASgJEiwKBGtpbmQYBCABKA4yHi5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkS2luZBIcChRhdXRvX2FyY2hpdmVfbWludXRlcxgFIAEoDRIYCgtzbG93bW9kZV9tcxgGIAEoDUgAiAEBEhYKCWludml0YWJsZRgHIAEoCEgBiAEBQg4KDF9zbG93bW9kZV9tc0IMCgpfaW52aXRhYmxlIkIKFENyZWF0ZVRocmVhZFJlc3BvbnNlEioKBnRocmVhZBgBIAEoCzIaLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWQiJQoQR2V0VGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiPwoRR2V0VGhyZWFkUmVzcG9uc2USKgoGdGhyZWFkGAEgASgLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZCImChFKb2luVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiFAoSSm9pblRocmVhZFJlc3BvbnNlIicKEkxlYXZlVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiFQoTTGVhdmVUaHJlYWRSZXNwb25zZSI8ChZBZGRUaHJlYWRNZW1iZXJSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoBhIPCgd1c2VyX2lkGAIgASgGIhkKF0FkZFRocmVhZE1lbWJlclJlc3BvbnNlIj8KGVJlbW92ZVRocmVhZE1lbWJlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgGEg8KB3VzZXJfaWQYAiABKAYiHAoaUmVtb3ZlVGhyZWFkTWVtYmVyUmVzcG9uc2UioQEKEVRocmVhZE1lbWJlckVudHJ5EjcKDXRocmVhZF9tZW1iZXIYASABKAsyIC5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkTWVtYmVyEikKBm1lbWJlchgCIAEoCzIZLmtpdHN1bGFuLmd1aWxkLnYxLk1lbWJlchIoCgR1c2VyGAMgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlcip4CgpUaHJlYWRLaW5kEhsKF1RIUkVBRF9LSU5EX1VOU1BFQ0lGSUVEEAASFgoSVEhSRUFEX0tJTkRfUFVCTElDEAESFwoTVEhSRUFEX0tJTkRfUFJJVkFURRACEhwKGFRIUkVBRF9LSU5EX0FOTk9VTkNFTUVOVBADKngKDFRocmVhZE5vdGlmeRIdChlUSFJFQURfTk9USUZZX1VOU1BFQ0lGSUVEEAASFQoRVEhSRUFEX05PVElGWV9BTEwQARIaChZUSFJFQURfTk9USUZZX01FTlRJT05TEAISFgoSVEhSRUFEX05PVElGWV9OT05FEAMygwUKDVRocmVhZFNlcnZpY2USYQoMQ3JlYXRlVGhyZWFkEicua2l0c3VsYW4udGhyZWFkLnYxLkNyZWF0ZVRocmVhZFJlcXVlc3QaKC5raXRzdWxhbi50aHJlYWQudjEuQ3JlYXRlVGhyZWFkUmVzcG9uc2USXQoJR2V0VGhyZWFkEiQua2l0c3VsYW4udGhyZWFkLnYxLkdldFRocmVhZFJlcXVlc3QaJS5raXRzdWxhbi50aHJlYWQudjEuR2V0VGhyZWFkUmVzcG9uc2UiA5ACARJgCgpKb2luVGhyZWFkEiUua2l0c3VsYW4udGhyZWFkLnYxLkpvaW5UaHJlYWRSZXF1ZXN0GiYua2l0c3VsYW4udGhyZWFkLnYxLkpvaW5UaHJlYWRSZXNwb25zZSIDkAICEmMKC0xlYXZlVGhyZWFkEiYua2l0c3VsYW4udGhyZWFkLnYxLkxlYXZlVGhyZWFkUmVxdWVzdBonLmtpdHN1bGFuLnRocmVhZC52MS5MZWF2ZVRocmVhZFJlc3BvbnNlIgOQAgISbwoPQWRkVGhyZWFkTWVtYmVyEioua2l0c3VsYW4udGhyZWFkLnYxLkFkZFRocmVhZE1lbWJlclJlcXVlc3QaKy5raXRzdWxhbi50aHJlYWQudjEuQWRkVGhyZWFkTWVtYmVyUmVzcG9uc2UiA5ACAhJ4ChJSZW1vdmVUaHJlYWRNZW1iZXISLS5raXRzdWxhbi50aHJlYWQudjEuUmVtb3ZlVGhyZWFkTWVtYmVyUmVxdWVzdBouLmtpdHN1bGFuLnRocmVhZC52MS5SZW1vdmVUaHJlYWRNZW1iZXJSZXNwb25zZSIDkAICYgZwcm90bzM", [file_kitsulan_guild_v1_guild, file_kitsulan_identity_v1_identity]);
+  fileDesc("Ch9raXRzdWxhbi90aHJlYWQvdjEvdGhyZWFkLnByb3RvEhJraXRzdWxhbi50aHJlYWQudjEi1AMKBlRocmVhZBIRCgl0aHJlYWRfaWQYASABKAYSEAoIZ3VpbGRfaWQYAiABKAYSEQoJcGFyZW50X2lkGAMgASgGEiwKBGtpbmQYBCABKA4yHi5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkS2luZBIQCghvd25lcl9pZBgFIAEoBhIMCgRuYW1lGAYgASgJEhAKCGFyY2hpdmVkGAcgASgIEg4KBmxvY2tlZBgIIAEoCBIRCglpbnZpdGFibGUYCSABKAgSHAoUYXV0b19hcmNoaXZlX21pbnV0ZXMYCiABKA0SFgoOYXJjaGl2ZWRfYXRfbXMYCyABKAMSFQoNY3JlYXRlZF9hdF9tcxgMIAEoAxITCgtzbG93bW9kZV9tcxgNIAEoDRIVCg1tZXNzYWdlX2NvdW50GA4gASgNEhoKEnRvdGFsX21lc3NhZ2Vfc2VudBgPIAEoDRIUCgxtZW1iZXJfY291bnQYECABKA0SFAoMZnJvbV9tZXNzYWdlGBEgASgIEhcKD2xhc3RfbWVzc2FnZV9pZBgSIAEoBhI1CgtzZWxmX21lbWJlchgTIAEoCzIgLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWRNZW1iZXIitQEKDFRocmVhZE1lbWJlchIRCgl0aHJlYWRfaWQYASABKAYSDwoHdXNlcl9pZBgCIAEoBhIUCgxqb2luZWRfYXRfbXMYAyABKAMSEgoKaW50ZXJhY3RlZBgEIAEoCBIwCgZub3RpZnkYBSABKA4yIC5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkTm90aWZ5Eg0KBW11dGVkGAYgASgIEhYKDm11dGVkX3VudGlsX21zGAcgASgDIucBChNDcmVhdGVUaHJlYWRSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKbWVzc2FnZV9pZBgCIAEoBhIMCgRuYW1lGAMgASgJEiwKBGtpbmQYBCABKA4yHi5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkS2luZBIcChRhdXRvX2FyY2hpdmVfbWludXRlcxgFIAEoDRIYCgtzbG93bW9kZV9tcxgGIAEoDUgAiAEBEhYKCWludml0YWJsZRgHIAEoCEgBiAEBQg4KDF9zbG93bW9kZV9tc0IMCgpfaW52aXRhYmxlIkIKFENyZWF0ZVRocmVhZFJlc3BvbnNlEioKBnRocmVhZBgBIAEoCzIaLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWQiJQoQR2V0VGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiPwoRR2V0VGhyZWFkUmVzcG9uc2USKgoGdGhyZWFkGAEgASgLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZCImChFKb2luVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiFAoSSm9pblRocmVhZFJlc3BvbnNlIicKEkxlYXZlVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiFQoTTGVhdmVUaHJlYWRSZXNwb25zZSI8ChZBZGRUaHJlYWRNZW1iZXJSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoBhIPCgd1c2VyX2lkGAIgASgGIhkKF0FkZFRocmVhZE1lbWJlclJlc3BvbnNlIj8KGVJlbW92ZVRocmVhZE1lbWJlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgGEg8KB3VzZXJfaWQYAiABKAYiHAoaUmVtb3ZlVGhyZWFkTWVtYmVyUmVzcG9uc2UilAIKE1VwZGF0ZVRocmVhZFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgGEhEKBG5hbWUYAiABKAlIAIgBARIVCghhcmNoaXZlZBgDIAEoCEgBiAEBEhMKBmxvY2tlZBgEIAEoCEgCiAEBEiEKFGF1dG9fYXJjaGl2ZV9taW51dGVzGAUgASgNSAOIAQESGAoLc2xvd21vZGVfbXMYBiABKA1IBIgBARIWCglpbnZpdGFibGUYByABKAhIBYgBAUIHCgVfbmFtZUILCglfYXJjaGl2ZWRCCQoHX2xvY2tlZEIXChVfYXV0b19hcmNoaXZlX21pbnV0ZXNCDgoMX3Nsb3dtb2RlX21zQgwKCl9pbnZpdGFibGUiQgoUVXBkYXRlVGhyZWFkUmVzcG9uc2USKgoGdGhyZWFkGAEgASgLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZCIoChNEZWxldGVUaHJlYWRSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoBiIWChREZWxldGVUaHJlYWRSZXNwb25zZSKeAQoaTGlzdEFyY2hpdmVkVGhyZWFkc1JlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIwCgVzY29wZRgCIAEoDjIhLmtpdHN1bGFuLnRocmVhZC52MS5BcmNoaXZlZFNjb3BlEhEKCWJlZm9yZV9tcxgDIAEoAxIYChBiZWZvcmVfdGhyZWFkX2lkGAQgASgGEg0KBWxpbWl0GAUgASgNIlwKG0xpc3RBcmNoaXZlZFRocmVhZHNSZXNwb25zZRIrCgd0aHJlYWRzGAEgAygLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZBIQCghoYXNfbW9yZRgCIAEoCCKhAQoRVGhyZWFkTWVtYmVyRW50cnkSNwoNdGhyZWFkX21lbWJlchgBIAEoCzIgLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWRNZW1iZXISKQoGbWVtYmVyGAIgASgLMhkua2l0c3VsYW4uZ3VpbGQudjEuTWVtYmVyEigKBHVzZXIYAyABKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyKngKClRocmVhZEtpbmQSGwoXVEhSRUFEX0tJTkRfVU5TUEVDSUZJRUQQABIWChJUSFJFQURfS0lORF9QVUJMSUMQARIXChNUSFJFQURfS0lORF9QUklWQVRFEAISHAoYVEhSRUFEX0tJTkRfQU5OT1VOQ0VNRU5UEAMqeAoMVGhyZWFkTm90aWZ5Eh0KGVRIUkVBRF9OT1RJRllfVU5TUEVDSUZJRUQQABIVChFUSFJFQURfTk9USUZZX0FMTBABEhoKFlRIUkVBRF9OT1RJRllfTUVOVElPTlMQAhIWChJUSFJFQURfTk9USUZZX05PTkUQAyqJAQoNQXJjaGl2ZWRTY29wZRIeChpBUkNISVZFRF9TQ09QRV9VTlNQRUNJRklFRBAAEhkKFUFSQ0hJVkVEX1NDT1BFX1BVQkxJQxABEhoKFkFSQ0hJVkVEX1NDT1BFX1BSSVZBVEUQAhIhCh1BUkNISVZFRF9TQ09QRV9KT0lORURfUFJJVkFURRADMtAHCg1UaHJlYWRTZXJ2aWNlEmEKDENyZWF0ZVRocmVhZBInLmtpdHN1bGFuLnRocmVhZC52MS5DcmVhdGVUaHJlYWRSZXF1ZXN0Gigua2l0c3VsYW4udGhyZWFkLnYxLkNyZWF0ZVRocmVhZFJlc3BvbnNlEl0KCUdldFRocmVhZBIkLmtpdHN1bGFuLnRocmVhZC52MS5HZXRUaHJlYWRSZXF1ZXN0GiUua2l0c3VsYW4udGhyZWFkLnYxLkdldFRocmVhZFJlc3BvbnNlIgOQAgESYAoKSm9pblRocmVhZBIlLmtpdHN1bGFuLnRocmVhZC52MS5Kb2luVGhyZWFkUmVxdWVzdBomLmtpdHN1bGFuLnRocmVhZC52MS5Kb2luVGhyZWFkUmVzcG9uc2UiA5ACAhJjCgtMZWF2ZVRocmVhZBImLmtpdHN1bGFuLnRocmVhZC52MS5MZWF2ZVRocmVhZFJlcXVlc3QaJy5raXRzdWxhbi50aHJlYWQudjEuTGVhdmVUaHJlYWRSZXNwb25zZSIDkAICEm8KD0FkZFRocmVhZE1lbWJlchIqLmtpdHN1bGFuLnRocmVhZC52MS5BZGRUaHJlYWRNZW1iZXJSZXF1ZXN0Gisua2l0c3VsYW4udGhyZWFkLnYxLkFkZFRocmVhZE1lbWJlclJlc3BvbnNlIgOQAgISeAoSUmVtb3ZlVGhyZWFkTWVtYmVyEi0ua2l0c3VsYW4udGhyZWFkLnYxLlJlbW92ZVRocmVhZE1lbWJlclJlcXVlc3QaLi5raXRzdWxhbi50aHJlYWQudjEuUmVtb3ZlVGhyZWFkTWVtYmVyUmVzcG9uc2UiA5ACAhJmCgxVcGRhdGVUaHJlYWQSJy5raXRzdWxhbi50aHJlYWQudjEuVXBkYXRlVGhyZWFkUmVxdWVzdBooLmtpdHN1bGFuLnRocmVhZC52MS5VcGRhdGVUaHJlYWRSZXNwb25zZSIDkAICEmYKDERlbGV0ZVRocmVhZBInLmtpdHN1bGFuLnRocmVhZC52MS5EZWxldGVUaHJlYWRSZXF1ZXN0Gigua2l0c3VsYW4udGhyZWFkLnYxLkRlbGV0ZVRocmVhZFJlc3BvbnNlIgOQAgISewoTTGlzdEFyY2hpdmVkVGhyZWFkcxIuLmtpdHN1bGFuLnRocmVhZC52MS5MaXN0QXJjaGl2ZWRUaHJlYWRzUmVxdWVzdBovLmtpdHN1bGFuLnRocmVhZC52MS5MaXN0QXJjaGl2ZWRUaHJlYWRzUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_kitsulan_guild_v1_guild, file_kitsulan_identity_v1_identity]);
 
 /**
  * @generated from message kitsulan.thread.v1.Thread
@@ -463,6 +463,175 @@ export const RemoveThreadMemberResponseSchema: GenMessage<RemoveThreadMemberResp
   messageDesc(file_kitsulan_thread_v1_thread, 13);
 
 /**
+ * Незаданное поле не меняется.
+ *
+ * @generated from message kitsulan.thread.v1.UpdateThreadRequest
+ */
+export type UpdateThreadRequest = Message<"kitsulan.thread.v1.UpdateThreadRequest"> & {
+  /**
+   * @generated from field: fixed64 thread_id = 1;
+   */
+  threadId: bigint;
+
+  /**
+   * @generated from field: optional string name = 2;
+   */
+  name?: string | undefined;
+
+  /**
+   * @generated from field: optional bool archived = 3;
+   */
+  archived?: boolean | undefined;
+
+  /**
+   * @generated from field: optional bool locked = 4;
+   */
+  locked?: boolean | undefined;
+
+  /**
+   * 60, 1440, 4320 или 10080.
+   *
+   * @generated from field: optional uint32 auto_archive_minutes = 5;
+   */
+  autoArchiveMinutes?: number | undefined;
+
+  /**
+   * До 6 часов.
+   *
+   * @generated from field: optional uint32 slowmode_ms = 6;
+   */
+  slowmodeMs?: number | undefined;
+
+  /**
+   * Только у приватной.
+   *
+   * @generated from field: optional bool invitable = 7;
+   */
+  invitable?: boolean | undefined;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.UpdateThreadRequest.
+ * Use `create(UpdateThreadRequestSchema)` to create a new message.
+ */
+export const UpdateThreadRequestSchema: GenMessage<UpdateThreadRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 14);
+
+/**
+ * @generated from message kitsulan.thread.v1.UpdateThreadResponse
+ */
+export type UpdateThreadResponse = Message<"kitsulan.thread.v1.UpdateThreadResponse"> & {
+  /**
+   * @generated from field: kitsulan.thread.v1.Thread thread = 1;
+   */
+  thread?: Thread | undefined;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.UpdateThreadResponse.
+ * Use `create(UpdateThreadResponseSchema)` to create a new message.
+ */
+export const UpdateThreadResponseSchema: GenMessage<UpdateThreadResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 15);
+
+/**
+ * @generated from message kitsulan.thread.v1.DeleteThreadRequest
+ */
+export type DeleteThreadRequest = Message<"kitsulan.thread.v1.DeleteThreadRequest"> & {
+  /**
+   * @generated from field: fixed64 thread_id = 1;
+   */
+  threadId: bigint;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.DeleteThreadRequest.
+ * Use `create(DeleteThreadRequestSchema)` to create a new message.
+ */
+export const DeleteThreadRequestSchema: GenMessage<DeleteThreadRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 16);
+
+/**
+ * @generated from message kitsulan.thread.v1.DeleteThreadResponse
+ */
+export type DeleteThreadResponse = Message<"kitsulan.thread.v1.DeleteThreadResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.DeleteThreadResponse.
+ * Use `create(DeleteThreadResponseSchema)` to create a new message.
+ */
+export const DeleteThreadResponseSchema: GenMessage<DeleteThreadResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 17);
+
+/**
+ * @generated from message kitsulan.thread.v1.ListArchivedThreadsRequest
+ */
+export type ListArchivedThreadsRequest = Message<"kitsulan.thread.v1.ListArchivedThreadsRequest"> & {
+  /**
+   * Канал веток.
+   *
+   * @generated from field: fixed64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * @generated from field: kitsulan.thread.v1.ArchivedScope scope = 2;
+   */
+  scope: ArchivedScope;
+
+  /**
+   * Страница, как у Fluxer: публичные и все приватные — ушедшие в архив раньше
+   * этого момента (`Thread.archived_at_ms`), свои приватные — с id меньше
+   * этого; 0 — с начала.
+   *
+   * @generated from field: int64 before_ms = 3;
+   */
+  beforeMs: bigint;
+
+  /**
+   * @generated from field: fixed64 before_thread_id = 4;
+   */
+  beforeThreadId: bigint;
+
+  /**
+   * От 2 до 100; 0 — 50.
+   *
+   * @generated from field: uint32 limit = 5;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.ListArchivedThreadsRequest.
+ * Use `create(ListArchivedThreadsRequestSchema)` to create a new message.
+ */
+export const ListArchivedThreadsRequestSchema: GenMessage<ListArchivedThreadsRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 18);
+
+/**
+ * @generated from message kitsulan.thread.v1.ListArchivedThreadsResponse
+ */
+export type ListArchivedThreadsResponse = Message<"kitsulan.thread.v1.ListArchivedThreadsResponse"> & {
+  /**
+   * @generated from field: repeated kitsulan.thread.v1.Thread threads = 1;
+   */
+  threads: Thread[];
+
+  /**
+   * @generated from field: bool has_more = 2;
+   */
+  hasMore: boolean;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.ListArchivedThreadsResponse.
+ * Use `create(ListArchivedThreadsResponseSchema)` to create a new message.
+ */
+export const ListArchivedThreadsResponseSchema: GenMessage<ListArchivedThreadsResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 19);
+
+/**
  * Участник ветки с его участием в сообществе и карточкой — для списков
  * участников ветки (`gateway.v1.ThreadMembersUpdated`, `gateway.v1.ThreadMemberList`).
  *
@@ -492,7 +661,7 @@ export type ThreadMemberEntry = Message<"kitsulan.thread.v1.ThreadMemberEntry"> 
  * Use `create(ThreadMemberEntrySchema)` to create a new message.
  */
 export const ThreadMemberEntrySchema: GenMessage<ThreadMemberEntry> = /*@__PURE__*/
-  messageDesc(file_kitsulan_thread_v1_thread, 14);
+  messageDesc(file_kitsulan_thread_v1_thread, 20);
 
 /**
  * @generated from enum kitsulan.thread.v1.ThreadKind
@@ -565,6 +734,43 @@ export enum ThreadNotify {
  */
 export const ThreadNotifySchema: GenEnum<ThreadNotify> = /*@__PURE__*/
   enumDesc(file_kitsulan_thread_v1_thread, 1);
+
+/**
+ * @generated from enum kitsulan.thread.v1.ArchivedScope
+ */
+export enum ArchivedScope {
+  /**
+   * @generated from enum value: ARCHIVED_SCOPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Публичные и ветки новостей.
+   *
+   * @generated from enum value: ARCHIVED_SCOPE_PUBLIC = 1;
+   */
+  PUBLIC = 1,
+
+  /**
+   * Все приватные — модератору веток.
+   *
+   * @generated from enum value: ARCHIVED_SCOPE_PRIVATE = 2;
+   */
+  PRIVATE = 2,
+
+  /**
+   * Приватные, где человек участник.
+   *
+   * @generated from enum value: ARCHIVED_SCOPE_JOINED_PRIVATE = 3;
+   */
+  JOINED_PRIVATE = 3,
+}
+
+/**
+ * Describes the enum kitsulan.thread.v1.ArchivedScope.
+ */
+export const ArchivedScopeSchema: GenEnum<ArchivedScope> = /*@__PURE__*/
+  enumDesc(file_kitsulan_thread_v1_thread, 2);
 
 /**
  * @generated from service kitsulan.thread.v1.ThreadService
@@ -645,6 +851,45 @@ export const ThreadService: GenService<{
     methodKind: "unary";
     input: typeof RemoveThreadMemberRequestSchema;
     output: typeof RemoveThreadMemberResponseSchema;
+  },
+  /**
+   * Изменить ветку, как у Fluxer. Имя, срок автоархива, `invitable` и уход в
+   * архив — создателю и модератору; медленный режим — модератору; заблокировать
+   * может и создатель, снять блокировку — модератор. Достать из архива —
+   * модератору, а если ветка не заблокирована — и участнику или создателю. В
+   * заблокированной не модератор не меняет ничего; ветка остаётся в архиве —
+   * другие поля нельзя (`thread_archived`). Новое имя — системное
+   * `MESSAGE_KIND_THREAD_RENAMED` в ветке. Смена срока отсчитывает его заново.
+   *
+   * @generated from rpc kitsulan.thread.v1.ThreadService.UpdateThread
+   */
+  updateThread: {
+    methodKind: "unary";
+    input: typeof UpdateThreadRequestSchema;
+    output: typeof UpdateThreadResponseSchema;
+  },
+  /**
+   * Удалить ветку с сообщениями и файлами — модератору. Исходное сообщение
+   * теряет `Message.thread`; «создана ветка» в канале остаётся.
+   *
+   * @generated from rpc kitsulan.thread.v1.ThreadService.DeleteThread
+   */
+  deleteThread: {
+    methodKind: "unary";
+    input: typeof DeleteThreadRequestSchema;
+    output: typeof DeleteThreadResponseSchema;
+  },
+  /**
+   * Архивные ветки канала — новые в архиве первыми. Публичные (и ветки
+   * новостей) — с чтением истории; приватные — модератору; свои приватные —
+   * приватные, где человек участник, по id ветки.
+   *
+   * @generated from rpc kitsulan.thread.v1.ThreadService.ListArchivedThreads
+   */
+  listArchivedThreads: {
+    methodKind: "unary";
+    input: typeof ListArchivedThreadsRequestSchema;
+    output: typeof ListArchivedThreadsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kitsulan_thread_v1_thread, 0);

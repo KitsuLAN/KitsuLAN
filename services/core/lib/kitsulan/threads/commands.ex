@@ -47,8 +47,8 @@ defmodule Kitsulan.Threads.Commands do
          {:ok, kind} <- new_kind(parent, message_id, Map.get(attrs, :kind)),
          :ok <- may_create(state, actor, parent_id, kind, message_id),
          {:ok, name} <- check_name(attrs.name),
-         {:ok, minutes} <- check_duration(Map.get(attrs, :auto_archive_minutes, 0)),
-         {:ok, slowmode_ms} <- check_slowmode(Map.get(attrs, :slowmode_ms)),
+         {:ok, minutes} <- check_duration(Map.get(attrs, :auto_archive_minutes, 0), parent),
+         {:ok, slowmode_ms} <- check_slowmode(Map.get(attrs, :slowmode_ms), parent),
          :ok <- below_active_limit(state),
          {:ok, source} <- source(parent_id, message_id),
          :ok <- creation_slowmode(state, actor, parent) do
@@ -171,18 +171,24 @@ defmodule Kitsulan.Threads.Commands do
 
   defp check_name(_name), do: {:error, Error.invalid("name", "нужно имя")}
 
-  defp check_duration(0), do: {:ok, @default_duration}
+  # Не задано — умолчание канала (Р360), у канала нет — 3 дня.
+  defp check_duration(0, %{default_auto_archive_minutes: 0}), do: {:ok, @default_duration}
+  defp check_duration(0, parent), do: {:ok, parent.default_auto_archive_minutes}
+  defp check_duration(minutes, _parent), do: check_duration(minutes)
+
   defp check_duration(minutes) when minutes in @durations, do: {:ok, minutes}
 
   defp check_duration(_minutes),
     do: {:error, Error.invalid("auto_archive_minutes", "60, 1440, 4320 или 10080")}
 
-  defp check_slowmode(nil), do: {:ok, 0}
+  defp check_slowmode(nil, parent), do: {:ok, parent.default_thread_slowmode_ms}
+  defp check_slowmode(ms, _parent), do: check_slowmode(ms)
+
   defp check_slowmode(ms) when ms in 0..@max_slowmode_ms, do: {:ok, ms}
   defp check_slowmode(_ms), do: {:error, Error.invalid("slowmode_ms", "до 6 часов")}
 
   defp below_active_limit(state) do
-    if map_size(state.threads) < @max_active,
+    if Enum.count(state.threads, fn {_id, thread} -> not thread.archived end) < @max_active,
       do: :ok,
       else:
         {:error,
@@ -294,6 +300,342 @@ defmodule Kitsulan.Threads.Commands do
     with {:ok, thread} <- visible(state, actor, thread_id),
          do: {:ok, Threads.view(Threads.with_counts!(thread), actor), state, []}
   end
+
+  # --- Архивные ветки (шаг 2) ---
+
+  @doc """
+  Команда над каналом или веткой `channel_id` (`Kitsulan.Messages`): архивная ветка в памяти не живёт —
+  на время команды она подгружается из базы, после — уходит, если осталась в архиве (сообщение её
+  достаёт, `wake/3`).
+  """
+  def at(%State{} = state, channel_id, command) do
+    if Map.has_key?(state.channels, channel_id) or Map.has_key?(state.threads, channel_id) do
+      Kitsulan.Command.apply(command, state)
+    else
+      case Threads.load(state.guild.id, channel_id) do
+        nil ->
+          Kitsulan.Command.apply(command, state)
+
+        thread ->
+          case Kitsulan.Command.apply(command, put_in(state.threads[thread.id], thread)) do
+            {:ok, reply, new_state, events} -> {:ok, reply, evict(new_state, thread.id), events}
+            other -> other
+          end
+      end
+    end
+  end
+
+  defp evict(state, thread_id) do
+    case Map.fetch(state.threads, thread_id) do
+      {:ok, %Thread{archived: true}} -> %{state | threads: Map.delete(state.threads, thread_id)}
+      _ -> state
+    end
+  end
+
+  @doc """
+  Перед отправкой в ветку: заблокированная — только модератору; архивная — сообщение достаёт её из
+  архива (как у Fluxer), если активных веток меньше предела. Не ветка — как есть.
+  """
+  @spec wake(State.t(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, State.t(), [term()]} | {:error, Error.t()}
+  def wake(%State{} = state, actor, channel_id) do
+    case Map.fetch(state.threads, channel_id) do
+      {:ok, thread} ->
+        with :ok <- not_locked(state, actor, thread) do
+          if thread.archived do
+            with :ok <- below_active_limit(state) do
+              {state, thread} = set!(state, thread, archived: false)
+              {:ok, state, [{:thread_updated, thread}]}
+            end
+          else
+            {:ok, state, []}
+          end
+        end
+
+      :error ->
+        {:ok, state, []}
+    end
+  end
+
+  @doc "Реакции, закрепы и правка в ветке: в архивной — нельзя, в заблокированной — модератору."
+  @spec writable(State.t(), non_neg_integer(), non_neg_integer()) :: :ok | {:error, Error.t()}
+  def writable(%State{} = state, actor, channel_id) do
+    case Map.fetch(state.threads, channel_id) do
+      {:ok, thread} -> with :ok <- active(thread), do: not_locked(state, actor, thread)
+      :error -> :ok
+    end
+  end
+
+  @doc """
+  Изменить ветку (`UpdateThreadRequest`): `changes` — `name`, `archived`, `locked`,
+  `auto_archive_minutes`, `slowmode_ms`, `invitable`; nil — не менять. Правила — как у Fluxer.
+  """
+  def update(%State{} = state, actor, thread_id, changes) do
+    changes = for {key, value} <- changes, value != nil, into: %{}, do: {key, value}
+
+    with {:ok, thread} <- visible(state, actor, thread_id),
+         {:ok, changes} <- check_changes(thread, changes),
+         :ok <- may_patch(state, actor, thread, changes),
+         :ok <- may_wake(state, thread, changes) do
+      now = DateTime.utc_now()
+
+      fields =
+        changes
+        |> Map.to_list()
+        |> then(fn fields ->
+          # Ушла в архив или вернулась, сменился срок — отсчёт заново (как у Fluxer).
+          if Map.has_key?(changes, :archived) or Map.has_key?(changes, :auto_archive_minutes),
+            do: [{:archived_at, now} | fields],
+            else: fields
+        end)
+
+      {state, thread} = set!(state, thread, fields)
+
+      notice =
+        if Map.has_key?(changes, :name),
+          do:
+            Store.add_thread_notice!(thread.id, state.guild.id, actor, :thread_renamed, %{
+              "thread_id" => thread.id,
+              "name" => thread.name,
+              "user_id" => 0
+            })
+
+      {:ok, Threads.view(thread, actor), state,
+       [{:thread_updated, thread}] ++ notice_events(state, actor, thread.id, notice)}
+    end
+  end
+
+  # Значения: имя — как при создании, срок — из сроков Fluxer, `invitable` — только у приватной; что не
+  # меняется — не изменение.
+  defp check_changes(thread, changes) do
+    Enum.reduce_while(changes, {:ok, %{}}, fn {key, value}, {:ok, acc} ->
+      checked =
+        case key do
+          :name ->
+            check_name(value)
+
+          :auto_archive_minutes ->
+            check_duration(value)
+
+          :slowmode_ms ->
+            check_slowmode(value)
+
+          :invitable when thread.kind != :private ->
+            {:error, Error.invalid("invitable", "только у приватной")}
+
+          _ ->
+            {:ok, value}
+        end
+
+      case checked do
+        {:ok, value} ->
+          if Map.fetch!(thread, key) == value,
+            do: {:cont, {:ok, acc}},
+            else: {:cont, {:ok, Map.put(acc, key, value)}}
+
+        error ->
+          {:halt, error}
+      end
+    end)
+  end
+
+  # `threadPatchRequirement` Fluxer.
+  defp may_patch(state, actor, thread, changes) do
+    moderator = moderator?(state, actor, thread)
+    owner = thread.owner_id == actor
+    waking = changes[:archived] == false and thread.archived
+    stays_archived = thread.archived and changes[:archived] != false
+    others = Map.drop(changes, [:archived]) != %{}
+    locking = Map.has_key?(changes, :locked)
+
+    cond do
+      waking and not moderator and thread.locked ->
+        {:error, Error.new(:failed_precondition, "ветка заблокирована", reason: :thread_locked)}
+
+      waking and not moderator and not (owner or Thread.member?(thread, actor)) ->
+        {:error, Error.new(:permission_denied, "достать из архива может участник или модератор")}
+
+      stays_archived and others ->
+        {:error, Error.new(:failed_precondition, "ветка в архиве", reason: :thread_archived)}
+
+      locking and not moderator and not (changes.locked and owner) ->
+        {:error, Error.new(:permission_denied, "снять блокировку может модератор веток")}
+
+      thread.locked and not moderator ->
+        {:error, Error.new(:failed_precondition, "ветка заблокирована", reason: :thread_locked)}
+
+      (Map.has_key?(changes, :name) or Map.has_key?(changes, :auto_archive_minutes) or
+         Map.has_key?(changes, :invitable) or changes[:archived] == true) and
+          not (moderator or owner) ->
+        {:error, Error.new(:permission_denied, "менять ветку могут её создатель и модератор")}
+
+      Map.has_key?(changes, :slowmode_ms) and not moderator ->
+        {:error, Error.new(:permission_denied, "медленный режим ветки — модератору")}
+
+      true ->
+        :ok
+    end
+  end
+
+  defp may_wake(state, %Thread{archived: true}, %{archived: false}), do: below_active_limit(state)
+  defp may_wake(_state, _thread, _changes), do: :ok
+
+  # Запись ветки и память процесса: активная — в `state.threads`, архивная — вне её.
+  defp set!(state, thread, fields) do
+    stored = thread |> Ecto.Changeset.change(fields) |> Repo.update!()
+    thread = Threads.with_counts!(%{stored | members: thread.members})
+
+    threads =
+      if thread.archived,
+        do: Map.delete(state.threads, thread.id),
+        else: Map.put(state.threads, thread.id, thread)
+
+    {%{state | threads: threads}, thread}
+  end
+
+  @doc """
+  Удалить ветку — модератору: строка — мягко (сообщения и файлы стирает уборка), исходное сообщение
+  теряет сводку ветки.
+  """
+  def delete(%State{} = state, actor, thread_id) do
+    with {:ok, thread} <- visible(state, actor, thread_id),
+         :ok <-
+           if(moderator?(state, actor, thread),
+             do: :ok,
+             else: {:error, Error.new(:permission_denied, "удалить ветку — право manage_threads")}
+           ) do
+      {:ok, touched} =
+        Repo.transaction(fn ->
+          Repo.update_all(from(t in Thread, where: t.id == ^thread.id),
+            set: [deleted_at: DateTime.utc_now()]
+          )
+
+          if thread.from_message do
+            case Store.fetch(thread.parent_id, thread.id) do
+              {:ok, _message} -> Store.touch!(thread.parent_id, thread.id)
+              _ -> nil
+            end
+          end
+        end)
+
+      state = %{state | threads: Map.delete(state.threads, thread.id)}
+      {:ok, :ok, state, [{:thread_removed, thread} | source_events(state, touched)]}
+    end
+  end
+
+  @doc """
+  Архивные ветки канала — новые в архиве первыми (`ListArchivedThreadsRequest`): `scope` — `:public`,
+  `:private` (модератору) или `:joined_private`. Ответ — ветки глазами `actor` и есть ли ещё.
+  """
+  def list_archived(%State{} = state, actor, parent_id, scope, before_ms, before_id, limit) do
+    limit = if limit in 2..100, do: limit, else: 50
+
+    with {:ok, parent} <- thread_parent(state, parent_id),
+         :ok <-
+           MessageCommands.require_channel(state, actor, parent.id, [:view_channel, :read_history]),
+         :ok <-
+           if(
+             scope != :private or
+               Permissions.has?(Permissions.in_channel(state, actor, parent.id), :manage_threads),
+             do: :ok,
+             else: {:error, Error.new(:permission_denied, "все приватные — модератору веток")}
+           ) do
+      base =
+        from t in Thread,
+          where: t.parent_id == ^parent.id and t.archived and is_nil(t.deleted_at),
+          limit: ^(limit + 1)
+
+      query =
+        case scope do
+          :public ->
+            from t in base, where: t.kind != :private, order_by: [desc: t.archived_at, desc: t.id]
+
+          :private ->
+            from t in base, where: t.kind == :private, order_by: [desc: t.archived_at, desc: t.id]
+
+          :joined_private ->
+            from t in base,
+              join: m in Member,
+              on: m.thread_id == t.id and m.user_id == ^actor,
+              where: t.kind == :private,
+              order_by: [desc: t.id]
+        end
+
+      query =
+        cond do
+          scope == :joined_private and before_id > 0 ->
+            from t in query, where: t.id < ^before_id
+
+          scope != :joined_private and before_ms > 0 ->
+            from t in query, where: t.archived_at < ^DateTime.from_unix!(before_ms, :millisecond)
+
+          true ->
+            query
+        end
+
+      rows = Repo.all(query)
+      {page, more} = Enum.split(rows, limit)
+
+      views =
+        page
+        |> Threads.with_members()
+        |> Threads.with_counts()
+        |> Enum.map(&Threads.view(&1, actor))
+
+      {:ok, %{threads: views, has_more: more != []}, state, []}
+    end
+  end
+
+  @doc """
+  Автоархив (`Kitsulan.Threads.Archiver`): активная ветка без сообщений дольше своего срока уходит в
+  архив. Ответ — `:archived`, `:not_due` или `:gone`.
+  """
+  def auto_archive(%State{} = state, thread_id) do
+    case Map.fetch(state.threads, thread_id) do
+      {:ok, %Thread{archived: false} = thread} ->
+        if due?(Threads.with_counts!(thread)) do
+          {state, thread} = set!(state, thread, archived: true, archived_at: DateTime.utc_now())
+          {:ok, :archived, state, [{:thread_updated, thread}]}
+        else
+          {:ok, :not_due, state, []}
+        end
+
+      _ ->
+        {:ok, :gone, state, []}
+    end
+  end
+
+  @doc "Пора ли ветке в архив: от последнего сообщения или последнего ухода в архив прошёл её срок."
+  @spec due?(Thread.t(), DateTime.t()) :: boolean()
+  def due?(%Thread{} = thread, now \\ DateTime.utc_now()) do
+    last_message =
+      if thread.last_message_id > 0,
+        do: Snowflake.parse(thread.last_message_id).unix_ms,
+        else: 0
+
+    since = max(DateTime.to_unix(thread.archived_at, :millisecond), last_message)
+    DateTime.to_unix(now, :millisecond) - since >= thread.auto_archive_minutes * 60_000
+  end
+
+  @doc """
+  Канал стал новостным или текстовым (`Kitsulan.Guilds.Commands.update_channel/4`): публичные ветки в
+  памяти — нового вида (база — `Kitsulan.Threads.retype!/2`), события — их изменение.
+  """
+  @spec retyped(State.t(), non_neg_integer(), atom() | nil) :: {State.t(), [term()]}
+  def retyped(state, channel_id, kind) when kind in [:text, :news] do
+    {from, to} = if kind == :news, do: {:public, :announcement}, else: {:announcement, :public}
+
+    changed =
+      for {_id, %Thread{parent_id: ^channel_id, kind: ^from} = thread} <- state.threads,
+          do: %{thread | kind: to}
+
+    threads = Enum.reduce(changed, state.threads, &Map.put(&2, &1.id, &1))
+
+    {%{state | threads: threads},
+     for(thread <- Threads.with_counts(changed), do: {:thread_updated, thread})}
+  end
+
+  def retyped(state, _channel_id, _kind), do: {state, []}
 
   # --- Участники ---
 
@@ -489,10 +831,17 @@ defmodule Kitsulan.Threads.Commands do
     end
   end
 
+  # Активная — из памяти, архивная — из базы (`Kitsulan.Threads.load/2`).
   defp fetch(state, thread_id) do
     case Map.fetch(state.threads, thread_id) do
-      {:ok, thread} -> {:ok, thread}
-      :error -> {:error, Error.new(:not_found, "ветка не найдена")}
+      {:ok, thread} ->
+        {:ok, thread}
+
+      :error ->
+        case Threads.load(state.guild.id, thread_id) do
+          nil -> {:error, Error.new(:not_found, "ветка не найдена")}
+          thread -> {:ok, thread}
+        end
     end
   end
 

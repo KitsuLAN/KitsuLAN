@@ -199,6 +199,8 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :bitrate, 13, type: :uint32
   field :e2ee, 14, type: :bool
   field :voice_node, 15, type: :fixed64, json_name: "voiceNode"
+  field :default_auto_archive_minutes, 16, type: :uint32, json_name: "defaultAutoArchiveMinutes"
+  field :default_thread_slowmode_ms, 17, type: :uint32, json_name: "defaultThreadSlowmodeMs"
 end
 
 defmodule Kitsulan.Guild.V1.PublicArchive do
@@ -643,6 +645,8 @@ defmodule Kitsulan.Guild.V1.CreateChannelRequest do
   field :bitrate, 11, type: :uint32
   field :e2ee, 12, type: :bool
   field :voice_node, 13, type: :fixed64, json_name: "voiceNode"
+  field :default_auto_archive_minutes, 14, type: :uint32, json_name: "defaultAutoArchiveMinutes"
+  field :default_thread_slowmode_ms, 15, type: :uint32, json_name: "defaultThreadSlowmodeMs"
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelResponse do
@@ -684,6 +688,16 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
   field :e2ee, 12, proto3_optional: true, type: :bool
   field :voice_node, 13, proto3_optional: true, type: :fixed64, json_name: "voiceNode"
   field :kind, 14, proto3_optional: true, type: Kitsulan.Guild.V1.ChannelKind, enum: true
+
+  field :default_auto_archive_minutes, 15,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "defaultAutoArchiveMinutes"
+
+  field :default_thread_slowmode_ms, 16,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "defaultThreadSlowmodeMs"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do
