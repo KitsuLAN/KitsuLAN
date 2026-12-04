@@ -48,6 +48,8 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.MANAGE_EXPRESSIONS, Permissions.MANAGE_EXPRESSIONS],
 	// Релизы (Р307).
 	[Permission.PUBLISH_FILES, Permissions.PUBLISH_FILES],
+	// Трекер сообщества (Р357).
+	[Permission.SHARE_TORRENTS, Permissions.SHARE_TORRENTS],
 ];
 
 /** Права Fluxer, у которых есть пара у ядра: только их показывают редакторы ролей и каналов. */

@@ -171,6 +171,35 @@ message Message {
   // Своих текста, вложений, стикеров и превью у пересылки нет, править её
   // нельзя — ни текст, ни вложения.
   ForwardedMessage forward = 21;
+  // Чужие торренты сообщения, которые сводит трекер сообщества (Р357): сначала
+  // `.torrent`-вложения, затем magnet-ссылки текста, не больше 10. Есть, только
+  // когда администратор инстанса включил трекер сообщества и у автора есть
+  // `PERMISSION_SHARE_TORRENTS` в канале. Правка текста и удаление вложения
+  // пересчитывают список; удалено сообщение — трекер торрент больше не сводит.
+  // У пересылки торрентов нет.
+  repeated TrackedTorrent torrents = 22;
+}
+
+// Чужой торрент сообщения (Р357): `.torrent`-вложение или magnet-ссылка текста.
+// Узел Kitsunebi только сводит людей в его рое — байтов раздачи не хранит и не
+// раздаёт. Приватные торренты (BEP 27) не берутся: они ходят только через свой
+// трекер.
+message TrackedTorrent {
+  // Хеш v1 (SHA-1 словаря `info`, 20 байтов); пусто — торрент только v2.
+  bytes info_hash = 1;
+  // Хеш v2 (SHA-256 словаря `info`, 32 байта, BEP 52); пусто — торрент только
+  // v1. У гибрида — оба, рой у них один.
+  bytes info_hash_v2 = 2;
+  // Имя, размер и число файлов — из `.torrent`. У magnet-ссылки — имя из `dn`,
+  // размер и число файлов — 0: их знает только сам торрент.
+  string name = 3;
+  uint64 size = 4;
+  uint32 file_count = 5;
+  // `.torrent`-вложение — индекс в `attachments`: тот же файл с трекером
+  // сообщества первым — `{blob_url}/{blake3}/tracked?passport={passport}`
+  // (`GetAttachmentSwarmPass`). Не задано — magnet-ссылка текста: трекер
+  // сообщества для неё — `GetAttachmentSwarmPassResponse.announce_url`.
+  optional uint32 attachment_index = 6;
 }
 
 // Пересланное сообщение (Р351) — снимок на момент пересылки: правка и удаление
@@ -776,6 +805,9 @@ message GetAttachmentSwarmPassResponse {
   string blob_url = 1;
   string passport = 2;
   int64 expires_at_ms = 3;
+  // Трекер неймспейса с этим пропуском (Р357): `tr=` magnet-ссылок чужих
+  // торрентов сообщения (`Message.torrents`).
+  string announce_url = 4;
 }
 
 message SuppressEmbedsRequest {

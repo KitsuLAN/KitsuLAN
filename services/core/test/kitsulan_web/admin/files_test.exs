@@ -403,6 +403,26 @@ defmodule KitsulanWeb.Admin.FilesTest do
     assert has_element?(view, "#health-files")
   end
 
+  test "трекер сообщества (Р357): по умолчанию выключен, включается в настройках файлов", %{
+    conn: conn
+  } do
+    {:ok, view, html} = live(conn, ~p"/admin/files")
+    assert html =~ "Трекер сообщества"
+    refute Kitsulan.Instance.settings().torrent_tracker
+
+    assert view |> form("#files-form", %{"torrent_tracker" => "true"}) |> render_submit() =~
+             "Сохранено."
+
+    assert Kitsulan.Instance.settings().torrent_tracker
+
+    assert [%{changes: %{"torrent_tracker" => _}}] =
+             for(
+               entry <- Audit.entries(:instance, kind: "instance.settings"),
+               Map.has_key?(entry.changes, "torrent_tracker"),
+               do: entry
+             )
+  end
+
   test "настройки файлов: тронутые поля — в настройки инстанса и в журнал «панель»", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/admin/files")
 

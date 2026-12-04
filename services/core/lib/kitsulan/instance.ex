@@ -86,6 +86,13 @@ defmodule Kitsulan.Instance do
       )
   end
 
+  @doc """
+  Трекер сообщества включён (Р357): торренты сообщений сводит узел файлов
+  (`Kitsulan.Messages.Torrents`). Без узла файлов трекера нет.
+  """
+  @spec torrent_tracker?() :: boolean()
+  def torrent_tracker?, do: settings().torrent_tracker and Kitsulan.Files.url() != nil
+
   @spec setup_required?(Settings.t()) :: boolean()
   def setup_required?(%Settings{setup_completed_at: at} \\ settings()), do: is_nil(at)
 

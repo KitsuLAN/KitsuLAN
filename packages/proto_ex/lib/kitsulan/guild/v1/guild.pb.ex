@@ -38,6 +38,7 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_DEAFEN_MEMBERS, 25
   field :PERMISSION_MANAGE_EXPRESSIONS, 26
   field :PERMISSION_PUBLISH_FILES, 27
+  field :PERMISSION_SHARE_TORRENTS, 28
 end
 
 defmodule Kitsulan.Guild.V1.SplashCardAlignment do

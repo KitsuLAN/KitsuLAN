@@ -14,10 +14,10 @@ defmodule Kitsulan.Messages.Commands do
   `{:reaction_updated, изменение}` и `{:pin_updated, изменение}`.
   """
 
-  alias Kitsulan.{Error, OfflineAction, Repo}
+  alias Kitsulan.{Error, Files, Instance, OfflineAction, Repo}
   alias Kitsulan.Files.Holds
   alias Kitsulan.Guilds.{Permissions, State}
-  alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store}
+  alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store, Torrents}
 
   def send(%State{} = state, actor, channel_id, attrs) do
     attachments = Map.get(attrs, :attachments, [])
@@ -100,11 +100,16 @@ defmodule Kitsulan.Messages.Commands do
       else
         mentions = Mentions.parse(content, state, actor, channel_id)
 
+        torrents =
+          Torrents.edited(message.torrents, content, share_torrents?(state, actor, channel_id))
+
         {updated, pts} =
           Store.update!(message, content, issued,
             mention_user_ids: mentions.user_ids,
             mention_role_ids: mentions.role_ids,
-            mention_everyone: mentions.everyone
+            mention_everyone: mentions.everyone,
+            torrents: torrents,
+            namespace: Files.namespace(state.guild.id, channel_id)
           )
 
         # Сводка реакций уходит с правкой; «сам» каждому — в рассылке.
@@ -320,6 +325,7 @@ defmodule Kitsulan.Messages.Commands do
   defp create(state, actor, channel_id, content, attrs) do
     mentions = Mentions.parse(content, state, actor, channel_id)
     recipients = Mentions.recipients(mentions, state, actor, channel_id)
+    attachments = Map.get(attrs, :attachments, [])
 
     # Заблокировавшим автора его упоминание не в счёт (Р49) — это отсеивает функция отправки.
     sent =
@@ -333,9 +339,10 @@ defmodule Kitsulan.Messages.Commands do
           mention_role_ids: mentions.role_ids,
           mention_everyone: mentions.everyone,
           nonce: attrs.nonce,
-          attachments: Map.get(attrs, :attachments, []),
+          attachments: attachments,
           stickers: Map.get(attrs, :stickers, []),
-          forward: Map.get(attrs, :forward)
+          forward: Map.get(attrs, :forward),
+          torrents: torrents(state, actor, channel_id, content, attrs)
         },
         state.guild.id,
         Map.new(recipients, &{&1, state.members[&1]})
@@ -351,6 +358,28 @@ defmodule Kitsulan.Messages.Commands do
 
     # Превью ответа — и событию, и ответу команды: второй раз его не читают.
     {:ok, %{message: sent.message, pts: sent.pts, replies: people.replies}, state, events}
+  end
+
+  # --- Трекер сообщества (Р357) ---
+
+  # Торренты нового сообщения: у пересылки их нет; без включённого трекера или права автора — тоже.
+  defp torrents(state, actor, channel_id, content, attrs) do
+    case Map.get(attrs, :forward) do
+      nil ->
+        candidates = Torrents.collect(Map.get(attrs, :attachments, []), content)
+
+        if candidates != [] and share_torrents?(state, actor, channel_id),
+          do: candidates,
+          else: []
+
+      _forward ->
+        []
+    end
+  end
+
+  defp share_torrents?(state, actor, channel_id) do
+    Instance.torrent_tracker?() and
+      Permissions.has?(Permissions.in_channel(state, actor, channel_id), :share_torrents)
   end
 
   # --- Поиск (Р309) ---

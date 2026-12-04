@@ -161,6 +161,28 @@ defmodule Kitsulan.Message.V1.Message do
   field :stickers, 19, repeated: true, type: Kitsulan.Message.V1.MessageSticker
   field :release, 20, type: Kitsulan.Message.V1.ReleaseInfo
   field :forward, 21, type: Kitsulan.Message.V1.ForwardedMessage
+  field :torrents, 22, repeated: true, type: Kitsulan.Message.V1.TrackedTorrent
+end
+
+defmodule Kitsulan.Message.V1.TrackedTorrent do
+  @moduledoc """
+  Чужой торрент сообщения (Р357): `.torrent`-вложение или magnet-ссылка текста.
+  Узел Kitsunebi только сводит людей в его рое — байтов раздачи не хранит и не
+  раздаёт. Приватные торренты (BEP 27) не берутся: они ходят только через свой
+  трекер.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.TrackedTorrent",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :info_hash, 1, type: :bytes, json_name: "infoHash"
+  field :info_hash_v2, 2, type: :bytes, json_name: "infoHashV2"
+  field :name, 3, type: :string
+  field :size, 4, type: :uint64
+  field :file_count, 5, type: :uint32, json_name: "fileCount"
+  field :attachment_index, 6, proto3_optional: true, type: :uint32, json_name: "attachmentIndex"
 end
 
 defmodule Kitsulan.Message.V1.ForwardedMessage do
@@ -798,6 +820,7 @@ defmodule Kitsulan.Message.V1.GetAttachmentSwarmPassResponse do
   field :blob_url, 1, type: :string, json_name: "blobUrl"
   field :passport, 2, type: :string
   field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+  field :announce_url, 4, type: :string, json_name: "announceUrl"
 end
 
 defmodule Kitsulan.Message.V1.SuppressEmbedsRequest do

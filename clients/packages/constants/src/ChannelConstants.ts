@@ -238,6 +238,8 @@ export const Permissions = {
 	VIDEO: 1n << 55n,
 	// KitsuLAN: публиковать релизы в канале «Релизы» (Р307).
 	PUBLISH_FILES: 1n << 56n,
+	// KitsuLAN: торренты сообщений сводит трекер сообщества (Р357).
+	SHARE_TORRENTS: 1n << 57n,
 } as const;
 export const PermissionsDescriptions: Record<keyof typeof Permissions, string> = {
 	CREATE_INSTANT_INVITE: 'Allows creation of instant invites',
@@ -282,6 +284,8 @@ export const PermissionsDescriptions: Record<keyof typeof Permissions, string> =
 	VIDEO: 'Allows turning on a camera in voice channels',
 	// KitsuLAN: релизы (Р307).
 	PUBLISH_FILES: 'Allows publishing and withdrawing releases in release channels',
+	// KitsuLAN: трекер сообщества (Р357).
+	SHARE_TORRENTS: 'Allows sharing .torrent files and magnet links through the community tracker',
 };
 export const ALL_PERMISSIONS = Object.values(Permissions).reduce((acc, p) => acc | p, 0n);
 export const DEFAULT_PERMISSIONS =

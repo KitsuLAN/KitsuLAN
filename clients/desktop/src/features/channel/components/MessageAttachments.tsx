@@ -5,6 +5,8 @@ import {SpoilerOverlay} from '@app/features/app/components/shared/SpoilerOverlay
 import {Attachment} from '@app/features/channel/components/embeds/attachments/Attachment';
 import {AttachmentMosaic} from '@app/features/channel/components/embeds/attachments/AttachmentMosaic';
 import {Embed} from '@app/features/channel/components/embeds/ChannelEmbed';
+// KitsuLAN: трекер сообщества (Р357).
+import {TrackedTorrentsBlock} from '@app/kitsulan/torrents/TrackedTorrentsBlock';
 import {InviteEmbed} from '@app/features/channel/components/InviteEmbed';
 import {getAttachmentRenderingState} from '@app/features/channel/components/MessageAttachmentStateUtils';
 import styles from '@app/features/channel/components/MessageAttachments.module.css';
@@ -684,6 +686,8 @@ export const MessageAttachments = observer(() => {
 					</>
 				);
 			})()}
+			{/* KitsuLAN: торренты, которые сводит трекер сообщества (Р357). */}
+			<TrackedTorrentsBlock message={message} />
 			{UserSettings.renderEmbeds &&
 				!message.suppressEmbeds &&
 				message.embeds.map((embed, index) => {

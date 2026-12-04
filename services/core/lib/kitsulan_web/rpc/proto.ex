@@ -394,7 +394,12 @@ defmodule KitsulanWeb.Rpc.Proto do
       call: call_info(message),
       release: release_info(message),
       stickers: Enum.map(message.stickers, &sticker/1),
-      forward: forwarded(message)
+      forward: forwarded(message),
+      torrents:
+        if(message.forward,
+          do: [],
+          else: Enum.map(message.torrents, &tracked_torrent(&1, message.attachments))
+        )
     }
   end
 
@@ -489,6 +494,19 @@ defmodule KitsulanWeb.Rpc.Proto do
       description: a["description"] || "",
       node_until_ms: if(is_integer(a["node_until"]), do: a["node_until"] * 1000, else: 0),
       pinned_to_node: a["pinned"] == true
+    }
+  end
+
+  # Чужой торрент сообщения (Р357): `.torrent`-вложение — его место среди вложений.
+  defp tracked_torrent(t, attachments) do
+    %Kitsulan.Message.V1.TrackedTorrent{
+      info_hash: hex_bytes(t["v1"]),
+      info_hash_v2: hex_bytes(t["v2"]),
+      name: t["name"] || "",
+      size: t["size"] || 0,
+      file_count: t["files"] || 0,
+      attachment_index:
+        t["attachment"] && Enum.find_index(attachments, &(&1["blake3"] == t["attachment"]))
     }
   end
 

@@ -142,7 +142,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
        %V1.GetAttachmentSwarmPassResponse{
          blob_url: pass.url,
          passport: pass.passport,
-         expires_at_ms: pass.expires_at * 1000
+         expires_at_ms: pass.expires_at * 1000,
+         announce_url: pass.announce_url
        }}
     end
   end

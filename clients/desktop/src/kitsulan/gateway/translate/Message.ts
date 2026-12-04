@@ -7,6 +7,7 @@ import {memberFields} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {mayBeOffNode, rememberNodeCopy} from '@app/kitsulan/files/NodeCopies';
 import {rememberRelease} from '@app/kitsulan/releases/ReleaseMessages';
+import {rememberTorrents} from '@app/kitsulan/torrents/TrackedTorrents';
 import {id} from '@app/kitsulan/rest/Convert';
 import {
 	MessageAttachmentFlags,
@@ -323,6 +324,8 @@ function translateWith(known: Parties, message: Message): WireMessage {
 	// Версия релиза (Р307) — карточке, по id сообщения.
 	if (message.kind === MessageKind.RELEASE && message.release !== undefined)
 		rememberRelease(id(message.messageId), id(message.guildId), id(message.channelId), message.release);
+	// Чужие торренты (Р357) — блоку трекера сообщества, по id сообщения.
+	rememberTorrents(id(message.messageId), message.torrents, message.attachments);
 	return {
 		...base(headOf(message), known),
 		flags: message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0,

@@ -64,6 +64,11 @@ defmodule Kitsulan.Messages.Message do
     # снимка — вложения самой пересылки. nil — не пересылка.
     field :forward, :map
 
+    # Чужие торренты (Р357, `Kitsulan.Messages.Torrents`), которые сводит трекер сообщества: строковые
+    # ключи "v1", "v2" (hex), "name", "size", "files", "attachment" (BLAKE3 `.torrent`-вложения, hex;
+    # нет — magnet-ссылка текста). Строки `message_torrents`, пишет `Store`.
+    field :torrents, Kitsulan.JsonList, default: [], writable: :never
+
     # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`). По вложениям — ставят функции
     # отправки и удаления вложения (вложения в своей таблице, Р311; убрать — Р352); остальные —
     # вычисляемые колонки базы из закрепа, стикеров, превью и текста. Ядро читает только «есть файл» — для превью ответа.

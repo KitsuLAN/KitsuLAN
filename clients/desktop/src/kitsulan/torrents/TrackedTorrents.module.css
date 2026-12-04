@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Торренты сообщения, которые сводит трекер сообщества (Р357). Как карточка версии релиза (Р307). */
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.row {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 560px;
+	padding: 10px 12px;
+	border-radius: 8px;
+	border: 1px solid var(--background-modifier-accent);
+	background: var(--background-secondary);
+	color: var(--text-primary);
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.icon {
+	flex: none;
+	color: var(--text-secondary);
+}
+
+.name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+	font-size: 14px;
+}
+
+.badge {
+	flex: none;
+	font-size: 12px;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: var(--background-modifier-accent);
+	color: var(--text-secondary);
+	cursor: default;
+}
+
+.summary {
+	font-size: 13px;
+	color: var(--text-secondary);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}

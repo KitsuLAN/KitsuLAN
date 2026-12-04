@@ -460,6 +460,7 @@ defmodule Kitsulan.Admin do
     "link_previews" => {:link_previews, :boolean},
     "public_files" => {:public_files, :boolean},
     "external_short_links" => {:external_short_links, :boolean},
+    "torrent_tracker" => {:torrent_tracker, :boolean},
     "max_voice_bitrate" => {:max_voice_bitrate, {:int, 8_000, 510_000, "бит/с"}},
     "max_voice_participants" =>
       {:max_voice_participants, {:int, 0, 100_000, "людей, 0 — без предела"}},
