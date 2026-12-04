@@ -114,6 +114,9 @@ export function handleReady(data: ReadyPayload, context: GatewayHandlerContext):
 function handleReadyInternal(data: ReadyPayload, context: GatewayHandlerContext, accountKey: string): void {
 	const currentSessionId = data.session_id;
 	const isNewSession = context.previousSessionId !== null && context.previousSessionId !== currentSessionId;
+	// KitsuLAN: READY той же сессии — новая сессия ядра после обновления его копии (Р354): загруженных участников
+	// не выбрасывать, ядро пришлёт свежих поверх — список не мигает заглушками.
+	const isSameSession = context.previousSessionId === currentSessionId;
 	if (isNewSession) {
 		logger.debug(
 			`New session detected (previous: ${context.previousSessionId}, current: ${currentSessionId}), clearing message state`,
@@ -159,7 +162,7 @@ function handleReadyInternal(data: ReadyPayload, context: GatewayHandlerContext,
 	UserSettings.handleGatewayReady(data.user_settings);
 	GuildList.handleGatewayReady(guilds);
 	GuildCount.handleGatewayReady(guilds);
-	GuildMembers.handleGatewayReady(guilds, {keepRestoredMembers: Initialization.isStale});
+	GuildMembers.handleGatewayReady(guilds, {keepRestoredMembers: Initialization.isStale || isSameSession});
 	MemberSidebar.handleGatewayReady();
 	GuildVerification.handleGatewayReady();
 	ThreadGuilds.handleGatewayReady(guilds);

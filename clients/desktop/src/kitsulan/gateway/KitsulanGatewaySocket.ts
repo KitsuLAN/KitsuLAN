@@ -30,7 +30,7 @@ import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
 import {hasFiles} from '@app/kitsulan/gateway/translate/Message';
 import {CallTranslator} from '@app/kitsulan/gateway/translate/Calls';
 import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
-import {readyPayload} from '@app/kitsulan/gateway/translate/Synced';
+import {readyPayload, sessionIdOf} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings} from '@app/kitsulan/gateway/translate/Settings';
 import {presenceStatus} from '@app/kitsulan/gateway/translate/User';
 import {deviceLocale, id, snowflake} from '@app/kitsulan/rest/Convert';
@@ -174,6 +174,13 @@ const VOICE_REJECTS: Partial<Record<VoiceRejectReason, GatewayErrorCode>> = {
 /** Сколько раз войти снова, когда журнал звонка ушёл вперёд, пока готовился блок (Ш7д). */
 const E2E_STALE_RETRIES = 3;
 
+/**
+ * Плановый обрыв (`Reconnect`: копию ядра останавливают или обновляют, Р343): столько Fluxer не знает об
+ * обрыве — переподключение и старт одиночного ядра укладываются, плашка «нет связи» не мелькает (Р354).
+ * Не успели — обрыв как обычный: плашка через паузу самого Fluxer.
+ */
+const PLANNED_RECONNECT_GRACE_MS = 20_000;
+
 export class KitsulanGatewaySocket
 	extends EventEmitter<GatewaySocketEvents>
 	implements GatewaySocket, BridgeGateway
@@ -208,6 +215,8 @@ export class KitsulanGatewaySocket
 	private coreGeneration = 0;
 	private coreStarting = false;
 	private restartTimer: number | null = null;
+	/** Плановый обрыв (Р354): пока таймер идёт, Fluxer считает соединение живым. */
+	private plannedReconnectTimer: number | null = null;
 	private state: GatewayState = GatewayState.Disconnected;
 	private sessionId: string | null = null;
 	private token: string;
@@ -619,6 +628,7 @@ export class KitsulanGatewaySocket
 
 	private stopCore(): void {
 		this.coreGeneration += 1;
+		this.cancelPlannedReconnect();
 		// Ждущие события — от остановленного ядра.
 		this.held.length = 0;
 		if (this.holdTimer !== null) {
@@ -767,11 +777,33 @@ export class KitsulanGatewaySocket
 		if (state === 'connecting') {
 			this.setState(GatewayState.Connecting);
 		} else if (state === 'reconnecting') {
-			this.emits.push(0, null, () =>
-				this.emit('disconnect', {code: 1006, reason: 'Connection lost', wasClean: false}),
-			);
-			this.setState(GatewayState.Reconnecting);
+			// Плановый обрыв — Fluxer узнает о нём, только если переподключение затянулось (Р354).
+			if (this.plannedReconnectTimer !== null) return;
+			this.reportConnectionLost();
 		}
+	}
+
+	private reportConnectionLost(): void {
+		this.emits.push(0, null, () =>
+			this.emit('disconnect', {code: 1006, reason: 'Connection lost', wasClean: false}),
+		);
+		this.setState(GatewayState.Reconnecting);
+	}
+
+	/** Сервер попросил переподключиться (`Reconnect`): обрыв плановый (Р354). */
+	private startPlannedReconnect(): void {
+		this.cancelPlannedReconnect();
+		this.plannedReconnectTimer = window.setTimeout(() => {
+			this.plannedReconnectTimer = null;
+			this.log.warn('Planned reconnect is taking long: reporting the connection as lost');
+			this.reportConnectionLost();
+		}, PLANNED_RECONNECT_GRACE_MS);
+	}
+
+	private cancelPlannedReconnect(): void {
+		if (this.plannedReconnectTimer === null) return;
+		clearTimeout(this.plannedReconnectTimer);
+		this.plannedReconnectTimer = null;
 	}
 
 	private handleFrame(frame: ServerFrame, byteSize: number): void {
@@ -779,7 +811,11 @@ export class KitsulanGatewaySocket
 			case 'synced':
 				this.handleSynced(frame.kind.value, byteSize);
 				return;
+			case 'reconnect':
+				this.startPlannedReconnect();
+				return;
 			case 'resumed':
+				this.cancelPlannedReconnect();
 				// Пропущенное за разрыв в журнале звонка — догнать (Ш7д).
 				CallE2EE.onReconnected();
 				this.setState(GatewayState.Connected);
@@ -804,7 +840,12 @@ export class KitsulanGatewaySocket
 
 	/** Новая сессия (Ш5.3б): `Synced` ядра — READY Fluxer. */
 	private handleSynced(synced: Synced, byteSize: number): void {
-		const data = readyPayload(synced, deviceLocale());
+		this.cancelPlannedReconnect();
+		// Новая сессия ядра в том же ядре клиента (Resume не принят: копию ядра обновили или сессия истекла)
+		// для Fluxer — та же (Р354): иначе он выбросит загруженные сообщения. Пропуски загруженных каналов
+		// ядро клиента догоняет само, по `pts` из этого `Synced`. Новую сессию Fluxer видит только после
+		// перезапуска ядра клиента (`restartSession`).
+		const data = {...readyPayload(synced, deviceLocale()), session_id: this.sessionId ?? sessionIdOf(synced)};
 		this.mirror.observeSynced(synced);
 		// Главная инстанса и лобби сообществ — свои хранилища, мимо READY Fluxer (Ш5.4а, Ш5.4в2).
 		HomeStore.applySynced(synced);

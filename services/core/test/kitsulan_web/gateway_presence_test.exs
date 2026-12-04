@@ -111,6 +111,33 @@ defmodule KitsulanWeb.GatewayPresenceTest do
     {_fox, %{presence: %{status: :PRESENCE_STATUS_OFFLINE}}} = presence(fox)
   end
 
+  test "«не в сети» — после паузы: вернулся за неё — для других ничего не менялось (Р354)",
+       %{port: port} = ctx do
+    previous = Application.get_env(:kitsulan, :presence_offline_grace_ms)
+    Application.put_env(:kitsulan, :presence_offline_grace_ms, 500)
+    on_exit(fn -> Application.put_env(:kitsulan, :presence_offline_grace_ms, previous) end)
+
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, %{presence: %{status: :PRESENCE_STATUS_ONLINE}}} = presence(fox)
+
+    # Обрыв и возврат за паузу — статус не мигнул.
+    Client.close(owner)
+    Process.sleep(100)
+    assert Kitsulan.Presence.status(ctx.owner_id) == :online
+    {owner, _, _} = sync(port, ctx.owner)
+    Process.sleep(700)
+    assert Kitsulan.Presence.status(ctx.owner_id) == :online
+
+    # Не вернулся — «не в сети», но только после паузы.
+    Client.close(owner)
+    Process.sleep(100)
+    assert Kitsulan.Presence.status(ctx.owner_id) == :online
+    {_fox, %{presence: p}} = presence(fox)
+    assert {p.user_id, p.status} == {ctx.owner_id, :PRESENCE_STATUS_OFFLINE}
+    assert Kitsulan.Presence.status(ctx.owner_id) == :offline
+  end
+
   test "статусы, изменившиеся за разрыв, приходят после Resumed", %{port: port} = ctx do
     {fox, ready, _} = sync(port, ctx.user)
     Client.close(fox)

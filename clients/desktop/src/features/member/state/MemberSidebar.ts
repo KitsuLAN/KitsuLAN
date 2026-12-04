@@ -434,6 +434,10 @@ class MemberSidebar {
 	}
 
 	handleGuildCreate(guildId: string): void {
+		// KitsuLAN: повторный GUILD_CREATE открытого сообщества — его процесс переехал на другую копию ядра (Р342):
+		// списки не выбрасываются, ядро присылает их заново поверх — без заглушек на время переезда (Р354).
+		// Ушедшее сообщество приходит GUILD_DELETE, и списков у него уже нет.
+		if (this.lists[guildId] !== undefined && Guilds.getGuild(guildId) != null) return;
 		const seededLists: Record<string, MemberListState> = {};
 		const seededKeys: Array<string> = [];
 		for (const [storageKey, listState] of Object.entries(this.lists[guildId] ?? {})) {
