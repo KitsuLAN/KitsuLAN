@@ -7,8 +7,8 @@ defmodule Kitsulan.Guilds.Fanout do
   Доставки сессиям:
 
   * `{:guild_event, guild_id, событие}` — доменное событие как есть;
-  * `{:guild_snapshot, guild_id, снимок}` — права изменились: свежий вид
-    гильдии вместо точечных правок (клиент заменяет структуру целиком);
+  * `{:guild_snapshot, guild_id, снимок}` — свежий вид гильдии целиком (клиент
+    заменяет структуру): запасной путь смены прав, когда разница видимого велика;
   * `{:guild_removed, guild_id}` — пользователь больше не участник.
 
   Новый участник узнаёт о вступлении через PubSub `user:<id>`
@@ -26,8 +26,10 @@ defmodule Kitsulan.Guilds.Fanout do
 
   @type delivery :: {pid(), term()}
 
-  # Меняют права — каждой сессии свежий вид гильдии.
+  # Меняют права — каждой сессии разница видимого (Р361).
   @permission_events [:permissions_changed]
+  # Каналов, ставших видимыми или скрытыми, больше этого — свежий снимок дешевле разницы.
+  @visibility_limit 100
 
   @spec deliveries(State.t(), State.t(), [term()]) :: [delivery()]
   def deliveries(%State{} = old, %State{} = new, events) do
@@ -41,16 +43,119 @@ defmodule Kitsulan.Guilds.Fanout do
           message <- List.wrap(deliver_to(event, guild_id, pid, user_id, old, new)),
           do: {pid, message}
 
-    snapshots =
+    visibility =
       if permission_events != [] do
-        for {pid, user_id} <- new.sessions, Map.has_key?(new.members, user_id) do
-          {pid, {:guild_snapshot, guild_id, Snapshot.for_user(new, user_id)}}
-        end
+        touched = touched_channels(events)
+
+        for {pid, user_id} <- new.sessions,
+            Map.has_key?(new.members, user_id),
+            message <- visibility(old, new, user_id, touched),
+            do: {pid, message}
       else
         []
       end
 
-    point ++ snapshots ++ thread_syncs(new, permission_events)
+    point ++ visibility ++ thread_syncs(new, permission_events)
+  end
+
+  # --- Смена прав (Р361): разница видимого ---
+
+  # Каналы, о которых событие пачки уже скажет само (`deliver/5` — и о появлении, и о пропаже).
+  defp touched_channels(events) do
+    for event <- events, id = touched_channel(event), id != nil, into: MapSet.new(), do: id
+  end
+
+  defp touched_channel({kind, %{id: id}}) when kind in [:channel_created, :channel_updated],
+    do: id
+
+  defp touched_channel({:channel_deleted, id}), do: id
+  defp touched_channel(_event), do: nil
+
+  # Каналы, ставшие видимыми, — «канал создан» с головой потока, голосом и своими ветками; скрытые —
+  # «канал удалён», уход из голоса и его ветки. Велика разница или человек — новый участник — свежий снимок.
+  defp visibility(old, new, user_id, touched) do
+    guild_id = new.guild.id
+
+    if Map.has_key?(old.members, user_id) do
+      before = visible_channels(old, user_id)
+      now = visible_channels(new, user_id)
+      shown = MapSet.difference(now, before)
+      hidden = MapSet.difference(before, now)
+
+      cond do
+        MapSet.size(shown) == 0 and MapSet.size(hidden) == 0 ->
+          []
+
+        MapSet.size(shown) + MapSet.size(hidden) > @visibility_limit ->
+          [{:guild_snapshot, guild_id, Snapshot.for_user(new, user_id)}]
+
+        true ->
+          hidden_messages(old, user_id, hidden, touched) ++
+            shown_messages(new, user_id, shown, touched)
+      end
+    else
+      [{:guild_snapshot, guild_id, Snapshot.for_user(new, user_id)}]
+    end
+  end
+
+  defp visible_channels(state, user_id) do
+    for {id, _channel} <- state.channels,
+        Snapshot.visible?(state, user_id, id),
+        into: MapSet.new(),
+        do: id
+  end
+
+  defp hidden_messages(old, user_id, hidden, touched) do
+    guild_id = old.guild.id
+
+    channels =
+      for id <- hidden, id not in touched, do: {:guild_event, guild_id, {:channel_deleted, id}}
+
+    voice =
+      for view <- Kitsulan.Guilds.Voice.states_for(old, user_id),
+          view.channel_id in hidden,
+          do: {:voice_state, %{view | channel_id: 0, user: nil, member: nil}}
+
+    threads =
+      for {_id, thread} <- old.threads,
+          thread.parent_id in hidden,
+          Thread.member?(thread, user_id),
+          do: {:guild_event, guild_id, {:thread_deleted, thread}}
+
+    threads ++ voice ++ channels
+  end
+
+  # Категории — раньше своих каналов.
+  defp shown_messages(new, user_id, shown, touched) do
+    guild_id = new.guild.id
+
+    channels =
+      for id <- shown,
+          id not in touched,
+          channel = new.channels[id],
+          do: channel
+
+    channels =
+      channels
+      |> Enum.sort_by(&{&1.kind != :category, &1.position})
+      |> Enum.map(&{:guild_event, guild_id, {:channel_shown, &1}})
+
+    voice =
+      for view <- Kitsulan.Guilds.Voice.states_for(new, user_id),
+          view.channel_id in shown,
+          do: {:voice_state, view}
+
+    joined =
+      for {_id, thread} <- new.threads,
+          thread.parent_id in shown,
+          Thread.member?(thread, user_id),
+          do: thread
+
+    threads =
+      for thread <- Threads.with_counts(joined),
+          do: {:guild_event, guild_id, {:thread_created, Threads.view(thread, user_id), false}}
+
+    channels ++ voice ++ threads
   end
 
   # Права изменились — подписанным на ветки сессиям весь их список заново (Р360): видимые ветки могли
@@ -230,8 +335,12 @@ defmodule Kitsulan.Guilds.Fanout do
 
   defp deliver({:channel_updated, channel} = e, guild_id, user_id, old, new) do
     cond do
-      Snapshot.visible?(new, user_id, channel.id) ->
+      Snapshot.visible?(new, user_id, channel.id) and Snapshot.visible?(old, user_id, channel.id) ->
         {:guild_event, guild_id, e}
+
+      # Стал виден (Р361) — для клиента он новый.
+      Snapshot.visible?(new, user_id, channel.id) ->
+        {:guild_event, guild_id, {:channel_shown, channel}}
 
       Snapshot.visible?(old, user_id, channel.id) ->
         {:guild_event, guild_id, {:channel_deleted, channel.id}}
