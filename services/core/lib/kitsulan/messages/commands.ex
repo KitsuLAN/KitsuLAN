@@ -151,10 +151,10 @@ defmodule Kitsulan.Messages.Commands do
   @doc """
   Удаление сообщений при бане (паритет 2.2, `Kitsulan.Messages.Purges`): до `Store.max_delete/0` сообщений
   автора в канале или ветке, записанных с момента `since` (`since_id` — id этого момента, для индекса), без
-  проверки прав — их проверил бан. Версии релиза
+  проверки прав — их проверил бан; `actor` — кто забанил (журнал действий, Р363). Версии релиза
   (Р307) не трогает: их снимают с публикации. Ответ — сколько удалено; меньше пачки — больше нет.
   """
-  def purge_author(%State{} = state, channel_id, author_id, {since_id, since}) do
+  def purge_author(%State{} = state, channel_id, author_id, {since_id, since}, _actor) do
     found =
       Repo.all(
         from m in Kitsulan.Messages.Message,

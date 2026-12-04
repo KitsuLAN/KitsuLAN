@@ -12,7 +12,7 @@ defmodule Kitsulan.Guilds.Commands do
   import Bitwise, only: [|||: 2, &&&: 2, bnot: 1]
   import Ecto.Query
 
-  alias Kitsulan.{Account, Audit, Error, Files, Pages, Repo, Secret, Snowflake}
+  alias Kitsulan.{Account, Error, Files, Pages, Repo, Secret, Snowflake}
 
   alias Kitsulan.Guilds.{
     Ban,
@@ -207,14 +207,7 @@ defmodule Kitsulan.Guilds.Commands do
         |> Ecto.Changeset.change(owner_id: heir, heir_ids: List.delete(guild.heir_ids, heir))
         |> Repo.update!()
 
-      Audit.guild!(guild.id, :server, %{
-        kind: "guild.ownership_inherited",
-        target_kind: "user",
-        target_id: heir,
-        reason: Heirs.code(reason),
-        changes: %{"owner_id" => [owner, heir]}
-      })
-
+      # Запись в журнал действий — проекцией (`AuditTrail`, Р363).
       {:ok, heir, %{state | guild: updated}, [{:guild_updated, updated}, :permissions_changed]}
     else
       {:ok, nil, state, []}
@@ -913,7 +906,8 @@ defmodule Kitsulan.Guilds.Commands do
 
   defp temporary_presence(_invite, _user_id), do: :ok
 
-  def kick_member(%State{} = state, actor, user_id) do
+  @doc "Исключить участника; причина — для журнала действий (Р363)."
+  def kick_member(%State{} = state, actor, user_id, _reason \\ "") do
     with :ok <- require_guild(state, actor, :kick_members),
          {:ok, member} <- fetch_member(state, user_id),
          :ok <- outranks(state, actor, member.user_id) do
@@ -968,7 +962,8 @@ defmodule Kitsulan.Guilds.Commands do
           conflict_target: [:guild_id, :user_id]
         )
 
-        if delete_s > 0, do: Kitsulan.Messages.Purges.enqueue!(state.guild.id, user_id, delete_s)
+        if delete_s > 0,
+          do: Kitsulan.Messages.Purges.enqueue!(state.guild.id, user_id, delete_s, actor)
 
         Repo.delete_all(
           from m in Member, where: m.guild_id == ^state.guild.id and m.user_id == ^user_id

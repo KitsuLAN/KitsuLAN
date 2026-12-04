@@ -1188,7 +1188,7 @@ message MoveVoiceMemberResponse {}
 message KickMemberRequest {
   fixed64 guild_id = 1;
   fixed64 user_id = 2;
-  // Для журнала модерации; пока его нет, ядро причину не хранит.
+  // Причина — в журнал действий сообщества (Р363), до 512 символов.
   string reason = 3;
 }
 

@@ -426,7 +426,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
   end
 
   def kick_member(%V1.KickMemberRequest{} = r, ctx) do
-    with {:ok, _} <- Guilds.kick_member(r.guild_id, ctx.user.id, r.user_id),
+    with {:ok, _} <- Guilds.kick_member(r.guild_id, ctx.user.id, r.user_id, r.reason),
          do: {:ok, %V1.KickMemberResponse{}}
   end
 

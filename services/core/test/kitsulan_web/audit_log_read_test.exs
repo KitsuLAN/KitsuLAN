@@ -63,7 +63,10 @@ defmodule KitsulanWeb.AuditLogReadTest do
       options: %{"channel_kind" => "text"}
     })
 
-    assert {:ok, %{entries: [deleted, kick, update], users: users}} = read(conn, ctx.owner, ctx)
+    # Новые первыми; дальше — записи подготовки мира (закрытый канал, инвайт).
+    assert {:ok, %{entries: [deleted, kick, update | _], users: users}} =
+             read(conn, ctx.owner, ctx)
+
     assert Enum.sort(Enum.map(users, & &1.user_id)) == Enum.sort([ctx.owner_id, ctx.user_id])
 
     assert %{action: :AUDIT_ACTION_CHANNEL_DELETE, target_name: "тайный"} = deleted
@@ -82,7 +85,7 @@ defmodule KitsulanWeb.AuditLogReadTest do
 
     assert {:ok, %{entries: [^deleted, ^kick]}} = read(conn, ctx.owner, ctx, limit: 2)
 
-    assert {:ok, %{entries: [^update]}} =
+    assert {:ok, %{entries: [^update | _]}} =
              read(conn, ctx.owner, ctx, limit: 2, before_id: kick.entry_id)
   end
 
@@ -99,11 +102,13 @@ defmodule KitsulanWeb.AuditLogReadTest do
       })
     end
 
-    assert {:ok, %{entries: [_, _]}} = read(conn, ctx.owner, ctx)
-    assert {:ok, %{entries: [%{target_name: "открытая"}]}} = read(conn, ctx.user, ctx)
+    threads = [action: :AUDIT_ACTION_THREAD_CREATE]
+    assert {:ok, %{entries: [_, _]}} = read(conn, ctx.owner, ctx, threads)
+    assert {:ok, %{entries: [%{target_name: "открытая"}]}} = read(conn, ctx.user, ctx, threads)
 
     # Скрытая не уменьшает страницу: читается дальше.
-    assert {:ok, %{entries: [%{target_name: "открытая"}]}} = read(conn, ctx.user, ctx, limit: 1)
+    assert {:ok, %{entries: [%{target_name: "открытая"}]}} =
+             read(conn, ctx.user, ctx, threads ++ [limit: 1])
   end
 
   test "новое право — не у @everyone новой гильдии" do

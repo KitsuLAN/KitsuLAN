@@ -35,7 +35,7 @@ defmodule Kitsulan.Guilds.Server do
   require Logger
 
   alias Kitsulan.{Account, Error, Repo}
-  alias Kitsulan.Guilds.{Fanout, MemberList, Permissions, Snapshot, State, Voice}
+  alias Kitsulan.Guilds.{AuditTrail, Fanout, MemberList, Permissions, Snapshot, State, Voice}
   alias Kitsulan.Presence
 
   @registry Kitsulan.Guilds.Registry
@@ -262,7 +262,7 @@ defmodule Kitsulan.Guilds.Server do
     do: {:reply, Voice.states_for(state, user_id), state, @idle_ms}
 
   def handle_call({:run, command}, _from, %State{} = state) do
-    case Kitsulan.Command.apply(command, state) do
+    case apply_command(command, state) do
       {:ok, reply, %State{} = new_state, events} ->
         {:reply, {:ok, reply}, dispatch(state, new_state, events), @idle_ms}
 
@@ -720,6 +720,34 @@ defmodule Kitsulan.Guilds.Server do
   end
 
   defp schedule_counts(state), do: state
+
+  # Команда с записью в журнал действий (Р363) — в одной транзакции с ней (Р149): до команды проекция снимает
+  # то, чего после неё не прочесть, после — пишет записи. Отказ откатывает всё.
+  defp apply_command(command, state) do
+    if AuditTrail.journaled?(command) do
+      Repo.transaction(fn ->
+        captured = AuditTrail.capture(command, state)
+
+        case Kitsulan.Command.apply(command, state) do
+          {:ok, reply, %State{} = new_state, events} = result ->
+            AuditTrail.record!(command, captured, reply, state, new_state, events)
+            result
+
+          {:error, %Error{}} = error ->
+            Repo.rollback(error)
+
+          other ->
+            other
+        end
+      end)
+      |> case do
+        {:ok, result} -> result
+        {:error, {:error, %Error{}} = error} -> error
+      end
+    else
+      Kitsulan.Command.apply(command, state)
+    end
+  end
 
   # Команда изнутри процесса сообщества (не по вызову снаружи) — с рассылкой событий, как `{:run, …}`.
   defp run_inside(state, command) do

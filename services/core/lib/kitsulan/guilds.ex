@@ -269,8 +269,8 @@ defmodule Kitsulan.Guilds do
   def move_voice_member(guild_id, actor, user_id, channel_id),
     do: run(guild_id, {Kitsulan.Guilds.Voice, :move, [actor, user_id, channel_id]})
 
-  def kick_member(guild_id, actor, user_id) do
-    with {:ok, _} = result <- run(guild_id, {Commands, :kick_member, [actor, user_id]}) do
+  def kick_member(guild_id, actor, user_id, reason \\ "") do
+    with {:ok, _} = result <- run(guild_id, {Commands, :kick_member, [actor, user_id, reason]}) do
       drop_heir(guild_id, user_id)
       result
     end
@@ -354,9 +354,10 @@ defmodule Kitsulan.Guilds do
 
   def invite_guild_id(_code), do: nil
 
-  def get_invite(code), do: by_invite(code, &Commands.preview(&1, code))
-  def join_by_invite(actor, code), do: by_invite(code, &Commands.join_by_invite(&1, actor, code))
-  def revoke_invite(actor, code), do: by_invite(code, &Commands.revoke_invite(&1, actor, code))
+  # Команды по коду инвайта — данными (Р343): так их видит и журнал действий (Р363).
+  def get_invite(code), do: by_invite(code, {Commands, :preview, [code]})
+  def join_by_invite(actor, code), do: by_invite(code, {Commands, :join_by_invite, [actor, code]})
+  def revoke_invite(actor, code), do: by_invite(code, {Commands, :revoke_invite, [actor, code]})
 
   @doc "Регистрация по инвайту гильдии (Р28); `account_multi` — из `Kitsulan.Registration`."
   def register_with_invite(code, account_multi),
