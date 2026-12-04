@@ -65,7 +65,9 @@ defmodule Kitsulan.Guilds.Permissions do
     create_private_threads: 32,
     send_messages_in_threads: 33,
     # Тайм-ауты (паритет 2.2, Р362).
-    moderate_members: 34
+    moderate_members: 34,
+    # Журнал действий (паритет 2.1, Р363).
+    view_audit_log: 35
   }
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)
@@ -112,7 +114,8 @@ defmodule Kitsulan.Guilds.Permissions do
     create_public_threads: {:seeded, :send_messages, "Р360"},
     create_private_threads: {:seeded, :send_messages, "Р360"},
     send_messages_in_threads: {:seeded, :send_messages, "Р360"},
-    moderate_members: {:admin, "Р362"}
+    moderate_members: {:admin, "Р362"},
+    view_audit_log: {:admin, "Р363"}
   }
 
   @doc """

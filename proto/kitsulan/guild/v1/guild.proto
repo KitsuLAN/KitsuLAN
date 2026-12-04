@@ -87,6 +87,10 @@ enum Permission {
   // Тайм-аут участникам (паритет 2.2): ставить и снимать. Новая возможность —
   // ни у кого, кроме владельца и администраторов, пока её не выдадут (Р361).
   PERMISSION_MODERATE_MEMBERS = 34;
+  // Читать журнал действий сообщества (паритет 2.1, Р149, Р363). Новая
+  // возможность — ни у кого, кроме владельца и администраторов, пока её не
+  // выдадут (Р361).
+  PERMISSION_VIEW_AUDIT_LOG = 35;
 }
 
 message Guild {
@@ -536,6 +540,132 @@ service GuildService {
   rpc ExplainPermissions(ExplainPermissionsRequest) returns (ExplainPermissionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Журнал действий сообщества (паритет 2.1, Р149, Р363): записи — новые
+  // первыми. Нужно `PERMISSION_VIEW_AUDIT_LOG`. Записи о приватной ветке видят
+  // её участники и модераторы веток канала. Срок хранения — настройка инстанса.
+  rpc ListAuditLog(ListAuditLogRequest) returns (ListAuditLogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListAuditLogRequest {
+  fixed64 guild_id = 1;
+  // Записи раньше этой (`AuditEntry.entry_id`); 0 — с новейших.
+  fixed64 before_id = 2;
+  // Только действия этого человека; 0 — всех.
+  fixed64 actor_id = 3;
+  // Только этого вида; UNSPECIFIED — всех.
+  AuditAction action = 4;
+  // 1–100; 0 — 50.
+  uint32 limit = 5;
+}
+
+message ListAuditLogResponse {
+  repeated AuditEntry entries = 1;
+  // Кто действовал и люди — цели записей.
+  repeated kitsulan.identity.v1.User users = 2;
+}
+
+// Вид действия в журнале сообщества. Номера — как у Fluxer.
+enum AuditAction {
+  AUDIT_ACTION_UNSPECIFIED = 0;
+  // Настройки сообщества, владение и его наследование, наследники, лобби.
+  AUDIT_ACTION_GUILD_UPDATE = 1;
+  AUDIT_ACTION_CHANNEL_CREATE = 10;
+  AUDIT_ACTION_CHANNEL_UPDATE = 11;
+  AUDIT_ACTION_CHANNEL_DELETE = 12;
+  // Переопределения прав канала: цель — канал, чьё — в `AuditOptions`.
+  AUDIT_ACTION_CHANNEL_OVERWRITE_CREATE = 13;
+  AUDIT_ACTION_CHANNEL_OVERWRITE_UPDATE = 14;
+  AUDIT_ACTION_CHANNEL_OVERWRITE_DELETE = 15;
+  AUDIT_ACTION_MEMBER_KICK = 20;
+  AUDIT_ACTION_MEMBER_BAN_ADD = 22;
+  AUDIT_ACTION_MEMBER_BAN_REMOVE = 23;
+  // Ник, заглушение, тайм-аут.
+  AUDIT_ACTION_MEMBER_UPDATE = 24;
+  AUDIT_ACTION_MEMBER_ROLE_UPDATE = 25;
+  // Перенос в другой голосовой канал и отключение от голоса.
+  AUDIT_ACTION_MEMBER_MOVE = 26;
+  AUDIT_ACTION_MEMBER_DISCONNECT = 27;
+  AUDIT_ACTION_ROLE_CREATE = 30;
+  AUDIT_ACTION_ROLE_UPDATE = 31;
+  AUDIT_ACTION_ROLE_DELETE = 32;
+  AUDIT_ACTION_INVITE_CREATE = 40;
+  AUDIT_ACTION_INVITE_DELETE = 42;
+  // Подписки на новостные каналы (Р359): у Fluxer — вебхуки подписчика.
+  AUDIT_ACTION_WEBHOOK_CREATE = 50;
+  AUDIT_ACTION_WEBHOOK_DELETE = 52;
+  AUDIT_ACTION_EMOJI_CREATE = 60;
+  AUDIT_ACTION_EMOJI_UPDATE = 61;
+  AUDIT_ACTION_EMOJI_DELETE = 62;
+  // Чужое сообщение удалил модератор; своё в журнал не попадает.
+  AUDIT_ACTION_MESSAGE_DELETE = 72;
+  // Несколько сообщений одним действием, и при бане — по записи на канал.
+  AUDIT_ACTION_MESSAGE_BULK_DELETE = 73;
+  AUDIT_ACTION_MESSAGE_PIN = 74;
+  AUDIT_ACTION_MESSAGE_UNPIN = 75;
+  AUDIT_ACTION_STICKER_CREATE = 90;
+  AUDIT_ACTION_STICKER_UPDATE = 91;
+  AUDIT_ACTION_STICKER_DELETE = 92;
+  AUDIT_ACTION_THREAD_CREATE = 110;
+  AUDIT_ACTION_THREAD_UPDATE = 111;
+  AUDIT_ACTION_THREAD_DELETE = 112;
+}
+
+message AuditEntry {
+  // Snowflake: в нём и время записи.
+  fixed64 entry_id = 1;
+  AuditAction action = 2;
+  // Кто; 0 — сам сервер (например, наследование владения).
+  fixed64 actor_id = 3;
+  // Цель: канал, роль, участник, ветка, эмодзи, стикер, подписка, сообщение;
+  // у инвайта — 0 (код — `AuditOptions.invite_code`); у сообщества — его id.
+  fixed64 target_id = 4;
+  // Имя цели на момент действия — запись читается и после её удаления: канал,
+  // роль, ветка, эмодзи, стикер, подписка («Сообщество #канал»). У людей —
+  // пусто: имена берутся при чтении, личных данных в журнале нет (Р149).
+  string target_name = 5;
+  // Причина модератора: исключение, бан, тайм-аут; до 512 символов.
+  string reason = 6;
+  repeated AuditChange changes = 7;
+  AuditOptions options = 8;
+}
+
+// Изменение поля: «было → стало».
+message AuditChange {
+  // Поле — как в сообщениях контракта: `name`, `permissions`, `role_ids`,
+  // `timeout_until_ms`… Маски прав — биты `Permission`, перечисления — их
+  // номера.
+  string key = 1;
+  // Значение JSON; пусто — значения не было (создание) или больше нет
+  // (удаление).
+  string old_json = 2;
+  string new_json = 3;
+}
+
+// Подробности записи: что из них есть, зависит от вида.
+message AuditOptions {
+  // Канал действия: сообщения, закрепа, переопределения, перемещения, ветки.
+  fixed64 channel_id = 1;
+  // Сколько: удалённых сообщений.
+  uint32 count = 2;
+  // Бан: за сколько секунд удалена история.
+  uint32 delete_message_s = 3;
+  fixed64 message_id = 4;
+  // Вид канала — у записей о каналах.
+  ChannelKind channel_kind = 5;
+  // Чьё переопределение прав и имя роли на момент действия.
+  OverwriteTarget overwrite_target = 6;
+  fixed64 overwrite_target_id = 7;
+  string role_name = 8;
+  // Инвайт: код, кто создал, срок и предел, временное членство.
+  string invite_code = 9;
+  fixed64 inviter_id = 10;
+  uint32 expires_in_s = 11;
+  uint32 max_uses = 12;
+  bool temporary = 13;
+  // Ветка приватная: запись видят её участники и модераторы веток.
+  bool private_thread = 14;
 }
 
 message ExplainPermissionsRequest {

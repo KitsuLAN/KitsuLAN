@@ -73,6 +73,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       V1.GetChannelFollowerStatsResponse
 
   rpc "ExplainPermissions", V1.ExplainPermissionsRequest, V1.ExplainPermissionsResponse
+  rpc "ListAuditLog", V1.ListAuditLogRequest, V1.ListAuditLogResponse
 
   # --- Гильдия ---
 
@@ -573,6 +574,19 @@ defmodule KitsulanWeb.Rpc.GuildService do
        %V1.GetChannelFollowerStatsResponse{
          channel_count: stats.channel_count,
          guild_count: stats.guild_count
+       }}
+    end
+  end
+
+  def list_audit_log(%V1.ListAuditLogRequest{} = r, ctx) do
+    params = %{before_id: r.before_id, actor_id: r.actor_id, action: r.action, limit: r.limit}
+
+    with {:ok, %{entries: entries, users: users}} <-
+           Guilds.list_audit_log(r.guild_id, ctx.user.id, params) do
+      {:ok,
+       %V1.ListAuditLogResponse{
+         entries: Enum.map(entries, &Proto.audit_entry/1),
+         users: Enum.map(users, &Proto.user/1)
        }}
     end
   end
