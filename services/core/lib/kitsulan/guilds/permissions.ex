@@ -51,7 +51,8 @@ defmodule Kitsulan.Guilds.Permissions do
     # Свои эмодзи и стикеры (Р292).
     manage_expressions: 26,
     # Релизы (Р307): публиковать и снимать с публикации в канале «Релизы».
-    publish_files: 27
+    publish_files: 27,
+    share_torrents: 28
   }
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)

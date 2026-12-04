@@ -23,8 +23,8 @@ defmodule KitsulanWeb.Admin.FilesLive do
   @mib 1024 * 1024
   @gib 1024 * @mib
 
-  # Выключатели формы «Настройки файлов» (Р299, Р307).
-  @file_switches ~w(link_previews public_files)
+  # Выключатели формы «Настройки файлов» (Р299, Р307, Р357).
+  @file_switches ~w(link_previews public_files torrent_tracker)
 
   # Поля формы «Настройки файлов»: настройка, единица в форме.
   @file_settings [
@@ -507,6 +507,15 @@ defmodule KitsulanWeb.Admin.FilesLive do
                 label={t(:public_files)}
                 value={@settings["public_files"]}
                 hint={t(:public_files_hint)}
+              />
+            </div>
+            <div class="@lg:col-span-2">
+              <.form_field
+                name="torrent_tracker"
+                type="checkbox"
+                label={t(:torrent_tracker)}
+                value={@settings["torrent_tracker"]}
+                hint={t(:torrent_tracker_hint)}
               />
             </div>
             <div class="@lg:col-span-2"><.button type="submit" variant={:primary}>{t(:save)}</.button></div>

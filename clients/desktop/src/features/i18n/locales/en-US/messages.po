@@ -40665,3 +40665,48 @@ msgstr "Only the participants know the keys: neither the server nor the media se
 #: src/kitsulan/shell/ChangeServerButton.tsx
 msgid "Change server"
 msgstr "Change server"
+
+#. Permission name (KitsuLAN): the community tracker introduces people downloading the .torrent files and magnet links this member posts. The server stores and serves none of the torrent data.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Share torrents"
+msgstr "Share torrents"
+
+#. Permission description in the role editor (KitsuLAN) for sharing torrents through the community tracker at community scope.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid ".torrent files and magnet links in this member's messages go through the community tracker: people downloading them find each other here. The server keeps none of the files. Works when the server administrator has turned the community tracker on."
+msgstr ".torrent files and magnet links in this member's messages go through the community tracker: people downloading them find each other here. The server keeps none of the files. Works when the server administrator has turned the community tracker on."
+
+#. Permission description in the channel permissions editor (KitsuLAN) for sharing torrents through the community tracker.
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid ".torrent files and magnet links in this member's messages in this channel go through the community tracker."
+msgstr ".torrent files and magnet links in this member's messages in this channel go through the community tracker."
+
+#. Label on a torrent in a message (KitsuLAN): the server introduces people downloading this torrent to each other.
+#: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
+msgid "Community tracker"
+msgstr "Community tracker"
+
+#. Tooltip on the community tracker label of a torrent in a message (KitsuLAN).
+#: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
+msgid "The server introduces members who download this torrent to each other. It keeps and serves none of the files: they go between members."
+msgstr "The server introduces members who download this torrent to each other. It keeps and serves none of the files: they go between members."
+
+#. Button on a .torrent file in a message (KitsuLAN): downloads the same .torrent with the community tracker added first.
+#: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
+msgid "Download .torrent with the community tracker"
+msgstr "Download .torrent with the community tracker"
+
+#. Button on a magnet link in a message (KitsuLAN): opens it in the torrent client with the community tracker added.
+#: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
+msgid "Open with the community tracker"
+msgstr "Open with the community tracker"
+
+#. Button on a magnet link in a message (KitsuLAN): copies the magnet link with the community tracker added.
+#: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
+msgid "Copy magnet link"
+msgstr "Copy magnet link"
+
+#. Error toast (KitsuLAN): the swarm pass for the community tracker could not be obtained.
+#: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
+msgid "Could not reach the community tracker. Try again later."
+msgstr "Could not reach the community tracker. Try again later."

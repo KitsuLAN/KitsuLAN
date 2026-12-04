@@ -470,6 +470,20 @@ const PUBLISH_FILES_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
 	message: 'Publish new versions in this release channel and withdraw releases.',
 	comment: 'Permission description in the channel permissions editor (KitsuLAN) for publishing releases.',
 });
+// KitsuLAN: трекер сообщества (Р357).
+const SHARE_TORRENTS_DESCRIPTOR = msg({
+	message: 'Share torrents',
+	comment:
+		'Permission name (KitsuLAN): the community tracker introduces people downloading the .torrent files and magnet links this member posts. The server stores and serves none of the torrent data.',
+});
+const SHARE_TORRENTS_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
+	message: '.torrent files and magnet links in this member\'s messages go through the community tracker: people downloading them find each other here. The server keeps none of the files. Works when the server administrator has turned the community tracker on.',
+	comment: 'Permission description in the role editor (KitsuLAN) for sharing torrents through the community tracker at community scope.',
+});
+const SHARE_TORRENTS_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR = msg({
+	message: '.torrent files and magnet links in this member\'s messages in this channel go through the community tracker.',
+	comment: 'Permission description in the channel permissions editor (KitsuLAN) for sharing torrents through the community tracker.',
+});
 const CAMERA_DESCRIPTOR = msg({
 	message: 'Use camera',
 	comment: 'Permission name (KitsuLAN): allows turning on a camera in voice channels. Screen sharing is a separate permission.',
@@ -643,6 +657,8 @@ const PERMISSION_TITLE_DESCRIPTORS = new Map<bigint, MessageDescriptor>([
 	[Permissions.VIDEO, CAMERA_DESCRIPTOR],
 	// KitsuLAN: релизы (Р307).
 	[Permissions.PUBLISH_FILES, PUBLISH_FILES_DESCRIPTOR],
+	// KitsuLAN: трекер сообщества (Р357).
+	[Permissions.SHARE_TORRENTS, SHARE_TORRENTS_DESCRIPTOR],
 	[Permissions.USE_VAD, USE_VOICE_ACTIVITY_DESCRIPTOR],
 	[Permissions.PRIORITY_SPEAKER, PRIORITY_SPEAKER_DESCRIPTOR],
 	[Permissions.MUTE_MEMBERS, MUTE_MEMBERS_DESCRIPTOR],
@@ -689,6 +705,7 @@ const PERMISSION_DESCRIPTION_DESCRIPTORS = new Map<bigint, MessageDescriptor>([
 	[Permissions.STREAM, SHARE_SCREEN_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.VIDEO, CAMERA_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.PUBLISH_FILES, PUBLISH_FILES_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
+	[Permissions.SHARE_TORRENTS, SHARE_TORRENTS_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.USE_VAD, USE_VOICE_ACTIVITY_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.PRIORITY_SPEAKER, PRIORITY_SPEAKER_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.MUTE_MEMBERS, MUTE_MEMBERS_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
@@ -730,6 +747,7 @@ const CHANNEL_PERMISSION_DESCRIPTION_OVERRIDES = new Map<bigint, MessageDescript
 	[Permissions.STREAM, SHARE_SCREEN_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.VIDEO, CAMERA_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.PUBLISH_FILES, PUBLISH_FILES_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
+	[Permissions.SHARE_TORRENTS, SHARE_TORRENTS_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.USE_VAD, USE_VOICE_ACTIVITY_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.PRIORITY_SPEAKER, PRIORITY_SPEAKER_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.MUTE_MEMBERS, MUTE_MEMBERS_CHANNEL_PERMISSION_DESCRIPTION_DESCRIPTOR],

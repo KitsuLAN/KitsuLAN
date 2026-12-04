@@ -18,10 +18,11 @@ defmodule Kitsulan.Messages.Store do
 
   import Ecto.Query
 
-  alias Kitsulan.{Error, Repo, Snowflake}
+  alias Kitsulan.{Error, Files, Repo, Snowflake}
+  alias Kitsulan.Files.Releaser
   alias Kitsulan.Guilds.Emojis
   alias Kitsulan.Identity.User
-  alias Kitsulan.Messages.{ChannelState, Embeds, Emoji, Message, Reaction}
+  alias Kitsulan.Messages.{ChannelState, Embeds, Emoji, Message, Reaction, Torrents}
 
   @max_content 4_000
   @max_delete 100
@@ -108,6 +109,9 @@ defmodule Kitsulan.Messages.Store do
         }
   def send!(%{channel_id: channel_id, author_id: author_id} = fields, guild_id, joined \\ %{}) do
     message = struct(Message, fields)
+
+    # Сведения `.torrent`-вложения (Р357) уже стали `torrents`: в строку вложения они не идут.
+    message = %{message | attachments: Enum.map(message.attachments, &Map.delete(&1, "torrent"))}
     candidate = Snowflake.next_id()
     {:ok, nonce} = Ecto.Type.dump(Kitsulan.UInt64, message.nonce)
     {:ok, kind} = Ecto.Type.dump(Message.__schema__(:type, :kind), message.kind)
@@ -119,11 +123,7 @@ defmodule Kitsulan.Messages.Store do
       end)
       |> Enum.unzip()
 
-    %{
-      rows: [
-        [id, pts, at, reply_id, reply_author, reply_content, reply_file, counted, reads, mentions]
-      ]
-    } =
+    insert = fn ->
       Repo.query!(
         "SELECT * FROM send_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
         [
@@ -147,6 +147,34 @@ defmodule Kitsulan.Messages.Store do
           message.forward
         ]
       )
+    end
+
+    # Торренты (Р357) — той же транзакцией, что сообщение: строки без сообщения не живут.
+    %{
+      rows: [
+        [id, pts, at, reply_id, reply_author, reply_content, reply_file, counted, reads, mentions]
+      ]
+    } =
+      if message.torrents == [] do
+        insert.()
+      else
+        {:ok, result} =
+          Repo.transaction(fn ->
+            %{rows: [[id | _]]} = result = insert.()
+
+            set_torrents!(
+              channel_id,
+              id,
+              Files.namespace(guild_id || 0, channel_id),
+              message.torrents
+            )
+
+            result
+          end)
+
+        Releaser.kick()
+        result
+      end
 
     if id != candidate, do: Snowflake.advance_past(id)
 
@@ -186,7 +214,8 @@ defmodule Kitsulan.Messages.Store do
   текст изменился; до #{@max_revisions}, Р48), строка, `pts`, журнал. `changes` — упоминания
   (`mention_user_ids`, `mention_role_ids`, `mention_everyone`); не изменились — строки упоминаний не
   трогаются. Превью ссылок, которых в новом тексте нет, уходят — ссылки на их картинки снимаются
-  (Ш6в).
+  (Ш6в). Торренты (Р357, `torrents` и неймспейс канала `namespace`) — той же транзакцией, если
+  изменились.
   """
   @spec update!(Message.t(), String.t(), integer(), keyword()) :: {Message.t(), pos_integer()}
   def update!(%Message{} = message, content, issued_at_ms, changes \\ []) do
@@ -195,8 +224,9 @@ defmodule Kitsulan.Messages.Store do
     roles = Keyword.get(changes, :mention_role_ids, message.mention_role_ids)
     everyone = Keyword.get(changes, :mention_everyone, message.mention_everyone)
     issued_at = Kitsulan.Time.from_ms(issued_at_ms)
+    torrents = Keyword.get(changes, :torrents, message.torrents)
 
-    %{rows: [[pts, edited_at]]} =
+    edit = fn ->
       Repo.query!(
         "SELECT * FROM edit_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         [
@@ -212,10 +242,15 @@ defmodule Kitsulan.Messages.Store do
           everyone
         ]
       )
+    end
+
+    %{rows: [[pts, edited_at]]} =
+      with_torrents(message, torrents, Keyword.get(changes, :namespace), edit)
 
     {%{
        message
        | content: content,
+         torrents: torrents,
          edited_at: edited_at,
          edit_issued_at: issued_at,
          embeds: embeds,
@@ -274,17 +309,54 @@ defmodule Kitsulan.Messages.Store do
   """
   @spec remove_attachment!(Message.t(), non_neg_integer()) :: {Message.t(), pos_integer()}
   def remove_attachment!(%Message{} = message, index) do
-    %{rows: [[pts, edited_at]]} =
+    attachments = List.delete_at(message.attachments, index)
+
+    # Торрент, пришедший с этим `.torrent`-вложением (Р357), уходит вместе с ним.
+    torrents = Torrents.without_attachment(message.torrents, attachments)
+    namespace = Enum.at(message.attachments, index)["ns"]
+
+    remove = fn ->
       Repo.query!("SELECT * FROM remove_message_attachment($1, $2, $3)", [
         message.channel_id,
         message.id,
         index
       ])
+    end
 
-    attachments = List.delete_at(message.attachments, index)
+    %{rows: [[pts, edited_at]]} = with_torrents(message, torrents, namespace, remove)
 
-    {%{message | attachments: attachments, edited_at: edited_at, has_file: attachments != []},
-     pts}
+    {%{
+       message
+       | attachments: attachments,
+         torrents: torrents,
+         edited_at: edited_at,
+         has_file: attachments != []
+     }, pts}
+  end
+
+  # Запись потока и торренты сообщения (Р357) — одной транзакцией, если торренты изменились; новые
+  # ссылки на рой очередь доносит сразу.
+  defp with_torrents(%Message{torrents: torrents}, torrents, _namespace, write), do: write.()
+
+  defp with_torrents(message, torrents, namespace, write) do
+    {:ok, result} =
+      Repo.transaction(fn ->
+        result = write.()
+        set_torrents!(message.channel_id, message.id, namespace, torrents)
+        result
+      end)
+
+    Releaser.kick()
+    result
+  end
+
+  defp set_torrents!(channel_id, message_id, namespace, torrents) do
+    Repo.query!("SELECT set_message_torrents($1, $2, $3, $4)", [
+      channel_id,
+      message_id,
+      namespace,
+      torrents
+    ])
   end
 
   @doc """

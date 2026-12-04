@@ -316,7 +316,55 @@ defmodule Kitsulan.Files do
           "exp" => exp
         })
 
-      {:ok, %{url: blob_url(base, namespace), passport: passport, expires_at: exp}}
+      {:ok,
+       %{
+         url: blob_url(base, namespace),
+         passport: passport,
+         announce_url: "#{base}/v1/ns/#{namespace}/swarm/#{passport}/announce",
+         expires_at: exp
+       }}
+    end
+  end
+
+  @doc """
+  Ссылка ядра на чужой торрент в рое неймспейса (Р357, `cas:track`): `delta` 1 — трекер сводит людей в
+  рое, −1 — отпускает (последняя ссылка — рой закрыт). `info_hash` — хеш анонса (20 байтов), `swarm` —
+  общий рой гибрида. Зовёт очередь `tracker_ops` (`Kitsulan.Files.Releaser`).
+  """
+  @spec track(String.t(), binary(), binary(), 1 | -1) :: :ok | {:error, Error.t()}
+  def track(namespace, info_hash, swarm, delta) do
+    hex = Base.encode16(info_hash, case: :lower)
+    now = now()
+
+    with {:ok, base} <- internal_base() do
+      passport =
+        sign(%{
+          "sub" => "core",
+          "namespace" => namespace,
+          "action" => "cas:track",
+          "resource" => "btih:" <> hex,
+          "iat" => now,
+          "exp" => now + @core_ttl
+        })
+
+      action = if delta > 0, do: "ref", else: "unref"
+
+      case Req.post("#{base}/v1/ns/#{namespace}/tracked/#{hex}/#{action}",
+             headers: [{"kitsunebi-passport", passport}],
+             json: %{swarm: Base.encode16(swarm, case: :lower)},
+             receive_timeout: 10_000,
+             # Повторяет сама очередь: проход лидера не ждёт недоступный узел.
+             retry: false
+           ) do
+        {:ok, %{status: 200}} ->
+          :ok
+
+        other ->
+          Logger.warning("kitsunebi tracked #{action}: #{inspect(other)}")
+
+          {:error,
+           Error.new(:unavailable, "хранилище файлов недоступно", reason: :storage_unavailable)}
+      end
     end
   end
 
@@ -589,6 +637,9 @@ defmodule Kitsulan.Files do
       "thumbnail" => meta["preview"] || "",
       "thumbhash" => meta["thumbhash"] || ""
     }
+    # Чужой `.torrent` (Р357): сведения — до записи сообщения (`Kitsulan.Messages.Torrents`), в строку
+    # вложения не идут.
+    |> then(&if(is_map(meta["torrent"]), do: Map.put(&1, "torrent", meta["torrent"]), else: &1))
   end
 
   # Имя файла — для показа и скачивания: без путей и управляющих символов.
