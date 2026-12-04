@@ -124,4 +124,38 @@ defmodule Kitsulan.Guilds.PermissionsTest do
     assert Permissions.above_role?(s, @mod, 0)
     refute Permissions.above_role?(s, @mod, 1)
   end
+
+  describe "правило новых прав (Р361)" do
+    test "каждое право контракта — в ядре, у каждого записано, как его вводили" do
+      contract =
+        for {name, bit} <- Kitsulan.Guild.V1.Permission.mapping(), bit > 0, into: %{} do
+          {name
+           |> Atom.to_string()
+           |> String.replace_prefix("PERMISSION_", "")
+           |> String.downcase()
+           |> String.to_atom(), bit}
+        end
+
+      assert Permissions.bits() == contract
+      assert Enum.sort(Map.keys(Permissions.introduced())) == Enum.sort(Map.keys(contract))
+    end
+
+    test "новая возможность — не у @everyone новой гильдии; засеянное — у неё" do
+      everyone = Permissions.default_everyone()
+
+      for {name, how} <- Permissions.introduced() do
+        case how do
+          {:admin, _decision} ->
+            refute Permissions.has?(everyone, name), "#{name}: новая возможность у @everyone"
+
+          {:seeded, from, _decision} ->
+            assert from == :everyone or Map.has_key?(Permissions.bits(), from)
+            assert Permissions.has?(everyone, name), "#{name}: засеянное не у @everyone"
+
+          :initial ->
+            :ok
+        end
+      end
+    end
+  end
 end

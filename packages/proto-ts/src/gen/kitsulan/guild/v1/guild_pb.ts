@@ -3163,6 +3163,11 @@ export const LeaveGuildResponseSchema: GenMessage<LeaveGuildResponse> = /*@__PUR
  * Права: номера битов в масках `Role.permissions`,
  * `PermissionOverwrite.allow` и `PermissionOverwrite.deny`.
  *
+ * Новое право (Р361): закрывает возможность, которая уже была у всех, —
+ * миграция выдаёт его там, где она была; даёт новую возможность — его не
+ * выдают, решает администратор сообщества; паритет с Fluxer — по решению
+ * владельца. Как вводили каждое — `Kitsulan.Guilds.Permissions.introduced/0`.
+ *
  * @generated from enum kitsulan.guild.v1.Permission
  */
 export enum Permission {
