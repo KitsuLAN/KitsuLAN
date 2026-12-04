@@ -58,6 +58,23 @@ defmodule Kitsulan.Threads do
   @doc "Удалить ветку — модератору."
   def delete(actor, thread_id), do: run(thread_id, :delete, [actor, thread_id])
 
+  @doc "Удалить ветку из панели администратора инстанса — без прав сообщества."
+  def admin_delete(thread_id), do: run(thread_id, :admin_delete, [thread_id])
+
+  @doc "Свои уведомления ветки (`Kitsulan.Threads.Commands.update_member_settings/4`)."
+  def update_member_settings(actor, thread_id, changes),
+    do: run(thread_id, :update_member_settings, [actor, thread_id, changes])
+
+  @doc "Ветки канала по имени (`Kitsulan.Threads.Commands.search/7`)."
+  def search(actor, channel_id, name, archived, limit, offset) do
+    with {:ok, guild_id} <- community(channel_id),
+         do:
+           Server.run(
+             guild_id,
+             {Commands, :search, [actor, channel_id, name, archived, limit, offset]}
+           )
+  end
+
   @doc """
   Архивные ветки канала (`Kitsulan.Threads.Commands.list_archived/7`): `scope` — `:public`, `:private`,
   `:joined_private`.

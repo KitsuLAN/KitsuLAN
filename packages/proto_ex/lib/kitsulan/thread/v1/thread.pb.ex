@@ -263,6 +263,55 @@ defmodule Kitsulan.Thread.V1.ListArchivedThreadsResponse do
   field :has_more, 2, type: :bool, json_name: "hasMore"
 end
 
+defmodule Kitsulan.Thread.V1.UpdateThreadMemberSettingsRequest do
+  @moduledoc """
+  Незаданное поле не меняется.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.UpdateThreadMemberSettingsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :notify, 2, proto3_optional: true, type: Kitsulan.Thread.V1.ThreadNotify, enum: true
+  field :muted, 3, proto3_optional: true, type: :bool
+  field :muted_until_ms, 4, proto3_optional: true, type: :int64, json_name: "mutedUntilMs"
+end
+
+defmodule Kitsulan.Thread.V1.UpdateThreadMemberSettingsResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.UpdateThreadMemberSettingsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :member, 1, type: Kitsulan.Thread.V1.ThreadMember
+end
+
+defmodule Kitsulan.Thread.V1.SearchThreadsRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.SearchThreadsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :name, 2, type: :string
+  field :archived, 3, proto3_optional: true, type: :bool
+  field :limit, 4, type: :uint32
+  field :offset, 5, type: :uint32
+end
+
+defmodule Kitsulan.Thread.V1.SearchThreadsResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.SearchThreadsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :threads, 1, repeated: true, type: Kitsulan.Thread.V1.Thread
+  field :has_more, 2, type: :bool, json_name: "hasMore"
+  field :total, 3, type: :uint32
+end
+
 defmodule Kitsulan.Thread.V1.ThreadMemberEntry do
   @moduledoc """
   Участник ветки с его участием в сообществе и карточкой — для списков

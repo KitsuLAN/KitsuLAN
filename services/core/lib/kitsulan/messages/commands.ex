@@ -358,6 +358,9 @@ defmodule Kitsulan.Messages.Commands do
 
   defp create(state, actor, channel_id, content, attrs) do
     mentions = Mentions.parse(content, state, actor, channel_id)
+
+    # В ветке (Р360) упомянутые становятся её участниками — до счёта упоминаний.
+    {state, joined, capped} = ThreadCommands.mentioned(state, actor, channel_id, mentions)
     recipients = Mentions.recipients(mentions, state, actor, channel_id)
     attachments = Map.get(attrs, :attachments, [])
 
@@ -382,6 +385,8 @@ defmodule Kitsulan.Messages.Commands do
         Map.new(recipients, &{&1, state.members[&1]})
       )
 
+    message = if capped, do: Store.mark_thread_roles_capped!(sent.message), else: sent.message
+    sent = %{sent | message: message}
     people = people(state, [sent.message], sent.replies)
 
     events = [
@@ -391,7 +396,8 @@ defmodule Kitsulan.Messages.Commands do
     ]
 
     # Превью ответа — и событию, и ответу команды: второй раз его не читают.
-    {:ok, %{message: sent.message, pts: sent.pts, replies: people.replies}, state, events}
+    {:ok, %{message: sent.message, pts: sent.pts, replies: people.replies}, state,
+     joined ++ events}
   end
 
   # --- Трекер сообщества (Р357) ---
@@ -423,11 +429,15 @@ defmodule Kitsulan.Messages.Commands do
   (`view_channel` и `read_history`); каналы 18+ — только при `nsfw`.
   """
   def searchable_channels(%State{} = state, actor, nsfw) do
-    for {id, channel} <- state.channels,
-        Kitsulan.Guilds.Channel.messages?(channel.kind),
-        nsfw or not channel.nsfw,
-        require_channel(state, actor, id, [:view_channel, :read_history]) == :ok,
-        do: id
+    ids =
+      for {id, channel} <- state.channels,
+          Kitsulan.Guilds.Channel.messages?(channel.kind),
+          nsfw or not channel.nsfw,
+          require_channel(state, actor, id, [:view_channel, :read_history]) == :ok,
+          do: id
+
+    # И ветки этих каналов (Р360), как у Fluxer: публичные, свои приватные, модератору — все.
+    ids ++ ThreadCommands.searchable(state, actor, ids)
   end
 
   # --- Релизы (Р307) ---

@@ -99,6 +99,9 @@ defmodule Kitsulan.Messages.Message do
     field :thread_notice, :map, writable: :never
     field :thread, :map, writable: :never
 
+    # Упоминание ролей в ветке добавило в неё не всех: людей больше 250 (`mark_thread_roles_capped`).
+    field :thread_roles_capped, :boolean, default: false, writable: :never
+
     # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`). По вложениям — ставят функции
     # отправки и удаления вложения (вложения в своей таблице, Р311; убрать — Р352); остальные —
     # вычисляемые колонки базы из закрепа, стикеров, превью и текста. Ядро читает только «есть файл» — для превью ответа.

@@ -407,7 +407,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       crosspost: crosspost_info(message.crosspost),
       follow: follow_info(message),
       thread: thread_summary(message.id, message.thread),
-      thread_notice: thread_notice(message)
+      thread_notice: thread_notice(message),
+      thread_roles_capped: message.thread_roles_capped
     }
   end
 

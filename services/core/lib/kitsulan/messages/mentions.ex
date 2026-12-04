@@ -36,7 +36,8 @@ defmodule Kitsulan.Messages.Mentions do
   @doc """
   Кого упомянули на деле: участники, их роли, @everyone; видят канал; кроме
   автора. Отключившему @everyone или упоминания ролей (Р45) они не в счёт;
-  прямое упоминание — всегда.
+  прямое упоминание — всегда. В ветке (Р360), как у Fluxer, @everyone и роли
+  зовут только её участников, прямое упоминание — любого, кто её видит.
   """
   @spec recipients(t(), State.t(), non_neg_integer(), non_neg_integer()) :: [non_neg_integer()]
   def recipients(mentions, %State{} = state, author_id, channel_id) do
@@ -48,10 +49,14 @@ defmodule Kitsulan.Messages.Mentions do
         do: Map.keys(state.members),
         else: mentions.user_ids
 
+    thread = Map.get(state.threads, channel_id)
+
     Enum.filter(candidates, fn user_id ->
       user_id != author_id and
         mentioned?(state, user_id, direct, role_ids, mentions.everyone) and
-        Permissions.has?(Permissions.in_channel(state, user_id, channel_id), :view_channel)
+        Permissions.has?(Permissions.in_channel(state, user_id, channel_id), :view_channel) and
+        (thread == nil or MapSet.member?(direct, user_id) or
+           Kitsulan.Threads.Thread.member?(thread, user_id))
     end)
   end
 

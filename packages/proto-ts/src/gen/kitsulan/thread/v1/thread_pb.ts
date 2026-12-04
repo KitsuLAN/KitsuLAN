@@ -32,7 +32,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/thread/v1/thread.proto.
  */
 export const file_kitsulan_thread_v1_thread: GenFile = /*@__PURE__*/
-  fileDesc("Ch9raXRzdWxhbi90aHJlYWQvdjEvdGhyZWFkLnByb3RvEhJraXRzdWxhbi50aHJlYWQudjEi1AMKBlRocmVhZBIRCgl0aHJlYWRfaWQYASABKAYSEAoIZ3VpbGRfaWQYAiABKAYSEQoJcGFyZW50X2lkGAMgASgGEiwKBGtpbmQYBCABKA4yHi5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkS2luZBIQCghvd25lcl9pZBgFIAEoBhIMCgRuYW1lGAYgASgJEhAKCGFyY2hpdmVkGAcgASgIEg4KBmxvY2tlZBgIIAEoCBIRCglpbnZpdGFibGUYCSABKAgSHAoUYXV0b19hcmNoaXZlX21pbnV0ZXMYCiABKA0SFgoOYXJjaGl2ZWRfYXRfbXMYCyABKAMSFQoNY3JlYXRlZF9hdF9tcxgMIAEoAxITCgtzbG93bW9kZV9tcxgNIAEoDRIVCg1tZXNzYWdlX2NvdW50GA4gASgNEhoKEnRvdGFsX21lc3NhZ2Vfc2VudBgPIAEoDRIUCgxtZW1iZXJfY291bnQYECABKA0SFAoMZnJvbV9tZXNzYWdlGBEgASgIEhcKD2xhc3RfbWVzc2FnZV9pZBgSIAEoBhI1CgtzZWxmX21lbWJlchgTIAEoCzIgLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWRNZW1iZXIitQEKDFRocmVhZE1lbWJlchIRCgl0aHJlYWRfaWQYASABKAYSDwoHdXNlcl9pZBgCIAEoBhIUCgxqb2luZWRfYXRfbXMYAyABKAMSEgoKaW50ZXJhY3RlZBgEIAEoCBIwCgZub3RpZnkYBSABKA4yIC5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkTm90aWZ5Eg0KBW11dGVkGAYgASgIEhYKDm11dGVkX3VudGlsX21zGAcgASgDIucBChNDcmVhdGVUaHJlYWRSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKbWVzc2FnZV9pZBgCIAEoBhIMCgRuYW1lGAMgASgJEiwKBGtpbmQYBCABKA4yHi5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkS2luZBIcChRhdXRvX2FyY2hpdmVfbWludXRlcxgFIAEoDRIYCgtzbG93bW9kZV9tcxgGIAEoDUgAiAEBEhYKCWludml0YWJsZRgHIAEoCEgBiAEBQg4KDF9zbG93bW9kZV9tc0IMCgpfaW52aXRhYmxlIkIKFENyZWF0ZVRocmVhZFJlc3BvbnNlEioKBnRocmVhZBgBIAEoCzIaLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWQiJQoQR2V0VGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiPwoRR2V0VGhyZWFkUmVzcG9uc2USKgoGdGhyZWFkGAEgASgLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZCImChFKb2luVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiFAoSSm9pblRocmVhZFJlc3BvbnNlIicKEkxlYXZlVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiFQoTTGVhdmVUaHJlYWRSZXNwb25zZSI8ChZBZGRUaHJlYWRNZW1iZXJSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoBhIPCgd1c2VyX2lkGAIgASgGIhkKF0FkZFRocmVhZE1lbWJlclJlc3BvbnNlIj8KGVJlbW92ZVRocmVhZE1lbWJlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgGEg8KB3VzZXJfaWQYAiABKAYiHAoaUmVtb3ZlVGhyZWFkTWVtYmVyUmVzcG9uc2UilAIKE1VwZGF0ZVRocmVhZFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgGEhEKBG5hbWUYAiABKAlIAIgBARIVCghhcmNoaXZlZBgDIAEoCEgBiAEBEhMKBmxvY2tlZBgEIAEoCEgCiAEBEiEKFGF1dG9fYXJjaGl2ZV9taW51dGVzGAUgASgNSAOIAQESGAoLc2xvd21vZGVfbXMYBiABKA1IBIgBARIWCglpbnZpdGFibGUYByABKAhIBYgBAUIHCgVfbmFtZUILCglfYXJjaGl2ZWRCCQoHX2xvY2tlZEIXChVfYXV0b19hcmNoaXZlX21pbnV0ZXNCDgoMX3Nsb3dtb2RlX21zQgwKCl9pbnZpdGFibGUiQgoUVXBkYXRlVGhyZWFkUmVzcG9uc2USKgoGdGhyZWFkGAEgASgLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZCIoChNEZWxldGVUaHJlYWRSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoBiIWChREZWxldGVUaHJlYWRSZXNwb25zZSKeAQoaTGlzdEFyY2hpdmVkVGhyZWFkc1JlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIwCgVzY29wZRgCIAEoDjIhLmtpdHN1bGFuLnRocmVhZC52MS5BcmNoaXZlZFNjb3BlEhEKCWJlZm9yZV9tcxgDIAEoAxIYChBiZWZvcmVfdGhyZWFkX2lkGAQgASgGEg0KBWxpbWl0GAUgASgNIlwKG0xpc3RBcmNoaXZlZFRocmVhZHNSZXNwb25zZRIrCgd0aHJlYWRzGAEgAygLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZBIQCghoYXNfbW9yZRgCIAEoCCKhAQoRVGhyZWFkTWVtYmVyRW50cnkSNwoNdGhyZWFkX21lbWJlchgBIAEoCzIgLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWRNZW1iZXISKQoGbWVtYmVyGAIgASgLMhkua2l0c3VsYW4uZ3VpbGQudjEuTWVtYmVyEigKBHVzZXIYAyABKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyKngKClRocmVhZEtpbmQSGwoXVEhSRUFEX0tJTkRfVU5TUEVDSUZJRUQQABIWChJUSFJFQURfS0lORF9QVUJMSUMQARIXChNUSFJFQURfS0lORF9QUklWQVRFEAISHAoYVEhSRUFEX0tJTkRfQU5OT1VOQ0VNRU5UEAMqeAoMVGhyZWFkTm90aWZ5Eh0KGVRIUkVBRF9OT1RJRllfVU5TUEVDSUZJRUQQABIVChFUSFJFQURfTk9USUZZX0FMTBABEhoKFlRIUkVBRF9OT1RJRllfTUVOVElPTlMQAhIWChJUSFJFQURfTk9USUZZX05PTkUQAyqJAQoNQXJjaGl2ZWRTY29wZRIeChpBUkNISVZFRF9TQ09QRV9VTlNQRUNJRklFRBAAEhkKFUFSQ0hJVkVEX1NDT1BFX1BVQkxJQxABEhoKFkFSQ0hJVkVEX1NDT1BFX1BSSVZBVEUQAhIhCh1BUkNISVZFRF9TQ09QRV9KT0lORURfUFJJVkFURRADMtAHCg1UaHJlYWRTZXJ2aWNlEmEKDENyZWF0ZVRocmVhZBInLmtpdHN1bGFuLnRocmVhZC52MS5DcmVhdGVUaHJlYWRSZXF1ZXN0Gigua2l0c3VsYW4udGhyZWFkLnYxLkNyZWF0ZVRocmVhZFJlc3BvbnNlEl0KCUdldFRocmVhZBIkLmtpdHN1bGFuLnRocmVhZC52MS5HZXRUaHJlYWRSZXF1ZXN0GiUua2l0c3VsYW4udGhyZWFkLnYxLkdldFRocmVhZFJlc3BvbnNlIgOQAgESYAoKSm9pblRocmVhZBIlLmtpdHN1bGFuLnRocmVhZC52MS5Kb2luVGhyZWFkUmVxdWVzdBomLmtpdHN1bGFuLnRocmVhZC52MS5Kb2luVGhyZWFkUmVzcG9uc2UiA5ACAhJjCgtMZWF2ZVRocmVhZBImLmtpdHN1bGFuLnRocmVhZC52MS5MZWF2ZVRocmVhZFJlcXVlc3QaJy5raXRzdWxhbi50aHJlYWQudjEuTGVhdmVUaHJlYWRSZXNwb25zZSIDkAICEm8KD0FkZFRocmVhZE1lbWJlchIqLmtpdHN1bGFuLnRocmVhZC52MS5BZGRUaHJlYWRNZW1iZXJSZXF1ZXN0Gisua2l0c3VsYW4udGhyZWFkLnYxLkFkZFRocmVhZE1lbWJlclJlc3BvbnNlIgOQAgISeAoSUmVtb3ZlVGhyZWFkTWVtYmVyEi0ua2l0c3VsYW4udGhyZWFkLnYxLlJlbW92ZVRocmVhZE1lbWJlclJlcXVlc3QaLi5raXRzdWxhbi50aHJlYWQudjEuUmVtb3ZlVGhyZWFkTWVtYmVyUmVzcG9uc2UiA5ACAhJmCgxVcGRhdGVUaHJlYWQSJy5raXRzdWxhbi50aHJlYWQudjEuVXBkYXRlVGhyZWFkUmVxdWVzdBooLmtpdHN1bGFuLnRocmVhZC52MS5VcGRhdGVUaHJlYWRSZXNwb25zZSIDkAICEmYKDERlbGV0ZVRocmVhZBInLmtpdHN1bGFuLnRocmVhZC52MS5EZWxldGVUaHJlYWRSZXF1ZXN0Gigua2l0c3VsYW4udGhyZWFkLnYxLkRlbGV0ZVRocmVhZFJlc3BvbnNlIgOQAgISewoTTGlzdEFyY2hpdmVkVGhyZWFkcxIuLmtpdHN1bGFuLnRocmVhZC52MS5MaXN0QXJjaGl2ZWRUaHJlYWRzUmVxdWVzdBovLmtpdHN1bGFuLnRocmVhZC52MS5MaXN0QXJjaGl2ZWRUaHJlYWRzUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_kitsulan_guild_v1_guild, file_kitsulan_identity_v1_identity]);
+  fileDesc("Ch9raXRzdWxhbi90aHJlYWQvdjEvdGhyZWFkLnByb3RvEhJraXRzdWxhbi50aHJlYWQudjEi1AMKBlRocmVhZBIRCgl0aHJlYWRfaWQYASABKAYSEAoIZ3VpbGRfaWQYAiABKAYSEQoJcGFyZW50X2lkGAMgASgGEiwKBGtpbmQYBCABKA4yHi5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkS2luZBIQCghvd25lcl9pZBgFIAEoBhIMCgRuYW1lGAYgASgJEhAKCGFyY2hpdmVkGAcgASgIEg4KBmxvY2tlZBgIIAEoCBIRCglpbnZpdGFibGUYCSABKAgSHAoUYXV0b19hcmNoaXZlX21pbnV0ZXMYCiABKA0SFgoOYXJjaGl2ZWRfYXRfbXMYCyABKAMSFQoNY3JlYXRlZF9hdF9tcxgMIAEoAxITCgtzbG93bW9kZV9tcxgNIAEoDRIVCg1tZXNzYWdlX2NvdW50GA4gASgNEhoKEnRvdGFsX21lc3NhZ2Vfc2VudBgPIAEoDRIUCgxtZW1iZXJfY291bnQYECABKA0SFAoMZnJvbV9tZXNzYWdlGBEgASgIEhcKD2xhc3RfbWVzc2FnZV9pZBgSIAEoBhI1CgtzZWxmX21lbWJlchgTIAEoCzIgLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWRNZW1iZXIitQEKDFRocmVhZE1lbWJlchIRCgl0aHJlYWRfaWQYASABKAYSDwoHdXNlcl9pZBgCIAEoBhIUCgxqb2luZWRfYXRfbXMYAyABKAMSEgoKaW50ZXJhY3RlZBgEIAEoCBIwCgZub3RpZnkYBSABKA4yIC5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkTm90aWZ5Eg0KBW11dGVkGAYgASgIEhYKDm11dGVkX3VudGlsX21zGAcgASgDIucBChNDcmVhdGVUaHJlYWRSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKbWVzc2FnZV9pZBgCIAEoBhIMCgRuYW1lGAMgASgJEiwKBGtpbmQYBCABKA4yHi5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkS2luZBIcChRhdXRvX2FyY2hpdmVfbWludXRlcxgFIAEoDRIYCgtzbG93bW9kZV9tcxgGIAEoDUgAiAEBEhYKCWludml0YWJsZRgHIAEoCEgBiAEBQg4KDF9zbG93bW9kZV9tc0IMCgpfaW52aXRhYmxlIkIKFENyZWF0ZVRocmVhZFJlc3BvbnNlEioKBnRocmVhZBgBIAEoCzIaLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWQiJQoQR2V0VGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiPwoRR2V0VGhyZWFkUmVzcG9uc2USKgoGdGhyZWFkGAEgASgLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZCImChFKb2luVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiFAoSSm9pblRocmVhZFJlc3BvbnNlIicKEkxlYXZlVGhyZWFkUmVxdWVzdBIRCgl0aHJlYWRfaWQYASABKAYiFQoTTGVhdmVUaHJlYWRSZXNwb25zZSI8ChZBZGRUaHJlYWRNZW1iZXJSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoBhIPCgd1c2VyX2lkGAIgASgGIhkKF0FkZFRocmVhZE1lbWJlclJlc3BvbnNlIj8KGVJlbW92ZVRocmVhZE1lbWJlclJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgGEg8KB3VzZXJfaWQYAiABKAYiHAoaUmVtb3ZlVGhyZWFkTWVtYmVyUmVzcG9uc2UilAIKE1VwZGF0ZVRocmVhZFJlcXVlc3QSEQoJdGhyZWFkX2lkGAEgASgGEhEKBG5hbWUYAiABKAlIAIgBARIVCghhcmNoaXZlZBgDIAEoCEgBiAEBEhMKBmxvY2tlZBgEIAEoCEgCiAEBEiEKFGF1dG9fYXJjaGl2ZV9taW51dGVzGAUgASgNSAOIAQESGAoLc2xvd21vZGVfbXMYBiABKA1IBIgBARIWCglpbnZpdGFibGUYByABKAhIBYgBAUIHCgVfbmFtZUILCglfYXJjaGl2ZWRCCQoHX2xvY2tlZEIXChVfYXV0b19hcmNoaXZlX21pbnV0ZXNCDgoMX3Nsb3dtb2RlX21zQgwKCl9pbnZpdGFibGUiQgoUVXBkYXRlVGhyZWFkUmVzcG9uc2USKgoGdGhyZWFkGAEgASgLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZCIoChNEZWxldGVUaHJlYWRSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoBiIWChREZWxldGVUaHJlYWRSZXNwb25zZSKeAQoaTGlzdEFyY2hpdmVkVGhyZWFkc1JlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIwCgVzY29wZRgCIAEoDjIhLmtpdHN1bGFuLnRocmVhZC52MS5BcmNoaXZlZFNjb3BlEhEKCWJlZm9yZV9tcxgDIAEoAxIYChBiZWZvcmVfdGhyZWFkX2lkGAQgASgGEg0KBWxpbWl0GAUgASgNIlwKG0xpc3RBcmNoaXZlZFRocmVhZHNSZXNwb25zZRIrCgd0aHJlYWRzGAEgAygLMhoua2l0c3VsYW4udGhyZWFkLnYxLlRocmVhZBIQCghoYXNfbW9yZRgCIAEoCCLGAQohVXBkYXRlVGhyZWFkTWVtYmVyU2V0dGluZ3NSZXF1ZXN0EhEKCXRocmVhZF9pZBgBIAEoBhI1CgZub3RpZnkYAiABKA4yIC5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkTm90aWZ5SACIAQESEgoFbXV0ZWQYAyABKAhIAYgBARIbCg5tdXRlZF91bnRpbF9tcxgEIAEoA0gCiAEBQgkKB19ub3RpZnlCCAoGX211dGVkQhEKD19tdXRlZF91bnRpbF9tcyJWCiJVcGRhdGVUaHJlYWRNZW1iZXJTZXR0aW5nc1Jlc3BvbnNlEjAKBm1lbWJlchgBIAEoCzIgLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWRNZW1iZXIiewoUU2VhcmNoVGhyZWFkc1JlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIMCgRuYW1lGAIgASgJEhUKCGFyY2hpdmVkGAMgASgISACIAQESDQoFbGltaXQYBCABKA0SDgoGb2Zmc2V0GAUgASgNQgsKCV9hcmNoaXZlZCJlChVTZWFyY2hUaHJlYWRzUmVzcG9uc2USKwoHdGhyZWFkcxgBIAMoCzIaLmtpdHN1bGFuLnRocmVhZC52MS5UaHJlYWQSEAoIaGFzX21vcmUYAiABKAgSDQoFdG90YWwYAyABKA0ioQEKEVRocmVhZE1lbWJlckVudHJ5EjcKDXRocmVhZF9tZW1iZXIYASABKAsyIC5raXRzdWxhbi50aHJlYWQudjEuVGhyZWFkTWVtYmVyEikKBm1lbWJlchgCIAEoCzIZLmtpdHN1bGFuLmd1aWxkLnYxLk1lbWJlchIoCgR1c2VyGAMgASgLMhoua2l0c3VsYW4uaWRlbnRpdHkudjEuVXNlcip4CgpUaHJlYWRLaW5kEhsKF1RIUkVBRF9LSU5EX1VOU1BFQ0lGSUVEEAASFgoSVEhSRUFEX0tJTkRfUFVCTElDEAESFwoTVEhSRUFEX0tJTkRfUFJJVkFURRACEhwKGFRIUkVBRF9LSU5EX0FOTk9VTkNFTUVOVBADKngKDFRocmVhZE5vdGlmeRIdChlUSFJFQURfTk9USUZZX1VOU1BFQ0lGSUVEEAASFQoRVEhSRUFEX05PVElGWV9BTEwQARIaChZUSFJFQURfTk9USUZZX01FTlRJT05TEAISFgoSVEhSRUFEX05PVElGWV9OT05FEAMqiQEKDUFyY2hpdmVkU2NvcGUSHgoaQVJDSElWRURfU0NPUEVfVU5TUEVDSUZJRUQQABIZChVBUkNISVZFRF9TQ09QRV9QVUJMSUMQARIaChZBUkNISVZFRF9TQ09QRV9QUklWQVRFEAISIQodQVJDSElWRURfU0NPUEVfSk9JTkVEX1BSSVZBVEUQAzLOCQoNVGhyZWFkU2VydmljZRJhCgxDcmVhdGVUaHJlYWQSJy5raXRzdWxhbi50aHJlYWQudjEuQ3JlYXRlVGhyZWFkUmVxdWVzdBooLmtpdHN1bGFuLnRocmVhZC52MS5DcmVhdGVUaHJlYWRSZXNwb25zZRJdCglHZXRUaHJlYWQSJC5raXRzdWxhbi50aHJlYWQudjEuR2V0VGhyZWFkUmVxdWVzdBolLmtpdHN1bGFuLnRocmVhZC52MS5HZXRUaHJlYWRSZXNwb25zZSIDkAIBEmAKCkpvaW5UaHJlYWQSJS5raXRzdWxhbi50aHJlYWQudjEuSm9pblRocmVhZFJlcXVlc3QaJi5raXRzdWxhbi50aHJlYWQudjEuSm9pblRocmVhZFJlc3BvbnNlIgOQAgISYwoLTGVhdmVUaHJlYWQSJi5raXRzdWxhbi50aHJlYWQudjEuTGVhdmVUaHJlYWRSZXF1ZXN0Gicua2l0c3VsYW4udGhyZWFkLnYxLkxlYXZlVGhyZWFkUmVzcG9uc2UiA5ACAhJvCg9BZGRUaHJlYWRNZW1iZXISKi5raXRzdWxhbi50aHJlYWQudjEuQWRkVGhyZWFkTWVtYmVyUmVxdWVzdBorLmtpdHN1bGFuLnRocmVhZC52MS5BZGRUaHJlYWRNZW1iZXJSZXNwb25zZSIDkAICEngKElJlbW92ZVRocmVhZE1lbWJlchItLmtpdHN1bGFuLnRocmVhZC52MS5SZW1vdmVUaHJlYWRNZW1iZXJSZXF1ZXN0Gi4ua2l0c3VsYW4udGhyZWFkLnYxLlJlbW92ZVRocmVhZE1lbWJlclJlc3BvbnNlIgOQAgISZgoMVXBkYXRlVGhyZWFkEicua2l0c3VsYW4udGhyZWFkLnYxLlVwZGF0ZVRocmVhZFJlcXVlc3QaKC5raXRzdWxhbi50aHJlYWQudjEuVXBkYXRlVGhyZWFkUmVzcG9uc2UiA5ACAhJmCgxEZWxldGVUaHJlYWQSJy5raXRzdWxhbi50aHJlYWQudjEuRGVsZXRlVGhyZWFkUmVxdWVzdBooLmtpdHN1bGFuLnRocmVhZC52MS5EZWxldGVUaHJlYWRSZXNwb25zZSIDkAICEnsKE0xpc3RBcmNoaXZlZFRocmVhZHMSLi5raXRzdWxhbi50aHJlYWQudjEuTGlzdEFyY2hpdmVkVGhyZWFkc1JlcXVlc3QaLy5raXRzdWxhbi50aHJlYWQudjEuTGlzdEFyY2hpdmVkVGhyZWFkc1Jlc3BvbnNlIgOQAgESkAEKGlVwZGF0ZVRocmVhZE1lbWJlclNldHRpbmdzEjUua2l0c3VsYW4udGhyZWFkLnYxLlVwZGF0ZVRocmVhZE1lbWJlclNldHRpbmdzUmVxdWVzdBo2LmtpdHN1bGFuLnRocmVhZC52MS5VcGRhdGVUaHJlYWRNZW1iZXJTZXR0aW5nc1Jlc3BvbnNlIgOQAgISaQoNU2VhcmNoVGhyZWFkcxIoLmtpdHN1bGFuLnRocmVhZC52MS5TZWFyY2hUaHJlYWRzUmVxdWVzdBopLmtpdHN1bGFuLnRocmVhZC52MS5TZWFyY2hUaHJlYWRzUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_kitsulan_guild_v1_guild, file_kitsulan_identity_v1_identity]);
 
 /**
  * @generated from message kitsulan.thread.v1.Thread
@@ -632,6 +632,133 @@ export const ListArchivedThreadsResponseSchema: GenMessage<ListArchivedThreadsRe
   messageDesc(file_kitsulan_thread_v1_thread, 19);
 
 /**
+ * Незаданное поле не меняется.
+ *
+ * @generated from message kitsulan.thread.v1.UpdateThreadMemberSettingsRequest
+ */
+export type UpdateThreadMemberSettingsRequest = Message<"kitsulan.thread.v1.UpdateThreadMemberSettingsRequest"> & {
+  /**
+   * @generated from field: fixed64 thread_id = 1;
+   */
+  threadId: bigint;
+
+  /**
+   * @generated from field: optional kitsulan.thread.v1.ThreadNotify notify = 2;
+   */
+  notify?: ThreadNotify | undefined;
+
+  /**
+   * @generated from field: optional bool muted = 3;
+   */
+  muted?: boolean | undefined;
+
+  /**
+   * До какого момента заглушена; 0 — пока не снимут.
+   *
+   * @generated from field: optional int64 muted_until_ms = 4;
+   */
+  mutedUntilMs?: bigint | undefined;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.UpdateThreadMemberSettingsRequest.
+ * Use `create(UpdateThreadMemberSettingsRequestSchema)` to create a new message.
+ */
+export const UpdateThreadMemberSettingsRequestSchema: GenMessage<UpdateThreadMemberSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 20);
+
+/**
+ * @generated from message kitsulan.thread.v1.UpdateThreadMemberSettingsResponse
+ */
+export type UpdateThreadMemberSettingsResponse = Message<"kitsulan.thread.v1.UpdateThreadMemberSettingsResponse"> & {
+  /**
+   * @generated from field: kitsulan.thread.v1.ThreadMember member = 1;
+   */
+  member?: ThreadMember | undefined;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.UpdateThreadMemberSettingsResponse.
+ * Use `create(UpdateThreadMemberSettingsResponseSchema)` to create a new message.
+ */
+export const UpdateThreadMemberSettingsResponseSchema: GenMessage<UpdateThreadMemberSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 21);
+
+/**
+ * @generated from message kitsulan.thread.v1.SearchThreadsRequest
+ */
+export type SearchThreadsRequest = Message<"kitsulan.thread.v1.SearchThreadsRequest"> & {
+  /**
+   * Канал веток.
+   *
+   * @generated from field: fixed64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * До 100 символов; пусто — все.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * Не задано — и активные, и архивные.
+   *
+   * @generated from field: optional bool archived = 3;
+   */
+  archived?: boolean | undefined;
+
+  /**
+   * От 1 до 25; 0 — 25.
+   *
+   * @generated from field: uint32 limit = 4;
+   */
+  limit: number;
+
+  /**
+   * До 9975.
+   *
+   * @generated from field: uint32 offset = 5;
+   */
+  offset: number;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.SearchThreadsRequest.
+ * Use `create(SearchThreadsRequestSchema)` to create a new message.
+ */
+export const SearchThreadsRequestSchema: GenMessage<SearchThreadsRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 22);
+
+/**
+ * @generated from message kitsulan.thread.v1.SearchThreadsResponse
+ */
+export type SearchThreadsResponse = Message<"kitsulan.thread.v1.SearchThreadsResponse"> & {
+  /**
+   * @generated from field: repeated kitsulan.thread.v1.Thread threads = 1;
+   */
+  threads: Thread[];
+
+  /**
+   * @generated from field: bool has_more = 2;
+   */
+  hasMore: boolean;
+
+  /**
+   * @generated from field: uint32 total = 3;
+   */
+  total: number;
+};
+
+/**
+ * Describes the message kitsulan.thread.v1.SearchThreadsResponse.
+ * Use `create(SearchThreadsResponseSchema)` to create a new message.
+ */
+export const SearchThreadsResponseSchema: GenMessage<SearchThreadsResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_thread_v1_thread, 23);
+
+/**
  * Участник ветки с его участием в сообществе и карточкой — для списков
  * участников ветки (`gateway.v1.ThreadMembersUpdated`, `gateway.v1.ThreadMemberList`).
  *
@@ -661,7 +788,7 @@ export type ThreadMemberEntry = Message<"kitsulan.thread.v1.ThreadMemberEntry"> 
  * Use `create(ThreadMemberEntrySchema)` to create a new message.
  */
 export const ThreadMemberEntrySchema: GenMessage<ThreadMemberEntry> = /*@__PURE__*/
-  messageDesc(file_kitsulan_thread_v1_thread, 20);
+  messageDesc(file_kitsulan_thread_v1_thread, 24);
 
 /**
  * @generated from enum kitsulan.thread.v1.ThreadKind
@@ -890,6 +1017,30 @@ export const ThreadService: GenService<{
     methodKind: "unary";
     input: typeof ListArchivedThreadsRequestSchema;
     output: typeof ListArchivedThreadsResponseSchema;
+  },
+  /**
+   * Свои уведомления ветки — участнику: уровень и заглушка. Ответ и событие
+   * своим сессиям — `gateway.v1.ThreadMemberUpdated`.
+   *
+   * @generated from rpc kitsulan.thread.v1.ThreadService.UpdateThreadMemberSettings
+   */
+  updateThreadMemberSettings: {
+    methodKind: "unary";
+    input: typeof UpdateThreadMemberSettingsRequestSchema;
+    output: typeof UpdateThreadMemberSettingsResponseSchema;
+  },
+  /**
+   * Ветки канала по имени — с чтением истории: публичные и приватные, где
+   * человек участник (модератору — все). Все слова запроса — части имени.
+   * Сначала — ветки, имя которых начинается с запроса, затем — с последним
+   * сообщением позже.
+   *
+   * @generated from rpc kitsulan.thread.v1.ThreadService.SearchThreads
+   */
+  searchThreads: {
+    methodKind: "unary";
+    input: typeof SearchThreadsRequestSchema;
+    output: typeof SearchThreadsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_kitsulan_thread_v1_thread, 0);

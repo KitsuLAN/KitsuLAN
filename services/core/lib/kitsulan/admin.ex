@@ -12,6 +12,9 @@ defmodule Kitsulan.Admin do
   alias Kitsulan.Identity.{Credential, Device, User, Username}
   alias Kitsulan.Instance.Settings
 
+  # Веток в карточке сообщества (Р360).
+  @guild_threads 100
+
   @admin_flag Bitwise.bsl(1, 2)
   @max_limit 500
 
@@ -319,7 +322,13 @@ defmodule Kitsulan.Admin do
   владения (Р288) по очереди.
   """
   @spec guild(non_neg_integer()) ::
-          {:ok, %{view: guild_view(), channels: [Channel.t()], heirs: [User.t()]}}
+          {:ok,
+           %{
+             view: guild_view(),
+             channels: [Channel.t()],
+             heirs: [User.t()],
+             threads: [Kitsulan.Threads.Thread.t()]
+           }}
           | {:error, Error.t()}
   def guild(guild_id) do
     case Repo.get(Guild, guild_id) do
@@ -336,11 +345,21 @@ defmodule Kitsulan.Admin do
 
         heirs = Repo.all(from u in User, where: u.id in ^guild.heir_ids) |> Map.new(&{&1.id, &1})
 
+        # Ветки (Р360) — последние, с архивными; удалённые — нет.
+        threads =
+          Repo.all(
+            from t in Kitsulan.Threads.Thread,
+              where: t.guild_id == ^guild_id and is_nil(t.deleted_at),
+              order_by: [desc: t.id],
+              limit: @guild_threads
+          )
+
         {:ok,
          %{
            view: hd(guild_views([guild])),
            channels: channels,
-           heirs: for(id <- guild.heir_ids, heirs[id], do: heirs[id])
+           heirs: for(id <- guild.heir_ids, heirs[id], do: heirs[id]),
+           threads: threads
          }}
     end
   end
@@ -470,6 +489,25 @@ defmodule Kitsulan.Admin do
       {:max_screen_share_bitrate, {:int, 1_000_000, 50_000_000, "бит/с"}},
     "max_camera_height" => {:max_camera_height, {:one_of, [480, 720, 1080]}}
   }
+
+  @doc """
+  Удалить ветку сообщества (Р360) — из панели, без прав сообщества: сообщения и файлы стирает уборка; в
+  журнал инстанса.
+  """
+  @spec delete_thread(Audit.actor(), non_neg_integer(), non_neg_integer()) ::
+          :ok | {:error, Error.t()}
+  def delete_thread(actor, guild_id, thread_id) do
+    with {:ok, :ok} <- Kitsulan.Threads.admin_delete(thread_id) do
+      Audit.instance!(actor, %{
+        kind: "thread.delete",
+        target_kind: "guild",
+        target_id: guild_id,
+        changes: %{"thread" => [Integer.to_string(thread_id), nil]}
+      })
+
+      :ok
+    end
+  end
 
   @doc """
   Снять релиз сообщества с публикации (Р307) — из панели: отзывающий указатель, файлы всех версий
