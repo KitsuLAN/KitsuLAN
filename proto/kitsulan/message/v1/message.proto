@@ -53,6 +53,7 @@ package kitsulan.message.v1;
 import "kitsulan/common/v1/common.proto";
 import "kitsulan/guild/v1/guild.proto";
 import "kitsulan/identity/v1/identity.proto";
+import "kitsulan/thread/v1/thread.proto";
 
 // Вложение — блоб в Kitsunebi (docs/contracts/kitsunebi_passport.md).
 message Attachment {
@@ -185,6 +186,22 @@ message Message {
   // Подписка канала (`MESSAGE_KIND_CHANNEL_FOLLOW`, Р359); у остальных — не
   // задано.
   ChannelFollowInfo follow = 25;
+  // Ветка, созданная из этого сообщения (Р360; у неё тот же id), — если
+  // получатель её видит; у остальных — не задано.
+  kitsulan.thread.v1.Thread thread = 26;
+  // Системное сообщение веток (`MESSAGE_KIND_THREAD_*`, Р360); у остальных — не
+  // задано.
+  ThreadNotice thread_notice = 27;
+}
+
+// Что случилось с веткой (Р360): создана — в канале ветки, участник добавлен
+// или убран — в самой ветке.
+message ThreadNotice {
+  fixed64 thread_id = 1;
+  // Имя ветки на момент события.
+  string name = 2;
+  // Кого добавили или убрали; у созданной — 0.
+  fixed64 user_id = 3;
 }
 
 // Чужой торрент сообщения (Р357): `.torrent`-вложение или magnet-ссылка текста.
@@ -278,6 +295,14 @@ enum MessageKind {
   // автор — кто подписал, в `follow` — на что. Текста нет; удалить можно,
   // править — нет.
   MESSAGE_KIND_CHANNEL_FOLLOW = 3;
+  // Ветки (Р360): автор — кто сделал, в `thread_notice` — что. Текста нет;
+  // править нельзя, удалить — как обычное.
+  // В канале создана ветка.
+  MESSAGE_KIND_THREAD_CREATED = 4;
+  // В ветку добавлен участник (не сам вступил).
+  MESSAGE_KIND_THREAD_MEMBER_ADDED = 5;
+  // Из ветки убран участник (не сам вышел).
+  MESSAGE_KIND_THREAD_MEMBER_REMOVED = 6;
 }
 
 // Копия публикации новостного канала в канале-подписчике (Р359). Автора у
@@ -644,6 +669,9 @@ message GetHistoryResponse {
   bool has_newer = 5;
   // Состояние канала на момент ответа: от него клиент дальше идёт по событиям.
   ChannelState state = 6;
+  // Ветка из сообщения (Р360), страница дошла до начала ветки: исходное
+  // сообщение канала. Нет — удалено или истории канала не прочесть.
+  Message thread_starter = 7;
 }
 
 message GetHistoriesRequest {

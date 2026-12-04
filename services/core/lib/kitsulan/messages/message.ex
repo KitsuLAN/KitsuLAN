@@ -51,7 +51,15 @@ defmodule Kitsulan.Messages.Message do
     # Вид (Р284): обычное, звонок в личном канале или версия релиза (Р307); у звонка — кто побывал в
     # голосе и когда он кончился (nil — идёт).
     field :kind, Ecto.Enum,
-      values: [default: 0, call: 1, release: 2, channel_follow: 3],
+      values: [
+        default: 0,
+        call: 1,
+        release: 2,
+        channel_follow: 3,
+        thread_created: 4,
+        thread_member_added: 5,
+        thread_member_removed: 6
+      ],
       default: :default
 
     field :call_participant_ids, {:array, :integer}, default: []
@@ -80,6 +88,15 @@ defmodule Kitsulan.Messages.Message do
     field :published_at, :utc_datetime_usec, writable: :never
     field :crosspost, :map, writable: :never
     field :follow, :map, writable: :never
+
+    # Ветки (Р360, `Kitsulan.Threads`): системное сообщение веток (`:thread_created`,
+    # `:thread_member_added`, `:thread_member_removed`) — строковые ключи "thread_id", "name", "user_id";
+    # пишет функция `add_thread_notice`. `thread` — ветка, созданная из этого сообщения (тот же id): сводка
+    # из представления — "guild_id", "parent_id", "kind", "owner_id", "name", "archived", "locked",
+    # "invitable", "auto_archive_minutes", "archived_at", "created_at" (мс), "slowmode_ms",
+    # "message_count", "total_message_sent", "member_count", "last_message_id"; nil — ветки нет.
+    field :thread_notice, :map, writable: :never
+    field :thread, :map, writable: :never
 
     # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`). По вложениям — ставят функции
     # отправки и удаления вложения (вложения в своей таблице, Р311; убрать — Р352); остальные —

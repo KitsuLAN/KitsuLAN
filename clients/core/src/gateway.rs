@@ -243,6 +243,8 @@ pub struct Gateway {
     watches: BTreeMap<u64, Vec<u8>>,
     /// Последняя подписка на список участников по гильдиям — тоже досылается (Р76).
     member_lists: BTreeMap<u64, Vec<u8>>,
+    /// Последняя подписка на ветки по гильдиям — тоже досылается (Р360).
+    thread_subs: BTreeMap<u64, Vec<u8>>,
     /// Статус сменился вне живой сессии — дослать после `Resumed`.
     presence_dirty: bool,
     /// Когда по каналу последний раз ушло «печатает…».
@@ -280,6 +282,7 @@ impl Gateway {
             live_since: None,
             watches: BTreeMap::new(),
             member_lists: BTreeMap::new(),
+            thread_subs: BTreeMap::new(),
             presence_dirty: false,
             typing_sent: HashMap::new(),
             typing_interval_ms: TYPING_INTERVAL_MS,
@@ -362,6 +365,7 @@ impl Gateway {
         self.live_since = None;
         self.watches.clear();
         self.member_lists.clear();
+        self.thread_subs.clear();
         self.presence_dirty = false;
         self.typing_sent.clear();
         // Выход: модель и неподтверждённые мутации — чужие для следующего входа.
@@ -833,13 +837,14 @@ impl Gateway {
         self.set_state(State::Connected);
     }
 
-    /// Слежку за присутствием и подписки на списки участников сервер не помнит между
-    /// сессиями — дослать последние (Ш-6, Р76).
+    /// Слежку за присутствием, подписки на списки участников и на ветки сервер не помнит между
+    /// сессиями — дослать последние (Ш-6, Р76, Р360).
     fn resend_subscriptions(&mut self) {
         let frames: Vec<Vec<u8>> = self
             .watches
             .values()
             .chain(self.member_lists.values())
+            .chain(self.thread_subs.values())
             .cloned()
             .collect();
         self.out.extend(frames.into_iter().map(Output::Send));
@@ -889,10 +894,23 @@ impl Gateway {
                     self.track(state);
                 }
             }
+            // Головы веток (Р360): созданная, добавили в неё, список подписки.
+            Some(Kind::ThreadCreated(created)) => {
+                if let Some(state) = &created.state {
+                    self.track(state);
+                }
+            }
+            Some(Kind::ThreadListSync(sync)) => {
+                for state in &sync.states {
+                    self.track(state);
+                }
+            }
+            Some(Kind::ThreadDeleted(deleted)) => self.channels.remove(deleted.thread_id),
             Some(Kind::GuildDeleted(deleted)) if !deleted.unavailable => {
                 self.channels.remove_guild(deleted.guild_id);
                 self.watches.remove(&deleted.guild_id);
                 self.member_lists.remove(&deleted.guild_id);
+                self.thread_subs.remove(&deleted.guild_id);
             }
             Some(Kind::ChannelCreated(created)) => {
                 if let Some(state) = &created.state {
@@ -1073,6 +1091,20 @@ impl Gateway {
                     }
                 } else {
                     self.member_lists.insert(sub.guild_id, bytes.clone());
+                }
+            }
+            // Последняя подписка на ветки по гильдии (Р360); пустая — отписаться. Отписка без
+            // подписки — не кадр.
+            Some(client_frame::Kind::SubscribeThreads(sub)) => {
+                if self.thread_subs.get(&sub.guild_id) == Some(&bytes) {
+                    return;
+                }
+                if !sub.active && sub.member_list_thread_ids.is_empty() {
+                    if self.thread_subs.remove(&sub.guild_id).is_none() {
+                        return;
+                    }
+                } else {
+                    self.thread_subs.insert(sub.guild_id, bytes.clone());
                 }
             }
             // Мимолётное: вне сессии «печатает…» устареет. По каналу — не чаще интервала (Ш-5).

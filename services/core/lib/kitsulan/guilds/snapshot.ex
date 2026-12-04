@@ -1,7 +1,8 @@
 defmodule Kitsulan.Guilds.Snapshot do
   @moduledoc """
   Гильдия глазами участника — для `Ready` и `GuildCreated` (Р21): структура
-  без участников и присутствия; только каналы, которые участник видит.
+  без участников и присутствия; только каналы, которые участник видит, и
+  активные ветки, где он участник (Р360).
   """
 
   alias Kitsulan.Guilds.{Permissions, State}
@@ -16,7 +17,8 @@ defmodule Kitsulan.Guilds.Snapshot do
           member_count: non_neg_integer(),
           online_count: non_neg_integer(),
           lobby: %{version: non_neg_integer(), page: Kitsulan.Page.V1.Page.t()},
-          voice_states: [map()]
+          voice_states: [map()],
+          threads: [Kitsulan.Threads.view()]
         }
 
   @spec for_user(State.t(), non_neg_integer()) :: t()
@@ -33,8 +35,15 @@ defmodule Kitsulan.Guilds.Snapshot do
       online_count: MapSet.size(state.online),
       lobby: state.lobby,
       # Кто сейчас в голосе (Ш7, Р258) — в видимых каналах.
-      voice_states: Kitsulan.Guilds.Voice.states_for(state, user_id)
+      voice_states: Kitsulan.Guilds.Voice.states_for(state, user_id),
+      # Активные ветки, где он участник (Р360); все видимые — по подписке на ветки.
+      threads: joined_threads(state, user_id)
     }
+  end
+
+  defp joined_threads(state, user_id) do
+    joined = for {_id, thread} <- state.threads, Map.has_key?(thread.members, user_id), do: thread
+    Kitsulan.Threads.visible(state, Kitsulan.Threads.with_counts(joined), user_id)
   end
 
   @spec visible?(State.t(), non_neg_integer(), non_neg_integer()) :: boolean()

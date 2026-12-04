@@ -20,6 +20,7 @@ defmodule Kitsulan.Messages.Commands do
   alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store, Torrents}
   alias Kitsulan.News.Commands, as: NewsCommands
   alias Kitsulan.News.Delivery
+  alias Kitsulan.Threads.Commands, as: ThreadCommands
 
   def send(%State{} = state, actor, channel_id, attrs) do
     attachments = Map.get(attrs, :attachments, [])
@@ -29,14 +30,16 @@ defmodule Kitsulan.Messages.Commands do
         do: [:view_channel, :send_messages],
         else: [:view_channel, :send_messages, :attach_files]
 
-    with :ok <- chat_channel(state, channel_id),
+    with :ok <- chat_channel(state, actor, channel_id),
          :ok <- require_channel(state, actor, channel_id, needed),
          {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
       # nonce — только эхо автору: так его окно узнаёт своё ожидающее сообщение.
       with :ok <- slowmode(state, actor, channel_id),
            {:ok, result, state, events} <- create(state, actor, channel_id, content, attrs) do
-        {:ok, result, remember_sent(state, actor, channel_id), events}
+        # Написал в ветку — её участник (Р360).
+        {state, joined} = ThreadCommands.sent(state, actor, channel_id)
+        {:ok, result, remember_sent(state, actor, channel_id), events ++ joined}
       end
     end
   end
@@ -44,7 +47,7 @@ defmodule Kitsulan.Messages.Commands do
   # --- Медленный режим (Р44) ---
 
   defp slowmode(state, actor, channel_id) do
-    interval = state.channels[channel_id].slowmode_ms
+    interval = slowmode_ms(state, channel_id)
     mask = Permissions.in_channel(state, actor, channel_id)
     exempt = Permissions.has?(mask, :manage_messages) or Permissions.has?(mask, :manage_channels)
     now = System.monotonic_time(:millisecond)
@@ -64,10 +67,18 @@ defmodule Kitsulan.Messages.Commands do
     end
   end
 
+  # Медленный режим канала или ветки (Р360) — у ветки свой.
+  defp slowmode_ms(state, channel_id) do
+    case Map.fetch(state.threads, channel_id) do
+      {:ok, thread} -> thread.slowmode_ms
+      :error -> state.channels[channel_id].slowmode_ms
+    end
+  end
+
   # Помнить нужно только каналы с медленным режимом; заодно забыть то, что
   # дольше любого режима.
   defp remember_sent(state, actor, channel_id) do
-    if state.channels[channel_id].slowmode_ms > 0 do
+    if slowmode_ms(state, channel_id) > 0 do
       now = System.monotonic_time(:millisecond)
       horizon = 6 * 3_600_000
 
@@ -524,9 +535,23 @@ defmodule Kitsulan.Messages.Commands do
 
   # --- Проверки ---
 
-  # Текстовый канал и чат голосового (Р353).
-  defp chat_channel(state, channel_id) do
-    case Map.get(state.channels, channel_id) do
+  # Текстовый канал, чат голосового (Р353) и активная ветка (Р360); в заблокированной ветке пишут
+  # модераторы веток.
+  defp chat_channel(state, actor, channel_id) do
+    case Map.get(state.channels, channel_id) || Map.get(state.threads, channel_id) do
+      %Kitsulan.Threads.Thread{locked: true} = thread ->
+        if Permissions.has?(
+             Permissions.in_channel(state, actor, thread.parent_id),
+             :manage_threads
+           ),
+           do: :ok,
+           else:
+             {:error,
+              Error.new(:failed_precondition, "ветка заблокирована", reason: :thread_locked)}
+
+      %Kitsulan.Threads.Thread{} ->
+        :ok
+
       nil ->
         {:error, Error.new(:not_found, "канал не найден")}
 
@@ -544,7 +569,7 @@ defmodule Kitsulan.Messages.Commands do
       not Map.has_key?(state.members, actor) ->
         {:error, Error.new(:not_found, "гильдия не найдена")}
 
-      not Map.has_key?(state.channels, channel_id) ->
+      not Map.has_key?(state.channels, channel_id) and not Map.has_key?(state.threads, channel_id) ->
         {:error, Error.new(:not_found, "канал не найден")}
 
       true ->

@@ -7,7 +7,7 @@ defmodule Kitsulan.Janitor do
     `ChannelTooLong`;
   * ключи идемпотентности старше 24 часов (transport.md § 1.2) и ответы
     мутаций старше срока журнала (Р89);
-  * мягко удалённые сообщества и каналы (`docs/REVIEW_db.md` § 7.3) —
+  * мягко удалённые сообщества, каналы и ветки (`docs/REVIEW_db.md` § 7.3, Р360) —
     сообщения порциями, каждая своей короткой транзакцией, затем строки;
   * приглашения, истёкшие больше 30 дней назад, устройства, отозванные больше
     30 дней назад, и коды восстановления, использованные больше 30 дней назад
@@ -102,6 +102,21 @@ defmodule Kitsulan.Janitor do
           where: not is_nil(c.deleted_at) or not is_nil(g.deleted_at),
           select: c.id
       )
+
+    # Ветки (Р360) удалённых, удалённых каналов и сообществ — тем же путём: их потоки уходят с
+    # сообщениями, строка ветки — каскадом от потока.
+    thread_ids =
+      Repo.all(
+        from t in Kitsulan.Threads.Thread,
+          join: c in Channel,
+          on: c.id == t.parent_id,
+          left_join: g in Guild,
+          on: g.id == t.guild_id,
+          where: not is_nil(t.deleted_at) or not is_nil(c.deleted_at) or not is_nil(g.deleted_at),
+          select: t.id
+      )
+
+    channel_ids = thread_ids ++ channel_ids
 
     messages = Enum.reduce(channel_ids, 0, &(purge_messages(&1) + &2))
     {channels, _} = Repo.delete_all(from s in Stream, where: s.id in ^channel_ids)

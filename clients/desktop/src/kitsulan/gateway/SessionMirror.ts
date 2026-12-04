@@ -8,6 +8,7 @@ import type {Event, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
+import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 
 const NONCE_MAP_LIMIT = 1024;
 
@@ -62,6 +63,8 @@ export class SessionMirror {
 	/** Участники, которых сессия видела: гильдия → пользователь → участие. */
 	private readonly members = new Map<bigint, Map<bigint, Member>>();
 	private readonly channels = new Map<bigint, Channel>();
+	/** Ветки (Р360), которые сессия видела: их сообщество — для команд сообщений в ветке. */
+	private readonly threads = new Map<bigint, Thread>();
 	/** Личные каналы сессии — с `can_send`: им мост отвечает, можно ли звонить (Р285). */
 	private readonly directChannels = new Map<bigint, DirectChannel>();
 	private readonly notifications = new Map<bigint, Map<bigint, NotificationSettings>>();
@@ -91,6 +94,7 @@ export class SessionMirror {
 			memberGuildIds: (userId) =>
 				[...this.members].filter(([, members]) => members.has(userId)).map(([guildId]) => guildId),
 			channel: (channelId) => this.channels.get(channelId),
+			thread: (threadId) => this.threads.get(threadId),
 			children: (categoryId) => [...this.channels.values()].filter((channel) => channel.parentId === categoryId),
 			notifications: (guildId) => [...(this.notifications.get(guildId)?.values() ?? [])],
 			memberRequest: (nonce) => {
@@ -107,7 +111,12 @@ export class SessionMirror {
 	/** Гильдия канала: 0n — личный канал; undefined — сессия такого канала не знает. */
 	guildOf(channelId: bigint): bigint | undefined {
 		if (this.directChannels.has(channelId)) return 0n;
-		return this.channels.get(channelId)?.guildId;
+		return this.channels.get(channelId)?.guildId ?? this.threads.get(channelId)?.guildId;
+	}
+
+	/** Ветка из ответа команды (создание, запрос, списки) — без порядка с событиями: она только новее. */
+	observeThread(thread: Thread): void {
+		this.threads.set(thread.threadId, thread);
 	}
 
 	/** Личный канал, открытый командой этой сессии. */
@@ -172,6 +181,7 @@ export class SessionMirror {
 		this.guilds.clear();
 		this.members.clear();
 		this.channels.clear();
+		this.threads.clear();
 		this.directChannels.clear();
 		this.notifications.clear();
 		this.requests.clear();
@@ -190,6 +200,7 @@ export class SessionMirror {
 		for (const sync of synced.guilds) {
 			this.rememberCounts(sync.guildId, sync.memberCount, sync.onlineCount);
 			if (sync.selfMember !== undefined) this.rememberMember(sync.selfMember);
+			for (const thread of sync.threads) this.threads.set(thread.threadId, thread);
 			const structure = sync.structure;
 			if (structure === undefined) continue;
 			for (const channel of structure.channels) this.channels.set(channel.channelId, channel);
@@ -227,6 +238,7 @@ export class SessionMirror {
 			case 'guildCreated': {
 				const snapshot = kind.value.snapshot;
 				for (const channel of snapshot?.channels ?? []) this.channels.set(channel.channelId, channel);
+				for (const thread of snapshot?.threads ?? []) this.threads.set(thread.threadId, thread);
 				this.rememberCounts(snapshot?.guild?.guildId, snapshot?.memberCount ?? 0, snapshot?.onlineCount ?? 0);
 				if (snapshot?.selfMember !== undefined) this.rememberMember(snapshot.selfMember);
 				if (snapshot?.guild !== undefined) this.guilds.set(snapshot.guild.guildId, snapshot.guild);
@@ -247,6 +259,32 @@ export class SessionMirror {
 				return;
 			case 'channelDeleted':
 				this.channels.delete(kind.value.channelId);
+				for (const [threadId, thread] of this.threads) {
+					if (thread.parentId === kind.value.channelId) this.threads.delete(threadId);
+				}
+				return;
+			// Ветки (Р360).
+			case 'threadCreated':
+			case 'threadUpdated':
+				if (kind.value.thread !== undefined) this.threads.set(kind.value.thread.threadId, kind.value.thread);
+				return;
+			case 'threadDeleted':
+				this.threads.delete(kind.value.threadId);
+				return;
+			case 'threadListSync':
+				for (const thread of kind.value.threads) this.threads.set(thread.threadId, thread);
+				return;
+			case 'threadMembersUpdated':
+				for (const entry of kind.value.added) {
+					if (entry.member !== undefined) this.rememberMember(entry.member);
+					if (entry.user !== undefined) this.rememberUser(entry.user);
+				}
+				return;
+			case 'threadMemberList':
+				for (const entry of kind.value.members) {
+					if (entry.member !== undefined) this.rememberMember(entry.member);
+					if (entry.user !== undefined) this.rememberUser(entry.user);
+				}
 				return;
 			case 'memberAdded':
 				if (kind.value.user !== undefined) this.rememberUser(kind.value.user);
@@ -334,6 +372,9 @@ export class SessionMirror {
 	private forgetGuild(guildId: bigint): void {
 		for (const [channelId, channel] of this.channels) {
 			if (channel.guildId === guildId) this.channels.delete(channelId);
+		}
+		for (const [threadId, thread] of this.threads) {
+			if (thread.guildId === guildId) this.threads.delete(threadId);
 		}
 		this.notifications.delete(guildId);
 		this.counts.delete(guildId);

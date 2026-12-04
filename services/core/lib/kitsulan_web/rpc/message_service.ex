@@ -486,7 +486,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
          members: Enum.map(page.members, &Proto.member/1),
          has_older: page.has_older,
          has_newer: page.has_newer,
-         state: Proto.channel_state(page.state, guild_id)
+         state: Proto.channel_state(page.state, guild_id),
+         thread_starter:
+           page.thread_starter &&
+             Proto.message(page.thread_starter, guild_id, ctx.user.id, page.replies)
        }}
     end
   end

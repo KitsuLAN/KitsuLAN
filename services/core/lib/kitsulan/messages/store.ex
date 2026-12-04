@@ -427,6 +427,43 @@ defmodule Kitsulan.Messages.Store do
     %{message: message, pts: pts}
   end
 
+  @doc """
+  Системное сообщение веток (Р360) — функцией `add_thread_notice`: `kind` — `:thread_created`,
+  `:thread_member_added` или `:thread_member_removed`, `notice` — "thread_id", "name", "user_id"; автору —
+  прочитано.
+  """
+  @spec add_thread_notice!(non_neg_integer(), non_neg_integer(), non_neg_integer(), atom(), map()) ::
+          %{message: Message.t(), pts: pos_integer()}
+  def add_thread_notice!(channel_id, guild_id, author_id, kind, notice) do
+    candidate = Snowflake.next_id()
+    {:ok, code} = Ecto.Type.dump(Message.__schema__(:type, :kind), kind)
+
+    %{rows: [[id, pts, _at]]} =
+      Repo.query!("SELECT * FROM add_thread_notice($1, $2, $3, $4, $5, $6)", [
+        channel_id,
+        guild_id,
+        author_id,
+        candidate,
+        code,
+        notice
+      ])
+
+    if id != candidate, do: Snowflake.advance_past(id)
+    {:ok, message} = fetch(channel_id, id)
+    %{message: message, pts: pts}
+  end
+
+  @doc """
+  Сообщение изменилось не своей строкой (из него создали ветку или её удалили, Р360): следующий `pts` и
+  запись в журнале — клиенты догоняют сообщение с новой сводкой ветки. Ответ — сообщение и `pts`.
+  """
+  @spec touch!(non_neg_integer(), non_neg_integer()) :: {Message.t(), pos_integer()}
+  def touch!(channel_id, message_id) do
+    %{rows: [[pts]]} = Repo.query!("SELECT touch_message($1, $2)", [channel_id, message_id])
+    {:ok, message} = fetch(channel_id, message_id)
+    {message, pts}
+  end
+
   # Запись потока и торренты сообщения (Р357) — одной транзакцией, если торренты изменились; новые
   # ссылки на рой очередь доносит сразу.
   defp with_torrents(%Message{torrents: torrents}, torrents, _namespace, write), do: write.()
@@ -791,6 +828,7 @@ defmodule Kitsulan.Messages.Store do
     (Enum.map(messages, & &1.author_id) ++
        Enum.flat_map(messages, & &1.mention_user_ids) ++
        Enum.flat_map(messages, &forward_mentions/1) ++
+       Enum.flat_map(messages, &notice_user/1) ++
        Enum.map(Map.values(replies), & &1.author_id))
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
@@ -821,6 +859,12 @@ defmodule Kitsulan.Messages.Store do
 
   defp forward_mentions(%{forward: %{"mention_user_ids" => ids}}) when is_list(ids), do: ids
   defp forward_mentions(_message), do: []
+
+  # Кого добавили в ветку или убрали из неё (Р360) — его карточка рядом с сообщением.
+  defp notice_user(%{thread_notice: %{"user_id" => user_id}}) when user_id not in [nil, 0],
+    do: [user_id]
+
+  defp notice_user(_message), do: []
 
   defp held_until(%{"node_until" => unix}) when is_integer(unix), do: DateTime.from_unix!(unix)
   defp held_until(_file), do: nil

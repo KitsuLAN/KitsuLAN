@@ -403,9 +403,113 @@ defmodule KitsulanWeb.Rpc.Proto do
         ),
       published: message.published_at != nil,
       crosspost: crosspost_info(message.crosspost),
-      follow: follow_info(message)
+      follow: follow_info(message),
+      thread: thread_summary(message.id, message.thread),
+      thread_notice: thread_notice(message)
     }
   end
+
+  @doc """
+  Ветка глазами одного человека (Р360, `t:Kitsulan.Threads.view/0`): без чужих участников, со своим
+  участием.
+  """
+  def thread(%{thread: t, self: self, member_count: member_count}) do
+    %Kitsulan.Thread.V1.Thread{
+      thread_id: t.id,
+      guild_id: t.guild_id,
+      parent_id: t.parent_id,
+      kind: thread_kind(t.kind),
+      owner_id: t.owner_id || 0,
+      name: t.name,
+      archived: t.archived,
+      locked: t.locked,
+      invitable: t.invitable,
+      auto_archive_minutes: t.auto_archive_minutes,
+      archived_at_ms: to_ms(t.archived_at),
+      created_at_ms: to_ms(t.inserted_at),
+      slowmode_ms: t.slowmode_ms,
+      message_count: t.message_count,
+      total_message_sent: t.total_message_sent,
+      member_count: member_count,
+      from_message: t.from_message,
+      last_message_id: t.last_message_id,
+      self_member: self && thread_member(self)
+    }
+  end
+
+  @doc "Участие в ветке (Р360)."
+  def thread_member(%Kitsulan.Threads.Member{} = m) do
+    %Kitsulan.Thread.V1.ThreadMember{
+      thread_id: m.thread_id,
+      user_id: m.user_id,
+      joined_at_ms: to_ms(m.joined_at),
+      interacted: m.interacted,
+      notify: thread_notify(m.notify),
+      muted: m.muted,
+      muted_until_ms: to_ms(m.muted_until)
+    }
+  end
+
+  @doc """
+  Участник ветки с участием в сообществе (nil — уже не участник сообщества) и карточкой (nil — учётной
+  записи нет).
+  """
+  def thread_member_entry({member, guild_member, user}) do
+    %Kitsulan.Thread.V1.ThreadMemberEntry{
+      thread_member: thread_member(member),
+      member: guild_member && member(guild_member),
+      user: user && user(user)
+    }
+  end
+
+  defp thread_kind(:public), do: :THREAD_KIND_PUBLIC
+  defp thread_kind(:private), do: :THREAD_KIND_PRIVATE
+  defp thread_kind(:announcement), do: :THREAD_KIND_ANNOUNCEMENT
+  defp thread_kind(1), do: :THREAD_KIND_PUBLIC
+  defp thread_kind(2), do: :THREAD_KIND_PRIVATE
+  defp thread_kind(3), do: :THREAD_KIND_ANNOUNCEMENT
+
+  defp thread_notify(:all), do: :THREAD_NOTIFY_ALL
+  defp thread_notify(:mentions), do: :THREAD_NOTIFY_MENTIONS
+  defp thread_notify(:none), do: :THREAD_NOTIFY_NONE
+  defp thread_notify(_inherit), do: :THREAD_NOTIFY_UNSPECIFIED
+
+  # Ветка, созданная из сообщения (сводка представления `message_views`): без своего участия.
+  defp thread_summary(id, %{} = t) do
+    %Kitsulan.Thread.V1.Thread{
+      thread_id: id,
+      guild_id: t["guild_id"],
+      parent_id: t["parent_id"],
+      kind: thread_kind(t["kind"]),
+      owner_id: t["owner_id"] || 0,
+      name: t["name"],
+      archived: t["archived"] == true,
+      locked: t["locked"] == true,
+      invitable: t["invitable"] != false,
+      auto_archive_minutes: t["auto_archive_minutes"],
+      archived_at_ms: t["archived_at"],
+      created_at_ms: t["created_at"],
+      slowmode_ms: t["slowmode_ms"],
+      message_count: t["message_count"],
+      total_message_sent: t["total_message_sent"],
+      member_count: t["member_count"],
+      from_message: true,
+      last_message_id: t["last_message_id"]
+    }
+  end
+
+  defp thread_summary(_id, _thread), do: nil
+
+  defp thread_notice(%{kind: kind, thread_notice: %{} = n})
+       when kind in [:thread_created, :thread_member_added, :thread_member_removed] do
+    %Kitsulan.Message.V1.ThreadNotice{
+      thread_id: n["thread_id"],
+      name: n["name"] || "",
+      user_id: n["user_id"] || 0
+    }
+  end
+
+  defp thread_notice(_message), do: nil
 
   @doc "Подписка канала на новостной канал (Р359, `Kitsulan.News.view/0`)."
   def channel_follow(follow) do
@@ -483,6 +587,9 @@ defmodule KitsulanWeb.Rpc.Proto do
   # Версия релиза (Р307).
   defp message_kind(:release), do: :MESSAGE_KIND_RELEASE
   defp message_kind(:channel_follow), do: :MESSAGE_KIND_CHANNEL_FOLLOW
+  defp message_kind(:thread_created), do: :MESSAGE_KIND_THREAD_CREATED
+  defp message_kind(:thread_member_added), do: :MESSAGE_KIND_THREAD_MEMBER_ADDED
+  defp message_kind(:thread_member_removed), do: :MESSAGE_KIND_THREAD_MEMBER_REMOVED
   defp message_kind(_kind), do: :MESSAGE_KIND_UNSPECIFIED
 
   defp call_info(%{kind: :call} = message) do

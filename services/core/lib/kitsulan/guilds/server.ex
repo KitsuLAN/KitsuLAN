@@ -43,6 +43,8 @@ defmodule Kitsulan.Guilds.Server do
   @idle_ms 30 * 60_000
   @typing_ttl_ms 8_000
   @max_watched 200
+  # Списков участников веток на сессию — как у Fluxer.
+  @max_thread_lists 10
   @list_restart_ms 1_000
 
   def start_link(guild_id), do: GenServer.start_link(__MODULE__, guild_id, name: via(guild_id))
@@ -152,6 +154,14 @@ defmodule Kitsulan.Guilds.Server do
   """
   def subscribe_member_list(guild_id, session, channel_id, ranges, reset?),
     do: cast_running(guild_id, {:member_list, session, channel_id, ranges, reset?})
+
+  @doc """
+  Подписка сессии на ветки сообщества (`SubscribeThreads`, Р360): `active` — все видимые активные ветки
+  (ответ — `{:thread_ephemeral, guild_id, {:thread_list_sync, ветки}}`), `list_ids` — до 10 веток, чьи
+  списки участников нужны (ответ и изменения — `{:thread_member_list, …}`). Новая заменяет прежнюю.
+  """
+  def subscribe_threads(guild_id, session, active, list_ids),
+    do: cast_running(guild_id, {:threads, session, active, list_ids})
 
   # --- Голос (Ш7, `Kitsulan.Guilds.Voice`) ---
 
@@ -341,6 +351,7 @@ defmodule Kitsulan.Guilds.Server do
         for {pid, viewer} <- state.sessions,
             viewer != user_id,
             Snapshot.visible?(state, viewer, channel_id),
+            Fanout.thread_gate(state, pid, viewer, channel_id),
             do: send(pid, {:typing, state.guild.id, channel_id, user_id, @typing_ttl_ms})
 
         typing =
@@ -380,6 +391,16 @@ defmodule Kitsulan.Guilds.Server do
 
         :error ->
           state
+      end
+
+    {:noreply, state, @idle_ms}
+  end
+
+  def handle_cast({:threads, session, active, list_ids}, %State{} = state) do
+    state =
+      case Map.fetch(state.sessions, session) do
+        {:ok, user_id} -> subscribe_threads(state, session, user_id, active, list_ids)
+        :error -> state
       end
 
     {:noreply, state, @idle_ms}
@@ -465,8 +486,83 @@ defmodule Kitsulan.Guilds.Server do
     %{
       state
       | sessions: Map.delete(state.sessions, session),
-        watchers: Map.delete(state.watchers, session)
+        watchers: Map.delete(state.watchers, session),
+        thread_subs: Map.delete(state.thread_subs, session)
     }
+  end
+
+  # --- Ветки (Р360) ---
+
+  defp subscribe_threads(state, session, user_id, active, list_ids) do
+    before = Map.get(state.thread_subs, session, %{active: false, member_lists: []})
+
+    lists =
+      list_ids
+      |> Enum.uniq()
+      |> Enum.filter(&thread_visible?(state, user_id, &1))
+      |> Enum.take(@max_thread_lists)
+
+    if active and not before.active do
+      threads = Kitsulan.Threads.with_counts(Map.values(state.threads))
+      views = Kitsulan.Threads.visible(state, threads, user_id)
+      send(session, {:thread_ephemeral, state.guild.id, {:thread_list_sync, views}})
+    end
+
+    for thread_id <- lists,
+        thread_id not in before.member_lists,
+        do: send_thread_list(state, session, thread_id)
+
+    if active or lists != [] do
+      put_in(state.thread_subs[session], %{active: active, member_lists: lists})
+    else
+      %{state | thread_subs: Map.delete(state.thread_subs, session)}
+    end
+  end
+
+  defp thread_visible?(state, user_id, thread_id) do
+    Map.has_key?(state.threads, thread_id) and Snapshot.visible?(state, user_id, thread_id)
+  end
+
+  defp members_changed?(old, new, thread_id) do
+    case Map.fetch(old.threads, thread_id) do
+      {:ok, thread} -> thread.members !== new.threads[thread_id].members
+      :error -> true
+    end
+  end
+
+  # Список участников ветки целиком — с участием в сообществе.
+  defp send_thread_list(state, session, thread_id) do
+    members = Kitsulan.Threads.entries(state, Map.values(state.threads[thread_id].members))
+
+    send(session, {:thread_ephemeral, state.guild.id, {:thread_member_list, thread_id, members}})
+  end
+
+  # После команды: ушедшие из сообщества — не участники веток; подписанным на список участников ветки —
+  # свежий список, если он изменился; невидимые больше ветки — из подписок.
+  defp sync_threads(old, new) do
+    new = Kitsulan.Threads.Commands.prune(old, new)
+
+    if old.threads === new.threads and old.members === new.members do
+      new
+    else
+      subs =
+        Map.new(new.thread_subs, fn {session, sub} ->
+          user_id = Map.get(new.sessions, session)
+
+          lists =
+            if user_id,
+              do: Enum.filter(sub.member_lists, &thread_visible?(new, user_id, &1)),
+              else: []
+
+          for thread_id <- lists,
+              members_changed?(old, new, thread_id),
+              do: send_thread_list(new, session, thread_id)
+
+          {session, %{sub | member_lists: lists}}
+        end)
+
+      %{new | thread_subs: subs}
+    end
   end
 
   # --- Списки участников (Р76) ---
@@ -648,6 +744,7 @@ defmodule Kitsulan.Guilds.Server do
 
     new = %{new | sessions: sessions, watchers: watchers, typing: Map.drop(new.typing, sent)}
     new = sync_member_lists(old, new, events)
+    new = sync_threads(old, new)
 
     # Права голосовых подключений — после любой команды (Р256, Р259).
     Voice.after_change(old, new)

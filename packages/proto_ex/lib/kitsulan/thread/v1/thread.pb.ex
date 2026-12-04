@@ -1,0 +1,195 @@
+defmodule Kitsulan.Thread.V1.ThreadKind do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.thread.v1.ThreadKind",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :THREAD_KIND_UNSPECIFIED, 0
+  field :THREAD_KIND_PUBLIC, 1
+  field :THREAD_KIND_PRIVATE, 2
+  field :THREAD_KIND_ANNOUNCEMENT, 3
+end
+
+defmodule Kitsulan.Thread.V1.ThreadNotify do
+  @moduledoc """
+  Как ветка уведомляет участника; не задано — как его канал.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.thread.v1.ThreadNotify",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :THREAD_NOTIFY_UNSPECIFIED, 0
+  field :THREAD_NOTIFY_ALL, 1
+  field :THREAD_NOTIFY_MENTIONS, 2
+  field :THREAD_NOTIFY_NONE, 3
+end
+
+defmodule Kitsulan.Thread.V1.Thread do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.Thread",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :parent_id, 3, type: :fixed64, json_name: "parentId"
+  field :kind, 4, type: Kitsulan.Thread.V1.ThreadKind, enum: true
+  field :owner_id, 5, type: :fixed64, json_name: "ownerId"
+  field :name, 6, type: :string
+  field :archived, 7, type: :bool
+  field :locked, 8, type: :bool
+  field :invitable, 9, type: :bool
+  field :auto_archive_minutes, 10, type: :uint32, json_name: "autoArchiveMinutes"
+  field :archived_at_ms, 11, type: :int64, json_name: "archivedAtMs"
+  field :created_at_ms, 12, type: :int64, json_name: "createdAtMs"
+  field :slowmode_ms, 13, type: :uint32, json_name: "slowmodeMs"
+  field :message_count, 14, type: :uint32, json_name: "messageCount"
+  field :total_message_sent, 15, type: :uint32, json_name: "totalMessageSent"
+  field :member_count, 16, type: :uint32, json_name: "memberCount"
+  field :from_message, 17, type: :bool, json_name: "fromMessage"
+  field :last_message_id, 18, type: :fixed64, json_name: "lastMessageId"
+  field :self_member, 19, type: Kitsulan.Thread.V1.ThreadMember, json_name: "selfMember"
+end
+
+defmodule Kitsulan.Thread.V1.ThreadMember do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.ThreadMember",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+  field :joined_at_ms, 3, type: :int64, json_name: "joinedAtMs"
+  field :interacted, 4, type: :bool
+  field :notify, 5, type: Kitsulan.Thread.V1.ThreadNotify, enum: true
+  field :muted, 6, type: :bool
+  field :muted_until_ms, 7, type: :int64, json_name: "mutedUntilMs"
+end
+
+defmodule Kitsulan.Thread.V1.CreateThreadRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.CreateThreadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :name, 3, type: :string
+  field :kind, 4, type: Kitsulan.Thread.V1.ThreadKind, enum: true
+  field :auto_archive_minutes, 5, type: :uint32, json_name: "autoArchiveMinutes"
+  field :slowmode_ms, 6, proto3_optional: true, type: :uint32, json_name: "slowmodeMs"
+  field :invitable, 7, proto3_optional: true, type: :bool
+end
+
+defmodule Kitsulan.Thread.V1.CreateThreadResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.CreateThreadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread, 1, type: Kitsulan.Thread.V1.Thread
+end
+
+defmodule Kitsulan.Thread.V1.GetThreadRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.GetThreadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+end
+
+defmodule Kitsulan.Thread.V1.GetThreadResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.GetThreadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread, 1, type: Kitsulan.Thread.V1.Thread
+end
+
+defmodule Kitsulan.Thread.V1.JoinThreadRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.JoinThreadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+end
+
+defmodule Kitsulan.Thread.V1.JoinThreadResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.JoinThreadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Thread.V1.LeaveThreadRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.LeaveThreadRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+end
+
+defmodule Kitsulan.Thread.V1.LeaveThreadResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.LeaveThreadResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Thread.V1.AddThreadMemberRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.AddThreadMemberRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Thread.V1.AddThreadMemberResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.AddThreadMemberResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Thread.V1.RemoveThreadMemberRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.RemoveThreadMemberRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Thread.V1.RemoveThreadMemberResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.RemoveThreadMemberResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Thread.V1.ThreadMemberEntry do
+  @moduledoc """
+  Участник ветки с его участием в сообществе и карточкой — для списков
+  участников ветки (`gateway.v1.ThreadMembersUpdated`, `gateway.v1.ThreadMemberList`).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.ThreadMemberEntry",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_member, 1, type: Kitsulan.Thread.V1.ThreadMember, json_name: "threadMember"
+  field :member, 2, type: Kitsulan.Guild.V1.Member
+  field :user, 3, type: Kitsulan.Identity.V1.User
+end

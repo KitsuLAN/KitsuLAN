@@ -4,7 +4,9 @@
 import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes';
 import type {VoiceState as WireVoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
 import {getStreamKey} from '@app/features/voice/components/StreamKeys';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {currentMaxVoiceBitrate} from '@app/kitsulan/instance/InstanceVoice';
+import {threadChannel} from '@app/kitsulan/gateway/translate/Thread';
 import {idOrNull, isoFromMs, permissions} from '@app/kitsulan/gateway/translate/Common';
 import {userCard} from '@app/kitsulan/gateway/translate/User';
 import {hex, id} from '@app/kitsulan/rest/Convert';
@@ -232,6 +234,7 @@ export type GuildParts = Pick<
 	| 'onlineCount'
 	| 'channelStates'
 	| 'voiceStates'
+	| 'threads'
 >;
 
 /** Стикер сообщества (Р292) — `GuildSticker` Fluxer: картинку он строит по id (`/stickers/{id}`). */
@@ -299,5 +302,7 @@ export function guildReadyData(snapshot: GuildParts, self: User | undefined): Gu
 		presences: [],
 		voice_states: snapshot.voiceStates.map(voiceState),
 		joined_at: selfMember !== undefined ? isoFromMs(selfMember.joinedAtMs) : null,
+		// Ветки (Р360): свои активные; список и есть знак Fluxer, что у сообщества ветки есть.
+		...(KitsulanCapabilities.threads ? {threads: snapshot.threads.map(threadChannel)} : {}),
 	};
 }

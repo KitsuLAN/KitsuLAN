@@ -21,6 +21,7 @@ defmodule Kitsulan.Guilds.State do
           emojis: %{non_neg_integer() => Kitsulan.Guilds.Emoji.t()},
           stickers: %{non_neg_integer() => Kitsulan.Guilds.Sticker.t()},
           channels: %{non_neg_integer() => Channel.t()},
+          threads: %{non_neg_integer() => Kitsulan.Threads.Thread.t()},
           members: %{non_neg_integer() => Member.t()},
           bans: MapSet.t(non_neg_integer()),
           mention_filters: %{non_neg_integer() => mention_filter()},
@@ -34,6 +35,7 @@ defmodule Kitsulan.Guilds.State do
           last_sent: %{{non_neg_integer(), non_neg_integer()} => integer()},
           published: %{term() => [integer()]},
           member_lists: %{pid() => map()},
+          thread_subs: %{pid() => %{active: boolean(), member_lists: [non_neg_integer()]}},
           lists: %{non_neg_integer() => map()},
           voice: Kitsulan.Voice.Connections.t()
         }
@@ -44,6 +46,8 @@ defmodule Kitsulan.Guilds.State do
   #
   # lobby — лобби сообщества (Ш5.4в2, Р169): версия и страница; версия 0 —
   # лобби не настраивали. Писатель у него — процесс сообщества.
+  #
+  # threads — активные ветки (Р360) с участниками; архивные — в базе. В структуру (Р86) не входят.
   #
   # Поля ниже `mention_filters` — состояние времени работы, их ведёт процесс гильдии,
   # команды их не трогают:
@@ -59,6 +63,8 @@ defmodule Kitsulan.Guilds.State do
   # * member_lists — на какой список участников подписана сессия:
   #   pid → %{list_id, channel_id, ranges} (Р76);
   # * lists — запущенные списки участников: list_id → %{pid, ref, idle};
+  # * thread_subs — подписка сессии на ветки сообщества (Р360, `SubscribeThreads`): все видимые активные
+  #   ветки (`active`) и чьи списки участников ей нужны;
   # * voice — голосовые подключения (Ш7, Р258; `Kitsulan.Voice.Connections`).
   defstruct [
     :guild,
@@ -66,6 +72,7 @@ defmodule Kitsulan.Guilds.State do
     emojis: %{},
     stickers: %{},
     channels: %{},
+    threads: %{},
     members: %{},
     bans: MapSet.new(),
     mention_filters: %{},
@@ -79,6 +86,7 @@ defmodule Kitsulan.Guilds.State do
     last_sent: %{},
     published: %{},
     member_lists: %{},
+    thread_subs: %{},
     lists: %{},
     voice: %Kitsulan.Voice.Connections{}
   ]
@@ -148,7 +156,8 @@ defmodule Kitsulan.Guilds.State do
             where: s.suppress_everyone or s.suppress_roles
         )
         |> Map.new(&{&1.user_id, %{everyone: &1.suppress_everyone, roles: &1.suppress_roles}}),
-      lobby: load_lobby(id)
+      lobby: load_lobby(id),
+      threads: Kitsulan.Threads.load_active(id)
     }
   end
 

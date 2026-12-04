@@ -13,10 +13,16 @@ defmodule Kitsulan.Guilds.Fanout do
 
   Новый участник узнаёт о вступлении через PubSub `user:<id>`
   (`{:joined_guild, guild_id}`): его сессии ещё не подписаны на гильдию.
+
+  Ветки (Р360): события ветки и сообщений в ней — её участникам и сессиям, подписанным на ветки
+  сообщества (`State.thread_subs`), если ветка им видна, как у Fluxer. Ветка уходит сессии уже глазами
+  получателя (`Kitsulan.Threads.view/2`).
   """
 
   alias Kitsulan.Guilds.{Snapshot, State}
   alias Kitsulan.Messages.Message
+  alias Kitsulan.Threads
+  alias Kitsulan.Threads.Thread
 
   @type delivery :: {pid(), term()}
 
@@ -32,7 +38,7 @@ defmodule Kitsulan.Guilds.Fanout do
     point =
       for event <- events,
           {pid, user_id} <- old.sessions,
-          message <- List.wrap(deliver(event, guild_id, user_id, old, new)),
+          message <- List.wrap(deliver_to(event, guild_id, pid, user_id, old, new)),
           do: {pid, message}
 
     snapshots =
@@ -44,12 +50,144 @@ defmodule Kitsulan.Guilds.Fanout do
         []
       end
 
-    point ++ snapshots
+    point ++ snapshots ++ thread_syncs(new, permission_events)
+  end
+
+  # Права изменились — подписанным на ветки сессиям весь их список заново (Р360): видимые ветки могли
+  # смениться.
+  defp thread_syncs(_new, []), do: []
+
+  defp thread_syncs(%State{thread_subs: subs}, _events) when map_size(subs) == 0, do: []
+
+  defp thread_syncs(%State{} = new, _events) do
+    counted = Threads.with_counts(Map.values(new.threads))
+
+    for {pid, user_id} <- new.sessions,
+        Map.has_key?(new.members, user_id),
+        subscribed?(new, pid) do
+      {pid,
+       {:thread_ephemeral, new.guild.id,
+        {:thread_list_sync, Threads.visible(new, counted, user_id)}}}
+    end
   end
 
   @doc "Новые участники — для оповещения их сессий через PubSub."
   @spec joined([term()]) :: [non_neg_integer()]
   def joined(events), do: for({:member_added, member, _user} <- events, do: member.user_id)
+
+  @doc """
+  Получает ли сессия `pid` пользователя `user_id` события канала или ветки `channel_id`: у канала —
+  всегда (видимость проверяет вызывающий), у ветки — участник или сессия подписана на ветки.
+  """
+  @spec thread_gate(State.t(), pid(), non_neg_integer(), non_neg_integer()) :: boolean()
+  def thread_gate(%State{} = state, pid, user_id, channel_id) do
+    case Map.fetch(state.threads, channel_id) do
+      :error -> true
+      {:ok, thread} -> Thread.member?(thread, user_id) or subscribed?(state, pid)
+    end
+  end
+
+  @doc "Подписана ли сессия на все видимые активные ветки сообщества (`SubscribeThreads.active`)."
+  @spec subscribed?(State.t(), pid()) :: boolean()
+  def subscribed?(%State{} = state, pid),
+    do: match?(%{active: true}, Map.get(state.thread_subs, pid))
+
+  # --- Ветки (Р360) ---
+
+  defp deliver_to({:thread_created, thread}, guild_id, pid, user_id, _old, new) do
+    if thread_recipient?(new, pid, user_id, thread),
+      do: {:guild_event, guild_id, {:thread_created, Threads.view(thread, user_id), true}}
+  end
+
+  defp deliver_to({:thread_joined, thread, user_id}, guild_id, _pid, user_id, _old, new) do
+    if Snapshot.visible?(new, user_id, thread.id),
+      do: {:guild_event, guild_id, {:thread_created, Threads.view(thread, user_id), false}}
+  end
+
+  defp deliver_to({:thread_joined, _thread, _other}, _guild_id, _pid, _user_id, _old, _new),
+    do: nil
+
+  defp deliver_to({:thread_updated, thread}, guild_id, pid, user_id, old, new) do
+    cond do
+      thread_recipient?(new, pid, user_id, thread) ->
+        {:guild_event, guild_id, {:thread_updated, Threads.view(thread, user_id)}}
+
+      Map.has_key?(old.threads, thread.id) and
+          thread_recipient?(old, pid, user_id, old.threads[thread.id]) ->
+        {:guild_event, guild_id, {:thread_deleted, thread}}
+
+      true ->
+        nil
+    end
+  end
+
+  defp deliver_to({:thread_gone, thread, user_id}, guild_id, _pid, user_id, _old, _new),
+    do: {:guild_event, guild_id, {:thread_deleted, thread}}
+
+  defp deliver_to({:thread_gone, _thread, _other}, _guild_id, _pid, _user_id, _old, _new),
+    do: nil
+
+  defp deliver_to(
+         {:thread_member_updated, thread, user_id, member},
+         guild_id,
+         _pid,
+         user_id,
+         _,
+         _
+       ),
+       do: {:guild_event, guild_id, {:thread_member_updated, thread.id, user_id, member}}
+
+  defp deliver_to({:thread_member_updated, _, _, _}, _guild_id, _pid, _user_id, _old, _new),
+    do: nil
+
+  defp deliver_to(
+         {:thread_members_updated, thread, added, removed},
+         guild_id,
+         pid,
+         user_id,
+         _,
+         new
+       ) do
+    involved =
+      user_id in removed or Enum.any?(added, fn {member, _, _} -> member.user_id == user_id end)
+
+    if involved or thread_recipient?(new, pid, user_id, thread),
+      do:
+        {:guild_event, guild_id,
+         {:thread_members_updated, thread.id, map_size(thread.members), added, removed}}
+  end
+
+  # Сообщения, реакции, закрепы и удаления в ветке — участникам и подписанным сессиям.
+  defp deliver_to({kind, %{channel_id: channel_id}} = e, guild_id, pid, user_id, old, new)
+       when kind in [:reaction_updated, :reactions_cleared, :pin_updated] do
+    if thread_gate(new, pid, user_id, channel_id), do: deliver(e, guild_id, user_id, old, new)
+  end
+
+  defp deliver_to({kind, message, _pts, _people} = e, guild_id, pid, user_id, old, new)
+       when kind in [:message_created, :message_updated] do
+    if thread_gate(new, pid, user_id, message.channel_id),
+      do: deliver(e, guild_id, user_id, old, new)
+  end
+
+  defp deliver_to(
+         {:messages_deleted, channel_id, _ids, _pts} = e,
+         guild_id,
+         pid,
+         user_id,
+         old,
+         new
+       ) do
+    if thread_gate(new, pid, user_id, channel_id), do: deliver(e, guild_id, user_id, old, new)
+  end
+
+  defp deliver_to(event, guild_id, _pid, user_id, old, new),
+    do: deliver(event, guild_id, user_id, old, new)
+
+  # Ветку получает тот, кому она видна, — участник или подписанная сессия.
+  defp thread_recipient?(state, pid, user_id, thread) do
+    Snapshot.visible?(state, user_id, thread.id) and
+      (Thread.member?(thread, user_id) or subscribed?(state, pid))
+  end
 
   # --- Что кому ---
 

@@ -9,6 +9,8 @@ import {mayBeOffNode, rememberNodeCopy} from '@app/kitsulan/files/NodeCopies';
 import {rememberRelease} from '@app/kitsulan/releases/ReleaseMessages';
 import {rememberTorrents} from '@app/kitsulan/torrents/TrackedTorrents';
 import {rememberCrosspost} from '@app/kitsulan/news/Crossposts';
+import {threadChannel} from '@app/kitsulan/gateway/translate/Thread';
+import {ServerMessageFlags} from '@fluxer/constants/src/ThreadConstants';
 import {id, userPartial} from '@app/kitsulan/rest/Convert';
 import {CROSSPOST_SOURCE_DELETED_CONTENT} from '@fluxer/constants/src/AnnouncementConstants';
 import {
@@ -255,6 +257,45 @@ export function wireMessage(message: Message, source: MessageParties, context: T
 	return translateWith(parties(source, context), message);
 }
 
+/**
+ * Первое сообщение ветки из сообщения (Р360), как его собирает сервер Fluxer: id и автор — исходного,
+ * текста нет, ссылка — на исходное в канале ветки. Исходного нет (удалено, истории канала не прочесть) —
+ * `referenced_message` null, автор — создатель ветки.
+ */
+export function threadStarterMessage(
+	thread: {readonly threadId: bigint; readonly guildId: bigint; readonly parentId: bigint; readonly ownerId: bigint},
+	starter: Message | undefined,
+	source: MessageParties,
+	context: TranslateContext,
+): WireMessage {
+	const known = parties(source, context);
+	const referenced = starter !== undefined ? translateWith(known, starter) : null;
+	const head = {
+		messageId: thread.threadId,
+		guildId: thread.guildId,
+		channelId: thread.threadId,
+		authorId: starter?.authorId ?? thread.ownerId,
+	};
+	return {
+		...base(head, known),
+		type: MessageTypes.THREAD_STARTER_MESSAGE,
+		content: '',
+		mention_everyone: false,
+		mentions: [],
+		mention_roles: [],
+		attachments: [],
+		embeds: [],
+		reactions: [],
+		message_reference: {
+			guild_id: id(thread.guildId),
+			channel_id: id(thread.parentId),
+			message_id: id(thread.threadId),
+			type: MessageReferenceTypes.DEFAULT,
+		},
+		referenced_message: referenced,
+	};
+}
+
 /** Пачка сообщений (история, догонка) с её людьми — новые первыми, как их отдаёт API Fluxer. */
 export function wireMessagesNewestFirst(
 	messages: ReadonlyArray<Message>,
@@ -267,12 +308,27 @@ export function wireMessagesNewestFirst(
 	return result;
 }
 
-/** Вид Fluxer: звонок (Р284), версия релиза (Р307), подписка канала (Р359), ответ или обычное. */
+/**
+ * Вид Fluxer: звонок (Р284), версия релиза (Р307), подписка канала (Р359), ветка создана, участник ветки
+ * добавлен или убран (Р360 — у Fluxer это «участник добавлен» и «убран»), ответ или обычное.
+ */
 function messageType(message: Message): number {
-	if (message.kind === MessageKind.CALL) return MessageTypes.CALL;
-	if (message.kind === MessageKind.RELEASE) return MessageTypes.KITSULAN_RELEASE;
-	if (message.kind === MessageKind.CHANNEL_FOLLOW) return MessageTypes.CHANNEL_FOLLOW_ADD;
-	return message.replyTo !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT;
+	switch (message.kind) {
+		case MessageKind.CALL:
+			return MessageTypes.CALL;
+		case MessageKind.RELEASE:
+			return MessageTypes.KITSULAN_RELEASE;
+		case MessageKind.CHANNEL_FOLLOW:
+			return MessageTypes.CHANNEL_FOLLOW_ADD;
+		case MessageKind.THREAD_CREATED:
+			return MessageTypes.THREAD_CREATED;
+		case MessageKind.THREAD_MEMBER_ADDED:
+			return MessageTypes.RECIPIENT_ADD;
+		case MessageKind.THREAD_MEMBER_REMOVED:
+			return MessageTypes.RECIPIENT_REMOVE;
+		default:
+			return message.replyTo !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT;
+	}
 }
 
 /**
@@ -282,6 +338,8 @@ function messageType(message: Message): number {
  */
 function contentOf(message: Message, follow: ChannelFollowInfo | undefined): string {
 	if (follow !== undefined) return sourceName(follow.guildName, follow.channelName);
+	// «Создана ветка» (Р360): Fluxer пишет «начал(а) ветку {content}».
+	if (message.kind === MessageKind.THREAD_CREATED) return message.threadNotice?.name ?? '';
 	if (message.crosspost?.sourceDeleted === true) return CROSSPOST_SOURCE_DELETED_CONTENT;
 	return message.content;
 }
@@ -289,9 +347,13 @@ function contentOf(message: Message, follow: ChannelFollowInfo | undefined): str
 /** Источник новостей (Р359) — как имя вебхука подписки Fluxer: «Сообщество #канал». */
 const sourceName = (guildName: string, channelName: string): string => `${guildName} #${channelName}`;
 
-/** Флаги Fluxer: убранные превью; опубликовано подписчикам, копия и её удалённое исходное (Р359). */
+/**
+ * Флаги Fluxer: убранные превью; опубликовано подписчикам, копия и её удалённое исходное (Р359); из
+ * сообщения создана ветка (Р360).
+ */
 function flagsOf(message: Message): number {
 	let flags = message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0;
+	if (message.thread !== undefined) flags |= ServerMessageFlags.HAS_THREAD;
 	if (message.published) flags |= MessageFlags.CROSSPOSTED;
 	if (message.crosspost !== undefined) {
 		flags |= MessageFlags.IS_CROSSPOST;
@@ -384,6 +446,7 @@ function translateWith(known: Parties, message: Message): WireMessage {
 	// Источник копии (Р359) — карточке источника, по id сообщения.
 	if (message.crosspost !== undefined) rememberCrosspost(id(message.messageId), message.crosspost);
 	const follow = message.kind === MessageKind.CHANNEL_FOLLOW ? message.follow : undefined;
+	const notice = threadNoticeFields(message, known);
 	return {
 		...base(headOf(message), known),
 		flags: flagsOf(message),
@@ -417,5 +480,26 @@ function translateWith(known: Parties, message: Message): WireMessage {
 				type: MessageReferenceTypes.DEFAULT,
 			},
 		}),
+		...(message.thread !== undefined && {thread: threadChannel(message.thread)}),
+		...notice,
 	};
+}
+
+/**
+ * Системные сообщения веток (Р360), как у сервера Fluxer: «создана ветка» ссылается на ветку без id
+ * сообщения; «добавлен» и «убран» — человек в упоминаниях.
+ */
+function threadNoticeFields(message: Message, known: Parties) {
+	const notice = message.threadNotice;
+	if (notice === undefined) return {};
+	if (message.kind === MessageKind.THREAD_CREATED) {
+		return {
+			message_reference: {
+				guild_id: id(message.guildId),
+				channel_id: id(notice.threadId),
+				type: MessageReferenceTypes.DEFAULT,
+			},
+		};
+	}
+	return notice.userId !== 0n ? {mentions: [card(known, notice.userId)]} : {};
 }

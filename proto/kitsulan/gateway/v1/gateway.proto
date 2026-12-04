@@ -31,6 +31,7 @@ import "kitsulan/identity/v1/identity.proto";
 import "kitsulan/message/v1/message.proto";
 import "kitsulan/relationship/v1/relationship.proto";
 import "kitsulan/settings/v1/settings.proto";
+import "kitsulan/thread/v1/thread.proto";
 
 // Кадр от клиента.
 message ClientFrame {
@@ -45,6 +46,7 @@ message ClientFrame {
     SubscribeMemberList subscribe_member_list = 8;
     Mutation mutation = 9;
     UpdateVoiceState update_voice_state = 10;
+    SubscribeThreads subscribe_threads = 11;
   }
 }
 
@@ -212,6 +214,19 @@ message SubscribeMemberList {
   repeated RowRange ranges = 3;
 }
 
+// Подписка на ветки сообщества (Р360), как у Fluxer. `active` — сессия видит
+// все активные ветки сообщества, которые видит человек: ответ —
+// `ThreadListSync`, дальше — их события и сообщения; без подписки — только
+// ветки, где человек участник. `member_list_thread_ids` — до 10 веток, чей
+// список участников нужен: ответ и изменения — `ThreadMemberList`. Каждый кадр
+// заменяет прежнюю подписку этой гильдии; `active` = false и пустой список —
+// отписаться. Ядро клиента повторяет подписку после `Synced` и `Resumed`.
+message SubscribeThreads {
+  fixed64 guild_id = 1;
+  bool active = 2;
+  repeated fixed64 member_list_thread_ids = 3;
+}
+
 // Голос (Ш7): войти в голосовой канал, выйти или поменять свои флаги.
 //
 // Вход — `channel_id` голосового канала и `connection_id` = 0: ядро проверяет
@@ -303,6 +318,9 @@ message GuildSnapshot {
   // Свои эмодзи и стикеры (Р292).
   repeated kitsulan.guild.v1.GuildEmoji emojis = 11;
   repeated kitsulan.guild.v1.GuildSticker stickers = 12;
+  // Активные ветки, где человек участник (Р360), — с его участием; их
+  // головы — в `channel_states`.
+  repeated kitsulan.thread.v1.Thread threads = 13;
 }
 
 // Ответ на `Sync`: разница по каждому потоку (Ш5.3б).
@@ -376,6 +394,9 @@ message GuildSync {
   // Кто сейчас в голосовых каналах, видимых человеку (Р258) — всегда:
   // голосовое состояние мимолётно и версий не имеет.
   repeated VoiceState voice_states = 9;
+  // Активные ветки, где человек участник (Р360), — всегда, с его участием:
+  // в структуру они не входят. Их головы и прочитанное — в `Synced`.
+  repeated kitsulan.thread.v1.Thread threads = 10;
 }
 
 // Структура сообщества целиком (Р86): видимые человеку каналы.
@@ -478,7 +499,73 @@ message Event {
     NewLogin new_login = 44;
     // Мимолётное: журнал зашифрованного звонка (Ш7д).
     CallChainUpdated call_chain_updated = 45;
+    // Ветки (Р360). Долговечные.
+    ThreadCreated thread_created = 46;
+    ThreadUpdated thread_updated = 47;
+    ThreadDeleted thread_deleted = 48;
+    ThreadMemberUpdated thread_member_updated = 49;
+    ThreadMembersUpdated thread_members_updated = 50;
+    // Мимолётные: ответы на `SubscribeThreads`.
+    ThreadListSync thread_list_sync = 51;
+    ThreadMemberList thread_member_list = 52;
   }
+}
+
+// Ветка появилась для получателя (Р360): создана, его в неё добавили или она
+// вернулась из архива. Получают участники и подписанные на ветки сообщества
+// сессии (`SubscribeThreads.active`), которым она видна.
+message ThreadCreated {
+  kitsulan.thread.v1.Thread thread = 1;
+  kitsulan.message.v1.ChannelState state = 2;
+  // Создана только что (а не добавлен в неё получатель).
+  bool newly_created = 3;
+}
+
+// Ветка изменилась — тем же получателям.
+message ThreadUpdated {
+  kitsulan.thread.v1.Thread thread = 1;
+}
+
+// Ветка удалена или больше не видна получателю.
+message ThreadDeleted {
+  fixed64 guild_id = 1;
+  fixed64 thread_id = 2;
+  fixed64 parent_id = 3;
+}
+
+// Своё участие в ветке изменилось — только своим сессиям. Не задано
+// `member.joined_at_ms` (0) — вышел или убрали.
+message ThreadMemberUpdated {
+  fixed64 guild_id = 1;
+  kitsulan.thread.v1.ThreadMember member = 2;
+}
+
+// Участники ветки изменились — добавленным, убранным, участникам и
+// подписанным сессиям.
+message ThreadMembersUpdated {
+  fixed64 guild_id = 1;
+  fixed64 thread_id = 2;
+  uint32 member_count = 3;
+  repeated kitsulan.thread.v1.ThreadMemberEntry added = 4;
+  repeated fixed64 removed_user_ids = 5;
+}
+
+// Активные ветки сообщества, видимые человеку, — ответ на
+// `SubscribeThreads.active`, и после того как человек стал видеть новые каналы
+// (`channel_ids` — какие: ветки остальных каналов у клиента верны).
+message ThreadListSync {
+  fixed64 guild_id = 1;
+  repeated kitsulan.thread.v1.Thread threads = 2;
+  repeated kitsulan.message.v1.ChannelState states = 3;
+  repeated fixed64 channel_ids = 4;
+}
+
+// Список участников ветки целиком (`SubscribeThreads.member_list_thread_ids`):
+// после подписки и с каждым изменением.
+message ThreadMemberList {
+  fixed64 guild_id = 1;
+  fixed64 thread_id = 2;
+  repeated kitsulan.thread.v1.ThreadMemberEntry members = 3;
 }
 
 // На сервере новая сборка веб-клиента (Р279): её выложили — ядро заметило

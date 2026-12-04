@@ -140,6 +140,11 @@ enum ErrorReason {
   ERROR_REASON_EXTERNAL_LINKS_DISABLED = 29;
   // Канал подписан на новостные каналы — новостным не станет (Р359).
   ERROR_REASON_CHANNEL_FOLLOWS_OTHERS = 30;
+  // Ветка в архиве (Р360): вступать, выходить, менять участников, реакции,
+  // закрепы и правки — нельзя; новое сообщение достаёт её из архива.
+  ERROR_REASON_THREAD_ARCHIVED = 31;
+  // Ветка заблокирована (Р360): пишут и меняют её только модераторы веток.
+  ERROR_REASON_THREAD_LOCKED = 32;
 
   // --- Пределы: LIMIT_EXCEEDED ---
   // Сообщение длиннее `max` символов.
@@ -170,6 +175,10 @@ enum ErrorReason {
   ERROR_REASON_SHORT_LINK_LIMIT = 51;
   // У канала уже `max` подписок на новостные каналы (Р359).
   ERROR_REASON_FOLLOW_LIMIT = 52;
+  // В сообществе уже `max` активных веток (Р360).
+  ERROR_REASON_THREAD_LIMIT = 53;
+  // В ветке уже `max` участников (Р360).
+  ERROR_REASON_THREAD_MEMBER_LIMIT = 54;
 
   // --- Частота: RATE_LIMITED, всегда с `retry_after_ms` ---
   // Команда чаще предела.
@@ -196,6 +205,8 @@ enum ErrorReason {
   ERROR_REASON_TOTP_ENABLED = 82;
   // Канал уже подписан на этот новостной канал (Р359).
   ERROR_REASON_ALREADY_FOLLOWING = 83;
+  // Из этого сообщения ветка уже создана (Р360).
+  ERROR_REASON_THREAD_EXISTS = 84;
 
   // --- Сбои: UNAVAILABLE ---
   // Хранилище файлов отказало или недоступно.

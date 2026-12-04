@@ -11,6 +11,9 @@ defmodule Kitsulan.Guilds.Permissions do
      (сначала их запреты, потом разрешения), затем сам участник. У канала без
      своих переопределений действуют переопределения его категории (Р34).
   4. Нет `view_channel` в канале — нет и остальных прав в нём.
+  5. В ветке (Р360) — права её канала, только вместо `send_messages` действует
+     `send_messages_in_threads`; приватную ветку видят её участники и модераторы
+     веток (`manage_threads`).
 
   Иерархия: роль сильнее, если её `position` больше. Управлять ролью или
   участником можно, только если своя высшая роль выше; владелец выше всех.
@@ -53,15 +56,21 @@ defmodule Kitsulan.Guilds.Permissions do
     # Релизы (Р307): публиковать и снимать с публикации в канале «Релизы».
     publish_files: 27,
     share_torrents: 28,
-    manage_webhooks: 29
+    manage_webhooks: 29,
+    # Ветки (Р360).
+    manage_threads: 30,
+    create_public_threads: 31,
+    create_private_threads: 32,
+    send_messages_in_threads: 33
   }
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)
 
   # Р36: открытая @everyone, как в Discord; с Ш4в — и реакции (Р75); с Ш7 — голосовая
-  # активность, камера и показ экрана (Р256).
+  # активность, камера и показ экрана (Р256); с Р360 — ветки, как у Fluxer.
   @default_everyone ~w(view_channel read_history send_messages attach_files create_invite
-                       change_nickname connect speak add_reactions use_vad video stream)a
+                       change_nickname connect speak add_reactions use_vad video stream
+                       create_public_threads create_private_threads send_messages_in_threads)a
 
   @owner_rank 1_000_000_000
 
@@ -92,9 +101,41 @@ defmodule Kitsulan.Guilds.Permissions do
     end
   end
 
-  @doc "Права участника в канале."
+  @doc "Права участника в канале или активной ветке (Р360)."
   @spec in_channel(State.t(), non_neg_integer(), non_neg_integer()) :: non_neg_integer()
   def in_channel(%State{} = state, user_id, channel_id) do
+    case Map.fetch(state.threads, channel_id) do
+      {:ok, thread} -> in_thread(state, user_id, thread)
+      :error -> in_plain_channel(state, user_id, channel_id)
+    end
+  end
+
+  @doc """
+  Права участника в ветке (Р360): права её канала, `send_messages` — по `send_messages_in_threads`.
+  Приватная ветка не видна тому, кто в ней не участник и не модератор веток.
+  """
+  @spec in_thread(State.t(), non_neg_integer(), Kitsulan.Threads.Thread.t()) :: non_neg_integer()
+  def in_thread(%State{} = state, user_id, thread) do
+    parent = in_plain_channel(state, user_id, thread.parent_id)
+    send = bit(:send_messages)
+
+    cond do
+      parent == 0 ->
+        0
+
+      thread.kind == :private and not Kitsulan.Threads.Thread.member?(thread, user_id) and
+          not has?(parent, :manage_threads) ->
+        0
+
+      has?(parent, :send_messages_in_threads) ->
+        parent ||| send
+
+      true ->
+        parent &&& bnot(send)
+    end
+  end
+
+  defp in_plain_channel(%State{} = state, user_id, channel_id) do
     member = Map.get(state.members, user_id)
     channel = Map.get(state.channels, channel_id)
 

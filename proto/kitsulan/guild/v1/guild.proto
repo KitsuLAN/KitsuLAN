@@ -67,6 +67,18 @@ enum Permission {
   // (`FollowChannel`, `ListChannelFollows`, `DeleteChannelFollow`), как у
   // Fluxer. У @everyone новой гильдии его нет.
   PERMISSION_MANAGE_WEBHOOKS = 29;
+  // Ветки (Р360, `thread.v1`), как у Fluxer. Модератор веток: архивирует,
+  // блокирует, переименовывает и удаляет чужие ветки, видит приватные, убирает
+  // участников. У @everyone новой гильдии его нет.
+  PERMISSION_MANAGE_THREADS = 30;
+  // Создать публичную ветку — и из сообщения (тогда нужно и чтение истории).
+  // Есть у @everyone новой гильдии.
+  PERMISSION_CREATE_PUBLIC_THREADS = 31;
+  // Создать приватную ветку. Есть у @everyone новой гильдии.
+  PERMISSION_CREATE_PRIVATE_THREADS = 32;
+  // Писать в ветках канала — вместо `PERMISSION_SEND_MESSAGES`. Есть у
+  // @everyone новой гильдии.
+  PERMISSION_SEND_MESSAGES_IN_THREADS = 33;
 }
 
 message Guild {

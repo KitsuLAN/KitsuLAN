@@ -113,7 +113,8 @@ defmodule KitsulanWeb.Gateway.Wire do
       online_count: snapshot.online_count,
       lobby_version: snapshot.lobby.version,
       lobby: if(with_lobby?, do: snapshot.lobby.page),
-      voice_states: Enum.map(snapshot.voice_states, &voice_state/1)
+      voice_states: Enum.map(snapshot.voice_states, &voice_state/1),
+      threads: Enum.map(snapshot.threads, &Proto.thread/1)
     }
   end
 
@@ -163,7 +164,18 @@ defmodule KitsulanWeb.Gateway.Wire do
         for id <- stream_ids do
           state = Map.get(states, id, %ChannelState{channel_id: id, pts: 0, last_message_id: 0})
           Proto.channel_state(state, guild_id)
-        end
+        end ++ Enum.map(snapshot.threads, &thread_state(&1, guild_id)),
+      threads: Enum.map(snapshot.threads, &Proto.thread/1)
+    }
+  end
+
+  # Голова потока ветки (Р360) — из её свежих счётчиков (`Kitsulan.Threads.with_counts/1`).
+  defp thread_state(%{thread: thread}, guild_id) do
+    %M.ChannelState{
+      guild_id: guild_id,
+      channel_id: thread.id,
+      pts: thread.pts,
+      last_message_id: thread.last_message_id
     }
   end
 
@@ -284,6 +296,62 @@ defmodule KitsulanWeb.Gateway.Wire do
        user_id: p.user_id,
        pinned_at_ms: Proto.to_ms(p.pinned_at),
        pts: p.pts
+     }}
+  end
+
+  # Ветки (Р360): ветка уже глазами получателя (`Kitsulan.Guilds.Fanout`).
+  def guild_event({:thread_created, view, newly}, guild_id, _viewer) do
+    {:thread_created,
+     %GW.ThreadCreated{
+       thread: Proto.thread(view),
+       state: thread_state(view, guild_id),
+       newly_created: newly
+     }}
+  end
+
+  def guild_event({:thread_updated, view}, _guild_id, _viewer),
+    do: {:thread_updated, %GW.ThreadUpdated{thread: Proto.thread(view)}}
+
+  def guild_event({:thread_deleted, thread}, guild_id, _viewer),
+    do:
+      {:thread_deleted,
+       %GW.ThreadDeleted{guild_id: guild_id, thread_id: thread.id, parent_id: thread.parent_id}}
+
+  def guild_event({:thread_member_updated, thread_id, user_id, member}, guild_id, _viewer) do
+    member =
+      if member,
+        do: Proto.thread_member(member),
+        else: %Kitsulan.Thread.V1.ThreadMember{thread_id: thread_id, user_id: user_id}
+
+    {:thread_member_updated, %GW.ThreadMemberUpdated{guild_id: guild_id, member: member}}
+  end
+
+  def guild_event({:thread_members_updated, thread_id, count, added, removed}, guild_id, _viewer) do
+    {:thread_members_updated,
+     %GW.ThreadMembersUpdated{
+       guild_id: guild_id,
+       thread_id: thread_id,
+       member_count: count,
+       added: Enum.map(added, &Proto.thread_member_entry/1),
+       removed_user_ids: removed
+     }}
+  end
+
+  def guild_event({:thread_list_sync, views}, guild_id, _viewer) do
+    {:thread_list_sync,
+     %GW.ThreadListSync{
+       guild_id: guild_id,
+       threads: Enum.map(views, &Proto.thread/1),
+       states: Enum.map(views, &thread_state(&1, guild_id))
+     }}
+  end
+
+  def guild_event({:thread_member_list, thread_id, members}, guild_id, _viewer) do
+    {:thread_member_list,
+     %GW.ThreadMemberList{
+       guild_id: guild_id,
+       thread_id: thread_id,
+       members: Enum.map(members, &Proto.thread_member_entry/1)
      }}
   end
 

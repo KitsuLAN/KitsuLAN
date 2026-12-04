@@ -18,6 +18,7 @@ import {ATTACHMENT_URL_REFRESH_MARGIN_MS} from '@app/features/messaging/utils/At
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import type {GatewayCustomStatusPayload} from '@app/features/user/state/CustomStatus';
 import {parseStreamKey} from '@app/features/voice/components/StreamKeys';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {showNewLogin} from '@app/kitsulan/auth/NewLoginNotice';
 import {DeferredEmits} from '@app/kitsulan/gateway/DeferredEmits';
 import {type CoreEvent, createGatewayCore, type GatewayCore} from '@app/kitsulan/gateway/GatewayCoreModule';
@@ -51,6 +52,7 @@ import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi
 import {type AttachmentTicket, AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
 import {attachmentNamespace} from '@kitsulan/files/src/KitsunebiUrl';
 import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
+import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 import {
 	ClientFrameSchema,
 	type Event,
@@ -227,6 +229,8 @@ export class KitsulanGatewaySocket
 	private consecutiveFailures = 0;
 	/** На список какого канала гильдии подписано ядро: у ядра подписка одна на гильдию (Р76). */
 	private readonly memberLists = new Map<string, string>();
+	/** Подписка ядра на ветки по гильдиям (Р360): Fluxer шлёт её частями, ядру — целиком. */
+	private readonly threadSubs = new Map<string, {active: boolean; lists: ReadonlyArray<string>}>();
 	/** Гильдия последнего входа в голос — для выхода без гильдии. */
 	private voiceGuildId: string | null = null;
 	/** Канал, куда ушёл последний вход: кадр с другим каналом — снова вход, ему нужен блок журнала (Ш7д). */
@@ -340,6 +344,10 @@ export class KitsulanGatewaySocket
 
 	guildOf(channelId: bigint): bigint | undefined {
 		return this.mirror.guildOf(channelId);
+	}
+
+	threadObserved(thread: Thread): void {
+		this.mirror.observeThread(thread);
 	}
 
 	translateContext(): TranslateContext {
@@ -469,8 +477,9 @@ export class KitsulanGatewaySocket
 	}
 
 	/**
-	 * Из подписки Fluxer у ядра есть слежка за присутствием (`members`) и список участников канала
-	 * (`member_list_channels`, Р76). Остальное (ветки, фокус, `sync`) ядру не нужно.
+	 * Из подписки Fluxer у ядра есть слежка за присутствием (`members`), список участников канала
+	 * (`member_list_channels`, Р76) и ветки (`threads`, `thread_member_lists`, Р360). Остальное (фокус,
+	 * `sync`) ядру не нужно.
 	 */
 	updateGuildSubscriptions(params: {subscriptions: GatewayGuildSubscriptions}): void {
 		if (!this.isConnected()) return;
@@ -484,7 +493,28 @@ export class KitsulanGatewaySocket
 			if (subscription.member_list_channels !== undefined) {
 				this.subscribeMemberList(guildId, subscription.member_list_channels);
 			}
+			if (
+				KitsulanCapabilities.threads &&
+				(subscription.threads !== undefined || subscription.thread_member_lists !== undefined)
+			) {
+				this.subscribeThreads(guildId, subscription.threads, subscription.thread_member_lists);
+			}
 		}
+	}
+
+	/** Ветки гильдии (Р360): незаданная часть подписки Fluxer остаётся прежней; ядру — подписка целиком. */
+	private subscribeThreads(guildId: string, active: boolean | undefined, lists: ReadonlyArray<string> | undefined): void {
+		const current = this.threadSubs.get(guildId) ?? {active: false, lists: []};
+		const next = {active: active ?? current.active, lists: lists ?? current.lists};
+		if (next.active === current.active && next.lists.join() === current.lists.join() && this.threadSubs.has(guildId)) {
+			return;
+		}
+		if (!next.active && next.lists.length === 0) this.threadSubs.delete(guildId);
+		else this.threadSubs.set(guildId, next);
+		this.send({
+			case: 'subscribeThreads',
+			value: {guildId: snowflake(guildId), active: next.active, memberListThreadIds: next.lists.map(snowflake)},
+		});
 	}
 
 	/**
@@ -641,6 +671,7 @@ export class KitsulanGatewaySocket
 		this.core = null;
 		// Подписки помнило ядро; новое начнёт с чистого листа, Fluxer подпишется заново.
 		this.memberLists.clear();
+		this.threadSubs.clear();
 		// Очередь мутаций была в ядре: ждущим — отказ, как при обрыве вызова.
 		for (const pending of this.mutations.values()) {
 			pending.reject(new ConnectError('Нет соединения с сервером', Code.Unavailable));

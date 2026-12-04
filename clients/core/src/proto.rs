@@ -60,6 +60,11 @@ pub mod kitsulan {
             package!("kitsulan.settings.v1.rs");
         }
     }
+    pub mod thread {
+        pub mod v1 {
+            package!("kitsulan.thread.v1.rs");
+        }
+    }
 }
 
 pub use kitsulan::common::v1 as common;
