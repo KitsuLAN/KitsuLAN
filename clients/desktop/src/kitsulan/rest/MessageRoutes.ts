@@ -170,6 +170,46 @@ function sendBody(request: BridgeRequest): ReturnType<typeof readMultipart> {
 	return {body, files: []};
 }
 
+/** `message_reference` Fluxer: ответ или пересылка (`type` FORWARD) с выбором медиа. */
+interface Reference {
+	readonly message_id?: unknown;
+	readonly channel_id?: unknown;
+	readonly type?: unknown;
+	readonly attachment_ids?: unknown;
+	readonly embed_indices?: unknown;
+}
+
+function listOf(request: BridgeRequest, value: unknown, name: string): Array<unknown> {
+	if (value === undefined || value === null) return [];
+	if (!Array.isArray(value)) throw invalidField(request, name);
+	return value;
+}
+
+/**
+ * Пересылка (Р351) — ядру `SendMessage.forward`; комментарий Fluxer шлёт отдельным сообщением. Выбор
+ * медиа (просмотр картинки → «Переслать») — id вложений и номера превью, как Fluxer их показывает. Id
+ * вложения у ядра — id сообщения + номер (`translate/Message`); превью ядро выбирает по адресу ссылки:
+ * адреса — из сообщения в окне Fluxer, у пересылки — из её снимка.
+ */
+function forwardOf(request: BridgeRequest, reference: Reference) {
+	const channelId = snowflake(reference.channel_id);
+	const messageId = snowflake(reference.message_id);
+	const attachmentIds = listOf(request, reference.attachment_ids, 'message_reference.attachment_ids');
+	const embedIndices = listOf(request, reference.embed_indices, 'message_reference.embed_indices');
+	const known = embedIndices.length > 0 ? knownMessage(id(channelId), id(messageId)) : undefined;
+	const shown = known?.message_snapshots?.[0]?.embeds ?? known?.embeds ?? [];
+	return {
+		channelId,
+		messageId,
+		attachmentIndices: attachmentIds.map((attachmentId) => Number(snowflake(attachmentId) - messageId)),
+		embedUrls: embedIndices.map((index) => {
+			const url = typeof index === 'number' ? shown[index]?.url : undefined;
+			if (url === undefined) throw invalidField(request, 'message_reference.embed_indices');
+			return url;
+		}),
+	};
+}
+
 /**
  * Личный канал: ядро отказывает, если общих гильдий нет или кто-то кого-то заблокировал, и не
  * говорит, что именно (Р50). Fluxer на этот код показывает «сообщение не доставлено».
@@ -318,13 +358,13 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	 * Nonce ядра — ключ идемпотентности навсегда, поэтому свой и случайный: nonce Fluxer точен до
 	 * миллисекунды. Повтор с тем же nonce Fluxer получает тот же свой (`outgoingNonce`).
 	 * Стикеры, TTS, флаги и allowed_mentions ядро не знает — не передаются; у вложений — спойлер и
-	 * описание.
+	 * описание. Пересылка (Р351) — `message_reference` FORWARD → `forward` (`forwardOf`).
 	 */
 	route('POST', '/channels/:channel_id/messages', async (request) => {
 		const target = channelTarget(request);
 		const {body, files} = sendBody(request);
-		const reference = field(body, 'message_reference') as {message_id?: unknown; type?: unknown} | undefined;
-		if (reference?.type === MessageReferenceTypes.FORWARD) throw notYet(request, 'Пересылка появится позже');
+		const reference = field(body, 'message_reference') as Reference | undefined;
+		const forward = reference?.type === MessageReferenceTypes.FORWARD ? forwardOf(request, reference) : undefined;
 		const content = field(body, 'content');
 		const nonce = field(body, 'nonce');
 		// Билет — вместе с загрузкой: событие о новом сообщении может прийти раньше ответа команды.
@@ -340,8 +380,9 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 				channelId: target.channelId,
 				content: typeof content === 'string' ? content : '',
 				nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
-				replyToId: snowflake(reference?.message_id),
+				replyToId: forward === undefined ? snowflake(reference?.message_id) : 0n,
 				attachments,
+				forward,
 				// Стикеры (Р292): до трёх из сообществ, где автор состоит, — проверит ядро.
 				stickerIds: stickerIdsOf(request, field(body, 'sticker_ids')),
 			},

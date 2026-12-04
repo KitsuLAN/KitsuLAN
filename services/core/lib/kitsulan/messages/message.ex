@@ -58,6 +58,12 @@ defmodule Kitsulan.Messages.Message do
     # "manifest" (hex), "file_count", "size", "namespace", "superseded", "withdrawn".
     field :release, :map
 
+    # Пересылка (Р351, `Kitsulan.Messages.Forward`): снимок пересланного — строковые ключи "guild_id",
+    # "channel_id", "message_id" (что переслали), "created_at", "edited_at" (мс; 0 — не правлено),
+    # "content", "mention_user_ids", "mention_role_ids", "stickers", "embeds" — как у сообщения; файлы
+    # снимка — вложения самой пересылки. nil — не пересылка.
+    field :forward, :map
+
     # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`). По вложениям — ставит функция
     # отправки (вложения в своей таблице и потом не меняются, Р311); остальные — вычисляемые колонки
     # базы из закрепа, стикеров, превью и текста. Ядро читает только «есть файл» — для превью ответа.

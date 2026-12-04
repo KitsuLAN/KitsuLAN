@@ -15,7 +15,8 @@ defmodule Kitsulan.Messages.Attachments do
   @spec edit(Message.t(), non_neg_integer(), binary(), changes()) ::
           :unchanged | {:changed, Message.t(), pos_integer()} | {:error, Error.t()}
   def edit(%Message{} = message, index, blake3, changes) do
-    with {:ok, file} <- at(message, index, blake3),
+    with :ok <- Store.not_forward(message),
+         {:ok, file} <- at(message, index, blake3),
          {:ok, wanted} <- wanted(changes) do
       current = %{
         "spoiler" => file["spoiler"] == true,

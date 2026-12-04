@@ -160,6 +160,33 @@ defmodule Kitsulan.Message.V1.Message do
   field :call, 18, type: Kitsulan.Message.V1.CallInfo
   field :stickers, 19, repeated: true, type: Kitsulan.Message.V1.MessageSticker
   field :release, 20, type: Kitsulan.Message.V1.ReleaseInfo
+  field :forward, 21, type: Kitsulan.Message.V1.ForwardedMessage
+end
+
+defmodule Kitsulan.Message.V1.ForwardedMessage do
+  @moduledoc """
+  Пересланное сообщение (Р351) — снимок на момент пересылки: правка и удаление
+  исходного его не меняют. Упоминания в снимке никого не уведомляют. Файлы и
+  картинки превью снимка — копии в неймспейсе канала пересылки: их открывает
+  билет этого канала (`GetAttachmentTicket`).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ForwardedMessage",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
+  field :created_at_ms, 4, type: :int64, json_name: "createdAtMs"
+  field :edited_at_ms, 5, type: :int64, json_name: "editedAtMs"
+  field :content, 6, type: :string
+  field :mention_user_ids, 7, repeated: true, type: :fixed64, json_name: "mentionUserIds"
+  field :mention_role_ids, 8, repeated: true, type: :fixed64, json_name: "mentionRoleIds"
+  field :attachments, 9, repeated: true, type: Kitsulan.Message.V1.Attachment
+  field :embeds, 10, repeated: true, type: Kitsulan.Message.V1.Embed
+  field :stickers, 11, repeated: true, type: Kitsulan.Message.V1.MessageSticker
 end
 
 defmodule Kitsulan.Message.V1.ReleaseInfo do
@@ -348,6 +375,29 @@ defmodule Kitsulan.Message.V1.SendMessageRequest do
   field :reply_to_id, 5, type: :fixed64, json_name: "replyToId"
   field :attachments, 6, repeated: true, type: Kitsulan.Message.V1.AttachmentRef
   field :sticker_ids, 7, repeated: true, type: :fixed64, json_name: "stickerIds"
+  field :forward, 8, type: Kitsulan.Message.V1.ForwardRef
+end
+
+defmodule Kitsulan.Message.V1.ForwardRef do
+  @moduledoc """
+  Что переслать (Р351). Исходное — обычное сообщение или пересылка (звонок и
+  версию релиза — нет, INVALID_ARGUMENT) в канале, который человек читает
+  (`view_channel` и `read_history`). В канале пересылки — `send_messages`, с
+  файлами — и `attach_files`; из канала 18+ — только в канал 18+
+  (PERMISSION_DENIED). Файлы снимка ядро копирует в неймспейс канала
+  пересылки; копию большого файла узел уже отпустил — FAILED_PRECONDITION
+  `ERROR_REASON_NODE_COPY_GONE`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ForwardRef",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :attachment_indices, 3, repeated: true, type: :uint32, json_name: "attachmentIndices"
+  field :embed_urls, 4, repeated: true, type: :string, json_name: "embedUrls"
 end
 
 defmodule Kitsulan.Message.V1.SendMessageResponse do

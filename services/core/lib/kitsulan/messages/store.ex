@@ -63,6 +63,13 @@ defmodule Kitsulan.Messages.Store do
     end
   end
 
+  @doc "Пересылку (Р351) не правят — ни текст, ни вложения: снимок неизменен, своего у неё нет."
+  @spec not_forward(Message.t()) :: :ok | {:error, Error.t()}
+  def not_forward(%Message{forward: %{}}),
+    do: {:error, Error.new(:permission_denied, "пересылку не правят")}
+
+  def not_forward(%Message{}), do: :ok
+
   def fetch(channel_id, message_id) do
     case Repo.get_by(Message, channel_id: channel_id, id: message_id) do
       %Message{} = message -> {:ok, message}
@@ -114,7 +121,7 @@ defmodule Kitsulan.Messages.Store do
       ]
     } =
       Repo.query!(
-        "SELECT * FROM send_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
+        "SELECT * FROM send_message($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
         [
           channel_id,
           guild_id,
@@ -132,7 +139,8 @@ defmodule Kitsulan.Messages.Store do
           message.release,
           message.call_participant_ids,
           notified,
-          reads
+          reads,
+          message.forward
         ]
       )
 
@@ -589,10 +597,11 @@ defmodule Kitsulan.Messages.Store do
     end
   end
 
-  @doc "Авторы, упомянутые и авторы ответов пачки."
+  @doc "Авторы, упомянутые (и в снимках пересылок, Р351) и авторы ответов пачки."
   def user_ids(messages, replies) do
     (Enum.map(messages, & &1.author_id) ++
        Enum.flat_map(messages, & &1.mention_user_ids) ++
+       Enum.flat_map(messages, &forward_mentions/1) ++
        Enum.map(Map.values(replies), & &1.author_id))
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
@@ -620,6 +629,9 @@ defmodule Kitsulan.Messages.Store do
     )
     |> Map.values()
   end
+
+  defp forward_mentions(%{forward: %{"mention_user_ids" => ids}}) when is_list(ids), do: ids
+  defp forward_mentions(_message), do: []
 
   defp held_until(%{"node_until" => unix}) when is_integer(unix), do: DateTime.from_unix!(unix)
   defp held_until(_file), do: nil

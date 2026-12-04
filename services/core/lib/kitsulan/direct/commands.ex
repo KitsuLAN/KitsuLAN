@@ -53,7 +53,8 @@ defmodule Kitsulan.Direct.Commands do
           reply_to_id: attrs.reply_to_id,
           nonce: attrs.nonce,
           attachments: Map.get(attrs, :attachments, []),
-          stickers: Map.get(attrs, :stickers, [])
+          stickers: Map.get(attrs, :stickers, []),
+          forward: Map.get(attrs, :forward)
         },
         nil,
         %{peer.user_id => peer}
@@ -78,6 +79,7 @@ defmodule Kitsulan.Direct.Commands do
          {:ok, message} <- Store.fetch(state.channel_id, message_id),
          :ok <- own(message, actor, "править можно только своё"),
          :ok <- not_call(message, "звонок не правится"),
+         :ok <- Store.not_forward(message),
          {:ok, content} <- Store.check_content(content, actor) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
@@ -309,7 +311,9 @@ defmodule Kitsulan.Direct.Commands do
 
   # Со вложениями (Ш6а) или стикерами (Р292) текст не обязателен.
   defp payload?(attrs),
-    do: Map.get(attrs, :attachments, []) != [] or Map.get(attrs, :stickers, []) != []
+    do:
+      Map.get(attrs, :attachments, []) != [] or Map.get(attrs, :stickers, []) != [] or
+        Map.get(attrs, :forward) != nil
 
   # --- Внутреннее ---
 

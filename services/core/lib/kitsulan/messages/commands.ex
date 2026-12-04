@@ -84,6 +84,7 @@ defmodule Kitsulan.Messages.Commands do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <- not_release(message, "версия релиза не правится"),
+         :ok <- Store.not_forward(message),
          :ok <-
            if(message.author_id == actor,
              do: :ok,
@@ -308,7 +309,8 @@ defmodule Kitsulan.Messages.Commands do
           mention_everyone: mentions.everyone,
           nonce: attrs.nonce,
           attachments: Map.get(attrs, :attachments, []),
-          stickers: Map.get(attrs, :stickers, [])
+          stickers: Map.get(attrs, :stickers, []),
+          forward: Map.get(attrs, :forward)
         },
         state.guild.id,
         Map.new(recipients, &{&1, state.members[&1]})
@@ -491,7 +493,9 @@ defmodule Kitsulan.Messages.Commands do
     }
   end
 
-  # Со вложениями (Ш6а) или стикерами (Р292) текст не обязателен.
+  # Со вложениями (Ш6а), стикерами (Р292) и у пересылки (Р351) текст не обязателен.
   defp payload?(attrs),
-    do: Map.get(attrs, :attachments, []) != [] or Map.get(attrs, :stickers, []) != []
+    do:
+      Map.get(attrs, :attachments, []) != [] or Map.get(attrs, :stickers, []) != [] or
+        Map.get(attrs, :forward) != nil
 end

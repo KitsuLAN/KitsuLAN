@@ -6,8 +6,8 @@ defmodule Kitsulan.Messages.Search do
   - **Где.** Только каналы, где у человека есть `view_channel` и `read_history` (права считает процесс
     сообщества), и его личные каналы; каналы 18+ — по просьбе клиента. Область — канал, сообщество,
     личные, все сообщества или всё.
-  - **Слова.** Текст — сообщение и, у версии релиза, название, версия, заметки
-    (`messages_search_text`), в индексе — дважды: русским и английским стеммером. Каждая часть
+  - **Слова.** Текст — сообщение, у версии релиза — название, версия, заметки, у пересылки (Р351) — текст
+    снимка (`messages_search_text`), в индексе — дважды: русским и английским стеммером. Каждая часть
     каждого слова ищется словоформами или как часть слова в словаре индекса: от трёх букв — где
     угодно в слове (`sunebi` — kitsunebi), короче — с начала (`за` — «загружаем»). Все слова должны
     найтись. Фразы — слова подряд, словоформами.
@@ -232,21 +232,24 @@ defmodule Kitsulan.Messages.Search do
     dynamic(
       [m],
       fragment(
-        "messages_search_text(?, ?)::pdb.alias('search_ru') &&& ?",
+        "messages_search_text(?, ?, ?)::pdb.alias('search_ru') &&& ?",
         m.content,
         m.release,
+        m.forward,
         ^token
       ) or
         fragment(
-          "messages_search_text(?, ?)::pdb.alias('search_en') &&& ?",
+          "messages_search_text(?, ?, ?)::pdb.alias('search_en') &&& ?",
           m.content,
           m.release,
+          m.forward,
           ^token
         ) or
         fragment(
-          "messages_search_text(?, ?)::pdb.alias('search_ru') @@@ pdb.regex(?)",
+          "messages_search_text(?, ?, ?)::pdb.alias('search_ru') @@@ pdb.regex(?)",
           m.content,
           m.release,
+          m.forward,
           ^pattern
         )
     )
@@ -260,15 +263,17 @@ defmodule Kitsulan.Messages.Search do
           [m],
           ^acc and
             (fragment(
-               "messages_search_text(?, ?)::pdb.alias('search_ru') ### ?",
+               "messages_search_text(?, ?, ?)::pdb.alias('search_ru') ### ?",
                m.content,
                m.release,
+               m.forward,
                ^phrase
              ) or
                fragment(
-                 "messages_search_text(?, ?)::pdb.alias('search_en') ### ?",
+                 "messages_search_text(?, ?, ?)::pdb.alias('search_en') ### ?",
                  m.content,
                  m.release,
+                 m.forward,
                  ^phrase
                ))
         )

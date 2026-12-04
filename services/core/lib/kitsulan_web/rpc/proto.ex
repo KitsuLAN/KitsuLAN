@@ -385,22 +385,45 @@ defmodule KitsulanWeb.Rpc.Proto do
       nonce: if(message.author_id == viewer_id, do: message.nonce, else: 0),
       reactions: reactions(message, viewer_id),
       pinned_at_ms: to_ms(message.pinned_at),
-      attachments: Enum.map(message.attachments, &attachment/1),
+      # Файлы пересылки (Р351) — файлы её снимка.
+      attachments:
+        if(message.forward, do: [], else: Enum.map(message.attachments, &attachment/1)),
       embeds: Enum.map(message.embeds, &embed/1),
       embeds_suppressed: message.embeds_suppressed,
       kind: message_kind(message.kind),
       call: call_info(message),
       release: release_info(message),
-      stickers:
-        for s <- message.stickers do
-          %Kitsulan.Message.V1.MessageSticker{
-            sticker_id: s["id"],
-            name: s["name"],
-            animated: s["animated"] == true
-          }
-        end
+      stickers: Enum.map(message.stickers, &sticker/1),
+      forward: forwarded(message)
     }
   end
+
+  defp sticker(s) do
+    %Kitsulan.Message.V1.MessageSticker{
+      sticker_id: s["id"],
+      name: s["name"],
+      animated: s["animated"] == true
+    }
+  end
+
+  # Снимок пересланного (Р351); вложения — копии файлов снимка, вложения самой пересылки.
+  defp forwarded(%{forward: %{} = f} = message) do
+    %Kitsulan.Message.V1.ForwardedMessage{
+      guild_id: f["guild_id"] || 0,
+      channel_id: f["channel_id"],
+      message_id: f["message_id"],
+      created_at_ms: f["created_at"] || 0,
+      edited_at_ms: f["edited_at"] || 0,
+      content: f["content"] || "",
+      mention_user_ids: f["mention_user_ids"] || [],
+      mention_role_ids: f["mention_role_ids"] || [],
+      attachments: Enum.map(message.attachments, &attachment/1),
+      embeds: Enum.map(f["embeds"] || [], &embed/1),
+      stickers: Enum.map(f["stickers"] || [], &sticker/1)
+    }
+  end
+
+  defp forwarded(_message), do: nil
 
   # Сообщение-звонок в личном канале (Р284).
   defp message_kind(:call), do: :MESSAGE_KIND_CALL
@@ -507,11 +530,17 @@ defmodule KitsulanWeb.Rpc.Proto do
         %Kitsulan.Message.V1.ReplyPreview{
           message_id: id,
           author_id: reply.author_id || 0,
-          content_preview: String.slice(reply.content, 0, 100),
+          content_preview: String.slice(reply_text(reply), 0, 100),
           has_attachments: reply.has_file
         }
     end
   end
+
+  # У пересылки (Р351) своего текста нет — текст снимка.
+  defp reply_text(%{content: "", forward: %{"content" => content}}) when is_binary(content),
+    do: content
+
+  defp reply_text(reply), do: reply.content || ""
 
   def channel_state(state, guild_id) do
     %Kitsulan.Message.V1.ChannelState{

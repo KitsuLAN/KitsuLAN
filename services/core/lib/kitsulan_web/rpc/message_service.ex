@@ -5,6 +5,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   alias Kitsulan.{Error, Files, Instance, Messages, Repo}
   alias Kitsulan.Files.{Holds, Placement}
+  alias Kitsulan.Messages.Forward
   alias Kitsulan.Message.V1, as: V1
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Rpc.Proto
@@ -279,6 +280,30 @@ defmodule KitsulanWeb.Rpc.MessageService do
   # Ссылки на вложения ставятся до процесса гильдии: сетевой запрос в Kitsunebi
   # не должен задерживать её команды. Отправка не удалась — ссылки снимаются
   # через очередь (Р205).
+  def send_message(%V1.SendMessageRequest{forward: %V1.ForwardRef{} = forward} = r, ctx) do
+    with :ok <- forward_alone(r),
+         {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, prepared} <-
+           Forward.prepare(ctx.user.id, forward_ref(forward), guild_id, r.channel_id),
+         {:ok, attachments} <- attach(prepared.files, ctx.user, guild_id, r.channel_id),
+         :ok <- send_quota(ctx.user, guild_id, attachments),
+         {:ok, snapshot, images} <-
+           prepared.forward
+           |> Forward.copy_images(Files.namespace(guild_id, r.channel_id))
+           |> release_on_error(attachments) do
+      attrs = %{
+        content: "",
+        nonce: r.nonce,
+        reply_to_id: 0,
+        attachments: attachments,
+        stickers: [],
+        forward: snapshot
+      }
+
+      deliver(guild_id, ctx, r.channel_id, attrs, attachments ++ images)
+    end
+  end
+
   def send_message(%V1.SendMessageRequest{} = r, ctx) do
     refs =
       for a <- r.attachments,
@@ -301,20 +326,50 @@ defmodule KitsulanWeb.Rpc.MessageService do
         stickers: stickers
       }
 
-      case Messages.send_message(guild_id, ctx.user.id, r.channel_id, attrs) do
-        {:ok, %{message: message, pts: pts} = result} ->
-          {:ok,
-           %V1.SendMessageResponse{
-             message: Proto.message(message, guild_id, ctx.user.id, replies(result)),
-             pts: pts
-           }}
-
-        {:error, _} = error ->
-          if attachments != [], do: Repo.transaction(fn -> Files.release!(attachments) end)
-          error
-      end
+      deliver(guild_id, ctx, r.channel_id, attrs, attachments)
     end
   end
+
+  # `files` — на что ядро уже поставило ссылки: отправка не удалась — снимаются.
+  defp deliver(guild_id, ctx, channel_id, attrs, files) do
+    case Messages.send_message(guild_id, ctx.user.id, channel_id, attrs) do
+      {:ok, %{message: message, pts: pts} = result} ->
+        {:ok,
+         %V1.SendMessageResponse{
+           message: Proto.message(message, guild_id, ctx.user.id, replies(result)),
+           pts: pts
+         }}
+
+      {:error, _} = error ->
+        if files != [], do: Repo.transaction(fn -> Files.release!(files) end)
+        error
+    end
+  end
+
+  # Пересылка (Р351) — только снимок: комментарий к ней — отдельным сообщением.
+  defp forward_alone(r) do
+    if String.trim(r.content) == "" and r.attachments == [] and r.sticker_ids == [] and
+         r.reply_to_id == 0,
+       do: :ok,
+       else:
+         {:error,
+          Error.invalid("forward", "с пересылкой нет текста, вложений, стикеров и ответа")}
+  end
+
+  defp forward_ref(%V1.ForwardRef{} = f),
+    do: %{
+      channel_id: f.channel_id,
+      message_id: f.message_id,
+      attachment_indices: f.attachment_indices,
+      embed_urls: f.embed_urls
+    }
+
+  defp release_on_error({:error, _} = error, attachments) do
+    if attachments != [], do: Repo.transaction(fn -> Files.release!(attachments) end)
+    error
+  end
+
+  defp release_on_error(ok, _attachments), do: ok
 
   # Без вложений — ни лимитов, ни правил размещения (Р311: ни чтения, ни вызова процесса сообщества).
   defp attach([], _user, _guild_id, _channel_id), do: {:ok, []}
