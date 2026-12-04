@@ -27,6 +27,7 @@ import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useRef} from 'react';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 const SHARE_YOUR_THEME_DESCRIPTOR = msg({
 	message: 'Share your theme',
@@ -185,20 +186,23 @@ export const ShareAndBackUpSection: React.FC = observer(() => {
 			data-flx="theme-settings.share-and-back-up-section.share-and-back-up"
 		>
 			<div className={styles.list} data-flx="theme-settings.share-and-back-up-section.list">
-				<ActionRow
-					title={i18n._(SHARE_YOUR_THEME_DESCRIPTOR)}
-					description={i18n._(SHARE_YOUR_THEME_DESCRIPTION_DESCRIPTOR)}
-					data-flx="theme-settings.share-and-back-up-section.action-row"
-				>
-					<Button
-						variant="secondary"
-						small
-						onClick={handleShare}
-						data-flx="theme-settings.share-and-back-up-section.button.share"
+				{/* KitsuLAN: публикации тем у ядра нет (Capabilities.themeSharing, Р350); экспорт файлом — ниже. */}
+				{KitsulanCapabilities.themeSharing && (
+					<ActionRow
+						title={i18n._(SHARE_YOUR_THEME_DESCRIPTOR)}
+						description={i18n._(SHARE_YOUR_THEME_DESCRIPTION_DESCRIPTOR)}
+						data-flx="theme-settings.share-and-back-up-section.action-row"
 					>
-						<Trans>Share theme</Trans>
-					</Button>
-				</ActionRow>
+						<Button
+							variant="secondary"
+							small
+							onClick={handleShare}
+							data-flx="theme-settings.share-and-back-up-section.button.share"
+						>
+							<Trans>Share theme</Trans>
+						</Button>
+					</ActionRow>
+				)}
 				<ActionRow
 					title={i18n._(EXPORT_LIBRARY_DESCRIPTOR)}
 					description={i18n._(EXPORT_LIBRARY_DESCRIPTION_DESCRIPTOR)}

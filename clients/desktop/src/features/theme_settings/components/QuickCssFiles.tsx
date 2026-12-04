@@ -59,6 +59,7 @@ import {
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 const QUICK_CSS_WRITE_DELAY_MS = 200;
 const QUICK_CSS_WRITE_DELAY_STEP_MS = 100;
@@ -362,13 +363,16 @@ const QuickCssFile: React.FC<QuickCssFileProps> = observer(({filePicker, target,
 					>
 						<Trans>Copy</Trans>
 					</MenuItem>
-					<MenuItem
-						icon={menuIcon(ShareNetworkIcon)}
-						onClick={select(handleShare)}
-						data-flx="theme-settings.quick-css-files.quick-css-file.menu-share"
-					>
-						<Trans>Share</Trans>
-					</MenuItem>
+					{/* KitsuLAN: публикации тем у ядра нет (Capabilities.themeSharing, Р350). */}
+					{KitsulanCapabilities.themeSharing && (
+						<MenuItem
+							icon={menuIcon(ShareNetworkIcon)}
+							onClick={select(handleShare)}
+							data-flx="theme-settings.quick-css-files.quick-css-file.menu-share"
+						>
+							<Trans>Share</Trans>
+						</MenuItem>
+					)}
 				</MenuGroup>
 				<MenuGroup data-flx="theme-settings.quick-css-files.quick-css-file.menu-reset">
 					<MenuItem

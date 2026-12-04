@@ -86,6 +86,7 @@ import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useEffect, useMemo} from 'react';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 const RELEASE_DELAY_DESCRIPTION_DESCRIPTOR = msg({
 	message: 'Keep transmitting briefly after release.',
@@ -736,12 +737,15 @@ export const VoiceTab: React.FC<VoiceTabProps> = observer(({voiceSettings}) => {
 					data-flx="user.voice-tab.mic-test-section"
 				/>
 			</SettingsTabSection>
-			<SettingsTabSection
-				title={i18n._(ENTRANCE_SOUND_DESCRIPTOR)}
-				data-flx="user.voice-tab.entrance-sound-section-wrapper"
-			>
-				<EntranceSoundSection data-flx="user.voice-tab.entrance-sound-section" />
-			</SettingsTabSection>
+			{/* KitsuLAN: звуков входа у ядра нет (Capabilities.entranceSounds, Р350). */}
+			{KitsulanCapabilities.entranceSounds && (
+				<SettingsTabSection
+					title={i18n._(ENTRANCE_SOUND_DESCRIPTOR)}
+					data-flx="user.voice-tab.entrance-sound-section-wrapper"
+				>
+					<EntranceSoundSection data-flx="user.voice-tab.entrance-sound-section" />
+				</SettingsTabSection>
+			)}
 			<SettingsTabSection title={<Trans>Voice channels</Trans>} data-flx="user.voice-tab.voice-channels-section">
 				<Switch
 					label={<Trans>Show connection IDs</Trans>}
