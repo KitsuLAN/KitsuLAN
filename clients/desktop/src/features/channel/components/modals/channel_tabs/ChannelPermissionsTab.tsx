@@ -597,6 +597,7 @@ const ChannelPermissionsTab: React.FC<{channelId: string}> = observer(({channelI
 		return (
 			<ChannelPermissionsSidebar
 				guildId={guild.id}
+				channelId={channel.id}
 				overwritesWithUpdates={overwritesWithUpdates}
 				selectedOverwriteId={selectedOverwriteId}
 				canManageChannels={canManageChannels}

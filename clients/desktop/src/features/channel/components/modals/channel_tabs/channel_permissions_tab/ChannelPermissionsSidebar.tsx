@@ -6,14 +6,17 @@ import {OverwriteItem} from '@app/features/channel/components/modals/channel_tab
 import type {PermissionOverwrite} from '@app/features/channel/components/modals/channel_tabs/channel_permissions_tab/shared';
 import {Button} from '@app/features/ui/button/Button';
 import type {User} from '@app/features/user/models/User';
+import {CHECK_MEMBER, openExplainPermissionsModal} from '@app/kitsulan/permissions/ExplainPermissionsModal';
 import {type FloatingContext, FloatingFocusManager} from '@floating-ui/react';
-import {Trans} from '@lingui/react/macro';
-import {PlusIcon} from '@phosphor-icons/react';
+import {Trans, useLingui} from '@lingui/react/macro';
+import {PlusIcon, UserCircleCheckIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 
 interface ChannelPermissionsSidebarProps {
 	guildId: string;
+	// KitsuLAN: канал — для «Проверить участника» (Р361).
+	channelId: string;
 	overwritesWithUpdates: Array<PermissionOverwrite>;
 	selectedOverwriteId: string | null;
 	canManageChannels: boolean;
@@ -40,6 +43,7 @@ interface ChannelPermissionsSidebarProps {
 export const ChannelPermissionsSidebar: React.FC<ChannelPermissionsSidebarProps> = observer(
 	({
 		guildId,
+		channelId,
 		overwritesWithUpdates,
 		selectedOverwriteId,
 		canManageChannels,
@@ -62,6 +66,7 @@ export const ChannelPermissionsSidebar: React.FC<ChannelPermissionsSidebarProps>
 		getOverwriteColor,
 		getOverwriteUser,
 	}) => {
+		const {i18n} = useLingui();
 		return (
 			<div data-flx="channel.channel-tabs.channel-permissions-tab.sidebar-content.div">
 				<div
@@ -92,6 +97,17 @@ export const ChannelPermissionsSidebar: React.FC<ChannelPermissionsSidebarProps>
 						data-flx="channel.channel-tabs.channel-permissions-tab.sidebar-content.button.set-is-add-override-open"
 					>
 						<Trans>Add override</Trans>
+					</Button>
+				</div>
+				{/* KitsuLAN: «почему нет права» (Р361) — свои права каждому, чужие — с «Управлять ролями». */}
+				<div style={{padding: '0 8px 8px 8px'}}>
+					<Button
+						variant="secondary"
+						small={true}
+						leftIcon={<UserCircleCheckIcon size={18} weight="bold" />}
+						onClick={() => openExplainPermissionsModal({guildId, channelId, canCheckOthers: canManageRoles})}
+					>
+						{i18n._(CHECK_MEMBER)}
 					</Button>
 				</div>
 				{isAddOverrideOpen && (

@@ -40725,3 +40725,98 @@ msgstr "This channel does not follow any announcement channels yet. To follow on
 #: src/features/channel/components/modals/ChannelFollowModal.tsx
 msgid "Choose where its published messages should go. You can unfollow any time in the settings of that channel → Webhooks."
 msgstr "Choose where its published messages should go. You can unfollow any time in the settings of that channel → Webhooks."
+
+#. Button and dialog title on the channel permissions tab (KitsuLAN): shows why a member has or lacks each permission.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Check a member"
+msgstr "Check a member"
+
+#. Description in the Check a member dialog (KitsuLAN).
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Why a member has or lacks each permission here, by the same rules the server checks."
+msgstr "Why a member has or lacks each permission here, by the same rules the server checks."
+
+#. Shown in the Check a member dialog (KitsuLAN) to someone who cannot check other members.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "These are your permissions. Checking other members needs Manage roles."
+msgstr "These are your permissions. Checking other members needs Manage roles."
+
+#. Button in the Check a member dialog (KitsuLAN) that opens member search.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Choose a member"
+msgstr "Choose a member"
+
+#. Search placeholder in the Check a member dialog (KitsuLAN).
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Search members…"
+msgstr "Search members…"
+
+#. The Check a member dialog (KitsuLAN) waits for the server.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Checking…"
+msgstr "Checking…"
+
+#. Why a member has a permission (KitsuLAN).
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Community owner: every permission"
+msgstr "Community owner: every permission"
+
+#. Why a member has a permission (KitsuLAN). {role} is a role name.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Administrator through the {role} role: every permission"
+msgstr "Administrator through the {role} role: every permission"
+
+#. Why a member has a permission (KitsuLAN). {role} is a role name.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Granted by the {role} role"
+msgstr "Granted by the {role} role"
+
+#. Why a member lacks a permission (KitsuLAN).
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "None of their roles grant it"
+msgstr "None of their roles grant it"
+
+#. Why a member has a permission (KitsuLAN): a channel override. {everyoneMention} is the literal @everyone token and must not be translated. {place} is \"in this channel\" or \"in the X category\".
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Allowed for {everyoneMention} {place}"
+msgstr "Allowed for {everyoneMention} {place}"
+
+#. Why a member lacks a permission (KitsuLAN): a channel override. {everyoneMention} is the literal @everyone token and must not be translated. {place} is \"in this channel\" or \"in the X category\".
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Denied for {everyoneMention} {place}"
+msgstr "Denied for {everyoneMention} {place}"
+
+#. Why a member has a permission (KitsuLAN): a channel override for a role. {place} is \"in this channel\" or \"in the X category\".
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Allowed for the {role} role {place}"
+msgstr "Allowed for the {role} role {place}"
+
+#. Why a member lacks a permission (KitsuLAN): a channel override for a role. {place} is \"in this channel\" or \"in the X category\".
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Denied for the {role} role {place}"
+msgstr "Denied for the {role} role {place}"
+
+#. Why a member has a permission (KitsuLAN): a channel override for the member. {place} is \"in this channel\" or \"in the X category\".
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Allowed for this member {place}"
+msgstr "Allowed for this member {place}"
+
+#. Why a member lacks a permission (KitsuLAN): a channel override for the member. {place} is \"in this channel\" or \"in the X category\".
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Denied for this member {place}"
+msgstr "Denied for this member {place}"
+
+#. Why a member lacks a permission in a channel they cannot view (KitsuLAN).
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "Cannot view the channel, so every other permission in it is removed"
+msgstr "Cannot view the channel, so every other permission in it is removed"
+
+#. Fills {place} in permission reasons (KitsuLAN).
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "in this channel"
+msgstr "in this channel"
+
+#. Fills {place} in permission reasons (KitsuLAN): the override comes from the category. {name} is the category name.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "in the {name} category"
+msgstr "in the {name} category"

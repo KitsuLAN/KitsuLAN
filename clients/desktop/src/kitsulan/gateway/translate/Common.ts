@@ -65,6 +65,11 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 		: []),
 ];
 
+/** Право Fluxer для права ядра; без пары — undefined: такое право интерфейс Fluxer не показывает. */
+export function fluxerPermission(bit: Permission): bigint | undefined {
+	return PERMISSION_PAIRS.find(([core]) => core === bit)?.[1];
+}
+
 /** Права Fluxer, у которых есть пара у ядра: только их показывают редакторы ролей и каналов. */
 export const SUPPORTED_PERMISSIONS: bigint = PERMISSION_PAIRS.reduce((mask, [, fluxer]) => mask | fluxer, 0n);
 

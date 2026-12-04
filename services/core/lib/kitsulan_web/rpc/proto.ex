@@ -318,6 +318,18 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  @doc "Почему есть или нет права (Р361): `Kitsulan.Guilds.Permissions.explain/3` → `PermissionVerdict`."
+  def permission_verdict(verdict) do
+    %Kitsulan.Guild.V1.PermissionVerdict{
+      permission:
+        Kitsulan.Guild.V1.Permission.key(Kitsulan.Guilds.Permissions.bits()[verdict.permission]),
+      allowed: verdict.allowed,
+      source: :"PERMISSION_SOURCE_#{verdict.source |> Atom.to_string() |> String.upcase()}",
+      source_id: verdict.source_id,
+      source_channel_id: verdict.source_channel_id
+    }
+  end
+
   def role(role) do
     %Kitsulan.Guild.V1.Role{
       role_id: role.id,

@@ -873,6 +873,31 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  @doc """
+  Почему у участника есть или нет прав (Р361) — в сообществе (`channel_id` 0) или в канале. Свои права —
+  каждому участнику, чужие — с «Управлять ролями»; канал — видимый спрашивающему, ветка — не канал.
+  """
+  def explain_permissions(%State{} = state, actor, channel_id, user_id) do
+    target = if user_id in [0, actor], do: actor, else: user_id
+
+    with :ok <- require_member(state, actor),
+         :ok <- if(target == actor, do: :ok, else: require_guild(state, actor, :manage_roles)),
+         {:ok, _member} <- fetch_member(state, target),
+         :ok <- explained_channel(state, actor, channel_id) do
+      {:ok, Permissions.explain(state, target, if(channel_id == 0, do: nil, else: channel_id)),
+       state, []}
+    end
+  end
+
+  defp explained_channel(_state, _actor, 0), do: :ok
+
+  defp explained_channel(state, actor, channel_id) do
+    if Map.has_key?(state.channels, channel_id) and
+         Permissions.has?(Permissions.in_channel(state, actor, channel_id), :view_channel),
+       do: :ok,
+       else: {:error, Error.new(:not_found, "канал не найден")}
+  end
+
   def list_bans(%State{} = state, actor) do
     with :ok <- require_guild(state, actor, :ban_members) do
       bans =

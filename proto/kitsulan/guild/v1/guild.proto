@@ -516,6 +516,60 @@ service GuildService {
   rpc GetChannelFollowerStats(GetChannelFollowerStatsRequest) returns (GetChannelFollowerStatsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Почему у участника есть или нет каждого права (Р361) — в сообществе или в
+  // канале, теми же правилами, что настоящая проверка. Свои права — каждому
+  // участнику; чужие — с `PERMISSION_MANAGE_ROLES`. Канал, который спрашивающий
+  // не видит, — `NOT_FOUND`; ветка — не канал (`NOT_FOUND`): её права — права
+  // её канала (Р360).
+  rpc ExplainPermissions(ExplainPermissionsRequest) returns (ExplainPermissionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ExplainPermissionsRequest {
+  fixed64 guild_id = 1;
+  // 0 — права в сообществе, без переопределений каналов.
+  fixed64 channel_id = 2;
+  // 0 — свои.
+  fixed64 user_id = 3;
+}
+
+message ExplainPermissionsResponse {
+  // Каждое право контракта, по номеру.
+  repeated PermissionVerdict permissions = 1;
+}
+
+// Что решило право.
+enum PermissionSource {
+  PERMISSION_SOURCE_UNSPECIFIED = 0;
+  // Владелец сообщества: все права.
+  PERMISSION_SOURCE_OWNER = 1;
+  // Роль с `PERMISSION_ADMINISTRATOR` (`source_id`): все права, переопределения
+  // каналов не действуют.
+  PERMISSION_SOURCE_ADMINISTRATOR = 2;
+  // Даёт роль `source_id` (@everyone — id сообщества).
+  PERMISSION_SOURCE_ROLE = 3;
+  // Ни одна роль участника его не даёт.
+  PERMISSION_SOURCE_NO_ROLE = 4;
+  // Переопределение @everyone в канале `source_channel_id`.
+  PERMISSION_SOURCE_CHANNEL_EVERYONE = 5;
+  // Переопределение роли `source_id` в канале `source_channel_id`.
+  PERMISSION_SOURCE_CHANNEL_ROLE = 6;
+  // Переопределение самого участника в канале `source_channel_id`.
+  PERMISSION_SOURCE_CHANNEL_MEMBER = 7;
+  // В канале нет `PERMISSION_VIEW_CHANNEL` — остальные права в нём сняты.
+  PERMISSION_SOURCE_NO_VIEW = 8;
+}
+
+message PermissionVerdict {
+  Permission permission = 1;
+  bool allowed = 2;
+  PermissionSource source = 3;
+  // Роль — у `ROLE`, `ADMINISTRATOR`, `CHANNEL_ROLE`; иначе 0.
+  fixed64 source_id = 4;
+  // Канал, чьё переопределение решило, — сам канал или его категория (Р34);
+  // иначе 0.
+  fixed64 source_channel_id = 5;
 }
 
 // Подписка канала-получателя на новостной канал (Р359). Имена и значок
