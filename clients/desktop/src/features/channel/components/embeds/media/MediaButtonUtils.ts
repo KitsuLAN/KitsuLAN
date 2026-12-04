@@ -4,6 +4,7 @@ import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {canDeleteAttachmentUtil} from '@app/features/channel/components/MessageActionUtils';
 import {isMediaDownloadHidden} from '@app/features/forum/utils/MediaDownloadPolicy';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 export interface MediaButtonVisibilityOptions {
 	disableDelete?: boolean;
@@ -27,7 +28,8 @@ export function getMediaButtonVisibility(
 	const showMediaDeleteButton = Accessibility.showMediaDeleteButton;
 	const disableDelete = options?.disableDelete ?? false;
 	return {
-		showFavoriteButton: showMediaFavoriteButton && canFavorite,
+		// KitsuLAN: своей коллекции медиа у ядра нет (Capabilities.gifsAndMedia, Р350).
+		showFavoriteButton: KitsulanCapabilities.gifsAndMedia && showMediaFavoriteButton && canFavorite,
 		showDownloadButton:
 			showMediaDownloadButton && !isMediaDownloadHidden(message?.channelId, options?.mediaType ?? 'image'),
 		showDeleteButton:

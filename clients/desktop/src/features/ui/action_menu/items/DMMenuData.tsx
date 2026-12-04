@@ -522,19 +522,22 @@ export function useDMMenuData(
 				});
 			}
 		}
-		groupActionsItems.push(
-			channel.isPinned
-				? {
-						icon: <PinIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.pin-icon" />,
-						label: isGroupDM ? i18n._(UNPIN_GROUP_DM_DESCRIPTOR) : i18n._(UNPIN_DM_DESCRIPTOR),
-						onClick: handleUnpinDM,
-					}
-				: {
-						icon: <PinIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.pin-icon--2" />,
-						label: isGroupDM ? i18n._(PIN_GROUP_DM_DESCRIPTOR) : i18n._(PIN_DM_DESCRIPTOR),
-						onClick: handlePinDM,
-					},
-		);
+		// KitsuLAN: закрепления личных чатов у ядра нет (Capabilities.dmPins, Р350).
+		if (KitsulanCapabilities.dmPins) {
+			groupActionsItems.push(
+				channel.isPinned
+					? {
+							icon: <PinIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.pin-icon" />,
+							label: isGroupDM ? i18n._(UNPIN_GROUP_DM_DESCRIPTOR) : i18n._(UNPIN_DM_DESCRIPTOR),
+							onClick: handleUnpinDM,
+						}
+					: {
+							icon: <PinIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.pin-icon--2" />,
+							label: isGroupDM ? i18n._(PIN_GROUP_DM_DESCRIPTOR) : i18n._(PIN_DM_DESCRIPTOR),
+							onClick: handlePinDM,
+						},
+			);
+		}
 		menuGroups.push({items: groupActionsItems});
 		if (recipient && !isGroupDM && !restrictRecipientActions && (!isRecipientBot || isFriendlyBot)) {
 			const relationshipItems: Array<MenuItemType | MenuSubmenuItemType> = [];

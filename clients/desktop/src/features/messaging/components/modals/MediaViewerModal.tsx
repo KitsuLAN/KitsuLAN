@@ -75,6 +75,7 @@ import {
 	useState,
 } from 'react';
 import {createPortal} from 'react-dom';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 const MEDIA_OPTIONS_DESCRIPTOR = msg({
 	message: 'Media options',
@@ -724,7 +725,9 @@ const MediaViewerModalComponent: FC = observer(() => {
 		);
 	};
 	const downloadHidden = isMediaDownloadHidden(channelId ?? message?.channelId, currentItem.type);
+	// KitsuLAN: своей коллекции медиа у ядра нет (Capabilities.gifsAndMedia, Р350).
 	const canFavoriteCurrentItem =
+		KitsulanCapabilities.gifsAndMedia &&
 		Boolean(channelId) &&
 		Boolean(messageId) &&
 		(currentItem.type === 'image' ||

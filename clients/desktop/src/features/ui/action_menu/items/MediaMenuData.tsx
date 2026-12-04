@@ -68,6 +68,7 @@ import HomeStore from '@app/kitsulan/home/HomeStore';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {autorun} from 'mobx';
 import {useCallback, useMemo, useSyncExternalStore} from 'react';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 const COPY_IMAGE_DESCRIPTOR = msg({
 	message: 'Copy image',
@@ -799,7 +800,10 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 	}, [spoilerAttachment, message, onClose, i18n]);
 	const groups = useMemo(() => {
 		const result: Array<MenuGroupType> = [];
-		if (isGifFavoriteMedia) {
+		// KitsuLAN: своей коллекции медиа у ядра нет (Capabilities.gifsAndMedia, Р350) — без «В избранное».
+		if (!KitsulanCapabilities.gifsAndMedia) {
+			// пункта нет
+		} else if (isGifFavoriteMedia) {
 			result.push({
 				items: [
 					hasUrlOnlyGifFavorite

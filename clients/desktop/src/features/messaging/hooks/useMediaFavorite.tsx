@@ -12,6 +12,7 @@ import {modal} from '@app/features/ui/commands/ModalCommands';
 import {useLingui} from '@lingui/react/macro';
 import {autorun} from 'mobx';
 import {useCallback, useSyncExternalStore} from 'react';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 
 interface UseMediaFavoriteParams {
 	channelId?: string;
@@ -84,7 +85,9 @@ export function useMediaFavorite({
 					saveAsSavedMedia: useSavedMediaForGifFavorites,
 				})
 			: hasSavedMediaFavorite;
-	const canFavorite = !!(channelId && messageId && (attachmentId || embedIndex !== undefined));
+	// KitsuLAN: своей коллекции медиа у ядра нет (Capabilities.gifsAndMedia, Р350).
+	const canFavorite =
+		KitsulanCapabilities.gifsAndMedia && !!(channelId && messageId && (attachmentId || embedIndex !== undefined));
 	const toggleFavorite = useCallback(
 		async (e?: React.MouseEvent) => {
 			e?.stopPropagation();
