@@ -332,6 +332,10 @@ message Invite {
   uint32 uses = 7;
   // Код инвайта — не Snowflake, поэтому время создания — отдельным полем.
   int64 created_at_ms = 8;
+  // Временное членство (паритет 2.2): вступить — только с подключённой
+  // сессией; участника удалят, когда у него не останется подключённых сессий,
+  // если ему не выдали роль.
+  bool temporary = 9;
 }
 
 // То, что видно по инвайту до вступления.
@@ -1144,6 +1148,8 @@ message CreateInviteRequest {
   uint32 expires_in_s = 3;
   // 0 — без предела.
   uint32 max_uses = 4;
+  // Временное членство (паритет 2.2): `Invite.temporary`.
+  bool temporary = 5;
 }
 
 message CreateInviteResponse {
@@ -1183,6 +1189,8 @@ message RevokeInviteRequest {
 
 message RevokeInviteResponse {}
 
+// Временный инвайт без подключённой сессии —
+// `ERROR_REASON_TEMPORARY_INVITE_REQUIRES_PRESENCE` (паритет 2.2).
 message JoinByInviteRequest {
   string code = 1;
 }

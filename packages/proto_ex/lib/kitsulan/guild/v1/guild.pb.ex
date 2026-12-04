@@ -338,6 +338,7 @@ defmodule Kitsulan.Guild.V1.Invite do
   field :max_uses, 6, type: :uint32, json_name: "maxUses"
   field :uses, 7, type: :uint32
   field :created_at_ms, 8, type: :int64, json_name: "createdAtMs"
+  field :temporary, 9, type: :bool
 end
 
 defmodule Kitsulan.Guild.V1.GuildPreview do
@@ -1349,6 +1350,7 @@ defmodule Kitsulan.Guild.V1.CreateInviteRequest do
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :expires_in_s, 3, type: :uint32, json_name: "expiresInS"
   field :max_uses, 4, type: :uint32, json_name: "maxUses"
+  field :temporary, 5, type: :bool
 end
 
 defmodule Kitsulan.Guild.V1.CreateInviteResponse do
@@ -1422,6 +1424,11 @@ defmodule Kitsulan.Guild.V1.RevokeInviteResponse do
 end
 
 defmodule Kitsulan.Guild.V1.JoinByInviteRequest do
+  @moduledoc """
+  Временный инвайт без подключённой сессии —
+  `ERROR_REASON_TEMPORARY_INVITE_REQUIRES_PRESENCE` (паритет 2.2).
+  """
+
   use Protobuf,
     full_name: "kitsulan.guild.v1.JoinByInviteRequest",
     protoc_gen_elixir_version: "0.17.1",

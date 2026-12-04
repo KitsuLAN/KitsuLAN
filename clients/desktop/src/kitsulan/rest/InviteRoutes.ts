@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Инвайты: превью, вступление, создание, списки, отзыв — REST Fluxer → GuildService (шаг 5.2в, часть 3).
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import ProfileImages from '@app/kitsulan/files/ProfileImages';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {channelType, guildChannel, guildProperties} from '@app/kitsulan/gateway/translate/Guild';
@@ -48,7 +49,8 @@ function guildInvite(invite: Invite, parts: InviteParts): GuildInvite & {max_age
 		channel: parts.channel,
 		...(parts.inviter !== undefined && {inviter: userCard(parts.inviter)}),
 		expires_at: invite.expiresAtMs > 0n ? isoFromMs(invite.expiresAtMs) : null,
-		temporary: false,
+		// Временное членство (паритет 2.2).
+		temporary: invite.temporary,
 		member_count: parts.memberCount,
 		presence_count: parts.onlineCount,
 		uses: invite.uses,
@@ -116,19 +118,22 @@ export const INVITE_ROUTES: ReadonlyArray<Route> = [
 		return undefined;
 	}),
 
-	/** Временного членства у KitsuLAN нет (`Capabilities.moderationExtras`). */
+	/** Временное членство — с остальной модерацией паритета 2.2 (`Capabilities.moderationExtras`). */
 	route('POST', '/channels/:channel_id/invites', async (request) => {
 		const gateway = requireGateway(request);
 		const channelId = snowflake(request.params.channel_id);
 		const {channel} = knownChannel(request, gateway, channelId);
 		const body = (request.body ?? {}) as Body;
-		if (body.temporary === true) throw notSupported(request, 'временное членство');
+		if (body.temporary === true && !KitsulanCapabilities.moderationExtras) {
+			throw notSupported(request, 'временное членство');
+		}
 		const response = await request.api.guild.createInvite(
 			{
 				guildId: channel.guildId,
 				channelId,
 				expiresInS: typeof body.max_age === 'number' ? body.max_age : 0,
 				maxUses: typeof body.max_uses === 'number' ? body.max_uses : 0,
+				temporary: body.temporary === true,
 			},
 			{signal: request.signal},
 		);

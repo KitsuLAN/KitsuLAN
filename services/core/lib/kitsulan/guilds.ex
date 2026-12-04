@@ -304,8 +304,12 @@ defmodule Kitsulan.Guilds do
          do: {:ok, Kitsulan.Guilds.Members.page(guild_id, params)}
   end
 
-  def create_invite(guild_id, actor, channel_id, expires_in_s, max_uses),
-    do: run(guild_id, {Commands, :create_invite, [actor, channel_id, expires_in_s, max_uses]})
+  def create_invite(guild_id, actor, channel_id, expires_in_s, max_uses, temporary \\ false),
+    do:
+      run(
+        guild_id,
+        {Commands, :create_invite, [actor, channel_id, expires_in_s, max_uses, temporary]}
+      )
 
   def list_invites(guild_id, actor, channel_id),
     do: run(guild_id, {Commands, :list_invites, [actor, channel_id]})

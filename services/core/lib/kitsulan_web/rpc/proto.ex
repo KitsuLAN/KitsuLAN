@@ -367,7 +367,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       expires_at_ms: to_ms(invite.expires_at),
       max_uses: invite.max_uses,
       uses: invite.uses,
-      created_at_ms: to_ms(invite.inserted_at)
+      created_at_ms: to_ms(invite.inserted_at),
+      temporary: invite.temporary
     }
   end
 
