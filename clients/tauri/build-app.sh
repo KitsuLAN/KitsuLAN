@@ -20,7 +20,8 @@ else
 fi
 
 cd "$here/../desktop"
-KITSULAN_NO_SOURCE_MAPS=1 $pnpm build
+# Без сжатых копий `.br` и `.gz` для края: Tauri встраивает каталог сборки целиком и сжимает его сам.
+KITSULAN_NO_SOURCE_MAPS=1 KITSULAN_NO_PRECOMPRESS=1 $pnpm build
 
 cd "$here"
 cargo tauri build

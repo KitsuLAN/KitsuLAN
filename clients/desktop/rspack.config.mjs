@@ -29,6 +29,8 @@ import {
 } from '../packages/desktop_ipc/src/BootStateContract.ts';
 import {getLinguiSwcPluginConfig} from './scripts/build/rspack/lingui.mjs';
 import {staticFilesPlugin} from './scripts/build/rspack/static-files.mjs';
+// KitsuLAN: сжатые копии сборки для края.
+import {precompressPlugin} from './scripts/kitsulan/precompress.mjs';
 import {moduleMapPlugin} from './scripts/module-map/index.ts';
 import * as BootStateBrowserFormat from './src/features/boot_state/BootStateBrowserFormat.ts';
 import {SNAPSHOT_SCHEMA_EPOCH} from './src/features/gateway/snapshot/SnapshotSchemaEpoch.ts';
@@ -1141,6 +1143,11 @@ export default () => {
 							build: {...buildInfo, desktopRenderer: isDesktopRenderer},
 						}),
 					]
+				: []),
+			// KitsuLAN: сжатые копии `.br` и `.gz` рядом с файлами — край отдаёт их сам. Только веб-клиенту:
+			// приложение Tauri встраивает каталог сборки целиком и сжимает его само (KITSULAN_NO_PRECOMPRESS=1).
+			...(isProduction && !isDesktopRenderer && process.env.KITSULAN_NO_PRECOMPRESS !== '1'
+				? [precompressPlugin({cacheDir: path.join(ROOT_DIR, 'node_modules', '.cache', 'kitsulan-precompress')})]
 				: []),
 		],
 		optimization: {

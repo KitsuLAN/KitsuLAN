@@ -69,6 +69,13 @@ location = /readyz {
 # всё, как раньше, к ядру.
 root /srv/client;
 
+# Сжатые копии файлов сборки — `.br` и `.gz` рядом с ними, их кладёт сборка клиента
+# (clients/desktop/scripts/kitsulan/precompress.mjs): кто принимает brotli или gzip, получает копию, остальные —
+# файл как есть. Копии нет — файл как есть; на лету край не сжимает: RPC — двоичный protobuf, шлюз —
+# WebSocket, файлы Kitsunebi двоичные, а эмодзи и стили панели ядро отдаёт сжатыми само.
+gzip_static on;
+brotli_static on;
+
 location /assets/ {
     expires 1y;
     try_files $uri =404;
