@@ -319,25 +319,161 @@ defmodule KitsulanWeb.GatewayTest do
     refute gone.unavailable
   end
 
-  test "смена прав — свежий снимок гильдии", %{conn: conn, port: port} = ctx do
-    {client, _, _} = sync(port, ctx.user)
-
-    open = %G.DeletePermissionOverwriteRequest{
+  # Смена прав (Р361): разница видимого, а не снимок.
+  defp deny_view(ctx, channel_id) do
+    %G.SetPermissionOverwriteRequest{
       guild_id: ctx.guild_id,
-      channel_id: ctx.secret,
+      channel_id: channel_id,
+      overwrite: %G.PermissionOverwrite{
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: ctx.guild_id,
+        deny: Kitsulan.Guilds.Permissions.mask([:view_channel])
+      }
+    }
+  end
+
+  defp open_view(ctx, channel_id) do
+    %G.DeletePermissionOverwriteRequest{
+      guild_id: ctx.guild_id,
+      channel_id: channel_id,
       target: :OVERWRITE_TARGET_ROLE,
       target_id: ctx.guild_id
     }
+  end
 
-    {:ok, _} = call(conn, @guilds, "DeletePermissionOverwrite", open, token: ctx.owner)
+  defp event_kind(client, kind) do
+    Client.recv_until(client, &match?(%GW.ServerFrame{kind: {:event, %{kind: {^kind, _}}}}, &1))
+  end
 
-    {_client, %GW.ServerFrame{kind: {:event, %{kind: {:guild_created, created}}}}} =
-      Client.recv_until(
-        client,
-        &match?(%GW.ServerFrame{kind: {:event, %{kind: {:guild_created, _}}}}, &1)
+  # Кадры за `ms` — виды событий.
+  defp kinds_for(client, ms) do
+    case Client.recv(client, ms) do
+      {client, %GW.ServerFrame{kind: {:event, %{kind: {kind, _}}}}} ->
+        [kind | kinds_for(client, ms)]
+
+      {_client, :timeout} ->
+        []
+
+      {client, _other} ->
+        kinds_for(client, ms)
+    end
+  end
+
+  test "смена прав — канал появился или пропал, без снимка гильдии",
+       %{conn: conn, port: port} = ctx do
+    {client, _, _} = sync(port, ctx.user)
+    say(conn, ctx.owner, ctx.secret, "до открытия")
+
+    {:ok, _} =
+      call(conn, @guilds, "DeletePermissionOverwrite", open_view(ctx, ctx.secret),
+        token: ctx.owner
       )
 
-    assert Enum.sort(Enum.map(created.snapshot.channels, & &1.name)) == ["общий", "тайный"]
+    {client, %GW.ServerFrame{kind: {:event, %{kind: {:channel_created, created}}}}} =
+      event_kind(client, :channel_created)
+
+    assert created.channel.channel_id == ctx.secret
+    assert created.channel.name == "тайный"
+
+    # С головой потока: клиент знает, что в канале уже есть сообщение.
+    assert created.state.pts > 0
+
+    {:ok, _} =
+      call(conn, @guilds, "SetPermissionOverwrite", deny_view(ctx, ctx.secret), token: ctx.owner)
+
+    {client, %GW.ServerFrame{kind: {:event, %{kind: {:channel_deleted, deleted}}}}} =
+      event_kind(client, :channel_deleted)
+
+    assert deleted.channel_id == ctx.secret
+
+    # Роли другого участника сменились — этой сессии ни снимка, ни каналов.
+    role = %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Совет"}
+    {:ok, %{role: role}} = call(conn, @guilds, "CreateRole", role, token: ctx.owner)
+
+    update = %G.UpdateMemberRequest{
+      guild_id: ctx.guild_id,
+      user_id: ctx.owner_id,
+      replace_roles: true,
+      role_ids: [role.role_id]
+    }
+
+    {:ok, _} = call(conn, @guilds, "UpdateMember", update, token: ctx.owner)
+    kinds = kinds_for(client, 500)
+    refute :guild_created in kinds
+    refute :channel_created in kinds
+    refute :channel_deleted in kinds
+  end
+
+  test "смена прав — ветки скрытого канала уходят и возвращаются",
+       %{conn: conn, port: port} = ctx do
+    request = %Kitsulan.Thread.V1.CreateThreadRequest{channel_id: ctx.public, name: "ветка"}
+
+    {:ok, %{thread: thread}} =
+      call(conn, "kitsulan.thread.v1.ThreadService", "CreateThread", request, token: ctx.user)
+
+    {client, _, _} = sync(port, ctx.user)
+
+    {:ok, _} =
+      call(conn, @guilds, "SetPermissionOverwrite", deny_view(ctx, ctx.public), token: ctx.owner)
+
+    kinds = kinds_for(client, 700)
+    assert :thread_deleted in kinds
+    assert :channel_deleted in kinds
+    refute :guild_created in kinds
+
+    {:ok, _} =
+      call(conn, @guilds, "DeletePermissionOverwrite", open_view(ctx, ctx.public),
+        token: ctx.owner
+      )
+
+    {client, %GW.ServerFrame{kind: {:event, %{kind: {:channel_created, _}}}}} =
+      event_kind(client, :channel_created)
+
+    {_client, %GW.ServerFrame{kind: {:event, %{kind: {:thread_created, back}}}}} =
+      event_kind(client, :thread_created)
+
+    assert back.thread.thread_id == thread.thread_id
+    refute back.newly_created
+  end
+
+  test "смена прав — большая разница видимого приходит снимком",
+       %{conn: conn, port: port} = ctx do
+    category = %G.CreateChannelRequest{
+      guild_id: ctx.guild_id,
+      kind: :CHANNEL_KIND_CATEGORY,
+      name: "склад"
+    }
+
+    {:ok, %{channel: category}} = call(conn, @guilds, "CreateChannel", category, token: ctx.owner)
+
+    {:ok, _} =
+      call(conn, @guilds, "SetPermissionOverwrite", deny_view(ctx, category.channel_id),
+        token: ctx.owner
+      )
+
+    for n <- 1..101 do
+      channel = %G.CreateChannelRequest{
+        guild_id: ctx.guild_id,
+        kind: :CHANNEL_KIND_TEXT,
+        name: "полка-#{n}",
+        parent_id: category.channel_id
+      }
+
+      {:ok, _} = call(conn, @guilds, "CreateChannel", channel, token: ctx.owner)
+    end
+
+    {client, _, _} = sync(port, ctx.user)
+
+    {:ok, _} =
+      call(conn, @guilds, "DeletePermissionOverwrite", open_view(ctx, category.channel_id),
+        token: ctx.owner
+      )
+
+    {_client, %GW.ServerFrame{kind: {:event, %{kind: {:guild_created, created}}}}} =
+      event_kind(client, :guild_created)
+
+    # #общий, категория и её каналы; #тайный по-прежнему скрыт.
+    assert length(created.snapshot.channels) == 1 + 1 + 101
   end
 
   test "прочитанное с другого устройства — ReadStateUpdated", %{conn: conn, port: port} = ctx do

@@ -200,6 +200,19 @@ defmodule KitsulanWeb.Gateway.Wire do
     {:channel_created, %GW.ChannelCreated{channel: Proto.channel(channel), state: state}}
   end
 
+  # Канал стал виден после смены прав (Р361): с головой потока — клиент догонит его, как новый.
+  def guild_event({:channel_shown, channel}, guild_id, _viewer) do
+    head =
+      Repo.get(ChannelState, channel.id) ||
+        %ChannelState{channel_id: channel.id, pts: 0, last_message_id: 0}
+
+    {:channel_created,
+     %GW.ChannelCreated{
+       channel: Proto.channel(channel),
+       state: Proto.channel_state(head, guild_id)
+     }}
+  end
+
   def guild_event({:channel_updated, channel}, _guild_id, _viewer),
     do: {:channel_updated, %GW.ChannelUpdated{channel: Proto.channel(channel)}}
 
