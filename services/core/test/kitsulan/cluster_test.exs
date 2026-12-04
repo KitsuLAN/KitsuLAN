@@ -57,4 +57,27 @@ defmodule Kitsulan.ClusterTest do
                Cluster.owner_among({:direct, key}, Enum.reverse(candidates))
     end
   end
+
+  describe "тёплое вступление (Р355)" do
+    alias Kitsulan.Cluster.Warmup
+
+    test "ждёт связи с соседями из DNS — не дольше 30 с" do
+      assert Warmup.decide([:"kitsulan@10.0.0.2"], [], 1_000, 0) == :connect
+      assert Warmup.decide([:"kitsulan@10.0.0.2"], [], 30_000, 0) == :join
+    end
+
+    test "потом — отметок присутствия от связанных соседей, не дольше 10 с" do
+      assert Warmup.decide([], [:"kitsulan@10.0.0.2"], 2_000, 500) == :sync
+      assert Warmup.decide([], [:"kitsulan@10.0.0.2"], 2_000, 10_000) == :join
+
+      # Связи с одним так и нет, а от связанного отметки ещё идут — ждать их.
+      assert Warmup.decide([:"kitsulan@10.0.0.3"], [:"kitsulan@10.0.0.2"], 30_000, 0) == :sync
+    end
+
+    test "соседи на связи и отметки получены — вступает; без DNS — соседей нет" do
+      assert Warmup.decide([], [], 0, 0) == :join
+      assert Warmup.expected_peers(nil, :"kitsulan@10.0.0.1") == []
+      assert Warmup.expected_peers("", :"kitsulan@10.0.0.1") == []
+    end
+  end
 end

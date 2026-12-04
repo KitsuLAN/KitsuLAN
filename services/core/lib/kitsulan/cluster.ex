@@ -304,26 +304,87 @@ defmodule Kitsulan.Cluster do
     @moduledoc """
     Вступление узла в кластер (Р342): последний процесс дерева приложения — узел объявляет себя,
     когда всё остальное уже запущено, и выходит первым при остановке (`:pg` убирает ушедший процесс).
+
+    В кластере — тёплое вступление (Р355, `Kitsulan.Cluster.Warmup`): узел вступает, когда связался с
+    соседями из DNS и получил их отметки присутствия; до этого мест он не берёт (владелец — среди
+    вступивших), а `/readyz` отвечает `joining`. Без кластера — сразу.
     """
     use GenServer
+
+    require Logger
+
+    alias Kitsulan.Cluster.Warmup
+
+    @joined {__MODULE__, :joined}
+    @tick_ms 200
 
     def start_link(_), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
 
     @doc "Выйти из кластера заранее — перед остановкой узла (`Kitsulan.Cluster.Drain`, Р343)."
     def leave, do: GenServer.call(__MODULE__, :leave)
 
+    @doc "Узел вступил в состав кластера (Р355); без кластера — сразу при запуске."
+    @spec joined?() :: boolean()
+    def joined?, do: :persistent_term.get(@joined, false)
+
     @impl true
     def init(nil) do
-      group = {:member, Kitsulan.Cluster.roles(), Kitsulan.Cluster.weight()}
-      :ok = :pg.join(:kitsulan_cluster, group, self())
-      {:ok, group}
+      state = %{
+        group: {:member, Kitsulan.Cluster.roles(), Kitsulan.Cluster.weight()},
+        stage: :connect,
+        started: now(),
+        sync_since: nil
+      }
+
+      if Kitsulan.Cluster.enabled?() do
+        send(self(), :warm)
+        {:ok, state}
+      else
+        {:ok, join(state)}
+      end
     end
 
     @impl true
-    def handle_call(:leave, _from, group) do
-      :pg.leave(:kitsulan_cluster, group, self())
-      {:reply, :ok, group}
+    def handle_info(:warm, %{stage: stage} = state) when stage in [:connect, :sync] do
+      connect_waited = now() - state.started
+      missing = Warmup.missing_peers()
+
+      # Связь есть со всеми или ждать её больше нечего — сверка присутствия со связанными.
+      connected? = missing == [] or connect_waited >= Warmup.connect_ms()
+      lagging = if connected?, do: Warmup.lagging_peers(), else: []
+      sync_since = state.sync_since || if(connected?, do: now())
+      sync_waited = if sync_since, do: now() - sync_since, else: 0
+
+      case Warmup.decide(missing, lagging, connect_waited, sync_waited) do
+        :join ->
+          {:noreply, join(state)}
+
+        stage ->
+          Process.send_after(self(), :warm, @tick_ms)
+          {:noreply, %{state | stage: stage, sync_since: sync_since}}
+      end
     end
+
+    def handle_info(_message, state), do: {:noreply, state}
+
+    @impl true
+    def handle_call(:leave, _from, state) do
+      if state.stage == :joined, do: :pg.leave(:kitsulan_cluster, state.group, self())
+      :persistent_term.put(@joined, false)
+      {:reply, :ok, %{state | stage: :left}}
+    end
+
+    defp join(state) do
+      :ok = :pg.join(:kitsulan_cluster, state.group, self())
+      :persistent_term.put(@joined, true)
+
+      if Kitsulan.Cluster.enabled?(),
+        do: Logger.info("кластер: узел вступил за #{now() - state.started} мс")
+
+      %{state | stage: :joined}
+    end
+
+    defp now, do: System.monotonic_time(:millisecond)
   end
 
   defmodule Drain do

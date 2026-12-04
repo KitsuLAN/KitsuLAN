@@ -9,7 +9,9 @@ defmodule KitsulanWeb.ReadyControllerTest do
     %{status: "off"} = Kitsulan.Health.check_now(:backup)
     body = conn |> get(~p"/readyz") |> json_response(200)
 
-    assert %{"status" => "ready", "database" => "ok", "files" => "off"} = body
+    # Кластера в тестах нет — копия одна и вступила сразу (Р355).
+    assert %{"status" => "ready", "database" => "ok", "files" => "off", "cluster" => "off"} = body
+    assert Kitsulan.Cluster.Member.joined?()
 
     # Состояние сервера (Р296, Р297): сверка часов в тестах выключена, бэкапа нет — готовности не
     # мешают; списков (ответ каждого источника) здесь нет.

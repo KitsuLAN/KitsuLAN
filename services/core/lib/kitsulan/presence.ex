@@ -79,6 +79,18 @@ defmodule Kitsulan.Presence do
   def put_custom_status(user_id, custom),
     do: GenServer.call(__MODULE__, {:custom_status, user_id, custom})
 
+  @doc "Отметки присутствия сессий этого узла (Р355): новая копия сверяет с ними, всё ли получила."
+  @spec local_count() :: non_neg_integer()
+  def local_count, do: count_from(node())
+
+  @doc "Отметки присутствия сессий узла `node`, которые видны здесь."
+  @spec count_from(node()) :: non_neg_integer()
+  def count_from(node),
+    do:
+      @tracker
+      |> Phoenix.Tracker.list(@topic)
+      |> Enum.count(fn {_key, meta} -> meta[:node] == node end)
+
   @doc "Соединение сессии оборвалось — её статус больше не в счёт (до `set/3` после Resume)."
   @spec disconnect(non_neg_integer(), pid()) :: :ok
   def disconnect(user_id, session),
@@ -98,12 +110,14 @@ defmodule Kitsulan.Presence do
   def handle_call({:set, user_id, session, status, mobile, {custom, version}}, _from, state) do
     {custom, version} = newest({custom, version}, known_custom(user_id, session))
 
+    # `node` — чья отметка: по ним новая копия сверяет, всё ли получила от соседей (Р355).
     meta = %{
       status: status,
       at: System.system_time(:microsecond),
       mobile: mobile,
       custom: custom,
-      version: version
+      version: version,
+      node: node()
     }
 
     case Phoenix.Tracker.update(@tracker, session, @topic, key(user_id), meta) do

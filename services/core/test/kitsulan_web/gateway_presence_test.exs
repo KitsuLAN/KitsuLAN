@@ -138,6 +138,21 @@ defmodule KitsulanWeb.GatewayPresenceTest do
     assert Kitsulan.Presence.status(ctx.owner_id) == :offline
   end
 
+  test "отметки присутствия помечены узлом: по ним новая копия сверяется с соседями (Р355)",
+       %{port: port} = ctx do
+    before = Kitsulan.Presence.local_count()
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, %{presence: %{status: :PRESENCE_STATUS_ONLINE}}} = presence(fox)
+
+    assert Kitsulan.Presence.local_count() == before + 2
+    assert Kitsulan.Presence.count_from(node()) == Kitsulan.Presence.local_count()
+    assert Kitsulan.Presence.count_from(:"kitsulan@10.0.0.9") == 0
+
+    Client.close(owner)
+    Client.close(fox)
+  end
+
   test "статусы, изменившиеся за разрыв, приходят после Resumed", %{port: port} = ctx do
     {fox, ready, _} = sync(port, ctx.user)
     Client.close(fox)
