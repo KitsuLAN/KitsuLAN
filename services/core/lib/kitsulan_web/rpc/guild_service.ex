@@ -72,6 +72,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       V1.GetChannelFollowerStatsRequest,
       V1.GetChannelFollowerStatsResponse
 
+  rpc "ExplainPermissions", V1.ExplainPermissionsRequest, V1.ExplainPermissionsResponse
+
   # --- Гильдия ---
 
   def create_guild(%V1.CreateGuildRequest{} = r, ctx) do
@@ -560,6 +562,16 @@ defmodule KitsulanWeb.Rpc.GuildService do
        %V1.GetChannelFollowerStatsResponse{
          channel_count: stats.channel_count,
          guild_count: stats.guild_count
+       }}
+    end
+  end
+
+  def explain_permissions(%V1.ExplainPermissionsRequest{} = r, ctx) do
+    with {:ok, verdicts} <-
+           Guilds.explain_permissions(r.guild_id, ctx.user.id, r.channel_id, r.user_id) do
+      {:ok,
+       %V1.ExplainPermissionsResponse{
+         permissions: Enum.map(verdicts, &Proto.permission_verdict/1)
        }}
     end
   end

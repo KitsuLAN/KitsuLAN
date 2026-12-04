@@ -249,6 +249,104 @@ defmodule Kitsulan.Guilds.Permissions do
     end
   end
 
+  @typedoc """
+  Что решило право (Р361): `:owner`, `:administrator`, `:role`, `:no_role`, `:channel_everyone`,
+  `:channel_role`, `:channel_member` или `:no_view`.
+  """
+  @type source :: atom()
+
+  @type verdict :: %{
+          permission: permission(),
+          allowed: boolean(),
+          source: source(),
+          source_id: non_neg_integer(),
+          source_channel_id: non_neg_integer()
+        }
+
+  @doc """
+  Почему у участника есть или нет каждого права (Р361) — в сообществе (`channel_id` — nil) или в канале
+  (не ветке). «Есть или нет» — от самой проверки (`in_guild/2`, `in_channel/3`); что решило — разбор тех же
+  слоёв в обратном порядке: владелец, администратор, переопределение участника, ролей, @everyone, роли
+  участника; в канале без «Видеть канал» остальные права сняты. Права — по номеру бита. Не участник или
+  нет канала — nil.
+  """
+  @spec explain(State.t(), non_neg_integer(), non_neg_integer() | nil) :: [verdict()] | nil
+  def explain(%State{} = state, user_id, channel_id) do
+    member = Map.get(state.members, user_id)
+    channel = channel_id && Map.get(state.channels, channel_id)
+
+    if member == nil or (channel_id != nil and channel == nil) do
+      nil
+    else
+      mask =
+        if channel,
+          do: in_plain_channel(state, user_id, channel.id),
+          else: in_guild(state, user_id)
+
+      no_view? = channel != nil and not has?(mask, :view_channel)
+
+      for {name, _bit} <- Enum.sort_by(@bits, &elem(&1, 1)) do
+        {source, source_id, source_channel_id} =
+          if no_view? and name != :view_channel,
+            do: {:no_view, 0, 0},
+            else: source(state, member, channel, name)
+
+        %{
+          permission: name,
+          allowed: has?(mask, name),
+          source: source,
+          source_id: source_id,
+          source_channel_id: source_channel_id
+        }
+      end
+    end
+  end
+
+  defp source(state, member, channel, name) do
+    cond do
+      owner?(state, member.user_id) -> {:owner, 0, 0}
+      admin = highest(roles_with(state, member, :administrator)) -> {:administrator, admin.id, 0}
+      channel == nil -> role_source(state, member, name)
+      true -> channel_source(state, member, channel, name)
+    end
+  end
+
+  # Решает последний слой, который касается бита: участник, роли (их разрешения сильнее запретов), @everyone;
+  # не касается ни один — права ролей.
+  defp channel_source(state, member, channel, name) do
+    b = bit(name)
+    overwrites = effective_overwrites(state, channel)
+    from = if channel.overwrites != [], do: channel.id, else: channel.parent_id || 0
+    {everyone, roles, own} = member_overwrites(state, member.user_id, overwrites)
+    touches? = fn ow -> ow != nil and ((ow.allow ||| ow.deny) &&& b) != 0 end
+    allowing = for ow <- roles, (ow.allow &&& b) != 0, do: state.roles[ow.target_id]
+    denying = for ow <- roles, (ow.deny &&& b) != 0, do: state.roles[ow.target_id]
+
+    cond do
+      touches?.(own) -> {:channel_member, 0, from}
+      role = highest(allowing) -> {:channel_role, role.id, from}
+      role = highest(denying) -> {:channel_role, role.id, from}
+      touches?.(everyone) -> {:channel_everyone, 0, from}
+      true -> role_source(state, member, name)
+    end
+  end
+
+  defp role_source(state, member, name) do
+    case highest(roles_with(state, member, name)) do
+      nil -> {:no_role, 0, 0}
+      role -> {:role, role.id, 0}
+    end
+  end
+
+  # Роли участника (и @everyone), дающие право.
+  defp roles_with(state, member, name) do
+    for role <- [State.everyone(state) | Enum.map(member.role_ids, &state.roles[&1])],
+        has?(role.permissions, name),
+        do: role
+  end
+
+  defp highest(roles), do: Enum.max_by(roles, & &1.position, fn -> nil end)
+
   # Владелец и роль с `administrator` — все права мимо переопределений.
   defp privileged?(state, member) do
     owner?(state, member.user_id) or (base(state, member) &&& bit(:administrator)) != 0
@@ -297,30 +395,32 @@ defmodule Kitsulan.Guilds.Permissions do
   defp effective_overwrites(_state, _channel), do: []
 
   defp apply_overwrites(state, mask, user_id, overwrites) do
-    everyone_id = state.guild.id
-    member_role_ids = MapSet.new(state.members[user_id].role_ids)
+    {everyone, roles, member} = member_overwrites(state, user_id, overwrites)
 
-    {everyone, roles, member} =
-      Enum.reduce(overwrites, {nil, {0, 0}, nil}, fn ow, {e, {deny, allow}, m} ->
-        cond do
-          ow.target == :role and ow.target_id == everyone_id ->
-            {ow, {deny, allow}, m}
-
-          ow.target == :role and ow.target_id in member_role_ids ->
-            {e, {deny ||| ow.deny, allow ||| ow.allow}, m}
-
-          ow.target == :member and ow.target_id == user_id ->
-            {e, {deny, allow}, ow}
-
-          true ->
-            {e, {deny, allow}, m}
-        end
+    roles =
+      Enum.reduce(roles, {0, 0}, fn ow, {deny, allow} ->
+        {deny ||| ow.deny, allow ||| ow.allow}
       end)
 
     mask
     |> overwrite(everyone && {everyone.deny, everyone.allow})
     |> overwrite(roles)
     |> overwrite(member && {member.deny, member.allow})
+  end
+
+  # Переопределения, которые касаются участника: @everyone, его ролей, его самого.
+  defp member_overwrites(state, user_id, overwrites) do
+    everyone_id = state.guild.id
+    member_role_ids = MapSet.new(state.members[user_id].role_ids)
+
+    Enum.reduce(overwrites, {nil, [], nil}, fn ow, {e, roles, m} ->
+      cond do
+        ow.target == :role and ow.target_id == everyone_id -> {ow, roles, m}
+        ow.target == :role and ow.target_id in member_role_ids -> {e, [ow | roles], m}
+        ow.target == :member and ow.target_id == user_id -> {e, roles, ow}
+        true -> {e, roles, m}
+      end
+    end)
   end
 
   defp overwrite(mask, nil), do: mask

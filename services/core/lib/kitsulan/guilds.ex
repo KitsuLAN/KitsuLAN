@@ -288,6 +288,10 @@ defmodule Kitsulan.Guilds do
 
   def list_bans(guild_id, actor), do: run(guild_id, {Commands, :list_bans, [actor]})
 
+  @doc "Почему у участника есть или нет прав (Р361): `Kitsulan.Guilds.Permissions.explain/3`."
+  def explain_permissions(guild_id, actor, channel_id, user_id),
+    do: run(guild_id, {Commands, :explain_permissions, [actor, channel_id, user_id]})
+
   @doc """
   Поиск участников для страницы участников (Р76). Права проверяет процесс
   гильдии, саму выборку — вызывающий процесс по базе

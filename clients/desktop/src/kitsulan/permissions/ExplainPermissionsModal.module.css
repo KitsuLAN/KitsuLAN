@@ -1,0 +1,84 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+.target {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.targetName {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+	color: var(--text-primary);
+}
+
+/* Ширину задаёт сам список (16rem) — он выпадает под кнопкой «Выбрать участника». */
+.picker {
+	align-self: flex-end;
+}
+
+.pickerScroller {
+	max-height: 14rem;
+}
+
+.status {
+	color: var(--text-tertiary);
+}
+
+.error {
+	color: var(--status-danger);
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	max-height: 24rem;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+}
+
+.allowed,
+.denied {
+	flex-shrink: 0;
+	width: 1rem;
+	height: 1rem;
+	margin-top: 0.125rem;
+}
+
+.allowed {
+	color: var(--status-online);
+}
+
+.denied {
+	color: var(--status-danger);
+}
+
+.text {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+}
+
+.title {
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--text-primary);
+}
+
+.reason {
+	font-size: 0.8125rem;
+	color: var(--text-secondary);
+}

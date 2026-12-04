@@ -116,6 +116,28 @@ defmodule Kitsulan.Guild.V1.PublicArchiveMode do
   field :PUBLIC_ARCHIVE_MODE_FROM_NOW, 3
 end
 
+defmodule Kitsulan.Guild.V1.PermissionSource do
+  @moduledoc """
+  Что решило право.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.PermissionSource",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :PERMISSION_SOURCE_UNSPECIFIED, 0
+  field :PERMISSION_SOURCE_OWNER, 1
+  field :PERMISSION_SOURCE_ADMINISTRATOR, 2
+  field :PERMISSION_SOURCE_ROLE, 3
+  field :PERMISSION_SOURCE_NO_ROLE, 4
+  field :PERMISSION_SOURCE_CHANNEL_EVERYONE, 5
+  field :PERMISSION_SOURCE_CHANNEL_ROLE, 6
+  field :PERMISSION_SOURCE_CHANNEL_MEMBER, 7
+  field :PERMISSION_SOURCE_NO_VIEW, 8
+end
+
 defmodule Kitsulan.Guild.V1.MemberSort do
   use Protobuf,
     enum: true,
@@ -333,6 +355,39 @@ defmodule Kitsulan.Guild.V1.GuildPreview do
     type: Kitsulan.Guild.V1.ChannelKind,
     json_name: "channelKind",
     enum: true
+end
+
+defmodule Kitsulan.Guild.V1.ExplainPermissionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ExplainPermissionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :user_id, 3, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Guild.V1.ExplainPermissionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ExplainPermissionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :permissions, 1, repeated: true, type: Kitsulan.Guild.V1.PermissionVerdict
+end
+
+defmodule Kitsulan.Guild.V1.PermissionVerdict do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.PermissionVerdict",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :permission, 1, type: Kitsulan.Guild.V1.Permission, enum: true
+  field :allowed, 2, type: :bool
+  field :source, 3, type: Kitsulan.Guild.V1.PermissionSource, enum: true
+  field :source_id, 4, type: :fixed64, json_name: "sourceId"
+  field :source_channel_id, 5, type: :fixed64, json_name: "sourceChannelId"
 end
 
 defmodule Kitsulan.Guild.V1.ChannelFollow do
