@@ -16,6 +16,8 @@ defmodule Kitsulan.Files do
     (`Kitsulan.Files.Holds`); снимая ссылку — снимает и закреп.
   - Превью ссылок (Ш6в, Р222): страницу загружает и разбирает Kitsunebi (`preview/2`),
     картинка карточки — файл неймспейса, ссылку на неё ставит ядро, как на вложение.
+  - Пересылка (Р351): файл из другого неймспейса ядро ставит в свой копией со ссылкой (`cas:copy`,
+    Kitsunebi кладёт её на те же куски) — дальше это обычное вложение.
 
   Неймспейс: `kitsulan:guild:<id>` — вложения сообщества, `kitsulan:direct:<id>` —
   личного канала (Р25).
@@ -59,12 +61,16 @@ defmodule Kitsulan.Files do
   @spec max_description() :: pos_integer()
   def max_description, do: @max_description
 
-  @typedoc "Вложение из запроса: файл в Kitsunebi и то, что человек о нём сказал (Р212)."
+  @typedoc """
+  Вложение из запроса: файл в Kitsunebi и то, что человек о нём сказал (Р212). `from` — неймспейс, откуда
+  файл взят (пересылка, Р351): другой — ядро ставит в свой копию (`cas:copy`).
+  """
   @type ref :: %{
-          blake3: binary(),
-          name: String.t(),
-          spoiler: boolean(),
-          description: String.t()
+          required(:blake3) => binary(),
+          required(:name) => String.t(),
+          required(:spoiler) => boolean(),
+          required(:description) => String.t(),
+          optional(:from) => String.t()
         }
 
   @doc "Адрес Kitsunebi без `/` в конце; `nil` — вложений на инстансе нет."
@@ -346,7 +352,7 @@ defmodule Kitsulan.Files do
         with {:ok, base} <- internal_base() do
           refs
           |> Enum.reduce_while({:ok, []}, fn ref, {:ok, done} ->
-            with {:ok, info} <- call(base, namespace, ref.blake3, "ref"),
+            with {:ok, info} <- take(base, namespace, ref),
                  file = attachment(namespace, ref, info),
                  {:ok, file} <- keep(base, file, hold) do
               {:cont, {:ok, [file | done]}}
@@ -365,6 +371,25 @@ defmodule Kitsulan.Files do
               {:error, error}
           end
         end
+    end
+  end
+
+  # Файл своего неймспейса — ссылка; из другого (пересылка, Р351) — копия со ссылкой.
+  defp take(base, namespace, %{from: from} = ref) when is_binary(from) and from != namespace,
+    do: call(base, namespace, ref.blake3, "copy", nil, %{"from" => from})
+
+  defp take(base, namespace, ref), do: call(base, namespace, ref.blake3, "ref")
+
+  @doc """
+  Картинка превью из снимка пересылки (Р351) — в неймспейс `namespace`: из другого — копией со ссылкой
+  ядра, из своего — ссылкой. Сведения — как у картинки превью, `"ns"` — уже `namespace`.
+  """
+  @spec copy_image(String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
+  def copy_image(namespace, %{"ns" => from, "blake3" => hex}) do
+    with {:ok, base} <- internal_base(),
+         {:ok, info} <-
+           take(base, namespace, %{blake3: Base.decode16!(hex, case: :lower), from: from}) do
+      {:ok, file(namespace, hex, info)}
     end
   end
 
@@ -578,19 +603,22 @@ defmodule Kitsulan.Files do
     end
   end
 
-  defp call(base, namespace, hash, action, body \\ nil) do
+  # `claims` — сверх обычных: `from` у копии (`cas:copy`, Р351).
+  defp call(base, namespace, hash, action, body \\ nil, claims \\ %{}) do
     hex = Base.encode16(hash, case: :lower)
     now = now()
 
     passport =
-      sign(%{
+      %{
         "sub" => "core",
         "namespace" => namespace,
         "action" => "cas:" <> action,
         "resource" => "blake3:" <> hex,
         "iat" => now,
         "exp" => now + @core_ttl
-      })
+      }
+      |> Map.merge(claims)
+      |> sign()
 
     request =
       Req.new(
@@ -611,6 +639,13 @@ defmodule Kitsulan.Files do
         {:error,
          Error.invalid("attachments.blake3", "файла нет: загрузите его заново",
            reason: :not_found
+         )}
+
+      # Копировать нечего (`cas:copy`, Р351): копию узел отпустил, файл — только торрентом (Ш6г).
+      {:ok, %{status: 410}} ->
+        {:error,
+         Error.new(:failed_precondition, "копии файла на сервере уже нет: он только торрентом",
+           reason: :node_copy_gone
          )}
 
       {:ok, %{status: status, body: body}} ->

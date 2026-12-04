@@ -13,24 +13,32 @@ defmodule KitsulanWeb.Rpc.FakeKitsunebi do
     claims = verify!(token)
     true = claims["namespace"] == ns and claims["resource"] == "blake3:" <> hex
     true = claims["action"] == "cas:" <> action
-    Agent.update(:fake_kitsunebi, &[{action, ns, hex} | &1])
+    # Копия (Р351) — ещё откуда.
+    call = if action == "copy", do: {action, ns, hex, claims["from"]}, else: {action, ns, hex}
+    Agent.update(:fake_kitsunebi, &[call | &1])
 
-    if hex == String.duplicate("0", 64) do
-      send_resp(conn, 404, "")
-    else
-      body = %{
-        size: 1234,
-        mime: "image/png",
-        refs: 1,
-        meta: %{
-          width: 640,
-          height: 480,
-          preview: String.duplicate("b", 64),
-          thumbhash: Base.encode64("thumb")
+    cond do
+      hex == String.duplicate("0", 64) ->
+        send_resp(conn, 404, "")
+
+      # Копию узел отпустил: файл только торрентом (Ш6г).
+      action == "copy" and hex == String.duplicate("9", 64) ->
+        send_resp(conn, 410, "")
+
+      true ->
+        body = %{
+          size: 1234,
+          mime: "image/png",
+          refs: 1,
+          meta: %{
+            width: 640,
+            height: 480,
+            preview: String.duplicate("b", 64),
+            thumbhash: Base.encode64("thumb")
+          }
         }
-      }
 
-      conn |> put_resp_content_type("application/json") |> send_resp(200, Jason.encode!(body))
+        conn |> put_resp_content_type("application/json") |> send_resp(200, Jason.encode!(body))
     end
   end
 
@@ -511,5 +519,286 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
       )
 
     assert info.files_url == ""
+  end
+
+  # --- Пересылка (Р351) ---
+
+  defp forward(conn, ctx, channel_id, message, extra \\ []) do
+    {token, extra} = Keyword.pop(extra, :token, ctx.owner)
+    {own, choice} = Keyword.split(extra, [:content, :reply_to_id])
+
+    request =
+      struct!(
+        %M.SendMessageRequest{
+          channel_id: channel_id,
+          forward:
+            struct!(
+              %M.ForwardRef{channel_id: message.channel_id, message_id: message.message_id},
+              choice
+            )
+        },
+        own
+      )
+
+    call(conn, @messages, "SendMessage", request, token: token)
+  end
+
+  defp direct_channel(conn, ctx) do
+    {:ok, %{channel: channel}} =
+      call(
+        conn,
+        "kitsulan.direct.v1.DirectService",
+        "OpenDirectChannel",
+        %Kitsulan.Direct.V1.OpenDirectChannelRequest{user_id: ctx.member_id},
+        token: ctx.owner
+      )
+
+    channel.channel_id
+  end
+
+  defp bin(hex), do: Base.decode16!(hex, case: :lower)
+
+  test "a forward into a direct channel: a snapshot of the message, its files copied there",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("a", 64)
+    {:ok, %{message: original}} = send_with(conn, ctx, [hex], "смотри, <@#{ctx.member_id}>")
+    dm = direct_channel(conn, ctx)
+
+    {:ok, %{message: forwarded}} = forward(conn, ctx, dm, original)
+
+    assert {forwarded.content, forwarded.attachments, forwarded.mention_user_ids} == {"", [], []}
+    snapshot = forwarded.forward
+
+    assert {snapshot.guild_id, snapshot.channel_id, snapshot.message_id} ==
+             {ctx.guild_id, ctx.channel_id, original.message_id}
+
+    assert {snapshot.content, snapshot.mention_user_ids} == {original.content, [ctx.member_id]}
+    assert snapshot.created_at_ms > 0 and snapshot.edited_at_ms == 0
+    assert [%M.Attachment{file_name: "кот_.._1.png"} = file] = snapshot.attachments
+    assert file.blake3 == bin(hex)
+
+    assert List.last(calls()) ==
+             {"copy", "kitsulan:direct:#{dm}", hex, "kitsulan:guild:#{ctx.guild_id}"}
+
+    # Правка исходного снимок не меняет; саму пересылку не правят — ни текст, ни вложения.
+    {:ok, _} =
+      call(
+        conn,
+        @messages,
+        "EditMessage",
+        %M.EditMessageRequest{
+          channel_id: ctx.channel_id,
+          message_id: original.message_id,
+          content: "другое"
+        },
+        token: ctx.owner
+      )
+
+    {:ok, history} =
+      call(conn, @messages, "GetHistory", %M.GetHistoryRequest{channel_id: dm}, token: ctx.member)
+
+    assert [%M.Message{forward: %M.ForwardedMessage{content: "смотри, " <> _}}] =
+             history.messages
+
+    assert {:error, "permission_denied", _, _} =
+             call(
+               conn,
+               @messages,
+               "EditMessage",
+               %M.EditMessageRequest{
+                 channel_id: dm,
+                 message_id: forwarded.message_id,
+                 content: "текст"
+               },
+               token: ctx.owner
+             )
+
+    assert {:error, "permission_denied", _, _} =
+             edit_attachment(conn, forwarded, hex, ctx.owner, spoiler: true)
+  end
+
+  test "a forward within the community refs the same file; mentions in the snapshot notify nobody",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("c", 64)
+    {:ok, %{message: original}} = send_with(conn, ctx, [hex], "<@#{ctx.member_id}> глянь")
+
+    mentions = fn ->
+      Repo.one(
+        from r in "read_states",
+          where: r.user_id == ^ctx.member_id and r.channel_id == ^ctx.channel_id,
+          select: r.mention_count
+      )
+    end
+
+    assert mentions.() == 1
+
+    {:ok, %{message: forwarded}} = forward(conn, ctx, ctx.channel_id, original)
+
+    assert forwarded.forward.mention_user_ids == [ctx.member_id]
+    assert mentions.() == 1
+    assert List.last(calls()) == {"ref", "kitsulan:guild:#{ctx.guild_id}", hex}
+  end
+
+  test "a forward of a forward carries the first snapshot and points at the forward",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("d", 64)
+    {:ok, %{message: original}} = send_with(conn, ctx, [hex], "первое")
+    dm = direct_channel(conn, ctx)
+    {:ok, %{message: first}} = forward(conn, ctx, dm, original)
+
+    {:ok, %{message: second}} = forward(conn, ctx, ctx.channel_id, first)
+
+    assert {second.forward.guild_id, second.forward.channel_id, second.forward.message_id} ==
+             {0, dm, first.message_id}
+
+    assert {second.forward.content, second.forward.created_at_ms} ==
+             {"первое", first.forward.created_at_ms}
+
+    assert [%M.Attachment{}] = second.forward.attachments
+
+    assert List.last(calls()) ==
+             {"copy", "kitsulan:guild:#{ctx.guild_id}", hex, "kitsulan:direct:#{dm}"}
+  end
+
+  test "a media forward takes only the chosen file and no text; an unknown choice is refused",
+       %{conn: conn} = ctx do
+    [one, two] = [String.duplicate("d", 64), String.duplicate("e", 64)]
+    {:ok, %{message: original}} = send_with(conn, ctx, [one, two], "два файла")
+
+    {:ok, %{message: forwarded}} =
+      forward(conn, ctx, ctx.channel_id, original, attachment_indices: [1])
+
+    assert forwarded.forward.content == ""
+    assert [%M.Attachment{blake3: blake3}] = forwarded.forward.attachments
+    assert blake3 == bin(two)
+
+    assert {:error, "invalid_argument", _, _} =
+             forward(conn, ctx, ctx.channel_id, original, attachment_indices: [2])
+
+    assert {:error, "invalid_argument", _, _} =
+             forward(conn, ctx, ctx.channel_id, original, embed_urls: ["https://example.org"])
+  end
+
+  test "a forward has no text of its own; strangers forward nothing; 18+ goes only to 18+",
+       %{conn: conn} = ctx do
+    {:ok, %{message: original}} = send_with(conn, ctx, [], "текст")
+
+    assert {:error, "invalid_argument", _, _} =
+             forward(conn, ctx, ctx.channel_id, original, content: "и комментарий")
+
+    assert {:error, "not_found", _, _} =
+             forward(conn, ctx, ctx.channel_id, original, token: ctx.stranger)
+
+    Repo.update_all(from(c in Kitsulan.Guilds.Channel, where: c.id == ^ctx.channel_id),
+      set: [nsfw: true]
+    )
+
+    dm = direct_channel(conn, ctx)
+    assert {:error, "permission_denied", _, _} = forward(conn, ctx, dm, original)
+    assert {:ok, _} = forward(conn, ctx, ctx.channel_id, original)
+  end
+
+  test "a file only in the torrent swarm is not forwarded; the copies already made are released",
+       %{conn: conn} = ctx do
+    [good, gone] = [String.duplicate("c", 64), String.duplicate("9", 64)]
+    {:ok, %{message: original}} = send_with(conn, ctx, [good, gone])
+    dm = direct_channel(conn, ctx)
+
+    assert {:error, "failed_precondition", _, _} = forward(conn, ctx, dm, original)
+
+    assert Repo.all(
+             from r in "file_releases",
+               where: r.namespace == ^"kitsulan:direct:#{dm}",
+               select: r.blake3
+           ) == [bin(good)]
+  end
+
+  test "deleting a forward releases its copied files and the pictures of its link previews",
+       %{conn: conn} = ctx do
+    [hex, image] = [String.duplicate("a", 64), String.duplicate("f", 64)]
+    {:ok, %{message: original}} = send_with(conn, ctx, [hex], "с превью")
+    {:ok, stored} = Kitsulan.Messages.Store.fetch(ctx.channel_id, original.message_id)
+
+    preview = %{
+      "url" => "https://example.org",
+      "kind" => "article",
+      "title" => "Пример",
+      "description" => "",
+      "site_name" => "",
+      "color" => nil,
+      "image" => %{
+        "ns" => "kitsulan:guild:#{ctx.guild_id}",
+        "blake3" => image,
+        "size" => 10,
+        "mime" => "image/webp",
+        "width" => 1200,
+        "height" => 630,
+        "thumbnail" => "",
+        "thumbhash" => ""
+      }
+    }
+
+    {:ok, _} =
+      Repo.transaction(fn -> Kitsulan.Messages.Store.set_embeds!(stored, [preview], false) end)
+
+    dm = direct_channel(conn, ctx)
+
+    {:ok, %{message: forwarded}} = forward(conn, ctx, dm, original)
+
+    assert [%M.Embed{title: "Пример", image: %M.Attachment{blake3: blake3}}] =
+             forwarded.forward.embeds
+
+    assert blake3 == bin(image)
+    assert {"copy", "kitsulan:direct:" <> _, ^image, _} = List.last(calls())
+
+    Repo.delete_all("file_releases")
+
+    {:ok, _} =
+      call(
+        conn,
+        @messages,
+        "DeleteMessages",
+        %M.DeleteMessagesRequest{channel_id: dm, message_ids: [forwarded.message_id]},
+        token: ctx.owner
+      )
+
+    assert Enum.sort(Repo.all(from r in "file_releases", select: {r.namespace, r.blake3})) ==
+             Enum.sort([
+               {"kitsulan:direct:#{dm}", bin(hex)},
+               {"kitsulan:direct:#{dm}", bin(image)}
+             ])
+  end
+
+  test "a reply to a forward quotes its snapshot; search finds the snapshot text",
+       %{conn: conn} = ctx do
+    {:ok, %{message: original}} = send_with(conn, ctx, [], "лисица прыгает")
+    {:ok, %{message: forwarded}} = forward(conn, ctx, ctx.channel_id, original)
+
+    {:ok, %{message: reply}} =
+      call(
+        conn,
+        @messages,
+        "SendMessage",
+        %M.SendMessageRequest{
+          channel_id: ctx.channel_id,
+          content: "ответ",
+          reply_to_id: forwarded.message_id
+        },
+        token: ctx.owner
+      )
+
+    assert reply.reply_to.content_preview == "лисица прыгает"
+
+    {:ok, found} =
+      call(
+        conn,
+        @messages,
+        "SearchMessages",
+        %M.SearchMessagesRequest{channel_ids: [ctx.channel_id], text: "лисица"},
+        token: ctx.owner
+      )
+
+    assert Enum.sort(Enum.map(found.messages, & &1.message_id)) ==
+             Enum.sort([original.message_id, forwarded.message_id])
   end
 end

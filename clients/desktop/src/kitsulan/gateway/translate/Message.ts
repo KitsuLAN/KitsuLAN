@@ -21,6 +21,8 @@ import type {
 	MessageMention,
 	MessageReaction,
 	MessageReference,
+	MessageSnapshot,
+	MessageStickerItem,
 	Message as WireMessage,
 } from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
@@ -29,9 +31,12 @@ import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {
 	type Attachment,
 	type CallInfo,
+	type Embed,
 	EmbedKind,
+	type ForwardedMessage,
 	type Message,
 	MessageKind,
+	type MessageSticker,
 	type Reaction,
 	type ReplyPreview,
 } from '@kitsulan/proto/kitsulan/message/v1/message_pb';
@@ -149,10 +154,13 @@ const base64Of = (bytes: Uint8Array): string => btoa(String.fromCharCode(...byte
  *
  * Срок и закреп большого файла на узле (Ш6г) у Fluxer негде хранить — они уходят в `NodeCopies`. Срок
  * вышел — копии на узле может уже не быть: файл идёт карточкой без размеров кадра, без плеера.
+ *
+ * `list` — вложения сообщения или снимка пересылки (Р351): файлы снимка лежат в неймспейсе канала
+ * пересылки, адреса и id — как у её собственных.
  */
-function attachments(message: Message, known: Parties): Array<MessageAttachment> {
+function attachments(message: Message, list: ReadonlyArray<Attachment>, known: Parties): Array<MessageAttachment> {
 	const result: Array<MessageAttachment> = [];
-	message.attachments.forEach((attachment, index) => {
+	list.forEach((attachment, index) => {
 		const hex = hexOf(attachment.blake3);
 		const url = known.attachmentUrl(message.guildId, message.channelId, hex);
 		if (url === null) return;
@@ -179,9 +187,17 @@ function attachments(message: Message, known: Parties): Array<MessageAttachment>
 	return result;
 }
 
-/** Есть ли у сообщения файлы Kitsunebi — вложения или картинки превью: им нужен билет до перевода. */
+const hasImage = (embed: Embed): boolean => embed.image !== undefined;
+
+/**
+ * Есть ли у сообщения файлы Kitsunebi — вложения или картинки превью, свои или снимка пересылки (Р351):
+ * им нужен билет до перевода.
+ */
 export const hasFiles = (message: Message): boolean =>
-	message.attachments.length > 0 || message.embeds.some((embed) => embed.image !== undefined);
+	message.attachments.length > 0 ||
+	message.embeds.some(hasImage) ||
+	(message.forward !== undefined &&
+		(message.forward.attachments.length > 0 || message.forward.embeds.some(hasImage)));
 
 /** Картинка превью — файл неймспейса сообщения (Р223), по тому же билету, что вложения. */
 function embedMedia(message: Message, image: Attachment, known: Parties): EmbedMedia | undefined {
@@ -204,12 +220,13 @@ function embedMedia(message: Message, image: Attachment, known: Parties): EmbedM
 /**
  * Превью ссылок ядра (Ш6в) в вид Fluxer. Картинка — `thumbnail`: у ссылки Fluxer ставит её сбоку, у
  * статьи и картинки — большой. У карточки-картинки ни текста, ни сайта: так Fluxer рисует её одной
- * картинкой, без рамки. Убранные превью (Р226) — флаг `SUPPRESS_EMBEDS`, карточек нет.
+ * картинкой, без рамки. Убранные превью (Р226) — флаг `SUPPRESS_EMBEDS`, карточек нет — и у снимка
+ * пересылки (Р351): `list` — превью сообщения или снимка.
  */
-function embeds(message: Message, known: Parties): Array<MessageEmbed> {
+function embeds(message: Message, list: ReadonlyArray<Embed>, known: Parties): Array<MessageEmbed> {
 	const result: Array<MessageEmbed> = [];
 	if (message.embedsSuppressed) return result;
-	for (const embed of message.embeds) {
+	for (const embed of list) {
 		const thumbnail = embed.image !== undefined ? embedMedia(message, embed.image, known) : undefined;
 		if (embed.kind === EmbedKind.IMAGE) {
 			if (thumbnail !== undefined) result.push({type: MessageEmbedTypes.IMAGE, url: embed.url, thumbnail});
@@ -252,6 +269,38 @@ function messageType(message: Message): number {
 	return message.replyTo !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT;
 }
 
+/** Стикеры (Р292): картинку Fluxer строит по id (`/stickers/{id}` ядра). */
+const stickers = (list: ReadonlyArray<MessageSticker>): Array<MessageStickerItem> =>
+	list.map((sticker) => ({id: id(sticker.stickerId), name: sticker.name, animated: sticker.animated}));
+
+/**
+ * Пересылка (Р351): ссылка Fluxer вида FORWARD — на то, что переслали (у пересылки пересылки — на неё),
+ * снимок — `message_snapshots`. Упоминания снимка — id: карточки людей ядро кладёт рядом с сообщением.
+ */
+function forwardReference(forward: ForwardedMessage): MessageReference {
+	return {
+		message_id: id(forward.messageId),
+		channel_id: id(forward.channelId),
+		...(forward.guildId !== 0n && {guild_id: id(forward.guildId)}),
+		type: MessageReferenceTypes.FORWARD,
+	};
+}
+
+function snapshot(message: Message, forward: ForwardedMessage, known: Parties): MessageSnapshot {
+	return {
+		type: MessageTypes.DEFAULT,
+		content: forward.content,
+		timestamp: isoFromMs(forward.createdAtMs),
+		...(forward.editedAtMs !== 0n && {edited_timestamp: isoFromMs(forward.editedAtMs)}),
+		mentions: forward.mentionUserIds.map(id),
+		mention_roles: forward.mentionRoleIds.map(id),
+		attachments: attachments(message, forward.attachments, known),
+		embeds: embeds(message, forward.embeds, known),
+		...(forward.stickers.length > 0 && {stickers: stickers(forward.stickers)}),
+		flags: 0,
+	};
+}
+
 /** Звонок в сообщении-звонке: кто побывал в голосе и когда кончился; идёт — без конца. */
 const callInfo = (call: CallInfo) => ({
 	participants: call.participantIds.map(id),
@@ -287,20 +336,17 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		mention_everyone: message.mentionEveryone,
 		mentions,
 		mention_roles: message.mentionRoleIds.map(id),
-		attachments: attachments(message, known),
-		embeds: embeds(message, known),
-		// Стикеры (Р292): картинку Fluxer строит по id (`/stickers/{id}` ядра).
-		...(message.stickers.length > 0 && {
-			stickers: message.stickers.map((sticker) => ({
-				id: id(sticker.stickerId),
-				name: sticker.name,
-				animated: sticker.animated,
-			})),
-		}),
+		attachments: attachments(message, message.attachments, known),
+		embeds: embeds(message, message.embeds, known),
+		...(message.stickers.length > 0 && {stickers: stickers(message.stickers)}),
 		...(nonce !== undefined && {nonce}),
 		...(reply !== undefined && {
 			message_reference: messageReference(message, reply),
 			referenced_message: referencedMessage(message, reply, known),
+		}),
+		...(message.forward !== undefined && {
+			message_reference: forwardReference(message.forward),
+			message_snapshots: [snapshot(message, message.forward, known)],
 		}),
 	};
 }

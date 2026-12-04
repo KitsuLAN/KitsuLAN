@@ -118,7 +118,7 @@ enum EmbedKind {
 message ReplyPreview {
   fixed64 message_id = 1;
   fixed64 author_id = 2;
-  // Начало текста, обрезанное ядром.
+  // Начало текста, обрезанное ядром; у пересылки (Р351) — текста её снимка.
   string content_preview = 3;
   // Есть вложения.
   bool has_attachments = 4;
@@ -167,6 +167,33 @@ message Message {
   repeated MessageSticker stickers = 19;
   // Версия релиза (`MESSAGE_KIND_RELEASE`, Р307); у остальных — не задано.
   ReleaseInfo release = 20;
+  // Пересылка (Р351): снимок пересланного сообщения; у остальных — не задано.
+  // Своих текста, вложений, стикеров и превью у пересылки нет, править её
+  // нельзя — ни текст, ни вложения.
+  ForwardedMessage forward = 21;
+}
+
+// Пересланное сообщение (Р351) — снимок на момент пересылки: правка и удаление
+// исходного его не меняют. Упоминания в снимке никого не уведомляют. Файлы и
+// картинки превью снимка — копии в неймспейсе канала пересылки: их открывает
+// билет этого канала (`GetAttachmentTicket`).
+message ForwardedMessage {
+  // Что переслали: сообщество (0 — личный канал), канал и сообщение. Переслали
+  // пересылку — ссылка на неё, а снимок — самого первого сообщения.
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 message_id = 3;
+  // Когда отправлено и правлено исходное сообщение снимка; 0 — не правлено.
+  int64 created_at_ms = 4;
+  int64 edited_at_ms = 5;
+  // Пересылка медиа (`ForwardRef.attachment_indices`, `embed_urls`) — без
+  // текста, упоминаний и стикеров.
+  string content = 6;
+  repeated fixed64 mention_user_ids = 7;
+  repeated fixed64 mention_role_ids = 8;
+  repeated Attachment attachments = 9;
+  repeated Embed embeds = 10;
+  repeated MessageSticker stickers = 11;
 }
 
 // Версия релиза в канале «Релизы» (Р307, `release.v1`): что опубликовало это
@@ -429,6 +456,28 @@ message SendMessageRequest {
   // Стикеры (Р292), до 3: из сообществ, где автор состоит (Р61); иначе
   // INVALID_ARGUMENT. Со стикером текст не обязателен.
   repeated fixed64 sticker_ids = 7;
+  // Переслать сообщение (Р351); не задано — обычное сообщение. С пересылкой
+  // нет текста, вложений, стикеров и ответа — иначе INVALID_ARGUMENT;
+  // комментарий к ней — отдельным сообщением.
+  ForwardRef forward = 8;
+}
+
+// Что переслать (Р351). Исходное — обычное сообщение или пересылка (звонок и
+// версию релиза — нет, INVALID_ARGUMENT) в канале, который человек читает
+// (`view_channel` и `read_history`). В канале пересылки — `send_messages`, с
+// файлами — и `attach_files`; из канала 18+ — только в канал 18+
+// (PERMISSION_DENIED). Файлы снимка ядро копирует в неймспейс канала
+// пересылки; копию большого файла узел уже отпустил — FAILED_PRECONDITION
+// `ERROR_REASON_NODE_COPY_GONE`.
+message ForwardRef {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+  // Переслать только эти вложения (номера в сообщении, с 0) и превью ссылок
+  // (по адресу ссылки: в сообщении он у превью один) — пересылка медиа, без
+  // текста. Оба пусты — всё сообщение; такого вложения или превью нет —
+  // INVALID_ARGUMENT.
+  repeated uint32 attachment_indices = 3;
+  repeated string embed_urls = 4;
 }
 
 message SendMessageResponse {
