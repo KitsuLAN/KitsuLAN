@@ -290,6 +290,10 @@ defmodule Kitsulan.Guilds do
 
   def list_bans(guild_id, actor), do: run(guild_id, {Commands, :list_bans, [actor]})
 
+  @doc "Журнал действий сообщества (паритет 2.1, Р363): `Kitsulan.Guilds.AuditLog.list/3`."
+  def list_audit_log(guild_id, actor, params),
+    do: run(guild_id, {Kitsulan.Guilds.AuditLog, :list, [actor, params]})
+
   @doc "Почему у участника есть или нет прав (Р361): `Kitsulan.Guilds.Permissions.explain/3`."
   def explain_permissions(guild_id, actor, channel_id, user_id),
     do: run(guild_id, {Commands, :explain_permissions, [actor, channel_id, user_id]})

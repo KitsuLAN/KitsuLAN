@@ -50,6 +50,7 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_CREATE_PRIVATE_THREADS, 32
   field :PERMISSION_SEND_MESSAGES_IN_THREADS, 33
   field :PERMISSION_MODERATE_MEMBERS, 34
+  field :PERMISSION_VIEW_AUDIT_LOG, 35
 end
 
 defmodule Kitsulan.Guild.V1.SplashCardAlignment do
@@ -115,6 +116,54 @@ defmodule Kitsulan.Guild.V1.PublicArchiveMode do
   field :PUBLIC_ARCHIVE_MODE_OFF, 1
   field :PUBLIC_ARCHIVE_MODE_WHOLE_HISTORY, 2
   field :PUBLIC_ARCHIVE_MODE_FROM_NOW, 3
+end
+
+defmodule Kitsulan.Guild.V1.AuditAction do
+  @moduledoc """
+  Вид действия в журнале сообщества. Номера — как у Fluxer.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.AuditAction",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :AUDIT_ACTION_UNSPECIFIED, 0
+  field :AUDIT_ACTION_GUILD_UPDATE, 1
+  field :AUDIT_ACTION_CHANNEL_CREATE, 10
+  field :AUDIT_ACTION_CHANNEL_UPDATE, 11
+  field :AUDIT_ACTION_CHANNEL_DELETE, 12
+  field :AUDIT_ACTION_CHANNEL_OVERWRITE_CREATE, 13
+  field :AUDIT_ACTION_CHANNEL_OVERWRITE_UPDATE, 14
+  field :AUDIT_ACTION_CHANNEL_OVERWRITE_DELETE, 15
+  field :AUDIT_ACTION_MEMBER_KICK, 20
+  field :AUDIT_ACTION_MEMBER_BAN_ADD, 22
+  field :AUDIT_ACTION_MEMBER_BAN_REMOVE, 23
+  field :AUDIT_ACTION_MEMBER_UPDATE, 24
+  field :AUDIT_ACTION_MEMBER_ROLE_UPDATE, 25
+  field :AUDIT_ACTION_MEMBER_MOVE, 26
+  field :AUDIT_ACTION_MEMBER_DISCONNECT, 27
+  field :AUDIT_ACTION_ROLE_CREATE, 30
+  field :AUDIT_ACTION_ROLE_UPDATE, 31
+  field :AUDIT_ACTION_ROLE_DELETE, 32
+  field :AUDIT_ACTION_INVITE_CREATE, 40
+  field :AUDIT_ACTION_INVITE_DELETE, 42
+  field :AUDIT_ACTION_WEBHOOK_CREATE, 50
+  field :AUDIT_ACTION_WEBHOOK_DELETE, 52
+  field :AUDIT_ACTION_EMOJI_CREATE, 60
+  field :AUDIT_ACTION_EMOJI_UPDATE, 61
+  field :AUDIT_ACTION_EMOJI_DELETE, 62
+  field :AUDIT_ACTION_MESSAGE_DELETE, 72
+  field :AUDIT_ACTION_MESSAGE_BULK_DELETE, 73
+  field :AUDIT_ACTION_MESSAGE_PIN, 74
+  field :AUDIT_ACTION_MESSAGE_UNPIN, 75
+  field :AUDIT_ACTION_STICKER_CREATE, 90
+  field :AUDIT_ACTION_STICKER_UPDATE, 91
+  field :AUDIT_ACTION_STICKER_DELETE, 92
+  field :AUDIT_ACTION_THREAD_CREATE, 110
+  field :AUDIT_ACTION_THREAD_UPDATE, 111
+  field :AUDIT_ACTION_THREAD_DELETE, 112
 end
 
 defmodule Kitsulan.Guild.V1.PermissionSource do
@@ -359,6 +408,95 @@ defmodule Kitsulan.Guild.V1.GuildPreview do
     type: Kitsulan.Guild.V1.ChannelKind,
     json_name: "channelKind",
     enum: true
+end
+
+defmodule Kitsulan.Guild.V1.ListAuditLogRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListAuditLogRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :before_id, 2, type: :fixed64, json_name: "beforeId"
+  field :actor_id, 3, type: :fixed64, json_name: "actorId"
+  field :action, 4, type: Kitsulan.Guild.V1.AuditAction, enum: true
+  field :limit, 5, type: :uint32
+end
+
+defmodule Kitsulan.Guild.V1.ListAuditLogResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListAuditLogResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :entries, 1, repeated: true, type: Kitsulan.Guild.V1.AuditEntry
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Guild.V1.AuditEntry do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.AuditEntry",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :entry_id, 1, type: :fixed64, json_name: "entryId"
+  field :action, 2, type: Kitsulan.Guild.V1.AuditAction, enum: true
+  field :actor_id, 3, type: :fixed64, json_name: "actorId"
+  field :target_id, 4, type: :fixed64, json_name: "targetId"
+  field :target_name, 5, type: :string, json_name: "targetName"
+  field :reason, 6, type: :string
+  field :changes, 7, repeated: true, type: Kitsulan.Guild.V1.AuditChange
+  field :options, 8, type: Kitsulan.Guild.V1.AuditOptions
+end
+
+defmodule Kitsulan.Guild.V1.AuditChange do
+  @moduledoc """
+  Изменение поля: «было → стало».
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.AuditChange",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :key, 1, type: :string
+  field :old_json, 2, type: :string, json_name: "oldJson"
+  field :new_json, 3, type: :string, json_name: "newJson"
+end
+
+defmodule Kitsulan.Guild.V1.AuditOptions do
+  @moduledoc """
+  Подробности записи: что из них есть, зависит от вида.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.AuditOptions",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :count, 2, type: :uint32
+  field :delete_message_s, 3, type: :uint32, json_name: "deleteMessageS"
+  field :message_id, 4, type: :fixed64, json_name: "messageId"
+
+  field :channel_kind, 5,
+    type: Kitsulan.Guild.V1.ChannelKind,
+    json_name: "channelKind",
+    enum: true
+
+  field :overwrite_target, 6,
+    type: Kitsulan.Guild.V1.OverwriteTarget,
+    json_name: "overwriteTarget",
+    enum: true
+
+  field :overwrite_target_id, 7, type: :fixed64, json_name: "overwriteTargetId"
+  field :role_name, 8, type: :string, json_name: "roleName"
+  field :invite_code, 9, type: :string, json_name: "inviteCode"
+  field :inviter_id, 10, type: :fixed64, json_name: "inviterId"
+  field :expires_in_s, 11, type: :uint32, json_name: "expiresInS"
+  field :max_uses, 12, type: :uint32, json_name: "maxUses"
+  field :temporary, 13, type: :bool
+  field :private_thread, 14, type: :bool, json_name: "privateThread"
 end
 
 defmodule Kitsulan.Guild.V1.ExplainPermissionsRequest do

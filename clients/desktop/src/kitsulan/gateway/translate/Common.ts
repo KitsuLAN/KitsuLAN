@@ -56,6 +56,8 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.MANAGE_WEBHOOKS, Permissions.MANAGE_WEBHOOKS],
 	// Тайм-ауты (паритет 2.2) — с остальной модерацией сверх исключения и бана.
 	...(KitsulanCapabilities.moderationExtras ? ([[Permission.MODERATE_MEMBERS, Permissions.MODERATE_MEMBERS]] as const) : []),
+	// Журнал действий (паритет 2.1, Р363) — с вкладкой журнала.
+	...(KitsulanCapabilities.auditLog ? ([[Permission.VIEW_AUDIT_LOG, Permissions.VIEW_AUDIT_LOG]] as const) : []),
 	// Ветки (Р360) — только при включённых ветках: без них права веток Fluxer не показывает.
 	...(KitsulanCapabilities.threads
 		? ([

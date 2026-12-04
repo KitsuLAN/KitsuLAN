@@ -20,11 +20,17 @@ defmodule Kitsulan.Audit do
   """
   @type actor :: {:rpc, non_neg_integer()} | {:panel, non_neg_integer()} | :cli | :server
 
+  @typedoc """
+  Запись: вид, цель и её имя на момент действия (журнал сообщества, Р363 — читается и после удаления цели),
+  причина, «было → стало» (`%{"поле" => [было, стало]}`, nil — не было или больше нет), подробности.
+  """
   @type entry :: %{
           optional(:target_kind) => String.t(),
           optional(:target_id) => non_neg_integer(),
+          optional(:target_name) => String.t(),
           optional(:reason) => String.t(),
           optional(:changes) => map(),
+          optional(:options) => map(),
           required(:kind) => String.t()
         }
 
@@ -56,8 +62,10 @@ defmodule Kitsulan.Audit do
         kind: entry.kind,
         target_kind: Map.get(entry, :target_kind, ""),
         target_id: Map.get(entry, :target_id, 0),
-        reason: entry |> Map.get(:reason, "") |> String.slice(0, 500),
+        reason: entry |> Map.get(:reason, "") |> String.slice(0, 512),
         changes: Map.get(entry, :changes, %{}),
+        target_name: entry |> Map.get(:target_name, "") |> String.slice(0, 200),
+        options: Map.get(entry, :options, %{}),
         inserted_at: DateTime.utc_now()
       }
     ])
@@ -70,7 +78,7 @@ defmodule Kitsulan.Audit do
 
   @doc """
   Записи журнала — новые первыми. Страницами: `before_id` — id последней записи прошлой страницы;
-  `kind` — только этот вид; `limit` — сколько (50).
+  `kind` — только этот вид или `kinds` — эти; `actor_id` — только его действия; `limit` — сколько (50).
   """
   @spec entries(scope(), keyword()) :: [map()]
   def entries(scope, opts \\ []) do
@@ -90,6 +98,8 @@ defmodule Kitsulan.Audit do
           target_id: a.target_id,
           reason: a.reason,
           changes: a.changes,
+          target_name: a.target_name,
+          options: a.options,
           inserted_at: type(a.inserted_at, :utc_datetime_usec)
         }
 
@@ -97,6 +107,18 @@ defmodule Kitsulan.Audit do
       case Keyword.get(opts, :kind) do
         nil -> query
         kind -> where(query, [a], a.kind == ^kind)
+      end
+
+    query =
+      case Keyword.get(opts, :kinds) do
+        nil -> query
+        kinds -> where(query, [a], a.kind in ^kinds)
+      end
+
+    query =
+      case Keyword.get(opts, :actor_id) do
+        nil -> query
+        actor_id -> where(query, [a], a.actor_id == ^actor_id)
       end
 
     query =

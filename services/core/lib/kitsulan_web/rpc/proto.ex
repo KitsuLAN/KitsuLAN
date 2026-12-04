@@ -318,6 +318,61 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  @doc """
+  Запись журнала сообщества (паритет 2.1, Р363): «было → стало» — JSON; целые больше 2^53 — строкой, иначе
+  клиенту на JavaScript их не прочесть без потерь.
+  """
+  def audit_entry(entry) do
+    options = entry.options || %{}
+
+    %Kitsulan.Guild.V1.AuditEntry{
+      entry_id: entry.id,
+      action: Kitsulan.Guilds.AuditLog.action(entry.kind),
+      actor_id: entry.actor_id || 0,
+      target_id: entry.target_id,
+      target_name: entry.target_name,
+      reason: entry.reason,
+      changes:
+        for {key, [old, new]} <- Enum.sort(entry.changes || %{}) do
+          %Kitsulan.Guild.V1.AuditChange{
+            key: key,
+            old_json: audit_json(old),
+            new_json: audit_json(new)
+          }
+        end,
+      options: %Kitsulan.Guild.V1.AuditOptions{
+        channel_id: options["channel_id"] || 0,
+        count: options["count"] || 0,
+        delete_message_s: options["delete_message_s"] || 0,
+        message_id: options["message_id"] || 0,
+        channel_kind: audit_enum("CHANNEL_KIND", options["channel_kind"]),
+        overwrite_target: audit_enum("OVERWRITE_TARGET", options["overwrite_target"]),
+        overwrite_target_id: options["overwrite_target_id"] || 0,
+        role_name: options["role_name"] || "",
+        invite_code: options["invite_code"] || "",
+        inviter_id: options["inviter_id"] || 0,
+        expires_in_s: options["expires_in_s"] || 0,
+        max_uses: options["max_uses"] || 0,
+        temporary: options["temporary"] == true,
+        private_thread: options["private_thread"] == true
+      }
+    }
+  end
+
+  @json_safe 9_007_199_254_740_991
+
+  defp audit_json(nil), do: ""
+  defp audit_json(value), do: value |> json_safe() |> JSON.encode!()
+
+  defp json_safe(n) when is_integer(n) and abs(n) > @json_safe, do: Integer.to_string(n)
+  defp json_safe(list) when is_list(list), do: Enum.map(list, &json_safe/1)
+  defp json_safe(map) when is_map(map), do: Map.new(map, fn {k, v} -> {k, json_safe(v)} end)
+  defp json_safe(value), do: value
+
+  # Вид канала и цель переопределения хранятся именами (`text`, `role`) — в перечисление контракта.
+  defp audit_enum(prefix, nil), do: :"#{prefix}_UNSPECIFIED"
+  defp audit_enum(prefix, name), do: :"#{prefix}_#{String.upcase(name)}"
+
   @doc "Почему есть или нет права (Р361): `Kitsulan.Guilds.Permissions.explain/3` → `PermissionVerdict`."
   def permission_verdict(verdict) do
     %Kitsulan.Guild.V1.PermissionVerdict{

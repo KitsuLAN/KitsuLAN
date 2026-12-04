@@ -3,6 +3,7 @@
 
 import {ACCOUNT_ROUTES} from '@app/kitsulan/rest/AccountRoutes';
 import {ATTACHMENT_ROUTES} from '@app/kitsulan/rest/AttachmentRoutes';
+import {AUDIT_LOG_ROUTES} from '@app/kitsulan/rest/AuditLogRoutes';
 import {AUTH_ROUTES} from '@app/kitsulan/rest/AuthRoutes';
 import {CALL_ROUTES} from '@app/kitsulan/rest/CallRoutes';
 import {CHANNEL_ROUTES} from '@app/kitsulan/rest/ChannelRoutes';
@@ -37,6 +38,7 @@ export const ROUTES: ReadonlyArray<Route> = [
 	...NOTIFICATION_ROUTES,
 	...RELATIONSHIP_ROUTES,
 	...GUILD_ROUTES,
+	...AUDIT_LOG_ROUTES,
 	...EXPRESSION_ROUTES,
 	...CHANNEL_ROUTES,
 	...NEWS_ROUTES,
