@@ -483,8 +483,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 							data-flx="channel.channel-tabs.channel-overview-tab.channel-overview-topic-editor"
 						/>
 						<SlowmodeControl form={form} data-flx="channel.channel-tabs.channel-overview-tab.slowmode-control" />
-						{/* KitsuLAN: новостных каналов у ядра нет (Capabilities.extraChannelTypes). */}
-						{KitsulanCapabilities.extraChannelTypes && isAnnouncementConvertible && (
+						{/* KitsuLAN: новостные каналы — Р359 (Capabilities.newsChannels). */}
+						{KitsulanCapabilities.newsChannels && isAnnouncementConvertible && (
 							<Controller
 								name="announcement"
 								control={form.control}

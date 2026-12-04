@@ -114,6 +114,8 @@ const CHANNEL_TYPES: Readonly<Record<ChannelKind, number>> = {
 	[ChannelKind.VOICE]: ChannelTypes.GUILD_VOICE,
 	[ChannelKind.CATEGORY]: ChannelTypes.GUILD_CATEGORY,
 	[ChannelKind.RELEASES]: ChannelTypes.GUILD_RELEASES,
+	// Новостной канал (Р359) — новости Fluxer.
+	[ChannelKind.NEWS]: ChannelTypes.GUILD_ANNOUNCEMENT,
 };
 
 export const channelType = (kind: ChannelKind): number => CHANNEL_TYPES[kind] ?? ChannelTypes.GUILD_TEXT;

@@ -55,6 +55,19 @@ defmodule KitsulanWeb.Rpc.MessageService do
       V1.GetAttachmentSwarmPassRequest,
       V1.GetAttachmentSwarmPassResponse
 
+  # Новостные каналы (Р359): опубликовать подписчикам.
+  rpc "PublishMessage", V1.PublishMessageRequest, V1.PublishMessageResponse
+
+  def publish_message(%V1.PublishMessageRequest{} = r, ctx) do
+    with {:ok, result} <- Kitsulan.News.publish(ctx.user.id, r.channel_id, r.message_id) do
+      {:ok,
+       %V1.PublishMessageResponse{
+         pts: result.pts,
+         message: Proto.message(result.message, result.guild_id, ctx.user.id, replies(result))
+       }}
+    end
+  end
+
   def request_attachment_upload(%V1.RequestAttachmentUploadRequest{} = r, ctx) do
     max = Instance.limits().max_attachment_bytes
 

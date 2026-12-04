@@ -40710,3 +40710,18 @@ msgstr "Copy magnet link"
 #: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
 msgid "Could not reach the community tracker. Try again later."
 msgstr "Could not reach the community tracker. Try again later."
+
+#. Empty state of the channel webhooks tab (KitsuLAN): the channel follows no announcement channels.
+#: src/features/channel/components/modals/channel_tabs/ChannelWebhooksTab.tsx
+msgid "No followed channels"
+msgstr "No followed channels"
+
+#. Empty state of the channel webhooks tab (KitsuLAN): how to follow an announcement channel.
+#: src/features/channel/components/modals/channel_tabs/ChannelWebhooksTab.tsx
+msgid "This channel does not follow any announcement channels yet. To follow one, open it and choose Follow."
+msgstr "This channel does not follow any announcement channels yet. To follow one, open it and choose Follow."
+
+#. Subtitle of the follow announcement channel dialog (KitsuLAN). Channel settings and Webhooks are the names of the settings page of the receiving channel and its tab where followed channels are listed.
+#: src/features/channel/components/modals/ChannelFollowModal.tsx
+msgid "Choose where its published messages should go. You can unfollow any time in the settings of that channel → Webhooks."
+msgstr "Choose where its published messages should go. You can unfollow any time in the settings of that channel → Webhooks."

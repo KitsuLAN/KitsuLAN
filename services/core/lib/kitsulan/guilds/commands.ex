@@ -305,7 +305,7 @@ defmodule Kitsulan.Guilds.Commands do
       error = voice_node_error(voice_node, e2ee) ->
         {:error, error}
 
-      nsfw and attrs.kind not in [:text, :voice] ->
+      nsfw and not Channel.chat?(attrs.kind) ->
         {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}
 
       slowmode_ms > 0 and not Channel.chat?(attrs.kind) ->
@@ -384,7 +384,22 @@ defmodule Kitsulan.Guilds.Commands do
          {:ok, channel} <- fetch_channel(state, channel_id),
          {:ok, changes} <- channel_changes(state, actor, channel, attrs),
          :ok <- check_voice_node(channel, changes) do
-      updated = channel |> Ecto.Changeset.change(changes) |> Repo.update!()
+      update = fn -> channel |> Ecto.Changeset.change(changes) |> Repo.update!() end
+
+      # Новостной стал текстовым — подписки на него уходят той же транзакцией (Р359).
+      updated =
+        if channel.kind == :news and changes[:kind] == :text do
+          {:ok, updated} =
+            Repo.transaction(fn ->
+              Kitsulan.News.drop_followers!(channel.id)
+              update.()
+            end)
+
+          updated
+        else
+          update.()
+        end
+
       updated = %{updated | overwrites: channel.overwrites}
       state = put_in(state.channels[channel.id], updated)
       # Новый родитель — новые унаследованные права (Р34).
@@ -410,6 +425,9 @@ defmodule Kitsulan.Guilds.Commands do
         Repo.update_all(from(i in Invite, where: i.channel_id == ^channel.id),
           set: [channel_id: nil]
         )
+
+        # Подписки на канал и подписки самого канала (Р359).
+        Kitsulan.News.drop_channel!(channel.id)
       end)
 
       channels =
@@ -1164,7 +1182,7 @@ defmodule Kitsulan.Guilds.Commands do
          )}
   end
 
-  defp check_kind(kind) when kind in [:text, :voice, :category, :releases], do: :ok
+  defp check_kind(kind) when kind in [:text, :voice, :category, :releases, :news], do: :ok
   defp check_kind(_kind), do: {:error, Error.invalid("kind", "неизвестный вид канала")}
 
   defp check_parent(_state, _kind, nil), do: :ok
@@ -1359,14 +1377,14 @@ defmodule Kitsulan.Guilds.Commands do
         end
 
       {:nsfw, nsfw}, {:ok, changes} ->
-        if channel.kind in [:text, :voice],
+        if Channel.chat?(channel.kind),
           do: {:cont, {:ok, [nsfw: nsfw] ++ changes}},
           else:
             {:halt, {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}}
 
       # Медленный режим — у текстового и чата голосового (Р353); ноль («выключен») клиент шлёт и с другими
       # каналами.
-      {:slowmode_ms, 0}, {:ok, changes} when channel.kind not in [:text, :voice] ->
+      {:slowmode_ms, 0}, {:ok, changes} when channel.kind not in [:text, :news, :voice] ->
         {:cont, {:ok, changes}}
 
       {:slowmode_ms, ms}, {:ok, changes} ->
@@ -1427,8 +1445,36 @@ defmodule Kitsulan.Guilds.Commands do
           {:ok, archive} -> {:cont, {:ok, archive ++ changes}}
           error -> {:halt, error}
         end
+
+      {:kind, kind}, {:ok, changes} ->
+        case news_kind(channel, kind) do
+          :same -> {:cont, {:ok, changes}}
+          :ok -> {:cont, {:ok, [kind: kind] ++ changes}}
+          error -> {:halt, error}
+        end
     end)
   end
+
+  # Вид меняется только текстовый ↔ новостной (Р359); подписанный на чужие новости канал новостным не
+  # становится — как у Fluxer.
+  defp news_kind(%Channel{kind: kind}, kind), do: :same
+
+  defp news_kind(%Channel{kind: :text} = channel, :news) do
+    if Kitsulan.News.follows_others?(channel.id),
+      do:
+        {:error,
+         Error.new(
+           :failed_precondition,
+           "канал подписан на новостные каналы — сначала отпишите его",
+           reason: :channel_follows_others
+         )},
+      else: :ok
+  end
+
+  defp news_kind(%Channel{kind: :news}, :text), do: :ok
+
+  defp news_kind(_channel, _kind),
+    do: {:error, Error.invalid("kind", "вид меняется только у текстового и новостного канала")}
 
   # Публичный архив выносит переписку за пределы гильдии — право гильдии
   # целиком, а не каналов (Р47). Каждое включение задаёт границу заново.
@@ -1440,7 +1486,7 @@ defmodule Kitsulan.Guilds.Commands do
       not Permissions.has?(Permissions.in_guild(state, actor), :manage_guild) ->
         {:error, Error.new(:permission_denied, "публичный архив включает право manage_guild")}
 
-      channel.kind != :text ->
+      channel.kind not in [:text, :news] ->
         {:error, Error.invalid("public_archive", "только у текстового канала")}
 
       mode == :off ->

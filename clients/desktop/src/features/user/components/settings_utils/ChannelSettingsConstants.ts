@@ -149,8 +149,11 @@ export function formatChannelSettingsPath(i18n: I18n, tabType: ChannelSettingsTa
 }
 
 export const getChannelSettingsTabs = (i18n: I18n): Array<ChannelSettingsTab> => {
-	// KitsuLAN: вебхуков у ядра нет (Capabilities.webhooks).
-	const tabs = CHANNEL_SETTINGS_TABS_DESCRIPTORS.filter((tab) => KitsulanCapabilities.webhooks || tab.type !== 'webhooks');
+	// KitsuLAN: входящих вебхуков у ядра нет (Capabilities.webhooks); вкладка — ради подписок на новостные
+	// каналы (Р359, Capabilities.newsChannels).
+	const tabs = CHANNEL_SETTINGS_TABS_DESCRIPTORS.filter(
+		(tab) => KitsulanCapabilities.webhooks || KitsulanCapabilities.newsChannels || tab.type !== 'webhooks',
+	);
 	return tabs.map((tab) => ({
 		...tab,
 		label: getChannelSettingsTabLabel(i18n, tab.type),

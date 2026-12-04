@@ -50,7 +50,10 @@ defmodule Kitsulan.Messages.Message do
 
     # Вид (Р284): обычное, звонок в личном канале или версия релиза (Р307); у звонка — кто побывал в
     # голосе и когда он кончился (nil — идёт).
-    field :kind, Ecto.Enum, values: [default: 0, call: 1, release: 2], default: :default
+    field :kind, Ecto.Enum,
+      values: [default: 0, call: 1, release: 2, channel_follow: 3],
+      default: :default
+
     field :call_participant_ids, {:array, :integer}, default: []
     field :call_ended_at, :utc_datetime_usec
 
@@ -68,6 +71,15 @@ defmodule Kitsulan.Messages.Message do
     # ключи "v1", "v2" (hex), "name", "size", "files", "attachment" (BLAKE3 `.torrent`-вложения, hex;
     # нет — magnet-ссылка текста). Строки `message_torrents`, пишет `Store`.
     field :torrents, Kitsulan.JsonList, default: [], writable: :never
+
+    # Новостные каналы (Р359, `Kitsulan.News`): когда опубликовано подписчикам (nil — нет); у копии
+    # публикации — источник: строковые ключи "follow_id", "guild_id", "channel_id", "message_id",
+    # "guild_name", "channel_name", "guild_icon" (hex или nil), "source_deleted"; у сообщения «канал
+    # подписан» (`:channel_follow`) — на что: "guild_id", "channel_id", "guild_name", "channel_name".
+    # Пишут функции потока.
+    field :published_at, :utc_datetime_usec, writable: :never
+    field :crosspost, :map, writable: :never
+    field :follow, :map, writable: :never
 
     # Признаки для фильтров поиска (Р310, `Kitsulan.Messages.Search`). По вложениям — ставят функции
     # отправки и удаления вложения (вложения в своей таблице, Р311; убрать — Р352); остальные —

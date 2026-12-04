@@ -4,12 +4,13 @@ defmodule Kitsulan.Guilds.Channel do
 
   @type t :: %__MODULE__{}
 
-  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–4 —
-  # значения guild.v1.ChannelKind; «Релизы» (Р307) — сообщения-версии релизов.
+  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–5 —
+  # значения guild.v1.ChannelKind; «Релизы» (Р307) — сообщения-версии релизов, «Новости» (Р359) —
+  # текстовый канал, сообщения которого публикуют подписчикам (`Kitsulan.News`).
   schema "guild_channels" do
     field :guild_id, :id
     field :parent_id, :id
-    field :kind, Ecto.Enum, values: [text: 1, voice: 2, category: 3, releases: 4]
+    field :kind, Ecto.Enum, values: [text: 1, voice: 2, category: 3, releases: 4, news: 5]
     field :name, :string
     field :topic, :string, default: ""
     field :position, :integer, default: 0
@@ -38,11 +39,17 @@ defmodule Kitsulan.Guilds.Channel do
     timestamps()
   end
 
-  @doc "Есть ли у канала вида `kind` сообщения: текстовый, чат голосового (Р353) и «Релизы» (Р307)."
+  @doc """
+  Есть ли у канала вида `kind` сообщения: текстовый, новостной (Р359), чат голосового (Р353) и «Релизы»
+  (Р307).
+  """
   @spec messages?(atom()) :: boolean()
-  def messages?(kind), do: kind in [:text, :voice, :releases]
+  def messages?(kind), do: kind in [:text, :news, :voice, :releases]
 
-  @doc "Пишут ли люди в канал вида `kind`: текстовый и чат голосового (Р353); в «Релизы» — версии релиза."
+  @doc """
+  Пишут ли люди в канал вида `kind`: текстовый, новостной (Р359) и чат голосового (Р353); в «Релизы» —
+  версии релиза.
+  """
   @spec chat?(atom()) :: boolean()
-  def chat?(kind), do: kind in [:text, :voice]
+  def chat?(kind), do: kind in [:text, :news, :voice]
 end

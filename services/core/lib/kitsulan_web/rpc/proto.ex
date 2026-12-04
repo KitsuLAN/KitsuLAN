@@ -188,7 +188,8 @@ defmodule KitsulanWeb.Rpc.Proto do
     text: :CHANNEL_KIND_TEXT,
     voice: :CHANNEL_KIND_VOICE,
     category: :CHANNEL_KIND_CATEGORY,
-    releases: :CHANNEL_KIND_RELEASES
+    releases: :CHANNEL_KIND_RELEASES,
+    news: :CHANNEL_KIND_NEWS
   }
 
   @overwrite_targets %{role: :OVERWRITE_TARGET_ROLE, member: :OVERWRITE_TARGET_MEMBER}
@@ -399,9 +400,56 @@ defmodule KitsulanWeb.Rpc.Proto do
         if(message.forward,
           do: [],
           else: Enum.map(message.torrents, &tracked_torrent(&1, message.attachments))
-        )
+        ),
+      published: message.published_at != nil,
+      crosspost: crosspost_info(message.crosspost),
+      follow: follow_info(message)
     }
   end
+
+  @doc "Подписка канала на новостной канал (Р359, `Kitsulan.News.view/0`)."
+  def channel_follow(follow) do
+    %Kitsulan.Guild.V1.ChannelFollow{
+      follow_id: follow.follow_id,
+      guild_id: follow.guild_id,
+      channel_id: follow.channel_id,
+      source_guild_id: follow.source_guild_id,
+      source_channel_id: follow.source_channel_id,
+      source_guild_name: follow.source_guild_name,
+      source_channel_name: follow.source_channel_name,
+      source_guild_icon_blake3: follow.source_guild_icon || "",
+      creator_id: follow.creator_id || 0,
+      created_at_ms: to_ms(follow.created_at)
+    }
+  end
+
+  # Копия публикации новостного канала (Р359): источник на момент доставки.
+  defp crosspost_info(%{} = c) do
+    %Kitsulan.Message.V1.CrosspostInfo{
+      follow_id: c["follow_id"],
+      guild_id: c["guild_id"],
+      channel_id: c["channel_id"],
+      message_id: c["message_id"],
+      guild_name: c["guild_name"] || "",
+      channel_name: c["channel_name"] || "",
+      guild_icon_blake3: hex_bytes(c["guild_icon"]),
+      source_deleted: c["source_deleted"] == true
+    }
+  end
+
+  defp crosspost_info(_), do: nil
+
+  # «Канал подписан на новости» (Р359).
+  defp follow_info(%{kind: :channel_follow, follow: %{} = f}) do
+    %Kitsulan.Message.V1.ChannelFollowInfo{
+      guild_id: f["guild_id"],
+      channel_id: f["channel_id"],
+      guild_name: f["guild_name"] || "",
+      channel_name: f["channel_name"] || ""
+    }
+  end
+
+  defp follow_info(_), do: nil
 
   defp sticker(s) do
     %Kitsulan.Message.V1.MessageSticker{
@@ -434,6 +482,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp message_kind(:call), do: :MESSAGE_KIND_CALL
   # Версия релиза (Р307).
   defp message_kind(:release), do: :MESSAGE_KIND_RELEASE
+  defp message_kind(:channel_follow), do: :MESSAGE_KIND_CHANNEL_FOLLOW
   defp message_kind(_kind), do: :MESSAGE_KIND_UNSPECIFIED
 
   defp call_info(%{kind: :call} = message) do

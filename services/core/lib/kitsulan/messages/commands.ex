@@ -18,6 +18,8 @@ defmodule Kitsulan.Messages.Commands do
   alias Kitsulan.Files.Holds
   alias Kitsulan.Guilds.{Permissions, State}
   alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store, Torrents}
+  alias Kitsulan.News.Commands, as: NewsCommands
+  alias Kitsulan.News.Delivery
 
   def send(%State{} = state, actor, channel_id, attrs) do
     attachments = Map.get(attrs, :attachments, [])
@@ -98,28 +100,36 @@ defmodule Kitsulan.Messages.Commands do
         [message] = Store.with_reactions([message], actor)
         {:ok, %{message: message, pts: 0, applied: false}, state, []}
       else
-        mentions = Mentions.parse(content, state, actor, channel_id)
-
-        torrents =
-          Torrents.edited(message.torrents, content, share_torrents?(state, actor, channel_id))
-
-        {updated, pts} =
-          Store.update!(message, content, issued,
-            mention_user_ids: mentions.user_ids,
-            mention_role_ids: mentions.role_ids,
-            mention_everyone: mentions.everyone,
-            torrents: torrents,
-            namespace: Files.namespace(state.guild.id, channel_id)
-          )
-
-        # Сводка реакций уходит с правкой; «сам» каждому — в рассылке.
-        updated = Store.with_reactors(updated)
-        people = people(state, [updated])
-
-        {:ok, %{message: updated, pts: pts, applied: true, replies: people.replies}, state,
-         [{:message_updated, updated, pts, people}]}
+        # Опубликованное (Р359) правят не чаще предела; копии догоняют правку сразу.
+        with {:ok, state} <- NewsCommands.count_edit(state, message) do
+          edit_applied(state, actor, channel_id, message, content, issued)
+        end
       end
     end
+  end
+
+  defp edit_applied(state, actor, channel_id, message, content, issued) do
+    mentions = Mentions.parse(content, state, actor, channel_id)
+
+    torrents =
+      Torrents.edited(message.torrents, content, share_torrents?(state, actor, channel_id))
+
+    {updated, pts} =
+      Store.update!(message, content, issued,
+        mention_user_ids: mentions.user_ids,
+        mention_role_ids: mentions.role_ids,
+        mention_everyone: mentions.everyone,
+        torrents: torrents,
+        namespace: Files.namespace(state.guild.id, channel_id)
+      )
+
+    # Сводка реакций уходит с правкой; «сам» каждому — в рассылке.
+    updated = Store.with_reactors(updated)
+    people = people(state, [updated])
+    if message.published_at, do: Delivery.kick()
+
+    {:ok, %{message: updated, pts: pts, applied: true, replies: people.replies}, state,
+     [{:message_updated, updated, pts, people}]}
   end
 
   def delete(%State{} = state, actor, channel_id, message_ids) do
@@ -157,8 +167,10 @@ defmodule Kitsulan.Messages.Commands do
         true ->
           ids = Enum.map(found, & &1.id)
 
-          # Ссылки на вложения и картинки превью снимает та же функция — через очередь (Р205).
+          # Ссылки на вложения и картинки превью снимает та же функция — через очередь (Р205); копии
+          # опубликованного (Р359) получают пометку — тоже через очередь.
           pts = Store.delete!(channel_id, ids)
+          if Enum.any?(found, & &1.published_at), do: Delivery.kick()
 
           {:ok, pts, state, [{:messages_deleted, channel_id, ids, pts}]}
       end
@@ -259,19 +271,25 @@ defmodule Kitsulan.Messages.Commands do
            if(message.author_id == actor,
              do: :ok,
              else: {:error, Error.new(:permission_denied, "убрать вложение может только автор")}
-           ) do
-      case Attachments.remove(message, index, blake3) do
-        {:removed, message, pts} ->
-          {:ok, result, state, events} = updated(state, {:changed, message, pts})
-          {:ok, Map.put(result, :deleted, false), state, events}
+           ),
+         {:ok, state} <- NewsCommands.count_edit(state, message) do
+      result =
+        case Attachments.remove(message, index, blake3) do
+          {:removed, message, pts} ->
+            {:ok, result, state, events} = updated(state, {:changed, message, pts})
+            {:ok, Map.put(result, :deleted, false), state, events}
 
-        {:deleted, id, pts} ->
-          {:ok, %{message: nil, pts: pts, deleted: true}, state,
-           [{:messages_deleted, channel_id, [id], pts}]}
+          {:deleted, id, pts} ->
+            {:ok, %{message: nil, pts: pts, deleted: true}, state,
+             [{:messages_deleted, channel_id, [id], pts}]}
 
-        {:error, _error} = error ->
-          error
-      end
+          {:error, _error} = error ->
+            error
+        end
+
+      # Копии опубликованного (Р359) догоняют сразу.
+      if message.published_at, do: Delivery.kick()
+      result
     end
   end
 

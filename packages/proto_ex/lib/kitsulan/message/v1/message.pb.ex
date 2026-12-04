@@ -21,6 +21,7 @@ defmodule Kitsulan.Message.V1.MessageKind do
   field :MESSAGE_KIND_UNSPECIFIED, 0
   field :MESSAGE_KIND_CALL, 1
   field :MESSAGE_KIND_RELEASE, 2
+  field :MESSAGE_KIND_CHANNEL_FOLLOW, 3
 end
 
 defmodule Kitsulan.Message.V1.SearchScope do
@@ -162,6 +163,9 @@ defmodule Kitsulan.Message.V1.Message do
   field :release, 20, type: Kitsulan.Message.V1.ReleaseInfo
   field :forward, 21, type: Kitsulan.Message.V1.ForwardedMessage
   field :torrents, 22, repeated: true, type: Kitsulan.Message.V1.TrackedTorrent
+  field :published, 23, type: :bool
+  field :crosspost, 24, type: Kitsulan.Message.V1.CrosspostInfo
+  field :follow, 25, type: Kitsulan.Message.V1.ChannelFollowInfo
 end
 
 defmodule Kitsulan.Message.V1.TrackedTorrent do
@@ -248,6 +252,46 @@ defmodule Kitsulan.Message.V1.MessageSticker do
   field :sticker_id, 1, type: :fixed64, json_name: "stickerId"
   field :name, 2, type: :string
   field :animated, 3, type: :bool
+end
+
+defmodule Kitsulan.Message.V1.CrosspostInfo do
+  @moduledoc """
+  Копия публикации новостного канала в канале-подписчике (Р359). Автора у
+  копии нет (`author_id` 0) — её показывают от «сообщество #канал» со значком
+  сообщества. Упоминания копии никого не зовут. Правка исходного, убранный
+  из него файл и его удаление доходят до копии: у удалённого — текст
+  «[Исходное сообщение удалено]» (его рисует клиент), без файлов и превью.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.CrosspostInfo",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :follow_id, 1, type: :fixed64, json_name: "followId"
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :channel_id, 3, type: :fixed64, json_name: "channelId"
+  field :message_id, 4, type: :fixed64, json_name: "messageId"
+  field :guild_name, 5, type: :string, json_name: "guildName"
+  field :channel_name, 6, type: :string, json_name: "channelName"
+  field :guild_icon_blake3, 7, type: :bytes, json_name: "guildIconBlake3"
+  field :source_deleted, 8, type: :bool, json_name: "sourceDeleted"
+end
+
+defmodule Kitsulan.Message.V1.ChannelFollowInfo do
+  @moduledoc """
+  На что подписан канал (`MESSAGE_KIND_CHANNEL_FOLLOW`, Р359).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ChannelFollowInfo",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :guild_name, 3, type: :string, json_name: "guildName"
+  field :channel_name, 4, type: :string, json_name: "channelName"
 end
 
 defmodule Kitsulan.Message.V1.CallInfo do
@@ -383,6 +427,26 @@ defmodule Kitsulan.Message.V1.ChannelTooLong do
   field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
   field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
   field :pts, 4, type: :uint64
+end
+
+defmodule Kitsulan.Message.V1.PublishMessageRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.PublishMessageRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+end
+
+defmodule Kitsulan.Message.V1.PublishMessageResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.PublishMessageResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pts, 1, type: :uint64
+  field :message, 2, type: Kitsulan.Message.V1.Message
 end
 
 defmodule Kitsulan.Message.V1.SendMessageRequest do

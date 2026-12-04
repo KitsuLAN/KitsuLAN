@@ -63,6 +63,10 @@ enum Permission {
   // только когда администратор инстанса включил трекер сообщества. У @everyone
   // новой гильдии его нет.
   PERMISSION_SHARE_TORRENTS = 28;
+  // Вебхуки канала (Р359): пока — подписки канала на новостные каналы
+  // (`FollowChannel`, `ListChannelFollows`, `DeleteChannelFollow`), как у
+  // Fluxer. У @everyone новой гильдии его нет.
+  PERMISSION_MANAGE_WEBHOOKS = 29;
 }
 
 message Guild {
@@ -134,6 +138,11 @@ enum ChannelKind {
   // Релизы (Р307): сообщение — версия релиза (`release.v1`); обычных сообщений
   // в нём нет.
   CHANNEL_KIND_RELEASES = 4;
+  // Новости (Р359): текстовый канал, сообщения которого публикуют
+  // подписчикам (`message.v1.PublishMessage`) — текстовым каналам сообществ
+  // инстанса (`FollowChannel`); копия приходит в канал подписчика. Текстовый
+  // канал становится новостным и обратно (`UpdateChannelRequest.kind`).
+  CHANNEL_KIND_NEWS = 5;
 }
 
 // На кого действует переопределение прав канала.
@@ -466,6 +475,82 @@ service GuildService {
   rpc LeaveGuild(LeaveGuildRequest) returns (LeaveGuildResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Подписки на новостные каналы (Р359). Подписать текстовый канал своего
+  // сообщества на новостной канал любого сообщества инстанса: новостной
+  // человек видит, в канале-получателе у него `PERMISSION_MANAGE_WEBHOOKS`.
+  // Из канала 18+ — только в канал 18+; на канале не больше 15 подписок; на
+  // один новостной — одна. В канале-получателе — системное сообщение
+  // `MESSAGE_KIND_CHANNEL_FOLLOW`.
+  rpc FollowChannel(FollowChannelRequest) returns (FollowChannelResponse);
+  // Подписки канала-получателя — с `PERMISSION_MANAGE_WEBHOOKS` в нём.
+  rpc ListChannelFollows(ListChannelFollowsRequest) returns (ListChannelFollowsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Отписать канал-получатель; уже пришедшие копии остаются.
+  rpc DeleteChannelFollow(DeleteChannelFollowRequest) returns (DeleteChannelFollowResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Сколько каналов и сообществ подписано на новостной канал — тем, кто его
+  // видит.
+  rpc GetChannelFollowerStats(GetChannelFollowerStatsRequest) returns (GetChannelFollowerStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// Подписка канала-получателя на новостной канал (Р359). Имена и значок
+// источника — нынешние.
+message ChannelFollow {
+  fixed64 follow_id = 1;
+  // Канал-получатель и его сообщество.
+  fixed64 guild_id = 2;
+  fixed64 channel_id = 3;
+  // Новостной канал и его сообщество.
+  fixed64 source_guild_id = 4;
+  fixed64 source_channel_id = 5;
+  string source_guild_name = 6;
+  string source_channel_name = 7;
+  bytes source_guild_icon_blake3 = 8;
+  // Кто подписал (0 — учётной записи больше нет) и когда.
+  fixed64 creator_id = 9;
+  int64 created_at_ms = 10;
+}
+
+message FollowChannelRequest {
+  // Новостной канал.
+  fixed64 channel_id = 1;
+  // Текстовый канал-получатель.
+  fixed64 target_channel_id = 2;
+}
+
+message FollowChannelResponse {
+  ChannelFollow follow = 1;
+}
+
+message ListChannelFollowsRequest {
+  // Канал-получатель.
+  fixed64 channel_id = 1;
+}
+
+message ListChannelFollowsResponse {
+  repeated ChannelFollow follows = 1;
+}
+
+message DeleteChannelFollowRequest {
+  // Канал-получатель и подписка.
+  fixed64 channel_id = 1;
+  fixed64 follow_id = 2;
+}
+
+message DeleteChannelFollowResponse {}
+
+message GetChannelFollowerStatsRequest {
+  // Новостной канал.
+  fixed64 channel_id = 1;
+}
+
+message GetChannelFollowerStatsResponse {
+  uint32 channel_count = 1;
+  uint32 guild_count = 2;
 }
 
 message CreateGuildRequest {
@@ -622,6 +707,11 @@ message UpdateChannelRequest {
   // Только у голосового (Р341): узел звонков, 0 — «Автоматически». Идущий
   // звонок доживает на прежнем узле.
   optional fixed64 voice_node = 13;
+  // Вид (Р359): только текстовый ↔ новостной. Канал, подписанный на чужие
+  // новости, новостным не становится (`FAILED_PRECONDITION`
+  // `channel_follows_others`); новостной, ставший текстовым, теряет
+  // подписчиков.
+  optional ChannelKind kind = 14;
 }
 
 message UpdateChannelResponse {

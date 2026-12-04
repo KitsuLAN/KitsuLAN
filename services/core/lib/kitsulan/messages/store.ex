@@ -334,6 +334,99 @@ defmodule Kitsulan.Messages.Store do
      }, pts}
   end
 
+  # --- Новостные каналы (Р359, `Kitsulan.News`) ---
+
+  @doc """
+  Опубликовать сообщение подписчикам — функцией потока `publish_message`: отметка, `pts` и журнал,
+  доставка каждому подписчику — в очередь `crosspost_ops`. Ответ — сообщение с отметкой и `pts`; уже
+  опубликовано — `pts` 0.
+  """
+  @spec publish!(Message.t()) :: {Message.t(), non_neg_integer()}
+  def publish!(%Message{} = message) do
+    %{rows: [[pts]]} =
+      Repo.query!("SELECT publish_message($1, $2)", [message.channel_id, message.id])
+
+    {:ok, published} = fetch(message.channel_id, message.id)
+    {published, pts}
+  end
+
+  @doc """
+  Копия публикации в канале-получателе — функцией `deliver_crosspost`: без автора, упоминаний и
+  прочитанного. `copy` — "content", "attachments", "stickers", "embeds", "crosspost" (как в `Message`),
+  `follow_id`, `source_channel_id`, `source_message_id`.
+  """
+  @spec deliver_crosspost!(non_neg_integer(), non_neg_integer(), map()) ::
+          %{message: Message.t(), pts: pos_integer()}
+  def deliver_crosspost!(channel_id, guild_id, copy) do
+    candidate = Snowflake.next_id()
+
+    %{rows: [[id, pts, _at]]} =
+      Repo.query!(
+        "SELECT * FROM deliver_crosspost($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+        [
+          channel_id,
+          guild_id,
+          candidate,
+          copy.content,
+          copy.attachments,
+          copy.stickers,
+          copy.embeds,
+          copy.crosspost,
+          copy.follow_id,
+          copy.source_channel_id,
+          copy.source_message_id
+        ]
+      )
+
+    if id != candidate, do: Snowflake.advance_past(id)
+    {:ok, message} = fetch(channel_id, id)
+    %{message: message, pts: pts}
+  end
+
+  @doc """
+  Копия вслед за исходным — функцией `sync_crosspost`: текст, превью, источник, убрать вложения на местах
+  `remove`. Копии уже нет — nil.
+  """
+  @spec sync_crosspost!(non_neg_integer(), non_neg_integer(), map()) ::
+          {Message.t(), pos_integer()} | nil
+  def sync_crosspost!(channel_id, message_id, changes) do
+    case Repo.query!("SELECT * FROM sync_crosspost($1, $2, $3, $4, $5, $6)", [
+           channel_id,
+           message_id,
+           changes.content,
+           changes.embeds,
+           changes.crosspost,
+           changes.remove
+         ]) do
+      %{rows: [[pts, _edited_at]]} ->
+        {:ok, message} = fetch(channel_id, message_id)
+        {message, pts}
+
+      %{rows: []} ->
+        nil
+    end
+  end
+
+  @doc "«Канал подписан на новости» — функцией `add_follow_message`: автор — кто подписал, ему — прочитано."
+  @spec add_follow_message!(non_neg_integer(), non_neg_integer(), non_neg_integer(), map()) ::
+          %{message: Message.t(), pts: pos_integer()}
+  def add_follow_message!(channel_id, guild_id, author_id, follow) do
+    candidate = Snowflake.next_id()
+
+    %{rows: [[id, pts, _at]]} =
+      Repo.query!("SELECT * FROM add_follow_message($1, $2, $3, $4, $5)", [
+        channel_id,
+        guild_id,
+        author_id,
+        candidate,
+        follow
+      ])
+
+    if id != candidate, do: Snowflake.advance_past(id)
+    {:ok, message} = fetch(channel_id, id)
+    %{message: message, pts: pts}
+  end
+
   # Запись потока и торренты сообщения (Р357) — одной транзакцией, если торренты изменились; новые
   # ссылки на рой очередь доносит сразу.
   defp with_torrents(%Message{torrents: torrents}, torrents, _namespace, write), do: write.()
