@@ -1009,6 +1009,8 @@ message Mutation {
     kitsulan.message.v1.EditAttachmentRequest edit_attachment = 24;
     // Снять чужие реакции (Р294).
     kitsulan.message.v1.ClearReactionsRequest clear_reactions = 25;
+    // Убрать вложение из сообщения (Р352).
+    kitsulan.message.v1.DeleteAttachmentRequest delete_attachment = 26;
   }
 }
 

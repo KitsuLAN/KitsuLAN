@@ -63,6 +63,10 @@ defmodule Kitsulan.Messages.Store do
     end
   end
 
+  @doc "Есть ли у сообщения, кроме текста, что показать — вложения или стикеры: тогда текст можно стереть (Р352)."
+  @spec payload?(Message.t()) :: boolean()
+  def payload?(%Message{} = message), do: message.attachments != [] or message.stickers != []
+
   @doc "Пересылку (Р351) не правят — ни текст, ни вложения: снимок неизменен, своего у неё нет."
   @spec not_forward(Message.t()) :: :ok | {:error, Error.t()}
   def not_forward(%Message{forward: %{}}),
@@ -261,6 +265,26 @@ defmodule Kitsulan.Messages.Store do
     end
 
     {%{message | attachments: attachments}, touch!(message)}
+  end
+
+  @doc """
+  Убрать вложение номер `index` (Р352) — один вызов функции базы `remove_message_attachment`: строка
+  уходит (ссылка на файл — в очередь снятия триггером), следующие сдвигаются на её место, признаки поиска
+  по вложениям пересчитываются, сообщение изменено (`edited_at`), `pts` и журнал. Проверки — у вызывающего.
+  """
+  @spec remove_attachment!(Message.t(), non_neg_integer()) :: {Message.t(), pos_integer()}
+  def remove_attachment!(%Message{} = message, index) do
+    %{rows: [[pts, edited_at]]} =
+      Repo.query!("SELECT * FROM remove_message_attachment($1, $2, $3)", [
+        message.channel_id,
+        message.id,
+        index
+      ])
+
+    attachments = List.delete_at(message.attachments, index)
+
+    {%{message | attachments: attachments, edited_at: edited_at, has_file: attachments != []},
+     pts}
   end
 
   @doc """

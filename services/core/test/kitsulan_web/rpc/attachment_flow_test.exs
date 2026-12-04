@@ -801,4 +801,123 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     assert Enum.sort(Enum.map(found.messages, & &1.message_id)) ==
              Enum.sort([original.message_id, forwarded.message_id])
   end
+
+  # --- Убрать вложение и правка без текста (Р352) ---
+
+  defp delete_attachment(conn, message, index, hex, token) do
+    call(
+      conn,
+      @messages,
+      "DeleteAttachment",
+      %M.DeleteAttachmentRequest{
+        channel_id: message.channel_id,
+        message_id: message.message_id,
+        index: index,
+        blake3: bin(hex)
+      },
+      token: token
+    )
+  end
+
+  defp search_flags(message) do
+    Repo.one(
+      from m in "messages",
+        where: m.channel_id == ^message.channel_id and m.id == ^message.message_id,
+        select: {m.has_file, m.has_image}
+    )
+  end
+
+  test "the author removes a file: the message is edited, later files move up, the file is released",
+       %{conn: conn} = ctx do
+    [one, two, three] = for c <- ~w(a b c), do: String.duplicate(c, 64)
+    {:ok, %{message: original}} = send_with(conn, ctx, [one, two, three], "три файла")
+
+    assert {:error, "permission_denied", _, _} =
+             delete_attachment(conn, original, 1, two, ctx.member)
+
+    {:ok, %{pts: pts, deleted: false, message: message}} =
+      delete_attachment(conn, original, 1, two, ctx.owner)
+
+    assert pts > 0
+    assert Enum.map(message.attachments, & &1.blake3) == [bin(one), bin(three)]
+    assert message.edited_at_ms > 0 and message.content == "три файла"
+
+    # На этом месте теперь другой файл; ссылка на убранный — в очереди снятия.
+    assert {:error, "not_found", _, _} = delete_attachment(conn, original, 1, two, ctx.owner)
+
+    assert Repo.all(from r in "file_releases", select: r.blake3) == [bin(two)]
+
+    {:ok, history} =
+      call(
+        conn,
+        @messages,
+        "GetHistory",
+        %M.GetHistoryRequest{channel_id: ctx.channel_id},
+        token: ctx.member
+      )
+
+    assert [%M.Message{attachments: [_, _]}] = history.messages
+    assert search_flags(original) == {true, true}
+
+    {:ok, _} = delete_attachment(conn, original, 1, three, ctx.owner)
+    {:ok, %{deleted: false, message: rest}} = delete_attachment(conn, original, 0, one, ctx.owner)
+
+    # Текст остался — сообщение тоже; признаков файла у него больше нет.
+    assert {rest.attachments, rest.content} == {[], "три файла"}
+    assert search_flags(original) == {false, false}
+  end
+
+  test "removing the last file of a message without text deletes the message",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("d", 64)
+    {:ok, %{message: original}} = send_with(conn, ctx, [hex])
+
+    assert {:ok, %{deleted: true, message: nil, pts: pts}} =
+             delete_attachment(conn, original, 0, hex, ctx.owner)
+
+    assert pts > 0
+    assert {:error, _} = Kitsulan.Messages.Store.fetch(ctx.channel_id, original.message_id)
+    assert Repo.all(from r in "file_releases", select: r.blake3) == [bin(hex)]
+  end
+
+  test "the text of a message with files can be erased; of a message with only text — not",
+       %{conn: conn} = ctx do
+    {:ok, %{message: with_file}} = send_with(conn, ctx, [String.duplicate("e", 64)], "подпись")
+    {:ok, %{message: text_only}} = send_with(conn, ctx, [], "только текст")
+
+    edit = fn message ->
+      call(
+        conn,
+        @messages,
+        "EditMessage",
+        %M.EditMessageRequest{
+          channel_id: message.channel_id,
+          message_id: message.message_id,
+          content: ""
+        },
+        token: ctx.owner
+      )
+    end
+
+    assert {:ok, %{message: %M.Message{content: "", attachments: [_]}}} = edit.(with_file)
+    assert {:error, "invalid_argument", _, _} = edit.(text_only)
+  end
+
+  test "in a direct channel only the author removes a file; a forward keeps its snapshot files",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("f", 64)
+    dm = direct_channel(conn, ctx)
+    {:ok, %{message: original}} = send_with(conn, ctx, [hex, hex], "два", channel_id: dm)
+
+    assert {:error, "permission_denied", _, _} =
+             delete_attachment(conn, original, 0, hex, ctx.member)
+
+    assert {:ok, %{deleted: false, message: %M.Message{attachments: [_]}}} =
+             delete_attachment(conn, original, 0, hex, ctx.owner)
+
+    {:ok, %{message: forwarded}} = forward(conn, ctx, ctx.channel_id, original)
+
+    assert {:error, "permission_denied", _, _} =
+             delete_attachment(conn, forwarded, 0, hex, ctx.owner)
+  end
 end

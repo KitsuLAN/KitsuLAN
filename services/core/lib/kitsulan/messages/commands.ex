@@ -90,7 +90,7 @@ defmodule Kitsulan.Messages.Commands do
              do: :ok,
              else: {:error, Error.new(:permission_denied, "править можно только своё")}
            ),
-         {:ok, content} <- Store.check_content(content, actor) do
+         {:ok, content} <- Store.check_content(content, actor, Store.payload?(message)) do
       issued = OfflineAction.issued_at(issued_at_ms)
 
       if Kitsulan.Time.after?(message.edit_issued_at, Kitsulan.Time.from_ms(issued)) do
@@ -241,6 +241,31 @@ defmodule Kitsulan.Messages.Commands do
         :unchanged -> current(state, message, actor)
         {:changed, _message, _pts} = changed -> updated(state, changed)
         {:error, _error} = error -> error
+      end
+    end
+  end
+
+  @doc "Убрать вложение (Р352): только автору; без вложения сообщение пусто — удаляется целиком."
+  def delete_attachment(%State{} = state, actor, channel_id, message_id, index, blake3) do
+    with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         {:ok, message} <- Store.fetch(channel_id, message_id),
+         :ok <- not_release(message, "версия релиза не правится"),
+         :ok <-
+           if(message.author_id == actor,
+             do: :ok,
+             else: {:error, Error.new(:permission_denied, "убрать вложение может только автор")}
+           ) do
+      case Attachments.remove(message, index, blake3) do
+        {:removed, message, pts} ->
+          {:ok, result, state, events} = updated(state, {:changed, message, pts})
+          {:ok, Map.put(result, :deleted, false), state, events}
+
+        {:deleted, id, pts} ->
+          {:ok, %{message: nil, pts: pts, deleted: true}, state,
+           [{:messages_deleted, channel_id, [id], pts}]}
+
+        {:error, _error} = error ->
+          error
       end
     end
   end

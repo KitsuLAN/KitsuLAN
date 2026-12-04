@@ -29,6 +29,8 @@ import {
 	AddReactionResponseSchema,
 	ClearReactionsRequestSchema,
 	ClearReactionsResponseSchema,
+	DeleteAttachmentRequestSchema,
+	DeleteAttachmentResponseSchema,
 	DeleteMessagesRequestSchema,
 	DeleteMessagesResponseSchema,
 	type EditAttachmentRequest,
@@ -82,11 +84,21 @@ function stickerIdsOf(request: BridgeRequest, value: unknown): Array<bigint> {
 
 type AttachmentChange = Omit<EditAttachmentRequest, '$typeName' | '$unknown'>;
 
+/** Какое вложение убрать (Р352): номер у ядра и файл на этом месте — ядро сверит его. */
+interface AttachmentRemoval {
+	readonly index: number;
+	readonly blake3: Uint8Array;
+}
+
+/** Номер вложения у ядра — из id: `id` сообщения + номер (`translate/Message`). */
+const attachmentIndex = (attachmentId: string, messageId: bigint): number =>
+	Number(snowflake(attachmentId) - messageId);
+
 /**
  * Вложения в правке Fluxer — весь список сообщения: `{id}` — оставить, с `description` или `flags` —
  * поменять подпись или спойлер («Изменить замещающий текст», Р290). Изменённые сверх того, что Fluxer
- * уже показывает, — команды ядра `EditAttachment`. Номер вложения у ядра — из id: `id` сообщения +
- * номер (`translate/Message`). Новых файлов и удаления вложений в правке у ядра нет.
+ * уже показывает, — команды ядра `EditAttachment`; которых в списке нет — `DeleteAttachment` (Р352), с
+ * конца: номера оставшихся не сдвигаются. Новых файлов в правке у ядра нет — Fluxer их и не шлёт.
  */
 function attachmentChanges(
 	request: BridgeRequest,
@@ -94,7 +106,7 @@ function attachmentChanges(
 	messageId: bigint,
 	known: WireMessage | undefined,
 	value: unknown,
-): Array<AttachmentChange> {
+): {changes: Array<AttachmentChange>; removed: Array<AttachmentRemoval>} {
 	if (!Array.isArray(value)) throw invalidField(request, 'attachments');
 	const current = known?.attachments ?? [];
 	const listed = new Set<string>();
@@ -102,7 +114,7 @@ function attachmentChanges(
 	for (const entry of value as Array<Body | null>) {
 		const attachment = current.find((item) => item.id === String(entry?.id));
 		if (entry === null || attachment === undefined || !attachment.content_hash) {
-			throw notYet(request, 'Новые файлы при правке сообщения появятся позже');
+			throw notYet(request, 'Новых файлов при правке у KitsuLAN нет');
 		}
 		listed.add(attachment.id);
 		const spoiler =
@@ -118,15 +130,39 @@ function attachmentChanges(
 		changes.push({
 			channelId,
 			messageId,
-			index: Number(snowflake(attachment.id) - messageId),
+			index: attachmentIndex(attachment.id, messageId),
 			blake3: bytesOfHex(attachment.content_hash),
 			...change,
 		});
 	}
-	if (current.some((attachment) => !listed.has(attachment.id))) {
-		throw notYet(request, 'Убрать вложение при правке сообщения пока нельзя');
-	}
-	return changes;
+	const removed = current
+		.filter((attachment) => !listed.has(attachment.id) && attachment.content_hash)
+		.map((attachment) => ({
+			index: attachmentIndex(attachment.id, messageId),
+			blake3: bytesOfHex(attachment.content_hash ?? ''),
+		}))
+		.sort((a, b) => b.index - a.index);
+	return {changes, removed};
+}
+
+/**
+ * Убрать вложение (Р352) — мутацией `DeleteAttachment`. Ответ — сообщение без него; убрали последнее,
+ * что было в сообщении, — ядро удалило его целиком, и сообщения в ответе нет.
+ */
+async function removeAttachment(
+	request: BridgeRequest,
+	channelId: bigint,
+	messageId: bigint,
+	removal: AttachmentRemoval,
+): Promise<Message | undefined> {
+	const response = await mutate(
+		request,
+		'deleteAttachment',
+		DeleteAttachmentRequestSchema,
+		{channelId, messageId, ...removal},
+		DeleteAttachmentResponseSchema,
+	);
+	return response.message;
 }
 
 async function sent(request: BridgeRequest, message: Message | undefined, target: ChannelTarget): Promise<WireMessage> {
@@ -426,8 +462,12 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const messageId = snowflake(request.params.message_id);
 		const known = knownMessage(id(target.channelId), id(messageId));
 		let message: Message | undefined;
+		const edit =
+			attachments === undefined
+				? {changes: [], removed: []}
+				: attachmentChanges(request, target.channelId, messageId, known, attachments);
 		if (attachments !== undefined) {
-			for (const change of attachmentChanges(request, target.channelId, messageId, known, attachments)) {
+			for (const change of edit.changes) {
 				const response = await mutate(
 					request,
 					'editAttachment',
@@ -449,6 +489,9 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 			// `applied: false` — правка старше уже применённой; в ответе текущее сообщение.
 			message = response.message;
 		}
+		for (const removal of edit.removed) {
+			message = await removeAttachment(request, target.channelId, messageId, removal);
+		}
 		if (message === undefined && known !== undefined) return known;
 		return sent(request, message, target);
 	}),
@@ -457,6 +500,25 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/channels/:channel_id/typing', async (request) => {
 		const target = channelTarget(request);
 		target.gateway.startTyping(target.guildId, target.channelId);
+		return undefined;
+	}),
+
+	/**
+	 * Убрать вложение (Р352): кнопка у своего файла и в просмотре. Файл на этом месте — из сообщения в окне
+	 * Fluxer: ядро сверяет его, чтобы не убрать другой, если номера уже сдвинулись.
+	 */
+	route('DELETE', '/channels/:channel_id/messages/:message_id/attachments/:attachment_id', async (request) => {
+		const target = messageTarget(request);
+		const attachmentId = request.params.attachment_id;
+		const known = knownMessage(id(target.channelId), id(target.messageId));
+		const attachment = known?.attachments?.find((item) => item.id === attachmentId);
+		if (!attachment?.content_hash) {
+			throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_MESSAGE, 'Вложения нет');
+		}
+		await removeAttachment(request, target.channelId, target.messageId, {
+			index: attachmentIndex(attachmentId, target.messageId),
+			blake3: bytesOfHex(attachment.content_hash),
+		});
 		return undefined;
 	}),
 

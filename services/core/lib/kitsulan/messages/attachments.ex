@@ -1,9 +1,14 @@
 defmodule Kitsulan.Messages.Attachments do
   @moduledoc """
-  Спойлер и описание вложения после отправки (Р290). Вложение — по номеру в сообщении и его BLAKE3:
-  файл на этом месте должен совпасть. Меняются сведения о файле, а не текст — сообщение не
-  помечается изменённым (`Kitsulan.Messages.Store.set_attachments!/2`). Кто может менять, решает
-  команда канала: в гильдии — автор и право `manage_messages`, в личном — автор.
+  Вложения после отправки. Вложение — по номеру в сообщении и его BLAKE3: файл на этом месте должен
+  совпасть. Кто может менять, решает команда канала.
+
+  - Спойлер и описание (Р290, `edit/4`): меняются сведения о файле, а не текст — сообщение не помечается
+    изменённым (`Kitsulan.Messages.Store.set_attachments!/2`). В гильдии — автор и право
+    `manage_messages`, в личном — автор.
+  - Убрать вложение (Р352, `remove/3`) — только автор: сообщение помечается изменённым, ссылку на файл
+    ядро снимает; последнее вложение сообщения без текста и стикеров — удаляется всё сообщение, как у
+    Fluxer.
   """
 
   alias Kitsulan.{Error, Files, Repo}
@@ -34,6 +39,22 @@ defmodule Kitsulan.Messages.Attachments do
           Repo.transaction(fn -> Store.set_attachments!(message, attachments) end)
 
         {:changed, updated, pts}
+      end
+    end
+  end
+
+  @spec remove(Message.t(), non_neg_integer(), binary()) ::
+          {:removed, Message.t(), pos_integer()}
+          | {:deleted, non_neg_integer(), pos_integer()}
+          | {:error, Error.t()}
+  def remove(%Message{} = message, index, blake3) do
+    with :ok <- Store.not_forward(message),
+         {:ok, _file} <- at(message, index, blake3) do
+      if message.content == "" and message.stickers == [] and length(message.attachments) == 1 do
+        {:deleted, message.id, Store.delete!(message.channel_id, [message.id])}
+      else
+        {updated, pts} = Store.remove_attachment!(message, index)
+        {:removed, updated, pts}
       end
     end
   end

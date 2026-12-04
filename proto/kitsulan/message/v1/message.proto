@@ -432,6 +432,13 @@ service MessageService {
   rpc EditAttachment(EditAttachmentRequest) returns (EditAttachmentResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Убрать вложение из сообщения (Р352) — только автору; у пересылки и версии
+  // релиза — нет (PERMISSION_DENIED и FAILED_PRECONDITION). Сообщение
+  // помечается изменённым, вложения за убранным сдвигаются на его место, ссылку
+  // на файл ядро снимает. Последнее вложение сообщения без текста и стикеров —
+  // удаляется всё сообщение (`deleted`). Вложения уже нет на этом месте —
+  // NOT_FOUND: повтор по HTTP без мутации шлюза получит его.
+  rpc DeleteAttachment(DeleteAttachmentRequest) returns (DeleteAttachmentResponse);
   // Закрепить большое вложение на узле или открепить (Ш6г, Р229) — только
   // администратору инстанса, в канале, который он читает. Закреплённое узел
   // держит всегда, вне квот; открепили — снова действует срок. Копии на узле
@@ -492,6 +499,7 @@ message EditMessageRequest {
   reserved 1;
   fixed64 channel_id = 2;
   fixed64 message_id = 3;
+  // Пустой текст — можно, если у сообщения есть вложения или стикеры (Р352).
   string content = 4;
   // Когда пользователь отредактировал (время устройства, сверенное с сервером;
   // docs/contracts/transport.md, «Офлайн-действия»). Правка старше уже
@@ -803,6 +811,25 @@ message EditAttachmentResponse {
   uint64 pts = 1;
   // Сообщение после изменения (или текущее, если уже так).
   Message message = 2;
+}
+
+message DeleteAttachmentRequest {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+  // Какое вложение: номер в `Message.attachments` с 0 и его `blake3` — как у
+  // `EditAttachmentRequest`.
+  uint32 index = 3;
+  bytes blake3 = 4;
+}
+
+message DeleteAttachmentResponse {
+  // Изменение канала; событие `MessageUpdated` (или `MessagesDeleted`) с тем
+  // же `pts` клиент пропускает.
+  uint64 pts = 1;
+  // Сообщение без вложения; не задано — сообщение удалено.
+  Message message = 2;
+  // Убрали последнее, что было в сообщении: удалено всё сообщение.
+  bool deleted = 3;
 }
 
 message PinAttachmentToNodeRequest {
