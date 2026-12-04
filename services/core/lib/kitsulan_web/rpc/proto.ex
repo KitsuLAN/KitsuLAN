@@ -353,7 +353,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       role_ids: member.role_ids,
       joined_at_ms: to_ms(member.joined_at),
       voice_mute: member.voice_mute,
-      voice_deaf: member.voice_deaf
+      voice_deaf: member.voice_deaf,
+      timeout_until_ms: Kitsulan.Guilds.Timeouts.live(member)
     }
   end
 

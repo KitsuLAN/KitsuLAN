@@ -11,6 +11,8 @@ defmodule Kitsulan.Guilds.Permissions do
      (сначала их запреты, потом разрешения), затем сам участник. У канала без
      своих переопределений действуют переопределения его категории (Р34).
   4. Нет `view_channel` в канале — нет и остальных прав в нём.
+  4а. Тайм-аут (паритет 2.2, `Kitsulan.Guilds.Timeouts`) снимает права общаться; владельца и
+     администратора не касается.
   5. В ветке (Р360) — права её канала, только вместо `send_messages` действует
      `send_messages_in_threads`; приватную ветку видят её участники и модераторы
      веток (`manage_threads`).
@@ -61,7 +63,9 @@ defmodule Kitsulan.Guilds.Permissions do
     manage_threads: 30,
     create_public_threads: 31,
     create_private_threads: 32,
-    send_messages_in_threads: 33
+    send_messages_in_threads: 33,
+    # Тайм-ауты (паритет 2.2, Р362).
+    moderate_members: 34
   }
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)
@@ -107,7 +111,8 @@ defmodule Kitsulan.Guilds.Permissions do
     manage_threads: {:admin, "Р360"},
     create_public_threads: {:seeded, :send_messages, "Р360"},
     create_private_threads: {:seeded, :send_messages, "Р360"},
-    send_messages_in_threads: {:seeded, :send_messages, "Р360"}
+    send_messages_in_threads: {:seeded, :send_messages, "Р360"},
+    moderate_members: {:admin, "Р362"}
   }
 
   @doc """
@@ -126,6 +131,12 @@ defmodule Kitsulan.Guilds.Permissions do
   @default_everyone ~w(view_channel read_history send_messages attach_files create_invite
                        change_nickname connect speak add_reactions use_vad video stream
                        create_public_threads create_private_threads send_messages_in_threads)a
+
+  # Тайм-аут снимает права общаться, как у Fluxer: писать, реакции, файлы, закрепы, ветки (и модерацию
+  # веток), публикации, свой ник, голос. Видеть канал и читать историю — можно.
+  @timeout_masked ~w(send_messages send_messages_in_threads create_public_threads create_private_threads
+                     manage_threads add_reactions attach_files pin_messages mention_everyone change_nickname
+                     connect speak video stream use_vad publish_files share_torrents)a
 
   @owner_rank 1_000_000_000
 
@@ -151,9 +162,36 @@ defmodule Kitsulan.Guilds.Permissions do
   @spec in_guild(State.t(), non_neg_integer()) :: non_neg_integer()
   def in_guild(%State{} = state, user_id) do
     case Map.fetch(state.members, user_id) do
-      :error -> 0
-      {:ok, member} -> if privileged?(state, member), do: @all, else: base(state, member)
+      :error ->
+        0
+
+      {:ok, member} ->
+        if privileged?(state, member),
+          do: @all,
+          else: base(state, member) |> unless_timed_out(member)
     end
+  end
+
+  @doc "Права, которые снимает тайм-аут (паритет 2.2)."
+  @spec timeout_masked() :: [permission()]
+  def timeout_masked, do: @timeout_masked
+
+  @doc """
+  Идёт ли у участника тайм-аут, который действует (паритет 2.2): у владельца и администратора — нет.
+  Не участник — нет.
+  """
+  @spec timed_out?(State.t(), non_neg_integer()) :: boolean()
+  def timed_out?(%State{} = state, user_id) do
+    case Map.fetch(state.members, user_id) do
+      {:ok, member} -> not privileged?(state, member) and timed_out_member?(member)
+      :error -> false
+    end
+  end
+
+  defp timed_out_member?(member), do: Kitsulan.Guilds.Timeouts.live(member) != 0
+
+  defp unless_timed_out(mask, member) do
+    if timed_out_member?(member), do: mask &&& bnot(mask(@timeout_masked)), else: mask
   end
 
   @doc "Права участника в канале или активной ветке (Р360)."
@@ -210,7 +248,7 @@ defmodule Kitsulan.Guilds.Permissions do
             effective_overwrites(state, channel)
           )
 
-        if (mask &&& bit(:view_channel)) == 0, do: 0, else: mask
+        if (mask &&& bit(:view_channel)) == 0, do: 0, else: unless_timed_out(mask, member)
     end
   end
 
@@ -251,7 +289,7 @@ defmodule Kitsulan.Guilds.Permissions do
 
   @typedoc """
   Что решило право (Р361): `:owner`, `:administrator`, `:role`, `:no_role`, `:channel_everyone`,
-  `:channel_role`, `:channel_member` или `:no_view`.
+  `:channel_role`, `:channel_member`, `:no_view` или `:timed_out` (паритет 2.2).
   """
   @type source :: atom()
 
@@ -267,7 +305,8 @@ defmodule Kitsulan.Guilds.Permissions do
   Почему у участника есть или нет каждого права (Р361) — в сообществе (`channel_id` — nil) или в канале
   (не ветке). «Есть или нет» — от самой проверки (`in_guild/2`, `in_channel/3`); что решило — разбор тех же
   слоёв в обратном порядке: владелец, администратор, переопределение участника, ролей, @everyone, роли
-  участника; в канале без «Видеть канал» остальные права сняты. Права — по номеру бита. Не участник или
+  участника; в канале без «Видеть канал» остальные права сняты, под тайм-аутом — права общаться. Права — по
+  номеру бита. Не участник или
   нет канала — nil.
   """
   @spec explain(State.t(), non_neg_integer(), non_neg_integer() | nil) :: [verdict()] | nil
@@ -284,12 +323,15 @@ defmodule Kitsulan.Guilds.Permissions do
           else: in_guild(state, user_id)
 
       no_view? = channel != nil and not has?(mask, :view_channel)
+      timed_out? = timed_out?(state, user_id)
 
       for {name, _bit} <- Enum.sort_by(@bits, &elem(&1, 1)) do
         {source, source_id, source_channel_id} =
-          if no_view? and name != :view_channel,
-            do: {:no_view, 0, 0},
-            else: source(state, member, channel, name)
+          cond do
+            no_view? and name != :view_channel -> {:no_view, 0, 0}
+            timed_out? and name in @timeout_masked -> {:timed_out, 0, 0}
+            true -> source(state, member, channel, name)
+          end
 
         %{
           permission: name,

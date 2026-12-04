@@ -299,4 +299,35 @@ defmodule Kitsulan.Guilds.PermissionsTest do
       end
     end
   end
+
+  describe "тайм-аут (паритет 2.2)" do
+    test "снимает права общаться, не трогая видимость; владельца и администратора не касается" do
+      later = System.os_time(:millisecond) + 60_000
+      s = put_in(state().members[@mod].timeout_until_ms, later)
+
+      for mask <- [Permissions.in_guild(s, @mod), Permissions.in_channel(s, @mod, @own)] do
+        assert Permissions.has?(mask, :view_channel) and Permissions.has?(mask, :read_history)
+        assert Permissions.has?(mask, :manage_channels)
+        for name <- Permissions.timeout_masked(), do: refute(Permissions.has?(mask, name))
+      end
+
+      assert Permissions.timed_out?(s, @mod)
+
+      s = put_in(s.members[@owner].timeout_until_ms, later)
+      refute Permissions.timed_out?(s, @owner)
+      assert Permissions.in_guild(s, @owner) == Permissions.all()
+
+      s =
+        put_in(s.members[@user], %{
+          s.members[@user]
+          | role_ids: [@admin_role],
+            timeout_until_ms: later
+        })
+
+      assert Permissions.in_guild(s, @user) == Permissions.all()
+
+      expired = put_in(state().members[@mod].timeout_until_ms, System.os_time(:millisecond) - 1)
+      assert Permissions.has?(Permissions.in_guild(expired, @mod), :send_messages)
+    end
+  end
 end

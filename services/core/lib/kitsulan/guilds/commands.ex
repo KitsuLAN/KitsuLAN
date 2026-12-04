@@ -25,7 +25,8 @@ defmodule Kitsulan.Guilds.Commands do
     Overwrite,
     Permissions,
     Role,
-    State
+    State,
+    Timeouts
   }
 
   alias Kitsulan.Page.V1, as: P
@@ -743,11 +744,23 @@ defmodule Kitsulan.Guilds.Commands do
          {:ok, member} <- fetch_member(state, user_id),
          {:ok, nickname} <- nickname_change(state, actor, member, attrs.nickname),
          {:ok, role_ids} <- roles_change(state, actor, member, attrs),
-         {:ok, voice} <- voice_moderation(state, actor, member, attrs) do
+         {:ok, voice} <- voice_moderation(state, actor, member, attrs),
+         {:ok, timeout} <- timeout_change(state, actor, member, attrs) do
       {:ok, version} =
         Repo.transaction(fn ->
           # Участие — строка потока аккаунта того, кого меняют (Р87).
           version = Account.bump!(member.user_id)
+
+          case timeout do
+            :keep ->
+              :ok
+
+            0 ->
+              Timeouts.delete!(member.guild_id, member.user_id)
+
+            until ->
+              Timeouts.put!(member.guild_id, member.user_id, until, attrs[:timeout_reason], actor)
+          end
 
           Repo.update_all(member_query(member),
             set: [nickname: nickname, version: version] ++ voice
@@ -773,6 +786,9 @@ defmodule Kitsulan.Guilds.Commands do
 
       updated =
         struct(%{member | nickname: nickname, role_ids: role_ids, version: version}, voice)
+
+      updated =
+        if timeout == :keep, do: updated, else: %{updated | timeout_until_ms: timeout}
 
       extra = if role_ids != member.role_ids, do: [:permissions_changed], else: []
 
@@ -800,6 +816,61 @@ defmodule Kitsulan.Guilds.Commands do
               else: {:halt, {:error, Error.new(:permission_denied, "нет права #{permission}")}}
         end
     end)
+  end
+
+  # Тайм-аут (паритет 2.2): `moderate_members`, выше по ролям; не себе, не владельцу и не администратору;
+  # не дальше 365 дней. 0 или прошедший момент — снять. Итог: `:keep`, 0 (снять) или до какого момента.
+  defp timeout_change(state, actor, member, attrs) do
+    case Map.get(attrs, :timeout_until_ms) do
+      nil ->
+        {:ok, :keep}
+
+      until ->
+        now = System.os_time(:millisecond)
+        until = if until <= now, do: 0, else: until
+        current = Timeouts.live(member)
+
+        cond do
+          until == current ->
+            {:ok, :keep}
+
+          not Permissions.has?(Permissions.in_guild(state, actor), :moderate_members) ->
+            {:error, Error.new(:permission_denied, "нет права moderate_members")}
+
+          Permissions.in_guild(state, member.user_id) |> Permissions.has?(:administrator) ->
+            {:error, Error.new(:permission_denied, "администратору тайм-аут не ставят")}
+
+          until > now + Timeouts.max_ms() ->
+            {:error,
+             Error.invalid("timeout_until_ms", "тайм-аут — не дальше 365 дней",
+               reason: :out_of_range
+             )}
+
+          true ->
+            with :ok <- outranks(state, actor, member.user_id), do: {:ok, until}
+        end
+    end
+  end
+
+  @doc """
+  Тайм-аут истёк (`Kitsulan.Guilds.Expiry`): строка уходит, если срок и правда вышел; участнику —
+  `member_updated` без тайм-аута. Поставленный заново — остаётся.
+  """
+  def expire_timeout(%State{} = state, user_id) do
+    Timeouts.delete_expired!(state.guild.id, user_id)
+
+    case Map.fetch(state.members, user_id) do
+      {:ok, %{timeout_until_ms: until} = member} when until != 0 ->
+        if Timeouts.active?(until) do
+          {:ok, :kept, state, []}
+        else
+          updated = %{member | timeout_until_ms: 0}
+          {:ok, :expired, put_in(state.members[user_id], updated), [{:member_updated, updated}]}
+        end
+
+      _ ->
+        {:ok, :expired, state, []}
+    end
   end
 
   def kick_member(%State{} = state, actor, user_id) do
@@ -1761,7 +1832,8 @@ defmodule Kitsulan.Guilds.Commands do
         version: Account.bump!(user_id)
       })
 
-    %{member | role_ids: []}
+    # Тайм-аут держится и после выхода (паритет 2.2): вернувшийся снова под ним.
+    %{member | role_ids: [], timeout_until_ms: Kitsulan.Guilds.Timeouts.of(guild_id, user_id)}
   end
 
   defp member_query(member) do

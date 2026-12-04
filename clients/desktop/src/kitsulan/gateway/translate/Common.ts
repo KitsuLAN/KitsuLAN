@@ -54,6 +54,8 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.SHARE_TORRENTS, Permissions.SHARE_TORRENTS],
 	// Подписки на новостные каналы (Р359).
 	[Permission.MANAGE_WEBHOOKS, Permissions.MANAGE_WEBHOOKS],
+	// Тайм-ауты (паритет 2.2) — с остальной модерацией сверх исключения и бана.
+	...(KitsulanCapabilities.moderationExtras ? ([[Permission.MODERATE_MEMBERS, Permissions.MODERATE_MEMBERS]] as const) : []),
 	// Ветки (Р360) — только при включённых ветках: без них права веток Fluxer не показывает.
 	...(KitsulanCapabilities.threads
 		? ([

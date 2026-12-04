@@ -2,6 +2,7 @@
 // Сообщество: создание, настройки, владение, выход, роли, участники и баны — REST Fluxer →
 // GuildService (шаг 5.2в, часть 3); поиск по участникам — часть 5 (Р76).
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {corePermissions, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember, guildProperties, role} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
@@ -29,6 +30,16 @@ type Body = Readonly<Record<string, unknown>>;
 
 const bodyOf = (request: BridgeRequest): Body => (request.body ?? {}) as Body;
 const guildIdOf = (request: BridgeRequest): bigint => snowflake(request.params.guild_id);
+
+/** Тайм-аут Fluxer (паритет 2.2): ISO-момент → мс; `null` — снять (0); поля нет — undefined. */
+function timeoutOf(request: BridgeRequest, body: Body): bigint | undefined {
+	if (!('communication_disabled_until' in body)) return undefined;
+	const value = body.communication_disabled_until;
+	if (value === null) return 0n;
+	const ms = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+	if (Number.isNaN(ms)) throw invalidField(request, 'communication_disabled_until');
+	return BigInt(ms);
+}
 
 function present<T>(request: BridgeRequest, value: T | undefined, what: string): T {
 	if (value === undefined) {
@@ -342,12 +353,16 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 	/**
 	 * Ник; свой — `@me`. Голос (Ш7, Р259): `mute` и `deaf` — заглушить и оглушить во всём сообществе,
 	 * `channel_id` — перенести в голосовой канал или отключить (`null`; `connection_id` у ядра не нужен:
-	 * подключение у человека одно, Р257). Тайм-аут и профиль в сообществе спрятаны (`Capabilities`).
+	 * подключение у человека одно, Р257). Тайм-аут (паритет 2.2, `Capabilities.moderationExtras`):
+	 * `communication_disabled_until` — до какого момента (ISO) или `null` — снять, `timeout_reason` или
+	 * причина из заголовка. Профиль в сообществе спрятан (`Capabilities`).
 	 */
 	route('PATCH', '/guilds/:guild_id/members/:user_id', async (request) => {
 		const gateway = requireGateway(request);
 		const body = bodyOf(request);
-		rejectUnknown(request, body, new Set(['nick', 'mute', 'deaf', 'channel_id']), new Set(['connection_id']));
+		const known = ['nick', 'mute', 'deaf', 'channel_id'];
+		if (KitsulanCapabilities.moderationExtras) known.push('communication_disabled_until', 'timeout_reason');
+		rejectUnknown(request, body, new Set(known), new Set(['connection_id']));
 		const param = request.params.user_id;
 		const userId = param === '@me' ? gateway.translateContext().selfId : snowflake(param);
 		const guildId = guildIdOf(request);
@@ -367,6 +382,7 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		};
 		const voiceMute = flag('mute');
 		const voiceDeaf = flag('deaf');
+		const timeoutUntilMs = timeoutOf(request, body);
 		const response = await request.api.guild.updateMember(
 			{
 				guildId,
@@ -374,6 +390,10 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 				...('nick' in body && {nickname: typeof body.nick === 'string' ? body.nick : ''}),
 				...(voiceMute !== undefined && {voiceMute}),
 				...(voiceDeaf !== undefined && {voiceDeaf}),
+				...(timeoutUntilMs !== undefined && {
+					timeoutUntilMs,
+					timeoutReason: typeof body.timeout_reason === 'string' ? body.timeout_reason : (request.reason ?? ''),
+				}),
 			},
 			{signal: request.signal},
 		);

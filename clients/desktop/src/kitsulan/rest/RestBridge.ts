@@ -8,6 +8,7 @@ import {createKitsulanApi, type KitsulanApi, kitsulanError} from '@app/kitsulan/
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {Code, ConnectError} from '@connectrpc/connect';
 import type {AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
+import {ErrorReason} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {MutationResult} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -218,12 +219,21 @@ const FLUXER_CODE_BY_CODE: Partial<Record<Code, string>> = {
 	[Code.Unavailable]: APIErrorCodes.SERVICE_UNAVAILABLE,
 };
 
+/** Причины ядра со своим кодом у Fluxer: на код клиент Fluxer показывает своё (паритет 2.2). */
+const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
+	[ErrorReason.TIMED_OUT]: APIErrorCodes.COMMUNICATION_DISABLED,
+	[ErrorReason.TEMPORARY_INVITE_REQUIRES_PRESENCE]: APIErrorCodes.TEMPORARY_INVITE_REQUIRES_PRESENCE,
+};
+
 /** Ошибка ядра → ошибка Fluxer `{code, message, errors}`; уже готовую HttpError пропускает. */
 export function toHttpError(method: HttpMethod, path: string, error: unknown): unknown {
 	if (error instanceof HttpError || !(error instanceof ConnectError)) return error;
 	const detail = kitsulanError(error);
 	const status = STATUS_BY_CODE[error.code] ?? 500;
-	const code = FLUXER_CODE_BY_CODE[error.code] ?? APIErrorCodes.INTERNAL_SERVER_ERROR;
+	const code =
+		(detail ? FLUXER_CODE_BY_REASON[detail.reason] : undefined) ??
+		FLUXER_CODE_BY_CODE[error.code] ??
+		APIErrorCodes.INTERNAL_SERVER_ERROR;
 	const errors = detail?.fieldViolations.map((v) => ({path: v.field, message: fieldText(v)}));
 	const httpError = fluxerError(method, path, status, code, detail ? errorText(detail) : error.rawMessage, errors);
 	if (detail && detail.retryAfterMs > 0) {
