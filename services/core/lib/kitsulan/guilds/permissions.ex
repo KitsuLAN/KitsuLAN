@@ -66,6 +66,61 @@ defmodule Kitsulan.Guilds.Permissions do
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)
 
+  # Как право появилось у существующих сообществ (правило Р361):
+  #
+  # * `:initial` — с первой схемы;
+  # * `{:seeded, from, decision}` — закрывает возможность, которая уже была: миграция выдала его там, где
+  #   было право `from` (`:everyone` — роли @everyone каждого сообщества);
+  # * `{:admin, decision}` — новая возможность: его не выдают, решает администратор сообщества.
+  #
+  # Паритет с Fluxer по решению владельца — тоже `:seeded` (Р360). Новый бит без записи не пропустит тест.
+  @introduced %{
+    administrator: :initial,
+    view_channel: :initial,
+    manage_guild: :initial,
+    manage_channels: :initial,
+    manage_roles: :initial,
+    create_invite: :initial,
+    kick_members: :initial,
+    ban_members: :initial,
+    send_messages: :initial,
+    manage_messages: :initial,
+    attach_files: :initial,
+    read_history: :initial,
+    mention_everyone: :initial,
+    change_nickname: :initial,
+    manage_nicknames: :initial,
+    connect: :initial,
+    speak: :initial,
+    mute_members: :initial,
+    move_members: :initial,
+    add_reactions: :initial,
+    pin_messages: :initial,
+    video: {:seeded, :everyone, "Р256"},
+    stream: {:seeded, :everyone, "Р256"},
+    use_vad: {:seeded, :everyone, "Р256"},
+    deafen_members: {:admin, "Р256"},
+    manage_expressions: {:admin, "Р292"},
+    publish_files: {:admin, "Р307"},
+    share_torrents: {:admin, "Р357"},
+    manage_webhooks: {:admin, "Р359"},
+    manage_threads: {:admin, "Р360"},
+    create_public_threads: {:seeded, :send_messages, "Р360"},
+    create_private_threads: {:seeded, :send_messages, "Р360"},
+    send_messages_in_threads: {:seeded, :send_messages, "Р360"}
+  }
+
+  @doc """
+  Как каждое право появилось у существующих сообществ (правило Р361): `:initial`,
+  `{:seeded, from, decision}` или `{:admin, decision}`.
+  """
+  @spec introduced() :: %{permission() => term()}
+  def introduced, do: @introduced
+
+  @doc "Все права по именам — биты `guild.v1.Permission`."
+  @spec bits() :: %{permission() => pos_integer()}
+  def bits, do: @bits
+
   # Р36: открытая @everyone, как в Discord; с Ш4в — и реакции (Р75); с Ш7 — голосовая
   # активность, камера и показ экрана (Р256); с Р360 — ветки, как у Fluxer.
   @default_everyone ~w(view_channel read_history send_messages attach_files create_invite

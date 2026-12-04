@@ -14,6 +14,11 @@ import "kitsulan/settings/v1/settings.proto";
 
 // Права: номера битов в масках `Role.permissions`,
 // `PermissionOverwrite.allow` и `PermissionOverwrite.deny`.
+//
+// Новое право (Р361): закрывает возможность, которая уже была у всех, —
+// миграция выдаёт его там, где она была; даёт новую возможность — его не
+// выдают, решает администратор сообщества; паритет с Fluxer — по решению
+// владельца. Как вводили каждое — `Kitsulan.Guilds.Permissions.introduced/0`.
 enum Permission {
   PERMISSION_UNSPECIFIED = 0;
   // Все права, минуя остальные биты и переопределения каналов.
