@@ -29,6 +29,8 @@ import {
 } from '../packages/desktop_ipc/src/BootStateContract.ts';
 import {getLinguiSwcPluginConfig} from './scripts/build/rspack/lingui.mjs';
 import {staticFilesPlugin} from './scripts/build/rspack/static-files.mjs';
+// KitsuLAN: сжатые копии сборки для края.
+import {precompressPlugin} from './scripts/kitsulan/precompress.mjs';
 import {moduleMapPlugin} from './scripts/module-map/index.ts';
 import * as BootStateBrowserFormat from './src/features/boot_state/BootStateBrowserFormat.ts';
 import {SNAPSHOT_SCHEMA_EPOCH} from './src/features/gateway/snapshot/SnapshotSchemaEpoch.ts';
@@ -927,9 +929,13 @@ export default () => {
 							},
 						]
 					: []),
+				// KitsuLAN: CSS без PostCSS — вложенность понижает и префиксы ставит `LightningCssMinimizerRspackPlugin`
+				// по browserslist (цели — из `target: 'browserslist'`). Запасных значений переменных и `color-mix`,
+				// которые добавлял postcss-preset-env, нашим браузерам не нужно. `builtin:lightningcss-loader` здесь не
+				// годится: он работает до CSS-модулей, не знает `:global(...)` и сливает такие селекторы в `:is(...)`,
+				// а это меняет специфичность.
 				{
 					test: /\.module\.css$/,
-					use: [{loader: 'postcss-loader'}],
 					type: 'css/module',
 					parser: {namedExports: false, dashedIdents: false, grid: false, container: false},
 				},
@@ -945,7 +951,6 @@ export default () => {
 				{
 					test: /\.css$/,
 					exclude: /\.module\.css$/,
-					use: [{loader: 'postcss-loader'}],
 					type: 'css',
 				},
 				{
@@ -1141,6 +1146,11 @@ export default () => {
 							build: {...buildInfo, desktopRenderer: isDesktopRenderer},
 						}),
 					]
+				: []),
+			// KitsuLAN: сжатые копии `.br` и `.gz` рядом с файлами — край отдаёт их сам. Только веб-клиенту:
+			// приложение Tauri встраивает каталог сборки целиком и сжимает его само (KITSULAN_NO_PRECOMPRESS=1).
+			...(isProduction && !isDesktopRenderer && process.env.KITSULAN_NO_PRECOMPRESS !== '1'
+				? [precompressPlugin({cacheDir: path.join(ROOT_DIR, 'node_modules', '.cache', 'kitsulan-precompress')})]
 				: []),
 		],
 		optimization: {

@@ -4,7 +4,8 @@
 #   docker build -f deploy/edge/Dockerfile.client --build-context client-dist=<dist> \
 #     --build-arg EDGE_IMAGE=kitsulan-edge deploy/edge
 #
-# Карты исходников (`*.map`) в образ не идут: браузеру они не нужны.
+# Карты исходников (`*.map`) в образ не идут: браузеру они не нужны. Сжатые копии `.br` и `.gz` идут вместе
+# со сборкой — их кладёт сборка клиента, край отдаёт их сам (routes.conf.in).
 ARG EDGE_IMAGE=kitsulan-edge
 
 FROM docker.angie.software/angie:1.12.6-minimal AS client
