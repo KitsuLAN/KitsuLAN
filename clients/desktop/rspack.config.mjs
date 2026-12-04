@@ -929,9 +929,13 @@ export default () => {
 							},
 						]
 					: []),
+				// KitsuLAN: CSS без PostCSS — вложенность понижает и префиксы ставит `LightningCssMinimizerRspackPlugin`
+				// по browserslist (цели — из `target: 'browserslist'`). Запасных значений переменных и `color-mix`,
+				// которые добавлял postcss-preset-env, нашим браузерам не нужно. `builtin:lightningcss-loader` здесь не
+				// годится: он работает до CSS-модулей, не знает `:global(...)` и сливает такие селекторы в `:is(...)`,
+				// а это меняет специфичность.
 				{
 					test: /\.module\.css$/,
-					use: [{loader: 'postcss-loader'}],
 					type: 'css/module',
 					parser: {namedExports: false, dashedIdents: false, grid: false, container: false},
 				},
@@ -947,7 +951,6 @@ export default () => {
 				{
 					test: /\.css$/,
 					exclude: /\.module\.css$/,
-					use: [{loader: 'postcss-loader'}],
 					type: 'css',
 				},
 				{
