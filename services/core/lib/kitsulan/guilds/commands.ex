@@ -308,8 +308,8 @@ defmodule Kitsulan.Guilds.Commands do
       nsfw and attrs.kind not in [:text, :voice] ->
         {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}
 
-      slowmode_ms > 0 and attrs.kind != :text ->
-        {:error, Error.invalid("slowmode_ms", "только у текстового канала")}
+      slowmode_ms > 0 and not Channel.chat?(attrs.kind) ->
+        {:error, Error.invalid("slowmode_ms", "только у текстового и голосового канала")}
 
       slowmode_ms > @max_slowmode_ms ->
         {:error, Error.invalid("slowmode_ms", "не больше 6 часов")}
@@ -1364,14 +1364,16 @@ defmodule Kitsulan.Guilds.Commands do
           else:
             {:halt, {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}}
 
-      # Медленный режим — только у текстового; ноль («выключен») клиент шлёт и с другими каналами.
-      {:slowmode_ms, 0}, {:ok, changes} when channel.kind != :text ->
+      # Медленный режим — у текстового и чата голосового (Р353); ноль («выключен») клиент шлёт и с другими
+      # каналами.
+      {:slowmode_ms, 0}, {:ok, changes} when channel.kind not in [:text, :voice] ->
         {:cont, {:ok, changes}}
 
       {:slowmode_ms, ms}, {:ok, changes} ->
         cond do
-          channel.kind != :text ->
-            {:halt, {:error, Error.invalid("slowmode_ms", "только у текстового канала")}}
+          not Channel.chat?(channel.kind) ->
+            {:halt,
+             {:error, Error.invalid("slowmode_ms", "только у текстового и голосового канала")}}
 
           ms > @max_slowmode_ms ->
             {:halt, {:error, Error.invalid("slowmode_ms", "не больше 6 часов")}}

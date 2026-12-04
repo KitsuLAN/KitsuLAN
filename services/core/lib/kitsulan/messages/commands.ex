@@ -27,7 +27,7 @@ defmodule Kitsulan.Messages.Commands do
         do: [:view_channel, :send_messages],
         else: [:view_channel, :send_messages, :attach_files]
 
-    with :ok <- text_channel(state, channel_id),
+    with :ok <- chat_channel(state, channel_id),
          :ok <- require_channel(state, actor, channel_id, needed),
          {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
@@ -477,11 +477,18 @@ defmodule Kitsulan.Messages.Commands do
 
   # --- Проверки ---
 
-  defp text_channel(state, channel_id) do
+  # Текстовый канал и чат голосового (Р353).
+  defp chat_channel(state, channel_id) do
     case Map.get(state.channels, channel_id) do
-      %{kind: :text} -> :ok
-      %{} -> {:error, Error.invalid("channel_id", "писать можно только в текстовый канал")}
-      nil -> {:error, Error.new(:not_found, "канал не найден")}
+      nil ->
+        {:error, Error.new(:not_found, "канал не найден")}
+
+      channel ->
+        if Kitsulan.Guilds.Channel.chat?(channel.kind),
+          do: :ok,
+          else:
+            {:error,
+             Error.invalid("channel_id", "писать можно только в текстовый и голосовой канал")}
     end
   end
 

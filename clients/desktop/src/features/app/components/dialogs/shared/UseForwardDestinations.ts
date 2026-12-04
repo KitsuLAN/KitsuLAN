@@ -180,8 +180,6 @@ function isForwardRowValid(row: ForwardRowIdentity): boolean {
 			return true;
 		case 'text_channel':
 		case 'voice_channel': {
-			// KitsuLAN: в голосовом канале сообщений нет — ядро пишет только в текстовые (Р351).
-			if (row.type === 'voice_channel') return false;
 			const channel = Channels.getChannel(row.id);
 			if (channel == null) return false;
 			if (!Permission.can(Permissions.VIEW_CHANNEL | Permissions.SEND_MESSAGES, channel)) return false;

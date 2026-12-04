@@ -558,9 +558,33 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     assert {:error, "invalid_argument", _, _} = histories.(many)
   end
 
-  test "в голосовой канал не пишут", %{conn: conn} = ctx do
-    assert {:error, "invalid_argument", _, _} =
-             send_message(conn, ctx, ctx.owner, "алло", channel_id: ctx.voice_id)
+  test "в чат голосового канала пишут, как в текстовый: история и поиск (Р353)",
+       %{conn: conn} = ctx do
+    {:ok, %{message: sent}} =
+      send_message(conn, ctx, ctx.owner, "алло, слышно?", channel_id: ctx.voice_id)
+
+    {:ok, page} =
+      call(conn, @messages, "GetHistory", %M.GetHistoryRequest{channel_id: ctx.voice_id},
+        token: ctx.user
+      )
+
+    assert [%M.Message{message_id: id, content: "алло, слышно?"}] = page.messages
+    assert id == sent.message_id
+
+    {:ok, found} =
+      call(
+        conn,
+        @messages,
+        "SearchMessages",
+        %M.SearchMessagesRequest{
+          guild_id: ctx.guild_id,
+          scope: :SEARCH_SCOPE_GUILD,
+          text: "слышно"
+        },
+        token: ctx.user
+      )
+
+    assert Enum.map(found.messages, & &1.message_id) == [sent.message_id]
   end
 
   test "уборка удаляет журнал старше срока инстанса", ctx do
