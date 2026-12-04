@@ -57,6 +57,8 @@ defmodule Kitsulan.Application do
       Kitsulan.Files.Releaser,
       # Доставка публикаций новостных каналов подписчикам (Р359) — из очереди, у лидера.
       Kitsulan.News.Delivery,
+      # Автоархив веток (Р360) — у лидера.
+      Kitsulan.Threads.Archiver,
       # Превью ссылок (Ш6в): ссылки сообщений разворачиваются фоном.
       {Task.Supervisor, name: Kitsulan.Messages.Embeds.Tasks},
       # Сессии и соединения шлюза на весь кластер ядра (Р342): Resume с любого узла, общий предел.

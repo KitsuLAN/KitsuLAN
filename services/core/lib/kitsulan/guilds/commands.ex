@@ -288,8 +288,17 @@ defmodule Kitsulan.Guilds.Commands do
     bitrate = Map.get(attrs, :bitrate, 0)
     e2ee = Map.get(attrs, :e2ee, false)
     voice_node = Map.get(attrs, :voice_node, 0)
+    thread_archive = Map.get(attrs, :default_auto_archive_minutes, 0)
+    thread_slowmode = Map.get(attrs, :default_thread_slowmode_ms, 0)
 
     cond do
+      (thread_archive != 0 or thread_slowmode != 0) and attrs.kind not in [:text, :news] ->
+        {:error,
+         Error.invalid("default_auto_archive_minutes", "ветки — только у текстового и новостного")}
+
+      error = thread_defaults_error(thread_archive, thread_slowmode) ->
+        {:error, error}
+
       (user_limit != 0 or bitrate != 0) and attrs.kind != :voice ->
         {:error, Error.invalid("user_limit", "предел и битрейт — только у голосового канала")}
 
@@ -323,10 +332,21 @@ defmodule Kitsulan.Guilds.Commands do
            user_limit: user_limit,
            bitrate: bitrate,
            e2ee: e2ee,
-           voice_node_id: voice_node
+           voice_node_id: voice_node,
+           default_auto_archive_minutes: thread_archive,
+           default_thread_slowmode_ms: thread_slowmode
          ]}
     end
   end
+
+  # Умолчания веток (Р360): срок — 0 («3 дня») или срок Fluxer, медленный режим — до 6 часов.
+  defp thread_defaults_error(minutes, _ms) when minutes not in [0, 60, 1440, 4320, 10080],
+    do: Error.invalid("default_auto_archive_minutes", "0, 60, 1440, 4320 или 10080")
+
+  defp thread_defaults_error(_minutes, ms) when ms > @max_slowmode_ms,
+    do: Error.invalid("default_thread_slowmode_ms", "не больше 6 часов")
+
+  defp thread_defaults_error(_minutes, _ms), do: nil
 
   # Узел звонков или шифрование меняются (Р341): узел, удалённый раньше, — уже «Автоматически».
   defp check_voice_node(channel, changes) do
@@ -385,13 +405,16 @@ defmodule Kitsulan.Guilds.Commands do
          {:ok, changes} <- channel_changes(state, actor, channel, attrs),
          :ok <- check_voice_node(channel, changes) do
       update = fn -> channel |> Ecto.Changeset.change(changes) |> Repo.update!() end
+      kind = changes[:kind]
 
-      # Новостной стал текстовым — подписки на него уходят той же транзакцией (Р359).
+      # Новостной стал текстовым — подписки на него уходят той же транзакцией (Р359); вид сменился — и
+      # вид его публичных веток (Р360).
       updated =
-        if channel.kind == :news and changes[:kind] == :text do
+        if kind in [:text, :news] do
           {:ok, updated} =
             Repo.transaction(fn ->
-              Kitsulan.News.drop_followers!(channel.id)
+              if kind == :text, do: Kitsulan.News.drop_followers!(channel.id)
+              Kitsulan.Threads.retype!(channel.id, kind)
               update.()
             end)
 
@@ -402,9 +425,10 @@ defmodule Kitsulan.Guilds.Commands do
 
       updated = %{updated | overwrites: channel.overwrites}
       state = put_in(state.channels[channel.id], updated)
+      {state, retyped} = Kitsulan.Threads.Commands.retyped(state, channel.id, kind)
       # Новый родитель — новые унаследованные права (Р34).
       extra = if Keyword.has_key?(changes, :parent_id), do: [:permissions_changed], else: []
-      {:ok, updated, state, [{:channel_updated, updated} | extra]}
+      {:ok, updated, state, [{:channel_updated, updated} | retyped] ++ extra}
     end
   end
 
@@ -1446,6 +1470,30 @@ defmodule Kitsulan.Guilds.Commands do
           error -> {:halt, error}
         end
 
+      # Умолчания веток (Р360) — у текстового и новостного; ноль клиент шлёт и с другими.
+      {key, 0}, {:ok, changes}
+      when key in [:default_auto_archive_minutes, :default_thread_slowmode_ms] and
+             channel.kind not in [:text, :news] ->
+        {:cont, {:ok, changes}}
+
+      {key, value}, {:ok, changes}
+      when key in [:default_auto_archive_minutes, :default_thread_slowmode_ms] ->
+        {minutes, ms} =
+          if key == :default_auto_archive_minutes, do: {value, 0}, else: {0, value}
+
+        cond do
+          channel.kind not in [:text, :news] ->
+            {:halt,
+             {:error,
+              Error.invalid(to_string(key), "ветки — только у текстового и новостного канала")}}
+
+          error = thread_defaults_error(minutes, ms) ->
+            {:halt, {:error, error}}
+
+          true ->
+            {:cont, {:ok, [{key, value}] ++ changes}}
+        end
+
       {:kind, kind}, {:ok, changes} ->
         case news_kind(channel, kind) do
           :same -> {:cont, {:ok, changes}}
@@ -1460,15 +1508,25 @@ defmodule Kitsulan.Guilds.Commands do
   defp news_kind(%Channel{kind: kind}, kind), do: :same
 
   defp news_kind(%Channel{kind: :text} = channel, :news) do
-    if Kitsulan.News.follows_others?(channel.id),
-      do:
+    cond do
+      Kitsulan.News.follows_others?(channel.id) ->
         {:error,
          Error.new(
            :failed_precondition,
            "канал подписан на новостные каналы — сначала отпишите его",
            reason: :channel_follows_others
-         )},
-      else: :ok
+         )}
+
+      # В новостном приватных веток нет (Р360), как у Fluxer.
+      Kitsulan.Threads.private_in?(channel.id) ->
+        {:error,
+         Error.new(:failed_precondition, "в канале есть приватные ветки",
+           reason: :channel_has_threads
+         )}
+
+      true ->
+        :ok
+    end
   end
 
   defp news_kind(%Channel{kind: :news}, :text), do: :ok

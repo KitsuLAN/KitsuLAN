@@ -35,11 +35,12 @@ defmodule Kitsulan.Messages.Commands do
          {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
       # nonce — только эхо автору: так его окно узнаёт своё ожидающее сообщение.
+      # Ветка (Р360): сообщение достаёт её из архива, написавший — её участник.
       with :ok <- slowmode(state, actor, channel_id),
+           {:ok, state, woke} <- ThreadCommands.wake(state, actor, channel_id),
            {:ok, result, state, events} <- create(state, actor, channel_id, content, attrs) do
-        # Написал в ветку — её участник (Р360).
         {state, joined} = ThreadCommands.sent(state, actor, channel_id)
-        {:ok, result, remember_sent(state, actor, channel_id), events ++ joined}
+        {:ok, result, remember_sent(state, actor, channel_id), woke ++ events ++ joined}
       end
     end
   end
@@ -95,6 +96,7 @@ defmodule Kitsulan.Messages.Commands do
 
   def edit(%State{} = state, actor, channel_id, message_id, content, issued_at_ms) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         :ok <- ThreadCommands.writable(state, actor, channel_id),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <- not_release(message, "версия релиза не правится"),
          :ok <- Store.not_forward(message),
@@ -197,6 +199,7 @@ defmodule Kitsulan.Messages.Commands do
              :read_history,
              :add_reactions
            ]),
+         :ok <- ThreadCommands.writable(state, actor, channel_id),
          {:ok, change} <- Store.add_reaction(channel_id, message_id, actor, emoji),
          do: changed(state, :reaction_updated, change)
   end
@@ -228,6 +231,7 @@ defmodule Kitsulan.Messages.Commands do
   def pin(%State{} = state, actor, channel_id, message_id) do
     with :ok <-
            require_channel(state, actor, channel_id, [:view_channel, :read_history, :pin_messages]),
+         :ok <- ThreadCommands.writable(state, actor, channel_id),
          {:ok, change} <- Store.pin(channel_id, message_id, actor),
          do: changed(state, :pin_updated, change)
   end
@@ -235,6 +239,7 @@ defmodule Kitsulan.Messages.Commands do
   def unpin(%State{} = state, actor, channel_id, message_id) do
     with :ok <-
            require_channel(state, actor, channel_id, [:view_channel, :read_history, :pin_messages]),
+         :ok <- ThreadCommands.writable(state, actor, channel_id),
          {:ok, change} <- Store.unpin(channel_id, message_id, actor),
          do: changed(state, :pin_updated, change)
   end

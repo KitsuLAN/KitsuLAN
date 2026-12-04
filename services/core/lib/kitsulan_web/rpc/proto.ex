@@ -264,7 +264,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       user_limit: channel.user_limit,
       bitrate: if(channel.kind == :voice, do: Kitsulan.Voice.bitrate(channel), else: 0),
       e2ee: channel.e2ee,
-      voice_node: Kitsulan.Voice.Nodes.known(channel.voice_node_id)
+      voice_node: Kitsulan.Voice.Nodes.known(channel.voice_node_id),
+      default_auto_archive_minutes: channel.default_auto_archive_minutes,
+      default_thread_slowmode_ms: channel.default_thread_slowmode_ms
     }
   end
 
@@ -501,7 +503,12 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp thread_summary(_id, _thread), do: nil
 
   defp thread_notice(%{kind: kind, thread_notice: %{} = n})
-       when kind in [:thread_created, :thread_member_added, :thread_member_removed] do
+       when kind in [
+              :thread_created,
+              :thread_member_added,
+              :thread_member_removed,
+              :thread_renamed
+            ] do
     %Kitsulan.Message.V1.ThreadNotice{
       thread_id: n["thread_id"],
       name: n["name"] || "",
@@ -590,6 +597,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp message_kind(:thread_created), do: :MESSAGE_KIND_THREAD_CREATED
   defp message_kind(:thread_member_added), do: :MESSAGE_KIND_THREAD_MEMBER_ADDED
   defp message_kind(:thread_member_removed), do: :MESSAGE_KIND_THREAD_MEMBER_REMOVED
+  defp message_kind(:thread_renamed), do: :MESSAGE_KIND_THREAD_RENAMED
   defp message_kind(_kind), do: :MESSAGE_KIND_UNSPECIFIED
 
   defp call_info(%{kind: :call} = message) do

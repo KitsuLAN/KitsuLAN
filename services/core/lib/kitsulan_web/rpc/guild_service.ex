@@ -186,6 +186,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       bitrate: r.bitrate,
       e2ee: r.e2ee,
       voice_node: r.voice_node,
+      default_auto_archive_minutes: r.default_auto_archive_minutes,
+      default_thread_slowmode_ms: r.default_thread_slowmode_ms,
       overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
     }
 
@@ -208,7 +210,9 @@ defmodule KitsulanWeb.Rpc.GuildService do
       voice_node: r.voice_node,
       public_archive:
         r.public_archive && (Proto.public_archive_mode(r.public_archive) || :unknown),
-      kind: r.kind && (Proto.channel_kind(r.kind) || :unknown)
+      kind: r.kind && (Proto.channel_kind(r.kind) || :unknown),
+      default_auto_archive_minutes: r.default_auto_archive_minutes,
+      default_thread_slowmode_ms: r.default_thread_slowmode_ms
     }
 
     with {:ok, channel} <- Guilds.update_channel(r.guild_id, ctx.user.id, r.channel_id, attrs) do

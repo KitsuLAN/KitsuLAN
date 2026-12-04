@@ -19,6 +19,10 @@ defmodule KitsulanWeb.Rpc.ThreadService do
       V1.RemoveThreadMemberResponse,
       limit: :changes
 
+  rpc "UpdateThread", V1.UpdateThreadRequest, V1.UpdateThreadResponse, limit: :changes
+  rpc "DeleteThread", V1.DeleteThreadRequest, V1.DeleteThreadResponse, limit: :changes
+  rpc "ListArchivedThreads", V1.ListArchivedThreadsRequest, V1.ListArchivedThreadsResponse
+
   def create_thread(%V1.CreateThreadRequest{} = r, ctx) do
     attrs = %{
       message_id: r.message_id,
@@ -56,6 +60,57 @@ defmodule KitsulanWeb.Rpc.ThreadService do
   def remove_thread_member(%V1.RemoveThreadMemberRequest{} = r, ctx) do
     with {:ok, :ok} <- Threads.remove_member(ctx.user.id, r.thread_id, r.user_id),
          do: {:ok, %V1.RemoveThreadMemberResponse{}}
+  end
+
+  def update_thread(%V1.UpdateThreadRequest{} = r, ctx) do
+    changes = %{
+      name: r.name,
+      archived: r.archived,
+      locked: r.locked,
+      auto_archive_minutes: r.auto_archive_minutes,
+      slowmode_ms: r.slowmode_ms,
+      invitable: r.invitable
+    }
+
+    with {:ok, view} <- Threads.update(ctx.user.id, r.thread_id, changes),
+         do: {:ok, %V1.UpdateThreadResponse{thread: Proto.thread(view)}}
+  end
+
+  def delete_thread(%V1.DeleteThreadRequest{} = r, ctx) do
+    with {:ok, :ok} <- Threads.delete(ctx.user.id, r.thread_id),
+         do: {:ok, %V1.DeleteThreadResponse{}}
+  end
+
+  @scopes %{
+    ARCHIVED_SCOPE_PUBLIC: :public,
+    ARCHIVED_SCOPE_PRIVATE: :private,
+    ARCHIVED_SCOPE_JOINED_PRIVATE: :joined_private
+  }
+
+  def list_archived_threads(%V1.ListArchivedThreadsRequest{} = r, ctx) do
+    with {:ok, scope} <- scope(r.scope),
+         {:ok, page} <-
+           Threads.list_archived(
+             ctx.user.id,
+             r.channel_id,
+             scope,
+             r.before_ms,
+             r.before_thread_id,
+             r.limit
+           ) do
+      {:ok,
+       %V1.ListArchivedThreadsResponse{
+         threads: Enum.map(page.threads, &Proto.thread/1),
+         has_more: page.has_more
+       }}
+    end
+  end
+
+  defp scope(value) do
+    case Map.fetch(@scopes, value) do
+      {:ok, scope} -> {:ok, scope}
+      :error -> {:error, Kitsulan.Error.invalid("scope", "какие архивные ветки")}
+    end
   end
 
   defp kind(:THREAD_KIND_PRIVATE), do: :private

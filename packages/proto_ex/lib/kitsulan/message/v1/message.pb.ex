@@ -25,6 +25,7 @@ defmodule Kitsulan.Message.V1.MessageKind do
   field :MESSAGE_KIND_THREAD_CREATED, 4
   field :MESSAGE_KIND_THREAD_MEMBER_ADDED, 5
   field :MESSAGE_KIND_THREAD_MEMBER_REMOVED, 6
+  field :MESSAGE_KIND_THREAD_RENAMED, 7
 end
 
 defmodule Kitsulan.Message.V1.SearchScope do
@@ -176,7 +177,7 @@ end
 defmodule Kitsulan.Message.V1.ThreadNotice do
   @moduledoc """
   Что случилось с веткой (Р360): создана — в канале ветки, участник добавлен
-  или убран — в самой ветке.
+  или убран и новое имя — в самой ветке.
   """
 
   use Protobuf,

@@ -6,6 +6,7 @@ import Permission from '@app/features/permissions/state/Permission';
 import {corePermissions} from '@app/kitsulan/gateway/translate/Common';
 import {guildChannel} from '@app/kitsulan/gateway/translate/Guild';
 import {currentVoiceNodes} from '@app/kitsulan/instance/InstanceVoice';
+import {deleteThread, updateThread} from '@app/kitsulan/rest/ThreadRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {
 	type BridgeGateway,
@@ -152,7 +153,29 @@ const UPDATE_FIELDS = new Set([
 	'rtc_region',
 	// Текстовый ↔ новостной (Р359).
 	'type',
+	// Умолчания новых веток (Р360).
+	'default_auto_archive_duration',
+	'default_thread_rate_limit_per_user',
 ]);
+
+/** Умолчания новых веток (Р360): срок в минутах (null — 3 дня) и медленный режим в секундах. */
+function threadDefaultsOf(
+	request: BridgeRequest,
+	body: Body,
+): {defaultAutoArchiveMinutes?: number; defaultThreadSlowmodeMs?: number} {
+	const result: {defaultAutoArchiveMinutes?: number; defaultThreadSlowmodeMs?: number} = {};
+	if ('default_auto_archive_duration' in body) {
+		const minutes = body.default_auto_archive_duration ?? 0;
+		if (typeof minutes !== 'number' || !Number.isInteger(minutes)) {
+			throw invalidField(request, 'default_auto_archive_duration');
+		}
+		result.defaultAutoArchiveMinutes = minutes;
+	}
+	if ('default_thread_rate_limit_per_user' in body) {
+		result.defaultThreadSlowmodeMs = slowmodeMs(request, body.default_thread_rate_limit_per_user);
+	}
+	return result;
+}
 
 /** Флаг шифрования звонков голосового канала (Ш7д): только у голосового и только смена. */
 function e2eeOf(request: BridgeRequest, kind: ChannelKind, body: Body, current: boolean): {e2ee?: boolean} {
@@ -284,6 +307,8 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 	route('PATCH', '/channels/:channel_id', async (request) => {
 		const gateway = requireGateway(request);
 		const channelId = snowflake(request.params.channel_id);
+		// Ветка (Р360) — своей командой.
+		if (gateway.translateContext().thread(channelId) !== undefined) return updateThread(request, channelId);
 		const {channel, parent} = knownChannel(request, gateway, channelId);
 		const body = bodyOf(request);
 		rejectUnknown(request, body, UPDATE_FIELDS, VOICE_DEFAULTS);
@@ -296,6 +321,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			...e2eeOf(request, channel.kind, body, channel.e2ee),
 			...voiceNodeOf(request, channel.kind, body, channel.voiceNode),
 			...kindOf(request, channel.kind, body.type),
+			...threadDefaultsOf(request, body),
 		};
 		const nsfw = 'nsfw_override' in body ? nsfwOf(request, channel.kind, body.nsfw_override) : undefined;
 		let updated = channel;
@@ -329,6 +355,9 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 		const channelId = snowflake(request.params.channel_id);
 		// Тем же запросом Fluxer закрывает личный канал; закрывать их у KitsuLAN нельзя (Р25).
 		if (gateway.guildOf(channelId) === 0n) throw notSupported(request, 'закрыть личный канал');
+		// Ветка (Р360) — своей командой.
+		const thread = gateway.translateContext().thread(channelId);
+		if (thread !== undefined) return deleteThread(request, channelId, thread);
 		const {channel, parent} = knownChannel(request, gateway, channelId);
 		await request.api.guild.deleteChannel({guildId: channel.guildId, channelId}, {signal: request.signal});
 		return guildChannel(channel, parent, undefined);

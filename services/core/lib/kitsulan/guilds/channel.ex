@@ -33,6 +33,11 @@ defmodule Kitsulan.Guilds.Channel do
     # Узел звонков (Р341, `Kitsulan.Voice.Nodes`); 0 — «Автоматически», удалённый узел — тоже.
     field :voice_node_id, :integer, default: 0
 
+    # Текстовый и новостной (Р360): умолчания новых веток — срок автоархива (минуты; 0 — 3 дня) и
+    # медленный режим.
+    field :default_auto_archive_minutes, :integer, default: 0
+    field :default_thread_slowmode_ms, :integer, default: 0
+
     # Мягкое удаление (REVIEW_db.md § 7.3): канала уже нет, сообщения стирает уборка.
     field :deleted_at, :utc_datetime_usec
     field :overwrites, {:array, :any}, virtual: true, default: []

@@ -145,6 +145,8 @@ enum ErrorReason {
   ERROR_REASON_THREAD_ARCHIVED = 31;
   // Ветка заблокирована (Р360): пишут и меняют её только модераторы веток.
   ERROR_REASON_THREAD_LOCKED = 32;
+  // В канале есть приватные ветки (Р360): новостным он не становится.
+  ERROR_REASON_CHANNEL_HAS_THREADS = 33;
 
   // --- Пределы: LIMIT_EXCEEDED ---
   // Сообщение длиннее `max` символов.

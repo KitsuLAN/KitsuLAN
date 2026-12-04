@@ -119,6 +119,7 @@ defmodule Kitsulan.Error do
     :channel_follows_others,
     :thread_archived,
     :thread_locked,
+    :channel_has_threads,
     # Пределы
     :message_too_long,
     :file_too_large,

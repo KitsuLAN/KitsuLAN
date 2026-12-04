@@ -195,7 +195,7 @@ message Message {
 }
 
 // Что случилось с веткой (Р360): создана — в канале ветки, участник добавлен
-// или убран — в самой ветке.
+// или убран и новое имя — в самой ветке.
 message ThreadNotice {
   fixed64 thread_id = 1;
   // Имя ветки на момент события.
@@ -303,6 +303,8 @@ enum MessageKind {
   MESSAGE_KIND_THREAD_MEMBER_ADDED = 5;
   // Из ветки убран участник (не сам вышел).
   MESSAGE_KIND_THREAD_MEMBER_REMOVED = 6;
+  // Ветку переименовали: новое имя — `thread_notice.name`.
+  MESSAGE_KIND_THREAD_RENAMED = 7;
 }
 
 // Копия публикации новостного канала в канале-подписчике (Р359). Автора у
