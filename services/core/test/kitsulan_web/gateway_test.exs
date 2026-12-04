@@ -36,6 +36,39 @@ defmodule KitsulanWeb.GatewayTest do
     Client.close(client)
   end
 
+  test "чат голосового канала (Р353): голова и непрочитанное в Synced",
+       %{conn: conn, port: port} = ctx do
+    {:ok, %{channel: voice}} =
+      call(
+        conn,
+        @guilds,
+        "CreateChannel",
+        %G.CreateChannelRequest{guild_id: ctx.guild_id, kind: :CHANNEL_KIND_VOICE, name: "голос"},
+        token: ctx.owner
+      )
+
+    {:ok, %{message: sent}} =
+      call(
+        conn,
+        @messages,
+        "SendMessage",
+        %M.SendMessageRequest{channel_id: voice.channel_id, content: "кто в голосе?"},
+        token: ctx.owner
+      )
+
+    {client, synced, _} = sync(port, ctx.user)
+
+    assert %{last_message_id: last} =
+             Enum.find(synced.channel_states, &(&1.channel_id == voice.channel_id))
+
+    assert last == sent.message_id
+
+    assert %{unread_count: 1} =
+             Enum.find(synced.read_states, &(&1.channel_id == voice.channel_id))
+
+    Client.close(client)
+  end
+
   test "Sync с версиями: неизменное не приходит, головы каналов — всегда",
        %{port: port} = ctx do
     {client, first, _} = sync(port, ctx.user)

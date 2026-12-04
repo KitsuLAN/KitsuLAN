@@ -947,6 +947,9 @@ export const ChannelTooLongSchema: GenMessage<ChannelTooLong> = /*@__PURE__*/
  */
 export type SendMessageRequest = Message$1<"kitsulan.message.v1.SendMessageRequest"> & {
   /**
+   * Текстовый канал, чат голосового (Р353) или личный; в другой —
+   * INVALID_ARGUMENT.
+   *
    * @generated from field: fixed64 channel_id = 2;
    */
   channelId: bigint;

@@ -516,7 +516,7 @@ defmodule KitsulanWeb.VoiceTest do
     assert left.state.connection_id == 4242 and left.state.channel_id == 0
   end
 
-  test "настройки голосового канала: предел и битрейт, медленный режим «выключен» проходит",
+  test "настройки голосового канала: предел, битрейт и медленный режим чата (Р353)",
        %{conn: conn} = ctx do
     update = fn fields ->
       request =
@@ -529,7 +529,7 @@ defmodule KitsulanWeb.VoiceTest do
     {:ok, %{channel: channel}} = update.(user_limit: 2, bitrate: 32_000, slowmode_ms: 0)
     assert {channel.user_limit, channel.bitrate} == {2, 32_000}
 
-    assert {:error, "invalid_argument", _, _} = update.(slowmode_ms: 1_000)
+    assert {:ok, %{channel: %{slowmode_ms: 1_000}}} = update.(slowmode_ms: 1_000)
     assert {:error, "invalid_argument", _, _} = update.(bitrate: 1_000_000)
     assert {:error, "invalid_argument", _, _} = update.(user_limit: 100)
 

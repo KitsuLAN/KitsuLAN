@@ -38,7 +38,11 @@ defmodule Kitsulan.Guilds.Channel do
     timestamps()
   end
 
-  @doc "Есть ли у канала вида `kind` сообщения: текстовый и «Релизы» (Р307)."
+  @doc "Есть ли у канала вида `kind` сообщения: текстовый, чат голосового (Р353) и «Релизы» (Р307)."
   @spec messages?(atom()) :: boolean()
-  def messages?(kind), do: kind in [:text, :releases]
+  def messages?(kind), do: kind in [:text, :voice, :releases]
+
+  @doc "Пишут ли люди в канал вида `kind`: текстовый и чат голосового (Р353); в «Релизы» — версии релиза."
+  @spec chat?(atom()) :: boolean()
+  def chat?(kind), do: kind in [:text, :voice]
 end

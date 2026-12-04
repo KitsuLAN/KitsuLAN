@@ -121,6 +121,8 @@ enum SplashCardAlignment {
 enum ChannelKind {
   CHANNEL_KIND_UNSPECIFIED = 0;
   CHANNEL_KIND_TEXT = 1;
+  // Голосовой канал; у него и чат — сообщения, как у текстового (Р353): те же
+  // права, медленный режим, история, непрочитанное, поиск.
   CHANNEL_KIND_VOICE = 2;
   // Папка для других каналов; сообщений в ней нет.
   CHANNEL_KIND_CATEGORY = 3;
@@ -574,7 +576,7 @@ message CreateChannelRequest {
   string topic = 6;
   // Только у текстового и голосового.
   bool nsfw = 7;
-  // Только у текстового; до 6 часов.
+  // Только у текстового и голосового (Р353); до 6 часов.
   uint32 slowmode_ms = 8;
   // Свои переопределения; пусто — наследовать категорию (Р34). Нужно право
   // `manage_roles`, выдать можно только то, что есть у самого.
@@ -603,7 +605,7 @@ message UpdateChannelRequest {
   optional fixed64 parent_id = 5;
   optional uint32 position = 6;
   optional bool nsfw = 7;
-  // До 6 часов.
+  // Только у текстового и голосового (Р353); до 6 часов.
   optional uint32 slowmode_ms = 8;
   // Нужно право `manage_guild`. Каждое включение задаёт границу заново.
   optional PublicArchiveMode public_archive = 9;

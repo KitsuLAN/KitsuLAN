@@ -1162,7 +1162,7 @@ export type CreateChannelRequest = Message<"kitsulan.guild.v1.CreateChannelReque
   nsfw: boolean;
 
   /**
-   * Только у текстового; до 6 часов.
+   * Только у текстового и голосового (Р353); до 6 часов.
    *
    * @generated from field: uint32 slowmode_ms = 8;
    */
@@ -1271,7 +1271,7 @@ export type UpdateChannelRequest = Message<"kitsulan.guild.v1.UpdateChannelReque
   nsfw?: boolean | undefined;
 
   /**
-   * До 6 часов.
+   * Только у текстового и голосового (Р353); до 6 часов.
    *
    * @generated from field: optional uint32 slowmode_ms = 8;
    */
@@ -3109,6 +3109,9 @@ export enum ChannelKind {
   TEXT = 1,
 
   /**
+   * Голосовой канал; у него и чат — сообщения, как у текстового (Р353): те же
+   * права, медленный режим, история, непрочитанное, поиск.
+   *
    * @generated from enum value: CHANNEL_KIND_VOICE = 2;
    */
   VOICE = 2,

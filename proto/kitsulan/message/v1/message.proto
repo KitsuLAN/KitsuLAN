@@ -451,6 +451,8 @@ service MessageService {
 message SendMessageRequest {
   // Был guild_id: канал знает своего владельца сам (Р90).
   reserved 1;
+  // Текстовый канал, чат голосового (Р353) или личный; в другой —
+  // INVALID_ARGUMENT.
   fixed64 channel_id = 2;
   string content = 3;
   // Число клиента — эхо для своего окна: приходит автору в сообщении, по
