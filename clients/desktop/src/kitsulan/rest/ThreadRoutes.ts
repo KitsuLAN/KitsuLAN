@@ -8,7 +8,8 @@ import {snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import {ArchivedScope, type Thread, ThreadKind} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
+import {ThreadMemberFlags} from '@fluxer/constants/src/ThreadConstants';
+import {ArchivedScope, type Thread, ThreadKind, ThreadNotify} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 
 /** Тело запроса Fluxer — объект; иное — пустой. */
 const bodyOf = (request: BridgeRequest): Record<string, unknown> =>
@@ -124,6 +125,27 @@ async function archivedThreads(request: BridgeRequest, scope: ArchivedScope) {
 	};
 }
 
+/** Уведомления ветки Fluxer (флаги участника) → уровень ядра; без флага — как у канала. */
+function notifyOf(flags: unknown): ThreadNotify | undefined {
+	if (flags === undefined || flags === null) return undefined;
+	if (typeof flags !== 'number') return undefined;
+	if ((flags & ThreadMemberFlags.ALL_MESSAGES) !== 0) return ThreadNotify.ALL;
+	if ((flags & ThreadMemberFlags.ONLY_MENTIONS) !== 0) return ThreadNotify.MENTIONS;
+	if ((flags & ThreadMemberFlags.NO_MESSAGES) !== 0) return ThreadNotify.NONE;
+	return ThreadNotify.UNSPECIFIED;
+}
+
+/** Заглушка до момента (`mute_config.end_time`, ISO); null — пока не снимут. */
+function mutedUntilOf(request: BridgeRequest, config: unknown): bigint | undefined {
+	if (config === undefined) return undefined;
+	if (config === null) return 0n;
+	const end = (config as {end_time?: unknown}).end_time;
+	if (end === null || end === undefined) return 0n;
+	const ms = typeof end === 'string' ? Date.parse(end) : Number.NaN;
+	if (Number.isNaN(ms)) throw invalidField(request, 'mute_config');
+	return BigInt(ms);
+}
+
 /** Пользователь пути: `@me` — сам. */
 const userOf = (request: BridgeRequest): bigint | null =>
 	request.params.user_id === '@me' ? null : snowflake(request.params.user_id);
@@ -183,6 +205,47 @@ export const THREAD_ROUTES: ReadonlyArray<Route> = [
 	route('GET', '/channels/:channel_id/users/@me/threads/archived/private', (request) =>
 		archivedThreads(request, ArchivedScope.JOINED_PRIVATE),
 	),
+
+	/** Свои уведомления ветки: уровень (флаги Fluxer) и заглушка. */
+	route('PATCH', '/channels/:channel_id/thread-members/@me/settings', async (request) => {
+		const body = bodyOf(request);
+		const response = await request.api.thread.updateThreadMemberSettings(
+			{
+				threadId: snowflake(request.params.channel_id),
+				notify: notifyOf(body.flags),
+				muted: flagOf(request, body, 'muted'),
+				mutedUntilMs: mutedUntilOf(request, body.mute_config),
+			},
+			{signal: request.signal},
+		);
+		if (response.member === undefined) return undefined;
+		return threadMember(response.member);
+	}),
+
+	/** Ветки канала по имени: страница Fluxer — `limit` и `offset`, `archived` — только архивные или нет. */
+	route('GET', '/channels/:channel_id/threads/search', async (request) => {
+		const archived = request.query.get('archived');
+		const response = await request.api.thread.searchThreads(
+			{
+				channelId: snowflake(request.params.channel_id),
+				name: request.query.get('name') ?? '',
+				archived: archived === 'true' ? true : archived === 'false' ? false : undefined,
+				limit: Number(request.query.get('limit') ?? 0) || 0,
+				offset: Number(request.query.get('offset') ?? 0) || 0,
+			},
+			{signal: request.signal},
+		);
+		const gateway = requireGateway(request);
+		for (const thread of response.threads) gateway.threadObserved(thread);
+		return {
+			threads: response.threads.map(threadChannel),
+			members: response.threads.flatMap((thread) =>
+				thread.selfMember !== undefined ? [threadMember(thread.selfMember)] : [],
+			),
+			has_more: response.hasMore,
+			total_results: response.total,
+		};
+	}),
 
 	/** Вступить или добавить участника. */
 	route('PUT', '/channels/:channel_id/thread-members/:user_id', async (request) => {

@@ -151,6 +151,18 @@ service ThreadService {
   rpc ListArchivedThreads(ListArchivedThreadsRequest) returns (ListArchivedThreadsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Свои уведомления ветки — участнику: уровень и заглушка. Ответ и событие
+  // своим сессиям — `gateway.v1.ThreadMemberUpdated`.
+  rpc UpdateThreadMemberSettings(UpdateThreadMemberSettingsRequest) returns (UpdateThreadMemberSettingsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Ветки канала по имени — с чтением истории: публичные и приватные, где
+  // человек участник (модератору — все). Все слова запроса — части имени.
+  // Сначала — ветки, имя которых начинается с запроса, затем — с последним
+  // сообщением позже.
+  rpc SearchThreads(SearchThreadsRequest) returns (SearchThreadsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 message CreateThreadRequest {
@@ -259,6 +271,38 @@ message ListArchivedThreadsRequest {
 message ListArchivedThreadsResponse {
   repeated Thread threads = 1;
   bool has_more = 2;
+}
+
+// Незаданное поле не меняется.
+message UpdateThreadMemberSettingsRequest {
+  fixed64 thread_id = 1;
+  optional ThreadNotify notify = 2;
+  optional bool muted = 3;
+  // До какого момента заглушена; 0 — пока не снимут.
+  optional int64 muted_until_ms = 4;
+}
+
+message UpdateThreadMemberSettingsResponse {
+  ThreadMember member = 1;
+}
+
+message SearchThreadsRequest {
+  // Канал веток.
+  fixed64 channel_id = 1;
+  // До 100 символов; пусто — все.
+  string name = 2;
+  // Не задано — и активные, и архивные.
+  optional bool archived = 3;
+  // От 1 до 25; 0 — 25.
+  uint32 limit = 4;
+  // До 9975.
+  uint32 offset = 5;
+}
+
+message SearchThreadsResponse {
+  repeated Thread threads = 1;
+  bool has_more = 2;
+  uint32 total = 3;
 }
 
 // Участник ветки с его участием в сообществе и карточкой — для списков

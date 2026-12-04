@@ -23,6 +23,13 @@ defmodule KitsulanWeb.Rpc.ThreadService do
   rpc "DeleteThread", V1.DeleteThreadRequest, V1.DeleteThreadResponse, limit: :changes
   rpc "ListArchivedThreads", V1.ListArchivedThreadsRequest, V1.ListArchivedThreadsResponse
 
+  rpc "UpdateThreadMemberSettings",
+      V1.UpdateThreadMemberSettingsRequest,
+      V1.UpdateThreadMemberSettingsResponse,
+      limit: :changes
+
+  rpc "SearchThreads", V1.SearchThreadsRequest, V1.SearchThreadsResponse
+
   def create_thread(%V1.CreateThreadRequest{} = r, ctx) do
     attrs = %{
       message_id: r.message_id,
@@ -105,6 +112,38 @@ defmodule KitsulanWeb.Rpc.ThreadService do
        }}
     end
   end
+
+  def update_thread_member_settings(%V1.UpdateThreadMemberSettingsRequest{} = r, ctx) do
+    changes = %{
+      notify: r.notify && notify(r.notify),
+      muted: r.muted,
+      muted_until: r.muted_until_ms && muted_until(r.muted_until_ms)
+    }
+
+    with {:ok, member} <- Threads.update_member_settings(ctx.user.id, r.thread_id, changes),
+         do: {:ok, %V1.UpdateThreadMemberSettingsResponse{member: Proto.thread_member(member)}}
+  end
+
+  def search_threads(%V1.SearchThreadsRequest{} = r, ctx) do
+    with {:ok, page} <-
+           Threads.search(ctx.user.id, r.channel_id, r.name, r.archived, r.limit, r.offset) do
+      {:ok,
+       %V1.SearchThreadsResponse{
+         threads: Enum.map(page.threads, &Proto.thread/1),
+         has_more: page.has_more,
+         total: page.total
+       }}
+    end
+  end
+
+  defp notify(:THREAD_NOTIFY_ALL), do: :all
+  defp notify(:THREAD_NOTIFY_MENTIONS), do: :mentions
+  defp notify(:THREAD_NOTIFY_NONE), do: :none
+  defp notify(_unspecified), do: :inherit
+
+  # 0 — пока не снимут.
+  defp muted_until(0), do: 0
+  defp muted_until(ms), do: DateTime.from_unix!(ms, :millisecond)
 
   defp scope(value) do
     case Map.fetch(@scopes, value) do

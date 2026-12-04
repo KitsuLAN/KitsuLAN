@@ -56,6 +56,19 @@ defmodule KitsulanWeb.Admin.GuildLive do
   def handle_async(:channel_files, _result, socket), do: {:noreply, socket}
 
   @impl true
+  def handle_event("delete_thread", %{"id" => id}, socket) do
+    guild_id = socket.assigns.guild_id
+
+    case Admin.delete_thread({:panel, socket.assigns.admin.id}, guild_id, String.to_integer(id)) do
+      :ok ->
+        {:ok, card} = Admin.guild(guild_id)
+        {:noreply, socket |> put_flash(:info, t(:thread_deleted_flash)) |> assign(card: card)}
+
+      {:error, error} ->
+        {:noreply, put_flash(socket, :error, error.message)}
+    end
+  end
+
   def handle_event("more_members", _params, socket),
     do: {:noreply, load_members(socket, List.last(socket.assigns.members).user.id)}
 
@@ -159,6 +172,38 @@ defmodule KitsulanWeb.Admin.GuildLive do
         </div>
 
         <div class="mt-4">
+          <.section_card id="guild-threads" title={t(:threads_title)}>
+            <p :if={@card.threads == []} class="text-sm text-neutral-500">{t(:threads_empty)}</p>
+            <ul :if={@card.threads != []} class="flex flex-col divide-y divide-neutral-200">
+              <li
+                :for={thread <- @card.threads}
+                id={"thread-#{thread.id}"}
+                class="flex flex-wrap items-center gap-2 py-1.5 text-sm"
+              >
+                <span class="text-neutral-900">{thread.name}</span>
+                <span class="text-xs text-neutral-500">
+                  {t(:thread_in, channel: thread_parent(@card.channels, thread.parent_id))}
+                </span>
+                <.badge>{thread_kind(thread.kind)}</.badge>
+                <.badge :if={thread.archived} variant={:info}>{t(:thread_archived)}</.badge>
+                <.badge :if={thread.locked} variant={:warning}>{t(:thread_locked)}</.badge>
+                <span class="ml-auto text-xs text-neutral-500">
+                  {t(:thread_messages, count: thread.message_count)}
+                </span>
+                <.button
+                  variant={:danger}
+                  phx-click="delete_thread"
+                  phx-value-id={thread.id}
+                  data-confirm={t(:thread_delete_confirm)}
+                >
+                  {t(:thread_delete)}
+                </.button>
+              </li>
+            </ul>
+          </.section_card>
+        </div>
+
+        <div class="mt-4">
           <.section_card id="guild-members" title={t(:members_title)}>
             <p :if={@members == []} class="text-sm text-neutral-500">{t(:members_empty)}</p>
             <.table :if={@members != []} id="members" rows={@members} row_id={&"member-#{&1.user.id}"}>
@@ -219,4 +264,16 @@ defmodule KitsulanWeb.Admin.GuildLive do
   defp channel_kind(:news), do: t(:channel_news)
   defp channel_kind(:releases), do: t(:channel_releases)
   defp channel_kind(:category), do: t(:channel_category)
+
+  # Ветки (Р360): канал ветки — по имени из карточки; вид — словами.
+  defp thread_parent(channels, parent_id) do
+    case Enum.find(channels, &(&1.id == parent_id)) do
+      nil -> "—"
+      channel -> "#" <> channel.name
+    end
+  end
+
+  defp thread_kind(:public), do: t(:thread_public)
+  defp thread_kind(:private), do: t(:thread_private)
+  defp thread_kind(:announcement), do: t(:thread_announcement)
 end

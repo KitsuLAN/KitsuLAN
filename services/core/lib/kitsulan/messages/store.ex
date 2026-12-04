@@ -453,6 +453,13 @@ defmodule Kitsulan.Messages.Store do
     %{message: message, pts: pts}
   end
 
+  @doc "Упоминание ролей в ветке добавило в неё не всех (Р360) — отметка у только что отправленного."
+  @spec mark_thread_roles_capped!(Message.t()) :: Message.t()
+  def mark_thread_roles_capped!(%Message{} = message) do
+    Repo.query!("SELECT mark_thread_roles_capped($1, $2)", [message.channel_id, message.id])
+    %{message | thread_roles_capped: true}
+  end
+
   @doc """
   Сообщение изменилось не своей строкой (из него создали ветку или её удалили, Р360): следующий `pts` и
   запись в журнале — клиенты догоняют сообщение с новой сводкой ветки. Ответ — сообщение и `pts`.

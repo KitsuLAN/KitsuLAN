@@ -30,6 +30,12 @@ defmodule Kitsulan.Threads.Commands do
   @max_name 100
   # Медленный режим — до 6 часов, как у канала.
   @max_slowmode_ms 21_600_000
+  # Упоминание ролей добавляет в ветку не больше стольких людей на сообщение (как у Fluxer).
+  @max_role_adds 250
+  # Поиск сообщений — по стольким последним видимым веткам (`THREAD_SCOPE_MAX` Fluxer).
+  @max_search_threads 5000
+  @max_search_page 25
+  @max_search_offset 9975
   # Ветка из сообщения: «создана ветка» в канале — только если сообщение не среди стольких последних.
   @recent 5
 
@@ -503,24 +509,32 @@ defmodule Kitsulan.Threads.Commands do
            if(moderator?(state, actor, thread),
              do: :ok,
              else: {:error, Error.new(:permission_denied, "удалить ветку — право manage_threads")}
-           ) do
-      {:ok, touched} =
-        Repo.transaction(fn ->
-          Repo.update_all(from(t in Thread, where: t.id == ^thread.id),
-            set: [deleted_at: DateTime.utc_now()]
-          )
+           ),
+         do: remove(state, thread)
+  end
 
-          if thread.from_message do
-            case Store.fetch(thread.parent_id, thread.id) do
-              {:ok, _message} -> Store.touch!(thread.parent_id, thread.id)
-              _ -> nil
-            end
+  @doc "Удалить ветку из панели администратора инстанса (`Kitsulan.Admin`): права сообщества не нужны."
+  def admin_delete(%State{} = state, thread_id) do
+    with {:ok, thread} <- fetch(state, thread_id), do: remove(state, thread)
+  end
+
+  defp remove(state, thread) do
+    {:ok, touched} =
+      Repo.transaction(fn ->
+        Repo.update_all(from(t in Thread, where: t.id == ^thread.id),
+          set: [deleted_at: DateTime.utc_now()]
+        )
+
+        if thread.from_message do
+          case Store.fetch(thread.parent_id, thread.id) do
+            {:ok, _message} -> Store.touch!(thread.parent_id, thread.id)
+            _ -> nil
           end
-        end)
+        end
+      end)
 
-      state = %{state | threads: Map.delete(state.threads, thread.id)}
-      {:ok, :ok, state, [{:thread_removed, thread} | source_events(state, touched)]}
-    end
+    state = %{state | threads: Map.delete(state.threads, thread.id)}
+    {:ok, :ok, state, [{:thread_removed, thread} | source_events(state, touched)]}
   end
 
   @doc """
@@ -636,6 +650,194 @@ defmodule Kitsulan.Threads.Commands do
   end
 
   def retyped(state, _channel_id, _kind), do: {state, []}
+
+  # --- Уведомления, упоминания, поиск (шаг 3) ---
+
+  @doc """
+  Свои уведомления ветки (`UpdateThreadMemberSettingsRequest`): `changes` — `notify`, `muted`,
+  `muted_until` (nil — не менять). Только участнику.
+  """
+  def update_member_settings(%State{} = state, actor, thread_id, changes) do
+    with {:ok, thread} <- visible(state, actor, thread_id),
+         :ok <- require_member(thread, actor) do
+      fields = for {key, value} <- changes, value != nil, do: {key, value}
+
+      fields =
+        Enum.map(fields, fn
+          {:muted_until, 0} -> {:muted_until, nil}
+          field -> field
+        end)
+
+      member = thread.members[actor] |> Ecto.Changeset.change(fields) |> Repo.update!()
+
+      state =
+        if Map.has_key?(state.threads, thread.id),
+          do: put_in(state.threads[thread.id].members[actor], member),
+          else: state
+
+      {:ok, member, state, [{:thread_member_updated, thread, actor, member}]}
+    end
+  end
+
+  @doc """
+  Сообщение в ветке упомянуло людей (`Kitsulan.Messages.Commands`): прямо упомянутые, кто видит канал, —
+  участники (в приватную без `invitable` — только у модератора); люди упомянутых ролей — в публичной ветке,
+  до #{@max_role_adds} на сообщение. Ответ — состояние, события и «добавлены не все».
+  """
+  @spec mentioned(State.t(), non_neg_integer(), non_neg_integer(), map()) ::
+          {State.t(), [term()], boolean()}
+  def mentioned(%State{} = state, actor, channel_id, mentions) do
+    case Map.fetch(state.threads, channel_id) do
+      {:ok, thread} -> mention_joins(state, actor, thread, mentions)
+      :error -> {state, [], false}
+    end
+  end
+
+  defp mention_joins(state, actor, thread, mentions) do
+    joinable = fn user_id ->
+      user_id != actor and not Thread.member?(thread, user_id) and
+        sees_parent(state, user_id, thread) == :ok
+    end
+
+    direct =
+      if thread.kind == :private and not thread.invitable and not moderator?(state, actor, thread),
+        do: [],
+        else: Enum.filter(mentions.user_ids, joinable)
+
+    roles = MapSet.new(mentions.role_ids)
+
+    by_role =
+      if thread.kind == :private or MapSet.size(roles) == 0,
+        do: [],
+        else:
+          for(
+            {user_id, member} <- state.members,
+            user_id not in direct,
+            Enum.any?(member.role_ids, &MapSet.member?(roles, &1)),
+            joinable.(user_id),
+            do: user_id
+          )
+          |> Enum.sort()
+
+    {by_role, over_cap} = Enum.split(by_role, @max_role_adds)
+    room = max(@max_members - map_size(thread.members), 0)
+    {joins, no_room} = Enum.split(direct ++ by_role, room)
+    capped = over_cap != [] or Enum.any?(no_room, &(&1 in by_role))
+
+    if joins == [] do
+      {state, [], capped}
+    else
+      {state, thread, added} =
+        Enum.reduce(joins, {state, thread, []}, fn user_id, {state, thread, added} ->
+          {state, thread, member} = insert_member!(state, thread, user_id, false)
+          {state, thread, [member | added]}
+        end)
+
+      added = Enum.reverse(added)
+
+      {state,
+       for(member <- added, do: {:thread_joined, thread, member.user_id}) ++
+         member_events(state, thread, added, []), capped}
+    end
+  end
+
+  @doc """
+  Ветки канала по имени (`SearchThreadsRequest`): с чтением истории; приватные — свои, модератору — все.
+  Все слова — части имени; сначала имена, начинающиеся с запроса, затем — со свежими сообщениями.
+  """
+  def search(%State{} = state, actor, parent_id, name, archived, limit, offset) do
+    limit = if limit in 1..@max_search_page, do: limit, else: @max_search_page
+
+    with {:ok, parent} <- thread_parent(state, parent_id),
+         :ok <-
+           MessageCommands.require_channel(state, actor, parent.id, [:view_channel, :read_history]),
+         :ok <-
+           if(offset <= @max_search_offset,
+             do: :ok,
+             else: {:error, Error.invalid("offset", "не больше #{@max_search_offset}")}
+           ) do
+      moderator =
+        Permissions.has?(Permissions.in_channel(state, actor, parent.id), :manage_threads)
+
+      text = name |> String.slice(0, 100) |> String.downcase() |> String.trim()
+      words = String.split(text, ~r/\s+/u, trim: true)
+
+      query =
+        from t in Thread,
+          left_join: s in Kitsulan.Messages.ChannelState,
+          on: s.channel_id == t.id,
+          where: t.parent_id == ^parent.id and is_nil(t.deleted_at)
+
+      query =
+        if archived == nil, do: query, else: from(t in query, where: t.archived == ^archived)
+
+      query =
+        if moderator,
+          do: query,
+          else:
+            from(t in query,
+              where:
+                t.kind != :private or
+                  exists(
+                    from m in Member,
+                      where: m.thread_id == parent_as(:thread).id and m.user_id == ^actor
+                  )
+            )
+
+      query = from(t in query, as: :thread)
+
+      query =
+        Enum.reduce(words, query, fn word, query ->
+          from t in query, where: ilike(t.name, ^"%#{like_escape(word)}%")
+        end)
+
+      total = Repo.aggregate(query, :count)
+
+      rows =
+        Repo.all(
+          from [t, s] in query,
+            order_by: [
+              desc: fragment("lower(?) LIKE ?", t.name, ^"#{like_escape(text)}%"),
+              desc: coalesce(s.last_message_id, t.id)
+            ],
+            limit: ^limit,
+            offset: ^offset
+        )
+
+      views =
+        rows
+        |> Threads.with_members()
+        |> Threads.with_counts()
+        |> Enum.map(&Threads.view(&1, actor))
+
+      {:ok, %{threads: views, has_more: offset + length(rows) < total, total: total}, state, []}
+    end
+  end
+
+  defp like_escape(text), do: String.replace(text, ~r/[\\%_]/u, "\\\\\\0")
+
+  @doc """
+  Ветки, где человек ищет сообщения (`Kitsulan.Messages.Search`): активные и архивные ветки читаемых им
+  каналов `channel_ids` — публичные, свои приватные, модератору — все; последние #{@max_search_threads}.
+  """
+  @spec searchable(State.t(), non_neg_integer(), [non_neg_integer()]) :: [non_neg_integer()]
+  def searchable(%State{} = state, actor, channel_ids) do
+    moderated =
+      for id <- channel_ids,
+          Permissions.has?(Permissions.in_channel(state, actor, id), :manage_threads),
+          do: id
+
+    Repo.all(
+      from t in Thread,
+        left_join: m in Member,
+        on: m.thread_id == t.id and m.user_id == ^actor,
+        where: t.parent_id in ^channel_ids and is_nil(t.deleted_at),
+        where: t.kind != :private or not is_nil(m.user_id) or t.parent_id in ^moderated,
+        order_by: [desc: t.id],
+        limit: @max_search_threads,
+        select: t.id
+    )
+  end
 
   # --- Участники ---
 

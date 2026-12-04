@@ -359,6 +359,8 @@ const sourceName = (guildName: string, channelName: string): string => `${guildN
 function flagsOf(message: Message): number {
 	let flags = message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0;
 	if (message.thread !== undefined) flags |= ServerMessageFlags.HAS_THREAD;
+	// Упоминание ролей в ветке добавило не всех (Р360).
+	if (message.threadRolesCapped) flags |= ServerMessageFlags.FAILED_TO_MENTION_SOME_ROLES_IN_THREAD;
 	if (message.published) flags |= MessageFlags.CROSSPOSTED;
 	if (message.crosspost !== undefined) {
 		flags |= MessageFlags.IS_CROSSPOST;

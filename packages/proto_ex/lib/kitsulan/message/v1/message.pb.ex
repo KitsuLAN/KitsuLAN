@@ -172,6 +172,7 @@ defmodule Kitsulan.Message.V1.Message do
   field :follow, 25, type: Kitsulan.Message.V1.ChannelFollowInfo
   field :thread, 26, type: Kitsulan.Thread.V1.Thread
   field :thread_notice, 27, type: Kitsulan.Message.V1.ThreadNotice, json_name: "threadNotice"
+  field :thread_roles_capped, 28, type: :bool, json_name: "threadRolesCapped"
 end
 
 defmodule Kitsulan.Message.V1.ThreadNotice do
