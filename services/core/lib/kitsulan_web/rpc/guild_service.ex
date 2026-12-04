@@ -3,7 +3,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
 
   use KitsulanWeb.Connect.Service, name: "kitsulan.guild.v1.GuildService"
 
-  alias Kitsulan.{Error, Guilds}
+  alias Kitsulan.{Error, Guilds, News}
   alias Kitsulan.Guild.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
@@ -62,6 +62,15 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "GetInvite", V1.GetInviteRequest, V1.GetInviteResponse, auth: :none
   rpc "JoinByInvite", V1.JoinByInviteRequest, V1.JoinByInviteResponse
   rpc "LeaveGuild", V1.LeaveGuildRequest, V1.LeaveGuildResponse
+
+  # Подписки на новостные каналы (Р359).
+  rpc "FollowChannel", V1.FollowChannelRequest, V1.FollowChannelResponse
+  rpc "ListChannelFollows", V1.ListChannelFollowsRequest, V1.ListChannelFollowsResponse
+  rpc "DeleteChannelFollow", V1.DeleteChannelFollowRequest, V1.DeleteChannelFollowResponse
+
+  rpc "GetChannelFollowerStats",
+      V1.GetChannelFollowerStatsRequest,
+      V1.GetChannelFollowerStatsResponse
 
   # --- Гильдия ---
 
@@ -198,7 +207,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       e2ee: r.e2ee,
       voice_node: r.voice_node,
       public_archive:
-        r.public_archive && (Proto.public_archive_mode(r.public_archive) || :unknown)
+        r.public_archive && (Proto.public_archive_mode(r.public_archive) || :unknown),
+      kind: r.kind && (Proto.channel_kind(r.kind) || :unknown)
     }
 
     with {:ok, channel} <- Guilds.update_channel(r.guild_id, ctx.user.id, r.channel_id, attrs) do
@@ -518,6 +528,35 @@ defmodule KitsulanWeb.Rpc.GuildService do
   def leave_guild(%V1.LeaveGuildRequest{} = r, ctx) do
     with {:ok, applied} <- Guilds.leave_guild(r.guild_id, ctx.user.id, r.issued_at_ms) do
       {:ok, %V1.LeaveGuildResponse{applied: applied}}
+    end
+  end
+
+  # --- Подписки на новостные каналы (Р359) ---
+
+  def follow_channel(%V1.FollowChannelRequest{} = r, ctx) do
+    with {:ok, follow} <- News.follow(ctx.user.id, r.channel_id, r.target_channel_id) do
+      {:ok, %V1.FollowChannelResponse{follow: Proto.channel_follow(follow)}}
+    end
+  end
+
+  def list_channel_follows(%V1.ListChannelFollowsRequest{} = r, ctx) do
+    with {:ok, follows} <- News.follows(ctx.user.id, r.channel_id) do
+      {:ok, %V1.ListChannelFollowsResponse{follows: Enum.map(follows, &Proto.channel_follow/1)}}
+    end
+  end
+
+  def delete_channel_follow(%V1.DeleteChannelFollowRequest{} = r, ctx) do
+    with :ok <- News.unfollow(ctx.user.id, r.channel_id, r.follow_id),
+         do: {:ok, %V1.DeleteChannelFollowResponse{}}
+  end
+
+  def get_channel_follower_stats(%V1.GetChannelFollowerStatsRequest{} = r, ctx) do
+    with {:ok, stats} <- News.stats(ctx.user.id, r.channel_id) do
+      {:ok,
+       %V1.GetChannelFollowerStatsResponse{
+         channel_count: stats.channel_count,
+         guild_count: stats.guild_count
+       }}
     end
   end
 end

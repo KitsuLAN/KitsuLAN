@@ -32,6 +32,7 @@ defmodule Kitsulan.Guilds.State do
           counts_sent: {non_neg_integer(), non_neg_integer()} | nil,
           counts_timer: reference() | nil,
           last_sent: %{{non_neg_integer(), non_neg_integer()} => integer()},
+          published: %{term() => [integer()]},
           member_lists: %{pid() => map()},
           lists: %{non_neg_integer() => map()},
           voice: Kitsulan.Voice.Connections.t()
@@ -53,6 +54,8 @@ defmodule Kitsulan.Guilds.State do
   # * counts_sent, counts_timer — последние разосланные счётчики и таймер рассылки;
   # * last_sent — когда участник последний раз писал в канал с медленным
   #   режимом (Р44); перезапуск процесса гильдии его сбрасывает;
+  # * published — когда публиковали в новостном канале (`{:channel, id}`) и правили опубликованное
+  #   (`{:message, канал, id}`) за последний час (Р359, `Kitsulan.News.Commands`); перезапуск сбрасывает;
   # * member_lists — на какой список участников подписана сессия:
   #   pid → %{list_id, channel_id, ranges} (Р76);
   # * lists — запущенные списки участников: list_id → %{pid, ref, idle};
@@ -74,6 +77,7 @@ defmodule Kitsulan.Guilds.State do
     counts_sent: nil,
     counts_timer: nil,
     last_sent: %{},
+    published: %{},
     member_lists: %{},
     lists: %{},
     voice: %Kitsulan.Voice.Connections{}

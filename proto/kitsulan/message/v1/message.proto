@@ -178,6 +178,13 @@ message Message {
   // пересчитывают список; удалено сообщение — трекер торрент больше не сводит.
   // У пересылки торрентов нет.
   repeated TrackedTorrent torrents = 22;
+  // Опубликовано подписчикам новостного канала (Р359, `PublishMessage`).
+  bool published = 23;
+  // Копия публикации новостного канала (Р359); у остальных — не задано.
+  CrosspostInfo crosspost = 24;
+  // Подписка канала (`MESSAGE_KIND_CHANNEL_FOLLOW`, Р359); у остальных — не
+  // задано.
+  ChannelFollowInfo follow = 25;
 }
 
 // Чужой торрент сообщения (Р357): `.torrent`-вложение или magnet-ссылка текста.
@@ -267,6 +274,38 @@ enum MessageKind {
   // `release` — что опубликовано. Править и удалять его нельзя; снятие с
   // публикации и следующая версия меняют его (`MessageUpdated`).
   MESSAGE_KIND_RELEASE = 2;
+  // Канал подписан на новостной канал (Р359, `guild.v1.FollowChannel`):
+  // автор — кто подписал, в `follow` — на что. Текста нет; удалить можно,
+  // править — нет.
+  MESSAGE_KIND_CHANNEL_FOLLOW = 3;
+}
+
+// Копия публикации новостного канала в канале-подписчике (Р359). Автора у
+// копии нет (`author_id` 0) — её показывают от «сообщество #канал» со значком
+// сообщества. Упоминания копии никого не зовут. Правка исходного, убранный
+// из него файл и его удаление доходят до копии: у удалённого — текст
+// «[Исходное сообщение удалено]» (его рисует клиент), без файлов и превью.
+message CrosspostInfo {
+  // Подписка, по которой пришла копия; её могли уже отменить.
+  fixed64 follow_id = 1;
+  // Исходное сообщение.
+  fixed64 guild_id = 2;
+  fixed64 channel_id = 3;
+  fixed64 message_id = 4;
+  // Имена и значок источника на момент доставки.
+  string guild_name = 5;
+  string channel_name = 6;
+  bytes guild_icon_blake3 = 7;
+  // Исходное удалено.
+  bool source_deleted = 8;
+}
+
+// На что подписан канал (`MESSAGE_KIND_CHANNEL_FOLLOW`, Р359).
+message ChannelFollowInfo {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  string guild_name = 3;
+  string channel_name = 4;
 }
 
 message CallInfo {
@@ -475,6 +514,26 @@ service MessageService {
   rpc PinAttachmentToNode(PinAttachmentToNodeRequest) returns (PinAttachmentToNodeResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Опубликовать сообщение новостного канала подписчикам (Р359): своё — с
+  // `PERMISSION_SEND_MESSAGES`, чужое — ещё с `PERMISSION_MANAGE_MESSAGES`.
+  // Только обычное сообщение — не ответ, не пересылка, не копия; один раз.
+  // Копии доставляются фоном. Не больше 10 публикаций в час на канал
+  // (`RESOURCE_EXHAUSTED`); правок опубликованного — не больше 3 в час.
+  rpc PublishMessage(PublishMessageRequest) returns (PublishMessageResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message PublishMessageRequest {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+}
+
+message PublishMessageResponse {
+  // Изменение канала; событие `MessageUpdated` с тем же `pts` клиент
+  // пропускает. 0 — уже опубликовано.
+  uint64 pts = 1;
+  Message message = 2;
 }
 
 message SendMessageRequest {

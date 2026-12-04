@@ -39,6 +39,7 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_MANAGE_EXPRESSIONS, 26
   field :PERMISSION_PUBLISH_FILES, 27
   field :PERMISSION_SHARE_TORRENTS, 28
+  field :PERMISSION_MANAGE_WEBHOOKS, 29
 end
 
 defmodule Kitsulan.Guild.V1.SplashCardAlignment do
@@ -70,6 +71,7 @@ defmodule Kitsulan.Guild.V1.ChannelKind do
   field :CHANNEL_KIND_VOICE, 2
   field :CHANNEL_KIND_CATEGORY, 3
   field :CHANNEL_KIND_RELEASES, 4
+  field :CHANNEL_KIND_NEWS, 5
 end
 
 defmodule Kitsulan.Guild.V1.OverwriteTarget do
@@ -320,6 +322,102 @@ defmodule Kitsulan.Guild.V1.GuildPreview do
     type: Kitsulan.Guild.V1.ChannelKind,
     json_name: "channelKind",
     enum: true
+end
+
+defmodule Kitsulan.Guild.V1.ChannelFollow do
+  @moduledoc """
+  Подписка канала-получателя на новостной канал (Р359). Имена и значок
+  источника — нынешние.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ChannelFollow",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :follow_id, 1, type: :fixed64, json_name: "followId"
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :channel_id, 3, type: :fixed64, json_name: "channelId"
+  field :source_guild_id, 4, type: :fixed64, json_name: "sourceGuildId"
+  field :source_channel_id, 5, type: :fixed64, json_name: "sourceChannelId"
+  field :source_guild_name, 6, type: :string, json_name: "sourceGuildName"
+  field :source_channel_name, 7, type: :string, json_name: "sourceChannelName"
+  field :source_guild_icon_blake3, 8, type: :bytes, json_name: "sourceGuildIconBlake3"
+  field :creator_id, 9, type: :fixed64, json_name: "creatorId"
+  field :created_at_ms, 10, type: :int64, json_name: "createdAtMs"
+end
+
+defmodule Kitsulan.Guild.V1.FollowChannelRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.FollowChannelRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :target_channel_id, 2, type: :fixed64, json_name: "targetChannelId"
+end
+
+defmodule Kitsulan.Guild.V1.FollowChannelResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.FollowChannelResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :follow, 1, type: Kitsulan.Guild.V1.ChannelFollow
+end
+
+defmodule Kitsulan.Guild.V1.ListChannelFollowsRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListChannelFollowsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Guild.V1.ListChannelFollowsResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListChannelFollowsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :follows, 1, repeated: true, type: Kitsulan.Guild.V1.ChannelFollow
+end
+
+defmodule Kitsulan.Guild.V1.DeleteChannelFollowRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeleteChannelFollowRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :follow_id, 2, type: :fixed64, json_name: "followId"
+end
+
+defmodule Kitsulan.Guild.V1.DeleteChannelFollowResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeleteChannelFollowResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.GetChannelFollowerStatsRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GetChannelFollowerStatsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Guild.V1.GetChannelFollowerStatsResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GetChannelFollowerStatsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_count, 1, type: :uint32, json_name: "channelCount"
+  field :guild_count, 2, type: :uint32, json_name: "guildCount"
 end
 
 defmodule Kitsulan.Guild.V1.CreateGuildRequest do
@@ -581,6 +679,7 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
   field :bitrate, 11, proto3_optional: true, type: :uint32
   field :e2ee, 12, proto3_optional: true, type: :bool
   field :voice_node, 13, proto3_optional: true, type: :fixed64, json_name: "voiceNode"
+  field :kind, 14, proto3_optional: true, type: Kitsulan.Guild.V1.ChannelKind, enum: true
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do

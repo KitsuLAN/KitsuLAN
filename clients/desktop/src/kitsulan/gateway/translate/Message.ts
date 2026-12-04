@@ -8,7 +8,9 @@ import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {mayBeOffNode, rememberNodeCopy} from '@app/kitsulan/files/NodeCopies';
 import {rememberRelease} from '@app/kitsulan/releases/ReleaseMessages';
 import {rememberTorrents} from '@app/kitsulan/torrents/TrackedTorrents';
-import {id} from '@app/kitsulan/rest/Convert';
+import {rememberCrosspost} from '@app/kitsulan/news/Crossposts';
+import {id, userPartial} from '@app/kitsulan/rest/Convert';
+import {CROSSPOST_SOURCE_DELETED_CONTENT} from '@fluxer/constants/src/AnnouncementConstants';
 import {
 	MessageAttachmentFlags,
 	MessageEmbedTypes,
@@ -32,6 +34,8 @@ import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {
 	type Attachment,
 	type CallInfo,
+	type ChannelFollowInfo,
+	type CrosspostInfo,
 	type Embed,
 	EmbedKind,
 	type ForwardedMessage,
@@ -263,11 +267,62 @@ export function wireMessagesNewestFirst(
 	return result;
 }
 
-/** Вид Fluxer: звонок (Р284), версия релиза (Р307), ответ или обычное. */
+/** Вид Fluxer: звонок (Р284), версия релиза (Р307), подписка канала (Р359), ответ или обычное. */
 function messageType(message: Message): number {
 	if (message.kind === MessageKind.CALL) return MessageTypes.CALL;
 	if (message.kind === MessageKind.RELEASE) return MessageTypes.KITSULAN_RELEASE;
+	if (message.kind === MessageKind.CHANNEL_FOLLOW) return MessageTypes.CHANNEL_FOLLOW_ADD;
 	return message.replyTo !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT;
+}
+
+/**
+ * Текст для Fluxer (Р359): у подписки канала — «Сообщество #канал» (Fluxer пишет «добавил(а) {content} в этот
+ * канал»); у копии с удалённым исходным — текст сервера Fluxer: блок текста Fluxer рисует только непустой, а
+ * поверх показывает свою надпись по флагу `SOURCE_MESSAGE_DELETED`.
+ */
+function contentOf(message: Message, follow: ChannelFollowInfo | undefined): string {
+	if (follow !== undefined) return sourceName(follow.guildName, follow.channelName);
+	if (message.crosspost?.sourceDeleted === true) return CROSSPOST_SOURCE_DELETED_CONTENT;
+	return message.content;
+}
+
+/** Источник новостей (Р359) — как имя вебхука подписки Fluxer: «Сообщество #канал». */
+const sourceName = (guildName: string, channelName: string): string => `${guildName} #${channelName}`;
+
+/** Флаги Fluxer: убранные превью; опубликовано подписчикам, копия и её удалённое исходное (Р359). */
+function flagsOf(message: Message): number {
+	let flags = message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0;
+	if (message.published) flags |= MessageFlags.CROSSPOSTED;
+	if (message.crosspost !== undefined) {
+		flags |= MessageFlags.IS_CROSSPOST;
+		if (message.crosspost.sourceDeleted) flags |= MessageFlags.SOURCE_MESSAGE_DELETED;
+	}
+	return flags;
+}
+
+/**
+ * Копия публикации (Р359) — сообщение вебхука подписки, как у Fluxer: автор — «Сообщество #канал» со
+ * значком сообщества (картинка Kitsunebi, как у аватаров), ссылка — на исходное.
+ */
+function crosspostFields(info: CrosspostInfo) {
+	const author: UserPartial = {
+		...userPartial(undefined),
+		id: id(info.followId),
+		username: sourceName(info.guildName, info.channelName),
+		global_name: null,
+		avatar: info.guildIconBlake3.length > 0 ? hexOf(info.guildIconBlake3) : null,
+		bot: true,
+	};
+	return {
+		author,
+		webhook_id: id(info.followId),
+		message_reference: {
+			guild_id: id(info.guildId),
+			channel_id: id(info.channelId),
+			message_id: id(info.messageId),
+			type: MessageReferenceTypes.DEFAULT,
+		},
+	};
 }
 
 /** Стикеры (Р292): картинку Fluxer строит по id (`/stickers/{id}` ядра). */
@@ -326,13 +381,16 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		rememberRelease(id(message.messageId), id(message.guildId), id(message.channelId), message.release);
 	// Чужие торренты (Р357) — блоку трекера сообщества, по id сообщения.
 	rememberTorrents(id(message.messageId), message.torrents, message.attachments);
+	// Источник копии (Р359) — карточке источника, по id сообщения.
+	if (message.crosspost !== undefined) rememberCrosspost(id(message.messageId), message.crosspost);
+	const follow = message.kind === MessageKind.CHANNEL_FOLLOW ? message.follow : undefined;
 	return {
 		...base(headOf(message), known),
-		flags: message.embedsSuppressed ? MessageFlags.SUPPRESS_EMBEDS : 0,
+		flags: flagsOf(message),
 		type: messageType(message),
 		...(message.call !== undefined && message.kind === MessageKind.CALL && {call: callInfo(message.call)}),
 		...(authorMember !== undefined && message.guildId !== 0n && {member: memberFields(authorMember)}),
-		content: message.content,
+		content: contentOf(message, follow),
 		pinned: message.pinnedAtMs !== 0n,
 		reactions: reactions(message.reactions),
 		...(message.editedAtMs !== 0n && {edited_timestamp: isoFromMs(message.editedAtMs)}),
@@ -350,6 +408,14 @@ function translateWith(known: Parties, message: Message): WireMessage {
 		...(message.forward !== undefined && {
 			message_reference: forwardReference(message.forward),
 			message_snapshots: [snapshot(message, message.forward, known)],
+		}),
+		...(message.crosspost !== undefined && crosspostFields(message.crosspost)),
+		...(follow !== undefined && {
+			message_reference: {
+				guild_id: id(follow.guildId),
+				channel_id: id(follow.channelId),
+				type: MessageReferenceTypes.DEFAULT,
+			},
 		}),
 	};
 }

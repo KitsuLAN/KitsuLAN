@@ -138,6 +138,8 @@ enum ErrorReason {
   ERROR_REASON_RELEASE_MESSAGE_LOCKED = 28;
   // Администратор не включил короткие ссылки на чужие сайты (Р340).
   ERROR_REASON_EXTERNAL_LINKS_DISABLED = 29;
+  // Канал подписан на новостные каналы — новостным не станет (Р359).
+  ERROR_REASON_CHANNEL_FOLLOWS_OTHERS = 30;
 
   // --- Пределы: LIMIT_EXCEEDED ---
   // Сообщение длиннее `max` символов.
@@ -166,6 +168,8 @@ enum ErrorReason {
   ERROR_REASON_SETTINGS_TOO_LARGE = 50;
   // У человека уже `max` живых коротких ссылок (Р340).
   ERROR_REASON_SHORT_LINK_LIMIT = 51;
+  // У канала уже `max` подписок на новостные каналы (Р359).
+  ERROR_REASON_FOLLOW_LIMIT = 52;
 
   // --- Частота: RATE_LIMITED, всегда с `retry_after_ms` ---
   // Команда чаще предела.
@@ -176,6 +180,9 @@ enum ErrorReason {
   ERROR_REASON_LOGIN_PAUSED = 62;
   // Медленный режим канала.
   ERROR_REASON_SLOWMODE = 63;
+  // Публикаций новостного канала или правок опубликованного — больше
+  // часового предела (Р359).
+  ERROR_REASON_PUBLISH_RATE = 64;
 
   // --- Конфликты: CONFLICT ---
   // Запрос с этим `Idempotency-Key` ещё выполняется.
@@ -187,6 +194,8 @@ enum ErrorReason {
   ERROR_REASON_USERNAME_TAKEN = 80;
   ERROR_REASON_PASSKEY_EXISTS = 81;
   ERROR_REASON_TOTP_ENABLED = 82;
+  // Канал уже подписан на этот новостной канал (Р359).
+  ERROR_REASON_ALREADY_FOLLOWING = 83;
 
   // --- Сбои: UNAVAILABLE ---
   // Хранилище файлов отказало или недоступно.

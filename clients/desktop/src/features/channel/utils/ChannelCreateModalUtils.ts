@@ -97,7 +97,7 @@ const RELEASES_TYPE_DESC_DESCRIPTOR = msg({
 });
 
 // KitsuLAN: виды каналов ядра (категория создаётся своим окном); «Релизы» — когда на сервере включены
-// публичные файлы (Р307).
+// публичные файлы (Р307); новости — Р359 (`Capabilities.newsChannels`).
 const KITSULAN_CHANNEL_TYPES: ReadonlySet<number> = new Set([ChannelTypes.GUILD_TEXT, ChannelTypes.GUILD_VOICE]);
 const CHANNEL_TYPE_OPTIONS: ReadonlyArray<{value: number; name: MessageDescriptor; desc: MessageDescriptor}> = [
 	{value: ChannelTypes.GUILD_TEXT, name: TEXT_TYPE_DESCRIPTOR, desc: TEXT_TYPE_DESC_DESCRIPTOR},
@@ -126,7 +126,8 @@ export function getChannelTypeOptions(
 		: source.filter(
 				(option) =>
 					KITSULAN_CHANNEL_TYPES.has(option.value) ||
-					(option.value === ChannelTypes.GUILD_RELEASES && currentPublicFiles()),
+					(option.value === ChannelTypes.GUILD_RELEASES && currentPublicFiles()) ||
+					(option.value === ChannelTypes.GUILD_ANNOUNCEMENT && KitsulanCapabilities.newsChannels),
 			);
 	if (!KitsulanCapabilities.extraChannelTypes) forums = false;
 	const options = kinds.map((option) => ({

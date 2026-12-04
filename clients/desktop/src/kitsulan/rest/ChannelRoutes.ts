@@ -36,7 +36,17 @@ const KINDS: Readonly<Record<number, ChannelKind>> = {
 	[ChannelTypes.GUILD_VOICE]: ChannelKind.VOICE,
 	[ChannelTypes.GUILD_CATEGORY]: ChannelKind.CATEGORY,
 	[ChannelTypes.GUILD_RELEASES]: ChannelKind.RELEASES,
+	// Новости Fluxer — новостной канал ядра (Р359).
+	[ChannelTypes.GUILD_ANNOUNCEMENT]: ChannelKind.NEWS,
 };
+
+/** Смена вида (Р359): только текстовый ↔ новостной; тот же вид — ничего. */
+function kindOf(request: BridgeRequest, current: ChannelKind, value: unknown): {kind?: ChannelKind} {
+	if (value === undefined || value === null) return {};
+	const kind = KINDS[value as number];
+	if (kind === undefined) throw invalidField(request, 'type');
+	return kind === current ? {} : {kind};
+}
 
 export const notSupported = (request: BridgeRequest, what: string) =>
 	fluxerError(request.method, request.path, 501, APIErrorCodes.NOT_IMPLEMENTED, `У KitsuLAN этого нет: ${what}`);
@@ -140,6 +150,8 @@ const UPDATE_FIELDS = new Set([
 	'kitsulan_e2ee',
 	// Регион голосового канала — узел звонков (Р341).
 	'rtc_region',
+	// Текстовый ↔ новостной (Р359).
+	'type',
 ]);
 
 /** Флаг шифрования звонков голосового канала (Ш7д): только у голосового и только смена. */
@@ -283,6 +295,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			...voiceLimitsOf(request, channel.kind, body, channel),
 			...e2eeOf(request, channel.kind, body, channel.e2ee),
 			...voiceNodeOf(request, channel.kind, body, channel.voiceNode),
+			...kindOf(request, channel.kind, body.type),
 		};
 		const nsfw = 'nsfw_override' in body ? nsfwOf(request, channel.kind, body.nsfw_override) : undefined;
 		let updated = channel;

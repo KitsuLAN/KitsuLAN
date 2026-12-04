@@ -51,6 +51,9 @@ config :kitsulan, :command_limits,
 
 config :kitsulan, files_release_interval_ms: nil
 
+# Доставка новостей (Р359) — без расписания: очередь проходят тесты.
+config :kitsulan, news_delivery_interval_ms: nil
+
 # Голос (Ш7): ключ — свой, адреса LiveKit тесты голоса ставят сами (поддельный LiveKit), сверку
 # зовут сами (`Kitsulan.Voice.reconcile_now/0`).
 config :kitsulan, :voice,

@@ -25,6 +25,8 @@ import Webhooks from '@app/features/webhook/state/Webhooks';
 import {generateWebhookName} from '@app/features/webhook/utils/WebhookUtils';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {WEBHOOK_CHANNEL_TYPES} from '@fluxer/constants/src/ThreadConstants';
+// KitsuLAN: входящих вебхуков нет — во вкладке только подписки на новостные каналы (Р359).
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {RobotIcon, WarningOctagonIcon} from '@phosphor-icons/react';
@@ -94,9 +96,11 @@ const ChannelWebhooksTab: React.FC<{channelId: string}> = observer(({channelId})
 			<h2 className={styles.header} data-flx="channel.channel-tabs.channel-webhooks-tab.header">
 				<Trans>Webhooks</Trans>
 			</h2>
-			<p className={styles.description} data-flx="channel.channel-tabs.channel-webhooks-tab.description">
-				<Trans>Manage incoming webhooks that can post messages into this channel.</Trans>
-			</p>
+			{KitsulanCapabilities.webhooks && (
+				<p className={styles.description} data-flx="channel.channel-tabs.channel-webhooks-tab.description">
+					<Trans>Manage incoming webhooks that can post messages into this channel.</Trans>
+				</p>
+			)}
 		</div>
 	);
 	const handleCreateQuick = useCallback(async () => {
@@ -136,7 +140,7 @@ const ChannelWebhooksTab: React.FC<{channelId: string}> = observer(({channelId})
 					</Trans>
 				</div>
 			)}
-			{canManageWebhooks && (
+			{canManageWebhooks && KitsulanCapabilities.webhooks && (
 				<div className={styles.buttonContainer} data-flx="channel.channel-tabs.channel-webhooks-tab.button-container">
 					<Button
 						onClick={handleCreateQuick}
@@ -170,7 +174,7 @@ const ChannelWebhooksTab: React.FC<{channelId: string}> = observer(({channelId})
 					data-flx="channel.channel-tabs.channel-webhooks-tab.status-slate"
 				/>
 			)}
-			{fetchStatus === 'success' && incomingWebhooks.length > 0 && (
+			{fetchStatus === 'success' && KitsulanCapabilities.webhooks && incomingWebhooks.length > 0 && (
 				<div className={styles.webhooksList} data-flx="channel.channel-tabs.channel-webhooks-tab.webhooks-list">
 					{incomingWebhooks.map((webhook: Webhook) => (
 						<WebhookListItem
@@ -188,7 +192,20 @@ const ChannelWebhooksTab: React.FC<{channelId: string}> = observer(({channelId})
 					))}
 				</div>
 			)}
-			{fetchStatus === 'success' && incomingWebhooks.length === 0 && (
+			{fetchStatus === 'success' && !KitsulanCapabilities.webhooks && followerWebhooks.length === 0 && (
+				<StatusSlate
+					Icon={RobotIcon}
+					title={<Trans comment="Empty state of the channel webhooks tab (KitsuLAN): the channel follows no announcement channels.">No followed channels</Trans>}
+					description={
+						<Trans comment="Empty state of the channel webhooks tab (KitsuLAN): how to follow an announcement channel.">
+							This channel does not follow any announcement channels yet. To follow one, open it and choose Follow.
+						</Trans>
+					}
+					fullHeight={true}
+					data-flx="channel.channel-tabs.channel-webhooks-tab.status-slate.kitsulan-no-follows"
+				/>
+			)}
+			{fetchStatus === 'success' && KitsulanCapabilities.webhooks && incomingWebhooks.length === 0 && (
 				<StatusSlate
 					Icon={RobotIcon}
 					title={<Trans>No webhooks</Trans>}

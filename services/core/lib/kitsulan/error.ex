@@ -116,6 +116,7 @@ defmodule Kitsulan.Error do
     :node_copy_gone,
     :release_message_locked,
     :external_links_disabled,
+    :channel_follows_others,
     # Пределы
     :message_too_long,
     :file_too_large,
@@ -129,11 +130,13 @@ defmodule Kitsulan.Error do
     :file_quota,
     :settings_too_large,
     :short_link_limit,
+    :follow_limit,
     # Частота
     :too_frequent,
     :too_many_attempts,
     :login_paused,
     :slowmode,
+    :publish_rate,
     # Конфликты
     :request_in_progress,
     :version_changed,
@@ -141,6 +144,7 @@ defmodule Kitsulan.Error do
     :username_taken,
     :passkey_exists,
     :totp_enabled,
+    :already_following,
     # Сбои
     :storage_unavailable,
     :disk_low

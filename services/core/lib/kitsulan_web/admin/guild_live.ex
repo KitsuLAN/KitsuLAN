@@ -216,4 +216,7 @@ defmodule KitsulanWeb.Admin.GuildLive do
 
   defp channel_kind(:text), do: t(:channel_text)
   defp channel_kind(:voice), do: t(:channel_voice)
+  defp channel_kind(:news), do: t(:channel_news)
+  defp channel_kind(:releases), do: t(:channel_releases)
+  defp channel_kind(:category), do: t(:channel_category)
 end

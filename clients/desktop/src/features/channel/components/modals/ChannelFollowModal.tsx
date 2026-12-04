@@ -30,6 +30,8 @@ import {Combobox, type ComboboxOption} from '@app/features/ui/components/form/Fo
 import {WarningAlert} from '@app/features/ui/warning_alert/WarningAlert';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import foodPatternUrl from '@app/media/images/i-like-food.svg';
+// KitsuLAN: подсказка об отписке (Р359).
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -165,10 +167,18 @@ export const ChannelFollowModal = observer(({channelId}: {channelId: string}) =>
 							{i18n._(FOLLOW_CHANNEL_TITLE_DESCRIPTOR)}
 						</h2>
 						<p className={styles.description} data-flx="channel.channel-follow-modal.description">
-							<Trans comment="Subtitle of the follow announcement channel dialog. Community settings and Webhooks are the names of the settings page and its tab where followed channels are listed.">
-								Choose where its published messages should go. You can unfollow any time in Community settings →
-								Webhooks.
-							</Trans>
+							{/* KitsuLAN: вкладки «Вебхуки» у сообщества нет — подписки в настройках канала (Р359). */}
+							{KitsulanCapabilities.webhooks ? (
+								<Trans comment="Subtitle of the follow announcement channel dialog. Community settings and Webhooks are the names of the settings page and its tab where followed channels are listed.">
+									Choose where its published messages should go. You can unfollow any time in Community settings →
+									Webhooks.
+								</Trans>
+							) : (
+								<Trans comment="Subtitle of the follow announcement channel dialog (KitsuLAN). Channel settings and Webhooks are the names of the settings page of the receiving channel and its tab where followed channels are listed.">
+									Choose where its published messages should go. You can unfollow any time in the settings of that channel →
+									Webhooks.
+								</Trans>
+							)}
 						</p>
 					</div>
 					{restriction === 'age_restricted' && (
