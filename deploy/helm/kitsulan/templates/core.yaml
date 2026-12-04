@@ -43,7 +43,8 @@ spec:
       {{- if .Values.postgresql.enabled }}
       initContainers:
         # Встроенный Postgres: миграции — здесь, а не Job-хуком (хук pre-install идёт раньше базы).
-        # Ecto берёт блокировку — копии не мешают друг другу; база ещё не поднялась — повтор.
+        # Миграции и выдача прав рабочей роли — под блокировкой Ecto (`Kitsulan.Release`): копии идут по
+        # очереди и не мешают друг другу; база ещё не поднялась — повтор.
         - name: migrate
           image: {{ include "kitsulan.image" (dict "ctx" $ "repository" $core.image.repository) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
