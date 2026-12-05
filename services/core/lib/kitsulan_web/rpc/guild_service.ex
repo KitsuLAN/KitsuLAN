@@ -61,6 +61,9 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "RevokeInvite", V1.RevokeInviteRequest, V1.RevokeInviteResponse
   rpc "GetInvite", V1.GetInviteRequest, V1.GetInviteResponse, auth: :none
   rpc "JoinByInvite", V1.JoinByInviteRequest, V1.JoinByInviteResponse
+  # Свой адрес сообщества (паритет 2.3, Р364).
+  rpc "GetVanityCode", V1.GetVanityCodeRequest, V1.GetVanityCodeResponse
+  rpc "SetVanityCode", V1.SetVanityCodeRequest, V1.SetVanityCodeResponse
   rpc "LeaveGuild", V1.LeaveGuildRequest, V1.LeaveGuildResponse
 
   # Подписки на новостные каналы (Р359).
@@ -522,6 +525,17 @@ defmodule KitsulanWeb.Rpc.GuildService do
   def revoke_invite(%V1.RevokeInviteRequest{code: code}, ctx) do
     with {:ok, _} <- Guilds.revoke_invite(ctx.user.id, code),
          do: {:ok, %V1.RevokeInviteResponse{}}
+  end
+
+  # Свой адрес сообщества (паритет 2.3, Р364).
+  def get_vanity_code(%V1.GetVanityCodeRequest{guild_id: guild_id}, ctx) do
+    with {:ok, %{code: code, uses: uses}} <- Guilds.vanity(guild_id, ctx.user.id),
+         do: {:ok, %V1.GetVanityCodeResponse{code: code || "", uses: uses}}
+  end
+
+  def set_vanity_code(%V1.SetVanityCodeRequest{} = r, ctx) do
+    with {:ok, guild} <- Guilds.set_vanity(r.guild_id, ctx.user.id, r.code),
+         do: {:ok, %V1.SetVanityCodeResponse{code: guild.vanity_code || ""}}
   end
 
   # Заставка: UNSPECIFIED — не менять.

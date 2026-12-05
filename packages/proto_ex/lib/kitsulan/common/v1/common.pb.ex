@@ -124,6 +124,7 @@ defmodule Kitsulan.Common.V1.ErrorReason do
   field :ERROR_REASON_FOLLOW_TARGET_NOT_ADULT, 103
   field :ERROR_REASON_FOLLOW_TARGET_NEEDS_WARNING, 104
   field :ERROR_REASON_MEMBER_DMS_DISABLED, 105
+  field :ERROR_REASON_VANITY_CODE_TAKEN, 106
 end
 
 defmodule Kitsulan.Common.V1.RateLimitScope do

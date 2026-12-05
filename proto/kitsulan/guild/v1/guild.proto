@@ -174,6 +174,10 @@ message Guild {
   // Личные сообщения от участников запрещены: для письма и звонка в личном
   // канале сообщество не общее (Р25); открыть канал по нему можно.
   bool member_dms_disabled = 32;
+  // Свой адрес сообщества (Р364): постоянный код приглашения — строчные
+  // латинские буквы, цифры и дефисы внутри, 2–32 символа, не похож на обычный
+  // код. Пусто — нет. Задаёт `SetVanityCode`.
+  string vanity_code = 33;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -560,6 +564,20 @@ service GuildService {
   // Снимок гильдии приходит событием `GuildCreated`. Естественно
   // идемпотентно: уже участник — успех с тем же `guild_id`.
   rpc JoinByInvite(JoinByInviteRequest) returns (JoinByInviteResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Свой адрес сообщества (Р364): код и сколько раз по нему вступили; нужно
+  // `manage_guild`.
+  rpc GetVanityCode(GetVanityCodeRequest) returns (GetVanityCodeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Задать или убрать свой адрес; нужно `manage_guild`. Вступают по нему как
+  // по инвайту без срока и предела (`GetInvite`, `JoinByInvite`), пауза
+  // инвайтов действует. Новый адрес заменяет прежний: прежний перестаёт
+  // работать, счёт вступлений — заново. Занят другим сообществом —
+  // ALREADY_EXISTS, `ERROR_REASON_VANITY_CODE_TAKEN`. Удалённое сообщество
+  // адрес освобождает. Сообществу приходит `GuildUpdated`.
+  rpc SetVanityCode(SetVanityCodeRequest) returns (SetVanityCodeResponse) {
     option idempotency_level = IDEMPOTENT;
   }
   // Офлайн-действие (Р23). Естественно идемпотентно: уже не участник — успех.
@@ -1392,6 +1410,29 @@ message RevokeInviteRequest {
 }
 
 message RevokeInviteResponse {}
+
+message GetVanityCodeRequest {
+  fixed64 guild_id = 1;
+}
+
+message GetVanityCodeResponse {
+  // Пусто — своего адреса нет.
+  string code = 1;
+  // Сколько раз вступили по нынешнему адресу.
+  uint32 uses = 2;
+}
+
+// Код без учёта регистра и пробелов по краям.
+message SetVanityCodeRequest {
+  fixed64 guild_id = 1;
+  // Пусто — убрать адрес.
+  string code = 2;
+}
+
+message SetVanityCodeResponse {
+  // Как ядро его сохранило: строчными.
+  string code = 1;
+}
 
 // Временный инвайт без подключённой сессии —
 // `ERROR_REASON_TEMPORARY_INVITE_REQUIRES_PRESENCE` (паритет 2.2).

@@ -161,7 +161,9 @@ defmodule Kitsulan.Error do
     :membership_too_new,
     :follow_target_not_adult,
     :follow_target_needs_warning,
-    :member_dms_disabled
+    :member_dms_disabled,
+    # Свой адрес сообщества (Р364)
+    :vanity_code_taken
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

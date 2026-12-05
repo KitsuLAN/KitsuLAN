@@ -75,6 +75,9 @@ defmodule Kitsulan.Guilds.Guild do
     # Личные сообщения от участников запрещены: для них сообщество не общее (`Kitsulan.Direct`).
     field :member_dms_disabled, :boolean, default: false
 
+    # Свой адрес сообщества (Р364): код его инвайта с `vanity` (`Kitsulan.Guilds.Vanity`); `nil` — нет.
+    field :vanity_code, :string
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec

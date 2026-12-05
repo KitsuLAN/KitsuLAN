@@ -101,8 +101,8 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		embed_splash: imageHash(guild.embedSplashBlake3),
 		embed_splash_width: imageSize(guild.embedSplashWidth),
 		embed_splash_height: imageSize(guild.embedSplashHeight),
-		// Fluxer отличает гильдию по этому ключу (`Guild.isGuildInput`): он нужен и пустым.
-		vanity_url_code: null,
+		// Fluxer отличает гильдию по этому ключу (`Guild.isGuildInput`): он нужен и пустым. Свой адрес (Р364).
+		vanity_url_code: guild.vanityCode || null,
 		owner_id: id(guild.ownerId),
 		// Системный и AFK-канал (паритет 2.3, Р364). В AFK-канал клиент Fluxer переносит себя сам.
 		system_channel_id: idOrNull(guild.systemChannelId),
@@ -125,6 +125,8 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 			...(guild.hideOwnerCrown ? [GuildFeatures.HIDE_OWNER_CROWN] : []),
 			...(guild.flexibleChannelNames ? [GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES] : []),
 			...(guild.memberDmsDisabled ? [GuildFeatures.MEMBER_DMS_DISABLED] : []),
+			// Свой адрес — у каждого сообщества (Р364): Fluxer по функции показывает вкладку.
+			GuildFeatures.VANITY_URL,
 			...bitrateFeatures(),
 		],
 		// У Fluxer умолчание гильдии — только «всё» или «упоминания»; «ничего» — ближе ко второму.

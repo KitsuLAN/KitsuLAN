@@ -263,7 +263,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       nsfw: guild.nsfw,
       content_warning: guild.content_warning,
       content_warning_text: guild.content_warning_text,
-      member_dms_disabled: guild.member_dms_disabled
+      member_dms_disabled: guild.member_dms_disabled,
+      vanity_code: guild.vanity_code || ""
     }
   end
 

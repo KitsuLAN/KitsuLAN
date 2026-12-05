@@ -177,6 +177,10 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		message: 'The communities you share have turned off direct messages between members.',
 		comment: 'Server error reason (KitsuLAN): every community the two people share turned off direct messages between members, so they cannot message or call each other.',
 	}),
+	[ErrorReason.VANITY_CODE_TAKEN]: msg({
+		message: 'Vanity URL is taken by another community.',
+		comment: 'Server error reason (KitsuLAN): the custom invite link a community tried to set is already taken by another community on this server.',
+	}),
 };
 
 const FILE_TOO_LARGE_DESCRIPTOR = msg({
