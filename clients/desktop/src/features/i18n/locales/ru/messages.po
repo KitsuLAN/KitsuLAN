@@ -32007,6 +32007,11 @@ msgstr "Предпросмотр камеры ещё останавливает�
 msgid "The channel you're looking for may have been deleted or you may not have access to it."
 msgstr "Возможно, канал, который вы ищете, был удалён или у вас нет к нему доступа."
 
+#. Server error reason (KitsuLAN): every community the two people share turned off direct messages between members, so they cannot message or call each other.
+#: src/kitsulan/ErrorTexts.ts
+msgid "The communities you share have turned off direct messages between members."
+msgstr "Общие сообщества запретили личные сообщения между участниками."
+
 #. Body of the error modal shown when the source community has disabled cloning of this expression.
 #: src/features/app/components/alerts/ExpressionCloneFailedModal.tsx
 msgid "The community this came from has turned off cloning, so it cannot be copied."

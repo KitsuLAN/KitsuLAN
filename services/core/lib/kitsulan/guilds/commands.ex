@@ -57,8 +57,14 @@ defmodule Kitsulan.Guilds.Commands do
       Files.release_profile_images!(Images.released(state.guild, attrs))
       {channels, renamed} = fit_channel_names(guild, state.channels)
 
+      # Запрет личных сообщений сменился (Р364) — сессии участников пересчитают `can_send` личных каналов.
+      direct =
+        if guild.member_dms_disabled != state.guild.member_dms_disabled,
+          do: [:direct_rules_changed],
+          else: []
+
       {:ok, guild, %{state | guild: guild, channels: channels},
-       [{:guild_updated, guild} | Enum.map(renamed, &{:channel_updated, &1})]}
+       [{:guild_updated, guild} | Enum.map(renamed, &{:channel_updated, &1})] ++ direct}
     end
   end
 
@@ -1629,6 +1635,9 @@ defmodule Kitsulan.Guilds.Commands do
 
       {:content_warning, warning}, {:ok, changes} ->
         {:cont, {:ok, [content_warning: warning] ++ changes}}
+
+      {:member_dms_disabled, disabled}, {:ok, changes} ->
+        {:cont, {:ok, [member_dms_disabled: disabled] ++ changes}}
 
       {:content_warning_text, text}, {:ok, changes} ->
         case Mature.warning_text(text) do

@@ -262,7 +262,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       verification_level: Map.fetch!(@verification_levels, guild.verification_level),
       nsfw: guild.nsfw,
       content_warning: guild.content_warning,
-      content_warning_text: guild.content_warning_text
+      content_warning_text: guild.content_warning_text,
+      member_dms_disabled: guild.member_dms_disabled
     }
   end
 

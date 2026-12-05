@@ -229,6 +229,8 @@ const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
 	// Подписка новостного канала: 18+ и предупреждения (Р364).
 	[ErrorReason.FOLLOW_TARGET_NOT_ADULT]: APIErrorCodes.FOLLOW_TARGET_NOT_AGE_RESTRICTED,
 	[ErrorReason.FOLLOW_TARGET_NEEDS_WARNING]: APIErrorCodes.FOLLOW_TARGET_CONTENT_WARNING_REQUIRED,
+	// Личные сообщения от участников запрещены во всех общих сообществах (Р364).
+	[ErrorReason.MEMBER_DMS_DISABLED]: APIErrorCodes.COMMUNITY_MEMBER_DMS_DISABLED,
 };
 
 /** Ошибка ядра → ошибка Fluxer `{code, message, errors}`; уже готовую HttpError пропускает. */

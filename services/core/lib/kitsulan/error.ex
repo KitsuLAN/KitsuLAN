@@ -160,7 +160,8 @@ defmodule Kitsulan.Error do
     :account_too_new,
     :membership_too_new,
     :follow_target_not_adult,
-    :follow_target_needs_warning
+    :follow_target_needs_warning,
+    :member_dms_disabled
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

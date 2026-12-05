@@ -3,7 +3,8 @@ defmodule Kitsulan.Direct do
   Личные каналы 1:1 в пределах инстанса (direct.v1, Р25).
 
   Написать можно тому, с кем есть общая гильдия, если никто из двоих не
-  заблокировал другого. Канал остаётся, даже когда общих гильдий не
+  заблокировал другого. Сообщество, запретившее личные сообщения от участников
+  (Р364), для письма и звонка не общее, но канал по нему открыть можно. Канал остаётся, даже когда общих гильдий не
   осталось: историю читать можно, писать — нет. Открыть канал с тем, с кем
   нет ни общей гильдии, ни канала, нельзя — `NOT_FOUND`, иначе пользователей
   инстанса можно было бы перебирать (Р50).
@@ -165,6 +166,28 @@ defmodule Kitsulan.Direct do
     deliverable
   end
 
+  @doc """
+  Почему сообщение или звонок не дойдут. Общие сообщества есть, но все запретили личные сообщения от участников
+  (Р364) — `:member_dms_disabled`, как у Fluxer; иначе — общий отказ. Причина зависит только от сообществ, не от
+  блокировки: заблокированный её не узнает (Р25).
+  """
+  @spec refusal(non_neg_integer(), non_neg_integer(), String.t()) :: Error.t()
+  def refusal(user_id, peer_id, text) do
+    %{rows: [[shared, dm]]} =
+      Repo.query!("SELECT direct_shared_guild($1, $2), direct_dm_guild($1, $2)", [
+        user_id,
+        peer_id
+      ])
+
+    if shared and not dm,
+      do:
+        Error.new(:permission_denied, "сообщество запретило личные сообщения от участников",
+          reason: :member_dms_disabled
+        ),
+      else: Error.new(:permission_denied, text)
+  end
+
+  @doc "Есть ли у двоих общее сообщество — любое: по нему открывают личный канал (Р50)."
   @spec shared_guild?(non_neg_integer(), non_neg_integer()) :: boolean()
   def shared_guild?(a, b) do
     %{rows: [[shared]]} = Repo.query!("SELECT direct_shared_guild($1, $2)", [a, b])

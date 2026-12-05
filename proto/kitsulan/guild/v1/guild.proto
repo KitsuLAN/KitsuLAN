@@ -171,6 +171,9 @@ message Guild {
   // текст клиента.
   bool content_warning = 30;
   string content_warning_text = 31;
+  // Личные сообщения от участников запрещены: для письма и звонка в личном
+  // канале сообщество не общее (Р25); открыть канал по нему можно.
+  bool member_dms_disabled = 32;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -881,6 +884,7 @@ message UpdateGuildRequest {
   optional bool content_warning = 21;
   // Края обрезаются; длиннее 200 символов — INVALID_ARGUMENT у поля.
   optional string content_warning_text = 22;
+  optional bool member_dms_disabled = 23;
 }
 
 message UpdateGuildResponse {

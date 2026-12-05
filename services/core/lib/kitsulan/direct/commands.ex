@@ -36,7 +36,7 @@ defmodule Kitsulan.Direct.Commands do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP.
       if Direct.deliverable?(actor, me.peer_id),
         do: create(state, me, content, attrs),
-        else: {:error, Error.new(:permission_denied, "сообщение не доставлено")}
+        else: {:error, Direct.refusal(actor, me.peer_id, "сообщение не доставлено")}
     end
   end
 
@@ -255,7 +255,7 @@ defmodule Kitsulan.Direct.Commands do
   defp deliverable(me, text) do
     if Direct.deliverable?(me.user_id, me.peer_id),
       do: :ok,
-      else: {:error, Error.new(:permission_denied, text)}
+      else: {:error, Direct.refusal(me.user_id, me.peer_id, text)}
   end
 
   defp changed(state, _kind, :unchanged), do: {:ok, 0, state, []}

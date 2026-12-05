@@ -273,6 +273,7 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :nsfw, 29, type: :bool
   field :content_warning, 30, type: :bool, json_name: "contentWarning"
   field :content_warning_text, 31, type: :string, json_name: "contentWarningText"
+  field :member_dms_disabled, 32, type: :bool, json_name: "memberDmsDisabled"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -775,6 +776,11 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     proto3_optional: true,
     type: :string,
     json_name: "contentWarningText"
+
+  field :member_dms_disabled, 23,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "memberDmsDisabled"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do

@@ -457,11 +457,13 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_info({:guild_event, guild_id, event}, state) do
     kinds = List.wrap(Wire.guild_event(event, guild_id, state.user.id))
 
-    # Собеседник вступил в гильдию или ушёл — могла смениться общая гильдия.
+    # Собеседник вступил в гильдию или ушёл, сообщество запретило или разрешило личные сообщения (Р364) — могла
+    # смениться общая гильдия.
     {state, updates} =
       case event do
         {:member_added, member, _user} -> refresh_direct(state, [member.user_id])
         {:member_removed, user_id} -> refresh_direct(state, [user_id])
+        :direct_rules_changed -> refresh_direct(state, :all)
         _ -> {state, []}
       end
 
