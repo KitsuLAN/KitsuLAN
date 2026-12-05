@@ -11,24 +11,39 @@ import * as GuildMemberCommands from '@app/features/member/commands/GuildMemberC
 
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
+import {Input} from '@app/features/ui/components/form/FormInput';
 import type {User} from '@app/features/user/models/User';
 import * as DisplayNameUtils from '@app/features/user/utils/NicknameUtils';
+import styles from '@app/kitsulan/moderation/KickReason.module.css';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
+import {useState} from 'react';
 
 const KICK_DESCRIPTOR = msg({
 	message: 'Kick',
 	comment: 'Button or menu action label in the kick member modal. Keep it concise. Keep the tone plain and specific.',
 });
+// KitsuLAN: причина исключения — в журнал действий (паритет 2.1, Р363), как у бана и тайм-аута.
+const REASON_OPTIONAL_DESCRIPTOR = msg({
+	message: 'Reason (optional)',
+	comment: 'Label of the optional reason input in the kick-member modal. Reason is recorded in the activity log.',
+});
+const ENTER_A_REASON_FOR_THE_KICK_DESCRIPTOR = msg({
+	message: 'Enter a reason for the kick',
+	comment:
+		'Placeholder in the optional reason input in the kick-member modal. The reason is recorded in the activity log.',
+});
 const logger = new Logger('KickMemberModal');
 export const KickMemberModal: React.FC<{guildId: string; targetUser: User}> = observer(({guildId, targetUser}) => {
 	const {i18n} = useLingui();
 	const targetUserTag = DisplayNameUtils.formatTagForStreamerMode(targetUser.tag);
+	// KitsuLAN: причина исключения; пустая — без причины.
+	const [reason, setReason] = useState('');
 	const handleKick = async () => {
 		try {
-			await GuildMemberCommands.kick(guildId, targetUser.id);
+			await GuildMemberCommands.kick(guildId, targetUser.id, reason.trim() || undefined);
 			ToastCommands.createToast({
 				type: 'success',
 				children: <Trans>Kicked {targetUserTag} from the community</Trans>,
@@ -47,12 +62,24 @@ export const KickMemberModal: React.FC<{guildId: string; targetUser: User}> = ob
 		<ConfirmModal
 			title={i18n._(KICK_MEMBER_DESCRIPTOR)}
 			description={
-				<div data-flx="moderation.kick-member-modal.div">
-					<Trans>
-						Are you sure you want to kick{' '}
-						<strong data-flx="moderation.kick-member-modal.strong">{targetUserTag}</strong> from the community? They
-						will be able to rejoin with a new invite.
-					</Trans>
+				<div className={styles.content}>
+					<div data-flx="moderation.kick-member-modal.div">
+						<Trans>
+							Are you sure you want to kick{' '}
+							<strong data-flx="moderation.kick-member-modal.strong">{targetUserTag}</strong> from the community? They
+							will be able to rejoin with a new invite.
+						</Trans>
+					</div>
+					{/* KitsuLAN: поле причины — для журнала действий (паритет 2.1, Р363). */}
+					<Input
+						type="text"
+						label={i18n._(REASON_OPTIONAL_DESCRIPTOR)}
+						value={reason}
+						onChange={(event) => setReason(event.target.value)}
+						placeholder={i18n._(ENTER_A_REASON_FOR_THE_KICK_DESCRIPTOR)}
+						maxLength={512}
+						data-flx="moderation.kick-member-modal.input.set-reason.text"
+					/>
 				</div>
 			}
 			primaryText={i18n._(KICK_DESCRIPTOR)}

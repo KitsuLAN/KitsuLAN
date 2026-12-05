@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Окно исключения с полем причины (паритет 2.1, Р363): текст и поле — с отступом, как в окне бана. */
+.content {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}

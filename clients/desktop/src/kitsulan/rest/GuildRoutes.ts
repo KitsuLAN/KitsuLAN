@@ -414,7 +414,7 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 	route('PUT', '/guilds/:guild_id/members/:user_id/roles/:role_id', (request) => setRoles(request, true)),
 	route('DELETE', '/guilds/:guild_id/members/:user_id/roles/:role_id', (request) => setRoles(request, false)),
 
-	/** Исключить; причина — из заголовка Fluxer, для журнала модерации (пока не хранится). */
+	/** Исключить; причина — из заголовка Fluxer, ядро пишет её в журнал действий (Р363). */
 	route('DELETE', '/guilds/:guild_id/members/:user_id', async (request) => {
 		await request.api.guild.kickMember(
 			{guildId: guildIdOf(request), userId: snowflake(request.params.user_id), reason: request.reason ?? ''},
