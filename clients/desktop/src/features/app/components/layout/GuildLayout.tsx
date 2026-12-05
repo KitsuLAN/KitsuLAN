@@ -404,7 +404,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 	const userHasSecondFactor = hasSecondFactor(user);
 	const shouldShowGuildMfaRequirement = useMemo(() => {
 		return (
-			// KitsuLAN: требование второго фактора — Р364; полоса — за флагом.
+			// KitsuLAN: требование второго фактора (Р364) — за флагом.
 			KitsulanCapabilities.guildMfaRequirement &&
 			Boolean(selectedChannelId) &&
 			Boolean(guild) &&

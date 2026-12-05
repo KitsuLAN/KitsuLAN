@@ -139,7 +139,7 @@ const GuildOverviewTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 					computeAspectRatioFromBase64={computeAspectRatioFromBase64}
 					data-flx="guild.guild-tabs.guild-overview-tab.branding-section"
 				/>
-				{/* KitsuLAN: AFK- и системного канала у ядра нет (Capabilities.guildExtras). */}
+				{/* KitsuLAN: AFK- и системный канал (Р364) — за флагом Capabilities.guildExtras. */}
 				{KitsulanCapabilities.guildExtras && (
 					<>
 						<IdleSettingsSection
@@ -162,7 +162,7 @@ const GuildOverviewTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 					guildId={guildId}
 					data-flx="guild.guild-tabs.guild-overview-tab.default-notifications-section"
 				/>
-				{/* KitsuLAN: правил имён каналов и значка владельца у ядра нет (Capabilities.guildExtras). */}
+				{/* KitsuLAN: правила имён каналов и значок владельца (Р364) — за флагом Capabilities.guildExtras. */}
 				{KitsulanCapabilities.guildExtras && (
 				<SettingsSection
 					id="guild-overview-advanced"
