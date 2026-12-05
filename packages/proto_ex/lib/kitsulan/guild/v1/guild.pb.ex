@@ -243,6 +243,7 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :afk_channel_id, 24, type: :fixed64, json_name: "afkChannelId"
   field :afk_timeout_s, 25, type: :uint32, json_name: "afkTimeoutS"
   field :hide_owner_crown, 26, type: :bool, json_name: "hideOwnerCrown"
+  field :flexible_channel_names, 27, type: :bool, json_name: "flexibleChannelNames"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -724,6 +725,11 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
   field :afk_channel_id, 15, proto3_optional: true, type: :fixed64, json_name: "afkChannelId"
   field :afk_timeout_s, 16, proto3_optional: true, type: :uint32, json_name: "afkTimeoutS"
   field :hide_owner_crown, 17, proto3_optional: true, type: :bool, json_name: "hideOwnerCrown"
+
+  field :flexible_channel_names, 18,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "flexibleChannelNames"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do
