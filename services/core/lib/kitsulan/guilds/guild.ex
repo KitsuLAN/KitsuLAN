@@ -78,6 +78,9 @@ defmodule Kitsulan.Guilds.Guild do
     # Свой адрес сообщества (Р364): код его инвайта с `vanity` (`Kitsulan.Guilds.Vanity`); `nil` — нет.
     field :vanity_code, :string
 
+    # Второй фактор от модераторов обязателен (Р364, `Kitsulan.Guilds.TwoFactor`).
+    field :second_factor_required, :boolean, default: false
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec

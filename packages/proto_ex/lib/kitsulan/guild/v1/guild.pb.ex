@@ -207,6 +207,7 @@ defmodule Kitsulan.Guild.V1.PermissionSource do
   field :PERMISSION_SOURCE_CHANNEL_MEMBER, 7
   field :PERMISSION_SOURCE_NO_VIEW, 8
   field :PERMISSION_SOURCE_TIMED_OUT, 9
+  field :PERMISSION_SOURCE_SECOND_FACTOR_REQUIRED, 10
 end
 
 defmodule Kitsulan.Guild.V1.MemberSort do
@@ -275,6 +276,7 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :content_warning_text, 31, type: :string, json_name: "contentWarningText"
   field :member_dms_disabled, 32, type: :bool, json_name: "memberDmsDisabled"
   field :vanity_code, 33, type: :string, json_name: "vanityCode"
+  field :second_factor_required, 34, type: :bool, json_name: "secondFactorRequired"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -858,6 +860,29 @@ end
 defmodule Kitsulan.Guild.V1.TransferOwnershipResponse do
   use Protobuf,
     full_name: "kitsulan.guild.v1.TransferOwnershipResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild, 1, type: Kitsulan.Guild.V1.Guild
+end
+
+defmodule Kitsulan.Guild.V1.SetSecondFactorRequiredRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetSecondFactorRequiredRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :confirmation, 0
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :required, 2, type: :bool
+  field :password, 3, type: :string, oneof: 0
+  field :passkey, 4, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
+end
+
+defmodule Kitsulan.Guild.V1.SetSecondFactorRequiredResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetSecondFactorRequiredResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 

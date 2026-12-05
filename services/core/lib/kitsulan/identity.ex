@@ -304,15 +304,19 @@ defmodule Kitsulan.Identity do
 
   @doc """
   Способы входа изменились (код из приложения, ключи; Ш5.5а, Ш5.5) — своим сессиям
-  `AccountSecurityUpdated` с ними целиком. Звать после фиксации записи.
+  `AccountSecurityUpdated` с ними целиком, сообществам человека — есть ли второй фактор (Р364:
+  требование второго фактора от модераторов). Звать после фиксации записи.
   """
   @spec announce_security(non_neg_integer()) :: :ok
   def announce_security(user_id) do
-    Phoenix.PubSub.broadcast(
-      Kitsulan.PubSub,
-      "user:#{user_id}",
-      {:account_security_changed, security(user_id)}
-    )
+    :ok =
+      Phoenix.PubSub.broadcast(
+        Kitsulan.PubSub,
+        "user:#{user_id}",
+        {:account_security_changed, security(user_id)}
+      )
+
+    Kitsulan.Guilds.second_factor_changed(user_id)
   end
 
   @doc """

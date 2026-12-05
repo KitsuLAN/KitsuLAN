@@ -264,7 +264,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       content_warning: guild.content_warning,
       content_warning_text: guild.content_warning_text,
       member_dms_disabled: guild.member_dms_disabled,
-      vanity_code: guild.vanity_code || ""
+      vanity_code: guild.vanity_code || "",
+      second_factor_required: guild.second_factor_required
     }
   end
 

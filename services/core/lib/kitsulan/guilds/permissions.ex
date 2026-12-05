@@ -23,7 +23,7 @@ defmodule Kitsulan.Guilds.Permissions do
 
   import Bitwise
 
-  alias Kitsulan.Guilds.State
+  alias Kitsulan.Guilds.{State, TwoFactor}
 
   # guild.v1.Permission: бит N — значение N.
   @bits %{
@@ -171,7 +171,7 @@ defmodule Kitsulan.Guilds.Permissions do
       {:ok, member} ->
         if privileged?(state, member),
           do: @all,
-          else: base(state, member) |> unless_timed_out(member)
+          else: base(state, member) |> restricted(state, member)
     end
   end
 
@@ -196,6 +196,38 @@ defmodule Kitsulan.Guilds.Permissions do
   defp unless_timed_out(mask, member) do
     if timed_out_member?(member), do: mask &&& bnot(mask(@timeout_masked)), else: mask
   end
+
+  @doc """
+  Нет второго фактора там, где сообщество требует его от модераторов (Р364, `Kitsulan.Guilds.TwoFactor`): у
+  владельца — всегда есть. Не участник — нет.
+  """
+  @spec second_factor_missing?(State.t(), non_neg_integer()) :: boolean()
+  def second_factor_missing?(%State{} = state, user_id) do
+    case Map.fetch(state.members, user_id) do
+      {:ok, member} -> second_factor_missing_member?(state, member)
+      :error -> false
+    end
+  end
+
+  @doc "Снято ли право `permission` у участника отсутствием второго фактора (Р364)."
+  @spec second_factor_masked?(State.t(), non_neg_integer(), permission()) :: boolean()
+  def second_factor_masked?(%State{} = state, user_id, permission),
+    do: permission in TwoFactor.masked() and second_factor_missing?(state, user_id)
+
+  defp second_factor_missing_member?(state, member) do
+    state.guild.second_factor_required and not member.second_factor and
+      not owner?(state, member.user_id)
+  end
+
+  defp unless_second_factor_missing(mask, state, member) do
+    if second_factor_missing_member?(state, member),
+      do: mask &&& bnot(mask(TwoFactor.masked())),
+      else: mask
+  end
+
+  # Ограничения участника поверх ролей и переопределений: тайм-аут (паритет 2.2) и второй фактор (Р364).
+  defp restricted(mask, state, member),
+    do: mask |> unless_timed_out(member) |> unless_second_factor_missing(state, member)
 
   @doc "Права участника в канале или активной ветке (Р360)."
   @spec in_channel(State.t(), non_neg_integer(), non_neg_integer()) :: non_neg_integer()
@@ -251,7 +283,7 @@ defmodule Kitsulan.Guilds.Permissions do
             effective_overwrites(state, channel)
           )
 
-        if (mask &&& bit(:view_channel)) == 0, do: 0, else: unless_timed_out(mask, member)
+        if (mask &&& bit(:view_channel)) == 0, do: 0, else: restricted(mask, state, member)
     end
   end
 
@@ -292,7 +324,7 @@ defmodule Kitsulan.Guilds.Permissions do
 
   @typedoc """
   Что решило право (Р361): `:owner`, `:administrator`, `:role`, `:no_role`, `:channel_everyone`,
-  `:channel_role`, `:channel_member`, `:no_view` или `:timed_out` (паритет 2.2).
+  `:channel_role`, `:channel_member`, `:no_view`, `:timed_out` (паритет 2.2) или `:second_factor_required` (Р364).
   """
   @type source :: atom()
 
@@ -308,7 +340,8 @@ defmodule Kitsulan.Guilds.Permissions do
   Почему у участника есть или нет каждого права (Р361) — в сообществе (`channel_id` — nil) или в канале
   (не ветке). «Есть или нет» — от самой проверки (`in_guild/2`, `in_channel/3`); что решило — разбор тех же
   слоёв в обратном порядке: владелец, администратор, переопределение участника, ролей, @everyone, роли
-  участника; в канале без «Видеть канал» остальные права сняты, под тайм-аутом — права общаться. Права — по
+  участника; в канале без «Видеть канал» остальные права сняты, под тайм-аутом — права общаться, без второго
+  фактора, где его требуют от модераторов, — права модерации (Р364). Права — по
   номеру бита. Не участник или
   нет канала — nil.
   """
@@ -327,12 +360,14 @@ defmodule Kitsulan.Guilds.Permissions do
 
       no_view? = channel != nil and not has?(mask, :view_channel)
       timed_out? = timed_out?(state, user_id)
+      no_second_factor? = second_factor_missing_member?(state, member)
 
       for {name, _bit} <- Enum.sort_by(@bits, &elem(&1, 1)) do
         {source, source_id, source_channel_id} =
           cond do
             no_view? and name != :view_channel -> {:no_view, 0, 0}
             timed_out? and name in @timeout_masked -> {:timed_out, 0, 0}
+            no_second_factor? and name in TwoFactor.masked() -> {:second_factor_required, 0, 0}
             true -> source(state, member, channel, name)
           end
 
@@ -349,10 +384,17 @@ defmodule Kitsulan.Guilds.Permissions do
 
   defp source(state, member, channel, name) do
     cond do
-      owner?(state, member.user_id) -> {:owner, 0, 0}
-      admin = highest(roles_with(state, member, :administrator)) -> {:administrator, admin.id, 0}
-      channel == nil -> role_source(state, member, name)
-      true -> channel_source(state, member, channel, name)
+      owner?(state, member.user_id) ->
+        {:owner, 0, 0}
+
+      admin = privileged?(state, member) && highest(roles_with(state, member, :administrator)) ->
+        {:administrator, admin.id, 0}
+
+      channel == nil ->
+        role_source(state, member, name)
+
+      true ->
+        channel_source(state, member, channel, name)
     end
   end
 
@@ -393,8 +435,11 @@ defmodule Kitsulan.Guilds.Permissions do
   defp highest(roles), do: Enum.max_by(roles, & &1.position, fn -> nil end)
 
   # Владелец и роль с `administrator` — все права мимо переопределений.
+  # Администратор без второго фактора там, где его требуют (Р364), — не администратор.
   defp privileged?(state, member) do
-    owner?(state, member.user_id) or (base(state, member) &&& bit(:administrator)) != 0
+    owner?(state, member.user_id) or
+      ((base(state, member) &&& bit(:administrator)) != 0 and
+         not second_factor_missing_member?(state, member))
   end
 
   @spec owner?(State.t(), non_neg_integer()) :: boolean()

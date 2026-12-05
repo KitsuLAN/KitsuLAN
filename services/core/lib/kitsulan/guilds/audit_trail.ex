@@ -59,6 +59,8 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {Commands, :join_by_invite} => :none,
     {Commands, :vanity} => :none,
     {Commands, :set_vanity} => :guild_update,
+    {Commands, :set_second_factor_required} => :guild_update,
+    {Commands, :second_factor_changed} => :none,
     {Commands, :join_from_home} => :none,
     {Commands, :register_with_invite} => :none,
     # Чтение и проверки
@@ -122,7 +124,8 @@ defmodule Kitsulan.Guilds.AuditTrail do
                    embed_splash_blake3 default_notification_level invites_paused join_from_home owner_id heir_ids
                    inherit_after_days system_channel_id suppress_join_notices afk_channel_id afk_timeout_s
                    hide_owner_crown flexible_channel_names verification_level nsfw
-                   content_warning content_warning_text member_dms_disabled vanity_code)a
+                   content_warning content_warning_text member_dms_disabled vanity_code
+                   second_factor_required)a
   @channel_fields ~w(name kind parent_id position topic nsfw slowmode_ms user_limit bitrate e2ee public_archive
                      voice_node_id default_auto_archive_minutes default_thread_slowmode_ms content_warning
                      content_warning_text)a

@@ -119,6 +119,10 @@ const TIMED_OUT = msg({
 	message: 'Timed out: communicating is off until the timeout ends',
 	comment: 'Why a member lacks a permission (KitsuLAN): a moderator timed them out.',
 });
+const SECOND_FACTOR_REQUIRED = msg({
+	message: 'No two-factor authentication: this community removes moderation permissions without it',
+	comment: 'Why a member lacks a permission (KitsuLAN): the community requires moderators to have two-factor authentication (an authenticator app or a passkey), and this member has neither.',
+});
 const THIS_CHANNEL = msg({message: 'in this channel', comment: 'Fills {place} in permission reasons (KitsuLAN).'});
 const IN_CATEGORY = msg({
 	message: 'in the {name} category',
@@ -168,6 +172,8 @@ function reason(i18n: I18n, verdict: PermissionVerdict, guildId: string, channel
 			return i18n._(NO_VIEW);
 		case PermissionSource.TIMED_OUT:
 			return i18n._(TIMED_OUT);
+		case PermissionSource.SECOND_FACTOR_REQUIRED:
+			return i18n._(SECOND_FACTOR_REQUIRED);
 		default:
 			return '';
 	}

@@ -163,7 +163,8 @@ defmodule Kitsulan.Error do
     :follow_target_needs_warning,
     :member_dms_disabled,
     # Свой адрес сообщества (Р364)
-    :vanity_code_taken
+    :vanity_code_taken,
+    :second_factor_required
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

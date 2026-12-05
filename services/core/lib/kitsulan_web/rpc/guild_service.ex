@@ -12,6 +12,11 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "DeleteGuild", V1.DeleteGuildRequest, V1.DeleteGuildResponse
   rpc "UpdateGuildLobby", V1.UpdateGuildLobbyRequest, V1.UpdateGuildLobbyResponse
   rpc "TransferOwnership", V1.TransferOwnershipRequest, V1.TransferOwnershipResponse
+
+  rpc "SetSecondFactorRequired",
+      V1.SetSecondFactorRequiredRequest,
+      V1.SetSecondFactorRequiredResponse
+
   rpc "SetGuildHeirs", V1.SetGuildHeirsRequest, V1.SetGuildHeirsResponse
   rpc "DeclineGuildHeir", V1.DeclineGuildHeirRequest, V1.DeclineGuildHeirResponse
 
@@ -165,6 +170,16 @@ defmodule KitsulanWeb.Rpc.GuildService do
   def delete_guild(%V1.DeleteGuildRequest{} = r, ctx) do
     with {:ok, _} <- Guilds.delete_guild(r.guild_id, ctx.user.id),
          do: {:ok, %V1.DeleteGuildResponse{}}
+  end
+
+  # Требование второго фактора от модераторов (паритет 2.3, Р364).
+  def set_second_factor_required(%V1.SetSecondFactorRequiredRequest{} = r, ctx) do
+    proof = Proto.proof(r.confirmation)
+
+    with {:ok, guild} <-
+           Guilds.set_second_factor_required(r.guild_id, ctx.user.id, r.required, proof) do
+      {:ok, %V1.SetSecondFactorRequiredResponse{guild: Proto.guild(guild)}}
+    end
   end
 
   # Наследники сообщества (Р288).

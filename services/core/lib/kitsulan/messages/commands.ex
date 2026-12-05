@@ -631,9 +631,16 @@ defmodule Kitsulan.Messages.Commands do
             :ok
 
           [missing | _] ->
-            if missing in Permissions.timeout_masked() and Permissions.timed_out?(state, actor),
-              do: {:error, Timeouts.error(state.members[actor].timeout_until_ms)},
-              else: {:error, Error.new(:permission_denied, "нет права #{missing} в канале")}
+            cond do
+              missing in Permissions.timeout_masked() and Permissions.timed_out?(state, actor) ->
+                {:error, Timeouts.error(state.members[actor].timeout_until_ms)}
+
+              Permissions.second_factor_masked?(state, actor, missing) ->
+                {:error, Kitsulan.Guilds.TwoFactor.error()}
+
+              true ->
+                {:error, Error.new(:permission_denied, "нет права #{missing} в канале")}
+            end
         end
     end
   end

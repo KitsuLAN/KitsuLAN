@@ -14,6 +14,7 @@ import {ChannelOverwriteTypes, ChannelTypes} from '@fluxer/constants/src/Channel
 import {
 	ContentWarningLevel,
 	GuildFeatures,
+	GuildMFALevel,
 	GuildNSFWLevel,
 	GuildOperations,
 	GuildSplashCardAlignment,
@@ -110,6 +111,8 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		afk_channel_id: idOrNull(guild.afkChannelId),
 		afk_timeout: guild.afkTimeoutS,
 		verification_level: VERIFICATION_LEVELS[guild.verificationLevel] ?? GuildVerificationLevel.NONE,
+		// Второй фактор от модераторов (Р364).
+		mfa_level: guild.secondFactorRequired ? GuildMFALevel.ELEVATED : GuildMFALevel.NONE,
 		// 18+ у всего сообщества и предупреждение о содержимом (Р364).
 		nsfw: guild.nsfw,
 		nsfw_level: guild.nsfw ? GuildNSFWLevel.AGE_RESTRICTED : GuildNSFWLevel.SAFE,

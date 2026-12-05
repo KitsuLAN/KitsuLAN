@@ -39,6 +39,7 @@ import NagbarState from '@app/features/ui/state/Nagbar';
 import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import Users from '@app/features/user/state/Users';
 import VoiceCallFullscreen from '@app/features/voice/state/VoiceCallFullscreen';
+import {hasSecondFactor} from '@app/kitsulan/auth/SecondFactor';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {RegionSlot} from '@app/kitsulan/layout/RegionSlots';
 import {isLobbyPath} from '@app/kitsulan/lobby/LobbyRoutes';
@@ -399,13 +400,15 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 		const isStaffOnly = guild.features.has(GuildFeatures.UNAVAILABLE_FOR_EVERYONE_BUT_STAFF);
 		return isStaffOnly;
 	}, [selectedChannelId, channel, guild, isStaff]);
+	// KitsuLAN: второй фактор — и ключ доступа (Р315), не только код из приложения.
+	const userHasSecondFactor = hasSecondFactor(user);
 	const shouldShowGuildMfaRequirement = useMemo(() => {
 		return (
-			// KitsuLAN: требования второго фактора в сообществе у ядра нет.
+			// KitsuLAN: требование второго фактора — Р364; полоса — за флагом.
 			KitsulanCapabilities.guildMfaRequirement &&
 			Boolean(selectedChannelId) &&
 			Boolean(guild) &&
-			!user?.mfaEnabled &&
+			!userHasSecondFactor &&
 			guild?.mfaLevel === GuildMFALevel.ELEVATED &&
 			hasMfaGatedGuildPermissions &&
 			!guildMfaRequirementDismissed
@@ -413,7 +416,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 	}, [
 		selectedChannelId,
 		guild,
-		user?.mfaEnabled,
+		userHasSecondFactor,
 		hasMfaGatedGuildPermissions,
 		guildMfaRequirementDismissed,
 	]);

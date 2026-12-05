@@ -160,6 +160,29 @@ defmodule Kitsulan.Guilds do
          do: run_structure(guild_id, {Commands, :transfer_ownership, [actor, user_id]})
   end
 
+  @doc """
+  Требование второго фактора от модераторов (Р364): подтверждение владельца паролем или ключом — до процесса
+  гильдии, Argon2 его не держит.
+  """
+  def set_second_factor_required(guild_id, actor, required, proof) do
+    with :ok <- Kitsulan.Identity.confirm(actor, proof),
+         do: run_structure(guild_id, {Commands, :set_second_factor_required, [actor, required]})
+  end
+
+  @doc """
+  Второй фактор человека появился или пропал (`Kitsulan.Identity.announce_security/1`) — его сообществам:
+  где второй фактор требуется от модераторов, меняются его права (`Kitsulan.Guilds.TwoFactor`).
+  """
+  @spec second_factor_changed(non_neg_integer()) :: :ok
+  def second_factor_changed(user_id) do
+    present = Kitsulan.Guilds.TwoFactor.has?(user_id)
+
+    for guild_id <- member_guild_ids(user_id),
+        do: run(guild_id, {Commands, :second_factor_changed, [user_id, present]})
+
+    :ok
+  end
+
   def create_channel(guild_id, actor, attrs),
     do: run_structure(guild_id, {Commands, :create_channel, [actor, attrs]})
 
