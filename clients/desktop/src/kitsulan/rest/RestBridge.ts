@@ -223,6 +223,9 @@ const FLUXER_CODE_BY_CODE: Partial<Record<Code, string>> = {
 const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
 	[ErrorReason.TIMED_OUT]: APIErrorCodes.COMMUNICATION_DISABLED,
 	[ErrorReason.TEMPORARY_INVITE_REQUIRES_PRESENCE]: APIErrorCodes.TEMPORARY_INVITE_REQUIRES_PRESENCE,
+	// Уровень проверки сообщества (паритет 2.3, Р364).
+	[ErrorReason.ACCOUNT_TOO_NEW]: APIErrorCodes.ACCOUNT_TOO_NEW_FOR_GUILD,
+	[ErrorReason.MEMBERSHIP_TOO_NEW]: APIErrorCodes.GUILD_VERIFICATION_REQUIRED,
 };
 
 /** Ошибка ядра → ошибка Fluxer `{code, message, errors}`; уже готовую HttpError пропускает. */

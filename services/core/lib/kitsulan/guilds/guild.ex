@@ -61,6 +61,11 @@ defmodule Kitsulan.Guilds.Guild do
     # по правилам Fluxer. Новое сообщество — без них; у прежних включены (миграция).
     field :flexible_channel_names, :boolean, default: false
 
+    # Уровень проверки (`Kitsulan.Guilds.Verification`): кто без ролей может писать.
+    field :verification_level, Ecto.Enum,
+      values: [none: 0, low: 1, medium: 2, high: 3],
+      default: :none
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec

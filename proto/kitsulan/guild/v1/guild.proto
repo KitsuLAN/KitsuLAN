@@ -160,6 +160,24 @@ message Guild {
   // служебных символов; при выключении переименовывает и существующие (каждый
   // — `ChannelUpdated`). У нового сообщества выключены.
   bool flexible_channel_names = 27;
+  // Уровень проверки: кто без ролей может писать в сообществе и его ветках.
+  // Владелец и участники хоть с одной ролью — без проверки.
+  VerificationLevel verification_level = 28;
+}
+
+// Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
+// `PERMISSION_DENIED` с `ERROR_REASON_ACCOUNT_TOO_NEW` или
+// `ERROR_REASON_MEMBERSHIP_TOO_NEW`.
+enum VerificationLevel {
+  VERIFICATION_LEVEL_UNSPECIFIED = 0;
+  // Пишут все.
+  VERIFICATION_LEVEL_NONE = 1;
+  // Учётная запись с паролем или ключом доступа — пока у всех.
+  VERIFICATION_LEVEL_LOW = 2;
+  // И учётной записи не меньше 5 минут.
+  VERIFICATION_LEVEL_MEDIUM = 3;
+  // И в сообществе не меньше 10 минут.
+  VERIFICATION_LEVEL_HIGH = 4;
 }
 
 // Где карточка приглашения на заставке.
@@ -843,6 +861,8 @@ message UpdateGuildRequest {
   optional uint32 afk_timeout_s = 16;
   optional bool hide_owner_crown = 17;
   optional bool flexible_channel_names = 18;
+  // Неизвестный уровень — INVALID_ARGUMENT у поля.
+  optional VerificationLevel verification_level = 19;
 }
 
 message UpdateGuildResponse {

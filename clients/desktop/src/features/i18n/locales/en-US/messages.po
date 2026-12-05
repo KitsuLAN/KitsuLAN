@@ -32782,6 +32782,16 @@ msgstr "This community is marked for mature content and may contain material tha
 msgid "This community is no longer available"
 msgstr "This community is no longer available"
 
+#. Server error reason (KitsuLAN): the community verification level requires an account at least 5 minutes old.
+#: src/kitsulan/ErrorTexts.ts
+msgid "This community lets accounts post 5 minutes after they are created."
+msgstr "This community lets accounts post 5 minutes after they are created."
+
+#. Server error reason (KitsuLAN): the community verification level requires 10 minutes of membership.
+#: src/kitsulan/ErrorTexts.ts
+msgid "This community lets new members post 10 minutes after they join."
+msgstr "This community lets new members post 10 minutes after they join."
+
 #. Description text in the user profile shared popout.
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "This connection has been verified."

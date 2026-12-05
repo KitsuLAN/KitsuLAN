@@ -16,6 +16,8 @@ import {
 	GuildOperations,
 	GuildSplashCardAlignment,
 	type GuildSplashCardAlignmentValue,
+	GuildVerificationLevel,
+	type GuildVerificationLevelValue,
 	SystemChannelFlags,
 } from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
@@ -41,6 +43,7 @@ import {
 	type PermissionOverwrite,
 	type Role,
 	SplashCardAlignment,
+	VerificationLevel,
 } from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {ChannelState} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
@@ -64,6 +67,15 @@ const SPLASH_ALIGNMENTS: Readonly<Record<SplashCardAlignment, GuildSplashCardAli
 	[SplashCardAlignment.CENTER]: GuildSplashCardAlignment.CENTER,
 	[SplashCardAlignment.LEFT]: GuildSplashCardAlignment.LEFT,
 	[SplashCardAlignment.RIGHT]: GuildSplashCardAlignment.RIGHT,
+};
+
+/** Уровень проверки (паритет 2.3, Р364): ядро → Fluxer. */
+const VERIFICATION_LEVELS: Readonly<Record<VerificationLevel, GuildVerificationLevelValue>> = {
+	[VerificationLevel.UNSPECIFIED]: GuildVerificationLevel.NONE,
+	[VerificationLevel.NONE]: GuildVerificationLevel.NONE,
+	[VerificationLevel.LOW]: GuildVerificationLevel.LOW,
+	[VerificationLevel.MEDIUM]: GuildVerificationLevel.MEDIUM,
+	[VerificationLevel.HIGH]: GuildVerificationLevel.HIGH,
 };
 
 /**
@@ -95,6 +107,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		system_channel_flags: guild.suppressJoinNotices ? SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS : 0,
 		afk_channel_id: idOrNull(guild.afkChannelId),
 		afk_timeout: guild.afkTimeoutS,
+		verification_level: VERIFICATION_LEVELS[guild.verificationLevel] ?? GuildVerificationLevel.NONE,
 		// Пауза инвайтов (Р44) — у Fluxer и функция гильдии, и выключенная операция; предел битрейта
 		// голоса — тоже функция гильдии у Fluxer, у KitsuLAN он от инстанса (Р261, Д8).
 		features: [

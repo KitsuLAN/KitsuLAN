@@ -157,6 +157,14 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		message: 'This invite grants temporary membership: join while you are connected.',
 		comment: 'Server error reason (KitsuLAN): a temporary membership invite needs a connected session.',
 	}),
+	[ErrorReason.ACCOUNT_TOO_NEW]: msg({
+		message: 'This community lets accounts post 5 minutes after they are created.',
+		comment: 'Server error reason (KitsuLAN): the community verification level requires an account at least 5 minutes old.',
+	}),
+	[ErrorReason.MEMBERSHIP_TOO_NEW]: msg({
+		message: 'This community lets new members post 10 minutes after they join.',
+		comment: 'Server error reason (KitsuLAN): the community verification level requires 10 minutes of membership.',
+	}),
 };
 
 const FILE_TOO_LARGE_DESCRIPTOR = msg({

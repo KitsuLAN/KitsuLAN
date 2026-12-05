@@ -32782,6 +32782,16 @@ msgstr "Это сообщество помечено как содержащее
 msgid "This community is no longer available"
 msgstr "Это сообщество больше недоступно"
 
+#. Server error reason (KitsuLAN): the community verification level requires an account at least 5 minutes old.
+#: src/kitsulan/ErrorTexts.ts
+msgid "This community lets accounts post 5 minutes after they are created."
+msgstr "В этом сообществе писать можно через 5 минут после регистрации."
+
+#. Server error reason (KitsuLAN): the community verification level requires 10 minutes of membership.
+#: src/kitsulan/ErrorTexts.ts
+msgid "This community lets new members post 10 minutes after they join."
+msgstr "В этом сообществе новички пишут через 10 минут после вступления."
+
 #. Description text in the user profile shared popout.
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "This connection has been verified."
