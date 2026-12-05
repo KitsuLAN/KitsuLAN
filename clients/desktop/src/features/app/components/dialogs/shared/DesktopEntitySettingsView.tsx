@@ -19,6 +19,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {ArrowLeftIcon, ArrowRightIcon} from '@app/features/ui/icons/DirectionalIcons';
 import SettingsSidebar from '@app/features/ui/state/SettingsSidebar';
 import {useUnsavedChangesFlash} from '@app/features/user/hooks/useUnsavedChangesFlash';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import type {Icon, IconWeight} from '@phosphor-icons/react';
@@ -216,7 +217,8 @@ export const DesktopEntitySettingsView = observer(function DesktopEntitySettings
 						)}
 					</AnimatePresence>
 				</SettingsModalSidebarNav>
-				{thresholdTargetId && (
+				{/* KitsuLAN: порога истории сообщений у ядра нет (Р364) — кнопка за флагом. */}
+				{KitsulanCapabilities.messageHistoryCutoff && thresholdTargetId && (
 					<SettingsModalSidebarFooter data-flx="app.desktop-entity-settings-view.settings-modal-sidebar-footer">
 						<Button
 							variant="secondary"
