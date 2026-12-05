@@ -9,7 +9,7 @@ defmodule Kitsulan.Guilds do
 
   import Ecto.Query
 
-  alias Kitsulan.{Account, Error, Repo, Secret, Snowflake}
+  alias Kitsulan.{Account, Error, Repo, Snowflake}
 
   alias Kitsulan.Guilds.{
     Channel,
@@ -332,6 +332,13 @@ defmodule Kitsulan.Guilds do
   def list_invites(guild_id, actor, channel_id),
     do: run(guild_id, {Commands, :list_invites, [actor, channel_id]})
 
+  @doc "Свой адрес сообщества (Р364): `%{code, uses}`; `manage_guild`."
+  def vanity(guild_id, actor), do: run(guild_id, {Commands, :vanity, [actor]})
+
+  @doc "Задать (`code`) или убрать (пусто) свой адрес сообщества; `manage_guild`."
+  def set_vanity(guild_id, actor, code),
+    do: run_structure(guild_id, {Commands, :set_vanity, [actor, code]})
+
   def leave_guild(guild_id, actor, issued_at_ms) do
     with {:ok, true} = result <- run(guild_id, {Commands, :leave_guild, [actor, issued_at_ms]}) do
       drop_heir(guild_id, actor)
@@ -363,7 +370,7 @@ defmodule Kitsulan.Guilds do
   @doc "Гильдия инвайта; `nil` — такого инвайта гильдии нет."
   @spec invite_guild_id(String.t()) :: non_neg_integer() | nil
   def invite_guild_id(code) when is_binary(code) and code != "" do
-    Repo.one(from i in Invite, where: i.code == ^Secret.canonical_code(code), select: i.guild_id)
+    Repo.one(from i in Invite.by_code(code), select: i.guild_id)
   end
 
   def invite_guild_id(_code), do: nil

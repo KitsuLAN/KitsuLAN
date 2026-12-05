@@ -274,6 +274,7 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :content_warning, 30, type: :bool, json_name: "contentWarning"
   field :content_warning_text, 31, type: :string, json_name: "contentWarningText"
   field :member_dms_disabled, 32, type: :bool, json_name: "memberDmsDisabled"
+  field :vanity_code, 33, type: :string, json_name: "vanityCode"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -1642,6 +1643,48 @@ defmodule Kitsulan.Guild.V1.RevokeInviteResponse do
     full_name: "kitsulan.guild.v1.RevokeInviteResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.GetVanityCodeRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GetVanityCodeRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.GetVanityCodeResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GetVanityCodeResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :uses, 2, type: :uint32
+end
+
+defmodule Kitsulan.Guild.V1.SetVanityCodeRequest do
+  @moduledoc """
+  Код без учёта регистра и пробелов по краям.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetVanityCodeRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :code, 2, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.SetVanityCodeResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetVanityCodeResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
 end
 
 defmodule Kitsulan.Guild.V1.JoinByInviteRequest do

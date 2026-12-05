@@ -1,6 +1,16 @@
 defmodule Kitsulan.Guilds.Invite do
-  @moduledoc "Инвайт гильдии. Код хранится открыто: им и делятся."
+  @moduledoc """
+  Инвайт гильдии. Код хранится открыто: им и делятся.
+
+  Свой адрес сообщества (Р364, `Kitsulan.Guilds.Vanity`) — тоже инвайт, с `vanity`: без срока, предела и
+  автора; код — строчными, как его выбрало сообщество.
+  """
   use Ecto.Schema
+
+  import Ecto.Query
+
+  alias Kitsulan.Guilds.Vanity
+  alias Kitsulan.Secret
 
   @type t :: %__MODULE__{}
 
@@ -15,6 +25,21 @@ defmodule Kitsulan.Guilds.Invite do
     field :uses, :integer, default: 0
     # Временное членство (паритет 2.2, Р362).
     field :temporary, :boolean, default: false
+    # Свой адрес сообщества (паритет 2.3, Р364).
+    field :vanity, :boolean, default: false
     timestamps()
+  end
+
+  @doc """
+  Инвайт по набранному коду: обычный — по каноническому виду (`Secret.canonical_code/1`), свой адрес —
+  строчными. Каждый вид ищется только своим способом: адрес `loo` не найдёт адрес `100`.
+  """
+  @spec by_code(String.t()) :: Ecto.Query.t()
+  def by_code(code) do
+    canonical = Secret.canonical_code(code)
+    vanity = Vanity.normalize(code)
+
+    from i in __MODULE__,
+      where: (i.code == ^canonical and not i.vanity) or (i.code == ^vanity and i.vanity)
   end
 end

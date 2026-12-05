@@ -36054,6 +36054,11 @@ msgstr "Vanity URL"
 msgid "Vanity URL can only contain alphanumeric characters and internal hyphens."
 msgstr "Vanity URL can only contain alphanumeric characters and internal hyphens."
 
+#. Server error reason (KitsuLAN): the custom invite link a community tried to set is already taken by another community on this server.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Vanity URL is taken by another community."
+msgstr "Vanity URL is taken by another community."
+
 #. Description text in the guild vanity url tab.
 #: src/features/guild/components/modals/guild_tabs/GuildVanityURLTab.tsx
 msgid "Vanity URL must be at least 2 characters long."

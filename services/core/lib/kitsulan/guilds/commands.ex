@@ -29,6 +29,7 @@ defmodule Kitsulan.Guilds.Commands do
     Role,
     State,
     Timeouts,
+    Vanity,
     Verification
   }
 
@@ -132,7 +133,15 @@ defmodule Kitsulan.Guilds.Commands do
     if Permissions.owner?(state, actor) do
       # Мягко (REVIEW_db.md § 7.3): сообщество сразу недоступно, а сообщения и
       # строки стирает порциями уборка (Kitsulan.Janitor), не одна транзакция.
-      state.guild |> Ecto.Changeset.change(deleted_at: DateTime.utc_now()) |> Repo.update!()
+      # Свой адрес (Р364) освобождается сразу: его может занять другое сообщество.
+      Repo.transaction(fn ->
+        Repo.delete_all(from i in Invite, where: i.guild_id == ^state.guild.id and i.vanity)
+
+        state.guild
+        |> Ecto.Changeset.change(deleted_at: DateTime.utc_now(), vanity_code: nil)
+        |> Repo.update!()
+      end)
+
       {:stop, :deleted, [{:guild_deleted, state.guild.id}]}
     else
       deny_or_hide(state, actor, "удалить гильдию может только владелец")
@@ -1173,7 +1182,10 @@ defmodule Kitsulan.Guilds.Commands do
       now = DateTime.utc_now()
 
       invites =
-        from(i in Invite, where: i.guild_id == ^state.guild.id, order_by: [desc: i.inserted_at])
+        from(i in Invite,
+          where: i.guild_id == ^state.guild.id and not i.vanity,
+          order_by: [desc: i.inserted_at]
+        )
         |> then(&if(channel_id > 0, do: where(&1, [i], i.channel_id == ^channel_id), else: &1))
         |> Repo.all()
         |> Enum.filter(&usable?(&1, now))
@@ -1195,10 +1207,13 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
-  @doc "Отозвать инвайт: автор, `manage_guild` или `manage_channels` в канале инвайта."
+  @doc """
+  Отозвать инвайт: автор, `manage_guild` или `manage_channels` в канале инвайта. Свой адрес сообщества так
+  не отзывается — только `set_vanity/3`.
+  """
   def revoke_invite(%State{} = state, actor, code) do
     with :ok <- require_member(state, actor),
-         %Invite{guild_id: guild_id} = invite when guild_id == state.guild.id <-
+         %Invite{guild_id: guild_id, vanity: false} = invite when guild_id == state.guild.id <-
            Repo.get(Invite, Secret.canonical_code(code)) do
       channel_ok? =
         invite.channel_id != nil and Map.has_key?(state.channels, invite.channel_id) and
@@ -1253,6 +1268,53 @@ defmodule Kitsulan.Guilds.Commands do
              :ok <- temporary_presence(invite, user_id) do
           admit(state, user_id, fn -> spend_invite!(invite) end, invite.temporary)
         end
+    end
+  end
+
+  @doc "Свой адрес сообщества (Р364) и сколько раз по нему вступили; `manage_guild`."
+  def vanity(%State{} = state, actor) do
+    with :ok <- require_guild(state, actor, :manage_guild) do
+      code = state.guild.vanity_code
+
+      uses =
+        code && Repo.one(from i in Invite, where: i.code == ^code and i.vanity, select: i.uses)
+
+      {:ok, %{code: code, uses: uses || 0}, state, []}
+    end
+  end
+
+  @doc """
+  Задать или убрать (пусто) свой адрес сообщества (Р364, `Kitsulan.Guilds.Vanity`); `manage_guild`. Новый
+  адрес заменяет прежний: прежний инвайт удаляется, счёт вступлений — заново. Код один на инстанс —
+  первичный ключ инвайтов: занят — `ERROR_REASON_VANITY_CODE_TAKEN`. Журнал действий ведёт транзакцию
+  команды, отказ её откатывает.
+  """
+  def set_vanity(%State{} = state, actor, code) do
+    with :ok <- require_guild(state, actor, :manage_guild),
+         {:ok, code} <- Vanity.check(code) do
+      if code == state.guild.vanity_code do
+        {:ok, state.guild, state, []}
+      else
+        Repo.delete_all(from i in Invite, where: i.guild_id == ^state.guild.id and i.vanity)
+
+        with :ok <- claim_vanity(state.guild.id, code) do
+          guild = state.guild |> Ecto.Changeset.change(vanity_code: code) |> Repo.update!()
+          {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}]}
+        end
+      end
+    end
+  end
+
+  defp claim_vanity(_guild_id, nil), do: :ok
+
+  defp claim_vanity(guild_id, code) do
+    %Invite{code: code, guild_id: guild_id, vanity: true}
+    |> Ecto.Changeset.change()
+    |> Ecto.Changeset.unique_constraint(:code, name: :guild_invites_pkey)
+    |> Repo.insert()
+    |> case do
+      {:ok, _invite} -> :ok
+      {:error, _changeset} -> {:error, Vanity.taken()}
     end
   end
 
@@ -1575,7 +1637,7 @@ defmodule Kitsulan.Guilds.Commands do
   defp invites_open(_state), do: :ok
 
   defp usable_invite(state, code) do
-    case Repo.get(Invite, Secret.canonical_code(code)) do
+    case Repo.one(Invite.by_code(code)) do
       %Invite{guild_id: guild_id} = invite when guild_id == state.guild.id ->
         if usable?(invite, DateTime.utc_now()),
           do: {:ok, invite},

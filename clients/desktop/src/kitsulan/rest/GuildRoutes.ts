@@ -363,6 +363,22 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		return guildShape(present(request, response.guild, 'сообщество'));
 	}),
 
+	/** Свой адрес сообщества (паритет 2.3, Р364): код и сколько раз по нему вступили; `manage_guild`. */
+	route('GET', '/guilds/:guild_id/vanity-url', async (request) => {
+		const response = await request.api.guild.getVanityCode({guildId: guildIdOf(request)}, {signal: request.signal});
+		return {code: response.code || null, uses: response.uses};
+	}),
+
+	/** Задать или убрать (`code: null`) свой адрес; сообщество придёт событием `GuildUpdated`. */
+	route('PATCH', '/guilds/:guild_id/vanity-url', async (request) => {
+		const code = bodyOf(request).code;
+		const response = await request.api.guild.setVanityCode(
+			{guildId: guildIdOf(request), code: typeof code === 'string' ? code : ''},
+			{signal: request.signal},
+		);
+		return {code: response.code || null};
+	}),
+
 	/** Выход — офлайн-действие по времени (Р23). Удаления своих сообщений нет — спрятано. */
 	route('DELETE', '/users/@me/guilds/:guild_id', async (request) => {
 		if (request.query.get('delete_messages') === 'true') throw notSupported(request, 'удаление своих сообщений');

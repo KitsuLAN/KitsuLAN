@@ -123,6 +123,8 @@ const KEYS: Readonly<Record<string, readonly [string, Translate?]>> = {
 		'verification_level',
 		(value) => (typeof value === 'string' ? (VERIFICATION_LEVELS[value] ?? null) : value),
 	],
+	// Свой адрес сообщества (Р364).
+	vanity_code: ['vanity_url_code'],
 };
 
 function parse(json: string): Json | undefined {
