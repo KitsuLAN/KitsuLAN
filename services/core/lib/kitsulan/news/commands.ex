@@ -16,7 +16,7 @@ defmodule Kitsulan.News.Commands do
   import Ecto.Query
 
   alias Kitsulan.{Error, Repo, Snowflake}
-  alias Kitsulan.Guilds.State
+  alias Kitsulan.Guilds.{Mature, State}
   alias Kitsulan.Messages.Commands, as: MessageCommands
   alias Kitsulan.Messages.{Message, ReadStates, Store}
   alias Kitsulan.Guilds.Permissions
@@ -153,7 +153,9 @@ defmodule Kitsulan.News.Commands do
          guild_name: state.guild.name,
          guild_icon: state.guild.icon_blake3,
          channel_name: channel.name,
-         nsfw: channel.nsfw
+         # 18+ и предупреждение — с учётом всего сообщества (Р364).
+         adult: Mature.adult?(state.guild, channel),
+         warned: Mature.warned?(state.guild, channel)
        }, state, []}
     end
   end
@@ -185,7 +187,7 @@ defmodule Kitsulan.News.Commands do
              :manage_webhooks
            ]),
          :ok <- text_channel(state, channel_id),
-         :ok <- adult(source, state.channels[channel_id]),
+         :ok <- Mature.follow_rule(source, state.guild, state.channels[channel_id]),
          :ok <- not_following(channel_id, source.channel_id),
          :ok <- below_limit(channel_id) do
       info = %{
@@ -227,12 +229,6 @@ defmodule Kitsulan.News.Commands do
       _channel -> {:error, Error.invalid("target_channel_id", "подписывают текстовый канал")}
     end
   end
-
-  # Из канала 18+ — только в 18+.
-  defp adult(%{nsfw: true}, %{nsfw: false}),
-    do: {:error, Error.new(:permission_denied, "новости канала 18+ — только в канал 18+")}
-
-  defp adult(_source, _target), do: :ok
 
   defp not_following(channel_id, source_channel_id) do
     if Repo.exists?(

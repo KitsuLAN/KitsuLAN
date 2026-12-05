@@ -653,4 +653,84 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
     assert {"copy", "kitsulan:guild:#{ctx.target_guild}", String.duplicate("c", 64),
             "kitsulan:guild:#{ctx.source_guild}"} in Agent.get(:fake_news_node, & &1)
   end
+
+  defp set_guild(conn, ctx, guild_id, fields) do
+    request = struct(%G.UpdateGuildRequest{guild_id: guild_id}, fields)
+    call(conn, @guilds, "UpdateGuild", request, token: ctx.owner)
+  end
+
+  defp set_channel(conn, ctx, guild_id, channel_id, fields) do
+    request = struct(%G.UpdateChannelRequest{guild_id: guild_id, channel_id: channel_id}, fields)
+    call(conn, @guilds, "UpdateChannel", request, token: ctx.owner)
+  end
+
+  test "community 18+ and content warnings: what may follow what, delivery, search (R364)",
+       %{conn: conn} = ctx do
+    # Всё сообщество-источник 18+: его новости — только в 18+, в том числе в канал сообщества 18+.
+    {:ok, %{guild: %{nsfw: true}}} = set_guild(conn, ctx, ctx.source_guild, nsfw: true)
+    assert :ERROR_REASON_FOLLOW_TARGET_NOT_ADULT = conn |> follow(ctx) |> reason()
+    assert Kitsulan.Guilds.Mature.adult_channel?(ctx.news)
+    refute Kitsulan.Guilds.Mature.adult_channel?(ctx.feed)
+
+    {:ok, state} = Guilds.state(ctx.source_guild)
+    assert [] = Kitsulan.Messages.Commands.searchable_channels(state, ctx.owner_id, false)
+    assert ctx.news in Kitsulan.Messages.Commands.searchable_channels(state, ctx.owner_id, true)
+
+    {:ok, _} = set_guild(conn, ctx, ctx.target_guild, nsfw: true)
+    assert {:ok, _} = follow(conn, ctx)
+    {:ok, _} = set_guild(conn, ctx, ctx.source_guild, nsfw: false)
+    {:ok, _} = set_guild(conn, ctx, ctx.target_guild, nsfw: false)
+
+    # Предупреждение у источника: только в канал с предупреждением — своим или сообщества — или 18+.
+    assert {:ok, %{channel: %{content_warning: true, content_warning_text: "спойлеры"}}} =
+             set_channel(conn, ctx, ctx.source_guild, ctx.news,
+               content_warning: true,
+               content_warning_text: "  спойлеры  "
+             )
+
+    assert :ERROR_REASON_FOLLOW_TARGET_NEEDS_WARNING =
+             conn |> follow(ctx, target: ctx.other) |> reason()
+
+    {:ok, %{guild: %{content_warning: true}}} =
+      set_guild(conn, ctx, ctx.target_guild, content_warning: true)
+
+    assert {:ok, _} = follow(conn, ctx, target: ctx.other)
+
+    # Доставка сверяет правила заново: у сообщества-получателя предупреждение сняли — в «ленту» (без своего
+    # предупреждения) копия не идёт, в 18+ «болталку» — идёт.
+    {:ok, _} = set_guild(conn, ctx, ctx.target_guild, content_warning: false)
+    {:ok, _} = set_channel(conn, ctx, ctx.target_guild, ctx.other, nsfw: true)
+    {:ok, _} = publish(conn, ctx, send!(conn, ctx, "новость"))
+    Delivery.drain()
+    assert [] = copies(conn, ctx)
+    assert [_] = copies(conn, ctx, ctx.other)
+
+    # Текст — до 200 символов; у категории предупреждения нет.
+    assert {:error, "invalid_argument", _, _} =
+             set_guild(conn, ctx, ctx.source_guild,
+               content_warning_text: String.duplicate("я", 201)
+             )
+
+    {:ok, %{channel: category}} =
+      call(
+        conn,
+        @guilds,
+        "CreateChannel",
+        %G.CreateChannelRequest{
+          guild_id: ctx.source_guild,
+          kind: :CHANNEL_KIND_CATEGORY,
+          name: "разное"
+        },
+        token: ctx.owner
+      )
+
+    assert {:error, "invalid_argument", _, _} =
+             set_channel(conn, ctx, ctx.source_guild, category.channel_id, content_warning: true)
+
+    # Смены — в журнале.
+    log = %G.ListAuditLogRequest{guild_id: ctx.target_guild, action: :AUDIT_ACTION_GUILD_UPDATE}
+    {:ok, %{entries: entries}} = call(conn, @guilds, "ListAuditLog", log, token: ctx.owner)
+    keys = for entry <- entries, change <- entry.changes, uniq: true, do: change.key
+    assert "nsfw" in keys and "content_warning" in keys
+  end
 end

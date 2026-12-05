@@ -11,6 +11,7 @@ import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, type Route, route} from '@app/kitsulan/rest/RestBridge';
 import {ChannelOverwriteTypes, ChannelTypes, WebhookTypes} from '@fluxer/constants/src/ChannelConstants';
 import {
+	ContentWarningLevel,
 	GuildFeatures,
 	GuildSplashCardAlignment,
 	GuildVerificationLevel,
@@ -112,6 +113,12 @@ const KEYS: Readonly<Record<string, readonly [string, Translate?]>> = {
 		(value) => (typeof value === 'string' ? (SPLASH_ALIGNMENTS[value] ?? null) : value),
 	],
 	banned_at_ms: ['banned_at', msIso],
+	// Предупреждение о содержимом сообщества и канала (Р364).
+	content_warning: [
+		'content_warning_level',
+		(value) => (value === true ? ContentWarningLevel.CONTENT_WARNING : ContentWarningLevel.INHERIT),
+	],
+	content_warning_text: ['content_warning_text', (value) => (value === '' ? null : value)],
 	verification_level: [
 		'verification_level',
 		(value) => (typeof value === 'string' ? (VERIFICATION_LEVELS[value] ?? null) : value),

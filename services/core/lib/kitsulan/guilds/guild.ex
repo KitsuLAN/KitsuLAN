@@ -66,6 +66,12 @@ defmodule Kitsulan.Guilds.Guild do
       values: [none: 0, low: 1, medium: 2, high: 3],
       default: :none
 
+    # 18+ у всего сообщества и предупреждение о содержимом (`Kitsulan.Guilds.Mature`); текст пуст — обычный текст
+    # клиента.
+    field :nsfw, :boolean, default: false
+    field :content_warning, :boolean, default: false
+    field :content_warning_text, :string, default: ""
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec

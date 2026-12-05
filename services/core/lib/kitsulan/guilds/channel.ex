@@ -19,6 +19,10 @@ defmodule Kitsulan.Guilds.Channel do
     field :public_archive, :boolean, default: false
     field :public_since, :utc_datetime_usec
     field :nsfw, :boolean, default: false
+
+    # Своё предупреждение о содержимом (паритет 2.3, Р364, `Kitsulan.Guilds.Mature`); нет — как у сообщества.
+    field :content_warning, :boolean, default: false
+    field :content_warning_text, :string, default: ""
     # Медленный режим (Р44); 0 — выключен.
     field :slowmode_ms, :integer, default: 0
 

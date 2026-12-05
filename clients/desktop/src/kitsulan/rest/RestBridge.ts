@@ -226,6 +226,9 @@ const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
 	// Уровень проверки сообщества (паритет 2.3, Р364).
 	[ErrorReason.ACCOUNT_TOO_NEW]: APIErrorCodes.ACCOUNT_TOO_NEW_FOR_GUILD,
 	[ErrorReason.MEMBERSHIP_TOO_NEW]: APIErrorCodes.GUILD_VERIFICATION_REQUIRED,
+	// Подписка новостного канала: 18+ и предупреждения (Р364).
+	[ErrorReason.FOLLOW_TARGET_NOT_ADULT]: APIErrorCodes.FOLLOW_TARGET_NOT_AGE_RESTRICTED,
+	[ErrorReason.FOLLOW_TARGET_NEEDS_WARNING]: APIErrorCodes.FOLLOW_TARGET_CONTENT_WARNING_REQUIRED,
 };
 
 /** Ошибка ядра → ошибка Fluxer `{code, message, errors}`; уже готовую HttpError пропускает. */

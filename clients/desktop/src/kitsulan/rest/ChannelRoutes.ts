@@ -19,6 +19,7 @@ import {
 import type {MessageInitShape} from '@bufbuild/protobuf';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {ChannelOverwriteTypes, ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {ContentWarningLevel} from '@fluxer/constants/src/GuildConstants';
 import {
 	type Channel,
 	ChannelKind,
@@ -121,6 +122,33 @@ function nsfwOf(request: BridgeRequest, kind: ChannelKind, value: unknown): bool
 	return value === true;
 }
 
+/** Текст предупреждения: `null` — обычный текст клиента (пусто у ядра). */
+export function contentWarningText(request: BridgeRequest, value: unknown): string {
+	if (value === null) return '';
+	if (typeof value !== 'string') throw invalidField(request, 'content_warning_text');
+	return value;
+}
+
+/** Своё предупреждение канала (паритет 2.3, Р364): «наследовать» Fluxer — выключено; у категории его нет. */
+function contentWarningOf(
+	request: BridgeRequest,
+	kind: ChannelKind,
+	body: Body,
+): {contentWarning?: boolean; contentWarningText?: string} {
+	const level = body.content_warning_level;
+	if (level !== undefined && level !== ContentWarningLevel.INHERIT && level !== ContentWarningLevel.CONTENT_WARNING) {
+		throw invalidField(request, 'content_warning_level');
+	}
+	if (kind === ChannelKind.CATEGORY) {
+		if (level === ContentWarningLevel.CONTENT_WARNING) throw notSupported(request, 'предупреждение у категории');
+		return {};
+	}
+	return {
+		...(level !== undefined && {contentWarning: level === ContentWarningLevel.CONTENT_WARNING}),
+		...('content_warning_text' in body && {contentWarningText: contentWarningText(request, body.content_warning_text)}),
+	};
+}
+
 /**
  * Параметры голоса Fluxer шлёт с каждым сохранением голосового канала. Битрейт и предел участников
  * ядро хранит (Ш7, Р261); предела подключений одного человека нет — у человека одно подключение на
@@ -156,6 +184,9 @@ const UPDATE_FIELDS = new Set([
 	// Умолчания новых веток (Р360).
 	'default_auto_archive_duration',
 	'default_thread_rate_limit_per_user',
+	// Своё предупреждение о содержимом (Р364).
+	'content_warning_level',
+	'content_warning_text',
 ]);
 
 /** Умолчания новых веток (Р360): срок в минутах (null — 3 дня) и медленный режим в секундах. */
@@ -322,6 +353,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			...voiceNodeOf(request, channel.kind, body, channel.voiceNode),
 			...kindOf(request, channel.kind, body.type),
 			...threadDefaultsOf(request, body),
+			...contentWarningOf(request, channel.kind, body),
 		};
 		const nsfw = 'nsfw_override' in body ? nsfwOf(request, channel.kind, body.nsfw_override) : undefined;
 		let updated = channel;

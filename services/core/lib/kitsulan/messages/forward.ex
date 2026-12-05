@@ -14,10 +14,8 @@ defmodule Kitsulan.Messages.Forward do
     18+ — только в канал 18+.
   """
 
-  import Ecto.Query, only: [from: 2]
-
   alias Kitsulan.{Error, Files, Messages, Repo}
-  alias Kitsulan.Guilds.Channel, as: GuildChannel
+  alias Kitsulan.Guilds.Mature
   alias Kitsulan.Messages.{Message, Store}
 
   @typedoc "Что переслать: сообщение и, для пересылки медиа, номера вложений и адреса превью."
@@ -86,17 +84,14 @@ defmodule Kitsulan.Messages.Forward do
   defp forwardable(_message),
     do: {:error, Error.invalid("forward.message_id", "переслать можно только обычное сообщение")}
 
-  # Из канала 18+ — только в канал 18+; личный канал не 18+.
+  # Из канала 18+ (сам, всё сообщество, ветка такого канала — Р364) — только в канал 18+; личный канал не 18+.
   defp adult(0, _source, _guild_id, _channel_id), do: :ok
 
   defp adult(_source_guild, source, guild_id, channel_id) do
-    if nsfw?(source) and not (guild_id != 0 and nsfw?(channel_id)),
+    if Mature.adult_channel?(source) and not (guild_id != 0 and Mature.adult_channel?(channel_id)),
       do: {:error, Error.new(:permission_denied, "из канала 18+ пересылают только в канал 18+")},
       else: :ok
   end
-
-  defp nsfw?(channel_id),
-    do: Repo.one(from c in GuildChannel, where: c.id == ^channel_id, select: c.nsfw) == true
 
   # Что переслали — это сообщение; снимок — его или, у пересылки, самого первого.
   defp snapshot(%Message{forward: %{} = origin} = source, source_guild),

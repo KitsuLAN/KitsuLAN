@@ -147,7 +147,10 @@ defmodule KitsulanWeb.Rpc.GuildService do
       hide_owner_crown: r.hide_owner_crown,
       flexible_channel_names: r.flexible_channel_names,
       verification_level:
-        r.verification_level && (Proto.verification_level(r.verification_level) || :unknown)
+        r.verification_level && (Proto.verification_level(r.verification_level) || :unknown),
+      nsfw: r.nsfw,
+      content_warning: r.content_warning,
+      content_warning_text: r.content_warning_text
     }
 
     with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do
@@ -224,7 +227,9 @@ defmodule KitsulanWeb.Rpc.GuildService do
         r.public_archive && (Proto.public_archive_mode(r.public_archive) || :unknown),
       kind: r.kind && (Proto.channel_kind(r.kind) || :unknown),
       default_auto_archive_minutes: r.default_auto_archive_minutes,
-      default_thread_slowmode_ms: r.default_thread_slowmode_ms
+      default_thread_slowmode_ms: r.default_thread_slowmode_ms,
+      content_warning: r.content_warning,
+      content_warning_text: r.content_warning_text
     }
 
     with {:ok, channel} <- Guilds.update_channel(r.guild_id, ctx.user.id, r.channel_id, attrs) do

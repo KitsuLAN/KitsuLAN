@@ -165,6 +165,14 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		message: 'This community lets new members post 10 minutes after they join.',
 		comment: 'Server error reason (KitsuLAN): the community verification level requires 10 minutes of membership.',
 	}),
+	[ErrorReason.FOLLOW_TARGET_NOT_ADULT]: msg({
+		message: 'Announcements from an 18+ channel can only go to an 18+ channel.',
+		comment: 'Server error reason (KitsuLAN): following an announcement channel marked 18+ needs a target channel marked 18+.',
+	}),
+	[ErrorReason.FOLLOW_TARGET_NEEDS_WARNING]: msg({
+		message: 'Announcements from a channel with a content warning can only go to a channel with a content warning or marked 18+.',
+		comment: 'Server error reason (KitsuLAN): following an announcement channel that shows a content warning needs a target that shows one too or is marked 18+.',
+	}),
 };
 
 const FILE_TOO_LARGE_DESCRIPTOR = msg({

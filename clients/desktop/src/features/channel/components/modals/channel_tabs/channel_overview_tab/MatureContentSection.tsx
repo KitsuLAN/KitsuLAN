@@ -9,7 +9,6 @@ import type {ComboboxOption} from '@app/features/ui/components/form/FormCombobox
 import {Textarea} from '@app/features/ui/components/form/FormInput';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import {CompactComboboxRow} from '@app/features/user/components/modals/tabs/components/CompactComboboxRow';
-import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {CONTENT_WARNING_TEXT_MAX_LENGTH, ContentWarningLevel} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
@@ -25,10 +24,7 @@ const ON_DESCRIPTOR = msg({
 	message: 'On',
 	comment: 'Mature-content option that marks this channel for mature content.',
 });
-const OFF_2_DESCRIPTOR = msg({
-	message: 'Off',
-	comment: 'Mature-content option that leaves this channel ungated.',
-});
+// KitsuLAN: варианта «выключено» нет — снять отметку сообщества канал не может (Р364).
 const THIS_CONTAINS_SENSITIVE_CONTENT_DESCRIPTOR = msg({
 	message: 'This contains sensitive content.',
 	comment:
@@ -66,15 +62,12 @@ export const MatureContentSection: React.FC<MatureContentSectionProps> = ({form,
 	} as typeof channel;
 	const inheritedWarning = getEffectiveChannelContentWarning(stubForInherit, guild);
 	const matureContentOptions: ReadonlyArray<ComboboxOption<string>> = [
-		// KitsuLAN: NSFW — отметка самого канала, наследования от категории нет (Р41).
-		...(KitsulanCapabilities.guildExtras ? [{value: 'inherit', label: i18n._(INHERIT_DESCRIPTOR)}] : []),
+		// KitsuLAN: канал 18+, если отмечен сам или всё сообщество (Р364); от категории не наследуется (Р41).
+		// Снять отметку сообщества канал не может — «выключено» Fluxer совпало бы с «наследовать».
+		{value: 'inherit', label: i18n._(INHERIT_DESCRIPTOR)},
 		{
 			value: 'on',
 			label: i18n._(ON_DESCRIPTOR),
-		},
-		{
-			value: 'off',
-			label: i18n._(OFF_2_DESCRIPTOR),
 		},
 	];
 	const overrideToKey = (v: boolean | null): string => {
@@ -87,8 +80,8 @@ export const MatureContentSection: React.FC<MatureContentSectionProps> = ({form,
 	const inheritedWarningText = inheritedWarning.text ?? i18n._(THIS_CONTAINS_SENSITIVE_CONTENT_DESCRIPTOR);
 	return (
 		<>
-			{/* KitsuLAN: у категории отметки NSFW нет — только у текстового и голосового канала (Р41). */}
-			{(KitsulanCapabilities.guildExtras || channel.type !== ChannelTypes.GUILD_CATEGORY) && (
+			{/* KitsuLAN: у категории отметки NSFW и предупреждения нет — только у канала (Р41, Р364). */}
+			{channel.type !== ChannelTypes.GUILD_CATEGORY && (
 			<Controller
 				name="nsfw_override"
 				control={form.control}
@@ -108,8 +101,7 @@ export const MatureContentSection: React.FC<MatureContentSectionProps> = ({form,
 				data-flx="channel.channel-tabs.channel-overview-tab.controller--5"
 			/>
 			)}
-			{/* KitsuLAN: предупреждений о содержимом у ядра нет — только отметка NSFW (Capabilities.guildExtras). */}
-			{KitsulanCapabilities.guildExtras && (
+			{channel.type !== ChannelTypes.GUILD_CATEGORY && (
 			<Controller
 				name="content_warning_level"
 				control={form.control}
@@ -126,7 +118,8 @@ export const MatureContentSection: React.FC<MatureContentSectionProps> = ({form,
 				data-flx="channel.channel-tabs.channel-overview-tab.controller--6"
 			/>
 			)}
-			{KitsulanCapabilities.guildExtras && form.watch('content_warning_level') === ContentWarningLevel.CONTENT_WARNING && (
+			{channel.type !== ChannelTypes.GUILD_CATEGORY &&
+				form.watch('content_warning_level') === ContentWarningLevel.CONTENT_WARNING && (
 				<Controller
 					name="content_warning_text"
 					control={form.control}

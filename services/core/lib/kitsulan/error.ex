@@ -158,7 +158,9 @@ defmodule Kitsulan.Error do
     # Права
     :timed_out,
     :account_too_new,
-    :membership_too_new
+    :membership_too_new,
+    :follow_target_not_adult,
+    :follow_target_needs_warning
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

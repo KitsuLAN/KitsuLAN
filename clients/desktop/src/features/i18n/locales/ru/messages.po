@@ -4557,6 +4557,16 @@ msgstr "Канал объявлений"
 msgid "Announcements"
 msgstr "Объявления"
 
+#. Server error reason (KitsuLAN): following an announcement channel that shows a content warning needs a target that shows one too or is marked 18+.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Announcements from a channel with a content warning can only go to a channel with a content warning or marked 18+."
+msgstr "Новости канала с предупреждением о содержимом можно получать только в канал с предупреждением или с отметкой 18+."
+
+#. Server error reason (KitsuLAN): following an announcement channel marked 18+ needs a target channel marked 18+.
+#: src/kitsulan/ErrorTexts.ts
+msgid "Announcements from an 18+ channel can only go to an 18+ channel."
+msgstr "Новости канала 18+ можно получать только в канал 18+."
+
 #. Keyboard shortcut action label shown in the shortcuts list and keybind editor. Keep short, sentence case.
 #: src/features/input/state/input_keybind/shared.ts
 msgid "Answer the incoming call"

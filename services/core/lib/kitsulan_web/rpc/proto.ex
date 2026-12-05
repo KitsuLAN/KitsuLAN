@@ -259,7 +259,10 @@ defmodule KitsulanWeb.Rpc.Proto do
       afk_timeout_s: guild.afk_timeout_s,
       hide_owner_crown: guild.hide_owner_crown,
       flexible_channel_names: guild.flexible_channel_names,
-      verification_level: Map.fetch!(@verification_levels, guild.verification_level)
+      verification_level: Map.fetch!(@verification_levels, guild.verification_level),
+      nsfw: guild.nsfw,
+      content_warning: guild.content_warning,
+      content_warning_text: guild.content_warning_text
     }
   end
 
@@ -284,7 +287,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       e2ee: channel.e2ee,
       voice_node: Kitsulan.Voice.Nodes.known(channel.voice_node_id),
       default_auto_archive_minutes: channel.default_auto_archive_minutes,
-      default_thread_slowmode_ms: channel.default_thread_slowmode_ms
+      default_thread_slowmode_ms: channel.default_thread_slowmode_ms,
+      content_warning: channel.content_warning,
+      content_warning_text: channel.content_warning_text
     }
   end
 

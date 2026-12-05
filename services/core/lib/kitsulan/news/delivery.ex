@@ -22,7 +22,7 @@ defmodule Kitsulan.News.Delivery do
   alias Kitsulan.{Error, Files, Instance, Messages, Repo}
   alias Kitsulan.Files.Placement
   alias Kitsulan.Guilds.Channel, as: GuildChannel
-  alias Kitsulan.Guilds.{Guild, Role, Server}
+  alias Kitsulan.Guilds.{Guild, Mature, Role, Server}
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.{Message, Store}
   alias Kitsulan.News.{Commands, Follow}
@@ -247,7 +247,8 @@ defmodule Kitsulan.News.Delivery do
     end
   end
 
-  # Доставка — пока подписавший видит новостной канал; из 18+ — только в 18+. Ответ — подписавший или nil.
+  # Доставка — пока подписавший видит новостной канал; из 18+ — только в 18+, с предупреждением — в 18+ или с
+  # предупреждением (Р364). Ответ — подписавший или nil.
   defp allowed(%Follow{creator_id: nil}), do: nil
 
   defp allowed(follow) do
@@ -261,28 +262,40 @@ defmodule Kitsulan.News.Delivery do
                :read_history
              ]
            ),
-         true <- adult?(follow) do
+         true <- content_allowed?(follow) do
       Repo.get(User, follow.creator_id)
     else
       _ -> nil
     end
   end
 
-  defp adult?(follow) do
-    nsfw =
+  defp content_allowed?(follow) do
+    channels =
       Map.new(
         Repo.all(
           from c in GuildChannel,
+            join: g in Guild,
+            on: g.id == c.guild_id,
             where:
               c.id in ^[follow.source_channel_id, follow.channel_id] and is_nil(c.deleted_at),
-            select: {c.id, c.nsfw}
+            select: {c.id, {g, c}}
         )
       )
 
-    case {nsfw[follow.source_channel_id], nsfw[follow.channel_id]} do
-      {_source, nil} -> false
-      {true, false} -> false
-      _ -> true
+    case {channels[follow.source_channel_id], channels[follow.channel_id]} do
+      {_source, nil} ->
+        false
+
+      {nil, _target} ->
+        true
+
+      {{source_guild, source}, {guild, target}} ->
+        source = %{
+          adult: Mature.adult?(source_guild, source),
+          warned: Mature.warned?(source_guild, source)
+        }
+
+        Mature.follow_rule(source, guild, target) == :ok
     end
   end
 
