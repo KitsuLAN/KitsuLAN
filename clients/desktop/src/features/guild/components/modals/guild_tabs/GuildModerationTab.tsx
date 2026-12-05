@@ -373,65 +373,68 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 							data-flx="guild.guild-tabs.guild-moderation-tab.controller"
 						/>
 					</div>
-					<div className={styles.section} data-flx="guild.guild-tabs.guild-moderation-tab.section--2">
-						<h3 className={styles.sectionTitle} data-flx="guild.guild-tabs.guild-moderation-tab.section-title--2">
-							<Trans>Content filtering</Trans>
-						</h3>
-						<p
-							className={styles.sectionDescription}
-							data-flx="guild.guild-tabs.guild-moderation-tab.section-description"
-						>
-							<Trans>
-								Automatically check images and videos for explicit content in channels not marked for mature content.
-							</Trans>
-						</p>
-						{isDiscoverable && (
+					{/* KitsuLAN: проверки картинок и видео у ядра нет (Р364) — раздел скрыт. */}
+					{KitsulanCapabilities.guildContentFilter && (
+						<div className={styles.section} data-flx="guild.guild-tabs.guild-moderation-tab.section--2">
+							<h3 className={styles.sectionTitle} data-flx="guild.guild-tabs.guild-moderation-tab.section-title--2">
+								<Trans>Content filtering</Trans>
+							</h3>
 							<p
 								className={styles.sectionDescription}
-								style={{fontStyle: 'italic'}}
-								data-flx="guild.guild-tabs.guild-moderation-tab.section-description--2"
+								data-flx="guild.guild-tabs.guild-moderation-tab.section-description"
 							>
 								<Trans>
-									Communities listed in Explore must check images and videos from all members. You can't change this
-									setting while your community is listed in Explore.
+									Automatically check images and videos for explicit content in channels not marked for mature content.
 								</Trans>
 							</p>
-						)}
-						<Controller
-							name="explicit_content_filter"
-							control={form.control}
-							render={({field}) => (
-								<RadioGroup
-									value={isDiscoverable ? GuildExplicitContentFilterTypes.ALL_MEMBERS : field.value}
-									onChange={field.onChange}
-									disabled={!canManageGuild || isDiscoverable}
-									options={[
-										{
-											value: GuildExplicitContentFilterTypes.DISABLED,
-											name: i18n._(EXPLICIT_CONTENT_FILTER_OFF_NAME_DESCRIPTOR),
-											desc: i18n._(EXPLICIT_CONTENT_FILTER_OFF_DESCRIPTION_DESCRIPTOR),
-										},
-										{
-											value: GuildExplicitContentFilterTypes.MEMBERS_WITHOUT_ROLES,
-											name: colorizeLabel(
-												i18n._(EXPLICIT_CONTENT_FILTER_MEMBERS_WITHOUT_ROLES_NAME_DESCRIPTOR),
-												'#f59e0b',
-											),
-											desc: i18n._(EXPLICIT_CONTENT_FILTER_MEMBERS_WITHOUT_ROLES_DESCRIPTION_DESCRIPTOR),
-										},
-										{
-											value: GuildExplicitContentFilterTypes.ALL_MEMBERS,
-											name: colorizeLabel(i18n._(EXPLICIT_CONTENT_FILTER_EVERYONE_NAME_DESCRIPTOR), '#ef4444'),
-											desc: i18n._(EXPLICIT_CONTENT_FILTER_EVERYONE_DESCRIPTION_DESCRIPTOR),
-										},
-									]}
-									aria-label={i18n._(EXPLICIT_CONTENT_FILTER_ARIA_DESCRIPTOR)}
-									data-flx="guild.guild-tabs.guild-moderation-tab.radio-group.change--2"
-								/>
+							{isDiscoverable && (
+								<p
+									className={styles.sectionDescription}
+									style={{fontStyle: 'italic'}}
+									data-flx="guild.guild-tabs.guild-moderation-tab.section-description--2"
+								>
+									<Trans>
+										Communities listed in Explore must check images and videos from all members. You can't change this
+										setting while your community is listed in Explore.
+									</Trans>
+								</p>
 							)}
-							data-flx="guild.guild-tabs.guild-moderation-tab.controller--2"
-						/>
-					</div>
+							<Controller
+								name="explicit_content_filter"
+								control={form.control}
+								render={({field}) => (
+									<RadioGroup
+										value={isDiscoverable ? GuildExplicitContentFilterTypes.ALL_MEMBERS : field.value}
+										onChange={field.onChange}
+										disabled={!canManageGuild || isDiscoverable}
+										options={[
+											{
+												value: GuildExplicitContentFilterTypes.DISABLED,
+												name: i18n._(EXPLICIT_CONTENT_FILTER_OFF_NAME_DESCRIPTOR),
+												desc: i18n._(EXPLICIT_CONTENT_FILTER_OFF_DESCRIPTION_DESCRIPTOR),
+											},
+											{
+												value: GuildExplicitContentFilterTypes.MEMBERS_WITHOUT_ROLES,
+												name: colorizeLabel(
+													i18n._(EXPLICIT_CONTENT_FILTER_MEMBERS_WITHOUT_ROLES_NAME_DESCRIPTOR),
+													'#f59e0b',
+												),
+												desc: i18n._(EXPLICIT_CONTENT_FILTER_MEMBERS_WITHOUT_ROLES_DESCRIPTION_DESCRIPTOR),
+											},
+											{
+												value: GuildExplicitContentFilterTypes.ALL_MEMBERS,
+												name: colorizeLabel(i18n._(EXPLICIT_CONTENT_FILTER_EVERYONE_NAME_DESCRIPTOR), '#ef4444'),
+												desc: i18n._(EXPLICIT_CONTENT_FILTER_EVERYONE_DESCRIPTION_DESCRIPTOR),
+											},
+										]}
+										aria-label={i18n._(EXPLICIT_CONTENT_FILTER_ARIA_DESCRIPTOR)}
+										data-flx="guild.guild-tabs.guild-moderation-tab.radio-group.change--2"
+									/>
+								)}
+								data-flx="guild.guild-tabs.guild-moderation-tab.controller--2"
+							/>
+						</div>
+					)}
 					<div className={styles.section} data-flx="guild.guild-tabs.guild-moderation-tab.section--3">
 						<h3 className={styles.sectionTitle} data-flx="guild.guild-tabs.guild-moderation-tab.section-title--3">
 							<Trans>Mature content & content warnings</Trans>
