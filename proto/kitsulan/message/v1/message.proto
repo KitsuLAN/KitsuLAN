@@ -308,6 +308,10 @@ enum MessageKind {
   MESSAGE_KIND_THREAD_MEMBER_REMOVED = 6;
   // Ветку переименовали: новое имя — `thread_notice.name`.
   MESSAGE_KIND_THREAD_RENAMED = 7;
+  // Участник вошёл в сообщество (паритет 2.3, Р364): в системном канале
+  // (`guild.v1.Guild.system_channel_id`), автор — вошедший. Текста нет;
+  // править нельзя, удалить — как обычное.
+  MESSAGE_KIND_MEMBER_JOINED = 8;
 }
 
 // Копия публикации новостного канала в канале-подписчике (Р359). Автора у

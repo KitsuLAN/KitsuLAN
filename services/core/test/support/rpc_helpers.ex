@@ -15,6 +15,16 @@ defmodule KitsulanWeb.RpcHelpers do
      conn: %{conn | remote_ip: {10, :rand.uniform(254), :rand.uniform(254), :rand.uniform(254)}}}
   end
 
+  @doc """
+  Сообщество без системного канала (Р364): вступление проходит молча, без «участник вошёл», — тесты считают
+  сообщения каналов. `token` — у кого `manage_guild`.
+  """
+  def quiet_joins(conn, guild_id, token) do
+    request = %Kitsulan.Guild.V1.UpdateGuildRequest{guild_id: guild_id, system_channel_id: 0}
+    {:ok, _} = call(conn, "kitsulan.guild.v1.GuildService", "UpdateGuild", request, token: token)
+    :ok
+  end
+
   @doc "Вызов команды; `opts` — `token:` и `headers:`."
   def call(conn, service, method, request, opts \\ []) do
     request_module = request.__struct__

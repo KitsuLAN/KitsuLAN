@@ -53,6 +53,7 @@ defmodule KitsulanWeb.Rpc.MessageFlowTest do
     {:ok, %{guild: guild}} =
       call(conn, "kitsulan.guild.v1.GuildService", "CreateGuild", create, token: owner)
 
+    :ok = quiet_joins(conn, guild.guild_id, owner)
     {:ok, state} = Guilds.state(guild.guild_id)
     channels = Map.new(state.channels, fn {id, c} -> {c.name, id} end)
     ctx = %{guild_id: guild.guild_id, channel_id: channels["общий"], voice_id: channels["Голос"]}

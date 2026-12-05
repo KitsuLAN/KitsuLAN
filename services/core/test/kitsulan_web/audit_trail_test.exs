@@ -20,6 +20,7 @@ defmodule KitsulanWeb.AuditTrailTest do
     Kitsulan.Guilds.Commands => [:check_name],
     Kitsulan.Messages.Commands => [
       :communicates,
+      :join_notice,
       :people,
       :releases_channel,
       :require_channel,
@@ -114,7 +115,9 @@ defmodule KitsulanWeb.AuditTrailTest do
         conn,
         @guilds,
         "UpdateGuild",
-        %G.UpdateGuildRequest{guild_id: ctx.guild_id, name: "Нора 2"}, token: ctx.owner)
+        %G.UpdateGuildRequest{guild_id: ctx.guild_id, name: "Нора 2"},
+        token: ctx.owner
+      )
 
     {:ok, %{channel: channel}} =
       call(
@@ -130,7 +133,9 @@ defmodule KitsulanWeb.AuditTrailTest do
         conn,
         @guilds,
         "CreateRole",
-        %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Стража"}, token: ctx.owner)
+        %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Стража"},
+        token: ctx.owner
+      )
 
     {:ok, _} =
       call(
@@ -203,7 +208,9 @@ defmodule KitsulanWeb.AuditTrailTest do
         conn,
         @guilds,
         "CreateRole",
-        %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Гость"}, token: ctx.owner)
+        %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Гость"},
+        token: ctx.owner
+      )
 
     until = System.os_time(:millisecond) + 60_000
 
@@ -264,7 +271,9 @@ defmodule KitsulanWeb.AuditTrailTest do
         conn,
         @guilds,
         "UnbanMember",
-        %G.UnbanMemberRequest{guild_id: ctx.guild_id, user_id: ctx.user_id}, token: ctx.owner)
+        %G.UnbanMemberRequest{guild_id: ctx.guild_id, user_id: ctx.user_id},
+        token: ctx.owner
+      )
 
     [unban, ban, kick, roles, timeout | _] = log(conn, ctx)
 

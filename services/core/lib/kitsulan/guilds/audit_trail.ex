@@ -118,7 +118,8 @@ defmodule Kitsulan.Guilds.AuditTrail do
 
   @guild_fields ~w(name description icon_blake3 banner_blake3 detached_banner splash_blake3 splash_card_alignment
                    embed_splash_blake3 default_notification_level invites_paused join_from_home owner_id heir_ids
-                   inherit_after_days)a
+                   inherit_after_days system_channel_id suppress_join_notices afk_channel_id afk_timeout_s
+                   hide_owner_crown)a
   @channel_fields ~w(name kind parent_id position topic nsfw slowmode_ms user_limit bitrate e2ee public_archive
                      voice_node_id default_auto_archive_minutes default_thread_slowmode_ms)a
   @role_fields ~w(name color position permissions hoist mentionable icon_blake3 unicode_emoji)a

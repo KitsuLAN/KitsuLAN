@@ -82,7 +82,20 @@ defmodule Kitsulan.Guilds do
           version: version
         })
 
-        insert_channels(guild_id, channels)
+        {ids, _positions} = insert_channels(guild_id, channels)
+
+        # Системный канал нового сообщества — первый текстовый или новостной, как у Fluxer (Р364).
+        guild =
+          case Enum.find(channels, &(&1.kind in [:text, :news])) do
+            nil ->
+              guild
+
+            %{index: index} ->
+              guild
+              |> Ecto.Changeset.change(system_channel_id: Map.fetch!(ids, index))
+              |> Repo.update!()
+          end
+
         {guild, version}
       end)
       |> case do

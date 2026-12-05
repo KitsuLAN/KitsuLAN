@@ -136,6 +136,7 @@ defmodule KitsulanWeb.Rpc.TorrentFlowTest do
         token: owner
       )
 
+    :ok = quiet_joins(conn, guild.guild_id, owner)
     {:ok, state} = Guilds.state(guild.guild_id)
     [channel_id] = Map.keys(state.channels)
 

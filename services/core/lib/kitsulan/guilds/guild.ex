@@ -46,6 +46,17 @@ defmodule Kitsulan.Guilds.Guild do
     field :embed_splash_width, :integer
     field :embed_splash_height, :integer
 
+    # Системный канал (паритет 2.3, Р364): текстовый или новостной, туда — «участник вошёл», если не выключено.
+    field :system_channel_id, :id
+    field :suppress_join_notices, :boolean, default: false
+
+    # AFK-канал — голосовой; переносит себя сам клиент, когда человек молчит дольше `afk_timeout_s`.
+    field :afk_channel_id, :id
+    field :afk_timeout_s, :integer, default: 300
+
+    # Корону владельца не показывать — только для клиента.
+    field :hide_owner_crown, :boolean, default: false
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec

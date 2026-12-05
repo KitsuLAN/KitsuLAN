@@ -102,6 +102,7 @@ defmodule Kitsulan.Messages.Commands do
          :ok <- ThreadCommands.writable(state, actor, channel_id),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <- not_release(message, "версия релиза не правится"),
+         :ok <- not_system(message),
          :ok <- Store.not_forward(message),
          :ok <-
            if(message.author_id == actor,
@@ -633,6 +634,32 @@ defmodule Kitsulan.Messages.Commands do
               do: {:error, Timeouts.error(state.members[actor].timeout_until_ms)},
               else: {:error, Error.new(:permission_denied, "нет права #{missing} в канале")}
         end
+    end
+  end
+
+  # Системные сообщения — подписка канала, ветки, «участник вошёл» (Р359, Р360, Р364) — не правятся: текста у них
+  # нет, автор лишь повод.
+  defp not_system(%{kind: kind}) when kind in [:default, :release], do: :ok
+
+  defp not_system(_message),
+    do: {:error, Error.new(:permission_denied, "системное сообщение не правится")}
+
+  @doc """
+  «Участник вошёл» (паритет 2.3, Р364) — в системный канал, если он есть и сообщения о входе не выключены.
+  `state` — уже с новым участником; ответ — события сообщения. Вызывает вступление в своей транзакции.
+  """
+  def join_notice(%State{guild: guild} = state, user_id) do
+    channel_id = guild.system_channel_id
+
+    if channel_id && not guild.suppress_join_notices && Map.has_key?(state.channels, channel_id) do
+      %{message: message, pts: pts} = Store.add_join_notice!(channel_id, guild.id, user_id)
+
+      [
+        {:message_created, message, pts, people(state, [message])},
+        {:read_states_changed, channel_id, %{user_id => ReadStates.read_up_to(message.id)}}
+      ]
+    else
+      []
     end
   end
 

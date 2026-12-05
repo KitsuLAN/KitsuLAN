@@ -20,7 +20,7 @@ import {
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
-import {GuildFeatures, GuildSplashCardAlignment} from '@fluxer/constants/src/GuildConstants';
+import {GuildFeatures, GuildSplashCardAlignment, SystemChannelFlags} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {type Guild, type Member, MemberSort, SplashCardAlignment} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import {ProfileImageKind} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -115,19 +115,45 @@ const DERIVED_FEATURES: ReadonlySet<string> = new Set([
 	GuildFeatures.AUDIO_BITRATE_384_KBPS,
 ]);
 
-function featuresOf(request: BridgeRequest, value: unknown): {invitesPaused: boolean; detachedBanner: boolean} {
+/** Функции Fluxer, которые сообщество включает само, → поле `UpdateGuild` ядра. */
+const TOGGLED_FEATURES = {
+	[GuildFeatures.INVITES_DISABLED]: 'invitesPaused',
+	[GuildFeatures.DETACHED_BANNER]: 'detachedBanner',
+	// Корона владельца (паритет 2.3, Р364).
+	[GuildFeatures.HIDE_OWNER_CROWN]: 'hideOwnerCrown',
+} as const;
+
+type ToggledFeatures = {[K in (typeof TOGGLED_FEATURES)[keyof typeof TOGGLED_FEATURES]]: boolean};
+
+function featuresOf(request: BridgeRequest, value: unknown): ToggledFeatures {
 	if (!Array.isArray(value)) throw invalidField(request, 'features');
-	const unknown = value.filter(
-		(feature) =>
-			feature !== GuildFeatures.INVITES_DISABLED &&
-			feature !== GuildFeatures.DETACHED_BANNER &&
-			!DERIVED_FEATURES.has(feature),
-	);
+	const unknown = value.filter((feature) => !(feature in TOGGLED_FEATURES) && !DERIVED_FEATURES.has(feature));
 	if (unknown.length > 0) throw notSupported(request, `функции сообщества ${unknown.join(', ')}`);
 	return {
 		invitesPaused: value.includes(GuildFeatures.INVITES_DISABLED),
 		detachedBanner: value.includes(GuildFeatures.DETACHED_BANNER),
+		hideOwnerCrown: value.includes(GuildFeatures.HIDE_OWNER_CROWN),
 	};
+}
+
+/** Канал настройки сообщества (Р364): `null` — убрать (0 у ядра). */
+function settingChannel(request: BridgeRequest, field: string): bigint {
+	const value = bodyOf(request)[field];
+	if (value === null) return 0n;
+	if (typeof value !== 'string') throw invalidField(request, field);
+	return snowflake(value);
+}
+
+/** Время до переноса в AFK-канал: целые секунды; пределы (60–3600) проверяет ядро. */
+function afkTimeout(request: BridgeRequest, value: unknown): number {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw invalidField(request, 'afk_timeout');
+	return value;
+}
+
+/** Флаги системного канала Fluxer: у ядра из них только «не сообщать о входе». */
+function systemChannelFlags(request: BridgeRequest, value: unknown): boolean {
+	if (typeof value !== 'number' || !Number.isInteger(value)) throw invalidField(request, 'system_channel_flags');
+	return (value & SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS) !== 0;
 }
 
 /** Выравнивание карточки на заставке: Fluxer → ядро. */
@@ -194,6 +220,11 @@ const GUILD_FIELDS = new Set([
 	'splash_card_alignment',
 	'default_message_notifications',
 	'features',
+	// Системный и AFK-канал (паритет 2.3, Р364).
+	'system_channel_id',
+	'system_channel_flags',
+	'afk_channel_id',
+	'afk_timeout',
 ]);
 const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable', 'icon', 'unicode_emoji']);
 
@@ -245,6 +276,12 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 						defaultNotificationLevel: defaultLevel(request, body.default_message_notifications),
 					}),
 					...('features' in body && featuresOf(request, body.features)),
+					...('system_channel_id' in body && {systemChannelId: settingChannel(request, 'system_channel_id')}),
+					...('system_channel_flags' in body && {
+						suppressJoinNotices: systemChannelFlags(request, body.system_channel_flags),
+					}),
+					...('afk_channel_id' in body && {afkChannelId: settingChannel(request, 'afk_channel_id')}),
+					...('afk_timeout' in body && {afkTimeoutS: afkTimeout(request, body.afk_timeout)}),
 				},
 				{signal: request.signal},
 			)

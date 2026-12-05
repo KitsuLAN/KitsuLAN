@@ -138,7 +138,13 @@ defmodule KitsulanWeb.Rpc.GuildService do
       splash_blake3: r.splash_blake3,
       embed_splash_blake3: r.embed_splash_blake3,
       detached_banner: r.detached_banner,
-      splash_card_alignment: splash_card_alignment(r.splash_card_alignment)
+      splash_card_alignment: splash_card_alignment(r.splash_card_alignment),
+      # Системный и AFK-канал, корона владельца (паритет 2.3, Р364).
+      system_channel_id: r.system_channel_id,
+      suppress_join_notices: r.suppress_join_notices,
+      afk_channel_id: r.afk_channel_id,
+      afk_timeout_s: r.afk_timeout_s,
+      hide_owner_crown: r.hide_owner_crown
     }
 
     with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do

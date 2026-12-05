@@ -26,6 +26,7 @@ defmodule Kitsulan.Message.V1.MessageKind do
   field :MESSAGE_KIND_THREAD_MEMBER_ADDED, 5
   field :MESSAGE_KIND_THREAD_MEMBER_REMOVED, 6
   field :MESSAGE_KIND_THREAD_RENAMED, 7
+  field :MESSAGE_KIND_MEMBER_JOINED, 8
 end
 
 defmodule Kitsulan.Message.V1.SearchScope do
