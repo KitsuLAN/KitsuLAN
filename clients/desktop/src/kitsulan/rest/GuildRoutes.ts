@@ -135,11 +135,13 @@ function defaultLevel(request: BridgeRequest, value: unknown): NotificationLevel
 
 /**
  * Функции Fluxer — он шлёт их набором целиком: у ядра из них пауза инвайтов (Р44) и отдельный баннер
- * (Р289). Баннер, заставку и битрейт голоса мост выставляет сам — их в наборе пропустить.
+ * (Р289). Баннер, заставку, свой адрес и битрейт голоса мост выставляет сам — их в наборе пропустить.
  */
 const DERIVED_FEATURES: ReadonlySet<string> = new Set([
 	GuildFeatures.BANNER,
 	GuildFeatures.INVITE_SPLASH,
+	// Свой адрес — у каждого сообщества (Р364); сам адрес — `PATCH /guilds/:id/vanity-url`.
+	GuildFeatures.VANITY_URL,
 	GuildFeatures.AUDIO_BITRATE_128_KBPS,
 	GuildFeatures.AUDIO_BITRATE_256_KBPS,
 	GuildFeatures.AUDIO_BITRATE_384_KBPS,
