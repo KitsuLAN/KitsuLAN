@@ -13,6 +13,7 @@ defmodule Kitsulan.Guilds do
 
   alias Kitsulan.Guilds.{
     Channel,
+    ChannelNames,
     Commands,
     Emojis,
     Guild,
@@ -432,6 +433,9 @@ defmodule Kitsulan.Guilds do
       with {:ok, name} <- Commands.check_name(channel.name, field <> ".name", 100),
            :ok <- check_initial_kind(channel.kind, field),
            :ok <- check_initial_parent(channel, planned, field) do
+        # Новое сообщество — без «гибких имён» (Р364).
+        name = ChannelNames.fit(%Guild{}, channel.kind, name)
+
         {:cont,
          {:ok,
           planned ++ [%{kind: channel.kind, name: name, parent: channel.parent, index: index}]}}

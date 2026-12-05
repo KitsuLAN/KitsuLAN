@@ -155,6 +155,11 @@ message Guild {
   uint32 afk_timeout_s = 25;
   // Не показывать корону владельца — только для клиента.
   bool hide_owner_crown = 26;
+  // «Гибкие имена» каналов (Р364). Выключены — ядро приводит имена текстовых
+  // и новостных каналов к виду Fluxer: строчные буквы, пробелы — `-`, без
+  // служебных символов; при выключении переименовывает и существующие (каждый
+  // — `ChannelUpdated`). У нового сообщества выключены.
+  bool flexible_channel_names = 27;
 }
 
 // Где карточка приглашения на заставке.
@@ -837,6 +842,7 @@ message UpdateGuildRequest {
   optional fixed64 afk_channel_id = 15;
   optional uint32 afk_timeout_s = 16;
   optional bool hide_owner_crown = 17;
+  optional bool flexible_channel_names = 18;
 }
 
 message UpdateGuildResponse {

@@ -116,6 +116,7 @@ const FEATURE_FLAGS: Readonly<Record<string, string>> = {
 	invites_paused: GuildFeatures.INVITES_DISABLED,
 	detached_banner: GuildFeatures.DETACHED_BANNER,
 	hide_owner_crown: GuildFeatures.HIDE_OWNER_CROWN,
+	flexible_channel_names: GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES,
 };
 
 function features(changes: ReadonlyArray<AuditChange>) {

@@ -57,6 +57,10 @@ defmodule Kitsulan.Guilds.Guild do
     # Корону владельца не показывать — только для клиента.
     field :hide_owner_crown, :boolean, default: false
 
+    # «Гибкие имена» каналов (`Kitsulan.Guilds.ChannelNames`): выключены — имена текстовых и новостных каналов
+    # по правилам Fluxer. Новое сообщество — без них; у прежних включены (миграция).
+    field :flexible_channel_names, :boolean, default: false
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec

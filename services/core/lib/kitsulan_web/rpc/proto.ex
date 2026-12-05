@@ -247,7 +247,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       suppress_join_notices: guild.suppress_join_notices,
       afk_channel_id: guild.afk_channel_id || 0,
       afk_timeout_s: guild.afk_timeout_s,
-      hide_owner_crown: guild.hide_owner_crown
+      hide_owner_crown: guild.hide_owner_crown,
+      flexible_channel_names: guild.flexible_channel_names
     }
   end
 

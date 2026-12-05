@@ -17,6 +17,7 @@ defmodule Kitsulan.Guilds.Commands do
   alias Kitsulan.Guilds.{
     Ban,
     Channel,
+    ChannelNames,
     Heirs,
     Images,
     Invite,
@@ -49,10 +50,31 @@ defmodule Kitsulan.Guilds.Commands do
       changes = changes ++ Images.changes(attrs)
       guild = state.guild |> Ecto.Changeset.change(changes) |> Repo.update!()
 
-      # Команда структуры — в транзакции: отпуск картинок (Р282, Р289) уходит вместе с записью.
+      # Команда структуры — в транзакции: отпуск картинок (Р282, Р289) и новые имена каналов уходят вместе с
+      # записью.
       Files.release_profile_images!(Images.released(state.guild, attrs))
-      {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}]}
+      {channels, renamed} = fit_channel_names(guild, state.channels)
+
+      {:ok, guild, %{state | guild: guild, channels: channels},
+       [{:guild_updated, guild} | Enum.map(renamed, &{:channel_updated, &1})]}
     end
+  end
+
+  # «Гибкие имена» выключили (Р364) — имена текстовых и новостных каналов по правилам, как у Fluxer.
+  defp fit_channel_names(%{flexible_channel_names: true}, channels), do: {channels, []}
+
+  defp fit_channel_names(guild, channels) do
+    renamed =
+      for {_id, %Channel{} = channel} <- channels,
+          name = ChannelNames.fit(guild, channel.kind, channel.name),
+          name != channel.name do
+        %{
+          Repo.update!(Ecto.Changeset.change(channel, name: name))
+          | overwrites: channel.overwrites
+        }
+      end
+
+    {Enum.reduce(renamed, channels, &Map.put(&2, &1.id, &1)), renamed}
   end
 
   @doc "Есть ли у участника право `manage_guild` — до загрузки значка (Р282)."
@@ -241,6 +263,7 @@ defmodule Kitsulan.Guilds.Commands do
          :ok <- below_limit(map_size(state.channels), @max_channels, :channel_limit),
          {:ok, name} <- check_name(attrs.name, "name", 100),
          :ok <- check_kind(attrs.kind),
+         name = ChannelNames.fit(state.guild, attrs.kind, name),
          :ok <- check_parent(state, attrs.kind, attrs.parent_id),
          {:ok, extra} <- new_channel_extras(attrs),
          :ok <- if(overwrites == [], do: :ok, else: require_guild(state, actor, :manage_roles)),
@@ -1595,6 +1618,9 @@ defmodule Kitsulan.Guilds.Commands do
       {:hide_owner_crown, hide}, {:ok, changes} ->
         {:cont, {:ok, [hide_owner_crown: hide] ++ changes}}
 
+      {:flexible_channel_names, flexible}, {:ok, changes} ->
+        {:cont, {:ok, [flexible_channel_names: flexible] ++ changes}}
+
       {:name, name}, {:ok, changes} ->
         case check_name(name, "name", 100) do
           {:ok, name} -> {:cont, {:ok, [name: name] ++ changes}}
@@ -1654,10 +1680,14 @@ defmodule Kitsulan.Guilds.Commands do
       {_key, nil}, acc ->
         {:cont, acc}
 
+      # Вид меняется только текстовый ↔ новостной — правила имени у обоих одни (Р364).
       {:name, name}, {:ok, changes} ->
         case check_name(name, "name", 100) do
-          {:ok, name} -> {:cont, {:ok, [name: name] ++ changes}}
-          error -> {:halt, error}
+          {:ok, name} ->
+            {:cont, {:ok, [name: ChannelNames.fit(state.guild, channel.kind, name)] ++ changes}}
+
+          error ->
+            {:halt, error}
         end
 
       {:topic, topic}, {:ok, changes} ->
