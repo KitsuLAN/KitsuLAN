@@ -13618,6 +13618,11 @@ msgstr "Введите порт от 1 до 65535."
 msgid "Enter a reason for the ban"
 msgstr "Укажите причину бана"
 
+#. Placeholder in the optional reason input in the kick-member modal. The reason is recorded in the activity log.
+#: src/features/moderation/components/modals/KickMemberModal.tsx
+msgid "Enter a reason for the kick"
+msgstr "Укажите причину исключения"
+
 #. Error under the "Site address" field in Settings > Themes when the text is not a valid https web address.
 #: src/features/theme_settings/components/TrustedSitesSettings.tsx
 msgid "Enter a site address like https://example.com."
