@@ -124,6 +124,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 			...(guild.detachedBanner ? [GuildFeatures.DETACHED_BANNER] : []),
 			...(guild.hideOwnerCrown ? [GuildFeatures.HIDE_OWNER_CROWN] : []),
 			...(guild.flexibleChannelNames ? [GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES] : []),
+			...(guild.memberDmsDisabled ? [GuildFeatures.MEMBER_DMS_DISABLED] : []),
 			...bitrateFeatures(),
 		],
 		// У Fluxer умолчание гильдии — только «всё» или «упоминания»; «ничего» — ближе ко второму.

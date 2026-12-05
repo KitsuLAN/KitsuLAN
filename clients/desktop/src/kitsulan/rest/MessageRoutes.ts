@@ -23,7 +23,7 @@ import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {MessageAttachmentFlags, MessageFlags, MessageReferenceTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
-import {ErrorCode} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
+import {ErrorCode, ErrorReason} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {
 	AddReactionRequestSchema,
 	AddReactionResponseSchema,
@@ -248,10 +248,12 @@ function forwardOf(request: BridgeRequest, reference: Reference) {
 
 /**
  * Личный канал: ядро отказывает, если общих гильдий нет или кто-то кого-то заблокировал, и не
- * говорит, что именно (Р50). Fluxer на этот код показывает «сообщение не доставлено».
+ * говорит, что именно (Р50). Fluxer на этот код показывает «сообщение не доставлено». Общие сообщества
+ * запретили личные сообщения (Р364) — своя причина, её код Fluxer ставит общий перевод ошибок.
  */
 function undelivered(request: BridgeRequest, target: ChannelTarget, error: unknown): unknown {
 	if (target.guildId !== 0n || !(error instanceof ConnectError) || error.code !== Code.PermissionDenied) return error;
+	if (kitsulanError(error)?.reason === ErrorReason.MEMBER_DMS_DISABLED) return error;
 	const code = APIErrorCodes.CANNOT_SEND_MESSAGES_TO_USER;
 	return fluxerError(request.method, request.path, 403, code, 'Сообщение не доставлено');
 }

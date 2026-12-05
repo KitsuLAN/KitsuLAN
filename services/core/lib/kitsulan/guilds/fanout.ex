@@ -310,6 +310,10 @@ defmodule Kitsulan.Guilds.Fanout do
   defp deliver({:guild_deleted, _} = e, guild_id, _user, _old, _new),
     do: {:guild_event, guild_id, e}
 
+  # Запрет личных сообщений (Р364): сессия пересчитает `can_send` личных каналов.
+  defp deliver(:direct_rules_changed = e, guild_id, _user, _old, _new),
+    do: {:guild_event, guild_id, e}
+
   defp deliver({kind, _} = e, guild_id, _user, _old, _new)
        when kind in [
               :guild_updated,

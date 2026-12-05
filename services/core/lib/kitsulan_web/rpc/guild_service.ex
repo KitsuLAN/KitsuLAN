@@ -150,7 +150,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
         r.verification_level && (Proto.verification_level(r.verification_level) || :unknown),
       nsfw: r.nsfw,
       content_warning: r.content_warning,
-      content_warning_text: r.content_warning_text
+      content_warning_text: r.content_warning_text,
+      member_dms_disabled: r.member_dms_disabled
     }
 
     with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do

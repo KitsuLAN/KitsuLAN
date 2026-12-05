@@ -134,6 +134,8 @@ const TOGGLED_FEATURES = {
 	// Корона владельца и «гибкие имена» каналов (паритет 2.3, Р364).
 	[GuildFeatures.HIDE_OWNER_CROWN]: 'hideOwnerCrown',
 	[GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES]: 'flexibleChannelNames',
+	// Запрет личных сообщений от участников (вкладка «Модерация», Р364).
+	[GuildFeatures.MEMBER_DMS_DISABLED]: 'memberDmsDisabled',
 } as const;
 
 type ToggledFeatures = {[K in (typeof TOGGLED_FEATURES)[keyof typeof TOGGLED_FEATURES]]: boolean};
@@ -147,6 +149,7 @@ function featuresOf(request: BridgeRequest, value: unknown): ToggledFeatures {
 		detachedBanner: value.includes(GuildFeatures.DETACHED_BANNER),
 		hideOwnerCrown: value.includes(GuildFeatures.HIDE_OWNER_CROWN),
 		flexibleChannelNames: value.includes(GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES),
+		memberDmsDisabled: value.includes(GuildFeatures.MEMBER_DMS_DISABLED),
 	};
 }
 

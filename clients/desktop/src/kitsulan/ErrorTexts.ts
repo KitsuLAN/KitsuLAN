@@ -173,6 +173,10 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		message: 'Announcements from a channel with a content warning can only go to a channel with a content warning or marked 18+.',
 		comment: 'Server error reason (KitsuLAN): following an announcement channel that shows a content warning needs a target that shows one too or is marked 18+.',
 	}),
+	[ErrorReason.MEMBER_DMS_DISABLED]: msg({
+		message: 'The communities you share have turned off direct messages between members.',
+		comment: 'Server error reason (KitsuLAN): every community the two people share turned off direct messages between members, so they cannot message or call each other.',
+	}),
 };
 
 const FILE_TOO_LARGE_DESCRIPTOR = msg({

@@ -245,6 +245,6 @@ defmodule Kitsulan.Direct.Call do
   defp deliverable(actor, peer_id) do
     if Direct.deliverable?(actor, peer_id),
       do: :ok,
-      else: {:error, Error.new(:permission_denied, "этому человеку позвонить нельзя")}
+      else: {:error, Direct.refusal(actor, peer_id, "этому человеку позвонить нельзя")}
   end
 end

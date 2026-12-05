@@ -72,6 +72,9 @@ defmodule Kitsulan.Guilds.Guild do
     field :content_warning, :boolean, default: false
     field :content_warning_text, :string, default: ""
 
+    # Личные сообщения от участников запрещены: для них сообщество не общее (`Kitsulan.Direct`).
+    field :member_dms_disabled, :boolean, default: false
+
     # Мягкое удаление (REVIEW_db.md § 7.3): сообщество уже недоступно, уборка
     # (Kitsulan.Janitor) стирает его порциями.
     field :deleted_at, :utc_datetime_usec
