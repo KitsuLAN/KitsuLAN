@@ -184,7 +184,11 @@ export const ChannelListContent = observer(({guild, scrollY, banner}: ChannelLis
 	// KitsuLAN: «скрывать» каналы NSFW (Р41) — их нет в списке.
 	const allChannels = Channels.getGuildChannels(guild.id);
 	const shownNsfw = nsfwDisplay();
-	const channels = useMemo(() => listedChannels(allChannels, shownNsfw), [allChannels, shownNsfw]);
+	const guildNsfw = guild.nsfw;
+	const channels = useMemo(
+		() => listedChannels(allChannels, {nsfw: guildNsfw}, shownNsfw),
+		[allChannels, guildNsfw, shownNsfw],
+	);
 	const location = useLocation();
 	const userGuildSettings = UserGuildSettings.getSettingsForScope(guild.id);
 	const isDraggingAnything = useDragLayer((monitor) => {

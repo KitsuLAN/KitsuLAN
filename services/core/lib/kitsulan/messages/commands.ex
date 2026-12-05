@@ -462,13 +462,13 @@ defmodule Kitsulan.Messages.Commands do
 
   @doc """
   Каналы сообщества, где человек ищет (`Kitsulan.Messages.Search`): с сообщениями, читаемые
-  (`view_channel` и `read_history`); каналы 18+ — только при `nsfw`.
+  (`view_channel` и `read_history`); каналы 18+ (и всё сообщество 18+, Р364) — только при `nsfw`.
   """
   def searchable_channels(%State{} = state, actor, nsfw) do
     ids =
       for {id, channel} <- state.channels,
           Kitsulan.Guilds.Channel.messages?(channel.kind),
-          nsfw or not channel.nsfw,
+          nsfw or not Kitsulan.Guilds.Mature.adult?(state.guild, channel),
           require_channel(state, actor, id, [:view_channel, :read_history]) == :ok,
           do: id
 

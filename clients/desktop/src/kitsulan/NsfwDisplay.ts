@@ -9,7 +9,8 @@ import {msg} from '@lingui/core/macro';
  * фильтре чувствительного содержимого для сообществ (`UserSettings.sensitiveContentGuildFilter`,
  * перевод — `gateway/translate/AccountSettings.ts`): SHOW — показать, канал открывается сразу; BLUR —
  * предупредить, перед первым открытием предупреждение Fluxer (`GuildMatureContentAgree`); BLOCK —
- * скрыть, канала нет в списке. Отметка NSFW — у самого канала, без наследования от категории.
+ * скрыть, канала нет в списке. Отметка NSFW — у самого канала или всего сообщества (Р364), без наследования от
+ * категории.
  */
 export type NsfwDisplay = 'show' | 'warn' | 'hide';
 
@@ -24,12 +25,17 @@ export function nsfwDisplay(): NsfwDisplay {
 	}
 }
 
-/** Каналы для списка сообщества: при «скрыть» — без NSFW. */
+/**
+ * Каналы для списка сообщества: при «скрыть» — без NSFW. Канал NSFW, если отмечен сам или отмечено всё сообщество
+ * (паритет 2.3, Р364).
+ */
 export function listedChannels<T extends {readonly nsfw: boolean}>(
 	channels: ReadonlyArray<T>,
+	guild: {readonly nsfw: boolean},
 	display: NsfwDisplay = nsfwDisplay(),
 ): ReadonlyArray<T> {
-	return display === 'hide' ? channels.filter((channel) => !channel.nsfw) : channels;
+	if (display !== 'hide') return channels;
+	return guild.nsfw ? [] : channels.filter((channel) => !channel.nsfw);
 }
 
 // Подписи строки настройки: смысл у KitsuLAN другой, чем у фильтра медиа Fluxer.

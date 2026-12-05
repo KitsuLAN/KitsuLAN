@@ -269,6 +269,10 @@ defmodule Kitsulan.Guild.V1.Guild do
     type: Kitsulan.Guild.V1.VerificationLevel,
     json_name: "verificationLevel",
     enum: true
+
+  field :nsfw, 29, type: :bool
+  field :content_warning, 30, type: :bool, json_name: "contentWarning"
+  field :content_warning_text, 31, type: :string, json_name: "contentWarningText"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -310,6 +314,8 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :voice_node, 15, type: :fixed64, json_name: "voiceNode"
   field :default_auto_archive_minutes, 16, type: :uint32, json_name: "defaultAutoArchiveMinutes"
   field :default_thread_slowmode_ms, 17, type: :uint32, json_name: "defaultThreadSlowmodeMs"
+  field :content_warning, 18, type: :bool, json_name: "contentWarning"
+  field :content_warning_text, 19, type: :string, json_name: "contentWarningText"
 end
 
 defmodule Kitsulan.Guild.V1.PublicArchive do
@@ -761,6 +767,14 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     type: Kitsulan.Guild.V1.VerificationLevel,
     json_name: "verificationLevel",
     enum: true
+
+  field :nsfw, 20, proto3_optional: true, type: :bool
+  field :content_warning, 21, proto3_optional: true, type: :bool, json_name: "contentWarning"
+
+  field :content_warning_text, 22,
+    proto3_optional: true,
+    type: :string,
+    json_name: "contentWarningText"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do
@@ -956,6 +970,13 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
     proto3_optional: true,
     type: :uint32,
     json_name: "defaultThreadSlowmodeMs"
+
+  field :content_warning, 17, proto3_optional: true, type: :bool, json_name: "contentWarning"
+
+  field :content_warning_text, 18,
+    proto3_optional: true,
+    type: :string,
+    json_name: "contentWarningText"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do

@@ -163,6 +163,14 @@ message Guild {
   // Уровень проверки: кто без ролей может писать в сообществе и его ветках.
   // Владелец и участники хоть с одной ролью — без проверки.
   VerificationLevel verification_level = 28;
+  // 18+ у всего сообщества: каждый его канал — 18+ (`Channel.nsfw` — отметка
+  // самого канала). От категории отметка не наследуется (Р41).
+  bool nsfw = 29;
+  // Предупреждение о содержимом перед каналами сообщества; у канала может быть
+  // своё (`Channel.content_warning`). Текст — до 200 символов, пусто — обычный
+  // текст клиента.
+  bool content_warning = 30;
+  string content_warning_text = 31;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -262,6 +270,12 @@ message Channel {
   // дня) и их медленный режим, как у Fluxer.
   uint32 default_auto_archive_minutes = 16;
   uint32 default_thread_slowmode_ms = 17;
+  // Текстовый, новостной и голосовой (Р364): своё предупреждение о
+  // содержимом; выключено — как у сообщества (`Guild.content_warning`).
+  // Новости канала с предупреждением приходят только в канал 18+ или с
+  // предупреждением.
+  bool content_warning = 18;
+  string content_warning_text = 19;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
   // только метаданные канала.
@@ -863,6 +877,10 @@ message UpdateGuildRequest {
   optional bool flexible_channel_names = 18;
   // Неизвестный уровень — INVALID_ARGUMENT у поля.
   optional VerificationLevel verification_level = 19;
+  optional bool nsfw = 20;
+  optional bool content_warning = 21;
+  // Края обрезаются; длиннее 200 символов — INVALID_ARGUMENT у поля.
+  optional string content_warning_text = 22;
 }
 
 message UpdateGuildResponse {
@@ -987,6 +1005,10 @@ message UpdateChannelRequest {
   // Только у текстового и новостного (Р360): умолчания новых веток.
   optional uint32 default_auto_archive_minutes = 15;
   optional uint32 default_thread_slowmode_ms = 16;
+  // Только у текстового, новостного и голосового (Р364); текст — до 200
+  // символов.
+  optional bool content_warning = 17;
+  optional string content_warning_text = 18;
 }
 
 message UpdateChannelResponse {

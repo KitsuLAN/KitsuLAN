@@ -12,7 +12,9 @@ import {userCard} from '@app/kitsulan/gateway/translate/User';
 import {hex, id} from '@app/kitsulan/rest/Convert';
 import {ChannelOverwriteTypes, ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {
+	ContentWarningLevel,
 	GuildFeatures,
+	GuildNSFWLevel,
 	GuildOperations,
 	GuildSplashCardAlignment,
 	type GuildSplashCardAlignmentValue,
@@ -108,6 +110,11 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		afk_channel_id: idOrNull(guild.afkChannelId),
 		afk_timeout: guild.afkTimeoutS,
 		verification_level: VERIFICATION_LEVELS[guild.verificationLevel] ?? GuildVerificationLevel.NONE,
+		// 18+ у всего сообщества и предупреждение о содержимом (Р364).
+		nsfw: guild.nsfw,
+		nsfw_level: guild.nsfw ? GuildNSFWLevel.AGE_RESTRICTED : GuildNSFWLevel.SAFE,
+		content_warning_level: guild.contentWarning ? ContentWarningLevel.CONTENT_WARNING : ContentWarningLevel.INHERIT,
+		content_warning_text: guild.contentWarningText || null,
 		// Пауза инвайтов (Р44) — у Fluxer и функция гильдии, и выключенная операция; предел битрейта
 		// голоса — тоже функция гильдии у Fluxer, у KitsuLAN он от инстанса (Р261, Д8).
 		features: [
@@ -170,10 +177,13 @@ export function guildChannel(
 		position: channel.position,
 		parent_id: idOrNull(channel.parentId),
 		permission_overwrites: inherited.map(overwrite),
-		// Отметка — у самого канала, без наследования от категории (Р41): у Fluxer это явное `nsfw_override`,
-		// по нему он и предупреждает.
+		// 18+ — отметка самого канала или всего сообщества (Р364), от категории не наследуется (Р41). Неотмеченный
+		// канал и категория у Fluxer «наследуют» — он смотрит на сообщество.
 		nsfw: channel.nsfw,
-		nsfw_override: channel.nsfw,
+		nsfw_override: channel.nsfw ? true : null,
+		// Своё предупреждение канала; нет — «наследовать», как у сообщества.
+		content_warning_level: channel.contentWarning ? ContentWarningLevel.CONTENT_WARNING : ContentWarningLevel.INHERIT,
+		content_warning_text: channel.contentWarningText || null,
 		rate_limit_per_user: Math.ceil(channel.slowmodeMs / 1000),
 		// Голосовой канал (Ш7, Р261): предел участников и битрейт — потолок микрофона (Р263); регион —
 		// узел звонков (Р341), `null` — «Автоматически».

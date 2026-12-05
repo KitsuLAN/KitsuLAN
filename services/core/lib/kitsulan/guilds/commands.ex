@@ -22,6 +22,7 @@ defmodule Kitsulan.Guilds.Commands do
     Images,
     Invite,
     Lobby,
+    Mature,
     Member,
     Overwrite,
     Permissions,
@@ -1622,6 +1623,19 @@ defmodule Kitsulan.Guilds.Commands do
       {:flexible_channel_names, flexible}, {:ok, changes} ->
         {:cont, {:ok, [flexible_channel_names: flexible] ++ changes}}
 
+      # 18+ и предупреждение у всего сообщества (Р364).
+      {:nsfw, nsfw}, {:ok, changes} ->
+        {:cont, {:ok, [nsfw: nsfw] ++ changes}}
+
+      {:content_warning, warning}, {:ok, changes} ->
+        {:cont, {:ok, [content_warning: warning] ++ changes}}
+
+      {:content_warning_text, text}, {:ok, changes} ->
+        case Mature.warning_text(text) do
+          {:ok, text} -> {:cont, {:ok, [content_warning_text: text] ++ changes}}
+          error -> {:halt, error}
+        end
+
       {:verification_level, level}, {:ok, changes} ->
         if level in Verification.levels(),
           do: {:cont, {:ok, [verification_level: level] ++ changes}},
@@ -1717,6 +1731,23 @@ defmodule Kitsulan.Guilds.Commands do
           do: {:cont, {:ok, [nsfw: nsfw] ++ changes}},
           else:
             {:halt, {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}}
+
+      # Своё предупреждение (Р364) — там же, где отметка 18+.
+      {key, value}, {:ok, changes} when key in [:content_warning, :content_warning_text] ->
+        cond do
+          not Channel.chat?(channel.kind) ->
+            {:halt,
+             {:error, Error.invalid(to_string(key), "только у текстового и голосового канала")}}
+
+          key == :content_warning ->
+            {:cont, {:ok, [content_warning: value] ++ changes}}
+
+          true ->
+            case Mature.warning_text(value) do
+              {:ok, text} -> {:cont, {:ok, [content_warning_text: text] ++ changes}}
+              error -> {:halt, error}
+            end
+        end
 
       # Медленный режим — у текстового и чата голосового (Р353); ноль («выключен») клиент шлёт и с другими
       # каналами.

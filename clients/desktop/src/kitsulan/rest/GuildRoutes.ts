@@ -6,7 +6,7 @@ import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {corePermissions, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember, guildProperties, role} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
-import {invalidField, notSupported, rejectUnknown} from '@app/kitsulan/rest/ChannelRoutes';
+import {contentWarningText, invalidField, notSupported, rejectUnknown} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {imageError, imageField} from '@app/kitsulan/rest/ImageFields';
 import {
@@ -21,6 +21,7 @@ import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {
+	ContentWarningLevel,
 	GuildFeatures,
 	GuildSplashCardAlignment,
 	GuildVerificationLevel,
@@ -183,6 +184,13 @@ function verificationLevel(request: BridgeRequest, value: unknown): Verification
 	return level;
 }
 
+/** Предупреждение о содержимом (Р364): «наследовать» Fluxer — выключено. */
+function contentWarning(request: BridgeRequest, value: unknown): boolean {
+	if (value === ContentWarningLevel.CONTENT_WARNING) return true;
+	if (value === ContentWarningLevel.INHERIT) return false;
+	throw invalidField(request, 'content_warning_level');
+}
+
 /** Выравнивание карточки на заставке: Fluxer → ядро. */
 function splashAlignment(request: BridgeRequest, value: unknown): SplashCardAlignment {
 	if (value === GuildSplashCardAlignment.CENTER) return SplashCardAlignment.CENTER;
@@ -254,6 +262,9 @@ const GUILD_FIELDS = new Set([
 	'afk_timeout',
 	// Вкладка «Модерация» (паритет 2.3, Р364).
 	'verification_level',
+	'nsfw',
+	'content_warning_level',
+	'content_warning_text',
 ]);
 const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable', 'icon', 'unicode_emoji']);
 
@@ -313,6 +324,13 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 					...('afk_timeout' in body && {afkTimeoutS: afkTimeout(request, body.afk_timeout)}),
 					...('verification_level' in body && {
 						verificationLevel: verificationLevel(request, body.verification_level),
+					}),
+					...('nsfw' in body && {nsfw: body.nsfw === true}),
+					...('content_warning_level' in body && {
+						contentWarning: contentWarning(request, body.content_warning_level),
+					}),
+					...('content_warning_text' in body && {
+						contentWarningText: contentWarningText(request, body.content_warning_text),
 					}),
 				},
 				{signal: request.signal},
