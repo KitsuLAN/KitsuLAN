@@ -134,6 +134,7 @@ defmodule Kitsulan.Guilds.State do
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
     timeouts = Kitsulan.Guilds.Timeouts.load(id)
+    second_factor = Kitsulan.Guilds.TwoFactor.holders(id)
 
     %__MODULE__{
       guild: guild,
@@ -154,7 +155,8 @@ defmodule Kitsulan.Guilds.State do
            %{
              &1
              | role_ids: Map.get(member_roles, &1.user_id, []),
-               timeout_until_ms: Map.get(timeouts, &1.user_id, 0)
+               timeout_until_ms: Map.get(timeouts, &1.user_id, 0),
+               second_factor: MapSet.member?(second_factor, &1.user_id)
            }}
         ),
       bans:

@@ -13,6 +13,7 @@ import {ChannelOverwriteTypes, ChannelTypes, WebhookTypes} from '@fluxer/constan
 import {
 	ContentWarningLevel,
 	GuildFeatures,
+	GuildMFALevel,
 	GuildSplashCardAlignment,
 	GuildVerificationLevel,
 	SystemChannelFlags,
@@ -125,6 +126,10 @@ const KEYS: Readonly<Record<string, readonly [string, Translate?]>> = {
 	],
 	// Свой адрес сообщества (Р364).
 	vanity_code: ['vanity_url_code'],
+	second_factor_required: [
+		'mfa_level',
+		(value) => (value === true ? GuildMFALevel.ELEVATED : GuildMFALevel.NONE),
+	],
 };
 
 function parse(json: string): Json | undefined {

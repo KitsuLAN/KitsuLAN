@@ -9,6 +9,7 @@ import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {contentWarningText, invalidField, notSupported, rejectUnknown} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {imageError, imageField} from '@app/kitsulan/rest/ImageFields';
+import {confirmation, confirmationError} from '@app/kitsulan/rest/PasskeyRoutes';
 import {
 	type BridgeGateway,
 	type BridgeRequest,
@@ -23,6 +24,7 @@ import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {
 	ContentWarningLevel,
 	GuildFeatures,
+	GuildMFALevel,
 	GuildSplashCardAlignment,
 	GuildVerificationLevel,
 	SystemChannelFlags,
@@ -94,6 +96,22 @@ const msFromSeconds = (value: unknown, endOfSecond: boolean): bigint =>
 	typeof value === 'number' && Number.isFinite(value) && value > 0
 		? BigInt(Math.floor(value)) * 1000n + (endOfSecond ? 999n : 0n)
 		: 0n;
+
+/**
+ * Требование второго фактора от модераторов (паритет 2.3, Р364) — своя команда ядра с подтверждением владельца:
+ * нет его — 403 `SUDO_MODE_REQUIRED`, Fluxer спросит пароль или ключ и повторит весь запрос.
+ */
+async function setSecondFactorRequired(request: BridgeRequest, guildId: bigint, level: unknown): Promise<void> {
+	if (level !== GuildMFALevel.NONE && level !== GuildMFALevel.ELEVATED) throw invalidField(request, 'mfa_level');
+	await request.api.guild
+		.setSecondFactorRequired(
+			{guildId, required: level === GuildMFALevel.ELEVATED, confirmation: confirmation(request)},
+			{signal: request.signal},
+		)
+		.catch((error: unknown) => {
+			throw confirmationError(request, error);
+		});
+}
 
 /** Без пароля — 403 `SUDO_MODE_REQUIRED`: Fluxer спросит пароль и повторит запрос с ним. */
 function passwordOf(request: BridgeRequest): string {
@@ -268,6 +286,12 @@ const GUILD_FIELDS = new Set([
 	'nsfw',
 	'content_warning_level',
 	'content_warning_text',
+	// Требование второго фактора (Р364) и подтверждение к нему из окна sudo Fluxer.
+	'mfa_level',
+	'password',
+	'mfa_method',
+	'webauthn_response',
+	'webauthn_challenge',
 ]);
 const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable', 'icon', 'unicode_emoji']);
 
@@ -299,6 +323,8 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		const body = bodyOf(request);
 		rejectUnknown(request, body, GUILD_FIELDS);
 		const guildId = guildIdOf(request);
+		// Fluxer шлёт `mfa_level`, только когда владелец его меняет.
+		if ('mfa_level' in body) await setSecondFactorRequired(request, guildId, body.mfa_level);
 		const icon = await imageField(request, 'icon', GUILD_IMAGES.icon, guildId);
 		const banner = await imageField(request, 'banner', GUILD_IMAGES.banner, guildId);
 		const splash = await imageField(request, 'splash', GUILD_IMAGES.splash, guildId);

@@ -21950,6 +21950,11 @@ msgstr "Темы пока не сохранены."
 msgid "No threads match"
 msgstr "Нет подходящих веток"
 
+#. Why a member lacks a permission (KitsuLAN): the community requires moderators to have two-factor authentication (an authenticator app or a passkey), and this member has neither.
+#: src/kitsulan/permissions/ExplainPermissionsModal.tsx
+msgid "No two-factor authentication: this community removes moderation permissions without it"
+msgstr "Нет двухфакторной аутентификации: без неё сообщество снимает права модерации"
+
 #. Short label in the unread channels content.
 #: src/features/app/components/floating/UnreadChannelsContent.tsx
 msgid "No unread messages"
@@ -32806,6 +32811,11 @@ msgstr "В этом сообществе писать можно через 5 м
 #: src/kitsulan/ErrorTexts.ts
 msgid "This community lets new members post 10 minutes after they join."
 msgstr "В этом сообществе новички пишут через 10 минут после вступления."
+
+#. Server error reason (KitsuLAN): the community requires moderators to have two-factor authentication (an authenticator app or a passkey), and the person has neither; also shown to an owner who tries to turn the requirement on without it.
+#: src/kitsulan/ErrorTexts.ts
+msgid "This community requires two-factor authentication for moderation. Turn on an authenticator app or add a passkey."
+msgstr "Сообщество требует двухфакторную аутентификацию для модерации. Включите приложение-аутентификатор или добавьте ключ доступа."
 
 #. Description text in the user profile shared popout.
 #: src/features/user/utils/UserMessageDescriptors.ts

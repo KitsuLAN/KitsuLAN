@@ -17,6 +17,7 @@ import {RadioGroup} from '@app/features/ui/radio_group/RadioGroup';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {CompactComboboxRow} from '@app/features/user/components/modals/tabs/components/CompactComboboxRow';
 import Users from '@app/features/user/state/Users';
+import {hasSecondFactor} from '@app/kitsulan/auth/SecondFactor';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {useRemoteFormReset} from '@app/lib/forms/RemoteFormReset';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -269,7 +270,8 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 		};
 	}, []);
 	if (!guild) return null;
-	const currentUserHas2FA = currentUser?.mfaEnabled ?? false;
+	// KitsuLAN: второй фактор — и ключ доступа (Р315), не только код из приложения.
+	const currentUserHas2FA = hasSecondFactor(currentUser);
 	const colorizeLabel = (label: string, color?: string) =>
 		color ? (
 			<span style={{color}} data-flx="guild.guild-tabs.guild-moderation-tab.colorize-label.span">

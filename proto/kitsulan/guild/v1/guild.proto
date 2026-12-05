@@ -178,6 +178,13 @@ message Guild {
   // латинские буквы, цифры и дефисы внутри, 2–32 символа, не похож на обычный
   // код. Пусто — нет. Задаёт `SetVanityCode`.
   string vanity_code = 33;
+  // Второй фактор от модераторов обязателен (Р364): у участника без кода из
+  // приложения и без ключа доступа (кроме владельца) сняты права модерации —
+  // исключать, банить, тайм-аут, администратор, управлять сообществом,
+  // каналами, ролями, сообщениями, ветками и вебхуками
+  // (`PERMISSION_SOURCE_SECOND_FACTOR_REQUIRED`). Задаёт
+  // `SetSecondFactorRequired`.
+  bool second_factor_required = 34;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -433,6 +440,15 @@ service GuildService {
   // Новый владелец видит гильдию с полными правами, прежний остаётся
   // участником со своими ролями. Все получают `GuildUpdated`.
   rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Требование второго фактора от модераторов (Р364, `Guild.second_factor_required`):
+  // только владелец, с подтверждением паролем или ключом; неверное —
+  // PERMISSION_DENIED с нарушением у `password` или `passkey`. Включить — только
+  // со своим вторым фактором, иначе FAILED_PRECONDITION,
+  // `ERROR_REASON_SECOND_FACTOR_REQUIRED`. Все получают `GuildUpdated` и
+  // разницу видимого: администратор без второго фактора больше не видит всё.
+  rpc SetSecondFactorRequired(SetSecondFactorRequiredRequest) returns (SetSecondFactorRequiredResponse) {
     option idempotency_level = IDEMPOTENT;
   }
   // Наследники и срок отсутствия (Р288, `Guild.heir_ids`) — только владелец.
@@ -775,6 +791,10 @@ enum PermissionSource {
   PERMISSION_SOURCE_NO_VIEW = 8;
   // На участнике тайм-аут (`Member.timeout_until_ms`): право общаться снято.
   PERMISSION_SOURCE_TIMED_OUT = 9;
+  // Сообщество требует второй фактор от модераторов
+  // (`Guild.second_factor_required`), а у участника его нет: право модерации
+  // снято.
+  PERMISSION_SOURCE_SECOND_FACTOR_REQUIRED = 10;
 }
 
 message PermissionVerdict {
@@ -941,6 +961,20 @@ message TransferOwnershipRequest {
 }
 
 message TransferOwnershipResponse {
+  Guild guild = 1;
+}
+
+message SetSecondFactorRequiredRequest {
+  fixed64 guild_id = 1;
+  bool required = 2;
+  // Подтверждение владельца: пароль или свой ключ (Ш5.5).
+  oneof confirmation {
+    string password = 3;
+    kitsulan.identity.v1.PasskeyAssertion passkey = 4;
+  }
+}
+
+message SetSecondFactorRequiredResponse {
   Guild guild = 1;
 }
 

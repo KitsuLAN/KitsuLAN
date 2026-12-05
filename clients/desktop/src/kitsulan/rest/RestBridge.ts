@@ -231,6 +231,8 @@ const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
 	[ErrorReason.FOLLOW_TARGET_NEEDS_WARNING]: APIErrorCodes.FOLLOW_TARGET_CONTENT_WARNING_REQUIRED,
 	// Личные сообщения от участников запрещены во всех общих сообществах (Р364).
 	[ErrorReason.MEMBER_DMS_DISABLED]: APIErrorCodes.COMMUNITY_MEMBER_DMS_DISABLED,
+	// Второй фактор от модераторов (Р364).
+	[ErrorReason.SECOND_FACTOR_REQUIRED]: APIErrorCodes.TWO_FACTOR_REQUIRED,
 };
 
 /** Ошибка ядра → ошибка Fluxer `{code, message, errors}`; уже готовую HttpError пропускает. */

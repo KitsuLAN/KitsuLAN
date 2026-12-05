@@ -30,6 +30,9 @@ defmodule Kitsulan.Guilds.Member do
 
     # Тайм-аут до (мс Unix), 0 — нет (паритет 2.2): из `member_timeouts`, `Kitsulan.Guilds.Timeouts`.
     field :timeout_until_ms, :integer, virtual: true, default: 0
+
+    # Есть ли второй фактор (Р364, `Kitsulan.Guilds.TwoFactor`): из `credentials`.
+    field :second_factor, :boolean, virtual: true, default: false
   end
 
   @doc "Участие пользователя в сообществах, кроме удалённых (`Guild.deleted_at`)."

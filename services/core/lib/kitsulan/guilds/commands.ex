@@ -29,6 +29,7 @@ defmodule Kitsulan.Guilds.Commands do
     Role,
     State,
     Timeouts,
+    TwoFactor,
     Vanity,
     Verification
   }
@@ -171,6 +172,52 @@ defmodule Kitsulan.Guilds.Commands do
       true ->
         guild = state.guild |> Ecto.Changeset.change(owner_id: user_id) |> Repo.update!()
         {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}, :permissions_changed]}
+    end
+  end
+
+  @doc """
+  Требование второго фактора от модераторов (Р364, `Kitsulan.Guilds.TwoFactor`) — только владелец; включить —
+  только со своим вторым фактором. Подтверждение паролем или ключом проверил вызывающий
+  (`Kitsulan.Guilds.set_second_factor_required/4`). Права меняются у всех: каждой сессии — разница видимого.
+  """
+  def set_second_factor_required(%State{} = state, actor, required) do
+    cond do
+      not Permissions.owner?(state, actor) ->
+        deny_or_hide(state, actor, "требование второго фактора меняет только владелец")
+
+      required == state.guild.second_factor_required ->
+        {:ok, state.guild, state, []}
+
+      required and not TwoFactor.has?(actor) ->
+        {:error,
+         Error.new(:failed_precondition, "сначала включите второй фактор себе",
+           reason: :second_factor_required
+         )}
+
+      true ->
+        guild =
+          state.guild |> Ecto.Changeset.change(second_factor_required: required) |> Repo.update!()
+
+        {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}, :permissions_changed]}
+    end
+  end
+
+  @doc """
+  Второй фактор человека появился или пропал (`Kitsulan.Guilds.second_factor_changed/1`): участник — с новой
+  отметкой; требует ли его сообщество — права меняются, каждой сессии разница видимого.
+  """
+  def second_factor_changed(%State{} = state, user_id, present) do
+    case Map.fetch(state.members, user_id) do
+      {:ok, %{second_factor: ^present}} ->
+        {:ok, :unchanged, state, []}
+
+      {:ok, member} ->
+        state = put_in(state.members[user_id], %{member | second_factor: present})
+        events = if state.guild.second_factor_required, do: [:permissions_changed], else: []
+        {:ok, :changed, state, events}
+
+      :error ->
+        {:ok, :unchanged, state, []}
     end
   end
 
@@ -1433,9 +1480,11 @@ defmodule Kitsulan.Guilds.Commands do
 
   defp require_guild(state, actor, permission) do
     with :ok <- require_member(state, actor) do
-      if Permissions.has?(Permissions.in_guild(state, actor), permission),
-        do: :ok,
-        else: {:error, Error.new(:permission_denied, "нет права #{permission}")}
+      cond do
+        Permissions.has?(Permissions.in_guild(state, actor), permission) -> :ok
+        Permissions.second_factor_masked?(state, actor, permission) -> {:error, TwoFactor.error()}
+        true -> {:error, Error.new(:permission_denied, "нет права #{permission}")}
+      end
     end
   end
 
@@ -2152,7 +2201,12 @@ defmodule Kitsulan.Guilds.Commands do
       })
 
     # Тайм-аут держится и после выхода (паритет 2.2): вернувшийся снова под ним.
-    %{member | role_ids: [], timeout_until_ms: Kitsulan.Guilds.Timeouts.of(guild_id, user_id)}
+    %{
+      member
+      | role_ids: [],
+        timeout_until_ms: Kitsulan.Guilds.Timeouts.of(guild_id, user_id),
+        second_factor: TwoFactor.has?(user_id)
+    }
   end
 
   defp member_query(member) do

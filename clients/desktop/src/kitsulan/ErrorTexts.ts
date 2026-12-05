@@ -181,6 +181,10 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		message: 'Vanity URL is taken by another community.',
 		comment: 'Server error reason (KitsuLAN): the custom invite link a community tried to set is already taken by another community on this server.',
 	}),
+	[ErrorReason.SECOND_FACTOR_REQUIRED]: msg({
+		message: 'This community requires two-factor authentication for moderation. Turn on an authenticator app or add a passkey.',
+		comment: 'Server error reason (KitsuLAN): the community requires moderators to have two-factor authentication (an authenticator app or a passkey), and the person has neither; also shown to an owner who tries to turn the requirement on without it.',
+	}),
 };
 
 const FILE_TOO_LARGE_DESCRIPTOR = msg({
