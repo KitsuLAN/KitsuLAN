@@ -18,7 +18,7 @@ defmodule Kitsulan.Messages.Commands do
 
   alias Kitsulan.{Error, Files, Instance, OfflineAction, Repo}
   alias Kitsulan.Files.Holds
-  alias Kitsulan.Guilds.{Permissions, State, Timeouts}
+  alias Kitsulan.Guilds.{Permissions, State, Timeouts, Verification}
   alias Kitsulan.Messages.{Attachments, Embeds, Mentions, ReadStates, Store, Torrents}
   alias Kitsulan.News.Commands, as: NewsCommands
   alias Kitsulan.News.Delivery
@@ -34,6 +34,7 @@ defmodule Kitsulan.Messages.Commands do
 
     with :ok <- chat_channel(state, actor, channel_id),
          :ok <- require_channel(state, actor, channel_id, needed),
+         :ok <- Verification.check(state, actor),
          {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
       # nonce — только эхо автору: так его окно узнаёт своё ожидающее сообщение.

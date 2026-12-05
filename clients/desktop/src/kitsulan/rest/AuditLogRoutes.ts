@@ -10,7 +10,12 @@ import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, type Route, route} from '@app/kitsulan/rest/RestBridge';
 import {ChannelOverwriteTypes, ChannelTypes, WebhookTypes} from '@fluxer/constants/src/ChannelConstants';
-import {GuildFeatures, GuildSplashCardAlignment, SystemChannelFlags} from '@fluxer/constants/src/GuildConstants';
+import {
+	GuildFeatures,
+	GuildSplashCardAlignment,
+	GuildVerificationLevel,
+	SystemChannelFlags,
+} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {
 	AuditAction,
@@ -52,6 +57,13 @@ const SPLASH_ALIGNMENTS: Readonly<Record<string, number>> = {
 	center: GuildSplashCardAlignment.CENTER,
 	left: GuildSplashCardAlignment.LEFT,
 	right: GuildSplashCardAlignment.RIGHT,
+};
+
+const VERIFICATION_LEVELS: Readonly<Record<string, number>> = {
+	none: GuildVerificationLevel.NONE,
+	low: GuildVerificationLevel.LOW,
+	medium: GuildVerificationLevel.MEDIUM,
+	high: GuildVerificationLevel.HIGH,
 };
 
 /** Уведомления по умолчанию: у Fluxer два уровня — как в переводе сообщества (`Guild.ts`). */
@@ -100,6 +112,10 @@ const KEYS: Readonly<Record<string, readonly [string, Translate?]>> = {
 		(value) => (typeof value === 'string' ? (SPLASH_ALIGNMENTS[value] ?? null) : value),
 	],
 	banned_at_ms: ['banned_at', msIso],
+	verification_level: [
+		'verification_level',
+		(value) => (typeof value === 'string' ? (VERIFICATION_LEVELS[value] ?? null) : value),
+	],
 };
 
 function parse(json: string): Json | undefined {

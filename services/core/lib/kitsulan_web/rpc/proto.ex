@@ -211,6 +211,16 @@ defmodule KitsulanWeb.Rpc.Proto do
   def notification_level(value), do: from_proto(@notification_levels, value)
   def overwrite_target(value), do: from_proto(@overwrite_targets, value)
 
+  @verification_levels %{
+    none: :VERIFICATION_LEVEL_NONE,
+    low: :VERIFICATION_LEVEL_LOW,
+    medium: :VERIFICATION_LEVEL_MEDIUM,
+    high: :VERIFICATION_LEVEL_HIGH
+  }
+
+  @doc "Уровень проверки из запроса; UNSPECIFIED и незнакомое — nil."
+  def verification_level(value), do: from_proto(@verification_levels, value)
+
   @splash_alignments %{
     center: :SPLASH_CARD_ALIGNMENT_CENTER,
     left: :SPLASH_CARD_ALIGNMENT_LEFT,
@@ -248,7 +258,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       afk_channel_id: guild.afk_channel_id || 0,
       afk_timeout_s: guild.afk_timeout_s,
       hide_owner_crown: guild.hide_owner_crown,
-      flexible_channel_names: guild.flexible_channel_names
+      flexible_channel_names: guild.flexible_channel_names,
+      verification_level: Map.fetch!(@verification_levels, guild.verification_level)
     }
   end
 

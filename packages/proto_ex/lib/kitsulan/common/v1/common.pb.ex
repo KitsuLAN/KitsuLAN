@@ -119,6 +119,8 @@ defmodule Kitsulan.Common.V1.ErrorReason do
   field :ERROR_REASON_STORAGE_UNAVAILABLE, 90
   field :ERROR_REASON_DISK_LOW, 91
   field :ERROR_REASON_TIMED_OUT, 100
+  field :ERROR_REASON_ACCOUNT_TOO_NEW, 101
+  field :ERROR_REASON_MEMBERSHIP_TOO_NEW, 102
 end
 
 defmodule Kitsulan.Common.V1.RateLimitScope do

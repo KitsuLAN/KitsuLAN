@@ -145,7 +145,9 @@ defmodule KitsulanWeb.Rpc.GuildService do
       afk_channel_id: r.afk_channel_id,
       afk_timeout_s: r.afk_timeout_s,
       hide_owner_crown: r.hide_owner_crown,
-      flexible_channel_names: r.flexible_channel_names
+      flexible_channel_names: r.flexible_channel_names,
+      verification_level:
+        r.verification_level && (Proto.verification_level(r.verification_level) || :unknown)
     }
 
     with {:ok, guild} <- Guilds.update_guild(r.guild_id, ctx.user.id, attrs) do

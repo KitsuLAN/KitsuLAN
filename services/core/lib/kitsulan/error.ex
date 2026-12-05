@@ -156,7 +156,9 @@ defmodule Kitsulan.Error do
     :storage_unavailable,
     :disk_low,
     # Права
-    :timed_out
+    :timed_out,
+    :account_too_new,
+    :membership_too_new
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

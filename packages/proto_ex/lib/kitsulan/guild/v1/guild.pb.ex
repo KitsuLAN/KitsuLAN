@@ -53,6 +53,26 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_VIEW_AUDIT_LOG, 35
 end
 
+defmodule Kitsulan.Guild.V1.VerificationLevel do
+  @moduledoc """
+  Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
+  `PERMISSION_DENIED` с `ERROR_REASON_ACCOUNT_TOO_NEW` или
+  `ERROR_REASON_MEMBERSHIP_TOO_NEW`.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.VerificationLevel",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :VERIFICATION_LEVEL_UNSPECIFIED, 0
+  field :VERIFICATION_LEVEL_NONE, 1
+  field :VERIFICATION_LEVEL_LOW, 2
+  field :VERIFICATION_LEVEL_MEDIUM, 3
+  field :VERIFICATION_LEVEL_HIGH, 4
+end
+
 defmodule Kitsulan.Guild.V1.SplashCardAlignment do
   @moduledoc """
   Где карточка приглашения на заставке.
@@ -244,6 +264,11 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :afk_timeout_s, 25, type: :uint32, json_name: "afkTimeoutS"
   field :hide_owner_crown, 26, type: :bool, json_name: "hideOwnerCrown"
   field :flexible_channel_names, 27, type: :bool, json_name: "flexibleChannelNames"
+
+  field :verification_level, 28,
+    type: Kitsulan.Guild.V1.VerificationLevel,
+    json_name: "verificationLevel",
+    enum: true
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -730,6 +755,12 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     proto3_optional: true,
     type: :bool,
     json_name: "flexibleChannelNames"
+
+  field :verification_level, 19,
+    proto3_optional: true,
+    type: Kitsulan.Guild.V1.VerificationLevel,
+    json_name: "verificationLevel",
+    enum: true
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do

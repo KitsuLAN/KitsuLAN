@@ -27,7 +27,8 @@ defmodule Kitsulan.Guilds.Commands do
     Permissions,
     Role,
     State,
-    Timeouts
+    Timeouts,
+    Verification
   }
 
   alias Kitsulan.Page.V1, as: P
@@ -1620,6 +1621,12 @@ defmodule Kitsulan.Guilds.Commands do
 
       {:flexible_channel_names, flexible}, {:ok, changes} ->
         {:cont, {:ok, [flexible_channel_names: flexible] ++ changes}}
+
+      {:verification_level, level}, {:ok, changes} ->
+        if level in Verification.levels(),
+          do: {:cont, {:ok, [verification_level: level] ++ changes}},
+          else:
+            {:halt, {:error, Error.invalid("verification_level", "неизвестный уровень проверки")}}
 
       {:name, name}, {:ok, changes} ->
         case check_name(name, "name", 100) do

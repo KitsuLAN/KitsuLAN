@@ -20,9 +20,20 @@ import {
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
-import {GuildFeatures, GuildSplashCardAlignment, SystemChannelFlags} from '@fluxer/constants/src/GuildConstants';
+import {
+	GuildFeatures,
+	GuildSplashCardAlignment,
+	GuildVerificationLevel,
+	SystemChannelFlags,
+} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
-import {type Guild, type Member, MemberSort, SplashCardAlignment} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
+import {
+	type Guild,
+	type Member,
+	MemberSort,
+	SplashCardAlignment,
+	VerificationLevel,
+} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import {ProfileImageKind} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {NotificationLevel} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
@@ -158,6 +169,20 @@ function systemChannelFlags(request: BridgeRequest, value: unknown): boolean {
 	return (value & SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS) !== 0;
 }
 
+/** Уровень проверки (паритет 2.3, Р364): Fluxer → ядро. */
+const VERIFICATION_LEVELS: Readonly<Record<number, VerificationLevel>> = {
+	[GuildVerificationLevel.NONE]: VerificationLevel.NONE,
+	[GuildVerificationLevel.LOW]: VerificationLevel.LOW,
+	[GuildVerificationLevel.MEDIUM]: VerificationLevel.MEDIUM,
+	[GuildVerificationLevel.HIGH]: VerificationLevel.HIGH,
+};
+
+function verificationLevel(request: BridgeRequest, value: unknown): VerificationLevel {
+	const level = typeof value === 'number' ? VERIFICATION_LEVELS[value] : undefined;
+	if (level === undefined) throw invalidField(request, 'verification_level');
+	return level;
+}
+
 /** Выравнивание карточки на заставке: Fluxer → ядро. */
 function splashAlignment(request: BridgeRequest, value: unknown): SplashCardAlignment {
 	if (value === GuildSplashCardAlignment.CENTER) return SplashCardAlignment.CENTER;
@@ -227,6 +252,8 @@ const GUILD_FIELDS = new Set([
 	'system_channel_flags',
 	'afk_channel_id',
 	'afk_timeout',
+	// Вкладка «Модерация» (паритет 2.3, Р364).
+	'verification_level',
 ]);
 const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable', 'icon', 'unicode_emoji']);
 
@@ -284,6 +311,9 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 					}),
 					...('afk_channel_id' in body && {afkChannelId: settingChannel(request, 'afk_channel_id')}),
 					...('afk_timeout' in body && {afkTimeoutS: afkTimeout(request, body.afk_timeout)}),
+					...('verification_level' in body && {
+						verificationLevel: verificationLevel(request, body.verification_level),
+					}),
 				},
 				{signal: request.signal},
 			)
