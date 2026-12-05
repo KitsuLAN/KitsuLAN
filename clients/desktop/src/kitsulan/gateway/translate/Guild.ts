@@ -16,6 +16,7 @@ import {
 	GuildOperations,
 	GuildSplashCardAlignment,
 	type GuildSplashCardAlignmentValue,
+	SystemChannelFlags,
 } from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import type {ChannelOverwrite, Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
@@ -89,7 +90,11 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		// Fluxer отличает гильдию по этому ключу (`Guild.isGuildInput`): он нужен и пустым.
 		vanity_url_code: null,
 		owner_id: id(guild.ownerId),
-		system_channel_id: null,
+		// Системный и AFK-канал (паритет 2.3, Р364). В AFK-канал клиент Fluxer переносит себя сам.
+		system_channel_id: idOrNull(guild.systemChannelId),
+		system_channel_flags: guild.suppressJoinNotices ? SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS : 0,
+		afk_channel_id: idOrNull(guild.afkChannelId),
+		afk_timeout: guild.afkTimeoutS,
 		// Пауза инвайтов (Р44) — у Fluxer и функция гильдии, и выключенная операция; предел битрейта
 		// голоса — тоже функция гильдии у Fluxer, у KitsuLAN он от инстанса (Р261, Д8).
 		features: [
@@ -97,6 +102,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 			GuildFeatures.BANNER,
 			GuildFeatures.INVITE_SPLASH,
 			...(guild.detachedBanner ? [GuildFeatures.DETACHED_BANNER] : []),
+			...(guild.hideOwnerCrown ? [GuildFeatures.HIDE_OWNER_CROWN] : []),
 			...bitrateFeatures(),
 		],
 		// У Fluxer умолчание гильдии — только «всё» или «упоминания»; «ничего» — ближе ко второму.

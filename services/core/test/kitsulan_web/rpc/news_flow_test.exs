@@ -148,6 +148,7 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
         token: token
       )
 
+    :ok = quiet_joins(conn, guild.guild_id, token)
     {:ok, state} = Guilds.state(guild.guild_id)
     by_name = Map.new(state.channels, fn {id, c} -> {c.name, id} end)
     {guild.guild_id, Enum.map(channels, &by_name[&1])}

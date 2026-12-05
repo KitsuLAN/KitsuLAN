@@ -241,7 +241,13 @@ defmodule KitsulanWeb.Rpc.Proto do
       splash_card_alignment: Map.fetch!(@splash_alignments, guild.splash_card_alignment),
       embed_splash_blake3: guild.embed_splash_blake3 || "",
       embed_splash_width: guild.embed_splash_width || 0,
-      embed_splash_height: guild.embed_splash_height || 0
+      embed_splash_height: guild.embed_splash_height || 0,
+      # Системный и AFK-канал, корона владельца (паритет 2.3, Р364).
+      system_channel_id: guild.system_channel_id || 0,
+      suppress_join_notices: guild.suppress_join_notices,
+      afk_channel_id: guild.afk_channel_id || 0,
+      afk_timeout_s: guild.afk_timeout_s,
+      hide_owner_crown: guild.hide_owner_crown
     }
   end
 
@@ -669,6 +675,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp message_kind(:thread_member_added), do: :MESSAGE_KIND_THREAD_MEMBER_ADDED
   defp message_kind(:thread_member_removed), do: :MESSAGE_KIND_THREAD_MEMBER_REMOVED
   defp message_kind(:thread_renamed), do: :MESSAGE_KIND_THREAD_RENAMED
+  defp message_kind(:member_joined), do: :MESSAGE_KIND_MEMBER_JOINED
   defp message_kind(_kind), do: :MESSAGE_KIND_UNSPECIFIED
 
   defp call_info(%{kind: :call} = message) do

@@ -141,6 +141,20 @@ message Guild {
   bytes embed_splash_blake3 = 19;
   uint32 embed_splash_width = 20;
   uint32 embed_splash_height = 21;
+  // Системный канал (паритет 2.3, Р364): текстовый или новостной канал
+  // сообщества, 0 — нет. Туда ядро пишет «участник вошёл»
+  // (`message.v1.MessageKind.MEMBER_JOINED`), если `suppress_join_notices`
+  // выключен. У нового сообщества — первый текстовый или новостной канал.
+  // Удалили канал — 0.
+  fixed64 system_channel_id = 22;
+  bool suppress_join_notices = 23;
+  // AFK-канал — голосовой канал сообщества, 0 — нет. Переносит себя сам
+  // клиент: человек в голосе сообщества молчит и не трогает устройство
+  // дольше `afk_timeout_s` (60–3600 с). Удалили канал — 0.
+  fixed64 afk_channel_id = 24;
+  uint32 afk_timeout_s = 25;
+  // Не показывать корону владельца — только для клиента.
+  bool hide_owner_crown = 26;
 }
 
 // Где карточка приглашения на заставке.
@@ -815,6 +829,14 @@ message UpdateGuildRequest {
   optional bytes embed_splash_blake3 = 10;
   optional bool detached_banner = 11;
   optional SplashCardAlignment splash_card_alignment = 12;
+  // Системный и AFK-канал (Р364): 0 — убрать; канал не того вида или не
+  // этого сообщества — INVALID_ARGUMENT у поля. Время до переноса — от 60 до
+  // 3600 с.
+  optional fixed64 system_channel_id = 13;
+  optional bool suppress_join_notices = 14;
+  optional fixed64 afk_channel_id = 15;
+  optional uint32 afk_timeout_s = 16;
+  optional bool hide_owner_crown = 17;
 }
 
 message UpdateGuildResponse {

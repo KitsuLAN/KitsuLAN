@@ -238,6 +238,11 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :embed_splash_blake3, 19, type: :bytes, json_name: "embedSplashBlake3"
   field :embed_splash_width, 20, type: :uint32, json_name: "embedSplashWidth"
   field :embed_splash_height, 21, type: :uint32, json_name: "embedSplashHeight"
+  field :system_channel_id, 22, type: :fixed64, json_name: "systemChannelId"
+  field :suppress_join_notices, 23, type: :bool, json_name: "suppressJoinNotices"
+  field :afk_channel_id, 24, type: :fixed64, json_name: "afkChannelId"
+  field :afk_timeout_s, 25, type: :uint32, json_name: "afkTimeoutS"
+  field :hide_owner_crown, 26, type: :bool, json_name: "hideOwnerCrown"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -705,6 +710,20 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     type: Kitsulan.Guild.V1.SplashCardAlignment,
     json_name: "splashCardAlignment",
     enum: true
+
+  field :system_channel_id, 13,
+    proto3_optional: true,
+    type: :fixed64,
+    json_name: "systemChannelId"
+
+  field :suppress_join_notices, 14,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "suppressJoinNotices"
+
+  field :afk_channel_id, 15, proto3_optional: true, type: :fixed64, json_name: "afkChannelId"
+  field :afk_timeout_s, 16, proto3_optional: true, type: :uint32, json_name: "afkTimeoutS"
+  field :hide_owner_crown, 17, proto3_optional: true, type: :bool, json_name: "hideOwnerCrown"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do

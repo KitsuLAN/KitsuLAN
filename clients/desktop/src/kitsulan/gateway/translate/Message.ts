@@ -328,6 +328,9 @@ function messageType(message: Message): number {
 			return MessageTypes.RECIPIENT_REMOVE;
 		case MessageKind.THREAD_RENAMED:
 			return MessageTypes.CHANNEL_NAME_CHANGE;
+		// Участник вошёл (паритет 2.3, Р364): Fluxer рисует приветствие по автору.
+		case MessageKind.MEMBER_JOINED:
+			return MessageTypes.USER_JOIN;
 		default:
 			return message.replyTo !== undefined ? MessageTypes.REPLY : MessageTypes.DEFAULT;
 	}

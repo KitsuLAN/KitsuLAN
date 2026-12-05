@@ -10,7 +10,7 @@ import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, type Route, route} from '@app/kitsulan/rest/RestBridge';
 import {ChannelOverwriteTypes, ChannelTypes, WebhookTypes} from '@fluxer/constants/src/ChannelConstants';
-import {GuildFeatures, GuildSplashCardAlignment} from '@fluxer/constants/src/GuildConstants';
+import {GuildFeatures, GuildSplashCardAlignment, SystemChannelFlags} from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {
 	AuditAction,
@@ -63,6 +63,13 @@ const KEYS: Readonly<Record<string, readonly [string, Translate?]>> = {
 	parent_id: ['parent_id', idValue],
 	owner_id: ['owner_id', idValue],
 	system_channel_id: ['system_channel_id', idValue],
+	// Системный и AFK-канал (паритет 2.3, Р364).
+	suppress_join_notices: [
+		'system_channel_flags',
+		(value) => (value === true ? SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS : 0),
+	],
+	afk_channel_id: ['afk_channel_id', idValue],
+	afk_timeout_s: ['afk_timeout'],
 	channel_id: ['channel_id', idValue],
 	creator_id: ['creator_id', idValue],
 	moderator_id: ['moderator_id', idValue],
@@ -108,6 +115,7 @@ function parse(json: string): Json | undefined {
 const FEATURE_FLAGS: Readonly<Record<string, string>> = {
 	invites_paused: GuildFeatures.INVITES_DISABLED,
 	detached_banner: GuildFeatures.DETACHED_BANNER,
+	hide_owner_crown: GuildFeatures.HIDE_OWNER_CROWN,
 };
 
 function features(changes: ReadonlyArray<AuditChange>) {

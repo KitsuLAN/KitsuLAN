@@ -31,6 +31,7 @@ defmodule Kitsulan.Guilds.Commands do
 
   alias Kitsulan.Page.V1, as: P
   alias Kitsulan.Identity.User
+  alias Kitsulan.Messages.Commands, as: MessageCommands
   alias Kitsulan.Messages.Stream
 
   @image_keys Kitsulan.Guilds.Images.keys()
@@ -44,7 +45,7 @@ defmodule Kitsulan.Guilds.Commands do
 
   def update_guild(%State{} = state, actor, attrs) do
     with :ok <- require_guild(state, actor, :manage_guild),
-         {:ok, changes} <- guild_changes(attrs) do
+         {:ok, changes} <- guild_changes(state, attrs) do
       changes = changes ++ Images.changes(attrs)
       guild = state.guild |> Ecto.Changeset.change(changes) |> Repo.update!()
 
@@ -458,7 +459,24 @@ defmodule Kitsulan.Guilds.Commands do
           {id, if(c.parent_id == channel.id, do: %{c | parent_id: nil}, else: c)}
         end)
 
-      {:ok, :deleted, %{state | channels: channels}, [{:channel_deleted, channel.id}]}
+      {guild, guild_events} = release_channel_refs(state.guild, channel.id)
+
+      {:ok, :deleted, %{state | channels: channels, guild: guild},
+       [{:channel_deleted, channel.id}] ++ guild_events}
+    end
+  end
+
+  # Удалён системный или AFK-канал (Р364): место в настройках сообщества освобождается.
+  defp release_channel_refs(guild, channel_id) do
+    refs = [system_channel_id: guild.system_channel_id, afk_channel_id: guild.afk_channel_id]
+
+    case for({key, ^channel_id} <- refs, do: {key, nil}) do
+      [] ->
+        {guild, []}
+
+      changes ->
+        guild = guild |> Ecto.Changeset.change(changes) |> Repo.update!()
+        {guild, [{:guild_updated, guild}]}
     end
   end
 
@@ -1250,10 +1268,11 @@ defmodule Kitsulan.Guilds.Commands do
   # Новый участник: членство — в одной транзакции с `also` (трата инвайта), затем
   # события вступления. Общее для инвайта и главной.
   defp admit(state, user_id, also, temporary \\ false) do
-    member =
+    {member, notice} =
       Repo.transaction(fn ->
         also.()
-        insert_member!(state.guild.id, user_id, temporary)
+        member = insert_member!(state.guild.id, user_id, temporary)
+        {member, MessageCommands.join_notice(put_in(state.members[user_id], member), user_id)}
       end)
       |> elem(1)
 
@@ -1261,7 +1280,7 @@ defmodule Kitsulan.Guilds.Commands do
      [
        {:member_added, member, Repo.get!(User, user_id)},
        {:account_version, user_id, member.version}
-     ]}
+     ] ++ notice}
   end
 
   @doc """
@@ -1279,8 +1298,11 @@ defmodule Kitsulan.Guilds.Commands do
       |> Repo.transaction()
       |> case do
         {:ok, %{member: member, user: user} = steps} ->
-          {:ok, steps, put_in(state.members[member.user_id], member),
-           [{:member_added, member, user}, {:account_version, user.id, member.version}]}
+          state = put_in(state.members[member.user_id], member)
+
+          {:ok, steps, state,
+           [{:member_added, member, user}, {:account_version, user.id, member.version}] ++
+             MessageCommands.join_notice(state, user.id)}
 
         {:error, step, reason, _} ->
           {:error, Kitsulan.Identity.account_error(step, reason)}
@@ -1542,10 +1564,36 @@ defmodule Kitsulan.Guilds.Commands do
 
   # --- Изменения ---
 
-  defp guild_changes(attrs) do
+  defp guild_changes(state, attrs) do
     Enum.reduce_while(attrs, {:ok, []}, fn
       {_key, nil}, acc ->
         {:cont, acc}
+
+      # Системный и AFK-канал (паритет 2.3, Р364): 0 — убрать.
+      {:system_channel_id, channel_id}, {:ok, changes} ->
+        case channel_ref(state, channel_id, [:text, :news], "system_channel_id") do
+          {:ok, id} -> {:cont, {:ok, [system_channel_id: id] ++ changes}}
+          error -> {:halt, error}
+        end
+
+      {:afk_channel_id, channel_id}, {:ok, changes} ->
+        case channel_ref(state, channel_id, [:voice], "afk_channel_id") do
+          {:ok, id} -> {:cont, {:ok, [afk_channel_id: id] ++ changes}}
+          error -> {:halt, error}
+        end
+
+      {:afk_timeout_s, seconds}, {:ok, changes} when seconds in 60..3600 ->
+        {:cont, {:ok, [afk_timeout_s: seconds] ++ changes}}
+
+      {:afk_timeout_s, _seconds}, _acc ->
+        {:halt,
+         {:error, Error.invalid("afk_timeout_s", "время до переноса: от 60 до 3600 секунд")}}
+
+      {:suppress_join_notices, suppress}, {:ok, changes} ->
+        {:cont, {:ok, [suppress_join_notices: suppress] ++ changes}}
+
+      {:hide_owner_crown, hide}, {:ok, changes} ->
+        {:cont, {:ok, [hide_owner_crown: hide] ++ changes}}
 
       {:name, name}, {:ok, changes} ->
         case check_name(name, "name", 100) do
@@ -1582,6 +1630,24 @@ defmodule Kitsulan.Guilds.Commands do
          {:error, Error.invalid("default_notification_level", "неизвестный уровень уведомлений")}}
     end)
   end
+
+  # Канал сообщества нужного вида для его настроек; 0 — нет канала.
+  defp channel_ref(_state, 0, _kinds, _field), do: {:ok, nil}
+
+  defp channel_ref(state, channel_id, kinds, field) do
+    if Map.get(state.channels, channel_id, %{kind: nil}).kind in kinds,
+      do: {:ok, channel_id},
+      else:
+        {:error,
+         Error.invalid(
+           field,
+           "нужен #{Enum.map_join(kinds, " или ", &channel_kind_name/1)} канал этого сообщества"
+         )}
+  end
+
+  defp channel_kind_name(:text), do: "текстовый"
+  defp channel_kind_name(:news), do: "новостной"
+  defp channel_kind_name(:voice), do: "голосовой"
 
   defp channel_changes(state, actor, channel, attrs) do
     Enum.reduce_while(attrs, {:ok, []}, fn

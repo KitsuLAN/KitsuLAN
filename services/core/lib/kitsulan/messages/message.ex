@@ -59,7 +59,9 @@ defmodule Kitsulan.Messages.Message do
         thread_created: 4,
         thread_member_added: 5,
         thread_member_removed: 6,
-        thread_renamed: 7
+        thread_renamed: 7,
+        # Участник вошёл в сообщество (паритет 2.3, Р364): в системном канале, автор — вошедший.
+        member_joined: 8
       ],
       default: :default
 

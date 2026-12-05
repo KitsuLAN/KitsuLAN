@@ -453,6 +453,28 @@ defmodule Kitsulan.Messages.Store do
     %{message: message, pts: pts}
   end
 
+  @doc """
+  «Участник вошёл» (паритет 2.3, Р364) — в системном канале сообщества функцией `add_join_notice`: автор —
+  вошедший, текста нет; ему — прочитано.
+  """
+  @spec add_join_notice!(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+          %{message: Message.t(), pts: pos_integer()}
+  def add_join_notice!(channel_id, guild_id, user_id) do
+    candidate = Snowflake.next_id()
+
+    %{rows: [[id, pts, _at]]} =
+      Repo.query!("SELECT * FROM add_join_notice($1, $2, $3, $4)", [
+        channel_id,
+        guild_id,
+        user_id,
+        candidate
+      ])
+
+    if id != candidate, do: Snowflake.advance_past(id)
+    {:ok, message} = fetch(channel_id, id)
+    %{message: message, pts: pts}
+  end
+
   @doc "Упоминание ролей в ветке добавило в неё не всех (Р360) — отметка у только что отправленного."
   @spec mark_thread_roles_capped!(Message.t()) :: Message.t()
   def mark_thread_roles_capped!(%Message{} = message) do

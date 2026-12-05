@@ -104,6 +104,9 @@ defmodule KitsulanWeb.GatewayHelpers do
     {:ok, state} = Guilds.state(guild.guild_id)
     channels = Map.new(state.channels, fn {id, c} -> {c.name, id} end)
 
+    # Мир — без системного канала (Р364): тесты считают сообщения «общего» без «лиса вошла».
+    :ok = quiet_joins(conn, guild.guild_id, owner)
+
     hide = %G.SetPermissionOverwriteRequest{
       guild_id: guild.guild_id,
       channel_id: channels["тайный"],
