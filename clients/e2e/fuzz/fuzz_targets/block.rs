@@ -33,5 +33,16 @@ fuzz_target!(|data: &[u8]| {
         ) {
             let _ = call.apply_block(&server_block, &mut rng, common::NOW);
         }
+        // То же поверх постквантового нулевого блока (Р366).
+        let _ = fx.pq_server.clone().try_apply_block(data);
+        if let Ok(mut call) = Call::create(
+            3,
+            fx.keys[2].clone(),
+            &fx.pq_zero_block_server,
+            &mut rng,
+            common::NOW,
+        ) {
+            let _ = call.apply_block(&server_block, &mut rng, common::NOW);
+        }
     }
 });

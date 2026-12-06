@@ -123,6 +123,20 @@ defmodule KitsulanWeb.VoiceE2ETest do
     assert {owner, %{reason: :VOICE_REJECT_REASON_E2E_REQUIRED}} =
              next_ephemeral(owner, :voice_rejected)
 
+    # Клиент до Р366 (участник версии 1, без ключа ML-KEM) не входит: звонок откатился бы к одной
+    # классике.
+    {:ok, classical} =
+      Native.client_join_block(
+        Native.client_new_classical(ctx.owner_id, "старый барсук"),
+        nil,
+        nil
+      )
+
+    owner = join(owner, 0, dm, classical)
+
+    assert {owner, %{reason: :VOICE_REJECT_REASON_E2E_REQUIRED}} =
+             next_ephemeral(owner, :voice_rejected)
+
     # Первый — нулевым блоком, второй — «вхожу сам» поверх него.
     {:ok, zero} = Native.client_join_block(badger, nil, nil)
     {owner, owner_server} = enter(owner, port, 0, dm, badger, zero)

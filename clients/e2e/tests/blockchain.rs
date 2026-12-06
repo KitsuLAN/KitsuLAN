@@ -37,6 +37,7 @@ fn make_shared_key(user_ids: &[i64]) -> Arc<GroupSharedKey> {
         encrypted_shared_key: b"dummy".to_vec(),
         dest_user_id: user_ids.to_vec(),
         dest_header: vec![b"??".to_vec(); user_ids.len()],
+        dest_kem_ciphertext: Vec::new(),
     })
 }
 
@@ -397,6 +398,7 @@ fn group_state_changes() {
             encrypted_shared_key: b"dummy".to_vec(),
             dest_user_id: ids,
             dest_header: vec![b"??".to_vec(); headers],
+            dest_kem_ciphertext: Vec::new(),
         })
     };
     // Invalid: общий ключ — разное число участников и заголовков; повтор; чужой участник.

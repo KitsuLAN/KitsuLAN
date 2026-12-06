@@ -41,6 +41,7 @@ const CLIENT_CORE: BindgenCrate = BindgenCrate {
 };
 
 /// Первый замер 02.12.2026 — 273 КиБ, 129 КиБ в gzip (таблицы Ed25519 для подписи каждого пакета).
+/// С ML-KEM-768 (Р366, 06.12.2026) — 350 КиБ, 151 КиБ в gzip.
 const E2E: BindgenCrate = BindgenCrate {
     dir: "../e2e/wasm",
     artifact: "kitsulan_e2e_wasm",

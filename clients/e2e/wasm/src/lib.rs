@@ -9,6 +9,9 @@
 //!
 //! Случайность — `crypto.getRandomValues`, время — `performance.now()`: оба есть и в окне, и в
 //! воркере; часы у каждого свои, и каждый объект живёт в одном из них.
+//!
+//! Ключ звонка раздаётся гибридно (Р366): участник входит с ключом ML-KEM-768, и в звонок, где
+//! ключ группы раздан одной классикой, клиент не входит.
 
 #![cfg(target_arch = "wasm32")]
 
@@ -31,8 +34,6 @@ extern "C" {
 
 /// Права участника и не-участников — «добавлять и убирать» (правила ядра, `Kitsulan.Voice.E2E`).
 const PERMISSIONS: i32 = 3;
-/// Версия участника: с 1 ключ эпохи привязан к хешу блока.
-const VERSION: i32 = 1;
 /// Участник эпохи для воркера: user_id (8, LE), флаги (4), версия (4), открытый ключ (32).
 const PARTICIPANT_BYTES: usize = 48;
 
@@ -75,13 +76,10 @@ impl CallSession {
         }
     }
 
+    /// Свой участник: версия 2 — ключ ML-KEM из ключа на звонок под его подписью; ключ эпохи
+    /// привязан к хешу блока, как с версии 1.
     fn participant(&self) -> GroupParticipant {
-        GroupParticipant {
-            user_id: self.user_id,
-            flags: PERMISSIONS,
-            public_key: self.key.public_key(),
-            version: VERSION,
-        }
+        GroupParticipant::post_quantum(self.user_id, PERMISSIONS, &self.key)
     }
 
     fn call(&mut self) -> Result<&mut Call, JsError> {
@@ -113,6 +111,7 @@ impl CallSession {
         let server = from_local_to_server(own_block.to_vec()).map_err(js)?;
         let call =
             Call::create(self.user_id, self.key.clone(), &server, &mut JsRng, now()).map_err(js)?;
+        require_post_quantum(&call)?;
         self.call = Some(call);
         Ok(())
     }
@@ -134,12 +133,17 @@ impl CallSession {
             .unwrap_or(-1)
     }
 
-    /// Блок журнала от ядра (серверный формат). Ошибка ломает звонок навсегда, как в tde2e.
+    /// Блок журнала от ядра (серверный формат). Ошибка ломает звонок навсегда, как в tde2e; звонок,
+    /// ставший классическим, — тоже.
     #[wasm_bindgen(js_name = applyBlock)]
     pub fn apply_block(&mut self, block: &[u8]) -> Result<(), JsError> {
-        self.call()?
-            .apply_block(block, &mut JsRng, now())
-            .map_err(js)
+        let call = self.call()?;
+        call.apply_block(block, &mut JsRng, now()).map_err(js)?;
+        if let Err(err) = require_post_quantum(call) {
+            self.call = None;
+            return Err(err);
+        }
+        Ok(())
     }
 
     /// Рассылка сверки от ядра (серверный формат). Ошибка звонок не ломает.
@@ -237,6 +241,16 @@ impl CallSession {
     }
 }
 
+/// Ключ группы раздан гибридно (Р366). Крейт не даёт постквантовой группе стать классической, а
+/// свой участник всегда постквантовый, так что это последняя преграда, а не основная.
+fn require_post_quantum(call: &Call) -> Result<(), JsError> {
+    if call.get_group_state().map_err(js)?.is_post_quantum() {
+        Ok(())
+    } else {
+        Err(JsError::new("call key is not post-quantum"))
+    }
+}
+
 /// Эпоха звонка для воркера.
 #[wasm_bindgen(getter_with_clone)]
 pub struct Epoch {
@@ -289,6 +303,8 @@ impl FrameCrypto {
                 flags: i32::from_le_bytes(int(8..12)),
                 version: i32::from_le_bytes(int(12..16)),
                 public_key: PublicKey::from_slice(&chunk[16..48]).map_err(js)?,
+                // Воркеру ключи ML-KEM не нужны: он только подписывает и проверяет пакеты.
+                kem: None,
             });
         }
         let group = Arc::new(GroupState {

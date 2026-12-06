@@ -59,6 +59,11 @@ Aliaksei Levin, Arseny Smirnov 2014–2026, Boost Software License 1.0 — её 
   тесты `e2e.cpp` → `tests/`. `interop/harness.cpp` связывается с самим tde2e и сверяет обе
   реализации (`interop/README.md`).
 
+Своё поверх переноса (Р366) — постквантовая раздача ключа звонка: `src/kem.rs` и участник с ключом
+ML-KEM-768 и общий ключ с шифртекстами ML-KEM в `src/blockchain.rs` и `src/call.rs`. Такие блоки
+tde2e не разберёт; классические группы остаются байт в байт как у C++. ML-KEM и SHA3 — крейты
+libcrux (Cryspen, Apache-2.0).
+
 ## Сторонние ресурсы
 
 - Шрифты — изменённые версии IBM Plex и Noto Sans Bengali, SIL Open Font License 1.1:

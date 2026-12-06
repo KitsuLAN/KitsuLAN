@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Часть переноса tde2e (tdlib, © Aliaksei Levin, Arseny Smirnov 2014–2026, Boost Software License
 // 1.0): детерминированная «тряска» входов от сети — блоков, рассылок и пакетов. Ничто не должно
-// паниковать; то же, что цели фаззинга в fuzz/, но без libFuzzer.
+// паниковать; то же, что цели фаззинга в fuzz/, но без libFuzzer. Блоки — и классические, и
+// постквантовые (Р366): с ключами ML-KEM и их шифртекстами.
 
 use std::sync::Arc;
 
 use kitsulan_e2e::{
     Block, Call, CallParticipant, CallState, CallVerificationChain, ClientBlockchain,
-    DeterministicRng, GroupBroadcast, PrivateKey, Rng, ServerBlockchain, Timestamp,
-    from_local_to_server, from_server_to_local,
+    DeterministicRng, GroupBroadcast, GroupParticipant, GroupState, PrivateKey, Rng,
+    ServerBlockchain, Timestamp, from_local_to_server, from_server_to_local,
 };
 
 fn next_u32(rng: &mut DeterministicRng) -> u32 {
@@ -83,9 +84,29 @@ fn fixture(rng: &mut DeterministicRng) -> Fixture {
         a.encrypt(3, &[7u8; 100], 10, rng, now).unwrap(),
     ];
     b.decrypt(1, 3, &packets[1], now).unwrap();
+
+    // Тот же состав постквантовым: нулевой блок и смена состава.
+    let pq_group = Arc::new(GroupState {
+        participants: keys
+            .iter()
+            .enumerate()
+            .map(|(i, key)| GroupParticipant::post_quantum(i as i64 + 1, 3, key))
+            .collect(),
+        external_permissions: 3,
+    });
+    let pq_zero = Call::create_zero_block(&keys[0], pq_group.clone(), rng).unwrap();
+    let pq_call = Call::create(
+        1,
+        keys[0].clone(),
+        &from_local_to_server(pq_zero.clone()).unwrap(),
+        rng,
+        now,
+    )
+    .unwrap();
+    let pq_next = pq_call.build_change_state(pq_group, rng).unwrap();
     Fixture {
         keys,
-        blocks: vec![zero, next],
+        blocks: vec![zero, next, pq_zero, pq_next],
         broadcasts,
         packets,
     }
@@ -104,7 +125,7 @@ fn mutated_inputs_never_panic() {
 
     let mut accepted_blocks = 0;
     for iteration in 0..3000 {
-        let block = &fx.blocks[iteration % 2];
+        let block = &fx.blocks[iteration % fx.blocks.len()];
         let bad = mutate(&mut rng, block);
         if let Ok(parsed) = Block::from_tl_serialized(&bad) {
             // Разобранное снова сериализуется без паники.

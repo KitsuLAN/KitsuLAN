@@ -3,6 +3,9 @@
 // td/e2e/Call.{h,cpp}; типы CallState/CallParticipant/CallVerification* и перевод состояния
 // звонка в состояние группы — из td/e2e/e2e_api.{h,cpp}.
 //
+// KitsuLAN (Р366): в постквантовой группе заголовок участника шифруется гибридным секретом —
+// X25519 эфемерного ключа, как в tde2e, и инкапсуляция ML-KEM к ключу участника (`kem`).
+//
 // Звонок: цепочка участников (блоки приходят от сервера), общий ключ, пересоздаваемый при каждом
 // входе и выходе, шифрование пакетов с подписью отправителя и проверка из 4 эмодзи через
 // обязательство и раскрытие случайных чисел.
@@ -14,10 +17,11 @@ use zeroize::Zeroizing;
 
 use crate::blockchain::{
     Blockchain, Change, ClientBlockchain, GroupBroadcast, GroupParticipant, GroupSharedKey,
-    GroupState, flags, from_server_to_local, tl_id,
+    GroupState, State, flags, from_server_to_local, tl_id,
 };
 use crate::crypto::{hmac_sha512, sha256};
 use crate::error::{Error, ErrorCode, Result};
+use crate::kem;
 use crate::keys::{PrivateKey, PublicKey, Signature};
 use crate::message_encryption::{decrypt_data, decrypt_header, encrypt_data, encrypt_header};
 use crate::mnemonic::generate_verification_words;
@@ -41,6 +45,7 @@ impl CallParticipant {
             flags: flags::ADD_USERS | flags::REMOVE_USERS,
             public_key: self.public_key,
             version: 0,
+            kem: None,
         }
     }
 }
@@ -65,6 +70,7 @@ impl CallState {
                     flags: p.permissions & 3,
                     public_key: p.public_key,
                     version: 0,
+                    kem: None,
                 })
                 .collect(),
             external_permissions: flags::ADD_USERS | flags::REMOVE_USERS,
@@ -859,21 +865,36 @@ impl Call {
     }
 
     /// Изменения для нового состава: состав и новый общий ключ, зашифрованный для каждого
-    /// участника через одноразовый ключ и X25519 с эфемерным ключом.
+    /// участника через одноразовый ключ и X25519 с эфемерным ключом; в постквантовой группе
+    /// (Р366) секрет заголовка — ещё и от инкапсуляции ML-KEM к ключу участника.
     pub fn make_changes_for_new_state(
         group_state: Arc<GroupState>,
         rng: &mut dyn Rng,
     ) -> Result<Vec<Change>> {
         let e_private_key = PrivateKey::generate(rng);
+        let ek = e_private_key.public_key();
         let group_shared_key = Zeroizing::new(random_array::<32>(rng));
         let one_time_secret = Zeroizing::new(random_array::<32>(rng));
         let encrypted_group_shared_key =
             encrypt_data(&group_shared_key[..], &one_time_secret[..], &[], rng)?.data;
 
-        let mut dest_user_id = Vec::with_capacity(group_state.participants.len());
-        let mut dest_header = Vec::with_capacity(group_state.participants.len());
+        let post_quantum = group_state.is_post_quantum();
+        if post_quantum {
+            // Ключ ML-KEM не того размера — ошибка состава, как при проверке блока, а не
+            // инкапсуляции.
+            State::validate_group_state(&group_state)?;
+        }
+        let count = group_state.participants.len();
+        let mut dest_user_id = Vec::with_capacity(count);
+        let mut dest_header = Vec::with_capacity(count);
+        let mut dest_kem_ciphertext = Vec::with_capacity(if post_quantum { count } else { 0 });
         for participant in &group_state.participants {
-            let shared_key = e_private_key.compute_shared_secret(&participant.public_key)?;
+            let mut shared_key = e_private_key.compute_shared_secret(&participant.public_key)?;
+            if let (true, Some(participant_kem)) = (post_quantum, &participant.kem) {
+                let (ciphertext, kem_secret) = kem::encapsulate(&participant_kem.public_key, rng)?;
+                shared_key = kem::combine(&kem_secret, &shared_key, &ek, &participant.public_key);
+                dest_kem_ciphertext.push(ciphertext);
+            }
             dest_user_id.push(participant.user_id);
             let header = encrypt_header(
                 &one_time_secret[..],
@@ -883,10 +904,11 @@ impl Call {
             dest_header.push(header.to_vec());
         }
         let shared_key = GroupSharedKey {
-            ek: e_private_key.public_key(),
+            ek,
             encrypted_shared_key: encrypted_group_shared_key,
             dest_user_id,
             dest_header,
+            dest_kem_ciphertext,
         };
         Ok(vec![
             Change::SetGroupState(group_state),
@@ -974,6 +996,7 @@ impl Call {
 
     fn decrypt_shared_key(&self) -> Result<Zeroizing<Vec<u8>>> {
         let shared = self.blockchain.get_group_shared_key();
+        let post_quantum = self.blockchain.get_group_state().is_post_quantum();
         for (i, user_id) in shared.dest_user_id.iter().enumerate() {
             if *user_id != self.user_id {
                 continue;
@@ -982,7 +1005,20 @@ impl Call {
                 .dest_header
                 .get(i)
                 .ok_or_else(|| Error::plain("Missing header in group_shared_key"))?;
-            let secret = self.private_key.compute_shared_secret(&shared.ek)?;
+            let mut secret = self.private_key.compute_shared_secret(&shared.ek)?;
+            if post_quantum {
+                let ciphertext = shared
+                    .dest_kem_ciphertext
+                    .get(i)
+                    .ok_or_else(|| Error::plain("Missing KEM ciphertext in group_shared_key"))?;
+                let kem_secret = kem::decapsulate(&self.private_key, ciphertext)?;
+                secret = kem::combine(
+                    &kem_secret,
+                    &secret,
+                    &shared.ek,
+                    &self.private_key.public_key(),
+                );
+            }
             let one_time_secret =
                 decrypt_header(header, &shared.encrypted_shared_key, &secret[..])?;
             let decrypted = decrypt_data(&shared.encrypted_shared_key, &one_time_secret[..], &[])?;
