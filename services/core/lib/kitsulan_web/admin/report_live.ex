@@ -238,7 +238,15 @@ defmodule KitsulanWeb.Admin.ReportLive do
                 ]}
               >
                 <div class="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-                  <.author users={evidence["users"] || %{}} id={message["author_id"]} />
+                  <.author :if={message["author_id"]} users={evidence["users"] || %{}} id={message["author_id"]} />
+                  <span :if={is_nil(message["author_id"]) and is_nil(message["crosspost"])}>—</span>
+                  <.badge :if={message["crosspost"]}>
+                    {t(:report_message_crosspost,
+                      guild: message["crosspost"]["guild_name"],
+                      channel: message["crosspost"]["channel_name"]
+                    )}
+                  </.badge>
+                  <span :if={message["crosspost"]["source_deleted"]}>{t(:report_message_source_gone)}</span>
                   <span>{when_text(div(message["created_at_ms"], 1000))}</span>
                   <span :if={message["edited_at"]}>{t(:report_message_edited)}</span>
                   <span :if={message["reply_to_id"]}>{t(:report_message_reply, id: message["reply_to_id"])}</span>
@@ -248,9 +256,7 @@ defmodule KitsulanWeb.Admin.ReportLive do
                     {t(:report_message_gone)}
                   </.badge>
                 </div>
-                <p :if={message["content"] not in [nil, ""]} class="mt-1 whitespace-pre-wrap wrap-anywhere text-neutral-900">
-                  {message["content"]}
-                </p>
+                <.message_text :if={message["content"] not in [nil, ""]} text={message["content"]} />
                 <ul :if={files_of(message) != []} class="mt-1 flex flex-col gap-1">
                   <li :for={{label, file} <- files_of(message)}>
                     <.evidence_file file={file} urls={@urls} label={label} />
@@ -332,6 +338,12 @@ defmodule KitsulanWeb.Admin.ReportLive do
     <span :if={is_nil(@users[@id])} class="text-neutral-500">{t(:report_no_account, id: @id)}</span>
     """
   end
+
+  # Текст сообщения — как написан: переносы строк сохраняются, лишних пробелов шаблона нет.
+  attr :text, :string, required: true
+
+  defp message_text(assigns),
+    do: ~H|<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-neutral-900">{@text}</p>|
 
   # Автор сообщения из снимка: ник, отображаемое имя или имя пользователя — как было тогда.
   attr :users, :map, required: true

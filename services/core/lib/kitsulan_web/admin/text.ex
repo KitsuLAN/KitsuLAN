@@ -654,6 +654,8 @@ defmodule KitsulanWeb.Admin.Text do
     report_message_edited: "изменено",
     report_message_reply: "ответ на %{id}",
     report_message_forward: "пересланное",
+    report_message_crosspost: "публикация из «%{guild}» · #%{channel}",
+    report_message_source_gone: "исходное удалено",
     report_message_embeds: "превью ссылок: %{count}",
     report_message_stickers: "стикеров: %{count}",
     report_file_open: "Открыть",
