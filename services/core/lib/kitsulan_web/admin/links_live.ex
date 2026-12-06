@@ -65,7 +65,7 @@ defmodule KitsulanWeb.Admin.LinksLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:links} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:links} flash={@flash}>
       <.page_header title={t(:links_title)} description={t(:links_intro)} />
 
       <.section_card id="link-settings" title={t(:links_settings_title)} description={t(:links_settings_intro)}>

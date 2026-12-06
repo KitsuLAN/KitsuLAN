@@ -5,7 +5,8 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   @moduledoc """
   «Настройки» панели администратора (Р298): сервер (имя, регистрация, срок журнала изменений —
   `Kitsulan.Instance.update_settings/2`), администрирование (сроки устройств и журнала, сброс доступа,
-  обязательный код из приложения — `Kitsulan.Admin.set_setting/3`), потолки голоса и видео (Р323) и
+  обязательный код из приложения — `Kitsulan.Admin.set_setting/3`), жалобы (Р365: срок решённых,
+  адрес правил для форм), потолки голоса и видео (Р323) и
   приглашения на инстанс: создать
   (код — один раз), список, отозвать. Визитка — в редакторе главной в клиенте. Каждое изменение —
   в журнал инстанса с пометкой «панель».
@@ -17,6 +18,8 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   alias Kitsulan.Instance.Settings
 
   @admin_settings ~w(device_ttl_days audit_log_days admin_recovery admin_totp_required)
+  # Жалобы (Р365): срок решённых и адрес правил для форм.
+  @report_settings ~w(report_retention_days rules_url)
   # Голос и видео (Р323): в форме битрейты — кбит/с и Мбит/с, в настройках — бит/с.
   @voice_settings %{
     "max_voice_bitrate" => 1_000,
@@ -69,6 +72,9 @@ defmodule KitsulanWeb.Admin.SettingsLive do
 
   def handle_event("save_admin", params, socket),
     do: save_settings(socket, @admin_settings, params, fn _name, raw -> raw end)
+
+  def handle_event("save_reports", params, socket),
+    do: save_settings(socket, @report_settings, params, fn _name, raw -> raw end)
 
   def handle_event("save_voice", params, socket) do
     save_settings(socket, Map.keys(@voice_settings), params, fn name, raw ->
@@ -159,7 +165,7 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:settings} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:settings} flash={@flash}>
       <.page_header title={t(:settings_title)} description={t(:settings_intro)} />
 
       <div class="grid gap-4 lg:grid-cols-2">
@@ -242,6 +248,29 @@ defmodule KitsulanWeb.Admin.SettingsLive do
             >
               {t(:admin_totp_self_warning)}
             </p>
+            <div><.button type="submit" variant={:primary}>{t(:save)}</.button></div>
+          </form>
+        </.section_card>
+
+        <.section_card id="report-settings" title={t(:report_settings_title)}>
+          <form id="reports-form" phx-submit="save_reports" class="flex flex-col gap-4">
+            <.form_field
+              name="report_retention_days"
+              type="number"
+              label={t(:report_retention_days)}
+              value={@admin_settings["report_retention_days"]}
+              hint={t(:report_retention_days_hint)}
+              min="1"
+              max="3650"
+            />
+            <.form_field
+              name="rules_url"
+              type="url"
+              label={t(:rules_url)}
+              value={@admin_settings["rules_url"]}
+              hint={t(:rules_url_hint)}
+              maxlength="512"
+            />
             <div><.button type="submit" variant={:primary}>{t(:save)}</.button></div>
           </form>
         </.section_card>

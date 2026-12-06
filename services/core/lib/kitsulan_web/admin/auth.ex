@@ -5,6 +5,8 @@ defmodule KitsulanWeb.Admin.Auth do
   жизни устройств и «закрыть сессии», а сам вход виден среди устройств человека. Токен этой сессии
   лежит в cookie панели (подписанной и зашифрованной, `KitsulanWeb.Admin.Cookie`).
 
+  Страницы держат число нерешённых жалоб для меню (Р365): тема `Kitsulan.Reports.Review.topic/0`.
+
   Каждая страница и каждое подключение LiveView проверяют токен заново: устройство не отозвано,
   человек — администратор, и код из приложения включён, если сервер его требует
   (`KitsulanWeb.Connect.authorize/2`). Устройство отозвали — открытые страницы уходят на вход.
@@ -43,14 +45,18 @@ defmodule KitsulanWeb.Admin.Auth do
   def on_mount(:default, _params, session, socket) do
     case current(session[@session_key]) do
       {:ok, user, device} ->
-        if Phoenix.LiveView.connected?(socket),
-          do: Phoenix.PubSub.subscribe(Kitsulan.PubSub, "device:#{device.id}")
+        if Phoenix.LiveView.connected?(socket) do
+          Phoenix.PubSub.subscribe(Kitsulan.PubSub, "device:#{device.id}")
+          Phoenix.PubSub.subscribe(Kitsulan.PubSub, Kitsulan.Reports.Review.topic())
+        end
 
         socket =
           socket
           |> Phoenix.Component.assign(:admin, user)
           |> Phoenix.Component.assign(:device, device)
+          |> Phoenix.Component.assign(:pending_reports, Kitsulan.Reports.Review.pending_count())
           |> Phoenix.LiveView.attach_hook(:revoked, :handle_info, &revoked/2)
+          |> Phoenix.LiveView.attach_hook(:reports, :handle_info, &reports/2)
 
         {:cont, socket}
 
@@ -64,6 +70,14 @@ defmodule KitsulanWeb.Admin.Auth do
     do: {:halt, Phoenix.LiveView.redirect(socket, to: ~p"/admin/login")}
 
   defp revoked(_message, socket), do: {:cont, socket}
+
+  # Очередь жалоб изменилась (Р365) — число у пункта меню.
+  defp reports(:reports_changed, socket) do
+    count = Kitsulan.Reports.Review.pending_count()
+    {:halt, Phoenix.Component.assign(socket, :pending_reports, count)}
+  end
+
+  defp reports(_message, socket), do: {:cont, socket}
 
   # --- Plug для обычных страниц ---
 

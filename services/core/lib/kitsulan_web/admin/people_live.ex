@@ -41,7 +41,7 @@ defmodule KitsulanWeb.Admin.PeopleLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:people} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:people} flash={@flash}>
       <.page_header title={t(:people_title)} description={t(:people_intro)} />
 
       <form id="people-search" phx-change="search" phx-submit="search" class="mb-4 max-w-md">

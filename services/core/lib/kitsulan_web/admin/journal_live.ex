@@ -40,7 +40,7 @@ defmodule KitsulanWeb.Admin.JournalLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:journal} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:journal} flash={@flash}>
       <.page_header title={t(:journal_title)} description={t(:journal_intro, days: @days)} />
 
       <form id="journal-filter" phx-change="filter" class="mb-4 max-w-md">

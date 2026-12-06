@@ -364,8 +364,9 @@ defmodule Kitsulan.Reports.Evidence do
 
   defp copy(_file, _ns, _hash), do: %{}
 
-  # Файлы снимка: вложения и картинки превью сообщений, картинки профиля и сообщества.
-  defp files(evidence) do
+  @doc "Файлы снимка: вложения и картинки превью сообщений, картинки профиля и сообщества."
+  @spec files(map()) :: [map()]
+  def files(evidence) do
     messages =
       for message <- evidence["messages"] || [],
           file <-

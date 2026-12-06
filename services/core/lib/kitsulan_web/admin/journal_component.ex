@@ -93,6 +93,16 @@ defmodule KitsulanWeb.Admin.JournalComponent do
   defp target(%{entry: %{target_user: %{}}} = assigns),
     do: ~H"<.person_link user={@entry.target_user} />"
 
+  # Жалоба (Р365) — ссылкой на её карточку: удалённая покажет «жалобы нет».
+  defp target(%{entry: %{target_kind: "report"}} = assigns) do
+    ~H"""
+    <.link navigate={~p"/admin/reports/#{@entry.target_id}"} class="flex flex-col gap-0.5 hover:underline">
+      <span>{t(:target_report)}</span>
+      <span class="font-mono text-xs text-neutral-500">{@entry.target_id}</span>
+    </.link>
+    """
+  end
+
   defp target(%{entry: %{target_kind: ""}} = assigns),
     do: ~H|<span class="text-neutral-500">—</span>|
 
@@ -154,15 +164,16 @@ defmodule KitsulanWeb.Admin.JournalComponent do
   defp shorten(text),
     do: if(String.length(text) > 120, do: String.slice(text, 0, 120) <> "…", else: text)
 
-  defp kind_variant(kind) when kind in ~w(user.deactivate user.delete user.access_reset),
-    do: :danger
+  defp kind_variant(kind)
+       when kind in ~w(user.deactivate user.delete user.access_reset report.message_delete),
+       do: :danger
 
   defp kind_variant(kind)
-       when kind in ~w(user.delete_requested user.sessions_close user.totp_remove instance.invite_revoke user.admin_revoke),
+       when kind in ~w(user.delete_requested user.sessions_close user.totp_remove instance.invite_revoke user.admin_revoke report.delete),
        do: :warning
 
   defp kind_variant(kind)
-       when kind in ~w(user.reactivate user.admin_grant instance.invite_create),
+       when kind in ~w(user.reactivate user.admin_grant instance.invite_create report.resolve),
        do: :success
 
   defp kind_variant(kind)

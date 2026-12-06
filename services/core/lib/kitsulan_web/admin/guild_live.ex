@@ -5,16 +5,19 @@ defmodule KitsulanWeb.Admin.GuildLive do
   @moduledoc """
   Карточка сообщества в панели администратора (Р298), только просмотр: владелец, наследники, его файлы
   на узле Kitsunebi (Р299, фоном), каналы по категориям с файлами каждого (Р300, из сообщений),
-  участники страницами и журнал сообщества. Менять сообщество — дело его владельца и
+  последние жалобы в нём (Р365), участники страницами и журнал сообщества. Менять сообщество — дело его владельца и
   модераторов в клиенте.
   """
 
   use KitsulanWeb, :admin_live
 
   alias Kitsulan.Admin
+  alias Kitsulan.Reports.Review
   alias KitsulanWeb.Admin.JournalComponent
 
   @members_page 50
+  # Последних жалоб в сообществе в карточке (Р365).
+  @reports 5
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -23,6 +26,7 @@ defmodule KitsulanWeb.Admin.GuildLive do
       socket =
         socket
         |> assign(guild_id: guild_id, card: card, page_title: card.view.guild.name, members: [])
+        |> assign(reports: Review.list(%{status: :all, guild_id: guild_id}, 0, @reports))
         |> assign(files: :loading, channel_files: %{})
         |> load_members(0)
 
@@ -84,7 +88,7 @@ defmodule KitsulanWeb.Admin.GuildLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:guilds} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:guilds} flash={@flash}>
       <.link
         navigate={~p"/admin/guilds"}
         class="mb-2 inline-flex items-center gap-1 rounded text-sm text-neutral-600 hover:text-neutral-900"
@@ -200,6 +204,12 @@ defmodule KitsulanWeb.Admin.GuildLive do
                 </.button>
               </li>
             </ul>
+          </.section_card>
+        </div>
+
+        <div class="mt-4">
+          <.section_card id="guild-reports" title={t(:guild_reports_title)}>
+            <.reports_brief reports={@reports} all={~p"/admin/reports?#{[status: "all", guild: @guild_id]}"} />
           </.section_card>
         </div>
 

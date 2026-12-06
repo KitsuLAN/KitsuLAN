@@ -14,7 +14,8 @@ defmodule Kitsulan.Janitor do
     (§ 2.4);
   * учётные записи, чей срок удаления вышел, — надгробия (Р287,
     `Kitsulan.Identity.Deletion`);
-  * просьбы войти с другого устройства после срока (Ш5.5).
+  * просьбы войти с другого устройства после срока (Ш5.5);
+  * решённые жалобы после срока хранения инстанса — с файлами снимка (Р365).
   """
 
   use GenServer
@@ -71,7 +72,9 @@ defmodule Kitsulan.Janitor do
       passkey_challenges: Kitsulan.Identity.Passkeys.sweep(),
       passkey_relays: Kitsulan.Identity.PasskeyRelays.sweep(),
       # Короткие ссылки на чужие сайты после срока (Р340).
-      short_links: Kitsulan.ShortLinks.sweep()
+      short_links: Kitsulan.ShortLinks.sweep(),
+      # Решённые жалобы после срока хранения — с файлами снимка (Р365).
+      reports: Kitsulan.Reports.Review.sweep()
     }
     |> Map.merge(purge_deleted())
     |> Map.merge(drop_stale())

@@ -104,7 +104,7 @@ defmodule KitsulanWeb.Admin.OverviewLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:overview} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:overview} flash={@flash}>
       <.page_header title={t(:overview_title)} description={t(:overview_intro, name: @instance_name)} />
 
       <div class="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">

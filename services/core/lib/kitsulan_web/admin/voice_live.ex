@@ -118,7 +118,7 @@ defmodule KitsulanWeb.Admin.VoiceLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:voice} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:voice} flash={@flash}>
       <.page_header title={t(:voice_page_title)} description={t(:voice_intro)} />
 
       <.section_card :if={@code} id="voice-code" title={t(:voice_code_title, name: elem(@code, 0))}>

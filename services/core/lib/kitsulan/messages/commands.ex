@@ -179,6 +179,27 @@ defmodule Kitsulan.Messages.Commands do
     end
   end
 
+  # Из панели администратора инстанса (Р365): права сообщества не нужны; ветка в архиве — тоже.
+  def admin_delete(%State{} = state, channel_id, message_id) do
+    case Store.found(channel_id, [message_id]) do
+      [] ->
+        {:ok, 0, state, []}
+
+      [%{kind: :release}] ->
+        {:error,
+         Error.new(
+           :failed_precondition,
+           "версия релиза не удаляется — снимите релиз с публикации",
+           reason: :release_message_locked
+         )}
+
+      [message] ->
+        pts = Store.delete!(channel_id, [message.id])
+        if message.published_at, do: Delivery.kick()
+        {:ok, 1, state, [{:messages_deleted, channel_id, [message.id], pts}]}
+    end
+  end
+
   def delete(%State{} = state, actor, channel_id, message_ids) do
     message_ids = Enum.uniq(message_ids)
 

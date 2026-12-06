@@ -487,7 +487,9 @@ defmodule Kitsulan.Admin do
     "max_screen_share_fps" => {:max_screen_share_fps, {:one_of, [15, 30, 60, 120]}},
     "max_screen_share_bitrate" =>
       {:max_screen_share_bitrate, {:int, 1_000_000, 50_000_000, "бит/с"}},
-    "max_camera_height" => {:max_camera_height, {:one_of, [480, 720, 1080]}}
+    "max_camera_height" => {:max_camera_height, {:one_of, [480, 720, 1080]}},
+    "report_retention_days" => {:report_retention_days, :days},
+    "rules_url" => {:rules_url, :url_or_empty}
   }
 
   @doc """
@@ -533,7 +535,8 @@ defmodule Kitsulan.Admin do
   приложения администратору обязательно (П12); файлы (Р299) — предел вложения и с какого размера оно
   большое, квоты больших файлов человека и сообщества (байты), превью ссылок; публичные файлы — каналы
   «Релизы» (Р307); короткие ссылки на чужие сайты (Р340); потолки голоса и видео (Р323) — битрейт
-  звука и людей в голосе, высота, частота кадров и битрейт показа экрана, высота камеры.
+  звука и людей в голосе, высота, частота кадров и битрейт показа экрана, высота камеры; жалобы (Р365) —
+  сколько дней хранить решённые и адрес правил инстанса для форм.
   """
   @spec settings() :: %{String.t() => term()}
   def settings do
@@ -602,6 +605,21 @@ defmodule Kitsulan.Admin do
 
       _ ->
         {:error, Error.invalid(name, "одно из: #{Enum.join(values, ", ")}")}
+    end
+  end
+
+  # Адрес страницы для людей: http(s) с именем сервера; пусто — нет.
+  defp parse(:url_or_empty, "", _name), do: {:ok, ""}
+
+  defp parse(:url_or_empty, raw, name) do
+    case URI.new(raw) do
+      {:ok, %URI{scheme: scheme, host: host}}
+      when scheme in ["http", "https"] and is_binary(host) and host != "" and
+             byte_size(raw) <= 512 ->
+        {:ok, raw}
+
+      _ ->
+        {:error, Error.invalid(name, "адрес http(s)://… до 512 байт или пусто")}
     end
   end
 

@@ -104,6 +104,8 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {MessageCommands, :pin_attachment} => :none,
     {MessageCommands, :publish_release} => :none,
     {MessageCommands, :withdraw_release} => :none,
+    # Удалил администратор инстанса по жалобе (Р365) — в журнал инстанса, не сообщества.
+    {MessageCommands, :admin_delete} => :none,
     # Ветки
     {ThreadCommands, :create} => :thread_create,
     {ThreadCommands, :update} => :thread_update,
