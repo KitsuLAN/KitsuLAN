@@ -31,6 +31,7 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
   import Bitwise
   import Ecto.Query
   import KitsulanWeb.RpcHelpers
+  import Phoenix.LiveViewTest
 
   alias Kitsulan.{Guilds, Repo}
   alias Kitsulan.Guild.V1, as: G
@@ -40,6 +41,8 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
   alias Kitsulan.Message.V1, as: M
   alias Kitsulan.Messages.Store
   alias Kitsulan.News.{Delivery, Follow}
+  alias Kitsulan.Reports
+  alias Kitsulan.Reports.{Flows, Report}
 
   @guilds "kitsulan.guild.v1.GuildService"
   @messages "kitsulan.message.v1.MessageService"
@@ -652,6 +655,61 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
 
     assert {"copy", "kitsulan:guild:#{ctx.target_guild}", String.duplicate("c", 64),
             "kitsulan:guild:#{ctx.source_guild}"} in Agent.get(:fake_news_node, & &1)
+  end
+
+  test "a report on a copy names the author of the source, as in Fluxer (R365)",
+       %{conn: conn} = ctx do
+    {:ok, _} = follow(conn, ctx)
+    source = send!(conn, ctx, "новость")
+    {:ok, _} = publish(conn, ctx, source)
+    Delivery.drain()
+    [copy] = copies(conn, ctx)
+
+    report = fn reporter_id ->
+      Reports.submit(
+        reporter_id,
+        {:message, %{channel_id: ctx.feed, message_id: copy.message_id}},
+        Flows.revision(:message, nil),
+        [%{screen_id: "root_message", option_id: "spam", item_ids: nil}],
+        "ru"
+      )
+    end
+
+    # Автор исходного на копию своего сообщения не жалуется.
+    assert {:error, %{code: :invalid_argument}} = report.(ctx.owner_id)
+
+    {:ok, %{id: id}} = report.(ctx.reader_id)
+    filed = Repo.get!(Report, id)
+    assert filed.reported_user_id == ctx.owner_id
+    reported = Enum.find(filed.evidence["messages"], & &1["reported"])
+    assert reported["author_id"] == ctx.owner_id
+
+    assert {reported["crosspost"]["guild_name"], reported["crosspost"]["channel_name"]} ==
+             {"Вести", "новости"}
+
+    assert Map.has_key?(filed.evidence["users"], "#{ctx.owner_id}")
+    assert filed.evidence["profile"]["id"] == ctx.owner_id
+
+    # Панель называет источник копии.
+    {:ok, _view, html} =
+      conn
+      |> Plug.Test.init_test_session(%{"admin_token" => ctx.owner})
+      |> live(~p"/admin/reports/#{id}")
+
+    assert html =~ "публикация из «Вести» · #новости"
+
+    # Исходного больше нет — жаловаться на копию не на что.
+    {:ok, _} =
+      call(
+        conn,
+        @messages,
+        "DeleteMessages",
+        %M.DeleteMessagesRequest{channel_id: ctx.news, message_ids: [source.message_id]},
+        token: ctx.owner
+      )
+
+    Delivery.drain()
+    assert {:error, %{code: :not_found}} = report.(ctx.owner_id)
   end
 
   defp set_guild(conn, ctx, guild_id, fields) do

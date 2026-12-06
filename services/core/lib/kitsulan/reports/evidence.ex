@@ -5,7 +5,10 @@ defmodule Kitsulan.Reports.Evidence do
 
   **Сообщение** — в канале, историю которого пожаловавшийся читает (`view_channel` и `read_history`;
   в личном — участник), не своё и не системное. Снимок — оно и по 25 сообщений до и после, глазами
-  пожаловавшегося; их авторы; профиль автора (с участием в сообществе); канал и сообщество.
+  пожаловавшегося; их авторы; профиль автора (с участием в сообществе); канал и сообщество. Копия
+  публикации новостного канала (Р359) — жалоба на автора исходного, как у Fluxer
+  (`resolveReportedAuthor`): исходного уже нет — жаловаться не на что; автор исходного на копию не
+  жалуется. У копий в снимке — их источник (`"crosspost"`).
 
   **Человек** — не сам пожаловавшийся, учётная запись есть. Сообщество, где он встретился, — если
   пожаловавшийся в нём состоит. Снимок — профиль (с участием в этом сообществе) и сообщество.
@@ -29,6 +32,7 @@ defmodule Kitsulan.Reports.Evidence do
   alias Kitsulan.{Error, Files, Guilds, Messages, Repo, Settings, Snowflake}
   alias Kitsulan.Guilds.{Channel, Guild, Member}
   alias Kitsulan.Identity.User
+  alias Kitsulan.Messages.Message
   alias Kitsulan.Settings.CustomStatus
   alias Kitsulan.Threads.Thread
 
@@ -60,14 +64,16 @@ defmodule Kitsulan.Reports.Evidence do
   def gather(reporter_id, {:message, %{channel_id: channel_id, message_id: message_id}}) do
     with {:ok, guild_id} <- Messages.route(channel_id),
          {:ok, page} <- history(guild_id, reporter_id, channel_id, message_id),
-         {:ok, message} <- reported_message(page.messages, message_id, reporter_id) do
+         {:ok, message} <- reported_message(page.messages, message_id),
+         {:ok, author_id} <- reported_author(message, reporter_id) do
       guild_id = if guild_id == 0, do: nil, else: guild_id
-      author = Enum.find(page.users, &(&1.id == message.author_id))
+      users = with_author(page.users, author_id)
+      author = Enum.find(users, &(&1.id == author_id))
 
       {:ok,
        %{
          target: :message,
-         reported_user_id: message.author_id,
+         reported_user_id: author_id,
          guild_id: guild_id,
          channel_id: channel_id,
          message_id: message_id,
@@ -76,8 +82,8 @@ defmodule Kitsulan.Reports.Evidence do
            "captured_at" => now_iso(),
            "channel" => channel(guild_id, channel_id),
            "guild" => guild_id && guild(Repo.get(Guild, guild_id)),
-           "messages" => Enum.map(page.messages, &message(&1, message_id)),
-           "users" => people(page.users, page.members),
+           "messages" => Enum.map(page.messages, &message(&1, message_id, author_id)),
+           "users" => people(users, page.members),
            "profile" => author && profile(author, guild_id)
          }
        }}
@@ -155,20 +161,47 @@ defmodule Kitsulan.Reports.Evidence do
     end
   end
 
-  defp reported_message(messages, message_id, reporter_id) do
+  defp reported_message(messages, message_id) do
     case Enum.find(messages, &(&1.id == message_id)) do
-      %{kind: :default, author_id: ^reporter_id} ->
-        {:error,
-         Error.invalid("message_id", "на своё сообщение пожаловаться нельзя",
-           reason: :not_allowed
-         )}
-
       # Системные — подписка канала, ветки, вход участника, звонок, релиз: жаловаться не на что.
-      %{kind: :default} = message ->
-        {:ok, message}
+      %{kind: :default} = message -> {:ok, message}
+      _ -> {:error, not_found_message()}
+    end
+  end
 
-      _ ->
-        {:error, not_found_message()}
+  # Автор, на которого жалоба. У копии публикации (Р359) автора нет — автор исходного, пока оно есть.
+  defp reported_author(%{crosspost: %{"source_deleted" => true}}, _reporter_id),
+    do: {:error, not_found_message()}
+
+  defp reported_author(
+         %{crosspost: %{"channel_id" => channel_id, "message_id" => id}},
+         reporter_id
+       ) do
+    Repo.one(
+      from m in Message,
+        where: m.channel_id == ^channel_id and m.id == ^id and is_nil(m.crosspost),
+        select: m.author_id
+    )
+    |> not_own(reporter_id)
+  end
+
+  defp reported_author(%{author_id: author_id}, reporter_id), do: not_own(author_id, reporter_id)
+
+  defp not_own(nil, _reporter_id), do: {:error, not_found_message()}
+
+  defp not_own(reporter_id, reporter_id),
+    do:
+      {:error,
+       Error.invalid("message_id", "на своё сообщение пожаловаться нельзя", reason: :not_allowed)}
+
+  defp not_own(author_id, _reporter_id), do: {:ok, author_id}
+
+  # Автора исходного копии в окне истории нет — дописать.
+  defp with_author(users, author_id) do
+    if Enum.any?(users, &(&1.id == author_id)) do
+      users
+    else
+      users ++ List.wrap(Repo.get(User, author_id))
     end
   end
 
@@ -191,11 +224,14 @@ defmodule Kitsulan.Reports.Evidence do
 
   # --- Снимок ---
 
-  defp message(message, reported_id) do
+  # У копии публикации автор — только у той, на которую жалоба (автор исходного); у остальных — источник.
+  defp message(message, reported_id, reported_author_id) do
+    reported = message.id == reported_id
+
     %{
       "id" => message.id,
-      "author_id" => message.author_id,
-      "reported" => message.id == reported_id,
+      "author_id" => if(reported, do: reported_author_id, else: message.author_id),
+      "reported" => reported,
       "kind" => Atom.to_string(message.kind),
       "content" => message.content,
       "created_at_ms" => Snowflake.parse(message.id).unix_ms,
@@ -204,7 +240,8 @@ defmodule Kitsulan.Reports.Evidence do
       "attachments" => message.attachments,
       "embeds" => message.embeds,
       "stickers" => message.stickers,
-      "forward" => message.forward
+      "forward" => message.forward,
+      "crosspost" => message.crosspost
     }
   end
 

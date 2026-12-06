@@ -8,8 +8,10 @@ import {currentPasskeys} from '@app/kitsulan/instance/InstancePasskeys';
  * своих команд. Точки входа проверяют флаг здесь; позже флаги придут из GetInstanceInfo.
  */
 export const KitsulanCapabilities = {
-	/** Жалобы администраторам инстанса. */
-	reports: false,
+	/** Жалобы администраторам инстанса (паритет 2.4, Р365): формы Fluxer, разбор — в панели администратора. */
+	reports: true,
+	/** Страница DSA `/report` Fluxer — жалоба без входа, с подтверждением почты (Р358): у KitsuLAN её нет. */
+	dsaReports: false,
 	/** Файлы в сообщениях (Ш6а) — когда у инстанса есть узел Kitsunebi (`GetInstanceInfo.files_url`). */
 	get attachments(): boolean {
 		return currentFilesUrl() !== null;

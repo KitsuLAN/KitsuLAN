@@ -275,6 +275,6 @@ export const authRouteTree = authLayoutRoute.addChildren([
 	verifyEmailRoute,
 	authorizeIPRoute,
 	pendingRoute,
-	// Страница жалоб спрятана, пока у ядра нет их команд (Р62).
-	...(KitsulanCapabilities.reports ? [reportRoute] : []),
+	// KitsuLAN: страница DSA `/report` (жалоба без входа, по почте) спрятана — у KitsuLAN её нет (Р358, Р365).
+	...(KitsulanCapabilities.dsaReports ? [reportRoute] : []),
 ]);
