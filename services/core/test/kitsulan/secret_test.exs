@@ -21,4 +21,19 @@ defmodule Kitsulan.SecretTest do
     "kls_" <> body = Secret.token()
     assert byte_size(Base.url_decode64!(body, padding: false)) == 32
   end
+
+  test "HMAC на секрете ядра: свой ключ у назначения, метка не подделывается" do
+    mac = Secret.mac("login-ticket.v2", "данные")
+    assert byte_size(mac) == 32
+    assert Secret.valid_mac?("login-ticket.v2", "данные", mac)
+
+    # Ключ — не сам секрет и у каждого назначения свой.
+    base = Application.fetch_env!(:kitsulan, KitsulanWeb.Endpoint)[:secret_key_base]
+    refute mac == :crypto.mac(:hmac, :sha256, base, "данные")
+    refute Secret.valid_mac?("другое", "данные", mac)
+
+    refute Secret.valid_mac?("login-ticket.v2", "данные!", mac)
+    refute Secret.valid_mac?("login-ticket.v2", "данные", binary_part(mac, 0, 31))
+    refute Secret.valid_mac?("login-ticket.v2", "данные", "")
+  end
 end

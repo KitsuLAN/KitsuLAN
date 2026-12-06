@@ -6,8 +6,9 @@ defmodule Kitsulan.Identity.SecondFactor do
     код, повторно подтверждает паролем и выдаёт новые коды восстановления (П9). Секрет лежит открыто в
     строке способа входа (`credentials`, вид `:totp`), как ключ инстанса: хешем код не проверить.
   - **Вход** — после верного пароля `Kitsulan.Identity.login/3` отдаёт билет: человек, устройство,
-    когда сменён пароль, срок 5 минут; подписан ключом инстанса с приставкой назначения. Второй шаг
-    принимает код из приложения или свой код восстановления (П10).
+    когда сменён пароль, срок 5 минут; заверен HMAC-SHA256 на секрете ядра (`Kitsulan.Secret.mac/2`,
+    Р366) — билет выдаёт и проверяет само ядро. Второй шаг принимает код из приложения или свой код
+    восстановления (П10).
   - **Повтор и перебор.** Принятый шаг запоминается атомарно: тот же код второй раз не проходит,
     даже двумя запросами разом. Неверные коды подряд — пауза, как у пароля, но своя (Р151).
   - **Выключение** — тем же кодом (П10); код сброса от администратора снимает TOTP сам (П11).
@@ -17,12 +18,12 @@ defmodule Kitsulan.Identity.SecondFactor do
 
   alias Kitsulan.{Audit, Error, Identity, Repo, Snowflake}
   alias Kitsulan.Identity.{Attempts, Credential, Totp, User}
-  alias Kitsulan.Instance.Key
+  alias Kitsulan.Secret
 
   @ticket_ttl_s 300
-  @ticket_version 1
-  # Приставка назначения: подпись билета ключом инстанса не спутать с подписью паспорта.
-  @ticket_context "kitsulan.login-ticket.v1\0"
+  # Версия 1 — подпись ключом инстанса (до Р366): такой билет больше не открывается, войти заново.
+  @ticket_version 2
+  @ticket_purpose "login-ticket.v2"
 
   @typedoc "Билет второго шага для клиента."
   @type challenge :: %{ticket: String.t(), expires_at: DateTime.t()}
@@ -56,26 +57,20 @@ defmodule Kitsulan.Identity.SecondFactor do
          device.client_version, changed_us(password)}
       )
 
-    signature = Key.sign([@ticket_context, payload])
-
     ticket =
       Base.url_encode64(payload, padding: false) <>
-        "." <> Base.url_encode64(signature, padding: false)
+        "." <> Base.url_encode64(Secret.mac(@ticket_purpose, payload), padding: false)
 
     %{ticket: ticket, expires_at: expires_at}
   end
 
-  @doc "Открыть билет: подпись ключа инстанса и срок."
+  @doc "Открыть билет: метка ядра и срок."
   @spec open_ticket(String.t()) :: {:ok, opened()} | :error
   def open_ticket(ticket) do
-    with [encoded, encoded_signature] <- String.split(ticket, ".", parts: 2),
+    with [encoded, encoded_mac] <- String.split(ticket, ".", parts: 2),
          {:ok, payload} <- Base.url_decode64(encoded, padding: false),
-         {:ok, signature} <- Base.url_decode64(encoded_signature, padding: false),
-         true <-
-           :crypto.verify(:eddsa, :none, [@ticket_context, payload], signature, [
-             Key.public_key(),
-             :ed25519
-           ]),
+         {:ok, mac} <- Base.url_decode64(encoded_mac, padding: false),
+         true <- Secret.valid_mac?(@ticket_purpose, payload, mac),
          {@ticket_version, user_id, expires_s, name, kind, version, changed_us} <-
            :erlang.binary_to_term(payload, [:safe]),
          true <- expires_s > System.os_time(:second) do

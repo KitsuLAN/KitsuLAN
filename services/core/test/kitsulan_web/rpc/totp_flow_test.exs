@@ -140,6 +140,21 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
     assert {:error, "unauthenticated", _, _} =
              second(conn, payload <> "A." <> signature, code(secret, 1))
 
+    # Билет версии 1 (до Р366, подпись ключом инстанса) больше не открывается.
+    {2, user_id, expires_s, name, kind, version, changed_us} =
+      :erlang.binary_to_term(Base.url_decode64!(payload, padding: false))
+
+    old = :erlang.term_to_binary({1, user_id, expires_s, name, kind, version, changed_us})
+    old_signature = Kitsulan.Instance.Key.sign(["kitsulan.login-ticket.v1\0", old])
+
+    assert {:error, "unauthenticated", %{reason: :ERROR_REASON_LOGIN_TICKET_STALE}, _} =
+             second(
+               conn,
+               Base.url_encode64(old, padding: false) <>
+                 "." <> Base.url_encode64(old_signature, padding: false),
+               code(secret, 1)
+             )
+
     # Неверные подряд — пауза, и тогда верный код ждёт её конца.
     for _ <- 1..10, do: second(conn, ticket, "000000")
     rewind(ctx.user_id)
