@@ -388,8 +388,12 @@ defmodule Kitsulan.Voice.Connections do
         {{:error, reason}, state}
 
       {:ok, _} ->
+        # Удерживается только вход в зашифрованный канал: пересчёт после команд места (`recheck/2`)
+        # сверяет флаг шифрования подключения с каналом и иначе снял бы удержание до второго шага.
         conn =
-          state |> new_conn(connection_id, user_id, session, frame) |> Map.put(:reserved, true)
+          state
+          |> new_conn(connection_id, user_id, session, frame)
+          |> Map.merge(%{reserved: true, e2ee: true})
 
         info = %{
           guild_id: Voice.guild_id(place.place(state)),
