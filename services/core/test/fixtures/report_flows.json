@@ -1,0 +1,1297 @@
+{
+	"origin": {
+		"source": "Fluxer fluxer_api/src/api/report/flows, fluxer_api/src/api/content_i18n",
+		"commit": "99c155e35dae71810de02e044bc0975c861f3af0",
+		"copyright": "Copyright © Fluxer Platform AB и участники Fluxer",
+		"license": "AGPL-3.0-or-later"
+	},
+	"variants": [
+		{
+			"target": "message",
+			"guidelines_linked": false,
+			"revision_hash": "ef8f256a7ff16bf4",
+			"start_screen_id": "root_message",
+			"screens": [
+				{
+					"id": "root_message",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.root_message.subtitle",
+					"options": [
+						"abuse",
+						"private_info",
+						"violence_misinfo",
+						"spam",
+						"something_else",
+						"dislike"
+					]
+				},
+				{
+					"id": "abuse",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_risk",
+						"threat",
+						"harassment",
+						"hate",
+						"sexual",
+						"swearing"
+					]
+				},
+				{
+					"id": "private_info",
+					"kind": "checklist",
+					"subtitle": "report_flow.screen.private_info.subtitle",
+					"options": []
+				},
+				{
+					"id": "violence_misinfo",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"false_info",
+						"violence_glorification",
+						"graphic_violence",
+						"terrorism",
+						"hate"
+					]
+				},
+				{
+					"id": "something_else_message",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"self_harm",
+						"too_young",
+						"impersonation",
+						"fake_account",
+						"malware_phishing",
+						"account_trading",
+						"illegal_goods",
+						"illegal_activity",
+						"other"
+					]
+				},
+				{
+					"id": "minor_risk",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_grooming",
+						"minor_contact",
+						"minor_sexual",
+						"minor_in_adult_space"
+					]
+				},
+				{
+					"id": "threat",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"violent_threat",
+						"violence_incitement",
+						"violence_glorification"
+					]
+				},
+				{
+					"id": "harassment",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"harassment_direct",
+						"unwanted_contact",
+						"raid",
+						"false_claims"
+					]
+				},
+				{
+					"id": "hate",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"hate_slurs",
+						"hate_dehumanizing",
+						"hate_incitement",
+						"atrocity_denial",
+						"lgbtq_targeting",
+						"conversion_therapy",
+						"hate_other"
+					]
+				},
+				{
+					"id": "sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.sexual.subtitle",
+					"options": [
+						"minor_sexual",
+						"sexual_unwanted",
+						"adult_content_unmarked",
+						"intimate_image_abuse",
+						"sexual_exploitation"
+					]
+				},
+				{
+					"id": "false_info",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.false_info.subtitle_self_hosted",
+					"options": [
+						"false_claims",
+						"harmful_false_claims",
+						"synthetic_media"
+					]
+				},
+				{
+					"id": "self_harm",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.self_harm.subtitle",
+					"options": [
+						"worried_self_harm",
+						"worried_suicide",
+						"self_harm_promotion",
+						"suicide_promotion",
+						"eating_disorder_promotion",
+						"self_harm_graphic",
+						"self_harm_pressure",
+						"crisis_lines"
+					]
+				},
+				{
+					"id": "age_stated_message",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"age_yes",
+						"age_no"
+					]
+				},
+				{
+					"id": "impersonation",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.impersonation.subtitle",
+					"options": [
+						"fraud",
+						"impersonation_staff",
+						"impersonation_person",
+						"impersonation_public_figure",
+						"impersonation_organization"
+					]
+				},
+				{
+					"id": "minor_sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.minor_sexual.subtitle",
+					"options": [
+						"csam",
+						"minor_sexual_contact",
+						"minor_sexual_content",
+						"minor_sexualization",
+						"minor_fictional"
+					]
+				}
+			],
+			"notices": [
+				"need_more_info"
+			]
+		},
+		{
+			"target": "message",
+			"guidelines_linked": true,
+			"revision_hash": "ef8f256a7ff16bf4",
+			"start_screen_id": "root_message",
+			"screens": [
+				{
+					"id": "root_message",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.root_message.subtitle",
+					"options": [
+						"abuse",
+						"private_info",
+						"violence_misinfo",
+						"spam",
+						"something_else",
+						"dislike"
+					]
+				},
+				{
+					"id": "abuse",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_risk",
+						"threat",
+						"harassment",
+						"hate",
+						"sexual",
+						"swearing"
+					]
+				},
+				{
+					"id": "private_info",
+					"kind": "checklist",
+					"subtitle": "report_flow.screen.private_info.subtitle",
+					"options": []
+				},
+				{
+					"id": "violence_misinfo",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"false_info",
+						"violence_glorification",
+						"graphic_violence",
+						"terrorism",
+						"hate"
+					]
+				},
+				{
+					"id": "something_else_message",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"self_harm",
+						"too_young",
+						"impersonation",
+						"fake_account",
+						"malware_phishing",
+						"account_trading",
+						"illegal_goods",
+						"illegal_activity",
+						"other"
+					]
+				},
+				{
+					"id": "minor_risk",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_grooming",
+						"minor_contact",
+						"minor_sexual",
+						"minor_in_adult_space"
+					]
+				},
+				{
+					"id": "threat",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"violent_threat",
+						"violence_incitement",
+						"violence_glorification"
+					]
+				},
+				{
+					"id": "harassment",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"harassment_direct",
+						"unwanted_contact",
+						"raid",
+						"false_claims"
+					]
+				},
+				{
+					"id": "hate",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"hate_slurs",
+						"hate_dehumanizing",
+						"hate_incitement",
+						"atrocity_denial",
+						"lgbtq_targeting",
+						"conversion_therapy",
+						"hate_other"
+					]
+				},
+				{
+					"id": "sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.sexual.subtitle",
+					"options": [
+						"minor_sexual",
+						"sexual_unwanted",
+						"adult_content_unmarked",
+						"intimate_image_abuse",
+						"sexual_exploitation"
+					]
+				},
+				{
+					"id": "false_info",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.false_info.subtitle_self_hosted",
+					"options": [
+						"false_claims",
+						"harmful_false_claims",
+						"synthetic_media"
+					]
+				},
+				{
+					"id": "self_harm",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.self_harm.subtitle",
+					"options": [
+						"worried_self_harm",
+						"worried_suicide",
+						"self_harm_promotion",
+						"suicide_promotion",
+						"eating_disorder_promotion",
+						"self_harm_graphic",
+						"self_harm_pressure",
+						"crisis_lines"
+					]
+				},
+				{
+					"id": "age_stated_message",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"age_yes",
+						"age_no"
+					]
+				},
+				{
+					"id": "impersonation",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.impersonation.subtitle",
+					"options": [
+						"fraud",
+						"impersonation_staff",
+						"impersonation_person",
+						"impersonation_public_figure",
+						"impersonation_organization"
+					]
+				},
+				{
+					"id": "minor_sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.minor_sexual.subtitle",
+					"options": [
+						"csam",
+						"minor_sexual_contact",
+						"minor_sexual_content",
+						"minor_sexualization",
+						"minor_fictional"
+					]
+				}
+			],
+			"notices": [
+				"need_more_info"
+			]
+		},
+		{
+			"target": "user",
+			"guidelines_linked": false,
+			"revision_hash": "3e8f5036633ff0ec",
+			"start_screen_id": "user_start",
+			"screens": [
+				{
+					"id": "user_start",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.user_start.subtitle",
+					"options": [
+						"profile",
+						"call"
+					]
+				},
+				{
+					"id": "profile_parts",
+					"kind": "checklist",
+					"subtitle": "report_flow.screen.profile_parts.subtitle",
+					"options": []
+				},
+				{
+					"id": "root_call",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"abuse",
+						"violence_misinfo",
+						"self_harm"
+					]
+				},
+				{
+					"id": "root_user",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.root_user.subtitle",
+					"options": [
+						"abuse",
+						"hate_violence",
+						"impersonation",
+						"spam",
+						"something_else"
+					]
+				},
+				{
+					"id": "abuse",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_risk",
+						"threat",
+						"harassment",
+						"hate",
+						"sexual",
+						"swearing"
+					]
+				},
+				{
+					"id": "violence_misinfo",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"false_info",
+						"violence_glorification",
+						"graphic_violence",
+						"terrorism",
+						"hate"
+					]
+				},
+				{
+					"id": "self_harm",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.self_harm.subtitle",
+					"options": [
+						"worried_self_harm",
+						"worried_suicide",
+						"self_harm_promotion",
+						"suicide_promotion",
+						"eating_disorder_promotion",
+						"self_harm_graphic",
+						"self_harm_pressure",
+						"crisis_lines"
+					]
+				},
+				{
+					"id": "profile_abuse",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"harassment",
+						"hate",
+						"sexual",
+						"threat",
+						"minor_sexual"
+					]
+				},
+				{
+					"id": "profile_hate_violence",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"hate",
+						"violence_glorification",
+						"graphic_violence",
+						"terrorism"
+					]
+				},
+				{
+					"id": "impersonation",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.impersonation.subtitle",
+					"options": [
+						"fraud",
+						"impersonation_staff",
+						"impersonation_person",
+						"impersonation_public_figure",
+						"impersonation_organization"
+					]
+				},
+				{
+					"id": "spam_profile",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"spam_profile",
+						"fake_account",
+						"account_trading",
+						"platform_abuse"
+					]
+				},
+				{
+					"id": "something_else_user",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"too_young",
+						"private_info",
+						"self_harm",
+						"malware_phishing",
+						"account_trading",
+						"ban_evasion",
+						"illegal_goods",
+						"illegal_activity",
+						"other"
+					]
+				},
+				{
+					"id": "minor_risk",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_grooming",
+						"minor_contact",
+						"minor_sexual",
+						"minor_in_adult_space"
+					]
+				},
+				{
+					"id": "threat",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"violent_threat",
+						"violence_incitement",
+						"violence_glorification"
+					]
+				},
+				{
+					"id": "harassment",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"harassment_direct",
+						"unwanted_contact",
+						"raid",
+						"false_claims"
+					]
+				},
+				{
+					"id": "hate",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"hate_slurs",
+						"hate_dehumanizing",
+						"hate_incitement",
+						"atrocity_denial",
+						"lgbtq_targeting",
+						"conversion_therapy",
+						"hate_other"
+					]
+				},
+				{
+					"id": "sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.sexual.subtitle",
+					"options": [
+						"minor_sexual",
+						"sexual_unwanted",
+						"adult_content_unmarked",
+						"intimate_image_abuse",
+						"sexual_exploitation"
+					]
+				},
+				{
+					"id": "false_info",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.false_info.subtitle_self_hosted",
+					"options": [
+						"false_claims",
+						"harmful_false_claims",
+						"synthetic_media"
+					]
+				},
+				{
+					"id": "profile_sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.sexual.subtitle",
+					"options": [
+						"minor_sexual",
+						"adult_content_profile",
+						"intimate_image_abuse",
+						"sexual_exploitation"
+					]
+				},
+				{
+					"id": "profile_threat",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"violent_threat",
+						"violence_incitement",
+						"violence_glorification"
+					]
+				},
+				{
+					"id": "profile_minor_sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.minor_sexual.subtitle",
+					"options": [
+						"csam",
+						"minor_sexual_content",
+						"minor_sexualization",
+						"minor_fictional"
+					]
+				},
+				{
+					"id": "age_stated_profile",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"age_yes",
+						"age_no"
+					]
+				},
+				{
+					"id": "profile_private_info",
+					"kind": "checklist",
+					"subtitle": "report_flow.screen.private_info.subtitle",
+					"options": []
+				},
+				{
+					"id": "crisis_support",
+					"kind": "info",
+					"subtitle": "report_flow.screen.crisis_support.subtitle",
+					"options": [
+						"crisis_lines"
+					]
+				},
+				{
+					"id": "minor_sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.minor_sexual.subtitle",
+					"options": [
+						"csam",
+						"minor_sexual_contact",
+						"minor_sexual_content",
+						"minor_sexualization",
+						"minor_fictional"
+					]
+				},
+				{
+					"id": "self_harm_profile",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.self_harm.subtitle",
+					"options": [
+						"worried",
+						"self_harm_promotion",
+						"suicide_promotion",
+						"eating_disorder_promotion",
+						"self_harm_graphic"
+					]
+				}
+			],
+			"notices": [
+				"need_more_info_profile"
+			]
+		},
+		{
+			"target": "user",
+			"guidelines_linked": true,
+			"revision_hash": "61466baec3337d2c",
+			"start_screen_id": "user_start",
+			"screens": [
+				{
+					"id": "user_start",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.user_start.subtitle",
+					"options": [
+						"profile",
+						"call",
+						"learn_more"
+					]
+				},
+				{
+					"id": "profile_parts",
+					"kind": "checklist",
+					"subtitle": "report_flow.screen.profile_parts.subtitle",
+					"options": []
+				},
+				{
+					"id": "root_call",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"abuse",
+						"violence_misinfo",
+						"self_harm"
+					]
+				},
+				{
+					"id": "root_user",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.root_user.subtitle",
+					"options": [
+						"abuse",
+						"hate_violence",
+						"impersonation",
+						"spam",
+						"something_else"
+					]
+				},
+				{
+					"id": "abuse",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_risk",
+						"threat",
+						"harassment",
+						"hate",
+						"sexual",
+						"swearing"
+					]
+				},
+				{
+					"id": "violence_misinfo",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"false_info",
+						"violence_glorification",
+						"graphic_violence",
+						"terrorism",
+						"hate"
+					]
+				},
+				{
+					"id": "self_harm",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.self_harm.subtitle",
+					"options": [
+						"worried_self_harm",
+						"worried_suicide",
+						"self_harm_promotion",
+						"suicide_promotion",
+						"eating_disorder_promotion",
+						"self_harm_graphic",
+						"self_harm_pressure",
+						"crisis_lines"
+					]
+				},
+				{
+					"id": "profile_abuse",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"harassment",
+						"hate",
+						"sexual",
+						"threat",
+						"minor_sexual"
+					]
+				},
+				{
+					"id": "profile_hate_violence",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"hate",
+						"violence_glorification",
+						"graphic_violence",
+						"terrorism"
+					]
+				},
+				{
+					"id": "impersonation",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.impersonation.subtitle",
+					"options": [
+						"fraud",
+						"impersonation_staff",
+						"impersonation_person",
+						"impersonation_public_figure",
+						"impersonation_organization"
+					]
+				},
+				{
+					"id": "spam_profile",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"spam_profile",
+						"fake_account",
+						"account_trading",
+						"platform_abuse"
+					]
+				},
+				{
+					"id": "something_else_user",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"too_young",
+						"private_info",
+						"self_harm",
+						"malware_phishing",
+						"account_trading",
+						"ban_evasion",
+						"illegal_goods",
+						"illegal_activity",
+						"other"
+					]
+				},
+				{
+					"id": "minor_risk",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_grooming",
+						"minor_contact",
+						"minor_sexual",
+						"minor_in_adult_space"
+					]
+				},
+				{
+					"id": "threat",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"violent_threat",
+						"violence_incitement",
+						"violence_glorification"
+					]
+				},
+				{
+					"id": "harassment",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"harassment_direct",
+						"unwanted_contact",
+						"raid",
+						"false_claims"
+					]
+				},
+				{
+					"id": "hate",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"hate_slurs",
+						"hate_dehumanizing",
+						"hate_incitement",
+						"atrocity_denial",
+						"lgbtq_targeting",
+						"conversion_therapy",
+						"hate_other"
+					]
+				},
+				{
+					"id": "sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.sexual.subtitle",
+					"options": [
+						"minor_sexual",
+						"sexual_unwanted",
+						"adult_content_unmarked",
+						"intimate_image_abuse",
+						"sexual_exploitation"
+					]
+				},
+				{
+					"id": "false_info",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.false_info.subtitle_self_hosted",
+					"options": [
+						"false_claims",
+						"harmful_false_claims",
+						"synthetic_media"
+					]
+				},
+				{
+					"id": "profile_sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.sexual.subtitle",
+					"options": [
+						"minor_sexual",
+						"adult_content_profile",
+						"intimate_image_abuse",
+						"sexual_exploitation"
+					]
+				},
+				{
+					"id": "profile_threat",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"violent_threat",
+						"violence_incitement",
+						"violence_glorification"
+					]
+				},
+				{
+					"id": "profile_minor_sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.minor_sexual.subtitle",
+					"options": [
+						"csam",
+						"minor_sexual_content",
+						"minor_sexualization",
+						"minor_fictional"
+					]
+				},
+				{
+					"id": "age_stated_profile",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"age_yes",
+						"age_no"
+					]
+				},
+				{
+					"id": "profile_private_info",
+					"kind": "checklist",
+					"subtitle": "report_flow.screen.private_info.subtitle",
+					"options": []
+				},
+				{
+					"id": "crisis_support",
+					"kind": "info",
+					"subtitle": "report_flow.screen.crisis_support.subtitle",
+					"options": [
+						"crisis_lines"
+					]
+				},
+				{
+					"id": "minor_sexual",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.minor_sexual.subtitle",
+					"options": [
+						"csam",
+						"minor_sexual_contact",
+						"minor_sexual_content",
+						"minor_sexualization",
+						"minor_fictional"
+					]
+				},
+				{
+					"id": "self_harm_profile",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.self_harm.subtitle",
+					"options": [
+						"worried",
+						"self_harm_promotion",
+						"suicide_promotion",
+						"eating_disorder_promotion",
+						"self_harm_graphic"
+					]
+				}
+			],
+			"notices": [
+				"need_more_info_profile"
+			]
+		},
+		{
+			"target": "guild",
+			"guidelines_linked": false,
+			"revision_hash": "39fa258a5750c53e",
+			"start_screen_id": "community_parts",
+			"screens": [
+				{
+					"id": "community_parts",
+					"kind": "checklist",
+					"subtitle": "report_flow.screen.community_parts.subtitle",
+					"options": []
+				},
+				{
+					"id": "root_guild",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.root_guild.subtitle",
+					"options": [
+						"spam",
+						"abuse",
+						"violence_misinfo",
+						"something_else"
+					]
+				},
+				{
+					"id": "spam_kind_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"spam_messages",
+						"metric_manipulation",
+						"account_trading",
+						"platform_abuse"
+					]
+				},
+				{
+					"id": "abuse_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"raid",
+						"harassment",
+						"hate",
+						"sexual",
+						"threat",
+						"minor_risk"
+					]
+				},
+				{
+					"id": "violence_misinfo_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"terrorism",
+						"violence_glorification",
+						"graphic_violence",
+						"false_info",
+						"hate"
+					]
+				},
+				{
+					"id": "something_else_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"permits_violations",
+						"self_harm",
+						"malware_phishing",
+						"illegal_goods",
+						"illegal_activity",
+						"impersonation",
+						"fraud",
+						"copyright_notice",
+						"other"
+					]
+				},
+				{
+					"id": "hate",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"hate_slurs",
+						"hate_dehumanizing",
+						"hate_incitement",
+						"atrocity_denial",
+						"lgbtq_targeting",
+						"conversion_therapy",
+						"hate_other"
+					]
+				},
+				{
+					"id": "sexual_guild",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.sexual_guild.subtitle",
+					"options": [
+						"minor_sexual",
+						"adult_content_unmarked",
+						"intimate_image_abuse",
+						"sexual_exploitation"
+					]
+				},
+				{
+					"id": "threat",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"violent_threat",
+						"violence_incitement",
+						"violence_glorification"
+					]
+				},
+				{
+					"id": "minor_risk_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_dating_community",
+						"minor_grooming",
+						"minor_in_adult_space",
+						"minor_sexual"
+					]
+				},
+				{
+					"id": "false_info",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.false_info.subtitle_self_hosted",
+					"options": [
+						"false_claims",
+						"harmful_false_claims",
+						"synthetic_media"
+					]
+				},
+				{
+					"id": "self_harm_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"self_harm_promotion",
+						"suicide_promotion",
+						"eating_disorder_promotion",
+						"self_harm_graphic",
+						"self_harm_pressure",
+						"crisis_lines"
+					]
+				},
+				{
+					"id": "minor_sexual_guild",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.minor_sexual.subtitle",
+					"options": [
+						"csam",
+						"minor_sexual_contact",
+						"minor_sexual_content",
+						"minor_sexualization",
+						"minor_fictional"
+					]
+				}
+			],
+			"notices": []
+		},
+		{
+			"target": "guild",
+			"guidelines_linked": true,
+			"revision_hash": "39fa258a5750c53e",
+			"start_screen_id": "community_parts",
+			"screens": [
+				{
+					"id": "community_parts",
+					"kind": "checklist",
+					"subtitle": "report_flow.screen.community_parts.subtitle",
+					"options": []
+				},
+				{
+					"id": "root_guild",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.root_guild.subtitle",
+					"options": [
+						"spam",
+						"abuse",
+						"violence_misinfo",
+						"something_else"
+					]
+				},
+				{
+					"id": "spam_kind_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"spam_messages",
+						"metric_manipulation",
+						"account_trading",
+						"platform_abuse"
+					]
+				},
+				{
+					"id": "abuse_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"raid",
+						"harassment",
+						"hate",
+						"sexual",
+						"threat",
+						"minor_risk"
+					]
+				},
+				{
+					"id": "violence_misinfo_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"terrorism",
+						"violence_glorification",
+						"graphic_violence",
+						"false_info",
+						"hate"
+					]
+				},
+				{
+					"id": "something_else_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"permits_violations",
+						"self_harm",
+						"malware_phishing",
+						"illegal_goods",
+						"illegal_activity",
+						"impersonation",
+						"fraud",
+						"copyright_notice",
+						"other"
+					]
+				},
+				{
+					"id": "hate",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"hate_slurs",
+						"hate_dehumanizing",
+						"hate_incitement",
+						"atrocity_denial",
+						"lgbtq_targeting",
+						"conversion_therapy",
+						"hate_other"
+					]
+				},
+				{
+					"id": "sexual_guild",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.sexual_guild.subtitle",
+					"options": [
+						"minor_sexual",
+						"adult_content_unmarked",
+						"intimate_image_abuse",
+						"sexual_exploitation"
+					]
+				},
+				{
+					"id": "threat",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"violent_threat",
+						"violence_incitement",
+						"violence_glorification"
+					]
+				},
+				{
+					"id": "minor_risk_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"minor_dating_community",
+						"minor_grooming",
+						"minor_in_adult_space",
+						"minor_sexual"
+					]
+				},
+				{
+					"id": "false_info",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.false_info.subtitle_self_hosted",
+					"options": [
+						"false_claims",
+						"harmful_false_claims",
+						"synthetic_media"
+					]
+				},
+				{
+					"id": "self_harm_guild",
+					"kind": "choice",
+					"subtitle": null,
+					"options": [
+						"self_harm_promotion",
+						"suicide_promotion",
+						"eating_disorder_promotion",
+						"self_harm_graphic",
+						"self_harm_pressure",
+						"crisis_lines"
+					]
+				},
+				{
+					"id": "minor_sexual_guild",
+					"kind": "choice",
+					"subtitle": "report_flow.screen.minor_sexual.subtitle",
+					"options": [
+						"csam",
+						"minor_sexual_contact",
+						"minor_sexual_content",
+						"minor_sexualization",
+						"minor_fictional"
+					]
+				}
+			],
+			"notices": []
+		}
+	]
+}

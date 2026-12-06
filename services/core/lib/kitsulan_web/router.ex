@@ -108,6 +108,7 @@ defmodule KitsulanWeb.Router do
       KitsulanWeb.Rpc.ThreadService,
       KitsulanWeb.Rpc.ReleaseService,
       KitsulanWeb.Rpc.LinkService,
+      KitsulanWeb.Rpc.ReportService,
       KitsulanWeb.Rpc.SettingsService,
       KitsulanWeb.Rpc.RelationshipService,
       KitsulanWeb.Rpc.DirectService,
