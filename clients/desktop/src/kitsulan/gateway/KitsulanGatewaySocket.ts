@@ -916,8 +916,8 @@ export class KitsulanGatewaySocket
 		}
 		// Вход принят: звонок начинается со своего блока журнала — до того, как Fluxer подключит комнату.
 		if (event.kind.case === 'voiceServerUpdated') {
-			const {guildId, channelId, e2ee} = event.kind.value;
-			CallE2EE.onVoiceServer(guildId, channelId, e2ee);
+			const {guildId, channelId, connectionId, e2ee} = event.kind.value;
+			CallE2EE.onVoiceServer(guildId, channelId, connectionId, e2ee);
 			// Потолки видео мог снизить администратор (Р323), а видео сверх них ядро выкидывает из звонка
 			// (Р339): при каждом входе в голос — свежие пределы инстанса, после выкидывания вход их и берёт.
 			RuntimeConfig.revalidateDiscovery().catch((error: unknown) => {

@@ -166,7 +166,9 @@ defmodule Kitsulan.Error do
     :member_dms_disabled,
     # Свой адрес сообщества (Р364)
     :vanity_code_taken,
-    :second_factor_required
+    :second_factor_required,
+    # Журнал зашифрованного звонка (Р368)
+    :voice_connection_replaced
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

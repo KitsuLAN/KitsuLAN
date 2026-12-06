@@ -29,10 +29,16 @@ service VoiceService {
   // Журнал ушёл вперёд — CONFLICT (`VERSION_CHANGED`, `version` — высота
   // последнего блока): взять новое и решить снова; убирать уже некого — так и
   // бывает, когда успел другой участник. Не в звонке — NOT_FOUND.
+  //
+  // Пишет только устройство, которое сейчас в звонке (Р368): `connection_id`
+  // должен быть текущим голосовым подключением человека в этом канале. У
+  // человека другое подключение — FAILED_PRECONDITION
+  // (`VOICE_CONNECTION_REPLACED`); подключения ядро ещё не знает (перезапуск,
+  // сверка с LiveKit не прошла) — NOT_FOUND, как раньше.
   rpc ApplyCallBlock(ApplyCallBlockRequest) returns (ApplyCallBlockResponse);
   // Рассылка сверки эмодзи участника звонка: обязательство или раскрытие для
   // последнего блока. Рассылка для прошлого блока принимается и не
-  // рассылается — она уже не нужна.
+  // рассылается — она уже не нужна. Подключение — как у `ApplyCallBlock`.
   rpc SendCallBroadcast(SendCallBroadcastRequest) returns (SendCallBroadcastResponse);
 }
 
@@ -98,6 +104,10 @@ message ApplyCallBlockRequest {
   CallRef call = 1;
   // Формат tde2e, локальный.
   bytes block = 2;
+  // Своё голосовое подключение (`gateway.v1.VoiceServerUpdated.connection_id`,
+  // Р368). 0 — клиент до Р368: ядро проверяет только, что человек в звонке;
+  // со следующего выпуска такие запросы не принимаются.
+  fixed64 connection_id = 3;
 }
 
 message ApplyCallBlockResponse {}
@@ -106,6 +116,8 @@ message SendCallBroadcastRequest {
   CallRef call = 1;
   // Формат tde2e, локальный.
   bytes broadcast = 2;
+  // Как в `ApplyCallBlockRequest.connection_id`.
+  fixed64 connection_id = 3;
 }
 
 message SendCallBroadcastResponse {}

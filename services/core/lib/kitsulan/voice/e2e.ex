@@ -19,6 +19,12 @@ defmodule Kitsulan.Voice.E2E do
   - **уборка** — блок участника, подписанный его ключом из журнала: состав прежний без тех, у кого
     в канале нет подключения (`departed`), общий ключ новый;
   - **рассылки сверки** — от своего имени, участнику журнала с подключением в канале.
+
+  Блоки и рассылки от уже подключённого (`ApplyCallBlock`, `SendCallBroadcast`) пишет только
+  устройство, которое сейчас в звонке (Р368): номер его голосового подключения — текущее подключение
+  человека в канале. Другое устройство того же человека — отказ `:voice_connection_replaced`: иначе оно
+  вошло бы в журнал своим ключом и вытеснило бы ключ того, кто в звонке. Номер 0 — клиент до Р368:
+  хватает любого подключения человека в канале.
   """
 
   alias Kitsulan.Error
@@ -85,11 +91,17 @@ defmodule Kitsulan.Voice.E2E do
   Блок от того, кто уже подключён к звонку (`ApplyCallBlock`): сам входит в журнал с новым ключом
   или убирает ушедших.
   """
-  @spec apply_block(map(), module(), non_neg_integer(), non_neg_integer(), binary()) ::
-          {:ok, map()} | {:error, Error.t()}
-  def apply_block(state, place, user_id, channel_id, block) do
+  @spec apply_block(
+          map(),
+          module(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer(),
+          binary()
+        ) :: {:ok, map()} | {:error, Error.t()}
+  def apply_block(state, place, user_id, connection_id, channel_id, block) do
     with :ok <- encrypted(state, place, channel_id),
-         :ok <- in_call(state, user_id, channel_id) do
+         :ok <- in_call(state, user_id, connection_id, channel_id) do
       chain = chain(state, channel_id)
 
       result =
@@ -120,11 +132,17 @@ defmodule Kitsulan.Voice.E2E do
   end
 
   @doc "Рассылка сверки эмодзи участника (`SendCallBroadcast`)."
-  @spec broadcast(map(), module(), non_neg_integer(), non_neg_integer(), binary()) ::
-          {:ok, map()} | {:error, Error.t()}
-  def broadcast(state, place, user_id, channel_id, message) do
+  @spec broadcast(
+          map(),
+          module(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer(),
+          binary()
+        ) :: {:ok, map()} | {:error, Error.t()}
+  def broadcast(state, place, user_id, connection_id, channel_id, message) do
     with :ok <- encrypted(state, place, channel_id),
-         :ok <- in_call(state, user_id, channel_id),
+         :ok <- in_call(state, user_id, connection_id, channel_id),
          %{} = chain <- state.voice.chains[channel_id] || {:error, not_member()},
          :ok <- if(member?(chain, user_id), do: :ok, else: {:error, not_member()}),
          :ok <- size(message, @max_broadcast_bytes, "broadcast") do
@@ -151,7 +169,7 @@ defmodule Kitsulan.Voice.E2E do
           {:ok, map()} | {:error, Error.t()}
   def view(state, place, viewer, channel_id, from_height, from_broadcast) do
     cond do
-      not (in_call(state, viewer, channel_id) == :ok or
+      not (in_call(state, viewer, 0, channel_id) == :ok or
                place.admits?(state, viewer, channel_id)) ->
         {:error, Error.new(:permission_denied, "нет доступа к звонку")}
 
@@ -271,12 +289,24 @@ defmodule Kitsulan.Voice.E2E do
       else: {:error, invalid("call", "звонок не шифруется", :not_allowed)}
   end
 
-  defp in_call(state, user_id, channel_id) do
-    if Enum.any?(state.voice.by_id, fn {_id, conn} ->
-         conn.user_id == user_id and conn.channel_id == channel_id
-       end),
-       do: :ok,
-       else: {:error, Error.new(:not_found, "вы не в этом звонке")}
+  # Подключения человека в канале нет — NOT_FOUND: ядро могло перезапуститься и ещё не свериться с
+  # LiveKit, клиент подождёт. Есть, но другое — звонок у человека на другом устройстве (Р368).
+  defp in_call(state, user_id, connection_id, channel_id) do
+    own = for {id, %{user_id: ^user_id, channel_id: ^channel_id}} <- state.voice.by_id, do: id
+
+    cond do
+      own == [] ->
+        {:error, Error.new(:not_found, "вы не в этом звонке")}
+
+      connection_id == 0 or connection_id in own ->
+        :ok
+
+      true ->
+        {:error,
+         Error.new(:failed_precondition, "звонок идёт на другом устройстве",
+           reason: :voice_connection_replaced
+         )}
+    end
   end
 
   defp member?(chain, user_id), do: List.keymember?(chain.participants, user_id, 0)
