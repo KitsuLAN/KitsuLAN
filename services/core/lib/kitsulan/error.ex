@@ -146,12 +146,14 @@ defmodule Kitsulan.Error do
     # Конфликты
     :request_in_progress,
     :version_changed,
+    :report_flow_outdated,
     # Уже есть
     :username_taken,
     :passkey_exists,
     :totp_enabled,
     :already_following,
     :thread_exists,
+    :report_exists,
     # Сбои
     :storage_unavailable,
     :disk_low,

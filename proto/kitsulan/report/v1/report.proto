@@ -1,0 +1,182 @@
+syntax = "proto3";
+
+// Жалобы администраторам инстанса (паритет 2.4, Р365): на сообщение, человека
+// или сообщество. Формы — перенос форм Fluxer (fluxer_api/src/api/report,
+// Copyright © Fluxer Platform AB и участники Fluxer, AGPL-3.0-or-later):
+// экраны, варианты, тексты на английском и русском. Жалобы видят только
+// администраторы инстанса — в панели, раздел «Жалобы».
+//
+// Форма — экраны. Выбор: вариант ведёт к экрану, к подаче жалобы с причиной,
+// к концу без жалобы (с пояснением или без) или к ссылке. Список отметок: не
+// меньше `min_checked`, потом — экран или подача. Пояснение: дальше —
+// следующий экран. Клиент проходит форму сам и шлёт пройденный путь; ядро
+// повторяет его по своей форме — так выводятся причина и срочность, а
+// подделанный путь не пройдёт.
+//
+// Кто на что жалуется:
+// - на сообщение — в канале, историю которого человек читает, не на своё и
+//   не на системное;
+// - на человека — не на себя;
+// - на сообщество — не на своё, участнику, по инвайту этого сообщества или
+//   если сообщество открыто с главной инстанса.
+//
+// Пределы — как у Fluxer: жалоб человека — до 100 в час, на одно сообщество —
+// до 50, в одном канале — до 30; на одно сообщение от всех — до 20 в час
+// (RATE_LIMITED). Повтор — та же цель от того же человека: сообщение — за
+// год, человек и сообщество — за сутки (ALREADY_EXISTS, REPORT_EXISTS).
+// Срочная жалоба (опасность для жизни, дети) пределы не считает, а повтор
+// срочной — прежняя жалоба, без ошибки.
+//
+// Ядро сохраняет снимок: сообщение и по 25 соседних, которые видит
+// пожаловавшийся, их авторов, профиль человека или сообщества. Файлы не
+// копируются: жалоба держит на них ссылку, пока хранится. Решённые жалобы
+// хранятся срок из настроек инстанса (по умолчанию 365 дней), нерешённые —
+// до решения.
+package kitsulan.report.v1;
+
+service ReportService {
+  // Форма жалобы на языке `locale`. Ничего не меняет.
+  rpc GetReportFlow(GetReportFlowRequest) returns (GetReportFlowResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Подать жалобу. Путь не по форме — INVALID_ARGUMENT у поля `steps.<номер
+  // шага>`; путь не по нынешней форме и версия устарела — CONFLICT
+  // (REPORT_FLOW_OUTDATED): открыть форму заново. Цель не найдена или не
+  // видна — NOT_FOUND; своя — INVALID_ARGUMENT, NOT_ALLOWED у поля цели.
+  rpc SubmitReport(SubmitReportRequest) returns (SubmitReportResponse);
+}
+
+enum ReportTargetType {
+  REPORT_TARGET_TYPE_UNSPECIFIED = 0;
+  REPORT_TARGET_TYPE_MESSAGE = 1;
+  REPORT_TARGET_TYPE_USER = 2;
+  REPORT_TARGET_TYPE_GUILD = 3;
+}
+
+message GetReportFlowRequest {
+  ReportTargetType target_type = 1;
+  // Язык интерфейса: `ru…` — русский, иначе английский.
+  string locale = 2;
+}
+
+message GetReportFlowResponse {
+  ReportTargetType target_type = 1;
+  // Версия формы: 16 hex. Клиент шлёт её с ответами.
+  string revision_hash = 2;
+  // Язык текстов: `ru` или `en-US`.
+  string locale = 3;
+  string start_screen_id = 4;
+  // Правила инстанса — если администратор задал адрес; пусто — нет.
+  string guidelines_url = 5;
+  // Экраны формы — от начального, в ширину.
+  repeated ReportFlowScreen screens = 6;
+  // Пояснения конца без жалобы.
+  repeated ReportFlowNotice notices = 7;
+}
+
+message ReportFlowScreen {
+  string id = 1;
+  string title = 2;
+  // Пусто — без подзаголовка.
+  string subtitle = 3;
+  // Экран срочной жалобы: подача с него — срочная.
+  bool urgent = 4;
+  // Варианты экрана выбора; у пояснения — только ссылки.
+  repeated ReportFlowOption options = 5;
+  // Список отметок; у остальных экранов его нет.
+  ReportFlowChecklist checklist = 6;
+  // Следующий экран пояснения; у остальных пусто.
+  string next_screen_id = 7;
+}
+
+message ReportFlowOption {
+  string id = 1;
+  string label = 2;
+  ReportFlowOutcome outcome = 3;
+}
+
+message ReportFlowChecklist {
+  repeated ReportFlowChecklistItem items = 1;
+  // Сколько отметить хотя бы.
+  uint32 min_checked = 2;
+  // Куда дальше: экран или подача.
+  ReportFlowOutcome outcome = 3;
+}
+
+message ReportFlowChecklistItem {
+  string id = 1;
+  string label = 2;
+  // Пусто — без пояснения.
+  string description = 3;
+}
+
+// Куда ведёт вариант.
+message ReportFlowOutcome {
+  oneof outcome {
+    // Перейти к экрану.
+    string screen_id = 1;
+    // Подать жалобу с этой причиной (ключ каталога причин Fluxer).
+    string reason = 2;
+    // Конец без жалобы.
+    ReportFlowEnd end = 3;
+    // Открыть ссылку: правила инстанса, линии помощи.
+    string url = 4;
+  }
+}
+
+message ReportFlowEnd {
+  // Пояснение из `notices`; пусто — без пояснения.
+  string notice_id = 1;
+}
+
+message ReportFlowNotice {
+  string id = 1;
+  string title = 2;
+  string body = 3;
+}
+
+// Шаг пройденного пути: выбор — `option_id`, отметки — `item_ids`, пояснение
+// — только экран.
+message ReportFlowStep {
+  string screen_id = 1;
+  string option_id = 2;
+  // До 32.
+  repeated string item_ids = 3;
+}
+
+message SubmitReportRequest {
+  oneof target {
+    MessageReportTarget message = 1;
+    UserReportTarget user = 2;
+    GuildReportTarget guild = 3;
+  }
+  // Версия формы из `GetReportFlowResponse`; до 64 знаков.
+  string revision_hash = 4;
+  // Пройденный путь: от 1 до 16 шагов.
+  repeated ReportFlowStep steps = 5;
+  // Язык формы — для администратора: на каком языке человек её видел.
+  string locale = 6;
+}
+
+message MessageReportTarget {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+}
+
+message UserReportTarget {
+  fixed64 user_id = 1;
+  // Сообщество, где человек встретился (жалоба из списка участников); 0 —
+  // без сообщества. Пожаловавшийся — его участник.
+  fixed64 guild_id = 2;
+}
+
+message GuildReportTarget {
+  fixed64 guild_id = 1;
+  // Инвайт, по которому человек видит сообщество, не будучи участником.
+  string invite_code = 2;
+}
+
+message SubmitReportResponse {
+  fixed64 report_id = 1;
+  int64 reported_at_ms = 2;
+}

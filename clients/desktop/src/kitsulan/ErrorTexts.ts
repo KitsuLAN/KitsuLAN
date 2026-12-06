@@ -185,6 +185,14 @@ const REASONS: Partial<Record<ErrorReason, MessageDescriptor>> = {
 		message: 'This community requires two-factor authentication for moderation. Turn on an authenticator app or add a passkey.',
 		comment: 'Server error reason (KitsuLAN): the community requires moderators to have two-factor authentication (an authenticator app or a passkey), and the person has neither; also shown to an owner who tries to turn the requirement on without it.',
 	}),
+	[ErrorReason.REPORT_FLOW_OUTDATED]: msg({
+		message: 'The report form has changed. Open it again.',
+		comment: 'Server error reason (KitsuLAN): the server updated the report questions while the person was answering, and the answers no longer fit them.',
+	}),
+	[ErrorReason.REPORT_EXISTS]: msg({
+		message: 'You have already reported this.',
+		comment: 'Server error reason (KitsuLAN): the person already sent a report about this message, profile or community.',
+	}),
 };
 
 const FILE_TOO_LARGE_DESCRIPTOR = msg({

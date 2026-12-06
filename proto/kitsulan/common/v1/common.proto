@@ -203,6 +203,9 @@ enum ErrorReason {
   ERROR_REASON_REQUEST_IN_PROGRESS = 70;
   // Уже изменили: версия `version` новее той, что правил клиент.
   ERROR_REASON_VERSION_CHANGED = 71;
+  // Форма жалобы изменилась (Р365): путь не по нынешней форме — открыть её
+  // заново.
+  ERROR_REASON_REPORT_FLOW_OUTDATED = 72;
 
   // --- Уже есть: ALREADY_EXISTS ---
   ERROR_REASON_USERNAME_TAKEN = 80;
@@ -212,6 +215,9 @@ enum ErrorReason {
   ERROR_REASON_ALREADY_FOLLOWING = 83;
   // Из этого сообщения ветка уже создана (Р360).
   ERROR_REASON_THREAD_EXISTS = 84;
+  // Человек уже жаловался на эту цель (Р365): на сообщение — за год, на
+  // человека и сообщество — за сутки.
+  ERROR_REASON_REPORT_EXISTS = 85;
 
   // --- Сбои: UNAVAILABLE ---
   // Хранилище файлов отказало или недоступно.

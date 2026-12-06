@@ -32202,6 +32202,11 @@ msgstr "The passwords don't match."
 msgid "The report form changed. Please start again."
 msgstr "The report form changed. Please start again."
 
+#. Server error reason (KitsuLAN): the server updated the report questions while the person was answering, and the answers no longer fit them.
+#: src/kitsulan/ErrorTexts.ts
+msgid "The report form has changed. Open it again."
+msgstr "The report form has changed. Open it again."
+
 #. Activity log detail line under a deleted role, listing the permissions the role gave its members before it was deleted. The role is the subject. {permissions} is a list of permission names that the app joins with commas and the word for "and" in your language. When the list is long it ends with a count of the permissions not named, such as "3 more permissions". Use the same word for role as the rest of the app.
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogRoleMessages.ts
 msgid "The role granted {permissions}"
@@ -38146,6 +38151,11 @@ msgstr "You have {count, plural, one {# bookmark} other {# bookmarks}}, the most
 #: src/features/app/components/alerts/MaxFavoriteMemesModal.tsx
 msgid "You have {count, plural, one {# saved media item} other {# saved media items}}, the most your instance admin allows."
 msgstr "You have {count, plural, one {# saved media item} other {# saved media items}}, the most your instance admin allows."
+
+#. Server error reason (KitsuLAN): the person already sent a report about this message, profile or community.
+#: src/kitsulan/ErrorTexts.ts
+msgid "You have already reported this."
+msgstr "You have already reported this."
 
 #: src/features/channel/components/barriers/BarrierComponents.tsx
 msgid "You have blocked {username}. Unblock them to send messages."

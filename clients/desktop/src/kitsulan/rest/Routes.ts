@@ -18,6 +18,7 @@ import {NOTIFICATION_ROUTES} from '@app/kitsulan/rest/NotificationRoutes';
 import {PASSKEY_ROUTES} from '@app/kitsulan/rest/PasskeyRoutes';
 import {READ_STATE_ROUTES} from '@app/kitsulan/rest/ReadStateRoutes';
 import {RELATIONSHIP_ROUTES} from '@app/kitsulan/rest/RelationshipRoutes';
+import {REPORT_ROUTES} from '@app/kitsulan/rest/ReportRoutes';
 import type {Route} from '@app/kitsulan/rest/RestBridge';
 import {SEARCH_ROUTES} from '@app/kitsulan/rest/SearchRoutes';
 import {SETTINGS_ROUTES} from '@app/kitsulan/rest/SettingsRoutes';
@@ -44,4 +45,5 @@ export const ROUTES: ReadonlyArray<Route> = [
 	...NEWS_ROUTES,
 	...THREAD_ROUTES,
 	...INVITE_ROUTES,
+	...REPORT_ROUTES,
 ];

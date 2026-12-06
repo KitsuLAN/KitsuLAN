@@ -233,6 +233,8 @@ const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
 	[ErrorReason.MEMBER_DMS_DISABLED]: APIErrorCodes.COMMUNITY_MEMBER_DMS_DISABLED,
 	// Второй фактор от модераторов (Р364).
 	[ErrorReason.SECOND_FACTOR_REQUIRED]: APIErrorCodes.TWO_FACTOR_REQUIRED,
+	// Форма жалобы изменилась, ответ по старой не сходится (Р365): окно Fluxer начинает заново.
+	[ErrorReason.REPORT_FLOW_OUTDATED]: APIErrorCodes.REPORT_FLOW_OUTDATED,
 };
 
 /** Ошибка ядра → ошибка Fluxer `{code, message, errors}`; уже готовую HttpError пропускает. */

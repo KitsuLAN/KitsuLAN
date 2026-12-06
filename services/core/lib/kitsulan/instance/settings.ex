@@ -56,6 +56,11 @@ defmodule Kitsulan.Instance.Settings do
     field :max_screen_share_fps, :integer, default: 60
     field :max_screen_share_bitrate, :integer, default: 9_000_000
     field :max_camera_height, :integer, default: 720
+
+    # Жалобы (Р365): сколько дней хранить решённые; адрес правил инстанса — ссылка в формах жалоб
+    # (пусто — без ссылки).
+    field :report_retention_days, :integer, default: 365
+    field :rules_url, :string, default: ""
     timestamps()
   end
 
