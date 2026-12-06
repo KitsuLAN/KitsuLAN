@@ -24,7 +24,7 @@ defmodule Kitsulan.Reports do
 
   alias Kitsulan.{Error, Files, Instance, Repo, Snowflake}
   alias Kitsulan.Identity.User
-  alias Kitsulan.Reports.{Evidence, Flows, Report}
+  alias Kitsulan.Reports.{Evidence, Flows, Report, Review}
 
   @hour_s 3600
   @duplicate_s %{message: 365 * 86_400, user: 86_400, guild: 86_400}
@@ -95,6 +95,7 @@ defmodule Kitsulan.Reports do
       end)
       |> case do
         {:ok, %Report{} = report} ->
+          Review.changed()
           {:ok, report}
 
         {:ok, {:existing, existing}} ->

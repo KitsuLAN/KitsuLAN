@@ -14,7 +14,7 @@ defmodule KitsulanWeb.Admin.Components do
     router: KitsulanWeb.Router,
     statics: KitsulanWeb.static_paths()
 
-  import KitsulanWeb.Admin.Text, only: [t: 1]
+  import KitsulanWeb.Admin.Text, only: [t: 1, report_reason: 1]
 
   @doc "Заголовок страницы с пояснением."
   attr :title, :string, required: true
@@ -331,6 +331,56 @@ defmodule KitsulanWeb.Admin.Components do
     </div>
     """
   end
+
+  @doc "Состояние жалобы (Р365): ждёт решения или итог с датой."
+  attr :report, :map, required: true
+
+  def report_state(%{report: %{resolved_at: nil}} = assigns),
+    do: ~H|<.badge variant={:warning}>{t(:report_pending)}</.badge>|
+
+  def report_state(assigns) do
+    ~H"""
+    <div class="flex flex-col items-start gap-1">
+      <.badge variant={if @report.resolution == :actioned, do: :success, else: :default}>
+        {resolution_text(@report.resolution)}
+      </.badge>
+      <span class="text-xs text-neutral-500">{when_text(@report.resolved_at)}</span>
+    </div>
+    """
+  end
+
+  @doc """
+  Последние жалобы человека или сообщества (Р365) — для их карточек: строка `Kitsulan.Reports.Review.list/3`;
+  `more` — есть ещё, `all` — адрес очереди с отбором по ним.
+  """
+  attr :reports, :list, required: true
+  attr :more, :boolean, default: false
+  attr :all, :string, required: true
+
+  def reports_brief(assigns) do
+    ~H"""
+    <p :if={@reports == []} class="text-sm text-neutral-500">{t(:entity_reports_none)}</p>
+    <ul :if={@reports != []} class="flex flex-col divide-y divide-neutral-200">
+      <li :for={row <- @reports} id={"brief-report-#{row.report.id}"} class="flex flex-wrap items-center gap-2 py-2 text-sm">
+        <.badge :if={row.report.urgent} variant={:danger}>{t(:report_urgent)}</.badge>
+        <.link navigate={~p"/admin/reports/#{row.report.id}"} class="text-neutral-900 hover:underline">
+          {report_reason(row.report.reason)}
+        </.link>
+        <span class="text-xs text-neutral-500">{when_text(row.report.inserted_at)}</span>
+        <.report_state report={row.report} />
+      </li>
+    </ul>
+    <.link :if={@reports != []} navigate={@all} class="mt-2 inline-block text-sm text-neutral-900 underline">
+      {t(:entity_reports_all)}
+    </.link>
+    """
+  end
+
+  @doc "Итог решения жалобы словами."
+  @spec resolution_text(atom()) :: String.t()
+  def resolution_text(:actioned), do: t(:resolution_actioned)
+  def resolution_text(:no_violation), do: t(:resolution_no_violation)
+  def resolution_text(:duplicate), do: t(:resolution_duplicate)
 
   @doc "Размер по-человечески: «512 Б», «3,4 МиБ», «1,2 ГиБ»; нет — «—»."
   @spec size_text(non_neg_integer() | nil) :: String.t()

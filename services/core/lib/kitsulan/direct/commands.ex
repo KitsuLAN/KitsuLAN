@@ -127,6 +127,18 @@ defmodule Kitsulan.Direct.Commands do
     end
   end
 
+  # Из панели администратора инстанса (Р365): участником быть не нужно.
+  def admin_delete(%State{} = state, message_id) do
+    case Store.found(state.channel_id, [message_id]) do
+      [] ->
+        {:ok, 0, state, []}
+
+      [message] ->
+        pts = Store.delete!(state.channel_id, [message.id])
+        {:ok, 1, state, [{:messages_deleted, state.channel_id, [message.id], pts}]}
+    end
+  end
+
   # --- Реакции и закрепы (Р75) ---
 
   def add_reaction(%State{} = state, actor, message_id, emoji) do

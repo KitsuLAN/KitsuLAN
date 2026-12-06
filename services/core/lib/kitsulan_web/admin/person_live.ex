@@ -4,7 +4,7 @@
 defmodule KitsulanWeb.Admin.PersonLive do
   @moduledoc """
   Карточка человека в панели администратора (Р298): учётная запись, действующие устройства,
-  сообщества и действия — отключить и включить (Р125), закрыть сессии. Выдать и снять администратора
+  сообщества, последние жалобы на него (Р365) и действия — отключить и включить (Р125), закрыть сессии. Выдать и снять администратора
   и сбросить доступ панель не делает — только `kitsulan-admin` на сервере: здесь готовые команды.
   Каждое действие — в журнал инстанса с пометкой «панель».
   """
@@ -12,6 +12,10 @@ defmodule KitsulanWeb.Admin.PersonLive do
   use KitsulanWeb, :admin_live
 
   alias Kitsulan.{Admin, Error}
+  alias Kitsulan.Reports.Review
+
+  # Последних жалоб на человека в карточке (Р365).
+  @reports 5
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -27,7 +31,8 @@ defmodule KitsulanWeb.Admin.PersonLive do
         assign(socket,
           user_id: user_id,
           person: person,
-          page_title: display_name(person.view.user)
+          page_title: display_name(person.view.user),
+          reports: Review.list(%{status: :all, user_id: user_id}, 0, @reports)
         )
 
       {:error, _} ->
@@ -64,7 +69,7 @@ defmodule KitsulanWeb.Admin.PersonLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:people} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:people} flash={@flash}>
       <.link
         navigate={~p"/admin/people"}
         class="mb-2 inline-flex items-center gap-1 rounded text-sm text-neutral-600 hover:text-neutral-900"
@@ -154,6 +159,12 @@ defmodule KitsulanWeb.Admin.PersonLive do
                 <span class="text-xs text-neutral-500">{t(:joined, date: when_text(guild.joined_at))}</span>
               </li>
             </ul>
+          </.section_card>
+        </div>
+
+        <div class="mt-4">
+          <.section_card id="person-reports" title={t(:person_reports_title)}>
+            <.reports_brief reports={@reports} all={~p"/admin/reports?#{[status: "all", user: @user_id]}"} />
           </.section_card>
         </div>
 

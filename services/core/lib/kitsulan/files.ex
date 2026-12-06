@@ -204,6 +204,31 @@ defmodule Kitsulan.Files do
     end
   end
 
+  @doc """
+  Адрес файла снимка жалобы для администратора инстанса (Р365): паспорт на чтение ровно этого файла
+  (`resource: blake3:…`) в его неймспейсе на час. Файл держит ссылка жалобы, а не доступ администратора к
+  каналу. Вложений на инстансе нет — `{:error, _}`.
+  """
+  @spec admin_download(non_neg_integer(), String.t(), String.t()) ::
+          {:ok, String.t()} | {:error, Error.t()}
+  def admin_download(admin_id, namespace, hex) do
+    with {:ok, base} <- base() do
+      now = now()
+
+      passport =
+        sign(%{
+          "sub" => Integer.to_string(admin_id),
+          "namespace" => namespace,
+          "action" => "cas:download",
+          "resource" => "blake3:" <> hex,
+          "iat" => now,
+          "exp" => now + @public_ttl
+        })
+
+      {:ok, "#{blob_url(base, namespace)}/#{hex}?passport=#{passport}"}
+    end
+  end
+
   @doc "Снять ссылки на картинки профиля — в очередь, в транзакции вызывающего."
   @spec release_profile_images!([binary()]) :: :ok
   def release_profile_images!(hashes) do

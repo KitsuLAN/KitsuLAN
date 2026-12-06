@@ -279,6 +279,18 @@ defmodule Kitsulan.Messages do
   def delete_messages(guild_id, actor, channel_id, message_ids),
     do: at(guild_id, channel_id, {Commands, :delete, [actor, channel_id, message_ids]})
 
+  @doc """
+  Удалить сообщение из панели администратора инстанса (жалоба, Р365) — без прав сообщества и в личном
+  канале тоже: ответ — сколько удалено (0 — его уже нет). Версию релиза — нет: её снимает снятие релиза.
+  """
+  @spec admin_delete(non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, 0 | 1} | {:error, Error.t()}
+  def admin_delete(0, channel_id, message_id),
+    do: DirectServer.run(channel_id, {DirectCommands, :admin_delete, [message_id]})
+
+  def admin_delete(guild_id, channel_id, message_id),
+    do: at(guild_id, channel_id, {Commands, :admin_delete, [channel_id, message_id]})
+
   @doc "Пачка сообщений автора при бане (паритет 2.2): `Commands.purge_author/4`; ветка в архиве — тоже."
   def purge_author(guild_id, channel_id, author_id, since, actor),
     do: at(guild_id, channel_id, {Commands, :purge_author, [channel_id, author_id, since, actor]})

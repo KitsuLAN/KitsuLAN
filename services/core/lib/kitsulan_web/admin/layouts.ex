@@ -10,7 +10,7 @@ defmodule KitsulanWeb.Admin.Layouts do
   use Phoenix.Component
 
   import KitsulanWeb.Admin.Components
-  import KitsulanWeb.Admin.Text, only: [t: 1]
+  import KitsulanWeb.Admin.Text, only: [t: 1, t: 2]
 
   alias Phoenix.LiveView.JS
 
@@ -19,6 +19,7 @@ defmodule KitsulanWeb.Admin.Layouts do
     {:nav_server,
      [
        {:overview, :nav_overview, "/admin"},
+       {:reports, :nav_reports, "/admin/reports"},
        {:people, :nav_people, "/admin/people"},
        {:guilds, :nav_guilds, "/admin/guilds"},
        {:files, :nav_files, "/admin/files"},
@@ -61,6 +62,9 @@ defmodule KitsulanWeb.Admin.Layouts do
   attr :admin, :map, required: true
   attr :active, :atom, required: true
   attr :flash, :map, default: %{}
+
+  # Нерешённые жалобы (Р365) — число у пункта меню; считает `KitsulanWeb.Admin.Auth`.
+  attr :pending_reports, :integer, default: 0
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -104,7 +108,14 @@ defmodule KitsulanWeb.Admin.Layouts do
                   )
                 ]}
               >
-                {t(label)}
+                <span>{t(label)}</span>
+                <span
+                  :if={key == :reports and @pending_reports > 0}
+                  class="rounded-full bg-red-600 px-2 py-0.5 text-xs font-medium text-white"
+                  aria-label={t(:reports_pending_count, count: @pending_reports)}
+                >
+                  {@pending_reports}
+                </span>
               </.link>
             </div>
           </div>

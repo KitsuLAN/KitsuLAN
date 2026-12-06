@@ -217,7 +217,7 @@ defmodule KitsulanWeb.Admin.FilesLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:files} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:files} flash={@flash}>
       <.page_header title={t(:nav_files)} description={t(:files_page_intro)}>
         <:actions><.button phx-click="refresh">{t(:refresh)}</.button></:actions>
       </.page_header>

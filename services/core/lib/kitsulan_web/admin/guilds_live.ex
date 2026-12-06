@@ -41,7 +41,7 @@ defmodule KitsulanWeb.Admin.GuildsLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app admin={@admin} active={:guilds} flash={@flash}>
+    <Layouts.app admin={@admin} pending_reports={@pending_reports} active={:guilds} flash={@flash}>
       <.page_header title={t(:guilds_title)} description={t(:guilds_intro)} />
 
       <form id="guilds-search" phx-change="search" phx-submit="search" class="mb-4 max-w-md">
