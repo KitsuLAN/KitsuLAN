@@ -318,6 +318,15 @@ DNS-запись на тот же сервер. TURN/TLS идёт на 443 ря�
 сам получает сертификат для имени TURN. Без домена TURN/TLS не работает — свой сертификат у TURN
 браузеры не примут. TURN/UDP 3478 работает всегда: это и свой STUN (Р267).
 
+**Постквантовый обмен ключами:** край первым предлагает гибрид `X25519MLKEM768` (X25519 + ML-KEM-768) —
+трафик, записанный сегодня, не расшифровать и будущим квантовым компьютером. Клиенты, которые гибрид не
+умеют, и TLS 1.2 получают X25519. Что досталось клиенту, видно в конце строки журнала края — протокол и
+группа:
+
+```bash
+docker compose -f deploy/compose.yaml logs edge | grep -c "TLSv1.3 X25519MLKEM768"
+```
+
 **Порты снаружи** (Р264): 80/TCP, 443/TCP и 443/UDP (HTTP/3), 6881/TCP и UDP (пир Kitsunebi),
 7881/TCP, 7882/UDP и 3478/UDP (голос).
 
@@ -512,7 +521,9 @@ helm install kitsulan deploy/helm/kitsulan -n kitsulan --create-namespace \
   долгий WebSocket: для ingress-nginx в `ingress.annotations` по умолчанию — без предела тела и буферизации,
   тайм-ауты 10 минут; для других контроллеров — свои аннотации. Адресу клиента край верит из
   X-Forwarded-For от сетей `edge.trustedNetworks` (по умолчанию частные) — сузьте их до сети
-  Ingress-контроллера.
+  Ingress-контроллера. TLS снимает Ingress — постквантовый гибрид обмена ключами (`X25519MLKEM768`, раздел
+  «Край») включайте в нём: у ingress-nginx на OpenSSL 3.5 и новее — `ssl-ecdh-curve:
+  "X25519MLKEM768:X25519:prime256v1:secp384r1"` в его ConfigMap.
 - **Файлы в S3** — `kitsunebi.s3.bucket`, `.endpoint`, `.region`, `.prefix` и Secret с ключами
   `access-key-id` и `secret-access-key` (`kitsunebi.s3.existingSecret`); раздел «Файлы в S3».
 - **Голос** — по умолчанию LiveKit в кластере нет: голосовые узлы добавляются в панели («Голос»), кластеру не

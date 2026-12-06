@@ -20,8 +20,16 @@ http {
     default_type application/octet-stream;
     server_tokens off;
 
-    # Токен LiveKit идёт в query (`access_token`): в журнал — путь без query.
-    log_format edge '$remote_addr [$time_local] "$request_method $uri $server_protocol" '
+    # Пропуск роя Kitsunebi (`cas:swarm`, 30 дней) лежит в пути анонса и веб-сида
+    # (`/v1/ns/…/swarm/{пропуск}/…`): в журнал — путь без него.
+    map $uri $edge_log_uri {
+        "~^(?<swarm_head>.*/swarm/)[^/]+(?<swarm_tail>/.*)?$" "${swarm_head}-${swarm_tail}";
+        default $uri;
+    }
+
+    # Токен LiveKit и паспорта Kitsunebi идут в query: в журнал — путь без query. TLS снимает Ingress
+    # (Р344): постквантовый гибрид обмена ключами — его настройка (`deploy/README.md`).
+    log_format edge '$remote_addr [$time_local] "$request_method $edge_log_uri $server_protocol" '
                     '$status $body_bytes_sent $request_time';
     access_log /dev/stdout edge;
 

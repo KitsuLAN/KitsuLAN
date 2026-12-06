@@ -21,9 +21,17 @@ http {
     default_type application/octet-stream;
     server_tokens off;
 
-    # Токен LiveKit идёт в query (`access_token`): в журнал — путь без query.
-    log_format edge '$remote_addr [$time_local] "$request_method $uri $server_protocol" '
-                    '$status $body_bytes_sent $request_time';
+    # Пропуск роя Kitsunebi (`cas:swarm`, 30 дней) лежит в пути анонса и веб-сида
+    # (`/v1/ns/…/swarm/{пропуск}/…`): в журнал — путь без него.
+    map $uri $edge_log_uri {
+        "~^(?<swarm_head>.*/swarm/)[^/]+(?<swarm_tail>/.*)?$" "${swarm_head}-${swarm_tail}";
+        default $uri;
+    }
+
+    # Токен LiveKit и паспорта Kitsunebi идут в query: в журнал — путь без query. Протокол и группа
+    # обмена ключами TLS — видно, договорился ли клиент о постквантовом гибриде (X25519MLKEM768).
+    log_format edge '$remote_addr [$time_local] "$request_method $edge_log_uri $server_protocol" '
+                    '$status $body_bytes_sent $request_time $ssl_protocol $ssl_curve';
     access_log /dev/stdout edge;
 
     # Службы перерешиваются: контейнер, пересозданный с новым адресом, не ломает край. DNS — из
@@ -66,6 +74,9 @@ http {
 
 @WEB_TLS@
         ssl_protocols TLSv1.2 TLSv1.3;
+        # Обмен ключами — постквантовый гибрид первым (X25519 + ML-KEM-768), закреплён явно: обновление
+        # OpenSSL не снимет его молча. Классические группы — тем, кто гибрид не умеет, и TLS 1.2.
+        ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
         ssl_session_cache shared:edge:4m;
 
         # Адрес клиента — из PROXY, который шлёт `stream`.
