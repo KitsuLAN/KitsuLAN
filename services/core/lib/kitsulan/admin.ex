@@ -482,7 +482,7 @@ defmodule Kitsulan.Admin do
     "torrent_tracker" => {:torrent_tracker, :boolean},
     "max_voice_bitrate" => {:max_voice_bitrate, {:int, 8_000, 510_000, "бит/с"}},
     "max_voice_participants" =>
-      {:max_voice_participants, {:int, 0, 100_000, "людей, 0 — без предела"}},
+      {:max_voice_participants, {:int, 0, 100_000, "подключений, 0 — без предела"}},
     "max_screen_share_height" => {:max_screen_share_height, {:one_of, [720, 1080, 1440, 2160]}},
     "max_screen_share_fps" => {:max_screen_share_fps, {:one_of, [15, 30, 60, 120]}},
     "max_screen_share_bitrate" =>
