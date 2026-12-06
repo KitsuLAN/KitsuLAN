@@ -14,12 +14,15 @@ defmodule Kitsulan.Voice.Place do
   @typedoc "Состояние процесса места: структура с полем `voice`."
   @type state :: %{required(:voice) => Kitsulan.Voice.Connections.t(), optional(atom()) => term()}
 
-  @doc "Какое это место: им названа комната LiveKit и учтено подключение человека."
+  @doc "Какое это место: им названа комната LiveKit и учтены подключения человека."
   @callback place(state()) :: Voice.place()
 
   @doc "Можно ли человеку войти в канал места сейчас (права, пределы канала)."
   @callback enter(state(), user_id :: non_neg_integer(), channel_id :: non_neg_integer()) ::
               :ok | {:error, Voice.reject()}
+
+  @doc "Сколько подключений одного человека может быть в канале сразу (Р369)."
+  @callback connection_limit(state(), channel_id :: non_neg_integer()) :: pos_integer()
 
   @doc """
   Может ли человек быть в канале места: для принятых сверкой и для пересчёта после команд места.

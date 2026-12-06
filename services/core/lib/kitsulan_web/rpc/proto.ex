@@ -292,7 +292,9 @@ defmodule KitsulanWeb.Rpc.Proto do
       default_auto_archive_minutes: channel.default_auto_archive_minutes,
       default_thread_slowmode_ms: channel.default_thread_slowmode_ms,
       content_warning: channel.content_warning,
-      content_warning_text: channel.content_warning_text
+      content_warning_text: channel.content_warning_text,
+      voice_connection_limit:
+        if(channel.kind == :voice, do: channel.voice_connection_limit, else: 0)
     }
   end
 

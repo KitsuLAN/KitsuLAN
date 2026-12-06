@@ -55,6 +55,7 @@ defmodule KitsulanWeb.AuditTrailTest do
       :after_change,
       :channel?,
       :channel_of,
+      :connection_limit,
       :deliver,
       :e2ee?,
       :enter,

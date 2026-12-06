@@ -56,7 +56,7 @@ defmodule Kitsulan.Direct.Call do
       {state, written} = record(state, me)
 
       state =
-        if Connections.of_user(state, me.peer_id),
+        if Connections.of_user(state, me.peer_id) != [],
           do: state,
           else: start_ringing(state, me.peer_id)
 

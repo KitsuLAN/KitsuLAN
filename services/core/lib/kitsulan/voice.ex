@@ -4,8 +4,9 @@ defmodule Kitsulan.Voice do
   (Р258, `Kitsulan.Voice.Place`): голосовой канал — в процессе сообщества, звонок в личном канале
   (Р283) — в процессе этого канала. Здесь — то, что выше одного места:
 
-  - **Одно подключение на человека** (Р257): кто где в голосе — `claim/3`; новый вход выбивает
-    прежний, где бы тот ни был. Здесь же — предел людей в голосе на инстанс (Р261).
+  - **Учёт подключений** (Р369, вместо одного подключения на человека — Р257): у человека их может
+    быть несколько, с разных устройств и в разных местах; где какие — `claim/3`, `claims/1`. Новое
+    подключение прежних не выбивает. Здесь же — предел подключений к голосу на инстанс (Р261).
   - **Узлы** (Р341, `Kitsulan.Voice.Nodes`): звонок живёт на одном узле LiveKit, узел выбирает
     процесс места. Здесь — проверка здоровья узлов раз в 10 с: три неудачи подряд — узел упал, его
     звонки переезжают на другой (`{:node_down, узел}` местам).
@@ -15,7 +16,7 @@ defmodule Kitsulan.Voice do
     (`{:lost, узел}`); сами звонки в LiveKit при этом не трогаются: звонок живёт дольше ядра.
   - **Вебхуки** LiveKit — процессу места по имени комнаты, с узлом, чьим ключом подписаны; видео
     сверх потолков инстанса (Р323) — участника прочь из комнаты (Р339).
-  - **Кластер ядра** (Р342): учёт «одно подключение на человека» — у узла-владельца человека
+  - **Кластер ядра** (Р342): учёт подключений человека — у узла-владельца человека
     (`Kitsulan.Cluster.owner/1`), предел инстанса — по всем узлам; сверка и проверка узлов LiveKit — у
     лидера, здоровье узлов он рассылает всем (тема `voice`); «узел упал» и «узел потерян» — всем
     узлам, каждый передаёт местам своих людей (события идемпотентны). Состав сменился (Р343) — учёт
@@ -45,6 +46,7 @@ defmodule Kitsulan.Voice do
           | :unavailable
           | :e2e_required
           | :e2e_stale
+          | :connection_limit
 
   @proof "kitsulan_proof"
   @topic "voice"
@@ -67,7 +69,7 @@ defmodule Kitsulan.Voice do
   @spec max_bitrate() :: pos_integer()
   def max_bitrate, do: Kitsulan.Instance.settings().max_voice_bitrate
 
-  @doc "Сколько людей в голосе на сервере (Р261, Р323); 0 — без предела."
+  @doc "Сколько подключений к голосу на сервере (Р261, Р323, Р369); 0 — без предела."
   @spec max_participants() :: non_neg_integer()
   def max_participants, do: Kitsulan.Instance.settings().max_voice_participants
 
@@ -210,12 +212,14 @@ defmodule Kitsulan.Voice do
     :ok
   end
 
-  # --- Одно подключение на человека (Р257) ---
+  # --- Учёт подключений (Р369) ---
 
   @doc """
-  Человек входит в голос в месте `place` соединением `connection_id`. Ответ — прежнее
-  подключение человека (его выбивает вызывающий) или `nil`; на инстансе уже предел людей —
-  `{:error, :instance_full}`.
+  Человек входит в голос в месте `place` соединением `connection_id`: подключение учтено. Прежние
+  его подключения остаются (Р369). На инстансе уже предел подключений — `{:error, :instance_full}`.
+  Ответ `{:ok, nil}`: так же отвечал учёт до Р369 (с прежним подключением на месте `nil`), — узлы
+  кластера разных версий понимают друг друга (Р354); прежнее подключение от узла старой версии
+  новый вызывающий не выбивает.
   """
   @spec claim(non_neg_integer(), place(), non_neg_integer()) ::
           {:ok, {place(), non_neg_integer()} | nil} | {:error, :instance_full}
@@ -223,15 +227,33 @@ defmodule Kitsulan.Voice do
     # Предел берёт вызывающий (процесс места): процесс учёта не ходит в базу.
     do: call_owner(user_id, {:claim, user_id, place, connection_id, max_participants()})
 
-  @doc "Сколько людей в голосе учитывает этот узел (метрики, Р339; в кластере — сумма по узлам)."
+  @doc "Сколько подключений к голосу учитывает этот узел (метрики, Р339; в кластере — сумма по узлам)."
   @spec participants() :: non_neg_integer()
   def participants, do: GenServer.call(__MODULE__, :participants)
 
-  @doc "Где человек в голосе: `{место, соединение}` или `nil`."
-  @spec claimed(non_neg_integer()) :: {place(), non_neg_integer()} | nil
-  def claimed(user_id), do: call_owner(user_id, {:claimed, user_id})
+  @doc "Подключения человека: `[{место, соединение}]`."
+  @spec claims(non_neg_integer()) :: [{place(), non_neg_integer()}]
+  def claims(user_id) do
+    case owner_of(user_id) do
+      owner when owner == node() ->
+        local_claims(user_id)
 
-  @doc "Подключение закончилось; другое, новее, не трогается."
+      owner ->
+        try do
+          :erpc.call(owner, __MODULE__, :local_claims, [user_id], 5_000)
+        catch
+          # Владелец старой версии (Р354) знает только одно подключение.
+          :error, {:exception, :undef, _} -> List.wrap(call_owner(user_id, {:claimed, user_id}))
+          _, _ -> local_claims(user_id)
+        end
+    end
+  end
+
+  @doc false
+  # Подключения человека в учёте этого узла (`claims/1` с другого узла кластера).
+  def local_claims(user_id), do: GenServer.call(__MODULE__, {:claims, user_id})
+
+  @doc "Подключение закончилось; другие подключения человека не трогаются."
   @spec release(non_neg_integer(), non_neg_integer()) :: :ok
   def release(user_id, connection_id),
     do: GenServer.cast({__MODULE__, owner_of(user_id)}, {:release, user_id, connection_id})
@@ -255,7 +277,7 @@ defmodule Kitsulan.Voice do
 
   @doc """
   Подключение места уже идёт — заявить его владельцу учёта, если тот о нём не знает (Р343: после
-  смены состава кластера). Никого не выбивает и предела не проверяет.
+  смены состава кластера). Предела не проверяет.
   """
   @spec reassert(non_neg_integer(), place(), non_neg_integer()) :: :ok
   def reassert(user_id, place, connection_id),
@@ -523,40 +545,53 @@ defmodule Kitsulan.Voice do
 
   @impl true
   def handle_call({:claim, user_id, place, connection_id, max}, _from, state) do
-    previous = Map.get(state.claims, user_id)
+    own = Map.get(state.claims, user_id, %{})
 
-    if previous == nil and max > 0 and instance_participants(state) >= max do
+    if not Map.has_key?(own, connection_id) and max > 0 and instance_participants(state) >= max do
       {:reply, {:error, :instance_full}, state}
     else
-      claims = Map.put(state.claims, user_id, {place, connection_id})
-      previous = if previous == {place, connection_id}, do: nil, else: previous
-      {:reply, {:ok, previous}, %{state | claims: claims}}
+      own = Map.put(own, connection_id, place)
+      {:reply, {:ok, nil}, %{state | claims: Map.put(state.claims, user_id, own)}}
     end
   end
 
+  def handle_call({:claims, user_id}, _from, state),
+    do: {:reply, state.claims |> Map.get(user_id, %{}) |> to_list(), state}
+
+  # Узлы до Р369 (Р354) спрашивают одно подключение.
   def handle_call({:claimed, user_id}, _from, state),
-    do: {:reply, Map.get(state.claims, user_id), state}
+    do: {:reply, state.claims |> Map.get(user_id, %{}) |> to_list() |> List.first(), state}
 
-  def handle_call(:participants, _from, state), do: {:reply, map_size(state.claims), state}
+  def handle_call(:participants, _from, state), do: {:reply, connections(state), state}
 
-  def handle_call(:claimed_places, _from, state),
-    do: {:reply, state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(), state}
+  def handle_call(:claimed_places, _from, state), do: {:reply, places(state), state}
 
   @impl true
-  def handle_cast({:adopt_claim, user_id, place, connection_id}, state),
-    do: {:noreply, %{state | claims: Map.put_new(state.claims, user_id, {place, connection_id})}}
+  def handle_cast({:adopt_claim, user_id, place, connection_id}, state) do
+    own = state.claims |> Map.get(user_id, %{}) |> Map.put_new(connection_id, place)
+    {:noreply, %{state | claims: Map.put(state.claims, user_id, own)}}
+  end
 
   def handle_cast({:release, user_id, connection_id}, state) do
+    own = state.claims |> Map.get(user_id, %{}) |> Map.delete(connection_id)
+
     claims =
-      case state.claims do
-        %{^user_id => {_place, ^connection_id}} -> Map.delete(state.claims, user_id)
-        claims -> claims
-      end
+      if map_size(own) == 0,
+        do: Map.delete(state.claims, user_id),
+        else: Map.put(state.claims, user_id, own)
 
     {:noreply, %{state | claims: claims}}
   end
 
-  # Люди в голосе на всех узлах кластера — для предела инстанса (Р261); узел не ответил — без него.
+  defp to_list(own), do: for({connection_id, place} <- own, do: {place, connection_id})
+
+  defp connections(state), do: state.claims |> Map.values() |> Enum.map(&map_size/1) |> Enum.sum()
+
+  defp places(state),
+    do: for({_user, own} <- state.claims, {_id, place} <- own, uniq: true, do: place)
+
+  # Подключения к голосу на всех узлах кластера — для предела инстанса (Р261, Р369); узел не
+  # ответил — без него.
   defp instance_participants(state) do
     others =
       Kitsulan.Cluster.others()
@@ -566,7 +601,7 @@ defmodule Kitsulan.Voice do
         _ -> []
       end)
 
-    map_size(state.claims) + Enum.sum(others)
+    connections(state) + Enum.sum(others)
   end
 
   # Сверка и проверка узлов — у лидера кластера ядра (Р342); остальные ждут своей очереди. Сверка по
@@ -592,7 +627,8 @@ defmodule Kitsulan.Voice do
     {moved, kept} =
       Enum.split_with(state.claims, fn {user_id, _} -> owner_of(user_id) != node() end)
 
-    for {user_id, {place, connection_id}} <- moved,
+    for {user_id, own} <- moved,
+        {connection_id, place} <- own,
         do:
           GenServer.cast(
             {__MODULE__, owner_of(user_id)},
@@ -688,12 +724,11 @@ defmodule Kitsulan.Voice do
         _ -> []
       end)
 
-    for({_user, {place, _}} <- state.claims, do: place) ++ others
+    places(state) ++ others
   end
 
   defp notify(state, event) do
-    for place <- state.claims |> Map.values() |> Enum.map(&elem(&1, 0)) |> Enum.uniq(),
-        do: event(place, event)
+    for place <- places(state), do: event(place, event)
 
     :ok
   end

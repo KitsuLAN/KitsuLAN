@@ -373,6 +373,7 @@ defmodule Kitsulan.Guilds.Commands do
     bitrate = Map.get(attrs, :bitrate, 0)
     e2ee = Map.get(attrs, :e2ee, false)
     voice_node = Map.get(attrs, :voice_node, 0)
+    connection_limit = Map.get(attrs, :voice_connection_limit, 0)
     thread_archive = Map.get(attrs, :default_auto_archive_minutes, 0)
     thread_slowmode = Map.get(attrs, :default_thread_slowmode_ms, 0)
 
@@ -392,6 +393,12 @@ defmodule Kitsulan.Guilds.Commands do
 
       voice_node != 0 and attrs.kind != :voice ->
         {:error, Error.invalid("voice_node", "узел звонков — только у голосового канала")}
+
+      connection_limit != 0 and attrs.kind != :voice ->
+        {:error, connection_limit_error()}
+
+      connection_limit != 0 and not connection_limit?(connection_limit) ->
+        {:error, connection_limit_error()}
 
       error = voice_limits_error(user_limit, bitrate) ->
         {:error, error}
@@ -418,6 +425,11 @@ defmodule Kitsulan.Guilds.Commands do
            bitrate: bitrate,
            e2ee: e2ee,
            voice_node_id: voice_node,
+           voice_connection_limit:
+             if(connection_limit == 0,
+               do: Channel.default_voice_connection_limit(),
+               else: connection_limit
+             ),
            default_auto_archive_minutes: thread_archive,
            default_thread_slowmode_ms: thread_slowmode
          ]}
@@ -466,6 +478,17 @@ defmodule Kitsulan.Guilds.Commands do
         nil
     end
   end
+
+  # Подключений одного человека в голосовом канале (Р369): 1–100.
+  defp connection_limit?(limit),
+    do: is_integer(limit) and limit in 1..Channel.max_voice_connection_limit()
+
+  defp connection_limit_error,
+    do:
+      Error.invalid(
+        "voice_connection_limit",
+        "подключений одного человека — от 1 до #{Channel.max_voice_connection_limit()}, только у голосового канала"
+      )
 
   # Голосовой канал (Ш7, Р261): до 99 человек, битрейт — 0 (по умолчанию инстанса) или в пределах.
   defp voice_limits_error(user_limit, bitrate) do
@@ -1926,6 +1949,12 @@ defmodule Kitsulan.Guilds.Commands do
           else:
             {:halt,
              {:error, Error.invalid("voice_node", "узел звонков — только у голосового канала")}}
+
+      # Подключений одного человека (Р369): подключения сверх нового предела доживают.
+      {:voice_connection_limit, limit}, {:ok, changes} ->
+        if channel.kind == :voice and connection_limit?(limit),
+          do: {:cont, {:ok, [voice_connection_limit: limit] ++ changes}},
+          else: {:halt, {:error, connection_limit_error()}}
 
       {:public_archive, mode}, {:ok, changes} ->
         case public_archive(state, actor, channel, mode) do

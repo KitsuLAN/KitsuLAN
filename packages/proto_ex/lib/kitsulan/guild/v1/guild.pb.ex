@@ -320,6 +320,7 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :default_thread_slowmode_ms, 17, type: :uint32, json_name: "defaultThreadSlowmodeMs"
   field :content_warning, 18, type: :bool, json_name: "contentWarning"
   field :content_warning_text, 19, type: :string, json_name: "contentWarningText"
+  field :voice_connection_limit, 20, type: :uint32, json_name: "voiceConnectionLimit"
 end
 
 defmodule Kitsulan.Guild.V1.PublicArchive do
@@ -951,6 +952,7 @@ defmodule Kitsulan.Guild.V1.CreateChannelRequest do
   field :voice_node, 13, type: :fixed64, json_name: "voiceNode"
   field :default_auto_archive_minutes, 14, type: :uint32, json_name: "defaultAutoArchiveMinutes"
   field :default_thread_slowmode_ms, 15, type: :uint32, json_name: "defaultThreadSlowmodeMs"
+  field :voice_connection_limit, 16, type: :uint32, json_name: "voiceConnectionLimit"
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelResponse do
@@ -1009,6 +1011,11 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
     proto3_optional: true,
     type: :string,
     json_name: "contentWarningText"
+
+  field :voice_connection_limit, 19,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "voiceConnectionLimit"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do
@@ -1450,7 +1457,8 @@ defmodule Kitsulan.Guild.V1.MoveVoiceMemberRequest do
   @moduledoc """
   Участник не в голосе — NOT_FOUND. Перенос — в голосовой канал этого
   сообщества, где у переносящего есть `connect` и `move_members`; права входа
-  переносимого и предел канала не проверяются, как в Discord.
+  переносимого и пределы канала не проверяются, как в Discord. `move_members`
+  нужно там, где подключение сейчас.
   """
 
   use Protobuf,
@@ -1461,6 +1469,7 @@ defmodule Kitsulan.Guild.V1.MoveVoiceMemberRequest do
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :user_id, 2, type: :fixed64, json_name: "userId"
   field :channel_id, 3, type: :fixed64, json_name: "channelId"
+  field :connection_id, 4, type: :fixed64, json_name: "connectionId"
 end
 
 defmodule Kitsulan.Guild.V1.MoveVoiceMemberResponse do

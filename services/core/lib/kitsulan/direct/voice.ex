@@ -21,7 +21,8 @@ defmodule Kitsulan.Direct.Voice do
 
   @doc "Кадр `UpdateVoiceState` с `guild_id` 0 от сессии участника."
   @spec update(State.t(), pid(), non_neg_integer(), Connections.frame()) ::
-          {{:ok, :updated | {:server, map()}} | {:error, Kitsulan.Voice.reject()}, State.t()}
+          {{:ok, :updated | {:server, map()} | {:reserved, map()}}
+           | {:error, Kitsulan.Voice.reject()}, State.t()}
   def update(state, session, user_id, frame),
     do: Connections.update(state, __MODULE__, session, user_id, frame)
 
@@ -50,6 +51,12 @@ defmodule Kitsulan.Direct.Voice do
   @impl Kitsulan.Voice.Place
   def enter(state, user_id, channel_id),
     do: if(admits?(state, user_id, channel_id), do: :ok, else: {:error, :permission_denied})
+
+  # Подключений одного человека в звонке — как у Fluxer в личных (Р369).
+  @connection_limit 5
+
+  @impl Kitsulan.Voice.Place
+  def connection_limit(_state, _channel_id), do: @connection_limit
 
   @impl Kitsulan.Voice.Place
   def admits?(state, user_id, channel_id) do

@@ -389,15 +389,16 @@ defmodule KitsulanWeb.Gateway.Session do
     reply =
       cond do
         # Выход из звонка в личном канале (Р283): клиент канала не называет — он там, где
-        # подключение человека.
+        # подключение (Р369: номер подключения; 0 — подключения этой сессии во всех звонках).
         frame.guild_id == 0 and frame.channel_id == 0 ->
-          case Kitsulan.Voice.claimed(state.user.id) do
-            {{:direct, channel_id}, _connection_id} ->
-              Kitsulan.Direct.Server.voice_update(channel_id, self(), state.user.id, frame)
+          calls =
+            for {{:direct, channel_id}, connection_id} <- Kitsulan.Voice.claims(state.user.id),
+                frame.connection_id in [0, connection_id],
+                uniq: true,
+                do: channel_id
 
-            _ ->
-              {:ok, :updated}
-          end
+          Enum.each(calls, &Kitsulan.Direct.Server.voice_update(&1, self(), state.user.id, frame))
+          {:ok, :updated}
 
         # Звонок в личном канале (Р283): пускать ли — решает процесс канала.
         frame.guild_id == 0 ->
@@ -413,6 +414,9 @@ defmodule KitsulanWeb.Gateway.Session do
     case reply do
       {:ok, {:server, info}} ->
         ephemeral(state, Wire.voice_server_updated(info))
+
+      {:ok, {:reserved, info}} ->
+        ephemeral(state, Wire.voice_connection_reserved(info))
 
       {:ok, :updated} ->
         :ok
