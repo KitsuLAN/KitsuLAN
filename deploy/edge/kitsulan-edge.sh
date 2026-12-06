@@ -215,6 +215,7 @@ if [ -n "$TURN_HOST" ]; then
         acme turn;
         ssl_certificate $acme_cert_turn;
         ssl_certificate_key $acme_cert_key_turn;
+        ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
         set_real_ip_from 127.0.0.1;
         proxy_pass $turn_backend;
         proxy_protocol on;
