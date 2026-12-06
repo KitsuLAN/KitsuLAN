@@ -149,13 +149,6 @@ function contentWarningOf(
 	};
 }
 
-/**
- * Параметры голоса Fluxer шлёт с каждым сохранением голосового канала. Битрейт и предел участников
- * ядро хранит (Ш7, Р261); предела подключений одного человека нет — у человека одно подключение на
- * сервере (Р257), поле пропускается.
- */
-const VOICE_DEFAULTS = new Set(['voice_connection_limit']);
-
 const CREATE_FIELDS = new Set([
 	'name',
 	'type',
@@ -166,6 +159,8 @@ const CREATE_FIELDS = new Set([
 	'position',
 	'bitrate',
 	'user_limit',
+	// Предел подключений одного человека (Р369).
+	'voice_connection_limit',
 ]);
 const UPDATE_FIELDS = new Set([
 	'name',
@@ -175,6 +170,7 @@ const UPDATE_FIELDS = new Set([
 	'permission_overwrites',
 	'bitrate',
 	'user_limit',
+	'voice_connection_limit',
 	// Сквозное шифрование звонков голосового канала (Ш7д, Р326): поле формы KitsuLAN.
 	'kitsulan_e2ee',
 	// Регион голосового канала — узел звонков (Р341).
@@ -241,13 +237,16 @@ function rtcRegionsOf(channel: Channel): Array<{id: string; name: string; emoji:
 		.map((node) => ({id: id(node.nodeId), name: node.name, emoji: node.emoji}));
 }
 
-/** Битрейт и предел голосового канала из тела Fluxer; у других каналов и без изменений — ничего. */
+/**
+ * Битрейт и пределы голосового канала из тела Fluxer: участников (Р261) и подключений одного человека
+ * (Р369). Fluxer шлёт их с каждым сохранением; у других каналов и без изменений — ничего.
+ */
 function voiceLimitsOf(
 	request: BridgeRequest,
 	kind: ChannelKind,
 	body: Body,
-	current?: {bitrate: number; userLimit: number},
-): {bitrate?: number; userLimit?: number} {
+	current?: {bitrate: number; userLimit: number; voiceConnectionLimit: number},
+): {bitrate?: number; userLimit?: number; voiceConnectionLimit?: number} {
 	if (kind !== ChannelKind.VOICE) return {};
 	const number = (field: string): number | undefined => {
 		const value = body[field];
@@ -257,9 +256,12 @@ function voiceLimitsOf(
 	};
 	const bitrate = number('bitrate');
 	const userLimit = number('user_limit');
+	const voiceConnectionLimit = number('voice_connection_limit');
 	return {
 		...(bitrate !== undefined && bitrate !== current?.bitrate && {bitrate}),
 		...(userLimit !== undefined && userLimit !== current?.userLimit && {userLimit}),
+		...(voiceConnectionLimit !== undefined &&
+			voiceConnectionLimit !== current?.voiceConnectionLimit && {voiceConnectionLimit}),
 	};
 }
 
@@ -311,7 +313,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/guilds/:guild_id/channels', async (request) => {
 		const gateway = requireGateway(request);
 		const body = bodyOf(request);
-		rejectUnknown(request, body, CREATE_FIELDS, VOICE_DEFAULTS);
+		rejectUnknown(request, body, CREATE_FIELDS);
 		const kind = KINDS[body.type as number];
 		if (kind === undefined) throw notSupported(request, 'такой вид канала');
 		const parentId = snowflake(body.parent_id ?? '');
@@ -342,7 +344,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 		if (gateway.translateContext().thread(channelId) !== undefined) return updateThread(request, channelId);
 		const {channel, parent} = knownChannel(request, gateway, channelId);
 		const body = bodyOf(request);
-		rejectUnknown(request, body, UPDATE_FIELDS, VOICE_DEFAULTS);
+		rejectUnknown(request, body, UPDATE_FIELDS);
 		const guildId = channel.guildId;
 		const changes = {
 			...(typeof body.name === 'string' && {name: body.name}),
