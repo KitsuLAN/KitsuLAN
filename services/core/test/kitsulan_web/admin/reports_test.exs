@@ -126,6 +126,7 @@ defmodule KitsulanWeb.Admin.ReportsTest do
     assert html =~ Flows.text("report_flow.label.spam", "ru", "Нора")
 
     reported = view |> element("#evidence-#{ctx.bad}") |> render()
+
     # Текст — как написан, без пробелов шаблона (в `whitespace-pre-wrap` они видны).
     assert reported =~ ">плохое сообщение</p>"
     assert reported =~ "на это жалуются"
