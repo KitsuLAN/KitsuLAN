@@ -97,6 +97,7 @@ defmodule Kitsulan.Voice.V1.ApplyCallBlockRequest do
 
   field :call, 1, type: Kitsulan.Voice.V1.CallRef
   field :block, 2, type: :bytes
+  field :connection_id, 3, type: :fixed64, json_name: "connectionId"
 end
 
 defmodule Kitsulan.Voice.V1.ApplyCallBlockResponse do
@@ -114,6 +115,7 @@ defmodule Kitsulan.Voice.V1.SendCallBroadcastRequest do
 
   field :call, 1, type: Kitsulan.Voice.V1.CallRef
   field :broadcast, 2, type: :bytes
+  field :connection_id, 3, type: :fixed64, json_name: "connectionId"
 end
 
 defmodule Kitsulan.Voice.V1.SendCallBroadcastResponse do

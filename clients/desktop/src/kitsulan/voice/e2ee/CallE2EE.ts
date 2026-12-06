@@ -15,13 +15,17 @@
 // - **уборка**: кого ядро назвало ушедшими (`departed`), убирает любой оставшийся — с небольшой
 //   случайной паузой, чтобы не все сразу; опоздавшему ядро ответит «журнал ушёл вперёд»;
 // - **сверка**: свои рассылки — ядру (`SendCallBroadcast`); 4 эмодзи — интерфейсу (`emoji`);
-// - **воркер**: ключ участника и каждая эпоха журнала.
+// - **воркер**: ключ участника и каждая эпоха журнала;
+// - **устройство** (Р368): блоки и рассылки идут с номером своего голосового подключения из
+//   `VoiceServerUpdated`. Звонок перешёл на другое устройство того же человека — ядро отвечает
+//   `VOICE_CONNECTION_REPLACED`, звонок здесь кончается, а входа в журнал снова нет: иначе два
+//   устройства вытесняли бы ключи друг друга без конца.
 
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import Authentication from '@app/features/auth/state/Authentication';
 import {type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import type {CallE2EEWorkerMessage} from '@app/kitsulan/voice/e2ee/CallE2EEWorker';
-import {ErrorCode} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
+import {ErrorCode, ErrorReason} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import type {CallChainUpdated} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import initE2E, {CallSession} from '@pkgs/kitsulan_e2e/kitsulan_e2e';
 import e2eWasmUrl from '@pkgs/kitsulan_e2e/kitsulan_e2e_bg.wasm';
@@ -67,6 +71,11 @@ function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Звонок идёт на другом устройстве того же человека (Р368). */
+function replaced(error: unknown): boolean {
+	return kitsulanError(error)?.reason === ErrorReason.VOICE_CONNECTION_REPLACED;
+}
+
 /** Воркер шифрования звонка — своя копия воркера LiveKit (`CallE2EEWorker`). */
 export function createCallE2EEWorker(): Worker {
 	const worker = new Worker(new URL('./CallE2EEWorker.ts', import.meta.url), {
@@ -94,6 +103,8 @@ class CallE2EEStore {
 
 	private api: KitsulanApi | null = null;
 	private place: Place | null = null;
+	/** Голосовое подключение этого устройства (`VoiceServerUpdated`): им подписаны записи в журнал (Р368). */
+	private connectionId = 0n;
 	private session: CallSession | null = null;
 	/** Вход, отправленный ядру кадром `UpdateVoiceState`: ждёт `VoiceServerUpdated`. */
 	private pending: {place: Place; session: CallSession; block: Uint8Array} | null = null;
@@ -145,7 +156,7 @@ class CallE2EEStore {
 	}
 
 	/** Ядро приняло вход или перенесло в другой канал (`VoiceServerUpdated`). */
-	onVoiceServer(guildId: bigint, channelId: bigint, e2ee: boolean): void {
+	onVoiceServer(guildId: bigint, channelId: bigint, connectionId: bigint, e2ee: boolean): void {
 		const place = {guildId, channelId};
 		if (!e2ee) {
 			this.end();
@@ -162,13 +173,18 @@ class CallE2EEStore {
 				this.end();
 				return;
 			}
-			this.begin(place, pending.session);
+			this.begin(place, connectionId, pending.session);
 			return;
 		}
-		if (this.session !== null && samePlace(this.place, place)) return;
+		// Тот же звонок на другом узле (Р341).
+		if (this.session !== null && samePlace(this.place, place)) {
+			this.connectionId = connectionId;
+			return;
+		}
 		// Перенос модератором в зашифрованный звонок: блока в журнале ещё нет.
 		this.end();
 		this.place = place;
+		this.connectionId = connectionId;
 		void this.rejoin(this.generation);
 	}
 
@@ -208,9 +224,10 @@ class CallE2EEStore {
 
 	// --- Журнал ---
 
-	private begin(place: Place, session: CallSession): void {
+	private begin(place: Place, connectionId: bigint, session: CallSession): void {
 		this.session?.free();
 		this.place = place;
+		this.connectionId = connectionId;
 		this.session = session;
 		this.nextBroadcast = null;
 		this.post({kind: 'kitsulanCall', data: {userId: session.userId, privateKey: session.privateKey()}});
@@ -224,6 +241,7 @@ class CallE2EEStore {
 		this.session?.free();
 		this.session = null;
 		this.place = null;
+		this.connectionId = 0n;
 		this.nextBroadcast = null;
 		this.departed = [];
 		if (this.removalTimer !== null) clearTimeout(this.removalTimer);
@@ -336,11 +354,15 @@ class CallE2EEStore {
 		await this.rejoin(this.generation);
 	}
 
-	/** Войти в журнал уже подключённым (`ApplyCallBlock`): после переноса или нового журнала. */
+	/**
+	 * Войти в журнал уже подключённым (`ApplyCallBlock`): после переноса или нового журнала. Только со
+	 * своим подключением: без него устройство не в звонке.
+	 */
 	private async rejoin(generation: number): Promise<void> {
 		const api = this.api;
 		const place = this.place;
-		if (api === null || place === null) return;
+		const connectionId = this.connectionId;
+		if (api === null || place === null || connectionId === 0n) return;
 		await loadE2E();
 		for (let attempt = 0; attempt < REJOIN_ATTEMPTS; attempt += 1) {
 			if (generation !== this.generation) return;
@@ -352,16 +374,20 @@ class CallE2EEStore {
 					return;
 				}
 				const block = session.joinBlock(chain.blocks.at(-1) ?? null);
-				await api.voice.applyCallBlock({call: place, block});
+				await api.voice.applyCallBlock({call: place, block, connectionId});
 				if (generation !== this.generation) {
 					session.free();
 					return;
 				}
 				session.start(block);
-				this.begin(place, session);
+				this.begin(place, connectionId, session);
 				return;
 			} catch (error) {
 				session.free();
+				if (replaced(error)) {
+					if (generation === this.generation) this.onReplaced();
+					return;
+				}
 				const code = kitsulanError(error)?.code;
 				// Журнал ушёл вперёд — сразу снова; ядро ещё не знает подключение — подождать.
 				if (code === ErrorCode.CONFLICT) continue;
@@ -395,12 +421,23 @@ class CallE2EEStore {
 		const inChain = new Set(session.participants());
 		const gone = this.departed.filter((id) => inChain.has(id));
 		if (gone.length === 0) return;
+		const generation = this.generation;
 		try {
 			const block = session.removeBlock(BigInt64Array.from(gone));
-			await api.voice.applyCallBlock({call: place, block});
+			await api.voice.applyCallBlock({call: place, block, connectionId: this.connectionId});
 		} catch (error) {
+			if (replaced(error)) {
+				if (generation === this.generation) this.onReplaced();
+				return;
+			}
 			if (kitsulanError(error)?.code !== ErrorCode.CONFLICT) logger.warn('ушедших не убрать', error);
 		}
+	}
+
+	/** Звонок перешёл на другое устройство того же человека (Р368): здесь он кончился, входа снова нет. */
+	private onReplaced(): void {
+		logger.info('звонок идёт на другом устройстве — журнал здесь закрыт');
+		this.end();
 	}
 
 	/** Свои рассылки сверки — ядру, по порядку. */
@@ -409,6 +446,8 @@ class CallE2EEStore {
 		const place = this.place;
 		const session = this.session;
 		if (api === null || place === null || session === null || !session.active) return;
+		const connectionId = this.connectionId;
+		const generation = this.generation;
 		let messages: Array<Uint8Array>;
 		try {
 			messages = session.pullOutbound() as Array<Uint8Array>;
@@ -417,11 +456,14 @@ class CallE2EEStore {
 		}
 		void messages.reduce<Promise<unknown>>(
 			(previous, broadcast) =>
-				previous.then(() =>
-					api.voice
-						.sendCallBroadcast({call: place, broadcast})
-						.catch((error: unknown) => logger.warn('рассылка сверки не ушла', error)),
-				),
+				previous.then(() => {
+					// Звонок кончился или журнал начался заново — рассылки прежнего ключа никому не нужны.
+					if (generation !== this.generation) return;
+					return api.voice.sendCallBroadcast({call: place, broadcast, connectionId}).catch((error: unknown) => {
+						if (!replaced(error)) logger.warn('рассылка сверки не ушла', error);
+						else if (generation === this.generation) this.onReplaced();
+					});
+				}),
 			Promise.resolve(),
 		);
 	}

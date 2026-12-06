@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/voice/v1/voice.proto.
  */
 export const file_kitsulan_voice_v1_voice: GenFile = /*@__PURE__*/
-  fileDesc("Ch1raXRzdWxhbi92b2ljZS92MS92b2ljZS5wcm90bxIRa2l0c3VsYW4udm9pY2UudjEiSAoJU3RyZWFtUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiJWChdQdXRTdHJlYW1QcmV2aWV3UmVxdWVzdBIsCgZzdHJlYW0YASABKAsyHC5raXRzdWxhbi52b2ljZS52MS5TdHJlYW1SZWYSDQoFaW1hZ2UYAiABKAwiGgoYUHV0U3RyZWFtUHJldmlld1Jlc3BvbnNlIkcKF0dldFN0cmVhbVByZXZpZXdSZXF1ZXN0EiwKBnN0cmVhbRgBIAEoCzIcLmtpdHN1bGFuLnZvaWNlLnYxLlN0cmVhbVJlZiJAChhHZXRTdHJlYW1QcmV2aWV3UmVzcG9uc2USDQoFaW1hZ2UYASABKAwSFQoNdXBkYXRlZF9hdF9tcxgCIAEoAyIvCgdDYWxsUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYibAoTR2V0Q2FsbENoYWluUmVxdWVzdBIoCgRjYWxsGAEgASgLMhoua2l0c3VsYW4udm9pY2UudjEuQ2FsbFJlZhITCgtmcm9tX2hlaWdodBgCIAEoAxIWCg5mcm9tX2Jyb2FkY2FzdBgDIAEoAyKZAQoUR2V0Q2FsbENoYWluUmVzcG9uc2USDAoEZTJlZRgBIAEoCBITCgtsYXN0X2hlaWdodBgCIAEoAxIOCgZibG9ja3MYAyADKAwSDgoGaGVpZ2h0GAQgASgDEhIKCmJyb2FkY2FzdHMYBSADKAwSGAoQYnJvYWRjYXN0X29mZnNldBgGIAEoAxIQCghkZXBhcnRlZBgHIAMoBiJQChVBcHBseUNhbGxCbG9ja1JlcXVlc3QSKAoEY2FsbBgBIAEoCzIaLmtpdHN1bGFuLnZvaWNlLnYxLkNhbGxSZWYSDQoFYmxvY2sYAiABKAwiGAoWQXBwbHlDYWxsQmxvY2tSZXNwb25zZSJXChhTZW5kQ2FsbEJyb2FkY2FzdFJlcXVlc3QSKAoEY2FsbBgBIAEoCzIaLmtpdHN1bGFuLnZvaWNlLnYxLkNhbGxSZWYSEQoJYnJvYWRjYXN0GAIgASgMIhsKGVNlbmRDYWxsQnJvYWRjYXN0UmVzcG9uc2UyqgQKDFZvaWNlU2VydmljZRJrChBQdXRTdHJlYW1QcmV2aWV3Eioua2l0c3VsYW4udm9pY2UudjEuUHV0U3RyZWFtUHJldmlld1JlcXVlc3QaKy5raXRzdWxhbi52b2ljZS52MS5QdXRTdHJlYW1QcmV2aWV3UmVzcG9uc2UScAoQR2V0U3RyZWFtUHJldmlldxIqLmtpdHN1bGFuLnZvaWNlLnYxLkdldFN0cmVhbVByZXZpZXdSZXF1ZXN0Gisua2l0c3VsYW4udm9pY2UudjEuR2V0U3RyZWFtUHJldmlld1Jlc3BvbnNlIgOQAgESZAoMR2V0Q2FsbENoYWluEiYua2l0c3VsYW4udm9pY2UudjEuR2V0Q2FsbENoYWluUmVxdWVzdBonLmtpdHN1bGFuLnZvaWNlLnYxLkdldENhbGxDaGFpblJlc3BvbnNlIgOQAgESZQoOQXBwbHlDYWxsQmxvY2sSKC5raXRzdWxhbi52b2ljZS52MS5BcHBseUNhbGxCbG9ja1JlcXVlc3QaKS5raXRzdWxhbi52b2ljZS52MS5BcHBseUNhbGxCbG9ja1Jlc3BvbnNlEm4KEVNlbmRDYWxsQnJvYWRjYXN0Eisua2l0c3VsYW4udm9pY2UudjEuU2VuZENhbGxCcm9hZGNhc3RSZXF1ZXN0Giwua2l0c3VsYW4udm9pY2UudjEuU2VuZENhbGxCcm9hZGNhc3RSZXNwb25zZWIGcHJvdG8z");
+  fileDesc("Ch1raXRzdWxhbi92b2ljZS92MS92b2ljZS5wcm90bxIRa2l0c3VsYW4udm9pY2UudjEiSAoJU3RyZWFtUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiJWChdQdXRTdHJlYW1QcmV2aWV3UmVxdWVzdBIsCgZzdHJlYW0YASABKAsyHC5raXRzdWxhbi52b2ljZS52MS5TdHJlYW1SZWYSDQoFaW1hZ2UYAiABKAwiGgoYUHV0U3RyZWFtUHJldmlld1Jlc3BvbnNlIkcKF0dldFN0cmVhbVByZXZpZXdSZXF1ZXN0EiwKBnN0cmVhbRgBIAEoCzIcLmtpdHN1bGFuLnZvaWNlLnYxLlN0cmVhbVJlZiJAChhHZXRTdHJlYW1QcmV2aWV3UmVzcG9uc2USDQoFaW1hZ2UYASABKAwSFQoNdXBkYXRlZF9hdF9tcxgCIAEoAyIvCgdDYWxsUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYibAoTR2V0Q2FsbENoYWluUmVxdWVzdBIoCgRjYWxsGAEgASgLMhoua2l0c3VsYW4udm9pY2UudjEuQ2FsbFJlZhITCgtmcm9tX2hlaWdodBgCIAEoAxIWCg5mcm9tX2Jyb2FkY2FzdBgDIAEoAyKZAQoUR2V0Q2FsbENoYWluUmVzcG9uc2USDAoEZTJlZRgBIAEoCBITCgtsYXN0X2hlaWdodBgCIAEoAxIOCgZibG9ja3MYAyADKAwSDgoGaGVpZ2h0GAQgASgDEhIKCmJyb2FkY2FzdHMYBSADKAwSGAoQYnJvYWRjYXN0X29mZnNldBgGIAEoAxIQCghkZXBhcnRlZBgHIAMoBiJnChVBcHBseUNhbGxCbG9ja1JlcXVlc3QSKAoEY2FsbBgBIAEoCzIaLmtpdHN1bGFuLnZvaWNlLnYxLkNhbGxSZWYSDQoFYmxvY2sYAiABKAwSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiIYChZBcHBseUNhbGxCbG9ja1Jlc3BvbnNlIm4KGFNlbmRDYWxsQnJvYWRjYXN0UmVxdWVzdBIoCgRjYWxsGAEgASgLMhoua2l0c3VsYW4udm9pY2UudjEuQ2FsbFJlZhIRCglicm9hZGNhc3QYAiABKAwSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiIbChlTZW5kQ2FsbEJyb2FkY2FzdFJlc3BvbnNlMqoECgxWb2ljZVNlcnZpY2USawoQUHV0U3RyZWFtUHJldmlldxIqLmtpdHN1bGFuLnZvaWNlLnYxLlB1dFN0cmVhbVByZXZpZXdSZXF1ZXN0Gisua2l0c3VsYW4udm9pY2UudjEuUHV0U3RyZWFtUHJldmlld1Jlc3BvbnNlEnAKEEdldFN0cmVhbVByZXZpZXcSKi5raXRzdWxhbi52b2ljZS52MS5HZXRTdHJlYW1QcmV2aWV3UmVxdWVzdBorLmtpdHN1bGFuLnZvaWNlLnYxLkdldFN0cmVhbVByZXZpZXdSZXNwb25zZSIDkAIBEmQKDEdldENhbGxDaGFpbhImLmtpdHN1bGFuLnZvaWNlLnYxLkdldENhbGxDaGFpblJlcXVlc3QaJy5raXRzdWxhbi52b2ljZS52MS5HZXRDYWxsQ2hhaW5SZXNwb25zZSIDkAIBEmUKDkFwcGx5Q2FsbEJsb2NrEigua2l0c3VsYW4udm9pY2UudjEuQXBwbHlDYWxsQmxvY2tSZXF1ZXN0Gikua2l0c3VsYW4udm9pY2UudjEuQXBwbHlDYWxsQmxvY2tSZXNwb25zZRJuChFTZW5kQ2FsbEJyb2FkY2FzdBIrLmtpdHN1bGFuLnZvaWNlLnYxLlNlbmRDYWxsQnJvYWRjYXN0UmVxdWVzdBosLmtpdHN1bGFuLnZvaWNlLnYxLlNlbmRDYWxsQnJvYWRjYXN0UmVzcG9uc2ViBnByb3RvMw");
 
 /**
  * Показ экрана: подключение показывающего в голосовом канале или звонке.
@@ -250,6 +250,15 @@ export type ApplyCallBlockRequest = Message<"kitsulan.voice.v1.ApplyCallBlockReq
    * @generated from field: bytes block = 2;
    */
   block: Uint8Array;
+
+  /**
+   * Своё голосовое подключение (`gateway.v1.VoiceServerUpdated.connection_id`,
+   * Р368). 0 — клиент до Р368: ядро проверяет только, что человек в звонке;
+   * со следующего выпуска такие запросы не принимаются.
+   *
+   * @generated from field: fixed64 connection_id = 3;
+   */
+  connectionId: bigint;
 };
 
 /**
@@ -287,6 +296,13 @@ export type SendCallBroadcastRequest = Message<"kitsulan.voice.v1.SendCallBroadc
    * @generated from field: bytes broadcast = 2;
    */
   broadcast: Uint8Array;
+
+  /**
+   * Как в `ApplyCallBlockRequest.connection_id`.
+   *
+   * @generated from field: fixed64 connection_id = 3;
+   */
+  connectionId: bigint;
 };
 
 /**
@@ -361,6 +377,12 @@ export const VoiceService: GenService<{
    * последнего блока): взять новое и решить снова; убирать уже некого — так и
    * бывает, когда успел другой участник. Не в звонке — NOT_FOUND.
    *
+   * Пишет только устройство, которое сейчас в звонке (Р368): `connection_id`
+   * должен быть текущим голосовым подключением человека в этом канале. У
+   * человека другое подключение — FAILED_PRECONDITION
+   * (`VOICE_CONNECTION_REPLACED`); подключения ядро ещё не знает (перезапуск,
+   * сверка с LiveKit не прошла) — NOT_FOUND, как раньше.
+   *
    * @generated from rpc kitsulan.voice.v1.VoiceService.ApplyCallBlock
    */
   applyCallBlock: {
@@ -371,7 +393,7 @@ export const VoiceService: GenService<{
   /**
    * Рассылка сверки эмодзи участника звонка: обязательство или раскрытие для
    * последнего блока. Рассылка для прошлого блока принимается и не
-   * рассылается — она уже не нужна.
+   * рассылается — она уже не нужна. Подключение — как у `ApplyCallBlock`.
    *
    * @generated from rpc kitsulan.voice.v1.VoiceService.SendCallBroadcast
    */

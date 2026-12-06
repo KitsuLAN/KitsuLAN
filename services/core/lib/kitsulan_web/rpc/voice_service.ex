@@ -41,7 +41,7 @@ defmodule KitsulanWeb.Rpc.VoiceService do
   def apply_call_block(%V1.ApplyCallBlockRequest{} = r, ctx) do
     with :ok <- Limits.check(:call_chain, ctx.remote_ip, Integer.to_string(ctx.user.id)),
          {:ok, ref} <- call(r.call),
-         :ok <- Voice.apply_call_block(ref, ctx.user.id, r.block) do
+         :ok <- Voice.apply_call_block(ref, ctx.user.id, r.connection_id, r.block) do
       {:ok, %V1.ApplyCallBlockResponse{}}
     end
   end
@@ -49,7 +49,7 @@ defmodule KitsulanWeb.Rpc.VoiceService do
   def send_call_broadcast(%V1.SendCallBroadcastRequest{} = r, ctx) do
     with :ok <- Limits.check(:call_chain, ctx.remote_ip, Integer.to_string(ctx.user.id)),
          {:ok, ref} <- call(r.call),
-         :ok <- Voice.send_call_broadcast(ref, ctx.user.id, r.broadcast) do
+         :ok <- Voice.send_call_broadcast(ref, ctx.user.id, r.connection_id, r.broadcast) do
       {:ok, %V1.SendCallBroadcastResponse{}}
     end
   end

@@ -337,21 +337,37 @@ defmodule Kitsulan.Voice do
     run_place(guild_id, channel_id, command)
   end
 
-  @doc "Блок журнала от того, кто уже в звонке (`ApplyCallBlock`)."
-  @spec apply_call_block(map(), non_neg_integer(), binary()) :: :ok | {:error, Kitsulan.Error.t()}
-  def apply_call_block(%{guild_id: guild_id, channel_id: channel_id}, user_id, block) do
+  @doc """
+  Блок журнала от того, кто уже в звонке (`ApplyCallBlock`): с его голосового подключения
+  `connection_id` (Р368; 0 — клиент до Р368).
+  """
+  @spec apply_call_block(map(), non_neg_integer(), non_neg_integer(), binary()) ::
+          :ok | {:error, Kitsulan.Error.t()}
+  def apply_call_block(
+        %{guild_id: guild_id, channel_id: channel_id},
+        user_id,
+        connection_id,
+        block
+      ) do
     command =
-      {__MODULE__, :apply_block_command, [place_module(guild_id), user_id, channel_id, block]}
+      {__MODULE__, :apply_block_command,
+       [place_module(guild_id), user_id, connection_id, channel_id, block]}
 
     with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
   end
 
-  @doc "Рассылка сверки эмодзи (`SendCallBroadcast`)."
-  @spec send_call_broadcast(map(), non_neg_integer(), binary()) ::
+  @doc "Рассылка сверки эмодзи (`SendCallBroadcast`); подключение — как у `apply_call_block/4`."
+  @spec send_call_broadcast(map(), non_neg_integer(), non_neg_integer(), binary()) ::
           :ok | {:error, Kitsulan.Error.t()}
-  def send_call_broadcast(%{guild_id: guild_id, channel_id: channel_id}, user_id, message) do
+  def send_call_broadcast(
+        %{guild_id: guild_id, channel_id: channel_id},
+        user_id,
+        connection_id,
+        message
+      ) do
     command =
-      {__MODULE__, :broadcast_command, [place_module(guild_id), user_id, channel_id, message]}
+      {__MODULE__, :broadcast_command,
+       [place_module(guild_id), user_id, connection_id, channel_id, message]}
 
     with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
   end
@@ -379,16 +395,28 @@ defmodule Kitsulan.Voice do
   end
 
   @doc false
-  def apply_block_command(state, place, user_id, channel_id, block) do
-    with {:ok, state} <- Kitsulan.Voice.E2E.apply_block(state, place, user_id, channel_id, block),
+  def apply_block_command(state, place, user_id, connection_id, channel_id, block) do
+    with {:ok, state} <-
+           Kitsulan.Voice.E2E.apply_block(state, place, user_id, connection_id, channel_id, block),
          do: {:ok, :ok, state, []}
   end
 
+  # Команда копии до Р368 — пока кластер обновляется по одной копии (Р354).
   @doc false
-  def broadcast_command(state, place, user_id, channel_id, message) do
-    with {:ok, state} <- Kitsulan.Voice.E2E.broadcast(state, place, user_id, channel_id, message),
+  def apply_block_command(state, place, user_id, channel_id, block),
+    do: apply_block_command(state, place, user_id, 0, channel_id, block)
+
+  @doc false
+  def broadcast_command(state, place, user_id, connection_id, channel_id, message) do
+    with {:ok, state} <-
+           Kitsulan.Voice.E2E.broadcast(state, place, user_id, connection_id, channel_id, message),
          do: {:ok, :ok, state, []}
   end
+
+  # Команда копии до Р368 — пока кластер обновляется по одной копии (Р354).
+  @doc false
+  def broadcast_command(state, place, user_id, channel_id, message),
+    do: broadcast_command(state, place, user_id, 0, channel_id, message)
 
   defp place_module(0), do: Kitsulan.Direct.Voice
   defp place_module(_guild_id), do: Kitsulan.Guilds.Voice
