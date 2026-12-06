@@ -467,6 +467,37 @@ defmodule KitsulanWeb.VoiceE2ETest do
     assert {:ok, %{last_height: 1}} = call_chain(conn, ctx.owner, ctx.guild_id, voice)
   end
 
+  test "голосовой канал: удержанный вход переживает команды сообщества между шагами (Р369)",
+       %{conn: conn, port: port} = ctx do
+    request = %G.CreateChannelRequest{
+      guild_id: ctx.guild_id,
+      kind: :CHANNEL_KIND_VOICE,
+      name: "голос"
+    }
+
+    {:ok, %{channel: %{channel_id: voice}}} =
+      call(conn, @guilds, "CreateChannel", request, token: ctx.owner)
+
+    update = %G.UpdateChannelRequest{guild_id: ctx.guild_id, channel_id: voice, e2ee: true}
+    {:ok, _} = call(conn, @guilds, "UpdateChannel", update, token: ctx.owner)
+
+    {owner, _, _} = sync(port, ctx.owner)
+    owner = join(owner, ctx.guild_id, voice, "")
+    {owner, %{connection_id: reserved}} = next_ephemeral(owner, :voice_connection_reserved)
+
+    # Любая команда сообщества пересчитывает голосовые подключения — удержанное остаётся.
+    rename = %G.UpdateChannelRequest{guild_id: ctx.guild_id, channel_id: voice, name: "голос-2"}
+    {:ok, _} = call(conn, @guilds, "UpdateChannel", rename, token: ctx.owner)
+    assert [{{:guild, _}, ^reserved}] = Kitsulan.Voice.claims(ctx.owner_id)
+
+    badger = Native.client_new(reserved, "барсук")
+    block = e2e_join_block(conn, ctx.owner, ctx.guild_id, voice, badger)
+    owner = join_reserved(owner, ctx.guild_id, voice, reserved, block)
+    {_owner, server} = next_ephemeral(owner, :voice_server_updated)
+    assert server.connection_id == reserved and server.e2ee
+    assert {:ok, %{last_height: 0}} = call_chain(conn, ctx.owner, ctx.guild_id, voice)
+  end
+
   # Нулевой блок в серверном формате — основа для устаревшего «вхожу сам».
   defp zero_server(zero) do
     {:ok, server} = Native.client_to_server(zero)
