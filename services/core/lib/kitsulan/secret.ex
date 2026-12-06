@@ -61,4 +61,26 @@ defmodule Kitsulan.Secret do
 
   @spec hash(iodata()) :: binary()
   def hash(secret), do: :crypto.hash(:sha256, secret)
+
+  @doc """
+  HMAC-SHA256 на секрете ядра — для того, что ядро выдаёт и проверяет само (билет второго шага входа,
+  Р366): подпись ключом инстанса там не нужна, а HMAC стоек и против квантового компьютера. Секрет —
+  `secret_key_base`, общий для узлов кластера (Р342); ключ у каждого назначения `purpose` свой — метка
+  одного назначения другому не подходит.
+  """
+  @spec mac(String.t(), iodata()) :: <<_::256>>
+  def mac(purpose, data), do: :crypto.mac(:hmac, :sha256, purpose_key(purpose), data)
+
+  @doc "Метка `mac/2` верна; сравнение — за постоянное время."
+  @spec valid_mac?(String.t(), iodata(), binary()) :: boolean()
+  def valid_mac?(purpose, data, given), do: Plug.Crypto.secure_compare(mac(purpose, data), given)
+
+  defp purpose_key(purpose) do
+    base =
+      :kitsulan
+      |> Application.fetch_env!(KitsulanWeb.Endpoint)
+      |> Keyword.fetch!(:secret_key_base)
+
+    :crypto.mac(:hmac, :sha256, base, "kitsulan.secret.v1\0" <> purpose)
+  end
 end
