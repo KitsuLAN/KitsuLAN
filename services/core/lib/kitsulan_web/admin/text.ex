@@ -218,8 +218,8 @@ defmodule KitsulanWeb.Admin.Text do
     max_voice_bitrate: "Битрейт звука, не больше, кбит/с",
     max_voice_bitrate_hint:
       "Потолок для битрейта голосовых каналов; 128 хватает для речи, для музыки — до 510.",
-    max_voice_participants: "Людей в голосе на сервере, не больше",
-    max_voice_participants_hint: "0 — без предела.",
+    max_voice_participants: "Подключений к голосу на сервере, не больше",
+    max_voice_participants_hint: "Человек с двух устройств — два подключения. 0 — без предела.",
     max_screen_share_height: "Показ экрана: высота, не больше",
     max_screen_share_fps: "Показ экрана: кадров в секунду, не больше",
     max_screen_share_bitrate: "Показ экрана: битрейт, не больше, Мбит/с",

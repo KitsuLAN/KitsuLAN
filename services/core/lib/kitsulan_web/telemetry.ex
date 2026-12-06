@@ -136,7 +136,7 @@ defmodule KitsulanWeb.Telemetry do
       last_value("kitsulan.processes.guilds", description: "Процессы сообществ"),
       last_value("kitsulan.processes.direct", description: "Процессы личных каналов"),
       last_value("kitsulan.processes.member_lists", description: "Процессы списков участников"),
-      last_value("kitsulan.voice.participants", description: "Людей в голосе"),
+      last_value("kitsulan.voice.participants", description: "Подключений к голосу"),
       counter("kitsulan.voice.video_over_ceiling.count",
         tags: [:source],
         description: "Выкинуты из голоса за видео сверх потолка"
