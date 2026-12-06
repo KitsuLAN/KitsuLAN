@@ -192,11 +192,13 @@ export function guildChannel(
 		content_warning_text: channel.contentWarningText || null,
 		rate_limit_per_user: Math.ceil(channel.slowmodeMs / 1000),
 		// Голосовой канал (Ш7, Р261): предел участников и битрейт — потолок микрофона (Р263); регион —
-		// узел звонков (Р341), `null` — «Автоматически».
+		// узел звонков (Р341), `null` — «Автоматически»; предел подключений одного человека (Р369), у ядра
+		// до Р369 его нет — умолчание Fluxer.
 		...(channel.kind === ChannelKind.VOICE && {
 			bitrate: channel.bitrate,
 			user_limit: channel.userLimit,
 			rtc_region: idOrNull(channel.voiceNode),
+			voice_connection_limit: channel.voiceConnectionLimit || null,
 		}),
 		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
 		// Умолчания новых веток (Р360) — у текстового и новостного.

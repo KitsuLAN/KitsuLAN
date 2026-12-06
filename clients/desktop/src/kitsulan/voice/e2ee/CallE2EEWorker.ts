@@ -108,10 +108,13 @@ function reportError(participantIdentity: string | undefined, message: string): 
 	} satisfies ErrorMessage);
 }
 
-/** Участник LiveKit — `user_<id>_<подключение>` (`Kitsulan.Voice.identity/2`): id в журнале. */
-function userIdOf(identity: string | undefined): bigint | null {
-	const match = identity === undefined ? null : /^user_(\d+)_\d+$/.exec(identity);
-	return match === null ? null : BigInt(match[1]);
+/**
+ * Участник LiveKit — `user_<человек>_<подключение>` (`Kitsulan.Voice.identity/2`). В журнале звонка
+ * участник — подключение (Р369); клиент до Р369 входил человеком (ещё один выпуск).
+ */
+function participantIdsOf(identity: string | undefined): ReadonlyArray<bigint> {
+	const match = identity === undefined ? null : /^user_(\d+)_(\d+)$/.exec(identity);
+	return match === null ? [] : [BigInt(match[2]), BigInt(match[1])];
 }
 
 function forget(crypto: FrameCrypto | null): void {
@@ -129,6 +132,8 @@ class TrackCryptor {
 	private transform: symbol | null = null;
 	private streams: {readable: ReadableStream; writable: WritableStream; operation: 'encode' | 'decode'} | null =
 		null;
+	/** Id участника журнала, с которым кадр расшифровался в прошлый раз: подключение или человек. */
+	private senderId: bigint | null = null;
 
 	constructor(participantIdentity: string, trackId: string) {
 		this.participantIdentity = participantIdentity;
@@ -281,8 +286,8 @@ class TrackCryptor {
 			if (await identifySifPayload(frame.data)) controller.enqueue(frame);
 			return;
 		}
-		const userId = userIdOf(this.participantIdentity);
-		if (userId === null || current === null) return;
+		const ids = participantIdsOf(this.participantIdentity);
+		if (ids.length === 0 || current === null) return;
 		const layout = this.layout(frame);
 		if (layout === null) return;
 		let data = new Uint8Array(frame.data);
@@ -294,13 +299,27 @@ class TrackCryptor {
 			joined.set(body, header);
 			data = joined;
 		}
-		const plain = decrypt(userId, data);
+		const plain = this.decrypt(ids, data);
 		if (plain === null) {
 			reportError(this.participantIdentity, 'кадр участника не расшифровался');
 			return;
 		}
 		frame.data = plain.buffer.slice(plain.byteOffset, plain.byteOffset + plain.byteLength) as ArrayBuffer;
 		controller.enqueue(frame);
+	}
+
+	/** Расшифровать от участника журнала `ids`: сперва тем id, что подошёл в прошлый раз. */
+	private decrypt(ids: ReadonlyArray<bigint>, data: Uint8Array): Uint8Array | null {
+		const last = this.senderId;
+		const order = last !== null && ids.includes(last) ? [last, ...ids.filter((id) => id !== last)] : ids;
+		for (const id of order) {
+			const plain = decrypt(id, data);
+			if (plain !== null) {
+				this.senderId = id;
+				return plain;
+			}
+		}
+		return null;
 	}
 }
 

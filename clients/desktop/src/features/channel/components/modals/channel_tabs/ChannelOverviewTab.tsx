@@ -548,8 +548,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 						/>
 					</div>
 				)}
-				{/* KitsuLAN: предела подключений одного человека нет — подключение одно (Р257, Capabilities.extraChannelTypes). */}
-				{KitsulanCapabilities.extraChannelTypes && showAdvancedSection && (
+				{/* KitsuLAN: предел подключений человека в канале — Р369 (Capabilities.voiceConnectionLimit). */}
+				{KitsulanCapabilities.voiceConnectionLimit && showAdvancedSection && (
 					<SettingsSection
 						id="channel-overview-advanced"
 						title={<Trans>Advanced</Trans>}

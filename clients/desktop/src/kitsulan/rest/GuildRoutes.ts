@@ -497,25 +497,34 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 
 	/**
 	 * Ник; свой — `@me`. Голос (Ш7, Р259): `mute` и `deaf` — заглушить и оглушить во всём сообществе,
-	 * `channel_id` — перенести в голосовой канал или отключить (`null`; `connection_id` у ядра не нужен:
-	 * подключение у человека одно, Р257). Тайм-аут (паритет 2.2, `Capabilities.moderationExtras`):
+	 * `channel_id` — перенести в голосовой канал или отключить (`null`); `connection_id` — одно
+	 * подключение человека, без него — все (Р369). Тайм-аут (паритет 2.2, `Capabilities.moderationExtras`):
 	 * `communication_disabled_until` — до какого момента (ISO) или `null` — снять, `timeout_reason` или
 	 * причина из заголовка. Профиль в сообществе спрятан (`Capabilities`).
 	 */
 	route('PATCH', '/guilds/:guild_id/members/:user_id', async (request) => {
 		const gateway = requireGateway(request);
 		const body = bodyOf(request);
-		const known = ['nick', 'mute', 'deaf', 'channel_id'];
+		const known = ['nick', 'mute', 'deaf', 'channel_id', 'connection_id'];
 		if (KitsulanCapabilities.moderationExtras) known.push('communication_disabled_until', 'timeout_reason');
-		rejectUnknown(request, body, new Set(known), new Set(['connection_id']));
+		rejectUnknown(request, body, new Set(known));
 		const param = request.params.user_id;
 		const userId = param === '@me' ? gateway.translateContext().selfId : snowflake(param);
 		const guildId = guildIdOf(request);
 		if ('channel_id' in body) {
 			const channelId = body.channel_id;
 			if (channelId !== null && typeof channelId !== 'string') throw invalidField(request, 'channel_id');
+			const connectionId = body.connection_id;
+			if (connectionId !== undefined && connectionId !== null && typeof connectionId !== 'string') {
+				throw invalidField(request, 'connection_id');
+			}
 			await request.api.guild.moveVoiceMember(
-				{guildId, userId, channelId: channelId === null ? 0n : snowflake(channelId)},
+				{
+					guildId,
+					userId,
+					channelId: channelId === null ? 0n : snowflake(channelId),
+					connectionId: connectionId ? snowflake(connectionId) : 0n,
+				},
 				{signal: request.signal},
 			);
 		}

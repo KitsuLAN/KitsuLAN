@@ -16,10 +16,13 @@
 //   случайной паузой, чтобы не все сразу; опоздавшему ядро ответит «журнал ушёл вперёд»;
 // - **сверка**: свои рассылки — ядру (`SendCallBroadcast`); 4 эмодзи — интерфейсу (`emoji`);
 // - **воркер**: ключ участника и каждая эпоха журнала;
-// - **устройство** (Р368): блоки и рассылки идут с номером своего голосового подключения из
-//   `VoiceServerUpdated`. Звонок перешёл на другое устройство того же человека — ядро отвечает
-//   `VOICE_CONNECTION_REPLACED`, звонок здесь кончается, а входа в журнал снова нет: иначе два
-//   устройства вытесняли бы ключи друг друга без конца.
+// - **устройство** (Р368, Р369): участник журнала — голосовое подключение, не человек: у человека
+//   их может быть несколько, в одном звонке или в разных. Вход в зашифрованный звонок — в два шага:
+//   ядро удерживает номер подключения (`VoiceConnectionReserved`), блок «вхожу сам» — с ним. Блоки и
+//   рассылки идут с номером своего подключения. Подключение кончилось (его отключили с другого
+//   устройства, «Переключиться на это устройство») — ядро отвечает `VOICE_CONNECTION_REPLACED`,
+//   звонок здесь кончается, входа в журнал снова нет. Ядро до Р369 номер не удерживает — тогда
+//   участник — человек (ещё один выпуск).
 
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import Authentication from '@app/features/auth/state/Authentication';
@@ -105,6 +108,8 @@ class CallE2EEStore {
 	private place: Place | null = null;
 	/** Голосовое подключение этого устройства (`VoiceServerUpdated`): им подписаны записи в журнал (Р368). */
 	private connectionId = 0n;
+	/** Ядро до Р369: участник журнала — человек, а не подключение. */
+	private legacy = false;
 	private session: CallSession | null = null;
 	/** Вход, отправленный ядру кадром `UpdateVoiceState`: ждёт `VoiceServerUpdated`. */
 	private pending: {place: Place; session: CallSession; block: Uint8Array} | null = null;
@@ -138,10 +143,11 @@ class CallE2EEStore {
 	}
 
 	/**
-	 * Вход в звонок: блок журнала для кадра `UpdateVoiceState`; пусто — звонок не шифруется. Ошибка
-	 * команды — кадр уходит без блока, отказ скажет ядро.
+	 * Вход в звонок подключением `connectionId` (`null` — человеком, ядро до Р369): блок журнала для
+	 * кадра `UpdateVoiceState`; пусто — звонок не шифруется. Ошибка команды — кадр уходит без блока,
+	 * отказ скажет ядро.
 	 */
-	async prepareEntry(guildId: bigint, channelId: bigint): Promise<Uint8Array> {
+	async prepareEntry(guildId: bigint, channelId: bigint, connectionId: bigint | null): Promise<Uint8Array> {
 		const api = this.api;
 		if (api === null) return new Uint8Array();
 		await loadE2E();
@@ -149,7 +155,8 @@ class CallE2EEStore {
 		this.pending?.session.free();
 		this.pending = null;
 		if (!chain.e2ee) return new Uint8Array();
-		const session = new CallSession(selfId());
+		this.legacy = connectionId === null;
+		const session = new CallSession(connectionId ?? selfId());
 		const block = session.joinBlock(chain.blocks.at(-1) ?? null);
 		this.pending = {place: {guildId, channelId}, session, block};
 		return block;
@@ -366,7 +373,7 @@ class CallE2EEStore {
 		await loadE2E();
 		for (let attempt = 0; attempt < REJOIN_ATTEMPTS; attempt += 1) {
 			if (generation !== this.generation) return;
-			const session = new CallSession(selfId());
+			const session = new CallSession(this.legacy ? selfId() : connectionId);
 			try {
 				const chain = await api.voice.getCallChain({call: place, fromHeight: -1n, fromBroadcast: -1n});
 				if (!chain.e2ee || generation !== this.generation) {
@@ -434,9 +441,9 @@ class CallE2EEStore {
 		}
 	}
 
-	/** Звонок перешёл на другое устройство того же человека (Р368): здесь он кончился, входа снова нет. */
+	/** Подключение этого устройства кончилось (Р368, Р369): звонок здесь кончился, входа снова нет. */
 	private onReplaced(): void {
-		logger.info('звонок идёт на другом устройстве — журнал здесь закрыт');
+		logger.info('подключение этого устройства кончилось — журнал здесь закрыт');
 		this.end();
 	}
 
