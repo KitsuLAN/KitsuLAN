@@ -6,6 +6,10 @@
 // Цепочка блоков звонка: каждый блок подписан, ссылается на хеш предыдущего и несёт изменения
 // (состав участников, общий ключ, значения). Хеш блока и подпись считаются от повторной
 // сериализации разобранного блока, как в C++, поэтому разбор и запись повторяют tdlib байт в байт.
+//
+// KitsuLAN (Р366): участник с ключом ML-KEM (`groupParticipantPq`, версия 2) и общий ключ с
+// шифртекстами ML-KEM (`sharedKeyPq`) — своё расширение, с tde2e не совместимо; группа либо вся
+// постквантовая, либо вся классическая (та — байт в байт как в tdlib).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
@@ -13,6 +17,7 @@ use std::sync::Arc;
 use crate::bitstring::BitString;
 use crate::crypto::sha256;
 use crate::error::{Error, ErrorCode, Result};
+use crate::kem;
 use crate::keys::{PrivateKey, PublicKey, Signature};
 use crate::tl::{TlReader, TlWriter};
 use crate::trie::{self, TrieNode, TrieRef};
@@ -29,6 +34,14 @@ pub mod tl_id {
     pub const GROUP_PARTICIPANT: i32 = 418_617_119;
     pub const GROUP_STATE: i32 = 500_987_268;
     pub const SHARED_KEY: i32 = -1_971_028_353;
+    // KitsuLAN (Р366), CRC32 строки схемы, как у генератора tdlib:
+    // e2e.chain.groupParticipantPq user_id:long public_key:int256 flags:# add_users:flags.0?true
+    //   remove_users:flags.1?true version:int kem_public_key:bytes kem_signature:int512
+    //   = e2e.chain.GroupParticipant
+    pub const GROUP_PARTICIPANT_PQ: i32 = -1_557_368_596; // 0xa32c70ec
+    // e2e.chain.sharedKeyPq ek:int256 encrypted_shared_key:string dest_user_id:vector<long>
+    //   dest_header:vector<bytes> dest_kem_ciphertext:vector<bytes> = e2e.chain.SharedKey
+    pub const SHARED_KEY_PQ: i32 = 698_204_095; // 0x299dbfbf
     pub const STATE_PROOF: i32 = -692_684_314;
     pub const CALL_PACKET: i32 = 1_084_669_673;
     pub const CALL_PACKET_LARGE_MSG_ID: i32 = 484_797_485;
@@ -45,13 +58,41 @@ pub mod flags {
 
 use flags::ALL_PERMISSIONS;
 
-/// Участник группы: идентификатор, права, ключ, версия протокола.
+/// Версия участника с ключом ML-KEM (Р366): с неё ключ группы раздаётся гибридно.
+pub const POST_QUANTUM_VERSION: i32 = 2;
+
+/// Ключ ML-KEM-768 участника и подпись связки его ключом Ed25519 (`kem`).
+#[derive(Clone, PartialEq, Eq)]
+pub struct ParticipantKem {
+    pub public_key: Vec<u8>,
+    pub signature: Signature,
+}
+
+impl core::fmt::Debug for ParticipantKem {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let head: String = self
+            .public_key
+            .iter()
+            .take(8)
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        write!(
+            f,
+            "KemPublicKey({head}..., {} bytes)",
+            self.public_key.len()
+        )
+    }
+}
+
+/// Участник группы: идентификатор, права, ключ, версия протокола; у постквантового — ещё ключ
+/// ML-KEM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupParticipant {
     pub user_id: i64,
     pub flags: i32,
     pub public_key: PublicKey,
     pub version: i32,
+    pub kem: Option<ParticipantKem>,
 }
 
 impl GroupParticipant {
@@ -62,6 +103,24 @@ impl GroupParticipant {
             flags,
             public_key,
             version: 1,
+            kem: None,
+        }
+    }
+
+    /// Постквантовый участник (Р366): версия 2, ключ ML-KEM из ключа `private_key` под его же
+    /// подписью.
+    pub fn post_quantum(user_id: i64, flags: i32, private_key: &PrivateKey) -> GroupParticipant {
+        let kem_public_key = kem::public_key(private_key);
+        let signature = kem::sign_binding(private_key, user_id, &kem_public_key);
+        GroupParticipant {
+            user_id,
+            flags,
+            public_key: private_key.public_key(),
+            version: POST_QUANTUM_VERSION,
+            kem: Some(ParticipantKem {
+                public_key: kem_public_key,
+                signature,
+            }),
         }
     }
 
@@ -73,24 +132,48 @@ impl GroupParticipant {
         self.flags & flags::REMOVE_USERS != 0
     }
 
-    fn store(&self, w: &mut TlWriter) {
+    fn store_boxed(&self, w: &mut TlWriter) {
+        w.store_i32(match self.kem {
+            None => tl_id::GROUP_PARTICIPANT,
+            Some(_) => tl_id::GROUP_PARTICIPANT_PQ,
+        });
         w.store_i64(self.user_id);
         w.store_raw(self.public_key.as_bytes());
         // flags_ | add_users << 0 | remove_users << 1 — те же биты.
         w.store_i32(self.flags);
         w.store_i32(self.version);
+        if let Some(kem) = &self.kem {
+            w.store_string(&kem.public_key);
+            w.store_raw(kem.signature.as_bytes());
+        }
     }
 
-    fn fetch(r: &mut TlReader<'_>) -> Result<GroupParticipant> {
+    fn fetch_boxed(r: &mut TlReader<'_>) -> Result<GroupParticipant> {
+        let constructor = r.fetch_i32()?;
+        if constructor != tl_id::GROUP_PARTICIPANT && constructor != tl_id::GROUP_PARTICIPANT_PQ {
+            return Err(Error::plain(format!(
+                "Wrong constructor {constructor} found instead of {}",
+                tl_id::GROUP_PARTICIPANT
+            )));
+        }
         let user_id = r.fetch_i64()?;
         let public_key = PublicKey::from_bytes(r.fetch_u256()?);
         let flags = r.fetch_flags()?;
         let version = r.fetch_i32()?;
+        let kem = if constructor == tl_id::GROUP_PARTICIPANT_PQ {
+            Some(ParticipantKem {
+                public_key: r.fetch_string()?.to_vec(),
+                signature: Signature::from_bytes(r.fetch_u512()?),
+            })
+        } else {
+            None
+        };
         Ok(GroupParticipant {
             user_id,
             flags,
             public_key,
             version,
+            kem,
         })
     }
 }
@@ -129,6 +212,11 @@ pub struct GroupState {
 impl GroupState {
     pub fn is_empty(&self) -> bool {
         self.participants.is_empty()
+    }
+
+    /// Все участники — с ключом ML-KEM (Р366); у пустой группы — нет.
+    pub fn is_post_quantum(&self) -> bool {
+        !self.participants.is_empty() && self.participants.iter().all(|p| p.kem.is_some())
     }
 
     /// Наименьшая версия участников, в пределах 0..=255; у пустой группы — 0.
@@ -177,8 +265,7 @@ impl GroupState {
     fn store(&self, w: &mut TlWriter) {
         w.store_vector_len(self.participants.len());
         for p in &self.participants {
-            w.store_i32(tl_id::GROUP_PARTICIPANT);
-            p.store(w);
+            p.store_boxed(w);
         }
         w.store_i32(self.external_permissions);
     }
@@ -187,8 +274,7 @@ impl GroupState {
         let count = r.fetch_vector_len()?;
         let mut participants = Vec::new();
         for _ in 0..count {
-            r.expect_constructor(tl_id::GROUP_PARTICIPANT)?;
-            participants.push(GroupParticipant::fetch(r)?);
+            participants.push(GroupParticipant::fetch_boxed(r)?);
         }
         let external_permissions = r.fetch_i32()?;
         Ok(GroupState {
@@ -198,13 +284,15 @@ impl GroupState {
     }
 }
 
-/// Общий ключ группы, зашифрованный для каждого участника.
+/// Общий ключ группы, зашифрованный для каждого участника. В постквантовой группе (Р366) у
+/// каждого участника ещё шифртекст ML-KEM (`dest_kem_ciphertext`, в порядке `dest_user_id`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GroupSharedKey {
     pub ek: PublicKey,
     pub encrypted_shared_key: Vec<u8>,
     pub dest_user_id: Vec<i64>,
     pub dest_header: Vec<Vec<u8>>,
+    pub dest_kem_ciphertext: Vec<Vec<u8>>,
 }
 
 impl GroupSharedKey {
@@ -212,7 +300,13 @@ impl GroupSharedKey {
         *self == GroupSharedKey::default()
     }
 
-    fn store(&self, w: &mut TlWriter) {
+    fn store_boxed(&self, w: &mut TlWriter) {
+        let post_quantum = !self.dest_kem_ciphertext.is_empty();
+        w.store_i32(if post_quantum {
+            tl_id::SHARED_KEY_PQ
+        } else {
+            tl_id::SHARED_KEY
+        });
         w.store_raw(self.ek.as_bytes());
         w.store_string(&self.encrypted_shared_key);
         w.store_vector_len(self.dest_user_id.len());
@@ -223,9 +317,22 @@ impl GroupSharedKey {
         for header in &self.dest_header {
             w.store_string(header);
         }
+        if post_quantum {
+            w.store_vector_len(self.dest_kem_ciphertext.len());
+            for ciphertext in &self.dest_kem_ciphertext {
+                w.store_string(ciphertext);
+            }
+        }
     }
 
-    fn fetch(r: &mut TlReader<'_>) -> Result<GroupSharedKey> {
+    fn fetch_boxed(r: &mut TlReader<'_>) -> Result<GroupSharedKey> {
+        let constructor = r.fetch_i32()?;
+        if constructor != tl_id::SHARED_KEY && constructor != tl_id::SHARED_KEY_PQ {
+            return Err(Error::plain(format!(
+                "Wrong constructor {constructor} found instead of {}",
+                tl_id::SHARED_KEY
+            )));
+        }
         let ek = PublicKey::from_bytes(r.fetch_u256()?);
         let encrypted_shared_key = r.fetch_string()?.to_vec();
         let count = r.fetch_vector_len()?;
@@ -238,11 +345,23 @@ impl GroupSharedKey {
         for _ in 0..count {
             dest_header.push(r.fetch_string()?.to_vec());
         }
+        let mut dest_kem_ciphertext = Vec::new();
+        if constructor == tl_id::SHARED_KEY_PQ {
+            let count = r.fetch_vector_len()?;
+            // Пустой вектор записался бы классическим конструктором: запись не та, что пришла.
+            if count == 0 {
+                return Err(Error::plain("Empty KEM ciphertext vector"));
+            }
+            for _ in 0..count {
+                dest_kem_ciphertext.push(r.fetch_string()?.to_vec());
+            }
+        }
         Ok(GroupSharedKey {
             ek,
             encrypted_shared_key,
             dest_user_id,
             dest_header,
+            dest_kem_ciphertext,
         })
     }
 }
@@ -275,8 +394,7 @@ impl Change {
             }
             Change::SetSharedKey(key) => {
                 w.store_i32(tl_id::CHANGE_SET_SHARED_KEY);
-                w.store_i32(tl_id::SHARED_KEY);
-                key.store(w);
+                key.store_boxed(w);
             }
         }
     }
@@ -296,10 +414,9 @@ impl Change {
                 r.expect_constructor(tl_id::GROUP_STATE)?;
                 Ok(Change::SetGroupState(Arc::new(GroupState::fetch(r)?)))
             }
-            tl_id::CHANGE_SET_SHARED_KEY => {
-                r.expect_constructor(tl_id::SHARED_KEY)?;
-                Ok(Change::SetSharedKey(Arc::new(GroupSharedKey::fetch(r)?)))
-            }
+            tl_id::CHANGE_SET_SHARED_KEY => Ok(Change::SetSharedKey(Arc::new(
+                GroupSharedKey::fetch_boxed(r)?,
+            ))),
             other => Err(unknown_constructor(other)),
         }
     }
@@ -331,8 +448,7 @@ impl StateProof {
             state.store(w);
         }
         if let Some(key) = &self.shared_key {
-            w.store_i32(tl_id::SHARED_KEY);
-            key.store(w);
+            key.store_boxed(w);
         }
     }
 
@@ -346,8 +462,7 @@ impl StateProof {
             None
         };
         let shared_key = if flags & 2 != 0 {
-            r.expect_constructor(tl_id::SHARED_KEY)?;
-            Some(Arc::new(GroupSharedKey::fetch(r)?))
+            Some(Arc::new(GroupSharedKey::fetch_boxed(r)?))
         } else {
             None
         };
@@ -811,6 +926,64 @@ impl State {
                 "duplicate public_key",
             ));
         }
+        State::validate_post_quantum(group_state)
+    }
+
+    /// Р366: группа вся постквантовая или вся классическая — иначе раздача ключа откатилась бы к
+    /// классике у части участников. Ключ ML-KEM — у версии 2 и выше и только у неё.
+    fn validate_post_quantum(group_state: &GroupState) -> Result<()> {
+        let invalid = |detail: &str| Error::with(ErrorCode::InvalidBlockInvalidGroupState, detail);
+        let with_kem = group_state
+            .participants
+            .iter()
+            .filter(|p| p.kem.is_some())
+            .count();
+        if with_kem != 0 && with_kem != group_state.participants.len() {
+            return Err(invalid("mixed post-quantum and classical participants"));
+        }
+        for p in &group_state.participants {
+            match &p.kem {
+                Some(kem) => {
+                    if p.version < POST_QUANTUM_VERSION {
+                        return Err(invalid("KEM key in a classical participant version"));
+                    }
+                    if kem.public_key.len() != kem::PUBLIC_KEY_BYTES {
+                        return Err(invalid("invalid KEM public key size"));
+                    }
+                }
+                None if p.version >= POST_QUANTUM_VERSION => {
+                    return Err(invalid("post-quantum participant version without KEM key"));
+                }
+                None => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Р366: ключи ML-KEM участников, которых не было в `known` в том же виде, — годные и под
+    /// подписью ключа Ed25519 самого участника. Прежних не перепроверяем: их проверили, когда они
+    /// вошли, — так у блока уборки и входа одна-две проверки подписи, а не по одной на участника.
+    fn verify_participant_keys(group_state: &GroupState, known: &GroupState) -> Result<()> {
+        for p in &group_state.participants {
+            let Some(participant_kem) = &p.kem else {
+                continue;
+            };
+            if known.participants.contains(p) {
+                continue;
+            }
+            kem::verify_binding(
+                &p.public_key,
+                p.user_id,
+                &participant_kem.public_key,
+                &participant_kem.signature,
+            )
+            .map_err(|err| {
+                Error::with(
+                    ErrorCode::InvalidBlockInvalidGroupState,
+                    format!("KEM key of user {}: {}", p.user_id, err.message()),
+                )
+            })?;
+        }
         Ok(())
     }
 
@@ -865,6 +1038,18 @@ impl State {
         if missing_flags != 0 {
             return Err(no_permissions("Can't give more permissions than we have"));
         }
+        // Р366: постквантовая группа классической не становится — откат раздачи ключа к одной
+        // классике под видом смены состава.
+        if self.group_state.is_post_quantum()
+            && !group_state.is_post_quantum()
+            && !group_state.is_empty()
+        {
+            return Err(Error::with(
+                ErrorCode::InvalidBlockInvalidGroupState,
+                "post-quantum group can't become classical",
+            ));
+        }
+        State::verify_participant_keys(&group_state, &self.group_state)?;
         self.group_state = group_state;
         Ok(())
     }
@@ -903,6 +1088,21 @@ impl State {
             if !participants.contains(&p.user_id) {
                 return Err(invalid("unknown user_id"));
             }
+        }
+        // Р366: в постквантовой группе — шифртекст ML-KEM каждому, в классической — ни одного.
+        if group_state.is_post_quantum() {
+            if shared_key.dest_kem_ciphertext.len() != shared_key.dest_user_id.len() {
+                return Err(invalid("different number of users and KEM ciphertexts"));
+            }
+            if shared_key
+                .dest_kem_ciphertext
+                .iter()
+                .any(|c| c.len() != kem::CIPHERTEXT_BYTES)
+            {
+                return Err(invalid("invalid KEM ciphertext size"));
+            }
+        } else if !shared_key.dest_kem_ciphertext.is_empty() {
+            return Err(invalid("KEM ciphertexts in a classical group"));
         }
         Ok(())
     }
@@ -1087,6 +1287,7 @@ impl State {
             has_group_state_change,
         };
         state.validate_state(&block.state_proof)?;
+        State::verify_participant_keys(&state.group_state, &GroupState::default())?;
         Ok(state)
     }
 }

@@ -16,15 +16,16 @@ use rustler::{Atom, Binary, Env, NifResult, Resource, ResourceArc};
 
 use crate::binary;
 
-// Права участника и не-участников — «добавлять и убирать»; версия 1 — как у клиентов KitsuLAN.
+// Права участника и не-участников — «добавлять и убирать».
 const PERMISSIONS: i32 = 3;
-const VERSION: i32 = 1;
 
 pub struct TestClient(Mutex<State>);
 
 struct State {
     user_id: i64,
     key: PrivateKey,
+    /// `false` — клиент до Р366: участник версии 1 без ключа ML-KEM.
+    post_quantum: bool,
     rng: DeterministicRng,
     call: Option<Call>,
     clock: u64,
@@ -35,17 +36,20 @@ impl Resource for TestClient {}
 
 impl TestClient {
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
 impl State {
-    fn participant(&self) -> GroupParticipant {
-        GroupParticipant {
-            user_id: self.user_id,
-            flags: PERMISSIONS,
-            public_key: self.key.public_key(),
-            version: VERSION,
+    /// Как у клиентов KitsuLAN (Р366): постквантовый, версии 2, с ключом ML-KEM; `user_id` —
+    /// под чьим именем (связку ключа ML-KEM подписывает свой ключ и на чужое имя).
+    fn participant(&self, user_id: i64) -> GroupParticipant {
+        if self.post_quantum {
+            GroupParticipant::post_quantum(user_id, PERMISSIONS, &self.key)
+        } else {
+            GroupParticipant::new(user_id, PERMISSIONS, self.key.public_key())
         }
     }
 
@@ -75,11 +79,22 @@ fn done(result: Result<()>) -> NifResult<Atom> {
 /// Новый участник `user_id`; ключ — из зерна `seed`.
 #[rustler::nif]
 fn client_new(user_id: i64, seed: Binary) -> ResourceArc<TestClient> {
-    let mut rng = DeterministicRng::new(seed.as_slice());
+    new_client(user_id, seed.as_slice(), true)
+}
+
+/// Участник клиента до Р366: версия 1, ключа ML-KEM нет — ядро его в звонок не пускает.
+#[rustler::nif]
+fn client_new_classical(user_id: i64, seed: Binary) -> ResourceArc<TestClient> {
+    new_client(user_id, seed.as_slice(), false)
+}
+
+fn new_client(user_id: i64, seed: &[u8], post_quantum: bool) -> ResourceArc<TestClient> {
+    let mut rng = DeterministicRng::new(seed);
     let key = PrivateKey::generate(&mut rng);
     ResourceArc::new(TestClient(Mutex::new(State {
         user_id,
         key,
+        post_quantum,
         rng,
         call: None,
         clock: 0,
@@ -97,10 +112,7 @@ fn client_join_block<'a>(
     as_user: Option<i64>,
 ) -> Result<Binary<'a>> {
     let mut state = client.lock();
-    let mut participant = state.participant();
-    if let Some(user_id) = as_user {
-        participant.user_id = user_id;
-    }
+    let participant = state.participant(as_user.unwrap_or(state.user_id));
     let key = state.key.clone();
     let block = match last {
         None => {
@@ -163,7 +175,9 @@ fn client_remove_block<'a>(
             .collect(),
         external_permissions: current.external_permissions,
     };
-    let block = call.build_change_state(Arc::new(group), rng).map_err(text)?;
+    let block = call
+        .build_change_state(Arc::new(group), rng)
+        .map_err(text)?;
     Ok(binary(env, &block))
 }
 

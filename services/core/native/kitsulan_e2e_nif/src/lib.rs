@@ -2,8 +2,12 @@
 //! NIF журнала зашифрованного звонка (Ш7д, Р325) — `Kitsulan.Voice.E2E.Native`.
 //!
 //! Журнал — `ServerBlockchain` крейта `kitsulan-e2e`: блоки и рассылки сверки проверяются так же,
-//! как у клиентов. Журнал живёт в процессе места голоса (Р326); функции короткие (разбор, одна
-//! подпись Ed25519, проверка состава), поэтому обычные, не «грязные».
+//! как у клиентов. Журнал живёт в процессе места голоса (Р326).
+//!
+//! Блок постквантового звонка (Р366) — до 512 КиБ: у звонка на 200 участников проверка входа или
+//! уборки — около 1,5 мс, подложного блока предельного размера — несколько мс, выдача 32 блоков —
+//! копия до 16 МиБ. Обычной функции NIF положено укладываться в 1 мс, поэтому проверка, запись и
+//! выдача блоков — на «грязном» планировщике (`DirtyCpu`); рассылки сверки (~200 байт) — на обычном.
 //!
 //! Ошибки — `{:error, {причина, текст}}`: `:stale` — блок не поверх последнего (журнал ушёл
 //! вперёд), `:invalid` — остальное.
@@ -14,9 +18,7 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use kitsulan_e2e::{
-    BlockInfo, Error as E2eError, ErrorCode, GroupParticipant, ServerBlockchain,
-};
+use kitsulan_e2e::{BlockInfo, Error as E2eError, ErrorCode, GroupParticipant, ServerBlockchain};
 use rustler::{Atom, Binary, Env, NifMap, NifTuple, OwnedBinary, Resource, ResourceArc};
 
 mod client;
@@ -35,7 +37,9 @@ impl Chain {
     fn lock(&self) -> MutexGuard<'_, ServerBlockchain> {
         // Паники внутри крейта нет (`forbid(unsafe_code)`, ошибки — значения); отравленный замок
         // всё равно держит целое состояние: изменения применяются только после всех проверок.
-        self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
@@ -107,7 +111,7 @@ fn new(keep_blocks: usize) -> ResourceArc<Chain> {
 }
 
 /// Проверить блок участника (локальный формат) без записи.
-#[rustler::nif]
+#[rustler::nif(schedule = "DirtyCpu")]
 fn check_block<'a>(env: Env<'a>, chain: ResourceArc<Chain>, block: Binary) -> NifResult<Info<'a>> {
     let blockchain = chain.lock();
     blockchain
@@ -117,14 +121,16 @@ fn check_block<'a>(env: Env<'a>, chain: ResourceArc<Chain>, block: Binary) -> Ni
 }
 
 /// Записать блок участника: `{сведения, блок в серверном формате}`.
-#[rustler::nif]
+#[rustler::nif(schedule = "DirtyCpu")]
 fn apply_block<'a>(
     env: Env<'a>,
     chain: ResourceArc<Chain>,
     block: Binary,
 ) -> NifResult<(Info<'a>, Binary<'a>)> {
     let mut blockchain = chain.lock();
-    let applied = blockchain.try_apply_block(block.as_slice()).map_err(reason)?;
+    let applied = blockchain
+        .try_apply_block(block.as_slice())
+        .map_err(reason)?;
     let server_block = blockchain
         .get_block(applied.height as usize, 0)
         .map_err(reason)?;
@@ -148,14 +154,12 @@ fn apply_broadcast<'a>(
         return Ok(None);
     }
     let number = blockchain.next_broadcast() - 1;
-    let server = blockchain
-        .get_block(number as usize, 1)
-        .map_err(reason)?;
+    let server = blockchain.get_block(number as usize, 1).map_err(reason)?;
     Ok(Some((number, binary(env, &server))))
 }
 
 /// Блоки с высоты `from` (серверный формат): `{высота первого, блоки}`.
-#[rustler::nif]
+#[rustler::nif(schedule = "DirtyCpu")]
 fn blocks<'a>(env: Env<'a>, chain: ResourceArc<Chain>, from: i64) -> (i64, Vec<Binary<'a>>) {
     let (first, items) = chain.lock().blocks_from(from);
     (first, items.iter().map(|b| binary(env, b)).collect())

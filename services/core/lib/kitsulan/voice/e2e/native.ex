@@ -13,7 +13,10 @@ defmodule Kitsulan.Voice.E2E.Native do
   @typedoc "Журнал (ресурс NIF)."
   @type chain :: reference()
 
-  @typedoc "Участник: `{user_id, флаги, открытый ключ, версия}`."
+  @typedoc """
+  Участник: `{user_id, флаги, открытый ключ, версия}`. С версии 2 (Р366) у участника ещё ключ
+  ML-KEM-768 под подписью его ключа — его проверяет крейт, ядру он не нужен.
+  """
   @type participant :: {integer(), integer(), binary(), integer()}
 
   @typedoc "Что делает блок: высота, ключ подписи, состав и права не-участников после него."
@@ -69,6 +72,8 @@ defmodule Kitsulan.Voice.E2E.Native do
 
   @doc false
   def client_new(_user_id, _seed), do: :erlang.nif_error(:nif_not_loaded)
+  @doc false
+  def client_new_classical(_user_id, _seed), do: :erlang.nif_error(:nif_not_loaded)
   @doc false
   def client_join_block(_client, _last, _as_user), do: :erlang.nif_error(:nif_not_loaded)
   @doc false

@@ -224,6 +224,7 @@ fn api_state(sc: &Scenario, ids: &[usize]) -> Arc<GroupState> {
                 flags: 3,
                 public_key: key_by_index(sc.key_offset + i).public_key(),
                 version: sc.version,
+                kem: None,
             })
             .collect(),
         external_permissions: flags::ADD_USERS | flags::REMOVE_USERS,
@@ -403,6 +404,7 @@ fn gen_call(m: &mut Material, sc: &Scenario, env: &mut Env) {
             flags: 3,
             public_key: key_by_index(sc.key_offset + i).public_key(),
             version: sc.version,
+            kem: None,
         };
         let block = server(
             Call::create_self_add_block(
