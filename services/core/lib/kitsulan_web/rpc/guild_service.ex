@@ -222,6 +222,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       voice_node: r.voice_node,
       default_auto_archive_minutes: r.default_auto_archive_minutes,
       default_thread_slowmode_ms: r.default_thread_slowmode_ms,
+      voice_connection_limit: r.voice_connection_limit,
       overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
     }
 
@@ -248,7 +249,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       default_auto_archive_minutes: r.default_auto_archive_minutes,
       default_thread_slowmode_ms: r.default_thread_slowmode_ms,
       content_warning: r.content_warning,
-      content_warning_text: r.content_warning_text
+      content_warning_text: r.content_warning_text,
+      voice_connection_limit: r.voice_connection_limit
     }
 
     with {:ok, channel} <- Guilds.update_channel(r.guild_id, ctx.user.id, r.channel_id, attrs) do
@@ -454,7 +456,14 @@ defmodule KitsulanWeb.Rpc.GuildService do
   end
 
   def move_voice_member(%V1.MoveVoiceMemberRequest{} = r, ctx) do
-    with {:ok, _} <- Guilds.move_voice_member(r.guild_id, ctx.user.id, r.user_id, r.channel_id),
+    with {:ok, _} <-
+           Guilds.move_voice_member(
+             r.guild_id,
+             ctx.user.id,
+             r.user_id,
+             r.channel_id,
+             r.connection_id
+           ),
          do: {:ok, %V1.MoveVoiceMemberResponse{}}
   end
 

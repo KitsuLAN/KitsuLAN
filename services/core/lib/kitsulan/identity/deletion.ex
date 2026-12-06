@@ -221,10 +221,10 @@ defmodule Kitsulan.Identity.Deletion do
   end
 
   defp leave_voice(user_id) do
-    case Voice.claimed(user_id) do
-      {place, connection_id} -> Voice.event(place, {:kick, user_id, connection_id})
-      nil -> :ok
-    end
+    for {place, connection_id} <- Voice.claims(user_id),
+        do: Voice.event(place, {:kick, user_id, connection_id})
+
+    :ok
   end
 
   # --- Проверки ---

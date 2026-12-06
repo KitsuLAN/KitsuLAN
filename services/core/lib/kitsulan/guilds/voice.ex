@@ -4,14 +4,16 @@ defmodule Kitsulan.Guilds.Voice do
   процессе сообщества. Жизнь подключения — вход, подтверждение, сверка — общая со звонками в
   личных каналах (`Kitsulan.Voice.Connections`); здесь — что решает сообщество:
 
-  - **вход**: права `view_channel` и `connect`, предел канала (Р261); `move_members` его не
-    держит — как в Discord;
+  - **вход**: права `view_channel` и `connect`, предел людей в канале (Р261); `move_members` его не
+    держит — как в Discord; подключений одного человека в канале — до
+    `Channel.voice_connection_limit` (Р369);
   - **права в комнате** (Р256): микрофон — с `speak`, камера — с `video`, показ экрана — со
     `stream`; заглушён и оглушён модератором — у участника;
   - **права на лету**: после каждой команды сообщества права подключений пересчитываются
     (`after_change/2`): изменились — `UpdateParticipant`, пропало право входа — отключение;
   - **кому видно**: тем, кто видит канал, — через подписанные сессии;
-  - **модерация** (Р259): перенос и отключение.
+  - **модерация** (Р259): перенос и отключение — одного подключения или всех подключений человека
+    (Р369).
   """
 
   @behaviour Kitsulan.Voice.Place
@@ -26,10 +28,12 @@ defmodule Kitsulan.Guilds.Voice do
 
   @doc """
   Кадр `UpdateVoiceState` от сессии участника: вход, смена канала, флаги или выход. Ответ —
-  `{:server, сведения}` (подключиться к LiveKit), `:updated` или отказ.
+  `{:server, сведения}` (подключиться к LiveKit), `{:reserved, сведения}` (вход в зашифрованный
+  звонок, Р369), `:updated` или отказ.
   """
   @spec update(State.t(), pid(), non_neg_integer(), Connections.frame()) ::
-          {{:ok, :updated | {:server, map()}} | {:error, reject()}, State.t()}
+          {{:ok, :updated | {:server, map()} | {:reserved, map()}} | {:error, reject()},
+           State.t()}
   def update(state, session, user_id, frame),
     do: Connections.update(state, __MODULE__, session, user_id, frame)
 
@@ -43,29 +47,64 @@ defmodule Kitsulan.Guilds.Voice do
   # --- Модерация (Р259) ---
 
   @doc """
-  Перенести участника в другой голосовой канал или отключить (`channel_id` 0): нужно
-  `move_members` там, где он сейчас; в новом канале у переносящего — `connect` и
-  `move_members`. Предел канала перенос не держит — как в Discord.
+  Перенести участника в другой голосовой канал или отключить (`channel_id` 0): одно его
+  подключение (`connection_id`) или все его подключения в сообществе (0, Р369). Нужно
+  `move_members` там, где подключение сейчас; в новом канале у переносящего — `connect` и
+  `move_members`. Пределы канала перенос не держит — как в Discord.
   """
   @spec move(State.t(), non_neg_integer(), non_neg_integer(), non_neg_integer()) ::
           {:ok, map(), State.t(), list()} | {:error, Error.t()}
-  def move(state, actor, user_id, channel_id) do
-    with %{} = conn <-
-           Connections.of_user(state, user_id) ||
-             {:error, Error.new(:not_found, "участник не в голосе")},
-         :ok <- require_in(state, actor, conn.channel_id, [:move_members]) do
+  def move(state, actor, user_id, channel_id), do: move(state, actor, user_id, channel_id, 0)
+
+  @spec move(
+          State.t(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer(),
+          non_neg_integer()
+        ) :: {:ok, map(), State.t(), list()} | {:error, Error.t()}
+  def move(state, actor, user_id, channel_id, connection_id) do
+    targets = targets(state, user_id, connection_id)
+
+    with :ok <-
+           if(targets == [],
+             do: {:error, Error.new(:not_found, "участник не в голосе")},
+             else: :ok
+           ),
+         :ok <- each_ok(targets, &require_in(state, actor, &1.channel_id, [:move_members])) do
       if channel_id == 0 do
-        {:ok, %{}, Connections.disconnect(state, __MODULE__, conn.connection_id), []}
+        state =
+          Enum.reduce(targets, state, &Connections.disconnect(&2, __MODULE__, &1.connection_id))
+
+        {:ok, %{}, state, []}
       else
         with {:ok, channel} <- voice_channel(state, channel_id),
              :ok <- require_in(state, actor, channel.id, [:connect, :move_members]) do
-          {:ok, %{}, Connections.move(state, __MODULE__, conn, channel.id), []}
+          state = Enum.reduce(targets, state, &Connections.move(&2, __MODULE__, &1, channel.id))
+          {:ok, %{}, state, []}
         else
           {:error, %Error{}} = error -> error
           {:error, _} -> {:error, Error.invalid("channel_id", "это не голосовой канал")}
         end
       end
     end
+  end
+
+  # Подключения участника, которые видны: удержанные для входа (Р369) ещё не в голосе.
+  defp targets(state, user_id, connection_id) do
+    for conn <- Connections.of_user(state, user_id),
+        not Map.get(conn, :reserved, false),
+        connection_id in [0, conn.connection_id],
+        do: conn
+  end
+
+  defp each_ok(items, check) do
+    Enum.reduce_while(items, :ok, fn item, :ok ->
+      case check.(item) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
   end
 
   defp require_in(state, actor, channel_id, permissions) do
@@ -88,12 +127,15 @@ defmodule Kitsulan.Guilds.Voice do
 
   # --- Снимок ---
 
-  @doc "В каком голосовом канале участник сейчас; не в голосе — nil (журнал действий, Р363)."
-  @spec channel_of(State.t(), non_neg_integer()) :: non_neg_integer() | nil
-  def channel_of(state, user_id) do
-    case Connections.of_user(state, user_id) do
-      nil -> nil
-      conn -> conn.channel_id
+  @doc """
+  В каком голосовом канале подключение участника (`connection_id`; 0 — первое из его подключений)
+  сейчас; не в голосе — nil (журнал действий, Р363).
+  """
+  @spec channel_of(State.t(), non_neg_integer(), non_neg_integer()) :: non_neg_integer() | nil
+  def channel_of(state, user_id, connection_id \\ 0) do
+    case targets(state, user_id, connection_id) do
+      [] -> nil
+      [conn | _] -> conn.channel_id
     end
   end
 
@@ -112,6 +154,15 @@ defmodule Kitsulan.Guilds.Voice do
          mask = Permissions.in_channel(state, user_id, channel.id),
          :ok <- if(may_enter?(mask), do: :ok, else: {:error, :permission_denied}) do
       room_left(state, channel, user_id, mask)
+    end
+  end
+
+  @doc "Предел подключений одного человека в канале (`Channel.voice_connection_limit`, Р369)."
+  @impl Kitsulan.Voice.Place
+  def connection_limit(state, channel_id) do
+    case state.channels[channel_id] do
+      %{voice_connection_limit: limit} when is_integer(limit) and limit > 0 -> limit
+      _ -> Kitsulan.Guilds.Channel.default_voice_connection_limit()
     end
   end
 

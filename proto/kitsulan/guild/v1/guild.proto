@@ -290,6 +290,10 @@ message Channel {
   // предупреждением.
   bool content_warning = 18;
   string content_warning_text = 19;
+  // Голосовой канал (Р369): сколько подключений одного человека может быть в
+  // канале сразу — с разных устройств, от 1 до 100, по умолчанию 5, как у
+  // Fluxer. У других видов — 0.
+  uint32 voice_connection_limit = 20;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
   // только метаданные канала.
@@ -1025,6 +1029,9 @@ message CreateChannelRequest {
   // автоархива (0, 60, 1440, 4320, 10080) и медленный режим (до 6 часов).
   uint32 default_auto_archive_minutes = 14;
   uint32 default_thread_slowmode_ms = 15;
+  // Только у голосового (Р369): подключений одного человека, 1–100; 0 — по
+  // умолчанию (5).
+  uint32 voice_connection_limit = 16;
 }
 
 message CreateChannelResponse {
@@ -1065,6 +1072,9 @@ message UpdateChannelRequest {
   // символов.
   optional bool content_warning = 17;
   optional string content_warning_text = 18;
+  // Только у голосового (Р369): 1–100. Подключения сверх нового предела
+  // доживают.
+  optional uint32 voice_connection_limit = 19;
 }
 
 message UpdateChannelResponse {
@@ -1301,12 +1311,16 @@ message UpdateMemberResponse {
 
 // Участник не в голосе — NOT_FOUND. Перенос — в голосовой канал этого
 // сообщества, где у переносящего есть `connect` и `move_members`; права входа
-// переносимого и предел канала не проверяются, как в Discord.
+// переносимого и пределы канала не проверяются, как в Discord. `move_members`
+// нужно там, где подключение сейчас.
 message MoveVoiceMemberRequest {
   fixed64 guild_id = 1;
   fixed64 user_id = 2;
   // 0 — отключить от голоса.
   fixed64 channel_id = 3;
+  // Подключение человека (Р369: у него их может быть несколько, с разных
+  // устройств); 0 — все его подключения в сообществе, как у Fluxer.
+  fixed64 connection_id = 4;
 }
 
 message MoveVoiceMemberResponse {}

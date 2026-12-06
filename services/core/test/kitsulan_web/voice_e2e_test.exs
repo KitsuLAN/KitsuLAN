@@ -3,7 +3,8 @@ defmodule KitsulanWeb.VoiceE2ETest do
   Ш7д: журнал зашифрованного звонка (Р324–Р327) насквозь — вход с блоком до токена, рассылки
   сверки и совпавшие эмодзи у участников, отказы ядра (без блока, устаревший, чужое имя, уборка
   того, кто в звонке), уборка ушедшего, флаг канала и конец звонка при его смене, запись только с
-  устройства, которое в звонке (Р368).
+  устройства, которое в звонке (Р368), несколько устройств одного человека — участник журнала —
+  подключение, вход в два шага (Р369), и прежние клиенты, у которых участник — человек.
 
   Участники — клиентская сторона того же крейта (`Kitsulan.Voice.E2E.Native.client_*`).
   """
@@ -28,6 +29,50 @@ defmodule KitsulanWeb.VoiceE2ETest do
   defp join(client, guild_id, channel_id, block) do
     frame = %GW.UpdateVoiceState{guild_id: guild_id, channel_id: channel_id, e2e_block: block}
     send_kind(client, :update_voice_state, frame)
+  end
+
+  # Второй шаг входа (Р369): блок для удержанного подключения.
+  defp join_reserved(client, guild_id, channel_id, connection_id, block) do
+    frame = %GW.UpdateVoiceState{
+      guild_id: guild_id,
+      channel_id: channel_id,
+      connection_id: connection_id,
+      e2e_block: block
+    }
+
+    send_kind(client, :update_voice_state, frame)
+  end
+
+  # Новое устройство (Р369): кадр без блока — номер подключения; участник журнала с этим номером
+  # входит блоком поверх последнего, LiveKit подтвердил.
+  defp enter_device(client, conn, token, port, guild_id, channel_id, name) do
+    client = join(client, guild_id, channel_id, "")
+    {client, %{connection_id: id}} = next_ephemeral(client, :voice_connection_reserved)
+    e2e = Native.client_new(id, name)
+    block = e2e_join_block(conn, token, guild_id, channel_id, e2e)
+    client = join_reserved(client, guild_id, channel_id, id, block)
+    {client, server} = next_ephemeral(client, :voice_server_updated)
+    assert server.connection_id == id and server.e2ee
+    claims = claims(server.token)
+
+    webhook(
+      port,
+      "participant_joined",
+      claims["video"]["room"],
+      claims["sub"],
+      claims["attributes"]
+    )
+
+    {:ok, own} = Native.client_to_server(block)
+    :ok = Native.client_start(e2e, own)
+    {client, e2e, id}
+  end
+
+  # Применить блоки журнала до высоты `height` (участник уже в звонке).
+  defp catch_up(client, e2e, height) do
+    {client, update} = chain_until(client, &(&1.blocks != [] and &1.height == height))
+    Enum.each(update.blocks, &(:ok = Native.client_apply(e2e, &1)))
+    client
   end
 
   defp leave(client, guild_id, connection_id) do
@@ -124,12 +169,18 @@ defmodule KitsulanWeb.VoiceE2ETest do
     badger = Native.client_new(ctx.owner_id, "барсук")
     vixen = Native.client_new(ctx.user_id, "лиса")
 
-    # Без блока звонок в личном не пускает: он шифруется всегда.
+    # Звонок в личном шифруется всегда: без блока — только номер подключения (Р369), с неверным
+    # блоком — отказ, место освобождено.
     assert {:ok, %{e2ee: true, last_height: -1, blocks: []}} = call_chain(conn, ctx.owner, 0, dm)
     owner = join(owner, 0, dm, "")
+    {owner, %{connection_id: reserved}} = next_ephemeral(owner, :voice_connection_reserved)
+    assert [{{:direct, ^dm}, ^reserved}] = Kitsulan.Voice.claims(ctx.owner_id)
+    owner = join_reserved(owner, 0, dm, reserved, "не блок")
 
     assert {owner, %{reason: :VOICE_REJECT_REASON_E2E_REQUIRED}} =
              next_ephemeral(owner, :voice_rejected)
+
+    assert [] = Kitsulan.Voice.claims(ctx.owner_id)
 
     # Клиент до Р366 (участник версии 1, без ключа ML-KEM) не входит: звонок откатился бы к одной
     # классике.
@@ -219,7 +270,7 @@ defmodule KitsulanWeb.VoiceE2ETest do
     _ = owner
   end
 
-  test "второе устройство того же человека: журнал пишет только то, что в звонке (Р368)",
+  test "клиенты до Р369 — участник журнала человек: новое подключение выбивает прежнее, пишет только то, что в звонке (Р368)",
        %{conn: conn, port: port} = ctx do
     {:ok, %{channel: %{channel_id: dm}}} =
       call(
@@ -285,6 +336,63 @@ defmodule KitsulanWeb.VoiceE2ETest do
     assert {:ok, ^emoji} = Native.client_emoji(vixen)
   end
 
+  test "несколько устройств одного человека в звонке (Р369): участник журнала — подключение",
+       %{conn: conn, port: port} = ctx do
+    {:ok, %{channel: %{channel_id: dm}}} =
+      call(
+        conn,
+        "kitsulan.direct.v1.DirectService",
+        "OpenDirectChannel",
+        %D.OpenDirectChannelRequest{user_id: ctx.user_id},
+        token: ctx.owner
+      )
+
+    {phone, _, _} = sync(port, ctx.owner)
+    {laptop, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+
+    {phone, on_phone, first} =
+      enter_device(phone, conn, ctx.owner, port, 0, dm, "барсук с телефона")
+
+    # Ноутбук входит рядом: телефон остаётся в звонке и берёт его блок.
+    {laptop, on_laptop, second} =
+      enter_device(laptop, conn, ctx.owner, port, 0, dm, "барсук с ноутбука")
+
+    phone = catch_up(phone, on_phone, 1)
+    {fox, vixen, third} = enter_device(fox, conn, ctx.user, port, 0, dm, "лиса")
+    phone = catch_up(phone, on_phone, 2)
+    laptop = catch_up(laptop, on_laptop, 2)
+
+    assert first != second
+    assert length(Kitsulan.Voice.claims(ctx.owner_id)) == 2
+    assert {:ok, %{last_height: 2, departed: []}} = call_chain(conn, ctx.owner, 0, dm)
+
+    # Три участника — три ключа: эмодзи у всех одни.
+    [{_, _, _phone, _}, {_, _, laptop, _}, _] =
+      verify(conn, 0, dm, [
+        {ctx.owner, on_phone, phone, first},
+        {ctx.owner, on_laptop, laptop, second},
+        {ctx.user, vixen, fox, third}
+      ])
+
+    assert {:ok, [_, _, _, _] = emoji} = Native.client_emoji(on_phone)
+    assert {:ok, ^emoji} = Native.client_emoji(on_laptop)
+    assert {:ok, ^emoji} = Native.client_emoji(vixen)
+
+    # Ноутбук отключает телефон: телефон ушёл из журнала — ноутбук его убирает.
+    laptop = leave(laptop, 0, first)
+    {laptop, %{departed: departed}} = chain_until(laptop, &(&1.departed != []))
+    assert departed == [first]
+    {:ok, removal} = Native.client_remove_block(on_laptop, departed)
+    assert {:ok, _} = apply_block(conn, ctx.owner, second, 0, dm, removal)
+    {_laptop, update} = chain_until(laptop, &(&1.blocks != []))
+    assert {update.height, update.departed} == {3, []}
+
+    # Телефон больше не пишет: его подключение закончилось.
+    assert {:error, "failed_precondition", %{reason: :ERROR_REASON_VOICE_CONNECTION_REPLACED}, _} =
+             send_broadcast(conn, ctx.owner, first, 0, dm, "рассылка")
+  end
+
   test "голосовой канал: флаг ставит manage_channels, смена кончает звонок, вход — с блоком",
        %{conn: conn, port: port} = ctx do
     request = %G.CreateChannelRequest{
@@ -321,11 +429,10 @@ defmodule KitsulanWeb.VoiceE2ETest do
     # Смена флага кончает звонок.
     {fox, %{state: %{channel_id: 0}}} = next_ephemeral(fox, :voice_state_updated)
 
-    # Теперь — только с блоком.
+    # Теперь — только с блоком: без него — место удержано, нужен блок (Р369).
     fox = join(fox, ctx.guild_id, voice, "")
-
-    assert {fox, %{reason: :VOICE_REJECT_REASON_E2E_REQUIRED}} =
-             next_ephemeral(fox, :voice_rejected)
+    {fox, %{connection_id: reserved}} = next_ephemeral(fox, :voice_connection_reserved)
+    fox = leave(fox, ctx.guild_id, reserved)
 
     vixen = Native.client_new(ctx.user_id, "лиса")
     badger = Native.client_new(ctx.owner_id, "барсук")

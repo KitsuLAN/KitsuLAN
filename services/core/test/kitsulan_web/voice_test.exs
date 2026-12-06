@@ -460,7 +460,8 @@ defmodule KitsulanWeb.VoiceTest do
     assert own.state.connection_id == server.connection_id
   end
 
-  test "одно подключение на человека: новый вход выбивает прежний", %{port: port} = ctx do
+  test "несколько подключений человека (Р369): новое не выбивает прежнее, выход — и с другого устройства",
+       %{port: port} = ctx do
     {fox, _, _} = sync(port, ctx.user)
     {fox2, _, _} = sync(port, ctx.user)
     {owner, _, _} = sync(port, ctx.owner)
@@ -468,11 +469,61 @@ defmodule KitsulanWeb.VoiceTest do
     {_fox, first, _} = enter(fox, ctx, ctx.voice, port)
     {owner, _} = voice_state(owner)
 
-    {_fox2, second, _} = enter(fox2, ctx, ctx.small, port)
-    {owner, gone} = voice_state(owner)
-    assert gone.state.connection_id == first.connection_id and gone.state.channel_id == 0
-    {_owner, came} = voice_state(owner)
+    # Второе устройство — в другой канал: прежнее подключение остаётся.
+    {fox2, second, _} = enter(fox2, ctx, ctx.small, port)
+    {owner, came} = voice_state(owner)
     assert came.state.connection_id == second.connection_id and came.state.channel_id == ctx.small
+    assert {owner, :timeout} = voice_state(owner, 300)
+
+    assert Enum.sort(Voice.claims(ctx.user_id)) ==
+             Enum.sort([
+               {{:guild, ctx.guild_id}, first.connection_id},
+               {{:guild, ctx.guild_id}, second.connection_id}
+             ])
+
+    # Предел людей в канале — люди, а не подключения: в «на двоих» (предел 1) лиса входит и третьим
+    # устройством.
+    {fox3, _, _} = sync(port, ctx.user)
+    {_fox3, third, _} = enter(fox3, ctx, ctx.small, port)
+    {owner, %{state: %{connection_id: third_id}}} = voice_state(owner)
+    assert third_id == third.connection_id
+
+    # Второе устройство отключает первое — по номеру подключения.
+    _fox2 = join(fox2, ctx, 0, first.connection_id)
+    {_owner, gone} = voice_left(owner)
+    assert gone.state.connection_id == first.connection_id
+    assert length(Voice.claims(ctx.user_id)) == 2
+  end
+
+  test "предел подключений одного человека в канале (Р369): по умолчанию 5, у канала — свой",
+       %{conn: conn, port: port} = ctx do
+    {:ok, state} = Kitsulan.Guilds.state(ctx.guild_id)
+    assert state.channels[ctx.voice].voice_connection_limit == 5
+
+    update = %G.UpdateChannelRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.voice,
+      voice_connection_limit: 1
+    }
+
+    assert {:ok, %{channel: %{voice_connection_limit: 1}}} =
+             call(conn, @guilds, "UpdateChannel", update, token: ctx.owner)
+
+    for limit <- [0, 101] do
+      assert {:error, "invalid_argument", _, _} =
+               call(conn, @guilds, "UpdateChannel", %{update | voice_connection_limit: limit},
+                 token: ctx.owner
+               )
+    end
+
+    {fox, _, _} = sync(port, ctx.user)
+    {fox2, _, _} = sync(port, ctx.user)
+    {_fox, _first, _} = enter(fox, ctx, ctx.voice, port)
+
+    fox2 = join(fox2, ctx, ctx.voice)
+
+    assert {_fox2, %{reason: :VOICE_REJECT_REASON_CONNECTION_LIMIT}} =
+             next_ephemeral(fox2, :voice_rejected)
   end
 
   test "сверка: после перезапуска ядра звонок восстанавливается, пропавший снимается на втором проходе",

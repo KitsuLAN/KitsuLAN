@@ -72,6 +72,7 @@ defmodule Kitsulan.Gateway.V1.VoiceRejectReason do
   field :VOICE_REJECT_REASON_UNAVAILABLE, 4
   field :VOICE_REJECT_REASON_E2E_REQUIRED, 5
   field :VOICE_REJECT_REASON_E2E_STALE, 6
+  field :VOICE_REJECT_REASON_CONNECTION_LIMIT, 7
 end
 
 defmodule Kitsulan.Gateway.V1.StreamKind do
@@ -375,22 +376,33 @@ defmodule Kitsulan.Gateway.V1.UpdateVoiceState do
   Вход — `channel_id` голосового канала и `connection_id` = 0: ядро проверяет
   права и пределы и отвечает этой сессии `VoiceServerUpdated` (токен LiveKit)
   или `VoiceRejected`. Остальным человек виден (`VoiceStateUpdated`), когда
-  LiveKit подтвердит, что он вошёл. У человека одно голосовое подключение на
-  инстансе (Р257): новый вход выбивает прежний, где бы тот ни был.
+  LiveKit подтвердит, что он вошёл. Подключений у человека может быть
+  несколько — с разных устройств и в разных звонках (Р369, как у Fluxer); в
+  одном канале — до `guild.v1.Channel.voice_connection_limit`, в личном — до
+  5. Новое подключение прежних не выбивает: «переключиться на это
+  устройство» — выход прежних по их номерам.
 
   Флаги — тот же кадр с тем же каналом и `connection_id`; выход —
-  `channel_id` = 0. Кадр с чужим или устаревшим `connection_id` ядро
-  отбрасывает.
+  `channel_id` = 0 с номером подключения (0 — подключения этой сессии).
+  Флаги и выход годятся и для другого своего устройства: ядро проверяет
+  только, что подключение того же человека. Кадр с чужим или устаревшим
+  `connection_id` ядро отбрасывает.
 
   Звонок в личном канале (Р283) — тот же кадр с `guild_id` = 0 и id личного
   канала: войти может участник канала, которому можно писать собеседнику
   (`DirectChannel.can_send`, Р285).
 
   Зашифрованный звонок (Ш7д, Р324–Р327; голосовой канал с `Channel.e2ee`,
-  звонок в личном — всегда): вход — с блоком журнала звонка (`e2e_block`).
-  Ядро проверяет блок и вписывает его в журнал до токена LiveKit; без блока
-  или с неверным — `VOICE_REJECT_REASON_E2E_REQUIRED`, журнал ушёл вперёд —
-  `VOICE_REJECT_REASON_E2E_STALE`.
+  звонок в личном — всегда): участник журнала звонка — подключение, его id в
+  журнале — `connection_id` (Р369). Вход — в два шага: кадр входа без блока —
+  ядро держит место за подключением 30 с и отвечает `VoiceConnectionReserved`;
+  затем тот же кадр с этим `connection_id` и блоком журнала (`e2e_block`).
+  Ядро проверяет блок и вписывает его в журнал до токена LiveKit; неверный
+  блок — `VOICE_REJECT_REASON_E2E_REQUIRED` (место освобождается), журнал ушёл
+  вперёд — `VOICE_REJECT_REASON_E2E_STALE` (место держится, блок — снова).
+  Прежний вход одним кадром с блоком, где участник журнала — человек (его id),
+  ядро принимает ещё один выпуск (Р369): такое подключение у человека в канале
+  одно, новое выбивает прежнее.
   """
 
   use Protobuf,
@@ -915,6 +927,11 @@ defmodule Kitsulan.Gateway.V1.Event do
   field :thread_member_list, 52,
     type: Kitsulan.Gateway.V1.ThreadMemberList,
     json_name: "threadMemberList",
+    oneof: 0
+
+  field :voice_connection_reserved, 53,
+    type: Kitsulan.Gateway.V1.VoiceConnectionReserved,
+    json_name: "voiceConnectionReserved",
     oneof: 0
 end
 
@@ -1618,8 +1635,9 @@ end
 
 defmodule Kitsulan.Gateway.V1.VoiceState do
   @moduledoc """
-  Голосовое состояние человека (Ш7, Р258): в каком голосовом канале и с
-  какими флагами. Живёт в процессе сообщества или личного канала, без базы;
+  Голосовое состояние подключения (Ш7, Р258): в каком голосовом канале и с
+  какими флагами. У человека их может быть несколько — по одному на
+  подключение (Р369). Живёт в процессе сообщества или личного канала, без базы;
   после перезапуска ядра восстанавливается из LiveKit.
   """
 
@@ -1694,6 +1712,24 @@ defmodule Kitsulan.Gateway.V1.VoiceRejected do
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :reason, 3, type: Kitsulan.Gateway.V1.VoiceRejectReason, enum: true
+end
+
+defmodule Kitsulan.Gateway.V1.VoiceConnectionReserved do
+  @moduledoc """
+  Мимолётное, только сессии, приславшей `UpdateVoiceState`: вход в
+  зашифрованный звонок (Р369) — ядро держит место за подключением 30 с и ждёт
+  тот же кадр с этим `connection_id` и блоком журнала, где id участника — этот
+  номер.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.VoiceConnectionReserved",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :connection_id, 3, type: :fixed64, json_name: "connectionId"
 end
 
 defmodule Kitsulan.Gateway.V1.CallChainUpdated do

@@ -31,6 +31,9 @@ defmodule Kitsulan.Guilds.Channel do
     field :user_limit, :integer, default: 0
     field :bitrate, :integer, default: 0
 
+    # Голосовой канал (Р369): сколько подключений одного человека может быть в канале сразу.
+    field :voice_connection_limit, :integer, default: 5
+
     # Сквозное шифрование звонка (Ш7д, Р326): вход — только с блоком журнала звонка.
     field :e2ee, :boolean, default: false
 
@@ -61,4 +64,12 @@ defmodule Kitsulan.Guilds.Channel do
   """
   @spec chat?(atom()) :: boolean()
   def chat?(kind), do: kind in [:text, :news, :voice]
+
+  @doc "Подключений одного человека в голосовом канале по умолчанию — как у Fluxer (Р369)."
+  @spec default_voice_connection_limit() :: pos_integer()
+  def default_voice_connection_limit, do: 5
+
+  @doc "Предел подключений одного человека в голосовом канале (Р369)."
+  @spec max_voice_connection_limit() :: pos_integer()
+  def max_voice_connection_limit, do: 100
 end

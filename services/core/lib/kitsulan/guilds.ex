@@ -302,9 +302,22 @@ defmodule Kitsulan.Guilds do
   def update_member(guild_id, actor, user_id, attrs),
     do: run(guild_id, {Commands, :update_member, [actor, user_id, attrs]})
 
-  @doc "Перенести участника в другой голосовой канал или отключить (Ш7, Р259)."
-  def move_voice_member(guild_id, actor, user_id, channel_id),
+  @doc """
+  Перенести участника в другой голосовой канал или отключить (Ш7, Р259): одно его подключение или
+  все (`connection_id` 0, Р369).
+  """
+  def move_voice_member(guild_id, actor, user_id, channel_id, connection_id \\ 0)
+
+  # Без номера — команда прежней арности: её понимает и узел до Р369 (Р354).
+  def move_voice_member(guild_id, actor, user_id, channel_id, 0),
     do: run(guild_id, {Kitsulan.Guilds.Voice, :move, [actor, user_id, channel_id]})
+
+  def move_voice_member(guild_id, actor, user_id, channel_id, connection_id),
+    do:
+      run(
+        guild_id,
+        {Kitsulan.Guilds.Voice, :move, [actor, user_id, channel_id, connection_id]}
+      )
 
   def kick_member(guild_id, actor, user_id, reason \\ "") do
     with {:ok, _} = result <- run(guild_id, {Commands, :kick_member, [actor, user_id, reason]}) do

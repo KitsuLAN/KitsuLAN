@@ -130,7 +130,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
                    second_factor_required)a
   @channel_fields ~w(name kind parent_id position topic nsfw slowmode_ms user_limit bitrate e2ee public_archive
                      voice_node_id default_auto_archive_minutes default_thread_slowmode_ms content_warning
-                     content_warning_text)a
+                     content_warning_text voice_connection_limit)a
   @role_fields ~w(name color position permissions hoist mentionable icon_blake3 unicode_emoji)a
   @member_fields ~w(nickname voice_mute voice_deaf timeout_until_ms)a
   @emoji_fields ~w(name animated creator_id)a
@@ -209,6 +209,9 @@ defmodule Kitsulan.Guilds.AuditTrail do
 
   defp before(:voice_move, [_actor, user_id, _channel_id], state),
     do: Voice.channel_of(state, user_id)
+
+  defp before(:voice_move, [_actor, user_id, _channel_id, connection_id], state),
+    do: Voice.channel_of(state, user_id, connection_id)
 
   defp before(_projection, _args, _state), do: nil
 
@@ -350,6 +353,9 @@ defmodule Kitsulan.Guilds.AuditTrail do
       do: [{rpc(actor), member_entry("member.unban", user_id, %{}, "")}],
       else: []
   end
+
+  defp entries(:voice_move, %{args: [actor, user_id, channel_id, _connection_id]} = ctx),
+    do: entries(:voice_move, %{ctx | args: [actor, user_id, channel_id]})
 
   defp entries(:voice_move, %{args: [actor, user_id, channel_id], before: from})
        when is_integer(from) do

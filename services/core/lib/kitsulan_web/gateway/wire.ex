@@ -495,7 +495,8 @@ defmodule KitsulanWeb.Gateway.Wire do
     instance_full: :VOICE_REJECT_REASON_INSTANCE_FULL,
     unavailable: :VOICE_REJECT_REASON_UNAVAILABLE,
     e2e_required: :VOICE_REJECT_REASON_E2E_REQUIRED,
-    e2e_stale: :VOICE_REJECT_REASON_E2E_STALE
+    e2e_stale: :VOICE_REJECT_REASON_E2E_STALE,
+    connection_limit: :VOICE_REJECT_REASON_CONNECTION_LIMIT
   }
 
   @doc "Голосовое состояние (`Kitsulan.Guilds.Voice`) в виде контракта."
@@ -565,6 +566,16 @@ defmodule KitsulanWeb.Gateway.Wire do
        token: info.token,
        endpoint: info.endpoint,
        e2ee: Map.get(info, :e2ee, false)
+     }}
+  end
+
+  @doc "Вход в зашифрованный звонок (Р369): место за подключением удержано, нужен блок журнала."
+  def voice_connection_reserved(info) do
+    {:voice_connection_reserved,
+     %GW.VoiceConnectionReserved{
+       guild_id: info.guild_id,
+       channel_id: info.channel_id,
+       connection_id: info.connection_id
      }}
   end
 
