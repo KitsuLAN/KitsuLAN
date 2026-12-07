@@ -28,6 +28,7 @@ import {MessageAttachmentFlags} from '@fluxer/constants/src/ChannelConstants';
 import type {AttachmentTicket} from '@kitsulan/files/src/AttachmentTickets';
 import {
 	attachmentNamespace,
+	isPassParam,
 	type KitsunebiFile,
 	kitsunebiFileUrl,
 	parseKitsunebiFile,
@@ -247,10 +248,10 @@ export const ATTACHMENT_ROUTES: ReadonlyArray<Route> = [
 		for (const [original, file] of files) {
 			const ticket = await channels.get(file.channelId);
 			if (ticket == null || ticket.blobUrl !== file.blobUrl) continue;
-			const url = new URL(kitsunebiFileUrl(ticket.blobUrl, file.hex, file.channelId, ticket.passport));
-			// Прочие параметры адреса (размер для Kitsunebi) остаются.
+			const url = new URL(kitsunebiFileUrl(ticket.blobUrl, file.hex, file.channelId, ticket.pass));
+			// Прочие параметры адреса (размер для Kitsunebi) остаются; старый пропуск — нет.
 			for (const [key, value] of new URL(original).searchParams) {
-				if (!url.searchParams.has(key)) url.searchParams.append(key, value);
+				if (!url.searchParams.has(key) && !isPassParam(key)) url.searchParams.append(key, value);
 			}
 			refreshed.push({original, refreshed: url.toString()});
 		}

@@ -4,15 +4,29 @@ import {describe, expect, test} from 'vitest';
 import {AttachmentTickets} from './AttachmentTickets';
 import {
 	attachmentNamespace,
+	isPassParam,
 	kitsunebiFileUrl,
 	namespaceBlobUrl,
 	parseKitsunebiFile,
+	passExpiresAtMs,
 	passportExpiresAtMs,
 } from './KitsunebiUrl';
+import {addressPass, exchangeNodeKey, isNodeKey, nodeKeyExpiresAtMs} from './NodeKey';
 
 const FILES = 'https://files.example:8443/kitsunebi/';
 const HEX = 'ab'.repeat(32);
 const jwt = (claims: object): string => `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
+
+/** Ключ узла по устройству из контракта: версия, действие, файл, срок, человек, HMAC (здесь — нули). */
+function nodeKey(expSeconds: number, version = 1): string {
+	const bytes = Buffer.alloc(48);
+	bytes[0] = version;
+	bytes[1] = 1;
+	bytes.writeUInt32BE(expSeconds, 3);
+	bytes[7] = 3;
+	bytes.writeBigUInt64BE(42n, 8);
+	return bytes.toString('base64url');
+}
 
 describe('addresses', () => {
 	test('namespaces follow the contract', () => {
@@ -28,11 +42,21 @@ describe('addresses', () => {
 			blobUrl: blob,
 			hex: HEX,
 			channelId: 12n,
-			passport,
+			pass: passport,
 		});
 		const bare = kitsunebiFileUrl(blob, HEX, 12n, null);
 		expect(bare).toBe(`${blob}/${HEX}?c=12`);
-		expect(parseKitsunebiFile(`${bare}&width=640&format=webp`, FILES)?.passport).toBeNull();
+		expect(parseKitsunebiFile(`${bare}&width=640&format=webp`, FILES)?.pass).toBeNull();
+	});
+
+	test('a node key goes into `key`, a passport into `passport`; both parse back as the pass', () => {
+		const blob = namespaceBlobUrl(FILES, 'kitsulan:guild:7');
+		const key = nodeKey(1_800_000_000);
+		const url = kitsunebiFileUrl(blob, HEX, 12n, key);
+		expect(url).toBe(`${blob}/${HEX}?key=${key}&c=12`);
+		expect(parseKitsunebiFile(url, FILES)?.pass).toBe(key);
+		expect(parseKitsunebiFile(`${url}&passport=${jwt({exp: 1})}`, FILES)).toBeNull();
+		expect(['key', 'passport', 'c', 'width'].map(isPassParam)).toEqual([true, true, false, false]);
 	});
 
 	test('addresses of another node or of another shape are not ours', () => {
@@ -59,13 +83,69 @@ describe('addresses', () => {
 		expect(passportExpiresAtMs('garbage')).toBeNull();
 		expect(passportExpiresAtMs('a.!!!.c')).toBeNull();
 	});
+
+	test('the node key expiry is read from bytes 3–6; another version or shape is not a key', () => {
+		const key = nodeKey(0xfedcba98);
+		expect(isNodeKey(key)).toBe(true);
+		expect(nodeKeyExpiresAtMs(key)).toBe(0xfedcba98 * 1000);
+		expect(passExpiresAtMs(key)).toBe(0xfedcba98 * 1000);
+		expect(passExpiresAtMs(jwt({exp: 100}))).toBe(100_000);
+		expect(nodeKeyExpiresAtMs(nodeKey(100, 2))).toBeNull();
+		expect(nodeKeyExpiresAtMs(`${key.slice(0, 63)}.`)).toBeNull();
+		expect(nodeKeyExpiresAtMs(key.slice(1))).toBeNull();
+	});
+});
+
+describe('node key exchange', () => {
+	const BLOB = namespaceBlobUrl(FILES, 'kitsulan:guild:7');
+	const PASSPORT = jwt({exp: 1_800_000_000});
+
+	function node(answer: () => Response) {
+		const calls: Array<{url: string; init: RequestInit | undefined}> = [];
+		const fetchImpl = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+			calls.push({url: String(input), init});
+			return answer();
+		}) as typeof fetch;
+		return {calls, fetchImpl};
+	}
+
+	test('the passport goes in a header to the namespace key route; the key comes back with its expiry', async () => {
+		const key = nodeKey(1_800_000_000);
+		const {calls, fetchImpl} = node(() => Response.json({key, expires_at: 1_800_000_000}));
+		expect(await exchangeNodeKey(BLOB, PASSPORT, fetchImpl)).toEqual({key, expiresAtMs: 1_800_000_000_000});
+		expect(calls).toHaveLength(1);
+		expect(calls[0].url).toBe('https://files.example:8443/kitsunebi/v1/ns/kitsulan:guild:7/key');
+		expect(calls[0].init?.method).toBe('POST');
+		expect(calls[0].init?.headers).toEqual({'Kitsunebi-Passport': PASSPORT});
+		expect(calls[0].init?.credentials).toBe('omit');
+	});
+
+	test('no key from the node (old node, refusal, garbage, no network) keeps the passport', async () => {
+		const answers: Array<() => Response> = [
+			() => new Response('', {status: 404}),
+			() => Response.json({error: 'key_unsupported'}, {status: 400}),
+			() => Response.json({key: 'short'}),
+			() => new Response('not json'),
+			() => {
+				throw new TypeError('сети нет');
+			},
+		];
+		for (const answer of answers) {
+			const {fetchImpl} = node(answer);
+			expect(await exchangeNodeKey(BLOB, PASSPORT, fetchImpl)).toBeNull();
+			expect(await addressPass(BLOB, PASSPORT, fetchImpl)).toBe(PASSPORT);
+		}
+		const {calls, fetchImpl} = node(() => Response.json({key: nodeKey(1)}));
+		expect(await exchangeNodeKey(`${FILES}v1/ns/kitsulan:guild:7`, PASSPORT, fetchImpl)).toBeNull();
+		expect(calls).toHaveLength(0);
+	});
 });
 
 describe('tickets', () => {
 	const HOUR = 3_600_000;
 	const ticket = (namespace: string, expiresAtMs: number) => ({
 		blobUrl: namespaceBlobUrl(FILES, namespace),
-		passport: jwt({exp: expiresAtMs / 1000}),
+		pass: jwt({exp: expiresAtMs / 1000}),
 		expiresAtMs,
 	});
 
@@ -76,7 +156,7 @@ describe('tickets', () => {
 		const guild = ticket('kitsulan:guild:7', 24 * HOUR);
 		tickets.observe(7n, 1n, guild);
 		expect(tickets.current(7n, 2n, 0)).toBe(guild);
-		expect(tickets.fileUrl(7n, 2n, HEX, 0)).toBe(kitsunebiFileUrl(guild.blobUrl, HEX, 2n, guild.passport));
+		expect(tickets.fileUrl(7n, 2n, HEX, 0)).toBe(kitsunebiFileUrl(guild.blobUrl, HEX, 2n, guild.pass));
 		expect(tickets.current(0n, 2n, 0)).toBeUndefined();
 	});
 
@@ -85,7 +165,7 @@ describe('tickets', () => {
 		const old = ticket('kitsulan:direct:5', 10 * HOUR);
 		tickets.observe(0n, 5n, old);
 		expect(tickets.current(0n, 5n, 9.5 * HOUR)).toBeUndefined();
-		expect(tickets.fileUrl(0n, 5n, HEX, 9.5 * HOUR)).toContain(old.passport);
+		expect(tickets.fileUrl(0n, 5n, HEX, 9.5 * HOUR)).toContain(old.pass);
 		expect(tickets.fileUrl(0n, 5n, HEX, 10 * HOUR)).toBe(`${old.blobUrl}/${HEX}?c=5`);
 
 		// Запоздалый ответ со старым билетом новый не вытесняет.

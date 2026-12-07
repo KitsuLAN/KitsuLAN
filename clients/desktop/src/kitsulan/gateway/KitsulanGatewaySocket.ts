@@ -50,6 +50,7 @@ import {Code, ConnectError} from '@connectrpc/connect';
 import {GatewayCloseCodes, type GatewayErrorCode, GatewayErrorCodes} from '@fluxer/constants/src/GatewayConstants';
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {type AttachmentTicket, AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
+import {addressPass} from '@kitsulan/files/src/NodeKey';
 import {attachmentNamespace} from '@kitsulan/files/src/KitsunebiUrl';
 import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
@@ -147,9 +148,14 @@ function messagesWithAttachments(event: DecodedCoreEvent): Array<Message> {
 	return messages.filter(hasFiles);
 }
 
-const ticketOf = (response: {blobUrl: string; passport: string; expiresAtMs: bigint}): AttachmentTicket => ({
+/** Билет ядра для адресов: паспорт — сразу на ключ узла (Р366). */
+const ticketOf = async (response: {
+	blobUrl: string;
+	passport: string;
+	expiresAtMs: bigint;
+}): Promise<AttachmentTicket> => ({
 	blobUrl: response.blobUrl,
-	passport: response.passport,
+	pass: await addressPass(response.blobUrl, response.passport),
 	expiresAtMs: Number(response.expiresAtMs),
 });
 

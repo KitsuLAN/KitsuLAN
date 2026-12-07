@@ -6,9 +6,12 @@
 // позже, не заметили бы. Для долгой сессии он обновляется запросом до конца срока. Адрес картинки
 // собирает `AvatarUtils` Fluxer через `url`; без билета адреса нет — заглушка. До входа (страница приглашения)
 // билета нет: значок и заставку сообщества ядро отдаёт в `GetInvite` адресами с паспортом на один файл
-// (Р289) — `rememberPublic`.
+// (Р289) — `rememberPublic`. Паспорт билета клиент меняет у узла на короткий ключ (Р366): билет `Synced`
+// — с паспортом до ответа узла (узел принимает и его), продлённый — уже с ключом.
 
 import type {KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
+import {passParam} from '@kitsulan/files/src/KitsunebiUrl';
+import {addressPass, exchangeNodeKey} from '@kitsulan/files/src/NodeKey';
 import type {PublicImage} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import type {ProfileImagesTicket} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {makeAutoObservable, runInAction} from 'mobx';
@@ -19,7 +22,10 @@ const RETRY_MS = 60_000;
 
 interface Ticket {
 	readonly blobUrl: string;
+	/** Паспорт ядра: его меняют на ключ, по нему сверяют билет. */
 	readonly passport: string;
+	/** Для адресов: ключ узла, пока его нет — паспорт. */
+	readonly pass: string;
 	readonly expiresAtMs: number;
 }
 
@@ -39,7 +45,7 @@ class ProfileImages {
 	/** `Synced`: билет ядра — сразу, до `READY`; дальше держать его свежим запросами через `api`. */
 	start(api: KitsulanApi, ticket: ProfileImagesTicket | undefined): void {
 		this.api = api;
-		if (ticket !== undefined) this.apply(ticket);
+		if (ticket !== undefined) this.receive(ticket);
 		if (this.ticket === null || this.ticket.expiresAtMs - Date.now() < REFRESH_BEFORE_MS) void this.refresh();
 		else this.schedule(this.ticket.expiresAtMs - Date.now() - REFRESH_BEFORE_MS);
 	}
@@ -52,7 +58,7 @@ class ProfileImages {
 		const ticket = this.ticket;
 		if (!/^[0-9a-f]{64}$/.test(hash)) return null;
 		if (ticket === null) return this.publicUrl(hash);
-		const params = new URLSearchParams({passport: ticket.passport});
+		const params = new URLSearchParams({[passParam(ticket.pass)]: ticket.pass});
 		if (size) {
 			params.set('width', String(size));
 			params.set('height', String(size));
@@ -78,7 +84,8 @@ class ProfileImages {
 		try {
 			const {ticket} = await api.identity.getProfileImagesTicket({});
 			if (ticket === undefined) throw new Error('ядро не прислало билет');
-			runInAction(() => this.apply(ticket));
+			const pass = await addressPass(ticket.blobUrl, ticket.passport);
+			runInAction(() => this.apply(ticket, pass));
 			this.schedule(Math.max(Number(ticket.expiresAtMs) - Date.now() - REFRESH_BEFORE_MS, RETRY_MS));
 		} catch {
 			// Нет связи или вложений на инстансе: картинки — заглушки, попробуем ещё.
@@ -86,8 +93,27 @@ class ProfileImages {
 		}
 	}
 
-	private apply(ticket: ProfileImagesTicket): void {
-		this.ticket = {blobUrl: ticket.blobUrl, passport: ticket.passport, expiresAtMs: Number(ticket.expiresAtMs)};
+	/**
+	 * Билет `Synced` — без ожидания узла: адреса с паспортом, ключ — когда узел ответит. Тот же паспорт
+	 * (переподключение в том же окне) — билет и его ключ остаются: адреса картинок не меняются.
+	 */
+	private receive(ticket: ProfileImagesTicket): void {
+		if (this.ticket?.passport === ticket.passport) return;
+		const received = this.apply(ticket, ticket.passport);
+		void exchangeNodeKey(received.blobUrl, received.passport).then((key) => {
+			// Пока узел отвечал, мог прийти билет новее: ключ — только к своему паспорту.
+			if (key !== null && this.ticket === received) this.apply(ticket, key.key);
+		});
+	}
+
+	private apply(ticket: ProfileImagesTicket, pass: string): Ticket {
+		this.ticket = {
+			blobUrl: ticket.blobUrl,
+			passport: ticket.passport,
+			pass,
+			expiresAtMs: Number(ticket.expiresAtMs),
+		};
+		return this.ticket;
 	}
 
 	private schedule(delayMs: number): void {
