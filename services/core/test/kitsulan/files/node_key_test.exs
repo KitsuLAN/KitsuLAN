@@ -74,6 +74,9 @@ defmodule Kitsulan.Files.NodeKeyTest do
            } = claims
 
     assert claims["exp"] == png.expires_at
+
+    # Окно — 20 минут, срок — час от его начала: у копий ядра в одном окне ключ один.
+    assert rem(claims["exp"], 1200) == 0 and claims["iat"] == claims["exp"] - 3600
   end
 
   @tag :capture_log
