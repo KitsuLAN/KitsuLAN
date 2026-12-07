@@ -20,6 +20,11 @@ services/core/priv/static/admin/app.css
 !services/core/native/kitsulan_e2e_nif/Cargo.lock
 !services/core/native/kitsulan_e2e_nif/rust-toolchain.toml
 !services/core/native/kitsulan_e2e_nif/src/**
+# NIF ключа инстанса (Р366): ML-DSA-44.
+!services/core/native/kitsulan_instance_nif/Cargo.toml
+!services/core/native/kitsulan_instance_nif/Cargo.lock
+!services/core/native/kitsulan_instance_nif/rust-toolchain.toml
+!services/core/native/kitsulan_instance_nif/src/**
 !clients/e2e/Cargo.toml
 !clients/e2e/src/**
 services/core/priv/native

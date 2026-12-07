@@ -66,6 +66,21 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
       assert info.setup_required
       assert info.registration == :REGISTRATION_MODE_INVITE_ONLY
       assert byte_size(info.instance.public_key) == 32
+
+      # Р366: постквантовая половина ключа и связка — подпись Ed25519 ключа инстанса.
+      assert byte_size(info.instance.mldsa44_public_key) == 1312
+
+      assert :crypto.verify(
+               :eddsa,
+               :none,
+               Kitsulan.Instance.Key.binding_message(
+                 info.instance.public_key,
+                 info.instance.mldsa44_public_key
+               ),
+               info.instance.key_binding,
+               [info.instance.public_key, :ed25519]
+             )
+
       assert info.min_protocol_version == 1
       # CDN не задан — статику раздаёт само ядро.
       assert info.static_url == ""

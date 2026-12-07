@@ -169,6 +169,10 @@ spec:
               mountPath: /data/instance_ed25519
               subPath: instance_ed25519
               readOnly: true
+            - name: secrets
+              mountPath: /data/instance_mldsa44
+              subPath: instance_mldsa44
+              readOnly: true
       volumes:
         # Каталог данных копии — временный: ключ — из Secret, номер Snowflake — из базы.
         - name: data
@@ -180,6 +184,8 @@ spec:
             items:
               - key: instance_ed25519
                 path: instance_ed25519
+              - key: instance_mldsa44
+                path: instance_mldsa44
       {{- if or $core.affinity $core.spreadAcrossNodes }}
       affinity:
         {{- if $core.affinity }}

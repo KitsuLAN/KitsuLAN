@@ -104,6 +104,8 @@ defmodule Kitsulan.Instance do
 
     %{
       public_key: Key.public_key(),
+      mldsa44_public_key: Key.mldsa44_public_key(),
+      key_binding: Key.binding(),
       name: settings.name,
       description: settings.description,
       icon_blake3: settings.icon_blake3,

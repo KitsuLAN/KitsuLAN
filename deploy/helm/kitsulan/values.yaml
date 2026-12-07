@@ -18,9 +18,11 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
-# Секреты инстанса: ключ инстанса (Ed25519, 32 байта — `instance_ed25519`), `secret_key_base`,
-# `cluster_cookie` и `livekit_api_secret`. Чарт создаёт их сам при установке и сохраняет при обновлениях;
-# свой Secret с теми же ключами — existingSecret (перенос с Compose: ключ — файл data/instance_ed25519).
+# Секреты инстанса: ключ инстанса — две половины по 32 байта (Ed25519 — `instance_ed25519`, зерно
+# ML-DSA-44 — `instance_mldsa44`, Р366), `secret_key_base`, `cluster_cookie` и `livekit_api_secret`. Чарт
+# создаёт их сам при установке и сохраняет при обновлениях (`instance_mldsa44` у прежней установки —
+# при обновлении); свой Secret с теми же ключами — existingSecret (перенос с Compose: ключ — файлы
+# data/instance_ed25519 и data/instance_mldsa44).
 secrets:
   existingSecret: ""
 

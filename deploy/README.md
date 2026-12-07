@@ -509,8 +509,10 @@ helm install kitsulan deploy/helm/kitsulan -n kitsulan --create-namespace \
 - **Секреты** — ключ инстанса, `secret_key_base`, cookie кластера, ключ LiveKit — чарт создаёт в Secret
   `<релиз>-secrets` и сохраняет при обновлениях; `helm uninstall` его не удаляет. Сохраните его копию:
   без ключа инстанса сервер для клиентов — другой. Перенос с Compose — свой Secret (`secrets.existingSecret`)
-  с ключами `instance_ed25519` (файл `data/instance_ed25519` тома ядра), `secret_key_base` (файл
-  `data/secret_key_base`), `cluster_cookie` и `livekit_api_secret`.
+  с ключами `instance_ed25519` и `instance_mldsa44` (файлы `data/instance_ed25519` и `data/instance_mldsa44`
+  тома ядра), `secret_key_base` (файл `data/secret_key_base`), `cluster_cookie` и `livekit_api_secret`. Со
+  своим Secret до Р366 — перед обновлением добавьте в него `instance_mldsa44`: 32 случайных байта
+  (`head -c 32 /dev/urandom`) или файл тома Compose; без него копии ядра не стартуют.
 - **Первый вход** — код настройки в журнале ядра; годится код любой копии:
 
   ```bash

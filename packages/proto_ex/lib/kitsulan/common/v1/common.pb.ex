@@ -266,6 +266,8 @@ defmodule Kitsulan.Common.V1.InstanceInfo do
   field :icon_blake3, 4, type: :bytes, json_name: "iconBlake3"
   field :background_blake3, 5, type: :bytes, json_name: "backgroundBlake3"
   field :passkeys, 6, type: :bool
+  field :mldsa44_public_key, 7, type: :bytes, json_name: "mldsa44PublicKey"
+  field :key_binding, 8, type: :bytes, json_name: "keyBinding"
 end
 
 defmodule Kitsulan.Common.V1.PublicImage do
