@@ -40890,3 +40890,23 @@ msgstr "This invite grants temporary membership: join while you are connected."
 #: src/kitsulan/permissions/ExplainPermissionsModal.tsx
 msgid "Timed out: communicating is off until the timeout ends"
 msgstr "Timed out: communicating is off until the timeout ends"
+
+#. Description in the change username dialog (KitsuLAN).
+#: src/kitsulan/identity/UsernameRule.ts
+msgid "A username has 2 to 32 characters: letters (a-z), numbers (0-9), dots and underscores. A dot or underscore goes only between letters or numbers. Capital letters become lowercase."
+msgstr "A username has 2 to 32 characters: letters (a-z), numbers (0-9), dots and underscores. A dot or underscore goes only between letters or numbers. Capital letters become lowercase."
+
+#. Username rule and form error (KitsuLAN). min and max are numbers of characters.
+#: src/kitsulan/identity/UsernameRule.ts
+msgid "Between {min} and {max} characters"
+msgstr "Between {min} and {max} characters"
+
+#. Username rule and form error (KitsuLAN). Only Latin letters are allowed.
+#: src/kitsulan/identity/UsernameRule.ts
+msgid "Only letters (a-z), numbers (0-9), dots (.) and underscores (_)"
+msgstr "Only letters (a-z), numbers (0-9), dots (.) and underscores (_)"
+
+#. Username rule and form error (KitsuLAN): a dot or underscore cannot start or end the username, and two of them cannot stand together.
+#: src/kitsulan/identity/UsernameRule.ts
+msgid "Dots and underscores only between letters or numbers"
+msgstr "Dots and underscores only between letters or numbers"

@@ -2,31 +2,12 @@
 
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import styles from '@app/features/ui/components/form/UsernameValidationRules.module.css';
-import {Trans} from '@lingui/react/macro';
+import {usernameRuleChecks} from '@app/kitsulan/identity/UsernameRule';
+import {useLingui} from '@lingui/react/macro';
 import {CheckIcon, XIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
-
-const FLUXER_TAG_REGEX = /^[a-zA-Z0-9_]+$/;
-
-interface UsernameValidationResult {
-	validLength: boolean;
-	validCharacters: boolean;
-	allValid: boolean;
-}
-
-function validateUsername(username: string): UsernameValidationResult {
-	const trimmed = username.trim();
-	const validLength = trimmed.length >= 1 && trimmed.length <= 32;
-	const validCharacters = trimmed.length === 0 || FLUXER_TAG_REGEX.test(trimmed);
-	const allValid = validLength && validCharacters;
-	return {
-		validLength,
-		validCharacters,
-		allValid,
-	};
-}
 
 interface UsernameValidationRulesProps {
 	username: string;
@@ -34,19 +15,13 @@ interface UsernameValidationRulesProps {
 }
 
 export const UsernameValidationRules: React.FC<UsernameValidationRulesProps> = observer(({username, className}) => {
-	const validation = validateUsername(username);
-	const rules = [
-		{
-			key: 'length',
-			valid: validation.validLength,
-			label: <Trans>Between 1 and 32 characters</Trans>,
-		},
-		{
-			key: 'characters',
-			valid: validation.validCharacters,
-			label: <Trans>Letters (a-z, A-Z), numbers (0-9), and underscores (_) only</Trans>,
-		},
-	];
+	const {i18n} = useLingui();
+	// KitsuLAN: правило имени — как в ядре и базе (Р370), а не Fluxer.
+	const rules = usernameRuleChecks(username.trim()).map((check) => ({
+		key: check.key,
+		valid: check.valid,
+		label: i18n._(check.descriptor, check.values),
+	}));
 	return (
 		<div className={clsx(styles.container, className)} data-flx="ui.form.username-validation-rules.container">
 			{rules.map((rule) => (

@@ -40,6 +40,7 @@ import {Button} from '@app/features/ui/button/Button';
 import {useUsernameSuggestions} from '@app/features/user/hooks/useUsernameSuggestions';
 import {openRecoveryCodesModal} from '@app/kitsulan/auth/RecoveryCodesModal';
 import {isRegistrationClosed} from '@app/kitsulan/auth/RegistrationGate';
+import {usernameProblem} from '@app/kitsulan/identity/UsernameRule';
 import type {ThemeType} from '@fluxer/constants/src/UserConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -58,14 +59,6 @@ const DATE_OF_BIRTH_DESCRIPTOR = msg({
 const DATE_OF_BIRTH_WITHOUT_USERNAME_DESCRIPTOR = msg({
 	message: 'Date of birth',
 	comment: 'Short label in the authentication auth minimal register form core. Keep the tone plain and specific.',
-});
-export const USERNAME_MUST_BE_CHARACTERS_OR_LESS_DESCRIPTOR = msg({
-	message: 'Username must be {maxUsernameLength} characters or fewer',
-	comment: 'Registration form validation error when the username exceeds the maximum length. Limit is interpolated.',
-});
-export const ONLY_LETTERS_NUMBERS_AND_UNDERSCORES_DESCRIPTOR = msg({
-	message: 'Only letters, numbers, and underscores',
-	comment: 'Short label in the authentication auth register form core. Keep the tone plain and specific.',
 });
 const USERNAME_OPTIONAL_DESCRIPTOR = msg({
 	message: 'Username (optional)',
@@ -87,8 +80,6 @@ export const USERNAME_AVAILABLE_DESCRIPTOR = msg({
 	message: 'This username is available',
 	comment: 'Registration form message when the chosen username is free to use.',
 });
-export const MAX_USERNAME_LENGTH = 32;
-export const USERNAME_PATTERN = /^[a-zA-Z0-9_]+$/;
 
 interface AuthRegisterFormCoreProps {
 	fields?: RegisterFormFields;
@@ -374,7 +365,8 @@ export const AuthRegisterFormCore = observer(function AuthRegisterFormCore({
 		| null;
 	const usernameValue = form.getValue('username');
 	const trimmedUsername = usernameValue?.trim() || '';
-	const usernameFormatValid = trimmedUsername.length <= MAX_USERNAME_LENGTH && USERNAME_PATTERN.test(trimmedUsername);
+	// KitsuLAN: имя пользователя — по правилу ядра и базы (Р370), а не Fluxer.
+	const usernameFormatValid = usernameProblem(trimmedUsername) === null;
 	const uniqueUsernames = usesUniqueUsernames(runtimeSnapshot.features);
 	const usernameAvailability = useUsernameAvailability(
 		registrationTarget,
@@ -383,14 +375,9 @@ export const AuthRegisterFormCore = observer(function AuthRegisterFormCore({
 	);
 	const helperTextState = useMemo<HelperTextState>(() => {
 		if ((showUsernameValidation || requireUsername) && trimmedUsername.length > 0) {
-			if (trimmedUsername.length > MAX_USERNAME_LENGTH) {
-				return {
-					type: 'error',
-					message: i18n._(USERNAME_MUST_BE_CHARACTERS_OR_LESS_DESCRIPTOR, {maxUsernameLength: MAX_USERNAME_LENGTH}),
-				};
-			}
-			if (!USERNAME_PATTERN.test(trimmedUsername)) {
-				return {type: 'error', message: i18n._(ONLY_LETTERS_NUMBERS_AND_UNDERSCORES_DESCRIPTOR)};
+			const problem = usernameProblem(trimmedUsername);
+			if (problem !== null) {
+				return {type: 'error', message: i18n._(problem.descriptor, problem.values)};
 			}
 		}
 		if (uniqueUsernames && usernameAvailability === 'taken') {
