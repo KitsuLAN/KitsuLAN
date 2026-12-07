@@ -7,6 +7,8 @@
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
+import {passParam} from '@kitsulan/files/src/KitsunebiUrl';
+import {exchangeNodeKey} from '@kitsulan/files/src/NodeKey';
 import type {Attachment, TrackedTorrent as WireTorrent} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import {observable, runInAction} from 'mobx';
 
@@ -60,7 +62,8 @@ export const torrentsOf = (messageId: string): ReadonlyArray<TrackedTorrent> => 
 
 interface Pass {
 	readonly blobUrl: string;
-	readonly passport: string;
+	/** Ключ узла (Р366); узел ключа не дал — паспорт ядра. */
+	readonly pass: string;
 	readonly announceUrl: string;
 	readonly expiresAtMs: number;
 }
@@ -83,10 +86,13 @@ export async function swarmPass(channelId: string): Promise<Pass> {
 	if (fresh(cached)) return cached;
 	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
 	const answer = await api.message.getAttachmentSwarmPass({channelId: BigInt(channelId)});
+	// Трекер с ключом в пути — `{узел}/v1/ns/{неймспейс}/swarm/{ключ}/announce`; без ключа — адрес ядра.
+	const key = await exchangeNodeKey(answer.blobUrl, answer.passport);
+	const namespaceUrl = answer.blobUrl.replace(/\/blob$/u, '');
 	const pass: Pass = {
 		blobUrl: answer.blobUrl,
-		passport: answer.passport,
-		announceUrl: answer.announceUrl,
+		pass: key?.key ?? answer.passport,
+		announceUrl: key === null ? answer.announceUrl : `${namespaceUrl}/swarm/${key.key}/announce`,
 		expiresAtMs: Number(answer.expiresAtMs),
 	};
 	passes.set(channelId, pass);
@@ -97,7 +103,7 @@ export async function swarmPass(channelId: string): Promise<Pass> {
 export function trackedTorrentUrl(pass: Pass, torrent: TrackedTorrent): string | null {
 	if (torrent.attachment === null) return null;
 	const url = new URL(`${pass.blobUrl}/${torrent.attachment}/tracked`);
-	url.searchParams.set('passport', pass.passport);
+	url.searchParams.set(passParam(pass.pass), pass.pass);
 	return url.toString();
 }
 

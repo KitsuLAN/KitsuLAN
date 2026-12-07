@@ -78,9 +78,10 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 		fetchedAt.set(statusKey, Date.now());
 		void swarmPass(file.channelId)
 			.then(async (pass) => {
-				const status = new URL(`${pass.blobUrl}/${file.hex}/swarm`);
-				status.searchParams.set('passport', pass.passport);
-				const response = await fetch(status, {credentials: 'omit'});
+				const response = await fetch(`${pass.blobUrl}/${file.hex}/swarm`, {
+					headers: {'Kitsunebi-Passport': pass.passport},
+					credentials: 'omit',
+				});
 				if (!response.ok) return;
 				const body = (await response.json()) as {
 					on_node: boolean;

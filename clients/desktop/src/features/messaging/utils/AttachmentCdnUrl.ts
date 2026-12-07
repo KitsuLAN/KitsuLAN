@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {kitsunebiSignature, ownKitsunebiFile, PASSPORT_PARAM} from '@app/kitsulan/files/AttachmentUrls';
+import {isPassParam, kitsunebiSignature, ownKitsunebiFile} from '@app/kitsulan/files/AttachmentUrls';
 
 export const ATTACHMENT_URL_REFRESH_MARGIN_MS = 3_600_000;
 
@@ -122,9 +122,9 @@ function preservedFields(query: string): Array<string> {
 	if (query.length === 0) return [];
 	return query.split('&').filter((field) => {
 		if (field.length === 0 || field === '=') return false;
-		// KitsuLAN: билет Kitsunebi — тоже подпись адреса.
+		// KitsuLAN: билет Kitsunebi (ключ узла или паспорт) — тоже подпись адреса.
 		const name = fieldName(field);
-		return !isSignatureFieldName(name) && name !== PASSPORT_PARAM;
+		return !isSignatureFieldName(name) && !isPassParam(name);
 	});
 }
 
@@ -180,7 +180,7 @@ export function readAttachmentUrlSignature(url: string): AttachmentUrlSignature 
 }
 
 export function readAttachmentSignatureFields(url: string): string | null {
-	// KitsuLAN: поля подписи адреса Kitsunebi — `passport=…`.
+	// KitsuLAN: поля подписи адреса Kitsunebi — `key=…` или `passport=…`.
 	const kitsunebi = kitsunebiSignature(url);
 	if (kitsunebi !== undefined) return kitsunebi.fields;
 	const signature = parseAttachmentSignature(url);

@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Билеты на скачивание вложений сессии (Р199): паспорт на весь неймспейс, окно — час, срок — сутки.
-// Хранятся по неймспейсам: один билет открывает все файлы сообщества.
+// Билеты на скачивание вложений сессии (Р199): паспорт на весь неймспейс, окно — час, срок — сутки;
+// в адресах — ключ узла, обменянный на него (Р366). Хранятся по неймспейсам: один билет открывает все
+// файлы сообщества.
 
 import {attachmentNamespace, kitsunebiFileUrl, namespaceBlobUrl} from './KitsunebiUrl';
 
 export interface AttachmentTicket {
 	/** Адрес неймспейса без `/` в конце. */
 	readonly blobUrl: string;
-	readonly passport: string;
+	/** Пропуск для адресов: ключ узла (`NodeKey.addressPass`) или паспорт ядра. */
+	readonly pass: string;
 	readonly expiresAtMs: number;
 }
 
-/** Билет канала у ядра (`GetAttachmentTicket`); отказ — исключение. */
+/** Билет канала у ядра (`GetAttachmentTicket`), паспорт обменян на ключ; отказ ядра — исключение. */
 export type TicketSource = (guildId: bigint, channelId: bigint) => Promise<AttachmentTicket>;
 
 export class AttachmentTickets {
@@ -81,7 +83,7 @@ export class AttachmentTickets {
 	fileUrl(guildId: bigint, channelId: bigint, hex: string, nowMs: number): string | null {
 		const ticket = this.byNamespace.get(attachmentNamespace(guildId, channelId));
 		if (ticket !== undefined && ticket.expiresAtMs > nowMs) {
-			return kitsunebiFileUrl(ticket.blobUrl, hex, channelId, ticket.passport);
+			return kitsunebiFileUrl(ticket.blobUrl, hex, channelId, ticket.pass);
 		}
 		const filesUrl = this.filesUrl();
 		if (filesUrl === null) return null;

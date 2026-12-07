@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Адреса вложений для продления адресов Fluxer (`AttachmentCdnUrl.ts`, Ш6а): файл Kitsunebi своего
-// узла — «свой» адрес вложения; его подпись — билет `passport`, срок подписи — `exp` билета. Адрес без
-// билета (сообщение пришло раньше билета) считается истёкшим: Fluxer продлит его через мост.
+// узла — «свой» адрес вложения; его подпись — билет: ключ узла `key` (Р366) или паспорт `passport`,
+// срок подписи — срок билета. Адрес без билета (сообщение пришло раньше билета) считается истёкшим:
+// Fluxer продлит его через мост.
 
 import {currentFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
 import {
+	isPassParam,
 	type KitsunebiFile,
-	PASSPORT_PARAM,
 	parseKitsunebiFile,
-	passportExpiresAtMs,
+	passExpiresAtMs,
+	passParam,
 } from '@kitsulan/files/src/KitsunebiUrl';
 
-export {PASSPORT_PARAM};
+export {isPassParam};
 
 /** Файл узла Kitsunebi текущего инстанса; другой адрес — null. */
 export function ownKitsunebiFile(url: string): KitsunebiFile | null {
@@ -21,7 +23,7 @@ export function ownKitsunebiFile(url: string): KitsunebiFile | null {
 
 export interface KitsunebiSignature {
 	readonly expiresAtMs: number;
-	/** Поля подписи для адреса (`passport=…`); билета нет — null. */
+	/** Поля подписи для адреса (`key=…` или `passport=…`); билета нет — null. */
 	readonly fields: string | null;
 }
 
@@ -29,7 +31,7 @@ export interface KitsunebiSignature {
 export function kitsunebiSignature(url: string): KitsunebiSignature | undefined {
 	const file = ownKitsunebiFile(url);
 	if (file === null) return undefined;
-	const expiresAtMs = file.passport === null ? null : passportExpiresAtMs(file.passport);
-	if (expiresAtMs === null) return {expiresAtMs: 0, fields: null};
-	return {expiresAtMs, fields: `${PASSPORT_PARAM}=${file.passport}`};
+	const expiresAtMs = file.pass === null ? null : passExpiresAtMs(file.pass);
+	if (file.pass === null || expiresAtMs === null) return {expiresAtMs: 0, fields: null};
+	return {expiresAtMs, fields: `${passParam(file.pass)}=${file.pass}`};
 }
