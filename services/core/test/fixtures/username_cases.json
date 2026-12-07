@@ -1,0 +1,5 @@
+{
+  "comment": "Имена пользователя (Р30, Р370): одни и те же случаи проверяют ядро (Kitsulan.Identity.Username), CHECK username_form таблицы users и правило клиента (UsernameRule.ts). Имена — уже в нижнем регистре; занятые системой (everyone, here…) проверяет только ядро.",
+  "valid": ["ab", "a1", "vasya", "vasya_01", "v.a.s.y.a", "0x7f", "a_b.c_d", "barsuk", "user124333556670398464", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
+  "invalid": ["a", "_", "__", "____", "._.", "_a", "a_", "a__b", ".a", "a.", "a..b", "a._b", "a_.b", "_._", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "вася", "vаsya", "va sya", "vasya!", "a-b"]
+}
