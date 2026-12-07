@@ -55,6 +55,8 @@ defmodule Kitsulan.Application do
       Kitsulan.Janitor,
       # Снятие ссылок на вложения в Kitsunebi — из очереди, с повторами (Ш6а).
       Kitsulan.Files.Releaser,
+      # Ключ узла Kitsunebi для адресов гостя (Р366).
+      Kitsulan.Files.GuestKey,
       # Доставка публикаций новостных каналов подписчикам (Р359) — из очереди, у лидера.
       Kitsulan.News.Delivery,
       # Автоархив веток (Р360) — у лидера.

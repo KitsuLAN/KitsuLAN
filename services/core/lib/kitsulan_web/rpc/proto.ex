@@ -47,8 +47,8 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
 
   @doc """
-  Картинки для гостя (Р289, Р291): адрес с паспортом на чтение ровно этого файла; `nil` и файлы без
-  Kitsunebi пропускаются.
+  Картинки для гостя (Р289, Р291): адрес с ключом узла гостя (Р366, `Kitsulan.Files.public_image/1`);
+  `nil` и файлы без Kitsunebi пропускаются.
   """
   def public_images(hashes) do
     for hash <- hashes,
