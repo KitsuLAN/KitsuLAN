@@ -6,14 +6,7 @@ import {USE_A_DIFFERENT_EMAIL_DESCRIPTOR} from '@app/features/auth/AuthMessageDe
 import type {NewAccountProfile} from '@app/features/auth/commands/AccountEntryCommands';
 import FormField from '@app/features/auth/flow/AuthFormField';
 import sharedStyles from '@app/features/auth/flow/AuthPageStyles.module.css';
-import {
-	MAX_USERNAME_LENGTH,
-	ONLY_LETTERS_NUMBERS_AND_UNDERSCORES_DESCRIPTOR,
-	USERNAME_AVAILABLE_DESCRIPTOR,
-	USERNAME_MUST_BE_CHARACTERS_OR_LESS_DESCRIPTOR,
-	USERNAME_PATTERN,
-	USERNAME_TAKEN_DESCRIPTOR,
-} from '@app/features/auth/flow/AuthRegisterFormCore';
+import {USERNAME_AVAILABLE_DESCRIPTOR, USERNAME_TAKEN_DESCRIPTOR} from '@app/features/auth/flow/AuthRegisterFormCore';
 import {
 	DISPLAY_NAME_DESCRIPTOR,
 	NAME_LENGTH_DESCRIPTOR,
@@ -30,6 +23,7 @@ import {instanceTargetFromSnapshot} from '@app/features/platform/transport/Insta
 import {failureCode, failureValidationErrors} from '@app/features/platform/utils/ResponseInspection';
 import {Button} from '@app/features/ui/button/Button';
 import {useUsernameSuggestions} from '@app/features/user/hooks/useUsernameSuggestions';
+import {usernameProblem} from '@app/kitsulan/identity/UsernameRule';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {ValidationErrorCodes} from '@fluxer/constants/src/ValidationErrorCodes';
 import type {I18n} from '@lingui/core';
@@ -181,8 +175,9 @@ export const AuthIdentifierProfileStep = observer(function AuthIdentifierProfile
 	const uniqueUsernames = usesUniqueUsernames(runtimeSnapshot.features);
 	const globalName = draft.globalName.trim();
 	const username = draft.username.trim();
-	const usernameTooLong = username.length > MAX_USERNAME_LENGTH;
-	const usernameFormatValid = !usernameTooLong && USERNAME_PATTERN.test(username);
+	// KitsuLAN: имя пользователя — по правилу ядра и базы (Р370), а не Fluxer.
+	const usernameRuleProblem = usernameProblem(username);
+	const usernameFormatValid = usernameRuleProblem === null;
 	const {suggestions} = useUsernameSuggestions({
 		globalName,
 		username: draft.usernameEdited ? draft.username : '',
@@ -197,13 +192,8 @@ export const AuthIdentifierProfileStep = observer(function AuthIdentifierProfile
 	let usernameHelp: {readonly error: boolean; readonly message: string};
 	if (draft.errors.username !== null) {
 		usernameHelp = {error: true, message: draft.errors.username};
-	} else if (usernameTooLong) {
-		usernameHelp = {
-			error: true,
-			message: i18n._(USERNAME_MUST_BE_CHARACTERS_OR_LESS_DESCRIPTOR, {maxUsernameLength: MAX_USERNAME_LENGTH}),
-		};
-	} else if (username.length > 0 && !usernameFormatValid) {
-		usernameHelp = {error: true, message: i18n._(ONLY_LETTERS_NUMBERS_AND_UNDERSCORES_DESCRIPTOR)};
+	} else if (username.length > 0 && usernameRuleProblem !== null) {
+		usernameHelp = {error: true, message: i18n._(usernameRuleProblem.descriptor, usernameRuleProblem.values)};
 	} else if (uniqueUsernames && availability === 'taken') {
 		usernameHelp = {error: true, message: i18n._(USERNAME_TAKEN_DESCRIPTOR)};
 	} else if (uniqueUsernames && availability === 'available') {

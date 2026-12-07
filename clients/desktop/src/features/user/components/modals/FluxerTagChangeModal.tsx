@@ -24,6 +24,7 @@ import * as UserCommands from '@app/features/user/commands/UserCommands';
 import styles from '@app/features/user/components/modals/FluxerTagChangeModal.module.css';
 import type {User} from '@app/features/user/models/User';
 import {CHANGE_YOUR_USERNAME_DESCRIPTOR, TAG_DESCRIPTOR} from '@app/features/user/utils/UserMessageDescriptors';
+import {USERNAME_RULE_DESCRIPTOR} from '@app/kitsulan/identity/UsernameRule';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -264,10 +265,8 @@ export const FluxerTagChangeModal = observer(({user}: FluxerTagChangeModalProps)
 				<Modal.Content data-flx="user.fluxer-tag-change-modal.modal-content">
 					<Modal.ContentLayout data-flx="user.fluxer-tag-change-modal.modal-content-layout">
 						<Modal.Description data-flx="user.fluxer-tag-change-modal.modal-description">
-							<Trans>
-								Usernames can only contain letters (a-z, A-Z), numbers (0-9), and underscores. Usernames are
-								case-insensitive.
-							</Trans>
+							{/* KitsuLAN: правило имени — как в ядре и базе (Р370). */}
+							{i18n._(USERNAME_RULE_DESCRIPTOR)}
 						</Modal.Description>
 						<div className={styles.fluxerTagContainer} data-flx="user.fluxer-tag-change-modal.fluxer-tag-container">
 							<span className={styles.fluxerTagLabel} data-flx="user.fluxer-tag-change-modal.fluxer-tag-label">
