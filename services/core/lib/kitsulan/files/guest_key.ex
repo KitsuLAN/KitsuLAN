@@ -5,9 +5,11 @@ defmodule Kitsulan.Files.GuestKey do
   значок и фон экрана входа, картинки сообщества по приглашению (Р289, Р291). Один ключ на час
   вместо паспорта на каждый файл: адрес короче, а переадресация одинакова и кешируется браузером.
 
-  Ключ меняется, когда до срока меньше 20 минут: переадресацию браузер помнит 10 минут. Узел не дал
-  ключ (недоступен или до Р366) — минуту адреса строятся с паспортом, потом попытка снова. Ключ —
-  на адрес узла: адрес сменили — ключ новый.
+  Ключ — на 20-минутное окно, срок — час от начала окна: переадресацию браузер помнит 10 минут, ключу
+  остаётся не меньше 40. Ключ зависит от полей паспорта, а не от времени выдачи, поэтому у всех копий
+  ядра кластера в одном окне он один и тот же — и адрес переадресации тоже. Узел не дал ключ
+  (недоступен или до Р366) — минуту адреса строятся с паспортом, потом попытка снова. Ключ — на адрес
+  узла: адрес сменили — ключ новый.
   """
 
   use GenServer
@@ -16,7 +18,7 @@ defmodule Kitsulan.Files.GuestKey do
 
   @namespace "kitsulan:instance"
   @ttl 3600
-  @refresh_before 1200
+  @window 1200
   @retry_after 60
 
   def start_link(_opts), do: GenServer.start_link(__MODULE__, %{}, name: __MODULE__)
@@ -31,9 +33,10 @@ defmodule Kitsulan.Files.GuestKey do
   @impl true
   def handle_call({:get, base}, _from, state) do
     now = System.system_time(:second)
+    window = div(now, @window) * @window
 
     case state[base] do
-      {:key, key, exp} when exp - now > @refresh_before ->
+      {:key, ^window, key, exp} ->
         {:reply, {:ok, key, exp}, state}
 
       {:failed, until} when until > now ->
@@ -45,13 +48,16 @@ defmodule Kitsulan.Files.GuestKey do
           "namespace" => @namespace,
           "action" => "cas:download",
           "resource" => "*",
-          "iat" => now,
-          "exp" => now + @ttl
+          "iat" => window,
+          "exp" => window + @ttl
         }
 
         case Files.exchange_key(@namespace, claims) do
-          {:ok, key, exp} -> {:reply, {:ok, key, exp}, Map.put(state, base, {:key, key, exp})}
-          :error -> {:reply, :error, Map.put(state, base, {:failed, now + @retry_after})}
+          {:ok, key, exp} ->
+            {:reply, {:ok, key, exp}, Map.put(state, base, {:key, window, key, exp})}
+
+          :error ->
+            {:reply, :error, Map.put(state, base, {:failed, now + @retry_after})}
         end
     end
   end
