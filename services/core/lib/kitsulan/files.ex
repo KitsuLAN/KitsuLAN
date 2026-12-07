@@ -176,37 +176,46 @@ defmodule Kitsulan.Files do
   @public_ttl 3600
 
   @doc """
-  Адрес картинки из `kitsulan:instance` для гостя до входа (Р289): паспорт на чтение ровно этого
-  файла (`resource: blake3:…`) на час. Вложений на инстансе нет — `{:error, _}`.
+  Адрес картинки из `kitsulan:instance` для гостя до входа (Р289): с ключом узла гостя на чтение
+  всего неймспейса (Р366, `Kitsulan.Files.GuestKey`). Узел ключ не дал — паспорт на чтение ровно
+  этого файла (`resource: blake3:…`) на час. Вложений на инстансе нет — `{:error, _}`.
   """
   @spec public_image(binary()) ::
           {:ok, %{url: String.t(), expires_at: integer()}} | {:error, Error.t()}
   def public_image(hash) do
     with {:ok, base} <- base() do
       hex = Base.encode16(hash, case: :lower)
-      exp = now() + @public_ttl
 
-      passport =
-        sign(%{
-          "sub" => "guest",
-          "namespace" => @profile_namespace,
-          "action" => "cas:download",
-          "resource" => "blake3:" <> hex,
-          "iat" => now(),
-          "exp" => exp
-        })
+      case Kitsulan.Files.GuestKey.get(base) do
+        {:ok, key, exp} ->
+          {:ok,
+           %{url: "#{blob_url(base, @profile_namespace)}/#{hex}?key=#{key}", expires_at: exp}}
 
-      {:ok,
-       %{
-         url: "#{blob_url(base, @profile_namespace)}/#{hex}?passport=#{passport}",
-         expires_at: exp
-       }}
+        :error ->
+          {:ok, public_image_with_passport(base, hex)}
+      end
     end
   end
 
+  defp public_image_with_passport(base, hex) do
+    exp = now() + @public_ttl
+
+    passport =
+      sign(%{
+        "sub" => "guest",
+        "namespace" => @profile_namespace,
+        "action" => "cas:download",
+        "resource" => "blake3:" <> hex,
+        "iat" => now(),
+        "exp" => exp
+      })
+
+    %{url: "#{blob_url(base, @profile_namespace)}/#{hex}?passport=#{passport}", expires_at: exp}
+  end
+
   @doc """
-  Адрес файла снимка жалобы для администратора инстанса (Р365): паспорт на чтение ровно этого файла
-  (`resource: blake3:…`) в его неймспейсе на час. Файл держит ссылка жалобы, а не доступ администратора к
+  Адрес файла снимка жалобы для администратора инстанса (Р365): ключ узла (Р366; узел его не дал —
+  паспорт) на чтение ровно этого файла (`resource: blake3:…`) в его неймспейсе на час. Файл держит ссылка жалобы, а не доступ администратора к
   каналу. Вложений на инстансе нет — `{:error, _}`.
   """
   @spec admin_download(non_neg_integer(), String.t(), String.t()) ::
@@ -215,17 +224,43 @@ defmodule Kitsulan.Files do
     with {:ok, base} <- base() do
       now = now()
 
-      passport =
-        sign(%{
-          "sub" => Integer.to_string(admin_id),
-          "namespace" => namespace,
-          "action" => "cas:download",
-          "resource" => "blake3:" <> hex,
-          "iat" => now,
-          "exp" => now + @public_ttl
-        })
+      claims = %{
+        "sub" => Integer.to_string(admin_id),
+        "namespace" => namespace,
+        "action" => "cas:download",
+        "resource" => "blake3:" <> hex,
+        "iat" => now,
+        "exp" => now + @public_ttl
+      }
 
-      {:ok, "#{blob_url(base, namespace)}/#{hex}?passport=#{passport}"}
+      # Ключ узла на этот файл (Р366); узел его не дал — паспорт.
+      case exchange_key(namespace, claims) do
+        {:ok, key, _exp} -> {:ok, "#{blob_url(base, namespace)}/#{hex}?key=#{key}"}
+        :error -> {:ok, "#{blob_url(base, namespace)}/#{hex}?passport=#{sign(claims)}"}
+      end
+    end
+  end
+
+  @doc """
+  Обменять паспорт с полями `claims` на короткий ключ узла (Р366, `POST /v1/ns/{неймспейс}/key`):
+  ключ идёт в адрес вместо паспорта. Только скачивание и пропуск в рой. `:error` — узел недоступен
+  или ключей не знает (до Р366): адрес строится с паспортом.
+  """
+  @spec exchange_key(String.t(), map()) :: {:ok, String.t(), integer()} | :error
+  def exchange_key(namespace, claims) do
+    with {:ok, base} <- internal_base(),
+         {:ok, %{status: 200, body: %{"key" => key, "expires_at" => exp}}}
+         when is_binary(key) and is_integer(exp) <-
+           Req.post("#{base}/v1/ns/#{namespace}/key",
+             headers: [{"kitsunebi-passport", sign(claims)}],
+             receive_timeout: 5_000,
+             retry: false
+           ) do
+      {:ok, key, exp}
+    else
+      other ->
+        Logger.warning("kitsunebi key #{namespace}: #{inspect(other, limit: 5)}")
+        :error
     end
   end
 

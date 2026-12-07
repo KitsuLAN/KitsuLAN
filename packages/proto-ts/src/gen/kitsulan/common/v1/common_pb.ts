@@ -252,8 +252,9 @@ export const InstanceInfoSchema: GenMessage<InstanceInfo> = /*@__PURE__*/
   messageDesc(file_kitsulan_common_v1_common, 3);
 
 /**
- * Картинка, которую можно показать без входа (Р289, Р291): адрес с паспортом
- * на чтение ровно этого файла.
+ * Картинка, которую можно показать без входа (Р289, Р291): адрес с ключом
+ * узла Kitsunebi гостя на чтение `kitsulan:instance` (Р366; узел без ключей —
+ * с паспортом на чтение ровно этого файла); `expires_at_ms` — срок ключа.
  *
  * @generated from message kitsulan.common.v1.PublicImage
  */
