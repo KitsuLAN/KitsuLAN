@@ -31,8 +31,8 @@ ARG DEBIAN_VERSION=trixie-20261123-slim
 
 ARG BUILDER_IMAGE="docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
 ARG RUNNER_IMAGE="docker.io/debian:${DEBIAN_VERSION}"
-# Rust для NIF журнала звонков (Ш7д, Р325): версия — как в clients/rust-toolchain.toml, Debian — та
-# же, что у сборщика.
+# Rust для NIF журнала звонков (Ш7д, Р325) и ключа инстанса (Р366): версия — как в
+# clients/rust-toolchain.toml, Debian — та же, что у сборщика.
 ARG RUST_IMAGE="docker.io/rust:1.98.1-slim-trixie"
 
 FROM ${RUST_IMAGE} AS rust
@@ -88,7 +88,8 @@ RUN find priv/static/emoji -name '*.svg' -exec gzip -9 -k -n {} +
 COPY services/core/lib lib
 
 # NIF журнала звонков (Ш7д): его крейт и общий с клиентами крейт — по раскладке репозитория
-# (native/kitsulan_e2e_nif зависит от ../../../../clients/e2e).
+# (native/kitsulan_e2e_nif зависит от ../../../../clients/e2e). NIF ключа инстанса (Р366) —
+# native/kitsulan_instance_nif.
 COPY clients/e2e /src/clients/e2e
 COPY services/core/native native
 

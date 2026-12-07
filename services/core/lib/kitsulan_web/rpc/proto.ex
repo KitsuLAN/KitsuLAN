@@ -37,6 +37,8 @@ defmodule KitsulanWeb.Rpc.Proto do
   def instance_info(info),
     do: %Common.InstanceInfo{
       public_key: info.public_key,
+      mldsa44_public_key: info.mldsa44_public_key,
+      key_binding: info.key_binding,
       name: info.name,
       description: info.description,
       icon_blake3: info.icon_blake3 || "",
