@@ -168,6 +168,13 @@ defmodule KitsulanWeb.Gateway.Connection do
     end)
   end
 
+  # Пассивный режим и фокус (Р367).
+  defp handle_frame({:focus, %GW.Focus{} = focus}, state) do
+    limited(state, fn ->
+      Session.focus(state.session, focus.passive, focus.guild_id, focus.channel_ids)
+    end)
+  end
+
   # Голос (Ш7): вход, флаги, выход.
   defp handle_frame({:update_voice_state, %GW.UpdateVoiceState{} = voice}, state) do
     limited(state, fn ->
@@ -261,7 +268,10 @@ defmodule KitsulanWeb.Gateway.Connection do
     # Время Sync — сессия и её снимок Ready (метрики, Р339).
     {:ok, session, ready} =
       :telemetry.span([:kitsulan, :gateway, :sync], %{}, fn ->
-        {Session.start(user, device, self(), status, known, mobile), %{}}
+        {Session.start(user, device, self(), status, known, %{
+           mobile: mobile,
+           passive: sync.passive
+         }), %{}}
       end)
 
     {:push, {:binary, ready}, enter(state, session, user, device)}
