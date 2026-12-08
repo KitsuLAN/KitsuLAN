@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* «Показать камеру» — в правом верхнем углу плитки: слева сверху у Fluxer «+1», снизу — имя, в середине аватар. */
+.overlay {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: flex;
+	align-items: flex-start;
+	justify-content: flex-end;
+	padding: 0.5rem;
+	pointer-events: none;
+}
