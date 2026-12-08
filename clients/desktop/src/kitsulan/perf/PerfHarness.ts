@@ -9,8 +9,11 @@
 // куча JS — `performance.memory` (Chrome).
 
 import Channels from '@app/features/channel/state/Channels';
+import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import {transitionTo} from '@app/features/navigation/utils/RouterUtils';
+import type {TrafficRow} from '@app/kitsulan/gateway/GatewayTraffic';
+import {KitsulanGatewaySocket} from '@app/kitsulan/gateway/KitsulanGatewaySocket';
 import {COMPILER_FLAG_KEY, compilerEnabled} from '@app/kitsulan/perf/CompilerGate';
 import {commits} from '@app/kitsulan/perf/PerfCommits';
 import {type ComponentCost, startBreakdown, stopBreakdown} from '@app/kitsulan/perf/PerfHook';
@@ -432,6 +435,12 @@ async function runAll(): Promise<PerfReport | null> {
 	}
 }
 
+/** Трафик шлюза сессии на переднем плане по видам кадров (Р367). */
+function traffic(): Array<TrafficRow> {
+	const socket = GatewaySessions.foregroundConnection.socket;
+	return socket instanceof KitsulanGatewaySocket ? socket.traffic() : [];
+}
+
 export interface PerfApi {
 	readonly runAll: typeof runAll;
 	readonly idle: typeof idle;
@@ -446,6 +455,7 @@ export interface PerfApi {
 	readonly compiler: () => boolean;
 	readonly setCompiler: typeof setCompiler;
 	readonly last: () => PerfReport | null;
+	readonly traffic: typeof traffic;
 }
 
 declare global {
@@ -469,6 +479,7 @@ export function installPerfHarness(): void {
 		compiler: compilerEnabled,
 		setCompiler,
 		last: () => last,
+		traffic,
 	};
 	window.addEventListener('keydown', (event) => {
 		if (event.code === 'KeyP' && event.ctrlKey && event.altKey && event.shiftKey) {

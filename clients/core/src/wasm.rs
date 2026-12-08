@@ -28,6 +28,7 @@ use crate::channels::Fetch;
 use crate::gateway::{Config, Event, Gateway, Input, Output, State, Timer};
 use crate::proto::common::ClientInfo;
 use crate::proto::message::GetChannelChangesRequest;
+use crate::traffic::Direction;
 
 /// Предел отставания догонки канала (Р105): дальше — последние сообщения вместо долгой догонки.
 /// Ядро ограничивает его сверху; выбор по сети (меньше по мобильной) — у нативного клиента.
@@ -566,7 +567,11 @@ pub fn parse_release_manifest(bytes: &[u8]) -> Result<Object, JsError> {
     for file in manifest.files {
         let item = Object::new();
         let _ = Reflect::set(&item, &"path".into(), &file.path.into());
-        let _ = Reflect::set(&item, &"blake3".into(), &Uint8Array::from(file.blake3.as_slice()));
+        let _ = Reflect::set(
+            &item,
+            &"blake3".into(),
+            &Uint8Array::from(file.blake3.as_slice()),
+        );
         let _ = Reflect::set(&item, &"size".into(), &(file.size as f64).into());
         files.push(&item);
     }
@@ -673,6 +678,24 @@ impl GatewayCore {
             channel_id,
             pts,
         });
+    }
+
+    /// Трафик шлюза с создания ядра (Р367): по пять чисел на вид — направление (0 — кадры сервера,
+    /// 1 — кадры клиента), номер поля `kind` кадра, номер вида в `gateway.v1.Event` (у прочих кадров 0),
+    /// число кадров, байты. Оба номера 0 — кадр не разобрался.
+    pub fn traffic(&self) -> Vec<f64> {
+        let gateway = self.driver.gateway.borrow();
+        let mut out = Vec::new();
+        for (direction, kind, tally) in gateway.traffic().tallies() {
+            out.extend([
+                f64::from(u8::from(direction == Direction::Out)),
+                f64::from(kind.frame),
+                f64::from(kind.event),
+                tally.frames as f64,
+                tally.bytes as f64,
+            ]);
+        }
+        out
     }
 }
 

@@ -20,6 +20,7 @@ pub mod model;
 pub mod proto;
 mod rng;
 pub mod store;
+pub mod traffic;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm;
