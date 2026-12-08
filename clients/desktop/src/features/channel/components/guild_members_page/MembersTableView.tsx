@@ -48,6 +48,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scroller';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import MemberRoster from '@app/kitsulan/guild/MemberRoster';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -98,6 +99,8 @@ const CUSTOM_RANGE_DESCRIPTOR = msg({
 	comment:
 		'Date-range filter option on the community members page. Opens a date picker modal. Keep the trailing ellipsis.',
 });
+// KitsuLAN: повтор поиска после вступлений и выходов — одной пачкой.
+const ROSTER_SEARCH_DELAY_MS = 1000;
 export const MembersTableView: React.FC<{guildId: string}> = observer(({guildId}) => {
 	const {i18n} = useLingui();
 	const guild = Guilds.getGuild(guildId);
@@ -212,6 +215,18 @@ export const MembersTableView: React.FC<{guildId: string}> = observer(({guildId}
 		}, INDEXING_POLL_INTERVAL_MS);
 		return () => clearInterval(interval);
 	}, [currentPage, indexing, performSearch, searchQuery]);
+	// KitsuLAN: таблица — ответ поиска, а не список шлюза. Вступил или вышел участник — тот же поиск ещё
+	// раз, не чаще раза в секунду.
+	const rosterVersion = MemberRoster.version(guildId);
+	const searchedRosterVersion = useRef(rosterVersion);
+	useEffect(() => {
+		if (searchedRosterVersion.current === rosterVersion) return;
+		const timer = setTimeout(() => {
+			searchedRosterVersion.current = rosterVersion;
+			performSearch({query: searchQuery || undefined, page: currentPage});
+		}, ROSTER_SEARCH_DELAY_MS);
+		return () => clearTimeout(timer);
+	}, [rosterVersion, currentPage, performSearch, searchQuery]);
 	const [membersVerified, setMembersVerified] = useState(false);
 	useEffect(() => {
 		setMembersVerified(false);
