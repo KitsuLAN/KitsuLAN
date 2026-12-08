@@ -70,6 +70,12 @@ defmodule KitsulanWeb.GatewayHelpers do
           {_, pid, _, _} <- DynamicSupervisor.which_children(sup),
           do: DynamicSupervisor.terminate_child(sup, pid)
 
+      # Отметку ушедшей сессии снимает шард трекера по её `EXIT` и шлёт Presence `{:diff}` —
+      # сначала дождаться шардов, потом Presence.
+      for {_, pid, :worker, _} <- Supervisor.which_children(Kitsulan.Presence.Tracker),
+          is_pid(pid),
+          do: :sys.get_state(pid)
+
       :sys.get_state(Kitsulan.Presence)
       for key <- @runtime_env, do: Application.delete_env(:kitsulan, key)
     end)
