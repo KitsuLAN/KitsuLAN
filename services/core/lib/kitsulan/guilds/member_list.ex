@@ -145,12 +145,7 @@ defmodule Kitsulan.Guilds.MemberList do
           select: u
       )
 
-    presences =
-      for {user_id, _} <- state.perms.members,
-          (presence = Presence.current(user_id)) |> elem(0) != :offline,
-          into: %{},
-          do: {user_id, presence}
-
+    presences = online(Map.keys(state.perms.members))
     state = %{state | users: Map.new(users, &{&1.id, &1}), presences: presences}
     {:noreply, members_changed(state)}
   end
@@ -188,7 +183,16 @@ defmodule Kitsulan.Guilds.MemberList do
   def handle_cast({:parts, parts}, state) do
     perms = struct(state.perms, Map.take(parts, [:guild, :roles, :members]))
     users = Map.merge(state.users, Map.new(Map.get(parts, :users, []), &{&1.id, &1}))
-    {:noreply, members_changed(%{state | perms: perms, users: users})}
+
+    # Присутствие не-участника список не принимает: вступившему — текущее, как при загрузке.
+    joined =
+      for {user_id, _} <- perms.members,
+          not Map.has_key?(state.perms.members, user_id),
+          do: user_id
+
+    presences = Map.merge(state.presences, online(joined))
+
+    {:noreply, members_changed(%{state | perms: perms, users: users, presences: presences})}
   end
 
   def handle_cast({:presence, user_id, {status, _mobile, _custom} = presence}, state) do
@@ -263,6 +267,14 @@ defmodule Kitsulan.Guilds.MemberList do
         keys: keys,
         presences: Map.take(state.presences, Map.keys(members))
     })
+  end
+
+  # Присутствие тех из `user_ids`, кто в сети.
+  defp online(user_ids) do
+    for user_id <- user_ids,
+        (presence = Presence.current(user_id)) |> elem(0) != :offline,
+        into: %{},
+        do: {user_id, presence}
   end
 
   defp load_users(ids),

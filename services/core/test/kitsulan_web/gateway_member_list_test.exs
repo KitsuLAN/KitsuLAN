@@ -292,6 +292,29 @@ defmodule KitsulanWeb.GatewayMemberListTest do
     assert statuses(third)["zed"] == :PRESENCE_STATUS_OFFLINE
   end
 
+  test "вступивший в сети — сразу в «в сети», без смены статуса",
+       %{conn: conn, port: port} = ctx do
+    # Учётная запись вне сообщества: вошла по инвайту и вышла.
+    {eve_token, eve} = join(conn, ctx, "eve")
+    leave = %G.LeaveGuildRequest{guild_id: ctx.guild_id}
+    {:ok, _} = guild_call(conn, "LeaveGuild", leave, eve_token)
+
+    {owner, _, _} = sync(port, ctx.owner)
+    owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
+    {owner, first} = update(owner)
+    refute Map.has_key?(statuses(first), "eve")
+
+    # В сети до вступления: присутствие не-участника список не принимает.
+    :ok = Kitsulan.Presence.set(eve, fake_session(), :online)
+    invite = %G.CreateInviteRequest{guild_id: ctx.guild_id}
+    {:ok, %{invite: %{code: code}}} = guild_call(conn, "CreateInvite", invite, ctx.owner)
+    {:ok, _} = guild_call(conn, "JoinByInvite", %G.JoinByInviteRequest{code: code}, eve_token)
+
+    {_owner, second} = update(owner)
+    assert second.online_count == first.online_count + 1
+    assert statuses(second)["eve"] == :PRESENCE_STATUS_ONLINE
+  end
+
   test "статус-текст (Р293) доходит строкой списка и без смены статуса",
        %{conn: conn, port: port} = ctx do
     people = crowd(conn, ctx)
