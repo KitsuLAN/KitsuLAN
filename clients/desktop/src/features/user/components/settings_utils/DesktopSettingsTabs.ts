@@ -17,6 +17,7 @@ import VoiceVideoTab from '@app/features/user/components/modals/tabs/VoiceVideoT
 import type {UserSettingsTabType} from '@app/features/user/components/settings_utils/SettingsSectionRegistry';
 import AdminPanelTab from '@app/kitsulan/server/AdminPanelTab';
 import StorageRulesTab from '@app/kitsulan/server/StorageRulesTab';
+import TrafficSaverTab from '@app/kitsulan/traffic/TrafficSaver';
 import type React from 'react';
 
 const DESKTOP_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.ComponentType<Record<string, unknown>>>> = {
@@ -40,6 +41,8 @@ const DESKTOP_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Componen
 	kitsulan_admin_panel: AdminPanelTab,
 	// KitsuLAN: «Сервер → Хранение» — правила размещения больших файлов (Ш6е, Р249).
 	kitsulan_storage: StorageRulesTab,
+	// KitsuLAN: «Экономия трафика» (Р367).
+	kitsulan_traffic: TrafficSaverTab,
 };
 export const getSettingsTabComponent = (
 	tabType: UserSettingsTabType,

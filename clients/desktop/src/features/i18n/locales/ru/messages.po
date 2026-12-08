@@ -10946,6 +10946,46 @@ msgctxt "privacy-settings-section"
 msgid "Data export"
 msgstr "Экспорт данных"
 
+#. Name of the data saver mode (KitsuLAN): the client uses as little network traffic as possible. Settings tab label and section title.
+#: src/features/user/components/settings_utils/SettingsConstants.tsx src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Data saver"
+msgstr "Экономия трафика"
+
+#. Current state of the data saver mode (KitsuLAN).
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Data saver is off."
+msgstr "Экономия трафика выключена."
+
+#. Tooltip of the data saver button next to the user settings button (KitsuLAN).
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Data saver is off. Click to turn it on."
+msgstr "Экономия трафика выключена. Нажмите, чтобы включить."
+
+#. Current state of the data saver mode (KitsuLAN) when it is automatic and nothing asks to save data.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Data saver is off: the browser does not ask to save data."
+msgstr "Экономия трафика выключена: браузер не просит экономить трафик."
+
+#. Current state of the data saver mode (KitsuLAN).
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Data saver is on."
+msgstr "Экономия трафика включена."
+
+#. Tooltip of the data saver button next to the user settings button (KitsuLAN).
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Data saver is on. Click to turn it off."
+msgstr "Экономия трафика включена. Нажмите, чтобы выключить."
+
+#. Current state of the data saver mode (KitsuLAN) when it is automatic and the browser asks to save data.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Data saver is on: the browser asks to save data."
+msgstr "Экономия трафика включена: браузер просит экономить трафик."
+
+#. Tooltip of the data saver button next to the user settings button (KitsuLAN) when the mode is automatic and on.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Data saver is on: the browser asks to save data. Click to turn it off."
+msgstr "Экономия трафика включена: браузер просит экономить трафик. Нажмите, чтобы выключить."
+
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Date"
@@ -11900,6 +11940,11 @@ msgstr "Личные сообщения от друзей"
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
 msgid "Direct messages from others"
 msgstr "Личные сообщения от других пользователей"
+
+#. What the data saver mode keeps (KitsuLAN), item of a list.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Direct messages, mentions of you and channels set to notify about all messages still arrive in full, with notifications."
+msgstr "Личные сообщения, упоминания вас и каналы с уведомлениями обо всех сообщениях по-прежнему приходят целиком, с уведомлениями."
 
 #. Status pill shown in the upload drop modal when shift is currently held.
 #: src/features/messaging/components/modals/UploadDropModal.tsx
@@ -20175,6 +20220,11 @@ msgstr "Не удалось загрузить сообщения"
 msgid "Messages from people you've blocked don't show up in channels at all"
 msgstr "Сообщения от людей, которых вы заблокировали, совсем не показываются в каналах"
 
+#. What the data saver mode changes (KitsuLAN), item of a list.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Messages in channels you are not looking at do not arrive one by one: the channel only shows that there is something new, and opening it catches up."
+msgstr "Сообщения каналов, которые вы не смотрите, не приходят по одному: канал только показывает, что там есть новое, а при открытии догружает его."
+
 #. Label in the sensitive content tab.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/SensitiveContentTab.tsx
 msgid "Messages in community channels"
@@ -22445,6 +22495,11 @@ msgstr "в строке"
 #: src/features/theme_settings/components/QuickCssReference.tsx
 msgid "On screen now"
 msgstr "Сейчас на экране"
+
+#. Description of the automatic data saver option (KitsuLAN): the browser setting that asks sites to use less data (Chromium "Save-Data").
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "On when the browser asks to save data."
+msgstr "Включена, когда браузер просит экономить трафик."
 
 #. One line explanation in the desktop app above the code. signInAddress is the web address of the sign-in page, such as web.fluxer.app/login?handoff=1.
 #: src/features/auth/flow/auth_login_core/AuthLoginBrowserStep.tsx
@@ -36018,6 +36073,11 @@ msgstr "Пользователи"
 msgid "Uses"
 msgstr "Число использований"
 
+#. Description of the data saver mode (KitsuLAN) in its settings tab.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Uses as little traffic as possible: channels you are not looking at only show that there is something new, and the rest loads when you ask for it."
+msgstr "Тратит как можно меньше трафика: каналы, которые вы не смотрите, только показывают, что там есть новое, а остальное загружается по вашему запросу."
+
 #. Label in the notifications.
 #: src/features/user/components/modals/tabs/notifications_tab/Notifications.tsx
 msgid "Uses the OS notification center. For per-channel/per-community controls, right-click a community icon and open notification settings."
@@ -37263,6 +37323,11 @@ msgctxt "us-state"
 msgid "West Virginia"
 msgstr "Западная Виргиния"
 
+#. Section title in the data saver settings tab (KitsuLAN): the list of what the mode changes.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "What changes"
+msgstr "Что меняется"
+
 #. Heading on the account restriction screen above what the team did and what it means.
 #: src/features/auth/flow/AccountRestrictionScreen.tsx
 msgid "What happened"
@@ -37468,6 +37533,11 @@ msgstr "Кто может видеть ваш полный профиль"
 #: src/features/user/components/settings_utils/section_registry/AppearanceSections.ts
 msgid "Who is typing"
 msgstr "Кто печатает"
+
+#. What the data saver mode changes (KitsuLAN), item of a list.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Who is typing shows only in open channels."
+msgstr "«Печатает…» видно только в открытых каналах."
 
 #. Setup wizard title for the sender address and name of outgoing email.
 #: src/features/app/components/setup/SetupEmailSteps.tsx

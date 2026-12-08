@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Экономия трафика (Р367, шаг 5): вкладка «Настройки приложения → Экономия трафика» — «Выкл», «Вкл»,
+// «Авто», что действует сейчас и что режим меняет, — и значок в панели пользователя: виден всегда,
+// подсвечен, пока режим действует; нажатие явно переключает «Вкл» ↔ «Выкл», правая кнопка открывает
+// вкладку.
+
+import {SettingsSection} from '@app/features/app/components/dialogs/shared/SettingsSection';
+import {SettingsTabContainer} from '@app/features/app/components/dialogs/shared/SettingsTabLayout';
+import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSettingsModals';
+import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
+import {modal} from '@app/features/ui/commands/ModalCommands';
+import FocusRing from '@app/features/ui/focus_ring/FocusRing';
+import {RadioGroup, type RadioOption} from '@app/features/ui/radio_group/RadioGroup';
+import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
+import PassiveMode, {type TrafficChoice} from '@app/kitsulan/gateway/PassiveMode';
+import styles from '@app/kitsulan/traffic/TrafficSaver.module.css';
+import type {I18n} from '@lingui/core';
+import {msg} from '@lingui/core/macro';
+import {useLingui} from '@lingui/react/macro';
+import {LeafIcon} from '@phosphor-icons/react';
+import {clsx} from 'clsx';
+import {observer} from 'mobx-react-lite';
+import type React from 'react';
+
+export const DATA_SAVER = msg({
+	message: 'Data saver',
+	comment:
+		'Name of the data saver mode (KitsuLAN): the client uses as little network traffic as possible. Settings tab label and section title.',
+});
+const DESCRIPTION = msg({
+	message:
+		'Uses as little traffic as possible: channels you are not looking at only show that there is something new, and the rest loads when you ask for it.',
+	comment: 'Description of the data saver mode (KitsuLAN) in its settings tab.',
+});
+const AUTO = msg({message: 'Automatic', comment: 'Data saver option (KitsuLAN): decided by the device.'});
+const AUTO_DESCRIPTION = msg({
+	message: 'On when the browser asks to save data.',
+	comment:
+		'Description of the automatic data saver option (KitsuLAN): the browser setting that asks sites to use less data (Chromium "Save-Data").',
+});
+const ON = msg({message: 'On', comment: 'Data saver option (KitsuLAN): always on.'});
+const OFF = msg({message: 'Off', comment: 'Data saver option (KitsuLAN): always off.'});
+const NOW_ON = msg({message: 'Data saver is on.', comment: 'Current state of the data saver mode (KitsuLAN).'});
+const NOW_ON_AUTO = msg({
+	message: 'Data saver is on: the browser asks to save data.',
+	comment: 'Current state of the data saver mode (KitsuLAN) when it is automatic and the browser asks to save data.',
+});
+const NOW_OFF_AUTO = msg({
+	message: 'Data saver is off: the browser does not ask to save data.',
+	comment: 'Current state of the data saver mode (KitsuLAN) when it is automatic and nothing asks to save data.',
+});
+const NOW_OFF = msg({message: 'Data saver is off.', comment: 'Current state of the data saver mode (KitsuLAN).'});
+const WHAT_CHANGES = msg({
+	message: 'What changes',
+	comment: 'Section title in the data saver settings tab (KitsuLAN): the list of what the mode changes.',
+});
+const CHANNEL_HEADS = msg({
+	message:
+		'Messages in channels you are not looking at do not arrive one by one: the channel only shows that there is something new, and opening it catches up.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
+});
+const STILL_FULL = msg({
+	message:
+		'Direct messages, mentions of you and channels set to notify about all messages still arrive in full, with notifications.',
+	comment: 'What the data saver mode keeps (KitsuLAN), item of a list.',
+});
+const TYPING_ONLY_OPEN = msg({
+	message: 'Who is typing shows only in open channels.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
+});
+const BUTTON_ON = msg({
+	message: 'Data saver is on. Click to turn it off.',
+	comment: 'Tooltip of the data saver button next to the user settings button (KitsuLAN).',
+});
+const BUTTON_ON_AUTO = msg({
+	message: 'Data saver is on: the browser asks to save data. Click to turn it off.',
+	comment:
+		'Tooltip of the data saver button next to the user settings button (KitsuLAN) when the mode is automatic and on.',
+});
+const BUTTON_OFF = msg({
+	message: 'Data saver is off. Click to turn it on.',
+	comment: 'Tooltip of the data saver button next to the user settings button (KitsuLAN).',
+});
+
+function stateText(i18n: I18n): string {
+	const auto = PassiveMode.choice === 'auto';
+	if (PassiveMode.on) return i18n._(auto ? NOW_ON_AUTO : NOW_ON);
+	return i18n._(auto ? NOW_OFF_AUTO : NOW_OFF);
+}
+
+function buttonText(i18n: I18n): string {
+	if (!PassiveMode.on) return i18n._(BUTTON_OFF);
+	return i18n._(PassiveMode.choice === 'auto' ? BUTTON_ON_AUTO : BUTTON_ON);
+}
+
+function openTab(): void {
+	ModalCommands.push(
+		modal(
+			() => <UserSettingsModal initialTab="kitsulan_traffic" data-flx="kitsulan.traffic.settings-modal" />,
+			'user-settings',
+		),
+	);
+}
+
+const TrafficSaverTab = observer(function TrafficSaverTab() {
+	const {i18n} = useLingui();
+	const options: ReadonlyArray<RadioOption<TrafficChoice>> = [
+		{value: 'auto', name: i18n._(AUTO), desc: i18n._(AUTO_DESCRIPTION)},
+		{value: 'on', name: i18n._(ON)},
+		{value: 'off', name: i18n._(OFF)},
+	];
+	return (
+		<SettingsTabContainer data-flx="kitsulan.traffic.tab">
+			<SettingsSection
+				id="kitsulan-traffic-mode"
+				title={i18n._(DATA_SAVER)}
+				description={i18n._(DESCRIPTION)}
+				data-flx="kitsulan.traffic.mode-section"
+			>
+				<RadioGroup
+					options={options}
+					value={PassiveMode.choice}
+					onChange={PassiveMode.choose}
+					aria-label={i18n._(DATA_SAVER)}
+					data-flx="kitsulan.traffic.mode"
+				/>
+				<p className={styles.state} data-flx="kitsulan.traffic.state">
+					{stateText(i18n)}
+				</p>
+			</SettingsSection>
+			<SettingsSection id="kitsulan-traffic-changes" title={i18n._(WHAT_CHANGES)} data-flx="kitsulan.traffic.changes">
+				<ul className={styles.list} data-flx="kitsulan.traffic.changes-list">
+					<li data-flx="kitsulan.traffic.change">{i18n._(CHANNEL_HEADS)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(STILL_FULL)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(TYPING_ONLY_OPEN)}</li>
+				</ul>
+			</SettingsSection>
+		</SettingsTabContainer>
+	);
+});
+
+export default TrafficSaverTab;
+
+interface TrafficSaverButtonProps {
+	readonly buttonClass: string;
+	readonly iconClass: string;
+}
+
+export const TrafficSaverButton = observer(({buttonClass, iconClass}: TrafficSaverButtonProps) => {
+	const {i18n} = useLingui();
+	const label = buttonText(i18n);
+	const onContextMenu = (event: React.MouseEvent) => {
+		event.preventDefault();
+		event.stopPropagation();
+		openTab();
+	};
+	return (
+		<Tooltip text={label} data-flx="kitsulan.traffic.tooltip">
+			<FocusRing offset={-2} data-flx="kitsulan.traffic.focus-ring">
+				<button
+					type="button"
+					className={buttonClass}
+					aria-label={label}
+					aria-pressed={PassiveMode.on}
+					onClick={PassiveMode.toggle}
+					onContextMenu={onContextMenu}
+					data-flx="kitsulan.traffic.button"
+				>
+					<LeafIcon
+						className={clsx(iconClass, PassiveMode.on && styles.on)}
+						weight={PassiveMode.on ? 'fill' : 'regular'}
+					/>
+				</button>
+			</FocusRing>
+		</Tooltip>
+	);
+});
