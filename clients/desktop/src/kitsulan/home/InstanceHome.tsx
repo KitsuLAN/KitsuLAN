@@ -15,6 +15,7 @@ import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Scroller} from '@app/features/ui/components/Scroller';
 import {getGuildIconURL} from '@app/features/user/utils/AvatarUtils';
 import Window from '@app/features/window/state/Window';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import styles from '@app/kitsulan/home/InstanceHome.module.css';
 import {HomeCatchUp} from '@app/kitsulan/home/HomeCatchUp';
 import {HomeEditor} from '@app/kitsulan/home/HomeEditor';
@@ -26,12 +27,18 @@ import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
 import {Audience, type Block, type CommunitiesBlock} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
+import {ArrowClockwiseIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import {type ReactNode, useEffect, useState} from 'react';
 
 const GOT_IT = msg({message: 'Got it'});
 const EDIT_HOME = msg({message: 'Edit home', comment: 'Button of the instance admin on the instance home page.'});
 const OPEN = msg({message: 'Open'});
+const REFRESH = msg({
+	message: 'Refresh',
+	comment:
+		'Button on the instance home page (KitsuLAN) in data saver mode: reloads the cards of pinned communities (members online, etc.).',
+});
 const JOIN = msg({message: 'Join'});
 const INVITE_ONLY = msg({
 	message: 'Invite only',
@@ -186,9 +193,22 @@ export const InstanceHome = observer(() => {
 
 	// Живые карточки — пока главная на экране, раз в `refreshAfterMs`. Окно скрыто (другой аккаунт в
 	// оболочке, свёрнуто, вкладка в фоне) — не опрашивать (Р367); снова на экране — сразу свежие.
+	// Экономия трафика (Р367) — без опроса: один раз, если карточек ещё нет, дальше — «Обновить».
 	const onScreen = FrameVisibility.visible && Window.onScreen;
+	const saving = PassiveMode.on;
+	const [refreshing, setRefreshing] = useState(false);
+	const refreshNow = () => {
+		setRefreshing(true);
+		HomeStore.refreshLive()
+			.catch(() => {})
+			.finally(() => setRefreshing(false));
+	};
 	useEffect(() => {
 		if (pinned === '' || !onScreen) return;
+		if (saving) {
+			if (HomeStore.cards.size === 0) HomeStore.refreshLive().catch(() => {});
+			return;
+		}
 		let timer = 0;
 		let active = true;
 		const tick = () => {
@@ -203,18 +223,32 @@ export const InstanceHome = observer(() => {
 			active = false;
 			window.clearTimeout(timer);
 		};
-	}, [pinned, onScreen]);
+	}, [pinned, onScreen, saving]);
 
 	return (
 		<Scroller className={styles.scroller} key="kitsulan-instance-home">
 			<div className={styles.home}>
 				<header className={styles.header}>
 					<h1 className={styles.title}>{RuntimeConfig.productName}</h1>
-					{HomeStore.isAdmin && !editing && (
-						<Button small variant="secondary" onClick={() => setEditing(true)}>
-							{i18n._(EDIT_HOME)}
-						</Button>
-					)}
+					<div className={styles.headerActions}>
+						{saving && pinned !== '' && !editing && (
+							<Button
+								small
+								variant="secondary"
+								leftIcon={<ArrowClockwiseIcon size={14} weight="bold" />}
+								submitting={refreshing}
+								onClick={refreshNow}
+								data-flx="kitsulan.home.refresh"
+							>
+								{i18n._(REFRESH)}
+							</Button>
+						)}
+						{HomeStore.isAdmin && !editing && (
+							<Button small variant="secondary" onClick={() => setEditing(true)}>
+								{i18n._(EDIT_HOME)}
+							</Button>
+						)}
+					</div>
 				</header>
 				{HomeStore.isAdmin && !editing && HomeStore.description === '' && (
 					<div className={styles.reminder}>

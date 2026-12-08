@@ -32,6 +32,7 @@ import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gate
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
 import {hasFiles} from '@app/kitsulan/gateway/translate/Message';
 import {CallTranslator} from '@app/kitsulan/gateway/translate/Calls';
+import {refreshInstanceAfterReconnect} from '@app/kitsulan/traffic/InstanceRefresh';
 import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
 import {readyPayload, sessionIdOf} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings} from '@app/kitsulan/gateway/translate/Settings';
@@ -990,6 +991,8 @@ export class KitsulanGatewaySocket
 				this.cancelPlannedReconnect();
 				// Пропущенное за разрыв в журнале звонка — догнать (Ш7д).
 				CallE2EE.onReconnected();
+				// Экономия трафика (Р367): описание инстанса — после переподключения, а не раз в 5 минут.
+				refreshInstanceAfterReconnect();
 				this.setState(GatewayState.Connected);
 				this.emits.push(0, null, () => this.emit('resumed', {}));
 				this.pushDispatch({type: 'RESUMED', data: {}}, 0);
@@ -1031,6 +1034,8 @@ export class KitsulanGatewaySocket
 		CallE2EE.onReconnected();
 		// Сборка веб-клиента на сервере (Р279) — если страница открыта с этого сервера.
 		ClientUpdate.observeSynced(synced.clientBuild, this.servesPage());
+		// Экономия трафика (Р367): описание инстанса — после переподключения (первую сессию гасит предел частоты).
+		refreshInstanceAfterReconnect();
 		// Аватары и баннеры (Р22): билет на `kitsulan:instance` — до READY: Fluxer считает адреса один раз.
 		ProfileImages.start(this.rpc(), synced.profileImages);
 		this.sessionId = data.session_id;

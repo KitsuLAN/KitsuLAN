@@ -2739,6 +2739,11 @@ msgstr "A landscape image, at least 1920 by 1080 pixels."
 msgid "a minute"
 msgstr "a minute"
 
+#. What the data saver mode changes (KitsuLAN), item of a list.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "A new version of the app shows a banner and does not reload the page by itself, unless the update is urgent."
+msgstr "A new version of the app shows a banner and does not reload the page by itself, unless the update is urgent."
+
 #. Status line in the desktop update window when this version of the desktop app is too old to continue. A Download update button is shown below. {appName} is the desktop app name (typically Fluxer).
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "A new version of {appName} is required"
@@ -8341,6 +8346,11 @@ msgstr "Community at capacity"
 #: src/features/user/components/settings_utils/search_index/AdvancedSettingsIndex.ts
 msgid "Community badges"
 msgstr "Community badges"
+
+#. What the data saver mode changes (KitsuLAN), item of a list. "Refresh" is the button on the instance home page.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Community cards on the home page update when you press Refresh."
+msgstr "Community cards on the home page update when you press Refresh."
 
 #. Title in a modal shown before opening a community with a custom content warning.
 #: src/features/channel/components/MatureContentChannelGate.tsx
@@ -17525,6 +17535,11 @@ msgstr "Installing update {current} of {total}…"
 msgid "Instance"
 msgstr "Instance"
 
+#. What the data saver mode changes (KitsuLAN), item of a list.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Instance information is checked after reconnecting instead of every 5 minutes."
+msgstr "Instance information is checked after reconnecting instead of every 5 minutes."
+
 #. Setup wizard branding preview tab that shows how the instance appears in the account switcher and instance list.
 #: src/features/app/components/setup/SetupBrandingPreview.tsx
 msgid "Instance list"
@@ -23404,6 +23419,11 @@ msgstr "Other people can only see your current UTC offset when you choose to sha
 msgid "Other reaction…"
 msgstr "Other reaction…"
 
+#. What the data saver mode changes (KitsuLAN), item of a list. "Idle" is the away status.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Others do not see when you are typing, and your status does not switch to Idle by itself."
+msgstr "Others do not see when you are typing, and your status does not switch to Idle by itself."
+
 #. Settings search synonym. Used to match this term when the user types it in the settings search bar.
 #: src/features/user/components/settings_utils/section_registry/AccountSecuritySections.ts
 msgid "OTP"
@@ -25445,6 +25465,11 @@ msgstr "Reference copied."
 #: src/features/user/components/settings_utils/search_index/ChatSettingsIndex.ts
 msgid "Referral parameters"
 msgstr "Referral parameters"
+
+#. Button on the instance home page (KitsuLAN) in data saver mode: reloads the cards of pinned communities (members online, etc.).
+#: src/kitsulan/home/InstanceHome.tsx
+msgid "Refresh"
+msgstr "Refresh"
 
 #: src/features/voice/components/AudioSourcePickerLinux.tsx
 msgid "Refresh audio sources"
@@ -37489,6 +37514,11 @@ msgstr "When uploaded directly to {productName}"
 #: src/features/channel/components/friends/views/FriendsList.tsx
 msgid "Where we're going, we need more friends."
 msgstr "Where we're going, we need more friends."
+
+#. What the data saver mode changes (KitsuLAN), item of a list: usage statistics for suggestions are sent in batches.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Which channels, emoji, stickers and memes you use most is saved to your account every 10 minutes instead of right away."
+msgstr "Which channels, emoji, stickers and memes you use most is saved to your account every 10 minutes instead of right away."
 
 #. Heading of the communities step in the data-request carousel modal.
 #: src/features/user/components/modals/tabs/privacy_safety_tab/data_request_modal/DataRequestModal.tsx

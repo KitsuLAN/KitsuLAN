@@ -85,6 +85,30 @@ const NO_HOVER_PRELOAD = msg({
 	message: 'Hovering over channels, profiles and images loads nothing in advance.',
 	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
 });
+const NO_OWN_SIGNALS = msg({
+	message: 'Others do not see when you are typing, and your status does not switch to Idle by itself.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list. "Idle" is the away status.',
+});
+const USAGE_BATCHED = msg({
+	message:
+		'Which channels, emoji, stickers and memes you use most is saved to your account every 10 minutes instead of right away.',
+	comment:
+		'What the data saver mode changes (KitsuLAN), item of a list: usage statistics for suggestions are sent in batches.',
+});
+const INSTANCE_ON_RECONNECT = msg({
+	message: 'Instance information is checked after reconnecting instead of every 5 minutes.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
+});
+const HOME_BY_BUTTON = msg({
+	message: 'Community cards on the home page update when you press Refresh.',
+	comment:
+		'What the data saver mode changes (KitsuLAN), item of a list. "Refresh" is the button on the instance home page.',
+});
+const UPDATE_BANNER = msg({
+	message:
+		'A new version of the app shows a banner and does not reload the page by itself, unless the update is urgent.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
+});
 const BUTTON_ON = msg({
 	message: 'Data saver is on. Click to turn it off.',
 	comment: 'Tooltip of the data saver button next to the user settings button (KitsuLAN).',
@@ -154,6 +178,11 @@ const TrafficSaverTab = observer(function TrafficSaverTab() {
 					<li data-flx="kitsulan.traffic.change">{i18n._(TEXT_ON_REQUEST)}</li>
 					<li data-flx="kitsulan.traffic.change">{i18n._(STILL_IMAGES)}</li>
 					<li data-flx="kitsulan.traffic.change">{i18n._(NO_HOVER_PRELOAD)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(NO_OWN_SIGNALS)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(USAGE_BATCHED)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(INSTANCE_ON_RECONNECT)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(HOME_BY_BUTTON)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(UPDATE_BANNER)}</li>
 				</ul>
 			</SettingsSection>
 		</SettingsTabContainer>

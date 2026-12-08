@@ -5,12 +5,14 @@
 // серверы в оболочке раздают свои.
 //
 // Обычное обновление — полоса с кнопкой и перезагрузка сама, когда страница не на виду и человек не в
-// голосе; срочное (`kitsulan-admin clients-update --now`) — через 10 секунд, с отсчётом в полосе. Сама —
-// не больше раза на сборку: не взялась — остаётся полоса. В оболочке Tauri клиент лежит внутри
-// приложения: перезагрузка ничего не даст — полоса просит обновить приложение.
+// голосе (при экономии трафика — только полоса, Р367); срочное (`kitsulan-admin clients-update --now`) —
+// через 10 секунд, с отсчётом в полосе. Сама — не больше раза на сборку: не взялась — остаётся полоса.
+// В оболочке Tauri клиент лежит внутри приложения: перезагрузка ничего не даст — полоса просит обновить
+// приложение.
 
 import {getProtectedSessionStorage} from '@app/features/platform/state/ProtectedWebStorage';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import type {ClientUpdate as ClientUpdateEvent} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import {makeAutoObservable, runInAction} from 'mobx';
 
@@ -92,9 +94,10 @@ class ClientUpdate {
 		this.reloadIfAway();
 	}
 
-	// Обычное: страница не на виду и человек не в голосе — никого не прервёт.
+	// Обычное: страница не на виду и человек не в голосе — никого не прервёт. При экономии трафика (Р367) —
+	// только полоса: бандл заново — по кнопке.
 	private reloadIfAway(): void {
-		if (!this.outdated || document.visibilityState !== 'hidden' || VoiceRuntime.connected) return;
+		if (!this.outdated || PassiveMode.on || document.visibilityState !== 'hidden' || VoiceRuntime.connected) return;
 		this.reload();
 	}
 
