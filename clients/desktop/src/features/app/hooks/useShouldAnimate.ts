@@ -4,6 +4,7 @@ import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {useAnimatedMediaPlaybackAllowed} from '@app/features/app/hooks/useAnimatedMediaPlayback';
 import {useSaveData} from '@app/features/app/hooks/useSaveData';
 import UserSettings from '@app/features/user/state/UserSettings';
+import {useDataSaverOn} from '@app/kitsulan/traffic/MediaGate';
 import {StickerAnimationOptions} from '@fluxer/constants/src/UserConstants';
 
 export type ShouldAnimateKind =
@@ -86,6 +87,9 @@ export function useShouldAnimate({
 	isFocused = false,
 }: UseShouldAnimateOptions): boolean {
 	const saveData = useSaveData();
+	// KitsuLAN: экономия трафика — эмодзи, стикеры, аватары и значки неподвижны, как при просьбе браузера
+	// экономить; GIF сообщений и так ждут «Загрузить» — загруженный идёт по настройкам (Р367).
+	const dataSaver = useDataSaverOn();
 	const windowActive = useAnimatedMediaPlaybackAllowed({isAnimated});
 	const allowance = getKindAllowance(kind);
 	return resolveShouldAnimateDecision({
@@ -94,7 +98,7 @@ export function useShouldAnimate({
 		reducedMotion: Accessibility.useReducedMotion,
 		keptUnderReducedMotion: isKeptUnderReducedMotion(kind),
 		isInteracting: isHovering || isFocused,
-		saveData,
+		saveData: saveData || (dataSaver && kind !== 'gif'),
 		windowActive,
 	});
 }

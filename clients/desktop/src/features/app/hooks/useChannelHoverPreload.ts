@@ -5,6 +5,7 @@ import type {Guild} from '@app/features/guild/models/Guild';
 import {ensureMembersForMessages} from '@app/features/messaging/commands/MessageCommands';
 import Messages from '@app/features/messaging/state/MessagingMessages';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {useCallback, useEffect, useRef} from 'react';
 
@@ -58,7 +59,8 @@ export function useChannelHoverPreload({channel, guild = null, enabled = true}: 
 		}
 	}, [cancelChannelPreload, channel, enabled, guild]);
 	const scheduleChannelPreload = useCallback(() => {
-		if (!enabled || !channel || typeof window === 'undefined') {
+		// KitsuLAN: экономия трафика — по наведению ничего не грузить, по нажатию — как прежде (Р367).
+		if (!enabled || !channel || typeof window === 'undefined' || PassiveMode.on) {
 			return;
 		}
 		cancelChannelPreload();

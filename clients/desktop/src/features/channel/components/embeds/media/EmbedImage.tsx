@@ -32,6 +32,7 @@ import * as MediaViewerCommands from '@app/features/ui/commands/MediaViewerComma
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import type {MediaViewerItem} from '@app/features/ui/state/MediaViewer';
 import {createCalculator} from '@app/features/ui/utils/DimensionUtils';
+import {MediaGateOverlay, mediaHeld} from '@app/kitsulan/traffic/MediaGate';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -332,7 +333,8 @@ export const EmbedImage: FC<EmbedImageProps> = observer(
 			enabled: !shouldBlur,
 		});
 		const {ref: visibilityRef, isNearViewport} = useNearViewport<HTMLDivElement>({rememberKey: effectiveSrc});
-		const shouldLoadMedia = isNearViewport && !shouldBlur;
+		// KitsuLAN: экономия трафика — картинка по «Загрузить» (Р367).
+		const shouldLoadMedia = isNearViewport && !shouldBlur && !mediaHeld(src);
 		const staticImageSrc = animated && !src.startsWith('blob:') ? staticPreviewSrc : effectiveSrc;
 		const animatedImageSource =
 			animated && !src.startsWith('blob:') && shouldAnimateImage && shouldLoadMedia && effectiveSrc === src ? src : '';
@@ -611,6 +613,8 @@ export const EmbedImage: FC<EmbedImageProps> = observer(
 								onPopoutToggle={messageViewContext?.onPopoutToggle}
 								data-flx="channel.embeds.media.embed-image.alt-text-badge"
 							/>
+							{/* KitsuLAN: заглушка экономии трафика (Р367). */}
+							<MediaGateOverlay src={src} />
 						</MediaContainer>
 					</div>
 				</div>

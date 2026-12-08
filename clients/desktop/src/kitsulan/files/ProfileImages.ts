@@ -9,6 +9,7 @@
 // (Р289) — `rememberPublic`. Паспорт билета клиент меняет у узла на короткий ключ (Р366): билет `Synced`
 // — с паспортом до ответа узла (узел принимает и его), продлённый — уже с ключом.
 
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import type {KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {passParam} from '@kitsulan/files/src/KitsunebiUrl';
 import {addressPass, exchangeNodeKey} from '@kitsulan/files/src/NodeKey';
@@ -63,6 +64,9 @@ class ProfileImages {
 			params.set('width', String(size));
 			params.set('height', String(size));
 		}
+		// Экономия трафика (Р367): GIF-аватар — неподвижный первый кадр той же ступени (Р292); у
+		// неподвижной картинки параметр ни на что не влияет.
+		if (PassiveMode.on) params.set('still', '1');
 		return `${ticket.blobUrl}/${hash}?${params}`;
 	}
 

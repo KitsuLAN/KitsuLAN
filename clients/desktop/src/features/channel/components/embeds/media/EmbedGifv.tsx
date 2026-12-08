@@ -45,6 +45,7 @@ import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuComma
 import * as MediaViewerCommands from '@app/features/ui/commands/MediaViewerCommands';
 import MediaViewer, {type MediaViewerItem} from '@app/features/ui/state/MediaViewer';
 import {createCalculator} from '@app/features/ui/utils/DimensionUtils';
+import {MediaGateOverlay, mediaHeld} from '@app/kitsulan/traffic/MediaGate';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {clsx} from 'clsx';
@@ -554,6 +555,8 @@ const GifEmbedShell = observer(
 					onPopoutToggle={messageViewContext?.onPopoutToggle}
 					data-flx="channel.embeds.media.embed-gifv.embed-gif.alt-text-badge"
 				/>
+				{/* KitsuLAN: заглушка экономии трафика (Р367). */}
+				<MediaGateOverlay src={proxyURL} />
 			</MediaContainer>
 		);
 	},
@@ -605,13 +608,15 @@ export const EmbedGifv: FC<
 		} = useMatureMedia(nsfw, channelId);
 		const {
 			ref: visibilityRef,
-			loadMedia: shouldLoadMedia,
+			loadMedia: viewportLoadMedia,
 			animate: shouldAnimate,
 		} = useGifViewportGate<HTMLDivElement>({
 			element: containerElement,
 			rememberKey: videoProxyURL,
 			shouldBlur,
 		});
+		// KitsuLAN: экономия трафика — GIF по «Загрузить» (Р367).
+		const shouldLoadMedia = viewportLoadMedia && !mediaHeld(videoProxyURL);
 		const setContainerRef = useCallback(
 			(node: HTMLDivElement | null) => {
 				setContainerElement(node);
@@ -847,13 +852,15 @@ export const EmbedGif: FC<
 		} = useMatureMedia(nsfw, channelId);
 		const {
 			ref: visibilityRef,
-			loadMedia: shouldLoadMedia,
+			loadMedia: viewportLoadMedia,
 			animate: shouldAnimate,
 		} = useGifViewportGate<HTMLDivElement>({
 			element: containerElement,
 			rememberKey: proxyURL,
 			shouldBlur,
 		});
+		// KitsuLAN: экономия трафика — GIF по «Загрузить» (Р367).
+		const shouldLoadMedia = viewportLoadMedia && !mediaHeld(proxyURL);
 		const setContainerRef = useCallback(
 			(node: HTMLDivElement | null) => {
 				setContainerElement(node);

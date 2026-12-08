@@ -17,6 +17,7 @@ import {
 import {decodeThumbHashDataURL} from '@app/features/messaging/utils/ThumbHashUtils';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {createCalculator, mediaAspectRatioValue} from '@app/features/ui/utils/DimensionUtils';
+import {MediaGateOverlay, mediaHeld} from '@app/kitsulan/traffic/MediaGate';
 import type {MessageEmbed} from '@fluxer/schema/src/domains/message/EmbedSchemas';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -155,7 +156,9 @@ export const EmbedYouTube: FC<EmbedYouTubeProps> = observer(({embed, width = YOU
 	const embedId = useId();
 	const hasInteracted = ActiveIframeEmbed.isActive(embedId);
 	const posterSrc = embed.thumbnail?.proxy_url || '';
-	const {ref: visibilityRef, isNearViewport} = useNearViewport<HTMLDivElement>({rememberKey: posterSrc});
+	const {ref: visibilityRef, isNearViewport: nearViewport} = useNearViewport<HTMLDivElement>({rememberKey: posterSrc});
+	// KitsuLAN: экономия трафика — обложка по «Загрузить» (Р367).
+	const isNearViewport = nearViewport && !mediaHeld(posterSrc);
 	const [posterCacheAtMount] = useState(() => ({src: posterSrc, cached: isPosterCached(posterSrc)}));
 	const posterCachedOnMount = posterCacheAtMount.src === posterSrc && posterCacheAtMount.cached;
 	const [loadedPosterSrc, setLoadedPosterSrc] = useState<string | null>(() => {
@@ -225,6 +228,8 @@ export const EmbedYouTube: FC<EmbedYouTubeProps> = observer(({embed, width = YOU
 					width: remFromPx(dimensions.width),
 					aspectRatio,
 					maxWidth: '100%',
+					// KitsuLAN: опора заглушки экономии трафика (Р367).
+					position: 'relative',
 				}}
 				data-flx="channel.embeds.media.embed-you-tube.container"
 			>
@@ -238,6 +243,8 @@ export const EmbedYouTube: FC<EmbedYouTubeProps> = observer(({embed, width = YOU
 					onOpenInNewTab={handleOpenInNewTab}
 					data-flx="channel.embeds.media.embed-you-tube.thumbnail"
 				/>
+				{/* KitsuLAN: заглушка экономии трафика (Р367). */}
+				<MediaGateOverlay src={posterSrc} corner={true} />
 			</div>
 		);
 	}

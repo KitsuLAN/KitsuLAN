@@ -11,6 +11,7 @@ import {formatAttachmentDate, getEarliestAttachmentExpiry} from '@app/features/m
 import {getMosaicMediaDimensions} from '@app/features/messaging/utils/MediaDimensionConfig';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import styles from '@app/features/theme/styles/AttachmentMosaic.module.css';
+import {MediaGateSize} from '@app/kitsulan/traffic/MediaGate';
 import {MessageAttachmentFlags} from '@fluxer/constants/src/ChannelConstants';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
@@ -113,15 +114,18 @@ const AttachmentMosaicComponent: FC<AttachmentMosaicProps> = observer(
 					data-flx="channel.embeds.attachments.attachment-mosaic.attachment-mosaic-component.mosaic-container"
 				>
 					{mediaAttachments.length === 1 ? (
-						<AttachmentSingleMedia
-							attachment={mediaAttachments[0]}
-							message={message}
-							mediaAttachments={mediaAttachments}
-							isPreview={isPreview}
-							snapshotIndex={snapshotIndex}
-							onDelete={onDelete}
-							data-flx="channel.embeds.attachments.attachment-mosaic.attachment-mosaic-component.attachment-single-media"
-						/>
+						// KitsuLAN: размер файла — заглушке экономии трафика (Р367).
+						<MediaGateSize.Provider value={mediaAttachments[0].size}>
+							<AttachmentSingleMedia
+								attachment={mediaAttachments[0]}
+								message={message}
+								mediaAttachments={mediaAttachments}
+								isPreview={isPreview}
+								snapshotIndex={snapshotIndex}
+								onDelete={onDelete}
+								data-flx="channel.embeds.attachments.attachment-mosaic.attachment-mosaic-component.attachment-single-media"
+							/>
+						</MediaGateSize.Provider>
 					) : (
 						<AttachmentLayoutGrid
 							attachments={mediaAttachments}

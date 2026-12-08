@@ -68,6 +68,23 @@ const TYPING_ONLY_OPEN = msg({
 	message: 'Who is typing shows only in open channels.',
 	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
 });
+const MEDIA_ON_REQUEST = msg({
+	message: 'Images, videos, GIFs and link previews show a placeholder with the file size and load when you press Load.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list. "Load" is the button on the placeholder.',
+});
+const TEXT_ON_REQUEST = msg({
+	message: 'Text file previews load when you press Show preview.',
+	comment:
+		'What the data saver mode changes (KitsuLAN), item of a list. "Show preview" is the button on a text file attachment.',
+});
+const STILL_IMAGES = msg({
+	message: 'Animated avatars, emoji and stickers stay still.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
+});
+const NO_HOVER_PRELOAD = msg({
+	message: 'Hovering over channels, profiles and images loads nothing in advance.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
+});
 const BUTTON_ON = msg({
 	message: 'Data saver is on. Click to turn it off.',
 	comment: 'Tooltip of the data saver button next to the user settings button (KitsuLAN).',
@@ -133,6 +150,10 @@ const TrafficSaverTab = observer(function TrafficSaverTab() {
 					<li data-flx="kitsulan.traffic.change">{i18n._(CHANNEL_HEADS)}</li>
 					<li data-flx="kitsulan.traffic.change">{i18n._(STILL_FULL)}</li>
 					<li data-flx="kitsulan.traffic.change">{i18n._(TYPING_ONLY_OPEN)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(MEDIA_ON_REQUEST)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(TEXT_ON_REQUEST)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(STILL_IMAGES)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(NO_HOVER_PRELOAD)}</li>
 				</ul>
 			</SettingsSection>
 		</SettingsTabContainer>
