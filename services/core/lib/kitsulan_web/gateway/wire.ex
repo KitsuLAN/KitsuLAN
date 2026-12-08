@@ -619,6 +619,14 @@ defmodule KitsulanWeb.Gateway.Wire do
      }}
   end
 
+  @doc "Головы каналов вне фокуса в пассивном режиме (Р367): `[{guild_id, ChannelState}]`."
+  def channel_heads(heads) do
+    {:channel_heads,
+     %GW.ChannelHeads{
+       heads: for({guild_id, head} <- heads, do: Proto.channel_state(head, guild_id))
+     }}
+  end
+
   def guild_counts(guild_id, members, online) do
     {:guild_counts_updated,
      %GW.GuildCountsUpdated{guild_id: guild_id, member_count: members, online_count: online}}

@@ -139,6 +139,8 @@ defmodule Kitsulan.Gateway.V1.ClientFrame do
     type: Kitsulan.Gateway.V1.SubscribeThreads,
     json_name: "subscribeThreads",
     oneof: 0
+
+  field :focus, 12, type: Kitsulan.Gateway.V1.Focus, oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ServerFrame do
@@ -219,6 +221,30 @@ defmodule Kitsulan.Gateway.V1.Sync do
   field :account_version, 5, type: :uint64, json_name: "accountVersion"
   field :guilds, 6, repeated: true, type: Kitsulan.Gateway.V1.GuildVersion
   field :instance_version, 7, type: :uint64, json_name: "instanceVersion"
+  field :passive, 8, type: :bool
+end
+
+defmodule Kitsulan.Gateway.V1.Focus do
+  @moduledoc """
+  Режим и фокус (Р367): каждый кадр заменяет прежний, режим переключается без переподключения.
+
+  В пассивном режиме сообщения, правки, удаления, реакции и закрепы каналов вне фокуса не приходят —
+  канал попадает в `ChannelHeads`. Целиком, как в обычном режиме, приходят: личные каналы; сообщения с
+  упоминанием получателя, любой роли или @everyone; каналы, где «все сообщения» выбраны явно (Р373:
+  первый явный уровень в цепочке ветка → канал → категория → сообщество → умолчание сообщества).
+  «Печатает…» — только каналов в фокусе. Присутствие — только тех, за кем клиент следит
+  (`WatchPresence`), и собеседников личных каналов. Счётчики и голос — открытого сообщества и того, где
+  голос самого получателя; при смене сообщества — текущие. Старое ядро кадр пропускает.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.Focus",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :passive, 1, type: :bool
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :channel_ids, 3, repeated: true, type: :fixed64, json_name: "channelIds"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildVersion do
@@ -934,6 +960,26 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.VoiceConnectionReserved,
     json_name: "voiceConnectionReserved",
     oneof: 0
+
+  field :channel_heads, 54,
+    type: Kitsulan.Gateway.V1.ChannelHeads,
+    json_name: "channelHeads",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.ChannelHeads do
+  @moduledoc """
+  Пассивный режим (`Focus`, Р367): каналы вне фокуса, где что-то изменилось с прошлого кадра, — их
+  головы на момент отправки. Канал с загруженной историей клиент догоняет по `pts` (`GetChannelChanges`).
+  Не чаще раза в 10 с; при смене фокуса и режима — сразу; без соединения — после `Resumed`.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ChannelHeads",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :heads, 1, repeated: true, type: Kitsulan.Message.V1.ChannelState
 end
 
 defmodule Kitsulan.Gateway.V1.ThreadCreated do

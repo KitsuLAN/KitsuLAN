@@ -147,6 +147,15 @@ defmodule Kitsulan.Messages.ReadStates do
           default_last_read: non_neg_integer()
         }
 
+  @doc "Головы каналов по id (`ChannelState`; нет строки — нет ключа): `Synced` и `ChannelHeads` (Р367)."
+  @spec heads([non_neg_integer()]) :: %{non_neg_integer() => ChannelState.t()}
+  def heads([]), do: %{}
+
+  def heads(ids) do
+    Repo.all(from s in ChannelState, where: s.channel_id in ^ids)
+    |> Map.new(&{&1.channel_id, &1})
+  end
+
   @doc """
   Прочитанное и непрочитанное многих каналов разом — для `Synced`: головы
   каналов, строки прочитанного и подсчёт — по запросу на всё, а не по два на
@@ -159,10 +168,7 @@ defmodule Kitsulan.Messages.ReadStates do
 
   def views(user_id, channels) do
     ids = Enum.map(channels, & &1.channel_id)
-
-    heads =
-      Repo.all(from s in ChannelState, where: s.channel_id in ^ids)
-      |> Map.new(&{&1.channel_id, &1})
+    heads = heads(ids)
 
     rows =
       Repo.all(from r in ReadState, where: r.user_id == ^user_id and r.channel_id in ^ids)

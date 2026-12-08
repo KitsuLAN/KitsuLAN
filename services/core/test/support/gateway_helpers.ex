@@ -173,7 +173,9 @@ defmodule KitsulanWeb.GatewayHelpers do
         end,
       instance_version: Map.get(known, :instance_version, 0),
       # `known.client` — что клиент говорит о себе (`ClientInfo`), например телефон.
-      client: Map.get(known, :client)
+      client: Map.get(known, :client),
+      # `known.passive` — пассивный режим с начала сессии (Р367).
+      passive: Map.get(known, :passive, false)
     }
 
     client = Client.send_frame(client, %GW.ClientFrame{kind: {:sync, sync}})

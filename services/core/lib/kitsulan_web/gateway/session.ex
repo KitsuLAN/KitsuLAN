@@ -17,6 +17,12 @@ defmodule KitsulanWeb.Gateway.Session do
     сказано (`presence_sent`): от двух общих гильдий статус приходит один
     раз. Без соединения «печатает…» пропадает, а изменившиеся статусы и
     счётчики копятся и уходят после `Resumed` — уже текущими.
+  * Пассивный режим (Р367, `Sync.passive` и `Focus`; решения — `Gateway.Passive`):
+    события о сообщениях каналов вне фокуса не идут и не лежат в буфере — канал
+    попадает в `ChannelHeads` (не чаще раза в `heads_interval_ms`); присутствие,
+    счётчики и голос, которые клиенту сейчас не нужны, копятся, как без
+    соединения, и уходят, когда станут нужны: смена фокуса или режима, слежка,
+    `Resumed`.
   """
 
   use GenServer, restart: :temporary
@@ -28,7 +34,7 @@ defmodule KitsulanWeb.Gateway.Session do
   alias Kitsulan.Guilds.Server, as: GuildServer
   alias Kitsulan.Messages
   alias Kitsulan.Messages.ReadStates
-  alias KitsulanWeb.Gateway.Wire
+  alias KitsulanWeb.Gateway.{Passive, Wire}
 
   @registry KitsulanWeb.Gateway.Registry
   @supervisor KitsulanWeb.Gateway.Supervisor
@@ -79,7 +85,17 @@ defmodule KitsulanWeb.Gateway.Session do
     voice_stale: MapSet.new(),
     # Звонки в личных каналах (Р283), чьи события ушли в никуда без соединения: после
     # `Resumed` — звонок заново или его конец.
-    calls_stale: MapSet.new()
+    calls_stale: MapSet.new(),
+    # Пассивный режим (Р367): режим, фокус и что нужно для решений.
+    passive: %Passive{},
+    # Каналы вне фокуса, где что-то изменилось: channel_id => guild_id; таймер кадра и когда ушёл
+    # прошлый (монотонные мс).
+    heads: %{},
+    heads_timer: nil,
+    heads_at: nil,
+    # Слежка за присутствием (`WatchPresence`): guild_id => user_id — в пассивном режиме присутствие
+    # только их и собеседников личных каналов.
+    watching: %{}
   ]
 
   # --- Входы для соединения ---
@@ -98,9 +114,9 @@ defmodule KitsulanWeb.Gateway.Session do
             guilds: %{non_neg_integer() => non_neg_integer()},
             instance_version: non_neg_integer()
           },
-          boolean()
+          %{optional(:mobile) => boolean(), optional(:passive) => boolean()}
         ) :: {:ok, pid(), binary()} | {:error, term()}
-  def start(user, device, connection, status, known, mobile \\ false) do
+  def start(user, device, connection, status, known, opts \\ %{}) do
     id = :crypto.strong_rand_bytes(16)
 
     args = %{
@@ -109,7 +125,8 @@ defmodule KitsulanWeb.Gateway.Session do
       device_id: device.id,
       connection: connection,
       status: status,
-      mobile: mobile
+      mobile: Map.get(opts, :mobile, false),
+      passive: Map.get(opts, :passive, false)
     }
 
     with {:ok, pid} <- DynamicSupervisor.start_child(@supervisor, {__MODULE__, args}) do
@@ -172,6 +189,10 @@ defmodule KitsulanWeb.Gateway.Session do
   """
   def voice(session, %{} = frame), do: GenServer.cast(session, {:voice, frame})
 
+  @doc "`Focus` (Р367): режим и фокус заменяют прежние."
+  def focus(session, passive, guild_id, channel_ids),
+    do: GenServer.cast(session, {:focus, passive, guild_id, channel_ids})
+
   @doc "`RequestMembers`: ответ — `MembersChunk` текущему соединению."
   def request_members(session, %{} = request),
     do: GenServer.cast(session, {:request_members, request})
@@ -205,7 +226,8 @@ defmodule KitsulanWeb.Gateway.Session do
        connection_ref: Process.monitor(args.connection),
        presence_ref: Process.monitor(Presence),
        status: args.status,
-       mobile: args.mobile
+       mobile: args.mobile,
+       passive: %Passive{on: args.passive}
      }}
   end
 
@@ -223,6 +245,10 @@ defmodule KitsulanWeb.Gateway.Session do
     # строкой новее версии и повторится, а не потеряется.
     account_version = Account.version(user_id)
 
+    # Уровни уведомлений — и для `Synced`, и для пассивного режима (Р373).
+    notifications = Settings.notification_settings(user_id)
+    state = %{state | passive: Passive.new(state.passive.on, notifications)}
+
     {snapshots, state} =
       Enum.flat_map_reduce(Guilds.member_guild_ids(user_id), state, fn guild_id, state ->
         case subscribe(state, guild_id) do
@@ -232,7 +258,12 @@ defmodule KitsulanWeb.Gateway.Session do
       end)
 
     direct = Kitsulan.Direct.list(user_id)
-    account = Map.put(personal(user_id, known.account_version, direct), :version, account_version)
+
+    account =
+      user_id
+      |> personal(known.account_version, direct, notifications)
+      |> Map.put(:version, account_version)
+
     guilds = Enum.map(snapshots, &{&1, structure_stale?(&1, known), lobby_stale?(&1, known)})
 
     # Головы и прочитанное всех видимых каналов и активных веток, где человек участник (Р360), —
@@ -309,8 +340,9 @@ defmodule KitsulanWeb.Gateway.Session do
       frames = for {seq, frame} <- :queue.to_list(state.buffer), seq > last_seq, do: frame
       :ok = Presence.set(state.user.id, self(), state.status, state.mobile, state.custom_status)
       {ephemeral, state} = flush_stale(state)
+      {heads, state} = heads_frames(state)
 
-      {:reply, {:ok, frames ++ ephemeral},
+      {:reply, {:ok, frames ++ ephemeral ++ heads},
        %{
          state
          | connection: connection,
@@ -345,7 +377,27 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   def handle_cast({:watch, guild_id, user_ids}, state) do
-    if Map.has_key?(state.guilds, guild_id), do: GuildServer.watch(guild_id, self(), user_ids)
+    if Map.has_key?(state.guilds, guild_id) do
+      GuildServer.watch(guild_id, self(), user_ids)
+
+      watching =
+        if user_ids == [],
+          do: Map.delete(state.watching, guild_id),
+          else: Map.put(state.watching, guild_id, MapSet.new(user_ids))
+
+      # В пассивном режиме статусы новых в слежке могли копиться (Р367).
+      {:noreply, push_stale(%{state | watching: watching})}
+    else
+      {:noreply, state}
+    end
+  end
+
+  # Режим и фокус (Р367): накопленное, что теперь нужно, и головы — сразу.
+  def handle_cast({:focus, on, guild_id, channel_ids}, state) do
+    state = %{state | passive: Passive.focus(state.passive, on, guild_id, channel_ids)}
+    state = push_stale(state)
+    {heads, state} = if state.connection, do: heads_frames(state), else: {[], state}
+    push(state, heads)
     {:noreply, state}
   end
 
@@ -459,19 +511,12 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   def handle_info({:guild_event, guild_id, event}, state) do
-    kinds = List.wrap(Wire.guild_event(event, guild_id, state.user.id))
+    state = %{state | passive: Passive.learn(state.passive, guild_id, event)}
 
-    # Собеседник вступил в гильдию или ушёл, сообщество запретило или разрешило личные сообщения (Р364) — могла
-    # смениться общая гильдия.
-    {state, updates} =
-      case event do
-        {:member_added, member, _user} -> refresh_direct(state, [member.user_id])
-        {:member_removed, user_id} -> refresh_direct(state, [user_id])
-        :direct_rules_changed -> refresh_direct(state, :all)
-        _ -> {state, []}
-      end
-
-    emit_all(state, kinds ++ updates)
+    case Passive.classify(state.passive, guild_id, event, state.user.id) do
+      {:head, channel_id} -> {:noreply, add_head(state, guild_id, channel_id)}
+      :full -> guild_event(state, guild_id, event)
+    end
   end
 
   # Ответы подписки на ветки (Р360) — мимолётные: после Resume клиент подписывается заново.
@@ -485,6 +530,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
   def handle_info({:guild_snapshot, guild_id, snapshot}, state) do
     state = voice_known(state, guild_id, snapshot.voice_states)
+    state = %{state | passive: Passive.snapshot(state.passive, snapshot)}
     emit(state, Wire.guild_created(Wire.guild_snapshot(snapshot)))
   end
 
@@ -534,8 +580,10 @@ defmodule KitsulanWeb.Gateway.Session do
     )
   end
 
-  def handle_info({:notification_settings_updated, setting}, state),
-    do: emit(state, Wire.notification_settings_updated(setting))
+  def handle_info({:notification_settings_updated, setting}, state) do
+    state = %{state | passive: Passive.setting(state.passive, setting)}
+    emit(state, Wire.notification_settings_updated(setting))
+  end
 
   # Блокировка с этого или другого устройства — только тому, кто блокирует.
   # Профиль изменился (Kitsulan.Profiles) — от процессов гильдий и PubSub `user:<id>`.
@@ -623,19 +671,22 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_info({:presence, user_id, _status}, %{connection: nil} = state),
     do: {:noreply, %{state | presence_stale: MapSet.put(state.presence_stale, user_id)}}
 
+  # В пассивном режиме ненужное сейчас — копится, как без соединения (Р367).
   def handle_info({:presence, user_id, _status}, state) do
-    case presence_change(state, user_id) do
-      nil ->
-        {:noreply, state}
-
-      {frame_kind, sent} ->
-        ephemeral(state, frame_kind)
-        {:noreply, %{state | presence_sent: sent}}
+    with true <- presence?(state, user_id),
+         {frame_kind, sent} <- presence_change(state, user_id) do
+      ephemeral(state, frame_kind)
+      {:noreply, %{state | presence_sent: sent}}
+    else
+      false -> {:noreply, %{state | presence_stale: MapSet.put(state.presence_stale, user_id)}}
+      nil -> {:noreply, state}
     end
   end
 
   def handle_info({:typing, guild_id, channel_id, user_id, ttl_ms}, state) do
-    ephemeral(state, Wire.typing_started(guild_id, channel_id, user_id, ttl_ms))
+    if Passive.typing?(state.passive, channel_id),
+      do: ephemeral(state, Wire.typing_started(guild_id, channel_id, user_id, ttl_ms))
+
     {:noreply, state}
   end
 
@@ -643,8 +694,12 @@ defmodule KitsulanWeb.Gateway.Session do
     do: {:noreply, put_in(state.counts_stale[guild_id], {members, online})}
 
   def handle_info({:guild_counts, guild_id, members, online}, state) do
-    ephemeral(state, Wire.guild_counts(guild_id, members, online))
-    {:noreply, state}
+    if Passive.counts?(state.passive, guild_id) do
+      ephemeral(state, Wire.guild_counts(guild_id, members, online))
+      {:noreply, state}
+    else
+      {:noreply, put_in(state.counts_stale[guild_id], {members, online})}
+    end
   end
 
   def handle_info({:member_list, guild_id, _update}, %{connection: nil} = state),
@@ -663,9 +718,21 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, %{state | voice_stale: MapSet.put(state.voice_stale, view.guild_id)}}
   end
 
+  # В пассивном режиме голос чужого сообщества копится; стало нужно — его голос целиком.
   def handle_info({:voice_state, view}, state) do
-    ephemeral(state, Wire.voice_state_updated(view))
-    {:noreply, voice_seen(state, view)}
+    cond do
+      not voice?(state, view) ->
+        {:noreply, %{state | voice_stale: MapSet.put(state.voice_stale, view.guild_id)}}
+
+      MapSet.member?(state.voice_stale, view.guild_id) ->
+        {kinds, state} = voice_resync(state, [view.guild_id])
+        Enum.each(kinds, &ephemeral(state, &1))
+        {:noreply, state}
+
+      true ->
+        ephemeral(state, Wire.voice_state_updated(view))
+        {:noreply, voice_seen(state, view)}
+    end
   end
 
   def handle_info({:voice_server, info}, state) do
@@ -781,7 +848,31 @@ defmodule KitsulanWeb.Gateway.Session do
   def handle_info(:resume_expired, %{connection: nil} = state), do: {:stop, :normal, state}
   def handle_info(:resume_expired, state), do: {:noreply, state}
 
+  # Головы каналов (Р367): без соединения — ждут `Resumed`.
+  def handle_info(:heads, state) do
+    state = %{state | heads_timer: nil}
+    {heads, state} = if state.connection, do: heads_frames(state), else: {[], state}
+    push(state, heads)
+    {:noreply, state}
+  end
+
   # --- Внутреннее ---
+
+  defp guild_event(state, guild_id, event) do
+    kinds = List.wrap(Wire.guild_event(event, guild_id, state.user.id))
+
+    # Собеседник вступил в гильдию или ушёл, сообщество запретило или разрешило личные сообщения (Р364) — могла
+    # смениться общая гильдия.
+    {state, updates} =
+      case event do
+        {:member_added, member, _user} -> refresh_direct(state, [member.user_id])
+        {:member_removed, user_id} -> refresh_direct(state, [user_id])
+        :direct_rules_changed -> refresh_direct(state, :all)
+        _ -> {state, []}
+      end
+
+    emit_all(state, kinds ++ updates)
+  end
 
   # Структуру сообщества слать, если у клиента другая версия (Р86) или своё
   # участие изменилось позже присланной версии аккаунта: роли меняют, какие
@@ -800,7 +891,8 @@ defmodule KitsulanWeb.Gateway.Session do
       {:ok, guild_pid, snapshot} ->
         ref = Process.monitor(guild_pid)
         state = voice_known(state, guild_id, snapshot.voice_states)
-        {:ok, snapshot, %{state | guilds: Map.put(state.guilds, guild_id, ref)}}
+        passive = Passive.snapshot(state.passive, snapshot)
+        {:ok, snapshot, %{state | guilds: Map.put(state.guilds, guild_id, ref), passive: passive}}
 
       {:error, _} ->
         {:error, state}
@@ -816,7 +908,10 @@ defmodule KitsulanWeb.Gateway.Session do
         voice_stale: MapSet.delete(state.voice_stale, guild_id),
         member_lists: Map.delete(state.member_lists, guild_id),
         member_lists_missed: MapSet.delete(state.member_lists_missed, guild_id),
-        thread_subs: Map.delete(state.thread_subs, guild_id)
+        thread_subs: Map.delete(state.thread_subs, guild_id),
+        passive: Passive.forget(state.passive, guild_id),
+        heads: Map.reject(state.heads, fn {_channel, guild} -> guild == guild_id end),
+        watching: Map.delete(state.watching, guild_id)
     }
 
     case Map.pop(state.guilds, guild_id) do
@@ -831,14 +926,14 @@ defmodule KitsulanWeb.Gateway.Session do
 
   # Строки потока аккаунта новее `since` (Р87) и люди за ними — объект не
   # позже своего id (Р20). С нуля — всё; снятые блокировки тогда не нужны.
-  defp personal(user_id, since, direct) do
+  defp personal(user_id, since, direct, notifications) do
     blocks = Relationships.blocks_since(user_id, since)
     direct = Enum.filter(direct, &(&1.participant.version > since or since == 0))
     people = Enum.map(blocks, & &1.blocked_id) ++ Enum.map(direct, & &1.participant.peer_id)
     user_settings = Settings.user_settings(user_id)
 
     %{
-      notifications: Enum.filter(Settings.notification_settings(user_id), &(&1.version > since)),
+      notifications: Enum.filter(notifications, &(&1.version > since)),
       user_settings: if(since == 0 or user_settings.version > since, do: user_settings),
       blocks: blocks,
       direct: direct,
@@ -902,18 +997,28 @@ defmodule KitsulanWeb.Gateway.Session do
   defp remember(sent, user_id, {:offline, _mobile, _custom}), do: Map.delete(sent, user_id)
   defp remember(sent, user_id, presence), do: Map.put(sent, user_id, presence)
 
-  # Накопленное без соединения — кадрами после `Resumed`.
+  # Накопленное без соединения — кадрами после `Resumed`; в пассивном режиме — только то, что
+  # клиенту нужно сейчас, остальное копится дальше (Р367).
   defp flush_stale(state) do
+    {users, kept_users} = Enum.split_with(state.presence_stale, &presence?(state, &1))
+
     {presence, sent} =
-      Enum.flat_map_reduce(state.presence_stale, state.presence_sent, fn user_id, sent ->
+      Enum.flat_map_reduce(users, state.presence_sent, fn user_id, sent ->
         case presence_change(%{state | presence_sent: sent}, user_id) do
           nil -> {[], sent}
           {kind, sent} -> {[kind], sent}
         end
       end)
 
-    counts = for {guild_id, {m, o}} <- state.counts_stale, do: Wire.guild_counts(guild_id, m, o)
-    {voice, state} = voice_resync(state)
+    {counts, kept_counts} =
+      Map.split_with(state.counts_stale, fn {guild_id, _} ->
+        Passive.counts?(state.passive, guild_id)
+      end)
+
+    counts = for {guild_id, {m, o}} <- counts, do: Wire.guild_counts(guild_id, m, o)
+    own = own_voice(state)
+    voice_guilds = Enum.filter(state.voice_stale, &Passive.voice?(state.passive, &1, own))
+    {voice, state} = voice_resync(state, voice_guilds)
     calls = calls_resync(state)
 
     frames =
@@ -923,10 +1028,75 @@ defmodule KitsulanWeb.Gateway.Session do
      %{
        state
        | presence_sent: sent,
-         presence_stale: MapSet.new(),
-         counts_stale: %{},
+         presence_stale: MapSet.new(kept_users),
+         counts_stale: kept_counts,
          calls_stale: MapSet.new()
      }}
+  end
+
+  # Накопленное, что теперь нужно, — соединению сразу.
+  defp push_stale(%{connection: nil} = state), do: state
+
+  defp push_stale(state) do
+    {frames, state} = flush_stale(state)
+    push(state, frames)
+    state
+  end
+
+  defp push(%{connection: nil}, _frames), do: :ok
+  defp push(state, frames), do: Enum.each(frames, &send(state.connection, {:push, &1}))
+
+  # Присутствие нужно клиенту сейчас: не пассивный режим, сам, слежка или собеседник личного канала.
+  defp presence?(%{passive: %{on: false}}, _user_id), do: true
+
+  defp presence?(state, user_id) do
+    user_id == state.user.id or
+      Enum.any?(state.watching, fn {_guild, users} -> MapSet.member?(users, user_id) end) or
+      Enum.any?(state.direct, fn {_channel, entry} -> entry.peer_id == user_id end)
+  end
+
+  # Голос нужен клиенту сейчас: свой — всегда, чужой — по режиму (Р367).
+  defp voice?(state, view),
+    do:
+      view.user_id == state.user.id or
+        Passive.voice?(state.passive, view.guild_id, own_voice(state))
+
+  # Сообщества, где голос самого получателя.
+  defp own_voice(state) do
+    user_id = state.user.id
+    for {_id, {guild_id, ^user_id}} <- state.voice_sent, into: MapSet.new(), do: guild_id
+  end
+
+  # --- Головы каналов (Р367) ---
+
+  defp add_head(state, guild_id, channel_id) do
+    state = %{state | heads: Map.put(state.heads, channel_id, guild_id)}
+
+    if state.heads_timer,
+      do: state,
+      else: %{state | heads_timer: Process.send_after(self(), :heads, heads_delay(state))}
+  end
+
+  # Не чаще раза в `heads_interval_ms`: после затишья — сразу.
+  defp heads_delay(%{heads_at: nil}), do: 0
+
+  defp heads_delay(state),
+    do: max(0, state.heads_at + setting(:heads_interval_ms) - System.monotonic_time(:millisecond))
+
+  # Кадр голов на момент отправки: правки и удаления сдвигают голову назад — её знает только запись.
+  defp heads_frames(%{heads: heads} = state) when map_size(heads) == 0, do: {[], state}
+
+  defp heads_frames(state) do
+    rows = ReadStates.heads(Map.keys(state.heads))
+
+    heads =
+      for {channel_id, guild_id} <- Enum.sort(state.heads),
+          head = rows[channel_id],
+          head != nil,
+          do: {guild_id, head}
+
+    frame = Wire.encode(Wire.event(0, Wire.channel_heads(heads)))
+    {[frame], %{state | heads: %{}, heads_at: System.monotonic_time(:millisecond)}}
   end
 
   defp call_stale(state, channel_id),
@@ -956,11 +1126,12 @@ defmodule KitsulanWeb.Gateway.Session do
   defp voice_seen(state, view),
     do: put_in(state.voice_sent[view.connection_id], {view.guild_id, view.user_id})
 
-  # После `Resumed`: голос гильдий, чьи события пропали, — текущий, и уходы тех, кого клиент
-  # ещё считает в голосе.
-  defp voice_resync(state) do
-    Enum.flat_map_reduce(state.voice_stale, %{state | voice_stale: MapSet.new()}, fn guild_id,
-                                                                                     state ->
+  # После `Resumed` и в пассивном режиме, когда стало нужно: голос гильдий, чьи события пропали, —
+  # текущий, и уходы тех, кого клиент ещё считает в голосе.
+  defp voice_resync(state, guild_ids) do
+    state = %{state | voice_stale: MapSet.difference(state.voice_stale, MapSet.new(guild_ids))}
+
+    Enum.flat_map_reduce(guild_ids, state, fn guild_id, state ->
       current = GuildServer.voice_states(guild_id, state.user.id)
       ids = MapSet.new(current, & &1.connection_id)
 
@@ -1039,7 +1210,12 @@ defmodule KitsulanWeb.Gateway.Session do
     |> Keyword.get(
       key,
       Map.fetch!(
-        %{resume_window_ms: 120_000, max_buffer_events: 2_000, max_buffer_bytes: 4 * 1024 * 1024},
+        %{
+          resume_window_ms: 120_000,
+          max_buffer_events: 2_000,
+          max_buffer_bytes: 4 * 1024 * 1024,
+          heads_interval_ms: 10_000
+        },
         key
       )
     )

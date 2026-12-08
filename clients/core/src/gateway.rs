@@ -844,6 +844,8 @@ impl Gateway {
             account_version: known.account_version,
             guilds: known.guilds,
             instance_version: known.instance_version,
+            // Пассивный режим (Р367) — шаг 4.
+            passive: false,
         }));
     }
 
