@@ -591,6 +591,29 @@ defmodule KitsulanWeb.VoiceTest do
              call(conn, @guilds, "UpdateChannel", text, token: ctx.owner)
   end
 
+  test "без соединения: ушедший из голоса после Resumed приходит уходом", %{port: port} = ctx do
+    {fox, ready, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+
+    {owner, server, _} = enter(owner, ctx, ctx.voice, port)
+    {_fox, seen} = voice_state(fox)
+    assert {seen.state.user_id, seen.state.channel_id} == {ctx.owner_id, ctx.voice}
+
+    # Лиса без связи — хозяин вышел.
+    KitsulanWeb.GatewayClient.close(fox)
+    Process.sleep(100)
+    owner = join(owner, ctx, 0, server.connection_id)
+    {_owner, _} = voice_left(owner)
+
+    fox = KitsulanWeb.GatewayClient.connect(port)
+    {fox, %GW.ServerFrame{kind: {:hello, _}}} = KitsulanWeb.GatewayClient.recv(fox)
+    resume = %GW.Resume{token: ctx.user, session_id: ready.session_id, last_seq: 0}
+    fox = KitsulanWeb.GatewayClient.send_frame(fox, %GW.ClientFrame{kind: {:resume, resume}})
+
+    {_fox, left} = voice_left(fox)
+    assert {left.state.user_id, left.state.connection_id} == {ctx.owner_id, server.connection_id}
+  end
+
   test "вебхук с чужой подписью — 401", %{port: port} = ctx do
     response =
       Req.post!("http://127.0.0.1:#{port}/livekit/webhook",

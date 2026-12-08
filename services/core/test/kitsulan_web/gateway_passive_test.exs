@@ -296,5 +296,26 @@ defmodule KitsulanWeb.GatewayPassiveTest do
       assert [%{user_id: user_id}] = voice(events)
       assert user_id == ctx.owner_id
     end
+
+    test "свой голос с другого устройства без соединения — после Resumed и вне фокуса",
+         %{port: port} = ctx do
+      {fox, ready, _} = passive(port, ctx.user)
+      {fox, _} = drain(fox)
+      Client.close(fox)
+      Process.sleep(100)
+
+      {other, _, _} = sync(port, ctx.user)
+      {_other, connection_id} = enter(other, ctx, port)
+      Process.sleep(200)
+
+      fox = Client.connect(port)
+      {fox, %GW.ServerFrame{kind: {:hello, _}}} = Client.recv(fox)
+      resume = %GW.Resume{token: ctx.user, session_id: ready.session_id, last_seq: 0}
+      fox = Client.send_frame(fox, %GW.ClientFrame{kind: {:resume, resume}})
+
+      {_fox, events} = drain(fox)
+      assert [own] = voice(events)
+      assert {own.user_id, own.connection_id} == {ctx.user_id, connection_id}
+    end
   end
 end
