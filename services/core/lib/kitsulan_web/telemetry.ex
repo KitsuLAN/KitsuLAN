@@ -131,6 +131,24 @@ defmodule KitsulanWeb.Telemetry do
         tags: [:result],
         description: "Resume: ok, invalid_seq, invalid"
       ),
+      sum("kitsulan.gateway.frame_out.bytes",
+        tags: [:kind],
+        unit: :byte,
+        description: "Байты кадров шлюза клиентам, по видам (у события — вид события)"
+      ),
+      counter("kitsulan.gateway.frame_out.count",
+        tags: [:kind],
+        description: "Кадры шлюза клиентам, по видам"
+      ),
+      sum("kitsulan.gateway.frame_in.bytes",
+        tags: [:kind],
+        unit: :byte,
+        description: "Байты кадров клиентов шлюзу, по видам"
+      ),
+      counter("kitsulan.gateway.frame_in.count",
+        tags: [:kind],
+        description: "Кадры клиентов шлюзу, по видам"
+      ),
 
       # Процессы и голос
       last_value("kitsulan.processes.guilds", description: "Процессы сообществ"),

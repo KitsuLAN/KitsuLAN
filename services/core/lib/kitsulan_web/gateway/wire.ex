@@ -17,8 +17,25 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def protocol_version, do: @protocol_version
 
+  @doc """
+  Кадр сервера в байты. Байты по видам кадра (у события — вид события) — в телеметрию
+  `[:kitsulan, :gateway, :frame_out]` (Р367, замер трафика). Кадр кодируется раз на сессию, поэтому
+  счёт — отправленное: событие без соединения уходит из буфера при `Resume` уже закодированным.
+  """
   @spec encode(GW.ServerFrame.t()) :: binary()
-  def encode(frame), do: GW.ServerFrame.encode(frame)
+  def encode(frame) do
+    binary = GW.ServerFrame.encode(frame)
+
+    :telemetry.execute([:kitsulan, :gateway, :frame_out], %{bytes: byte_size(binary)}, %{
+      kind: frame_kind(frame)
+    })
+
+    binary
+  end
+
+  defp frame_kind(%GW.ServerFrame{kind: {:event, %GW.Event{kind: {kind, _}}}}), do: kind
+  defp frame_kind(%GW.ServerFrame{kind: {kind, _}}), do: kind
+  defp frame_kind(_frame), do: :unknown
 
   def hello(interval_ms) do
     info = Kitsulan.Instance.info()

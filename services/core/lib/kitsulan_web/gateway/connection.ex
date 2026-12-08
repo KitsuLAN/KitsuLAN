@@ -54,8 +54,12 @@ defmodule KitsulanWeb.Gateway.Connection do
   @impl true
   def handle_in({data, opcode: :binary}, state) do
     case decode(data) do
-      {:ok, %GW.ClientFrame{kind: kind}} -> handle_frame(kind, state)
-      :error -> close(4001, "кадр не разобрался", state)
+      {:ok, %GW.ClientFrame{kind: kind}} ->
+        received(kind, data)
+        handle_frame(kind, state)
+
+      :error ->
+        close(4001, "кадр не разобрался", state)
     end
   end
 
@@ -287,6 +291,12 @@ defmodule KitsulanWeb.Gateway.Connection do
   end
 
   # Число вне предела контракта — тоже неразобранный кадр (KitsulanWeb.NumberRange).
+  # Байты кадров клиента по видам — в телеметрию (Р367, замер трафика).
+  defp received(kind, data) do
+    name = if is_tuple(kind), do: elem(kind, 0), else: :unknown
+    :telemetry.execute([:kitsulan, :gateway, :frame_in], %{bytes: byte_size(data)}, %{kind: name})
+  end
+
   defp decode(data) do
     frame = GW.ClientFrame.decode(data)
     if NumberRange.check(frame) == :ok, do: {:ok, frame}, else: :error
