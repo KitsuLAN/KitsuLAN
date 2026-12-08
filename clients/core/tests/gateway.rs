@@ -956,7 +956,7 @@ fn missing_hello_drops_the_socket() {
 fn wake_checks_liveness() {
     let mut g = gateway();
     connect(&mut g, vec![]);
-    let out = g.handle(100, Input::Wake);
+    let out = g.handle(100, Input::Wake { network: true });
     assert!(matches!(
         sent(&out).as_slice(),
         [client_frame::Kind::Heartbeat(_)]
@@ -973,7 +973,7 @@ fn wake_checks_liveness() {
     );
     assert!(g.handle(2_100, Input::Timer(Timer::Wake)).is_empty());
     // Ответа нет — переподключение.
-    g.handle(3_000, Input::Wake);
+    g.handle(3_000, Input::Wake { network: true });
     assert!(
         g.handle(5_000, Input::Timer(Timer::Wake))
             .contains(&Output::Close { code: 4000 })
@@ -1805,7 +1805,7 @@ fn sent_spare(outputs: &[Output]) -> Vec<client_frame::Kind> {
 
 /// Смена сети: пульс по основному и сразу запасное; запасное открылось и прислало `Hello`.
 fn wake_with_spare(g: &mut Gateway, at: u64) -> Vec<Output> {
-    let out = g.handle(at, Input::Wake);
+    let out = g.handle(at, Input::Wake { network: true });
     assert!(out.contains(&Output::OpenSpare));
     assert!(out.contains(&Output::SetTimer {
         timer: Timer::Spare,
@@ -1819,14 +1819,17 @@ fn wake_with_spare(g: &mut Gateway, at: u64) -> Vec<Output> {
 fn wake_opens_a_spare_and_a_live_main_cancels_it() {
     let mut g = gateway();
     connect(&mut g, vec![]);
-    let out = g.handle(100, Input::Wake);
+    let out = g.handle(100, Input::Wake { network: true });
     assert!(matches!(
         sent(&out).as_slice(),
         [client_frame::Kind::Heartbeat(_)]
     ));
     assert!(out.contains(&Output::OpenSpare));
     // Вторая смена сети, пока запасное в пути, — второго запасного нет.
-    assert!(!g.handle(105, Input::Wake).contains(&Output::OpenSpare));
+    assert!(
+        !g.handle(105, Input::Wake { network: true })
+            .contains(&Output::OpenSpare)
+    );
     g.handle(110, Input::SpareOpened);
 
     // Основное ответило раньше `Hello` запасного — запасное не нужно.
@@ -1913,14 +1916,17 @@ fn spare_that_sent_resume_wins_even_if_main_answers() {
 fn main_dead_before_the_spare_is_ready_waits_for_it_without_a_pause() {
     let mut g = gateway();
     connect(&mut g, vec![]);
-    g.handle(100, Input::Wake);
+    g.handle(100, Input::Wake { network: true });
     // Основное молчит срок проверки — закрыть, но переподключением служит запасное.
     let out = g.handle(2_100, Input::Timer(Timer::Wake));
     assert!(out.contains(&Output::Close { code: 4000 }));
     assert_eq!(reconnect_delay(&out), None);
     assert_eq!(g.state(), State::Reconnecting);
     // Новая смена сети — не новое основное поверх запасного.
-    assert!(!g.handle(2_150, Input::Wake).contains(&Output::Open));
+    assert!(
+        !g.handle(2_150, Input::Wake { network: true })
+            .contains(&Output::Open)
+    );
 
     g.handle(2_200, Input::SpareOpened);
     assert_eq!(
@@ -1938,7 +1944,7 @@ fn failed_spare_leaves_the_decision_to_the_main_connection() {
     // Запасное закрылось до `Resume`, основное открыто — решит пульс основного.
     let mut g = gateway();
     connect(&mut g, vec![]);
-    g.handle(100, Input::Wake);
+    g.handle(100, Input::Wake { network: true });
     let out = g.handle(110, Input::SpareClosed);
     assert!(!out.contains(&Output::Close { code: 4000 }));
     assert_eq!(reconnect_delay(&out), None);
@@ -1949,7 +1955,7 @@ fn failed_spare_leaves_the_decision_to_the_main_connection() {
     // Основное уже закрыто, запасное не открылось в срок — обычное переподключение.
     let mut g = gateway();
     connect(&mut g, vec![]);
-    g.handle(100, Input::Wake);
+    g.handle(100, Input::Wake { network: true });
     g.handle(2_100, Input::Timer(Timer::Wake));
     let out = g.handle(15_100, Input::Timer(Timer::Spare));
     assert!(out.contains(&Output::CloseSpare { code: 1000 }));
@@ -1984,7 +1990,7 @@ fn failed_spare_leaves_the_decision_to_the_main_connection() {
 fn stop_and_fatal_close_the_spare() {
     let mut g = gateway();
     connect(&mut g, vec![]);
-    g.handle(100, Input::Wake);
+    g.handle(100, Input::Wake { network: true });
     assert!(
         g.handle(110, Input::Stop)
             .contains(&Output::CloseSpare { code: 1000 })
@@ -1992,7 +1998,7 @@ fn stop_and_fatal_close_the_spare() {
 
     let mut g = gateway();
     connect(&mut g, vec![]);
-    g.handle(100, Input::Wake);
+    g.handle(100, Input::Wake { network: true });
     let out = g.handle(110, Input::Closed { code: 4003 });
     assert!(out.contains(&Output::CloseSpare { code: 1000 }));
     assert!(out.contains(&Output::Emit(Event::Fatal { code: 4003 })));
@@ -2005,7 +2011,7 @@ fn no_spare_without_a_live_session() {
     g.handle(1, Input::Opened);
     g.handle(10, Input::Frame(hello()));
     // Идёт `Sync` — продолжать нечего, только проверка пульсом.
-    let out = g.handle(20, Input::Wake);
+    let out = g.handle(20, Input::Wake { network: true });
     assert!(!out.contains(&Output::OpenSpare));
     assert_eq!(sent(&out).len(), 1);
 }
@@ -2076,7 +2082,7 @@ fn traffic_counts_the_spare_socket_too() {
 
     let mut g = gateway();
     connect(&mut g, vec![]);
-    g.handle(100, Input::Wake);
+    g.handle(100, Input::Wake { network: true });
     g.handle(110, Input::SpareOpened);
     let out = g.handle(120, Input::SpareFrame(hello()));
     let resume = out
@@ -2098,4 +2104,293 @@ fn traffic_counts_the_spare_socket_too() {
             && kind == (FrameKind { frame: 2, event: 0 })
             && tally.bytes == resume as u64
     }));
+}
+
+// --- Пассивный режим (Р367) ---
+
+fn passive(channel_ids: Vec<u64>) -> Input {
+    Input::Focus(gw::Focus {
+        passive: true,
+        guild_id: 1,
+        channel_ids,
+    })
+}
+
+fn head(channel_id: u64, pts: u64) -> ChannelState {
+    ChannelState {
+        guild_id: 1,
+        channel_id,
+        pts,
+        last_message_id: pts,
+    }
+}
+
+fn channel_heads(heads: Vec<ChannelState>) -> Vec<u8> {
+    frame(
+        0,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::ChannelHeads(gw::ChannelHeads { heads })),
+        }),
+    )
+}
+
+fn focus_frames(outputs: &[Output]) -> Vec<gw::Focus> {
+    sent(outputs)
+        .into_iter()
+        .filter_map(|kind| match kind {
+            client_frame::Kind::Focus(focus) => Some(focus),
+            _ => None,
+        })
+        .collect()
+}
+
+fn fetches(outputs: &[Output]) -> Vec<Fetch> {
+    outputs
+        .iter()
+        .filter_map(|o| match o {
+            Output::FetchChanges(fetch) => Some(*fetch),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn passive_mode_goes_into_sync_and_focus_follows_synced() {
+    let mut g = gateway();
+    // До сессии — только режим и фокус, кадров нет.
+    assert!(g.handle(0, passive(vec![10])).is_empty());
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    let out = g.handle(10, Input::Frame(hello()));
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Sync(gw::Sync { passive: true, .. })]
+    ));
+
+    // Фокус у новой сессии пуст — кадр сразу после `Synced`.
+    let out = g.handle(20, Input::Frame(synced(1, vec![])));
+    let expected = gw::Focus {
+        passive: true,
+        guild_id: 1,
+        channel_ids: vec![10],
+    };
+    assert_eq!(focus_frames(&out), vec![expected]);
+
+    // Тот же фокус — не кадр; лишние каналы сверх 4 сервер не смотрит — ядро их не шлёт.
+    assert!(g.handle(30, passive(vec![10])).is_empty());
+    let out = g.handle(40, passive(vec![1, 2, 3, 4, 5, 6]));
+    assert_eq!(focus_frames(&out)[0].channel_ids, vec![1, 2, 3, 4]);
+
+    // Обычный режим — кадром; дальше фокус серверу не нужен.
+    let out = g.handle(50, Input::Focus(gw::Focus::default()));
+    assert_eq!(focus_frames(&out), vec![gw::Focus::default()]);
+    let normal = gw::Focus {
+        passive: false,
+        guild_id: 1,
+        channel_ids: vec![10],
+    };
+    assert!(focus_frames(&g.handle(60, Input::Focus(normal))).is_empty());
+}
+
+#[test]
+fn normal_mode_sends_no_focus() {
+    let mut g = gateway();
+    let focus = gw::Focus {
+        passive: false,
+        guild_id: 1,
+        channel_ids: vec![10],
+    };
+    g.handle(0, Input::Focus(focus.clone()));
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    let out = g.handle(10, Input::Frame(hello()));
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Sync(gw::Sync { passive: false, .. })]
+    ));
+    assert!(focus_frames(&g.handle(20, Input::Frame(synced(1, vec![])))).is_empty());
+    let other = gw::Focus {
+        channel_ids: vec![11],
+        ..focus
+    };
+    assert!(g.handle(30, Input::Focus(other)).is_empty());
+}
+
+#[test]
+fn focus_changed_offline_goes_after_resumed() {
+    let mut g = gateway();
+    g.handle(0, passive(vec![10]));
+    connect(&mut g, vec![]);
+    g.handle(30, Input::Closed { code: 1006 });
+    // Без связи — запомнить, не слать.
+    assert!(focus_frames(&g.handle(35, passive(vec![11]))).is_empty());
+    g.handle(40, Input::Timer(Timer::Reconnect));
+    g.handle(40, Input::Opened);
+    g.handle(50, Input::Frame(hello()));
+    let out = g.handle(60, Input::Frame(resumed()));
+    assert_eq!(focus_frames(&out)[0].channel_ids, vec![11]);
+
+    // Фокус не менялся — после `Resumed` кадра нет: сессия сервера его помнит.
+    g.handle(70, Input::Closed { code: 1006 });
+    g.handle(80, Input::Timer(Timer::Reconnect));
+    g.handle(80, Input::Opened);
+    g.handle(90, Input::Frame(hello()));
+    assert!(focus_frames(&g.handle(100, Input::Frame(resumed()))).is_empty());
+}
+
+#[test]
+fn heads_leave_loaded_channel_behind_until_it_is_opened() {
+    let mut g = gateway();
+    g.handle(0, passive(vec![10]));
+    connect(&mut g, vec![head(10, 0), head(11, 0), head(12, 0)]);
+    g.handle(
+        30,
+        Input::HistoryLoaded {
+            guild_id: 1,
+            channel_id: 10,
+            pts: 0,
+        },
+    );
+    g.handle(
+        30,
+        Input::HistoryLoaded {
+            guild_id: 1,
+            channel_id: 11,
+            pts: 0,
+        },
+    );
+
+    // Загруженный вне фокуса отстаёт, незагруженный принимает голову; кадр — интерфейсу.
+    let heads = channel_heads(vec![head(11, 3), head(12, 5)]);
+    let out = g.handle(40, Input::Frame(heads.clone()));
+    assert!(fetches(&out).is_empty());
+    assert_eq!(emitted_frames(&out), vec![heads]);
+
+    // Открыли — догонка с его `pts`; канал в фокусе с головой — сразу.
+    let open = |channel_id| Fetch {
+        guild_id: 1,
+        channel_id,
+        since_pts: 0,
+    };
+    assert_eq!(fetches(&g.handle(50, passive(vec![11]))), vec![open(11)]);
+    let out = g.handle(60, Input::Frame(channel_heads(vec![head(11, 4)])));
+    assert!(fetches(&out).is_empty());
+    g.handle(70, passive(vec![10]));
+    let out = g.handle(80, Input::Frame(channel_heads(vec![head(10, 2)])));
+    assert_eq!(fetches(&out), vec![open(10)]);
+}
+
+#[test]
+fn read_state_after_held_mention_waits_for_the_catch_up() {
+    let mut g = gateway();
+    g.handle(0, passive(vec![10]));
+    connect(&mut g, vec![head(10, 0), head(11, 0)]);
+    g.handle(
+        30,
+        Input::HistoryLoaded {
+            guild_id: 1,
+            channel_id: 11,
+            pts: 0,
+        },
+    );
+    // Канал вне фокуса отстал по голове; упоминание приходит целиком — пропуск, догонка.
+    g.handle(40, Input::Frame(channel_heads(vec![head(11, 3)])));
+    let mention = message_created(2, 11, 4);
+    let out = g.handle(50, Input::Frame(mention.clone()));
+    assert_eq!(
+        fetches(&out),
+        vec![Fetch {
+            guild_id: 1,
+            channel_id: 11,
+            since_pts: 0
+        }]
+    );
+    // Сервер следом шлёт прочитанное с упоминанием — ждёт догонку.
+    let read = frame(
+        3,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::ReadStateUpdated(gw::ReadStateUpdated {
+                read_state: Some(msg::ReadState {
+                    guild_id: 1,
+                    channel_id: 11,
+                    mention_count: 1,
+                    ..Default::default()
+                }),
+            })),
+        }),
+    );
+    assert!(emitted_frames(&g.handle(60, Input::Frame(read.clone()))).is_empty());
+    // Прочитанное другого канала не ждёт.
+    let other = frame(
+        4,
+        server_frame::Kind::Event(gw::Event {
+            kind: Some(event::Kind::ReadStateUpdated(gw::ReadStateUpdated {
+                read_state: Some(msg::ReadState {
+                    guild_id: 1,
+                    channel_id: 10,
+                    ..Default::default()
+                }),
+            })),
+        }),
+    );
+    assert_eq!(
+        emitted_frames(&g.handle(70, Input::Frame(other.clone()))),
+        vec![other]
+    );
+
+    let body = GetChannelChangesResponse {
+        result: Some(get_channel_changes_response::Result::Changes(
+            ChannelChanges {
+                pts: 4,
+                ..Default::default()
+            },
+        )),
+    }
+    .encode_to_vec();
+    let out = g.handle(
+        80,
+        Input::ChangesLoaded {
+            channel_id: 11,
+            body: body.clone(),
+        },
+    );
+    // Догонка с упоминанием, затем прочитанное; придержанное сообщение догонка покрыла.
+    assert_eq!(
+        out,
+        vec![
+            Output::Emit(Event::Changes {
+                guild_id: 1,
+                channel_id: 11,
+                body
+            }),
+            Output::Emit(Event::Frame(read)),
+        ]
+    );
+}
+
+#[test]
+fn passive_mode_opens_the_spare_only_on_network_change() {
+    let mut g = gateway();
+    g.handle(0, passive(vec![]));
+    connect(&mut g, vec![]);
+    // Возврат на экран — только пульс.
+    let out = g.handle(100, Input::Wake { network: false });
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [client_frame::Kind::Heartbeat(_)]
+    ));
+    assert!(!out.contains(&Output::OpenSpare));
+    g.handle(110, Input::Frame(heartbeat_ack()));
+    assert!(
+        g.handle(200, Input::Wake { network: true })
+            .contains(&Output::OpenSpare)
+    );
+
+    // Обычный режим — запасное и при возврате на экран (Р141).
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    assert!(
+        g.handle(100, Input::Wake { network: false })
+            .contains(&Output::OpenSpare)
+    );
 }

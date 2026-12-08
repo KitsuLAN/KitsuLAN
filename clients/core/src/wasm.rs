@@ -27,6 +27,7 @@ use web_sys::{
 use crate::channels::Fetch;
 use crate::gateway::{Config, Event, Gateway, Input, Output, State, Timer};
 use crate::proto::common::ClientInfo;
+use crate::proto::gateway::Focus;
 use crate::proto::message::GetChannelChangesRequest;
 use crate::traffic::Direction;
 
@@ -635,9 +636,19 @@ impl GatewayCore {
         self.driver.post(Input::Stop);
     }
 
-    /// Сеть сменилась или приложение вышло на экран.
-    pub fn wake(&self) {
-        self.driver.post(Input::Wake);
+    /// Сеть сменилась (`network`) или приложение вышло на экран.
+    pub fn wake(&self, network: bool) {
+        self.driver.post(Input::Wake { network });
+    }
+
+    /// Режим и фокус (Р367): пассивный ли режим, открытое сообщество (0 — личные или ничего) и каналы
+    /// (до 4). До `start` — режим первой сессии.
+    pub fn focus(&self, passive: bool, guild_id: u64, channel_ids: Vec<u64>) {
+        self.driver.post(Input::Focus(Focus {
+            passive,
+            guild_id,
+            channel_ids,
+        }));
     }
 
     /// Кадр интерфейса — байты `gateway.v1.ClientFrame`: «печатает…», присутствие, участники.

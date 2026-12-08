@@ -22,8 +22,9 @@ import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {showNewLogin} from '@app/kitsulan/auth/NewLoginNotice';
 import {DeferredEmits} from '@app/kitsulan/gateway/DeferredEmits';
 import {type CoreEvent, createGatewayCore, type GatewayCore} from '@app/kitsulan/gateway/GatewayCoreModule';
+import {gatewayFocus} from '@app/kitsulan/gateway/GatewayFocus';
 import {type TrafficRow, trafficRows} from '@app/kitsulan/gateway/GatewayTraffic';
-import {knownChannelMessages, replaceWithLatestPage} from '@app/kitsulan/gateway/MessageWindow';
+import {applyChannelHeads, knownChannelMessages, replaceWithLatestPage} from '@app/kitsulan/gateway/MessageWindow';
 import {SessionMirror} from '@app/kitsulan/gateway/SessionMirror';
 import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {channelChanges, latestPage} from '@app/kitsulan/gateway/translate/Changes';
@@ -68,12 +69,14 @@ import {
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {
+	type ChannelState,
 	type GetChannelChangesResponse,
 	GetChannelChangesResponseSchema,
 	type Message,
 } from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 import EventEmitter from 'eventemitter3';
+import {compareStructural, reaction} from 'mobx';
 
 export interface KitsulanGatewaySocketOptions {
 	readonly gatewayUrl: string;
@@ -234,6 +237,8 @@ export class KitsulanGatewaySocket
 	private readonly mirror = new SessionMirror(this.attachmentTickets);
 	private readonly emits: DeferredEmits;
 	private core: GatewayCore | null = null;
+	/** Снять слежение за фокусом (Р367): оно у каждого ядра своё. */
+	private unwatchFocus: (() => void) | null = null;
 	/** Мутации интерфейса без ответа сервера: id ядра → промис моста (Ш5.3г). */
 	private readonly mutations = new Map<
 		bigint,
@@ -289,7 +294,7 @@ export class KitsulanGatewaySocket
 
 	connect(): void {
 		if (this.core !== null || this.coreStarting) {
-			this.core?.wake();
+			this.core?.wake(false);
 			return;
 		}
 		this.cancelCoreStart();
@@ -304,7 +309,7 @@ export class KitsulanGatewaySocket
 	disconnect(code = 1000, reason = 'Client disconnecting', resumable = false): void {
 		this.log.info(`Disconnect requested: [${code}] ${reason}, resumable=${resumable}`);
 		if (resumable) {
-			this.core?.wake();
+			this.core?.wake(true);
 			return;
 		}
 		this.stopCore();
@@ -314,7 +319,7 @@ export class KitsulanGatewaySocket
 	simulateNetworkDisconnect(): void {
 		// Оборвать соединение снаружи ядро не даёт; ближе всего — проверка соединения.
 		this.log.warn('Simulated network disconnect is not supported by the client core; probing instead');
-		this.core?.wake();
+		this.core?.wake(true);
 	}
 
 	reset(shouldReconnect = true): void {
@@ -329,17 +334,19 @@ export class KitsulanGatewaySocket
 
 	handleNetworkStatusChange(online: boolean): void {
 		this.emits.push(0, null, () => this.emit('networkStatusChange', online));
-		if (online) this.core?.wake();
+		if (online) this.core?.wake(true);
 	}
 
+	/** Приложение вернулось на экран: в пассивном режиме ядро проверяет соединение без запасного сокета. */
 	probeAfterResume(_reason: string, _options?: {accelerateReconnect?: boolean}): void {
-		this.core?.wake();
+		this.core?.wake(false);
 	}
 
 	forceReconnectFromResume(reason: string): void {
-		// Ядро само опознаёт мёртвое соединение по пульсу после `wake`.
+		// Ядро само опознаёт мёртвое соединение по пульсу после `wake`; Fluxer считает его мёртвым —
+		// как при смене сети, с запасным сокетом (Р141).
 		this.log.debug(`Force reconnect requested: ${reason}`);
-		this.core?.wake();
+		this.core?.wake(true);
 	}
 
 	/** Токен для следующего ядра: у запущенного он свой с рождения. */
@@ -515,7 +522,8 @@ export class KitsulanGatewaySocket
 	/**
 	 * Из подписки Fluxer у ядра есть слежка за присутствием (`members`), список участников канала
 	 * (`member_list_channels`, Р76; построчно — по `member_list_ops`, Р372) и ветки (`threads`,
-	 * `thread_member_lists`, Р360). Остальное (фокус, `sync`) ядру не нужно.
+	 * `thread_member_lists`, Р360). Фокус ядро берёт не отсюда, а из выбранного канала и чатов рядом
+	 * (`GatewayFocus`, Р367); `sync` ему не нужен.
 	 */
 	updateGuildSubscriptions(params: {subscriptions: GatewayGuildSubscriptions}): void {
 		if (!this.isConnected()) return;
@@ -758,6 +766,8 @@ export class KitsulanGatewaySocket
 				}
 				this.coreStarting = false;
 				this.core = core;
+				// Режим первой сессии — до `start`: он уходит в `Sync`.
+				this.watchFocus(core);
 				core.start();
 			},
 			(error: unknown) => {
@@ -783,6 +793,8 @@ export class KitsulanGatewaySocket
 		this.cancelCoreStart();
 		const core = this.core;
 		this.core = null;
+		this.unwatchFocus?.();
+		this.unwatchFocus = null;
 		// Подписки помнило ядро; новое начнёт с чистого листа, Fluxer подпишется заново.
 		this.memberLists.clear();
 		this.threadSubs.clear();
@@ -795,6 +807,21 @@ export class KitsulanGatewaySocket
 			core.stop();
 			core.free();
 		}
+	}
+
+	/** Режим и фокус — ядру сразу и при каждой смене; одинаковый фокус ядро не пересылает. */
+	private watchFocus(core: GatewayCore): void {
+		this.unwatchFocus?.();
+		this.unwatchFocus = reaction(
+			gatewayFocus,
+			(focus) =>
+				core.focus(
+					focus.passive,
+					focus.guildId === null ? 0n : snowflake(focus.guildId),
+					BigUint64Array.from(focus.channelIds, snowflake),
+				),
+			{fireImmediately: true, equals: compareStructural},
+		);
 	}
 
 	private scheduleCoreStart(delayMs: number): void {
@@ -1025,6 +1052,12 @@ export class KitsulanGatewaySocket
 	}
 
 	private handleEvent(event: Event, byteSize: number): void {
+		// Пассивный режим (Р367): головы каналов вне фокуса — непрочитанное Fluxer. Догонять отставший
+		// канал ядро будет само, когда он войдёт в фокус.
+		if (event.kind.case === 'channelHeads') {
+			this.applyHeads(event.kind.value.heads, byteSize);
+			return;
+		}
 		// Журнал зашифрованного звонка (Ш7д) — не событие Fluxer.
 		if (event.kind.case === 'callChainUpdated') {
 			CallE2EE.onChainUpdated(event.kind.value);
@@ -1147,6 +1180,24 @@ export class KitsulanGatewaySocket
 				this.log.error('Не удалось применить догонку канала', error);
 				this.restartSession('догонка канала не применена');
 			}
+		});
+	}
+
+	/** Головы — по сообществам, в очереди событий за теми, что пришли раньше. */
+	private applyHeads(heads: ReadonlyArray<ChannelState>, byteSize: number): void {
+		const byGuild = new Map<string, Record<string, string>>();
+		for (const head of heads) {
+			if (head.guildId === 0n || head.lastMessageId === 0n) continue;
+			const guildId = id(head.guildId);
+			const channels = byGuild.get(guildId) ?? {};
+			channels[id(head.channelId)] = id(head.lastMessageId);
+			byGuild.set(guildId, channels);
+		}
+		if (byGuild.size === 0) return;
+		const generation = this.dispatchGeneration;
+		this.emits.push(byteSize, CATCH_UP_SCHEDULE, () => {
+			if (generation !== this.dispatchGeneration) return;
+			for (const [guildId, channels] of byGuild) applyChannelHeads(guildId, channels);
 		});
 	}
 
