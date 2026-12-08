@@ -313,11 +313,13 @@ fn synced_passes_totp_flag_to_the_interface() {
         server_frame::Kind::Synced(gw::Synced {
             session_id: b"session".to_vec(),
             totp_enabled: true,
-            passkeys: vec![kitsulan_client_core::proto::kitsulan::identity::v1::Credential {
-                credential_id: 9,
-                label: "Телефон".to_string(),
-                ..Default::default()
-            }],
+            passkeys: vec![
+                kitsulan_client_core::proto::kitsulan::identity::v1::Credential {
+                    credential_id: 9,
+                    label: "Телефон".to_string(),
+                    ..Default::default()
+                },
+            ],
             client_build: "abc123.1".to_string(),
             profile_images: Some(
                 kitsulan_client_core::proto::kitsulan::identity::v1::ProfileImagesTicket {
@@ -933,7 +935,11 @@ fn server_reconnect_waits_the_requested_delay() {
     let delay = reconnect_delay(&out).unwrap();
     assert!((4_000..=6_000).contains(&delay), "{delay}");
     // Интерфейс узнаёт, что обрыв плановый (Р354): кадр — ему.
-    assert!(out.iter().any(|o| matches!(o, Output::Emit(Event::Frame(_)))), "{out:?}");
+    assert!(
+        out.iter()
+            .any(|o| matches!(o, Output::Emit(Event::Frame(_)))),
+        "{out:?}"
+    );
 }
 
 #[test]
@@ -2000,4 +2006,94 @@ fn no_spare_without_a_live_session() {
     let out = g.handle(20, Input::Wake);
     assert!(!out.contains(&Output::OpenSpare));
     assert_eq!(sent(&out).len(), 1);
+}
+
+// --- Трафик по видам кадров (Р367) ---
+
+#[test]
+fn traffic_counts_frames_and_bytes_by_kind_both_ways() {
+    use kitsulan_client_core::traffic::{Direction, FrameKind, Tally};
+
+    let kind = |frame, event| FrameKind { frame, event };
+    let tally = |frames, bytes: usize| Tally {
+        frames,
+        bytes: bytes as u64,
+    };
+    let typing = ClientFrame {
+        kind: Some(client_frame::Kind::StartTyping(gw::StartTyping {
+            guild_id: 1,
+            channel_id: 7,
+        })),
+    }
+    .encode_to_vec();
+    let event = message_created(2, 7, 1);
+
+    let mut g = gateway();
+    let mut out = g.handle(0, Input::Start);
+    out.extend(g.handle(0, Input::Opened));
+    out.extend(g.handle(10, Input::Frame(hello())));
+    out.extend(g.handle(20, Input::Frame(synced(1, vec![]))));
+    out.extend(g.handle(30, Input::Frame(event.clone())));
+    // Повтор по `seq` шлюз отбросит, но байты пришли.
+    out.extend(g.handle(31, Input::Frame(event.clone())));
+    out.extend(g.handle(40, Input::Send(typing.clone())));
+    out.extend(g.handle(50, Input::Frame(heartbeat_ack())));
+    // Неразобранный кадр — вид 0.
+    out.extend(g.handle(60, Input::Frame(vec![0xff, 0xff])));
+
+    let sync = match out.iter().find(|o| matches!(o, Output::Send(_))) {
+        Some(Output::Send(bytes)) => bytes.len(),
+        _ => panic!("ждали Sync"),
+    };
+    assert!(matches!(
+        sent(&out).as_slice(),
+        [
+            client_frame::Kind::Sync(_),
+            client_frame::Kind::StartTyping(_)
+        ]
+    ));
+    let mut tallies: Vec<_> = g.traffic().tallies().collect();
+    tallies.sort_by_key(|&(direction, kind, _)| (direction, kind));
+    assert_eq!(
+        tallies,
+        vec![
+            (Direction::In, kind(0, 0), tally(1, 2)),
+            (Direction::In, kind(2, 0), tally(1, hello().len())),
+            (Direction::In, kind(3, 0), tally(1, heartbeat_ack().len())),
+            (Direction::In, kind(4, 0), tally(1, synced(1, vec![]).len())),
+            (Direction::In, kind(8, 13), tally(2, 2 * event.len())),
+            (Direction::Out, kind(1, 0), tally(1, sync)),
+            (Direction::Out, kind(5, 0), tally(1, typing.len())),
+        ]
+    );
+}
+
+#[test]
+fn traffic_counts_the_spare_socket_too() {
+    use kitsulan_client_core::traffic::{Direction, FrameKind};
+
+    let mut g = gateway();
+    connect(&mut g, vec![]);
+    g.handle(100, Input::Wake);
+    g.handle(110, Input::SpareOpened);
+    let out = g.handle(120, Input::SpareFrame(hello()));
+    let resume = out
+        .iter()
+        .find_map(|o| match o {
+            Output::SendSpare(bytes) => Some(bytes.len()),
+            _ => None,
+        })
+        .expect("Resume по запасному");
+    let tallies: Vec<_> = g.traffic().tallies().collect();
+    // `Hello` — по основному и по запасному; `Resume` — по запасному.
+    assert!(tallies.iter().any(|&(direction, kind, tally)| {
+        direction == Direction::In
+            && kind == (FrameKind { frame: 2, event: 0 })
+            && tally.frames == 2
+    }));
+    assert!(tallies.iter().any(|&(direction, kind, tally)| {
+        direction == Direction::Out
+            && kind == (FrameKind { frame: 2, event: 0 })
+            && tally.bytes == resume as u64
+    }));
 }

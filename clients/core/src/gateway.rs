@@ -29,6 +29,7 @@ use crate::proto::gateway::{
 use crate::proto::message::{AckReadRequest, GetChannelChangesResponse};
 use crate::rng::Rng;
 use crate::store::MemoryStore;
+use crate::traffic::Traffic;
 
 /// Версия протокола шлюза, которую понимает клиент.
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -258,6 +259,8 @@ pub struct Gateway {
     model: Model<MemoryStore>,
     /// Мутации без ответа сервера, по порядку отправки: id и готовый кадр (Ш5.3г).
     mutations: VecDeque<(u64, Vec<u8>)>,
+    /// Трафик шлюза по видам кадров (Р367).
+    traffic: Traffic,
     out: Vec<Output>,
 }
 
@@ -292,6 +295,7 @@ impl Gateway {
             channels: Channels::default(),
             model: Model::new(MemoryStore::default()),
             mutations: VecDeque::new(),
+            traffic: Traffic::default(),
             out: Vec::new(),
         }
     }
@@ -300,9 +304,17 @@ impl Gateway {
         self.state
     }
 
+    /// Пришедшие и отданные на отправку кадры с запуска — по видам.
+    pub fn traffic(&self) -> &Traffic {
+        &self.traffic
+    }
+
     /// Обработать вход; `now_ms` — настенные часы (§ 2.5: монотонные стоят во сне).
     pub fn handle(&mut self, now_ms: u64, input: Input) -> Vec<Output> {
         self.now = now_ms;
+        if let Input::Frame(bytes) | Input::SpareFrame(bytes) = &input {
+            self.traffic.received(bytes);
+        }
         match input {
             Input::Start => self.start(),
             Input::Stop => self.stop(),
@@ -338,7 +350,13 @@ impl Gateway {
                 }
             }
         }
-        std::mem::take(&mut self.out)
+        let out = std::mem::take(&mut self.out);
+        for output in &out {
+            if let Output::Send(bytes) | Output::SendSpare(bytes) = output {
+                self.traffic.sent(bytes);
+            }
+        }
+        out
     }
 
     // --- Жизненный цикл сокета ---

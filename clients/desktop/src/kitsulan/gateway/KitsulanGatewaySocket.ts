@@ -22,6 +22,7 @@ import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {showNewLogin} from '@app/kitsulan/auth/NewLoginNotice';
 import {DeferredEmits} from '@app/kitsulan/gateway/DeferredEmits';
 import {type CoreEvent, createGatewayCore, type GatewayCore} from '@app/kitsulan/gateway/GatewayCoreModule';
+import {type TrafficRow, trafficRows} from '@app/kitsulan/gateway/GatewayTraffic';
 import {knownChannelMessages, replaceWithLatestPage} from '@app/kitsulan/gateway/MessageWindow';
 import {SessionMirror} from '@app/kitsulan/gateway/SessionMirror';
 import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
@@ -397,6 +398,11 @@ export class KitsulanGatewaySocket
 
 	ackRead(channelId: bigint, messageId: bigint): void {
 		this.core?.ackRead(channelId, messageId);
+	}
+
+	/** Трафик шлюза по видам кадров с создания ядра сессии (Р367); без ядра — пусто. */
+	traffic(): Array<TrafficRow> {
+		return this.core === null ? [] : trafficRows(this.core.traffic());
 	}
 
 	mutate(kind: MutationKind, payload: Uint8Array): Promise<MutationResult> {
