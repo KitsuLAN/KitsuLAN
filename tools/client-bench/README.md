@@ -13,6 +13,11 @@
   сравнений «до/после» (`--css` — вариант стилей, `--compiler on|off` — проба React Compiler в сборке с
   `KITSULAN_REACT_COMPILER=1`). Каждый прогон начинается с низа канала. Вход `bench` — паролем из
   `test-accounts.md`, не печатается.
+- `traffic.mjs`, `traffic_bot.exs`, `traffic_report.exs` — замер трафика (Р367): `bench` в headless Chrome
+  открывает канал, бот 10 минут пишет, правит, удаляет, ставит реакции и печатает в шести каналах его
+  сообществ, потом окно листает канал. Записываются кадры шлюза с содержимым и ответы HTTP; разбор — виды
+  кадров, события открытого канала и остальных, вес `Synced`, сжатие deflate и zstd, сверка со счётчиком
+  ядра клиента (`__kitsulanPerf.traffic()`). `cdp.mjs` — общее для сценариев в Chrome.
 - Сценарии интерфейса — профилирующая сборка клиента (`KITSULAN_PROFILE=1`): `window.__kitsulanPerf`
   (`runAll`, `idle`, `typing`, `scroll`, `switchChannels`, `members`, `jumps`, `anchor` — прыжки прокрутки) и Ctrl+Alt+Shift+P. В приложении
   Tauri итог пишется в файл `KITSULAN_PERF_OUT` (`open --env KITSULAN_PERF_OUT=… KitsuLAN.app`).
@@ -22,12 +27,15 @@ python3 -I tools/client-bench/procs.py --match KitsuLAN.app/Contents/MacOS/kitsu
 python3 -I tools/client-bench/procs.py --match Discord.app/Contents/MacOS/Discord --seconds 300 --label discord
 python3 -I tools/client-bench/coldstart.py --app clients/target/release/bundle/macos/KitsuLAN.app --out <каталог>
 node tools/client-bench/headless.mjs --channel /channels/<сообщество>/<канал> --runs 3 --out <итог.json>
+node tools/client-bench/traffic.mjs --out <каталог> [--seconds 600] [--scroll 1000]
+(cd services/core && mix run --no-start ../../tools/client-bench/traffic_report.exs <каталог>)
 ```
 
-Профилирующий веб-клиент на стенде fresh (порт 3001, прокси к ядру `:4100`):
+Профилирующий веб-клиент на стенде fresh (порт 3001, прокси к ядру; предсжатие копий — только для `rspack build`,
+сервер разработки держит сборку в памяти):
 
 ```bash
-cd clients/desktop && KITSULAN_PROFILE=1 FLUXER_APP_DEV_PORT=3001 KITSULAN_CORE_URL=http://localhost:4100 KITSULAN_FILES_URL=http://localhost:4200 npx -y pnpm@11.27.0 exec rspack serve --mode production
+cd clients/desktop && KITSULAN_PROFILE=1 KITSULAN_NO_PRECOMPRESS=1 FLUXER_APP_DEV_PORT=3001 KITSULAN_CORE_URL=http://localhost:4120 KITSULAN_FILES_URL=http://localhost:4200 npx -y pnpm@11.27.0 exec rspack serve --mode production
 ```
 
 Приложение с профилированием — `KITSULAN_PROFILE=1 clients/tauri/build-app.sh` (отдельный `CARGO_TARGET_DIR`,
