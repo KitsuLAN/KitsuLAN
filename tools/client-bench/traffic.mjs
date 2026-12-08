@@ -10,10 +10,11 @@
 //     [--url http://localhost:3001] [--container kitsulan-fresh-core-1] [--label имя]
 //
 // В каталоге: `frames.jsonl` — кадры шлюза (`t` — мс от начала, `phase`, `dir`, `socket`, `data` —
-// base64), `http.jsonl` — ответы (адрес без запроса, длинные части пути — `:id`), `run.json` — фазы, итог
-// бота и счётчик ядра клиента (`__kitsulanPerf.traffic()`) по фазам. Кеш браузера в начале чистится — как
-// первый заход; вход сохраняется в профиле Chrome (`--profile`). Окно листает канал само: сценарий
-// `scroll` профилировщика в пробном прогоне после фазы бота историю не догрузил.
+// base64), `http.jsonl` — ответы (адрес без запроса, длинные части пути — `:id`; подсказка размера
+// картинки — `hint`), `run.json` — фазы, итог бота и счётчик ядра клиента (`__kitsulanPerf.traffic()`)
+// по фазам. Кеш браузера в начале чистится — как первый заход; вход сохраняется в профиле Chrome
+// (`--profile`). Окно листает канал само: сценарий `scroll` профилировщика в пробном прогоне после фазы
+// бота историю не догрузил.
 
 import {spawn} from 'node:child_process';
 import {mkdirSync, writeFileSync} from 'node:fs';
@@ -46,6 +47,13 @@ function parseArgs(argv) {
 	args.scroll = Number(args.scroll);
 	args.profile ??= join(dirname(args.out), 'chrome-profile-traffic');
 	return args;
+}
+
+/** Подсказка размера картинки из запроса (`width`, `height`, `still`) — без паспорта и прочего. */
+function sizeHint(url) {
+	const params = new URL(url).searchParams;
+	const hint = ['width', 'height', 'still'].filter((key) => params.has(key)).map((key) => `${key}=${params.get(key)}`);
+	return hint.length > 0 ? hint.join('&') : undefined;
 }
 
 /** Адрес без запроса и фрагмента; длинные и числовые части пути — `:id` (хеши, билеты, id). */
@@ -157,7 +165,14 @@ async function main() {
 				(sum, entry) => sum + (entry.bytes ? Buffer.from(entry.bytes, 'base64').length : 0),
 				0,
 			);
-			requests.set(requestId, {phase, type, url: pathClass(request.url), method: request.method, upload});
+			requests.set(requestId, {
+				phase,
+				type,
+				url: pathClass(request.url),
+				hint: sizeHint(request.url),
+				method: request.method,
+				upload,
+			});
 		});
 		cdp.on('Network.responseReceived', ({requestId, type, response}) => {
 			const request = requests.get(requestId);
