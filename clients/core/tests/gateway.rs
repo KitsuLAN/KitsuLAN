@@ -1583,6 +1583,8 @@ fn subscribe(guild_id: u64, channel_id: u64, ranges: &[(u32, u32)]) -> Vec<u8> {
                     .iter()
                     .map(|&(start, end)| gw::RowRange { start, end })
                     .collect(),
+                // Как у интерфейса (Р372): повтор после обрыва — те же байты, с признаком.
+                row_ops: true,
             },
         )),
     }

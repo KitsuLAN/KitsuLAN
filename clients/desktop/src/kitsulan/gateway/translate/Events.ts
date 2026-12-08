@@ -43,6 +43,7 @@ import {
 	type Event,
 	type MemberListGroup,
 	MemberListGroupKind,
+	type MemberListOp,
 	type MemberListRow,
 } from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import {type Channel, ChannelKind} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
@@ -76,6 +77,23 @@ function listItem(row: MemberListRow) {
 		}
 		default:
 			return null;
+	}
+}
+
+/**
+ * Операция по строке списка (Р372) → операция Fluxer. Вставленная строка вне окна приходит пустой —
+ * `{}`. Операция новее клиента — `UNKNOWN`: Fluxer отвергнет кадр и перезапросит окно целиком.
+ */
+function listOp(op: MemberListOp) {
+	switch (op.op.case) {
+		case 'insert':
+			return {op: 'INSERT', index: op.index, item: listItem(op.op.value) ?? {}};
+		case 'update':
+			return {op: 'UPDATE', index: op.index, item: listItem(op.op.value) ?? {}};
+		case 'delete':
+			return {op: 'DELETE', index: op.index};
+		default:
+			return {op: 'UNKNOWN', index: op.index};
 	}
 }
 
@@ -302,20 +320,30 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 
 		case 'memberListUpdate': {
 			const update = kind.value;
+			const list = {
+				guild_id: id(update.guildId),
+				id: id(update.listId),
+				channel_id: id(update.channelId),
+				member_count: update.memberCount,
+				online_count: update.onlineCount,
+				groups: update.groups.map(listGroup),
+			};
+			// Строку без участника (схема новее клиента) не выбросить: сдвинулись бы индексы.
+			const syncs = update.syncs.map((sync) => ({
+				op: 'SYNC',
+				range: [sync.range?.start ?? 0, sync.range?.end ?? 0] as [number, number],
+				items: sync.rows.map((row) => listItem(row) ?? {}),
+			}));
+			if (update.version === 0) return [dispatch('GUILD_MEMBER_LIST_UPDATE', {...list, ops: syncs})];
+			// Построчно (Р372): применяет и проверяет кадр `MemberListOrdered` Fluxer. Новые диапазоны
+			// (`syncs`) — после операций: они уже в итоговом виде.
 			return [
 				dispatch('GUILD_MEMBER_LIST_UPDATE', {
-					guild_id: id(update.guildId),
-					id: id(update.listId),
-					channel_id: id(update.channelId),
-					member_count: update.memberCount,
-					online_count: update.onlineCount,
-					groups: update.groups.map(listGroup),
-					// Строку без участника (схема новее клиента) не выбросить: сдвинулись бы индексы.
-					ops: update.syncs.map((sync) => ({
-						op: 'SYNC',
-						range: [sync.range?.start ?? 0, sync.range?.end ?? 0] as [number, number],
-						items: sync.rows.map((row) => listItem(row) ?? {}),
-					})),
+					...list,
+					version: update.version,
+					...(update.base !== undefined ? {base: update.base} : {}),
+					ranges: update.ranges.map((range) => [range.start, range.end]),
+					ops: [...update.ops.map(listOp), ...syncs],
 				}),
 			];
 		}

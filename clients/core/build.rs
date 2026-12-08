@@ -20,6 +20,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     opaque(&mut descriptors, "GuildSync", "lobby");
     opaque(&mut descriptors, "GuildSnapshot", "lobby");
     opaque(&mut descriptors, "GuildLobbyUpdated", "page");
+    // Список участников ядро не разбирает: операции по строкам (Р372) — интерфейсу байтами.
+    opaque(&mut descriptors, "MemberListUpdate", "ops");
     // Ветки (Р360): ядру нужны только головы их потоков и подписка — сами ветки и участники
     // идут интерфейсу байтами.
     for (message, field) in [
