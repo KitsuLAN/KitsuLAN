@@ -42,6 +42,7 @@ import {instanceFilesUrl} from '@app/kitsulan/instance/InstanceFiles';
 import {currentVoiceNodes} from '@app/kitsulan/instance/InstanceVoice';
 import {type NodeLatency, nodeLatencies} from '@app/kitsulan/voice/NodeLatency';
 import GuildHeirs from '@app/kitsulan/guild/GuildHeirs';
+import MemberRoster from '@app/kitsulan/guild/MemberRoster';
 import LobbyStore from '@app/kitsulan/lobby/LobbyStore';
 import ClientUpdate from '@app/kitsulan/update/ClientUpdate';
 import ProfileImages from '@app/kitsulan/files/ProfileImages';
@@ -978,6 +979,8 @@ export class KitsulanGatewaySocket
 		LobbyStore.applySynced(synced);
 		// Наследники сообществ (Р288) — тоже своё хранилище.
 		GuildHeirs.applySynced(synced);
+		// Состав сообществ — сигнал странице «Участники»: за время без связи могли вступить.
+		MemberRoster.applySynced();
 		// Зашифрованный звонок (Ш7д): команды этого инстанса; новая сессия — догнать журнал звонка.
 		CallE2EE.bind(this.rpc());
 		CallE2EE.onReconnected();
@@ -1092,6 +1095,7 @@ export class KitsulanGatewaySocket
 		HomeStore.applyEvent(event);
 		LobbyStore.applyEvent(event);
 		GuildHeirs.applyEvent(event);
+		MemberRoster.applyEvent(event);
 		for (const item of dispatches) this.pushDispatch(item, Math.ceil(byteSize / dispatches.length));
 	}
 
