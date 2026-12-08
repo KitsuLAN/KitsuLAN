@@ -652,9 +652,30 @@ defmodule KitsulanWeb.Gateway.Wire do
              range: %GW.RowRange{start: first, end: last},
              rows: Enum.map(rows, &list_row/1)
            }
-         end)
+         end),
+       # Построчно (Р372) — подписчику с `row_ops`.
+       version: Map.get(update, :version, 0),
+       base: Map.get(update, :base),
+       ops: Enum.map(Map.get(update, :ops, []), &list_op/1),
+       ranges:
+         for(
+           {first, last} <- Map.get(update, :ranges, []),
+           do: %GW.RowRange{start: first, end: last}
+         )
      }}
   end
+
+  # Вставка без строки — строка окну не нужна, только сдвиг.
+  defp list_op({:insert, index, nil}),
+    do: %GW.MemberListOp{index: index, op: {:insert, %GW.MemberListRow{}}}
+
+  defp list_op({:insert, index, row}),
+    do: %GW.MemberListOp{index: index, op: {:insert, list_row(row)}}
+
+  defp list_op({:update, index, row}),
+    do: %GW.MemberListOp{index: index, op: {:update, list_row(row)}}
+
+  defp list_op({:delete, index}), do: %GW.MemberListOp{index: index, op: {:delete, true}}
 
   defp list_row({:group, group, count}),
     do: %GW.MemberListRow{kind: {:group, list_group(group, count)}}

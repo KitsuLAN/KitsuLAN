@@ -158,9 +158,9 @@ defmodule KitsulanWeb.Gateway.Session do
   def watch(session, guild_id, user_ids),
     do: GenServer.cast(session, {:watch, guild_id, user_ids})
 
-  @doc "`SubscribeMemberList`: ответы — `MemberListUpdate`."
-  def subscribe_member_list(session, guild_id, channel_id, ranges),
-    do: GenServer.cast(session, {:member_list, guild_id, channel_id, ranges})
+  @doc "`SubscribeMemberList`: ответы — `MemberListUpdate`; `row_ops` — построчно (Р372)."
+  def subscribe_member_list(session, guild_id, channel_id, ranges, row_ops \\ false),
+    do: GenServer.cast(session, {:member_list, guild_id, channel_id, ranges, row_ops})
 
   @doc "`SubscribeThreads` (Р360): ответы — `ThreadListSync` и `ThreadMemberList`."
   def subscribe_threads(session, guild_id, active, thread_ids),
@@ -349,15 +349,15 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, state}
   end
 
-  def handle_cast({:member_list, guild_id, channel_id, ranges}, state) do
+  def handle_cast({:member_list, guild_id, channel_id, ranges, row_ops}, state) do
     if Map.has_key?(state.guilds, guild_id) do
       reset? = MapSet.member?(state.member_lists_missed, guild_id)
-      GuildServer.subscribe_member_list(guild_id, self(), channel_id, ranges, reset?)
+      GuildServer.subscribe_member_list(guild_id, self(), channel_id, ranges, reset?, row_ops)
 
       member_lists =
         if ranges == [],
           do: Map.delete(state.member_lists, guild_id),
-          else: Map.put(state.member_lists, guild_id, {channel_id, ranges})
+          else: Map.put(state.member_lists, guild_id, {channel_id, ranges, row_ops})
 
       {:noreply,
        %{
@@ -742,8 +742,16 @@ defmodule KitsulanWeb.Gateway.Session do
     case subscribe(state, guild_id) do
       {:ok, snapshot, state} ->
         # Списки участников ушли вместе с процессом гильдии — подписаться заново.
-        with {:ok, {channel_id, ranges}} <- Map.fetch(state.member_lists, guild_id),
-             do: GuildServer.subscribe_member_list(guild_id, self(), channel_id, ranges, true)
+        with {:ok, {channel_id, ranges, row_ops}} <- Map.fetch(state.member_lists, guild_id),
+             do:
+               GuildServer.subscribe_member_list(
+                 guild_id,
+                 self(),
+                 channel_id,
+                 ranges,
+                 true,
+                 row_ops
+               )
 
         # И ветки (Р360).
         with {:ok, {active, thread_ids}} <- Map.fetch(state.thread_subs, guild_id),

@@ -78,11 +78,12 @@ defmodule KitsulanWeb.GatewayMemberListTest do
 
   # --- Подписка и строки ---
 
-  defp subscribe(client, ctx, channel_id, ranges) do
+  defp subscribe(client, ctx, channel_id, ranges, row_ops \\ false) do
     frame = %GW.SubscribeMemberList{
       guild_id: ctx.guild_id,
       channel_id: channel_id,
-      ranges: for({first, last} <- ranges, do: %GW.RowRange{start: first, end: last})
+      ranges: for({first, last} <- ranges, do: %GW.RowRange{start: first, end: last}),
+      row_ops: row_ops
     }
 
     send_kind(client, :subscribe_member_list, frame)
@@ -426,6 +427,185 @@ defmodule KitsulanWeb.GatewayMemberListTest do
     {_owner, update} = update(owner)
     assert statuses(update)["zed"] == :PRESENCE_STATUS_ONLINE
     Client.close(zed)
+  end
+
+  # --- Построчно (Р372) ---
+
+  # Окно клиента с `row_ops` — как `MemberListOrdered` у Fluxer: изменения по
+  # порядку, потом синки; строки вне диапазонов и за концом списка (по
+  # группам) отбрасываются. Строка — заголовок или {имя, статус, ник}.
+  defp apply_frame(window, %GW.MemberListUpdate{} = update) do
+    entries =
+      if update.base == nil do
+        %{}
+      else
+        assert window.version == update.base
+        window.entries
+      end
+
+    entries = Enum.reduce(update.ops, entries, &apply_op/2)
+
+    entries =
+      Enum.reduce(update.syncs, entries, fn %{range: %{start: first, end: last}} = sync,
+                                            entries ->
+        entries = Map.reject(entries, fn {i, _} -> i >= first and i <= last end)
+
+        sync.rows
+        |> Enum.with_index(first)
+        |> Enum.reduce(entries, fn {row, i}, entries -> Map.put(entries, i, row_name(row)) end)
+      end)
+
+    ranges = for r <- update.ranges, do: {r.start, r.end}
+    count = Enum.sum(for g <- update.groups, do: g.count + 1)
+
+    entries =
+      Map.filter(entries, fn {i, _} ->
+        i < count and Enum.any?(ranges, fn {first, last} -> i >= first and i <= last end)
+      end)
+
+    %{version: update.version, entries: entries}
+  end
+
+  defp apply_op(%GW.MemberListOp{index: i, op: {:insert, row}}, entries) do
+    entries
+    |> Map.new(fn {at, row} -> {if(at >= i, do: at + 1, else: at), row} end)
+    |> Map.put(i, row_name(row))
+  end
+
+  defp apply_op(%GW.MemberListOp{index: i, op: {:update, row}}, entries),
+    do: Map.put(entries, i, row_name(row))
+
+  defp apply_op(%GW.MemberListOp{index: i, op: {:delete, true}}, entries) do
+    entries
+    |> Map.delete(i)
+    |> Map.new(fn {at, row} -> {if(at > i, do: at - 1, else: at), row} end)
+  end
+
+  defp row_name(%GW.MemberListRow{kind: {:group, g}}), do: {:group, group_name(g), g.count}
+
+  defp row_name(%GW.MemberListRow{kind: {:member, m}}),
+    do: {m.user.username, m.status, m.member.nickname}
+
+  defp row_name(%GW.MemberListRow{kind: nil}), do: nil
+
+  # Ждать кадр окна целиком (без `base`): изменения, пришедшие раньше, пропустить.
+  defp full_update(client) do
+    case update(client) do
+      {client, %GW.MemberListUpdate{base: nil} = update} -> {client, update}
+      {client, %GW.MemberListUpdate{}} -> full_update(client)
+    end
+  end
+
+  test "построчно: окно целиком с версией, дальше — несколько строк, а не диапазон",
+       %{conn: conn, port: port} = ctx do
+    people = crowd(conn, ctx)
+    {owner, _, _} = sync(port, ctx.owner)
+    owner = subscribe(owner, ctx, ctx.public, [{0, 99}], true)
+    {owner, first} = update(owner)
+
+    assert first.base == nil
+    assert first.version > 0
+    assert first.ranges == [%GW.RowRange{start: 0, end: 99}]
+
+    # Владелец в сети, остальные пятеро — нет: «Совет», «не в сети».
+    assert [sync] = first.syncs
+    assert length(sync.rows) == 8
+    window = apply_frame(nil, first)
+
+    # zed в сети: из «не в сети» в «в сети» — удаление, вставка и заголовки.
+    :ok = Kitsulan.Presence.set(people.zed, fake_session(), :online)
+    {owner, second} = update(owner)
+    assert second.base == first.version
+    assert second.version > first.version
+    assert second.syncs == []
+    assert length(second.ops) <= 4
+    window = apply_frame(window, second)
+
+    # Из участников в кадре — только zed; остальное — заголовки и номера.
+    assert [%GW.MemberListMember{user: %{username: "zed"}}] =
+             for(%{op: {_, %GW.MemberListRow{kind: {:member, m}}}} <- second.ops, do: m)
+
+    # Та же подписка ещё раз — окно целиком, и оно совпадает с собранным.
+    owner = subscribe(owner, ctx, ctx.public, [{0, 99}], true)
+    {owner, full} = full_update(owner)
+    assert apply_frame(nil, full).entries == window.entries
+
+    assert window.entries[2] == {:group, :online, 1}
+    assert {"zed", :PRESENCE_STATUS_ONLINE, _} = window.entries[3]
+
+    # Без `row_ops` — по-прежнему диапазоны целиком.
+    {fox, _, _} = sync(port, ctx.user)
+    fox = subscribe(fox, ctx, ctx.public, [{0, 99}])
+    {_fox, old} = update(fox)
+    assert {old.version, old.base, old.ops, old.ranges} == {0, nil, [], []}
+    Client.close(owner)
+  end
+
+  test "построчно: новые диапазоны при листании — целиком, прежние — изменениями",
+       %{conn: conn, port: port} = ctx do
+    crowd(conn, ctx)
+    {owner, _, _} = sync(port, ctx.owner)
+    owner = subscribe(owner, ctx, ctx.public, [{0, 1}], true)
+    {owner, first} = update(owner)
+
+    owner = subscribe(owner, ctx, ctx.public, [{0, 1}, {2, 4}], true)
+    {_owner, second} = update(owner)
+    assert second.base == first.version
+    assert second.ops == []
+    assert [%{range: %{start: 2, end: 4}, rows: rows}] = second.syncs
+    assert length(rows) == 3
+    assert second.ranges == [%GW.RowRange{start: 0, end: 1}, %GW.RowRange{start: 2, end: 4}]
+    window = apply_frame(apply_frame(nil, first), second)
+    assert map_size(window.entries) == 5
+  end
+
+  test "построчно: окно после любых изменений — как окно целиком",
+       %{conn: conn, port: port} = ctx do
+    people = crowd(conn, ctx)
+    {owner, _, _} = sync(port, ctx.owner)
+    # Три диапазона: строки переезжают через их границы.
+    ranges = [{0, 2}, {3, 5}, {6, 9}]
+    owner = subscribe(owner, ctx, ctx.public, ranges, true)
+    {owner, first} = update(owner)
+
+    sessions = Map.new([:ann, :bob, :dan, :zed], &{&1, fake_session()})
+    :rand.seed(:exsss, {372, 372, 372})
+
+    # Шаг — от одного до трёх изменений: они приходят одним кадром.
+    steps =
+      for _ <- 1..12 do
+        for _ <- 1..:rand.uniform(3) do
+          person = Enum.random([:ann, :bob, :dan, :zed])
+
+          if :rand.uniform(3) == 1,
+            do: {:nickname, person, Enum.random(["ёж", "барсук", "аист", "кот", ""])},
+            else: {:status, person, Enum.random([:online, :idle, :do_not_disturb, :offline])}
+        end
+      end
+
+    Enum.reduce(steps, {owner, apply_frame(nil, first)}, fn changes, {owner, window} ->
+      for change <- changes do
+        case change do
+          {:status, person, status} ->
+            :ok = Kitsulan.Presence.set(people[person], sessions[person], status)
+
+          {:nickname, person, nickname} ->
+            update_member(conn, ctx, people[person], nickname: nickname)
+        end
+      end
+
+      case update(owner, 1_000) do
+        {owner, :timeout} ->
+          {owner, window}
+
+        {owner, frame} ->
+          window = apply_frame(window, frame)
+          owner = subscribe(owner, ctx, ctx.public, ranges, true)
+          {owner, full} = full_update(owner)
+          assert apply_frame(nil, full).entries == window.entries, inspect(changes)
+          {owner, apply_frame(nil, full)}
+      end
+    end)
   end
 
   # --- SearchMembers ---
