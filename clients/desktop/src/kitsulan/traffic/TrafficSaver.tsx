@@ -109,6 +109,11 @@ const UPDATE_BANNER = msg({
 		'A new version of the app shows a banner and does not reload the page by itself, unless the update is urgent.',
 	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
 });
+const CAMERAS_ON_REQUEST = msg({
+	message: 'In calls, other people’s cameras show when you press Show camera, in the quality that fits the tile.',
+	comment:
+		'What the data saver mode changes (KitsuLAN), item of a list. "Show camera" is the button on the tile of a call participant.',
+});
 const BUTTON_ON = msg({
 	message: 'Data saver is on. Click to turn it off.',
 	comment: 'Tooltip of the data saver button next to the user settings button (KitsuLAN).',
@@ -183,6 +188,7 @@ const TrafficSaverTab = observer(function TrafficSaverTab() {
 					<li data-flx="kitsulan.traffic.change">{i18n._(INSTANCE_ON_RECONNECT)}</li>
 					<li data-flx="kitsulan.traffic.change">{i18n._(HOME_BY_BUTTON)}</li>
 					<li data-flx="kitsulan.traffic.change">{i18n._(UPDATE_BANNER)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(CAMERAS_ON_REQUEST)}</li>
 				</ul>
 			</SettingsSection>
 		</SettingsTabContainer>

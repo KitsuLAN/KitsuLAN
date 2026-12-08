@@ -17223,6 +17223,11 @@ msgstr "В звонке"
 msgid "In call on another device"
 msgstr "В звонке на другом устройстве"
 
+#. What the data saver mode changes (KitsuLAN), item of a list. "Show camera" is the button on the tile of a call participant.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "In calls, other people’s cameras show when you press Show camera, in the quality that fits the tile."
+msgstr "В звонках камеры других показываются по кнопке «Показать камеру» и в качестве по размеру плитки."
+
 #. Section header in the mobile channel search channel picker. Filters by channel.
 #: src/features/channel/components/bottomsheets/ChannelSearchBottomSheet.tsx
 msgid "In channel"
@@ -29217,7 +29222,9 @@ msgid "Show call avatars"
 msgstr "Показывать аватары в звонке"
 
 #. Action label that reveals a previously hidden remote camera feed.
+#. Data saver (KitsuLAN): button on the tile of a call participant whose camera is on; starts receiving it.
 #: src/features/voice/components/voice_participant_tile/shared.ts
+#: src/kitsulan/traffic/CameraGate.tsx
 msgid "Show camera"
 msgstr "Показать камеру"
 

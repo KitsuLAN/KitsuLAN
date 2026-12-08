@@ -148,6 +148,8 @@ import {parseVoiceParticipantIdentity} from '@app/features/voice/utils/VoicePart
 import {isParticipantVoicePermissionMuted} from '@app/features/voice/utils/VoicePermissionUtils';
 import {UNKNOWN_USER_DESCRIPTOR} from '@app/features/voice/utils/VoiceSharedMessageDescriptors';
 import {VOICE_VOLUME_MAX_SLIDER_VOLUME} from '@app/features/voice/utils/VoiceVolumeUtils';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
+import {CameraGateOverlay, cameraHeld, useCameraDemand} from '@app/kitsulan/traffic/CameraGate';
 import {DEFAULT_ACCENT_COLOR} from '@fluxer/constants/src/AppConstants';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg, plural} from '@lingui/core/macro';
@@ -353,6 +355,8 @@ const VoiceParticipantTileInner = observer(function VoiceParticipantTileInner({
 	const isCameraTile = isCameraSource(trackRef.source);
 	const isMirroredOwnCamera = isCameraTile && isLocalParticipant && VoiceSettings.mirrorCamera;
 	const cameraLocallyDisabled = callId !== '' && isCameraTile && CallMediaPrefs.isVideoDisabled(callId, identity);
+	// KitsuLAN: экономия трафика — чужая камера по нажатию «Показать камеру» (Р367).
+	const cameraGateHeld = isCameraTile && !isLocalParticipant && cameraHeld(callId, identity);
 	const screenSharePublicationMigrationVersion = ScreenSharePublicationMigration.version;
 	const publication = useMemo(() => {
 		if (isTrackReference(trackRef)) return trackRef.publication as RemoteTrackPublication | undefined;
@@ -397,10 +401,18 @@ const VoiceParticipantTileInner = observer(function VoiceParticipantTileInner({
 		enabled: shouldAutoSubscribe,
 		trackRef,
 		isIntersecting,
-		videoLocallyDisabled: cameraLocallyDisabled,
+		// KitsuLAN: экономия трафика — пока камеру не открыли, подписки нет (Р367).
+		videoLocallyDisabled: cameraLocallyDisabled || cameraGateHeld,
 		isLocalParticipant,
 		isScreenShare,
 	});
+	// KitsuLAN: экономия трафика — слой открытой камеры по размеру плитки (Р367).
+	useCameraDemand(
+		PassiveMode.on && isCameraTile && !isLocalParticipant && !cameraGateHeld && isIntersecting,
+		isCameraTile ? publication : undefined,
+		tileRef,
+		hasVideo,
+	);
 	useStoreVersion(voiceMediaGraphStore);
 	const graphSnapshot = voiceMediaGraphStore.getGraphSnapshot();
 	const graphViewerStreamKeys = selectVoiceMediaGraphViewerStreamKeys(graphSnapshot);
@@ -621,7 +633,8 @@ const VoiceParticipantTileInner = observer(function VoiceParticipantTileInner({
 	const isCameraBuffering = shouldShowCameraBuffering({
 		isScreenShare,
 		isFocusedPlaceholderTile,
-		cameraLocallyDisabled,
+		// KitsuLAN: экономия трафика — камеру не открыли: не «загрузка», а аватар и «Показать камеру» (Р367).
+		cameraLocallyDisabled: cameraLocallyDisabled || cameraGateHeld,
 		isOwnCameraHidden,
 		isCameraActive,
 		hasVideo,
@@ -1253,6 +1266,18 @@ const VoiceParticipantTileInner = observer(function VoiceParticipantTileInner({
 								/>
 							</div>
 						)}
+					{/* KitsuLAN: экономия трафика — «Показать камеру» (Р367). */}
+					<CameraGateOverlay
+						callId={callId}
+						identity={identity}
+						available={
+							cameraGateHeld &&
+							!cameraLocallyDisabled &&
+							!isFocusedPlaceholderTile &&
+							isTrackReference(trackRef) &&
+							!trackRef.publication.isMuted
+						}
+					/>
 					{cameraLocallyDisabled && !isOwnCameraHidden && !isFocusedPlaceholderTile && (
 						<div
 							className={styles.videoDisabledOverlay}
