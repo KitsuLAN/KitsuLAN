@@ -14,6 +14,7 @@ import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Scroller} from '@app/features/ui/components/Scroller';
 import {getGuildIconURL} from '@app/features/user/utils/AvatarUtils';
+import Window from '@app/features/window/state/Window';
 import styles from '@app/kitsulan/home/InstanceHome.module.css';
 import {HomeCatchUp} from '@app/kitsulan/home/HomeCatchUp';
 import {HomeEditor} from '@app/kitsulan/home/HomeEditor';
@@ -21,6 +22,7 @@ import HomeStore from '@app/kitsulan/home/HomeStore';
 import {initials} from '@app/kitsulan/home/initials';
 import {PageGrid} from '@app/kitsulan/page/PageGrid';
 import {hex} from '@app/kitsulan/rest/Convert';
+import FrameVisibility from '@app/kitsulan/shell/FrameVisibility';
 import {Audience, type Block, type CommunitiesBlock} from '@kitsulan/proto/kitsulan/page/v1/page_pb';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -182,9 +184,11 @@ export const InstanceHome = observer(() => {
 		if (HomeStore.isAdmin) HomeStore.loadDescription();
 	}, [HomeStore.isAdmin]);
 
-	// Живые карточки — пока главная на экране, раз в `refreshAfterMs`.
+	// Живые карточки — пока главная на экране, раз в `refreshAfterMs`. Окно скрыто (другой аккаунт в
+	// оболочке, свёрнуто, вкладка в фоне) — не опрашивать (Р367); снова на экране — сразу свежие.
+	const onScreen = FrameVisibility.visible && Window.onScreen;
 	useEffect(() => {
-		if (pinned === '') return;
+		if (pinned === '' || !onScreen) return;
 		let timer = 0;
 		let active = true;
 		const tick = () => {
@@ -199,7 +203,7 @@ export const InstanceHome = observer(() => {
 			active = false;
 			window.clearTimeout(timer);
 		};
-	}, [pinned]);
+	}, [pinned, onScreen]);
 
 	return (
 		<Scroller className={styles.scroller} key="kitsulan-instance-home">
