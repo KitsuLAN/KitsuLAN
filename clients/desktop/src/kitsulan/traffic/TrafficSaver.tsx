@@ -114,6 +114,18 @@ const CAMERAS_ON_REQUEST = msg({
 	comment:
 		'What the data saver mode changes (KitsuLAN), item of a list. "Show camera" is the button on the tile of a call participant.',
 });
+const OWN_CAMERA = msg({
+	message: 'In calls, your camera sends at most 640×360 at 20 frames per second.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list.',
+});
+const MICROPHONE_BITRATE = msg({
+	message: 'In calls, your microphone sends at most 24 kbps.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list. kbps is kilobits per second.',
+});
+const NO_VOICE_BACKUP = msg({
+	message: 'From the next time you join a call, voices come without the backup copy that covers packet loss.',
+	comment: 'What the data saver mode changes (KitsuLAN), item of a list: audio redundancy (RED) is off.',
+});
 const BUTTON_ON = msg({
 	message: 'Data saver is on. Click to turn it off.',
 	comment: 'Tooltip of the data saver button next to the user settings button (KitsuLAN).',
@@ -189,6 +201,9 @@ const TrafficSaverTab = observer(function TrafficSaverTab() {
 					<li data-flx="kitsulan.traffic.change">{i18n._(HOME_BY_BUTTON)}</li>
 					<li data-flx="kitsulan.traffic.change">{i18n._(UPDATE_BANNER)}</li>
 					<li data-flx="kitsulan.traffic.change">{i18n._(CAMERAS_ON_REQUEST)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(OWN_CAMERA)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(MICROPHONE_BITRATE)}</li>
+					<li data-flx="kitsulan.traffic.change">{i18n._(NO_VOICE_BACKUP)}</li>
 				</ul>
 			</SettingsSection>
 		</SettingsTabContainer>
