@@ -50,6 +50,8 @@ const WAKE_TIMEOUT_MS: u64 = 2_000;
 const BACKOFF_BASE_MS: u64 = 500;
 /// Предел паузы переподключения на настольном клиенте.
 const BACKOFF_MAX_MS: u64 = 16_000;
+/// Сколько каналов фокуса смотрит сервер (`Focus.channel_ids`, Р367).
+const MAX_FOCUS: usize = 4;
 /// Код, которым клиент сам закрывает соединение, чтобы тут же переподключиться.
 const CLOSE_RECONNECT: u16 = 4000;
 const CLOSE_NORMAL: u16 = 1000;
@@ -98,9 +100,14 @@ pub enum Input {
     SpareFrame(Vec<u8>),
     SpareClosed,
     Timer(Timer),
-    /// Сменилась сеть или приложение вышло на экран: проверить, живо ли соединение, и сразу
-    /// открыть запасное (Р141).
-    Wake,
+    /// Сменилась сеть (`network`) или приложение вышло на экран: проверить, живо ли соединение, и
+    /// сразу открыть запасное (Р141). В пассивном режиме запасное — только при смене сети (Р367).
+    Wake {
+        network: bool,
+    },
+    /// Режим и фокус (Р367): пассивный ли режим, открытое сообщество и каналы (до 4). До `Start` —
+    /// режим первой сессии.
+    Focus(gw::Focus),
     /// Кадр клиента от интерфейса: «печатает…», присутствие, участники.
     Send(Vec<u8>),
     /// Интерфейс загрузил историю канала; `pts` — из ответа `GetHistory`.
@@ -261,6 +268,9 @@ pub struct Gateway {
     mutations: VecDeque<(u64, Vec<u8>)>,
     /// Трафик шлюза по видам кадров (Р367).
     traffic: Traffic,
+    /// Режим и фокус интерфейса (Р367) и что о них знает сессия сервера; None — сессии нет.
+    focus: gw::Focus,
+    focus_sent: Option<gw::Focus>,
     out: Vec<Output>,
 }
 
@@ -296,6 +306,8 @@ impl Gateway {
             model: Model::new(MemoryStore::default()),
             mutations: VecDeque::new(),
             traffic: Traffic::default(),
+            focus: gw::Focus::default(),
+            focus_sent: None,
             out: Vec::new(),
         }
     }
@@ -325,7 +337,8 @@ impl Gateway {
             Input::SpareFrame(bytes) => self.spare_frame(now_ms, bytes),
             Input::SpareClosed => self.spare_closed(),
             Input::Timer(timer) => self.timer(now_ms, timer),
-            Input::Wake => self.wake(),
+            Input::Wake { network } => self.wake(network),
+            Input::Focus(focus) => self.set_focus(focus),
             Input::Send(bytes) => self.send_from_ui(bytes),
             Input::HistoryLoaded {
                 guild_id,
@@ -347,6 +360,9 @@ impl Gateway {
             } => {
                 if let Some(delay) = self.channels.failed(channel_id, permanent) {
                     self.set_timer(Timer::ChangesRetry(channel_id), delay);
+                }
+                for frame in self.channels.take_after(channel_id) {
+                    self.out.push(Output::Emit(Event::Frame(frame)));
                 }
             }
         }
@@ -381,6 +397,7 @@ impl Gateway {
         self.session_id = None;
         self.last_seq = 0;
         self.live_since = None;
+        self.focus_sent = None;
         self.watches.clear();
         self.member_lists.clear();
         self.thread_subs.clear();
@@ -557,14 +574,18 @@ impl Gateway {
         }
     }
 
-    fn wake(&mut self) {
+    fn wake(&mut self, network: bool) {
         match self.socket {
             Socket::Waiting | Socket::Handshake | Socket::Live => {
                 self.send_heartbeat();
                 self.waking = true;
                 self.set_timer(Timer::Wake, WAKE_TIMEOUT_MS);
-                // Живую сессию запасное продолжит по `Resume`, не дожидаясь срока пульса (Р141).
-                if self.socket == Socket::Live && self.spare == Spare::None {
+                // Живую сессию запасное продолжит по `Resume`, не дожидаясь срока пульса (Р141). В
+                // пассивном режиме возврат на экран его не открывает: хватит пульса (Р367).
+                if self.socket == Socket::Live
+                    && self.spare == Spare::None
+                    && (network || !self.focus.passive)
+                {
                     self.spare = Spare::Opening;
                     self.out.push(Output::OpenSpare);
                     self.set_timer(Timer::Spare, OPEN_TIMEOUT_MS);
@@ -744,6 +765,7 @@ impl Gateway {
                 for state in &states {
                     self.track(state);
                 }
+                self.send_focus();
                 self.resend_subscriptions();
                 self.resend_mutations();
             }
@@ -755,6 +777,7 @@ impl Gateway {
                         status: self.status,
                     }));
                 }
+                self.send_focus();
                 self.resend_subscriptions();
                 self.resend_mutations();
             }
@@ -831,9 +854,13 @@ impl Gateway {
     }
 
     /// Новая сессия (Ш5.3б). Локальной базы ещё нет (Ш5.3в) — версии потоков нулевые, и
-    /// `Synced` несёт всё.
+    /// `Synced` несёт всё. Режим — с начала сессии, фокус у неё пуст (Р367).
     fn sync(&mut self) {
         self.socket = Socket::Handshake;
+        self.focus_sent = Some(gw::Focus {
+            passive: self.focus.passive,
+            ..Default::default()
+        });
         // Что модель уже знает — сервер пришлёт только разницу (Ш5.3в).
         let known = self.model.known();
         self.send(client_frame::Kind::Sync(Sync {
@@ -844,8 +871,7 @@ impl Gateway {
             account_version: known.account_version,
             guilds: known.guilds,
             instance_version: known.instance_version,
-            // Пассивный режим (Р367) — шаг 4.
-            passive: false,
+            passive: self.focus.passive,
         }));
     }
 
@@ -943,15 +969,63 @@ impl Gateway {
                     self.track(state);
                 }
             }
+            // Головы каналов вне фокуса (Р367); интерфейсу — для непрочитанного.
+            Some(Kind::ChannelHeads(heads)) => {
+                for state in &heads.heads {
+                    self.track(state);
+                }
+            }
+            // Прочитанное канала, который догоняется, — после догонки: в нём уже учтено придержанное.
+            Some(Kind::ReadStateUpdated(updated)) => {
+                if let Some(read) = &updated.read_state
+                    && self.channels.hold_after(read.channel_id, &bytes)
+                {
+                    return;
+                }
+            }
             _ => {}
         }
         self.out.push(Output::Emit(Event::Frame(bytes)));
     }
 
+    /// Голова канала. Загруженный канал, ушедший вперёд, догоняется; в пассивном режиме вне фокуса —
+    /// когда его откроют (Р367).
     fn track(&mut self, state: &crate::proto::message::ChannelState) {
-        if let Some(fetch) = self.channels.on_state(state) {
+        let defer = self.focus.passive && !self.focus.channel_ids.contains(&state.channel_id);
+        if let Some(fetch) = self.channels.on_state(state, defer) {
             self.out.push(Output::FetchChanges(fetch));
         }
+    }
+
+    // --- Режим и фокус (Р367) ---
+
+    /// Интерфейс сменил режим или фокус. Отставшие каналы, вошедшие в фокус, догоняются в любом
+    /// режиме: их история у интерфейса старше сервера.
+    fn set_focus(&mut self, mut focus: gw::Focus) {
+        focus.channel_ids.truncate(MAX_FOCUS);
+        for &channel_id in &focus.channel_ids {
+            if let Some(fetch) = self.channels.open(channel_id) {
+                self.out.push(Output::FetchChanges(fetch));
+            }
+        }
+        self.focus = focus;
+        self.send_focus();
+    }
+
+    /// Кадр `Focus` живой сессии, если она знает другое. В обычном режиме фокус серверу не нужен:
+    /// кадр уходит, только чтобы выйти из пассивного.
+    fn send_focus(&mut self) {
+        let Some(sent) = &self.focus_sent else {
+            return;
+        };
+        if self.socket != Socket::Live
+            || *sent == self.focus
+            || !(sent.passive || self.focus.passive)
+        {
+            return;
+        }
+        self.focus_sent = Some(self.focus.clone());
+        self.send(client_frame::Kind::Focus(self.focus.clone()));
     }
 
     fn changes_loaded(&mut self, channel_id: u64, body: Vec<u8>) {

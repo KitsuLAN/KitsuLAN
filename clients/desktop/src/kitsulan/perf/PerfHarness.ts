@@ -14,6 +14,7 @@ import {getProtectedLocalStorage} from '@app/features/platform/state/ProtectedWe
 import {transitionTo} from '@app/features/navigation/utils/RouterUtils';
 import type {TrafficRow} from '@app/kitsulan/gateway/GatewayTraffic';
 import {KitsulanGatewaySocket} from '@app/kitsulan/gateway/KitsulanGatewaySocket';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {COMPILER_FLAG_KEY, compilerEnabled} from '@app/kitsulan/perf/CompilerGate';
 import {commits} from '@app/kitsulan/perf/PerfCommits';
 import {type ComponentCost, startBreakdown, stopBreakdown} from '@app/kitsulan/perf/PerfHook';
@@ -441,6 +442,15 @@ function traffic(): Array<TrafficRow> {
 	return socket instanceof KitsulanGatewaySocket ? socket.traffic() : [];
 }
 
+/**
+ * Пассивный режим шлюза (Р367) — до настройки (шаг 5) только отсюда; без аргумента — включён ли. Ядро
+ * узнаёт о смене сразу, без переподключения.
+ */
+function passive(on?: boolean): boolean {
+	if (on !== undefined) PassiveMode.set(on);
+	return PassiveMode.on;
+}
+
 export interface PerfApi {
 	readonly runAll: typeof runAll;
 	readonly idle: typeof idle;
@@ -456,6 +466,7 @@ export interface PerfApi {
 	readonly setCompiler: typeof setCompiler;
 	readonly last: () => PerfReport | null;
 	readonly traffic: typeof traffic;
+	readonly passive: typeof passive;
 }
 
 declare global {
@@ -480,6 +491,7 @@ export function installPerfHarness(): void {
 		setCompiler,
 		last: () => last,
 		traffic,
+		passive,
 	};
 	window.addEventListener('keydown', (event) => {
 		if (event.code === 'KeyP' && event.ctrlKey && event.altKey && event.shiftKey) {

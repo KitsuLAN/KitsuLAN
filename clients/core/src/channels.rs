@@ -7,6 +7,13 @@
 //!
 //! Догонять есть смысл только канал, история которого уже загружена в интерфейс: у остальных
 //! пропуск закрывается сам — интерфейс загрузит свежую историю, когда канал откроют.
+//!
+//! В пассивном режиме (Р367) загруженный канал вне фокуса, ушедший вперёд по голове, не догоняется
+//! сразу, а «отстаёт»: догонка — когда его откроют.
+//!
+//! Прочитанное канала (`ReadStateUpdated`), пришедшее во время догонки, тоже придерживается и выходит
+//! после неё: сервер шлёт его следом за сообщением, и число упоминаний в нём уже учитывает придержанное
+//! сообщение — получив сообщение позже, интерфейс прибавил бы упоминание ещё раз.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -55,9 +62,13 @@ struct Channel {
     pts: u64,
     /// История канала загружена в интерфейс — пропуски нужно догонять.
     loaded: bool,
+    /// Загруженный канал ушёл вперёд, догонка отложена до открытия (Р367).
+    behind: bool,
     /// Идёт догонка: новые события канала придерживаются.
     fetching: bool,
     held: BTreeMap<u64, Vec<u8>>,
+    /// Прочитанное, пришедшее во время догонки, — по порядку; выходит после неё.
+    after: Vec<Vec<u8>>,
     /// До какого `pts` придержанное выбрасывалось сверх предела.
     dropped_upto: u64,
     /// Неудачных запросов догонки подряд.
@@ -70,8 +81,10 @@ impl Channel {
             guild_id,
             pts,
             loaded: false,
+            behind: false,
             fetching: false,
             held: BTreeMap::new(),
+            after: Vec::new(),
             dropped_upto: 0,
             failures: 0,
         }
@@ -115,6 +128,7 @@ impl Channel {
             caught.fetch = Some(self.fetch(channel_id));
         } else {
             self.dropped_upto = 0;
+            caught.release.append(&mut self.after);
         }
         caught
     }
@@ -123,6 +137,7 @@ impl Channel {
         // История в интерфейсе устарела, догнать нельзя: интерфейс загрузит её заново.
         self.fetching = false;
         self.loaded = false;
+        self.behind = false;
         self.held.clear();
         self.dropped_upto = 0;
         self.failures = 0;
@@ -135,9 +150,10 @@ pub struct Channels {
 }
 
 impl Channels {
-    /// Состояние канала из `Synced`, `GuildCreated`, `ChannelCreated` или `DirectChannelCreated`.
-    /// Загруженный канал, который ушёл вперёд, догоняется; остальные просто принимают `pts`.
-    pub fn on_state(&mut self, state: &ChannelState) -> Option<Fetch> {
+    /// Состояние канала из `Synced`, `GuildCreated`, `ChannelCreated`, `DirectChannelCreated` или
+    /// `ChannelHeads`. Загруженный канал, который ушёл вперёд, догоняется, а с `defer` — отстаёт до
+    /// открытия (Р367); остальные просто принимают `pts`.
+    pub fn on_state(&mut self, state: &ChannelState, defer: bool) -> Option<Fetch> {
         let channel = self
             .map
             .entry(state.channel_id)
@@ -146,19 +162,57 @@ impl Channels {
         if state.pts <= channel.pts || channel.fetching {
             return None;
         }
-        if channel.loaded {
-            channel.fetching = true;
-            Some(channel.fetch(state.channel_id))
-        } else {
+        if !channel.loaded {
             channel.pts = state.pts;
             None
+        } else if defer {
+            channel.behind = true;
+            None
+        } else {
+            channel.behind = false;
+            channel.fetching = true;
+            Some(channel.fetch(state.channel_id))
         }
     }
 
-    /// Новый `Synced` перечисляет все видимые каналы: остальные пропали — их забыть (Ш-8).
+    /// Канал открыли: отставший догоняется (Р367).
+    pub fn open(&mut self, channel_id: u64) -> Option<Fetch> {
+        let channel = self.map.get_mut(&channel_id)?;
+        if !channel.behind || channel.fetching {
+            return None;
+        }
+        channel.behind = false;
+        channel.fetching = true;
+        Some(channel.fetch(channel_id))
+    }
+
+    /// Новый `Synced` перечисляет все видимые каналы: остальные пропали — их забыть (Ш-8). Прочитанное
+    /// в `Synced` свежее придержанного — то больше не нужно.
     pub fn retain(&mut self, visible: &HashSet<u64>) {
         self.map
             .retain(|channel_id, _| visible.contains(channel_id));
+        for channel in self.map.values_mut() {
+            channel.after.clear();
+        }
+    }
+
+    /// Прочитанное канала: идёт догонка — придержать до её конца (`true`), иначе — показать.
+    pub fn hold_after(&mut self, channel_id: u64, frame: &[u8]) -> bool {
+        match self.map.get_mut(&channel_id) {
+            Some(channel) if channel.fetching => {
+                channel.after.push(frame.to_vec());
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Прочитанное, которое ждало брошенную догонку (`failed` с `permanent`), — показать.
+    pub fn take_after(&mut self, channel_id: u64) -> Vec<Vec<u8>> {
+        match self.map.get_mut(&channel_id) {
+            Some(channel) if !channel.fetching => std::mem::take(&mut channel.after),
+            _ => Vec::new(),
+        }
     }
 
     /// Событие сообщений канала с новым `pts`.
@@ -194,6 +248,7 @@ impl Channels {
         channel.loaded = true;
         if !channel.fetching {
             channel.pts = channel.pts.max(pts);
+            channel.behind = false;
         }
     }
 
@@ -225,6 +280,8 @@ impl Channels {
             None => {}
         }
         channel.fetching = false;
+        // Догонка дошла до головы сервера — отставание снято (Р367).
+        channel.behind = false;
         Some(channel.release(channel_id))
     }
 
@@ -299,7 +356,7 @@ mod tests {
 
     fn loaded(pts: u64) -> Channels {
         let mut channels = Channels::default();
-        channels.on_state(&state(10, pts));
+        channels.on_state(&state(10, pts), false);
         channels.history_loaded(1, 10, pts);
         channels
     }
@@ -307,7 +364,7 @@ mod tests {
     #[test]
     fn applies_in_order_and_drops_repeats() {
         let mut channels = Channels::default();
-        channels.on_state(&state(10, 5));
+        channels.on_state(&state(10, 5), false);
         assert_eq!(channels.accept(1, 10, 6, b"a"), Verdict::Apply);
         assert_eq!(channels.accept(1, 10, 6, b"a"), Verdict::Duplicate);
         assert_eq!(channels.accept(1, 10, 3, b"old"), Verdict::Duplicate);
@@ -315,9 +372,50 @@ mod tests {
     }
 
     #[test]
+    fn read_state_waits_for_the_whole_catch_up() {
+        let mut channels = loaded(5);
+        // Догонки нет — прочитанное сразу.
+        assert!(!channels.hold_after(10, b"r0"));
+        assert_eq!(
+            channels.accept(1, 10, 8, b"8"),
+            Verdict::Hold { fetch: fetch(5) }
+        );
+        assert!(channels.hold_after(10, b"r1"));
+        // Порция не последняя — ждёт дальше.
+        let caught = channels.caught_up(10, &changes(6, true)).unwrap();
+        assert!(caught.release.is_empty());
+        assert!(channels.hold_after(10, b"r2"));
+        // Догнали: придержанное сообщение, за ним прочитанное по порядку.
+        let caught = channels.caught_up(10, &changes(7, false)).unwrap();
+        assert_eq!(
+            caught.release,
+            vec![b"8".to_vec(), b"r1".to_vec(), b"r2".to_vec()]
+        );
+        assert!(!channels.hold_after(10, b"r3"));
+    }
+
+    #[test]
+    fn read_state_of_abandoned_catch_up_goes_out_and_synced_supersedes_it() {
+        let mut channels = loaded(5);
+        channels.accept(1, 10, 8, b"8");
+        channels.hold_after(10, b"r1");
+        // Пока догонка жива, прочитанное не отдаётся.
+        assert!(channels.take_after(10).is_empty());
+        assert_eq!(channels.failed(10, true), None);
+        assert_eq!(channels.take_after(10), vec![b"r1".to_vec()]);
+
+        let mut channels = loaded(5);
+        channels.accept(1, 10, 8, b"8");
+        channels.hold_after(10, b"r1");
+        channels.retain(&HashSet::from([10]));
+        let caught = channels.caught_up(10, &changes(7, false)).unwrap();
+        assert_eq!(caught.release, vec![b"8".to_vec()]);
+    }
+
+    #[test]
     fn gap_in_unloaded_channel_is_not_fetched() {
         let mut channels = Channels::default();
-        channels.on_state(&state(10, 5));
+        channels.on_state(&state(10, 5), false);
         assert_eq!(channels.accept(1, 10, 9, b"x"), Verdict::Apply);
         assert_eq!(channels.accept(1, 10, 10, b"y"), Verdict::Apply);
     }
@@ -382,8 +480,42 @@ mod tests {
     #[test]
     fn loaded_channel_catches_up_after_new_ready() {
         let mut channels = loaded(5);
-        assert_eq!(channels.on_state(&state(10, 9)), fetch(5));
-        assert_eq!(channels.on_state(&state(11, 3)), None);
+        assert_eq!(channels.on_state(&state(10, 9), false), fetch(5));
+        assert_eq!(channels.on_state(&state(11, 3), false), None);
+    }
+
+    #[test]
+    fn behind_channel_catches_up_when_opened() {
+        let mut channels = loaded(5);
+        // Пассивный режим (Р367): вне фокуса загруженный канал отстаёт без запроса, незагруженный
+        // просто принимает голову.
+        assert_eq!(channels.on_state(&state(10, 9), true), None);
+        assert_eq!(channels.on_state(&state(11, 3), true), None);
+        assert_eq!(channels.open(11), None);
+        assert_eq!(channels.open(10), fetch(5));
+        // Догонка идёт — второе открытие не запрос; после неё канал не отстаёт.
+        assert_eq!(channels.open(10), None);
+        channels.caught_up(10, &changes(9, false)).unwrap();
+        assert_eq!(channels.open(10), None);
+        assert_eq!(channels.accept(1, 10, 10, b"10"), Verdict::Apply);
+    }
+
+    #[test]
+    fn fresh_history_or_gap_clears_behind() {
+        let mut channels = loaded(5);
+        channels.on_state(&state(10, 9), true);
+        channels.history_loaded(1, 10, 9);
+        assert_eq!(channels.open(10), None);
+
+        // Сообщение целиком в отставший канал — пропуск, догонка сразу; открытие её не повторяет.
+        channels.on_state(&state(10, 12), true);
+        assert_eq!(
+            channels.accept(1, 10, 14, b"14"),
+            Verdict::Hold { fetch: fetch(9) }
+        );
+        assert_eq!(channels.open(10), None);
+        channels.caught_up(10, &changes(13, false)).unwrap();
+        assert_eq!(channels.open(10), None);
     }
 
     #[test]
@@ -398,7 +530,7 @@ mod tests {
     #[test]
     fn channels_missing_from_ready_are_forgotten() {
         let mut channels = loaded(5);
-        channels.on_state(&state(11, 1));
+        channels.on_state(&state(11, 1), false);
         channels.retain(&HashSet::from([11]));
         assert_eq!(channels.guild_of(10), None);
         assert_eq!(channels.guild_of(11), Some(1));
