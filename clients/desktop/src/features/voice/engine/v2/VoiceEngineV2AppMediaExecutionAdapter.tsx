@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {passiveMicrophoneOptions} from '@app/kitsulan/traffic/OwnMedia';
 import assert from 'node:assert/strict';
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import {LimitResolver} from '@app/features/app/utils/LimitResolverAdapter';
@@ -615,7 +616,10 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 
 	private getMicrophonePublishOptions(channelId: string | null): TrackPublishOptions | undefined {
 		const profile = this.resolveActiveMicrophoneProfile();
-		return buildMicrophonePublishOptions(this.resolveMicrophoneChannelBitrate(channelId), profile.stereoCapture);
+		// KitsuLAN: экономия трафика — микрофон до 24 кбит/с и без RED (Р367, `OwnMedia`).
+		return passiveMicrophoneOptions(
+			buildMicrophonePublishOptions(this.resolveMicrophoneChannelBitrate(channelId), profile.stereoCapture),
+		);
 	}
 
 	async refreshMicrophonePublishSettings(room: Room | null, channelId: string | null): Promise<void> {

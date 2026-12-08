@@ -131,6 +131,9 @@ export default class PCTransport extends (EventEmitter as new () => TypedEmitter
 
 	excludedVideoDecoderMimeTypes: Set<string> = new Set();
 
+	// KitsuLAN: звук с RED; `false` — без него (экономия трафика, Р367), см. `applyAudioRedExclusion`.
+	receiveAudioRed = true;
+
 	onOffer?: (offer: RTCSessionDescriptionInit, offerId: number) => void;
 
 	onIceCandidate?: (candidate: RTCIceCandidate) => void;
@@ -444,6 +447,8 @@ export default class PCTransport extends (EventEmitter as new () => TypedEmitter
 	}
 
 	private applyVideoDecoderCodecExclusions() {
+		// KitsuLAN: заодно звук без RED, если попросили (Р367).
+		this.applyAudioRedExclusion();
 		if (this.excludedVideoDecoderMimeTypes.size === 0) return;
 		if (isFireFox() || isSafari()) return;
 		if (typeof RTCRtpReceiver === 'undefined' || typeof RTCRtpReceiver.getCapabilities !== 'function') return;
@@ -462,6 +467,33 @@ export default class PCTransport extends (EventEmitter as new () => TypedEmitter
 				transceiver.setCodecPreferences(allowed);
 			} catch (e) {
 				this.log.warn('failed to set subscriber codec preferences', {error: e});
+			}
+		}
+	}
+
+	// KitsuLAN: экономия трафика (Р367) — звук без RED во всех m-строках соединения. Тогда SFU шлёт
+	// только основной поток Opus без избыточности, которая почти удваивает голос каждого говорящего.
+	// Строки отправки — тоже: кодек к подписчику сервер выбирает по соединению целиком, и RED в строке
+	// своего микрофона вернул бы его в строки приёма, где браузер такие пакеты выбрасывает (fresh, 08.12).
+	// Флаг ставится при создании комнаты, поэтому кодек согласованных строк посреди звонка не меняется.
+	private applyAudioRedExclusion() {
+		if (this.receiveAudioRed) return;
+		if (typeof RTCRtpReceiver === 'undefined' || typeof RTCRtpReceiver.getCapabilities !== 'function') return;
+		if (typeof RTCRtpSender === 'undefined' || typeof RTCRtpSender.getCapabilities !== 'function') return;
+		const withoutRed = (caps: RTCRtpCapabilities | null) =>
+			(caps?.codecs ?? []).filter((c) => c.mimeType.toLowerCase() !== 'audio/red');
+		const receiveCodecs = withoutRed(RTCRtpReceiver.getCapabilities('audio'));
+		const sendCodecs = withoutRed(RTCRtpSender.getCapabilities('audio'));
+		for (const transceiver of this.getTransceivers()) {
+			if (transceiver.receiver.track?.kind !== 'audio') continue;
+			if ((transceiver as {stopped?: boolean}).stopped) continue;
+			if (typeof transceiver.setCodecPreferences !== 'function') continue;
+			const allowed = transceiver.direction === 'recvonly' ? receiveCodecs : sendCodecs;
+			if (allowed.length === 0) continue;
+			try {
+				transceiver.setCodecPreferences(allowed);
+			} catch (e) {
+				this.log.warn('failed to set audio codec preferences without RED', {error: e});
 			}
 		}
 	}

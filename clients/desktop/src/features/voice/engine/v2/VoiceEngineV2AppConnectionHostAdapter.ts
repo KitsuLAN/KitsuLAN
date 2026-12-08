@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import assert from 'node:assert/strict';
 import Authentication from '@app/features/auth/state/Authentication';
 import {Logger} from '@app/features/platform/utils/AppLogger';
@@ -182,6 +183,9 @@ function createRoomOptions(
 		publishDefaults: createRoomPublishDefaults(),
 		subscriberVideoCodecExclusions,
 		h264HardwareProfiles: getH264HardwareProfilesSync()?.profiles,
+		// KitsuLAN: экономия трафика — голоса без RED в обе стороны, на весь звонок (Р367, `OwnMedia`).
+		// В зашифрованных каналах RED и так не шлют.
+		...(PassiveMode.on ? {subscriberAudioRed: false} : {}),
 	};
 	let e2eeKeyProvider: ExternalE2EEKeyProvider | null = null;
 	let e2eeWorker: Worker | null = null;

@@ -27,6 +27,7 @@ import {
 	type VoiceProcessingMode,
 } from '@app/features/voice/utils/VoiceProcessingProfile';
 import {clampVoiceVolumePercent} from '@app/features/voice/utils/VoiceVolumeUtils';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {isRecord} from '@fluxer/record_utils/src/RecordGuards';
 import {makeAutoObservable} from 'mobx';
 
@@ -787,6 +788,8 @@ class VoiceSettings {
 	}
 
 	getCameraResolution(): CameraResolution {
+		// KitsuLAN: экономия трафика — своя камера не выше 640×360 при 20 кадрах (Р367, `OwnMedia`).
+		if (PassiveMode.on) return 'low';
 		const allowed = getCameraCaptureDimensions(this.cameraResolution).height <= getVideoQualityCaps().cameraMaxHeight;
 		return allowed ? this.cameraResolution : 'medium';
 	}

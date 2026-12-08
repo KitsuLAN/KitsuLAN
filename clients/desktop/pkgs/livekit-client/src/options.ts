@@ -53,6 +53,8 @@ export interface InternalRoomOptions {
 
 	singlePeerConnection: boolean;
 	subscriberVideoCodecExclusions?: Array<VideoCodec>;
+	// KitsuLAN: `false` — звук без RED, в обе стороны (экономия трафика, Р367).
+	subscriberAudioRed?: boolean;
 	h264HardwareProfiles?: ReadonlySet<string>;
 	dataStream?: RoomDataStreamOptions;
 	createEngine?: (options: InternalRoomOptions) => RTCEngine;

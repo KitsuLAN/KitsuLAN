@@ -530,6 +530,9 @@ export default class RTCEngine extends (EventEmitter as new () => TypedEventEmit
 				this.options.subscriberVideoCodecExclusions,
 			);
 		}
+		// KitsuLAN: звук без RED, если попросили (экономия трафика, Р367).
+		const receivingTransport = this.pcManager.subscriber ?? this.pcManager.publisher;
+		receivingTransport.receiveAudioRed = this.options.subscriberAudioRed !== false;
 
 		this.emit(EngineEvent.TransportsCreated, this.pcManager.publisher, this.pcManager.subscriber);
 

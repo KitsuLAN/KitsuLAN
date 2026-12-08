@@ -15516,6 +15516,11 @@ msgstr "Звонки только от друзей"
 msgid "From"
 msgstr "От кого"
 
+#. What the data saver mode changes (KitsuLAN), item of a list: audio redundancy (RED) is off.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "From the next time you join a call, voices come without the backup copy that covers packet loss."
+msgstr "Со следующего входа в звонок голоса идут без запасной копии на случай потерь."
+
 #. Shown under a theme in Settings > Themes that comes from a watched folder. {folder} is the name of the folder.
 #: src/features/theme_settings/components/YourThemesSection.tsx
 msgid "From {folder}"
@@ -17227,6 +17232,16 @@ msgstr "В звонке на другом устройстве"
 #: src/kitsulan/traffic/TrafficSaver.tsx
 msgid "In calls, other people’s cameras show when you press Show camera, in the quality that fits the tile."
 msgstr "В звонках камеры других показываются по кнопке «Показать камеру» и в качестве по размеру плитки."
+
+#. What the data saver mode changes (KitsuLAN), item of a list.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "In calls, your camera sends at most 640×360 at 20 frames per second."
+msgstr "В звонках ваша камера передаёт не больше 640×360 при 20 кадрах в секунду."
+
+#. What the data saver mode changes (KitsuLAN), item of a list. kbps is kilobits per second.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "In calls, your microphone sends at most 24 kbps."
+msgstr "В звонках микрофон передаёт не больше 24 кбит/с."
 
 #. Section header in the mobile channel search channel picker. Filters by channel.
 #: src/features/channel/components/bottomsheets/ChannelSearchBottomSheet.tsx
