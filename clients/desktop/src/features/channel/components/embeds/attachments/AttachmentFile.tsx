@@ -22,6 +22,7 @@ import {TorrentButton} from '@app/kitsulan/files/TorrentButton';
 import {downloadLarge} from '@app/kitsulan/downloads/LargeDownload';
 import {NodeCopyLine} from '@app/kitsulan/files/NodeCopyLine';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
+import {mediaHeld, ShowPreviewButton} from '@app/kitsulan/traffic/MediaGate';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -63,7 +64,9 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 	const fileSize = formatFileSize(getFormattingLocale(), attachment.size);
 	const fileExtension = fileName.split('.').pop()?.toLowerCase() || '';
 	const {name: fileNameWithoutExt, extension: fileExt} = splitFilename(fileName);
-	const showTextPreview = !isPreview && shouldPreviewAttachment(attachment);
+	// KitsuLAN: экономия трафика — превью текста по «Показать» (Р367).
+	const textPreviewable = !isPreview && shouldPreviewAttachment(attachment);
+	const showTextPreview = textPreviewable && !mediaHeld(attachment.url);
 	const getFileTypeIcon = () => {
 		const size = remFromPx(32);
 		const imageTypes = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico'];
@@ -310,6 +313,14 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 						</Tooltip>
 					) : (
 						<>
+							{/* KitsuLAN: экономия трафика — «Показать» превью текста (Р367). */}
+							{textPreviewable && (
+								<ShowPreviewButton
+									url={attachment.url}
+									className={attachmentFileStyles.downloadButton}
+									iconSize={remFromPx(20)}
+								/>
+							)}
 							{/* KitsuLAN: у большого файла — ещё и торрент (Ш6б). */}
 							<TorrentButton
 								attachment={attachment}

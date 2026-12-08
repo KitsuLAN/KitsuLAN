@@ -42,6 +42,7 @@ import {
 import {useMediaSourceResume} from '@app/features/voice/components/media_player/hooks/useMediaSourceResume';
 import {useInAppMediaSoundCapture} from '@app/features/voice/hooks/useInAppMediaSoundCapture';
 import VideoVolume from '@app/features/voice/state/VideoVolume';
+import {MediaGateOverlay, mediaHeld} from '@app/kitsulan/traffic/MediaGate';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -230,7 +231,8 @@ const EmbedVideo: FC<EmbedVideoProps> = observer(
 		const {ref: visibilityRef, isNearViewport} = useNearViewport<HTMLDivElement>({
 			rememberKey: requestedPosterSrc ?? effectiveSrc,
 		});
-		const posterDisplaySrc = useApiAttachmentSrc(requestedPosterSrc ?? '', isNearViewport);
+		// KitsuLAN: экономия трафика — обложка видео по «Загрузить» (Р367).
+		const posterDisplaySrc = useApiAttachmentSrc(requestedPosterSrc ?? '', isNearViewport && !mediaHeld(src));
 		const posterSrc = requestedPosterSrc === null ? null : (posterDisplaySrc ?? null);
 		const [posterCacheAtMount] = useState<PosterCacheAtMount>(() => ({
 			src: posterSrc,
@@ -264,7 +266,8 @@ const EmbedVideo: FC<EmbedVideoProps> = observer(
 			canReveal,
 			reveal: revealSensitiveMedia,
 		} = useMatureMedia(nsfw, channelId);
-		const shouldLoadMedia = isNearViewport && !shouldBlur;
+		// KitsuLAN: экономия трафика — видео по «Загрузить» (Р367).
+		const shouldLoadMedia = isNearViewport && !shouldBlur && !mediaHeld(src);
 		const playbackSrc = useApiAttachmentPlaybackSrc(
 			(metadataProbeArmed && shouldLoadMedia) || isPlayingInline ? effectiveSrc : undefined,
 		);
@@ -664,6 +667,8 @@ const EmbedVideo: FC<EmbedVideoProps> = observer(
 							/>
 						)}
 					</div>
+					{/* KitsuLAN: заглушка экономии трафика (Р367). */}
+					<MediaGateOverlay src={src} corner={true} />
 				</MediaContainer>
 			);
 		}
@@ -708,6 +713,8 @@ const EmbedVideo: FC<EmbedVideoProps> = observer(
 						/>
 					)}
 				</div>
+				{/* KitsuLAN: заглушка экономии трафика (Р367). */}
+				<MediaGateOverlay src={src} corner={true} />
 			</MediaContainer>
 		);
 	},

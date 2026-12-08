@@ -4386,6 +4386,11 @@ msgstr "and {remainingCount} more"
 msgid "Animate on interaction"
 msgstr "Animate on interaction"
 
+#. What the data saver mode changes (KitsuLAN), item of a list.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Animated avatars, emoji and stickers stay still."
+msgstr "Animated avatars, emoji and stickers stay still."
+
 #. Modal title shown when an animated AVIF upload is rejected by the client.
 #: src/features/expressions/utils/AnimatedAvifModalUtils.tsx
 msgid "Animated {avifFormatLabel} not supported"
@@ -16625,6 +16630,11 @@ msgstr "Hover buttons"
 msgid "Hover effects"
 msgstr "Hover effects"
 
+#. What the data saver mode changes (KitsuLAN), item of a list.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Hovering over channels, profiles and images loads nothing in advance."
+msgstr "Hovering over channels, profiles and images loads nothing in advance."
+
 #: src/features/auth/flow/AuthRegisterFormCore.tsx
 msgid "How about:"
 msgstr "How about:"
@@ -17060,6 +17070,11 @@ msgstr "Images"
 #: src/features/messaging/components/alerts/AttachmentPermissionDeniedModal.tsx
 msgid "Images pasted from your clipboard are sent as attachments, and you don't have permission to attach files in this channel."
 msgstr "Images pasted from your clipboard are sent as attachments, and you don't have permission to attach files in this channel."
+
+#. What the data saver mode changes (KitsuLAN), item of a list. "Load" is the button on the placeholder.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Images, videos, GIFs and link previews show a placeholder with the file size and load when you press Load."
+msgstr "Images, videos, GIFs and link previews show a placeholder with the file size and load when you press Load."
 
 #. Primary button in the favorite GIF import modal. Starts importing pasted GIF URLs.
 #: src/features/channel/components/pickers/gif/ImportFavoriteGifsModal.tsx
@@ -19018,6 +19033,11 @@ msgstr "Load more"
 #: src/features/forum/utils/ForumMessageDescriptors.ts
 msgid "Load older posts"
 msgstr "Load older posts"
+
+#. Data saver (KitsuLAN): button on a placeholder of an image, video or GIF that loads it, with the file size, e.g. "Load · 1.2 MB". Preserve {size}; it is inserted by code.
+#: src/kitsulan/traffic/MediaGate.tsx
+msgid "Load · {size}"
+msgstr "Load · {size}"
 
 #: src/features/guild/components/modals/guild_tabs/GuildBansTab.tsx
 msgid "Loading banned users"
@@ -29092,6 +29112,11 @@ msgctxt "sensitive-media-filter-level"
 msgid "Show"
 msgstr "Show"
 
+#. Data saver (KitsuLAN): button on a text file attachment that loads and shows its preview.
+#: src/kitsulan/traffic/MediaGate.tsx
+msgid "Show preview"
+msgstr "Show preview"
+
 #. Tray menu item that brings the desktop app window to the foreground.
 #: src/features/platform/utils/DesktopLocaleBridge.ts
 msgid "Show {appName}"
@@ -31865,6 +31890,11 @@ msgstr "Text channel names"
 #: src/features/search/utils/QuickSwitcherModalUtils.tsx
 msgid "Text channels"
 msgstr "Text channels"
+
+#. What the data saver mode changes (KitsuLAN), item of a list. "Show preview" is the button on a text file attachment.
+#: src/kitsulan/traffic/TrafficSaver.tsx
+msgid "Text file previews load when you press Show preview."
+msgstr "Text file previews load when you press Show preview."
 
 #. Accessible name of the composer selection toolbar.
 #: src/features/lexical/composer/SelectionFormattingToolbar.tsx
@@ -39493,7 +39523,9 @@ msgid "Third-party website"
 msgstr "Third-party website"
 
 #. Loads a page from another site embedded in the instance home page.
+#. Data saver (KitsuLAN): button on a placeholder of an image, video or GIF that loads it.
 #: src/kitsulan/home/HomeEmbed.tsx
+#: src/kitsulan/traffic/MediaGate.tsx
 msgid "Load"
 msgstr "Load"
 

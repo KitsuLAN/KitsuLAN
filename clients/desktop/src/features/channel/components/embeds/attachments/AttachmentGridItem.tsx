@@ -48,6 +48,7 @@ import * as MediaViewerCommands from '@app/features/ui/commands/MediaViewerComma
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {snapMediaProxyImageSize} from '@app/features/user/utils/AvatarUtils';
+import {MediaGateOverlay, mediaHeld} from '@app/kitsulan/traffic/MediaGate';
 import {MessageAttachmentFlags} from '@fluxer/constants/src/ChannelConstants';
 import type {MessageAttachment} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
@@ -169,7 +170,8 @@ export const AttachmentGridItem: FC<AttachmentGridItemProps> = observer(
 			});
 		}
 		const {ref: visibilityRef, isNearViewport} = useNearViewport<HTMLDivElement>({rememberKey: thumbnailSrc});
-		const shouldLoadMedia = isNearViewport && !shouldBlur && !spoilerHidden;
+		// KitsuLAN: экономия трафика — медиа по «Загрузить» (Р367).
+		const shouldLoadMedia = isNearViewport && !shouldBlur && !spoilerHidden && !mediaHeld(isAudio ? null : proxyUrl);
 		const {
 			src: displaySrc,
 			loaded,
@@ -447,6 +449,8 @@ export const AttachmentGridItem: FC<AttachmentGridItemProps> = observer(
 										/>
 									</div>
 								)}
+								{/* KitsuLAN: заглушка экономии трафика (Р367). */}
+								{!shouldBlur && <MediaGateOverlay src={proxyUrl} size={attachment.size} corner={isVideo} />}
 							</div>
 						)}
 						{(isVideo || isAudio) && (

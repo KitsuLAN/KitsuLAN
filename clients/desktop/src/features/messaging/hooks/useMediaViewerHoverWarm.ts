@@ -6,6 +6,7 @@ import AttachmentUrlRefresher from '@app/features/messaging/state/AttachmentUrlR
 import * as ImageCacheUtils from '@app/features/messaging/utils/ImageCacheUtils';
 import {buildViewerMediaURL, isViewerImageItem} from '@app/features/messaging/utils/MediaViewerItemUtils';
 import type {MediaViewerItem} from '@app/features/ui/state/MediaViewer';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {useCallback, useEffect, useRef} from 'react';
 
 const MEDIA_VIEWER_HOVER_WARM_DELAY_MS = 220;
@@ -78,7 +79,8 @@ export function useMediaViewerHoverWarm(
 		ImageCacheUtils.warmImage(url);
 	}, [allowAnimated, cancelViewerWarm, item, saveData]);
 	const scheduleViewerWarm = useCallback(() => {
-		if (!enabled || item == null || typeof window === 'undefined') {
+		// KitsuLAN: экономия трафика — по наведению ничего не грузить (Р367).
+		if (!enabled || item == null || typeof window === 'undefined' || PassiveMode.on) {
 			return;
 		}
 		cancelViewerWarm();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {useCallback, useEffect, useRef} from 'react';
 
 const USER_PROFILE_HOVER_PRELOAD_DELAY_MS = 220;
@@ -33,7 +34,13 @@ export function useUserProfileHoverPreload({userId, guildId, enabled = true}: Us
 		void UserProfileCommands.fetch(userId, guildId).catch(() => {});
 	}, [cancelProfilePreload, enabled, guildId, userId]);
 	const scheduleProfilePreload = useCallback(() => {
-		if (!enabled || typeof window === 'undefined' || !UserProfileCommands.canOpenUserProfileSurface()) {
+		// KitsuLAN: экономия трафика — по наведению ничего не грузить (Р367).
+		if (
+			!enabled ||
+			typeof window === 'undefined' ||
+			PassiveMode.on ||
+			!UserProfileCommands.canOpenUserProfileSurface()
+		) {
 			return;
 		}
 		cancelProfilePreload();
