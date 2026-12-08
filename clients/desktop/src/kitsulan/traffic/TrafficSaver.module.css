@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Вкладка «Экономия трафика»: что действует сейчас и что режим меняет. */
+.state {
+	margin-top: 0.75rem;
+	font-size: 0.875rem;
+	color: var(--text-secondary);
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin: 0;
+	padding-inline-start: 1.25rem;
+	list-style: disc;
+	font-size: 0.875rem;
+	line-height: 1.4;
+	color: var(--text-secondary);
+}
+
+/* Значок в панели пользователя: режим действует — цвет акцента. */
+.on {
+	color: var(--brand-primary);
+}

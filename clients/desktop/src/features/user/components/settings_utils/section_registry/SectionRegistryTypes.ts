@@ -28,9 +28,10 @@ export type UserSettingsTabType =
 	| 'language'
 	| 'keybinds'
 	| 'linked_accounts'
-	// KitsuLAN: настройки сервера для его администратора (Ш6е, Р249; Ш9а, Р125).
+	// KitsuLAN: настройки сервера для его администратора (Ш6е, Р249; Ш9а, Р125) и экономия трафика (Р367).
 	| 'kitsulan_storage'
-	| 'kitsulan_admin_panel';
+	| 'kitsulan_admin_panel'
+	| 'kitsulan_traffic';
 
 export interface SectionDefinition extends SettingsMetadata {
 	id: string;

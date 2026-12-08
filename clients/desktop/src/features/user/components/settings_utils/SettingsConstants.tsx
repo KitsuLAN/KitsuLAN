@@ -44,6 +44,7 @@ import {
 	GaugeIcon,
 	GearIcon,
 	HardDrivesIcon,
+	LeafIcon,
 	type Icon,
 	type IconWeight,
 	KeyboardIcon,
@@ -106,6 +107,11 @@ const KITSULAN_ADMIN_PANEL_DESCRIPTOR = msg({
 const KITSULAN_STORAGE_DESCRIPTOR = msg({
 	message: 'Storage',
 	comment: 'Server settings tab for the server admin: rules for keeping large files.',
+});
+const KITSULAN_TRAFFIC_DESCRIPTOR = msg({
+	message: 'Data saver',
+	comment:
+		'Name of the data saver mode (KitsuLAN): the client uses as little network traffic as possible. Settings tab label and section title.',
 });
 export type UserSettingsSubtabType = SettingsSectionId;
 // KitsuLAN: `kitsulan_server` — настройки сервера для его администратора (Ш6е, Р249).
@@ -242,6 +248,13 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		category: 'app_settings',
 		label: ADVANCED_SETTINGS_DESCRIPTOR,
 		icon: GearIcon,
+	},
+	// KitsuLAN: «Экономия трафика» — выбор устройства, не аккаунта (Р367).
+	{
+		type: 'kitsulan_traffic',
+		category: 'app_settings',
+		label: KITSULAN_TRAFFIC_DESCRIPTOR,
+		icon: LeafIcon,
 	},
 	// KitsuLAN: «Сервер → Панель администратора» и «Хранение» — только администратору сервера (Р298;
 	// Ш6е, Р249). Люди сервера — в панели администратора (Р298), вкладки в клиенте больше нет.

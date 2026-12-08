@@ -25,6 +25,7 @@ import {Popout} from '@app/features/ui/popover/PopoverPopout';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {DownloadsButton} from '@app/kitsulan/downloads/DownloadsButton';
+import {TrafficSaverButton} from '@app/kitsulan/traffic/TrafficSaver';
 import {openUserSettingsModal} from '@app/features/user/commands/UserSettingsModalCommands';
 import {
 	USER_SETTINGS_LABEL_DESCRIPTOR,
@@ -433,6 +434,8 @@ const UserAreaInner = observer(
 						</Tooltip>
 						{/* KitsuLAN: загрузки больших файлов — рядом с настройками (Р304). */}
 						<DownloadsButton buttonClass={styles.controlButton} iconClass={styles.controlIcon} />
+						{/* KitsuLAN: экономия трафика — режим виден и переключается здесь (Р367). */}
+						<TrafficSaverButton buttonClass={styles.controlButton} iconClass={styles.controlIcon} />
 						<Tooltip
 							text={() => (
 								<TooltipWithKeybind
