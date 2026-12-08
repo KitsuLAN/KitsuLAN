@@ -42,6 +42,7 @@ import {
 	type SyncedPreferencesField,
 	syncedPreferencesEqual,
 } from '@app/features/user/state/SyncedPreferencesEngine';
+import {holdUsageSync} from '@app/kitsulan/traffic/UsageBatch';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {HttpStatus} from '@fluxer/constants/src/HttpConstants';
 import type {StatusType} from '@fluxer/constants/src/StatusConstants';
@@ -1020,6 +1021,9 @@ class UserSettingsState {
 		}
 		if (this.syncFlushTimer != null || this.syncFlushInFlight) return this.syncFlushPendingPromise;
 		if (!this.hydrated) return this.syncFlushPendingPromise;
+		// KitsuLAN: экономия трафика — статистика использования копится до 10 минут (Р367).
+		const changed = changedSyncedPreferenceFields(this.syncedPreferences, this.wireSyncedPreferences);
+		if (holdUsageSync(changed, () => this.resumeSyncedPreferencesFlush())) return this.syncFlushPendingPromise;
 		this.syncFlushTimer = 'microtask';
 		queueMicrotask(() => {
 			if (this.syncFlushTimer !== 'microtask') return;

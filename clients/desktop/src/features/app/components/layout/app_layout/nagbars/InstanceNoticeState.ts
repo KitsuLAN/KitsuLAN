@@ -7,6 +7,7 @@ import {
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import AppStorage from '@app/features/platform/state/PersistentStorage';
 import {Logger} from '@app/features/platform/utils/AppLogger';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import HomeStore from '@app/kitsulan/home/HomeStore';
 import type {InstanceNotice} from '@fluxer/schema/src/domains/instance/InstanceSchemas';
 import {makeAutoObservable} from 'mobx';
@@ -20,6 +21,8 @@ const logger = new Logger('InstanceNotice');
 let lastNoticeRefreshAt = Date.now();
 
 function refreshInstanceNoticeIfStale(now: number = Date.now()): void {
+	// KitsuLAN: экономия трафика — описание инстанса только после переподключения (`InstanceRefresh`, Р367).
+	if (PassiveMode.on) return;
 	if (now - lastNoticeRefreshAt < NOTICE_REFRESH_INTERVAL_MS) return;
 	if (document.visibilityState !== 'visible') return;
 	if (RuntimeConfig.getSnapshotOrNull()?.features.self_hosted !== true) return;

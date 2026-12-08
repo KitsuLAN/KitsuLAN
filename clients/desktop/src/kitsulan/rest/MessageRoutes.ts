@@ -4,6 +4,7 @@
 
 import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
 import {knownMessage} from '@app/kitsulan/gateway/MessageWindow';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {threadStarterMessage, wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
 import {fetchTicket, readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
@@ -506,8 +507,12 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		return sent(request, message, target);
 	}),
 
-	/** «Печатает…» уходит кадром шлюза, а не командой; частоту держит ядро. */
+	/**
+	 * «Печатает…» уходит кадром шлюза, а не командой; частоту держит ядро. При экономии трафика своё
+	 * «печатает…» не уходит (Р367).
+	 */
 	route('POST', '/channels/:channel_id/typing', async (request) => {
+		if (PassiveMode.on) return undefined;
 		const target = channelTarget(request);
 		target.gateway.startTyping(target.guildId, target.channelId);
 		return undefined;

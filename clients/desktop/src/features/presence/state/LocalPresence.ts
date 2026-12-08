@@ -8,6 +8,7 @@ import Idle from '@app/features/ui/state/Idle';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import type {CustomStatus, GatewayCustomStatusPayload} from '@app/features/user/state/CustomStatus';
 import {customStatusToKey, normalizeCustomStatus, toGatewayCustomStatus} from '@app/features/user/state/CustomStatus';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import type {StatusType} from '@fluxer/constants/src/StatusConstants';
 import {normalizeStatus, StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import {makeAutoObservable, reaction} from 'mobx';
@@ -65,6 +66,11 @@ class LocalPresence {
 				() => Initialization.isStale,
 				() => this.updatePresence(),
 			);
+			// KitsuLAN: экономия трафика — без автоматического «отошёл» (Р367).
+			reaction(
+				() => PassiveMode.on,
+				() => this.updatePresence(),
+			);
 		});
 	}
 
@@ -93,7 +99,8 @@ class LocalPresence {
 
 	private applySettings(isMobile: boolean, settings: LocalPresenceUserSettings): void {
 		const userStatus = settings.status;
-		const idleSince = Idle.getIdleSince();
+		// KitsuLAN: экономия трафика — без «отошёл» по бездействию; выбранный вручную — как прежде (Р367).
+		const idleSince = PassiveMode.on ? 0 : Idle.getIdleSince();
 		const afk = this.syncAfk(isMobile, settings);
 		const effectiveStatus = userStatus === StatusTypes.ONLINE && idleSince > 0 ? StatusTypes.IDLE : userStatus;
 		const normalizedCustomStatus = normalizeCustomStatus(settings.getCustomStatus());
@@ -169,7 +176,8 @@ class LocalPresence {
 		if (!this.restoredIntent) {
 			return;
 		}
-		const idleSince = Idle.getIdleSince();
+		// KitsuLAN: экономия трафика — «отошёл» по бездействию не уходит (Р367).
+		const idleSince = PassiveMode.on ? 0 : Idle.getIdleSince();
 		const userStatus = this.restoredIntent.status;
 		const effectiveStatus = userStatus === StatusTypes.ONLINE && idleSince > 0 ? StatusTypes.IDLE : userStatus;
 		this.customStatus = this.restoredIntent.customStatus ? {...this.restoredIntent.customStatus} : null;
