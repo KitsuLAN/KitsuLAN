@@ -79,10 +79,10 @@ defmodule KitsulanWeb.Gateway.Session do
     # процесс гильдии перезапустился.
     thread_subs: %{},
     # Голос (Ш7): кого клиенту сказано в голосе — connection_id => {guild_id, user_id};
-    # гильдии, чьи голосовые события ушли в никуда без соединения, — после `Resumed`
-    # клиент получит их голос заново, с уходами.
+    # гильдии, чьи голосовые события ушли в никуда без соединения или в пассивном режиме, —
+    # guild_id => был ли среди них свой голос; клиент получит их голос заново, с уходами.
     voice_sent: %{},
-    voice_stale: MapSet.new(),
+    voice_stale: %{},
     # Звонки в личных каналах (Р283), чьи события ушли в никуда без соединения: после
     # `Resumed` — звонок заново или его конец.
     calls_stale: MapSet.new(),
@@ -712,19 +712,17 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   # Голос (Ш7) — мимолётное. Без соединения — запомнить гильдию: после `Resumed` её голос
-  # придёт заново.
-  def handle_info({:voice_state, view}, %{connection: nil} = state) do
-    state = voice_seen(state, view)
-    {:noreply, %{state | voice_stale: MapSet.put(state.voice_stale, view.guild_id)}}
-  end
+  # придёт заново. Сказанное клиенту не меняется — по нему считаются уходы.
+  def handle_info({:voice_state, view}, %{connection: nil} = state),
+    do: {:noreply, voice_stale(state, view)}
 
   # В пассивном режиме голос чужого сообщества копится; стало нужно — его голос целиком.
   def handle_info({:voice_state, view}, state) do
     cond do
       not voice?(state, view) ->
-        {:noreply, %{state | voice_stale: MapSet.put(state.voice_stale, view.guild_id)}}
+        {:noreply, voice_stale(state, view)}
 
-      MapSet.member?(state.voice_stale, view.guild_id) ->
+      Map.has_key?(state.voice_stale, view.guild_id) ->
         {kinds, state} = voice_resync(state, [view.guild_id])
         Enum.each(kinds, &ephemeral(state, &1))
         {:noreply, state}
@@ -905,7 +903,7 @@ defmodule KitsulanWeb.Gateway.Session do
       | counts_stale: Map.delete(state.counts_stale, guild_id),
         voice_sent:
           Map.reject(state.voice_sent, fn {_id, {guild, _user}} -> guild == guild_id end),
-        voice_stale: MapSet.delete(state.voice_stale, guild_id),
+        voice_stale: Map.delete(state.voice_stale, guild_id),
         member_lists: Map.delete(state.member_lists, guild_id),
         member_lists_missed: MapSet.delete(state.member_lists_missed, guild_id),
         thread_subs: Map.delete(state.thread_subs, guild_id),
@@ -1017,7 +1015,12 @@ defmodule KitsulanWeb.Gateway.Session do
 
     counts = for {guild_id, {m, o}} <- counts, do: Wire.guild_counts(guild_id, m, o)
     own = own_voice(state)
-    voice_guilds = Enum.filter(state.voice_stale, &Passive.voice?(state.passive, &1, own))
+
+    voice_guilds =
+      for {guild_id, own_event} <- state.voice_stale,
+          own_event or Passive.voice?(state.passive, guild_id, own),
+          do: guild_id
+
     {voice, state} = voice_resync(state, voice_guilds)
     calls = calls_resync(state)
 
@@ -1120,6 +1123,12 @@ defmodule KitsulanWeb.Gateway.Session do
     Enum.reduce(views, %{state | voice_sent: sent}, &voice_seen(&2, &1))
   end
 
+  # Голос гильдии прошёл мимо клиента; свой (с другого устройства) нужен ему в любом режиме.
+  defp voice_stale(state, view) do
+    own = view.user_id == state.user.id
+    %{state | voice_stale: Map.update(state.voice_stale, view.guild_id, own, &(&1 or own))}
+  end
+
   defp voice_seen(state, %{channel_id: 0} = view),
     do: %{state | voice_sent: Map.delete(state.voice_sent, view.connection_id)}
 
@@ -1129,7 +1138,7 @@ defmodule KitsulanWeb.Gateway.Session do
   # После `Resumed` и в пассивном режиме, когда стало нужно: голос гильдий, чьи события пропали, —
   # текущий, и уходы тех, кого клиент ещё считает в голосе.
   defp voice_resync(state, guild_ids) do
-    state = %{state | voice_stale: MapSet.difference(state.voice_stale, MapSet.new(guild_ids))}
+    state = %{state | voice_stale: Map.drop(state.voice_stale, guild_ids)}
 
     Enum.flat_map_reduce(guild_ids, state, fn guild_id, state ->
       current = GuildServer.voice_states(guild_id, state.user.id)
