@@ -96,6 +96,8 @@ const CORE_LOAD_RETRY_MS = 3_000;
 const MEMBERS_BY_ID_LIMIT = 100;
 /** Сколько диапазонов строк списка участников ядро принимает в одной подписке. */
 const MEMBER_LIST_RANGES = 3;
+/** Протокол построчных изменений списка Fluxer (`member_list_ops`), который ядро понимает (Р372). */
+const MEMBER_LIST_ROW_OPS = 1;
 /** Догонка встаёт в очередь по расписанию событий сообщений: не срочно, пачкой. */
 const CATCH_UP_SCHEDULE = 'MESSAGE_UPDATE';
 /** Дольше событие билета не ждёт: адреса без него Fluxer продлит сам. */
@@ -512,8 +514,8 @@ export class KitsulanGatewaySocket
 
 	/**
 	 * Из подписки Fluxer у ядра есть слежка за присутствием (`members`), список участников канала
-	 * (`member_list_channels`, Р76) и ветки (`threads`, `thread_member_lists`, Р360). Остальное (фокус,
-	 * `sync`) ядру не нужно.
+	 * (`member_list_channels`, Р76; построчно — по `member_list_ops`, Р372) и ветки (`threads`,
+	 * `thread_member_lists`, Р360). Остальное (фокус, `sync`) ядру не нужно.
 	 */
 	updateGuildSubscriptions(params: {subscriptions: GatewayGuildSubscriptions}): void {
 		if (!this.isConnected()) return;
@@ -525,7 +527,11 @@ export class KitsulanGatewaySocket
 				});
 			}
 			if (subscription.member_list_channels !== undefined) {
-				this.subscribeMemberList(guildId, subscription.member_list_channels);
+				this.subscribeMemberList(
+					guildId,
+					subscription.member_list_channels,
+					subscription.member_list_ops === MEMBER_LIST_ROW_OPS,
+				);
 			}
 			if (
 				KitsulanCapabilities.threads &&
@@ -554,9 +560,14 @@ export class KitsulanGatewaySocket
 	/**
 	 * У Fluxer списков на гильдию может быть несколько, у ядра — один: берётся последний канал с
 	 * диапазонами. Пустые диапазоны отписывают, только если это канал текущей подписки, — иначе
-	 * запоздалая отписка старого канала сняла бы новый.
+	 * запоздалая отписка старого канала сняла бы новый. `rowOps` — клиент применяет изменения по строкам
+	 * (Р372): ядро шлёт версию окна и операции вставки, замены и удаления строки.
 	 */
-	private subscribeMemberList(guildId: string, channels: Record<string, Array<[number, number]>>): void {
+	private subscribeMemberList(
+		guildId: string,
+		channels: Record<string, Array<[number, number]>>,
+		rowOps: boolean,
+	): void {
 		const entries = Object.entries(channels);
 		const wanted = entries.filter(([, ranges]) => ranges.length > 0).at(-1);
 		const current = this.memberLists.get(guildId);
@@ -569,6 +580,7 @@ export class KitsulanGatewaySocket
 					guildId: snowflake(guildId),
 					channelId: snowflake(channelId),
 					ranges: ranges.slice(0, MEMBER_LIST_RANGES).map(([start, end]) => ({start, end})),
+					rowOps,
 				},
 			});
 		} else if (current !== undefined && entries.some(([channelId]) => channelId === current)) {
