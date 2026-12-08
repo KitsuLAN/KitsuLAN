@@ -150,10 +150,11 @@ defmodule Kitsulan.Guilds.Server do
   @doc """
   Подписка сессии на список участников канала (`SubscribeMemberList`, Р76):
   новая заменяет прежнюю, пустые `ranges` — отписка. `reset?` — клиент
-  мог пропустить обновления, прислать все диапазоны заново.
+  мог пропустить обновления, прислать все диапазоны заново. `row_ops` — сессия
+  понимает построчные изменения (Р372).
   """
-  def subscribe_member_list(guild_id, session, channel_id, ranges, reset?),
-    do: cast_running(guild_id, {:member_list, session, channel_id, ranges, reset?})
+  def subscribe_member_list(guild_id, session, channel_id, ranges, reset?, row_ops \\ false),
+    do: cast_running(guild_id, {:member_list, session, channel_id, ranges, reset?, row_ops})
 
   @doc """
   Подписка сессии на ветки сообщества (`SubscribeThreads`, Р360): `active` — все видимые активные ветки
@@ -389,12 +390,12 @@ defmodule Kitsulan.Guilds.Server do
     end
   end
 
-  def handle_cast({:member_list, session, channel_id, ranges, reset?}, %State{} = state) do
+  def handle_cast({:member_list, session, channel_id, ranges, reset?, row_ops}, %State{} = state) do
     state =
       case Map.fetch(state.sessions, session) do
         {:ok, user_id} ->
           if ranges != [] and list_visible?(state, user_id, channel_id),
-            do: route_member_list(state, session, channel_id, ranges, reset?),
+            do: route_member_list(state, session, channel_id, ranges, reset?, row_ops),
             else: drop_member_list(state, session)
 
         :error ->
@@ -456,7 +457,7 @@ defmodule Kitsulan.Guilds.Server do
 
     state =
       Enum.reduce(routes, state, fn {session, route}, state ->
-        route_member_list(state, session, route.channel_id, route.ranges, true)
+        route_member_list(state, session, route.channel_id, route.ranges, true, route.row_ops)
       end)
 
     {:noreply, state, @idle_ms}
@@ -586,7 +587,7 @@ defmodule Kitsulan.Guilds.Server do
     end
   end
 
-  defp route_member_list(state, session, channel_id, ranges, reset?) do
+  defp route_member_list(state, session, channel_id, ranges, reset?, row_ops) do
     rules = Permissions.view_rules(state, state.channels[channel_id])
     list_id = MemberList.id(rules)
 
@@ -604,8 +605,8 @@ defmodule Kitsulan.Guilds.Server do
       end
 
     {state, pid} = ensure_list(state, list_id, rules)
-    MemberList.subscribe(pid, session, channel_id, ranges, reset?)
-    route = %{list_id: list_id, channel_id: channel_id, ranges: ranges}
+    MemberList.subscribe(pid, session, channel_id, ranges, reset?, row_ops)
+    route = %{list_id: list_id, channel_id: channel_id, ranges: ranges, row_ops: row_ops}
     %{state | member_lists: Map.put(state.member_lists, session, route)}
   end
 
@@ -697,7 +698,7 @@ defmodule Kitsulan.Guilds.Server do
 
           MemberList.id(Permissions.view_rules(state, state.channels[route.channel_id])) !=
               route.list_id ->
-            route_member_list(state, session, route.channel_id, route.ranges, true)
+            route_member_list(state, session, route.channel_id, route.ranges, true, route.row_ops)
 
           true ->
             state

@@ -162,7 +162,8 @@ defmodule KitsulanWeb.Gateway.Connection do
         state.session,
         subscribe.guild_id,
         subscribe.channel_id,
-        ranges
+        ranges,
+        subscribe.row_ops
       )
     end)
   end

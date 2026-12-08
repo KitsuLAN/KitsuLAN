@@ -342,6 +342,7 @@ defmodule Kitsulan.Gateway.V1.SubscribeMemberList do
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :channel_id, 2, type: :fixed64, json_name: "channelId"
   field :ranges, 3, repeated: true, type: Kitsulan.Gateway.V1.RowRange
+  field :row_ops, 4, type: :bool, json_name: "rowOps"
 end
 
 defmodule Kitsulan.Gateway.V1.SubscribeThreads do
@@ -1604,6 +1605,26 @@ defmodule Kitsulan.Gateway.V1.MemberListSync do
   field :rows, 2, repeated: true, type: Kitsulan.Gateway.V1.MemberListRow
 end
 
+defmodule Kitsulan.Gateway.V1.MemberListOp do
+  @moduledoc """
+  Изменение одной строки (Р372), как у Fluxer: `index` — номер строки во всём
+  списке в тот момент, когда изменение применяется (изменения кадра — по
+  порядку).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.MemberListOp",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :op, 0
+
+  field :index, 1, type: :uint32
+  field :insert, 2, type: Kitsulan.Gateway.V1.MemberListRow, oneof: 0
+  field :update, 3, type: Kitsulan.Gateway.V1.MemberListRow, oneof: 0
+  field :delete, 4, type: :bool, oneof: 0
+end
+
 defmodule Kitsulan.Gateway.V1.MemberListUpdate do
   @moduledoc """
   Мимолётное. Список участников канала (Р76): участники, которым виден
@@ -1617,6 +1638,15 @@ defmodule Kitsulan.Gateway.V1.MemberListUpdate do
   Первое событие после подписки — сразу, дальше — не чаще раза в 500 мс и
   только диапазоны, где что-то изменилось. В гильдиях больше
   `presence_full_guild_limit` статус в строках заменяет `PresenceUpdated`.
+
+  Подписчику с `SubscribeMemberList.row_ops` (Р372) — окно версиями. Без
+  `base` — окно целиком: строки всех `ranges` в `syncs`; так при подписке,
+  смене канала, повторе той же подписки и после кадра, пропущенного без
+  соединения. С `base` — изменения окна версии `base`: сначала `ops` по
+  порядку, потом `syncs` — диапазоны, которых в окне не было; строки вне
+  `ranges` клиент отбрасывает. Получилось не то, что обещают `groups` (или
+  у клиента другая версия), — клиент повторяет подписку, и ядро присылает
+  окно целиком.
   """
 
   use Protobuf,
@@ -1631,6 +1661,10 @@ defmodule Kitsulan.Gateway.V1.MemberListUpdate do
   field :online_count, 5, type: :uint32, json_name: "onlineCount"
   field :groups, 6, repeated: true, type: Kitsulan.Gateway.V1.MemberListGroup
   field :syncs, 7, repeated: true, type: Kitsulan.Gateway.V1.MemberListSync
+  field :version, 8, type: :uint32
+  field :base, 9, proto3_optional: true, type: :uint32
+  field :ops, 10, repeated: true, type: Kitsulan.Gateway.V1.MemberListOp
+  field :ranges, 11, repeated: true, type: Kitsulan.Gateway.V1.RowRange
 end
 
 defmodule Kitsulan.Gateway.V1.VoiceState do
