@@ -300,6 +300,29 @@ fn resync_sends_model_versions_and_gets_a_full_snapshot_from_a_difference() {
     assert_eq!(channels[0].name, "общий");
 }
 
+#[test]
+fn direct_pins_keep_server_order_and_clear_on_resync() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let snapshot = |pins| {
+        frame(
+            0,
+            server_frame::Kind::Synced(gw::Synced {
+                session_id: b"session".to_vec(),
+                pinned_direct_ids: pins,
+                ..Default::default()
+            }),
+        )
+    };
+    let first = emitted_synced(&g.handle(20, Input::Frame(snapshot(vec![90, 50]))));
+    assert_eq!(first.pinned_direct_ids, [90, 50]);
+    resync(&mut g, 100);
+    let next = emitted_synced(&g.handle(140, Input::Frame(snapshot(vec![]))));
+    assert!(next.pinned_direct_ids.is_empty());
+}
+
 /// Мимолётное из `Synced` — флаг кода из приложения (Ш5.5а), ключи доступа (Ш5.5), сборка клиента,
 /// билет на картинки, звонки в личных (Р283): полный `Synced` интерфейсу несёт их из присланного.
 #[test]

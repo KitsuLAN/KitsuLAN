@@ -31,6 +31,11 @@ service DirectService {
   rpc OpenDirectChannel(OpenDirectChannelRequest) returns (OpenDirectChannelResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Закрепить видимый личный канал в своём списке или снять закрепление.
+  // Все сессии владельца получают новый порядок через DirectPinsUpdated.
+  rpc SetDirectPin(SetDirectPinRequest) returns (SetDirectPinResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
   // Позвонить собеседнику (Р283): звонок начинается, если ещё не идёт, и
   // звенит собеседнику 30 секунд (`gateway.v1.DirectCall`). Обычно звонящий
   // сначала входит в голос канала (`UpdateVoiceState` с `guild_id` = 0).
@@ -56,6 +61,13 @@ message OpenDirectChannelResponse {
   kitsulan.message.v1.ChannelState state = 2;
   kitsulan.identity.v1.User peer = 3;
 }
+
+message SetDirectPinRequest {
+  fixed64 channel_id = 1;
+  bool pinned = 2;
+}
+
+message SetDirectPinResponse {}
 
 message RingDirectCallRequest {
   fixed64 channel_id = 1;

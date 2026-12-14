@@ -29,6 +29,23 @@ defmodule Kitsulan.Direct.V1.OpenDirectChannelResponse do
   field :peer, 3, type: Kitsulan.Identity.V1.User
 end
 
+defmodule Kitsulan.Direct.V1.SetDirectPinRequest do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.SetDirectPinRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :pinned, 2, type: :bool
+end
+
+defmodule Kitsulan.Direct.V1.SetDirectPinResponse do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.SetDirectPinResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
 defmodule Kitsulan.Direct.V1.RingDirectCallRequest do
   use Protobuf,
     full_name: "kitsulan.direct.v1.RingDirectCallRequest",

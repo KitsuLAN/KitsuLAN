@@ -522,7 +522,6 @@ export function useDMMenuData(
 				});
 			}
 		}
-		// KitsuLAN: закрепления личных чатов у ядра нет (Capabilities.dmPins, Р350).
 		if (KitsulanCapabilities.dmPins) {
 			groupActionsItems.push(
 				channel.isPinned

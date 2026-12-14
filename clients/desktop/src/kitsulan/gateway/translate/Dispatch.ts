@@ -151,6 +151,7 @@ interface DispatchDataMap {
 	USER_UPDATE: UserUpdatePayload;
 	/** Свои ключи доступа (Ш5.5) — список целиком. */
 	WEBAUTHN_CREDENTIALS_UPDATE: ReadonlyArray<WebAuthnCredential>;
+	USER_PINNED_DMS_UPDATE: ReadonlyArray<string>;
 	USER_SETTINGS_UPDATE: UserSettingsResponse;
 	USER_GUILD_SETTINGS_UPDATE: GatewayGuildSettings;
 	RELATIONSHIP_ADD: RelationshipWire;

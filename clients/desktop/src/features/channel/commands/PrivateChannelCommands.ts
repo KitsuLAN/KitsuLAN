@@ -5,7 +5,6 @@ import Channels from '@app/features/channel/state/Channels';
 import * as NavigationCommands from '@app/features/navigation/commands/NavigationCommands';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
-import UserPinnedDM from '@app/features/user/state/UserPinnedDM';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Channel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
@@ -39,6 +38,8 @@ async function requestRecipientMutation(action: 'add' | 'remove', channelId: str
 	await http.delete(endpoint);
 }
 
+// Порядок меняет только USER_PINNED_DMS_UPDATE. Запоздалый ответ HTTP не должен
+// отменить более новое действие с другого устройства.
 async function requestChannelPin(action: 'pin' | 'unpin', channelId: string): Promise<void> {
 	const endpoint = Endpoints.USER_CHANNEL_PIN(channelId);
 	if (action === 'pin') {
@@ -108,7 +109,6 @@ export async function openDMChannel(userId: string): Promise<void> {
 export async function pinDmChannel(channelId: string): Promise<void> {
 	try {
 		await requestChannelPin('pin', channelId);
-		UserPinnedDM.pinDM(channelId);
 	} catch (error) {
 		logger.error('Failed to pin DM channel:', error);
 		throw error;
@@ -118,7 +118,6 @@ export async function pinDmChannel(channelId: string): Promise<void> {
 export async function unpinDmChannel(channelId: string): Promise<void> {
 	try {
 		await requestChannelPin('unpin', channelId);
-		UserPinnedDM.unpinDM(channelId);
 	} catch (error) {
 		logger.error('Failed to unpin DM channel:', error);
 		throw error;

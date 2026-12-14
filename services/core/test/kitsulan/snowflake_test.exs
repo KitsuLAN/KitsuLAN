@@ -1,7 +1,14 @@
 defmodule Kitsulan.SnowflakeTest do
-  use ExUnit.Case, async: true
+  # init!/1 заменяет общий генератор. Параллельный next_id/0 может остаться
+  # со старым счётчиком, хотя Lease обновляет отметку уже в новом.
+  use ExUnit.Case, async: false
 
   alias Kitsulan.Snowflake
+
+  setup_all do
+    node_id = Snowflake.node_id()
+    on_exit(fn -> Snowflake.init!(node_id) end)
+  end
 
   # Векторы контракта: те же проверяют клиент и будущие SDK.
   @vectors_path Path.expand("../../../../docs/contracts/snowflake_vectors.json", __DIR__)

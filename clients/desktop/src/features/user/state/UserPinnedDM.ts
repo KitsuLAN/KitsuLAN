@@ -22,22 +22,6 @@ class UserPinnedDM {
 		logger.debug(`Set pinned DMs: ${pinnedDMs.length} channels`);
 	}
 
-	pinDM(channelId: string): void {
-		if (this.pinnedDMsArray.includes(channelId)) {
-			return;
-		}
-		this.pinnedDMsArray = [...this.pinnedDMsArray, channelId];
-		logger.debug(`Pinned DM channel ${channelId}`);
-	}
-
-	unpinDM(channelId: string): void {
-		if (!this.pinnedDMsArray.includes(channelId)) {
-			return;
-		}
-		this.pinnedDMsArray = this.pinnedDMsArray.filter((pinnedChannelId) => pinnedChannelId !== channelId);
-		logger.debug(`Unpinned DM channel ${channelId}`);
-	}
-
 	get pinnedDMs() {
 		return this.pinnedDMsArray;
 	}
