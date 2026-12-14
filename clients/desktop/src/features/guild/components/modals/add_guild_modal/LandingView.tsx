@@ -67,7 +67,7 @@ export const LandingView = observer(({onViewChange}: {onViewChange: (view: AddGu
 						data-flx="guild.add-guild-modal.landing-view.action-button.view-change--2"
 					/>
 				</div>
-				{/* KitsuLAN: импорта шаблона нет (Capabilities.guildTemplates). */}
+				{/* KitsuLAN: разовый импорт структуры из JSON. */}
 				{KitsulanCapabilities.guildTemplates && (
 				<ActionButton
 					onClick={() => onViewChange('import_template')}

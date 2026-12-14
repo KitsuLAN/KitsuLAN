@@ -111,10 +111,48 @@ defmodule KitsulanWeb.Rpc.GuildService do
            Guilds.create_guild(ctx.user.id, %{
              name: r.name,
              icon_blake3: r.icon_blake3,
+             template: template(r.template),
              initial_channels: initial
            }) do
       {:ok, %V1.CreateGuildResponse{guild: Proto.guild(guild)}}
     end
+  end
+
+  defp template(nil), do: nil
+
+  defp template(t) do
+    %{
+      everyone_permissions: t.everyone_permissions,
+      roles:
+        Enum.map(t.roles, &Map.take(&1, [:name, :permissions, :color, :hoist, :mentionable])),
+      channels:
+        Enum.map(t.channels, fn c ->
+          c
+          |> Map.take([
+            :name,
+            :parent,
+            :topic,
+            :nsfw,
+            :slowmode_ms,
+            :bitrate,
+            :user_limit,
+            :overwrites
+          ])
+          |> Map.put(:kind, Proto.channel_kind(c.kind))
+        end),
+      verification_level:
+        if(t.verification_level, do: Proto.verification_level(t.verification_level), else: :none),
+      default_notification_level:
+        if(t.default_notification_level,
+          do: Proto.notification_level(t.default_notification_level),
+          else: :inherit
+        ),
+      explicit_content_filter: t.explicit_content_filter,
+      system_channel: t.system_channel,
+      afk_channel: t.afk_channel,
+      afk_timeout_s: t.afk_timeout_s || 300,
+      suppress_join_notices: t.suppress_join_notices
+    }
   end
 
   # Лобби (Ш5.4в2, Р169); свой домен — из настроек адреса инстанса (`PHX_HOST`): с него

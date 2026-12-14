@@ -8,6 +8,7 @@ import {guildMember, guildProperties, role} from '@app/kitsulan/gateway/translat
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {contentWarningText, invalidField, notSupported, rejectUnknown} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
+import {guildTemplate} from '@app/kitsulan/rest/GuildTemplate';
 import {imageError, imageField} from '@app/kitsulan/rest/ImageFields';
 import {confirmation, confirmationError} from '@app/kitsulan/rest/PasskeyRoutes';
 import {
@@ -348,16 +349,17 @@ const ROLE_FIELDS = new Set([
 
 export const GUILD_ROUTES: ReadonlyArray<Route> = [
 	/**
-	 * Новое сообщество. Значок (Р282) — в Kitsunebi до команды; шаблоны спрятаны (`Capabilities`).
+	 * Новое сообщество. Значок (Р282) — в Kitsunebi до команды; структура из шаблона — вместе с командой (Р377).
 	 * Каналы — по умолчанию ядра; гильдия придёт и событием `GuildCreated`.
 	 */
 	route('POST', '/guilds', async (request) => {
 		const body = bodyOf(request);
-		if (body.template !== undefined) throw notSupported(request, 'шаблон сообщества');
+		const template = body.template === undefined ? undefined : guildTemplate(body.template);
+		if (template === null) throw invalidField(request, 'template');
 		const icon = await imageField(request, 'icon', ProfileImageKind.GUILD_ICON);
 		const response = await request.api.guild
 			.createGuild(
-				{name: typeof body.name === 'string' ? body.name : '', ...(icon !== undefined && {iconBlake3: icon})},
+				{template, name: typeof body.name === 'string' ? body.name : '', ...(icon !== undefined && {iconBlake3: icon})},
 				{signal: request.signal},
 			)
 			.catch((error: unknown) => {

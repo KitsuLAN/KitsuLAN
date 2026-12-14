@@ -293,6 +293,7 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :second_factor_required, 34, type: :bool, json_name: "secondFactorRequired"
   field :allow_emoji_cloning, 35, type: :bool, json_name: "allowEmojiCloning"
   field :allow_sticker_cloning, 36, type: :bool, json_name: "allowStickerCloning"
+  field :explicit_content_filter, 37, type: :uint32, json_name: "explicitContentFilter"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -700,6 +701,82 @@ defmodule Kitsulan.Guild.V1.CreateGuildRequest do
     repeated: true,
     type: Kitsulan.Guild.V1.InitialChannel,
     json_name: "initialChannels"
+
+  field :template, 4, type: Kitsulan.Guild.V1.GuildTemplate
+end
+
+defmodule Kitsulan.Guild.V1.GuildTemplate do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GuildTemplate",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :everyone_permissions, 1,
+    proto3_optional: true,
+    type: :fixed64,
+    json_name: "everyonePermissions"
+
+  field :roles, 2, repeated: true, type: Kitsulan.Guild.V1.TemplateRole
+  field :channels, 3, repeated: true, type: Kitsulan.Guild.V1.TemplateChannel
+
+  field :verification_level, 4,
+    proto3_optional: true,
+    type: Kitsulan.Guild.V1.VerificationLevel,
+    json_name: "verificationLevel",
+    enum: true
+
+  field :default_notification_level, 5,
+    proto3_optional: true,
+    type: Kitsulan.Settings.V1.NotificationLevel,
+    json_name: "defaultNotificationLevel",
+    enum: true
+
+  field :explicit_content_filter, 6, type: :uint32, json_name: "explicitContentFilter"
+  field :system_channel, 7, type: :uint32, json_name: "systemChannel"
+  field :afk_channel, 8, type: :uint32, json_name: "afkChannel"
+  field :afk_timeout_s, 9, proto3_optional: true, type: :uint32, json_name: "afkTimeoutS"
+  field :suppress_join_notices, 10, type: :bool, json_name: "suppressJoinNotices"
+end
+
+defmodule Kitsulan.Guild.V1.TemplateRole do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.TemplateRole",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, type: :string
+  field :permissions, 2, type: :fixed64
+  field :color, 3, type: :uint32
+  field :hoist, 4, type: :bool
+  field :mentionable, 5, type: :bool
+end
+
+defmodule Kitsulan.Guild.V1.TemplateChannel do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.TemplateChannel",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :kind, 1, type: Kitsulan.Guild.V1.ChannelKind, enum: true
+  field :name, 2, type: :string
+  field :parent, 3, type: :uint32
+  field :topic, 4, type: :string
+  field :nsfw, 5, type: :bool
+  field :slowmode_ms, 6, type: :uint32, json_name: "slowmodeMs"
+  field :bitrate, 7, type: :uint32
+  field :user_limit, 8, type: :uint32, json_name: "userLimit"
+  field :overwrites, 9, repeated: true, type: Kitsulan.Guild.V1.TemplateOverwrite
+end
+
+defmodule Kitsulan.Guild.V1.TemplateOverwrite do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.TemplateOverwrite",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :role, 1, type: :uint32
+  field :allow, 2, type: :fixed64
+  field :deny, 3, type: :fixed64
 end
 
 defmodule Kitsulan.Guild.V1.InitialChannel do

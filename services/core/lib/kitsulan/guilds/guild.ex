@@ -73,6 +73,7 @@ defmodule Kitsulan.Guilds.Guild do
     field :content_warning_text, :string, default: ""
 
     # Личные сообщения от участников запрещены: для них сообщество не общее (`Kitsulan.Direct`).
+    field :explicit_content_filter, :integer, default: 0
     field :allow_emoji_cloning, :boolean, default: false
     field :allow_sticker_cloning, :boolean, default: false
     field :member_dms_disabled, :boolean, default: false

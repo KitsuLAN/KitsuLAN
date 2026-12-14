@@ -22,9 +22,9 @@ defmodule Kitsulan.Guilds do
     Invite,
     Member,
     Permissions,
-    Role,
     Server,
-    Stickers
+    Stickers,
+    Template
   }
 
   alias Kitsulan.Files.ImageFields
@@ -43,14 +43,9 @@ defmodule Kitsulan.Guilds do
   """
   @spec create_guild(non_neg_integer(), map()) :: {:ok, Guild.t()} | {:error, Error.t()}
   def create_guild(owner_id, attrs) do
-    initial =
-      if attrs.initial_channels == [],
-        do: [%{kind: :text, name: "general", parent: 0}],
-        else: attrs.initial_channels
-
     with {:ok, name} <- Commands.check_name(attrs.name, "name", 100),
          :ok <- guild_count_ok(owner_id),
-         {:ok, channels} <- plan_channels(initial),
+         {:ok, plan} <- creation_plan(attrs),
          {:ok, _refs, _attrs} <- Images.ref(%{icon_blake3: attrs.icon_blake3}) do
       icon = if attrs.icon_blake3 in [nil, ""], do: nil, else: attrs.icon_blake3
       guild_id = Snowflake.next_id()
@@ -58,20 +53,11 @@ defmodule Kitsulan.Guilds do
 
       Repo.transaction(fn ->
         guild =
-          Repo.insert!(%Guild{
-            id: guild_id,
-            name: name,
-            icon_blake3: icon,
-            owner_id: owner_id
-          })
+          %Guild{id: guild_id, name: name, icon_blake3: icon, owner_id: owner_id}
+          |> struct!(plan.settings)
+          |> Repo.insert!()
 
-        Repo.insert!(%Role{
-          id: guild_id,
-          guild_id: guild_id,
-          name: "@everyone",
-          position: 0,
-          permissions: Permissions.default_everyone()
-        })
+        role_ids = Template.insert_roles(guild_id, plan)
 
         # Участие владельца — строка потока его аккаунта (Р87).
         version = Account.bump!(owner_id)
@@ -85,19 +71,15 @@ defmodule Kitsulan.Guilds do
           version: version
         })
 
-        {ids, _positions} = insert_channels(guild_id, channels)
+        ids = insert_channels(guild_id, plan.channels, role_ids)
 
-        # Системный канал нового сообщества — первый текстовый или новостной, как у Fluxer (Р364).
         guild =
-          case Enum.find(channels, &(&1.kind in [:text, :news])) do
-            nil ->
-              guild
-
-            %{index: index} ->
-              guild
-              |> Ecto.Changeset.change(system_channel_id: Map.fetch!(ids, index))
-              |> Repo.update!()
-          end
+          guild
+          |> Ecto.Changeset.change(
+            system_channel_id: ids[plan.system_channel],
+            afk_channel_id: ids[plan.afk_channel]
+          )
+          |> Repo.update!()
 
         {guild, version}
       end)
@@ -501,6 +483,30 @@ defmodule Kitsulan.Guilds do
           )}
   end
 
+  defp creation_plan(%{template: t, initial_channels: []}) when not is_nil(t),
+    do: Template.plan(t)
+
+  defp creation_plan(%{template: t}) when not is_nil(t),
+    do: {:error, Error.invalid("template", "нельзя одновременно передать initial_channels")}
+
+  defp creation_plan(%{initial_channels: initial}) do
+    initial = if initial == [], do: [%{kind: :text, name: "general", parent: 0}], else: initial
+
+    with {:ok, channels} <- plan_channels(initial) do
+      system = Enum.find(channels, &(&1.kind in [:text, :news]))
+
+      {:ok,
+       %{
+         channels: channels,
+         roles: [],
+         settings: %{},
+         everyone_permissions: Permissions.default_everyone(),
+         system_channel: system && system.index,
+         afk_channel: nil
+       }}
+    end
+  end
+
   # Проверка начальных каналов: родитель — категория раньше по списку.
   defp plan_channels(initial) when length(initial) > @max_initial_channels,
     do: {:error, Error.invalid("initial_channels", "не больше #{@max_initial_channels} каналов")}
@@ -545,24 +551,36 @@ defmodule Kitsulan.Guilds do
   end
 
   # Позиция — порядок среди соседей с тем же родителем, как в списке клиента.
-  defp insert_channels(guild_id, channels) do
-    Enum.reduce(channels, {%{}, %{}}, fn channel, {ids, siblings} ->
-      id = Snowflake.next_id()
-      parent_id = if channel.parent > 0, do: Map.fetch!(ids, channel.parent)
-      position = Map.get(siblings, parent_id, 0)
+  defp insert_channels(guild_id, channels, roles) do
+    ids = Map.new(channels, &{&1.index, Snowflake.next_id()})
 
-      Stream.insert!(id, :guild)
+    {rows, _} =
+      Enum.map_reduce(channels, %{}, fn c, siblings ->
+        position = Map.get(siblings, c.parent, 0)
 
-      Repo.insert!(%Channel{
-        id: id,
-        guild_id: guild_id,
-        parent_id: parent_id,
-        kind: channel.kind,
-        name: channel.name,
-        position: position
-      })
+        row =
+          %Channel{
+            id: ids[c.index],
+            guild_id: guild_id,
+            parent_id: ids[c.parent],
+            kind: c.kind,
+            name: c.name,
+            position: position
+          }
+          |> struct!(Map.take(c, [:topic, :nsfw, :slowmode_ms, :bitrate, :user_limit]))
 
-      {Map.put(ids, channel.index, id), Map.put(siblings, parent_id, position + 1)}
+        {{row, Map.get(c, :overwrites, [])}, Map.put(siblings, c.parent, position + 1)}
+      end)
+
+    # Сначала корень, чтобы ссылка на категорию работала при любом порядке в шаблоне.
+    rows
+    |> Enum.sort_by(fn {row, _} -> not is_nil(row.parent_id) end)
+    |> Enum.each(fn {row, overwrites} ->
+      Stream.insert!(row.id, :guild)
+      Repo.insert!(row)
+      Template.insert_overwrites(row.id, overwrites, roles)
     end)
+
+    ids
   end
 end
