@@ -40,7 +40,9 @@ defmodule KitsulanWeb.GatewayClientUpdateTest do
     assert ClientBuild.check() == "abc123.1"
     assert {fox, :timeout} = next_ephemeral(fox, :client_update, 300)
     assert cli(["clients-update", "--now"]) =~ "abc123.1, сразу"
-    {_fox, %{build: "abc123.1", urgent: true}} = next_ephemeral(fox, :client_update)
+
+    {_fox, %{build: "abc123.1", urgent: true, force_reload: false}} =
+      next_ephemeral(fox, :client_update)
 
     assert [%{kind: "clients.update", source: :cli} | _] = Audit.instance_entries(1)
   end

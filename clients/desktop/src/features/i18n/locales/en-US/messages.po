@@ -40145,6 +40145,11 @@ msgstr "A new version of KitsuLAN is out. Reload the page to switch to it."
 msgid "The server asks to update: the page reloads in {seconds} s."
 msgstr "The server asks to update: the page reloads in {seconds} s."
 
+#. Countdown for a one-time reload requested by the administrator, regardless of build.
+#: src/features/app/components/layout/app_layout/nagbars/ClientUpdateNagbar.tsx
+msgid "The administrator requested a reload. This client will reload in {seconds} s."
+msgstr "The administrator requested a reload. This client will reload in {seconds} s."
+
 #. Banner in the desktop app, where reloading would bring back the same build: the app needs an update.
 #: src/features/app/components/layout/app_layout/nagbars/ClientUpdateNagbar.tsx
 msgid "A new version of KitsuLAN is out. Update the app to switch to it."

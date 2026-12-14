@@ -135,7 +135,7 @@ export const useNagbarConditions = (): NagbarConditions => {
 	useInstanceNoticeRefresh();
 	const canShowInstanceNotice = useVisibleInstanceNotice() !== null;
 	// KitsuLAN: на сервере новая сборка веб-клиента (Р279).
-	const canShowClientUpdate = ClientUpdate.outdated;
+	const canShowClientUpdate = ClientUpdate.showBanner;
 	void nagbarState.scheduledMaintenanceDismissalVersion;
 	const canShowScheduledMaintenance = (() => {
 		const scheduledMaintenance = StatusPage.scheduledMaintenance;

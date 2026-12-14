@@ -109,7 +109,13 @@ defmodule KitsulanWeb.Admin.Text do
     clients_unknown: "Сборка не известна: нет kitsulan-build.json (KITSULAN_CLIENT_DIR).",
     clients_offer: "Предложить обновиться",
     clients_now: "Обновить сразу",
-    clients_now_confirm: "Все открытые клиенты перезагрузятся. Продолжить?",
+    clients_now_confirm: "Клиенты с другой сборкой перезагрузятся через 10 секунд. Продолжить?",
+    clients_reload: "Перезагрузить все клиенты",
+    clients_reload_hint:
+      "Все подключённые клиенты перезагрузятся через 10 секунд независимо от версии.",
+    clients_reload_confirm:
+      "Перезагрузить все подключённые клиенты через 10 секунд? Звонки могут прерваться, а несохранённые данные потеряться.",
+    clients_reload_sent: "Команда перезагрузки отправлена всем подключённым клиентам.",
     clients_sent: "Клиентам ушло: сборка %{build}.",
     clients_sent_now: "Клиентам ушло: сборка %{build}, сразу.",
 
@@ -785,6 +791,7 @@ defmodule KitsulanWeb.Admin.Text do
   # Виды записей журнала (`Kitsulan.Audit`) — по-русски; неизвестный вид показывается как есть.
   @audit_kinds %{
     "clients.update" => "Обновление клиентов",
+    "clients.reload" => "Принудительная перезагрузка клиентов",
     "files.node_settings" => "Бюджет узла файлов",
     "voice_node.create" => "Голосовой узел добавлен",
     "voice_node.update" => "Голосовой узел изменён",
