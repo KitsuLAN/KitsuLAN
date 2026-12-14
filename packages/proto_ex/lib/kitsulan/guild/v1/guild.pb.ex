@@ -222,6 +222,20 @@ defmodule Kitsulan.Guild.V1.MemberSort do
   field :MEMBER_SORT_USERNAME, 2
 end
 
+defmodule Kitsulan.Guild.V1.MemberJoinSource do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.MemberJoinSource",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :MEMBER_JOIN_SOURCE_UNSPECIFIED, 0
+  field :MEMBER_JOIN_SOURCE_CREATOR, 1
+  field :MEMBER_JOIN_SOURCE_INVITE, 2
+  field :MEMBER_JOIN_SOURCE_VANITY, 3
+  field :MEMBER_JOIN_SOURCE_HOME, 4
+end
+
 defmodule Kitsulan.Guild.V1.Guild do
   use Protobuf,
     full_name: "kitsulan.guild.v1.Guild",
@@ -1605,6 +1619,22 @@ defmodule Kitsulan.Guild.V1.ListBansRequest do
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
 end
 
+defmodule Kitsulan.Guild.V1.MemberJoinInfo do
+  @moduledoc """
+  Снимок на момент вступления. Кода и автора может уже не быть в списке приглашений.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.MemberJoinInfo",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :source, 2, type: Kitsulan.Guild.V1.MemberJoinSource, enum: true
+  field :invite_code, 3, type: :string, json_name: "inviteCode"
+  field :inviter_id, 4, type: :fixed64, json_name: "inviterId"
+end
+
 defmodule Kitsulan.Guild.V1.SearchMembersRequest do
   use Protobuf,
     full_name: "kitsulan.guild.v1.SearchMembersRequest",
@@ -1622,6 +1652,14 @@ defmodule Kitsulan.Guild.V1.SearchMembersRequest do
   field :joined_until_ms, 9, type: :uint64, json_name: "joinedUntilMs"
   field :created_since_ms, 10, type: :uint64, json_name: "createdSinceMs"
   field :created_until_ms, 11, type: :uint64, json_name: "createdUntilMs"
+
+  field :join_sources, 12,
+    repeated: true,
+    type: Kitsulan.Guild.V1.MemberJoinSource,
+    json_name: "joinSources",
+    enum: true
+
+  field :invite_codes, 13, repeated: true, type: :string, json_name: "inviteCodes"
 end
 
 defmodule Kitsulan.Guild.V1.SearchMembersResponse do
@@ -1633,6 +1671,11 @@ defmodule Kitsulan.Guild.V1.SearchMembersResponse do
   field :members, 1, repeated: true, type: Kitsulan.Guild.V1.Member
   field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
   field :total, 3, type: :uint32
+
+  field :join_info, 4,
+    repeated: true,
+    type: Kitsulan.Guild.V1.MemberJoinInfo,
+    json_name: "joinInfo"
 end
 
 defmodule Kitsulan.Guild.V1.ListBansResponse do

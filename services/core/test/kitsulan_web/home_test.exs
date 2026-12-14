@@ -238,6 +238,13 @@ defmodule KitsulanWeb.HomeTest do
     assert %{cards: [%{joinable: true}]} = live(conn, ctx.user)
     assert {:ok, %{guild_id: ^factorio}} = join(conn, ctx.user, factorio)
 
+    search = %G.SearchMembersRequest{guild_id: factorio, join_sources: [:MEMBER_JOIN_SOURCE_HOME]}
+
+    assert {:ok, %{total: 1, join_info: [source]}} =
+             call(conn, @guilds, "SearchMembers", search, token: ctx.owner)
+
+    assert {source.user_id, source.invite_code, source.inviter_id} == {ctx.user_id, "", 0}
+
     # Сообщество приходит событием, как при входе по инвайту.
     {_fox, _, created} = event(fox, :guild_created)
     assert created.snapshot.guild.guild_id == factorio

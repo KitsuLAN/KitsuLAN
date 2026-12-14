@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import styles from '@app/features/channel/components/GuildMembersPage.module.css';
-import {VANITY_URL_DESCRIPTOR} from '@app/features/channel/components/guild_members_page/GuildMembersPageDescriptors';
+import {
+	COMMUNITY_CREATOR_DESCRIPTOR,
+	FROM_HOME_DESCRIPTOR,
+	INVITE_NOUN_DESCRIPTOR,
+	VANITY_URL_DESCRIPTOR,
+} from '@app/features/channel/components/guild_members_page/GuildMembersPageDescriptors';
 import {formatRecentOrFallback} from '@app/features/channel/components/guild_members_page/GuildMembersPageFormatting';
 import type {MemberTableRowProps} from '@app/features/channel/components/guild_members_page/GuildMembersPageShared';
 import type {GuildRole} from '@app/features/guild/models/GuildRole';
@@ -21,7 +26,6 @@ import Users from '@app/features/user/state/Users';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import {getFormattedDateTime} from '@app/features/user/utils/DateFormatting';
 import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
-import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {JoinSourceTypes} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -31,20 +35,10 @@ import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useMemo} from 'react';
 
-const COMMUNITY_CREATOR_DESCRIPTOR = msg({
-	message: 'Community creator',
-	comment:
-		'Join source label on the community members page. Shown for the member who originally created the community.',
-});
 const INVITE_DESCRIPTOR = msg({
 	message: 'Invite ({sourceInviteCode})',
 	comment:
 		'Join source label on the community members page. Shows the invite code the member joined through, in parentheses.',
-});
-const INVITE_2_DESCRIPTOR = msg({
-	message: 'Invite',
-	context: 'invite-noun',
-	comment: 'Join source label on the community members page. Shown when the member joined via an invite link.',
 });
 const BOT_INVITE_DESCRIPTOR = msg({
 	message: 'Bot invite',
@@ -53,10 +47,6 @@ const BOT_INVITE_DESCRIPTOR = msg({
 const PLATFORM_ADMIN_DESCRIPTOR = msg({
 	message: 'Platform admin',
 	comment: 'Join source label on the community members page. Shown when a platform admin force-added the member.',
-});
-const DISCOVERY_DESCRIPTOR = msg({
-	message: 'Explore',
-	comment: 'Join source label on the community members page. Shown when the member found the community in Explore.',
 });
 const UNKNOWN_USER_DESCRIPTOR = msg({
 	message: 'Unknown user',
@@ -87,7 +77,7 @@ const MEMBER_ACTIONS_FOR_DESCRIPTOR = msg({
 	comment: 'Accessible label for the actions menu button on a member row.',
 });
 export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
-	({data, guildId, isOwner, activeMenuMemberId, contextMenuMemberId, onActionsClick, onContextMenu, onRowClick}) => {
+	({data, guildId, showJoinMethod, isOwner, activeMenuMemberId, contextMenuMemberId, onActionsClick, onContextMenu, onRowClick}) => {
 		const {i18n} = useLingui();
 		const isActionsMenuActive = activeMenuMemberId === data.userId;
 		const isContextMenuActive = contextMenuMemberId === data.userId;
@@ -120,7 +110,7 @@ export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
 				case JoinSourceTypes.CREATOR:
 					return i18n._(COMMUNITY_CREATOR_DESCRIPTOR);
 				case JoinSourceTypes.INSTANT_INVITE:
-					return sourceInviteCode ? i18n._(INVITE_DESCRIPTOR, {sourceInviteCode}) : i18n._(INVITE_2_DESCRIPTOR);
+					return sourceInviteCode ? i18n._(INVITE_DESCRIPTOR, {sourceInviteCode}) : i18n._(INVITE_NOUN_DESCRIPTOR);
 				case JoinSourceTypes.VANITY_URL:
 					return i18n._(VANITY_URL_DESCRIPTOR);
 				case JoinSourceTypes.BOT_INVITE:
@@ -128,12 +118,14 @@ export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
 				case JoinSourceTypes.ADMIN_FORCE_ADD:
 					return i18n._(PLATFORM_ADMIN_DESCRIPTOR);
 				case JoinSourceTypes.DISCOVERY:
-					return i18n._(DISCOVERY_DESCRIPTOR);
+					return i18n._(FROM_HOME_DESCRIPTOR);
 				default:
-					return i18n._(INVITE_2_DESCRIPTOR);
+					// KitsuLAN: для старых вступлений способ неизвестен.
+					return '—';
 			}
 		}, [sourceInviteCode, joinSourceType, i18n.locale]);
 		const joinMethodTooltip = useMemo(() => {
+			if (joinSourceType === JoinSourceTypes.VANITY_URL && sourceInviteCode) return sourceInviteCode;
 			if (joinSourceType === JoinSourceTypes.INSTANT_INVITE && inviterId) {
 				const inviterIdValue = inviterId;
 				return () => {
@@ -178,7 +170,7 @@ export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
 				return i18n._(THIS_USER_WAS_FORCE_ADDED_TO_THIS_COMMUNITY_DESCRIPTOR);
 			}
 			return undefined;
-		}, [joinSourceType, inviterId, guildId, i18n.locale]);
+		}, [joinSourceType, sourceInviteCode, inviterId, guildId, i18n.locale]);
 		const handleContextMenu = useCallback(
 			(event: React.MouseEvent<HTMLElement>) => {
 				event.preventDefault();
@@ -359,8 +351,7 @@ export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
 						</Tooltip>
 					</div>
 				</div>
-				{/* KitsuLAN: способа входа и пригласившего у ядра нет (Capabilities.memberJoinSource). */}
-				{KitsulanCapabilities.memberJoinSource && (
+				{showJoinMethod && (
 					<div
 						className={clsx(styles.cell, styles.joinMethodColumn)}
 						role="cell"

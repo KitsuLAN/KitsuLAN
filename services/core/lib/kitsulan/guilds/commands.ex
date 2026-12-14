@@ -1199,16 +1199,30 @@ defmodule Kitsulan.Guilds.Commands do
   end
 
   # Страница участников (Р76): хватает любого из прав модерации.
-  @member_admin [:manage_guild, :manage_roles, :manage_nicknames, :kick_members, :ban_members]
+  @member_admin [
+    :manage_guild,
+    :manage_roles,
+    :manage_nicknames,
+    :kick_members,
+    :ban_members,
+    :moderate_members
+  ]
 
   @doc "Можно ли участнику искать по участникам гильдии — без записи."
   def check_member_search(%State{} = state, actor) do
     with :ok <- require_member(state, actor) do
       mask = Permissions.in_guild(state, actor)
 
-      if Enum.any?(@member_admin, &Permissions.has?(mask, &1)),
-        do: {:ok, :ok, state, []},
-        else: {:error, Error.new(:permission_denied, "нет права управлять участниками")}
+      cond do
+        Permissions.has?(mask, :manage_guild) ->
+          {:ok, :with_sources, state, []}
+
+        Enum.any?(@member_admin, &Permissions.has?(mask, &1)) ->
+          {:ok, :without_sources, state, []}
+
+        true ->
+          {:error, Error.new(:permission_denied, "нет права управлять участниками")}
+      end
     end
   end
 
@@ -1375,7 +1389,7 @@ defmodule Kitsulan.Guilds.Commands do
              :ok <- invites_open(state),
              :ok <- guild_count_ok(user_id),
              :ok <- temporary_presence(invite, user_id) do
-          admit(state, user_id, fn -> spend_invite!(invite) end, invite.temporary)
+          admit(state, user_id, invite)
         end
     end
   end
@@ -1446,7 +1460,7 @@ defmodule Kitsulan.Guilds.Commands do
       true ->
         with :ok <- invites_open(state),
              :ok <- guild_count_ok(user_id),
-             do: admit(state, user_id, fn -> :ok end)
+             do: admit(state, user_id, :home)
     end
   end
 
@@ -1467,13 +1481,12 @@ defmodule Kitsulan.Guilds.Commands do
     {:ok, card, state, []}
   end
 
-  # Новый участник: членство — в одной транзакции с `also` (трата инвайта), затем
-  # события вступления. Общее для инвайта и главной.
-  defp admit(state, user_id, also, temporary \\ false) do
+  # Новый участник и трата приглашения — одна транзакция.
+  defp admit(state, user_id, source) do
     {member, notice} =
       Repo.transaction(fn ->
-        also.()
-        member = insert_member!(state.guild.id, user_id, temporary)
+        if source != :home, do: spend_invite!(source)
+        member = insert_member!(state.guild.id, user_id, source)
         {member, MessageCommands.join_notice(put_in(state.members[user_id], member), user_id)}
       end)
       |> elem(1)
@@ -1495,7 +1508,7 @@ defmodule Kitsulan.Guilds.Commands do
       account_multi
       |> Ecto.Multi.run(:invite, fn _repo, _ -> {:ok, spend_invite!(invite)} end)
       |> Ecto.Multi.run(:member, fn _repo, %{user: user} ->
-        {:ok, insert_member!(state.guild.id, user.id, invite.temporary)}
+        {:ok, insert_member!(state.guild.id, user.id, invite)}
       end)
       |> Repo.transaction()
       |> case do
@@ -2266,15 +2279,29 @@ defmodule Kitsulan.Guilds.Commands do
   # Своё участие — строка потока аккаунта вступившего (Р87); вызывать в
   # транзакции вступления. Отсчёт непрочитанного — от рубежа генератора узла
   # (Р313), а не от часов: id сообщений могут их опережать.
-  defp insert_member!(guild_id, user_id, temporary) do
+  defp insert_member!(guild_id, user_id, source) do
+    origin =
+      case source do
+        :home ->
+          %Member{join_source: :home}
+
+        %Invite{} = invite ->
+          %Member{
+            join_source: if(invite.vanity, do: :vanity, else: :invite),
+            source_invite_code: invite.code,
+            inviter_id: invite.inviter_id,
+            temporary: invite.temporary
+          }
+      end
+
     member =
-      Repo.insert!(%Member{
-        guild_id: guild_id,
-        user_id: user_id,
-        temporary: temporary,
-        joined_at: DateTime.utc_now(),
-        joined_id: Kitsulan.Snowflake.fence(),
-        version: Account.bump!(user_id)
+      Repo.insert!(%{
+        origin
+        | guild_id: guild_id,
+          user_id: user_id,
+          joined_at: DateTime.utc_now(),
+          joined_id: Kitsulan.Snowflake.fence(),
+          version: Account.bump!(user_id)
       })
 
     # Тайм-аут держится и после выхода (паритет 2.2): вернувшийся снова под ним.

@@ -515,10 +515,34 @@ defmodule KitsulanWeb.Rpc.GuildService do
     end
   end
 
+  @join_sources %{
+    MEMBER_JOIN_SOURCE_CREATOR: :creator,
+    MEMBER_JOIN_SOURCE_INVITE: :invite,
+    MEMBER_JOIN_SOURCE_VANITY: :vanity,
+    MEMBER_JOIN_SOURCE_HOME: :home
+  }
+  @wire_sources Map.new(@join_sources, fn {wire, source} -> {source, wire} end)
+
   def search_members(%V1.SearchMembersRequest{} = r, ctx) do
+    cond do
+      Enum.any?(r.join_sources, &(not Map.has_key?(@join_sources, &1))) ->
+        {:error, Error.invalid("join_sources", "неизвестный источник вступления")}
+
+      length(r.invite_codes) > 100 or
+          Enum.any?(r.invite_codes, &(&1 == "" or byte_size(&1) > 100)) ->
+        {:error, Error.invalid("invite_codes", "до 100 кодов по 1–100 байт")}
+
+      true ->
+        member_page(r, ctx)
+    end
+  end
+
+  defp member_page(r, ctx) do
     params = %{
       query: r.query,
       role_ids: r.role_ids,
+      join_sources: Enum.map(r.join_sources, &Map.fetch!(@join_sources, &1)),
+      invite_codes: r.invite_codes,
       sort: if(r.sort == :MEMBER_SORT_USERNAME, do: :username, else: :joined_at),
       descending: r.descending,
       offset: r.offset,
@@ -533,6 +557,15 @@ defmodule KitsulanWeb.Rpc.GuildService do
            Guilds.search_members(r.guild_id, ctx.user.id, params) do
       {:ok,
        %V1.SearchMembersResponse{
+         join_info:
+           for %{member: m} <- rows, m.join_source != nil do
+             %V1.MemberJoinInfo{
+               user_id: m.user_id,
+               source: Map.fetch!(@wire_sources, m.join_source),
+               invite_code: m.source_invite_code || "",
+               inviter_id: m.inviter_id || 0
+             }
+           end,
          members: Enum.map(rows, &Proto.member(&1.member)),
          users: Enum.map(rows, &Proto.user(&1.user)),
          total: total

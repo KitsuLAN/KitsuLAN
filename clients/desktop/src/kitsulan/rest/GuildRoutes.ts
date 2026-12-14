@@ -27,12 +27,14 @@ import {
 	GuildMFALevel,
 	GuildSplashCardAlignment,
 	GuildVerificationLevel,
+	JoinSourceTypes,
 	SystemChannelFlags,
 } from '@fluxer/constants/src/GuildConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {
 	type Guild,
 	type Member,
+	MemberJoinSource,
 	MemberSort,
 	SplashCardAlignment,
 	VerificationLevel,
@@ -80,6 +82,8 @@ const MEMBER_SEARCH_FIELDS = new Set([
 	'limit',
 	'offset',
 	'role_ids',
+	'join_source_type',
+	'source_invite_code',
 	'sort_by',
 	'sort_order',
 	'joined_at_gte',
@@ -87,6 +91,30 @@ const MEMBER_SEARCH_FIELDS = new Set([
 	'user_created_at_gte',
 	'user_created_at_lte',
 ]);
+
+// У Fluxer создатель — 0, у ядра 0 означает неизвестный источник.
+const JOIN_SOURCES = new Map<number, MemberJoinSource>([
+	[JoinSourceTypes.CREATOR, MemberJoinSource.CREATOR],
+	[JoinSourceTypes.INSTANT_INVITE, MemberJoinSource.INVITE],
+	[JoinSourceTypes.VANITY_URL, MemberJoinSource.VANITY],
+	[JoinSourceTypes.DISCOVERY, MemberJoinSource.HOME],
+]);
+const CLIENT_JOIN_SOURCES = new Map(Array.from(JOIN_SOURCES, ([client, core]) => [core, client]));
+
+function joinFilters(request: BridgeRequest, body: Body) {
+	const sources = body.join_source_type ?? [];
+	const codes = body.source_invite_code ?? [];
+	if (!Array.isArray(sources)) throw invalidField(request, 'join_source_type');
+	if (!Array.isArray(codes) || codes.some((code) => typeof code !== 'string')) {
+		throw invalidField(request, 'source_invite_code');
+	}
+	const joinSources = sources.map((value: unknown) => {
+		const source = typeof value === 'number' ? JOIN_SOURCES.get(value) : undefined;
+		if (source === undefined) throw invalidField(request, 'join_source_type');
+		return source;
+	});
+	return {joinSources, inviteCodes: codes};
+}
 
 const wholeNumber = (value: unknown): number =>
 	typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
@@ -608,7 +636,7 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 
 	/**
 	 * Страница участников (Р76): имя или id, роли (нужны все), время вступления и учётной записи,
-	 * порядок, страницы. Способа входа и пригласившего у ядра нет (`Capabilities.memberJoinSource`).
+	 * порядок, страницы. Источники вступления приходят отдельно с правом manage_guild.
 	 */
 	route('POST', '/guilds/:guild_id/members-search', async (request) => {
 		const body = bodyOf(request);
@@ -624,6 +652,7 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 				descending: body.sort_order === 'desc',
 				offset: wholeNumber(body.offset),
 				limit: wholeNumber(body.limit),
+				...joinFilters(request, body),
 				joinedSinceMs: msFromSeconds(body.joined_at_gte, false),
 				joinedUntilMs: msFromSeconds(body.joined_at_lte, true),
 				createdSinceMs: msFromSeconds(body.user_created_at_gte, false),
@@ -632,7 +661,9 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 			{signal: request.signal},
 		);
 		const users = new Map(response.users.map((user) => [user.userId, user]));
+		const joinInfo = new Map(response.joinInfo.map((info) => [info.userId, info]));
 		const members = response.members.map((member) => {
+			const info = joinInfo.get(member.userId);
 			const user = users.get(member.userId);
 			const card = user !== undefined ? userCard(user) : unknownUser(member.userId);
 			return {
@@ -645,7 +676,11 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 				nickname: member.nickname || null,
 				role_ids: member.roleIds.map(id),
 				joined_at: Number(member.joinedAtMs / 1000n),
-				supplemental: {join_source_type: null, source_invite_code: null, inviter_id: null},
+				supplemental: {
+					join_source_type: info ? CLIENT_JOIN_SOURCES.get(info.source) ?? null : null,
+					source_invite_code: info?.inviteCode || null,
+					inviter_id: info?.inviterId ? id(info.inviterId) : null,
+				},
 				is_bot: card.bot === true,
 			};
 		});

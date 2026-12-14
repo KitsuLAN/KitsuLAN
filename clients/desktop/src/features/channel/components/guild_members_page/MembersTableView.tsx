@@ -4,6 +4,9 @@ import styles from '@app/features/channel/components/GuildMembersPage.module.css
 import {renderGuildMemberContextMenu} from '@app/features/channel/components/guild_members_page/GuildMembersPageContextMenu';
 import {
 	ALL_DESCRIPTOR,
+	COMMUNITY_CREATOR_DESCRIPTOR,
+	FROM_HOME_DESCRIPTOR,
+	INVITE_NOUN_DESCRIPTOR,
 	VANITY_URL_DESCRIPTOR,
 } from '@app/features/channel/components/guild_members_page/GuildMembersPageDescriptors';
 import {
@@ -47,9 +50,8 @@ import * as ContextMenuCommands from '@app/features/ui/commands/ContextMenuComma
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {Scroller, type ScrollerHandle} from '@app/features/ui/components/Scroller';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
-import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import MemberRoster from '@app/kitsulan/guild/MemberRoster';
-import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
+import {GuildFeatures, JoinSourceTypes} from '@fluxer/constants/src/GuildConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {clsx} from 'clsx';
@@ -57,6 +59,13 @@ import debounce from 'lodash/debounce';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+
+const JOIN_METHODS = [
+	[JoinSourceTypes.CREATOR, COMMUNITY_CREATOR_DESCRIPTOR],
+	[JoinSourceTypes.INSTANT_INVITE, INVITE_NOUN_DESCRIPTOR],
+	[JoinSourceTypes.VANITY_URL, VANITY_URL_DESCRIPTOR],
+	[JoinSourceTypes.DISCOVERY, FROM_HOME_DESCRIPTOR],
+] as const;
 
 const NEWEST_FIRST_DESCRIPTOR = msg({
 	message: 'Newest first',
@@ -101,7 +110,7 @@ const CUSTOM_RANGE_DESCRIPTOR = msg({
 });
 // KitsuLAN: повтор поиска после вступлений и выходов — одной пачкой.
 const ROSTER_SEARCH_DELAY_MS = 1000;
-export const MembersTableView: React.FC<{guildId: string}> = observer(({guildId}) => {
+export const MembersTableView: React.FC<{guildId: string; showJoinMethod: boolean}> = observer(({guildId, showJoinMethod}) => {
 	const {i18n} = useLingui();
 	const guild = Guilds.getGuild(guildId);
 	const [searchQuery, setSearchQuery] = useState('');
@@ -404,6 +413,7 @@ export const MembersTableView: React.FC<{guildId: string}> = observer(({guildId}
 		(event: React.MouseEvent<HTMLButtonElement>) => {
 			const inviteCodes = getInviteCodes(searchMembers);
 			const vanityCode = guild?.vanityURLCode;
+			if (vanityCode && !inviteCodes.includes(vanityCode)) inviteCodes.unshift(vanityCode);
 			const isAll =
 				(joinMethodFilter.inviteCode == null || joinMethodFilter.inviteCode.length === 0) &&
 				(joinMethodFilter.sourceType == null || joinMethodFilter.sourceType.length === 0);
@@ -421,16 +431,17 @@ export const MembersTableView: React.FC<{guildId: string}> = observer(({guildId}
 						>
 							{i18n._(ALL_DESCRIPTOR)}
 						</MenuItemRadio>
-						{vanityCode && (
+						{JOIN_METHODS.map(([source, label]) => (
 							<MenuItemRadio
-								selected={joinMethodFilter.inviteCode?.includes(vanityCode) ?? false}
+								key={`source-${source}`}
+								selected={joinMethodFilter.sourceType?.includes(source) ?? false}
 								closeOnSelect
-								onSelect={() => setJoinMethodFilter({inviteCode: [vanityCode]})}
+								onSelect={() => setJoinMethodFilter({sourceType: [source]})}
 								data-flx="channel.guild-members-page.handle-join-method-filter-open.menu-item-radio.set-join-method-filter--2"
 							>
-								{i18n._(VANITY_URL_DESCRIPTOR)}
+								{i18n._(label)}
 							</MenuItemRadio>
-						)}
+						))}
 						{inviteCodes.map((code) => (
 							<MenuItemRadio
 								key={code}
@@ -533,17 +544,17 @@ export const MembersTableView: React.FC<{guildId: string}> = observer(({guildId}
 				/>
 				<div className={styles.tableWrapper} data-flx="channel.guild-members-page.members-table-view.table-wrapper">
 					<div className={styles.tableViewport} data-flx="channel.guild-members-page.members-table-view.table-viewport">
-						{/* KitsuLAN: без колонки способа входа (Capabilities.memberJoinSource). */}
 						<div
 							className={clsx(
 								styles.tableSurface,
-								!KitsulanCapabilities.memberJoinSource && styles.tableSurfaceWithoutJoinMethod,
+								!showJoinMethod && styles.tableSurfaceWithoutJoinMethod,
 							)}
 							role="table"
-							aria-colcount={KitsulanCapabilities.memberJoinSource ? 6 : 5}
+							aria-colcount={showJoinMethod ? 6 : 5}
 							data-flx="channel.guild-members-page.members-table-view.table-surface"
 						>
 							<MembersTableHeaderRow
+								showJoinMethod={showJoinMethod}
 								memberSinceActive={memberSinceActive}
 								joinedFluxerActive={joinedFluxerActive}
 								joinMethodActive={joinMethodActive}
@@ -568,6 +579,7 @@ export const MembersTableView: React.FC<{guildId: string}> = observer(({guildId}
 								data-flx="channel.guild-members-page.members-table-view.table-scroller"
 							>
 								<MembersTableBody
+									showJoinMethod={showJoinMethod}
 									guildId={guildId}
 									members={displayedMembers}
 									showProgress={showProgress}

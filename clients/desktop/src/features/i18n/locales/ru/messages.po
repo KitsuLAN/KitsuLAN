@@ -15516,6 +15516,11 @@ msgstr "Звонки только от друзей"
 msgid "From"
 msgstr "От кого"
 
+#. Member joined from the instance home page.
+#: src/features/channel/components/guild_members_page/GuildMembersPageDescriptors.ts
+msgid "From home"
+msgstr "С главной"
+
 #. What the data saver mode changes (KitsuLAN), item of a list: audio redundancy (RED) is off.
 #: src/kitsulan/traffic/TrafficSaver.tsx
 msgid "From the next time you join a call, voices come without the backup copy that covers packet loss."

@@ -17,6 +17,14 @@ defmodule Kitsulan.Guilds.Member do
     field :nickname, :string, default: ""
     field :joined_at, :utc_datetime_usec
 
+    # Источник известен только у новых вступлений. В обычные выборки участников не входит.
+    field :join_source, Ecto.Enum,
+      values: [:creator, :invite, :vanity, :home],
+      load_in_query: false
+
+    field :source_invite_code, :string, load_in_query: false
+    field :inviter_id, :id, load_in_query: false
+
     # Рубеж вступления (`Kitsulan.Snowflake.fence/0`, Р313): от него отсчёт непрочитанного.
     field :joined_id, :integer, default: 0
 

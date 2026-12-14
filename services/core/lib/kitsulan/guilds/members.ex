@@ -1,7 +1,7 @@
 defmodule Kitsulan.Guilds.Members do
   @moduledoc """
   Поиск участников гильдии — для `RequestMembers` (подсказки упоминаний,
-  карточки по id) и страницы участников (`page/2`, Р76). Читает базу в
+  карточки по id) и страницы участников (`page/3`, Р76). Читает базу в
   вызывающем процессе: копировать состояние большой гильдии из её процесса
   незачем.
   """
@@ -47,6 +47,8 @@ defmodule Kitsulan.Guilds.Members do
   @type page_params :: %{
           query: String.t(),
           role_ids: [non_neg_integer()],
+          join_sources: [atom()],
+          invite_codes: [String.t()],
           sort: :joined_at | :username,
           descending: boolean(),
           offset: non_neg_integer(),
@@ -63,8 +65,11 @@ defmodule Kitsulan.Guilds.Members do
   имени пользователя; `total` — сколько подходит всего. Права проверяет
   вызывающий (`Kitsulan.Guilds.search_members/3`).
   """
-  @spec page(non_neg_integer(), page_params()) :: %{rows: [row()], total: non_neg_integer()}
-  def page(guild_id, params) do
+  @spec page(non_neg_integer(), page_params(), :with_sources | :without_sources) :: %{
+          rows: [row()],
+          total: non_neg_integer()
+        }
+  def page(guild_id, params, visibility) do
     role_ids =
       params.role_ids |> Enum.reject(&(&1 == guild_id)) |> Enum.uniq() |> Enum.take(@max_roles)
 
@@ -72,6 +77,7 @@ defmodule Kitsulan.Guilds.Members do
       from(m in Member, join: u in User, on: u.id == m.user_id, where: m.guild_id == ^guild_id)
       |> named(params.query |> String.trim() |> String.slice(0, @max_query))
       |> with_roles(guild_id, role_ids)
+      |> with_sources(params.join_sources, params.invite_codes)
       |> joined(params.joined_since_ms, params.joined_until_ms)
       |> created(params.created_since_ms, params.created_until_ms)
 
@@ -88,10 +94,24 @@ defmodule Kitsulan.Guilds.Members do
           order_by(filtered, [m], [{^direction, m.joined_at}, {^direction, m.user_id}])
       end
 
+    page = ordered |> offset(^params.offset) |> limit(^limit)
+
     pairs =
-      ordered |> offset(^params.offset) |> limit(^limit) |> select([m, u], {m, u}) |> Repo.all()
+      case visibility do
+        :with_sources ->
+          fields = Member.__schema__(:fields)
+          Repo.all(from [m, u] in page, select: {struct(m, ^fields), u})
+
+        _ ->
+          Repo.all(from [m, u] in page, select: {m, u})
+      end
 
     %{rows: with_member_roles(guild_id, pairs), total: total}
+  end
+
+  defp with_sources(query, sources, codes) do
+    query = if sources == [], do: query, else: where(query, [m], m.join_source in ^sources)
+    if codes == [], do: query, else: where(query, [m], m.source_invite_code in ^codes)
   end
 
   defp named(query, ""), do: query
