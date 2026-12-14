@@ -340,6 +340,7 @@ defmodule Kitsulan.Guilds.Commands do
          name = ChannelNames.fit(state.guild, attrs.kind, name),
          :ok <- check_parent(state, attrs.kind, attrs.parent_id),
          {:ok, extra} <- new_channel_extras(attrs),
+         {:ok, url} <- Channel.link_url(attrs.kind, attrs[:url]),
          {:ok, forum} <- Forum.apply_settings(attrs.kind, nil, attrs[:forum], state.emojis),
          :ok <- if(overwrites == [], do: :ok, else: require_guild(state, actor, :manage_roles)),
          :ok <- check_overwrites(state, actor, [], overwrites) do
@@ -360,6 +361,7 @@ defmodule Kitsulan.Guilds.Commands do
                   parent_id: attrs.parent_id,
                   kind: attrs.kind,
                   forum: forum,
+                  url: url,
                   name: name,
                   position: position
                 },
@@ -425,7 +427,7 @@ defmodule Kitsulan.Guilds.Commands do
       error = voice_node_error(voice_node, e2ee) ->
         {:error, error}
 
-      nsfw and not Forum.supports_chat_settings?(attrs.kind) ->
+      nsfw and attrs.kind != :link and not Forum.supports_chat_settings?(attrs.kind) ->
         {:error, Error.invalid("nsfw", "недоступно для этого вида канала")}
 
       slowmode_ms > 0 and not Forum.supports_chat_settings?(attrs.kind) ->
@@ -1667,8 +1669,9 @@ defmodule Kitsulan.Guilds.Commands do
          )}
   end
 
-  defp check_kind(kind) when kind in [:text, :voice, :category, :releases, :news, :forum, :media],
-    do: :ok
+  defp check_kind(kind)
+       when kind in [:text, :voice, :category, :releases, :news, :forum, :media, :link],
+       do: :ok
 
   defp check_kind(_kind), do: {:error, Error.invalid("kind", "неизвестный вид канала")}
 
@@ -1922,6 +1925,13 @@ defmodule Kitsulan.Guilds.Commands do
             {:halt, error}
         end
 
+      {:url, value}, {:ok, changes} ->
+        case Channel.link_url(channel.kind, value) do
+          {:ok, nil} -> {:cont, {:ok, changes}}
+          {:ok, url} -> {:cont, {:ok, [url: url] ++ changes}}
+          error -> {:halt, error}
+        end
+
       {:forum, patch}, {:ok, changes} ->
         case Forum.apply_settings(channel.kind, channel.forum, patch, state.emojis) do
           {:ok, forum} -> {:cont, {:ok, [forum: forum] ++ changes}}
@@ -1949,14 +1959,14 @@ defmodule Kitsulan.Guilds.Commands do
         end
 
       {:nsfw, nsfw}, {:ok, changes} ->
-        if Forum.supports_chat_settings?(channel.kind),
+        if channel.kind == :link or Forum.supports_chat_settings?(channel.kind),
           do: {:cont, {:ok, [nsfw: nsfw] ++ changes}},
           else: {:halt, {:error, Error.invalid("nsfw", "недоступно для этого вида канала")}}
 
       # Своё предупреждение (Р364) — там же, где отметка 18+.
       {key, value}, {:ok, changes} when key in [:content_warning, :content_warning_text] ->
         cond do
-          not Forum.supports_chat_settings?(channel.kind) ->
+          channel.kind != :link and not Forum.supports_chat_settings?(channel.kind) ->
             {:halt, {:error, Error.invalid(to_string(key), "недоступно для этого вида канала")}}
 
           key == :content_warning ->

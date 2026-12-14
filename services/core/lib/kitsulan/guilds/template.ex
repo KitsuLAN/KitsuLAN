@@ -6,6 +6,7 @@ defmodule Kitsulan.Guilds.Template do
   alias Kitsulan.{Error, Repo, Snowflake, Voice}
 
   alias Kitsulan.Guilds.{
+    Channel,
     ChannelNames,
     Commands,
     Forum,
@@ -117,7 +118,7 @@ defmodule Kitsulan.Guilds.Template do
     slowmode = Map.get(c, :default_thread_slowmode_ms, 0)
 
     cond do
-      c.kind not in [:text, :news, :category, :voice, :forum, :media] ->
+      c.kind not in [:text, :news, :category, :voice, :forum, :media, :link] ->
         {:error, Error.invalid(field <> ".kind", "неизвестный вид канала")}
 
       c.parent != 0 and (c.kind == :category or kinds[c.parent] != :category) ->
@@ -126,6 +127,9 @@ defmodule Kitsulan.Guilds.Template do
       length(targets) > count + 1 or Enum.any?(targets, &(&1 > count)) or
           Enum.uniq(targets) != targets ->
         {:error, Error.invalid(field <> ".overwrites", "неизвестная или повторная роль")}
+
+      c.kind == :link and c.slowmode_ms != 0 ->
+        {:error, Error.invalid(field <> ".slowmode_ms", "у ссылки нет чата")}
 
       c.slowmode_ms > 21_600_000 ->
         {:error, Error.invalid(field <> ".slowmode_ms", "не больше 6 часов")}
@@ -142,10 +146,12 @@ defmodule Kitsulan.Guilds.Template do
             do: c.bitrate |> max(Voice.min_bitrate()) |> min(Voice.max_bitrate()),
             else: 0
 
-        with {:ok, forum} <- Forum.apply_settings(c.kind, nil, Map.get(c, :forum), %{}) do
+        with {:ok, url} <- Channel.link_url(c.kind, c[:url], field <> ".url"),
+             {:ok, forum} <- Forum.apply_settings(c.kind, nil, Map.get(c, :forum), %{}) do
           {:ok,
            Map.merge(c, %{
              forum: forum,
+             url: url,
              index: index,
              name: ChannelNames.fit(%Guild{}, c.kind, c.name),
              topic: String.slice(c.topic, 0, Forum.topic_limit(c.kind)),

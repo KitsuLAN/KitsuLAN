@@ -130,7 +130,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
                    hide_owner_crown flexible_channel_names verification_level nsfw
                    content_warning content_warning_text member_dms_disabled vanity_code allow_emoji_cloning allow_sticker_cloning
                    second_factor_required)a
-  @channel_fields ~w(name kind parent_id position topic nsfw slowmode_ms user_limit bitrate e2ee public_archive
+  @channel_fields ~w(name kind parent_id position topic url nsfw slowmode_ms user_limit bitrate e2ee public_archive
                      voice_node_id default_auto_archive_minutes default_thread_slowmode_ms content_warning
                      content_warning_text voice_connection_limit forum)a
   @role_fields ~w(name color position permissions hoist hoist_position mentionable icon_blake3 unicode_emoji)a

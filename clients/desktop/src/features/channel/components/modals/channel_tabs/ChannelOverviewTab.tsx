@@ -464,6 +464,8 @@ const ChannelOverviewTab: React.FC<{channelId: string}> = observer(({channelId})
 								data-flx="channel.channel-tabs.channel-overview-tab.input.url"
 								{...form.register('url')}
 								type="url"
+								maxLength={2048}
+								required={true}
 								label={i18n._(URL_DESCRIPTOR)}
 								placeholder={EXAMPLE_URL}
 								error={form.formState.errors.url?.message}

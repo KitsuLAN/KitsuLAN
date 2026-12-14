@@ -105,6 +105,7 @@ defmodule Kitsulan.Guild.V1.ChannelKind do
   field :CHANNEL_KIND_NEWS, 5
   field :CHANNEL_KIND_FORUM, 6
   field :CHANNEL_KIND_MEDIA, 7
+  field :CHANNEL_KIND_LINK, 8
 end
 
 defmodule Kitsulan.Guild.V1.ForumLayout do
@@ -426,6 +427,7 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :content_warning_text, 19, type: :string, json_name: "contentWarningText"
   field :voice_connection_limit, 20, type: :uint32, json_name: "voiceConnectionLimit"
   field :forum, 21, type: Kitsulan.Guild.V1.ForumSettings
+  field :url, 22, type: :string
 end
 
 defmodule Kitsulan.Guild.V1.PublicArchive do
@@ -858,6 +860,7 @@ defmodule Kitsulan.Guild.V1.TemplateChannel do
   field :forum, 10, type: Kitsulan.Guild.V1.ForumSettings
   field :default_auto_archive_minutes, 11, type: :uint32, json_name: "defaultAutoArchiveMinutes"
   field :default_thread_slowmode_ms, 12, type: :uint32, json_name: "defaultThreadSlowmodeMs"
+  field :url, 13, type: :string
 end
 
 defmodule Kitsulan.Guild.V1.TemplateOverwrite do
@@ -884,6 +887,7 @@ defmodule Kitsulan.Guild.V1.InitialChannel do
   field :kind, 1, type: Kitsulan.Guild.V1.ChannelKind, enum: true
   field :name, 2, type: :string
   field :parent, 3, type: :uint32
+  field :url, 4, type: :string
 end
 
 defmodule Kitsulan.Guild.V1.CreateGuildResponse do
@@ -1152,6 +1156,7 @@ defmodule Kitsulan.Guild.V1.CreateChannelRequest do
   field :default_thread_slowmode_ms, 15, type: :uint32, json_name: "defaultThreadSlowmodeMs"
   field :voice_connection_limit, 16, type: :uint32, json_name: "voiceConnectionLimit"
   field :forum, 17, type: Kitsulan.Guild.V1.ForumSettings
+  field :url, 18, type: :string
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelResponse do
@@ -1217,6 +1222,7 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
     json_name: "voiceConnectionLimit"
 
   field :forum, 20, type: Kitsulan.Guild.V1.ForumSettings
+  field :url, 21, proto3_optional: true, type: :string
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do

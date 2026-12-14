@@ -576,10 +576,10 @@ defmodule Kitsulan.Guilds.Server do
 
   # --- Списки участников (Р76) ---
 
-  # Список — у канала, который участнику виден; у категории списка нет.
+  # Список — у канала, который участнику виден; у категории и ссылки списка нет.
   defp list_visible?(state, user_id, channel_id) do
     case Map.fetch(state.channels, channel_id) do
-      {:ok, %{kind: kind}} when kind != :category ->
+      {:ok, %{kind: kind}} when kind not in [:category, :link] ->
         Permissions.has?(Permissions.in_channel(state, user_id, channel_id), :view_channel)
 
       _ ->

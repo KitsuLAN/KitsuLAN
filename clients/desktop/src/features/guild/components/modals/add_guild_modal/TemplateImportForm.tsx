@@ -36,7 +36,7 @@ import {SteppedCarousel} from '@app/features/ui/stepped_carousel/SteppedCarousel
 import {ChannelKind} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {TemplateSerializedGuild} from '@fluxer/schema/src/domains/guild/GuildTemplateSchemas';
 import {msg} from '@lingui/core/macro';
-import {Trans, useLingui} from '@lingui/react/macro';
+import {Plural, Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useContext, useEffect, useId, useMemo, useState} from 'react';
@@ -151,6 +151,7 @@ export const TemplateImportForm = observer(() => {
 		const countOf = (...types: Array<ChannelKind>) => plan.channels.filter((c) => types.includes(c.kind)).length;
 		return {
 			textChannels: countOf(ChannelKind.TEXT, ChannelKind.NEWS, ChannelKind.FORUM, ChannelKind.MEDIA),
+			links: countOf(ChannelKind.LINK),
 			voiceChannels: countOf(ChannelKind.VOICE),
 			categories: countOf(ChannelKind.CATEGORY),
 			roles: plan.roles.length,
@@ -271,6 +272,9 @@ export const TemplateImportForm = observer(() => {
 									categoryCount: templateStats.categories,
 									roleCount: templateStats.roles,
 								})}
+								{templateStats.links > 0 && (
+									<>, <Plural value={templateStats.links} one="# link" other="# links" /></>
+								)}
 							</span>
 						</div>
 					)}

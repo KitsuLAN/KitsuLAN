@@ -4,7 +4,7 @@ defmodule Kitsulan.Guilds.Channel do
 
   @type t :: %__MODULE__{}
 
-  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–7 —
+  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–8 —
   # значения guild.v1.ChannelKind; «Релизы» (Р307) — сообщения-версии релизов, «Новости» (Р359) —
   # текстовый канал, сообщения которого публикуют подписчикам (`Kitsulan.News`).
   schema "guild_channels" do
@@ -12,9 +12,10 @@ defmodule Kitsulan.Guilds.Channel do
     field :parent_id, :id
 
     field :kind, Ecto.Enum,
-      values: [text: 1, voice: 2, category: 3, releases: 4, news: 5, forum: 6, media: 7]
+      values: [text: 1, voice: 2, category: 3, releases: 4, news: 5, forum: 6, media: 7, link: 8]
 
     field :name, :string
+    field :url, :string
     field :topic, :string, default: ""
     field :position, :integer, default: 0
 
@@ -68,6 +69,48 @@ defmodule Kitsulan.Guilds.Channel do
   """
   @spec chat?(atom()) :: boolean()
   def chat?(kind), do: kind in [:text, :news, :voice]
+
+  @doc "Адрес канала-ссылки. Ядро хранит адрес, запросы к сайту не выполняет."
+  def link_url(kind, value, field \\ "url")
+
+  def link_url(:link, value, field) when is_binary(value) do
+    url = String.trim(value)
+
+    with true <- byte_size(url) <= 8192 and length(String.to_charlist(url)) in 1..2048,
+         false <- Regex.match?(~r/[\s\p{Cc}\p{Cf}\\]/u, url),
+         [_, authority] <- Regex.run(~r{\Ahttps?://([^/?#]+)}, url),
+         false <- String.ends_with?(authority, ":"),
+         {:ok, %URI{userinfo: nil, host: host, port: port}} when port in 1..65535 <-
+           URI.new(URI.encode(url)),
+         true <- valid_host?(host) do
+      {:ok, url}
+    else
+      _ ->
+        {:error,
+         Kitsulan.Error.invalid(
+           field,
+           "нужен адрес HTTP или HTTPS без логина и пароля, до 2048 символов"
+         )}
+    end
+  end
+
+  def link_url(:link, _, field), do: {:error, Kitsulan.Error.invalid(field, "нужен адрес ссылки")}
+  def link_url(_, url, _) when url in [nil, ""], do: {:ok, nil}
+
+  def link_url(_, _, field),
+    do: {:error, Kitsulan.Error.invalid(field, "адрес только у канала-ссылки")}
+
+  defp valid_host?(host) when is_binary(host) and byte_size(host) in 1..253 do
+    if String.contains?(host, ":") or Regex.match?(~r/^[0-9.]+$/, host) do
+      match?({:ok, _}, :inet.parse_strict_address(String.to_charlist(host)))
+    else
+      host
+      |> String.split(".")
+      |> Enum.all?(&Regex.match?(~r/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i, &1))
+    end
+  end
+
+  defp valid_host?(_), do: false
 
   # Умолчания веток (Р360): срок — 0 («3 дня») или срок Fluxer, медленный режим — до 6 часов.
   def thread_defaults_error(minutes, _ms) when minutes not in [0, 60, 1440, 4320, 10080],

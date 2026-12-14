@@ -193,7 +193,8 @@ defmodule KitsulanWeb.Rpc.Proto do
     releases: :CHANNEL_KIND_RELEASES,
     news: :CHANNEL_KIND_NEWS,
     forum: :CHANNEL_KIND_FORUM,
-    media: :CHANNEL_KIND_MEDIA
+    media: :CHANNEL_KIND_MEDIA,
+    link: :CHANNEL_KIND_LINK
   }
 
   @overwrite_targets %{role: :OVERWRITE_TARGET_ROLE, member: :OVERWRITE_TARGET_MEMBER}
@@ -284,6 +285,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       parent_id: channel.parent_id || 0,
       kind: Map.fetch!(@channel_kinds, channel.kind),
       forum: forum(channel.forum),
+      url: channel.url || "",
       name: channel.name,
       topic: channel.topic,
       position: channel.position,

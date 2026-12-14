@@ -529,13 +529,15 @@ defmodule Kitsulan.Guilds do
 
       with {:ok, name} <- Commands.check_name(channel.name, field <> ".name", 100),
            :ok <- check_initial_kind(channel.kind, field),
+           {:ok, url} <- Channel.link_url(channel.kind, channel[:url], field <> ".url"),
            :ok <- check_initial_parent(channel, planned, field) do
         # Новое сообщество — без «гибких имён» (Р364).
         name = ChannelNames.fit(%Guild{}, channel.kind, name)
 
         {:cont,
          {:ok,
-          planned ++ [%{kind: channel.kind, name: name, parent: channel.parent, index: index}]}}
+          planned ++
+            [%{kind: channel.kind, url: url, name: name, parent: channel.parent, index: index}]}}
       else
         error -> {:halt, error}
       end
@@ -543,7 +545,7 @@ defmodule Kitsulan.Guilds do
   end
 
   defp check_initial_kind(kind, _field)
-       when kind in [:text, :voice, :category, :releases, :news, :forum, :media],
+       when kind in [:text, :voice, :category, :releases, :news, :forum, :media, :link],
        do: :ok
 
   defp check_initial_kind(_kind, field),
@@ -575,6 +577,7 @@ defmodule Kitsulan.Guilds do
             guild_id: guild_id,
             parent_id: ids[c.parent],
             kind: c.kind,
+            url: c[:url],
             forum: Map.get(c, :forum, Kitsulan.Guilds.Forum.default(c.kind)),
             name: c.name,
             position: position
