@@ -803,7 +803,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
   end
 
   def leave_guild(%V1.LeaveGuildRequest{} = r, ctx) do
-    with {:ok, applied} <- Guilds.leave_guild(r.guild_id, ctx.user.id, r.issued_at_ms) do
+    with {:ok, applied} <-
+           Guilds.leave_guild(r.guild_id, ctx.user.id, r.issued_at_ms, r.delete_my_messages) do
       {:ok, %V1.LeaveGuildResponse{applied: applied}}
     end
   end

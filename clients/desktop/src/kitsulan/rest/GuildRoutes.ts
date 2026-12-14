@@ -459,11 +459,9 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		return {code: response.code || null};
 	}),
 
-	/** Выход — офлайн-действие по времени (Р23). Удаления своих сообщений нет — спрятано. */
 	route('DELETE', '/users/@me/guilds/:guild_id', async (request) => {
-		if (request.query.get('delete_messages') === 'true') throw notSupported(request, 'удаление своих сообщений');
 		await request.api.guild.leaveGuild(
-			{guildId: guildIdOf(request), issuedAtMs: BigInt(Date.now())},
+			{guildId: guildIdOf(request), issuedAtMs: BigInt(Date.now()), deleteMyMessages: request.query.get('delete_messages') === 'true'},
 			{signal: request.signal},
 		);
 		return undefined;

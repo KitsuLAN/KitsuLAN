@@ -395,8 +395,10 @@ defmodule Kitsulan.Guilds do
   def set_vanity(guild_id, actor, code),
     do: run_structure(guild_id, {Commands, :set_vanity, [actor, code]})
 
-  def leave_guild(guild_id, actor, issued_at_ms) do
-    with {:ok, true} = result <- run(guild_id, {Commands, :leave_guild, [actor, issued_at_ms]}) do
+  def leave_guild(guild_id, actor, issued_at_ms, delete_messages \\ false) do
+    with {:ok, true} = result <-
+           run(guild_id, {Commands, :leave_guild, [actor, issued_at_ms, delete_messages]}) do
+      if delete_messages, do: Kitsulan.Messages.Purges.kick()
       drop_heir(guild_id, actor)
       result
     end

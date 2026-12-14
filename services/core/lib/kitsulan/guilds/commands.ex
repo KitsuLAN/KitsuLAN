@@ -1541,7 +1541,7 @@ defmodule Kitsulan.Guilds.Commands do
   end
 
   @doc "Выход (офлайн-действие, Р23): вступил снова позже выхода — не применяется."
-  def leave_guild(%State{} = state, user_id, issued_at_ms) do
+  def leave_guild(%State{} = state, user_id, issued_at_ms, delete_messages) do
     case Map.fetch(state.members, user_id) do
       :error ->
         {:ok, true, state, []}
@@ -1556,7 +1556,14 @@ defmodule Kitsulan.Guilds.Commands do
             {:ok, false, state, []}
 
           true ->
-            Repo.delete_all(member_query(member))
+            {:ok, _} =
+              Repo.transaction(fn ->
+                if delete_messages,
+                  do: Kitsulan.Messages.Bulk.snapshot!(user_id, %{guilds: [state.guild.id]})
+
+                Repo.delete_all(member_query(member))
+              end)
+
             {:ok, true, remove_member(state, user_id), [{:member_removed, user_id}]}
         end
     end

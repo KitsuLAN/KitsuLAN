@@ -450,6 +450,10 @@ service MessageService {
   rpc DeleteMessages(DeleteMessagesRequest) returns (DeleteMessagesResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Удаление своих сообщений в фоне. Автор всегда берётся из сессии.
+  rpc DeleteMyMessages(DeleteMyMessagesRequest) returns (DeleteMyMessagesResponse);
+  // Одна страница истории текущего канала, только с правом manage_messages.
+  rpc ClearChannelMessages(ClearChannelMessagesRequest) returns (ClearChannelMessagesResponse);
   // История по id: страницы вверх и вниз и окно вокруг сообщения.
   rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -684,6 +688,41 @@ message DeleteMessagesRequest {
 message DeleteMessagesResponse {
   // 0 — удалять было нечего: всё уже удалено.
   uint64 pts = 1;
+}
+
+message DeleteMyMessagesRequest {
+  oneof scope {
+    fixed64 channel_id = 1; // Включая ветки.
+    fixed64 guild_id = 2;
+    MyMessagesFilter filter = 3;
+  }
+}
+
+message MyMessagesFilter {
+  bool former_guilds_only = 1;
+  bool include_dms = 2; // Без личных заметок.
+  bool include_guilds = 3;
+  bool include_only = 4;
+  repeated fixed64 guild_ids = 5;
+  optional int64 start_ms = 6;
+  optional int64 end_ms = 7; // Не включительно.
+}
+
+message DeleteMyMessagesResponse {}
+
+message ClearChannelMessagesRequest {
+  fixed64 channel_id = 1;
+  oneof range {
+    uint32 latest = 2; // 1–100, до исключения закреплённых.
+    bool all = 3;
+  }
+  bool include_pinned = 4;
+  fixed64 before_id = 5; // Продолжение только для all.
+}
+
+message ClearChannelMessagesResponse {
+  uint32 deleted_count = 1;
+  fixed64 next_before_id = 2;
 }
 
 message GetHistoryRequest {

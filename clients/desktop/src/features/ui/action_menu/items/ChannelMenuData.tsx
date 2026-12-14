@@ -74,7 +74,7 @@ import type {MenuActionEvent, MenuGroupType, MenuItemType} from '@app/features/u
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import UserSettings from '@app/features/user/state/UserSettings';
 import CompactVoiceCallHeight, {getGuildVoiceCallExpansionKey} from '@app/features/voice/state/CompactVoiceCallHeight';
-import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {canDeleteOwnInGuildChannel, clearMessagesItem} from '@app/kitsulan/ClearMessagesModal';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {channelPath} from '@app/kitsulan/shell/FrameTabs';
 import {useShellTabGroup} from '@app/kitsulan/shell/ShellTabMenu';
@@ -548,6 +548,8 @@ export function useChannelMenuData(
 			});
 			menuGroups.push({items: debugItems});
 			const destructiveItems: Array<MenuItemType> = [];
+			const clear = clearMessagesItem(channel, i18n, onClose);
+			if (clear) destructiveItems.push(clear);
 			if (state.canManageChannels) {
 				destructiveItems.push({
 					icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.channel-menu-data.groups.delete-icon--4" />,
@@ -556,8 +558,7 @@ export function useChannelMenuData(
 					danger: true,
 				});
 			}
-			// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
-			if (KitsulanCapabilities.dataExport && (state.isTextChannel || state.isVoiceChannel || channel.isThreadOnly())) {
+			if (canDeleteOwnInGuildChannel(channel)) {
 				destructiveItems.push({
 					icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.channel-menu-data.groups.delete-icon--3" />,
 					label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),

@@ -589,6 +589,66 @@ defmodule Kitsulan.Message.V1.DeleteMessagesResponse do
   field :pts, 1, type: :uint64
 end
 
+defmodule Kitsulan.Message.V1.DeleteMyMessagesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeleteMyMessagesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :scope, 0
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId", oneof: 0
+  field :guild_id, 2, type: :fixed64, json_name: "guildId", oneof: 0
+  field :filter, 3, type: Kitsulan.Message.V1.MyMessagesFilter, oneof: 0
+end
+
+defmodule Kitsulan.Message.V1.MyMessagesFilter do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.MyMessagesFilter",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :former_guilds_only, 1, type: :bool, json_name: "formerGuildsOnly"
+  field :include_dms, 2, type: :bool, json_name: "includeDms"
+  field :include_guilds, 3, type: :bool, json_name: "includeGuilds"
+  field :include_only, 4, type: :bool, json_name: "includeOnly"
+  field :guild_ids, 5, repeated: true, type: :fixed64, json_name: "guildIds"
+  field :start_ms, 6, proto3_optional: true, type: :int64, json_name: "startMs"
+  field :end_ms, 7, proto3_optional: true, type: :int64, json_name: "endMs"
+end
+
+defmodule Kitsulan.Message.V1.DeleteMyMessagesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeleteMyMessagesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Message.V1.ClearChannelMessagesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ClearChannelMessagesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :range, 0
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :latest, 2, type: :uint32, oneof: 0
+  field :all, 3, type: :bool, oneof: 0
+  field :include_pinned, 4, type: :bool, json_name: "includePinned"
+  field :before_id, 5, type: :fixed64, json_name: "beforeId"
+end
+
+defmodule Kitsulan.Message.V1.ClearChannelMessagesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ClearChannelMessagesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :deleted_count, 1, type: :uint32, json_name: "deletedCount"
+  field :next_before_id, 2, type: :fixed64, json_name: "nextBeforeId"
+end
+
 defmodule Kitsulan.Message.V1.GetHistoryRequest do
   use Protobuf,
     full_name: "kitsulan.message.v1.GetHistoryRequest",

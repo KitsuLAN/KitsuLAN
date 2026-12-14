@@ -617,8 +617,7 @@ export function useDMMenuData(
 			}
 		}
 		const closeItems: Array<MenuItemType> = [
-			// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
-			...(KitsulanCapabilities.dataExport
+			...(KitsulanCapabilities.bulkMessages
 				? [
 						{
 							icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.delete-icon" />,

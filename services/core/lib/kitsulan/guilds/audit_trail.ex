@@ -89,6 +89,8 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {NewsCommands, :sync} => :none,
     {NewsCommands, :source} => :none,
     # Сообщения: своё и чтение — нет; чужое удалил модератор, массово, при бане, закрепы — да
+    {MessageCommands, :delete_own} => :none,
+    {MessageCommands, :clear} => :messages_clear,
     {MessageCommands, :delete} => :messages_delete,
     {MessageCommands, :purge_author} => :messages_purge,
     {MessageCommands, :pin} => :message_pin,
@@ -457,6 +459,20 @@ defmodule Kitsulan.Guilds.AuditTrail do
       _several ->
         [{rpc(actor), channel_target("message.bulk_delete", ctx, channel_id, options)}]
     end
+  end
+
+  defp entries(
+         :messages_clear,
+         %{args: [actor, channel_id | _], reply: %{deleted_count: count}} = ctx
+       )
+       when count > 0 do
+    [
+      {rpc(actor),
+       channel_target("message.bulk_delete", ctx, channel_id, %{
+         "channel_id" => channel_id,
+         "count" => count
+       })}
+    ]
   end
 
   defp entries(:messages_purge, %{args: [channel_id, _author, _since, actor], reply: count} = ctx)

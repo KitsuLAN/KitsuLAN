@@ -20,6 +20,13 @@ defmodule KitsulanWeb.Rpc.MessageService do
     limit: :messages
 
   rpc "EditMessage", V1.EditMessageRequest, V1.EditMessageResponse
+
+  rpc "DeleteMyMessages", V1.DeleteMyMessagesRequest, V1.DeleteMyMessagesResponse,
+    idempotency_key: true
+
+  rpc "ClearChannelMessages", V1.ClearChannelMessagesRequest, V1.ClearChannelMessagesResponse,
+    idempotency_key: true
+
   rpc "DeleteMessages", V1.DeleteMessagesRequest, V1.DeleteMessagesResponse
   rpc "GetHistory", V1.GetHistoryRequest, V1.GetHistoryResponse
   rpc "GetHistories", V1.GetHistoriesRequest, V1.GetHistoriesResponse
@@ -568,6 +575,16 @@ defmodule KitsulanWeb.Rpc.MessageService do
          applied: result.applied
        }}
     end
+  end
+
+  def delete_my_messages(r, ctx) do
+    with :ok <- Messages.Bulk.request(ctx.user.id, r.scope),
+         do: {:ok, %V1.DeleteMyMessagesResponse{}}
+  end
+
+  def clear_channel_messages(r, ctx) do
+    with {:ok, page} <- Messages.Bulk.clear(ctx.user.id, r),
+         do: {:ok, struct!(V1.ClearChannelMessagesResponse, page)}
   end
 
   def delete_messages(%V1.DeleteMessagesRequest{} = r, ctx) do

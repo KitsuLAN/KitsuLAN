@@ -41068,3 +41068,33 @@ msgstr "Only letters (a-z), numbers (0-9), dots (.) and underscores (_)"
 #: src/kitsulan/identity/UsernameRule.ts
 msgid "Dots and underscores only between letters or numbers"
 msgstr "Dots and underscores only between letters or numbers"
+
+msgid "Clear channel history"
+msgstr "Clear channel history"
+
+msgid "This permanently deletes messages from everyone in this channel. Nested threads are unaffected."
+msgstr "This permanently deletes messages from everyone in this channel. Nested threads are unaffected."
+
+msgid "Delete the entire history"
+msgstr "Delete the entire history"
+
+msgid "Number of recent messages (1–100)"
+msgstr "Number of recent messages (1–100)"
+
+msgid "Also delete pinned messages"
+msgstr "Also delete pinned messages"
+
+msgid "Messages deleted: {count}"
+msgstr "Messages deleted: {count}"
+
+msgid "Cleanup stopped. Messages already deleted: {count}"
+msgstr "Cleanup stopped. Messages already deleted: {count}"
+
+msgid "Only delete messages from communities you have left or been removed from."
+msgstr "Only delete messages from communities you have left or been removed from."
+
+msgid "Delete your messages from direct chats and communities in the background. Personal notes are excluded."
+msgstr "Delete your messages from direct chats and communities in the background. Personal notes are excluded."
+
+msgid "Your messages are queued for deletion."
+msgstr "Your messages are queued for deletion."

@@ -117,7 +117,7 @@ const DELETE_SCOPE_INACCESSIBLE_LABEL_DESCRIPTOR = msg({
 		'Scope option (radio) that only deletes messages in communities and group DMs the user has been removed from or left.',
 });
 const DELETE_SCOPE_INACCESSIBLE_DESC_DESCRIPTOR = msg({
-	message: 'Only delete messages from communities and group DMs you have left or been removed from.',
+	message: 'Only delete messages from communities you have left or been removed from.',
 	comment: 'Description for the inaccessible-only scope option.',
 });
 const SCOPE_STEP_TITLE_DESCRIPTOR = msg({
@@ -299,7 +299,7 @@ const DELETE_TAB_DESCRIPTION_DESCRIPTORS: Record<DeletionNotice, MessageDescript
 	}),
 	none: msg({
 		message:
-			'Permanently remove messages you have sent across DMs, group DMs, and communities. The work runs in the background, so your messages may take a while to disappear.',
+			'Delete your messages from direct chats and communities in the background. Personal notes are excluded.',
 		comment:
 			'Description shown on the settings page above the Delete my messages button, on an instance with direct messages turned off, when no email can reach the account.',
 	}),
@@ -330,8 +330,7 @@ export function accountGetsEmail(): boolean {
 }
 
 function deletionNotice(): DeletionNotice {
-	if (!RuntimeConfig.directMessagesDisabled) return 'dm';
-	return accountGetsEmail() ? 'email' : 'none';
+	return 'none';
 }
 
 export function deleteTabDescription(): MessageDescriptor {
@@ -419,8 +418,8 @@ export const DataRequestModal: React.FC<DataRequestModalProps> = observer(({vari
 	const [step, setStep] = useState<Step>('scope');
 	const [scope, setScope] = useState<ScopeValue>(config.defaultScope);
 	const [includeDms, setIncludeDms] = useState(true);
-	const [includeDmsClosed, setIncludeDmsClosed] = useState(true);
-	const [includeGroupDms, setIncludeGroupDms] = useState(true);
+	const [includeDmsClosed, setIncludeDmsClosed] = useState(variant === 'export');
+	const [includeGroupDms, setIncludeGroupDms] = useState(variant === 'export');
 	const [includeGuilds, setIncludeGuilds] = useState(true);
 	const [guildFilterMode, setGuildFilterMode] = useState<GuildFilterMode>('exclude');
 	const [excludedGuildIds, setExcludedGuildIds] = useState<ReadonlySet<string>>(new Set());
@@ -606,18 +605,22 @@ export const DataRequestModal: React.FC<DataRequestModalProps> = observer(({vari
 					onChange={setIncludeDms}
 					data-flx="user.privacy-safety-tab.data-request-modal.data-request-modal.render-kinds-step.switch-group-item.set-include-dms"
 				/>
-				<SwitchGroupItem
-					label={i18n._(KIND_DMS_CLOSED_LABEL_DESCRIPTOR)}
-					value={includeDmsClosed}
-					onChange={setIncludeDmsClosed}
-					data-flx="user.privacy-safety-tab.data-request-modal.data-request-modal.render-kinds-step.switch-group-item.set-include-dms-closed"
-				/>
-				<SwitchGroupItem
-					label={i18n._(KIND_GROUP_DMS_LABEL_DESCRIPTOR)}
-					value={includeGroupDms}
-					onChange={setIncludeGroupDms}
-					data-flx="user.privacy-safety-tab.data-request-modal.data-request-modal.render-kinds-step.switch-group-item.set-include-group-dms"
-				/>
+				{variant === 'export' && (
+					<>
+						<SwitchGroupItem
+							label={i18n._(KIND_DMS_CLOSED_LABEL_DESCRIPTOR)}
+							value={includeDmsClosed}
+							onChange={setIncludeDmsClosed}
+							data-flx="user.privacy-safety-tab.data-request-modal.data-request-modal.render-kinds-step.switch-group-item.set-include-dms-closed"
+						/>
+						<SwitchGroupItem
+							label={i18n._(KIND_GROUP_DMS_LABEL_DESCRIPTOR)}
+							value={includeGroupDms}
+							onChange={setIncludeGroupDms}
+							data-flx="user.privacy-safety-tab.data-request-modal.data-request-modal.render-kinds-step.switch-group-item.set-include-group-dms"
+						/>
+					</>
+				)}
 				<SwitchGroupItem
 					label={i18n._(KIND_COMMUNITIES_LABEL_DESCRIPTOR)}
 					value={includeGuilds}

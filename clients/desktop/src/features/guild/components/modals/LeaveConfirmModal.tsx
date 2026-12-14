@@ -62,8 +62,7 @@ export function LeaveConfirmModal({
 				<Modal.ContentLayout data-flx="guild.leave-confirm-modal.modal-content-layout">
 					<Modal.Description data-flx="guild.leave-confirm-modal.modal-description">{body}</Modal.Description>
 					{extraSwitches}
-					{/* KitsuLAN: удаления своих сообщений пачкой нет (Capabilities.dataExport). */}
-					{KitsulanCapabilities.dataExport && (
+					{KitsulanCapabilities.bulkMessages && (
 						<Switch
 							label={i18n._(DELETE_MY_MESSAGES_DESCRIPTOR)}
 							description={i18n._(DELETE_MY_MESSAGES_DESCRIPTION_DESCRIPTOR)}
