@@ -35,6 +35,11 @@ defmodule Kitsulan.ClientBuild do
     end
   end
 
+  @doc "Разовая перезагрузка подключённых клиентов на всех узлах, даже без номера сборки."
+  def reload_all do
+    Phoenix.PubSub.broadcast(Kitsulan.PubSub, Kitsulan.Home.topic(), :clients_reload)
+  end
+
   @doc "Сверить файл сборки сейчас (не дожидаясь проверки); сменился — разослать."
   @spec check() :: String.t()
   def check, do: GenServer.call(__MODULE__, :check)

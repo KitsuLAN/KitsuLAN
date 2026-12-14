@@ -67,6 +67,12 @@ defmodule KitsulanWeb.Admin.OverviewLive do
     {:noreply, start_services(socket)}
   end
 
+  def handle_event("clients_reload", _params, socket) do
+    :ok = ClientBuild.reload_all()
+    Audit.instance!({:panel, socket.assigns.admin.id}, %{kind: "clients.reload"})
+    {:noreply, put_flash(socket, :info, t(:clients_reload_sent))}
+  end
+
   def handle_event("clients_update", %{"urgent" => urgent}, socket) do
     urgent = urgent == "true"
 
@@ -183,6 +189,16 @@ defmodule KitsulanWeb.Admin.OverviewLive do
                 {t(:clients_now)}
               </.button>
             </div>
+          </div>
+          <div class="mt-4 flex flex-col gap-3 border-t border-neutral-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-sm text-neutral-500">{t(:clients_reload_hint)}</p>
+            <.button
+              variant={:danger}
+              phx-click="clients_reload"
+              data-confirm={t(:clients_reload_confirm)}
+            >
+              {t(:clients_reload)}
+            </.button>
           </div>
         </.section_card>
       </div>

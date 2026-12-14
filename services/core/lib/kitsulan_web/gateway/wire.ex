@@ -491,6 +491,8 @@ defmodule KitsulanWeb.Gateway.Wire do
   defp stream_kind(:account), do: :STREAM_KIND_ACCOUNT
   defp stream_kind(:guild), do: :STREAM_KIND_GUILD
 
+  def clients_reload, do: {:client_update, %GW.ClientUpdate{force_reload: true}}
+
   def client_update(build, urgent),
     do: {:client_update, %GW.ClientUpdate{build: build, urgent: urgent}}
 

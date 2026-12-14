@@ -45,6 +45,27 @@ defmodule KitsulanWeb.Admin.PanelTest do
     assert revoked != nil
   end
 
+  test "перезагрузка без сборки приходит всем текущим сессиям один раз и записывается в журнал",
+       ctx do
+    {desk, _, _} = sync(ctx.port, ctx.user)
+    {phone, _, _} = sync(ctx.port, ctx.user)
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    conn = login(ctx.conn, "owner", "пароль-владельца")
+    {:ok, view, _} = live(conn, ~p"/admin")
+    assert has_element?(view, "#clients", "Сборка не известна")
+    button = element(view, "#clients [phx-click=clients_reload][data-confirm]")
+    assert render_click(button) =~ "Команда перезагрузки отправлена"
+
+    for client <- [desk, phone, owner] do
+      assert {_, %{force_reload: true, build: "", urgent: false}} =
+               next_ephemeral(client, :client_update)
+    end
+
+    assert [%{kind: "clients.reload", source: :panel} | _] = Kitsulan.Audit.instance_entries(1)
+    {fresh, _, _} = sync(ctx.port, ctx.user)
+    assert {_, :timeout} = next_ephemeral(fresh, :client_update, 250)
+  end
+
   test "администратор входит: устройство панели, «Обзор» с проверками; выход отзывает",
        %{conn: conn} = ctx do
     conn = login(conn, "owner", "пароль-владельца")

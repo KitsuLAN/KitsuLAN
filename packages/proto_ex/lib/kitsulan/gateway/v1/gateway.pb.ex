@@ -1185,6 +1185,7 @@ defmodule Kitsulan.Gateway.V1.ClientUpdate do
 
   field :build, 1, type: :string
   field :urgent, 2, type: :bool
+  field :force_reload, 3, type: :bool, json_name: "forceReload"
 end
 
 defmodule Kitsulan.Gateway.V1.InstanceHealth do

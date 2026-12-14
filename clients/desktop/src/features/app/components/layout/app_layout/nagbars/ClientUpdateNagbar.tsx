@@ -19,6 +19,10 @@ const UPDATE_SOON = msg({
 	message: 'The server asks to update: the page reloads in {seconds} s.',
 	comment: 'Banner with a countdown when the server admin asked all pages to update right away.',
 });
+const FORCE_RELOAD = msg({
+	message: 'The administrator requested a reload. This client will reload in {seconds} s.',
+	comment: 'Countdown for a one-time reload requested by the administrator, regardless of build.',
+});
 const UPDATE_APP = msg({
 	message: 'A new version of KitsuLAN is out. Update the app to switch to it.',
 	comment: 'Banner in the desktop app, where reloading would bring back the same build: the app needs an update.',
@@ -28,14 +32,12 @@ const RELOAD = msg({message: 'Reload', comment: 'Button on the new version banne
 export const ClientUpdateNagbar = observer(({isMobile}: {isMobile: boolean}) => {
 	const {i18n} = useLingui();
 	const [dismissed, setDismissed] = useState(false);
-	if (!ClientUpdate.outdated || dismissed) return null;
+	if (!ClientUpdate.showBanner || (dismissed && ClientUpdate.countdown === null)) return null;
 	const tone = NAGBAR_TONES[NagbarToneKind.MAINTENANCE];
 	const urgent = ClientUpdate.countdown !== null;
-	const message = ClientUpdate.inApp
-		? i18n._(UPDATE_APP)
-		: urgent
-			? i18n._(UPDATE_SOON, {seconds: ClientUpdate.countdown})
-			: i18n._(UPDATE_READY);
+	const message = urgent
+		? i18n._(ClientUpdate.forced ? FORCE_RELOAD : UPDATE_SOON, {seconds: ClientUpdate.countdown})
+		: i18n._(ClientUpdate.inApp ? UPDATE_APP : UPDATE_READY);
 	const handleDismiss = urgent ? undefined : () => setDismissed(true);
 	return (
 		<Nagbar
@@ -51,7 +53,7 @@ export const ClientUpdateNagbar = observer(({isMobile}: {isMobile: boolean}) => 
 				onDismiss={handleDismiss}
 				message={message}
 				actions={
-					ClientUpdate.inApp ? undefined : (
+					ClientUpdate.inApp && !ClientUpdate.forced ? undefined : (
 						<NagbarButton
 							isMobile={isMobile}
 							onClick={ClientUpdate.reload}

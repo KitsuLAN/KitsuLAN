@@ -732,6 +732,12 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, state}
   end
 
+  # Разовая команда только открытым соединениям. Не входит в буфер возобновления.
+  def handle_info(:clients_reload, state) do
+    ephemeral(state, Wire.clients_reload())
+    {:noreply, state}
+  end
+
   # На сервере новая сборка веб-клиента (Р279) — мимолётное: пропущенное придёт в `Synced`.
   def handle_info({:client_update, build, urgent}, state) do
     ephemeral(state, Wire.client_update(build, urgent))
