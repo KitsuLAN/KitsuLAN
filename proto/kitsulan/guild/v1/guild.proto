@@ -237,6 +237,8 @@ enum ChannelKind {
   // Публикации только в виде публичных веток.
   CHANNEL_KIND_FORUM = 6;
   CHANNEL_KIND_MEDIA = 7;
+  // Переход по адресу канала без собственного чата.
+  CHANNEL_KIND_LINK = 8;
 }
 
 message ForumEmoji {
@@ -354,6 +356,8 @@ message Channel {
   // Fluxer. У других видов — 0.
   uint32 voice_connection_limit = 20;
   ForumSettings forum = 21;
+  // Только LINK. Абсолютный HTTP(S) URL без учётных данных.
+  string url = 22;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
   // только метаданные канала.
@@ -1005,6 +1009,7 @@ message TemplateChannel {
   ForumSettings forum = 10;
   uint32 default_auto_archive_minutes = 11;
   uint32 default_thread_slowmode_ms = 12;
+  string url = 13;
 }
 
 message TemplateOverwrite {
@@ -1021,6 +1026,7 @@ message InitialChannel {
   // Категория — номер в том же списке начиная с 1; 0 — в корне. Категория
   // идёт в списке раньше своих каналов.
   uint32 parent = 3;
+  string url = 4;
 }
 
 message CreateGuildResponse {
@@ -1172,6 +1178,8 @@ message CreateChannelRequest {
   // умолчанию (5).
   uint32 voice_connection_limit = 16;
   ForumSettings forum = 17;
+  // Для LINK обязателен, до 2048 символов.
+  string url = 18;
 }
 
 message CreateChannelResponse {
@@ -1208,7 +1216,7 @@ message UpdateChannelRequest {
   // У каналов с ветками: умолчания новых веток.
   optional uint32 default_auto_archive_minutes = 15;
   optional uint32 default_thread_slowmode_ms = 16;
-  // У чатов, форумов и медиаканалов. Текст до 200
+  // У чатов, форумов, медиаканалов и ссылок. Текст до 200
   // символов.
   optional bool content_warning = 17;
   optional string content_warning_text = 18;
@@ -1216,6 +1224,8 @@ message UpdateChannelRequest {
   // доживают.
   optional uint32 voice_connection_limit = 19;
   ForumSettings forum = 20;
+  // У LINK можно заменить адрес, очистить нельзя.
+  optional string url = 21;
 }
 
 message UpdateChannelResponse {

@@ -200,7 +200,7 @@ export const ChannelCreateModal = observer(({guildId, parentId}: {guildId: strin
 									{...form.register('url')}
 									error={form.formState.errors.url?.message}
 									label={i18n._(URL_DESCRIPTOR)}
-									maxLength={1024}
+									maxLength={2048}
 									placeholder={EXAMPLE_URL}
 									required={true}
 									type="url"

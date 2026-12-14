@@ -571,6 +571,25 @@ fn structure_events_and_versions_update_the_model() {
 }
 
 #[test]
+fn link_channel_survives_resync_without_a_new_structure() {
+    use kitsulan_client_core::proto::kitsulan::guild::v1::ChannelKind;
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let mut initial = structure(&[(70, "Календарь игр")]);
+    let url = "https://games.example.org/schedule#week";
+    initial.channels[0].kind = ChannelKind::Link as i32;
+    initial.channels[0].url = url.into();
+    g.handle(20, Input::Frame(synced_with(5, 3, Some(initial))));
+    resync(&mut g, 100);
+    let full = emitted_synced(&g.handle(140, Input::Frame(synced_with(5, 3, None))));
+    let channel = &full.guilds[0].structure.as_ref().unwrap().channels[0];
+    assert_eq!(channel.kind, ChannelKind::Link as i32);
+    assert_eq!(channel.url, url);
+}
+
+#[test]
 fn forum_settings_survive_resync_without_a_new_structure() {
     use kitsulan_client_core::proto::kitsulan::guild::v1::{ChannelKind, ForumSettings, ForumSort};
     let mut g = gateway();

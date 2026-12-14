@@ -44,6 +44,7 @@ const KINDS: Readonly<Record<number, ChannelKind>> = {
 	[ChannelTypes.GUILD_ANNOUNCEMENT]: ChannelKind.NEWS,
 	[ChannelTypes.GUILD_FORUM]: ChannelKind.FORUM,
 	[ChannelTypes.GUILD_MEDIA]: ChannelKind.MEDIA,
+	[ChannelTypes.GUILD_LINK]: ChannelKind.LINK,
 };
 
 /** Смена вида (Р359): только текстовый ↔ новостной; тот же вид — ничего. */
@@ -242,7 +243,15 @@ async function editForumTag(request: BridgeRequest, action: 'addTag' | 'updateTa
 	return guildChannel(response.channel, parent, undefined);
 }
 
+function linkOf(request: BridgeRequest, kind: ChannelKind, body: Body): {url?: string} {
+	if (!('url' in body)) return {};
+	if (kind !== ChannelKind.LINK && (body.url == null || body.url === '')) return {};
+	if (kind !== ChannelKind.LINK || typeof body.url !== 'string') throw invalidField(request, 'url');
+	return {url: body.url.trim()};
+}
+
 const CREATE_FIELDS = new Set([
+	'url',
 	...FORUM_FIELDS,
 	'rate_limit_per_user',
 	'default_auto_archive_duration',
@@ -260,6 +269,7 @@ const CREATE_FIELDS = new Set([
 	'voice_connection_limit',
 ]);
 const UPDATE_FIELDS = new Set([
+	'url',
 	...FORUM_FIELDS,
 	'name',
 	'topic',
@@ -428,6 +438,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 				parentId,
 				topic: typeof body.topic === 'string' ? body.topic : '',
 				nsfw: body.nsfw === true,
+				...linkOf(request, kind, body),
 				...forumOf(request, kind, body),
 				...threadDefaultsOf(request, body),
 				...('rate_limit_per_user' in body && {slowmodeMs: slowmodeMs(request, body.rate_limit_per_user)}),
@@ -459,6 +470,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			...e2eeOf(request, channel.kind, body, channel.e2ee),
 			...voiceNodeOf(request, channel.kind, body, channel.voiceNode),
 			...kindOf(request, channel.kind, body.type),
+			...linkOf(request, channel.kind, body),
 			...forumOf(request, channel.kind, body),
 			...threadDefaultsOf(request, body),
 			...contentWarningOf(request, channel.kind, body),

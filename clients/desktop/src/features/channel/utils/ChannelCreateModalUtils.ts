@@ -120,14 +120,14 @@ export function getChannelTypeOptions(
 	const source = stages
 		? [...CHANNEL_TYPE_OPTIONS.slice(0, 2), STAGE_TYPE_OPTION, ...CHANNEL_TYPE_OPTIONS.slice(2)]
 		: CHANNEL_TYPE_OPTIONS;
-	const kinds = KitsulanCapabilities.extraChannelTypes
-		? source
-		: source.filter(
-				(option) =>
-					KITSULAN_CHANNEL_TYPES.has(option.value) ||
-					(option.value === ChannelTypes.GUILD_RELEASES && currentPublicFiles()) ||
-					(option.value === ChannelTypes.GUILD_ANNOUNCEMENT && KitsulanCapabilities.newsChannels),
-			);
+	const kinds = source.filter(
+		(option) =>
+			KITSULAN_CHANNEL_TYPES.has(option.value) ||
+			(option.value === ChannelTypes.GUILD_RELEASES && currentPublicFiles()) ||
+			(option.value === ChannelTypes.GUILD_ANNOUNCEMENT && KitsulanCapabilities.newsChannels) ||
+			(option.value === ChannelTypes.GUILD_LINK && KitsulanCapabilities.linkChannels) ||
+			(option.value === ChannelTypes.GUILD_STAGE_VOICE && KitsulanCapabilities.extraChannelTypes),
+	);
 	const options = kinds.map((option) => ({
 		value: option.value,
 		name: i18n._(option.name),
@@ -175,7 +175,7 @@ export async function createChannel(
 	) return;
 	const channel = await ChannelCommands.create(guildId, {
 		name: data.name,
-		url: data.url,
+		url: channelType === ChannelTypes.GUILD_LINK ? data.url : null,
 		type: channelType,
 		parent_id: parentId || null,
 		bitrate: defaultBitrateForType(channelType),

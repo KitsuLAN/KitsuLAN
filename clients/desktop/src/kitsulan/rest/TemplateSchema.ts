@@ -25,6 +25,7 @@ const TemplateChannelSchema = v.object({
 	type: v.number(),
 	name: v.nullish(v.string(), ''),
 	topic: v.nullish(v.string()),
+	url: v.nullish(v.pipe(v.string(), v.maxLength(2048))),
 	position: v.number(),
 	parent_id: v.nullish(TemplateEntityId),
 	bitrate: v.nullish(uint),

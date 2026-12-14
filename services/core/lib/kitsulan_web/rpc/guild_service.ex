@@ -110,7 +110,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
     initial =
       Enum.map(
         r.initial_channels,
-        &%{kind: Proto.channel_kind(&1.kind), name: &1.name, parent: &1.parent}
+        &%{kind: Proto.channel_kind(&1.kind), name: &1.name, parent: &1.parent, url: &1.url}
       )
 
     with {:ok, guild} <-
@@ -137,6 +137,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
           |> Map.take([
             :name,
             :parent,
+            :url,
             :topic,
             :nsfw,
             :slowmode_ms,
@@ -325,6 +326,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       voice_node: r.voice_node,
       default_auto_archive_minutes: r.default_auto_archive_minutes,
       default_thread_slowmode_ms: r.default_thread_slowmode_ms,
+      url: r.url,
       forum: forum_attrs(r.forum),
       voice_connection_limit: r.voice_connection_limit,
       overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
@@ -354,6 +356,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       default_thread_slowmode_ms: r.default_thread_slowmode_ms,
       content_warning: r.content_warning,
       content_warning_text: r.content_warning_text,
+      url: r.url,
       forum: forum_attrs(r.forum),
       voice_connection_limit: r.voice_connection_limit
     }

@@ -14,6 +14,7 @@ const kinds = new Map<number, ChannelKind>([
 	[ChannelTypes.GUILD_ANNOUNCEMENT, ChannelKind.NEWS],
 	[ChannelTypes.GUILD_FORUM, ChannelKind.FORUM],
 	[ChannelTypes.GUILD_MEDIA, ChannelKind.MEDIA],
+	[ChannelTypes.GUILD_LINK, ChannelKind.LINK],
 	[ChannelTypes.GUILD_CATEGORY, ChannelKind.CATEGORY],
 	[ChannelTypes.GUILD_VOICE, ChannelKind.VOICE],
 	[ChannelTypes.GUILD_STAGE_VOICE, ChannelKind.VOICE],
@@ -65,6 +66,7 @@ export function guildTemplate(value: unknown) {
 	if (numbers.size !== supported.length) return null;
 	const channels = [];
 	for (const c of supported) {
+		if (c.kind === ChannelKind.LINK && !c.url?.trim()) return null;
 		const parent = c.parent_id == null ? 0 : numbers.get(String(c.parent_id));
 		if (parent === undefined) return null;
 		const overwrites = [];
@@ -96,6 +98,7 @@ export function guildTemplate(value: unknown) {
 		} : undefined;
 		const threads = forum || c.kind === ChannelKind.TEXT || c.kind === ChannelKind.NEWS;
 		channels.push({
+			url: c.kind === ChannelKind.LINK ? c.url?.trim() : undefined,
 			forum,
 			defaultAutoArchiveMinutes: threads ? c.default_auto_archive_duration ?? 0 : 0,
 			defaultThreadSlowmodeMs: threads ? (c.default_thread_rate_limit_per_user ?? 0) * 1000 : 0,

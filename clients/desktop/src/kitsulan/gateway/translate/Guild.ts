@@ -160,6 +160,7 @@ const CHANNEL_TYPES: Readonly<Record<ChannelKind, number>> = {
 	[ChannelKind.NEWS]: ChannelTypes.GUILD_ANNOUNCEMENT,
 	[ChannelKind.FORUM]: ChannelTypes.GUILD_FORUM,
 	[ChannelKind.MEDIA]: ChannelTypes.GUILD_MEDIA,
+	[ChannelKind.LINK]: ChannelTypes.GUILD_LINK,
 };
 
 export const channelType = (kind: ChannelKind): number => CHANNEL_TYPES[kind] ?? ChannelTypes.GUILD_TEXT;
@@ -212,6 +213,7 @@ export function guildChannel(
 		type: channelType(channel.kind),
 		name: channel.name,
 		topic: channel.topic || null,
+		...(channel.kind === ChannelKind.LINK && {url: channel.url}),
 		position: channel.position,
 		parent_id: idOrNull(channel.parentId),
 		permission_overwrites: inherited.map(overwrite),
