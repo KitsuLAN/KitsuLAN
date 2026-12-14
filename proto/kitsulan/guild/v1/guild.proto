@@ -188,6 +188,8 @@ message Guild {
   // Копирование в другие сообщества через клиент. Оба разрешения по умолчанию выключены.
   bool allow_emoji_cloning = 35;
   bool allow_sticker_cloning = 36;
+  // Значение из шаблона, не признак наличия анализатора вложений.
+  uint32 explicit_content_filter = 37;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -901,6 +903,49 @@ message CreateGuildRequest {
   // Начальные каналы (Р33): клиент присылает их на языке пользователя — так же
   // устроены шаблоны гильдий. Пусто — один текстовый канал «general».
   repeated InitialChannel initial_channels = 3;
+  // Разовый импорт вместо initial_channels. Все ссылки локальны для этого запроса.
+  GuildTemplate template = 4;
+}
+
+message GuildTemplate {
+  optional fixed64 everyone_permissions = 1;
+  repeated TemplateRole roles = 2;
+  repeated TemplateChannel channels = 3;
+  optional VerificationLevel verification_level = 4;
+  optional kitsulan.settings.v1.NotificationLevel default_notification_level = 5;
+  uint32 explicit_content_filter = 6;
+  // Нумерация каналов с единицы, 0 — не назначен.
+  uint32 system_channel = 7;
+  uint32 afk_channel = 8;
+  optional uint32 afk_timeout_s = 9;
+  bool suppress_join_notices = 10;
+}
+
+message TemplateRole {
+  string name = 1;
+  fixed64 permissions = 2;
+  uint32 color = 3;
+  bool hoist = 4;
+  bool mentionable = 5;
+}
+
+message TemplateChannel {
+  ChannelKind kind = 1;
+  string name = 2;
+  uint32 parent = 3;
+  string topic = 4;
+  bool nsfw = 5;
+  uint32 slowmode_ms = 6;
+  uint32 bitrate = 7;
+  uint32 user_limit = 8;
+  repeated TemplateOverwrite overwrites = 9;
+}
+
+message TemplateOverwrite {
+  // 0 — @everyone, остальные роли с единицы.
+  uint32 role = 1;
+  fixed64 allow = 2;
+  fixed64 deny = 3;
 }
 
 // Канал, который создаётся вместе с гильдией.

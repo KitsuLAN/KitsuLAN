@@ -110,6 +110,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		system_channel_flags: guild.suppressJoinNotices ? SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS : 0,
 		afk_channel_id: idOrNull(guild.afkChannelId),
 		afk_timeout: guild.afkTimeoutS,
+		explicit_content_filter: guild.explicitContentFilter,
 		verification_level: VERIFICATION_LEVELS[guild.verificationLevel] ?? GuildVerificationLevel.NONE,
 		// Второй фактор от модераторов (Р364).
 		mfa_level: guild.secondFactorRequired ? GuildMFALevel.ELEVATED : GuildMFALevel.NONE,

@@ -4,8 +4,6 @@ import {openClaimAccountModal} from '@app/features/auth/components/modals/ClaimA
 import {failureCode} from '@app/features/platform/utils/ResponseInspection';
 import {handleAccountLimitedError} from '@app/features/user/utils/AccountLimitUtils';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
-import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import type {TemplateSerializedGuild} from '@fluxer/schema/src/domains/guild/GuildTemplateSchemas';
 import {msg} from '@lingui/core/macro';
 import React from 'react';
 
@@ -34,10 +32,6 @@ export interface GuildJoinFormInputs {
 	code: string;
 }
 
-export interface TemplateImportFormInputs {
-	url: string;
-}
-
 export interface TemplateJsonFormInputs {
 	json: string;
 }
@@ -45,27 +39,6 @@ export interface TemplateJsonFormInputs {
 export interface TemplateCreateFormInputs {
 	icon?: string | null;
 	name: string;
-}
-
-export function mapTemplateChannelTypeToFluxer(channelType: number): number | null {
-	if (
-		channelType === ChannelTypes.GUILD_TEXT ||
-		channelType === ChannelTypes.GUILD_ANNOUNCEMENT ||
-		channelType === ChannelTypes.GUILD_VOICE ||
-		channelType === ChannelTypes.GUILD_CATEGORY ||
-		channelType === ChannelTypes.GUILD_FORUM ||
-		channelType === ChannelTypes.GUILD_MEDIA
-	) {
-		return channelType;
-	}
-	if (channelType === ChannelTypes.GUILD_STAGE_VOICE) {
-		return ChannelTypes.GUILD_VOICE;
-	}
-	return null;
-}
-
-export function isTemplateEveryoneRole(role: TemplateSerializedGuild['roles'][number]): boolean {
-	return role.name === '@everyone' || String(role.id) === '0';
 }
 
 export function parseTemplateCode(input: string): string | null {
