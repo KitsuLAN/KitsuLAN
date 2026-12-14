@@ -200,6 +200,43 @@ defmodule Kitsulan.Messages.Commands do
     end
   end
 
+  # В очереди уже есть снимок. Повторно проверяем авторство, даже после выхода.
+  def delete_own(state, actor, channel_id, ids) do
+    found =
+      Store.found(channel_id, ids)
+      |> Enum.filter(&(&1.author_id == actor and &1.kind == :default))
+
+    remove_batch(state, channel_id, found, 0)
+  end
+
+  def clear(state, actor, channel_id, limit, before, pins) do
+    with :ok <-
+           require_channel(state, actor, channel_id, [
+             :view_channel,
+             :read_history,
+             :manage_messages
+           ]) do
+      {page, next} = Kitsulan.Messages.Bulk.page(channel_id, limit, before)
+      found = Enum.filter(page, &(&1.kind != :release and (pins or is_nil(&1.pinned_at))))
+      remove_batch(state, channel_id, found, next)
+    end
+  end
+
+  defp remove_batch(state, channel_id, found, next) do
+    ids = Enum.map(found, & &1.id)
+
+    events =
+      if ids == [] do
+        []
+      else
+        pts = Store.delete!(channel_id, ids)
+        if Enum.any?(found, & &1.published_at), do: Delivery.kick()
+        [{:messages_deleted, channel_id, ids, pts}]
+      end
+
+    {:ok, %{deleted_count: length(ids), next_before_id: next}, state, events}
+  end
+
   def delete(%State{} = state, actor, channel_id, message_ids) do
     message_ids = Enum.uniq(message_ids)
 

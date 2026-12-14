@@ -370,8 +370,7 @@ export const GuildHeaderPopout = observer(({guild}: {guild: Guild}) => {
 			)}
 			{!guild.isOwner(Authentication.currentUserId) && (
 				<>
-					{/* KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport). */}
-					{KitsulanCapabilities.dataExport && (
+					{KitsulanCapabilities.bulkMessages && (
 						<GuildHeaderPopoutItem
 							danger={true}
 							icon={TrashIcon}

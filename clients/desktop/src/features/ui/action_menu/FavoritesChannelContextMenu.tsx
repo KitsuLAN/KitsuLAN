@@ -246,8 +246,7 @@ export const FavoritesChannelContextMenu: React.FC<FavoritesChannelContextMenuPr
 						)}
 					</MenuGroup>
 				)}
-				{/* KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport). */}
-				{KitsulanCapabilities.dataExport && (channel.type === ChannelTypes.DM || channel.type === ChannelTypes.GROUP_DM) && (
+				{KitsulanCapabilities.bulkMessages && (channel.type === ChannelTypes.DM || channel.type === ChannelTypes.GROUP_DM) && (
 					<MenuGroup data-flx="ui.action-menu.favorites-channel-context-menu.menu-group--7">
 						<MenuItem
 							icon={<DeleteIcon data-flx="ui.action-menu.favorites-channel-context-menu.delete-icon--2" />}

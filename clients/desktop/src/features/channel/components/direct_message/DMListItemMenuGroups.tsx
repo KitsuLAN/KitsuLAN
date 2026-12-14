@@ -348,8 +348,7 @@ export function buildMobileMenuGroups({
 	}
 	mobileMenuGroups.push({
 		items: [
-			// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
-			...(KitsulanCapabilities.dataExport
+			...(KitsulanCapabilities.bulkMessages
 				? [
 						{
 							icon: (

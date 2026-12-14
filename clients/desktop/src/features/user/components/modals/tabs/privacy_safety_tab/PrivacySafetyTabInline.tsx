@@ -104,26 +104,25 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 			>
 				<SensitiveContentTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.sensitive-content-tab" />
 			</SettingsSection>
-			{/* KitsuLAN: выгрузки данных и удаления своих сообщений пачкой пока нет. */}
 			{KitsulanCapabilities.dataExport && (
-			<>
-			<SettingsSection
-				id="data-export"
-				tabType="privacy_safety"
-				title={i18n._(DATA_EXPORT_DESCRIPTOR)}
-				data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-export"
-			>
-				<DataExportTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-export-tab" />
-			</SettingsSection>
-			<SettingsSection
-				id="data-deletion"
-				tabType="privacy_safety"
-				title={i18n._(DATA_DELETION_DESCRIPTOR)}
-				data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-deletion"
-			>
-				<DataDeletionTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-deletion-tab" />
-			</SettingsSection>
-			</>
+				<SettingsSection
+					id="data-export"
+					tabType="privacy_safety"
+					title={i18n._(DATA_EXPORT_DESCRIPTOR)}
+					data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-export"
+				>
+					<DataExportTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-export-tab" />
+				</SettingsSection>
+			)}
+			{KitsulanCapabilities.bulkMessages && (
+				<SettingsSection
+					id="data-deletion"
+					tabType="privacy_safety"
+					title={i18n._(DATA_DELETION_DESCRIPTOR)}
+					data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-deletion"
+				>
+					<DataDeletionTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.data-deletion-tab" />
+				</SettingsSection>
 			)}
 		</div>
 	);

@@ -2,6 +2,7 @@
 // Сообщения: история, отправка, правка, удаление — REST Fluxer → MessageService (шаг 5.2b);
 // реакции и закрепы — шаг 5.2в, часть 6 (Р75).
 
+import type {BulkDeleteMyMessagesFilter} from '@app/features/user/commands/UserCommands';
 import {KitsulanErrorCodes} from '@app/kitsulan/ErrorCodes';
 import {knownMessage} from '@app/kitsulan/gateway/MessageWindow';
 import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
@@ -341,7 +342,70 @@ async function dismissMentions(request: BridgeRequest, messageIds: Array<bigint>
 	await request.api.message.dismissMentions({messageIds}, {signal: request.signal});
 }
 
+const deletionOptions = (request: BridgeRequest) => ({
+	signal: request.signal,
+	headers: {'Idempotency-Key': crypto.randomUUID()},
+});
+
 export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/channels/:channel_id/messages/bulk-delete-mine', async (request) => {
+		await request.api.message.deleteMyMessages(
+			{scope: {case: 'channelId', value: channelTarget(request).channelId}}, deletionOptions(request),
+		);
+	}),
+	route('POST', '/users/@me/guilds/:guild_id/messages/bulk-delete-mine', async (request) => {
+		await request.api.message.deleteMyMessages(
+			{scope: {case: 'guildId', value: snowflake(request.params.guild_id)}}, deletionOptions(request),
+		);
+	}),
+	route('POST', '/users/@me/messages/bulk-delete-mine', async (request) => {
+		const f = request.body as BulkDeleteMyMessagesFilter;
+		if (!f || !['selected', 'inaccessible_only'].includes(f.scope) ||
+			!['include_only', 'exclude'].includes(f.guild_filter_mode)) throw invalidField(request, 'filter');
+		const includeOnly = f.guild_filter_mode === 'include_only';
+		const guildIds = (includeOnly ? f.included_guild_ids : f.excluded_guild_ids).map(snowflake);
+		await request.api.message.deleteMyMessages({scope: {case: 'filter', value: {
+			formerGuildsOnly: f.scope === 'inaccessible_only',
+			includeDms: f.include_dms === true,
+			includeGuilds: f.include_guilds === true,
+			includeOnly, guildIds,
+			startMs: f.start_date === null ? undefined : BigInt(Date.parse(f.start_date)),
+			endMs: f.end_date === null ? undefined : BigInt(Date.parse(f.end_date)),
+		}}}, deletionOptions(request));
+	}),
+	route('POST', '/channels/:channel_id/messages/bulk-delete', async (request) => {
+		const {channelId} = channelTarget(request);
+		const ids = field(request.body, 'messages');
+		if (!Array.isArray(ids) || !ids.length || ids.length > 100) throw invalidField(request, 'messages');
+		await mutate(request, 'deleteMessages', DeleteMessagesRequestSchema,
+			{channelId, messageIds: ids.map(snowflake)}, DeleteMessagesResponseSchema);
+	}),
+	route('POST', '/channels/:channel_id/messages/clear', async (request) => {
+		const {channelId} = channelTarget(request);
+		const latest = field(request.body, 'latest');
+		if (latest !== null && (typeof latest !== 'number' || !Number.isInteger(latest) || latest < 1 || latest > 100)) {
+			throw invalidField(request, 'latest');
+		}
+		const options = deletionOptions(request);
+		const beforeId = BigInt(String(field(request.body, 'before_id') ?? '0'));
+		// Только продолжение уже начатой очистки. У первой страницы нет верхней границы.
+		for (;;) {
+			request.signal?.throwIfAborted();
+			try {
+				const page = await request.api.message.clearChannelMessages({
+					channelId,
+					range: latest === null ? {case: 'all', value: true} : {case: 'latest', value: latest},
+					includePinned: field(request.body, 'include_pinned') === true,
+					beforeId,
+				}, options);
+				return {deleted_count: page.deletedCount, next_before_id: page.nextBeforeId.toString()};
+			} catch (error) {
+				const detail = kitsulanError(error);
+				if (!beforeId || detail?.code !== ErrorCode.RATE_LIMITED || detail.retryAfterMs <= 0) throw error;
+				await new Promise((resolve) => setTimeout(resolve, Number(detail.retryAfterMs)));
+			}
+		}
+	}),
 	route('GET', '/users/@me/saved-messages', async (request) => {
 		const api = request.api.message;
 		if (request.query.get('ids_only') === 'true') {

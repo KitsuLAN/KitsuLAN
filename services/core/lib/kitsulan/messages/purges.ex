@@ -1,5 +1,7 @@
 defmodule Kitsulan.Messages.Purges do
   @moduledoc """
+  Лидер обрабатывает две независимые очереди. Снимки своих сообщений — в `Kitsulan.Messages.Bulk` (Р385).
+
   Удаление сообщений при бане (паритет 2.2, Р362), как у Fluxer: сообщения забаненного за последние секунды
   (до 7 дней) во всех каналах и ветках сообщества, в том числе архивных. Бан кладёт задачу в очередь
   `message_purges` в своей транзакции; этот процесс у лидера кластера проходит её сразу после бана (`kick/0`)
@@ -40,9 +42,11 @@ defmodule Kitsulan.Messages.Purges do
     Snowflake.compose(ms, 0, 0)
   end
 
-  @doc "Пройти очередь сейчас; возвращает, сколько сообщений удалено."
+  @doc "Пройти обе очереди. Возвращает число сообщений, удалённых при бане."
   @spec drain() :: non_neg_integer()
   def drain do
+    Kitsulan.Messages.Bulk.drain()
+
     Repo.all(
       from p in "message_purges",
         order_by: p.id,
@@ -122,7 +126,7 @@ defmodule Kitsulan.Messages.Purges do
     end
   end
 
-  @doc "Новый бан с удалением: пройти очередь сейчас — у лидера кластера."
+  @doc "Новая задача удаления: пройти очереди сейчас — у лидера кластера."
   @spec kick() :: :ok
   def kick do
     if interval() != nil do

@@ -78,6 +78,7 @@ export const Endpoints = {
 		`/channels/${channelId}/messages/${messageId}/reactions/${emoji}/${query}`,
 	CHANNEL_MESSAGE_REACTIONS: (channelId: string, messageId: string) =>
 		`/channels/${channelId}/messages/${messageId}/reactions`,
+	CHANNEL_MESSAGES_CLEAR: (channelId: string) => `/channels/${channelId}/messages/clear`,
 	CHANNEL_MESSAGES_PURGE: (channelId: string) => `/channels/${channelId}/messages/purge`,
 	CHANNEL_PIN: (channelId: string, messageId: string) => `/channels/${channelId}/pins/${messageId}`,
 	CHANNEL_PINS: (channelId: string) => `/channels/${channelId}/messages/pins`,

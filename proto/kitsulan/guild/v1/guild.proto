@@ -1765,6 +1765,7 @@ message LeaveGuildRequest {
   // Когда пользователь вышел (время устройства, сверенное с сервером).
   // Вступил в гильдию позже этого — выход не применяется.
   int64 issued_at_ms = 2;
+  bool delete_my_messages = 3;
 }
 
 message LeaveGuildResponse {

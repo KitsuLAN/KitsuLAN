@@ -433,8 +433,7 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 		};
 		muteItems.push(hideMutedChannelsItem);
 		menuGroups.push({items: muteItems});
-		// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
-		const dangerActions: Array<MenuItemType> = KitsulanCapabilities.dataExport
+		const dangerActions: Array<MenuItemType> = KitsulanCapabilities.bulkMessages
 			? [
 					{
 						icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.guild-menu-data.groups.delete-icon" />,

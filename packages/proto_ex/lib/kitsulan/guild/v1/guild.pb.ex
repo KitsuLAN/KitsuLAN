@@ -2191,6 +2191,7 @@ defmodule Kitsulan.Guild.V1.LeaveGuildRequest do
 
   field :guild_id, 1, type: :fixed64, json_name: "guildId"
   field :issued_at_ms, 2, type: :int64, json_name: "issuedAtMs"
+  field :delete_my_messages, 3, type: :bool, json_name: "deleteMyMessages"
 end
 
 defmodule Kitsulan.Guild.V1.LeaveGuildResponse do

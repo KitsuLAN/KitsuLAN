@@ -461,7 +461,6 @@ export const privacySafetySections = [
 			MESSAGE_DELETION_DESCRIPTOR,
 		],
 		isAdvanced: false,
-		// KitsuLAN: удаления своих сообщений пачкой пока нет.
-		isVisible: () => KitsulanCapabilities.dataExport,
+		isVisible: () => KitsulanCapabilities.bulkMessages,
 	},
 ] as const satisfies ReadonlyArray<SectionDefinition>;

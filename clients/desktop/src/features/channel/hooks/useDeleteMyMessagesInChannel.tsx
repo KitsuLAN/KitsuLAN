@@ -48,7 +48,7 @@ const THIS_WILL_PERMANENTLY_DELETE_EVERY_MESSAGE_YOU_HAVE_IN_THIS_THREAD_DESCRIP
 		'Confirmation modal description warning that every message the caller has sent in this thread will be deleted. Also shown for forum and media posts. Cannot be undone.',
 });
 const DELETED_YOUR_MESSAGES_DESCRIPTOR = msg({
-	message: 'Deleted your messages.',
+	message: 'Your messages are queued for deletion.',
 	comment: 'Toast shown after the "delete my messages in channel" request succeeds.',
 });
 const COULDN_T_DELETE_YOUR_MESSAGES_DESCRIPTOR = msg({

@@ -41217,3 +41217,33 @@ msgstr "Включите просмотр отдельно для каждой �
 #: src/features/guild/components/modals/guild_tabs/GuildInvitesTab.tsx
 msgid "Allow preview with this link"
 msgstr "Разрешить просмотр по этой ссылке"
+
+msgid "Clear channel history"
+msgstr "Очистить историю канала"
+
+msgid "This permanently deletes messages from everyone in this channel. Nested threads are unaffected."
+msgstr "Сообщения всех авторов в этом канале будут удалены безвозвратно. Вложенные ветки сохранятся."
+
+msgid "Delete the entire history"
+msgstr "Удалить всю историю"
+
+msgid "Number of recent messages (1–100)"
+msgstr "Количество последних сообщений (1–100)"
+
+msgid "Also delete pinned messages"
+msgstr "Удалить также закреплённые сообщения"
+
+msgid "Messages deleted: {count}"
+msgstr "Удалено сообщений: {count}"
+
+msgid "Cleanup stopped. Messages already deleted: {count}"
+msgstr "Очистка прервана. Уже удалено сообщений: {count}"
+
+msgid "Only delete messages from communities you have left or been removed from."
+msgstr "Удалить сообщения только из сообществ, которые вы покинули или из которых вас исключили."
+
+msgid "Delete your messages from direct chats and communities in the background. Personal notes are excluded."
+msgstr "Удаление ваших сообщений из личных чатов и сообществ выполняется в фоне. Личные заметки сохранятся."
+
+msgid "Your messages are queued for deletion."
+msgstr "Ваши сообщения поставлены в очередь на удаление."

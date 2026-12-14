@@ -293,6 +293,24 @@ defmodule KitsulanWeb.AuditTrailTest do
     assert %{action: :AUDIT_ACTION_MEMBER_BAN_REMOVE} = unban
   end
 
+  test "очистка канала фиксирует фактическое число удалённых сообщений", %{conn: conn} = ctx do
+    for token <- [ctx.user, ctx.owner], do: say(conn, token, ctx.public, "удалить")
+    req = %M.ClearChannelMessagesRequest{channel_id: ctx.public, range: {:latest, 10}}
+
+    assert {:ok, %{deleted_count: 2}} =
+             call(conn, @messages, "ClearChannelMessages", req, token: ctx.owner)
+
+    [entry | _] = log(conn, ctx)
+    assert entry.action == :AUDIT_ACTION_MESSAGE_BULK_DELETE
+    assert entry.options.channel_id == ctx.public
+    assert entry.options.count == 2
+
+    assert {:ok, %{deleted_count: 0}} =
+             call(conn, @messages, "ClearChannelMessages", req, token: ctx.owner)
+
+    assert hd(log(conn, ctx)) == entry
+  end
+
   test "сообщения: чужое удалил модератор, своё — нет; удаление при бане; закреп",
        %{conn: conn} = ctx do
     %{message: theirs} = say(conn, ctx.user, ctx.public, "чужое")

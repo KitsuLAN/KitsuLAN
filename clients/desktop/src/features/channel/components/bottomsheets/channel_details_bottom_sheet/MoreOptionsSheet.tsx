@@ -52,6 +52,7 @@ import {modal} from '@app/features/ui/commands/ModalCommands';
 import type {MenuGroupType, MenuItemType} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import {MenuBottomSheet} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import type {User} from '@app/features/user/models/User';
+import {canDeleteOwnInGuildChannel, clearMessagesItem} from '@app/kitsulan/ClearMessagesModal';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {useLingui} from '@lingui/react/macro';
@@ -237,6 +238,17 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 			out.push({items: groupItems});
 		}
 		if (isGuildChannel) {
+			const clear = clearMessagesItem(channel, i18n, onClose);
+			if (clear) out.push({items: [clear]});
+			if (canDeleteOwnInGuildChannel(channel)) {
+				out.push({items: [{
+					id: 'delete-my-messages',
+					icon: <DeleteIcon size={20} />,
+					label: i18n._(DELETE_MY_MESSAGES_DESCRIPTOR),
+					onClick: onDeleteMyMessages,
+					danger: true,
+				}]});
+			}
 			const canManageChannels = Permission.can(Permissions.MANAGE_CHANNELS, {
 				channelId: channel.id,
 				guildId: channel.guildId,
@@ -263,8 +275,7 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 		if (isDM) {
 			out.push({
 				items: [
-					// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
-					...(KitsulanCapabilities.dataExport
+					...(KitsulanCapabilities.bulkMessages
 						? [
 								{
 									id: 'delete-my-messages',
@@ -288,8 +299,7 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 		if (isGroupDM) {
 			out.push({
 				items: [
-					// KitsuLAN: удаления своих сообщений пачкой у ядра нет (Capabilities.dataExport).
-					...(KitsulanCapabilities.dataExport
+					...(KitsulanCapabilities.bulkMessages
 						? [
 								{
 									id: 'delete-my-messages',
