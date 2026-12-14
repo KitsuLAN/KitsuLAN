@@ -42,8 +42,8 @@ class MentionFeed {
 		makeAutoObservable(this, {}, {autoBind: true});
 		initializeStore(this, () => this.initPersistence());
 		reaction(
-			() => this.scopedGuildId,
-			() => this.updateFilters({}),
+			() => [this.scopedGuildId, this.filters.includeGuilds, this.filters.includeEveryone, this.filters.includeRoles].join(':'),
+			() => this.handleGatewayReady(),
 		);
 	}
 
@@ -156,13 +156,7 @@ class MentionFeed {
 	}
 
 	updateFilters(filters: Partial<MentionFilters>): void {
-		this.revision++;
 		this.filters = {...this.filters, ...filters};
-		this.cursor = undefined;
-		this.fetched = false;
-		this.hasMore = true;
-		this.isLoadingMore = false;
-		this.fetchGeneration++;
 	}
 
 	private filterFetchedMessages(messages: ReadonlyArray<WireMessage>): ReadonlyArray<WireMessage> {

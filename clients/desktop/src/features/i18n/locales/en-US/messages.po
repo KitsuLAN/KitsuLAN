@@ -38300,8 +38300,8 @@ msgstr "You don't have permission to rename this emoji. The name was reverted to
 
 #. Modal body shown when the bookmarks limit is reached. {count} is the bookmark cap.
 #: src/features/app/components/alerts/MaxBookmarksModal.tsx
-msgid "You have {count, plural, one {# bookmark} other {# bookmarks}}, the most your instance admin allows. Remove one to add another."
-msgstr "You have {count, plural, one {# bookmark} other {# bookmarks}}, the most your instance admin allows. Remove one to add another."
+msgid "Your instance allows up to {count, plural, one {# bookmark} other {# bookmarks}}. Remove bookmarks to make room for a new one."
+msgstr "Your instance allows up to {count, plural, one {# bookmark} other {# bookmarks}}. Remove bookmarks to make room for a new one."
 
 #. Modal body shown when the favorite-memes limit is reached. {count} is the saved media cap.
 #: src/features/app/components/alerts/MaxFavoriteMemesModal.tsx

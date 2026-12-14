@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {useInboxHistoryAccess} from '@app/features/messaging/hooks/useInboxHistoryAccess';
 import previewStyles from '@app/features/app/components/shared/MessagePreview.module.css';
 import {
 	EVERYONE_MENTION,
@@ -242,6 +243,7 @@ export const RecentMentionsContent = observer(
 			}
 			return groups;
 		}, [accessibleMentions, i18n.locale]);
+		useInboxHistoryAccess(MentionFeed.handleGatewayReady);
 		const revision = MentionFeed.revision;
 		useEffect(() => {
 			void RecentMentionCommands.fetch();

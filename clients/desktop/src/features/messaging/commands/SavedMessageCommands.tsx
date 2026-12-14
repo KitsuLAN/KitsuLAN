@@ -7,7 +7,7 @@ import {SavedMessageEntry, type SavedMessageEntryWire} from '@app/features/messa
 import SavedMessages from '@app/features/messaging/state/SavedMessages';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
-import {failureCode} from '@app/features/platform/utils/ResponseInspection';
+import {failureCode, failureContext} from '@app/features/platform/utils/ResponseInspection';
 import {loadThreadsForMessages} from '@app/features/threads/commands/ThreadCommands';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
@@ -72,7 +72,8 @@ function showBookmarkToast(children: string): void {
 	});
 }
 
-function showMaxBookmarksModal(): boolean {
+function showMaxBookmarksModal(error: unknown): boolean {
+	const limit = failureContext(error)?.max_bookmarks;
 	const currentUser = Users.currentUser;
 	if (!currentUser) {
 		return false;
@@ -80,7 +81,7 @@ function showMaxBookmarksModal(): boolean {
 	ModalCommands.push(
 		modal(() => (
 			<MaxBookmarksModal
-				user={currentUser}
+				limit={typeof limit === 'number' && Number.isInteger(limit) && limit > 0 ? limit : currentUser.maxBookmarks}
 				data-flx="messaging.saved-message-commands.show-max-bookmarks-modal.max-bookmarks-modal"
 			/>
 		)),
@@ -151,7 +152,7 @@ export async function create(i18n: I18n, channelId: string, messageId: string): 
 	} catch (error) {
 		logger.error(`Failed to save message ${messageId}:`, error);
 		if (failureCode(error) === APIErrorCodes.MAX_BOOKMARKS) {
-			if (showMaxBookmarksModal()) return;
+			if (showMaxBookmarksModal(error)) return;
 		}
 		throw error;
 	}

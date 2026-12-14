@@ -38305,8 +38305,8 @@ msgstr "У вас нет разрешения на переименование 
 
 #. Modal body shown when the bookmarks limit is reached. {count} is the bookmark cap.
 #: src/features/app/components/alerts/MaxBookmarksModal.tsx
-msgid "You have {count, plural, one {# bookmark} other {# bookmarks}}, the most your instance admin allows. Remove one to add another."
-msgstr "Вы достигли лимита в {count, plural, one {# закладку} few {# закладки} many {# закладок} other {# закладок}}. Этот лимит устанавливает администратор вашего сервера. Удалите одну, чтобы добавить другую."
+msgid "Your instance allows up to {count, plural, one {# bookmark} other {# bookmarks}}. Remove bookmarks to make room for a new one."
+msgstr "На сервере можно сохранить до {count, plural, one {# закладки} few {# закладок} many {# закладок} other {# закладки}}. Освободите место для новой закладки."
 
 #. Modal body shown when the favorite-memes limit is reached. {count} is the saved media cap.
 #: src/features/app/components/alerts/MaxFavoriteMemesModal.tsx

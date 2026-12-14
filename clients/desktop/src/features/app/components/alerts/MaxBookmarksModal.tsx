@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {GenericErrorModal} from '@app/features/app/components/alerts/GenericErrorModal';
-import type {User} from '@app/features/user/models/User';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -12,21 +11,21 @@ const BOOKMARK_LIMIT_REACHED_DESCRIPTOR = msg({
 });
 const YOU_VE_REACHED_THE_MAXIMUM_NUMBER_OF_BOOKMARKS_DESCRIPTOR = msg({
 	message:
-		'You have {count, plural, one {# bookmark} other {# bookmarks}}, the most your instance admin allows. Remove one to add another.',
+		'Your instance allows up to {count, plural, one {# bookmark} other {# bookmarks}}. Remove bookmarks to make room for a new one.',
 	comment:
 		'Modal body shown when the bookmarks limit is reached. {count} is the bookmark cap.',
 });
 
 interface MaxBookmarksModalProps {
-	user: User;
+	limit: number;
 }
 
-export const MaxBookmarksModal = observer(({user}: MaxBookmarksModalProps) => {
+export const MaxBookmarksModal = observer(({limit}: MaxBookmarksModalProps) => {
 	const {i18n} = useLingui();
 	return (
 		<GenericErrorModal
 			title={i18n._(BOOKMARK_LIMIT_REACHED_DESCRIPTOR)}
-			message={i18n._(YOU_VE_REACHED_THE_MAXIMUM_NUMBER_OF_BOOKMARKS_DESCRIPTOR, {count: user.maxBookmarks})}
+			message={i18n._(YOU_VE_REACHED_THE_MAXIMUM_NUMBER_OF_BOOKMARKS_DESCRIPTOR, {count: limit})}
 			data-flx="app.max-bookmarks-modal.confirm-modal"
 		/>
 	);

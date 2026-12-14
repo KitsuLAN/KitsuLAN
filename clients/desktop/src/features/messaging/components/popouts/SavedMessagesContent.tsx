@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {useInboxHistoryAccess} from '@app/features/messaging/hooks/useInboxHistoryAccess';
 import previewStyles from '@app/features/app/components/shared/MessagePreview.module.css';
 import {SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
 import {Message} from '@app/features/channel/components/ChannelMessage';
@@ -66,6 +67,7 @@ export const SavedMessagesContent = observer(() => {
 		),
 		[i18n],
 	);
+	useInboxHistoryAccess(SavedMessages.handleGatewayReady);
 	const revision = SavedMessages.revision;
 	useEffect(() => {
 		void SavedMessageCommands.fetch();
