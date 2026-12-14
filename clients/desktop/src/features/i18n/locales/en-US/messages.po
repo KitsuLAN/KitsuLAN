@@ -2149,6 +2149,10 @@ msgstr "{streamerDisplayName}'s screen"
 msgid "{tenSeconds} seconds"
 msgstr "{tenSeconds} seconds"
 
+#: src/features/guild/components/modals/add_guild_modal/TemplateImportForm.tsx
+msgid "{linkCount, plural, one {# link} other {# links}}"
+msgstr "{linkCount, plural, one {# link} other {# links}}"
+
 #. Template preview summary listing how many text channels, forum channels, voice channels, categories, and roles will be imported. Used when the template has at least one forum or media channel.
 #: src/features/guild/components/modals/add_guild_modal/TemplateImportForm.tsx
 msgid "{textChannelCount, plural, one {# text channel} other {# text channels}}, {forumChannelCount, plural, one {# forum channel} other {# forum channels}}, {voiceChannelCount, plural, one {# voice channel} other {# voice channels}}, {categoryCount, plural, one {# category} other {# categories}}, {roleCount, plural, one {# role} other {# roles}}"
