@@ -202,7 +202,10 @@
 	background-color: var(--brand-primary-foreground);
 }
 
+/* KitsuLAN: название инстанса в заголовке бывает длиннее столбца даты. */
 .thContent {
+	white-space: normal;
+	overflow-wrap: anywhere;
 	display: flex;
 	align-items: center;
 	gap: 0.25rem;
@@ -211,6 +214,7 @@
 }
 
 .filterButton {
+	flex-shrink: 0;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
