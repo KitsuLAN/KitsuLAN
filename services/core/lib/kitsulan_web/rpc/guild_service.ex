@@ -49,6 +49,15 @@ defmodule KitsulanWeb.Rpc.GuildService do
 
   rpc "ReorderRoles", V1.ReorderRolesRequest, V1.ReorderRolesResponse
 
+  rpc "GetExpressionMetadata", V1.GetExpressionMetadataRequest, V1.GetExpressionMetadataResponse
+  rpc "GetExpressionSource", V1.GetExpressionSourceRequest, V1.GetExpressionSourceResponse
+
+  rpc "CloneGuildEmoji", V1.CloneGuildEmojiRequest, V1.CloneGuildEmojiResponse,
+    idempotency_key: true
+
+  rpc "CloneGuildSticker", V1.CloneGuildStickerRequest, V1.CloneGuildStickerResponse,
+    idempotency_key: true
+
   rpc "ListGuildEmojis", V1.ListGuildEmojisRequest, V1.ListGuildEmojisResponse
   rpc "CreateGuildEmojis", V1.CreateGuildEmojisRequest, V1.CreateGuildEmojisResponse
   rpc "UpdateGuildEmoji", V1.UpdateGuildEmojiRequest, V1.UpdateGuildEmojiResponse
@@ -165,6 +174,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
       nsfw: r.nsfw,
       content_warning: r.content_warning,
       content_warning_text: r.content_warning_text,
+      allow_emoji_cloning: r.allow_emoji_cloning,
+      allow_sticker_cloning: r.allow_sticker_cloning,
       member_dms_disabled: r.member_dms_disabled
     }
 
@@ -383,6 +394,36 @@ defmodule KitsulanWeb.Rpc.GuildService do
   end
 
   # --- Свои эмодзи (Р292) ---
+
+  def get_expression_metadata(%V1.GetExpressionMetadataRequest{} = r, _ctx) do
+    with {:ok, item, allowed} <- Guilds.Expressions.metadata(r.expression) do
+      {:ok,
+       %V1.GetExpressionMetadataResponse{
+         id: item.id,
+         guild_id: item.guild_id,
+         name: item.name,
+         animated: item.animated,
+         allow_cloning: allowed
+       }}
+    end
+  end
+
+  def get_expression_source(%V1.GetExpressionSourceRequest{} = r, ctx) do
+    with {:ok, guild} <- Guilds.Expressions.source(r.expression, ctx.user.id),
+         do: {:ok, %V1.GetExpressionSourceResponse{guild: Proto.guild(guild)}}
+  end
+
+  def clone_guild_emoji(%V1.CloneGuildEmojiRequest{} = r, ctx) do
+    with {:ok, emoji} <-
+           Guilds.clone_expression(r.guild_id, ctx.user.id, {:emoji_id, r.source_emoji_id}),
+         do: {:ok, %V1.CloneGuildEmojiResponse{emoji: Proto.guild_emoji(emoji)}}
+  end
+
+  def clone_guild_sticker(%V1.CloneGuildStickerRequest{} = r, ctx) do
+    with {:ok, sticker} <-
+           Guilds.clone_expression(r.guild_id, ctx.user.id, {:sticker_id, r.source_sticker_id}),
+         do: {:ok, %V1.CloneGuildStickerResponse{sticker: Proto.guild_sticker(sticker)}}
+  end
 
   def list_guild_emojis(%V1.ListGuildEmojisRequest{} = r, ctx) do
     with {:ok, emojis} <- Guilds.list_emojis(r.guild_id, ctx.user.id) do

@@ -266,6 +266,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       content_warning: guild.content_warning,
       content_warning_text: guild.content_warning_text,
       member_dms_disabled: guild.member_dms_disabled,
+      allow_emoji_cloning: guild.allow_emoji_cloning,
+      allow_sticker_cloning: guild.allow_sticker_cloning,
       vanity_code: guild.vanity_code || "",
       second_factor_required: guild.second_factor_required
     }

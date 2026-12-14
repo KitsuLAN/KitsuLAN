@@ -6,6 +6,7 @@ import {
 	FONTS_DESCRIPTOR,
 	USE_FLUXER_SANS_ON_WINDOWS_DESCRIPTOR,
 } from '@app/features/user/components/settings_utils/section_registry/SharedDescriptors';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 
 const UNREAD_BADGE_CUSTOMIZATION_DESCRIPTOR = msg({
@@ -114,6 +115,8 @@ export const advancedSettingsIndex: Array<SearchableSettingDescriptor> = [
 	},
 	{
 		id: 'advanced-expression-clone-shortcuts',
+		// KitsuLAN: настройка доступна вместе с командой в меню.
+		isVisible: () => KitsulanCapabilities.expressionCloning,
 		tabType: 'advanced_settings',
 		label: EMOJI_AND_STICKER_CLONING_SHORTCUTS_DESCRIPTOR,
 		keywords: [

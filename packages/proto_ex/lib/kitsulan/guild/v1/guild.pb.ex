@@ -291,6 +291,8 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :member_dms_disabled, 32, type: :bool, json_name: "memberDmsDisabled"
   field :vanity_code, 33, type: :string, json_name: "vanityCode"
   field :second_factor_required, 34, type: :bool, json_name: "secondFactorRequired"
+  field :allow_emoji_cloning, 35, type: :bool, json_name: "allowEmojiCloning"
+  field :allow_sticker_cloning, 36, type: :bool, json_name: "allowStickerCloning"
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -800,6 +802,16 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     proto3_optional: true,
     type: :bool,
     json_name: "memberDmsDisabled"
+
+  field :allow_emoji_cloning, 24,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "allowEmojiCloning"
+
+  field :allow_sticker_cloning, 25,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "allowStickerCloning"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do
@@ -1233,6 +1245,90 @@ defmodule Kitsulan.Guild.V1.DeleteRoleResponse do
     full_name: "kitsulan.guild.v1.DeleteRoleResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.GetExpressionMetadataRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GetExpressionMetadataRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :expression, 0
+
+  field :emoji_id, 1, type: :fixed64, json_name: "emojiId", oneof: 0
+  field :sticker_id, 2, type: :fixed64, json_name: "stickerId", oneof: 0
+end
+
+defmodule Kitsulan.Guild.V1.GetExpressionMetadataResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GetExpressionMetadataResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
+  field :name, 3, type: :string
+  field :animated, 4, type: :bool
+  field :allow_cloning, 5, type: :bool, json_name: "allowCloning"
+end
+
+defmodule Kitsulan.Guild.V1.GetExpressionSourceRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GetExpressionSourceRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :expression, 0
+
+  field :emoji_id, 1, type: :fixed64, json_name: "emojiId", oneof: 0
+  field :sticker_id, 2, type: :fixed64, json_name: "stickerId", oneof: 0
+end
+
+defmodule Kitsulan.Guild.V1.GetExpressionSourceResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.GetExpressionSourceResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild, 1, type: Kitsulan.Guild.V1.Guild
+end
+
+defmodule Kitsulan.Guild.V1.CloneGuildEmojiRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CloneGuildEmojiRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :source_emoji_id, 2, type: :fixed64, json_name: "sourceEmojiId"
+end
+
+defmodule Kitsulan.Guild.V1.CloneGuildEmojiResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CloneGuildEmojiResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :emoji, 1, type: Kitsulan.Guild.V1.GuildEmoji
+end
+
+defmodule Kitsulan.Guild.V1.CloneGuildStickerRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CloneGuildStickerRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :source_sticker_id, 2, type: :fixed64, json_name: "sourceStickerId"
+end
+
+defmodule Kitsulan.Guild.V1.CloneGuildStickerResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CloneGuildStickerResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sticker, 1, type: Kitsulan.Guild.V1.GuildSticker
 end
 
 defmodule Kitsulan.Guild.V1.ListGuildEmojisRequest do

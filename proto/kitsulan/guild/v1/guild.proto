@@ -185,6 +185,9 @@ message Guild {
   // (`PERMISSION_SOURCE_SECOND_FACTOR_REQUIRED`). Задаёт
   // `SetSecondFactorRequired`.
   bool second_factor_required = 34;
+  // Копирование в другие сообщества через клиент. Оба разрешения по умолчанию выключены.
+  bool allow_emoji_cloning = 35;
+  bool allow_sticker_cloning = 36;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -513,6 +516,18 @@ service GuildService {
   rpc ResetRoleHoistPositions(ResetRoleHoistPositionsRequest) returns (ResetRoleHoistPositionsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+
+  // Метаданные доступны по id. Карточка сообщества — только его участникам.
+  rpc GetExpressionMetadata(GetExpressionMetadataRequest) returns (GetExpressionMetadataResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetExpressionSource(GetExpressionSourceRequest) returns (GetExpressionSourceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Нужно разрешение источника и manage_expressions в целевом сообществе.
+  // На оба вида вместе — 10 копирований за 30 с на целевое сообщество.
+  rpc CloneGuildEmoji(CloneGuildEmojiRequest) returns (CloneGuildEmojiResponse);
+  rpc CloneGuildSticker(CloneGuildStickerRequest) returns (CloneGuildStickerResponse);
 
   // Свои эмодзи (Р292) — с правом `manage_expressions`. Картинку грузят по
   // паспорту `GUILD_EMOJI`; до 500 обычных и 500 анимированных в сообществе.
@@ -937,6 +952,8 @@ message UpdateGuildRequest {
   // Края обрезаются; длиннее 200 символов — INVALID_ARGUMENT у поля.
   optional string content_warning_text = 22;
   optional bool member_dms_disabled = 23;
+  optional bool allow_emoji_cloning = 24;
+  optional bool allow_sticker_cloning = 25;
 }
 
 message UpdateGuildResponse {
@@ -1190,6 +1207,50 @@ message DeleteRoleRequest {
 }
 
 message DeleteRoleResponse {}
+
+message GetExpressionMetadataRequest {
+  oneof expression {
+    fixed64 emoji_id = 1;
+    fixed64 sticker_id = 2;
+  }
+}
+
+message GetExpressionMetadataResponse {
+  fixed64 id = 1;
+  fixed64 guild_id = 2;
+  string name = 3;
+  bool animated = 4;
+  bool allow_cloning = 5;
+}
+
+message GetExpressionSourceRequest {
+  oneof expression {
+    fixed64 emoji_id = 1;
+    fixed64 sticker_id = 2;
+  }
+}
+
+message GetExpressionSourceResponse {
+  Guild guild = 1;
+}
+
+message CloneGuildEmojiRequest {
+  fixed64 guild_id = 1;
+  fixed64 source_emoji_id = 2;
+}
+
+message CloneGuildEmojiResponse {
+  GuildEmoji emoji = 1;
+}
+
+message CloneGuildStickerRequest {
+  fixed64 guild_id = 1;
+  fixed64 source_sticker_id = 2;
+}
+
+message CloneGuildStickerResponse {
+  GuildSticker sticker = 1;
+}
 
 message ListGuildEmojisRequest {
   fixed64 guild_id = 1;

@@ -1822,6 +1822,9 @@ defmodule Kitsulan.Guilds.Commands do
       {:content_warning, warning}, {:ok, changes} ->
         {:cont, {:ok, [content_warning: warning] ++ changes}}
 
+      {key, value}, {:ok, changes} when key in [:allow_emoji_cloning, :allow_sticker_cloning] ->
+        {:cont, {:ok, [{key, value}] ++ changes}}
+
       {:member_dms_disabled, disabled}, {:ok, changes} ->
         {:cont, {:ok, [member_dms_disabled: disabled] ++ changes}}
 

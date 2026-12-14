@@ -148,6 +148,8 @@ const FEATURE_FLAGS: Readonly<Record<string, string>> = {
 	hide_owner_crown: GuildFeatures.HIDE_OWNER_CROWN,
 	flexible_channel_names: GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES,
 	member_dms_disabled: GuildFeatures.MEMBER_DMS_DISABLED,
+	allow_emoji_cloning: GuildFeatures.CLONE_EMOJI_ENABLED,
+	allow_sticker_cloning: GuildFeatures.CLONE_STICKER_ENABLED,
 };
 
 function features(changes: ReadonlyArray<AuditChange>) {

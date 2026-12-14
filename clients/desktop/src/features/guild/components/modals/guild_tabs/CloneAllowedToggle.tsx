@@ -30,7 +30,6 @@ export const CloneAllowedToggle = observer(({guildId, kind}: CloneAllowedToggleP
 	const canManageGuild = Permission.can(Permissions.MANAGE_GUILD, {guildId});
 	const manageCommunityPermissionLabel = formatPermissionLabel(i18n, Permissions.MANAGE_GUILD);
 	const [saving, setSaving] = useState(false);
-	// KitsuLAN: клонировать чужие эмодзи и стикеры — не сейчас (Р292); разрешать нечего.
 	if (!guild || !KitsulanCapabilities.expressionCloning) return null;
 	const allowed = kind === 'emoji' ? guild.cloneEmojiAllowed : guild.cloneStickerAllowed;
 	const handleChange = async (nextAllowed: boolean) => {

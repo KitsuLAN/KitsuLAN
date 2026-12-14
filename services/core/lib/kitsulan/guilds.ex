@@ -16,6 +16,7 @@ defmodule Kitsulan.Guilds do
     ChannelNames,
     Commands,
     Emojis,
+    Expressions,
     Guild,
     Images,
     Invite,
@@ -263,6 +264,32 @@ defmodule Kitsulan.Guilds do
 
         {:error, _} = error ->
           Images.release(Enum.map(ready, & &1.blake3))
+          error
+      end
+    end
+  end
+
+  @doc "Копия получает свою ссылку на тот же файл. Вызов Kitsunebi — до транзакции структуры."
+  def clone_expression(guild_id, actor, {kind, _} = expression) do
+    with :ok <- may_upload_expression(guild_id, actor),
+         {:ok, source} <- Expressions.clone_source(expression, guild_id),
+         :ok <- Expressions.limit_clones(guild_id),
+         {:ok, _} <- Expressions.ref_image(source.blake3) do
+      module = if kind == :emoji_id, do: Emojis, else: Stickers
+      command = {module, :create, [actor, {:clone, expression}]}
+
+      case run_structure(guild_id, command) do
+        {:ok, {[emoji], []}} ->
+          {:ok, emoji}
+
+        {:ok, {[], [{_, error}]}} ->
+          {:error, error}
+
+        {:ok, sticker} ->
+          {:ok, sticker}
+
+        {:error, _} = error ->
+          Images.release([source.blake3])
           error
       end
     end

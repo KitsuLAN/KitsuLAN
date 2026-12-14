@@ -54,6 +54,14 @@ defmodule Kitsulan.Guilds.Emojis do
   Добавить готовые эмодзи: ответ — `{добавленные, отказы}`. Имя занято или предел вида достигнут —
   отказ у этого эмодзи, его ссылка отпускается в той же транзакции.
   """
+  def create(%State{} = state, actor, {:clone, expression}) do
+    # За время запроса к хранилищу разрешение могло измениться. Картинка у id неизменна.
+    with {:ok, source} <- Expressions.clone_source(expression, state.guild.id) do
+      item = %{source | name: Expressions.copy_name(source.name, state.emojis, 32)}
+      create(state, actor, [item])
+    end
+  end
+
   def create(%State{} = state, actor, ready) do
     with :ok <- Expressions.may_manage(state, actor) do
       start = {[], [], kind_counts(state), MapSet.new(Map.values(state.emojis), & &1.name)}

@@ -14,6 +14,7 @@ import {MenuGroup} from '@app/features/ui/action_menu/MenuGroup';
 import {MenuItem} from '@app/features/ui/action_menu/MenuItem';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import AdvancedSettings from '@app/features/user/state/AdvancedSettings';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {createKeyedActionGuard} from '@app/lib/overlay/KeyedActionGuard';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {useLingui} from '@lingui/react/macro';
@@ -28,20 +29,14 @@ export const CloneExpressionMenuItem = observer(
 		const {i18n} = useLingui();
 		const sourceGuild = emoji.guildId ? Guilds.getGuild(emoji.guildId) : null;
 		const metadataState = emoji.id ? config.getMetadata(emoji.id) : null;
-		const shortcutEnabled = AdvancedSettings.expressionCloneShortcutsEnabled;
+		const shortcutEnabled = KitsulanCapabilities.expressionCloning && AdvancedSettings.expressionCloneShortcutsEnabled;
 		const needsMetadataLookup = shortcutEnabled && Boolean(emoji.id) && !sourceGuild;
+		// KitsuLAN: у чужого сообщества нет подписки на изменения разрешений.
 		useEffect(() => {
-			if (
-				needsMetadataLookup &&
-				emoji.id &&
-				metadataState &&
-				!metadataState.data &&
-				!metadataState.loading &&
-				!metadataState.error
-			) {
-				void config.fetchMetadata(emoji.id);
+			if (needsMetadataLookup && emoji.id) {
+				void config.fetchMetadata(emoji.id).catch((error) => logger.debug('Expression metadata unavailable', error));
 			}
-		}, [needsMetadataLookup, emoji.id, metadataState, config]);
+		}, [needsMetadataLookup, emoji.id, config]);
 		if (!shortcutEnabled) return null;
 		if (!emoji.id) return null;
 		const emojiId = emoji.id;
@@ -49,11 +44,13 @@ export const CloneExpressionMenuItem = observer(
 		const cloningAllowed = sourceGuild ? config.cloningAllowed(sourceGuild) : metadataState?.data?.allowCloning;
 		const isLoadingPermission = needsMetadataLookup && (metadataState?.loading ?? false);
 		if (cloningAllowed !== true && !isLoadingPermission) return null;
+		const sourceId = emoji.guildId ?? metadataState?.data?.guildId;
+		const animated = metadataState?.data?.animated ?? emoji.animated ?? false;
 		const eligible = Guilds.getGuilds()
-			.filter((guild) => guild.id !== emoji.guildId)
+			.filter((guild) => guild.id !== sourceId)
 			.filter((guild) => Permission.can(Permissions.MANAGE_EXPRESSIONS, {guildId: guild.id}))
 			.map((guild) => {
-				return {guild, slotsFull: config.slotsFull(guild)};
+				return {guild, slotsFull: config.slotsFull(guild, animated)};
 			})
 			.sort((a, b) => a.guild.name.localeCompare(b.guild.name));
 		if (eligible.length === 0) return null;

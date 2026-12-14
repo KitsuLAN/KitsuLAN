@@ -30,6 +30,14 @@ defmodule Kitsulan.Guilds.Stickers do
   # --- Команды структуры ---
 
   @doc "Добавить готовый стикер; не прошёл — его ссылка отпускается в той же транзакции."
+  def create(%State{} = state, actor, {:clone, expression}) do
+    # За время запроса к хранилищу разрешение могло измениться. Картинка у id неизменна.
+    with {:ok, source} <- Expressions.clone_source(expression, state.guild.id) do
+      item = %{source | name: Expressions.copy_name(source.name, state.stickers, 30)}
+      create(state, actor, item)
+    end
+  end
+
   def create(%State{} = state, actor, ready) do
     result =
       with :ok <- Expressions.may_manage(state, actor) do
