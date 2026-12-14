@@ -10,7 +10,7 @@ import {isSystemDmChannel} from '@app/features/channel/utils/ChannelUtils';
 import type {UnicodeEmoji} from '@app/features/emoji/types/EmojiTypes';
 import Guilds from '@app/features/guild/state/Guilds';
 import GuildVerification from '@app/features/guild/state/GuildVerification';
-import {UNPIN_MESSAGE_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
+import {PERSONAL_NOTES_DESCRIPTOR, UNPIN_MESSAGE_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import GuildMembers from '@app/features/member/state/GuildMembers';
 import * as MessageCommands from '@app/features/messaging/commands/MessageCommands';
 import * as ReactionCommands from '@app/features/messaging/commands/ReactionCommands';
@@ -504,7 +504,11 @@ export function requestMessagePin(message: Message, i18n: I18n, options: {shiftK
 		modal(() => (
 			<ConfirmModal
 				title={i18n._(PIN_MESSAGE_DESCRIPTOR)}
-				description={i18n._(PIN_THIS_MESSAGE_TO_THE_CHANNEL_FOR_EVERYONE_DESCRIPTOR)}
+				description={i18n._(
+					Channels.getChannel(message.channelId)?.isPersonalNotes()
+						? PERSONAL_NOTES_DESCRIPTOR
+						: PIN_THIS_MESSAGE_TO_THE_CHANNEL_FOR_EVERYONE_DESCRIPTOR,
+				)}
 				message={message}
 				primaryText={i18n._(PIN_DESCRIPTOR)}
 				primaryVariant="primary"

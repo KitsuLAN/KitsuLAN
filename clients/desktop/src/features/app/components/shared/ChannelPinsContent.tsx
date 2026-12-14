@@ -77,7 +77,7 @@ export const ChannelPinsContent = observer(({channel, onJump}: ChannelPinsConten
 	const hasMore = ChannelPins.getHasMore(channel.id);
 	const isLoading = ChannelPins.getIsLoading(channel.id);
 	const isDMChannel = channel.type === ChannelTypes.DM || channel.type === ChannelTypes.GROUP_DM;
-	const canUnpin = isDMChannel || Permission.can(Permissions.PIN_MESSAGES, channel);
+	const canUnpin = isDMChannel || channel.isPersonalNotes() || Permission.can(Permissions.PIN_MESSAGES, channel);
 	const mobileLayout = MobileLayout;
 	const scrollerRef = useRef<ScrollerHandle | null>(null);
 	const resolvePinnedScrollSurface = useMemo(() => () => scrollerRef.current?.getViewportElement() ?? null, []);
@@ -288,9 +288,11 @@ export const ChannelPinsContent = observer(({channel, onJump}: ChannelPinsConten
 									<h3 className={previewStyles.endStateTitle} data-flx="app.channel-pins-content.h3--2">
 										{i18n._(YOU_VE_REACHED_THE_END_DESCRIPTOR)}
 									</h3>
-									<p className={previewStyles.endStateDescription} data-flx="app.channel-pins-content.p--2">
-										{endStateDescription}
-									</p>
+									{!channel.isPersonalNotes() && (
+										<p className={previewStyles.endStateDescription} data-flx="app.channel-pins-content.p--2">
+											{endStateDescription}
+										</p>
+									)}
 								</div>
 							</div>
 						</div>
