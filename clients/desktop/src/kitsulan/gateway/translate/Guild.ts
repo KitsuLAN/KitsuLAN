@@ -259,8 +259,9 @@ export function guildChannels(
 export function directChannel(channel: DirectChannel, peer: UserPartial, state: ChannelState | undefined): WireChannel {
 	return {
 		id: id(channel.channelId),
-		type: ChannelTypes.DM,
-		recipients: [peer],
+		...(channel.channelId === channel.peerId
+			? {type: ChannelTypes.DM_PERSONAL_NOTES}
+			: {type: ChannelTypes.DM, recipients: [peer]}),
 		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
 	};
 }

@@ -599,6 +599,35 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		return undefined;
 	}),
 
+	// Идём назад от первой страницы, чтобы не удалить заметки, добавленные во время очистки.
+	route('POST', '/channels/:channel_id/messages/purge', async (request) => {
+		const {gateway, channelId} = channelTarget(request);
+		if (channelId !== gateway.translateContext().selfId) {
+			throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_CHANNEL, 'Канал не найден');
+		}
+		let deleted = 0;
+		let cursor: GetHistoryRequest['anchor'] = {case: undefined};
+		for (;;) {
+			const page = await request.api.message.getHistory(
+				{channelId, anchor: cursor, limit: 100},
+				{signal: request.signal},
+			);
+			if (!page.messages.length) break;
+			const messageIds = page.messages.map((message) => message.messageId);
+			const result = await mutate(
+				request,
+				'deleteMessages',
+				DeleteMessagesRequestSchema,
+				{channelId, messageIds},
+				DeleteMessagesResponseSchema,
+			);
+			if (result.pts !== 0n) deleted += messageIds.length;
+			if (!page.hasOlder) break;
+			cursor = {case: 'beforeId', value: messageIds[0]};
+		}
+		return {deleted_count: deleted};
+	}),
+
 	route('DELETE', '/channels/:channel_id/messages/:message_id', async (request) => {
 		const target = channelTarget(request);
 		await mutate(

@@ -28,10 +28,14 @@ defmodule KitsulanWeb.GatewayTest do
     assert [guild] = synced.guilds
     assert Enum.map(guild.structure.channels, & &1.name) == ["общий"]
     assert guild.version > 0 and guild.self_member.user_id == ctx.user_id
-    assert [%{channel_id: public, guild_id: guild_id}] = synced.channel_states
-    assert {public, guild_id} == {ctx.public, ctx.guild_id}
+
+    assert MapSet.new(synced.channel_states, &{&1.channel_id, &1.guild_id}) ==
+             MapSet.new([{ctx.public, ctx.guild_id}, {ctx.user_id, 0}])
+
     assert guild.member_count == 2
-    assert [%{channel_id: ^public, unread_count: 0}] = synced.read_states
+
+    assert MapSet.new(synced.read_states, &{&1.channel_id, &1.unread_count}) ==
+             MapSet.new([{ctx.public, 0}, {ctx.user_id, 0}])
 
     Client.close(client)
   end
@@ -479,7 +483,7 @@ defmodule KitsulanWeb.GatewayTest do
   test "прочитанное с другого устройства — ReadStateUpdated", %{conn: conn, port: port} = ctx do
     sent = say(conn, ctx.owner, ctx.public, "прочти меня")
     {client, ready, _} = sync(port, ctx.user)
-    assert [%{unread_count: 1}] = ready.read_states
+    assert %{unread_count: 1} = Enum.find(ready.read_states, &(&1.channel_id == ctx.public))
 
     ack = %M.AckReadRequest{
       channel_id: ctx.public,

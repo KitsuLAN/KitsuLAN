@@ -32,11 +32,10 @@ defmodule Kitsulan.Direct.Commands do
 
   def send(%State{} = state, actor, attrs) do
     with {:ok, me} <- participant(state, actor),
-         {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
+         {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)),
+         :ok <- deliverable(me, "сообщение не доставлено") do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP.
-      if Direct.deliverable?(actor, me.peer_id),
-        do: create(state, me, content, attrs),
-        else: {:error, Direct.refusal(actor, me.peer_id, "сообщение не доставлено")}
+      create(state, me, content, attrs)
     end
   end
 
@@ -57,7 +56,7 @@ defmodule Kitsulan.Direct.Commands do
           forward: Map.get(attrs, :forward)
         },
         nil,
-        %{peer.user_id => peer}
+        if(peer.user_id == me.user_id, do: %{}, else: %{peer.user_id => peer})
       )
 
     # Собеседник узнаёт о канале с первым сообщением — до самого сообщения.
@@ -263,6 +262,8 @@ defmodule Kitsulan.Direct.Commands do
     {:ok, %{message: message, pts: pts}, state,
      [{:message_updated, message, pts, people([message])}]}
   end
+
+  defp deliverable(%{user_id: id, peer_id: id}, _text), do: :ok
 
   defp deliverable(me, text) do
     if Direct.deliverable?(me.user_id, me.peer_id),

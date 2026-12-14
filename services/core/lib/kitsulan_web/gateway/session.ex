@@ -1021,7 +1021,7 @@ defmodule KitsulanWeb.Gateway.Session do
       user_settings: if(since == 0 or user_settings.version > since, do: user_settings),
       blocks: blocks,
       direct: direct,
-      users: Messages.Store.users(Enum.uniq(people)),
+      users: Messages.Store.users(List.delete(Enum.uniq(people), user_id)),
       # Способы входа: код из приложения (Ш5.5а) и ключи (Ш5.5) — всегда, видно только самому
       # человеку.
       security: Kitsulan.Identity.security(user_id)
