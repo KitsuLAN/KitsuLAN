@@ -28,7 +28,9 @@ defmodule Kitsulan.Threads do
   @type view :: %{thread: Thread.t(), self: Member.t() | nil, member_count: non_neg_integer()}
 
   @doc "Создать ветку в канале `channel_id` (`attrs` — поля `CreateThreadRequest`). Ответ — ветка глазами создателя."
-  @spec create(non_neg_integer(), non_neg_integer(), map()) :: {:ok, view()} | {:error, Error.t()}
+  @spec create(non_neg_integer(), non_neg_integer(), map()) ::
+          {:ok, view() | %{view: view(), message: struct(), pts: integer(), replies: map()}}
+          | {:error, Error.t()}
   def create(actor, channel_id, attrs) do
     with {:ok, guild_id} <- community(channel_id),
          do: Server.run(guild_id, {Commands, :create, [actor, channel_id, attrs]})

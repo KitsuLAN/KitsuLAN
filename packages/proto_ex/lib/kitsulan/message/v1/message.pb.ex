@@ -473,6 +473,33 @@ defmodule Kitsulan.Message.V1.PublishMessageResponse do
   field :message, 2, type: Kitsulan.Message.V1.Message
 end
 
+defmodule Kitsulan.Message.V1.CreateForumPostRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.CreateForumPostRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :name, 2, type: :string
+  field :content, 3, type: :string
+  field :attachments, 4, repeated: true, type: Kitsulan.Message.V1.AttachmentRef
+  field :sticker_ids, 5, repeated: true, type: :fixed64, json_name: "stickerIds"
+  field :applied_tags, 6, repeated: true, type: :fixed64, json_name: "appliedTags"
+  field :auto_archive_minutes, 7, type: :uint32, json_name: "autoArchiveMinutes"
+  field :nonce, 8, type: :fixed64
+end
+
+defmodule Kitsulan.Message.V1.CreateForumPostResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.CreateForumPostResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread, 1, type: Kitsulan.Thread.V1.Thread
+  field :message, 2, type: Kitsulan.Message.V1.Message
+  field :pts, 3, type: :uint64
+end
+
 defmodule Kitsulan.Message.V1.SendMessageRequest do
   use Protobuf,
     full_name: "kitsulan.message.v1.SendMessageRequest",

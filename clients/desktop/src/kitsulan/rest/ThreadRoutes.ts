@@ -2,13 +2,15 @@
 // Ветки (Р360): создание из сообщения и без него, ветка по id, участники — REST Fluxer → `ThreadService` ядра.
 // Ветка из ответа команды — сразу в память сессии: сообщения в ней найдут своё сообщество до события.
 
+import {wireMessage} from '@app/kitsulan/gateway/translate/Message';
+import {fetchTicket, readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
 import {threadChannel, threadKindOf, threadMember} from '@app/kitsulan/gateway/translate/Thread';
 import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
-import {snowflake} from '@app/kitsulan/rest/Convert';
+import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import {ThreadMemberFlags} from '@fluxer/constants/src/ThreadConstants';
+import {ChannelFlags, ThreadMemberFlags} from '@fluxer/constants/src/ThreadConstants';
 import {ArchivedScope, type Thread, ThreadKind, ThreadNotify} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 
 /** Тело запроса Fluxer — объект; иное — пустой. */
@@ -39,6 +41,83 @@ function slowmodeOf(request: BridgeRequest, body: Record<string, unknown>): numb
 	return value * 1000;
 }
 
+function idsOf(request: BridgeRequest, values: unknown, field: string): Array<bigint> {
+	if (values == null) return [];
+	if (!Array.isArray(values)) throw invalidField(request, field);
+	return values.map((value) => {
+		const parsed = snowflake(value);
+		if (parsed <= 0n || parsed > 0x7fffffffffffffffn) throw invalidField(request, field);
+		return parsed;
+	});
+}
+
+async function createPost(request: BridgeRequest) {
+	const gateway = requireGateway(request);
+	const channelId = snowflake(request.params.channel_id);
+	const forum = gateway.translateContext().channel(channelId);
+	const {body, files} = typeof FormData !== 'undefined' && request.body instanceof FormData
+		? readMultipart(request, request.body, true)
+		: {body: bodyOf(request), files: []};
+	if (!forum?.forum || (body.type !== undefined && body.type !== ChannelTypes.PUBLIC_THREAD)) {
+		throw invalidField(request, 'type');
+	}
+	const message = body.message as Record<string, unknown> | undefined;
+	if (!message || typeof message !== 'object') throw invalidField(request, 'message');
+	if (Array.isArray(message.attachments) && message.attachments.length > files.length) {
+		throw invalidField(request, 'message.attachments');
+	}
+	const name = nameOf(request, body);
+	const appliedTags = idsOf(request, body.applied_tags, 'applied_tags');
+	const stickerIds = idsOf(request, message.sticker_ids, 'message.sticker_ids');
+	const autoArchiveMinutes = autoArchiveOf(request, body);
+	const [attachments] = files.length
+		? await Promise.all([uploadFiles(request, channelId, files), fetchTicket(request, {channelId, guildId: forum.guildId})])
+		: [[]];
+	const response = await request.api.message.createForumPost({
+		channelId,
+		name,
+		content: typeof message.content === 'string' ? message.content : '',
+		nonce: gateway.outgoingNonce(typeof message.nonce === 'string' ? message.nonce : undefined),
+		attachments,
+		stickerIds,
+		appliedTags,
+		autoArchiveMinutes,
+	}, {signal: request.signal, headers: {'Idempotency-Key': crypto.randomUUID()}});
+	const thread = observed(request, response.thread);
+	if (!response.message) throw invalidField(request, 'message', 'Ядро не вернуло первое сообщение');
+	await ticketsFor(request, [response.message]);
+	return {
+		...threadChannel(thread),
+		message: wireMessage(response.message, {users: [], members: []}, gateway.translateContext()),
+	};
+}
+
+// Пакет истории не меняет курсор открытой ветки. После удаления первого сообщения
+// нельзя подставлять в карточку следующий ответ.
+async function postData(request: BridgeRequest) {
+	const context = requireGateway(request).translateContext();
+	const parent = snowflake(request.params.channel_id);
+	if (!context.channel(parent)?.forum) throw invalidField(request, 'channel_id');
+	const ids = idsOf(request, bodyOf(request).thread_ids, 'thread_ids');
+	if (ids.length > 100) throw invalidField(request, 'thread_ids');
+	const wanted = [...new Set(ids)].filter((value) => context.thread(value)?.parentId === parent);
+	const threads: Record<string, {first_message: ReturnType<typeof wireMessage> | null}> = {};
+	for (let start = 0; start < wanted.length; start += 25) {
+		const requests = wanted.slice(start, start + 25).map((channelId) => ({
+			channelId, limit: 1, anchor: {case: 'aroundId' as const, value: channelId},
+		}));
+		const response = await request.api.message.getHistories({requests}, {signal: request.signal});
+		const starters = response.channels.flatMap(({channelId, result}) =>
+			result.case === 'page' ? result.value.messages.filter((m) => m.messageId === channelId) : [],
+		);
+		await ticketsFor(request, starters);
+		for (const message of starters) {
+			threads[id(message.channelId)] = {first_message: wireMessage(message, response, context)};
+		}
+	}
+	return {threads};
+}
+
 function observed(request: BridgeRequest, thread: Thread | undefined): Thread {
 	if (thread === undefined) {
 		throw fluxerError(request.method, request.path, 502, APIErrorCodes.INTERNAL_SERVER_ERROR, 'Ядро не вернуло ветку');
@@ -66,10 +145,16 @@ export async function updateThread(request: BridgeRequest, threadId: bigint) {
 	if (minutes !== undefined && (typeof minutes !== 'number' || !Number.isInteger(minutes))) {
 		throw invalidField(request, 'auto_archive_duration');
 	}
+	const flags = body.flags;
+	if (flags !== undefined && (typeof flags !== 'number' || (flags & ChannelFlags.PINNED) !== flags)) {
+		throw invalidField(request, 'flags');
+	}
 	const response = await request.api.thread.updateThread(
 		{
 			threadId,
 			name: body.name as string | undefined,
+			pinned: flags === undefined ? undefined : Boolean(flags & ChannelFlags.PINNED),
+			appliedTags: body.applied_tags === undefined ? undefined : {ids: idsOf(request, body.applied_tags, 'applied_tags')},
 			archived: flagOf(request, body, 'archived'),
 			locked: flagOf(request, body, 'locked'),
 			autoArchiveMinutes: minutes as number | undefined,
@@ -151,6 +236,7 @@ const userOf = (request: BridgeRequest): bigint | null =>
 	request.params.user_id === '@me' ? null : snowflake(request.params.user_id);
 
 export const THREAD_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/channels/:channel_id/post-data', postData),
 	/** Ветка из сообщения канала: id ветки — id сообщения. */
 	route('POST', '/channels/:channel_id/messages/:message_id/threads', async (request) => {
 		const body = bodyOf(request);
@@ -170,6 +256,9 @@ export const THREAD_ROUTES: ReadonlyArray<Route> = [
 	/** Ветка без сообщения: публичная или приватная (в новостном канале — ветка новостей). */
 	route('POST', '/channels/:channel_id/threads', async (request) => {
 		const body = bodyOf(request);
+		if ('message' in body || (typeof FormData !== 'undefined' && request.body instanceof FormData)) {
+			return createPost(request);
+		}
 		const kind = body.type === undefined ? ThreadKind.PUBLIC : threadKindOf(body.type);
 		if (kind === undefined) throw invalidField(request, 'type');
 		if (body.invitable !== undefined && typeof body.invitable !== 'boolean') throw invalidField(request, 'invitable');

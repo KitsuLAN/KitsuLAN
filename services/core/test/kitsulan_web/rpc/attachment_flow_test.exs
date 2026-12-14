@@ -28,7 +28,7 @@ defmodule KitsulanWeb.Rpc.FakeKitsunebi do
       true ->
         body = %{
           size: 1234,
-          mime: "image/png",
+          mime: if(hex == String.duplicate("ab", 32), do: "text/plain", else: "image/png"),
           refs: 1,
           meta: %{
             width: 640,
@@ -319,6 +319,72 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
 
     assert {:error, _, _, _} =
              call(conn, @messages, "GetAttachmentTicket", request, token: ctx.stranger)
+  end
+
+  test "медиапост сохраняет файл с подписью, при отказе освобождает ссылку", ctx do
+    create = %G.CreateChannelRequest{
+      guild_id: ctx.guild_id,
+      name: "Кадры",
+      kind: :CHANNEL_KIND_MEDIA
+    }
+
+    {:ok, %{channel: c}} =
+      call(ctx.conn, "kitsulan.guild.v1.GuildService", "CreateChannel", create, token: ctx.owner)
+
+    hex = String.duplicate("c", 64)
+
+    file = %M.AttachmentRef{
+      blake3: Base.decode16!(hex, case: :lower),
+      file_name: "raid.png",
+      spoiler: true,
+      description: "Босс"
+    }
+
+    post = %M.CreateForumPostRequest{channel_id: c.channel_id, name: "Рейд", attachments: [file]}
+    opts = [token: ctx.member, headers: [{"idempotency-key", "forum-media-retry-123"}]]
+    {:ok, %{message: msg}} = call(ctx.conn, @messages, "CreateForumPost", post, opts)
+    assert {:ok, %{message: ^msg}} = call(ctx.conn, @messages, "CreateForumPost", post, opts)
+    assert [%{mime_type: "image/png", description: "Босс", spoiler: true}] = msg.attachments
+    assert calls() == [{"ref", "kitsulan:guild:#{ctx.guild_id}", hex}]
+
+    assert {:error, "invalid_argument", _, _} =
+             call(ctx.conn, @messages, "CreateForumPost", %{post | applied_tags: [999]},
+               token: ctx.member
+             )
+
+    assert Files.Releaser.drain() == 1
+    assert {"unref", _, ^hex} = List.last(calls())
+  end
+
+  test "медиаканал проверяет право прикрепить файл и MIME от узла, а не расширение", ctx do
+    deny = %G.PermissionOverwrite{
+      target: :OVERWRITE_TARGET_ROLE,
+      target_id: ctx.guild_id,
+      deny: Kitsulan.Guilds.Permissions.mask([:attach_files])
+    }
+
+    create = %G.CreateChannelRequest{
+      guild_id: ctx.guild_id,
+      name: "Галерея",
+      kind: :CHANNEL_KIND_MEDIA,
+      overwrites: [deny]
+    }
+
+    {:ok, %{channel: c}} =
+      call(ctx.conn, "kitsulan.guild.v1.GuildService", "CreateChannel", create, token: ctx.owner)
+
+    file = %M.AttachmentRef{blake3: :binary.copy(<<171>>, 32), file_name: "test.png"}
+    post = %M.CreateForumPostRequest{channel_id: c.channel_id, name: "Кадр", attachments: [file]}
+
+    assert {:error, "permission_denied", _, _} =
+             call(ctx.conn, @messages, "CreateForumPost", post, token: ctx.member)
+
+    assert calls() == []
+
+    assert {:error, "invalid_argument", _, _} =
+             call(ctx.conn, @messages, "CreateForumPost", post, token: ctx.owner)
+
+    assert Files.Releaser.drain() == 1
   end
 
   test "a message with attachments: refs in Kitsunebi, its facts in the message, text optional",

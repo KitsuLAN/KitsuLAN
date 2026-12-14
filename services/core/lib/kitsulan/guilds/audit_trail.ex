@@ -136,7 +136,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
   @member_fields ~w(nickname voice_mute voice_deaf timeout_until_ms)a
   @emoji_fields ~w(name animated creator_id)a
   @sticker_fields ~w(name description tags animated creator_id)a
-  @thread_fields ~w(name archived locked invitable auto_archive_minutes slowmode_ms)a
+  @thread_fields ~w(name archived locked invitable auto_archive_minutes slowmode_ms applied_tags pinned)a
 
   @doc "Все команды и их проекции — для теста полноты."
   @spec commands() :: %{{module(), atom()} => atom()}
@@ -488,10 +488,13 @@ defmodule Kitsulan.Guilds.AuditTrail do
         do: {rpc(actor), thread_entry("thread.create", thread, created(thread, @thread_fields))}
   end
 
-  defp entries(:thread_update, %{args: [actor | _], before: %{} = old, events: events}) do
+  defp entries(:thread_update, %{args: [actor | _], before: %{} = old, events: events, old: state}) do
+    # При замене закрепления меняются оба поста.
     for {:thread_updated, new} <- events,
-        diff(old, new, @thread_fields) != %{},
-        do: {rpc(actor), thread_entry("thread.update", new, diff(old, new, @thread_fields))}
+        previous = if(new.id == old.id, do: old, else: state.threads[new.id]),
+        changes = diff(previous, new, @thread_fields),
+        changes != %{},
+        do: {rpc(actor), thread_entry("thread.update", new, changes)}
   end
 
   defp entries(:thread_delete, %{args: [actor | _], before: %{} = old}),

@@ -63,7 +63,7 @@ export async function createForumPost(forum: Channel, input: ForumPostInput): Pr
 	if (prepared == null) return undefined;
 	assertActive(forum);
 	const normalized = normalizeMessageContent(input.content);
-	const message: Record<string, unknown> = {content: normalized.content};
+	const message: Record<string, unknown> = {content: normalized.content, nonce: input.nonce};
 	if (normalized.flags !== 0) message.flags = normalized.flags;
 	if (prepared.attachments?.length) message.attachments = prepared.attachments;
 	if (input.stickerIds.length > 0) message.sticker_ids = [...input.stickerIds];

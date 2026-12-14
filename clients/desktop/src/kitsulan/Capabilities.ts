@@ -143,8 +143,8 @@ export const KitsulanCapabilities = {
 	webhooks: false,
 	/** Форумы и медиаканалы (паритет 1.3). */
 	forums: true,
-	/** Публикация и поиск постов подключаются следующим шагом 1.3. */
-	forumPosts: false,
+	/** Публичные посты с первым сообщением в форумах и медиаканалах. */
+	forumPosts: true,
 	/** Каналы-ссылки и трибуны. */
 	extraChannelTypes: false,
 	/**

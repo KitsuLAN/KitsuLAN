@@ -33,6 +33,199 @@ defmodule KitsulanWeb.ForumChannelTest do
     list.tags
   end
 
+  alias Kitsulan.Message.V1, as: M
+  alias Kitsulan.Thread.V1, as: T
+  @messages "kitsulan.message.v1.MessageService"
+  @threads "kitsulan.thread.v1.ThreadService"
+
+  defp publish_post(ctx, channel, opts) do
+    request =
+      struct!(
+        %M.CreateForumPostRequest{
+          channel_id: channel,
+          name: " Поиск группы ",
+          content: " Кто с нами? ",
+          nonce: 42
+        },
+        opts
+      )
+
+    call(ctx.conn, @messages, "CreateForumPost", request, token: ctx.user)
+  end
+
+  defp patch_post(ctx, id, fields) do
+    call(
+      ctx.conn,
+      @threads,
+      "UpdateThread",
+      struct!(%T.UpdateThreadRequest{thread_id: id}, fields),
+      token: ctx.user
+    )
+  end
+
+  test "публикация создаёт первое сообщение, участника, теги и отдельный поток ответов", ctx do
+    tags = %G.ForumTags{
+      tags: [%G.ForumTag{name: "Рейд"}, %G.ForumTag{name: "Решено", moderated: true}]
+    }
+
+    {:ok, %{channel: c}} =
+      create(ctx, @forum,
+        forum: %G.ForumSettings{require_tag: true, tag_change: {:available_tags, tags}}
+      )
+
+    [open, mod] = tags(c)
+    assert {:error, "invalid_argument", _, _} = publish_post(ctx, c.channel_id, [])
+
+    assert {:error, "permission_denied", _, _} =
+             publish_post(ctx, c.channel_id, applied_tags: [mod.id])
+
+    assert {:error, "invalid_argument", _, _} =
+             publish_post(ctx, c.channel_id, applied_tags: [999])
+
+    {:ok, %{thread: t, message: msg, pts: 1}} =
+      publish_post(ctx, c.channel_id, applied_tags: [open.id])
+
+    assert t.name == "Поиск группы" and t.owner_id == ctx.user_id
+    assert t.applied_tags == [open.id]
+    assert t.self_member.interacted and t.member_count == 1
+    assert t.kind == :THREAD_KIND_PUBLIC and not t.from_message
+    assert t.message_count == 0 and t.last_message_id == t.thread_id
+    assert msg.content == "Кто с нами?" and msg.nonce == 42
+    assert msg.channel_id == t.thread_id and msg.message_id == t.thread_id
+    reply = say(ctx.conn, ctx.owner, t.thread_id, "Я!")
+
+    {:ok, history} =
+      call(ctx.conn, @messages, "GetHistory", %M.GetHistoryRequest{channel_id: t.thread_id},
+        token: ctx.user
+      )
+
+    assert Enum.map(history.messages, & &1.message_id) == [
+             msg.message_id,
+             reply.message.message_id
+           ]
+
+    assert Repo.get!(Kitsulan.Threads.Thread, t.thread_id).message_count == 1
+
+    assert {:error, "permission_denied", _, _} =
+             patch_post(ctx, t.thread_id, applied_tags: %T.PostTags{ids: [mod.id]})
+
+    {:ok, %{thread: updated}} =
+      patch_post(%{ctx | user: ctx.owner}, t.thread_id, applied_tags: %T.PostTags{ids: [mod.id]})
+
+    assert updated.applied_tags == [mod.id]
+
+    assert {:error, "permission_denied", _, _} =
+             patch_post(ctx, t.thread_id, applied_tags: %T.PostTags{ids: [open.id]})
+  end
+
+  test "ошибка первого сообщения откатывает ветку, поток и участие, не тратит медленный режим",
+       ctx do
+    {:ok, %{channel: c}} = create(ctx, @forum, slowmode_ms: 60_000)
+
+    counts = fn ->
+      for schema <- [Kitsulan.Threads.Thread, Kitsulan.Threads.Member, Kitsulan.Messages.Stream],
+          do: Repo.aggregate(schema, :count)
+    end
+
+    initial = counts.()
+    assert {:error, "invalid_argument", _, _} = publish_post(ctx, c.channel_id, content: "  ")
+    assert counts.() == initial
+    assert {:ok, _} = publish_post(ctx, c.channel_id, [])
+
+    assert {:error, "resource_exhausted", %{reason: :ERROR_REASON_SLOWMODE}, _} =
+             publish_post(ctx, c.channel_id, [])
+
+    assert {:error, "invalid_argument", _, _} = publish_post(ctx, ctx.public, [])
+    {:ok, %{channel: media}} = create(ctx, @media, [])
+    assert {:error, "invalid_argument", _, _} = publish_post(ctx, media.channel_id, [])
+
+    for id <- [c.channel_id, media.channel_id] do
+      assert {:error, "invalid_argument", _, _} =
+               call(
+                 ctx.conn,
+                 @threads,
+                 "CreateThread",
+                 %T.CreateThreadRequest{channel_id: id, name: "обход"},
+                 token: ctx.owner
+               )
+    end
+  end
+
+  test "право публикации отдельно от создания обычных веток и ответов", ctx do
+    perms = Kitsulan.Guilds.Permissions
+
+    overwrite = %G.PermissionOverwrite{
+      target: :OVERWRITE_TARGET_ROLE,
+      target_id: ctx.guild_id,
+      deny: perms.mask([:create_public_threads, :send_messages_in_threads])
+    }
+
+    {:ok, %{channel: c}} = create(ctx, @forum, overwrites: [overwrite])
+    {:ok, %{thread: t}} = publish_post(ctx, c.channel_id, [])
+
+    assert {:error, "permission_denied", _, _} =
+             call(
+               ctx.conn,
+               @messages,
+               "SendMessage",
+               %M.SendMessageRequest{channel_id: t.thread_id, content: "Ответ"},
+               token: ctx.user
+             )
+
+    {:ok, %{channel: other}} =
+      create(ctx, @forum, overwrites: [%{overwrite | deny: perms.mask([:send_messages])}])
+
+    assert {:error, "permission_denied", _, _} = publish_post(ctx, other.channel_id, [])
+  end
+
+  test "шлюз передаёт пост раньше сообщения, карточка читает начало и после архивации", ctx do
+    {:ok, %{channel: c}} = create(ctx, @forum, [])
+    {client, _, _} = sync(ctx.port, ctx.owner)
+
+    client =
+      send_kind(client, :subscribe_threads, %Kitsulan.Gateway.V1.SubscribeThreads{
+        guild_id: ctx.guild_id,
+        active: true
+      })
+
+    {client, _} = next_ephemeral(client, :thread_list_sync)
+    {:ok, %{thread: t}} = publish_post(ctx, c.channel_id, [])
+    {client, %{kind: {:event, %{kind: {:thread_created, created}}}}} = next_event(client)
+    assert created.thread.thread_id == t.thread_id
+    {client, %{kind: {:event, %{kind: {:message_created, sent}}}}} = next_event(client)
+    assert sent.message.message_id == t.thread_id
+    Client.close(client)
+    say(ctx.conn, ctx.owner, t.thread_id, "Ответ")
+
+    req = %M.GetHistoriesRequest{
+      requests: [
+        %M.GetHistoryRequest{channel_id: t.thread_id, anchor: {:around_id, t.thread_id}, limit: 1}
+      ]
+    }
+
+    for archived <- [false, true] do
+      if archived, do: assert({:ok, _} = patch_post(ctx, t.thread_id, archived: true))
+
+      {:ok, %{channels: [%{result: {:page, page}}]}} =
+        call(ctx.conn, @messages, "GetHistories", req, token: ctx.owner)
+
+      assert [first] = page.messages
+      assert first.message_id == t.thread_id
+    end
+  end
+
+  test "один закреплённый пост, архив снимает закрепление", ctx do
+    {:ok, %{channel: c}} = create(ctx, @forum, [])
+    {:ok, %{thread: a}} = publish_post(ctx, c.channel_id, [])
+    {:ok, %{thread: b}} = publish_post(ctx, c.channel_id, [])
+    assert {:error, "permission_denied", _, _} = patch_post(ctx, a.thread_id, pinned: true)
+    mod = %{ctx | user: ctx.owner}
+    assert {:ok, %{thread: %{pinned: true}}} = patch_post(mod, a.thread_id, pinned: true)
+    assert {:ok, %{thread: %{pinned: true}}} = patch_post(mod, b.thread_id, pinned: true)
+    refute Repo.get!(Kitsulan.Threads.Thread, a.thread_id).pinned
+    assert {:ok, %{thread: %{pinned: false}}} = patch_post(mod, b.thread_id, archived: true)
+  end
+
   test "форум в категории, данные в базе и новом снимке шлюза", ctx do
     {:ok, %{channel: parent}} = create(ctx, :CHANNEL_KIND_CATEGORY, [])
     reaction = %G.ForumEmoji{emoji_name: "🎮"}

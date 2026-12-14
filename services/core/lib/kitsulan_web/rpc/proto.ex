@@ -575,6 +575,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       message_count: t.message_count,
       total_message_sent: t.total_message_sent,
       member_count: member_count,
+      applied_tags: t.applied_tags,
+      pinned: t.pinned,
       from_message: t.from_message,
       last_message_id: t.last_message_id,
       self_member: self && thread_member(self)

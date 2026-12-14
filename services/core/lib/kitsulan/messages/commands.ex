@@ -413,7 +413,15 @@ defmodule Kitsulan.Messages.Commands do
 
   # --- Создание ---
 
-  defp create(state, actor, channel_id, content, attrs) do
+  @doc "Первое сообщение поста. Права и медленный режим проверены на родительском канале."
+  def forum_starter(state, actor, thread_id, attrs) do
+    with :ok <- Verification.check(state, actor),
+         {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
+      create(state, actor, thread_id, content, attrs, thread_id)
+    end
+  end
+
+  defp create(state, actor, channel_id, content, attrs, starter_id \\ nil) do
     mentions = Mentions.parse(content, state, actor, channel_id)
 
     # В ветке (Р360) упомянутые становятся её участниками — до счёта упоминаний.
@@ -428,6 +436,7 @@ defmodule Kitsulan.Messages.Commands do
           channel_id: channel_id,
           author_id: actor,
           content: content,
+          starter_id: starter_id,
           reply_to_id: attrs.reply_to_id,
           mention_user_ids: mentions.user_ids,
           mention_role_ids: mentions.role_ids,

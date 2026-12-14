@@ -66,6 +66,8 @@ defmodule Kitsulan.Thread.V1.Thread do
   field :from_message, 17, type: :bool, json_name: "fromMessage"
   field :last_message_id, 18, type: :fixed64, json_name: "lastMessageId"
   field :self_member, 19, type: Kitsulan.Thread.V1.ThreadMember, json_name: "selfMember"
+  field :applied_tags, 20, repeated: true, type: :fixed64, json_name: "appliedTags"
+  field :pinned, 21, type: :bool
 end
 
 defmodule Kitsulan.Thread.V1.ThreadMember do
@@ -191,11 +193,20 @@ defmodule Kitsulan.Thread.V1.RemoveThreadMemberResponse do
     syntax: :proto3
 end
 
-defmodule Kitsulan.Thread.V1.UpdateThreadRequest do
+defmodule Kitsulan.Thread.V1.PostTags do
   @moduledoc """
   Незаданное поле не меняется.
   """
 
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.PostTags",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ids, 1, repeated: true, type: :fixed64
+end
+
+defmodule Kitsulan.Thread.V1.UpdateThreadRequest do
   use Protobuf,
     full_name: "kitsulan.thread.v1.UpdateThreadRequest",
     protoc_gen_elixir_version: "0.17.1",
@@ -213,6 +224,8 @@ defmodule Kitsulan.Thread.V1.UpdateThreadRequest do
 
   field :slowmode_ms, 6, proto3_optional: true, type: :uint32, json_name: "slowmodeMs"
   field :invitable, 7, proto3_optional: true, type: :bool
+  field :applied_tags, 8, type: Kitsulan.Thread.V1.PostTags, json_name: "appliedTags"
+  field :pinned, 9, proto3_optional: true, type: :bool
 end
 
 defmodule Kitsulan.Thread.V1.UpdateThreadResponse do

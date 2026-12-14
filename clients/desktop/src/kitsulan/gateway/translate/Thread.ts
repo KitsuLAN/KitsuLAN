@@ -7,7 +7,7 @@ import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import type {TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {id} from '@app/kitsulan/rest/Convert';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
-import {THREAD_MEMBER_COUNT_DISPLAY_CAP, ThreadMemberFlags} from '@fluxer/constants/src/ThreadConstants';
+import {ChannelFlags, THREAD_MEMBER_COUNT_DISPLAY_CAP, ThreadMemberFlags} from '@fluxer/constants/src/ThreadConstants';
 import type {ThreadChannelResponse} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
 import type {ThreadMemberResponse} from '@fluxer/schema/src/domains/channel/ThreadSchemas';
 import {
@@ -99,7 +99,8 @@ export function threadChannel(thread: Thread): ThreadChannelResponse {
 		name: thread.name,
 		last_message_id: idOrNull(thread.lastMessageId),
 		rate_limit_per_user: Math.ceil(thread.slowmodeMs / 1000),
-		flags: 0,
+		flags: thread.pinned ? ChannelFlags.PINNED : 0,
+		applied_tags: thread.appliedTags.map(id),
 		thread_metadata: {
 			archived: thread.archived,
 			auto_archive_duration: thread.autoArchiveMinutes,
