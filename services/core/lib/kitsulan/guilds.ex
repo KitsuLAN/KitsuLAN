@@ -542,8 +542,9 @@ defmodule Kitsulan.Guilds do
     end)
   end
 
-  defp check_initial_kind(kind, _field) when kind in [:text, :voice, :category, :releases, :news],
-    do: :ok
+  defp check_initial_kind(kind, _field)
+       when kind in [:text, :voice, :category, :releases, :news, :forum, :media],
+       do: :ok
 
   defp check_initial_kind(_kind, field),
     do: {:error, Error.invalid(field <> ".kind", "неизвестный вид канала")}
@@ -574,10 +575,21 @@ defmodule Kitsulan.Guilds do
             guild_id: guild_id,
             parent_id: ids[c.parent],
             kind: c.kind,
+            forum: Map.get(c, :forum, Kitsulan.Guilds.Forum.default(c.kind)),
             name: c.name,
             position: position
           }
-          |> struct!(Map.take(c, [:topic, :nsfw, :slowmode_ms, :bitrate, :user_limit]))
+          |> struct!(
+            Map.take(c, [
+              :topic,
+              :nsfw,
+              :slowmode_ms,
+              :bitrate,
+              :user_limit,
+              :default_auto_archive_minutes,
+              :default_thread_slowmode_ms
+            ])
+          )
 
         {{row, Map.get(c, :overwrites, [])}, Map.put(siblings, c.parent, position + 1)}
       end)

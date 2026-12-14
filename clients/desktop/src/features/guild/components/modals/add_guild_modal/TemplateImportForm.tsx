@@ -150,7 +150,7 @@ export const TemplateImportForm = observer(() => {
 		if (!plan) return null;
 		const countOf = (...types: Array<ChannelKind>) => plan.channels.filter((c) => types.includes(c.kind)).length;
 		return {
-			textChannels: countOf(ChannelKind.TEXT, ChannelKind.NEWS),
+			textChannels: countOf(ChannelKind.TEXT, ChannelKind.NEWS, ChannelKind.FORUM, ChannelKind.MEDIA),
 			voiceChannels: countOf(ChannelKind.VOICE),
 			categories: countOf(ChannelKind.CATEGORY),
 			roles: plan.roles.length,

@@ -8,6 +8,7 @@ defmodule Kitsulan.Guilds.Template do
   alias Kitsulan.Guilds.{
     ChannelNames,
     Commands,
+    Forum,
     Guild,
     Overwrite,
     Permissions,
@@ -112,9 +113,11 @@ defmodule Kitsulan.Guilds.Template do
 
   defp channel(c, index, field, kinds, count) do
     targets = Enum.map(c.overwrites, & &1.role)
+    archive = Map.get(c, :default_auto_archive_minutes, 0)
+    slowmode = Map.get(c, :default_thread_slowmode_ms, 0)
 
     cond do
-      c.kind not in [:text, :news, :category, :voice] ->
+      c.kind not in [:text, :news, :category, :voice, :forum, :media] ->
         {:error, Error.invalid(field <> ".kind", "неизвестный вид канала")}
 
       c.parent != 0 and (c.kind == :category or kinds[c.parent] != :category) ->
@@ -127,20 +130,29 @@ defmodule Kitsulan.Guilds.Template do
       c.slowmode_ms > 21_600_000 ->
         {:error, Error.invalid(field <> ".slowmode_ms", "не больше 6 часов")}
 
+      (archive != 0 or slowmode != 0) and c.kind not in [:text, :news, :forum, :media] ->
+        {:error, Error.invalid(field, "канал не поддерживает ветки")}
+
+      error = Kitsulan.Guilds.Channel.thread_defaults_error(archive, slowmode) ->
+        {:error, error}
+
       true ->
         bitrate =
           if c.kind == :voice and c.bitrate > 0,
             do: c.bitrate |> max(Voice.min_bitrate()) |> min(Voice.max_bitrate()),
             else: 0
 
-        {:ok,
-         Map.merge(c, %{
-           index: index,
-           name: ChannelNames.fit(%Guild{}, c.kind, c.name),
-           topic: String.slice(c.topic, 0, 1024),
-           bitrate: bitrate,
-           user_limit: if(c.kind == :voice, do: min(c.user_limit, 99), else: 0)
-         })}
+        with {:ok, forum} <- Forum.apply_settings(c.kind, nil, Map.get(c, :forum), %{}) do
+          {:ok,
+           Map.merge(c, %{
+             forum: forum,
+             index: index,
+             name: ChannelNames.fit(%Guild{}, c.kind, c.name),
+             topic: String.slice(c.topic, 0, Forum.topic_limit(c.kind)),
+             bitrate: bitrate,
+             user_limit: if(c.kind == :voice, do: min(c.user_limit, 99), else: 0)
+           })}
+        end
     end
   end
 

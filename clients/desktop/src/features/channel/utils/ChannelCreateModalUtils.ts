@@ -120,7 +120,6 @@ export function getChannelTypeOptions(
 	const source = stages
 		? [...CHANNEL_TYPE_OPTIONS.slice(0, 2), STAGE_TYPE_OPTION, ...CHANNEL_TYPE_OPTIONS.slice(2)]
 		: CHANNEL_TYPE_OPTIONS;
-	// KitsuLAN: каналы у ядра — только текстовые и голосовые (Capabilities.extraChannelTypes).
 	const kinds = KitsulanCapabilities.extraChannelTypes
 		? source
 		: source.filter(
@@ -129,13 +128,12 @@ export function getChannelTypeOptions(
 					(option.value === ChannelTypes.GUILD_RELEASES && currentPublicFiles()) ||
 					(option.value === ChannelTypes.GUILD_ANNOUNCEMENT && KitsulanCapabilities.newsChannels),
 			);
-	if (!KitsulanCapabilities.extraChannelTypes) forums = false;
 	const options = kinds.map((option) => ({
 		value: option.value,
 		name: i18n._(option.name),
 		desc: i18n._(option.desc),
 	}));
-	if (!forums) return options;
+	if (!forums || !KitsulanCapabilities.forums) return options;
 	return [...options, ...getForumChannelTypeOptions(i18n)];
 }
 
@@ -171,7 +169,10 @@ export async function createChannel(
 	permissionOverwrites?: Array<{id: string; type: 0 | 1; allow: string; deny: string}>,
 ): Promise<void> {
 	const channelType = Number(data.type);
-	if (THREAD_ONLY_CHANNEL_TYPES.has(channelType) && !ThreadGuilds.isActive(guildId)) return;
+	if (
+		THREAD_ONLY_CHANNEL_TYPES.has(channelType) &&
+		(!KitsulanCapabilities.forums || !ThreadGuilds.isActive(guildId))
+	) return;
 	const channel = await ChannelCommands.create(guildId, {
 		name: data.name,
 		url: data.url,
@@ -197,7 +198,10 @@ export async function duplicateChannel(
 	options: DuplicateChannelOptions = {},
 ): Promise<void> {
 	const {closeModal = true} = options;
-	if (THREAD_ONLY_CHANNEL_TYPES.has(sourceChannel.type) && !ThreadGuilds.isActive(guildId)) return;
+	if (
+		THREAD_ONLY_CHANNEL_TYPES.has(sourceChannel.type) &&
+		(!KitsulanCapabilities.forums || !ThreadGuilds.isActive(guildId))
+	) return;
 	const channel = await ChannelCommands.create(guildId, {
 		name: data.name,
 		url: sourceChannel.type === ChannelTypes.GUILD_LINK ? sourceChannel.url : null,

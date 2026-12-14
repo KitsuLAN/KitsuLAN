@@ -19,6 +19,7 @@ const OverwriteType = v.pipe(
 	}),
 );
 const uint = v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(0xffffffff));
+const emojiName = v.nullish(v.pipe(v.string(), v.maxLength(64)));
 const TemplateChannelSchema = v.object({
 	id: TemplateEntityId,
 	type: v.number(),
@@ -31,6 +32,18 @@ const TemplateChannelSchema = v.object({
 	voice_connection_limit: v.nullish(v.number()),
 	nsfw: v.nullish(v.boolean()),
 	rate_limit_per_user: v.nullish(v.pipe(uint, v.maxValue(21600))),
+	available_tags: v.nullish(v.pipe(v.array(v.object({
+		name: v.pipe(v.string(), v.minLength(1), v.maxLength(50)),
+		moderated: v.nullish(v.boolean()),
+		emoji_name: emojiName,
+	})), v.maxLength(20))),
+	default_reaction_emoji: v.nullish(v.object({emoji_name: emojiName})),
+	default_sort_order: v.nullish(v.picklist([0, 1])),
+	default_forum_layout: v.nullish(v.picklist([0, 1, 2])),
+	default_tag_setting: v.nullish(v.picklist(['match_all', 'match_some'])),
+	default_auto_archive_duration: v.nullish(v.picklist([0, 60, 1440, 4320, 10080])),
+	default_thread_rate_limit_per_user: v.nullish(v.pipe(uint, v.maxValue(21600))),
+	flags: v.nullish(uint),
 	permission_overwrites: v.nullish(
 		v.pipe(
 			v.array(v.object({id: TemplateEntityId, type: OverwriteType, allow: PermissionBitfield, deny: PermissionBitfield})),

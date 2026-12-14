@@ -19,9 +19,11 @@ import {
 import type {MessageInitShape} from '@bufbuild/protobuf';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {ChannelOverwriteTypes, ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {ChannelFlags, settableChannelFlags} from '@fluxer/constants/src/ThreadConstants';
 import {ContentWarningLevel} from '@fluxer/constants/src/GuildConstants';
 import {
 	type Channel,
+	type ForumSettingsSchema,
 	ChannelKind,
 	OverwriteTarget,
 	type PermissionOverwrite,
@@ -40,6 +42,8 @@ const KINDS: Readonly<Record<number, ChannelKind>> = {
 	[ChannelTypes.GUILD_RELEASES]: ChannelKind.RELEASES,
 	// Новости Fluxer — новостной канал ядра (Р359).
 	[ChannelTypes.GUILD_ANNOUNCEMENT]: ChannelKind.NEWS,
+	[ChannelTypes.GUILD_FORUM]: ChannelKind.FORUM,
+	[ChannelTypes.GUILD_MEDIA]: ChannelKind.MEDIA,
 };
 
 /** Смена вида (Р359): только текстовый ↔ новостной; тот же вид — ничего. */
@@ -149,7 +153,100 @@ function contentWarningOf(
 	};
 }
 
+const FORUM_FIELDS = [
+	'flags',
+	'default_reaction_emoji',
+	'default_sort_order',
+	'default_forum_layout',
+	'default_tag_setting',
+	'available_tags',
+];
+
+type ForumInit = MessageInitShape<typeof ForumSettingsSchema>;
+
+function forumId(request: BridgeRequest, raw: unknown): bigint {
+	const value = snowflake(raw);
+	if (value <= 0n || value > 0x7fffffffffffffffn) throw invalidField(request, 'id');
+	return value;
+}
+
+function forumEmoji(request: BridgeRequest, raw: unknown) {
+	if (raw == null) return {};
+	if (typeof raw !== 'object') throw invalidField(request, 'emoji');
+	const value = raw as Body;
+	if (value.emoji_name != null && typeof value.emoji_name !== 'string') throw invalidField(request, 'emoji_name');
+	return {
+		emojiName: value.emoji_name ?? '',
+		emojiId: value.emoji_id == null ? 0n : forumId(request, value.emoji_id),
+	};
+}
+
+function forumTag(request: BridgeRequest, raw: unknown) {
+	const tag = raw as Body;
+	if (!tag || typeof tag.name !== 'string') throw invalidField(request, 'name');
+	return {
+		id: tag.id == null ? 0n : forumId(request, tag.id),
+		name: tag.name,
+		moderated: tag.moderated === true,
+		emoji: forumEmoji(request, tag),
+	};
+}
+
+function forumOf(request: BridgeRequest, kind: ChannelKind, body: Body): {forum?: ForumInit} {
+	if (!FORUM_FIELDS.some((key) => key in body)) return {};
+	if (kind !== ChannelKind.FORUM && kind !== ChannelKind.MEDIA) throw invalidField(request, 'forum');
+	const forum: ForumInit = {};
+	if ('flags' in body) {
+		const flags = body.flags;
+		const type = kind === ChannelKind.MEDIA ? ChannelTypes.GUILD_MEDIA : ChannelTypes.GUILD_FORUM;
+		if (typeof flags !== 'number' || (flags & settableChannelFlags(type)) !== flags) throw invalidField(request, 'flags');
+		forum.requireTag = Boolean(flags & ChannelFlags.REQUIRE_TAG);
+		forum.hideDownloads = Boolean(flags & ChannelFlags.HIDE_MEDIA_DOWNLOAD_OPTIONS);
+	}
+	if ('default_tag_setting' in body) {
+		const value = body.default_tag_setting;
+		if (value != null && value !== 'match_all' && value !== 'match_some') throw invalidField(request, 'default_tag_setting');
+		forum.matchAll = value === 'match_all';
+	}
+	if ('default_sort_order' in body) {
+		const value = body.default_sort_order ?? 0;
+		if (value !== 0 && value !== 1) throw invalidField(request, 'default_sort_order');
+		forum.sort = value;
+	}
+	if ('default_forum_layout' in body) {
+		const value = body.default_forum_layout;
+		if (value !== 0 && value !== 1 && value !== 2) throw invalidField(request, 'default_forum_layout');
+		forum.layout = value;
+	}
+	if ('default_reaction_emoji' in body) forum.defaultReaction = forumEmoji(request, body.default_reaction_emoji);
+	if ('available_tags' in body) {
+		if (!Array.isArray(body.available_tags)) throw invalidField(request, 'available_tags');
+		const tags = body.available_tags.map((tag) => forumTag(request, tag));
+		forum.tagChange = {case: 'availableTags', value: {tags}};
+	}
+	return {forum};
+}
+
+async function editForumTag(request: BridgeRequest, action: 'addTag' | 'updateTag' | 'deleteTag') {
+	const channelId = snowflake(request.params.channel_id);
+	const {channel, parent} = knownChannel(request, requireGateway(request), channelId);
+	const tagId = action === 'addTag' ? 0n : forumId(request, request.params.tag_id);
+	const tagChange: ForumInit['tagChange'] = action === 'deleteTag'
+		? {case: 'deleteTag', value: tagId}
+		: {case: action, value: {...forumTag(request, bodyOf(request)), id: tagId}};
+	const response = await request.api.guild.updateChannel(
+		{guildId: channel.guildId, channelId, forum: {tagChange}},
+		{signal: request.signal},
+	);
+	if (!response.channel) throw invalidField(request, 'channel_id');
+	return guildChannel(response.channel, parent, undefined);
+}
+
 const CREATE_FIELDS = new Set([
+	...FORUM_FIELDS,
+	'rate_limit_per_user',
+	'default_auto_archive_duration',
+	'default_thread_rate_limit_per_user',
 	'name',
 	'type',
 	'parent_id',
@@ -163,6 +260,7 @@ const CREATE_FIELDS = new Set([
 	'voice_connection_limit',
 ]);
 const UPDATE_FIELDS = new Set([
+	...FORUM_FIELDS,
 	'name',
 	'topic',
 	'rate_limit_per_user',
@@ -309,6 +407,10 @@ function gatewaySiblings(gateway: BridgeGateway, guildId: bigint, parentId: bigi
 }
 
 export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/channels/:channel_id/tags', (request) => editForumTag(request, 'addTag')),
+	route('PUT', '/channels/:channel_id/tags/:tag_id', (request) => editForumTag(request, 'updateTag')),
+	route('DELETE', '/channels/:channel_id/tags/:tag_id', (request) => editForumTag(request, 'deleteTag')),
+
 	/** Канал сразу целиком — с правами: закрытый канал ни мгновения не бывает открытым. */
 	route('POST', '/guilds/:guild_id/channels', async (request) => {
 		const gateway = requireGateway(request);
@@ -326,6 +428,9 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 				parentId,
 				topic: typeof body.topic === 'string' ? body.topic : '',
 				nsfw: body.nsfw === true,
+				...forumOf(request, kind, body),
+				...threadDefaultsOf(request, body),
+				...('rate_limit_per_user' in body && {slowmodeMs: slowmodeMs(request, body.rate_limit_per_user)}),
 				...(typeof body.position === 'number' && {position: body.position}),
 				...voiceLimitsOf(request, kind, body),
 				overwrites: ownOverwrites(overwritesOf(request, body.permission_overwrites), parent),
@@ -354,6 +459,7 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			...e2eeOf(request, channel.kind, body, channel.e2ee),
 			...voiceNodeOf(request, channel.kind, body, channel.voiceNode),
 			...kindOf(request, channel.kind, body.type),
+			...forumOf(request, channel.kind, body),
 			...threadDefaultsOf(request, body),
 			...contentWarningOf(request, channel.kind, body),
 		};

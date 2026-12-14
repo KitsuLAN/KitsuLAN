@@ -1,7 +1,7 @@
 defmodule Kitsulan.Guilds.ChannelNames do
   @moduledoc """
   Правила имён каналов (паритет 2.3, Р364) — как у Fluxer (`ChannelNameType`): без «гибких имён» у сообщества
-  имя текстового и новостного канала приводится к виду `общий-чат`.
+  имя текстового канала, новостей, форума и медиаканала приводится к виду `общий-чат`.
 
   - убираются перевод страницы и знак смены направления письма (U+202E), края обрезаются;
   - строчные буквы, пробелы подряд — один `-`;
@@ -17,7 +17,7 @@ defmodule Kitsulan.Guilds.ChannelNames do
 
   @doc "Виды каналов, к именам которых применяются правила."
   @spec ruled?(atom()) :: boolean()
-  def ruled?(kind), do: kind in [:text, :news]
+  def ruled?(kind), do: kind in [:text, :news, :forum, :media]
 
   @doc "Имя по правилам Fluxer."
   @spec normalize(String.t()) :: String.t()

@@ -18,6 +18,7 @@ defmodule Kitsulan.Guilds.Commands do
     Ban,
     Channel,
     ChannelNames,
+    Forum,
     Heirs,
     Images,
     Invite,
@@ -339,6 +340,7 @@ defmodule Kitsulan.Guilds.Commands do
          name = ChannelNames.fit(state.guild, attrs.kind, name),
          :ok <- check_parent(state, attrs.kind, attrs.parent_id),
          {:ok, extra} <- new_channel_extras(attrs),
+         {:ok, forum} <- Forum.apply_settings(attrs.kind, nil, attrs[:forum], state.emojis),
          :ok <- if(overwrites == [], do: :ok, else: require_guild(state, actor, :manage_roles)),
          :ok <- check_overwrites(state, actor, [], overwrites) do
       position = attrs[:position] || next_channel_position(state, attrs.parent_id)
@@ -357,6 +359,7 @@ defmodule Kitsulan.Guilds.Commands do
                   guild_id: state.guild.id,
                   parent_id: attrs.parent_id,
                   kind: attrs.kind,
+                  forum: forum,
                   name: name,
                   position: position
                 },
@@ -375,7 +378,7 @@ defmodule Kitsulan.Guilds.Commands do
   end
 
   defp new_channel_extras(attrs) do
-    topic = attrs |> Map.get(:topic, "") |> String.slice(0, 1024)
+    topic = Map.get(attrs, :topic, "")
     nsfw = Map.get(attrs, :nsfw, false)
     slowmode_ms = Map.get(attrs, :slowmode_ms, 0)
     user_limit = Map.get(attrs, :user_limit, 0)
@@ -387,11 +390,18 @@ defmodule Kitsulan.Guilds.Commands do
     thread_slowmode = Map.get(attrs, :default_thread_slowmode_ms, 0)
 
     cond do
-      (thread_archive != 0 or thread_slowmode != 0) and attrs.kind not in [:text, :news] ->
-        {:error,
-         Error.invalid("default_auto_archive_minutes", "ветки — только у текстового и новостного")}
+      Forum.forum?(attrs.kind) and String.length(topic) > 4096 ->
+        {:error, Error.invalid("topic", "правила форума до 4096 символов")}
 
-      error = thread_defaults_error(thread_archive, thread_slowmode) ->
+      (thread_archive != 0 or thread_slowmode != 0) and
+          attrs.kind not in [:text, :news, :forum, :media] ->
+        {:error,
+         Error.invalid(
+           "default_auto_archive_minutes",
+           "этот канал не поддерживает ветки"
+         )}
+
+      error = Channel.thread_defaults_error(thread_archive, thread_slowmode) ->
         {:error, error}
 
       (user_limit != 0 or bitrate != 0) and attrs.kind != :voice ->
@@ -415,11 +425,11 @@ defmodule Kitsulan.Guilds.Commands do
       error = voice_node_error(voice_node, e2ee) ->
         {:error, error}
 
-      nsfw and not Channel.chat?(attrs.kind) ->
-        {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}
+      nsfw and not Forum.supports_chat_settings?(attrs.kind) ->
+        {:error, Error.invalid("nsfw", "недоступно для этого вида канала")}
 
-      slowmode_ms > 0 and not Channel.chat?(attrs.kind) ->
-        {:error, Error.invalid("slowmode_ms", "только у текстового и голосового канала")}
+      slowmode_ms > 0 and not Forum.supports_chat_settings?(attrs.kind) ->
+        {:error, Error.invalid("slowmode_ms", "недоступно для этого вида канала")}
 
       slowmode_ms > @max_slowmode_ms ->
         {:error, Error.invalid("slowmode_ms", "не больше 6 часов")}
@@ -427,7 +437,7 @@ defmodule Kitsulan.Guilds.Commands do
       true ->
         {:ok,
          [
-           topic: topic,
+           topic: String.slice(topic, 0, Forum.topic_limit(attrs.kind)),
            nsfw: nsfw,
            slowmode_ms: slowmode_ms,
            user_limit: user_limit,
@@ -444,15 +454,6 @@ defmodule Kitsulan.Guilds.Commands do
          ]}
     end
   end
-
-  # Умолчания веток (Р360): срок — 0 («3 дня») или срок Fluxer, медленный режим — до 6 часов.
-  defp thread_defaults_error(minutes, _ms) when minutes not in [0, 60, 1440, 4320, 10080],
-    do: Error.invalid("default_auto_archive_minutes", "0, 60, 1440, 4320 или 10080")
-
-  defp thread_defaults_error(_minutes, ms) when ms > @max_slowmode_ms,
-    do: Error.invalid("default_thread_slowmode_ms", "не больше 6 часов")
-
-  defp thread_defaults_error(_minutes, _ms), do: nil
 
   # Узел звонков или шифрование меняются (Р341): узел, удалённый раньше, — уже «Автоматически».
   defp check_voice_node(channel, changes) do
@@ -1666,7 +1667,9 @@ defmodule Kitsulan.Guilds.Commands do
          )}
   end
 
-  defp check_kind(kind) when kind in [:text, :voice, :category, :releases, :news], do: :ok
+  defp check_kind(kind) when kind in [:text, :voice, :category, :releases, :news, :forum, :media],
+    do: :ok
+
   defp check_kind(_kind), do: {:error, Error.invalid("kind", "неизвестный вид канала")}
 
   defp check_parent(_state, _kind, nil), do: :ok
@@ -1919,8 +1922,19 @@ defmodule Kitsulan.Guilds.Commands do
             {:halt, error}
         end
 
+      {:forum, patch}, {:ok, changes} ->
+        case Forum.apply_settings(channel.kind, channel.forum, patch, state.emojis) do
+          {:ok, forum} -> {:cont, {:ok, [forum: forum] ++ changes}}
+          error -> {:halt, error}
+        end
+
       {:topic, topic}, {:ok, changes} ->
-        {:cont, {:ok, [topic: String.slice(topic, 0, 1024)] ++ changes}}
+        if Forum.forum?(channel.kind) and String.length(topic) > 4096 do
+          {:halt, {:error, Error.invalid("topic", "правила форума до 4096 символов")}}
+        else
+          {:cont,
+           {:ok, [topic: String.slice(topic, 0, Forum.topic_limit(channel.kind))] ++ changes}}
+        end
 
       {:position, position}, {:ok, changes} ->
         {:cont, {:ok, [position: position] ++ changes}}
@@ -1935,17 +1949,15 @@ defmodule Kitsulan.Guilds.Commands do
         end
 
       {:nsfw, nsfw}, {:ok, changes} ->
-        if Channel.chat?(channel.kind),
+        if Forum.supports_chat_settings?(channel.kind),
           do: {:cont, {:ok, [nsfw: nsfw] ++ changes}},
-          else:
-            {:halt, {:error, Error.invalid("nsfw", "только у текстового и голосового канала")}}
+          else: {:halt, {:error, Error.invalid("nsfw", "недоступно для этого вида канала")}}
 
       # Своё предупреждение (Р364) — там же, где отметка 18+.
       {key, value}, {:ok, changes} when key in [:content_warning, :content_warning_text] ->
         cond do
-          not Channel.chat?(channel.kind) ->
-            {:halt,
-             {:error, Error.invalid(to_string(key), "только у текстового и голосового канала")}}
+          not Forum.supports_chat_settings?(channel.kind) ->
+            {:halt, {:error, Error.invalid(to_string(key), "недоступно для этого вида канала")}}
 
           key == :content_warning ->
             {:cont, {:ok, [content_warning: value] ++ changes}}
@@ -1959,14 +1971,14 @@ defmodule Kitsulan.Guilds.Commands do
 
       # Медленный режим — у текстового и чата голосового (Р353); ноль («выключен») клиент шлёт и с другими
       # каналами.
-      {:slowmode_ms, 0}, {:ok, changes} when channel.kind not in [:text, :news, :voice] ->
+      {:slowmode_ms, 0}, {:ok, changes}
+      when channel.kind not in [:text, :news, :voice, :forum, :media] ->
         {:cont, {:ok, changes}}
 
       {:slowmode_ms, ms}, {:ok, changes} ->
         cond do
-          not Channel.chat?(channel.kind) ->
-            {:halt,
-             {:error, Error.invalid("slowmode_ms", "только у текстового и голосового канала")}}
+          not Forum.supports_chat_settings?(channel.kind) ->
+            {:halt, {:error, Error.invalid("slowmode_ms", "недоступно для этого вида канала")}}
 
           ms > @max_slowmode_ms ->
             {:halt, {:error, Error.invalid("slowmode_ms", "не больше 6 часов")}}
@@ -2030,7 +2042,7 @@ defmodule Kitsulan.Guilds.Commands do
       # Умолчания веток (Р360) — у текстового и новостного; ноль клиент шлёт и с другими.
       {key, 0}, {:ok, changes}
       when key in [:default_auto_archive_minutes, :default_thread_slowmode_ms] and
-             channel.kind not in [:text, :news] ->
+             channel.kind not in [:text, :news, :forum, :media] ->
         {:cont, {:ok, changes}}
 
       {key, value}, {:ok, changes}
@@ -2039,12 +2051,15 @@ defmodule Kitsulan.Guilds.Commands do
           if key == :default_auto_archive_minutes, do: {value, 0}, else: {0, value}
 
         cond do
-          channel.kind not in [:text, :news] ->
+          channel.kind not in [:text, :news, :forum, :media] ->
             {:halt,
              {:error,
-              Error.invalid(to_string(key), "ветки — только у текстового и новостного канала")}}
+              Error.invalid(
+                to_string(key),
+                "этот канал не поддерживает ветки"
+              )}}
 
-          error = thread_defaults_error(minutes, ms) ->
+          error = Channel.thread_defaults_error(minutes, ms) ->
             {:halt, {:error, error}}
 
           true ->

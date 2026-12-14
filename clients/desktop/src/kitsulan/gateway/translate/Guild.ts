@@ -23,6 +23,7 @@ import {
 	type GuildVerificationLevelValue,
 	SystemChannelFlags,
 } from '@fluxer/constants/src/GuildConstants';
+import {ChannelFlags} from '@fluxer/constants/src/ThreadConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import type {ChannelOverwrite, Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
 import type {
@@ -38,6 +39,8 @@ import type {GuildSnapshot, VoiceState} from '@kitsulan/proto/kitsulan/gateway/v
 import {
 	type Channel,
 	ChannelKind,
+	type ForumEmoji,
+	type ForumSettings,
 	type Guild,
 	type GuildEmoji,
 	type GuildSticker,
@@ -155,9 +158,34 @@ const CHANNEL_TYPES: Readonly<Record<ChannelKind, number>> = {
 	[ChannelKind.RELEASES]: ChannelTypes.GUILD_RELEASES,
 	// Новостной канал (Р359) — новости Fluxer.
 	[ChannelKind.NEWS]: ChannelTypes.GUILD_ANNOUNCEMENT,
+	[ChannelKind.FORUM]: ChannelTypes.GUILD_FORUM,
+	[ChannelKind.MEDIA]: ChannelTypes.GUILD_MEDIA,
 };
 
 export const channelType = (kind: ChannelKind): number => CHANNEL_TYPES[kind] ?? ChannelTypes.GUILD_TEXT;
+
+function forumEmoji(emoji?: ForumEmoji) {
+	return {emoji_id: idOrNull(emoji?.emojiId ?? 0n), emoji_name: emoji?.emojiName || null};
+}
+
+function forumFields(settings: ForumSettings) {
+	const tags = settings.tagChange.case === 'availableTags' ? settings.tagChange.value.tags : [];
+	return {
+		available_tags: tags.map((tag) => ({
+			id: id(tag.id),
+			name: tag.name,
+			moderated: tag.moderated,
+			...forumEmoji(tag.emoji),
+		})),
+		default_reaction_emoji: settings.defaultReaction ? forumEmoji(settings.defaultReaction) : null,
+		default_forum_layout: settings.layout ?? 0,
+		default_sort_order: settings.sort ?? 0,
+		default_tag_setting: settings.matchAll ? ('match_all' as const) : ('match_some' as const),
+		flags:
+			(settings.requireTag ? ChannelFlags.REQUIRE_TAG : 0) |
+			(settings.hideDownloads ? ChannelFlags.HIDE_MEDIA_DOWNLOAD_OPTIONS : 0),
+	};
+}
 
 function overwrite(source: PermissionOverwrite): ChannelOverwrite {
 	return {
@@ -205,8 +233,8 @@ export function guildChannel(
 			voice_connection_limit: channel.voiceConnectionLimit || null,
 		}),
 		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
-		// Умолчания новых веток (Р360) — у текстового и новостного.
-		...((channel.kind === ChannelKind.TEXT || channel.kind === ChannelKind.NEWS) && {
+		...(channel.forum && forumFields(channel.forum)),
+		...((channel.kind === ChannelKind.TEXT || channel.kind === ChannelKind.NEWS || channel.forum) && {
 			default_auto_archive_duration: channel.defaultAutoArchiveMinutes || null,
 			default_thread_rate_limit_per_user: Math.ceil(channel.defaultThreadSlowmodeMs / 1000),
 		}),

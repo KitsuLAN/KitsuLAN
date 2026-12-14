@@ -234,6 +234,57 @@ enum ChannelKind {
   // инстанса (`FollowChannel`); копия приходит в канал подписчика. Текстовый
   // канал становится новостным и обратно (`UpdateChannelRequest.kind`).
   CHANNEL_KIND_NEWS = 5;
+  // Публикации только в виде публичных веток.
+  CHANNEL_KIND_FORUM = 6;
+  CHANNEL_KIND_MEDIA = 7;
+}
+
+message ForumEmoji {
+  fixed64 emoji_id = 1;
+  string emoji_name = 2;
+}
+
+message ForumTag {
+  // 0 при создании. Идентификатор назначает сервер.
+  fixed64 id = 1;
+  string name = 2;
+  bool moderated = 3;
+  ForumEmoji emoji = 4;
+}
+
+message ForumTags {
+  repeated ForumTag tags = 1;
+}
+
+enum ForumLayout {
+  FORUM_LAYOUT_UNSPECIFIED = 0;
+  FORUM_LAYOUT_LIST = 1;
+  FORUM_LAYOUT_GRID = 2;
+}
+
+enum ForumSort {
+  // По умолчанию сначала посты с последней активностью.
+  FORUM_SORT_UNSPECIFIED = 0;
+  FORUM_SORT_CREATION_TIME = 1;
+}
+
+// В UpdateChannel изменяются только заданные поля. Пустой ForumEmoji сбрасывает реакцию.
+message ForumSettings {
+  optional ForumLayout layout = 1;
+  optional ForumSort sort = 2;
+  optional bool match_all = 3;
+  optional bool require_tag = 4;
+  // Только у медиаканала.
+  optional bool hide_downloads = 5;
+  ForumEmoji default_reaction = 6;
+  // Снимок и массовая замена — available_tags. Точечные правки применяются
+  // к актуальному списку в процессе сообщества.
+  oneof tag_change {
+    ForumTags available_tags = 7;
+    ForumTag add_tag = 8;
+    ForumTag update_tag = 9;
+    fixed64 delete_tag = 10;
+  }
 }
 
 // На кого действует переопределение прав канала.
@@ -288,11 +339,11 @@ message Channel {
   // `instance.v1.VoiceNode`); 0 — «Автоматически»: узел выбирают задержки
   // первого вошедшего в пустой канал.
   fixed64 voice_node = 15;
-  // Текстовый и новостной (Р360): срок автоархива новых веток (минуты; 0 — 3
+  // Каналы с ветками: срок автоархива новых веток (минуты; 0 — 3
   // дня) и их медленный режим, как у Fluxer.
   uint32 default_auto_archive_minutes = 16;
   uint32 default_thread_slowmode_ms = 17;
-  // Текстовый, новостной и голосовой (Р364): своё предупреждение о
+  // Чаты, форумы и медиаканалы: своё предупреждение о
   // содержимом; выключено — как у сообщества (`Guild.content_warning`).
   // Новости канала с предупреждением приходят только в канал 18+ или с
   // предупреждением.
@@ -302,6 +353,7 @@ message Channel {
   // канале сразу — с разных устройств, от 1 до 100, по умолчанию 5, как у
   // Fluxer. У других видов — 0.
   uint32 voice_connection_limit = 20;
+  ForumSettings forum = 21;
   // Состояние потока сообщений (`pts`, последнее сообщение) живёт отдельно —
   // в `message.v1.ChannelState`: оно меняется с каждым сообщением, а это —
   // только метаданные канала.
@@ -949,6 +1001,10 @@ message TemplateChannel {
   uint32 bitrate = 7;
   uint32 user_limit = 8;
   repeated TemplateOverwrite overwrites = 9;
+  // Теги получают новые id, эмодзи из другого сообщества не импортируются.
+  ForumSettings forum = 10;
+  uint32 default_auto_archive_minutes = 11;
+  uint32 default_thread_slowmode_ms = 12;
 }
 
 message TemplateOverwrite {
@@ -1092,9 +1148,9 @@ message CreateChannelRequest {
   // Не задано — в конец родителя.
   optional uint32 position = 5;
   string topic = 6;
-  // Только у текстового и голосового.
+  // У чатов, форумов и медиаканалов.
   bool nsfw = 7;
-  // Только у текстового и голосового (Р353); до 6 часов.
+  // У чатов, форумов и медиаканалов. До 6 часов.
   uint32 slowmode_ms = 8;
   // Свои переопределения; пусто — наследовать категорию (Р34). Нужно право
   // `manage_roles`, выдать можно только то, что есть у самого.
@@ -1108,13 +1164,14 @@ message CreateChannelRequest {
   // Только у голосового (Р341): узел звонков, 0 — «Автоматически». Узел
   // «только зашифрованные звонки» — только вместе с `e2ee`.
   fixed64 voice_node = 13;
-  // Только у текстового и новостного (Р360): умолчания новых веток — срок
+  // У каналов с ветками: умолчания новых веток — срок
   // автоархива (0, 60, 1440, 4320, 10080) и медленный режим (до 6 часов).
   uint32 default_auto_archive_minutes = 14;
   uint32 default_thread_slowmode_ms = 15;
   // Только у голосового (Р369): подключений одного человека, 1–100; 0 — по
   // умолчанию (5).
   uint32 voice_connection_limit = 16;
+  ForumSettings forum = 17;
 }
 
 message CreateChannelResponse {
@@ -1130,7 +1187,7 @@ message UpdateChannelRequest {
   optional fixed64 parent_id = 5;
   optional uint32 position = 6;
   optional bool nsfw = 7;
-  // Только у текстового и голосового (Р353); до 6 часов.
+  // У чатов, форумов и медиаканалов. До 6 часов.
   optional uint32 slowmode_ms = 8;
   // Нужно право `manage_guild`. Каждое включение задаёт границу заново.
   optional PublicArchiveMode public_archive = 9;
@@ -1148,16 +1205,17 @@ message UpdateChannelRequest {
   // подписчиков. Публичные ветки меняют вид вместе с каналом (Р360); канал с
   // приватными ветками новостным не становится (`channel_has_threads`).
   optional ChannelKind kind = 14;
-  // Только у текстового и новостного (Р360): умолчания новых веток.
+  // У каналов с ветками: умолчания новых веток.
   optional uint32 default_auto_archive_minutes = 15;
   optional uint32 default_thread_slowmode_ms = 16;
-  // Только у текстового, новостного и голосового (Р364); текст — до 200
+  // У чатов, форумов и медиаканалов. Текст до 200
   // символов.
   optional bool content_warning = 17;
   optional string content_warning_text = 18;
   // Только у голосового (Р369): 1–100. Подключения сверх нового предела
   // доживают.
   optional uint32 voice_connection_limit = 19;
+  ForumSettings forum = 20;
 }
 
 message UpdateChannelResponse {

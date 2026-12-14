@@ -191,7 +191,9 @@ defmodule KitsulanWeb.Rpc.Proto do
     voice: :CHANNEL_KIND_VOICE,
     category: :CHANNEL_KIND_CATEGORY,
     releases: :CHANNEL_KIND_RELEASES,
-    news: :CHANNEL_KIND_NEWS
+    news: :CHANNEL_KIND_NEWS,
+    forum: :CHANNEL_KIND_FORUM,
+    media: :CHANNEL_KIND_MEDIA
   }
 
   @overwrite_targets %{role: :OVERWRITE_TARGET_ROLE, member: :OVERWRITE_TARGET_MEMBER}
@@ -281,6 +283,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       guild_id: channel.guild_id,
       parent_id: channel.parent_id || 0,
       kind: Map.fetch!(@channel_kinds, channel.kind),
+      forum: forum(channel.forum),
       name: channel.name,
       topic: channel.topic,
       position: channel.position,
@@ -303,6 +306,38 @@ defmodule KitsulanWeb.Rpc.Proto do
         if(channel.kind == :voice, do: channel.voice_connection_limit, else: 0)
     }
   end
+
+  alias Kitsulan.Guild.V1, as: GuildV1
+
+  # Полный снимок включает список тегов даже после удаления последнего.
+  defp forum(nil), do: nil
+
+  defp forum(settings) do
+    tags =
+      for tag <- settings.tags do
+        %GuildV1.ForumTag{
+          id: tag.id,
+          name: tag.name,
+          moderated: tag.moderated,
+          emoji: forum_emoji(tag)
+        }
+      end
+
+    %GuildV1.ForumSettings{
+      layout: GuildV1.ForumLayout.key(settings.layout),
+      sort: GuildV1.ForumSort.key(settings.sort),
+      require_tag: settings.require_tag,
+      match_all: settings.match_all,
+      hide_downloads: settings.hide_downloads,
+      default_reaction: forum_emoji(settings),
+      tag_change: {:available_tags, %GuildV1.ForumTags{tags: tags}}
+    }
+  end
+
+  defp forum_emoji(%{emoji_id: 0, emoji_name: ""}), do: nil
+
+  defp forum_emoji(value),
+    do: %GuildV1.ForumEmoji{emoji_id: value.emoji_id, emoji_name: value.emoji_name}
 
   @public_archive_modes %{
     off: :PUBLIC_ARCHIVE_MODE_OFF,

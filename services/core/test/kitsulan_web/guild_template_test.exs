@@ -77,6 +77,36 @@ defmodule KitsulanWeb.GuildTemplateTest do
              Repo.get!(Channel, g.afk_channel_id)
   end
 
+  test "форум и медиаканал из шаблона сохраняют настройки и получают новые id тегов", ctx do
+    tag = %G.ForumTag{name: "Турнир", emoji: %G.ForumEmoji{emoji_name: "🏆"}}
+
+    settings = %G.ForumSettings{
+      require_tag: true,
+      tag_change: {:available_tags, %G.ForumTags{tags: [tag]}}
+    }
+
+    template = %G.GuildTemplate{
+      channels: [
+        %G.TemplateChannel{
+          kind: :CHANNEL_KIND_FORUM,
+          name: "игры",
+          forum: settings,
+          default_auto_archive_minutes: 60,
+          default_thread_slowmode_ms: 5000
+        },
+        %G.TemplateChannel{kind: :CHANNEL_KIND_MEDIA, name: "фото", forum: settings}
+      ]
+    }
+
+    assert {:ok, %{guild: guild}} = create(ctx, template)
+    forum = Repo.get_by!(Channel, guild_id: guild.guild_id, kind: :forum)
+    media = Repo.get_by!(Channel, guild_id: guild.guild_id, kind: :media)
+    assert media.forum.layout == 2 and media.forum.require_tag
+    assert forum.default_auto_archive_minutes == 60 and forum.default_thread_slowmode_ms == 5000
+    assert hd(forum.forum.tags).emoji_name == "🏆"
+    assert hd(forum.forum.tags).id != hd(media.forum.tags).id
+  end
+
   test "ошибки ссылок, лимитов и настроек не оставляют сообществ", ctx do
     n = Repo.aggregate(Guild, :count)
     c = %G.TemplateChannel{kind: :CHANNEL_KIND_TEXT, name: "test"}

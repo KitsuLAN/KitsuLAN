@@ -571,6 +571,33 @@ fn structure_events_and_versions_update_the_model() {
 }
 
 #[test]
+fn forum_settings_survive_resync_without_a_new_structure() {
+    use kitsulan_client_core::proto::kitsulan::guild::v1::{ChannelKind, ForumSettings, ForumSort};
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let mut initial = structure(&[(70, "турниры")]);
+    let settings = ForumSettings {
+        sort: Some(ForumSort::CreationTime as i32),
+        require_tag: Some(true),
+        match_all: Some(false),
+        ..Default::default()
+    };
+    initial.channels[0].kind = ChannelKind::Forum as i32;
+    initial.channels[0].forum = settings.encode_to_vec();
+    g.handle(20, Input::Frame(synced_with(5, 3, Some(initial))));
+    resync(&mut g, 100);
+    let full = emitted_synced(&g.handle(140, Input::Frame(synced_with(5, 3, None))));
+    let channel = &full.guilds[0].structure.as_ref().unwrap().channels[0];
+    assert_eq!(channel.kind, ChannelKind::Forum as i32);
+    assert_eq!(
+        ForumSettings::decode(channel.forum.as_slice()).unwrap(),
+        settings
+    );
+}
+
+#[test]
 fn guild_emojis_and_stickers_from_events_stay_in_the_model() {
     use kitsulan_client_core::proto::kitsulan::guild::v1::{GuildEmoji, GuildSticker};
     let mut g = gateway();
