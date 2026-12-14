@@ -368,27 +368,23 @@ export const GuildHeaderPopout = observer(({guild}: {guild: Guild}) => {
 					onClick={() => declineHeir(guild.id)}
 				/>
 			)}
-			{!guild.isOwner(Authentication.currentUserId) && (
-				<>
-					{KitsulanCapabilities.bulkMessages && (
-						<GuildHeaderPopoutItem
-							danger={true}
-							icon={TrashIcon}
-							onClick={() => deleteMyMessagesInGuild(guild.id)}
-							title={i18n._(DELETE_MY_MESSAGES_DESCRIPTOR)}
-							data-flx="guild.guild-header-popout.guild-header-popout-item.delete-my-messages-in-guild"
-						/>
-					)}
-					{!isStockCommunityGuild(guild.id) && (
-						<GuildHeaderPopoutItem
-							danger={true}
-							icon={SignOutIcon}
-							onClick={() => leaveGuild(guild.id)}
-							title={i18n._(LEAVE_COMMUNITY_DESCRIPTOR)}
-							data-flx="guild.guild-header-popout.guild-header-popout-item.leave-guild"
-						/>
-					)}
-				</>
+			{KitsulanCapabilities.bulkMessages && (
+				<GuildHeaderPopoutItem
+					danger={true}
+					icon={TrashIcon}
+					onClick={() => deleteMyMessagesInGuild(guild.id)}
+					title={i18n._(DELETE_MY_MESSAGES_DESCRIPTOR)}
+					data-flx="guild.guild-header-popout.guild-header-popout-item.delete-my-messages-in-guild"
+				/>
+			)}
+			{!guild.isOwner(Authentication.currentUserId) && !isStockCommunityGuild(guild.id) && (
+				<GuildHeaderPopoutItem
+					danger={true}
+					icon={SignOutIcon}
+					onClick={() => leaveGuild(guild.id)}
+					title={i18n._(LEAVE_COMMUNITY_DESCRIPTOR)}
+					data-flx="guild.guild-header-popout.guild-header-popout-item.leave-guild"
+				/>
 			)}
 		</div>
 	);
