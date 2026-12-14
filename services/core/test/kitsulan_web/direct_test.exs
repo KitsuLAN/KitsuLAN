@@ -172,10 +172,10 @@ defmodule KitsulanWeb.DirectTest do
 
     {:ok, _} = dm(conn, ctx.owner, channel_id, "ещё")
     {_phone, ready, _} = sync(port, ctx.user)
-    assert [%{channel_id: ^channel_id, can_send: true}] = ready.direct_channels
+    assert Enum.any?(ready.direct_channels, &(&1.channel_id == channel_id and &1.can_send))
 
     assert [%{channel_id: ^channel_id, pts: 2}] =
-             Enum.filter(ready.channel_states, &(&1.guild_id == 0))
+             Enum.filter(ready.channel_states, &(&1.channel_id == channel_id))
 
     assert "owner" in Enum.map(ready.users, & &1.username)
 
@@ -184,11 +184,59 @@ defmodule KitsulanWeb.DirectTest do
              Enum.find(ready.read_states, &(&1.channel_id == channel_id))
   end
 
-  test "без общей гильдии — NOT_FOUND, себе — INVALID_ARGUMENT", %{conn: conn} = ctx do
+  test "без общей гильдии — NOT_FOUND", %{conn: conn} = ctx do
     wolf = stranger(conn, ctx)
     assert {:error, "not_found", _, _} = open(conn, ctx.owner, wolf.user.user_id)
     assert {:error, "not_found", _, _} = open(conn, ctx.owner, 4_242_424_242)
-    assert {:error, "invalid_argument", _, _} = open(conn, ctx.owner, ctx.owner_id)
+  end
+
+  test "заметки доступны без сообществ, синхронны и приватны", %{conn: conn} = ctx do
+    wolf = stranger(conn, ctx)
+    id = wolf.user.user_id
+    token = wolf.session.token
+    {phone, ready, _} = sync(ctx.port, token)
+    {other, _, _} = sync(ctx.port, ctx.owner)
+    assert [%{channel_id: ^id, peer_id: ^id, can_send: true}] = ready.direct_channels
+    assert {:ok, %{channel: %{channel_id: ^id}}} = open(conn, token, id)
+    assert {:ok, _} = dm(conn, token, id, "личная запись")
+
+    assert {_, _, %{message: %{channel_id: ^id, content: "личная запись"}}} =
+             event(phone, :message_created)
+
+    assert {_, nil, :timeout} = event(other, :message_created, 200)
+
+    assert {:ok, %{messages: [%{content: "личная запись"}]}} =
+             Messages.history(0, id, id, nil, 10)
+
+    assert {:error, _} = Messages.history(0, ctx.owner_id, id, nil, 10)
+    assert {:error, "not_found", _, _} = dm(conn, ctx.owner, id, "чужое")
+    assert {:error, "not_found", _, _} = pin(conn, token, id, true)
+    assert {:error, _} = Kitsulan.Direct.ring(id, id)
+    {_, again, _} = sync(ctx.port, token)
+
+    refute Enum.any?(
+             again.read_states,
+             &(&1.channel_id == id and (&1.unread_count > 0 or &1.mention_count > 0))
+           )
+  end
+
+  test "очистка заметок удаляет только выбранную страницу и видна второй сессии",
+       %{conn: conn} = ctx do
+    id = ctx.owner_id
+    for text <- ["первая", "вторая"], do: assert({:ok, _} = dm(conn, ctx.owner, id, text))
+    {phone, _, _} = sync(ctx.port, ctx.owner)
+    {:ok, page} = Messages.history(0, id, id, nil, 100)
+    ids = Enum.map(page.messages, & &1.id)
+    assert length(ids) == 2
+    request = %M.DeleteMessagesRequest{channel_id: id, message_ids: ids}
+
+    assert {:error, "not_found", _, _} =
+             call(conn, @messages, "DeleteMessages", request, token: ctx.user)
+
+    assert {:ok, _} = call(conn, @messages, "DeleteMessages", request, token: ctx.owner)
+    assert {_, _, %{message_ids: removed}} = event(phone, :messages_deleted)
+    assert Enum.sort(removed) == ids
+    assert {:ok, %{messages: []}} = Messages.history(0, id, id, nil, 100)
   end
 
   test "блокировка: заблокированный получает «не доставлено» и о ней не узнаёт",

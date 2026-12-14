@@ -1,6 +1,6 @@
 defmodule Kitsulan.Direct do
   @moduledoc """
-  Личные каналы 1:1 в пределах инстанса (direct.v1, Р25).
+  Личные заметки (канал с id владельца) и каналы 1:1 в пределах инстанса (direct.v1, Р25).
 
   Написать можно тому, с кем есть общая гильдия, если никто из двоих не
   заблокировал другого. Сообщество, запретившее личные сообщения от участников
@@ -33,7 +33,9 @@ defmodule Kitsulan.Direct do
     Account.change(user_id, fn _version ->
       visible =
         from p in Participant,
-          where: p.user_id == ^user_id and p.channel_id == ^channel_id and p.visible
+          where:
+            p.user_id == ^user_id and p.channel_id == ^channel_id and p.visible and
+              p.user_id != p.peer_id
 
       if Repo.exists?(visible) do
         {_, ids} = Account.head(user_id)
@@ -74,15 +76,13 @@ defmodule Kitsulan.Direct do
 
   @doc "Открыть канал или вернуть открытый; открывшему — `DirectChannelCreated` на все устройства."
   @spec open(non_neg_integer(), non_neg_integer()) :: {:ok, view()} | {:error, Error.t()}
-  def open(user_id, user_id), do: {:error, Error.invalid("user_id", "нельзя написать себе")}
-
   def open(user_id, peer_id) do
     case Repo.get_by(Participant, user_id: user_id, peer_id: peer_id) do
       %Participant{channel_id: channel_id} ->
         Server.run(channel_id, {Commands, :reveal, [user_id]})
 
       nil ->
-        if shared_guild?(user_id, peer_id) and
+        if user_id != peer_id and shared_guild?(user_id, peer_id) and
              Repo.exists?(from u in User, where: u.id == ^peer_id),
            do: create(user_id, peer_id),
            else: {:error, Error.new(:not_found, "пользователь не найден")}
@@ -157,7 +157,9 @@ defmodule Kitsulan.Direct do
         from p in participants,
           left_join: s in ChannelState,
           on: s.channel_id == p.channel_id,
-          select: {p, s, fragment("direct_can_send(?, ?)", p.user_id, p.peer_id)}
+          select:
+            {p, s,
+             p.user_id == p.peer_id or fragment("direct_can_send(?, ?)", p.user_id, p.peer_id)}
       )
 
     peers =
@@ -192,7 +194,7 @@ defmodule Kitsulan.Direct do
   def can_send_many(user_id, peer_ids) do
     %{rows: rows} =
       Repo.query!(
-        "SELECT p, direct_can_send($1, p) FROM unnest($2::bigint[]) AS p",
+        "SELECT p, p = $1 OR direct_can_send($1, p) FROM unnest($2::bigint[]) AS p",
         [user_id, Enum.uniq(peer_ids)]
       )
 
@@ -204,6 +206,9 @@ defmodule Kitsulan.Direct do
   функцией базы `direct_deliverable`, одним запросом.
   """
   @spec deliverable?(non_neg_integer(), non_neg_integer()) :: boolean()
+  # Звонки и «печатает» в заметках запрещены. Текст разрешает Direct.Commands.
+  def deliverable?(id, id), do: false
+
   def deliverable?(user_id, peer_id) do
     %{rows: [[deliverable]]} =
       Repo.query!("SELECT direct_deliverable($1, $2)", [user_id, peer_id])
@@ -280,7 +285,9 @@ defmodule Kitsulan.Direct do
   def peer_viewers(user_id),
     do:
       Repo.all(
-        from p in Participant, where: p.peer_id == ^user_id and p.visible, select: p.user_id
+        from p in Participant,
+          where: p.peer_id == ^user_id and p.user_id != ^user_id and p.visible,
+          select: p.user_id
       )
 
   @doc "Сообщить устройствам пользователя, что канал у него появился."

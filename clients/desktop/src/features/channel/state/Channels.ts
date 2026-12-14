@@ -295,6 +295,8 @@ class Channels {
 			if (this.channelsById.get(selfUserId)?.type === ChannelTypes.DM_PERSONAL_NOTES) this.removeChannel(selfUserId);
 			return;
 		}
+		// Сохраняем last_message_id из синхронизации или снимка.
+		if (this.channelsById.get(selfUserId)?.isPersonalNotes()) return;
 		this.setChannel({
 			id: selfUserId,
 			type: ChannelTypes.DM_PERSONAL_NOTES,
