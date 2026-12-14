@@ -142,9 +142,12 @@ defmodule KitsulanWeb.Rpc.GuildService do
             :slowmode_ms,
             :bitrate,
             :user_limit,
-            :overwrites
+            :overwrites,
+            :default_auto_archive_minutes,
+            :default_thread_slowmode_ms
           ])
           |> Map.put(:kind, Proto.channel_kind(c.kind))
+          |> Map.put(:forum, forum_attrs(c.forum))
         end),
       verification_level:
         if(t.verification_level, do: Proto.verification_level(t.verification_level), else: :none),
@@ -269,6 +272,44 @@ defmodule KitsulanWeb.Rpc.GuildService do
 
   # --- Каналы ---
 
+  defp forum_attrs(nil), do: nil
+
+  defp forum_attrs(f) do
+    %{
+      layout: forum_enum(V1.ForumLayout, f.layout),
+      sort: forum_enum(V1.ForumSort, f.sort),
+      require_tag: f.require_tag,
+      match_all: f.match_all,
+      hide_downloads: f.hide_downloads,
+      emoji_id: f.default_reaction && f.default_reaction.emoji_id,
+      emoji_name: f.default_reaction && f.default_reaction.emoji_name,
+      tag_change: tag_change(f.tag_change)
+    }
+  end
+
+  defp forum_enum(_, value) when is_nil(value) or is_integer(value), do: value
+  defp forum_enum(enum, value), do: enum.value(value)
+
+  defp tag_change(nil), do: nil
+  defp tag_change({:delete_tag, _} = change), do: change
+
+  defp tag_change({:available_tags, list}),
+    do: {:available_tags, Enum.map(list.tags, &forum_tag/1)}
+
+  defp tag_change({action, tag}), do: {action, forum_tag(tag)}
+
+  defp forum_tag(tag) do
+    emoji = tag.emoji || %V1.ForumEmoji{}
+
+    %Kitsulan.Threads.ForumTag{
+      id: tag.id,
+      name: tag.name,
+      moderated: tag.moderated,
+      emoji_id: emoji.emoji_id,
+      emoji_name: emoji.emoji_name
+    }
+  end
+
   def create_channel(%V1.CreateChannelRequest{} = r, ctx) do
     attrs = %{
       kind: Proto.channel_kind(r.kind),
@@ -284,6 +325,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       voice_node: r.voice_node,
       default_auto_archive_minutes: r.default_auto_archive_minutes,
       default_thread_slowmode_ms: r.default_thread_slowmode_ms,
+      forum: forum_attrs(r.forum),
       voice_connection_limit: r.voice_connection_limit,
       overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
     }
@@ -312,6 +354,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       default_thread_slowmode_ms: r.default_thread_slowmode_ms,
       content_warning: r.content_warning,
       content_warning_text: r.content_warning_text,
+      forum: forum_attrs(r.forum),
       voice_connection_limit: r.voice_connection_limit
     }
 

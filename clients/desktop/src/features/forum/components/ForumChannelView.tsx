@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {SkeletonLine} from '@app/features/app/components/skeleton/SkeletonLine';
 import {ChannelHeader} from '@app/features/channel/components/ChannelHeader';
 import type {Channel} from '@app/features/channel/models/Channel';
@@ -89,7 +90,7 @@ const ForumEmptyState = ({searching}: {searching: boolean}) => {
 				{i18n._(searching ? D.NO_MATCHING_POSTS_DESCRIPTOR : D.NO_POSTS_DESCRIPTOR)}
 			</span>
 			<span data-flx="forum.forum-channel-view.forum-empty-state.span">
-				{i18n._(searching ? D.NO_MATCHING_POSTS_HINT_DESCRIPTOR : D.NO_POSTS_HINT_DESCRIPTOR)}
+				{KitsulanCapabilities.forumPosts && i18n._(searching ? D.NO_MATCHING_POSTS_HINT_DESCRIPTOR : D.NO_POSTS_HINT_DESCRIPTOR)}
 			</span>
 		</div>
 	);
@@ -239,7 +240,7 @@ export const ForumChannelView = observer(({forum}: {forum: Channel}) => {
 			<div className={styles.scroller} data-flx="forum.forum-channel-view.scroller">
 				<div className={styles.content} data-flx="forum.forum-channel-view.content">
 					<ForumGuidelines forum={forum} data-flx="forum.forum-channel-view.forum-guidelines" />
-					{ForumPostDrafts.get(forum.id) == null ? (
+					{!KitsulanCapabilities.forumPosts ? <ForumEmptyState searching={false} /> : ForumPostDrafts.get(forum.id) == null ? (
 						<>
 							<ForumSearchCard
 								forum={forum}
@@ -256,7 +257,7 @@ export const ForumChannelView = observer(({forum}: {forum: Channel}) => {
 							data-flx="forum.forum-channel-view.forum-post-composer"
 						/>
 					)}
-					<ForumPostList forum={forum} data-flx="forum.forum-channel-view.forum-post-list" />
+					{KitsulanCapabilities.forumPosts && <ForumPostList forum={forum} data-flx="forum.forum-channel-view.forum-post-list" />}
 				</div>
 			</div>
 		</div>

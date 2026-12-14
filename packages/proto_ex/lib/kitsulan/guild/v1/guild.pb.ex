@@ -103,6 +103,31 @@ defmodule Kitsulan.Guild.V1.ChannelKind do
   field :CHANNEL_KIND_CATEGORY, 3
   field :CHANNEL_KIND_RELEASES, 4
   field :CHANNEL_KIND_NEWS, 5
+  field :CHANNEL_KIND_FORUM, 6
+  field :CHANNEL_KIND_MEDIA, 7
+end
+
+defmodule Kitsulan.Guild.V1.ForumLayout do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.ForumLayout",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :FORUM_LAYOUT_UNSPECIFIED, 0
+  field :FORUM_LAYOUT_LIST, 1
+  field :FORUM_LAYOUT_GRID, 2
+end
+
+defmodule Kitsulan.Guild.V1.ForumSort do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.guild.v1.ForumSort",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :FORUM_SORT_UNSPECIFIED, 0
+  field :FORUM_SORT_CREATION_TIME, 1
 end
 
 defmodule Kitsulan.Guild.V1.OverwriteTarget do
@@ -298,6 +323,66 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :visiting, 39, type: :bool
 end
 
+defmodule Kitsulan.Guild.V1.ForumEmoji do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ForumEmoji",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :emoji_id, 1, type: :fixed64, json_name: "emojiId"
+  field :emoji_name, 2, type: :string, json_name: "emojiName"
+end
+
+defmodule Kitsulan.Guild.V1.ForumTag do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ForumTag",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :name, 2, type: :string
+  field :moderated, 3, type: :bool
+  field :emoji, 4, type: Kitsulan.Guild.V1.ForumEmoji
+end
+
+defmodule Kitsulan.Guild.V1.ForumTags do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ForumTags",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :tags, 1, repeated: true, type: Kitsulan.Guild.V1.ForumTag
+end
+
+defmodule Kitsulan.Guild.V1.ForumSettings do
+  @moduledoc """
+  В UpdateChannel изменяются только заданные поля. Пустой ForumEmoji сбрасывает реакцию.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ForumSettings",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :tag_change, 0
+
+  field :layout, 1, proto3_optional: true, type: Kitsulan.Guild.V1.ForumLayout, enum: true
+  field :sort, 2, proto3_optional: true, type: Kitsulan.Guild.V1.ForumSort, enum: true
+  field :match_all, 3, proto3_optional: true, type: :bool, json_name: "matchAll"
+  field :require_tag, 4, proto3_optional: true, type: :bool, json_name: "requireTag"
+  field :hide_downloads, 5, proto3_optional: true, type: :bool, json_name: "hideDownloads"
+  field :default_reaction, 6, type: Kitsulan.Guild.V1.ForumEmoji, json_name: "defaultReaction"
+
+  field :available_tags, 7,
+    type: Kitsulan.Guild.V1.ForumTags,
+    json_name: "availableTags",
+    oneof: 0
+
+  field :add_tag, 8, type: Kitsulan.Guild.V1.ForumTag, json_name: "addTag", oneof: 0
+  field :update_tag, 9, type: Kitsulan.Guild.V1.ForumTag, json_name: "updateTag", oneof: 0
+  field :delete_tag, 10, type: :fixed64, json_name: "deleteTag", oneof: 0
+end
+
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
   @moduledoc """
   Переопределение прав в канале для роли или участника.
@@ -340,6 +425,7 @@ defmodule Kitsulan.Guild.V1.Channel do
   field :content_warning, 18, type: :bool, json_name: "contentWarning"
   field :content_warning_text, 19, type: :string, json_name: "contentWarningText"
   field :voice_connection_limit, 20, type: :uint32, json_name: "voiceConnectionLimit"
+  field :forum, 21, type: Kitsulan.Guild.V1.ForumSettings
 end
 
 defmodule Kitsulan.Guild.V1.PublicArchive do
@@ -769,6 +855,9 @@ defmodule Kitsulan.Guild.V1.TemplateChannel do
   field :bitrate, 7, type: :uint32
   field :user_limit, 8, type: :uint32, json_name: "userLimit"
   field :overwrites, 9, repeated: true, type: Kitsulan.Guild.V1.TemplateOverwrite
+  field :forum, 10, type: Kitsulan.Guild.V1.ForumSettings
+  field :default_auto_archive_minutes, 11, type: :uint32, json_name: "defaultAutoArchiveMinutes"
+  field :default_thread_slowmode_ms, 12, type: :uint32, json_name: "defaultThreadSlowmodeMs"
 end
 
 defmodule Kitsulan.Guild.V1.TemplateOverwrite do
@@ -1062,6 +1151,7 @@ defmodule Kitsulan.Guild.V1.CreateChannelRequest do
   field :default_auto_archive_minutes, 14, type: :uint32, json_name: "defaultAutoArchiveMinutes"
   field :default_thread_slowmode_ms, 15, type: :uint32, json_name: "defaultThreadSlowmodeMs"
   field :voice_connection_limit, 16, type: :uint32, json_name: "voiceConnectionLimit"
+  field :forum, 17, type: Kitsulan.Guild.V1.ForumSettings
 end
 
 defmodule Kitsulan.Guild.V1.CreateChannelResponse do
@@ -1125,6 +1215,8 @@ defmodule Kitsulan.Guild.V1.UpdateChannelRequest do
     proto3_optional: true,
     type: :uint32,
     json_name: "voiceConnectionLimit"
+
+  field :forum, 20, type: Kitsulan.Guild.V1.ForumSettings
 end
 
 defmodule Kitsulan.Guild.V1.UpdateChannelResponse do

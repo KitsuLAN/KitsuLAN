@@ -4,13 +4,16 @@ defmodule Kitsulan.Guilds.Channel do
 
   @type t :: %__MODULE__{}
 
-  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–5 —
+  # Поток канала — `Kitsulan.Messages.Stream` с тем же id (Р84). Числа 1–7 —
   # значения guild.v1.ChannelKind; «Релизы» (Р307) — сообщения-версии релизов, «Новости» (Р359) —
   # текстовый канал, сообщения которого публикуют подписчикам (`Kitsulan.News`).
   schema "guild_channels" do
     field :guild_id, :id
     field :parent_id, :id
-    field :kind, Ecto.Enum, values: [text: 1, voice: 2, category: 3, releases: 4, news: 5]
+
+    field :kind, Ecto.Enum,
+      values: [text: 1, voice: 2, category: 3, releases: 4, news: 5, forum: 6, media: 7]
+
     field :name, :string
     field :topic, :string, default: ""
     field :position, :integer, default: 0
@@ -43,6 +46,7 @@ defmodule Kitsulan.Guilds.Channel do
     # Текстовый и новостной (Р360): умолчания новых веток — срок автоархива (минуты; 0 — 3 дня) и
     # медленный режим.
     field :default_auto_archive_minutes, :integer, default: 0
+    embeds_one :forum, Kitsulan.Guilds.Forum, on_replace: :delete
     field :default_thread_slowmode_ms, :integer, default: 0
 
     # Мягкое удаление (REVIEW_db.md § 7.3): канала уже нет, сообщения стирает уборка.
@@ -64,6 +68,15 @@ defmodule Kitsulan.Guilds.Channel do
   """
   @spec chat?(atom()) :: boolean()
   def chat?(kind), do: kind in [:text, :news, :voice]
+
+  # Умолчания веток (Р360): срок — 0 («3 дня») или срок Fluxer, медленный режим — до 6 часов.
+  def thread_defaults_error(minutes, _ms) when minutes not in [0, 60, 1440, 4320, 10080],
+    do: Kitsulan.Error.invalid("default_auto_archive_minutes", "0, 60, 1440, 4320 или 10080")
+
+  def thread_defaults_error(_minutes, ms) when ms > 21_600_000,
+    do: Kitsulan.Error.invalid("default_thread_slowmode_ms", "не больше 6 часов")
+
+  def thread_defaults_error(_minutes, _ms), do: nil
 
   @doc "Подключений одного человека в голосовом канале по умолчанию — как у Fluxer (Р369)."
   @spec default_voice_connection_limit() :: pos_integer()
