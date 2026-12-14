@@ -70,6 +70,7 @@ defmodule KitsulanWeb.Gateway.Session do
     # DirectChannelUpdated, когда меняются общие гильдии или блокировки.
     direct: %{},
     direct_pins_version: 0,
+    friendships: %{},
     # Чей профиль клиенту уже сказан: user_id => updated_at. Одно изменение
     # приходит от каждой общей гильдии, клиенту — одно, и не старее сказанного.
     users_sent: %{},
@@ -332,7 +333,11 @@ defmodule KitsulanWeb.Gateway.Session do
          %{peer_id: view.participant.peer_id, can_send: view.can_send}}
       end)
 
-    {:reply, Wire.encode(frame), %{state | direct: direct, direct_pins_version: account_version}}
+    friendships = Map.new(account.friendships, &{&1.user_id, &1})
+    for {id, %{state: :friend}} <- friendships, do: send(self(), {:friend_presence, id})
+
+    {:reply, Wire.encode(frame),
+     %{state | direct: direct, direct_pins_version: account_version, friendships: friendships}}
   end
 
   def handle_call({:attach, _connection, _last_seq, device_id}, _from, %{device_id: own} = state)
@@ -633,7 +638,36 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
+  def handle_info({:friend_presence, id}, state) do
+    if match?(%{state: :friend}, state.friendships[id]),
+      do: handle_info({:presence, id, nil}, state),
+      else: {:noreply, state}
+  end
+
+  def handle_info({:friend_changed, peer}, state) do
+    current = Relationships.Friends.get(state.user.id, peer)
+
+    if state.friendships[peer] == current do
+      {:noreply, state}
+    else
+      if match?(%{state: :friend}, current), do: send(self(), {:friend_presence, peer})
+
+      entries =
+        if current,
+          do: Map.put(state.friendships, peer, current),
+          else: Map.delete(state.friendships, peer)
+
+      {state, updates} = refresh_direct(%{state | friendships: entries}, [peer])
+      emit_all(state, [Wire.friendship_updated(peer, current) | updates])
+    end
+  end
+
   def handle_info({:block_changed, block}, state) do
+    state =
+      if block.blocked,
+        do: %{state | friendships: Map.delete(state.friendships, block.blocked_id)},
+        else: state
+
     {state, updates} = refresh_direct(state, [block.blocked_id])
     emit_all(state, [Wire.block_updated(block) | updates])
   end
@@ -1011,15 +1045,36 @@ defmodule KitsulanWeb.Gateway.Session do
   # Строки потока аккаунта новее `since` (Р87) и люди за ними — объект не
   # позже своего id (Р20). С нуля — всё; снятые блокировки тогда не нужны.
   defp personal(user_id, since, direct, notifications) do
+    friendships = Relationships.Friends.list(user_id)
     blocks = Relationships.blocks_since(user_id, since)
-    direct = Enum.filter(direct, &(&1.participant.version > since or since == 0))
-    people = Enum.map(blocks, & &1.blocked_id) ++ Enum.map(direct, & &1.participant.peer_id)
+
+    # Дружба не меняет версию участника диалога. При дельте повторяем каналы
+    # друзей и недоступные каналы, чтобы обновить can_send и после удаления.
+    changed = MapSet.new(blocks, & &1.blocked_id)
+
+    changed =
+      Enum.reduce(friendships, changed, fn
+        %{state: :friend, user_id: id}, ids -> MapSet.put(ids, id)
+        _, ids -> ids
+      end)
+
+    direct =
+      Enum.filter(direct, fn view ->
+        since == 0 or view.participant.version > since or not view.can_send or
+          MapSet.member?(changed, view.participant.peer_id)
+      end)
+
+    people =
+      Enum.map(friendships, & &1.user_id) ++
+        Enum.map(blocks, & &1.blocked_id) ++ Enum.map(direct, & &1.participant.peer_id)
+
     user_settings = Settings.user_settings(user_id)
 
     %{
       notifications: Enum.filter(notifications, &(&1.version > since)),
       user_settings: if(since == 0 or user_settings.version > since, do: user_settings),
       blocks: blocks,
+      friendships: friendships,
       direct: direct,
       users: Messages.Store.users(List.delete(Enum.uniq(people), user_id)),
       # Способы входа: код из приложения (Ш5.5а) и ключи (Ш5.5) — всегда, видно только самому
@@ -1139,7 +1194,7 @@ defmodule KitsulanWeb.Gateway.Session do
   defp presence?(%{passive: %{on: false}}, _user_id), do: true
 
   defp presence?(state, user_id) do
-    user_id == state.user.id or
+    user_id == state.user.id or match?(%{state: :friend}, state.friendships[user_id]) or
       Enum.any?(state.watching, fn {_guild, users} -> MapSet.member?(users, user_id) end) or
       Enum.any?(state.direct, fn {_channel, entry} -> entry.peer_id == user_id end)
   end

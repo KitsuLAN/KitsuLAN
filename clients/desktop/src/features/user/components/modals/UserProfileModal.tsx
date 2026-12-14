@@ -373,13 +373,11 @@ export const UserProfileModal: UserProfileModalComponent = observer(
 							</MenuItem>
 						</MenuGroup>
 					)}
-					{/* KitsuLAN: звонки — Capabilities.voice; друзей нет — звонить можно тому, с кем можно открыть
-					    личный канал (Р286): незаблокированному, общее сообщество проверит ядро. */}
+					{/* KitsuLAN: право звонка проверяет ядро (Р286, Р386). */}
 					{KitsulanCapabilities.voice &&
 						!isCurrentUser &&
 						!isUserBot &&
-						(relationshipType === RelationshipTypes.FRIEND ||
-							(!KitsulanCapabilities.friends && relationshipType !== RelationshipTypes.BLOCKED)) &&
+						relationshipType !== RelationshipTypes.BLOCKED &&
 						!hasActiveDirectCall &&
 						!RuntimeConfig.directMessagesDisabled && (
 							<MenuGroup data-flx="user.user-profile-modal.open-more-options-menu.menu-group--2">

@@ -223,7 +223,16 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def get_user_profile(%V1.GetUserProfileRequest{user_id: user_id}, context) do
     with %Kitsulan.Identity.User{} = user <- Kitsulan.Repo.get(Kitsulan.Identity.User, user_id),
          true <- Profiles.visible?(context.user.id, user_id) do
-      {:ok, %V1.GetUserProfileResponse{user: Proto.user(user), about: Proto.profile_about(user)}}
+      mutual =
+        Kitsulan.Relationships.Friends.mutual(context.user.id, user_id)
+        |> Kitsulan.Messages.Store.users()
+
+      {:ok,
+       %V1.GetUserProfileResponse{
+         user: Proto.user(user),
+         about: Proto.profile_about(user),
+         mutual_friends: Enum.map(mutual, &Proto.user/1)
+       }}
     else
       _ -> {:error, Error.new(:not_found, "пользователь не найден")}
     end

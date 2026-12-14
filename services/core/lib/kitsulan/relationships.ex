@@ -1,9 +1,8 @@
 defmodule Kitsulan.Relationships do
   @moduledoc """
-  Отношения между пользователями инстанса (relationship.v1). Пока — только
-  блокировка (Р25). Её видит только тот, кто блокирует: заблокированный не
-  получает событий, а отказ в личном канале для него неотличим от «нет общей
-  гильдии».
+  Отношения пользователей инстанса (relationship.v1). Друзья и заявки — в `Friends` (Р386).
+  Блокировку (Р25) видит только тот, кто блокирует. Собеседник видит обычное
+  удаление дружбы или заявки, если она была.
 
   Блокировка — офлайн-действие по времени (Р23). Писателей несколько
   (устройства пользователя), поэтому время сравнивает сама база одним
@@ -14,7 +13,7 @@ defmodule Kitsulan.Relationships do
 
   alias Kitsulan.{Account, Error, OfflineAction, Repo}
   alias Kitsulan.Identity.User
-  alias Kitsulan.Relationships.Block
+  alias Kitsulan.Relationships.{Block, Friends}
 
   @spec set_blocked(non_neg_integer(), non_neg_integer(), boolean(), integer()) ::
           {:ok, %{blocked: boolean(), applied: boolean()}} | {:error, Error.t()}
@@ -29,6 +28,8 @@ defmodule Kitsulan.Relationships do
       # откат, версия не тратится.
       result =
         Account.change(user_id, fn version ->
+          Friends.lock!(user_id, target_id)
+
           case Repo.insert_all(
                  Block,
                  [
@@ -47,7 +48,7 @@ defmodule Kitsulan.Relationships do
                    ),
                  conflict_target: [:user_id, :blocked_id]
                ) do
-            {1, _} -> {:ok, :applied}
+            {1, _} -> {:ok, blocked and Friends.remove!(user_id, target_id)}
             {0, _} -> {:error, :stale}
           end
         end)
@@ -56,7 +57,8 @@ defmodule Kitsulan.Relationships do
 
       # Только устройствам того, кто блокирует; версия — следом.
       case result do
-        {:ok, :applied, version} ->
+        {:ok, removed, version} ->
+          if removed, do: Friends.announce(target_id, user_id)
           Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:block_changed, current})
           Account.announce(user_id, version)
 

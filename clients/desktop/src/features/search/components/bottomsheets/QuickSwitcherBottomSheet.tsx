@@ -480,7 +480,6 @@ export const QuickSwitcherBottomSheet: React.FC<QuickSwitcherBottomSheetProps> =
 					style={containerStyle}
 					data-flx="search.quick-switcher-bottom-sheet.container"
 				>
-					{/* KitsuLAN: вкладки «Друзья» нет (Capabilities.friends) — остаётся только поиск. */}
 					{!directMessagesDisabled && KitsulanCapabilities.friends && (
 						<div className={styles.tabsContainer} data-flx="search.quick-switcher-bottom-sheet.tabs-container">
 							<SegmentedTabs

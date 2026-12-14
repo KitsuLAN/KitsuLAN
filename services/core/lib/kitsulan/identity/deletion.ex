@@ -145,7 +145,7 @@ defmodule Kitsulan.Identity.Deletion do
   # --- Надгробие ---
 
   defp tombstone(user) do
-    {:ok, dead} =
+    {:ok, {dead, peers}} =
       Repo.transaction(fn ->
         for table <- @personal,
             do: Repo.delete_all(from(r in table, where: field(r, :user_id) == ^user.id))
@@ -178,8 +178,16 @@ defmodule Kitsulan.Identity.Deletion do
           |> Repo.update!()
 
         Audit.instance!(:server, %{kind: "user.delete", target_kind: "user", target_id: user.id})
-        dead
+        peers = Kitsulan.Relationships.Friends.peers(user.id)
+
+        Repo.delete_all(
+          from f in "friendships", where: f.low_id == ^user.id or f.high_id == ^user.id
+        )
+
+        {dead, peers}
       end)
+
+    for peer <- peers, do: Kitsulan.Relationships.Friends.announce(peer, user.id)
 
     # Сначала — всем, кто его видит, пока он ещё в сообществах; потом — выход из них.
     Profiles.announce(dead)

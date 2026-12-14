@@ -7,6 +7,7 @@ import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Event, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+import {FriendshipState} from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 
@@ -58,6 +59,7 @@ class NonceMap {
  */
 export class SessionMirror {
 	private selfId = 0n;
+	private readonly friends = new Set<bigint>();
 	private readonly users = new Map<bigint, User>();
 	private readonly guilds = new Map<bigint, Guild>();
 	/** Участники, которых сессия видела: гильдия → пользователь → участие. */
@@ -86,6 +88,7 @@ export class SessionMirror {
 	context(nowMs: number, deviceLocale: string): TranslateContext {
 		return {
 			selfId: this.selfId,
+			isFriend: (userId) => this.friends.has(userId),
 			nowMs,
 			deviceLocale,
 			user: (userId) => this.users.get(userId),
@@ -178,6 +181,7 @@ export class SessionMirror {
 	clear(): void {
 		this.selfId = 0n;
 		this.users.clear();
+		this.friends.clear();
 		this.guilds.clear();
 		this.members.clear();
 		this.channels.clear();
@@ -195,6 +199,9 @@ export class SessionMirror {
 		if (synced.user !== undefined) {
 			this.selfId = synced.user.userId;
 			this.rememberUser(synced.user);
+		}
+		for (const f of synced.friendships) {
+			if (f.state === FriendshipState.FRIEND) this.friends.add(f.userId);
 		}
 		for (const user of synced.users) this.rememberUser(user);
 		for (const sync of synced.guilds) {
@@ -293,6 +300,14 @@ export class SessionMirror {
 			case 'memberAdded':
 				if (kind.value.user !== undefined) this.rememberUser(kind.value.user);
 				if (kind.value.member !== undefined) this.rememberMember(kind.value.member);
+				return;
+			case 'blockUpdated':
+				if (kind.value.blocked) this.friends.delete(kind.value.userId);
+				return;
+			case 'friendshipUpdated':
+				if (kind.value.state === FriendshipState.FRIEND) this.friends.add(kind.value.userId);
+				else this.friends.delete(kind.value.userId);
+				if (kind.value.user !== undefined) this.rememberUser(kind.value.user);
 				return;
 			case 'userUpdated':
 				if (kind.value.user !== undefined) this.rememberUser(kind.value.user);

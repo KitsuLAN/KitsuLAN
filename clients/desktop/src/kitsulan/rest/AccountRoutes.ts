@@ -350,10 +350,10 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_USER, 'Пользователь не найден');
 		}
 		const card = userCard(user);
-		const about = await request.api.identity
+		const details = await request.api.identity
 			.getUserProfile({userId}, {signal: request.signal})
-			.then((response) => response.about)
 			.catch(() => undefined);
+		const about = details?.about;
 		const guildId = snowflake(request.query.get('guild_id') ?? '');
 		const member = guildId !== 0n ? context.member(guildId, userId) : undefined;
 		const mutualGuilds = userId === context.selfId ? [] : context.memberGuildIds(userId);
@@ -369,7 +369,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			timezone_offset: null,
 			...(member !== undefined && {guild_member: guildMember(member, card)}),
 			profile_badges: [],
-			mutual_friends: [],
+			mutual_friends: details?.mutualFriends.map((friend) => userCard(friend)) ?? [],
 			mutual_guilds: mutualGuilds.map((guild) => ({
 				id: id(guild),
 				nick: context.member(guild, userId)?.nickname || null,

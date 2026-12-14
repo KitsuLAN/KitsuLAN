@@ -1,11 +1,12 @@
 syntax = "proto3";
 
-// Отношения между пользователями инстанса. Пока — только блокировка (Р25);
-// друзья — после вехи 1.
+// Отношения между пользователями инстанса. Друзья, заявки и блокировки.
 //
 // Заблокированный не может написать в личный канал, его сообщения в гильдиях
 // клиент скрывает. Блокировку видит только тот, кто блокирует.
 package kitsulan.relationship.v1;
+
+import "kitsulan/identity/v1/identity.proto";
 
 // Действующая блокировка.
 message Block {
@@ -17,7 +18,39 @@ message Block {
   bool blocked = 3;
 }
 
+enum FriendshipState {
+  FRIENDSHIP_STATE_UNSPECIFIED = 0;
+  FRIENDSHIP_STATE_FRIEND = 1;
+  FRIENDSHIP_STATE_INCOMING = 2;
+  FRIENDSHIP_STATE_OUTGOING = 3;
+}
+
+message Friendship {
+  fixed64 user_id = 1;
+  FriendshipState state = 2;
+  int64 since_ms = 3;
+  string nickname = 4;
+  kitsulan.identity.v1.User user = 5; // Только в событии, для Sync карточки в users.
+}
+
+message ChangeFriendshipRequest {
+  oneof target {
+    fixed64 user_id = 1;
+    string username = 2; // Только отправка заявки.
+  }
+  oneof action {
+    bool request = 3;
+    bool accept = 4;
+    bool remove = 5; // Отмена, отклонение или удаление друга.
+    string nickname = 6; // Личный ник, пустая строка сбрасывает.
+  }
+}
+
+message ChangeFriendshipResponse {}
+
 service RelationshipService {
+  rpc ChangeFriendship(ChangeFriendshipRequest) returns (ChangeFriendshipResponse);
+
   // Заблокировать или разблокировать. Офлайн-действие (Р23): применяется,
   // только если новее последнего изменения блокировки этого пользователя.
   rpc SetBlocked(SetBlockedRequest) returns (SetBlockedResponse) {

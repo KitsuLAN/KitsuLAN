@@ -255,13 +255,11 @@ export const GuildMemberActionsSheet: FC<GuildMemberActionsSheetProps> = observe
 				label: isBlocked ? i18n._(OPEN_DM_DESCRIPTOR) : i18n._(MESSAGE_DESCRIPTOR),
 				onClick: isBlocked ? handleOpenBlockedDm : handleMessage,
 			});
-			// KitsuLAN: звонки — Capabilities.voice; друзей нет — звонить можно незаблокированному, общее
-			// сообщество проверит ядро (Р286).
+			// KitsuLAN: право звонка проверяет ядро (Р286, Р386).
 			if (
 				KitsulanCapabilities.voice &&
 				!isBot &&
-				(relationshipType === RelationshipTypes.FRIEND ||
-					(!KitsulanCapabilities.friends && relationshipType !== RelationshipTypes.BLOCKED)) &&
+				relationshipType !== RelationshipTypes.BLOCKED &&
 				!hasActiveDirectCallWithUser(user.id)
 			) {
 				profileItems.push({

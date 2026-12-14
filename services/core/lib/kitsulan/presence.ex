@@ -237,6 +237,10 @@ defmodule Kitsulan.Presence do
   end
 
   defp announce(user_id, presence) do
+    for friend <- Kitsulan.Relationships.Friends.ids(user_id),
+        do:
+          Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{friend}", {:friend_presence, user_id})
+
     for guild_id <- Guilds.member_guild_ids(user_id),
         do: Guilds.Server.presence(guild_id, user_id, presence)
 

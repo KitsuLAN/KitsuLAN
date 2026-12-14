@@ -13,12 +13,23 @@ import {hex, id} from '@app/kitsulan/rest/Convert';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import type {GuildSync, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
+import {type Friendship, FriendshipState} from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
 import type {ChannelState} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 
 /** Id сессии для Fluxer — строкой: по нему он отличает новую сессию от продолженной. */
 export const sessionIdOf = (synced: Synced): string => hex(synced.sessionId);
 
-/** Блокировка — отношение «заблокирован» Fluxer. Друзей и заявок у KitsuLAN нет. */
+export function friendRelationship(f: Friendship, user: UserPartial | undefined): RelationshipWire {
+	return {
+		id: id(f.userId),
+		type: f.state === FriendshipState.FRIEND ? RelationshipTypes.FRIEND :
+			f.state === FriendshipState.INCOMING ? RelationshipTypes.INCOMING_REQUEST : RelationshipTypes.OUTGOING_REQUEST,
+		...(user !== undefined && {user}),
+		nickname: f.nickname || null,
+		since: isoFromMs(f.sinceMs),
+	};
+}
+
 export function blockRelationship(
 	userId: bigint,
 	user: UserPartial | undefined,
@@ -27,6 +38,7 @@ export function blockRelationship(
 	return {
 		id: id(userId),
 		type: RelationshipTypes.BLOCKED,
+		nickname: null,
 		...(user !== undefined && {user}),
 		since: isoFromMs(sinceMs),
 	};
@@ -91,7 +103,8 @@ export function readyPayload(synced: Synced, deviceLocale: string): ReadyPayload
 		users: [...users.values()],
 		relationships: synced.blocks
 			.filter((block) => block.blocked)
-			.map((block) => blockRelationship(block.userId, users.get(block.userId), block.updatedAtMs)),
+			.map((block) => blockRelationship(block.userId, users.get(block.userId), block.updatedAtMs))
+			.concat(synced.friendships.map((f) => friendRelationship(f, users.get(f.userId)))),
 		read_states: synced.readStates.map((state) => ({
 			id: id(state.channelId),
 			mention_count: state.mentionCount,

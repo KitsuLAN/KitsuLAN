@@ -76,8 +76,6 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 			return children;
 		}
 		if (RuntimeConfig.friendsDisabled) {
-			// KitsuLAN: друзей нет, главная — своя страница за домиком (Р174): здесь — личные, справа
-			// пусто, пока беседа не выбрана.
 			return directMessagesDisabled ? (
 				<EmptyStateView
 					title={i18n._(NO_COMMUNITIES_TITLE_DESCRIPTOR)}

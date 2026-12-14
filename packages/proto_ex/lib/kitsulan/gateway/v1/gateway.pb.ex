@@ -619,6 +619,7 @@ defmodule Kitsulan.Gateway.V1.Synced do
   field :passkeys, 20, repeated: true, type: Kitsulan.Identity.V1.Credential
   field :visit, 21, type: Kitsulan.Gateway.V1.GuildSnapshot
   field :pinned_direct_ids, 22, repeated: true, type: :fixed64, json_name: "pinnedDirectIds"
+  field :friendships, 23, repeated: true, type: Kitsulan.Relationship.V1.Friendship
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -1005,6 +1006,11 @@ defmodule Kitsulan.Gateway.V1.Event do
   field :direct_pins_updated, 57,
     type: Kitsulan.Gateway.V1.DirectPinsUpdated,
     json_name: "directPinsUpdated",
+    oneof: 0
+
+  field :friendship_updated, 58,
+    type: Kitsulan.Relationship.V1.Friendship,
+    json_name: "friendshipUpdated",
     oneof: 0
 end
 
