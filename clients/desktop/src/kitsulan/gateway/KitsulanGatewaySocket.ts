@@ -736,14 +736,43 @@ export class KitsulanGatewaySocket
 	// Счётчики гильдий ядро присылает само (`GuildCountsUpdated`), запроса для них нет.
 	requestGuildCounts(_guildIds: Array<string>): void {}
 
-	// Счётчиков участников канала и форумов в контракте нет.
+	// Счётчиков участников канала в контракте нет.
 	requestChannelMemberCounts(_params: {guildId: string; channelIds: Array<string>; nonce?: string}): void {}
 
-	requestForumUnreads(_params: {
+	// Повторный запрос после нового ответа может завершиться раньше предыдущего.
+	private readonly unreadRequests = new Map<string, symbol>();
+
+	requestForumUnreads(params: {
 		guild_id: string;
 		channel_id: string;
 		threads: Array<{thread_id: string; ack_message_id: string}>;
-	}): void {}
+	}): void {
+		const generation = this.coreGeneration;
+		const batch = Symbol();
+		for (const entry of params.threads) this.unreadRequests.set(entry.thread_id, batch);
+		void this.rpc().thread.getForumUnreads({
+			channelId: snowflake(params.channel_id),
+			threads: params.threads.map((entry) => ({
+				threadId: snowflake(entry.thread_id),
+				ackMessageId: snowflake(entry.ack_message_id),
+			})),
+		}).then((response) => {
+			if (generation !== this.coreGeneration || !this.isConnected()) return;
+			const counts = new Map(response.threads.map((entry) => [id(entry.threadId), entry.count]));
+			const threads = params.threads
+				.filter((entry) => this.unreadRequests.get(entry.thread_id) === batch)
+				.map(({thread_id}) => ({
+					thread_id,
+					count: counts.get(thread_id),
+					missing: !counts.has(thread_id),
+				}));
+			this.pushDispatch(dispatch('FORUM_UNREADS', {...params, threads}), 0);
+		}).catch((error) => this.log.warn('Не удалось получить счётчики ответов форума', error)).finally(() => {
+			for (const {thread_id} of params.threads) {
+				if (this.unreadRequests.get(thread_id) === batch) this.unreadRequests.delete(thread_id);
+			}
+		});
+	}
 
 	private send(kind: ClientFrameKind): void {
 		this.core?.sendFrame(toBinary(ClientFrameSchema, create(ClientFrameSchema, {kind})));

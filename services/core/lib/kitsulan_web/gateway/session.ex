@@ -274,11 +274,16 @@ defmodule KitsulanWeb.Gateway.Session do
     channels =
       for(
         snapshot <- snapshots,
-        id <-
-          for(c <- snapshot.channels, Kitsulan.Guilds.Channel.messages?(c.kind), do: c.id) ++
-            for(view <- snapshot.threads, do: view.thread.id),
+        {id, forum} <-
+          for(
+            c <- snapshot.channels,
+            Kitsulan.Guilds.Channel.messages?(c.kind) or not is_nil(c.forum),
+            do: {c.id, not is_nil(c.forum)}
+          ) ++
+            for(view <- snapshot.threads, do: {view.thread.id, false}),
         do: %{
           channel_id: id,
+          forum: forum,
           guild_id: snapshot.guild.id,
           default_last_read: ReadStates.default_last_read(snapshot.self_member)
         }

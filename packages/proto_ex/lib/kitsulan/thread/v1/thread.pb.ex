@@ -41,6 +41,18 @@ defmodule Kitsulan.Thread.V1.ArchivedScope do
   field :ARCHIVED_SCOPE_JOINED_PRIVATE, 3
 end
 
+defmodule Kitsulan.Thread.V1.ThreadSearchSort do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.thread.v1.ThreadSearchSort",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :THREAD_SEARCH_SORT_UNSPECIFIED, 0
+  field :THREAD_SEARCH_SORT_LAST_MESSAGE_TIME, 1
+  field :THREAD_SEARCH_SORT_CREATION_TIME, 2
+end
+
 defmodule Kitsulan.Thread.V1.Thread do
   use Protobuf,
     full_name: "kitsulan.thread.v1.Thread",
@@ -301,6 +313,45 @@ defmodule Kitsulan.Thread.V1.UpdateThreadMemberSettingsResponse do
   field :member, 1, type: Kitsulan.Thread.V1.ThreadMember
 end
 
+defmodule Kitsulan.Thread.V1.GetForumUnreadsRequest do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.GetForumUnreadsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :threads, 2, repeated: true, type: Kitsulan.Thread.V1.ForumCursor
+end
+
+defmodule Kitsulan.Thread.V1.ForumCursor do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.ForumCursor",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :ack_message_id, 2, type: :fixed64, json_name: "ackMessageId"
+end
+
+defmodule Kitsulan.Thread.V1.GetForumUnreadsResponse do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.GetForumUnreadsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :threads, 1, repeated: true, type: Kitsulan.Thread.V1.ForumUnread
+end
+
+defmodule Kitsulan.Thread.V1.ForumUnread do
+  use Protobuf,
+    full_name: "kitsulan.thread.v1.ForumUnread",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :thread_id, 1, type: :fixed64, json_name: "threadId"
+  field :count, 2, type: :uint32
+end
+
 defmodule Kitsulan.Thread.V1.SearchThreadsRequest do
   use Protobuf,
     full_name: "kitsulan.thread.v1.SearchThreadsRequest",
@@ -312,6 +363,9 @@ defmodule Kitsulan.Thread.V1.SearchThreadsRequest do
   field :archived, 3, proto3_optional: true, type: :bool
   field :limit, 4, type: :uint32
   field :offset, 5, type: :uint32
+  field :tags, 6, repeated: true, type: :fixed64
+  field :match_all, 7, type: :bool, json_name: "matchAll"
+  field :sort, 8, type: Kitsulan.Thread.V1.ThreadSearchSort, enum: true
 end
 
 defmodule Kitsulan.Thread.V1.SearchThreadsResponse do

@@ -182,15 +182,20 @@ defmodule Kitsulan.Messages.ReadStates do
         end
       end)
 
+    # У форума последнее «сообщение» — id последнего поста, а не ответа.
+    # Собственного потока сообщений у него нет.
+    {forums, streams} = Enum.split_with(channels, &Map.get(&1, :forum, false))
+    {forum_heads, counts} = forum_heads(user_id, forums, marks)
+
     # Считать есть что — только там, где последнее сообщение новее отметки.
     pending =
-      for c <- channels,
+      for c <- streams,
           {last_read, _} = marks[c.channel_id],
           head = heads[c.channel_id],
           head && head.last_message_id > last_read,
           do: {c.channel_id, last_read}
 
-    unread = unread_counts(user_id, pending)
+    unread = Map.merge(counts, unread_counts(user_id, pending))
 
     views =
       for c <- channels do
@@ -205,7 +210,60 @@ defmodule Kitsulan.Messages.ReadStates do
         }
       end
 
-    {views, heads}
+    {views, Map.merge(heads, forum_heads)}
+  end
+
+  defp forum_heads(_, [], _), do: {%{}, %{}}
+
+  defp forum_heads(user_id, forums, marks) do
+    ids = Enum.map(forums, & &1.channel_id)
+    acks = Enum.map(ids, &elem(marks[&1], 0))
+
+    %{rows: rows} =
+      Repo.query!(
+        """
+        SELECT c.id, coalesce(max(t.id), 0),
+               least(count(*) FILTER (WHERE t.id > c.ack AND t.owner_id IS DISTINCT FROM $1), $4)
+        FROM unnest($2::bigint[], $3::bigint[]) AS c(id, ack)
+        LEFT JOIN threads t ON t.parent_id = c.id AND t.deleted_at IS NULL AND t.kind = 1
+        GROUP BY c.id
+        """,
+        [user_id, ids, acks, @count_cap]
+      )
+
+    heads =
+      Map.new(rows, fn [id, last, _] ->
+        {id, %ChannelState{channel_id: id, last_message_id: last}}
+      end)
+
+    {heads, Map.new(rows, fn [id, _, count] -> {id, count} end)}
+  end
+
+  @doc "Ответы после отметки. У ещё не открытого поста есть только метка нового поста."
+  def forum_unreads(user_id, parent_id, cursors) do
+    {ids, acks} = Enum.unzip(cursors)
+
+    %{rows: rows} =
+      Repo.query!(
+        """
+        SELECT t.id, (
+          SELECT count(*) FROM (
+            SELECT 1 FROM messages m
+            WHERE m.channel_id = t.id AND m.id > t.id
+              AND m.id > greatest(c.ack, r.last_read_message_id)
+              AND (c.ack > 0 OR r.last_read_message_id IS NOT NULL)
+              AND m.author_id IS DISTINCT FROM $1
+            LIMIT 25
+          ) replies
+        )
+        FROM unnest($2::bigint[], $3::bigint[]) AS c(id, ack)
+        JOIN threads t ON t.id = c.id AND t.parent_id = $4 AND t.kind = 1 AND t.deleted_at IS NULL
+        LEFT JOIN read_states r ON r.channel_id = t.id AND r.user_id = $1
+        """,
+        [user_id, ids, acks, parent_id]
+      )
+
+    Map.new(rows, fn [id, count] -> {id, count} end)
   end
 
   # Непрочитанное многих каналов одним запросом: по каналу — сообщения после

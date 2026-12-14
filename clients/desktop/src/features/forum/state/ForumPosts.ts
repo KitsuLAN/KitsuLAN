@@ -142,7 +142,7 @@ function buildSearchPath(
 		tagIds: ReadonlyArray<string>;
 		tagSetting: ForumTagSetting;
 		archived: boolean | null;
-		sortBy: 'last_message_time' | 'creation_time' | 'relevance';
+		sortBy: 'last_message_time' | 'creation_time';
 		offset: number;
 	},
 ): string {
@@ -246,11 +246,15 @@ class ForumPosts {
 	setSortOrder(forum: Channel, sortOrder: ForumSortOrderType): void {
 		if (this.getSortOrder(forum) === sortOrder) return;
 		this.sortOverrides.set(forum.id, sortOrder);
-		this.resetList(forum.id, 'archived');
+		this.refreshLists(forum);
 	}
 
 	setTagFilter(forum: Channel, tagIds: ReadonlyArray<string>): void {
 		this.tagFilters.set(forum.id, [...tagIds]);
+		this.refreshLists(forum);
+	}
+
+	private refreshLists(forum: Channel): void {
 		this.resetList(forum.id, 'archived');
 		if (this.isSearching(forum.id)) {
 			this.cancelSearchTimer(forum.id);
@@ -266,10 +270,8 @@ class ForumPosts {
 	setQuery(forum: Channel, query: string): void {
 		this.queries.set(forum.id, query);
 		this.cancelSearchTimer(forum.id);
-		if (!query.trim()) {
-			this.resetList(forum.id, 'search');
-			return;
-		}
+		this.resetList(forum.id, 'search');
+		if (!query.trim()) return;
 		const forumId = forum.id;
 		this.searchTimers.set(
 			forumId,
@@ -420,14 +422,7 @@ class ForumPosts {
 			return;
 		}
 		const sortOrder = this.getSortOrder(forum);
-		let sortBy: 'last_message_time' | 'creation_time' | 'relevance';
-		if (kind === 'search') {
-			sortBy = 'relevance';
-		} else if (sortOrder === ForumSortOrderTypes.CREATION_TIME) {
-			sortBy = 'creation_time';
-		} else {
-			sortBy = 'last_message_time';
-		}
+		const sortBy = sortOrder === ForumSortOrderTypes.CREATION_TIME ? 'creation_time' : 'last_message_time';
 		const path = buildSearchPath(forum.id, {
 			name: kind === 'search' ? query : null,
 			tagIds: this.getTagFilter(forum.id),

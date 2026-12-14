@@ -16,7 +16,8 @@ defmodule Kitsulan.Guilds.Fanout do
 
   Ветки (Р360): события ветки и сообщений в ней — её участникам и сессиям, подписанным на ветки
   сообщества (`State.thread_subs`), если ветка им видна, как у Fluxer. Ветка уходит сессии уже глазами
-  получателя (`Kitsulan.Threads.view/2`).
+  получателя (`Kitsulan.Threads.view/2`). Создание поста также обновляет непрочитанное
+  у всех, кому виден форум.
   """
 
   alias Kitsulan.Guilds.{Permissions, Snapshot, State}
@@ -200,8 +201,11 @@ defmodule Kitsulan.Guilds.Fanout do
   # --- Ветки (Р360) ---
 
   defp deliver_to({:thread_created, thread}, guild_id, pid, user_id, _old, new) do
-    if thread_recipient?(new, pid, user_id, thread),
-      do: {:guild_event, guild_id, {:thread_created, Threads.view(thread, user_id), true}}
+    post? = match?(%{kind: kind} when kind in [:forum, :media], new.channels[thread.parent_id])
+
+    if (post? and Snapshot.visible?(new, user_id, thread.id)) or
+         thread_recipient?(new, pid, user_id, thread),
+       do: {:guild_event, guild_id, {:thread_created, Threads.view(thread, user_id), true}}
   end
 
   defp deliver_to({:thread_joined, thread, user_id}, guild_id, _pid, user_id, _old, new) do

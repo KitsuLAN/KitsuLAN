@@ -47,10 +47,10 @@ export function getForumPostListView(forum: Channel): ForumPostListView {
 	return {searching, pinned, posts: active, archived, list};
 }
 
-function requestPostUnreads(forum: Channel, postIds: ReadonlyArray<string>): void {
+function requestPostUnreads(forum: Channel, posts: ReadonlyArray<Channel>): void {
 	if (!forum.guildId || !canRequestForumPosts(forum)) return;
 	if (!GatewaySessions.foregroundConnection.socket?.isConnected()) return;
-	ForumReadState.requestPostUnreads(forum.guildId, forum.id, postIds);
+	ForumReadState.requestPostUnreads(forum.guildId, forum.id, posts);
 }
 
 export function usePostDataPrefetch(forum: Channel, posts: ReadonlyArray<Channel>): void {
@@ -59,8 +59,10 @@ export function usePostDataPrefetch(forum: Channel, posts: ReadonlyArray<Channel
 		if (!key) return;
 		const postIds = key.split(',');
 		ForumPosts.requestPostData(forum, postIds);
-		requestPostUnreads(forum, postIds);
 	}, [forum, key]);
+	// При ответе или удалении меняется карточка, даже если набор id тот же.
+	const version = ReadStates.version;
+	useEffect(() => requestPostUnreads(forum, posts), [forum, posts, version]);
 }
 
 export function useForumViewing(forum: Channel): void {
