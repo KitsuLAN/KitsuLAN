@@ -67,7 +67,7 @@ interface AttachmentMetadata {
  * `attachments[i].id` — номер `n` файла: имя, которое человек мог поменять, флаг спойлера и
  * описание (Р212).
  */
-export function readMultipart(request: BridgeRequest, form: FormData): {body: Body; files: Array<OutgoingFile>} {
+export function readMultipart(request: BridgeRequest, form: FormData, nestedMessage = false): {body: Body; files: Array<OutgoingFile>} {
 	let body: Body;
 	try {
 		const payload = form.get('payload_json');
@@ -76,8 +76,9 @@ export function readMultipart(request: BridgeRequest, form: FormData): {body: Bo
 		throw fluxerError(request.method, request.path, 400, APIErrorCodes.INVALID_FORM_BODY, 'Тело сообщения не JSON');
 	}
 	const metadata = new Map<string, AttachmentMetadata>();
-	if (Array.isArray(body.attachments)) {
-		for (const entry of body.attachments as Array<AttachmentMetadata | null>) {
+	const attachments = nestedMessage ? (body.message as Body | undefined)?.attachments : body.attachments;
+	if (Array.isArray(attachments)) {
+		for (const entry of attachments as Array<AttachmentMetadata | null>) {
 			if (entry != null) metadata.set(String(entry.id), entry);
 		}
 	}

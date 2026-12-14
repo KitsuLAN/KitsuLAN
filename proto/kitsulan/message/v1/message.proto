@@ -437,6 +437,9 @@ message ChannelTooLong {
 }
 
 service MessageService {
+  // Публичный пост и первое сообщение создаются одной транзакцией.
+  rpc CreateForumPost(CreateForumPostRequest) returns (CreateForumPostResponse);
+
   rpc SendMessage(SendMessageRequest) returns (SendMessageResponse) {
     option idempotency_level = IDEMPOTENT;
   }
@@ -568,6 +571,24 @@ message PublishMessageResponse {
   // пропускает. 0 — уже опубликовано.
   uint64 pts = 1;
   Message message = 2;
+}
+
+message CreateForumPostRequest {
+  fixed64 channel_id = 1;
+  string name = 2;
+  string content = 3;
+  repeated AttachmentRef attachments = 4;
+  repeated fixed64 sticker_ids = 5;
+  repeated fixed64 applied_tags = 6;
+  uint32 auto_archive_minutes = 7;
+  fixed64 nonce = 8;
+}
+
+message CreateForumPostResponse {
+  kitsulan.thread.v1.Thread thread = 1;
+  // id первого сообщения совпадает с id поста.
+  Message message = 2;
+  uint64 pts = 3;
 }
 
 message SendMessageRequest {

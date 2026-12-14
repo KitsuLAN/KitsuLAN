@@ -27,6 +27,8 @@ defmodule Kitsulan.Threads.Thread do
     field :auto_archive_minutes, :integer, default: 4320
     field :archived_at, :utc_datetime_usec
     field :slowmode_ms, :integer, default: 0
+    field :applied_tags, {:array, :integer}, default: []
+    field :pinned, :boolean, default: false
     field :from_message, :boolean, default: false
     field :message_count, :integer, default: 0, writable: :never
     field :total_message_sent, :integer, default: 0, writable: :never

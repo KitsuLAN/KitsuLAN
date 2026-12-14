@@ -15,6 +15,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
     idempotency_key: true,
     limit: :messages
 
+  rpc "CreateForumPost", V1.CreateForumPostRequest, V1.CreateForumPostResponse,
+    idempotency_key: true,
+    limit: :messages
+
   rpc "EditMessage", V1.EditMessageRequest, V1.EditMessageResponse
   rpc "DeleteMessages", V1.DeleteMessagesRequest, V1.DeleteMessagesResponse
   rpc "GetHistory", V1.GetHistoryRequest, V1.GetHistoryResponse
@@ -340,6 +344,52 @@ defmodule KitsulanWeb.Rpc.MessageService do
   end
 
   def send_message(%V1.SendMessageRequest{} = r, ctx) do
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         {:ok, attrs} <- prepare_message(r, ctx.user, guild_id) do
+      deliver(
+        guild_id,
+        ctx,
+        r.channel_id,
+        %{attrs | reply_to_id: r.reply_to_id},
+        attrs.attachments
+      )
+    end
+  end
+
+  def create_forum_post(%V1.CreateForumPostRequest{} = r, ctx) do
+    needed =
+      if r.attachments == [],
+        do: [:view_channel, :send_messages],
+        else: [:view_channel, :send_messages, :attach_files]
+
+    with {:ok, guild_id} <- Messages.route(r.channel_id),
+         true <- guild_id != 0,
+         :ok <- Messages.authorize(guild_id, ctx.user.id, r.channel_id, needed),
+         {:ok, starter} <- prepare_message(r, ctx.user, guild_id),
+         attrs = %{
+           name: r.name,
+           applied_tags: r.applied_tags,
+           auto_archive_minutes: r.auto_archive_minutes,
+           starter: starter
+         },
+         {:ok, result} <-
+           Kitsulan.Threads.create(ctx.user.id, r.channel_id, attrs)
+           |> release_on_error(starter.attachments) do
+      Kitsulan.Messages.Embeds.schedule(guild_id, result.message)
+
+      {:ok,
+       %V1.CreateForumPostResponse{
+         thread: Proto.thread(result.view),
+         message: Proto.message(result.message, guild_id, ctx.user.id, result.replies),
+         pts: result.pts
+       }}
+    else
+      false -> {:error, Error.invalid("channel_id", "нужен форум или медиаканал")}
+      error -> error
+    end
+  end
+
+  defp prepare_message(r, user, guild_id) do
     refs =
       for a <- r.attachments,
           do: %{
@@ -349,19 +399,17 @@ defmodule KitsulanWeb.Rpc.MessageService do
             description: a.description
           }
 
-    with {:ok, guild_id} <- Messages.route(r.channel_id),
-         {:ok, stickers} <- Kitsulan.Guilds.Stickers.for_message(ctx.user.id, r.sticker_ids),
-         {:ok, attachments} <- attach(refs, ctx.user, guild_id, r.channel_id),
-         :ok <- send_quota(ctx.user, guild_id, attachments) do
-      attrs = %{
-        content: r.content,
-        nonce: r.nonce,
-        reply_to_id: r.reply_to_id,
-        attachments: attachments,
-        stickers: stickers
-      }
-
-      deliver(guild_id, ctx, r.channel_id, attrs, attachments)
+    with {:ok, stickers} <- Kitsulan.Guilds.Stickers.for_message(user.id, r.sticker_ids),
+         {:ok, attachments} <- attach(refs, user, guild_id, r.channel_id),
+         :ok <- send_quota(user, guild_id, attachments) do
+      {:ok,
+       %{
+         content: r.content,
+         nonce: r.nonce,
+         reply_to_id: 0,
+         attachments: attachments,
+         stickers: stickers
+       }}
     end
   end
 

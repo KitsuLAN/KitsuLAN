@@ -879,11 +879,40 @@ defmodule Kitsulan.Messages do
 
   @doc false
   def channel_checks_command(state, viewer, channel_ids) do
-    checks =
-      Map.new(
+    # Архивных постов нет в памяти. Для карточек проверяем права их форумов
+    # одним запросом на пачку. Приватные ветки сюда не попадают.
+    missing =
+      Enum.reject(
         channel_ids,
-        &{&1, Commands.require_channel(state, viewer, &1, [:view_channel, :read_history])}
+        &(Map.has_key?(state.channels, &1) or Map.has_key?(state.threads, &1))
       )
+
+    parents =
+      if missing == [] do
+        %{}
+      else
+        Repo.all(
+          from t in Kitsulan.Threads.Thread,
+            where:
+              t.guild_id == ^state.guild.id and t.id in ^missing and t.archived and
+                t.kind == :public and is_nil(t.deleted_at),
+            select: {t.id, t.parent_id}
+        )
+        |> Map.new()
+      end
+
+    checks =
+      Map.new(channel_ids, fn id ->
+        parent = parents[id]
+
+        target =
+          case state.channels[parent] do
+            %{kind: kind} when kind in [:forum, :media] -> parent
+            _ -> id
+          end
+
+        {id, Commands.require_channel(state, viewer, target, [:view_channel, :read_history])}
+      end)
 
     {:ok, checks, state, []}
   end

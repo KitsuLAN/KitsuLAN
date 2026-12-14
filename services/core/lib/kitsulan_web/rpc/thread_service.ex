@@ -76,7 +76,9 @@ defmodule KitsulanWeb.Rpc.ThreadService do
       locked: r.locked,
       auto_archive_minutes: r.auto_archive_minutes,
       slowmode_ms: r.slowmode_ms,
-      invitable: r.invitable
+      invitable: r.invitable,
+      applied_tags: r.applied_tags && r.applied_tags.ids,
+      pinned: r.pinned
     }
 
     with {:ok, view} <- Threads.update(ctx.user.id, r.thread_id, changes),

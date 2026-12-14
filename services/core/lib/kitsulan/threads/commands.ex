@@ -20,7 +20,7 @@ defmodule Kitsulan.Threads.Commands do
   alias Kitsulan.Guilds.{Permissions, State}
   alias Kitsulan.Messages.{Message, ReadStates, Store, Stream}
   alias Kitsulan.Messages.Commands, as: MessageCommands
-  alias Kitsulan.Threads.{Member, Thread}
+  alias Kitsulan.Threads.{ForumTag, Member, Thread}
 
   # Как у Fluxer (`ThreadConstants`).
   @max_active 1000
@@ -51,7 +51,7 @@ defmodule Kitsulan.Threads.Commands do
 
     with {:ok, parent} <- thread_parent(state, parent_id),
          {:ok, kind} <- new_kind(parent, message_id, Map.get(attrs, :kind)),
-         :ok <- may_create(state, actor, parent_id, kind, message_id),
+         {:ok, tags} <- creation_rules(state, actor, parent, kind, message_id, attrs),
          {:ok, name} <- check_name(attrs.name),
          {:ok, minutes} <- check_duration(Map.get(attrs, :auto_archive_minutes, 0), parent),
          {:ok, slowmode_ms} <- check_slowmode(Map.get(attrs, :slowmode_ms), parent),
@@ -60,7 +60,7 @@ defmodule Kitsulan.Threads.Commands do
          :ok <- creation_slowmode(state, actor, parent) do
       now = DateTime.utc_now()
       id = if message_id == 0, do: Snowflake.next_id(), else: message_id
-      notice? = notice?(kind, parent_id, message_id)
+      notice? = is_nil(parent.forum) and notice?(kind, parent_id, message_id)
 
       thread = %Thread{
         id: id,
@@ -73,6 +73,7 @@ defmodule Kitsulan.Threads.Commands do
         auto_archive_minutes: minutes,
         archived_at: now,
         slowmode_ms: slowmode_ms,
+        applied_tags: tags,
         from_message: message_id != 0,
         inserted_at: now
       }
@@ -115,15 +116,65 @@ defmodule Kitsulan.Threads.Commands do
       state =
         state |> put_in([Access.key!(:threads), id], thread) |> remember_created(actor, parent)
 
-      events =
-        [{:thread_created, thread}] ++
-          source_events(state, touched) ++ notice_events(state, actor, parent_id, notice)
+      case attrs[:starter] do
+        nil ->
+          events =
+            [{:thread_created, thread}] ++
+              source_events(state, touched) ++ notice_events(state, actor, parent_id, notice)
 
-      {:ok, Threads.view(thread, actor), state, events}
+          {:ok, Threads.view(thread, actor), state, events}
+
+        starter ->
+          publish(state, actor, id, starter)
+      end
     end
   end
 
-  # Канал ветки — текстовый или новостной; у ветки веток нет.
+  # Команда :create выполняется в транзакции Guilds.Server вместе с журналом.
+  # Ошибка отправки откатывает и поток, и участника. События уходят после фиксации.
+  defp publish(state, actor, id, starter) do
+    with {:ok, sent, state, events} <- MessageCommands.forum_starter(state, actor, id, starter) do
+      thread = Threads.with_counts!(state.threads[id])
+      state = put_in(state.threads[id], thread)
+      result = Map.put(sent, :view, Threads.view(thread, actor))
+      {:ok, result, state, [{:thread_created, thread} | events]}
+    end
+  end
+
+  defp creation_rules(state, actor, %{forum: nil} = parent, kind, message_id, attrs) do
+    if attrs[:starter] do
+      {:error, Error.invalid("channel_id", "нужен форум или медиаканал")}
+    else
+      with :ok <- may_create(state, actor, parent.id, kind, message_id), do: {:ok, []}
+    end
+  end
+
+  defp creation_rules(state, actor, parent, :public, 0, %{starter: starter, applied_tags: tags}) do
+    required = [:view_channel, :send_messages]
+    needed = if starter.attachments == [], do: required, else: [:attach_files | required]
+    moderator = Permissions.has?(Permissions.in_channel(state, actor, parent.id), :manage_threads)
+
+    with :ok <- MessageCommands.require_channel(state, actor, parent.id, needed),
+         :ok <- check_media(parent.kind, starter.attachments) do
+      ForumTag.resolve(parent.forum.tags, [], tags, parent.forum.require_tag, moderator)
+    end
+  end
+
+  defp creation_rules(_, _, _, _, _, _),
+    do: {:error, Error.invalid("channel_id", "нужен публичный пост с первым сообщением")}
+
+  defp check_media(:media, attachments) do
+    if Enum.any?(
+         attachments,
+         &String.starts_with?(&1["mime"] || "", ["image/", "video/", "audio/"])
+       ),
+       do: :ok,
+       else: {:error, Error.invalid("attachments", "прикрепите изображение, видео или аудио")}
+  end
+
+  defp check_media(_, _), do: :ok
+
+  # Вложенных веток нет.
   defp thread_parent(state, parent_id) do
     cond do
       Map.has_key?(state.threads, parent_id) ->
@@ -134,11 +185,11 @@ defmodule Kitsulan.Threads.Commands do
           nil ->
             {:error, Error.new(:not_found, "канал не найден")}
 
-          %{kind: kind} = parent when kind in [:text, :news] ->
+          %{kind: kind} = parent when kind in [:text, :news, :forum, :media] ->
             {:ok, parent}
 
           _ ->
-            {:error, Error.invalid("channel_id", "ветки — только в текстовом и новостном канале")}
+            {:error, Error.invalid("channel_id", "этот канал не поддерживает ветки")}
         end
     end
   end
@@ -380,6 +431,7 @@ defmodule Kitsulan.Threads.Commands do
     changes = for {key, value} <- changes, value != nil, into: %{}, do: {key, value}
 
     with {:ok, thread} <- visible(state, actor, thread_id),
+         {:ok, changes} <- post_changes(state, actor, thread, changes),
          {:ok, changes} <- check_changes(thread, changes),
          :ok <- may_patch(state, actor, thread, changes),
          :ok <- may_wake(state, thread, changes) do
@@ -395,6 +447,7 @@ defmodule Kitsulan.Threads.Commands do
             else: fields
         end)
 
+      {state, unpinned} = replace_pin(state, thread, changes)
       {state, thread} = set!(state, thread, fields)
 
       notice =
@@ -407,9 +460,57 @@ defmodule Kitsulan.Threads.Commands do
             })
 
       {:ok, Threads.view(thread, actor), state,
-       [{:thread_updated, thread}] ++ notice_events(state, actor, thread.id, notice)}
+       unpinned ++ [{:thread_updated, thread}] ++ notice_events(state, actor, thread.id, notice)}
     end
   end
+
+  defp post_changes(state, actor, thread, changes) do
+    forum = state.channels[thread.parent_id].forum
+    moderator = moderator?(state, actor, thread)
+
+    cond do
+      is_nil(forum) and (Map.has_key?(changes, :applied_tags) or Map.has_key?(changes, :pinned)) ->
+        {:error, Error.invalid("thread_id", "нужен пост форума или медиаканала")}
+
+      Map.has_key?(changes, :pinned) and not moderator ->
+        {:error, Error.new(:permission_denied, "закрепление — модератору веток")}
+
+      changes[:pinned] == true and Map.get(changes, :archived, thread.archived) ->
+        {:error, Error.invalid("pinned", "сначала верните пост из архива")}
+
+      Map.has_key?(changes, :applied_tags) and not moderator and thread.owner_id != actor ->
+        {:error, Error.new(:permission_denied, "теги меняет автор или модератор веток")}
+
+      Map.has_key?(changes, :applied_tags) ->
+        with {:ok, tags} <-
+               ForumTag.resolve(
+                 forum.tags,
+                 thread.applied_tags,
+                 changes.applied_tags,
+                 forum.require_tag,
+                 moderator
+               ),
+             do: {:ok, %{changes | applied_tags: tags}}
+
+      true ->
+        {:ok, changes}
+    end
+  end
+
+  defp replace_pin(state, thread, %{pinned: true}) do
+    case Enum.find_value(state.threads, fn {_, t} ->
+           t.parent_id == thread.parent_id and t.pinned and t
+         end) do
+      nil ->
+        {state, []}
+
+      old ->
+        {state, old} = set!(state, old, pinned: false)
+        {state, [{:thread_updated, old}]}
+    end
+  end
+
+  defp replace_pin(state, _, _), do: {state, []}
 
   # Значения: имя — как при создании, срок — из сроков Fluxer, `invitable` — только у приватной; что не
   # меняется — не изменение.
@@ -488,6 +589,7 @@ defmodule Kitsulan.Threads.Commands do
 
   # Запись ветки и память процесса: активная — в `state.threads`, архивная — вне её.
   defp set!(state, thread, fields) do
+    fields = if fields[:archived], do: Keyword.put(fields, :pinned, false), else: fields
     stored = thread |> Ecto.Changeset.change(fields) |> Repo.update!()
     thread = Threads.with_counts!(%{stored | members: thread.members})
 

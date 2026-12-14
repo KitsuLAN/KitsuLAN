@@ -20,6 +20,7 @@ defmodule KitsulanWeb.AuditTrailTest do
     Kitsulan.Guilds.Commands => [:check_name],
     Kitsulan.Messages.Commands => [
       :communicates,
+      :forum_starter,
       :join_notice,
       :people,
       :releases_channel,

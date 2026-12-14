@@ -112,7 +112,9 @@ defmodule Kitsulan.Messages.Store do
 
     # Сведения `.torrent`-вложения (Р357) уже стали `torrents`: в строку вложения они не идут.
     message = %{message | attachments: Enum.map(message.attachments, &Map.delete(&1, "torrent"))}
-    candidate = Snowflake.next_id()
+
+    # Первое сообщение поста использует id только что созданного потока.
+    candidate = Map.get(fields, :starter_id) || Snowflake.next_id()
     {:ok, nonce} = Ecto.Type.dump(Kitsulan.UInt64, message.nonce)
     {:ok, kind} = Ecto.Type.dump(Message.__schema__(:type, :kind), message.kind)
 

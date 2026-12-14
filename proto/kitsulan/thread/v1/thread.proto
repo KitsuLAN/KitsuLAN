@@ -68,6 +68,8 @@ message Thread {
   fixed64 last_message_id = 18;
   // Своё участие; не задано — не участник.
   ThreadMember self_member = 19;
+  repeated fixed64 applied_tags = 20;
+  bool pinned = 21;
 }
 
 // Как ветка уведомляет участника; не задано — как его канал.
@@ -222,6 +224,10 @@ message RemoveThreadMemberRequest {
 message RemoveThreadMemberResponse {}
 
 // Незаданное поле не меняется.
+message PostTags {
+  repeated fixed64 ids = 1;
+}
+
 message UpdateThreadRequest {
   fixed64 thread_id = 1;
   optional string name = 2;
@@ -233,6 +239,9 @@ message UpdateThreadRequest {
   optional uint32 slowmode_ms = 6;
   // Только у приватной.
   optional bool invitable = 7;
+  // Только у постов. Пустой список снимает все теги.
+  PostTags applied_tags = 8;
+  optional bool pinned = 9;
 }
 
 message UpdateThreadResponse {
