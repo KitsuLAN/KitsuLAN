@@ -754,6 +754,45 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  # Порядок групп не участвует в проверках прав. Сброс общий, в том числе для
+  # ролей, у которых с тех пор убрали выделение.
+  def set_role_hoist_positions(%State{} = state, actor, positions) do
+    with :ok <- require_guild(state, actor, :manage_roles),
+         {:ok, pairs} <- hoist_positions(state, actor, positions) do
+      {:ok, updated} =
+        Repo.transaction(fn ->
+          for {id, position} <- pairs,
+              role = state.roles[id],
+              role.hoist_position != position do
+            role |> Ecto.Changeset.change(hoist_position: position) |> Repo.update!()
+          end
+        end)
+
+      state = Enum.reduce(updated, state, &put_in(&2.roles[&1.id], &1))
+      {:ok, updated, state, Enum.map(updated, &{:role_updated, &1})}
+    end
+  end
+
+  defp hoist_positions(state, _actor, :reset),
+    do: {:ok, for({id, role} <- state.roles, role.hoist_position != nil, do: {id, nil})}
+
+  defp hoist_positions(state, actor, pairs) do
+    with :ok <- check_role_list(state, Enum.map(pairs, &elem(&1, 0))) do
+      cond do
+        Enum.any?(pairs, fn {_, pos} -> pos not in 1..@max_roles end) ->
+          {:error, Error.invalid("hoist_position", "позиция вне диапазона")}
+
+        Enum.any?(pairs, fn {id, _} ->
+          not Permissions.above_role?(state, actor, state.roles[id].position)
+        end) ->
+          {:error, Error.new(:permission_denied, "роль выше вашей высшей роли")}
+
+        true ->
+          {:ok, pairs}
+      end
+    end
+  end
+
   defp check_role_list(state, role_ids) do
     cond do
       Enum.uniq(role_ids) != role_ids ->
@@ -2057,7 +2096,8 @@ defmodule Kitsulan.Guilds.Commands do
       {_key, nil}, acc ->
         {:cont, acc}
 
-      {key, _}, _acc when everyone? and key in [:name, :position, :hoist, :mentionable] ->
+      {key, _}, _acc
+      when everyone? and key in [:name, :position, :hoist, :hoist_position, :mentionable] ->
         {:halt,
          {:error, Error.invalid(Atom.to_string(key), "у @everyone меняются только права и цвет")}}
 
@@ -2071,6 +2111,14 @@ defmodule Kitsulan.Guilds.Commands do
         case within_own(state, actor, mask) do
           :ok -> {:cont, {:ok, [permissions: Permissions.known(mask)] ++ changes}}
           error -> {:halt, error}
+        end
+
+      {:hoist_position, position}, {:ok, changes} ->
+        if position in 0..@max_roles do
+          value = if position == 0, do: nil, else: position
+          {:cont, {:ok, [hoist_position: value] ++ changes}}
+        else
+          {:halt, {:error, Error.invalid("hoist_position", "позиция вне диапазона")}}
         end
 
       {:position, position}, {:ok, changes} ->

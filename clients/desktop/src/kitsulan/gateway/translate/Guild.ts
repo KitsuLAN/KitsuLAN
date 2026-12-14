@@ -237,7 +237,7 @@ export function role(source: Role): GuildRole {
 		name: source.name,
 		color: source.color,
 		position: source.position,
-		hoist_position: null,
+		hoist_position: source.hoistPosition ?? null,
 		permissions: permissions(source.permissions),
 		hoist: source.hoist,
 		mentionable: source.mentionable,

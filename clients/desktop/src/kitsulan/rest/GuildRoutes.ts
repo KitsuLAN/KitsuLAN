@@ -295,7 +295,24 @@ const GUILD_FIELDS = new Set([
 	'webauthn_response',
 	'webauthn_challenge',
 ]);
-const ROLE_FIELDS = new Set(['name', 'color', 'permissions', 'hoist', 'mentionable', 'icon', 'unicode_emoji']);
+
+function hoistPosition(request: BridgeRequest, value: unknown): number {
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 250) {
+		throw invalidField(request, 'hoist_position');
+	}
+	return value;
+}
+
+const ROLE_FIELDS = new Set([
+	'name',
+	'color',
+	'permissions',
+	'hoist',
+	'hoist_position',
+	'mentionable',
+	'icon',
+	'unicode_emoji',
+]);
 
 export const GUILD_ROUTES: ReadonlyArray<Route> = [
 	/**
@@ -436,6 +453,26 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		return role(present(request, response.role, 'роль'));
 	}),
 
+	// До /roles/:role_id — мост выбирает первый подходящий маршрут.
+	route('PATCH', '/guilds/:guild_id/roles/hoist-positions', async (request) => {
+		const body = request.body;
+		if (!Array.isArray(body)) throw invalidField(request, 'roles');
+		const positions = (body as Array<{id?: unknown; hoist_position?: unknown} | null>).map((item) => ({
+			roleId: snowflake(item?.id),
+			hoistPosition: hoistPosition(request, item?.hoist_position),
+		}));
+		const response = await request.api.guild.setRoleHoistPositions(
+			{guildId: guildIdOf(request), positions},
+			{signal: request.signal},
+		);
+		return response.roles.map(role);
+	}),
+
+	route('DELETE', '/guilds/:guild_id/roles/hoist-positions', async (request) => {
+		await request.api.guild.resetRoleHoistPositions({guildId: guildIdOf(request)}, {signal: request.signal});
+		return undefined;
+	}),
+
 	/**
 	 * Правка роли. Значок (Р292): картинка data URL грузится по паспорту ядра `GUILD_ROLE_ICON`,
 	 * `null` — убрать; или Unicode-эмодзи (`unicode_emoji`) — заданное одно убирает другое у ядра.
@@ -455,6 +492,9 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 					...(typeof body.color === 'number' && {color: body.color}),
 					...('permissions' in body && {permissions: corePermissions(body.permissions)}),
 					...(typeof body.hoist === 'boolean' && {hoist: body.hoist}),
+					...('hoist_position' in body && {
+						hoistPosition: body.hoist_position === null ? 0 : hoistPosition(request, body.hoist_position),
+					}),
 					...(typeof body.mentionable === 'boolean' && {mentionable: body.mentionable}),
 					...(icon !== undefined && {iconBlake3: icon}),
 					...('unicode_emoji' in body && {unicodeEmoji: typeof unicodeEmoji === 'string' ? unicodeEmoji : ''}),

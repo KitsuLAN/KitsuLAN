@@ -282,6 +282,100 @@ defmodule KitsulanWeb.GuildManagementTest do
              )
   end
 
+  test "порядок групп не меняет старшинство, проверяется целиком и попадает в журнал",
+       %{conn: conn} = ctx do
+    guild = ctx.guild_id
+
+    set = fn token, pairs ->
+      positions =
+        for {id, pos} <- pairs, do: %G.RoleHoistPosition{role_id: id, hoist_position: pos}
+
+      guild_call(
+        conn,
+        "SetRoleHoistPositions",
+        %G.SetRoleHoistPositionsRequest{guild_id: guild, positions: positions},
+        token
+      )
+    end
+
+    reset = fn token ->
+      guild_call(
+        conn,
+        "ResetRoleHoistPositions",
+        %G.ResetRoleHoistPositionsRequest{guild_id: guild},
+        token
+      )
+    end
+
+    create = fn name ->
+      {:ok, %{role: role}} =
+        guild_call(
+          conn,
+          "CreateRole",
+          %G.CreateRoleRequest{guild_id: guild, name: name},
+          ctx.owner
+        )
+
+      assert is_nil(role.hoist_position)
+      role.role_id
+    end
+
+    high = create.("верх")
+    assert {:error, "permission_denied", _, _} = set.(ctx.user, [{high, 1}])
+    assert {:error, "permission_denied", _, _} = reset.(ctx.user)
+    mod = grant(conn, ctx, "модераторы", [:manage_roles]).role_id
+    low = create.("низ")
+    {:ok, before} = Guilds.state(guild)
+
+    for id <- [mod, high] do
+      assert {:error, "permission_denied", _, _} = set.(ctx.user, [{low, 2}, {id, 1}])
+    end
+
+    for pairs <- [[{guild, 1}], [{low, 1}, {low, 2}], [{low, 0}], [{low, 251}]] do
+      assert {:error, "invalid_argument", _, _} = set.(ctx.owner, pairs)
+    end
+
+    {:ok, unchanged} = Guilds.state(guild)
+    assert unchanged.roles == before.roles
+    assert {:ok, %{roles: [%{hoist_position: 2}]}} = set.(ctx.user, [{low, 2}])
+    assert {:ok, %{roles: []}} = set.(ctx.user, [{low, 2}])
+    assert {:ok, %{roles: [%{hoist_position: 1}]}} = set.(ctx.owner, [{high, 1}])
+    {:ok, after_set} = Guilds.state(guild)
+
+    for {id, role} <- before.roles do
+      assert after_set.roles[id].position == role.position
+      assert after_set.roles[id].permissions == role.permissions
+    end
+
+    {:ok, %{entries: [first, second | _]}} =
+      guild_call(conn, "ListAuditLog", %G.ListAuditLogRequest{guild_id: guild}, ctx.owner)
+
+    for {entry, value} <- [{first, "1"}, {second, "2"}] do
+      assert entry.action == :AUDIT_ACTION_ROLE_UPDATE
+      assert [%{key: "hoist_position", new_json: ^value}] = entry.changes
+    end
+
+    {:ok, %{roles: reset_roles}} = reset.(ctx.user)
+    assert length(reset_roles) == 2
+    assert Enum.all?(reset_roles, &is_nil(&1.hoist_position))
+    assert {:ok, %{roles: []}} = reset.(ctx.owner)
+  end
+
+  test "отдельная позиция роли сохраняется при смене выделения, ноль её сбрасывает",
+       %{conn: conn} = ctx do
+    id = grant(conn, ctx, "группа", []).role_id
+
+    update = fn attrs ->
+      request = struct(%G.UpdateRoleRequest{guild_id: ctx.guild_id, role_id: id}, attrs)
+      guild_call(conn, "UpdateRole", request, ctx.owner)
+    end
+
+    assert {:ok, %{role: %{hoist_position: 5}}} = update.(hoist_position: 5)
+    assert {:ok, %{role: %{hoist_position: 5}}} = update.(hoist: true)
+    assert {:error, "invalid_argument", _, _} = update.(hoist_position: 251)
+    assert {:ok, %{role: %{hoist_position: nil}}} = update.(hoist_position: 0)
+  end
+
   test "перестановка ролей: на свои же места, выше своей — нельзя", %{conn: conn} = ctx do
     role = fn name ->
       request = %G.CreateRoleRequest{guild_id: ctx.guild_id, name: name}

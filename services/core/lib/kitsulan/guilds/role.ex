@@ -10,6 +10,7 @@ defmodule Kitsulan.Guilds.Role do
     field :color, :integer, default: 0
     field :position, :integer, default: 0
     field :permissions, :integer, default: 0
+    field :hoist_position, :integer
     field :hoist, :boolean, default: false
     field :mentionable, :boolean, default: false
 

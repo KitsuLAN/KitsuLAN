@@ -354,6 +354,7 @@ defmodule Kitsulan.Guild.V1.Role do
   field :mentionable, 8, type: :bool
   field :icon_blake3, 9, type: :bytes, json_name: "iconBlake3"
   field :unicode_emoji, 10, type: :string, json_name: "unicodeEmoji"
+  field :hoist_position, 11, proto3_optional: true, type: :uint32, json_name: "hoistPosition"
 end
 
 defmodule Kitsulan.Guild.V1.GuildEmoji do
@@ -1191,6 +1192,7 @@ defmodule Kitsulan.Guild.V1.UpdateRoleRequest do
   field :mentionable, 8, proto3_optional: true, type: :bool
   field :icon_blake3, 9, proto3_optional: true, type: :bytes, json_name: "iconBlake3"
   field :unicode_emoji, 10, proto3_optional: true, type: :string, json_name: "unicodeEmoji"
+  field :hoist_position, 11, proto3_optional: true, type: :uint32, json_name: "hoistPosition"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateRoleResponse do
@@ -1394,6 +1396,53 @@ defmodule Kitsulan.Guild.V1.DeleteGuildStickerResponse do
     full_name: "kitsulan.guild.v1.DeleteGuildStickerResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.RoleHoistPosition do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.RoleHoistPosition",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :role_id, 1, type: :fixed64, json_name: "roleId"
+  field :hoist_position, 2, type: :uint32, json_name: "hoistPosition"
+end
+
+defmodule Kitsulan.Guild.V1.SetRoleHoistPositionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetRoleHoistPositionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :positions, 2, repeated: true, type: Kitsulan.Guild.V1.RoleHoistPosition
+end
+
+defmodule Kitsulan.Guild.V1.SetRoleHoistPositionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetRoleHoistPositionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :roles, 1, repeated: true, type: Kitsulan.Guild.V1.Role
+end
+
+defmodule Kitsulan.Guild.V1.ResetRoleHoistPositionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ResetRoleHoistPositionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.ResetRoleHoistPositionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ResetRoleHoistPositionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :roles, 1, repeated: true, type: Kitsulan.Guild.V1.Role
 end
 
 defmodule Kitsulan.Guild.V1.ReorderRolesRequest do

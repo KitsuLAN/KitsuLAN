@@ -335,6 +335,8 @@ message Role {
   // анимации) или Unicode-эмодзи; одно из двух, пусто — нет.
   bytes icon_blake3 = 9;
   string unicode_emoji = 10;
+  // Порядок групп участников, независимо от прав. Если не задан, используем position.
+  optional uint32 hoist_position = 11;
 }
 
 // Свой эмодзи сообщества (Р292). Им пользуется в любом канале и в личных
@@ -501,6 +503,14 @@ service GuildService {
   }
   // Переставить роли одной записью.
   rpc ReorderRoles(ReorderRolesRequest) returns (ReorderRolesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Порядок групп в списке участников. Обе команды требуют manage_roles.
+  rpc SetRoleHoistPositions(SetRoleHoistPositionsRequest) returns (SetRoleHoistPositionsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc ResetRoleHoistPositions(ResetRoleHoistPositionsRequest) returns (ResetRoleHoistPositionsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
@@ -1166,6 +1176,8 @@ message UpdateRoleRequest {
   // заданное одно убирает другое, пусто — убрать.
   optional bytes icon_blake3 = 9;
   optional string unicode_emoji = 10;
+  // 0 сбрасывает отдельный порядок этой роли.
+  optional uint32 hoist_position = 11;
 }
 
 message UpdateRoleResponse {
@@ -1269,6 +1281,31 @@ message DeleteGuildStickerRequest {
 }
 
 message DeleteGuildStickerResponse {}
+
+message RoleHoistPosition {
+  fixed64 role_id = 1;
+  // 1–250, больше — выше.
+  uint32 hoist_position = 2;
+}
+
+message SetRoleHoistPositionsRequest {
+  fixed64 guild_id = 1;
+  // Только роли ниже своей высшей (владелец — любые, кроме @everyone).
+  repeated RoleHoistPosition positions = 2;
+}
+
+message SetRoleHoistPositionsResponse {
+  repeated Role roles = 1;
+}
+
+message ResetRoleHoistPositionsRequest {
+  // Сброс всех групп к обычному порядку ролей.
+  fixed64 guild_id = 1;
+}
+
+message ResetRoleHoistPositionsResponse {
+  repeated Role roles = 1;
+}
 
 // Нужно право `manage_roles`. `role_ids` — новый порядок перечисленных ролей
 // снизу вверх; они занимают те же места, что занимали. Неперечисленные (выше
