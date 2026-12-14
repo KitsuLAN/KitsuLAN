@@ -131,6 +131,38 @@ defmodule KitsulanWeb.GatewayMemberListTest do
 
   # --- Тесты ---
 
+  test "участник с двумя ролями переходит в верхнюю группу при перестановке и сбросе",
+       %{conn: conn, port: port} = ctx do
+    high = hoisted_role(conn, ctx, "Совет")
+    low = hoisted_role(conn, ctx, "Стража")
+    update_member(conn, ctx, ctx.user_id, replace_roles: true, role_ids: [high, low])
+    {_fox, _, _} = sync(port, ctx.user)
+    {owner, _, _} = sync(port, ctx.owner)
+    owner = subscribe(owner, ctx, ctx.public, [{0, 99}])
+
+    check_group = fn client, role ->
+      {client, %{syncs: [window]}} = update(client)
+      assert [{:group, {:role, ^role}, 1}, "fox" | _] = rows(window)
+      client
+    end
+
+    owner = check_group.(owner, high)
+
+    set = %G.SetRoleHoistPositionsRequest{
+      guild_id: ctx.guild_id,
+      positions: [
+        %G.RoleHoistPosition{role_id: low, hoist_position: 2},
+        %G.RoleHoistPosition{role_id: high, hoist_position: 1}
+      ]
+    }
+
+    {:ok, _} = guild_call(conn, "SetRoleHoistPositions", set, ctx.owner)
+    owner = check_group.(owner, low)
+    reset = %G.ResetRoleHoistPositionsRequest{guild_id: ctx.guild_id}
+    {:ok, _} = guild_call(conn, "ResetRoleHoistPositions", reset, ctx.owner)
+    check_group.(owner, high)
+  end
+
   test "группы: поднятые роли по позиции (только в сети), «в сети», «не в сети»; имя без регистра",
        %{conn: conn, port: port} = ctx do
     people = crowd(conn, ctx)

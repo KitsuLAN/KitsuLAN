@@ -208,6 +208,9 @@ defmodule Kitsulan.Guilds do
   def reorder_channels(guild_id, actor, placements),
     do: run_structure(guild_id, {Commands, :reorder_channels, [actor, placements]})
 
+  def set_role_hoist_positions(guild_id, actor, positions),
+    do: run_structure(guild_id, {Commands, :set_role_hoist_positions, [actor, positions]})
+
   def reorder_roles(guild_id, actor, role_ids),
     do: run_structure(guild_id, {Commands, :reorder_roles, [actor, role_ids]})
 

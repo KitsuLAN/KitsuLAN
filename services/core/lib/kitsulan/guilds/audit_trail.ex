@@ -43,6 +43,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {Commands, :update_role} => :role_update,
     {Commands, :delete_role} => :role_delete,
     {Commands, :reorder_roles} => :role_positions,
+    {Commands, :set_role_hoist_positions} => :role_positions,
     # Участники
     {Commands, :update_member} => :member_update,
     {Commands, :kick_member} => :member_kick,
@@ -131,7 +132,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
   @channel_fields ~w(name kind parent_id position topic nsfw slowmode_ms user_limit bitrate e2ee public_archive
                      voice_node_id default_auto_archive_minutes default_thread_slowmode_ms content_warning
                      content_warning_text voice_connection_limit)a
-  @role_fields ~w(name color position permissions hoist mentionable icon_blake3 unicode_emoji)a
+  @role_fields ~w(name color position permissions hoist hoist_position mentionable icon_blake3 unicode_emoji)a
   @member_fields ~w(nickname voice_mute voice_deaf timeout_until_ms)a
   @emoji_fields ~w(name animated creator_id)a
   @sticker_fields ~w(name description tags animated creator_id)a
@@ -290,12 +291,10 @@ defmodule Kitsulan.Guilds.AuditTrail do
 
   defp entries(:role_positions, %{args: [actor | _]} = ctx) do
     for {id, new} <- ctx.new.roles,
-        Map.has_key?(ctx.old.roles, id) and ctx.old.roles[id].position != new.position,
-        do:
-          {rpc(actor),
-           role_entry("role.update", new, %{
-             "position" => [ctx.old.roles[id].position, new.position]
-           })}
+        old = ctx.old.roles[id],
+        changes = diff(old, new, [:position, :hoist_position]),
+        changes != %{},
+        do: {rpc(actor), role_entry("role.update", new, changes)}
   end
 
   defp entries(:member_update, %{args: [actor, user_id, attrs]} = ctx) do

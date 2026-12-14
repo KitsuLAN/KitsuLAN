@@ -403,7 +403,7 @@ defmodule Kitsulan.Guilds.MemberList do
   # Поднятые роли сверху вниз: {role_id, позиция}. @everyone не поднимается.
   defp hoisted(%State{guild: guild, roles: roles}) do
     for {id, role} <- roles, role.hoist, id != guild.id do
-      {id, role.position}
+      {id, role.hoist_position || role.position}
     end
     |> Enum.sort_by(fn {id, position} -> {-position, id} end)
   end

@@ -566,6 +566,8 @@ const GuildRolesTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 		if (!guild) return;
 		try {
 			await GuildCommands.resetRoleHoistOrder(guild.id);
+			// KitsuLAN: несохранённое перетаскивание не должно перекрывать сброс.
+			setPendingHoistOrder(null);
 			ToastCommands.createToast({type: 'success', children: <Trans>Hoist order reset to default</Trans>});
 		} catch (_error) {
 			showGenericErrorModal({

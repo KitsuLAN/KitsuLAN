@@ -218,7 +218,6 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = observer(
 					>
 						<Trans>Create role</Trans>
 					</Button>
-					{/* KitsuLAN: отдельного порядка выделенных ролей у ядра нет (Capabilities.roleHoistOrder). */}
 					{KitsulanCapabilities.roleHoistOrder && hoistedRoles.length > 0 && canManageRoles && (
 						<Button
 							variant="secondary"

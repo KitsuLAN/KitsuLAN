@@ -41,6 +41,12 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "CreateRole", V1.CreateRoleRequest, V1.CreateRoleResponse, idempotency_key: true
   rpc "UpdateRole", V1.UpdateRoleRequest, V1.UpdateRoleResponse
   rpc "DeleteRole", V1.DeleteRoleRequest, V1.DeleteRoleResponse
+  rpc "SetRoleHoistPositions", V1.SetRoleHoistPositionsRequest, V1.SetRoleHoistPositionsResponse
+
+  rpc "ResetRoleHoistPositions",
+      V1.ResetRoleHoistPositionsRequest,
+      V1.ResetRoleHoistPositionsResponse
+
   rpc "ReorderRoles", V1.ReorderRolesRequest, V1.ReorderRolesResponse
 
   rpc "ListGuildEmojis", V1.ListGuildEmojisRequest, V1.ListGuildEmojisResponse
@@ -340,6 +346,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       color: r.color,
       position: r.position,
       hoist: r.hoist,
+      hoist_position: r.hoist_position,
       mentionable: r.mentionable,
       icon_blake3: r.icon_blake3,
       unicode_emoji: r.unicode_emoji
@@ -353,6 +360,20 @@ defmodule KitsulanWeb.Rpc.GuildService do
   def delete_role(%V1.DeleteRoleRequest{} = r, ctx) do
     with {:ok, _} <- Guilds.delete_role(r.guild_id, ctx.user.id, r.role_id),
          do: {:ok, %V1.DeleteRoleResponse{}}
+  end
+
+  def set_role_hoist_positions(%V1.SetRoleHoistPositionsRequest{} = r, ctx) do
+    positions = Enum.map(r.positions, &{&1.role_id, &1.hoist_position})
+
+    with {:ok, roles} <- Guilds.set_role_hoist_positions(r.guild_id, ctx.user.id, positions) do
+      {:ok, %V1.SetRoleHoistPositionsResponse{roles: Enum.map(roles, &Proto.role/1)}}
+    end
+  end
+
+  def reset_role_hoist_positions(%V1.ResetRoleHoistPositionsRequest{} = r, ctx) do
+    with {:ok, roles} <- Guilds.set_role_hoist_positions(r.guild_id, ctx.user.id, :reset) do
+      {:ok, %V1.ResetRoleHoistPositionsResponse{roles: Enum.map(roles, &Proto.role/1)}}
+    end
   end
 
   def reorder_roles(%V1.ReorderRolesRequest{} = r, ctx) do

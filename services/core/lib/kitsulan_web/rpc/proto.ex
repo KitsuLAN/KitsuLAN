@@ -424,6 +424,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       position: role.position,
       permissions: role.permissions,
       hoist: role.hoist,
+      hoist_position: role.hoist_position,
       mentionable: role.mentionable,
       icon_blake3: role.icon_blake3 || "",
       unicode_emoji: role.unicode_emoji || ""
