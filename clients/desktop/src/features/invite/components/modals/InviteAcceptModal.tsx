@@ -179,13 +179,15 @@ export const InviteAcceptModal = observer(function InviteAcceptModal({code, targ
 	const handleAccept = useCallback(async () => {
 		setIsAccepting(true);
 		try {
-			await InviteCommands.acceptAndTransitionToChannel(code, i18n, target);
+			await InviteCommands.acceptAndTransitionToChannel(
+				code, i18n, target, primaryActionType === GuildInvitePrimaryAction.OpenVisit,
+			);
 			ModalCommands.pop();
 		} catch (error) {
 			logger.error(' Failed to accept invite:', error);
 			setIsAccepting(false);
 		}
-	}, [code, i18n, target]);
+	}, [code, i18n, target, primaryActionType]);
 	const reportableGuild =
 		KitsulanCapabilities.reports &&
 		invite != null &&

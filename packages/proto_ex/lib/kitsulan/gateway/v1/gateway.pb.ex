@@ -487,13 +487,40 @@ defmodule Kitsulan.Gateway.V1.HeartbeatAck do
     syntax: :proto3
 end
 
-defmodule Kitsulan.Gateway.V1.GuildSnapshot do
+defmodule Kitsulan.Gateway.V1.VisitEvent do
   @moduledoc """
   Гильдия на момент снимка — в `GuildCreated` (вступил, создал): структура,
   без участников и присутствия (Р21). Участников клиент берёт
   `RequestMembers` или лентой участников для открытой гильдии.
   """
 
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.VisitEvent",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :kind, 0
+
+  field :opened, 1, type: Kitsulan.Gateway.V1.GuildCreated, oneof: 0
+  field :ended, 2, type: Kitsulan.Gateway.V1.GuildDeleted, oneof: 0
+
+  field :message_created, 3,
+    type: Kitsulan.Gateway.V1.MessageCreated,
+    json_name: "messageCreated",
+    oneof: 0
+
+  field :message_updated, 4,
+    type: Kitsulan.Gateway.V1.MessageUpdated,
+    json_name: "messageUpdated",
+    oneof: 0
+
+  field :messages_deleted, 5,
+    type: Kitsulan.Gateway.V1.MessagesDeleted,
+    json_name: "messagesDeleted",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.GuildSnapshot do
   use Protobuf,
     full_name: "kitsulan.gateway.v1.GuildSnapshot",
     protoc_gen_elixir_version: "0.17.1",
@@ -590,6 +617,7 @@ defmodule Kitsulan.Gateway.V1.Synced do
     json_name: "instanceHealth"
 
   field :passkeys, 20, repeated: true, type: Kitsulan.Identity.V1.Credential
+  field :visit, 21, type: Kitsulan.Gateway.V1.GuildSnapshot
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -965,6 +993,8 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.ChannelHeads,
     json_name: "channelHeads",
     oneof: 0
+
+  field :visit_event, 55, type: Kitsulan.Gateway.V1.VisitEvent, json_name: "visitEvent", oneof: 0
 end
 
 defmodule Kitsulan.Gateway.V1.ChannelHeads do

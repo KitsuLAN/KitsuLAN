@@ -55,7 +55,7 @@ defmodule Kitsulan.Guilds.Expiry do
       )
       |> Enum.reject(fn {_guild_id, user_id} -> Kitsulan.Presence.connected?(user_id) end)
 
-    timeouts +
+    Kitsulan.Guilds.Visit.sweep() + timeouts +
       Enum.count(bans, fn {guild_id, user_id} ->
         safely(guild_id, {Commands, :expire_ban, [user_id]}, "бан #{user_id}")
       end) +

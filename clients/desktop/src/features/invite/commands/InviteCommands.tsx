@@ -227,6 +227,7 @@ export async function acceptAndTransitionToChannel(
 	code: string,
 	i18n: I18n,
 	target: InstanceHTTPTarget,
+	previewOnly = false,
 ): Promise<void> {
 	let invite: Invite | null = null;
 	try {
@@ -258,21 +259,17 @@ export async function acceptAndTransitionToChannel(
 			NavigationCommands.selectChannel(guildId, targetChannelId);
 			return;
 		}
-		if (invite.guild.visits_enabled === true || Guilds.getGuild(guildId)?.visiting === true) {
+		if (previewOnly || invite.guild.visits_enabled === true || Guilds.getGuild(guildId)?.visiting === true) {
 			logger.debug(`Visiting guild ${guildId} through invite ${code}`);
-			const visit = await instanceRequest<GuildVisitStartResponse>({
+			const visit = await instanceRequest<GuildVisitStartResponse & {channel_id?: string}>({
 				method: 'POST',
 				path: Endpoints.INVITE_VISIT(code),
 				target,
 				body: {},
-			}).catch((visitError: unknown) => {
-				if (failureCode(visitError) === APIErrorCodes.GUILD_VISITS_DISABLED) return null;
-				throw visitError;
 			});
-			if (visit !== null) {
-				await openGuildWhenAvailable(visit.body.guild_id, targetChannelId);
-				return;
-			}
+			// KitsuLAN: отказ в просмотре не означает согласия вступить.
+			await openGuildWhenAvailable(visit.body.guild_id, visit.body.channel_id ?? targetChannelId);
+			return;
 		}
 		logger.debug(`User not in guild ${guildId}, accepting invite ${code}`);
 		await accept(code, target);
@@ -288,7 +285,7 @@ export async function acceptAndTransitionToChannel(
 		const errorCode = failureCode(error);
 		logger.error(`Failed to accept invite and transition for code ${code}:`, error);
 		removeInviteIfMissing(code, target, responseErr, errorCode);
-		if (!promptForAccountTier(error, () => void acceptAndTransitionToChannel(code, i18n, target))) {
+		if (!promptForAccountTier(error, () => void acceptAndTransitionToChannel(code, i18n, target, previewOnly))) {
 			showGuildInviteAcceptFailure(invite, error);
 		}
 		throw error;

@@ -122,6 +122,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		// Пауза инвайтов (Р44) — у Fluxer и функция гильдии, и выключенная операция; предел битрейта
 		// голоса — тоже функция гильдии у Fluxer, у KitsuLAN он от инстанса (Р261, Д8).
 		features: [
+			...(guild.visitsEnabled ? [GuildFeatures.VISITS_ENABLED] : []),
 			...(guild.invitesPaused ? [GuildFeatures.INVITES_DISABLED] : []),
 			GuildFeatures.BANNER,
 			GuildFeatures.INVITE_SPLASH,
@@ -340,6 +341,7 @@ export function guildReadyData(snapshot: GuildParts, self: User | undefined): Gu
 	return {
 		id: id(guild.guildId),
 		properties: guildProperties(guild),
+		...(guild.visiting && {visiting: true}),
 		channels: guildChannels(snapshot.channels, snapshot.channelStates),
 		roles: snapshot.roles.map(role),
 		emojis: snapshot.emojis.map(guildEmoji),

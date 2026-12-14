@@ -238,6 +238,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       owner_id: guild.owner_id,
       default_notification_level:
         Map.fetch!(@notification_levels, guild.default_notification_level),
+      visits_enabled: guild.visits_enabled,
       invites_paused: guild.invites_paused,
       join_from_home: guild.join_from_home,
       heir_ids: guild.heir_ids,
@@ -457,6 +458,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       max_uses: invite.max_uses,
       uses: invite.uses,
       created_at_ms: to_ms(invite.inserted_at),
+      allow_visit: invite.allow_visit,
       temporary: invite.temporary
     }
   end

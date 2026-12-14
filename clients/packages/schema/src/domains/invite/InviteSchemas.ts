@@ -101,6 +101,7 @@ interface InviteBase {
 }
 
 export interface GuildInvite extends InviteBase {
+	readonly allow_visit?: boolean;
 	readonly type: typeof InviteTypes.GUILD;
 	readonly guild: Guild & {readonly visits_enabled?: boolean};
 	readonly channel: Channel;

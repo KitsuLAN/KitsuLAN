@@ -459,6 +459,8 @@ impl<S: Store> Model<S> {
                     sync
                 })
                 .collect(),
+            // Визит не сохраняем как членство. При каждом входе его проверяет сервер.
+            visit: synced.visit,
             channel_states: synced.channel_states,
             read_states: synced.read_states,
             users: self.values(USERS),

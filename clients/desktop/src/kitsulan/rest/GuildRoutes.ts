@@ -167,6 +167,7 @@ function defaultLevel(request: BridgeRequest, value: unknown): NotificationLevel
  * (Р289). Баннер, заставку, свой адрес и битрейт голоса мост выставляет сам — их в наборе пропустить.
  */
 const DERIVED_FEATURES: ReadonlySet<string> = new Set([
+	GuildFeatures.VISITS_ENABLED,
 	GuildFeatures.BANNER,
 	GuildFeatures.INVITE_SPLASH,
 	// Свой адрес — у каждого сообщества (Р364); сам адрес — `PATCH /guilds/:id/vanity-url`.

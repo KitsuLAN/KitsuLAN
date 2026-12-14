@@ -434,7 +434,17 @@ defmodule Kitsulan.Guilds do
   # Команды по коду инвайта — данными (Р343): так их видит и журнал действий (Р363).
   def get_invite(code), do: by_invite(code, {Commands, :preview, [code]})
   def join_by_invite(actor, code), do: by_invite(code, {Commands, :join_by_invite, [actor, code]})
-  def revoke_invite(actor, code), do: by_invite(code, {Commands, :revoke_invite, [actor, code]})
+
+  def revoke_invite(actor, code) do
+    with id when is_integer(id) <- invite_guild_id(code),
+         {:ok, _} = result <- run(id, {Commands, :revoke_invite, [actor, code]}) do
+      Kitsulan.Guilds.Visit.notify(id)
+      result
+    else
+      nil -> {:error, Error.new(:not_found, "инвайт недействителен")}
+      error -> error
+    end
+  end
 
   @doc "Регистрация по инвайту гильдии (Р28); `account_multi` — из `Kitsulan.Registration`."
   def register_with_invite(code, account_multi),

@@ -339,6 +339,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const target = channelTarget(request);
 		const response = await request.api.message.getHistory(
 			{
+				visiting: target.gateway.translateContext().guild(target.guildId)?.visiting === true,
 				channelId: target.channelId,
 				anchor: anchor((key) => request.query.get(key)),
 				limit: positive(request.query.get('limit')),
