@@ -11,7 +11,7 @@ import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {ChannelFlags, ThreadMemberFlags} from '@fluxer/constants/src/ThreadConstants';
-import {ArchivedScope, type Thread, ThreadKind, ThreadNotify} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
+import {ArchivedScope, type Thread, ThreadKind, ThreadNotify, ThreadSearchSort} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 
 /** Тело запроса Fluxer — объект; иное — пустой. */
 const bodyOf = (request: BridgeRequest): Record<string, unknown> =>
@@ -314,10 +314,16 @@ export const THREAD_ROUTES: ReadonlyArray<Route> = [
 	/** Ветки канала по имени: страница Fluxer — `limit` и `offset`, `archived` — только архивные или нет. */
 	route('GET', '/channels/:channel_id/threads/search', async (request) => {
 		const archived = request.query.get('archived');
+		const sortBy = request.query.get('sort_by');
+		const sort = sortBy === 'creation_time' ? ThreadSearchSort.CREATION_TIME
+			: sortBy === 'last_message_time' ? ThreadSearchSort.LAST_MESSAGE_TIME : ThreadSearchSort.UNSPECIFIED;
 		const response = await request.api.thread.searchThreads(
 			{
 				channelId: snowflake(request.params.channel_id),
 				name: request.query.get('name') ?? '',
+				tags: idsOf(request, request.query.getAll('tag'), 'tag'),
+				matchAll: request.query.get('tag_setting') === 'match_all',
+				sort,
 				archived: archived === 'true' ? true : archived === 'false' ? false : undefined,
 				limit: Number(request.query.get('limit') ?? 0) || 0,
 				offset: Number(request.query.get('offset') ?? 0) || 0,

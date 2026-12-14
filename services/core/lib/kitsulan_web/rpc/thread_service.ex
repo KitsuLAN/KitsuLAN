@@ -28,6 +28,7 @@ defmodule KitsulanWeb.Rpc.ThreadService do
       V1.UpdateThreadMemberSettingsResponse,
       limit: :changes
 
+  rpc "GetForumUnreads", V1.GetForumUnreadsRequest, V1.GetForumUnreadsResponse
   rpc "SearchThreads", V1.SearchThreadsRequest, V1.SearchThreadsResponse
 
   def create_thread(%V1.CreateThreadRequest{} = r, ctx) do
@@ -126,9 +127,26 @@ defmodule KitsulanWeb.Rpc.ThreadService do
          do: {:ok, %V1.UpdateThreadMemberSettingsResponse{member: Proto.thread_member(member)}}
   end
 
+  def get_forum_unreads(%V1.GetForumUnreadsRequest{} = r, ctx) do
+    cursors = Enum.map(r.threads, &{&1.thread_id, &1.ack_message_id})
+
+    with {:ok, counts} <- Threads.forum_unreads(ctx.user.id, r.channel_id, cursors) do
+      threads = for {id, count} <- counts, do: %V1.ForumUnread{thread_id: id, count: count}
+      {:ok, %V1.GetForumUnreadsResponse{threads: threads}}
+    end
+  end
+
   def search_threads(%V1.SearchThreadsRequest{} = r, ctx) do
     with {:ok, page} <-
-           Threads.search(ctx.user.id, r.channel_id, r.name, r.archived, r.limit, r.offset) do
+           Threads.search(ctx.user.id, r.channel_id, %{
+             name: r.name,
+             archived: r.archived,
+             limit: r.limit,
+             offset: r.offset,
+             tags: r.tags,
+             match_all: r.match_all,
+             sort: sort(r.sort)
+           }) do
       {:ok,
        %V1.SearchThreadsResponse{
          threads: Enum.map(page.threads, &Proto.thread/1),
@@ -137,6 +155,10 @@ defmodule KitsulanWeb.Rpc.ThreadService do
        }}
     end
   end
+
+  defp sort(:THREAD_SEARCH_SORT_CREATION_TIME), do: :creation
+  defp sort(:THREAD_SEARCH_SORT_LAST_MESSAGE_TIME), do: :activity
+  defp sort(_), do: :relevance
 
   defp notify(:THREAD_NOTIFY_ALL), do: :all
   defp notify(:THREAD_NOTIFY_MENTIONS), do: :mentions

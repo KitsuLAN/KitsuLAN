@@ -55,6 +55,7 @@ const FORUM_UNREADS_WINDOW_MS = 5000;
 const FORUM_UNREADS_REPLY_TIMEOUT_MS = 15000;
 
 interface QueuedAck {
+	activity: string;
 	guildId: string;
 	forumId: string;
 	ackMessageId: string;
@@ -65,14 +66,14 @@ interface PostUnread {
 	ackMessageId: string;
 }
 
-function postAckMessageId(postId: string): string | null {
-	return ReadStates.getIfExists(postId)?.ackMessageId ?? null;
+function postAckMessageId(postId: string): string {
+	return ReadStates.getIfExists(postId)?.ackMessageId ?? '0';
 }
 
 class ForumReadState {
 	private readonly snapshots = observable.map<string, string>();
 	private readonly postUnreads = observable.map<string, PostUnread>();
-	private readonly sentAcks = new Map<string, string>();
+	private readonly sentAcks = new Map<string, QueuedAck>();
 	private readonly awaiting = new Map<string, number>();
 	private readonly queue = new Map<string, QueuedAck>();
 	private sendTimes: Array<number> = [];
@@ -94,14 +95,21 @@ class ForumReadState {
 		);
 	}
 
-	requestPostUnreads(guildId: string, forumId: string, postIds: ReadonlyArray<string>): void {
+	requestPostUnreads(guildId: string, forumId: string, posts: ReadonlyArray<Channel>): void {
 		this.expireAwaiting();
-		for (const postId of postIds) {
-			if (ThreadMemberships.isMember(postId)) continue;
+		for (const post of posts) {
+			const postId = post.id;
+			if (ThreadMemberships.isMember(postId) || post.messageCount === 0) {
+				this.queue.delete(postId);
+				this.sentAcks.delete(postId);
+				this.postUnreads.delete(postId);
+				continue;
+			}
 			const ackMessageId = postAckMessageId(postId);
-			if (!ackMessageId || this.sentAcks.get(postId) === ackMessageId) continue;
-			if (this.queue.get(postId)?.ackMessageId === ackMessageId) continue;
-			this.queue.set(postId, {guildId, forumId, ackMessageId});
+			const activity = post.lastMessageId + '/' + post.messageCount;
+			const known = this.queue.get(postId) ?? this.sentAcks.get(postId);
+			if (known?.ackMessageId === ackMessageId && known.activity === activity) continue;
+			this.queue.set(postId, {guildId, forumId, ackMessageId, activity});
 		}
 		this.drain();
 	}
@@ -139,9 +147,9 @@ class ForumReadState {
 				}
 			}
 			for (const entry of threads) {
+				this.sentAcks.set(entry.thread_id, this.queue.get(entry.thread_id)!);
 				this.queue.delete(entry.thread_id);
 				this.awaiting.set(entry.thread_id, now);
-				this.sentAcks.set(entry.thread_id, entry.ack_message_id);
 			}
 			this.sendTimes.push(now);
 			socket.requestForumUnreads({guild_id: head.guildId, channel_id: head.forumId, threads});
@@ -158,6 +166,7 @@ class ForumReadState {
 
 	handleGatewayReady(): void {
 		this.resetRequests();
+		this.postUnreads.clear();
 	}
 
 	reset(): void {
@@ -175,7 +184,7 @@ class ForumReadState {
 	handleForumUnreads(data: ForumUnreadsPayload): void {
 		for (const entry of data.threads) {
 			this.awaiting.delete(entry.thread_id);
-			const ackMessageId = this.sentAcks.get(entry.thread_id);
+			const ackMessageId = this.sentAcks.get(entry.thread_id)?.ackMessageId;
 			if (entry.count && ackMessageId && ackMessageId === postAckMessageId(entry.thread_id)) {
 				this.postUnreads.set(entry.thread_id, {count: entry.count, ackMessageId});
 			} else {
@@ -193,13 +202,13 @@ class ForumReadState {
 
 	beginViewing(forumId: string): void {
 		if (this.snapshots.has(forumId)) return;
-		this.resetRequests();
 		const state = ReadStates.get(forumId);
 		this.snapshots.set(forumId, state.ackMessageId ?? SnowflakeUtils.fromTimestamp(state.ackTimestamp));
 	}
 
 	endViewing(forumId: string): void {
 		this.snapshots.delete(forumId);
+		this.resetRequests();
 	}
 
 	getSnapshot(forumId: string): string | undefined {

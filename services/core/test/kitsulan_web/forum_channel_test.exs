@@ -63,6 +63,124 @@ defmodule KitsulanWeb.ForumChannelTest do
     )
   end
 
+  defp search(ctx, channel, opts) do
+    req = struct!(%T.SearchThreadsRequest{channel_id: channel}, opts)
+    call(ctx.conn, @threads, "SearchThreads", req, token: ctx.user)
+  end
+
+  test "поиск по заголовку, любой или все теги, порядок и страницы архива", ctx do
+    tags = %G.ForumTags{tags: [%G.ForumTag{name: "Рейд"}, %G.ForumTag{name: "Вечер"}]}
+
+    {:ok, %{channel: c}} =
+      create(ctx, @forum, forum: %G.ForumSettings{tag_change: {:available_tags, tags}})
+
+    [x, y] = tags(c)
+
+    {:ok, %{thread: a}} =
+      publish_post(ctx, c.channel_id, name: "Группа 100%", applied_tags: [x.id])
+
+    {:ok, %{thread: b}} =
+      publish_post(ctx, c.channel_id, name: "Ищем группу", applied_tags: [x.id, y.id])
+
+    {:ok, %{thread: other}} = publish_post(ctx, c.channel_id, name: "Группа 1000")
+    say(ctx.conn, ctx.owner, a.thread_id, "новый ответ")
+    for t <- [a, b], do: assert({:ok, _} = patch_post(ctx, t.thread_id, archived: true))
+    filter = [archived: true, name: "ГРУП", tags: [x.id, y.id], limit: 1]
+
+    {:ok, page} =
+      search(ctx, c.channel_id, [sort: :THREAD_SEARCH_SORT_LAST_MESSAGE_TIME] ++ filter)
+
+    assert page.total == 2 and page.has_more and hd(page.threads).thread_id == a.thread_id
+    {:ok, page} = search(ctx, c.channel_id, [sort: :THREAD_SEARCH_SORT_CREATION_TIME] ++ filter)
+    assert hd(page.threads).thread_id == b.thread_id
+
+    {:ok, page} =
+      search(ctx, c.channel_id, [offset: 1, sort: :THREAD_SEARCH_SORT_CREATION_TIME] ++ filter)
+
+    refute page.has_more
+    assert hd(page.threads).thread_id == a.thread_id
+    {:ok, page} = search(ctx, c.channel_id, [match_all: true] ++ filter)
+    assert page.total == 1 and hd(page.threads).thread_id == b.thread_id
+    {:ok, page} = search(ctx, c.channel_id, name: "100%")
+    assert page.total == 1 and hd(page.threads).thread_id == a.thread_id
+    {:ok, page} = search(ctx, c.channel_id, archived: false)
+    assert page.total == 1 and hd(page.threads).thread_id == other.thread_id
+
+    assert {:error, "invalid_argument", _, _} =
+             search(ctx, c.channel_id, tags: Enum.to_list(1..21))
+  end
+
+  defp unreads(ctx, channel, marks) do
+    threads = for {id, ack} <- marks, do: %T.ForumCursor{thread_id: id, ack_message_id: ack}
+
+    call(
+      ctx.conn,
+      @threads,
+      "GetForumUnreads",
+      %T.GetForumUnreadsRequest{channel_id: channel, threads: threads},
+      token: ctx.owner
+    )
+  end
+
+  test "отметки форума и поста независимы, ответы без вступления видны и в архиве", ctx do
+    {:ok, %{channel: c}} = create(ctx, @forum, [])
+    {:ok, %{channel: other}} = create(ctx, @forum, [])
+    {:ok, %{thread: a}} = publish_post(ctx, c.channel_id, [])
+    {:ok, %{thread: b}} = publish_post(ctx, other.channel_id, [])
+    id = a.thread_id
+    {client, synced, _} = sync(ctx.port, ctx.owner)
+
+    assert Enum.find(synced.channel_states, &(&1.channel_id == c.channel_id)).last_message_id ==
+             id
+
+    assert Enum.find(synced.read_states, &(&1.channel_id == c.channel_id)).unread_count == 1
+    Client.close(client)
+
+    for channel <- [c.channel_id, id] do
+      assert {:ok, _} =
+               call(
+                 ctx.conn,
+                 @messages,
+                 "AckRead",
+                 %M.AckReadRequest{channel_id: channel, message_id: id},
+                 token: ctx.owner
+               )
+    end
+
+    reply = say(ctx.conn, ctx.user, id, "ответ")
+
+    assert {:ok, %{threads: [%{thread_id: ^id, count: 1}]}} =
+             unreads(ctx, c.channel_id, [{id, 0}, {b.thread_id, 0}])
+
+    assert {:ok, %{threads: [%{count: 0}]}} =
+             unreads(ctx, c.channel_id, [{id, reply.message.message_id}])
+
+    {:ok, _} = patch_post(ctx, id, archived: true)
+    assert {:ok, %{threads: [%{count: 1}]}} = unreads(ctx, c.channel_id, [{id, id}])
+
+    assert {:error, "invalid_argument", _, _} =
+             unreads(ctx, c.channel_id, List.duplicate({id, id}, 41))
+
+    {client, synced, _} = sync(ctx.port, ctx.owner)
+    mark = Enum.find(synced.read_states, &(&1.channel_id == c.channel_id))
+    assert mark.last_read_message_id == id and mark.unread_count == 0
+    Client.close(client)
+  end
+
+  test "поиск и счётчики требуют права читать историю медиаканала", ctx do
+    overwrite = %G.PermissionOverwrite{
+      target: :OVERWRITE_TARGET_ROLE,
+      target_id: ctx.guild_id,
+      deny: Kitsulan.Guilds.Permissions.mask([:read_history])
+    }
+
+    {:ok, %{channel: c}} = create(ctx, @media, overwrites: [overwrite])
+    assert {:error, "permission_denied", _, _} = search(ctx, c.channel_id, [])
+
+    assert {:error, "permission_denied", _, _} =
+             unreads(%{ctx | owner: ctx.user}, c.channel_id, [])
+  end
+
   test "публикация создаёт первое сообщение, участника, теги и отдельный поток ответов", ctx do
     tags = %G.ForumTags{
       tags: [%G.ForumTag{name: "Рейд"}, %G.ForumTag{name: "Решено", moderated: true}]
@@ -176,6 +294,19 @@ defmodule KitsulanWeb.ForumChannelTest do
       create(ctx, @forum, overwrites: [%{overwrite | deny: perms.mask([:send_messages])}])
 
     assert {:error, "permission_denied", _, _} = publish_post(ctx, other.channel_id, [])
+  end
+
+  test "новая публикация видна без подписки на ветки, автор её уже прочёл", ctx do
+    {:ok, %{channel: c}} = create(ctx, @forum, [])
+    {client, _, _} = sync(ctx.port, ctx.owner)
+    {:ok, %{thread: t}} = publish_post(ctx, c.channel_id, [])
+    {client, %{kind: {:event, %{kind: {:thread_created, event}}}}} = next_event(client)
+    assert event.newly_created and event.thread.thread_id == t.thread_id
+    Client.close(client)
+    {author, synced, _} = sync(ctx.port, ctx.user)
+    mark = Enum.find(synced.read_states, &(&1.channel_id == c.channel_id))
+    assert mark.last_read_message_id == t.thread_id and mark.unread_count == 0
+    Client.close(author)
   end
 
   test "шлюз передаёт пост раньше сообщения, карточка читает начало и после архивации", ctx do

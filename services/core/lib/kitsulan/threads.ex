@@ -67,13 +67,13 @@ defmodule Kitsulan.Threads do
   def update_member_settings(actor, thread_id, changes),
     do: run(thread_id, :update_member_settings, [actor, thread_id, changes])
 
-  @doc "Ветки канала по имени (`Kitsulan.Threads.Commands.search/7`)."
-  def search(actor, channel_id, name, archived, limit, offset) do
+  @doc "Ветки канала по имени (`Kitsulan.Threads.Commands.search/4`)."
+  def search(actor, channel_id, options) do
     with {:ok, guild_id} <- community(channel_id),
          do:
            Server.run(
              guild_id,
-             {Commands, :search, [actor, channel_id, name, archived, limit, offset]}
+             {Commands, :search, [actor, channel_id, options]}
            )
   end
 
@@ -88,6 +88,12 @@ defmodule Kitsulan.Threads do
              guild_id,
              {Commands, :list_archived, [actor, channel_id, scope, before_ms, before_id, limit]}
            )
+  end
+
+  @doc "Число непрочитанных ответов на карточках одного форума."
+  def forum_unreads(actor, channel_id, cursors) do
+    with {:ok, guild_id} <- community(channel_id),
+         do: Server.run(guild_id, {Commands, :forum_unreads, [actor, channel_id, cursors]})
   end
 
   defp run(thread_id, fun, args) do

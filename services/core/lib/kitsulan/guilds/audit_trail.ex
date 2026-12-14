@@ -120,6 +120,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {ThreadCommands, :update_member_settings} => :none,
     {ThreadCommands, :get} => :none,
     {ThreadCommands, :list_archived} => :none,
+    {ThreadCommands, :forum_unreads} => :none,
     {ThreadCommands, :search} => :none
   }
 

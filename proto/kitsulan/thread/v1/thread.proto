@@ -158,6 +158,10 @@ service ThreadService {
   rpc UpdateThreadMemberSettings(UpdateThreadMemberSettingsRequest) returns (UpdateThreadMemberSettingsResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Непрочитанные ответы на видимых карточках форума или медиаканала.
+  rpc GetForumUnreads(GetForumUnreadsRequest) returns (GetForumUnreadsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Ветки канала по имени — с чтением истории: публичные и приватные, где
   // человек участник (модератору — все). Все слова запроса — части имени.
   // Сначала — ветки, имя которых начинается с запроса, затем — с последним
@@ -295,6 +299,35 @@ message UpdateThreadMemberSettingsResponse {
   ThreadMember member = 1;
 }
 
+message GetForumUnreadsRequest {
+  fixed64 channel_id = 1;
+  // До 40 карточек одного канала.
+  repeated ForumCursor threads = 2;
+}
+
+message ForumCursor {
+  fixed64 thread_id = 1;
+  // 0 — взять сохранённую отметку, если она есть.
+  fixed64 ack_message_id = 2;
+}
+
+message GetForumUnreadsResponse {
+  // Удалённые и чужие ветки пропускаются.
+  repeated ForumUnread threads = 1;
+}
+
+message ForumUnread {
+  fixed64 thread_id = 1;
+  // До 25 ответов, без собственных сообщений и стартовой публикации.
+  uint32 count = 2;
+}
+
+enum ThreadSearchSort {
+  THREAD_SEARCH_SORT_UNSPECIFIED = 0;
+  THREAD_SEARCH_SORT_LAST_MESSAGE_TIME = 1;
+  THREAD_SEARCH_SORT_CREATION_TIME = 2;
+}
+
 message SearchThreadsRequest {
   // Канал веток.
   fixed64 channel_id = 1;
@@ -306,6 +339,11 @@ message SearchThreadsRequest {
   uint32 limit = 4;
   // До 9975.
   uint32 offset = 5;
+  // До 20 тегов. По умолчанию достаточно любого совпадения.
+  repeated fixed64 tags = 6;
+  bool match_all = 7;
+  // Без явного порядка — по релевантности заголовка.
+  ThreadSearchSort sort = 8;
 }
 
 message SearchThreadsResponse {

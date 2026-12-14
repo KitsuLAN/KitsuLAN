@@ -5,7 +5,7 @@ defmodule Kitsulan.Threads.Commands do
 
   События — для `Kitsulan.Guilds.Fanout`:
 
-  * `{:thread_created, ветка}` — новая ветка: участникам и подписанным на ветки сессиям, кому видна;
+  * `{:thread_created, ветка}` — новая ветка: участникам и подписанным сессиям, пост — всем, кому виден;
   * `{:thread_joined, ветка, пользователь}` — его добавили: ветка — его сессиям;
   * `{:thread_updated, ветка}` — изменилась;
   * `{:thread_gone, ветка, пользователь}` — больше не видна ему (вышел из приватной, убрали);
@@ -137,7 +137,9 @@ defmodule Kitsulan.Threads.Commands do
       thread = Threads.with_counts!(state.threads[id])
       state = put_in(state.threads[id], thread)
       result = Map.put(sent, :view, Threads.view(thread, actor))
-      {:ok, result, state, [{:thread_created, thread} | events]}
+      ReadStates.mark_read!(state.guild.id, actor, thread.parent_id, id)
+      read = {:read_states_changed, thread.parent_id, %{actor => ReadStates.read_up_to(id)}}
+      {:ok, result, state, [{:thread_created, thread} | events] ++ [read]}
     end
   end
 
@@ -843,16 +845,45 @@ defmodule Kitsulan.Threads.Commands do
     end
   end
 
+  @doc "Счётчики карточек не требуют вступления в ветку, в том числе в архиве."
+  def forum_unreads(state, actor, parent_id, cursors) do
+    with {:ok, parent} <- thread_parent(state, parent_id),
+         :ok <-
+           MessageCommands.require_channel(state, actor, parent_id, [:view_channel, :read_history]) do
+      cond do
+        is_nil(parent.forum) ->
+          {:error, Error.invalid("channel_id", "нужен форум или медиаканал")}
+
+        length(cursors) > 40 or
+            Enum.any?(cursors, fn {id, ack} ->
+              not valid_id?(id) or (ack != 0 and not valid_id?(ack))
+            end) ->
+          {:error, Error.invalid("threads", "до 40 отметок постов")}
+
+        true ->
+          {:ok, ReadStates.forum_unreads(actor, parent_id, Map.new(cursors)), state, []}
+      end
+    end
+  end
+
+  defp valid_id?(id), do: id in 1..9_223_372_036_854_775_807
+
   @doc """
   Ветки канала по имени (`SearchThreadsRequest`): с чтением истории; приватные — свои, модератору — все.
   Все слова — части имени; сначала имена, начинающиеся с запроса, затем — со свежими сообщениями.
   """
-  def search(%State{} = state, actor, parent_id, name, archived, limit, offset) do
+  def search(%State{} = state, actor, parent_id, options) do
+    %{name: name, archived: archived, limit: limit, offset: offset, tags: tags} = options
     limit = if limit in 1..@max_search_page, do: limit, else: @max_search_page
 
     with {:ok, parent} <- thread_parent(state, parent_id),
          :ok <-
            MessageCommands.require_channel(state, actor, parent.id, [:view_channel, :read_history]),
+         :ok <-
+           if(length(tags) <= 20 and Enum.all?(tags, &valid_id?/1),
+             do: :ok,
+             else: {:error, Error.invalid("tags", "до 20 тегов")}
+           ),
          :ok <-
            if(offset <= @max_search_offset,
              do: :ok,
@@ -893,15 +924,32 @@ defmodule Kitsulan.Threads.Commands do
           from t in query, where: ilike(t.name, ^"%#{like_escape(word)}%")
         end)
 
+      query =
+        case {tags, options[:match_all]} do
+          {[], _} -> query
+          {_, true} -> from t in query, where: fragment("? @> ?::bigint[]", t.applied_tags, ^tags)
+          _ -> from t in query, where: fragment("? && ?::bigint[]", t.applied_tags, ^tags)
+        end
+
       total = Repo.aggregate(query, :count)
+
+      query =
+        case options[:sort] do
+          :creation ->
+            from t in query, order_by: [desc: t.id]
+
+          :activity ->
+            query
+
+          _ ->
+            from t in query,
+              order_by: [desc: fragment("lower(?) LIKE ?", t.name, ^"#{like_escape(text)}%")]
+        end
 
       rows =
         Repo.all(
           from [t, s] in query,
-            order_by: [
-              desc: fragment("lower(?) LIKE ?", t.name, ^"#{like_escape(text)}%"),
-              desc: coalesce(s.last_message_id, t.id)
-            ],
+            order_by: [desc: fragment("GREATEST(?, ?)", s.last_message_id, t.id), desc: t.id],
             limit: ^limit,
             offset: ^offset
         )

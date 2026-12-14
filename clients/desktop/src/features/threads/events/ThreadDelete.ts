@@ -18,8 +18,13 @@ export function handleThreadDelete(data: ThreadDeletePayload, _context: GatewayH
 	ChannelThreads.handleThreadDelete(data);
 	Messages.handleCleanup();
 	const parent = data.parent_id ? Channels.getChannel(data.parent_id) : undefined;
-	if (parent?.isThreadOnly() && parent.lastMessageId !== data.id && ReadStates.lastMessageId(parent.id) === data.id) {
-		ReadStates.handleForumPostDiscarded(parent.id, parent.lastMessageId);
+	if (parent?.isThreadOnly() && ReadStates.lastMessageId(parent.id) === data.id) {
+		let latest = parent.lastMessageId;
+		if (latest === data.id) {
+			latest = ChannelThreads.getThreadIdsForParent(parent.id).at(-1) ?? null;
+			Channels.handleChannelCreate({channel: parent.withUpdates({last_message_id: latest})});
+		}
+		ReadStates.handleForumPostDiscarded(parent.id, latest);
 		GuildReadState.handleGenericUpdate(parent.id);
 	}
 	if (panelOpen && Navigation.guildId && Navigation.channelId) {

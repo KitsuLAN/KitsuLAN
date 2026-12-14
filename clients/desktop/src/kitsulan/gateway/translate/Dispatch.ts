@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Что переводчик отдаёт Fluxer (событие его шлюза) и что ему нужно знать сверх кадра.
 
+import type {ForumUnreadsPayload} from '@app/features/forum/state/ForumReadState';
 import type {ChannelWire} from '@app/features/channel/models/Channel';
 import type {ChannelDeletePayload} from '@app/features/channel/events/ChannelDelete';
 import type {ChannelPinsUpdatePayload} from '@app/features/channel/events/ChannelPinsUpdate';
@@ -163,6 +164,7 @@ interface DispatchDataMap {
 	CALL_UPDATE: GatewayCallData;
 	CALL_DELETE: {readonly channel_id: string};
 	// Ветки (Р360).
+	FORUM_UNREADS: ForumUnreadsPayload;
 	THREAD_CREATE: ChannelWire;
 	THREAD_UPDATE: ChannelWire;
 	THREAD_DELETE: ThreadDeletePayload;
