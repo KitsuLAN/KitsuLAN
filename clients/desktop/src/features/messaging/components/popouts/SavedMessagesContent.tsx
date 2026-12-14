@@ -66,11 +66,10 @@ export const SavedMessagesContent = observer(() => {
 		),
 		[i18n],
 	);
+	const revision = SavedMessages.revision;
 	useEffect(() => {
-		if (!fetched) {
-			SavedMessageCommands.fetch();
-		}
-	}, [fetched]);
+		void SavedMessageCommands.fetch();
+	}, [revision]);
 	useEffect(() => {
 		if (savedMessages.length === 0) return;
 		void ensureMembersForMessages(savedMessages);

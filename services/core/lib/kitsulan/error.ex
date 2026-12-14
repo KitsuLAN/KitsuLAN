@@ -129,6 +129,7 @@ defmodule Kitsulan.Error do
     :role_limit,
     :reaction_limit,
     :pin_limit,
+    :bookmark_limit,
     :emoji_limit,
     :sticker_limit,
     :file_quota,

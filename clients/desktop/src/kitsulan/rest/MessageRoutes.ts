@@ -333,7 +333,73 @@ const REACTION_USERS_MAX = 100;
 
 const PINS_PAGE = 25;
 
+function inboxPage(request: BridgeRequest) {
+	return {beforeId: snowflake(request.query.get('before')), limit: positive(request.query.get('limit'))};
+}
+
+async function dismissMentions(request: BridgeRequest, messageIds: Array<bigint>): Promise<void> {
+	await request.api.message.dismissMentions({messageIds}, {signal: request.signal});
+}
+
 export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
+	route('GET', '/users/@me/saved-messages', async (request) => {
+		const api = request.api.message;
+		if (request.query.get('ids_only') === 'true') {
+			const result = await api.getBookmarkIds({}, {signal: request.signal});
+			return result.messageIds.map(id);
+		}
+		const context = requireGateway(request).translateContext();
+		const {entries, users} = await api.getBookmarks(inboxPage(request), {signal: request.signal});
+		await ticketsFor(request, entries.flatMap((entry) => entry.message ?? []));
+		return entries.map(({channelId, messageId, message, members}) => ({
+			id: id(messageId),
+			channel_id: id(channelId),
+			message_id: id(messageId),
+			status: message ? 'available' : 'missing_permissions',
+			message: message ? wireMessage(message, {users, members}, context) : null,
+		}));
+	}),
+	route('POST', '/users/@me/saved-messages', async (request) => {
+		const channelId = snowflake(field(request.body, 'channel_id'));
+		const messageId = snowflake(field(request.body, 'message_id'));
+		try {
+			await request.api.message.setBookmark({channelId, messageId, saved: true}, {signal: request.signal});
+		} catch (error) {
+			if (!limitExceeded(error)) throw error;
+			throw fluxerError(request.method, request.path, 400, APIErrorCodes.MAX_BOOKMARKS, 'Достигнут предел закладок');
+		}
+	}),
+	route('DELETE', '/users/@me/saved-messages/:message_id', async (request) => {
+		await request.api.message.setBookmark(
+			{messageId: snowflake(request.params.message_id), saved: false},
+			{signal: request.signal},
+		);
+	}),
+	route('GET', '/users/@me/mentions', async (request) => {
+		const context = requireGateway(request).translateContext();
+		const guildId = snowflake(request.query.get('guild_id'));
+		if (request.query.get('guilds') === 'false' && !guildId) return [];
+		const {entries, users} = await request.api.message.getRecentMentions(
+			{
+				...inboxPage(request),
+				guildId,
+				excludeEveryone: request.query.get('everyone') === 'false',
+				excludeRoles: request.query.get('roles') === 'false',
+			},
+			{signal: request.signal},
+		);
+		await ticketsFor(request, entries.flatMap((entry) => entry.message ?? []));
+		return entries.flatMap(({message, members}) => message ? [wireMessage(message, {users, members}, context)] : []);
+	}),
+	route('DELETE', '/users/@me/mentions/:message_id', (request) =>
+		dismissMentions(request, [snowflake(request.params.message_id)]),
+	),
+	route('POST', '/users/@me/mentions/read', (request) => {
+		const ids = field(request.body, 'message_ids');
+		if (!Array.isArray(ids)) throw invalidField(request, 'message_ids');
+		return dismissMentions(request, ids.map(snowflake));
+	}),
+
 	/** История идёт по возрастанию id, Fluxer ждёт новые первыми. `pts` ответа — ядру. */
 	route('GET', '/channels/:channel_id/messages', async (request) => {
 		const target = channelTarget(request);

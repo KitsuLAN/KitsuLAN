@@ -325,7 +325,6 @@ export const useMessageActionMenuData = (
 					shortcut: <KeybindHint action="message_pin" data-flx="channel.message-action-menu.groups.keybind-hint--6" />,
 				});
 			}
-			// KitsuLAN: пункта «в закладки» нет, пока закладок нет (Р58).
 			if (KitsulanCapabilities.savedMessages && message.isUserMessage() && supportsInteractiveActions) {
 				managementActions.push({
 					id: messageActionMenuItemIds.bookmarkMessage,

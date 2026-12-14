@@ -5,7 +5,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   alias Kitsulan.{Error, Files, Instance, Messages, Repo}
   alias Kitsulan.Files.{Holds, Placement}
-  alias Kitsulan.Messages.Forward
+  alias Kitsulan.Messages.{Forward, Inbox}
   alias Kitsulan.Message.V1, as: V1
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Rpc.Proto
@@ -38,6 +38,11 @@ defmodule KitsulanWeb.Rpc.MessageService do
   rpc "ClearReactions", V1.ClearReactionsRequest, V1.ClearReactionsResponse
   rpc "PinMessage", V1.PinMessageRequest, V1.PinMessageResponse
   rpc "UnpinMessage", V1.UnpinMessageRequest, V1.UnpinMessageResponse
+  rpc "GetBookmarkIds", V1.GetBookmarkIdsRequest, V1.GetBookmarkIdsResponse
+  rpc "GetBookmarks", V1.GetBookmarksRequest, V1.GetBookmarksResponse
+  rpc "SetBookmark", V1.SetBookmarkRequest, V1.SetBookmarkResponse
+  rpc "GetRecentMentions", V1.GetRecentMentionsRequest, V1.GetRecentMentionsResponse
+  rpc "DismissMentions", V1.DismissMentionsRequest, V1.DismissMentionsResponse
   rpc "GetPinnedMessages", V1.GetPinnedMessagesRequest, V1.GetPinnedMessagesResponse
   rpc "SearchMessages", V1.SearchMessagesRequest, V1.SearchMessagesResponse
   rpc "SuppressEmbeds", V1.SuppressEmbedsRequest, V1.SuppressEmbedsResponse
@@ -282,6 +287,56 @@ defmodule KitsulanWeb.Rpc.MessageService do
          message: message && Proto.message(message, guild_id, ctx.user.id, replies(message))
        }}
     end
+  end
+
+  def set_bookmark(%V1.SetBookmarkRequest{} = r, ctx) do
+    result =
+      if r.saved,
+        do: Inbox.save(ctx.user.id, r.channel_id, r.message_id),
+        else: Inbox.remove(ctx.user.id, r.message_id)
+
+    with {:ok, :ok} <- result do
+      Inbox.changed(ctx.user.id, true, [])
+      {:ok, %V1.SetBookmarkResponse{}}
+    end
+  end
+
+  def get_bookmark_ids(%V1.GetBookmarkIdsRequest{}, ctx) do
+    {:ok, %V1.GetBookmarkIdsResponse{message_ids: Inbox.ids(ctx.user.id)}}
+  end
+
+  def get_bookmarks(%V1.GetBookmarksRequest{} = r, ctx) do
+    page = Inbox.bookmarks(ctx.user.id, r)
+
+    {:ok,
+     %V1.GetBookmarksResponse{
+       entries: inbox_entries(page, ctx.user.id),
+       users: Enum.map(page.users, &Proto.user/1)
+     }}
+  end
+
+  def get_recent_mentions(%V1.GetRecentMentionsRequest{} = r, ctx) do
+    page = Inbox.mentions(ctx.user.id, r)
+    entries = Enum.filter(inbox_entries(page, ctx.user.id), & &1.message)
+
+    {:ok,
+     %V1.GetRecentMentionsResponse{entries: entries, users: Enum.map(page.users, &Proto.user/1)}}
+  end
+
+  defp inbox_entries(page, viewer) do
+    Enum.map(page.entries, fn e ->
+      %V1.InboxEntry{
+        channel_id: e.channel_id,
+        message_id: e.message_id,
+        message: e.message && Proto.message(e.message, e.guild, viewer, page.replies),
+        members: Enum.map(e.members, &Proto.member/1)
+      }
+    end)
+  end
+
+  def dismiss_mentions(%V1.DismissMentionsRequest{} = r, ctx) do
+    :ok = Inbox.dismiss(ctx.user.id, r.message_ids)
+    {:ok, %V1.DismissMentionsResponse{}}
   end
 
   def get_pinned_messages(%V1.GetPinnedMessagesRequest{} = r, ctx) do

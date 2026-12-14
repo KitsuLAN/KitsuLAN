@@ -47,7 +47,7 @@ async function runMentionFetch(label: string, options: MentionFetchOptions = {})
 		if (ThreadGuilds.anyActive) {
 			await loadThreadsForMessages(data);
 		}
-		MentionFeed.handleRecentMentionsFetchSuccess(requestId, data);
+		MentionFeed.handleRecentMentionsFetchSuccess(requestId, data, options.before != null);
 		logger.debug(`Successfully loaded ${data.length} mentions`);
 		return data;
 	} catch (error) {
@@ -62,12 +62,9 @@ export async function fetch(): Promise<Array<Message>> {
 }
 
 export async function loadMore(): Promise<Array<Message>> {
-	const recentMentions = MentionFeed.recentMentions;
-	if (recentMentions.length === 0) {
-		return [];
-	}
-	const lastMessage = recentMentions[recentMentions.length - 1];
-	return runMentionFetch(`Loading more mentions before ${lastMessage.id}`, {before: lastMessage.id});
+	const before = MentionFeed.cursor;
+	if (!before || !MentionFeed.getHasMore() || MentionFeed.getIsLoadingMore()) return [];
+	return runMentionFetch(`Loading more mentions before ${before}`, {before});
 }
 
 export function updateFilters(filters: Partial<MentionFilters>): void {
@@ -102,9 +99,9 @@ function buildMentionAckEntries(
 
 export async function remove(messageId: string): Promise<void> {
 	try {
-		MentionFeed.handleMessageDelete(messageId);
 		logger.debug(`Removing message ${messageId} from recent mentions`);
 		await deleteMention(messageId);
+		MentionFeed.handleMessageDelete(messageId);
 		logger.debug(`Successfully removed message ${messageId} from recent mentions`);
 	} catch (error) {
 		logger.error(`Failed to remove message ${messageId} from recent mentions:`, error);
@@ -118,9 +115,9 @@ export async function markLoadedAsRead(): Promise<void> {
 	const messageIds = mentions.map((mention) => mention.id);
 	const ackEntries = buildMentionAckEntries(mentions);
 	try {
-		MentionFeed.handleMessagesDelete(messageIds);
 		logger.debug(`Marking ${messageIds.length} recent mentions as read`);
 		await Promise.all([ReadStateCommands.bulkAckEntries(ackEntries), markMentionsRead(messageIds)]);
+		MentionFeed.handleMessagesDelete(messageIds);
 		logger.debug(`Successfully marked ${messageIds.length} recent mentions as read`);
 	} catch (error) {
 		logger.error('Failed to mark recent mentions as read:', error);

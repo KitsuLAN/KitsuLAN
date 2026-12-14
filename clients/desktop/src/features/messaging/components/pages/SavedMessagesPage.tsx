@@ -32,14 +32,13 @@ const THERE_S_NOTHING_MORE_TO_SEE_HERE_DESCRIPTOR = msg({
 });
 export const SavedMessagesPage = observer(() => {
 	const {i18n} = useLingui();
-	const {savedMessages, missingSavedMessages, fetched} = SavedMessages;
+	const {savedMessages, missingSavedMessages} = SavedMessages;
 	const hasMore = SavedMessages.getHasMore();
 	const isLoadingMore = SavedMessages.getIsLoadingMore();
+	const revision = SavedMessages.revision;
 	useEffect(() => {
-		if (!fetched) {
-			SavedMessageCommands.fetch();
-		}
-	}, [fetched]);
+		void SavedMessageCommands.fetch();
+	}, [revision]);
 	const renderActionButtons = (message: Message) => (
 		<button
 			type="button"

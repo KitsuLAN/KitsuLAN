@@ -193,6 +193,8 @@ defmodule KitsulanWeb.Admin.Text do
     registration_open_option: "Открыта — любой",
     registration_invite_option: "По приглашению — только с кодом",
     registration_closed_option: "Закрыта — учётные записи заводит администратор",
+    max_bookmarks: "Закладок на аккаунт",
+    max_bookmarks_hint: "От 1 до 10 000. При снижении лимита сохранённые закладки остаются.",
     change_log_days: "Срок журнала изменений каналов, дней",
     change_log_days_hint:
       "Сколько клиент может отсутствовать и догнать канал по изменениям (1–365).",

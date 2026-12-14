@@ -607,6 +607,10 @@ defmodule KitsulanWeb.Gateway.Session do
     )
   end
 
+  def handle_info({:inbox_changed, bookmarks, dismissed}, state) do
+    emit(state, Wire.inbox_changed(bookmarks, dismissed))
+  end
+
   def handle_info({:notification_settings_updated, setting}, state) do
     state = %{state | passive: Passive.setting(state.passive, setting)}
     emit(state, Wire.notification_settings_updated(setting))

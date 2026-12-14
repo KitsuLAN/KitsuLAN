@@ -35,6 +35,8 @@ defmodule Kitsulan.Identity.Deletion do
 
   # Таблицы, где у человека только его личное: при надгробии — прочь.
   @personal [
+    "message_bookmarks",
+    "recent_mentions",
     "credentials",
     "devices",
     "recovery_codes",

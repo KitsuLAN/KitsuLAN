@@ -522,6 +522,21 @@ service MessageService {
   rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  rpc GetBookmarkIds(GetBookmarkIdsRequest) returns (GetBookmarkIdsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetBookmarks(GetBookmarksRequest) returns (GetBookmarksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetBookmark(SetBookmarkRequest) returns (SetBookmarkResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetRecentMentions(GetRecentMentionsRequest) returns (GetRecentMentionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc DismissMentions(DismissMentionsRequest) returns (DismissMentionsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
   rpc GetPinnedMessages(GetPinnedMessagesRequest) returns (GetPinnedMessagesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -875,6 +890,61 @@ message UnpinMessageResponse {
   // 0 — уже не закреплено.
   uint64 pts = 1;
 }
+
+// Для меню сообщения без загрузки истории и билетов всех вложений.
+message GetBookmarkIdsRequest {}
+
+message GetBookmarkIdsResponse {
+  repeated fixed64 message_ids = 1;
+}
+
+// Личные списки, по убыванию id сообщения. before_id — исключающая граница.
+message GetBookmarksRequest {
+  fixed64 before_id = 1;
+  uint32 limit = 2;
+}
+
+message InboxEntry {
+  fixed64 channel_id = 1;
+  fixed64 message_id = 2;
+  // У закладки без доступа к истории остаются только id.
+  Message message = 3;
+  repeated kitsulan.guild.v1.Member members = 4;
+}
+
+message GetBookmarksResponse {
+  repeated InboxEntry entries = 1;
+  repeated kitsulan.identity.v1.User users = 2;
+}
+
+message SetBookmarkRequest {
+  fixed64 message_id = 1;
+  fixed64 channel_id = 2; // При удалении не нужен.
+  bool saved = 3;
+}
+
+message SetBookmarkResponse {}
+
+// Доставленные за семь дней. guild_id = 0 — все сообщества.
+message GetRecentMentionsRequest {
+  fixed64 before_id = 1;
+  uint32 limit = 2;
+  fixed64 guild_id = 3;
+  bool exclude_everyone = 4;
+  bool exclude_roles = 5;
+}
+
+message GetRecentMentionsResponse {
+  repeated InboxEntry entries = 1;
+  repeated kitsulan.identity.v1.User users = 2;
+}
+
+// Убирает из личного списка, отметка прочтения канала меняется отдельно.
+message DismissMentionsRequest {
+  repeated fixed64 message_ids = 1;
+}
+
+message DismissMentionsResponse {}
 
 message GetPinnedMessagesRequest {
   // Был guild_id: канал знает своего владельца сам (Р90).

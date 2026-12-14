@@ -618,7 +618,34 @@ defmodule Kitsulan.Messages do
      length(older) > half, length(newer) > limit - half}
   end
 
-  # Участники сообществ пачки среди людей: по вызову процесса на сообщество.
+  # Полная проверка канала, включая архивные приватные ветки.
+  @doc false
+  def inbox_channels(viewer, refs) do
+    refs
+    |> Enum.map(& &1.channel_id)
+    |> Enum.uniq()
+    |> Map.new(fn channel ->
+      guild =
+        with {:ok, id} <- route(channel),
+             :ok <- authorize(id, viewer, channel, [:view_channel, :read_history]) do
+          id
+        else
+          _ -> nil
+        end
+
+      {channel, guild}
+    end)
+  end
+
+  @doc false
+  def inbox_members(channels, user_ids) do
+    channels
+    |> Map.values()
+    |> Enum.uniq()
+    |> Enum.reject(&(&1 in [nil, 0]))
+    |> guild_members(user_ids)
+  end
+
   defp members(routes, allowed, user_ids) do
     for {channel_id, {:ok, guild_id}} <- routes,
         guild_id != 0,
@@ -626,7 +653,12 @@ defmodule Kitsulan.Messages do
         uniq: true do
       guild_id
     end
-    |> Map.new(fn guild_id ->
+    |> guild_members(user_ids)
+  end
+
+  # Участники сообществ пачки среди людей: по вызову процесса на сообщество.
+  defp guild_members(guild_ids, user_ids) do
+    Map.new(guild_ids, fn guild_id ->
       case Server.run(guild_id, {__MODULE__, :members_command, [user_ids]}) do
         {:ok, members} -> {guild_id, members}
         {:error, _} -> {guild_id, %{}}

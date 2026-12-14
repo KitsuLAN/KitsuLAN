@@ -995,6 +995,25 @@ defmodule Kitsulan.Gateway.V1.Event do
     oneof: 0
 
   field :visit_event, 55, type: Kitsulan.Gateway.V1.VisitEvent, json_name: "visitEvent", oneof: 0
+
+  field :inbox_changed, 56,
+    type: Kitsulan.Gateway.V1.InboxChanged,
+    json_name: "inboxChanged",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.InboxChanged do
+  @moduledoc """
+  Только сессиям владельца. Текст сообщения запрашивается с проверкой прав.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.InboxChanged",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :bookmarks_changed, 1, type: :bool, json_name: "bookmarksChanged"
+  field :dismissed_ids, 2, repeated: true, type: :fixed64, json_name: "dismissedIds"
 end
 
 defmodule Kitsulan.Gateway.V1.ChannelHeads do

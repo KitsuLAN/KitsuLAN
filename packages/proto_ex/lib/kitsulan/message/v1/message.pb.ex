@@ -867,6 +867,127 @@ defmodule Kitsulan.Message.V1.UnpinMessageResponse do
   field :pts, 1, type: :uint64
 end
 
+defmodule Kitsulan.Message.V1.GetBookmarkIdsRequest do
+  @moduledoc """
+  Для меню сообщения без загрузки истории и билетов всех вложений.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetBookmarkIdsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Message.V1.GetBookmarkIdsResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetBookmarkIdsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message_ids, 1, repeated: true, type: :fixed64, json_name: "messageIds"
+end
+
+defmodule Kitsulan.Message.V1.GetBookmarksRequest do
+  @moduledoc """
+  Личные списки, по убыванию id сообщения. before_id — исключающая граница.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetBookmarksRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :before_id, 1, type: :fixed64, json_name: "beforeId"
+  field :limit, 2, type: :uint32
+end
+
+defmodule Kitsulan.Message.V1.InboxEntry do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.InboxEntry",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :message, 3, type: Kitsulan.Message.V1.Message
+  field :members, 4, repeated: true, type: Kitsulan.Guild.V1.Member
+end
+
+defmodule Kitsulan.Message.V1.GetBookmarksResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetBookmarksResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :entries, 1, repeated: true, type: Kitsulan.Message.V1.InboxEntry
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Message.V1.SetBookmarkRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SetBookmarkRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message_id, 1, type: :fixed64, json_name: "messageId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :saved, 3, type: :bool
+end
+
+defmodule Kitsulan.Message.V1.SetBookmarkResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SetBookmarkResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Message.V1.GetRecentMentionsRequest do
+  @moduledoc """
+  Доставленные за семь дней. guild_id = 0 — все сообщества.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetRecentMentionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :before_id, 1, type: :fixed64, json_name: "beforeId"
+  field :limit, 2, type: :uint32
+  field :guild_id, 3, type: :fixed64, json_name: "guildId"
+  field :exclude_everyone, 4, type: :bool, json_name: "excludeEveryone"
+  field :exclude_roles, 5, type: :bool, json_name: "excludeRoles"
+end
+
+defmodule Kitsulan.Message.V1.GetRecentMentionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GetRecentMentionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :entries, 1, repeated: true, type: Kitsulan.Message.V1.InboxEntry
+  field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Message.V1.DismissMentionsRequest do
+  @moduledoc """
+  Убирает из личного списка, отметка прочтения канала меняется отдельно.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DismissMentionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :message_ids, 1, repeated: true, type: :fixed64, json_name: "messageIds"
+end
+
+defmodule Kitsulan.Message.V1.DismissMentionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DismissMentionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
 defmodule Kitsulan.Message.V1.GetPinnedMessagesRequest do
   use Protobuf,
     full_name: "kitsulan.message.v1.GetPinnedMessagesRequest",

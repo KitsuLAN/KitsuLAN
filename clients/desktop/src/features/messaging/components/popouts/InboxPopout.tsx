@@ -130,7 +130,6 @@ export const InboxPopout = observer(({initialTab}: {initialTab?: InboxTab} = {})
 			label: i18n._(UNREAD_DESCRIPTOR),
 			icon: <BellIcon weight="fill" className={styles.iconSmall} data-flx="messaging.inbox-popout.icon-small" />,
 		},
-		// KitsuLAN: вкладки закладок нет, пока закладок нет (Р58).
 		...(KitsulanCapabilities.savedMessages
 			? [
 					{

@@ -56,7 +56,6 @@ export const NotificationsPage = observer(({onBookmarksClick}: NotificationsPage
 						data-flx="notification.notifications-page.filter-trigger.set-filter"
 					/>
 					{filter === 'mentions' && headerActions}
-					{/* KitsuLAN: кнопки закладок нет, пока закладок нет (Р58). */}
 					{KitsulanCapabilities.savedMessages && (
 						<button
 							type="button"

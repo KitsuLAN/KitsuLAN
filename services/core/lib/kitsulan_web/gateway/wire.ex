@@ -487,6 +487,9 @@ defmodule KitsulanWeb.Gateway.Wire do
   def user_settings_updated(setting),
     do: {:user_settings_updated, %GW.UserSettingsUpdated{settings: Proto.user_settings(setting)}}
 
+  def inbox_changed(bookmarks, dismissed),
+    do: {:inbox_changed, %GW.InboxChanged{bookmarks_changed: bookmarks, dismissed_ids: dismissed}}
+
   def notification_settings_updated(setting) do
     {:notification_settings_updated,
      %GW.NotificationSettingsUpdated{settings: Proto.notification_settings(setting)}}
