@@ -7,6 +7,7 @@ import {MemberTableRow} from '@app/features/channel/components/guild_members_pag
 import type React from 'react';
 
 export function MembersTableBody({
+	showJoinMethod,
 	guildId,
 	members,
 	showProgress,
@@ -40,6 +41,7 @@ export function MembersTableBody({
 			content = members.map((data) => (
 				<MemberTableRow
 					key={data.userId}
+					showJoinMethod={showJoinMethod}
 					data={data}
 					guildId={guildId}
 					isOwner={ownerId === data.userId && !hideOwnerCrown}

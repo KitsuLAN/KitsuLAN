@@ -115,6 +115,7 @@ export interface MembersTableStateParams {
 }
 
 export interface MemberTableRowProps {
+	showJoinMethod: boolean;
 	data: MemberDisplayData;
 	guildId: string;
 	isOwner: boolean;
@@ -126,6 +127,7 @@ export interface MemberTableRowProps {
 }
 
 export interface MembersTableBodyProps {
+	showJoinMethod: boolean;
 	guildId: string;
 	members: ReadonlyArray<MemberDisplayData>;
 	showProgress: boolean;

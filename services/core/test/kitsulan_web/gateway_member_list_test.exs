@@ -647,6 +647,54 @@ defmodule KitsulanWeb.GatewayMemberListTest do
     guild_call(conn, "SearchMembers", request, token || ctx.owner)
   end
 
+  test "источник вступления переживает отзыв, отбор идёт до разбиения на страницы",
+       %{conn: conn} = ctx do
+    {:ok, %{join_info: [creator, fox]}} = search(conn, ctx, [])
+    assert {creator.user_id, creator.source} == {ctx.owner_id, :MEMBER_JOIN_SOURCE_CREATOR}
+
+    assert {fox.user_id, fox.source, fox.inviter_id} ==
+             {ctx.user_id, :MEMBER_JOIN_SOURCE_INVITE, ctx.owner_id}
+
+    assert fox.invite_code != ""
+
+    {:ok, _} =
+      guild_call(conn, "RevokeInvite", %G.RevokeInviteRequest{code: fox.invite_code}, ctx.owner)
+
+    join(conn, ctx, "ann")
+    {:ok, result} = search(conn, ctx, join_sources: [:MEMBER_JOIN_SOURCE_INVITE], limit: 1)
+    assert {result.total, result.join_info} == {2, [fox]}
+    {:ok, result} = search(conn, ctx, invite_codes: [fox.invite_code])
+    assert {result.total, result.join_info} == {1, [fox]}
+
+    {:ok, result} =
+      search(conn, ctx,
+        join_sources: [:MEMBER_JOIN_SOURCE_CREATOR],
+        invite_codes: [fox.invite_code]
+      )
+
+    assert result.total == 0
+
+    assert {:error, "invalid_argument", _, _} =
+             search(conn, ctx, join_sources: [:MEMBER_JOIN_SOURCE_UNSPECIFIED])
+  end
+
+  test "модератор видит участников, но не источники и не число совпадений по ним",
+       %{conn: conn} = ctx do
+    create = %G.CreateRoleRequest{
+      guild_id: ctx.guild_id,
+      name: "Модератор",
+      permissions: Kitsulan.Guilds.Permissions.mask([:moderate_members])
+    }
+
+    {:ok, %{role: role}} = guild_call(conn, "CreateRole", create, ctx.owner)
+    update_member(conn, ctx, ctx.user_id, replace_roles: true, role_ids: [role.role_id])
+    assert {:ok, %{join_info: [], total: 2}} = search(conn, ctx, [], ctx.user)
+
+    for filters <- [[join_sources: [:MEMBER_JOIN_SOURCE_CREATOR]], [invite_codes: ["secret"]]] do
+      assert {:error, "permission_denied", _, _} = search(conn, ctx, filters, ctx.user)
+    end
+  end
+
   defp names(%{members: members, users: users}) do
     by_id = Map.new(users, &{&1.user_id, &1.username})
     Enum.map(members, &by_id[&1.user_id])

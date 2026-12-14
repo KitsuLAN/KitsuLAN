@@ -571,7 +571,7 @@ service GuildService {
   }
   // Поиск участников для страницы участников (Р76). Нужно одно из прав
   // `manage_guild`, `manage_roles`, `manage_nicknames`, `kick_members`,
-  // `ban_members`.
+  // `ban_members`, `moderate_members`. Источники и отбор по ним — только с `manage_guild`.
   rpc SearchMembers(SearchMembersRequest) returns (SearchMembersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -1414,6 +1414,22 @@ enum MemberSort {
   MEMBER_SORT_USERNAME = 2;
 }
 
+enum MemberJoinSource {
+  MEMBER_JOIN_SOURCE_UNSPECIFIED = 0;
+  MEMBER_JOIN_SOURCE_CREATOR = 1;
+  MEMBER_JOIN_SOURCE_INVITE = 2;
+  MEMBER_JOIN_SOURCE_VANITY = 3;
+  MEMBER_JOIN_SOURCE_HOME = 4;
+}
+
+// Снимок на момент вступления. Кода и автора может уже не быть в списке приглашений.
+message MemberJoinInfo {
+  fixed64 user_id = 1;
+  MemberJoinSource source = 2;
+  string invite_code = 3;
+  fixed64 inviter_id = 4;
+}
+
 message SearchMembersRequest {
   fixed64 guild_id = 1;
   // Начало имени пользователя, отображаемого имени или ника либо id
@@ -1432,6 +1448,10 @@ message SearchMembersRequest {
   // Учётная запись создана не раньше и не позже — по времени в Snowflake id.
   uint64 created_since_ms = 10;
   uint64 created_until_ms = 11;
+  // Только с manage_guild. Внутри фильтра — любое значение, между фильтрами — И.
+  repeated MemberJoinSource join_sources = 12;
+  // До 100 кодов, как они записаны при вступлении.
+  repeated string invite_codes = 13;
 }
 
 message SearchMembersResponse {
@@ -1440,6 +1460,8 @@ message SearchMembersResponse {
   repeated kitsulan.identity.v1.User users = 2;
   // Сколько всего подходит под запрос.
   uint32 total = 3;
+  // Только для manage_guild и только для участников страницы с известным источником.
+  repeated MemberJoinInfo join_info = 4;
 }
 
 message ListBansResponse {

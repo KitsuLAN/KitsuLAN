@@ -2,6 +2,21 @@
 
 import {msg} from '@lingui/core/macro';
 
+export const COMMUNITY_CREATOR_DESCRIPTOR = msg({
+	message: 'Community creator',
+	comment:
+		'Join source label on the community members page. Shown for the member who originally created the community.',
+});
+export const INVITE_NOUN_DESCRIPTOR = msg({
+	message: 'Invite',
+	context: 'invite-noun',
+	comment: 'Join source label on the community members page. Shown when the member joined via an invite link.',
+});
+// KitsuLAN: DISCOVERY обозначает вступление с главной инстанса.
+export const FROM_HOME_DESCRIPTOR = msg({
+	message: 'From home',
+	comment: 'Member joined from the instance home page.',
+});
 export const VANITY_URL_DESCRIPTOR = msg({
 	message: 'Vanity URL',
 	comment:

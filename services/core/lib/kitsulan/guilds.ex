@@ -79,6 +79,7 @@ defmodule Kitsulan.Guilds do
           guild_id: guild_id,
           user_id: owner_id,
           joined_at: now,
+          join_source: :creator,
           joined_id: Snowflake.fence(),
           version: version
         })
@@ -354,11 +355,18 @@ defmodule Kitsulan.Guilds do
   @doc """
   Поиск участников для страницы участников (Р76). Права проверяет процесс
   гильдии, саму выборку — вызывающий процесс по базе
-  (`Kitsulan.Guilds.Members.page/2`).
+  (`Kitsulan.Guilds.Members.page/3`).
   """
   def search_members(guild_id, actor, params) do
-    with {:ok, :ok} <- run(guild_id, {Commands, :check_member_search, [actor]}),
-         do: {:ok, Kitsulan.Guilds.Members.page(guild_id, params)}
+    with {:ok, visibility} <- run(guild_id, {Commands, :check_member_search, [actor]}) do
+      # Запретить и отбор, иначе источник можно узнать по числу совпадений.
+      if visibility != :with_sources and (params.join_sources != [] or params.invite_codes != []) do
+        {:error,
+         Error.new(:permission_denied, "для отбора по источнику нужно право manage_guild")}
+      else
+        {:ok, Kitsulan.Guilds.Members.page(guild_id, params, visibility)}
+      end
+    end
   end
 
   def create_invite(guild_id, actor, channel_id, expires_in_s, max_uses, temporary \\ false),

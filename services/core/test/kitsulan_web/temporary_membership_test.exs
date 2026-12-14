@@ -60,6 +60,12 @@ defmodule KitsulanWeb.TemporaryMembershipTest do
     {client, _synced, _} = sync(port, ctx.user)
     assert {:ok, _} = join(conn, ctx)
     assert member(ctx).temporary
+    search = %G.SearchMembersRequest{guild_id: ctx.guild_id, invite_codes: [ctx.code]}
+
+    assert {:ok, %{join_info: [source]}} =
+             call(conn, @guilds, "SearchMembers", search, token: ctx.owner)
+
+    assert {source.source, source.inviter_id} == {:MEMBER_JOIN_SOURCE_INVITE, ctx.owner_id}
 
     Client.close(client)
     assert eventually(fn -> member(ctx) == nil end)

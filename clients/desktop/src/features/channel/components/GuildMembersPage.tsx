@@ -6,9 +6,12 @@ import styles from '@app/features/channel/components/GuildMembersPage.module.css
 import {MembersTableView} from '@app/features/channel/components/guild_members_page/MembersTableView';
 import Guilds from '@app/features/guild/state/Guilds';
 import {MEMBERS_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
+import Permission from '@app/features/permissions/state/Permission';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import Users from '@app/features/user/state/Users';
 import {useFluxerDocumentTitle} from '@app/features/window/hooks/useFluxerDocumentTitle';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {useLingui} from '@lingui/react/macro';
 import {UsersIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
@@ -23,6 +26,8 @@ export const GuildMembersPage: React.FC<GuildMembersPageProps> = observer(({guil
 	const {i18n} = useLingui();
 	const guild = Guilds.getGuild(guildId);
 	const viewAccountKey = Users.viewAccountKey;
+	// KitsuLAN: при смене прав сбрасываем и фильтр, и ранее загруженные источники.
+	const showJoinMethod = KitsulanCapabilities.memberJoinSource && Permission.can(Permissions.MANAGE_GUILD, {guildId});
 	useFluxerDocumentTitle(useMemo(() => [i18n._(MEMBERS_DESCRIPTOR), guild?.name], [guild?.name, i18n.locale]));
 	const headerLeftContent = useMemo(
 		() => (
@@ -54,7 +59,8 @@ export const GuildMembersPage: React.FC<GuildMembersPageProps> = observer(({guil
 			}
 			chatArea={
 				<MembersTableView
-					key={viewAccountKey}
+					key={`${viewAccountKey}:${guildId}:${showJoinMethod}`}
+					showJoinMethod={showJoinMethod}
 					guildId={guildId}
 					data-flx="channel.guild-members-page.members-table-view"
 				/>

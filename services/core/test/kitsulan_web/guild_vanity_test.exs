@@ -126,6 +126,14 @@ defmodule KitsulanWeb.GuildVanityTest do
 
     assert {:ok, %{code: "nora-2", uses: 0}} = vanity(conn, ctx.owner, ctx.guild_id)
 
+    search = %G.SearchMembersRequest{guild_id: ctx.guild_id, invite_codes: ["nora"]}
+
+    assert {:ok, %{total: 1, join_info: [source]}} =
+             call(conn, @guilds, "SearchMembers", search, token: ctx.owner)
+
+    assert {source.user_id, source.source, source.invite_code, source.inviter_id} ==
+             {wolf.user.user_id, :MEMBER_JOIN_SOURCE_VANITY, "nora", 0}
+
     # Удалённое сообщество освобождает адрес.
     other = guild(conn, ctx.user, "Чужая")
 

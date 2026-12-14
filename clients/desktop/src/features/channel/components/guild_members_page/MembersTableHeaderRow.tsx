@@ -4,7 +4,6 @@ import {getActiveInstanceProductName} from '@app/features/app/state/ActiveInstan
 import styles from '@app/features/channel/components/GuildMembersPage.module.css';
 import {ROLES_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
-import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {FunnelIcon} from '@phosphor-icons/react';
@@ -33,6 +32,7 @@ const JOINED_PRODUCT_DESCRIPTOR = msg({
 });
 
 export interface MembersTableHeaderRowProps {
+	showJoinMethod: boolean;
 	memberSinceActive: boolean;
 	joinedFluxerActive: boolean;
 	joinMethodActive: boolean;
@@ -44,6 +44,7 @@ export interface MembersTableHeaderRowProps {
 }
 
 export function MembersTableHeaderRow({
+	showJoinMethod,
 	memberSinceActive,
 	joinedFluxerActive,
 	joinMethodActive,
@@ -124,8 +125,7 @@ export function MembersTableHeaderRow({
 						</button>
 					</div>
 				</div>
-				{/* KitsuLAN: способа входа и пригласившего у ядра нет (Capabilities.memberJoinSource). */}
-				{KitsulanCapabilities.memberJoinSource && (
+				{showJoinMethod && (
 					<div
 						className={clsx(styles.headerCell, styles.joinMethodColumn)}
 						role="columnheader"
