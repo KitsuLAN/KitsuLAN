@@ -46,6 +46,8 @@ import {handleMessageReactionRemove} from '@app/features/messaging/events/Messag
 import {handleMessageReactionRemoveAll} from '@app/features/messaging/events/MessageReactionRemoveAll';
 import {handleMessageReactionRemoveEmoji} from '@app/features/messaging/events/MessageReactionRemoveEmoji';
 import {handleMessageUpdate} from '@app/features/messaging/events/MessageUpdate';
+import SavedMessages from '@app/features/messaging/state/SavedMessages';
+import MentionFeed from '@app/features/notification/state/MentionFeed';
 import {handleRecentMentionDelete} from '@app/features/messaging/events/RecentMentionDelete';
 import {handleSavedMessageCreate} from '@app/features/messaging/events/SavedMessageCreate';
 import {handleSavedMessageDelete} from '@app/features/messaging/events/SavedMessageDelete';
@@ -166,6 +168,10 @@ export function createHandlerRegistry(): GatewayHandlerRegistry {
 	registry.set('MESSAGE_REACTION_REMOVE_ALL', handleMessageReactionRemoveAll as GatewayEventHandler);
 	registry.set('MESSAGE_REACTION_REMOVE_EMOJI', handleMessageReactionRemoveEmoji as GatewayEventHandler);
 	registry.set('TYPING_START', handleTypingStart as GatewayEventHandler);
+	registry.set('INBOX_CHANGED', ((data: {bookmarks: boolean; dismissed: Array<string>}) => {
+		if (data.bookmarks) SavedMessages.handleGatewayReady();
+		if (data.dismissed.length) MentionFeed.handleMessagesDelete(data.dismissed);
+	}) as GatewayEventHandler);
 	registry.set('RECENT_MENTION_DELETE', handleRecentMentionDelete as GatewayEventHandler);
 	registry.set('SAVED_MESSAGE_CREATE', handleSavedMessageCreate as GatewayEventHandler);
 	registry.set('SAVED_MESSAGE_DELETE', handleSavedMessageDelete as GatewayEventHandler);

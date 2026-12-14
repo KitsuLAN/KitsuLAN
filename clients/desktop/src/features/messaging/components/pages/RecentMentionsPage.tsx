@@ -38,12 +38,10 @@ const YOU_VE_SEEN_ALL_YOUR_RECENT_MENTIONS_MORE_DESCRIPTOR = msg({
 export const RecentMentionsPage = observer(() => {
 	const {i18n} = useLingui();
 	const recentMentions = MentionFeed.getAccessibleMentions();
-	const fetched = MentionFeed.fetched;
+	const revision = MentionFeed.revision;
 	useEffect(() => {
-		if (!fetched) {
-			RecentMentionCommands.fetch();
-		}
-	}, [fetched]);
+		void RecentMentionCommands.fetch();
+	}, [revision]);
 	useEffect(() => {
 		if (recentMentions.length === 0) return;
 		void ensureMembersForMessages(recentMentions);
@@ -74,6 +72,9 @@ export const RecentMentionsPage = observer(() => {
 			})}
 			endStateDescription={i18n._(YOU_VE_SEEN_ALL_YOUR_RECENT_MENTIONS_MORE_DESCRIPTOR)}
 			renderActionButtons={renderActionButtons}
+			hasMore={MentionFeed.getHasMore()}
+			isLoadingMore={MentionFeed.getIsLoadingMore()}
+			onLoadMore={RecentMentionCommands.loadMore}
 			data-flx="messaging.recent-mentions-page.message-list-page"
 		/>
 	);

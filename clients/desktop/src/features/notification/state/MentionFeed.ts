@@ -34,6 +34,9 @@ class MentionFeed {
 	isLoadingMore = false;
 	filters: MentionFilters = {...DEFAULT_FILTERS};
 	private fetchGeneration = 0;
+	revision = 0;
+	// Граница серверной страницы не зависит от скрытых и снятых упоминаний.
+	cursor: string | undefined;
 
 	constructor() {
 		makeAutoObservable(this, {}, {autoBind: true});
@@ -115,7 +118,9 @@ class MentionFeed {
 	}
 
 	handleGatewayReady(): void {
+		this.revision++;
 		this.recentMentions = [];
+		this.cursor = undefined;
 		this.fetched = false;
 		this.hasMore = true;
 		this.isLoadingMore = false;
@@ -128,12 +133,15 @@ class MentionFeed {
 		return this.fetchGeneration;
 	}
 
-	handleRecentMentionsFetchSuccess(requestId: number, messages: ReadonlyArray<WireMessage>): void {
+	handleRecentMentionsFetchSuccess(requestId: number, messages: ReadonlyArray<WireMessage>, append: boolean): void {
 		if (requestId !== this.fetchGeneration) return;
 		const filteredMessages = this.filterFetchedMessages(messages);
-		const isLoadMore = this.isLoadingMore && this.fetched;
-		if (isLoadMore) {
-			this.recentMentions.push(...filteredMessages.map((m) => new Message(m, {missingReactions: 'preserve'})));
+		this.cursor = messages.at(-1)?.id;
+		if (append) {
+			const existing = new Set(this.recentMentions.map((m) => m.id));
+			for (const message of filteredMessages) {
+				if (!existing.has(message.id)) this.recentMentions.push(new Message(message, {missingReactions: 'preserve'}));
+			}
 		} else {
 			this.recentMentions = filteredMessages.map((message) => new Message(message, {missingReactions: 'preserve'}));
 		}
@@ -148,7 +156,9 @@ class MentionFeed {
 	}
 
 	updateFilters(filters: Partial<MentionFilters>): void {
+		this.revision++;
 		this.filters = {...this.filters, ...filters};
+		this.cursor = undefined;
 		this.fetched = false;
 		this.hasMore = true;
 		this.isLoadingMore = false;

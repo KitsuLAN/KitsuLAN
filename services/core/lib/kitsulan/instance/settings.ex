@@ -15,6 +15,7 @@ defmodule Kitsulan.Instance.Settings do
     field :registration_mode, Ecto.Enum, values: @registration_modes
     field :setup_completed_at, :utc_datetime_usec
     # Срок журнала изменений каналов (Р38).
+    field :max_bookmarks, :integer, default: 300
     field :change_log_days, :integer, default: 30
 
     # Визитка до входа (Р111): строка описания; значок и фон экрана входа (Р291) — BLAKE3 картинок

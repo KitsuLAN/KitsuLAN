@@ -565,7 +565,14 @@ message Event {
     ChannelHeads channel_heads = 54;
     // Отдельно от членства, без записи в локальную базу и повтор при Resume.
     VisitEvent visit_event = 55;
+    InboxChanged inbox_changed = 56;
   }
+}
+
+// Только сессиям владельца. Текст сообщения запрашивается с проверкой прав.
+message InboxChanged {
+  bool bookmarks_changed = 1;
+  repeated fixed64 dismissed_ids = 2;
 }
 
 // Пассивный режим (`Focus`, Р367): каналы вне фокуса, где что-то изменилось с прошлого кадра, — их

@@ -55,6 +55,7 @@ defmodule Kitsulan.Janitor do
 
     %{
       changes: changes,
+      recent_mentions: Kitsulan.Messages.Inbox.sweep(),
       idempotency_keys: keys,
       mutations: mutations,
       # Устройства без входа дольше срока и сверх ста у человека (Р152), журнал — по сроку (Р149).

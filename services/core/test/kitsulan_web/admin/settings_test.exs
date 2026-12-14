@@ -50,12 +50,15 @@ defmodule KitsulanWeb.Admin.SettingsTest do
       |> form("#instance-form", %{
         "name" => " Нора-2 ",
         "registration" => "closed",
+        "max_bookmarks" => "125",
         "change_log_days" => "45"
       })
       |> render_submit()
 
     assert html =~ "Сохранено."
     settings = Instance.settings()
+
+    assert settings.max_bookmarks == 125
 
     assert {settings.name, settings.registration_mode, settings.change_log_days} ==
              {"Нора-2", :closed, 45}

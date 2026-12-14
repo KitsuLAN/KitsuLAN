@@ -55,6 +55,7 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	if (instance === undefined) return DEFAULT_STOCK_LIMITS;
 	return {
 		...DEFAULT_STOCK_LIMITS,
+		...(instance.maxBookmarks > 0 && {max_bookmarks: instance.maxBookmarks}),
 		max_attachment_file_size: Number(instance.maxAttachmentBytes),
 		max_attachments_per_message: instance.maxAttachmentsPerMessage,
 		// Аватар и баннер (30.11): предел ядра; старое ядро не прислало — предел Fluxer.

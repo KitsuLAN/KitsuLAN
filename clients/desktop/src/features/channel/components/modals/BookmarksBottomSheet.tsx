@@ -43,7 +43,7 @@ interface BookmarksBottomSheetProps {
 
 export const BookmarksBottomSheet = observer(({isOpen, onClose}: BookmarksBottomSheetProps) => {
 	const {i18n} = useLingui();
-	const {savedMessages, missingSavedMessages, fetched} = SavedMessages;
+	const {savedMessages, missingSavedMessages} = SavedMessages;
 	const hasBookmarks = savedMessages.length > 0 || missingSavedMessages.length > 0;
 	const hasMore = SavedMessages.getHasMore();
 	const isLoadingMore = SavedMessages.getIsLoadingMore();
@@ -52,11 +52,10 @@ export const BookmarksBottomSheet = observer(({isOpen, onClose}: BookmarksBottom
 	const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const onCopySelectedMessages = useMessageSelectionCopyForMessages<HTMLDivElement>(savedMessages);
+	const revision = SavedMessages.revision;
 	useEffect(() => {
-		if (!fetched && isOpen) {
-			SavedMessageCommands.fetch();
-		}
-	}, [fetched, isOpen]);
+		if (isOpen) void SavedMessageCommands.fetch();
+	}, [revision, isOpen]);
 	useEffect(() => {
 		if (!isOpen || savedMessages.length === 0) return;
 		void ensureMembersForMessages(savedMessages);

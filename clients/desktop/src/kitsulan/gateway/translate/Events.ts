@@ -423,6 +423,11 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			if (self === undefined) return [passkeys];
 			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled)), passkeys];
 		}
+		case 'inboxChanged':
+			return [dispatch('INBOX_CHANGED', {
+				bookmarks: kind.value.bookmarksChanged,
+				dismissed: kind.value.dismissedIds.map(id),
+			})];
 		case 'notificationSettingsUpdated': {
 			const row = kind.value.settings;
 			if (row === undefined) return [];

@@ -151,30 +151,38 @@ defmodule Kitsulan.Messages.Store do
       )
     end
 
-    # Торренты (Р357) — той же транзакцией, что сообщение: строки без сообщения не живут.
+    # Личные каналы считают все сообщения непрочитанными, это не упоминания.
+    inbox = guild_id != nil and notified != []
+
     %{
       rows: [
         [id, pts, at, reply_id, reply_author, reply_content, reply_file, counted, reads, mentions]
       ]
     } =
-      if message.torrents == [] do
+      if message.torrents == [] and not inbox do
         insert.()
       else
         {:ok, result} =
           Repo.transaction(fn ->
-            %{rows: [[id | _]]} = result = insert.()
+            %{rows: [[id, _, at, _, _, _, _, delivered | _]]} = result = insert.()
 
-            set_torrents!(
-              channel_id,
-              id,
-              Files.namespace(guild_id || 0, channel_id),
-              message.torrents
-            )
+            if inbox,
+              do:
+                Kitsulan.Messages.Inbox.deliver!(delivered, guild_id, channel_id, id, at, message)
+
+            if message.torrents != [],
+              do:
+                set_torrents!(
+                  channel_id,
+                  id,
+                  Files.namespace(guild_id || 0, channel_id),
+                  message.torrents
+                )
 
             result
           end)
 
-        Releaser.kick()
+        if message.torrents != [], do: Releaser.kick()
         result
       end
 

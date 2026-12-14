@@ -22,12 +22,28 @@ class SavedMessages {
 	isLoadingMore = false;
 	cursor: string | null = null;
 	private fetchGeneration = 0;
+	private bookmarkIds: Set<string> | null = null;
+	private idsGeneration = 0;
+	revision = 0;
+
+	get idsVersion(): number {
+		return this.idsGeneration;
+	}
+
+	get idsLoaded(): boolean {
+		return this.bookmarkIds !== null;
+	}
+
+	setIds(version: number, ids: Array<string>): void {
+		if (version === this.idsGeneration) this.bookmarkIds = new Set(ids);
+	}
 
 	constructor() {
 		makeAutoObservable(this, {}, {autoBind: true});
 	}
 
 	isSaved(messageId: string): boolean {
+		if (this.bookmarkIds) return this.bookmarkIds.has(messageId);
 		return (
 			this.savedMessages.some((message) => message.id === messageId) ||
 			this.missingSavedMessages.some((entry) => entry.id === messageId)
@@ -97,6 +113,8 @@ class SavedMessages {
 	}
 
 	private invalidate(): void {
+		this.bookmarkIds = null;
+		this.idsGeneration++;
 		this.fetched = false;
 		this.hasMore = true;
 		this.isLoadingMore = false;
@@ -104,7 +122,8 @@ class SavedMessages {
 	}
 
 	handleGatewayReady(): void {
-		this.invalidate();
+		this.revision++;
+		this.reset();
 		this.fetchGeneration++;
 	}
 
@@ -114,6 +133,7 @@ class SavedMessages {
 	}
 
 	handleChannelDelete(channel: Channel): void {
+		if (this.savedMessages.some((message) => message.channelId === channel.id)) this.revision++;
 		this.savedMessages = this.savedMessages.filter((message) => message.channelId !== channel.id);
 		this.missingSavedMessages = this.missingSavedMessages.filter((entry) => entry.channelId !== channel.id);
 	}
@@ -129,11 +149,13 @@ class SavedMessages {
 	}
 
 	handleMessageDelete(messageId: string): void {
+		this.bookmarkIds?.delete(messageId);
 		this.savedMessages = this.savedMessages.filter((message) => message.id !== messageId);
 		this.missingSavedMessages = this.missingSavedMessages.filter((entry) => entry.id !== messageId);
 	}
 
 	handleMessageCreate(message: WireMessage): void {
+		this.bookmarkIds?.add(message.id);
 		this.missingSavedMessages = this.missingSavedMessages.filter((entry) => entry.id !== message.id);
 		this.savedMessages = [new Message(message, {missingReactions: 'preserve'}), ...this.savedMessages];
 	}

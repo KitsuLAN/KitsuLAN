@@ -42,6 +42,7 @@ defmodule Kitsulan.Instance do
   def limits(settings \\ settings()) do
     Map.merge(@limits, %{
       presence_full_guild_limit: presence_full_guild_limit(),
+      max_bookmarks: settings.max_bookmarks,
       max_attachment_bytes: settings.max_attachment_bytes,
       large_attachment_bytes: settings.large_attachment_bytes,
       max_voice_bitrate: settings.max_voice_bitrate,
@@ -208,6 +209,15 @@ defmodule Kitsulan.Instance do
           do: {:cont, {:ok, [description: description] ++ changes}},
           else:
             {:halt, {:error, Error.invalid("description", "описание инстанса — до 200 символов")}}
+
+      {:max_bookmarks, nil}, acc ->
+        {:cont, acc}
+
+      {:max_bookmarks, count}, {:ok, changes} ->
+        if count in 1..10_000,
+          do: {:cont, {:ok, [max_bookmarks: count] ++ changes}},
+          else:
+            {:halt, {:error, Error.invalid("max_bookmarks", "число закладок — от 1 до 10 000")}}
 
       {:change_log_days, nil}, acc ->
         {:cont, acc}

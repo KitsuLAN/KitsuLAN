@@ -129,6 +129,7 @@ defmodule Kitsulan.Common.V1.ErrorReason do
   field :ERROR_REASON_VANITY_CODE_TAKEN, 106
   field :ERROR_REASON_SECOND_FACTOR_REQUIRED, 107
   field :ERROR_REASON_VOICE_CONNECTION_REPLACED, 108
+  field :ERROR_REASON_BOOKMARK_LIMIT, 109
 end
 
 defmodule Kitsulan.Common.V1.RateLimitScope do

@@ -57,11 +57,17 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   @impl true
   def handle_event("save_instance", params, socket) do
     with {:ok, mode} <- registration_mode(params["registration"]),
+         {:ok, bookmarks} <-
+           integer(
+             params["max_bookmarks"] || to_string(socket.assigns.instance.max_bookmarks),
+             "max_bookmarks"
+           ),
          {:ok, days} <- integer(params["change_log_days"], "change_log_days"),
          {:ok, _settings} <-
            Instance.update_settings(actor(socket), %{
              name: params["name"] || "",
              registration_mode: mode,
+             max_bookmarks: bookmarks,
              change_log_days: days
            }) do
       {:noreply, socket |> put_flash(:info, t(:saved)) |> load()}
@@ -190,6 +196,15 @@ defmodule KitsulanWeb.Admin.SettingsLive do
                 {t(:registration_invite_option), :invite_only},
                 {t(:registration_closed_option), :closed}
               ]}
+            />
+            <.form_field
+              name="max_bookmarks"
+              type="number"
+              label={t(:max_bookmarks)}
+              value={@instance.max_bookmarks}
+              hint={t(:max_bookmarks_hint)}
+              min="1"
+              max="10000"
             />
             <.form_field
               name="change_log_days"

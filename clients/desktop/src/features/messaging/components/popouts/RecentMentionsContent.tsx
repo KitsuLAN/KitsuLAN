@@ -97,7 +97,6 @@ const FilterMenuContent = observer(() => {
 						RecentMentionCommands.updateFilters({
 							includeEveryone: checked,
 						});
-						RecentMentionCommands.fetch();
 					}}
 					data-flx="messaging.recent-mentions-content.filter-menu-content.checkbox-item"
 				>
@@ -109,7 +108,6 @@ const FilterMenuContent = observer(() => {
 						RecentMentionCommands.updateFilters({
 							includeRoles: checked,
 						});
-						RecentMentionCommands.fetch();
 					}}
 					data-flx="messaging.recent-mentions-content.filter-menu-content.checkbox-item--2"
 				>
@@ -121,7 +119,6 @@ const FilterMenuContent = observer(() => {
 						RecentMentionCommands.updateFilters({
 							includeGuilds: checked,
 						});
-						RecentMentionCommands.fetch();
 					}}
 					data-flx="messaging.recent-mentions-content.filter-menu-content.checkbox-item--3"
 				>
@@ -245,11 +242,10 @@ export const RecentMentionsContent = observer(
 			}
 			return groups;
 		}, [accessibleMentions, i18n.locale]);
+		const revision = MentionFeed.revision;
 		useEffect(() => {
-			if (!fetched) {
-				RecentMentionCommands.fetch();
-			}
-		}, [fetched]);
+			void RecentMentionCommands.fetch();
+		}, [revision]);
 		useEffect(() => {
 			if (accessibleMentions.length === 0) return;
 			void ensureMembersForMessages(accessibleMentions);

@@ -141,6 +141,7 @@ interface DispatchDataMap {
 	MESSAGE_UPDATE: WireMessage | MessagePinnedData;
 	MESSAGE_DELETE: MessageDeleteData;
 	MESSAGE_DELETE_BULK: MessageDeleteBulkData;
+	INBOX_CHANGED: {bookmarks: boolean; dismissed: Array<string>};
 	MESSAGE_ACK: MessageAckPayload;
 	MESSAGE_REACTION_ADD: MessageReactionData;
 	MESSAGE_REACTION_REMOVE: MessageReactionData;

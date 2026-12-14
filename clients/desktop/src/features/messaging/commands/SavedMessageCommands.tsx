@@ -123,30 +123,28 @@ export async function loadMore(): Promise<Array<SavedMessageEntry>> {
 	return runSavedMessagesFetch(`Loading more saved messages before ${before}`, true, {before});
 }
 
-let loadingAll: Promise<void> | null = null;
+let loadingIds: {version: number; promise: Promise<void>} | undefined;
 
+// Для меню нужен только набор id, без содержимого всех страниц и файлов.
 export function ensureAllLoaded(): Promise<void> {
-	// KitsuLAN: закладок нет (Р58) — меню сообщения не спрашивает их у инстанса.
-	if (!KitsulanCapabilities.savedMessages) return Promise.resolve();
-	if (SavedMessages.fetched && !SavedMessages.getHasMore()) return Promise.resolve();
-	loadingAll ??= (async () => {
-		try {
-			while (!SavedMessages.fetched || SavedMessages.getHasMore()) {
-				const entries = SavedMessages.fetched ? await loadMore() : await fetch();
-				if (entries.length === 0) break;
-			}
-		} catch {
-		} finally {
-			loadingAll = null;
-		}
-	})();
-	return loadingAll;
+	if (!KitsulanCapabilities.savedMessages || SavedMessages.idsLoaded) return Promise.resolve();
+	const version = SavedMessages.idsVersion;
+	if (loadingIds?.version === version) return loadingIds.promise;
+	const promise = http.get<Array<string>>(Endpoints.USER_SAVED_MESSAGES, {query: {ids_only: true}})
+		.then(({body}) => SavedMessages.setIds(version, body ?? []))
+		.catch((error) => logger.error('Failed to fetch bookmark IDs', error))
+		.finally(() => {
+			if (loadingIds?.version === version) loadingIds = undefined;
+		});
+	loadingIds = {version, promise};
+	return promise;
 }
 
 export async function create(i18n: I18n, channelId: string, messageId: string): Promise<void> {
 	try {
 		logger.debug(`Saving message ${messageId} from channel ${channelId}`);
 		await requestSavedMessageCreate(channelId, messageId);
+		SavedMessages.handleGatewayReady();
 		showBookmarkToast(i18n._(ADDED_TO_BOOKMARKS_DESCRIPTOR));
 		InboxCommands.revealBookmarksPopoutForFirstSave();
 		logger.debug(`Successfully saved message ${messageId}`);
@@ -161,9 +159,9 @@ export async function create(i18n: I18n, channelId: string, messageId: string): 
 
 export async function remove(i18n: I18n, messageId: string): Promise<void> {
 	try {
-		SavedMessages.handleMessageDelete(messageId);
 		logger.debug(`Removing message ${messageId} from saved messages`);
 		await requestSavedMessageRemove(messageId);
+		SavedMessages.handleMessageDelete(messageId);
 		showBookmarkToast(i18n._(REMOVED_FROM_BOOKMARKS_DESCRIPTOR));
 		logger.debug(`Successfully removed message ${messageId} from saved messages`);
 	} catch (error) {
