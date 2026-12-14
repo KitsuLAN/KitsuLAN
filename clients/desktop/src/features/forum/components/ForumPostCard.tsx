@@ -13,7 +13,7 @@ import styles from '@app/features/forum/components/Forum.module.css';
 import {ForumPostMenuSheet, openForumPostContextMenu} from '@app/features/forum/components/ForumPostContextMenu';
 import {ForumEmoji, ForumTagPill} from '@app/features/forum/components/ForumTagPill';
 import ForumPosts from '@app/features/forum/state/ForumPosts';
-import ForumReadState from '@app/features/forum/state/ForumReadState';
+import ForumReadState, {hasLivePostReadState} from '@app/features/forum/state/ForumReadState';
 import {getDefaultReaction, getForumTags, isMediaChannel} from '@app/features/forum/utils/ForumChannelUtils';
 import * as D from '@app/features/forum/utils/ForumMessageDescriptors';
 import {isPinnedPost} from '@app/features/forum/utils/ForumPostList';
@@ -45,7 +45,6 @@ import {
 	type ThreadOpenEvent,
 } from '@app/features/threads/commands/ThreadNavigation';
 import {lastActivityId} from '@app/features/threads/state/ChannelThreads';
-import ThreadMemberships from '@app/features/threads/state/ThreadMemberships';
 import * as MediaViewerCommands from '@app/features/ui/commands/MediaViewerCommands';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
@@ -195,10 +194,10 @@ export const ForumPostCard = observer(({forum, post, grid}: ForumPostCardProps) 
 	const author = authorId ? Users.getUser(authorId) : undefined;
 	const authorName = author ? NicknameUtils.getNickname(author, forum.guildId, forum.id) : null;
 	const tags = getForumTags(forum, post.appliedTags);
-	const joined = ThreadMemberships.isMember(post.id);
-	const postUnreadCount = joined ? 0 : ForumReadState.getPostUnreadCount(post.id);
-	const unread = (joined && ReadStates.hasUnread(post.id)) || postUnreadCount > 0;
-	const unreadCount = joined && unread ? ReadStates.getUnreadCount(post.id) : postUnreadCount;
+	const live = hasLivePostReadState(post);
+	const postUnreadCount = live ? 0 : ForumReadState.getPostUnreadCount(post.id);
+	const unread = (live && ReadStates.hasUnread(post.id)) || postUnreadCount > 0;
+	const unreadCount = live && unread ? ReadStates.getUnreadCount(post.id) : postUnreadCount;
 	const isNew = !unread && ForumReadState.isNewPost(post);
 	const pinned = isPinnedPost(post);
 	const open = Navigation.threadId === post.id;

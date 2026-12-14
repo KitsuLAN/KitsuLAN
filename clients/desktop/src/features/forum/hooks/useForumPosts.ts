@@ -54,15 +54,17 @@ function requestPostUnreads(forum: Channel, posts: ReadonlyArray<Channel>): void
 }
 
 export function usePostDataPrefetch(forum: Channel, posts: ReadonlyArray<Channel>): void {
+	// После READY очищаются и очередь загрузки, и карточки. У восстановленной
+	// вкладки набор id при этом может не измениться.
+	const epoch = ForumPosts.gatewayEpoch;
 	const key = posts.map((post) => post.id).join(',');
+	const allowed = canRequestForumPosts(forum);
 	useEffect(() => {
-		if (!key) return;
-		const postIds = key.split(',');
-		ForumPosts.requestPostData(forum, postIds);
-	}, [forum, key]);
+		if (allowed && key) ForumPosts.requestPostData(forum, key.split(','));
+	}, [forum, key, epoch, allowed]);
 	// При ответе или удалении меняется карточка, даже если набор id тот же.
 	const version = ReadStates.version;
-	useEffect(() => requestPostUnreads(forum, posts), [forum, posts, version]);
+	useEffect(() => requestPostUnreads(forum, posts), [forum, posts, version, epoch]);
 }
 
 export function useForumViewing(forum: Channel): void {
