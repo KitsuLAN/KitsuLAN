@@ -53,8 +53,69 @@ defmodule KitsulanWeb.DirectTest do
     end
   end
 
-  # Третий — без общей гильдии: вступил по инвайту и вышел.
-  defp stranger(conn, ctx) do
+  defp pin(conn, token, id, pinned) do
+    request = %D.SetDirectPinRequest{channel_id: id, pinned: pinned}
+    call(conn, "kitsulan.direct.v1.DirectService", "SetDirectPin", request, token: token)
+  end
+
+  test "закрепления доступны только в видимых личных чатах и независимы у собеседников",
+       %{conn: conn} = ctx do
+    wolf = stranger(conn, ctx)
+    {:ok, %{channel: %{channel_id: id}}} = open(conn, ctx.owner, ctx.user_id)
+    assert {:error, "not_found", _, _} = pin(conn, ctx.owner, ctx.public, true)
+    assert {:error, "not_found", _, _} = pin(conn, ctx.user, id, true)
+    assert {:ok, _} = pin(conn, ctx.owner, id, true)
+    assert {:ok, _} = dm(conn, ctx.owner, id, "привет")
+    assert {:error, "not_found", _, _} = pin(conn, wolf.session.token, id, true)
+    {peer, ready, _} = sync(ctx.port, ctx.user)
+    assert ready.pinned_direct_ids == []
+    assert {:ok, _} = pin(conn, ctx.user, id, true)
+    {peer, _, %{channel_ids: [^id]}} = event(peer, :direct_pins_updated)
+    assert {:ok, _} = pin(conn, ctx.owner, id, false)
+    assert {_, nil, :timeout} = event(peer, :direct_pins_updated, 250)
+    assert {_, [^id]} = Kitsulan.Account.head(ctx.user_id)
+  end
+
+  test "обе сессии получают изменения, повтор запроса не тратит версию, дельта возвращает порядок",
+       %{conn: conn} = ctx do
+    {:ok, %{channel: %{channel_id: id}}} = open(conn, ctx.owner, ctx.user_id)
+    {desk, _, _} = sync(ctx.port, ctx.owner)
+    {phone, _, _} = sync(ctx.port, ctx.owner)
+    assert {:ok, _} = pin(conn, ctx.owner, id, true)
+    {desk, _, %{channel_ids: [^id]}} = event(desk, :direct_pins_updated)
+    {phone, _, %{channel_ids: [^id]}} = event(phone, :direct_pins_updated)
+    version = Kitsulan.Account.version(ctx.owner_id)
+    assert {:ok, _} = pin(conn, ctx.owner, id, true)
+    assert Kitsulan.Account.version(ctx.owner_id) == version
+
+    {_, delta, _} =
+      sync(ctx.port, ctx.owner, :PRESENCE_STATUS_UNSPECIFIED, %{account_version: version})
+
+    assert delta.direct_channels == []
+    assert delta.pinned_direct_ids == [id]
+    assert {:ok, _} = pin(conn, ctx.owner, id, false)
+    assert {_, _, %{channel_ids: []}} = event(desk, :direct_pins_updated)
+    assert {_, _, %{channel_ids: []}} = event(phone, :direct_pins_updated)
+    assert {:ok, _} = pin(conn, ctx.owner, id, false)
+    assert Kitsulan.Account.version(ctx.owner_id) == version + 1
+  end
+
+  test "порядок закрепления сохраняется после сообщений, снятый и закреплённый заново чат идёт в конец",
+       %{conn: conn} = ctx do
+    wolf = register_wolf(conn, ctx)
+    {:ok, %{channel: %{channel_id: a}}} = open(conn, ctx.owner, ctx.user_id)
+    {:ok, %{channel: %{channel_id: b}}} = open(conn, ctx.owner, wolf.user.user_id)
+    for id <- [b, a, b], do: assert({:ok, _} = pin(conn, ctx.owner, id, true))
+    assert {:ok, _} = dm(conn, ctx.owner, a, "новое")
+    {_, ready, _} = sync(ctx.port, ctx.owner)
+    assert ready.pinned_direct_ids == [b, a]
+    assert {:ok, _} = pin(conn, ctx.owner, b, false)
+    assert {:ok, _} = pin(conn, ctx.owner, b, true)
+    {_, ready, _} = sync(ctx.port, ctx.owner)
+    assert ready.pinned_direct_ids == [a, b]
+  end
+
+  defp register_wolf(conn, ctx) do
     invite = %G.CreateInviteRequest{guild_id: ctx.guild_id}
 
     {:ok, %{invite: %{code: code}}} =
@@ -67,6 +128,12 @@ defmodule KitsulanWeb.DirectTest do
     }
 
     {:ok, wolf} = call(conn, "kitsulan.identity.v1.IdentityService", "Register", register)
+    wolf
+  end
+
+  # Третий — без общей гильдии: вступил по инвайту и вышел.
+  defp stranger(conn, ctx) do
+    wolf = register_wolf(conn, ctx)
     leave = %G.LeaveGuildRequest{guild_id: ctx.guild_id}
 
     {:ok, _} =

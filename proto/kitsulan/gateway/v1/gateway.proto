@@ -424,6 +424,8 @@ message Synced {
   repeated kitsulan.identity.v1.Credential passkeys = 20;
   // Текущий визит до проверки адреса канала. Не входит в членства и их версии.
   GuildSnapshot visit = 21;
+  // Всегда целиком, в порядке закрепления, даже при частичной синхронизации.
+  repeated fixed64 pinned_direct_ids = 22;
 }
 
 // Сообщество в `Synced`.
@@ -566,7 +568,13 @@ message Event {
     // Отдельно от членства, без записи в локальную базу и повтор при Resume.
     VisitEvent visit_event = 55;
     InboxChanged inbox_changed = 56;
+    DirectPinsUpdated direct_pins_updated = 57;
   }
+}
+
+// Новый порядок личных чатов. Пустой список снимает все закрепления.
+message DirectPinsUpdated {
+  repeated fixed64 channel_ids = 1;
 }
 
 // Только сессиям владельца. Текст сообщения запрашивается с проверкой прав.

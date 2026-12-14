@@ -450,6 +450,7 @@ impl<S: Store> Model<S> {
             notification_settings: self.values(NOTIFICATIONS),
             blocks: self.values(BLOCKS),
             direct_channels: self.values(DIRECT),
+            pinned_direct_ids: synced.pinned_direct_ids,
             guilds: synced
                 .guilds
                 .into_iter()

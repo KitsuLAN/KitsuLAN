@@ -27,6 +27,51 @@ defmodule Kitsulan.Direct do
           state: ChannelState.t()
         }
 
+  @doc "Личное закрепление доступно только участнику, уже видящему канал."
+  def set_pin(user_id, channel_id, pinned) do
+    # Account.change блокирует одну строку на все устройства и каналы пользователя.
+    Account.change(user_id, fn _version ->
+      visible =
+        from p in Participant,
+          where: p.user_id == ^user_id and p.channel_id == ^channel_id and p.visible
+
+      if Repo.exists?(visible) do
+        {_, ids} = Account.head(user_id)
+
+        if pinned == channel_id in ids do
+          {:error, :unchanged}
+        else
+          updated = if pinned, do: ids ++ [channel_id], else: List.delete(ids, channel_id)
+
+          Repo.query!("UPDATE account_states SET pinned_direct_ids = $2 WHERE user_id = $1", [
+            user_id,
+            updated
+          ])
+
+          {:ok, updated}
+        end
+      else
+        {:error, Error.new(:not_found, "канал не найден")}
+      end
+    end)
+    |> case do
+      {:ok, ids, version} ->
+        Phoenix.PubSub.broadcast(
+          Kitsulan.PubSub,
+          "user:#{user_id}",
+          {:direct_pins_updated, version, ids}
+        )
+
+        Account.announce(user_id, version)
+
+      {:error, :unchanged} ->
+        :ok
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
   @doc "Открыть канал или вернуть открытый; открывшему — `DirectChannelCreated` на все устройства."
   @spec open(non_neg_integer(), non_neg_integer()) :: {:ok, view()} | {:error, Error.t()}
   def open(user_id, user_id), do: {:error, Error.invalid("user_id", "нельзя написать себе")}

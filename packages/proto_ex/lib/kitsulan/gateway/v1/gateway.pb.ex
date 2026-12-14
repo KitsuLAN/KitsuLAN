@@ -618,6 +618,7 @@ defmodule Kitsulan.Gateway.V1.Synced do
 
   field :passkeys, 20, repeated: true, type: Kitsulan.Identity.V1.Credential
   field :visit, 21, type: Kitsulan.Gateway.V1.GuildSnapshot
+  field :pinned_direct_ids, 22, repeated: true, type: :fixed64, json_name: "pinnedDirectIds"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -1000,6 +1001,24 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Gateway.V1.InboxChanged,
     json_name: "inboxChanged",
     oneof: 0
+
+  field :direct_pins_updated, 57,
+    type: Kitsulan.Gateway.V1.DirectPinsUpdated,
+    json_name: "directPinsUpdated",
+    oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.DirectPinsUpdated do
+  @moduledoc """
+  Новый порядок личных чатов. Пустой список снимает все закрепления.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.DirectPinsUpdated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_ids, 1, repeated: true, type: :fixed64, json_name: "channelIds"
 end
 
 defmodule Kitsulan.Gateway.V1.InboxChanged do

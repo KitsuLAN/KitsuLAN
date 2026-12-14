@@ -69,6 +69,7 @@ defmodule KitsulanWeb.Gateway.Session do
     # Видимые личные каналы: channel_id => %{peer_id, can_send} — для
     # DirectChannelUpdated, когда меняются общие гильдии или блокировки.
     direct: %{},
+    direct_pins_version: 0,
     # Чей профиль клиенту уже сказан: user_id => updated_at. Одно изменение
     # приходит от каждой общей гильдии, клиенту — одно, и не старее сказанного.
     users_sent: %{},
@@ -246,7 +247,7 @@ defmodule KitsulanWeb.Gateway.Session do
 
     # Версия аккаунта — до чтения его строк: изменение между ними придёт
     # строкой новее версии и повторится, а не потеряется.
-    account_version = Account.version(user_id)
+    {account_version, pinned_direct_ids} = Account.head(user_id)
 
     # Уровни уведомлений — и для `Synced`, и для пассивного режима (Р373).
     notifications = Settings.notification_settings(user_id)
@@ -266,6 +267,7 @@ defmodule KitsulanWeb.Gateway.Session do
       user_id
       |> personal(known.account_version, direct, notifications)
       |> Map.put(:version, account_version)
+      |> Map.put(:pinned_direct_ids, pinned_direct_ids)
 
     guilds = Enum.map(snapshots, &{&1, structure_stale?(&1, known), lobby_stale?(&1, known)})
 
@@ -330,7 +332,7 @@ defmodule KitsulanWeb.Gateway.Session do
          %{peer_id: view.participant.peer_id, can_send: view.can_send}}
       end)
 
-    {:reply, Wire.encode(frame), %{state | direct: direct}}
+    {:reply, Wire.encode(frame), %{state | direct: direct, direct_pins_version: account_version}}
   end
 
   def handle_call({:attach, _connection, _last_seq, device_id}, _from, %{device_id: own} = state)
@@ -637,6 +639,15 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   # --- Личные каналы (Ш4б) — от процессов каналов через PubSub `user:<id>` ---
+
+  # Писатели с разных узлов могут оповестить сессии в обратном порядке.
+  def handle_info({:direct_pins_updated, version, ids}, state) do
+    if version > state.direct_pins_version do
+      emit(%{state | direct_pins_version: version}, Wire.direct_pins_updated(ids))
+    else
+      {:noreply, state}
+    end
+  end
 
   def handle_info({:direct_channel_created, view}, state) do
     entry = %{peer_id: view.participant.peer_id, can_send: view.can_send}

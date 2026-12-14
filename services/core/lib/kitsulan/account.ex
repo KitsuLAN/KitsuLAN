@@ -55,6 +55,16 @@ defmodule Kitsulan.Account do
     end
   end
 
+  @doc "Версия и порядок закреплённых личных каналов из одного снимка аккаунта."
+  def head(user_id) do
+    case Repo.query!("SELECT version, pinned_direct_ids FROM account_states WHERE user_id = $1", [
+           user_id
+         ]) do
+      %{rows: [[version, ids]]} -> {version, ids}
+      %{rows: []} -> {0, []}
+    end
+  end
+
   @doc "Текущая версия потока; 0 — изменений ещё не было."
   @spec version(non_neg_integer()) :: non_neg_integer()
   def version(user_id) do

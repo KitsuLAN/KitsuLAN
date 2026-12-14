@@ -86,6 +86,7 @@ defmodule KitsulanWeb.Gateway.Wire do
            notification_settings: Enum.map(account.notifications, &Proto.notification_settings/1),
            blocks: Enum.map(account.blocks, &Proto.block/1),
            direct_channels: Enum.map(account.direct, &Proto.direct_channel/1),
+           pinned_direct_ids: account.pinned_direct_ids,
            users: Enum.map(account.users, &Proto.user/1),
            guilds: Enum.map(guilds, &guild_sync/1),
            visit: account.visit && visit_snapshot(account.visit),
@@ -421,6 +422,9 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def read_state_updated(view),
     do: {:read_state_updated, %GW.ReadStateUpdated{read_state: Proto.read_state(view)}}
+
+  def direct_pins_updated(ids),
+    do: {:direct_pins_updated, %GW.DirectPinsUpdated{channel_ids: ids}}
 
   def direct_channel_created(view) do
     {:direct_channel_created,

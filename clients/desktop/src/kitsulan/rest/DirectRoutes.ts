@@ -28,7 +28,16 @@ function unreachable(request: BridgeRequest, error: unknown): unknown {
 	return fluxerError(request.method, request.path, 403, code, 'Написать этому пользователю нельзя');
 }
 
+async function setPin(request: BridgeRequest, pinned: boolean): Promise<void> {
+	await request.api.direct.setDirectPin(
+		{channelId: snowflake(request.params.channel_id), pinned},
+		{signal: request.signal},
+	);
+}
+
 export const DIRECT_ROUTES: ReadonlyArray<Route> = [
+	route('PUT', '/users/@me/channels/:channel_id/pin', (request) => setPin(request, true)),
+	route('DELETE', '/users/@me/channels/:channel_id/pin', (request) => setPin(request, false)),
 	route('POST', '/users/@me/channels', async (request) => {
 		const userId = peerId(request);
 		const response = await request.api.direct

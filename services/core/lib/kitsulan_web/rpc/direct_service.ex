@@ -8,6 +8,7 @@ defmodule KitsulanWeb.Rpc.DirectService do
   alias KitsulanWeb.Rpc.Proto
 
   rpc "OpenDirectChannel", V1.OpenDirectChannelRequest, V1.OpenDirectChannelResponse
+  rpc "SetDirectPin", V1.SetDirectPinRequest, V1.SetDirectPinResponse
   rpc "RingDirectCall", V1.RingDirectCallRequest, V1.RingDirectCallResponse
 
   rpc "StopDirectCallRinging",
@@ -23,6 +24,11 @@ defmodule KitsulanWeb.Rpc.DirectService do
          peer: Proto.user(view.peer)
        }}
     end
+  end
+
+  def set_direct_pin(%V1.SetDirectPinRequest{} = r, ctx) do
+    with :ok <- Direct.set_pin(ctx.user.id, r.channel_id, r.pinned),
+         do: {:ok, %V1.SetDirectPinResponse{}}
   end
 
   # Звонок в личном канале (Р283).
