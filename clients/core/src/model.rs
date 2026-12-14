@@ -451,6 +451,7 @@ impl<S: Store> Model<S> {
             blocks: self.values(BLOCKS),
             direct_channels: self.values(DIRECT),
             pinned_direct_ids: synced.pinned_direct_ids,
+            friendships: synced.friendships,
             guilds: synced
                 .guilds
                 .into_iter()

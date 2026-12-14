@@ -155,6 +155,7 @@ interface DispatchDataMap {
 	USER_SETTINGS_UPDATE: UserSettingsResponse;
 	USER_GUILD_SETTINGS_UPDATE: GatewayGuildSettings;
 	RELATIONSHIP_ADD: RelationshipWire;
+	RELATIONSHIP_UPDATE: RelationshipWire;
 	RELATIONSHIP_REMOVE: {readonly id: string};
 	PRESENCE_UPDATE: PresenceRecord;
 	TYPING_START: TypingStartData;
@@ -216,6 +217,7 @@ export interface MemberRequest {
  * Переводчик видит состояние до кадра: канал, который кадр удаляет, ещё на месте.
  */
 export interface TranslateContext {
+	isFriend(userId: bigint): boolean;
 	/** Свой id — из `Synced`. */
 	readonly selfId: bigint;
 	/** Время приёма кадра: у части событий Fluxer есть отметка, которой в кадре нет. */

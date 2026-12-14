@@ -85,6 +85,7 @@ defmodule KitsulanWeb.Gateway.Wire do
            user_settings: account.user_settings && Proto.user_settings(account.user_settings),
            notification_settings: Enum.map(account.notifications, &Proto.notification_settings/1),
            blocks: Enum.map(account.blocks, &Proto.block/1),
+           friendships: Enum.map(account.friendships, &friendship/1),
            direct_channels: Enum.map(account.direct, &Proto.direct_channel/1),
            pinned_direct_ids: account.pinned_direct_ids,
            users: Enum.map(account.users, &Proto.user/1),
@@ -451,6 +452,31 @@ defmodule KitsulanWeb.Gateway.Wire do
     do:
       {:user_updated,
        %GW.UserUpdated{user: Proto.user(user), about: if(own?, do: Proto.profile_about(user))}}
+
+  defp friendship(f) do
+    %Kitsulan.Relationship.V1.Friendship{
+      user_id: f.user_id,
+      state:
+        Map.fetch!(
+          %{
+            friend: :FRIENDSHIP_STATE_FRIEND,
+            incoming: :FRIENDSHIP_STATE_INCOMING,
+            outgoing: :FRIENDSHIP_STATE_OUTGOING
+          },
+          f.state
+        ),
+      nickname: f.nickname || "",
+      since_ms: Kitsulan.Time.to_ms(f.since)
+    }
+  end
+
+  def friendship_updated(id, nil),
+    do: {:friendship_updated, %Kitsulan.Relationship.V1.Friendship{user_id: id}}
+
+  def friendship_updated(id, f) do
+    [user] = Kitsulan.Messages.Store.users([id])
+    {:friendship_updated, %{friendship(f) | user: Proto.user(user)}}
+  end
 
   def block_updated(block),
     do: {:block_updated, %GW.BlockUpdated{user_id: block.blocked_id, blocked: block.blocked}}

@@ -86,7 +86,6 @@ function measureUnwrappedTablistWidth(tablist: HTMLElement): number {
 export const ProfileBody: React.FC<ProfileBodyProps> = observer(
 	({profile, user, userNote, autoFocusNote, noteRef, showProfileDataWarning}) => {
 		const {i18n} = useLingui();
-		// KitsuLAN: друзей нет (Capabilities.friends) — нет и вкладки общих друзей.
 		const showMutualFriendsTab = KitsulanCapabilities.friends && !user.bot;
 		const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
 		const handleTabChange = useCallback((tab: ProfileTab) => {

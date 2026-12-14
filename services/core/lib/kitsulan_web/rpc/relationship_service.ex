@@ -6,7 +6,15 @@ defmodule KitsulanWeb.Rpc.RelationshipService do
   alias Kitsulan.Relationship.V1, as: V1
   alias Kitsulan.Relationships
 
+  rpc "ChangeFriendship", V1.ChangeFriendshipRequest, V1.ChangeFriendshipResponse,
+    idempotency_key: true
+
   rpc "SetBlocked", V1.SetBlockedRequest, V1.SetBlockedResponse
+
+  def change_friendship(r, ctx) do
+    with :ok <- Relationships.Friends.change(ctx.user.id, r.target, r.action),
+         do: {:ok, %V1.ChangeFriendshipResponse{}}
+  end
 
   def set_blocked(%V1.SetBlockedRequest{} = r, ctx) do
     with {:ok, result} <-

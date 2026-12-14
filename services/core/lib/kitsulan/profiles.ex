@@ -84,6 +84,7 @@ defmodule Kitsulan.Profiles do
 
   def visible?(viewer_id, user_id) do
     viewer_id in Direct.peer_viewers(user_id) or
+      Relationships.Friends.get(viewer_id, user_id) != nil or
       not MapSet.disjoint?(
         MapSet.new(Guilds.member_guild_ids(viewer_id)),
         MapSet.new(Guilds.member_guild_ids(user_id))
@@ -97,7 +98,11 @@ defmodule Kitsulan.Profiles do
     Kitsulan.Identity.user_changed(user.id)
 
     viewers =
-      Enum.uniq([user.id | Direct.peer_viewers(user.id) ++ Relationships.blocker_ids(user.id)])
+      Enum.uniq([
+        user.id
+        | Direct.peer_viewers(user.id) ++
+            Relationships.blocker_ids(user.id) ++ Relationships.Friends.peers(user.id)
+      ])
 
     for viewer <- viewers,
         do: Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{viewer}", {:user_updated, user})

@@ -486,6 +486,11 @@ defmodule Kitsulan.Identity.V1.GetUserProfileResponse do
 
   field :user, 1, type: Kitsulan.Identity.V1.User
   field :about, 2, type: Kitsulan.Identity.V1.ProfileAbout
+
+  field :mutual_friends, 3,
+    repeated: true,
+    type: Kitsulan.Identity.V1.User,
+    json_name: "mutualFriends"
 end
 
 defmodule Kitsulan.Identity.V1.ProfileAbout do

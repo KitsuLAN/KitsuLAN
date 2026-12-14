@@ -26,7 +26,7 @@ import {
 	threadType,
 } from '@app/kitsulan/gateway/translate/Thread';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
-import {blockRelationship} from '@app/kitsulan/gateway/translate/Synced';
+import {blockRelationship, friendRelationship} from '@app/kitsulan/gateway/translate/Synced';
 import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
 import {
 	fluxerStatus,
@@ -453,6 +453,14 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 		case 'directChannelUpdated':
 			// Меняется только `can_send`, а его Fluxer положить некуда: отказ придёт при отправке.
 			return [];
+		case 'friendshipUpdated': {
+			const f = kind.value;
+			if (!f.user) return [dispatch('RELATIONSHIP_REMOVE', {id: id(f.userId)})];
+			const relationship = friendRelationship(f, userCard(f.user));
+			return context.isFriend(f.userId)
+				? [dispatch('RELATIONSHIP_UPDATE', relationship)]
+				: [dispatch('RELATIONSHIP_ADD', relationship)];
+		}
 		case 'blockUpdated': {
 			const {userId, blocked} = kind.value;
 			if (!blocked) return [dispatch('RELATIONSHIP_REMOVE', {id: id(userId)})];

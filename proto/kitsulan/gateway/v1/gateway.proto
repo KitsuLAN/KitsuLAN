@@ -397,7 +397,7 @@ message Synced {
   repeated kitsulan.message.v1.ChannelState channel_states = 9;
   // Прочитанное и счётчики видимых каналов — считает сервер (Р19).
   repeated kitsulan.message.v1.ReadState read_states = 10;
-  // Собеседники личных каналов и заблокированные: объект не позже своего id.
+  // Друзья, заявки, собеседники личных каналов и заблокированные: объект не позже своего id.
   repeated kitsulan.identity.v1.User users = 11;
   // Текущая версия главной инстанса (Ш5.4а, Р112) — её клиент пришлёт в
   // следующем `Sync`.
@@ -426,6 +426,8 @@ message Synced {
   GuildSnapshot visit = 21;
   // Всегда целиком, в порядке закрепления, даже при частичной синхронизации.
   repeated fixed64 pinned_direct_ids = 22;
+  // Всегда полный список, включая заявки.
+  repeated kitsulan.relationship.v1.Friendship friendships = 23;
 }
 
 // Сообщество в `Synced`.
@@ -569,6 +571,7 @@ message Event {
     VisitEvent visit_event = 55;
     InboxChanged inbox_changed = 56;
     DirectPinsUpdated direct_pins_updated = 57;
+    kitsulan.relationship.v1.Friendship friendship_updated = 58; // UNSPECIFIED при удалении.
   }
 }
 

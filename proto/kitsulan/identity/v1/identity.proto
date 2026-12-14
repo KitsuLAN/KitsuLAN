@@ -433,6 +433,7 @@ message GetUserProfileRequest {
 message GetUserProfileResponse {
   User user = 1;
   ProfileAbout about = 2;
+  repeated User mutual_friends = 3;
 }
 
 // «О себе» и местоимения (Р293) — не в карточке `User`, которая едет с каждым

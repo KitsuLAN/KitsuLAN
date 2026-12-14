@@ -2,21 +2,22 @@
 // @generated from file kitsulan/relationship/v1/relationship.proto (package kitsulan.relationship.v1, syntax proto3)
 /* eslint-disable */
 
-// Отношения между пользователями инстанса. Пока — только блокировка (Р25);
-// друзья — после вехи 1.
+// Отношения между пользователями инстанса. Друзья, заявки и блокировки.
 //
 // Заблокированный не может написать в личный канал, его сообщения в гильдиях
 // клиент скрывает. Блокировку видит только тот, кто блокирует.
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { User } from "../../identity/v1/identity_pb";
+import { file_kitsulan_identity_v1_identity } from "../../identity/v1/identity_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file kitsulan/relationship/v1/relationship.proto.
  */
 export const file_kitsulan_relationship_v1_relationship: GenFile = /*@__PURE__*/
-  fileDesc("CitraXRzdWxhbi9yZWxhdGlvbnNoaXAvdjEvcmVsYXRpb25zaGlwLnByb3RvEhhraXRzdWxhbi5yZWxhdGlvbnNoaXAudjEiQAoFQmxvY2sSDwoHdXNlcl9pZBgBIAEoBhIVCg11cGRhdGVkX2F0X21zGAIgASgDEg8KB2Jsb2NrZWQYAyABKAgiSwoRU2V0QmxvY2tlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoBhIPCgdibG9ja2VkGAIgASgIEhQKDGlzc3VlZF9hdF9tcxgDIAEoAyI2ChJTZXRCbG9ja2VkUmVzcG9uc2USDwoHYmxvY2tlZBgBIAEoCBIPCgdhcHBsaWVkGAIgASgIMoMBChNSZWxhdGlvbnNoaXBTZXJ2aWNlEmwKClNldEJsb2NrZWQSKy5raXRzdWxhbi5yZWxhdGlvbnNoaXAudjEuU2V0QmxvY2tlZFJlcXVlc3QaLC5raXRzdWxhbi5yZWxhdGlvbnNoaXAudjEuU2V0QmxvY2tlZFJlc3BvbnNlIgOQAgJiBnByb3RvMw");
+  fileDesc("CitraXRzdWxhbi9yZWxhdGlvbnNoaXAvdjEvcmVsYXRpb25zaGlwLnByb3RvEhhraXRzdWxhbi5yZWxhdGlvbnNoaXAudjEiQAoFQmxvY2sSDwoHdXNlcl9pZBgBIAEoBhIVCg11cGRhdGVkX2F0X21zGAIgASgDEg8KB2Jsb2NrZWQYAyABKAgipQEKCkZyaWVuZHNoaXASDwoHdXNlcl9pZBgBIAEoBhI4CgVzdGF0ZRgCIAEoDjIpLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5GcmllbmRzaGlwU3RhdGUSEAoIc2luY2VfbXMYAyABKAMSEAoIbmlja25hbWUYBCABKAkSKAoEdXNlchgFIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXIinwEKF0NoYW5nZUZyaWVuZHNoaXBSZXF1ZXN0EhEKB3VzZXJfaWQYASABKAZIABISCgh1c2VybmFtZRgCIAEoCUgAEhEKB3JlcXVlc3QYAyABKAhIARIQCgZhY2NlcHQYBCABKAhIARIQCgZyZW1vdmUYBSABKAhIARISCghuaWNrbmFtZRgGIAEoCUgBQggKBnRhcmdldEIICgZhY3Rpb24iGgoYQ2hhbmdlRnJpZW5kc2hpcFJlc3BvbnNlIksKEVNldEJsb2NrZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAYSDwoHYmxvY2tlZBgCIAEoCBIUCgxpc3N1ZWRfYXRfbXMYAyABKAMiNgoSU2V0QmxvY2tlZFJlc3BvbnNlEg8KB2Jsb2NrZWQYASABKAgSDwoHYXBwbGllZBgCIAEoCCqOAQoPRnJpZW5kc2hpcFN0YXRlEiAKHEZSSUVORFNISVBfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdGUklFTkRTSElQX1NUQVRFX0ZSSUVORBABEh0KGUZSSUVORFNISVBfU1RBVEVfSU5DT01JTkcQAhIdChlGUklFTkRTSElQX1NUQVRFX09VVEdPSU5HEAMy/gEKE1JlbGF0aW9uc2hpcFNlcnZpY2USeQoQQ2hhbmdlRnJpZW5kc2hpcBIxLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5DaGFuZ2VGcmllbmRzaGlwUmVxdWVzdBoyLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5DaGFuZ2VGcmllbmRzaGlwUmVzcG9uc2USbAoKU2V0QmxvY2tlZBIrLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5TZXRCbG9ja2VkUmVxdWVzdBosLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5TZXRCbG9ja2VkUmVzcG9uc2UiA5ACAmIGcHJvdG8z", [file_kitsulan_identity_v1_identity]);
 
 /**
  * Действующая блокировка.
@@ -54,6 +55,122 @@ export const BlockSchema: GenMessage<Block> = /*@__PURE__*/
   messageDesc(file_kitsulan_relationship_v1_relationship, 0);
 
 /**
+ * @generated from message kitsulan.relationship.v1.Friendship
+ */
+export type Friendship = Message<"kitsulan.relationship.v1.Friendship"> & {
+  /**
+   * @generated from field: fixed64 user_id = 1;
+   */
+  userId: bigint;
+
+  /**
+   * @generated from field: kitsulan.relationship.v1.FriendshipState state = 2;
+   */
+  state: FriendshipState;
+
+  /**
+   * @generated from field: int64 since_ms = 3;
+   */
+  sinceMs: bigint;
+
+  /**
+   * @generated from field: string nickname = 4;
+   */
+  nickname: string;
+
+  /**
+   * Только в событии, для Sync карточки в users.
+   *
+   * @generated from field: kitsulan.identity.v1.User user = 5;
+   */
+  user?: User | undefined;
+};
+
+/**
+ * Describes the message kitsulan.relationship.v1.Friendship.
+ * Use `create(FriendshipSchema)` to create a new message.
+ */
+export const FriendshipSchema: GenMessage<Friendship> = /*@__PURE__*/
+  messageDesc(file_kitsulan_relationship_v1_relationship, 1);
+
+/**
+ * @generated from message kitsulan.relationship.v1.ChangeFriendshipRequest
+ */
+export type ChangeFriendshipRequest = Message<"kitsulan.relationship.v1.ChangeFriendshipRequest"> & {
+  /**
+   * @generated from oneof kitsulan.relationship.v1.ChangeFriendshipRequest.target
+   */
+  target: {
+    /**
+     * @generated from field: fixed64 user_id = 1;
+     */
+    value: bigint;
+    case: "userId";
+  } | {
+    /**
+     * Только отправка заявки.
+     *
+     * @generated from field: string username = 2;
+     */
+    value: string;
+    case: "username";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * @generated from oneof kitsulan.relationship.v1.ChangeFriendshipRequest.action
+   */
+  action: {
+    /**
+     * @generated from field: bool request = 3;
+     */
+    value: boolean;
+    case: "request";
+  } | {
+    /**
+     * @generated from field: bool accept = 4;
+     */
+    value: boolean;
+    case: "accept";
+  } | {
+    /**
+     * Отмена, отклонение или удаление друга.
+     *
+     * @generated from field: bool remove = 5;
+     */
+    value: boolean;
+    case: "remove";
+  } | {
+    /**
+     * Личный ник, пустая строка сбрасывает.
+     *
+     * @generated from field: string nickname = 6;
+     */
+    value: string;
+    case: "nickname";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message kitsulan.relationship.v1.ChangeFriendshipRequest.
+ * Use `create(ChangeFriendshipRequestSchema)` to create a new message.
+ */
+export const ChangeFriendshipRequestSchema: GenMessage<ChangeFriendshipRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_relationship_v1_relationship, 2);
+
+/**
+ * @generated from message kitsulan.relationship.v1.ChangeFriendshipResponse
+ */
+export type ChangeFriendshipResponse = Message<"kitsulan.relationship.v1.ChangeFriendshipResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.relationship.v1.ChangeFriendshipResponse.
+ * Use `create(ChangeFriendshipResponseSchema)` to create a new message.
+ */
+export const ChangeFriendshipResponseSchema: GenMessage<ChangeFriendshipResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_relationship_v1_relationship, 3);
+
+/**
  * @generated from message kitsulan.relationship.v1.SetBlockedRequest
  */
 export type SetBlockedRequest = Message<"kitsulan.relationship.v1.SetBlockedRequest"> & {
@@ -80,7 +197,7 @@ export type SetBlockedRequest = Message<"kitsulan.relationship.v1.SetBlockedRequ
  * Use `create(SetBlockedRequestSchema)` to create a new message.
  */
 export const SetBlockedRequestSchema: GenMessage<SetBlockedRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_relationship_v1_relationship, 1);
+  messageDesc(file_kitsulan_relationship_v1_relationship, 4);
 
 /**
  * @generated from message kitsulan.relationship.v1.SetBlockedResponse
@@ -106,12 +223,51 @@ export type SetBlockedResponse = Message<"kitsulan.relationship.v1.SetBlockedRes
  * Use `create(SetBlockedResponseSchema)` to create a new message.
  */
 export const SetBlockedResponseSchema: GenMessage<SetBlockedResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_relationship_v1_relationship, 2);
+  messageDesc(file_kitsulan_relationship_v1_relationship, 5);
+
+/**
+ * @generated from enum kitsulan.relationship.v1.FriendshipState
+ */
+export enum FriendshipState {
+  /**
+   * @generated from enum value: FRIENDSHIP_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: FRIENDSHIP_STATE_FRIEND = 1;
+   */
+  FRIEND = 1,
+
+  /**
+   * @generated from enum value: FRIENDSHIP_STATE_INCOMING = 2;
+   */
+  INCOMING = 2,
+
+  /**
+   * @generated from enum value: FRIENDSHIP_STATE_OUTGOING = 3;
+   */
+  OUTGOING = 3,
+}
+
+/**
+ * Describes the enum kitsulan.relationship.v1.FriendshipState.
+ */
+export const FriendshipStateSchema: GenEnum<FriendshipState> = /*@__PURE__*/
+  enumDesc(file_kitsulan_relationship_v1_relationship, 0);
 
 /**
  * @generated from service kitsulan.relationship.v1.RelationshipService
  */
 export const RelationshipService: GenService<{
+  /**
+   * @generated from rpc kitsulan.relationship.v1.RelationshipService.ChangeFriendship
+   */
+  changeFriendship: {
+    methodKind: "unary";
+    input: typeof ChangeFriendshipRequestSchema;
+    output: typeof ChangeFriendshipResponseSchema;
+  },
   /**
    * Заблокировать или разблокировать. Офлайн-действие (Р23): применяется,
    * только если новее последнего изменения блокировки этого пользователя.

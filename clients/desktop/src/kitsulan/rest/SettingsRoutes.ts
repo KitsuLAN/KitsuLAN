@@ -122,7 +122,7 @@ const customStatus: Parse<CustomStatusInit> = (value) => {
 	return {text, emoji, expiresAtMs};
 };
 
-/** Поля Fluxer, которые есть у ядра; остальных у KitsuLAN нет (друзья, звонки, фильтры…). */
+/** Поля Fluxer, которые есть у ядра; остальных у KitsuLAN нет (настройки заявок, звонки, фильтры…). */
 const FIELDS = new Map<string, Reader>([
 	['status', read(oneOf(STATUSES), (status) => ({status}))],
 	['status_resets_at', read(orEmpty(isoMs, 0n), (statusResetsAtMs) => ({statusResetsAtMs}))],

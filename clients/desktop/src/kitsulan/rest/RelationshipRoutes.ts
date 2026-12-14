@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Отношения: из них у KitsuLAN только блокировка (Р25) — REST Fluxer → мутация `SetBlocked` через шлюз
-// (Ш5.3г). Друзей нет, их входы спрятаны (`Capabilities.friends`).
-
+import Relationships from '@app/features/relationship/state/Relationships';
 import {snowflake} from '@app/kitsulan/rest/Convert';
 import {mutate} from '@app/kitsulan/rest/Mutations';
 import {type BridgeRequest, fluxerError, type Route, route} from '@app/kitsulan/rest/RestBridge';
+import {Code, ConnectError} from '@connectrpc/connect';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import {
+	type ChangeFriendshipRequest,
 	SetBlockedRequestSchema,
 	SetBlockedResponseSchema,
 } from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
@@ -28,17 +28,46 @@ async function setBlocked(request: BridgeRequest, blocked: boolean): Promise<und
 	return undefined;
 }
 
-export const RELATIONSHIP_ROUTES: ReadonlyArray<Route> = [
-	/** Заблокировать (`type: 2`). Без типа это «принять заявку» — друзей у KitsuLAN нет. */
-	route('PUT', '/users/@me/relationships/:user_id', async (request) => {
-		const type = (request.body as {type?: unknown} | null)?.type;
-		if (type !== RelationshipTypes.BLOCKED) {
-			const code = APIErrorCodes.NOT_IMPLEMENTED;
-			throw fluxerError(request.method, request.path, 501, code, 'Друзей у KitsuLAN нет — только блокировка');
-		}
-		return setBlocked(request, true);
-	}),
+function unavailable(request: BridgeRequest) {
+	return fluxerError(request.method, request.path, 404, APIErrorCodes.NO_USERS_WITH_FLUXERTAG_EXIST, 'Заявка недоступна');
+}
 
-	/** Снять отношение: у KitsuLAN это всегда разблокировать. */
-	route('DELETE', '/users/@me/relationships/:user_id', (request) => setBlocked(request, false)),
+async function change(request: BridgeRequest, action: ChangeFriendshipRequest['action'], username?: string) {
+	const target: ChangeFriendshipRequest['target'] = username === undefined
+		? {case: 'userId', value: snowflake(request.params.user_id)}
+		: {case: 'username', value: username};
+	try {
+		await request.api.relationship.changeFriendship(
+			{target, action},
+			{signal: request.signal, headers: {'Idempotency-Key': crypto.randomUUID()}},
+		);
+	} catch (error) {
+		if (error instanceof ConnectError && error.code === Code.NotFound) throw unavailable(request);
+		throw error;
+	}
+	return undefined;
+}
+
+const byId = '/users/@me/relationships/:user_id';
+export const RELATIONSHIP_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/users/@me/relationships', (request) => {
+		const {username, discriminator} = request.body as {username: string; discriminator: string};
+		if (!username || discriminator !== '0000') throw unavailable(request);
+		return change(request, {case: 'request', value: true}, username);
+	}),
+	route('POST', byId, (request) => change(request, {case: 'request', value: true})),
+	route('PUT', byId, (request) => {
+		const type = (request.body as {type?: unknown} | null)?.type;
+		if (type === RelationshipTypes.BLOCKED) return setBlocked(request, true);
+		if (type !== undefined) throw unavailable(request);
+		return change(request, {case: 'accept', value: true});
+	}),
+	route('PATCH', byId, (request) =>
+		change(request, {case: 'nickname', value: (request.body as {nickname: string | null}).nickname ?? ''}),
+	),
+	route('DELETE', byId, (request) =>
+		Relationships.isBlocked(request.params.user_id)
+			? setBlocked(request, false)
+			: change(request, {case: 'remove', value: true}),
+	),
 ];
