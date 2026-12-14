@@ -52,8 +52,7 @@ export const ChannelWelcomeSection = observer(({channel}: ChannelWelcomeSectionP
 		channel.guildId != null &&
 		Guilds.getGuild(channel.guildId)?.visiting === true &&
 		visitor != null &&
-		visitor.accountTier !== 'verified' &&
-		channel.createdAt.getTime() < Date.now() - visitor.guildVisitHistoryDays * MS_PER_DAY;
+		channel.createdAt.getTime() < Date.now() - 7 * MS_PER_DAY;
 	return (
 		<div className={styles.container} data-flx="channel.channel-welcome-section.container">
 			<div

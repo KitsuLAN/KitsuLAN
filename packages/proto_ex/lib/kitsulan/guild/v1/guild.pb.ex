@@ -294,6 +294,8 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :allow_emoji_cloning, 35, type: :bool, json_name: "allowEmojiCloning"
   field :allow_sticker_cloning, 36, type: :bool, json_name: "allowStickerCloning"
   field :explicit_content_filter, 37, type: :uint32, json_name: "explicitContentFilter"
+  field :visits_enabled, 38, type: :bool, json_name: "visitsEnabled"
+  field :visiting, 39, type: :bool
 end
 
 defmodule Kitsulan.Guild.V1.PermissionOverwrite do
@@ -448,6 +450,7 @@ defmodule Kitsulan.Guild.V1.Invite do
   field :uses, 7, type: :uint32
   field :created_at_ms, 8, type: :int64, json_name: "createdAtMs"
   field :temporary, 9, type: :bool
+  field :allow_visit, 10, type: :bool, json_name: "allowVisit"
 end
 
 defmodule Kitsulan.Guild.V1.GuildPreview do
@@ -889,6 +892,8 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     proto3_optional: true,
     type: :bool,
     json_name: "allowStickerCloning"
+
+  field :visits_enabled, 26, proto3_optional: true, type: :bool, json_name: "visitsEnabled"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do
@@ -1859,6 +1864,77 @@ defmodule Kitsulan.Guild.V1.ListBansResponse do
 
   field :bans, 1, repeated: true, type: Kitsulan.Guild.V1.Ban
   field :users, 2, repeated: true, type: Kitsulan.Identity.V1.User
+end
+
+defmodule Kitsulan.Guild.V1.SetInviteVisitRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetInviteVisitRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :code, 2, type: :string
+  field :allow_visit, 3, type: :bool, json_name: "allowVisit"
+end
+
+defmodule Kitsulan.Guild.V1.SetInviteVisitResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.SetInviteVisitResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.StartVisitRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.StartVisitRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.StartVisitResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.StartVisitResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :member, 2, type: :bool
+  field :started_at_ms, 3, type: :int64, json_name: "startedAtMs"
+  field :channel_id, 4, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Guild.V1.EndVisitRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.EndVisitRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.EndVisitResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.EndVisitResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.JoinVisitRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.JoinVisitRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Guild.V1.JoinVisitResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.JoinVisitResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end
 
 defmodule Kitsulan.Guild.V1.CreateInviteRequest do

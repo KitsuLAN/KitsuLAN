@@ -45,7 +45,8 @@ function guildInvite(invite: Invite, parts: InviteParts): GuildInvite & {max_age
 	return {
 		type: InviteTypes.GUILD,
 		code: invite.code,
-		guild: {...guildProperties(parts.guild), roles: []} as unknown as GuildInvite['guild'],
+		allow_visit: invite.allowVisit,
+		guild: {...guildProperties(parts.guild), roles: [], visits_enabled: parts.guild.visitsEnabled && invite.allowVisit} as unknown as GuildInvite['guild'],
 		channel: parts.channel,
 		...(parts.inviter !== undefined && {inviter: userCard(parts.inviter)}),
 		expires_at: invite.expiresAtMs > 0n ? isoFromMs(invite.expiresAtMs) : null,
@@ -93,6 +94,33 @@ async function listInvites(request: BridgeRequest, guildId: bigint, channelId: b
 }
 
 export const INVITE_ROUTES: ReadonlyArray<Route> = [
+	route('PATCH', '/guilds/:guild_id/visits', async (request) => {
+		const guildId = snowflake(request.params.guild_id);
+		const body = (request.body ?? {}) as Body;
+		if (typeof body.enabled !== 'boolean') throw notSupported(request, 'enabled');
+		if (typeof body.code === 'string') {
+			await request.api.guild.setInviteVisit({guildId, code: body.code, allowVisit: body.enabled}, {signal: request.signal});
+		} else {
+			await request.api.guild.updateGuild({guildId, visitsEnabled: body.enabled}, {signal: request.signal});
+		}
+	}),
+	route('POST', '/invites/:code/visit', async (request) => {
+		const result = await request.api.guild.startVisit({code: request.params.code}, {signal: request.signal});
+		const guild_id = id(result.guildId);
+		const started_at = isoFromMs(result.startedAtMs);
+		return {
+			guild_id,
+			member: result.member,
+			channel_id: result.channelId ? id(result.channelId) : undefined,
+			visit: result.member ? null : {guild_id, source: 1, started_at, opened_at: started_at},
+		};
+	}),
+	route('POST', '/users/@me/guild-visits/:guild_id/join', async (request) => {
+		await request.api.guild.joinVisit({guildId: snowflake(request.params.guild_id)}, {signal: request.signal});
+	}),
+	route('DELETE', '/users/@me/guild-visits/:guild_id', async (request) => {
+		await request.api.guild.endVisit({guildId: snowflake(request.params.guild_id)}, {signal: request.signal});
+	}),
 	/** Превью до вступления; без сессии тоже. */
 	route('GET', '/invites/:code', async (request) => {
 		const response = await request.api.guild.getInvite({code: request.params.code}, {signal: request.signal});

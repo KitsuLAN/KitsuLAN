@@ -190,6 +190,9 @@ message Guild {
   bool allow_sticker_cloning = 36;
   // Значение из шаблона, не признак наличия анализатора вложений.
   uint32 explicit_content_filter = 37;
+  bool visits_enabled = 38;
+  // Только в снимке визита, без участия.
+  bool visiting = 39;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -416,6 +419,7 @@ message Invite {
   // сессией; участника удалят, когда у него не останется подключённых сессий,
   // если ему не выдали роль.
   bool temporary = 9;
+  bool allow_visit = 10;
 }
 
 // То, что видно по инвайту до вступления.
@@ -592,6 +596,12 @@ service GuildService {
   rpc SearchMembers(SearchMembersRequest) returns (SearchMembersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Владелец отдельно открывает просмотр по каждому коду.
+  rpc SetInviteVisit(SetInviteVisitRequest) returns (SetInviteVisitResponse);
+  rpc StartVisit(StartVisitRequest) returns (StartVisitResponse);
+  rpc EndVisit(EndVisitRequest) returns (EndVisitResponse);
+  rpc JoinVisit(JoinVisitRequest) returns (JoinVisitResponse);
 
   rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
   // Инвайты гильдии (нужно `manage_guild`) или одного канала (нужно
@@ -999,6 +1009,7 @@ message UpdateGuildRequest {
   optional bool member_dms_disabled = 23;
   optional bool allow_emoji_cloning = 24;
   optional bool allow_sticker_cloning = 25;
+  optional bool visits_enabled = 26;
 }
 
 message UpdateGuildResponse {
@@ -1575,6 +1586,30 @@ message ListBansResponse {
   // Забаненные и те, кто банил: объект не позже своего id.
   repeated kitsulan.identity.v1.User users = 2;
 }
+
+message SetInviteVisitRequest {
+  fixed64 guild_id = 1;
+  string code = 2;
+  bool allow_visit = 3;
+}
+message SetInviteVisitResponse {}
+message StartVisitRequest {
+  string code = 1;
+}
+message StartVisitResponse {
+  fixed64 guild_id = 1;
+  bool member = 2;
+  int64 started_at_ms = 3;
+  fixed64 channel_id = 4;
+}
+message EndVisitRequest {
+  fixed64 guild_id = 1;
+}
+message EndVisitResponse {}
+message JoinVisitRequest {
+  fixed64 guild_id = 1;
+}
+message JoinVisitResponse {}
 
 message CreateInviteRequest {
   fixed64 guild_id = 1;

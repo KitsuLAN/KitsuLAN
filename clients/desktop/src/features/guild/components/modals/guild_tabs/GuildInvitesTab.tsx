@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import Authentication from '@app/features/auth/state/Authentication';
+import Guilds from '@app/features/guild/state/Guilds';
+import {http} from '@app/features/platform/transport/RestTransport';
+import {Switch} from '@app/features/ui/components/form/FormSwitch';
+import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import modalI18n from '@app/app/I18n';
 import {showGenericErrorModal} from '@app/features/app/components/alerts/GenericErrorModalCommands';
 import {StatusSlate} from '@app/features/app/components/dialogs/shared/StatusSlate';
@@ -46,6 +51,26 @@ const GuildInvitesTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 			});
 		}
 	}, [guildId]);
+	const guild = Guilds.getGuild(guildId);
+	const owner = guild?.isOwner(Authentication.currentUserId);
+	const visits = guild?.features.has(GuildFeatures.VISITS_ENABLED) === true;
+	const [saving, setSaving] = useState(false);
+	const setVisit = async (enabled: boolean, code?: string) => {
+		if (!owner || saving) return;
+		setSaving(true);
+		try {
+			await http.patch(`/guilds/${guildId}/visits`, {body: {enabled, code}});
+			await fetchInvites();
+		} catch {
+			showGenericErrorModal({
+				title: () => modalI18n._(msg`Couldn't update preview settings`),
+				message: () => modalI18n._(TRY_AGAIN_IN_A_MOMENT_DESCRIPTOR),
+				dataFlx: 'guild.visits.update-failed',
+			});
+		} finally {
+			setSaving(false);
+		}
+	};
 	const canManageGuild = Permission.can(Permissions.MANAGE_GUILD, {
 		guildId,
 	});
@@ -66,6 +91,16 @@ const GuildInvitesTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 					</Trans>
 				</p>
 			</div>
+			{owner && (
+				<Switch
+					value={visits}
+					disabled={saving}
+					onChange={(value) => void setVisit(value)}
+					label={<Trans>Allow previews by invitation</Trans>}
+					description={<Trans>Enable each link separately. Visitors can read the last 7 days of public chats for 24 hours without joining.</Trans>}
+					data-flx="guild.visits.enabled"
+				/>
+			)}
 			{canManageGuild && (
 				<DisableInvitesButton guildId={guildId} data-flx="guild.guild-tabs.guild-invites-tab.disable-invites-button" />
 			)}
@@ -89,14 +124,24 @@ const GuildInvitesTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 						/>
 						<div className={styles.inviteItems} data-flx="guild.guild-tabs.guild-invites-tab.invite-items">
 							{invites.map((invite) => (
-								<InviteListItem
-									key={invite.code}
-									invite={invite}
-									onRevoke={handleRevoke}
-									showChannel={true}
-									showCreatedDate={showCreatedDate}
-									data-flx="guild.guild-tabs.guild-invites-tab.invite-list-item"
-								/>
+								<div key={invite.code}>
+									<InviteListItem
+										invite={invite}
+										onRevoke={handleRevoke}
+										showChannel={true}
+										showCreatedDate={showCreatedDate}
+										data-flx="guild.guild-tabs.guild-invites-tab.invite-list-item"
+									/>
+									{owner && visits && 'allow_visit' in invite && (
+										<Switch
+											value={invite.allow_visit === true}
+											disabled={saving}
+											onChange={(value) => void setVisit(value, invite.code)}
+											label={<Trans>Allow preview with this link</Trans>}
+											data-flx="guild.visits.link"
+										/>
+									)}
+								</div>
 							))}
 						</div>
 					</div>

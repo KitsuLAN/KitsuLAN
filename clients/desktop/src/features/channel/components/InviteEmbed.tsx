@@ -287,7 +287,8 @@ const InviteEmbedInner = observer(function InviteEmbedInner({
 		const splashAspectRatio = getGuildEmbedSplashAspectRatio(guild);
 		const renderedPresenceCount = formatInviteCount(presenceCount);
 		const renderedMemberCount = formatInviteCount(memberCount);
-		const handleAcceptInvite = () => InviteCommands.acceptAndTransitionToChannel(invite.code, i18n, instanceTarget);
+		const handleAcceptInvite = () =>
+			InviteCommands.acceptAndTransitionToChannel(invite.code, i18n, instanceTarget, guildActionState.visitsEnabled);
 		const guildPath = Routes.guildChannel(guild.id, invite.channel.id);
 		const handleNavigateToGuild = () => RouterUtils.transitionTo(guildPath);
 		const actionType = getGuildInvitePrimaryAction(guildActionState);

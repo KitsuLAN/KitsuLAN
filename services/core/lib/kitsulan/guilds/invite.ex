@@ -24,10 +24,16 @@ defmodule Kitsulan.Guilds.Invite do
     field :max_uses, :integer, default: 0
     field :uses, :integer, default: 0
     # Временное членство (паритет 2.2, Р362).
+    field :allow_visit, :boolean, default: false
     field :temporary, :boolean, default: false
     # Свой адрес сообщества (паритет 2.3, Р364).
     field :vanity, :boolean, default: false
     timestamps()
+  end
+
+  def usable?(invite, now) do
+    not ((invite.expires_at && DateTime.compare(invite.expires_at, now) != :gt) ||
+           (invite.max_uses > 0 and invite.uses >= invite.max_uses))
   end
 
   @doc """

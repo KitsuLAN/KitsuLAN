@@ -30,6 +30,7 @@ defmodule KitsulanWeb.Gateway.Session do
   require Logger
 
   alias Kitsulan.{Account, Guilds, Presence, Relationships, Settings}
+  alias Kitsulan.Guilds.Visit
   alias Kitsulan.Guilds.Members
   alias Kitsulan.Guilds.Server, as: GuildServer
   alias Kitsulan.Messages
@@ -47,6 +48,8 @@ defmodule KitsulanWeb.Gateway.Session do
     :connection_ref,
     :detach_timer,
     :presence_ref,
+    :visit,
+    :visit_timer,
     status: :online,
     # Клиент сессии — на телефоне (`Sync.client`): присутствие «с телефона» (29.11).
     mobile: false,
@@ -311,6 +314,9 @@ defmodule KitsulanWeb.Gateway.Session do
       instance_health: if(Kitsulan.Identity.admin?(state.user), do: Kitsulan.Health.problems())
     }
 
+    # До READY интерфейс проверит, доступен ли сохранённый канал.
+    state = refresh_visit(state, :sync)
+    account = Map.put(account, :visit, state.visit)
     frame = Wire.synced(state.id, state.user, account, guilds, ids, heads, views, home)
 
     direct =
@@ -337,6 +343,7 @@ defmodule KitsulanWeb.Gateway.Session do
       if state.connection_ref, do: Process.demonitor(state.connection_ref, [:flush])
       if state.detach_timer, do: Process.cancel_timer(state.detach_timer)
 
+      send(self(), :visit_resume)
       frames = for {seq, frame} <- :queue.to_list(state.buffer), seq > last_seq, do: frame
       :ok = Presence.set(state.user.id, self(), state.status, state.mobile, state.custom_status)
       {ephemeral, state} = flush_stale(state)
@@ -505,6 +512,19 @@ defmodule KitsulanWeb.Gateway.Session do
     do: Members.search(request.guild_id, requester, request.query, request.limit)
 
   @impl true
+  def handle_info(:visit_resume, state), do: {:noreply, refresh_visit(state, :resume)}
+  def handle_info(:visit_changed, state), do: {:noreply, refresh_visit(state, :changed)}
+
+  def handle_info({:visit_message, id, kind, channel, message}, state) do
+    if state.connection && state.visit && state.visit.guild.id == id do
+      if event = Kitsulan.Messages.visit_event(id, state.user.id, channel, kind, message) do
+        ephemeral(state, Wire.visit_event(Wire.guild_event(event, id, state.user.id)))
+      end
+    end
+
+    {:noreply, state}
+  end
+
   def handle_info({:guild_event, guild_id, {:guild_deleted, _} = event}, state) do
     state = forget_guild(state, guild_id)
     emit(state, Wire.guild_event(event, guild_id, state.user.id))
@@ -540,6 +560,8 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   def handle_info({:joined_guild, guild_id}, state) do
+    state = if state.visit && state.visit.guild.id == guild_id, do: drop_visit(state), else: state
+
     if Map.has_key?(state.guilds, guild_id) do
       {:noreply, state}
     else
@@ -852,6 +874,50 @@ defmodule KitsulanWeb.Gateway.Session do
     {heads, state} = if state.connection, do: heads_frames(state), else: {[], state}
     push(state, heads)
     {:noreply, state}
+  end
+
+  defp drop_visit(state) do
+    if state.visit_timer, do: Process.cancel_timer(state.visit_timer)
+    Phoenix.PubSub.unsubscribe(Kitsulan.PubSub, Visit.topic(state.visit.guild.id))
+    %{state | visit: nil, visit_timer: nil}
+  end
+
+  defp refresh_visit(%{connection: nil} = state, _), do: state
+
+  defp refresh_visit(state, mode) do
+    view = Visit.current(state.user.id)
+    previous = state.visit
+    old_id = previous && previous.guild.id
+    new_id = view && view.guild.id
+
+    state =
+      if old_id && old_id != new_id do
+        ephemeral(state, Wire.visit_end(old_id))
+        drop_visit(state)
+      else
+        state
+      end
+
+    if view do
+      if new_id != old_id, do: Phoenix.PubSub.subscribe(Kitsulan.PubSub, Visit.topic(new_id))
+
+      if mode == :resume or (mode == :changed and previous != view),
+        do: ephemeral(state, Wire.visit_open(view))
+
+      if state.visit_timer, do: Process.cancel_timer(state.visit_timer)
+
+      left =
+        DateTime.diff(
+          DateTime.add(view.visit.started_at, Visit.ttl(), :second),
+          DateTime.utc_now(),
+          :millisecond
+        )
+
+      timer = Process.send_after(self(), :visit_changed, max(1, min(30_000, left)))
+      %{state | visit: view, visit_timer: timer}
+    else
+      state
+    end
   end
 
   # --- Внутреннее ---

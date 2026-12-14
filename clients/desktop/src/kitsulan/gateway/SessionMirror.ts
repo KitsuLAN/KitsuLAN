@@ -206,6 +206,10 @@ export class SessionMirror {
 			for (const channel of structure.channels) this.channels.set(channel.channelId, channel);
 			if (structure.guild !== undefined) this.guilds.set(structure.guild.guildId, structure.guild);
 		}
+		if (synced.visit?.guild !== undefined) {
+			this.guilds.set(synced.visit.guild.guildId, synced.visit.guild);
+			for (const channel of synced.visit.channels) this.channels.set(channel.channelId, channel);
+		}
 		for (const channel of synced.directChannels) this.directChannels.set(channel.channelId, channel);
 		for (const row of synced.notificationSettings) this.rememberNotification(row);
 		this.settings = synced.userSettings;

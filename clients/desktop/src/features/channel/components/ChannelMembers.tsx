@@ -762,7 +762,9 @@ export const ChannelMembers = observer(function ChannelMembers({guild = null, ch
 	return (
 		<OutlineFrame hideTopBorder sides={frameSides} data-flx="channel.channel-members.outline-frame--2">
 			{guild.visiting ? (
-				<MemberListUnavailableFallback variant="visiting" data-flx="channel.channel-members.visiting-fallback" />
+				<MemberListContainer channelId={channel.id} data-flx="channel.channel-members.visiting-container">
+					<MemberListUnavailableFallback variant="visiting" data-flx="channel.channel-members.visiting-fallback" />
+				</MemberListContainer>
 			) : (
 				<LazyMemberList guild={guild} channel={channel} data-flx="channel.channel-members.lazy-member-list" />
 			)}

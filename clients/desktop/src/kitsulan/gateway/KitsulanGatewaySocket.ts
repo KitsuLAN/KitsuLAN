@@ -61,6 +61,7 @@ import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 import {
 	ClientFrameSchema,
 	type Event,
+	EventSchema,
 	type MutationResult,
 	PresenceStatus,
 	type ServerFrame,
@@ -1057,6 +1058,18 @@ export class KitsulanGatewaySocket
 	}
 
 	private handleEvent(event: Event, byteSize: number): void {
+		// Визит виден интерфейсу, но не попадает в хранилище членств и pts ядра.
+		if (event.kind.case === 'visitEvent') {
+			const kind = event.kind.value.kind;
+			if (!kind.case) return;
+			if (kind.case === 'opened') {
+				event = create(EventSchema, {kind: {case: 'guildCreated', value: kind.value}});
+			} else if (kind.case === 'ended') {
+				event = create(EventSchema, {kind: {case: 'guildDeleted', value: kind.value}});
+			} else {
+				event = create(EventSchema, {kind});
+			}
+		}
 		// Пассивный режим (Р367): головы каналов вне фокуса — непрочитанное Fluxer. Догонять отставший
 		// канал ядро будет само, когда он войдёт в фокус.
 		if (event.kind.case === 'channelHeads') {

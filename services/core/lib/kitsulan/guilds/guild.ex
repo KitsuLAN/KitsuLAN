@@ -18,6 +18,7 @@ defmodule Kitsulan.Guilds.Guild do
       default: :inherit
 
     # Пауза инвайтов (Р44).
+    field :visits_enabled, :boolean, default: false
     field :invites_paused, :boolean, default: false
 
     # Вход с главной инстанса без инвайта (Р114): согласие сообщества.

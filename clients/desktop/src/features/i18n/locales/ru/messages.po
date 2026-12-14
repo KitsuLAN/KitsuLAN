@@ -41197,3 +41197,19 @@ msgstr "Только латинские буквы (a-z), цифры (0-9), то
 #: src/kitsulan/identity/UsernameRule.ts
 msgid "Dots and underscores only between letters or numbers"
 msgstr "Точка и подчёркивание — только между буквами и цифрами"
+
+#: src/features/guild/components/modals/guild_tabs/GuildInvitesTab.tsx
+msgid "Couldn't update preview settings"
+msgstr "Не удалось изменить настройки просмотра"
+
+#: src/features/guild/components/modals/guild_tabs/GuildInvitesTab.tsx
+msgid "Allow previews by invitation"
+msgstr "Разрешить просмотр по приглашению"
+
+#: src/features/guild/components/modals/guild_tabs/GuildInvitesTab.tsx
+msgid "Enable each link separately. Visitors can read the last 7 days of public chats for 24 hours without joining."
+msgstr "Включите просмотр отдельно для каждой ссылки. Гости смогут в течение 24 часов читать сообщения за последние 7 дней в открытых чатах без вступления."
+
+#: src/features/guild/components/modals/guild_tabs/GuildInvitesTab.tsx
+msgid "Allow preview with this link"
+msgstr "Разрешить просмотр по этой ссылке"

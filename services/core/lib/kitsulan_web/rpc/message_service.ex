@@ -475,6 +475,19 @@ defmodule KitsulanWeb.Rpc.MessageService do
     end
   end
 
+  def get_history(%V1.GetHistoryRequest{visiting: true} = r, ctx) do
+    with {:ok, id} <- Messages.route(r.channel_id),
+         {:ok, page} <- Messages.visit_history(id, ctx.user.id, r.channel_id, r.anchor, r.limit) do
+      {:ok,
+       %V1.GetHistoryResponse{
+         messages: Enum.map(page.messages, &Proto.message(&1, id, ctx.user.id, %{})),
+         users: Enum.map(page.users, &Proto.user/1),
+         has_older: page.has_older,
+         has_newer: page.has_newer
+       }}
+    end
+  end
+
   def get_history(%V1.GetHistoryRequest{} = r, ctx) do
     with {:ok, guild_id} <- Messages.route(r.channel_id),
          {:ok, page} <- Messages.history(guild_id, ctx.user.id, r.channel_id, r.anchor, r.limit) do

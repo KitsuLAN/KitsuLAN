@@ -372,6 +372,46 @@ defmodule Kitsulan.Messages do
     end
   end
 
+  # Визит не расширяет обычный access/4. Нижняя граница применяется до пагинации,
+  # в том числе к around_id. Вложений, цитат старых сообщений и профилей участников нет.
+  def visit_history(guild_id, viewer, channel_id, anchor, limit) do
+    with {:ok, :read} <- Kitsulan.Guilds.Visit.access(guild_id, viewer, channel_id) do
+      {rows, older, newer} =
+        page(visit_query(channel_id), anchor, clamp(limit, @history_default, @history_max))
+
+      {:ok, %{messages: rows, users: visit_authors(rows), has_older: older, has_newer: newer}}
+    end
+  end
+
+  defp visit_query(channel) do
+    since = DateTime.add(DateTime.utc_now(), -7, :day)
+
+    from m in Message,
+      where: m.channel_id == ^channel and m.inserted_at >= ^since and m.content != "",
+      select: struct(m, [:channel_id, :id, :author_id, :content, :edited_at, :inserted_at])
+  end
+
+  defp visit_authors(rows),
+    do: rows |> Enum.map(& &1.author_id) |> Enum.reject(&is_nil/1) |> Enum.uniq() |> Store.users()
+
+  def visit_event(guild, user, channel, kind, id) do
+    with {:ok, :read} <- Kitsulan.Guilds.Visit.access(guild, user, channel) do
+      case kind do
+        :messages_deleted ->
+          floor = Kitsulan.Snowflake.compose(System.system_time(:millisecond) - 604_800_000, 0, 0)
+          {:messages_deleted, channel, Enum.filter(id, &(&1 >= floor)), 0}
+
+        _ ->
+          case Repo.one(from m in visit_query(channel), where: m.id == ^id) do
+            nil -> if kind == :message_updated, do: {:messages_deleted, channel, [id], 0}
+            m -> {kind, m, 0, %{members: [], users: visit_authors([m]), replies: %{}}}
+          end
+      end
+    else
+      _ -> nil
+    end
+  end
+
   # --- История ---
 
   @doc """

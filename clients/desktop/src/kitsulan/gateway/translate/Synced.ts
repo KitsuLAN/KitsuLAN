@@ -75,6 +75,11 @@ export function readyPayload(synced: Synced, deviceLocale: string): ReadyPayload
 		const guild = parts !== undefined ? guildReadyData(parts, self) : null;
 		if (guild !== null) guilds.push(guild);
 	}
+	// Маршрут проверяется уже на READY, до первого события шлюза.
+	if (synced.visit !== undefined) {
+		const visit = guildReadyData(synced.visit, self);
+		if (visit !== null) guilds.push(visit);
+	}
 	return {
 		session_id: sessionIdOf(synced),
 		user: selfUser(self, 0n, synced.totpEnabled, synced.about),

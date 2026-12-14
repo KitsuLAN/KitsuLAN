@@ -124,7 +124,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
   }
 
   @guild_fields ~w(name description icon_blake3 banner_blake3 detached_banner splash_blake3 splash_card_alignment
-                   embed_splash_blake3 default_notification_level invites_paused join_from_home owner_id heir_ids
+                   embed_splash_blake3 default_notification_level invites_paused visits_enabled join_from_home owner_id heir_ids
                    inherit_after_days system_channel_id suppress_join_notices afk_channel_id afk_timeout_s
                    hide_owner_crown flexible_channel_names verification_level nsfw
                    content_warning content_warning_text member_dms_disabled vanity_code allow_emoji_cloning allow_sticker_cloning

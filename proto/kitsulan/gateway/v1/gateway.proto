@@ -338,6 +338,16 @@ message HeartbeatAck {}
 // Гильдия на момент снимка — в `GuildCreated` (вступил, создал): структура,
 // без участников и присутствия (Р21). Участников клиент берёт
 // `RequestMembers` или лентой участников для открытой гильдии.
+message VisitEvent {
+  oneof kind {
+    GuildCreated opened = 1;
+    GuildDeleted ended = 2;
+    MessageCreated message_created = 3;
+    MessageUpdated message_updated = 4;
+    MessagesDeleted messages_deleted = 5;
+  }
+}
+
 message GuildSnapshot {
   kitsulan.guild.v1.Guild guild = 1;
   repeated kitsulan.guild.v1.Channel channels = 2;
@@ -412,6 +422,8 @@ message Synced {
   InstanceHealth instance_health = 19;
   // Свои ключи доступа (passkey, Ш5.5) — без секретов.
   repeated kitsulan.identity.v1.Credential passkeys = 20;
+  // Текущий визит до проверки адреса канала. Не входит в членства и их версии.
+  GuildSnapshot visit = 21;
 }
 
 // Сообщество в `Synced`.
@@ -551,6 +563,8 @@ message Event {
     VoiceConnectionReserved voice_connection_reserved = 53;
     // Мимолётное: головы каналов вне фокуса в пассивном режиме (Р367).
     ChannelHeads channel_heads = 54;
+    // Отдельно от членства, без записи в локальную базу и повтор при Resume.
+    VisitEvent visit_event = 55;
   }
 }
 

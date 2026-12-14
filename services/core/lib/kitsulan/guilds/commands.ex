@@ -50,9 +50,17 @@ defmodule Kitsulan.Guilds.Commands do
 
   def update_guild(%State{} = state, actor, attrs) do
     with :ok <- require_guild(state, actor, :manage_guild),
+         :ok <- Kitsulan.Guilds.Visit.check_owner(state, actor, attrs),
          {:ok, changes} <- guild_changes(state, attrs) do
       changes = changes ++ Images.changes(attrs)
       guild = state.guild |> Ecto.Changeset.change(changes) |> Repo.update!()
+
+      if (state.guild.visits_enabled and not guild.visits_enabled) or
+           (not state.guild.invites_paused and guild.invites_paused) or
+           (not state.guild.nsfw and guild.nsfw) or
+           (not state.guild.content_warning and guild.content_warning) do
+        Kitsulan.Guilds.Visit.clear(guild.id)
+      end
 
       # Команда структуры — в транзакции: отпуск картинок (Р282, Р289) и новые имена каналов уходят вместе с
       # записью.
@@ -136,6 +144,7 @@ defmodule Kitsulan.Guilds.Commands do
       # строки стирает порциями уборка (Kitsulan.Janitor), не одна транзакция.
       # Свой адрес (Р364) освобождается сразу: его может занять другое сообщество.
       Repo.transaction(fn ->
+        Kitsulan.Guilds.Visit.clear(state.guild.id)
         Repo.delete_all(from i in Invite, where: i.guild_id == ^state.guild.id and i.vanity)
 
         state.guild
@@ -1129,6 +1138,8 @@ defmodule Kitsulan.Guilds.Commands do
           conflict_target: [:guild_id, :user_id]
         )
 
+        Kitsulan.Guilds.Visit.remove(state.guild.id, user_id)
+
         if delete_s > 0,
           do: Kitsulan.Messages.Purges.enqueue!(state.guild.id, user_id, delete_s, actor)
 
@@ -1485,6 +1496,7 @@ defmodule Kitsulan.Guilds.Commands do
   defp admit(state, user_id, source) do
     {member, notice} =
       Repo.transaction(fn ->
+        Kitsulan.Guilds.Visit.remove(state.guild.id, user_id)
         if source != :home, do: spend_invite!(source)
         member = insert_member!(state.guild.id, user_id, source)
         {member, MessageCommands.join_notice(put_in(state.members[user_id], member), user_id)}
@@ -1772,10 +1784,7 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
-  defp usable?(invite, now) do
-    not ((invite.expires_at && DateTime.compare(invite.expires_at, now) != :gt) ||
-           (invite.max_uses > 0 and invite.uses >= invite.max_uses))
-  end
+  defp usable?(invite, now), do: Invite.usable?(invite, now)
 
   defp invalid_invite, do: Error.new(:not_found, "инвайт недействителен или исчерпан")
 
@@ -1822,7 +1831,8 @@ defmodule Kitsulan.Guilds.Commands do
       {:content_warning, warning}, {:ok, changes} ->
         {:cont, {:ok, [content_warning: warning] ++ changes}}
 
-      {key, value}, {:ok, changes} when key in [:allow_emoji_cloning, :allow_sticker_cloning] ->
+      {key, value}, {:ok, changes}
+      when key in [:allow_emoji_cloning, :allow_sticker_cloning, :visits_enabled] ->
         {:cont, {:ok, [{key, value}] ++ changes}}
 
       {:member_dms_disabled, disabled}, {:ok, changes} ->
@@ -2276,6 +2286,11 @@ defmodule Kitsulan.Guilds.Commands do
 
   defp spend_invite!(invite) do
     {1, _} = Repo.update_all(from(i in Invite, where: i.code == ^invite.code), inc: [uses: 1])
+
+    if invite.allow_visit and invite.max_uses > 0 and invite.uses + 1 >= invite.max_uses do
+      Repo.delete_all(from v in Kitsulan.Guilds.Visit, where: v.code == ^invite.code)
+    end
+
     :spent
   end
 

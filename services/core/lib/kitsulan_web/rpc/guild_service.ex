@@ -5,6 +5,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
 
   alias Kitsulan.{Error, Guilds, News}
   alias Kitsulan.Guild.V1, as: V1
+  alias Kitsulan.Guilds.Visit
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
   rpc "CreateGuild", V1.CreateGuildRequest, V1.CreateGuildResponse, idempotency_key: true
@@ -80,6 +81,11 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "ListInvites", V1.ListInvitesRequest, V1.ListInvitesResponse
   rpc "RevokeInvite", V1.RevokeInviteRequest, V1.RevokeInviteResponse
   rpc "GetInvite", V1.GetInviteRequest, V1.GetInviteResponse, auth: :none
+  rpc "SetInviteVisit", V1.SetInviteVisitRequest, V1.SetInviteVisitResponse
+  rpc "StartVisit", V1.StartVisitRequest, V1.StartVisitResponse
+  rpc "EndVisit", V1.EndVisitRequest, V1.EndVisitResponse
+  rpc "JoinVisit", V1.JoinVisitRequest, V1.JoinVisitResponse
+
   rpc "JoinByInvite", V1.JoinByInviteRequest, V1.JoinByInviteResponse
   # Свой адрес сообщества (паритет 2.3, Р364).
   rpc "GetVanityCode", V1.GetVanityCodeRequest, V1.GetVanityCodeResponse
@@ -192,6 +198,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       default_notification_level:
         r.default_notification_level &&
           (Proto.notification_level(r.default_notification_level) || :unknown),
+      visits_enabled: r.visits_enabled,
       invites_paused: r.invites_paused,
       join_from_home: r.join_from_home,
       # Картинки сообщества (Р289).
@@ -721,6 +728,26 @@ defmodule KitsulanWeb.Rpc.GuildService do
          inviter: preview.inviter && Proto.user(preview.inviter)
        }}
     end
+  end
+
+  def set_invite_visit(r, ctx) do
+    with {:ok, _} <- Visit.configure(r.guild_id, ctx.user.id, r.code, r.allow_visit),
+         do: {:ok, %V1.SetInviteVisitResponse{}}
+  end
+
+  def start_visit(r, ctx) do
+    with {:ok, result} <- Visit.start(ctx.user.id, r.code) do
+      {:ok, struct!(V1.StartVisitResponse, result)}
+    end
+  end
+
+  def end_visit(r, ctx) do
+    Visit.stop(r.guild_id, ctx.user.id)
+    {:ok, %V1.EndVisitResponse{}}
+  end
+
+  def join_visit(r, ctx) do
+    with {:ok, _} <- Visit.join(r.guild_id, ctx.user.id), do: {:ok, %V1.JoinVisitResponse{}}
   end
 
   def join_by_invite(%V1.JoinByInviteRequest{code: code}, ctx) do

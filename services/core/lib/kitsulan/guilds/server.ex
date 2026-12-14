@@ -767,6 +767,8 @@ defmodule Kitsulan.Guilds.Server do
       Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:joined_guild, new.guild.id})
     end
 
+    Kitsulan.Guilds.Visit.publish(old, new, events)
+
     # Версия потока аккаунта — следом за событиями изменения: от одного
     # отправителя к сессии порядок сохраняется (Р87).
     for {:account_version, user_id, version} <- events, do: Account.announce(user_id, version)

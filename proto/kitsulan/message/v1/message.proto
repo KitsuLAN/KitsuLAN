@@ -666,6 +666,7 @@ message GetHistoryRequest {
   }
   // 0 — по умолчанию ядра; не больше предела ядра.
   uint32 limit = 6;
+  bool visiting = 7;
 }
 
 message GetHistoryResponse {

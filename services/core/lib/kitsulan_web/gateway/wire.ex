@@ -88,6 +88,7 @@ defmodule KitsulanWeb.Gateway.Wire do
            direct_channels: Enum.map(account.direct, &Proto.direct_channel/1),
            users: Enum.map(account.users, &Proto.user/1),
            guilds: Enum.map(guilds, &guild_sync/1),
+           visit: account.visit && visit_snapshot(account.visit),
            channel_states:
              for {guild_id, channel_id} <- channels do
                head =
@@ -152,6 +153,32 @@ defmodule KitsulanWeb.Gateway.Wire do
   def mutation_result(result), do: %GW.ServerFrame{kind: {:mutation_result, result}}
 
   def event(seq, kind), do: %GW.ServerFrame{seq: seq, kind: {:event, %GW.Event{kind: kind}}}
+
+  # Отдельный тип события обходит кэш членства и журнал повторной доставки.
+  def visit_event({kind, payload}), do: {:visit_event, %GW.VisitEvent{kind: {kind, payload}}}
+
+  def visit_open(view),
+    do: visit_event({:opened, %GW.GuildCreated{snapshot: visit_snapshot(view)}})
+
+  defp visit_snapshot(view) do
+    guild = %{
+      Proto.guild(view.guild)
+      | visiting: true,
+        heir_ids: [],
+        system_channel_id: 0,
+        afk_channel_id: 0
+    }
+
+    channels =
+      Enum.map(view.channels, fn c ->
+        # Видимость уже вычислена по @everyone. Не раскрываем чужие роли и переопределения.
+        Proto.channel(%{c | overwrites: [], voice_node_id: 0})
+      end)
+
+    %GW.GuildSnapshot{guild: guild, roles: [Proto.role(view.role)], channels: channels}
+  end
+
+  def visit_end(id), do: visit_event({:ended, %GW.GuildDeleted{guild_id: id}})
 
   @doc "Снимок гильдии глазами участника; `pts` каналов — из базы."
   def guild_snapshot(snapshot) do

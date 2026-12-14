@@ -575,6 +575,7 @@ defmodule Kitsulan.Message.V1.GetHistoryRequest do
   field :after_id, 4, type: :fixed64, json_name: "afterId", oneof: 0
   field :around_id, 5, type: :fixed64, json_name: "aroundId", oneof: 0
   field :limit, 6, type: :uint32
+  field :visiting, 7, type: :bool
 end
 
 defmodule Kitsulan.Message.V1.GetHistoryResponse do
