@@ -8,6 +8,7 @@ import * as PermissionUtils from '@app/features/permissions/utils/PermissionUtil
 import ChannelThreads from '@app/features/threads/state/ChannelThreads';
 import type {User as UserModel} from '@app/features/user/models/User';
 import Users from '@app/features/user/state/Users';
+import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {threadViewPermissions} from '@fluxer/constants/src/ThreadPermissionUtils';
 import type {ChannelId, GuildId, UserId} from '@fluxer/schema/src/branded/WireIds';
 import type {Channel as WireChannel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
@@ -37,6 +38,16 @@ class Permission {
 
 	getGuildPermissions(guildId: string): bigint | undefined {
 		return this.guildPermissions.get(guildId as GuildId);
+	}
+
+	// Открытые личные списки зависят от доступа к истории, включая права ролей и категорий.
+	get historyAccessKey(): string {
+		const required = Permissions.VIEW_CHANNEL | Permissions.READ_MESSAGE_HISTORY;
+		const ids: Array<ChannelId> = [];
+		for (const [id, mask] of this.channelPermissions) {
+			if ((mask & required) === required) ids.push(id);
+		}
+		return ids.join(',');
 	}
 
 	get version(): number {

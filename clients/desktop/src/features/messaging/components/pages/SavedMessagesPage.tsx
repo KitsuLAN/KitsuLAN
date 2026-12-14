@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {useInboxHistoryAccess} from '@app/features/messaging/hooks/useInboxHistoryAccess';
 import previewStyles from '@app/features/app/components/shared/MessagePreview.module.css';
 import {SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
 import {REMOVE_BOOKMARK_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
@@ -35,6 +36,7 @@ export const SavedMessagesPage = observer(() => {
 	const {savedMessages, missingSavedMessages} = SavedMessages;
 	const hasMore = SavedMessages.getHasMore();
 	const isLoadingMore = SavedMessages.getIsLoadingMore();
+	useInboxHistoryAccess(SavedMessages.handleGatewayReady);
 	const revision = SavedMessages.revision;
 	useEffect(() => {
 		void SavedMessageCommands.fetch();

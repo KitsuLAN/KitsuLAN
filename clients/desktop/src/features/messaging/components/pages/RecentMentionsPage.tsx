@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {useInboxHistoryAccess} from '@app/features/messaging/hooks/useInboxHistoryAccess';
 import previewStyles from '@app/features/app/components/shared/MessagePreview.module.css';
 import {RECENT_MENTIONS_RETENTION_DAYS} from '@app/features/app/config/I18nDisplayConstants';
 import {ensureMembersForMessages} from '@app/features/messaging/commands/MessageCommands';
@@ -38,6 +39,7 @@ const YOU_VE_SEEN_ALL_YOUR_RECENT_MENTIONS_MORE_DESCRIPTOR = msg({
 export const RecentMentionsPage = observer(() => {
 	const {i18n} = useLingui();
 	const recentMentions = MentionFeed.getAccessibleMentions();
+	useInboxHistoryAccess(MentionFeed.handleGatewayReady);
 	const revision = MentionFeed.revision;
 	useEffect(() => {
 		void RecentMentionCommands.fetch();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {useInboxHistoryAccess} from '@app/features/messaging/hooks/useInboxHistoryAccess';
 import {LongPressable} from '@app/features/app/components/LongPressable';
 import {SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
 import {Message as MessageComponent} from '@app/features/channel/components/ChannelMessage';
@@ -52,6 +53,7 @@ export const BookmarksBottomSheet = observer(({isOpen, onClose}: BookmarksBottom
 	const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const onCopySelectedMessages = useMessageSelectionCopyForMessages<HTMLDivElement>(savedMessages);
+	useInboxHistoryAccess(SavedMessages.handleGatewayReady, isOpen);
 	const revision = SavedMessages.revision;
 	useEffect(() => {
 		if (isOpen) void SavedMessageCommands.fetch();

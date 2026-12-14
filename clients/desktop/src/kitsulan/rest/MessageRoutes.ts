@@ -362,12 +362,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/users/@me/saved-messages', async (request) => {
 		const channelId = snowflake(field(request.body, 'channel_id'));
 		const messageId = snowflake(field(request.body, 'message_id'));
-		try {
-			await request.api.message.setBookmark({channelId, messageId, saved: true}, {signal: request.signal});
-		} catch (error) {
-			if (!limitExceeded(error)) throw error;
-			throw fluxerError(request.method, request.path, 400, APIErrorCodes.MAX_BOOKMARKS, 'Достигнут предел закладок');
-		}
+		await request.api.message.setBookmark({channelId, messageId, saved: true}, {signal: request.signal});
 	}),
 	route('DELETE', '/users/@me/saved-messages/:message_id', async (request) => {
 		await request.api.message.setBookmark(

@@ -221,6 +221,7 @@ const FLUXER_CODE_BY_CODE: Partial<Record<Code, string>> = {
 
 /** Причины ядра со своим кодом у Fluxer: на код клиент Fluxer показывает своё (паритет 2.2). */
 const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
+	[ErrorReason.BOOKMARK_LIMIT]: APIErrorCodes.MAX_BOOKMARKS,
 	[ErrorReason.TIMED_OUT]: APIErrorCodes.COMMUNICATION_DISABLED,
 	[ErrorReason.TEMPORARY_INVITE_REQUIRES_PRESENCE]: APIErrorCodes.TEMPORARY_INVITE_REQUIRES_PRESENCE,
 	// Уровень проверки сообщества (паритет 2.3, Р364).
@@ -248,6 +249,10 @@ export function toHttpError(method: HttpMethod, path: string, error: unknown): u
 		APIErrorCodes.INTERNAL_SERVER_ERROR;
 	const errors = detail?.fieldViolations.map((v) => ({path: v.field, message: fieldText(v)}));
 	const httpError = fluxerError(method, path, status, code, detail ? errorText(detail) : error.rawMessage, errors);
+	// Администратор мог изменить лимит после входа пользователя.
+	if (detail?.reason === ErrorReason.BOOKMARK_LIMIT) {
+		Object.assign(httpError.body as object, {max_bookmarks: Number(detail.params.max)});
+	}
 	if (detail && detail.retryAfterMs > 0) {
 		Object.assign(httpError.body as object, {retry_after: detail.retryAfterMs / 1000, global: false});
 	}
