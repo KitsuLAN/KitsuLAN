@@ -36,7 +36,7 @@ import {SteppedCarousel} from '@app/features/ui/stepped_carousel/SteppedCarousel
 import {ChannelKind} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {TemplateSerializedGuild} from '@fluxer/schema/src/domains/guild/GuildTemplateSchemas';
 import {msg} from '@lingui/core/macro';
-import {Plural, Trans, useLingui} from '@lingui/react/macro';
+import {Trans, useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useContext, useEffect, useId, useMemo, useState} from 'react';
@@ -53,6 +53,7 @@ type TemplateResponseOutcome = 'applied' | 'invalid';
 
 
 const TEMPLATE_IMPORT_STEP_ORDER: ReadonlyArray<TemplateImportStep> = ['json', 'create'];
+const TEMPLATE_LINKS_DESCRIPTOR = msg({message: '{linkCount, plural, one {# link} other {# links}}'});
 const TEMPLATE_STATS_DESCRIPTOR = msg({
 	message:
 		'{textChannelCount, plural, one {# text channel} other {# text channels}}, {voiceChannelCount, plural, one {# voice channel} other {# voice channels}}, {categoryCount, plural, one {# category} other {# categories}}, {roleCount, plural, one {# role} other {# roles}}',
@@ -273,7 +274,7 @@ export const TemplateImportForm = observer(() => {
 									roleCount: templateStats.roles,
 								})}
 								{templateStats.links > 0 && (
-									<>, <Plural value={templateStats.links} one="# link" other="# links" /></>
+									<>, {i18n._(TEMPLATE_LINKS_DESCRIPTOR, {linkCount: templateStats.links})}</>
 								)}
 							</span>
 						</div>
