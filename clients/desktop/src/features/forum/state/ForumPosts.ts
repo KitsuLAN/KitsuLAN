@@ -172,6 +172,7 @@ class ForumPosts {
 	private readonly requestedPostData = new Set<string>();
 	private readonly pendingPostData = new Map<string, Set<string>>();
 	private postDataTimer: ReturnType<typeof setTimeout> | null = null;
+	gatewayEpoch = 0;
 	searchUnavailable = false;
 
 	constructor() {
@@ -342,6 +343,7 @@ class ForumPosts {
 	}
 
 	handleGatewayReady(): void {
+		this.gatewayEpoch += 1;
 		const sortOverrides = new Map(this.sortOverrides);
 		const layoutOverrides = new Map(this.layoutOverrides);
 		this.reset();
@@ -580,10 +582,12 @@ class ForumPosts {
 	}
 
 	private async fetchPostData(forum: Channel, threadIds: Array<string>): Promise<void> {
+		const epoch = this.gatewayEpoch;
 		try {
 			const response = await http.post<PostDataResponseBody>(Endpoints.CHANNEL_POST_DATA(forum.id), {
 				body: {thread_ids: threadIds},
 			});
+			if (epoch !== this.gatewayEpoch) return;
 			runInAction(() => {
 				for (const threadId of threadIds) {
 					if (!this.requestedPostData.has(threadId)) continue;
@@ -591,6 +595,7 @@ class ForumPosts {
 				}
 			});
 		} catch (error) {
+			if (epoch !== this.gatewayEpoch) return;
 			for (const threadId of threadIds) this.requestedPostData.delete(threadId);
 			logger.warn(`Failed to load post data for forum ${forum.id}`, error);
 		}

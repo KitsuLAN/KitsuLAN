@@ -66,6 +66,12 @@ interface PostUnread {
 	ackMessageId: string;
 }
 
+// В READY приходят отметки только активных веток с участием пользователя.
+// В архиве счётчик запрашиваем и для автора, иначе стартовый пост выглядит как новый ответ.
+export function hasLivePostReadState(post: Channel): boolean {
+	return !post.isArchived && ThreadMemberships.isMember(post.id);
+}
+
 function postAckMessageId(postId: string): string {
 	return ReadStates.getIfExists(postId)?.ackMessageId ?? '0';
 }
@@ -99,7 +105,7 @@ class ForumReadState {
 		this.expireAwaiting();
 		for (const post of posts) {
 			const postId = post.id;
-			if (ThreadMemberships.isMember(postId) || post.messageCount === 0) {
+			if (hasLivePostReadState(post) || post.messageCount === 0) {
 				this.queue.delete(postId);
 				this.sentAcks.delete(postId);
 				this.postUnreads.delete(postId);
@@ -195,7 +201,7 @@ class ForumReadState {
 
 	getPostUnreadCount(postId: string): number {
 		const entry = this.postUnreads.get(postId);
-		if (entry == null || ThreadMemberships.isMember(postId)) return 0;
+		if (entry == null) return 0;
 		void ReadStates.version;
 		return postAckMessageId(postId) === entry.ackMessageId ? entry.count : 0;
 	}
