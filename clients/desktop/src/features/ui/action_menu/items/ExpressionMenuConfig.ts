@@ -99,7 +99,7 @@ const MORE_STICKER_ACTIONS_DESCRIPTOR = msg({
 	message: 'More sticker actions',
 	comment: 'Submenu label that contains additional sticker context menu actions.',
 });
-export type ExpressionItem = Readonly<{id?: string; guildId?: string; name: string; uniqueName?: string}>;
+export type ExpressionItem = Readonly<{id?: string; guildId?: string; name: string; uniqueName?: string; animated?: boolean}>;
 export type StickerContextMenuSticker = Readonly<
 	Pick<GuildSticker, 'id' | 'guildId' | 'name' | 'description' | 'tags' | 'animated' | 'url' | 'user'>
 >;
@@ -108,7 +108,7 @@ export interface ExpressionCloneConfig {
 	getMetadata: (id: string) => ReturnType<typeof ExpressionMetadata.getEmojiMetadata>;
 	fetchMetadata: (id: string) => Promise<unknown>;
 	cloningAllowed: (guild: Guild) => boolean;
-	slotsFull: (guild: Guild) => boolean;
+	slotsFull: (guild: Guild, animated: boolean) => boolean;
 	clone: (guildId: string, id: string) => Promise<unknown>;
 	toast: (i18n: I18n, item: ExpressionItem, targetName: string) => string;
 	label: MessageDescriptor;
@@ -133,7 +133,9 @@ export const EMOJI_MENU_CONFIG: ExpressionMenuConfig<FlatEmoji> = {
 		getMetadata: (id) => ExpressionMetadata.getEmojiMetadata(id),
 		fetchMetadata: (id) => ExpressionMetadata.fetchEmojiMetadata(id),
 		cloningAllowed: (guild) => guild.cloneEmojiAllowed,
-		slotsFull: (guild) => Emoji.getGuildEmoji(guild.id).length >= guild.maxEmojis,
+		// KitsuLAN: отдельные квоты обычных и анимированных эмодзи.
+		slotsFull: (guild, animated) =>
+			Emoji.getGuildEmoji(guild.id).filter((item) => Boolean(item.animated) === animated).length >= guild.maxEmojis,
 		clone: (guildId, id) => GuildEmojiCommands.clone(guildId, {sourceEmojiId: id}),
 		toast: (i18n, item, targetName) =>
 			i18n._(CLONED_TO_DESCRIPTOR, {sourceName: item.uniqueName || item.name, targetName}),

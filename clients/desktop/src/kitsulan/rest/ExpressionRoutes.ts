@@ -7,14 +7,16 @@
 // `/stickers/{id}` ядра, без моста.
 
 import {ProfileImageUploadFailed, uploadProfileImage} from '@app/kitsulan/files/ProfileImageUpload';
-import {guildEmoji, guildSticker} from '@app/kitsulan/gateway/translate/Guild';
+import {guildEmoji, guildProperties, guildSticker} from '@app/kitsulan/gateway/translate/Guild';
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
-import {snowflake} from '@app/kitsulan/rest/Convert';
+import {id, snowflake} from '@app/kitsulan/rest/Convert';
 import {dataUrlBlob} from '@app/kitsulan/rest/ImageFields';
-import {type BridgeRequest, type Route, route} from '@app/kitsulan/rest/RestBridge';
+import {type BridgeRequest, fluxerError, type Route, route} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
+import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
+import {ErrorReason} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import type {GuildEmojiWithUser, GuildStickerWithUser} from '@fluxer/schema/src/domains/guild/GuildEmojiSchemas';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import type {GuildEmoji, GuildSticker} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
@@ -62,7 +64,89 @@ const reason = (error: unknown): string => {
 	return violation ? fieldText(violation) : connectErrorText(error);
 };
 
+function expressionOf(request: BridgeRequest) {
+	const {emoji_id, sticker_id} = request.params;
+	return emoji_id !== undefined
+		? {case: 'emojiId' as const, value: snowflake(emoji_id)}
+		: {case: 'stickerId' as const, value: snowflake(sticker_id)};
+}
+
+async function metadata(request: BridgeRequest) {
+	const item = await request.api.guild.getExpressionMetadata(
+		{expression: expressionOf(request)},
+		{signal: request.signal},
+	);
+	return {
+		id: id(item.id),
+		guild_id: id(item.guildId),
+		name: item.name,
+		animated: item.animated,
+		allow_cloning: item.allowCloning,
+	};
+}
+
+async function source(request: BridgeRequest) {
+	try {
+		const {guild} = await request.api.guild.getExpressionSource(
+			{expression: expressionOf(request)},
+			{signal: request.signal},
+		);
+		if (guild) {
+			const {id, name, icon, features} = guildProperties(guild);
+			return {id, name, icon, features};
+		}
+	} catch (error) {
+		if (!(error instanceof ConnectError) || error.code !== Code.NotFound) throw error;
+	}
+	throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_GUILD, 'Сообщество не найдено');
+}
+
+function cloneError(request: BridgeRequest, error: unknown, kind: 'emoji' | 'sticker'): never {
+	const detail = kitsulanError(error);
+	if (error instanceof ConnectError && error.code === Code.PermissionDenied &&
+		detail?.fieldViolations.some((v) => v.field === `source_${kind}_id`)) {
+		throw fluxerError(request.method, request.path, 403, APIErrorCodes.MISSING_ACCESS, connectErrorText(error));
+	}
+	const reason = detail?.reason;
+	if (reason === ErrorReason.EMOJI_LIMIT || reason === ErrorReason.STICKER_LIMIT) {
+		const code = kind === 'emoji' ? APIErrorCodes.MAX_EMOJIS : APIErrorCodes.MAX_STICKERS;
+		throw fluxerError(request.method, request.path, 400, code, connectErrorText(error));
+	}
+	if (error instanceof ConnectError && error.code === Code.NotFound) {
+		const code = kind === 'emoji' ? APIErrorCodes.UNKNOWN_EMOJI : APIErrorCodes.UNKNOWN_STICKER;
+		throw fluxerError(request.method, request.path, 404, code, connectErrorText(error));
+	}
+	throw error;
+}
+
 export const EXPRESSION_ROUTES: ReadonlyArray<Route> = [
+	route('GET', '/emojis/:emoji_id/metadata', metadata),
+	route('GET', '/stickers/:sticker_id/metadata', metadata),
+	route('GET', '/emojis/:emoji_id/source', source),
+	route('GET', '/stickers/:sticker_id/source', source),
+
+	route('POST', '/guilds/:guild_id/emojis/clone', async (request) => {
+		const {emoji} = await request.api.guild
+			.cloneGuildEmoji(
+				{guildId: guildIdOf(request), sourceEmojiId: snowflake(bodyOf(request).source_emoji_id)},
+				{signal: request.signal},
+			)
+			.catch((error: unknown) => cloneError(request, error, 'emoji'));
+		if (!emoji) throw invalidField(request, 'source_emoji_id');
+		return withUser(emoji, selfCard(request));
+	}),
+
+	route('POST', '/guilds/:guild_id/stickers/clone', async (request) => {
+		const {sticker} = await request.api.guild
+			.cloneGuildSticker(
+				{guildId: guildIdOf(request), sourceStickerId: snowflake(bodyOf(request).source_sticker_id)},
+				{signal: request.signal},
+			)
+			.catch((error: unknown) => cloneError(request, error, 'sticker'));
+		if (!sticker) throw invalidField(request, 'source_sticker_id');
+		return stickerWithUser(sticker, selfCard(request));
+	}),
+
 	route('GET', '/guilds/:guild_id/emojis', async (request) => {
 		const response = await request.api.guild.listGuildEmojis(
 			{guildId: guildIdOf(request)},

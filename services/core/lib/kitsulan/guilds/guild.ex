@@ -73,6 +73,8 @@ defmodule Kitsulan.Guilds.Guild do
     field :content_warning_text, :string, default: ""
 
     # Личные сообщения от участников запрещены: для них сообщество не общее (`Kitsulan.Direct`).
+    field :allow_emoji_cloning, :boolean, default: false
+    field :allow_sticker_cloning, :boolean, default: false
     field :member_dms_disabled, :boolean, default: false
 
     # Свой адрес сообщества (Р364): код его инвайта с `vanity` (`Kitsulan.Guilds.Vanity`); `nil` — нет.

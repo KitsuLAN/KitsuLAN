@@ -41,8 +41,7 @@ class ExpressionMetadataState {
 	fetchEmojiMetadata = action(async (emojiId: string): Promise<ExpressionMetadata> => {
 		const existing = this.pendingEmojiRequests.get(emojiId);
 		if (existing) return existing;
-		const cached = this.emojiMetadata.get(emojiId);
-		if (cached?.data) return cached.data;
+		// KitsuLAN: при новом открытии меню проверяем разрешение заново.
 		runInAction(() => {
 			this.emojiMetadata = new Map(this.emojiMetadata).set(emojiId, {loading: true, error: null, data: null});
 		});
@@ -80,8 +79,7 @@ class ExpressionMetadataState {
 	fetchStickerMetadata = action(async (stickerId: string): Promise<ExpressionMetadata> => {
 		const existing = this.pendingStickerRequests.get(stickerId);
 		if (existing) return existing;
-		const cached = this.stickerMetadata.get(stickerId);
-		if (cached?.data) return cached.data;
+		// KitsuLAN: при новом открытии меню проверяем разрешение заново.
 		runInAction(() => {
 			this.stickerMetadata = new Map(this.stickerMetadata).set(stickerId, {loading: true, error: null, data: null});
 		});

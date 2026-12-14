@@ -127,6 +127,8 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 			...(guild.detachedBanner ? [GuildFeatures.DETACHED_BANNER] : []),
 			...(guild.hideOwnerCrown ? [GuildFeatures.HIDE_OWNER_CROWN] : []),
 			...(guild.flexibleChannelNames ? [GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES] : []),
+			...(guild.allowEmojiCloning ? [GuildFeatures.CLONE_EMOJI_ENABLED] : []),
+			...(guild.allowStickerCloning ? [GuildFeatures.CLONE_STICKER_ENABLED] : []),
 			...(guild.memberDmsDisabled ? [GuildFeatures.MEMBER_DMS_DISABLED] : []),
 			// Свой адрес — у каждого сообщества (Р364): Fluxer по функции показывает вкладку.
 			GuildFeatures.VANITY_URL,

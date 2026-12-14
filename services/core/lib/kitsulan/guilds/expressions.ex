@@ -9,7 +9,7 @@ defmodule Kitsulan.Guilds.Expressions do
   import Ecto.Query
 
   alias Kitsulan.{Error, Files, Repo}
-  alias Kitsulan.Guilds.{Guild, Member, Permissions, State}
+  alias Kitsulan.Guilds.{Emoji, Guild, Member, Permissions, State, Sticker}
 
   @max_bytes 512 * 1024
 
@@ -40,6 +40,100 @@ defmodule Kitsulan.Guilds.Expressions do
   end
 
   def ref_image(_other), do: {:error, Error.invalid("blake3", "32 байта BLAKE3")}
+
+  # Метаданные не раскрывают хеш, автора или карточку сообщества.
+  def metadata(expression) do
+    with {:ok, query, flag} <- lookup(expression) do
+      case Repo.one(from [item, g] in query, select: {item, field(g, ^flag)}) do
+        nil -> not_found()
+        {item, allowed} -> {:ok, item, allowed}
+      end
+    end
+  end
+
+  def source(expression, actor) do
+    with {:ok, query, _} <- lookup(expression) do
+      guild =
+        Repo.one(
+          from [_, g] in query,
+            join: m in Member,
+            on: m.guild_id == g.id and m.user_id == ^actor,
+            select: g
+        )
+
+      if guild, do: {:ok, guild}, else: not_found()
+    end
+  end
+
+  defp lookup({kind, id})
+       when kind in [:emoji_id, :sticker_id] and id in 1..9_223_372_036_854_775_807 do
+    {schema, flag} =
+      case kind do
+        :emoji_id -> {Emoji, :allow_emoji_cloning}
+        :sticker_id -> {Sticker, :allow_sticker_cloning}
+      end
+
+    query =
+      from item in schema,
+        join: g in Guild,
+        on: g.id == item.guild_id,
+        where: item.id == ^id and is_nil(g.deleted_at)
+
+    {:ok, query, flag}
+  end
+
+  defp lookup(_), do: {:error, Error.invalid("expression", "укажите эмодзи или стикер")}
+  defp not_found, do: {:error, Error.new(:not_found, "источник не найден")}
+
+  def clone_source(expression, target) do
+    case metadata(expression) do
+      {:ok, %{guild_id: ^target}, _} ->
+        {:error, Error.invalid("guild_id", "выберите другое сообщество")}
+
+      {:ok, _, false} ->
+        field =
+          if elem(expression, 0) == :emoji_id, do: "source_emoji_id", else: "source_sticker_id"
+
+        message = "сообщество не разрешило копирование"
+        {:error, Error.new(:permission_denied, message, field_violations: [{field, message}])}
+
+      {:ok, item, true} ->
+        {:ok, item}
+
+      error ->
+        error
+    end
+  end
+
+  def limit_clones(target) do
+    case Kitsulan.RateLimit.hit_shared({:expression_clone, target}, 10, 30_000) do
+      :ok ->
+        :ok
+
+      {:error, ms} ->
+        {:error,
+         Error.new(:rate_limited, "до 10 копирований за 30 секунд на сообщество",
+           reason: :too_frequent,
+           retry_after_ms: ms,
+           rate_limit_scope: :command
+         )}
+    end
+  end
+
+  # Подбираем имя внутри процесса назначения: параллельные команды видят предыдущие копии.
+  def copy_name(name, items, max_length) do
+    names = MapSet.new(Map.values(items), & &1.name)
+
+    if MapSet.member?(names, name) do
+      Enum.find_value(2..(MapSet.size(names) + 2), fn i ->
+        suffix = "_#{i}"
+        candidate = String.slice(name, 0, max_length - String.length(suffix)) <> suffix
+        unless MapSet.member?(names, candidate), do: candidate
+      end)
+    else
+      name
+    end
+  end
 
   @doc "Какие из `ids` человек может ставить: из сообществ, где он состоит (Р61); id → запись."
   @spec usable(module(), non_neg_integer(), [non_neg_integer()]) :: %{

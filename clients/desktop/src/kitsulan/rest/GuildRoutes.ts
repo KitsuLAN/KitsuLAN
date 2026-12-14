@@ -184,6 +184,8 @@ const TOGGLED_FEATURES = {
 	[GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES]: 'flexibleChannelNames',
 	// Запрет личных сообщений от участников (вкладка «Модерация», Р364).
 	[GuildFeatures.MEMBER_DMS_DISABLED]: 'memberDmsDisabled',
+	[GuildFeatures.CLONE_EMOJI_ENABLED]: 'allowEmojiCloning',
+	[GuildFeatures.CLONE_STICKER_ENABLED]: 'allowStickerCloning',
 } as const;
 
 type ToggledFeatures = {[K in (typeof TOGGLED_FEATURES)[keyof typeof TOGGLED_FEATURES]]: boolean};
@@ -198,6 +200,8 @@ function featuresOf(request: BridgeRequest, value: unknown): ToggledFeatures {
 		hideOwnerCrown: value.includes(GuildFeatures.HIDE_OWNER_CROWN),
 		flexibleChannelNames: value.includes(GuildFeatures.TEXT_CHANNEL_FLEXIBLE_NAMES),
 		memberDmsDisabled: value.includes(GuildFeatures.MEMBER_DMS_DISABLED),
+		allowEmojiCloning: value.includes(GuildFeatures.CLONE_EMOJI_ENABLED),
+		allowStickerCloning: value.includes(GuildFeatures.CLONE_STICKER_ENABLED),
 	};
 }
 

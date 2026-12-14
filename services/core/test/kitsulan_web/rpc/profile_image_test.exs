@@ -658,6 +658,153 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
     end
   end
 
+  describe "копирование выражений между сообществами" do
+    setup %{conn: conn} = ctx do
+      {:ok, %{guild: source}} =
+        call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Источник"},
+          token: ctx.user
+        )
+
+      refute source.allow_emoji_cloning or source.allow_sticker_cloning
+
+      {:ok, %{created: [emoji]}} =
+        create_emojis(conn, ctx.user, source.guild_id, [{String.duplicate("x", 32), @gif}])
+
+      {:ok, %{sticker: sticker}} =
+        create_sticker(conn, ctx.user, source.guild_id, %{
+          name: "лиса",
+          blake3: @png,
+          description: "рыжая",
+          tags: ["fox", "🦊"]
+        })
+
+      {:ok, source: source.guild_id, emoji: emoji, sticker: sticker}
+    end
+
+    defp allow_clone(conn, ctx, attrs) do
+      request = struct(%G.UpdateGuildRequest{guild_id: ctx.source}, attrs)
+      call(conn, @guilds, "UpdateGuild", request, token: ctx.user)
+    end
+
+    defp copy_emoji(conn, ctx) do
+      request = %G.CloneGuildEmojiRequest{
+        guild_id: ctx.guild_id,
+        source_emoji_id: ctx.emoji.emoji_id
+      }
+
+      call(conn, @guilds, "CloneGuildEmoji", request, token: ctx.owner)
+    end
+
+    defp copy_sticker(conn, ctx) do
+      request = %G.CloneGuildStickerRequest{
+        guild_id: ctx.guild_id,
+        source_sticker_id: ctx.sticker.sticker_id
+      }
+
+      call(conn, @guilds, "CloneGuildSticker", request, token: ctx.owner)
+    end
+
+    test "метаданные по id, карточка только участнику, разрешения раздельны",
+         %{conn: conn} = ctx do
+      expression = {:emoji_id, ctx.emoji.emoji_id}
+      meta = %G.GetExpressionMetadataRequest{expression: expression}
+      source = %G.GetExpressionSourceRequest{expression: expression}
+
+      assert {:ok, %{allow_cloning: false, animated: true}} =
+               call(conn, @guilds, "GetExpressionMetadata", meta, token: ctx.owner)
+
+      assert {:error, "not_found", _, _} =
+               call(conn, @guilds, "GetExpressionSource", source, token: ctx.owner)
+
+      assert {:ok, %{guild: guild}} =
+               call(conn, @guilds, "GetExpressionSource", source, token: ctx.user)
+
+      assert guild.guild_id == ctx.source
+      assert {:error, "permission_denied", _, _} = copy_emoji(conn, ctx)
+      assert {:error, "permission_denied", _, _} = copy_sticker(conn, ctx)
+      {:ok, _} = allow_clone(conn, ctx, allow_emoji_cloning: true)
+
+      assert {:ok, %{allow_cloning: true}} =
+               call(conn, @guilds, "GetExpressionMetadata", meta, token: ctx.owner)
+
+      assert {:error, "permission_denied", _, _} = copy_sticker(conn, ctx)
+      assert {:error, "permission_denied", _, _} = copy_emoji(conn, %{ctx | owner: ctx.user})
+
+      assert {:error, "invalid_argument", _, _} =
+               copy_emoji(conn, %{ctx | owner: ctx.user, guild_id: ctx.source})
+
+      assert refs(@png) == 1 and refs(@gif) == 1
+
+      {:ok, %{entries: [entry | _]}} =
+        call(conn, @guilds, "ListAuditLog", %G.ListAuditLogRequest{guild_id: ctx.source},
+          token: ctx.user
+        )
+
+      assert Enum.any?(
+               entry.changes,
+               &(&1.key == "allow_emoji_cloning" and &1.new_json == "true")
+             )
+    end
+
+    test "своё имя, автор, ссылка на файл и событие, удаление оригинала не трогает копию",
+         %{conn: conn} = ctx do
+      {:ok, _} = allow_clone(conn, ctx, allow_emoji_cloning: true)
+      {client, _, _} = sync(ctx.port, ctx.user)
+      {:ok, %{emoji: first}} = copy_emoji(conn, ctx)
+      {_, event} = emoji_event(client)
+      assert event.emojis == [first]
+      assert first.emoji_id != ctx.emoji.emoji_id
+
+      assert {first.name, first.blake3, first.animated, first.creator_id} ==
+               {ctx.emoji.name, @gif, true, ctx.owner_id}
+
+      for suffix <- ["_2", "_3"] do
+        {:ok, %{emoji: copy}} = copy_emoji(conn, ctx)
+        assert copy.name == String.duplicate("x", 30) <> suffix
+      end
+
+      assert refs(@gif) == 4
+      delete = %G.DeleteGuildEmojiRequest{guild_id: ctx.source, emoji_id: ctx.emoji.emoji_id}
+      {:ok, _} = call(conn, @guilds, "DeleteGuildEmoji", delete, token: ctx.user)
+      assert released() == [{"kitsulan:instance", @gif}]
+      assert {:error, "not_found", _, _} = copy_emoji(conn, ctx)
+      assert Kitsulan.Guilds.Emojis.image(first.emoji_id) == @gif
+    end
+
+    test "общий предел эмодзи и стикеров срабатывает до получения ссылки", %{conn: conn} = ctx do
+      {:ok, _} = allow_clone(conn, ctx, allow_emoji_cloning: true, allow_sticker_cloning: true)
+
+      # Два последовательных окна допускают максимум 20 копий, даже если тест попал на границу.
+      attempts =
+        Enum.reduce_while(1..21, 0, fn i, count ->
+          result = if rem(i, 2) == 1, do: copy_emoji(conn, ctx), else: copy_sticker(conn, ctx)
+
+          case result do
+            {:ok, _} -> {:cont, count + 1}
+            {:error, "resource_exhausted", %{retry_after_ms: ms}, _} when ms > 0 -> {:halt, count}
+          end
+        end)
+
+      assert attempts in 10..20
+      assert refs(@png) + refs(@gif) == attempts + 2
+    end
+
+    test "стикер сохраняет теги и описание, выключение запрещает следующую копию",
+         %{conn: conn} = ctx do
+      {:ok, _} = allow_clone(conn, ctx, allow_sticker_cloning: true)
+      {:ok, %{sticker: first}} = copy_sticker(conn, ctx)
+      {:ok, %{sticker: second}} = copy_sticker(conn, ctx)
+      assert {first.name, second.name} == {"лиса", "лиса_2"}
+
+      assert {first.blake3, first.tags, first.description, first.creator_id} ==
+               {@png, ctx.sticker.tags, ctx.sticker.description, ctx.owner_id}
+
+      {:ok, _} = allow_clone(conn, ctx, allow_sticker_cloning: false)
+      assert {:error, "permission_denied", _, _} = copy_sticker(conn, ctx)
+      assert refs(@png) == 3
+    end
+  end
+
   describe "стикеры (Р292)" do
     defp create_sticker(conn, token, guild_id, fields) do
       request = struct(G.CreateGuildStickerRequest, Map.put(fields, :guild_id, guild_id))
