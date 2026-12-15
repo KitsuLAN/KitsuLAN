@@ -10,8 +10,10 @@ defmodule Kitsulan.Application do
     Kitsulan.Instance.Key.load!(Application.fetch_env!(:kitsulan, :data_dir))
     Kitsulan.Voice.Keys.load!()
     Kitsulan.Identity.OAuth.providers()
+    Kitsulan.Identity.Mailer.load!()
 
     children = [
+      {Task.Supervisor, name: Kitsulan.EmailTasks, max_children: 16},
       KitsulanWeb.Telemetry,
       Kitsulan.Repo,
       # Номер узла и отметка «выдано до» генератора id (Р295, Р342) — до всех, кто выдаёт id; в

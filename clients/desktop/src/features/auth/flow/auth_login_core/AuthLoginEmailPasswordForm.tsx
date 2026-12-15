@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import {hasEmail, mailText} from '@app/kitsulan/auth/Email';
 import FormField from '@app/features/auth/flow/AuthFormField';
 import styles from '@app/features/auth/flow/auth_login_core/AuthLoginEmailPasswordForm.module.css';
 import {
@@ -78,7 +80,9 @@ export default function AuthLoginEmailPasswordForm({
 				spellCheck={false}
 				data-step-focus="true"
 				required
-				label={i18n._(identifierField === 'email' ? EMAIL_DESCRIPTOR : USERNAME_DESCRIPTOR)}
+				label={identifierField === 'login' && hasEmail(RuntimeConfig.getSnapshotOrNull()?.apiEndpoint)
+					? mailText('Имя пользователя или почта', 'Username or email')
+					: i18n._(identifierField === 'email' ? EMAIL_DESCRIPTOR : USERNAME_DESCRIPTOR)}
 				value={form.getValue(identifierField)}
 				onChange={(value) => form.setValue(identifierField, value)}
 				error={form.getError(identifierField) || fieldErrors?.get(identifierField)}

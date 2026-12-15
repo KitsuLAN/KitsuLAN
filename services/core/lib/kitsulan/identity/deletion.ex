@@ -35,6 +35,8 @@ defmodule Kitsulan.Identity.Deletion do
 
   # Таблицы, где у человека только его личное: при надгробии — прочь.
   @personal [
+    "email_challenges",
+    "private_emails",
     "domain_challenges",
     "oauth_challenges",
     "profile_connections",

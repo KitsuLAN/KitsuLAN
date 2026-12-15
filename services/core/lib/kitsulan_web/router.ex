@@ -41,8 +41,8 @@ defmodule KitsulanWeb.Router do
     pipe_through :admin
 
     get "/login", SessionController, :new
-    post "/login", SessionController, :create
-    post "/login/code", SessionController, :code
+    post "/login", SessionController, :create, log: false
+    post "/login/code", SessionController, :code, log: false
     post "/logout", SessionController, :delete
 
     live_session :admin, on_mount: KitsulanWeb.Admin.Auth do

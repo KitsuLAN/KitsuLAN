@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {hasEmail, mailText as t} from './Email';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
 import * as AuthenticationCommands from '@app/features/auth/commands/AuthenticationCommands';
 import styles from '@app/features/auth/components/pages/RecoverAccountPage.module.css';
@@ -38,6 +39,10 @@ const WRONG_CODE = msg`Wrong username or recovery code`;
 
 const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfigSnapshot}) => {
 	const {i18n} = useLingui();
+	const [mail, setMail] = useState(false);
+	const [sent, setSent] = useState(false);
+	const [done, setDone] = useState(false);
+	const [totp, setTotp] = useState('');
 	const [username, setUsername] = useState('');
 	const [code, setCode] = useState('');
 	const [password, setPassword] = useState('');
@@ -45,6 +50,30 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 	const [busy, setBusy] = useState(false);
 
 	const submit = async () => {
+		if (mail) {
+			setBusy(true);
+			setErrors({});
+			try {
+				const api = createKitsulanApi(runtimeSnapshot.apiEndpoint).identity;
+				const address = username.trim();
+				if (!sent) {
+					await api.requestEmailReset({address});
+					setSent(true);
+				} else {
+					await api.resetEmailPassword({address, code: code.trim(), newPassword: password, totp});
+					setPassword('');
+					setTotp('');
+					setUsername('');
+					setCode('');
+					setDone(true);
+				}
+			} catch {
+				setErrors({form: t('Проверьте данные или повторите позже.', 'Check your details or try later.')});
+			} finally {
+				setBusy(false);
+			}
+			return;
+		}
 		const missing = Object.fromEntries(
 			Object.entries({username, recovery_code: code, new_password: password})
 				.filter(([, value]) => value.trim() === '')
@@ -85,51 +114,98 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 
 	return (
 		<>
-			<h1 className={styles.title}>{i18n._(TITLE)}</h1>
-			<p className={styles.description}>{i18n._(DESCRIPTION)}</p>
+			<h1 className={styles.title}>{mail ? t('Сброс пароля по почте', 'Reset password by email') : i18n._(TITLE)}</h1>
+			<p className={styles.description}>
+				{!mail
+					? i18n._(DESCRIPTION)
+					: done
+						? t('Пароль изменён. Войдите заново.', 'Password changed. Sign in again.')
+						: sent
+							? t(
+									'Если восстановление включено, код придёт на почту. Он действует 10 минут.',
+									'If email recovery is enabled, a code will arrive. It expires in 10 minutes.',
+								)
+							: t('Введите подтверждённый адрес.', 'Enter your verified address.')}
+			</p>
 			{errors.form && (
 				<div className={styles.formError} role="alert">
 					{errors.form}
 				</div>
 			)}
-			<form
-				className={styles.form}
-				noValidate
-				onSubmit={(event) => {
-					event.preventDefault();
-					void submit();
-				}}
-			>
-				<Input
-					label={i18n._(USERNAME)}
-					value={username}
-					onChange={(event) => setUsername(event.target.value)}
-					autoComplete="username"
-					autoCapitalize="none"
-					spellCheck={false}
-					error={errors.username}
-				/>
-				<Input
-					label={i18n._(CODE)}
-					value={code}
-					onChange={(event) => setCode(event.target.value)}
-					autoComplete="one-time-code"
-					autoCapitalize="characters"
-					spellCheck={false}
-					error={errors.recovery_code}
-				/>
-				<Input
-					label={i18n._(NEW_PASSWORD)}
-					type="password"
-					value={password}
-					onChange={(event) => setPassword(event.target.value)}
-					autoComplete="new-password"
-					error={errors.new_password}
-				/>
-				<Button type="submit" submitting={busy}>
-					{i18n._(SUBMIT)}
-				</Button>
-			</form>
+			{!done && (
+				<form
+					className={styles.form}
+					noValidate
+					onSubmit={(event) => {
+						event.preventDefault();
+						void submit();
+					}}
+				>
+					<Input
+						label={mail ? t('Почта', 'Email') : i18n._(USERNAME)}
+						type={mail ? 'email' : 'text'}
+						disabled={mail && sent}
+						value={username}
+						onChange={(event) => setUsername(event.target.value)}
+						autoComplete="username"
+						autoCapitalize="none"
+						spellCheck={false}
+						error={errors.username}
+					/>
+					{(!mail || sent) && (
+						<>
+							<Input
+								label={mail ? t('Код из письма', 'Email code') : i18n._(CODE)}
+								value={code}
+								onChange={(event) => setCode(event.target.value)}
+								autoComplete="one-time-code"
+								autoCapitalize="characters"
+								spellCheck={false}
+								error={errors.recovery_code}
+							/>
+							<Input
+								label={i18n._(NEW_PASSWORD)}
+								type="password"
+								value={password}
+								onChange={(event) => setPassword(event.target.value)}
+								autoComplete="new-password"
+								error={errors.new_password}
+							/>
+							{mail && (
+								<Input
+									label={t('Код из приложения, если включён', 'Authenticator code, if enabled')}
+									value={totp}
+									autoComplete="off"
+									onChange={(e) => setTotp(e.target.value)}
+								/>
+							)}
+						</>
+					)}
+					<Button type="submit" submitting={busy}>
+						{mail ? (sent ? t('Сменить пароль', 'Reset password') : t('Получить код', 'Send code')) : i18n._(SUBMIT)}
+					</Button>
+				</form>
+			)}
+			{!done && hasEmail(runtimeSnapshot.apiEndpoint) && (
+				<button
+					className={styles.link}
+					type="button"
+					disabled={busy}
+					onClick={() => {
+						setMail(!mail);
+						setSent(false);
+						setErrors({});
+						setUsername('');
+						setPassword('');
+						setTotp('');
+						setCode('');
+					}}
+				>
+					{mail
+						? t('Использовать код восстановления', 'Use a recovery code')
+						: t('Восстановить по почте', 'Recover by email')}
+				</button>
+			)}
 			<div className={styles.footer}>
 				<AuthRouterLink to="/login" className={styles.link}>
 					{i18n._(BACK_TO_SIGN_IN_DESCRIPTOR)}
@@ -144,7 +220,9 @@ const RecoverWithCodePage = observer(function RecoverWithCodePage() {
 	useFluxerDocumentTitle(i18n._(TITLE));
 	useAuthPresentation({variant: AuthCardVariant.STANDARD});
 	return (
-		<AuthRuntimeTargetGate>{(runtimeSnapshot) => <RecoverForm runtimeSnapshot={runtimeSnapshot} />}</AuthRuntimeTargetGate>
+		<AuthRuntimeTargetGate>
+			{(runtimeSnapshot) => <RecoverForm runtimeSnapshot={runtimeSnapshot} />}
+		</AuthRuntimeTargetGate>
 	);
 });
 

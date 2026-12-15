@@ -17,6 +17,7 @@ defmodule Kitsulan.Identity do
   alias Kitsulan.{Account, Error, Files, Repo, Secret, Snowflake}
 
   alias Kitsulan.Identity.{
+    Email,
     Attempts,
     Credential,
     Device,
@@ -124,31 +125,43 @@ defmodule Kitsulan.Identity do
   """
   @spec login(String.t(), String.t(), device_attrs()) ::
           {:ok, %{user: User.t(), session: session()}}
+          | {:ok, %{email_code_required: true}}
           | {:ok, %{second_factor: SecondFactor.challenge()}}
           | {:error, Error.t()}
-  def login(username, password, device) do
-    user = Repo.get_by(User, username: Username.normalize(username))
+  def login(username, password, device), do: login(username, password, device, "")
+
+  def login(username, password, device, email_code) do
+    user = Email.user(username)
     credential = user && Repo.get_by(Credential, user_id: user.id, kind: :password)
 
     cond do
+      credential && Attempts.paused_ms(credential) > 0 && String.contains?(username, "@") ->
+        Argon2.no_user_verify()
+
+        {:error,
+         Error.new(:unauthenticated, "Неверное имя пользователя или пароль",
+           reason: :wrong_credentials
+         )}
+
       credential && Attempts.paused_ms(credential) > 0 ->
         {:error, Attempts.paused_error(credential)}
 
       credential && credential.can_login && Argon2.verify_pass(password, credential.secret) ->
-        touch_credential(credential)
+        with nil <- user.deactivated_at,
+             :ok <- Email.check_ip(user.id, Map.get(device, :remote_ip), email_code) do
+          touch_credential(credential)
 
-        cond do
-          # Отключён администратором (Р125) — пароль верный, но входа нет.
-          user.deactivated_at ->
-            {:error, deactivated()}
-
-          SecondFactor.enabled?(user.id) ->
+          if SecondFactor.enabled?(user.id) do
             {:ok, %{second_factor: SecondFactor.challenge(credential, device)}}
-
-          true ->
+          else
             session = create_session(Repo, user.id, device)
             announce_login(session, device)
             {:ok, %{user: user, session: session}}
+          end
+        else
+          :required -> {:ok, %{email_code_required: true}}
+          {:error, _} = error -> error
+          _ -> {:error, deactivated()}
         end
 
       true ->
@@ -173,6 +186,7 @@ defmodule Kitsulan.Identity do
          %User{deactivated_at: nil} = user <- Repo.get(User, opened.user_id),
          %Credential{} = password <- Repo.get_by(Credential, user_id: user.id, kind: :password),
          true <- SecondFactor.same_password?(opened, password),
+         :ok <- Email.check_ip(user.id, remote_ip, nil),
          %Credential{} = totp <- SecondFactor.credential(user.id),
          :ok <- SecondFactor.check_code(totp, code) do
       device = Map.put(opened.device, :remote_ip, remote_ip)
@@ -837,6 +851,43 @@ defmodule Kitsulan.Identity do
 
       {:ok, ids}
     end)
+  end
+
+  # Письмо позволяет только сменить пароль. Новый вход проходит все проверки.
+  def reset_email_password(uid, new_password, authorize) do
+    with :ok <- check_password(new_password, "new_password") do
+      hash = Argon2.hash_pwd_salt(new_password)
+
+      result =
+        Repo.transaction(fn ->
+          authorize.()
+          now = DateTime.utc_now()
+
+          {1, _} =
+            Repo.update_all(
+              from(c in Credential, where: c.user_id == ^uid and c.kind == :password),
+              set: [
+                secret: hash,
+                secret_changed_at: now,
+                updated_at: now,
+                failed_attempts: 0,
+                locked_until: nil
+              ]
+            )
+
+          {_, ids} =
+            Repo.update_all(
+              from(d in Device, where: d.user_id == ^uid and is_nil(d.revoked_at), select: d.id),
+              set: [revoked_at: now]
+            )
+
+          ids
+        end)
+
+      with {:ok, ids} <- result do
+        Enum.each(ids, &announce_revoked/1)
+      end
+    end
   end
 
   defp maybe_replace_password(multi, _user_id, nil), do: multi

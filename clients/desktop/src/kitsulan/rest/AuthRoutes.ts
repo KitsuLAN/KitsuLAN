@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Вход, регистрация, выход: REST Fluxer → IdentityService (Ш5.2а).
 
+import {askEmailCode} from '@app/kitsulan/auth/Email';
 import {HttpError} from '@app/features/platform/types/EndpointError';
 import {clientInfo, deviceName, id, userPartial} from '@app/kitsulan/rest/Convert';
 import {type Route, route, toHttpError} from '@app/kitsulan/rest/RestBridge';
@@ -112,14 +113,20 @@ const HANDOFF_ROUTES: ReadonlyArray<Route> = [
 ];
 
 export const AUTH_ROUTES: ReadonlyArray<Route> = [
-	route('POST', '/auth/login', async ({body, api, method, path}) => {
+	route('POST', '/auth/login', async ({body, api, method, path, signal}) => {
 	try {
-		const response = await api.identity.login({
+		const request = {
 			username: text(body, 'login') || text(body, 'email'),
 			password: text(body, 'password'),
 			deviceName: deviceName(),
 			client: clientInfo(),
-		});
+		};
+		let response = await api.identity.login(request, {signal});
+		if (response.emailCodeRequired) {
+			const emailCode = await askEmailCode(signal);
+			if (!emailCode) throw new ConnectError('Cancelled', Code.Canceled);
+			response = await api.identity.login({...request, emailCode}, {signal});
+		}
 		if (response.secondFactor !== undefined) {
 			return {
 				...SECOND_FACTOR_CHALLENGE,

@@ -5,10 +5,19 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   alias Kitsulan.{Error, Files, Guilds, Identity, Instance, Profiles, Registration}
   alias Kitsulan.Identity.{Connections, Handoff, PasskeyRelays, Passkeys, SecondFactor, Username}
+  alias Kitsulan.Identity.Email
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
   rpc "Register", V1.RegisterRequest, V1.RegisterResponse, auth: :none
+  rpc "GetEmailStatus", V1.GetEmailStatusRequest, V1.GetEmailStatusResponse
+  rpc "BeginEmailChange", V1.BeginEmailChangeRequest, V1.BeginEmailChangeResponse
+  rpc "UpdateEmail", V1.UpdateEmailRequest, V1.UpdateEmailResponse
+  rpc "RequestEmailReset", V1.RequestEmailResetRequest, V1.RequestEmailResetResponse, auth: :none
+
+  rpc "ResetEmailPassword", V1.ResetEmailPasswordRequest, V1.ResetEmailPasswordResponse,
+    auth: :none
+
   rpc "Login", V1.LoginRequest, V1.LoginResponse, auth: :none
 
   rpc "LoginSecondFactor", V1.LoginSecondFactorRequest, V1.LoginSecondFactorResponse, auth: :none
@@ -112,12 +121,44 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     end
   end
 
+  def get_email_status(_, ctx),
+    do: {:ok, struct!(V1.GetEmailStatusResponse, Email.status(ctx.user.id))}
+
+  def begin_email_change(r, ctx) do
+    with :ok <- Limits.check(:email_send, ctx.remote_ip, ctx.user.id),
+         :ok <- Limits.check(:email_target, ctx.remote_ip, Email.subject(r.address)),
+         :ok <- Email.begin_change(ctx.user.id, r.address, r.password),
+         do: {:ok, %V1.BeginEmailChangeResponse{}}
+  end
+
+  def update_email(r, ctx) do
+    with :ok <- Limits.check(:email_confirm, ctx.remote_ip, ctx.user.id),
+         {:ok, status} <- Email.update(ctx.user.id, r),
+         do: {:ok, struct!(V1.UpdateEmailResponse, status)}
+  end
+
+  def request_email_reset(r, ctx) do
+    with :ok <- Limits.check(:email_send, ctx.remote_ip, Email.subject(r.address)),
+         :ok <- Email.request_reset(r.address),
+         do: {:ok, %V1.RequestEmailResetResponse{}}
+  end
+
+  def reset_email_password(r, ctx) do
+    with :ok <- Limits.check(:email_confirm, ctx.remote_ip, Email.subject(r.address)),
+         :ok <- Email.reset(r),
+         do: {:ok, %V1.ResetEmailPasswordResponse{}}
+  end
+
   def login(%V1.LoginRequest{} = request, context) do
     device = Proto.device_attrs(request.device_name, request.client, context.remote_ip)
 
-    with :ok <- Limits.check(:login, context.remote_ip, Username.normalize(request.username)),
-         {:ok, result} <- Identity.login(request.username, request.password, device) do
+    with :ok <- Limits.check(:login, context.remote_ip, Email.subject(request.username)),
+         {:ok, result} <-
+           Identity.login(request.username, request.password, device, request.email_code) do
       case result do
+        %{email_code_required: true} ->
+          {:ok, %V1.LoginResponse{email_code_required: true}}
+
         %{second_factor: challenge} ->
           {:ok,
            %V1.LoginResponse{

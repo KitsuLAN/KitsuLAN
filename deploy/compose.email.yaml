@@ -1,0 +1,11 @@
+# Р401. Подключать только при необходимости. Передайте путь к файлу вне репозитория.
+services:
+  core:
+    environment:
+      KITSULAN_EMAIL_FILE: /run/secrets/kitsulan_email
+    secrets:
+      - kitsulan_email
+
+secrets:
+  kitsulan_email:
+    file: ${KITSULAN_EMAIL_SECRET:?Set KITSULAN_EMAIL_SECRET to an absolute path}

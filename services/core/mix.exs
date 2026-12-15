@@ -53,6 +53,7 @@ defmodule Kitsulan.MixProject do
       {:argon2_elixir, "~> 4.1"},
       # Passkey (WebAuthn, Р29, Ш5.5): регистрация и вход ключом.
       {:wax_, "0.7.0"},
+      {:gen_smtp, "~> 1.3.0"},
       {:jose, "~> 1.11"},
       {:req, "~> 0.5"},
       # Кеш в памяти (Р311): сессии, маршруты каналов, настройки — `Kitsulan.Cache` поверх Nebulex.

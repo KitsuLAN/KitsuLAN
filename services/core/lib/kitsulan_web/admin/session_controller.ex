@@ -8,7 +8,7 @@ defmodule KitsulanWeb.Admin.SessionController do
   use KitsulanWeb, :controller
 
   alias Kitsulan.{Error, Identity}
-  alias Kitsulan.Identity.Username
+  alias Kitsulan.Identity.Email
   alias KitsulanWeb.Admin.Auth
   alias KitsulanWeb.Rpc.Limits
 
@@ -22,7 +22,8 @@ defmodule KitsulanWeb.Admin.SessionController do
     end
   end
 
-  def create(conn, %{"username" => username, "password" => password}) do
+  def create(conn, %{"username" => username, "password" => password} = params)
+      when is_binary(username) and is_binary(password) do
     device = %{
       name: Auth.device_name(),
       client_kind: :web,
@@ -30,9 +31,13 @@ defmodule KitsulanWeb.Admin.SessionController do
       remote_ip: remote_ip(conn)
     }
 
-    with :ok <- Limits.check(:login, remote_ip(conn), Username.normalize(username)),
-         {:ok, result} <- Identity.login(username, password, device) do
+    with :ok <- Limits.check(:login, remote_ip(conn), Email.subject(username)),
+         {:ok, result} <-
+           Identity.login(username, password, device, Map.get(params, "email_code", "")) do
       case result do
+        %{email_code_required: true} ->
+          render(conn, :login, error: nil, username: username, email_step: true)
+
         %{second_factor: challenge} ->
           render(conn, :code, error: nil, ticket: challenge.ticket)
 
@@ -41,7 +46,13 @@ defmodule KitsulanWeb.Admin.SessionController do
       end
     else
       {:error, %Error{} = error} ->
-        conn |> put_status(401) |> render(:login, error: error.message, username: username)
+        conn
+        |> put_status(401)
+        |> render(:login,
+          error: error.message,
+          username: username,
+          email_step: Map.has_key?(params, "email_code")
+        )
     end
   end
 
