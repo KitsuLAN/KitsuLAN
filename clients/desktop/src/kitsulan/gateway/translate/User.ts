@@ -17,6 +17,7 @@ export function ownProfile(about?: ProfileAbout) {
 		pronouns: about?.pronouns || null,
 		accent_color: about?.accentColor ?? null,
 		timezone: about?.timezone || null,
+		hidden_profile_badges: about?.hideAdminBadge ? ['instance_admin'] : [],
 		timezone_privacy_flags: about?.timezonePrivacyFlags ?? ProfileFieldPrivacyFlags.EVERYONE,
 	};
 }
@@ -106,6 +107,7 @@ export function selfUpdate(
 		pronouns: _pronouns,
 		accent_color: _color,
 		timezone: _timezone,
+		hidden_profile_badges: _hiddenBadges,
 		timezone_privacy_flags: _privacy,
 		...rest
 	} = selfUser(user);

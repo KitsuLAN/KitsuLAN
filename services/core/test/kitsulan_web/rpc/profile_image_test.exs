@@ -981,6 +981,45 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
     end
   end
 
+  test "значок администратора зависит от прав, скрывается отдельно и синхронизируется (Р391)",
+       %{conn: conn} = ctx do
+    profile = fn ->
+      {:ok, response} =
+        call(conn, @identity, "GetUserProfile", %Id.GetUserProfileRequest{user_id: ctx.owner_id},
+          token: ctx.user
+        )
+
+      response.about
+    end
+
+    assert %{admin_badge_visible: true, hide_admin_badge: nil} = profile.()
+    {phone, synced, _} = sync(ctx.port, ctx.owner)
+    refute synced.about.hide_admin_badge
+
+    assert {:ok, %{about: %{admin_badge_visible: false, hide_admin_badge: true}}} =
+             save_profile(conn, ctx.owner, hide_admin_badge: true)
+
+    {_, event} = user_updated(phone)
+    assert event.about.hide_admin_badge
+    assert %{admin_badge_visible: false, hide_admin_badge: nil} = profile.()
+
+    assert {:ok, %{about: %{admin_badge_visible: false, hide_admin_badge: true}}} =
+             save_profile(conn, ctx.owner, bio: "Владелец")
+
+    assert {:ok, _} = save_profile(conn, ctx.owner, hide_admin_badge: false)
+    assert profile.().admin_badge_visible
+
+    # Видимость не даёт прав, даже если явно включить значок.
+    assert {:ok, %{about: %{admin_badge_visible: false}}} =
+             save_profile(conn, ctx.user, hide_admin_badge: false)
+
+    Repo.update_all(from(u in Kitsulan.Identity.User, where: u.id == ^ctx.owner_id),
+      set: [flags: 0]
+    )
+
+    refute profile.().admin_badge_visible
+  end
+
   describe "цвет и местное время (Р390)" do
     test "только собственные сессии получают зону и аудиторию в событии", %{conn: conn} = ctx do
       {phone, _, _} = sync(ctx.port, ctx.user)

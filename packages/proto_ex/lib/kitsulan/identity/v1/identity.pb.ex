@@ -474,6 +474,8 @@ defmodule Kitsulan.Identity.V1.UpdateProfileRequest do
     proto3_optional: true,
     type: :uint32,
     json_name: "timezonePrivacyFlags"
+
+  field :hide_admin_badge, 10, proto3_optional: true, type: :bool, json_name: "hideAdminBadge"
 end
 
 defmodule Kitsulan.Identity.V1.GetUserProfileRequest do
@@ -523,6 +525,9 @@ defmodule Kitsulan.Identity.V1.ProfileAbout do
     proto3_optional: true,
     type: :uint32,
     json_name: "timezonePrivacyFlags"
+
+  field :admin_badge_visible, 6, type: :bool, json_name: "adminBadgeVisible"
+  field :hide_admin_badge, 7, proto3_optional: true, type: :bool, json_name: "hideAdminBadge"
 end
 
 defmodule Kitsulan.Identity.V1.RequestProfileImageUploadRequest do

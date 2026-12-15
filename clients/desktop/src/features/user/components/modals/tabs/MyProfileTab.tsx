@@ -549,34 +549,13 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 						if (form.getFieldState(field).isDirty) updateData[field] = data[field];
 					}
 				}
-				// KitsuLAN: значков и премиума нет (Capabilities.profileDetails, Р61) — и их полей в запросе: мост
-				// отвечает на незнакомые поля отказом, и сохранение аватара не проходило (30.11).
-				if (KitsulanCapabilities.profileDetails) {
 				if (
+					KitsulanCapabilities.profileBadges &&
+					form.getFieldState('hidden_profile_badges').isDirty &&
 					data.hidden_profile_badges !== undefined &&
-					user?.hiddenProfileBadges !== undefined &&
-					!sameBadgeKeys(data.hidden_profile_badges, user.hiddenProfileBadges)
+					!sameBadgeKeys(data.hidden_profile_badges, user?.hiddenProfileBadges ?? [])
 				) {
 					updateData.hidden_profile_badges = data.hidden_profile_badges;
-				}
-				if (data.premium_badge_timestamp_hidden !== undefined) {
-					updateData.premium_badge_timestamp_hidden = data.premium_badge_timestamp_hidden;
-				}
-				if (data.premium_badge_masked !== undefined) {
-					updateData.premium_badge_masked = data.premium_badge_masked;
-				}
-				if (
-					data.operator_pass_badge_timestamp_hidden !== undefined &&
-					data.operator_pass_badge_timestamp_hidden !== (user?.operatorPassBadgeTimestampHidden ?? false)
-				) {
-					updateData.operator_pass_badge_timestamp_hidden = data.operator_pass_badge_timestamp_hidden;
-				}
-				if (
-					data.operator_pass_badge_count_hidden !== undefined &&
-					data.operator_pass_badge_count_hidden !== (user?.operatorPassBadgeCountHidden ?? false)
-				) {
-					updateData.operator_pass_badge_count_hidden = data.operator_pass_badge_count_hidden;
-				}
 				}
 				const newUser = await UserCommands.update(updateData);
 				UserProfileCommands.clearCurrentUserProfiles();
@@ -734,8 +713,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 	);
 	const badgePreviewRequest = useMemo(
 		() =>
-			// KitsuLAN: значков у профиля ядра нет (Capabilities.profileDetails) — нечего и предпросматривать.
-			hasUser && KitsulanCapabilities.profileDetails
+			hasUser && KitsulanCapabilities.profileBadges
 				? {hidden_profile_badges: hiddenProfileBadges.filter(isProfileBadgeKey).sort(), ...badgeVariants}
 				: null,
 		[hasUser, hiddenProfileBadges, badgeVariants],
@@ -1025,8 +1003,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 							</div>
 						)}
 					</SettingsSection>
-					{/* KitsuLAN: значков у профиля ядра нет (Capabilities.profileDetails). */}
-					{KitsulanCapabilities.profileDetails && !isPerGuildProfile && (
+					{KitsulanCapabilities.profileBadges && !isPerGuildProfile && (
 						<ProfileBadgeSettings
 							preview={badgePreview}
 							hiddenProfileBadges={hiddenProfileBadges}

@@ -37,15 +37,16 @@ export function savedProfileBadgeSettingsKey(user: User): string {
 }
 
 async function load(): Promise<void> {
-	// KitsuLAN: значков у профиля ядра нет (Capabilities.profileDetails) — ни после READY, ни по событиям.
-	if (!KitsulanCapabilities.profileDetails) return;
+	if (!KitsulanCapabilities.profileBadges) return;
 	const user = Users.currentUser;
 	if (!user) return;
 	const userId = user.id;
 	const settingsKey = savedProfileBadgeSettingsKey(user);
 	OwnProfileBadges.beginLoad(userId);
 	try {
-		const value = await UserProfileCommands.previewBadges({});
+		const value = await UserProfileCommands.previewBadges({
+			hidden_profile_badges: (user.hiddenProfileBadges ?? []).filter(isProfileBadgeKey),
+		});
 		if (Users.currentUser?.id !== userId) {
 			OwnProfileBadges.finishLoad();
 			return;

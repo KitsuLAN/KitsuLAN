@@ -1,5 +1,5 @@
 defmodule Kitsulan.Identity.ProfileDetails do
-  @moduledoc "Цвет профиля и видимость местного времени (Р390)."
+  @moduledoc "Цвет профиля, местное время и видимость значков (Р390–Р391)."
 
   alias Kitsulan.{Direct, Error, Relationships, Repo}
 
@@ -20,7 +20,12 @@ defmodule Kitsulan.Identity.ProfileDetails do
 
       true ->
         changes =
-          %{accent_color: color, timezone: zone, timezone_privacy_flags: flags}
+          %{
+            accent_color: color,
+            timezone: zone,
+            timezone_privacy_flags: flags,
+            hide_admin_badge: attrs[:hide_admin_badge]
+          }
           |> Map.reject(fn {_, value} -> is_nil(value) end)
           |> Map.new(fn
             {:accent_color, -1} -> {:accent_color, nil}

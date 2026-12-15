@@ -41115,3 +41115,6 @@ msgstr "One or both of you have blocked sensitive media in this chat."
 
 msgid "Mark as sensitive"
 msgstr "Mark as sensitive"
+
+msgid "Instance administrator"
+msgstr "Instance administrator"
