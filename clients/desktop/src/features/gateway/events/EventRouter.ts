@@ -76,6 +76,7 @@ import {handleWebAuthnCredentialsUpdate} from '@app/features/user/events/WebAuth
 import {handleCallCreate} from '@app/features/voice/events/CallCreate';
 import {handleCallDelete} from '@app/features/voice/events/CallDelete';
 import {handleCallUpdate} from '@app/features/voice/events/CallUpdate';
+import EntranceSoundLibrary from '@app/features/voice/state/EntranceSoundLibrary';
 import {handleEntranceSoundPlay} from '@app/features/voice/events/EntranceSoundPlay';
 import {
 	handleStageAudienceListUpdate,
@@ -191,6 +192,9 @@ export function createHandlerRegistry(): GatewayHandlerRegistry {
 	registry.set('STAGE_AUDIENCE_LIST_UPDATE', handleStageAudienceListUpdate as GatewayEventHandler);
 	registry.set('STAGE_VOICE_STATES_SYNC', handleStageVoiceStatesSync as GatewayEventHandler);
 	registry.set('VOICE_JOIN_QUEUED', handleVoiceJoinQueued as GatewayEventHandler);
+	registry.set('ENTRANCE_SOUNDS_CHANGED', () => {
+		if (EntranceSoundLibrary.loaded || EntranceSoundLibrary.loading) void EntranceSoundLibrary.load(true);
+	});
 	registry.set('ENTRANCE_SOUND_PLAY', handleEntranceSoundPlay as GatewayEventHandler);
 	registry.set('INVITE_CREATE', handleInviteCreate as GatewayEventHandler);
 	registry.set('INVITE_DELETE', handleInviteDelete as GatewayEventHandler);

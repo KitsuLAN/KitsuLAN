@@ -76,7 +76,7 @@ defmodule Kitsulan.Guilds.Template do
              everyone_permissions:
                Bitwise.bor(
                  Permissions.known(t.everyone_permissions || Permissions.default_everyone()),
-                 Permissions.mask([:change_profile])
+                 Permissions.mask([:change_profile, :use_entrance_sounds])
                )
            }}
         end

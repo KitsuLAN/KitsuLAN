@@ -2,18 +2,13 @@
 
 import {passiveMicrophoneOptions} from '@app/kitsulan/traffic/OwnMedia';
 import assert from 'node:assert/strict';
-import {Endpoints} from '@app/features/app/constants/Endpoints';
-import {LimitResolver} from '@app/features/app/utils/LimitResolverAdapter';
-import {isLimitToggleEnabled} from '@app/features/app/utils/LimitUtils';
 import Channels from '@app/features/channel/state/Channels';
 import type {VoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
 import Guilds from '@app/features/guild/state/Guilds';
 import Keybind from '@app/features/input/state/InputKeybind';
-import {getVoiceContextEntranceSoundScope} from '@app/features/notification/utils/EntranceSoundScopes';
 import {handleMediaPermissionBlocked} from '@app/features/permissions/system/commands/MacPermissionsModalCommands';
 import MediaPermission from '@app/features/permissions/system/state/MediaPermission';
 import {ensureNativePermission} from '@app/features/permissions/system/utils/NativePermissions';
-import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {isInsecureBrowserContext} from '@app/features/platform/utils/SecureContext';
 import {isDesktop} from '@app/features/ui/utils/NativeUtils';
@@ -87,7 +82,6 @@ import {
 import type {VoiceEngineV2AppSourceLifecycleBridge} from '@app/features/voice/engine/v2/VoiceEngineV2AppSourceLifecycleBridge';
 import {ensureNativeMediaPermission} from '@app/features/voice/engine/voice_screen_share_manager/NativePermissionGate';
 import CallMediaPrefs from '@app/features/voice/state/CallMediaPrefs';
-import EntranceSoundLibrary from '@app/features/voice/state/EntranceSoundLibrary';
 import LocalVoiceState from '@app/features/voice/state/LocalVoiceState';
 import ParticipantVolume from '@app/features/voice/state/ParticipantVolume';
 import VoiceSettings from '@app/features/voice/state/VoiceSettings';
@@ -1366,32 +1360,6 @@ class VoiceEngineV2AppMediaExecutionAdapter extends Store {
 		await participant.unpublishTrack(cameraTrack);
 		await this.publishCameraTransition(activeRoom, true, {deviceId: VoiceSettings.getVideoDeviceId()});
 		updateLocalParticipantFromRoom(activeRoom);
-	}
-
-	async playEntranceSound(): Promise<void> {
-		assert.ok(this.mediaStateSnapshot !== null, 'playEntranceSound pre-condition: snapshot present');
-		const connection = getVoiceConnectionContextFromMediaEngine();
-		const channelId = connection?.channelId ?? null;
-		if (!channelId) return;
-		const hasEntranceSounds = isLimitToggleEnabled(
-			{feature_voice_entrance_sounds: LimitResolver.resolve({key: 'feature_voice_entrance_sounds', fallback: 0})},
-			'feature_voice_entrance_sounds',
-		);
-		if (!hasEntranceSounds) return;
-		if (!EntranceSoundLibrary.loaded) {
-			await EntranceSoundLibrary.load().catch((error) => {
-				logger.debug('Entrance sound library load rejected, continuing without sound', {error});
-			});
-		}
-		const scope = getVoiceContextEntranceSoundScope(connection?.guildId ?? null);
-		const resolved = EntranceSoundLibrary.resolveForScope(scope);
-		if (!resolved) return;
-		try {
-			await http.post(Endpoints.VOICE_CHANNEL_ENTRANCE_SOUND(channelId), {body: {sound_id: resolved.sound.id}});
-			logger.debug('Entrance sound play requested', {soundId: resolved.sound.id, scopeKind: resolved.scope.kind});
-		} catch (error) {
-			logger.warn('Failed to request entrance sound play', {error});
-		}
 	}
 
 	resetStreamTracking(): void {

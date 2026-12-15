@@ -737,7 +737,6 @@ export const VoiceTab: React.FC<VoiceTabProps> = observer(({voiceSettings}) => {
 					data-flx="user.voice-tab.mic-test-section"
 				/>
 			</SettingsTabSection>
-			{/* KitsuLAN: звуков входа у ядра нет (Capabilities.entranceSounds, Р350). */}
 			{KitsulanCapabilities.entranceSounds && (
 				<SettingsTabSection
 					title={i18n._(ENTRANCE_SOUND_DESCRIPTOR)}

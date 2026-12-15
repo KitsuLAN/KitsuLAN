@@ -487,6 +487,12 @@ defmodule Kitsulan.Voice.Connections do
     old = conn.channel_id
     if old != channel_id, do: remove_from_livekit(state, place, conn)
     {info, moved} = server_info(state, place, %{conn | channel_id: channel_id, missing: 0}, node)
+
+    moved =
+      if old != channel_id and conn.confirmed,
+        do: Map.put(moved, :entrance_pending, true),
+        else: moved
+
     state = state |> put(moved) |> unpin_empty()
 
     state =
@@ -674,12 +680,14 @@ defmodule Kitsulan.Voice.Connections do
   defp confirm(state, place, %{confirmed: true} = conn) do
     # Вошёл снова с тем же именем — с токеном, который LiveKit продлил со старыми правами.
     push_grant(state, place, conn, conn.grant)
-    put(state, %{conn | missing: 0})
+    {pending, conn} = Map.pop(conn, :entrance_pending)
+    state = put(state, %{conn | missing: 0})
+    if pending, do: Voice.EntranceSounds.joined(state, place, conn), else: state
   end
 
   defp confirm(state, place, conn) do
     conn = %{conn | confirmed: true, missing: 0, user: Repo.get(User, conn.user_id)}
-    broadcast(put(state, conn), place, conn)
+    broadcast(put(state, conn), place, conn) |> Voice.EntranceSounds.joined(place, conn)
   end
 
   # Участник, которого ядро не ждало: после перезапуска ядра, после обрыва в LiveKit. Свой —
@@ -736,12 +744,23 @@ defmodule Kitsulan.Voice.Connections do
         present? = Map.has_key?(seen, {conn.channel_id, conn.connection_id, conn[:node]})
 
         cond do
-          present? and not conn.confirmed -> confirm(state, place, conn)
-          present? -> put(state, %{conn | missing: 0})
-          conn[:node] in unknown -> state
-          not conn.confirmed -> state
-          conn.missing + 1 >= @mismatch_passes -> drop(state, place, conn.connection_id, :gone)
-          true -> put(state, %{conn | missing: conn.missing + 1})
+          present? and (not conn.confirmed or conn[:entrance_pending] == true) ->
+            confirm(state, place, conn)
+
+          present? ->
+            put(state, %{conn | missing: 0})
+
+          conn[:node] in unknown ->
+            state
+
+          not conn.confirmed ->
+            state
+
+          conn.missing + 1 >= @mismatch_passes ->
+            drop(state, place, conn.connection_id, :gone)
+
+          true ->
+            put(state, %{conn | missing: conn.missing + 1})
         end
       end)
 

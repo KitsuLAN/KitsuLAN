@@ -41133,3 +41133,12 @@ msgstr "Could not load your community profile. Select the community again to ret
 
 msgid "Could not save your note. Please try again."
 msgstr "Could not save your note. Please try again."
+
+msgid "Play entrance sounds"
+msgstr "Play entrance sounds"
+
+msgid "Allows members to play their personal sound when joining a voice channel."
+msgstr "Allows members to play their personal sound when joining a voice channel."
+
+msgid "Entrance sound name"
+msgstr "Entrance sound name"

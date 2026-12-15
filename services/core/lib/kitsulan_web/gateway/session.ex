@@ -622,6 +622,22 @@ defmodule KitsulanWeb.Gateway.Session do
     )
   end
 
+  def handle_info(:entrance_sounds_changed, state) do
+    emit(state, {:entrance_sounds_changed, %Kitsulan.Gateway.V1.EntranceSoundsChanged{}})
+  end
+
+  def handle_info({:entrance_sound, data}, state) do
+    ticket = Kitsulan.Voice.EntranceSounds.ticket(state.user.id, data.sound_id)
+
+    ephemeral(
+      state,
+      {:entrance_sound_play,
+       struct!(Kitsulan.Gateway.V1.EntranceSoundPlay, Map.put(data, :ticket, ticket))}
+    )
+
+    {:noreply, state}
+  end
+
   def handle_info(:instance_badges_changed, state) do
     emit(state, {:instance_badges_changed, %Kitsulan.Gateway.V1.InstanceBadgesChanged{}})
   end

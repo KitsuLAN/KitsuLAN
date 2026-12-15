@@ -66,6 +66,7 @@ class EntranceSoundLibrary {
 	selections: Record<string, string> = {};
 	loaded = false;
 	loading = false;
+	private generation = 0;
 	private loadPromise: Promise<void> | null = null;
 
 	constructor() {
@@ -98,14 +99,19 @@ class EntranceSoundLibrary {
 	}
 
 	async load(force = false): Promise<void> {
-		if (this.loading && this.loadPromise) return this.loadPromise;
+		if (this.loading && this.loadPromise) {
+			await this.loadPromise;
+			if (!force || this.loading || !this.loaded) return;
+		}
 		if (this.loaded && !force) return;
+		const generation = this.generation;
 		const request = (async () => {
 			runInAction(() => {
 				this.loading = true;
 			});
 			try {
 				const response = await http.get<ApiLibraryResponse>(Endpoints.USER_ENTRANCE_SOUNDS);
+				if (generation !== this.generation) return;
 				const data = response.body;
 				runInAction(() => {
 					this.sounds = {};
@@ -122,6 +128,7 @@ class EntranceSoundLibrary {
 				logger.warn('Failed to load entrance sound library', {error});
 			} finally {
 				runInAction(() => {
+					if (generation !== this.generation) return;
 					this.loading = false;
 					this.loadPromise = null;
 				});
@@ -180,6 +187,7 @@ class EntranceSoundLibrary {
 	}
 
 	reset(): void {
+		this.generation++;
 		this.sounds = {};
 		this.selections = {};
 		this.loaded = false;

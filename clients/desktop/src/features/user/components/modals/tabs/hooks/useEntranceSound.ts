@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {showGenericErrorModal} from '@app/features/app/components/alerts/GenericErrorModalCommands';
-import {LimitResolver} from '@app/features/app/utils/LimitResolverAdapter';
-import {isLimitToggleEnabled} from '@app/features/app/utils/LimitUtils';
 import {TRY_AGAIN_IN_A_MOMENT_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {openFilePicker} from '@app/features/messaging/utils/FilePickerUtils';
 import {formatFileSize} from '@app/features/messaging/utils/FileUtils';
@@ -28,7 +27,7 @@ import {ENTRANCE_SOUND_MAX_BYTES, ENTRANCE_SOUND_MAX_PER_USER} from '@fluxer/con
 import type {I18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 
 const ENTRANCE_SOUND_TOO_LARGE_DESCRIPTOR = msg({
 	message: 'Entrance sound files must be {limit} or less.',
@@ -112,14 +111,7 @@ function validationErrorMessage(
 function useEntranceSoundImpl(selectedScope: EntranceSoundScope): UseEntranceSoundReturn {
 	const {i18n} = useLingui();
 	const [isPreviewing, setIsPreviewing] = useState(false);
-	const hasEntranceSounds = useMemo(
-		() =>
-			isLimitToggleEnabled(
-				{feature_voice_entrance_sounds: LimitResolver.resolve({key: 'feature_voice_entrance_sounds', fallback: 0})},
-				'feature_voice_entrance_sounds',
-			),
-		[],
-	);
+	const hasEntranceSounds = KitsulanCapabilities.entranceSounds;
 	useEffect(() => {
 		void EntranceSoundLibrary.load();
 	}, []);

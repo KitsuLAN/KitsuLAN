@@ -274,7 +274,6 @@ function buildRoomEventDependencies(facade: {
 			disableCamera: () => facade.disableCamera(),
 			ensureMicrophone: (activeRoom, activeChannelId) =>
 				voiceEngineV2AppMediaExecutionAdapter.ensureMicrophone(activeRoom, activeChannelId),
-			playEntranceSound: () => voiceEngineV2AppMediaExecutionAdapter.playEntranceSound(),
 			resetStreamTracking: () => facade.resetStreamTracking(),
 		},
 		mediaState: {

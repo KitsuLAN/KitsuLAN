@@ -367,15 +367,30 @@
 	gap: 0.0625rem;
 }
 
+span.soundFileName {
+	overflow-wrap: anywhere;
+}
+
+input.soundFileName {
+	min-width: 0;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	text-overflow: ellipsis;
+}
+
 .soundFileName {
-	overflow: visible;
 	color: var(--text-primary);
 	font-size: 0.8125rem;
 	font-weight: 500;
 	line-height: 1.125rem;
-	overflow-wrap: anywhere;
-	text-overflow: clip;
-	white-space: normal;
+}
+
+input.soundFileName:hover,
+input.soundFileName:focus {
+	background: var(--background-secondary);
+	outline: 1px solid var(--text-primary-muted);
 }
 
 .soundDuration {

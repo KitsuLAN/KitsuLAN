@@ -93,6 +93,7 @@ enum Permission {
   PERMISSION_VIEW_AUDIT_LOG = 35;
   // Свой профиль в сообществе, кроме никнейма.
   PERMISSION_CHANGE_PROFILE = 36;
+  PERMISSION_USE_ENTRANCE_SOUNDS = 37;
 }
 
 message Guild {

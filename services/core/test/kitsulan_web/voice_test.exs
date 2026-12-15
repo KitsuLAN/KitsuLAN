@@ -92,6 +92,74 @@ defmodule KitsulanWeb.VoiceTest do
 
   # --- Тесты ---
 
+  test "звук входа только у слушателей комнаты после подтверждения, без дублей", ctx do
+    {:ok, sound} = Voice.EntranceSounds.upload(ctx.user_id, "intro", entrance_wav(120))
+    {:ok, _} = Voice.EntranceSounds.choose(ctx.user_id, "guilds", sound.id)
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    {owner, _, _} = enter(owner, ctx, ctx.voice, ctx.port)
+    {other, _, _} = sync(ctx.port, ctx.owner)
+    {other, _, _} = enter(other, ctx, ctx.small, ctx.port)
+    {fox, _, _} = sync(ctx.port, ctx.user)
+    fox = join(fox, ctx, ctx.voice)
+    {fox, server} = next_ephemeral(fox, :voice_server_updated)
+    {owner, :timeout} = next_ephemeral(owner, :entrance_sound_play, 120)
+    token = claims(server.token)
+
+    confirm = fn ->
+      webhook(
+        ctx.port,
+        "participant_joined",
+        token["video"]["room"],
+        token["sub"],
+        token["attributes"]
+      )
+    end
+
+    confirm.()
+    {owner, event} = next_ephemeral(owner, :entrance_sound_play)
+
+    assert event.sound_id == sound.id and event.user_id == ctx.user_id and
+             event.channel_id == ctx.voice
+
+    assert {:ok, bytes} = Voice.EntranceSounds.audio(ctx.owner_id, sound.id, event.ticket)
+    assert bytes == entrance_wav(120)
+    {_, own} = next_ephemeral(fox, :entrance_sound_play)
+    assert own.ticket != event.ticket
+    assert {_, :timeout} = next_ephemeral(other, :entrance_sound_play, 150)
+
+    # Повторный вебхук подавляется даже после окончания интервала.
+    import Ecto.Query, only: [from: 2]
+
+    Kitsulan.Repo.delete_all(
+      from p in "entrance_plays", where: p.user_id == ^ctx.user_id and p.channel_id == ^ctx.voice
+    )
+
+    confirm.()
+    assert {_, :timeout} = next_ephemeral(owner, :entrance_sound_play, 250)
+  end
+
+  test "запрет звука на канале не запрещает микрофон", ctx do
+    {:ok, sound} = Voice.EntranceSounds.upload(ctx.user_id, "intro", entrance_wav(120))
+    {:ok, _} = Voice.EntranceSounds.choose(ctx.user_id, "global", sound.id)
+
+    deny = %G.SetPermissionOverwriteRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.voice,
+      overwrite: %G.PermissionOverwrite{
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: ctx.guild_id,
+        deny: Permissions.mask([:use_entrance_sounds])
+      }
+    }
+
+    {:ok, _} = call(ctx.conn, @guilds, "SetPermissionOverwrite", deny, token: ctx.owner)
+    {fox, _, _} = sync(ctx.port, ctx.user)
+    {fox, _, token} = enter(fox, ctx, ctx.voice, ctx.port)
+    assert "microphone" in token["video"]["canPublishSources"]
+    {fox, _} = voice_state(fox)
+    assert {_, :timeout} = next_ephemeral(fox, :entrance_sound_play, 250)
+  end
+
   test "вход: токен LiveKit по правам, видно после подтверждения, флаги и выход",
        %{port: port} = ctx do
     {fox, _, _} = sync(port, ctx.user)

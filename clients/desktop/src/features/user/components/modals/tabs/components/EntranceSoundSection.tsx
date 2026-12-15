@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
-import {LimitResolver} from '@app/features/app/utils/LimitResolverAdapter';
-import {isLimitToggleEnabled} from '@app/features/app/utils/LimitUtils';
 import {GuildAcronym} from '@app/features/guild/components/GuildAcronym';
 import Guilds from '@app/features/guild/state/Guilds';
 import {DIRECT_MESSAGES_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
@@ -257,14 +256,7 @@ function ScopeTileButton({option, selected, onSelect, compact, dataFlx}: ScopeTi
 
 export const EntranceSoundSection: React.FC = observer(() => {
 	const scopePickerLabelId = useId();
-	const hasVoiceEntranceSounds = useMemo(
-		() =>
-			isLimitToggleEnabled(
-				{feature_voice_entrance_sounds: LimitResolver.resolve({key: 'feature_voice_entrance_sounds', fallback: 0})},
-				'feature_voice_entrance_sounds',
-			),
-		[],
-	);
+	const hasVoiceEntranceSounds = KitsulanCapabilities.entranceSounds;
 	const {i18n} = useLingui();
 	const currentGuildId = SelectedGuild.selectedGuildId;
 	const guilds = Guilds.getGuilds();
@@ -385,6 +377,7 @@ export const EntranceSoundSection: React.FC = observer(() => {
 		isPreviewing,
 		setSoundForScope,
 		openUploadDialog,
+		renameSound,
 		deleteSound,
 		previewSound,
 	} = useEntranceSound(selectedScope);
@@ -600,9 +593,27 @@ export const EntranceSoundSection: React.FC = observer(() => {
 												</button>
 											</Tooltip>
 											<div className={styles.soundInfo} data-flx="user.entrance-sound-section.sound-info">
-												<span className={styles.soundFileName} data-flx="user.entrance-sound-section.sound-file-name">
-													{entry.name}
-												</span>
+												<input
+													key={entry.name}
+													className={styles.soundFileName}
+													data-flx="user.entrance-sound-section.sound-file-name"
+													aria-label={i18n._(msg`Entrance sound name`)}
+													defaultValue={entry.name}
+													maxLength={32}
+													onKeyDown={(event) => {
+														if (event.nativeEvent.isComposing) return;
+														if (event.key !== 'Escape' && event.key !== 'Enter') return;
+														event.preventDefault();
+														event.stopPropagation();
+														if (event.key === 'Escape') event.currentTarget.value = entry.name;
+														event.currentTarget.blur();
+													}}
+													onBlur={(event) => {
+														const name = event.currentTarget.value.trim();
+														event.currentTarget.value = entry.name;
+														if (name && name !== entry.name) void renameSound(entry.id, name);
+													}}
+												/>
 												<span className={styles.soundDuration} data-flx="user.entrance-sound-section.sound-duration">
 													{`${formatSoundDuration(entry.durationMs, getFormattingLocale())}${isActiveHere ? ` · ${i18n._(ACTIVE_BADGE_DESCRIPTOR)}` : ''}`}
 												</span>

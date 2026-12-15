@@ -124,3 +124,138 @@ defmodule Kitsulan.Voice.V1.SendCallBroadcastResponse do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 end
+
+defmodule Kitsulan.Voice.V1.EntranceSound do
+  @moduledoc """
+  Библиотека принадлежит текущему аккаунту. К другим участникам уходит только событие входа.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.EntranceSound",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :name, 2, type: :string
+  field :hash, 3, type: :string
+  field :duration_ms, 4, type: :uint32, json_name: "durationMs"
+  field :size_bytes, 5, type: :uint32, json_name: "sizeBytes"
+  field :created_at_ms, 6, type: :int64, json_name: "createdAtMs"
+end
+
+defmodule Kitsulan.Voice.V1.EntranceSelection do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.EntranceSelection",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :scope_id, 1, type: :string, json_name: "scopeId"
+  field :sound_id, 2, type: :fixed64, json_name: "soundId"
+end
+
+defmodule Kitsulan.Voice.V1.ListEntranceSoundsRequest do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.ListEntranceSoundsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Voice.V1.ListEntranceSoundsResponse do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.ListEntranceSoundsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sounds, 1, repeated: true, type: Kitsulan.Voice.V1.EntranceSound
+  field :selections, 2, repeated: true, type: Kitsulan.Voice.V1.EntranceSelection
+end
+
+defmodule Kitsulan.Voice.V1.UploadEntranceSoundRequest do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.UploadEntranceSoundRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, type: :string
+  field :wav, 2, type: :bytes
+end
+
+defmodule Kitsulan.Voice.V1.UploadEntranceSoundResponse do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.UploadEntranceSoundResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sound, 1, type: Kitsulan.Voice.V1.EntranceSound
+end
+
+defmodule Kitsulan.Voice.V1.RenameEntranceSoundRequest do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.RenameEntranceSoundRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sound_id, 1, type: :fixed64, json_name: "soundId"
+  field :name, 2, type: :string
+end
+
+defmodule Kitsulan.Voice.V1.RenameEntranceSoundResponse do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.RenameEntranceSoundResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sound, 1, type: Kitsulan.Voice.V1.EntranceSound
+end
+
+defmodule Kitsulan.Voice.V1.DeleteEntranceSoundRequest do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.DeleteEntranceSoundRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sound_id, 1, type: :fixed64, json_name: "soundId"
+end
+
+defmodule Kitsulan.Voice.V1.DeleteEntranceSoundResponse do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.DeleteEntranceSoundResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Voice.V1.SelectEntranceSoundRequest do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.SelectEntranceSoundRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :scope_id, 1, type: :string, json_name: "scopeId"
+  field :sound_id, 2, type: :fixed64, json_name: "soundId"
+end
+
+defmodule Kitsulan.Voice.V1.SelectEntranceSoundResponse do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.SelectEntranceSoundResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Voice.V1.GetEntranceAudioRequest do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.GetEntranceAudioRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :sound_id, 1, type: :fixed64, json_name: "soundId"
+  field :ticket, 2, type: :string
+end
+
+defmodule Kitsulan.Voice.V1.GetEntranceAudioResponse do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.GetEntranceAudioResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :wav, 1, type: :bytes
+end

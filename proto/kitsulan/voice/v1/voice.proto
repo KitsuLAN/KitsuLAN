@@ -5,6 +5,17 @@ package kitsulan.voice.v1;
 // Голос сообщества и звонков в личных (Ш7) — то, что не идёт кадрами шлюза.
 // Вход, флаги и выход — кадр `UpdateVoiceState` (`gateway.v1`).
 service VoiceService {
+  rpc ListEntranceSounds(ListEntranceSoundsRequest) returns (ListEntranceSoundsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UploadEntranceSound(UploadEntranceSoundRequest) returns (UploadEntranceSoundResponse);
+  rpc RenameEntranceSound(RenameEntranceSoundRequest) returns (RenameEntranceSoundResponse);
+  rpc DeleteEntranceSound(DeleteEntranceSoundRequest) returns (DeleteEntranceSoundResponse);
+  rpc SelectEntranceSound(SelectEntranceSoundRequest) returns (SelectEntranceSoundResponse);
+  rpc GetEntranceAudio(GetEntranceAudioRequest) returns (GetEntranceAudioResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // Кадр своего показа экрана для превью (Ш7г): ядро держит последний в
   // памяти, пока идёт показ, — без базы и без узла файлов. Заливает только сам
   // показывающий; JPEG не больше 256 КиБ. Показа нет — NOT_FOUND.
@@ -123,3 +134,57 @@ message SendCallBroadcastRequest {
 }
 
 message SendCallBroadcastResponse {}
+
+// Библиотека принадлежит текущему аккаунту. К другим участникам уходит только событие входа.
+message EntranceSound {
+  fixed64 id = 1;
+  string name = 2;
+  string hash = 3;
+  uint32 duration_ms = 4;
+  uint32 size_bytes = 5;
+  int64 created_at_ms = 6;
+}
+
+message EntranceSelection {
+  string scope_id = 1;
+  fixed64 sound_id = 2;
+}
+
+message ListEntranceSoundsRequest {}
+message ListEntranceSoundsResponse {
+  repeated EntranceSound sounds = 1;
+  repeated EntranceSelection selections = 2;
+}
+
+message UploadEntranceSoundRequest {
+  string name = 1;
+  bytes wav = 2;
+}
+message UploadEntranceSoundResponse {
+  EntranceSound sound = 1;
+}
+message RenameEntranceSoundRequest {
+  fixed64 sound_id = 1;
+  string name = 2;
+}
+message RenameEntranceSoundResponse {
+  EntranceSound sound = 1;
+}
+message DeleteEntranceSoundRequest {
+  fixed64 sound_id = 1;
+}
+message DeleteEntranceSoundResponse {}
+message SelectEntranceSoundRequest {
+  string scope_id = 1;
+  // 0 возвращает наследование.
+  fixed64 sound_id = 2;
+}
+message SelectEntranceSoundResponse {}
+message GetEntranceAudioRequest {
+  fixed64 sound_id = 1;
+  // Для предпросмотра своего звука не требуется.
+  string ticket = 2;
+}
+message GetEntranceAudioResponse {
+  bytes wav = 1;
+}

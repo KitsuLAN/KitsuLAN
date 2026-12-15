@@ -255,6 +255,7 @@ enum ErrorReason {
   ERROR_REASON_BOOKMARK_LIMIT = 109;
   // Не уточняем, чьи настройки запрещают доставку.
   ERROR_REASON_SENSITIVE_MEDIA_BLOCKED = 110;
+  ERROR_REASON_ENTRANCE_SOUND_LIMIT = 111;
 }
 
 // Что именно ограничено по частоте: клиент блокирует только это.

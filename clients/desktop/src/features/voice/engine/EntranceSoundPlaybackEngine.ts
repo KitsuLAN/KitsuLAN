@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {wrapDesktopLocalResourceURL} from '@app/features/messaging/utils/DesktopResourceUrl';
+import {ResettableStates} from '@app/features/app/state/ResettableStates';
+import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import StreamerMode from '@app/features/streamer_mode/state/StreamerMode';
 import Sound from '@app/features/ui/state/Sound';
@@ -27,6 +28,7 @@ interface PlayParams {
 	hash: string;
 	url: string;
 	durationMs: number;
+	stillInRoom: () => boolean;
 }
 
 class EntranceSoundPlaybackEngine {
@@ -57,6 +59,14 @@ class EntranceSoundPlaybackEngine {
 		}
 	}
 
+	reset(): void {
+		this.bufferCache.clear();
+		for (const timer of this.speakingTimers.values()) clearTimeout(timer);
+		this.speakingTimers.clear();
+		void this.audioContext?.close().catch(() => {});
+		this.audioContext = null;
+	}
+
 	private async fetchAndDecode(url: string, hash: string): Promise<AudioBuffer | null> {
 		const cached = this.bufferCache.get(hash);
 		if (cached) {
@@ -67,13 +77,9 @@ class EntranceSoundPlaybackEngine {
 		const ctx = this.ensureContext();
 		if (!ctx) return null;
 		try {
-			const response = await fetch(wrapDesktopLocalResourceURL(url), {cache: 'force-cache'});
-			if (!response.ok) {
-				logger.warn('Entrance sound fetch failed', {url, status: response.status});
-				return null;
-			}
-			const bytes = await response.arrayBuffer();
-			const buffer = await ctx.decodeAudioData(bytes);
+			const response = await http.get<Uint8Array>(url);
+			const buffer = await ctx.decodeAudioData(new Uint8Array(response.body).buffer);
+			if (this.audioContext !== ctx) return null;
 			this.bufferCache.set(hash, buffer);
 			while (this.bufferCache.size > BUFFER_CACHE_LIMIT) {
 				const firstKey = this.bufferCache.keys().next().value;
@@ -81,8 +87,8 @@ class EntranceSoundPlaybackEngine {
 				this.bufferCache.delete(firstKey);
 			}
 			return buffer;
-		} catch (error) {
-			logger.warn('Entrance sound decode failed', {url, error});
+		} catch {
+			logger.warn('Entrance sound download or decode failed');
 			return null;
 		}
 	}
@@ -146,7 +152,7 @@ class EntranceSoundPlaybackEngine {
 		if (!ctx) return;
 		this.applyOutputDevice(ctx);
 		const buffer = await this.fetchAndDecode(url, hash);
-		if (!buffer) return;
+		if (!buffer || !params.stillInRoom() || EntranceSoundListenerPrefs.isMuted(userId) || getEffectiveAudioState().effectiveDeaf || StreamerMode.shouldDisableSounds || !Sound.getSoundEnabled()) return;
 		const listenerVolumePct = EntranceSoundListenerPrefs.getVolume(userId);
 		const outputVolumePct = VoiceSettings.getOutputVolume();
 		const gainValue = Math.max(
@@ -197,6 +203,7 @@ class EntranceSoundPlaybackEngine {
 }
 
 const instance = new EntranceSoundPlaybackEngine();
+ResettableStates.register(instance, () => instance.reset());
 
 declare global {
 	interface Window {

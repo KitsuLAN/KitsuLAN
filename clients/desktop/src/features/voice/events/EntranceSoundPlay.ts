@@ -8,7 +8,7 @@ import {waitForVoiceJoinChimeSequence} from '@app/features/voice/engine/VoiceSel
 
 const logger = new Logger('EntranceSoundPlay');
 
-interface EntranceSoundPlayPayload {
+export interface EntranceSoundPlayPayload {
 	user_id: string;
 	channel_id: string;
 	guild_id?: string | null;
@@ -20,8 +20,7 @@ interface EntranceSoundPlayPayload {
 }
 
 export function handleEntranceSoundPlay(data: EntranceSoundPlayPayload, _context: GatewayHandlerContext): void {
-	if (!VoiceRuntime.connected) return;
-	if (VoiceRuntime.channelId !== data.channel_id) {
+	if (VoiceRuntime.connected && VoiceRuntime.channelId !== data.channel_id) {
 		logger.debug('Ignoring entrance sound for a channel we are not in', {
 			eventChannelId: data.channel_id,
 			localChannelId: VoiceRuntime.channelId,
@@ -39,6 +38,7 @@ export function handleEntranceSoundPlay(data: EntranceSoundPlayPayload, _context
 			hash: data.hash,
 			url: data.url,
 			durationMs: data.duration_ms,
+			stillInRoom: () => VoiceRuntime.connected && VoiceRuntime.channelId === data.channel_id,
 		});
 	});
 }

@@ -1013,6 +1013,16 @@ defmodule Kitsulan.Gateway.V1.Event do
     json_name: "instanceBadgesChanged",
     oneof: 0
 
+  field :entrance_sound_play, 61,
+    type: Kitsulan.Gateway.V1.EntranceSoundPlay,
+    json_name: "entranceSoundPlay",
+    oneof: 0
+
+  field :entrance_sounds_changed, 62,
+    type: Kitsulan.Gateway.V1.EntranceSoundsChanged,
+    json_name: "entranceSoundsChanged",
+    oneof: 0
+
   field :inbox_changed, 56,
     type: Kitsulan.Gateway.V1.InboxChanged,
     json_name: "inboxChanged",
@@ -2174,4 +2184,30 @@ defmodule Kitsulan.Gateway.V1.NewLogin do
   field :client, 3, type: Kitsulan.Common.V1.ClientInfo
   field :remote_ip, 4, type: :string, json_name: "remoteIp"
   field :approved_by_device_id, 5, type: :fixed64, json_name: "approvedByDeviceId"
+end
+
+defmodule Kitsulan.Gateway.V1.EntranceSoundPlay do
+  @moduledoc """
+  Одноразовое событие участникам комнаты, без повтора при Resume.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.EntranceSoundPlay",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :guild_id, 3, type: :fixed64, json_name: "guildId"
+  field :sound_id, 4, type: :fixed64, json_name: "soundId"
+  field :hash, 5, type: :string
+  field :duration_ms, 6, type: :uint32, json_name: "durationMs"
+  field :ticket, 7, type: :string
+end
+
+defmodule Kitsulan.Gateway.V1.EntranceSoundsChanged do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.EntranceSoundsChanged",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end
