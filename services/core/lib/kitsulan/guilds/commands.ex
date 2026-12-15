@@ -176,6 +176,14 @@ defmodule Kitsulan.Guilds.Commands do
       user_id == actor ->
         {:ok, state.guild, state, []}
 
+      Repo.one(
+        from u in User,
+          where: u.id == ^user_id,
+          select: not is_nil(u.self_disabled_at),
+          lock: "FOR SHARE"
+      ) ->
+        {:error, Error.new(:permission_denied, "этот человек временно отключил учётную запись")}
+
       # Удаляет учётную запись (Р287): сообщество осталось бы без владельца.
       Repo.exists?(from u in User, where: u.id == ^user_id and not is_nil(u.deletion_at)) ->
         {:error, Error.new(:permission_denied, "этот человек удаляет учётную запись")}

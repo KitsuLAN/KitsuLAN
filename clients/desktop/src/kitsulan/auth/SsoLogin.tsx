@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {loginToken} from '@app/kitsulan/auth/Reactivate';
 import type {LoginSuccessPayload} from '@app/features/auth/state/AuthFlow';
 import {Button} from '@app/features/ui/button/Button';
 import {Input} from '@app/features/ui/components/form/FormInput';
@@ -89,11 +90,11 @@ export function SsoLogin({base, onSuccess, onBack}: Props) {
 				setStep('totp');
 				return;
 			}
-			if (!result.user || !result.session?.token) throw new Error('Missing session');
+			if (!result.user) throw new Error('Missing session');
 			const user = userPartial(result.user);
 			await onSuccess({
 				userId: user.id,
-				token: result.session.token,
+				token: await loginToken(api, result.session, controller.signal),
 				userData: {
 					username: user.username,
 					discriminator: user.discriminator,

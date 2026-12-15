@@ -16,6 +16,7 @@ defmodule Kitsulan.Identity.Device do
     field :client_version, :string, default: ""
     field :token_hash, :binary, redact: true
     field :last_seen_at, :utc_datetime_usec
+    field :reactivation_until, :utc_datetime_usec
     field :revoked_at, :utc_datetime_usec
     timestamps()
   end

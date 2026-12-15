@@ -2,6 +2,7 @@
 
 import {AccountDeleteModal} from '@app/features/auth/components/modals/AccountDeleteModal';
 import {AccountDisableModal} from '@app/features/auth/components/modals/AccountDisableModal';
+import {mailText} from '@app/kitsulan/auth/Email';
 import {GuildOwnershipWarningModal} from '@app/features/guild/components/modals/GuildOwnershipWarningModal';
 import Guilds from '@app/features/guild/state/Guilds';
 import {DELETE_ACCOUNT_DESCRIPTOR, DISABLE_ACCOUNT_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
@@ -64,11 +65,10 @@ export const DangerZoneTabContent: React.FC<DangerZoneTabProps> = observer(({use
 			aria-label={i18n._(DANGER_ZONE_ACTIONS_DESCRIPTOR)}
 			data-flx="user.account-security-tab.danger-zone-tab.card"
 		>
-			{/* KitsuLAN: отключать свою учётную запись нельзя — только удалить (Р287, Capabilities.accountDisable). */}
 			{isClaimed && KitsulanCapabilities.accountDisable && (
 				<AccountSecurityRow
 					label={i18n._(DISABLE_ACCOUNT_DESCRIPTOR)}
-					description={<Trans>Temporarily disable your account. You can reactivate it later by signing back in.</Trans>}
+					description={mailText('Для возврата войдите и подтвердите включение аккаунта.', 'Sign in and confirm to reactivate your account.')}
 					data-flx="user.account-security-tab.danger-zone-tab.disable-row"
 				>
 					<Button

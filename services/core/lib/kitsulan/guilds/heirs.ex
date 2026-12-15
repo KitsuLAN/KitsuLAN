@@ -47,7 +47,8 @@ defmodule Kitsulan.Guilds.Heirs do
   def eligible(user_ids) do
     from(u in User,
       where:
-        u.id in ^user_ids and is_nil(u.deactivated_at) and is_nil(u.deletion_at) and
+        u.id in ^user_ids and is_nil(u.deactivated_at) and is_nil(u.self_disabled_at) and
+          is_nil(u.deletion_at) and
           is_nil(u.deleted_at) and fragment("(? & ?) = 0", u.flags, ^@bot_flag),
       select: u.id
     )

@@ -267,7 +267,7 @@ defmodule Kitsulan.Admin do
           # Удаляющий учётную запись (Р287) — уже не в счёт: через срок его не будет.
           where:
             fragment("? & ? <> 0", u.flags, ^@admin_flag) and is_nil(u.deactivated_at) and
-              is_nil(u.deletion_at)
+              is_nil(u.deletion_at) and is_nil(u.self_disabled_at)
         ),
         :count
       )

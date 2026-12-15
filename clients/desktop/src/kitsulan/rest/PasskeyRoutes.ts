@@ -3,6 +3,7 @@
 // (добавить, переименовать, удалить) и подтверждение действий ключом в окне sudo Fluxer. Байты WebAuthn
 // Fluxer передаёт и ждёт в base64url (`@simplewebauthn/browser`), ядро — байтами.
 
+import {loginToken} from '@app/kitsulan/auth/Reactivate';
 import WebAuthnCredentials from '@app/features/user/state/WebAuthnCredentials';
 import {connectErrorText, fieldText} from '@app/kitsulan/ErrorTexts';
 import {currentPasskeys} from '@app/kitsulan/instance/InstancePasskeys';
@@ -111,7 +112,7 @@ export const PASSKEY_ROUTES: ReadonlyArray<Route> = [
 			client: clientInfo(),
 		});
 		return {
-			token: response.session?.token ?? '',
+			token: await loginToken(api.identity, response.session),
 			user_id: id(response.user?.userId ?? 0n),
 			user: userPartial(response.user),
 		};

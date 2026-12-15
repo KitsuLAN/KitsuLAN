@@ -83,6 +83,13 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
+  def session(%{device: device, reactivation_ticket: ticket}) do
+    %IdentityV1.Session{
+      reactivation_ticket: ticket,
+      expires_at_ms: to_ms(device.reactivation_until)
+    }
+  end
+
   def session(%{device: device, token: token}) do
     %IdentityV1.Session{token: token, device_id: device.id, expires_at_ms: 0}
   end

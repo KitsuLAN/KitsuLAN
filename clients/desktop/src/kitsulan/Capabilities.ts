@@ -88,7 +88,7 @@ export const KitsulanCapabilities = {
 	/** SSO Fluxer выключен. Для OIDC KitsuLAN использует connection_providers.login_enabled (Р402). */
 	sso: false,
 	/** Выгрузка своих данных (4.3). */
-	dataExport: false,
+	dataExport: true,
 	/** Массовое удаление своих сообщений и модерация (Р385). */
 	bulkMessages: true,
 	/** Свои заметки о пользователях (Р393). */
@@ -96,10 +96,9 @@ export const KitsulanCapabilities = {
 	/** Удалить свою учётную запись (Р92, Р287): через 14 дней — надгробие, вход до срока отменяет. */
 	accountDeletion: true,
 	/**
-	 * Отключить свою учётную запись («выйти везде, вход включит снова»): почти выход на всех устройствах —
-	 * у KitsuLAN только удаление (Р287). Отключение администратором (Р125) — другое.
+	 * Временное отключение с явным подтверждением при возвращении (Р403).
 	 */
-	accountDisable: false,
+	accountDisable: true,
 	/** Привязки внешних учётных записей и их показ в профиле (Р398). */
 	connections: true,
 	/**

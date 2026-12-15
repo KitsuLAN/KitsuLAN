@@ -63,6 +63,8 @@ message Session {
   fixed64 device_id = 2;
   // 0 — без срока; сессию гасит выход или отзыв устройства.
   int64 expires_at_ms = 3;
+  // Вместо token после всех проверок временно отключённого аккаунта.
+  string reactivation_ticket = 4;
 }
 
 // Вид способа входа.
@@ -245,6 +247,11 @@ service IdentityService {
   rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Р403. Добровольное отключение, подтверждение возврата и личная выгрузка.
+  rpc DisableAccount(DisableAccountRequest) returns (DisableAccountResponse);
+  rpc ReactivateAccount(ReactivateAccountRequest) returns (ReactivateAccountResponse);
+  rpc ExportAccount(ExportAccountRequest) returns (ExportAccountResponse);
+
   // Удалить свою учётную запись (Р92, Р287): через срок (по умолчанию 14
   // дней) она станет надгробием — имя освободится, профиль, вход, устройства и
   // настройки сотрутся, человек выйдет из сообществ; сообщения и реакции
@@ -625,6 +632,30 @@ message ProfileImagesTicket {
 message UpdateProfileResponse {
   User user = 1;
   ProfileAbout about = 2;
+}
+
+message DisableAccountRequest {
+  string password = 1;
+  string totp = 2;
+}
+message DisableAccountResponse {}
+message ReactivateAccountRequest {
+  string ticket = 1;
+}
+message ReactivateAccountResponse {
+  Session session = 1;
+}
+message ExportAccountRequest {
+  // Первая страница требует пароль и второй фактор, остальные — курсор этой сессии.
+  string password = 1;
+  string totp = 2;
+  string cursor = 3;
+}
+message ExportAccountResponse {
+  // Объект без сообщений только на первой странице. ID в JSON — строки.
+  string account_json = 1;
+  string messages_json = 2;
+  string next_cursor = 3;
 }
 
 message DeleteAccountRequest {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Вход, регистрация, выход: REST Fluxer → IdentityService (Ш5.2а).
 
+import {loginToken} from '@app/kitsulan/auth/Reactivate';
 import {askEmailCode} from '@app/kitsulan/auth/Email';
 import {HttpError} from '@app/features/platform/types/EndpointError';
 import {clientInfo, deviceName, id, userPartial} from '@app/kitsulan/rest/Convert';
@@ -74,7 +75,7 @@ const HANDOFF_ROUTES: ReadonlyArray<Route> = [
 		if (response.status !== LoginHandoffStatus.APPROVED) return {status: HANDOFF_STATUS[response.status]};
 		return {
 			status: 'completed',
-			token: response.session?.token ?? '',
+			token: await loginToken(api.identity, response.session),
 			user_id: id(response.user?.userId ?? 0n),
 			user: userPartial(response.user),
 		};
@@ -134,7 +135,7 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 				allowed_methods: ['totp', 'backup_codes'],
 			};
 		}
-		return {token: response.session?.token ?? '', user_id: id(response.user?.userId ?? 0n), user: userPartial(response.user)};
+		return {token: await loginToken(api.identity, response.session, signal), user_id: id(response.user?.userId ?? 0n), user: userPartial(response.user)};
 	} catch (error) {
 		// Неверное имя пользователя или пароль — ошибка у полей формы, как у Fluxer.
 		if (error instanceof ConnectError && error.code === Code.Unauthenticated) {
@@ -155,7 +156,7 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 		try {
 			const response = await api.identity.loginSecondFactor({ticket: text(body, 'ticket'), code: text(body, 'code')});
 			return {
-				token: response.session?.token ?? '',
+				token: await loginToken(api.identity, response.session),
 				user_id: id(response.user?.userId ?? 0n),
 				user: userPartial(response.user),
 			};
