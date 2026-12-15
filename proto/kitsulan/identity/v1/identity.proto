@@ -190,6 +190,7 @@ service IdentityService {
   // Выключить: код из приложения или свой код восстановления (П10).
   rpc DisableTotp(DisableTotpRequest) returns (DisableTotpResponse);
   // Подтверждение владения доменом для профиля, без права входа.
+  rpc BeginOAuthConnection(BeginOAuthConnectionRequest) returns (BeginOAuthConnectionResponse);
   rpc BeginDomainConnection(BeginDomainConnectionRequest) returns (BeginDomainConnectionResponse);
   rpc VerifyDomainConnection(VerifyDomainConnectionRequest) returns (VerifyDomainConnectionResponse);
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
@@ -953,6 +954,12 @@ message ReorderConnectionsRequest {
 }
 message ReorderConnectionsResponse {}
 
+message BeginOAuthConnectionRequest {
+  string provider_id = 1;
+}
+message BeginOAuthConnectionResponse {
+  string authorize_url = 1;
+}
 message BeginDomainConnectionRequest {
   string domain = 1;
 }

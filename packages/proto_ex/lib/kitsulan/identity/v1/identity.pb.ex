@@ -1294,6 +1294,24 @@ defmodule Kitsulan.Identity.V1.ReorderConnectionsResponse do
     syntax: :proto3
 end
 
+defmodule Kitsulan.Identity.V1.BeginOAuthConnectionRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.BeginOAuthConnectionRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :provider_id, 1, type: :string, json_name: "providerId"
+end
+
+defmodule Kitsulan.Identity.V1.BeginOAuthConnectionResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.BeginOAuthConnectionResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :authorize_url, 1, type: :string, json_name: "authorizeUrl"
+end
+
 defmodule Kitsulan.Identity.V1.BeginDomainConnectionRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.BeginDomainConnectionRequest",

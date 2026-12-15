@@ -121,7 +121,12 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 			// «Личные заметки» Fluxer — канал, которого ядро не знает (Р348): без флага Fluxer их показывает.
 			personal_notes_enabled: KitsulanCapabilities.personalNotes,
 		},
-		services: {gif_enabled: true, youtube_enabled: false, bluesky_enabled: false, connection_providers: []},
+		services: {
+			gif_enabled: true,
+			youtube_enabled: false,
+			bluesky_enabled: false,
+			connection_providers: (info.connectionProviders ?? []).map(({id, name}) => ({id, name, icon_url: null})),
+		},
 		// Премиума нет — всем всё (Р61): одно правило без фильтров, как у self-hosted Fluxer.
 		limits: {version: 1, traitDefinitions: [], rules: [{id: 'default', limits: limits(info)}]},
 		push: {public_vapid_key: null},

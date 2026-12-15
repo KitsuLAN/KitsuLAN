@@ -1,6 +1,25 @@
 defmodule KitsulanWeb.Router do
   use KitsulanWeb, :router
 
+  pipeline :oauth do
+    plug :fetch_query_params
+    plug Plug.Parsers, parsers: [:urlencoded], length: 4096
+
+    plug :put_secure_browser_headers, %{
+      "content-security-policy" =>
+        "default-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      "cache-control" => "no-store",
+      "referrer-policy" => "no-referrer"
+    }
+  end
+
+  scope "/connections/oauth", KitsulanWeb do
+    pipe_through :oauth
+    get "/start", OAuthController, :start, log: false
+    get "/callback/:provider", OAuthController, :callback, log: false
+    post "/confirm", OAuthController, :confirm, log: false
+  end
+
   # Панель администратора (Р298): страницы на сервере, cookie и формы — только здесь.
   pipeline :admin do
     plug :accepts, ["html"]

@@ -9,6 +9,7 @@ defmodule Kitsulan.Application do
   def start(_type, _args) do
     Kitsulan.Instance.Key.load!(Application.fetch_env!(:kitsulan, :data_dir))
     Kitsulan.Voice.Keys.load!()
+    Kitsulan.Identity.OAuth.providers()
 
     children = [
       KitsulanWeb.Telemetry,

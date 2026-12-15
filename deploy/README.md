@@ -814,3 +814,67 @@ docker compose -f deploy/compose.yaml up -d
 
 Служба пишет итог каждого шага в каталог данных ядра (`backup-status/`), ядро читает его раз в 10
 минут.
+
+<a id="profile-oauth"></a>
+### Привязка внешних профилей (Р400)
+
+Пустая переменная `KITSULAN_CONNECTION_PROVIDERS` оставляет только домены.
+Для включения передайте ядру JSON через секрет окружения на всех узлах.
+В Helm используйте `core.extraEnv` с `valueFrom.secretKeyRef`. Нужны общий
+`SECRET_KEY_BASE`, публичный HTTPS и проксирование `/connections/oauth/` к ядру
+без записи параметров запроса в логи. Встроенный край уже настроен.
+Зарегистрируйте отдельное приложение на каждом сервисе с адресом возврата
+`https://chat.example.org/connections/oauth/callback/<id>`.
+Пример для [GitHub OAuth App](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)
+и своего OIDC с подписью RS256.
+
+```json
+{
+  "origin": "https://chat.example.org",
+  "providers": [
+    {
+      "id": "github", "name": "GitHub",
+      "client_id": "replace-me", "client_secret": "replace-me",
+      "authorize": "https://github.com/login/oauth/authorize",
+      "token": "https://github.com/login/oauth/access_token",
+      "userinfo": "https://api.github.com/user",
+      "profile": "https://github.com/"
+    },
+    {
+      "id": "club", "name": "Клуб",
+      "client_id": "replace-me", "client_secret": "replace-me", "auth": "basic",
+      "issuer": "https://id.example.org/realms/club",
+      "authorize": "https://id.example.org/realms/club/protocol/openid-connect/auth",
+      "token": "https://id.example.org/realms/club/protocol/openid-connect/token",
+      "userinfo": "https://id.example.org/realms/club/protocol/openid-connect/userinfo",
+      "jwks": "https://id.example.org/realms/club/protocol/openid-connect/certs"
+    }
+  ]
+}
+```
+
+Для других OAuth-сервисов замените поля первого объекта. Все URL абсолютные
+HTTPS без строки запроса. Для `profile` укажите префикс перед именем пользователя
+или опустите его для показа без ссылки.
+
+| Сервис | authorize | token | userinfo | Дополнительные поля |
+| --- | --- | --- | --- | --- |
+| [GitLab](https://docs.gitlab.com/api/oauth2/) | /oauth/authorize | /oauth/token | /api/v4/user | `"scope":"read_user", "username":"username"` |
+| [Forgejo](https://forgejo.org/docs/latest/user/authentication/oauth2-provider/) | /login/oauth/authorize | /login/oauth/access_token | /api/v1/user | Стандартные поля. Включайте только для доверенного инстанса. Forgejo предупреждает о широких правах OAuth-токена. |
+
+* Нужны Authorization Code с PKCE S256, JSON и Bearer для профиля.
+  `auth` задаёт передачу секрета в теле (`post`, по умолчанию) или через `basic`.
+  Для OAuth `subject` и `username` выбирают поля неизменяемого ID и имени
+  в ответе сервиса, по умолчанию `id` и `login`. Не используйте имя как ID.
+* Для [OIDC](https://openid.net/specs/openid-connect-core-1_0.html) перенесите адреса
+  из документа конфигурации провайдера. При наличии `issuer` обязательны `jwks`,
+  ID-токен RS256 с `kid`, единственной аудиторией приложения и `nonce`.
+  По умолчанию запрашиваются `openid profile`, используются `sub` и `preferred_username`.
+* Не переиспользуйте `id` для другого сервиса. Отключение скрывает его записи
+  от других людей, владелец может их удалить. После изменения настроек
+  перезапустите ядро и обновите клиент.
+* В «Подключениях» выберите сервис и подтвердите оба имени в браузере
+  в течение 10 минут. Новая попытка заменяет предыдущую. По умолчанию
+  привязка скрыта. Лимит 20 общий с доменами. Токены провайдера не сохраняются.
+  Вход и восстановление через эти привязки недоступны. Для отзыва разрешения
+  у внешнего сервиса используйте его настройки авторизованных приложений.
