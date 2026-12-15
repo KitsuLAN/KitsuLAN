@@ -17,7 +17,7 @@ import FavoriteMemes from '@app/features/expressions/state/FavoriteMemes';
 import * as FavoriteMemeUtils from '@app/features/expressions/utils/FavoriteMemeUtils';
 import {isKeyboardActivationKey} from '@app/features/input/utils/KeyboardUtils';
 import {useDeleteAttachment} from '@app/features/messaging/hooks/useDeleteAttachment';
-import {useMatureMedia} from '@app/features/messaging/hooks/useMatureMedia';
+import {isSensitiveMediaHidden, useMatureMedia} from '@app/features/messaging/hooks/useMatureMedia';
 import {useMediaLoading} from '@app/features/messaging/hooks/useMediaLoading';
 import {useMediaViewerHoverWarm} from '@app/features/messaging/hooks/useMediaViewerHoverWarm';
 import {useNearViewport} from '@app/features/messaging/hooks/useNearViewport';
@@ -206,7 +206,14 @@ export const AttachmentGridItem: FC<AttachmentGridItemProps> = observer(
 					}
 					event.preventDefault();
 				}
-				const items = attachmentsToViewerItems(mediaAttachments);
+				// В галерее можно листать соседние файлы без нажатия на их размытую плитку.
+				const items = attachmentsToViewerItems(
+					mediaAttachments.filter((item) => {
+						if (item.id === attachment.id) return true;
+						const marked = item.nsfw || (item.flags & MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA) !== 0;
+						return !isSensitiveMediaHidden(marked, message?.channelId);
+					}),
+				);
 				const currentIndex = findViewerItemIndex(items, attachment.id);
 				MediaViewerCommands.openMediaViewer(items, currentIndex, {
 					channelId: message?.channelId,

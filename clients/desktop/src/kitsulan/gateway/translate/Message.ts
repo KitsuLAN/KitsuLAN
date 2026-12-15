@@ -14,6 +14,7 @@ import {ServerMessageFlags} from '@fluxer/constants/src/ThreadConstants';
 import {id, userPartial} from '@app/kitsulan/rest/Convert';
 import {CROSSPOST_SOURCE_DELETED_CONTENT} from '@fluxer/constants/src/AnnouncementConstants';
 import {
+	EmbedMediaFlags,
 	MessageAttachmentFlags,
 	MessageEmbedTypes,
 	MessageFlags,
@@ -188,7 +189,10 @@ function attachments(message: Message, list: ReadonlyArray<Attachment>, known: P
 				attachment.height > 0 && {width: attachment.width, height: attachment.height}),
 			...(attachment.thumbhash.length > 0 && {placeholder: base64Of(attachment.thumbhash)}),
 			...(attachment.description !== '' && {description: attachment.description}),
-			flags: attachment.spoiler ? MessageAttachmentFlags.IS_SPOILER : 0,
+			nsfw: attachment.sensitive,
+			flags:
+				(attachment.spoiler ? MessageAttachmentFlags.IS_SPOILER : 0) |
+				(attachment.sensitive ? MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA : 0),
 		});
 	});
 	return result;
@@ -220,7 +224,8 @@ function embedMedia(message: Message, image: Attachment, known: Parties): EmbedM
 		width: image.width,
 		height: image.height,
 		...(image.thumbhash.length > 0 && {placeholder: base64Of(image.thumbhash)}),
-		flags: 0,
+		nsfw: image.sensitive,
+		flags: image.sensitive ? EmbedMediaFlags.CONTAINS_EXPLICIT_MEDIA : 0,
 	};
 }
 
@@ -236,7 +241,7 @@ function embeds(message: Message, list: ReadonlyArray<Embed>, known: Parties): A
 	for (const embed of list) {
 		const thumbnail = embed.image !== undefined ? embedMedia(message, embed.image, known) : undefined;
 		if (embed.kind === EmbedKind.IMAGE) {
-			if (thumbnail !== undefined) result.push({type: MessageEmbedTypes.IMAGE, url: embed.url, thumbnail});
+			if (thumbnail !== undefined) result.push({type: MessageEmbedTypes.IMAGE, url: embed.url, nsfw: thumbnail.nsfw, thumbnail});
 			continue;
 		}
 		result.push({
@@ -246,7 +251,7 @@ function embeds(message: Message, list: ReadonlyArray<Embed>, known: Parties): A
 			...(embed.description !== '' && {description: embed.description}),
 			...(embed.color !== undefined && {color: embed.color}),
 			...(embed.siteName !== '' && {provider: {name: embed.siteName}}),
-			...(thumbnail !== undefined && {thumbnail}),
+			...(thumbnail !== undefined && {thumbnail, nsfw: thumbnail.nsfw}),
 		});
 	}
 	return result;

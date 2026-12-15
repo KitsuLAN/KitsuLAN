@@ -51,6 +51,14 @@ message NotificationSettings {
   bool collapsed = 10;
 }
 
+// Отображение чувствительных медиа в личных сообщениях.
+enum DmMediaFilter {
+  DM_MEDIA_FILTER_UNSPECIFIED = 0;
+  DM_MEDIA_FILTER_SHOW = 1;
+  DM_MEDIA_FILTER_BLUR = 2;
+  DM_MEDIA_FILTER_BLOCK = 3;
+}
+
 // Как показывать каналы NSFW (Р41).
 enum NsfwDisplay {
   // Как WARN.
@@ -227,6 +235,9 @@ message UserSettings {
   optional bool default_guilds_restricted = 31;
   // Сообщества, через которые нельзя писать и звонить владельцу настроек.
   RestrictedGuilds restricted_guilds = 32;
+  // По умолчанию от друзей показывать, от остальных блокировать.
+  optional DmMediaFilter friend_dm_filter = 33;
+  optional DmMediaFilter non_friend_dm_filter = 34;
 }
 
 message RestrictedGuilds {
@@ -299,6 +310,9 @@ message SetUserSettingsRequest {
   optional bool default_guilds_restricted = 31;
   // Сообщества, через которые нельзя писать и звонить владельцу настроек.
   RestrictedGuilds restricted_guilds = 32;
+  // По умолчанию от друзей показывать, от остальных блокировать.
+  optional DmMediaFilter friend_dm_filter = 33;
+  optional DmMediaFilter non_friend_dm_filter = 34;
 }
 
 message SetUserSettingsResponse {

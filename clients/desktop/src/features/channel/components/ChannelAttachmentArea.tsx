@@ -565,6 +565,7 @@ const SortableAttachmentItem = observer(
 								className={styles.fileExtension}
 								data-flx="channel.channel-attachment-area.sortable-attachment-item.file-extension"
 							>
+								{(attachment.flags & MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA) !== 0 && '18+ · '}
 								{getFileExtension(attachment.filename)}
 							</span>
 						</div>

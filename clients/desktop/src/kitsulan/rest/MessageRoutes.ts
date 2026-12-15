@@ -255,7 +255,8 @@ function forwardOf(request: BridgeRequest, reference: Reference) {
  */
 function undelivered(request: BridgeRequest, target: ChannelTarget, error: unknown): unknown {
 	if (target.guildId !== 0n || !(error instanceof ConnectError) || error.code !== Code.PermissionDenied) return error;
-	if (kitsulanError(error)?.reason === ErrorReason.MEMBER_DMS_DISABLED) return error;
+	const reason = kitsulanError(error)?.reason;
+	if (reason === ErrorReason.SENSITIVE_MEDIA_BLOCKED || reason === ErrorReason.MEMBER_DMS_DISABLED) return error;
 	const code = APIErrorCodes.CANNOT_SEND_MESSAGES_TO_USER;
 	return fluxerError(request.method, request.path, 403, code, 'Сообщение не доставлено');
 }

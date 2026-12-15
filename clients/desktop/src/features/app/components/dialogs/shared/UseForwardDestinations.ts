@@ -244,7 +244,7 @@ function resolveAgeRestrictedDisableReason(
 	i18n: I18n,
 ): string | null {
 	if (!mediaNeeds.hasAgeRestrictedMedia) return null;
-	if (channel != null && canReceiveAgeRestrictedMedia(channel)) return null;
+	if (channel == null || channel.type === ChannelTypes.DM || canReceiveAgeRestrictedMedia(channel)) return null;
 	return i18n._(AGE_RESTRICTED_DESTINATION_DESCRIPTOR);
 }
 

@@ -41103,3 +41103,15 @@ msgstr "Delete your messages from direct chats and communities in the background
 
 msgid "Your messages are queued for deletion."
 msgstr "Your messages are queued for deletion."
+
+msgid "Senders can mark media as sensitive. Media forwarded from 18+ channels is marked automatically. Blur lets you reveal it with a click. Block hides past media and stops delivery if either person selects it."
+msgstr "Senders can mark media as sensitive. Media forwarded from 18+ channels is marked automatically. Blur lets you reveal it with a click. Block hides past media and stops delivery if either person selects it."
+
+msgid "Media in direct messages with people outside your friends list."
+msgstr "Media in direct messages with people outside your friends list."
+
+msgid "One or both of you have blocked sensitive media in this chat."
+msgstr "One or both of you have blocked sensitive media in this chat."
+
+msgid "Mark as sensitive"
+msgstr "Mark as sensitive"

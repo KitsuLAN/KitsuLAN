@@ -27,6 +27,7 @@ import {
 	buildMediaProxyURL,
 	resolvePreferredImageFormat,
 } from '@app/features/messaging/utils/MediaProxyUtils';
+import {isSensitiveMediaBlocked} from '@app/features/messaging/hooks/useMatureMedia';
 import {useSpoilerState} from '@app/features/messaging/utils/SpoilerUtils';
 import messageStyles from '@app/features/theme/styles/Message.module.css';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
@@ -345,6 +346,8 @@ export const Attachment: FC<AttachmentProps> = observer(
 			isExpired: effectiveExpired,
 			expiresAt: effectiveExpiresAt,
 		} = getEffectiveAttachmentExpiry(attachment);
+		const marked = att.nsfw || (att.flags & MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA) !== 0;
+		if (marked && isSensitiveMediaBlocked(true, message?.channelId)) return null;
 		const enrichedAttachment = {
 			...att,
 			url: att.url ?? null,

@@ -51,6 +51,7 @@ export interface AttachmentChannel {
 interface OutgoingFile {
 	readonly file: Blob;
 	readonly name: string;
+	readonly sensitive: boolean;
 	readonly spoiler: boolean;
 	readonly description: string;
 }
@@ -92,7 +93,13 @@ export function readMultipart(request: BridgeRequest, form: FormData, nestedMess
 		const description = typeof entry?.description === 'string' ? entry.description : '';
 		files.push({
 			index: Number(index),
-			file: {file: value, name, spoiler: (flags & MessageAttachmentFlags.IS_SPOILER) !== 0, description},
+			file: {
+				file: value,
+				name,
+				sensitive: (flags & MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA) !== 0,
+				spoiler: (flags & MessageAttachmentFlags.IS_SPOILER) !== 0,
+				description,
+			},
 		});
 	}
 	files.sort((a, b) => a.index - b.index);
@@ -179,7 +186,7 @@ export async function uploadFiles(
 		request.onProgress?.(new ProgressEvent('progress', {lengthComputable: total > 0, loaded: done + loaded, total}));
 	const refs: Array<MessageInitShape<typeof AttachmentRefSchema>> = [];
 	const large = currentLargeAttachmentBytes();
-	for (const {file, name, spoiler, description} of prepared) {
+	for (const {file, name, spoiler, sensitive, description} of prepared) {
 		const uploading =
 			file.size > large
 				? uploadLarge(request, channelId, file, report)
@@ -191,7 +198,7 @@ export async function uploadFiles(
 		});
 		done += file.size;
 		report(0);
-		refs.push({blake3: bytesOfHex(uploaded.blake3), fileName: name, spoiler, description});
+		refs.push({blake3: bytesOfHex(uploaded.blake3), fileName: name, spoiler, sensitive, description});
 	}
 	return refs;
 }

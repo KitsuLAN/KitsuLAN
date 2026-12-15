@@ -33,9 +33,46 @@ defmodule Kitsulan.Direct.Commands do
   def send(%State{} = state, actor, attrs) do
     with {:ok, me} <- participant(state, actor),
          {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)),
-         :ok <- deliverable(me, "сообщение не доставлено") do
+         :ok <- deliverable(me, "сообщение не доставлено"),
+         :ok <- check_media(me, attrs) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP.
       create(state, me, content, attrs)
+    end
+  end
+
+  # Проверка после права на доставку, до публикации и раскрытия канала.
+  # В заметках адресат и автор совпадают. Спойлер не является отметкой 18+.
+  defp check_media(%{user_id: id, peer_id: id}, _attrs), do: :ok
+
+  defp check_media(%{user_id: from, peer_id: to}, attrs) do
+    files = Map.get(attrs, :attachments, [])
+    embeds = get_in(attrs, [:forward, "embeds"]) || []
+
+    if Enum.any?(files, &(&1["sensitive"] == true)) or
+         Enum.any?(embeds, &(get_in(&1, ["image", "sensitive"]) == true)) do
+      {key, fallback} =
+        if Kitsulan.Relationships.Friends.friends?(from, to),
+          do: {:friend_dm_filter, :show},
+          else: {:non_friend_dm_filter, :block}
+
+      blocked =
+        Enum.any?([from, to], fn id ->
+          case Kitsulan.Settings.user_settings(id).fields[key] do
+            nil -> fallback == :block
+            {:default, _} -> fallback == :block
+            {level, _} -> level == :block
+          end
+        end)
+
+      if blocked,
+        do:
+          {:error,
+           Error.new(:permission_denied, "настройки чата запрещают отправку чувствительных медиа",
+             reason: :sensitive_media_blocked
+           )},
+        else: :ok
+    else
+      :ok
     end
   end
 

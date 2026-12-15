@@ -11,7 +11,7 @@ defmodule Kitsulan.Messages.Forward do
     медиа: без текста, упоминаний, стикеров и отметки правки.
   - **Права.** Исходное — в канале, который человек читает (`view_channel` и `read_history`); в канале
     пересылки — писать и, с файлами, прикладывать (проверяет писатель канала, как у отправки). Из канала
-    18+ — только в канал 18+.
+    18+ — в канал 18+ или в ЛС с отметкой чувствительного содержимого (Р389).
   """
 
   alias Kitsulan.{Error, Files, Messages, Repo}
@@ -42,8 +42,8 @@ defmodule Kitsulan.Messages.Forward do
            ]),
          {:ok, source} <- Store.fetch(ref.channel_id, ref.message_id),
          :ok <- forwardable(source),
-         :ok <- adult(source_guild, ref.channel_id, guild_id, channel_id),
-         {:ok, forward, files} <- choose(snapshot(source, source_guild), source.attachments, ref) do
+         {:ok, forward, files} <- choose(snapshot(source, source_guild), source.attachments, ref),
+         {:ok, forward, files} <- protect(forward, files, guild_id, channel_id) do
       {:ok, %{forward: forward, files: Enum.map(files, &file_ref/1)}}
     end
   end
@@ -84,13 +84,34 @@ defmodule Kitsulan.Messages.Forward do
   defp forwardable(_message),
     do: {:error, Error.invalid("forward.message_id", "переслать можно только обычное сообщение")}
 
-  # Из канала 18+ (сам, всё сообщество, ветка такого канала — Р364) — только в канал 18+; личный канал не 18+.
-  defp adult(0, _source, _guild_id, _channel_id), do: :ok
+  # Источник 18+ сохраняется и при повторной пересылке через личный канал.
+  # Состав выбранных медиа уже известен. Отметку ставит ядро до копирования файлов.
+  defp protect(forward, files, guild_id, channel_id) do
+    adult =
+      forward["adult_source"] == true or
+        (forward["guild_id"] != 0 and Mature.adult_channel?(forward["channel_id"]))
 
-  defp adult(_source_guild, source, guild_id, channel_id) do
-    if Mature.adult_channel?(source) and not (guild_id != 0 and Mature.adult_channel?(channel_id)),
-      do: {:error, Error.new(:permission_denied, "из канала 18+ пересылают только в канал 18+")},
-      else: :ok
+    cond do
+      adult and guild_id != 0 and not Mature.adult_channel?(channel_id) ->
+        {:error,
+         Error.new(:permission_denied, "из канала 18+ нельзя пересылать в обычное сообщество")}
+
+      adult ->
+        embeds =
+          Enum.map(forward["embeds"], fn
+            %{"image" => %{} = image} = embed ->
+              %{embed | "image" => Map.put(image, "sensitive", true)}
+
+            embed ->
+              embed
+          end)
+
+        snapshot = Map.merge(forward, %{"adult_source" => true, "embeds" => embeds})
+        {:ok, snapshot, Enum.map(files, &Map.put(&1, "sensitive", true))}
+
+      true ->
+        {:ok, forward, files}
+    end
   end
 
   # Что переслали — это сообщение; снимок — его или, у пересылки, самого первого.
@@ -158,6 +179,7 @@ defmodule Kitsulan.Messages.Forward do
       blake3: Base.decode16!(file["blake3"], case: :lower),
       name: file["name"] || "file",
       spoiler: file["spoiler"] == true,
+      sensitive: file["sensitive"] == true,
       description: file["description"] || "",
       from: file["ns"]
     }

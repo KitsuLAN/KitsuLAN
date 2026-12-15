@@ -253,6 +253,8 @@ enum ErrorReason {
   // или вышел. Повтор не поможет — звонок у этого устройства закончен.
   ERROR_REASON_VOICE_CONNECTION_REPLACED = 108;
   ERROR_REASON_BOOKMARK_LIMIT = 109;
+  // Не уточняем, чьи настройки запрещают доставку.
+  ERROR_REASON_SENSITIVE_MEDIA_BLOCKED = 110;
 }
 
 // Что именно ограничено по частоте: клиент блокирует только это.

@@ -746,7 +746,77 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
              forward(conn, ctx, ctx.channel_id, original, embed_urls: ["https://example.org"])
   end
 
-  test "a forward has no text of its own; strangers forward nothing; 18+ goes only to 18+",
+  defp filter_dm(conn, token, fields) do
+    call(
+      conn,
+      "kitsulan.settings.v1.SettingsService",
+      "SetUserSettings",
+      struct!(Kitsulan.Settings.V1.SetUserSettingsRequest, fields),
+      token: token
+    )
+  end
+
+  test "either side can block marked DMs independently of spoilers and friendship changes",
+       %{conn: conn} = ctx do
+    dm = direct_channel(conn, ctx)
+    hex = String.duplicate("e", 64)
+
+    send_marked = fn ->
+      send_with(conn, ctx, [hex], "", channel_id: dm, sensitive: true, spoiler: true)
+    end
+
+    assert {:ok, %{message: %{attachments: [%{sensitive: false, spoiler: true}]}}} =
+             send_with(conn, ctx, [hex], "", channel_id: dm, spoiler: true)
+
+    assert {:error, "permission_denied", _, _} = send_marked.()
+    assert {:ok, _} = filter_dm(conn, ctx.owner, non_friend_dm_filter: :DM_MEDIA_FILTER_SHOW)
+    assert {:error, "permission_denied", _, _} = send_marked.()
+    assert {:ok, _} = filter_dm(conn, ctx.member, non_friend_dm_filter: :DM_MEDIA_FILTER_BLUR)
+    assert {:ok, %{message: %{attachments: [%{sensitive: true, spoiler: true}]}}} = send_marked.()
+    assert {:ok, _} = filter_dm(conn, ctx.owner, non_friend_dm_filter: :DM_MEDIA_FILTER_BLOCK)
+    assert {:error, "permission_denied", _, _} = send_marked.()
+
+    for {a, b} <- [{ctx.owner_id, ctx.member_id}, {ctx.member_id, ctx.owner_id}] do
+      Kitsulan.Relationships.Friends.change(a, {:user_id, b}, {:request, true})
+    end
+
+    assert {:ok, _} = send_marked.()
+    assert {:ok, _} = filter_dm(conn, ctx.member, friend_dm_filter: :DM_MEDIA_FILTER_BLOCK)
+    assert {:error, "permission_denied", _, _} = send_marked.()
+  end
+
+  test "18+ marks whole and selected forwards into DMs and keeps the mark on relay",
+       %{conn: conn} = ctx do
+    {:ok, %{message: original}} = send_with(conn, ctx, [String.duplicate("e", 64)], "текст")
+    dm = direct_channel(conn, ctx)
+
+    Repo.update_all(from(c in Kitsulan.Guilds.Channel, where: c.id == ^ctx.channel_id),
+      set: [nsfw: true]
+    )
+
+    assert {:error, "permission_denied", _, _} = forward(conn, ctx, dm, original)
+
+    for token <- [ctx.owner, ctx.member] do
+      assert {:ok, _} = filter_dm(conn, token, non_friend_dm_filter: :DM_MEDIA_FILTER_BLUR)
+    end
+
+    for extra <- [[], [attachment_indices: [0]]] do
+      assert {:ok, %{message: copy}} = forward(conn, ctx, dm, original, extra)
+      assert [%{sensitive: true}] = copy.forward.attachments
+      assert {:ok, %{message: relay}} = forward(conn, ctx, dm, copy)
+      assert [%{sensitive: true}] = relay.forward.attachments
+    end
+
+    {:ok, %{message: copy}} = forward(conn, ctx, dm, original)
+
+    Repo.update_all(from(c in Kitsulan.Guilds.Channel, where: c.id == ^ctx.channel_id),
+      set: [nsfw: false]
+    )
+
+    assert {:error, "permission_denied", _, _} = forward(conn, ctx, ctx.channel_id, copy)
+  end
+
+  test "a forward has no text of its own; strangers forward nothing; text from 18+ can go to DMs",
        %{conn: conn} = ctx do
     {:ok, %{message: original}} = send_with(conn, ctx, [], "текст")
 
@@ -761,7 +831,7 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     )
 
     dm = direct_channel(conn, ctx)
-    assert {:error, "permission_denied", _, _} = forward(conn, ctx, dm, original)
+    assert {:ok, %{message: %{forward: %{content: "текст"}}}} = forward(conn, ctx, dm, original)
     assert {:ok, _} = forward(conn, ctx, ctx.channel_id, original)
   end
 
@@ -810,9 +880,20 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
 
     dm = direct_channel(conn, ctx)
 
+    Repo.update_all(from(c in Kitsulan.Guilds.Channel, where: c.id == ^ctx.channel_id),
+      set: [nsfw: true]
+    )
+
+    assert {:error, "permission_denied", _, _} =
+             forward(conn, ctx, dm, original, embed_urls: [preview["url"]])
+
+    for token <- [ctx.owner, ctx.member] do
+      assert {:ok, _} = filter_dm(conn, token, non_friend_dm_filter: :DM_MEDIA_FILTER_BLUR)
+    end
+
     {:ok, %{message: forwarded}} = forward(conn, ctx, dm, original)
 
-    assert [%M.Embed{title: "Пример", image: %M.Attachment{blake3: blake3}}] =
+    assert [%M.Embed{title: "Пример", image: %M.Attachment{blake3: blake3, sensitive: true}}] =
              forwarded.forward.embeds
 
     assert blake3 == bin(image)

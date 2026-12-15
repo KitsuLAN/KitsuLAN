@@ -32,6 +32,8 @@ defmodule Kitsulan.Settings.AccountFields do
     developer_mode: :boolean,
     message_display_compact: :boolean,
     friend_source_flags: :friend_sources,
+    friend_dm_filter: {:enum, [:default, :show, :blur, :block]},
+    non_friend_dm_filter: {:enum, [:default, :show, :blur, :block]},
     default_guilds_restricted: :boolean,
     restricted_guilds: :guild_ids,
     inline_attachment_media: :boolean,
