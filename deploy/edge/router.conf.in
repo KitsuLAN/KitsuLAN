@@ -6,7 +6,7 @@
 user angie;
 worker_processes 2;
 pid /run/angie/angie.pid;
-error_log /dev/stderr notice;
+error_log /dev/stderr crit;
 
 # Готовые копии `.br` веб-клиента (`brotli_static` в routes.conf.in).
 load_module /usr/lib/angie/modules/ngx_http_brotli_static_module.so;
@@ -20,23 +20,16 @@ http {
     default_type application/octet-stream;
     server_tokens off;
 
-    # Пропуск роя Kitsunebi (`cas:swarm`, 30 дней) лежит в пути анонса и веб-сида
-    # (`/v1/ns/…/swarm/{пропуск}/…`): в журнал — путь без него.
+    include /etc/angie/kitsulan-access.conf;
+
     # Gateway возвращает адрес того же инстанса с внешним портом.
     map $uri $core_host {
         ~^/api/ $http_host;
         default $host;
     }
 
-    map $uri $edge_log_uri {
-        ~^/webhooks/ /webhooks/-;
-        "~^(?<swarm_head>.*/swarm/)[^/]+(?<swarm_tail>/.*)?$" "${swarm_head}-${swarm_tail}";
-        default $uri;
-    }
-
-    # Токен LiveKit и паспорта Kitsunebi идут в query: в журнал — путь без query. TLS снимает Ingress
-    # (Р344): постквантовый гибрид обмена ключами — его настройка (`deploy/README.md`).
-    log_format edge '$remote_addr [$time_local] "$request_method $edge_log_uri $server_protocol" '
+    # Без адреса, пути и query. Передача IP для лимитов остаётся отдельной.
+    log_format edge '[$time_local] "$request_method $server_protocol" '
                     '$status $body_bytes_sent $request_time';
     access_log /dev/stdout edge;
 
@@ -77,8 +70,8 @@ http {
 
         proxy_http_version 1.1;
         proxy_set_header Host $core_host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $edge_client;
+        proxy_set_header X-Forwarded-For $edge_client;
         proxy_set_header X-Forwarded-Proto $edge_proto;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;

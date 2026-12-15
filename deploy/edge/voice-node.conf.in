@@ -9,7 +9,7 @@
 user angie;
 worker_processes 2;
 pid /run/angie/angie.pid;
-error_log /dev/stderr notice;
+error_log /dev/stderr crit;
 
 events {
     worker_connections 4096;
@@ -22,7 +22,8 @@ http {
 
     # Токен LiveKit идёт в query (`access_token`): в журнал — путь без query. Протокол и группа обмена
     # ключами TLS — видно, договорился ли клиент о постквантовом гибриде (X25519MLKEM768).
-    log_format edge '$remote_addr [$time_local] "$request_method $uri $server_protocol" '
+    # Без адреса, пути и query. Передача IP для лимитов остаётся отдельной.
+    log_format edge '[$time_local] "$request_method $server_protocol" '
                     '$status $body_bytes_sent $request_time $ssl_protocol $ssl_curve';
     access_log /dev/stdout edge;
 

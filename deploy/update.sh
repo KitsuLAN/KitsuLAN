@@ -25,6 +25,14 @@ else
   compose() { docker compose -f deploy/compose.yaml "$@"; }
 fi
 
+managed_web=no
+# Установщик А1 монтирует отдельный каталог для каждой версии.
+if [ -z "${COMPOSE_ENV_FILES:-}${KITSULAN_CLIENT_DIR:-}" ] &&
+   grep -qsE '^KITSULAN_CLIENT_DIR=\./web/[0-9a-f]{40}$' deploy/.env; then
+  deploy/check-alpha.sh
+  managed_web=yes
+fi
+
 echo "обновление: сборка образов — старая версия пока работает"
 deploy/build.sh "$@"
 
@@ -43,11 +51,7 @@ else
   ls -1t "$dir"/*.dump | tail -n +4 | while read -r old; do rm -f "$old"; done
 fi
 
-# Установщик А1 монтирует отдельный каталог для каждой версии.
-if [ -z "${COMPOSE_ENV_FILES:-}${KITSULAN_CLIENT_DIR:-}" ] &&
-   grep -qsE '^KITSULAN_CLIENT_DIR=\./web/[0-9a-f]{40}$' deploy/.env; then
-  deploy/web.sh
-fi
+if [ "$managed_web" = yes ]; then deploy/web.sh; fi
 
 if [ "$(compose ps -q core | grep -c . || true)" -gt 1 ]; then
   echo "обновление: кластер — копии ядра по одной"

@@ -37,8 +37,12 @@ spec:
           image: {{ include "kitsulan.image" (dict "ctx" $ "repository" $edge.image.repository) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
+            - name: KITSULAN_PRIVACY
+              value: {{ .Values.privacy | quote }}
             - name: KITSULAN_TLS
               value: "off"
+            - name: KITSULAN_ADMIN_ALLOW
+              value: {{ $edge.adminAllow | quote }}
             - name: KITSULAN_EDGE_PORT
               value: "8080"
             - name: KITSULAN_EDGE_CORE

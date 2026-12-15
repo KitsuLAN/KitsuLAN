@@ -101,6 +101,12 @@ fi
   add KITSULAN_HOST "$new_host" "Имя сервера: по нему край получает сертификат, клиенты входят по https://<имя>"
 [ -z "$new_ip" ] ||
   add KITSULAN_VOICE_NODE_IP "$new_ip" "Адрес голоса для клиентов (LiveKit): публичный IP или адрес в своей сети"
+has KITSULAN_PRIVACY ||
+  add KITSULAN_PRIVACY standard "Профиль журналов и выдачи кода настройки: development, standard, strict"
+has KITSULAN_ADMIN_ALLOW ||
+  add KITSULAN_ADMIN_ALLOW "" "Доступ к /admin: IP и CIDR через запятую. Пусто — только CLI"
+has KITSULAN_FRONT_PROXIES ||
+  add KITSULAN_FRONT_PROXIES "" "Точные IP внешних HTTPS-прокси, перезаписывающих X-Real-IP. Пусто — прямое подключение"
 has KITSULAN_DB_PASSWORD ||
   add KITSULAN_DB_PASSWORD "$(secret)" "Пароль владельца базы: Postgres берёт его при создании базы — не меняйте"
 has KITSULAN_DB_APP_PASSWORD ||

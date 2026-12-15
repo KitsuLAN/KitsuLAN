@@ -73,7 +73,7 @@ defmodule KitsulanWeb.ConnectErrorsTest do
 
     assert error.request_id == "abc123"
     assert log =~ "abc123"
-    assert log =~ "команда гильдии упала"
+    refute log =~ "команда гильдии упала"
   end
 
   test "исключение в команде — INTERNAL с id запроса, а не обрыв" do
@@ -84,6 +84,7 @@ defmodule KitsulanWeb.ConnectErrorsTest do
     assert error.request_id == "xyz789"
     assert message =~ "id запроса"
     assert log =~ "xyz789"
-    assert log =~ "сломалось"
+    assert log =~ "RuntimeError"
+    refute log =~ "сломалось"
   end
 end

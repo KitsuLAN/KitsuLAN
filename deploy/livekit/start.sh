@@ -37,4 +37,10 @@ if [ -n "$TURN_HOST" ] && [ "$TLS_MODE" != self ]; then
     - $network"
 fi
 
-exec /livekit-server --config-body "$(cat /etc/livekit.yaml)$turn" --node-ip "$NODE_IP"
+case "${KITSULAN_PRIVACY:-standard}" in
+  standard) level=warn ;;
+  strict) level=error ;;
+  development) level=info ;;
+  *) echo "неизвестный профиль KITSULAN_PRIVACY" >&2; exit 1 ;;
+esac
+exec /livekit-server --config-body "$(sed "s/^  level: warn$/  level: $level/" /etc/livekit.yaml)$turn" --node-ip "$NODE_IP"

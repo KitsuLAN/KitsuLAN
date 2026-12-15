@@ -22,7 +22,7 @@ import {observer} from 'mobx-react-lite';
 import {useState} from 'react';
 
 /**
- * Первоначальная настройка инстанса KitsuLAN (Р27): код из лога ядра → имя и режим регистрации →
+ * Первоначальная настройка инстанса KitsuLAN (Р27): код настройки → имя и режим регистрации →
  * аккаунт администратора → коды восстановления → вход. Один вызов `SetupInstance` вместо
  * двадцати шагов мастера Fluxer с его админским API.
  */
@@ -30,8 +30,8 @@ import {useState} from 'react';
 type Step = 'code' | 'instance' | 'account' | 'recovery';
 
 const CODE_TITLE = msg`Enter the setup code`;
-const CODE_BODY = msg`The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it.`;
-const CODE_COMMAND = 'docker compose logs core | grep -A3 "настройки"';
+const CODE_BODY = msg`Run this command on the server to get a new setup code. It expires in 10 minutes and replaces the previous code on this node.`;
+const CODE_COMMAND = 'docker compose -f deploy/compose.yaml exec core kitsulan-admin setup-code';
 const CODE_LABEL = msg`Setup code`;
 const INSTANCE_TITLE = msg`Give this instance a name`;
 const INSTANCE_BODY = msg`People see this name when they add your instance and in invites.`;

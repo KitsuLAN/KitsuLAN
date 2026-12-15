@@ -13,6 +13,7 @@ defmodule Kitsulan.AdminCLI do
   @help """
   kitsulan-admin — администрирование сервера KitsuLAN
 
+    setup-code                     выдать код первичной настройки на 10 минут
     users [начало имени]           люди сервера
     user <имя>                     один человек
     deactivate <имя> [причина]     отключить учётную запись: вход закрыт, данные на месте (Р125)
@@ -54,6 +55,14 @@ defmodule Kitsulan.AdminCLI do
 
   defp run([]), do: {:ok, @help}
   defp run(["help" | _]), do: {:ok, @help}
+
+  defp run(["setup-code"]) do
+    if Kitsulan.Instance.setup_required?() do
+      {:ok, Kitsulan.Instance.SetupCode.issue()}
+    else
+      {:error, "инстанс уже настроен"}
+    end
+  end
 
   defp run(["users" | query]) do
     users = Admin.list_users(Enum.join(query, " "), 500, 0)

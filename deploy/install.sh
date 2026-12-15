@@ -35,9 +35,7 @@ if [ -n "$volumes" ]; then
 fi
 deploy/setup.sh "$@"
 chmod 600 deploy/.env
-for key in KITSULAN_DB_PASSWORD KITSULAN_DB_APP_PASSWORD KITSULAN_CLUSTER_COOKIE; do
-  grep -Eq "^$key=[0-9a-fA-F]{48}$" deploy/.env || fail "ожидается $key из deploy/setup.sh"
-done
+deploy/check-alpha.sh
 
 deploy/build.sh
 deploy/web.sh

@@ -18,7 +18,7 @@ room:
   empty_timeout: 300
   departure_timeout: 20
 logging:
-  level: info
+  level: {{ get (dict "development" "info" "standard" "warn" "strict" "error") .Values.privacy | required "privacy: development, standard, strict" }}
 {{- end -}}
 {{- if .Values.livekit.enabled }}
 {{- $fullname := include "kitsulan.fullname" . }}
