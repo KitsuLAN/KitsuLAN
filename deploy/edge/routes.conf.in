@@ -29,6 +29,11 @@ location /stickers/ {
     proxy_pass $core;
 }
 
+# Картинки значков инстанса по SHA-256 (Р394).
+location /instance-badges/ {
+    proxy_pass $core;
+}
+
 # Панель администратора (Р298): страницы, стили и WebSocket LiveView (`/admin/live`) — к ядру.
 location = /admin {
     proxy_pass $core;
