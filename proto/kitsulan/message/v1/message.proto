@@ -82,6 +82,8 @@ message Attachment {
   // Закреплён на узле (Р229): копия держится всегда. Файлы администратора
   // инстанса закреплены сами; чужие закрепляет он же (`PinAttachmentToNode`).
   bool pinned_to_node = 12;
+  // Отметка отправителя или унаследованная от источника 18+. Независима от спойлера.
+  bool sensitive = 13;
 }
 
 // Превью ссылки (Ш6в): карточку собрал Kitsunebi по OpenGraph, Twitter-карточкам
@@ -394,6 +396,7 @@ message AttachmentRef {
   bool spoiler = 3;
   // Описание, до 4096 символов Unicode; длиннее — INVALID_ARGUMENT.
   string description = 4;
+  bool sensitive = 5;
 }
 
 // Одно изменение канала при догонке.

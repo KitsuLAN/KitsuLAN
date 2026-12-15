@@ -6,6 +6,7 @@
 import {
 	accountSettings,
 	coreOf,
+	DM_MEDIA_FILTERS,
 	NSFW_DISPLAYS,
 	type Pairs,
 	SPOILER_REVEALS,
@@ -155,6 +156,8 @@ const FIELDS = new Map<string, Reader>([
 	['guild_folders', read(folders, (list) => ({guildFolders: {folders: list}}))],
 	['trusted_domains', read(strings, (domains) => ({trustedDomains: {domains}}))],
 	['custom_status', read(customStatus, (status) => ({customStatus: status}))],
+	['sensitive_content_friend_dm_filter', read(oneOf(DM_MEDIA_FILTERS), (friendDmFilter) => ({friendDmFilter}))],
+	['sensitive_content_non_friend_dm_filter', read(oneOf(DM_MEDIA_FILTERS), (nonFriendDmFilter) => ({nonFriendDmFilter}))],
 	// Фильтр Fluxer для сообществ — показ каналов NSFW (Р41, Р82).
 	['sensitive_content_guild_filter', read(oneOf(NSFW_DISPLAYS), (nsfwDisplay) => ({nsfwDisplay}))],
 ]);

@@ -458,6 +458,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
             blake3: a.blake3,
             name: a.file_name,
             spoiler: a.spoiler,
+            sensitive: a.sensitive,
             description: a.description
           }
 

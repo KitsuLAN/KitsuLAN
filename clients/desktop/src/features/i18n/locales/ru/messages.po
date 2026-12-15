@@ -41252,3 +41252,15 @@ msgstr "Удаление ваших сообщений из личных чат�
 
 msgid "Your messages are queued for deletion."
 msgstr "Ваши сообщения поставлены в очередь на удаление."
+
+msgid "Senders can mark media as sensitive. Media forwarded from 18+ channels is marked automatically. Blur lets you reveal it with a click. Block hides past media and stops delivery if either person selects it."
+msgstr "Отправитель может отметить медиа как чувствительные. При пересылке из каналов 18+ отметка ставится автоматически. Размытые медиа можно открыть нажатием. Блокировка скрывает ранее полученные чувствительные медиа и запрещает отправку, если её включил хотя бы один собеседник."
+
+msgid "Media in direct messages with people outside your friends list."
+msgstr "Медиа в личных сообщениях с пользователями вне списка друзей."
+
+msgid "One or both of you have blocked sensitive media in this chat."
+msgstr "В этом чате хотя бы один собеседник заблокировал чувствительные медиа."
+
+msgid "Mark as sensitive"
+msgstr "Отметить как чувствительное"

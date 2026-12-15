@@ -2,7 +2,6 @@
 
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import * as UnsavedChangesCommands from '@app/features/ui/commands/UnsavedChangesCommands';
-import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {getNextTabIndex, getTabNavigationDirection} from '@app/features/ui/tabs/TabKeyboardNavigation';
 import * as UserSettingsCommands from '@app/features/user/commands/UserSettingsCommands';
@@ -55,39 +54,12 @@ const DIRECT_MESSAGES_FROM_OTHERS_DESCRIPTOR = msg({
 	message: 'Direct messages from others',
 	comment: 'Label in the sensitive content tab.',
 });
-const MESSAGES_IN_COMMUNITY_CHANNELS_DESCRIPTOR = msg({
-	message: 'Messages in community channels',
-	comment: 'Label in the sensitive content tab.',
-});
-const INTRO_DESCRIPTOR = msg({
-	message:
-		'Choose what happens to images and videos flagged as sensitive. Show displays them as usual, Blur hides them until you click, and Block hides them completely.',
-	comment:
-		'Introduction at the top of the sensitive content settings. Show, Blur and Block are the option names used below and must match their translations.',
-});
+const INTRO_DESCRIPTOR = msg`Senders can mark media as sensitive. Media forwarded from 18+ channels is marked automatically. Blur lets you reveal it with a click. Block hides past media and stops delivery if either person selects it.`;
 const FRIENDS_DESCRIPTION_DESCRIPTOR = msg({
 	message: 'Media your friends send you in direct messages.',
 	comment: 'Helper text under "Direct messages from friends" in the sensitive content settings.',
 });
-const OTHERS_DESCRIPTION_DESCRIPTOR = msg({
-	message: "Media in group chats and in direct messages from people who aren't your friends.",
-	comment: 'Helper text under "Direct messages from others" in the sensitive content settings.',
-});
-const COMMUNITY_DESCRIPTION_DESCRIPTOR = msg({
-	message: 'Media in channels that are not marked 18+. Channels marked 18+ always show it.',
-	comment: 'Helper text under "Messages in community channels" in the sensitive content settings.',
-});
-const ALLOW_MATURE_CONTENT_ON_IOS_DESCRIPTOR = msg({
-	message: 'Allow 18+ content on iPhone and iPad',
-	comment:
-		'Switch in the sensitive content settings. Turns on 18+ communities and channels and the "Show" sensitive media option in the Fluxer app for iPhone and iPad.',
-});
-const ALLOW_MATURE_CONTENT_ON_IOS_DESCRIPTION_DESCRIPTOR = msg({
-	message:
-		'Lets you open communities and channels marked 18+ in the Fluxer app for iPhone and iPad, and choose "Show" for sensitive media there. You can only change this on the web or on desktop.',
-	comment:
-		'Helper text under the "Allow 18+ content on iPhone and iPad" switch. "Show" is the sensitive media option name and must match its translation.',
-});
+const OTHERS_DESCRIPTION_DESCRIPTOR = msg`Media in direct messages with people outside your friends list.`;
 const SENSITIVE_CONTENT_TAB_ID = 'privacy_safety';
 
 interface SensitiveContentOption {
@@ -210,46 +182,35 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 	const {i18n} = useLingui();
 	const currentUser = Users.getCurrentUser();
 	const isMatureContentAllowed = currentUser?.matureContentAllowed ?? false;
-	const [friendDmFilter, setFriendDmFilter] = useState(UserSettings.sensitiveContentFriendDmFilter);
-	const [nonFriendDmFilter, setNonFriendDmFilter] = useState(UserSettings.sensitiveContentNonFriendDmFilter);
-	const [guildFilter, setGuildFilter] = useState(UserSettings.sensitiveContentGuildFilter);
-	const [allowMatureContentOnIos, setAllowMatureContentOnIos] = useState(UserSettings.allowMatureContentOnIos);
+	const [friendDraft, setFriendDmFilter] = useState<number>();
+	const [otherDraft, setNonFriendDmFilter] = useState<number>();
+	const [guildDraft, setGuildFilter] = useState<number>();
+	const friendDmFilter = friendDraft ?? UserSettings.sensitiveContentFriendDmFilter;
+	const nonFriendDmFilter = otherDraft ?? UserSettings.sensitiveContentNonFriendDmFilter;
+	const guildFilter = guildDraft ?? UserSettings.sensitiveContentGuildFilter;
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const hasUnsavedChanges =
 		friendDmFilter !== UserSettings.sensitiveContentFriendDmFilter ||
 		nonFriendDmFilter !== UserSettings.sensitiveContentNonFriendDmFilter ||
-		(isMatureContentAllowed &&
-			(guildFilter !== UserSettings.sensitiveContentGuildFilter ||
-				allowMatureContentOnIos !== UserSettings.allowMatureContentOnIos));
+		guildFilter !== UserSettings.sensitiveContentGuildFilter;
 	const handleReset = useCallback(() => {
-		setFriendDmFilter(UserSettings.sensitiveContentFriendDmFilter);
-		setNonFriendDmFilter(UserSettings.sensitiveContentNonFriendDmFilter);
-		setGuildFilter(UserSettings.sensitiveContentGuildFilter);
-		setAllowMatureContentOnIos(UserSettings.allowMatureContentOnIos);
+		setFriendDmFilter(undefined);
+		setNonFriendDmFilter(undefined);
+		setGuildFilter(undefined);
 	}, []);
 	const handleSave = useCallback(async () => {
 		setIsSubmitting(true);
 		try {
-			// KitsuLAN: у ядра из этих фильтров — только показ каналов NSFW (Р82).
-			if (!KitsulanCapabilities.dmSensitiveFilters) {
-				await UserSettingsCommands.update({sensitiveContentGuildFilter: guildFilter});
-			} else if (isMatureContentAllowed) {
-				await UserSettingsCommands.update({
-					sensitiveContentFriendDmFilter: friendDmFilter,
-					sensitiveContentNonFriendDmFilter: nonFriendDmFilter,
-					sensitiveContentGuildFilter: guildFilter,
-					allowMatureContentOnIos,
-				});
-			} else {
-				await UserSettingsCommands.update({
-					sensitiveContentFriendDmFilter: friendDmFilter,
-					sensitiveContentNonFriendDmFilter: nonFriendDmFilter,
-				});
-			}
+			await UserSettingsCommands.update({
+				...(friendDraft !== undefined && {sensitiveContentFriendDmFilter: friendDraft}),
+				...(otherDraft !== undefined && {sensitiveContentNonFriendDmFilter: otherDraft}),
+				...(guildDraft !== undefined && {sensitiveContentGuildFilter: guildDraft}),
+			});
+			handleReset();
 		} finally {
 			setIsSubmitting(false);
 		}
-	}, [isMatureContentAllowed, friendDmFilter, nonFriendDmFilter, guildFilter, allowMatureContentOnIos]);
+	}, [friendDraft, otherDraft, guildDraft, handleReset]);
 	useEffect(() => {
 		UnsavedChangesCommands.setUnsavedChanges(SENSITIVE_CONTENT_TAB_ID, hasUnsavedChanges);
 	}, [hasUnsavedChanges]);
@@ -284,16 +245,11 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 	const guildFilterOptions = useMemo(
 		() =>
 			// KitsuLAN: фильтр сообществ — показ каналов NSFW: показать, предупредить, скрыть (Р41, Р82).
-			KitsulanCapabilities.dmSensitiveFilters
-				? [
-						{value: SensitiveMediaFilterLevel.SHOW, label: i18n._(SHOW_DESCRIPTOR)},
-						{value: SensitiveMediaFilterLevel.BLUR, label: i18n._(BLUR_DESCRIPTOR)},
-					]
-				: [
-						{value: SensitiveMediaFilterLevel.SHOW, label: i18n._(NSFW_SHOW)},
-						{value: SensitiveMediaFilterLevel.BLUR, label: i18n._(NSFW_WARN)},
-						{value: SensitiveMediaFilterLevel.BLOCK, label: i18n._(NSFW_HIDE)},
-					],
+			[
+				{value: SensitiveMediaFilterLevel.SHOW, label: i18n._(NSFW_SHOW)},
+				{value: SensitiveMediaFilterLevel.BLUR, label: i18n._(NSFW_WARN)},
+				{value: SensitiveMediaFilterLevel.BLOCK, label: i18n._(NSFW_HIDE)},
+			],
 		[i18n.locale],
 	);
 	return (
@@ -305,14 +261,12 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 				className={styles.intro}
 				data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.intro"
 			>
-				{/* KitsuLAN: смысл единственной строки — показ каналов NSFW (Р82). */}
-				{i18n._(KitsulanCapabilities.dmSensitiveFilters ? INTRO_DESCRIPTOR : NSFW_INTRO)}
+				{i18n._(INTRO_DESCRIPTOR)} {i18n._(NSFW_INTRO)}
 			</p>
 			<div
 				className={styles.rows}
 				data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.rows"
 			>
-				{/* KitsuLAN: фильтров личных сообщений нет — друзей нет, NSFW только у каналов (Р82). */}
 				{KitsulanCapabilities.dmSensitiveFilters && shouldShowDirectMessageSettings() && (
 					<>
 						<SensitiveContentChoiceRow
@@ -336,12 +290,8 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 					</>
 				)}
 				<SensitiveContentChoiceRow
-					label={i18n._(
-						KitsulanCapabilities.dmSensitiveFilters ? MESSAGES_IN_COMMUNITY_CHANNELS_DESCRIPTOR : NSFW_CHANNELS,
-					)}
-					description={i18n._(
-						KitsulanCapabilities.dmSensitiveFilters ? COMMUNITY_DESCRIPTION_DESCRIPTOR : NSFW_CHANNELS_DESCRIPTION,
-					)}
+					label={i18n._(NSFW_CHANNELS)}
+					description={i18n._(NSFW_CHANNELS_DESCRIPTION)}
 					value={guildFilter}
 					options={guildFilterOptions}
 					onChange={setGuildFilter}
@@ -350,16 +300,6 @@ export const SensitiveContentTabContent: React.FC = observer(() => {
 					data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.sensitive-content-choice-row.set-guild-filter"
 				/>
 			</div>
-			{/* KitsuLAN: приложения Fluxer для iPhone у KitsuLAN нет. */}
-			{KitsulanCapabilities.dmSensitiveFilters && isMatureContentAllowed && (
-				<Switch
-					label={i18n._(ALLOW_MATURE_CONTENT_ON_IOS_DESCRIPTOR)}
-					description={i18n._(ALLOW_MATURE_CONTENT_ON_IOS_DESCRIPTION_DESCRIPTOR)}
-					value={allowMatureContentOnIos}
-					onChange={setAllowMatureContentOnIos}
-					data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.switch.allow-mature-content-on-ios"
-				/>
-			)}
 			{currentUser?.hasAgeRange && (
 				<AgeRangeSection data-flx="user.privacy-safety-tab.sensitive-content-tab.sensitive-content-tab-content.age-range-section" />
 			)}

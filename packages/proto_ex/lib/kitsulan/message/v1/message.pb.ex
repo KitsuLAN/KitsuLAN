@@ -101,6 +101,7 @@ defmodule Kitsulan.Message.V1.Attachment do
   field :description, 10, type: :string
   field :node_until_ms, 11, type: :int64, json_name: "nodeUntilMs"
   field :pinned_to_node, 12, type: :bool, json_name: "pinnedToNode"
+  field :sensitive, 13, type: :bool
 end
 
 defmodule Kitsulan.Message.V1.Embed do
@@ -391,6 +392,7 @@ defmodule Kitsulan.Message.V1.AttachmentRef do
   field :file_name, 2, type: :string, json_name: "fileName"
   field :spoiler, 3, type: :bool
   field :description, 4, type: :string
+  field :sensitive, 5, type: :bool
 end
 
 defmodule Kitsulan.Message.V1.ChannelChange do

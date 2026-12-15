@@ -342,6 +342,7 @@ defmodule Kitsulan.News.Delivery do
         blake3: Base.decode16!(file["blake3"], case: :lower),
         name: file["name"] || "file",
         spoiler: file["spoiler"] == true,
+        sensitive: file["sensitive"] == true,
         description: file["description"] || "",
         from: file["ns"]
       }

@@ -33,6 +33,7 @@ import {
 } from '@fluxer/constants/src/UserConstants';
 import type {UserSettingsResponse} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {
+	DmMediaFilter,
 	type GuildFolder,
 	NsfwDisplay,
 	SpoilerReveal,
@@ -76,6 +77,12 @@ export const SPOILER_REVEALS: Pairs<SpoilerReveal, RenderSpoilersValue> = [
 	[SpoilerReveal.ALWAYS, RenderSpoilers.ALWAYS],
 	[SpoilerReveal.ON_CLICK, RenderSpoilers.ON_CLICK],
 	[SpoilerReveal.IF_MODERATOR, RenderSpoilers.IF_MODERATOR],
+];
+
+export const DM_MEDIA_FILTERS: Pairs<DmMediaFilter, SensitiveMediaFilterLevelValue> = [
+	[DmMediaFilter.SHOW, SensitiveMediaFilterLevel.SHOW],
+	[DmMediaFilter.BLUR, SensitiveMediaFilterLevel.BLUR],
+	[DmMediaFilter.BLOCK, SensitiveMediaFilterLevel.BLOCK],
 ];
 
 /**
@@ -132,7 +139,7 @@ const defaultFolders = (): UserSettingsResponse['guild_folders'] => [
  * Настройки Fluxer из настроек ядра. Не заданное у ядра — умолчание Fluxer для новой учётной записи
  * (`UserSettings.getDefaultUserSettings` его сервера, вариант для взрослого: возраста у KitsuLAN
  * нет); язык — тот, что уже на устройстве (`deviceLocale`), иначе READY переключил бы интерфейс.
- * Полей, которых у ядра нет (отдельные настройки звонков, фильтры медиа в ЛС),
+ * Для отсутствующих в ядре полей (отдельные настройки звонков)
  * Fluxer получает тоже умолчания; фильтр для сообществ — показ каналов NSFW (Р82). Статус-текст —
  * пока не погас (Р293).
  * Мастер приватности считается пройденным: его настроек у KitsuLAN нет.
@@ -170,8 +177,8 @@ export function accountSettings(s: UserSettings | undefined, deviceLocale: strin
 		developer_mode: s?.developerMode ?? false,
 		trusted_domains: s?.trustedDomains?.domains ?? [],
 		default_hide_muted_channels: s?.defaultHideMutedChannels ?? false,
-		sensitive_content_friend_dm_filter: SensitiveMediaFilterLevel.SHOW,
-		sensitive_content_non_friend_dm_filter: SensitiveMediaFilterLevel.BLOCK,
+		sensitive_content_friend_dm_filter: fluxerOf(DM_MEDIA_FILTERS, s?.friendDmFilter, SensitiveMediaFilterLevel.SHOW),
+		sensitive_content_non_friend_dm_filter: fluxerOf(DM_MEDIA_FILTERS, s?.nonFriendDmFilter, SensitiveMediaFilterLevel.BLOCK),
 		// У Fluxer для сообществ — только «показать» и «размыть»; третье значение («скрыть») его
 		// хранилище держит как число и без схемы (Р82).
 		sensitive_content_guild_filter: fluxerOf(

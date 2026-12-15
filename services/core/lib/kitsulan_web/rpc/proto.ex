@@ -802,6 +802,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       thumbnail_blake3: hex_bytes(a["thumbnail"]),
       thumbhash: base64_bytes(a["thumbhash"]),
       spoiler: a["spoiler"] == true,
+      sensitive: a["sensitive"] == true,
       description: a["description"] || "",
       node_until_ms: if(is_integer(a["node_until"]), do: a["node_until"] * 1000, else: 0),
       pinned_to_node: a["pinned"] == true
@@ -920,7 +921,16 @@ defmodule KitsulanWeb.Rpc.Proto do
     invisible: :STATUS_CHOICE_INVISIBLE
   }
 
+  @dm_filters %{
+    default: :DM_MEDIA_FILTER_UNSPECIFIED,
+    show: :DM_MEDIA_FILTER_SHOW,
+    blur: :DM_MEDIA_FILTER_BLUR,
+    block: :DM_MEDIA_FILTER_BLOCK
+  }
+
   @account_enums %{
+    friend_dm_filter: @dm_filters,
+    non_friend_dm_filter: @dm_filters,
     nsfw_display: %{
       default: :NSFW_DISPLAY_UNSPECIFIED,
       show: :NSFW_DISPLAY_SHOW,

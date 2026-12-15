@@ -15,6 +15,23 @@ defmodule Kitsulan.Settings.V1.NotificationLevel do
   field :NOTIFICATION_LEVEL_NONE, 3
 end
 
+defmodule Kitsulan.Settings.V1.DmMediaFilter do
+  @moduledoc """
+  Отображение чувствительных медиа в личных сообщениях.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.settings.v1.DmMediaFilter",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :DM_MEDIA_FILTER_UNSPECIFIED, 0
+  field :DM_MEDIA_FILTER_SHOW, 1
+  field :DM_MEDIA_FILTER_BLUR, 2
+  field :DM_MEDIA_FILTER_BLOCK, 3
+end
+
 defmodule Kitsulan.Settings.V1.NsfwDisplay do
   @moduledoc """
   Как показывать каналы NSFW (Р41).
@@ -318,6 +335,18 @@ defmodule Kitsulan.Settings.V1.UserSettings do
   field :restricted_guilds, 32,
     type: Kitsulan.Settings.V1.RestrictedGuilds,
     json_name: "restrictedGuilds"
+
+  field :friend_dm_filter, 33,
+    proto3_optional: true,
+    type: Kitsulan.Settings.V1.DmMediaFilter,
+    json_name: "friendDmFilter",
+    enum: true
+
+  field :non_friend_dm_filter, 34,
+    proto3_optional: true,
+    type: Kitsulan.Settings.V1.DmMediaFilter,
+    json_name: "nonFriendDmFilter",
+    enum: true
 end
 
 defmodule Kitsulan.Settings.V1.RestrictedGuilds do
@@ -444,6 +473,18 @@ defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
   field :restricted_guilds, 32,
     type: Kitsulan.Settings.V1.RestrictedGuilds,
     json_name: "restrictedGuilds"
+
+  field :friend_dm_filter, 33,
+    proto3_optional: true,
+    type: Kitsulan.Settings.V1.DmMediaFilter,
+    json_name: "friendDmFilter",
+    enum: true
+
+  field :non_friend_dm_filter, 34,
+    proto3_optional: true,
+    type: Kitsulan.Settings.V1.DmMediaFilter,
+    json_name: "nonFriendDmFilter",
+    enum: true
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsResponse do

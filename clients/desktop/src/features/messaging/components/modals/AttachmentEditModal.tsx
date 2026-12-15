@@ -40,6 +40,7 @@ const MARK_AS_SPOILER_DESCRIPTOR = msg({
 
 interface FormInputs {
 	filename: string;
+	sensitive: boolean;
 	spoiler: boolean;
 	description: string;
 }
@@ -52,6 +53,7 @@ export const AttachmentEditModal = observer(
 			defaultValues: {
 				filename: attachment.filename,
 				spoiler: defaultSpoiler,
+				sensitive: (attachment.flags & MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA) !== 0,
 				description: attachment.description ?? '',
 			},
 		});
@@ -63,9 +65,12 @@ export const AttachmentEditModal = observer(
 		}, [attachment.file.type]);
 		const onSubmit = useCallback(
 			async (data: FormInputs) => {
-				const nextFlags = data.spoiler
+				let nextFlags = data.spoiler
 					? attachment.flags | MessageAttachmentFlags.IS_SPOILER
 					: attachment.flags & ~MessageAttachmentFlags.IS_SPOILER;
+				nextFlags = data.sensitive
+					? nextFlags | MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA
+					: nextFlags & ~MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA;
 				const nextDescription = data.description.trim();
 				const updates: Partial<CloudAttachment> = {
 					filename: data.filename,
@@ -123,6 +128,14 @@ export const AttachmentEditModal = observer(
 							onChange={(value) => form.setValue('spoiler', value)}
 							data-flx="messaging.attachment-edit-modal.switch.set-value"
 						/>
+						{isAltTextSupported && (
+							<Switch
+								label={i18n._(msg`Mark as sensitive`)}
+								value={form.watch('sensitive')}
+								onChange={(value) => form.setValue('sensitive', value)}
+								data-flx="messaging.attachment-edit-modal.switch.sensitive"
+							/>
+						)}
 					</Modal.Content>
 					<Modal.Footer data-flx="messaging.attachment-edit-modal.modal-footer">
 						<Button

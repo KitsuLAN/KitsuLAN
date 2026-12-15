@@ -69,6 +69,7 @@ defmodule Kitsulan.Files do
           required(:blake3) => binary(),
           required(:name) => String.t(),
           required(:spoiler) => boolean(),
+          optional(:sensitive) => boolean(),
           required(:description) => String.t(),
           optional(:from) => String.t()
         }
@@ -493,11 +494,11 @@ defmodule Kitsulan.Files do
   ядра, из своего — ссылкой. Сведения — как у картинки превью, `"ns"` — уже `namespace`.
   """
   @spec copy_image(String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
-  def copy_image(namespace, %{"ns" => from, "blake3" => hex}) do
+  def copy_image(namespace, %{"ns" => from, "blake3" => hex} = source) do
     with {:ok, base} <- internal_base(),
          {:ok, info} <-
            take(base, namespace, %{blake3: Base.decode16!(hex, case: :lower), from: from}) do
-      {:ok, file(namespace, hex, info)}
+      {:ok, Map.merge(file(namespace, hex, info), Map.take(source, ["sensitive"]))}
     end
   end
 
@@ -679,6 +680,7 @@ defmodule Kitsulan.Files do
     |> Map.merge(%{
       "name" => clean_name(ref.name),
       "spoiler" => ref.spoiler,
+      "sensitive" => Map.get(ref, :sensitive, false),
       "description" => String.trim(ref.description)
     })
   end
