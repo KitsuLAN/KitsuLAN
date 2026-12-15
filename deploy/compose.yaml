@@ -238,6 +238,7 @@ services:
     build:
       context: backup
     environment:
+      BACKUP_CLIENT_DIR: ${KITSULAN_CLIENT_DIR:-}
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
       # Второй репозиторий — копия каждого снимка (например, Яндекс через rclone).
       RESTIC_REPOSITORY_2: ${RESTIC_REPOSITORY_2:-}
@@ -257,6 +258,10 @@ services:
       PGUSER: kitsulan
       PGDATABASE: kitsulan
       PGPASSWORD: ${KITSULAN_DB_PASSWORD:-kitsulan}
+    # backup использует только клиента PostgreSQL. Не создавать пустой
+    # анонимный том из VOLUME базового образа при каждом запуске.
+    tmpfs:
+      - /var/lib/postgresql
     volumes:
       - core:/core
       - kitsunebi:/kitsunebi

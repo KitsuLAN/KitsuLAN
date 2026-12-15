@@ -9,5 +9,6 @@ COPY backup.sh schedule.sh restore.sh restore-check.sh mirror-restore.sh common.
 RUN chmod +x /usr/local/bin/backup.sh /usr/local/bin/schedule.sh /usr/local/bin/restore.sh \
   /usr/local/bin/restore-check.sh /usr/local/bin/mirror-restore.sh
 
-ENTRYPOINT ["/sbin/tini", "--"]
+# Остановка при обновлении должна прерывать и дочерний sleep расписания.
+ENTRYPOINT ["/sbin/tini", "-g", "--"]
 CMD ["schedule.sh"]
