@@ -8,6 +8,7 @@ import {
 	DirectoryStatus as Status,
 	DirectoryView as View,
 } from '@kitsulan/proto/kitsulan/home/v1/home_pb';
+import {Code, ConnectError} from '@connectrpc/connect';
 import {useEffect, useState} from 'react';
 import styles from './Directory.module.css';
 
@@ -52,7 +53,7 @@ function Category({
 	);
 }
 const languagePattern = '[a-zA-Z]{2,3}(-[a-zA-Z]{2})?';
-type Run = (job: () => Promise<unknown>) => Promise<boolean>;
+type Run = (job: () => Promise<unknown>, listingId?: bigint) => Promise<boolean>;
 function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; busy: boolean; close: () => void}) {
 	const [category, setCategory] = useState(card.details?.category ?? 'gaming');
 	const [language, setLanguage] = useState(card.details?.language ?? t('ru', 'en'));
@@ -165,9 +166,9 @@ function Listing({
 	const {guildId, version, name, details, status, nsfw, contentWarning, warningText} = card;
 	const ref = {guildId, version};
 	const warning = nsfw || contentWarning;
-	const review = (decision: Status) => run(() => homeApi().home.reviewDirectory({...ref, decision}));
+	const review = (decision: Status) => run(() => homeApi().home.reviewDirectory({...ref, decision}), guildId);
 	const join = () =>
-		run(() => homeApi().home.joinDirectory({...ref, acceptNsfw: nsfw, acceptContentWarning: contentWarning}));
+		run(() => homeApi().home.joinDirectory({...ref, acceptNsfw: nsfw, acceptContentWarning: contentWarning}), guildId);
 	const labels = {
 		[Status.UNSPECIFIED]: t('Нет заявки', 'Not submitted'),
 		[Status.PENDING]: t('На проверке', 'Pending review'),
@@ -350,7 +351,7 @@ export function Directory({admin}: {admin: boolean}) {
 			clearTimeout(timer);
 		};
 	}, [view, query, category, language, beforeId, revision]);
-	const run: Run = async (job) => {
+	const run: Run = async (job, listingId) => {
 		if (busy) return false;
 		setSaving(true);
 		setError('');
@@ -358,7 +359,21 @@ export function Directory({admin}: {admin: boolean}) {
 			await job();
 			setRevision((v) => v + 1);
 			return true;
-		} catch {
+		} catch (cause) {
+			if (
+				listingId !== undefined &&
+				cause instanceof ConnectError &&
+				(cause.code === Code.NotFound || cause.code === Code.Aborted)
+			) {
+				setCards((current) => current.filter((card) => card.guildId !== listingId));
+				setError(
+					t(
+						'Карточка изменилась или снята с публикации. Обновите список.',
+						'The listing changed or was removed. Refresh the list.',
+					),
+				);
+				return false;
+			}
 			setError(
 				t(
 					'Действие не выполнено. Проверьте данные и обновите список.',
