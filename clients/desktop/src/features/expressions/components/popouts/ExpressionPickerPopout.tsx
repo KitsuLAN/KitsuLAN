@@ -6,7 +6,7 @@ import {
 	EMOJI_GRID_SCROLLER_PADDING_WIDTH,
 	EMOJI_GRID_TRACK_WIDTH,
 } from '@app/features/channel/components/emoji_picker/EmojiPickerConstants';
-import {GifPicker} from '@app/features/channel/components/pickers/gif/GifPicker';
+import {GifPicker} from '@app/features/channel/components/pickers/gif/KitsulanGifPicker';
 import {MemesPicker} from '@app/features/channel/components/pickers/memes/MemesPicker';
 import {StickersPicker} from '@app/features/channel/components/StickersPicker';
 
@@ -211,7 +211,6 @@ export const ExpressionPickerPopout = observer(
 				(category) =>
 					visibleTabs.includes(category.type) &&
 					(category.type !== 'gifs' || RuntimeConfig.gifEnabled) &&
-					// KitsuLAN: вкладок GIF, медиа и стикеров нет (Capabilities.gifsAndMedia, expressions).
 					kitsulanPickerTab(category.type),
 			);
 		}, [i18n.locale, visibleTabs, RuntimeConfig.gifEnabled]);

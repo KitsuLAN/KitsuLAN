@@ -57,6 +57,11 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   @impl true
   def handle_event("save_instance", params, socket) do
     with {:ok, mode} <- registration_mode(params["registration"]),
+         {:ok, media} <-
+           integer(
+             params["max_saved_media"] || to_string(socket.assigns.instance.max_saved_media),
+             "max_saved_media"
+           ),
          {:ok, bookmarks} <-
            integer(
              params["max_bookmarks"] || to_string(socket.assigns.instance.max_bookmarks),
@@ -67,6 +72,7 @@ defmodule KitsulanWeb.Admin.SettingsLive do
            Instance.update_settings(actor(socket), %{
              name: params["name"] || "",
              registration_mode: mode,
+             max_saved_media: media,
              max_bookmarks: bookmarks,
              change_log_days: days
            }) do
@@ -196,6 +202,15 @@ defmodule KitsulanWeb.Admin.SettingsLive do
                 {t(:registration_invite_option), :invite_only},
                 {t(:registration_closed_option), :closed}
               ]}
+            />
+            <.form_field
+              name="max_saved_media"
+              type="number"
+              label={t(:max_saved_media)}
+              value={@instance.max_saved_media}
+              hint={t(:max_saved_media_hint)}
+              min="1"
+              max="10000"
             />
             <.form_field
               name="max_bookmarks"

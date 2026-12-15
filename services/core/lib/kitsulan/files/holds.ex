@@ -60,7 +60,16 @@ defmodule Kitsulan.Files.Holds do
 
         union(held, ^released)
       else
-        distinct(held, true)
+        saved =
+          from m in "saved_media",
+            select: %{
+              owner: m.user_id,
+              namespace: fragment("'kitsulan:saved:' || ?::text", m.user_id),
+              blake3: m.blake3,
+              size: m.size
+            }
+
+        union(held, ^saved)
       end
 
     Repo.all(
@@ -87,7 +96,7 @@ defmodule Kitsulan.Files.Holds do
     quotas = quotas()
 
     with :ok <-
-           fits(held(where: [author_id: user.id], now: now), files, quotas.user, :user),
+           fits(user_held(user.id, now), files, quotas.user, :user),
          do:
            if(guild_id == 0,
              do: :ok,
@@ -120,6 +129,19 @@ defmodule Kitsulan.Files.Holds do
 
   # Занятое сообществом: большие вложения на сроке и файлы всех версий его релизов (Р307) — у них
   # срока нет, держит их релиз.
+  # Личные копии занимают место до явного удаления.
+  defp user_held(uid, now) do
+    ns = Kitsulan.Messages.SavedMedia.namespace(uid)
+
+    saved =
+      Repo.all(from m in "saved_media", where: m.user_id == ^uid, select: {m.blake3, m.size})
+
+    Map.merge(
+      held(where: [author_id: uid], now: now),
+      Map.new(saved, fn {hash, size} -> {{ns, hash}, {size, nil}} end)
+    )
+  end
+
   defp guild_held(guild_id, now) do
     namespace = Kitsulan.Files.Public.namespace(guild_id)
 

@@ -133,6 +133,7 @@ defmodule Kitsulan.Common.V1.ErrorReason do
   field :ERROR_REASON_SENSITIVE_MEDIA_BLOCKED, 110
   field :ERROR_REASON_ENTRANCE_SOUND_LIMIT, 111
   field :ERROR_REASON_SHARED_THEME_LIMIT, 112
+  field :ERROR_REASON_SAVED_MEDIA_LIMIT, 113
 end
 
 defmodule Kitsulan.Common.V1.RateLimitScope do

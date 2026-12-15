@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Все маршруты моста — явным списком: раздел добавляется сюда, а не регистрируется сам.
 
+import {SAVED_MEDIA_ROUTES} from '@app/kitsulan/rest/SavedMediaRoutes';
 import {ENTRANCE_SOUND_ROUTES} from '@app/kitsulan/rest/EntranceSoundRoutes';
 import {ACCOUNT_ROUTES} from '@app/kitsulan/rest/AccountRoutes';
 import {ATTACHMENT_ROUTES} from '@app/kitsulan/rest/AttachmentRoutes';
@@ -29,6 +30,7 @@ export const ROUTES: ReadonlyArray<Route> = [
 	...AUTH_ROUTES,
 	...ACCOUNT_ROUTES,
 	...ENTRANCE_SOUND_ROUTES,
+	...SAVED_MEDIA_ROUTES,
 	...PASSKEY_ROUTES,
 	...MESSAGE_ROUTES,
 	...SEARCH_ROUTES,

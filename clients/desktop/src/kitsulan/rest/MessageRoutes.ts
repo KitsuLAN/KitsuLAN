@@ -198,7 +198,7 @@ const field = (body: unknown, key: string): unknown => (body as Body | null)?.[k
 
 /**
  * Отправка у Fluxer — JSON или, с файлами, multipart (Ш6а). Вложения в JSON — уже загруженные файлы
- * Fluxer (предзагрузка, избранные мемы): у KitsuLAN их нет.
+ * Fluxer. Для личной коллекции KitsuLAN передаёт только savedMediaId.
  */
 function sendBody(request: BridgeRequest): ReturnType<typeof readMultipart> {
 	if (typeof FormData !== 'undefined' && request.body instanceof FormData) return readMultipart(request, request.body);
@@ -537,6 +537,8 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/channels/:channel_id/messages', async (request) => {
 		const target = channelTarget(request);
 		const {body, files} = sendBody(request);
+		const savedMediaId = snowflake(field(body, 'favorite_meme_id'));
+		if (savedMediaId !== 0n) await fetchTicket(request, target);
 		const reference = field(body, 'message_reference') as Reference | undefined;
 		const forward = reference?.type === MessageReferenceTypes.FORWARD ? forwardOf(request, reference) : undefined;
 		const content = field(body, 'content');
@@ -556,6 +558,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 				nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
 				replyToId: forward === undefined ? snowflake(reference?.message_id) : 0n,
 				attachments,
+				savedMediaId,
 				forward,
 				// Стикеры (Р292): до трёх из сообществ, где автор состоит, — проверит ядро.
 				stickerIds: stickerIdsOf(request, field(body, 'sticker_ids')),

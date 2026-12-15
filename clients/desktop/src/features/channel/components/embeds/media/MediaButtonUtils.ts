@@ -28,7 +28,6 @@ export function getMediaButtonVisibility(
 	const showMediaDeleteButton = Accessibility.showMediaDeleteButton;
 	const disableDelete = options?.disableDelete ?? false;
 	return {
-		// KitsuLAN: своей коллекции медиа у ядра нет (Capabilities.gifsAndMedia, Р350).
 		showFavoriteButton: KitsulanCapabilities.gifsAndMedia && showMediaFavoriteButton && canFavorite,
 		showDownloadButton:
 			showMediaDownloadButton && !isMediaDownloadHidden(message?.channelId, options?.mediaType ?? 'image'),

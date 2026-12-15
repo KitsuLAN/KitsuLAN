@@ -622,6 +622,10 @@ defmodule KitsulanWeb.Gateway.Session do
     )
   end
 
+  def handle_info(:saved_media_changed, state) do
+    emit(state, {:saved_media_changed, %Kitsulan.Gateway.V1.SavedMediaChanged{}})
+  end
+
   def handle_info(:entrance_sounds_changed, state) do
     emit(state, {:entrance_sounds_changed, %Kitsulan.Gateway.V1.EntranceSoundsChanged{}})
   end

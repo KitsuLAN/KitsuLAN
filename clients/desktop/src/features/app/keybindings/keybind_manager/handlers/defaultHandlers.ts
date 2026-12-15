@@ -495,7 +495,6 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'emojis'});
 	});
 	host.register('chat_toggle_gif', ({type}) => {
-		// KitsuLAN: GIF и медиа нет (Capabilities.gifsAndMedia), стикеров — тоже (expressions).
 		if (type !== 'press' || !host.currentChannelId || !KitsulanCapabilities.gifsAndMedia) return;
 		const channelId = ActiveComposer.resolve(host.currentChannelId);
 		ComponentBus.dispatch('EXPRESSION_PICKER_TAB_TOGGLE', {channelId, tab: 'gifs'});

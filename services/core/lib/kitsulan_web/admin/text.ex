@@ -226,6 +226,8 @@ defmodule KitsulanWeb.Admin.Text do
     registration_open_option: "Открыта — любой",
     registration_invite_option: "По приглашению — только с кодом",
     registration_closed_option: "Закрыта — учётные записи заводит администратор",
+    max_saved_media: "Сохранённых медиа на аккаунт",
+    max_saved_media_hint: "От 1 до 10 000. Снижение лимита не удаляет файлы из коллекций.",
     max_bookmarks: "Закладок на аккаунт",
     max_bookmarks_hint: "От 1 до 10 000. При снижении лимита сохранённые закладки остаются.",
     change_log_days: "Срок журнала изменений каналов, дней",

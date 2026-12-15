@@ -55,6 +55,7 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	if (instance === undefined) return DEFAULT_STOCK_LIMITS;
 	return {
 		...DEFAULT_STOCK_LIMITS,
+		...(instance.maxSavedMedia > 0 && {max_favorite_memes: instance.maxSavedMedia}),
 		...(instance.maxBookmarks > 0 && {max_bookmarks: instance.maxBookmarks}),
 		max_attachment_file_size: Number(instance.maxAttachmentBytes),
 		max_attachments_per_message: instance.maxAttachmentsPerMessage,
@@ -72,7 +73,7 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	};
 }
 
-// Чего у KitsuLAN нет или ещё нет (почта, капча, SSO, push, GIF, премиум), — выключено. Голос — если у
+// Чего у KitsuLAN нет или ещё нет (почта, капча, SSO, push, премиум), — выключено. Голос — если у
 // инстанса есть LiveKit (Ш7).
 function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<string, unknown> {
 	const gateway = `${base.replace(/^http/, 'ws')}/gateway`;
@@ -120,7 +121,7 @@ function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<str
 			// «Личные заметки» Fluxer — канал, которого ядро не знает (Р348): без флага Fluxer их показывает.
 			personal_notes_enabled: KitsulanCapabilities.personalNotes,
 		},
-		services: {gif_enabled: false, youtube_enabled: false, bluesky_enabled: false, connection_providers: []},
+		services: {gif_enabled: true, youtube_enabled: false, bluesky_enabled: false, connection_providers: []},
 		// Премиума нет — всем всё (Р61): одно правило без фильтров, как у self-hosted Fluxer.
 		limits: {version: 1, traitDefinitions: [], rules: [{id: 'default', limits: limits(info)}]},
 		push: {public_vapid_key: null},

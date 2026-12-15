@@ -41181,3 +41181,24 @@ msgstr "Reduce your CSS to 8 MiB or less and try again."
 
 msgid "You have 100 active theme links. Revoke a link in Themes before creating another one."
 msgstr "You have 100 active theme links. Revoke a link in Themes before creating another one."
+
+msgid "GIF source"
+msgstr "GIF source"
+
+msgid "My GIFs"
+msgstr "My GIFs"
+
+msgid "Search GIFs"
+msgstr "Search GIFs"
+
+msgid "GIF service unavailable. Try again"
+msgstr "GIF service unavailable. Try again"
+
+msgid "Loading GIFs…"
+msgstr "Loading GIFs…"
+
+msgid "Save a GIF from a message to find it here."
+msgstr "Save a GIF from a message to find it here."
+
+msgid "No GIFs found"
+msgstr "No GIFs found"

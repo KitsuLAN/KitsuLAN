@@ -183,6 +183,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
     attrs = %{
       name: request.instance_name,
       registration_mode: Proto.registration_mode(request.registration),
+      max_saved_media: request.max_saved_media,
       max_bookmarks: request.max_bookmarks,
       change_log_days: request.change_log_days,
       description: request.description,
@@ -195,6 +196,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        %V1.UpdateInstanceSettingsResponse{
          instance: Proto.instance_info(Instance.info()),
          registration: Proto.registration(settings.registration_mode),
+         max_saved_media: settings.max_saved_media,
          max_bookmarks: settings.max_bookmarks,
          change_log_days: settings.change_log_days
        }}

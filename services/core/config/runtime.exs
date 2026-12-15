@@ -305,3 +305,8 @@ if config_env() == :prod do
   #
   # Check `Plug.SSL` for all available options in `force_ssl`.
 end
+
+config :kitsulan, :gif_sources,
+  klipy: System.get_env("KITSULAN_KLIPY_KEY"),
+  giphy: System.get_env("KITSULAN_GIPHY_PUBLIC_KEY"),
+  extra: System.get_env("KITSULAN_GIF_SOURCES")

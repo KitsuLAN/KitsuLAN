@@ -29,7 +29,6 @@ import {
 	MessageActionBarControl,
 	PreuploadMessageAttachmentsControl,
 	ReverseImageSearchControl,
-	SaveGifFavoritesControl,
 	ScrollToBottomOnSendControl,
 	SearchEnginesControl,
 	SequentialFileSendControl,
@@ -77,7 +76,6 @@ export const DIRECT_CONTROL_ITEM_IDS = new Set([
 	'appearance-show-help-center-button',
 	'appearance-show-download-button',
 	'chat-settings-auto-send-gifs',
-	'chat-settings-save-gif-favorites',
 	'chat-settings-message-action-bar',
 	'chat-settings-media-buttons',
 	'chat-settings-strip-tracking',
@@ -130,7 +128,6 @@ export const COMPACT_SWITCH_CONTROL_ITEM_IDS = new Set([
 	'appearance-show-help-center-button',
 	'appearance-show-download-button',
 	'chat-settings-auto-send-gifs',
-	'chat-settings-save-gif-favorites',
 	'chat-settings-strip-tracking',
 	'chat-settings-trust-domains',
 	'chat-settings-convert-emoticons',
@@ -208,10 +205,6 @@ export const AdvancedSettingControl = observer(({item}: {item: SearchableSetting
 		case 'chat-settings-auto-send-gifs':
 			return (
 				<AutoSendGifsControl data-flx="user.advanced-setting-direct-controls.advanced-setting-control.auto-send-gifs-control" />
-			);
-		case 'chat-settings-save-gif-favorites':
-			return (
-				<SaveGifFavoritesControl data-flx="user.advanced-setting-direct-controls.advanced-setting-control.save-gif-favorites-control" />
 			);
 		case 'chat-settings-message-action-bar':
 			return (

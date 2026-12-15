@@ -5,7 +5,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   alias Kitsulan.{Error, Files, Instance, Messages, Repo}
   alias Kitsulan.Files.{Holds, Placement}
-  alias Kitsulan.Messages.{Forward, Inbox}
+  alias Kitsulan.Messages.{Forward, Inbox, SavedMedia}
   alias Kitsulan.Message.V1, as: V1
   alias KitsulanWeb.Connect
   alias KitsulanWeb.Rpc.Proto
@@ -73,6 +73,63 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   # Новостные каналы (Р359): опубликовать подписчикам.
   rpc "PublishMessage", V1.PublishMessageRequest, V1.PublishMessageResponse
+
+  rpc "ListSavedMedia", V1.ListSavedMediaRequest, V1.ListSavedMediaResponse
+  rpc "SaveMedia", V1.SaveMediaRequest, V1.SaveMediaResponse
+  rpc "EditSavedMedia", V1.EditSavedMediaRequest, V1.EditSavedMediaResponse
+  rpc "DeleteSavedMedia", V1.DeleteSavedMediaRequest, V1.DeleteSavedMediaResponse
+  rpc "ListGifProviders", V1.ListGifProvidersRequest, V1.ListGifProvidersResponse, limit: :none
+  rpc "SearchGifs", V1.SearchGifsRequest, V1.SearchGifsResponse, limit: :none
+
+  def list_saved_media(_, ctx) do
+    {:ok, %V1.ListSavedMediaResponse{items: Enum.map(SavedMedia.list(ctx.user.id), &media/1)}}
+  end
+
+  def save_media(r, ctx) do
+    with {:ok, row} <- SavedMedia.save(ctx.user, r),
+         do: {:ok, %V1.SaveMediaResponse{item: media(row)}}
+  end
+
+  def edit_saved_media(r, ctx) do
+    with {:ok, row} <- SavedMedia.edit(ctx.user.id, r),
+         do: {:ok, %V1.EditSavedMediaResponse{item: media(row)}}
+  end
+
+  def delete_saved_media(r, ctx) do
+    with {:ok, _} <- SavedMedia.delete(ctx.user.id, r.id),
+         do: {:ok, %V1.DeleteSavedMediaResponse{}}
+  end
+
+  defp media(row) do
+    %V1.SavedMedia{
+      id: row.id,
+      user_id: row.user_id,
+      name: row.name,
+      alt_text: row.alt_text,
+      tags: row.tags,
+      file: Proto.attachment(row.file),
+      url: Files.saved_url(row.user_id, row.file)
+    }
+  end
+
+  def list_gif_providers(_, _) do
+    {:ok,
+     %V1.ListGifProvidersResponse{
+       providers: Enum.map(Kitsulan.Gifs.providers(), &struct!(V1.GifProvider, &1))
+     }}
+  end
+
+  def search_gifs(r, ctx) do
+    with :ok <-
+           KitsulanWeb.Rpc.Limits.check(
+             :gif_search,
+             ctx.remote_ip,
+             Integer.to_string(ctx.user.id)
+           ),
+         {:ok, gifs} <- Kitsulan.Gifs.search(r.provider, r.query, r.locale) do
+      {:ok, %V1.SearchGifsResponse{gifs: Enum.map(gifs, &struct!(V1.GifResult, &1))}}
+    end
+  end
 
   def publish_message(%V1.PublishMessageRequest{} = r, ctx) do
     with {:ok, result} <- Kitsulan.News.publish(ctx.user.id, r.channel_id, r.message_id) do
@@ -462,8 +519,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
             description: a.description
           }
 
-    with {:ok, stickers} <- Kitsulan.Guilds.Stickers.for_message(user.id, r.sticker_ids),
-         {:ok, attachments} <- attach(refs, user, guild_id, r.channel_id),
+    with {:ok, saved} <-
+           SavedMedia.for_send(user.id, Map.get(r, :saved_media_id, 0), guild_id, r.channel_id),
+         {:ok, stickers} <- Kitsulan.Guilds.Stickers.for_message(user.id, r.sticker_ids),
+         {:ok, attachments} <- attach(refs ++ saved, user, guild_id, r.channel_id),
          :ok <- send_quota(user, guild_id, attachments) do
       {:ok,
        %{
@@ -495,7 +554,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
   # Пересылка (Р351) — только снимок: комментарий к ней — отдельным сообщением.
   defp forward_alone(r) do
     if String.trim(r.content) == "" and r.attachments == [] and r.sticker_ids == [] and
-         r.reply_to_id == 0,
+         r.reply_to_id == 0 and r.saved_media_id == 0,
        do: :ok,
        else:
          {:error,

@@ -175,3 +175,7 @@
 	font-size: 0.75rem;
 	color: var(--brand-primary-fill);
 }
+
+.hiddenPreview {
+	filter: blur(18px);
+}

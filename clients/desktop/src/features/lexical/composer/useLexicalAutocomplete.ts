@@ -22,11 +22,9 @@ import type {Channel} from '@app/features/channel/models/Channel';
 import Channels from '@app/features/channel/state/Channels';
 import Sticker from '@app/features/emoji/state/EmojiSticker';
 import StickerPicker from '@app/features/emoji/state/StickerPicker';
-import type {Gif} from '@app/features/expressions/commands/GifCommands';
 import type {GuildSticker} from '@app/features/expressions/models/GuildSticker';
 import FavoriteMemes from '@app/features/expressions/state/FavoriteMemes';
 import {filterStickersForAutocomplete} from '@app/features/expressions/utils/ExpressionPermissionUtils';
-import * as KlipyUtils from '@app/features/expressions/utils/KlipyUtils';
 import Guilds from '@app/features/guild/state/Guilds';
 import {
 	createComposerCommandReplacement,
@@ -42,11 +40,6 @@ import {
 	createSpecialMentionPayload,
 	hasOpenCodeFence,
 } from '@app/features/lexical/composer/specialMentions';
-import {
-	type GifAutocompleteSearchState,
-	selectAutocompleteGifResults,
-	useAutocompleteGifSearch,
-} from '@app/features/lexical/composer/useAutocompleteGifSearch';
 import {
 	isMemberSearchTrigger,
 	useGuildMemberAutocompleteSearch,
@@ -195,17 +188,8 @@ export function useLexicalAutocomplete({
 	const commands = useCommands();
 	const [textUpToCursor, setTextUpToCursor] = useState('');
 	const [expressionDataVersion, setExpressionDataVersion] = useState(0);
-	const [gifState, setGifState] = useState<GifAutocompleteSearchState>({
-		status: 'idle',
-		query: '',
-		results: [],
-	});
 	const [memberSearchResults, setMemberSearchResults] = useState<Array<GuildMember>>([]);
 	const permissionVersion = useSyncExternalStore(Permission.subscribe.bind(Permission), () => Permission.version);
-	const gifCacheRef = useRef<Map<string, Array<Gif>>>(new Map());
-	const currentGifSearchRef = useRef<string | null>(null);
-	const gifDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
 	const [slotAutocompleteContext, setSlotAutocompleteContext] = useState<SlashSlotAutocompleteContext | null>(null);
 	const slotAutocompleteContextRef = useRef<SlashSlotAutocompleteContext | null>(null);
 	slotAutocompleteContextRef.current = slotAutocompleteContext;
@@ -283,17 +267,6 @@ export function useLexicalAutocomplete({
 		guildId: channel == null ? undefined : channel.guildId,
 		query: isMemberSearchTrigger(autocompleteTriggerType) ? autocompleteTriggerMatchedText : null,
 		setResults: setMemberSearchResults,
-	});
-
-	const autocompleteTriggerGifQuery =
-		autocompleteTriggerType === 'gif' ? (autocompleteTrigger?.match[3]?.trim() ?? '') : '';
-	useAutocompleteGifSearch({
-		triggerType: autocompleteTriggerType,
-		query: autocompleteTriggerGifQuery,
-		cacheRef: gifCacheRef,
-		currentSearchRef: currentGifSearchRef,
-		debounceTimerRef: gifDebounceTimerRef,
-		setState: setGifState,
 	});
 
 	const canMentionEveryone =
@@ -475,10 +448,15 @@ export function useLexicalAutocomplete({
 					}));
 				break;
 			}
+			case 'gif':
 			case 'meme': {
+				// Подсказки в поле ввода остаются локальными. Внешний источник выбирают явно в панели GIF.
 				type = 'meme';
-				const searchQuery = (autocompleteTrigger.match[2] == null ? '' : autocompleteTrigger.match[2]).trim();
-				const allMemes = FavoriteMemes.getAllMemes();
+				const gifs = autocompleteTrigger.type === 'gif';
+				const searchQuery = (autocompleteTrigger.match[gifs ? 3 : 2] ?? '').trim();
+				const allMemes = FavoriteMemes.getAllMemes().filter((m) =>
+					!m.hiddenPreview && (!gifs || m.contentType.startsWith('image/gif')),
+				);
 				const memes =
 					searchQuery.length > 0
 						? matchSorter(allMemes, searchQuery, {
@@ -490,20 +468,6 @@ export function useLexicalAutocomplete({
 					type: 'meme' as const,
 					meme,
 				}));
-				break;
-			}
-			case 'gif': {
-				type = 'gif';
-				const searchQuery = (autocompleteTrigger.match[3] == null ? '' : autocompleteTrigger.match[3]).trim();
-				options = selectAutocompleteGifResults(gifState, searchQuery)
-					.slice(0, MENTION_RESULT_LIMIT)
-					.map((gif) => ({
-						type: 'gif' as const,
-						gif: {
-							...gif,
-							title: gif.title || KlipyUtils.parseTitleFromUrl(gif.url),
-						},
-					}));
 				break;
 			}
 			case 'sticker': {
@@ -545,7 +509,6 @@ export function useLexicalAutocomplete({
 		channel,
 		commands,
 		expressionDataVersion,
-		gifState,
 		hasOpenCodeBlock,
 		i18n,
 		memberSearchRank,

@@ -515,6 +515,7 @@ defmodule Kitsulan.Message.V1.SendMessageRequest do
   field :attachments, 6, repeated: true, type: Kitsulan.Message.V1.AttachmentRef
   field :sticker_ids, 7, repeated: true, type: :fixed64, json_name: "stickerIds"
   field :forward, 8, type: Kitsulan.Message.V1.ForwardRef
+  field :saved_media_id, 9, type: :fixed64, json_name: "savedMediaId"
 end
 
 defmodule Kitsulan.Message.V1.ForwardRef do
@@ -1296,4 +1297,165 @@ defmodule Kitsulan.Message.V1.SearchMessagesResponse do
   field :members, 3, repeated: true, type: Kitsulan.Guild.V1.Member
   field :total, 4, type: :uint32
   field :total_capped, 5, type: :bool, json_name: "totalCapped"
+end
+
+defmodule Kitsulan.Message.V1.SavedMedia do
+  @moduledoc """
+  Личная копия файла. Ссылка только на чтение этого объекта, с ограниченным сроком.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SavedMedia",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :user_id, 2, type: :fixed64, json_name: "userId"
+  field :name, 3, type: :string
+  field :alt_text, 4, type: :string, json_name: "altText"
+  field :tags, 5, repeated: true, type: :string
+  field :file, 6, type: Kitsulan.Message.V1.Attachment
+  field :url, 7, type: :string
+end
+
+defmodule Kitsulan.Message.V1.ListSavedMediaRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ListSavedMediaRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Message.V1.ListSavedMediaResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ListSavedMediaResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :items, 1, repeated: true, type: Kitsulan.Message.V1.SavedMedia
+end
+
+defmodule Kitsulan.Message.V1.SaveMediaRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SaveMediaRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :source, 0
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :message_id, 2, type: :fixed64, json_name: "messageId"
+  field :attachment_index, 3, type: :uint32, json_name: "attachmentIndex", oneof: 0
+  field :embed_index, 4, type: :uint32, json_name: "embedIndex", oneof: 0
+  field :name, 5, type: :string
+  field :alt_text, 6, type: :string, json_name: "altText"
+  field :tags, 7, repeated: true, type: :string
+  field :expected_blake3, 8, type: :bytes, json_name: "expectedBlake3"
+end
+
+defmodule Kitsulan.Message.V1.SaveMediaResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SaveMediaResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :item, 1, type: Kitsulan.Message.V1.SavedMedia
+end
+
+defmodule Kitsulan.Message.V1.EditSavedMediaRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.EditSavedMediaRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :name, 2, proto3_optional: true, type: :string
+  field :alt_text, 3, proto3_optional: true, type: :string, json_name: "altText"
+  field :tags, 4, repeated: true, type: :string
+  field :replace_tags, 5, type: :bool, json_name: "replaceTags"
+end
+
+defmodule Kitsulan.Message.V1.EditSavedMediaResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.EditSavedMediaResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :item, 1, type: Kitsulan.Message.V1.SavedMedia
+end
+
+defmodule Kitsulan.Message.V1.DeleteSavedMediaRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeleteSavedMediaRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+end
+
+defmodule Kitsulan.Message.V1.DeleteSavedMediaResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.DeleteSavedMediaResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Message.V1.GifProvider do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GifProvider",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :string
+  field :name, 2, type: :string
+  field :client_key, 3, type: :string, json_name: "clientKey"
+end
+
+defmodule Kitsulan.Message.V1.ListGifProvidersRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ListGifProvidersRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Message.V1.ListGifProvidersResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ListGifProvidersResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :providers, 1, repeated: true, type: Kitsulan.Message.V1.GifProvider
+end
+
+defmodule Kitsulan.Message.V1.SearchGifsRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SearchGifsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :provider, 1, type: :string
+  field :query, 2, type: :string
+  field :locale, 3, type: :string
+end
+
+defmodule Kitsulan.Message.V1.GifResult do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.GifResult",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :string
+  field :title, 2, type: :string
+  field :url, 3, type: :string
+  field :preview, 4, type: :string
+  field :width, 5, type: :uint32
+  field :height, 6, type: :uint32
+end
+
+defmodule Kitsulan.Message.V1.SearchGifsResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SearchGifsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :gifs, 1, repeated: true, type: Kitsulan.Message.V1.GifResult
 end
