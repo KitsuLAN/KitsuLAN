@@ -364,14 +364,16 @@ defmodule KitsulanWeb.Rpc.Proto do
     do: %Kitsulan.Identity.V1.ProfileAbout{
       bio: user.bio || "",
       pronouns: user.pronouns || "",
-      accent_color: user.accent_color
+      accent_color: user.accent_color,
+      admin_badge_visible: Kitsulan.Identity.admin?(user) and not user.hide_admin_badge
     }
 
   def own_profile_about(user),
     do: %{
       profile_about(user)
       | timezone: user.timezone,
-        timezone_privacy_flags: user.timezone_privacy_flags
+        timezone_privacy_flags: user.timezone_privacy_flags,
+        hide_admin_badge: user.hide_admin_badge
     }
 
   @doc "Свой эмодзи сообщества (Р292)."

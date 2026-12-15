@@ -41264,3 +41264,6 @@ msgstr "В этом чате хотя бы один собеседник заб�
 
 msgid "Mark as sensitive"
 msgstr "Отметить как чувствительное"
+
+msgid "Instance administrator"
+msgstr "Администратор инстанса"

@@ -5,7 +5,8 @@ import type {ProfileWire} from '@app/features/user/models/Profile';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember} from '@app/kitsulan/gateway/translate/Guild';
 import {ownProfile, selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
-import {id, snowflake, userBanner} from '@app/kitsulan/rest/Convert';
+import {adminBadge, previewBadges} from '@app/kitsulan/ProfileBadges';
+import {hasUserFlag, id, snowflake, userBanner} from '@app/kitsulan/rest/Convert';
 import {imageField} from '@app/kitsulan/rest/ImageFields';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
@@ -18,6 +19,7 @@ import {
 	type Device,
 	ProfileImageKind,
 	type User,
+	UserFlag,
 } from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {connectErrorText, fieldText} from '@app/kitsulan/ErrorTexts';
 import {confirmation, confirmationError} from '@app/kitsulan/rest/PasskeyRoutes';
@@ -51,7 +53,17 @@ function presentUser(request: BridgeRequest, user: User | undefined): User {
 
 const PROFILE_FIELDS = new Set([
 	'username', 'global_name', 'avatar', 'banner', 'bio', 'pronouns', 'accent_color', 'timezone', 'timezone_privacy_flags',
+	'hidden_profile_badges',
 ]);
+
+function hideAdminBadge(request: BridgeRequest): boolean | undefined {
+	const keys = bodyOf(request).hidden_profile_badges;
+	if (keys === undefined) return undefined;
+	if (!Array.isArray(keys) || keys.some((key) => key !== 'instance_admin')) {
+		throw invalidForm(request, 'hidden_profile_badges', 'Неизвестный значок профиля');
+	}
+	return keys.includes('instance_admin');
+}
 
 function profileNumber(request: BridgeRequest, field: 'accent_color' | 'timezone_privacy_flags', max: number) {
 	const value = bodyOf(request)[field];
@@ -159,6 +171,14 @@ function authSession(device: Device): AuthSessionResponse {
 }
 
 export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/users/@me/profile-badges/preview', async (request) => {
+		const hidden = hideAdminBadge(request);
+		// Только предпросмотр. Для чужого профиля решение о показе принимает ядро.
+		const context = requireGateway(request).translateContext();
+		const self = presentUser(request, context.user(context.selfId));
+		return previewBadges(hasUserFlag(self, UserFlag.INSTANCE_ADMIN), hidden ?? false);
+	}),
+
 	/** Своя учётная запись: Fluxer спрашивает её при входе и переключении учётных записей. */
 	route('GET', '/users/@me', async (request) => {
 		const account = (await request.api.identity.getAccount({}, {signal: request.signal})).account;
@@ -185,6 +205,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		}
 		const bio = aboutField(request, 'bio');
 		const pronouns = aboutField(request, 'pronouns');
+		const hideBadge = hideAdminBadge(request);
 		const timezone = aboutField(request, 'timezone');
 		const accentColor = profileNumber(request, 'accent_color', 0xffffff);
 		const timezonePrivacyFlags = profileNumber(request, 'timezone_privacy_flags', 7);
@@ -200,6 +221,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 					...(banner !== undefined && {bannerBlake3: banner}),
 					...(bio !== undefined && {bio}),
 					...(pronouns !== undefined && {pronouns}),
+					...(hideBadge !== undefined && {hideAdminBadge: hideBadge}),
 					...(timezone !== undefined && {timezone}),
 					...(accentColor !== undefined && {accentColor}),
 					...(timezonePrivacyFlags !== undefined && {timezonePrivacyFlags}),
@@ -371,7 +393,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			},
 			timezone_offset: details?.timezoneOffset ?? null,
 			...(member !== undefined && {guild_member: guildMember(member, card)}),
-			profile_badges: [],
+			profile_badges: about?.adminBadgeVisible ? [adminBadge()] : [],
 			mutual_friends: details?.mutualFriends.map((friend) => userCard(friend)) ?? [],
 			mutual_guilds: mutualGuilds.map((guild) => ({
 				id: id(guild),

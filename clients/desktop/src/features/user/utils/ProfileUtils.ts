@@ -4,6 +4,7 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import * as ImageCacheUtils from '@app/features/messaging/utils/ImageCacheUtils';
 import {Profile} from '@app/features/user/models/Profile';
 import type {User} from '@app/features/user/models/User';
+import {ADMIN_ICON} from '@app/kitsulan/ProfileBadges';
 import {ProfileFieldPrivacyFlags} from '@fluxer/constants/src/UserConstants';
 import {getCurrentTimeZoneOffsetMinutes} from '@fluxer/date_utils/src/TimeZoneUtils';
 import type {ProfileBadgeResponse} from '@fluxer/schema/src/domains/user/ProfileBadgeSchemas';
@@ -59,6 +60,7 @@ export function customBadgeImageUrl(assetUrl: string): string {
 
 export function profileBadgeImageUrl(badge: Pick<ProfileBadgeResponse, 'asset' | 'asset_url'>): string | null {
 	if (badge.asset !== null) return `${RuntimeConfig.staticCdnEndpoint}/badges/${badge.asset}.webp`;
+	if (badge.asset_url === ADMIN_ICON) return ADMIN_ICON;
 	if (badge.asset_url) return customBadgeImageUrl(badge.asset_url);
 	return null;
 }

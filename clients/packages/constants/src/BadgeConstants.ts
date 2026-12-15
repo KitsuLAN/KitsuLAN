@@ -21,6 +21,7 @@ export const CUSTOM_BADGE_REORDER_IDS_MAX = 1000;
 export const CUSTOM_BADGE_NAME_MAX_LENGTH = 64;
 export const CUSTOM_BADGE_DESCRIPTION_MAX_LENGTH = 256;
 const PROFILE_BADGE_KINDS = [
+	'instance_admin',
 	'staff',
 	'partner',
 	'bug_hunter',

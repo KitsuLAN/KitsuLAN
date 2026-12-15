@@ -176,6 +176,7 @@ defmodule Kitsulan.Identity.Deletion do
             accent_color: nil,
             timezone: nil,
             timezone_privacy_flags: 0,
+            hide_admin_badge: false,
             flags: @deleted_flag,
             deletion_at: nil,
             deleted_at: DateTime.utc_now()

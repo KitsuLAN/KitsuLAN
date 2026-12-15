@@ -214,7 +214,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       pronouns: request.pronouns,
       accent_color: request.accent_color,
       timezone: request.timezone,
-      timezone_privacy_flags: request.timezone_privacy_flags
+      timezone_privacy_flags: request.timezone_privacy_flags,
+      hide_admin_badge: request.hide_admin_badge
     }
 
     with {:ok, user} <- Profiles.update(context.user, attrs) do
