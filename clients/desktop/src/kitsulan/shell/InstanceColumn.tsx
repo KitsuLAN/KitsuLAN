@@ -6,7 +6,7 @@
 import styles from '@app/kitsulan/shell/InstanceColumn.module.css';
 import type {ShellSlots, ShellState, Slot} from '@app/kitsulan/shell/ShellSlots';
 import {shellText} from '@app/kitsulan/shell/ShellText';
-import {type DragEvent, type FormEvent, type MouseEvent, useEffect, useState} from 'react';
+import {type DragEvent, type MouseEvent, useEffect, useState} from 'react';
 
 /** «Барсучья нора» → «БН», «Factorio» → «F». */
 function initials(name: string): string {
@@ -23,60 +23,6 @@ function title(slot: Slot): string {
 	return slot.mentions > 0 ? `${who}\n${shellText.mentions(slot.mentions)}` : who;
 }
 
-/** `chat.example.org` → `https://chat.example.org`; не адрес http(s) — `null`. */
-export function instanceAddress(input: string): string | null {
-	const trimmed = input.trim();
-	if (trimmed === '') return null;
-	try {
-		const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
-		if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-		return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
-	} catch {
-		return null;
-	}
-}
-
-/** Адрес нового инстанса: окно оболочки пойдёт входить именно туда (Р109). */
-/** Форма адреса инстанса — у колонки и по просьбе окна, когда колонки нет (вид «список»). */
-export function AddInstanceForm({x, y, onAdd}: {x: number; y: number; onAdd: (instanceUrl: string) => void}) {
-	const [value, setValue] = useState('');
-	const [error, setError] = useState(false);
-	const submit = (event: FormEvent) => {
-		event.preventDefault();
-		const address = instanceAddress(value);
-		if (address === null) setError(true);
-		else onAdd(address);
-	};
-	return (
-		<form
-			className={styles.menu}
-			style={{left: x, top: y}}
-			onPointerDown={(event) => event.stopPropagation()}
-			onSubmit={submit}
-		>
-			<label className={styles.formLabel}>
-				{shellText.instanceAddress}
-				<input
-					className={styles.formInput}
-					value={value}
-					placeholder="chat.example.org"
-					// Форма открывается по нажатию «+» ради этого поля.
-					autoFocus
-					aria-invalid={error}
-					onChange={(event) => {
-						setValue(event.target.value);
-						setError(false);
-					}}
-				/>
-			</label>
-			{error && <p className={styles.formError}>{shellText.badAddress}</p>}
-			<button type="submit" className={styles.formSubmit}>
-				{shellText.add}
-			</button>
-		</form>
-	);
-}
-
 interface MenuState {
 	readonly slotId: string;
 	readonly x: number;
@@ -86,23 +32,23 @@ interface MenuState {
 export function InstanceColumn({
 	state,
 	slots,
+	onAdd,
 	onReselect,
 }: {
 	state: ShellState;
 	slots: ShellSlots;
+	onAdd: () => void;
 	/** Щелчок по уже выбранному значку — главная этого инстанса (Р110). */
 	onReselect: (id: string) => void;
 }) {
 	const [dragged, setDragged] = useState<string | null>(null);
 	const [dropIndex, setDropIndex] = useState<number | null>(null);
 	const [menu, setMenu] = useState<MenuState | null>(null);
-	const [adding, setAdding] = useState<{x: number; y: number} | null>(null);
 
 	useEffect(() => {
-		if (menu === null && adding === null) return;
+		if (menu === null) return;
 		const close = () => {
 			setMenu(null);
-			setAdding(null);
 		};
 		window.addEventListener('pointerdown', close);
 		window.addEventListener('blur', close);
@@ -110,7 +56,7 @@ export function InstanceColumn({
 			window.removeEventListener('pointerdown', close);
 			window.removeEventListener('blur', close);
 		};
-	}, [menu, adding]);
+	}, [menu]);
 
 	const drop = (event: DragEvent) => {
 		event.preventDefault();
@@ -195,10 +141,7 @@ export function InstanceColumn({
 					className={styles.add}
 					title={shellText.addInstance}
 					onPointerDown={(event) => event.stopPropagation()}
-					onClick={(event) => {
-						const box = event.currentTarget.getBoundingClientRect();
-						setAdding(adding === null ? {x: box.right + 8, y: box.top} : null);
-					}}
+					onClick={onAdd}
 				>
 					+
 				</button>
@@ -213,16 +156,6 @@ export function InstanceColumn({
 			>
 				‹
 			</button>
-			{adding !== null && (
-				<AddInstanceForm
-					x={adding.x}
-					y={adding.y}
-					onAdd={(instanceUrl) => {
-						slots.add(instanceUrl);
-						setAdding(null);
-					}}
-				/>
-			)}
 			{menu !== null && (
 				<div className={styles.menu} style={{left: menu.x, top: menu.y}} onPointerDown={(event) => event.stopPropagation()}>
 					{state.slots.length > 1 && (

@@ -100,6 +100,8 @@ spec:
             {{- end }}
             - name: PHX_HOST
               value: {{ .Values.host | quote }}
+            - name: KITSULAN_DISCOVERY_URL
+              value: {{ .Values.discoveryUrl | quote }}
             - name: KITSULAN_ORIGINS
               value: {{ .Values.extraOrigins | quote }}
             # Адрес клиента — из заголовка края, и только от него: имя перерешивается раз в 30 с.

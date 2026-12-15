@@ -1420,6 +1420,11 @@ export default () => {
 			// считает своим инстансом адрес, с которого его открыли.
 			proxy: [
 				{
+					context: (pathname) => pathname === '/.well-known/kitsulan',
+					target: process.env.KITSULAN_CORE_URL || 'http://localhost:4000',
+					changeOrigin: true,
+				},
+				{
 					context: ['/rpc', '/gateway', '/health', '/emoji/', '/emojis/', '/stickers/', '/instance-badges/', '/themes/', '/admin'],
 					target: process.env.KITSULAN_CORE_URL || 'http://localhost:4000',
 					ws: true,

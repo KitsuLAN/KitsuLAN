@@ -49,7 +49,7 @@ export function rpcBaseUrl(instanceUrl: string): string {
  * Клиенты Connect одного инстанса (docs/contracts/transport.md § 1): бинарный Protobuf,
  * токен сессии — в `Authorization`, когда он есть.
  */
-export function createKitsulanApi(instanceUrl: string, getToken: () => string | null = () => null): KitsulanApi {
+export function createKitsulanApi(instanceUrl: string, getToken: () => string | null = () => null, fetcher?: typeof fetch): KitsulanApi {
 	const auth: Interceptor = (next) => async (request) => {
 		const token = getToken();
 		if (token) request.header.set('Authorization', `Bearer ${token}`);
@@ -59,6 +59,7 @@ export function createKitsulanApi(instanceUrl: string, getToken: () => string | 
 		baseUrl: rpcBaseUrl(instanceUrl),
 		useBinaryFormat: true,
 		interceptors: [auth],
+		...(fetcher && {fetch: fetcher}),
 	});
 	return {
 		baseUrl: instanceUrl,

@@ -7,6 +7,8 @@ host: ""
 publicUrl: ""
 # Ещё адреса страниц, с которых ходят к серверу (Passkey, CORS Kitsunebi), через запятую.
 extraOrigins: ""
+# Адрес HTTPS для /.well-known/kitsulan. Пусто — текущий сервер.
+discoveryUrl: ""
 # Домен кластера — для полных имён служб (край и узлы ядра ищут друг друга по DNS).
 clusterDomain: cluster.local
 
