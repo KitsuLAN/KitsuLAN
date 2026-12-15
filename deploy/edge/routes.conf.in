@@ -17,6 +17,13 @@ location = /.well-known/kitsulan {
     proxy_pass $core;
 }
 
+# Р414. Токен бота принимается только в Authorization.
+location ^~ /api/ {
+    access_log off;
+    client_max_body_size 32k;
+    proxy_pass $core;
+}
+
 location ^~ /webhooks/ {
     access_log off;
     error_log /dev/null;

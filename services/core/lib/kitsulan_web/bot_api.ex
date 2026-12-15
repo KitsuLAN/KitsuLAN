@@ -1,0 +1,213 @@
+defmodule KitsulanWeb.BotAPI do
+  @moduledoc "Р414. Текстовое подмножество REST ботов, версии v1 и v10."
+  import Plug.Conn
+  alias Kitsulan.{BotAPI, Bots, RateLimit, Repo, Secret}
+  alias Kitsulan.Identity.User
+  alias Kitsulan.Messages.Store
+
+  def init(opts), do: opts
+
+  def call(%{path_info: ["api", version | path]} = conn, _) when version in ["v1", "v10"] do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    with :ok <- RateLimit.allow({:bot_ip, conn.remote_ip}, 600, 60_000, 100),
+         ["Bot " <> token] <- get_req_header(conn, "authorization"),
+         {:ok, uid} <- Bots.authenticate(token),
+         :ok <- RateLimit.hit_shared({:bot_rest, uid}, 50, 1000) do
+      request(conn, {uid, Secret.hash(token)}, conn.method, path)
+    else
+      {:error, ms} when is_integer(ms) -> slow(conn, ms)
+      _ -> error(conn, 401, 0, "401: Unauthorized")
+    end
+    |> halt()
+  end
+
+  def call(conn, _), do: conn
+
+  defp request(conn, {uid, _}, "GET", ["users", "@me"]),
+    do: json(conn, 200, user(Repo.get!(User, uid)))
+
+  defp request(conn, actor, "GET", ["guilds", raw, "channels"]) do
+    with {:ok, gid} <- id(raw),
+         {:ok, channels} <- BotAPI.channels(actor, gid) do
+      json(conn, 200, Enum.map(channels, &channel/1))
+    else
+      e -> failure(conn, e)
+    end
+  end
+
+  defp request(conn, actor, method, ["channels", raw | tail]) do
+    with {:ok, cid} <- id(raw),
+         {:ok, operation} <- operation(conn, method, tail),
+         {:ok, result} <- BotAPI.channel(actor, cid, operation) do
+      cond do
+        method == "DELETE" -> send_resp(conn, 204, "")
+        operation == :show -> json(conn, 200, channel(result))
+        is_list(result) -> json(conn, 200, messages(result))
+        true -> json(conn, 200, hd(messages([result])))
+      end
+    else
+      e -> failure(conn, e)
+    end
+  end
+
+  defp request(conn, _, _, _), do: failure(conn, :missing)
+
+  defp operation(_, "GET", []), do: {:ok, :show}
+
+  defp operation(conn, "GET", ["messages"]) do
+    q = URI.decode_query(conn.query_string)
+
+    with [] <- Map.keys(q) -- ["before", "after", "limit"],
+         {:ok, n} <- id(Map.get(q, "limit", "50")),
+         true <- n <= 100,
+         {:ok, anchor} <- cursor(q) do
+      {:ok, {:read, {anchor, n}}}
+    else
+      _ -> :invalid
+    end
+  rescue
+    ArgumentError -> :invalid
+  end
+
+  defp operation(_, "GET", ["messages", raw]) do
+    with {:ok, id} <- id(raw), do: {:ok, {:read, {:one, id}}}
+  end
+
+  defp operation(conn, "POST", ["messages"]) do
+    with {:ok, text} <- content(conn), do: {:ok, {:post, text}}
+  end
+
+  defp operation(conn, "PATCH", ["messages", raw]) do
+    with {:ok, id} <- id(raw), {:ok, text} <- content(conn), do: {:ok, {:edit, id, text}}
+  end
+
+  defp operation(_, "DELETE", ["messages", raw]) do
+    with {:ok, id} <- id(raw), do: {:ok, {:delete, id, nil}}
+  end
+
+  defp operation(_, _, _), do: :missing
+
+  defp cursor(%{"before" => _, "after" => _}), do: :invalid
+  defp cursor(%{"after" => "0"}), do: {:ok, {:after, 0}}
+
+  defp cursor(%{"before" => value}) do
+    with {:ok, n} <- id(value), do: {:ok, {:before, n}}
+  end
+
+  defp cursor(%{"after" => value}) do
+    with {:ok, n} <- id(value), do: {:ok, {:after, n}}
+  end
+
+  defp cursor(_), do: {:ok, nil}
+
+  defp id(raw) when byte_size(raw) in 1..19 do
+    case Integer.parse(raw) do
+      {n, ""} when n in 1..9_223_372_036_854_775_807 ->
+        if Integer.to_string(n) == raw, do: {:ok, n}, else: :invalid
+
+      _ ->
+        :invalid
+    end
+  end
+
+  defp id(_), do: :invalid
+
+  defp content(conn) do
+    with [mime] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(mime),
+         {:ok, body, _} <- read_body(conn, length: 32768),
+         {:ok, %{"content" => text} = map} when is_binary(text) <- Jason.decode(body),
+         [] <- Map.keys(map) -- ["content", "allowed_mentions", "tts", "flags"],
+         false <- Map.get(map, "tts", false),
+         0 <- Map.get(map, "flags", 0) do
+      {:ok, text}
+    else
+      {:more, _, _} -> :large
+      _ -> :invalid
+    end
+  end
+
+  defp channel(c),
+    do: %{
+      id: to_string(c.id),
+      guild_id: to_string(c.guild_id),
+      type: if(c.kind == :news, do: 5, else: 0),
+      name: c.name,
+      position: c.position,
+      topic: c.topic,
+      nsfw: c.nsfw,
+      rate_limit_per_user: div(c.slowmode_ms, 1000)
+    }
+
+  defp user(u),
+    do: %{
+      id: to_string(u.id),
+      username: u.username,
+      global_name: u.display_name,
+      discriminator: "0",
+      avatar: nil,
+      bot: Bitwise.band(u.flags, 2) != 0
+    }
+
+  defp messages(rows) do
+    authors =
+      rows
+      |> Enum.map(& &1.author_id)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.uniq()
+      |> Store.users()
+      |> Map.new(&{&1.id, user(&1)})
+
+    for m <- rows do
+      author =
+        authors[m.author_id] ||
+          %{
+            id: to_string(get_in(m.webhook, ["id"]) || m.id),
+            username: get_in(m.webhook, ["name"]) || "Channel",
+            avatar: nil,
+            discriminator: "0000",
+            bot: true
+          }
+
+      %{
+        id: to_string(m.id),
+        channel_id: to_string(m.channel_id),
+        author: author,
+        content: m.content || "",
+        timestamp: m.inserted_at,
+        edited_timestamp: m.edited_at,
+        tts: false,
+        pinned: not is_nil(m.pinned_at),
+        mention_everyone: m.mention_everyone,
+        mentions: [],
+        mention_roles: [],
+        attachments: [],
+        embeds: [],
+        type: 0,
+        flags: 0
+      }
+    end
+  end
+
+  defp failure(conn, {:error, %{code: :permission_denied}}),
+    do: error(conn, 403, 50013, "Missing Permissions")
+
+  defp failure(conn, {:error, %{code: :rate_limited, retry_after_ms: ms}}), do: slow(conn, ms)
+  defp failure(conn, {:error, %{code: :not_found}}), do: failure(conn, :missing)
+  defp failure(conn, :missing), do: error(conn, 404, 0, "404: Not Found")
+  defp failure(conn, :large), do: error(conn, 413, 40005, "Request entity too large")
+  defp failure(conn, _), do: error(conn, 400, 50035, "Invalid Form Body")
+
+  defp slow(conn, ms) do
+    conn
+    |> put_resp_header("retry-after", to_string(ceil(ms / 1000)))
+    |> json(429, %{message: "You are being rate limited.", retry_after: ms / 1000, global: false})
+  end
+
+  defp error(conn, status, code, message), do: json(conn, status, %{code: code, message: message})
+
+  defp json(conn, status, data),
+    do:
+      conn |> put_resp_content_type("application/json") |> send_resp(status, Jason.encode!(data))
+end

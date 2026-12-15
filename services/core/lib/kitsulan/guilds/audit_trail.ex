@@ -100,6 +100,8 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {MessageCommands, :pin} => :message_pin,
     {MessageCommands, :unpin} => :message_unpin,
     {MessageCommands, :send} => :none,
+    {MessageCommands, :bot_send} => :none,
+    {MessageCommands, :bot_edit} => :none,
     {MessageCommands, :edit} => :none,
     {MessageCommands, :add_reaction} => :none,
     {MessageCommands, :remove_reaction} => :none,

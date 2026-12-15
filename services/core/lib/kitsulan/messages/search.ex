@@ -312,9 +312,14 @@ defmodule Kitsulan.Messages.Search do
   defp author_type(:SEARCH_AUTHOR_TYPE_WEBHOOK),
     do: dynamic([m], not is_nil(m.webhook) or not is_nil(m.crosspost))
 
-  defp author_type(:SEARCH_AUTHOR_TYPE_USER), do: dynamic([m], not is_nil(m.author_id))
-  # Отдельные аккаунты ботов появятся в 5.2.
-  defp author_type(:SEARCH_AUTHOR_TYPE_BOT), do: dynamic(false)
+  defp author_type(:SEARCH_AUTHOR_TYPE_USER),
+    do: dynamic([m], not is_nil(m.author_id) and m.author_id not in subquery(bot_ids()))
+
+  defp author_type(:SEARCH_AUTHOR_TYPE_BOT),
+    do: dynamic([m], not is_nil(m.author_id) and m.author_id in subquery(bot_ids()))
+
+  defp bot_ids,
+    do: from(u in Kitsulan.Identity.User, where: fragment("(? & 2) <> 0", u.flags), select: u.id)
 
   defp ids(_field, [], []), do: dynamic(true)
 

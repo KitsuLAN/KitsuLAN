@@ -60,6 +60,10 @@ http {
     server {
         listen 80;
         listen [::]:80;
+        location ^~ /api/ {
+            access_log off;
+            return 404;
+        }
         location ^~ /webhooks/ {
             access_log off;
             error_log /dev/null;

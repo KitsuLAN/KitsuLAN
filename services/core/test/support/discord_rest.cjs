@@ -1,0 +1,34 @@
+// Р414. Запускается только для временного бота из BotAPITest на loopback.
+const {REST, version} = require('@discordjs/rest');
+const assert = require('node:assert/strict');
+
+async function run() {
+  const [port, guild, channel, bot] = process.argv.slice(2);
+  const api = 'http://127.0.0.1:' + port + '/api';
+  const client = new REST({api, retries: 0}).setToken(process.env.KL_TEST_BOT_TOKEN);
+  const me = await client.get('/users/@me');
+  assert.equal(me.id, bot);
+  assert.equal(me.bot, true);
+  const channels = await client.get('/guilds/' + guild + '/channels');
+  assert.deepEqual(channels.map(c => c.id), [channel]);
+  const path = '/channels/' + channel;
+  assert.equal((await client.get(path)).guild_id, guild);
+  const messages = path + '/messages';
+  const sent = await client.post(messages, {body: {content: 'CI ready'}});
+  assert.equal(sent.author.id, bot);
+  assert.equal(typeof sent.id, 'string');
+  const one = messages + '/' + sent.id;
+  assert.equal((await client.get(one)).content, 'CI ready');
+  const edited = await client.patch(one, {body: {content: 'CI complete'}});
+  assert.equal(edited.content, 'CI complete');
+  const recent = await client.get(messages, {query: new URLSearchParams({limit: '1'})});
+  assert.equal(recent[0].id, sent.id);
+  await client.delete(one);
+  await assert.rejects(client.get(one), e => e.status === 404);
+  console.log('@discordjs/rest ' + version + ' OK');
+}
+
+run().catch(error => {
+  console.error(error.name, error.status, error.code);
+  process.exitCode = 1;
+});
