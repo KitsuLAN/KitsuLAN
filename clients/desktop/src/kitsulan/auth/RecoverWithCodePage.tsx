@@ -92,6 +92,8 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 				deviceName: deviceName(),
 				client: clientInfo(),
 			});
+			setCode('');
+			setPassword('');
 			await AuthenticationCommands.completeLogin({
 				token: await loginToken(api, response.session),
 				userId: (response.user?.userId ?? 0n).toString(),

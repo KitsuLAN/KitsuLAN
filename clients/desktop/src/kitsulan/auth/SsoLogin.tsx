@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import {Code, ConnectError} from '@connectrpc/connect';
 import {loginToken} from '@app/kitsulan/auth/Reactivate';
 import type {LoginSuccessPayload} from '@app/features/auth/state/AuthFlow';
 import {Button} from '@app/features/ui/button/Button';
@@ -102,7 +103,11 @@ export function SsoLogin({base, onSuccess, onBack}: Props) {
 					avatar: user.avatar,
 				},
 			});
-		} catch {
+		} catch (error) {
+			if (error instanceof ConnectError && error.code === Code.Canceled) {
+				if (!pending.current?.signal.aborted) onBack();
+				return;
+			}
 			setError(true);
 		} finally {
 			setBusy(false);
