@@ -72,7 +72,9 @@ defmodule Kitsulan.Messages.Embeds do
     case URI.parse(url) do
       %URI{host: host, userinfo: nil}
       when is_binary(host) and host != "" and byte_size(url) <= @max_url ->
-        [url]
+        # Р397. Карточка GIPHY остаётся ссылкой, без копирования в Kitsunebi.
+        host = host |> String.downcase() |> String.trim_trailing(".")
+        if host == "giphy.com" or String.ends_with?(host, ".giphy.com"), do: [], else: [url]
 
       _ ->
         []

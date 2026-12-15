@@ -152,7 +152,7 @@ function handleReadyInternal(data: ReadyPayload, context: GatewayHandlerContext,
 	});
 	UserPinnedDM.setPinnedDMs(data.pinned_dms ?? []);
 	Relationships.loadRelationships(data.relationships ?? []);
-	FavoriteMemes.loadFavoriteMemes(data.favorite_memes ?? []);
+	void FavoriteMemes.refresh();
 	RtcRegions.setRegions(data.rtc_regions ?? []);
 	Users.handleGatewayReady(accountKey, data.user, {keepRestoredUsers: Initialization.isStale});
 	Users.cacheUsers(data.users ?? []);

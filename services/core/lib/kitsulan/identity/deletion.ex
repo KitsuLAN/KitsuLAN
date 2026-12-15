@@ -152,6 +152,10 @@ defmodule Kitsulan.Identity.Deletion do
   defp tombstone(user) do
     {:ok, {dead, peers}} =
       Repo.transaction(fn ->
+        # Дождаться начатого сохранения и закрыть гонку между очисткой и deleted_at.
+        Repo.query!("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", [user.id])
+        Kitsulan.Messages.SavedMedia.clear!(user.id)
+
         for table <- @personal,
             do: Repo.delete_all(from(r in table, where: field(r, :user_id) == ^user.id))
 

@@ -424,6 +424,8 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			if (self === undefined) return [passkeys];
 			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled)), passkeys];
 		}
+		case 'savedMediaChanged':
+			return [dispatch('SAVED_MEDIA_CHANGED', {})];
 		case 'entranceSoundsChanged':
 			return [dispatch('ENTRANCE_SOUNDS_CHANGED', {})];
 		case 'entranceSoundPlay': {

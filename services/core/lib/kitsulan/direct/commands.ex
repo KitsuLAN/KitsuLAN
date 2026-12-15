@@ -42,9 +42,9 @@ defmodule Kitsulan.Direct.Commands do
 
   # Проверка после права на доставку, до публикации и раскрытия канала.
   # В заметках адресат и автор совпадают. Спойлер не является отметкой 18+.
-  defp check_media(%{user_id: id, peer_id: id}, _attrs), do: :ok
+  def check_media(%{user_id: id, peer_id: id}, _attrs), do: :ok
 
-  defp check_media(%{user_id: from, peer_id: to}, attrs) do
+  def check_media(%{user_id: from, peer_id: to}, attrs) do
     files = Map.get(attrs, :attachments, [])
     embeds = get_in(attrs, [:forward, "embeds"]) || []
 

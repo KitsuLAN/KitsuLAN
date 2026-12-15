@@ -17,6 +17,7 @@ export type FavoriteMemeWire = Readonly<{
 	height: number | null;
 	duration: number | null;
 	is_gifv: boolean;
+	hidden_preview?: boolean;
 	url: string;
 	gif_slug: string | null;
 	gif_provider: string | null;
@@ -39,6 +40,7 @@ export class FavoriteMeme {
 	readonly height: number | null;
 	readonly duration: number | null;
 	readonly isGifv: boolean;
+	readonly hiddenPreview: boolean;
 	readonly url: string;
 	readonly gifSlug: string | null;
 	readonly gifProvider: string | null;
@@ -60,6 +62,7 @@ export class FavoriteMeme {
 		this.height = meme.height;
 		this.duration = meme.duration;
 		this.isGifv = meme.is_gifv;
+		this.hiddenPreview = meme.hidden_preview === true;
 		this.url = meme.url;
 		this.gifSlug = meme.gif_slug;
 		this.gifProvider = meme.gif_provider;
@@ -83,6 +86,7 @@ export class FavoriteMeme {
 			height: this.height,
 			duration: this.duration,
 			is_gifv: this.isGifv,
+			hidden_preview: this.hiddenPreview,
 			url: this.url,
 			gif_slug: this.gifSlug,
 			gif_provider: this.gifProvider,

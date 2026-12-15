@@ -193,7 +193,7 @@ export const MemeGridItem = observer(
 				data-flx="channel.pickers.memes.meme-grid-item.button.click"
 			>
 				{meme.isGifv && <GifIndicator data-flx="channel.pickers.memes.meme-grid-item.gif-indicator" />}
-				<div className={gifStyles.gifMediaContainer} data-flx="channel.pickers.memes.meme-grid-item.div">
+				<div className={clsx(gifStyles.gifMediaContainer, meme.hiddenPreview && styles.hiddenPreview)} data-flx="channel.pickers.memes.meme-grid-item.div">
 					{!isAudio && isVideo && (
 						<div
 							ref={videoContainerRef}

@@ -63,6 +63,7 @@ defmodule Kitsulan.Instance.V1.InstanceLimits do
   field :max_screen_share_bitrate, 11, type: :uint32, json_name: "maxScreenShareBitrate"
   field :max_camera_height, 12, type: :uint32, json_name: "maxCameraHeight"
   field :max_bookmarks, 13, type: :uint32, json_name: "maxBookmarks"
+  field :max_saved_media, 14, type: :uint32, json_name: "maxSavedMedia"
 end
 
 defmodule Kitsulan.Instance.V1.InstanceUser do
@@ -336,6 +337,7 @@ defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsRequest do
   field :icon_blake3, 5, proto3_optional: true, type: :bytes, json_name: "iconBlake3"
   field :background_blake3, 6, proto3_optional: true, type: :bytes, json_name: "backgroundBlake3"
   field :max_bookmarks, 7, proto3_optional: true, type: :uint32, json_name: "maxBookmarks"
+  field :max_saved_media, 8, proto3_optional: true, type: :uint32, json_name: "maxSavedMedia"
 end
 
 defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsResponse do
@@ -348,4 +350,5 @@ defmodule Kitsulan.Instance.V1.UpdateInstanceSettingsResponse do
   field :registration, 2, type: Kitsulan.Instance.V1.RegistrationMode, enum: true
   field :change_log_days, 3, type: :uint32, json_name: "changeLogDays"
   field :max_bookmarks, 4, type: :uint32, json_name: "maxBookmarks"
+  field :max_saved_media, 5, type: :uint32, json_name: "maxSavedMedia"
 end

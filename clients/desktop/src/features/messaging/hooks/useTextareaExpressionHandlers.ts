@@ -6,7 +6,6 @@ import type {GuildSticker} from '@app/features/expressions/models/GuildSticker';
 import * as GifSlugUtils from '@app/features/expressions/utils/GifSlugUtils';
 import {UploadingAttachment} from '@app/features/messaging/models/UploadingAttachment';
 import AttachmentUrlRefresher from '@app/features/messaging/state/AttachmentUrlRefresher';
-import {isApiAttachmentUrl} from '@app/features/messaging/utils/ApiAttachmentUrl';
 import {attachmentUrlMayNeedRefresh} from '@app/features/messaging/utils/AttachmentCdnUrl';
 import {TextareaSegmentManager} from '@app/features/messaging/utils/TextareaSegmentManager';
 import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
@@ -97,9 +96,6 @@ export const useTextareaExpressionHandlers = ({
 				autoSend?: boolean;
 			};
 			if (!meme) return;
-			const insertMemeUrl = async () => {
-				appendText(await AttachmentUrlRefresher.refresh(meme.url));
-			};
 			const providerShareUrl =
 				meme.gifProvider && meme.gifSlug ? GifSlugUtils.buildShareUrl(meme.gifProvider, meme.gifSlug) : null;
 			if (providerShareUrl) {
@@ -108,7 +104,7 @@ export const useTextareaExpressionHandlers = ({
 				} else {
 					appendText(providerShareUrl);
 				}
-			} else if (autoSend || isApiAttachmentUrl(meme.url)) {
+			} else {
 				const uploadingAttachment = UploadingAttachment.fromDescriptor({
 					filename: meme.filename,
 					title: meme.name,
@@ -119,8 +115,6 @@ export const useTextareaExpressionHandlers = ({
 					{content: '', attachments: [uploadingAttachment]},
 					{hasAttachments: false, favoriteMemeId: meme.id},
 				);
-			} else {
-				void insertMemeUrl();
 			}
 		};
 		return ComponentBus.subscribe('FAVORITE_MEME_SELECT', handleFavoriteMemeSelect);

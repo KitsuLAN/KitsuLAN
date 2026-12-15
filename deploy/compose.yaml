@@ -68,6 +68,9 @@ services:
       # адресе (разработка). Ключи — по имени инстанса; по голому IP их нет.
       KITSULAN_ORIGINS: ${KITSULAN_ORIGINS:-}
       # Адрес клиента — из заголовка края, и только от него (Ш7б).
+      KITSULAN_KLIPY_KEY: ${KITSULAN_KLIPY_KEY:-}
+      KITSULAN_GIPHY_PUBLIC_KEY: ${KITSULAN_GIPHY_PUBLIC_KEY:-}
+      KITSULAN_GIF_SOURCES: ${KITSULAN_GIF_SOURCES:-}
       KITSULAN_TRUSTED_PROXIES: edge
       KITSULAN_NODE_ID: "0"
       KITSULAN_STATIC_URL: ${KITSULAN_STATIC_URL:-}

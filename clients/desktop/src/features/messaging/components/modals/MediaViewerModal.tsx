@@ -725,7 +725,6 @@ const MediaViewerModalComponent: FC = observer(() => {
 		);
 	};
 	const downloadHidden = isMediaDownloadHidden(channelId ?? message?.channelId, currentItem.type);
-	// KitsuLAN: своей коллекции медиа у ядра нет (Capabilities.gifsAndMedia, Р350).
 	const canFavoriteCurrentItem =
 		KitsulanCapabilities.gifsAndMedia &&
 		Boolean(channelId) &&

@@ -818,7 +818,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp embed_kind(_), do: :EMBED_KIND_LINK
 
   # Вложение — сведения о файле в Kitsunebi (Ш6а, `Kitsulan.Files`).
-  defp attachment(a) do
+  def attachment(a) do
     %Kitsulan.Message.V1.Attachment{
       blake3: hex_bytes(a["blake3"]),
       size_bytes: a["size"] || 0,

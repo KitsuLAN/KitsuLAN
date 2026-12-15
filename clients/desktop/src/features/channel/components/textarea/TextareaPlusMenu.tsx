@@ -164,7 +164,6 @@ export const TextareaPlusMenu = observer(
 					render={() => (
 						<>
 							<MenuGroup data-flx="channel.textarea.textarea-plus-menu.menu-group--2">
-								{/* KitsuLAN: кнопок GIF, медиа и стикеров нет (Capabilities.gifsAndMedia, expressions). */}
 								{KitsulanCapabilities.gifsAndMedia && (
 								<CheckboxItem
 									checked={showGifButton}

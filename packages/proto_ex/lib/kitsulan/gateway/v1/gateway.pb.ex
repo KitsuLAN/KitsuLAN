@@ -1023,6 +1023,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     json_name: "entranceSoundsChanged",
     oneof: 0
 
+  field :saved_media_changed, 63,
+    type: Kitsulan.Gateway.V1.SavedMediaChanged,
+    json_name: "savedMediaChanged",
+    oneof: 0
+
   field :inbox_changed, 56,
     type: Kitsulan.Gateway.V1.InboxChanged,
     json_name: "inboxChanged",
@@ -2208,6 +2213,13 @@ end
 defmodule Kitsulan.Gateway.V1.EntranceSoundsChanged do
   use Protobuf,
     full_name: "kitsulan.gateway.v1.EntranceSoundsChanged",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Gateway.V1.SavedMediaChanged do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.SavedMediaChanged",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 end

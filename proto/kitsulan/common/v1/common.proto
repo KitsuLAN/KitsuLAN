@@ -257,6 +257,7 @@ enum ErrorReason {
   ERROR_REASON_SENSITIVE_MEDIA_BLOCKED = 110;
   ERROR_REASON_ENTRANCE_SOUND_LIMIT = 111;
   ERROR_REASON_SHARED_THEME_LIMIT = 112;
+  ERROR_REASON_SAVED_MEDIA_LIMIT = 113;
 }
 
 // Что именно ограничено по частоте: клиент блокирует только это.

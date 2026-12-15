@@ -124,6 +124,11 @@ function handleFavoriteMemeCreateFailure(error: unknown): boolean {
 	return true;
 }
 
+export async function listSavedMedia(): Promise<Array<FavoriteMemeWire>> {
+	const response = await http.get<Array<FavoriteMemeWire>>(Endpoints.USER_FAVORITE_MEMES(ME));
+	return response.body;
+}
+
 export async function createFavoriteMeme(i18n: I18n, params: FavoriteMemeFromMessageParams): Promise<void> {
 	const {channelId, messageId} = params;
 	try {

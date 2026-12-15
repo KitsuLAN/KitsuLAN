@@ -221,6 +221,7 @@ const FLUXER_CODE_BY_CODE: Partial<Record<Code, string>> = {
 
 /** Причины ядра со своим кодом у Fluxer: на код клиент Fluxer показывает своё (паритет 2.2). */
 const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
+	[ErrorReason.SAVED_MEDIA_LIMIT]: APIErrorCodes.MAX_FAVORITE_MEMES,
 	[ErrorReason.BOOKMARK_LIMIT]: APIErrorCodes.MAX_BOOKMARKS,
 	[ErrorReason.TIMED_OUT]: APIErrorCodes.COMMUNICATION_DISABLED,
 	[ErrorReason.TEMPORARY_INVITE_REQUIRES_PRESENCE]: APIErrorCodes.TEMPORARY_INVITE_REQUIRES_PRESENCE,

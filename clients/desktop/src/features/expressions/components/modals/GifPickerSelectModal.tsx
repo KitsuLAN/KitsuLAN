@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import * as Modal from '@app/features/app/components/dialogs/Modal';
-import {GifPicker} from '@app/features/channel/components/pickers/gif/GifPicker';
+import {GifPicker} from '@app/features/channel/components/pickers/gif/KitsulanGifPicker';
 import type {Gif} from '@app/features/expressions/commands/GifCommands';
 import styles from '@app/features/expressions/components/modals/GifPickerSelectModal.module.css';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';

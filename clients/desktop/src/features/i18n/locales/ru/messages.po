@@ -41330,3 +41330,24 @@ msgstr "Уменьшите размер CSS до 8 МиБ и повторите 
 
 msgid "You have 100 active theme links. Revoke a link in Themes before creating another one."
 msgstr "У вас 100 действующих ссылок на темы. Перед созданием новой отзовите одну из ссылок в разделе «Темы»."
+
+msgid "GIF source"
+msgstr "Источник GIF"
+
+msgid "My GIFs"
+msgstr "Мои GIF"
+
+msgid "Search GIFs"
+msgstr "Поиск GIF"
+
+msgid "GIF service unavailable. Try again"
+msgstr "Сервис GIF недоступен. Повторить"
+
+msgid "Loading GIFs…"
+msgstr "Загрузка GIF…"
+
+msgid "Save a GIF from a message to find it here."
+msgstr "Сохраните GIF из сообщения, и он появится здесь."
+
+msgid "No GIFs found"
+msgstr "GIF не найдены"

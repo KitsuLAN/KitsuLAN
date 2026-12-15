@@ -8,6 +8,32 @@ defmodule KitsulanWeb.Rpc.FakeKitsunebi do
   plug :match
   plug :dispatch
 
+  get "/catalog/search" do
+    conn = fetch_query_params(conn)
+    ["Bearer private"] = get_req_header(conn, "authorization")
+    %{"q" => "кот", "locale" => "ru_RU", "limit" => "24"} = conn.query_params
+
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(200, Jason.encode!(%{gifs: [%{url: "https://img.example/a.gif", title: "Кот"}]}))
+  end
+
+  get "/v2/featured" do
+    %{"key" => "test-key"} = fetch_query_params(conn).query_params
+
+    item = %{
+      id: "1",
+      media_formats: %{
+        gif: %{url: "https://img.example/b.gif", dims: [160, 120]},
+        tinygif: %{url: "https://img.example/s.gif"}
+      }
+    }
+
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(200, Jason.encode!(%{results: [item]}))
+  end
+
   post "/v1/ns/:ns/blob/:hex/:action" do
     [token] = get_req_header(conn, "kitsunebi-passport")
     claims = verify!(token)
@@ -167,6 +193,193 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
        member: member.session.token,
        member_id: member.user.user_id
      }}
+  end
+
+  test "личная копия остаётся после удаления источника и доступна только владельцу",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("c", 64)
+    {:ok, %{message: m}} = send_with(conn, ctx, [hex])
+
+    save = %M.SaveMediaRequest{
+      channel_id: ctx.channel_id,
+      message_id: m.message_id,
+      source: {:attachment_index, 0},
+      name: " Кот ",
+      tags: ["кот", " кот "]
+    }
+
+    assert {:error, _, _, _} = call(conn, @messages, "SaveMedia", save, token: ctx.stranger)
+    assert {:ok, %{item: item}} = call(conn, @messages, "SaveMedia", save, token: ctx.member)
+    assert item.name == "Кот" and item.tags == ["кот"]
+    assert item.url =~ hex
+    assert {ctx.member_id, 1234} in Files.Holds.top(:user, 10)
+
+    assert {"copy", "kitsulan:saved:#{ctx.member_id}", hex, "kitsulan:guild:#{ctx.guild_id}"} in calls()
+
+    assert {:error, "invalid_argument", _, _} =
+             call(conn, @messages, "SaveMedia", save, token: ctx.member)
+
+    {:ok, _} =
+      call(
+        conn,
+        @messages,
+        "DeleteMessages",
+        %M.DeleteMessagesRequest{channel_id: ctx.channel_id, message_ids: [m.message_id]},
+        token: ctx.owner
+      )
+
+    edit = %M.EditSavedMediaRequest{id: item.id, alt_text: "Описание", replace_tags: true}
+
+    assert {:error, "not_found", _, _} =
+             call(conn, @messages, "EditSavedMedia", edit, token: ctx.owner)
+
+    assert {:ok, %{item: %{tags: [], name: "Кот"}}} =
+             call(conn, @messages, "EditSavedMedia", edit, token: ctx.member)
+
+    send = %M.SendMessageRequest{channel_id: ctx.channel_id, saved_media_id: item.id}
+
+    assert {:error, "not_found", _, _} =
+             call(conn, @messages, "SendMessage", send, token: ctx.owner)
+
+    assert {:ok, %{message: %{attachments: [%{description: "Описание"}]}}} =
+             call(conn, @messages, "SendMessage", send, token: ctx.member)
+
+    assert {:ok, _} =
+             call(
+               conn,
+               "kitsulan.guild.v1.GuildService",
+               "LeaveGuild",
+               %G.LeaveGuildRequest{guild_id: ctx.guild_id}, token: ctx.member)
+
+    assert {:ok, %{items: [%{id: saved_id, url: url}]}} =
+             call(conn, @messages, "ListSavedMedia", %M.ListSavedMediaRequest{},
+               token: ctx.member
+             )
+
+    assert saved_id == item.id
+    assert url =~ hex
+    passport = URI.decode_query(URI.parse(url).query)["passport"]
+    assert claims(passport)["namespace"] == "kitsulan:saved:#{ctx.member_id}"
+    assert claims(passport)["resource"] == "blake3:" <> hex
+
+    assert {:ok, _} =
+             call(conn, @messages, "DeleteSavedMedia", %M.DeleteSavedMediaRequest{id: item.id},
+               token: ctx.member
+             )
+
+    assert {:ok, %{items: []}} =
+             call(conn, @messages, "ListSavedMedia", %M.ListSavedMediaRequest{},
+               token: ctx.member
+             )
+  end
+
+  test "предел коллекции настраивает только администратор", ctx do
+    change = fn token, n ->
+      call(
+        ctx.conn,
+        "kitsulan.instance.v1.InstanceService",
+        "UpdateInstanceSettings",
+        %Inst.UpdateInstanceSettingsRequest{max_saved_media: n},
+        token: token
+      )
+    end
+
+    assert {:error, "permission_denied", _, _} = change.(ctx.member, 1)
+    assert {:error, "invalid_argument", _, _} = change.(ctx.owner, 0)
+    assert {:ok, %{max_saved_media: 1}} = change.(ctx.owner, 1)
+
+    {:ok, %{message: m}} =
+      send_with(ctx.conn, ctx, [String.duplicate("c", 64), String.duplicate("d", 64)])
+
+    save = fn i ->
+      call(
+        ctx.conn,
+        @messages,
+        "SaveMedia",
+        %M.SaveMediaRequest{
+          channel_id: ctx.channel_id,
+          message_id: m.message_id,
+          source: {:attachment_index, i},
+          name: "Кот"
+        },
+        token: ctx.member
+      )
+    end
+
+    assert {:ok, _} = save.(0)
+    assert {:error, _, %{reason: :ERROR_REASON_SAVED_MEDIA_LIMIT}, _} = save.(1)
+    assert {:ok, _} = change.(ctx.owner, 2)
+    assert {:ok, _} = save.(1)
+  end
+
+  test "каталог GIF ищет по тегам, скрывает серверные ключи, фильтрует ссылки", ctx do
+    previous = Application.get_env(:kitsulan, :gif_sources)
+    on_exit(fn -> Application.put_env(:kitsulan, :gif_sources, previous) end)
+
+    items = [
+      %{url: "https://example.org/cat.gif", title: "Кот", tags: ["серый"]},
+      %{url: "javascript:alert()", title: "серый кот"}
+    ]
+
+    config = [
+      %{id: "cats", name: "Коты", format: "catalog", items: items},
+      %{id: "remote", name: "Remote", url: "http://gifbox:8080", key: "secret"}
+    ]
+
+    Application.put_env(:kitsulan, :gif_sources,
+      extra: Jason.encode!(config),
+      giphy: "public",
+      klipy: "private"
+    )
+
+    assert {:ok, %{providers: providers}} =
+             call(ctx.conn, @messages, "ListGifProviders", %M.ListGifProvidersRequest{},
+               token: ctx.member
+             )
+
+    assert Enum.map(providers, &{&1.id, &1.client_key}) == [
+             {"klipy", ""},
+             {"giphy", "public"},
+             {"cats", ""},
+             {"remote", ""}
+           ]
+
+    search = fn id, q ->
+      call(ctx.conn, @messages, "SearchGifs", %M.SearchGifsRequest{provider: id, query: q},
+        token: ctx.member
+      )
+    end
+
+    assert {:ok, %{gifs: [%{title: "Кот", preview: "https://example.org/cat.gif"}]}} =
+             search.("cats", "СЕРЫЙ кот")
+
+    assert {:ok, %{gifs: []}} = search.("cats", "пёс")
+    assert {:error, "invalid_argument", _, _} = search.("giphy", "")
+    assert {:error, "invalid_argument", _, _} = search.("https://example.org", "")
+  end
+
+  test "свой HTTP-источник и совместимый API v2" do
+    previous = Application.get_env(:kitsulan, :gif_sources)
+    on_exit(fn -> Application.put_env(:kitsulan, :gif_sources, previous) end)
+
+    config = [
+      %{id: "mine", name: "Mine", url: Files.url() <> "/catalog", key: "private"},
+      %{
+        id: "compatible",
+        name: "Compatible",
+        format: "tenor",
+        url: Files.url() <> "/v2",
+        key: "test-key"
+      }
+    ]
+
+    Application.put_env(:kitsulan, :gif_sources, extra: Jason.encode!(config))
+
+    assert {:ok, [%{title: "Кот", url: "https://img.example/a.gif"}]} =
+             Kitsulan.Gifs.search("mine", "кот", "ru-RU")
+
+    assert {:ok, [%{id: "1", width: 160, height: 120, preview: "https://img.example/s.gif"}]} =
+             Kitsulan.Gifs.search("compatible", "", "en")
   end
 
   defp claims(passport) do
@@ -814,6 +1027,25 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     )
 
     assert {:error, "permission_denied", _, _} = forward(conn, ctx, ctx.channel_id, copy)
+
+    save = %M.SaveMediaRequest{
+      channel_id: dm,
+      message_id: copy.message_id,
+      source: {:attachment_index, 0},
+      name: "Копия"
+    }
+
+    assert {:ok, %{item: saved}} = call(conn, @messages, "SaveMedia", save, token: ctx.member)
+    assert saved.file.sensitive
+
+    assert {:error, "permission_denied", _, _} =
+             call(
+               conn,
+               @messages,
+               "SendMessage",
+               %M.SendMessageRequest{channel_id: ctx.channel_id, saved_media_id: saved.id},
+               token: ctx.member
+             )
   end
 
   test "a forward has no text of its own; strangers forward nothing; text from 18+ can go to DMs",

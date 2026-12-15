@@ -151,6 +151,7 @@ interface DispatchDataMap {
 	MESSAGE_REACTION_REMOVE_ALL: MessageReactionRemoveAllData;
 	CHANNEL_PINS_UPDATE: ChannelPinsUpdatePayload;
 	ENTRANCE_SOUND_PLAY: EntranceSoundPlayPayload;
+	SAVED_MEDIA_CHANGED: Record<string, never>;
 	ENTRANCE_SOUNDS_CHANGED: Record<string, never>;
 	INSTANCE_BADGES_CHANGED: Record<string, never>;
 	USER_NOTE_UPDATE: UserNoteUpdatePayload;

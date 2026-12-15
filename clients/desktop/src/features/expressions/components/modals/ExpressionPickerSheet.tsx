@@ -4,7 +4,7 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {MobileEmojiPicker} from '@app/features/channel/components/MobileEmojiPicker';
 import {MobileMemesPicker} from '@app/features/channel/components/MobileMemesPicker';
 import {MobileStickersPicker} from '@app/features/channel/components/MobileStickersPicker';
-import {GifPicker} from '@app/features/channel/components/pickers/gif/GifPicker';
+import {GifPicker} from '@app/features/channel/components/pickers/gif/KitsulanGifPicker';
 
 import ExpressionPicker from '@app/features/emoji/state/ExpressionPicker';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
@@ -148,7 +148,6 @@ export const ExpressionPickerSheet = observer(
 					(category) =>
 						visibleTabs.includes(category.type) &&
 						(category.type !== 'gifs' || RuntimeConfig.gifEnabled) &&
-						// KitsuLAN: вкладок GIF, медиа и стикеров нет (Capabilities.gifsAndMedia, expressions).
 						kitsulanPickerTab(category.type),
 				).map((category) => ({
 					type: category.type,

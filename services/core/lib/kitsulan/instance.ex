@@ -42,6 +42,7 @@ defmodule Kitsulan.Instance do
   def limits(settings \\ settings()) do
     Map.merge(@limits, %{
       presence_full_guild_limit: presence_full_guild_limit(),
+      max_saved_media: settings.max_saved_media,
       max_bookmarks: settings.max_bookmarks,
       max_attachment_bytes: settings.max_attachment_bytes,
       large_attachment_bytes: settings.large_attachment_bytes,
@@ -209,6 +210,17 @@ defmodule Kitsulan.Instance do
           do: {:cont, {:ok, [description: description] ++ changes}},
           else:
             {:halt, {:error, Error.invalid("description", "описание инстанса — до 200 символов")}}
+
+      {:max_saved_media, nil}, acc ->
+        {:cont, acc}
+
+      {:max_saved_media, count}, {:ok, changes} ->
+        if count in 1..10_000,
+          do: {:cont, {:ok, [max_saved_media: count] ++ changes}},
+          else:
+            {:halt,
+             {:error,
+              Error.invalid("max_saved_media", "число сохранённых медиа — от 1 до 10 000")}}
 
       {:max_bookmarks, nil}, acc ->
         {:cont, acc}

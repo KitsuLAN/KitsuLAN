@@ -8,6 +8,7 @@ import {handleChannelRecipientAdd} from '@app/features/channel/events/ChannelRec
 import {handleChannelRecipientRemove} from '@app/features/channel/events/ChannelRecipientRemove';
 import {handleChannelUpdate} from '@app/features/channel/events/ChannelUpdate';
 import {handleChannelUpdateBulk} from '@app/features/channel/events/ChannelUpdateBulk';
+import FavoriteMemes from '@app/features/expressions/state/FavoriteMemes';
 import {handleFavoriteMemeCreate} from '@app/features/expressions/events/FavoriteMemeCreate';
 import {handleFavoriteMemeDelete} from '@app/features/expressions/events/FavoriteMemeDelete';
 import {handleFavoriteMemeUpdate} from '@app/features/expressions/events/FavoriteMemeUpdate';
@@ -192,6 +193,7 @@ export function createHandlerRegistry(): GatewayHandlerRegistry {
 	registry.set('STAGE_AUDIENCE_LIST_UPDATE', handleStageAudienceListUpdate as GatewayEventHandler);
 	registry.set('STAGE_VOICE_STATES_SYNC', handleStageVoiceStatesSync as GatewayEventHandler);
 	registry.set('VOICE_JOIN_QUEUED', handleVoiceJoinQueued as GatewayEventHandler);
+	registry.set('SAVED_MEDIA_CHANGED', () => void FavoriteMemes.refresh());
 	registry.set('ENTRANCE_SOUNDS_CHANGED', () => {
 		if (EntranceSoundLibrary.loaded || EntranceSoundLibrary.loading) void EntranceSoundLibrary.load(true);
 	});

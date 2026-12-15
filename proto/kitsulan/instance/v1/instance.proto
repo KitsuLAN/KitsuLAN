@@ -43,6 +43,7 @@ message InstanceLimits {
   uint32 max_screen_share_bitrate = 11;
   uint32 max_camera_height = 12;
   uint32 max_bookmarks = 13;
+  uint32 max_saved_media = 14;
 }
 
 service InstanceService {
@@ -320,6 +321,7 @@ message UpdateInstanceSettingsRequest {
   optional bytes icon_blake3 = 5;
   optional bytes background_blake3 = 6;
   optional uint32 max_bookmarks = 7;
+  optional uint32 max_saved_media = 8;
 }
 
 message UpdateInstanceSettingsResponse {
@@ -327,4 +329,5 @@ message UpdateInstanceSettingsResponse {
   RegistrationMode registration = 2;
   uint32 change_log_days = 3;
   uint32 max_bookmarks = 4;
+  uint32 max_saved_media = 5;
 }

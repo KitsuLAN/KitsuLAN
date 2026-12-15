@@ -198,6 +198,27 @@ defmodule Kitsulan.Files do
     end
   end
 
+  # Один паспорт на один объект, без сетевого обмена ключей для всей коллекции.
+  def saved_url(uid, %{"ns" => ns, "blake3" => hex}) do
+    if base = url() do
+      time = div(now(), 60) * 60
+
+      pass =
+        sign(%{
+          "sub" => Integer.to_string(uid),
+          "namespace" => ns,
+          "action" => "cas:download",
+          "resource" => "blake3:" <> hex,
+          "iat" => time,
+          "exp" => time + @public_ttl
+        })
+
+      "#{blob_url(base, ns)}/#{hex}?passport=#{pass}"
+    else
+      ""
+    end
+  end
+
   defp public_image_with_passport(base, hex) do
     exp = now() + @public_ttl
 

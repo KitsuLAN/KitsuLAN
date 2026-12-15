@@ -4,7 +4,25 @@ import {ResettableStates} from '@app/features/app/state/ResettableStates';
 import {FavoriteMeme, type FavoriteMemeWire} from '@app/features/expressions/models/FavoriteMeme';
 import {makeAutoObservable} from 'mobx';
 
+let revision = 0;
+let renewal: ReturnType<typeof setTimeout> | undefined;
+
 class FavoriteMemes {
+	async refresh(): Promise<void> {
+		const request = ++revision;
+		clearTimeout(renewal);
+		let delay = 45 * 60_000;
+		try {
+			const {listSavedMedia} = await import('@app/features/expressions/commands/FavoriteMemeCommands');
+			if (request !== revision) return;
+			const items = await listSavedMedia();
+			if (request === revision) this.loadFavoriteMemes(items);
+		} catch {
+			delay = 60_000;
+		}
+		if (request === revision) renewal = setTimeout(() => void this.refresh(), delay);
+	}
+
 	memes: ReadonlyArray<FavoriteMeme> = [];
 	fetched: boolean = false;
 
@@ -18,6 +36,8 @@ class FavoriteMemes {
 	}
 
 	reset(): void {
+		revision++;
+		clearTimeout(renewal);
 		this.memes = [];
 		this.fetched = false;
 	}
