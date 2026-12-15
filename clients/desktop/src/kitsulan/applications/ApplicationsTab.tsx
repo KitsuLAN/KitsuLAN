@@ -10,6 +10,7 @@ import type {
 	ListDeveloperApplicationsResponse,
 } from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {BotControls} from './Bots';
 import styles from './ApplicationsTab.module.css';
 
 type Editor = {action: 'create'} | {action: 'rename' | 'delete'; app: DeveloperApplication};
@@ -137,9 +138,17 @@ export function ApplicationsTab() {
 					}}
 				>
 					{editor.action === 'delete' ? (
-						<strong>
+						<div>
 							{t('Удалить приложение', 'Delete application')} «{editor.app.name}»?
-						</strong>
+							{editor.app.bot && (
+								<p>
+									{t(
+										'Бот будет удалён из всех сообществ, токен перестанет работать.',
+										'The bot will be removed from every community and its token revoked.',
+									)}
+								</p>
+							)}
+						</div>
 					) : (
 						<Input
 							label={t('Название приложения', 'Application name')}
@@ -200,6 +209,7 @@ export function ApplicationsTab() {
 							</Button>
 						))}
 					</div>
+					<BotControls app={app} reload={reload} disabled={busy || !!editor} />
 				</article>
 			))}
 		</section>

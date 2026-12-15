@@ -12,6 +12,7 @@ import GuildWebhooksTab from '@app/features/guild/components/modals/guild_tabs/G
 import GuildOverviewTab from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab';
 import type {GuildSettingsTabType} from '@app/features/user/components/settings_utils/GuildSettingsConstants';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {GuildBots} from '@app/kitsulan/applications/Bots';
 import {GuildIncomingWebhooks} from '@app/kitsulan/news/GuildIncomingWebhooks';
 import type React from 'react';
 
@@ -27,6 +28,7 @@ const GUILD_SETTINGS_TAB_COMPONENTS: Record<GuildSettingsTabType, GuildSettingsT
 	emoji: GuildEmojiTab,
 	stickers: GuildStickersTab,
 	vanity_url: GuildVanityURLTab,
+	bots: GuildBots,
 	webhooks: KitsulanCapabilities.incomingWebhooks ? GuildIncomingWebhooks : GuildWebhooksTab,
 	members: EmptyGuildSettingsTab,
 	invites: GuildInvitesTab,

@@ -71,6 +71,19 @@ defmodule Kitsulan.Identity.V1.LinkedVisibility do
   field :LINKED_VISIBILITY_MUTUAL_GUILDS, 3
 end
 
+defmodule Kitsulan.Identity.V1.BotAction do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.identity.v1.BotAction",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :BOT_ACTION_UNSPECIFIED, 0
+  field :BOT_ACTION_CREATE, 1
+  field :BOT_ACTION_ROTATE, 2
+  field :BOT_ACTION_REVOKE, 3
+end
+
 defmodule Kitsulan.Identity.V1.ProfileImageKind do
   @moduledoc """
   Картинки в `kitsulan:instance`: их видит любой человек инстанса.
@@ -254,12 +267,131 @@ defmodule Kitsulan.Identity.V1.Account do
   field :passkey_mfa, 8, type: :bool, json_name: "passkeyMfa"
 end
 
-defmodule Kitsulan.Identity.V1.DeveloperApplication do
+defmodule Kitsulan.Identity.V1.ApplicationBot do
   @moduledoc """
   Вход, восстановление, профиль и устройства. Команды — по HTTP
   (docs/contracts/transport.md).
   """
 
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ApplicationBot",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_id, 1, type: :fixed64, json_name: "applicationId"
+  field :bot_id, 2, type: :fixed64, json_name: "botId"
+  field :name, 3, type: :string
+  field :requests_send, 4, type: :bool, json_name: "requestsSend"
+  field :requests_history, 5, type: :bool, json_name: "requestsHistory"
+end
+
+defmodule Kitsulan.Identity.V1.ManageApplicationBotRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ManageApplicationBotRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_id, 1, type: :fixed64, json_name: "applicationId"
+  field :action, 2, type: Kitsulan.Identity.V1.BotAction, enum: true
+  field :request_send, 3, type: :bool, json_name: "requestSend"
+  field :request_history, 4, type: :bool, json_name: "requestHistory"
+end
+
+defmodule Kitsulan.Identity.V1.ManageApplicationBotResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ManageApplicationBotResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :token, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.GuildBot do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GuildBot",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :bot, 1, type: Kitsulan.Identity.V1.ApplicationBot
+  field :send, 2, type: :bool
+  field :history, 3, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.ListGuildBotsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListGuildBotsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+end
+
+defmodule Kitsulan.Identity.V1.ListGuildBotsResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListGuildBotsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :installations, 1, repeated: true, type: Kitsulan.Identity.V1.GuildBot
+end
+
+defmodule Kitsulan.Identity.V1.PreviewGuildBotRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PreviewGuildBotRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :application_id, 2, type: :fixed64, json_name: "applicationId"
+end
+
+defmodule Kitsulan.Identity.V1.PreviewGuildBotResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PreviewGuildBotResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :bot, 1, type: Kitsulan.Identity.V1.ApplicationBot
+end
+
+defmodule Kitsulan.Identity.V1.InstallGuildBotRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.InstallGuildBotRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :application_id, 2, type: :fixed64, json_name: "applicationId"
+  field :bot_id, 3, type: :fixed64, json_name: "botId"
+  field :send, 4, type: :bool
+  field :history, 5, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.InstallGuildBotResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.InstallGuildBotResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.RemoveGuildBotRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RemoveGuildBotRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :application_id, 2, type: :fixed64, json_name: "applicationId"
+end
+
+defmodule Kitsulan.Identity.V1.RemoveGuildBotResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RemoveGuildBotResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.DeveloperApplication do
   use Protobuf,
     full_name: "kitsulan.identity.v1.DeveloperApplication",
     protoc_gen_elixir_version: "0.17.1",
@@ -267,6 +399,8 @@ defmodule Kitsulan.Identity.V1.DeveloperApplication do
 
   field :application_id, 1, type: :fixed64, json_name: "applicationId"
   field :name, 2, type: :string
+  field :bot, 3, type: Kitsulan.Identity.V1.ApplicationBot
+  field :has_token, 4, type: :bool, json_name: "hasToken"
 end
 
 defmodule Kitsulan.Identity.V1.ListDeveloperApplicationsRequest do

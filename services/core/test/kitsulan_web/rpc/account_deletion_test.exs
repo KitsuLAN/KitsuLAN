@@ -120,7 +120,23 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
     {:ok, _} =
       Kitsulan.Instance.update_settings({:panel, ctx.owner_id}, %{allow_user_applications: true})
 
-    {:ok, _} = Kitsulan.DeveloperApplications.create(ctx.user_id, "CI")
+    {:ok, app} = Kitsulan.DeveloperApplications.create(ctx.user_id, "CI")
+
+    {:ok, token} =
+      Kitsulan.Bots.manage(ctx.user_id, %Id.ManageApplicationBotRequest{
+        action: :BOT_ACTION_CREATE,
+        application_id: app.id
+      })
+
+    {:ok, bot_id} = Kitsulan.Bots.authenticate(token)
+
+    {:ok, :ok} =
+      Kitsulan.Bots.guild(ctx.owner_id, :install, %Id.InstallGuildBotRequest{
+        guild_id: ctx.guild_id,
+        application_id: app.id,
+        bot_id: bot_id
+      })
+
     {:ok, theme} = Kitsulan.SharedThemes.publish(ctx.user_id, ":root { color: red }")
     :ok = Kitsulan.Identity.UserNotes.set(ctx.user_id, ctx.owner_id, "заметка")
     _ = say(conn, ctx.user, ctx.public, "прощайте")
@@ -133,6 +149,9 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
 
     assert Deletion.finalize_due() == 1
     assert Kitsulan.DeveloperApplications.metadata(ctx.user_id) == []
+    assert :error = Kitsulan.Bots.authenticate(token)
+    assert Repo.get!(User, bot_id).deleted_at
+    refute Repo.exists?(from b in "guild_bots", where: b.application_id == ^app.id)
     assert Kitsulan.SharedThemes.fetch(theme.code, "GET") == nil
     assert Kitsulan.Identity.UserNotes.list(ctx.user_id) == []
 

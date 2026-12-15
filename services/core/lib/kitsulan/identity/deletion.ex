@@ -163,6 +163,15 @@ defmodule Kitsulan.Identity.Deletion do
         Repo.query!("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", [user.id])
         Kitsulan.Messages.SavedMedia.clear!(user.id)
 
+        Kitsulan.Bots.retire!(
+          Repo.all(
+            from a in "developer_applications",
+              where: a.user_id == ^user.id,
+              select: a.id,
+              lock: "FOR UPDATE"
+          )
+        )
+
         for table <- @personal,
             do: Repo.delete_all(from(r in table, where: field(r, :user_id) == ^user.id))
 

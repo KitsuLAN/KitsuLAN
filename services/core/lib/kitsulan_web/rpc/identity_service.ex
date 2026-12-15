@@ -24,6 +24,12 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "RecoverWithCode", V1.RecoverWithCodeRequest, V1.RecoverWithCodeResponse, auth: :none
   rpc "Logout", V1.LogoutRequest, V1.LogoutResponse
 
+  rpc "ManageApplicationBot", V1.ManageApplicationBotRequest, V1.ManageApplicationBotResponse
+  rpc "ListGuildBots", V1.ListGuildBotsRequest, V1.ListGuildBotsResponse
+  rpc "PreviewGuildBot", V1.PreviewGuildBotRequest, V1.PreviewGuildBotResponse
+  rpc "InstallGuildBot", V1.InstallGuildBotRequest, V1.InstallGuildBotResponse
+  rpc "RemoveGuildBot", V1.RemoveGuildBotRequest, V1.RemoveGuildBotResponse
+
   rpc "ListDeveloperApplications",
       V1.ListDeveloperApplicationsRequest,
       V1.ListDeveloperApplicationsResponse
@@ -282,12 +288,57 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     {:ok, %V1.LogoutResponse{}}
   end
 
+  def manage_application_bot(request, context) do
+    with {:ok, token} <- Kitsulan.Bots.manage(context.user.id, request),
+         do: {:ok, %V1.ManageApplicationBotResponse{token: token}}
+  end
+
+  def list_guild_bots(request, context) do
+    with {:ok, rows} <- Kitsulan.Bots.guild(context.user.id, :list, request) do
+      installations =
+        Enum.map(rows, fn row ->
+          %V1.GuildBot{
+            bot: struct!(V1.ApplicationBot, row.bot),
+            send: row.send,
+            history: row.history
+          }
+        end)
+
+      {:ok, %V1.ListGuildBotsResponse{installations: installations}}
+    end
+  end
+
+  def preview_guild_bot(request, context) do
+    with {:ok, bot} <- Kitsulan.Bots.guild(context.user.id, :preview, request),
+         do: {:ok, %V1.PreviewGuildBotResponse{bot: struct!(V1.ApplicationBot, bot)}}
+  end
+
+  def install_guild_bot(request, context) do
+    with {:ok, :ok} <- Kitsulan.Bots.guild(context.user.id, :install, request),
+         do: {:ok, %V1.InstallGuildBotResponse{}}
+  end
+
+  def remove_guild_bot(request, context) do
+    with {:ok, :ok} <- Kitsulan.Bots.guild(context.user.id, :remove, request),
+         do: {:ok, %V1.RemoveGuildBotResponse{}}
+  end
+
   def list_developer_applications(_, context) do
+    bots = Kitsulan.Bots.owned(context.user.id)
     data = Kitsulan.DeveloperApplications.list(context.user)
 
     {:ok,
      %V1.ListDeveloperApplicationsResponse{
-       applications: Enum.map(data.items, &application/1),
+       applications:
+         Enum.map(data.items, fn item ->
+           case bots[item.id] do
+             nil ->
+               application(item)
+
+             {bot, active} ->
+               %{application(item) | bot: struct!(V1.ApplicationBot, bot), has_token: active}
+           end
+         end),
        can_create: data.allowed and length(data.items) < data.limit,
        limit: data.limit
      }}

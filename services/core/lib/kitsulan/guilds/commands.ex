@@ -168,6 +168,7 @@ defmodule Kitsulan.Guilds.Commands do
       # Свой адрес (Р364) освобождается сразу: его может занять другое сообщество.
       Repo.transaction(fn ->
         Kitsulan.Guilds.Visit.clear(state.guild.id)
+        Repo.delete_all(from i in "guild_bots", where: i.guild_id == ^state.guild.id)
         Repo.delete_all(from i in Invite, where: i.guild_id == ^state.guild.id and i.vanity)
 
         state.guild
