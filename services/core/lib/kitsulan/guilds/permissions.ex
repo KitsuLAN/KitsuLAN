@@ -68,7 +68,8 @@ defmodule Kitsulan.Guilds.Permissions do
     moderate_members: 34,
     # Журнал действий (паритет 2.1, Р363).
     view_audit_log: 35,
-    change_profile: 36
+    change_profile: 36,
+    use_entrance_sounds: 37
   }
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)
@@ -117,7 +118,8 @@ defmodule Kitsulan.Guilds.Permissions do
     send_messages_in_threads: {:seeded, :send_messages, "Р360"},
     moderate_members: {:admin, "Р362"},
     view_audit_log: {:admin, "Р363"},
-    change_profile: {:seeded, :everyone, "Р392"}
+    change_profile: {:seeded, :everyone, "Р392"},
+    use_entrance_sounds: {:seeded, :everyone, "Р395"}
   }
 
   @doc """
@@ -134,14 +136,14 @@ defmodule Kitsulan.Guilds.Permissions do
   # Р36: открытая @everyone, как в Discord; с Ш4в — и реакции (Р75); с Ш7 — голосовая
   # активность, камера и показ экрана (Р256); с Р360 — ветки, как у Fluxer.
   @default_everyone ~w(view_channel read_history send_messages attach_files create_invite
-                       change_nickname change_profile connect speak add_reactions use_vad video stream
+                       change_nickname change_profile connect speak use_entrance_sounds add_reactions use_vad video stream
                        create_public_threads create_private_threads send_messages_in_threads)a
 
   # Тайм-аут снимает права общаться, как у Fluxer: писать, реакции, файлы, закрепы, ветки (и модерацию
   # веток), публикации, свой ник, голос. Видеть канал и читать историю — можно.
   @timeout_masked ~w(send_messages send_messages_in_threads create_public_threads create_private_threads
                      manage_threads add_reactions attach_files pin_messages mention_everyone change_nickname change_profile
-                     connect speak video stream use_vad publish_files share_torrents)a
+                     connect speak use_entrance_sounds video stream use_vad publish_files share_torrents)a
 
   @owner_rank 1_000_000_000
 

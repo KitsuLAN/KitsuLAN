@@ -67,7 +67,6 @@ export interface RoomEventDependencies {
 		applyAllLocalAudioPreferences: (room: Room | null) => void;
 		disableCamera: () => Promise<void>;
 		ensureMicrophone: (room: Room, channelId: string) => Promise<void>;
-		playEntranceSound: () => Promise<void>;
 		resetStreamTracking: () => void;
 	};
 	mediaState: {
@@ -345,7 +344,6 @@ export function bindRoomEvents(
 			} else if (!suppressSelfJoinSound) {
 				void playSelfJoinChimeOnce(connectionId || null, 'livekit-room');
 			}
-			await dependencies.media.playEntranceSound();
 			if (guildId && channelId) {
 				dependencies.permissions.syncWithPermissionState(guildId, channelId, room);
 			}

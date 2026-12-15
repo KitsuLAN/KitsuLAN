@@ -41282,3 +41282,12 @@ msgstr "Не удалось загрузить профиль. Выберите 
 
 msgid "Could not save your note. Please try again."
 msgstr "Не удалось сохранить заметку. Попробуйте ещё раз."
+
+msgid "Play entrance sounds"
+msgstr "Воспроизводить звуки входа"
+
+msgid "Allows members to play their personal sound when joining a voice channel."
+msgstr "Позволяет участникам воспроизводить свой звук при входе в голосовой канал."
+
+msgid "Entrance sound name"
+msgstr "Название звука входа"

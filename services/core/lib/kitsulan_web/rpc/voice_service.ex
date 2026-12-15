@@ -1,6 +1,6 @@
 defmodule KitsulanWeb.Rpc.VoiceService do
   @moduledoc """
-  Вызовы `kitsulan.voice.v1.VoiceService`: превью показа экрана (Ш7г) и журнал зашифрованного
+  Вызовы `kitsulan.voice.v1.VoiceService`: превью показа экрана (Ш7г), персональные звуки входа (Р395) и журнал зашифрованного
   звонка (Ш7д, `Kitsulan.Voice.E2E`).
   """
 
@@ -15,6 +15,50 @@ defmodule KitsulanWeb.Rpc.VoiceService do
   rpc "GetCallChain", V1.GetCallChainRequest, V1.GetCallChainResponse
   rpc "ApplyCallBlock", V1.ApplyCallBlockRequest, V1.ApplyCallBlockResponse
   rpc "SendCallBroadcast", V1.SendCallBroadcastRequest, V1.SendCallBroadcastResponse
+
+  rpc "ListEntranceSounds", V1.ListEntranceSoundsRequest, V1.ListEntranceSoundsResponse
+  rpc "UploadEntranceSound", V1.UploadEntranceSoundRequest, V1.UploadEntranceSoundResponse
+  rpc "RenameEntranceSound", V1.RenameEntranceSoundRequest, V1.RenameEntranceSoundResponse
+  rpc "DeleteEntranceSound", V1.DeleteEntranceSoundRequest, V1.DeleteEntranceSoundResponse
+  rpc "SelectEntranceSound", V1.SelectEntranceSoundRequest, V1.SelectEntranceSoundResponse
+  rpc "GetEntranceAudio", V1.GetEntranceAudioRequest, V1.GetEntranceAudioResponse
+
+  alias Kitsulan.Voice.EntranceSounds
+
+  def list_entrance_sounds(_, ctx) do
+    {sounds, selections} = EntranceSounds.list(ctx.user.id)
+
+    {:ok,
+     %V1.ListEntranceSoundsResponse{
+       sounds: Enum.map(sounds, &struct!(V1.EntranceSound, &1)),
+       selections: Enum.map(selections, &struct!(V1.EntranceSelection, &1))
+     }}
+  end
+
+  def upload_entrance_sound(r, ctx) do
+    with {:ok, sound} <- EntranceSounds.upload(ctx.user.id, r.name, r.wav),
+         do: {:ok, %V1.UploadEntranceSoundResponse{sound: struct!(V1.EntranceSound, sound)}}
+  end
+
+  def rename_entrance_sound(r, ctx) do
+    with {:ok, sound} <- EntranceSounds.rename(ctx.user.id, r.sound_id, r.name),
+         do: {:ok, %V1.RenameEntranceSoundResponse{sound: struct!(V1.EntranceSound, sound)}}
+  end
+
+  def delete_entrance_sound(r, ctx) do
+    with {:ok, _} <- EntranceSounds.delete(ctx.user.id, r.sound_id),
+         do: {:ok, %V1.DeleteEntranceSoundResponse{}}
+  end
+
+  def select_entrance_sound(r, ctx) do
+    with {:ok, _} <- EntranceSounds.choose(ctx.user.id, r.scope_id, r.sound_id),
+         do: {:ok, %V1.SelectEntranceSoundResponse{}}
+  end
+
+  def get_entrance_audio(r, ctx) do
+    with {:ok, wav} <- EntranceSounds.audio(ctx.user.id, r.sound_id, r.ticket),
+         do: {:ok, %V1.GetEntranceAudioResponse{wav: wav}}
+  end
 
   def put_stream_preview(%V1.PutStreamPreviewRequest{} = r, ctx) do
     with :ok <- Limits.check(:stream_preview, ctx.remote_ip, Integer.to_string(ctx.user.id)),

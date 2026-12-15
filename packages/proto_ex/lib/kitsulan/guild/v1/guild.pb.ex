@@ -52,6 +52,7 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_MODERATE_MEMBERS, 34
   field :PERMISSION_VIEW_AUDIT_LOG, 35
   field :PERMISSION_CHANGE_PROFILE, 36
+  field :PERMISSION_USE_ENTRANCE_SOUNDS, 37
 end
 
 defmodule Kitsulan.Guild.V1.VerificationLevel do

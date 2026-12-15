@@ -131,6 +131,7 @@ defmodule Kitsulan.Common.V1.ErrorReason do
   field :ERROR_REASON_VOICE_CONNECTION_REPLACED, 108
   field :ERROR_REASON_BOOKMARK_LIMIT, 109
   field :ERROR_REASON_SENSITIVE_MEDIA_BLOCKED, 110
+  field :ERROR_REASON_ENTRANCE_SOUND_LIMIT, 111
 end
 
 defmodule Kitsulan.Common.V1.RateLimitScope do

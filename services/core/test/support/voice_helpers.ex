@@ -122,6 +122,14 @@ defmodule KitsulanWeb.VoiceHelpers do
   end
 
   @doc "Поля токена LiveKit (JWT)."
+  def entrance_wav(ms) do
+    size = ms * 16
+
+    <<"RIFF", size + 36::little-32, "WAVEfmt ", 16::little-32, 1::little-16, 1::little-16,
+      8000::little-32, 16000::little-32, 2::little-16, 16::little-16, "data", size::little-32,
+      0::size(size)-unit(8)>>
+  end
+
   def claims(token) do
     [_, payload, _] = String.split(token, ".")
     payload |> Base.url_decode64!(padding: false) |> Jason.decode!()

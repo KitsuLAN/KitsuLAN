@@ -170,7 +170,8 @@ defmodule Kitsulan.Error do
     :vanity_code_taken,
     :second_factor_required,
     # Журнал зашифрованного звонка (Р368)
-    :voice_connection_replaced
+    :voice_connection_replaced,
+    :entrance_sound_limit
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

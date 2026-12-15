@@ -573,6 +573,8 @@ message Event {
     VisitEvent visit_event = 55;
     UserNote user_note_updated = 59;
     InstanceBadgesChanged instance_badges_changed = 60;
+    EntranceSoundPlay entrance_sound_play = 61;
+    EntranceSoundsChanged entrance_sounds_changed = 62;
     InboxChanged inbox_changed = 56;
     DirectPinsUpdated direct_pins_updated = 57;
     kitsulan.relationship.v1.Friendship friendship_updated = 58; // UNSPECIFIED при удалении.
@@ -1282,3 +1284,16 @@ message NewLogin {
   // подтверждения.
   fixed64 approved_by_device_id = 5;
 }
+
+// Одноразовое событие участникам комнаты, без повтора при Resume.
+message EntranceSoundPlay {
+  fixed64 user_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 guild_id = 3;
+  fixed64 sound_id = 4;
+  string hash = 5;
+  uint32 duration_ms = 6;
+  string ticket = 7;
+}
+
+message EntranceSoundsChanged {}

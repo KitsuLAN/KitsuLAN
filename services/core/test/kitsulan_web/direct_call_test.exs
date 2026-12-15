@@ -99,6 +99,17 @@ defmodule KitsulanWeb.DirectCallTest do
 
   # --- Тесты ---
 
+  test "для личного звонка берётся свой звук", ctx do
+    {:ok, global} = Voice.EntranceSounds.upload(ctx.owner_id, "global", entrance_wav(120))
+    {:ok, dm} = Voice.EntranceSounds.upload(ctx.owner_id, "dm", entrance_wav(150))
+    {:ok, _} = Voice.EntranceSounds.choose(ctx.owner_id, "global", global.id)
+    {:ok, _} = Voice.EntranceSounds.choose(ctx.owner_id, "dms", dm.id)
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    {owner, _} = enter(owner, ctx, ctx.port, ctx.owner)
+    {_, event} = next_ephemeral(owner, :entrance_sound_play)
+    assert {event.guild_id, event.channel_id, event.sound_id} == {0, ctx.dm, dm.id}
+  end
+
   test "вызов, вход второго, звонок в Synced, конец", %{conn: conn, port: port} = ctx do
     {owner, _, _} = sync(port, ctx.owner)
     {fox, _, _} = sync(port, ctx.user)

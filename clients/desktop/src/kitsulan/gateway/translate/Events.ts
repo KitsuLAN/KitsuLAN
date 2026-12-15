@@ -424,6 +424,21 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			if (self === undefined) return [passkeys];
 			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled)), passkeys];
 		}
+		case 'entranceSoundsChanged':
+			return [dispatch('ENTRANCE_SOUNDS_CHANGED', {})];
+		case 'entranceSoundPlay': {
+			const sound = kind.value;
+			return [dispatch('ENTRANCE_SOUND_PLAY', {
+				...guildIdOrNothing(sound.guildId),
+				channel_id: id(sound.channelId),
+				user_id: id(sound.userId),
+				sound_id: id(sound.soundId),
+				hash: sound.hash,
+				duration_ms: sound.durationMs,
+				content_type: 'audio/wav',
+				url: `/users/@me/entrance-audio/${id(sound.soundId)}?ticket=${encodeURIComponent(sound.ticket)}`,
+			})];
+		}
 		case 'instanceBadgesChanged':
 			return [dispatch('INSTANCE_BADGES_CHANGED', {})];
 		case 'userNoteUpdated':
