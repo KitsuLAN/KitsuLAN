@@ -479,14 +479,19 @@ defmodule Kitsulan.Guilds.Permissions do
 
   @doc "Посетителю доступны лишь просмотр и история по @everyone, без обхода администратором."
   def visitor?(state, channel) do
+    rights = everyone_in_channel(state, channel)
+    has?(rights, :view_channel) and has?(rights, :read_history)
+  end
+
+  @doc "Права @everyone с учётом переопределений канала или родительской категории."
+  def everyone_in_channel(state, channel) do
     rule =
       Enum.find(
         effective_overwrites(state, channel),
         &(&1.target == :role and &1.target_id == state.guild.id)
       )
 
-    rights = overwrite(State.everyone(state).permissions, rule && {rule.deny, rule.allow})
-    has?(rights, :view_channel) and has?(rights, :read_history)
+    overwrite(State.everyone(state).permissions, rule && {rule.deny, rule.allow})
   end
 
   defp effective_overwrites(_state, %{overwrites: [_ | _] = own}), do: own

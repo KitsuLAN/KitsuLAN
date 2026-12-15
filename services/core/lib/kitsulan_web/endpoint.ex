@@ -49,6 +49,7 @@ defmodule KitsulanWeb.Endpoint do
   # Настоящий адрес клиента за краем (Ш7б) — до всего, что смотрит на адрес.
   plug KitsulanWeb.ClientAddress
   plug Plug.RequestId
+  plug KitsulanWeb.BotAPI
   plug KitsulanWeb.IncomingWebhook
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
   # Запросы с другого адреса — веб-клиент и Tauri (Р60).

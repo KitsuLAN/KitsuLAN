@@ -48,6 +48,42 @@ defmodule Kitsulan.Messages.Commands do
     end
   end
 
+  # Р414. Вызов только из BotAPI после проверки установки и прав канала.
+  # Текст без уведомлений, файлов, ссылок на другие сообщения и прав участника.
+  def bot_send(state, actor, channel_id, text) do
+    with :ok <- slowmode(state, actor, channel_id),
+         {:ok, content} <- Store.check_content(text, actor) do
+      candidate = Kitsulan.Snowflake.next_id()
+
+      case Repo.query!("SELECT * FROM post_bot_message($1,$2,$3,$4)", [
+             channel_id,
+             candidate,
+             content,
+             actor
+           ]).rows do
+        [] ->
+          {:error, Error.new(:permission_denied, "У бота нет доступа")}
+
+        [[id, pts]] ->
+          if id != candidate, do: Kitsulan.Snowflake.advance_past(id)
+          {:ok, message} = Store.fetch(channel_id, id)
+
+          {:ok, message, remember_sent(state, actor, channel_id),
+           [{:message_created, message, pts, people(state, [message])}]}
+      end
+    end
+  end
+
+  def bot_edit(state, actor, message, text) do
+    with {:ok, content} <- Store.check_content(text, actor),
+         {:ok, state} <- NewsCommands.count_edit(state, message) do
+      {updated, pts} = Store.update!(message, content, System.system_time(:millisecond))
+      updated = Store.with_reactors(updated)
+      if message.published_at, do: Delivery.kick()
+      {:ok, updated, state, [{:message_updated, updated, pts, people(state, [updated])}]}
+    end
+  end
+
   # --- Медленный режим (Р44) ---
 
   defp slowmode(state, actor, channel_id) do
