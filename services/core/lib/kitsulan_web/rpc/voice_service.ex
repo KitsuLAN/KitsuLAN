@@ -10,6 +10,7 @@ defmodule KitsulanWeb.Rpc.VoiceService do
   alias Kitsulan.Voice.V1, as: V1
   alias KitsulanWeb.Rpc.Limits
 
+  rpc "Broadcast", V1.BroadcastRequest, V1.BroadcastResponse, limit: :none
   rpc "UpdateStage", V1.UpdateStageRequest, V1.UpdateStageResponse
   rpc "PutStreamPreview", V1.PutStreamPreviewRequest, V1.PutStreamPreviewResponse
   rpc "GetStreamPreview", V1.GetStreamPreviewRequest, V1.GetStreamPreviewResponse
@@ -25,6 +26,27 @@ defmodule KitsulanWeb.Rpc.VoiceService do
   rpc "GetEntranceAudio", V1.GetEntranceAudioRequest, V1.GetEntranceAudioResponse
 
   alias Kitsulan.Voice.EntranceSounds
+
+  def broadcast(r, ctx) do
+    check =
+      case r.action do
+        :BROADCAST_ACTION_VIEW ->
+          Limits.check(:broadcast_view, ctx.remote_ip, Integer.to_string(ctx.user.id))
+
+        :BROADCAST_ACTION_POST ->
+          Limits.command(:messages, ctx.user.id)
+
+        _ ->
+          Limits.command(:changes, ctx.user.id)
+      end
+
+    with :ok <- check,
+         do:
+           Kitsulan.Guilds.Server.run(
+             r.guild_id,
+             {Kitsulan.Guilds.Broadcast, :run, [ctx.user.id, r]}
+           )
+  end
 
   def update_stage(r, ctx) do
     with {:ok, result} <-

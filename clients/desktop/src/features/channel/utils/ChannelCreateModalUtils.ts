@@ -107,6 +107,12 @@ const CHANNEL_TYPE_OPTIONS: ReadonlyArray<{value: number; name: MessageDescripto
 	{value: ChannelTypes.GUILD_LINK, name: LINK_TYPE_DESCRIPTOR, desc: LINK_TYPE_DESC_DESCRIPTOR},
 ];
 
+const BROADCAST_TYPE_OPTION = {
+	value: ChannelTypes.GUILD_BROADCAST,
+	name: msg`Stream channel`,
+	desc: msg`One host, viewers and a temporary chat without avatars`,
+};
+
 const STAGE_TYPE_OPTION = {
 	value: ChannelTypes.GUILD_STAGE_VOICE,
 	name: STAGE_TYPE_DESCRIPTOR,
@@ -118,7 +124,7 @@ export function getChannelTypeOptions(
 	{forums = false, stages = false}: {forums?: boolean; stages?: boolean} = {},
 ): Array<ChannelTypeOption> {
 	const source = stages
-		? [...CHANNEL_TYPE_OPTIONS.slice(0, 2), STAGE_TYPE_OPTION, ...CHANNEL_TYPE_OPTIONS.slice(2)]
+		? [...CHANNEL_TYPE_OPTIONS.slice(0, 2), STAGE_TYPE_OPTION, BROADCAST_TYPE_OPTION, ...CHANNEL_TYPE_OPTIONS.slice(2)]
 		: CHANNEL_TYPE_OPTIONS;
 	const kinds = source.filter(
 		(option) =>
@@ -126,7 +132,7 @@ export function getChannelTypeOptions(
 			(option.value === ChannelTypes.GUILD_RELEASES && currentPublicFiles()) ||
 			(option.value === ChannelTypes.GUILD_ANNOUNCEMENT && KitsulanCapabilities.newsChannels) ||
 			(option.value === ChannelTypes.GUILD_LINK && KitsulanCapabilities.linkChannels) ||
-			(option.value === ChannelTypes.GUILD_STAGE_VOICE && KitsulanCapabilities.extraChannelTypes),
+			((option.value === ChannelTypes.GUILD_STAGE_VOICE || option.value === ChannelTypes.GUILD_BROADCAST) && KitsulanCapabilities.extraChannelTypes),
 	);
 	const options = kinds.map((option) => ({
 		value: option.value,
@@ -158,7 +164,7 @@ export function buildPrivateChannelOverwrites(
 
 function defaultBitrateForType(channelType: number): number | null {
 	if (channelType === ChannelTypes.GUILD_VOICE) return VOICE_CHANNEL_BITRATE_DEFAULT;
-	if (channelType === ChannelTypes.GUILD_STAGE_VOICE) return STAGE_LIMITS.DEFAULT_BITRATE;
+	if (channelType === ChannelTypes.GUILD_STAGE_VOICE || channelType === ChannelTypes.GUILD_BROADCAST) return STAGE_LIMITS.DEFAULT_BITRATE;
 	return null;
 }
 
@@ -205,7 +211,7 @@ export async function duplicateChannel(
 	const channel = await ChannelCommands.create(guildId, {
 		name: data.name,
 		url: sourceChannel.type === ChannelTypes.GUILD_LINK ? sourceChannel.url : null,
-		type: sourceChannel.type,
+		type: sourceChannel.isBroadcast() ? ChannelTypes.GUILD_BROADCAST : sourceChannel.type,
 		parent_id: sourceChannel.parentId,
 		bitrate: isGuildVoiceLikeChannelType(sourceChannel.type) ? sourceChannel.bitrate : null,
 		user_limit: isGuildVoiceLikeChannelType(sourceChannel.type) ? sourceChannel.userLimit : null,

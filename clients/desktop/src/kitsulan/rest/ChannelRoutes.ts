@@ -37,6 +37,7 @@ const bodyOf = (request: BridgeRequest): Body => (request.body ?? {}) as Body;
 
 const KINDS: Readonly<Record<number, ChannelKind>> = {
 	[ChannelTypes.GUILD_TEXT]: ChannelKind.TEXT,
+	[ChannelTypes.GUILD_BROADCAST]: ChannelKind.BROADCAST,
 	[ChannelTypes.GUILD_STAGE_VOICE]: ChannelKind.STAGE,
 	[ChannelTypes.GUILD_VOICE]: ChannelKind.VOICE,
 	[ChannelTypes.GUILD_CATEGORY]: ChannelKind.CATEGORY,
@@ -332,7 +333,7 @@ function voiceNodeOf(request: BridgeRequest, kind: ChannelKind, body: Body, curr
 	if (value !== null && typeof value !== 'string') throw invalidField(request, 'rtc_region');
 	const voiceNode = value === null || value === '' ? 0n : snowflake(value);
 	if (voiceNode === current) return {};
-	if (kind !== ChannelKind.VOICE && kind !== ChannelKind.STAGE) throw notSupported(request, 'регион не голосового канала');
+	if (kind !== ChannelKind.VOICE && kind !== ChannelKind.STAGE && kind !== ChannelKind.BROADCAST) throw notSupported(request, 'регион не голосового канала');
 	return {voiceNode};
 }
 
@@ -356,7 +357,7 @@ function voiceLimitsOf(
 	body: Body,
 	current?: {bitrate: number; userLimit: number; voiceConnectionLimit: number},
 ): {bitrate?: number; userLimit?: number; voiceConnectionLimit?: number} {
-	if (kind !== ChannelKind.VOICE && kind !== ChannelKind.STAGE) return {};
+	if (kind !== ChannelKind.VOICE && kind !== ChannelKind.STAGE && kind !== ChannelKind.BROADCAST) return {};
 	const number = (field: string): number | undefined => {
 		const value = body[field];
 		if (value === undefined || value === null) return undefined;
@@ -365,7 +366,7 @@ function voiceLimitsOf(
 	};
 	const bitrate = number('bitrate');
 	const userLimit = number('user_limit');
-	const voiceConnectionLimit = kind === ChannelKind.STAGE ? undefined : number('voice_connection_limit');
+	const voiceConnectionLimit = kind === ChannelKind.STAGE || kind === ChannelKind.BROADCAST ? undefined : number('voice_connection_limit');
 	return {
 		...(bitrate !== undefined && bitrate !== current?.bitrate && {bitrate}),
 		...(userLimit !== undefined && userLimit !== current?.userLimit && {userLimit}),

@@ -19,7 +19,7 @@ defmodule Kitsulan.Guilds.Voice do
   @behaviour Kitsulan.Voice.Place
 
   alias Kitsulan.Error
-  alias Kitsulan.Guilds.{Permissions, Snapshot, Stage, State}
+  alias Kitsulan.Guilds.{Broadcast, Permissions, Snapshot, Stage, State}
   alias Kitsulan.Voice.Connections
 
   @type reject :: Kitsulan.Voice.reject()
@@ -92,6 +92,9 @@ defmodule Kitsulan.Guilds.Voice do
       end
     end
   end
+
+  defp check_stage_move(_state, %{kind: :broadcast}, _, _),
+    do: {:error, Error.invalid("channel_id", "на стрим входят самостоятельно")}
 
   defp check_stage_move(state, %{kind: :stage, id: id}, user, targets) do
     others =
@@ -168,7 +171,11 @@ defmodule Kitsulan.Guilds.Voice do
   def enter(state, user_id, channel_id) do
     with {:ok, channel} <- voice_channel(state, channel_id),
          mask = Permissions.in_channel(state, user_id, channel.id),
-         :ok <- if(may_enter?(mask), do: :ok, else: {:error, :permission_denied}) do
+         :ok <-
+           if(may_enter?(mask) and not Broadcast.excluded?(state, channel_id, user_id),
+             do: :ok,
+             else: {:error, :permission_denied}
+           ) do
       room_left(state, channel, user_id, mask)
     end
   end
@@ -177,7 +184,7 @@ defmodule Kitsulan.Guilds.Voice do
   @impl Kitsulan.Voice.Place
   def connection_limit(state, channel_id) do
     case state.channels[channel_id] do
-      %{kind: :stage} -> 1
+      %{kind: kind} when kind in [:stage, :broadcast] -> 1
       %{voice_connection_limit: limit} when is_integer(limit) and limit > 0 -> limit
       _ -> Kitsulan.Guilds.Channel.default_voice_connection_limit()
     end
@@ -186,6 +193,7 @@ defmodule Kitsulan.Guilds.Voice do
   @impl Kitsulan.Voice.Place
   def admits?(state, user_id, channel_id) do
     match?({:ok, _}, voice_channel(state, channel_id)) and
+      not Broadcast.excluded?(state, channel_id, user_id) and
       may_enter?(Permissions.in_channel(state, user_id, channel_id))
   end
 
@@ -193,7 +201,7 @@ defmodule Kitsulan.Guilds.Voice do
   @impl Kitsulan.Voice.Place
   def grant(state, user_id, channel_id, id) do
     listener =
-      match?(%{kind: :stage}, state.channels[channel_id]) and
+      match?(%{kind: kind} when kind in [:stage, :broadcast], state.channels[channel_id]) and
         Stage.role(state, channel_id, id) != {:speaker, 0}
 
     mask = Permissions.in_channel(state, user_id, channel_id)
@@ -210,14 +218,21 @@ defmodule Kitsulan.Guilds.Voice do
           if Permissions.has?(mask, :stream), do: [:screen_share, :screen_share_audio], else: []
       end
 
-    %{sources: sources, subscribe: not deaf}
+    if Broadcast.channel?(state, channel_id) do
+      %{sources: sources, subscribe: not deaf, data: not listener}
+    else
+      %{sources: sources, subscribe: not deaf}
+    end
   end
 
   @impl Kitsulan.Voice.Place
   def view(state, conn) do
     member = state.members[conn.user_id]
     mask = Permissions.in_channel(state, conn.user_id, conn.channel_id)
-    stage_channel = match?(%{kind: :stage}, state.channels[conn.channel_id])
+
+    stage_channel =
+      match?(%{kind: kind} when kind in [:stage, :broadcast], state.channels[conn.channel_id])
+
     stage = state.voice.stages[conn.channel_id]
     {role, stamp} = Stage.role(state, conn.channel_id, conn.connection_id)
 
@@ -281,7 +296,7 @@ defmodule Kitsulan.Guilds.Voice do
 
   defp voice_channel(state, channel_id) do
     case state.channels[channel_id] do
-      %{kind: kind} = channel when kind in [:voice, :stage] -> {:ok, channel}
+      %{kind: kind} = channel when kind in [:voice, :stage, :broadcast] -> {:ok, channel}
       _ -> {:error, :permission_denied}
     end
   end

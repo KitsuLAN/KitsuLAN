@@ -522,6 +522,7 @@ defmodule KitsulanWeb.Admin.Text do
     channel_text: "текстовый",
     channel_voice: "голосовой",
     channel_stage: "трибуна",
+    channel_broadcast: "стрим",
     channel_forum: "форум",
     channel_media: "медиаканал",
     channel_news: "новостной",

@@ -138,16 +138,33 @@ defmodule Kitsulan.Guilds.Stage do
 
   def role(state, channel, id) do
     case state.voice.stages[channel] do
-      nil -> {:listener, 0}
-      stage -> Map.get(stage.roles, id, {:listener, 0})
+      %{host: host} ->
+        case state.voice.by_id[id] do
+          %{user_id: ^host, channel_id: ^channel, confirmed: true} -> {:speaker, 0}
+          _ -> {:listener, 0}
+        end
+
+      nil ->
+        {:listener, 0}
+
+      stage ->
+        Map.get(stage.roles, id, {:listener, 0})
     end
   end
 
   def prune(%{voice: %{stages: stages}} = state) when map_size(stages) == 0, do: state
 
   def prune(state) do
+    {streams, stages} =
+      Enum.split_with(state.voice.stages, fn {_, stage} -> Map.has_key?(stage, :host) end)
+
+    state =
+      Enum.reduce(streams, state, fn {id, room}, acc ->
+        Kitsulan.Guilds.Broadcast.sync(acc, id, room)
+      end)
+
     stages =
-      for {channel, stage} <- state.voice.stages,
+      for {channel, stage} <- stages,
           ids =
             for(
               c <- Connections.all(state),
@@ -167,6 +184,9 @@ defmodule Kitsulan.Guilds.Stage do
         {channel, %{stage | roles: roles}}
       end
 
-    put_in(state.voice.stages, stages)
+    put_in(
+      state.voice.stages,
+      Map.merge(Map.take(state.voice.stages, Enum.map(streams, &elem(&1, 0))), stages)
+    )
   end
 end

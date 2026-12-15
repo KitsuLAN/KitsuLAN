@@ -41231,3 +41231,21 @@ msgstr "Manage stage"
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
 msgid "Allows members to start and end stages, edit topics and manage speakers."
 msgstr "Allows members to start and end stages, edit topics and manage speakers."
+
+msgid "Stream channel"
+msgstr "Stream channel"
+
+msgid "One host, viewers and a temporary chat without avatars"
+msgstr "One host, viewers and a temporary chat without avatars"
+
+msgid "Host a stream"
+msgstr "Host a stream"
+
+msgid "Moderate streams"
+msgstr "Moderate streams"
+
+msgid "Start a stream and appoint moderators for this stream."
+msgstr "Start a stream and appoint moderators for this stream."
+
+msgid "Exclude viewers, save chat messages and end streams."
+msgstr "Exclude viewers, save chat messages and end streams."

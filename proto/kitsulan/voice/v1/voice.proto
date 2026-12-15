@@ -31,7 +31,64 @@ message UpdateStageResponse {
   string topic = 2;
 }
 
+// Временное состояние эфира не входит в историю сообщений или снимки клиента.
+enum BroadcastAction {
+  BROADCAST_ACTION_UNSPECIFIED = 0;
+  BROADCAST_ACTION_VIEW = 1;
+  BROADCAST_ACTION_START = 2;
+  BROADCAST_ACTION_END = 3;
+  BROADCAST_ACTION_JOIN_CHAT = 4;
+  BROADCAST_ACTION_POST = 5;
+  BROADCAST_ACTION_KEEP = 6;
+  BROADCAST_ACTION_EXCLUDE = 7;
+  BROADCAST_ACTION_APPOINT = 8;
+  BROADCAST_ACTION_DISMISS = 9;
+}
+
+message BroadcastRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  BroadcastAction action = 3;
+  fixed64 broadcast_id = 4;
+  string text = 5;
+  fixed64 message_id = 6;
+  fixed64 user_id = 7;
+  fixed64 revision = 8;
+}
+
+message BroadcastLine {
+  fixed64 id = 1;
+  string author = 2;
+  string text = 3;
+  int64 sent_ms = 4;
+  bool saved = 5;
+  fixed64 user_id = 6;
+}
+
+message BroadcastViewer {
+  fixed64 user_id = 1;
+  string name = 2;
+  bool appointed = 3;
+  bool moderator = 4;
+}
+
+message BroadcastResponse {
+  fixed64 broadcast_id = 1;
+  string topic = 2;
+  fixed64 host_id = 3;
+  int64 return_by_ms = 4;
+  bool joined_chat = 5;
+  repeated BroadcastLine lines = 6;
+  fixed64 revision = 7;
+  bool unchanged = 8;
+  bool moderator = 9;
+  repeated BroadcastViewer viewers = 10;
+  // Если задано, добавляем новые строки и удаляем строки до указанной.
+  fixed64 append_from_id = 11;
+}
+
 service VoiceService {
+  rpc Broadcast(BroadcastRequest) returns (BroadcastResponse);
   rpc UpdateStage(UpdateStageRequest) returns (UpdateStageResponse);
   rpc ListEntranceSounds(ListEntranceSoundsRequest) returns (ListEntranceSoundsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;

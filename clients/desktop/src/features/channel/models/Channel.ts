@@ -55,6 +55,7 @@ interface ChannelRecordOptions {
 }
 
 export interface ThreadChannelFields {
+	readonly kitsulan_broadcast?: boolean;
 	readonly flags?: number;
 	readonly thread_metadata?: ThreadMetadataResponse;
 	readonly applied_tags?: ReadonlyArray<string>;
@@ -76,6 +77,7 @@ export interface ChannelWire extends WireChannel, ThreadChannelFields {
 }
 
 const THREAD_FIELD_KEYS: ReadonlyArray<keyof ThreadChannelFields> = [
+	'kitsulan_broadcast',
 	'flags',
 	'thread_metadata',
 	'applied_tags',
@@ -230,6 +232,10 @@ export class Channel {
 
 	isVoice(): boolean {
 		return this.type === ChannelTypes.GUILD_VOICE;
+	}
+
+	isBroadcast(): boolean {
+		return this.threadFields?.kitsulan_broadcast === true;
 	}
 
 	isStage(): boolean {

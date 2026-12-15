@@ -447,13 +447,13 @@ defmodule Kitsulan.Guilds.Commands do
       error = Channel.thread_defaults_error(thread_archive, thread_slowmode) ->
         {:error, error}
 
-      (user_limit != 0 or bitrate != 0) and attrs.kind not in [:voice, :stage] ->
+      (user_limit != 0 or bitrate != 0) and attrs.kind not in [:voice, :stage, :broadcast] ->
         {:error, Error.invalid("user_limit", "предел и битрейт — только у голосового канала")}
 
       e2ee and attrs.kind != :voice ->
         {:error, Error.invalid("e2ee", "шифрование звонка — только у голосового канала")}
 
-      voice_node != 0 and attrs.kind not in [:voice, :stage] ->
+      voice_node != 0 and attrs.kind not in [:voice, :stage, :broadcast] ->
         {:error, Error.invalid("voice_node", "узел звонков — только у голосового канала")}
 
       connection_limit != 0 and attrs.kind != :voice ->
@@ -1763,7 +1763,18 @@ defmodule Kitsulan.Guilds.Commands do
   end
 
   defp check_kind(kind)
-       when kind in [:text, :voice, :category, :releases, :news, :forum, :media, :link, :stage],
+       when kind in [
+              :text,
+              :voice,
+              :category,
+              :releases,
+              :news,
+              :forum,
+              :media,
+              :link,
+              :stage,
+              :broadcast
+            ],
        do: :ok
 
   defp check_kind(_kind), do: {:error, Error.invalid("kind", "неизвестный вид канала")}
@@ -2001,6 +2012,7 @@ defmodule Kitsulan.Guilds.Commands do
 
   defp channel_kind_name(:text), do: "текстовый"
   defp channel_kind_name(:news), do: "новостной"
+  defp channel_kind_name(:broadcast), do: "стрим"
   defp channel_kind_name(:stage), do: "трибуна"
   defp channel_kind_name(:voice), do: "голосовой"
 
@@ -2076,7 +2088,7 @@ defmodule Kitsulan.Guilds.Commands do
       # Медленный режим — у текстового и чата голосового (Р353); ноль («выключен») клиент шлёт и с другими
       # каналами.
       {:slowmode_ms, 0}, {:ok, changes}
-      when channel.kind not in [:text, :news, :voice, :stage, :forum, :media] ->
+      when channel.kind not in [:text, :news, :voice, :stage, :broadcast, :forum, :media] ->
         {:cont, {:ok, changes}}
 
       {:slowmode_ms, ms}, {:ok, changes} ->
@@ -2095,7 +2107,7 @@ defmodule Kitsulan.Guilds.Commands do
         limits = %{user_limit: 0, bitrate: 0} |> Map.put(key, value)
 
         cond do
-          channel.kind not in [:voice, :stage] ->
+          channel.kind not in [:voice, :stage, :broadcast] ->
             {:halt,
              {:error,
               Error.invalid(to_string(key), "предел и битрейт — только у голосового канала")}}
@@ -2121,11 +2133,11 @@ defmodule Kitsulan.Guilds.Commands do
 
       # Узел звонков (Р341): идущий звонок доживает на прежнем узле. Ноль («Автоматически») клиент
       # шлёт и с другими каналами.
-      {:voice_node, 0}, {:ok, changes} when channel.kind not in [:voice, :stage] ->
+      {:voice_node, 0}, {:ok, changes} when channel.kind not in [:voice, :stage, :broadcast] ->
         {:cont, {:ok, changes}}
 
       {:voice_node, node_id}, {:ok, changes} ->
-        if channel.kind in [:voice, :stage],
+        if channel.kind in [:voice, :stage, :broadcast],
           do: {:cont, {:ok, [voice_node_id: node_id] ++ changes}},
           else:
             {:halt,

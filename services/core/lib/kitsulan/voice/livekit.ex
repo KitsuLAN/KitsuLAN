@@ -29,6 +29,7 @@ defmodule Kitsulan.Voice.LiveKit do
 
   @typedoc "Права участника в комнате: что публиковать и слушать (Р128, Р256)."
   @type grant :: %{
+          optional(:data) => boolean(),
           sources: [:microphone | :camera | :screen_share | :screen_share_audio],
           subscribe: boolean()
         }
@@ -103,7 +104,7 @@ defmodule Kitsulan.Voice.LiveKit do
     %{
       "canPublish" => grant.sources != [],
       "canSubscribe" => grant.subscribe,
-      "canPublishData" => true,
+      "canPublishData" => Map.get(grant, :data, true),
       "canPublishSources" => Enum.map(grant.sources, &Atom.to_string/1)
     }
   end
@@ -112,7 +113,7 @@ defmodule Kitsulan.Voice.LiveKit do
     %{
       "canPublish" => grant.sources != [],
       "canSubscribe" => grant.subscribe,
-      "canPublishData" => true,
+      "canPublishData" => Map.get(grant, :data, true),
       "canUpdateMetadata" => false,
       "canPublishSources" => Enum.map(grant.sources, &(&1 |> Atom.to_string() |> String.upcase()))
     }

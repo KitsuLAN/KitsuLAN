@@ -48,6 +48,23 @@ defmodule Kitsulan.Messages.Commands do
     end
   end
 
+  # Р422. Модератор публикует цитату от своего имени без повторных уведомлений.
+  def keep_broadcast_line(state, actor, channel_id, text) do
+    with :ok <- require_channel(state, actor, channel_id, [:view_channel, :send_messages]),
+         :ok <- Verification.check(state, actor),
+         :ok <- slowmode(state, actor, channel_id),
+         {:ok, content} <- Store.check_content(text, actor) do
+      sent =
+        Store.send!(
+          %{channel_id: channel_id, author_id: actor, content: content, nonce: 0},
+          state.guild.id
+        )
+
+      events = [{:message_created, sent.message, sent.pts, people(state, [sent.message])}]
+      {:ok, remember_sent(state, actor, channel_id), events}
+    end
+  end
+
   # Р414. Вызов только из BotAPI после проверки установки и прав канала.
   # Текст без уведомлений, файлов, ссылок на другие сообщения и прав участника.
   def bot_send(state, actor, channel_id, text) do

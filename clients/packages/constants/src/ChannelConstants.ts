@@ -16,6 +16,7 @@ export const ChannelTypes = {
 	GUILD_FORUM: 15,
 	GUILD_MEDIA: 16,
 	// KitsuLAN: релизы сообщества (Р307) — сообщения-версии с публичными файлами.
+	GUILD_BROADCAST: 996,
 	GUILD_RELEASES: 997,
 	GUILD_LINK: 998,
 	DM_PERSONAL_NOTES: 999,
@@ -31,7 +32,7 @@ export const GUILD_TEXT_BASED_CHANNEL_TYPES = new Set<number>([
 	ChannelTypes.GUILD_RELEASES,
 	ChannelTypes.GUILD_STAGE_VOICE,
 ]);
-const GUILD_VOICE_LIKE_CHANNEL_TYPES = new Set<number>([ChannelTypes.GUILD_VOICE, ChannelTypes.GUILD_STAGE_VOICE]);
+const GUILD_VOICE_LIKE_CHANNEL_TYPES = new Set<number>([ChannelTypes.GUILD_VOICE, ChannelTypes.GUILD_STAGE_VOICE, ChannelTypes.GUILD_BROADCAST]);
 export function isGuildVoiceLikeChannelType(type: number): boolean {
 	return GUILD_VOICE_LIKE_CHANNEL_TYPES.has(type);
 }
@@ -243,6 +244,8 @@ export const Permissions = {
 	CHANGE_PROFILE: 1n << 58n,
 	USE_ENTRANCE_SOUNDS: 1n << 59n,
 	MANAGE_STAGE: 1n << 60n,
+	HOST_BROADCAST: 1n << 61n,
+	MODERATE_BROADCAST: 1n << 62n,
 } as const;
 export const PermissionsDescriptions: Record<keyof typeof Permissions, string> = {
 	CREATE_INSTANT_INVITE: 'Allows creation of instant invites',
@@ -277,6 +280,8 @@ export const PermissionsDescriptions: Record<keyof typeof Permissions, string> =
 	MANAGE_ROLES: 'Allows management and editing of roles',
 	MANAGE_WEBHOOKS: 'Allows management and editing of webhooks',
 	MANAGE_EXPRESSIONS: 'Allows management of guild expressions',
+	HOST_BROADCAST: 'Allows hosting a live stream',
+	MODERATE_BROADCAST: 'Allows moderating a live stream',
 	MANAGE_STAGE: 'Allows managing stages and speakers',
 	REQUEST_TO_SPEAK: 'Allows requesting to speak in stage channels',
 	USE_EXTERNAL_STICKERS: 'Allows using stickers from other guilds',

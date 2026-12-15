@@ -425,7 +425,7 @@ function generateChannelVoicePermissionSpec(i18n: I18n): PermissionSpec {
 	};
 }
 
-function generateChannelStagePermissionSpec(i18n: I18n): PermissionSpec {
+function generateChannelStagePermissionSpec(i18n: I18n, broadcast: boolean): PermissionSpec {
 	return {
 		title: formatPermissionCategoryLabel(i18n, 'stage'),
 		permissions: [
@@ -433,8 +433,8 @@ function generateChannelStagePermissionSpec(i18n: I18n): PermissionSpec {
 			makePermissionEntry(i18n, Permissions.STREAM, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.SPEAK, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.VIDEO, {scope: 'channel'}),
-			makePermissionEntry(i18n, Permissions.MANAGE_STAGE, {scope: 'channel'}),
-			makePermissionEntry(i18n, Permissions.REQUEST_TO_SPEAK, {scope: 'channel'}),
+			makePermissionEntry(i18n, broadcast ? Permissions.HOST_BROADCAST : Permissions.MANAGE_STAGE, {scope: 'channel'}),
+			makePermissionEntry(i18n, broadcast ? Permissions.MODERATE_BROADCAST : Permissions.REQUEST_TO_SPEAK, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.MUTE_MEMBERS, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.MOVE_MEMBERS, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.UPDATE_RTC_REGION, {scope: 'channel'}),
@@ -445,7 +445,12 @@ function generateChannelStagePermissionSpec(i18n: I18n): PermissionSpec {
 function generateStageRequestPermissionSpec(i18n: I18n, scope: PermissionScope): PermissionSpec {
 	return {
 		title: formatPermissionCategoryLabel(i18n, 'stage'),
-		permissions: [makePermissionEntry(i18n, Permissions.MANAGE_STAGE, {scope}), makePermissionEntry(i18n, Permissions.REQUEST_TO_SPEAK, {scope})],
+		permissions: [
+			makePermissionEntry(i18n, Permissions.HOST_BROADCAST, {scope}),
+			makePermissionEntry(i18n, Permissions.MODERATE_BROADCAST, {scope}),
+			makePermissionEntry(i18n, Permissions.MANAGE_STAGE, {scope}),
+			makePermissionEntry(i18n, Permissions.REQUEST_TO_SPEAK, {scope}),
+		],
 	};
 }
 
@@ -520,12 +525,12 @@ function generateForumPermissionSpec(i18n: I18n): PermissionSpec {
 export function generateChannelPermissionSpecs(
 	i18n: I18n,
 	channelType: number,
-	{threads = false, stages = false}: {threads?: boolean; stages?: boolean} = {},
+	{threads = false, stages = false, broadcast = false}: {threads?: boolean; stages?: boolean; broadcast?: boolean} = {},
 ): Array<PermissionSpec> {
 	const specs = [generateChannelAccessPermissionSpec(i18n), generateChannelGeneralPermissionSpec(i18n)];
 	if (channelType === ChannelTypes.GUILD_STAGE_VOICE) {
 		specs.push(generateChannelTextPermissionSpec(i18n));
-		specs.push(generateChannelStagePermissionSpec(i18n));
+		specs.push(generateChannelStagePermissionSpec(i18n, broadcast));
 		return specs;
 	}
 	if (threads && THREAD_ONLY_CHANNEL_TYPES.has(channelType)) {
