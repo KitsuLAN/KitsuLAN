@@ -12,19 +12,21 @@ defmodule KitsulanWeb.IncomingWebhook do
 
     with "POST" <- conn.method,
          :ok <- RateLimit.allow({:hook_ip, conn.remote_ip}, 120, 60_000, 20),
-         {:ok, hash, field} <- path(rest),
+         {:ok, hash, format} <- path(rest),
          {:ok, thread, wait} <- query(conn.query_string),
          {:ok, key} <- key(get_req_header(conn, "idempotency-key")),
          [mime] <- get_req_header(conn, "content-type"),
          {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(mime),
-         {:ok, body, conn} <- read_body(conn, length: 32_768, read_length: 32_768),
+         {:ok, body, conn} <- read_body(conn, length: limit(format), read_length: limit(format)),
          false <- String.contains?(body, <<0>>),
          {:ok, object} when is_map(object) <- Jason.decode(body),
-         content when is_binary(content) <- object[field],
-         false <- String.contains?(content, <<0>>),
-         {:ok, result} <- Webhooks.execute(hash, thread, content, key) do
+         {:ok, content, delivery} <- parse(conn, format, object),
+         {:ok, result} <- Webhooks.execute(hash, thread, content, delivery || key) do
       cond do
-        field == "text" ->
+        result == :ignored ->
+          send_resp(conn, 204, "")
+
+        format == "text" ->
           send_resp(conn, 200, "ok")
 
         wait ->
@@ -62,7 +64,26 @@ defmodule KitsulanWeb.IncomingWebhook do
   defp path(["klw_" <> <<_::binary-size(43)>> = token, "slack"]),
     do: {:ok, Secret.hash(token), "text"}
 
+  defp path(["klw_" <> <<_::binary-size(43)>> = token, provider])
+       when provider in ["github", "gitlab", "forgejo", "gitea"],
+       do: {:ok, Secret.hash(token), provider}
+
   defp path(_), do: :unknown
+
+  defp limit(field) when field in ["content", "text"], do: 32_768
+  defp limit(_), do: 262_144
+
+  defp parse(_, field, object) when field in ["content", "text"] do
+    case object[field] do
+      value when is_binary(value) ->
+        if String.contains?(value, <<0>>), do: :invalid, else: {:ok, value, nil}
+
+      _ ->
+        :invalid
+    end
+  end
+
+  defp parse(conn, provider, object), do: KitsulanWeb.GitWebhook.parse(conn, provider, object)
 
   defp key([]), do: {:ok, nil}
   defp key([value]) when byte_size(value) in 1..128, do: {:ok, value}
