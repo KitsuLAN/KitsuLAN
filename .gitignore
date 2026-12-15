@@ -15,3 +15,6 @@ deploy/pre-update/
 *.secret
 secret.yaml
 
+
+# Сборки веб-клиента по ревизиям (deploy/install.sh).
+deploy/web/

@@ -1,7 +1,7 @@
 # Край KitsuLAN (Ш7б, docs/REVIEW_voice.md § 12): Angie на 80 и 443 — HTTPS, HTTP/3, TURN/TLS по SNI; в
 # Kubernetes — маршрутизатор без TLS за Ingress (Р344). Режим и конфиг выбирает `kitsulan-edge` при запуске.
 ARG ANGIE_VERSION=1.12.6
-FROM docker.angie.software/angie:${ANGIE_VERSION}-minimal
+FROM docker.angie.software/angie:${ANGIE_VERSION}-minimal@sha256:e6a619bb94270bd5467303d2455d3873926287fa01935aa0e62bfc9ebd1862d4
 ARG ANGIE_VERSION
 
 # openssl — свой сертификат без домена (Р255). Модуль brotli — готовые копии `.br` веб-клиента

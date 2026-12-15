@@ -6,17 +6,21 @@
 
 Идёт переработка — план и решения в `docs/REWORK_PLAN.md`.
 
-### Требования
-* Docker и Docker Compose
-* Для разработки ядра — Elixir 1.20, OTP 29
+### Сервер с веб-клиентом
 
-### Инстанс одной командой
+На отдельной Linux-машине нужны Git, Docker Engine с BuildKit, Buildx и Compose v2.
+Из чистого checkout выбранной ревизии запустите
+
 ```bash
-deploy/build.sh
-docker compose -f deploy/compose.yaml up -d
-curl http://localhost:4000/health
+deploy/install.sh
 ```
-Код первоначальной настройки инстанса — в логе ядра.
+
+Скрипт спросит имя сервера и IP для голоса, создаст `deploy/.env`, соберёт
+сервер и веб-клиент, запустит Compose и проверит готовность. Сохраните
+`deploy/.env` вне сервера. Для обновлений используйте `deploy/update.sh`.
+
+[Установка, DNS, порты и создание администратора](deploy/README.md) ·
+[Подготовка закрытой альфы](docs/ALPHA_PLAN.md)
 
 ### Ядро локально
 Postgres — из `deploy/compose.dev.yaml`:

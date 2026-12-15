@@ -1,6 +1,6 @@
 # KitsuLAN — инстанс одной командой (docs/REWORK_PLAN.md).
 #
-#   KITSULAN_HOST=chat.example.org docker compose -f deploy/compose.yaml up -d --build
+#   deploy/install.sh chat.example.org 203.0.113.10
 #   curl https://chat.example.org/health
 #
 # Вход — край `edge` (Angie, Ш7б): HTTPS на 443 и HTTP/3, сертификат по KITSULAN_HOST — имя в DNS:
@@ -119,7 +119,7 @@ services:
 
   kitsunebi:
     build:
-      context: ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#main}
+      context: &kitsunebi-source ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#4974a1c6efae5f0ac3e471a69f3df9ccfd4cc11d}
       # Версия сборки для статистики узла в панели (Р299): считает deploy/build.sh.
       args:
         KITSUNEBI_COMMIT: ${KITSUNEBI_COMMIT:-unknown}
@@ -155,7 +155,7 @@ services:
   # (Р244): к нему подключаются раздающие за NAT.
   kitsunebi-peer:
     build:
-      context: ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#main}
+      context: *kitsunebi-source
       dockerfile: peer/Dockerfile
     environment:
       # Новый случайный токен при каждом запуске (Р306): его знает только узел.
@@ -175,7 +175,7 @@ services:
   # краем. TURN/TLS на 443 — если задан `KITSULAN_TURN_HOST` (Р146). Ключ создаёт ядро — LiveKit ждёт
   # его, перезапускаясь.
   livekit:
-    image: livekit/livekit-server:v1.13.11
+    image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
     entrypoint: ["/bin/sh", "/etc/kitsulan/livekit-start.sh"]
     environment:
       KITSULAN_VOICE_NODE_IP: ${KITSULAN_VOICE_NODE_IP:-127.0.0.1}
@@ -187,9 +187,9 @@ services:
       - livekit-keys:/keys:ro
     ports:
       - "127.0.0.1:${KITSULAN_LIVEKIT_PORT:-7880}:7880"
-      - "7881:7881/tcp"
-      - "7882:7882/udp"
-      - "3478:3478/udp"
+      - "${KITSULAN_ICE_TCP_PORT:-7881}:7881/tcp"
+      - "${KITSULAN_ICE_UDP_PORT:-7882}:7882/udp"
+      - "${KITSULAN_TURN_UDP_PORT:-3478}:3478/udp"
     depends_on:
       - core
     restart: unless-stopped

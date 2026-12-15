@@ -6,18 +6,18 @@
 # его в пустой том, задаёт пароль и создаёт базу. Сервер — uid 70, как в образе Alpine: прежние тома
 # открываются без chown.
 
-FROM rust:1.99.1-slim-trixie AS launcher
+FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS launcher
 WORKDIR /src
 COPY launcher/ .
 RUN cargo test --release --locked && cargo build --release --locked && strip target/release/kitsulan-postgres
 
 # Пакет pg_search под архитектуру сборки, с проверкой sha256 (релиз ParadeDB v0.26.8).
-FROM postgres:18.7-trixie AS pg-amd64
+FROM postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 AS pg-amd64
 ADD --checksum=sha256:fce8ac061d08360bf67dc5203c22db4b8f2bd8ef26547fc2fcf5d284ec4b837b \
     https://github.com/paradedb/paradedb/releases/download/v0.26.8/postgresql-18-pg-search_0.26.8-1PARADEDB-trixie_amd64.deb \
     /tmp/pg_search.deb
 
-FROM postgres:18.7-trixie AS pg-arm64
+FROM postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 AS pg-arm64
 ADD --checksum=sha256:0717222215358824697fa9bb292758ea15999e3100b67a31a0bd206e78aee9a8 \
     https://github.com/paradedb/paradedb/releases/download/v0.26.8/postgresql-18-pg-search_0.26.8-1PARADEDB-trixie_arm64.deb \
     /tmp/pg_search.deb
@@ -33,7 +33,7 @@ RUN apt-get update \
 COPY rootfs.sh /rootfs.sh
 RUN sh /rootfs.sh /rootfs
 
-FROM gcr.io/distroless/cc-debian13:nonroot
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=pg /rootfs/ /
 COPY --from=pg --chown=70:70 /rootfs-owned/ /
 COPY --from=launcher /src/target/release/kitsulan-postgres /usr/local/bin/kitsulan-postgres

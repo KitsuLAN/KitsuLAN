@@ -29,11 +29,11 @@ ARG ELIXIR_VERSION=1.20.5
 ARG OTP_VERSION=29.1.2
 ARG DEBIAN_VERSION=trixie-20261123-slim
 
-ARG BUILDER_IMAGE="docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}"
-ARG RUNNER_IMAGE="docker.io/debian:${DEBIAN_VERSION}"
+ARG BUILDER_IMAGE="docker.io/hexpm/elixir:${ELIXIR_VERSION}-erlang-${OTP_VERSION}-debian-${DEBIAN_VERSION}@sha256:eed78763a32f23b30c53ac45f3a8f21a63f7d87924be14e1fdbff6f295b7f327"
+ARG RUNNER_IMAGE="docker.io/debian:${DEBIAN_VERSION}@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
 # Rust для NIF журнала звонков (Ш7д, Р325) и ключа инстанса (Р366): версия — как в
 # clients/rust-toolchain.toml, Debian — та же, что у сборщика.
-ARG RUST_IMAGE="docker.io/rust:1.98.1-slim-trixie"
+ARG RUST_IMAGE="docker.io/rust:1.98.1-slim-trixie@sha256:4cd829461bd5c4d511c32e269da9cb8929223b666519d8004e35fc8d1d771ab7"
 
 FROM ${RUST_IMAGE} AS rust
 

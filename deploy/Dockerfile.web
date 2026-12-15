@@ -1,0 +1,23 @@
+FROM node:26.8.1-trixie-slim@sha256:c0753125a3789977aefe869cbebccf70e3cfd7ea84ca48547458f02e4f1d7146 AS node
+FROM rust:1.98.1-slim-trixie@sha256:4cd829461bd5c4d511c32e269da9cb8929223b666519d8004e35fc8d1d771ab7 AS build
+COPY --from=node /usr/local/ /usr/local/
+RUN apt-get update && apt-get install -y --no-install-recommends clang llvm pkg-config libssl-dev git make g++ python3 \
+    && rustup target add wasm32-unknown-unknown \
+    && npm install -g pnpm@11.27.0
+RUN cargo install wasm-bindgen-cli --version 0.2.128 --locked
+WORKDIR /src/clients
+COPY clients/ ./
+COPY packages/proto-ts/ ../packages/proto-ts/
+COPY proto/ ../proto/
+ENV CI=true NODE_OPTIONS=--max-old-space-size=4096
+RUN pnpm install --frozen-lockfile
+ARG CLIENT_BUILD
+COPY services/core/priv/static/emoji/ ../services/core/priv/static/emoji/
+RUN --mount=type=cache,target=/src/clients/target \
+    --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    KITSULAN_CLIENT_BUILD="$CLIENT_BUILD" pnpm build && \
+    find desktop/dist -type f -name '*.map' -delete
+
+FROM scratch
+COPY --from=build /src/clients/desktop/dist/ /

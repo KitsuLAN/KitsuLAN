@@ -69,7 +69,7 @@ else
   host=${1:-}
   [ -n "$host" ] || host=$(ask KITSULAN_HOST "Имя сервера в DNS, публичный IP или адрес в своей сети" "")
   case "$host" in
-    "" | *" "* | */* | *:*)
+    "" | *[!a-zA-Z0-9._-]*)
       echo "setup.sh: KITSULAN_HOST — имя или адрес без схемы и порта, получено: '$host'" >&2
       exit 1
       ;;
