@@ -4,8 +4,9 @@
 #   KITSULAN_EDGE_ROLE      core (по умолчанию) — край сервера KitsuLAN; voice-node — край голосового
 #                           узла друга (Р341, deploy/voice-node): всё — к LiveKit, конфиг voice-node.conf.in
 #   KITSULAN_HOST           имя или адрес сервера (по умолчанию localhost)
-#   KITSULAN_TLS            auto (по умолчанию) | acme | acme-ip | self | off — без TLS, маршрутизатор за
+#   KITSULAN_TLS            auto (по умолчанию) | acme | acme-ip | self | split | off — без TLS, маршрутизатор за
 #                           Ingress Kubernetes (Р344, router.conf.in): HTTP на KITSULAN_EDGE_PORT (8080)
+#   split — TLS сайта у внешнего Angie, TURN с PROXY v2 на TCP 9443.
 #   KITSULAN_TURN_HOST      имя TURN (вторая DNS-запись) — TURN/TLS на 443; пусто — без него (Р146)
 #   KITSULAN_ACME_DIRECTORY каталог ACME (по умолчанию Let's Encrypt)
 #   KITSULAN_ACME_EMAIL     почта для ACME (необязательно)
@@ -83,7 +84,7 @@ if [ "$MODE" = auto ]; then
 fi
 
 case "$MODE" in
-  acme | acme-ip | self) ;;
+  acme | acme-ip | split | self) ;;
   off)
     if [ "${KITSULAN_EDGE_ROLE:-core}" != core ]; then
       log "KITSULAN_TLS=off — только для края сервера (KITSULAN_EDGE_ROLE=core)"
@@ -92,7 +93,7 @@ case "$MODE" in
     TEMPLATE=/etc/kitsulan-edge/router.conf.in
     ;;
   *)
-    log "KITSULAN_TLS — auto, acme, acme-ip, self или off, получено: $MODE"
+    log "KITSULAN_TLS — auto, acme, acme-ip, split, self или off, получено: $MODE"
     exit 1
     ;;
 esac
@@ -180,6 +181,36 @@ if [ "$MODE" = off ]; then
   exec angie -g 'daemon off;' -c "$CONFIG"
 fi
 
+# А5. Адрес TCP-клиента восстанавливается только от одного внешнего Angie.
+# После realip $realip_remote_addr сохраняет адрес именно TCP-соседа.
+: >/etc/angie/kitsulan-sni.conf
+if [ "$MODE" = split ]; then
+  SNI_PROXY=${KITSULAN_FRONT_PROXIES:-}
+  if [ "${KITSULAN_EDGE_ROLE:-core}" != core ] ||
+     ! printf '%s\n' "$SNI_PROXY" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
+    log "split требует один IPv4 внешнего Angie в KITSULAN_FRONT_PROXIES"
+    exit 1
+  fi
+  if [ -z "$TURN_HOST" ] || is_ip "$TURN_HOST" || [ "$TURN_HOST" = "$HOST" ]; then
+    log "split требует отдельное доменное имя KITSULAN_TURN_HOST"
+    exit 1
+  fi
+  cat >/etc/angie/kitsulan-sni.conf <<EOF
+map "\$realip_remote_addr:\$ssl_preread_server_name" \$sni_backend {
+    default 127.0.0.1:1;
+    "$SNI_PROXY:$TURN_HOST" 127.0.0.1:5349;
+}
+server {
+    listen 9443 proxy_protocol;
+    set_real_ip_from $SNI_PROXY;
+    ssl_preread on;
+    proxy_pass \$sni_backend;
+    proxy_protocol on;
+    proxy_protocol_version 2;
+}
+EOF
+fi
+
 # --- Свой сертификат ---
 
 self_certificate() {
@@ -231,7 +262,7 @@ case "$MODE" in
     WEB_TLS='        acme web;\n        ssl_certificate $acme_cert_web;\n        ssl_certificate_key $acme_cert_key_web;'
     SERVER_NAME="$HOST"
     ;;
-  self)
+  self | split)
     self_certificate
     ACME_CLIENTS=""
     WEB_TLS="        ssl_certificate $STATE/self/cert.pem;\n        ssl_certificate_key $STATE/self/key.pem;"
@@ -247,7 +278,7 @@ if [ -n "$TURN_HOST" ]; then
     log "KITSULAN_TURN_HOST пропущен: TURN/TLS нужен домен с ACME"
   else
     ACME_CLIENTS="$ACME_CLIENTS\n$(acme_client turn)"
-    TURN_ROUTE="        $TURN_HOST 127.0.0.1:5349;"
+    if [ "$MODE" != split ]; then TURN_ROUTE="        $TURN_HOST 127.0.0.1:5349;"; fi
     TURN_SERVER='    # TURN/TLS (Р146): TLS снимает край, LiveKit получает TCP с PROXY v2 (`external_tls`).
     map $remote_addr $turn_backend {
         default livekit:5349;
@@ -289,7 +320,10 @@ awk \
   }
 ' "$TEMPLATE" >"$CONFIG"
 
-log "сервер $HOST, сертификат: $MODE${TURN_ROUTE:+, TURN/TLS: $TURN_HOST}"
+if [ "$MODE" = split ]; then
+  sed -i '/listen .* quic reuseport;/d; /add_header Alt-Svc /d' "$CONFIG"
+fi
+log "сервер $HOST, сертификат: $MODE${TURN_SERVER:+, TURN/TLS: $TURN_HOST}"
 apply_privacy
 angie -t -q -c "$CONFIG"
 exec angie -g 'daemon off;' -c "$CONFIG"
