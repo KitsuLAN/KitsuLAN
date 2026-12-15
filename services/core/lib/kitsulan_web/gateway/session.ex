@@ -621,6 +621,12 @@ defmodule KitsulanWeb.Gateway.Session do
     )
   end
 
+  def handle_info({:user_note_updated, target_id}, state) do
+    # При конкурирующих записях уведомления могут прийти в обратном порядке.
+    note = Kitsulan.Identity.UserNotes.get(state.user.id, target_id)
+    emit(state, Wire.user_note_updated(target_id, note))
+  end
+
   def handle_info({:inbox_changed, bookmarks, dismissed}, state) do
     emit(state, Wire.inbox_changed(bookmarks, dismissed))
   end
@@ -1088,6 +1094,7 @@ defmodule KitsulanWeb.Gateway.Session do
       user_settings: if(since == 0 or user_settings.version > since, do: user_settings),
       blocks: blocks,
       friendships: friendships,
+      user_notes: Kitsulan.Identity.UserNotes.list(user_id),
       direct: direct,
       users: Messages.Store.users(List.delete(Enum.uniq(people), user_id)),
       # Способы входа: код из приложения (Ш5.5а) и ключи (Ш5.5) — всегда, видно только самому

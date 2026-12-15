@@ -101,6 +101,7 @@ export function readyPayload(synced: Synced, deviceLocale: string): ReadyPayload
 			directChannel(channel, cardOf(channel.peerId), directStates.get(channel.channelId)),
 		),
 		users: [...users.values()],
+		notes: Object.fromEntries(synced.userNotes.map((entry) => [id(entry.targetId), entry.note])),
 		relationships: synced.blocks
 			.filter((block) => block.blocked)
 			.map((block) => blockRelationship(block.userId, users.get(block.userId), block.updatedAtMs))

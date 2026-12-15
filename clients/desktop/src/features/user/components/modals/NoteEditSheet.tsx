@@ -13,7 +13,7 @@ import {Trans, useLingui} from '@lingui/react/macro';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
-import {useId, useState} from 'react';
+import {useEffect, useId, useRef, useState} from 'react';
 
 const TAP_TO_ADD_A_NOTE_DESCRIPTOR = msg({
 	message: 'Tap to add a note',
@@ -31,13 +31,30 @@ export const NoteEditSheet: React.FC<NoteEditSheetProps> = observer(({isOpen, on
 	const {i18n} = useLingui();
 	const userNoteId = useId();
 	const [note, setNote] = useState(initialNote || '');
-	const handleSave = () => {
-		UserNoteCommands.update(userId, note);
-		onClose();
+	const [saving, setSaving] = useState(false);
+	const openedFor = useRef<string | null>(null);
+	const editStart = useRef(initialNote ?? '');
+	useEffect(() => {
+		if (isOpen && openedFor.current !== userId) {
+			editStart.current = initialNote ?? '';
+			setNote(editStart.current);
+		}
+		openedFor.current = isOpen ? userId : null;
+	}, [initialNote, isOpen, userId]);
+	const handleSave = async () => {
+		if (note === editStart.current) {
+			onClose();
+			return;
+		}
+		setSaving(true);
+		const saved = await UserNoteCommands.update(userId, note);
+		setSaving(false);
+		if (saved && openedFor.current === userId) onClose();
 	};
 	const saveButton = (
 		<button
 			type="button"
+			disabled={saving}
 			onClick={handleSave}
 			className={clsx(styles.saveButton, styles.saveButtonActive)}
 			data-flx="user.note-edit-sheet.save-button"
@@ -85,6 +102,7 @@ export const NoteEditSheet: React.FC<NoteEditSheetProps> = observer(({isOpen, on
 						onChange={(e) => setNote(e.target.value)}
 						minRows={6}
 						maxRows={12}
+						disabled={saving}
 						maxLength={256}
 						data-flx="user.note-edit-sheet.textarea.set-note"
 					/>

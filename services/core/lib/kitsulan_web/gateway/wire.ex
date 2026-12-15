@@ -86,6 +86,7 @@ defmodule KitsulanWeb.Gateway.Wire do
            notification_settings: Enum.map(account.notifications, &Proto.notification_settings/1),
            blocks: Enum.map(account.blocks, &Proto.block/1),
            friendships: Enum.map(account.friendships, &friendship/1),
+           user_notes: Enum.map(account.user_notes, &struct!(GW.UserNote, &1)),
            direct_channels: Enum.map(account.direct, &Proto.direct_channel/1),
            pinned_direct_ids: account.pinned_direct_ids,
            users: Enum.map(account.users, &Proto.user/1),
@@ -518,6 +519,9 @@ defmodule KitsulanWeb.Gateway.Wire do
 
   def user_settings_updated(setting),
     do: {:user_settings_updated, %GW.UserSettingsUpdated{settings: Proto.user_settings(setting)}}
+
+  def user_note_updated(target_id, note),
+    do: {:user_note_updated, %GW.UserNote{target_id: target_id, note: note}}
 
   def inbox_changed(bookmarks, dismissed),
     do: {:inbox_changed, %GW.InboxChanged{bookmarks_changed: bookmarks, dismissed_ids: dismissed}}

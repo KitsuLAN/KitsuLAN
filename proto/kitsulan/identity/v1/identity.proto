@@ -195,6 +195,10 @@ service IdentityService {
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Личная заметка автора. Пустая строка удаляет заметку.
+  rpc SetUserNote(SetUserNoteRequest) returns (SetUserNoteResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
   // Профиль человека с «о себе» и местоимениями (Р293) — тому, кто его видит:
   // сам, участник общего сообщества, собеседник личного канала; иначе
   // NOT_FOUND.
@@ -433,6 +437,13 @@ message UpdateProfileRequest {
   // Видимость значка, не выдача прав. По умолчанию открыт.
   optional bool hide_admin_badge = 10;
 }
+
+message SetUserNoteRequest {
+  fixed64 target_id = 1;
+  string note = 2;
+}
+
+message SetUserNoteResponse {}
 
 message GetUserProfileRequest {
   fixed64 user_id = 1;

@@ -861,7 +861,6 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 														)}
 												</div>
 											)}
-											{/* KitsuLAN: заметок о пользователях пока нет. */}
 											{KitsulanCapabilities.userNotes && !hidePrivateDetails && (
 												<button
 													type="button"

@@ -118,6 +118,7 @@ import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import * as CallUtils from '@app/features/voice/utils/CallUtils';
 import {hasActiveDirectCallWithUser} from '@app/features/voice/utils/PrivateCallMenuUtils';
 import {VOICE_CALL_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescriptors';
+import StreamerMode from '@app/features/streamer_mode/state/StreamerMode';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {channelPath} from '@app/kitsulan/shell/FrameTabs';
@@ -478,8 +479,7 @@ export function useDMMenuData(
 					onClick: handleStartVoiceCall,
 				});
 			}
-			// KitsuLAN: заметок о пользователях пока нет.
-			if (KitsulanCapabilities.userNotes && !restrictRecipientActions) {
+			if (KitsulanCapabilities.userNotes && !StreamerMode.shouldHidePersonalInformation && !restrictRecipientActions) {
 				recipientItems.push({
 					icon: <AddNoteIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.add-note-icon" />,
 					label: i18n._(ADD_NOTE_DESCRIPTOR),

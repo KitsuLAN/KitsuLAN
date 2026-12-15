@@ -29,6 +29,7 @@ export const UserNoteEditor: React.FC<UserNoteEditorProps> = observer(({userId, 
 	const [isEditing, setIsEditing] = useState(false);
 	const [note, setNote] = useState(initialNote ?? '');
 	const internalNoteRef = useRef<HTMLTextAreaElement | null>(null);
+	const editStart = useRef(initialNote ?? '');
 	const lastSyncedNoteRef = useRef({userId, note: initialNote ?? ''});
 	const textareaRef = noteRef || internalNoteRef;
 	useEffect(() => {
@@ -58,12 +59,17 @@ export const UserNoteEditor: React.FC<UserNoteEditorProps> = observer(({userId, 
 		return undefined;
 	}, [autoFocus, textareaRef]);
 	const handleBlur = () => {
-		if (note !== lastSyncedNoteRef.current.note) {
-			UserNoteCommands.update(userId, note);
+		// Не перезаписываем правку из другой сессии, если поле только получило фокус.
+		if (note !== editStart.current && note.trim() !== lastSyncedNoteRef.current.note) {
+			setNote(note.trim());
+			void UserNoteCommands.update(userId, note);
+		} else {
+			setNote(lastSyncedNoteRef.current.note);
 		}
 		setIsEditing(false);
 	};
 	const handleFocus = () => {
+		editStart.current = note;
 		setIsEditing(true);
 		if (textareaRef.current) {
 			const length = textareaRef.current.value.length;

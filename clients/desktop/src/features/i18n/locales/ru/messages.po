@@ -41279,3 +41279,6 @@ msgstr "У вас нет права изменять свой профиль в 
 
 msgid "Could not load your community profile. Select the community again to retry."
 msgstr "Не удалось загрузить профиль. Выберите сообщество ещё раз."
+
+msgid "Could not save your note. Please try again."
+msgstr "Не удалось сохранить заметку. Попробуйте ещё раз."

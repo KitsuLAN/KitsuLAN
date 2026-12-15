@@ -91,8 +91,8 @@ export const KitsulanCapabilities = {
 	dataExport: false,
 	/** Массовое удаление своих сообщений и модерация (Р385). */
 	bulkMessages: true,
-	/** Свои заметки о пользователях. */
-	userNotes: false,
+	/** Свои заметки о пользователях (Р393). */
+	userNotes: true,
 	/** Удалить свою учётную запись (Р92, Р287): через 14 дней — надгробие, вход до срока отменяет. */
 	accountDeletion: true,
 	/**

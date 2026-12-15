@@ -620,6 +620,11 @@ defmodule Kitsulan.Gateway.V1.Synced do
   field :visit, 21, type: Kitsulan.Gateway.V1.GuildSnapshot
   field :pinned_direct_ids, 22, repeated: true, type: :fixed64, json_name: "pinnedDirectIds"
   field :friendships, 23, repeated: true, type: Kitsulan.Relationship.V1.Friendship
+
+  field :user_notes, 24,
+    repeated: true,
+    type: Kitsulan.Gateway.V1.UserNote,
+    json_name: "userNotes"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -998,6 +1003,11 @@ defmodule Kitsulan.Gateway.V1.Event do
 
   field :visit_event, 55, type: Kitsulan.Gateway.V1.VisitEvent, json_name: "visitEvent", oneof: 0
 
+  field :user_note_updated, 59,
+    type: Kitsulan.Gateway.V1.UserNote,
+    json_name: "userNoteUpdated",
+    oneof: 0
+
   field :inbox_changed, 56,
     type: Kitsulan.Gateway.V1.InboxChanged,
     json_name: "inboxChanged",
@@ -1012,6 +1022,20 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Relationship.V1.Friendship,
     json_name: "friendshipUpdated",
     oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.UserNote do
+  @moduledoc """
+  Только сессиям автора. Пустой текст означает удаление.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.UserNote",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :target_id, 1, type: :fixed64, json_name: "targetId"
+  field :note, 2, type: :string
 end
 
 defmodule Kitsulan.Gateway.V1.DirectPinsUpdated do

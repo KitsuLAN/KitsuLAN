@@ -428,6 +428,8 @@ message Synced {
   repeated fixed64 pinned_direct_ids = 22;
   // Всегда полный список, включая заявки.
   repeated kitsulan.relationship.v1.Friendship friendships = 23;
+  // Всегда полный список личных заметок владельца сессии.
+  repeated UserNote user_notes = 24;
 }
 
 // Сообщество в `Synced`.
@@ -569,10 +571,17 @@ message Event {
     ChannelHeads channel_heads = 54;
     // Отдельно от членства, без записи в локальную базу и повтор при Resume.
     VisitEvent visit_event = 55;
+    UserNote user_note_updated = 59;
     InboxChanged inbox_changed = 56;
     DirectPinsUpdated direct_pins_updated = 57;
     kitsulan.relationship.v1.Friendship friendship_updated = 58; // UNSPECIFIED при удалении.
   }
+}
+
+// Только сессиям автора. Пустой текст означает удаление.
+message UserNote {
+  fixed64 target_id = 1;
+  string note = 2;
 }
 
 // Новый порядок личных чатов. Пустой список снимает все закрепления.

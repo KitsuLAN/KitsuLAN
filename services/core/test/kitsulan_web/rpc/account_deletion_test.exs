@@ -117,6 +117,7 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
         token: ctx.user
       )
 
+    :ok = Kitsulan.Identity.UserNotes.set(ctx.user_id, ctx.owner_id, "заметка")
     _ = say(conn, ctx.user, ctx.public, "прощайте")
     {owner, _, _} = sync(port, ctx.owner)
     {:ok, _} = delete_account(conn, ctx.user, "пароль-лисы")
@@ -126,6 +127,7 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
     )
 
     assert Deletion.finalize_due() == 1
+    assert Kitsulan.Identity.UserNotes.list(ctx.user_id) == []
 
     dead = Repo.get(User, ctx.user_id)
     assert {dead.username, dead.display_name, dead.flags} == {"deleted-#{ctx.user_id}", "", 8}

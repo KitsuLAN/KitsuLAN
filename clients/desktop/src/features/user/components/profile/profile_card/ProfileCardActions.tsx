@@ -29,7 +29,6 @@ export const ProfileCardActions: React.FC<ProfileCardActionsProps> = observer(({
 	const copyIdButtonRef = useRef<HTMLButtonElement>(null);
 	return (
 		<>
-			{/* KitsuLAN: заметок о пользователях пока нет. */}
 			{KitsulanCapabilities.userNotes && !StreamerMode.shouldHidePersonalInformation && (
 				<div
 					className={clsx(styles.noteButtonContainer, isHovering && styles.noteButtonContainerVisible)}

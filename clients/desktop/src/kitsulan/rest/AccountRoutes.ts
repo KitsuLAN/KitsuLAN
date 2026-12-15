@@ -7,6 +7,7 @@ import {guildMember} from '@app/kitsulan/gateway/translate/Guild';
 import {ownProfile, selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {adminBadge, previewBadges} from '@app/kitsulan/ProfileBadges';
 import {hasUserFlag, hex, id, snowflake, userBanner} from '@app/kitsulan/rest/Convert';
+import {invalidField, rejectUnknown} from '@app/kitsulan/rest/ChannelRoutes';
 import {imageField} from '@app/kitsulan/rest/ImageFields';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
@@ -171,6 +172,17 @@ function authSession(device: Device): AuthSessionResponse {
 }
 
 export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
+	route('PUT', '/users/@me/notes/:user_id', async (request) => {
+		const body = bodyOf(request);
+		rejectUnknown(request, body, new Set(['note']));
+		if (body.note !== null && typeof body.note !== 'string') throw invalidField(request, 'note');
+		await request.api.identity.setUserNote(
+			{targetId: snowflake(request.params.user_id), note: body.note ?? ''},
+			{signal: request.signal},
+		);
+		return undefined;
+	}),
+
 	route('POST', '/users/@me/profile-badges/preview', async (request) => {
 		const hidden = hideAdminBadge(request);
 		// Только предпросмотр. Для чужого профиля решение о показе принимает ядро.

@@ -172,6 +172,7 @@ import {
 	VOICE_USER_VOLUME_DESCRIPTOR,
 } from '@app/features/voice/utils/VoiceMessageDescriptors';
 import {buildVoiceParticipantIdentity} from '@app/features/voice/utils/VoiceParticipantIdentity';
+import StreamerMode from '@app/features/streamer_mode/state/StreamerMode';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {TierGatedActions} from '@fluxer/constants/src/AccountTierConstants';
 import {
@@ -659,8 +660,7 @@ export function useVoiceParticipantMenuData(options: VoiceParticipantMenuDataOpt
 				},
 			});
 		}
-		// KitsuLAN: заметок о пользователях пока нет.
-		if (KitsulanCapabilities.userNotes && !isCurrentUser) {
+		if (KitsulanCapabilities.userNotes && !StreamerMode.shouldHidePersonalInformation && !isCurrentUser) {
 			primaryActions.push({
 				icon: (
 					<AddNoteIcon size={16} data-flx="ui.action-menu.items.voice-participant-menu-data.groups.add-note-icon" />
