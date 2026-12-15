@@ -94,7 +94,7 @@ message Embed {
   string url = 2;
   // До 256 символов; пусто — нет.
   string title = 3;
-  // До 400 символов; пусто — нет.
+  // До 400 символов для превью, до 4096 для карточки вебхука.
   string description = 4;
   // Название сайта или его имя хоста; до 100 символов.
   string site_name = 5;
@@ -104,6 +104,22 @@ message Embed {
   // WebP до 1200×630, качают её по тому же билету, что вложения. `file_name`
   // пуст. Не задана — без картинки.
   Attachment image = 7;
+  // Карточка входящего вебхука. Ссылка необязательна.
+  bool rich = 8;
+  repeated EmbedField fields = 9;
+  string author_name = 10;
+  string author_url = 11;
+  string footer_text = 12;
+  string timestamp = 13;
+  Attachment thumbnail = 14;
+  Attachment author_icon = 15;
+  Attachment footer_icon = 16;
+}
+
+message EmbedField {
+  string name = 1;
+  string value = 2;
+  bool inline = 3;
 }
 
 enum EmbedKind {

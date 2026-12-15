@@ -70,6 +70,7 @@ defmodule KitsulanWeb.AuditTrailTest do
       :visible?,
       :voice_node
     ],
+    Kitsulan.Webhooks => [:manage, :authorize, :execute, :sweep],
     Kitsulan.Guilds.AuditLog => [:action, :kinds, :kinds_for, :record!]
   }
 

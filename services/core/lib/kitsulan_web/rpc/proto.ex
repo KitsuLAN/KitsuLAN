@@ -815,6 +815,23 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp embed(e) do
     %Kitsulan.Message.V1.Embed{
       kind: embed_kind(e["kind"]),
+      rich: e["kind"] == "rich",
+      author_name: e["author_name"] || "",
+      author_url: e["author_url"] || "",
+      footer_text: e["footer_text"] || "",
+      timestamp: e["timestamp"] || "",
+      thumbnail: e["thumbnail"] && attachment(e["thumbnail"]),
+      author_icon: e["author_icon"] && attachment(e["author_icon"]),
+      footer_icon: e["footer_icon"] && attachment(e["footer_icon"]),
+      fields:
+        for(
+          f <- e["fields"] || [],
+          do: %Kitsulan.Message.V1.EmbedField{
+            name: f["name"],
+            value: f["value"],
+            inline: f["inline"] == true
+          }
+        ),
       url: e["url"] || "",
       title: e["title"] || "",
       description: e["description"] || "",

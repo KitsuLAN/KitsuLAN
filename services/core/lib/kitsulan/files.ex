@@ -335,6 +335,41 @@ defmodule Kitsulan.Files do
     end
   end
 
+  def put_webhook(namespace, path, size) do
+    with :ok <- disk_room(), {:ok, base} <- internal_base() do
+      time = now()
+
+      passport =
+        sign(%{
+          "sub" => "core",
+          "namespace" => namespace,
+          "action" => "cas:upload",
+          "max_bytes" => size,
+          "iat" => time,
+          "exp" => time + @upload_ttl
+        })
+
+      case Req.put(blob_url(base, namespace),
+             body: File.stream!(path, 262_144, []),
+             headers: [
+               {"authorization", "Bearer " <> passport},
+               {"content-length", to_string(size)}
+             ],
+             receive_timeout: 60_000,
+             redirect: false,
+             retry: false
+           ) do
+        {:ok, %{status: status, body: %{"blake3" => hex}}}
+        when status in [200, 201] and is_binary(hex) and byte_size(hex) == 64 ->
+          Base.decode16(hex, case: :lower)
+
+        _ ->
+          {:error,
+           Error.new(:unavailable, "Не удалось загрузить файл", reason: :storage_unavailable)}
+      end
+    end
+  end
+
   defp disk_room do
     case Kitsulan.Health.report(:disk) do
       %{status: "low"} ->

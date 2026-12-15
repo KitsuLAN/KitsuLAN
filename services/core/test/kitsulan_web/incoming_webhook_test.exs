@@ -134,6 +134,127 @@ defmodule KitsulanWeb.IncomingWebhookTest do
            ]
   end
 
+  defmodule MediaNode do
+    import Phoenix.ConnTest, only: []
+    use Plug.Router
+    plug :match
+    plug :dispatch
+
+    put "/v1/ns/:ns/blob" do
+      {:ok, bytes, conn} = read_body(conn)
+      [_] = get_req_header(conn, "authorization")
+      reply(conn, %{blake3: Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)})
+    end
+
+    post "/v1/ns/:ns/previews" do
+      {:ok, body, conn} = read_body(conn)
+      %{"url" => "https://example.org/icon.png"} = Jason.decode!(body)
+      reply(conn, %{type: "image", image: %{blake3: String.duplicate("c", 64)}})
+    end
+
+    post "/v1/ns/:ns/blob/:hex/ref" do
+      reply(conn, %{mime: "image/png", size: 12, meta: %{width: 48, height: 48}})
+    end
+
+    defp reply(conn, body),
+      do: conn |> put_resp_content_type("application/json") |> send_resp(200, Jason.encode!(body))
+  end
+
+  defp node_for_media do
+    {:ok, server} = Bandit.start_link(plug: MediaNode, port: 0, startup_log: false)
+    {:ok, {_, port}} = ThousandIsland.listener_info(server)
+    old = Application.get_env(:kitsulan, :files_url)
+    Application.put_env(:kitsulan, :files_url, "http://127.0.0.1:#{port}")
+    on_exit(fn -> Application.put_env(:kitsulan, :files_url, old) end)
+  end
+
+  defp multipart(token, payload, bytes) do
+    body =
+      "--kit\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n\r\n" <>
+        Jason.encode!(payload) <>
+        "\r\n--kit\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n" <>
+        bytes <> "\r\n--kit--\r\n"
+
+    build_conn()
+    |> put_req_header("content-type", "multipart/form-data; boundary=kit")
+    |> put_req_header("idempotency-key", "retry")
+    |> post("/webhooks/" <> token <> "?wait=true", body)
+  end
+
+  test "multipart, привязка картинки, внешний значок, идемпотентность и освобождение", ctx do
+    node_for_media()
+    %{token: token} = create(ctx)
+    bytes = :binary.copy(<<0, 1, 2>>, 150_000)
+    icon = "https://example.org/icon.png"
+
+    payload = %{
+      attachments: [%{id: 0, description: "map"}],
+      embeds: [
+        %{
+          title: "Game",
+          description: "Start",
+          color: 0xFF2255,
+          url: "https://example.org/",
+          author: %{name: "Bot", icon_url: icon, url: "https://example.org/user"},
+          image: %{url: "attachment://a.png"},
+          thumbnail: %{url: icon},
+          footer: %{text: "Ready", icon_url: icon},
+          timestamp: "2026-12-15T10:00:00Z",
+          fields: [%{name: "Score", value: "2", inline: true}]
+        }
+      ]
+    }
+
+    first = multipart(token, payload, bytes)
+    assert first.status == 200
+    assert multipart(token, payload, bytes).resp_body == first.resp_body
+    assert multipart(token, payload, "other").status == 400
+    assert [message] = history(ctx, ctx.public)
+    assert [%{file_name: "a.png", description: "map", blake3: hash}] = message.attachments
+    assert hash == :crypto.hash(:sha256, bytes)
+    assert [card] = message.embeds
+    assert card.rich and card.title == "Game" and card.color == 0xFF2255
+    assert card.image.blake3 == hash
+    assert card.author_icon.blake3 == card.footer_icon.blake3 and card.thumbnail.width == 48
+    assert [%{inline: true, value: "2"}] = card.fields
+    assert [[10]] = Repo.query!("SELECT count(*) FROM file_releases").rows
+
+    Repo.query!(
+      "SELECT release_embed_images(embeds) FROM messages WHERE channel_id=$1 AND id=$2",
+      [ctx.public, message.message_id]
+    )
+
+    assert [[14]] = Repo.query!("SELECT count(*) FROM file_releases").rows
+  end
+
+  test "карточка без текста, запрет опасных адресов и проверка лимитов", ctx do
+    %{token: token} = create(ctx)
+
+    assert send_hook(token, %{
+             embeds: [%{title: "Build", image: %{url: "https://example.org/test.png"}}]
+           }).status == 204
+
+    assert [%{embeds: [%{rich: true, title: "Build", image: nil}]}] = history(ctx, ctx.public)
+
+    for card <- [
+          %{},
+          %{footer: []},
+          %{url: "javascript:alert(1)"},
+          %{title: "x", image: %{url: "file:///x"}},
+          %{color: -1},
+          %{title: String.duplicate("a", 257)},
+          %{fields: [%{value: "missing"}]}
+        ] do
+      assert send_hook(token, %{content: "test", embeds: [card]}).status == 400
+    end
+
+    assert send_hook(token, %{
+             embeds: List.duplicate(%{description: String.duplicate("x", 3100)}, 2)
+           }).status == 400
+
+    assert send_hook(token, %{embeds: List.duplicate(%{title: "x"}, 11)}).status == 400
+  end
+
   defp history(ctx, channel) do
     {:ok, resp} =
       call(

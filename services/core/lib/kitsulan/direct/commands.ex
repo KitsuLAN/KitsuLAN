@@ -49,7 +49,7 @@ defmodule Kitsulan.Direct.Commands do
     embeds = get_in(attrs, [:forward, "embeds"]) || []
 
     if Enum.any?(files, &(&1["sensitive"] == true)) or
-         Enum.any?(embeds, &(get_in(&1, ["image", "sensitive"]) == true)) do
+         Enum.any?(Kitsulan.Messages.Embeds.files(embeds), &(&1["sensitive"] == true)) do
       {key, fallback} =
         if Kitsulan.Relationships.Friends.friends?(from, to),
           do: {:friend_dm_filter, :show},

@@ -239,19 +239,33 @@ function embeds(message: Message, list: ReadonlyArray<Embed>, known: Parties): A
 	const result: Array<MessageEmbed> = [];
 	if (message.embedsSuppressed) return result;
 	for (const embed of list) {
-		const thumbnail = embed.image !== undefined ? embedMedia(message, embed.image, known) : undefined;
+		const media = (file?: Attachment) => file && embedMedia(message, file, known);
+		const image = media(embed.image);
+		const thumbnail = embed.rich ? media(embed.thumbnail) : image;
+		const icon = (file?: Attachment) => {
+			const url = !file?.sensitive && media(file)?.url;
+			return url ? {icon_url: url, proxy_icon_url: url} : {};
+		};
 		if (embed.kind === EmbedKind.IMAGE) {
 			if (thumbnail !== undefined) result.push({type: MessageEmbedTypes.IMAGE, url: embed.url, nsfw: thumbnail.nsfw, thumbnail});
 			continue;
 		}
 		result.push({
-			type: embed.kind === EmbedKind.ARTICLE ? MessageEmbedTypes.ARTICLE : MessageEmbedTypes.LINK,
-			url: embed.url,
+			type: embed.rich ? MessageEmbedTypes.RICH : embed.kind === EmbedKind.ARTICLE ? MessageEmbedTypes.ARTICLE : MessageEmbedTypes.LINK,
+			...(embed.url && {url: embed.url}),
+			...(embed.rich && {
+				fields: embed.fields.map(({name, value, inline}) => ({name, value, inline})),
+				...(image && {image}),
+				...(embed.authorName && {author: {name: embed.authorName, ...(embed.authorUrl && {url: embed.authorUrl}), ...icon(embed.authorIcon)}}),
+				...(embed.footerText && {footer: {text: embed.footerText, ...icon(embed.footerIcon)}}),
+				...(embed.timestamp && {timestamp: embed.timestamp}),
+			}),
 			...(embed.title !== '' && {title: embed.title}),
 			...(embed.description !== '' && {description: embed.description}),
 			...(embed.color !== undefined && {color: embed.color}),
 			...(embed.siteName !== '' && {provider: {name: embed.siteName}}),
-			...(thumbnail !== undefined && {thumbnail, nsfw: thumbnail.nsfw}),
+			...(thumbnail !== undefined && {thumbnail}),
+			...((thumbnail || image) && {nsfw: Boolean(thumbnail?.nsfw || image?.nsfw)}),
 		});
 	}
 	return result;
