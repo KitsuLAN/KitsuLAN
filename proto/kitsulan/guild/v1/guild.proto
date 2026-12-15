@@ -96,6 +96,8 @@ enum Permission {
   PERMISSION_USE_ENTRANCE_SOUNDS = 37;
   PERMISSION_REQUEST_TO_SPEAK = 38;
   PERMISSION_MANAGE_STAGE = 39;
+  PERMISSION_HOST_BROADCAST = 40;
+  PERMISSION_MODERATE_BROADCAST = 41;
 }
 
 message Guild {
@@ -245,6 +247,7 @@ enum ChannelKind {
   // Переход по адресу канала без собственного чата.
   CHANNEL_KIND_LINK = 8;
   CHANNEL_KIND_STAGE = 9;
+  CHANNEL_KIND_BROADCAST = 10;
 }
 
 message ForumEmoji {

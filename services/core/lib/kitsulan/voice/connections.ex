@@ -616,6 +616,9 @@ defmodule Kitsulan.Voice.Connections do
     put_voice(state, %{state.voice | calls: calls})
   end
 
+  defp broadcast_channel?(state, place, channel_id),
+    do: place == Kitsulan.Guilds.Voice and Kitsulan.Guilds.Broadcast.channel?(state, channel_id)
+
   defp server_info(state, place, conn, node) do
     where = place.place(state)
     room = Voice.room(where, conn.channel_id)
@@ -628,7 +631,11 @@ defmodule Kitsulan.Voice.Connections do
         room,
         identity,
         to_string(conn.user_id),
-        grant,
+        # Старый токен зрителя сам по себе не даёт подписку на эфир.
+        if(broadcast_channel?(state, place, conn.channel_id),
+          do: %{sources: [], subscribe: false, data: false},
+          else: grant
+        ),
         Voice.attributes(room, identity)
       )
 
@@ -752,13 +759,22 @@ defmodule Kitsulan.Voice.Connections do
 
   defp confirm(state, place, conn) do
     conn = %{conn | confirmed: true, missing: 0, user: Repo.get(User, conn.user_id)}
-    broadcast(put(state, conn), place, conn) |> Voice.EntranceSounds.joined(place, conn)
+
+    if broadcast_channel?(state, place, conn.channel_id) do
+      state = put(state, conn)
+      grant = place.grant(state, conn.user_id, conn.channel_id, conn.connection_id)
+      conn = push_grant(state, place, %{conn | grant: grant}, grant)
+      broadcast(put(state, conn), place, conn)
+    else
+      broadcast(put(state, conn), place, conn) |> Voice.EntranceSounds.joined(place, conn)
+    end
   end
 
   # Участник, которого ядро не ждало: после перезапуска ядра, после обрыва в LiveKit. Свой —
   # принять, чужой или закончившийся — прочь.
   defp adopt(state, place, channel_id, participant) do
-    with true <- participant.ours,
+    with false <- broadcast_channel?(state, place, channel_id),
+         true <- participant.ours,
          false <- ended?(state, participant.connection_id),
          true <- place.admits?(state, participant.user_id, channel_id),
          {:ok, _} <-

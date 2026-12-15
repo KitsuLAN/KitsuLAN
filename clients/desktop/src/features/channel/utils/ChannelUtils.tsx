@@ -29,7 +29,7 @@ import * as NicknameUtils from '@app/features/user/utils/NicknameUtils';
 import {FLUXERBOT_ID} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {msg} from '@lingui/core/macro';
-import {CaretDownIcon, ChatsIcon, type IconProps, ImagesSquareIcon, NotePencilIcon, PackageIcon} from '@phosphor-icons/react';
+import {BroadcastIcon, CaretDownIcon, ChatsIcon, type IconProps, ImagesSquareIcon, NotePencilIcon, PackageIcon} from '@phosphor-icons/react';
 
 const STAGE_MATURE_DESCRIPTOR = msg({
 	message: 'Stage (mature)',
@@ -174,7 +174,10 @@ export function getIcon(
 				);
 			return <VoiceChannelIcon data-flx="channel.channel-utils.get-icon.voice-channel-icon" {...props} />;
 		}
+		case ChannelTypes.GUILD_BROADCAST:
+			return <BroadcastIcon {...props} />;
 		case ChannelTypes.GUILD_STAGE_VOICE: {
+			if ('isBroadcast' in channel && typeof channel.isBroadcast === 'function' && channel.isBroadcast()) return <BroadcastIcon {...props} />;
 			if (options?.locked)
 				return (
 					<NoConnectChannelIcon data-flx="channel.channel-utils.get-icon.no-connect-channel-icon--stage" {...props} />

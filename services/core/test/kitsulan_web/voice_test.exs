@@ -92,6 +92,149 @@ defmodule KitsulanWeb.VoiceTest do
 
   # --- Тесты ---
 
+  test "Р422: один ведущий, отдельный чат, временная модерация и запрет до конца эфира", ctx do
+    {:ok, %{channel: channel}} =
+      call(
+        ctx.conn,
+        @guilds,
+        "CreateChannel",
+        %G.CreateChannelRequest{
+          guild_id: ctx.guild_id,
+          kind: :CHANNEL_KIND_BROADCAST,
+          name: "эфир"
+        },
+        token: ctx.owner
+      )
+
+    id = channel.channel_id
+
+    act = fn token, action, attrs ->
+      req =
+        struct!(
+          %VoiceV1.BroadcastRequest{guild_id: ctx.guild_id, channel_id: id, action: action},
+          attrs
+        )
+
+      call(ctx.conn, "kitsulan.voice.v1.VoiceService", "Broadcast", req, token: token)
+    end
+
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    {owner, _, _} = enter(owner, ctx, id, ctx.port)
+    {owner, _} = voice_state(owner)
+    {fox, _, _} = sync(ctx.port, ctx.user)
+    {fox, _, token} = enter(fox, ctx, id, ctx.port)
+    refute token["video"]["canPublish"]
+    refute token["video"]["canSubscribe"]
+    {fox, _} = voice_state(fox)
+
+    assert {:error, "permission_denied", _, _} =
+             act.(ctx.user, :BROADCAST_ACTION_START, text: "Гость")
+
+    {:ok, %{broadcast_id: live}} = act.(ctx.owner, :BROADCAST_ACTION_START, text: "Финал")
+    assert live > 0
+    assert {:error, _, _, _} = act.(ctx.owner, :BROADCAST_ACTION_START, text: "Другой")
+
+    assert {:error, _, _, _} =
+             call(
+               ctx.conn,
+               "kitsulan.voice.v1.VoiceService",
+               "UpdateStage",
+               %VoiceV1.UpdateStageRequest{
+                 guild_id: ctx.guild_id,
+                 channel_id: id,
+                 action: :STAGE_ACTION_PROMOTE_SELF
+               },
+               token: ctx.owner
+             )
+
+    assert {:error, _, _, _} =
+             act.(ctx.user, :BROADCAST_ACTION_POST, broadcast_id: live, text: "нет")
+
+    {:ok, _} = act.(ctx.user, :BROADCAST_ACTION_JOIN_CHAT, broadcast_id: live)
+
+    {:ok, %{lines: [line]}} =
+      act.(ctx.user, :BROADCAST_ACTION_POST, broadcast_id: live, text: "Игры 🎮 @everyone")
+
+    assert {:ok, %{lines: []}} = act.(ctx.owner, :BROADCAST_ACTION_VIEW, [])
+
+    assert {:ok, %{messages: []}} =
+             Kitsulan.Messages.history(ctx.guild_id, ctx.owner_id, id, nil, 10)
+
+    assert {:ok, %{unchanged: true, lines: []}} =
+             act.(ctx.user, :BROADCAST_ACTION_VIEW, broadcast_id: live, revision: line.id)
+
+    assert {:error, _, _, _} =
+             act.(ctx.user, :BROADCAST_ACTION_KEEP, broadcast_id: live, message_id: line.id)
+
+    {:ok, _} =
+      act.(ctx.owner, :BROADCAST_ACTION_APPOINT, broadcast_id: live, user_id: ctx.user_id)
+
+    assert {:ok, %{moderator: true}} = act.(ctx.user, :BROADCAST_ACTION_VIEW, [])
+
+    for _ <- 1..2 do
+      assert {:ok, %{lines: [%{saved: true}]}} =
+               act.(ctx.user, :BROADCAST_ACTION_KEEP, broadcast_id: live, message_id: line.id)
+    end
+
+    {:ok, _} =
+      act.(ctx.owner, :BROADCAST_ACTION_DISMISS, broadcast_id: live, user_id: ctx.user_id)
+
+    assert {:error, _, _, _} = act.(ctx.user, :BROADCAST_ACTION_END, broadcast_id: live)
+
+    {:ok, %{messages: [saved]}} =
+      Kitsulan.Messages.history(ctx.guild_id, ctx.owner_id, id, nil, 10)
+
+    assert saved.content =~ "Игры 🎮"
+    refute saved.mention_everyone
+    {:ok, %{revision: old}} = act.(ctx.owner, :BROADCAST_ACTION_JOIN_CHAT, broadcast_id: live)
+
+    {:ok, %{lines: [fresh], append_from_id: first}} =
+      act.(ctx.owner, :BROADCAST_ACTION_POST,
+        broadcast_id: live,
+        revision: old,
+        text: "Следующий раунд"
+      )
+
+    assert first == line.id and fresh.text == "Следующий раунд"
+
+    assert {:ok, %{lines: [_, _], append_from_id: 0}} =
+             act.(ctx.user, :BROADCAST_ACTION_VIEW, broadcast_id: live, revision: line.id)
+
+    {:ok, _} =
+      act.(ctx.owner, :BROADCAST_ACTION_EXCLUDE, broadcast_id: live, user_id: ctx.user_id)
+
+    {fox, _} = voice_left(fox)
+    {:ok, state} = Kitsulan.Guilds.state(ctx.guild_id)
+    assert {:error, :permission_denied} = Kitsulan.Guilds.Voice.enter(state, ctx.user_id, id)
+    assert {:error, _, _, _} = act.(ctx.user, :BROADCAST_ACTION_VIEW, [])
+    {:ok, _} = act.(ctx.owner, :BROADCAST_ACTION_END, broadcast_id: live)
+    {owner, _} = voice_left(owner)
+    {owner, _, _} = enter(owner, ctx, id, ctx.port)
+    {owner, _} = voice_state(owner)
+    {:ok, %{broadcast_id: next}} = act.(ctx.owner, :BROADCAST_ACTION_START, text: "Новый")
+    assert next != live
+    {fox, _, _} = enter(fox, ctx, id, ctx.port)
+    {fox, _} = voice_state(fox)
+
+    assert {:ok, %{lines: [], moderator: false}} =
+             act.(ctx.user, :BROADCAST_ACTION_JOIN_CHAT, broadcast_id: next)
+
+    assert {:error, _, _, _} =
+             act.(ctx.user, :BROADCAST_ACTION_POST, broadcast_id: live, text: "старый")
+
+    {:ok, _} =
+      act.(ctx.owner, :BROADCAST_ACTION_APPOINT, broadcast_id: next, user_id: ctx.user_id)
+
+    owner |> join(ctx, 0) |> voice_left()
+    {:ok, %{return_by_ms: due}} = act.(ctx.user, :BROADCAST_ACTION_VIEW, [])
+    assert_in_delta due, System.system_time(:millisecond) + 300_000, 3000
+    {:ok, _} = act.(ctx.user, :BROADCAST_ACTION_END, broadcast_id: next)
+    voice_left(fox)
+    {:ok, state} = Kitsulan.Guilds.state(ctx.guild_id)
+    assert state.voice.stages == %{}
+    assert eventually(fn -> length(livekit_calls("RemoveParticipant")) >= 4 end)
+  end
+
   test "Р421: управление отдельным правом или тремя правами, завершение при опустении", ctx do
     create = %G.CreateChannelRequest{
       guild_id: ctx.guild_id,

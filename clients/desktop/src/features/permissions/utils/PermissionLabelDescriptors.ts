@@ -667,6 +667,8 @@ const PERMISSION_TITLE_DESCRIPTORS = new Map<bigint, MessageDescriptor>([
 	[Permissions.DEAFEN_MEMBERS, DEAFEN_MEMBERS_DESCRIPTOR],
 	[Permissions.MOVE_MEMBERS, MOVE_MEMBERS_DESCRIPTOR],
 	[Permissions.UPDATE_RTC_REGION, SET_VOICE_REGION_DESCRIPTOR],
+	[Permissions.HOST_BROADCAST, msg`Host a stream`],
+	[Permissions.MODERATE_BROADCAST, msg`Moderate streams`],
 	[Permissions.MANAGE_STAGE, msg`Manage stage`],
 	[Permissions.REQUEST_TO_SPEAK, REQUEST_TO_SPEAK_DESCRIPTOR],
 ]);
@@ -717,6 +719,8 @@ const PERMISSION_DESCRIPTION_DESCRIPTORS = new Map<bigint, MessageDescriptor>([
 	[Permissions.DEAFEN_MEMBERS, DEAFEN_MEMBERS_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.MOVE_MEMBERS, MOVE_MEMBERS_PERMISSION_DESCRIPTION_DESCRIPTOR],
 	[Permissions.UPDATE_RTC_REGION, SET_VOICE_REGION_GUILD_PERMISSION_DESCRIPTION_DESCRIPTOR],
+	[Permissions.HOST_BROADCAST, msg`Start a stream and appoint moderators for this stream.`],
+	[Permissions.MODERATE_BROADCAST, msg`Exclude viewers, save chat messages and end streams.`],
 	[Permissions.MANAGE_STAGE, msg`Allows members to start and end stages, edit topics and manage speakers.`],
 	[Permissions.REQUEST_TO_SPEAK, REQUEST_TO_SPEAK_PERMISSION_DESCRIPTION_DESCRIPTOR],
 ]);

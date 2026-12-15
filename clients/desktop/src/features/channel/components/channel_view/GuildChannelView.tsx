@@ -41,6 +41,7 @@ import {
 	LazyCompactVoiceCallStreamHeaderInfo,
 	LazyVoiceCallView,
 } from '@app/features/voice/components/LazyVoiceComponents';
+import {BroadcastBar, BroadcastChat, BroadcastProvider} from '@app/kitsulan/voice/Broadcast';
 import {StageBar} from '@app/features/voice/components/stage/StageBar';
 import {useVoiceCallFullscreenViewState} from '@app/features/voice/components/useVoiceCallAppFullscreen';
 import {VoiceE2EEIndicator} from '@app/features/voice/components/VoiceE2EEIndicator';
@@ -201,6 +202,8 @@ const StageChannelJoinEmptyState = observer(function StageChannelJoinEmptyState(
 	let stateText: string;
 	if (instance) {
 		stateText = instance.topic;
+	} else if (channel.isBroadcast()) {
+		stateText = i18n.locale === 'ru' ? 'Эфир не идёт' : 'Stream offline';
 	} else if (StageChannels.hasEnded(channel.id)) {
 		stateText = i18n._(STAGE_ENDED_DESCRIPTOR);
 	} else {
@@ -257,13 +260,13 @@ const StageChannelJoinEmptyState = observer(function StageChannelJoinEmptyState(
 					submitting={submitting}
 					data-flx="channel.channel-view.guild-channel-view.stage-channel-join-empty-state.button.join"
 				>
-					{i18n._(JOIN_STAGE_DESCRIPTOR)}
+					{channel.isBroadcast() ? (i18n.locale === 'ru' ? 'Войти в канал стрима' : 'Join stream channel') : i18n._(JOIN_STAGE_DESCRIPTOR)}
 				</Button>
 				<p
 					className={styles.stageJoinEmptyMeta}
 					data-flx="channel.channel-view.guild-channel-view.stage-channel-join-empty-state.not-encrypted"
 				>
-					{i18n._(STAGE_NOT_ENCRYPTED_DESCRIPTOR)}
+					{channel.isBroadcast() ? (i18n.locale === 'ru' ? 'Стримы без сквозного шифрования' : 'Streams are not end-to-end encrypted') : i18n._(STAGE_NOT_ENCRYPTED_DESCRIPTOR)}
 				</p>
 			</div>
 		</div>
@@ -553,7 +556,8 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 				/>
 			);
 		}
-		return (
+		const broadcast = channel.isBroadcast() && isConnectedToThisChannel;
+		const view = (
 			<ChannelViewScaffold
 				className={clsx(
 					styles.channelGridVoiceCallActive,
@@ -601,13 +605,18 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 							reserveHeaderChrome={isConnectedToThisChannel}
 							data-flx="channel.channel-view.guild-channel-view.channel-compact-call-surface--2"
 						/>
-						{isStageChannel && isConnectedToThisChannel && (
+						{broadcast ? <BroadcastBar openChat={handleOpenVoiceTextChat} /> : isStageChannel && isConnectedToThisChannel && (
 							<StageBar channel={channel} data-flx="channel.channel-view.guild-channel-view.stage-bar" />
 						)}
 					</div>
 				}
 				chatArea={
-					<ChannelChatLayout
+					broadcast ? <BroadcastChat permanent={
+						<ChannelChatLayout
+							messages={<Messages key={channel.id} channel={channel} allowAutoAck={!isVoiceTextCallExpanded && pane !== 'side'} />}
+							textarea={renderChatArea(isVoiceTextCallExpanded)}
+						/>
+					} /> : <ChannelChatLayout
 						messages={
 							<Messages
 								key={channel.id}
@@ -626,6 +635,11 @@ export const GuildChannelView = observer(({channelId, guildId, pane = 'main', me
 				data-flx="channel.channel-view.guild-channel-view.channel-grid-voice-call"
 			/>
 		);
+		return broadcast ? (
+			<BroadcastProvider key={channel.id + '/' + (StageChannels.getInstance(channel.id)?.id ?? '0')} channel={channel}>
+				{view}
+			</BroadcastProvider>
+		) : view;
 	}
 	const shouldRenderMemberList =
 		isMemberListVisible && !isMobileLayout && !isSearchActive && !threadPanelOpen && !side && membersFit !== false;

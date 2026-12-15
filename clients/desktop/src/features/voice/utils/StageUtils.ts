@@ -38,19 +38,19 @@ export function toStoredStageVoiceState<T extends VoiceState>(
 }
 
 export function canModerateStage(channel: Channel | null | undefined): boolean {
-	if (!channel || channel.type !== ChannelTypes.GUILD_STAGE_VOICE) return false;
+	if (!channel || channel.isBroadcast() || channel.type !== ChannelTypes.GUILD_STAGE_VOICE) return false;
 	const permissions = Permission.getChannelPermissions(channel.id);
 	if (permissions === undefined) return false;
 	return isStageModerator(permissions);
 }
 
 export function canManageStageSpeakers(channel: Channel | null | undefined): boolean {
-	if (!channel || channel.type !== ChannelTypes.GUILD_STAGE_VOICE) return false;
+	if (!channel || channel.isBroadcast() || channel.type !== ChannelTypes.GUILD_STAGE_VOICE) return false;
 	return canModerateStage(channel);
 }
 
 export function canRequestToSpeak(channel: Channel | null | undefined): boolean {
-	if (!channel || channel.type !== ChannelTypes.GUILD_STAGE_VOICE) return false;
+	if (!channel || channel.isBroadcast() || channel.type !== ChannelTypes.GUILD_STAGE_VOICE) return false;
 	return Permission.can(Permissions.REQUEST_TO_SPEAK, channel);
 }
 

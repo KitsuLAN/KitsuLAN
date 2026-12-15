@@ -22,6 +22,29 @@ defmodule Kitsulan.Voice.V1.StageAction do
   field :STAGE_ACTION_PROMOTE_SELF, 9
 end
 
+defmodule Kitsulan.Voice.V1.BroadcastAction do
+  @moduledoc """
+  Временное состояние эфира не входит в историю сообщений или снимки клиента.
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.voice.v1.BroadcastAction",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :BROADCAST_ACTION_UNSPECIFIED, 0
+  field :BROADCAST_ACTION_VIEW, 1
+  field :BROADCAST_ACTION_START, 2
+  field :BROADCAST_ACTION_END, 3
+  field :BROADCAST_ACTION_JOIN_CHAT, 4
+  field :BROADCAST_ACTION_POST, 5
+  field :BROADCAST_ACTION_KEEP, 6
+  field :BROADCAST_ACTION_EXCLUDE, 7
+  field :BROADCAST_ACTION_APPOINT, 8
+  field :BROADCAST_ACTION_DISMISS, 9
+end
+
 defmodule Kitsulan.Voice.V1.UpdateStageRequest do
   use Protobuf,
     full_name: "kitsulan.voice.v1.UpdateStageRequest",
@@ -44,6 +67,67 @@ defmodule Kitsulan.Voice.V1.UpdateStageResponse do
 
   field :stage_id, 1, type: :fixed64, json_name: "stageId"
   field :topic, 2, type: :string
+end
+
+defmodule Kitsulan.Voice.V1.BroadcastRequest do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.BroadcastRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :action, 3, type: Kitsulan.Voice.V1.BroadcastAction, enum: true
+  field :broadcast_id, 4, type: :fixed64, json_name: "broadcastId"
+  field :text, 5, type: :string
+  field :message_id, 6, type: :fixed64, json_name: "messageId"
+  field :user_id, 7, type: :fixed64, json_name: "userId"
+  field :revision, 8, type: :fixed64
+end
+
+defmodule Kitsulan.Voice.V1.BroadcastLine do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.BroadcastLine",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :author, 2, type: :string
+  field :text, 3, type: :string
+  field :sent_ms, 4, type: :int64, json_name: "sentMs"
+  field :saved, 5, type: :bool
+  field :user_id, 6, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Voice.V1.BroadcastViewer do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.BroadcastViewer",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
+  field :name, 2, type: :string
+  field :appointed, 3, type: :bool
+  field :moderator, 4, type: :bool
+end
+
+defmodule Kitsulan.Voice.V1.BroadcastResponse do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.BroadcastResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :broadcast_id, 1, type: :fixed64, json_name: "broadcastId"
+  field :topic, 2, type: :string
+  field :host_id, 3, type: :fixed64, json_name: "hostId"
+  field :return_by_ms, 4, type: :int64, json_name: "returnByMs"
+  field :joined_chat, 5, type: :bool, json_name: "joinedChat"
+  field :lines, 6, repeated: true, type: Kitsulan.Voice.V1.BroadcastLine
+  field :revision, 7, type: :fixed64
+  field :unchanged, 8, type: :bool
+  field :moderator, 9, type: :bool
+  field :viewers, 10, repeated: true, type: Kitsulan.Voice.V1.BroadcastViewer
+  field :append_from_id, 11, type: :fixed64, json_name: "appendFromId"
 end
 
 defmodule Kitsulan.Voice.V1.StreamRef do

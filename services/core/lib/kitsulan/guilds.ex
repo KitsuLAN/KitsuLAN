@@ -566,7 +566,18 @@ defmodule Kitsulan.Guilds do
   end
 
   defp check_initial_kind(kind, _field)
-       when kind in [:text, :voice, :category, :releases, :news, :forum, :media, :link, :stage],
+       when kind in [
+              :text,
+              :voice,
+              :category,
+              :releases,
+              :news,
+              :forum,
+              :media,
+              :link,
+              :stage,
+              :broadcast
+            ],
        do: :ok
 
   defp check_initial_kind(_kind, field),

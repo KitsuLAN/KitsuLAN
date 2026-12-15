@@ -508,7 +508,7 @@ export const ChannelItem = observer(
 		if (channelIsCategory) {
 			channelKindLabel = i18n._(CATEGORY_DESCRIPTOR);
 		} else if (channelIsStage) {
-			channelKindLabel = i18n._(STAGE_CHANNEL_KIND_DESCRIPTOR);
+			channelKindLabel = channel.isBroadcast() ? i18n._(msg`Stream channel`) : i18n._(STAGE_CHANNEL_KIND_DESCRIPTOR);
 		} else if (channelIsVoice) {
 			channelKindLabel = i18n._(VOICE_CHANNEL_DESCRIPTOR);
 		} else {

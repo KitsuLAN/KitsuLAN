@@ -413,6 +413,7 @@ const ChannelPermissionsTab: React.FC<{channelId: string}> = observer(({channelI
 		return PermissionUtils.generateChannelPermissionSpecs(i18n, channel.type, {
 			threads: threadsActive,
 			stages: stagesActive,
+			broadcast: channel.isBroadcast(),
 		});
 	}, [channel, i18n.locale, threadsActive, stagesActive]);
 	const filteredPermissionSpecs = useMemo(() => {

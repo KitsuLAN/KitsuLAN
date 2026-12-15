@@ -154,6 +154,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 const CHANNEL_TYPES: Readonly<Record<ChannelKind, number>> = {
 	[ChannelKind.UNSPECIFIED]: ChannelTypes.GUILD_TEXT,
 	[ChannelKind.TEXT]: ChannelTypes.GUILD_TEXT,
+	[ChannelKind.BROADCAST]: ChannelTypes.GUILD_STAGE_VOICE,
 	[ChannelKind.STAGE]: ChannelTypes.GUILD_STAGE_VOICE,
 	[ChannelKind.VOICE]: ChannelTypes.GUILD_VOICE,
 	[ChannelKind.CATEGORY]: ChannelTypes.GUILD_CATEGORY,
@@ -213,6 +214,7 @@ export function guildChannel(
 		id: id(channel.channelId),
 		guild_id: id(channel.guildId),
 		type: channelType(channel.kind),
+		...(channel.kind === ChannelKind.BROADCAST && {kitsulan_broadcast: true}),
 		name: channel.name,
 		topic: channel.topic || null,
 		...(channel.kind === ChannelKind.LINK && {url: channel.url}),
@@ -230,7 +232,7 @@ export function guildChannel(
 		// Голосовой канал (Ш7, Р261): предел участников и битрейт — потолок микрофона (Р263); регион —
 		// узел звонков (Р341), `null` — «Автоматически»; предел подключений одного человека (Р369), у ядра
 		// до Р369 его нет — умолчание Fluxer.
-		...((channel.kind === ChannelKind.VOICE || channel.kind === ChannelKind.STAGE) && {
+		...((channel.kind === ChannelKind.VOICE || channel.kind === ChannelKind.STAGE || channel.kind === ChannelKind.BROADCAST) && {
 			bitrate: channel.bitrate,
 			user_limit: channel.userLimit,
 			rtc_region: idOrNull(channel.voiceNode),

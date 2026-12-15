@@ -71,7 +71,9 @@ defmodule Kitsulan.Guilds.Permissions do
     change_profile: 36,
     use_entrance_sounds: 37,
     request_to_speak: 38,
-    manage_stage: 39
+    manage_stage: 39,
+    host_broadcast: 40,
+    moderate_broadcast: 41
   }
 
   @all Enum.reduce(@bits, 0, fn {_name, bit}, acc -> acc ||| 1 <<< bit end)
@@ -123,7 +125,9 @@ defmodule Kitsulan.Guilds.Permissions do
     change_profile: {:seeded, :everyone, "Р392"},
     use_entrance_sounds: {:seeded, :everyone, "Р395"},
     request_to_speak: {:seeded, :everyone, "Р421"},
-    manage_stage: {:admin, "Р421"}
+    manage_stage: {:admin, "Р421"},
+    host_broadcast: {:admin, "Р422"},
+    moderate_broadcast: {:admin, "Р422"}
   }
 
   @doc """
@@ -147,7 +151,7 @@ defmodule Kitsulan.Guilds.Permissions do
   # веток), публикации, свой ник, голос. Видеть канал и читать историю — можно.
   @timeout_masked ~w(send_messages send_messages_in_threads create_public_threads create_private_threads
                      manage_threads add_reactions attach_files pin_messages mention_everyone change_nickname change_profile
-                     connect speak use_entrance_sounds request_to_speak manage_stage video stream use_vad publish_files share_torrents)a
+                     connect speak use_entrance_sounds request_to_speak manage_stage host_broadcast moderate_broadcast video stream use_vad publish_files share_torrents)a
 
   @owner_rank 1_000_000_000
 

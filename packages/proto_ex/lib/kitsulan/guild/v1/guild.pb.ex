@@ -55,6 +55,8 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_USE_ENTRANCE_SOUNDS, 37
   field :PERMISSION_REQUEST_TO_SPEAK, 38
   field :PERMISSION_MANAGE_STAGE, 39
+  field :PERMISSION_HOST_BROADCAST, 40
+  field :PERMISSION_MODERATE_BROADCAST, 41
 end
 
 defmodule Kitsulan.Guild.V1.VerificationLevel do
@@ -111,6 +113,7 @@ defmodule Kitsulan.Guild.V1.ChannelKind do
   field :CHANNEL_KIND_MEDIA, 7
   field :CHANNEL_KIND_LINK, 8
   field :CHANNEL_KIND_STAGE, 9
+  field :CHANNEL_KIND_BROADCAST, 10
 end
 
 defmodule Kitsulan.Guild.V1.ForumLayout do

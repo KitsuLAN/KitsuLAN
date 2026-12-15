@@ -101,6 +101,8 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {MessageCommands, :pin} => :message_pin,
     {MessageCommands, :unpin} => :message_unpin,
     {MessageCommands, :send} => :none,
+    # Р422. Цитата видна в постоянной истории от имени модератора, как обычная отправка.
+    {MessageCommands, :keep_broadcast_line} => :none,
     {MessageCommands, :bot_send} => :none,
     {MessageCommands, :bot_edit} => :none,
     {MessageCommands, :edit} => :none,

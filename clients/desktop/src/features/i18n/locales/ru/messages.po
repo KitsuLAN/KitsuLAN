@@ -41380,3 +41380,21 @@ msgstr "Управлять трибуной"
 #: src/features/permissions/utils/PermissionLabelDescriptors.ts
 msgid "Allows members to start and end stages, edit topics and manage speakers."
 msgstr "Позволяет открывать и завершать трибуны, менять тему, приглашать выступающих и возвращать их в зал."
+
+msgid "Stream channel"
+msgstr "Канал стримов"
+
+msgid "One host, viewers and a temporary chat without avatars"
+msgstr "Один ведущий, зрители и временный чат без аватаров"
+
+msgid "Host a stream"
+msgstr "Вести стрим"
+
+msgid "Moderate streams"
+msgstr "Модерировать стримы"
+
+msgid "Start a stream and appoint moderators for this stream."
+msgstr "Запускать стрим и назначать модераторов до конца эфира."
+
+msgid "Exclude viewers, save chat messages and end streams."
+msgstr "Исключать зрителей, сохранять сообщения чата и завершать эфиры."

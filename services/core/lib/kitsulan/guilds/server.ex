@@ -262,6 +262,19 @@ defmodule Kitsulan.Guilds.Server do
   def handle_call({:voice_states, user_id}, _from, %State{} = state),
     do: {:reply, Voice.states_for(state, user_id), state, @idle_ms}
 
+  # Чтение и временный чат не меняют права, постоянную историю и подписки.
+  def handle_call(
+        {:run, {Kitsulan.Guilds.Broadcast, :run, [actor, %{action: action} = r]}},
+        _from,
+        state
+      )
+      when action in [:BROADCAST_ACTION_VIEW, :BROADCAST_ACTION_JOIN_CHAT, :BROADCAST_ACTION_POST] do
+    case Kitsulan.Guilds.Broadcast.run(state, actor, r) do
+      {:ok, reply, next, []} -> {:reply, {:ok, reply}, next, @idle_ms}
+      {:error, _} = error -> {:reply, error, state, @idle_ms}
+    end
+  end
+
   def handle_call({:run, command}, _from, %State{} = state) do
     case apply_command(command, state) do
       {:ok, reply, %State{} = new_state, events} ->
@@ -426,6 +439,10 @@ defmodule Kitsulan.Guilds.Server do
   # Список без подписчиков постоял — остановить.
   # Узел больше не владелец сообщества (Р342, `Kitsulan.Cluster.Handoff`): уйти после текущей команды —
   # сессии переподпишутся к процессу на новом владельце.
+  def handle_info({:broadcast_timeout, channel, id, deadline}, state) do
+    {:noreply, Kitsulan.Guilds.Broadcast.timeout(state, channel, id, deadline), @idle_ms}
+  end
+
   def handle_info(:handoff, state), do: {:stop, :normal, state}
 
   # Состав сменился, а сообщество осталось здесь (Р343): голосовые подключения — владельцам учёта.

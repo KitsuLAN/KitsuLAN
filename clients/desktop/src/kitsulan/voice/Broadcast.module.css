@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.bar,
+.chat {
+	color: var(--text-primary);
+	background: var(--background-secondary);
+	font-size: 0.875rem;
+	min-width: 0;
+}
+.bar,
+.tabs,
+.row,
+.viewer {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.5rem 0.75rem;
+	flex-wrap: wrap;
+}
+.bar {
+	flex: 0 0 auto;
+	border-bottom: 1px solid var(--background-modifier-accent);
+}
+.topic {
+	flex: 1 1 9rem;
+	overflow-wrap: anywhere;
+}
+.live {
+	background: #b42c48;
+	color: white;
+	font-size: 0.7rem;
+	font-weight: 750;
+	padding: 3px 6px;
+	border-radius: 4px;
+}
+.chat {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	height: 100%;
+	width: 100%;
+	overflow: hidden;
+}
+.bar button,
+.chat button {
+	font: inherit;
+	color: inherit;
+	padding: 0.4rem 0.65rem;
+	border-radius: 0.4rem;
+	background: var(--background-modifier-hover);
+	cursor: pointer;
+}
+.bar button:hover,
+.chat button:hover,
+.tabs button[aria-pressed='true'] {
+	background: var(--background-modifier-selected);
+}
+.bar button:disabled,
+.chat button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+.bar .primary,
+.chat .primary {
+	background: var(--brand-primary, #bd5020);
+	color: white;
+}
+.bar .danger,
+.chat .danger {
+	color: var(--text-danger, #ed6673);
+}
+.tabs {
+	border-bottom: 1px solid var(--background-modifier-accent);
+}
+.notice {
+	margin: auto;
+	padding: 1rem;
+	line-height: 1.5;
+	max-width: 32rem;
+	overflow-y: auto;
+}
+.notice p {
+	color: var(--text-secondary);
+	margin: 0.5rem 0 1rem;
+}
+.scroll {
+	min-height: 0;
+	flex: 1;
+	overflow-y: auto;
+	padding: 0.5rem;
+	overflow-wrap: anywhere;
+}
+.row {
+	width: 100%;
+	box-sizing: border-box;
+}
+.bar .row {
+	padding: 0;
+}
+.row input {
+	flex: 1;
+	min-width: 4rem;
+	border-radius: 0.4rem;
+	background: var(--background-primary);
+	color: inherit;
+	font: inherit;
+	padding: 0.55rem;
+}
+.viewer {
+	border-bottom: 1px solid var(--background-modifier-accent);
+}
+.viewer strong {
+	margin-right: auto;
+}
+.line {
+	padding: 1px 0.35rem;
+	line-height: 1.35rem;
+	font-size: 0.875rem;
+	white-space: pre-wrap;
+	user-select: text;
+}
+.line:hover {
+	background: var(--background-modifier-hover);
+}
+.line time,
+.line small {
+	color: var(--text-tertiary);
+	font-size: 0.75rem;
+	margin-inline: 0.25rem 0.5rem;
+}
+.line bdi {
+	color: var(--text-primary);
+	font-weight: 650;
+	margin-right: 0.25rem;
+}
+.line button {
+	padding: 0 0.35rem;
+	font-size: 0.75rem;
+	margin-left: 0.5rem;
+}

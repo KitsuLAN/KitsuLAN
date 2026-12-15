@@ -3,7 +3,7 @@
 import {knownChannel} from '@app/kitsulan/rest/ChannelRoutes';
 import {snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, requireGateway, type Route, route} from '@app/kitsulan/rest/RestBridge';
-import {StageAction} from '@kitsulan/proto/kitsulan/voice/v1/voice_pb';
+import {type BroadcastAction, StageAction} from '@kitsulan/proto/kitsulan/voice/v1/voice_pb';
 
 async function update(request: BridgeRequest, action: StageAction, userId = 0n) {
 	const body = (request.body ?? {}) as Record<string, unknown>;
@@ -19,6 +19,16 @@ async function update(request: BridgeRequest, action: StageAction, userId = 0n) 
 }
 
 export const STAGE_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/channels/:channel_id/broadcast', async (request) => {
+		const channelId = snowflake(request.params.channel_id);
+		const {channel} = knownChannel(request, requireGateway(request), channelId);
+		const body = request.body as {action: BroadcastAction; event: string; text?: string; target?: string; message?: string; revision: string};
+		return request.api.voice.broadcast({
+			guildId: channel.guildId, channelId, action: body.action, text: body.text ?? '',
+			broadcastId: snowflake(body.event), revision: snowflake(body.revision),
+			userId: snowflake(body.target ?? '0'), messageId: snowflake(body.message ?? '0'),
+		}, {signal: request.signal});
+	}),
 	route('POST', '/stage-instances', (request) => update(request, StageAction.START)),
 	route('PATCH', '/stage-instances/:channel_id', (request) => update(request, StageAction.EDIT)),
 	route('DELETE', '/stage-instances/:channel_id', (request) => update(request, StageAction.END)),

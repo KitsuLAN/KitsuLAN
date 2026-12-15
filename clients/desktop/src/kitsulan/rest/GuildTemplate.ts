@@ -17,6 +17,7 @@ const kinds = new Map<number, ChannelKind>([
 	[ChannelTypes.GUILD_LINK, ChannelKind.LINK],
 	[ChannelTypes.GUILD_CATEGORY, ChannelKind.CATEGORY],
 	[ChannelTypes.GUILD_VOICE, ChannelKind.VOICE],
+	[ChannelTypes.GUILD_BROADCAST, ChannelKind.BROADCAST],
 	[ChannelTypes.GUILD_STAGE_VOICE, ChannelKind.STAGE],
 ] as const);
 
