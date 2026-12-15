@@ -255,6 +255,42 @@ defmodule KitsulanWeb.IncomingWebhookTest do
     assert send_hook(token, %{embeds: List.duplicate(%{title: "x"}, 11)}).status == 400
   end
 
+  test "закреп, снятие и удаление сообщения после отзыва вебхука", ctx do
+    %{token: token, webhook: %{webhook_id: hook}} = create(ctx)
+    assert send_hook(token, %{embeds: [%{title: "Match"}]}).status == 204
+    [%{message_id: id}] = history(ctx, ctx.public)
+
+    assert {:ok, _} =
+             rpc(ctx, "DeleteIncomingWebhook", %G.DeleteIncomingWebhookRequest{
+               channel_id: ctx.public,
+               webhook_id: hook
+             })
+
+    for {name, req} <- [
+          {"PinMessage", %M.PinMessageRequest{channel_id: ctx.public, message_id: id}},
+          {"UnpinMessage", %M.UnpinMessageRequest{channel_id: ctx.public, message_id: id}},
+          {"DeleteMessages", %M.DeleteMessagesRequest{channel_id: ctx.public, message_ids: [id]}}
+        ] do
+      assert {:ok, _} =
+               call(ctx.conn, "kitsulan.message.v1.MessageService", name, req, token: ctx.owner)
+    end
+
+    assert [] == history(ctx, ctx.public)
+    {:ok, log} = rpc(ctx, "ListAuditLog", %G.ListAuditLogRequest{guild_id: ctx.guild_id})
+    entries = Enum.take(log.entries, 3)
+
+    assert Enum.map(entries, & &1.action) == [
+             :AUDIT_ACTION_MESSAGE_DELETE,
+             :AUDIT_ACTION_MESSAGE_UNPIN,
+             :AUDIT_ACTION_MESSAGE_PIN
+           ]
+
+    assert Enum.all?(
+             entries,
+             &(&1.target_id == hook and &1.target_name == "CI" and &1.options.incoming_webhook)
+           )
+  end
+
   defp history(ctx, channel) do
     {:ok, resp} =
       call(
