@@ -204,7 +204,8 @@ defmodule Kitsulan.Admin do
   """
   @spec reset_access(Audit.actor(), non_neg_integer()) :: {:ok, String.t()} | {:error, Error.t()}
   def reset_access(actor, user_id) do
-    with {:ok, _user} <- fetch(user_id),
+    with {:ok, user} <- fetch(user_id),
+         :ok <- human(user),
          :ok <-
            if(Instance.settings().admin_recovery,
              do: :ok,
@@ -234,6 +235,7 @@ defmodule Kitsulan.Admin do
           {:ok, user_view()} | {:error, Error.t()}
   def set_admin(actor, user_id, admin?) do
     with {:ok, user} <- fetch(user_id),
+         :ok <- human(user),
          :ok <- keep_an_admin(user, admin?) do
       if Identity.admin?(user) == admin? do
         {:ok, view(user)}
@@ -652,6 +654,12 @@ defmodule Kitsulan.Admin do
           )}
 
   defp consistent(_field, _value, _settings), do: :ok
+
+  defp human(user) do
+    if Bitwise.band(user.flags, 2) == 0,
+      do: :ok,
+      else: {:error, Error.new(:permission_denied, "Недоступно для бота")}
+  end
 
   defp fetch(user_id) do
     case Repo.get(User, user_id) do

@@ -41361,3 +41361,8 @@ msgstr "Новую привязку видите только вы. В наст�
 #: src/features/guild/utils/guild_tabs/audit_log/AuditLogInviteWebhookMessages.ts
 msgid "{actor} rotated the URL for webhook {name}"
 msgstr "{actor} заменил(а) ссылку вебхука {name}"
+
+#. Community bot installations and permissions.
+#: src/features/user/components/settings_utils/GuildSettingsConstants.ts
+msgid "Bots"
+msgstr "Боты"

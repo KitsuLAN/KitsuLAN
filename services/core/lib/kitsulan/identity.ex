@@ -316,6 +316,7 @@ defmodule Kitsulan.Identity do
         where: d.token_hash == ^hash and is_nil(d.revoked_at) and is_nil(d.reactivation_until),
         # Отключённый (Р125): его устройства и так отозваны — здесь на случай гонки.
         where: is_nil(u.deactivated_at) and is_nil(u.self_disabled_at),
+        where: fragment("(? & 2) = 0", u.flags),
         select: {d, u}
 
     case Repo.one(query) do
@@ -793,6 +794,7 @@ defmodule Kitsulan.Identity do
       repo.one!(
         from u in User,
           where: u.id == ^user_id,
+          where: fragment("(? & 2) = 0", u.flags),
           select: not is_nil(u.self_disabled_at),
           lock: "FOR NO KEY UPDATE"
       )

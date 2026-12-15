@@ -160,9 +160,69 @@ message Account {
 
 // Вход, восстановление, профиль и устройства. Команды — по HTTP
 // (docs/contracts/transport.md).
+message ApplicationBot {
+  fixed64 application_id = 1;
+  fixed64 bot_id = 2;
+  string name = 3;
+  bool requests_send = 4;
+  bool requests_history = 5;
+}
+
+enum BotAction {
+  BOT_ACTION_UNSPECIFIED = 0;
+  BOT_ACTION_CREATE = 1;
+  BOT_ACTION_ROTATE = 2;
+  BOT_ACTION_REVOKE = 3;
+}
+
+message ManageApplicationBotRequest {
+  fixed64 application_id = 1;
+  BotAction action = 2;
+  bool request_send = 3;
+  bool request_history = 4;
+}
+message ManageApplicationBotResponse {
+  string token = 1;
+}
+
+message GuildBot {
+  ApplicationBot bot = 1;
+  bool send = 2;
+  bool history = 3;
+}
+
+message ListGuildBotsRequest {
+  fixed64 guild_id = 1;
+}
+message ListGuildBotsResponse {
+  repeated GuildBot installations = 1;
+}
+message PreviewGuildBotRequest {
+  fixed64 guild_id = 1;
+  fixed64 application_id = 2;
+}
+message PreviewGuildBotResponse {
+  ApplicationBot bot = 1;
+}
+message InstallGuildBotRequest {
+  fixed64 guild_id = 1;
+  fixed64 application_id = 2;
+  fixed64 bot_id = 3;
+  bool send = 4;
+  bool history = 5;
+}
+message InstallGuildBotResponse {}
+message RemoveGuildBotRequest {
+  fixed64 guild_id = 1;
+  fixed64 application_id = 2;
+}
+message RemoveGuildBotResponse {}
+
 message DeveloperApplication {
   fixed64 application_id = 1;
   string name = 2;
+  ApplicationBot bot = 3;
+  bool has_token = 4;
 }
 
 message ListDeveloperApplicationsRequest {}
@@ -193,6 +253,11 @@ message DeleteDeveloperApplicationRequest {
 message DeleteDeveloperApplicationResponse {}
 
 service IdentityService {
+  rpc ManageApplicationBot(ManageApplicationBotRequest) returns (ManageApplicationBotResponse);
+  rpc ListGuildBots(ListGuildBotsRequest) returns (ListGuildBotsResponse);
+  rpc PreviewGuildBot(PreviewGuildBotRequest) returns (PreviewGuildBotResponse);
+  rpc InstallGuildBot(InstallGuildBotRequest) returns (InstallGuildBotResponse);
+  rpc RemoveGuildBot(RemoveGuildBotRequest) returns (RemoveGuildBotResponse);
   rpc ListDeveloperApplications(ListDeveloperApplicationsRequest) returns (ListDeveloperApplicationsResponse);
   rpc CreateDeveloperApplication(CreateDeveloperApplicationRequest) returns (CreateDeveloperApplicationResponse);
   rpc RenameDeveloperApplication(RenameDeveloperApplicationRequest) returns (RenameDeveloperApplicationResponse);

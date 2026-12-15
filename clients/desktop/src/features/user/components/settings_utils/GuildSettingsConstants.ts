@@ -10,6 +10,7 @@ import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
 import type {I18n, MessageDescriptor} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
 import {
+	RobotIcon,
 	BookOpenIcon,
 	GearIcon,
 	HammerIcon,
@@ -88,6 +89,7 @@ export type GuildSettingsTabType =
 	| 'stickers'
 	| 'moderation'
 	| 'audit_log'
+	| 'bots'
 	| 'webhooks'
 	| 'vanity_url'
 	| 'members'
@@ -173,6 +175,13 @@ const GUILD_SETTINGS_TABS_DESCRIPTORS: Array<GuildSettingsTabDescriptor> = [
 		requireFeature: GuildFeatures.VANITY_URL,
 	},
 	{
+		type: 'bots',
+		category: 'integrations',
+		label: msg({message: 'Bots', comment: 'Community bot installations and permissions.'}),
+		icon: RobotIcon,
+		permission: Permissions.MANAGE_GUILD,
+	},
+	{
 		type: 'webhooks',
 		category: 'integrations',
 		label: WEBHOOKS_DESCRIPTOR,
@@ -247,6 +256,7 @@ const KITSULAN_HIDDEN_TABS: ReadonlySet<GuildSettingsTabType> = new Set(
 			['audit_log', KitsulanCapabilities.auditLog],
 			['emoji', KitsulanCapabilities.customEmoji],
 			['stickers', KitsulanCapabilities.stickers],
+			['bots', KitsulanCapabilities.developerApplications],
 			['webhooks', KitsulanCapabilities.incomingWebhooks || KitsulanCapabilities.webhooks],
 		] as const
 	)
