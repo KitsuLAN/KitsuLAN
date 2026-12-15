@@ -84,7 +84,7 @@ class UserProfile {
 		this.setProfileTimeout(profile.userId, guildId);
 	}
 
-	private clearAllProfiles(): void {
+	clearAllProfiles(): void {
 		Object.values(this.profileTimeouts).forEach(clearTimeout);
 		this.profiles = {};
 		this.retained.clear();

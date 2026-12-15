@@ -125,6 +125,11 @@ export function invalidateUser(userId: string): void {
 	}
 }
 
+export function invalidateAllProfiles(): void {
+	pendingRequests.clear();
+	UserProfile.clearAllProfiles();
+}
+
 export function clearCurrentUserProfiles(): void {
 	logger.debug('Clearing cached profiles for current user');
 	try {

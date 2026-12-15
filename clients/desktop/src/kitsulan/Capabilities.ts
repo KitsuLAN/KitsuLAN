@@ -32,7 +32,7 @@ export const KitsulanCapabilities = {
 	profileImages: true,
 	/** Цвет и местное время в основном профиле (Р390). */
 	profileAppearance: true,
-	/** Значки основного профиля и выбор видимости (Р391). */
+	/** Встроенные и выданные значки, выбор видимости (Р391, Р394). */
 	profileBadges: true,
 	/** Профили сообществ (Р392). */
 	guildProfiles: true,

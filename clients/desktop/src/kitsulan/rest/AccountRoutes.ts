@@ -5,13 +5,14 @@ import type {ProfileWire} from '@app/features/user/models/Profile';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember} from '@app/kitsulan/gateway/translate/Guild';
 import {ownProfile, selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
-import {adminBadge, previewBadges} from '@app/kitsulan/ProfileBadges';
+import {previewBadges} from '@app/kitsulan/ProfileBadges';
 import {hasUserFlag, hex, id, snowflake, userBanner} from '@app/kitsulan/rest/Convert';
 import {invalidField, rejectUnknown} from '@app/kitsulan/rest/ChannelRoutes';
 import {imageField} from '@app/kitsulan/rest/ImageFields';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
+import {customBadgeIdFromProfileBadgeKey} from '@fluxer/constants/src/BadgeConstants';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import type {AuthSessionResponse} from '@fluxer/schema/src/domains/auth/AuthSchemas';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
@@ -57,13 +58,15 @@ const PROFILE_FIELDS = new Set([
 	'hidden_profile_badges',
 ]);
 
-function hideAdminBadge(request: BridgeRequest): boolean | undefined {
+function hiddenBadgeKeys(request: BridgeRequest): string[] | undefined {
 	const keys = bodyOf(request).hidden_profile_badges;
 	if (keys === undefined) return undefined;
-	if (!Array.isArray(keys) || keys.some((key) => key !== 'instance_admin')) {
+	if (!Array.isArray(keys) || keys.some((key) =>
+		typeof key !== 'string' || (key !== 'instance_admin' && customBadgeIdFromProfileBadgeKey(key) === null),
+	)) {
 		throw invalidForm(request, 'hidden_profile_badges', 'Неизвестный значок профиля');
 	}
-	return keys.includes('instance_admin');
+	return keys;
 }
 
 function profileNumber(request: BridgeRequest, field: 'accent_color' | 'timezone_privacy_flags', max: number) {
@@ -184,11 +187,17 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	route('POST', '/users/@me/profile-badges/preview', async (request) => {
-		const hidden = hideAdminBadge(request);
+		const hidden = hiddenBadgeKeys(request);
 		// Только предпросмотр. Для чужого профиля решение о показе принимает ядро.
 		const context = requireGateway(request).translateContext();
 		const self = presentUser(request, context.user(context.selfId));
-		return previewBadges(hasUserFlag(self, UserFlag.INSTANCE_ADMIN), hidden ?? false);
+		const {about} = await request.api.identity.getUserProfile({userId: context.selfId}, {signal: request.signal});
+		return previewBadges(
+			hasUserFlag(self, UserFlag.INSTANCE_ADMIN),
+			about?.instanceBadges ?? [],
+			hidden ?? ownProfile(about).hidden_profile_badges,
+			request.api.baseUrl,
+		);
 	}),
 
 	/** Своя учётная запись: Fluxer спрашивает её при входе и переключении учётных записей. */
@@ -217,7 +226,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		}
 		const bio = aboutField(request, 'bio');
 		const pronouns = aboutField(request, 'pronouns');
-		const hideBadge = hideAdminBadge(request);
+		const hidden = hiddenBadgeKeys(request);
 		const timezone = aboutField(request, 'timezone');
 		const accentColor = profileNumber(request, 'accent_color', 0xffffff);
 		const timezonePrivacyFlags = profileNumber(request, 'timezone_privacy_flags', 7);
@@ -233,7 +242,12 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 					...(banner !== undefined && {bannerBlake3: banner}),
 					...(bio !== undefined && {bio}),
 					...(pronouns !== undefined && {pronouns}),
-					...(hideBadge !== undefined && {hideAdminBadge: hideBadge}),
+					...(hidden !== undefined && {
+						hideAdminBadge: hidden.includes('instance_admin'),
+						hiddenInstanceBadges: {
+							ids: hidden.filter((key) => key !== 'instance_admin').map((key) => BigInt(key.slice('custom:'.length))),
+						},
+					}),
 					...(timezone !== undefined && {timezone}),
 					...(accentColor !== undefined && {accentColor}),
 					...(timezonePrivacyFlags !== undefined && {timezonePrivacyFlags}),
@@ -415,7 +429,12 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 				},
 			}),
 			...(local && member && {guild_member: guildMember(member, card)}),
-			profile_badges: about?.adminBadgeVisible ? [adminBadge()] : [],
+			profile_badges: previewBadges(
+				about?.adminBadgeVisible ?? false,
+				about?.instanceBadges ?? [],
+				ownProfile(about).hidden_profile_badges,
+				request.api.baseUrl,
+			).profile_badges,
 			mutual_friends: details?.mutualFriends.map((friend) => userCard(friend)) ?? [],
 			mutual_guilds: mutualGuilds.map((guild) => ({
 				id: id(guild),

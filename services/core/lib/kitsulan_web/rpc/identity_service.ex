@@ -216,6 +216,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       accent_color: request.accent_color,
       timezone: request.timezone,
       timezone_privacy_flags: request.timezone_privacy_flags,
+      hidden_instance_badges:
+        request.hidden_instance_badges && request.hidden_instance_badges.ids,
       hide_admin_badge: request.hide_admin_badge
     }
 

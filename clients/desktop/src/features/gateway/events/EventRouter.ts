@@ -67,6 +67,7 @@ import {handleThreadUpdate} from '@app/features/threads/events/ThreadUpdate';
 import {handleAuthSessionChange} from '@app/features/user/events/AuthSessionChange';
 import {handleUserConnectionsUpdate} from '@app/features/user/events/UserConnectionsUpdate';
 import {handleUserGuildSettingsUpdate} from '@app/features/user/events/UserGuildSettingsUpdate';
+import * as OwnProfileBadgesCommands from '@app/features/user/commands/OwnProfileBadgesCommands';
 import {handleUserNoteUpdate} from '@app/features/user/events/UserNoteUpdate';
 import {handleUserPinnedDmsUpdate} from '@app/features/user/events/UserPinnedDmsUpdate';
 import {handleUserSettingsUpdate} from '@app/features/user/events/UserSettingsUpdate';
@@ -113,6 +114,7 @@ export function createHandlerRegistry(): GatewayHandlerRegistry {
 	const registry: GatewayHandlerRegistry = new Map();
 	registry.set('READY', handleReady as GatewayEventHandler);
 	registry.set('AUTH_SESSION_CHANGE', handleAuthSessionChange as GatewayEventHandler);
+	registry.set('INSTANCE_BADGES_CHANGED', OwnProfileBadgesCommands.handleBadgeRulesChange);
 	registry.set('USER_UPDATE', handleUserUpdate as GatewayEventHandler);
 	registry.set('USER_SETTINGS_UPDATE', handleUserSettingsUpdate as GatewayEventHandler);
 	registry.set('USER_GUILD_SETTINGS_UPDATE', handleUserGuildSettingsUpdate as GatewayEventHandler);

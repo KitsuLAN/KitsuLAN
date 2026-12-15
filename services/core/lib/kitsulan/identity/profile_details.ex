@@ -7,8 +7,13 @@ defmodule Kitsulan.Identity.ProfileDetails do
     color = attrs[:accent_color]
     flags = attrs[:timezone_privacy_flags]
     zone = attrs[:timezone]
+    hidden = attrs[:hidden_instance_badges]
 
     cond do
+      hidden != nil and
+          (length(hidden) > 1000 or Enum.any?(hidden, &(&1 not in 1..9_223_372_036_854_775_807))) ->
+        {:error, Error.invalid("hidden_instance_badges", "неверный список значков")}
+
       color != nil and color not in -1..0xFFFFFF ->
         {:error, Error.invalid("accent_color", "нужен цвет RGB")}
 
@@ -24,6 +29,7 @@ defmodule Kitsulan.Identity.ProfileDetails do
             accent_color: color,
             timezone: zone,
             timezone_privacy_flags: flags,
+            hidden_instance_badges: hidden && Enum.sort(Enum.uniq(hidden)),
             hide_admin_badge: attrs[:hide_admin_badge]
           }
           |> Map.reject(fn {_, value} -> is_nil(value) end)

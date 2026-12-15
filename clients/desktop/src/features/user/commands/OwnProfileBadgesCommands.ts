@@ -78,6 +78,11 @@ export function refresh(): Promise<void> {
 	return request;
 }
 
+export function handleBadgeRulesChange(): void {
+	UserProfileCommands.invalidateAllProfiles();
+	if (OwnProfileBadges.loadedForUserId || OwnProfileBadges.loading) void refresh();
+}
+
 export function refreshIfSettingsChanged(): void {
 	const user = Users.currentUser;
 	if (!user || OwnProfileBadges.loadedForUserId !== user.id) return;

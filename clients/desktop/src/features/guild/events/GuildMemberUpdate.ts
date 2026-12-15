@@ -8,6 +8,7 @@ import MemberSearch from '@app/features/member/state/MemberSearch';
 import Messages from '@app/features/messaging/state/MessagingMessages';
 import Permission from '@app/features/permissions/state/Permission';
 import Presence from '@app/features/presence/state/Presence';
+import * as OwnProfileBadgesCommands from '@app/features/user/commands/OwnProfileBadgesCommands';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import Users from '@app/features/user/state/Users';
 import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMemberSchemas';
@@ -19,8 +20,16 @@ export interface GuildMemberUpdatePayload extends GuildMemberData {
 
 export function handleGuildMemberUpdate(data: GuildMemberUpdatePayload, _context: GatewayHandlerContext): void {
 	Users.handleUserUpdate(data.user as User);
-	UserProfileCommands.invalidate(data.user.id, data.guild_id);
+	UserProfileCommands.invalidateUser(data.user.id);
+	const previous = GuildMembers.getMember(data.guild_id, data.user.id)?.roles;
 	GuildMembers.handleMemberAdd(data.guild_id, data);
+	if (
+		data.user.id === Users.currentUser?.id &&
+		previous &&
+		(previous.size !== data.roles.length || data.roles.some((role) => !previous.has(role)))
+	) {
+		void OwnProfileBadgesCommands.refresh();
+	}
 	Permission.handleGuildMemberUpdate(data.user.id);
 	GuildReadState.handleGuildMemberUpdate(data.user.id, data.guild_id);
 	Presence.handleGuildMemberUpdate(data.guild_id, data.user.id);

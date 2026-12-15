@@ -35,6 +35,7 @@ defmodule Kitsulan.Identity.Deletion do
 
   # Таблицы, где у человека только его личное: при надгробии — прочь.
   @personal [
+    "instance_badge_grants",
     "user_notes",
     "message_bookmarks",
     "recent_mentions",
@@ -177,6 +178,7 @@ defmodule Kitsulan.Identity.Deletion do
             accent_color: nil,
             timezone: nil,
             timezone_privacy_flags: 0,
+            hidden_instance_badges: [],
             hide_admin_badge: false,
             flags: @deleted_flag,
             deletion_at: nil,
