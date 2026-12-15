@@ -311,6 +311,7 @@ config :kitsulan, :gif_sources,
   giphy: System.get_env("KITSULAN_GIPHY_PUBLIC_KEY"),
   extra: System.get_env("KITSULAN_GIF_SOURCES")
 
+config :kitsulan, :directory_origins, System.get_env("KITSULAN_DIRECTORY_ORIGINS", "")
 config :kitsulan, :connection_providers, System.get_env("KITSULAN_CONNECTION_PROVIDERS", "")
 
 # Р399. Если делегирование не настроено, возвращаем корень текущего origin.

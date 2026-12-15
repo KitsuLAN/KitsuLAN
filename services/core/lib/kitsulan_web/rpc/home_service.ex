@@ -8,7 +8,13 @@ defmodule KitsulanWeb.Rpc.HomeService do
   alias Kitsulan.Page.V1, as: P
   alias KitsulanWeb.Rpc.Proto
 
-  alias Kitsulan.Guilds.Directory
+  alias Kitsulan.Guilds.{Directory, DirectoryPeers}
+
+  rpc "ListDirectoryPeers", V1.ListDirectoryPeersRequest, V1.ListDirectoryPeersResponse,
+    auth: :admin
+
+  rpc "SetDirectoryPeer", V1.SetDirectoryPeerRequest, V1.SetDirectoryPeerResponse, auth: :admin
+  rpc "ExchangeDirectory", V1.ExchangeDirectoryRequest, V1.ExchangeDirectoryResponse, auth: :none
   rpc "ListDirectory", V1.ListDirectoryRequest, V1.ListDirectoryResponse
   rpc "SubmitDirectory", V1.SubmitDirectoryRequest, V1.SubmitDirectoryResponse
   rpc "WithdrawDirectory", V1.WithdrawDirectoryRequest, V1.WithdrawDirectoryResponse
@@ -33,6 +39,15 @@ defmodule KitsulanWeb.Rpc.HomeService do
 
   defp directory_access(_, _), do: :ok
 
+  def list_directory_peers(_, _), do: {:ok, DirectoryPeers.settings()}
+
+  def set_directory_peer(r, ctx) do
+    with {:ok, _} <- DirectoryPeers.configure(ctx.user.id, r),
+         do: {:ok, %V1.SetDirectoryPeerResponse{}}
+  end
+
+  def exchange_directory(r, ctx), do: DirectoryPeers.exchange(r, ctx.remote_ip)
+
   def list_directory(r, ctx) do
     with :ok <- directory_access(r.view, ctx.user),
          {:ok, rows, cursor} <- Directory.list(ctx.user, r) do
@@ -56,7 +71,7 @@ defmodule KitsulanWeb.Rpc.HomeService do
             details =
               struct!(
                 V1.DirectoryDetails,
-                Map.take(row, [:description, :language, :category, :tags])
+                Map.take(row, [:description, :language, :category, :tags, :share_with_partners])
               )
 
             %{

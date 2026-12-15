@@ -13,6 +13,10 @@ import "kitsulan/guild/v1/guild.proto";
 import "kitsulan/page/v1/page.proto";
 
 service HomeService {
+  rpc ListDirectoryPeers(ListDirectoryPeersRequest) returns (ListDirectoryPeersResponse);
+  rpc SetDirectoryPeer(SetDirectoryPeerRequest) returns (SetDirectoryPeerResponse);
+  rpc ExchangeDirectory(ExchangeDirectoryRequest) returns (ExchangeDirectoryResponse);
+
   rpc ListDirectory(ListDirectoryRequest) returns (ListDirectoryResponse);
   rpc SubmitDirectory(SubmitDirectoryRequest) returns (SubmitDirectoryResponse);
   rpc WithdrawDirectory(WithdrawDirectoryRequest) returns (WithdrawDirectoryResponse);
@@ -101,6 +105,7 @@ enum DirectoryView {
   DIRECTORY_VIEW_PUBLIC = 1;
   DIRECTORY_VIEW_OWNED = 2;
   DIRECTORY_VIEW_PENDING = 3;
+  DIRECTORY_VIEW_PARTNERS = 4;
 }
 enum DirectoryStatus {
   DIRECTORY_STATUS_UNSPECIFIED = 0;
@@ -114,6 +119,7 @@ message DirectoryDetails {
   string category = 2;
   string language = 3;
   repeated string tags = 4;
+  bool share_with_partners = 5;
 }
 message DirectoryCard {
   uint64 guild_id = 1;
@@ -126,6 +132,7 @@ message DirectoryCard {
   bool nsfw = 8;
   bool content_warning = 9;
   string warning_text = 10;
+  string partner_origin = 11;
 }
 message ListDirectoryRequest {
   DirectoryView view = 1;
@@ -133,6 +140,7 @@ message ListDirectoryRequest {
   string category = 3;
   string language = 4;
   uint64 before_id = 5;
+  uint64 shared_guild_id = 6;
 }
 message ListDirectoryResponse {
   repeated DirectoryCard cards = 1;
@@ -153,6 +161,7 @@ message ReviewDirectoryRequest {
   uint64 guild_id = 1;
   uint64 version = 2;
   DirectoryStatus decision = 3;
+  bool approve_sharing = 4;
 }
 message ReviewDirectoryResponse {}
 message JoinDirectoryRequest {
@@ -162,3 +171,48 @@ message JoinDirectoryRequest {
   bool accept_content_warning = 4;
 }
 message JoinDirectoryResponse {}
+
+message DirectoryPeer {
+  string origin = 1;
+  string public_key = 2;
+  uint64 version = 3;
+  int64 synced_at = 4;
+  bool allowed = 5;
+}
+message ListDirectoryPeersRequest {}
+message ListDirectoryPeersResponse {
+  string public_key = 1;
+  repeated DirectoryPeer peers = 2;
+}
+message SetDirectoryPeerRequest {
+  string origin = 1;
+  // Пустой ключ отключает обмен и удаляет импорт.
+  string public_key = 2;
+  uint64 version = 3;
+}
+message SetDirectoryPeerResponse {}
+
+// Подписанный запрос только от прямого партнёра. Без сессии пользователя.
+message ExchangeDirectoryRequest {
+  bytes public_key = 1;
+  int64 issued_at_ms = 2;
+  bytes nonce = 3;
+  bytes signature = 4;
+  uint64 before_id = 5;
+}
+message ExchangeDirectoryResponse {
+  bytes payload = 1;
+  bytes signature = 2;
+}
+message DirectoryExport {
+  repeated DirectoryListing listings = 1;
+  uint64 next_before_id = 2;
+}
+message DirectoryListing {
+  uint64 guild_id = 1;
+  string name = 2;
+  DirectoryDetails details = 3;
+  bool nsfw = 4;
+  bool content_warning = 5;
+  string warning_text = 6;
+}

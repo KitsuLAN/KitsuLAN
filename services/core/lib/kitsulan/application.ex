@@ -65,6 +65,7 @@ defmodule Kitsulan.Application do
       # Доставка публикаций новостных каналов подписчикам (Р359) — из очереди, у лидера.
       Kitsulan.News.Delivery,
       Kitsulan.Push.Delivery,
+      Kitsulan.Guilds.DirectorySync,
       # Автоархив веток (Р360) — у лидера.
       Kitsulan.Threads.Archiver,
       Kitsulan.Guilds.Expiry,

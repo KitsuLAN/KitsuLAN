@@ -141,8 +141,8 @@ export class ShellSlots {
 	}
 
 	/** Новое окно для входа в инстанс по адресу `instanceUrl`; сразу выбрано. */
-	add(instanceUrl: string): void {
-		const slot = {...newSlot(), instanceUrl};
+	add(instanceUrl: string, accountKey: string | null = null): void {
+		const slot = {...newSlot(), instanceUrl, accountKey};
 		this.set({...this.state, slots: [...this.state.slots, slot], activeId: slot.id});
 	}
 
