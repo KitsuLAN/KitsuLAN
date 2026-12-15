@@ -9,6 +9,12 @@ test('private push has a fixed title and no remote resources', () => {
 	assert.deepEqual(browserNotification(raw, 'en'), {title: 'KitsuLAN', body: 'New message'});
 });
 
+test('mention previews hide internal IDs, including truncated mentions', () => {
+	const raw = JSON.stringify({kitsulan: 1, body: '<@123>  <@&456> <#789> <@1234'});
+	assert.equal(browserNotification(raw, 'en').body, '@user @role #channel @user');
+	assert.equal(browserNotification(raw, 'ru').body, '@участник @роль #канал @участник');
+});
+
 test('preview is plain text and invalid events are ignored', () => {
 	const raw = JSON.stringify({kitsulan: 1, author: 'fox', body: 'one\ntwo', url: 'https://example.test/'});
 	assert.deepEqual(browserNotification(raw, 'en'), {title: 'KitsuLAN', body: 'fox · one two'});
