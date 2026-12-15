@@ -20,7 +20,7 @@ location = /.well-known/kitsulan {
 location ^~ /webhooks/ {
     access_log off;
     error_log /dev/null;
-    client_max_body_size 32k;
+    client_max_body_size 256k;
     proxy_pass $core;
 }
 

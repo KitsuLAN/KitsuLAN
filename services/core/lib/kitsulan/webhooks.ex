@@ -90,17 +90,24 @@ defmodule Kitsulan.Webhooks do
            ),
          %{kind: kind} when kind in [:text, :news] <- state.channels[parent],
          true <- allowed?(state, parent, thread),
-         :ok <- throttle(hook.id),
-         {:ok, text} <- Store.check_content(content, 0) do
-      channel = thread || parent
+         :ok <- throttle(hook.id) do
+      publish(state, hook, thread, content, key)
+    else
+      {:error, _} = error -> error
+      _ -> missing()
+    end
+  end
+
+  defp publish(state, _, _, :ignore, _), do: {:ok, :ignored, state, []}
+
+  defp publish(state, hook, thread, content, key) do
+    with {:ok, text} <- Store.check_content(content, 0) do
+      channel = thread || hook.channel_id
 
       case Repo.transaction(fn -> insert(state, hook, channel, text, key) end) do
         {:ok, {id, events}} -> {:ok, %{id: id, channel: channel}, state, events}
         {:error, error} -> {:error, error}
       end
-    else
-      {:error, _} = error -> error
-      _ -> missing()
     end
   end
 

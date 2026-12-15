@@ -33,6 +33,107 @@ defmodule KitsulanWeb.IncomingWebhookTest do
     post(c, "/webhooks/" <> token <> suffix, Jason.encode!(body))
   end
 
+  defp git(token, provider, event, body, extra \\ []) do
+    headers = [{"content-type", "application/json"}, {"x-#{provider}-event", event} | extra]
+    conn = Enum.reduce(headers, build_conn(), fn {k, v}, conn -> put_req_header(conn, k, v) end)
+    post(conn, "/webhooks/#{token}/#{provider}?wait=true", Jason.encode!(body))
+  end
+
+  test "GitHub ping и повторы, без тела коммитов и почты", ctx do
+    %{token: token} = create(ctx)
+    assert git(token, "github", "ping", %{}).status == 204
+    assert git("klw_" <> String.duplicate("x", 43), "github", "ping", %{}).status == 404
+    assert history(ctx, ctx.public) == []
+
+    push = %{
+      repository: %{full_name: "org/game"},
+      ref: "refs/heads/main",
+      after: String.duplicate("a", 40),
+      commits: [
+        %{message: String.duplicate("x", 40_000), author: %{email: "private@example.org"}}
+      ]
+    }
+
+    headers = [{"x-github-delivery", "delivery-1"}]
+    first = git(token, "github", "push", push, headers)
+    assert first.status == 200
+    assert git(token, "github", "push", push, headers).resp_body == first.resp_body
+    assert git(token, "github", "push", %{push | ref: "other"}, headers).status == 400
+
+    assert [%{content: "`org/game` · push aaaaaaaa · `refs/heads/main`"}] =
+             history(ctx, ctx.public)
+  end
+
+  test "GitLab, Forgejo и Gitea, одинаковые ID у разных сервисов", ctx do
+    %{token: token} = create(ctx)
+
+    mr = %{
+      project: %{path_with_namespace: "org/game"},
+      object_attributes: %{iid: 3, title: "UI", action: "open"}
+    }
+
+    headers = [{"webhook-id", "same"}]
+    assert git(token, "gitlab", "Merge Request Hook", mr, headers).status == 200
+    assert git(token, "gitlab", "Merge Request Hook", mr, headers).status == 200
+
+    data = %{
+      repository: %{full_name: "org/game"},
+      action: "opened",
+      issue: %{number: 7, title: "Fix`\n@everyone"}
+    }
+
+    assert git(token, "forgejo", "issues", data, [{"x-forgejo-delivery", "same"}]).status == 200
+    release = %{repository: data.repository, action: "published", release: %{tag_name: "v1"}}
+    assert git(token, "gitea", "release", release, [{"x-gitea-delivery", "same"}]).status == 200
+    messages = history(ctx, ctx.public)
+    refute Enum.any?(messages, & &1.mention_everyone)
+
+    assert Enum.sort(Enum.map(messages, & &1.content)) == [
+             "`org/game` · Issue #7 opened · `Fix @everyone`",
+             "`org/game` · MR !3 open · `UI`",
+             "`org/game` · Release published · `v1`"
+           ]
+  end
+
+  test "нет перехода к content, повреждённые и неподдерживаемые события", ctx do
+    %{token: token} = create(ctx)
+    assert send_hook(token, %{content: "oops"}, "/github").status == 400
+    assert git(token, "gitlab", "Issue Hook", %{object_attributes: []}).status == 400
+    assert git(token, "github", "issues", %{issue: "bad"}).status == 400
+    assert git(token, "github", "push", %{ref: "main", after: nil}).status == 400
+    assert git(token, "gitea", "push", %{body: String.duplicate("x", 270_000)}).status == 413
+    assert git(token, "forgejo", "fork", %{content: "oops"}).status == 204
+    assert history(ctx, ctx.public) == []
+  end
+
+  test "слияние PR, удаление тега и релиз GitLab, повтор со старым GitLab", ctx do
+    %{token: token} = create(ctx)
+
+    pr = %{
+      repository: %{full_name: "a/b"},
+      action: "closed",
+      number: 2,
+      pull_request: %{merged: true, title: "Test"}
+    }
+
+    assert git(token, "github", "pull_request", pr).status == 200
+    project = %{path_with_namespace: "a/b"}
+    tag = %{project: project, ref: "refs/tags/beta", after: String.duplicate("0", 40)}
+    assert git(token, "gitlab", "Tag Push Hook", tag).status == 200
+    release = %{project: project, action: "create", tag: "v1"}
+
+    for _ <- 1..2 do
+      assert git(token, "gitlab", "Release Hook", release, [{"idempotency-key", "retry"}]).status ==
+               200
+    end
+
+    assert Enum.sort(Enum.map(history(ctx, ctx.public), & &1.content)) == [
+             "`a/b` · PR #2 merged · `Test`",
+             "`a/b` · Release create · `v1`",
+             "`a/b` · deleted · `refs/tags/beta`"
+           ]
+  end
+
   defp history(ctx, channel) do
     {:ok, resp} =
       call(

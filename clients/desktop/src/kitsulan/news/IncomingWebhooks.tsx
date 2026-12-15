@@ -20,6 +20,7 @@ export function IncomingWebhooks({channelId}: {channelId: string}) {
 	const [action, setAction] = useState<Action>('create');
 	const [selected, setSelected] = useState<IncomingWebhook>();
 	const [name, setName] = useState('');
+	const [suffix, setSuffix] = useState('');
 	const [url, setUrl] = useState('');
 	const [busy, setBusy] = useState(true);
 	const [error, setError] = useState('');
@@ -44,6 +45,7 @@ export function IncomingWebhooks({channelId}: {channelId: string}) {
 		setSelected(item);
 		setName(item?.name ?? '');
 		setUrl('');
+		setSuffix('');
 		setCopied(false);
 		setError('');
 	}
@@ -88,10 +90,26 @@ export function IncomingWebhooks({channelId}: {channelId: string}) {
 				<>
 					<strong>{t('Сохраните ссылку сейчас. Любой, у кого она есть, сможет писать в канал. Повторно посмотреть её нельзя.',
 						'Save this URL now. Anyone with it can post in this channel. It will only be shown once.')}</strong>
-					<Input label={t('Секретная ссылка', 'Secret URL')} readOnly value={url} onFocus={(event) => event.target.select()} />
+					<div className={styles.actions} role="group" aria-label={t('Формат', 'Format')}>
+						{['JSON', 'Slack', 'GitHub', 'GitLab', 'Forgejo', 'Gitea'].map((name) => {
+							const path = name === 'JSON' ? '' : '/' + name.toLowerCase();
+							return (
+								<Button key={name} small type="button" aria-pressed={suffix === path}
+									variant={suffix === path ? 'primary' : 'secondary'}
+									onClick={() => {setSuffix(path); setCopied(false);}}>
+									{name}
+								</Button>
+							);
+						})}
+					</div>
+					{suffix && suffix !== '/slack' && <p>{t(
+						'Выберите JSON и события push, задач, запросов на слияние или релизов. Формат меняет только адрес. Подпись отправителя не проверяется.',
+						'Select JSON and push, issue, pull or merge request, or release events. Format only changes the URL. Sender signatures are not verified.',
+					)}</p>}
+					<Input label={t('Секретная ссылка', 'Secret URL')} readOnly value={url + suffix} onFocus={(event) => event.target.select()} />
 					<div className={styles.actions}>
 						<Button small type="button" onClick={async () => {
-							try {await navigator.clipboard.writeText(url); setCopied(true);}
+							try {await navigator.clipboard.writeText(url + suffix); setCopied(true);}
 							catch {setError(t('Скопируйте ссылку вручную.', 'Copy the URL manually.'));}
 						}}>{copied ? t('Скопировано', 'Copied') : t('Копировать', 'Copy')}</Button>
 						<Button small type="button" variant="secondary" onClick={() => edit('create')}>{t('Готово', 'Done')}</Button>
