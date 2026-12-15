@@ -128,7 +128,7 @@ export const SelfService = observer(({disable = false, onDone}: {disable?: boole
 							required
 							autoComplete="one-time-code"
 							disabled={busy}
-							label={t('Код приложения или восстановления', 'Authenticator or recovery code')}
+							label={t('Код из приложения', 'Authenticator code')}
 							value={totp}
 							onChange={(e) => setTotp(e.target.value)}
 						/>

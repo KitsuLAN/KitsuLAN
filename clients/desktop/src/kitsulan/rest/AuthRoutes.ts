@@ -21,12 +21,6 @@ const text = (body: unknown, key: string): string => {
 };
 
 /**
- * Второй шаг входа (Ш5.5а): ответ Fluxer `mfa` с билетом ядра. Подходит код из приложения или свой
- * код восстановления (П10) — у Fluxer это одно поле `code`; passkey — позже (Р29).
- */
-const SECOND_FACTOR_CHALLENGE = {mfa: true, totp: true, webauthn: false, backup_codes: true};
-
-/**
  * Сообщество инвайта для ответа регистрации — `entry` Fluxer: ядро само делает новичка участником
  * (Р28), а форма по `entry` открывает это сообщество. Превью не далось — `null`, тогда главная.
  */
@@ -130,9 +124,16 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 		}
 		if (response.secondFactor !== undefined) {
 			return {
-				...SECOND_FACTOR_CHALLENGE,
+				mfa: true,
+				totp: response.secondFactor.totp || !response.secondFactor.passkey,
+				webauthn: response.secondFactor.passkey,
+				backup_codes: true,
 				ticket: response.secondFactor.ticket,
-				allowed_methods: ['totp', 'backup_codes'],
+				allowed_methods: [
+					...(response.secondFactor.totp || !response.secondFactor.passkey ? ['totp'] : []),
+					...(response.secondFactor.passkey ? ['webauthn'] : []),
+					'backup_codes',
+				],
 			};
 		}
 		return {token: await loginToken(api.identity, response.session, signal), user_id: id(response.user?.userId ?? 0n), user: userPartial(response.user)};
@@ -151,7 +152,7 @@ export const AUTH_ROUTES: ReadonlyArray<Route> = [
 	}
 }),
 
-	/** Код из приложения или код восстановления по билету `/auth/login` (Ш5.5а). */
+	/** Код из приложения или резервный код по билету `/auth/login` (Ш5.5а). */
 	route('POST', '/auth/login/mfa/totp', async ({body, api, method, path}) => {
 		try {
 			const response = await api.identity.loginSecondFactor({ticket: text(body, 'ticket'), code: text(body, 'code')});

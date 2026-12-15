@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import * as Modal from '@app/features/app/components/dialogs/Modal';
-import {MFA_CODE_DIGIT_COUNT} from '@app/features/app/config/I18nDisplayConstants';
+import {mailText as t} from '@app/kitsulan/auth/Email';
 import {useFormSubmit} from '@app/features/app/hooks/useFormSubmit';
 import * as MfaCommands from '@app/features/auth/commands/MfaCommands';
 import {
@@ -27,15 +27,6 @@ const REMOVE_AUTHENTICATOR_APP_DESCRIPTOR = msg({
 	message: 'Remove authenticator app',
 	comment: 'Security modal title for removing a TOTP authenticator app.',
 });
-const TWO_FACTOR_AUTHENTICATION_DISABLED_DESCRIPTOR = msg({
-	message: 'Two-factor authentication disabled',
-	comment: 'Toast shown after an authenticator app is removed from two-factor authentication.',
-});
-const TOTP_DISABLE_CODE_HELPER_DESCRIPTOR = msg({
-	message: 'Enter the {digitCount}-digit code from your authenticator app or one of your backup codes.',
-	comment: 'Helper text for the TOTP removal code field. digitCount is the expected authenticator-code length.',
-});
-
 interface FormInputs {
 	code: string;
 }
@@ -48,7 +39,7 @@ export const MfaTotpDisableModal = observer(() => {
 		ModalCommands.pop();
 		ToastCommands.createToast({
 			type: 'success',
-			children: i18n._(TWO_FACTOR_AUTHENTICATION_DISABLED_DESCRIPTOR),
+			children: t('Приложение-аутентификатор отключено', 'Authenticator app removed'),
 		});
 	};
 	const {handleSubmit} = useFormSubmit({
@@ -80,7 +71,7 @@ export const MfaTotpDisableModal = observer(() => {
 							required={true}
 							footer={
 								<Modal.Description data-flx="auth.mfa-totp-disable-modal.modal-description">
-									{i18n._(TOTP_DISABLE_CODE_HELPER_DESCRIPTOR, {digitCount: MFA_CODE_DIGIT_COUNT})}
+									{t('Введите шестизначный код из приложения.', 'Enter the six-digit code from your authenticator app.')}
 								</Modal.Description>
 							}
 						/>

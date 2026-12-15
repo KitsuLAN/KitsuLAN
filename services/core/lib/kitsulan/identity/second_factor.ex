@@ -3,12 +3,11 @@ defmodule Kitsulan.Identity.SecondFactor do
   Второй шаг входа — код из приложения-аутентификатора (Ш5.5а, Р153; алгоритм — `Kitsulan.Identity.Totp`).
 
   - **Включение** — по желанию человека: секрет создаёт клиент (П8), ядро проверяет длину и первый
-    код, повторно подтверждает паролем и выдаёт новые коды восстановления (П9). Секрет лежит открыто в
+    код, повторно подтверждает паролем и выдаёт новые резервные коды второго фактора (Р407). Секрет лежит открыто в
     строке способа входа (`credentials`, вид `:totp`), как ключ инстанса: хешем код не проверить.
   - **Вход** — после верного пароля `Kitsulan.Identity.login/3` отдаёт билет: человек, устройство,
     когда сменён пароль, срок 5 минут; заверен HMAC-SHA256 на секрете ядра (`Kitsulan.Secret.mac/2`,
-    Р366) — билет выдаёт и проверяет само ядро. Второй шаг принимает код из приложения или свой код
-    восстановления (П10).
+    Р366) — билет выдаёт и проверяет само ядро. Для выбора способа входа см. LoginFactors (Р407).
   - **Повтор и перебор.** Принятый шаг запоминается атомарно: тот же код второй раз не проходит,
     даже двумя запросами разом. Неверные коды подряд — пауза, как у пароля, но своя (Р151).
   - **Выключение** — тем же кодом (П10); код сброса от администратора снимает TOTP сам (П11).
@@ -17,13 +16,13 @@ defmodule Kitsulan.Identity.SecondFactor do
   import Ecto.Query
 
   alias Kitsulan.{Audit, Error, Identity, Repo, Snowflake}
-  alias Kitsulan.Identity.{Attempts, Credential, Totp, User}
+  alias Kitsulan.Identity.{Attempts, Credential, LoginFactors, Totp, User}
   alias Kitsulan.Secret
 
   @ticket_ttl_s 300
   # Версия 1 — подпись ключом инстанса (до Р366): такой билет больше не открывается, войти заново.
-  @ticket_version 2
-  @ticket_purpose "login-ticket.v2"
+  @ticket_version 3
+  @ticket_purpose "login-ticket.v3"
 
   @typedoc "Билет второго шага для клиента."
   @type challenge :: %{ticket: String.t(), expires_at: DateTime.t()}
@@ -54,7 +53,7 @@ defmodule Kitsulan.Identity.SecondFactor do
     payload =
       :erlang.term_to_binary(
         {@ticket_version, user_id, DateTime.to_unix(expires_at), device.name, device.client_kind,
-         device.client_version, changed_us(password)}
+         device.client_version, changed_us(password), :crypto.strong_rand_bytes(16)}
       )
 
     ticket =
@@ -71,7 +70,7 @@ defmodule Kitsulan.Identity.SecondFactor do
          {:ok, payload} <- Base.url_decode64(encoded, padding: false),
          {:ok, mac} <- Base.url_decode64(encoded_mac, padding: false),
          true <- Secret.valid_mac?(@ticket_purpose, payload, mac),
-         {@ticket_version, user_id, expires_s, name, kind, version, changed_us} <-
+         {@ticket_version, user_id, expires_s, name, kind, version, changed_us, _nonce} <-
            :erlang.binary_to_term(payload, [:safe]),
          true <- expires_s > System.os_time(:second) do
       {:ok,
@@ -106,8 +105,7 @@ defmodule Kitsulan.Identity.SecondFactor do
   # --- Код ---
 
   @doc """
-  Проверить код человека с включённым TOTP: код из приложения (шаг новее принятого) или свой код
-  восстановления (П10). Неверный — неудача подряд и, с десятой, пауза. Ошибку неверного кода строит
+  Проверить код человека с включённым TOTP: код из приложения (шаг новее принятого). Неверный — неудача подряд и, с десятой, пауза. Ошибку неверного кода строит
   вызывающий: без сессии (второй шаг входа) это UNAUTHENTICATED, с сессией — PERMISSION_DENIED у
   поля `code` (`Kitsulan.Error`).
   """
@@ -117,7 +115,7 @@ defmodule Kitsulan.Identity.SecondFactor do
       Attempts.paused_ms(totp) > 0 ->
         {:error, Attempts.paused_error(totp)}
 
-      accept_totp(totp, code) == :ok or accept_recovery_code(totp.user_id, code) == :ok ->
+      accept_totp(totp, code) == :ok ->
         Repo.update_all(from(c in Credential, where: c.id == ^totp.id),
           set: [last_used_at: DateTime.utc_now(), failed_attempts: 0, locked_until: nil]
         )
@@ -147,18 +145,11 @@ defmodule Kitsulan.Identity.SecondFactor do
     end
   end
 
-  defp accept_recovery_code(user_id, code) do
-    case Identity.spend_recovery_code(Repo, user_id, code, :own) do
-      {:ok, :own} -> :ok
-      _ -> :error
-    end
-  end
-
   # --- Включить и выключить ---
 
   @doc """
   Включить (П8, П9): секрет — 160 бит в base32, `code` — текущий код с этим секретом, пароль или
-  ключ (Ш5.5) — повторное подтверждение. Ответ — новые коды восстановления; старые гаснут.
+  ключ (Ш5.5) — повторное подтверждение. Ответ — новые резервные коды второго фактора; старые гаснут.
   """
   @spec enable(User.t(), String.t(), String.t(), Identity.proof()) ::
           {:ok, [String.t()]} | {:error, Error.t()}
@@ -187,11 +178,13 @@ defmodule Kitsulan.Identity.SecondFactor do
 
       # Один TOTP на человека — частичный уникальный индекс: из двух включений разом пройдёт одно.
       Repo.transaction(fn repo ->
+        LoginFactors.lock(user_id)
+
         case repo.insert_all(Credential, [row],
                on_conflict: :nothing,
                conflict_target: {:unsafe_fragment, "(user_id) WHERE kind = 5"}
              ) do
-          {1, _} -> Identity.replace_recovery_codes(repo, user_id)
+          {1, _} -> LoginFactors.replace(user_id)
           {0, _} -> repo.rollback(already_enabled())
         end
       end)
@@ -199,7 +192,7 @@ defmodule Kitsulan.Identity.SecondFactor do
     end
   end
 
-  @doc "Выключить: код из приложения или свой код восстановления (П10)."
+  @doc "Выключить: код из приложения (П10)."
   @spec disable(User.t(), String.t()) :: :ok | {:error, Error.t()}
   def disable(%User{id: user_id}, code) do
     case credential(user_id) do
@@ -209,7 +202,12 @@ defmodule Kitsulan.Identity.SecondFactor do
       totp ->
         case check_code(totp, code) do
           :ok ->
-            Repo.delete_all(from c in Credential, where: c.id == ^totp.id)
+            Repo.transaction(fn ->
+              LoginFactors.lock(user_id)
+              Repo.delete_all(from c in Credential, where: c.id == ^totp.id)
+              LoginFactors.remove_totp(user_id)
+            end)
+
             announce(user_id)
 
           # Сессия цела — не подошёл код у поля запроса.
@@ -240,11 +238,15 @@ defmodule Kitsulan.Identity.SecondFactor do
   """
   @spec remove(Ecto.Repo.t() | module(), non_neg_integer(), :admin_code) :: non_neg_integer()
   def remove(repo, user_id, :admin_code) do
+    LoginFactors.lock(user_id)
+
     case repo.delete_all(from c in Credential, where: c.user_id == ^user_id and c.kind == :totp) do
       {0, _} ->
         0
 
       {count, _} ->
+        LoginFactors.remove_totp(user_id)
+
         Audit.instance!(repo, {:rpc, user_id}, %{
           kind: "user.totp_remove",
           target_kind: "user",

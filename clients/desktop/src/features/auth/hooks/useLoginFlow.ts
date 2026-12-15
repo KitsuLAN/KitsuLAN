@@ -460,7 +460,7 @@ export function useMfaController({ticket, methods, inviteCode, onLoginSuccess}: 
 				return;
 			}
 			const normalizedCode = values.code.replace(/[\s-]/g, '');
-			// A TOTP or recovery code can already be spent when the reactivation dialog is cancelled.
+			// A TOTP or backup code can already be spent when the reactivation dialog is cancelled.
 			form.setValue('code', '');
 			const response = await loginWithMfaCode({
 				code: normalizedCode,

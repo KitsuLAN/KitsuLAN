@@ -27,6 +27,7 @@ defmodule Kitsulan.Identity do
     Username
   }
 
+  alias Kitsulan.Identity.LoginFactors
   @recovery_code_count 10
   # identity.v1.UserFlag: бит N — значение N перечисления.
   @admin_flag Bitwise.bsl(1, 2)
@@ -151,8 +152,13 @@ defmodule Kitsulan.Identity do
              :ok <- Email.check_ip(user.id, Map.get(device, :remote_ip), email_code) do
           touch_credential(credential)
 
-          if SecondFactor.enabled?(user.id) do
-            {:ok, %{second_factor: SecondFactor.challenge(credential, device)}}
+          totp = SecondFactor.enabled?(user.id)
+
+          if totp or user.passkey_mfa do
+            challenge = SecondFactor.challenge(credential, device)
+
+            {:ok,
+             %{second_factor: Map.merge(challenge, %{totp: totp, passkey: user.passkey_mfa})}}
           else
             session = create_session(Repo, user.id, device)
             announce_login(session, device)
@@ -175,20 +181,34 @@ defmodule Kitsulan.Identity do
   end
 
   @doc """
-  Второй шаг входа (Ш5.5а, Р153): билет из `login/3` и код из приложения или
-  свой код восстановления (П10). Билет гаснет сам через 5 минут и сразу — если
+  Второй шаг входа (Р407): билет из `login/3` и код из приложения, ключ
+  или резервный код. Билет гаснет сам через 5 минут и сразу — если
   с тех пор сменили пароль; отключённого (Р125) не пускает и здесь.
   """
   @spec login_second_factor(String.t(), String.t(), String.t()) ::
           {:ok, %{user: User.t(), session: session()}} | {:error, Error.t()}
-  def login_second_factor(ticket, code, remote_ip) do
+  def login_second_factor(ticket, code, remote_ip),
+    do: login_second_factor(ticket, code, remote_ip, nil)
+
+  def factor_options(ticket) do
+    with {:ok, opened} <- SecondFactor.open_ticket(ticket),
+         %User{deactivated_at: nil} <- Repo.get(User, opened.user_id),
+         %Credential{} = password <-
+           Repo.get_by(Credential, user_id: opened.user_id, kind: :password),
+         true <- SecondFactor.same_password?(opened, password) do
+      Kitsulan.Identity.Passkeys.factor_options(opened.user_id, Secret.hash(ticket))
+    else
+      _ -> {:error, SecondFactor.stale_ticket()}
+    end
+  end
+
+  def login_second_factor(ticket, code, remote_ip, assertion) do
     with {:ok, opened} <- SecondFactor.open_ticket(ticket),
          %User{deactivated_at: nil} = user <- Repo.get(User, opened.user_id),
          %Credential{} = password <- Repo.get_by(Credential, user_id: user.id, kind: :password),
          true <- SecondFactor.same_password?(opened, password),
          :ok <- Email.check_ip(user.id, remote_ip, nil),
-         %Credential{} = totp <- SecondFactor.credential(user.id),
-         :ok <- SecondFactor.check_code(totp, code) do
+         :ok <- LoginFactors.verify(user.id, code, assertion, Secret.hash(ticket)) do
       device = Map.put(opened.device, :remote_ip, remote_ip)
       session = create_session(Repo, user.id, device)
       announce_login(session, device)
@@ -305,13 +325,14 @@ defmodule Kitsulan.Identity do
   end
 
   @typedoc "Способы входа глазами своих сессий: включён ли код из приложения и ключи доступа."
-  @type security :: %{totp_enabled: boolean(), passkeys: [Credential.t()]}
+  @type security :: %{passkey_mfa: boolean(), totp_enabled: boolean(), passkeys: [Credential.t()]}
 
   @doc "Способы входа человека для своих сессий (`Synced`, `AccountSecurityUpdated`)."
   @spec security(non_neg_integer()) :: security()
   def security(user_id) do
     %{
       totp_enabled: SecondFactor.enabled?(user_id),
+      passkey_mfa: LoginFactors.passkey?(user_id),
       passkeys: Kitsulan.Identity.Passkeys.list(user_id)
     }
   end
@@ -821,7 +842,7 @@ defmodule Kitsulan.Identity do
   end
 
   @doc """
-  Новый набор кодов восстановления вместо старых — в транзакции вызывающего (включение TOTP, П9).
+  Новый набор кодов восстановления вместо старых — в транзакции вызывающего.
   Коды показываются один раз; в базе — хеши.
   """
   @spec replace_recovery_codes(Ecto.Repo.t() | module(), non_neg_integer()) :: [String.t()]
@@ -831,8 +852,7 @@ defmodule Kitsulan.Identity do
   end
 
   @doc """
-  Погасить код восстановления атомарно. `:own` — только свои коды (второй шаг входа, выключение
-  TOTP — П10), `:any` — и код сброса от администратора до его срока (П2). `{:ok, :own | :admin}` —
+  Погасить код восстановления атомарно. `:own` — только свои коды, `:any` — и код сброса от администратора до его срока (П2). `{:ok, :own | :admin}` —
   какой код погашен.
   """
   @spec spend_recovery_code(Ecto.Repo.t() | module(), non_neg_integer(), String.t(), :own | :any) ::

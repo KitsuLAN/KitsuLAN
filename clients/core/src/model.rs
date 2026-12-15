@@ -472,6 +472,7 @@ impl<S: Store> Model<S> {
             // Вход с кодом из приложения (Ш5.5а): сервер шлёт его в каждом `Synced`, модели хранить
             // нечего.
             totp_enabled: synced.totp_enabled,
+            passkey_mfa: synced.passkey_mfa,
             // Сборка веб-клиента на сервере (Р279) — тоже из каждого `Synced`.
             client_build: synced.client_build,
             // Билет на аватары и баннеры (Р22) — из каждого `Synced`, до первой отрисовки людей.

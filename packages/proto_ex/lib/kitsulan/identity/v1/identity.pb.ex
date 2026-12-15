@@ -251,6 +251,7 @@ defmodule Kitsulan.Identity.V1.Account do
   field :password_changed_at_ms, 5, type: :int64, json_name: "passwordChangedAtMs"
   field :totp_enabled, 6, type: :bool, json_name: "totpEnabled"
   field :about, 7, type: Kitsulan.Identity.V1.ProfileAbout
+  field :passkey_mfa, 8, type: :bool, json_name: "passkeyMfa"
 end
 
 defmodule Kitsulan.Identity.V1.RegisterRequest do
@@ -415,6 +416,8 @@ defmodule Kitsulan.Identity.V1.SecondFactorChallenge do
 
   field :ticket, 1, type: :string
   field :expires_at_ms, 2, type: :int64, json_name: "expiresAtMs"
+  field :totp, 3, type: :bool
+  field :passkey, 4, type: :bool
 end
 
 defmodule Kitsulan.Identity.V1.LoginSecondFactorRequest do
@@ -425,6 +428,7 @@ defmodule Kitsulan.Identity.V1.LoginSecondFactorRequest do
 
   field :ticket, 1, type: :string
   field :code, 2, type: :string
+  field :passkey, 3, type: Kitsulan.Identity.V1.PasskeyAssertion
 end
 
 defmodule Kitsulan.Identity.V1.LoginSecondFactorResponse do
@@ -532,7 +536,50 @@ defmodule Kitsulan.Identity.V1.EnableTotpResponse do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 
-  field :recovery_codes, 1, repeated: true, type: :string, json_name: "recoveryCodes"
+  field :backup_codes, 2, repeated: true, type: :string, json_name: "backupCodes"
+end
+
+defmodule Kitsulan.Identity.V1.SetPasskeySecondFactorRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetPasskeySecondFactorRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :confirmation, 0
+
+  field :enabled, 1, type: :bool
+  field :password, 2, type: :string, oneof: 0
+  field :passkey, 3, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
+end
+
+defmodule Kitsulan.Identity.V1.SetPasskeySecondFactorResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetPasskeySecondFactorResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :backup_codes, 1, repeated: true, type: :string, json_name: "backupCodes"
+end
+
+defmodule Kitsulan.Identity.V1.RegenerateBackupCodesRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RegenerateBackupCodesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :confirmation, 0
+
+  field :password, 1, type: :string, oneof: 0
+  field :passkey, 2, type: Kitsulan.Identity.V1.PasskeyAssertion, oneof: 0
+end
+
+defmodule Kitsulan.Identity.V1.RegenerateBackupCodesResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RegenerateBackupCodesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :backup_codes, 1, repeated: true, type: :string, json_name: "backupCodes"
 end
 
 defmodule Kitsulan.Identity.V1.DisableTotpRequest do
@@ -895,6 +942,7 @@ defmodule Kitsulan.Identity.V1.GetWebPushResponse do
   field :subscribed, 2, type: :bool
   field :preview, 3, type: :bool
   field :endpoint_digest, 4, type: :bytes, json_name: "endpointDigest"
+  field :unified_push_available, 5, type: :bool, json_name: "unifiedPushAvailable"
 end
 
 defmodule Kitsulan.Identity.V1.SetWebPushRequest do
@@ -909,6 +957,8 @@ defmodule Kitsulan.Identity.V1.SetWebPushRequest do
   field :auth, 4, type: :bytes
   field :application_server_key, 5, type: :bytes, json_name: "applicationServerKey"
   field :preview, 6, type: :bool
+  field :unified_push, 7, type: :bool, json_name: "unifiedPush"
+  field :challenge, 8, type: :string
 end
 
 defmodule Kitsulan.Identity.V1.SetWebPushResponse do
@@ -916,6 +966,8 @@ defmodule Kitsulan.Identity.V1.SetWebPushResponse do
     full_name: "kitsulan.identity.v1.SetWebPushResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+
+  field :confirmation_required, 1, type: :bool, json_name: "confirmationRequired"
 end
 
 defmodule Kitsulan.Identity.V1.ListDevicesRequest do
@@ -1204,6 +1256,8 @@ defmodule Kitsulan.Identity.V1.GetPasskeyLoginOptionsRequest do
     full_name: "kitsulan.identity.v1.GetPasskeyLoginOptionsRequest",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+
+  field :ticket, 1, type: :string
 end
 
 defmodule Kitsulan.Identity.V1.GetPasskeyLoginOptionsResponse do
@@ -1522,6 +1576,7 @@ defmodule Kitsulan.Identity.V1.FinishSsoLoginRequest do
   field :client, 4, type: Kitsulan.Common.V1.ClientInfo
   field :email_code, 5, type: :string, json_name: "emailCode"
   field :totp, 6, type: :string
+  field :passkey, 7, type: Kitsulan.Identity.V1.PasskeyAssertion
 end
 
 defmodule Kitsulan.Identity.V1.FinishSsoLoginResponse do
@@ -1534,6 +1589,12 @@ defmodule Kitsulan.Identity.V1.FinishSsoLoginResponse do
   field :session, 2, type: Kitsulan.Identity.V1.Session
   field :email_code_required, 3, type: :bool, json_name: "emailCodeRequired"
   field :totp_required, 4, type: :bool, json_name: "totpRequired"
+
+  field :passkey_options, 5,
+    type: Kitsulan.Identity.V1.PasskeyRequestOptions,
+    json_name: "passkeyOptions"
+
+  field :backup_allowed, 6, type: :bool, json_name: "backupAllowed"
 end
 
 defmodule Kitsulan.Identity.V1.ListSsoConnectionsRequest do

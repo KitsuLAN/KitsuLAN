@@ -50,6 +50,7 @@ defmodule Kitsulan.Identity.Deletion do
     "credentials",
     "devices",
     "recovery_codes",
+    "mfa_backup_codes",
     "idempotency_keys",
     "mutations",
     "notification_settings",

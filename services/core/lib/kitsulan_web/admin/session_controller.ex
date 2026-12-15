@@ -1,7 +1,7 @@
 defmodule KitsulanWeb.Admin.SessionController do
   @moduledoc """
   Вход в панель администратора и выход (Р298, `KitsulanWeb.Admin.Auth`): имя и пароль, затем, если
-  включён, код из приложения. Попытки считает тот же предел, что у входа в клиенте (Р151).
+  включён, второй фактор. Попытки считает тот же предел, что у входа в клиенте (Р151).
   Не администратору сессия не остаётся: устройство тут же отзывается.
   """
 
@@ -39,7 +39,7 @@ defmodule KitsulanWeb.Admin.SessionController do
           render(conn, :login, error: nil, username: username, email_step: true)
 
         %{second_factor: challenge} ->
-          render(conn, :code, error: nil, ticket: challenge.ticket)
+          render_factor(conn, challenge.ticket, nil)
 
         %{user: user, session: session} ->
           finish(conn, user, session)
@@ -56,16 +56,60 @@ defmodule KitsulanWeb.Admin.SessionController do
     end
   end
 
-  def code(conn, %{"ticket" => ticket, "code" => code}) do
+  def code(conn, %{"ticket" => ticket, "code" => code} = params)
+      when is_binary(ticket) and is_binary(code) do
     with :ok <- Limits.check(:second_factor, remote_ip(conn)),
+         {:ok, assertion} <- decode_assertion(params["passkey"]),
          {:ok, %{user: user, session: session}} <-
-           Identity.login_second_factor(ticket, code, remote_ip(conn)) do
+           Identity.login_second_factor(ticket, code, remote_ip(conn), assertion) do
       finish(conn, user, session)
     else
       {:error, %Error{} = error} ->
-        conn |> put_status(401) |> render(:code, error: error.message, ticket: ticket)
+        conn |> put_status(401) |> render_factor(ticket, error.message)
     end
   end
+
+  def code(conn, _), do: send_resp(conn, 400, "")
+
+  defp render_factor(conn, ticket, error) do
+    options =
+      with :ok <- Limits.check(:passkey_login, remote_ip(conn)),
+           {:ok, opts} <- Identity.factor_options(ticket) do
+        encode = &Base.url_encode64(&1, padding: false)
+
+        %{
+          challenge: encode.(opts.challenge),
+          allow: Enum.map(opts.allow, encode),
+          rpId: opts.rp_id,
+          timeout: opts.timeout_ms
+        }
+        |> Jason.encode!()
+        |> encode.()
+      else
+        _ -> nil
+      end
+
+    render(conn, :code, error: error, ticket: ticket, options: options)
+  end
+
+  defp decode_assertion(nil), do: {:ok, nil}
+
+  defp decode_assertion(fields) when is_map(fields) do
+    Enum.reduce_while(
+      ~w(challenge credential_id client_data_json authenticator_data signature user_handle)a,
+      {:ok, %{}},
+      fn field, {:ok, acc} ->
+        with value when is_binary(value) <- fields[Atom.to_string(field)],
+             {:ok, bytes} <- Base.url_decode64(value, padding: false) do
+          {:cont, {:ok, Map.put(acc, field, bytes)}}
+        else
+          _ -> {:halt, {:error, Identity.SecondFactor.stale_ticket()}}
+        end
+      end
+    )
+  end
+
+  defp decode_assertion(_), do: {:error, Identity.SecondFactor.stale_ticket()}
 
   def delete(conn, _params) do
     case Auth.current(get_session(conn, Auth.session_key())) do

@@ -625,6 +625,8 @@ defmodule Kitsulan.Gateway.V1.Synced do
     repeated: true,
     type: Kitsulan.Gateway.V1.UserNote,
     json_name: "userNotes"
+
+  field :passkey_mfa, 25, type: :bool, json_name: "passkeyMfa"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -1288,6 +1290,7 @@ defmodule Kitsulan.Gateway.V1.AccountSecurityUpdated do
 
   field :totp_enabled, 1, type: :bool, json_name: "totpEnabled"
   field :passkeys, 2, repeated: true, type: Kitsulan.Identity.V1.Credential
+  field :passkey_mfa, 3, type: :bool, json_name: "passkeyMfa"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildLobbyUpdated do

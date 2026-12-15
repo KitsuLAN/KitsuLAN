@@ -35,7 +35,7 @@ const bytes = (value: unknown): Uint8Array =>
 /** Алгоритмы ключа, которые проверяет ядро (`wax_`): ES256, EdDSA, RS256. */
 const KEY_ALGORITHMS = [-7, -8, -257];
 
-function requestOptions(options: PasskeyRequestOptions | undefined): PublicKeyCredentialRequestOptionsJSON {
+export function requestOptions(options: PasskeyRequestOptions | undefined): PublicKeyCredentialRequestOptionsJSON {
 	return {
 		challenge: b64(options?.challenge ?? new Uint8Array()),
 		rpId: options?.rpId,
@@ -46,7 +46,7 @@ function requestOptions(options: PasskeyRequestOptions | undefined): PublicKeyCr
 }
 
 /** Ответ ключа Fluxer (`AuthenticationResponseJSON`) и его вызов → `PasskeyAssertion`. */
-function assertion(response: AuthenticationResponseJSON | undefined, challenge: unknown): PasskeyAssertionInit {
+export function assertion(response: AuthenticationResponseJSON | undefined, challenge: unknown): PasskeyAssertionInit {
 	return {
 		challenge: bytes(challenge),
 		credentialId: bytes(response?.rawId ?? response?.id),
@@ -98,6 +98,25 @@ export function confirmationError(request: BridgeRequest, error: unknown): unkno
 }
 
 export const PASSKEY_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/auth/login/mfa/webauthn/authentication-options', async (request) => {
+		const {ticket} = bodyOf(request);
+		if (typeof ticket !== 'string' || !ticket) throw new Error('Missing login ticket');
+		const {options} = await request.api.identity.getPasskeyLoginOptions({ticket}, {signal: request.signal});
+		return requestOptions(options);
+	}),
+	route('POST', '/auth/login/mfa/webauthn', async (request) => {
+		const payload = bodyOf(request);
+		const response = await request.api.identity.loginSecondFactor({
+			ticket: String(payload.ticket ?? ''),
+			passkey: assertion(payload.response as AuthenticationResponseJSON, payload.challenge),
+		}, {signal: request.signal});
+		return {
+			token: await loginToken(request.api.identity, response.session, request.signal),
+			user_id: id(response.user?.userId ?? 0n),
+			user: userPartial(response.user),
+		};
+	}),
+
 	/** Вход без имени пользователя: браузер предложит ключи инстанса. */
 	route('POST', '/auth/webauthn/authentication-options', async ({api}) => {
 		const {options} = await api.identity.getPasskeyLoginOptions({});

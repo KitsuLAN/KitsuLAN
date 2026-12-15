@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {Code, ConnectError} from '@connectrpc/connect';
+import {performAuthentication} from '@app/features/auth/utils/WebAuthnUtils';
+import {requestOptions, assertion} from '@app/kitsulan/rest/PasskeyRoutes';
+import type {PasskeyRequestOptions} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {loginToken} from '@app/kitsulan/auth/Reactivate';
 import type {LoginSuccessPayload} from '@app/features/auth/state/AuthFlow';
 import {Button} from '@app/features/ui/button/Button';
@@ -32,6 +35,8 @@ export function SsoLogin({base, onSuccess, onBack}: Props) {
 	const [step, setStep] = useState<'code' | 'email' | 'totp'>('code');
 	const [code, setCode] = useState('');
 	const [extra, setExtra] = useState('');
+	const [options, setOptions] = useState<PasskeyRequestOptions>();
+	const [totp, setTotp] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(false);
 	const pending = useRef<AbortController | null>(null);
@@ -65,18 +70,25 @@ export function SsoLogin({base, onSuccess, onBack}: Props) {
 			setBusy(false);
 		}
 	};
-	const finish = async () => {
+	const finish = async (useKey = false) => {
 		if (!flow || busy) return;
 		setBusy(true);
 		setError(false);
 		try {
 			const controller = (pending.current = new AbortController());
+			let passkey;
+			if (useKey && options) {
+				const opts = requestOptions(options);
+				passkey = assertion(await performAuthentication(opts), opts.challenge);
+				if (controller.signal.aborted) return;
+			}
 			const result = await api.finishSsoLogin(
 				{
 					secret: flow.secret,
 					code: code.trim(),
 					emailCode: step === 'email' ? extra.trim() : '',
-					totp: step === 'totp' ? extra.trim() : '',
+					totp: step === 'totp' && !useKey ? extra.trim() : '',
+					passkey,
 					deviceName: deviceName(),
 					client: clientInfo(),
 				},
@@ -87,7 +99,9 @@ export function SsoLogin({base, onSuccess, onBack}: Props) {
 				setStep('email');
 				return;
 			}
-			if (result.totpRequired) {
+			if (result.totpRequired || result.backupAllowed || result.passkeyOptions) {
+				setOptions(result.passkeyOptions);
+				setTotp(result.totpRequired);
 				setStep('totp');
 				return;
 			}
@@ -156,11 +170,18 @@ export function SsoLogin({base, onSuccess, onBack}: Props) {
 								? t('Код из браузера', 'Browser code')
 								: step === 'email'
 									? t('Новый IP. Код из письма', 'New IP. Email code')
-									: t('Код из приложения или код восстановления', 'Authenticator or recovery code')
+									: totp
+										? t('Код из приложения или резервный код', 'Authenticator or backup code')
+										: t('Резервный код', 'Backup code')
 						}
 						value={step === 'code' ? code : extra}
 						onChange={(e) => (step === 'code' ? setCode : setExtra)(e.target.value)}
 					/>
+					{step === 'totp' && options && (
+						<Button type="button" disabled={busy} onClick={() => void finish(true)}>
+							{t('Использовать ключ доступа', 'Use a passkey')}
+						</Button>
+					)}
 					<Button type="submit" submitting={busy}>
 						{t('Продолжить', 'Continue')}
 					</Button>

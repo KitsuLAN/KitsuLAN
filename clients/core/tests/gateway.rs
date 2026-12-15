@@ -364,6 +364,7 @@ fn synced_passes_totp_flag_to_the_interface() {
         server_frame::Kind::Synced(gw::Synced {
             session_id: b"session".to_vec(),
             totp_enabled: true,
+            passkey_mfa: true,
             passkeys: vec![
                 kitsulan_client_core::proto::kitsulan::identity::v1::Credential {
                     credential_id: 9,
@@ -389,6 +390,7 @@ fn synced_passes_totp_flag_to_the_interface() {
     );
     let full = emitted_synced(&g.handle(20, Input::Frame(synced)));
     assert!(full.totp_enabled);
+    assert!(full.passkey_mfa);
     assert_eq!(full.passkeys.len(), 1);
     assert_eq!(full.passkeys[0].label, "Телефон");
     assert_eq!(full.client_build, "abc123.1");

@@ -430,6 +430,7 @@ message Synced {
   repeated kitsulan.relationship.v1.Friendship friendships = 23;
   // Всегда полный список личных заметок владельца сессии.
   repeated UserNote user_notes = 24;
+  bool passkey_mfa = 25;
 }
 
 // Сообщество в `Synced`.
@@ -702,6 +703,7 @@ message InstanceHealthUpdated {
 message AccountSecurityUpdated {
   bool totp_enabled = 1;
   repeated kitsulan.identity.v1.Credential passkeys = 2;
+  bool passkey_mfa = 3;
 }
 
 // Главная инстанса изменилась (Ш5.4а, Р112): страница целиком и её версия.

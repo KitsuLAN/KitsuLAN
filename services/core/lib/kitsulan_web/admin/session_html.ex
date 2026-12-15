@@ -31,10 +31,17 @@ defmodule KitsulanWeb.Admin.SessionHTML do
   def code(assigns) do
     ~H"""
     <.card title={t(:code_title)} intro={t(:code_intro)} error={@error}>
+      <form :if={@options} data-passkey={@options} method="post" action="/admin/login/code" class="flex w-full flex-col gap-4">
+        <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
+        <input type="hidden" name="ticket" value={@ticket} />
+        <input type="hidden" name="code" value="" />
+        <.button type="submit" variant={:primary}>{t(:use_passkey)}</.button>
+        <p hidden role="alert">{t(:passkey_failed)}</p>
+      </form>
       <form method="post" action="/admin/login/code" class="flex w-full flex-col gap-4">
         <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
         <input type="hidden" name="ticket" value={@ticket} />
-        <.field name="code" label={t(:code)} autocomplete="one-time-code" inputmode="numeric" />
+        <.field name="code" label={t(:code)} autocomplete="one-time-code" />
         <.button type="submit" variant={:primary}>{t(:confirm)}</.button>
       </form>
     </.card>

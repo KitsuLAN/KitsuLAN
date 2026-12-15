@@ -5,7 +5,7 @@ defmodule Kitsulan.Identity.Sso do
   """
   import Ecto.Query
   alias Kitsulan.{Error, Identity, Repo, Secret}
-  alias Kitsulan.Identity.{Email, OAuth, SecondFactor, User}
+  alias Kitsulan.Identity.{Email, LoginFactors, OAuth, Passkeys, SecondFactor, User}
 
   defp denied,
     do:
@@ -148,18 +148,42 @@ defmodule Kitsulan.Identity.Sso do
     end
   end
 
-  def finish(r, device) do
+  defp login_factor(uid, r, assertion) do
+    binding = Secret.hash("sso:" <> r.secret)
+    totp = SecondFactor.enabled?(uid)
+    passkey = LoginFactors.passkey?(uid)
+
+    cond do
+      not (totp or passkey) ->
+        :ok
+
+      r.totp == "" and is_nil(assertion) ->
+        options =
+          with true <- passkey, {:ok, opts} <- Passkeys.factor_options(uid, binding) do
+            opts
+          else
+            _ -> nil
+          end
+
+        {:factor, %{totp_required: totp, backup_allowed: true, passkey_options: options}}
+
+      true ->
+        LoginFactors.verify(uid, r.totp, assertion, binding)
+    end
+  end
+
+  def finish(r, device, assertion) do
     with true <- byte_size(r.secret) == 43 and byte_size(r.code) in 10..32,
          {uid, id, stamp} <- authorized(r),
          true <- allowed?(id, stamp),
          :ok <- Email.check_ip(uid, device.remote_ip, r.email_code),
-         :ok <- second_factor(uid, r.totp),
+         :ok <- login_factor(uid, r, assertion),
          {:ok, {user, session}} <- redeem(r, uid, device) do
       Identity.announce_login(session, device)
       {:ok, %{user: user, session: session}}
     else
       :required -> {:ok, %{email_code_required: true}}
-      :totp -> {:ok, %{totp_required: true}}
+      {:factor, step} -> {:ok, step}
       _ -> {:error, denied()}
     end
   end

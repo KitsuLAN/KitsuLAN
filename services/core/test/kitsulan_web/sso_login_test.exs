@@ -234,4 +234,45 @@ defmodule KitsulanWeb.SsoLoginTest do
       OAuth.parse!(config(Map.drop(@provider, ["issuer", "jwks"])))
     end
   end
+
+  test "SSO: второй шаг ключом или резервным кодом", ctx do
+    id = link(ctx)
+    {:ok, _} = set(ctx, id, true)
+
+    {:ok, opts} =
+      rpc(ctx, "GetPasskeyRegistrationOptions", %Id.GetPasskeyRegistrationOptionsRequest{})
+
+    key = KitsulanWeb.SoftPasskey.new(opts.user_handle)
+    {client, attestation} = KitsulanWeb.SoftPasskey.attest(key, opts.challenge)
+
+    {:ok, _} =
+      rpc(ctx, "RegisterPasskey", %Id.RegisterPasskeyRequest{
+        challenge: opts.challenge,
+        client_data_json: client,
+        attestation_object: attestation,
+        label: "Телефон",
+        confirmation: {:password, @password}
+      })
+
+    {:ok, %{backup_codes: [backup | _]}} =
+      rpc(ctx, "SetPasskeySecondFactor", %Id.SetPasskeySecondFactorRequest{
+        enabled: true,
+        confirmation: {:password, @password}
+      })
+
+    r = ready(ctx)
+
+    {:ok, %{session: nil, passkey_options: options, backup_allowed: true, totp_required: false}} =
+      finish(ctx, r)
+
+    signed =
+      struct!(
+        Id.PasskeyAssertion,
+        KitsulanWeb.SoftPasskey.assert(key, options.challenge, count: 1)
+      )
+
+    assert {:ok, %{session: %{}}} = finish(ctx, %{r | passkey: signed})
+    assert {:error, _, _, _} = finish(ctx, %{r | passkey: signed})
+    assert {:ok, %{session: %{}}} = finish(ctx, %{ready(ctx) | totp: backup})
+  end
 end
