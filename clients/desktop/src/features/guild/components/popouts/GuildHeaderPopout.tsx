@@ -315,7 +315,6 @@ export const GuildHeaderPopout = observer(({guild}: {guild: Guild}) => {
 				}
 				data-flx="guild.guild-header-popout.guild-header-popout-item.push--5"
 			/>
-			{/* KitsuLAN: ограничений личных сообщений по сообществам пока нет (Р50). */}
 			{KitsulanCapabilities.dmPrivacy && !RuntimeConfig.directMessagesDisabled && (
 				<GuildHeaderPopoutItem
 					icon={ShieldIcon}

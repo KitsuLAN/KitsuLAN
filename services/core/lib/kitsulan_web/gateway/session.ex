@@ -580,6 +580,13 @@ defmodule KitsulanWeb.Gateway.Session do
       case subscribe(state, guild_id) do
         {:ok, snapshot, state} ->
           {state, updates} = refresh_direct(state, :all)
+          settings = Settings.user_settings(state.user.id)
+
+          updates =
+            if Map.has_key?(settings.fields, :restricted_guilds),
+              do: [Wire.user_settings_updated(settings) | updates],
+              else: updates
+
           emit_all(state, [Wire.guild_created(Wire.guild_snapshot(snapshot)) | updates])
 
         {:error, state} ->

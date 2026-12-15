@@ -400,7 +400,6 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 				onClick: handlers.handleNotificationSettings,
 			},
 		];
-		// KitsuLAN: ограничений личных сообщений по сообществам пока нет (Р50).
 		if (KitsulanCapabilities.dmPrivacy && !directMessagesDisabled) {
 			settingsItems.push({
 				icon: (

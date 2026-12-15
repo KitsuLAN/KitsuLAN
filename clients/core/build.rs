@@ -16,6 +16,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Главную инстанса (Ш5.4а) ядро хранит и отдаёт интерфейсу как есть.
     opaque(&mut descriptors, "Synced", "home");
     opaque(&mut descriptors, "InstanceHomeUpdated", "page");
+    // Настройки аккаунта (Р388) читает только интерфейс. Сохраняем даже
+    // пустое сообщение: отсутствие поля в дельте означает «без изменений».
+    for (message, field) in [
+        ("Synced", "user_settings"),
+        ("UserSettingsUpdated", "settings"),
+    ] {
+        opaque_in(&mut descriptors, "kitsulan.gateway.v1", message, field).proto3_optional =
+            Some(true);
+    }
     // Лобби сообщества (Ш5.4в2) — так же: байтами, по версии.
     opaque(&mut descriptors, "GuildSync", "lobby");
     opaque(&mut descriptors, "GuildSnapshot", "lobby");
@@ -75,12 +84,12 @@ fn opaque(descriptors: &mut prost_types::FileDescriptorSet, message: &str, field
 }
 
 /// То же в другом пакете контракта.
-fn opaque_in(
-    descriptors: &mut prost_types::FileDescriptorSet,
+fn opaque_in<'a>(
+    descriptors: &'a mut prost_types::FileDescriptorSet,
     package: &str,
     message: &str,
     field: &str,
-) {
+) -> &'a mut prost_types::FieldDescriptorProto {
     let found = descriptors
         .file
         .iter_mut()
@@ -92,4 +101,5 @@ fn opaque_in(
         .unwrap_or_else(|| panic!("{message}.{field} в контракте"));
     found.set_type(Type::Bytes);
     found.type_name = None;
+    found
 }

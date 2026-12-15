@@ -15482,8 +15482,8 @@ msgid "Friends can always message you."
 msgstr "Friends can always message you."
 
 #: src/features/user/components/modals/tabs/privacy_safety_tab/ConnectionsTab.tsx
-msgid "Friends can always message you. These settings cover people and bots you only share a community with."
-msgstr "Friends can always message you. These settings cover people and bots you only share a community with."
+msgid "Friends can always message and call you. Other people need a shared community where you allow incoming messages and calls."
+msgstr "Friends can always message and call you. Other people need a shared community where you allow incoming messages and calls."
 
 #. Help text under the switch that turns off direct messages between community members who are not friends, in the community moderation settings tab.
 #: src/features/guild/components/modals/guild_tabs/GuildModerationTab.tsx
@@ -18707,8 +18707,8 @@ msgstr "Let every incoming message be spoken, regardless of which channel is ope
 
 #. Toggle label in the community privacy modal: allow DMs from non-friend members of this community.
 #: src/features/guild/components/modals/GuildPrivacySettingsModal.tsx
-msgid "Let members of this community DM you"
-msgstr "Let members of this community DM you"
+msgid "Allow incoming messages and calls from members of this community"
+msgstr "Allow incoming messages and calls from members of this community"
 
 #: src/features/guild/components/modals/guild_tabs/CloneAllowedToggle.tsx
 msgid "Let others clone your emojis"

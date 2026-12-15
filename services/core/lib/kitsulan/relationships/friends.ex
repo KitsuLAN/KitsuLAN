@@ -106,8 +106,17 @@ defmodule Kitsulan.Relationships.Friends do
 
   def change(_, _, _), do: {:error, Error.invalid("target", "укажите пользователя")}
 
+  # Биты FriendSourceFlags. Уже отправленная встречная заявка сама выражает согласие.
+  defp accepts_request?(a, b) do
+    {flags, _} = Map.get(Kitsulan.Settings.user_settings(b).fields, :friend_source_flags, {3, 0})
+
+    Bitwise.band(flags, 4) != 0 or
+      (Bitwise.band(flags, 2) != 0 and Direct.shared_guild?(a, b)) or
+      (Bitwise.band(flags, 1) != 0 and mutual(a, b) != [])
+  end
+
   defp apply_change(nil, a, b, {:request, true}) do
-    if available?(a, b) and (Direct.shared_guild?(a, b) or mutual(a, b) != []) do
+    if available?(a, b) and accepts_request?(a, b) do
       Repo.insert!(
         struct!(__MODULE__, pair(a, b) ++ [requested_by: a, since: DateTime.utc_now()])
       )

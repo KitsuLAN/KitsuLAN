@@ -11,12 +11,13 @@ import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import * as UserSettingsCommands from '@app/features/user/commands/UserSettingsCommands';
 import UserSettings from '@app/features/user/state/UserSettings';
 import {GuildFeatures} from '@fluxer/constants/src/GuildConstants';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 
 const ALLOW_DIRECT_MESSAGES_FROM_OTHER_MEMBERS_IN_THIS_DESCRIPTOR = msg({
-	message: 'Let members of this community DM you',
+	message: 'Allow incoming messages and calls from members of this community',
 	comment: 'Toggle label in the community privacy modal: allow DMs from non-friend members of this community.',
 });
 const COMMUNITY_TURNED_OFF_MEMBER_DMS_DESCRIPTOR = msg({
@@ -83,13 +84,15 @@ export const GuildPrivacySettingsModal = observer(({guildId}: {guildId: string})
 						disabled={memberDmsDisabled}
 						data-flx="guild.guild-privacy-settings-modal.switch.toggle-d-ms"
 					/>
-					<Switch
-						label={i18n._(BOT_DIRECT_MESSAGES_DESCRIPTOR)}
-						description={i18n._(ALLOW_BOTS_FROM_THIS_COMMUNITY_TO_SEND_YOU_DESCRIPTOR)}
-						value={isBotDMsAllowed}
-						onChange={handleToggleBotDMs}
-						data-flx="guild.guild-privacy-settings-modal.switch.toggle-bot-d-ms"
-					/>
+					{KitsulanCapabilities.botDmPrivacy && (
+						<Switch
+							label={i18n._(BOT_DIRECT_MESSAGES_DESCRIPTOR)}
+							description={i18n._(ALLOW_BOTS_FROM_THIS_COMMUNITY_TO_SEND_YOU_DESCRIPTOR)}
+							value={isBotDMsAllowed}
+							onChange={handleToggleBotDMs}
+							data-flx="guild.guild-privacy-settings-modal.switch.toggle-bot-d-ms"
+						/>
+					)}
 				</div>
 			</Modal.Content>
 		</Modal.Root>

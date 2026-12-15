@@ -132,7 +132,7 @@ impl<S: Store> Model<S> {
             batch.put(SELF.to_vec(), user.encode_to_vec());
         }
         if let Some(settings) = &synced.user_settings {
-            batch.put(SETTINGS.to_vec(), settings.encode_to_vec());
+            batch.put(SETTINGS.to_vec(), settings.clone());
         }
         for row in &synced.notification_settings {
             batch.put(
@@ -220,7 +220,7 @@ impl<S: Store> Model<S> {
             }
             Kind::UserSettingsUpdated(e) => {
                 if let Some(settings) = &e.settings {
-                    batch.put(SETTINGS.to_vec(), settings.encode_to_vec());
+                    batch.put(SETTINGS.to_vec(), settings.clone());
                 }
             }
             Kind::NotificationSettingsUpdated(e) => {
@@ -446,7 +446,7 @@ impl<S: Store> Model<S> {
             session_id: synced.session_id,
             user: self.decode(SELF),
             account_version: self.account_version,
-            user_settings: self.decode(SETTINGS),
+            user_settings: self.store.get(SETTINGS),
             notification_settings: self.values(NOTIFICATIONS),
             blocks: self.values(BLOCKS),
             direct_channels: self.values(DIRECT),

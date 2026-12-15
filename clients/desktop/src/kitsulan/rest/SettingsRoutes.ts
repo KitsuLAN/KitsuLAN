@@ -61,6 +61,8 @@ const orEmpty =
 		value === null ? empty : parse(value);
 
 const text: Parse<string> = (value) => (typeof value === 'string' ? value : undefined);
+const sources: Parse<number> = (value) =>
+	typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 7 ? value : undefined;
 const flag: Parse<boolean> = (value) => (typeof value === 'boolean' ? value : undefined);
 
 const isoMs: Parse<bigint> = (value) => {
@@ -122,7 +124,7 @@ const customStatus: Parse<CustomStatusInit> = (value) => {
 	return {text, emoji, expiresAtMs};
 };
 
-/** Поля Fluxer, которые есть у ядра; остальных у KitsuLAN нет (настройки заявок, звонки, фильтры…). */
+/** Поля Fluxer, которые есть у ядра; остальных у KitsuLAN нет (отдельные настройки звонков, фильтры…). */
 const FIELDS = new Map<string, Reader>([
 	['status', read(oneOf(STATUSES), (status) => ({status}))],
 	['status_resets_at', read(orEmpty(isoMs, 0n), (statusResetsAtMs) => ({statusResetsAtMs}))],
@@ -135,6 +137,9 @@ const FIELDS = new Map<string, Reader>([
 	['time_format', read(oneOf(TIME_FORMATS), (timeFormat) => ({timeFormat}))],
 	['timestamp_format', read(oneOf(TIMESTAMP_FORMATS), (timestampFormat) => ({timestampFormat}))],
 	['theme', read(text, (theme) => ({theme}))],
+	['friend_source_flags', read(sources, (friendSourceFlags) => ({friendSourceFlags}))],
+	['default_guilds_restricted', read(flag, (defaultGuildsRestricted) => ({defaultGuildsRestricted}))],
+	['restricted_guilds', read(strings, (ids) => ({restrictedGuilds: {guildIds: ids.map(snowflake)}}))],
 	['developer_mode', read(flag, (developerMode) => ({developerMode}))],
 	['message_display_compact', read(flag, (messageDisplayCompact) => ({messageDisplayCompact}))],
 	['inline_attachment_media', read(flag, (inlineAttachmentMedia) => ({inlineAttachmentMedia}))],

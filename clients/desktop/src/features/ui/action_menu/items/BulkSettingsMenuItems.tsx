@@ -308,7 +308,6 @@ export const BulkGuildSettingsMenuItems: React.FC<BulkGuildSettingsMenuItemsProp
 				)}
 				data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-item-submenu--2"
 			/>
-			{/* KitsuLAN: ограничений личных сообщений по сообществам пока нет (Р50). */}
 			{KitsulanCapabilities.dmPrivacy && !RuntimeConfig.directMessagesDisabled && (
 				<MenuItemSubmenu
 					label={i18n._(COMMUNITY_PRIVACY_SETTINGS_DESCRIPTOR)}
@@ -329,20 +328,22 @@ export const BulkGuildSettingsMenuItems: React.FC<BulkGuildSettingsMenuItemsProp
 									{i18n._(BLOCK_DIRECT_MESSAGES_DESCRIPTOR)}
 								</MenuItem>
 							</MenuGroup>
-							<MenuGroup data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-group--8">
-								<MenuItem
-									onClick={() => handleGuildPrivacy('bot', true)}
-									data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-item.guild-privacy--3"
-								>
-									{i18n._(ALLOW_BOT_DIRECT_MESSAGES_DESCRIPTOR)}
-								</MenuItem>
-								<MenuItem
-									onClick={() => handleGuildPrivacy('bot', false)}
-									data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-item.guild-privacy--4"
-								>
-									{i18n._(BLOCK_BOT_DIRECT_MESSAGES_DESCRIPTOR)}
-								</MenuItem>
-							</MenuGroup>
+							{KitsulanCapabilities.botDmPrivacy && (
+								<MenuGroup data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-group--8">
+									<MenuItem
+										onClick={() => handleGuildPrivacy('bot', true)}
+										data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-item.guild-privacy--3"
+									>
+										{i18n._(ALLOW_BOT_DIRECT_MESSAGES_DESCRIPTOR)}
+									</MenuItem>
+									<MenuItem
+										onClick={() => handleGuildPrivacy('bot', false)}
+										data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-item.guild-privacy--4"
+									>
+										{i18n._(BLOCK_BOT_DIRECT_MESSAGES_DESCRIPTOR)}
+									</MenuItem>
+								</MenuGroup>
+							)}
 						</>
 					)}
 					data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-guild-settings-menu-items.menu-item-submenu--3"
@@ -448,8 +449,7 @@ export const BulkDMSettingsMenuItems: React.FC<BulkDMSettingsMenuItemsProps> = o
 				)}
 				data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-dm-settings-menu-items.menu-item-submenu--2"
 			/>
-			{/* KitsuLAN: звонков и групповых личных каналов нет (Р25). */}
-			{KitsulanCapabilities.dmPrivacy && (
+			{KitsulanCapabilities.callAndGroupPrivacy && (
 			<MenuItemSubmenu
 				label={i18n._(DM_PRIVACY_SETTINGS_DESCRIPTOR)}
 				render={() => (

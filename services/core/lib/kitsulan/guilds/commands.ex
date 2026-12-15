@@ -2351,7 +2351,7 @@ defmodule Kitsulan.Guilds.Commands do
           user_id: user_id,
           joined_at: DateTime.utc_now(),
           joined_id: Kitsulan.Snowflake.fence(),
-          version: Account.bump!(user_id)
+          version: Kitsulan.Settings.join_version!(user_id, guild_id)
       })
 
     # Тайм-аут держится и после выхода (паритет 2.2): вернувшийся снова под ним.

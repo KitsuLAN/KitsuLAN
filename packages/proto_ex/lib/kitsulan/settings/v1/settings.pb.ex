@@ -304,6 +304,29 @@ defmodule Kitsulan.Settings.V1.UserSettings do
     json_name: "homeWelcomeDismissed"
 
   field :custom_status, 29, type: Kitsulan.Settings.V1.CustomStatus, json_name: "customStatus"
+
+  field :friend_source_flags, 30,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "friendSourceFlags"
+
+  field :default_guilds_restricted, 31,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "defaultGuildsRestricted"
+
+  field :restricted_guilds, 32,
+    type: Kitsulan.Settings.V1.RestrictedGuilds,
+    json_name: "restrictedGuilds"
+end
+
+defmodule Kitsulan.Settings.V1.RestrictedGuilds do
+  use Protobuf,
+    full_name: "kitsulan.settings.v1.RestrictedGuilds",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_ids, 1, repeated: true, type: :fixed64, json_name: "guildIds"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
@@ -407,6 +430,20 @@ defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
 
   field :client_preferences_version, 26, type: :uint64, json_name: "clientPreferencesVersion"
   field :custom_status, 29, type: Kitsulan.Settings.V1.CustomStatus, json_name: "customStatus"
+
+  field :friend_source_flags, 30,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "friendSourceFlags"
+
+  field :default_guilds_restricted, 31,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "defaultGuildsRestricted"
+
+  field :restricted_guilds, 32,
+    type: Kitsulan.Settings.V1.RestrictedGuilds,
+    json_name: "restrictedGuilds"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsResponse do
