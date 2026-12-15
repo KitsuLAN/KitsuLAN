@@ -2,7 +2,7 @@
 # Собрать клиент из Git в новый каталог. Переключение монтирования — при compose up.
 set -eu
 cd "$(dirname "$0")/.."
-env_file=deploy/.env
+env_file=${KITSULAN_WEB_ENV:-deploy/.env}
 revision=$(git rev-parse HEAD)
 build=$(git rev-parse --short=12 HEAD)
 dir=deploy/web/$revision
@@ -17,6 +17,9 @@ valid_web() {
     test -d "$1/assets" && grep -Fq "\"build\":\"$build\"" "$1/kitsulan-build.json"
 }
 
+# release.py защищает служебные файлы через umask 077. Статика нужна
+# также непривилегированным процессам Angie и ядра внутри контейнеров.
+umask 022
 mkdir -p deploy/web
 stage=$(mktemp -d deploy/web/.build.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT

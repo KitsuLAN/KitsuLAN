@@ -1,5 +1,6 @@
 #!/bin/sh
-# Обновление сервера (Р297): сборка, снимок, запуск новой версии. Миграции базы ядро выполняет при
+# Для одиночной установки А1 — release.py (А3), --notice-seconds 300.
+# Ручная установка и кластер (Р297): сборка, снимок, запуск новой версии. Миграции базы ядро выполняет при
 # запуске, и они необратимы — поэтому перед запуском снимок:
 #
 #   * бэкап включён (RESTIC_REPOSITORY в deploy/.env или окружении) — внеочередной бэкап restic;
@@ -25,12 +26,17 @@ else
   compose() { docker compose -f deploy/compose.yaml "$@"; }
 fi
 
+# Установка А1 на отдельном наборе локальных томов.
 managed_web=no
-# Установщик А1 монтирует отдельный каталог для каждой версии.
-if [ -z "${COMPOSE_ENV_FILES:-}${KITSULAN_CLIENT_DIR:-}" ] &&
+if [ -z "${COMPOSE_ENV_FILES:-}" ] &&
    grep -qsE '^KITSULAN_CLIENT_DIR=\./web/[0-9a-f]{40}$' deploy/.env; then
-  deploy/check-alpha.sh
-  managed_web=yes
+  if [ -z "${COMPOSE_FILE:-}" ]; then
+    exec python3 deploy/release.py update "$@"
+  fi
+  if [ -z "${KITSULAN_CLIENT_DIR:-}" ]; then
+    deploy/check-alpha.sh
+    managed_web=yes
+  fi
 fi
 
 echo "обновление: сборка образов — старая версия пока работает"
