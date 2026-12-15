@@ -225,7 +225,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   end
 
   # «О себе» и местоимения (Р293) — тому, кто видит человека; иначе его будто нет.
-  def get_user_profile(%V1.GetUserProfileRequest{user_id: user_id}, context) do
+  def get_user_profile(%V1.GetUserProfileRequest{user_id: user_id, guild_id: guild_id}, context) do
     with %Kitsulan.Identity.User{} = user <- Kitsulan.Repo.get(Kitsulan.Identity.User, user_id),
          true <- Profiles.visible?(context.user.id, user_id) do
       mutual =
@@ -240,11 +240,26 @@ defmodule KitsulanWeb.Rpc.IdentityService do
              do: Proto.own_profile_about(user),
              else: Proto.profile_about(user)
            ),
+         guild_profile: guild_profile(guild_id, context.user.id, user_id),
          timezone_offset: Kitsulan.Identity.ProfileDetails.offset(user, context.user.id),
          mutual_friends: Enum.map(mutual, &Proto.user/1)
        }}
     else
       _ -> {:error, Error.new(:not_found, "пользователь не найден")}
+    end
+  end
+
+  defp guild_profile(guild_id, viewer, user_id) do
+    case Guilds.MemberProfile.fetch(guild_id, viewer, user_id) do
+      nil ->
+        nil
+
+      profile ->
+        %V1.GuildProfile{
+          bio: profile.bio || "",
+          pronouns: profile.pronouns || "",
+          accent_color: profile.accent_color
+        }
     end
   end
 

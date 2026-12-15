@@ -240,6 +240,7 @@ export const Permissions = {
 	PUBLISH_FILES: 1n << 56n,
 	// KitsuLAN: торренты сообщений сводит трекер сообщества (Р357).
 	SHARE_TORRENTS: 1n << 57n,
+	CHANGE_PROFILE: 1n << 58n,
 } as const;
 export const PermissionsDescriptions: Record<keyof typeof Permissions, string> = {
 	CREATE_INSTANT_INVITE: 'Allows creation of instant invites',
@@ -268,6 +269,7 @@ export const PermissionsDescriptions: Record<keyof typeof Permissions, string> =
 	MOVE_MEMBERS: 'Allows moving members between voice channels',
 	USE_VAD: 'Allows using voice activity detection',
 	CHANGE_NICKNAME: 'Allows changing own nickname',
+	CHANGE_PROFILE: 'Allows changing own community profile',
 	MANAGE_NICKNAMES: 'Allows changing other members nicknames',
 	MANAGE_ROLES: 'Allows management and editing of roles',
 	MANAGE_WEBHOOKS: 'Allows management and editing of webhooks',
@@ -303,6 +305,7 @@ export const DEFAULT_PERMISSIONS =
 	Permissions.USE_VAD |
 	Permissions.REQUEST_TO_SPEAK |
 	Permissions.CHANGE_NICKNAME |
+	Permissions.CHANGE_PROFILE |
 	Permissions.USE_EXTERNAL_STICKERS |
 	Permissions.VIEW_CHANNEL_MEMBERS;
 export const ElevatedPermissions =

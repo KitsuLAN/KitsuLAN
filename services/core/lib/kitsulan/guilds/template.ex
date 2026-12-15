@@ -74,7 +74,10 @@ defmodule Kitsulan.Guilds.Template do
              system_channel: t.system_channel,
              afk_channel: t.afk_channel,
              everyone_permissions:
-               Permissions.known(t.everyone_permissions || Permissions.default_everyone())
+               Bitwise.bor(
+                 Permissions.known(t.everyone_permissions || Permissions.default_everyone()),
+                 Permissions.mask([:change_profile])
+               )
            }}
         end
     end

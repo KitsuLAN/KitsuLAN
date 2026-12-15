@@ -221,7 +221,7 @@ type GuildMemberMediaURLParams = {
 };
 
 const getGuildMemberMediaURL = ({path, guildId, userId, hash, size, format, animated}: GuildMemberMediaURLParams) => {
-	// KitsuLAN: своих картинок в сообществе нет — та же картинка профиля (`profileDetails`).
+	// KitsuLAN: картинки обоих профилей хранятся в пространстве инстанса.
 	const kitsulanUrl = kitsulanProfileImageURL(path, hash, size);
 	if (kitsulanUrl !== null) return kitsulanUrl;
 	const baseEndpoint = RuntimeConfig.mediaEndpoint;

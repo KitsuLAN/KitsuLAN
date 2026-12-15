@@ -21,6 +21,7 @@ defmodule Kitsulan.Guilds do
     Images,
     Invite,
     Member,
+    MemberProfile,
     Permissions,
     Server,
     Stickers,
@@ -311,6 +312,21 @@ defmodule Kitsulan.Guilds do
 
   def delete_sticker(guild_id, actor, sticker_id),
     do: run_structure(guild_id, {Stickers, :delete, [actor, sticker_id]})
+
+  # До сетевого обращения к Kitsunebi проверяем право, а при записи проверяем снова.
+  def update_member(guild_id, actor, user_id, %{profile: patch} = attrs) when is_map(patch) do
+    with {:ok, :ok} <- run(guild_id, {Commands, :may_change_profile, [actor, user_id]}),
+         {:ok, refs, _} <- MemberProfile.ref(patch) do
+      case run(guild_id, {Commands, :update_member, [actor, user_id, attrs]}) do
+        {:ok, _} = result ->
+          result
+
+        {:error, _} = error ->
+          ImageFields.release(refs)
+          error
+      end
+    end
+  end
 
   def update_member(guild_id, actor, user_id, attrs),
     do: run(guild_id, {Commands, :update_member, [actor, user_id, attrs]})

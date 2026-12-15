@@ -2,6 +2,8 @@
 
 import type {GuildComboboxOption} from '@app/features/app/components/dialogs/shared/GuildComboboxRenderers';
 import {GuildAcronym} from '@app/features/guild/components/GuildAcronym';
+import GuildMembers from '@app/features/member/state/GuildMembers';
+import Users from '@app/features/user/state/Users';
 import Guilds from '@app/features/guild/state/Guilds';
 import {Combobox} from '@app/features/ui/components/form/FormCombobox';
 import styles from '@app/features/user/components/modals/tabs/my_profile_tab/ProfileTypeSelector.module.css';
@@ -20,7 +22,8 @@ interface ProfileTypeSelectorProps {
 
 export const ProfileTypeSelector = observer(({selectedGuildId, onChange, disabled}: ProfileTypeSelectorProps) => {
 	const {i18n} = useLingui();
-	const guilds = Guilds.getGuilds();
+	const userId = Users.currentUser?.id;
+	const guilds = Guilds.getGuilds().filter((guild) => userId && GuildMembers.getMember(guild.id, userId));
 	const guildOptions: Array<GuildComboboxOption> = [
 		{value: '', label: i18n._(GLOBAL_PROFILE_DESCRIPTOR)},
 		...guilds.map((guild) => ({

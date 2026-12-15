@@ -34,6 +34,7 @@ const PERMISSION_PAIRS: ReadonlyArray<readonly [Permission, bigint]> = [
 	[Permission.READ_HISTORY, Permissions.READ_MESSAGE_HISTORY],
 	[Permission.MENTION_EVERYONE, Permissions.MENTION_EVERYONE],
 	[Permission.CHANGE_NICKNAME, Permissions.CHANGE_NICKNAME],
+	[Permission.CHANGE_PROFILE, Permissions.CHANGE_PROFILE],
 	[Permission.MANAGE_NICKNAMES, Permissions.MANAGE_NICKNAMES],
 	[Permission.CONNECT, Permissions.CONNECT],
 	[Permission.SPEAK, Permissions.SPEAK],

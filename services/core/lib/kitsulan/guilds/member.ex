@@ -15,6 +15,13 @@ defmodule Kitsulan.Guilds.Member do
     field :guild_id, :id, primary_key: true
     field :user_id, :id, primary_key: true
     field :nickname, :string, default: ""
+    field :avatar_blake3, :binary
+    field :banner_blake3, :binary
+    field :profile_flags, :integer, default: 0
+    # Текст и цвет нужны только при открытии профиля.
+    field :bio, :string, load_in_query: false
+    field :pronouns, :string, load_in_query: false
+    field :accent_color, :integer, load_in_query: false
     field :joined_at, :utc_datetime_usec
 
     # Источник известен только у новых вступлений. В обычные выборки участников не входит.

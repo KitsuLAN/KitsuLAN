@@ -59,6 +59,35 @@ function seconds(request: BridgeRequest, body: Body, field: string): number | un
 	return value;
 }
 
+const profileFields = ['bio', 'pronouns', 'accent_color', 'profile_flags', 'avatar', 'banner'];
+
+async function memberProfilePatch(request: BridgeRequest, body: Body) {
+	if (!profileFields.some((field) => field in body)) return undefined;
+	const text = (field: string) => {
+		const value = body[field];
+		if (value === null) return '';
+		if (value !== undefined && typeof value !== 'string') throw invalidField(request, field);
+		return value;
+	};
+	const number = (field: string, max: number, reset: number) => {
+		const value = body[field];
+		if (value === null) return reset;
+		if (value === undefined) return undefined;
+		if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) {
+			throw invalidField(request, field);
+		}
+		return value;
+	};
+	return {
+		bio: text('bio'),
+		pronouns: text('pronouns'),
+		accentColor: number('accent_color', 0xffffff, -1),
+		profileFlags: number('profile_flags', 3, 0),
+		avatarBlake3: await imageField(request, 'avatar', ProfileImageKind.AVATAR),
+		bannerBlake3: await imageField(request, 'banner', ProfileImageKind.BANNER),
+	};
+}
+
 /** Тайм-аут Fluxer (паритет 2.2): ISO-момент → мс; `null` — снять (0); поля нет — undefined. */
 function timeoutOf(request: BridgeRequest, body: Body): bigint | undefined {
 	if (!('communication_disabled_until' in body)) return undefined;
@@ -573,12 +602,13 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 	 * `channel_id` — перенести в голосовой канал или отключить (`null`); `connection_id` — одно
 	 * подключение человека, без него — все (Р369). Тайм-аут (паритет 2.2, `Capabilities.moderationExtras`):
 	 * `communication_disabled_until` — до какого момента (ISO) или `null` — снять, `timeout_reason` или
-	 * причина из заголовка. Профиль в сообществе спрятан (`Capabilities`).
+	 * причина из заголовка. Профиль меняет только сам участник.
 	 */
 	route('PATCH', '/guilds/:guild_id/members/:user_id', async (request) => {
 		const gateway = requireGateway(request);
 		const body = bodyOf(request);
 		const known = ['nick', 'mute', 'deaf', 'channel_id', 'connection_id'];
+		if (KitsulanCapabilities.guildProfiles && request.params.user_id === '@me') known.push(...profileFields);
 		if (KitsulanCapabilities.moderationExtras) known.push('communication_disabled_until', 'timeout_reason');
 		rejectUnknown(request, body, new Set(known));
 		const param = request.params.user_id;
@@ -614,6 +644,7 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 			{
 				guildId,
 				userId,
+				profile: await memberProfilePatch(request, body),
 				...('nick' in body && {nickname: typeof body.nick === 'string' ? body.nick : ''}),
 				...(voiceMute !== undefined && {voiceMute}),
 				...(voiceDeaf !== undefined && {voiceDeaf}),

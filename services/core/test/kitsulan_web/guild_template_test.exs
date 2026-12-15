@@ -61,7 +61,10 @@ defmodule KitsulanWeb.GuildTemplateTest do
     assert g.verification_level == t.verification_level
     assert g.default_notification_level == t.default_notification_level
     assert g.explicit_content_filter == 2 and g.afk_timeout_s == 600 and g.suppress_join_notices
-    assert Repo.get!(Role, g.guild_id).permissions == 0
+
+    assert Repo.get!(Role, g.guild_id).permissions ==
+             Kitsulan.Guilds.Permissions.mask([:change_profile])
+
     role = Repo.get_by!(Role, guild_id: g.guild_id, position: 1)
     assert role.permissions == 2 and role.color == 0xABCDEF and role.hoist and role.mentionable
     news = Repo.get!(Channel, g.system_channel_id)

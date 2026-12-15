@@ -41267,3 +41267,15 @@ msgstr "Отметить как чувствительное"
 
 msgid "Instance administrator"
 msgstr "Администратор инстанса"
+
+msgid "Change your community profile"
+msgstr "Изменять свой профиль сообщества"
+
+msgid "Allows members to customize their avatar, banner, accent color, bio and pronouns in this community."
+msgstr "Позволяет участникам менять аватар, баннер, цвет, описание и местоимения в этом сообществе."
+
+msgid "You do not have permission to change your profile in this community."
+msgstr "У вас нет права изменять свой профиль в этом сообществе."
+
+msgid "Could not load your community profile. Select the community again to retry."
+msgstr "Не удалось загрузить профиль. Выберите сообщество ещё раз."

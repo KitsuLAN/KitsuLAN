@@ -106,6 +106,166 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
     Repo.all(from r in "file_releases", select: {r.namespace, r.blake3})
   end
 
+  defp update_local(ctx, fields, token \\ nil) do
+    req = %G.UpdateMemberRequest{
+      guild_id: ctx.guild_id,
+      user_id: ctx.user_id,
+      profile: struct!(G.MemberProfilePatch, fields)
+    }
+
+    call(ctx.conn, @guilds, "UpdateMember", req, token: token || ctx.user)
+  end
+
+  defp read_local(ctx, guild_id) do
+    call(
+      ctx.conn,
+      @identity,
+      "GetUserProfile",
+      %Id.GetUserProfileRequest{
+        user_id: ctx.user_id,
+        guild_id: guild_id
+      },
+      token: ctx.owner
+    )
+  end
+
+  describe "профиль сообщества (Р392)" do
+    test "отдельные поля, частичная правка и возврат к наследованию", ctx do
+      assert {:ok, _} = save_profile(ctx.conn, ctx.user, bio: "Общее")
+
+      assert {:ok, %{member: m}} =
+               update_local(ctx,
+                 bio: " Здесь ",
+                 pronouns: "они",
+                 accent_color: 0,
+                 avatar_blake3: @png,
+                 banner_blake3: @gif
+               )
+
+      assert {m.avatar_blake3, m.banner_blake3} == {@png, @gif}
+      assert {:ok, %{about: %{bio: "Общее"}, guild_profile: nil}} = read_local(ctx, 0)
+      assert {:ok, %{guild_profile: nil}} = read_local(ctx, ctx.guild_id + 9999)
+      assert {:ok, %{member: m}} = update_local(ctx, profile_flags: 1)
+      assert {m.avatar_blake3, m.banner_blake3, m.profile_flags} == {"", @gif, 1}
+      assert released() == [{"kitsulan:instance", @png}]
+
+      assert {:ok, %{guild_profile: %{bio: "Здесь", pronouns: "они", accent_color: 0}}} =
+               read_local(ctx, ctx.guild_id)
+
+      assert {:ok, %{member: %{profile_flags: 0}}} =
+               update_local(ctx,
+                 bio: "",
+                 pronouns: "",
+                 accent_color: -1,
+                 profile_flags: 0,
+                 banner_blake3: ""
+               )
+
+      assert {:ok, %{guild_profile: %{bio: "", pronouns: "", accent_color: nil}}} =
+               read_local(ctx, ctx.guild_id)
+
+      assert {"kitsulan:instance", @gif} in released()
+    end
+
+    test "право на ник независимо, даже владелец не меняет чужой профиль", ctx do
+      assert {:error, "permission_denied", _, _} =
+               update_local(ctx, [avatar_blake3: @png], ctx.owner)
+
+      role = %G.UpdateRoleRequest{
+        guild_id: ctx.guild_id,
+        role_id: ctx.guild_id,
+        permissions: Kitsulan.Guilds.Permissions.mask([:change_nickname])
+      }
+
+      assert {:ok, _} = call(ctx.conn, @guilds, "UpdateRole", role, token: ctx.owner)
+      assert {:error, "permission_denied", _, _} = update_local(ctx, avatar_blake3: @png)
+      assert calls() == []
+      nick = %G.UpdateMemberRequest{guild_id: ctx.guild_id, user_id: ctx.user_id, nickname: "Ник"}
+      assert {:ok, _} = call(ctx.conn, @guilds, "UpdateMember", nick, token: ctx.user)
+      role = %{role | permissions: Kitsulan.Guilds.Permissions.mask([:change_profile])}
+      assert {:ok, _} = call(ctx.conn, @guilds, "UpdateRole", role, token: ctx.owner)
+      assert {:ok, _} = update_local(ctx, bio: "Описание")
+
+      assert {:error, "permission_denied", _, _} =
+               call(ctx.conn, @guilds, "UpdateMember", %{nick | nickname: "Другой"},
+                 token: ctx.user
+               )
+    end
+
+    test "проверка полей", ctx do
+      for patch <- [
+            [bio: String.duplicate("я", 321)],
+            [pronouns: String.duplicate("я", 41)],
+            [accent_color: 0x1000000],
+            [profile_flags: 4],
+            [profile_flags: 1, avatar_blake3: @png]
+          ] do
+        assert {:error, "invalid_argument", _, _} = update_local(ctx, patch)
+      end
+    end
+
+    test "после выхода и возврата настройки пусты, бан тоже удаляет профиль", ctx do
+      assert {:ok, _} = update_local(ctx, avatar_blake3: @png, profile_flags: 2, bio: "Здесь")
+
+      leave = %G.LeaveGuildRequest{
+        guild_id: ctx.guild_id,
+        issued_at_ms: System.os_time(:millisecond)
+      }
+
+      assert {:ok, _} = call(ctx.conn, @guilds, "LeaveGuild", leave, token: ctx.user)
+      assert released() == [{"kitsulan:instance", @png}]
+
+      assert {:ok, %{invite: invite}} =
+               call(
+                 ctx.conn,
+                 @guilds,
+                 "CreateInvite",
+                 %G.CreateInviteRequest{guild_id: ctx.guild_id}, token: ctx.owner)
+
+      assert {:ok, _} =
+               call(ctx.conn, @guilds, "JoinByInvite", %G.JoinByInviteRequest{code: invite.code},
+                 token: ctx.user
+               )
+
+      assert {:ok, %{guild_profile: %{bio: "", pronouns: "", accent_color: nil}}} =
+               read_local(ctx, ctx.guild_id)
+
+      assert {:ok, %{member: %{avatar_blake3: "", profile_flags: 0}}} =
+               update_local(ctx, banner_blake3: @gif)
+
+      assert {:ok, _} =
+               call(
+                 ctx.conn,
+                 @guilds,
+                 "BanMember",
+                 %G.BanMemberRequest{guild_id: ctx.guild_id, user_id: ctx.user_id},
+                 token: ctx.owner
+               )
+
+      assert {"kitsulan:instance", @gif} in released()
+      assert Kitsulan.Guilds.MemberProfile.fetch(ctx.guild_id, ctx.owner_id, ctx.user_id) == nil
+    end
+
+    test "тайм-аут блокирует изменение профиля", ctx do
+      req = %G.UpdateMemberRequest{
+        guild_id: ctx.guild_id,
+        user_id: ctx.user_id,
+        timeout_until_ms: System.os_time(:millisecond) + 120_000
+      }
+
+      assert {:ok, _} = call(ctx.conn, @guilds, "UpdateMember", req, token: ctx.owner)
+      assert {:error, "permission_denied", _, _} = update_local(ctx, bio: "Текст")
+    end
+
+    test "исключение освобождает обе ссылки", ctx do
+      assert {:ok, _} = update_local(ctx, avatar_blake3: @png, banner_blake3: @gif, bio: "Здесь")
+      req = %G.KickMemberRequest{guild_id: ctx.guild_id, user_id: ctx.user_id}
+      assert {:ok, _} = call(ctx.conn, @guilds, "KickMember", req, token: ctx.owner)
+      assert Enum.sort(released()) == [{"kitsulan:instance", @png}, {"kitsulan:instance", @gif}]
+      assert Kitsulan.Guilds.MemberProfile.fetch(ctx.guild_id, ctx.owner_id, ctx.user_id) == nil
+    end
+  end
+
   defp set_icon(conn, token, guild_id, icon) do
     request = %G.UpdateGuildRequest{guild_id: guild_id, icon_blake3: icon}
     call(conn, @guilds, "UpdateGuild", request, token: token)

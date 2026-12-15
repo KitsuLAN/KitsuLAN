@@ -41118,3 +41118,15 @@ msgstr "Mark as sensitive"
 
 msgid "Instance administrator"
 msgstr "Instance administrator"
+
+msgid "Change your community profile"
+msgstr "Change your community profile"
+
+msgid "Allows members to customize their avatar, banner, accent color, bio and pronouns in this community."
+msgstr "Allows members to customize their avatar, banner, accent color, bio and pronouns in this community."
+
+msgid "You do not have permission to change your profile in this community."
+msgstr "You do not have permission to change your profile in this community."
+
+msgid "Could not load your community profile. Select the community again to retry."
+msgstr "Could not load your community profile. Select the community again to retry."

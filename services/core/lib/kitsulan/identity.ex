@@ -516,18 +516,25 @@ defmodule Kitsulan.Identity do
   defp profile_changes(attrs) do
     with {:ok, username} <- maybe(attrs.username, &check_username/1),
          {:ok, name} <- maybe(attrs.display_name, &check_display_name/1),
-         {:ok, bio} <- maybe(Map.get(attrs, :bio), &check_about(&1, "bio", 320, "«о себе»")),
-         {:ok, pronouns} <-
-           maybe(Map.get(attrs, :pronouns), &check_about(&1, "pronouns", 40, "местоимения")),
+         {:ok, about} <- about_changes(attrs),
          {:ok, details} <- Kitsulan.Identity.ProfileDetails.changes(attrs),
          {:ok, images} <- image_changes(attrs) do
       names =
         Map.reject(
-          %{username: username, display_name: name, bio: bio, pronouns: pronouns},
+          %{username: username, display_name: name},
           fn {_k, v} -> is_nil(v) end
         )
 
-      {:ok, names |> Map.merge(images) |> Map.merge(details)}
+      {:ok, names |> Map.merge(about) |> Map.merge(images) |> Map.merge(details)}
+    end
+  end
+
+  @doc "Проверка полей основного профиля и профиля участника."
+  def about_changes(attrs) do
+    with {:ok, bio} <- maybe(attrs[:bio], &check_about(&1, "bio", 320, "«о себе»")),
+         {:ok, pronouns} <-
+           maybe(attrs[:pronouns], &check_about(&1, "pronouns", 40, "местоимения")) do
+      {:ok, Map.reject(%{bio: bio, pronouns: pronouns}, fn {_, value} -> is_nil(value) end)}
     end
   end
 

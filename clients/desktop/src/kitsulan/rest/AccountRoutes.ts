@@ -6,7 +6,7 @@ import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember} from '@app/kitsulan/gateway/translate/Guild';
 import {ownProfile, selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {adminBadge, previewBadges} from '@app/kitsulan/ProfileBadges';
-import {hasUserFlag, id, snowflake, userBanner} from '@app/kitsulan/rest/Convert';
+import {hasUserFlag, hex, id, snowflake, userBanner} from '@app/kitsulan/rest/Convert';
 import {imageField} from '@app/kitsulan/rest/ImageFields';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
@@ -374,11 +374,12 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			throw fluxerError(request.method, request.path, 404, APIErrorCodes.UNKNOWN_USER, 'Пользователь не найден');
 		}
 		const card = userCard(user);
+		const guildId = snowflake(request.query.get('guild_id') ?? '');
 		const details = await request.api.identity
-			.getUserProfile({userId}, {signal: request.signal})
+			.getUserProfile({userId, guildId}, {signal: request.signal})
 			.catch(() => undefined);
 		const about = details?.about;
-		const guildId = snowflake(request.query.get('guild_id') ?? '');
+		const local = details?.guildProfile;
 		const member = guildId !== 0n ? context.member(guildId, userId) : undefined;
 		const mutualGuilds = userId === context.selfId ? [] : context.memberGuildIds(userId);
 		const profile: ProfileWire = {
@@ -392,7 +393,16 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 				pronouns: about?.pronouns || null,
 			},
 			timezone_offset: details?.timezoneOffset ?? null,
-			...(member !== undefined && {guild_member: guildMember(member, card)}),
+			...(local !== undefined && {
+				guild_member_profile: {
+					bio: local.bio || null,
+					pronouns: local.pronouns || null,
+					accent_color: local.accentColor ?? null,
+					banner: member?.bannerBlake3.length ? hex(member.bannerBlake3) : null,
+					banner_color: null,
+				},
+			}),
+			...(local && member && {guild_member: guildMember(member, card)}),
 			profile_badges: about?.adminBadgeVisible ? [adminBadge()] : [],
 			mutual_friends: details?.mutualFriends.map((friend) => userCard(friend)) ?? [],
 			mutual_guilds: mutualGuilds.map((guild) => ({
