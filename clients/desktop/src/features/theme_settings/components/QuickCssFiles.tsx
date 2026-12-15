@@ -363,7 +363,6 @@ const QuickCssFile: React.FC<QuickCssFileProps> = observer(({filePicker, target,
 					>
 						<Trans>Copy</Trans>
 					</MenuItem>
-					{/* KitsuLAN: публикации тем у ядра нет (Capabilities.themeSharing, Р350). */}
 					{KitsulanCapabilities.themeSharing && (
 						<MenuItem
 							icon={menuIcon(ShareNetworkIcon)}

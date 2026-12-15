@@ -50,8 +50,9 @@ defmodule KitsulanWeb.Endpoint do
   plug KitsulanWeb.ClientAddress
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
-  plug Plug.Head
   # Запросы с другого адреса — веб-клиент и Tauri (Р60).
   plug KitsulanWeb.Cors
+  plug KitsulanWeb.SharedTheme
+  plug Plug.Head
   plug KitsulanWeb.Router
 end

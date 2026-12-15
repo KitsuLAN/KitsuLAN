@@ -19,6 +19,16 @@ syntax = "proto3";
 package kitsulan.link.v1;
 
 service LinkService {
+  // Неизменяемый снимок CSS. Повторная публикация того же CSS тем же
+  // автором возвращает действующую ссылку.
+  rpc ShareTheme(ShareThemeRequest) returns (ShareThemeResponse);
+  rpc ListSharedThemes(ListSharedThemesRequest) returns (ListSharedThemesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RevokeSharedTheme(RevokeSharedThemeRequest) returns (RevokeSharedThemeResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
   // Короткая ссылка на цель. Та же живая цель того же человека — прежняя
   // ссылка (`created = false`). Цель не прошла проверку — INVALID_ARGUMENT у
   // поля `path` или `url`; чужие сайты выключены — FAILED_PRECONDITION
@@ -92,3 +102,24 @@ message DeleteShortLinkRequest {
 }
 
 message DeleteShortLinkResponse {}
+
+message SharedTheme {
+  string code = 1;
+  int64 created_at_ms = 2;
+  uint32 size_bytes = 3;
+}
+
+message ShareThemeRequest {
+  string css = 1;
+}
+message ShareThemeResponse {
+  SharedTheme theme = 1;
+}
+message ListSharedThemesRequest {}
+message ListSharedThemesResponse {
+  repeated SharedTheme themes = 1;
+}
+message RevokeSharedThemeRequest {
+  string code = 1;
+}
+message RevokeSharedThemeResponse {}

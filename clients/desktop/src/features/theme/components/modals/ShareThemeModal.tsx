@@ -13,23 +13,24 @@ import {
 import selectorStyles from '@app/features/app/components/dialogs/shared/SelectorModalStyles.module.css';
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
-import {SEARCH_FRIENDS_DESCRIPTOR, SENT_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
+import {SENT_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {failureCode} from '@app/features/platform/utils/ResponseInspection';
+import themeStyles from '@app/features/theme_settings/ThemesTab.module.css';
 import styles from '@app/features/theme/components/modals/ShareThemeModal.module.css';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import {Input} from '@app/features/ui/components/form/FormInput';
-import {Spinner} from '@app/features/ui/components/Spinner';
 import {useCopyLinkHandler} from '@app/lib/copy-link';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {MagnifyingGlassIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
-import {useEffect, useState} from 'react';
+import {Button} from '@app/features/ui/button/Button';
+import {useState} from 'react';
 
 const CHECK_OUT_MY_CUSTOM_THEME_DESCRIPTOR = msg({
 	message: 'Check out my custom theme!',
@@ -56,7 +57,7 @@ const THEME_TOO_LARGE_TITLE_DESCRIPTOR = msg({
 	comment: 'Title of the error modal shown when a theme CSS exceeds the maximum shareable size.',
 });
 const THEME_TOO_LARGE_MESSAGE_DESCRIPTOR = msg({
-	message: 'Your theme CSS is too large to share. Trim it down and try again.',
+	message: 'Reduce your CSS to 8 MiB or less and try again.',
 	comment: 'Body of the error modal shown when a theme CSS exceeds the maximum shareable size.',
 });
 const GOING_TOO_FAST_TITLE_DESCRIPTOR = msg({
@@ -78,6 +79,13 @@ function pushThemeErrorModal(title: string, message: string): void {
 
 function showCreateThemeLinkErrorModal(error: unknown): void {
 	const code = failureCode(error);
+	if (code === APIErrorCodes.SHARED_THEME_LIMIT) {
+		pushThemeErrorModal(
+			i18nGlobal._(COULDN_T_CREATE_LINK_TITLE_DESCRIPTOR),
+			i18nGlobal._(msg`You have 100 active theme links. Revoke a link in Themes before creating another one.`),
+		);
+		return;
+	}
 	if (code === APIErrorCodes.FILE_SIZE_TOO_LARGE) {
 		pushThemeErrorModal(
 			i18nGlobal._(THEME_TOO_LARGE_TITLE_DESCRIPTOR),
@@ -99,50 +107,45 @@ const logger = new Logger('ShareThemeModal');
 export const ShareThemeModal = observer(({themeCss}: {themeCss: string}) => {
 	const {i18n} = useLingui();
 	const [themeUrl, setThemeUrl] = useState<string | null>(null);
-	const [loading, setLoading] = useState(true);
+	const [loading, setLoading] = useState(false);
 
-	const recipients = useRecipientItems();
+	const recipients = useRecipientItems({includeExistingDMs: true});
 	const [searchQuery, setSearchQuery] = useState('');
-	useEffect(() => {
-		let cancelled = false;
-		const createShareLink = async () => {
-			setLoading(true);
-			setThemeUrl(null);
-			try {
-				const response = await http.post<{id: string}>(Endpoints.USER_THEMES, {
-					body: {
-						css: themeCss,
-					},
-				});
-				const themeId = response.body?.id;
-				if (!themeId) {
-					throw new Error('Missing theme id');
-				}
-				if (cancelled) return;
-				const origin = RuntimeConfig.webAppBaseUrl;
-				setThemeUrl(`${origin.replace(/\/$/, '')}${Routes.theme(themeId)}`);
-			} catch (error) {
-				logger.error('Failed to create theme share link:', error);
-				if (!cancelled) {
-					showCreateThemeLinkErrorModal(error);
-				}
-			} finally {
-				if (!cancelled) {
-					setLoading(false);
-				}
-			}
-		};
-		void createShareLink();
-		return () => {
-			cancelled = true;
-		};
-	}, [themeCss, RuntimeConfig.webAppBaseUrl]);
+	const createShareLink = async () => {
+		setLoading(true);
+		try {
+			const {body} = await http.post<{id: string}>(Endpoints.USER_THEMES, {body: {css: themeCss}});
+			setThemeUrl(new URL(Routes.theme(body.id), RuntimeConfig.webAppBaseUrl).href);
+		} catch (error) {
+			logger.error('Failed to create theme share link:', error);
+			showCreateThemeLinkErrorModal(error);
+		} finally {
+			setLoading(false);
+		}
+	};
 	const handleCopy = useCopyLinkHandler(themeUrl, true);
 	const {
 		sendingTo,
 		sentTo,
 		send: handleSendTheme,
 	} = useSendLinkToRecipients(() => (themeUrl ? `${i18n._(CHECK_OUT_MY_CUSTOM_THEME_DESCRIPTOR)}\n${themeUrl}` : null));
+	if (!themeUrl) {
+		return (
+			<Modal.Root size="small" centered>
+				<Modal.Header title={i18n._(SHARE_YOUR_THEME_DESCRIPTOR)} />
+				<Modal.Content>
+					<div className={themeStyles.stack}>
+						<p><Trans>Anyone with the link can read this CSS, including comments and URLs. Remove private data before sharing.</Trans></p>
+						<p className={themeStyles.note}><Trans>The link stays active until you revoke it or delete your account. Later edits are not shared.</Trans></p>
+					</div>
+				</Modal.Content>
+				<Modal.Footer>
+					<Button variant="secondary" onClick={ModalCommands.pop} disabled={loading}><Trans>Cancel</Trans></Button>
+					<Button submitting={loading} disabled={loading} onClick={createShareLink}><Trans>Create public link</Trans></Button>
+				</Modal.Footer>
+			</Modal.Root>
+		);
+	}
 	return (
 		<Modal.Root
 			size="small"
@@ -155,7 +158,7 @@ export const ShareThemeModal = observer(({themeCss}: {themeCss: string}) => {
 					<Input
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder={i18n._(SEARCH_FRIENDS_DESCRIPTOR)}
+						placeholder={i18n._(msg`Search friends and chats`)}
 						leftIcon={
 							<MagnifyingGlassIcon
 								size={remFromPx(20)}
@@ -170,26 +173,20 @@ export const ShareThemeModal = observer(({themeCss}: {themeCss: string}) => {
 				</div>
 			</Modal.Header>
 			<Modal.Content className={selectorStyles.selectorContent} data-flx="theme.share-theme-modal.modal-content">
-				{loading ? (
-					<div className={styles.loadingContainer} data-flx="theme.share-theme-modal.loading-container">
-						<Spinner data-flx="theme.share-theme-modal.spinner" />
-					</div>
-				) : (
-					<RecipientList
-						recipients={recipients}
-						sendingTo={sendingTo}
-						sentTo={sentTo}
-						onSend={handleSendTheme}
-						defaultButtonLabel={i18n._(SEND_DESCRIPTOR)}
-						sentButtonLabel={i18n._(SENT_DESCRIPTOR)}
-						buttonClassName={styles.sendButton}
-						scrollerKey="share-theme-modal-friend-list-scroller"
-						searchQuery={searchQuery}
-						onSearchQueryChange={setSearchQuery}
-						showSearchInput={false}
-						data-flx="theme.share-theme-modal.recipient-list"
-					/>
-				)}
+				<RecipientList
+					recipients={recipients}
+					sendingTo={sendingTo}
+					sentTo={sentTo}
+					onSend={handleSendTheme}
+					defaultButtonLabel={i18n._(SEND_DESCRIPTOR)}
+					sentButtonLabel={i18n._(SENT_DESCRIPTOR)}
+					buttonClassName={styles.sendButton}
+					scrollerKey="share-theme-modal-friend-list-scroller"
+					searchQuery={searchQuery}
+					onSearchQueryChange={setSearchQuery}
+					showSearchInput={false}
+					data-flx="theme.share-theme-modal.recipient-list"
+				/>
 			</Modal.Content>
 			<Modal.Footer className={selectorStyles.selectorFooter} data-flx="theme.share-theme-modal.modal-footer">
 				<CopyLinkSection

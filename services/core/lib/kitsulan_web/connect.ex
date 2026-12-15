@@ -92,7 +92,7 @@ defmodule KitsulanWeb.Connect do
     with :ok <- check_method(conn),
          :ok <- check_content_type(conn),
          :ok <- check_encoding(conn),
-         {:ok, body, conn} <- read_whole_body(conn),
+         {:ok, body, conn} <- read_whole_body(conn, rpc.request),
          {:ok, request} <- decode(rpc.request, body),
          {:ok, context} <- authenticate(conn, rpc) do
       try do
@@ -143,13 +143,19 @@ defmodule KitsulanWeb.Connect do
     end
   end
 
-  defp read_whole_body(conn) do
-    case read_body(conn, length: @max_body_bytes) do
+  # Для ShareTheme разрешены 8 МиБ текста и заголовок поля protobuf.
+  defp read_whole_body(conn, request) do
+    limit =
+      if request == Kitsulan.Link.V1.ShareThemeRequest,
+        do: Kitsulan.SharedThemes.max_bytes() + 5,
+        else: @max_body_bytes
+
+    case read_body(conn, length: limit) do
       {:ok, body, conn} ->
         {:ok, body, conn}
 
       {:more, _partial, _conn} ->
-        {:protocol, 413, "resource_exhausted", "тело больше 1 МиБ"}
+        {:protocol, 413, "resource_exhausted", "тело больше #{limit} байт"}
 
       {:error, reason} ->
         {:protocol, 400, "invalid_argument", "тело не прочиталось: #{inspect(reason)}"}

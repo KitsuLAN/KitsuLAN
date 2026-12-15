@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import {buildThemeCssFetchUrl} from '@app/features/theme/utils/ThemeUtils';
 import {Routes} from '@app/app/Routes';
 import sharedStyles from '@app/features/auth/flow/AuthPageStyles.module.css';
 import type {ResourceAuthPageConfig} from '@app/features/auth/flow/ResourceAuthPages';
@@ -24,13 +26,15 @@ export const themeAuthPageConfig: ResourceAuthPageConfig<string> = {
 		const status = useThemeExists(id, snapshot);
 		return {loading: status === 'loading', error: status === 'error', resource: status === 'ready' ? id : null};
 	},
-	renderHeader: (_id, mode, sso) => (
-		<ThemeHeader
-			prefix={`theme.theme-${mode}-page`}
-			sso={sso}
-			data-flx="theme.theme-auth-page-config.render-header.theme-header"
-		/>
-	),
+	renderHeader: (id, mode, sso) => {
+		const url = buildThemeCssFetchUrl(RuntimeConfig.getSnapshot(), id);
+		return (
+			<>
+				<ThemeHeader prefix={`theme.theme-${mode}-page`} sso={sso} data-flx="theme.theme-auth-page-config.render-header.theme-header" />
+				{url && <a href={url} target="_blank" rel="noopener noreferrer"><Trans>View CSS</Trans></a>}
+			</>
+		);
+	},
 	documentTitle: (i18n) => i18n._(APPLY_THEME_DESCRIPTOR),
 	errorTitle: () => <Trans>Theme not found</Trans>,
 	errorText: <Trans>This theme may have been removed or the link is invalid.</Trans>,

@@ -175,6 +175,16 @@ function authSession(device: Device): AuthSessionResponse {
 }
 
 export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
+	route('POST', '/users/@me/themes', async (request) => {
+		const {css} = bodyOf(request);
+		if (typeof css !== 'string' || !css.trim()) throw invalidField(request, 'css');
+		if (new TextEncoder().encode(css).length > 8 * 1024 * 1024) {
+			throw fluxerError(request.method, request.path, 413, APIErrorCodes.FILE_SIZE_TOO_LARGE, 'Theme exceeds 8 MiB');
+		}
+		const {theme} = await request.api.link.shareTheme({css}, {signal: request.signal});
+		if (!theme) throw new Error('Missing theme code');
+		return {id: theme.code};
+	}),
 	route('PUT', '/users/@me/notes/:user_id', async (request) => {
 		const body = bodyOf(request);
 		rejectUnknown(request, body, new Set(['note']));
