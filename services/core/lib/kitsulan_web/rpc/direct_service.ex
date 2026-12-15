@@ -11,6 +11,8 @@ defmodule KitsulanWeb.Rpc.DirectService do
   rpc "SetDirectPin", V1.SetDirectPinRequest, V1.SetDirectPinResponse
   rpc "RingDirectCall", V1.RingDirectCallRequest, V1.RingDirectCallResponse
 
+  rpc "SetDirectCallRegion", V1.SetDirectCallRegionRequest, V1.SetDirectCallRegionResponse
+
   rpc "StopDirectCallRinging",
       V1.StopDirectCallRingingRequest,
       V1.StopDirectCallRingingResponse
@@ -35,6 +37,12 @@ defmodule KitsulanWeb.Rpc.DirectService do
   def ring_direct_call(%V1.RingDirectCallRequest{} = r, ctx) do
     with {:ok, _} <- Direct.ring(r.channel_id, ctx.user.id),
          do: {:ok, %V1.RingDirectCallResponse{}}
+  end
+
+  def set_direct_call_region(%V1.SetDirectCallRegionRequest{} = r, ctx) do
+    with {:ok, _} <-
+           Direct.set_call_region(r.channel_id, ctx.user.id, r.voice_node, r.node_latencies),
+         do: {:ok, %V1.SetDirectCallRegionResponse{}}
   end
 
   def stop_direct_call_ringing(%V1.StopDirectCallRingingRequest{} = r, ctx) do

@@ -45,6 +45,8 @@ service DirectService {
   rpc RingDirectCall(RingDirectCallRequest) returns (RingDirectCallResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Выбор действует только до конца текущего звонка.
+  rpc SetDirectCallRegion(SetDirectCallRegionRequest) returns (SetDirectCallRegionResponse);
   // Перестать звонить: собеседнику (звонящий отменил вызов) или себе
   // (отклонил). Звонок от этого не кончается: кто в голосе, тот остаётся.
   rpc StopDirectCallRinging(StopDirectCallRingingRequest) returns (StopDirectCallRingingResponse) {
@@ -68,6 +70,19 @@ message SetDirectPinRequest {
 }
 
 message SetDirectPinResponse {}
+
+message SetDirectCallRegionRequest {
+  fixed64 channel_id = 1;
+  // 0 — выбрать автоматически по задержкам участника.
+  fixed64 voice_node = 2;
+  message Latency {
+    fixed64 node_id = 1;
+    uint32 rtt_ms = 2;
+  }
+  repeated Latency node_latencies = 3;
+}
+
+message SetDirectCallRegionResponse {}
 
 message RingDirectCallRequest {
   fixed64 channel_id = 1;

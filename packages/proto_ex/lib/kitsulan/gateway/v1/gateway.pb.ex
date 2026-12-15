@@ -2002,6 +2002,8 @@ defmodule Kitsulan.Gateway.V1.DirectCall do
     repeated: true,
     type: Kitsulan.Gateway.V1.VoiceState,
     json_name: "voiceStates"
+
+  field :voice_node, 5, type: :fixed64, json_name: "voiceNode"
 end
 
 defmodule Kitsulan.Gateway.V1.DirectCallUpdated do

@@ -39,9 +39,16 @@ defmodule Kitsulan.Direct.Call do
           ringing: %{non_neg_integer() => {reference(), reference()}},
           message_id: non_neg_integer(),
           joined: MapSet.t(non_neg_integer()),
+          voice_node: non_neg_integer(),
+          region_changed_at: integer() | nil,
           sent: map() | nil
         }
-  defstruct ringing: %{}, message_id: 0, joined: MapSet.new(), sent: nil
+  defstruct voice_node: 0,
+            region_changed_at: nil,
+            ringing: %{},
+            message_id: 0,
+            joined: MapSet.new(),
+            sent: nil
 
   @doc """
   Позвонить собеседнику: звонок начинается, если не идёт, канал становится виден собеседнику.
@@ -62,6 +69,48 @@ defmodule Kitsulan.Direct.Call do
 
       {state, events} = refresh(state)
       {:ok, %{}, state, shown ++ written ++ events}
+    end
+  end
+
+  @region_interval 30_000
+
+  @doc "Р419. Выбор общий для всех подключений и живёт только в этом звонке."
+  def set_region(%State{} = state, actor, node_id, latencies) do
+    with {:ok, _} <- participant(state, actor),
+         true <- Enum.any?(Connections.of_user(state, actor), & &1.confirmed) do
+      call = state.call
+      now = System.monotonic_time(:millisecond)
+
+      cond do
+        call.voice_node == node_id ->
+          {:ok, %{}, state, []}
+
+        call.region_changed_at != nil and now - call.region_changed_at < @region_interval ->
+          {:error,
+           Error.new(:rate_limited, "регион звонка недавно изменился",
+             reason: :too_frequent,
+             rate_limit_scope: :channel,
+             rate_limit_scope_id: state.channel_id,
+             retry_after_ms: @region_interval - (now - call.region_changed_at)
+           )}
+
+        length(latencies) > 256 ->
+          {:error, Error.invalid("node_latencies", "слишком много замеров")}
+
+        true ->
+          case Connections.change_region(state, Voice, state.channel_id, node_id, latencies) do
+            {:ok, state} ->
+              call = %{call | voice_node: node_id, region_changed_at: now}
+              {state, events} = refresh(%{state | call: call})
+              {:ok, %{}, state, events}
+
+            {:error, :unavailable} ->
+              {:error, Error.invalid("voice_node", "голосовой узел недоступен")}
+          end
+      end
+    else
+      false -> {:error, Error.new(:permission_denied, "нужно подключиться к звонку")}
+      error -> error
     end
   end
 
@@ -114,7 +163,14 @@ defmodule Kitsulan.Direct.Call do
         call = call || %__MODULE__{}
         call = %{call | joined: MapSet.union(call.joined, MapSet.new(states, & &1.user_id))}
 
+        # После аварийного переезда прежний ручной выбор больше не действует.
+        call =
+          if state.voice.calls[state.channel_id] == call.voice_node,
+            do: call,
+            else: %{call | voice_node: 0}
+
         view = %{
+          voice_node: call.voice_node,
           channel_id: state.channel_id,
           message_id: call.message_id,
           ringing: call.ringing |> Map.keys() |> Enum.sort(),

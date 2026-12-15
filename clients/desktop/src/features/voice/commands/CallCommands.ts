@@ -12,9 +12,8 @@ import Users from '@app/features/user/state/Users';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import CallInitiator from '@app/features/voice/state/CallInitiator';
 import CallState from '@app/features/voice/state/CallState';
-import RtcRegions from '@app/features/voice/state/RtcRegions';
+import {currentVoiceNodes} from '@app/kitsulan/instance/InstanceVoice';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
-import {AUTOMATIC_VOICE_REGION_ID} from '@fluxer/constants/src/ChannelConstants';
 import type {RtcRegionResponse} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
 import {reaction} from 'mobx';
 
@@ -24,12 +23,6 @@ interface CallEligibilityResponse {
 
 interface CallRingRequest {
 	recipients?: Array<string>;
-	latitude?: string;
-	longitude?: string;
-}
-
-interface CallRegionPatch {
-	region: string;
 	latitude?: string;
 	longitude?: string;
 }
@@ -71,13 +64,6 @@ function initiatedRingingRecipients(channelId: string): Array<string> {
 	const initiatedRecipients = CallInitiator.getInitiatedRecipients(channelId);
 	const initiatedSet = initiatedRecipients.length > 0 ? new Set(initiatedRecipients) : null;
 	return initiatedSet ? callRinging.filter((userId) => initiatedSet.has(userId)) : callRinging;
-}
-
-function callRegionPatch(region: string): CallRegionPatch {
-	return {
-		region,
-		...(region === AUTOMATIC_VOICE_REGION_ID ? currentGeoCoordinates() : {}),
-	};
 }
 
 export async function checkCallEligibility(channelId: string): Promise<CallEligibilityResponse> {
@@ -205,12 +191,12 @@ export function ignoreCall(channelId: string): void {
 export async function fetchCallRegions(channelId: string): Promise<Array<RtcRegionResponse>> {
 	const channel = Channels.getChannel(channelId);
 	if (channel?.isPrivate()) {
-		return RtcRegions.getRegions();
+		return currentVoiceNodes().map(({nodeId, name, emoji}) => ({id: nodeId.toString(), name, emoji}));
 	}
 	const response = await http.get<Array<RtcRegionResponse>>(Endpoints.CHANNEL_RTC_REGIONS(channelId));
 	return response.body ?? [];
 }
 
 export async function updateCallRegion(channelId: string, region: string): Promise<void> {
-	await http.patch(Endpoints.CHANNEL_CALL(channelId), {body: callRegionPatch(region)});
+	await http.patch(Endpoints.CHANNEL_CALL(channelId), {body: {region}});
 }

@@ -4,6 +4,9 @@ import {UserSettingsModal} from '@app/features/app/components/dialogs/LoadableSe
 import Channels from '@app/features/channel/state/Channels';
 import {CAMERA_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Keybind from '@app/features/input/state/InputKeybind';
+import {failureRetryAfterSeconds} from '@app/features/platform/utils/ResponseInspection';
+import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
+import {mailText as t} from '@app/kitsulan/auth/Email';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {CheckboxItem, SubMenu as MenuItemSubmenu} from '@app/features/ui/action_menu/ContextMenu';
 import {PRIORITIZE_SPEAKERS_DESCRIPTOR} from '@app/features/ui/action_menu/items/voice_participant_menu_data/shared';
@@ -710,6 +713,13 @@ export const VoiceMoreOptionsMenu: React.FC<VoiceMoreOptionsMenuProps> = observe
 			void CallCommands.updateCallRegion(connectedChannelId, regionId)
 				.catch((error) => {
 					logger.error('Failed to update DM call region from more options menu:', error);
+					const retry = failureRetryAfterSeconds(error);
+					ToastCommands.createToast({
+						type: 'error',
+						children: retry
+							? t(`Повторите смену региона через ${Math.ceil(retry)} с.`, `Try changing region in ${Math.ceil(retry)}s.`)
+							: t('Не удалось сменить регион звонка.', 'Could not change the call region.'),
+					});
 				})
 				.finally(() => {
 					setIsChangingRegion(false);
@@ -720,7 +730,6 @@ export const VoiceMoreOptionsMenu: React.FC<VoiceMoreOptionsMenuProps> = observe
 	return (
 		<>
 			<MenuGroup data-flx="voice.voice-settings-menus.voice-more-options-menu.menu-group">
-				{/* KitsuLAN: у личных звонков регион только «Автоматически» (Р341, Capabilities.callRegions). */}
 				{isDmVoiceCall && KitsulanCapabilities.callRegions && (
 					<MenuItemSubmenu
 						label={i18n._(VOICE_REGION_DESCRIPTOR)}

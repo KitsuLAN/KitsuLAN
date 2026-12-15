@@ -535,6 +535,28 @@ defmodule Kitsulan.Voice.Connections do
     end
   end
 
+  @doc "Р419. Сменить узел всего активного звонка, сохранив подключения и журнал шифрования."
+  def change_region(state, place, channel_id, requested, latencies) do
+    e2ee = place.e2ee?(state, channel_id)
+    current = state.voice.calls[channel_id]
+
+    case Nodes.choose(e2ee, requested, latencies) do
+      nil ->
+        {:error, :unavailable}
+
+      node when requested != 0 and node.id != requested ->
+        {:error, :unavailable}
+
+      node when node.id == current ->
+        {:ok, state}
+
+      node ->
+        calls = Map.put(state.voice.calls, channel_id, node.id)
+        state = put_voice(state, %{state.voice | calls: calls})
+        {:ok, move_call(state, place, channel_id, node)}
+    end
+  end
+
   # Звонок переезжает на другой узел: каждому в канале — новый токен и адрес. Прежний узел их не
   # выгоняет: клиент уходит с него сам, остатки убирает сверка.
   defp move_call(state, place, channel_id, node) do
