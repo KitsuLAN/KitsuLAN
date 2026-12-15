@@ -9,6 +9,7 @@ import ChatSettingsTab from '@app/features/user/components/modals/tabs/ChatSetti
 import DesktopSettingsTab from '@app/features/user/components/modals/tabs/DesktopSettingsTab';
 import KeybindsTab from '@app/features/user/components/modals/tabs/KeybindsTab';
 import LanguageTab from '@app/features/user/components/modals/tabs/LanguageTab';
+import {AuthorizedApplicationsTab} from '@app/kitsulan/applications/OAuth';
 import {ApplicationsTab} from '@app/kitsulan/applications/ApplicationsTab';
 import LinkedAccountsTab from '@app/features/user/components/modals/tabs/LinkedAccountsTab';
 import MyProfileTab from '@app/features/user/components/modals/tabs/MyProfileTab';
@@ -28,6 +29,7 @@ const DESKTOP_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Componen
 	blocked_users: AccountSecurityTab,
 	devices: AccountSecurityTab,
 	applications: ApplicationsTab,
+	authorized_apps: AuthorizedApplicationsTab,
 	linked_accounts: LinkedAccountsTab,
 	appearance: AppearanceTab,
 	themes: ThemesTab,

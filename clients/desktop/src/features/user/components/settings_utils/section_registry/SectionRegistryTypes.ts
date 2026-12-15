@@ -28,6 +28,7 @@ export type UserSettingsTabType =
 	| 'language'
 	| 'keybinds'
 	| 'applications'
+	| 'authorized_apps'
 	| 'linked_accounts'
 	// KitsuLAN: настройки сервера для его администратора (Ш6е, Р249; Ш9а, Р125) и экономия трафика (Р367).
 	| 'kitsulan_storage'

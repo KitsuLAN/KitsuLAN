@@ -408,6 +408,125 @@ defmodule Kitsulan.Identity.V1.DeveloperApplication do
   field :has_token, 4, type: :bool, json_name: "hasToken"
 end
 
+defmodule Kitsulan.Identity.V1.OauthClient do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.OauthClient",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_id, 1, type: :uint64, json_name: "applicationId"
+  field :redirect_uri, 2, type: :string, json_name: "redirectUri"
+  field :confidential, 3, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.OauthGrant do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.OauthGrant",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_id, 1, type: :uint64, json_name: "applicationId"
+  field :name, 2, type: :string
+  field :scope, 3, type: :string
+  field :expires_at, 4, type: :int64, json_name: "expiresAt"
+end
+
+defmodule Kitsulan.Identity.V1.ListOauthApplicationsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListOauthApplicationsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ListOauthApplicationsResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListOauthApplicationsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :clients, 1, repeated: true, type: Kitsulan.Identity.V1.OauthClient
+  field :grants, 2, repeated: true, type: Kitsulan.Identity.V1.OauthGrant
+end
+
+defmodule Kitsulan.Identity.V1.ConfigureOauthClientRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ConfigureOauthClientRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :client, 1, type: Kitsulan.Identity.V1.OauthClient
+  field :disable, 2, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.ConfigureOauthClientResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ConfigureOauthClientResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :client_secret, 1, type: :string, json_name: "clientSecret"
+end
+
+defmodule Kitsulan.Identity.V1.PreviewOauthConsentRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PreviewOauthConsentRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :query, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.PreviewOauthConsentResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.PreviewOauthConsentResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, type: :string
+  field :redirect_uri, 2, type: :string, json_name: "redirectUri"
+  field :scope, 3, type: :string
+  field :username, 4, type: :string
+  field :revision, 5, type: :string
+  field :application_id, 6, type: :uint64, json_name: "applicationId"
+end
+
+defmodule Kitsulan.Identity.V1.DecideOauthConsentRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DecideOauthConsentRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :query, 1, type: :string
+  field :revision, 2, type: :string
+  field :approve, 3, type: :bool
+  field :guilds, 4, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.DecideOauthConsentResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DecideOauthConsentResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :location, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.RevokeOauthGrantRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RevokeOauthGrantRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_id, 1, type: :uint64, json_name: "applicationId"
+end
+
+defmodule Kitsulan.Identity.V1.RevokeOauthGrantResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RevokeOauthGrantResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
 defmodule Kitsulan.Identity.V1.ListDeveloperApplicationsRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.ListDeveloperApplicationsRequest",

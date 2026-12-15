@@ -41366,3 +41366,6 @@ msgstr "{actor} заменил(а) ссылку вебхука {name}"
 #: src/features/user/components/settings_utils/GuildSettingsConstants.ts
 msgid "Bots"
 msgstr "Боты"
+
+msgid "Authorized applications"
+msgstr "Авторизованные приложения"

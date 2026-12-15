@@ -30,6 +30,13 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "InstallGuildBot", V1.InstallGuildBotRequest, V1.InstallGuildBotResponse
   rpc "RemoveGuildBot", V1.RemoveGuildBotRequest, V1.RemoveGuildBotResponse
 
+  alias Kitsulan.OAuth
+  rpc "ListOauthApplications", V1.ListOauthApplicationsRequest, V1.ListOauthApplicationsResponse
+  rpc "ConfigureOauthClient", V1.ConfigureOauthClientRequest, V1.ConfigureOauthClientResponse
+  rpc "PreviewOauthConsent", V1.PreviewOauthConsentRequest, V1.PreviewOauthConsentResponse
+  rpc "DecideOauthConsent", V1.DecideOauthConsentRequest, V1.DecideOauthConsentResponse
+  rpc "RevokeOauthGrant", V1.RevokeOauthGrantRequest, V1.RevokeOauthGrantResponse
+
   rpc "ListDeveloperApplications",
       V1.ListDeveloperApplicationsRequest,
       V1.ListDeveloperApplicationsResponse
@@ -326,6 +333,33 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def remove_guild_bot(request, context) do
     with {:ok, :ok} <- Kitsulan.Bots.guild(context.user.id, :remove, request),
          do: {:ok, %V1.RemoveGuildBotResponse{}}
+  end
+
+  def list_oauth_applications(_, %{user: u}) do
+    {:ok,
+     %V1.ListOauthApplicationsResponse{
+       clients: Enum.map(OAuth.clients(u.id), &struct!(V1.OauthClient, &1)),
+       grants: Enum.map(OAuth.grants(u.id), &struct!(V1.OauthGrant, &1))
+     }}
+  end
+
+  def configure_oauth_client(req, %{user: u}) do
+    with {:ok, secret} <- OAuth.configure(u.id, req),
+         do: {:ok, %V1.ConfigureOauthClientResponse{client_secret: secret}}
+  end
+
+  def preview_oauth_consent(req, %{user: u}) do
+    with {:ok, data} <- OAuth.consent(u, req),
+         do: {:ok, struct!(V1.PreviewOauthConsentResponse, data)}
+  end
+
+  def decide_oauth_consent(req, %{user: u}) do
+    with {:ok, data} <- OAuth.consent(u, req),
+         do: {:ok, struct!(V1.DecideOauthConsentResponse, data)}
+  end
+
+  def revoke_oauth_grant(req, %{user: u}) do
+    with :ok <- OAuth.revoke(u.id, req.application_id), do: {:ok, %V1.RevokeOauthGrantResponse{}}
   end
 
   def list_developer_applications(_, context) do

@@ -3,6 +3,7 @@
 import type {SectionDefinition} from '@app/features/user/components/settings_utils/section_registry/SectionRegistryTypes';
 import {
 	APPLICATIONS_DESCRIPTOR,
+	AUTHORIZED_APPS_DESCRIPTOR,
 	BLOCKED_USERS_DESCRIPTOR,
 	DATE_FORMAT_DESCRIPTOR,
 	DESKTOP_WINDOW_DESCRIPTOR,
@@ -52,6 +53,14 @@ export const generalSettingsSections = [
 		id: 'applications',
 		tabType: 'applications',
 		label: APPLICATIONS_DESCRIPTOR,
+		keywords: [],
+		isAdvanced: false,
+		isVisible: () => KitsulanCapabilities.developerApplications,
+	},
+	{
+		id: 'authorized_apps',
+		tabType: 'authorized_apps',
+		label: AUTHORIZED_APPS_DESCRIPTOR,
 		keywords: [],
 		isAdvanced: false,
 		isVisible: () => KitsulanCapabilities.developerApplications,

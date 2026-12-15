@@ -18,6 +18,7 @@ import {ChatSettingsInlineContent} from '@app/features/user/components/modals/ta
 import DesktopSettingsTab from '@app/features/user/components/modals/tabs/DesktopSettingsTab';
 import KeybindsTab from '@app/features/user/components/modals/tabs/KeybindsTab';
 import LanguageTab from '@app/features/user/components/modals/tabs/LanguageTab';
+import {AuthorizedApplicationsTab} from '@app/kitsulan/applications/OAuth';
 import {ApplicationsTab} from '@app/kitsulan/applications/ApplicationsTab';
 import LinkedAccountsTab from '@app/features/user/components/modals/tabs/LinkedAccountsTab';
 import MyProfileTab from '@app/features/user/components/modals/tabs/MyProfileTab';
@@ -75,6 +76,7 @@ const INLINE_TAB_COMPONENTS: Partial<Record<UserSettingsTabType, React.Component
 	desktop_settings: DesktopSettingsTab,
 	keybinds: KeybindsTab,
 	applications: ApplicationsTab,
+	authorized_apps: AuthorizedApplicationsTab,
 	linked_accounts: LinkedAccountsTab,
 	advanced_settings: AdvancedSettingsInlineContent,
 };
