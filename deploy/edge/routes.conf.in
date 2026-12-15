@@ -13,6 +13,10 @@ location = /gateway {
     proxy_read_timeout 300s;
 }
 
+location = /.well-known/kitsulan {
+    proxy_pass $core;
+}
+
 location = /health {
     proxy_pass $core;
 }

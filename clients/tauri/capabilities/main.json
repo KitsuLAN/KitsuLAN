@@ -5,6 +5,7 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "allow-instance-srv",
     "allow-shortcuts-listen",
     "allow-shortcuts-sync",
     "allow-shortcuts-set-paused",

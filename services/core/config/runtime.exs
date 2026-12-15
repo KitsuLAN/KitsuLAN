@@ -310,3 +310,20 @@ config :kitsulan, :gif_sources,
   klipy: System.get_env("KITSULAN_KLIPY_KEY"),
   giphy: System.get_env("KITSULAN_GIPHY_PUBLIC_KEY"),
   extra: System.get_env("KITSULAN_GIF_SOURCES")
+
+# Р399. Если делегирование не настроено, возвращаем корень текущего origin.
+case System.get_env("KITSULAN_DISCOVERY_URL", "") do
+  "" ->
+    :ok
+
+  address ->
+    case URI.new(address) do
+      {:ok,
+       %URI{scheme: "https", host: host, userinfo: nil, query: nil, fragment: nil, port: port}}
+      when host not in [nil, ""] and port in 1..65535 ->
+        config :kitsulan, discovery_url: String.trim_trailing(address, "/")
+
+      _ ->
+        raise "KITSULAN_DISCOVERY_URL — нужен адрес HTTPS без учётных данных, запроса и фрагмента"
+    end
+end

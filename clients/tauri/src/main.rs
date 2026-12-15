@@ -6,6 +6,7 @@
 //! аккаунтов не внедряются. Сочетания она пересылает окну аккаунта по `kitsulan.shell.v1` (Р272).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod discovery;
 mod passkey;
 mod shortcuts;
 
@@ -139,6 +140,7 @@ fn main() {
         .manage(Engine::new())
         .manage(passkey::Bridge::default())
         .invoke_handler(tauri::generate_handler![
+            discovery::instance_srv,
             shortcuts_listen,
             shortcuts_sync,
             shortcuts_set_paused,

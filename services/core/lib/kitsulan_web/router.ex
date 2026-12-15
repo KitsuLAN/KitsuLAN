@@ -88,6 +88,7 @@ defmodule KitsulanWeb.Router do
   scope "/", KitsulanWeb do
     get "/health", HealthController, :show
     get "/readyz", ReadyController, :show
+    get "/.well-known/kitsulan", DiscoveryController, :show
     get "/.well-known/kitsulan-issuer", IssuerController, :show
   end
 

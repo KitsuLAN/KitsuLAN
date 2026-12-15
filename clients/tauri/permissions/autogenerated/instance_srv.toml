@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-instance-srv"
+description = "Enables the instance_srv command without any pre-configured scope."
+commands.allow = ["instance_srv"]
+
+[[permission]]
+identifier = "deny-instance-srv"
+description = "Denies the instance_srv command without any pre-configured scope."
+commands.deny = ["instance_srv"]

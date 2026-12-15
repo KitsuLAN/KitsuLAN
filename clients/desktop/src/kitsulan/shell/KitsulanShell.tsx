@@ -22,7 +22,7 @@ import {
 	unwrap,
 } from '@app/kitsulan/shell/FrameProtocol';
 import {InstanceChooser} from '@app/kitsulan/shell/InstanceChooser';
-import {AddInstanceForm, InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
+import {InstanceColumn} from '@app/kitsulan/shell/InstanceColumn';
 import styles from '@app/kitsulan/shell/KitsulanShell.module.css';
 import {hasInstance, type Rect, sameRects, ShellFrames, ShellPanes} from '@app/kitsulan/shell/ShellPanes';
 import shellPasskeys from '@app/kitsulan/shell/ShellPasskeys';
@@ -270,17 +270,6 @@ export function KitsulanShell({
 		for (const id of frames.current.keys()) post(id, message);
 	}, [state, listMode]);
 
-	useEffect(() => {
-		if (!adding) return;
-		const close = () => setAdding(false);
-		window.addEventListener('pointerdown', close);
-		window.addEventListener('blur', close);
-		return () => {
-			window.removeEventListener('pointerdown', close);
-			window.removeEventListener('blur', close);
-		};
-	}, [adding]);
-
 	const mentions = state.slots.reduce((sum, slot) => sum + slot.mentions, 0);
 	const active = state.slots.find((slot) => slot.id === state.activeId);
 	// Адрес сервера спрашиваем у места, которое попросило, или у выбранного места без сервера (Р330).
@@ -333,7 +322,7 @@ export function KitsulanShell({
 	const render = (region: string) => {
 		switch (region as ShellRegion) {
 			case 'instances':
-				return <InstanceColumn state={state} slots={slots} onReselect={(id) => post(id, {type: 'open-home'})} />;
+				return <InstanceColumn onAdd={() => setAdding(true)} state={state} slots={slots} onReselect={(id) => post(id, {type: 'open-home'})} />;
 			case 'tabs':
 				return (
 					<TabStrip
@@ -387,16 +376,14 @@ export function KitsulanShell({
 				/>
 			)}
 			{adding && (
-				<div onPointerDown={(event) => event.stopPropagation()}>
-					<AddInstanceForm
-						x={16}
-						y={72}
-						onAdd={(instanceUrl) => {
-							slots.add(instanceUrl);
-							setAdding(false);
-						}}
-					/>
-				</div>
+				<InstanceChooser
+					initial={null}
+					onChoose={(instanceUrl) => {
+						slots.add(instanceUrl);
+						setAdding(false);
+					}}
+					onCancel={() => setAdding(false)}
+				/>
 			)}
 		</div>
 	);
