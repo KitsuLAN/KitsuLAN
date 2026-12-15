@@ -19,6 +19,7 @@
 set -eu
 . /usr/local/bin/common.sh
 require_repository
+lock_data
 password
 
 quick=no
@@ -94,11 +95,21 @@ fi
 mkdir -p "$work"
 find "$work" -mindepth 1 -delete
 
+touch "$hold"
+case "${BACKUP_CLIENT_DIR:-}" in
+  ./web/*)
+    step=manifest
+    revision=${BACKUP_CLIENT_DIR#./web/}
+    printf '%s\n' "$revision" | grep -Eq '^[0-9a-f]{40}$'
+    printf '%s\n' "$revision" >"$work/revision"
+    date -u +%s >"$work/started"
+    (cd /core && sha256sum instance_ed25519 instance_mldsa44 secret_key_base) >"$work/identity.sha256"
+    ;;
+esac
+
 step=pg_dump
 echo "бэкап: Postgres"
 pg_dump --format=custom --file="$work/postgres.dump"
-
-touch "$hold"
 
 step=kitsunebi-index
 echo "бэкап: индекс Kitsunebi"

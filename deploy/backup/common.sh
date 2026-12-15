@@ -10,6 +10,10 @@ password() {
   fi
   file="${RESTIC_PASSWORD_FILE:-/secrets/restic-password}"
   if [ ! -s "$file" ]; then
+    if [ "${1:-}" = required ]; then
+      echo "Восстановление требует сохранённого пароля Restic" >&2
+      exit 2
+    fi
     mkdir -p "$(dirname "$file")"
     umask 077
     head -c 32 /dev/urandom | base64 > "$file"
@@ -95,4 +99,10 @@ kitsunebi_remote() {
     RCLONE_CONFIG_KITSUNEBI_NO_CHECK_BUCKET=true
   prefix=$(printf '%s' "${KITSUNEBI_S3_PREFIX:-}" | sed 's#^/*##; s#/*$##')
   kitsunebi_shards="kitsunebi:$KITSUNEBI_S3_BUCKET/${prefix:+$prefix/}shards"
+}
+
+# Общая блокировка для расписания, ручного запуска, А3 и восстановления.
+lock_data() {
+  exec 9>/kitsunebi/.backup.lock
+  flock -n 9 || { echo "Уже выполняется копирование или восстановление" >&2; exit 1; }
 }

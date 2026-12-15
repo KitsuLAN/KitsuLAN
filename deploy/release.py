@@ -121,8 +121,12 @@ def stop(items):
 
 def volumes(items):
     result = {}
-    for item in items.values():
+    for service, item in items.items():
         for mount in item["Mounts"]:
+            # У старого backup образ postgres:18 объявлял пустой анонимный
+            # том. Настоящая база находится у отдельного сервиса postgres.
+            if service == "backup" and mount["Destination"] == "/var/lib/postgresql":
+                continue
             if mount["Type"] == "volume":
                 result[mount["Name"]] = None
     for volume in json.loads(docker("volume", "inspect", *result, capture=True)):

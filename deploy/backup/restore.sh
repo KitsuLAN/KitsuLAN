@@ -10,7 +10,6 @@
 set -eu
 . /usr/local/bin/common.sh
 require_repository
-password
 
 snapshot=latest
 confirmed=no
@@ -26,11 +25,26 @@ if [ "$confirmed" != yes ]; then
   exit 2
 fi
 
+password required
+lock_data
 target=/restore
 mkdir -p "$target"
 find "$target" -mindepth 1 -delete
 echo "восстановление: снимок $snapshot"
-restic restore "$snapshot" --target "$target"
+restic restore "$snapshot" --verify --target "$target"
+test -d "$target/core"
+test -s "$target/work/postgres.dump"
+test -d "$target/kitsunebi/shards"
+test -s "$target/work/kitsunebi-index.sqlite3"
+test "$(sqlite3 -readonly "$target/work/kitsunebi-index.sqlite3" 'PRAGMA integrity_check')" = ok
+pg_restore --list "$target/work/postgres.dump" >/dev/null
+if [ -n "${RECOVERY_REVISION:-}" ]; then
+  test "$(cat "$target/work/revision")" = "$RECOVERY_REVISION" || {
+    echo "Ревизия снимка не совпадает с установленной" >&2
+    exit 1
+  }
+  (cd "$target/core" && sha256sum -c "$target/work/identity.sha256")
+fi
 
 echo "восстановление: ключ и данные ядра"
 find /core -mindepth 1 -delete
@@ -48,8 +62,16 @@ chown -R "$(stat -c %u:%g /kitsunebi)" /kitsunebi/shards /kitsunebi/index.sqlite
 
 echo "восстановление: Postgres"
 restore_list "$target/work/postgres.dump" "$target/work/postgres.list"
-pg_restore --clean --if-exists --no-owner --use-list="$target/work/postgres.list" \
+pg_restore --exit-on-error --clean --if-exists --no-owner --use-list="$target/work/postgres.list" \
   --dbname="${PGDATABASE:-kitsulan}" "$target/work/postgres.dump"
 
+if [ -n "${RECOVERY_REVISION:-}" ]; then
+  (cd /core && sha256sum -c "$target/work/identity.sha256")
+  users=$(psql -XAt -c 'SELECT count(*) FROM users')
+  test "$users" -gt 0
+  echo "Восстановлено пользователей — $users"
+fi
 find "$target" -mindepth 1 -delete
-echo "восстановление: готово — запустите сервер: docker compose up -d"
+if [ -z "${RECOVERY_REVISION:-}" ]; then
+  echo "восстановление: готово — запустите сервер: docker compose up -d"
+fi
