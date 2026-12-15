@@ -22,7 +22,7 @@ export function getAvailableTabs(i18n: I18n, channelId: string): Array<ChannelSe
 	if (channel.type === ChannelTypes.GUILD_CATEGORY) {
 		filteredTabs = filteredTabs.filter((tab) => tab.type === 'overview' || tab.type === 'permissions');
 	}
-	if (channel.type === ChannelTypes.GUILD_LINK) {
+	if (channel.type !== ChannelTypes.GUILD_TEXT && channel.type !== ChannelTypes.GUILD_ANNOUNCEMENT) {
 		filteredTabs = filteredTabs.filter((tab) => tab.type !== 'webhooks');
 	}
 	const permissionContext = {channelId: channel.id, guildId: channel.guildId};

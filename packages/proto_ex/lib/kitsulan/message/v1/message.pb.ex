@@ -175,6 +175,8 @@ defmodule Kitsulan.Message.V1.Message do
   field :thread, 26, type: Kitsulan.Thread.V1.Thread
   field :thread_notice, 27, type: Kitsulan.Message.V1.ThreadNotice, json_name: "threadNotice"
   field :thread_roles_capped, 28, type: :bool, json_name: "threadRolesCapped"
+  field :webhook_id, 29, type: :fixed64, json_name: "webhookId"
+  field :webhook_name, 30, type: :string, json_name: "webhookName"
 end
 
 defmodule Kitsulan.Message.V1.ThreadNotice do

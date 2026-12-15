@@ -581,6 +581,8 @@ defmodule KitsulanWeb.Rpc.Proto do
           else: Enum.map(message.torrents, &tracked_torrent(&1, message.attachments))
         ),
       published: message.published_at != nil,
+      webhook_id: get_in(message.webhook, ["id"]) || 0,
+      webhook_name: get_in(message.webhook, ["name"]) || "",
       crosspost: crosspost_info(message.crosspost),
       follow: follow_info(message),
       thread: thread_summary(message.id, message.thread),

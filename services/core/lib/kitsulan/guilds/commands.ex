@@ -581,6 +581,7 @@ defmodule Kitsulan.Guilds.Commands do
 
         # Подписки на канал и подписки самого канала (Р359).
         Kitsulan.News.drop_channel!(channel.id)
+        Repo.delete_all(from h in "incoming_webhooks", where: h.channel_id == ^channel.id)
       end)
 
       channels =

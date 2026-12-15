@@ -83,6 +83,8 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {Stickers, :update} => :sticker_update,
     {Stickers, :delete} => :sticker_delete,
     # Подписки на новостные каналы (Р359)
+    {Kitsulan.Webhooks, :change} => :webhook,
+    {Kitsulan.Webhooks, :deliver} => :none,
     {NewsCommands, :follow} => :follow_create,
     {NewsCommands, :unfollow} => :follow_delete,
     {NewsCommands, :publish} => :none,
@@ -417,6 +419,21 @@ defmodule Kitsulan.Guilds.AuditTrail do
   defp entries(:sticker_delete, %{args: [actor, id]} = ctx),
     do:
       expression_delete("sticker.delete", "sticker", actor, ctx.old.stickers[id], @sticker_fields)
+
+  defp entries(:webhook, %{args: [_, _, :list | _]}), do: []
+
+  defp entries(:webhook, %{args: [actor, channel, op | _], reply: hook}) do
+    [
+      {rpc(actor),
+       %{
+         kind: "webhook.#{op}",
+         target_kind: "webhook",
+         target_id: hook.id,
+         target_name: hook.name,
+         options: %{"channel_id" => channel}
+       }}
+    ]
+  end
 
   defp entries(:follow_create, %{args: [actor, channel_id, source], reply: %{id: id}}) do
     [

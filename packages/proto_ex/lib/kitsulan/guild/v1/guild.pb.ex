@@ -198,6 +198,7 @@ defmodule Kitsulan.Guild.V1.AuditAction do
   field :AUDIT_ACTION_INVITE_CREATE, 40
   field :AUDIT_ACTION_INVITE_DELETE, 42
   field :AUDIT_ACTION_WEBHOOK_CREATE, 50
+  field :AUDIT_ACTION_WEBHOOK_UPDATE, 51
   field :AUDIT_ACTION_WEBHOOK_DELETE, 52
   field :AUDIT_ACTION_EMOJI_CREATE, 60
   field :AUDIT_ACTION_EMOJI_UPDATE, 61
@@ -2226,4 +2227,110 @@ defmodule Kitsulan.Guild.V1.LeaveGuildResponse do
     syntax: :proto3
 
   field :applied, 1, type: :bool
+end
+
+defmodule Kitsulan.Guild.V1.IncomingWebhook do
+  @moduledoc """
+  Р408. Секрет приходит только при создании и замене.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.IncomingWebhook",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :webhook_id, 1, type: :fixed64, json_name: "webhookId"
+  field :name, 2, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.ListIncomingWebhooksRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListIncomingWebhooksRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Guild.V1.ListIncomingWebhooksResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.ListIncomingWebhooksResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :webhooks, 1, repeated: true, type: Kitsulan.Guild.V1.IncomingWebhook
+end
+
+defmodule Kitsulan.Guild.V1.CreateIncomingWebhookRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CreateIncomingWebhookRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :name, 2, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.CreateIncomingWebhookResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.CreateIncomingWebhookResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :webhook, 1, type: Kitsulan.Guild.V1.IncomingWebhook
+  field :token, 2, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.RenameIncomingWebhookRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.RenameIncomingWebhookRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :webhook_id, 2, type: :fixed64, json_name: "webhookId"
+  field :name, 3, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.RenameIncomingWebhookResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.RenameIncomingWebhookResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Guild.V1.RotateIncomingWebhookRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.RotateIncomingWebhookRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :webhook_id, 2, type: :fixed64, json_name: "webhookId"
+end
+
+defmodule Kitsulan.Guild.V1.RotateIncomingWebhookResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.RotateIncomingWebhookResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :token, 1, type: :string
+end
+
+defmodule Kitsulan.Guild.V1.DeleteIncomingWebhookRequest do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeleteIncomingWebhookRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :webhook_id, 2, type: :fixed64, json_name: "webhookId"
+end
+
+defmodule Kitsulan.Guild.V1.DeleteIncomingWebhookResponse do
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.DeleteIncomingWebhookResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end
