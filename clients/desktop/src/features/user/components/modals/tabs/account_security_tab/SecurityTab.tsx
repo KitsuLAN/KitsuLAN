@@ -35,6 +35,7 @@ import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredenti
 import {getAccountGatePresentation} from '@app/features/user/utils/AccountGatePresentation';
 import {canPerform} from '@app/features/user/utils/AccountGates';
 import * as DateUtils from '@app/features/user/utils/DateFormatting';
+import {SsoCard} from '@app/kitsulan/auth/SsoCard';
 import {EmailCard} from '@app/kitsulan/auth/EmailCard';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {pushApiErrorModal} from '@app/lib/forms';
@@ -311,6 +312,7 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 		return (
 			<>
 				<EmailCard mfa={hasTotpMfa} />
+				<SsoCard mfa={hasTotpMfa} />
 				{/* KitsuLAN: второй фактор — код из приложения (Ш5.5а); passkey — позже (Р29). */}
 				{KitsulanCapabilities.totp && (
 				<AccountSecurityCard

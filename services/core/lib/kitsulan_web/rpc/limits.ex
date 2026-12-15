@@ -16,6 +16,8 @@ defmodule KitsulanWeb.Rpc.Limits do
   # {попыток, окно} на адрес и на имя пользователя.
   @rules %{
     login: {20, 10},
+    sso_start: {12, nil},
+    sso_finish: {25, 10},
     email_target: {nil, 2},
     email_send: {5, 2},
     email_confirm: {12, 5},
@@ -115,7 +117,7 @@ defmodule KitsulanWeb.Rpc.Limits do
 
   # Защитные пределы — подбор пароля, кодов и секретов (Р343): одно окно на весь кластер ядра, иначе
   # на N узлах попыток было бы в N раз больше. Остальные — на узле.
-  @shared ~w(email_target email_send email_confirm login second_factor recover setup change_password regenerate_codes totp
+  @shared ~w(sso_start sso_finish email_target email_send email_confirm login second_factor recover setup change_password regenerate_codes totp
              transfer_ownership passkey_login handoff_code passkey_relay_code)a
 
   @doc "`:ok` или ошибка RATE_LIMITED с `retry_after_ms`."

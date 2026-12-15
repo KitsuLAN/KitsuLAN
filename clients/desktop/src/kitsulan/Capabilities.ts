@@ -85,7 +85,7 @@ export const KitsulanCapabilities = {
 	guildMfaRequirement: true,
 	/** Публичные поля email Fluxer выключены. Закрытая почта Р401 доступна через GetInstanceInfo.email_enabled. */
 	email: false,
-	/** Вход через внешнего провайдера (SSO). */
+	/** SSO Fluxer выключен. Для OIDC KitsuLAN использует connection_providers.login_enabled (Р402). */
 	sso: false,
 	/** Выгрузка своих данных (4.3). */
 	dataExport: false,

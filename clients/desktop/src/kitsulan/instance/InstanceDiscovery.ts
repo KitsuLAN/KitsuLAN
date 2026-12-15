@@ -5,6 +5,7 @@ import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {rememberInstanceFiles} from '@app/kitsulan/instance/InstanceFiles';
 import {rememberInstancePasskeys} from '@app/kitsulan/instance/InstancePasskeys';
 import {rememberExternalShortLinks} from '@app/kitsulan/instance/InstanceShortLinks';
+import {rememberSso} from '@app/kitsulan/instance/InstanceSso';
 import {rememberInstanceVoice} from '@app/kitsulan/instance/InstanceVoice';
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {
@@ -42,6 +43,7 @@ export async function discoverKitsulanInstance(
 	rememberInstanceFiles(base, info.filesUrl, Number(info.limits?.largeAttachmentBytes ?? 0n), info.publicFiles);
 	rememberInstanceVoice(base, info.limits?.maxVoiceBitrate ?? 0, info.voiceNodes);
 	rememberEmail(base, info.emailEnabled);
+	rememberSso(base, info.connectionProviders ?? []);
 	rememberInstancePasskeys(base, info.instance?.passkeys ?? false);
 	rememberExternalShortLinks(base, info.externalShortLinks);
 	return {url: base, info, document: parseInstanceDiscoveryDocument(fluxerDocument(base, info))};
@@ -75,7 +77,7 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	};
 }
 
-// Чего у KitsuLAN нет или ещё нет (почта, капча, SSO, push, премиум), — выключено. Голос — если у
+// Чего у KitsuLAN нет или ещё нет (капча, SSO Fluxer, push, премиум), — выключено. Голос — если у
 // инстанса есть LiveKit (Ш7).
 function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<string, unknown> {
 	const gateway = `${base.replace(/^http/, 'ws')}/gateway`;

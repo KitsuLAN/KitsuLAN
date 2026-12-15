@@ -34,6 +34,8 @@ defmodule Kitsulan.Identity.OAuth do
     true = id not in ["domain", "bluesky"] and Regex.match?(~r/\A[a-z][a-z0-9_-]{0,47}\z/, id)
     true = Enum.all?(~w(name client_id client_secret), &(is_binary(p[&1]) and p[&1] != ""))
     oidc = p["issuer"] != nil
+    login = Map.get(p, "login", false)
+    true = is_boolean(login) and (not login or oidc)
     scope = Map.get(p, "scope", if(oidc, do: "openid profile", else: ""))
     true = "openid" in String.split(scope) == oidc
     profile = if p["profile"], do: String.trim_trailing(https!(p["profile"]), "/") <> "/"
@@ -42,6 +44,7 @@ defmodule Kitsulan.Identity.OAuth do
 
     %{
       id: id,
+      login: login,
       name: p["name"],
       origin: origin,
       client: p["client_id"],
@@ -60,13 +63,23 @@ defmodule Kitsulan.Identity.OAuth do
   end
 
   def find(id), do: Enum.find(providers(), &(&1.id == id))
+
+  # Вход привязан к этой конфигурации, даже если администратор повторно использовал id.
+  def provider_key(p) do
+    Kitsulan.Secret.hash(
+      :erlang.term_to_binary(
+        {p.id, p.issuer, p.client, p.authorize, p.token, p.userinfo, p.jwks, p.subject}
+      )
+    )
+  end
+
   defp random, do: Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
   defp redirect(p), do: p.origin <> "/connections/oauth/callback/" <> p.id
 
   def start(uid, id) do
     with p when not is_nil(p) <- find(id),
          {:ok, key} <- Connections.begin_oauth(uid) do
-      ticket = Token.encrypt(Endpoint, "oauth-start", {uid, key, id})
+      ticket = Token.encrypt(Endpoint, "oauth-start", {:link, uid, key, id, provider_key(p)})
       {:ok, p.origin <> "/connections/oauth/start?ticket=" <> ticket}
     else
       nil -> {:error, Kitsulan.Error.invalid("provider_id", "провайдер недоступен")}
@@ -75,10 +88,17 @@ defmodule Kitsulan.Identity.OAuth do
   end
 
   def authorize(ticket) do
-    with {:ok, {uid, key, id}} <- Token.decrypt(Endpoint, "oauth-start", ticket, max_age: 600),
-         true <- Connections.oauth_active?(uid, key),
-         p when not is_nil(p) <- find(id) do
-      flow = %{uid: uid, key: key, id: id, verifier: random(), state: random(), nonce: random()}
+    with {:ok, intent} <- Token.decrypt(Endpoint, "oauth-start", ticket, max_age: 600),
+         {:ok, p, context} <- resolve(intent) do
+      flow =
+        Map.merge(context, %{
+          id: p.id,
+          intent: intent,
+          verifier: random(),
+          state: random(),
+          nonce: random()
+        })
+
       challenge = Base.url_encode64(:crypto.hash(:sha256, flow.verifier), padding: false)
 
       query = %{
@@ -96,10 +116,36 @@ defmodule Kitsulan.Identity.OAuth do
     end
   end
 
-  def exchange(%{id: id, state: state} = flow, id, %{"state" => state, "code" => code} = params)
-      when is_binary(code) and byte_size(code) in 1..4096 do
+  defp resolve({:link, uid, key, id, stamp}) do
     with p when not is_nil(p) <- find(id),
-         true <- Connections.oauth_active?(flow.uid, flow.key),
+         true <- provider_key(p) == stamp and Connections.oauth_active?(uid, key) do
+      {:ok, p, %{uid: uid, key: key}}
+    end
+  end
+
+  defp resolve({:login, id, stamp, hash, expires}) do
+    with %{login: true} = p <- find(id),
+         true <- provider_key(p) == stamp and expires > System.system_time(:second) do
+      {:ok, p, %{login: true, hash: hash, expires: expires}}
+    end
+  end
+
+  defp resolve(_), do: :error
+
+  def login_ticket(p, hash) do
+    intent = {:login, p.id, provider_key(p), hash, System.system_time(:second) + 300}
+
+    p.origin <>
+      "/connections/oauth/start?ticket=" <> Token.encrypt(Endpoint, "oauth-start", intent)
+  end
+
+  def exchange(
+        %{id: id, state: state, intent: intent} = flow,
+        id,
+        %{"state" => state, "code" => code} = params
+      )
+      when is_binary(code) and byte_size(code) in 1..4096 do
+    with {:ok, p, _} <- resolve(intent),
          true <-
            not Map.has_key?(params, "error") and Map.get(params, "iss", p.issuer) == p.issuer,
          {:ok, %{"access_token" => access} = tokens} when is_binary(access) and access != "" <-
@@ -116,7 +162,14 @@ defmodule Kitsulan.Identity.OAuth do
           do: p.profile <> URI.encode(name, &URI.char_unreserved?/1),
           else: ""
 
-      {:ok, %{provider: id, subject: to_string(sub), name: name, url: url}}
+      {:ok,
+       %{
+         provider: id,
+         subject: to_string(sub),
+         name: name,
+         url: url,
+         provider_key: provider_key(p)
+       }}
     else
       _ -> :error
     end

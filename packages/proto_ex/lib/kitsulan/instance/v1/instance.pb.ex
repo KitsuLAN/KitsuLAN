@@ -266,6 +266,7 @@ defmodule Kitsulan.Instance.V1.ConnectionProvider do
 
   field :id, 1, type: :string
   field :name, 2, type: :string
+  field :login_enabled, 3, type: :bool, json_name: "loginEnabled"
 end
 
 defmodule Kitsulan.Instance.V1.VoiceNode do

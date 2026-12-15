@@ -195,6 +195,11 @@ service IdentityService {
   // Выключить: код из приложения или свой код восстановления (П10).
   rpc DisableTotp(DisableTotpRequest) returns (DisableTotpResponse);
   // Подтверждение владения доменом для профиля, без права входа.
+  // Р402. Секрет остаётся у начавшего вход клиента, код возвращается через браузер.
+  rpc BeginSsoLogin(BeginSsoLoginRequest) returns (BeginSsoLoginResponse);
+  rpc FinishSsoLogin(FinishSsoLoginRequest) returns (FinishSsoLoginResponse);
+  rpc ListSsoConnections(ListSsoConnectionsRequest) returns (ListSsoConnectionsResponse);
+  rpc SetSsoLogin(SetSsoLoginRequest) returns (SetSsoLoginResponse);
   rpc BeginOAuthConnection(BeginOAuthConnectionRequest) returns (BeginOAuthConnectionResponse);
   rpc BeginDomainConnection(BeginDomainConnectionRequest) returns (BeginDomainConnectionResponse);
   rpc VerifyDomainConnection(VerifyDomainConnectionRequest) returns (VerifyDomainConnectionResponse);
@@ -999,6 +1004,46 @@ message ReorderConnectionsRequest {
 }
 message ReorderConnectionsResponse {}
 
+message BeginSsoLoginRequest {
+  string provider_id = 1;
+}
+message BeginSsoLoginResponse {
+  string authorize_url = 1;
+  string secret = 2;
+}
+message FinishSsoLoginRequest {
+  string secret = 1;
+  string code = 2;
+  string device_name = 3;
+  kitsulan.common.v1.ClientInfo client = 4;
+  string email_code = 5;
+  string totp = 6;
+}
+message FinishSsoLoginResponse {
+  User user = 1;
+  Session session = 2;
+  bool email_code_required = 3;
+  bool totp_required = 4;
+}
+message ListSsoConnectionsRequest {}
+message ListSsoConnectionsResponse {
+  repeated SsoConnection connections = 1;
+}
+// Только для владельца. Адрес почты и subject провайдера не передаются.
+message SsoConnection {
+  fixed64 id = 1;
+  string provider_id = 2;
+  string name = 3;
+  bool enabled = 4;
+  bool available = 5;
+}
+message SetSsoLoginRequest {
+  fixed64 id = 1;
+  bool enabled = 2;
+  string password = 3;
+  string totp = 4;
+}
+message SetSsoLoginResponse {}
 message BeginOAuthConnectionRequest {
   string provider_id = 1;
 }

@@ -1,6 +1,6 @@
 defmodule KitsulanWeb.OAuthController do
   use KitsulanWeb, :controller
-  alias Kitsulan.Identity.{Connections, OAuth, User}
+  alias Kitsulan.Identity.{Connections, OAuth, Sso, User}
   alias Kitsulan.Repo
   @cookie "__Host-kitsulan-link"
   @opts [secure: true, http_only: true, same_site: "Lax", path: "/", max_age: 600, encrypt: true]
@@ -19,8 +19,40 @@ defmodule KitsulanWeb.OAuthController do
 
   def callback(conn, params) do
     with {:start, flow} <- cookie(conn),
-         {:ok, account} <- OAuth.exchange(flow, conn.path_params["provider"], params),
-         %User{username: username} <- Repo.get(User, flow.uid),
+         {:ok, account} <- OAuth.exchange(flow, conn.path_params["provider"], params) do
+      complete(conn, flow, account)
+    else
+      _ -> failed(conn)
+    end
+  end
+
+  defp complete(conn, %{login: true} = flow, account) do
+    case Sso.issue(flow, account) do
+      {:ok, code} ->
+        conn
+        |> clear()
+        |> html("""
+        <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Вход в KitsuLAN</title>
+        <h1>Вход в KitsuLAN</h1>
+        <p>Внешний аккаунт — <strong>#{escape(account.name)}</strong></p>
+        <p>Введите код только в том окне KitsuLAN, где начали вход. Никому его не сообщайте.</p>
+        <h2><code>#{code}</code></h2>
+        <p>Код действует 5 минут с начала входа. Если вы не запрашивали вход, закройте страницу.</p></html>
+        """)
+
+      _ ->
+        conn
+        |> clear()
+        |> put_status(400)
+        |> text(
+          "Вход не подтверждён. Проверьте разрешение в настройках безопасности KitsuLAN и начните заново."
+        )
+    end
+  end
+
+  defp complete(conn, flow, account) do
+    with %User{username: username} <- Repo.get(User, flow.uid),
          %{name: service} <- OAuth.find(account.provider) do
       csrf = Base.url_encode64(:crypto.strong_rand_bytes(24), padding: false)
 
@@ -45,7 +77,8 @@ defmodule KitsulanWeb.OAuthController do
   def confirm(conn, _) do
     with {:confirm, uid, key, account, csrf} <- cookie(conn),
          %{"csrf" => ^csrf} <- conn.body_params,
-         %{id: _} <- OAuth.find(account.provider),
+         %{id: _} = provider <- OAuth.find(account.provider),
+         true <- account[:provider_key] == OAuth.provider_key(provider),
          {:ok, :ok} <- Connections.finish_oauth(uid, key, account) do
       conn |> clear() |> text("Аккаунты связаны. Можно вернуться в KitsuLAN.")
     else
@@ -61,9 +94,7 @@ defmodule KitsulanWeb.OAuthController do
       conn
       |> clear()
       |> put_status(400)
-      |> text(
-        "Не удалось связать аккаунты. Проверьте прежние привязки и начните заново в KitsuLAN."
-      )
+      |> text("Не удалось подтвердить аккаунт. Начните заново в KitsuLAN.")
 
   defp escape(s), do: s |> Phoenix.HTML.html_escape() |> Phoenix.HTML.safe_to_string()
 end

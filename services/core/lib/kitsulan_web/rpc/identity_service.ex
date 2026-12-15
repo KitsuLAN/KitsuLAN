@@ -5,7 +5,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   alias Kitsulan.{Error, Files, Guilds, Identity, Instance, Profiles, Registration}
   alias Kitsulan.Identity.{Connections, Handoff, PasskeyRelays, Passkeys, SecondFactor, Username}
-  alias Kitsulan.Identity.Email
+  alias Kitsulan.Identity.{Email, Sso}
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
@@ -31,6 +31,10 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   rpc "EnableTotp", V1.EnableTotpRequest, V1.EnableTotpResponse
   rpc "DisableTotp", V1.DisableTotpRequest, V1.DisableTotpResponse
+  rpc "BeginSsoLogin", V1.BeginSsoLoginRequest, V1.BeginSsoLoginResponse, auth: :none
+  rpc "FinishSsoLogin", V1.FinishSsoLoginRequest, V1.FinishSsoLoginResponse, auth: :none
+  rpc "ListSsoConnections", V1.ListSsoConnectionsRequest, V1.ListSsoConnectionsResponse
+  rpc "SetSsoLogin", V1.SetSsoLoginRequest, V1.SetSsoLoginResponse
   rpc "BeginOAuthConnection", V1.BeginOAuthConnectionRequest, V1.BeginOAuthConnectionResponse
   rpc "BeginDomainConnection", V1.BeginDomainConnectionRequest, V1.BeginDomainConnectionResponse
 
@@ -276,6 +280,39 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     with {:ok, user} <- Profiles.update(context.user, attrs) do
       {:ok,
        %V1.UpdateProfileResponse{user: Proto.user(user), about: Proto.own_profile_about(user)}}
+    end
+  end
+
+  def list_sso_connections(_, ctx) do
+    rows = Enum.map(Sso.list(ctx.user.id), &struct!(V1.SsoConnection, &1))
+    {:ok, %V1.ListSsoConnectionsResponse{connections: rows}}
+  end
+
+  def set_sso_login(r, ctx) do
+    with :ok <- Limits.check(:change_password, ctx.remote_ip, to_string(ctx.user.id)),
+         {:ok, :ok} <- Sso.set(ctx.user.id, r),
+         do: {:ok, %V1.SetSsoLoginResponse{}}
+  end
+
+  def begin_sso_login(r, ctx) do
+    with :ok <- Limits.check(:sso_start, ctx.remote_ip),
+         {:ok, attrs} <- Sso.start(r.provider_id),
+         do: {:ok, struct!(V1.BeginSsoLoginResponse, attrs)}
+  end
+
+  def finish_sso_login(r, ctx) do
+    device = Proto.device_attrs(r.device_name, r.client, ctx.remote_ip)
+
+    with :ok <- Limits.check(:sso_finish, ctx.remote_ip, Kitsulan.Secret.hash(r.secret)),
+         {:ok, result} <- Sso.finish(r, device) do
+      case result do
+        %{session: session, user: user} ->
+          {:ok,
+           %V1.FinishSsoLoginResponse{session: Proto.session(session), user: Proto.user(user)}}
+
+        step ->
+          {:ok, struct!(V1.FinishSsoLoginResponse, step)}
+      end
     end
   end
 

@@ -68,6 +68,7 @@ defmodule Kitsulan.Janitor do
       # Сообщества отсутствующих и отключённых владельцев — наследникам (Р288).
       guilds_inherited: Kitsulan.Guilds.Heirs.sweep(),
       # Просьбы войти с другого устройства после срока (Ш5.5).
+      sso: Kitsulan.Identity.Sso.sweep(),
       email: Kitsulan.Identity.Email.sweep(),
       login_handoffs: Kitsulan.Identity.Handoff.sweep(),
       # …и вызовы ключей (Ш5.5), и просьбы ответа ключа через ядро (Р334).

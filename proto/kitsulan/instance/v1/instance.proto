@@ -260,6 +260,7 @@ message GetInstanceInfoResponse {
 message ConnectionProvider {
   string id = 1;
   string name = 2;
+  bool login_enabled = 3;
 }
 
 // Голосовой узел (Р341): LiveKit, на котором идут звонки. Звонок целиком живёт
