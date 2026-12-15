@@ -240,6 +240,13 @@ defmodule Kitsulan.Instance do
           else:
             {:halt, {:error, Error.invalid("change_log_days", "срок журнала: от 1 до 365 дней")}}
 
+      {:allow_user_applications, value}, {:ok, changes} ->
+        if is_boolean(value),
+          do: {:cont, {:ok, [{:allow_user_applications, value} | changes]}},
+          else:
+            {:halt,
+             {:error, Error.invalid("allow_user_applications", "Ожидается логическое значение")}}
+
       {:registration_mode, mode}, {:ok, changes} ->
         if mode in Settings.registration_modes(),
           do: {:cont, {:ok, [registration_mode: mode] ++ changes}},

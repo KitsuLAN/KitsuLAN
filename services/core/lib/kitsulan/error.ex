@@ -172,6 +172,7 @@ defmodule Kitsulan.Error do
     # Журнал зашифрованного звонка (Р368)
     :voice_connection_replaced,
     :entrance_sound_limit,
+    :application_limit,
     :shared_theme_limit,
     :saved_media_limit
   ]

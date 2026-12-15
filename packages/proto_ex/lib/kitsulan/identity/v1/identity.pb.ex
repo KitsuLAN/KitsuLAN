@@ -254,6 +254,92 @@ defmodule Kitsulan.Identity.V1.Account do
   field :passkey_mfa, 8, type: :bool, json_name: "passkeyMfa"
 end
 
+defmodule Kitsulan.Identity.V1.DeveloperApplication do
+  @moduledoc """
+  Вход, восстановление, профиль и устройства. Команды — по HTTP
+  (docs/contracts/transport.md).
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DeveloperApplication",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_id, 1, type: :fixed64, json_name: "applicationId"
+  field :name, 2, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.ListDeveloperApplicationsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListDeveloperApplicationsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ListDeveloperApplicationsResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListDeveloperApplicationsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :applications, 1, repeated: true, type: Kitsulan.Identity.V1.DeveloperApplication
+  field :can_create, 2, type: :bool, json_name: "canCreate"
+  field :limit, 3, type: :uint32
+end
+
+defmodule Kitsulan.Identity.V1.CreateDeveloperApplicationRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.CreateDeveloperApplicationRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.CreateDeveloperApplicationResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.CreateDeveloperApplicationResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application, 1, type: Kitsulan.Identity.V1.DeveloperApplication
+end
+
+defmodule Kitsulan.Identity.V1.RenameDeveloperApplicationRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RenameDeveloperApplicationRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_id, 1, type: :fixed64, json_name: "applicationId"
+  field :name, 2, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.RenameDeveloperApplicationResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RenameDeveloperApplicationResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application, 1, type: Kitsulan.Identity.V1.DeveloperApplication
+end
+
+defmodule Kitsulan.Identity.V1.DeleteDeveloperApplicationRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DeleteDeveloperApplicationRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_id, 1, type: :fixed64, json_name: "applicationId"
+end
+
+defmodule Kitsulan.Identity.V1.DeleteDeveloperApplicationResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DeleteDeveloperApplicationResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
 defmodule Kitsulan.Identity.V1.RegisterRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.RegisterRequest",

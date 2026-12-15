@@ -33,6 +33,7 @@ const USER_SETTINGS_TAB_TYPES = new Set<UserSettingsTabType>([
 	'client_developer_settings',
 	'language',
 	'keybinds',
+	'applications',
 	'linked_accounts',
 ]);
 const SAFE_SETTINGS_PARAM_REGEX = /^[A-Za-z0-9_-]+$/;

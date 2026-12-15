@@ -23,6 +23,23 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "LoginSecondFactor", V1.LoginSecondFactorRequest, V1.LoginSecondFactorResponse, auth: :none
   rpc "RecoverWithCode", V1.RecoverWithCodeRequest, V1.RecoverWithCodeResponse, auth: :none
   rpc "Logout", V1.LogoutRequest, V1.LogoutResponse
+
+  rpc "ListDeveloperApplications",
+      V1.ListDeveloperApplicationsRequest,
+      V1.ListDeveloperApplicationsResponse
+
+  rpc "CreateDeveloperApplication",
+      V1.CreateDeveloperApplicationRequest,
+      V1.CreateDeveloperApplicationResponse
+
+  rpc "RenameDeveloperApplication",
+      V1.RenameDeveloperApplicationRequest,
+      V1.RenameDeveloperApplicationResponse
+
+  rpc "DeleteDeveloperApplication",
+      V1.DeleteDeveloperApplicationRequest,
+      V1.DeleteDeveloperApplicationResponse
+
   rpc "GetAccount", V1.GetAccountRequest, V1.GetAccountResponse
 
   rpc "RegenerateRecoveryCodes",
@@ -264,6 +281,43 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     :ok = Identity.logout(context.device)
     {:ok, %V1.LogoutResponse{}}
   end
+
+  def list_developer_applications(_, context) do
+    data = Kitsulan.DeveloperApplications.list(context.user)
+
+    {:ok,
+     %V1.ListDeveloperApplicationsResponse{
+       applications: Enum.map(data.items, &application/1),
+       can_create: data.allowed and length(data.items) < data.limit,
+       limit: data.limit
+     }}
+  end
+
+  def create_developer_application(request, context) do
+    with {:ok, app} <- Kitsulan.DeveloperApplications.create(context.user.id, request.name) do
+      {:ok, %V1.CreateDeveloperApplicationResponse{application: application(app)}}
+    end
+  end
+
+  def rename_developer_application(request, context) do
+    with {:ok, app} <-
+           Kitsulan.DeveloperApplications.rename(
+             context.user.id,
+             request.application_id,
+             request.name
+           ) do
+      {:ok, %V1.RenameDeveloperApplicationResponse{application: application(app)}}
+    end
+  end
+
+  def delete_developer_application(request, context) do
+    with {:ok, _} <-
+           Kitsulan.DeveloperApplications.delete(context.user.id, request.application_id) do
+      {:ok, %V1.DeleteDeveloperApplicationResponse{}}
+    end
+  end
+
+  defp application(app), do: %V1.DeveloperApplication{application_id: app.id, name: app.name}
 
   def get_account(%V1.GetAccountRequest{}, context) do
     account = Identity.account(context.user)

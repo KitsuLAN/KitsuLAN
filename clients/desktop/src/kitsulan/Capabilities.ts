@@ -100,6 +100,8 @@ export const KitsulanCapabilities = {
 	accountDisable: true,
 	/** Привязки внешних учётных записей и их показ в профиле (Р398). */
 	connections: true,
+	/** Личный реестр приложений (Р412). */
+	developerApplications: true,
 	/**
 	 * Значок сообщества — картинка в Kitsunebi (Р282). Баннер и заставку Fluxer показывает по функциям
 	 * сообщества `BANNER` и `INVITE_SPLASH` — мост ставит их каждому сообществу (Р289).

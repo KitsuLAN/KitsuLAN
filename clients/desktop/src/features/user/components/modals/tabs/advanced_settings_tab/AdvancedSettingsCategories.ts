@@ -51,6 +51,7 @@ const SOURCE_TAB_CATEGORY: Partial<Record<UserSettingsTabType, SettingsCategoryT
 	my_profile: 'account',
 	account_security: 'account',
 	devices: 'account',
+	applications: 'account',
 	linked_accounts: 'account',
 	privacy_safety: 'privacy',
 	blocked_users: 'privacy',

@@ -15,6 +15,7 @@ defmodule Kitsulan.Instance.Settings do
     field :registration_mode, Ecto.Enum, values: @registration_modes
     field :setup_completed_at, :utc_datetime_usec
     # Срок журнала изменений каналов (Р38).
+    field :allow_user_applications, :boolean, default: false
     field :max_saved_media, :integer, default: 200
     field :max_bookmarks, :integer, default: 300
     field :change_log_days, :integer, default: 30

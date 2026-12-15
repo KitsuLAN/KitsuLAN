@@ -229,6 +229,9 @@ defmodule KitsulanWeb.Admin.Text do
     registration_open_option: "Открыта — любой",
     registration_invite_option: "По приглашению — только с кодом",
     registration_closed_option: "Закрыта — учётные записи заводит администратор",
+    allow_user_applications: "Разрешить всем пользователям создавать приложения",
+    allow_user_applications_hint:
+      "По умолчанию создавать приложения могут только администраторы. При отключении владельцы сохранят доступ к своим приложениям.",
     max_saved_media: "Сохранённых медиа на аккаунт",
     max_saved_media_hint: "От 1 до 10 000. Снижение лимита не удаляет файлы из коллекций.",
     max_bookmarks: "Закладок на аккаунт",

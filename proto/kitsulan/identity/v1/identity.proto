@@ -160,7 +160,43 @@ message Account {
 
 // Вход, восстановление, профиль и устройства. Команды — по HTTP
 // (docs/contracts/transport.md).
+message DeveloperApplication {
+  fixed64 application_id = 1;
+  string name = 2;
+}
+
+message ListDeveloperApplicationsRequest {}
+message ListDeveloperApplicationsResponse {
+  repeated DeveloperApplication applications = 1;
+  bool can_create = 2;
+  uint32 limit = 3;
+}
+
+message CreateDeveloperApplicationRequest {
+  string name = 1;
+}
+message CreateDeveloperApplicationResponse {
+  DeveloperApplication application = 1;
+}
+
+message RenameDeveloperApplicationRequest {
+  fixed64 application_id = 1;
+  string name = 2;
+}
+message RenameDeveloperApplicationResponse {
+  DeveloperApplication application = 1;
+}
+
+message DeleteDeveloperApplicationRequest {
+  fixed64 application_id = 1;
+}
+message DeleteDeveloperApplicationResponse {}
+
 service IdentityService {
+  rpc ListDeveloperApplications(ListDeveloperApplicationsRequest) returns (ListDeveloperApplicationsResponse);
+  rpc CreateDeveloperApplication(CreateDeveloperApplicationRequest) returns (CreateDeveloperApplicationResponse);
+  rpc RenameDeveloperApplication(RenameDeveloperApplicationRequest) returns (RenameDeveloperApplicationResponse);
+  rpc DeleteDeveloperApplication(DeleteDeveloperApplicationRequest) returns (DeleteDeveloperApplicationResponse);
   // Регистрация без почты и телефона. Без сессии. Ключа идемпотентности нет:
   // хранить ответ с кодами восстановления ради повтора опасно. Повтор после
   // потерянного ответа даёт ALREADY_EXISTS — тогда войти по паролю и

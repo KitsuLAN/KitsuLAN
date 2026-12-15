@@ -124,6 +124,7 @@ defmodule Kitsulan.Identity.Export do
       notifications: notifications,
       email_status: Email.status(uid),
       connections: Connections.list(uid, uid),
+      applications: Kitsulan.DeveloperApplications.metadata(uid),
       relationships: Friends.list(uid),
       blocked_ids:
         Repo.all(from b in Block, where: b.user_id == ^uid and b.blocked, select: b.blocked_id),
