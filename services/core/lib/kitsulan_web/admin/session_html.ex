@@ -2,7 +2,7 @@
 # Вёрстка — по образцу страницы входа панели администратора Fluxer (fluxer_admin,
 # src/templates/pages/login.rs, © Fluxer Platform AB, AGPL-3.0-or-later).
 defmodule KitsulanWeb.Admin.SessionHTML do
-  @moduledoc "Страницы входа в панель администратора (Р298): имя и пароль, код из приложения."
+  @moduledoc "Вход в панель администратора по имени и паролю со вторым фактором (Р298, Р407)."
 
   use KitsulanWeb, :admin_html
 
