@@ -53,7 +53,9 @@ export async function loginToken(
 	signal?: AbortSignal,
 ): Promise<string> {
 	if (session?.reactivationTicket) {
-		if (!(await confirmReturn(signal))) throw new ConnectError('Cancelled', Code.Canceled);
+		if (!(await confirmReturn(signal))) {
+			throw new ConnectError(t('Аккаунт остался отключённым.', 'Your account remains disabled.'), Code.Canceled);
+		}
 		session = (await api.reactivateAccount({ticket: session.reactivationTicket}, {signal})).session;
 	}
 	if (!session?.token) throw new ConnectError('Missing session', Code.Unauthenticated);
