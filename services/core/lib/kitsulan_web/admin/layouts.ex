@@ -21,6 +21,7 @@ defmodule KitsulanWeb.Admin.Layouts do
        {:overview, :nav_overview, "/admin"},
        {:reports, :nav_reports, "/admin/reports"},
        {:people, :nav_people, "/admin/people"},
+       {:badges, :nav_badges, "/admin/badges"},
        {:guilds, :nav_guilds, "/admin/guilds"},
        {:files, :nav_files, "/admin/files"},
        {:voice, :nav_voice, "/admin/voice"},

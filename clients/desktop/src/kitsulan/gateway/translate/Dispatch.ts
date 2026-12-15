@@ -149,6 +149,7 @@ interface DispatchDataMap {
 	MESSAGE_REACTION_REMOVE_EMOJI: MessageReactionRemoveEmojiData;
 	MESSAGE_REACTION_REMOVE_ALL: MessageReactionRemoveAllData;
 	CHANNEL_PINS_UPDATE: ChannelPinsUpdatePayload;
+	INSTANCE_BADGES_CHANGED: Record<string, never>;
 	USER_NOTE_UPDATE: UserNoteUpdatePayload;
 	USER_UPDATE: UserUpdatePayload;
 	/** Свои ключи доступа (Ш5.5) — список целиком. */

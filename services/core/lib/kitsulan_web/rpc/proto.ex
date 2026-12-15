@@ -360,21 +360,32 @@ defmodule KitsulanWeb.Rpc.Proto do
   end
 
   @doc "В открытой части профиля нет идентификатора зоны и настроек видимости."
-  def profile_about(user),
+  def profile_about(user) do
+    badges = Kitsulan.InstanceBadges.for_user(user.id)
+    visible = Enum.reject(badges, &(&1.id in user.hidden_instance_badges))
+    about(user, visible)
+  end
+
+  defp about(user, badges),
     do: %Kitsulan.Identity.V1.ProfileAbout{
+      instance_badges: Enum.map(badges, &struct!(Kitsulan.Identity.V1.InstanceBadge, &1)),
       bio: user.bio || "",
       pronouns: user.pronouns || "",
       accent_color: user.accent_color,
       admin_badge_visible: Kitsulan.Identity.admin?(user) and not user.hide_admin_badge
     }
 
-  def own_profile_about(user),
-    do: %{
-      profile_about(user)
-      | timezone: user.timezone,
+  def own_profile_about(user) do
+    badges = Kitsulan.InstanceBadges.for_user(user.id)
+
+    %{
+      about(user, badges)
+      | hidden_instance_badge_ids: user.hidden_instance_badges,
+        timezone: user.timezone,
         timezone_privacy_flags: user.timezone_privacy_flags,
         hide_admin_badge: user.hide_admin_badge
     }
+  end
 
   @doc "Свой эмодзи сообщества (Р292)."
   def guild_emoji(emoji) do

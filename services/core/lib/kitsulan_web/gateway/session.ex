@@ -217,6 +217,7 @@ defmodule KitsulanWeb.Gateway.Session do
     # Поток инстанса — главная (Ш5.4а, Р112): подписка до чтения в `Sync`,
     # правка между ними придёт событием и не потеряется.
     Phoenix.PubSub.subscribe(Kitsulan.PubSub, Kitsulan.Home.topic())
+    Phoenix.PubSub.subscribe(Kitsulan.PubSub, Kitsulan.InstanceBadges.topic())
 
     # Беда на сервере (Р298) — администраторам: подписка до `Sync`, как у главной.
     if Kitsulan.Identity.admin?(args.user),
@@ -619,6 +620,10 @@ defmodule KitsulanWeb.Gateway.Session do
         mention_count: mark.mention_count
       })
     )
+  end
+
+  def handle_info(:instance_badges_changed, state) do
+    emit(state, {:instance_badges_changed, %Kitsulan.Gateway.V1.InstanceBadgesChanged{}})
   end
 
   def handle_info({:user_note_updated, target_id}, state) do

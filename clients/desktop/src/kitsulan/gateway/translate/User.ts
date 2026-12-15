@@ -4,6 +4,7 @@
 import type {WebAuthnCredential} from '@app/features/user/state/WebAuthnCredentials';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {id, userBanner, userPartial} from '@app/kitsulan/rest/Convert';
+import {customProfileBadgeKey} from '@fluxer/constants/src/BadgeConstants';
 import {AccountTiers} from '@fluxer/constants/src/AccountTierConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
 import {ProfileFieldPrivacyFlags, UserAuthenticatorTypes} from '@fluxer/constants/src/UserConstants';
@@ -17,7 +18,10 @@ export function ownProfile(about?: ProfileAbout) {
 		pronouns: about?.pronouns || null,
 		accent_color: about?.accentColor ?? null,
 		timezone: about?.timezone || null,
-		hidden_profile_badges: about?.hideAdminBadge ? ['instance_admin'] : [],
+		hidden_profile_badges: [
+			...(about?.hideAdminBadge ? ['instance_admin'] : []),
+			...(about?.hiddenInstanceBadgeIds ?? []).map((badgeId) => customProfileBadgeKey(id(badgeId))),
+		],
 		timezone_privacy_flags: about?.timezonePrivacyFlags ?? ProfileFieldPrivacyFlags.EVERYONE,
 	};
 }

@@ -481,6 +481,7 @@ defmodule Kitsulan.Identity do
     # Поле с тем же значением — не изменение: ни записи, ни версии, ни события.
     case with(
            {:ok, changes} <- profile_changes(attrs),
+           changes = Kitsulan.InstanceBadges.filter_hidden(user, changes),
            do: {:ok, Map.reject(changes, fn {key, value} -> Map.get(user, key) == value end)}
          ) do
       {:ok, changes} when map_size(changes) == 0 ->

@@ -20,6 +20,7 @@ defmodule Kitsulan.Identity.User do
     field :accent_color, :integer
     field :timezone, :string
     field :timezone_privacy_flags, :integer, default: 1
+    field :hidden_instance_badges, {:array, :id}, default: []
     field :hide_admin_badge, :boolean, default: false
     field :flags, :integer, default: 0
 

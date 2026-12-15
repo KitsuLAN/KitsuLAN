@@ -436,6 +436,19 @@ message UpdateProfileRequest {
   optional uint32 timezone_privacy_flags = 9;
   // Видимость значка, не выдача прав. По умолчанию открыт.
   optional bool hide_admin_badge = 10;
+  // Отсутствие сохраняет прежний выбор. Пустой список показывает все.
+  HiddenInstanceBadges hidden_instance_badges = 11;
+}
+
+message HiddenInstanceBadges {
+  repeated fixed64 ids = 1;
+}
+
+message InstanceBadge {
+  fixed64 id = 1;
+  string name = 2;
+  string description = 3;
+  string image_key = 4;
 }
 
 message SetUserNoteRequest {
@@ -481,6 +494,9 @@ message ProfileAbout {
   bool admin_badge_visible = 6;
   // Только собственные устройства.
   optional bool hide_admin_badge = 7;
+  // Владельцу — все выданные значки, другим — только видимые.
+  repeated InstanceBadge instance_badges = 8;
+  repeated fixed64 hidden_instance_badge_ids = 9;
 }
 
 // Картинки в `kitsulan:instance`: их видит любой человек инстанса.

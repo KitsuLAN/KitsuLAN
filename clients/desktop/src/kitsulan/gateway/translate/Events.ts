@@ -424,6 +424,8 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			if (self === undefined) return [passkeys];
 			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled)), passkeys];
 		}
+		case 'instanceBadgesChanged':
+			return [dispatch('INSTANCE_BADGES_CHANGED', {})];
 		case 'userNoteUpdated':
 			return [dispatch('USER_NOTE_UPDATE', {id: id(kind.value.targetId), note: kind.value.note})];
 		case 'inboxChanged':

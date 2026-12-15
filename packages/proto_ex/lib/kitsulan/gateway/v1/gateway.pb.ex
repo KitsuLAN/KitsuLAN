@@ -1008,6 +1008,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     json_name: "userNoteUpdated",
     oneof: 0
 
+  field :instance_badges_changed, 60,
+    type: Kitsulan.Gateway.V1.InstanceBadgesChanged,
+    json_name: "instanceBadgesChanged",
+    oneof: 0
+
   field :inbox_changed, 56,
     type: Kitsulan.Gateway.V1.InboxChanged,
     json_name: "inboxChanged",
@@ -1022,6 +1027,17 @@ defmodule Kitsulan.Gateway.V1.Event do
     type: Kitsulan.Relationship.V1.Friendship,
     json_name: "friendshipUpdated",
     oneof: 0
+end
+
+defmodule Kitsulan.Gateway.V1.InstanceBadgesChanged do
+  @moduledoc """
+  Сброс кеша профилей без сведений о получателях и правилах.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.InstanceBadgesChanged",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
 end
 
 defmodule Kitsulan.Gateway.V1.UserNote do

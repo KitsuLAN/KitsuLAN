@@ -476,6 +476,31 @@ defmodule Kitsulan.Identity.V1.UpdateProfileRequest do
     json_name: "timezonePrivacyFlags"
 
   field :hide_admin_badge, 10, proto3_optional: true, type: :bool, json_name: "hideAdminBadge"
+
+  field :hidden_instance_badges, 11,
+    type: Kitsulan.Identity.V1.HiddenInstanceBadges,
+    json_name: "hiddenInstanceBadges"
+end
+
+defmodule Kitsulan.Identity.V1.HiddenInstanceBadges do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.HiddenInstanceBadges",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ids, 1, repeated: true, type: :fixed64
+end
+
+defmodule Kitsulan.Identity.V1.InstanceBadge do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.InstanceBadge",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :name, 2, type: :string
+  field :description, 3, type: :string
+  field :image_key, 4, type: :string, json_name: "imageKey"
 end
 
 defmodule Kitsulan.Identity.V1.SetUserNoteRequest do
@@ -562,6 +587,16 @@ defmodule Kitsulan.Identity.V1.ProfileAbout do
 
   field :admin_badge_visible, 6, type: :bool, json_name: "adminBadgeVisible"
   field :hide_admin_badge, 7, proto3_optional: true, type: :bool, json_name: "hideAdminBadge"
+
+  field :instance_badges, 8,
+    repeated: true,
+    type: Kitsulan.Identity.V1.InstanceBadge,
+    json_name: "instanceBadges"
+
+  field :hidden_instance_badge_ids, 9,
+    repeated: true,
+    type: :fixed64,
+    json_name: "hiddenInstanceBadgeIds"
 end
 
 defmodule Kitsulan.Identity.V1.RequestProfileImageUploadRequest do

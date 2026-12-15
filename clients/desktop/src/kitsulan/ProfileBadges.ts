@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {customProfileBadgeKey} from '@fluxer/constants/src/BadgeConstants';
+import type {InstanceBadge} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {ProfileBadgePreviewResponse, ProfileBadgeResponse} from '@fluxer/schema/src/domains/user/ProfileBadgeSchemas';
 import {i18n} from '@lingui/core';
 import {msg} from '@lingui/core/macro';
@@ -27,8 +29,30 @@ export function adminBadge(): ProfileBadgeResponse {
 	};
 }
 
-export function previewBadges(admin: boolean, hidden: boolean): ProfileBadgePreviewResponse {
-	if (!admin) return {own_badges: [], profile_badges: []};
-	const badge = adminBadge();
-	return {own_badges: [{...badge, hidden}], profile_badges: hidden ? [] : [badge]};
+function instanceBadge(badge: InstanceBadge, baseUrl: string): ProfileBadgeResponse {
+	return {
+		key: customProfileBadgeKey(String(badge.id)),
+		kind: 'custom',
+		label: badge.name,
+		asset: null,
+		asset_url: new URL('/instance-badges/' + badge.imageKey, baseUrl).href,
+		aspect_ratio: null,
+		caption: null,
+		href: null,
+		details: badge.description ? {title: badge.name, lines: [badge.description]} : null,
+	};
+}
+
+export function previewBadges(
+	admin: boolean,
+	custom: ReadonlyArray<InstanceBadge>,
+	hiddenKeys: ReadonlyArray<string>,
+	baseUrl: string,
+): ProfileBadgePreviewResponse {
+	const badges = [...(admin ? [adminBadge()] : []), ...custom.map((badge) => instanceBadge(badge, baseUrl))];
+	const hidden = new Set(hiddenKeys);
+	return {
+		own_badges: badges.map((badge) => ({...badge, hidden: hidden.has(badge.key)})),
+		profile_badges: badges.filter((badge) => !hidden.has(badge.key)),
+	};
 }

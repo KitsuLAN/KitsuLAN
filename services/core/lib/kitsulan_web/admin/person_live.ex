@@ -31,6 +31,8 @@ defmodule KitsulanWeb.Admin.PersonLive do
         assign(socket,
           user_id: user_id,
           person: person,
+          badges: Kitsulan.InstanceBadges.list(),
+          grants: Kitsulan.InstanceBadges.assignments(user_id),
           page_title: display_name(person.view.user),
           reports: Review.list(%{status: :all, user_id: user_id}, 0, @reports)
         )
@@ -43,6 +45,23 @@ defmodule KitsulanWeb.Admin.PersonLive do
   defp actor(socket), do: {:panel, socket.assigns.admin.id}
 
   @impl true
+  def handle_event(action, %{"id" => value}, socket) when action in ["grant", "revoke"] do
+    id = KitsulanWeb.Admin.BadgesLive.parse_id(value)
+
+    with true <- is_integer(id),
+         {:ok, _} = result <-
+           Kitsulan.InstanceBadges.grant(
+             actor(socket),
+             id,
+             socket.assigns.user_id,
+             action == "grant"
+           ) do
+      {:noreply, done(socket, result, t(:badge_saved))}
+    else
+      _ -> {:noreply, put_flash(socket, :error, t(:badge_missing))}
+    end
+  end
+
   def handle_event("deactivate", %{"reason" => reason}, socket) do
     result = Admin.deactivate(actor(socket), socket.assigns.user_id, String.slice(reason, 0, 500))
     {:noreply, done(socket, result, t(:deactivated))}
@@ -159,6 +178,23 @@ defmodule KitsulanWeb.Admin.PersonLive do
                 <span class="text-xs text-neutral-500">{t(:joined, date: when_text(guild.joined_at))}</span>
               </li>
             </ul>
+          </.section_card>
+        </div>
+
+        <div class="mt-4">
+          <.section_card id="person-badges" title={t(:nav_badges)}>
+            <:actions><.link navigate={~p"/admin/badges"} class="text-sm hover:underline">{t(:badge_manage)}</.link></:actions>
+            <p :if={@badges == []} class="text-sm text-neutral-500">{t(:badge_empty)}</p>
+            <div :for={badge <- @badges} id={"person-badge-#{badge.id}"} class="flex flex-wrap gap-3 items-center py-2 text-sm">
+              <img src={~p"/instance-badges/#{badge.image_key}"} alt="" class="h-8 w-8 object-contain" />
+              <span class="flex-1">{badge.name}</span>
+              <.badge :if={MapSet.member?(@grants.automatic,badge.id)} variant={:info}>{t(:badge_auto)}</.badge>
+              <%= if MapSet.member?(@grants.manual,badge.id) do %>
+                <.button phx-click="revoke" phx-value-id={badge.id}>{t(:badge_revoke)}</.button>
+              <% else %>
+                <.button phx-click="grant" phx-value-id={badge.id}>{t(:badge_grant)}</.button>
+              <% end %>
+            </div>
           </.section_card>
         </div>
 

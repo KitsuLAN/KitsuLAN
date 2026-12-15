@@ -30,6 +30,7 @@ defmodule KitsulanWeb.Router do
       live "/", OverviewLive
       live "/reports", ReportsLive
       live "/reports/:id", ReportLive
+      live "/badges", BadgesLive
       live "/people", PeopleLive
       live "/people/:id", PersonLive
       live "/guilds", GuildsLive
@@ -94,6 +95,7 @@ defmodule KitsulanWeb.Router do
   get "/gateway", KitsulanWeb.Gateway.Upgrade, []
 
   # Картинка своего эмодзи и стикера по id (Р292): переадресация на файл в Kitsunebi.
+  get "/instance-badges/:key", KitsulanWeb.BadgeImage, []
   get "/emojis/:file", KitsulanWeb.ExpressionImage, kind: :emoji
   get "/stickers/:file", KitsulanWeb.ExpressionImage, kind: :sticker
 
