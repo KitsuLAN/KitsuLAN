@@ -305,7 +305,6 @@ export function buildMobileMenuGroups({
 			});
 		}
 		if (!restrictRecipientActions) {
-			// KitsuLAN: заметок о пользователях пока нет.
 			if (KitsulanCapabilities.userNotes && !StreamerMode.shouldHidePersonalInformation) {
 				profileItems.push({
 					icon: (

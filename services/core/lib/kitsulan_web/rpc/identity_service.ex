@@ -22,6 +22,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   rpc "EnableTotp", V1.EnableTotpRequest, V1.EnableTotpResponse
   rpc "DisableTotp", V1.DisableTotpRequest, V1.DisableTotpResponse
+  rpc "SetUserNote", V1.SetUserNoteRequest, V1.SetUserNoteResponse
   rpc "UpdateProfile", V1.UpdateProfileRequest, V1.UpdateProfileResponse
   rpc "GetUserProfile", V1.GetUserProfileRequest, V1.GetUserProfileResponse
 
@@ -221,6 +222,12 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     with {:ok, user} <- Profiles.update(context.user, attrs) do
       {:ok,
        %V1.UpdateProfileResponse{user: Proto.user(user), about: Proto.own_profile_about(user)}}
+    end
+  end
+
+  def set_user_note(%V1.SetUserNoteRequest{} = request, context) do
+    with :ok <- Kitsulan.Identity.UserNotes.set(context.user.id, request.target_id, request.note) do
+      {:ok, %V1.SetUserNoteResponse{}}
     end
   end
 

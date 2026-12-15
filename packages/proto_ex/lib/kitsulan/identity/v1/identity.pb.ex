@@ -478,6 +478,23 @@ defmodule Kitsulan.Identity.V1.UpdateProfileRequest do
   field :hide_admin_badge, 10, proto3_optional: true, type: :bool, json_name: "hideAdminBadge"
 end
 
+defmodule Kitsulan.Identity.V1.SetUserNoteRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetUserNoteRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :target_id, 1, type: :fixed64, json_name: "targetId"
+  field :note, 2, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.SetUserNoteResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetUserNoteResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
 defmodule Kitsulan.Identity.V1.GetUserProfileRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.GetUserProfileRequest",

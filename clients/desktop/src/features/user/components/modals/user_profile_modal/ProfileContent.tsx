@@ -61,7 +61,6 @@ export const ProfileContent: React.FC<ProfileContentProps> = observer(
 						variant="cards"
 						data-flx="user.user-profile-modal.profile-content.user-profile-connections"
 					/>
-					{/* KitsuLAN: заметок о пользователях пока нет. */}
 					{KitsulanCapabilities.userNotes && (
 						<UserNoteEditor
 							userId={user.id}

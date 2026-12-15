@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Что переводчик отдаёт Fluxer (событие его шлюза) и что ему нужно знать сверх кадра.
 
+import type {UserNoteUpdatePayload} from '@app/features/user/events/UserNoteUpdate';
 import type {ForumUnreadsPayload} from '@app/features/forum/state/ForumReadState';
 import type {ChannelWire} from '@app/features/channel/models/Channel';
 import type {ChannelDeletePayload} from '@app/features/channel/events/ChannelDelete';
@@ -148,6 +149,7 @@ interface DispatchDataMap {
 	MESSAGE_REACTION_REMOVE_EMOJI: MessageReactionRemoveEmojiData;
 	MESSAGE_REACTION_REMOVE_ALL: MessageReactionRemoveAllData;
 	CHANNEL_PINS_UPDATE: ChannelPinsUpdatePayload;
+	USER_NOTE_UPDATE: UserNoteUpdatePayload;
 	USER_UPDATE: UserUpdatePayload;
 	/** Свои ключи доступа (Ш5.5) — список целиком. */
 	WEBAUTHN_CREDENTIALS_UPDATE: ReadonlyArray<WebAuthnCredential>;
