@@ -63,7 +63,11 @@ defmodule Kitsulan.Identity.ProfileDetails do
       (timezone($1::text, $2::timestamptz) - timezone('UTC', $2::timestamptz))) / 60)::int
     """
 
-    case Repo.query(sql, [zone, instant], mode: :savepoint) do
+    # Вне транзакции Postgrex не может создать SAVEPOINT. Внутри него ошибка
+    # неизвестной зоны не должна прерывать всю транзакцию.
+    opts = if Repo.in_transaction?(), do: [mode: :savepoint], else: []
+
+    case Repo.query(sql, [zone, instant], opts) do
       {:ok, %{rows: [[minutes]]}} -> minutes
       {:error, %Postgrex.Error{postgres: %{code: :invalid_parameter_value}}} -> nil
       {:error, error} -> raise error

@@ -1066,6 +1066,13 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
 
     test "проверка полей атомарна, смена сезона учитывается без записи", %{conn: conn} = ctx do
       alias Kitsulan.Identity.ProfileDetails
+
+      assert {:ok, 0} =
+               Repo.transaction(fn ->
+                 assert is_nil(ProfileDetails.offset_at("Missing/Zone", ~U[2026-01-15 12:00:00Z]))
+                 ProfileDetails.offset_at("UTC", ~U[2026-01-15 12:00:00Z])
+               end)
+
       assert ProfileDetails.offset_at("Europe/Stockholm", ~U[2026-01-15 12:00:00Z]) == 60
       assert ProfileDetails.offset_at("Europe/Stockholm", ~U[2026-07-15 12:00:00Z]) == 120
       assert ProfileDetails.offset_at("America/New_York", ~U[2026-01-15 12:00:00Z]) == -300
