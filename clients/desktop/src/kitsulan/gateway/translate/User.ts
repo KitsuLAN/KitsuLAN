@@ -6,10 +6,20 @@ import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {id, userBanner, userPartial} from '@app/kitsulan/rest/Convert';
 import {AccountTiers} from '@fluxer/constants/src/AccountTierConstants';
 import {StatusTypes} from '@fluxer/constants/src/StatusConstants';
-import {UserAuthenticatorTypes} from '@fluxer/constants/src/UserConstants';
+import {ProfileFieldPrivacyFlags, UserAuthenticatorTypes} from '@fluxer/constants/src/UserConstants';
 import type {UserPartial, UserPrivate} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {PresenceStatus} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {Credential, ProfileAbout, User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
+
+export function ownProfile(about?: ProfileAbout) {
+	return {
+		bio: about?.bio || null,
+		pronouns: about?.pronouns || null,
+		accent_color: about?.accentColor ?? null,
+		timezone: about?.timezone || null,
+		timezone_privacy_flags: about?.timezonePrivacyFlags ?? ProfileFieldPrivacyFlags.EVERYONE,
+	};
+}
 
 export const userCard = (user: User): UserPartial => userPartial(user);
 
@@ -37,10 +47,8 @@ export function selfUser(
 ): UserPrivate {
 	return {
 		...userCard(user),
-		bio: about?.bio || null,
-		pronouns: about?.pronouns || null,
+		...ownProfile(about),
 		banner: userBanner(user),
-		accent_color: null,
 		is_staff: false,
 		email: null,
 		// Второй фактор — только код из приложения (Ш5.5а); знают `Synced`, `GetAccount` и событие.
@@ -88,7 +96,7 @@ export function selfUser(
  */
 export function selfUpdate(
 	user: User,
-): Omit<UserPrivate, 'password_last_changed_at' | 'mfa_enabled' | 'authenticator_types' | 'bio' | 'pronouns'> {
+): Omit<UserPrivate, 'password_last_changed_at' | 'mfa_enabled' | 'authenticator_types' | keyof ReturnType<typeof ownProfile>> {
 	// Второго фактора карточка тоже не знает: его приносит `AccountSecurityUpdated` (Ш5.5а).
 	const {
 		password_last_changed_at: _password,
@@ -96,6 +104,9 @@ export function selfUpdate(
 		authenticator_types: _authenticators,
 		bio: _bio,
 		pronouns: _pronouns,
+		accent_color: _color,
+		timezone: _timezone,
+		timezone_privacy_flags: _privacy,
 		...rest
 	} = selfUser(user);
 	return rest;
@@ -116,9 +127,12 @@ export function webAuthnCredential(credential: Credential): WebAuthnCredential {
 	};
 }
 
-export function selfSecurityUpdate(user: User, totpEnabled: boolean): Omit<UserPrivate, 'password_last_changed_at'> {
-	const {password_last_changed_at: _password, ...rest} = selfUser(user, 0n, totpEnabled);
-	return rest;
+export function selfSecurityUpdate(user: User, totpEnabled: boolean) {
+	return {
+		...selfUpdate(user),
+		mfa_enabled: totpEnabled,
+		authenticator_types: totpEnabled ? [UserAuthenticatorTypes.TOTP] : [],
+	};
 }
 
 /** Статус ядра → статус Fluxer. «Невидимка» у ядра неотличима от «не в сети». */

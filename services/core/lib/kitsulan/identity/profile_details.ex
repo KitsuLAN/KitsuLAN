@@ -1,0 +1,72 @@
+defmodule Kitsulan.Identity.ProfileDetails do
+  @moduledoc "Цвет профиля и видимость местного времени (Р390)."
+
+  alias Kitsulan.{Direct, Error, Relationships, Repo}
+
+  def changes(attrs) do
+    color = attrs[:accent_color]
+    flags = attrs[:timezone_privacy_flags]
+    zone = attrs[:timezone]
+
+    cond do
+      color != nil and color not in -1..0xFFFFFF ->
+        {:error, Error.invalid("accent_color", "нужен цвет RGB")}
+
+      flags != nil and flags not in 0..7 ->
+        {:error, Error.invalid("timezone_privacy_flags", "неизвестные правила видимости")}
+
+      zone not in [nil, ""] and not valid_zone?(zone) ->
+        {:error, Error.invalid("timezone", "неизвестный часовой пояс")}
+
+      true ->
+        changes =
+          %{accent_color: color, timezone: zone, timezone_privacy_flags: flags}
+          |> Map.reject(fn {_, value} -> is_nil(value) end)
+          |> Map.new(fn
+            {:accent_color, -1} -> {:accent_color, nil}
+            {:timezone, ""} -> {:timezone, nil}
+            pair -> pair
+          end)
+
+        {:ok, changes}
+    end
+  end
+
+  # Не принимать произвольные POSIX-правила и неоднозначные сокращения зон.
+  defp valid_zone?(name) do
+    byte_size(name) <= 128 and
+      (name == "UTC" or Regex.match?(~r/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+$/, name)) and
+      not is_nil(offset_at(name, DateTime.utc_now()))
+  end
+
+  # Вызывается после проверки доступа к самому профилю. Название зоны не покидает ядро.
+  def offset(%{timezone: nil}, _viewer), do: nil
+  def offset(%{timezone_privacy_flags: 0}, _viewer), do: nil
+
+  def offset(user, viewer) do
+    if viewer == user.id or
+         (allowed?(user, viewer) and not Relationships.blocked_between?(viewer, user.id)) do
+      offset_at(user.timezone, DateTime.utc_now())
+    end
+  end
+
+  defp allowed?(%{id: id, timezone_privacy_flags: flags}, viewer) do
+    Bitwise.band(flags, 1) != 0 or
+      (Bitwise.band(flags, 2) != 0 and Relationships.Friends.friends?(id, viewer)) or
+      (Bitwise.band(flags, 4) != 0 and Direct.shared_guild?(id, viewer))
+  end
+
+  def offset_at(zone, instant) do
+    # Проверяем конкретную зону, без перечисления всех файлов tzdata на сервере.
+    sql = """
+    SELECT (extract(epoch FROM
+      (timezone($1::text, $2::timestamptz) - timezone('UTC', $2::timestamptz))) / 60)::int
+    """
+
+    case Repo.query(sql, [zone, instant], mode: :savepoint) do
+      {:ok, %{rows: [[minutes]]}} -> minutes
+      {:error, %Postgrex.Error{postgres: %{code: :invalid_parameter_value}}} -> nil
+      {:error, error} -> raise error
+    end
+  end
+end

@@ -7,7 +7,6 @@ defmodule Kitsulan.Relationships.Friends do
   import Ecto.Query
   alias Kitsulan.{Direct, Error, Repo}
   alias Kitsulan.Identity.{User, Username}
-  alias Kitsulan.Relationships.Block
 
   @primary_key false
   schema "friendships" do
@@ -169,13 +168,7 @@ defmodule Kitsulan.Relationships.Friends do
       )
 
     length(users) == 2 and
-      not Repo.exists?(
-        from r in Block,
-          where:
-            r.blocked and
-              ((r.user_id == ^a and r.blocked_id == ^b) or
-                 (r.user_id == ^b and r.blocked_id == ^a))
-      )
+      not Kitsulan.Relationships.blocked_between?(a, b)
   end
 
   defp missing, do: {:error, Error.new(:not_found, "заявка недоступна")}

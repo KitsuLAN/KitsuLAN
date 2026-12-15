@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import Authentication from '@app/features/auth/state/Authentication';
 import {onLocaleChange} from '@app/features/i18n/utils/LocaleChangeListener';
 import {AccountScopedWork} from '@app/features/platform/state/AccountScopedWork';
 import {Logger} from '@app/features/platform/utils/AppLogger';
@@ -85,26 +84,6 @@ class UserProfile {
 		this.setProfileTimeout(profile.userId, guildId);
 	}
 
-	handleProfilesClear(): void {
-		const currentUserId = Authentication.currentUserId;
-		if (!currentUserId) {
-			this.logger.warn('Attempted to clear profiles without valid user ID');
-			return;
-		}
-		const currentUserTimeouts = Object.entries(this.profileTimeouts).filter(([key]) =>
-			key.startsWith(`${currentUserId}:`),
-		);
-		for (const [_, timeout] of currentUserTimeouts) {
-			clearTimeout(timeout);
-		}
-		const updatedTimeouts = Object.fromEntries(
-			Object.entries(this.profileTimeouts).filter(([key]) => !key.startsWith(`${currentUserId}:`)),
-		);
-		const {[currentUserId]: _, ...remainingProfiles} = this.profiles;
-		this.profiles = remainingProfiles;
-		this.profileTimeouts = updatedTimeouts;
-	}
-
 	private clearAllProfiles(): void {
 		Object.values(this.profileTimeouts).forEach(clearTimeout);
 		this.profiles = {};
@@ -112,7 +91,7 @@ class UserProfile {
 		this.profileTimeouts = {};
 	}
 
-	private clearUserProfiles(userId: string): void {
+	clearUserProfiles(userId: string): void {
 		const userProfiles = this.profiles[userId];
 		if (!userProfiles) return;
 		for (const guildId of Object.keys(userProfiles)) {

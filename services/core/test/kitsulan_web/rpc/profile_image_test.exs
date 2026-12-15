@@ -99,7 +99,7 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
         2_000
       )
 
-    {client, event.user}
+    {client, event}
   end
 
   defp released do
@@ -164,7 +164,7 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
     assert user.avatar_blake3 == @png
     assert {"ref", "kitsulan:instance", String.duplicate("aa", 32)} in calls()
     {_phone, seen} = user_updated(phone)
-    assert seen.avatar_blake3 == @png
+    assert seen.user.avatar_blake3 == @png
 
     {:ok, %{user: user}} = save_profile(conn, ctx.user, banner_blake3: @gif)
     assert {user.avatar_blake3, user.banner_blake3} == {@png, @gif}
@@ -978,6 +978,113 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
         )
 
       assert Enum.count(released(), &(&1 == {"kitsulan:instance", @png})) == 2
+    end
+  end
+
+  describe "цвет и местное время (Р390)" do
+    test "только собственные сессии получают зону и аудиторию в событии", %{conn: conn} = ctx do
+      {phone, _, _} = sync(ctx.port, ctx.user)
+      {other, _, _} = sync(ctx.port, ctx.owner)
+
+      {:ok, _} =
+        save_profile(conn, ctx.user, %{
+          timezone: "Europe/Stockholm",
+          timezone_privacy_flags: 6,
+          accent_color: 0x8055FF
+        })
+
+      {_, own} = user_updated(phone)
+      {_, public} = user_updated(other)
+
+      assert %{timezone: "Europe/Stockholm", timezone_privacy_flags: 6, accent_color: 0x8055FF} =
+               own.about
+
+      assert public.user.user_id == ctx.user_id
+      assert public.about == nil
+    end
+
+    test "зона и правила остаются у владельца, смещение зависит от зрителя",
+         %{conn: conn} = ctx do
+      profile = fn token ->
+        {:ok, response} =
+          call(conn, @identity, "GetUserProfile", %Id.GetUserProfileRequest{user_id: ctx.user_id},
+            token: token
+          )
+
+        response
+      end
+
+      assert {:ok,
+              %{about: %{accent_color: 0, timezone: "Asia/Kathmandu", timezone_privacy_flags: 4}}} =
+               save_profile(conn, ctx.user, %{
+                 accent_color: 0,
+                 timezone: "Asia/Kathmandu",
+                 timezone_privacy_flags: 4
+               })
+
+      assert %{
+               timezone_offset: 345,
+               about: %{accent_color: 0, timezone: nil, timezone_privacy_flags: nil}
+             } = profile.(ctx.owner)
+
+      assert profile.(ctx.user).about.timezone == "Asia/Kathmandu"
+      {_client, synced, _hello} = sync(ctx.port, ctx.user)
+      assert synced.about.timezone == "Asia/Kathmandu"
+      assert synced.about.timezone_privacy_flags == 4
+
+      assert {:ok, _} = save_profile(conn, ctx.user, %{timezone_privacy_flags: 2})
+      assert is_nil(profile.(ctx.owner).timezone_offset)
+
+      for {a, b} <- [{ctx.owner_id, ctx.user_id}, {ctx.user_id, ctx.owner_id}] do
+        Kitsulan.Relationships.Friends.change(a, {:user_id, b}, {:request, true})
+      end
+
+      assert profile.(ctx.owner).timezone_offset == 345
+      assert {:ok, _} = save_profile(conn, ctx.user, %{timezone_privacy_flags: 0})
+      assert is_nil(profile.(ctx.owner).timezone_offset)
+
+      assert {:ok, _} =
+               save_profile(conn, ctx.user, %{timezone: "UTC", timezone_privacy_flags: 1})
+
+      assert profile.(ctx.owner).timezone_offset == 0
+
+      assert {:ok, _} =
+               Kitsulan.Relationships.set_blocked(
+                 ctx.user_id,
+                 ctx.owner_id,
+                 true,
+                 System.system_time(:millisecond)
+               )
+
+      assert is_nil(profile.(ctx.owner).timezone_offset)
+
+      assert {:ok, %{about: %{accent_color: nil, timezone: nil}}} =
+               save_profile(conn, ctx.user, %{accent_color: -1, timezone: ""})
+
+      assert is_nil(profile.(ctx.user).timezone_offset)
+    end
+
+    test "проверка полей атомарна, смена сезона учитывается без записи", %{conn: conn} = ctx do
+      alias Kitsulan.Identity.ProfileDetails
+      assert ProfileDetails.offset_at("Europe/Stockholm", ~U[2026-01-15 12:00:00Z]) == 60
+      assert ProfileDetails.offset_at("Europe/Stockholm", ~U[2026-07-15 12:00:00Z]) == 120
+      assert ProfileDetails.offset_at("America/New_York", ~U[2026-01-15 12:00:00Z]) == -300
+
+      for {key, value} <- [
+            timezone: "Missing/Zone",
+            timezone: "UTC+17",
+            timezone_privacy_flags: 8,
+            accent_color: 0x1000000,
+            accent_color: -2
+          ] do
+        field = Atom.to_string(key)
+
+        assert {:error, "invalid_argument", %{field_violations: [%{field: ^field}]}, _} =
+                 save_profile(conn, ctx.user, %{key => value, bio: "не сохранять"})
+      end
+
+      assert {:ok, %{about: %{bio: "", accent_color: 0xFFFFFF, timezone_privacy_flags: 1}}} =
+               save_profile(conn, ctx.user, %{accent_color: 0xFFFFFF})
     end
   end
 

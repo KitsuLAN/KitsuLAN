@@ -104,7 +104,7 @@ defmodule KitsulanWeb.Gateway.Wire do
            totp_enabled: account.security.totp_enabled,
            passkeys: Enum.map(account.security.passkeys, &Proto.credential/1),
            # Свои «о себе» и местоимения (Р293).
-           about: Proto.profile_about(user),
+           about: Proto.own_profile_about(user),
            client_build: home.client_build,
            profile_images: home.profile_images,
            direct_calls: Enum.map(home.direct_calls, &direct_call/1),
@@ -447,11 +447,11 @@ defmodule KitsulanWeb.Gateway.Wire do
      }}
   end
 
-  @doc "Профиль изменился; о самом себе — с «о себе» и местоимениями (Р293)."
+  @doc "Профиль изменился. Полные сведения, включая зону, — только своим устройствам."
   def user_updated(user, own? \\ false),
     do:
       {:user_updated,
-       %GW.UserUpdated{user: Proto.user(user), about: if(own?, do: Proto.profile_about(user))}}
+       %GW.UserUpdated{user: Proto.user(user), about: if(own?, do: Proto.own_profile_about(user))}}
 
   defp friendship(f) do
     %Kitsulan.Relationship.V1.Friendship{

@@ -187,7 +187,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
          recovery_codes_left: account.recovery_codes_left,
          password_changed_at_ms: Proto.to_ms(account.password_changed_at),
          totp_enabled: Enum.any?(account.credentials, &(&1.kind == :totp)),
-         about: Proto.profile_about(account.user)
+         about: Proto.own_profile_about(account.user)
        }
      }}
   end
@@ -211,11 +211,15 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       avatar_blake3: request.avatar_blake3,
       banner_blake3: request.banner_blake3,
       bio: request.bio,
-      pronouns: request.pronouns
+      pronouns: request.pronouns,
+      accent_color: request.accent_color,
+      timezone: request.timezone,
+      timezone_privacy_flags: request.timezone_privacy_flags
     }
 
     with {:ok, user} <- Profiles.update(context.user, attrs) do
-      {:ok, %V1.UpdateProfileResponse{user: Proto.user(user), about: Proto.profile_about(user)}}
+      {:ok,
+       %V1.UpdateProfileResponse{user: Proto.user(user), about: Proto.own_profile_about(user)}}
     end
   end
 
@@ -230,7 +234,12 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       {:ok,
        %V1.GetUserProfileResponse{
          user: Proto.user(user),
-         about: Proto.profile_about(user),
+         about:
+           if(context.user.id == user_id,
+             do: Proto.own_profile_about(user),
+             else: Proto.profile_about(user)
+           ),
+         timezone_offset: Kitsulan.Identity.ProfileDetails.offset(user, context.user.id),
          mutual_friends: Enum.map(mutual, &Proto.user/1)
        }}
     else

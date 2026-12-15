@@ -31,6 +31,7 @@ import {guildSettings, withRow} from '@app/kitsulan/gateway/translate/Settings';
 import {
 	fluxerStatus,
 	selfSecurityUpdate,
+	ownProfile,
 	selfUpdate,
 	userCard,
 	userRef,
@@ -411,7 +412,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			return [
 				dispatch('USER_UPDATE', {
 					...selfUpdate(user),
-					...(about !== undefined && {bio: about.bio || null, pronouns: about.pronouns || null}),
+					...(about !== undefined && ownProfile(about)),
 				}),
 			];
 		}

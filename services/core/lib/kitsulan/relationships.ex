@@ -94,6 +94,17 @@ defmodule Kitsulan.Relationships do
   def blocks_since(user_id, since),
     do: Repo.all(from b in Block, where: b.user_id == ^user_id and b.version > ^since)
 
+  @doc "Есть ли блокировка в любом направлении."
+  def blocked_between?(a, b) do
+    Repo.exists?(
+      from r in Block,
+        where:
+          r.blocked and
+            ((r.user_id == ^a and r.blocked_id == ^b) or
+               (r.user_id == ^b and r.blocked_id == ^a))
+    )
+  end
+
   @doc "Кого пользователь заблокировал."
   @spec blocked_ids(non_neg_integer()) :: [non_neg_integer()]
   def blocked_ids(user_id),

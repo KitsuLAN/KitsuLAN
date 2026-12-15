@@ -519,6 +519,7 @@ defmodule Kitsulan.Identity do
          {:ok, bio} <- maybe(Map.get(attrs, :bio), &check_about(&1, "bio", 320, "«о себе»")),
          {:ok, pronouns} <-
            maybe(Map.get(attrs, :pronouns), &check_about(&1, "pronouns", 40, "местоимения")),
+         {:ok, details} <- Kitsulan.Identity.ProfileDetails.changes(attrs),
          {:ok, images} <- image_changes(attrs) do
       names =
         Map.reject(
@@ -526,7 +527,7 @@ defmodule Kitsulan.Identity do
           fn {_k, v} -> is_nil(v) end
         )
 
-      {:ok, Map.merge(names, images)}
+      {:ok, names |> Map.merge(images) |> Map.merge(details)}
     end
   end
 

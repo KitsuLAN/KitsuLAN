@@ -103,6 +103,20 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
 
   test "надгробие: имя свободно, вход и настройки стёрты, сообщения на месте",
        %{conn: conn, port: port} = ctx do
+    {:ok, _} =
+      call(
+        conn,
+        @identity,
+        "UpdateProfile",
+        %Id.UpdateProfileRequest{
+          bio: "профиль",
+          pronouns: "она",
+          timezone: "UTC",
+          accent_color: 100
+        },
+        token: ctx.user
+      )
+
     _ = say(conn, ctx.user, ctx.public, "прощайте")
     {owner, _, _} = sync(port, ctx.owner)
     {:ok, _} = delete_account(conn, ctx.user, "пароль-лисы")
@@ -116,6 +130,9 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
     dead = Repo.get(User, ctx.user_id)
     assert {dead.username, dead.display_name, dead.flags} == {"deleted-#{ctx.user_id}", "", 8}
     assert dead.deleted_at != nil
+
+    assert {dead.bio, dead.pronouns, dead.accent_color, dead.timezone,
+            dead.timezone_privacy_flags} == {"", "", nil, nil, 0}
 
     for table <- ~w(credentials devices user_settings read_states),
         do:
