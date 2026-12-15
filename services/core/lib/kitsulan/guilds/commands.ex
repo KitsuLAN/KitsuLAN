@@ -97,6 +97,27 @@ defmodule Kitsulan.Guilds.Commands do
     {Enum.reduce(renamed, channels, &Map.put(&2, &1.id, &1)), renamed}
   end
 
+  def list_incoming_webhooks(state, actor) do
+    with :ok <- require_guild(state, actor, :manage_webhooks) do
+      channels =
+        for {id, %{kind: kind}} <- state.channels,
+            kind in [:text, :news],
+            MessageCommands.require_channel(state, actor, id, [:view_channel, :manage_webhooks]) ==
+              :ok,
+            do: id
+
+      hooks =
+        Repo.all(
+          from h in "incoming_webhooks",
+            where: h.guild_id == ^state.guild.id and h.channel_id in ^channels,
+            order_by: [h.channel_id, h.id],
+            select: %{id: h.id, name: h.name, channel_id: h.channel_id}
+        )
+
+      {:ok, hooks, state, []}
+    end
+  end
+
   @doc "Есть ли у участника право `manage_guild` — до загрузки значка (Р282)."
   def may_manage(%State{} = state, actor) do
     with :ok <- require_guild(state, actor, :manage_guild), do: {:ok, :ok, state, []}

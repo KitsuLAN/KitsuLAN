@@ -274,6 +274,8 @@ defmodule KitsulanWeb.Rpc.SearchTest do
         %{
           text: "",
           phrases: [],
+          author_types: [],
+          exclude_author_types: [],
           author_ids: [],
           exclude_author_ids: [],
           mention_user_ids: [],

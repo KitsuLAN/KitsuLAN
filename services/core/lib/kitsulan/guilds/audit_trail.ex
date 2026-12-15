@@ -83,6 +83,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {Stickers, :update} => :sticker_update,
     {Stickers, :delete} => :sticker_delete,
     # Подписки на новостные каналы (Р359)
+    {Commands, :list_incoming_webhooks} => :none,
     {Kitsulan.Webhooks, :change} => :webhook,
     {Kitsulan.Webhooks, :deliver} => :none,
     {NewsCommands, :follow} => :follow_create,

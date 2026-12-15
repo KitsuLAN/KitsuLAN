@@ -403,17 +403,17 @@ export function getSearchFilterOptions(i18n: I18n): Array<SearchFilterOption> {
 				{value: 'false', label: 'false'},
 			],
 		},
-		{
-			key: 'authorType',
-			label: 'author-type:',
+		...['author-type:', '-author-type:'].map((syntax) => ({
+			key: syntax.startsWith('-') ? '-authorType' : 'authorType',
+			label: syntax,
 			description: valuesListFormatter.format(['user', 'bot', 'webhook']),
-			syntax: 'author-type:',
+			syntax,
 			values: [
 				{value: 'user', label: 'user'},
 				{value: 'bot', label: 'bot'},
 				{value: 'webhook', label: 'webhook'},
 			],
-		},
+		})),
 		{
 			key: 'link',
 			label: 'link:',

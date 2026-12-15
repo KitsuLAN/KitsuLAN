@@ -1241,6 +1241,17 @@ message SearchMessagesRequest {
   // таким сайтом; исключённые — ни одного.
   repeated string embed_sites = 30;
   repeated string exclude_embed_sites = 31;
+  // Любой из перечисленных типов, затем исключения. Пересылка — по автору нового сообщения.
+  repeated SearchAuthorType author_types = 32;
+  repeated SearchAuthorType exclude_author_types = 33;
+}
+
+enum SearchAuthorType {
+  SEARCH_AUTHOR_TYPE_UNSPECIFIED = 0;
+  SEARCH_AUTHOR_TYPE_USER = 1;
+  SEARCH_AUTHOR_TYPE_BOT = 2;
+  // Входящие вебхуки и копии по подпискам на новостные каналы.
+  SEARCH_AUTHOR_TYPE_WEBHOOK = 3;
 }
 
 message SearchMessagesResponse {

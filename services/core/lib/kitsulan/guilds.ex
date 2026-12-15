@@ -137,6 +137,9 @@ defmodule Kitsulan.Guilds do
   def update_lobby(guild_id, actor, expected_version, page, own_host),
     do: run(guild_id, {Commands, :update_lobby, [actor, expected_version, page, own_host]})
 
+  def list_incoming_webhooks(guild_id, actor),
+    do: run(guild_id, {Commands, :list_incoming_webhooks, [actor]})
+
   def delete_guild(guild_id, actor), do: run(guild_id, {Commands, :delete_guild, [actor]})
 
   @doc "Передать владение (Р78): пароль владельца — до процесса гильдии, Argon2 его не держит."
