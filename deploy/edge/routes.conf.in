@@ -34,6 +34,11 @@ location /instance-badges/ {
     proxy_pass $core;
 }
 
+# Опубликованные темы. /theme/<код> открывает клиент, /themes/<код>.css отдаёт ядро.
+location /themes/ {
+    proxy_pass $core;
+}
+
 # Панель администратора (Р298): страницы, стили и WebSocket LiveView (`/admin/live`) — к ядру.
 location = /admin {
     proxy_pass $core;

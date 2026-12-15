@@ -234,6 +234,7 @@ const FLUXER_CODE_BY_REASON: Partial<Record<ErrorReason, string>> = {
 	[ErrorReason.SENSITIVE_MEDIA_BLOCKED]: APIErrorCodes.EXPLICIT_CONTENT_CANNOT_BE_SENT,
 	[ErrorReason.MEMBER_DMS_DISABLED]: APIErrorCodes.COMMUNITY_MEMBER_DMS_DISABLED,
 	// Второй фактор от модераторов (Р364).
+	[ErrorReason.SHARED_THEME_LIMIT]: APIErrorCodes.SHARED_THEME_LIMIT,
 	[ErrorReason.SECOND_FACTOR_REQUIRED]: APIErrorCodes.TWO_FACTOR_REQUIRED,
 	// Форма жалобы изменилась, ответ по старой не сходится (Р365): окно Fluxer начинает заново.
 	[ErrorReason.REPORT_FLOW_OUTDATED]: APIErrorCodes.REPORT_FLOW_OUTDATED,

@@ -41291,3 +41291,42 @@ msgstr "Позволяет участникам воспроизводить с�
 
 msgid "Entrance sound name"
 msgstr "Название звука входа"
+
+msgid "Anyone with the link can read this CSS, including comments and URLs. Remove private data before sharing."
+msgstr "Любой, у кого есть ссылка, сможет прочитать CSS, включая комментарии и адреса. Перед публикацией удалите личные данные."
+
+msgid "The link stays active until you revoke it or delete your account. Later edits are not shared."
+msgstr "Ссылка действует, пока вы не отзовёте её или не удалите аккаунт. Последующие правки в публикацию не попадут."
+
+msgid "Create public link"
+msgstr "Создать публичную ссылку"
+
+msgid "Publish a snapshot of your CSS or manage existing links."
+msgstr "Опубликуйте текущую версию CSS или управляйте созданными ссылками."
+
+msgid "Manage links"
+msgstr "Управление ссылками"
+
+msgid "Shared themes"
+msgstr "Опубликованные темы"
+
+msgid "Revoke this theme link?"
+msgstr "Отозвать ссылку на тему?"
+
+msgid "The link will stop working for everyone. Previously imported copies will remain."
+msgstr "Ссылка перестанет работать для всех. Ранее импортированные копии сохранятся."
+
+msgid "Could not update theme links."
+msgstr "Не удалось обновить ссылки на темы."
+
+msgid "You have no active theme links."
+msgstr "У вас нет действующих ссылок на темы."
+
+msgid "Search friends and chats"
+msgstr "Поиск по друзьям и чатам"
+
+msgid "Reduce your CSS to 8 MiB or less and try again."
+msgstr "Уменьшите размер CSS до 8 МиБ и повторите попытку."
+
+msgid "You have 100 active theme links. Revoke a link in Themes before creating another one."
+msgstr "У вас 100 действующих ссылок на темы. Перед созданием новой отзовите одну из ссылок в разделе «Темы»."

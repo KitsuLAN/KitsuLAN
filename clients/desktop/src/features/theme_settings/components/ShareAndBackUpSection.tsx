@@ -4,6 +4,7 @@ import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import {SettingsSection} from '@app/features/app/components/dialogs/shared/SettingsSection';
 import {CANCEL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {downloadTextFile} from '@app/features/platform/utils/DownloadFile';
+import {SharedThemesModal} from '@app/features/theme/components/modals/SharedThemesModal';
 import {ShareThemeModal} from '@app/features/theme/components/modals/ShareThemeModal';
 import ThemeEditTarget from '@app/features/theme/state/ThemeEditTarget';
 import ThemeLibrary from '@app/features/theme/state/ThemeLibrary';
@@ -34,7 +35,7 @@ const SHARE_YOUR_THEME_DESCRIPTOR = msg({
 	comment: 'Row title in the "Share and back up" section in Settings > Themes.',
 });
 const SHARE_YOUR_THEME_DESCRIPTION_DESCRIPTOR = msg({
-	message: 'Create a link to your theme or copy its CSS.',
+	message: 'Publish a snapshot of your CSS or manage existing links.',
 	comment: 'Row description in the "Share and back up" section in Settings > Themes.',
 });
 const EXPORT_LIBRARY_DESCRIPTION_DESCRIPTOR = msg({
@@ -186,7 +187,6 @@ export const ShareAndBackUpSection: React.FC = observer(() => {
 			data-flx="theme-settings.share-and-back-up-section.share-and-back-up"
 		>
 			<div className={styles.list} data-flx="theme-settings.share-and-back-up-section.list">
-				{/* KitsuLAN: публикации тем у ядра нет (Capabilities.themeSharing, Р350); экспорт файлом — ниже. */}
 				{KitsulanCapabilities.themeSharing && (
 					<ActionRow
 						title={i18n._(SHARE_YOUR_THEME_DESCRIPTOR)}
@@ -200,6 +200,9 @@ export const ShareAndBackUpSection: React.FC = observer(() => {
 							data-flx="theme-settings.share-and-back-up-section.button.share"
 						>
 							<Trans>Share theme</Trans>
+						</Button>
+						<Button variant="secondary" small onClick={() => ModalCommands.push(modal(() => <SharedThemesModal />))}>
+							<Trans>Manage links</Trans>
 						</Button>
 					</ActionRow>
 				)}

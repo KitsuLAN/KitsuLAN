@@ -40,7 +40,7 @@ export interface RecipientItem {
 	channelName?: string;
 }
 
-export const useRecipientItems = () => {
+export const useRecipientItems = ({includeExistingDMs = false} = {}) => {
 	const {i18n} = useLingui();
 	const relationships = Relationships.getRelationships();
 	const dmChannels = Channels.dmChannels;
@@ -54,7 +54,8 @@ export const useRecipientItems = () => {
 			if (channel.type === ChannelTypes.DM && channel.recipientIds.length > 0) {
 				const recipientId = channel.recipientIds[0];
 				const user = Users.getUser(recipientId);
-				if (user && friendIds.has(recipientId)) {
+				const existingDM = includeExistingDMs && !channel.isPersonalNotes() && !Relationships.isBlocked(recipientId);
+				if (user && (friendIds.has(recipientId) || existingDM)) {
 					recipients.push({
 						id: recipientId,
 						user,
@@ -108,7 +109,7 @@ export const useRecipientItems = () => {
 			return 0;
 		});
 		return sorted;
-	}, [relationships, dmChannels, usersSnapshot, i18n.locale]);
+	}, [relationships, dmChannels, usersSnapshot, i18n.locale, includeExistingDMs]);
 };
 
 interface RecipientListProps {

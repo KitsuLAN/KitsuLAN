@@ -41142,3 +41142,42 @@ msgstr "Allows members to play their personal sound when joining a voice channel
 
 msgid "Entrance sound name"
 msgstr "Entrance sound name"
+
+msgid "Anyone with the link can read this CSS, including comments and URLs. Remove private data before sharing."
+msgstr "Anyone with the link can read this CSS, including comments and URLs. Remove private data before sharing."
+
+msgid "The link stays active until you revoke it or delete your account. Later edits are not shared."
+msgstr "The link stays active until you revoke it or delete your account. Later edits are not shared."
+
+msgid "Create public link"
+msgstr "Create public link"
+
+msgid "Publish a snapshot of your CSS or manage existing links."
+msgstr "Publish a snapshot of your CSS or manage existing links."
+
+msgid "Manage links"
+msgstr "Manage links"
+
+msgid "Shared themes"
+msgstr "Shared themes"
+
+msgid "Revoke this theme link?"
+msgstr "Revoke this theme link?"
+
+msgid "The link will stop working for everyone. Previously imported copies will remain."
+msgstr "The link will stop working for everyone. Previously imported copies will remain."
+
+msgid "Could not update theme links."
+msgstr "Could not update theme links."
+
+msgid "You have no active theme links."
+msgstr "You have no active theme links."
+
+msgid "Search friends and chats"
+msgstr "Search friends and chats"
+
+msgid "Reduce your CSS to 8 MiB or less and try again."
+msgstr "Reduce your CSS to 8 MiB or less and try again."
+
+msgid "You have 100 active theme links. Revoke a link in Themes before creating another one."
+msgstr "You have 100 active theme links. Revoke a link in Themes before creating another one."

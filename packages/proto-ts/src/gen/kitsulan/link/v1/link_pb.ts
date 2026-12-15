@@ -27,7 +27,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/link/v1/link.proto.
  */
 export const file_kitsulan_link_v1_link: GenFile = /*@__PURE__*/
-  fileDesc("ChtraXRzdWxhbi9saW5rL3YxL2xpbmsucHJvdG8SEGtpdHN1bGFuLmxpbmsudjEigwEKCVNob3J0TGluaxIMCgRjb2RlGAEgASgJEg4KBHBhdGgYAiABKAlIABINCgN1cmwYAyABKAlIABIRCglhdXRob3JfaWQYBCABKAYSFQoNY3JlYXRlZF9hdF9tcxgFIAEoAxIVCg1leHBpcmVzX2F0X21zGAYgASgDQggKBnRhcmdldCJBChZDcmVhdGVTaG9ydExpbmtSZXF1ZXN0Eg4KBHBhdGgYASABKAlIABINCgN1cmwYAiABKAlIAEIICgZ0YXJnZXQiVQoXQ3JlYXRlU2hvcnRMaW5rUmVzcG9uc2USKQoEbGluaxgBIAEoCzIbLmtpdHN1bGFuLmxpbmsudjEuU2hvcnRMaW5rEg8KB2NyZWF0ZWQYAiABKAgiJwoXUmVzb2x2ZVNob3J0TGlua1JlcXVlc3QSDAoEY29kZRgBIAEoCSJFChhSZXNvbHZlU2hvcnRMaW5rUmVzcG9uc2USKQoEbGluaxgBIAEoCzIbLmtpdHN1bGFuLmxpbmsudjEuU2hvcnRMaW5rIhcKFUxpc3RTaG9ydExpbmtzUmVxdWVzdCJEChZMaXN0U2hvcnRMaW5rc1Jlc3BvbnNlEioKBWxpbmtzGAEgAygLMhsua2l0c3VsYW4ubGluay52MS5TaG9ydExpbmsiJgoWRGVsZXRlU2hvcnRMaW5rUmVxdWVzdBIMCgRjb2RlGAEgASgJIhkKF0RlbGV0ZVNob3J0TGlua1Jlc3BvbnNlMrwDCgtMaW5rU2VydmljZRJmCg9DcmVhdGVTaG9ydExpbmsSKC5raXRzdWxhbi5saW5rLnYxLkNyZWF0ZVNob3J0TGlua1JlcXVlc3QaKS5raXRzdWxhbi5saW5rLnYxLkNyZWF0ZVNob3J0TGlua1Jlc3BvbnNlEm4KEFJlc29sdmVTaG9ydExpbmsSKS5raXRzdWxhbi5saW5rLnYxLlJlc29sdmVTaG9ydExpbmtSZXF1ZXN0Gioua2l0c3VsYW4ubGluay52MS5SZXNvbHZlU2hvcnRMaW5rUmVzcG9uc2UiA5ACARJoCg5MaXN0U2hvcnRMaW5rcxInLmtpdHN1bGFuLmxpbmsudjEuTGlzdFNob3J0TGlua3NSZXF1ZXN0Gigua2l0c3VsYW4ubGluay52MS5MaXN0U2hvcnRMaW5rc1Jlc3BvbnNlIgOQAgESawoPRGVsZXRlU2hvcnRMaW5rEigua2l0c3VsYW4ubGluay52MS5EZWxldGVTaG9ydExpbmtSZXF1ZXN0Gikua2l0c3VsYW4ubGluay52MS5EZWxldGVTaG9ydExpbmtSZXNwb25zZSIDkAICYgZwcm90bzM");
+  fileDesc("ChtraXRzdWxhbi9saW5rL3YxL2xpbmsucHJvdG8SEGtpdHN1bGFuLmxpbmsudjEigwEKCVNob3J0TGluaxIMCgRjb2RlGAEgASgJEg4KBHBhdGgYAiABKAlIABINCgN1cmwYAyABKAlIABIRCglhdXRob3JfaWQYBCABKAYSFQoNY3JlYXRlZF9hdF9tcxgFIAEoAxIVCg1leHBpcmVzX2F0X21zGAYgASgDQggKBnRhcmdldCJBChZDcmVhdGVTaG9ydExpbmtSZXF1ZXN0Eg4KBHBhdGgYASABKAlIABINCgN1cmwYAiABKAlIAEIICgZ0YXJnZXQiVQoXQ3JlYXRlU2hvcnRMaW5rUmVzcG9uc2USKQoEbGluaxgBIAEoCzIbLmtpdHN1bGFuLmxpbmsudjEuU2hvcnRMaW5rEg8KB2NyZWF0ZWQYAiABKAgiJwoXUmVzb2x2ZVNob3J0TGlua1JlcXVlc3QSDAoEY29kZRgBIAEoCSJFChhSZXNvbHZlU2hvcnRMaW5rUmVzcG9uc2USKQoEbGluaxgBIAEoCzIbLmtpdHN1bGFuLmxpbmsudjEuU2hvcnRMaW5rIhcKFUxpc3RTaG9ydExpbmtzUmVxdWVzdCJEChZMaXN0U2hvcnRMaW5rc1Jlc3BvbnNlEioKBWxpbmtzGAEgAygLMhsua2l0c3VsYW4ubGluay52MS5TaG9ydExpbmsiJgoWRGVsZXRlU2hvcnRMaW5rUmVxdWVzdBIMCgRjb2RlGAEgASgJIhkKF0RlbGV0ZVNob3J0TGlua1Jlc3BvbnNlIkYKC1NoYXJlZFRoZW1lEgwKBGNvZGUYASABKAkSFQoNY3JlYXRlZF9hdF9tcxgCIAEoAxISCgpzaXplX2J5dGVzGAMgASgNIiAKEVNoYXJlVGhlbWVSZXF1ZXN0EgsKA2NzcxgBIAEoCSJCChJTaGFyZVRoZW1lUmVzcG9uc2USLAoFdGhlbWUYASABKAsyHS5raXRzdWxhbi5saW5rLnYxLlNoYXJlZFRoZW1lIhkKF0xpc3RTaGFyZWRUaGVtZXNSZXF1ZXN0IkkKGExpc3RTaGFyZWRUaGVtZXNSZXNwb25zZRItCgZ0aGVtZXMYASADKAsyHS5raXRzdWxhbi5saW5rLnYxLlNoYXJlZFRoZW1lIigKGFJldm9rZVNoYXJlZFRoZW1lUmVxdWVzdBIMCgRjb2RlGAEgASgJIhsKGVJldm9rZVNoYXJlZFRoZW1lUmVzcG9uc2Uy+AUKC0xpbmtTZXJ2aWNlElcKClNoYXJlVGhlbWUSIy5raXRzdWxhbi5saW5rLnYxLlNoYXJlVGhlbWVSZXF1ZXN0GiQua2l0c3VsYW4ubGluay52MS5TaGFyZVRoZW1lUmVzcG9uc2USbgoQTGlzdFNoYXJlZFRoZW1lcxIpLmtpdHN1bGFuLmxpbmsudjEuTGlzdFNoYXJlZFRoZW1lc1JlcXVlc3QaKi5raXRzdWxhbi5saW5rLnYxLkxpc3RTaGFyZWRUaGVtZXNSZXNwb25zZSIDkAIBEnEKEVJldm9rZVNoYXJlZFRoZW1lEioua2l0c3VsYW4ubGluay52MS5SZXZva2VTaGFyZWRUaGVtZVJlcXVlc3QaKy5raXRzdWxhbi5saW5rLnYxLlJldm9rZVNoYXJlZFRoZW1lUmVzcG9uc2UiA5ACAhJmCg9DcmVhdGVTaG9ydExpbmsSKC5raXRzdWxhbi5saW5rLnYxLkNyZWF0ZVNob3J0TGlua1JlcXVlc3QaKS5raXRzdWxhbi5saW5rLnYxLkNyZWF0ZVNob3J0TGlua1Jlc3BvbnNlEm4KEFJlc29sdmVTaG9ydExpbmsSKS5raXRzdWxhbi5saW5rLnYxLlJlc29sdmVTaG9ydExpbmtSZXF1ZXN0Gioua2l0c3VsYW4ubGluay52MS5SZXNvbHZlU2hvcnRMaW5rUmVzcG9uc2UiA5ACARJoCg5MaXN0U2hvcnRMaW5rcxInLmtpdHN1bGFuLmxpbmsudjEuTGlzdFNob3J0TGlua3NSZXF1ZXN0Gigua2l0c3VsYW4ubGluay52MS5MaXN0U2hvcnRMaW5rc1Jlc3BvbnNlIgOQAgESawoPRGVsZXRlU2hvcnRMaW5rEigua2l0c3VsYW4ubGluay52MS5EZWxldGVTaG9ydExpbmtSZXF1ZXN0Gikua2l0c3VsYW4ubGluay52MS5EZWxldGVTaG9ydExpbmtSZXNwb25zZSIDkAICYgZwcm90bzM");
 
 /**
  * @generated from message kitsulan.link.v1.ShortLink
@@ -241,9 +241,157 @@ export const DeleteShortLinkResponseSchema: GenMessage<DeleteShortLinkResponse> 
   messageDesc(file_kitsulan_link_v1_link, 8);
 
 /**
+ * @generated from message kitsulan.link.v1.SharedTheme
+ */
+export type SharedTheme = Message<"kitsulan.link.v1.SharedTheme"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * @generated from field: int64 created_at_ms = 2;
+   */
+  createdAtMs: bigint;
+
+  /**
+   * @generated from field: uint32 size_bytes = 3;
+   */
+  sizeBytes: number;
+};
+
+/**
+ * Describes the message kitsulan.link.v1.SharedTheme.
+ * Use `create(SharedThemeSchema)` to create a new message.
+ */
+export const SharedThemeSchema: GenMessage<SharedTheme> = /*@__PURE__*/
+  messageDesc(file_kitsulan_link_v1_link, 9);
+
+/**
+ * @generated from message kitsulan.link.v1.ShareThemeRequest
+ */
+export type ShareThemeRequest = Message<"kitsulan.link.v1.ShareThemeRequest"> & {
+  /**
+   * @generated from field: string css = 1;
+   */
+  css: string;
+};
+
+/**
+ * Describes the message kitsulan.link.v1.ShareThemeRequest.
+ * Use `create(ShareThemeRequestSchema)` to create a new message.
+ */
+export const ShareThemeRequestSchema: GenMessage<ShareThemeRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_link_v1_link, 10);
+
+/**
+ * @generated from message kitsulan.link.v1.ShareThemeResponse
+ */
+export type ShareThemeResponse = Message<"kitsulan.link.v1.ShareThemeResponse"> & {
+  /**
+   * @generated from field: kitsulan.link.v1.SharedTheme theme = 1;
+   */
+  theme?: SharedTheme | undefined;
+};
+
+/**
+ * Describes the message kitsulan.link.v1.ShareThemeResponse.
+ * Use `create(ShareThemeResponseSchema)` to create a new message.
+ */
+export const ShareThemeResponseSchema: GenMessage<ShareThemeResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_link_v1_link, 11);
+
+/**
+ * @generated from message kitsulan.link.v1.ListSharedThemesRequest
+ */
+export type ListSharedThemesRequest = Message<"kitsulan.link.v1.ListSharedThemesRequest"> & {
+};
+
+/**
+ * Describes the message kitsulan.link.v1.ListSharedThemesRequest.
+ * Use `create(ListSharedThemesRequestSchema)` to create a new message.
+ */
+export const ListSharedThemesRequestSchema: GenMessage<ListSharedThemesRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_link_v1_link, 12);
+
+/**
+ * @generated from message kitsulan.link.v1.ListSharedThemesResponse
+ */
+export type ListSharedThemesResponse = Message<"kitsulan.link.v1.ListSharedThemesResponse"> & {
+  /**
+   * @generated from field: repeated kitsulan.link.v1.SharedTheme themes = 1;
+   */
+  themes: SharedTheme[];
+};
+
+/**
+ * Describes the message kitsulan.link.v1.ListSharedThemesResponse.
+ * Use `create(ListSharedThemesResponseSchema)` to create a new message.
+ */
+export const ListSharedThemesResponseSchema: GenMessage<ListSharedThemesResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_link_v1_link, 13);
+
+/**
+ * @generated from message kitsulan.link.v1.RevokeSharedThemeRequest
+ */
+export type RevokeSharedThemeRequest = Message<"kitsulan.link.v1.RevokeSharedThemeRequest"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+};
+
+/**
+ * Describes the message kitsulan.link.v1.RevokeSharedThemeRequest.
+ * Use `create(RevokeSharedThemeRequestSchema)` to create a new message.
+ */
+export const RevokeSharedThemeRequestSchema: GenMessage<RevokeSharedThemeRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_link_v1_link, 14);
+
+/**
+ * @generated from message kitsulan.link.v1.RevokeSharedThemeResponse
+ */
+export type RevokeSharedThemeResponse = Message<"kitsulan.link.v1.RevokeSharedThemeResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.link.v1.RevokeSharedThemeResponse.
+ * Use `create(RevokeSharedThemeResponseSchema)` to create a new message.
+ */
+export const RevokeSharedThemeResponseSchema: GenMessage<RevokeSharedThemeResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_link_v1_link, 15);
+
+/**
  * @generated from service kitsulan.link.v1.LinkService
  */
 export const LinkService: GenService<{
+  /**
+   * Неизменяемый снимок CSS. Повторная публикация того же CSS тем же
+   * автором возвращает действующую ссылку.
+   *
+   * @generated from rpc kitsulan.link.v1.LinkService.ShareTheme
+   */
+  shareTheme: {
+    methodKind: "unary";
+    input: typeof ShareThemeRequestSchema;
+    output: typeof ShareThemeResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.link.v1.LinkService.ListSharedThemes
+   */
+  listSharedThemes: {
+    methodKind: "unary";
+    input: typeof ListSharedThemesRequestSchema;
+    output: typeof ListSharedThemesResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.link.v1.LinkService.RevokeSharedTheme
+   */
+  revokeSharedTheme: {
+    methodKind: "unary";
+    input: typeof RevokeSharedThemeRequestSchema;
+    output: typeof RevokeSharedThemeResponseSchema;
+  },
   /**
    * Короткая ссылка на цель. Та же живая цель того же человека — прежняя
    * ссылка (`created = false`). Цель не прошла проверку — INVALID_ARGUMENT у

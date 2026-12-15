@@ -171,7 +171,8 @@ defmodule Kitsulan.Error do
     :second_factor_required,
     # Журнал зашифрованного звонка (Р368)
     :voice_connection_replaced,
-    :entrance_sound_limit
+    :entrance_sound_limit,
+    :shared_theme_limit
   ]
 
   # `FieldReason` в `common.proto` (без UNSPECIFIED).

@@ -117,6 +117,7 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
         token: ctx.user
       )
 
+    {:ok, theme} = Kitsulan.SharedThemes.publish(ctx.user_id, ":root { color: red }")
     :ok = Kitsulan.Identity.UserNotes.set(ctx.user_id, ctx.owner_id, "заметка")
     _ = say(conn, ctx.user, ctx.public, "прощайте")
     {owner, _, _} = sync(port, ctx.owner)
@@ -127,6 +128,7 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
     )
 
     assert Deletion.finalize_due() == 1
+    assert Kitsulan.SharedThemes.fetch(theme.code, "GET") == nil
     assert Kitsulan.Identity.UserNotes.list(ctx.user_id) == []
 
     dead = Repo.get(User, ctx.user_id)

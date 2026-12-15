@@ -85,3 +85,64 @@ defmodule Kitsulan.Link.V1.DeleteShortLinkResponse do
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
 end
+
+defmodule Kitsulan.Link.V1.SharedTheme do
+  use Protobuf,
+    full_name: "kitsulan.link.v1.SharedTheme",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+  field :created_at_ms, 2, type: :int64, json_name: "createdAtMs"
+  field :size_bytes, 3, type: :uint32, json_name: "sizeBytes"
+end
+
+defmodule Kitsulan.Link.V1.ShareThemeRequest do
+  use Protobuf,
+    full_name: "kitsulan.link.v1.ShareThemeRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :css, 1, type: :string
+end
+
+defmodule Kitsulan.Link.V1.ShareThemeResponse do
+  use Protobuf,
+    full_name: "kitsulan.link.v1.ShareThemeResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :theme, 1, type: Kitsulan.Link.V1.SharedTheme
+end
+
+defmodule Kitsulan.Link.V1.ListSharedThemesRequest do
+  use Protobuf,
+    full_name: "kitsulan.link.v1.ListSharedThemesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Link.V1.ListSharedThemesResponse do
+  use Protobuf,
+    full_name: "kitsulan.link.v1.ListSharedThemesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :themes, 1, repeated: true, type: Kitsulan.Link.V1.SharedTheme
+end
+
+defmodule Kitsulan.Link.V1.RevokeSharedThemeRequest do
+  use Protobuf,
+    full_name: "kitsulan.link.v1.RevokeSharedThemeRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :code, 1, type: :string
+end
+
+defmodule Kitsulan.Link.V1.RevokeSharedThemeResponse do
+  use Protobuf,
+    full_name: "kitsulan.link.v1.RevokeSharedThemeResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
