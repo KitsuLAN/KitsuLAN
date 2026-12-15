@@ -5,6 +5,8 @@ import {
 	SIGN_IN_WITH_BROWSER_DESCRIPTOR,
 	USE_A_PASSKEY_SAVED_FOR_HOST_DESCRIPTOR,
 } from '@app/features/auth/AuthMessageDescriptors';
+import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+import {hasEmail, mailText} from '@app/kitsulan/auth/Email';
 import loginStyles from '@app/features/auth/components/pages/LoginPage.module.css';
 import {
 	type AuthLoginMethodAction,
@@ -216,7 +218,10 @@ export function AuthLoginMethodStep({
 				primaryAction={{
 					disabled,
 					id: 'email',
-					label: i18n._(identifierField === 'login' ? SIGN_IN_WITH_USERNAME_DESCRIPTOR : SIGN_IN_WITH_EMAIL_DESCRIPTOR),
+					label:
+						identifierField === 'login' && hasEmail(RuntimeConfig.getSnapshotOrNull()?.apiEndpoint)
+							? mailText('Войти по имени или почте', 'Sign in with username or email')
+							: i18n._(identifierField === 'login' ? SIGN_IN_WITH_USERNAME_DESCRIPTOR : SIGN_IN_WITH_EMAIL_DESCRIPTOR),
 					icon:
 						identifierField === 'login' ? (
 							<UserIcon size={remFromPx(16)} data-flx="auth.flow.auth-login-core.auth-login-method-step.user-icon" />
