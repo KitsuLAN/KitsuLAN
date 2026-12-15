@@ -657,7 +657,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
     MEMBER_JOIN_SOURCE_CREATOR: :creator,
     MEMBER_JOIN_SOURCE_INVITE: :invite,
     MEMBER_JOIN_SOURCE_VANITY: :vanity,
-    MEMBER_JOIN_SOURCE_HOME: :home
+    MEMBER_JOIN_SOURCE_HOME: :home,
+    MEMBER_JOIN_SOURCE_DIRECTORY: :directory
   }
   @wire_sources Map.new(@join_sources, fn {wire, source} -> {source, wire} end)
 

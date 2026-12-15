@@ -26,7 +26,7 @@ defmodule Kitsulan.Guilds.Member do
 
     # Источник известен только у новых вступлений. В обычные выборки участников не входит.
     field :join_source, Ecto.Enum,
-      values: [:creator, :invite, :vanity, :home],
+      values: [:creator, :invite, :vanity, :home, :directory],
       load_in_query: false
 
     field :source_invite_code, :string, load_in_query: false

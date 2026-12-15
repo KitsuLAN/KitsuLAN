@@ -263,6 +263,7 @@ defmodule Kitsulan.Guild.V1.MemberJoinSource do
   field :MEMBER_JOIN_SOURCE_INVITE, 2
   field :MEMBER_JOIN_SOURCE_VANITY, 3
   field :MEMBER_JOIN_SOURCE_HOME, 4
+  field :MEMBER_JOIN_SOURCE_DIRECTORY, 5
 end
 
 defmodule Kitsulan.Guild.V1.Guild do

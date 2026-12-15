@@ -10,8 +10,8 @@
 // версию, `Synced` и `InstanceHomeUpdated` — страницу. Видна только вошедшим
 // (Р111); до входа — визитка `common.v1.InstanceInfo.description`.
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { GuildPreview } from "../../guild/v1/guild_pb";
 import { file_kitsulan_guild_v1_guild } from "../../guild/v1/guild_pb";
 import type { CommunityRef, Page } from "../../page/v1/page_pb";
@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/home/v1/home.proto.
  */
 export const file_kitsulan_home_v1_home: GenFile = /*@__PURE__*/
-  fileDesc("ChtraXRzdWxhbi9ob21lL3YxL2hvbWUucHJvdG8SEGtpdHN1bGFuLmhvbWUudjEiQgoJSG9tZVN0YXRlEg8KB3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJbChlVcGRhdGVJbnN0YW5jZUhvbWVSZXF1ZXN0EhgKEGV4cGVjdGVkX3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJTChpVcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEiQKBHBhZ2UYAiABKAsyFi5raXRzdWxhbi5wYWdlLnYxLlBhZ2UiFAoSR2V0SG9tZUxpdmVSZXF1ZXN0IloKE0dldEhvbWVMaXZlUmVzcG9uc2USKQoFY2FyZHMYASADKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVDYXJkEhgKEHJlZnJlc2hfYWZ0ZXJfbXMYAiABKA0ikQEKCEhvbWVDYXJkEjEKCWNvbW11bml0eRgBIAEoCzIeLmtpdHN1bGFuLnBhZ2UudjEuQ29tbXVuaXR5UmVmEjAKB3ByZXZpZXcYAiABKAsyHy5raXRzdWxhbi5ndWlsZC52MS5HdWlsZFByZXZpZXcSDgoGbWVtYmVyGAMgASgIEhAKCGpvaW5hYmxlGAQgASgIIiwKGEpvaW5HdWlsZEZyb21Ib21lUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBiItChlKb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEhAKCGd1aWxkX2lkGAEgASgGIj8KDkFja0hvbWVSZXF1ZXN0EhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIXCg9kaXNtaXNzX3dlbGNvbWUYAiABKAgiQgoPQWNrSG9tZVJlc3BvbnNlEhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIZChF3ZWxjb21lX2Rpc21pc3NlZBgCIAEoCDKYAwoLSG9tZVNlcnZpY2USbwoSVXBkYXRlSW5zdGFuY2VIb21lEisua2l0c3VsYW4uaG9tZS52MS5VcGRhdGVJbnN0YW5jZUhvbWVSZXF1ZXN0Giwua2l0c3VsYW4uaG9tZS52MS5VcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRJaCgtHZXRIb21lTGl2ZRIkLmtpdHN1bGFuLmhvbWUudjEuR2V0SG9tZUxpdmVSZXF1ZXN0GiUua2l0c3VsYW4uaG9tZS52MS5HZXRIb21lTGl2ZVJlc3BvbnNlEmwKEUpvaW5HdWlsZEZyb21Ib21lEioua2l0c3VsYW4uaG9tZS52MS5Kb2luR3VpbGRGcm9tSG9tZVJlcXVlc3QaKy5raXRzdWxhbi5ob21lLnYxLkpvaW5HdWlsZEZyb21Ib21lUmVzcG9uc2USTgoHQWNrSG9tZRIgLmtpdHN1bGFuLmhvbWUudjEuQWNrSG9tZVJlcXVlc3QaIS5raXRzdWxhbi5ob21lLnYxLkFja0hvbWVSZXNwb25zZWIGcHJvdG8z", [file_kitsulan_guild_v1_guild, file_kitsulan_page_v1_page]);
+  fileDesc("ChtraXRzdWxhbi9ob21lL3YxL2hvbWUucHJvdG8SEGtpdHN1bGFuLmhvbWUudjEiQgoJSG9tZVN0YXRlEg8KB3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJbChlVcGRhdGVJbnN0YW5jZUhvbWVSZXF1ZXN0EhgKEGV4cGVjdGVkX3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJTChpVcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEiQKBHBhZ2UYAiABKAsyFi5raXRzdWxhbi5wYWdlLnYxLlBhZ2UiFAoSR2V0SG9tZUxpdmVSZXF1ZXN0IloKE0dldEhvbWVMaXZlUmVzcG9uc2USKQoFY2FyZHMYASADKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVDYXJkEhgKEHJlZnJlc2hfYWZ0ZXJfbXMYAiABKA0ikQEKCEhvbWVDYXJkEjEKCWNvbW11bml0eRgBIAEoCzIeLmtpdHN1bGFuLnBhZ2UudjEuQ29tbXVuaXR5UmVmEjAKB3ByZXZpZXcYAiABKAsyHy5raXRzdWxhbi5ndWlsZC52MS5HdWlsZFByZXZpZXcSDgoGbWVtYmVyGAMgASgIEhAKCGpvaW5hYmxlGAQgASgIIiwKGEpvaW5HdWlsZEZyb21Ib21lUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBiItChlKb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEhAKCGd1aWxkX2lkGAEgASgGIj8KDkFja0hvbWVSZXF1ZXN0EhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIXCg9kaXNtaXNzX3dlbGNvbWUYAiABKAgiQgoPQWNrSG9tZVJlc3BvbnNlEhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIZChF3ZWxjb21lX2Rpc21pc3NlZBgCIAEoCCJZChBEaXJlY3RvcnlEZXRhaWxzEhMKC2Rlc2NyaXB0aW9uGAEgASgJEhAKCGNhdGVnb3J5GAIgASgJEhAKCGxhbmd1YWdlGAMgASgJEgwKBHRhZ3MYBCADKAkihwIKDURpcmVjdG9yeUNhcmQSEAoIZ3VpbGRfaWQYASABKAQSDAoEbmFtZRgCIAEoCRIzCgdkZXRhaWxzGAMgASgLMiIua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlEZXRhaWxzEjEKBnN0YXR1cxgEIAEoDjIhLmtpdHN1bGFuLmhvbWUudjEuRGlyZWN0b3J5U3RhdHVzEg8KB3ZlcnNpb24YBSABKAQSDgoGbWVtYmVyGAYgASgIEhAKCGpvaW5hYmxlGAcgASgIEgwKBG5zZncYCCABKAgSFwoPY29udGVudF93YXJuaW5nGAkgASgIEhQKDHdhcm5pbmdfdGV4dBgKIAEoCSKLAQoUTGlzdERpcmVjdG9yeVJlcXVlc3QSLQoEdmlldxgBIAEoDjIfLmtpdHN1bGFuLmhvbWUudjEuRGlyZWN0b3J5VmlldxINCgVxdWVyeRgCIAEoCRIQCghjYXRlZ29yeRgDIAEoCRIQCghsYW5ndWFnZRgEIAEoCRIRCgliZWZvcmVfaWQYBSABKAQiXwoVTGlzdERpcmVjdG9yeVJlc3BvbnNlEi4KBWNhcmRzGAEgAygLMh8ua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlDYXJkEhYKDm5leHRfYmVmb3JlX2lkGAIgASgEInAKFlN1Ym1pdERpcmVjdG9yeVJlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAQSMwoHZGV0YWlscxgCIAEoCzIiLmtpdHN1bGFuLmhvbWUudjEuRGlyZWN0b3J5RGV0YWlscxIPCgd2ZXJzaW9uGAMgASgEIhkKF1N1Ym1pdERpcmVjdG9yeVJlc3BvbnNlIj0KGFdpdGhkcmF3RGlyZWN0b3J5UmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBBIPCgd2ZXJzaW9uGAIgASgEIhsKGVdpdGhkcmF3RGlyZWN0b3J5UmVzcG9uc2UicAoWUmV2aWV3RGlyZWN0b3J5UmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBBIPCgd2ZXJzaW9uGAIgASgEEjMKCGRlY2lzaW9uGAMgASgOMiEua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlTdGF0dXMiGQoXUmV2aWV3RGlyZWN0b3J5UmVzcG9uc2UibgoUSm9pbkRpcmVjdG9yeVJlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAQSDwoHdmVyc2lvbhgCIAEoBBITCgthY2NlcHRfbnNmdxgDIAEoCBIeChZhY2NlcHRfY29udGVudF93YXJuaW5nGAQgASgIIhcKFUpvaW5EaXJlY3RvcnlSZXNwb25zZSqAAQoNRGlyZWN0b3J5VmlldxIeChpESVJFQ1RPUllfVklFV19VTlNQRUNJRklFRBAAEhkKFURJUkVDVE9SWV9WSUVXX1BVQkxJQxABEhgKFERJUkVDVE9SWV9WSUVXX09XTkVEEAISGgoWRElSRUNUT1JZX1ZJRVdfUEVORElORxADKq0BCg9EaXJlY3RvcnlTdGF0dXMSIAocRElSRUNUT1JZX1NUQVRVU19VTlNQRUNJRklFRBAAEhwKGERJUkVDVE9SWV9TVEFUVVNfUEVORElORxABEh0KGURJUkVDVE9SWV9TVEFUVVNfQVBQUk9WRUQQAhIdChlESVJFQ1RPUllfU1RBVFVTX1JFSkVDVEVEEAMSHAoYRElSRUNUT1JZX1NUQVRVU19SRU1PVkVEEAQymgcKC0hvbWVTZXJ2aWNlEmAKDUxpc3REaXJlY3RvcnkSJi5raXRzdWxhbi5ob21lLnYxLkxpc3REaXJlY3RvcnlSZXF1ZXN0Gicua2l0c3VsYW4uaG9tZS52MS5MaXN0RGlyZWN0b3J5UmVzcG9uc2USZgoPU3VibWl0RGlyZWN0b3J5Eigua2l0c3VsYW4uaG9tZS52MS5TdWJtaXREaXJlY3RvcnlSZXF1ZXN0Gikua2l0c3VsYW4uaG9tZS52MS5TdWJtaXREaXJlY3RvcnlSZXNwb25zZRJsChFXaXRoZHJhd0RpcmVjdG9yeRIqLmtpdHN1bGFuLmhvbWUudjEuV2l0aGRyYXdEaXJlY3RvcnlSZXF1ZXN0Gisua2l0c3VsYW4uaG9tZS52MS5XaXRoZHJhd0RpcmVjdG9yeVJlc3BvbnNlEmYKD1Jldmlld0RpcmVjdG9yeRIoLmtpdHN1bGFuLmhvbWUudjEuUmV2aWV3RGlyZWN0b3J5UmVxdWVzdBopLmtpdHN1bGFuLmhvbWUudjEuUmV2aWV3RGlyZWN0b3J5UmVzcG9uc2USYAoNSm9pbkRpcmVjdG9yeRImLmtpdHN1bGFuLmhvbWUudjEuSm9pbkRpcmVjdG9yeVJlcXVlc3QaJy5raXRzdWxhbi5ob21lLnYxLkpvaW5EaXJlY3RvcnlSZXNwb25zZRJvChJVcGRhdGVJbnN0YW5jZUhvbWUSKy5raXRzdWxhbi5ob21lLnYxLlVwZGF0ZUluc3RhbmNlSG9tZVJlcXVlc3QaLC5raXRzdWxhbi5ob21lLnYxLlVwZGF0ZUluc3RhbmNlSG9tZVJlc3BvbnNlEloKC0dldEhvbWVMaXZlEiQua2l0c3VsYW4uaG9tZS52MS5HZXRIb21lTGl2ZVJlcXVlc3QaJS5raXRzdWxhbi5ob21lLnYxLkdldEhvbWVMaXZlUmVzcG9uc2USbAoRSm9pbkd1aWxkRnJvbUhvbWUSKi5raXRzdWxhbi5ob21lLnYxLkpvaW5HdWlsZEZyb21Ib21lUmVxdWVzdBorLmtpdHN1bGFuLmhvbWUudjEuSm9pbkd1aWxkRnJvbUhvbWVSZXNwb25zZRJOCgdBY2tIb21lEiAua2l0c3VsYW4uaG9tZS52MS5BY2tIb21lUmVxdWVzdBohLmtpdHN1bGFuLmhvbWUudjEuQWNrSG9tZVJlc3BvbnNlYgZwcm90bzM", [file_kitsulan_guild_v1_guild, file_kitsulan_page_v1_page]);
 
 /**
  * Страница и её версия: подробность отказа `UpdateInstanceHome`.
@@ -258,9 +258,429 @@ export const AckHomeResponseSchema: GenMessage<AckHomeResponse> = /*@__PURE__*/
   messageDesc(file_kitsulan_home_v1_home, 9);
 
 /**
+ * @generated from message kitsulan.home.v1.DirectoryDetails
+ */
+export type DirectoryDetails = Message<"kitsulan.home.v1.DirectoryDetails"> & {
+  /**
+   * @generated from field: string description = 1;
+   */
+  description: string;
+
+  /**
+   * @generated from field: string category = 2;
+   */
+  category: string;
+
+  /**
+   * @generated from field: string language = 3;
+   */
+  language: string;
+
+  /**
+   * @generated from field: repeated string tags = 4;
+   */
+  tags: string[];
+};
+
+/**
+ * Describes the message kitsulan.home.v1.DirectoryDetails.
+ * Use `create(DirectoryDetailsSchema)` to create a new message.
+ */
+export const DirectoryDetailsSchema: GenMessage<DirectoryDetails> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 10);
+
+/**
+ * @generated from message kitsulan.home.v1.DirectoryCard
+ */
+export type DirectoryCard = Message<"kitsulan.home.v1.DirectoryCard"> & {
+  /**
+   * @generated from field: uint64 guild_id = 1;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: kitsulan.home.v1.DirectoryDetails details = 3;
+   */
+  details?: DirectoryDetails | undefined;
+
+  /**
+   * @generated from field: kitsulan.home.v1.DirectoryStatus status = 4;
+   */
+  status: DirectoryStatus;
+
+  /**
+   * @generated from field: uint64 version = 5;
+   */
+  version: bigint;
+
+  /**
+   * @generated from field: bool member = 6;
+   */
+  member: boolean;
+
+  /**
+   * @generated from field: bool joinable = 7;
+   */
+  joinable: boolean;
+
+  /**
+   * @generated from field: bool nsfw = 8;
+   */
+  nsfw: boolean;
+
+  /**
+   * @generated from field: bool content_warning = 9;
+   */
+  contentWarning: boolean;
+
+  /**
+   * @generated from field: string warning_text = 10;
+   */
+  warningText: string;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.DirectoryCard.
+ * Use `create(DirectoryCardSchema)` to create a new message.
+ */
+export const DirectoryCardSchema: GenMessage<DirectoryCard> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 11);
+
+/**
+ * @generated from message kitsulan.home.v1.ListDirectoryRequest
+ */
+export type ListDirectoryRequest = Message<"kitsulan.home.v1.ListDirectoryRequest"> & {
+  /**
+   * @generated from field: kitsulan.home.v1.DirectoryView view = 1;
+   */
+  view: DirectoryView;
+
+  /**
+   * @generated from field: string query = 2;
+   */
+  query: string;
+
+  /**
+   * @generated from field: string category = 3;
+   */
+  category: string;
+
+  /**
+   * @generated from field: string language = 4;
+   */
+  language: string;
+
+  /**
+   * @generated from field: uint64 before_id = 5;
+   */
+  beforeId: bigint;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.ListDirectoryRequest.
+ * Use `create(ListDirectoryRequestSchema)` to create a new message.
+ */
+export const ListDirectoryRequestSchema: GenMessage<ListDirectoryRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 12);
+
+/**
+ * @generated from message kitsulan.home.v1.ListDirectoryResponse
+ */
+export type ListDirectoryResponse = Message<"kitsulan.home.v1.ListDirectoryResponse"> & {
+  /**
+   * @generated from field: repeated kitsulan.home.v1.DirectoryCard cards = 1;
+   */
+  cards: DirectoryCard[];
+
+  /**
+   * @generated from field: uint64 next_before_id = 2;
+   */
+  nextBeforeId: bigint;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.ListDirectoryResponse.
+ * Use `create(ListDirectoryResponseSchema)` to create a new message.
+ */
+export const ListDirectoryResponseSchema: GenMessage<ListDirectoryResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 13);
+
+/**
+ * @generated from message kitsulan.home.v1.SubmitDirectoryRequest
+ */
+export type SubmitDirectoryRequest = Message<"kitsulan.home.v1.SubmitDirectoryRequest"> & {
+  /**
+   * @generated from field: uint64 guild_id = 1;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: kitsulan.home.v1.DirectoryDetails details = 2;
+   */
+  details?: DirectoryDetails | undefined;
+
+  /**
+   * @generated from field: uint64 version = 3;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.SubmitDirectoryRequest.
+ * Use `create(SubmitDirectoryRequestSchema)` to create a new message.
+ */
+export const SubmitDirectoryRequestSchema: GenMessage<SubmitDirectoryRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 14);
+
+/**
+ * @generated from message kitsulan.home.v1.SubmitDirectoryResponse
+ */
+export type SubmitDirectoryResponse = Message<"kitsulan.home.v1.SubmitDirectoryResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.home.v1.SubmitDirectoryResponse.
+ * Use `create(SubmitDirectoryResponseSchema)` to create a new message.
+ */
+export const SubmitDirectoryResponseSchema: GenMessage<SubmitDirectoryResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 15);
+
+/**
+ * @generated from message kitsulan.home.v1.WithdrawDirectoryRequest
+ */
+export type WithdrawDirectoryRequest = Message<"kitsulan.home.v1.WithdrawDirectoryRequest"> & {
+  /**
+   * @generated from field: uint64 guild_id = 1;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: uint64 version = 2;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.WithdrawDirectoryRequest.
+ * Use `create(WithdrawDirectoryRequestSchema)` to create a new message.
+ */
+export const WithdrawDirectoryRequestSchema: GenMessage<WithdrawDirectoryRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 16);
+
+/**
+ * @generated from message kitsulan.home.v1.WithdrawDirectoryResponse
+ */
+export type WithdrawDirectoryResponse = Message<"kitsulan.home.v1.WithdrawDirectoryResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.home.v1.WithdrawDirectoryResponse.
+ * Use `create(WithdrawDirectoryResponseSchema)` to create a new message.
+ */
+export const WithdrawDirectoryResponseSchema: GenMessage<WithdrawDirectoryResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 17);
+
+/**
+ * @generated from message kitsulan.home.v1.ReviewDirectoryRequest
+ */
+export type ReviewDirectoryRequest = Message<"kitsulan.home.v1.ReviewDirectoryRequest"> & {
+  /**
+   * @generated from field: uint64 guild_id = 1;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: uint64 version = 2;
+   */
+  version: bigint;
+
+  /**
+   * @generated from field: kitsulan.home.v1.DirectoryStatus decision = 3;
+   */
+  decision: DirectoryStatus;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.ReviewDirectoryRequest.
+ * Use `create(ReviewDirectoryRequestSchema)` to create a new message.
+ */
+export const ReviewDirectoryRequestSchema: GenMessage<ReviewDirectoryRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 18);
+
+/**
+ * @generated from message kitsulan.home.v1.ReviewDirectoryResponse
+ */
+export type ReviewDirectoryResponse = Message<"kitsulan.home.v1.ReviewDirectoryResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.home.v1.ReviewDirectoryResponse.
+ * Use `create(ReviewDirectoryResponseSchema)` to create a new message.
+ */
+export const ReviewDirectoryResponseSchema: GenMessage<ReviewDirectoryResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 19);
+
+/**
+ * @generated from message kitsulan.home.v1.JoinDirectoryRequest
+ */
+export type JoinDirectoryRequest = Message<"kitsulan.home.v1.JoinDirectoryRequest"> & {
+  /**
+   * @generated from field: uint64 guild_id = 1;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: uint64 version = 2;
+   */
+  version: bigint;
+
+  /**
+   * @generated from field: bool accept_nsfw = 3;
+   */
+  acceptNsfw: boolean;
+
+  /**
+   * @generated from field: bool accept_content_warning = 4;
+   */
+  acceptContentWarning: boolean;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.JoinDirectoryRequest.
+ * Use `create(JoinDirectoryRequestSchema)` to create a new message.
+ */
+export const JoinDirectoryRequestSchema: GenMessage<JoinDirectoryRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 20);
+
+/**
+ * @generated from message kitsulan.home.v1.JoinDirectoryResponse
+ */
+export type JoinDirectoryResponse = Message<"kitsulan.home.v1.JoinDirectoryResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.home.v1.JoinDirectoryResponse.
+ * Use `create(JoinDirectoryResponseSchema)` to create a new message.
+ */
+export const JoinDirectoryResponseSchema: GenMessage<JoinDirectoryResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 21);
+
+/**
+ * @generated from enum kitsulan.home.v1.DirectoryView
+ */
+export enum DirectoryView {
+  /**
+   * @generated from enum value: DIRECTORY_VIEW_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DIRECTORY_VIEW_PUBLIC = 1;
+   */
+  PUBLIC = 1,
+
+  /**
+   * @generated from enum value: DIRECTORY_VIEW_OWNED = 2;
+   */
+  OWNED = 2,
+
+  /**
+   * @generated from enum value: DIRECTORY_VIEW_PENDING = 3;
+   */
+  PENDING = 3,
+}
+
+/**
+ * Describes the enum kitsulan.home.v1.DirectoryView.
+ */
+export const DirectoryViewSchema: GenEnum<DirectoryView> = /*@__PURE__*/
+  enumDesc(file_kitsulan_home_v1_home, 0);
+
+/**
+ * @generated from enum kitsulan.home.v1.DirectoryStatus
+ */
+export enum DirectoryStatus {
+  /**
+   * @generated from enum value: DIRECTORY_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DIRECTORY_STATUS_PENDING = 1;
+   */
+  PENDING = 1,
+
+  /**
+   * @generated from enum value: DIRECTORY_STATUS_APPROVED = 2;
+   */
+  APPROVED = 2,
+
+  /**
+   * @generated from enum value: DIRECTORY_STATUS_REJECTED = 3;
+   */
+  REJECTED = 3,
+
+  /**
+   * @generated from enum value: DIRECTORY_STATUS_REMOVED = 4;
+   */
+  REMOVED = 4,
+}
+
+/**
+ * Describes the enum kitsulan.home.v1.DirectoryStatus.
+ */
+export const DirectoryStatusSchema: GenEnum<DirectoryStatus> = /*@__PURE__*/
+  enumDesc(file_kitsulan_home_v1_home, 1);
+
+/**
  * @generated from service kitsulan.home.v1.HomeService
  */
 export const HomeService: GenService<{
+  /**
+   * @generated from rpc kitsulan.home.v1.HomeService.ListDirectory
+   */
+  listDirectory: {
+    methodKind: "unary";
+    input: typeof ListDirectoryRequestSchema;
+    output: typeof ListDirectoryResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.home.v1.HomeService.SubmitDirectory
+   */
+  submitDirectory: {
+    methodKind: "unary";
+    input: typeof SubmitDirectoryRequestSchema;
+    output: typeof SubmitDirectoryResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.home.v1.HomeService.WithdrawDirectory
+   */
+  withdrawDirectory: {
+    methodKind: "unary";
+    input: typeof WithdrawDirectoryRequestSchema;
+    output: typeof WithdrawDirectoryResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.home.v1.HomeService.ReviewDirectory
+   */
+  reviewDirectory: {
+    methodKind: "unary";
+    input: typeof ReviewDirectoryRequestSchema;
+    output: typeof ReviewDirectoryResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.home.v1.HomeService.JoinDirectory
+   */
+  joinDirectory: {
+    methodKind: "unary";
+    input: typeof JoinDirectoryRequestSchema;
+    output: typeof JoinDirectoryResponseSchema;
+  },
   /**
    * Заменить страницу целиком (только администратор инстанса, Р113).
    * `expected_version` — версия, которую правил администратор: другая —

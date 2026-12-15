@@ -102,6 +102,8 @@ export const KitsulanCapabilities = {
 	connections: true,
 	/** Личный реестр приложений (Р412). */
 	developerApplications: true,
+	/** Локальный каталог сообществ на главной инстанса (Р417). */
+	communityDirectory: true,
 	/**
 	 * Значок сообщества — картинка в Kitsunebi (Р282). Баннер и заставку Fluxer показывает по функциям
 	 * сообщества `BANNER` и `INVITE_SPLASH` — мост ставит их каждому сообществу (Р289).
