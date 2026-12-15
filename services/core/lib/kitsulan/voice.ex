@@ -324,20 +324,19 @@ defmodule Kitsulan.Voice do
     do: Kitsulan.Direct.Server.voice_event(channel_id, event)
 
   @doc """
-  Кадр своего показа экрана для превью (Ш7г) — процессу места: сообщество (`guild_id` > 0) или звонок
-  в личном канале (`guild_id` 0).
+  Кадр показа экрана (Р420) — процессу места вместе с каналом и подключением.
   """
-  @spec put_preview(map(), non_neg_integer(), binary()) :: :ok | {:error, Kitsulan.Error.t()}
-  def put_preview(%{guild_id: guild_id, channel_id: channel_id} = ref, user_id, image) do
-    command = {__MODULE__, :put_preview_command, [user_id, ref.connection_id, image]}
+  @spec put_preview(map(), non_neg_integer(), map()) :: :ok | {:error, Kitsulan.Error.t()}
+  def put_preview(%{guild_id: guild_id, channel_id: channel_id} = ref, user_id, frame) do
+    command = {__MODULE__, :put_preview_command, [place_module(guild_id), user_id, ref, frame]}
     with {:ok, :ok} <- run_place(guild_id, channel_id, command), do: :ok
   end
 
-  @doc "Превью показа экрана для `viewer` (Ш7г): `{JPEG, мс Unix}`."
-  @spec preview(map(), non_neg_integer()) ::
-          {:ok, {binary(), integer()}} | {:error, Kitsulan.Error.t()}
-  def preview(%{guild_id: guild_id, channel_id: channel_id} = ref, viewer) do
-    command = {__MODULE__, :preview_command, [place_module(guild_id), viewer, ref.connection_id]}
+  @doc "Превью показа экрана для `viewer` (Р420)."
+  @spec preview(map(), non_neg_integer(), non_neg_integer()) ::
+          {:ok, map()} | {:error, Kitsulan.Error.t()}
+  def preview(%{guild_id: guild_id, channel_id: channel_id} = ref, viewer, viewer_id) do
+    command = {__MODULE__, :preview_command, [place_module(guild_id), viewer, ref, viewer_id]}
     run_place(guild_id, channel_id, command)
   end
 
@@ -397,15 +396,16 @@ defmodule Kitsulan.Voice do
   # --- Команды процесса места (`Kitsulan.Command`, Р343) ---
 
   @doc false
-  def put_preview_command(state, user_id, connection_id, image) do
+  def put_preview_command(state, place, user_id, ref, frame) do
     with {:ok, state} <-
-           Kitsulan.Voice.Connections.put_preview(state, user_id, connection_id, image),
+           Kitsulan.Voice.Connections.put_preview(state, place, user_id, ref, frame),
          do: {:ok, :ok, state, []}
   end
 
   @doc false
-  def preview_command(state, place, viewer, connection_id) do
-    with {:ok, preview} <- Kitsulan.Voice.Connections.preview(state, place, viewer, connection_id),
+  def preview_command(state, place, viewer, ref, viewer_id) do
+    with {:ok, preview} <-
+           Kitsulan.Voice.Connections.preview(state, place, viewer, ref, viewer_id),
          do: {:ok, preview, state, []}
   end
 

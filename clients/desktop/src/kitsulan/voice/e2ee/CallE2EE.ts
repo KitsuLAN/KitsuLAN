@@ -27,6 +27,7 @@
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import Authentication from '@app/features/auth/state/Authentication';
 import {type KitsulanApi, kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
+import {previewPacket} from '@app/kitsulan/voice/e2ee/PreviewCrypto';
 import type {CallE2EEWorkerMessage} from '@app/kitsulan/voice/e2ee/CallE2EEWorker';
 import {ErrorCode, ErrorReason} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import type {CallChainUpdated} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
@@ -99,6 +100,24 @@ export const CALL_E2EE_MARKER = 'kitsulan-call-e2ee';
 class CallE2EEStore {
 	/** Идёт зашифрованный звонок и журнал начат. */
 	encrypted = false;
+	previewScope = '';
+
+	previewConnection(place: Place): bigint {
+		return this.previewScope && samePlace(this.place, place) ? this.connectionId : 0n;
+	}
+
+	async preview(place: Place, sender: bigint, data: Uint8Array, epoch?: bigint) {
+		const session = this.session;
+		const scope = this.previewScope;
+		const id = this.previewConnection(place);
+		if (!id || !session?.active || session.userId !== id || !session.participants().includes(sender)) return null;
+		const height = BigInt(session.height);
+		if (epoch === undefined ? sender !== id : epoch !== height || sender === id) return null;
+		const key = [place.guildId, place.channelId, sender].join(':');
+		const image = await previewPacket(session, key, sender, data, epoch === undefined);
+		if (this.session !== session || this.previewScope !== scope || !session.active || BigInt(session.height) !== height) return null;
+		return {image, epoch: height};
+	}
 	/** Четыре эмодзи сверки последнего блока; `null` — сверка ещё идёт. */
 	emoji: ReadonlyArray<string> | null = null;
 	/** Сколько участников в журнале. */
@@ -126,6 +145,7 @@ class CallE2EEStore {
 	constructor() {
 		makeObservable<CallE2EEStore, 'publish'>(this, {
 			encrypted: observable,
+			previewScope: observable,
 			emoji: observableRef,
 			participants: observable,
 			publish: action,
@@ -496,6 +516,7 @@ class CallE2EEStore {
 	private publish(): void {
 		const session = this.session;
 		this.encrypted = session !== null && session.active;
+		this.previewScope = session?.active ? [this.generation, this.connectionId, session.height].join(':') : '';
 		this.emoji = this.encrypted ? ((session?.emoji() as Array<string> | undefined) ?? null) : null;
 		this.participants = this.encrypted && session !== null ? session.participants().length : 0;
 	}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import {wrapDesktopLocalUploadURL} from '@app/features/messaging/utils/DesktopResourceUrl';
 import {http} from '@app/features/platform/transport/RestTransport';
@@ -656,6 +657,9 @@ export function useScreensharePreviewUploader(
 	fallbackDataUrl: string | null,
 	hasSpectatorDemand: boolean,
 ) {
+	const disabled = enabled && PrivacyPreferences.getDisableStreamPreviews();
+	const scope = enabled ? CallE2EE.previewScope : null;
+	const previousUpload = useRef<string | null>(null);
 	const uploadInFlightRef = useRef(false);
 	const initialUploadAttemptsRef = useRef(0);
 	const hasUploadedPreviewRef = useRef(false);
@@ -668,6 +672,16 @@ export function useScreensharePreviewUploader(
 		logger.debug('useScreensharePreviewUploader effect', {enabled, streamKey, channelId});
 		if (!enabled) return;
 		if (!isScreensharePreviewUploadSessionActive(streamKey, channelId)) return;
+		if (disabled) {
+			if (previousUpload.current === streamKey) {
+				void http.delete(Endpoints.STREAM_PREVIEW(streamKey)).catch((error) => {
+					logger.warn('Failed to clear preview', error);
+				});
+				previousUpload.current = null;
+			}
+			return;
+		}
+		previousUpload.current = streamKey;
 		initialUploadAttemptsRef.current = 0;
 		hasUploadedPreviewRef.current = false;
 		uploadUrlRef.current = null;
@@ -924,7 +938,7 @@ export function useScreensharePreviewUploader(
 				window.clearTimeout(timeoutId);
 			}
 		};
-	}, [enabled, streamKey, channelId, videoRef, fallbackDataUrl]);
+	}, [enabled, streamKey, channelId, videoRef, fallbackDataUrl, disabled, scope]);
 	useEffect(() => {
 		if (!hasSpectatorDemand) return;
 		wakeOnDemandRef.current?.();

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {parseStreamKey} from '@app/features/voice/components/StreamKeys';
+import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
+import {callEncrypted} from '@app/kitsulan/voice/e2ee/EncryptedChannels';
 import {Endpoints} from '@app/features/app/constants/Endpoints';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {HttpError} from '@app/features/platform/types/EndpointError';
@@ -13,7 +16,6 @@ import {
 import {useEffect, useState} from 'react';
 
 const logger = new Logger('useStreamPreview');
-const PREVIEW_CACHE_MAX = 24;
 
 type StreamPreviewTimerHandle = number | NodeJS.Timeout;
 
@@ -33,7 +35,6 @@ interface PreviewRecord {
 	fetchedAt: number;
 	missingAttemptCount: number;
 	nextFetchAt: number;
-	lastUsedAt: number;
 	promise: Promise<void> | null;
 	timerId: StreamPreviewTimerHandle | null;
 	timerTargetAt: number;
@@ -59,7 +60,6 @@ function createPreviewRecord(streamKey: string): PreviewRecord {
 		fetchedAt: 0,
 		missingAttemptCount: 0,
 		nextFetchAt: 0,
-		lastUsedAt: Date.now(),
 		promise: null,
 		timerId: null,
 		timerTargetAt: 0,
@@ -67,13 +67,12 @@ function createPreviewRecord(streamKey: string): PreviewRecord {
 	};
 }
 
-function getPreviewRecord(streamKey: string): PreviewRecord {
-	let record = previewRecords.get(streamKey);
+function getPreviewRecord(key: string, streamKey: string): PreviewRecord {
+	let record = previewRecords.get(key);
 	if (!record) {
 		record = createPreviewRecord(streamKey);
-		previewRecords.set(streamKey, record);
+		previewRecords.set(key, record);
 	}
-	record.lastUsedAt = Date.now();
 	return record;
 }
 
@@ -92,25 +91,11 @@ function clearPreviewUrl(record: PreviewRecord): void {
 }
 
 function prunePreviewRecords(): void {
-	for (const [streamKey, record] of previewRecords) {
-		if (record.subscribers.size === 0 && record.promise === null && record.url === null) {
+	for (const [key, record] of previewRecords) {
+		if (record.subscribers.size === 0) {
 			clearPreviewTimer(record);
-			previewRecords.delete(streamKey);
-		}
-	}
-	const recordsWithUrls = Array.from(previewRecords.values()).filter((record) => record.url !== null);
-	if (recordsWithUrls.length <= PREVIEW_CACHE_MAX) return;
-	recordsWithUrls.sort((a, b) => a.lastUsedAt - b.lastUsedAt);
-	let urlRecordCount = recordsWithUrls.length;
-	for (const record of recordsWithUrls) {
-		if (urlRecordCount <= PREVIEW_CACHE_MAX) break;
-		if (record.subscribers.size > 0) continue;
-		clearPreviewUrl(record);
-		record.status = 'idle';
-		record.fetchedAt = 0;
-		urlRecordCount -= 1;
-		if (record.promise === null) {
-			previewRecords.delete(record.streamKey);
+			clearPreviewUrl(record);
+			previewRecords.delete(key);
 		}
 	}
 }
@@ -141,11 +126,6 @@ function isSamePreviewState(a: StreamPreviewState, b: StreamPreviewState): boole
 		a.previewStatus === b.previewStatus &&
 		a.isPreviewUnavailable === b.isPreviewUnavailable
 	);
-}
-
-function applyPreviewRecordState(record: PreviewRecord, setState: (state: StreamPreviewState) => void): void {
-	const nextState = getPreviewRecordState(record);
-	setState(nextState);
 }
 
 function schedulePreviewFetch(record: PreviewRecord, delayMs: number): void {
@@ -183,7 +163,6 @@ function markPreviewReady(record: PreviewRecord, url: string, contentType: strin
 	record.fetchedAt = Date.now();
 	record.nextFetchAt = record.fetchedAt + STREAM_PREVIEW_REFRESH_INTERVAL_MS;
 	record.missingAttemptCount = 0;
-	record.lastUsedAt = record.fetchedAt;
 	logger.debug('useStreamPreview: preview ready', {
 		contentType,
 		streamKey: record.streamKey,
@@ -197,7 +176,6 @@ function markPreviewMissing(record: PreviewRecord, status: number | null): void 
 	const now = Date.now();
 	record.status = 'missing';
 	record.fetchedAt = now;
-	record.lastUsedAt = now;
 	record.missingAttemptCount += 1;
 	const shouldFastRetry = record.missingAttemptCount < STREAM_PREVIEW_INITIAL_UPLOAD_MAX_ATTEMPTS;
 	record.nextFetchAt =
@@ -214,9 +192,9 @@ function markPreviewMissing(record: PreviewRecord, status: number | null): void 
 
 function markPreviewError(record: PreviewRecord, error: unknown): void {
 	const now = Date.now();
+	clearPreviewUrl(record);
 	record.status = 'error';
 	record.fetchedAt = now;
-	record.lastUsedAt = now;
 	record.nextFetchAt = now + STREAM_PREVIEW_REFRESH_INTERVAL_MS;
 	logger.error('preview fetch failed', error);
 	notifyPreviewRecord(record);
@@ -248,6 +226,7 @@ async function fetchPreviewRecord(record: PreviewRecord): Promise<void> {
 				hasBody: !!response.body,
 				streamKey: record.streamKey,
 			});
+			if (!record.subscribers.size) return;
 			if (!response.ok || !response.body) {
 				markPreviewMissing(record, response.status);
 				return;
@@ -275,7 +254,6 @@ async function fetchPreviewRecord(record: PreviewRecord): Promise<void> {
 }
 
 function startPreviewRecord(record: PreviewRecord): void {
-	record.lastUsedAt = Date.now();
 	if (record.url && isCacheFresh(record.fetchedAt)) {
 		record.status = 'ready';
 		notifyPreviewRecord(record);
@@ -291,29 +269,29 @@ function startPreviewRecord(record: PreviewRecord): void {
 }
 
 export function useStreamPreview(enabled: boolean, streamKey: string): StreamPreviewState {
-	const [state, setState] = useState<StreamPreviewState>(() =>
-		enabled && streamKey ? getPreviewRecordState(getPreviewRecord(streamKey)) : INACTIVE_PREVIEW_STATE,
-	);
+	const parsed = enabled ? parseStreamKey(streamKey) : null;
+	const channel = parsed?.channelId;
+	const encrypted = parsed && channel && callEncrypted(parsed.guildId, channel);
+	const scope = encrypted ? CallE2EE.previewScope : 'public';
+	const key = channel && scope ? streamKey + '/' + scope : '';
+	const [snapshot, setSnapshot] = useState<{key: string; state: StreamPreviewState} | null>(null);
 	useEffect(() => {
-		if (!enabled || !streamKey) {
-			setState(INACTIVE_PREVIEW_STATE);
+		if (!key) {
+			setSnapshot(null);
 			return;
 		}
-		const record = getPreviewRecord(streamKey);
+		const record = getPreviewRecord(key, streamKey);
 		const applyState = () => {
-			const nextState = getPreviewRecordState(record);
-			setState((previousState) => (isSamePreviewState(previousState, nextState) ? previousState : nextState));
+			const state = getPreviewRecordState(record);
+			setSnapshot((prev) => (prev?.key === key && isSamePreviewState(prev.state, state) ? prev : {key, state}));
 		};
 		record.subscribers.add(applyState);
-		applyPreviewRecordState(record, setState);
+		applyState();
 		startPreviewRecord(record);
 		return () => {
 			record.subscribers.delete(applyState);
-			if (record.subscribers.size === 0) {
-				clearPreviewTimer(record);
-			}
 			prunePreviewRecords();
 		};
-	}, [enabled, streamKey]);
-	return state;
+	}, [key, streamKey]);
+	return key && snapshot?.key === key ? snapshot.state : INACTIVE_PREVIEW_STATE;
 }

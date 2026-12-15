@@ -18,9 +18,9 @@ service VoiceService {
 
   // Кадр своего показа экрана для превью (Ш7г): ядро держит последний в
   // памяти, пока идёт показ, — без базы и без узла файлов. Заливает только сам
-  // показывающий; JPEG не больше 256 КиБ. Показа нет — NOT_FOUND.
+  // показывающий. JPEG или пакет E2EE до 256 КиБ. Показа нет — NOT_FOUND.
   rpc PutStreamPreview(PutStreamPreviewRequest) returns (PutStreamPreviewResponse);
-  // Превью показа экрана — тому, кто видит канал (в личном — собеседнику).
+  // Обычный канал — видимость и подключение. E2EE — участник звонка.
   // Показа или кадра нет — NOT_FOUND.
   rpc GetStreamPreview(GetStreamPreviewRequest) returns (GetStreamPreviewResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -66,17 +66,24 @@ message StreamRef {
 message PutStreamPreviewRequest {
   StreamRef stream = 1;
   bytes image = 2;
+  // Р420. Только для E2EE, вместо image. Без отката к JPEG.
+  bytes encrypted_image = 3;
+  bool clear = 4;
+  int64 epoch = 5;
 }
 
 message PutStreamPreviewResponse {}
 
 message GetStreamPreviewRequest {
   StreamRef stream = 1;
+  fixed64 viewer_connection_id = 2;
 }
 
 message GetStreamPreviewResponse {
   bytes image = 1;
   int64 updated_at_ms = 2;
+  bytes encrypted_image = 3;
+  int64 epoch = 4;
 }
 
 // Звонок: голосовой канал сообщества или личный канал.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import * as Modal from '@app/features/app/components/dialogs/Modal';
+import {mailText as t} from '@app/kitsulan/auth/Email';
+import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {Button} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
@@ -69,10 +71,6 @@ const PREVIEW_IMAGE_DESCRIPTOR = msg({
 	message: 'Share a preview image',
 	comment:
 		'Switch label in the web stream setup modal. When on, Fluxer uploads a still image of the stream so people can see it before watching.',
-});
-const PREVIEW_IMAGE_HINT_DESCRIPTOR = msg({
-	message: 'People can see a still image of what you share before they start watching.',
-	comment: 'Description under the "Share a preview image" switch in the web stream setup modal.',
 });
 const SUMMARY_DESCRIPTOR = msg({
 	message: '{resolution} at {fps} FPS',
@@ -264,7 +262,11 @@ export const WebStreamSetupModal = observer(() => {
 						)}
 						<Switch
 							label={i18n._(PREVIEW_IMAGE_DESCRIPTOR)}
-							description={i18n._(PREVIEW_IMAGE_HINT_DESCRIPTOR)}
+							description={
+								CallE2EE.inCall
+									? t('Зашифрованный кадр увидят только участники этого звонка.', 'Only participants in this call can see the encrypted preview.')
+									: t('Кадр увидят все, кто может видеть канал и подключаться к нему.', 'Anyone who can see and join this channel can view the preview.')
+							}
 							value={previewsEnabled}
 							onChange={handlePreviewsToggle}
 							data-flx="voice.web-stream-setup-modal.show-previews"

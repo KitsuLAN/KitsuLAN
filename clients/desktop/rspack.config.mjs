@@ -30,6 +30,7 @@ import {
 import {getLinguiSwcPluginConfig} from './scripts/build/rspack/lingui.mjs';
 import {staticFilesPlugin} from './scripts/build/rspack/static-files.mjs';
 // KitsuLAN: сжатые копии сборки для края.
+import {callEmojiAssets} from './scripts/kitsulan/call-emoji.mjs';
 import {precompressPlugin} from './scripts/kitsulan/precompress.mjs';
 import {moduleMapPlugin} from './scripts/module-map/index.ts';
 import * as BootStateBrowserFormat from './src/features/boot_state/BootStateBrowserFormat.ts';
@@ -1104,6 +1105,7 @@ export default () => {
 				wasmCratesDir: path.join(ROOT_DIR, 'rust'),
 			}),
 			new DefinePlugin({
+				__KITSULAN_CALL_EMOJI__: JSON.stringify(callEmojiAssets(path.dirname(MONOREPO_ROOT))),
 				define: 'undefined',
 				__FLUXER_PRECACHE_MANIFEST__: JSON.stringify([]),
 				__FLUXER_SW_VERSION__: JSON.stringify(buildInfo.version),

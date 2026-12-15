@@ -61,7 +61,7 @@ defmodule Kitsulan.Voice.Connections do
   * `ended` — закончившиеся по воле ядра, их имя LiveKit не принимается (id → до какого момента);
   * `strays` — участники комнат, которых ядро не знает: {канал, соединение} → сколько проходов
     сверки подряд;
-  * `previews` — последний кадр показа экрана подключения (Ш7г): id соединения → `{JPEG, мс Unix}`;
+  * `previews` — последний кадр показа экрана подключения (Ш7г): id соединения → JPEG или пакет E2EE с отметкой времени;
     живёт, пока идёт показ;
   * `chains` — журналы зашифрованных звонков (Ш7д): id канала → журнал (`Kitsulan.Voice.E2E`);
   * `calls` — узлы идущих звонков (Р341): id канала → id узла; уходит, когда канал пустеет.
@@ -131,49 +131,80 @@ defmodule Kitsulan.Voice.Connections do
   @spec max_preview_bytes() :: pos_integer()
   def max_preview_bytes, do: @max_preview_bytes
 
-  @doc """
-  Кадр своего показа экрана: только подтверждённое подключение этого человека, которое показывает
-  экран; JPEG не больше `max_preview_bytes/0`.
-  """
-  @spec put_preview(Kitsulan.Voice.Place.state(), non_neg_integer(), non_neg_integer(), binary()) ::
-          {:ok, Kitsulan.Voice.Place.state()} | {:error, Kitsulan.Error.t()}
-  def put_preview(state, user_id, connection_id, image) do
-    cond do
-      not match?(
-        %{user_id: ^user_id, confirmed: true, self_stream: true},
-        state.voice.by_id[connection_id]
-      ) ->
-        {:error, no_stream()}
+  # Р420. Привязка к каналу обязательна: при переносе номер подключения сохраняется.
+  @preview_ttl_ms 45_000
 
-      byte_size(image) > @max_preview_bytes ->
-        {:error,
-         Kitsulan.Error.invalid("image", "превью: не больше 256 КиБ",
-           reason: :too_long,
-           params: %{max: @max_preview_bytes, unit: :bytes}
-         )}
+  def put_preview(state, place, user_id, %{connection_id: id, channel_id: channel}, frame) do
+    with %{user_id: ^user_id, confirmed: true, self_stream: true, channel_id: ^channel} = conn <-
+           state.voice.by_id[id] do
+      encrypted = place.e2ee?(state, channel)
+      size = byte_size(frame.image) + byte_size(frame.encrypted_image)
 
-      not match?(<<0xFF, 0xD8, 0xFF, _::binary>>, image) ->
-        {:error, Kitsulan.Error.invalid("image", "превью: нужен JPEG", reason: :bad_format)}
+      cond do
+        frame.clear and size == 0 ->
+          {:ok, put_voice(state, %{state.voice | previews: Map.delete(state.voice.previews, id)})}
 
-      true ->
-        previews =
-          Map.put(state.voice.previews, connection_id, {image, System.os_time(:millisecond)})
+        frame.clear or size > @max_preview_bytes ->
+          {:error,
+           Kitsulan.Error.invalid("image", "превью: не больше 256 КиБ",
+             reason: :too_long,
+             params: %{max: @max_preview_bytes, unit: :bytes}
+           )}
 
-        {:ok, put_voice(state, %{state.voice | previews: previews})}
-    end
-  end
+        encrypted and
+            not (frame.image == "" and
+                   match?(<<"KLP1", _::binary-size(32), _::binary>>, frame.encrypted_image) and
+                   size > 160 and in_epoch?(state, conn, frame.epoch)) ->
+          {:error, no_stream()}
 
-  @doc "Превью показа экрана для `viewer`: он видит канал показывающего или это он сам."
-  @spec preview(Kitsulan.Voice.Place.state(), module(), non_neg_integer(), non_neg_integer()) ::
-          {:ok, {binary(), integer()}} | {:error, Kitsulan.Error.t()}
-  def preview(state, place, viewer, connection_id) do
-    with %{} = conn <- state.voice.by_id[connection_id],
-         true <- viewer == conn.user_id or place.visible?(state, viewer, conn.channel_id),
-         {_image, _at} = preview <- state.voice.previews[connection_id] do
-      {:ok, preview}
+        not encrypted and
+            (frame.encrypted_image != "" or frame.epoch != 0 or
+               not match?(<<0xFF, 0xD8, 0xFF, _::binary>>, frame.image)) ->
+          {:error, Kitsulan.Error.invalid("image", "превью: нужен JPEG", reason: :bad_format)}
+
+        true ->
+          preview =
+            Map.put(Map.delete(frame, :clear), :updated_at_ms, System.system_time(:millisecond))
+
+          previews = Map.put(state.voice.previews, id, preview)
+          {:ok, put_voice(state, %{state.voice | previews: previews})}
+      end
     else
       _ -> {:error, no_stream()}
     end
+  end
+
+  def preview(state, place, viewer, %{connection_id: id, channel_id: channel}, viewer_id) do
+    with %{channel_id: ^channel, confirmed: true, self_stream: true} = sender <-
+           state.voice.by_id[id],
+         %{updated_at_ms: at} = frame <- state.voice.previews[id],
+         true <- (System.system_time(:millisecond) - at) in 0..@preview_ttl_ms,
+         true <- place.visible?(state, viewer, channel),
+         true <- place.admits?(state, viewer, channel) do
+      if place.e2ee?(state, channel) do
+        with %{user_id: ^viewer, channel_id: ^channel, confirmed: true} = receiver <-
+               state.voice.by_id[viewer_id],
+             true <-
+               frame.encrypted_image != "" and in_epoch?(state, sender, frame.epoch) and
+                 in_epoch?(state, receiver, frame.epoch) do
+          {:ok, frame}
+        else
+          _ -> {:error, no_stream()}
+        end
+      else
+        if frame.image != "", do: {:ok, frame}, else: {:error, no_stream()}
+      end
+    else
+      _ -> {:error, no_stream()}
+    end
+  end
+
+  defp in_epoch?(state, conn, epoch) do
+    chain = state.voice.chains[conn.channel_id]
+
+    chain != nil and conn[:e2e_id] == conn.connection_id and
+      List.keymember?(chain.participants, conn.connection_id, 0) and
+      elem(Kitsulan.Voice.E2E.Native.heights(chain.ref), 0) == epoch
   end
 
   defp no_stream, do: Kitsulan.Error.new(:not_found, "показ экрана не найден")
@@ -884,9 +915,13 @@ defmodule Kitsulan.Voice.Connections do
   # канал опустел и снова занят) — получает его узел.
   defp put(state, conn) do
     previews =
-      if conn[:self_stream],
-        do: state.voice.previews,
-        else: Map.delete(state.voice.previews, conn.connection_id)
+      if conn[:self_stream] and
+           match?(
+             %{channel_id: channel} when channel == conn.channel_id,
+             state.voice.by_id[conn.connection_id]
+           ),
+         do: state.voice.previews,
+         else: Map.delete(state.voice.previews, conn.connection_id)
 
     calls =
       if conn[:node],

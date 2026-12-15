@@ -336,6 +336,65 @@ defmodule KitsulanWeb.VoiceE2ETest do
     assert {:ok, ^emoji} = Native.client_emoji(vixen)
   end
 
+  test "Р420: превью личного звонка только в текущей эпохе и для своего подключения",
+       %{conn: conn, port: port} = ctx do
+    {:ok, %{channel: %{channel_id: dm}}} =
+      call(
+        conn,
+        "kitsulan.direct.v1.DirectService",
+        "OpenDirectChannel",
+        %D.OpenDirectChannelRequest{user_id: ctx.user_id},
+        token: ctx.owner
+      )
+
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, _, id} = enter_device(owner, conn, ctx.owner, port, 0, dm, "экран")
+    {:ok, _} = Kitsulan.Direct.ring(dm, ctx.owner_id)
+    {_, _, watcher} = enter_device(fox, conn, ctx.user, port, 0, dm, "зритель")
+
+    owner =
+      send_kind(owner, :update_voice_state, %GW.UpdateVoiceState{
+        channel_id: dm,
+        connection_id: id,
+        self_stream: true
+      })
+
+    {_, _} = next_ephemeral(owner, :voice_state_updated)
+    ref = %VoiceV1.StreamRef{channel_id: dm, connection_id: id}
+
+    put = fn fields ->
+      call(
+        conn,
+        @voice,
+        "PutStreamPreview",
+        struct!(%VoiceV1.PutStreamPreviewRequest{stream: ref}, fields),
+        token: ctx.owner
+      )
+    end
+
+    get = fn connection ->
+      call(
+        conn,
+        @voice,
+        "GetStreamPreview",
+        %VoiceV1.GetStreamPreviewRequest{stream: ref, viewer_connection_id: connection},
+        token: ctx.user
+      )
+    end
+
+    packet = "KLP1" <> :crypto.strong_rand_bytes(300)
+    assert {:error, "not_found", _, _} = put.(image: <<255, 216, 255, 1>>)
+    assert {:error, "not_found", _, _} = put.(encrypted_image: packet, epoch: 0)
+    assert {:ok, _} = put.(encrypted_image: packet, epoch: 1)
+    assert {:error, "not_found", _, _} = get.(0)
+    assert {:error, "not_found", _, _} = get.(id)
+    assert {:ok, %{encrypted_image: ^packet, image: "", epoch: 1}} = get.(watcher)
+    {laptop, _, _} = sync(port, ctx.owner)
+    enter_device(laptop, conn, ctx.owner, port, 0, dm, "ноутбук")
+    assert {:error, "not_found", _, _} = get.(watcher)
+  end
+
   test "несколько устройств одного человека в звонке (Р369): участник журнала — подключение",
        %{conn: conn, port: port} = ctx do
     {:ok, %{channel: %{channel_id: dm}}} =
