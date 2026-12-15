@@ -191,7 +191,7 @@ const OVERWRITE_ACTIONS = new Set([
 ]);
 const THREAD_ACTIONS = new Set([AuditAction.THREAD_CREATE, AuditAction.THREAD_UPDATE, AuditAction.THREAD_DELETE]);
 const INVITE_ACTIONS = new Set([AuditAction.INVITE_CREATE, AuditAction.INVITE_DELETE]);
-export const WEBHOOK_ACTIONS = new Set([AuditAction.WEBHOOK_CREATE, AuditAction.WEBHOOK_DELETE]);
+export const WEBHOOK_ACTIONS = new Set([AuditAction.WEBHOOK_CREATE, AuditAction.WEBHOOK_UPDATE, AuditAction.WEBHOOK_DELETE]);
 
 /** Подробности записи в форме Fluxer: только то, что есть. */
 function options(entry: AuditEntry): Record<string, string | number | boolean> {

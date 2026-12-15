@@ -89,6 +89,7 @@ defmodule Kitsulan.Messages.Message do
     # подписан» (`:channel_follow`) — на что: "guild_id", "channel_id", "guild_name", "channel_name".
     # Пишут функции потока.
     field :published_at, :utc_datetime_usec, writable: :never
+    field :webhook, :map, writable: :never
     field :crosspost, :map, writable: :never
     field :follow, :map, writable: :never
 

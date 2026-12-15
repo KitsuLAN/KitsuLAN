@@ -23,9 +23,9 @@ import {useWebhookUpdates} from '@app/features/webhook/hooks/useWebhookUpdates';
 import type {Webhook} from '@app/features/webhook/models/Webhook';
 import Webhooks from '@app/features/webhook/state/Webhooks';
 import {generateWebhookName} from '@app/features/webhook/utils/WebhookUtils';
-import {Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {WEBHOOK_CHANNEL_TYPES} from '@fluxer/constants/src/ThreadConstants';
-// KitsuLAN: входящих вебхуков нет — во вкладке только подписки на новостные каналы (Р359).
+import {IncomingWebhooks} from '@app/kitsulan/news/IncomingWebhooks';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
@@ -133,6 +133,10 @@ const ChannelWebhooksTab: React.FC<{channelId: string}> = observer(({channelId})
 	return (
 		<div className={styles.container} data-flx="channel.channel-tabs.channel-webhooks-tab.container--2">
 			{header}
+			{canManageWebhooks && KitsulanCapabilities.incomingWebhooks &&
+				(channel.type === ChannelTypes.GUILD_TEXT || channel.type === ChannelTypes.GUILD_ANNOUNCEMENT) && (
+					<IncomingWebhooks key={channelId} channelId={channelId} />
+				)}
 			{!canManageWebhooks && (
 				<div className={styles.messageBox} data-flx="channel.channel-tabs.channel-webhooks-tab.message-box--2">
 					<Trans>

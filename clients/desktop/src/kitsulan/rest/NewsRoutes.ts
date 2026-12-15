@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Новостные каналы (Р359): публикация, подписки канала, их число и источник копии — REST Fluxer → ядро.
 // Подписка у Fluxer — вебхук «подписчик канала» (тип 2) в канале-получателе: мост показывает подписки ядра
-// такими вебхуками; входящих вебхуков у KitsuLAN пока нет.
+// такими вебхуками. Входящие настраиваются отдельно (Р408).
 
 import {unknownUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {wireMessage} from '@app/kitsulan/gateway/translate/Message';

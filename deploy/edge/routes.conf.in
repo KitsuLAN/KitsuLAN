@@ -17,6 +17,13 @@ location = /.well-known/kitsulan {
     proxy_pass $core;
 }
 
+location ^~ /webhooks/ {
+    access_log off;
+    error_log /dev/null;
+    client_max_body_size 32k;
+    proxy_pass $core;
+}
+
 location ^~ /connections/oauth/ {
     access_log off;
     proxy_pass $core;

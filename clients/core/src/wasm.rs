@@ -202,10 +202,8 @@ impl Driver {
 
     /// `GetChannelChanges` по Connect: POST с бинарным Protobuf и токеном в заголовке.
     fn fetch_changes(self: &Rc<Self>, fetch: Fetch) {
-        let url = format!(
-            "{}/rpc/kitsulan.message.v1.MessageService/GetChannelChanges",
-            self.rpc_base_url
-        );
+        let url =
+            self.rpc_base_url.clone() + "/rpc/kitsulan.message.v1.MessageService/GetChannelChanges";
         // Канал знает своего владельца сам (Р90): сообщества в запросе нет.
         let body = GetChannelChangesRequest {
             channel_id: fetch.channel_id,
@@ -321,7 +319,7 @@ async fn post_proto(url: &str, token: &str, body: &[u8]) -> Result<Vec<u8>, Fetc
         .set("content-type", "application/proto")
         .map_err(network)?;
     headers
-        .set("authorization", &format!("Bearer {token}"))
+        .set("authorization", &("Bearer ".to_owned() + token))
         .map_err(network)?;
     let controller = AbortController::new().map_err(network)?;
     let init = RequestInit::new();

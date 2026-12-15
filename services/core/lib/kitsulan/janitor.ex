@@ -75,6 +75,7 @@ defmodule Kitsulan.Janitor do
       passkey_challenges: Kitsulan.Identity.Passkeys.sweep(),
       passkey_relays: Kitsulan.Identity.PasskeyRelays.sweep(),
       # Короткие ссылки на чужие сайты после срока (Р340).
+      webhook_receipts: Kitsulan.Webhooks.sweep(),
       short_links: Kitsulan.ShortLinks.sweep(),
       # Решённые жалобы после срока хранения — с файлами снимка (Р365).
       reports: Kitsulan.Reports.Review.sweep()

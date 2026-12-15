@@ -711,6 +711,11 @@ service GuildService {
   // один новостной — одна. В канале-получателе — системное сообщение
   // `MESSAGE_KIND_CHANNEL_FOLLOW`.
   rpc FollowChannel(FollowChannelRequest) returns (FollowChannelResponse);
+  rpc ListIncomingWebhooks(ListIncomingWebhooksRequest) returns (ListIncomingWebhooksResponse);
+  rpc CreateIncomingWebhook(CreateIncomingWebhookRequest) returns (CreateIncomingWebhookResponse);
+  rpc RenameIncomingWebhook(RenameIncomingWebhookRequest) returns (RenameIncomingWebhookResponse);
+  rpc RotateIncomingWebhook(RotateIncomingWebhookRequest) returns (RotateIncomingWebhookResponse);
+  rpc DeleteIncomingWebhook(DeleteIncomingWebhookRequest) returns (DeleteIncomingWebhookResponse);
   // Подписки канала-получателя — с `PERMISSION_MANAGE_WEBHOOKS` в нём.
   rpc ListChannelFollows(ListChannelFollowsRequest) returns (ListChannelFollowsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -786,6 +791,7 @@ enum AuditAction {
   AUDIT_ACTION_INVITE_DELETE = 42;
   // Подписки на новостные каналы (Р359): у Fluxer — вебхуки подписчика.
   AUDIT_ACTION_WEBHOOK_CREATE = 50;
+  AUDIT_ACTION_WEBHOOK_UPDATE = 51;
   AUDIT_ACTION_WEBHOOK_DELETE = 52;
   AUDIT_ACTION_EMOJI_CREATE = 60;
   AUDIT_ACTION_EMOJI_UPDATE = 61;
@@ -1791,3 +1797,41 @@ message LeaveGuildResponse {
   // false — пользователь вступил снова позже выхода и остаётся участником.
   bool applied = 1;
 }
+
+// Р408. Секрет приходит только при создании и замене.
+message IncomingWebhook {
+  fixed64 webhook_id = 1;
+  string name = 2;
+}
+message ListIncomingWebhooksRequest {
+  fixed64 channel_id = 1;
+}
+message ListIncomingWebhooksResponse {
+  repeated IncomingWebhook webhooks = 1;
+}
+message CreateIncomingWebhookRequest {
+  fixed64 channel_id = 1;
+  string name = 2;
+}
+message CreateIncomingWebhookResponse {
+  IncomingWebhook webhook = 1;
+  string token = 2;
+}
+message RenameIncomingWebhookRequest {
+  fixed64 channel_id = 1;
+  fixed64 webhook_id = 2;
+  string name = 3;
+}
+message RenameIncomingWebhookResponse {}
+message RotateIncomingWebhookRequest {
+  fixed64 channel_id = 1;
+  fixed64 webhook_id = 2;
+}
+message RotateIncomingWebhookResponse {
+  string token = 1;
+}
+message DeleteIncomingWebhookRequest {
+  fixed64 channel_id = 1;
+  fixed64 webhook_id = 2;
+}
+message DeleteIncomingWebhookResponse {}

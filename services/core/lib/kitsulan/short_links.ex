@@ -249,6 +249,7 @@ defmodule Kitsulan.ShortLinks do
          :ok <- plain(path, "path"),
          {:ok, %URI{scheme: nil, host: nil, path: "/" <> _}} <- URI.new(path),
          false <- String.starts_with?(path, "//"),
+         false <- webhook_path?(path),
          false <- link_path?(path) do
       {:ok, false, path}
     else
@@ -263,6 +264,7 @@ defmodule Kitsulan.ShortLinks do
          {:ok, %URI{scheme: scheme, host: host, userinfo: nil} = uri}
          when is_binary(scheme) and is_binary(host) and host != "" <- URI.new(url),
          true <- String.downcase(scheme) in ["http", "https"],
+         false <- webhook_path?(url),
          false <- own_link?(uri) do
       {:ok, true, url}
     else
@@ -339,6 +341,9 @@ defmodule Kitsulan.ShortLinks do
       do: {:error, invalid(field, "Без пробелов, управляющих знаков и «\\»")},
       else: :ok
   end
+
+  # Р408. Не сохранять токен вебхука как открытую цель сокращателя.
+  defp webhook_path?(path), do: Regex.match?(~r/klw_[a-zA-Z0-9_-]{43}/, URI.decode(path))
 
   defp link_path?(path) do
     lower = String.downcase(path)

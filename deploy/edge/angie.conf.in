@@ -24,6 +24,7 @@ http {
     # Пропуск роя Kitsunebi (`cas:swarm`, 30 дней) лежит в пути анонса и веб-сида
     # (`/v1/ns/…/swarm/{пропуск}/…`): в журнал — путь без него.
     map $uri $edge_log_uri {
+        ~^/webhooks/ /webhooks/-;
         "~^(?<swarm_head>.*/swarm/)[^/]+(?<swarm_tail>/.*)?$" "${swarm_head}-${swarm_tail}";
         default $uri;
     }
@@ -59,6 +60,11 @@ http {
     server {
         listen 80;
         listen [::]:80;
+        location ^~ /webhooks/ {
+            access_log off;
+            error_log /dev/null;
+            return 404;
+        }
         location / {
             return 301 https://$host$request_uri;
         }

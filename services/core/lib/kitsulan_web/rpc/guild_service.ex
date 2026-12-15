@@ -93,6 +93,11 @@ defmodule KitsulanWeb.Rpc.GuildService do
   rpc "LeaveGuild", V1.LeaveGuildRequest, V1.LeaveGuildResponse
 
   # Подписки на новостные каналы (Р359).
+  rpc "ListIncomingWebhooks", V1.ListIncomingWebhooksRequest, V1.ListIncomingWebhooksResponse
+  rpc "CreateIncomingWebhook", V1.CreateIncomingWebhookRequest, V1.CreateIncomingWebhookResponse
+  rpc "RenameIncomingWebhook", V1.RenameIncomingWebhookRequest, V1.RenameIncomingWebhookResponse
+  rpc "RotateIncomingWebhook", V1.RotateIncomingWebhookRequest, V1.RotateIncomingWebhookResponse
+  rpc "DeleteIncomingWebhook", V1.DeleteIncomingWebhookRequest, V1.DeleteIncomingWebhookResponse
   rpc "FollowChannel", V1.FollowChannelRequest, V1.FollowChannelResponse
   rpc "ListChannelFollows", V1.ListChannelFollowsRequest, V1.ListChannelFollowsResponse
   rpc "DeleteChannelFollow", V1.DeleteChannelFollowRequest, V1.DeleteChannelFollowResponse
@@ -811,6 +816,36 @@ defmodule KitsulanWeb.Rpc.GuildService do
   end
 
   # --- Подписки на новостные каналы (Р359) ---
+
+  def list_incoming_webhooks(r, ctx) do
+    with {:ok, items, _} <- Kitsulan.Webhooks.manage(ctx.user.id, r.channel_id, :list),
+         do: {:ok, %V1.ListIncomingWebhooksResponse{webhooks: Enum.map(items, &incoming/1)}}
+  end
+
+  def create_incoming_webhook(r, ctx) do
+    with {:ok, item, token} <-
+           Kitsulan.Webhooks.manage(ctx.user.id, r.channel_id, :create, 0, r.name),
+         do: {:ok, %V1.CreateIncomingWebhookResponse{webhook: incoming(item), token: token}}
+  end
+
+  def rename_incoming_webhook(r, ctx) do
+    with {:ok, _, _} <-
+           Kitsulan.Webhooks.manage(ctx.user.id, r.channel_id, :rename, r.webhook_id, r.name),
+         do: {:ok, %V1.RenameIncomingWebhookResponse{}}
+  end
+
+  def rotate_incoming_webhook(r, ctx) do
+    with {:ok, _, token} <-
+           Kitsulan.Webhooks.manage(ctx.user.id, r.channel_id, :rotate, r.webhook_id),
+         do: {:ok, %V1.RotateIncomingWebhookResponse{token: token}}
+  end
+
+  def delete_incoming_webhook(r, ctx) do
+    with {:ok, _, _} <- Kitsulan.Webhooks.manage(ctx.user.id, r.channel_id, :delete, r.webhook_id),
+         do: {:ok, %V1.DeleteIncomingWebhookResponse{}}
+  end
+
+  defp incoming(h), do: %V1.IncomingWebhook{webhook_id: h.id, name: h.name}
 
   def follow_channel(%V1.FollowChannelRequest{} = r, ctx) do
     with {:ok, follow} <- News.follow(ctx.user.id, r.channel_id, r.target_channel_id) do

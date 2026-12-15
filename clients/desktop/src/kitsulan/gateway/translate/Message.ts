@@ -488,6 +488,10 @@ function translateWith(known: Parties, message: Message): WireMessage {
 			message_snapshots: [snapshot(message, message.forward, known)],
 		}),
 		...(message.crosspost !== undefined && crosspostFields(message.crosspost)),
+		...(message.webhookId > 0n && {
+			webhook_id: id(message.webhookId),
+			author: {...userPartial(undefined), id: id(message.webhookId), username: message.webhookName, global_name: null, bot: true},
+		}),
 		...(follow !== undefined && {
 			message_reference: {
 				guild_id: id(follow.guildId),

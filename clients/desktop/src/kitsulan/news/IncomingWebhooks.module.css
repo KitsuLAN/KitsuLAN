@@ -1,0 +1,23 @@
+.panel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--spacing-3);
+	color: var(--text-primary);
+	font-size: 0.875rem;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.panel h3 { font-weight: 600; }
+.panel p { color: var(--text-secondary); }
+.panel [role='alert'] { color: var(--text-danger); }
+.row, .actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--spacing-2);
+}
+.row {
+	border-top: 1px solid var(--background-modifier-accent);
+	padding-top: var(--spacing-3);
+	justify-content: space-between;
+}
