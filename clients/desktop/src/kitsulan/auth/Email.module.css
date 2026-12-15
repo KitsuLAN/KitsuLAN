@@ -43,6 +43,6 @@
 }
 
 .dialog button[type='submit'] {
-	background: var(--brand-500);
-	color: white;
+	background: var(--brand-primary);
+	color: var(--brand-primary-fill);
 }

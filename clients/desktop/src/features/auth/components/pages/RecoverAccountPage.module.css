@@ -72,6 +72,10 @@
 	cursor: pointer;
 }
 
+.form + button.link {
+	margin-top: 1.25rem;
+}
+
 .link:hover {
 	color: var(--text-primary);
 	text-decoration: underline;
