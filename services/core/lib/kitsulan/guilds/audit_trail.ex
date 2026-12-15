@@ -197,13 +197,13 @@ defmodule Kitsulan.Guilds.AuditTrail do
     for m <- Kitsulan.Messages.Store.found(channel_id, Enum.uniq(ids)),
         m.author_id != actor,
         reduce: %{},
-        do: (acc -> Map.update(acc, m.author_id, 1, &(&1 + 1)))
+        do: (acc -> Map.update(acc, message_author(m), 1, &(&1 + 1)))
   end
 
   defp before(pin, [_actor, channel_id, message_id], _state)
        when pin in [:message_pin, :message_unpin] do
     case Kitsulan.Messages.Store.fetch(channel_id, message_id) do
-      {:ok, message} -> message.author_id
+      {:ok, message} -> message_author(message)
       _ -> 0
     end
   end
@@ -489,8 +489,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
     case Map.keys(authors) do
       [author] ->
         [
-          {rpc(actor),
-           author |> member_entry_base("message.delete") |> Map.put(:options, options)}
+          {rpc(actor), author |> message_target("message.delete") |> Map.put(:options, options)}
         ]
 
       _several ->
@@ -532,7 +531,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
     [
       {rpc(actor),
        author
-       |> member_entry_base(kind)
+       |> message_target(kind)
        |> Map.put(:options, %{"channel_id" => channel_id, "message_id" => message_id})}
     ]
   end
@@ -601,6 +600,15 @@ defmodule Kitsulan.Guilds.AuditTrail do
       changes: changes,
       options: %{"role_name" => role.name}
     }
+
+  # Снимок вебхука сохраняется и после отзыва. У копий новостей тоже нет пользователя.
+  defp message_author(%{webhook: %{"id" => id, "name" => name}}), do: {:webhook, id, name}
+  defp message_author(message), do: message.author_id || 0
+
+  defp message_target({:webhook, id, name}, kind),
+    do: %{kind: kind, target_kind: "webhook", target_id: id, target_name: name}
+
+  defp message_target(author, kind), do: member_entry_base(author, kind)
 
   defp member_entry_base(user_id, kind),
     do: %{kind: kind, target_kind: "user", target_id: user_id}

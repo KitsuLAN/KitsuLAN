@@ -11,6 +11,7 @@ import {
 	wrapDesktopLocalResourceURL,
 } from '@app/features/messaging/utils/DesktopResourceUrl';
 import {isMobileOrTabletUserAgent} from '@app/features/platform/notifications/NotificationAlertOptions';
+import {ownKitsunebiFile} from '@app/kitsulan/files/AttachmentUrls';
 import {supportsShowSaveFilePicker} from '@app/features/platform/types/Browser';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import {downloadWithNative, isElectron, isFirefoxBrowser, openExternalUrl} from '@app/features/ui/utils/NativeUtils';
@@ -137,7 +138,7 @@ async function downloadViaFileSystemAccess(src: string, suggestedName: string, t
 				await writable.close();
 				return true;
 			}
-			throw new Error(`Failed to fetch ${src}: ${response.status}`);
+			throw new Error(`Failed to fetch attachment: ${response.status}`);
 		}
 		writable = await handle.createWritable();
 		await response.body.pipeTo(writable);
@@ -152,7 +153,8 @@ async function downloadViaFileSystemAccess(src: string, suggestedName: string, t
 }
 
 function shouldFetchBlobBeforeAnchor(src: string): boolean {
-	if (!isFirefoxBrowser()) return false;
+	// Между разными origin браузер игнорирует download и может открыть файл вместо чата.
+	if (!isFirefoxBrowser() && !ownKitsunebiFile(src)) return false;
 	if (/^(blob|data):/i.test(src)) return false;
 	return typeof fetch === 'function' && typeof URL.createObjectURL === 'function';
 }
@@ -162,7 +164,7 @@ async function downloadViaFetchBlob(src: string, suggestedName: string): Promise
 	try {
 		const response = await fetch(appendMediaProxyDownloadParam(src), {credentials: 'omit'});
 		if (!response.ok) {
-			throw new Error(`Failed to fetch ${src}: ${response.status}`);
+			throw new Error(`Failed to fetch attachment: ${response.status}`);
 		}
 		const blob = await response.blob();
 		const blobUrl = URL.createObjectURL(blob);
@@ -214,6 +216,8 @@ export async function downloadFile(src: string, type: MediaType, providedFilenam
 	}
 	if (await downloadViaFileSystemAccess(target, suggestedName, type)) return;
 	if (await downloadViaFetchBlob(target, suggestedName)) return;
+	// Не открываем билет Kitsunebi в адресной строке при отказе узла.
+	if (ownKitsunebiFile(target)) return;
 	if (downloadViaAnchor(target, suggestedName)) return;
 	await openExternalUrl(unwrapDesktopLocalResourceURL(appendMediaProxyDownloadParam(target)));
 }

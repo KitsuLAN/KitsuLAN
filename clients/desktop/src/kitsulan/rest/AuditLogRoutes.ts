@@ -230,7 +230,7 @@ export function auditEntry(entry: AuditEntry) {
 	const extra = options(entry);
 	const fields = changes(entry.changes);
 	// Снимок имени из конкретной записи, в том числе для ранних записей Р408 без изменений.
-	if (entry.options?.incomingWebhook && entry.targetName && !fields.some((field) => field.key === 'name')) {
+	if (WEBHOOK_ACTIONS.has(entry.action) && entry.options?.incomingWebhook && entry.targetName && !fields.some((field) => field.key === 'name')) {
 		fields.push(entry.action === AuditAction.WEBHOOK_DELETE
 			? {key: 'name', old_value: entry.targetName}
 			: {key: 'name', new_value: entry.targetName});

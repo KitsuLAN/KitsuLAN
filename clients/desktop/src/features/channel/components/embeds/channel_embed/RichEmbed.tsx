@@ -55,7 +55,8 @@ export const RichEmbed: FC<EmbedProps> = observer(
 		);
 		const shouldRenderMedia = hasAnyMedia || showGallery;
 		const promotesThumbnailToImage = embed.type === MessageEmbedTypes.ARTICLE || embed.type === MessageEmbedTypes.IMAGE;
-		const isInlineThumbnail = !hasVideo && hasThumbnail && !hasImage && !promotesThumbnailToImage;
+		const isInlineThumbnail =
+			!hasVideo && hasThumbnail && !promotesThumbnailToImage && (!hasImage || embed.type === MessageEmbedTypes.RICH);
 		const shouldRenderInlineThumbnail = isInlineThumbnail && !showGallery;
 		const isYouTubeEmbed = getUrlHostname(embed.provider?.url) === 'www.youtube.com';
 		const useNarrowWidth = shouldRenderMedia && !shouldRenderInlineThumbnail;
@@ -110,7 +111,7 @@ export const RichEmbed: FC<EmbedProps> = observer(
 								channelId={message.channelId}
 								data-flx="channel.embeds.channel-embed.rich-embed.embed-fields"
 							/>
-							{!shouldRenderInlineThumbnail && shouldRenderMedia && (
+							{shouldRenderMedia && (hasImage || !shouldRenderInlineThumbnail) && (
 								<div className={clsx(styles.embedMedia)} data-flx="channel.embeds.embed.rich-embed.embed-media">
 									{showGallery && galleryAttachments ? (
 										<AttachmentMosaic
