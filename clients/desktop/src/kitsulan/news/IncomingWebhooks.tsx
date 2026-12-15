@@ -84,8 +84,8 @@ export function IncomingWebhooks({channelId}: {channelId: string}) {
 	return (
 		<section className={styles.panel}>
 			<h3>{t('Входящие вебхуки', 'Incoming webhooks')} · {items.length}/15</h3>
-			<p>{t('Отправляйте JSON с полем content. Для Slack добавьте /slack и используйте поле text. Для открытой публичной ветки добавьте ?thread_id=ID.',
-				'POST JSON with a content field. For Slack append /slack and use text. For an open public thread append ?thread_id=ID.')}</p>
+			<p>{t('Для текста и карточек отправляйте JSON с content или embeds. Для файлов используйте multipart с files[0] и payload_json. Для Slack добавьте /slack и используйте text. Для открытой публичной ветки добавьте ?thread_id=ID.',
+				'Send JSON with content or embeds. For files, use multipart with files[0] and payload_json. For Slack append /slack and use text. For an open public thread append ?thread_id=ID.')}</p>
 			{url ? (
 				<>
 					<strong>{t('Сохраните ссылку сейчас. Любой, у кого она есть, сможет писать в канал. Повторно посмотреть её нельзя.',

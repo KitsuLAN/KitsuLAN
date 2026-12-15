@@ -122,6 +122,26 @@ defmodule Kitsulan.Message.V1.Embed do
   field :site_name, 5, type: :string, json_name: "siteName"
   field :color, 6, proto3_optional: true, type: :fixed32
   field :image, 7, type: Kitsulan.Message.V1.Attachment
+  field :rich, 8, type: :bool
+  field :fields, 9, repeated: true, type: Kitsulan.Message.V1.EmbedField
+  field :author_name, 10, type: :string, json_name: "authorName"
+  field :author_url, 11, type: :string, json_name: "authorUrl"
+  field :footer_text, 12, type: :string, json_name: "footerText"
+  field :timestamp, 13, type: :string
+  field :thumbnail, 14, type: Kitsulan.Message.V1.Attachment
+  field :author_icon, 15, type: Kitsulan.Message.V1.Attachment, json_name: "authorIcon"
+  field :footer_icon, 16, type: Kitsulan.Message.V1.Attachment, json_name: "footerIcon"
+end
+
+defmodule Kitsulan.Message.V1.EmbedField do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.EmbedField",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, type: :string
+  field :value, 2, type: :string
+  field :inline, 3, type: :bool
 end
 
 defmodule Kitsulan.Message.V1.ReplyPreview do

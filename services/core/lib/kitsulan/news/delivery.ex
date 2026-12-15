@@ -366,37 +366,12 @@ defmodule Kitsulan.News.Delivery do
   # Картинки превью — копиями в неймспейс получателя; уже скопированные в копию — те же. Ответ — превью
   # и новые копии картинок: при неудаче их ссылки снимаются вместе с `extra`.
   defp copy_embeds(namespace, embeds, current, extra) do
-    have =
-      for %{"image" => %{"blake3" => hex} = image} <- current, into: %{}, do: {hex, image}
+    case Kitsulan.Messages.Embeds.copy_images(embeds, namespace, current) do
+      {:ok, _, _} = ok ->
+        ok
 
-    embeds
-    |> Enum.reduce_while({:ok, [], []}, fn embed, {:ok, done, images} ->
-      case embed["image"] do
-        %{"blake3" => hex} = image ->
-          case have[hex] do
-            %{} = copied ->
-              {:cont, {:ok, [%{embed | "image" => copied} | done], images}}
-
-            nil ->
-              case Files.copy_image(namespace, image) do
-                {:ok, copy} ->
-                  {:cont, {:ok, [%{embed | "image" => copy} | done], [copy | images]}}
-
-                {:error, _error} ->
-                  {:halt, {:retry, images}}
-              end
-          end
-
-        _ ->
-          {:cont, {:ok, [embed | done], images}}
-      end
-    end)
-    |> case do
-      {:ok, done, images} ->
-        {:ok, Enum.reverse(done), images}
-
-      {:retry, images} ->
-        release(images ++ extra)
+      {:error, _} ->
+        release(extra)
         :retry
     end
   end

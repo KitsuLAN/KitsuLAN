@@ -1,7 +1,7 @@
 defmodule Kitsulan.Webhooks do
-  @moduledoc "Р408. Входящие текстовые вебхуки. Полный токен остаётся за пределами процесса сообщества."
+  @moduledoc "Р408. Входящие вебхуки. Полный токен остаётся за пределами процесса сообщества."
   import Ecto.Query
-  alias Kitsulan.{Error, Messages, RateLimit, Repo, Secret, Snowflake}
+  alias Kitsulan.{Error, Messages, RateLimit, Repo, Secret, Snowflake, WebhookMedia}
   alias Kitsulan.Guilds.Server
   alias Kitsulan.Messages.{Commands, Store}
 
@@ -73,10 +73,30 @@ defmodule Kitsulan.Webhooks do
   defp mutate(q, :rotate, _, digest), do: Repo.update_all(q, set: [digest: digest])
   defp mutate(q, :delete, _, _), do: Repo.delete_all(q)
 
-  def execute(digest, thread, content, key) do
+  def authorize(digest, thread) do
     case Repo.one(from h in "incoming_webhooks", where: h.digest == ^digest, select: h.guild_id) do
       nil -> missing()
-      guild -> Server.run(guild, {__MODULE__, :deliver, [digest, thread, content, key]})
+      guild -> Server.run(guild, {__MODULE__, :deliver, [digest, thread, :authorize, nil]})
+    end
+  end
+
+  def execute(_, _, _, :ignore, _), do: {:ok, :ignored}
+
+  def execute(ctx, digest, thread, content, key) when is_binary(content) do
+    with {:ok, input, _} <- WebhookMedia.parse(%{"content" => content}, []) do
+      execute(ctx, digest, thread, input, key)
+    end
+  end
+
+  def execute({guild, channel}, digest, thread, input, key) do
+    with {:ok, data} <- WebhookMedia.prepare(guild, channel, input) do
+      result = Server.run(guild, {__MODULE__, :deliver, [digest, thread, data, key]})
+
+      unless match?({:ok, %{inserted: true}}, result) do
+        WebhookMedia.release(data.files ++ Kitsulan.Messages.Embeds.files(data.cards))
+      end
+
+      result
     end
   end
 
@@ -89,8 +109,7 @@ defmodule Kitsulan.Webhooks do
                select: %{id: h.id, name: h.name, channel_id: h.channel_id}
            ),
          %{kind: kind} when kind in [:text, :news] <- state.channels[parent],
-         true <- allowed?(state, parent, thread),
-         :ok <- throttle(hook.id) do
+         true <- allowed?(state, parent, thread) do
       publish(state, hook, thread, content, key)
     else
       {:error, _} = error -> error
@@ -98,16 +117,19 @@ defmodule Kitsulan.Webhooks do
     end
   end
 
-  defp publish(state, _, _, :ignore, _), do: {:ok, :ignored, state, []}
+  defp publish(state, hook, _, :authorize, _) do
+    with :ok <- throttle(hook.id), do: {:ok, {state.guild.id, hook.channel_id}, state, []}
+  end
 
-  defp publish(state, hook, thread, content, key) do
-    with {:ok, text} <- Store.check_content(content, 0) do
-      channel = thread || hook.channel_id
+  defp publish(state, hook, thread, data, key) do
+    channel = thread || hook.channel_id
 
-      case Repo.transaction(fn -> insert(state, hook, channel, text, key) end) do
-        {:ok, {id, events}} -> {:ok, %{id: id, channel: channel}, state, events}
-        {:error, error} -> {:error, error}
-      end
+    case Repo.transaction(fn -> insert(state, hook, channel, data, key) end) do
+      {:ok, {id, events}} ->
+        {:ok, %{id: id, channel: channel, inserted: events != []}, state, events}
+
+      {:error, error} ->
+        {:error, error}
     end
   end
 
@@ -137,9 +159,19 @@ defmodule Kitsulan.Webhooks do
     end
   end
 
-  defp insert(state, hook, channel, text, key) do
+  defp insert(
+         state,
+         hook,
+         channel,
+         %{text: text, files: files, cards: cards, sources: sources},
+         key
+       ) do
     hash = key && Secret.hash(key)
-    payload = Secret.hash([Integer.to_string(channel), ":", text])
+
+    payload =
+      if sources == {[], []},
+        do: Secret.hash([Integer.to_string(channel), ":", text]),
+        else: Secret.hash(:erlang.term_to_binary({channel, text, sources}, [:deterministic]))
 
     previous =
       hash &&
@@ -157,12 +189,15 @@ defmodule Kitsulan.Webhooks do
         candidate = Snowflake.next_id()
 
         %{rows: [[id, pts]]} =
-          Repo.query!("SELECT * FROM post_webhook($1,$2,$3,$4,$5)", [
+          Repo.query!("SELECT * FROM post_webhook($1,$2,$3,$4,$5,$6,$7,$8)", [
             channel,
             candidate,
             text,
             hook.id,
-            hook.name
+            hook.name,
+            state.guild.id,
+            files,
+            cards
           ])
 
         if id != candidate, do: Snowflake.advance_past(id)

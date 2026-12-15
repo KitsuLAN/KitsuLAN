@@ -14,7 +14,7 @@ defmodule Kitsulan.Messages.Forward do
     18+ — в канал 18+ или в ЛС с отметкой чувствительного содержимого (Р389).
   """
 
-  alias Kitsulan.{Error, Files, Messages, Repo}
+  alias Kitsulan.{Error, Files, Messages}
   alias Kitsulan.Guilds.Mature
   alias Kitsulan.Messages.{Message, Store}
 
@@ -55,26 +55,9 @@ defmodule Kitsulan.Messages.Forward do
   """
   @spec copy_images(map(), String.t()) :: {:ok, map(), [map()]} | {:error, Error.t()}
   def copy_images(forward, namespace) do
-    forward["embeds"]
-    |> Enum.reduce_while({:ok, [], []}, fn embed, {:ok, embeds, images} ->
-      case embed["image"] do
-        %{} = image ->
-          case Files.copy_image(namespace, image) do
-            {:ok, copy} -> {:cont, {:ok, [%{embed | "image" => copy} | embeds], [copy | images]}}
-            {:error, error} -> {:halt, {:error, error, images}}
-          end
-
-        nil ->
-          {:cont, {:ok, [embed | embeds], images}}
-      end
-    end)
-    |> case do
-      {:ok, embeds, images} ->
-        {:ok, %{forward | "embeds" => Enum.reverse(embeds)}, images}
-
-      {:error, error, images} ->
-        if images != [], do: Repo.transaction(fn -> Files.release!(images) end)
-        {:error, error}
+    with {:ok, embeds, images} <-
+           Kitsulan.Messages.Embeds.copy_images(forward["embeds"], namespace, []) do
+      {:ok, %{forward | "embeds" => embeds}, images}
     end
   end
 
@@ -98,12 +81,10 @@ defmodule Kitsulan.Messages.Forward do
 
       adult ->
         embeds =
-          Enum.map(forward["embeds"], fn
-            %{"image" => %{} = image} = embed ->
-              %{embed | "image" => Map.put(image, "sensitive", true)}
-
-            embed ->
-              embed
+          Enum.map(forward["embeds"], fn embed ->
+            Enum.reduce(Kitsulan.Messages.Embeds.image_keys(), embed, fn key, item ->
+              if is_map(item[key]), do: put_in(item, [key, "sensitive"], true), else: item
+            end)
           end)
 
         snapshot = Map.merge(forward, %{"adult_source" => true, "embeds" => embeds})

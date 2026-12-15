@@ -81,6 +81,10 @@ defmodule Kitsulan.Messages.Embeds do
     end
   end
 
+  def preview_image(namespace, url) do
+    if valid(url) == [url], do: Files.preview(namespace, url), else: :none
+  end
+
   defp preview(namespace, url) do
     case Kitsulan.ShortLinks.unwrap(url) do
       :not_short ->
@@ -105,7 +109,46 @@ defmodule Kitsulan.Messages.Embeds do
 
   @doc "Файлы превью — картинки: ссылки на них снимаются вместе с сообщением."
   @spec files([map()]) :: [map()]
-  def files(embeds), do: for(%{"image" => %{} = image} <- embeds, do: image)
+  def files(embeds), do: for(e <- embeds, key <- image_keys(), is_map(e[key]), do: e[key])
+
+  def image_keys, do: ~w(image thumbnail author_icon footer_icon)
+
+  def copy_images(embeds, ns, current) do
+    have = Enum.group_by(files(current), & &1["blake3"])
+
+    {copies, {_, added}} =
+      Enum.map_reduce(embeds, {have, []}, fn embed, acc ->
+        Enum.reduce(image_keys(), {embed, acc}, fn key, {item, {existing, added}} = step ->
+          case item[key] do
+            %{"blake3" => hex} = image ->
+              case existing[hex] do
+                nil ->
+                  case Files.copy_image(ns, image) do
+                    {:ok, copy} -> {Map.put(item, key, copy), {existing, [copy | added]}}
+                    {:error, error} -> throw({:copy_failed, error, added})
+                  end
+
+                [copy | rest] ->
+                  remaining =
+                    if rest == [],
+                      do: Map.delete(existing, hex),
+                      else: Map.put(existing, hex, rest)
+
+                  {Map.put(item, key, copy), {remaining, added}}
+              end
+
+            _ ->
+              step
+          end
+        end)
+      end)
+
+    {:ok, copies, added}
+  catch
+    {:copy_failed, error, added} ->
+      if added != [], do: Repo.transaction(fn -> Files.release!(added) end)
+      {:error, error}
+  end
 
   @doc """
   Развернуть фоном ссылки сообщения, у которых ещё нет превью. Ничего нового, превью убраны

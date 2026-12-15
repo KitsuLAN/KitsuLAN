@@ -16,12 +16,9 @@ defmodule KitsulanWeb.IncomingWebhook do
          {:ok, thread, wait} <- query(conn.query_string),
          {:ok, key} <- key(get_req_header(conn, "idempotency-key")),
          [mime] <- get_req_header(conn, "content-type"),
-         {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(mime),
-         {:ok, body, conn} <- read_body(conn, length: limit(format), read_length: limit(format)),
-         false <- String.contains?(body, <<0>>),
-         {:ok, object} when is_map(object) <- Jason.decode(body),
-         {:ok, content, delivery} <- parse(conn, format, object),
-         {:ok, result} <- Webhooks.execute(hash, thread, content, delivery || key) do
+         {:ok, ctx, content, delivery, conn} <-
+           receive_payload(conn, format, hash, thread, Plug.Conn.Utils.content_type(mime)),
+         {:ok, result} <- Webhooks.execute(ctx, hash, thread, content, delivery || key) do
       cond do
         result == :ignored ->
           send_resp(conn, 204, "")
@@ -41,6 +38,8 @@ defmodule KitsulanWeb.IncomingWebhook do
           send_resp(conn, 204, "")
       end
     else
+      :large -> send_resp(conn, 413, "")
+      {:error, %{code: :unavailable}} -> send_resp(conn, 503, "")
       {:more, _, c} -> send_resp(c, 413, "")
       {:error, %{code: :not_found}} -> send_resp(conn, 404, "")
       {:error, %{code: :rate_limited, retry_after_ms: ms}} -> slow(conn, ms)
@@ -73,8 +72,37 @@ defmodule KitsulanWeb.IncomingWebhook do
   defp limit(field) when field in ["content", "text"], do: 32_768
   defp limit(_), do: 262_144
 
-  defp parse(_, field, object) when field in ["content", "text"] do
-    case object[field] do
+  defp receive_payload(
+         conn,
+         "content",
+         hash,
+         thread,
+         {:ok, "multipart", "form-data", %{"boundary" => boundary}}
+       )
+       when byte_size(boundary) in 1..70 do
+    with {:ok, ctx} <- Webhooks.authorize(hash, thread),
+         {:ok, body, files, c} <- KitsulanWeb.WebhookMultipart.read(conn),
+         {:ok, object} when is_map(object) <- Jason.decode(body),
+         {:ok, input, nil} <- Kitsulan.WebhookMedia.parse(object, files) do
+      {:ok, ctx, input, nil, c}
+    end
+  end
+
+  defp receive_payload(conn, format, hash, thread, {:ok, "application", "json", _}) do
+    with {:ok, body, c} <- read_body(conn, length: limit(format), read_length: limit(format)),
+         {:ok, object} when is_map(object) <- Jason.decode(body),
+         {:ok, content, delivery} <- parse(conn, format, object),
+         {:ok, ctx} <- Webhooks.authorize(hash, thread) do
+      {:ok, ctx, content, delivery, c}
+    end
+  end
+
+  defp receive_payload(_, _, _, _, _), do: :invalid
+
+  defp parse(_, "content", object), do: Kitsulan.WebhookMedia.parse(object, [])
+
+  defp parse(_, "text", object) do
+    case object["text"] do
       value when is_binary(value) ->
         if String.contains?(value, <<0>>), do: :invalid, else: {:ok, value, nil}
 

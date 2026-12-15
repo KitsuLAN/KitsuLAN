@@ -227,6 +227,13 @@ defmodule Kitsulan.Files.Placement do
     fn size -> decide(rules, admin?, guild_id, channel_id, roles, size, now) end
   end
 
+  # Вебхук не наследует роли и привилегии создателя.
+  def webhook_decider(guild_id, channel_id) do
+    rules = get().rules
+    now = System.system_time(:second)
+    fn size -> decide(rules, false, guild_id, channel_id, %{}, size, now) end
+  end
+
   @doc "Срок, который получает откреплённый файл без своего: как у правила «по умолчанию» сейчас."
   @spec default_until() :: integer()
   def default_until do
