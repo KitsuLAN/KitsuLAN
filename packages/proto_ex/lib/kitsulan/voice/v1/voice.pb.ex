@@ -21,6 +21,9 @@ defmodule Kitsulan.Voice.V1.PutStreamPreviewRequest do
 
   field :stream, 1, type: Kitsulan.Voice.V1.StreamRef
   field :image, 2, type: :bytes
+  field :encrypted_image, 3, type: :bytes, json_name: "encryptedImage"
+  field :clear, 4, type: :bool
+  field :epoch, 5, type: :int64
 end
 
 defmodule Kitsulan.Voice.V1.PutStreamPreviewResponse do
@@ -37,6 +40,7 @@ defmodule Kitsulan.Voice.V1.GetStreamPreviewRequest do
     syntax: :proto3
 
   field :stream, 1, type: Kitsulan.Voice.V1.StreamRef
+  field :viewer_connection_id, 2, type: :fixed64, json_name: "viewerConnectionId"
 end
 
 defmodule Kitsulan.Voice.V1.GetStreamPreviewResponse do
@@ -47,6 +51,8 @@ defmodule Kitsulan.Voice.V1.GetStreamPreviewResponse do
 
   field :image, 1, type: :bytes
   field :updated_at_ms, 2, type: :int64, json_name: "updatedAtMs"
+  field :encrypted_image, 3, type: :bytes, json_name: "encryptedImage"
+  field :epoch, 4, type: :int64
 end
 
 defmodule Kitsulan.Voice.V1.CallRef do

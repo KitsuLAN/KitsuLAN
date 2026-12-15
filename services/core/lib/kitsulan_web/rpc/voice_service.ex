@@ -63,15 +63,20 @@ defmodule KitsulanWeb.Rpc.VoiceService do
   def put_stream_preview(%V1.PutStreamPreviewRequest{} = r, ctx) do
     with :ok <- Limits.check(:stream_preview, ctx.remote_ip, Integer.to_string(ctx.user.id)),
          {:ok, ref} <- stream(r.stream),
-         :ok <- Voice.put_preview(ref, ctx.user.id, r.image) do
+         :ok <-
+           Voice.put_preview(
+             ref,
+             ctx.user.id,
+             Map.take(r, [:image, :encrypted_image, :clear, :epoch])
+           ) do
       {:ok, %V1.PutStreamPreviewResponse{}}
     end
   end
 
   def get_stream_preview(%V1.GetStreamPreviewRequest{} = r, ctx) do
     with {:ok, ref} <- stream(r.stream),
-         {:ok, {image, at}} <- Voice.preview(ref, ctx.user.id) do
-      {:ok, %V1.GetStreamPreviewResponse{image: image, updated_at_ms: at}}
+         {:ok, frame} <- Voice.preview(ref, ctx.user.id, r.viewer_connection_id) do
+      {:ok, struct(V1.GetStreamPreviewResponse, frame)}
     end
   end
 

@@ -38,13 +38,15 @@ import VoiceSettings from '@app/features/voice/state/VoiceSettings';
 import {readEffectiveNoiseSuppressionBackend} from '@app/features/voice/utils/noise_suppression/NoiseSuppressionRuntime';
 import {VOICE_DISCONNECT_DESCRIPTOR, VOICE_IN_CHAT_DESCRIPTOR} from '@app/features/voice/utils/VoiceMessageDescriptors';
 import {getActiveVoiceProcessingMode} from '@app/features/voice/utils/VoiceProcessingProfile';
+import {observeResize} from '@app/features/platform/utils/SharedResizeObserver';
+import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
 import {CallE2EEEmoji} from '@app/kitsulan/voice/e2ee/CallE2EEEmoji';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {ArrowClockwiseIcon, DesktopIcon, DeviceMobileIcon, PhoneXIcon, UsersIcon, XIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
-import {type MouseEvent as ReactMouseEvent, useCallback} from 'react';
+import {type MouseEvent as ReactMouseEvent, useCallback, useState} from 'react';
 
 const CONNECTING_DESCRIPTOR = msg({
 	message: 'Connecting...',
@@ -133,6 +135,15 @@ const ResolvedVoiceConnectionStatusInner = observer(function ResolvedVoiceConnec
 		channelId: connectedChannelId,
 	});
 	const showVoiceConnectionAvatarStack = voiceSettings.showVoiceConnectionAvatarStack;
+	const [avatarSlots, setAvatarSlots] = useState(2);
+	const measureAvatars = useCallback((element: HTMLDivElement | null) => {
+		if (!element) return;
+		return observeResize(element, ({contentRect}) => {
+			const rem = Number.parseFloat(getComputedStyle(element.ownerDocument.documentElement).fontSize);
+			setAvatarSlots(Math.max(1, Math.floor((contentRect.width - 4) / (2 * rem))));
+		});
+	}, []);
+	const showFingerprint = storeIsConnected && CallE2EE.encrypted;
 	const {openProps: popoutProps} = usePopout('voice-details-popout');
 	const isConnected = storeIsConnected;
 	const handleVoiceConnectionStatusContextMenu = useCallback(
@@ -383,20 +394,26 @@ const ResolvedVoiceConnectionStatusInner = observer(function ResolvedVoiceConnec
 						</div>
 					</div>
 				)}
-				{shouldShowVoiceConnectionAvatarStack && (
-					<div
-						className={styles.channelAvatarStack}
-						data-flx="voice.voice-connection-status.voice-connection-status-inner.channel-avatar-stack"
-					>
-						<VoiceParticipantSpeakingAvatarStack
-							entries={participantAvatarEntries}
-							guildId={avatarGuildId}
-							channelId={channel.id}
-							size={32}
-							maxVisible={4}
-							deduplicateUsers
-							data-flx="voice.voice-connection-status.voice-connection-status-inner.voice-participant-speaking-avatar-stack"
-						/>
+				{(shouldShowVoiceConnectionAvatarStack || showFingerprint) && (
+					<div className={styles.participantRow}>
+						{shouldShowVoiceConnectionAvatarStack && (
+							<div
+								ref={showFingerprint ? measureAvatars : undefined}
+								className={styles.channelAvatarStack}
+								data-flx="voice.voice-connection-status.voice-connection-status-inner.channel-avatar-stack"
+							>
+								<VoiceParticipantSpeakingAvatarStack
+									entries={participantAvatarEntries}
+									guildId={avatarGuildId}
+									channelId={channel.id}
+									size={32}
+									maxVisible={showFingerprint ? Math.min(4, avatarSlots - Number(participantAvatarEntries.length > avatarSlots)) : 4}
+									deduplicateUsers
+									data-flx="voice.voice-connection-status.voice-connection-status-inner.voice-participant-speaking-avatar-stack"
+								/>
+							</div>
+						)}
+						{showFingerprint && <CallE2EEEmoji place="inline" />}
 					</div>
 				)}
 			</div>
@@ -406,8 +423,6 @@ const ResolvedVoiceConnectionStatusInner = observer(function ResolvedVoiceConnec
 					data-flx="voice.voice-connection-status.voice-connection-status-inner.stage-voice-panel-prompt"
 				/>
 			)}
-			{/* KitsuLAN: 4 эмодзи сверки зашифрованного звонка (Ш7д). */}
-			{isConnected && <CallE2EEEmoji data-flx="voice.voice-connection-status.voice-connection-status-inner.call-e2ee-emoji" />}
 			<div
 				className={styles.mediaSection}
 				data-flx="voice.voice-connection-status.voice-connection-status-inner.media-section"

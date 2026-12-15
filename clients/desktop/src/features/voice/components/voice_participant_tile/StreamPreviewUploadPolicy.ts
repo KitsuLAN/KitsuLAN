@@ -68,7 +68,8 @@ export class StreamPreviewUploadScheduler {
 			return {action: 'upload', nextDelayMs: STREAM_PREVIEW_INITIAL_UPLOAD_INTERVAL_MS};
 		}
 		if (!input.hasSpectatorDemand) {
-			return {action: 'wait', nextDelayMs: STREAM_PREVIEW_DEMAND_IDLE_POLL_MS};
+			// Превью нужно ещё до первого зрителя.
+			return {action: 'upload', nextDelayMs: 30_000};
 		}
 		return {action: 'upload', nextDelayMs: this.steadyDelayMs()};
 	}

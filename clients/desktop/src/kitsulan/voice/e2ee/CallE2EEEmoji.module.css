@@ -35,8 +35,34 @@
 
 .emoji {
 	font-size: 1.125rem;
-	letter-spacing: 0.25rem;
+	display: inline-flex;
+	gap: 0.1875rem;
+	line-height: 1;
+	white-space: nowrap;
 	user-select: all;
+}
+
+.emoji > * {
+	width: 1em;
+	height: 1em;
+	text-align: center;
+}
+
+.inline {
+	margin-inline-start: auto;
+	flex: none;
+	padding: 0;
+	gap: 0.25rem;
+}
+
+.inline.pending {
+	max-width: 55%;
+}
+
+.inline.pending span {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 .pending {

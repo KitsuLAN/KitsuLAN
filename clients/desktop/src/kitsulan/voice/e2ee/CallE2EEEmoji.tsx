@@ -3,6 +3,7 @@
 // участников они одинаковые, если никто — и сервер тоже — не подменил ключ; новый участник или уход —
 // новый ключ и новые эмодзи.
 
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import styles from '@app/kitsulan/voice/e2ee/CallE2EEEmoji.module.css';
 import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
@@ -11,6 +12,38 @@ import {useLingui} from '@lingui/react/macro';
 import {LockSimpleIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
+import {useEffect, useState} from 'react';
+
+type Assets = Readonly<Record<string, string>>;
+let loaded: Assets | null = null;
+
+const Fingerprint = observer(function Fingerprint({emoji}: {emoji: ReadonlyArray<string>}) {
+	const saving = PassiveMode.on;
+	const [assets, setAssets] = useState<Assets | null>(loaded);
+	useEffect(() => {
+		// В экономии трафика используем только уже загруженный набор или Unicode.
+		if (saving || assets || PassiveMode.on) return;
+		let active = true;
+		void import('./CallEmojiAssets')
+			.then(({callEmojiAssets}) => {
+				loaded = callEmojiAssets;
+				if (active) setAssets(loaded);
+			})
+			.catch(() => {
+				if (active) setAssets({});
+			});
+		return () => {
+			active = false;
+		};
+	}, [saving, assets]);
+	return (
+		<span className={styles.emoji} dir="ltr" data-flx="kitsulan.voice.call-e2ee-emoji.emoji">
+			{emoji.map((symbol, index) => assets?.[symbol] ? (
+				<img key={index} src={assets[symbol]} alt={symbol} draggable={false} />
+			) : <span key={index}>{assets || saving ? symbol : '·'}</span>)}
+		</span>
+	);
+});
 
 const VERIFY_HINT_DESCRIPTOR = msg({
 	message:
@@ -31,16 +64,17 @@ const VERIFYING_DESCRIPTOR = msg({
 export const CallE2EEEmoji = observer(function CallE2EEEmoji({
 	place = 'panel',
 }: {
-	place?: 'panel' | 'floating' | 'header';
+	place?: 'panel' | 'floating' | 'header' | 'inline';
 }) {
 	const {i18n} = useLingui();
 	if (!CallE2EE.encrypted) return null;
 	const emoji = CallE2EE.emoji;
 	return (
-		<Tooltip text={i18n._(VERIFY_HINT_DESCRIPTOR)} position="top" data-flx="kitsulan.voice.call-e2ee-emoji.tooltip">
+		<Tooltip text={i18n._(emoji ? VERIFY_HINT_DESCRIPTOR : VERIFYING_DESCRIPTOR)} position="top" data-flx="kitsulan.voice.call-e2ee-emoji.tooltip">
 			<div
 				className={clsx(
 					styles.row,
+					place === 'inline' && styles.inline,
 					place === 'floating' && styles.floating,
 					place === 'header' && styles.header,
 					emoji === null && styles.pending,
@@ -58,9 +92,7 @@ export const CallE2EEEmoji = observer(function CallE2EEEmoji({
 				{emoji === null ? (
 					<span data-flx="kitsulan.voice.call-e2ee-emoji.verifying">{i18n._(VERIFYING_DESCRIPTOR)}</span>
 				) : (
-					<span className={styles.emoji} data-flx="kitsulan.voice.call-e2ee-emoji.emoji">
-						{emoji.join('')}
-					</span>
+					<Fingerprint emoji={emoji} />
 				)}
 			</div>
 		</Tooltip>

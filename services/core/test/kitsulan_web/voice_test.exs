@@ -329,6 +329,40 @@ defmodule KitsulanWeb.VoiceTest do
     assert length(livekit_calls("RemoveParticipant")) == 1
   end
 
+  test "Р420: превью до входа требует права подключаться", %{conn: conn, port: port} = ctx do
+    {owner, _, _} = sync(port, ctx.owner)
+    {owner, server, _} = enter(owner, ctx, ctx.voice, port)
+    owner = join(owner, ctx, ctx.voice, server.connection_id, self_stream: true)
+    {_, _} = voice_state(owner)
+
+    ref = %VoiceV1.StreamRef{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.voice,
+      connection_id: server.connection_id
+    }
+
+    service = "kitsulan.voice.v1.VoiceService"
+    put = %VoiceV1.PutStreamPreviewRequest{stream: ref, image: <<255, 216, 255, 1>>}
+    get = %VoiceV1.GetStreamPreviewRequest{stream: ref}
+    assert {:ok, _} = call(conn, service, "PutStreamPreview", put, token: ctx.owner)
+    assert {:ok, _} = call(conn, service, "GetStreamPreview", get, token: ctx.user)
+
+    deny = %G.SetPermissionOverwriteRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.voice,
+      overwrite: %G.PermissionOverwrite{
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: ctx.guild_id,
+        deny: Permissions.mask([:connect])
+      }
+    }
+
+    {:ok, _} = call(conn, @guilds, "SetPermissionOverwrite", deny, token: ctx.owner)
+
+    assert {:error, "not_found", _, _} =
+             call(conn, service, "GetStreamPreview", get, token: ctx.user)
+  end
+
   test "превью показа экрана: заливает показывающий, видит канал — смотрит; показ кончился — нет (Ш7г)",
        %{conn: conn, port: port} = ctx do
     {fox, _, _} = sync(port, ctx.user)
@@ -378,6 +412,56 @@ defmodule KitsulanWeb.VoiceTest do
 
     assert {:ok, %{image: ^jpeg, updated_at_ms: at}} = get.(ctx.owner)
     assert at > 0
+
+    {:ok, pid} = Kitsulan.Guilds.Server.running_local(ctx.guild_id)
+
+    :sys.replace_state(pid, fn state ->
+      update_in(state.voice.previews[server.connection_id].updated_at_ms, &(&1 - 46_000))
+    end)
+
+    assert {:error, "not_found", _, _} = get.(ctx.owner)
+    assert {:ok, _} = put.(ctx.user, jpeg)
+
+    other = %{stream | channel_id: ctx.small}
+
+    assert {:error, "not_found", _, _} =
+             call(
+               conn,
+               service,
+               "GetStreamPreview",
+               %VoiceV1.GetStreamPreviewRequest{stream: other},
+               token: ctx.owner
+             )
+
+    assert {:error, "not_found", _, _} =
+             call(
+               conn,
+               service,
+               "PutStreamPreview",
+               %VoiceV1.PutStreamPreviewRequest{stream: other, image: jpeg},
+               token: ctx.user
+             )
+
+    assert {:error, "not_found", _, _} =
+             call(
+               conn,
+               service,
+               "PutStreamPreview",
+               %VoiceV1.PutStreamPreviewRequest{stream: stream, clear: true},
+               token: ctx.owner
+             )
+
+    assert {:ok, _} =
+             call(
+               conn,
+               service,
+               "PutStreamPreview",
+               %VoiceV1.PutStreamPreviewRequest{stream: stream, clear: true},
+               token: ctx.user
+             )
+
+    assert {:error, "not_found", _, _} = get.(ctx.owner)
+    assert {:ok, _} = put.(ctx.user, jpeg)
 
     # Показ кончился — превью ушло.
     _fox = join(fox, ctx, ctx.voice, server.connection_id, self_stream: false)
