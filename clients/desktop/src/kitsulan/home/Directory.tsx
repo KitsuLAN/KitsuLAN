@@ -11,20 +11,9 @@ import {
 import {Code, ConnectError} from '@connectrpc/connect';
 import {useEffect, useState} from 'react';
 import styles from './Directory.module.css';
+import {DirectoryPeers} from './DirectoryPeers';
 
-function categories() {
-	return new Map([
-		['gaming', t('Игры', 'Gaming')],
-		['music', t('Музыка', 'Music')],
-		['entertainment', t('Развлечения', 'Entertainment')],
-		['education', t('Образование', 'Education')],
-		['technology', t('Наука и технологии', 'Science & technology')],
-		['creators', t('Авторы', 'Creators')],
-		['anime', t('Аниме и манга', 'Anime & manga')],
-		['movies', t('Кино и сериалы', 'Movies & TV')],
-		['other', t('Другое', 'Other')],
-	]);
-}
+import {categories} from './DirectoryCategories';
 function Category({
 	value,
 	onChange,
@@ -44,7 +33,7 @@ function Category({
 			onChange={(e) => onChange(e.target.value)}
 		>
 			{all && <option value="">{t('Все категории', 'All categories')}</option>}
-			{Array.from(categories(), ([key, name]) => (
+			{Array.from(categories(t), ([key, name]) => (
 				<option key={key} value={key}>
 					{name}
 				</option>
@@ -55,6 +44,7 @@ function Category({
 const languagePattern = '[a-zA-Z]{2,3}(-[a-zA-Z]{2})?';
 type Run = (job: () => Promise<unknown>, listingId?: bigint) => Promise<boolean>;
 function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; busy: boolean; close: () => void}) {
+	const [shareWithPartners, setShare] = useState(card.details?.shareWithPartners ?? false);
 	const [category, setCategory] = useState(card.details?.category ?? 'gaming');
 	const [language, setLanguage] = useState(card.details?.language ?? t('ru', 'en'));
 	const [tags, setTags] = useState(card.details?.tags.join(', ') ?? '');
@@ -85,7 +75,7 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 				homeApi().home.submitDirectory({
 					guildId: card.guildId,
 					version: card.version,
-					details: {description, category, language, tags: values},
+					details: {description, category, language, tags: values, shareWithPartners},
 				}),
 			)
 		)
@@ -136,6 +126,19 @@ function Application({card, run, busy, close}: {card: DirectoryCard; run: Run; b
 				{t('До 10 тегов через запятую, по 2–30 символов', 'Up to 10 comma-separated tags, 2–30 characters each')}
 				<input maxLength={320} value={tags} onChange={(e) => setTags(e.target.value)} />
 			</label>
+			<label className={styles.share}>
+				<input type="checkbox" checked={shareWithPartners} onChange={(e) => setShare(e.target.checked)} />
+				{t(
+					'Разрешить показ карточки всем текущим и будущим прямым партнёрам инстанса',
+					'Share this listing with all current and future direct partners of this instance',
+				)}
+			</label>
+			<p>
+				{t(
+					'Партнёры получат название, ID, описание, категорию, язык, теги и предупреждения. Они могут сохранить копию.',
+					'Partners will receive the name, ID, description, category, language, tags and warnings. They can retain a copy.',
+				)}
+			</p>
 			{error && <p role="alert">{error}</p>}
 			<div className={styles.actions}>
 				<Button small type="submit" disabled={busy}>
@@ -166,7 +169,16 @@ function Listing({
 	const {guildId, version, name, details, status, nsfw, contentWarning, warningText} = card;
 	const ref = {guildId, version};
 	const warning = nsfw || contentWarning;
-	const review = (decision: Status) => run(() => homeApi().home.reviewDirectory({...ref, decision}), guildId);
+	const review = (decision: Status) =>
+		run(
+			() =>
+				homeApi().home.reviewDirectory({
+					...ref,
+					decision,
+					approveSharing: decision === Status.APPROVED && details?.shareWithPartners,
+				}),
+			guildId,
+		);
 	const join = () =>
 		run(() => homeApi().home.joinDirectory({...ref, acceptNsfw: nsfw, acceptContentWarning: contentWarning}), guildId);
 	const labels = {
@@ -189,6 +201,14 @@ function Listing({
 				{view === View.OWNED && <span>{labels[status]}</span>}
 			</div>
 			{view !== View.PUBLIC && <small>ID {guildId.toString()}</small>}
+			{view === View.PARTNERS && <strong dir="ltr">{card.partnerOrigin}</strong>}
+			{(view === View.OWNED || view === View.PENDING) && details && (
+				<strong>
+					{details.shareWithPartners
+						? t('Локальный каталог и союз инстансов', 'Local and partner directories')
+						: t('Только локальный каталог', 'Local directory only')}
+				</strong>
+			)}
 			{warning && (
 				<div className={styles.warning}>
 					{nsfw && <strong>{t('18+ · Только для взрослых', '18+ · Adults only')}</strong>}
@@ -206,7 +226,7 @@ function Listing({
 					{details && (
 						<>
 							<div className={styles.tags}>
-								<strong>{categories().get(details.category)}</strong>
+								<strong>{categories(t).get(details.category)}</strong>
 								<span>{details.language.toUpperCase()}</span>
 							</div>
 							<p dir="auto">{details.description}</p>
@@ -243,6 +263,7 @@ function Listing({
 						</>
 					) : (
 						<div className={styles.actions}>
+							{view === View.PARTNERS && <PartnerLink origin={card.partnerOrigin} id={guildId} />}
 							{view === View.PUBLIC && (
 								<>
 									{card.member ? (
@@ -280,7 +301,9 @@ function Listing({
 							{view === View.PENDING && (
 								<>
 									<Button small disabled={busy} onClick={() => review(Status.APPROVED)}>
-										{t('Одобрить', 'Approve')}
+										{details?.shareWithPartners
+											? t('Одобрить для инстанса и союза', 'Approve locally and for partners')
+											: t('Одобрить', 'Approve')}
 									</Button>
 									<Button small variant="secondary" disabled={busy} onClick={() => review(Status.REJECTED)}>
 										{t('Отклонить', 'Reject')}
@@ -292,6 +315,47 @@ function Listing({
 				</>
 			)}
 		</article>
+	);
+}
+
+function PartnerLink({origin, id}: {origin: string; id: bigint}) {
+	const [confirm, setConfirm] = useState(false);
+	let url: URL;
+	try {
+		url = new URL(origin);
+	} catch {
+		return null;
+	}
+	if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash)
+		return null;
+	if (!confirm)
+		return (
+			<Button small onClick={() => setConfirm(true)}>
+				{t('Перейти на инстанс', 'Visit instance')}
+			</Button>
+		);
+	return (
+		<>
+			<p>
+				{t(
+					'Вы откроете другой инстанс в новой вкладке. Он увидит ваш IP-адрес. Понадобится местный аккаунт.',
+					'The other instance will open in a new tab and see your IP address. A local account there is required.',
+				)}
+			</p>
+			<a
+				className={styles.external}
+				href={url.origin + '/directory/#' + id.toString()}
+				target="_blank"
+				rel="noopener noreferrer"
+				referrerPolicy="no-referrer"
+			>
+				{t('Открыть ', 'Open ')}
+				{url.origin}
+			</a>
+			<Button small variant="secondary" onClick={() => setConfirm(false)}>
+				{t('Отмена', 'Cancel')}
+			</Button>
+		</>
 	);
 }
 
@@ -385,7 +449,7 @@ export function Directory({admin}: {admin: boolean}) {
 			setSaving(false);
 		}
 	};
-	const tabs = [View.PUBLIC, View.OWNED, ...(admin ? [View.PENDING] : [])];
+	const tabs = [View.PUBLIC, View.PARTNERS, View.OWNED, ...(admin ? [View.PENDING] : [])];
 	return (
 		<section className={styles.directory}>
 			<div className={styles.actions}>
@@ -402,16 +466,24 @@ export function Directory({admin}: {admin: boolean}) {
 					>
 						{v === View.PUBLIC
 							? t('Каталог', 'Explore')
-							: v === View.OWNED
-								? t('Мои заявки', 'My listings')
-								: t('На проверке', 'Review queue')}
+							: v === View.PARTNERS
+								? t('Союз инстансов', 'Partners')
+								: v === View.OWNED
+									? t('Мои заявки', 'My listings')
+									: t('На проверке', 'Review queue')}
 					</Button>
 				))}
 				<Button small variant="secondary" disabled={busy} onClick={() => setRevision((v) => v + 1)}>
 					{t('Обновить', 'Refresh')}
 				</Button>
 			</div>
-			{view === View.PUBLIC && (
+			{admin && view === View.PARTNERS && (
+				<details>
+					<summary>{t('Управление партнёрами', 'Manage partners')}</summary>
+					<DirectoryPeers />
+				</details>
+			)}
+			{(view === View.PUBLIC || view === View.PARTNERS) && (
 				<div className={styles.filters}>
 					<input
 						type="search"
@@ -451,7 +523,7 @@ export function Directory({admin}: {admin: boolean}) {
 			{loading && <p>{t('Загрузка…', 'Loading…')}</p>}
 			{!loading && !error && !cards.length && (
 				<p>
-					{view === View.PUBLIC
+					{view === View.PUBLIC || view === View.PARTNERS
 						? t('Сообщества не найдены.', 'No communities found.')
 						: view === View.OWNED
 							? t('Здесь появятся сообщества, которыми вы владеете.', 'Communities you own will appear here.')
@@ -460,7 +532,14 @@ export function Directory({admin}: {admin: boolean}) {
 			)}
 			<div className={styles.grid}>
 				{cards.map((card) => (
-					<Listing key={card.guildId.toString()} card={card} admin={admin} view={view} busy={busy} run={run} />
+					<Listing
+						key={card.partnerOrigin + '#' + card.guildId.toString()}
+						card={card}
+						admin={admin}
+						view={view}
+						busy={busy}
+						run={run}
+					/>
 				))}
 			</div>
 			<div className={styles.actions}>

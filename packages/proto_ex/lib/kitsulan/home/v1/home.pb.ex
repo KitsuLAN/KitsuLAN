@@ -9,6 +9,7 @@ defmodule Kitsulan.Home.V1.DirectoryView do
   field :DIRECTORY_VIEW_PUBLIC, 1
   field :DIRECTORY_VIEW_OWNED, 2
   field :DIRECTORY_VIEW_PENDING, 3
+  field :DIRECTORY_VIEW_PARTNERS, 4
 end
 
 defmodule Kitsulan.Home.V1.DirectoryStatus do
@@ -140,6 +141,7 @@ defmodule Kitsulan.Home.V1.DirectoryDetails do
   field :category, 2, type: :string
   field :language, 3, type: :string
   field :tags, 4, repeated: true, type: :string
+  field :share_with_partners, 5, type: :bool, json_name: "shareWithPartners"
 end
 
 defmodule Kitsulan.Home.V1.DirectoryCard do
@@ -158,6 +160,7 @@ defmodule Kitsulan.Home.V1.DirectoryCard do
   field :nsfw, 8, type: :bool
   field :content_warning, 9, type: :bool, json_name: "contentWarning"
   field :warning_text, 10, type: :string, json_name: "warningText"
+  field :partner_origin, 11, type: :string, json_name: "partnerOrigin"
 end
 
 defmodule Kitsulan.Home.V1.ListDirectoryRequest do
@@ -171,6 +174,7 @@ defmodule Kitsulan.Home.V1.ListDirectoryRequest do
   field :category, 3, type: :string
   field :language, 4, type: :string
   field :before_id, 5, type: :uint64, json_name: "beforeId"
+  field :shared_guild_id, 6, type: :uint64, json_name: "sharedGuildId"
 end
 
 defmodule Kitsulan.Home.V1.ListDirectoryResponse do
@@ -227,6 +231,7 @@ defmodule Kitsulan.Home.V1.ReviewDirectoryRequest do
   field :guild_id, 1, type: :uint64, json_name: "guildId"
   field :version, 2, type: :uint64
   field :decision, 3, type: Kitsulan.Home.V1.DirectoryStatus, enum: true
+  field :approve_sharing, 4, type: :bool, json_name: "approveSharing"
 end
 
 defmodule Kitsulan.Home.V1.ReviewDirectoryResponse do
@@ -253,4 +258,103 @@ defmodule Kitsulan.Home.V1.JoinDirectoryResponse do
     full_name: "kitsulan.home.v1.JoinDirectoryResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Home.V1.DirectoryPeer do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.DirectoryPeer",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :origin, 1, type: :string
+  field :public_key, 2, type: :string, json_name: "publicKey"
+  field :version, 3, type: :uint64
+  field :synced_at, 4, type: :int64, json_name: "syncedAt"
+  field :allowed, 5, type: :bool
+end
+
+defmodule Kitsulan.Home.V1.ListDirectoryPeersRequest do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.ListDirectoryPeersRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Home.V1.ListDirectoryPeersResponse do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.ListDirectoryPeersResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :public_key, 1, type: :string, json_name: "publicKey"
+  field :peers, 2, repeated: true, type: Kitsulan.Home.V1.DirectoryPeer
+end
+
+defmodule Kitsulan.Home.V1.SetDirectoryPeerRequest do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.SetDirectoryPeerRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :origin, 1, type: :string
+  field :public_key, 2, type: :string, json_name: "publicKey"
+  field :version, 3, type: :uint64
+end
+
+defmodule Kitsulan.Home.V1.SetDirectoryPeerResponse do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.SetDirectoryPeerResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Home.V1.ExchangeDirectoryRequest do
+  @moduledoc """
+  Подписанный запрос только от прямого партнёра. Без сессии пользователя.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.home.v1.ExchangeDirectoryRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :public_key, 1, type: :bytes, json_name: "publicKey"
+  field :issued_at_ms, 2, type: :int64, json_name: "issuedAtMs"
+  field :nonce, 3, type: :bytes
+  field :signature, 4, type: :bytes
+  field :before_id, 5, type: :uint64, json_name: "beforeId"
+end
+
+defmodule Kitsulan.Home.V1.ExchangeDirectoryResponse do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.ExchangeDirectoryResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :payload, 1, type: :bytes
+  field :signature, 2, type: :bytes
+end
+
+defmodule Kitsulan.Home.V1.DirectoryExport do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.DirectoryExport",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :listings, 1, repeated: true, type: Kitsulan.Home.V1.DirectoryListing
+  field :next_before_id, 2, type: :uint64, json_name: "nextBeforeId"
+end
+
+defmodule Kitsulan.Home.V1.DirectoryListing do
+  use Protobuf,
+    full_name: "kitsulan.home.v1.DirectoryListing",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :uint64, json_name: "guildId"
+  field :name, 2, type: :string
+  field :details, 3, type: Kitsulan.Home.V1.DirectoryDetails
+  field :nsfw, 4, type: :bool
+  field :content_warning, 5, type: :bool, json_name: "contentWarning"
+  field :warning_text, 6, type: :string, json_name: "warningText"
 end

@@ -14,6 +14,7 @@ defmodule Kitsulan.Guilds.Directory do
     field :language, :string
     field :tags, {:array, :string}
     field :search_text, :string
+    field :share_with_partners, :boolean, default: false
   end
 
   @categories ~w(gaming music entertainment education technology creators anime movies other)
@@ -48,10 +49,21 @@ defmodule Kitsulan.Guilds.Directory do
       r.view == :DIRECTORY_VIEW_PENDING and not Identity.admin?(user) ->
         denied()
 
-      r.view not in [:DIRECTORY_VIEW_OWNED, :DIRECTORY_VIEW_PUBLIC, :DIRECTORY_VIEW_PENDING] or
-        r.before_id > @max_id or not text?(q, 0, 100) or r.category not in ["" | @categories] or
+      r.view not in [
+        :DIRECTORY_VIEW_OWNED,
+        :DIRECTORY_VIEW_PUBLIC,
+        :DIRECTORY_VIEW_PENDING,
+        :DIRECTORY_VIEW_PARTNERS
+      ] or
+        r.shared_guild_id > @max_id or
+        (r.shared_guild_id > 0 and r.view != :DIRECTORY_VIEW_PUBLIC) or r.before_id > @max_id or
+        not text?(q, 0, 100) or
+        r.category not in ["" | @categories] or
           (lang != "" and not language?(lang)) ->
         invalid()
+
+      r.view == :DIRECTORY_VIEW_PARTNERS ->
+        Kitsulan.Guilds.DirectoryPeers.search(r, q, lang)
 
       true ->
         base =
@@ -84,6 +96,11 @@ defmodule Kitsulan.Guilds.Directory do
             :DIRECTORY_VIEW_PENDING -> where(base, [_, d], d.status == :pending)
             :DIRECTORY_VIEW_PUBLIC -> where(base, [_, d], d.status == :approved)
           end
+
+        base =
+          if r.shared_guild_id > 0,
+            do: where(base, [g, d], g.id == ^r.shared_guild_id and d.share_with_partners),
+            else: base
 
         base = if r.before_id > 0, do: where(base, [g], g.id < ^r.before_id), else: base
 
@@ -163,16 +180,26 @@ defmodule Kitsulan.Guilds.Directory do
 
   defp transition(:withdraw, %{version: v}, _, _) when v > 0, do: {:ok, nil}
 
-  defp transition(:review, %{status: status}, r, _) do
+  defp transition(:review, %{status: status, share_with_partners: share}, r, _) do
     case {status, r.decision} do
-      {:pending, :DIRECTORY_STATUS_APPROVED} -> {:ok, %{status: :approved}}
-      {:pending, :DIRECTORY_STATUS_REJECTED} -> {:ok, %{status: :rejected}}
-      {:approved, :DIRECTORY_STATUS_REMOVED} -> {:ok, %{status: :removed}}
-      _ -> invalid()
+      {:pending, :DIRECTORY_STATUS_APPROVED} when r.approve_sharing == share ->
+        {:ok, %{status: :approved}}
+
+      {:pending, :DIRECTORY_STATUS_REJECTED} ->
+        {:ok, %{status: :rejected}}
+
+      {:approved, :DIRECTORY_STATUS_REMOVED} ->
+        {:ok, %{status: :removed}}
+
+      _ ->
+        invalid()
     end
   end
 
-  defp transition(:submit, _, %{details: %{} = d}, g) do
+  defp transition(:submit, _, %{details: %{} = d}, g), do: details(d, g.name)
+  defp transition(_, _, _, _), do: invalid()
+
+  def details(d, name) do
     description = d.description |> String.replace(~r/[\r\n]+/, " ") |> String.trim()
     language = normalize(d.language)
     tags = Enum.map(d.tags, &normalize/1)
@@ -182,17 +209,16 @@ defmodule Kitsulan.Guilds.Directory do
          Enum.all?(tags, &(text?(&1, 2, 30) and not String.contains?(&1, ","))) do
       {:ok,
        %{
+         share_with_partners: d.share_with_partners,
          description: description,
          language: language,
          tags: tags,
          category: d.category,
          status: :pending,
-         search_text: normalize(Enum.join([g.name, description | tags], "\n"))
+         search_text: normalize(Enum.join([name, description | tags], "\n"))
        }}
     else
       invalid()
     end
   end
-
-  defp transition(_, _, _, _), do: invalid()
 end

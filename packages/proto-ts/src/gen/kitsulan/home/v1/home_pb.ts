@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/home/v1/home.proto.
  */
 export const file_kitsulan_home_v1_home: GenFile = /*@__PURE__*/
-  fileDesc("ChtraXRzdWxhbi9ob21lL3YxL2hvbWUucHJvdG8SEGtpdHN1bGFuLmhvbWUudjEiQgoJSG9tZVN0YXRlEg8KB3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJbChlVcGRhdGVJbnN0YW5jZUhvbWVSZXF1ZXN0EhgKEGV4cGVjdGVkX3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJTChpVcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEiQKBHBhZ2UYAiABKAsyFi5raXRzdWxhbi5wYWdlLnYxLlBhZ2UiFAoSR2V0SG9tZUxpdmVSZXF1ZXN0IloKE0dldEhvbWVMaXZlUmVzcG9uc2USKQoFY2FyZHMYASADKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVDYXJkEhgKEHJlZnJlc2hfYWZ0ZXJfbXMYAiABKA0ikQEKCEhvbWVDYXJkEjEKCWNvbW11bml0eRgBIAEoCzIeLmtpdHN1bGFuLnBhZ2UudjEuQ29tbXVuaXR5UmVmEjAKB3ByZXZpZXcYAiABKAsyHy5raXRzdWxhbi5ndWlsZC52MS5HdWlsZFByZXZpZXcSDgoGbWVtYmVyGAMgASgIEhAKCGpvaW5hYmxlGAQgASgIIiwKGEpvaW5HdWlsZEZyb21Ib21lUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBiItChlKb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEhAKCGd1aWxkX2lkGAEgASgGIj8KDkFja0hvbWVSZXF1ZXN0EhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIXCg9kaXNtaXNzX3dlbGNvbWUYAiABKAgiQgoPQWNrSG9tZVJlc3BvbnNlEhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIZChF3ZWxjb21lX2Rpc21pc3NlZBgCIAEoCCJZChBEaXJlY3RvcnlEZXRhaWxzEhMKC2Rlc2NyaXB0aW9uGAEgASgJEhAKCGNhdGVnb3J5GAIgASgJEhAKCGxhbmd1YWdlGAMgASgJEgwKBHRhZ3MYBCADKAkihwIKDURpcmVjdG9yeUNhcmQSEAoIZ3VpbGRfaWQYASABKAQSDAoEbmFtZRgCIAEoCRIzCgdkZXRhaWxzGAMgASgLMiIua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlEZXRhaWxzEjEKBnN0YXR1cxgEIAEoDjIhLmtpdHN1bGFuLmhvbWUudjEuRGlyZWN0b3J5U3RhdHVzEg8KB3ZlcnNpb24YBSABKAQSDgoGbWVtYmVyGAYgASgIEhAKCGpvaW5hYmxlGAcgASgIEgwKBG5zZncYCCABKAgSFwoPY29udGVudF93YXJuaW5nGAkgASgIEhQKDHdhcm5pbmdfdGV4dBgKIAEoCSKLAQoUTGlzdERpcmVjdG9yeVJlcXVlc3QSLQoEdmlldxgBIAEoDjIfLmtpdHN1bGFuLmhvbWUudjEuRGlyZWN0b3J5VmlldxINCgVxdWVyeRgCIAEoCRIQCghjYXRlZ29yeRgDIAEoCRIQCghsYW5ndWFnZRgEIAEoCRIRCgliZWZvcmVfaWQYBSABKAQiXwoVTGlzdERpcmVjdG9yeVJlc3BvbnNlEi4KBWNhcmRzGAEgAygLMh8ua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlDYXJkEhYKDm5leHRfYmVmb3JlX2lkGAIgASgEInAKFlN1Ym1pdERpcmVjdG9yeVJlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAQSMwoHZGV0YWlscxgCIAEoCzIiLmtpdHN1bGFuLmhvbWUudjEuRGlyZWN0b3J5RGV0YWlscxIPCgd2ZXJzaW9uGAMgASgEIhkKF1N1Ym1pdERpcmVjdG9yeVJlc3BvbnNlIj0KGFdpdGhkcmF3RGlyZWN0b3J5UmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBBIPCgd2ZXJzaW9uGAIgASgEIhsKGVdpdGhkcmF3RGlyZWN0b3J5UmVzcG9uc2UicAoWUmV2aWV3RGlyZWN0b3J5UmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBBIPCgd2ZXJzaW9uGAIgASgEEjMKCGRlY2lzaW9uGAMgASgOMiEua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlTdGF0dXMiGQoXUmV2aWV3RGlyZWN0b3J5UmVzcG9uc2UibgoUSm9pbkRpcmVjdG9yeVJlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAQSDwoHdmVyc2lvbhgCIAEoBBITCgthY2NlcHRfbnNmdxgDIAEoCBIeChZhY2NlcHRfY29udGVudF93YXJuaW5nGAQgASgIIhcKFUpvaW5EaXJlY3RvcnlSZXNwb25zZSqAAQoNRGlyZWN0b3J5VmlldxIeChpESVJFQ1RPUllfVklFV19VTlNQRUNJRklFRBAAEhkKFURJUkVDVE9SWV9WSUVXX1BVQkxJQxABEhgKFERJUkVDVE9SWV9WSUVXX09XTkVEEAISGgoWRElSRUNUT1JZX1ZJRVdfUEVORElORxADKq0BCg9EaXJlY3RvcnlTdGF0dXMSIAocRElSRUNUT1JZX1NUQVRVU19VTlNQRUNJRklFRBAAEhwKGERJUkVDVE9SWV9TVEFUVVNfUEVORElORxABEh0KGURJUkVDVE9SWV9TVEFUVVNfQVBQUk9WRUQQAhIdChlESVJFQ1RPUllfU1RBVFVTX1JFSkVDVEVEEAMSHAoYRElSRUNUT1JZX1NUQVRVU19SRU1PVkVEEAQymgcKC0hvbWVTZXJ2aWNlEmAKDUxpc3REaXJlY3RvcnkSJi5raXRzdWxhbi5ob21lLnYxLkxpc3REaXJlY3RvcnlSZXF1ZXN0Gicua2l0c3VsYW4uaG9tZS52MS5MaXN0RGlyZWN0b3J5UmVzcG9uc2USZgoPU3VibWl0RGlyZWN0b3J5Eigua2l0c3VsYW4uaG9tZS52MS5TdWJtaXREaXJlY3RvcnlSZXF1ZXN0Gikua2l0c3VsYW4uaG9tZS52MS5TdWJtaXREaXJlY3RvcnlSZXNwb25zZRJsChFXaXRoZHJhd0RpcmVjdG9yeRIqLmtpdHN1bGFuLmhvbWUudjEuV2l0aGRyYXdEaXJlY3RvcnlSZXF1ZXN0Gisua2l0c3VsYW4uaG9tZS52MS5XaXRoZHJhd0RpcmVjdG9yeVJlc3BvbnNlEmYKD1Jldmlld0RpcmVjdG9yeRIoLmtpdHN1bGFuLmhvbWUudjEuUmV2aWV3RGlyZWN0b3J5UmVxdWVzdBopLmtpdHN1bGFuLmhvbWUudjEuUmV2aWV3RGlyZWN0b3J5UmVzcG9uc2USYAoNSm9pbkRpcmVjdG9yeRImLmtpdHN1bGFuLmhvbWUudjEuSm9pbkRpcmVjdG9yeVJlcXVlc3QaJy5raXRzdWxhbi5ob21lLnYxLkpvaW5EaXJlY3RvcnlSZXNwb25zZRJvChJVcGRhdGVJbnN0YW5jZUhvbWUSKy5raXRzdWxhbi5ob21lLnYxLlVwZGF0ZUluc3RhbmNlSG9tZVJlcXVlc3QaLC5raXRzdWxhbi5ob21lLnYxLlVwZGF0ZUluc3RhbmNlSG9tZVJlc3BvbnNlEloKC0dldEhvbWVMaXZlEiQua2l0c3VsYW4uaG9tZS52MS5HZXRIb21lTGl2ZVJlcXVlc3QaJS5raXRzdWxhbi5ob21lLnYxLkdldEhvbWVMaXZlUmVzcG9uc2USbAoRSm9pbkd1aWxkRnJvbUhvbWUSKi5raXRzdWxhbi5ob21lLnYxLkpvaW5HdWlsZEZyb21Ib21lUmVxdWVzdBorLmtpdHN1bGFuLmhvbWUudjEuSm9pbkd1aWxkRnJvbUhvbWVSZXNwb25zZRJOCgdBY2tIb21lEiAua2l0c3VsYW4uaG9tZS52MS5BY2tIb21lUmVxdWVzdBohLmtpdHN1bGFuLmhvbWUudjEuQWNrSG9tZVJlc3BvbnNlYgZwcm90bzM", [file_kitsulan_guild_v1_guild, file_kitsulan_page_v1_page]);
+  fileDesc("ChtraXRzdWxhbi9ob21lL3YxL2hvbWUucHJvdG8SEGtpdHN1bGFuLmhvbWUudjEiQgoJSG9tZVN0YXRlEg8KB3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJbChlVcGRhdGVJbnN0YW5jZUhvbWVSZXF1ZXN0EhgKEGV4cGVjdGVkX3ZlcnNpb24YASABKAQSJAoEcGFnZRgCIAEoCzIWLmtpdHN1bGFuLnBhZ2UudjEuUGFnZSJTChpVcGRhdGVJbnN0YW5jZUhvbWVSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEiQKBHBhZ2UYAiABKAsyFi5raXRzdWxhbi5wYWdlLnYxLlBhZ2UiFAoSR2V0SG9tZUxpdmVSZXF1ZXN0IloKE0dldEhvbWVMaXZlUmVzcG9uc2USKQoFY2FyZHMYASADKAsyGi5raXRzdWxhbi5ob21lLnYxLkhvbWVDYXJkEhgKEHJlZnJlc2hfYWZ0ZXJfbXMYAiABKA0ikQEKCEhvbWVDYXJkEjEKCWNvbW11bml0eRgBIAEoCzIeLmtpdHN1bGFuLnBhZ2UudjEuQ29tbXVuaXR5UmVmEjAKB3ByZXZpZXcYAiABKAsyHy5raXRzdWxhbi5ndWlsZC52MS5HdWlsZFByZXZpZXcSDgoGbWVtYmVyGAMgASgIEhAKCGpvaW5hYmxlGAQgASgIIiwKGEpvaW5HdWlsZEZyb21Ib21lUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBiItChlKb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEhAKCGd1aWxkX2lkGAEgASgGIj8KDkFja0hvbWVSZXF1ZXN0EhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIXCg9kaXNtaXNzX3dlbGNvbWUYAiABKAgiQgoPQWNrSG9tZVJlc3BvbnNlEhQKDHNlZW5fdmVyc2lvbhgBIAEoBBIZChF3ZWxjb21lX2Rpc21pc3NlZBgCIAEoCCJ2ChBEaXJlY3RvcnlEZXRhaWxzEhMKC2Rlc2NyaXB0aW9uGAEgASgJEhAKCGNhdGVnb3J5GAIgASgJEhAKCGxhbmd1YWdlGAMgASgJEgwKBHRhZ3MYBCADKAkSGwoTc2hhcmVfd2l0aF9wYXJ0bmVycxgFIAEoCCKfAgoNRGlyZWN0b3J5Q2FyZBIQCghndWlsZF9pZBgBIAEoBBIMCgRuYW1lGAIgASgJEjMKB2RldGFpbHMYAyABKAsyIi5raXRzdWxhbi5ob21lLnYxLkRpcmVjdG9yeURldGFpbHMSMQoGc3RhdHVzGAQgASgOMiEua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlTdGF0dXMSDwoHdmVyc2lvbhgFIAEoBBIOCgZtZW1iZXIYBiABKAgSEAoIam9pbmFibGUYByABKAgSDAoEbnNmdxgIIAEoCBIXCg9jb250ZW50X3dhcm5pbmcYCSABKAgSFAoMd2FybmluZ190ZXh0GAogASgJEhYKDnBhcnRuZXJfb3JpZ2luGAsgASgJIqQBChRMaXN0RGlyZWN0b3J5UmVxdWVzdBItCgR2aWV3GAEgASgOMh8ua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlWaWV3Eg0KBXF1ZXJ5GAIgASgJEhAKCGNhdGVnb3J5GAMgASgJEhAKCGxhbmd1YWdlGAQgASgJEhEKCWJlZm9yZV9pZBgFIAEoBBIXCg9zaGFyZWRfZ3VpbGRfaWQYBiABKAQiXwoVTGlzdERpcmVjdG9yeVJlc3BvbnNlEi4KBWNhcmRzGAEgAygLMh8ua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlDYXJkEhYKDm5leHRfYmVmb3JlX2lkGAIgASgEInAKFlN1Ym1pdERpcmVjdG9yeVJlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAQSMwoHZGV0YWlscxgCIAEoCzIiLmtpdHN1bGFuLmhvbWUudjEuRGlyZWN0b3J5RGV0YWlscxIPCgd2ZXJzaW9uGAMgASgEIhkKF1N1Ym1pdERpcmVjdG9yeVJlc3BvbnNlIj0KGFdpdGhkcmF3RGlyZWN0b3J5UmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBBIPCgd2ZXJzaW9uGAIgASgEIhsKGVdpdGhkcmF3RGlyZWN0b3J5UmVzcG9uc2UiiQEKFlJldmlld0RpcmVjdG9yeVJlcXVlc3QSEAoIZ3VpbGRfaWQYASABKAQSDwoHdmVyc2lvbhgCIAEoBBIzCghkZWNpc2lvbhgDIAEoDjIhLmtpdHN1bGFuLmhvbWUudjEuRGlyZWN0b3J5U3RhdHVzEhcKD2FwcHJvdmVfc2hhcmluZxgEIAEoCCIZChdSZXZpZXdEaXJlY3RvcnlSZXNwb25zZSJuChRKb2luRGlyZWN0b3J5UmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBBIPCgd2ZXJzaW9uGAIgASgEEhMKC2FjY2VwdF9uc2Z3GAMgASgIEh4KFmFjY2VwdF9jb250ZW50X3dhcm5pbmcYBCABKAgiFwoVSm9pbkRpcmVjdG9yeVJlc3BvbnNlImgKDURpcmVjdG9yeVBlZXISDgoGb3JpZ2luGAEgASgJEhIKCnB1YmxpY19rZXkYAiABKAkSDwoHdmVyc2lvbhgDIAEoBBIRCglzeW5jZWRfYXQYBCABKAMSDwoHYWxsb3dlZBgFIAEoCCIbChlMaXN0RGlyZWN0b3J5UGVlcnNSZXF1ZXN0ImAKGkxpc3REaXJlY3RvcnlQZWVyc1Jlc3BvbnNlEhIKCnB1YmxpY19rZXkYASABKAkSLgoFcGVlcnMYAiADKAsyHy5raXRzdWxhbi5ob21lLnYxLkRpcmVjdG9yeVBlZXIiTgoXU2V0RGlyZWN0b3J5UGVlclJlcXVlc3QSDgoGb3JpZ2luGAEgASgJEhIKCnB1YmxpY19rZXkYAiABKAkSDwoHdmVyc2lvbhgDIAEoBCIaChhTZXREaXJlY3RvcnlQZWVyUmVzcG9uc2UieQoYRXhjaGFuZ2VEaXJlY3RvcnlSZXF1ZXN0EhIKCnB1YmxpY19rZXkYASABKAwSFAoMaXNzdWVkX2F0X21zGAIgASgDEg0KBW5vbmNlGAMgASgMEhEKCXNpZ25hdHVyZRgEIAEoDBIRCgliZWZvcmVfaWQYBSABKAQiPwoZRXhjaGFuZ2VEaXJlY3RvcnlSZXNwb25zZRIPCgdwYXlsb2FkGAEgASgMEhEKCXNpZ25hdHVyZRgCIAEoDCJfCg9EaXJlY3RvcnlFeHBvcnQSNAoIbGlzdGluZ3MYASADKAsyIi5raXRzdWxhbi5ob21lLnYxLkRpcmVjdG9yeUxpc3RpbmcSFgoObmV4dF9iZWZvcmVfaWQYAiABKAQipAEKEERpcmVjdG9yeUxpc3RpbmcSEAoIZ3VpbGRfaWQYASABKAQSDAoEbmFtZRgCIAEoCRIzCgdkZXRhaWxzGAMgASgLMiIua2l0c3VsYW4uaG9tZS52MS5EaXJlY3RvcnlEZXRhaWxzEgwKBG5zZncYBCABKAgSFwoPY29udGVudF93YXJuaW5nGAUgASgIEhQKDHdhcm5pbmdfdGV4dBgGIAEoCSqdAQoNRGlyZWN0b3J5VmlldxIeChpESVJFQ1RPUllfVklFV19VTlNQRUNJRklFRBAAEhkKFURJUkVDVE9SWV9WSUVXX1BVQkxJQxABEhgKFERJUkVDVE9SWV9WSUVXX09XTkVEEAISGgoWRElSRUNUT1JZX1ZJRVdfUEVORElORxADEhsKF0RJUkVDVE9SWV9WSUVXX1BBUlRORVJTEAQqrQEKD0RpcmVjdG9yeVN0YXR1cxIgChxESVJFQ1RPUllfU1RBVFVTX1VOU1BFQ0lGSUVEEAASHAoYRElSRUNUT1JZX1NUQVRVU19QRU5ESU5HEAESHQoZRElSRUNUT1JZX1NUQVRVU19BUFBST1ZFRBACEh0KGURJUkVDVE9SWV9TVEFUVVNfUkVKRUNURUQQAxIcChhESVJFQ1RPUllfU1RBVFVTX1JFTU9WRUQQBDLkCQoLSG9tZVNlcnZpY2USbwoSTGlzdERpcmVjdG9yeVBlZXJzEisua2l0c3VsYW4uaG9tZS52MS5MaXN0RGlyZWN0b3J5UGVlcnNSZXF1ZXN0Giwua2l0c3VsYW4uaG9tZS52MS5MaXN0RGlyZWN0b3J5UGVlcnNSZXNwb25zZRJpChBTZXREaXJlY3RvcnlQZWVyEikua2l0c3VsYW4uaG9tZS52MS5TZXREaXJlY3RvcnlQZWVyUmVxdWVzdBoqLmtpdHN1bGFuLmhvbWUudjEuU2V0RGlyZWN0b3J5UGVlclJlc3BvbnNlEmwKEUV4Y2hhbmdlRGlyZWN0b3J5Eioua2l0c3VsYW4uaG9tZS52MS5FeGNoYW5nZURpcmVjdG9yeVJlcXVlc3QaKy5raXRzdWxhbi5ob21lLnYxLkV4Y2hhbmdlRGlyZWN0b3J5UmVzcG9uc2USYAoNTGlzdERpcmVjdG9yeRImLmtpdHN1bGFuLmhvbWUudjEuTGlzdERpcmVjdG9yeVJlcXVlc3QaJy5raXRzdWxhbi5ob21lLnYxLkxpc3REaXJlY3RvcnlSZXNwb25zZRJmCg9TdWJtaXREaXJlY3RvcnkSKC5raXRzdWxhbi5ob21lLnYxLlN1Ym1pdERpcmVjdG9yeVJlcXVlc3QaKS5raXRzdWxhbi5ob21lLnYxLlN1Ym1pdERpcmVjdG9yeVJlc3BvbnNlEmwKEVdpdGhkcmF3RGlyZWN0b3J5Eioua2l0c3VsYW4uaG9tZS52MS5XaXRoZHJhd0RpcmVjdG9yeVJlcXVlc3QaKy5raXRzdWxhbi5ob21lLnYxLldpdGhkcmF3RGlyZWN0b3J5UmVzcG9uc2USZgoPUmV2aWV3RGlyZWN0b3J5Eigua2l0c3VsYW4uaG9tZS52MS5SZXZpZXdEaXJlY3RvcnlSZXF1ZXN0Gikua2l0c3VsYW4uaG9tZS52MS5SZXZpZXdEaXJlY3RvcnlSZXNwb25zZRJgCg1Kb2luRGlyZWN0b3J5EiYua2l0c3VsYW4uaG9tZS52MS5Kb2luRGlyZWN0b3J5UmVxdWVzdBonLmtpdHN1bGFuLmhvbWUudjEuSm9pbkRpcmVjdG9yeVJlc3BvbnNlEm8KElVwZGF0ZUluc3RhbmNlSG9tZRIrLmtpdHN1bGFuLmhvbWUudjEuVXBkYXRlSW5zdGFuY2VIb21lUmVxdWVzdBosLmtpdHN1bGFuLmhvbWUudjEuVXBkYXRlSW5zdGFuY2VIb21lUmVzcG9uc2USWgoLR2V0SG9tZUxpdmUSJC5raXRzdWxhbi5ob21lLnYxLkdldEhvbWVMaXZlUmVxdWVzdBolLmtpdHN1bGFuLmhvbWUudjEuR2V0SG9tZUxpdmVSZXNwb25zZRJsChFKb2luR3VpbGRGcm9tSG9tZRIqLmtpdHN1bGFuLmhvbWUudjEuSm9pbkd1aWxkRnJvbUhvbWVSZXF1ZXN0Gisua2l0c3VsYW4uaG9tZS52MS5Kb2luR3VpbGRGcm9tSG9tZVJlc3BvbnNlEk4KB0Fja0hvbWUSIC5raXRzdWxhbi5ob21lLnYxLkFja0hvbWVSZXF1ZXN0GiEua2l0c3VsYW4uaG9tZS52MS5BY2tIb21lUmVzcG9uc2ViBnByb3RvMw", [file_kitsulan_guild_v1_guild, file_kitsulan_page_v1_page]);
 
 /**
  * Страница и её версия: подробность отказа `UpdateInstanceHome`.
@@ -280,6 +280,11 @@ export type DirectoryDetails = Message<"kitsulan.home.v1.DirectoryDetails"> & {
    * @generated from field: repeated string tags = 4;
    */
   tags: string[];
+
+  /**
+   * @generated from field: bool share_with_partners = 5;
+   */
+  shareWithPartners: boolean;
 };
 
 /**
@@ -342,6 +347,11 @@ export type DirectoryCard = Message<"kitsulan.home.v1.DirectoryCard"> & {
    * @generated from field: string warning_text = 10;
    */
   warningText: string;
+
+  /**
+   * @generated from field: string partner_origin = 11;
+   */
+  partnerOrigin: string;
 };
 
 /**
@@ -379,6 +389,11 @@ export type ListDirectoryRequest = Message<"kitsulan.home.v1.ListDirectoryReques
    * @generated from field: uint64 before_id = 5;
    */
   beforeId: bigint;
+
+  /**
+   * @generated from field: uint64 shared_guild_id = 6;
+   */
+  sharedGuildId: bigint;
 };
 
 /**
@@ -503,6 +518,11 @@ export type ReviewDirectoryRequest = Message<"kitsulan.home.v1.ReviewDirectoryRe
    * @generated from field: kitsulan.home.v1.DirectoryStatus decision = 3;
    */
   decision: DirectoryStatus;
+
+  /**
+   * @generated from field: bool approve_sharing = 4;
+   */
+  approveSharing: boolean;
 };
 
 /**
@@ -571,6 +591,245 @@ export const JoinDirectoryResponseSchema: GenMessage<JoinDirectoryResponse> = /*
   messageDesc(file_kitsulan_home_v1_home, 21);
 
 /**
+ * @generated from message kitsulan.home.v1.DirectoryPeer
+ */
+export type DirectoryPeer = Message<"kitsulan.home.v1.DirectoryPeer"> & {
+  /**
+   * @generated from field: string origin = 1;
+   */
+  origin: string;
+
+  /**
+   * @generated from field: string public_key = 2;
+   */
+  publicKey: string;
+
+  /**
+   * @generated from field: uint64 version = 3;
+   */
+  version: bigint;
+
+  /**
+   * @generated from field: int64 synced_at = 4;
+   */
+  syncedAt: bigint;
+
+  /**
+   * @generated from field: bool allowed = 5;
+   */
+  allowed: boolean;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.DirectoryPeer.
+ * Use `create(DirectoryPeerSchema)` to create a new message.
+ */
+export const DirectoryPeerSchema: GenMessage<DirectoryPeer> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 22);
+
+/**
+ * @generated from message kitsulan.home.v1.ListDirectoryPeersRequest
+ */
+export type ListDirectoryPeersRequest = Message<"kitsulan.home.v1.ListDirectoryPeersRequest"> & {
+};
+
+/**
+ * Describes the message kitsulan.home.v1.ListDirectoryPeersRequest.
+ * Use `create(ListDirectoryPeersRequestSchema)` to create a new message.
+ */
+export const ListDirectoryPeersRequestSchema: GenMessage<ListDirectoryPeersRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 23);
+
+/**
+ * @generated from message kitsulan.home.v1.ListDirectoryPeersResponse
+ */
+export type ListDirectoryPeersResponse = Message<"kitsulan.home.v1.ListDirectoryPeersResponse"> & {
+  /**
+   * @generated from field: string public_key = 1;
+   */
+  publicKey: string;
+
+  /**
+   * @generated from field: repeated kitsulan.home.v1.DirectoryPeer peers = 2;
+   */
+  peers: DirectoryPeer[];
+};
+
+/**
+ * Describes the message kitsulan.home.v1.ListDirectoryPeersResponse.
+ * Use `create(ListDirectoryPeersResponseSchema)` to create a new message.
+ */
+export const ListDirectoryPeersResponseSchema: GenMessage<ListDirectoryPeersResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 24);
+
+/**
+ * @generated from message kitsulan.home.v1.SetDirectoryPeerRequest
+ */
+export type SetDirectoryPeerRequest = Message<"kitsulan.home.v1.SetDirectoryPeerRequest"> & {
+  /**
+   * @generated from field: string origin = 1;
+   */
+  origin: string;
+
+  /**
+   * Пустой ключ отключает обмен и удаляет импорт.
+   *
+   * @generated from field: string public_key = 2;
+   */
+  publicKey: string;
+
+  /**
+   * @generated from field: uint64 version = 3;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.SetDirectoryPeerRequest.
+ * Use `create(SetDirectoryPeerRequestSchema)` to create a new message.
+ */
+export const SetDirectoryPeerRequestSchema: GenMessage<SetDirectoryPeerRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 25);
+
+/**
+ * @generated from message kitsulan.home.v1.SetDirectoryPeerResponse
+ */
+export type SetDirectoryPeerResponse = Message<"kitsulan.home.v1.SetDirectoryPeerResponse"> & {
+};
+
+/**
+ * Describes the message kitsulan.home.v1.SetDirectoryPeerResponse.
+ * Use `create(SetDirectoryPeerResponseSchema)` to create a new message.
+ */
+export const SetDirectoryPeerResponseSchema: GenMessage<SetDirectoryPeerResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 26);
+
+/**
+ * Подписанный запрос только от прямого партнёра. Без сессии пользователя.
+ *
+ * @generated from message kitsulan.home.v1.ExchangeDirectoryRequest
+ */
+export type ExchangeDirectoryRequest = Message<"kitsulan.home.v1.ExchangeDirectoryRequest"> & {
+  /**
+   * @generated from field: bytes public_key = 1;
+   */
+  publicKey: Uint8Array;
+
+  /**
+   * @generated from field: int64 issued_at_ms = 2;
+   */
+  issuedAtMs: bigint;
+
+  /**
+   * @generated from field: bytes nonce = 3;
+   */
+  nonce: Uint8Array;
+
+  /**
+   * @generated from field: bytes signature = 4;
+   */
+  signature: Uint8Array;
+
+  /**
+   * @generated from field: uint64 before_id = 5;
+   */
+  beforeId: bigint;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.ExchangeDirectoryRequest.
+ * Use `create(ExchangeDirectoryRequestSchema)` to create a new message.
+ */
+export const ExchangeDirectoryRequestSchema: GenMessage<ExchangeDirectoryRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 27);
+
+/**
+ * @generated from message kitsulan.home.v1.ExchangeDirectoryResponse
+ */
+export type ExchangeDirectoryResponse = Message<"kitsulan.home.v1.ExchangeDirectoryResponse"> & {
+  /**
+   * @generated from field: bytes payload = 1;
+   */
+  payload: Uint8Array;
+
+  /**
+   * @generated from field: bytes signature = 2;
+   */
+  signature: Uint8Array;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.ExchangeDirectoryResponse.
+ * Use `create(ExchangeDirectoryResponseSchema)` to create a new message.
+ */
+export const ExchangeDirectoryResponseSchema: GenMessage<ExchangeDirectoryResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 28);
+
+/**
+ * @generated from message kitsulan.home.v1.DirectoryExport
+ */
+export type DirectoryExport = Message<"kitsulan.home.v1.DirectoryExport"> & {
+  /**
+   * @generated from field: repeated kitsulan.home.v1.DirectoryListing listings = 1;
+   */
+  listings: DirectoryListing[];
+
+  /**
+   * @generated from field: uint64 next_before_id = 2;
+   */
+  nextBeforeId: bigint;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.DirectoryExport.
+ * Use `create(DirectoryExportSchema)` to create a new message.
+ */
+export const DirectoryExportSchema: GenMessage<DirectoryExport> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 29);
+
+/**
+ * @generated from message kitsulan.home.v1.DirectoryListing
+ */
+export type DirectoryListing = Message<"kitsulan.home.v1.DirectoryListing"> & {
+  /**
+   * @generated from field: uint64 guild_id = 1;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: kitsulan.home.v1.DirectoryDetails details = 3;
+   */
+  details?: DirectoryDetails | undefined;
+
+  /**
+   * @generated from field: bool nsfw = 4;
+   */
+  nsfw: boolean;
+
+  /**
+   * @generated from field: bool content_warning = 5;
+   */
+  contentWarning: boolean;
+
+  /**
+   * @generated from field: string warning_text = 6;
+   */
+  warningText: string;
+};
+
+/**
+ * Describes the message kitsulan.home.v1.DirectoryListing.
+ * Use `create(DirectoryListingSchema)` to create a new message.
+ */
+export const DirectoryListingSchema: GenMessage<DirectoryListing> = /*@__PURE__*/
+  messageDesc(file_kitsulan_home_v1_home, 30);
+
+/**
  * @generated from enum kitsulan.home.v1.DirectoryView
  */
 export enum DirectoryView {
@@ -593,6 +852,11 @@ export enum DirectoryView {
    * @generated from enum value: DIRECTORY_VIEW_PENDING = 3;
    */
   PENDING = 3,
+
+  /**
+   * @generated from enum value: DIRECTORY_VIEW_PARTNERS = 4;
+   */
+  PARTNERS = 4,
 }
 
 /**
@@ -641,6 +905,30 @@ export const DirectoryStatusSchema: GenEnum<DirectoryStatus> = /*@__PURE__*/
  * @generated from service kitsulan.home.v1.HomeService
  */
 export const HomeService: GenService<{
+  /**
+   * @generated from rpc kitsulan.home.v1.HomeService.ListDirectoryPeers
+   */
+  listDirectoryPeers: {
+    methodKind: "unary";
+    input: typeof ListDirectoryPeersRequestSchema;
+    output: typeof ListDirectoryPeersResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.home.v1.HomeService.SetDirectoryPeer
+   */
+  setDirectoryPeer: {
+    methodKind: "unary";
+    input: typeof SetDirectoryPeerRequestSchema;
+    output: typeof SetDirectoryPeerResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.home.v1.HomeService.ExchangeDirectory
+   */
+  exchangeDirectory: {
+    methodKind: "unary";
+    input: typeof ExchangeDirectoryRequestSchema;
+    output: typeof ExchangeDirectoryResponseSchema;
+  },
   /**
    * @generated from rpc kitsulan.home.v1.HomeService.ListDirectory
    */

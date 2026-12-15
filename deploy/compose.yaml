@@ -64,6 +64,7 @@ services:
       DATABASE_URL: ecto://kitsulan_app:${KITSULAN_DB_APP_PASSWORD:-kitsulan_app}@postgres/kitsulan
       MIGRATION_DATABASE_URL: ecto://kitsulan:${KITSULAN_DB_PASSWORD:-kitsulan}@postgres/kitsulan
       PHX_HOST: ${KITSULAN_HOST:-localhost}
+      KITSULAN_DIRECTORY_ORIGINS: ${KITSULAN_DIRECTORY_ORIGINS:-}
       KITSULAN_CONNECTION_PROVIDERS: ${KITSULAN_CONNECTION_PROVIDERS:-}
       KITSULAN_DISCOVERY_URL: ${KITSULAN_DISCOVERY_URL:-}
       # Passkey (Ш5.5): с каких страниц, кроме самого инстанса, спрашивают ключ — веб-клиент на своём

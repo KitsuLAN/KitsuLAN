@@ -67,6 +67,7 @@ defmodule Kitsulan.Janitor do
       accounts_left: Kitsulan.Identity.Deletion.leave_leftovers(),
       # Сообщества отсутствующих и отключённых владельцев — наследникам (Р288).
       guilds_inherited: Kitsulan.Guilds.Heirs.sweep(),
+      directory_imports: Kitsulan.Guilds.DirectorySync.expire(),
       # Просьбы войти с другого устройства после срока (Ш5.5).
       oauth_grants: Kitsulan.OAuth.sweep(),
       sso: Kitsulan.Identity.Sso.sweep(),

@@ -21,8 +21,10 @@ installPerfHook();
 
 // KitsuLAN: верхнее окно вкладки — оболочка с колонкой инстансов, Fluxer живёт в её окнах по одному на
 // аккаунт (Ш5.3д, Р109). Оболочка грузится отдельным куском и Fluxer не тянет.
-if (isShellWindow() && location.pathname === '/oauth2/authorize') {
- void import('@app/kitsulan/applications/ConsentPage');
+if (isShellWindow() && location.pathname === '/directory/') {
+	void import('@app/kitsulan/home/PartnerPage');
+} else if (isShellWindow() && location.pathname === '/oauth2/authorize') {
+	void import('@app/kitsulan/applications/ConsentPage');
 } else if (isShellWindow()) {
 	void import('@app/kitsulan/shell/ShellMain');
 } else {
