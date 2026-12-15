@@ -117,6 +117,10 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
         token: ctx.user
       )
 
+    {:ok, _} =
+      Kitsulan.Instance.update_settings({:panel, ctx.owner_id}, %{allow_user_applications: true})
+
+    {:ok, _} = Kitsulan.DeveloperApplications.create(ctx.user_id, "CI")
     {:ok, theme} = Kitsulan.SharedThemes.publish(ctx.user_id, ":root { color: red }")
     :ok = Kitsulan.Identity.UserNotes.set(ctx.user_id, ctx.owner_id, "заметка")
     _ = say(conn, ctx.user, ctx.public, "прощайте")
@@ -128,6 +132,7 @@ defmodule KitsulanWeb.Rpc.AccountDeletionTest do
     )
 
     assert Deletion.finalize_due() == 1
+    assert Kitsulan.DeveloperApplications.metadata(ctx.user_id) == []
     assert Kitsulan.SharedThemes.fetch(theme.code, "GET") == nil
     assert Kitsulan.Identity.UserNotes.list(ctx.user_id) == []
 

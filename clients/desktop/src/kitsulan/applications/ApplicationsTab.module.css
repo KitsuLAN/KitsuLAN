@@ -1,0 +1,24 @@
+.panel, .card {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--spacing-3);
+	color: var(--text-primary);
+	font-size: 0.875rem;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.panel h2 { font-size: 1.125rem; font-weight: 600; }
+.panel p, .card code { color: var(--text-secondary); }
+.panel [role='alert'] { color: var(--text-danger); }
+.card {
+	padding: var(--spacing-4);
+	border-radius: 0.75rem;
+	background: var(--background-secondary);
+}
+.card code { user-select: text; }
+.actions {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-2);
+	flex-wrap: wrap;
+}

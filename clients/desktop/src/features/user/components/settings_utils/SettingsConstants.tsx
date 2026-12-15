@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {APPLICATIONS_DESCRIPTOR} from './section_registry/SharedDescriptors';
 import {guessPlatform, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {
 	ADVANCED_SETTINGS_TAG_LABELS,
@@ -56,6 +57,7 @@ import {
 	SwatchesIcon,
 	TranslateIcon,
 	UserIcon,
+	RobotIcon,
 	UserListIcon,
 } from '@phosphor-icons/react';
 import type React from 'react';
@@ -166,6 +168,13 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		category: 'user_settings',
 		label: PRIVACY_SAFETY_DESCRIPTOR,
 		icon: EyeSlashIcon,
+	},
+	{
+		type: 'applications',
+		category: 'user_settings',
+		label: APPLICATIONS_DESCRIPTOR,
+		icon: RobotIcon,
+		isVisible: () => KitsulanCapabilities.developerApplications && shouldShowClaimedAccountSettings(),
 	},
 	{
 		type: 'linked_accounts',

@@ -40,6 +40,7 @@ defmodule Kitsulan.Identity.Deletion do
     "domain_challenges",
     "oauth_challenges",
     "profile_connections",
+    "developer_applications",
     "shared_themes",
     "entrance_sounds",
     "entrance_plays",

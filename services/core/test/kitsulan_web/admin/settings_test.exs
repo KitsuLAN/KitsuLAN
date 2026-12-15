@@ -21,6 +21,24 @@ defmodule KitsulanWeb.Admin.SettingsTest do
     %{conn: Plug.Test.init_test_session(conn, %{"admin_token" => token}), rpc: conn}
   end
 
+  test "создание приложений открывается и закрывается через панель", %{conn: conn} do
+    {:ok, view, _} = live(conn, ~p"/admin/settings")
+    refute Instance.settings().allow_user_applications
+
+    for value <- [true, false] do
+      view
+      |> form("#instance-form", %{"allow_user_applications" => to_string(value)})
+      |> render_submit()
+
+      assert Instance.settings().allow_user_applications == value
+    end
+
+    assert [
+             %{"allow_user_applications" => [false, true]},
+             %{"allow_user_applications" => [true, false]}
+           ] = panel_audit("instance.settings")
+  end
+
   defp panel_audit(kind) do
     Repo.all(
       from a in "audit_log",

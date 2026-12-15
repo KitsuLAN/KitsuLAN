@@ -2,6 +2,7 @@
 
 import type {SectionDefinition} from '@app/features/user/components/settings_utils/section_registry/SectionRegistryTypes';
 import {
+	APPLICATIONS_DESCRIPTOR,
 	BLOCKED_USERS_DESCRIPTOR,
 	DATE_FORMAT_DESCRIPTOR,
 	DESKTOP_WINDOW_DESCRIPTOR,
@@ -47,6 +48,14 @@ export const generalSettingsSections = [
 		isAdvanced: false,
 	},
 	{id: 'blocked-users', tabType: 'blocked_users', label: BLOCKED_USERS_DESCRIPTOR, keywords: [], isAdvanced: false},
+	{
+		id: 'applications',
+		tabType: 'applications',
+		label: APPLICATIONS_DESCRIPTOR,
+		keywords: [],
+		isAdvanced: false,
+		isVisible: () => KitsulanCapabilities.developerApplications,
+	},
 	{
 		id: 'connections',
 		tabType: 'linked_accounts',

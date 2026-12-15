@@ -128,6 +128,11 @@ defmodule KitsulanWeb.SelfServiceTest do
   end
 
   test "личный JSON, без чужих сообщений и данных для входа", ctx do
+    {:ok, _} =
+      Kitsulan.Instance.update_settings({:panel, ctx.owner_id}, %{allow_user_applications: true})
+
+    {:ok, app} = Kitsulan.DeveloperApplications.create(ctx.user_id, "CI")
+    {:ok, _} = Kitsulan.DeveloperApplications.create(ctx.owner_id, "Other")
     say(ctx.conn, ctx.user, ctx.public, "своё")
     say(ctx.conn, ctx.owner, ctx.public, "чужое")
     assert {:error, _, _, _} = rpc(ctx, "ExportAccount", %Id.ExportAccountRequest{}, ctx.user)
@@ -139,6 +144,7 @@ defmodule KitsulanWeb.SelfServiceTest do
              rpc(ctx, "ExportAccount", %Id.ExportAccountRequest{password: @password}, ctx.user)
 
     account = Jason.decode!(r.account_json)
+    assert account["applications"] == [%{"id" => to_string(app.id), "name" => "CI"}]
     assert account["profile"]["id"] == to_string(ctx.user_id)
     assert Enum.any?(account["communities"], &(&1["id"] == to_string(ctx.guild_id)))
     refute r.account_json =~ ctx.user

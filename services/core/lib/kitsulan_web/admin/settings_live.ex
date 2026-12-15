@@ -72,6 +72,12 @@ defmodule KitsulanWeb.Admin.SettingsLive do
            Instance.update_settings(actor(socket), %{
              name: params["name"] || "",
              registration_mode: mode,
+             allow_user_applications:
+               Map.get(
+                 params,
+                 "allow_user_applications",
+                 to_string(socket.assigns.instance.allow_user_applications)
+               ) == "true",
              max_saved_media: media,
              max_bookmarks: bookmarks,
              change_log_days: days
@@ -202,6 +208,13 @@ defmodule KitsulanWeb.Admin.SettingsLive do
                 {t(:registration_invite_option), :invite_only},
                 {t(:registration_closed_option), :closed}
               ]}
+            />
+            <.form_field
+              name="allow_user_applications"
+              type="checkbox"
+              label={t(:allow_user_applications)}
+              value={@instance.allow_user_applications}
+              hint={t(:allow_user_applications_hint)}
             />
             <.form_field
               name="max_saved_media"
