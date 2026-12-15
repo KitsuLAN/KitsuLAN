@@ -143,12 +143,8 @@ function TimezoneProfileSettingsModal({
 			const nextTimezone = value || null;
 			setLocalTimezone(nextTimezone);
 			onTimezoneChange(nextTimezone);
-			if (localTimezone === null && nextTimezone !== null) {
-				setLocalTimezonePrivacyFlags(ProfileFieldPrivacyFlags.EVERYONE);
-				onTimezonePrivacyFlagsChange(ProfileFieldPrivacyFlags.EVERYONE);
-			}
 		},
-		[localTimezone, onTimezoneChange, onTimezonePrivacyFlagsChange],
+		[onTimezoneChange],
 	);
 	const handlePrivacyToggle = useCallback(
 		(flag: number, value: boolean) => {

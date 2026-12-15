@@ -7,6 +7,7 @@ import ReadStates from '@app/features/read_state/state/ReadStates';
 import type {RelationshipWire} from '@app/features/relationship/models/Relationship';
 import Relationships from '@app/features/relationship/state/Relationships';
 import QuickSwitcher from '@app/features/search/state/QuickSwitcher';
+import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import Notification from '@app/features/ui/state/Notification';
 import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 
@@ -17,6 +18,7 @@ interface RelationshipPayload {
 
 export function handleRelationshipAdd(data: RelationshipPayload, _context: GatewayHandlerContext): void {
 	Relationships.updateRelationship(data as RelationshipWire);
+	UserProfileCommands.invalidateUser(data.id);
 	MemberSearch.handleFriendshipChange(data.id, data.type === RelationshipTypes.FRIEND);
 	Messages.handleRelationshipUpdate();
 	ReadStates.handleRelationshipUpdate();

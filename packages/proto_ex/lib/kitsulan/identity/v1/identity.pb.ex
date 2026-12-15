@@ -467,6 +467,13 @@ defmodule Kitsulan.Identity.V1.UpdateProfileRequest do
   field :banner_blake3, 4, proto3_optional: true, type: :bytes, json_name: "bannerBlake3"
   field :bio, 5, proto3_optional: true, type: :string
   field :pronouns, 6, proto3_optional: true, type: :string
+  field :accent_color, 7, proto3_optional: true, type: :int32, json_name: "accentColor"
+  field :timezone, 8, proto3_optional: true, type: :string
+
+  field :timezone_privacy_flags, 9,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "timezonePrivacyFlags"
 end
 
 defmodule Kitsulan.Identity.V1.GetUserProfileRequest do
@@ -491,6 +498,8 @@ defmodule Kitsulan.Identity.V1.GetUserProfileResponse do
     repeated: true,
     type: Kitsulan.Identity.V1.User,
     json_name: "mutualFriends"
+
+  field :timezone_offset, 4, proto3_optional: true, type: :sint32, json_name: "timezoneOffset"
 end
 
 defmodule Kitsulan.Identity.V1.ProfileAbout do
@@ -507,6 +516,13 @@ defmodule Kitsulan.Identity.V1.ProfileAbout do
 
   field :bio, 1, type: :string
   field :pronouns, 2, type: :string
+  field :accent_color, 3, proto3_optional: true, type: :uint32, json_name: "accentColor"
+  field :timezone, 4, proto3_optional: true, type: :string
+
+  field :timezone_privacy_flags, 5,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "timezonePrivacyFlags"
 end
 
 defmodule Kitsulan.Identity.V1.RequestProfileImageUploadRequest do

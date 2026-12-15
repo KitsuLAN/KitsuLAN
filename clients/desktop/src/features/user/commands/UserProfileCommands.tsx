@@ -77,19 +77,18 @@ export async function fetch(userId: string, guildId?: string): Promise<Profile> 
 		const cached = cachedProfileOrRequest(userId, guildId);
 		if (cached) return cached;
 		logger.debug(`Fetching profile for user ${userId}${profileScope(guildId)}`);
-		const promise = (async () => {
-			const profileRecord = storeProfile(await requestProfile(userId, guildId), guildId);
-			logger.debug(`Fetched and cached profile for user ${userId}${profileScope(guildId)}`);
-			return profileRecord;
-		})();
+		const accountId = Authentication.currentUserId;
+		const promise: Promise<Profile> = requestProfile(userId, guildId).then((wire) => {
+			// Между запросом и ответом могли измениться профиль или доступ к местному времени.
+			if (Authentication.currentUserId !== accountId) throw new DOMException('Account changed', 'AbortError');
+			if (pendingRequests.get(key) !== promise) return fetch(userId, guildId);
+			return storeProfile(wire, guildId);
+		});
 		pendingRequests.set(key, promise);
 		try {
-			const res = await promise;
-			pendingRequests.delete(key);
-			return res;
-		} catch (e) {
-			pendingRequests.delete(key);
-			throw e;
+			return await promise;
+		} finally {
+			if (pendingRequests.get(key) === promise) pendingRequests.delete(key);
 		}
 	} catch (error) {
 		logger.error(`Failed to fetch profile for user ${userId}${profileScope(guildId)}:`, error);
@@ -119,18 +118,18 @@ export function invalidate(userId: string, guildId?: string): void {
 	}
 }
 
+export function invalidateUser(userId: string): void {
+	UserProfile.clearUserProfiles(userId);
+	for (const key of pendingRequests.keys()) {
+		if (key.startsWith(`${userId}:`)) pendingRequests.delete(key);
+	}
+}
+
 export function clearCurrentUserProfiles(): void {
 	logger.debug('Clearing cached profiles for current user');
 	try {
-		UserProfile.handleProfilesClear();
 		const currentUserId = Authentication.currentUserId;
-		if (currentUserId) {
-			for (const key of Array.from(pendingRequests.keys())) {
-				if (key.startsWith(`${currentUserId}:`)) {
-					pendingRequests.delete(key);
-				}
-			}
-		}
+		if (currentUserId) invalidateUser(currentUserId);
 	} catch (err) {
 		logger.warn('Failed to clear current user profiles:', err);
 	}

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Учётная запись: своя запись, профиль (имя пользователя и отображаемое), пароль, устройства — REST Fluxer →
-// IdentityService (шаг 5.2в); чужой профиль — из памяти сессии, без сети.
+// Учётная запись и профили: REST Fluxer → IdentityService.
 
 import type {ProfileWire} from '@app/features/user/models/Profile';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember} from '@app/kitsulan/gateway/translate/Guild';
-import {selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
+import {ownProfile, selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
 import {id, snowflake, userBanner} from '@app/kitsulan/rest/Convert';
 import {imageField} from '@app/kitsulan/rest/ImageFields';
 import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
@@ -50,11 +49,22 @@ function presentUser(request: BridgeRequest, user: User | undefined): User {
 	return user;
 }
 
-/** Поля профиля Fluxer, которые есть у ядра: имена, аватар и баннер (30.11, Р22). */
-const PROFILE_FIELDS = new Set(['username', 'global_name', 'avatar', 'banner', 'bio', 'pronouns']);
+const PROFILE_FIELDS = new Set([
+	'username', 'global_name', 'avatar', 'banner', 'bio', 'pronouns', 'accent_color', 'timezone', 'timezone_privacy_flags',
+]);
 
-/** «О себе» и местоимения (Р293): строка или null — убрать; нет поля — не менять. */
-function aboutField(request: BridgeRequest, field: 'bio' | 'pronouns'): string | undefined {
+function profileNumber(request: BridgeRequest, field: 'accent_color' | 'timezone_privacy_flags', max: number) {
+	const value = bodyOf(request)[field];
+	if (value === undefined) return undefined;
+	if (value === null && field === 'accent_color') return -1;
+	if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) {
+		throw invalidForm(request, field, 'Неверное значение');
+	}
+	return value;
+}
+
+/** Строка или null — убрать, нет поля — не менять. */
+function aboutField(request: BridgeRequest, field: 'bio' | 'pronouns' | 'timezone'): string | undefined {
 	const value = bodyOf(request)[field];
 	if (value === undefined) return undefined;
 	if (value === null) return '';
@@ -74,7 +84,7 @@ function profileError(request: BridgeRequest, error: unknown): unknown {
 				? 'avatar'
 				: violation?.field === 'banner_blake3'
 					? 'banner'
-					: 'username';
+					: violation?.field ?? 'username';
 	return invalidForm(request, field, violation ? fieldText(violation) : error.rawMessage);
 }
 
@@ -148,15 +158,6 @@ function authSession(device: Device): AuthSessionResponse {
 	};
 }
 
-/** Профиля сверх имён у KitsuLAN нет (Р58): пустой, как у нового пользователя Fluxer. */
-const EMPTY_PROFILE: ProfileWire['user_profile'] = {
-	bio: null,
-	pronouns: null,
-	banner: null,
-	banner_color: null,
-	accent_color: null,
-};
-
 export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	/** Своя учётная запись: Fluxer спрашивает её при входе и переключении учётных записей. */
 	route('GET', '/users/@me', async (request) => {
@@ -169,11 +170,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		);
 	}),
 
-	/**
-	 * Имя пользователя (`username`), отображаемое (`global_name`), аватар и баннер (Р22). Остального (о себе…)
-	 * у KitsuLAN нет, его редакторы спрятаны (`Capabilities`); пришло — 501 на весь запрос. Новое Fluxer
-	 * получит и событием `UserUpdated`.
-	 */
+	/** Снимок своего профиля приходит в ответе и на остальные устройства через UserUpdated. */
 	route('PATCH', '/users/@me', async (request) => {
 		const body = bodyOf(request);
 		const unknown = Object.keys(body).filter((key) => !PROFILE_FIELDS.has(key));
@@ -188,6 +185,9 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		}
 		const bio = aboutField(request, 'bio');
 		const pronouns = aboutField(request, 'pronouns');
+		const timezone = aboutField(request, 'timezone');
+		const accentColor = profileNumber(request, 'accent_color', 0xffffff);
+		const timezonePrivacyFlags = profileNumber(request, 'timezone_privacy_flags', 7);
 		// Картинки — сначала в Kitsunebi, потом ядру одним изменением профиля вместе с именами.
 		const avatar = await imageField(request, 'avatar', ProfileImageKind.AVATAR);
 		const banner = await imageField(request, 'banner', ProfileImageKind.BANNER);
@@ -200,6 +200,9 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 					...(banner !== undefined && {bannerBlake3: banner}),
 					...(bio !== undefined && {bio}),
 					...(pronouns !== undefined && {pronouns}),
+					...(timezone !== undefined && {timezone}),
+					...(accentColor !== undefined && {accentColor}),
+					...(timezonePrivacyFlags !== undefined && {timezonePrivacyFlags}),
 				},
 				{signal: request.signal},
 			)
@@ -209,8 +212,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		// Ответ несёт свои «о себе» и местоимения (Р293): форма профиля берёт их отсюда.
 		return {
 			...selfUpdate(presentUser(request, response.user)),
-			bio: response.about?.bio || null,
-			pronouns: response.about?.pronouns || null,
+			...ownProfile(response.about),
 		};
 	}),
 
@@ -339,8 +341,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	/**
 	 * Профиль — из памяти сессии: карточка, участие в гильдии запроса, общие гильдии. Общие — те,
 	 * где сессия видела пользователя участником (куски участников, события, сообщения): других
-	 * участников, кроме себя, ядро в `Synced` не шлёт (Р21). Друзей и привязок у KitsuLAN нет.
-	 * «О себе» и местоимения (Р293) — у ядра (`GetUserProfile`); не отдало — пусто.
+	 * участников, кроме себя, ядро в `Synced` не шлёт (Р21). Подробности профиля, местное время
+	 * и общих друзей запрашиваем отдельно с проверкой видимости на сервере.
 	 */
 	route('GET', '/users/:user_id/profile', async (request) => {
 		const context = requireGateway(request).translateContext();
@@ -359,14 +361,15 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		const mutualGuilds = userId === context.selfId ? [] : context.memberGuildIds(userId);
 		const profile: ProfileWire = {
 			user: userId === context.selfId ? selfUpdate(user) : card,
-			// Баннер — картинка профиля в Kitsunebi (30.11); остального профиля у KitsuLAN нет.
+			// Идентификатор часового пояса в публичный профиль не попадает.
 			user_profile: {
-				...EMPTY_PROFILE,
+				banner_color: null,
 				banner: userBanner(user),
+				accent_color: about?.accentColor ?? null,
 				bio: about?.bio || null,
 				pronouns: about?.pronouns || null,
 			},
-			timezone_offset: null,
+			timezone_offset: details?.timezoneOffset ?? null,
 			...(member !== undefined && {guild_member: guildMember(member, card)}),
 			profile_badges: [],
 			mutual_friends: details?.mutualFriends.map((friend) => userCard(friend)) ?? [],

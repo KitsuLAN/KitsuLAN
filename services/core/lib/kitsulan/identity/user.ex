@@ -17,6 +17,9 @@ defmodule Kitsulan.Identity.User do
     # «О себе» и местоимения (Р293): не в карточке, а по запросу профиля.
     field :bio, :string, default: ""
     field :pronouns, :string, default: ""
+    field :accent_color, :integer
+    field :timezone, :string
+    field :timezone_privacy_flags, :integer, default: 1
     field :flags, :integer, default: 0
 
     # Отключён администратором (Р125): вход, восстановление и сессии закрыты, данные на месте.

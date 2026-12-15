@@ -32,12 +32,12 @@ function operatorPassSinceChanged(data: UserUpdatePayload): boolean {
 
 export function handleUserUpdate(data: UserUpdatePayload, context: GatewayHandlerContext): void {
 	const passChanged = operatorPassSinceChanged(data);
+	UserProfileCommands.invalidateUser(data.id);
 	Users.handleUserUpdate(data as User);
 	if (context.accountKey !== null && data.id === context.expectedUserId) {
 		syncAccountUserData(context.accountKey, data);
 	}
 	if (passChanged) {
-		UserProfileCommands.clearCurrentUserProfiles();
 		void OwnProfileBadgesCommands.refresh();
 	} else if (data.id === Users.currentUser?.id) {
 		OwnProfileBadgesCommands.refreshIfSettingsChanged();

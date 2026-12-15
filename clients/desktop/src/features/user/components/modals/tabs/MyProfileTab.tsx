@@ -536,19 +536,18 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 				);
 				ToastCommands.createToast({type: 'success', children: i18n._(COMMUNITY_PROFILE_UPDATED_DESCRIPTOR)});
 			} else {
-				// KitsuLAN: без подробного профиля (Capabilities.profileDetails) у ядра имя, «о себе» и
-				// местоимения (Capabilities.profileAbout, Р293).
-				const updateData: Record<string, unknown> = KitsulanCapabilities.profileDetails
-					? {bio: data.bio, global_name: data.global_name, pronouns: data.pronouns, accent_color: data.accent_color}
-					: KitsulanCapabilities.profileAbout
-						? {bio: data.bio, global_name: data.global_name, pronouns: data.pronouns}
-						: {global_name: data.global_name};
+				const updateData: Record<string, unknown> = {
+					global_name: data.global_name,
+					bio: data.bio,
+					pronouns: data.pronouns,
+				};
 				assignProfileAssetUploadPatch(updateData, 'avatar', avatarAsset);
 				assignProfileAssetUploadPatch(updateData, 'banner', bannerAsset);
-				// KitsuLAN: часового пояса в профиле ядра нет.
-				if (KitsulanCapabilities.profileDetails) {
-					updateData.timezone = data.timezone;
-					updateData.timezone_privacy_flags = data.timezone_privacy_flags;
+				if (KitsulanCapabilities.profileAppearance) {
+					// Несвязанные правки не должны отменять выбор аудитории на другом устройстве.
+					for (const field of ['accent_color', 'timezone', 'timezone_privacy_flags'] as const) {
+						if (form.getFieldState(field).isDirty) updateData[field] = data[field];
+					}
 				}
 				// KitsuLAN: значков и премиума нет (Capabilities.profileDetails, Р61) — и их полей в запросе: мост
 				// отвечает на незнакомые поля отказом, и сохранение аватара не проходило (30.11).
@@ -616,6 +615,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 		},
 		[
 			commitProfileFormValues,
+			form,
 			isPerGuildProfile,
 			isProfileCustomizationLocked,
 			selectedGuildId,
@@ -885,7 +885,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 											/>
 										</div>
 									)}
-									{/* KitsuLAN: местоимения и «о себе» — Capabilities.profileAbout (Р293); часового пояса и цвета нет. */}
+									{/* KitsuLAN: местоимения и «о себе» — Capabilities.profileAbout (Р293). */}
 									{KitsulanCapabilities.profileAbout && (
 									<div data-flx="user.my-profile-tab.my-profile-tab-component.div--3">
 										<Input
@@ -899,7 +899,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 										/>
 									</div>
 									)}
-									{KitsulanCapabilities.profileDetails && !isPerGuildProfile && (
+									{KitsulanCapabilities.profileAppearance && !isPerGuildProfile && (
 										<TimezoneProfileSettings
 											timezone={watchedTimezone}
 											timezonePrivacyFlags={watchedTimezonePrivacyFlags}
@@ -947,7 +947,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 										/>
 									</div>
 									)}
-									{KitsulanCapabilities.profileDetails && (
+									{KitsulanCapabilities.profileAppearance && (
 									<div
 										className={isPerGuildProfile && !hasPerGuildProfiles ? styles.opacityHalf : ''}
 										data-flx="user.my-profile-tab.my-profile-tab-component.opacity-half"

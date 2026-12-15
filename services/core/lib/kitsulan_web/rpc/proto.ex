@@ -359,9 +359,20 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
-  @doc "«О себе» и местоимения (Р293)."
+  @doc "В открытой части профиля нет идентификатора зоны и настроек видимости."
   def profile_about(user),
-    do: %Kitsulan.Identity.V1.ProfileAbout{bio: user.bio || "", pronouns: user.pronouns || ""}
+    do: %Kitsulan.Identity.V1.ProfileAbout{
+      bio: user.bio || "",
+      pronouns: user.pronouns || "",
+      accent_color: user.accent_color
+    }
+
+  def own_profile_about(user),
+    do: %{
+      profile_about(user)
+      | timezone: user.timezone,
+        timezone_privacy_flags: user.timezone_privacy_flags
+    }
 
   @doc "Свой эмодзи сообщества (Р292)."
   def guild_emoji(emoji) do

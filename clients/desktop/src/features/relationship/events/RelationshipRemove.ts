@@ -6,6 +6,7 @@ import Messages from '@app/features/messaging/state/MessagingMessages';
 import ReadStates from '@app/features/read_state/state/ReadStates';
 import Relationships from '@app/features/relationship/state/Relationships';
 import QuickSwitcher from '@app/features/search/state/QuickSwitcher';
+import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 
 interface RelationshipRemovePayload {
 	id: string;
@@ -13,6 +14,7 @@ interface RelationshipRemovePayload {
 
 export function handleRelationshipRemove(data: RelationshipRemovePayload, _context: GatewayHandlerContext): void {
 	Relationships.removeRelationship(data.id);
+	UserProfileCommands.invalidateUser(data.id);
 	MemberSearch.handleFriendshipChange(data.id, false);
 	Messages.handleRelationshipUpdate();
 	ReadStates.handleRelationshipUpdate();

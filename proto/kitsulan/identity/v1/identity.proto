@@ -424,6 +424,12 @@ message UpdateProfileRequest {
   optional string bio = 5;
   // Местоимения (Р293): до 40 символов, пусто — убрать.
   optional string pronouns = 6;
+  // RGB 0..0xffffff, -1 убирает цвет.
+  optional int32 accent_color = 7;
+  // Зона IANA, пустая строка убирает её. Видимость смещения задаётся отдельно.
+  optional string timezone = 8;
+  // Биты: 1 — все, кто видит профиль, 2 — друзья, 4 — общие сообщества. 0 — никто.
+  optional uint32 timezone_privacy_flags = 9;
 }
 
 message GetUserProfileRequest {
@@ -434,6 +440,8 @@ message GetUserProfileResponse {
   User user = 1;
   ProfileAbout about = 2;
   repeated User mutual_friends = 3;
+  // Текущее смещение от UTC в минутах. Нет значения, если время скрыто.
+  optional sint32 timezone_offset = 4;
 }
 
 // «О себе» и местоимения (Р293) — не в карточке `User`, которая едет с каждым
@@ -442,6 +450,10 @@ message GetUserProfileResponse {
 message ProfileAbout {
   string bio = 1;
   string pronouns = 2;
+  optional uint32 accent_color = 3;
+  // Только владельцу. Остальные получают лишь разрешённое смещение в GetUserProfile.
+  optional string timezone = 4;
+  optional uint32 timezone_privacy_flags = 5;
 }
 
 // Картинки в `kitsulan:instance`: их видит любой человек инстанса.

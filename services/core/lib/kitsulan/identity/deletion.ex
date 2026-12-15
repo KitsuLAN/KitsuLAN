@@ -171,6 +171,11 @@ defmodule Kitsulan.Identity.Deletion do
             display_name: "",
             avatar_blake3: nil,
             banner_blake3: nil,
+            bio: "",
+            pronouns: "",
+            accent_color: nil,
+            timezone: nil,
+            timezone_privacy_flags: 0,
             flags: @deleted_flag,
             deletion_at: nil,
             deleted_at: DateTime.utc_now()
