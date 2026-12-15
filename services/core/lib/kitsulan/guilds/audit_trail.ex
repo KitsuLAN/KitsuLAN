@@ -211,6 +211,16 @@ defmodule Kitsulan.Guilds.AuditTrail do
   defp before(:thread_update, [_actor, thread_id, _changes], state), do: thread(state, thread_id)
   defp before(:thread_delete, [_actor, thread_id], state), do: thread(state, thread_id)
 
+  defp before(:webhook, [_, channel, :rename, id | _], _) do
+    import Ecto.Query, only: [from: 2]
+
+    Repo.one(
+      from h in "incoming_webhooks",
+        where: h.channel_id == ^channel and h.id == ^id,
+        select: h.name
+    )
+  end
+
   defp before(:follow_delete, [_actor, _channel_id, follow_id], _state),
     do: Kitsulan.News.view_of(follow_id)
 
@@ -422,7 +432,15 @@ defmodule Kitsulan.Guilds.AuditTrail do
 
   defp entries(:webhook, %{args: [_, _, :list | _]}), do: []
 
-  defp entries(:webhook, %{args: [actor, channel, op | _], reply: hook}) do
+  defp entries(:webhook, %{args: [actor, channel, op | _], reply: hook, before: old_name}) do
+    changes =
+      case op do
+        :rename -> %{"name" => [old_name, hook.name]}
+        :create -> %{"name" => [nil, hook.name]}
+        :delete -> %{"name" => [hook.name, nil]}
+        :rotate -> %{}
+      end
+
     [
       {rpc(actor),
        %{
@@ -430,6 +448,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
          target_kind: "webhook",
          target_id: hook.id,
          target_name: hook.name,
+         changes: changes,
          options: %{"channel_id" => channel}
        }}
     ]

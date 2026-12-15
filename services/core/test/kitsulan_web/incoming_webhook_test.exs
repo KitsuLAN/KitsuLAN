@@ -90,6 +90,16 @@ defmodule KitsulanWeb.IncomingWebhookTest do
     assert {:error, _, _, _} = rpc(ctx, "DeleteIncomingWebhook", %{req | channel_id: ctx.secret})
     assert {:ok, _} = rpc(ctx, "DeleteIncomingWebhook", req)
     assert send_hook(rotated, %{content: "gone"}).status == 404
+    {:ok, log} = rpc(ctx, "ListAuditLog", %G.ListAuditLogRequest{guild_id: ctx.guild_id})
+
+    assert [deleted, rotated_entry, renamed, created] =
+             Enum.filter(log.entries, &(&1.target_id == id))
+
+    assert Enum.all?([deleted, rotated_entry, renamed, created], & &1.options.incoming_webhook)
+    assert rotated_entry.options.webhook_url_rotated
+    refute renamed.options.webhook_url_rotated
+    assert [%{key: "name", old_json: ~s("CI"), new_json: ~s("Build")}] = renamed.changes
+    refute String.contains?(inspect(log), [token, rotated])
     messages = history(ctx, ctx.public)
 
     assert Enum.any?(

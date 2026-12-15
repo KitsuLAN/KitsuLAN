@@ -32,6 +32,7 @@ import {
 	WEBHOOK_DELETE_UNNAMED_SUMMARY,
 	WEBHOOK_NAME_CHANGED_ROW,
 	WEBHOOK_RENAME_SUMMARY,
+	WEBHOOK_ROTATE_SUMMARY,
 	WEBHOOK_UPDATE_SUMMARY,
 	WEBHOOK_UPDATE_UNNAMED_SUMMARY,
 } from '@app/features/guild/utils/guild_tabs/audit_log/AuditLogInviteWebhookMessages';
@@ -294,6 +295,13 @@ export function presentWebhookUpdate(
 		return {summary: {descriptor: WEBHOOK_RENAME_SUMMARY, values: {actor, ...rename}}, rows: [], blocks: []};
 	}
 	const name = newName ?? readKnownWebhookName(entry, context);
+	if (name !== null && readOption(entry, 'webhook_url_rotated') === true) {
+		return {
+			summary: {descriptor: WEBHOOK_ROTATE_SUMMARY, values: {actor, name: {kind: 'name', value: name}}},
+			rows,
+			blocks: [],
+		};
+	}
 	return {
 		summary:
 			name === null

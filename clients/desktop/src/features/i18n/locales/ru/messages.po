@@ -41357,3 +41357,7 @@ msgstr "Добавьте эту TXT-запись в DNS и подтвердит�
 
 msgid "Only you can see a new connection. Edit it to choose who can see it on your profile."
 msgstr "Новую привязку видите только вы. В настройках привязки можно выбрать, кому показывать её в профиле."
+
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogInviteWebhookMessages.ts
+msgid "{actor} rotated the URL for webhook {name}"
+msgstr "{actor} заменил(а) ссылку вебхука {name}"

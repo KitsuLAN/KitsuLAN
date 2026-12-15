@@ -456,7 +456,9 @@ defmodule KitsulanWeb.Rpc.Proto do
         expires_in_s: options["expires_in_s"] || 0,
         max_uses: options["max_uses"] || 0,
         temporary: options["temporary"] == true,
-        private_thread: options["private_thread"] == true
+        private_thread: options["private_thread"] == true,
+        incoming_webhook: entry.target_kind == "webhook",
+        webhook_url_rotated: entry.kind == "webhook.rotate"
       }
     }
   end

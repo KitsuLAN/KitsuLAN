@@ -107,6 +107,9 @@ export const WEBHOOK_RENAME_SUMMARY = msg({
 	comment:
 		'Activity log summary for a webhook whose name was the only thing changed. {actor} is the member who renamed the webhook, shown as a clickable user chip, or the word System. {oldName} is the previous name of the webhook and {newName} is its new name, both shown in bold by the app. Do not add ** or <b> around them.',
 });
+export const WEBHOOK_ROTATE_SUMMARY = msg({
+	message: '{actor} rotated the URL for webhook {name}',
+});
 export const WEBHOOK_UPDATE_SUMMARY = msg({
 	message: '{actor} updated the webhook {name}',
 	comment:
