@@ -46,13 +46,42 @@ defmodule Kitsulan.Identity.Connections do
     end)
   end
 
+  # Другим сессиям нужен только сигнал сбросить кеш профиля. Скрытые
+  # привязки и настройки аудитории остаются в событии самого владельца.
+  defp visible_order(uid) do
+    Repo.all(
+      from c in owned(uid),
+        where: c.visibility_flags != 0,
+        order_by: c.sort_order,
+        select: {c.id, c.visibility_flags}
+    )
+  end
+
   defp change(uid, fun) do
-    result = locked(uid, fun)
+    result =
+      locked(uid, fn ->
+        before = visible_order(uid)
+        value = fun.()
 
-    if match?({:ok, _}, result),
-      do: Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{uid}", :connections_changed)
+        # Шлюз отсеивает дубли UserUpdated от общих сообществ по updated_at.
+        user =
+          if before != visible_order(uid) do
+            {1, [updated]} =
+              Repo.update_all(from(u in Kitsulan.Identity.User, where: u.id == ^uid, select: u),
+                set: [updated_at: DateTime.utc_now()]
+              )
 
-    result
+            updated
+          end
+
+        {value, user}
+      end)
+
+    with {:ok, {value, user}} <- result do
+      Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{uid}", :connections_changed)
+      if user, do: Kitsulan.Profiles.announce(user)
+      {:ok, value}
+    end
   end
 
   def begin_domain(uid, input) do

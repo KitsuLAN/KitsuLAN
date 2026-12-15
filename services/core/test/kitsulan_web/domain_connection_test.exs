@@ -76,6 +76,22 @@ defmodule KitsulanWeb.DomainConnectionTest do
 
     assert {peer, :timeout} = Client.recv_until(peer, changed, 150)
     Client.close(phone)
+
+    updated =
+      &match?(
+        %{kind: {:event, %{kind: {:user_updated, %{user: %{user_id: uid}}}}}}
+        when uid == ctx.user_id,
+        &1
+      )
+
+    assert {:ok, _} = update(ctx, id, 1)
+    {peer, event} = Client.recv_until(peer, updated)
+    assert updated.(event)
+    assert [%{id: ^id}] = profile(ctx)
+    assert {:ok, _} = update(ctx, id, 0)
+    {peer, event} = Client.recv_until(peer, updated)
+    assert updated.(event)
+    assert profile(ctx) == []
     Client.close(peer)
     assert {:ok, _} = update(ctx, id, 2)
     assert profile(ctx) == []
