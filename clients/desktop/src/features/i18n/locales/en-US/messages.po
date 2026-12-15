@@ -41208,3 +41208,7 @@ msgstr "Add this DNS TXT record, then verify within 30 minutes. Starting again r
 
 msgid "Only you can see a new connection. Edit it to choose who can see it on your profile."
 msgstr "Only you can see a new connection. Edit it to choose who can see it on your profile."
+
+#: src/features/guild/utils/guild_tabs/audit_log/AuditLogInviteWebhookMessages.ts
+msgid "{actor} rotated the URL for webhook {name}"
+msgstr "{actor} rotated the URL for webhook {name}"
