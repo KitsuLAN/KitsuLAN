@@ -13,7 +13,9 @@ defmodule Kitsulan.Identity.Export do
 
   def page(uid, did, %{cursor: ""} = r) do
     with :ok <- SelfService.confirm(uid, r) do
-      start = DateTime.utc_now()
+      # Метку inserted_at сообщений выставляет PostgreSQL. Используем те же часы,
+      # чтобы последнее сообщение не пропадало из-за расхождения времени узлов.
+      %{rows: [[start]]} = Repo.query!("SELECT clock_timestamp()")
       account = account(uid) |> Map.put(:exported_at, start) |> json()
       read(uid, did, start, 0, 0, account)
     end
