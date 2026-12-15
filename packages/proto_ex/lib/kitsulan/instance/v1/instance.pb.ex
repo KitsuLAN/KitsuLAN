@@ -254,6 +254,8 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
     repeated: true,
     type: Kitsulan.Instance.V1.ConnectionProvider,
     json_name: "connectionProviders"
+
+  field :email_enabled, 17, type: :bool, json_name: "emailEnabled"
 end
 
 defmodule Kitsulan.Instance.V1.ConnectionProvider do

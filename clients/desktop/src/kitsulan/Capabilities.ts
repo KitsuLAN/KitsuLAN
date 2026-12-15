@@ -83,7 +83,7 @@ export const KitsulanCapabilities = {
 	 * вкладке «Модерация» и полоса-напоминание. Второй фактор — код из приложения или ключ доступа (Р315).
 	 */
 	guildMfaRequirement: true,
-	/** Почта учётной записи: входа и восстановления по почте у KitsuLAN нет. */
+	/** Публичные поля email Fluxer выключены. Закрытая почта Р401 доступна через GetInstanceInfo.email_enabled. */
 	email: false,
 	/** Вход через внешнего провайдера (SSO). */
 	sso: false,

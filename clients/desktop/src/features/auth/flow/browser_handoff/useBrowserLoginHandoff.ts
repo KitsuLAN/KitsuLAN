@@ -114,7 +114,8 @@ export function buildBrowserLoginHandoffURL({
 		code: session.code,
 		api: new URL(session.target.instance.apiEndpoint).origin,
 	});
-	if (prefillIdentifier != null && prefillIdentifier.length > 0) {
+	// Почта не должна попасть в историю браузера, QR и журналы прокси.
+	if (prefillIdentifier && !prefillIdentifier.includes('@') && prefillField === 'login') {
 		params.set(prefillField, prefillIdentifier);
 	}
 	if (startSso) {

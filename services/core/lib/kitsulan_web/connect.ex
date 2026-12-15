@@ -106,7 +106,12 @@ defmodule KitsulanWeb.Connect do
 
           Logger.error(
             "команда #{procedure} упала (запрос #{id}):\n" <>
-              Exception.format(:error, exception, __STACKTRACE__)
+              if module == KitsulanWeb.Rpc.IdentityService do
+                # В аргументах исключения могут быть пароль, адрес и одноразовый код.
+                inspect(exception.__struct__)
+              else
+                Exception.format(:error, exception, __STACKTRACE__)
+              end
           )
 
           domain_error(conn, %{

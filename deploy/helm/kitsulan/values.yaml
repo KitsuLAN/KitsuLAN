@@ -29,6 +29,8 @@ secrets:
   existingSecret: ""
 
 core:
+  # Существующий Secret с ключом email.json (Р401). Без него почта выключена.
+  emailSecret: ""
   image:
     repository: kitsulan-core
   # Копии ядра — один кластер (Р342): сообщества делятся между копиями, любая принимает любой запрос.

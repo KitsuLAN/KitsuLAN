@@ -254,6 +254,7 @@ message GetInstanceInfoResponse {
   // же выбирают узел канала. Пусто — голоса нет (`voice`).
   repeated VoiceNode voice_nodes = 15;
   repeated ConnectionProvider connection_providers = 16;
+  bool email_enabled = 17;
 }
 
 message ConnectionProvider {

@@ -10,12 +10,15 @@ defmodule KitsulanWeb.Admin.SessionHTML do
   attr :username, :string, default: ""
 
   def login(assigns) do
+    assigns = Map.put_new(assigns, :email_step, false)
+
     ~H"""
     <.card title={t(:login_title)} intro={t(:login_intro)} error={@error}>
       <form method="post" action="/admin/login" class="flex w-full flex-col gap-4">
         <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
         <.field name="username" label={t(:username)} value={@username} autocomplete="username" />
         <.field name="password" label={t(:password)} type="password" autocomplete="current-password" />
+        <.field :if={@email_step} name="email_code" label={t(:email_code)} autocomplete="one-time-code" />
         <.button type="submit" variant={:primary}>{t(:sign_in)}</.button>
       </form>
     </.card>

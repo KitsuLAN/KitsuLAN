@@ -129,6 +129,10 @@ spec:
                   name: {{ include "kitsulan.secretName" . }}
                   key: livekit_api_secret
             {{- end }}
+            {{- if $core.emailSecret }}
+            - name: KITSULAN_EMAIL_FILE
+              value: /run/kitsulan-email/email.json
+            {{- end }}
             {{- with $core.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -175,7 +179,21 @@ spec:
               mountPath: /data/instance_mldsa44
               subPath: instance_mldsa44
               readOnly: true
+            {{- if $core.emailSecret }}
+            - name: email
+              mountPath: /run/kitsulan-email
+              readOnly: true
+            {{- end }}
       volumes:
+        {{- with $core.emailSecret }}
+        - name: email
+          secret:
+            secretName: {{ . | quote }}
+            defaultMode: 0440
+            items:
+              - key: email.json
+                path: email.json
+        {{- end }}
         # Каталог данных копии — временный: ключ — из Secret, номер Snowflake — из базы.
         - name: data
           emptyDir: {}

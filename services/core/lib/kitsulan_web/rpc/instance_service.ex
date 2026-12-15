@@ -132,6 +132,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        static_url: info.static_url,
        files_url: info.files_url,
        voice: info.voice,
+       email_enabled: Kitsulan.Identity.Mailer.enabled?(),
        connection_providers:
          Enum.map(
            Kitsulan.Identity.OAuth.providers(),

@@ -277,6 +277,102 @@ defmodule Kitsulan.Identity.V1.RegisterResponse do
   field :recovery_codes, 3, repeated: true, type: :string, json_name: "recoveryCodes"
 end
 
+defmodule Kitsulan.Identity.V1.GetEmailStatusRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetEmailStatusRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetEmailStatusResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetEmailStatusResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :linked, 1, type: :bool
+  field :recovery, 2, type: :bool
+  field :check_ip, 3, type: :bool, json_name: "checkIp"
+end
+
+defmodule Kitsulan.Identity.V1.BeginEmailChangeResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.BeginEmailChangeResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.RequestEmailResetResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RequestEmailResetResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ResetEmailPasswordResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ResetEmailPasswordResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.BeginEmailChangeRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.BeginEmailChangeRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :address, 1, type: :string
+  field :password, 2, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.UpdateEmailResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.UpdateEmailResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :linked, 1, type: :bool
+  field :recovery, 2, type: :bool
+  field :check_ip, 3, type: :bool, json_name: "checkIp"
+end
+
+defmodule Kitsulan.Identity.V1.UpdateEmailRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.UpdateEmailRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :password, 1, type: :string
+  field :totp, 2, type: :string
+  field :address, 3, type: :string
+  field :code, 4, type: :string
+  field :recovery, 5, type: :bool
+  field :check_ip, 6, type: :bool, json_name: "checkIp"
+  field :remove, 7, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.RequestEmailResetRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RequestEmailResetRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :address, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.ResetEmailPasswordRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ResetEmailPasswordRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :address, 1, type: :string
+  field :code, 2, type: :string
+  field :new_password, 3, type: :string, json_name: "newPassword"
+  field :totp, 4, type: :string
+end
+
 defmodule Kitsulan.Identity.V1.LoginRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.LoginRequest",
@@ -287,6 +383,7 @@ defmodule Kitsulan.Identity.V1.LoginRequest do
   field :password, 2, type: :string
   field :device_name, 3, type: :string, json_name: "deviceName"
   field :client, 4, type: Kitsulan.Common.V1.ClientInfo
+  field :email_code, 5, type: :string, json_name: "emailCode"
 end
 
 defmodule Kitsulan.Identity.V1.LoginResponse do
@@ -301,6 +398,8 @@ defmodule Kitsulan.Identity.V1.LoginResponse do
   field :second_factor, 3,
     type: Kitsulan.Identity.V1.SecondFactorChallenge,
     json_name: "secondFactor"
+
+  field :email_code_required, 4, type: :bool, json_name: "emailCodeRequired"
 end
 
 defmodule Kitsulan.Identity.V1.SecondFactorChallenge do

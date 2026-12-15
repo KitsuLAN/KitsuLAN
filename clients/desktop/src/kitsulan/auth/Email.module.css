@@ -1,0 +1,48 @@
+.form {
+	display: grid;
+	gap: var(--spacing-3);
+	padding: var(--spacing-4);
+	color: var(--text-primary);
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+.option, .actions {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-2);
+}
+
+.actions {
+	flex-wrap: wrap;
+}
+
+.error {
+	color: var(--text-danger);
+}
+
+.dialog {
+	margin: auto;
+	width: min(25rem, 94vw);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-accent);
+	border-radius: 0.75rem;
+	color: var(--text-primary);
+}
+
+.dialog::backdrop {
+	background: rgb(0 0 0 / 65%);
+}
+
+.dialog input, .dialog button {
+	background: var(--background-tertiary);
+	color: inherit;
+	padding: 0.625rem;
+	border-radius: 0.375rem;
+	border: 1px solid var(--background-modifier-accent);
+}
+
+.dialog button[type='submit'] {
+	background: var(--brand-500);
+	color: white;
+}

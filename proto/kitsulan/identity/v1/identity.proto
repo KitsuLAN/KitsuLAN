@@ -163,8 +163,13 @@ service IdentityService {
   // потерянного ответа даёт ALREADY_EXISTS — тогда войти по паролю и
   // перевыпустить коды.
   rpc Register(RegisterRequest) returns (RegisterResponse);
-  // Вход по имени пользователя и паролю. Без сессии. Включён TOTP — в ответе
-  // вместо сессии `second_factor`: билет для `LoginSecondFactor`.
+  // Р401. Только статус владельца, без адреса и его фрагментов.
+  rpc GetEmailStatus(GetEmailStatusRequest) returns (GetEmailStatusResponse);
+  rpc BeginEmailChange(BeginEmailChangeRequest) returns (BeginEmailChangeResponse);
+  rpc UpdateEmail(UpdateEmailRequest) returns (UpdateEmailResponse);
+  rpc RequestEmailReset(RequestEmailResetRequest) returns (RequestEmailResetResponse);
+  rpc ResetEmailPassword(ResetEmailPasswordRequest) returns (ResetEmailPasswordResponse);
+  // Имя или подтверждённая почта и пароль. До сессии возможны проверка IP и второй фактор.
   rpc Login(LoginRequest) returns (LoginResponse);
   // Второй шаг входа (Ш5.5а, Р153): билет из `Login` и код из приложения или
   // свой код восстановления (П10). Тот же код второй раз не проходит; неверные
@@ -329,11 +334,50 @@ message RegisterResponse {
   repeated string recovery_codes = 3;
 }
 
+message GetEmailStatusRequest {}
+message GetEmailStatusResponse {
+  bool linked = 1;
+  bool recovery = 2;
+  bool check_ip = 3;
+}
+message BeginEmailChangeResponse {}
+message RequestEmailResetResponse {}
+message ResetEmailPasswordResponse {}
+message BeginEmailChangeRequest {
+  string address = 1;
+  string password = 2;
+}
+message UpdateEmailResponse {
+  bool linked = 1;
+  bool recovery = 2;
+  bool check_ip = 3;
+}
+message UpdateEmailRequest {
+  string password = 1;
+  string totp = 2;
+  // Непустой адрес требует код из письма. Иначе меняются только параметры.
+  string address = 3;
+  string code = 4;
+  bool recovery = 5;
+  bool check_ip = 6;
+  bool remove = 7;
+}
+message RequestEmailResetRequest {
+  string address = 1;
+}
+message ResetEmailPasswordRequest {
+  string address = 1;
+  string code = 2;
+  string new_password = 3;
+  string totp = 4;
+}
+
 message LoginRequest {
   string username = 1;
   string password = 2;
   string device_name = 3;
   kitsulan.common.v1.ClientInfo client = 4;
+  string email_code = 5;
 }
 
 message LoginResponse {
@@ -341,6 +385,7 @@ message LoginResponse {
   User user = 1;
   Session session = 2;
   SecondFactorChallenge second_factor = 3;
+  bool email_code_required = 4;
 }
 
 // Пароль верный, нужен второй шаг входа (Ш5.5а).

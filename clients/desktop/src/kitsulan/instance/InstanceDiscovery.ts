@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {rememberEmail} from '@app/kitsulan/auth/Email';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {rememberInstanceFiles} from '@app/kitsulan/instance/InstanceFiles';
 import {rememberInstancePasskeys} from '@app/kitsulan/instance/InstancePasskeys';
@@ -40,6 +41,7 @@ export async function discoverKitsulanInstance(
 	const info = await api.instance.getInstanceInfo({}, {signal});
 	rememberInstanceFiles(base, info.filesUrl, Number(info.limits?.largeAttachmentBytes ?? 0n), info.publicFiles);
 	rememberInstanceVoice(base, info.limits?.maxVoiceBitrate ?? 0, info.voiceNodes);
+	rememberEmail(base, info.emailEnabled);
 	rememberInstancePasskeys(base, info.instance?.passkeys ?? false);
 	rememberExternalShortLinks(base, info.externalShortLinks);
 	return {url: base, info, document: parseInstanceDiscoveryDocument(fluxerDocument(base, info))};
