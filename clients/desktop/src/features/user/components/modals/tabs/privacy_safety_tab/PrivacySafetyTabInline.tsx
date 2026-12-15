@@ -62,7 +62,6 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 					<ProfilePrivacyTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.profile-privacy-tab" />
 				</SettingsSection>
 			)}
-			{/* KitsuLAN: кто может писать, звонить и звать в друзья — пока не настраивается (Р25, Р50). */}
 			{KitsulanCapabilities.dmPrivacy && shouldShowFriendsAndDirectMessageSettings() && (
 				<SettingsSection
 					id="connections"
@@ -73,7 +72,7 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 					<ConnectionsTab data-flx="user.privacy-safety-tab.privacy-dashboard-content.connections-tab" />
 				</SettingsSection>
 			)}
-			{KitsulanCapabilities.dmPrivacy && shouldShowDirectMessageSettings() && (
+			{KitsulanCapabilities.callAndGroupPrivacy && shouldShowDirectMessageSettings() && (
 				<SettingsSection
 					id="communication"
 					tabType="privacy_safety"
@@ -86,7 +85,7 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 					/>
 				</SettingsSection>
 			)}
-			{KitsulanCapabilities.dmPrivacy && shouldShowFriendSettings() && (
+			{KitsulanCapabilities.friendActivityPrivacy && shouldShowFriendSettings() && (
 				<SettingsSection
 					id="active-now"
 					tabType="privacy_safety"

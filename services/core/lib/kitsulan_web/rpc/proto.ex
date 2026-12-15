@@ -976,6 +976,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   defp account_change(:guild_folders, list),
     do: Enum.map(list.folders, &(&1 |> Map.from_struct() |> Map.take(@folder_keys)))
 
+  defp account_change(:restricted_guilds, list), do: list.guild_ids
   defp account_change(:trusted_domains, list), do: list.domains
 
   defp account_change(:custom_status, status),
@@ -1004,6 +1005,9 @@ defmodule KitsulanWeb.Rpc.Proto do
     do: %Kitsulan.Settings.V1.GuildFolderList{
       folders: Enum.map(folders, &struct(Kitsulan.Settings.V1.GuildFolder, &1))
     }
+
+  defp account_value(:restricted_guilds, ids),
+    do: %Kitsulan.Settings.V1.RestrictedGuilds{guild_ids: ids}
 
   defp account_value(:trusted_domains, domains),
     do: %Kitsulan.Settings.V1.DomainList{domains: domains}

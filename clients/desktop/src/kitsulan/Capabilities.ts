@@ -52,11 +52,11 @@ export const KitsulanCapabilities = {
 	 * состоишь) и срок.
 	 */
 	customStatus: true,
-	/**
-	 * Кто может писать, звонить и звать в друзья: ограничения по сообществам, источники заявок,
-	 * мастер приватности. Пока действуют общие правила инстанса (Р386).
-	 */
-	dmPrivacy: false,
+	/** Входящие сообщения и звонки через общие сообщества, источники заявок (Р388). */
+	dmPrivacy: true,
+	botDmPrivacy: false,
+	callAndGroupPrivacy: false,
+	friendActivityPrivacy: false,
 	/** Второй фактор — код из приложения-аутентификатора (Ш5.5а, Р153). */
 	totp: true,
 	/**

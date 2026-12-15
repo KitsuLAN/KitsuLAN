@@ -346,7 +346,6 @@ export const privacySafetySections = [
 			];
 		},
 		isAdvanced: false,
-		// KitsuLAN: кто может писать, звонить и звать в друзья — пока не настраивается (Р25, Р50).
 		isVisible: () => KitsulanCapabilities.dmPrivacy && shouldShowFriendsAndDirectMessageSettings(),
 	},
 	{
@@ -387,8 +386,7 @@ export const privacySafetySections = [
 			COMMUNITY_MEMBERS_DESCRIPTOR,
 		],
 		isAdvanced: false,
-		// KitsuLAN: звонков и групповых личных каналов нет (Р25).
-		isVisible: () => KitsulanCapabilities.dmPrivacy && shouldShowDirectMessageSettings(),
+		isVisible: () => KitsulanCapabilities.callAndGroupPrivacy && shouldShowDirectMessageSettings(),
 	},
 	{
 		id: 'active-now',
@@ -403,8 +401,7 @@ export const privacySafetySections = [
 			PRIVACY_DESCRIPTOR,
 		],
 		isAdvanced: false,
-		// KitsuLAN: друзей и их панели активности нет (Р25).
-		isVisible: () => KitsulanCapabilities.dmPrivacy && shouldShowFriendSettings(),
+		isVisible: () => KitsulanCapabilities.friendActivityPrivacy && shouldShowFriendSettings(),
 	},
 	{
 		id: 'sensitive-content',

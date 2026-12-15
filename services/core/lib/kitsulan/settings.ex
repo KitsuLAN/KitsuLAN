@@ -62,6 +62,33 @@ defmodule Kitsulan.Settings do
   def set_notifications(user_id, %{guild_id: guild_id} = attrs),
     do: Server.run(guild_id, {Commands, :set_notifications, [user_id, attrs]})
 
+  @doc "При новом участии применить выбор для будущих сообществ, включая повторный вход."
+  def join_version!(user_id, guild_id) do
+    # Как при записи настроек, сначала строка настроек, затем версия аккаунта.
+    current = locked(user_id)
+    version = Account.bump!(user_id)
+    {closed, _} = Map.get(current.fields, :default_guilds_restricted, {false, 0})
+    {ids, at} = Map.get(current.fields, :restricted_guilds, {[], 0})
+
+    if closed or guild_id in ids do
+      memberships = MapSet.new(Kitsulan.Guilds.member_guild_ids(user_id))
+      kept = Enum.filter(ids, &MapSet.member?(memberships, &1))
+      next = if closed, do: [guild_id | kept], else: kept
+      now = System.os_time(:millisecond)
+      fields = Map.put(current.fields, :restricted_guilds, {next, max(now, at)})
+
+      current
+      |> Ecto.Changeset.change(
+        fields: fields,
+        version: version,
+        updated_at: Kitsulan.Time.latest(current.updated_at, Kitsulan.Time.from_ms(now))
+      )
+      |> Repo.update!()
+    end
+
+    version
+  end
+
   @doc "Настройки аккаунта; строки нет — по умолчанию."
   @spec user_settings(non_neg_integer()) :: UserSetting.t()
   def user_settings(user_id),

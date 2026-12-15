@@ -203,7 +203,7 @@ defmodule Kitsulan.Direct do
   end
 
   @doc """
-  Дойдёт ли сообщение: дружба или общая гильдия и никто из двоих не заблокировал другого —
+  Дойдёт ли сообщение: учитываются входящие ограничения получателя и блокировки обоих —
   функцией базы `direct_deliverable`, одним запросом.
   """
   @spec deliverable?(non_neg_integer(), non_neg_integer()) :: boolean()

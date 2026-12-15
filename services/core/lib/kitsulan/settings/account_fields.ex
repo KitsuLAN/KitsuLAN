@@ -31,6 +31,9 @@ defmodule Kitsulan.Settings.AccountFields do
     theme: :string,
     developer_mode: :boolean,
     message_display_compact: :boolean,
+    friend_source_flags: :friend_sources,
+    default_guilds_restricted: :boolean,
+    restricted_guilds: :guild_ids,
     inline_attachment_media: :boolean,
     inline_embed_media: :boolean,
     render_embeds: :boolean,
@@ -92,6 +95,15 @@ defmodule Kitsulan.Settings.AccountFields do
 
   defp check({:enum, allowed}, name, value) do
     if value in allowed, do: :ok, else: invalid(name, "неизвестное значение")
+  end
+
+  defp check(:friend_sources, _name, flags) when flags in 0..7, do: :ok
+
+  defp check(:guild_ids, name, ids) when is_list(ids) do
+    if length(ids) <= 1000 and Enum.all?(ids, &(&1 in 1..9_223_372_036_854_775_807)) and
+         Enum.uniq(ids) == ids,
+       do: :ok,
+       else: invalid(name, "ожидается до 1000 разных идентификаторов сообществ")
   end
 
   defp check(:boolean, _name, value) when is_boolean(value), do: :ok
@@ -263,6 +275,8 @@ defmodule Kitsulan.Settings.AccountFields do
     end
   end
 
+  defp decode(:friend_sources, raw) when raw in 0..7, do: {:ok, raw}
+  defp decode(:guild_ids, ids) when is_list(ids), do: {:ok, ids}
   defp decode(:boolean, raw) when is_boolean(raw), do: {:ok, raw}
   defp decode(:time, raw) when is_integer(raw), do: {:ok, raw}
   defp decode(:version, raw) when is_integer(raw) and raw >= 0, do: {:ok, raw}

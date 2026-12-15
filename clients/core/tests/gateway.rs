@@ -301,6 +301,34 @@ fn resync_sends_model_versions_and_gets_a_full_snapshot_from_a_difference() {
 }
 
 #[test]
+fn settings_preserve_unknown_bytes_and_distinguish_empty_from_missing() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let snapshot = |user_settings| {
+        frame(
+            0,
+            server_frame::Kind::Synced(gw::Synced {
+                session_id: b"session".to_vec(),
+                account_version: 1,
+                user_settings,
+                ..Default::default()
+            }),
+        )
+    };
+    let raw = vec![0xf0, 0x01, 0, 0x80, 0x7d, 1];
+    let first = emitted_synced(&g.handle(20, Input::Frame(snapshot(Some(raw.clone())))));
+    assert_eq!(first.user_settings, Some(raw.clone()));
+    resync(&mut g, 100);
+    let next = emitted_synced(&g.handle(140, Input::Frame(snapshot(None))));
+    assert_eq!(next.user_settings, Some(raw));
+    resync(&mut g, 200);
+    let clear = emitted_synced(&g.handle(240, Input::Frame(snapshot(Some(vec![])))));
+    assert_eq!(clear.user_settings, Some(vec![]));
+}
+
+#[test]
 fn direct_pins_keep_server_order_and_clear_on_resync() {
     let mut g = gateway();
     g.handle(0, Input::Start);

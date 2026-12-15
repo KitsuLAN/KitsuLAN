@@ -4,8 +4,8 @@ defmodule Kitsulan.Direct.Voice do
   канала. Жизнь подключения — общая с голосовыми каналами сообществ
   (`Kitsulan.Voice.Connections`); здесь — что решает личный канал:
 
-  - **вход**: участник канала, которому можно писать собеседнику — общее сообщество и никто
-    никого не заблокировал (Р285, `Kitsulan.Direct.deliverable?/2`);
+  - **вход**: начать звонок можно тому, кому можно писать. Ответить можно также
+    на разрешённый вызов в обратную сторону (Р388, `Kitsulan.Direct.deliverable?/2`);
   - **права в комнате**: всё — микрофон, камера, показ экрана со звуком; модераторов нет;
   - **кому видно**: обоим участникам, кому канал виден, — через их PubSub `user:<id>`.
 
@@ -62,7 +62,14 @@ defmodule Kitsulan.Direct.Voice do
   def admits?(state, user_id, channel_id) do
     case state.participants[user_id] do
       %{peer_id: peer_id} ->
-        channel_id == state.channel_id and Direct.deliverable?(user_id, peer_id)
+        # Ответ на разрешённый вызов не является новым исходящим звонком.
+        answering =
+          (state.call != nil and Map.has_key?(state.call.ringing, user_id)) or
+            Connections.of_user(state, peer_id) != []
+
+        channel_id == state.channel_id and
+          (Direct.deliverable?(user_id, peer_id) or
+             (answering and Direct.deliverable?(peer_id, user_id)))
 
       nil ->
         false

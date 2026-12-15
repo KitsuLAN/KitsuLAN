@@ -220,6 +220,17 @@ message UserSettings {
 
   // Нет — не задан или погас.
   CustomStatus custom_status = 29;
+
+  // Источники заявок: 1 — общие друзья, 2 — общие сообщества, 4 — все. По умолчанию 3.
+  optional uint32 friend_source_flags = 30;
+  // Закрывать входящие ЛС от участников при вступлении в новые сообщества.
+  optional bool default_guilds_restricted = 31;
+  // Сообщества, через которые нельзя писать и звонить владельцу настроек.
+  RestrictedGuilds restricted_guilds = 32;
+}
+
+message RestrictedGuilds {
+  repeated fixed64 guild_ids = 1;
 }
 
 service SettingsService {
@@ -281,6 +292,13 @@ message SetUserSettingsRequest {
 
   // Без текста и эмодзи — убрать.
   CustomStatus custom_status = 29;
+
+  // Источники заявок: 1 — общие друзья, 2 — общие сообщества, 4 — все. По умолчанию 3.
+  optional uint32 friend_source_flags = 30;
+  // Закрывать входящие ЛС от участников при вступлении в новые сообщества.
+  optional bool default_guilds_restricted = 31;
+  // Сообщества, через которые нельзя писать и звонить владельцу настроек.
+  RestrictedGuilds restricted_guilds = 32;
 }
 
 message SetUserSettingsResponse {

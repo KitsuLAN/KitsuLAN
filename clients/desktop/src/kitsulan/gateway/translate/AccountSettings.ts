@@ -132,7 +132,7 @@ const defaultFolders = (): UserSettingsResponse['guild_folders'] => [
  * Настройки Fluxer из настроек ядра. Не заданное у ядра — умолчание Fluxer для новой учётной записи
  * (`UserSettings.getDefaultUserSettings` его сервера, вариант для взрослого: возраста у KitsuLAN
  * нет); язык — тот, что уже на устройстве (`deviceLocale`), иначе READY переключил бы интерфейс.
- * Полей, которых у ядра нет (настройки заявок, звонки, ограничения личных сообщений, фильтры медиа в них),
+ * Полей, которых у ядра нет (отдельные настройки звонков, фильтры медиа в ЛС),
  * Fluxer получает тоже умолчания; фильтр для сообществ — показ каналов NSFW (Р82). Статус-текст —
  * пока не погас (Р293).
  * Мастер приватности считается пройденным: его настроек у KitsuLAN нет.
@@ -145,9 +145,9 @@ export function accountSettings(s: UserSettings | undefined, deviceLocale: strin
 		theme: s?.theme || ThemeTypes.DARK,
 		locale: normalizeLocale(s?.locale || deviceLocale),
 		regional_format: s?.regionalFormat || null,
-		restricted_guilds: [],
+		restricted_guilds: s?.restrictedGuilds?.guildIds.map(id) ?? [],
 		bot_restricted_guilds: [],
-		default_guilds_restricted: false,
+		default_guilds_restricted: s?.defaultGuildsRestricted ?? false,
 		bot_default_guilds_restricted: false,
 		inline_attachment_media: s?.inlineAttachmentMedia ?? true,
 		inline_embed_media: s?.inlineEmbedMedia ?? true,
@@ -159,7 +159,7 @@ export function accountSettings(s: UserSettings | undefined, deviceLocale: strin
 		render_spoilers: fluxerOf(SPOILER_REVEALS, s?.renderSpoilers, RenderSpoilers.ON_CLICK),
 		message_display_compact: s?.messageDisplayCompact ?? false,
 		friend_source_flags:
-			FriendSourceFlags.MUTUAL_FRIENDS | FriendSourceFlags.MUTUAL_GUILDS,
+			s?.friendSourceFlags ?? (FriendSourceFlags.MUTUAL_FRIENDS | FriendSourceFlags.MUTUAL_GUILDS),
 		incoming_call_flags: IncomingCallFlags.FRIENDS_ONLY,
 		group_dm_add_permission_flags: GroupDmAddPermissionFlags.FRIENDS_ONLY,
 		guild_folders: s?.guildFolders !== undefined ? s.guildFolders.folders.map(folder) : defaultFolders(),

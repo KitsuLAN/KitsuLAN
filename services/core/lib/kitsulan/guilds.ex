@@ -60,7 +60,7 @@ defmodule Kitsulan.Guilds do
         role_ids = Template.insert_roles(guild_id, plan)
 
         # Участие владельца — строка потока его аккаунта (Р87).
-        version = Account.bump!(owner_id)
+        version = Kitsulan.Settings.join_version!(owner_id, guild_id)
 
         Repo.insert!(%Member{
           guild_id: guild_id,
