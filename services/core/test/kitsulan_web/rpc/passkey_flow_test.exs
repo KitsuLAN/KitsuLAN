@@ -446,6 +446,9 @@ defmodule KitsulanWeb.Rpc.PasskeyFlowTest do
       post(conn, "/admin/login", %{"username" => "owner", "password" => pwd})
       |> html_response(200)
 
+    assert page =~ "Подтверждение входа"
+    assert page =~ "Подтвердить ключом доступа"
+    refute page =~ "Код из приложения"
     [_, options] = Regex.run(~r/data-passkey="([^"]+)"/, page)
     [_, ticket] = Regex.run(~r/name="ticket" value="([^"]+)"/, page)
     %{"challenge" => encoded} = options |> Base.url_decode64!(padding: false) |> Jason.decode!()
