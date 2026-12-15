@@ -1,5 +1,13 @@
 import Config
 
+privacy = System.get_env("KITSULAN_PRIVACY", "standard")
+
+unless privacy in ["development", "standard", "strict"] do
+  raise "KITSULAN_PRIVACY: development, standard или strict"
+end
+
+config :kitsulan, privacy: privacy
+
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration

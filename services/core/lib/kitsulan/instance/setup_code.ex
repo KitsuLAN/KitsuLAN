@@ -1,12 +1,8 @@
 defmodule Kitsulan.Instance.SetupCode do
   @moduledoc """
-  Код первоначальной настройки (Р27). Пока инстанс не настроен, ядро при
-  каждом запуске выдаёт новый код и пишет его в свой лог: стать первым
-  администратором может только тот, кто видит лог сервера. В памяти — только
-  хеш кода; после настройки он стирается.
-
-  В кластере ядра (Р342) свой код у каждого узла — годится любой: запрос мог прийти не на тот узел,
-  чей журнал читает администратор. После настройки стирается на всех.
+  Код первоначальной настройки выдают Boot и локальная команда kitsulan-admin setup-code.
+  На узле хранится только хеш последнего кода и срок действия по монотонным часам.
+  В кластере запрос может обработать другой узел. После настройки код стирается на всех.
   """
 
   alias Kitsulan.Secret
@@ -16,7 +12,7 @@ defmodule Kitsulan.Instance.SetupCode do
   @spec issue() :: String.t()
   def issue do
     code = Secret.code()
-    :persistent_term.put(@key, Secret.code_hash(code))
+    :persistent_term.put(@key, {Secret.code_hash(code), System.monotonic_time(:second) + 600})
     code
   end
 
@@ -34,8 +30,11 @@ defmodule Kitsulan.Instance.SetupCode do
   @doc false
   def valid_here?(hash) do
     case :persistent_term.get(@key, nil) do
-      nil -> false
-      own -> :crypto.hash_equals(own, hash)
+      {own, deadline} ->
+        System.monotonic_time(:second) < deadline and :crypto.hash_equals(own, hash)
+
+      _ ->
+        false
     end
   end
 

@@ -66,10 +66,14 @@ location /themes/ {
 
 # Панель администратора (Р298): страницы, стили и WebSocket LiveView (`/admin/live`) — к ядру.
 location = /admin {
+@ADMIN_HOST@
+    if ($admin_allowed = 0) { return 403; }
     proxy_pass $core;
 }
 
 location /admin/ {
+@ADMIN_HOST@
+    if ($admin_allowed = 0) { return 403; }
     proxy_pass $core;
     proxy_read_timeout 300s;
 }

@@ -104,14 +104,9 @@ defmodule KitsulanWeb.Connect do
           # Команда упала: клиенту — `internal` с id запроса, в журнал — исключение с тем же id.
           id = request_id()
 
+          # Аргументы исключения могут содержать секреты или текст сообщения.
           Logger.error(
-            "команда #{procedure} упала (запрос #{id}):\n" <>
-              if module == KitsulanWeb.Rpc.IdentityService do
-                # В аргументах исключения могут быть пароль, адрес и одноразовый код.
-                inspect(exception.__struct__)
-              else
-                Exception.format(:error, exception, __STACKTRACE__)
-              end
+            "команда #{procedure} упала (запрос #{id}): #{inspect(exception.__struct__)}"
           )
 
           domain_error(conn, %{
@@ -359,7 +354,7 @@ defmodule KitsulanWeb.Connect do
   @spec stamp(Error.t()) :: Error.t()
   def stamp(%Error{code: :internal, request_id: nil} = error) do
     id = request_id()
-    Logger.error("внутренняя ошибка (запрос #{id}): #{error.message}")
+    Logger.error("внутренняя ошибка (запрос #{id})")
     %{error | request_id: id}
   end
 

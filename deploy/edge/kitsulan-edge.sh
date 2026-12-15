@@ -39,6 +39,15 @@ CONFIG=/etc/angie/angie.conf
 
 log() { echo "kitsulan-edge: $*" >&2; }
 
+apply_privacy() {
+  case "${KITSULAN_PRIVACY:-standard}" in
+    standard) ;;
+    strict) sed -i 's|access_log /dev/stdout edge;|access_log off;|' "$CONFIG" ;;
+    development) sed -i 's|\[\$time_local\]|$remote_addr [$time_local]|' "$CONFIG" ;;
+    *) log "неизвестный профиль KITSULAN_PRIVACY"; exit 1 ;;
+  esac
+}
+
 is_ip() {
   case "$1" in
     *:*) return 0 ;;
@@ -88,6 +97,36 @@ case "$MODE" in
     ;;
 esac
 
+# В TLS-режиме $remote_addr уже восстановлен из внутреннего PROXY.
+# В режиме маршрутизатора его устанавливает realip по правилам Ingress.
+write_networks() {
+  case "$1" in
+    *[!0-9a-fA-F:.,/]*) log "ожидаются IP или CIDR через запятую"; exit 1 ;;
+  esac
+  for net in $(echo "$1" | tr ',' ' '); do
+    case "$net" in
+      */0*) log "нулевая маска запрещена"; exit 1 ;;
+    esac
+    printf '    %s 1;\n' "$net"
+  done
+}
+
+{
+  echo 'geo $remote_addr $front_proxy { default 0;'
+  write_networks "${KITSULAN_FRONT_PROXIES:-}"
+  echo '}'
+  echo 'map $front_proxy $edge_client { 0 $remote_addr; 1 $http_x_real_ip; }'
+  echo 'geo $edge_client $admin_network { default 0;'
+  write_networks "${KITSULAN_ADMIN_ALLOW:-}"
+  echo '}'
+  # При заданном внешнем прокси прямой доступ к VM закрыт даже для адреса из списка.
+  if [ -n "${KITSULAN_FRONT_PROXIES:-}" ]; then
+    echo 'map "$front_proxy:$admin_network" $admin_allowed { default 0; "1:1" 1; }'
+  else
+    echo 'map $admin_network $admin_allowed { default 0; 1 1; }'
+  fi
+} >/etc/angie/kitsulan-access.conf
+
 # --- Службы и DNS ---
 
 RESOLVER="${KITSULAN_EDGE_RESOLVER:-$(awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf)}"
@@ -106,7 +145,11 @@ else
   LIVEKIT_RTC='location /livekit/rtc {\n    rewrite ^/livekit(/rtc.*)$ $1 break;\n    proxy_pass $livekit;\n    proxy_buffering off;\n    proxy_read_timeout 300s;\n}'
 fi
 
-awk -v rtc="$LIVEKIT_RTC" '
+awk -v rtc="$LIVEKIT_RTC" -v mode="$MODE" '
+  $0 == "@ADMIN_HOST@" {
+    if (mode != "off") print "    if ($host != $server_name) { return 403; }"
+    next
+  }
   $0 == "@LIVEKIT_RTC@" { print rtc; next }
   { print }
 ' /etc/kitsulan-edge/routes.conf.in >/etc/angie/kitsulan-routes.conf
@@ -132,6 +175,7 @@ if [ "$MODE" = off ]; then
     }
   ' "$TEMPLATE" >"$CONFIG"
   log "маршрутизатор за Ingress: порт ${KITSULAN_EDGE_PORT:-8080}, ядро $CORE, Kitsunebi $KITSUNEBI, LiveKit ${KITSULAN_EDGE_LIVEKIT:-$LIVEKIT}"
+  apply_privacy
   angie -t -q -c "$CONFIG"
   exec angie -g 'daemon off;' -c "$CONFIG"
 fi
@@ -246,5 +290,6 @@ awk \
 ' "$TEMPLATE" >"$CONFIG"
 
 log "сервер $HOST, сертификат: $MODE${TURN_ROUTE:+, TURN/TLS: $TURN_HOST}"
+apply_privacy
 angie -t -q -c "$CONFIG"
 exec angie -g 'daemon off;' -c "$CONFIG"

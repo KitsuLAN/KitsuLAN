@@ -98,6 +98,8 @@ spec:
             - name: KITSULAN_NODE_WEIGHT
               value: {{ . | quote }}
             {{- end }}
+            - name: KITSULAN_PRIVACY
+              value: {{ .Values.privacy | quote }}
             - name: PHX_HOST
               value: {{ .Values.host | quote }}
             - name: KITSULAN_DISCOVERY_URL

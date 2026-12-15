@@ -39404,8 +39404,8 @@ msgid "Sign in with a recovery code"
 msgstr "Sign in with a recovery code"
 
 #: src/kitsulan/setup/InstanceSetupWizard.tsx
-msgid "The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it."
-msgstr "The server printed a one-time setup code to its log when it started. Only the person who runs the server can see it."
+msgid "Run this command on the server to get a new setup code. It expires in 10 minutes and replaces the previous code on this node."
+msgstr "Run this command on the server to get a new setup code. It expires in 10 minutes and replaces the previous code on this node."
 
 #: src/kitsulan/setup/InstanceSetupWizard.tsx
 msgid "This account manages the instance. You sign in with a username and password, no email needed."

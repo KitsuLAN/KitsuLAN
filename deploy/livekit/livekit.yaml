@@ -29,4 +29,4 @@ room:
   departure_timeout: 20
 
 logging:
-  level: info
+  level: warn

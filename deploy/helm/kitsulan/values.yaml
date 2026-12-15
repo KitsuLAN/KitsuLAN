@@ -2,6 +2,8 @@
 
 # Имя сервера: адрес для клиентов — https://<host>. Обязательно.
 host: ""
+# Профиль журналов и первичной настройки: development, standard, strict.
+privacy: standard
 # Адрес сервера целиком, если он не https://<host> — например, проверка через port-forward
 # (http://localhost:8080). Пусто — https://<host>.
 publicUrl: ""
@@ -150,6 +152,8 @@ edge:
   replicas: 2
   # Чьему X-Forwarded-For верить (Ingress-контроллер), через запятую; пусто — частные сети.
   trustedNetworks: ""
+  # Клиенты админки, IP/CIDR через запятую. Пусто — только CLI.
+  adminAllow: ""
   resources:
     requests:
       cpu: 50m

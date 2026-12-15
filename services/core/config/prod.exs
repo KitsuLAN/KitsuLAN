@@ -14,6 +14,9 @@ config :kitsulan, KitsulanWeb.Endpoint,
     ]
   ]
 
+# В запросах могут быть ссылки приглашений и одноразовые коды.
+config :phoenix, :logger, false
+
 # Do not print debug messages in production
 config :logger, level: :info
 

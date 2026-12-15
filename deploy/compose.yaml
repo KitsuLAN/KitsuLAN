@@ -63,6 +63,7 @@ services:
       # Ядро — рабочей ролью, миграции при старте — владельцем базы (Р314).
       DATABASE_URL: ecto://kitsulan_app:${KITSULAN_DB_APP_PASSWORD:-kitsulan_app}@postgres/kitsulan
       MIGRATION_DATABASE_URL: ecto://kitsulan:${KITSULAN_DB_PASSWORD:-kitsulan}@postgres/kitsulan
+      KITSULAN_PRIVACY: ${KITSULAN_PRIVACY:-standard}
       PHX_HOST: ${KITSULAN_HOST:-localhost}
       KITSULAN_DIRECTORY_ORIGINS: ${KITSULAN_DIRECTORY_ORIGINS:-}
       KITSULAN_CONNECTION_PROVIDERS: ${KITSULAN_CONNECTION_PROVIDERS:-}
@@ -151,8 +152,7 @@ services:
     restart: unless-stopped
     logging: *logging
 
-  # Пир узла Kitsunebi (Ш6д): libtorrent рядом с узлом. Порт 6881 TCP и UDP должен быть открыт снаружи
-  # (Р244): к нему подключаются раздающие за NAT.
+  # Локальный пир. Для участия в рое задайте внешний порт явно (Р244).
   kitsunebi-peer:
     build:
       context: *kitsunebi-source
@@ -164,8 +164,8 @@ services:
       - recall:/recall
       - peer-auth:/peer-auth
     ports:
-      - "${KITSUNEBI_PEER_PORT:-6881}:6881/tcp"
-      - "${KITSUNEBI_PEER_PORT:-6881}:6881/udp"
+      - "${KITSUNEBI_PEER_PORT:-127.0.0.1:6881}:6881/tcp"
+      - "${KITSUNEBI_PEER_PORT:-127.0.0.1:6881}:6881/udp"
     restart: unless-stopped
     logging: *logging
 
@@ -180,6 +180,7 @@ services:
     environment:
       KITSULAN_VOICE_NODE_IP: ${KITSULAN_VOICE_NODE_IP:-127.0.0.1}
       KITSULAN_TURN_HOST: ${KITSULAN_TURN_HOST:-}
+      KITSULAN_PRIVACY: ${KITSULAN_PRIVACY:-standard}
       KITSULAN_TLS: ${KITSULAN_TLS:-auto}
     volumes:
       - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
@@ -203,8 +204,11 @@ services:
       context: edge
     environment:
       KITSULAN_HOST: ${KITSULAN_HOST:-localhost}
+      KITSULAN_PRIVACY: ${KITSULAN_PRIVACY:-standard}
       KITSULAN_TLS: ${KITSULAN_TLS:-auto}
       KITSULAN_TURN_HOST: ${KITSULAN_TURN_HOST:-}
+      KITSULAN_ADMIN_ALLOW: ${KITSULAN_ADMIN_ALLOW:-}
+      KITSULAN_FRONT_PROXIES: ${KITSULAN_FRONT_PROXIES:-}
       KITSULAN_ACME_DIRECTORY: ${KITSULAN_ACME_DIRECTORY:-}
       KITSULAN_ACME_EMAIL: ${KITSULAN_ACME_EMAIL:-}
       KITSULAN_EXTRA_NAMES: ${KITSULAN_EXTRA_NAMES:-}
