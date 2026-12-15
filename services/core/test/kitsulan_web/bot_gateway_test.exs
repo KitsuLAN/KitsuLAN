@@ -1,0 +1,216 @@
+defmodule KitsulanWeb.BotGatewayTest do
+  use KitsulanWeb.ConnCase, async: false
+  import KitsulanWeb.{GatewayHelpers, RpcHelpers}
+  alias Kitsulan.{Bots, DeveloperApplications}
+  alias Kitsulan.Identity.V1, as: I
+  alias KitsulanWeb.GatewayClient, as: WS
+  setup_all :start_gateway
+  setup [:put_client_ip, :reset_runtime, :gateway_world]
+
+  setup ctx do
+    :ets.delete_all_objects(Kitsulan.RateLimit)
+    {:ok, app} = DeveloperApplications.create(ctx.owner_id, "Test bot")
+
+    {:ok, token} =
+      Bots.manage(ctx.owner_id, %I.ManageApplicationBotRequest{
+        action: :BOT_ACTION_CREATE,
+        application_id: app.id,
+        request_send: true,
+        request_history: true
+      })
+
+    {:ok, bot} = Bots.authenticate(token)
+
+    request = %I.InstallGuildBotRequest{
+      guild_id: ctx.guild_id,
+      application_id: app.id,
+      bot_id: bot,
+      send: true
+    }
+
+    {:ok, :ok} = Bots.guild(ctx.owner_id, :install, request)
+    %{token: token, bot: bot, request: request}
+  end
+
+  defp action(c, op) do
+    call(
+      c.conn,
+      "kitsulan.identity.v1.IdentityService",
+      "ManageApplicationBot",
+      %I.ManageApplicationBotRequest{application_id: c.request.application_id, action: op},
+      token: c.owner
+    )
+  end
+
+  defp grant(c, value) do
+    Bots.guild(c.owner_id, :install, %{c.request | live: value})
+  end
+
+  defp allow(c) do
+    assert {:ok, %{token: ""}} = action(c, :BOT_ACTION_REQUEST_LIVE)
+    assert {:ok, :ok} = grant(c, true)
+  end
+
+  defp frame(client, op, data),
+    do: WS.send_raw(client, {:text, Jason.encode!(%{op: op, d: data})})
+
+  defp hello(c) do
+    client = WS.connect(c.port, "/api/v10/gateway/ws?v=10&encoding=json")
+    {client, %{"op" => 10}} = WS.recv(client)
+    client
+  end
+
+  defp enter(c, intents \\ 33281) do
+    ws = frame(hello(c), 2, %{token: c.token, intents: intents})
+    {ws, %{"op" => 0, "t" => "READY", "s" => 1}} = WS.recv(ws)
+
+    {ws, %{"t" => "GUILD_CREATE", "s" => 2, "d" => %{"channels" => [%{"id" => cid}]}}} =
+      WS.recv(ws)
+
+    assert cid == to_string(c.public)
+    ws
+  end
+
+  test "идентификация и пульс, нет повтора, отключение по отзыву токена", c do
+    {_, {:closed, 4004}} = WS.recv(frame(hello(c), 2, %{token: c.user, intents: 0}))
+    {ws, %{"op" => 9, "d" => false}} = WS.recv(frame(hello(c), 6, %{}))
+    WS.close(ws)
+    ws = enter(c)
+    {ws, %{"op" => 11}} = WS.recv(frame(ws, 1, 2))
+    assert {:ok, _} = action(c, :BOT_ACTION_REVOKE)
+    {_, {:closed, 4004}} = WS.recv(ws)
+  end
+
+  test "запрос и выдача отдельно от истории, отзыв на открытом соединении", c do
+    assert {:error, %{code: :invalid_argument}} = grant(c, true)
+    ws = enter(c)
+    say(c.conn, c.user, c.public, "before")
+    {ws, :timeout} = WS.recv(ws, 150)
+    assert {:ok, _} = action(c, :BOT_ACTION_REQUEST_LIVE)
+    say(c.conn, c.user, c.public, "before approval")
+    {ws, :timeout} = WS.recv(ws, 150)
+    assert {:ok, :ok} = grant(c, true)
+    {ws, %{"op" => 11}} = WS.recv(frame(ws, 1, 2))
+    say(c.conn, c.owner, c.secret, "secret")
+    say(c.conn, c.user, c.public, "approved")
+    {ws, %{"t" => "MESSAGE_CREATE", "s" => 3, "d" => %{"content" => "approved"}}} = WS.recv(ws)
+    assert {:ok, :ok} = grant(c, false)
+    say(c.conn, c.user, c.public, "after")
+    {ws, :timeout} = WS.recv(ws, 200)
+    WS.close(ws)
+  end
+
+  test "без MESSAGE_CONTENT тело скрыто, без GUILD_MESSAGES нет событий", c do
+    allow(c)
+    ws = enter(c, 513)
+    say(c.conn, c.user, c.public, "redacted")
+    {ws, %{"d" => %{"content" => ""}}} = WS.recv(ws)
+    WS.close(ws)
+    ws = enter(c, 1)
+    say(c.conn, c.user, c.public, "none")
+    {ws, :timeout} = WS.recv(ws, 150)
+    WS.close(ws)
+  end
+
+  test "изменение старого сообщения не даёт доступ к прошлому", c do
+    allow(c)
+
+    post = fn method, path ->
+      build_conn()
+      |> put_req_header("authorization", "Bot " <> c.token)
+      |> put_req_header("content-type", "application/json")
+      |> dispatch(
+        @endpoint,
+        method,
+        "/api/v10/channels/#{c.public}/messages" <> path,
+        Jason.encode!(%{content: "bot message"})
+      )
+    end
+
+    %{"id" => old} = json_response(post.(:post, ""), 200)
+    ws = enter(c)
+    assert post.(:patch, "/" <> old).status == 200
+    assert post.(:delete, "/" <> old).status == 204
+    %{"id" => id} = json_response(post.(:post, ""), 200)
+    {ws, %{"t" => "MESSAGE_CREATE", "d" => %{"id" => ^id}}} = WS.recv(ws)
+    assert post.(:patch, "/" <> id).status == 200
+    {ws, %{"t" => "MESSAGE_UPDATE", "d" => %{"id" => ^id}}} = WS.recv(ws)
+    assert post.(:delete, "/" <> id).status == 204
+    {ws, %{"t" => "MESSAGE_DELETE", "d" => %{"id" => ^id}}} = WS.recv(ws)
+    assert post.(:get, "").status == 403
+    WS.close(ws)
+  end
+
+  test "nonce SDK исключает повторную рассылку, другой текст не заменяет оригинал", c do
+    allow(c)
+    ws = enter(c)
+
+    post = fn text ->
+      build_conn()
+      |> put_req_header("authorization", "Bot " <> c.token)
+      |> put_req_header("content-type", "application/json")
+      |> dispatch(
+        @endpoint,
+        :post,
+        "/api/v10/channels/#{c.public}/messages",
+        Jason.encode!(%{content: text, nonce: "18446744073709551615", enforce_nonce: true})
+      )
+    end
+
+    %{"id" => id, "nonce" => "18446744073709551615"} = json_response(post.("once"), 200)
+    %{"id" => ^id} = json_response(post.("once"), 200)
+    assert post.("different").status == 400
+    {ws, %{"t" => "MESSAGE_CREATE", "d" => %{"id" => ^id}}} = WS.recv(ws)
+    {ws, :timeout} = WS.recv(ws, 150)
+    WS.close(ws)
+  end
+
+  test "выданная история сама по себе не включает события, после удаления установки нет доступа",
+       c do
+    assert {:ok, :ok} =
+             Bots.guild(c.owner_id, :install, %{c.request | history: true, send: false})
+
+    ws = enter(c)
+    say(c.conn, c.user, c.public, "history only")
+    {ws, :timeout} = WS.recv(ws, 150)
+    allow(c)
+    {ws, %{"op" => 11}} = WS.recv(frame(ws, 1, 2))
+    say(c.conn, c.user, c.public, "live")
+    {ws, %{"t" => "MESSAGE_CREATE"}} = WS.recv(ws)
+    assert {:ok, :ok} = Bots.guild(c.owner_id, :remove, c.request)
+    {ws, %{"t" => "GUILD_DELETE"}} = WS.recv(ws)
+    say(c.conn, c.user, c.public, "removed")
+    {ws, :timeout} = WS.recv(ws, 150)
+    WS.close(ws)
+  end
+
+  if System.get_env("KL_BOT_SDK_DIR") do
+    for sdk <- ["discord.js", "discord.py"] do
+      @tag timeout: 35_000
+      test "SDK #{sdk}", c do
+        allow(c)
+        root = System.fetch_env!("KL_BOT_SDK_DIR")
+
+        {binary, script} =
+          if unquote(sdk) == "discord.js",
+            do: {"node", "gateway_js.cjs"},
+            else: {Path.join(root, ".venv/bin/python"), "gateway_py.py"}
+
+        args = [
+          Path.expand("../support/" <> script, __DIR__),
+          to_string(c.port),
+          to_string(c.public)
+        ]
+
+        {output, status} =
+          System.cmd(binary, args,
+            env: [{"NODE_PATH", Path.join(root, "node_modules")}, {"KL_TEST_BOT_TOKEN", c.token}],
+            stderr_to_stdout: true
+          )
+
+        assert status == 0, String.replace(output, c.token, "[token]")
+        assert output =~ "OK"
+      end
+    end
+  end
+end

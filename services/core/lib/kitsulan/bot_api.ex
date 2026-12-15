@@ -17,14 +17,19 @@ defmodule Kitsulan.BotAPI do
     end
   end
 
+  def snapshot(actor, gid), do: Server.run(gid, {__MODULE__, :command, [actor, :snapshot]})
+
+  def live?(actor, gid, cid),
+    do: Server.run(gid, {__MODULE__, :command, [actor, {:live, cid}]}) == {:ok, true}
+
   def command(state, {uid, digest}, operation) do
     grant =
       Repo.one(
-        from b in "application_bots",
+        from b in subquery(Kitsulan.Bots.active_query(digest)),
           join: i in "guild_bots",
           on: i.application_id == b.application_id,
-          where: b.bot_id == ^uid and b.token_hash == ^digest and i.guild_id == ^state.guild.id,
-          select: %{send: i.send, history: i.history}
+          where: b.bot_id == ^uid and i.guild_id == ^state.guild.id,
+          select: %{send: i.send, history: i.history, live: i.live and b.requests_live}
       )
 
     if grant && not State.banned?(state, uid),
@@ -32,7 +37,9 @@ defmodule Kitsulan.BotAPI do
       else: denied()
   end
 
-  defp visible?(state, ch) do
+  def visible?(_, nil), do: false
+
+  def visible?(state, ch) do
     ch.kind in [:text, :news] and
       Permissions.has?(Permissions.everyone_in_channel(state, ch), :view_channel)
   end
@@ -46,6 +53,16 @@ defmodule Kitsulan.BotAPI do
 
     {:ok, result, state, []}
   end
+
+  defp execute(state, actor, grant, :snapshot) do
+    {:ok, channels, _, _} = execute(state, actor, grant, :channels)
+
+    {:ok, %{id: state.guild.id, name: state.guild.name, channels: channels, live: grant.live},
+     state, []}
+  end
+
+  defp execute(state, _, grant, {:live, cid}),
+    do: {:ok, grant.live and visible?(state, state.channels[cid]), state, []}
 
   defp execute(state, actor, grant, {cid, op}) do
     channel = state.channels[cid]
@@ -89,7 +106,44 @@ defmodule Kitsulan.BotAPI do
     {:ok, messages, state, []}
   end
 
-  defp write(state, actor, cid, {:post, text}), do: Commands.bot_send(state, actor, cid, text)
+  defp write(state, actor, cid, {:post, text, _, false}),
+    do: Commands.bot_send(state, actor, cid, text)
+
+  # SDK могут повторить POST. Сохраняем только ID в одной транзакции с отправкой.
+  defp write(state, actor, cid, {:post, text, nonce, true}) do
+    alias Kitsulan.{Idempotency, Secret}
+
+    key =
+      Base.url_encode64(Secret.hash(["bot:", to_string(cid), ":", to_string(nonce)]),
+        padding: false
+      )
+
+    case Repo.transaction(fn ->
+           case Idempotency.claim(actor, key, "bot.post", Secret.hash(text)) do
+             :claimed ->
+               case Commands.bot_send(state, actor, cid, text) do
+                 {:ok, m, _, _} = result ->
+                   Idempotency.complete(actor, key, <<m.id::64>>)
+                   result
+
+                 {:error, error} ->
+                   Repo.rollback(error)
+               end
+
+             {:replay, <<id::64>>} ->
+               case Store.fetch(cid, id) do
+                 {:ok, %{author_id: ^actor} = m} -> {:ok, m, state, []}
+                 _ -> missing()
+               end
+
+             _ ->
+               Repo.rollback(Error.invalid("nonce", "Номер отправки уже занят"))
+           end
+         end) do
+      {:ok, result} -> result
+      {:error, _} = error -> error
+    end
+  end
 
   defp write(state, actor, cid, {op, id, text}) do
     case Store.fetch(cid, id) do

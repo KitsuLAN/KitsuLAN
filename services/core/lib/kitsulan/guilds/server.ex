@@ -768,6 +768,7 @@ defmodule Kitsulan.Guilds.Server do
     end
 
     Kitsulan.Guilds.Visit.publish(old, new, events)
+    Kitsulan.BotEvents.publish(new, events)
 
     # Версия потока аккаунта — следом за событиями изменения: от одного
     # отправителя к сессии порядок сохраняется (Р87).

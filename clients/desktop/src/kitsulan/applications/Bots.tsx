@@ -20,6 +20,7 @@ function useApi() {
 }
 
 const sendLabel = () => t('Отправлять сообщения', 'Send messages');
+const liveLabel = () => t('Получать новые сообщения', 'Receive new messages');
 const historyLabel = () => t('Читать историю', 'Read message history');
 
 export function BotControls({
@@ -35,6 +36,7 @@ export function BotControls({
 	const [action, choose] = useState<BotAction>();
 	const [send, setSend] = useState(false);
 	const [history, setHistory] = useState(false);
+	const [live, setLive] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [token, setToken] = useState('');
 	const [error, setError] = useState('');
@@ -43,6 +45,7 @@ export function BotControls({
 		[BotAction.CREATE]: t('Создать бота', 'Create bot'),
 		[BotAction.ROTATE]: app.hasToken ? t('Заменить токен', 'Rotate token') : t('Выпустить токен', 'Issue token'),
 		[BotAction.REVOKE]: t('Отозвать токен', 'Revoke token'),
+		[BotAction.REQUEST_LIVE]: t('Запросить новые сообщения', 'Request live messages'),
 		[BotAction.UNSPECIFIED]: '',
 	};
 	async function save() {
@@ -55,6 +58,7 @@ export function BotControls({
 				action,
 				requestSend: send,
 				requestHistory: history,
+				requestLive: live,
 			});
 			if (result.token) {
 				setToken(result.token);
@@ -122,29 +126,27 @@ export function BotControls({
 					<p>
 						{t('Запрашивает', 'Requests')} · {t('Просматривать каналы', 'View channels')}
 						{app.bot.requestsSend && ' · ' + sendLabel()}
+						{app.bot.requestsLive && ' · ' + liveLabel()}
 						{app.bot.requestsHistory && ' · ' + historyLabel()}
 					</p>
 				</>
 			)}
 			{!action ? (
 				<div className={styles.actions}>
-					{(app.bot
-						? app.hasToken
-							? [BotAction.ROTATE, BotAction.REVOKE]
-							: [BotAction.ROTATE]
-						: [BotAction.CREATE]
-					).map((a) => (
-						<Button
-							small
-							type="button"
-							key={a}
-							disabled={disabled || busy}
-							variant="secondary"
-							onClick={() => choose(a)}
-						>
-							{labels[a]}
-						</Button>
-					))}
+					{(app.bot ? (app.hasToken ? [BotAction.ROTATE, BotAction.REVOKE] : [BotAction.ROTATE]) : [BotAction.CREATE])
+						.concat(app.bot && !app.bot.requestsLive ? [BotAction.REQUEST_LIVE] : [])
+						.map((a) => (
+							<Button
+								small
+								type="button"
+								key={a}
+								disabled={disabled || busy}
+								variant="secondary"
+								onClick={() => choose(a)}
+							>
+								{labels[a]}
+							</Button>
+						))}
 				</div>
 			) : (
 				<>
@@ -152,18 +154,28 @@ export function BotControls({
 						<>
 							<p>
 								{t(
-									'Имя бота берётся из первых 32 символов названия приложения. Имя и запрашиваемые права фиксируются при создании. Просмотр каналов обязателен.',
-									'The first 32 characters of the application name become the bot name. The name and requested permissions are fixed at creation. Viewing channels is required.',
+									'Имя бота берётся из первых 32 символов названия приложения. Имя, запрос отправки и истории фиксируются при создании. Просмотр каналов обязателен.',
+									'The first 32 characters of the application name become the bot name. The name, sending and history requests are set at creation. Viewing channels is required.',
 								)}
 							</p>
 							<label>
 								<input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> {sendLabel()}
 							</label>
 							<label>
+								<input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> {liveLabel()}
+							</label>
+							<label>
 								<input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} />{' '}
 								{historyLabel()}
 							</label>
 						</>
+					) : action === BotAction.REQUEST_LIVE ? (
+						<p>
+							{t(
+								'Сообщество должно отдельно разрешить получение новых сообщений. Токен останется прежним.',
+								'The community must approve live messages separately. Your token will stay the same.',
+							)}
+						</p>
 					) : (
 						app.hasToken && (
 							<p>
@@ -200,6 +212,7 @@ function BotList({guildId}: {guildId: bigint}) {
 	const [bot, select] = useState<ApplicationBot>();
 	const [send, setSend] = useState(false);
 	const [history, setHistory] = useState(false);
+	const [live, setLive] = useState(false);
 	const [busy, setBusy] = useState(true);
 	const [error, setError] = useState('');
 	const [revision, refresh] = useState(0);
@@ -231,6 +244,7 @@ function BotList({guildId}: {guildId: bigint}) {
 		setRemoving(remove);
 		setSend(row?.send ?? false);
 		setHistory(row?.history ?? false);
+		setLive(row?.live ?? false);
 	}
 	async function preview() {
 		setBusy(true);
@@ -255,7 +269,7 @@ function BotList({guildId}: {guildId: bigint}) {
 		try {
 			const applicationId = bot.applicationId;
 			if (removing) await api.removeGuildBot({guildId, applicationId});
-			else await api.installGuildBot({guildId, applicationId, botId: bot.botId, send, history});
+			else await api.installGuildBot({guildId, applicationId, botId: bot.botId, send, history, live});
 			edit();
 			setId('');
 			refresh((v) => v + 1);
@@ -307,7 +321,7 @@ function BotList({guildId}: {guildId: bigint}) {
 						</Button>
 					</div>
 					{rows.map(
-						({bot: b, send: s, history: h}) =>
+						({bot: b, send: s, history: h, live: l}) =>
 							b && (
 								<article key={String(b.botId)} className={styles.card}>
 									<strong>{b.name}</strong>
@@ -315,6 +329,7 @@ function BotList({guildId}: {guildId: bigint}) {
 									<p>
 										{t('Просматривать каналы', 'View channels')}
 										{s && ' · ' + sendLabel()}
+										{l && ' · ' + liveLabel()}
 										{h && ' · ' + historyLabel()}
 									</p>
 									<div className={styles.actions}>
@@ -346,6 +361,11 @@ function BotList({guildId}: {guildId: bigint}) {
 							{bot.requestsSend && (
 								<label>
 									<input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> {sendLabel()}
+								</label>
+							)}
+							{bot.requestsLive && (
+								<label>
+									<input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> {liveLabel()}
 								</label>
 							)}
 							{bot.requestsHistory && (

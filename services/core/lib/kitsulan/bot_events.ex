@@ -1,0 +1,84 @@
+defmodule Kitsulan.BotEvents do
+  @moduledoc """
+  Р415. Подписки WebSocket живут в :pg только до завершения процесса.
+  Снимок сообщения берётся из события, без чтения истории или вложений.
+  Процесс сообщества отсекает закрытые каналы перед рассылкой, сокет
+  повторно проверяет установку и канал непосредственно перед выдачей.
+  """
+  import Ecto.Query
+  alias Kitsulan.{BotAPI, Repo}
+  alias Kitsulan.Messages.Message
+
+  def subscribe(app), do: :pg.join(__MODULE__, {:app, app}, self())
+  def refresh(app), do: notify({:app, app}, :bot_refresh)
+
+  def snapshots({uid, _} = actor) do
+    ids =
+      Repo.all(
+        from i in "guild_bots",
+          join: b in "application_bots",
+          on: i.application_id == b.application_id,
+          where: b.bot_id == ^uid,
+          select: i.guild_id
+      )
+
+    for id <- ids, {:ok, guild} <- [BotAPI.snapshot(actor, id)], into: %{}, do: {id, guild}
+  end
+
+  def update(old, new) do
+    for gid <- MapSet.difference(old, new), do: :pg.leave(__MODULE__, {:guild, gid}, self())
+    for gid <- MapSet.difference(new, old), do: :pg.join(__MODULE__, {:guild, gid}, self())
+  end
+
+  def publish(_, []), do: :ok
+
+  def publish(state, events) do
+    gid = state.guild.id
+
+    case :pg.get_members(__MODULE__, {:guild, gid}) do
+      [] ->
+        :ok
+
+      sockets ->
+        for event <- events do
+          case event do
+            {op, m, _, _} when op in [:message_created, :message_updated] ->
+              if BotAPI.visible?(state, state.channels[m.channel_id]) do
+                payload =
+                  struct(
+                    Message,
+                    Map.take(m, [
+                      :channel_id,
+                      :id,
+                      :author_id,
+                      :content,
+                      :inserted_at,
+                      :edited_at,
+                      :webhook,
+                      :mention_everyone,
+                      :pinned_at
+                    ])
+                  )
+
+                for pid <- sockets, do: send(pid, {:bot_event, gid, m.channel_id, op, payload})
+              end
+
+            {:messages_deleted, cid, ids, _} ->
+              if BotAPI.visible?(state, state.channels[cid]) do
+                for pid <- sockets, do: send(pid, {:bot_event, gid, cid, :deleted, ids})
+              end
+
+            {:guild_deleted, ^gid} ->
+              for pid <- sockets, do: send(pid, :bot_refresh)
+
+            _ ->
+              :ok
+          end
+        end
+    end
+  end
+
+  defp notify(group, payload) do
+    for pid <- :pg.get_members(__MODULE__, group), do: send(pid, payload)
+  end
+end

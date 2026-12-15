@@ -82,6 +82,7 @@ defmodule Kitsulan.Identity.V1.BotAction do
   field :BOT_ACTION_CREATE, 1
   field :BOT_ACTION_ROTATE, 2
   field :BOT_ACTION_REVOKE, 3
+  field :BOT_ACTION_REQUEST_LIVE, 4
 end
 
 defmodule Kitsulan.Identity.V1.ProfileImageKind do
@@ -283,6 +284,7 @@ defmodule Kitsulan.Identity.V1.ApplicationBot do
   field :name, 3, type: :string
   field :requests_send, 4, type: :bool, json_name: "requestsSend"
   field :requests_history, 5, type: :bool, json_name: "requestsHistory"
+  field :requests_live, 6, type: :bool, json_name: "requestsLive"
 end
 
 defmodule Kitsulan.Identity.V1.ManageApplicationBotRequest do
@@ -295,6 +297,7 @@ defmodule Kitsulan.Identity.V1.ManageApplicationBotRequest do
   field :action, 2, type: Kitsulan.Identity.V1.BotAction, enum: true
   field :request_send, 3, type: :bool, json_name: "requestSend"
   field :request_history, 4, type: :bool, json_name: "requestHistory"
+  field :request_live, 5, type: :bool, json_name: "requestLive"
 end
 
 defmodule Kitsulan.Identity.V1.ManageApplicationBotResponse do
@@ -315,6 +318,7 @@ defmodule Kitsulan.Identity.V1.GuildBot do
   field :bot, 1, type: Kitsulan.Identity.V1.ApplicationBot
   field :send, 2, type: :bool
   field :history, 3, type: :bool
+  field :live, 4, type: :bool
 end
 
 defmodule Kitsulan.Identity.V1.ListGuildBotsRequest do
@@ -365,6 +369,7 @@ defmodule Kitsulan.Identity.V1.InstallGuildBotRequest do
   field :bot_id, 3, type: :fixed64, json_name: "botId"
   field :send, 4, type: :bool
   field :history, 5, type: :bool
+  field :live, 6, type: :bool
 end
 
 defmodule Kitsulan.Identity.V1.InstallGuildBotResponse do

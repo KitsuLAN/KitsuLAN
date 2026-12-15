@@ -166,6 +166,7 @@ message ApplicationBot {
   string name = 3;
   bool requests_send = 4;
   bool requests_history = 5;
+  bool requests_live = 6;
 }
 
 enum BotAction {
@@ -173,6 +174,7 @@ enum BotAction {
   BOT_ACTION_CREATE = 1;
   BOT_ACTION_ROTATE = 2;
   BOT_ACTION_REVOKE = 3;
+  BOT_ACTION_REQUEST_LIVE = 4;
 }
 
 message ManageApplicationBotRequest {
@@ -180,6 +182,7 @@ message ManageApplicationBotRequest {
   BotAction action = 2;
   bool request_send = 3;
   bool request_history = 4;
+  bool request_live = 5;
 }
 message ManageApplicationBotResponse {
   string token = 1;
@@ -189,6 +192,7 @@ message GuildBot {
   ApplicationBot bot = 1;
   bool send = 2;
   bool history = 3;
+  bool live = 4;
 }
 
 message ListGuildBotsRequest {
@@ -210,6 +214,7 @@ message InstallGuildBotRequest {
   fixed64 bot_id = 3;
   bool send = 4;
   bool history = 5;
+  bool live = 6;
 }
 message InstallGuildBotResponse {}
 message RemoveGuildBotRequest {
