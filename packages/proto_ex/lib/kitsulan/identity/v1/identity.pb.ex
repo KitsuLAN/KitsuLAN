@@ -170,6 +170,7 @@ defmodule Kitsulan.Identity.V1.Session do
   field :token, 1, type: :string
   field :device_id, 2, type: :fixed64, json_name: "deviceId"
   field :expires_at_ms, 3, type: :int64, json_name: "expiresAtMs"
+  field :reactivation_ticket, 4, type: :string, json_name: "reactivationTicket"
 end
 
 defmodule Kitsulan.Identity.V1.Credential do
@@ -761,6 +762,63 @@ defmodule Kitsulan.Identity.V1.UpdateProfileResponse do
 
   field :user, 1, type: Kitsulan.Identity.V1.User
   field :about, 2, type: Kitsulan.Identity.V1.ProfileAbout
+end
+
+defmodule Kitsulan.Identity.V1.DisableAccountRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DisableAccountRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :password, 1, type: :string
+  field :totp, 2, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.DisableAccountResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.DisableAccountResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ReactivateAccountRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ReactivateAccountRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ticket, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.ReactivateAccountResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ReactivateAccountResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :session, 1, type: Kitsulan.Identity.V1.Session
+end
+
+defmodule Kitsulan.Identity.V1.ExportAccountRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ExportAccountRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :password, 1, type: :string
+  field :totp, 2, type: :string
+  field :cursor, 3, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.ExportAccountResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ExportAccountResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :account_json, 1, type: :string, json_name: "accountJson"
+  field :messages_json, 2, type: :string, json_name: "messagesJson"
+  field :next_cursor, 3, type: :string, json_name: "nextCursor"
 end
 
 defmodule Kitsulan.Identity.V1.DeleteAccountRequest do

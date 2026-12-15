@@ -437,7 +437,6 @@ export const privacySafetySections = [
 			ACCOUNT_DATA_DESCRIPTOR,
 		],
 		isAdvanced: false,
-		// KitsuLAN: выгрузки своих данных пока нет.
 		isVisible: () => KitsulanCapabilities.dataExport,
 	},
 	{

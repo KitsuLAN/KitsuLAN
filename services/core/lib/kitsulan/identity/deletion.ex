@@ -251,7 +251,7 @@ defmodule Kitsulan.Identity.Deletion do
     end
   end
 
-  defp leave_voice(user_id) do
+  def leave_voice(user_id) do
     for {place, connection_id} <- Voice.claims(user_id),
         do: Voice.event(place, {:kick, user_id, connection_id})
 
@@ -268,7 +268,7 @@ defmodule Kitsulan.Identity.Deletion do
     end
   end
 
-  defp owned_guild_ids(user_id),
+  def owned_guild_ids(user_id),
     do:
       Repo.all(
         from g in Guild,
@@ -278,7 +278,7 @@ defmodule Kitsulan.Identity.Deletion do
       )
 
   # Последний администратор: других действующих — ни одного (удаляемые не в счёт).
-  defp not_last_admin(user) do
+  def not_last_admin(user) do
     if Identity.admin?(user) and not other_admins?(user.id),
       do: {:error, :last_admin},
       else: :ok
@@ -291,7 +291,8 @@ defmodule Kitsulan.Identity.Deletion do
       from u in User,
         where:
           u.id != ^user_id and fragment("(? & ?) != 0", u.flags, ^admin) and
-            is_nil(u.deleted_at) and is_nil(u.deletion_at) and is_nil(u.deactivated_at)
+            is_nil(u.deleted_at) and is_nil(u.deletion_at) and is_nil(u.deactivated_at) and
+            is_nil(u.self_disabled_at)
     )
   end
 end

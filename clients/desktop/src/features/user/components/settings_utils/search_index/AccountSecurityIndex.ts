@@ -267,7 +267,6 @@ export const accountSecurityIndex: Array<SearchableSettingDescriptor> = [
 		label: DISABLE_ACCOUNT_DESCRIPTOR,
 		keywords: [DISABLE_DESCRIPTOR, DEACTIVATE_DESCRIPTOR, SUSPEND_DESCRIPTOR],
 		description: TEMPORARILY_DISABLE_YOUR_ACCOUNT_DESCRIPTOR,
-		// KitsuLAN: отключать свою учётную запись нельзя — только удалить (Р287, Capabilities.accountDisable).
 		isVisible: () => KitsulanCapabilities.accountDisable && shouldShowClaimedAccountSettings(),
 	},
 	{

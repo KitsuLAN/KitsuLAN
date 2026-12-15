@@ -293,9 +293,9 @@ defmodule Kitsulan.Identity do
       from d in Device,
         join: u in User,
         on: u.id == d.user_id,
-        where: d.token_hash == ^hash and is_nil(d.revoked_at),
+        where: d.token_hash == ^hash and is_nil(d.revoked_at) and is_nil(d.reactivation_until),
         # Отключённый (Р125): его устройства и так отозваны — здесь на случай гонки.
-        where: is_nil(u.deactivated_at),
+        where: is_nil(u.deactivated_at) and is_nil(u.self_disabled_at),
         select: {d, u}
 
     case Repo.one(query) do
@@ -346,15 +346,22 @@ defmodule Kitsulan.Identity do
   """
   @spec close_sessions(non_neg_integer()) :: non_neg_integer()
   def close_sessions(user_id) do
+    ids = revoke_sessions(user_id)
+    notify_revoked(ids)
+    length(ids)
+  end
+
+  def revoke_sessions(user_id) do
     {_count, ids} =
       Repo.update_all(
         from(d in Device, where: d.user_id == ^user_id and is_nil(d.revoked_at), select: d.id),
         set: [revoked_at: DateTime.utc_now()]
       )
 
-    Enum.each(ids, &announce_revoked/1)
-    length(ids)
+    ids
   end
+
+  def notify_revoked(ids), do: Enum.each(ids, &announce_revoked/1)
 
   @doc """
   Код сброса доступа от администратора (Р12, П2): одноразовый, действует сутки; человек вводит его в
@@ -385,6 +392,11 @@ defmodule Kitsulan.Identity do
   @spec expire_devices(non_neg_integer(), pos_integer()) :: non_neg_integer()
   def expire_devices(ttl_days, max_per_user) do
     now = DateTime.utc_now()
+
+    Repo.update_all(
+      from(d in Device, where: d.reactivation_until <= ^now and is_nil(d.revoked_at)),
+      set: [revoked_at: now]
+    )
 
     {_, stale} =
       if ttl_days > 0 do
@@ -751,6 +763,20 @@ defmodule Kitsulan.Identity do
   """
   @spec create_session(Ecto.Repo.t() | module(), non_neg_integer(), device_attrs()) :: session()
   def create_session(repo, user_id, device) do
+    {:ok, result} = repo.transaction(fn -> insert_session(repo, user_id, device) end)
+    result
+  end
+
+  defp insert_session(repo, user_id, device) do
+    disabled =
+      repo.one!(
+        from u in User,
+          where: u.id == ^user_id,
+          select: not is_nil(u.self_disabled_at),
+          lock: "FOR NO KEY UPDATE"
+      )
+
+    until_at = if disabled, do: DateTime.add(DateTime.utc_now(), 300, :second)
     token = Secret.token()
     Kitsulan.Identity.Deletion.cancel(repo, user_id)
 
@@ -765,11 +791,14 @@ defmodule Kitsulan.Identity do
         name: String.slice(device.name, 0, 64),
         client_kind: device.client_kind,
         client_version: String.slice(device.client_version, 0, 32),
+        reactivation_until: until_at,
         token_hash: Secret.hash(token),
         last_seen_at: DateTime.utc_now()
       })
 
-    %{device: device, token: token}
+    if disabled,
+      do: %{device: device, token: "", reactivation_ticket: token},
+      else: %{device: device, token: token}
   end
 
   @doc """
@@ -779,12 +808,16 @@ defmodule Kitsulan.Identity do
   """
   @spec announce_login(session(), device_attrs(), non_neg_integer() | nil) :: :ok
   def announce_login(%{device: device}, attrs, approved_by \\ nil) do
-    Phoenix.PubSub.broadcast(
-      Kitsulan.PubSub,
-      "user:#{device.user_id}",
-      {:new_login,
-       %{device: device, remote_ip: Map.get(attrs, :remote_ip, ""), approved_by: approved_by}}
-    )
+    if is_nil(device.reactivation_until) do
+      Phoenix.PubSub.broadcast(
+        Kitsulan.PubSub,
+        "user:#{device.user_id}",
+        {:new_login,
+         %{device: device, remote_ip: Map.get(attrs, :remote_ip, ""), approved_by: approved_by}}
+      )
+    end
+
+    :ok
   end
 
   @doc """

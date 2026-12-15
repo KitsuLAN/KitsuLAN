@@ -61,6 +61,9 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   rpc "ChangePassword", V1.ChangePasswordRequest, V1.ChangePasswordResponse
   rpc "ListDevices", V1.ListDevicesRequest, V1.ListDevicesResponse
   rpc "RevokeDevice", V1.RevokeDeviceRequest, V1.RevokeDeviceResponse
+  rpc "DisableAccount", V1.DisableAccountRequest, V1.DisableAccountResponse
+  rpc "ReactivateAccount", V1.ReactivateAccountRequest, V1.ReactivateAccountResponse, auth: :none
+  rpc "ExportAccount", V1.ExportAccountRequest, V1.ExportAccountResponse
   rpc "DeleteAccount", V1.DeleteAccountRequest, V1.DeleteAccountResponse
 
   # Вход с другого устройства (Ш5.5): новое устройство — без сессии, подтверждающее — с ней.
@@ -501,6 +504,28 @@ defmodule KitsulanWeb.Rpc.IdentityService do
            ) do
       {:ok, %V1.ChangePasswordResponse{revoked_devices: result.revoked_devices}}
     end
+  end
+
+  def disable_account(r, ctx) do
+    with :ok <- Limits.check(:change_password, ctx.remote_ip, to_string(ctx.user.id)),
+         :ok <- Identity.SelfService.disable(ctx.user.id, r),
+         do: {:ok, %V1.DisableAccountResponse{}}
+  end
+
+  def reactivate_account(r, ctx) do
+    with :ok <- Limits.check(:second_factor, ctx.remote_ip),
+         {:ok, session} <- Identity.SelfService.reactivate(r.ticket, ctx.remote_ip),
+         do: {:ok, %V1.ReactivateAccountResponse{session: Proto.session(session)}}
+  end
+
+  def export_account(r, ctx) do
+    with :ok <-
+           if(r.cursor == "",
+             do: Limits.check(:change_password, ctx.remote_ip, to_string(ctx.user.id)),
+             else: :ok
+           ),
+         {:ok, page} <- Identity.Export.page(ctx.user.id, ctx.device.id, r),
+         do: {:ok, struct!(V1.ExportAccountResponse, page)}
   end
 
   # Удаление учётной записи (Р92, Р287): пароль, через срок — надгробие; почему нельзя — в `details`.

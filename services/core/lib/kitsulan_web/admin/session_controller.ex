@@ -77,6 +77,17 @@ defmodule KitsulanWeb.Admin.SessionController do
   end
 
   # Сессия — только администратору; иначе её устройство тут же отзывается.
+  defp finish(conn, user, %{reactivation_ticket: _, device: device}) do
+    Identity.logout(device)
+
+    conn
+    |> put_status(403)
+    |> render(:login,
+      error: "Сначала включите аккаунт в клиенте KitsuLAN",
+      username: user.username
+    )
+  end
+
   defp finish(conn, user, session) do
     case KitsulanWeb.Connect.authorize(:admin, user) do
       :ok ->

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {loginToken} from '@app/kitsulan/auth/Reactivate';
 import {hasEmail, mailText as t} from './Email';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
 import * as AuthenticationCommands from '@app/features/auth/commands/AuthenticationCommands';
@@ -83,7 +84,8 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 		if (Object.keys(missing).length > 0) return;
 		setBusy(true);
 		try {
-			const response = await createKitsulanApi(runtimeSnapshot.apiEndpoint).identity.recoverWithCode({
+			const api = createKitsulanApi(runtimeSnapshot.apiEndpoint).identity;
+			const response = await api.recoverWithCode({
 				username: username.trim(),
 				recoveryCode: code.trim(),
 				newPassword: password,
@@ -91,7 +93,7 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 				client: clientInfo(),
 			});
 			await AuthenticationCommands.completeLogin({
-				token: response.session?.token ?? '',
+				token: await loginToken(api, response.session),
 				userId: (response.user?.userId ?? 0n).toString(),
 				userData: userPartial(response.user) as never,
 				runtimeSnapshot,
