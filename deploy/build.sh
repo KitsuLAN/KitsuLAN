@@ -48,7 +48,11 @@ export KITSULAN_COMMIT KITSULAN_COMMIT_TIME KITSULAN_DIRTY
 
 # Версия Kitsunebi (Р299): из его каталога, если KITSUNEBI_SOURCE — путь; из адреса git — только
 # коммит ветки (`git ls-remote`). Не вышло — `unknown`.
-source=${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#main}
+# Compose разрешает и относительный путь из deploy/.env, и закреплённый URL.
+config=$(docker compose -f deploy/compose.yaml config kitsunebi)
+source=$(printf '%s\n' "$config" | sed -n 's/^[[:space:]]*context: //p' | head -n 1)
+unset config
+: "${source:?Compose не вернул контекст сборки Kitsunebi}"
 KITSUNEBI_COMMIT=unknown
 KITSUNEBI_COMMIT_TIME=unknown
 KITSUNEBI_DIRTY=false
@@ -60,7 +64,11 @@ else
   url=${source%%#*}
   ref=main
   case "$source" in *#*) ref=${source#*#} ;; esac
-  commit=$(git ls-remote "$url" "$ref" 2>/dev/null | head -n 1 | cut -c1-12)
+  if printf '%s\n' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
+    commit=$(printf '%.12s' "$ref")
+  else
+    commit=$(git ls-remote "$url" "$ref" 2>/dev/null | head -n 1 | cut -c1-12)
+  fi
   if [ -n "$commit" ]; then KITSUNEBI_COMMIT=$commit; fi
 fi
 export KITSUNEBI_COMMIT KITSUNEBI_COMMIT_TIME KITSUNEBI_DIRTY
