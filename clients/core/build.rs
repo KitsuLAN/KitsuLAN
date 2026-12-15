@@ -31,6 +31,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     opaque(&mut descriptors, "GuildLobbyUpdated", "page");
     // Список участников ядро не разбирает: операции по строкам (Р372) — интерфейсу байтами.
     opaque(&mut descriptors, "MemberListUpdate", "ops");
+    // Голос и трибуны (Р421) разбирает интерфейс. Ядро только очищает список при
+    // смене снимка. Сохраняем поля подключения, включая тему и приглашение, как есть.
+    for message in ["GuildSnapshot", "GuildSync", "DirectCall"] {
+        opaque(&mut descriptors, message, "voice_states");
+    }
+    opaque(&mut descriptors, "VoiceStateUpdated", "state");
     // Настройки форума читает только интерфейс. Сохраняем их и в снимке, и в событиях.
     opaque_in(&mut descriptors, "kitsulan.guild.v1", "Channel", "forum");
     // Ветки (Р360): ядру нужны только головы их потоков и подписка — сами ветки и участники
