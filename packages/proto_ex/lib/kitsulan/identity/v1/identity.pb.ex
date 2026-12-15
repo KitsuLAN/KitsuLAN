@@ -878,6 +878,46 @@ defmodule Kitsulan.Identity.V1.ChangePasswordResponse do
   field :revoked_devices, 1, type: :uint32, json_name: "revokedDevices"
 end
 
+defmodule Kitsulan.Identity.V1.GetWebPushRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetWebPushRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.GetWebPushResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.GetWebPushResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :application_server_key, 1, type: :bytes, json_name: "applicationServerKey"
+  field :subscribed, 2, type: :bool
+  field :preview, 3, type: :bool
+  field :endpoint_digest, 4, type: :bytes, json_name: "endpointDigest"
+end
+
+defmodule Kitsulan.Identity.V1.SetWebPushRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetWebPushRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :enabled, 1, type: :bool
+  field :endpoint, 2, type: :string
+  field :p256dh, 3, type: :bytes
+  field :auth, 4, type: :bytes
+  field :application_server_key, 5, type: :bytes, json_name: "applicationServerKey"
+  field :preview, 6, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.SetWebPushResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetWebPushResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
 defmodule Kitsulan.Identity.V1.ListDevicesRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.ListDevicesRequest",

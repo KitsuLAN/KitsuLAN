@@ -77,7 +77,7 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	};
 }
 
-// Чего у KitsuLAN нет или ещё нет (капча, SSO Fluxer, push, премиум), — выключено. Голос — если у
+// Чего у KitsuLAN нет или ещё нет (капча, SSO и push Fluxer, премиум), — выключено. Голос — если у
 // инстанса есть LiveKit (Ш7).
 function fluxerDocument(base: string, info: GetInstanceInfoResponse): Record<string, unknown> {
 	const gateway = `${base.replace(/^http/, 'ws')}/gateway`;
