@@ -632,6 +632,7 @@ defmodule KitsulanWeb.Gateway.Wire do
       channel_id: view.channel_id,
       message_id: view.message_id,
       ringing: view.ringing,
+      voice_node: view.voice_node,
       voice_states: Enum.map(view.voice_states, &voice_state/1)
     }
   end

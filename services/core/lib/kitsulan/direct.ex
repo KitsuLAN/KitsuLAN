@@ -261,6 +261,10 @@ defmodule Kitsulan.Direct do
   @spec ring(non_neg_integer(), non_neg_integer()) :: {:ok, map()} | {:error, Error.t()}
   def ring(channel_id, actor), do: Server.run(channel_id, {Kitsulan.Direct.Call, :ring, [actor]})
 
+  @doc "Сменить регион текущего личного звонка (Р419)."
+  def set_call_region(channel_id, actor, node_id, latencies),
+    do: Server.run(channel_id, {Kitsulan.Direct.Call, :set_region, [actor, node_id, latencies]})
+
   @doc "Перестать звонить (`Kitsulan.Direct.Call.stop_ringing/3`)."
   @spec stop_ringing(non_neg_integer(), non_neg_integer(), [non_neg_integer()]) ::
           {:ok, map()} | {:error, Error.t()}

@@ -99,6 +99,88 @@ defmodule KitsulanWeb.DirectCallTest do
 
   # --- Тесты ---
 
+  defp region(ctx, token, node, latencies \\ []) do
+    request = %D.SetDirectCallRegionRequest{
+      channel_id: ctx.dm,
+      voice_node: node,
+      node_latencies: latencies
+    }
+
+    call(ctx.conn, @direct, "SetDirectCallRegion", request, token: token)
+  end
+
+  test "регион меняет подключённый участник для обоих, с общей паузой", %{port: port} = ctx do
+    other = fake_node("Хельсинки")
+    id = other.node.id
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+    {owner, first} = enter(owner, ctx, port, ctx.owner)
+    {:ok, _} = ring(ctx.conn, ctx, ctx.owner)
+    assert {:error, "permission_denied", _, _} = region(ctx, ctx.user, id)
+    {fox, second} = enter(fox, ctx, port, ctx.user)
+    {fox, before} = call_until(fox, &(length(&1.voice_states) == 2))
+    assert before.voice_node == 0
+    assert {:error, "invalid_argument", _, _} = region(ctx, ctx.owner, 999)
+    assert {:ok, _} = region(ctx, ctx.user, id)
+
+    for {client, previous} <- [{owner, first}, {fox, second}] do
+      {client, moved} = next_ephemeral(client, :voice_server_updated)
+      assert moved.connection_id == previous.connection_id
+      assert moved.e2ee
+      assert claims(moved.token)["iss"] == other.node.key
+      assert claims(moved.token)["sub"] == claims(previous.token)["sub"]
+      {_, after_move} = call_until(client, &(&1.voice_node == id))
+      assert after_move == %{before | voice_node: id}
+    end
+
+    {_, synced, _} = sync(port, ctx.owner)
+    assert [%{voice_node: ^id}] = synced.direct_calls
+    assert {:ok, _} = region(ctx, ctx.owner, id)
+    assert {:error, "resource_exhausted", _, _} = region(ctx, ctx.owner, 0)
+    assert {:error, "resource_exhausted", _, _} = region(ctx, ctx.user, 1)
+  end
+
+  test "ручной выбор текущего узла, возврат к автоматическому по задержке", %{port: port} = ctx do
+    other = fake_node("Второй")
+    {owner, _, _} = sync(port, ctx.owner)
+    {owner, first} = enter(owner, ctx, port, ctx.owner)
+    {owner, _} = call_until(owner, &(length(&1.voice_states) == 1))
+    assert {:ok, _} = region(ctx, ctx.owner, 1)
+    {owner, _} = call_until(owner, &(&1.voice_node == 1))
+    assert {_, :timeout} = next_ephemeral(owner, :voice_server_updated, 100)
+    {:ok, pid} = Kitsulan.Direct.Server.running_local(ctx.dm)
+
+    :sys.replace_state(pid, fn state ->
+      update_in(state.call.region_changed_at, &(&1 - 30_000))
+    end)
+
+    latency = %D.SetDirectCallRegionRequest.Latency{node_id: other.node.id, rtt_ms: 10}
+    assert {:ok, _} = region(ctx, ctx.owner, 0, [latency])
+    {owner, moved} = next_ephemeral(owner, :voice_server_updated)
+    assert moved.connection_id == first.connection_id
+    assert claims(moved.token)["iss"] == other.node.key
+    {_, _} = call_until(owner, &(&1.voice_node == 0))
+  end
+
+  test "аварийный перенос снимает выбор, следующий звонок без паузы", %{port: port} = ctx do
+    other = fake_node("Резерв")
+    {owner, _, _} = sync(port, ctx.owner)
+    {owner, first} = enter(owner, ctx, port, ctx.owner)
+    {owner, _} = call_until(owner, &(length(&1.voice_states) == 1))
+    assert {:ok, _} = region(ctx, ctx.owner, other.node.id)
+    {owner, _} = call_until(owner, &(&1.voice_node == other.node.id))
+    :ok = Voice.Nodes.delete(:cli, other.node.id)
+    {owner, restored} = next_ephemeral(owner, :voice_server_updated)
+    assert restored.endpoint == first.endpoint
+    {owner, _} = call_until(owner, &(&1.voice_node == 0))
+    owner = leave(owner, first.connection_id)
+    {owner, _} = next_ephemeral(owner, :direct_call_ended)
+    {owner, _} = enter(owner, ctx, port, ctx.owner)
+    {_, fresh} = call_until(owner, &(length(&1.voice_states) == 1))
+    assert fresh.voice_node == 0
+    assert {:ok, _} = region(ctx, ctx.owner, 1)
+  end
+
   test "для личного звонка берётся свой звук", ctx do
     {:ok, global} = Voice.EntranceSounds.upload(ctx.owner_id, "global", entrance_wav(120))
     {:ok, dm} = Voice.EntranceSounds.upload(ctx.owner_id, "dm", entrance_wav(150))

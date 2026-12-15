@@ -8,12 +8,14 @@ import {type Dispatch, dispatch} from '@app/kitsulan/gateway/translate/Dispatch'
 import {voiceState} from '@app/kitsulan/gateway/translate/Guild';
 import {id} from '@app/kitsulan/rest/Convert';
 import type {GatewayCallData} from '@app/features/voice/state/CallStateMachine';
+import {AUTOMATIC_VOICE_REGION_ID} from '@fluxer/constants/src/ChannelConstants';
 import type {DirectCall} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 
-/** Звонок ядра — данные звонка Fluxer. Регион не задан: узел LiveKit один. */
+/** Звонок ядра — данные звонка Fluxer. При сбросе региона явно обновляем выбор у обоих участников. */
 export function callData(call: DirectCall): GatewayCallData {
 	return {
 		channel_id: id(call.channelId),
+		region: call.voiceNode ? id(call.voiceNode) : AUTOMATIC_VOICE_REGION_ID,
 		...(call.messageId !== 0n && {message_id: id(call.messageId)}),
 		ringing: call.ringing.map(id),
 		voice_states: call.voiceStates.map(voiceState),
