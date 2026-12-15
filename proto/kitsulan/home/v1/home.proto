@@ -13,6 +13,12 @@ import "kitsulan/guild/v1/guild.proto";
 import "kitsulan/page/v1/page.proto";
 
 service HomeService {
+  rpc ListDirectory(ListDirectoryRequest) returns (ListDirectoryResponse);
+  rpc SubmitDirectory(SubmitDirectoryRequest) returns (SubmitDirectoryResponse);
+  rpc WithdrawDirectory(WithdrawDirectoryRequest) returns (WithdrawDirectoryResponse);
+  rpc ReviewDirectory(ReviewDirectoryRequest) returns (ReviewDirectoryResponse);
+  rpc JoinDirectory(JoinDirectoryRequest) returns (JoinDirectoryResponse);
+
   // Заменить страницу целиком (только администратор инстанса, Р113).
   // `expected_version` — версия, которую правил администратор: другая —
   // `CONFLICT`, текущая страница — в подробностях (`HomeState`).
@@ -89,3 +95,70 @@ message AckHomeResponse {
   uint64 seen_version = 1;
   bool welcome_dismissed = 2;
 }
+
+enum DirectoryView {
+  DIRECTORY_VIEW_UNSPECIFIED = 0;
+  DIRECTORY_VIEW_PUBLIC = 1;
+  DIRECTORY_VIEW_OWNED = 2;
+  DIRECTORY_VIEW_PENDING = 3;
+}
+enum DirectoryStatus {
+  DIRECTORY_STATUS_UNSPECIFIED = 0;
+  DIRECTORY_STATUS_PENDING = 1;
+  DIRECTORY_STATUS_APPROVED = 2;
+  DIRECTORY_STATUS_REJECTED = 3;
+  DIRECTORY_STATUS_REMOVED = 4;
+}
+message DirectoryDetails {
+  string description = 1;
+  string category = 2;
+  string language = 3;
+  repeated string tags = 4;
+}
+message DirectoryCard {
+  uint64 guild_id = 1;
+  string name = 2;
+  DirectoryDetails details = 3;
+  DirectoryStatus status = 4;
+  uint64 version = 5;
+  bool member = 6;
+  bool joinable = 7;
+  bool nsfw = 8;
+  bool content_warning = 9;
+  string warning_text = 10;
+}
+message ListDirectoryRequest {
+  DirectoryView view = 1;
+  string query = 2;
+  string category = 3;
+  string language = 4;
+  uint64 before_id = 5;
+}
+message ListDirectoryResponse {
+  repeated DirectoryCard cards = 1;
+  uint64 next_before_id = 2;
+}
+message SubmitDirectoryRequest {
+  uint64 guild_id = 1;
+  DirectoryDetails details = 2;
+  uint64 version = 3;
+}
+message SubmitDirectoryResponse {}
+message WithdrawDirectoryRequest {
+  uint64 guild_id = 1;
+  uint64 version = 2;
+}
+message WithdrawDirectoryResponse {}
+message ReviewDirectoryRequest {
+  uint64 guild_id = 1;
+  uint64 version = 2;
+  DirectoryStatus decision = 3;
+}
+message ReviewDirectoryResponse {}
+message JoinDirectoryRequest {
+  uint64 guild_id = 1;
+  uint64 version = 2;
+  bool accept_nsfw = 3;
+  bool accept_content_warning = 4;
+}
+message JoinDirectoryResponse {}

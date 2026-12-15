@@ -12,7 +12,10 @@ export const INVITE_NOUN_DESCRIPTOR = msg({
 	context: 'invite-noun',
 	comment: 'Join source label on the community members page. Shown when the member joined via an invite link.',
 });
-// KitsuLAN: DISCOVERY обозначает вступление с главной инстанса.
+export const FROM_DIRECTORY_DESCRIPTOR = msg({
+	message: 'Community directory',
+	comment: 'Member joined from the instance community directory.',
+});
 export const FROM_HOME_DESCRIPTOR = msg({
 	message: 'From home',
 	comment: 'Member joined from the instance home page.',

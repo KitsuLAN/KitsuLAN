@@ -57,6 +57,12 @@ defmodule Kitsulan.Guilds.Commands do
       changes = changes ++ Images.changes(attrs)
       guild = state.guild |> Ecto.Changeset.change(changes) |> Repo.update!()
 
+      if Enum.any?(
+           [:name, :nsfw, :content_warning, :content_warning_text],
+           &(Map.fetch!(guild, &1) != Map.fetch!(state.guild, &1))
+         ),
+         do: Kitsulan.Guilds.Directory.clear(guild.id)
+
       if (state.guild.visits_enabled and not guild.visits_enabled) or
            (not state.guild.invites_paused and guild.invites_paused) or
            (not state.guild.nsfw and guild.nsfw) or
@@ -168,6 +174,7 @@ defmodule Kitsulan.Guilds.Commands do
       # Свой адрес (Р364) освобождается сразу: его может занять другое сообщество.
       Repo.transaction(fn ->
         Kitsulan.Guilds.Visit.clear(state.guild.id)
+        Kitsulan.Guilds.Directory.clear(state.guild.id)
         Repo.delete_all(from i in "guild_bots", where: i.guild_id == ^state.guild.id)
         Repo.delete_all(from i in Invite, where: i.guild_id == ^state.guild.id and i.vanity)
 
@@ -211,6 +218,7 @@ defmodule Kitsulan.Guilds.Commands do
         {:error, Error.new(:permission_denied, "этот человек удаляет учётную запись")}
 
       true ->
+        Kitsulan.Guilds.Directory.clear(state.guild.id)
         guild = state.guild |> Ecto.Changeset.change(owner_id: user_id) |> Repo.update!()
         {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}, :permissions_changed]}
     end
@@ -330,6 +338,8 @@ defmodule Kitsulan.Guilds.Commands do
       )
 
     if heir != nil and Heirs.reason_holds?(reason, owner, guild) do
+      Kitsulan.Guilds.Directory.clear(guild.id)
+
       updated =
         guild
         |> Ecto.Changeset.change(owner_id: heir, heir_ids: List.delete(guild.heir_ids, heir))
@@ -1517,7 +1527,23 @@ defmodule Kitsulan.Guilds.Commands do
   закреплено на главной, проверил вызывающий; здесь — согласие сообщества,
   бан, пауза инвайтов и предел сообществ человека.
   """
-  def join_from_home(%State{} = state, user_id) do
+  def join_from_home(%State{} = state, user_id), do: join_listed(state, user_id, :home)
+
+  def join_from_directory(%State{guild: g} = state, user_id, request) do
+    cond do
+      not Kitsulan.Guilds.Directory.published?(g.id, request.version) ->
+        {:error, Error.new(:not_found, "Карточка недоступна")}
+
+      (g.nsfw and not request.accept_nsfw) or
+          (g.content_warning and not request.accept_content_warning) ->
+        {:error, Error.invalid("warning", "Подтвердите предупреждение перед вступлением")}
+
+      true ->
+        join_listed(state, user_id, :directory)
+    end
+  end
+
+  defp join_listed(state, user_id, source) do
     cond do
       Map.has_key?(state.members, user_id) ->
         {:ok, state.guild, state, []}
@@ -1525,13 +1551,13 @@ defmodule Kitsulan.Guilds.Commands do
       State.banned?(state, user_id) ->
         {:error, Error.new(:permission_denied, "вы забанены в этой гильдии")}
 
-      not state.guild.join_from_home ->
+      source == :home and not state.guild.join_from_home ->
         {:error, Error.new(:permission_denied, "сообщество не открыло вход с главной инстанса")}
 
       true ->
         with :ok <- invites_open(state),
              :ok <- guild_count_ok(user_id),
-             do: admit(state, user_id, :home)
+             do: admit(state, user_id, source)
     end
   end
 
@@ -1557,7 +1583,7 @@ defmodule Kitsulan.Guilds.Commands do
     {member, notice} =
       Repo.transaction(fn ->
         Kitsulan.Guilds.Visit.remove(state.guild.id, user_id)
-        if source != :home, do: spend_invite!(source)
+        if source not in [:home, :directory], do: spend_invite!(source)
         member = insert_member!(state.guild.id, user_id, source)
         {member, MessageCommands.join_notice(put_in(state.members[user_id], member), user_id)}
       end)
@@ -2389,8 +2415,8 @@ defmodule Kitsulan.Guilds.Commands do
   defp insert_member!(guild_id, user_id, source) do
     origin =
       case source do
-        :home ->
-          %Member{join_source: :home}
+        kind when kind in [:home, :directory] ->
+          %Member{join_source: kind}
 
         %Invite{} = invite ->
           %Member{

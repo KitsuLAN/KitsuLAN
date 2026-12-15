@@ -127,7 +127,8 @@ const JOIN_SOURCES = new Map<number, MemberJoinSource>([
 	[JoinSourceTypes.CREATOR, MemberJoinSource.CREATOR],
 	[JoinSourceTypes.INSTANT_INVITE, MemberJoinSource.INVITE],
 	[JoinSourceTypes.VANITY_URL, MemberJoinSource.VANITY],
-	[JoinSourceTypes.DISCOVERY, MemberJoinSource.HOME],
+	[JoinSourceTypes.INSTANCE_HOME, MemberJoinSource.HOME],
+	[JoinSourceTypes.DISCOVERY, MemberJoinSource.DIRECTORY],
 ]);
 const CLIENT_JOIN_SOURCES = new Map(Array.from(JOIN_SOURCES, ([client, core]) => [core, client]));
 

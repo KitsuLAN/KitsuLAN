@@ -3,6 +3,7 @@
 import styles from '@app/features/channel/components/GuildMembersPage.module.css';
 import {
 	COMMUNITY_CREATOR_DESCRIPTOR,
+	FROM_DIRECTORY_DESCRIPTOR,
 	FROM_HOME_DESCRIPTOR,
 	INVITE_NOUN_DESCRIPTOR,
 	VANITY_URL_DESCRIPTOR,
@@ -118,6 +119,8 @@ export const MemberTableRow: React.FC<MemberTableRowProps> = observer(
 				case JoinSourceTypes.ADMIN_FORCE_ADD:
 					return i18n._(PLATFORM_ADMIN_DESCRIPTOR);
 				case JoinSourceTypes.DISCOVERY:
+					return i18n._(FROM_DIRECTORY_DESCRIPTOR);
+				case JoinSourceTypes.INSTANCE_HOME:
 					return i18n._(FROM_HOME_DESCRIPTOR);
 				default:
 					// KitsuLAN: для старых вступлений способ неизвестен.

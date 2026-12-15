@@ -1633,6 +1633,7 @@ enum MemberJoinSource {
   MEMBER_JOIN_SOURCE_INVITE = 2;
   MEMBER_JOIN_SOURCE_VANITY = 3;
   MEMBER_JOIN_SOURCE_HOME = 4;
+  MEMBER_JOIN_SOURCE_DIRECTORY = 5;
 }
 
 // Снимок на момент вступления. Кода и автора может уже не быть в списке приглашений.

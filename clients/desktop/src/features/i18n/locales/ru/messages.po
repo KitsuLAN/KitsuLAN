@@ -41369,3 +41369,6 @@ msgstr "Боты"
 
 msgid "Authorized applications"
 msgstr "Авторизованные приложения"
+
+msgid "Community directory"
+msgstr "Каталог сообществ"

@@ -41220,3 +41220,6 @@ msgstr "Bots"
 
 msgid "Authorized applications"
 msgstr "Authorized applications"
+
+msgid "Community directory"
+msgstr "Community directory"

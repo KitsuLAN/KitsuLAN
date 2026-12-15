@@ -17,6 +17,9 @@ import {getGuildIconURL} from '@app/features/user/utils/AvatarUtils';
 import Window from '@app/features/window/state/Window';
 import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import styles from '@app/kitsulan/home/InstanceHome.module.css';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {Directory} from './Directory';
+import {mailText} from '@app/kitsulan/auth/Email';
 import {HomeCatchUp} from '@app/kitsulan/home/HomeCatchUp';
 import {HomeEditor} from '@app/kitsulan/home/HomeEditor';
 import HomeStore from '@app/kitsulan/home/HomeStore';
@@ -176,6 +179,7 @@ const MyCommunities = observer(() => {
 export const InstanceHome = observer(() => {
 	const {i18n} = useLingui();
 	const [editing, setEditing] = useState(false);
+	const [directory, setDirectory] = useState(false);
 	const blocks = HomeStore.visibleBlocks;
 	const lastNewcomer = blocks.findLastIndex((block) => block.audience === Audience.NEWCOMERS);
 	const pinned = blocks
@@ -225,12 +229,32 @@ export const InstanceHome = observer(() => {
 		};
 	}, [pinned, onScreen, saving]);
 
+	if (directory)
+		return (
+			<Scroller className={styles.scroller} key="kitsulan-directory">
+				<div className={styles.home}>
+					<header className={styles.header}>
+						<h1 className={styles.title}>{mailText('Каталог сообществ', 'Community directory')}</h1>
+						<Button small variant="secondary" onClick={() => setDirectory(false)}>
+							{mailText('На главную', 'Back home')}
+						</Button>
+					</header>
+					<Directory admin={HomeStore.isAdmin} />
+				</div>
+			</Scroller>
+		);
+
 	return (
 		<Scroller className={styles.scroller} key="kitsulan-instance-home">
 			<div className={styles.home}>
 				<header className={styles.header}>
 					<h1 className={styles.title}>{RuntimeConfig.productName}</h1>
 					<div className={styles.headerActions}>
+						{KitsulanCapabilities.communityDirectory && !editing && (
+							<Button small onClick={() => setDirectory(true)}>
+								{mailText('Каталог сообществ', 'Community directory')}
+							</Button>
+						)}
 						{saving && pinned !== '' && !editing && (
 							<Button
 								small

@@ -200,6 +200,7 @@ export const JoinSourceTypes = {
 	BOT_INVITE: 3,
 	ADMIN_FORCE_ADD: 4,
 	DISCOVERY: 6,
+	INSTANCE_HOME: 7,
 } as const;
 
 export type JoinSourceType = ValueOf<typeof JoinSourceTypes>;

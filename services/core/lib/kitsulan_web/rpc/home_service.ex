@@ -8,6 +8,13 @@ defmodule KitsulanWeb.Rpc.HomeService do
   alias Kitsulan.Page.V1, as: P
   alias KitsulanWeb.Rpc.Proto
 
+  alias Kitsulan.Guilds.Directory
+  rpc "ListDirectory", V1.ListDirectoryRequest, V1.ListDirectoryResponse
+  rpc "SubmitDirectory", V1.SubmitDirectoryRequest, V1.SubmitDirectoryResponse
+  rpc "WithdrawDirectory", V1.WithdrawDirectoryRequest, V1.WithdrawDirectoryResponse
+  rpc "ReviewDirectory", V1.ReviewDirectoryRequest, V1.ReviewDirectoryResponse, auth: :admin
+  rpc "JoinDirectory", V1.JoinDirectoryRequest, V1.JoinDirectoryResponse
+
   # Управление инстансом — по Connect, как `UpdateInstanceSettings` (Р113).
   rpc "UpdateInstanceHome", V1.UpdateInstanceHomeRequest, V1.UpdateInstanceHomeResponse,
     auth: :admin
@@ -20,6 +27,73 @@ defmodule KitsulanWeb.Rpc.HomeService do
 
   # Клиент спрашивает карточки снова, пока главная на экране.
   @refresh_after_ms 30_000
+
+  defp directory_access(:DIRECTORY_VIEW_PENDING, user),
+    do: KitsulanWeb.Connect.authorize(:admin, user)
+
+  defp directory_access(_, _), do: :ok
+
+  def list_directory(r, ctx) do
+    with :ok <- directory_access(r.view, ctx.user),
+         {:ok, rows, cursor} <- Directory.list(ctx.user, r) do
+      cards =
+        for {data, row} <- rows do
+          data = if data.content_warning, do: data, else: %{data | warning_text: ""}
+          card = struct!(V1.DirectoryCard, data)
+
+          if row do
+            status =
+              Map.fetch!(
+                %{
+                  pending: :DIRECTORY_STATUS_PENDING,
+                  approved: :DIRECTORY_STATUS_APPROVED,
+                  rejected: :DIRECTORY_STATUS_REJECTED,
+                  removed: :DIRECTORY_STATUS_REMOVED
+                },
+                row.status
+              )
+
+            details =
+              struct!(
+                V1.DirectoryDetails,
+                Map.take(row, [:description, :language, :category, :tags])
+              )
+
+            %{
+              card
+              | status: status,
+                version: row.version,
+                details: details,
+                joinable: card.joinable and row.status == :approved
+            }
+          else
+            %{card | joinable: false}
+          end
+        end
+
+      {:ok, %V1.ListDirectoryResponse{cards: cards, next_before_id: cursor}}
+    end
+  end
+
+  def submit_directory(r, ctx) do
+    with {:ok, _} <- Directory.command(ctx.user.id, :submit, r),
+         do: {:ok, %V1.SubmitDirectoryResponse{}}
+  end
+
+  def withdraw_directory(r, ctx) do
+    with {:ok, _} <- Directory.command(ctx.user.id, :withdraw, r),
+         do: {:ok, %V1.WithdrawDirectoryResponse{}}
+  end
+
+  def review_directory(r, ctx) do
+    with {:ok, _} <- Directory.command(ctx.user.id, :review, r),
+         do: {:ok, %V1.ReviewDirectoryResponse{}}
+  end
+
+  def join_directory(r, ctx) do
+    with {:ok, _} <- Directory.command(ctx.user.id, :join, r),
+         do: {:ok, %V1.JoinDirectoryResponse{}}
+  end
 
   def update_instance_home(%V1.UpdateInstanceHomeRequest{} = request, context) do
     page = request.page || %P.Page{}

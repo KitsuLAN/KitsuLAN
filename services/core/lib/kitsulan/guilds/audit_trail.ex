@@ -63,6 +63,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {Commands, :set_second_factor_required} => :guild_update,
     {Commands, :second_factor_changed} => :none,
     {Commands, :join_from_home} => :none,
+    {Commands, :join_from_directory} => :none,
     {Commands, :register_with_invite} => :none,
     # Чтение и проверки
     {Commands, :check_member_search} => :none,
