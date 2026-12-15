@@ -91,6 +91,8 @@ enum Permission {
   // возможность — ни у кого, кроме владельца и администраторов, пока её не
   // выдадут (Р361).
   PERMISSION_VIEW_AUDIT_LOG = 35;
+  // Свой профиль в сообществе, кроме никнейма.
+  PERMISSION_CHANGE_PROFILE = 36;
 }
 
 message Guild {
@@ -456,6 +458,10 @@ message Member {
   // свой ник, голос (`PERMISSION_SOURCE_TIMED_OUT`); видеть каналы и читать
   // историю он может. Тайм-аут держится, даже если участник вышел и вернулся.
   int64 timeout_until_ms = 8;
+  bytes avatar_blake3 = 9;
+  bytes banner_blake3 = 10;
+  // Не наследовать аватар (1) или баннер (2) основного профиля.
+  uint32 profile_flags = 11;
 }
 
 message Invite {
@@ -1525,6 +1531,18 @@ message UpdateMemberRequest {
   optional int64 timeout_until_ms = 8;
   // Причина тайм-аута, до 512 символов: для журнала действий сообщества.
   string timeout_reason = 9;
+  MemberProfilePatch profile = 10;
+}
+
+// Только для собственного участия. Пропущенные поля не изменяются.
+// Пустая строка и -1 у цвета возвращают наследование основного профиля.
+message MemberProfilePatch {
+  optional string bio = 1;
+  optional string pronouns = 2;
+  optional int32 accent_color = 3;
+  optional bytes avatar_blake3 = 4;
+  optional bytes banner_blake3 = 5;
+  optional uint32 profile_flags = 6;
 }
 
 message UpdateMemberResponse {

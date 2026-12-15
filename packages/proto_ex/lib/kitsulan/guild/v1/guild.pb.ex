@@ -51,6 +51,7 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_SEND_MESSAGES_IN_THREADS, 33
   field :PERMISSION_MODERATE_MEMBERS, 34
   field :PERMISSION_VIEW_AUDIT_LOG, 35
+  field :PERMISSION_CHANGE_PROFILE, 36
 end
 
 defmodule Kitsulan.Guild.V1.VerificationLevel do
@@ -521,6 +522,9 @@ defmodule Kitsulan.Guild.V1.Member do
   field :voice_mute, 6, type: :bool, json_name: "voiceMute"
   field :voice_deaf, 7, type: :bool, json_name: "voiceDeaf"
   field :timeout_until_ms, 8, type: :int64, json_name: "timeoutUntilMs"
+  field :avatar_blake3, 9, type: :bytes, json_name: "avatarBlake3"
+  field :banner_blake3, 10, type: :bytes, json_name: "bannerBlake3"
+  field :profile_flags, 11, type: :uint32, json_name: "profileFlags"
 end
 
 defmodule Kitsulan.Guild.V1.Invite do
@@ -1781,6 +1785,26 @@ defmodule Kitsulan.Guild.V1.UpdateMemberRequest do
   field :voice_deaf, 7, proto3_optional: true, type: :bool, json_name: "voiceDeaf"
   field :timeout_until_ms, 8, proto3_optional: true, type: :int64, json_name: "timeoutUntilMs"
   field :timeout_reason, 9, type: :string, json_name: "timeoutReason"
+  field :profile, 10, type: Kitsulan.Guild.V1.MemberProfilePatch
+end
+
+defmodule Kitsulan.Guild.V1.MemberProfilePatch do
+  @moduledoc """
+  Только для собственного участия. Пропущенные поля не изменяются.
+  Пустая строка и -1 у цвета возвращают наследование основного профиля.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.guild.v1.MemberProfilePatch",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :bio, 1, proto3_optional: true, type: :string
+  field :pronouns, 2, proto3_optional: true, type: :string
+  field :accent_color, 3, proto3_optional: true, type: :int32, json_name: "accentColor"
+  field :avatar_blake3, 4, proto3_optional: true, type: :bytes, json_name: "avatarBlake3"
+  field :banner_blake3, 5, proto3_optional: true, type: :bytes, json_name: "bannerBlake3"
+  field :profile_flags, 6, proto3_optional: true, type: :uint32, json_name: "profileFlags"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateMemberResponse do

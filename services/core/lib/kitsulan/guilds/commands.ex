@@ -25,6 +25,7 @@ defmodule Kitsulan.Guilds.Commands do
     Lobby,
     Mature,
     Member,
+    MemberProfile,
     Overwrite,
     Permissions,
     Role,
@@ -914,9 +915,29 @@ defmodule Kitsulan.Guilds.Commands do
 
   # --- Участники ---
 
+  def may_change_profile(state, actor, user_id) do
+    with :ok <- profile_permission(state, actor, user_id), do: {:ok, :ok, state, []}
+  end
+
+  defp profile_permission(state, actor, user_id) do
+    with :ok <- require_guild(state, actor, :change_profile) do
+      if actor == user_id,
+        do: :ok,
+        else: {:error, Error.new(:permission_denied, "можно менять только свой профиль")}
+    end
+  end
+
+  defp profile_changes(_state, _actor, _member, nil), do: {:ok, []}
+
+  defp profile_changes(state, actor, member, patch) do
+    with :ok <- profile_permission(state, actor, member.user_id),
+         do: MemberProfile.changes(member, patch)
+  end
+
   def update_member(%State{} = state, actor, user_id, attrs) do
     with :ok <- require_member(state, actor),
          {:ok, member} <- fetch_member(state, user_id),
+         {:ok, profile} <- profile_changes(state, actor, member, attrs[:profile]),
          {:ok, nickname} <- nickname_change(state, actor, member, attrs.nickname),
          {:ok, role_ids} <- roles_change(state, actor, member, attrs),
          {:ok, voice} <- voice_moderation(state, actor, member, attrs),
@@ -941,8 +962,10 @@ defmodule Kitsulan.Guilds.Commands do
           permanent = if member.temporary and role_ids != [], do: [temporary: false], else: []
 
           Repo.update_all(member_query(member),
-            set: [nickname: nickname, version: version] ++ voice ++ permanent
+            set: [nickname: nickname, version: version] ++ voice ++ permanent ++ profile
           )
+
+          Files.release_profile_images!(MemberProfile.replaced(member, profile))
 
           if role_ids != member.role_ids do
             Repo.delete_all(
@@ -963,7 +986,10 @@ defmodule Kitsulan.Guilds.Commands do
         end)
 
       updated =
-        struct(%{member | nickname: nickname, role_ids: role_ids, version: version}, voice)
+        struct(
+          %{member | nickname: nickname, role_ids: role_ids, version: version},
+          voice ++ Keyword.take(profile, [:avatar_blake3, :banner_blake3, :profile_flags])
+        )
 
       updated =
         if timeout == :keep, do: updated, else: %{updated | timeout_until_ms: timeout}

@@ -72,6 +72,7 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {Commands, :list_invites} => :none,
     {Commands, :may_manage} => :none,
     {Commands, :may_manage_roles} => :none,
+    {Commands, :may_change_profile} => :none,
     {Commands, :preview} => :none,
     {AuditLog, :list} => :none,
     # Эмодзи и стикеры

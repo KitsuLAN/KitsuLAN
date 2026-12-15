@@ -5,8 +5,6 @@ import {UnclaimedAccountAlert} from '@app/features/app/components/dialogs/compon
 import {SettingsSection} from '@app/features/app/components/dialogs/shared/SettingsSection';
 import {SettingsTabContainer} from '@app/features/app/components/dialogs/shared/SettingsTabLayout';
 import {useFormSubmit} from '@app/features/app/hooks/useFormSubmit';
-import {LimitResolver} from '@app/features/app/utils/LimitResolverAdapter';
-import {isLimitToggleEnabled} from '@app/features/app/utils/LimitUtils';
 import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
 import {ExpressionPickerSheet} from '@app/features/expressions/components/modals/ExpressionPickerSheet';
 import Guilds from '@app/features/guild/state/Guilds';
@@ -176,8 +174,8 @@ function createOptimisticGuildMemberProfile(params: {
 }): UserProfile {
 	const existingProfile = params.currentProfile.guildMemberProfile;
 	return {
-		bio: params.formValues.bio ?? null,
-		pronouns: params.formValues.pronouns ?? null,
+		bio: params.formValues.bio?.trim() || null,
+		pronouns: params.formValues.pronouns?.trim() || null,
 		banner: params.updatedMember.banner ?? null,
 		banner_color: existingProfile?.banner_color ?? null,
 		accent_color: params.storedAccentColor,
@@ -242,7 +240,13 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 	const bioComposerRef = useRef<LexicalRichInputHandle | null>(null);
 	const isPerGuildProfile = selectedGuildId !== null;
 	const profileIdentityKey = user?.id ? `${user.id}:${selectedGuildId ?? 'global'}` : null;
-	const canChangeNickname = selectedGuildId
+	const hasPerGuildProfiles =
+		KitsulanCapabilities.guildProfiles &&
+		!!selectedGuildId &&
+		!!activeProfileData?.guildMemberProfile &&
+		!cachedGuildMember?.isTimedOut() &&
+		Permission.can(Permissions.CHANGE_PROFILE, {guildId: selectedGuildId});
+	const canChangeNickname = selectedGuildId && !cachedGuildMember?.isTimedOut()
 		? Permission.can(Permissions.CHANGE_NICKNAME, {guildId: selectedGuildId})
 		: false;
 	const [bioValue, setBioValue] = useState('');
@@ -302,18 +306,22 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 			setIsLoadingProfile(false);
 			return;
 		}
+		let cancelled = false;
 		const fetchProfile = async () => {
 			setIsLoadingProfile(true);
 			try {
 				const profile = await UserProfileCommands.fetch(user.id, selectedGuildId);
-				setProfileData(profile);
+				if (!cancelled) setProfileData(profile);
 			} catch (error) {
 				logger.error('Failed to fetch profile', error);
 			} finally {
-				setIsLoadingProfile(false);
+				if (!cancelled) setIsLoadingProfile(false);
 			}
 		};
 		fetchProfile();
+		return () => {
+			cancelled = true;
+		};
 	}, [selectedGuildId, user?.id]);
 	const profileRemoteValues: ProfileRemoteValues | null = (() => {
 		if (!user) return null;
@@ -418,14 +426,6 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 		},
 		[commitProfileRemoteValues],
 	);
-	const hasPerGuildProfiles = useMemo(
-		() =>
-			isLimitToggleEnabled(
-				{feature_per_guild_profiles: LimitResolver.resolve({key: 'feature_per_guild_profiles', fallback: 0})},
-				'feature_per_guild_profiles',
-			),
-		[],
-	);
 	const actualBio = bioActualValue;
 	const maxBioActualLength = user?.maxBioLength ?? 0;
 	useEffect(() => {
@@ -480,15 +480,19 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 					accent_color?: number | null;
 					nick?: string | null;
 					profile_flags?: number | null;
-				} = {
-					bio: data.bio,
-					pronouns: data.pronouns,
-					accent_color: storedAccentColor,
-					nick: data.nick,
-					profile_flags: profileFlags || null,
-				};
-				assignProfileAssetUploadPatch(updateData, 'avatar', avatarAsset);
-				assignProfileAssetUploadPatch(updateData, 'banner', bannerAsset);
+				} = {};
+				if (canChangeNickname && form.getFieldState('nick').isDirty) updateData.nick = data.nick;
+				if (hasPerGuildProfiles) {
+					if (form.getFieldState('bio').isDirty) updateData.bio = data.bio;
+					if (form.getFieldState('pronouns').isDirty) updateData.pronouns = data.pronouns;
+					if (form.getFieldState('accent_color').isDirty) updateData.accent_color = storedAccentColor;
+					if (avatarAsset.isDirty || bannerAsset.isDirty) {
+						updateData.profile_flags = profileFlags || null;
+						assignProfileAssetUploadPatch(updateData, 'avatar', avatarAsset);
+						assignProfileAssetUploadPatch(updateData, 'banner', bannerAsset);
+					}
+				}
+				if (!Object.keys(updateData).length) return;
 				const updatedMember = await GuildMemberCommands.updateProfile(selectedGuildId, updateData);
 				if (user?.id) {
 					UserProfileCommands.invalidate(user.id, selectedGuildId);
@@ -594,6 +598,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 		},
 		[
 			commitProfileFormValues,
+			hasPerGuildProfiles,
+			canChangeNickname,
 			form,
 			isPerGuildProfile,
 			isProfileCustomizationLocked,
@@ -724,7 +730,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 	const selectedGuild = selectedGuildId ? guilds.find((g) => g.id === selectedGuildId) : null;
 	const isPerGuildProfileCustomizationDisabled = isPerGuildProfile && !hasPerGuildProfiles;
 	const isAvatarCustomizationDisabled = isProfileCustomizationLocked || isPerGuildProfileCustomizationDisabled;
-	const isPronounsDisabled = isProfileCustomizationLocked;
+	const isPronounsDisabled = isProfileCustomizationLocked || isPerGuildProfileCustomizationDisabled;
 	let profileCustomizationDescription: string;
 	if (isProfileEmailLocked) {
 		if (isPerGuildProfile) {
@@ -736,6 +742,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 		profileCustomizationDescription = accountGateReason(i18n, profileGate);
 	} else if (isProfileAccountLimited) {
 		profileCustomizationDescription = i18n._(ACCOUNT_LIMITED_NOTICE_DESCRIPTOR);
+	} else if (isPerGuildProfileCustomizationDisabled && activeProfileData?.guildMemberProfile) {
+		profileCustomizationDescription = i18n._(msg`You do not have permission to change your profile in this community.`);
 	} else {
 		profileCustomizationDescription = i18n._(EDIT_YOUR_PROFILE_APPEARANCE_AND_SEE_A_LIVE_DESCRIPTOR);
 	}
@@ -775,8 +783,7 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 					aria-label={i18n._(PROFILE_CUSTOMIZATION_FORM_DESCRIPTOR)}
 					data-flx="user.my-profile-tab.my-profile-tab-component.form.submit"
 				>
-					{/* KitsuLAN: профиля в сообществе нет (Capabilities.profileDetails), ник — в части 3. */}
-					{KitsulanCapabilities.profileDetails && (
+					{KitsulanCapabilities.guildProfiles && (
 						<ProfileTypeSelector
 							selectedGuildId={selectedGuildId}
 							onChange={setSelectedGuildId}
@@ -813,6 +820,8 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 							>
 								<Spinner data-flx="user.my-profile-tab.my-profile-tab-component.spinner" />
 							</div>
+						) : isPerGuildProfile && !activeProfileData?.guildMemberProfile ? (
+							<p role="alert">{i18n._(msg`Could not load your community profile. Select the community again to retry.`)}</p>
 						) : (
 							<div
 								className={styles.contentLayout}
@@ -896,10 +905,11 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 									<div data-flx="user.my-profile-tab.my-profile-tab-component.div--4">
 										<AvatarUploader
 											hasAvatar={hasAvatar}
+											requireAnimatedAvatarEntitlement={!isPerGuildProfile}
 											onAvatarChange={handleAvatarChange}
 											onAvatarClear={handleAvatarClear}
 											disabled={isAvatarCustomizationDisabled}
-											disableModeSelection={isProfileCustomizationLocked}
+											disableModeSelection={isAvatarCustomizationDisabled}
 											isPerGuildProfile={isPerGuildProfile}
 											errorMessage={form.formState.errors.avatar?.message}
 											avatarMode={avatarAsset.mode}
@@ -912,10 +922,11 @@ const MyProfileTabComponent = observer(function MyProfileTabComponent({
 									<div data-flx="user.my-profile-tab.my-profile-tab-component.div--5">
 										<BannerUploader
 											hasBanner={hasBanner}
+											requireBannerEntitlement={!isPerGuildProfile}
 											onBannerChange={handleBannerChange}
 											onBannerClear={handleBannerClear}
 											disabled={isProfileCustomizationLocked || isPerGuildProfileCustomizationDisabled}
-											disableModeSelection={isProfileCustomizationLocked}
+											disableModeSelection={isProfileCustomizationLocked || isPerGuildProfileCustomizationDisabled}
 											hideUploadWhenMissingEntitlement={true}
 											isPerGuildProfile={isPerGuildProfile}
 											errorMessage={form.formState.errors.banner?.message}

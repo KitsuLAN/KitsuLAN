@@ -290,6 +290,7 @@ function generateGuildGeneralPermissionSpec(i18n: I18n): PermissionSpec {
 			makePermissionEntry(i18n, Permissions.BAN_MEMBERS),
 			makePermissionEntry(i18n, Permissions.CREATE_INSTANT_INVITE),
 			makePermissionEntry(i18n, Permissions.CHANGE_NICKNAME),
+			makePermissionEntry(i18n, Permissions.CHANGE_PROFILE),
 			makePermissionEntry(i18n, Permissions.MANAGE_NICKNAMES),
 			makePermissionEntry(i18n, Permissions.CREATE_EXPRESSIONS),
 			makePermissionEntry(i18n, Permissions.MANAGE_EXPRESSIONS),

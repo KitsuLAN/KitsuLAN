@@ -286,6 +286,9 @@ export function role(source: Role): GuildRole {
 export function memberFields(member: Member): Omit<GuildMemberData, 'user'> {
 	return {
 		nick: member.nickname || null,
+		avatar: imageHash(member.avatarBlake3),
+		banner: imageHash(member.bannerBlake3),
+		profile_flags: member.profileFlags,
 		roles: member.roleIds.map(id),
 		joined_at: isoFromMs(member.joinedAtMs),
 		// Заглушён и оглушён модератором во всём сообществе (Ш7, Р256).

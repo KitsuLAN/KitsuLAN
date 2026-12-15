@@ -22,7 +22,7 @@ const kinds = new Map<number, ChannelKind>([
 
 const levels = [VerificationLevel.NONE, VerificationLevel.LOW, VerificationLevel.MEDIUM, VerificationLevel.HIGH];
 // Биты расширений KitsuLAN не должны включаться из внешнего шаблона.
-const local = Permissions.VIDEO | Permissions.PUBLISH_FILES | Permissions.SHARE_TORRENTS;
+const local = Permissions.VIDEO | Permissions.PUBLISH_FILES | Permissions.SHARE_TORRENTS | Permissions.CHANGE_PROFILE;
 const permissions = (mask: string | number) => corePermissions(BigInt(mask) & ~local);
 
 export function guildTemplate(value: unknown) {

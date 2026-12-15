@@ -34,7 +34,9 @@ export const KitsulanCapabilities = {
 	profileAppearance: true,
 	/** Значки основного профиля и выбор видимости (Р391). */
 	profileBadges: true,
-	/** Профили сообществ и расширенная приватность пока не подключены. */
+	/** Профили сообществ (Р392). */
+	guildProfiles: true,
+	/** Расширенная приватность пока не подключена. */
 	profileDetails: false,
 	/** «О себе» и местоимения (Р293): поля формы профиля и в окне профиля. */
 	profileAbout: true,

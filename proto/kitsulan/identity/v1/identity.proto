@@ -436,6 +436,8 @@ message UpdateProfileRequest {
 
 message GetUserProfileRequest {
   fixed64 user_id = 1;
+  // Дополнительные поля только при текущем участии обоих в этом сообществе.
+  fixed64 guild_id = 2;
 }
 
 message GetUserProfileResponse {
@@ -444,6 +446,14 @@ message GetUserProfileResponse {
   repeated User mutual_friends = 3;
   // Текущее смещение от UTC в минутах. Нет значения, если время скрыто.
   optional sint32 timezone_offset = 4;
+  GuildProfile guild_profile = 5;
+}
+
+// Пустые поля наследуют значения основного профиля. Картинки — в guild.v1.Member.
+message GuildProfile {
+  string bio = 1;
+  string pronouns = 2;
+  optional uint32 accent_color = 3;
 }
 
 // «О себе» и местоимения (Р293) — не в карточке `User`, которая едет с каждым
