@@ -12,7 +12,9 @@ defmodule Kitsulan.Push.Web do
   def config, do: :persistent_term.get(__MODULE__, nil)
 
   def parse!(json) do
-    %{"key" => key, "subject" => subject} = Jason.decode!(json)
+    %{"key" => key, "subject" => subject} = settings = Jason.decode!(json)
+    prefixes = Map.get(settings, "unified_push_prefixes", [])
+    true = is_list(prefixes) and length(prefixes) <= 64
     <<seed::binary-size(32)>> = Base.decode64!(key)
     true = Regex.match?(~r/\A(?:mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)\z/, subject)
     private = mac(seed, "kitsulan.webpush.vapid.v1")
@@ -30,6 +32,7 @@ defmodule Kitsulan.Push.Web do
       })
 
     %{
+      unified: Enum.map(prefixes, &prefix!/1),
       public: public,
       signer: signer,
       subject: subject,
@@ -53,6 +56,75 @@ defmodule Kitsulan.Push.Web do
   end
 
   def origin(_), do: nil
+
+  # Префикс выбирает администратор. Клиент может дописать только непрозрачный
+  # идентификатор, без смены узла и переходов по каталогам. У ntfy бывает фиксированный ?up=1.
+  defp prefix!(prefix) do
+    {:ok, %URI{scheme: "https", host: host, port: port, path: path}} = URI.new(prefix)
+    true = port in 1..65535 and host not in @hosts
+    true = Regex.match?(~r/\A[a-z0-9][a-z0-9.-]*\z/, host)
+    true = Regex.match?(~r/\A\/[a-zA-Z0-9_~-][a-zA-Z0-9_~\/-]*\z/, path)
+    origin = "https://" <> host <> if(port == 443, do: "", else: ":#{port}")
+    true = prefix == origin <> path
+    {prefix, origin}
+  end
+
+  def unified_origin(cfg, endpoint) when byte_size(endpoint) <= 2048 do
+    Enum.find_value(cfg.unified, fn {prefix, origin} ->
+      with true <- String.starts_with?(endpoint, prefix),
+           token =
+             endpoint |> String.replace_prefix(prefix, "") |> String.replace_suffix("?up=1", ""),
+           true <- Regex.match?(~r/\A[A-Za-z0-9_~:-][A-Za-z0-9._~:=-]*\z/, token) do
+        origin
+      else
+        _ -> nil
+      end
+    end)
+  end
+
+  def unified_origin(_, _), do: nil
+
+  def delivery_origin(cfg, endpoint), do: origin(endpoint) || unified_origin(cfg, endpoint)
+
+  def post(cfg, origin, endpoint, client, auth, payload) do
+    body = encrypt(client, auth, payload)
+
+    headers = [
+      {"authorization", authorization(cfg, origin)},
+      {"ttl", "60"},
+      {"content-encoding", "aes128gcm"},
+      {"content-type", "application/octet-stream"}
+    ]
+
+    # ntfy обрабатывает двоичный payload без пересылки через Firebase.
+    headers =
+      if unified_origin(cfg, endpoint), do: [{"x-unifiedpush", "1"} | headers], else: headers
+
+    options = [
+      url: endpoint,
+      method: :post,
+      headers: headers,
+      body: body,
+      redirect: false,
+      retry: false,
+      receive_timeout: 5000,
+      connect_options: [timeout: 3000],
+      decode_body: false
+    ]
+
+    case Req.request(
+           Keyword.merge(options, Application.get_env(:kitsulan, :web_push_http_options, []))
+         ) do
+      {:ok, %{status: status}} when status in [404, 410] -> :gone
+      {:ok, %{status: status}} when status in [408, 429] or status >= 500 -> :retry
+      {:ok, %{status: status}} when status in 200..299 -> :done
+      {:ok, _} -> :rejected
+      _ -> :retry
+    end
+  rescue
+    # Не записывать исключение HTTP с адресом подписки.
+    _ -> :retry
+  end
 
   def valid_key?(<<4, _::binary-size(64)>> = client) do
     {_, private} = :crypto.generate_key(:ecdh, :secp256r1)

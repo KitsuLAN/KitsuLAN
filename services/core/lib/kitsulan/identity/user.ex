@@ -25,7 +25,9 @@ defmodule Kitsulan.Identity.User do
     field :flags, :integer, default: 0
 
     # При добровольном отключении после входа нужно подтвердить возврат.
+    field :passkey_mfa, :boolean, default: false
     field :self_disabled_at, :utc_datetime_usec
+
     # Отключён администратором (Р125): вход, восстановление и сессии закрыты, данные на месте.
     field :deactivated_at, :utc_datetime_usec
 

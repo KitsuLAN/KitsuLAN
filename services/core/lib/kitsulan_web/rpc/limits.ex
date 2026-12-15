@@ -37,6 +37,7 @@ defmodule KitsulanWeb.Rpc.Limits do
     handoff_start: {10, nil},
     handoff_poll: {120, nil},
     handoff_code: {20, 10},
+    unified_push: {15, 5},
     # Passkey (Ш5.5): вход — по адресу (вызов годится один раз, подпись не перебрать); свои ключи —
     # по человеку.
     passkey_login: {30, nil},
@@ -118,7 +119,7 @@ defmodule KitsulanWeb.Rpc.Limits do
   # Защитные пределы — подбор пароля, кодов и секретов (Р343): одно окно на весь кластер ядра, иначе
   # на N узлах попыток было бы в N раз больше. Остальные — на узле.
   @shared ~w(sso_start sso_finish email_target email_send email_confirm login second_factor recover setup change_password regenerate_codes totp
-             transfer_ownership passkey_login handoff_code passkey_relay_code)a
+             transfer_ownership passkey_login handoff_code passkey_relay_code unified_push)a
 
   @doc "`:ok` или ошибка RATE_LIMITED с `retry_after_ms`."
   @spec check(atom(), String.t(), String.t() | nil) :: :ok | {:error, Error.t()}

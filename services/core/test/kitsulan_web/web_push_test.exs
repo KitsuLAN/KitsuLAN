@@ -14,12 +14,13 @@ defmodule KitsulanWeb.WebPushTest do
       Web.parse!(
         Jason.encode!(%{
           key: Base.encode64(:crypto.strong_rand_bytes(32)),
-          subject: "mailto:test@example.org"
+          subject: "mailto:test@example.org",
+          unified_push_prefixes: ["https://push.example.org:8443/up/"]
         })
       )
 
     :persistent_term.put(Web, config)
-    Application.put_env(:kitsulan, :web_push_http_options, plug: {Req.Test, __MODULE__})
+    Application.put_env(:kitsulan, :web_push_http_options, adapter: __MODULE__)
 
     on_exit(fn ->
       :persistent_term.put(Web, old)
@@ -51,14 +52,17 @@ defmodule KitsulanWeb.WebPushTest do
 
   defp mention(ctx), do: say(ctx.conn, ctx.owner, ctx.public, "secret <@#{ctx.user_id}>")
 
-  defp http(status) do
-    pid = self()
+  defp http(status), do: Process.put(:push_test_status, status)
 
-    Req.Test.stub(__MODULE__, fn req ->
-      {:ok, body, req} = Plug.Conn.read_body(req)
-      send(pid, {:push, Plug.Conn.get_req_header(req, "authorization"), body})
-      Plug.Conn.send_resp(req, status, "")
-    end)
+  # Req.Plug снимает content-encoding ещё до передачи запроса в Plug.
+  def run(req) do
+    expected = if req.url.host == "fcm.googleapis.com", do: [], else: ["1"]
+    assert Req.Request.get_header(req, "x-unifiedpush") == expected
+    assert Req.Request.get_header(req, "content-encoding") == ["aes128gcm"]
+    assert req.method == :post
+    assert req.options.redirect == false
+    send(self(), {:push, Req.Request.get_header(req, "authorization"), req.body})
+    {req, Req.Response.new(status: Process.get(:push_test_status, 500), body: "")}
   end
 
   defp decode(
@@ -86,10 +90,10 @@ defmodule KitsulanWeb.WebPushTest do
           "https://fcm.googleapis.com:444/send",
           "https://fcm.googleapis.com.evil.test/send"
         ] do
-      assert {:error, _, _, _} = set(ctx, %{ctx.sub | endpoint: url})
+      assert {:error, "invalid_argument", _, _} = set(ctx, %{ctx.sub | endpoint: url})
     end
 
-    assert {:error, _, _, _} = set(ctx, %{ctx.sub | p256dh: <<4, 0::512>>})
+    assert {:error, "invalid_argument", _, _} = set(ctx, %{ctx.sub | p256dh: <<4, 0::512>>})
     assert {:ok, _} = set(ctx, ctx.sub)
     assert status(ctx).subscribed
     refute status(%{ctx | user: ctx.owner}).subscribed
@@ -208,5 +212,128 @@ defmodule KitsulanWeb.WebPushTest do
     mention(ctx)
     {:ok, _} = set(ctx, %Id.SetWebPushRequest{})
     assert Delivery.drain() == 0
+  end
+
+  defp unified(ctx) do
+    %{ctx.sub | unified_push: true, endpoint: "https://push.example.org:8443/up/test-token"}
+  end
+
+  defp begin_check(ctx, sub) do
+    assert {:ok, %{confirmation_required: true}} = set(ctx, sub)
+    assert_received {:push, ["vapid t=" <> header], body}
+    [token, _] = String.split(header, ", k=")
+
+    {true, %{fields: claims}, _} =
+      JOSE.JWT.verify_strict(JOSE.JWK.to_public(Web.config().signer), ["ES256"], token)
+
+    assert claims["aud"] == "https://push.example.org:8443"
+    %{"unified_push_challenge" => code} = decode(ctx, body)
+    assert byte_size(code) == 43
+    %{sub | challenge: code}
+  end
+
+  test "UnifiedPush: проверка маршрута, привязка к сессии, согласие и отзыв службы", ctx do
+    assert status(ctx).unified_push_available
+    http(202)
+    sub = unified(ctx)
+    assert {:error, "invalid_argument", _, _} = set(ctx, %{sub | unified_push: false})
+    confirmed = begin_check(ctx, sub)
+    refute status(ctx).subscribed
+    mention(ctx)
+    assert 0 == Delivery.drain()
+
+    assert {:error, "invalid_argument", _, _} = set(%{ctx | user: ctx.owner}, confirmed)
+    assert {:error, "invalid_argument", _, _} = set(ctx, %{confirmed | preview: true})
+
+    assert {:error, "invalid_argument", _, _} =
+             set(ctx, %{confirmed | endpoint: sub.endpoint <> "x"})
+
+    assert {:error, "invalid_argument", _, _} =
+             set(ctx, %{confirmed | auth: :crypto.strong_rand_bytes(16)})
+
+    assert {:ok, %{confirmation_required: false}} = set(ctx, confirmed)
+    assert {:error, "invalid_argument", _, _} = set(ctx, confirmed)
+    assert status(ctx).endpoint_digest == :crypto.hash(:sha256, sub.endpoint)
+    mention(ctx)
+    assert 1 == Delivery.drain()
+    assert_received {:push, _, body}
+    assert decode(ctx, body) == %{"kitsulan" => 1}
+
+    mention(ctx)
+    :persistent_term.put(Web, %{Web.config() | unified: []})
+    refute status(ctx).unified_push_available
+    assert 1 == Delivery.drain()
+    refute_received {:push, _, _}
+    assert {:ok, _} = set(ctx, %Id.SetWebPushRequest{})
+    refute status(ctx).subscribed
+  end
+
+  test "UnifiedPush: новый код отменяет прежний, истечение и отписка", ctx do
+    http(201)
+    sub = unified(ctx)
+    {:ok, _} = set(ctx, ctx.sub)
+    first = begin_check(ctx, sub)
+    next = begin_check(ctx, sub)
+    assert {:error, "invalid_argument", _, _} = set(ctx, first)
+    Repo.query!("UPDATE unified_push_challenges SET expires=now()")
+    assert {:error, "invalid_argument", _, _} = set(ctx, next)
+    assert status(ctx).endpoint_digest == :crypto.hash(:sha256, ctx.sub.endpoint)
+    last = begin_check(ctx, sub)
+    {:ok, _} = set(ctx, %Id.SetWebPushRequest{})
+    assert {:error, "invalid_argument", _, _} = set(ctx, last)
+    refute status(ctx).subscribed
+  end
+
+  test "UnifiedPush: ошибка доставки проверки и запрет переадресации", ctx do
+    http(302)
+    assert {:error, "unavailable", _, _} = set(ctx, unified(ctx))
+    assert_received {:push, _, _}
+    refute status(ctx).subscribed
+    assert [[0]] == Repo.query!("SELECT count(*) FROM unified_push_challenges").rows
+  end
+
+  test "UnifiedPush: явный префикс, без произвольного пути", ctx do
+    sub = unified(ctx)
+
+    assert Web.unified_origin(Web.config(), sub.endpoint <> "?up=1") ==
+             "https://push.example.org:8443"
+
+    for endpoint <- [
+          "http://push.example.org:8443/up/token",
+          "https://push.example.org/up/token",
+          "https://push.example.org:8443/other/path",
+          "https://push.example.org:8443/up/../other",
+          sub.endpoint <> "?query",
+          sub.endpoint <> "%2Fextra",
+          sub.endpoint <> "/extra"
+        ] do
+      assert is_nil(Web.unified_origin(Web.config(), endpoint))
+    end
+
+    for prefix <- [
+          "http://push.test/up/",
+          "https://push.test/",
+          "https://a@push.test/up/",
+          "https://push.test/up/?"
+        ] do
+      assert_raise ArgumentError, fn ->
+        Web.parse!(
+          Jason.encode!(%{
+            key: Base.encode64(:crypto.strong_rand_bytes(32)),
+            subject: "mailto:test@example.org",
+            unified_push_prefixes: [prefix]
+          })
+        )
+      end
+    end
+  end
+
+  test "UnifiedPush: лимит проверок не мешает отписаться", ctx do
+    http(201)
+    sub = unified(ctx)
+    for _ <- 1..5, do: begin_check(ctx, sub)
+    assert {:error, "resource_exhausted", _, _} = set(ctx, sub)
+    refute_received {:push, _, _}
+    assert {:ok, _} = set(ctx, %Id.SetWebPushRequest{})
   end
 end

@@ -87,7 +87,7 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
     assert {:error, "invalid_argument", %{field_violations: [%{field: "secret"}]}, _} =
              call(conn, @identity, "EnableTotp", short, token: ctx.user)
 
-    {:ok, %{recovery_codes: codes}} = enable(conn, ctx.user, secret, code(secret))
+    {:ok, %{backup_codes: codes}} = enable(conn, ctx.user, secret, code(secret))
     assert length(codes) == 10
     assert {phone, true} = security_updated(phone)
 
@@ -108,14 +108,14 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
     assert {_phone, false} = security_updated(phone)
   end
 
-  test "вход в два шага: билет вместо сессии, код один раз, код восстановления, пауза",
+  test "вход в два шага: билет вместо сессии, код один раз, резервный код, пауза",
        %{conn: conn} = ctx do
     secret = :crypto.strong_rand_bytes(20)
 
     # Шаг закреплён: смена 30-секундного окна посреди теста не сделает «тот же код» новым.
     step = Totp.step(System.os_time(:second))
 
-    {:ok, %{recovery_codes: [recovery | _]}} =
+    {:ok, %{backup_codes: [backup | _]}} =
       enable(conn, ctx.user, secret, Totp.code(secret, step))
 
     {:ok, %{session: nil, second_factor: %{ticket: ticket, expires_at_ms: expires}}} = login(conn)
@@ -129,10 +129,10 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
 
     assert {:ok, _} = call(conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: token)
 
-    # Свой код восстановления — тоже второй шаг, один раз.
+    # Резервный код — тоже второй шаг, один раз.
     {:ok, %{second_factor: %{ticket: ticket}}} = login(conn)
-    assert {:ok, %{session: %{token: _}}} = second(conn, ticket, recovery)
-    assert {:error, "unauthenticated", _, _} = second(conn, ticket, recovery)
+    assert {:ok, %{session: %{token: _}}} = second(conn, ticket, backup)
+    assert {:error, "unauthenticated", _, _} = second(conn, ticket, backup)
 
     # Подделанный билет — нет.
     [payload, signature] = String.split(ticket, ".")
@@ -141,7 +141,7 @@ defmodule KitsulanWeb.Rpc.TotpFlowTest do
              second(conn, payload <> "A." <> signature, code(secret, 1))
 
     # Билет версии 1 (до Р366, подпись ключом инстанса) больше не открывается.
-    {2, user_id, expires_s, name, kind, version, changed_us} =
+    {3, user_id, expires_s, name, kind, version, changed_us, _nonce} =
       :erlang.binary_to_term(Base.url_decode64!(payload, padding: false))
 
     old = :erlang.term_to_binary({1, user_id, expires_s, name, kind, version, changed_us})

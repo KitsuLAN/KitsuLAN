@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {mailText as t} from '@app/kitsulan/auth/Email';
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import {VerifyEmailButton} from '@app/features/app/components/dialogs/components/EmailVerificationAlert';
 import {SettingsTabSection} from '@app/features/app/components/dialogs/shared/SettingsTabLayout';
 import {BackupCodesModal} from '@app/features/auth/components/modals/BackupCodesModal';
-import {BackupCodesViewModal} from '@app/features/auth/components/modals/BackupCodesViewModal';
+import {BackupCodesRegenerateModal} from '@app/features/auth/components/modals/BackupCodesRegenerateModal';
 import {MfaTotpDisableModal} from '@app/features/auth/components/modals/MfaTotpDisableModal';
 import {MfaTotpEnableModal} from '@app/features/auth/components/modals/MfaTotpEnableModal';
 import {PasskeyNameModal} from '@app/features/auth/components/modals/PasskeyNameModal';
@@ -60,11 +61,6 @@ const PASSKEY_TWO_FACTOR_ENABLE_TITLE_DESCRIPTOR = msg({
 	message: 'Use passkeys for two-factor authentication?',
 	comment: 'Security settings: confirmation modal title for turning on passkey-based two-factor authentication.',
 });
-const PASSKEY_TWO_FACTOR_ENABLE_DESCRIPTION_DESCRIPTOR = msg({
-	message:
-		"You'll need one of your passkeys to sign in on a new device. If you lose every passkey you can be locked out of your account. Backup codes will be saved for you so you still have a way in.",
-	comment: 'Security settings: confirmation modal body for turning on passkey-based two-factor authentication.',
-});
 const PASSKEY_TWO_FACTOR_ENABLE_CONFIRM_DESCRIPTOR = msg({
 	message: 'Turn on',
 	comment: 'Security settings: confirm button for turning on passkey-based two-factor authentication.',
@@ -72,18 +68,6 @@ const PASSKEY_TWO_FACTOR_ENABLE_CONFIRM_DESCRIPTOR = msg({
 const PASSKEY_TWO_FACTOR_DISABLE_TITLE_DESCRIPTOR = msg({
 	message: 'Stop using passkeys for two-factor authentication?',
 	comment: 'Security settings: confirmation modal title for turning off passkey-based two-factor authentication.',
-});
-const PASSKEY_TWO_FACTOR_DISABLE_DESCRIPTION_DESCRIPTOR = msg({
-	message:
-		"Your account will no longer be protected by two-factor authentication when you sign in with your password. You'll also lose elevated permissions in servers that require two-factor authentication.",
-	comment:
-		'Security settings: confirmation modal body for turning off passkey-based two-factor authentication when passkeys are the only second factor on the account.',
-});
-const PASSKEY_TWO_FACTOR_DISABLE_DESCRIPTION_WITH_TOTP_DESCRIPTOR = msg({
-	message:
-		"You won't be asked for a passkey after your password anymore. Your authenticator app stays as your second factor.",
-	comment:
-		'Security settings: confirmation modal body for turning off passkey-based two-factor authentication when the account also has an authenticator app.',
 });
 const PASSKEY_TWO_FACTOR_DISABLE_CONFIRM_DESCRIPTOR = msg({
 	message: 'Turn off',
@@ -207,18 +191,18 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 					const title = i18n._(
 						enabled ? PASSKEY_TWO_FACTOR_ENABLE_TITLE_DESCRIPTOR : PASSKEY_TWO_FACTOR_DISABLE_TITLE_DESCRIPTOR,
 					);
-					let descriptionDescriptor: typeof PASSKEY_TWO_FACTOR_ENABLE_DESCRIPTION_DESCRIPTOR;
-					if (enabled) {
-						descriptionDescriptor = PASSKEY_TWO_FACTOR_ENABLE_DESCRIPTION_DESCRIPTOR;
-					} else if (hasTotpMfa) {
-						descriptionDescriptor = PASSKEY_TWO_FACTOR_DISABLE_DESCRIPTION_WITH_TOTP_DESCRIPTOR;
-					} else {
-						descriptionDescriptor = PASSKEY_TWO_FACTOR_DISABLE_DESCRIPTION_DESCRIPTOR;
-					}
+					const description = enabled
+						? t(
+								'После пароля или SSO можно будет использовать ключ или включённый TOTP. Новый набор резервных кодов заменит прежний.',
+								'After a password or SSO, use a passkey or an enabled authenticator app. New backup codes replace your old set.',
+							)
+						: hasTotpMfa
+							? t('Вторым фактором останется код из приложения.', 'Your authenticator app will remain enabled.')
+							: t('Второй фактор отключится. Резервные коды станут недействительными.', 'Two-factor sign-in will turn off and backup codes will expire.');
 					return (
 						<ConfirmModal
 							title={title}
-							description={i18n._(descriptionDescriptor)}
+							description={description}
 							primaryText={i18n._(
 								enabled ? PASSKEY_TWO_FACTOR_ENABLE_CONFIRM_DESCRIPTOR : PASSKEY_TWO_FACTOR_DISABLE_CONFIRM_DESCRIPTOR,
 							)}
@@ -313,7 +297,6 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 			<>
 				<EmailCard mfa={hasTotpMfa} />
 				<SsoCard mfa={hasTotpMfa} />
-				{/* KitsuLAN: второй фактор — код из приложения (Ш5.5а); passkey — позже (Р29). */}
 				{KitsulanCapabilities.totp && (
 				<AccountSecurityCard
 					title={i18n._(TWO_FACTOR_AUTHENTICATION_DESCRIPTOR)}
@@ -376,11 +359,10 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 							</Button>
 						)}
 					</AccountSecurityRow>
-					{/* KitsuLAN: резервные коды — наши коды восстановления, своя строка в учётной записи. */}
 					{KitsulanCapabilities.mfaBackupCodes && hasAnyMfa && (
 						<AccountSecurityRow
 							label={<Trans>Backup codes</Trans>}
-							description={<Trans>View and manage your backup codes for account recovery</Trans>}
+							description={t('Только для второго шага входа. Для сброса пароля есть отдельные коды восстановления.', 'Only for two-factor sign-in. Password resets use separate recovery codes.')}
 							data-flx="user.account-security-tab.security-tab.backup-codes-row"
 						>
 							<Button
@@ -389,7 +371,7 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 								onClick={() =>
 									ModalCommands.push(
 										modal(() => (
-											<BackupCodesViewModal
+											<BackupCodesRegenerateModal standalone
 												user={user}
 												data-flx="user.account-security-tab.security-tab.security-tab-content.backup-codes-view-modal"
 											/>
@@ -398,7 +380,7 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 								}
 								data-flx="user.account-security-tab.security-tab.security-tab-content.button.push--3"
 							>
-								<Trans>View codes</Trans>
+								{t('Создать новые коды', 'Generate new codes')}
 							</Button>
 						</AccountSecurityRow>
 					)}
@@ -474,12 +456,11 @@ export const SecurityTabContent: React.FC<SecurityTabProps> = observer(
 							</AccountSecurityRow>
 						);
 					})}
-					{/* KitsuLAN: ключ — способ входа, вторым фактором поверх пароля не бывает (Р315). */}
 					{passkeys.length > 0 && KitsulanCapabilities.passkeySecondFactor && (
 						<AccountSecuritySwitchRow data-flx="user.account-security-tab.security-tab.passkey-two-factor-row">
 							<Switch
-								label={<Trans>Require a passkey as your second factor</Trans>}
-								description={<Trans>Ask for a passkey after your password when you sign in</Trans>}
+								label={t('Ключ доступа как второй фактор', 'Use a passkey as a second factor')}
+								description={t('После пароля или SSO. Если включён TOTP, подойдёт любой из способов.', 'After a password or SSO. If TOTP is enabled, either method works.')}
 								value={hasPasskeyMfa}
 								disabled={needsEmailVerification && !hasPasskeyMfa}
 								onChange={handleTogglePasskeyTwoFactor}

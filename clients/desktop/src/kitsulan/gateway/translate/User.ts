@@ -41,7 +41,7 @@ export const unknownUser = (userId: bigint): UserPartial => ({...userPartial(und
  * Своя учётная запись. Почты, премиума и возраста у KitsuLAN нет: поля Fluxer — нейтральные,
  * учётная запись подтверждена и с паролем (Р8), чтобы Fluxer не просил «закрепить» её. Когда сменён
  * пароль, карточка ядра не знает: оно приходит из `GetAccount` (`passwordChangedAtMs`), иначе — null.
- * Второй фактор — код из приложения (Ш5.5а): `totpEnabled` из `Synced` или `GetAccount`. «О себе» и
+ * Второй фактор (Р407): `totpEnabled` из `Synced` или `GetAccount`. «О себе» и
  * местоимения (Р293) — не в карточке, а рядом: `about` из `Synced`, `GetAccount` или `UpdateProfile`.
  */
 export function selfUser(
@@ -49,6 +49,7 @@ export function selfUser(
 	passwordChangedAtMs = 0n,
 	totpEnabled = false,
 	about?: ProfileAbout,
+	passkeyMfa = false,
 ): UserPrivate {
 	return {
 		...userCard(user),
@@ -56,10 +57,10 @@ export function selfUser(
 		banner: userBanner(user),
 		is_staff: false,
 		email: null,
-		// Второй фактор — только код из приложения (Ш5.5а); знают `Synced`, `GetAccount` и событие.
-		mfa_enabled: totpEnabled,
+		// Второй фактор — TOTP или ключ (Р407); знают `Synced`, `GetAccount` и событие.
+		mfa_enabled: totpEnabled || passkeyMfa,
 		has_verified_phone: false,
-		authenticator_types: totpEnabled ? [UserAuthenticatorTypes.TOTP] : [],
+		authenticator_types: authenticators(totpEnabled, passkeyMfa),
 		verified: true,
 		premium_type: null,
 		premium_since: null,
@@ -133,11 +134,11 @@ export function webAuthnCredential(credential: Credential): WebAuthnCredential {
 	};
 }
 
-export function selfSecurityUpdate(user: User, totpEnabled: boolean) {
+export function selfSecurityUpdate(user: User, totpEnabled: boolean, passkeyMfa: boolean) {
 	return {
 		...selfUpdate(user),
-		mfa_enabled: totpEnabled,
-		authenticator_types: totpEnabled ? [UserAuthenticatorTypes.TOTP] : [],
+		mfa_enabled: totpEnabled || passkeyMfa,
+		authenticator_types: authenticators(totpEnabled, passkeyMfa),
 	};
 }
 
@@ -168,4 +169,11 @@ export function presenceStatus(status: string | null | undefined): PresenceStatu
 		default:
 			return PresenceStatus.ONLINE;
 	}
+}
+
+function authenticators(totp: boolean, passkey: boolean) {
+	return [
+		...(totp ? [UserAuthenticatorTypes.TOTP] : []),
+		...(passkey ? [UserAuthenticatorTypes.WEBAUTHN] : []),
+	];
 }

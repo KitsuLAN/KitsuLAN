@@ -155,6 +155,7 @@ message Account {
   bool totp_enabled = 6;
   // Свои «о себе» и местоимения (Р293).
   ProfileAbout about = 7;
+  bool passkey_mfa = 8;
 }
 
 // Вход, восстановление, профиль и устройства. Команды — по HTTP
@@ -173,9 +174,7 @@ service IdentityService {
   rpc ResetEmailPassword(ResetEmailPasswordRequest) returns (ResetEmailPasswordResponse);
   // Имя или подтверждённая почта и пароль. До сессии возможны проверка IP и второй фактор.
   rpc Login(LoginRequest) returns (LoginResponse);
-  // Второй шаг входа (Ш5.5а, Р153): билет из `Login` и код из приложения или
-  // свой код восстановления (П10). Тот же код второй раз не проходит; неверные
-  // подряд — нарастающая пауза, как у пароля (Р151). Без сессии.
+  // Р407. Билет из Login и один из способов: ключ, TOTP или одноразовый резервный код.
   rpc LoginSecondFactor(LoginSecondFactorRequest) returns (LoginSecondFactorResponse);
   // Вход по коду восстановления; код гасится. Без сессии.
   rpc RecoverWithCode(RecoverWithCodeRequest) returns (RecoverWithCodeResponse);
@@ -190,11 +189,11 @@ service IdentityService {
   }
   // Выдать новый набор кодов; старые гаснут.
   rpc RegenerateRecoveryCodes(RegenerateRecoveryCodesRequest) returns (RegenerateRecoveryCodesResponse);
-  // Включить вход с кодом из приложения (Ш5.5а, Р153): секрет создаёт клиент
-  // (П8), первый код подтверждает, что приложение его приняло. Выдаёт новые коды
-  // восстановления, старые гаснут (П9). Уже включён — ALREADY_EXISTS.
+  // Добавление способа заменяет резервные коды второго фактора. Коды восстановления остаются.
+  rpc SetPasskeySecondFactor(SetPasskeySecondFactorRequest) returns (SetPasskeySecondFactorResponse);
+  rpc RegenerateBackupCodes(RegenerateBackupCodesRequest) returns (RegenerateBackupCodesResponse);
   rpc EnableTotp(EnableTotpRequest) returns (EnableTotpResponse);
-  // Выключить: код из приложения или свой код восстановления (П10).
+  // Выключить текущим кодом из приложения.
   rpc DisableTotp(DisableTotpRequest) returns (DisableTotpResponse);
   // Подтверждение владения доменом для профиля, без права входа.
   // Р402. Секрет остаётся у начавшего вход клиента, код возвращается через браузер.
@@ -408,13 +407,15 @@ message SecondFactorChallenge {
   // Непрозрачный, подписан ядром: человек и устройство из `Login`.
   string ticket = 1;
   int64 expires_at_ms = 2;
+  bool totp = 3;
+  bool passkey = 4;
 }
 
 message LoginSecondFactorRequest {
   string ticket = 1;
-  // Шесть цифр из приложения или код восстановления; пробелы и дефисы
-  // не важны.
+  // Только TOTP или одноразовый резервный код второго фактора.
   string code = 2;
+  PasskeyAssertion passkey = 3;
 }
 
 message LoginSecondFactorResponse {
@@ -473,8 +474,29 @@ message EnableTotpRequest {
 }
 
 message EnableTotpResponse {
-  // Новые коды восстановления (П9); показываются один раз.
-  repeated string recovery_codes = 1;
+  reserved 1;
+  reserved "recovery_codes";
+  repeated string backup_codes = 2;
+}
+
+message SetPasskeySecondFactorRequest {
+  bool enabled = 1;
+  oneof confirmation {
+    string password = 2;
+    PasskeyAssertion passkey = 3;
+  }
+}
+message SetPasskeySecondFactorResponse {
+  repeated string backup_codes = 1;
+}
+message RegenerateBackupCodesRequest {
+  oneof confirmation {
+    string password = 1;
+    PasskeyAssertion passkey = 2;
+  }
+}
+message RegenerateBackupCodesResponse {
+  repeated string backup_codes = 1;
 }
 
 message DisableTotpRequest {
@@ -706,6 +728,8 @@ message GetWebPushResponse {
   bool subscribed = 2;
   bool preview = 3;
   bytes endpoint_digest = 4;
+  // Инстанс принимает регистрации UnifiedPush. Адреса служб не раскрываются.
+  bool unified_push_available = 5;
 }
 
 message SetWebPushRequest {
@@ -715,8 +739,14 @@ message SetWebPushRequest {
   bytes auth = 4;
   bytes application_server_key = 5;
   bool preview = 6;
+  // UnifiedPush: повторить тот же запрос с кодом из расшифрованного push.
+  // Без кода действующая подписка сохраняется до подтверждения.
+  bool unified_push = 7;
+  string challenge = 8;
 }
-message SetWebPushResponse {}
+message SetWebPushResponse {
+  bool confirmation_required = 1;
+}
 
 message ListDevicesRequest {}
 
@@ -889,7 +919,7 @@ message DeletePasskeyRequest {
 
 message DeletePasskeyResponse {}
 
-message GetPasskeyLoginOptionsRequest {}
+message GetPasskeyLoginOptionsRequest { string ticket = 1; }
 
 message GetPasskeyLoginOptionsResponse {
   PasskeyRequestOptions options = 1;
@@ -1071,12 +1101,15 @@ message FinishSsoLoginRequest {
   kitsulan.common.v1.ClientInfo client = 4;
   string email_code = 5;
   string totp = 6;
+  PasskeyAssertion passkey = 7;
 }
 message FinishSsoLoginResponse {
   User user = 1;
   Session session = 2;
   bool email_code_required = 3;
   bool totp_required = 4;
+  PasskeyRequestOptions passkey_options = 5;
+  bool backup_allowed = 6;
 }
 message ListSsoConnectionsRequest {}
 message ListSsoConnectionsResponse {

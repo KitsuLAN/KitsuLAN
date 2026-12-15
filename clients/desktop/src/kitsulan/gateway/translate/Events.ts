@@ -423,7 +423,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			const passkeys = dispatch('WEBAUTHN_CREDENTIALS_UPDATE', kind.value.passkeys.map(webAuthnCredential));
 			const self = context.user(context.selfId);
 			if (self === undefined) return [passkeys];
-			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled)), passkeys];
+			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled, kind.value.passkeyMfa)), passkeys];
 		}
 		case 'connectionsChanged':
 			return [dispatch('USER_CONNECTIONS_UPDATE', {connections: kind.value.connections.map(profileConnection)})];

@@ -8,7 +8,6 @@ import Messages from '@app/features/messaging/state/MessagingMessages';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
-import Users from '@app/features/user/state/Users';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import type {
 	HarvestDownloadUrlResponse,
@@ -82,7 +81,6 @@ interface HarvestRequestResponse {
 }
 
 interface WebAuthnTwoFactorResponse {
-	user: UserPrivate;
 	backup_codes: Array<BackupCode> | null;
 }
 
@@ -291,8 +289,8 @@ export async function setWebAuthnTwoFactor(enabled: boolean): Promise<Array<Back
 	const response = await http.put<WebAuthnTwoFactorResponse>(Endpoints.USER_MFA_WEBAUTHN_TWO_FACTOR, {
 		body: {enabled},
 	});
-	const {user, backup_codes: backupCodes} = response.body;
-	Users.handleUserUpdate(user);
+	// KitsuLAN: состояние приходит всем сессиям в AccountSecurityUpdated.
+	const {backup_codes: backupCodes} = response.body;
 	logger.debug('Passkey two-factor preference updated');
 	Sudo.clearToken();
 	return backupCodes ?? null;

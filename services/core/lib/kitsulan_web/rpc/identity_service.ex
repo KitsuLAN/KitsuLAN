@@ -29,6 +29,11 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       V1.RegenerateRecoveryCodesRequest,
       V1.RegenerateRecoveryCodesResponse
 
+  rpc "SetPasskeySecondFactor",
+      V1.SetPasskeySecondFactorRequest,
+      V1.SetPasskeySecondFactorResponse
+
+  rpc "RegenerateBackupCodes", V1.RegenerateBackupCodesRequest, V1.RegenerateBackupCodesResponse
   rpc "EnableTotp", V1.EnableTotpRequest, V1.EnableTotpResponse
   rpc "DisableTotp", V1.DisableTotpRequest, V1.DisableTotpResponse
   rpc "BeginSsoLogin", V1.BeginSsoLoginRequest, V1.BeginSsoLoginResponse, auth: :none
@@ -173,6 +178,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
            %V1.LoginResponse{
              second_factor: %V1.SecondFactorChallenge{
                ticket: challenge.ticket,
+               totp: challenge.totp,
+               passkey: challenge.passkey,
                expires_at_ms: Proto.to_ms(challenge.expires_at)
              }
            }}
@@ -186,9 +193,30 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def login_second_factor(%V1.LoginSecondFactorRequest{} = request, context) do
     with :ok <- Limits.check(:second_factor, context.remote_ip),
          {:ok, %{user: user, session: session}} <-
-           Identity.login_second_factor(request.ticket, request.code, context.remote_ip) do
+           Identity.login_second_factor(
+             request.ticket,
+             request.code,
+             context.remote_ip,
+             request.passkey && Proto.assertion(request.passkey)
+           ) do
       {:ok,
        %V1.LoginSecondFactorResponse{user: Proto.user(user), session: Proto.session(session)}}
+    end
+  end
+
+  def set_passkey_second_factor(r, ctx) do
+    with :ok <- passkey_limit(ctx),
+         :ok <- Identity.confirm(ctx.user.id, Proto.proof(r.confirmation)),
+         {:ok, codes} <- Identity.LoginFactors.set(ctx.user.id, r.enabled) do
+      {:ok, %V1.SetPasskeySecondFactorResponse{backup_codes: codes}}
+    end
+  end
+
+  def regenerate_backup_codes(r, ctx) do
+    with :ok <- Limits.check(:regenerate_codes, ctx.remote_ip, Integer.to_string(ctx.user.id)),
+         :ok <- Identity.confirm(ctx.user.id, Proto.proof(r.confirmation)),
+         {:ok, codes} <- Identity.LoginFactors.regenerate(ctx.user.id) do
+      {:ok, %V1.RegenerateBackupCodesResponse{backup_codes: codes}}
     end
   end
 
@@ -201,7 +229,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
              request.code,
              Proto.proof(request.confirmation)
            ) do
-      {:ok, %V1.EnableTotpResponse{recovery_codes: codes}}
+      {:ok, %V1.EnableTotpResponse{backup_codes: codes}}
     end
   end
 
@@ -248,6 +276,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
          linked_accounts: [],
          recovery_codes_left: account.recovery_codes_left,
          password_changed_at_ms: Proto.to_ms(account.password_changed_at),
+         passkey_mfa: Identity.LoginFactors.passkey?(context.user.id),
          totp_enabled: Enum.any?(account.credentials, &(&1.kind == :totp)),
          about: Proto.own_profile_about(account.user)
        }
@@ -309,11 +338,18 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     device = Proto.device_attrs(r.device_name, r.client, ctx.remote_ip)
 
     with :ok <- Limits.check(:sso_finish, ctx.remote_ip, Kitsulan.Secret.hash(r.secret)),
-         {:ok, result} <- Sso.finish(r, device) do
+         {:ok, result} <- Sso.finish(r, device, r.passkey && Proto.assertion(r.passkey)) do
       case result do
         %{session: session, user: user} ->
           {:ok,
            %V1.FinishSsoLoginResponse{session: Proto.session(session), user: Proto.user(user)}}
+
+        %{passkey_options: opts} = step when not is_nil(opts) ->
+          {:ok,
+           struct!(V1.FinishSsoLoginResponse, %{
+             step
+             | passkey_options: Proto.passkey_options(opts)
+           })}
 
         step ->
           {:ok, struct!(V1.FinishSsoLoginResponse, step)}
@@ -569,8 +605,20 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   end
 
   def set_web_push(r, ctx) do
-    with :ok <- Kitsulan.Push.set(ctx.device.id, r), do: {:ok, %V1.SetWebPushResponse{}}
+    with :ok <- push_limit(r, ctx) do
+      case Kitsulan.Push.set(ctx.device.id, r) do
+        :ok -> {:ok, %V1.SetWebPushResponse{}}
+        :confirmation_required -> {:ok, %V1.SetWebPushResponse{confirmation_required: true}}
+        error -> error
+      end
+    end
   end
+
+  defp push_limit(%{enabled: true, unified_push: true, challenge: ""}, ctx) do
+    Limits.check(:unified_push, ctx.remote_ip, Integer.to_string(ctx.user.id))
+  end
+
+  defp push_limit(_, _), do: :ok
 
   def list_devices(%V1.ListDevicesRequest{}, context) do
     devices = Identity.list_devices(context.user)
@@ -713,9 +761,10 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     end
   end
 
-  def get_passkey_login_options(%V1.GetPasskeyLoginOptionsRequest{}, context) do
+  def get_passkey_login_options(%V1.GetPasskeyLoginOptionsRequest{ticket: ticket}, context) do
     with :ok <- Limits.check(:passkey_login, context.remote_ip),
-         {:ok, options} <- Passkeys.login_options() do
+         {:ok, options} <-
+           if(ticket == "", do: Passkeys.login_options(), else: Identity.factor_options(ticket)) do
       {:ok, %V1.GetPasskeyLoginOptionsResponse{options: Proto.passkey_options(options)}}
     end
   end

@@ -26,6 +26,7 @@ const REGENERATE_BACKUP_CODES_DESCRIPTOR = msg({
 });
 
 interface BackupCodesRegenerateModalProps {
+	standalone?: boolean;
 	user: User;
 	challenge?: BackupCodesChallenge;
 }
@@ -48,7 +49,7 @@ async function regenerateBackupCodes(challenge?: BackupCodesChallenge): Promise<
 	return {backupCodes: await MfaCommands.getBackupCodes(true)};
 }
 
-export const BackupCodesRegenerateModal = observer(({user, challenge}: BackupCodesRegenerateModalProps) => {
+export const BackupCodesRegenerateModal = observer(({user, challenge, standalone}: BackupCodesRegenerateModalProps) => {
 	const {i18n} = useLingui();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const handleConfirm = async () => {
@@ -56,16 +57,16 @@ export const BackupCodesRegenerateModal = observer(({user, challenge}: BackupCod
 		try {
 			const result = await regenerateBackupCodes(challenge);
 			ModalCommands.pop();
-			ModalCommands.update('backup-codes', () =>
-				modal(() => (
+			const show = () => modal(() => (
 					<BackupCodesModal
 						backupCodes={result.backupCodes}
 						user={user}
 						challenge={result.challenge}
 						data-flx="auth.backup-codes-regenerate-modal.handle-confirm.backup-codes-modal"
 					/>
-				)),
-			);
+				));
+			if (standalone) ModalCommands.pushWithKey(show(), 'backup-codes');
+			else ModalCommands.update('backup-codes', show);
 			ToastCommands.createToast({
 				type: 'success',
 				children: i18n._(BACKUP_CODES_REGENERATED_DESCRIPTOR),

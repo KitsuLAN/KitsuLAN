@@ -26,6 +26,7 @@ defmodule Kitsulan.Push.Delivery do
 
   def drain do
     now = DateTime.utc_now()
+    Repo.delete_all(from c in "unified_push_challenges", where: c.expires <= ^now)
     Repo.delete_all(from j in "web_push_jobs", where: j.expires <= ^now)
 
     jobs =
@@ -83,39 +84,11 @@ defmodule Kitsulan.Push.Delivery do
          :ok <- Messages.authorize(j.guild || 0, j.uid, j.channel, [:view_channel, :read_history]),
          {:ok, preview} <- allowed(j),
          %{sealed: sealed, preview: opted} <- current(j),
-         cfg = Web.config(),
+         %{} = cfg <- Web.config(),
          <<client::binary-size(65), auth::binary-size(16), endpoint::binary>> <-
            Web.open(cfg, j.did, sealed),
-         origin when is_binary(origin) <- Web.origin(endpoint) do
-      body = Web.encrypt(client, auth, payload(msg, preview and opted))
-
-      headers = [
-        {"authorization", Web.authorization(cfg, origin)},
-        {"ttl", "60"},
-        {"content-encoding", "aes128gcm"},
-        {"content-type", "application/octet-stream"}
-      ]
-
-      options = [
-        url: endpoint,
-        method: :post,
-        headers: headers,
-        body: body,
-        redirect: false,
-        retry: false,
-        receive_timeout: 5000,
-        connect_options: [timeout: 3000],
-        decode_body: false
-      ]
-
-      case Req.request(
-             Keyword.merge(options, Application.get_env(:kitsulan, :web_push_http_options, []))
-           ) do
-        {:ok, %{status: status}} when status in [404, 410] -> :gone
-        {:ok, %{status: status}} when status in [408, 429] or status >= 500 -> :retry
-        {:ok, _} -> :done
-        _ -> :retry
-      end
+         origin when is_binary(origin) <- Web.delivery_origin(cfg, endpoint) do
+      Web.post(cfg, origin, endpoint, client, auth, payload(msg, preview and opted))
     else
       _ -> :skip
     end

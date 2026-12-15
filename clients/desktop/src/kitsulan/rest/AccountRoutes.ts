@@ -219,6 +219,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			account?.passwordChangedAtMs,
 			account?.totpEnabled,
 			account?.about,
+			account?.passkeyMfa,
 		);
 	}),
 
@@ -322,7 +323,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 
 	/**
 	 * Включить вход с кодом из приложения (Ш5.5а, П8, П9): секрет создал экран Fluxer, ядро проверяет его и
-	 * первый код; ответ — новые коды восстановления, Fluxer сразу их показывает.
+	 * первый код. Новые резервные коды второго фактора показываем один раз.
 	 */
 	route('POST', '/users/@me/mfa/totp/enable', async (request) => {
 		const confirm = confirmation(request);
@@ -338,7 +339,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 			.catch((error: unknown) => {
 				throw totpError(request, error);
 			});
-		return backupCodes(response.recoveryCodes);
+		return backupCodes(response.backupCodes);
 	}),
 
 	/**
@@ -354,7 +355,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		return {pending_deletion_at: isoFromMs(response.deletionAtMs)};
 	}),
 
-	/** Выключить — кодом из приложения или своим кодом восстановления (П10). */
+	/** Выключить — текущим кодом из приложения. */
 	route('POST', '/users/@me/mfa/totp/disable', async (request) => {
 		await request.api.identity
 			.disableTotp({code: text(request, 'code')}, {signal: request.signal})
@@ -364,20 +365,29 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		return undefined;
 	}),
 
-	/**
-	 * Резервные коды Fluxer — это коды восстановления ядра. Показать прежние нельзя: в ядре только их хеши;
-	 * новые — после пароля.
-	 */
+	route('PUT', '/users/@me/mfa/webauthn/two-factor', async (request) => {
+		const response = await request.api.identity
+			.setPasskeySecondFactor(
+				{enabled: bodyOf(request).enabled === true, confirmation: confirmation(request)},
+				{signal: request.signal},
+			)
+			.catch((error: unknown) => {
+				throw confirmationError(request, error);
+			});
+		return backupCodes(response.backupCodes);
+	}),
+
+	// Р407. Набор второго фактора нельзя прочитать повторно.
 	route('POST', '/users/@me/mfa/backup-codes', async (request) => {
 		if (bodyOf(request).regenerate !== true) {
-			throw invalidForm(request, 'regenerate', 'Коды восстановления показываются один раз — создайте новые');
+			throw invalidForm(request, 'regenerate', 'Резервные коды показываются один раз — создайте новые');
 		}
 		const response = await request.api.identity
-			.regenerateRecoveryCodes({confirmation: confirmation(request)}, {signal: request.signal})
+			.regenerateBackupCodes({confirmation: confirmation(request)}, {signal: request.signal})
 			.catch((error: unknown) => {
 				throw passwordError(request, error);
 			});
-		return backupCodes(response.recoveryCodes);
+		return backupCodes(response.backupCodes);
 	}),
 
 	route('GET', '/auth/sessions', async (request) => {

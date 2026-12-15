@@ -12,6 +12,7 @@ import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
 import type {User} from '@app/features/user/models/User';
 import type {BackupCode} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {msg} from '@lingui/core/macro';
+import {mailText} from '@app/kitsulan/auth/Email';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {CheckIcon, ClipboardIcon, DownloadIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
@@ -35,7 +36,10 @@ export const BackupCodesModal = observer(({backupCodes, user, challenge}: Backup
 			<Modal.Content data-flx="auth.backup-codes-modal.modal-content">
 				<Modal.ContentLayout data-flx="auth.backup-codes-modal.modal-content-layout">
 					<Modal.Description data-flx="auth.backup-codes-modal.description">
-						<Trans>Use these codes to sign in if you lose your authenticator app or passkey.</Trans>
+						{mailText(
+							'Каждый код заменяет второй фактор один раз. Для сброса пароля нужны отдельные коды восстановления.',
+							'Each code replaces the second factor once. Password resets use separate recovery codes.',
+						)}
 					</Modal.Description>
 					<Modal.Description data-flx="auth.backup-codes-modal.description--2">
 						<Trans>We recommend saving these codes now so that you don't get locked out of your account.</Trans>
@@ -75,7 +79,7 @@ export const BackupCodesModal = observer(({backupCodes, user, challenge}: Backup
 							onClick={() => {
 								downloadTextFile(
 									backupCodes.map(({code}) => code).join('\n'),
-									`fluxer_${user.email ?? user.username}_backup_codes.txt`,
+									`kitsulan_${user.username}_backup_codes.txt`,
 								);
 							}}
 							data-flx="auth.backup-codes-modal.button.click"

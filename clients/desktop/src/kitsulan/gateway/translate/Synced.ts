@@ -94,7 +94,7 @@ export function readyPayload(synced: Synced, deviceLocale: string): ReadyPayload
 	}
 	return {
 		session_id: sessionIdOf(synced),
-		user: selfUser(self, 0n, synced.totpEnabled, synced.about),
+		user: selfUser(self, 0n, synced.totpEnabled, synced.about, synced.passkeyMfa),
 		guilds,
 		pinned_dms: synced.pinnedDirectIds.map(id),
 		private_channels: synced.directChannels.map((channel) =>

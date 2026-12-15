@@ -20,7 +20,7 @@ defmodule Kitsulan.Identity.Passkeys do
   require Logger
 
   alias Kitsulan.{Error, Identity, Instance, Repo, Secret, Snowflake}
-  alias Kitsulan.Identity.{Credential, User}
+  alias Kitsulan.Identity.{Credential, LoginFactors, User}
 
   @ttl_s 300
   @purposes %{registration: 1, login: 2, confirm: 3}
@@ -143,12 +143,45 @@ defmodule Kitsulan.Identity.Passkeys do
   @doc "Удалить свой ключ; подтверждение проверяет вызывающий. Чужой или нет — NOT_FOUND."
   @spec delete(User.t(), non_neg_integer()) :: :ok | {:error, Error.t()}
   def delete(%User{id: user_id}, credential_id) do
-    case Repo.delete_all(
-           from c in Credential,
-             where: c.id == ^credential_id and c.user_id == ^user_id and c.kind == :passkey
-         ) do
-      {1, _} -> :ok
-      {0, _} -> {:error, not_found()}
+    case Repo.transaction(fn ->
+           required = LoginFactors.lock(user_id)
+
+           {count, _} =
+             Repo.delete_all(
+               from c in Credential,
+                 where: c.id == ^credential_id and c.user_id == ^user_id and c.kind == :passkey
+             )
+
+           if count == 0, do: Repo.rollback(not_found())
+           if required and passkey_ids(user_id) == [], do: LoginFactors.remove_passkey(user_id)
+           :ok
+         end) do
+      {:ok, :ok} -> :ok
+      error -> error
+    end
+  end
+
+  # В отличие от самостоятельного входа вызов привязан к пользователю и первому шагу.
+  def factor_options(uid, binding) do
+    with {:ok, cfg} <- enabled(),
+         true <- LoginFactors.passkey?(uid),
+         [_ | _] = ids <- passkey_ids(uid) do
+      {:ok, request_options(cfg, issue(:login, uid, binding), ids)}
+    else
+      _ -> {:error, refused()}
+    end
+  end
+
+  def verify_factor(uid, assertion, binding) do
+    with {:ok, cfg} <- enabled(),
+         :ok <- redeem(assertion.challenge, :login, uid, binding),
+         %Credential{user_id: ^uid, can_login: true} = key <-
+           by_passkey_id(assertion.credential_id),
+         :ok <- same_user_handle(key, assertion.user_handle),
+         :ok <- verify(cfg, :login, assertion, key) do
+      :ok
+    else
+      _ -> {:error, refused()}
     end
   end
 
@@ -281,12 +314,13 @@ defmodule Kitsulan.Identity.Passkeys do
     do: %{challenge: challenge, rp_id: config.rp_id, timeout_ms: @ttl_s * 1000, allow: allow}
 
   # Вызов: хеш, назначение, человек — в базе; сами байты — клиенту.
-  defp issue(purpose, user_id) do
+  defp issue(purpose, user_id, binding \\ nil) do
     bytes = :crypto.strong_rand_bytes(32)
 
     Repo.insert_all("passkey_challenges", [
       %{
         challenge_hash: Secret.hash(bytes),
+        login_binding: binding,
         purpose: Map.fetch!(@purposes, purpose),
         user_id: user_id,
         expires_at: DateTime.add(DateTime.utc_now(), @ttl_s, :second)
@@ -297,7 +331,7 @@ defmodule Kitsulan.Identity.Passkeys do
   end
 
   # Вызов годится один раз: строка гаснет при первом ответе, верен он или нет.
-  defp redeem(bytes, purpose, user_id) do
+  defp redeem(bytes, purpose, user_id, binding \\ nil) do
     query =
       from c in "passkey_challenges",
         where:
@@ -308,6 +342,11 @@ defmodule Kitsulan.Identity.Passkeys do
       if user_id,
         do: where(query, [c], c.user_id == ^user_id),
         else: where(query, [c], is_nil(c.user_id))
+
+    query =
+      if binding,
+        do: where(query, [c], c.login_binding == ^binding),
+        else: where(query, [c], is_nil(c.login_binding))
 
     case Repo.delete_all(query) do
       {1, _} ->

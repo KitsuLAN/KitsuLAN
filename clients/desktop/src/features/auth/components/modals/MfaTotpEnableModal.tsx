@@ -23,6 +23,7 @@ import {QRCodeCanvas} from '@app/features/ui/components/QRCodeCanvas';
 import {isMobileExperienceEnabled} from '@app/features/ui/utils/MobileExperience';
 import type {User} from '@app/features/user/models/User';
 import {msg} from '@lingui/core/macro';
+import {mailText} from '@app/kitsulan/auth/Email';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {ClipboardIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
@@ -127,7 +128,11 @@ export const MfaTotpEnableModal = observer(({user}: MfaTotpEnableModalProps) => 
 									className={styles.setupDescription}
 									data-flx="auth.mfa-totp-enable-modal.description"
 								>
-									{setupDescription}
+									{setupDescription}{' '}
+									{mailText(
+										'После включения прежние резервные коды входа перестанут действовать. Сохраните новый набор.',
+										'Enabling this method replaces your previous backup codes. Save the new set.',
+									)}
 								</Modal.Description>
 								<div className={styles.secretBlock} data-flx="auth.mfa-totp-enable-modal.secret-block">
 									<span className={styles.secretLabel} data-flx="auth.mfa-totp-enable-modal.secret-label">

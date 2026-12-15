@@ -103,6 +103,7 @@ defmodule KitsulanWeb.Gateway.Wire do
            instance_version: home.version,
            home: home.page,
            totp_enabled: account.security.totp_enabled,
+           passkey_mfa: account.security.passkey_mfa,
            passkeys: Enum.map(account.security.passkeys, &Proto.credential/1),
            # Свои «о себе» и местоимения (Р293).
            about: Proto.own_profile_about(user),
@@ -501,6 +502,7 @@ defmodule KitsulanWeb.Gateway.Wire do
     {:account_security_updated,
      %GW.AccountSecurityUpdated{
        totp_enabled: security.totp_enabled,
+       passkey_mfa: security.passkey_mfa,
        passkeys: Enum.map(security.passkeys, &Proto.credential/1)
      }}
   end
