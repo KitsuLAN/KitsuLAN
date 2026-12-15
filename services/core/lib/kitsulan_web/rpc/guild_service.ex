@@ -817,15 +817,29 @@ defmodule KitsulanWeb.Rpc.GuildService do
 
   # --- Подписки на новостные каналы (Р359) ---
 
-  def list_incoming_webhooks(r, ctx) do
-    with {:ok, items, _} <- Kitsulan.Webhooks.manage(ctx.user.id, r.channel_id, :list),
-         do: {:ok, %V1.ListIncomingWebhooksResponse{webhooks: Enum.map(items, &incoming/1)}}
+  def list_incoming_webhooks(%{guild_id: id, channel_id: 0}, ctx) when id > 0 do
+    with {:ok, items} <- Guilds.list_incoming_webhooks(id, ctx.user.id),
+         do:
+           {:ok,
+            %V1.ListIncomingWebhooksResponse{
+              webhooks: Enum.map(items, &incoming(&1, &1.channel_id))
+            }}
   end
+
+  def list_incoming_webhooks(%{guild_id: 0, channel_id: id} = r, ctx) when id > 0 do
+    with {:ok, items, _} <- Kitsulan.Webhooks.manage(ctx.user.id, r.channel_id, :list),
+         do: {:ok, %V1.ListIncomingWebhooksResponse{webhooks: Enum.map(items, &incoming(&1, id))}}
+  end
+
+  def list_incoming_webhooks(_, _),
+    do: {:error, Error.invalid("channel_id", "Укажите канал или сообщество")}
 
   def create_incoming_webhook(r, ctx) do
     with {:ok, item, token} <-
            Kitsulan.Webhooks.manage(ctx.user.id, r.channel_id, :create, 0, r.name),
-         do: {:ok, %V1.CreateIncomingWebhookResponse{webhook: incoming(item), token: token}}
+         do:
+           {:ok,
+            %V1.CreateIncomingWebhookResponse{webhook: incoming(item, r.channel_id), token: token}}
   end
 
   def rename_incoming_webhook(r, ctx) do
@@ -845,7 +859,8 @@ defmodule KitsulanWeb.Rpc.GuildService do
          do: {:ok, %V1.DeleteIncomingWebhookResponse{}}
   end
 
-  defp incoming(h), do: %V1.IncomingWebhook{webhook_id: h.id, name: h.name}
+  defp incoming(h, channel),
+    do: %V1.IncomingWebhook{webhook_id: h.id, name: h.name, channel_id: channel}
 
   def follow_channel(%V1.FollowChannelRequest{} = r, ctx) do
     with {:ok, follow} <- News.follow(ctx.user.id, r.channel_id, r.target_channel_id) do

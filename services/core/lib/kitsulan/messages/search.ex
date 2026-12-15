@@ -82,6 +82,19 @@ defmodule Kitsulan.Messages.Search do
          exclude_embed_sites)a
 
     cond do
+      Enum.any?([request.author_types, request.exclude_author_types], fn types ->
+        length(types) > @max_list or
+            Enum.any?(
+              types,
+              &(&1 not in [
+                  :SEARCH_AUTHOR_TYPE_USER,
+                  :SEARCH_AUTHOR_TYPE_BOT,
+                  :SEARCH_AUTHOR_TYPE_WEBHOOK
+                ])
+            )
+      end) ->
+        {:error, Error.invalid("author_types", "Недопустимый список типов автора")}
+
       String.length(request.text) > @max_text ->
         {:error, Error.invalid("text", "не длиннее #{@max_text} символов")}
 
@@ -178,6 +191,13 @@ defmodule Kitsulan.Messages.Search do
     |> where(^phrases(r.phrases))
     |> where(^index_only(terms, r.phrases))
     |> where(^ids(:author_id, r.author_ids, r.exclude_author_ids))
+    |> where(
+      ^all_of(
+        Enum.map(r.author_types, &author_type/1),
+        Enum.map(r.exclude_author_types, &author_type/1),
+        :any
+      )
+    )
     |> where(^mentions(channel_ids, r.mention_user_ids, r.exclude_mention_user_ids))
     |> where(^everyone(r.mention_everyone))
     |> where(^pinned(r.pinned))
@@ -287,6 +307,15 @@ defmodule Kitsulan.Messages.Search do
 
   defp index_only(_terms, _phrases), do: dynamic(true)
 
+  # Вебхук и новостная подписка имеют отдельную метку в снимке сообщения.
+  # Флаг bot у их визуального автора нужен только клиенту.
+  defp author_type(:SEARCH_AUTHOR_TYPE_WEBHOOK),
+    do: dynamic([m], not is_nil(m.webhook) or not is_nil(m.crosspost))
+
+  defp author_type(:SEARCH_AUTHOR_TYPE_USER), do: dynamic([m], not is_nil(m.author_id))
+  # Отдельные аккаунты ботов появятся в 5.2.
+  defp author_type(:SEARCH_AUTHOR_TYPE_BOT), do: dynamic(false)
+
   defp ids(_field, [], []), do: dynamic(true)
 
   defp ids(field, include, exclude) do
@@ -294,7 +323,9 @@ defmodule Kitsulan.Messages.Search do
       if include == [], do: dynamic(true), else: dynamic([m], field(m, ^field) in ^include)
 
     exclude =
-      if exclude == [], do: dynamic(true), else: dynamic([m], field(m, ^field) not in ^exclude)
+      if exclude == [],
+        do: dynamic(true),
+        else: dynamic([m], is_nil(field(m, ^field)) or field(m, ^field) not in ^exclude)
 
     dynamic(^include and ^exclude)
   end

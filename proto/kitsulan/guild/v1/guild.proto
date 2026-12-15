@@ -1805,9 +1805,12 @@ message LeaveGuildResponse {
 message IncomingWebhook {
   fixed64 webhook_id = 1;
   string name = 2;
+  fixed64 channel_id = 3;
 }
 message ListIncomingWebhooksRequest {
+  // Укажите ровно одну область. В сообществе возвращаются только доступные для управления каналы.
   fixed64 channel_id = 1;
+  fixed64 guild_id = 2;
 }
 message ListIncomingWebhooksResponse {
   repeated IncomingWebhook webhooks = 1;

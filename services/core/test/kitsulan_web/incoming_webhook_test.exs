@@ -291,6 +291,81 @@ defmodule KitsulanWeb.IncomingWebhookTest do
            )
   end
 
+  test "общий список учитывает право сообщества, видимость и запреты канала", ctx do
+    alias Kitsulan.Guilds.Permissions
+    %{webhook: visible} = create(ctx)
+    %{webhook: hidden} = create(%{ctx | public: ctx.secret})
+    request = %G.ListIncomingWebhooksRequest{guild_id: ctx.guild_id}
+    list = fn token -> rpc(%{ctx | owner: token}, "ListIncomingWebhooks", request) end
+    assert {:ok, %{webhooks: all}} = list.(ctx.owner)
+    assert MapSet.new(all) == MapSet.new([visible, hidden])
+    assert visible.channel_id == ctx.public
+    assert {:error, "permission_denied", _, _} = list.(ctx.user)
+
+    assert {:error, "invalid_argument", _, _} =
+             rpc(ctx, "ListIncomingWebhooks", %{request | channel_id: ctx.public})
+
+    assert {:ok, _} =
+             rpc(ctx, "UpdateRole", %G.UpdateRoleRequest{
+               guild_id: ctx.guild_id,
+               role_id: ctx.guild_id,
+               permissions:
+                 Bitwise.bor(Permissions.default_everyone(), Permissions.mask([:manage_webhooks]))
+             })
+
+    assert {:ok, %{webhooks: [^visible]}} = list.(ctx.user)
+
+    assert {:ok, _} =
+             rpc(ctx, "SetPermissionOverwrite", %G.SetPermissionOverwriteRequest{
+               guild_id: ctx.guild_id,
+               channel_id: ctx.public,
+               overwrite: %G.PermissionOverwrite{
+                 target: :OVERWRITE_TARGET_ROLE,
+                 target_id: ctx.guild_id,
+                 deny: Permissions.mask([:manage_webhooks])
+               }
+             })
+
+    assert {:ok, %{webhooks: []}} = list.(ctx.user)
+  end
+
+  test "поиск различает вебхук и человека после отзыва, исключения и недоступный канал", ctx do
+    %{token: token, webhook: hook} = create(ctx)
+    %{token: hidden} = create(%{ctx | public: ctx.secret})
+    say(ctx.conn, ctx.owner, ctx.public, "Lobby user")
+    assert send_hook(token, %{content: "Lobby webhook"}).status == 204
+    assert send_hook(hidden, %{content: "Lobby secret"}).status == 204
+
+    assert {:ok, _} =
+             rpc(ctx, "DeleteIncomingWebhook", %G.DeleteIncomingWebhookRequest{
+               channel_id: ctx.public,
+               webhook_id: hook.webhook_id
+             })
+
+    find = fn opts ->
+      r =
+        struct(%M.SearchMessagesRequest{scope: :SEARCH_SCOPE_GUILD, guild_id: ctx.guild_id}, opts)
+
+      {:ok, result} =
+        call(ctx.conn, "kitsulan.message.v1.MessageService", "SearchMessages", r, token: ctx.user)
+
+      assert result.total == length(result.messages)
+      Enum.sort(Enum.map(result.messages, & &1.content))
+    end
+
+    human = :SEARCH_AUTHOR_TYPE_USER
+    bot = :SEARCH_AUTHOR_TYPE_BOT
+    webhook = :SEARCH_AUTHOR_TYPE_WEBHOOK
+    assert find.(author_types: [webhook], text: "Lobby") == ["Lobby webhook"]
+    assert find.(author_types: [human]) == ["Lobby user"]
+    assert find.(author_types: [bot]) == []
+    assert find.(author_types: [bot, webhook, human]) == ["Lobby user", "Lobby webhook"]
+    assert find.(exclude_author_types: [webhook]) == ["Lobby user"]
+    assert find.(exclude_author_types: [human]) == ["Lobby webhook"]
+    assert find.(author_types: [webhook], exclude_author_types: [webhook]) == []
+    assert find.(exclude_author_ids: [ctx.owner_id]) == ["Lobby webhook"]
+  end
+
   defp history(ctx, channel) do
     {:ok, resp} =
       call(

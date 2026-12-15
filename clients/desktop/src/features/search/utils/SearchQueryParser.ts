@@ -725,7 +725,8 @@ export function parseQuery(query: string, hints?: SearchHints, ctx?: ParseContex
 				for (const value of values) {
 					const normalized = value.toLowerCase();
 					if (isAuthorFilter(normalized)) {
-						params.authorType = add(params.authorType, normalized);
+						const destination = isExcludeKey ? 'excludeAuthorType' : 'authorType';
+						params[destination] = add(params[destination], normalized);
 					}
 				}
 				break;

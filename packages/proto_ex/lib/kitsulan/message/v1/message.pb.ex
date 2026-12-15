@@ -79,6 +79,19 @@ defmodule Kitsulan.Message.V1.SearchSort do
   field :SEARCH_SORT_RELEVANCE, 1
 end
 
+defmodule Kitsulan.Message.V1.SearchAuthorType do
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.message.v1.SearchAuthorType",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :SEARCH_AUTHOR_TYPE_UNSPECIFIED, 0
+  field :SEARCH_AUTHOR_TYPE_USER, 1
+  field :SEARCH_AUTHOR_TYPE_BOT, 2
+  field :SEARCH_AUTHOR_TYPE_WEBHOOK, 3
+end
+
 defmodule Kitsulan.Message.V1.Attachment do
   @moduledoc """
   Вложение — блоб в Kitsunebi (docs/contracts/kitsunebi_passport.md).
@@ -1306,6 +1319,18 @@ defmodule Kitsulan.Message.V1.SearchMessagesRequest do
 
   field :embed_sites, 30, repeated: true, type: :string, json_name: "embedSites"
   field :exclude_embed_sites, 31, repeated: true, type: :string, json_name: "excludeEmbedSites"
+
+  field :author_types, 32,
+    repeated: true,
+    type: Kitsulan.Message.V1.SearchAuthorType,
+    json_name: "authorTypes",
+    enum: true
+
+  field :exclude_author_types, 33,
+    repeated: true,
+    type: Kitsulan.Message.V1.SearchAuthorType,
+    json_name: "excludeAuthorTypes",
+    enum: true
 end
 
 defmodule Kitsulan.Message.V1.SearchMessagesResponse do

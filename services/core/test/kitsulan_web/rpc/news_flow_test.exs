@@ -421,6 +421,28 @@ defmodule KitsulanWeb.Rpc.NewsFlowTest do
 
     assert [copy] = copies(conn, ctx)
     assert copy.author_id == 0
+
+    request = %M.SearchMessagesRequest{
+      channel_ids: [ctx.feed],
+      author_types: [:SEARCH_AUTHOR_TYPE_WEBHOOK]
+    }
+
+    assert {:ok, %{messages: [result]}} =
+             call(conn, @messages, "SearchMessages", request, token: ctx.owner)
+
+    assert result.message_id == copy.message_id
+
+    # Подписку оформил владелец, только её публикации приходят от вебхука.
+    assert {:ok, %{messages: [%{kind: :MESSAGE_KIND_CHANNEL_FOLLOW} = notice]}} =
+             call(
+               conn,
+               @messages,
+               "SearchMessages",
+               %{request | author_types: [:SEARCH_AUTHOR_TYPE_USER]},
+               token: ctx.owner
+             )
+
+    assert notice.author_id == ctx.owner_id
     assert copy.content == "Внимание @Модераторы и <@#{ctx.reader_id}>!"
 
     assert {copy.mention_user_ids, copy.mention_role_ids, copy.mention_everyone} ==

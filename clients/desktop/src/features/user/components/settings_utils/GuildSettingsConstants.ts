@@ -247,7 +247,7 @@ const KITSULAN_HIDDEN_TABS: ReadonlySet<GuildSettingsTabType> = new Set(
 			['audit_log', KitsulanCapabilities.auditLog],
 			['emoji', KitsulanCapabilities.customEmoji],
 			['stickers', KitsulanCapabilities.stickers],
-			['webhooks', KitsulanCapabilities.webhooks],
+			['webhooks', KitsulanCapabilities.incomingWebhooks || KitsulanCapabilities.webhooks],
 		] as const
 	)
 		.filter(([, enabled]) => !enabled)

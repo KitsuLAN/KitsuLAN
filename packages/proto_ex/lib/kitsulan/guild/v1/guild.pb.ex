@@ -2243,6 +2243,7 @@ defmodule Kitsulan.Guild.V1.IncomingWebhook do
 
   field :webhook_id, 1, type: :fixed64, json_name: "webhookId"
   field :name, 2, type: :string
+  field :channel_id, 3, type: :fixed64, json_name: "channelId"
 end
 
 defmodule Kitsulan.Guild.V1.ListIncomingWebhooksRequest do
@@ -2252,6 +2253,7 @@ defmodule Kitsulan.Guild.V1.ListIncomingWebhooksRequest do
     syntax: :proto3
 
   field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :guild_id, 2, type: :fixed64, json_name: "guildId"
 end
 
 defmodule Kitsulan.Guild.V1.ListIncomingWebhooksResponse do

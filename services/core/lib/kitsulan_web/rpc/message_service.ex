@@ -723,6 +723,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
       exclude_channel_ids: r.exclude_channel_ids,
       text: r.text,
       phrases: r.phrases,
+      author_types: r.author_types,
+      exclude_author_types: r.exclude_author_types,
       author_ids: r.author_ids,
       exclude_author_ids: r.exclude_author_ids,
       mention_user_ids: r.mention_user_ids,

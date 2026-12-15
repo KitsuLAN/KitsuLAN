@@ -9,6 +9,7 @@ import {snowflake} from '@app/kitsulan/rest/Convert';
 import {type BridgeRequest, type Route, requireGateway, route} from '@app/kitsulan/rest/RestBridge';
 import {
 	EmbedKind,
+	SearchAuthorType,
 	SearchHas,
 	type SearchMessagesRequest,
 	SearchScope,
@@ -107,18 +108,13 @@ function scopeOf(request: BridgeRequest, body: Body): Scope {
 	}
 }
 
-/**
- * Автор у KitsuLAN всегда человек: `author-type:bot` или `webhook` без `user` не находит ничего,
- * исключённый `user` — тоже.
- */
-function checkAuthorTypes(request: BridgeRequest, body: Body): void {
-	const include = strings(request, body, 'author_type');
-	if (include.length > 0 && !include.includes('user')) throw new NothingMatches();
-	if (strings(request, body, 'exclude_author_type').includes('user')) throw new NothingMatches();
-}
+const AUTHOR_TYPES: Readonly<Record<string, SearchAuthorType>> = {
+	user: SearchAuthorType.USER,
+	bot: SearchAuthorType.BOT,
+	webhook: SearchAuthorType.WEBHOOK,
+};
 
 function searchRequest(request: BridgeRequest, body: Body, page: number, limit: number) {
-	checkAuthorTypes(request, body);
 	const content = typeof body.content === 'string' ? [body.content] : [];
 	return {
 		...scopeOf(request, body),
@@ -126,6 +122,8 @@ function searchRequest(request: BridgeRequest, body: Body, page: number, limit: 
 		// `content` и `any:` (`contents`) у Fluxer — все слова сразу, как у ядра.
 		text: [...content, ...strings(request, body, 'contents')].join(' '),
 		phrases: strings(request, body, 'exact_phrases'),
+		authorTypes: mapped(strings(request, body, 'author_type'), AUTHOR_TYPES, false),
+		excludeAuthorTypes: excluded(strings(request, body, 'exclude_author_type'), AUTHOR_TYPES),
 		authorIds: snowflakes(request, body, 'author_id'),
 		excludeAuthorIds: snowflakes(request, body, 'exclude_author_id'),
 		mentionUserIds: snowflakes(request, body, 'mentions'),
