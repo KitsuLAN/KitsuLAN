@@ -260,7 +260,7 @@ function buildRoomEventDependencies(facade: {
 				voiceEngineV2AppConnectionHostAdapter.createGuardedHandler(guardedAttemptId, handler),
 			isDisconnecting: () => voiceEngineV2AppConnectionHostAdapter.disconnecting,
 			isUserMovePending: () => facade.isUserMovePending(),
-			markConnected: () => voiceEngineV2AppConnectionHostAdapter.markConnected(),
+			markConnected: (room, attemptId) => voiceEngineV2AppConnectionHostAdapter.markConnected(room, attemptId),
 			markDisconnected: (reason) => {
 				if (reason === 'server') VoiceSessionRestore.clearSnapshot();
 				voiceEngineV2AppConnectionHostAdapter.markDisconnected(reason);

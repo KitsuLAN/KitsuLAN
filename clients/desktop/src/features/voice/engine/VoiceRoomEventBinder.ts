@@ -58,7 +58,7 @@ export interface RoomEventDependencies {
 		createGuardedHandler: GuardedRoomEventHandler;
 		isDisconnecting: () => boolean;
 		isUserMovePending: () => boolean;
-		markConnected: () => void;
+		markConnected: (room: Room, attemptId: number) => void;
 		markDisconnected: (reason: 'error' | 'server') => void;
 		markReconnecting: () => void;
 		markReconnected: () => void;
@@ -330,7 +330,7 @@ export function bindRoomEvents(
 			observeExistingRemoteScreenSharePublications();
 			bindScreenShareNegotiation();
 			dependencies.permissions.applyDeafen(room, getEffectiveAudioState().effectiveDeaf);
-			dependencies.connection.markConnected();
+			dependencies.connection.markConnected(room, attemptId);
 			// KitsuLAN: на iPhone — сессия разговора на время голоса (`MobileVoiceAudio`).
 			enterVoiceAudioSession();
 			await callbacks.onConnected();

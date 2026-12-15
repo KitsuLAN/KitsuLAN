@@ -591,7 +591,7 @@ class VoiceEngineV2AppConnectionHostAdapter extends Store {
 					this.disconnectPreviousRoom(previousRoom, shouldStopPreviousRoomTracks);
 					logger.debug('LiveKit connection succeeded');
 					const connectionState = this.connectionState;
-					const connectedEventAlreadyApplied = connectionState.connected && connectionState.room == null;
+					const connectedEventAlreadyApplied = connectionState.connected && connectionState.room === room;
 					if (
 						!this.isLatestConnectionAttempt(attemptId) ||
 						connectionState.guildId !== guildId ||
@@ -608,6 +608,7 @@ class VoiceEngineV2AppConnectionHostAdapter extends Store {
 						}
 						return;
 					}
+					if (connectedEventAlreadyApplied) return;
 					logger.debug('Initializing voice connection');
 					this.update(() => {
 						this.transitionConnection({type: 'connection.roomReady', room, attemptId});
@@ -905,11 +906,16 @@ class VoiceEngineV2AppConnectionHostAdapter extends Store {
 		this.clearHotSwapQueue();
 	}
 
-	markConnected(): void {
+	markConnected(room: Room, attemptId: number): void {
 		assert.ok(this.connectionSnapshot !== null, 'markConnected pre-condition: connection snapshot present');
 		const {guildId, channelId} = this.connectionState;
 		assertNonEmptyString(channelId, 'markConnected pre-condition: channelId present');
 		this.update(() => {
+			// LiveKit посылает Connected до завершения connect(). Восстановлению камеры
+			// после смены узла уже нужна новая комната (Р419).
+			if (!this.connectionState.room) {
+				this.transitionConnection({type: 'connection.roomReady', room, attemptId});
+			}
 			this.transitionConnection({type: 'connection.connected'});
 		});
 		this.reconnect.setLastConnectedChannel(guildId, channelId);
