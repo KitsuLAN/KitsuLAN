@@ -140,6 +140,12 @@ export function OAuthControls({id}: {id: bigint}) {
 
 export function AuthorizedApplicationsTab() {
 	const [items, setItems] = useState<OauthGrant[]>([]);
+	const applications = new Map<bigint, {name: string; grants: OauthGrant[]}>();
+	for (const grant of items) {
+		const app = applications.get(grant.applicationId);
+		if (app) app.grants.push(grant);
+		else applications.set(grant.applicationId, {name: grant.name, grants: [grant]});
+	}
 	const [busy, setBusy] = useState(true);
 	const [error, setError] = useState('');
 	async function load(id?: bigint) {
@@ -170,24 +176,30 @@ export function AuthorizedApplicationsTab() {
 			{!busy && !error && !items.length && (
 				<p>{t('Доступ не выдан ни одному приложению.', 'No applications have access.')}</p>
 			)}
-			{items.map((g) => (
-				<article key={g.applicationId + '-' + g.scope} className={styles.card}>
-					<strong dir="auto">{g.name}</strong>
-					<code>ID {g.applicationId.toString()}</code>
-					<p>
-						{g.scope
-							.split(' ')
-							.map((s) =>
-								s === 'identify' ? t('Публичный профиль', 'Public profile') : t('Список сообществ', 'Community list'),
-							)
-							.join(' · ')}
-					</p>
-					<p>
-						{t('До ', 'Until ')}
-						{new Date(Number(g.expiresAt) * 1000).toLocaleString()}
-					</p>
+			{Array.from(applications, ([id, app]) => (
+				<article key={id.toString()} className={styles.card}>
+					<strong dir="auto">{app.name}</strong>
+					<code>ID {id.toString()}</code>
+					{app.grants.map((g) => (
+						<div key={g.scope}>
+							<p>
+								{g.scope
+									.split(' ')
+									.map((s) =>
+										s === 'identify'
+											? t('Публичный профиль', 'Public profile')
+											: t('Список сообществ', 'Community list'),
+									)
+									.join(' · ')}
+							</p>
+							<p>
+								{t('До ', 'Until ')}
+								{new Date(Number(g.expiresAt) * 1000).toLocaleString()}
+							</p>
+						</div>
+					))}
 					<div className={styles.actions}>
-						<Button small disabled={busy} onClick={() => load(g.applicationId)}>
+						<Button small disabled={busy} onClick={() => load(id)}>
 							{t('Отозвать доступ', 'Revoke access')}
 						</Button>
 					</div>
