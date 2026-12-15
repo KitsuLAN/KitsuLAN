@@ -23,7 +23,7 @@ import {useWebhookUpdates} from '@app/features/webhook/hooks/useWebhookUpdates';
 import type {Webhook} from '@app/features/webhook/models/Webhook';
 import Webhooks from '@app/features/webhook/state/Webhooks';
 import {generateWebhookName} from '@app/features/webhook/utils/WebhookUtils';
-import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {CHANNEL_FOLLOW_TARGET_TYPES, ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {WEBHOOK_CHANNEL_TYPES} from '@fluxer/constants/src/ThreadConstants';
 import {IncomingWebhooks} from '@app/kitsulan/news/IncomingWebhooks';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
@@ -81,11 +81,12 @@ const ChannelWebhooksTab: React.FC<{channelId: string}> = observer(({channelId})
 		}
 	}, [guildId, channelId]);
 	useEffect(() => {
-		if (!guildId || !canManageWebhooks) return;
+		if (!guildId || !canManageWebhooks || !channel) return;
+		if (!KitsulanCapabilities.webhooks && !CHANNEL_FOLLOW_TARGET_TYPES.has(channel.type)) return;
 		if (fetchStatus === 'idle') {
 			void refreshWebhooks();
 		}
-	}, [fetchStatus, guildId, channelId, canManageWebhooks, refreshWebhooks]);
+	}, [fetchStatus, guildId, channelId, channel, canManageWebhooks, refreshWebhooks]);
 	const {handleUpdate, formVersion} = useWebhookUpdates({
 		tabId: CHANNEL_WEBHOOKS_TAB_ID,
 		canManage: canManageWebhooks,
@@ -196,7 +197,8 @@ const ChannelWebhooksTab: React.FC<{channelId: string}> = observer(({channelId})
 					))}
 				</div>
 			)}
-			{fetchStatus === 'success' && !KitsulanCapabilities.webhooks && followerWebhooks.length === 0 && (
+			{fetchStatus === 'success' && !KitsulanCapabilities.webhooks &&
+				CHANNEL_FOLLOW_TARGET_TYPES.has(channel.type) && followerWebhooks.length === 0 && (
 				<StatusSlate
 					Icon={RobotIcon}
 					title={<Trans comment="Empty state of the channel webhooks tab (KitsuLAN): the channel follows no announcement channels.">No followed channels</Trans>}

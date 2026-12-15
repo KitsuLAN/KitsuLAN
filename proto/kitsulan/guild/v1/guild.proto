@@ -864,6 +864,9 @@ message AuditOptions {
   bool temporary = 13;
   // Ветка приватная: запись видят её участники и модераторы веток.
   bool private_thread = 14;
+  // Отличает входящий вебхук от подписки на новости. Секрет в журнал не передаётся.
+  bool incoming_webhook = 15;
+  bool webhook_url_rotated = 16;
 }
 
 message ExplainPermissionsRequest {

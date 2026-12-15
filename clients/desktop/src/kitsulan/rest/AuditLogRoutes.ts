@@ -203,7 +203,10 @@ function options(entry: AuditEntry): Record<string, string | number | boolean> {
 	if (source.deleteMessageS > 0) result.delete_message_seconds = source.deleteMessageS;
 	if (source.messageId !== 0n) result.message_id = id(source.messageId);
 	if (source.roleName !== '') result.role_name = source.roleName;
-	if (OVERWRITE_ACTIONS.has(entry.action)) {
+	if (WEBHOOK_ACTIONS.has(entry.action)) {
+		result.type = source.incomingWebhook ? WebhookTypes.INCOMING : WebhookTypes.CHANNEL_FOLLOWER;
+		if (source.webhookUrlRotated) result.webhook_url_rotated = true;
+	} else if (OVERWRITE_ACTIONS.has(entry.action)) {
 		const member = source.overwriteTarget === OverwriteTarget.MEMBER;
 		result.type = member ? ChannelOverwriteTypes.MEMBER : ChannelOverwriteTypes.ROLE;
 		result.id = id(source.overwriteTargetId);
@@ -225,6 +228,13 @@ function options(entry: AuditEntry): Record<string, string | number | boolean> {
 export function auditEntry(entry: AuditEntry) {
 	const target = INVITE_ACTIONS.has(entry.action) ? (entry.options?.inviteCode ?? null) : entry.targetId;
 	const extra = options(entry);
+	const fields = changes(entry.changes);
+	// Снимок имени из конкретной записи, в том числе для ранних записей Р408 без изменений.
+	if (entry.options?.incomingWebhook && entry.targetName && !fields.some((field) => field.key === 'name')) {
+		fields.push(entry.action === AuditAction.WEBHOOK_DELETE
+			? {key: 'name', old_value: entry.targetName}
+			: {key: 'name', new_value: entry.targetName});
+	}
 	return {
 		id: id(entry.entryId),
 		action_type: entry.action,
@@ -232,7 +242,7 @@ export function auditEntry(entry: AuditEntry) {
 		target_id: typeof target === 'bigint' ? (target !== 0n ? id(target) : null) : target,
 		...(entry.reason !== '' && {reason: entry.reason}),
 		...(Object.keys(extra).length > 0 && {options: extra}),
-		...(entry.changes.length > 0 && {changes: changes(entry.changes)}),
+		...(fields.length > 0 && {changes: fields}),
 	};
 }
 
@@ -242,10 +252,10 @@ export function auditEntry(entry: AuditEntry) {
  */
 function webhooks(guildId: bigint, entries: ReadonlyArray<AuditEntry>) {
 	const seen = new Map<bigint, AuditEntry>();
-	for (const entry of entries) if (WEBHOOK_ACTIONS.has(entry.action)) seen.set(entry.targetId, entry);
+	for (const entry of entries) if (WEBHOOK_ACTIONS.has(entry.action) && !seen.has(entry.targetId)) seen.set(entry.targetId, entry);
 	return [...seen.values()].map((entry) => ({
 		id: id(entry.targetId),
-		type: WebhookTypes.CHANNEL_FOLLOWER,
+		type: entry.options?.incomingWebhook ? WebhookTypes.INCOMING : WebhookTypes.CHANNEL_FOLLOWER,
 		guild_id: id(guildId),
 		channel_id: entry.options !== undefined && entry.options.channelId !== 0n ? id(entry.options.channelId) : null,
 		name: entry.targetName,

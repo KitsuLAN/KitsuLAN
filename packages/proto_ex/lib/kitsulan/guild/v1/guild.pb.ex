@@ -654,6 +654,8 @@ defmodule Kitsulan.Guild.V1.AuditOptions do
   field :max_uses, 12, type: :uint32, json_name: "maxUses"
   field :temporary, 13, type: :bool
   field :private_thread, 14, type: :bool, json_name: "privateThread"
+  field :incoming_webhook, 15, type: :bool, json_name: "incomingWebhook"
+  field :webhook_url_rotated, 16, type: :bool, json_name: "webhookUrlRotated"
 end
 
 defmodule Kitsulan.Guild.V1.ExplainPermissionsRequest do
