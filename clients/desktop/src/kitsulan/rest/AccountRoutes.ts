@@ -2,6 +2,7 @@
 // Учётная запись и профили: REST Fluxer → IdentityService.
 
 import type {ProfileWire} from '@app/features/user/models/Profile';
+import {profileConnection} from '@app/kitsulan/gateway/translate/Connections';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {guildMember} from '@app/kitsulan/gateway/translate/Guild';
 import {ownProfile, selfUpdate, selfUser, userCard} from '@app/kitsulan/gateway/translate/User';
@@ -450,7 +451,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 				id: id(guild),
 				nick: context.member(guild, userId)?.nickname || null,
 			})),
-			connected_accounts: [],
+			connected_accounts: details?.connections.map(profileConnection) ?? [],
 		};
 		return profile;
 	}),

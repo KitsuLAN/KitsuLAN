@@ -1028,6 +1028,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     json_name: "savedMediaChanged",
     oneof: 0
 
+  field :connections_changed, 64,
+    type: Kitsulan.Gateway.V1.ConnectionsChanged,
+    json_name: "connectionsChanged",
+    oneof: 0
+
   field :inbox_changed, 56,
     type: Kitsulan.Gateway.V1.InboxChanged,
     json_name: "inboxChanged",
@@ -2222,4 +2227,13 @@ defmodule Kitsulan.Gateway.V1.SavedMediaChanged do
     full_name: "kitsulan.gateway.v1.SavedMediaChanged",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Gateway.V1.ConnectionsChanged do
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ConnectionsChanged",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :connections, 1, repeated: true, type: Kitsulan.Identity.V1.ProfileConnection
 end

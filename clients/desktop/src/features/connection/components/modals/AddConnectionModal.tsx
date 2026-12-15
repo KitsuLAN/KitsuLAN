@@ -12,7 +12,6 @@ import {
 	DOMAIN_DESCRIPTOR,
 	VERIFY_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
-import {downloadTextFile} from '@app/features/platform/utils/DownloadFile';
 import {remFromPx} from '@app/features/theme/layout/RemFromPx';
 import {Button} from '@app/features/ui/button/Button';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
@@ -21,7 +20,6 @@ import {Form} from '@app/features/ui/components/form/Form';
 import {Combobox} from '@app/features/ui/components/form/FormCombobox';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {SteppedCarousel} from '@app/features/ui/stepped_carousel/SteppedCarousel';
-import * as FormUtils from '@app/lib/forms';
 import {type ConnectionType, ConnectionTypes} from '@fluxer/constants/src/ConnectionConstants';
 import type {ConnectionVerificationResponse} from '@fluxer/schema/src/domains/connection/ConnectionSchemas';
 import {msg} from '@lingui/core/macro';
@@ -211,8 +209,8 @@ export const AddConnectionModal = observer(({defaultType}: AddConnectionModalPro
 		try {
 			await ConnectionCommands.verifyAndCreateConnection(i18n, verificationData.initiation_token);
 			ModalCommands.popByType(AddConnectionModal);
-		} catch (error) {
-			FormUtils.pushApiErrorModal(i18n, error);
+		} catch {
+			// ConnectionCommands already displays the verification error.
 		} finally {
 			setIsVerifySubmitting(false);
 		}
@@ -243,16 +241,12 @@ export const AddConnectionModal = observer(({defaultType}: AddConnectionModalPro
 		}
 	}, [hasNewProviderConnection]);
 	const hostRecord = useMemo(
-		() => (verificationData?.id ? `_fluxer.${verificationData.id}` : ''),
+		() => (verificationData?.id ? `_kitsulan.${verificationData.id}` : ''),
 		[verificationData?.id],
 	);
 	const dnsValue = useMemo(
-		() => (verificationData?.token ? `fluxer-verification=${verificationData.token}` : ''),
+		() => (verificationData?.token ? `kitsulan-verification=${verificationData.token}` : ''),
 		[verificationData?.token],
-	);
-	const dnsUrl = useMemo(
-		() => (verificationData?.id ? `https://${verificationData.id}/.well-known/fluxer-verification` : ''),
-		[verificationData?.id],
 	);
 	const notifyAndReset = useCallback((setter: (value: boolean) => void) => {
 		setter(true);
@@ -272,10 +266,6 @@ export const AddConnectionModal = observer(({defaultType}: AddConnectionModalPro
 			notifyAndReset(setValueCopied);
 		}
 	}, [dnsValue, i18n, notifyAndReset]);
-	const downloadTokenFile = useCallback(() => {
-		if (!verificationData?.token) return;
-		downloadTextFile(verificationData.token, 'fluxer-verification');
-	}, [verificationData?.token]);
 	const hostCopyLabel = hostCopied ? i18n._(COPIED_DESCRIPTOR) : i18n._(COPY_HOST_DESCRIPTOR);
 	const valueCopyLabel = valueCopied ? i18n._(COPIED_DESCRIPTOR) : i18n._(COPY_VALUE_DESCRIPTOR);
 	const renderInitiateStep = () => (
@@ -317,7 +307,7 @@ export const AddConnectionModal = observer(({defaultType}: AddConnectionModalPro
 	const renderVerifyStep = () => (
 		<div className={styles.stack} data-flx="connection.add-connection-modal.stack--2">
 			<p className={styles.instructions} data-flx="connection.add-connection-modal.instructions">
-				<Trans>Choose one of the methods below to prove domain ownership. You only need to complete one.</Trans>
+				<Trans>Add this DNS TXT record, then verify within 30 minutes. Starting again replaces the previous code.</Trans>
 			</p>
 			<div className={styles.dnsCard} data-flx="connection.add-connection-modal.dns-card">
 				<div className={styles.dnsHeading} data-flx="connection.add-connection-modal.dns-heading">
@@ -360,58 +350,6 @@ export const AddConnectionModal = observer(({defaultType}: AddConnectionModalPro
 					/>
 				</div>
 			</div>
-			{dnsUrl && (
-				<div className={styles.orDivider} data-flx="connection.add-connection-modal.or-divider">
-					<div className={styles.orDividerLine} data-flx="connection.add-connection-modal.or-divider-line" />
-					<span className={styles.orDividerText} data-flx="connection.add-connection-modal.or-divider-text">
-						<Trans>or</Trans>
-					</span>
-					<div className={styles.orDividerLine} data-flx="connection.add-connection-modal.or-divider-line--2" />
-				</div>
-			)}
-			{dnsUrl && (
-				<div className={styles.tokenCard} data-flx="connection.add-connection-modal.token-card">
-					<div className={styles.tokenCardHeader} data-flx="connection.add-connection-modal.token-card-header">
-						<p className={styles.tokenTitle} data-flx="connection.add-connection-modal.token-title">
-							<Trans>Serve the token file</Trans>
-						</p>
-						<p className={styles.tokenSubtitle} data-flx="connection.add-connection-modal.token-subtitle">
-							<Trans>
-								Download{' '}
-								<code className={styles.inlineCode} data-flx="connection.add-connection-modal.inline-code">
-									fluxer-verification
-								</code>{' '}
-								and place it in your{' '}
-								<code className={styles.inlineCode} data-flx="connection.add-connection-modal.inline-code--2">
-									.well-known
-								</code>{' '}
-								folder so we can validate the domain.
-							</Trans>
-						</p>
-					</div>
-					<div className={styles.tokenDownloadRow} data-flx="connection.add-connection-modal.token-download-row">
-						<Button
-							type="button"
-							variant="secondary"
-							compact
-							onClick={downloadTokenFile}
-							disabled={!verificationData?.token}
-							data-flx="connection.add-connection-modal.button.download-token-file"
-						>
-							<Trans>Download fluxer-verification</Trans>
-						</Button>
-					</div>
-					<p className={styles.tokenMeta} data-flx="connection.add-connection-modal.token-meta">
-						<Trans>
-							The file contains the verification token we will fetch from{' '}
-							<code className={styles.inlineCode} data-flx="connection.add-connection-modal.inline-code--3">
-								{dnsUrl}
-							</code>
-							.
-						</Trans>
-					</p>
-				</div>
-			)}
 		</div>
 	);
 	const renderStepBody = () => (step === 'initiate' ? renderInitiateStep() : renderVerifyStep());

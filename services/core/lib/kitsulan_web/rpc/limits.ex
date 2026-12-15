@@ -45,6 +45,8 @@ defmodule KitsulanWeb.Rpc.Limits do
     # разворачивание ссылок в сообщениях — по человеку, с запасом на канал, полный ссылок.
     link_open: {60, nil},
     short_link_resolve: {nil, 120},
+    begin_domain: {nil, 15},
+    verify_domain: {nil, 15},
     gif_search: {nil, 60},
     share_theme: {nil, 20},
     # Превью показа экрана (Ш7г): клиент шлёт кадр раз в несколько секунд, на старте — чаще.

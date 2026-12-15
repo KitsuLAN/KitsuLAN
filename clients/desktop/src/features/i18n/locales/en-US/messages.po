@@ -41202,3 +41202,9 @@ msgstr "Save a GIF from a message to find it here."
 
 msgid "No GIFs found"
 msgstr "No GIFs found"
+
+msgid "Add this DNS TXT record, then verify within 30 minutes. Starting again replaces the previous code."
+msgstr "Add this DNS TXT record, then verify within 30 minutes. Starting again replaces the previous code."
+
+msgid "Only you can see a new connection. Edit it to choose who can see it on your profile."
+msgstr "Only you can see a new connection. Edit it to choose who can see it on your profile."
