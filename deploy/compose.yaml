@@ -221,7 +221,8 @@ services:
     ports:
       - "${KITSULAN_HTTP_PORT:-80}:80"
       - "${KITSULAN_HTTPS_PORT:-443}:443/tcp"
-      - "${KITSULAN_HTTPS_PORT:-443}:443/udp"
+      # В split HTTP/3 обслуживает внешний Angie. Вместо UDP публикуем TURN с PROXY.
+      - "${KITSULAN_EDGE_AUX_PORT:-${KITSULAN_HTTPS_PORT:-443}:443/udp}"
     depends_on:
       - core
       - kitsunebi

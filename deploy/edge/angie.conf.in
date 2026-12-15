@@ -140,5 +140,7 @@ stream {
         proxy_protocol_version 2;
     }
 
+    include /etc/angie/kitsulan-sni.conf;
+
 @TURN_SERVER@
 }
