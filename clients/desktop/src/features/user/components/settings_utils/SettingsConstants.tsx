@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {APPLICATIONS_DESCRIPTOR} from './section_registry/SharedDescriptors';
+import {APPLICATIONS_DESCRIPTOR, AUTHORIZED_APPS_DESCRIPTOR} from './section_registry/SharedDescriptors';
 import {guessPlatform, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {
 	ADVANCED_SETTINGS_TAG_LABELS,
@@ -174,6 +174,13 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		category: 'user_settings',
 		label: APPLICATIONS_DESCRIPTOR,
 		icon: RobotIcon,
+		isVisible: () => KitsulanCapabilities.developerApplications && shouldShowClaimedAccountSettings(),
+	},
+	{
+		type: 'authorized_apps',
+		category: 'user_settings',
+		label: AUTHORIZED_APPS_DESCRIPTOR,
+		icon: UserListIcon,
 		isVisible: () => KitsulanCapabilities.developerApplications && shouldShowClaimedAccountSettings(),
 	},
 	{

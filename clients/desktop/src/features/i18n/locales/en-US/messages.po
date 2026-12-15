@@ -41217,3 +41217,6 @@ msgstr "{actor} rotated the URL for webhook {name}"
 #: src/features/user/components/settings_utils/GuildSettingsConstants.ts
 msgid "Bots"
 msgstr "Bots"
+
+msgid "Authorized applications"
+msgstr "Authorized applications"

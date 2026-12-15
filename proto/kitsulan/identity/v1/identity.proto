@@ -230,6 +230,54 @@ message DeveloperApplication {
   bool has_token = 4;
 }
 
+message OauthClient {
+  uint64 application_id = 1;
+  string redirect_uri = 2;
+  bool confidential = 3;
+}
+message OauthGrant {
+  uint64 application_id = 1;
+  string name = 2;
+  string scope = 3;
+  int64 expires_at = 4;
+}
+message ListOauthApplicationsRequest {}
+message ListOauthApplicationsResponse {
+  repeated OauthClient clients = 1;
+  repeated OauthGrant grants = 2;
+}
+message ConfigureOauthClientRequest {
+  OauthClient client = 1;
+  bool disable = 2;
+}
+message ConfigureOauthClientResponse {
+  string client_secret = 1;
+}
+message PreviewOauthConsentRequest {
+  string query = 1;
+}
+message PreviewOauthConsentResponse {
+  string name = 1;
+  string redirect_uri = 2;
+  string scope = 3;
+  string username = 4;
+  string revision = 5;
+  uint64 application_id = 6;
+}
+message DecideOauthConsentRequest {
+  string query = 1;
+  string revision = 2;
+  bool approve = 3;
+  bool guilds = 4;
+}
+message DecideOauthConsentResponse {
+  string location = 1;
+}
+message RevokeOauthGrantRequest {
+  uint64 application_id = 1;
+}
+message RevokeOauthGrantResponse {}
+
 message ListDeveloperApplicationsRequest {}
 message ListDeveloperApplicationsResponse {
   repeated DeveloperApplication applications = 1;
@@ -263,6 +311,11 @@ service IdentityService {
   rpc PreviewGuildBot(PreviewGuildBotRequest) returns (PreviewGuildBotResponse);
   rpc InstallGuildBot(InstallGuildBotRequest) returns (InstallGuildBotResponse);
   rpc RemoveGuildBot(RemoveGuildBotRequest) returns (RemoveGuildBotResponse);
+  rpc ListOauthApplications(ListOauthApplicationsRequest) returns (ListOauthApplicationsResponse);
+  rpc ConfigureOauthClient(ConfigureOauthClientRequest) returns (ConfigureOauthClientResponse);
+  rpc PreviewOauthConsent(PreviewOauthConsentRequest) returns (PreviewOauthConsentResponse);
+  rpc DecideOauthConsent(DecideOauthConsentRequest) returns (DecideOauthConsentResponse);
+  rpc RevokeOauthGrant(RevokeOauthGrantRequest) returns (RevokeOauthGrantResponse);
   rpc ListDeveloperApplications(ListDeveloperApplicationsRequest) returns (ListDeveloperApplicationsResponse);
   rpc CreateDeveloperApplication(CreateDeveloperApplicationRequest) returns (CreateDeveloperApplicationResponse);
   rpc RenameDeveloperApplication(RenameDeveloperApplicationRequest) returns (RenameDeveloperApplicationResponse);

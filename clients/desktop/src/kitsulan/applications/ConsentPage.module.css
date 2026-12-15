@@ -1,0 +1,55 @@
+.page {
+	height: 100dvh;
+	overflow: auto;
+	display: grid;
+	place-items: center;
+	background: #161823;
+	color: #f1f3fb;
+	font:
+		16px/1.5 system-ui,
+		sans-serif;
+	padding: 1rem;
+}
+.page section {
+	width: min(30rem, 100%);
+	display: grid;
+	gap: 1rem;
+	padding: 1.75rem;
+	background: #222534;
+	border-radius: 1rem;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+.page h1 {
+	font-size: 1.5rem;
+	font-weight: 650;
+}
+.page code,
+.page a {
+	color: #b4cdff;
+}
+.page a {
+	text-decoration: underline;
+}
+.page button {
+	padding: 0.7rem;
+	border-radius: 0.6rem;
+	background: #383d53;
+	color: white;
+	cursor: pointer;
+}
+.page button:first-of-type {
+	background: #5058cc;
+}
+.page button:hover {
+	filter: brightness(1.2);
+}
+.page button:disabled {
+	opacity: 0.6;
+}
+.page input {
+	appearance: auto;
+}
+.page [role='alert'] {
+	color: #ffb7bd;
+}

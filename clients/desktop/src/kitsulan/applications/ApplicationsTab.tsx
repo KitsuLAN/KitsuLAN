@@ -10,6 +10,7 @@ import type {
 	ListDeveloperApplicationsResponse,
 } from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {OAuthControls} from './OAuth';
 import {BotControls} from './Bots';
 import styles from './ApplicationsTab.module.css';
 
@@ -209,6 +210,7 @@ export function ApplicationsTab() {
 							</Button>
 						))}
 					</div>
+					<OAuthControls id={app.applicationId} />
 					<BotControls app={app} reload={reload} disabled={busy || !!editor} />
 				</article>
 			))}

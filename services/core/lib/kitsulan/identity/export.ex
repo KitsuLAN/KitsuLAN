@@ -124,6 +124,7 @@ defmodule Kitsulan.Identity.Export do
       notifications: notifications,
       email_status: Email.status(uid),
       connections: Connections.list(uid, uid),
+      authorized_applications: Kitsulan.OAuth.grants(uid),
       applications: Kitsulan.DeveloperApplications.metadata(uid),
       relationships: Friends.list(uid),
       blocked_ids:

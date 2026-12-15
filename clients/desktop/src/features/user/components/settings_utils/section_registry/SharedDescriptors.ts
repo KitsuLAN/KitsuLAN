@@ -577,6 +577,7 @@ export const SPELL_CHECK_DESCRIPTOR = msg({
 	comment: 'Settings search synonym. Used to match this term when the user types it in the settings search bar.',
 });
 
+export const AUTHORIZED_APPS_DESCRIPTOR = msg({message: 'Authorized applications', comment: 'User settings for OAuth2 grants.'});
 export const APPLICATIONS_DESCRIPTOR = msg({message: 'Applications', comment: 'User settings for developer applications.'});
 export const CONNECTIONS_DESCRIPTOR = msg({
 	message: 'Connections',
