@@ -1393,6 +1393,103 @@ defmodule Kitsulan.Identity.V1.ReorderConnectionsResponse do
     syntax: :proto3
 end
 
+defmodule Kitsulan.Identity.V1.BeginSsoLoginRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.BeginSsoLoginRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :provider_id, 1, type: :string, json_name: "providerId"
+end
+
+defmodule Kitsulan.Identity.V1.BeginSsoLoginResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.BeginSsoLoginResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :authorize_url, 1, type: :string, json_name: "authorizeUrl"
+  field :secret, 2, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.FinishSsoLoginRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.FinishSsoLoginRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :secret, 1, type: :string
+  field :code, 2, type: :string
+  field :device_name, 3, type: :string, json_name: "deviceName"
+  field :client, 4, type: Kitsulan.Common.V1.ClientInfo
+  field :email_code, 5, type: :string, json_name: "emailCode"
+  field :totp, 6, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.FinishSsoLoginResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.FinishSsoLoginResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user, 1, type: Kitsulan.Identity.V1.User
+  field :session, 2, type: Kitsulan.Identity.V1.Session
+  field :email_code_required, 3, type: :bool, json_name: "emailCodeRequired"
+  field :totp_required, 4, type: :bool, json_name: "totpRequired"
+end
+
+defmodule Kitsulan.Identity.V1.ListSsoConnectionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListSsoConnectionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ListSsoConnectionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListSsoConnectionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :connections, 1, repeated: true, type: Kitsulan.Identity.V1.SsoConnection
+end
+
+defmodule Kitsulan.Identity.V1.SsoConnection do
+  @moduledoc """
+  Только для владельца. Адрес почты и subject провайдера не передаются.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SsoConnection",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :provider_id, 2, type: :string, json_name: "providerId"
+  field :name, 3, type: :string
+  field :enabled, 4, type: :bool
+  field :available, 5, type: :bool
+end
+
+defmodule Kitsulan.Identity.V1.SetSsoLoginRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetSsoLoginRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :enabled, 2, type: :bool
+  field :password, 3, type: :string
+  field :totp, 4, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.SetSsoLoginResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.SetSsoLoginResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
 defmodule Kitsulan.Identity.V1.BeginOAuthConnectionRequest do
   use Protobuf,
     full_name: "kitsulan.identity.v1.BeginOAuthConnectionRequest",

@@ -123,7 +123,11 @@ defmodule KitsulanWeb.Rpc.InstanceService do
      %V1.GetInstanceInfoResponse{
        instance: Proto.instance_info(info),
        registration: Proto.registration(info.registration),
-       login_providers: [],
+       login_providers:
+         if(Enum.any?(Kitsulan.Identity.OAuth.providers(), & &1.login),
+           do: [:LINKED_PROVIDER_OIDC],
+           else: []
+         ),
        limits: Proto.limits(info.limits),
        min_protocol_version: info.min_protocol_version,
        max_protocol_version: info.max_protocol_version,
@@ -136,7 +140,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        connection_providers:
          Enum.map(
            Kitsulan.Identity.OAuth.providers(),
-           &%V1.ConnectionProvider{id: &1.id, name: &1.name}
+           &%V1.ConnectionProvider{id: &1.id, name: &1.name, login_enabled: &1.login}
          ),
        voice_nodes: Enum.map(info.voice_nodes, &struct(V1.VoiceNode, &1)),
        public_files: info.public_files,

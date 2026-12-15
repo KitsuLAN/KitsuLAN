@@ -53,7 +53,7 @@ defmodule Kitsulan.Identity.Mailer do
           %{
             "link" => "Confirm email",
             "reset" => "Reset password",
-            "ip" => "Confirm password sign-in"
+            "ip" => "Confirm sign-in from a new IP"
           }[purpose]
 
         tls = [

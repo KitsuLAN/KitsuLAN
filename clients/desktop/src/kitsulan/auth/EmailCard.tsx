@@ -168,8 +168,8 @@ export function EmailCard({mfa}: {mfa: boolean}) {
 								<label className={styles.option}>
 									<input type="checkbox" checked={checkIp} onChange={(e) => setCheckIp(e.target.checked)} />
 									{t(
-										'Подтверждать новый IP при входе по паролю. Последний IP запоминается по HMAC на 7 дней.',
-										'Verify new IPs for password sign-ins. Keep a keyed hash of the last IP for 7 days.',
+										'Подтверждать новый IP при входе по паролю или через SSO. Последний IP запоминается по HMAC на 7 дней.',
+										'Verify new IPs for password or SSO sign-ins. Keep a keyed hash of the last IP for 7 days.',
 									)}
 								</label>
 							</>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {rememberSso, ssoProviders} from '../src/kitsulan/instance/InstanceSso.ts';
 import {orderedTargets, parseAddress, resolveInstance, ServiceDisabled, wellKnown} from '../src/kitsulan/instance/ResolveInstance.ts';
 
 const play = parseAddress('Play.Test');
@@ -79,4 +80,14 @@ test('bounded JSON document, no cookies, redirects or HTTPS downgrade', async (t
 	}
 	data = {version: 2, base_url: '/'};
 	assert.equal(await wellKnown(play.base, signal), null);
+});
+
+test('external login follows explicit opt-in on the selected instance only', () => {
+	const base = 'https://club.test';
+	const club = {id: 'club', name: 'Club'};
+	rememberSso(base + '/', [{...club, loginEnabled: true}, {id: 'profile'}, {id: 'off', loginEnabled: false}]);
+	assert.deepEqual(ssoProviders(base), [club]);
+	assert.deepEqual(ssoProviders('https://other.test'), []);
+	rememberSso(base, []);
+	assert.deepEqual(ssoProviders(base + '/'), []);
 });

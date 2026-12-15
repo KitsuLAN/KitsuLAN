@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {mailText} from '@app/kitsulan/auth/Email';
+import {SsoLogin} from '@app/kitsulan/auth/SsoLogin';
+import {ssoProviders} from '@app/kitsulan/instance/InstanceSso';
 import {Routes} from '@app/app/Routes';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
 import {describeAPIEndpoint, type InstanceSsoConfig} from '@app/features/app/state/RuntimeConfig';
@@ -442,6 +445,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 	const accounts = switcherAccounts();
 	const hasStoredAccounts = accounts.length > 0;
 	const shouldShowInstanceSelector = shouldRenderInstanceStep() && runtimeTarget.canChangeInstance;
+	const [ssoBase, setSsoBase] = useState<string | null>(null);
 	const [isStartingSso, setIsStartingSso] = useState(false);
 	const [browserStepStartsSso, setBrowserStepStartsSso] = useState(false);
 	const resolvedAuthRuntimeSnapshot = runtimeTarget.snapshot;
@@ -879,6 +883,16 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 	const formTitle =
 		title ?? resolveReloginTitle(reloginAccount, (accountLabel) => i18n._(SIGN_IN_AGAIN_AS_DESCRIPTOR, {accountLabel}));
 	const renderMethodStep = (): ReactNode => {
+		const base = resolvedAuthRuntimeSnapshot?.apiEndpoint;
+		const providers = ssoProviders(base);
+		if (base && base === ssoBase && providers.length) {
+			return <SsoLogin key={base} base={base} onSuccess={handleLoginSuccess} onBack={() => setSsoBase(null)} />;
+		}
+		const localSso = base && providers.length ? {
+			isStarting: false,
+			label: mailText('Войти через внешний сервис', 'Sign in with a provider'),
+			onStart: () => setSsoBase(base),
+		} : null;
 		let inlineInstanceBackAction: (() => void) | null = null;
 		if (!suppressInlineBackButtons && shouldShowInstanceSelector) {
 			inlineInstanceBackAction = handleChangeInstance;
@@ -901,7 +915,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 				onPasskeyLogin={handlePasskeyLogin}
 				onLegacyPasskeyLogin={handleLegacyPasskeyLogin}
 				onBackToInstance={inlineInstanceBackAction}
-				ssoAction={resolveMethodSsoAction({
+				ssoAction={localSso ?? resolveMethodSsoAction({
 					ssoConfig,
 					label: (
 						<SsoButtonLabel
