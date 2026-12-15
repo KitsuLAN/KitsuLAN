@@ -8,12 +8,12 @@ import type {ProfileConnection} from '@kitsulan/proto/kitsulan/identity/v1/ident
 export function profileConnection(row: ProfileConnection): ConnectionResponse {
 	return {
 		id: id(row.id),
-		type: ConnectionTypes.DOMAIN,
+		type: row.provider === 'domain' ? ConnectionTypes.DOMAIN : ConnectionTypes.OAUTH,
 		name: row.name,
 		verified: true,
 		visibility_flags: row.visibilityFlags,
 		sort_order: row.sortOrder,
-		provider_id: null,
-		url: row.url,
+		provider_id: row.provider === 'domain' ? null : row.provider,
+		url: row.url || null,
 	};
 }

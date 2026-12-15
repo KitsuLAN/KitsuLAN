@@ -253,6 +253,12 @@ message GetInstanceInfoResponse {
   // клиент меряет задержку до каждого (`gateway.v1.UpdateVoiceState`), из них
   // же выбирают узел канала. Пусто — голоса нет (`voice`).
   repeated VoiceNode voice_nodes = 15;
+  repeated ConnectionProvider connection_providers = 16;
+}
+
+message ConnectionProvider {
+  string id = 1;
+  string name = 2;
 }
 
 // Голосовой узел (Р341): LiveKit, на котором идут звонки. Звонок целиком живёт

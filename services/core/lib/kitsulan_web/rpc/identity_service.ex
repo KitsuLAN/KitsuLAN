@@ -22,6 +22,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   rpc "EnableTotp", V1.EnableTotpRequest, V1.EnableTotpResponse
   rpc "DisableTotp", V1.DisableTotpRequest, V1.DisableTotpResponse
+  rpc "BeginOAuthConnection", V1.BeginOAuthConnectionRequest, V1.BeginOAuthConnectionResponse
   rpc "BeginDomainConnection", V1.BeginDomainConnectionRequest, V1.BeginDomainConnectionResponse
 
   rpc "VerifyDomainConnection",
@@ -234,6 +235,13 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     with {:ok, user} <- Profiles.update(context.user, attrs) do
       {:ok,
        %V1.UpdateProfileResponse{user: Proto.user(user), about: Proto.own_profile_about(user)}}
+    end
+  end
+
+  def begin_o_auth_connection(r, ctx) do
+    with :ok <- Limits.check(:begin_domain, ctx.remote_ip, to_string(ctx.user.id)),
+         {:ok, url} <- Kitsulan.Identity.OAuth.start(ctx.user.id, r.provider_id) do
+      {:ok, %V1.BeginOAuthConnectionResponse{authorize_url: url}}
     end
   end
 

@@ -132,6 +132,11 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        static_url: info.static_url,
        files_url: info.files_url,
        voice: info.voice,
+       connection_providers:
+         Enum.map(
+           Kitsulan.Identity.OAuth.providers(),
+           &%V1.ConnectionProvider{id: &1.id, name: &1.name}
+         ),
        voice_nodes: Enum.map(info.voice_nodes, &struct(V1.VoiceNode, &1)),
        public_files: info.public_files,
        external_short_links: info.external_short_links,

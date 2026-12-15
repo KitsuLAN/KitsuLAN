@@ -2,6 +2,7 @@ defmodule Kitsulan.Identity.Connections do
   @moduledoc "Подтверждённые внешние идентификаторы для показа в профиле (Р398)."
   import Ecto.Query
   alias Kitsulan.{Direct, Error, Relationships, Repo, Snowflake}
+  alias Kitsulan.Identity.OAuth
   @fields [:id, :provider, :name, :url, :visibility_flags, :sort_order]
   @limit 20
   @domain ~r/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\z/
@@ -18,7 +19,8 @@ defmodule Kitsulan.Identity.Connections do
   def list(uid, uid), do: rows(uid)
 
   def list(uid, viewer) do
-    visible = Enum.reject(rows(uid), &(&1.visibility_flags == 0))
+    enabled = ["domain" | Enum.map(OAuth.providers(), & &1.id)]
+    visible = Enum.filter(rows(uid), &(&1.visibility_flags != 0 and &1.provider in enabled))
 
     if visible == [] or Relationships.blocked_between?(uid, viewer) do
       []
@@ -153,6 +155,49 @@ defmodule Kitsulan.Identity.Connections do
       {:error, _} = error -> error
       _ -> {:error, expired}
     end
+  end
+
+  def begin_oauth(uid) do
+    locked(uid, fn ->
+      capacity!(uid)
+      key = token()
+      row = %{user_id: uid, token: key, expires_at: DateTime.add(DateTime.utc_now(), 600)}
+
+      Repo.insert_all("oauth_challenges", [row],
+        conflict_target: [:user_id],
+        on_conflict: {:replace, [:token, :expires_at]}
+      )
+
+      key
+    end)
+  end
+
+  defp active_oauth(uid, key) do
+    now = DateTime.utc_now()
+
+    from c in "oauth_challenges",
+      where: c.user_id == ^uid and c.token == ^key and c.expires_at > ^now
+  end
+
+  def oauth_active?(uid, key), do: Repo.exists?(active_oauth(uid, key))
+
+  def finish_oauth(uid, key, account) do
+    change(uid, fn ->
+      if Repo.delete_all(active_oauth(uid, key)) != {1, nil}, do: Repo.rollback(missing())
+
+      row =
+        Map.merge(account, %{
+          user_id: uid,
+          id: Snowflake.next_id(),
+          visibility_flags: 0,
+          sort_order: capacity!(uid)
+        })
+
+      case Repo.insert_all("profile_connections", [row], on_conflict: :nothing) do
+        {1, _} -> :ok
+        _ -> Repo.rollback(Error.invalid("identifier", "аккаунт уже привязан"))
+      end
+    end)
   end
 
   defp verify_txt(domain, code) do

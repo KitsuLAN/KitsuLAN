@@ -9,7 +9,7 @@ import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import * as FailureInspect from '@app/features/platform/utils/ResponseInspection';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
-import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
+import {getElectronAPI, openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import {handleAccountLimitedError} from '@app/features/user/utils/AccountLimitUtils';
 import type {ConnectionType} from '@fluxer/constants/src/ConnectionConstants';
@@ -68,6 +68,7 @@ function openPendingAuthorizeWindow(): Window | null {
 
 function showAuthorizePage(pending: Window | null, authorizeUrl: string): void {
 	if (pending) pending.location.replace(authorizeUrl);
+	else if (getElectronAPI()) void openExternalUrl(authorizeUrl);
 	else window.open(authorizeUrl, '_blank', 'noopener,noreferrer');
 }
 

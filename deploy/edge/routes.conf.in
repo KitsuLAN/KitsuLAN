@@ -17,6 +17,11 @@ location = /.well-known/kitsulan {
     proxy_pass $core;
 }
 
+location ^~ /connections/oauth/ {
+    access_log off;
+    proxy_pass $core;
+}
+
 location = /health {
     proxy_pass $core;
 }

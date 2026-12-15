@@ -17,6 +17,11 @@ export const CONNECTION_ROUTES: ReadonlyArray<Route> = [
 		const {connections} = await api.identity.listConnections({}, {signal});
 		return connections.map(profileConnection);
 	}),
+	route('POST', '/users/@me/connections/oauth/:provider/authorize', async ({api, params, signal}) => {
+		const {authorizeUrl} = await api.identity.beginOAuthConnection({providerId: params.provider}, {signal});
+		if (new URL(authorizeUrl).protocol !== 'https:') throw new Error('Invalid authorization URL');
+		return {authorize_url: authorizeUrl};
+	}),
 	route('POST', '/users/@me/connections', async (request) => {
 		const {type, identifier} = request.body as CreateConnectionRequest;
 		if (type !== ConnectionTypes.DOMAIN) throw invalidField(request, 'type');
@@ -33,11 +38,11 @@ export const CONNECTION_ROUTES: ReadonlyArray<Route> = [
 		const {connection_ids: ids} = body as ReorderConnectionsRequest;
 		await api.identity.reorderConnections({ids: ids.map(snowflake)}, {signal});
 	}),
-	route('PATCH', '/users/@me/connections/domain/:id', async ({api, body, params, signal}) => {
+	route('PATCH', '/users/@me/connections/:type/:id', async ({api, body, params, signal}) => {
 		const {visibility_flags: visibilityFlags} = body as UpdateConnectionRequest;
 		await api.identity.updateConnection({id: snowflake(params.id), visibilityFlags}, {signal});
 	}),
-	route('DELETE', '/users/@me/connections/domain/:id', async ({api, params, signal}) => {
+	route('DELETE', '/users/@me/connections/:type/:id', async ({api, params, signal}) => {
 		await api.identity.removeConnection({id: snowflake(params.id)}, {signal});
 	}),
 ];

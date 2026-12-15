@@ -249,6 +249,21 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
     repeated: true,
     type: Kitsulan.Instance.V1.VoiceNode,
     json_name: "voiceNodes"
+
+  field :connection_providers, 16,
+    repeated: true,
+    type: Kitsulan.Instance.V1.ConnectionProvider,
+    json_name: "connectionProviders"
+end
+
+defmodule Kitsulan.Instance.V1.ConnectionProvider do
+  use Protobuf,
+    full_name: "kitsulan.instance.v1.ConnectionProvider",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :string
+  field :name, 2, type: :string
 end
 
 defmodule Kitsulan.Instance.V1.VoiceNode do
