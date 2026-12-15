@@ -22,7 +22,8 @@ defmodule Kitsulan.Bots do
         bot_id: b.bot_id,
         name: u.display_name,
         requests_send: b.requests_send,
-        requests_history: b.requests_history
+        requests_history: b.requests_history,
+        requests_live: b.requests_live
       }
   end
 
@@ -69,11 +70,16 @@ defmodule Kitsulan.Bots do
               bot_id: bot.id,
               requests_send: request.request_send,
               requests_history: request.request_history,
+              requests_live: request.request_live,
               token_hash: Secret.hash(token)
             }
           ])
 
           token
+
+        {:BOT_ACTION_REQUEST_LIVE, true} ->
+          Repo.update_all(q, set: [requests_live: true])
+          ""
 
         {:BOT_ACTION_ROTATE, true} ->
           token = issue()
@@ -95,28 +101,30 @@ defmodule Kitsulan.Bots do
   defp issue, do: "klb_" <> Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
 
   def authenticate("klb_" <> raw = token) when byte_size(raw) == 43 do
-    hash = Secret.hash(token)
-
-    id =
-      Repo.one(
-        from b in "application_bots",
-          join: u in User,
-          on: u.id == b.bot_id,
-          join: a in "developer_applications",
-          on: a.id == b.application_id,
-          join: owner in User,
-          on: owner.id == a.user_id,
-          where:
-            b.token_hash == ^hash and is_nil(u.deactivated_at) and is_nil(u.deleted_at) and
-              is_nil(owner.deactivated_at) and is_nil(owner.deleted_at) and
-              is_nil(owner.deletion_at) and is_nil(owner.self_disabled_at),
-          select: b.bot_id
-      )
-
-    if id, do: {:ok, id}, else: :error
+    case active(Secret.hash(token)) do
+      nil -> :error
+      info -> {:ok, info.bot_id}
+    end
   end
 
   def authenticate(_), do: :error
+
+  def active(hash), do: Repo.one(active_query(hash))
+
+  def active_query(hash) do
+    from b in "application_bots",
+      join: u in User,
+      on: u.id == b.bot_id,
+      join: a in "developer_applications",
+      on: a.id == b.application_id,
+      join: owner in User,
+      on: owner.id == a.user_id,
+      where:
+        b.token_hash == ^hash and is_nil(u.deactivated_at) and is_nil(u.deleted_at) and
+          is_nil(owner.deactivated_at) and is_nil(owner.deleted_at) and is_nil(owner.deletion_at) and
+          is_nil(owner.self_disabled_at),
+      select: %{application_id: a.id, bot_id: u.id, name: a.name, requests_live: b.requests_live}
+  end
 
   # Вызывается в транзакции под блокировкой приложений до каскадного удаления.
   def retire!(ids) do
@@ -144,6 +152,7 @@ defmodule Kitsulan.Bots do
   def command(state, actor, action, request) do
     with {:ok, :ok, _, _} <- Commands.may_manage(state, actor),
          {:ok, result} <- Repo.transaction(fn -> perform(state, action, request) end) do
+      if action in [:install, :remove], do: Kitsulan.BotEvents.refresh(request.application_id)
       {:ok, result, state, []}
     end
   end
@@ -155,7 +164,7 @@ defmodule Kitsulan.Bots do
         on: b.application_id == i.application_id,
         where: i.guild_id == ^state.guild.id,
         order_by: i.application_id,
-        select: %{bot: b, send: i.send, history: i.history}
+        select: %{bot: b, send: i.send, history: i.history, live: i.live}
     )
   end
 
@@ -180,13 +189,15 @@ defmodule Kitsulan.Bots do
           bot
         else
           unless r.bot_id == bot.bot_id and (not r.send or bot.requests_send) and
-                   (not r.history or bot.requests_history),
+                   (not r.history or bot.requests_history) and (not r.live or bot.requests_live),
                  do: Repo.rollback(Error.invalid("permissions", "Бот не запрашивал эти права"))
 
           Repo.insert_all(
             "guild_bots",
-            [%{guild_id: gid, application_id: id, send: r.send, history: r.history}],
-            on_conflict: {:replace, [:send, :history]},
+            [
+              %{guild_id: gid, application_id: id, send: r.send, history: r.history, live: r.live}
+            ],
+            on_conflict: {:replace, [:send, :history, :live]},
             conflict_target: [:guild_id, :application_id]
           )
 

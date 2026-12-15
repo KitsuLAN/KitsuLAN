@@ -1,10 +1,10 @@
-# HTTP API ботов KitsuLAN
+# HTTP API и Gateway ботов KitsuLAN
 
 Р414 реализует текстовые сообщения и чтение списка каналов. Один набор
 обработчиков доступен по двум префиксам, `/api/v1` и `/api/v10`.
 Проверены вызовы через `@discordjs/rest` 2.6.3 с переопределённым адресом.
-Полный клиент Discord, вход в Gateway, команды и интерактивные компоненты
-в эту проверку не входят.
+Р415 добавляет [Gateway](#gateway). Проверены отдельные сценарии двух
+библиотек. Команды, голос и интерактивные компоненты не поддерживаются.
 
 ## Как подключить
 
@@ -57,8 +57,11 @@ ID в JSON — десятичные строки. Для времени испо
 и базовые сведения об авторе и сообщении. Вложения, карточки, упоминания
 пользователей и ролей не раскрываются в массивах ответа. Личные каналы,
 ветки, создание и настройка каналов, публикация новостей и загрузка файлов
-не входят в Р414. Для повторной отправки после сетевого сбоя пока нет
-дедупликации.
+не входят в Р414. При POST можно задать `nonce` и `enforce_nonce: true`, как делают
+некоторые SDK. При повторе тем же ботом в том же канале в течение 24 часов
+возвращается уже созданное сообщение. Другой текст с тем же номером
+отклоняется, удалённое сообщение не создаётся заново. Без этого флага
+повторный POST создаёт новое сообщение.
 
 ## Доступ и ограничения
 
@@ -94,3 +97,113 @@ KL_DISCORD_REST_MODULES="$dir/node_modules" mix test test/kitsulan_web/bot_api_t
 Для сопоставления маршрутов см. [HTTP API Fluxer](https://docs.fluxer.com/http-api/),
 [сообщения Fluxer](https://docs.fluxer.com/http-api/messages/) и
 [сообщения Discord](https://docs.discord.com/developers/resources/message).
+
+## Gateway
+
+В настройках приложения запросите **«Получать новые сообщения»**.
+Существующий бот может добавить этот запрос без замены токена.
+В настройках сообщества откройте **Боты → Разрешения** и подтвердите
+выдачу. По умолчанию флажок снят. Выдача и отзыв действуют на подключённого
+бота. Право «Читать историю» относится к REST и выдаётся независимо.
+
+### Подключение
+
+- `GET /api/v10/gateway/bot` с токеном бота сообщает адрес WebSocket.
+  Поддерживается одно соединение без разделения на несколько шардов.
+  Поле `session_start_limit` служит для совместимости с клиентами и
+  не является счётчиком оставшейся квоты.
+- `GET /api/v10/oauth2/applications/@me` возвращает минимальную карточку
+  для запуска SDK. В обязательном для клиента поле `owner` передаётся
+  карточка бота. Реальный владелец приложения скрыт. Не используйте эту
+  карточку для проверки полномочий.
+- `/api/v10/gateway/ws?v=10&encoding=json` принимает JSON-кадры.
+  Поддерживается также префикс `/api/v1`. При использовании собственного
+  прокси сохраните Host с внешним портом и заголовки WebSocket Upgrade.
+  Для локальной проверки доступен ws на loopback. Снаружи нужен wss.
+- После HELLO (10) отправьте IDENTIFY (2) с полями `token` и `intents`
+  в `d`. Здесь нужен сам токен без префикса Bot. Отправляйте HEARTBEAT
+  (1) с последним номером события каждые `heartbeat_interval` мс.
+  Сервер подтверждает пульс пакетом 11. RESUME (6) возвращает INVALID_SESSION
+  (9) с `false`. После разрыва требуется новая идентификация.
+- READY и GUILD_CREATE содержат минимальный снимок сообществ и доступных
+  текстовых и новостных каналов. Перечень людей, их статусы и личность
+  владельца не передаются. Для сообщений укажите GUILD_MESSAGES (512),
+  для текста также MESSAGE_CONTENT (32768). В примерах вместе с GUILDS
+  это 33281. Просмотр определяется актуальными правилами @everyone.
+- MESSAGE_CREATE приходит для новых сообщений. MESSAGE_UPDATE и
+  MESSAGE_DELETE выдаются только для сообщений, уже доставленных в этой
+  сессии. Сервер помнит до 2048 идентификаторов на соединение и очищает
+  набор при обновлении установок. Нет выдачи пропущенных сообщений.
+  Сервер отправляет текстовые кадры JSON без сжатия.
+
+Названия событий и кодов соответствуют [справочнику Discord](https://docs.discord.com/developers/events/gateway-events).
+Поддерживается перечисленная часть протокола. В частности, служебные поля
+состава сообщества и ролей не описывают фактические права бота. Проверка
+доступа выполняется ядром на каждом действии.
+
+### discord.js 14.28.1
+
+```js
+import {Client, Events, GatewayIntentBits as I} from 'discord.js';
+
+const origin = new URL(process.env.KITSULAN_ORIGIN);
+if (origin.protocol !== 'https:') throw new Error('HTTPS required');
+const client = new Client({
+  rest: {api: origin.origin + '/api'},
+  intents: [I.Guilds, I.GuildMessages, I.MessageContent],
+});
+client.on(Events.MessageCreate, async message => {
+  if (!message.author.bot && message.content === '!ping') {
+    await message.channel.send('pong');
+  }
+});
+await client.login(process.env.KITSULAN_BOT_TOKEN);
+```
+
+### discord.py 2.7.1
+
+В этой версии мы переопределяем два адреса внутри библиотеки до входа.
+Изменение действует на весь процесс. Выделите для KitsuLAN отдельный
+процесс и перепроверьте настройку при обновлении библиотеки. В обоих
+примерах для ответа боту дополнительно требуется право отправки.
+
+```python
+import os
+import discord
+from discord.gateway import DiscordWebSocket
+from discord.http import Route
+from yarl import URL
+
+origin = URL(os.environ["KITSULAN_ORIGIN"]).origin()
+if origin.scheme != "https":
+    raise ValueError("HTTPS required")
+Route.BASE = str(origin / "api/v10")
+DiscordWebSocket.DEFAULT_GATEWAY = origin.with_scheme("wss") / "api/v10/gateway/ws"
+client = discord.Client(intents=discord.Intents(
+    guilds=True, guild_messages=True, message_content=True,
+))
+
+@client.event
+async def on_message(message):
+    if not message.author.bot and message.content == "!ping":
+        await message.channel.send("pong")
+
+client.run(os.environ["KITSULAN_BOT_TOKEN"])
+```
+
+### Проверка библиотек
+
+Из `services/core` при настроенной тестовой базе, Node.js и uv выполните
+
+```sh
+dir=$(mktemp -d)
+npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund discord.js@14.28.1 @discordjs/rest@2.6.3
+uv venv "$dir/.venv"
+uv pip install --python "$dir/.venv/bin/python" discord.py==2.7.1
+KL_BOT_SDK_DIR="$dir" KL_DISCORD_REST_MODULES="$dir/node_modules" mix test test/kitsulan_web/bot_gateway_test.exs test/kitsulan_web/bot_api_test.exs
+```
+
+Оба клиента подключаются к временному серверу KitsuLAN на loopback,
+дожидаются готовности, находят канал, отправляют текст через REST и
+получают его через WebSocket. Тесты ядра дополнительно проверяют события
+от обычного пользователя, ограничения каналов, отзыв и повтор отправки.

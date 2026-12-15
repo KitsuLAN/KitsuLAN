@@ -7,6 +7,11 @@ defmodule KitsulanWeb.BotAPI do
 
   def init(opts), do: opts
 
+  def call(%{method: "GET", path_info: ["api", version, "gateway", "ws"]} = conn, _)
+      when version in ["v1", "v10"] do
+    KitsulanWeb.BotGateway.upgrade(conn)
+  end
+
   def call(%{path_info: ["api", version | path]} = conn, _) when version in ["v1", "v10"] do
     conn = put_resp_header(conn, "cache-control", "no-store")
 
@@ -23,6 +28,43 @@ defmodule KitsulanWeb.BotAPI do
   end
 
   def call(conn, _), do: conn
+
+  defp request(conn, _, "GET", ["gateway", "bot"]) do
+    json(conn, 200, %{
+      url: KitsulanWeb.BotGateway.url(conn),
+      shards: 1,
+      session_start_limit: %{
+        total: 1000,
+        remaining: 1000,
+        reset_after: 86_400_000,
+        max_concurrency: 1
+      }
+    })
+  end
+
+  defp request(conn, _, "GET", ["gateway"]),
+    do: json(conn, 200, %{url: KitsulanWeb.BotGateway.url(conn)})
+
+  defp request(conn, {uid, hash}, "GET", ["oauth2", "applications", "@me"]) do
+    case Bots.active(hash) do
+      nil ->
+        error(conn, 401, 0, "401: Unauthorized")
+
+      app ->
+        # SDK требует owner. Возвращаем публичную карточку самого бота, не личность владельца.
+        json(conn, 200, %{
+          id: to_string(app.application_id),
+          name: app.name,
+          description: "",
+          icon: nil,
+          flags: 0,
+          bot_public: false,
+          bot_require_code_grant: false,
+          verify_key: "",
+          owner: user(Repo.get!(User, uid))
+        })
+    end
+  end
 
   defp request(conn, {uid, _}, "GET", ["users", "@me"]),
     do: json(conn, 200, user(Repo.get!(User, uid)))
@@ -41,10 +83,21 @@ defmodule KitsulanWeb.BotAPI do
          {:ok, operation} <- operation(conn, method, tail),
          {:ok, result} <- BotAPI.channel(actor, cid, operation) do
       cond do
-        method == "DELETE" -> send_resp(conn, 204, "")
-        operation == :show -> json(conn, 200, channel(result))
-        is_list(result) -> json(conn, 200, messages(result))
-        true -> json(conn, 200, hd(messages([result])))
+        method == "DELETE" ->
+          send_resp(conn, 204, "")
+
+        operation == :show ->
+          json(conn, 200, channel(result))
+
+        is_list(result) ->
+          json(conn, 200, messages(result))
+
+        method == "POST" ->
+          {:post, _, nonce, _} = operation
+          json(conn, 200, Map.put(hd(messages([result])), :nonce, nonce))
+
+        true ->
+          json(conn, 200, hd(messages([result])))
       end
     else
       e -> failure(conn, e)
@@ -75,11 +128,11 @@ defmodule KitsulanWeb.BotAPI do
   end
 
   defp operation(conn, "POST", ["messages"]) do
-    with {:ok, text} <- content(conn), do: {:ok, {:post, text}}
+    with {:ok, text, nonce, enforce} <- content(conn), do: {:ok, {:post, text, nonce, enforce}}
   end
 
   defp operation(conn, "PATCH", ["messages", raw]) do
-    with {:ok, id} <- id(raw), {:ok, text} <- content(conn), do: {:ok, {:edit, id, text}}
+    with {:ok, id} <- id(raw), {:ok, text, _, _} <- content(conn), do: {:ok, {:edit, id, text}}
   end
 
   defp operation(_, "DELETE", ["messages", raw]) do
@@ -118,17 +171,38 @@ defmodule KitsulanWeb.BotAPI do
          {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(mime),
          {:ok, body, _} <- read_body(conn, length: 32768),
          {:ok, %{"content" => text} = map} when is_binary(text) <- Jason.decode(body),
-         [] <- Map.keys(map) -- ["content", "allowed_mentions", "tts", "flags"],
+         [] <-
+           Map.keys(map) --
+             [
+               "content",
+               "allowed_mentions",
+               "tts",
+               "flags",
+               "nonce",
+               "enforce_nonce",
+               "attachments",
+               "embeds",
+               "components",
+               "sticker_ids"
+             ],
+         true <-
+           Enum.all?(~w(attachments embeds components sticker_ids), &(Map.get(map, &1, []) == [])),
+         enforce when is_boolean(enforce) <- Map.get(map, "enforce_nonce", false),
+         nonce = map["nonce"],
+         true <-
+           (is_nil(nonce) and not enforce) or
+             (is_binary(nonce) and byte_size(nonce) in 1..100 and String.length(nonce) <= 25) or
+             (is_integer(nonce) and nonce in 0..18_446_744_073_709_551_615),
          false <- Map.get(map, "tts", false),
          0 <- Map.get(map, "flags", 0) do
-      {:ok, text}
+      {:ok, text, nonce, enforce}
     else
       {:more, _, _} -> :large
       _ -> :invalid
     end
   end
 
-  defp channel(c),
+  def channel(c),
     do: %{
       id: to_string(c.id),
       guild_id: to_string(c.guild_id),
@@ -140,7 +214,7 @@ defmodule KitsulanWeb.BotAPI do
       rate_limit_per_user: div(c.slowmode_ms, 1000)
     }
 
-  defp user(u),
+  def user(u),
     do: %{
       id: to_string(u.id),
       username: u.username,
@@ -150,7 +224,7 @@ defmodule KitsulanWeb.BotAPI do
       bot: Bitwise.band(u.flags, 2) != 0
     }
 
-  defp messages(rows) do
+  def messages(rows) do
     authors =
       rows
       |> Enum.map(& &1.author_id)
@@ -209,5 +283,7 @@ defmodule KitsulanWeb.BotAPI do
 
   defp json(conn, status, data),
     do:
-      conn |> put_resp_content_type("application/json") |> send_resp(status, Jason.encode!(data))
+      conn
+      |> put_resp_content_type("application/json", nil)
+      |> send_resp(status, Jason.encode!(data))
 end

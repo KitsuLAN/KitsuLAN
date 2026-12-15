@@ -24,6 +24,7 @@ defmodule Kitsulan.Application do
       {Phoenix.PubSub, name: Kitsulan.PubSub},
       # Кластер ядра (Р342): область `:pg` и состав узлов — до всех, кто ищет владельцев.
       Kitsulan.Cluster.pg_child_spec(),
+      %{id: Kitsulan.BotEvents, start: {:pg, :start_link, [Kitsulan.BotEvents]}},
       Kitsulan.Cluster,
       # Кеш в памяти (Р311): хранилище и его служебное состояние — до первых чтений настроек.
       Kitsulan.Cache.Store,

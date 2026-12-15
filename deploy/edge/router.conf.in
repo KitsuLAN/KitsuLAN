@@ -22,6 +22,12 @@ http {
 
     # Пропуск роя Kitsunebi (`cas:swarm`, 30 дней) лежит в пути анонса и веб-сида
     # (`/v1/ns/…/swarm/{пропуск}/…`): в журнал — путь без него.
+    # Gateway возвращает адрес того же инстанса с внешним портом.
+    map $uri $core_host {
+        ~^/api/ $http_host;
+        default $host;
+    }
+
     map $uri $edge_log_uri {
         ~^/webhooks/ /webhooks/-;
         "~^(?<swarm_head>.*/swarm/)[^/]+(?<swarm_tail>/.*)?$" "${swarm_head}-${swarm_tail}";
@@ -70,7 +76,7 @@ http {
         real_ip_recursive on;
 
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_set_header Host $core_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $edge_proto;

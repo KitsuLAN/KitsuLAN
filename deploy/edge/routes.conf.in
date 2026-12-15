@@ -19,6 +19,7 @@ location = /.well-known/kitsulan {
 
 # Р414. Токен бота принимается только в Authorization.
 location ^~ /api/ {
+    proxy_read_timeout 120s;
     access_log off;
     client_max_body_size 32k;
     proxy_pass $core;

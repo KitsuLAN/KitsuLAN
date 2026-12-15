@@ -289,8 +289,12 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   end
 
   def manage_application_bot(request, context) do
-    with {:ok, token} <- Kitsulan.Bots.manage(context.user.id, request),
-         do: {:ok, %V1.ManageApplicationBotResponse{token: token}}
+    with {:ok, token} <- Kitsulan.Bots.manage(context.user.id, request) do
+      if request.action in [:BOT_ACTION_ROTATE, :BOT_ACTION_REVOKE],
+        do: Kitsulan.BotEvents.refresh(request.application_id)
+
+      {:ok, %V1.ManageApplicationBotResponse{token: token}}
+    end
   end
 
   def list_guild_bots(request, context) do
@@ -300,7 +304,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
           %V1.GuildBot{
             bot: struct!(V1.ApplicationBot, row.bot),
             send: row.send,
-            history: row.history
+            history: row.history,
+            live: row.live
           }
         end)
 
@@ -364,6 +369,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   def delete_developer_application(request, context) do
     with {:ok, _} <-
            Kitsulan.DeveloperApplications.delete(context.user.id, request.application_id) do
+      Kitsulan.BotEvents.refresh(request.application_id)
       {:ok, %V1.DeleteDeveloperApplicationResponse{}}
     end
   end

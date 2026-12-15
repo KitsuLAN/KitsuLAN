@@ -26,9 +26,9 @@ defmodule KitsulanWeb.GatewayClient do
     {server, port}
   end
 
-  def connect(port) do
+  def connect(port, path \\ "/gateway") do
     {:ok, conn} = Mint.HTTP.connect(:http, "localhost", port, protocols: [:http1])
-    {:ok, conn, ref} = Mint.WebSocket.upgrade(:ws, conn, "/gateway", [])
+    {:ok, conn, ref} = Mint.WebSocket.upgrade(:ws, conn, path, [])
     {conn, status, headers, rest, foreign} = await_upgrade(conn, ref, nil, [], [])
 
     # Как в `recv/2`: чужое — обратно в ящик. Сокет Mint (`active: :once`)
@@ -107,6 +107,7 @@ defmodule KitsulanWeb.GatewayClient do
 
       decoded =
         Enum.flat_map(frames, fn
+          {:text, json} -> [Jason.decode!(json)]
           {:binary, bin} -> [GW.ServerFrame.decode(bin)]
           {:close, code, _reason} -> [{:closed, code}]
           _ -> []
