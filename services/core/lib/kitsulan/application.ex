@@ -11,6 +11,7 @@ defmodule Kitsulan.Application do
     Kitsulan.Voice.Keys.load!()
     Kitsulan.Identity.OAuth.providers()
     Kitsulan.Identity.Mailer.load!()
+    Kitsulan.Push.Web.load!()
 
     children = [
       {Task.Supervisor, name: Kitsulan.EmailTasks, max_children: 16},
@@ -62,6 +63,7 @@ defmodule Kitsulan.Application do
       Kitsulan.Files.GuestKey,
       # Доставка публикаций новостных каналов подписчикам (Р359) — из очереди, у лидера.
       Kitsulan.News.Delivery,
+      Kitsulan.Push.Delivery,
       # Автоархив веток (Р360) — у лидера.
       Kitsulan.Threads.Archiver,
       Kitsulan.Guilds.Expiry,

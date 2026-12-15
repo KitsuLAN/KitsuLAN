@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {browserNotification} from '@app/kitsulan/push/BrowserNotification';
 import {
 	getNotificationAlertOptions,
 	isMobileOrTabletUserAgent,
@@ -344,19 +345,21 @@ self.addEventListener('push', (event: PushEvent) => {
 	event.waitUntil(
 		(async () => {
 			await ensureServiceWorkerReady;
-			let raw: unknown;
-			let rawText: string | null = null;
-			try {
-				rawText = event.data?.text() ?? null;
-			} catch {
-				rawText = null;
+			const privatePush = browserNotification(event.data?.text(), self.navigator.language);
+			if (privatePush) {
+				await self.registration.showNotification(privatePush.title, {
+					body: privatePush.body,
+					tag: 'kitsulan-unread',
+					data: {url: self.location.origin + '/'},
+				});
+				return;
 			}
+			let raw: unknown;
 			try {
 				raw = event.data?.json?.();
 			} catch (error) {
 				await log('error', 'push: JSON parse failed', {
 					error: describeError(error),
-					rawPreview: rawText?.slice(0, 512) ?? null,
 				});
 			}
 			const payload = normalizePushPayload(raw);
@@ -451,121 +454,7 @@ self.addEventListener('notificationclose', (event: NotificationEvent) => {
 	event.waitUntil(log('debug', 'notificationclose', {tag: event.notification.tag}));
 });
 
-interface PushSubscriptionChangeEvent extends ExtendableEvent {
-	oldSubscription?: PushSubscription | null;
-	newSubscription?: PushSubscription | null;
-}
-
-const arrayBufferToBase64Url = (buffer: ArrayBuffer | null): string | null => {
-	if (!buffer) return null;
-	const bytes = new Uint8Array(buffer);
-	let binary = '';
-	for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
-	return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-const urlBase64ToUint8Array = (base64: string): Uint8Array => {
-	const padding = '='.repeat((4 - (base64.length % 4)) % 4);
-	const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
-	const out = new Uint8Array(raw.length);
-	for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
-	return out;
-};
-const fetchInstanceConfig = async (): Promise<{
-	apiClient: string;
-	vapidKey: string | null;
-} | null> => {
-	try {
-		const res = await fetch('/api/.well-known/fluxer', {credentials: 'include'});
-		if (!res.ok) return null;
-		const data = (await res.json()) as {
-			endpoints?: {
-				api_client?: string;
-				api?: string;
-			};
-			push?: {
-				public_vapid_key?: string | null;
-			};
-		};
-		const apiClient = data.endpoints?.api_client ?? data.endpoints?.api;
-		if (!apiClient) return null;
-		return {apiClient, vapidKey: data.push?.public_vapid_key ?? null};
-	} catch (error) {
-		await log('error', 'Failed to fetch instance config in SW', {error: describeError(error)});
-		return null;
-	}
-};
-const SW_API_VERSION = 1;
-const rotateSubscriptionOnServer = async (
-	oldEndpoint: string,
-	newSub: PushSubscription,
-	apiClient: string,
-): Promise<void> => {
-	const p256dh = arrayBufferToBase64Url(newSub.getKey('p256dh'));
-	const auth = arrayBufferToBase64Url(newSub.getKey('auth'));
-	if (!p256dh || !auth) {
-		await log('error', 'rotate: new subscription missing keys');
-		return;
-	}
-	const url = `${apiClient}/v${SW_API_VERSION}/users/@me/push/rotate`;
-	try {
-		const res = await fetch(url, {
-			method: 'POST',
-			credentials: 'include',
-			headers: {'Content-Type': 'application/json'},
-			body: JSON.stringify({
-				old_endpoint: oldEndpoint,
-				endpoint: newSub.endpoint,
-				keys: {p256dh, auth},
-				user_agent: self.navigator.userAgent,
-			}),
-		});
-		await log(res.ok ? 'info' : 'error', 'rotate: server response', {status: res.status, ok: res.ok});
-	} catch (error) {
-		await log('error', 'rotate: fetch failed', {error: describeError(error)});
-	}
-};
-
-self.addEventListener('pushsubscriptionchange', (event: PushSubscriptionChangeEvent) => {
-	event.waitUntil(
-		(async () => {
-			await ensureServiceWorkerReady;
-			await log('info', 'pushsubscriptionchange', {
-				hasOld: Boolean(event.oldSubscription),
-				hasNew: Boolean(event.newSubscription),
-				oldEndpoint: event.oldSubscription?.endpoint ?? null,
-				newEndpoint: event.newSubscription?.endpoint ?? null,
-			});
-			try {
-				const oldEndpoint = event.oldSubscription?.endpoint ?? null;
-				let appServerKey = event.oldSubscription?.options?.applicationServerKey ?? null;
-				const config = await fetchInstanceConfig();
-				if (!appServerKey && config?.vapidKey) {
-					appServerKey = urlBase64ToUint8Array(config.vapidKey).buffer as ArrayBuffer;
-				}
-				if (!appServerKey) {
-					await log('error', 'pushsubscriptionchange: no VAPID key available');
-					await postMessageToClients({type: 'PUSH_SUBSCRIPTION_CHANGE'});
-					return;
-				}
-				const newSub =
-					event.newSubscription ??
-					(await self.registration.pushManager.subscribe({
-						userVisibleOnly: true,
-						applicationServerKey: appServerKey,
-					}));
-				if (oldEndpoint && config) {
-					await rotateSubscriptionOnServer(oldEndpoint, newSub, config.apiClient);
-				} else {
-					await log('warn', 'pushsubscriptionchange: unable to rotate on server', {
-						hasOldEndpoint: Boolean(oldEndpoint),
-						hasConfig: Boolean(config),
-					});
-				}
-				await postMessageToClients({type: 'PUSH_SUBSCRIPTION_CHANGE'});
-			} catch (error) {
-				await log('error', 'pushsubscriptionchange handler failed', {error: describeError(error)});
-				await postMessageToClients({type: 'PUSH_SUBSCRIPTION_CHANGE'}).catch(() => undefined);
-			}
-		})(),
-	);
+// У service worker нет токена сессии. Новую подписку подтверждает владелец в клиенте.
+self.addEventListener('pushsubscriptionchange', (event: ExtendableEvent) => {
+	event.waitUntil(postMessageToClients({type: 'KITSULAN_PUSH_CHANGED'}));
 });

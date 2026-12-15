@@ -243,11 +243,7 @@ export async function registerPushSubscription(): Promise<string | null> {
 			const p256dh = arrayBufferToBase64Url(subscription.getKey('p256dh'));
 			const auth = arrayBufferToBase64Url(subscription.getKey('auth'));
 			if (!subscription.endpoint || !p256dh || !auth) {
-				logger.error('Push subscription did not contain expected data', {
-					endpoint: subscription.endpoint,
-					p256dh,
-					auth,
-				});
+				logger.error('Push subscription did not contain expected data');
 				return null;
 			}
 			const installedApp = isStandalonePwa();
@@ -293,6 +289,8 @@ export async function registerPushSubscription(): Promise<string | null> {
 }
 
 export async function unregisterAllPushSubscriptions(): Promise<void> {
+	// Р404. Подписками KitsuLAN управляет сессия устройства, без REST Fluxer.
+	if (!getPublicVapidKey()) return;
 	if (isWebPushBlockedForNativeDesktop()) {
 		await cleanupNativeDesktopWebPushSubscriptions('unregister-all-blocked-native-desktop');
 		return;

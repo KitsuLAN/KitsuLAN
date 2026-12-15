@@ -240,6 +240,9 @@ service IdentityService {
   // Сменить пароль, подтвердив текущим. Сессии остальных устройств гаснут
   // (их шлюз закрывается с кодом 4009); сессия этого устройства остаётся.
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  // Р404. Подписка привязана к текущей сессии устройства.
+  rpc GetWebPush(GetWebPushRequest) returns (GetWebPushResponse);
+  rpc SetWebPush(SetWebPushRequest) returns (SetWebPushResponse);
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -695,6 +698,25 @@ message ChangePasswordResponse {
   // Сколько сессий других устройств закрыто.
   uint32 revoked_devices = 1;
 }
+
+message GetWebPushRequest {}
+message GetWebPushResponse {
+  // Несжатая точка P-256. Пусто, если инстанс отключил Web Push.
+  bytes application_server_key = 1;
+  bool subscribed = 2;
+  bool preview = 3;
+  bytes endpoint_digest = 4;
+}
+
+message SetWebPushRequest {
+  bool enabled = 1;
+  string endpoint = 2;
+  bytes p256dh = 3;
+  bytes auth = 4;
+  bytes application_server_key = 5;
+  bool preview = 6;
+}
+message SetWebPushResponse {}
 
 message ListDevicesRequest {}
 

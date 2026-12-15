@@ -59,6 +59,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       V1.GetProfileImagesTicketResponse
 
   rpc "ChangePassword", V1.ChangePasswordRequest, V1.ChangePasswordResponse
+  rpc "GetWebPush", V1.GetWebPushRequest, V1.GetWebPushResponse
+  rpc "SetWebPush", V1.SetWebPushRequest, V1.SetWebPushResponse
   rpc "ListDevices", V1.ListDevicesRequest, V1.ListDevicesResponse
   rpc "RevokeDevice", V1.RevokeDeviceRequest, V1.RevokeDeviceResponse
   rpc "DisableAccount", V1.DisableAccountRequest, V1.DisableAccountResponse
@@ -560,6 +562,14 @@ defmodule KitsulanWeb.Rpc.IdentityService do
           error
       end
     end
+  end
+
+  def get_web_push(_, ctx) do
+    {:ok, struct!(V1.GetWebPushResponse, Kitsulan.Push.status(ctx.device.id))}
+  end
+
+  def set_web_push(r, ctx) do
+    with :ok <- Kitsulan.Push.set(ctx.device.id, r), do: {:ok, %V1.SetWebPushResponse{}}
   end
 
   def list_devices(%V1.ListDevicesRequest{}, context) do

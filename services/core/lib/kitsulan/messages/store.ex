@@ -153,18 +153,21 @@ defmodule Kitsulan.Messages.Store do
 
     # Личные каналы считают все сообщения непрочитанными, это не упоминания.
     inbox = guild_id != nil and notified != []
+    push = notified != [] and message.kind == :default and Kitsulan.Push.Web.config() != nil
 
     %{
       rows: [
         [id, pts, at, reply_id, reply_author, reply_content, reply_file, counted, reads, mentions]
       ]
     } =
-      if message.torrents == [] and not inbox do
+      if message.torrents == [] and not inbox and not push do
         insert.()
       else
         {:ok, result} =
           Repo.transaction(fn ->
             %{rows: [[id, _, at, _, _, _, _, delivered | _]]} = result = insert.()
+
+            if push, do: Kitsulan.Push.enqueue!(delivered, guild_id, channel_id, id)
 
             if inbox,
               do:

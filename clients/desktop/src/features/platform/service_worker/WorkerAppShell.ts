@@ -98,6 +98,9 @@ function shellRequest(runtime: AppShellRuntime, url: string, cache: RequestCache
 
 export async function seedAppShell(runtime: AppShellRuntime): Promise<void> {
 	const response = await runtime.fetch(shellRequest(runtime, APP_SHELL_SEED_PATH, 'reload', 'auto'));
+	// KitsuLAN serves a static index without the Fluxer shell header. Skip shell caching
+	// on such hosts so Web Push can install without trusting an unmarked document.
+	if (response.headers.get(APP_SHELL_MARKER_HEADER) !== '1') return;
 	if ((await appShellBuildId(response)) !== runtime.version) throw new Error('Precache shell build mismatch');
 	const cache = await runtime.caches.open(runtime.navigationCacheName);
 	await cache.put(APP_SHELL_CACHE_KEY, response);
