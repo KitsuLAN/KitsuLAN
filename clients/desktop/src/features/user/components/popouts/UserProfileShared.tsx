@@ -513,7 +513,6 @@ export const UserProfileConnections: React.FC<{
 		e.stopPropagation();
 		openExternalUrlWithWarning(url);
 	}, []);
-	// KitsuLAN: привязок внешних учётных записей пока нет (Ш8).
 	if (!KitsulanCapabilities.connections || StreamerMode.shouldHidePersonalInformation) {
 		return null;
 	}

@@ -546,6 +546,7 @@ defmodule Kitsulan.Identity.V1.GetUserProfileResponse do
 
   field :timezone_offset, 4, proto3_optional: true, type: :sint32, json_name: "timezoneOffset"
   field :guild_profile, 5, type: Kitsulan.Identity.V1.GuildProfile, json_name: "guildProfile"
+  field :connections, 6, repeated: true, type: Kitsulan.Identity.V1.ProfileConnection
 end
 
 defmodule Kitsulan.Identity.V1.GuildProfile do
@@ -1208,4 +1209,125 @@ defmodule Kitsulan.Identity.V1.CompletePasskeyRelayResponse do
     full_name: "kitsulan.identity.v1.CompletePasskeyRelayResponse",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ProfileConnection do
+  @moduledoc """
+  Подтверждённая привязка для показа в профиле. Учетные данные не передаются.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ProfileConnection",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :provider, 2, type: :string
+  field :name, 3, type: :string
+  field :url, 4, type: :string
+  field :visibility_flags, 5, type: :uint32, json_name: "visibilityFlags"
+  field :sort_order, 6, type: :uint32, json_name: "sortOrder"
+end
+
+defmodule Kitsulan.Identity.V1.ListConnectionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListConnectionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ListConnectionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ListConnectionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :connections, 1, repeated: true, type: Kitsulan.Identity.V1.ProfileConnection
+end
+
+defmodule Kitsulan.Identity.V1.UpdateConnectionRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.UpdateConnectionRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+  field :visibility_flags, 2, proto3_optional: true, type: :uint32, json_name: "visibilityFlags"
+end
+
+defmodule Kitsulan.Identity.V1.UpdateConnectionResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.UpdateConnectionResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.RemoveConnectionRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RemoveConnectionRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :id, 1, type: :fixed64
+end
+
+defmodule Kitsulan.Identity.V1.RemoveConnectionResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.RemoveConnectionResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.ReorderConnectionsRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ReorderConnectionsRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ids, 1, repeated: true, type: :fixed64
+end
+
+defmodule Kitsulan.Identity.V1.ReorderConnectionsResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.ReorderConnectionsResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+end
+
+defmodule Kitsulan.Identity.V1.BeginDomainConnectionRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.BeginDomainConnectionRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :domain, 1, type: :string
+end
+
+defmodule Kitsulan.Identity.V1.BeginDomainConnectionResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.BeginDomainConnectionResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :domain, 1, type: :string
+  field :token, 2, type: :string
+  field :initiation_token, 3, type: :string, json_name: "initiationToken"
+end
+
+defmodule Kitsulan.Identity.V1.VerifyDomainConnectionRequest do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.VerifyDomainConnectionRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :initiation_token, 1, type: :string, json_name: "initiationToken"
+end
+
+defmodule Kitsulan.Identity.V1.VerifyDomainConnectionResponse do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.VerifyDomainConnectionResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :connection, 1, type: Kitsulan.Identity.V1.ProfileConnection
 end

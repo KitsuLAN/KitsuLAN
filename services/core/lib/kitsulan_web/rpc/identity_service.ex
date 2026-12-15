@@ -4,7 +4,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
   use KitsulanWeb.Connect.Service, name: "kitsulan.identity.v1.IdentityService"
 
   alias Kitsulan.{Error, Files, Guilds, Identity, Instance, Profiles, Registration}
-  alias Kitsulan.Identity.{Handoff, PasskeyRelays, Passkeys, SecondFactor, Username}
+  alias Kitsulan.Identity.{Connections, Handoff, PasskeyRelays, Passkeys, SecondFactor, Username}
   alias Kitsulan.Identity.V1, as: V1
   alias KitsulanWeb.Rpc.{Limits, Proto}
 
@@ -22,6 +22,16 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
   rpc "EnableTotp", V1.EnableTotpRequest, V1.EnableTotpResponse
   rpc "DisableTotp", V1.DisableTotpRequest, V1.DisableTotpResponse
+  rpc "BeginDomainConnection", V1.BeginDomainConnectionRequest, V1.BeginDomainConnectionResponse
+
+  rpc "VerifyDomainConnection",
+      V1.VerifyDomainConnectionRequest,
+      V1.VerifyDomainConnectionResponse
+
+  rpc "ListConnections", V1.ListConnectionsRequest, V1.ListConnectionsResponse
+  rpc "UpdateConnection", V1.UpdateConnectionRequest, V1.UpdateConnectionResponse
+  rpc "RemoveConnection", V1.RemoveConnectionRequest, V1.RemoveConnectionResponse
+  rpc "ReorderConnections", V1.ReorderConnectionsRequest, V1.ReorderConnectionsResponse
   rpc "SetUserNote", V1.SetUserNoteRequest, V1.SetUserNoteResponse
   rpc "UpdateProfile", V1.UpdateProfileRequest, V1.UpdateProfileResponse
   rpc "GetUserProfile", V1.GetUserProfileRequest, V1.GetUserProfileResponse
@@ -227,6 +237,42 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     end
   end
 
+  def begin_domain_connection(r, ctx) do
+    with :ok <- Limits.check(:begin_domain, ctx.remote_ip, to_string(ctx.user.id)),
+         {:ok, challenge} <- Connections.begin_domain(ctx.user.id, r.domain) do
+      {:ok, struct!(V1.BeginDomainConnectionResponse, challenge)}
+    end
+  end
+
+  def verify_domain_connection(r, ctx) do
+    with :ok <- Limits.check(:verify_domain, ctx.remote_ip, to_string(ctx.user.id)),
+         {:ok, connection} <- Connections.verify_domain(ctx.user.id, r.initiation_token) do
+      {:ok,
+       %V1.VerifyDomainConnectionResponse{connection: struct!(V1.ProfileConnection, connection)}}
+    end
+  end
+
+  defp connections(uid, viewer),
+    do: Enum.map(Connections.list(uid, viewer), &struct!(V1.ProfileConnection, &1))
+
+  def list_connections(_, ctx),
+    do: {:ok, %V1.ListConnectionsResponse{connections: connections(ctx.user.id, ctx.user.id)}}
+
+  def update_connection(r, ctx) do
+    with {:ok, _} <- Connections.update(ctx.user.id, r.id, r.visibility_flags),
+         do: {:ok, %V1.UpdateConnectionResponse{}}
+  end
+
+  def remove_connection(r, ctx) do
+    with {:ok, _} <- Connections.remove(ctx.user.id, r.id),
+         do: {:ok, %V1.RemoveConnectionResponse{}}
+  end
+
+  def reorder_connections(r, ctx) do
+    with {:ok, _} <- Connections.reorder(ctx.user.id, r.ids),
+         do: {:ok, %V1.ReorderConnectionsResponse{}}
+  end
+
   def set_user_note(%V1.SetUserNoteRequest{} = request, context) do
     with :ok <- Kitsulan.Identity.UserNotes.set(context.user.id, request.target_id, request.note) do
       {:ok, %V1.SetUserNoteResponse{}}
@@ -249,6 +295,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
              do: Proto.own_profile_about(user),
              else: Proto.profile_about(user)
            ),
+         connections: connections(user_id, context.user.id),
          guild_profile: guild_profile(guild_id, context.user.id, user_id),
          timezone_offset: Kitsulan.Identity.ProfileDetails.offset(user, context.user.id),
          mutual_friends: Enum.map(mutual, &Proto.user/1)

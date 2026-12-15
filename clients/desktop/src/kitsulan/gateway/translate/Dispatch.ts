@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Что переводчик отдаёт Fluxer (событие его шлюза) и что ему нужно знать сверх кадра.
 
+import type {ConnectionListResponse} from '@fluxer/schema/src/domains/connection/ConnectionSchemas';
 import type {EntranceSoundPlayPayload} from '@app/features/voice/events/EntranceSoundPlay';
 import type {UserNoteUpdatePayload} from '@app/features/user/events/UserNoteUpdate';
 import type {ForumUnreadsPayload} from '@app/features/forum/state/ForumReadState';
@@ -151,6 +152,7 @@ interface DispatchDataMap {
 	MESSAGE_REACTION_REMOVE_ALL: MessageReactionRemoveAllData;
 	CHANNEL_PINS_UPDATE: ChannelPinsUpdatePayload;
 	ENTRANCE_SOUND_PLAY: EntranceSoundPlayPayload;
+	USER_CONNECTIONS_UPDATE: {connections: ConnectionListResponse};
 	SAVED_MEDIA_CHANGED: Record<string, never>;
 	ENTRANCE_SOUNDS_CHANGED: Record<string, never>;
 	INSTANCE_BADGES_CHANGED: Record<string, never>;

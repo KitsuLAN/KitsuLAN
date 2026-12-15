@@ -9,6 +9,7 @@ import {AUDIT_LOG_ROUTES} from '@app/kitsulan/rest/AuditLogRoutes';
 import {AUTH_ROUTES} from '@app/kitsulan/rest/AuthRoutes';
 import {CALL_ROUTES} from '@app/kitsulan/rest/CallRoutes';
 import {CHANNEL_ROUTES} from '@app/kitsulan/rest/ChannelRoutes';
+import {CONNECTION_ROUTES} from '@app/kitsulan/rest/ConnectionRoutes';
 import {DIRECT_ROUTES} from '@app/kitsulan/rest/DirectRoutes';
 import {EXPRESSION_ROUTES} from '@app/kitsulan/rest/ExpressionRoutes';
 import {GUILD_ROUTES} from '@app/kitsulan/rest/GuildRoutes';
@@ -28,6 +29,7 @@ import {STREAM_ROUTES} from '@app/kitsulan/rest/StreamRoutes';
 
 export const ROUTES: ReadonlyArray<Route> = [
 	...AUTH_ROUTES,
+	...CONNECTION_ROUTES,
 	...ACCOUNT_ROUTES,
 	...ENTRANCE_SOUND_ROUTES,
 	...SAVED_MEDIA_ROUTES,

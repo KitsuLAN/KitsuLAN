@@ -622,6 +622,19 @@ defmodule KitsulanWeb.Gateway.Session do
     )
   end
 
+  def handle_info(:connections_changed, state) do
+    uid = state.user.id
+
+    connections =
+      Kitsulan.Identity.Connections.list(uid, uid)
+      |> Enum.map(&struct!(Kitsulan.Identity.V1.ProfileConnection, &1))
+
+    emit(
+      state,
+      {:connections_changed, %Kitsulan.Gateway.V1.ConnectionsChanged{connections: connections}}
+    )
+  end
+
   def handle_info(:saved_media_changed, state) do
     emit(state, {:saved_media_changed, %Kitsulan.Gateway.V1.SavedMediaChanged{}})
   end

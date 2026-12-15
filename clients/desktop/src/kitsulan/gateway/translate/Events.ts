@@ -3,6 +3,7 @@
 // (категория и наследующие её каналы) или ни одного (Fluxer такого не знает).
 
 import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
+import {profileConnection} from '@app/kitsulan/gateway/translate/Connections';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {fluxerCustomStatus} from '@app/kitsulan/gateway/translate/CustomStatus';
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
@@ -424,6 +425,8 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			if (self === undefined) return [passkeys];
 			return [dispatch('USER_UPDATE', selfSecurityUpdate(self, kind.value.totpEnabled)), passkeys];
 		}
+		case 'connectionsChanged':
+			return [dispatch('USER_CONNECTIONS_UPDATE', {connections: kind.value.connections.map(profileConnection)})];
 		case 'savedMediaChanged':
 			return [dispatch('SAVED_MEDIA_CHANGED', {})];
 		case 'entranceSoundsChanged':

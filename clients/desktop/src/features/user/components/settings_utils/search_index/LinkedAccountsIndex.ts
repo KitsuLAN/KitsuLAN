@@ -61,7 +61,6 @@ export const linkedAccountsIndex: Array<SearchableSettingDescriptor> = [
 			SOCIAL_DESCRIPTOR,
 		],
 		description: LINK_EXTERNAL_ACCOUNTS_AND_DOMAINS_TO_YOUR_PROFILE_DESCRIPTOR,
-		// KitsuLAN: привязок внешних учётных записей пока нет (Ш8).
 		isVisible: () => KitsulanCapabilities.connections && shouldShowClaimedAccountSettings(),
 	},
 ];

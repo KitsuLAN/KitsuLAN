@@ -53,7 +53,6 @@ export const generalSettingsSections = [
 		label: LINKED_CONNECTIONS_DESCRIPTOR,
 		keywords: [],
 		isAdvanced: false,
-		// KitsuLAN: привязок внешних учётных записей пока нет (Ш8).
 		isVisible: () => KitsulanCapabilities.connections,
 	},
 	{id: 'signed-in-devices', tabType: 'devices', label: SIGNED_IN_DEVICES_DESCRIPTOR, keywords: [], isAdvanced: false},

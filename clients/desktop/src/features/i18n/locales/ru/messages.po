@@ -41351,3 +41351,9 @@ msgstr "Сохраните GIF из сообщения, и он появится
 
 msgid "No GIFs found"
 msgstr "GIF не найдены"
+
+msgid "Add this DNS TXT record, then verify within 30 minutes. Starting again replaces the previous code."
+msgstr "Добавьте эту TXT-запись в DNS и подтвердите домен в течение 30 минут. При повторном запросе прежний код перестанет действовать."
+
+msgid "Only you can see a new connection. Edit it to choose who can see it on your profile."
+msgstr "Новую привязку видите только вы. В настройках привязки можно выбрать, кому показывать её в профиле."

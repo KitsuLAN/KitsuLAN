@@ -189,6 +189,16 @@ service IdentityService {
   rpc EnableTotp(EnableTotpRequest) returns (EnableTotpResponse);
   // Выключить: код из приложения или свой код восстановления (П10).
   rpc DisableTotp(DisableTotpRequest) returns (DisableTotpResponse);
+  // Подтверждение владения доменом для профиля, без права входа.
+  rpc BeginDomainConnection(BeginDomainConnectionRequest) returns (BeginDomainConnectionResponse);
+  rpc VerifyDomainConnection(VerifyDomainConnectionRequest) returns (VerifyDomainConnectionResponse);
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateConnection(UpdateConnectionRequest) returns (UpdateConnectionResponse);
+  rpc RemoveConnection(RemoveConnectionRequest) returns (RemoveConnectionResponse);
+  rpc ReorderConnections(ReorderConnectionsRequest) returns (ReorderConnectionsResponse);
+
   // Изменить имя пользователя, отображаемое имя, аватар и баннер. Только в
   // сети, не офлайн-действие: занято ли имя, решается в момент изменения.
   // Новое видят все, кто видит пользователя, — событием `UserUpdated`.
@@ -471,6 +481,7 @@ message GetUserProfileResponse {
   // Текущее смещение от UTC в минутах. Нет значения, если время скрыто.
   optional sint32 timezone_offset = 4;
   GuildProfile guild_profile = 5;
+  repeated ProfileConnection connections = 6;
 }
 
 // Пустые поля наследуют значения основного профиля. Картинки — в guild.v1.Member.
@@ -912,3 +923,47 @@ message CompletePasskeyRelayRequest {
 }
 
 message CompletePasskeyRelayResponse {}
+
+// Подтверждённая привязка для показа в профиле. Учетные данные не передаются.
+message ProfileConnection {
+  fixed64 id = 1;
+  string provider = 2;
+  string name = 3;
+  string url = 4;
+  // 0 — только владельцу, 1 — всем, 2 — друзьям, 4 — общим сообществам.
+  uint32 visibility_flags = 5;
+  uint32 sort_order = 6;
+}
+
+message ListConnectionsRequest {}
+message ListConnectionsResponse {
+  repeated ProfileConnection connections = 1;
+}
+message UpdateConnectionRequest {
+  fixed64 id = 1;
+  optional uint32 visibility_flags = 2;
+}
+message UpdateConnectionResponse {}
+message RemoveConnectionRequest {
+  fixed64 id = 1;
+}
+message RemoveConnectionResponse {}
+message ReorderConnectionsRequest {
+  repeated fixed64 ids = 1;
+}
+message ReorderConnectionsResponse {}
+
+message BeginDomainConnectionRequest {
+  string domain = 1;
+}
+message BeginDomainConnectionResponse {
+  string domain = 1;
+  string token = 2;
+  string initiation_token = 3;
+}
+message VerifyDomainConnectionRequest {
+  string initiation_token = 1;
+}
+message VerifyDomainConnectionResponse {
+  ProfileConnection connection = 1;
+}

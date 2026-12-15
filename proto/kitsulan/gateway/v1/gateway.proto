@@ -576,6 +576,7 @@ message Event {
     EntranceSoundPlay entrance_sound_play = 61;
     EntranceSoundsChanged entrance_sounds_changed = 62;
     SavedMediaChanged saved_media_changed = 63;
+    ConnectionsChanged connections_changed = 64;
     InboxChanged inbox_changed = 56;
     DirectPinsUpdated direct_pins_updated = 57;
     kitsulan.relationship.v1.Friendship friendship_updated = 58; // UNSPECIFIED при удалении.
@@ -1299,3 +1300,6 @@ message EntranceSoundPlay {
 
 message EntranceSoundsChanged {}
 message SavedMediaChanged {}
+message ConnectionsChanged {
+  repeated kitsulan.identity.v1.ProfileConnection connections = 1;
+}

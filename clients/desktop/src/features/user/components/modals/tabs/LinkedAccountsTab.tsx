@@ -46,7 +46,7 @@ import {
 	THIS_CONNECTION_HAS_NOT_BEEN_VERIFIED_DESCRIPTOR,
 } from '@app/features/user/utils/UserMessageDescriptors';
 import {ConnectionTypes} from '@fluxer/constants/src/ConnectionConstants';
-import {msg, ph} from '@lingui/core/macro';
+import {msg} from '@lingui/core/macro';
 import {Trans, useLingui} from '@lingui/react/macro';
 import {DotsSixVerticalIcon, GlobeSimpleIcon, PencilSimpleIcon, TrashIcon, UserListIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
@@ -379,8 +379,7 @@ const LinkedAccountsTab: React.FC = observer(() => {
 					title={i18n._(CONNECTIONS_DESCRIPTOR)}
 					description={
 						<Trans>
-							Link external accounts and domains to your {ph({PRODUCT_NAME: RuntimeConfig.productName})} profile.
-							Verified connections will be displayed on your profile for others to see.
+							Only you can see a new connection. Edit it to choose who can see it on your profile.
 						</Trans>
 					}
 					data-flx="user.linked-accounts-tab.connections"

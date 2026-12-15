@@ -172,7 +172,6 @@ const ALL_TABS_DESCRIPTORS: Array<SettingsTabDescriptor> = [
 		category: 'user_settings',
 		label: CONNECTIONS_DESCRIPTOR,
 		icon: UserListIcon,
-		// KitsuLAN: привязок внешних учётных записей пока нет (Ш8).
 		isVisible: () => KitsulanCapabilities.connections && shouldShowClaimedAccountSettings(),
 	},
 	{
