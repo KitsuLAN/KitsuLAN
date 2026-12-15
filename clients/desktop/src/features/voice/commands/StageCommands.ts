@@ -149,7 +149,7 @@ export function cancelRequestToSpeak(guildId: string, channelId: string): Promis
 
 export function acceptSpeakerInvite(guildId: string, channelId: string): Promise<boolean> {
 	return runStageAction('accept', () =>
-		patchOwnVoiceState(guildId, {channel_id: channelId, request_to_speak_timestamp: null}),
+		patchOwnVoiceState(guildId, {channel_id: channelId, accept_invite: true}),
 	);
 }
 

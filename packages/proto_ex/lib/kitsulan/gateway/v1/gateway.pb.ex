@@ -1878,6 +1878,9 @@ defmodule Kitsulan.Gateway.V1.VoiceState do
   field :user, 12, type: Kitsulan.Identity.V1.User
   field :member, 13, type: Kitsulan.Guild.V1.Member
   field :watching, 14, repeated: true, type: :fixed64
+  field :stage_id, 15, proto3_optional: true, type: :fixed64, json_name: "stageId"
+  field :stage_topic, 16, type: :string, json_name: "stageTopic"
+  field :request_to_speak_ms, 17, type: :int64, json_name: "requestToSpeakMs"
 end
 
 defmodule Kitsulan.Gateway.V1.VoiceStateUpdated do

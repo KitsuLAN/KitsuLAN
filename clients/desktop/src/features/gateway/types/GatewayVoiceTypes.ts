@@ -18,6 +18,8 @@ export interface VoiceState {
 	self_stream: boolean;
 	viewer_stream_keys?: ReadonlyArray<string> | null;
 	suppress?: boolean;
+	stage_id?: string;
+	stage_topic?: string;
 	request_to_speak_timestamp?: string | null;
 	member?: GuildMemberData;
 	e2ee_capable?: boolean;

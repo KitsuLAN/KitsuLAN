@@ -12,7 +12,17 @@ defmodule Kitsulan.Guilds.Channel do
     field :parent_id, :id
 
     field :kind, Ecto.Enum,
-      values: [text: 1, voice: 2, category: 3, releases: 4, news: 5, forum: 6, media: 7, link: 8]
+      values: [
+        text: 1,
+        voice: 2,
+        category: 3,
+        releases: 4,
+        news: 5,
+        forum: 6,
+        media: 7,
+        link: 8,
+        stage: 9
+      ]
 
     field :name, :string
     field :url, :string
@@ -61,14 +71,14 @@ defmodule Kitsulan.Guilds.Channel do
   (Р307).
   """
   @spec messages?(atom()) :: boolean()
-  def messages?(kind), do: kind in [:text, :news, :voice, :releases]
+  def messages?(kind), do: kind in [:text, :news, :voice, :stage, :releases]
 
   @doc """
   Пишут ли люди в канал вида `kind`: текстовый, новостной (Р359) и чат голосового (Р353); в «Релизы» —
   версии релиза.
   """
   @spec chat?(atom()) :: boolean()
-  def chat?(kind), do: kind in [:text, :news, :voice]
+  def chat?(kind), do: kind in [:text, :news, :voice, :stage]
 
   @doc "Адрес канала-ссылки. Ядро хранит адрес, запросы к сайту не выполняет."
   def link_url(kind, value, field \\ "url")
@@ -128,4 +138,10 @@ defmodule Kitsulan.Guilds.Channel do
   @doc "Предел подключений одного человека в голосовом канале (Р369)."
   @spec max_voice_connection_limit() :: pos_integer()
   def max_voice_connection_limit, do: 100
+
+  def max_users(:stage), do: 10_000
+  def max_users(_kind), do: 99
+
+  def max_bitrate(:stage), do: min(64_000, Kitsulan.Voice.max_bitrate())
+  def max_bitrate(_kind), do: Kitsulan.Voice.max_bitrate()
 end

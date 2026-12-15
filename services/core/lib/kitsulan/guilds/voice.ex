@@ -19,7 +19,7 @@ defmodule Kitsulan.Guilds.Voice do
   @behaviour Kitsulan.Voice.Place
 
   alias Kitsulan.Error
-  alias Kitsulan.Guilds.{Permissions, Snapshot, State}
+  alias Kitsulan.Guilds.{Permissions, Snapshot, Stage, State}
   alias Kitsulan.Voice.Connections
 
   @type reject :: Kitsulan.Voice.reject()
@@ -34,12 +34,14 @@ defmodule Kitsulan.Guilds.Voice do
   @spec update(State.t(), pid(), non_neg_integer(), Connections.frame()) ::
           {{:ok, :updated | {:server, map()} | {:reserved, map()}} | {:error, reject()},
            State.t()}
-  def update(state, session, user_id, frame),
-    do: Connections.update(state, __MODULE__, session, user_id, frame)
+  def update(state, session, user_id, frame) do
+    {reply, state} = Connections.update(state, __MODULE__, session, user_id, frame)
+    {reply, Stage.prune(state)}
+  end
 
   @doc "Событие LiveKit, сверки или другого места (`Kitsulan.Voice`)."
   @spec event(State.t(), term()) :: State.t()
-  def event(state, event), do: Connections.event(state, __MODULE__, event)
+  def event(state, event), do: Connections.event(state, __MODULE__, event) |> Stage.prune()
 
   @doc "Состав кластера сменился (Р343): подключения — владельцам учёта заново."
   def reclaim(state), do: Connections.reclaim(state, __MODULE__)
@@ -79,7 +81,8 @@ defmodule Kitsulan.Guilds.Voice do
         {:ok, %{}, state, []}
       else
         with {:ok, channel} <- voice_channel(state, channel_id),
-             :ok <- require_in(state, actor, channel.id, [:connect, :move_members]) do
+             :ok <- require_in(state, actor, channel.id, [:connect, :move_members]),
+             :ok <- check_stage_move(state, channel, user_id, targets) do
           state = Enum.reduce(targets, state, &Connections.move(&2, __MODULE__, &1, channel.id))
           {:ok, %{}, state, []}
         else
@@ -89,6 +92,18 @@ defmodule Kitsulan.Guilds.Voice do
       end
     end
   end
+
+  defp check_stage_move(state, %{kind: :stage, id: id}, user, targets) do
+    others =
+      Connections.of_user(state, user)
+      |> Enum.filter(&(&1.channel_id == id and &1 not in targets))
+
+    if length(targets) + length(others) > 1,
+      do: {:error, Error.invalid("connection_id", "на трибуне доступно одно подключение")},
+      else: :ok
+  end
+
+  defp check_stage_move(_, _, _, _), do: :ok
 
   # Подключения участника, которые видны: удержанные для входа (Р369) ещё не в голосе.
   defp targets(state, user_id, connection_id) do
@@ -123,7 +138,8 @@ defmodule Kitsulan.Guilds.Voice do
   модератором, нет права говорить) — разослать.
   """
   @spec after_change(State.t(), State.t()) :: State.t()
-  def after_change(_old, new), do: Connections.recheck(new, __MODULE__)
+  def after_change(_old, new),
+    do: new |> Stage.prune() |> Connections.recheck(__MODULE__) |> Stage.prune()
 
   # --- Снимок ---
 
@@ -161,6 +177,7 @@ defmodule Kitsulan.Guilds.Voice do
   @impl Kitsulan.Voice.Place
   def connection_limit(state, channel_id) do
     case state.channels[channel_id] do
+      %{kind: :stage} -> 1
       %{voice_connection_limit: limit} when is_integer(limit) and limit > 0 -> limit
       _ -> Kitsulan.Guilds.Channel.default_voice_connection_limit()
     end
@@ -174,14 +191,18 @@ defmodule Kitsulan.Guilds.Voice do
 
   @doc "Права участника в комнате канала: источники и подписка (Р256)."
   @impl Kitsulan.Voice.Place
-  def grant(state, user_id, channel_id) do
+  def grant(state, user_id, channel_id, id) do
+    listener =
+      match?(%{kind: :stage}, state.channels[channel_id]) and
+        Stage.role(state, channel_id, id) != {:speaker, 0}
+
     mask = Permissions.in_channel(state, user_id, channel_id)
     member = state.members[user_id]
     deaf = member != nil and member.voice_deaf
     mute = member != nil and member.voice_mute
 
     sources =
-      if deaf do
+      if deaf or listener do
         []
       else
         if(Permissions.has?(mask, :speak) and not mute, do: [:microphone], else: []) ++
@@ -196,6 +217,9 @@ defmodule Kitsulan.Guilds.Voice do
   def view(state, conn) do
     member = state.members[conn.user_id]
     mask = Permissions.in_channel(state, conn.user_id, conn.channel_id)
+    stage_channel = match?(%{kind: :stage}, state.channels[conn.channel_id])
+    stage = state.voice.stages[conn.channel_id]
+    {role, stamp} = Stage.role(state, conn.channel_id, conn.connection_id)
 
     %{
       guild_id: state.guild.id,
@@ -209,7 +233,17 @@ defmodule Kitsulan.Guilds.Voice do
       self_video: conn.self_video,
       self_stream: conn.self_stream,
       watching: conn.watching,
-      suppress: not Permissions.has?(mask, :speak),
+      stage_id:
+        if(stage_channel,
+          do: if(stage, do: stage.id, else: 0)
+        ),
+      stage_topic: if(stage, do: stage.topic, else: ""),
+      request_to_speak_ms: stamp,
+      suppress:
+        if(stage_channel,
+          do: role not in [:invite, :speaker],
+          else: not Permissions.has?(mask, :speak)
+        ),
       user: conn.user,
       member: member
     }
@@ -247,7 +281,7 @@ defmodule Kitsulan.Guilds.Voice do
 
   defp voice_channel(state, channel_id) do
     case state.channels[channel_id] do
-      %{kind: :voice} = channel -> {:ok, channel}
+      %{kind: kind} = channel when kind in [:voice, :stage] -> {:ok, channel}
       _ -> {:error, :permission_denied}
     end
   end

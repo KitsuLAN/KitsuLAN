@@ -35,6 +35,7 @@ export const STAGE_CHANNELS_CLIENT_FEATURE = 'stage_channels';
 const STAGE_MODERATOR_PERMISSIONS = Permissions.MANAGE_CHANNELS | Permissions.MUTE_MEMBERS | Permissions.MOVE_MEMBERS;
 
 export function isStageModerator(permissions: bigint): boolean {
+	if ((permissions & Permissions.MANAGE_STAGE) !== 0n) return true;
 	if ((permissions & Permissions.ADMINISTRATOR) === Permissions.ADMINISTRATOR) return true;
 	return (permissions & STAGE_MODERATOR_PERMISSIONS) === STAGE_MODERATOR_PERMISSIONS;
 }

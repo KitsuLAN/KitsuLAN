@@ -53,6 +53,8 @@ defmodule Kitsulan.Guild.V1.Permission do
   field :PERMISSION_VIEW_AUDIT_LOG, 35
   field :PERMISSION_CHANGE_PROFILE, 36
   field :PERMISSION_USE_ENTRANCE_SOUNDS, 37
+  field :PERMISSION_REQUEST_TO_SPEAK, 38
+  field :PERMISSION_MANAGE_STAGE, 39
 end
 
 defmodule Kitsulan.Guild.V1.VerificationLevel do
@@ -108,6 +110,7 @@ defmodule Kitsulan.Guild.V1.ChannelKind do
   field :CHANNEL_KIND_FORUM, 6
   field :CHANNEL_KIND_MEDIA, 7
   field :CHANNEL_KIND_LINK, 8
+  field :CHANNEL_KIND_STAGE, 9
 end
 
 defmodule Kitsulan.Guild.V1.ForumLayout do

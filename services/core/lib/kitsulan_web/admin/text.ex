@@ -521,6 +521,7 @@ defmodule KitsulanWeb.Admin.Text do
     thread_deleted_flash: "Ветка удалена.",
     channel_text: "текстовый",
     channel_voice: "голосовой",
+    channel_stage: "трибуна",
     channel_forum: "форум",
     channel_media: "медиаканал",
     channel_news: "новостной",

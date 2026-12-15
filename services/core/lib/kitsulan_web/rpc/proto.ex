@@ -201,7 +201,8 @@ defmodule KitsulanWeb.Rpc.Proto do
     news: :CHANNEL_KIND_NEWS,
     forum: :CHANNEL_KIND_FORUM,
     media: :CHANNEL_KIND_MEDIA,
-    link: :CHANNEL_KIND_LINK
+    link: :CHANNEL_KIND_LINK,
+    stage: :CHANNEL_KIND_STAGE
   }
 
   @overwrite_targets %{role: :OVERWRITE_TARGET_ROLE, member: :OVERWRITE_TARGET_MEMBER}
@@ -304,7 +305,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       nsfw: channel.nsfw,
       slowmode_ms: channel.slowmode_ms,
       user_limit: channel.user_limit,
-      bitrate: if(channel.kind == :voice, do: Kitsulan.Voice.bitrate(channel), else: 0),
+      bitrate: if(channel.kind in [:voice, :stage], do: Kitsulan.Voice.bitrate(channel), else: 0),
       e2ee: channel.e2ee,
       voice_node: Kitsulan.Voice.Nodes.known(channel.voice_node_id),
       default_auto_archive_minutes: channel.default_auto_archive_minutes,
@@ -312,7 +313,11 @@ defmodule KitsulanWeb.Rpc.Proto do
       content_warning: channel.content_warning,
       content_warning_text: channel.content_warning_text,
       voice_connection_limit:
-        if(channel.kind == :voice, do: channel.voice_connection_limit, else: 0)
+        case channel.kind do
+          :stage -> 1
+          :voice -> channel.voice_connection_limit
+          _ -> 0
+        end
     }
   end
 

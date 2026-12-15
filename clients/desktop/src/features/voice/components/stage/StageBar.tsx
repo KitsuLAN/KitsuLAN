@@ -168,7 +168,7 @@ const StageRoleActions = observer(function StageRoleActions({channel, role}: {ch
 					{i18n._(MOVE_TO_AUDIENCE_DESCRIPTOR)}
 				</Button>
 			)}
-			{role !== 'speaker' && role !== 'invited' && canManageSpeakers && (
+			{role !== 'speaker' && role !== 'invited' && canManageSpeakers && live && (
 				<Button
 					small
 					fitContent

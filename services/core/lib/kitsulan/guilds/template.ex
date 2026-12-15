@@ -121,7 +121,7 @@ defmodule Kitsulan.Guilds.Template do
     slowmode = Map.get(c, :default_thread_slowmode_ms, 0)
 
     cond do
-      c.kind not in [:text, :news, :category, :voice, :forum, :media, :link] ->
+      c.kind not in [:text, :news, :category, :voice, :forum, :media, :link, :stage] ->
         {:error, Error.invalid(field <> ".kind", "неизвестный вид канала")}
 
       c.parent != 0 and (c.kind == :category or kinds[c.parent] != :category) ->
@@ -145,8 +145,8 @@ defmodule Kitsulan.Guilds.Template do
 
       true ->
         bitrate =
-          if c.kind == :voice and c.bitrate > 0,
-            do: c.bitrate |> max(Voice.min_bitrate()) |> min(Voice.max_bitrate()),
+          if c.kind in [:voice, :stage] and c.bitrate > 0,
+            do: c.bitrate |> max(Voice.min_bitrate()) |> min(Channel.max_bitrate(c.kind)),
             else: 0
 
         with {:ok, url} <- Channel.link_url(c.kind, c[:url], field <> ".url"),
@@ -159,7 +159,11 @@ defmodule Kitsulan.Guilds.Template do
              name: ChannelNames.fit(%Guild{}, c.kind, c.name),
              topic: String.slice(c.topic, 0, Forum.topic_limit(c.kind)),
              bitrate: bitrate,
-             user_limit: if(c.kind == :voice, do: min(c.user_limit, 99), else: 0)
+             user_limit:
+               if(c.kind in [:voice, :stage],
+                 do: min(c.user_limit, Channel.max_users(c.kind)),
+                 else: 0
+               )
            })}
         end
     end

@@ -77,7 +77,7 @@ defmodule Kitsulan.Direct.Voice do
   end
 
   @impl Kitsulan.Voice.Place
-  def grant(_state, _user_id, _channel_id),
+  def grant(_state, _user_id, _channel_id, _connection_id),
     do: %{sources: [:microphone, :camera, :screen_share, :screen_share_audio], subscribe: true}
 
   @impl Kitsulan.Voice.Place

@@ -67,6 +67,7 @@ defmodule Kitsulan.Voice.Connections do
   * `calls` — узлы идущих звонков (Р341): id канала → id узла; уходит, когда канал пустеет.
   """
   @type t :: %__MODULE__{
+          stages: map(),
           by_id: map(),
           ended: map(),
           strays: map(),
@@ -74,7 +75,13 @@ defmodule Kitsulan.Voice.Connections do
           chains: %{non_neg_integer() => E2E.chain()},
           calls: %{non_neg_integer() => non_neg_integer()}
         }
-  defstruct by_id: %{}, ended: %{}, strays: %{}, previews: %{}, chains: %{}, calls: %{}
+  defstruct stages: %{},
+            by_id: %{},
+            ended: %{},
+            strays: %{},
+            previews: %{},
+            chains: %{},
+            calls: %{}
 
   # Превью показа экрана (Ш7г): JPEG, не больше 256 КиБ.
   @max_preview_bytes 256 * 1024
@@ -309,7 +316,7 @@ defmodule Kitsulan.Voice.Connections do
   # Флаги подключения. Сессия подключения — та, что вошла: кадр мог прийти и с другого устройства
   # того же человека (Р369).
   defp flags(state, place, conn, frame) do
-    updated = Map.merge(conn, self_flags(state, conn, frame))
+    updated = Map.merge(conn, self_flags(state, conn, frame)) |> drop_lost_flags(conn.grant)
     state = put(state, updated)
 
     if conn.confirmed and self_flags(conn) != self_flags(updated),
@@ -613,7 +620,7 @@ defmodule Kitsulan.Voice.Connections do
     where = place.place(state)
     room = Voice.room(where, conn.channel_id)
     identity = Voice.identity(conn.user_id, conn.connection_id)
-    grant = place.grant(state, conn.user_id, conn.channel_id)
+    grant = place.grant(state, conn.user_id, conn.channel_id, conn.connection_id)
 
     token =
       LiveKit.join_token(
@@ -636,7 +643,12 @@ defmodule Kitsulan.Voice.Connections do
       e2ee: e2ee
     }
 
-    {info, conn |> Map.put(:grant, grant) |> Map.put(:e2ee, e2ee) |> Map.put(:node, node.id)}
+    {info,
+     conn
+     |> Map.put(:grant, grant)
+     |> Map.put(:e2ee, e2ee)
+     |> Map.put(:node, node.id)
+     |> drop_lost_flags(grant)}
   end
 
   # Новый токен (перенос, переезд звонка) — всем сессиям человека: подключений у него может быть
@@ -732,7 +744,7 @@ defmodule Kitsulan.Voice.Connections do
 
   defp confirm(state, place, %{confirmed: true} = conn) do
     # Вошёл снова с тем же именем — с токеном, который LiveKit продлил со старыми правами.
-    push_grant(state, place, conn, conn.grant)
+    conn = push_grant(state, place, conn, conn.grant)
     {pending, conn} = Map.pop(conn, :entrance_pending)
     state = put(state, %{conn | missing: 0})
     if pending, do: Voice.EntranceSounds.joined(state, place, conn), else: state
@@ -762,7 +774,7 @@ defmodule Kitsulan.Voice.Connections do
         self_video: participant.video,
         self_stream: participant.stream,
         watching: [],
-        grant: place.grant(state, participant.user_id, channel_id),
+        grant: place.grant(state, participant.user_id, channel_id, participant.connection_id),
         # Журнала после перезапуска нет: клиенты начнут его заново (`ApplyCallBlock`).
         e2ee: place.e2ee?(state, channel_id),
         shown: nil,
@@ -771,7 +783,7 @@ defmodule Kitsulan.Voice.Connections do
         node: participant.node
       }
 
-      push_grant(state, place, conn, conn.grant)
+      conn = push_grant(state, place, conn, conn.grant)
       broadcast(put(state, conn), place, conn)
     else
       _ ->
@@ -865,8 +877,13 @@ defmodule Kitsulan.Voice.Connections do
       # Флаг шифрования канала сменился (Ш7д, Р326) — звонок кончается.
       if place.admits?(state, conn.user_id, conn.channel_id) and
            Map.get(conn, :e2ee, false) == place.e2ee?(state, conn.channel_id) do
-        grant = place.grant(state, conn.user_id, conn.channel_id)
-        if conn.confirmed and grant != conn.grant, do: push_grant(state, place, conn, grant)
+        grant = place.grant(state, conn.user_id, conn.channel_id, conn.connection_id)
+
+        conn =
+          if conn.confirmed and grant != conn.grant,
+            do: push_grant(state, place, conn, grant),
+            else: conn
+
         updated = %{conn | grant: grant} |> drop_lost_flags(grant)
         state = put(state, updated)
 
@@ -895,7 +912,33 @@ defmodule Kitsulan.Voice.Connections do
     room = Voice.room(place.place(state), conn.channel_id)
     identity = Voice.identity(conn.user_id, conn.connection_id)
     node = Nodes.get(conn[:node])
-    Voice.async(fn -> LiveKit.update_participant(node, room, identity, grant) end)
+
+    if place.view(state, conn)[:stage_id] != nil do
+      # Выход на сцену и немедленный возврат в зал должны дойти до LiveKit в том же порядке.
+      # Ждёт только фоновая задача этого подключения, не процесс сообщества.
+      previous = conn[:grant_task]
+
+      {:ok, task} =
+        Task.Supervisor.start_child(Kitsulan.Voice.Tasks, fn ->
+          if is_pid(previous) do
+            ref = Process.monitor(previous)
+
+            receive do
+              {:DOWN, ^ref, :process, ^previous, _} -> :ok
+            end
+          end
+
+          case LiveKit.update_participant(node, room, identity, grant) do
+            :ok -> :ok
+            {:error, _} -> LiveKit.remove_participant(node, room, identity)
+          end
+        end)
+
+      Map.put(conn, :grant_task, task)
+    else
+      Voice.async(fn -> LiveKit.update_participant(node, room, identity, grant) end)
+      conn
+    end
   end
 
   # --- Снимок ---
@@ -988,7 +1031,10 @@ defmodule Kitsulan.Voice.Connections do
   # --- Рассылка ---
 
   # То, что видно другим, — чтобы `recheck` рассылал только изменения.
-  defp shown(view), do: {view.mute, view.deaf, view.suppress}
+  defp shown(view),
+    do:
+      {view.mute, view.deaf, view.suppress, view[:stage_id], view[:stage_topic],
+       view[:request_to_speak_ms]}
 
   # Разослать подключение и запомнить, что видно другим.
   defp broadcast(state, place, conn) do
@@ -1035,5 +1081,11 @@ defmodule Kitsulan.Voice.Connections do
     put(state, %{conn | shown: shown(view)})
   end
 
-  defp left(view), do: %{view | channel_id: 0, user: nil, member: nil}
+  defp left(view),
+    do:
+      Map.drop(%{view | channel_id: 0, user: nil, member: nil}, [
+        :stage_id,
+        :stage_topic,
+        :request_to_speak_ms
+      ])
 end

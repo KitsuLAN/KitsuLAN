@@ -598,6 +598,9 @@ defmodule KitsulanWeb.Gateway.Wire do
       self_video: view.self_video,
       self_stream: view.self_stream,
       suppress: view.suppress,
+      stage_id: view[:stage_id],
+      stage_topic: Map.get(view, :stage_topic, ""),
+      request_to_speak_ms: Map.get(view, :request_to_speak_ms, 0),
       watching: Map.get(view, :watching, []),
       user: view.user && Proto.user(view.user),
       member: view.member && Proto.member(view.member)

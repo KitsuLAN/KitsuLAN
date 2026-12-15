@@ -63,7 +63,7 @@ function getStageChannelPermissions(guildId: string, channelId: string, permissi
 	return {
 		canSpeak: speaker,
 		canStream,
-		canUseVideo: canStream,
+		canUseVideo: speaker && (permissions & (Permissions.VIDEO | Permissions.ADMINISTRATOR)) !== 0n && isStageVideoAllowed(guildId, channelId),
 		canConnect: (permissions & Permissions.CONNECT) === Permissions.CONNECT,
 		canPrioritySpeaker: false,
 		canUseVad: true,

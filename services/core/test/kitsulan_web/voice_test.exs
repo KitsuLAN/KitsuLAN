@@ -92,6 +92,153 @@ defmodule KitsulanWeb.VoiceTest do
 
   # --- Тесты ---
 
+  test "Р421: управление отдельным правом или тремя правами, завершение при опустении", ctx do
+    create = %G.CreateChannelRequest{
+      guild_id: ctx.guild_id,
+      kind: :CHANNEL_KIND_STAGE,
+      name: "турнир",
+      user_limit: 10_000
+    }
+
+    {:ok, %{channel: channel}} =
+      call(ctx.conn, @guilds, "CreateChannel", create, token: ctx.owner)
+
+    id = channel.channel_id
+
+    set = fn rights, deny ->
+      req = %G.SetPermissionOverwriteRequest{
+        guild_id: ctx.guild_id,
+        channel_id: id,
+        overwrite: %G.PermissionOverwrite{
+          target: :OVERWRITE_TARGET_MEMBER,
+          target_id: ctx.user_id,
+          allow: Permissions.mask(rights),
+          deny: Permissions.mask(deny)
+        }
+      }
+
+      assert {:ok, _} = call(ctx.conn, @guilds, "SetPermissionOverwrite", req, token: ctx.owner)
+    end
+
+    act = fn action ->
+      req = %VoiceV1.UpdateStageRequest{
+        guild_id: ctx.guild_id,
+        channel_id: id,
+        action: action,
+        topic: "Турнир"
+      }
+
+      call(ctx.conn, "kitsulan.voice.v1.VoiceService", "UpdateStage", req, token: ctx.user)
+    end
+
+    set.([:manage_stage], [])
+    {fox, _, _} = sync(ctx.port, ctx.user)
+    {fox, _, _} = enter(fox, ctx, id, ctx.port)
+    {fox, _} = voice_state(fox)
+    assert {:ok, %{stage_id: first}} = act.(:STAGE_ACTION_START)
+    assert {:ok, _} = act.(:STAGE_ACTION_PROMOTE_SELF)
+    set.([:mute_members, :move_members], [:request_to_speak])
+    assert {:error, "permission_denied", _, _} = act.(:STAGE_ACTION_END)
+    assert {:ok, _} = act.(:STAGE_ACTION_AUDIENCE)
+    assert {:error, "permission_denied", _, _} = act.(:STAGE_ACTION_RAISE)
+    set.([:manage_channels, :mute_members, :move_members], [])
+    assert {:ok, _} = act.(:STAGE_ACTION_END)
+    assert {:ok, %{stage_id: second}} = act.(:STAGE_ACTION_START)
+    assert second != first
+    assert eventually(fn -> length(livekit_calls("UpdateParticipant")) == 2 end)
+    fox |> join(ctx, 0) |> voice_left()
+    assert eventually(fn -> length(livekit_calls("RemoveParticipant")) == 1 end)
+    {:ok, state} = Kitsulan.Guilds.state(ctx.guild_id)
+    assert state.voice.stages == %{}
+  end
+
+  test "Р421: трибуна, приглашение не открывает микрофон до согласия", ctx do
+    {:ok, %{channel: channel}} =
+      call(
+        ctx.conn,
+        @guilds,
+        "CreateChannel",
+        %G.CreateChannelRequest{
+          guild_id: ctx.guild_id,
+          kind: :CHANNEL_KIND_STAGE,
+          name: "сцена",
+          bitrate: 64000
+        },
+        token: ctx.owner
+      )
+
+    id = channel.channel_id
+
+    act = fn token, action, attrs ->
+      req =
+        struct!(
+          %VoiceV1.UpdateStageRequest{guild_id: ctx.guild_id, channel_id: id, action: action},
+          attrs
+        )
+
+      call(ctx.conn, "kitsulan.voice.v1.VoiceService", "UpdateStage", req, token: token)
+    end
+
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    {owner, _, _} = enter(owner, ctx, id, ctx.port)
+    {owner, %{state: %{suppress: true, stage_id: 0}}} = voice_state(owner)
+    {:ok, %{stage_id: event}} = act.(ctx.owner, :STAGE_ACTION_START, topic: "Игры")
+    assert event > 0
+    {fox, _, _} = sync(ctx.port, ctx.user)
+    {fox, _, token} = enter(fox, ctx, id, ctx.port)
+    assert token["video"]["canPublish"] == false
+    {fox, %{state: %{suppress: true, stage_id: ^event, stage_topic: "Игры"}}} = voice_state(fox)
+
+    assert {:error, "permission_denied", _, _} =
+             act.(ctx.user, :STAGE_ACTION_EDIT, topic: "Чужая")
+
+    assert {:error, "permission_denied", _, _} = act.(ctx.user, :STAGE_ACTION_PROMOTE_SELF, [])
+    assert {:ok, _} = act.(ctx.user, :STAGE_ACTION_RAISE, [])
+    {fox, %{state: %{suppress: true, request_to_speak_ms: raised}}} = voice_state(fox)
+    assert raised > 0
+    assert {:error, "permission_denied", _, _} = act.(ctx.user, :STAGE_ACTION_ACCEPT, [])
+    assert {:ok, _} = act.(ctx.owner, :STAGE_ACTION_INVITE, user_id: ctx.user_id)
+    {fox, %{state: %{suppress: false, request_to_speak_ms: invited}}} = voice_state(fox)
+    assert invited > 0
+    assert [] == livekit_calls("UpdateParticipant")
+
+    assert {:error, "permission_denied", _, _} =
+             act.(ctx.owner, :STAGE_ACTION_ACCEPT, user_id: ctx.user_id)
+
+    assert {:ok, _} = act.(ctx.user, :STAGE_ACTION_ACCEPT, [])
+    {fox, %{state: %{suppress: false, request_to_speak_ms: 0}}} = voice_state(fox)
+    [update] = eventually(fn -> livekit_calls("UpdateParticipant") end)
+    assert "MICROPHONE" in update["permission"]["canPublishSources"]
+    assert {:ok, _} = act.(ctx.owner, :STAGE_ACTION_AUDIENCE, user_id: ctx.user_id)
+    {fox, %{state: %{suppress: true, stage_id: ^event}}} = voice_state(fox)
+
+    assert eventually(fn ->
+             Enum.any?(
+               livekit_calls("UpdateParticipant"),
+               &(&1["permission"]["canPublish"] == false)
+             )
+           end)
+
+    # Уходит последний выступающий, мероприятие остаётся, при возвращении он слушатель.
+    assert {:ok, _} = act.(ctx.owner, :STAGE_ACTION_INVITE, user_id: ctx.user_id)
+    assert {:ok, _} = act.(ctx.user, :STAGE_ACTION_ACCEPT, [])
+    fox |> join(ctx, 0) |> voice_left()
+    {fox, _, token} = enter(fox, ctx, id, ctx.port)
+    assert token["video"]["canPublish"] == false
+
+    {fox, %{state: %{stage_id: ^event, suppress: true, request_to_speak_ms: 0}}} =
+      voice_state(fox)
+
+    assert {:error, "permission_denied", _, _} = act.(ctx.user, :STAGE_ACTION_ACCEPT, [])
+    assert {:ok, _} = act.(ctx.owner, :STAGE_ACTION_EDIT, topic: "Новая")
+    assert {:ok, _} = act.(ctx.owner, :STAGE_ACTION_END, disconnect_all: true)
+    voice_left(fox)
+    voice_left(owner)
+    assert eventually(fn -> length(livekit_calls("RemoveParticipant")) == 3 end)
+    {:ok, state} = Kitsulan.Guilds.state(ctx.guild_id)
+    assert state.voice.stages == %{}
+  end
+
   test "звук входа только у слушателей комнаты после подтверждения, без дублей", ctx do
     {:ok, sound} = Voice.EntranceSounds.upload(ctx.user_id, "intro", entrance_wav(120))
     {:ok, _} = Voice.EntranceSounds.choose(ctx.user_id, "guilds", sound.id)

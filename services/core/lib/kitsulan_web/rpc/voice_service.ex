@@ -10,6 +10,7 @@ defmodule KitsulanWeb.Rpc.VoiceService do
   alias Kitsulan.Voice.V1, as: V1
   alias KitsulanWeb.Rpc.Limits
 
+  rpc "UpdateStage", V1.UpdateStageRequest, V1.UpdateStageResponse
   rpc "PutStreamPreview", V1.PutStreamPreviewRequest, V1.PutStreamPreviewResponse
   rpc "GetStreamPreview", V1.GetStreamPreviewRequest, V1.GetStreamPreviewResponse
   rpc "GetCallChain", V1.GetCallChainRequest, V1.GetCallChainResponse
@@ -24,6 +25,15 @@ defmodule KitsulanWeb.Rpc.VoiceService do
   rpc "GetEntranceAudio", V1.GetEntranceAudioRequest, V1.GetEntranceAudioResponse
 
   alias Kitsulan.Voice.EntranceSounds
+
+  def update_stage(r, ctx) do
+    with {:ok, result} <-
+           Kitsulan.Guilds.Server.run(
+             r.guild_id,
+             {Kitsulan.Guilds.Stage, :update, [ctx.user.id, r]}
+           ),
+         do: {:ok, struct!(V1.UpdateStageResponse, result)}
+  end
 
   def list_entrance_sounds(_, ctx) do
     {sounds, selections} = EntranceSounds.list(ctx.user.id)

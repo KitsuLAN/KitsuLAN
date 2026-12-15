@@ -46,7 +46,7 @@ export function canModerateStage(channel: Channel | null | undefined): boolean {
 
 export function canManageStageSpeakers(channel: Channel | null | undefined): boolean {
 	if (!channel || channel.type !== ChannelTypes.GUILD_STAGE_VOICE) return false;
-	return Permission.can(Permissions.MUTE_MEMBERS, channel);
+	return canModerateStage(channel);
 }
 
 export function canRequestToSpeak(channel: Channel | null | undefined): boolean {
@@ -55,7 +55,7 @@ export function canRequestToSpeak(channel: Channel | null | undefined): boolean 
 }
 
 export function canEndStageForEveryone(channel: Channel | null | undefined): boolean {
-	return canModerateStage(channel) && Permission.can(Permissions.MOVE_MEMBERS, channel as Channel);
+	return canModerateStage(channel);
 }
 
 export function canMentionEveryoneInStage(channel: Channel | null | undefined): boolean {
