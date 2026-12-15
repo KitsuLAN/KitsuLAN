@@ -23,7 +23,6 @@ import {
 	STAGE_TOPIC_TOO_LONG_DESCRIPTOR,
 	START_STAGE_DESCRIPTOR,
 } from '@app/features/voice/utils/StageMessageDescriptors';
-import {canMentionEveryoneInStage} from '@app/features/voice/utils/StageUtils';
 import {STAGE_LIMITS} from '@fluxer/constants/src/StageConstants';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
@@ -55,7 +54,7 @@ export const StageTopicModal = observer(function StageTopicModal({channel, mode,
 	const form = useForm<StageTopicFormInputs>({
 		defaultValues: {topic: mode === 'edit' ? currentTopic : topicFromChannel(channel.topic), notifyEveryone: false},
 	});
-	const canNotify = mode === 'start' && canMentionEveryoneInStage(channel);
+	const canNotify = false; // KitsuLAN пока не рассылает оповещения о начале трибуны.
 	const onSubmit = async (data: StageTopicFormInputs) => {
 		const topic = data.topic.trim();
 		if (mode === 'start') {

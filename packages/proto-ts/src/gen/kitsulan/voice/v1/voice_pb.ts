@@ -2,15 +2,79 @@
 // @generated from file kitsulan/voice/v1/voice.proto (package kitsulan.voice.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file kitsulan/voice/v1/voice.proto.
  */
 export const file_kitsulan_voice_v1_voice: GenFile = /*@__PURE__*/
-  fileDesc("Ch1raXRzdWxhbi92b2ljZS92MS92b2ljZS5wcm90bxIRa2l0c3VsYW4udm9pY2UudjEiSAoJU3RyZWFtUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiKNAQoXUHV0U3RyZWFtUHJldmlld1JlcXVlc3QSLAoGc3RyZWFtGAEgASgLMhwua2l0c3VsYW4udm9pY2UudjEuU3RyZWFtUmVmEg0KBWltYWdlGAIgASgMEhcKD2VuY3J5cHRlZF9pbWFnZRgDIAEoDBINCgVjbGVhchgEIAEoCBINCgVlcG9jaBgFIAEoAyIaChhQdXRTdHJlYW1QcmV2aWV3UmVzcG9uc2UiZQoXR2V0U3RyZWFtUHJldmlld1JlcXVlc3QSLAoGc3RyZWFtGAEgASgLMhwua2l0c3VsYW4udm9pY2UudjEuU3RyZWFtUmVmEhwKFHZpZXdlcl9jb25uZWN0aW9uX2lkGAIgASgGImgKGEdldFN0cmVhbVByZXZpZXdSZXNwb25zZRINCgVpbWFnZRgBIAEoDBIVCg11cGRhdGVkX2F0X21zGAIgASgDEhcKD2VuY3J5cHRlZF9pbWFnZRgDIAEoDBINCgVlcG9jaBgEIAEoAyIvCgdDYWxsUmVmEhAKCGd1aWxkX2lkGAEgASgGEhIKCmNoYW5uZWxfaWQYAiABKAYibAoTR2V0Q2FsbENoYWluUmVxdWVzdBIoCgRjYWxsGAEgASgLMhoua2l0c3VsYW4udm9pY2UudjEuQ2FsbFJlZhITCgtmcm9tX2hlaWdodBgCIAEoAxIWCg5mcm9tX2Jyb2FkY2FzdBgDIAEoAyKZAQoUR2V0Q2FsbENoYWluUmVzcG9uc2USDAoEZTJlZRgBIAEoCBITCgtsYXN0X2hlaWdodBgCIAEoAxIOCgZibG9ja3MYAyADKAwSDgoGaGVpZ2h0GAQgASgDEhIKCmJyb2FkY2FzdHMYBSADKAwSGAoQYnJvYWRjYXN0X29mZnNldBgGIAEoAxIQCghkZXBhcnRlZBgHIAMoBiJnChVBcHBseUNhbGxCbG9ja1JlcXVlc3QSKAoEY2FsbBgBIAEoCzIaLmtpdHN1bGFuLnZvaWNlLnYxLkNhbGxSZWYSDQoFYmxvY2sYAiABKAwSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiIYChZBcHBseUNhbGxCbG9ja1Jlc3BvbnNlIm4KGFNlbmRDYWxsQnJvYWRjYXN0UmVxdWVzdBIoCgRjYWxsGAEgASgLMhoua2l0c3VsYW4udm9pY2UudjEuQ2FsbFJlZhIRCglicm9hZGNhc3QYAiABKAwSFQoNY29ubmVjdGlvbl9pZBgDIAEoBiIbChlTZW5kQ2FsbEJyb2FkY2FzdFJlc3BvbnNlIncKDUVudHJhbmNlU291bmQSCgoCaWQYASABKAYSDAoEbmFtZRgCIAEoCRIMCgRoYXNoGAMgASgJEhMKC2R1cmF0aW9uX21zGAQgASgNEhIKCnNpemVfYnl0ZXMYBSABKA0SFQoNY3JlYXRlZF9hdF9tcxgGIAEoAyI3ChFFbnRyYW5jZVNlbGVjdGlvbhIQCghzY29wZV9pZBgBIAEoCRIQCghzb3VuZF9pZBgCIAEoBiIbChlMaXN0RW50cmFuY2VTb3VuZHNSZXF1ZXN0IogBChpMaXN0RW50cmFuY2VTb3VuZHNSZXNwb25zZRIwCgZzb3VuZHMYASADKAsyIC5raXRzdWxhbi52b2ljZS52MS5FbnRyYW5jZVNvdW5kEjgKCnNlbGVjdGlvbnMYAiADKAsyJC5raXRzdWxhbi52b2ljZS52MS5FbnRyYW5jZVNlbGVjdGlvbiI3ChpVcGxvYWRFbnRyYW5jZVNvdW5kUmVxdWVzdBIMCgRuYW1lGAEgASgJEgsKA3dhdhgCIAEoDCJOChtVcGxvYWRFbnRyYW5jZVNvdW5kUmVzcG9uc2USLwoFc291bmQYASABKAsyIC5raXRzdWxhbi52b2ljZS52MS5FbnRyYW5jZVNvdW5kIjwKGlJlbmFtZUVudHJhbmNlU291bmRSZXF1ZXN0EhAKCHNvdW5kX2lkGAEgASgGEgwKBG5hbWUYAiABKAkiTgobUmVuYW1lRW50cmFuY2VTb3VuZFJlc3BvbnNlEi8KBXNvdW5kGAEgASgLMiAua2l0c3VsYW4udm9pY2UudjEuRW50cmFuY2VTb3VuZCIuChpEZWxldGVFbnRyYW5jZVNvdW5kUmVxdWVzdBIQCghzb3VuZF9pZBgBIAEoBiIdChtEZWxldGVFbnRyYW5jZVNvdW5kUmVzcG9uc2UiQAoaU2VsZWN0RW50cmFuY2VTb3VuZFJlcXVlc3QSEAoIc2NvcGVfaWQYASABKAkSEAoIc291bmRfaWQYAiABKAYiHQobU2VsZWN0RW50cmFuY2VTb3VuZFJlc3BvbnNlIjsKF0dldEVudHJhbmNlQXVkaW9SZXF1ZXN0EhAKCHNvdW5kX2lkGAEgASgGEg4KBnRpY2tldBgCIAEoCSInChhHZXRFbnRyYW5jZUF1ZGlvUmVzcG9uc2USCwoDd2F2GAEgASgMMuwJCgxWb2ljZVNlcnZpY2USdgoSTGlzdEVudHJhbmNlU291bmRzEiwua2l0c3VsYW4udm9pY2UudjEuTGlzdEVudHJhbmNlU291bmRzUmVxdWVzdBotLmtpdHN1bGFuLnZvaWNlLnYxLkxpc3RFbnRyYW5jZVNvdW5kc1Jlc3BvbnNlIgOQAgESdAoTVXBsb2FkRW50cmFuY2VTb3VuZBItLmtpdHN1bGFuLnZvaWNlLnYxLlVwbG9hZEVudHJhbmNlU291bmRSZXF1ZXN0Gi4ua2l0c3VsYW4udm9pY2UudjEuVXBsb2FkRW50cmFuY2VTb3VuZFJlc3BvbnNlEnQKE1JlbmFtZUVudHJhbmNlU291bmQSLS5raXRzdWxhbi52b2ljZS52MS5SZW5hbWVFbnRyYW5jZVNvdW5kUmVxdWVzdBouLmtpdHN1bGFuLnZvaWNlLnYxLlJlbmFtZUVudHJhbmNlU291bmRSZXNwb25zZRJ0ChNEZWxldGVFbnRyYW5jZVNvdW5kEi0ua2l0c3VsYW4udm9pY2UudjEuRGVsZXRlRW50cmFuY2VTb3VuZFJlcXVlc3QaLi5raXRzdWxhbi52b2ljZS52MS5EZWxldGVFbnRyYW5jZVNvdW5kUmVzcG9uc2USdAoTU2VsZWN0RW50cmFuY2VTb3VuZBItLmtpdHN1bGFuLnZvaWNlLnYxLlNlbGVjdEVudHJhbmNlU291bmRSZXF1ZXN0Gi4ua2l0c3VsYW4udm9pY2UudjEuU2VsZWN0RW50cmFuY2VTb3VuZFJlc3BvbnNlEnAKEEdldEVudHJhbmNlQXVkaW8SKi5raXRzdWxhbi52b2ljZS52MS5HZXRFbnRyYW5jZUF1ZGlvUmVxdWVzdBorLmtpdHN1bGFuLnZvaWNlLnYxLkdldEVudHJhbmNlQXVkaW9SZXNwb25zZSIDkAIBEmsKEFB1dFN0cmVhbVByZXZpZXcSKi5raXRzdWxhbi52b2ljZS52MS5QdXRTdHJlYW1QcmV2aWV3UmVxdWVzdBorLmtpdHN1bGFuLnZvaWNlLnYxLlB1dFN0cmVhbVByZXZpZXdSZXNwb25zZRJwChBHZXRTdHJlYW1QcmV2aWV3Eioua2l0c3VsYW4udm9pY2UudjEuR2V0U3RyZWFtUHJldmlld1JlcXVlc3QaKy5raXRzdWxhbi52b2ljZS52MS5HZXRTdHJlYW1QcmV2aWV3UmVzcG9uc2UiA5ACARJkCgxHZXRDYWxsQ2hhaW4SJi5raXRzdWxhbi52b2ljZS52MS5HZXRDYWxsQ2hhaW5SZXF1ZXN0Gicua2l0c3VsYW4udm9pY2UudjEuR2V0Q2FsbENoYWluUmVzcG9uc2UiA5ACARJlCg5BcHBseUNhbGxCbG9jaxIoLmtpdHN1bGFuLnZvaWNlLnYxLkFwcGx5Q2FsbEJsb2NrUmVxdWVzdBopLmtpdHN1bGFuLnZvaWNlLnYxLkFwcGx5Q2FsbEJsb2NrUmVzcG9uc2USbgoRU2VuZENhbGxCcm9hZGNhc3QSKy5raXRzdWxhbi52b2ljZS52MS5TZW5kQ2FsbEJyb2FkY2FzdFJlcXVlc3QaLC5raXRzdWxhbi52b2ljZS52MS5TZW5kQ2FsbEJyb2FkY2FzdFJlc3BvbnNlYgZwcm90bzM");
+  fileDesc("Ch1raXRzdWxhbi92b2ljZS92MS92b2ljZS5wcm90bxIRa2l0c3VsYW4udm9pY2UudjEiogEKElVwZGF0ZVN0YWdlUmVxdWVzdBIQCghndWlsZF9pZBgBIAEoBhISCgpjaGFubmVsX2lkGAIgASgGEi4KBmFjdGlvbhgDIAEoDjIeLmtpdHN1bGFuLnZvaWNlLnYxLlN0YWdlQWN0aW9uEg8KB3VzZXJfaWQYBCABKAYSDQoFdG9waWMYBSABKAkSFgoOZGlzY29ubmVjdF9hbGwYBiABKAgiNgoTVXBkYXRlU3RhZ2VSZXNwb25zZRIQCghzdGFnZV9pZBgBIAEoBhINCgV0b3BpYxgCIAEoCSJICglTdHJlYW1SZWYSEAoIZ3VpbGRfaWQYASABKAYSEgoKY2hhbm5lbF9pZBgCIAEoBhIVCg1jb25uZWN0aW9uX2lkGAMgASgGIo0BChdQdXRTdHJlYW1QcmV2aWV3UmVxdWVzdBIsCgZzdHJlYW0YASABKAsyHC5raXRzdWxhbi52b2ljZS52MS5TdHJlYW1SZWYSDQoFaW1hZ2UYAiABKAwSFwoPZW5jcnlwdGVkX2ltYWdlGAMgASgMEg0KBWNsZWFyGAQgASgIEg0KBWVwb2NoGAUgASgDIhoKGFB1dFN0cmVhbVByZXZpZXdSZXNwb25zZSJlChdHZXRTdHJlYW1QcmV2aWV3UmVxdWVzdBIsCgZzdHJlYW0YASABKAsyHC5raXRzdWxhbi52b2ljZS52MS5TdHJlYW1SZWYSHAoUdmlld2VyX2Nvbm5lY3Rpb25faWQYAiABKAYiaAoYR2V0U3RyZWFtUHJldmlld1Jlc3BvbnNlEg0KBWltYWdlGAEgASgMEhUKDXVwZGF0ZWRfYXRfbXMYAiABKAMSFwoPZW5jcnlwdGVkX2ltYWdlGAMgASgMEg0KBWVwb2NoGAQgASgDIi8KB0NhbGxSZWYSEAoIZ3VpbGRfaWQYASABKAYSEgoKY2hhbm5lbF9pZBgCIAEoBiJsChNHZXRDYWxsQ2hhaW5SZXF1ZXN0EigKBGNhbGwYASABKAsyGi5raXRzdWxhbi52b2ljZS52MS5DYWxsUmVmEhMKC2Zyb21faGVpZ2h0GAIgASgDEhYKDmZyb21fYnJvYWRjYXN0GAMgASgDIpkBChRHZXRDYWxsQ2hhaW5SZXNwb25zZRIMCgRlMmVlGAEgASgIEhMKC2xhc3RfaGVpZ2h0GAIgASgDEg4KBmJsb2NrcxgDIAMoDBIOCgZoZWlnaHQYBCABKAMSEgoKYnJvYWRjYXN0cxgFIAMoDBIYChBicm9hZGNhc3Rfb2Zmc2V0GAYgASgDEhAKCGRlcGFydGVkGAcgAygGImcKFUFwcGx5Q2FsbEJsb2NrUmVxdWVzdBIoCgRjYWxsGAEgASgLMhoua2l0c3VsYW4udm9pY2UudjEuQ2FsbFJlZhINCgVibG9jaxgCIAEoDBIVCg1jb25uZWN0aW9uX2lkGAMgASgGIhgKFkFwcGx5Q2FsbEJsb2NrUmVzcG9uc2UibgoYU2VuZENhbGxCcm9hZGNhc3RSZXF1ZXN0EigKBGNhbGwYASABKAsyGi5raXRzdWxhbi52b2ljZS52MS5DYWxsUmVmEhEKCWJyb2FkY2FzdBgCIAEoDBIVCg1jb25uZWN0aW9uX2lkGAMgASgGIhsKGVNlbmRDYWxsQnJvYWRjYXN0UmVzcG9uc2UidwoNRW50cmFuY2VTb3VuZBIKCgJpZBgBIAEoBhIMCgRuYW1lGAIgASgJEgwKBGhhc2gYAyABKAkSEwoLZHVyYXRpb25fbXMYBCABKA0SEgoKc2l6ZV9ieXRlcxgFIAEoDRIVCg1jcmVhdGVkX2F0X21zGAYgASgDIjcKEUVudHJhbmNlU2VsZWN0aW9uEhAKCHNjb3BlX2lkGAEgASgJEhAKCHNvdW5kX2lkGAIgASgGIhsKGUxpc3RFbnRyYW5jZVNvdW5kc1JlcXVlc3QiiAEKGkxpc3RFbnRyYW5jZVNvdW5kc1Jlc3BvbnNlEjAKBnNvdW5kcxgBIAMoCzIgLmtpdHN1bGFuLnZvaWNlLnYxLkVudHJhbmNlU291bmQSOAoKc2VsZWN0aW9ucxgCIAMoCzIkLmtpdHN1bGFuLnZvaWNlLnYxLkVudHJhbmNlU2VsZWN0aW9uIjcKGlVwbG9hZEVudHJhbmNlU291bmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSCwoDd2F2GAIgASgMIk4KG1VwbG9hZEVudHJhbmNlU291bmRSZXNwb25zZRIvCgVzb3VuZBgBIAEoCzIgLmtpdHN1bGFuLnZvaWNlLnYxLkVudHJhbmNlU291bmQiPAoaUmVuYW1lRW50cmFuY2VTb3VuZFJlcXVlc3QSEAoIc291bmRfaWQYASABKAYSDAoEbmFtZRgCIAEoCSJOChtSZW5hbWVFbnRyYW5jZVNvdW5kUmVzcG9uc2USLwoFc291bmQYASABKAsyIC5raXRzdWxhbi52b2ljZS52MS5FbnRyYW5jZVNvdW5kIi4KGkRlbGV0ZUVudHJhbmNlU291bmRSZXF1ZXN0EhAKCHNvdW5kX2lkGAEgASgGIh0KG0RlbGV0ZUVudHJhbmNlU291bmRSZXNwb25zZSJAChpTZWxlY3RFbnRyYW5jZVNvdW5kUmVxdWVzdBIQCghzY29wZV9pZBgBIAEoCRIQCghzb3VuZF9pZBgCIAEoBiIdChtTZWxlY3RFbnRyYW5jZVNvdW5kUmVzcG9uc2UiOwoXR2V0RW50cmFuY2VBdWRpb1JlcXVlc3QSEAoIc291bmRfaWQYASABKAYSDgoGdGlja2V0GAIgASgJIicKGEdldEVudHJhbmNlQXVkaW9SZXNwb25zZRILCgN3YXYYASABKAwqjAIKC1N0YWdlQWN0aW9uEhwKGFNUQUdFX0FDVElPTl9VTlNQRUNJRklFRBAAEhYKElNUQUdFX0FDVElPTl9TVEFSVBABEhUKEVNUQUdFX0FDVElPTl9FRElUEAISFAoQU1RBR0VfQUNUSU9OX0VORBADEhYKElNUQUdFX0FDVElPTl9SQUlTRRAEEhYKElNUQUdFX0FDVElPTl9MT1dFUhAFEhcKE1NUQUdFX0FDVElPTl9JTlZJVEUQBhIXChNTVEFHRV9BQ1RJT05fQUNDRVBUEAcSGQoVU1RBR0VfQUNUSU9OX0FVRElFTkNFEAgSHQoZU1RBR0VfQUNUSU9OX1BST01PVEVfU0VMRhAJMsoKCgxWb2ljZVNlcnZpY2USXAoLVXBkYXRlU3RhZ2USJS5raXRzdWxhbi52b2ljZS52MS5VcGRhdGVTdGFnZVJlcXVlc3QaJi5raXRzdWxhbi52b2ljZS52MS5VcGRhdGVTdGFnZVJlc3BvbnNlEnYKEkxpc3RFbnRyYW5jZVNvdW5kcxIsLmtpdHN1bGFuLnZvaWNlLnYxLkxpc3RFbnRyYW5jZVNvdW5kc1JlcXVlc3QaLS5raXRzdWxhbi52b2ljZS52MS5MaXN0RW50cmFuY2VTb3VuZHNSZXNwb25zZSIDkAIBEnQKE1VwbG9hZEVudHJhbmNlU291bmQSLS5raXRzdWxhbi52b2ljZS52MS5VcGxvYWRFbnRyYW5jZVNvdW5kUmVxdWVzdBouLmtpdHN1bGFuLnZvaWNlLnYxLlVwbG9hZEVudHJhbmNlU291bmRSZXNwb25zZRJ0ChNSZW5hbWVFbnRyYW5jZVNvdW5kEi0ua2l0c3VsYW4udm9pY2UudjEuUmVuYW1lRW50cmFuY2VTb3VuZFJlcXVlc3QaLi5raXRzdWxhbi52b2ljZS52MS5SZW5hbWVFbnRyYW5jZVNvdW5kUmVzcG9uc2USdAoTRGVsZXRlRW50cmFuY2VTb3VuZBItLmtpdHN1bGFuLnZvaWNlLnYxLkRlbGV0ZUVudHJhbmNlU291bmRSZXF1ZXN0Gi4ua2l0c3VsYW4udm9pY2UudjEuRGVsZXRlRW50cmFuY2VTb3VuZFJlc3BvbnNlEnQKE1NlbGVjdEVudHJhbmNlU291bmQSLS5raXRzdWxhbi52b2ljZS52MS5TZWxlY3RFbnRyYW5jZVNvdW5kUmVxdWVzdBouLmtpdHN1bGFuLnZvaWNlLnYxLlNlbGVjdEVudHJhbmNlU291bmRSZXNwb25zZRJwChBHZXRFbnRyYW5jZUF1ZGlvEioua2l0c3VsYW4udm9pY2UudjEuR2V0RW50cmFuY2VBdWRpb1JlcXVlc3QaKy5raXRzdWxhbi52b2ljZS52MS5HZXRFbnRyYW5jZUF1ZGlvUmVzcG9uc2UiA5ACARJrChBQdXRTdHJlYW1QcmV2aWV3Eioua2l0c3VsYW4udm9pY2UudjEuUHV0U3RyZWFtUHJldmlld1JlcXVlc3QaKy5raXRzdWxhbi52b2ljZS52MS5QdXRTdHJlYW1QcmV2aWV3UmVzcG9uc2UScAoQR2V0U3RyZWFtUHJldmlldxIqLmtpdHN1bGFuLnZvaWNlLnYxLkdldFN0cmVhbVByZXZpZXdSZXF1ZXN0Gisua2l0c3VsYW4udm9pY2UudjEuR2V0U3RyZWFtUHJldmlld1Jlc3BvbnNlIgOQAgESZAoMR2V0Q2FsbENoYWluEiYua2l0c3VsYW4udm9pY2UudjEuR2V0Q2FsbENoYWluUmVxdWVzdBonLmtpdHN1bGFuLnZvaWNlLnYxLkdldENhbGxDaGFpblJlc3BvbnNlIgOQAgESZQoOQXBwbHlDYWxsQmxvY2sSKC5raXRzdWxhbi52b2ljZS52MS5BcHBseUNhbGxCbG9ja1JlcXVlc3QaKS5raXRzdWxhbi52b2ljZS52MS5BcHBseUNhbGxCbG9ja1Jlc3BvbnNlEm4KEVNlbmRDYWxsQnJvYWRjYXN0Eisua2l0c3VsYW4udm9pY2UudjEuU2VuZENhbGxCcm9hZGNhc3RSZXF1ZXN0Giwua2l0c3VsYW4udm9pY2UudjEuU2VuZENhbGxCcm9hZGNhc3RSZXNwb25zZWIGcHJvdG8z");
+
+/**
+ * @generated from message kitsulan.voice.v1.UpdateStageRequest
+ */
+export type UpdateStageRequest = Message<"kitsulan.voice.v1.UpdateStageRequest"> & {
+  /**
+   * @generated from field: fixed64 guild_id = 1;
+   */
+  guildId: bigint;
+
+  /**
+   * @generated from field: fixed64 channel_id = 2;
+   */
+  channelId: bigint;
+
+  /**
+   * @generated from field: kitsulan.voice.v1.StageAction action = 3;
+   */
+  action: StageAction;
+
+  /**
+   * @generated from field: fixed64 user_id = 4;
+   */
+  userId: bigint;
+
+  /**
+   * @generated from field: string topic = 5;
+   */
+  topic: string;
+
+  /**
+   * @generated from field: bool disconnect_all = 6;
+   */
+  disconnectAll: boolean;
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.UpdateStageRequest.
+ * Use `create(UpdateStageRequestSchema)` to create a new message.
+ */
+export const UpdateStageRequestSchema: GenMessage<UpdateStageRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 0);
+
+/**
+ * @generated from message kitsulan.voice.v1.UpdateStageResponse
+ */
+export type UpdateStageResponse = Message<"kitsulan.voice.v1.UpdateStageResponse"> & {
+  /**
+   * @generated from field: fixed64 stage_id = 1;
+   */
+  stageId: bigint;
+
+  /**
+   * @generated from field: string topic = 2;
+   */
+  topic: string;
+};
+
+/**
+ * Describes the message kitsulan.voice.v1.UpdateStageResponse.
+ * Use `create(UpdateStageResponseSchema)` to create a new message.
+ */
+export const UpdateStageResponseSchema: GenMessage<UpdateStageResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_voice_v1_voice, 1);
 
 /**
  * Показ экрана: подключение показывающего в голосовом канале или звонке.
@@ -41,7 +105,7 @@ export type StreamRef = Message<"kitsulan.voice.v1.StreamRef"> & {
  * Use `create(StreamRefSchema)` to create a new message.
  */
 export const StreamRefSchema: GenMessage<StreamRef> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 0);
+  messageDesc(file_kitsulan_voice_v1_voice, 2);
 
 /**
  * @generated from message kitsulan.voice.v1.PutStreamPreviewRequest
@@ -80,7 +144,7 @@ export type PutStreamPreviewRequest = Message<"kitsulan.voice.v1.PutStreamPrevie
  * Use `create(PutStreamPreviewRequestSchema)` to create a new message.
  */
 export const PutStreamPreviewRequestSchema: GenMessage<PutStreamPreviewRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 1);
+  messageDesc(file_kitsulan_voice_v1_voice, 3);
 
 /**
  * @generated from message kitsulan.voice.v1.PutStreamPreviewResponse
@@ -93,7 +157,7 @@ export type PutStreamPreviewResponse = Message<"kitsulan.voice.v1.PutStreamPrevi
  * Use `create(PutStreamPreviewResponseSchema)` to create a new message.
  */
 export const PutStreamPreviewResponseSchema: GenMessage<PutStreamPreviewResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 2);
+  messageDesc(file_kitsulan_voice_v1_voice, 4);
 
 /**
  * @generated from message kitsulan.voice.v1.GetStreamPreviewRequest
@@ -115,7 +179,7 @@ export type GetStreamPreviewRequest = Message<"kitsulan.voice.v1.GetStreamPrevie
  * Use `create(GetStreamPreviewRequestSchema)` to create a new message.
  */
 export const GetStreamPreviewRequestSchema: GenMessage<GetStreamPreviewRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 3);
+  messageDesc(file_kitsulan_voice_v1_voice, 5);
 
 /**
  * @generated from message kitsulan.voice.v1.GetStreamPreviewResponse
@@ -147,7 +211,7 @@ export type GetStreamPreviewResponse = Message<"kitsulan.voice.v1.GetStreamPrevi
  * Use `create(GetStreamPreviewResponseSchema)` to create a new message.
  */
 export const GetStreamPreviewResponseSchema: GenMessage<GetStreamPreviewResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 4);
+  messageDesc(file_kitsulan_voice_v1_voice, 6);
 
 /**
  * Звонок: голосовой канал сообщества или личный канал.
@@ -173,7 +237,7 @@ export type CallRef = Message<"kitsulan.voice.v1.CallRef"> & {
  * Use `create(CallRefSchema)` to create a new message.
  */
 export const CallRefSchema: GenMessage<CallRef> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 5);
+  messageDesc(file_kitsulan_voice_v1_voice, 7);
 
 /**
  * @generated from message kitsulan.voice.v1.GetCallChainRequest
@@ -204,7 +268,7 @@ export type GetCallChainRequest = Message<"kitsulan.voice.v1.GetCallChainRequest
  * Use `create(GetCallChainRequestSchema)` to create a new message.
  */
 export const GetCallChainRequestSchema: GenMessage<GetCallChainRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 6);
+  messageDesc(file_kitsulan_voice_v1_voice, 8);
 
 /**
  * @generated from message kitsulan.voice.v1.GetCallChainResponse
@@ -265,7 +329,7 @@ export type GetCallChainResponse = Message<"kitsulan.voice.v1.GetCallChainRespon
  * Use `create(GetCallChainResponseSchema)` to create a new message.
  */
 export const GetCallChainResponseSchema: GenMessage<GetCallChainResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 7);
+  messageDesc(file_kitsulan_voice_v1_voice, 9);
 
 /**
  * @generated from message kitsulan.voice.v1.ApplyCallBlockRequest
@@ -298,7 +362,7 @@ export type ApplyCallBlockRequest = Message<"kitsulan.voice.v1.ApplyCallBlockReq
  * Use `create(ApplyCallBlockRequestSchema)` to create a new message.
  */
 export const ApplyCallBlockRequestSchema: GenMessage<ApplyCallBlockRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 8);
+  messageDesc(file_kitsulan_voice_v1_voice, 10);
 
 /**
  * @generated from message kitsulan.voice.v1.ApplyCallBlockResponse
@@ -311,7 +375,7 @@ export type ApplyCallBlockResponse = Message<"kitsulan.voice.v1.ApplyCallBlockRe
  * Use `create(ApplyCallBlockResponseSchema)` to create a new message.
  */
 export const ApplyCallBlockResponseSchema: GenMessage<ApplyCallBlockResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 9);
+  messageDesc(file_kitsulan_voice_v1_voice, 11);
 
 /**
  * @generated from message kitsulan.voice.v1.SendCallBroadcastRequest
@@ -342,7 +406,7 @@ export type SendCallBroadcastRequest = Message<"kitsulan.voice.v1.SendCallBroadc
  * Use `create(SendCallBroadcastRequestSchema)` to create a new message.
  */
 export const SendCallBroadcastRequestSchema: GenMessage<SendCallBroadcastRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 10);
+  messageDesc(file_kitsulan_voice_v1_voice, 12);
 
 /**
  * @generated from message kitsulan.voice.v1.SendCallBroadcastResponse
@@ -355,7 +419,7 @@ export type SendCallBroadcastResponse = Message<"kitsulan.voice.v1.SendCallBroad
  * Use `create(SendCallBroadcastResponseSchema)` to create a new message.
  */
 export const SendCallBroadcastResponseSchema: GenMessage<SendCallBroadcastResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 11);
+  messageDesc(file_kitsulan_voice_v1_voice, 13);
 
 /**
  * Библиотека принадлежит текущему аккаунту. К другим участникам уходит только событие входа.
@@ -399,7 +463,7 @@ export type EntranceSound = Message<"kitsulan.voice.v1.EntranceSound"> & {
  * Use `create(EntranceSoundSchema)` to create a new message.
  */
 export const EntranceSoundSchema: GenMessage<EntranceSound> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 12);
+  messageDesc(file_kitsulan_voice_v1_voice, 14);
 
 /**
  * @generated from message kitsulan.voice.v1.EntranceSelection
@@ -421,7 +485,7 @@ export type EntranceSelection = Message<"kitsulan.voice.v1.EntranceSelection"> &
  * Use `create(EntranceSelectionSchema)` to create a new message.
  */
 export const EntranceSelectionSchema: GenMessage<EntranceSelection> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 13);
+  messageDesc(file_kitsulan_voice_v1_voice, 15);
 
 /**
  * @generated from message kitsulan.voice.v1.ListEntranceSoundsRequest
@@ -434,7 +498,7 @@ export type ListEntranceSoundsRequest = Message<"kitsulan.voice.v1.ListEntranceS
  * Use `create(ListEntranceSoundsRequestSchema)` to create a new message.
  */
 export const ListEntranceSoundsRequestSchema: GenMessage<ListEntranceSoundsRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 14);
+  messageDesc(file_kitsulan_voice_v1_voice, 16);
 
 /**
  * @generated from message kitsulan.voice.v1.ListEntranceSoundsResponse
@@ -456,7 +520,7 @@ export type ListEntranceSoundsResponse = Message<"kitsulan.voice.v1.ListEntrance
  * Use `create(ListEntranceSoundsResponseSchema)` to create a new message.
  */
 export const ListEntranceSoundsResponseSchema: GenMessage<ListEntranceSoundsResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 15);
+  messageDesc(file_kitsulan_voice_v1_voice, 17);
 
 /**
  * @generated from message kitsulan.voice.v1.UploadEntranceSoundRequest
@@ -478,7 +542,7 @@ export type UploadEntranceSoundRequest = Message<"kitsulan.voice.v1.UploadEntran
  * Use `create(UploadEntranceSoundRequestSchema)` to create a new message.
  */
 export const UploadEntranceSoundRequestSchema: GenMessage<UploadEntranceSoundRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 16);
+  messageDesc(file_kitsulan_voice_v1_voice, 18);
 
 /**
  * @generated from message kitsulan.voice.v1.UploadEntranceSoundResponse
@@ -495,7 +559,7 @@ export type UploadEntranceSoundResponse = Message<"kitsulan.voice.v1.UploadEntra
  * Use `create(UploadEntranceSoundResponseSchema)` to create a new message.
  */
 export const UploadEntranceSoundResponseSchema: GenMessage<UploadEntranceSoundResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 17);
+  messageDesc(file_kitsulan_voice_v1_voice, 19);
 
 /**
  * @generated from message kitsulan.voice.v1.RenameEntranceSoundRequest
@@ -517,7 +581,7 @@ export type RenameEntranceSoundRequest = Message<"kitsulan.voice.v1.RenameEntran
  * Use `create(RenameEntranceSoundRequestSchema)` to create a new message.
  */
 export const RenameEntranceSoundRequestSchema: GenMessage<RenameEntranceSoundRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 18);
+  messageDesc(file_kitsulan_voice_v1_voice, 20);
 
 /**
  * @generated from message kitsulan.voice.v1.RenameEntranceSoundResponse
@@ -534,7 +598,7 @@ export type RenameEntranceSoundResponse = Message<"kitsulan.voice.v1.RenameEntra
  * Use `create(RenameEntranceSoundResponseSchema)` to create a new message.
  */
 export const RenameEntranceSoundResponseSchema: GenMessage<RenameEntranceSoundResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 19);
+  messageDesc(file_kitsulan_voice_v1_voice, 21);
 
 /**
  * @generated from message kitsulan.voice.v1.DeleteEntranceSoundRequest
@@ -551,7 +615,7 @@ export type DeleteEntranceSoundRequest = Message<"kitsulan.voice.v1.DeleteEntran
  * Use `create(DeleteEntranceSoundRequestSchema)` to create a new message.
  */
 export const DeleteEntranceSoundRequestSchema: GenMessage<DeleteEntranceSoundRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 20);
+  messageDesc(file_kitsulan_voice_v1_voice, 22);
 
 /**
  * @generated from message kitsulan.voice.v1.DeleteEntranceSoundResponse
@@ -564,7 +628,7 @@ export type DeleteEntranceSoundResponse = Message<"kitsulan.voice.v1.DeleteEntra
  * Use `create(DeleteEntranceSoundResponseSchema)` to create a new message.
  */
 export const DeleteEntranceSoundResponseSchema: GenMessage<DeleteEntranceSoundResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 21);
+  messageDesc(file_kitsulan_voice_v1_voice, 23);
 
 /**
  * @generated from message kitsulan.voice.v1.SelectEntranceSoundRequest
@@ -588,7 +652,7 @@ export type SelectEntranceSoundRequest = Message<"kitsulan.voice.v1.SelectEntran
  * Use `create(SelectEntranceSoundRequestSchema)` to create a new message.
  */
 export const SelectEntranceSoundRequestSchema: GenMessage<SelectEntranceSoundRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 22);
+  messageDesc(file_kitsulan_voice_v1_voice, 24);
 
 /**
  * @generated from message kitsulan.voice.v1.SelectEntranceSoundResponse
@@ -601,7 +665,7 @@ export type SelectEntranceSoundResponse = Message<"kitsulan.voice.v1.SelectEntra
  * Use `create(SelectEntranceSoundResponseSchema)` to create a new message.
  */
 export const SelectEntranceSoundResponseSchema: GenMessage<SelectEntranceSoundResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 23);
+  messageDesc(file_kitsulan_voice_v1_voice, 25);
 
 /**
  * @generated from message kitsulan.voice.v1.GetEntranceAudioRequest
@@ -625,7 +689,7 @@ export type GetEntranceAudioRequest = Message<"kitsulan.voice.v1.GetEntranceAudi
  * Use `create(GetEntranceAudioRequestSchema)` to create a new message.
  */
 export const GetEntranceAudioRequestSchema: GenMessage<GetEntranceAudioRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 24);
+  messageDesc(file_kitsulan_voice_v1_voice, 26);
 
 /**
  * @generated from message kitsulan.voice.v1.GetEntranceAudioResponse
@@ -642,15 +706,84 @@ export type GetEntranceAudioResponse = Message<"kitsulan.voice.v1.GetEntranceAud
  * Use `create(GetEntranceAudioResponseSchema)` to create a new message.
  */
 export const GetEntranceAudioResponseSchema: GenMessage<GetEntranceAudioResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_voice_v1_voice, 25);
+  messageDesc(file_kitsulan_voice_v1_voice, 27);
 
 /**
  * Голос сообщества и звонков в личных (Ш7) — то, что не идёт кадрами шлюза.
  * Вход, флаги и выход — кадр `UpdateVoiceState` (`gateway.v1`).
  *
+ * @generated from enum kitsulan.voice.v1.StageAction
+ */
+export enum StageAction {
+  /**
+   * @generated from enum value: STAGE_ACTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_START = 1;
+   */
+  START = 1,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_EDIT = 2;
+   */
+  EDIT = 2,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_END = 3;
+   */
+  END = 3,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_RAISE = 4;
+   */
+  RAISE = 4,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_LOWER = 5;
+   */
+  LOWER = 5,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_INVITE = 6;
+   */
+  INVITE = 6,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_ACCEPT = 7;
+   */
+  ACCEPT = 7,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_AUDIENCE = 8;
+   */
+  AUDIENCE = 8,
+
+  /**
+   * @generated from enum value: STAGE_ACTION_PROMOTE_SELF = 9;
+   */
+  PROMOTE_SELF = 9,
+}
+
+/**
+ * Describes the enum kitsulan.voice.v1.StageAction.
+ */
+export const StageActionSchema: GenEnum<StageAction> = /*@__PURE__*/
+  enumDesc(file_kitsulan_voice_v1_voice, 0);
+
+/**
  * @generated from service kitsulan.voice.v1.VoiceService
  */
 export const VoiceService: GenService<{
+  /**
+   * @generated from rpc kitsulan.voice.v1.VoiceService.UpdateStage
+   */
+  updateStage: {
+    methodKind: "unary";
+    input: typeof UpdateStageRequestSchema;
+    output: typeof UpdateStageResponseSchema;
+  },
   /**
    * @generated from rpc kitsulan.voice.v1.VoiceService.ListEntranceSounds
    */

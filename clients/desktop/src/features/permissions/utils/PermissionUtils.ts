@@ -431,6 +431,9 @@ function generateChannelStagePermissionSpec(i18n: I18n): PermissionSpec {
 		permissions: [
 			makePermissionEntry(i18n, Permissions.CONNECT, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.STREAM, {scope: 'channel'}),
+			makePermissionEntry(i18n, Permissions.SPEAK, {scope: 'channel'}),
+			makePermissionEntry(i18n, Permissions.VIDEO, {scope: 'channel'}),
+			makePermissionEntry(i18n, Permissions.MANAGE_STAGE, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.REQUEST_TO_SPEAK, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.MUTE_MEMBERS, {scope: 'channel'}),
 			makePermissionEntry(i18n, Permissions.MOVE_MEMBERS, {scope: 'channel'}),
@@ -442,7 +445,7 @@ function generateChannelStagePermissionSpec(i18n: I18n): PermissionSpec {
 function generateStageRequestPermissionSpec(i18n: I18n, scope: PermissionScope): PermissionSpec {
 	return {
 		title: formatPermissionCategoryLabel(i18n, 'stage'),
-		permissions: [makePermissionEntry(i18n, Permissions.REQUEST_TO_SPEAK, {scope})],
+		permissions: [makePermissionEntry(i18n, Permissions.MANAGE_STAGE, {scope}), makePermissionEntry(i18n, Permissions.REQUEST_TO_SPEAK, {scope})],
 	};
 }
 

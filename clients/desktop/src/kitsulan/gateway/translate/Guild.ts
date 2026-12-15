@@ -127,6 +127,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		features: [
 			...(guild.visitsEnabled ? [GuildFeatures.VISITS_ENABLED] : []),
 			...(guild.invitesPaused ? [GuildFeatures.INVITES_DISABLED] : []),
+			GuildFeatures.STAGE_CHANNELS,
 			GuildFeatures.BANNER,
 			GuildFeatures.INVITE_SPLASH,
 			...(guild.detachedBanner ? [GuildFeatures.DETACHED_BANNER] : []),
@@ -153,6 +154,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 const CHANNEL_TYPES: Readonly<Record<ChannelKind, number>> = {
 	[ChannelKind.UNSPECIFIED]: ChannelTypes.GUILD_TEXT,
 	[ChannelKind.TEXT]: ChannelTypes.GUILD_TEXT,
+	[ChannelKind.STAGE]: ChannelTypes.GUILD_STAGE_VOICE,
 	[ChannelKind.VOICE]: ChannelTypes.GUILD_VOICE,
 	[ChannelKind.CATEGORY]: ChannelTypes.GUILD_CATEGORY,
 	[ChannelKind.RELEASES]: ChannelTypes.GUILD_RELEASES,
@@ -228,7 +230,7 @@ export function guildChannel(
 		// Голосовой канал (Ш7, Р261): предел участников и битрейт — потолок микрофона (Р263); регион —
 		// узел звонков (Р341), `null` — «Автоматически»; предел подключений одного человека (Р369), у ядра
 		// до Р369 его нет — умолчание Fluxer.
-		...(channel.kind === ChannelKind.VOICE && {
+		...((channel.kind === ChannelKind.VOICE || channel.kind === ChannelKind.STAGE) && {
 			bitrate: channel.bitrate,
 			user_limit: channel.userLimit,
 			rtc_region: idOrNull(channel.voiceNode),
@@ -353,6 +355,11 @@ export function voiceState(state: VoiceState): WireVoiceState {
 		self_video: state.selfVideo,
 		self_stream: state.selfStream,
 		suppress: state.suppress,
+		...(state.stageId !== undefined && {
+			stage_id: state.stageId.toString(),
+			stage_topic: state.stageTopic,
+			request_to_speak_timestamp: state.requestToSpeakMs ? new Date(Number(state.requestToSpeakMs)).toISOString() : null,
+		}),
 		// Чьи показы экрана смотрит (Ш7г) — ключами стримов Fluxer: без них он перестаёт показывать
 		// стрим на эхе своего состояния и не знает, кто смотрит.
 		viewer_stream_keys: state.watching.map((connection) =>

@@ -41223,3 +41223,11 @@ msgstr "Authorized applications"
 
 msgid "Community directory"
 msgstr "Community directory"
+
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Manage stage"
+msgstr "Manage stage"
+
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Allows members to start and end stages, edit topics and manage speakers."
+msgstr "Allows members to start and end stages, edit topics and manage speakers."

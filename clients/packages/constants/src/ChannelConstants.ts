@@ -242,6 +242,7 @@ export const Permissions = {
 	SHARE_TORRENTS: 1n << 57n,
 	CHANGE_PROFILE: 1n << 58n,
 	USE_ENTRANCE_SOUNDS: 1n << 59n,
+	MANAGE_STAGE: 1n << 60n,
 } as const;
 export const PermissionsDescriptions: Record<keyof typeof Permissions, string> = {
 	CREATE_INSTANT_INVITE: 'Allows creation of instant invites',
@@ -276,6 +277,7 @@ export const PermissionsDescriptions: Record<keyof typeof Permissions, string> =
 	MANAGE_ROLES: 'Allows management and editing of roles',
 	MANAGE_WEBHOOKS: 'Allows management and editing of webhooks',
 	MANAGE_EXPRESSIONS: 'Allows management of guild expressions',
+	MANAGE_STAGE: 'Allows managing stages and speakers',
 	REQUEST_TO_SPEAK: 'Allows requesting to speak in stage channels',
 	USE_EXTERNAL_STICKERS: 'Allows using stickers from other guilds',
 	MODERATE_MEMBERS: 'Allows timing out users',

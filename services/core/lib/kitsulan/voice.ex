@@ -78,6 +78,8 @@ defmodule Kitsulan.Voice do
 
   @doc "Битрейт канала: свой или по умолчанию инстанса, не выше предела."
   @spec bitrate(Kitsulan.Guilds.Channel.t()) :: pos_integer()
+  def bitrate(%{kind: :stage, bitrate: 0}), do: min(64_000, max_bitrate())
+
   def bitrate(%{bitrate: bitrate}) when is_integer(bitrate) and bitrate > 0,
     do: min(bitrate, max_bitrate())
 

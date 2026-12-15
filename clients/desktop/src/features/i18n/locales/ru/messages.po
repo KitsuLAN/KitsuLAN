@@ -41372,3 +41372,11 @@ msgstr "Авторизованные приложения"
 
 msgid "Community directory"
 msgstr "Каталог сообществ"
+
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Manage stage"
+msgstr "Управлять трибуной"
+
+#: src/features/permissions/utils/PermissionLabelDescriptors.ts
+msgid "Allows members to start and end stages, edit topics and manage speakers."
+msgstr "Позволяет открывать и завершать трибуны, менять тему, приглашать выступающих и возвращать их в зал."

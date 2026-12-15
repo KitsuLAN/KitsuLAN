@@ -1,3 +1,51 @@
+defmodule Kitsulan.Voice.V1.StageAction do
+  @moduledoc """
+  Голос сообщества и звонков в личных (Ш7) — то, что не идёт кадрами шлюза.
+  Вход, флаги и выход — кадр `UpdateVoiceState` (`gateway.v1`).
+  """
+
+  use Protobuf,
+    enum: true,
+    full_name: "kitsulan.voice.v1.StageAction",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :STAGE_ACTION_UNSPECIFIED, 0
+  field :STAGE_ACTION_START, 1
+  field :STAGE_ACTION_EDIT, 2
+  field :STAGE_ACTION_END, 3
+  field :STAGE_ACTION_RAISE, 4
+  field :STAGE_ACTION_LOWER, 5
+  field :STAGE_ACTION_INVITE, 6
+  field :STAGE_ACTION_ACCEPT, 7
+  field :STAGE_ACTION_AUDIENCE, 8
+  field :STAGE_ACTION_PROMOTE_SELF, 9
+end
+
+defmodule Kitsulan.Voice.V1.UpdateStageRequest do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.UpdateStageRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :action, 3, type: Kitsulan.Voice.V1.StageAction, enum: true
+  field :user_id, 4, type: :fixed64, json_name: "userId"
+  field :topic, 5, type: :string
+  field :disconnect_all, 6, type: :bool, json_name: "disconnectAll"
+end
+
+defmodule Kitsulan.Voice.V1.UpdateStageResponse do
+  use Protobuf,
+    full_name: "kitsulan.voice.v1.UpdateStageResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :stage_id, 1, type: :fixed64, json_name: "stageId"
+  field :topic, 2, type: :string
+end
+
 defmodule Kitsulan.Voice.V1.StreamRef do
   @moduledoc """
   Показ экрана: подключение показывающего в голосовом канале или звонке.

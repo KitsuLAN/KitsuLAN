@@ -4,7 +4,35 @@ package kitsulan.voice.v1;
 
 // Голос сообщества и звонков в личных (Ш7) — то, что не идёт кадрами шлюза.
 // Вход, флаги и выход — кадр `UpdateVoiceState` (`gateway.v1`).
+enum StageAction {
+  STAGE_ACTION_UNSPECIFIED = 0;
+  STAGE_ACTION_START = 1;
+  STAGE_ACTION_EDIT = 2;
+  STAGE_ACTION_END = 3;
+  STAGE_ACTION_RAISE = 4;
+  STAGE_ACTION_LOWER = 5;
+  STAGE_ACTION_INVITE = 6;
+  STAGE_ACTION_ACCEPT = 7;
+  STAGE_ACTION_AUDIENCE = 8;
+  STAGE_ACTION_PROMOTE_SELF = 9;
+}
+
+message UpdateStageRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  StageAction action = 3;
+  fixed64 user_id = 4;
+  string topic = 5;
+  bool disconnect_all = 6;
+}
+
+message UpdateStageResponse {
+  fixed64 stage_id = 1;
+  string topic = 2;
+}
+
 service VoiceService {
+  rpc UpdateStage(UpdateStageRequest) returns (UpdateStageResponse);
   rpc ListEntranceSounds(ListEntranceSoundsRequest) returns (ListEntranceSoundsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }

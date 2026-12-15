@@ -32,7 +32,12 @@ defmodule Kitsulan.Voice.Place do
               boolean()
 
   @doc "Права подключения в комнате LiveKit: источники и подписка."
-  @callback grant(state(), user_id :: non_neg_integer(), channel_id :: non_neg_integer()) ::
+  @callback grant(
+              state(),
+              user_id :: non_neg_integer(),
+              channel_id :: non_neg_integer(),
+              connection_id :: non_neg_integer()
+            ) ::
               LiveKit.grant()
 
   @doc "Как подключение видят другие: поля `VoiceState`."

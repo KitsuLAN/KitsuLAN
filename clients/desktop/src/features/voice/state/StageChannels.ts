@@ -105,6 +105,8 @@ class StageChannels {
 	supported = false;
 	private readonly instances = observable.map<string, StageInstance>(undefined, {deep: false});
 	private readonly counts = observable.map<string, StageCounts>(undefined, {deep: false});
+	// KitsuLAN присылает весь зал голосовыми состояниями, включая обычных слушателей.
+	private readonly participants = new Map<string, VoiceState>();
 	private readonly guildChannels = new Map<string, Set<string>>();
 	private readonly ended = observable.set<string>();
 	private readonly endedTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -119,6 +121,7 @@ class StageChannels {
 			StageChannels,
 			| 'instances'
 			| 'counts'
+			| 'participants'
 			| 'guildChannels'
 			| 'ended'
 			| 'endedTimers'
@@ -131,6 +134,7 @@ class StageChannels {
 			{
 				instances: false,
 				counts: false,
+				participants: false,
 				guildChannels: false,
 				ended: false,
 				endedTimers: false,
@@ -182,6 +186,7 @@ class StageChannels {
 		this.instances.clear();
 		this.counts.clear();
 		this.guildChannels.clear();
+		this.participants.clear();
 		this.audienceList = null;
 		for (const guild of guilds) {
 			if (guild.unavailable) continue;
@@ -261,6 +266,9 @@ class StageChannels {
 	}
 
 	handleChannelDelete(channelId: string): void {
+		for (const [id, state] of this.participants) {
+			if (state.channel_id === channelId) this.participants.delete(id);
+		}
 		this.instances.delete(channelId);
 		this.counts.delete(channelId);
 		this.forgetEnded(channelId);
@@ -361,6 +369,10 @@ class StageChannels {
 	}
 
 	private sendAudienceSubscription(guildId: string, channelId: string, ranges: AudienceRanges): void {
+		if (ranges.length && Array.from(this.participants.values()).some((item) => item.channel_id === channelId)) {
+			this.refreshRoom(guildId, channelId);
+			return;
+		}
 		if (!this.supported) return;
 		const socket = GatewaySessions.foregroundConnection.socket;
 		if (!socket?.isConnected()) return;
@@ -407,6 +419,7 @@ class StageChannels {
 		this.instances.clear();
 		this.counts.clear();
 		this.guildChannels.clear();
+		this.participants.clear();
 		this.audienceList = null;
 	}
 
@@ -418,7 +431,52 @@ class StageChannels {
 		return {userId: item.voice_state.user_id, voiceState: item.voice_state};
 	}
 
+	handleParticipant(state: VoiceState): void {
+		const id = state.connection_id;
+		if (!id) return;
+		const old = this.participants.get(id);
+		const channelId = state.stage_id != null ? state.channel_id : null;
+		if (old && old.channel_id !== channelId) {
+			this.participants.delete(id);
+			if (old.guild_id && old.channel_id) this.refreshRoom(old.guild_id, old.channel_id);
+		}
+		if (!channelId || !state.guild_id) return;
+		this.participants.set(id, state);
+		this.refreshRoom(state.guild_id, channelId, state);
+	}
+
+	private refreshRoom(guildId: string, channelId: string, current?: VoiceState): void {
+		const room = Array.from(this.participants.values()).filter((item) => item.channel_id === channelId);
+		const info = current ?? room[0];
+		const instance = this.instances.get(channelId);
+		if (info?.stage_id && info.stage_id !== '0') {
+			if (instance?.id !== info.stage_id || instance.topic !== info.stage_topic) {
+				this.upsertInstance({id: info.stage_id, channel_id: channelId, guild_id: guildId, topic: info.stage_topic ?? '', privacy_level: 2});
+			}
+		} else if (instance) {
+			this.deleteInstance({id: instance.id, channel_id: channelId});
+		}
+		const audience = room.filter((item) => item.suppress || item.request_to_speak_timestamp);
+		this.applyCounts(guildId, {
+			channel_id: channelId, listener_count: audience.length, speaker_count: room.length - audience.length,
+			request_count: audience.filter((item) => item.suppress && item.request_to_speak_timestamp).length,
+		});
+		if (this.audienceSubscription?.channelId === channelId) {
+			const rank = (state: VoiceState) => state.request_to_speak_timestamp && state.suppress ? Date.parse(state.request_to_speak_timestamp) : Infinity;
+			audience.sort((a, b) => rank(a) - rank(b));
+			const items = audience.map((voice_state) => this.toAudienceEntry(guildId, {voice_state}));
+			this.audienceList = {guildId, channelId, count: items.length, items};
+		}
+	}
+
 	private ingestGuild(guild: GuildReadyData): void {
+		const rooms = new Set<string>();
+		for (const state of guild.voice_states ?? []) {
+			if (state.stage_id == null || !state.channel_id || !state.connection_id) continue;
+			this.participants.set(state.connection_id, state);
+			rooms.add(state.channel_id);
+		}
+		for (const id of rooms) this.refreshRoom(guild.id, id);
 		for (const instance of guild.stage_instances ?? []) {
 			const record = toInstance(instance, guild.id);
 			this.instances.set(record.channelId, record);
@@ -430,6 +488,9 @@ class StageChannels {
 	}
 
 	private dropGuild(guildId: string): void {
+		for (const [id, state] of this.participants) {
+			if (state.guild_id === guildId) this.participants.delete(id);
+		}
 		const channels = this.guildChannels.get(guildId);
 		if (channels) {
 			for (const channelId of channels) {

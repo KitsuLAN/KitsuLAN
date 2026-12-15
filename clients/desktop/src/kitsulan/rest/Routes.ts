@@ -25,6 +25,7 @@ import {REPORT_ROUTES} from '@app/kitsulan/rest/ReportRoutes';
 import type {Route} from '@app/kitsulan/rest/RestBridge';
 import {SEARCH_ROUTES} from '@app/kitsulan/rest/SearchRoutes';
 import {SETTINGS_ROUTES} from '@app/kitsulan/rest/SettingsRoutes';
+import {STAGE_ROUTES} from '@app/kitsulan/rest/StageRoutes';
 import {STREAM_ROUTES} from '@app/kitsulan/rest/StreamRoutes';
 
 export const ROUTES: ReadonlyArray<Route> = [
@@ -40,6 +41,7 @@ export const ROUTES: ReadonlyArray<Route> = [
 	...READ_STATE_ROUTES,
 	...DIRECT_ROUTES,
 	...CALL_ROUTES,
+	...STAGE_ROUTES,
 	...STREAM_ROUTES,
 	...SETTINGS_ROUTES,
 	...NOTIFICATION_ROUTES,
