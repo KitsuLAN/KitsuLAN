@@ -3,8 +3,8 @@
   "upgrade_from": "0.1.0",
   "kitsunebi": {
     "version": "0.5.0-alpha.1",
-    "build": 63,
-    "revision": "85deb012648783bfcf1da611e8a156c6717b6877"
+    "build": 64,
+    "revision": "0186a0d04f0c24f6a801deca00d87bb0164c7b7e"
   },
   "kitsunebi-core": {
     "version": "0.3.0",
