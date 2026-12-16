@@ -35,6 +35,7 @@ defmodule Kitsulan.Application do
       KitsulanWeb.ClientAddress.Proxies,
       Kitsulan.Instance.Boot,
       # Процессы гильдий: по одному на активную гильдию (Kitsulan.Guilds.Server).
+      {Registry, keys: :unique, name: Kitsulan.BroadcastRegistry},
       {Registry, keys: :unique, name: Kitsulan.Guilds.Registry},
       {DynamicSupervisor, name: Kitsulan.Guilds.Supervisor, strategy: :one_for_one},
       # Списки участников каналов (Kitsulan.Guilds.MemberList): запускает и

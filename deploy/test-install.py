@@ -149,6 +149,8 @@ def check_configuration():
     for key, value in (("KITSULAN_DB_PASSWORD", "kitsulan"),
                        ("KITSULAN_DB_APP_PASSWORD", "kitsulan_app"),
                        ("KITSULAN_PRIVACY", "unknown"),
+                       ("KITSULAN_RESOURCE_PROFILE", "unknown"),
+                       ("KITSUNEBI_DISK_RESERVE_BYTES", "0"),
                        ("KITSULAN_ADMIN_ALLOW", "0.0.0.0/0"),
                        ("KITSULAN_FRONT_PROXIES", "192.0.2.0/24")):
         result = sp.run(["deploy/check-alpha.sh"], env={**os.environ, key: value},
@@ -225,6 +227,10 @@ def main():
         assert env.stat().st_mode & 0o777 == 0o600
         original = env.read_bytes()
         check_configuration()
+        info = rpc("instance", "GetInstanceInfo", "")
+        assert field(info, "privacy_profile") == "strict"
+        assert int(field(info, "max_screen_share_bitrate")) == 4_000_000
+        assert int(field(info, "max_attachment_bytes")) == 256 * 1024 * 1024
         fixture = create_fixture()
         verify(*fixture)
         check_proxy()

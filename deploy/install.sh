@@ -34,6 +34,10 @@ if [ -n "$volumes" ]; then
   done
 fi
 deploy/setup.sh "$@"
+# Профиль влияет только на первое создание настроек инстанса.
+if ! grep -q '^KITSULAN_RESOURCE_PROFILE=' deploy/.env; then
+  printf '\nKITSULAN_RESOURCE_PROFILE=alpha\n' >> deploy/.env
+fi
 chmod 600 deploy/.env
 deploy/check-alpha.sh
 

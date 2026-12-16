@@ -54,6 +54,8 @@ defmodule Kitsulan.Instance.Settings do
 
     # Потолки голоса и видео (Ш7г, Р323): бит/с, людей (0 — без предела), точки, кадры/с.
     field :max_voice_bitrate, :integer, default: 128_000
+    field :max_broadcasts, :integer, default: 0
+    field :max_broadcast_viewers, :integer, default: 0
     field :max_voice_participants, :integer, default: 0
     field :max_screen_share_height, :integer, default: 1080
     field :max_screen_share_fps, :integer, default: 60

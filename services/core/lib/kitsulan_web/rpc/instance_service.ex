@@ -137,6 +137,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        files_url: info.files_url,
        voice: info.voice,
        email_enabled: Kitsulan.Identity.Mailer.enabled?(),
+       privacy_profile: Application.fetch_env!(:kitsulan, :privacy),
        connection_providers:
          Enum.map(
            Kitsulan.Identity.OAuth.providers(),

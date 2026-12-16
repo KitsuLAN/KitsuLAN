@@ -76,11 +76,32 @@ defmodule Kitsulan.Instance do
   @spec settings_changed() :: :ok
   def settings_changed, do: Kitsulan.Cache.invalidate(@settings_key)
 
+  # Только для первой вставки. При перезапуске настройки администратора сохраняются.
+  @doc false
+  def initial_settings("standard"),
+    do: %Settings{id: 1, name: @default_name, registration_mode: @default_registration}
+
+  def initial_settings("alpha") do
+    mib = 1024 * 1024
+
+    %{
+      initial_settings("standard")
+      | max_attachment_bytes: 256 * mib,
+        large_attachment_bytes: 16 * mib,
+        large_quota_user_bytes: 2048 * mib,
+        large_quota_guild_bytes: 16384 * mib,
+        max_screen_share_bitrate: 4_000_000,
+        max_screen_share_fps: 30,
+        max_broadcasts: 1,
+        max_broadcast_viewers: 10
+    }
+  end
+
   defp load_settings do
     Repo.get(Settings, 1) ||
       (
         Repo.insert!(
-          %Settings{id: 1, name: @default_name, registration_mode: @default_registration},
+          initial_settings(Application.get_env(:kitsulan, :resource_profile, "standard")),
           on_conflict: :nothing
         )
 

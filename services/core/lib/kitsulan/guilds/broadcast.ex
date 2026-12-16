@@ -4,7 +4,7 @@ defmodule Kitsulan.Guilds.Broadcast do
   чат, назначения и запреты живут только в рамках одного идентификатора эфира.
   """
   alias Kitsulan.{Error, Snowflake}
-  alias Kitsulan.Guilds.{Permissions, Verification, Voice}
+  alias Kitsulan.Guilds.{BroadcastLimits, Permissions, Verification, Voice}
   alias Kitsulan.Messages.Commands
   alias Kitsulan.Voice.Connections
   alias Kitsulan.Voice.V1.{BroadcastResponse, BroadcastViewer, BroadcastLine}
@@ -59,6 +59,12 @@ defmodule Kitsulan.Guilds.Broadcast do
 
           String.length(text) not in 1..120 ->
             invalid("нужна тема до 120 символов")
+
+          not BroadcastLimits.can_start?(state, id, actor) ->
+            invalid("превышен предел зрителей")
+
+          not BroadcastLimits.reserve(id) ->
+            invalid("нет свободного места для эфира на инстансе")
 
           true ->
             room = %{
@@ -277,6 +283,7 @@ defmodule Kitsulan.Guilds.Broadcast do
   end
 
   defp finish(state, id) do
+    BroadcastLimits.release(id)
     targets = Enum.filter(Connections.all(state), &(&1.channel_id == id))
     state = Enum.reduce(targets, state, &Connections.disconnect(&2, Voice, &1.connection_id))
     update_in(state.voice.stages, &Map.delete(&1, id))

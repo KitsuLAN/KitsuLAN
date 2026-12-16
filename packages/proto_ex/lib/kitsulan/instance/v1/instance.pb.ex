@@ -256,6 +256,7 @@ defmodule Kitsulan.Instance.V1.GetInstanceInfoResponse do
     json_name: "connectionProviders"
 
   field :email_enabled, 17, type: :bool, json_name: "emailEnabled"
+  field :privacy_profile, 18, type: :string, json_name: "privacyProfile"
 end
 
 defmodule Kitsulan.Instance.V1.ConnectionProvider do

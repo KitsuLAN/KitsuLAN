@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {PrivacyNotice} from '@app/kitsulan/instance/PrivacyNotice';
 import {Routes} from '@app/app/Routes';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import type {RuntimeConfigSnapshot} from '@app/features/app/state/InstanceSnapshotStore';
@@ -441,6 +442,7 @@ export const AuthRegisterFormCore = observer(function AuthRegisterFormCore({
 	};
 	return (
 		<form id={formId} className={styles.form} onSubmit={form.handleSubmit} data-flx={`${flx}.form.submit`}>
+			<PrivacyNotice base={runtimeSnapshot.apiEndpoint} />
 			{formError ? (
 				<div className={styles.registrationNotice} role="alert" data-flx={`${flx}.form-error`}>
 					{formError}

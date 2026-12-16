@@ -249,7 +249,9 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
                conn,
                "kitsulan.guild.v1.GuildService",
                "LeaveGuild",
-               %G.LeaveGuildRequest{guild_id: ctx.guild_id}, token: ctx.member)
+               %G.LeaveGuildRequest{guild_id: ctx.guild_id},
+               token: ctx.member
+             )
 
     assert {:ok, %{items: [%{id: saved_id, url: url}]}} =
              call(conn, @messages, "ListSavedMedia", %M.ListSavedMediaRequest{},
@@ -471,6 +473,38 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
                },
                token: ctx.owner
              )
+  end
+
+  test "лимит вложения и квоты проверяются до выдачи паспорта", ctx do
+    mib = 1024 * 1024
+
+    set = fn name, n ->
+      assert {:ok, _} = Kitsulan.Admin.set_setting(:cli, name, Integer.to_string(n * mib))
+    end
+
+    request = fn bytes ->
+      call(
+        ctx.conn,
+        @messages,
+        "RequestAttachmentUpload",
+        %M.RequestAttachmentUploadRequest{channel_id: ctx.channel_id, size_bytes: bytes},
+        token: ctx.member
+      )
+    end
+
+    set.("large_attachment_bytes", 1)
+    set.("max_attachment_bytes", 3)
+    set.("large_quota_user_bytes", 1)
+    assert {:ok, _} = request.(mib)
+    assert {:error, _, %{message: msg}, _} = request.(mib + 1)
+    assert msg =~ "ваши файлы"
+    set.("large_quota_user_bytes", 4)
+    set.("large_quota_guild_bytes", 1)
+    assert {:error, _, %{message: msg}, _} = request.(mib + 1)
+    assert msg =~ "файлы сообщества"
+    set.("large_quota_guild_bytes", 4)
+    assert {:ok, _} = request.(3 * mib)
+    assert {:error, _, %{code: :ERROR_CODE_LIMIT_EXCEEDED}, _} = request.(3 * mib + 1)
   end
 
   test "the disk is running out: no upload passport, messages still go", %{conn: conn} = ctx do

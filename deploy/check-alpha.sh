@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 docker compose -f deploy/compose.yaml config -q
 docker compose -f deploy/compose.yaml config --environment | awk -F= '
   function reject(key) { print "Недопустимая настройка " key > "/dev/stderr"; failed=1 }
+  /^KITSULAN_RESOURCE_PROFILE=/ && $2 !~ /^(alpha|standard)$/ { reject($1) }
+  /^KITSUNEBI_DISK_RESERVE_BYTES=/ && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) { reject($1) }
   /^KITSULAN_(DB_PASSWORD|DB_APP_PASSWORD|CLUSTER_COOKIE|HOST|TURN_HOST|TLS|EDGE_AUX_PORT|VOICE_NODE_IP|PRIVACY|ADMIN_ALLOW|FRONT_PROXIES)=/ {
     env[$1]=substr($0, length($1)+2)
   }
