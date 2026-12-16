@@ -1,5 +1,6 @@
 """Приёмка А1 на отдельной копии репозитория без deploy/.env. Нужны Python 3 и protoc."""
 import base64
+import versions
 import hmac
 import json
 import time
@@ -130,8 +131,20 @@ def verify(guest, channel, digest, payload, private):
     denied(lambda: request("/admin/live/websocket"))
     denied(lambda: request("/admin/a2-private-marker?ticket=a2-private-marker"))
     revision = sp.check_output(["git", "rev-parse", "--short=12", "HEAD"], text=True).strip()
-    assert json.loads(request("/health"))["commit"] == revision
-    assert json.loads(request("/kitsulan-build.json"))["build"] == revision
+    health = json.loads(request("/health"))
+    web = json.loads(request("/kitsulan-build.json"))
+    assert health["commit"] == web["build"] == revision
+    label = versions.display(versions.VERSION, versions.number(), revision)
+    assert health["display_version"] == web["display_version"] == label
+    for _ in range(35):
+        ready = json.loads(sp.check_output(COMPOSE + ["exec", "-T", "core", "curl", "-fs",
+                                                      "http://localhost:4000/readyz"]))
+        if versions.compatible(ready, web, versions.number()):
+            break
+        time.sleep(1)
+    else:
+        raise AssertionError("Сборки расходятся с release.json")
+    print("Проверены версии", label, flush=True)
     asset = re.search(r'/assets/[^"\s]+?\.js', request("/").decode())[0]
     assert len(request(asset)) > 500 and len(request("/sw.js")) > 500
     history = rpc("message", "GetHistory", channel, guest)

@@ -614,7 +614,7 @@ function resolveBuildChannel() {
 function resolveBuildInfo() {
 	rejectRenamedBuildEnv();
 	return {
-		version: envString('BUILD_VERSION', 'dev'),
+		version: envString('BUILD_VERSION', process.env.KITSULAN_CLIENT_BUILD || 'dev'),
 		channel: resolveBuildChannel(),
 	};
 }
@@ -712,6 +712,13 @@ function jsFilename(pathData) {
 export default () => {
 	const linguiSwcPlugin = getLinguiSwcPluginConfig();
 	const buildInfo = resolveBuildInfo();
+	const release = JSON.parse(readFileSync(path.resolve(ROOT_DIR, '../../release.json'), 'utf8'));
+	const buildNumber = process.env.KITSULAN_BUILD_NUMBER || null;
+	const [base, suffix] = release.version.split('-');
+	const [stage, seq] = suffix?.split('.') ?? [];
+	const displayVersion = buildNumber && process.env.KITSULAN_CLIENT_BUILD
+		? `${base}.${buildNumber.padStart(4, '0')}${stage ? ` · ${stage[0].toUpperCase()}${stage.slice(1)} ${seq}` : ''} · ${process.env.KITSULAN_CLIENT_BUILD.slice(0, 8)}`
+		: buildInfo.version === 'dev' ? 'dev' : `${release.version} · ${buildInfo.version}`;
 	const kitsulanClientBuild = resolveKitsulanClientBuild();
 	// KitsuLAN: профилирующая сборка для замеров клиента (Р333) — `react-dom/profiling`, `<Profiler>` вокруг
 	// корня и сборщик метрик `window.__kitsulanPerf` (`src/kitsulan/perf`). Обычные сборки не затронуты.
@@ -1113,7 +1120,7 @@ export default () => {
 				'import.meta.env.DEV': JSON.stringify(isDevelopment),
 				'import.meta.env.PROD': JSON.stringify(isProduction),
 				'import.meta.env.MODE': JSON.stringify(mode),
-				'import.meta.env.BUILD_VERSION': JSON.stringify(buildInfo.version),
+				'import.meta.env.BUILD_VERSION': JSON.stringify(displayVersion),
 				'import.meta.env.BUILD_CHANNEL': JSON.stringify(buildInfo.channel),
 				'import.meta.env.KITSULAN_CLIENT_BUILD': JSON.stringify(kitsulanClientBuild),
 				'import.meta.env.KITSULAN_PROFILE': JSON.stringify(isKitsulanProfile),
@@ -1134,7 +1141,13 @@ export default () => {
 								// KitsuLAN: номер сборки рядом с ней — его читает ядро (`Kitsulan.ClientBuild`).
 								compilation.emitAsset(
 									'kitsulan-build.json',
-									new RawSource(JSON.stringify({build: kitsulanClientBuild})),
+									new RawSource(JSON.stringify({
+										build: kitsulanClientBuild,
+										version: release.version,
+										build_number: buildNumber,
+										display_version: displayVersion,
+										core_version: release['kitsunebi-core'].version,
+									})),
 								);
 							},
 						);

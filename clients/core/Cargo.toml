@@ -3,7 +3,7 @@
 # сейчас, нативный в оболочке Tauri — в Ш5.5.
 [package]
 name = "kitsulan-client-core"
-version = "0.1.0"
+version = "0.8.0-alpha.1"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 publish = false
@@ -18,7 +18,7 @@ prost = "0.14"
 # BLAKE3 файла (Ш6б, Р214): тот же адрес, что у Kitsunebi, — до загрузки клиент узнаёт, есть ли файл.
 blake3 = "1.8"
 # Дерево BLAKE3 и проверка ответов узла (Р301) — общая библиотека с Kitsunebi (Р302).
-kitsunebi-core = { git = "https://github.com/KitsuLAN/kitsunebi-core", rev = "03b930dee95cae445543291bbafa23d6847e8855" }
+kitsunebi-core = { git = "https://github.com/KitsuLAN/kitsunebi-core", version = "=0.3.0", rev = "ca2c44d28d1f7262611ac225353f2b6d3e59e5e6" }
 
 # Версии привязаны к wasm-bindgen 0.2.128, которым собраны остальные WASM-крейты (wasm_build
 # требует одну версию в Cargo.lock).

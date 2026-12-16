@@ -98,6 +98,7 @@ COPY services/core/assets assets
 RUN mix assets.deploy
 
 # Версия сборки для GET /health (Kitsulan.BuildInfo); передаёт deploy/build.sh.
+ARG KITSULAN_BUILD_NUMBER
 ARG KITSULAN_COMMIT=unknown
 ARG KITSULAN_COMMIT_TIME=unknown
 ARG KITSULAN_DIRTY=false

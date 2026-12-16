@@ -1,5 +1,6 @@
 """Обновление одиночной установки А1 на отдельном наборе томов Docker."""
 import argparse
+import versions
 import fcntl
 import json
 import os
@@ -174,13 +175,14 @@ def wait_for(check, description, timeout=120):
         time.sleep(2)
 
 
-def core_check(core, revision):
+def core_check(core, revision, candidate=False):
     def curl(*args):
         return docker("exec", core, "curl", "-fs", "--max-time", "5", *args, capture=True, timeout=10)
     data = json.loads(curl("http://localhost:4000/readyz"))
     if data["commit"] != revision[:12] or any(data.get(k) != "ok" for k in ("database", "files", "voice")):
         return False
-    if json.loads(docker("exec", core, "cat", "/client/kitsulan-build.json", capture=True))["build"] != revision[:12]:
+    web = json.loads(docker("exec", core, "cat", "/client/kitsulan-build.json", capture=True))
+    if web["build"] != revision[:12] or (candidate and not versions.compatible(data, web, versions.number())):
         return False
     curl("-o", "/dev/null", "-H", "Content-Type: application/proto", "--data-binary", "",
          "http://localhost:4000/rpc/kitsulan.instance.v1.InstanceService/GetInstanceInfo")
@@ -260,6 +262,9 @@ def update(args):
     require(len(versions) == 1, "Нужна установка А1")
     before = versions[0]
     after = run("git", "rev-parse", "HEAD", capture=True)
+    versions.sync()
+    require(sp.run(["git", "merge-base", "--is-ancestor", before, after]).returncode == 0,
+            "Для отката используйте deploy/rollback.sh")
     require(before != after, "Эта версия уже установлена")
     run("git", "diff", "--quiet", before, "--", "deploy/livekit", "deploy/monitoring/prometheus.yaml")
     previous = project()
@@ -274,6 +279,9 @@ def update(args):
                     for m in old[service]["Mounts"]), "Проверьте путь к клиенту старой версии")
     require(core_check(current["core"], before) and web_check(current, False),
             "Прежняя версия не прошла проверку")
+    previous_version = json.loads(docker("exec", current["core"], "curl", "-fs", "--max-time", "5",
+                                         "http://localhost:4000/readyz", capture=True))["version"]
+    require(versions.allow_upgrade(previous_version), "Версия вне диапазона обновления release.json")
     candidate = previous.split("-next-")[0] + "-next-" + secrets.token_hex(6)
     folder = STORE / candidate
     folder.mkdir()
@@ -322,7 +330,7 @@ def update(args):
         copy_data(pairs, image)
         phase(state, "migrating")
         start_services(target)
-        wait_for(lambda: core_check(target["core"], after), "новое ядро и шлюз")
+        wait_for(lambda: core_check(target["core"], after, candidate=True), "новое ядро и шлюз")
         wait_for(lambda: web_check(target, True), "клиент и режим обслуживания", 30)
         require(ENV.read_text() == original, "Изменился deploy/.env")
         atomic(ENV, staged.read_text())

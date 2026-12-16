@@ -39,3 +39,5 @@ Go-ядро удалено из ветки после Ш4 (Р14) и живёт �
 ```bash
 git worktree add ../kitsulan-prototype prototype-go
 ```
+
+[Версии и сборки](docs/VERSIONING.md) · [История выпусков](CHANGELOG.md)

@@ -1,0 +1,14 @@
+{
+  "version": "0.8.0-alpha.1",
+  "upgrade_from": "0.1.0",
+  "kitsunebi": {
+    "version": "0.5.0-alpha.1",
+    "build": 63,
+    "revision": "85deb012648783bfcf1da611e8a156c6717b6877"
+  },
+  "kitsunebi-core": {
+    "version": "0.3.0",
+    "build": 7,
+    "revision": "ca2c44d28d1f7262611ac225353f2b6d3e59e5e6"
+  }
+}
