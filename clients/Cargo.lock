@@ -2703,7 +2703,7 @@ dependencies = [
 
 [[package]]
 name = "kitsulan-client-core"
-version = "0.1.0"
+version = "0.8.0-alpha.1"
 dependencies = [
  "blake3",
  "js-sys",
@@ -2756,7 +2756,7 @@ dependencies = [
 
 [[package]]
 name = "kitsulan-tauri"
-version = "0.1.0"
+version = "0.8.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
  "core-foundation",
@@ -2791,8 +2791,8 @@ dependencies = [
 
 [[package]]
 name = "kitsunebi-core"
-version = "0.1.0"
-source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=03b930dee95cae445543291bbafa23d6847e8855#03b930dee95cae445543291bbafa23d6847e8855"
+version = "0.3.0"
+source = "git+https://github.com/KitsuLAN/kitsunebi-core?rev=ca2c44d28d1f7262611ac225353f2b6d3e59e5e6#ca2c44d28d1f7262611ac225353f2b6d3e59e5e6"
 dependencies = [
  "bao-tree",
  "base64 0.22.1",

@@ -147,7 +147,7 @@ defmodule KitsulanWeb.Admin.OverviewLive do
       <div class="mt-4 grid gap-4 lg:grid-cols-2">
         <.section_card id="server" title={t(:server_title)}>
           <dl class="flex flex-col gap-2">
-            <.data_field label={t(:version)}>{@build.version}</.data_field>
+            <.data_field label={t(:version)}>{@build.display_version}</.data_field>
             <.data_field label={t(:commit)}>
               <span class="font-mono">{@build.commit}</span>
             </.data_field>

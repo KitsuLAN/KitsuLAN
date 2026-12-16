@@ -22,7 +22,7 @@ class DoctorTest(unittest.TestCase):
         env = Path(tmp.name) / ".env"
         env.write_text("RESTIC_PASSWORD=DO_NOT_SHARE")
         env.chmod(0o600)
-        self.ready = dict(status="ready", database="ok", files="ok", voice="ok", commit="a" * 12,
+        self.ready = dict(version=doctor.versions.VERSION, build_number="681", status="ready", database="ok", files="ok", voice="ok", commit="a" * 12,
                           health=dict(clock=dict(status="off"),
                                       disk=dict(status="ok", path="/private/DO_NOT_SHARE", checked_at=ago(0)),
                                       backup=dict(status="off"), files=dict(status="unknown")))
@@ -35,7 +35,7 @@ class DoctorTest(unittest.TestCase):
 
     def run_command(self, *args, **kwargs):
         if args[0] == "git":
-            return "a" * 40
+            return "681" if "rev-list" in args else "a" * 40
         if "info" in args:
             return self.secret
         if "config" in args:
@@ -50,7 +50,8 @@ class DoctorTest(unittest.TestCase):
             if "edge" in args:
                 return "valid"
             if args[-1] == "/kitsulan-build.json":
-                return json.dumps(dict(build="a" * 12))
+                return json.dumps(dict(build="a" * 12, version=doctor.versions.VERSION, build_number="681",
+                                       core_version=doctor.versions.LIB["version"]))
             if args[-1] == "/assets/app.js":
                 return "200"
             if args[-1] == "/":

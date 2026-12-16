@@ -23,6 +23,7 @@ defmodule Kitsulan.BuildInfo do
 
         commit ->
           %{
+            build_number: System.get_env("KITSULAN_BUILD_NUMBER") |> blank_to_nil(),
             commit: commit,
             commit_time: System.get_env("KITSULAN_COMMIT_TIME", "unknown"),
             dirty: System.get_env("KITSULAN_DIRTY") == "true"
@@ -30,13 +31,28 @@ defmodule Kitsulan.BuildInfo do
       end
     end
 
+    defp blank_to_nil(""), do: nil
+    defp blank_to_nil(value), do: value
+
     defp from_git do
       with {commit, 0} <- git(["rev-parse", "--short=12", "HEAD"]),
            {commit_time, 0} <- git(["show", "-s", "--format=%cI", "HEAD"]),
-           {status, 0} <- git(["status", "--porcelain"]) do
-        %{commit: String.trim(commit), commit_time: String.trim(commit_time), dirty: status != ""}
+           {status, 0} <- git(["status", "--porcelain", "--untracked-files=no"]) do
+        number =
+          case {git(["rev-parse", "--is-shallow-repository"]),
+                git(["rev-list", "--count", "HEAD"])} do
+            {{"false\n", 0}, {count, 0}} -> String.trim(count)
+            _ -> nil
+          end
+
+        %{
+          build_number: number,
+          commit: String.trim(commit),
+          commit_time: String.trim(commit_time),
+          dirty: status != ""
+        }
       else
-        _ -> %{commit: "unknown", commit_time: "unknown", dirty: false}
+        _ -> %{build_number: nil, commit: "unknown", commit_time: "unknown", dirty: false}
       end
     end
 
@@ -56,10 +72,28 @@ defmodule Kitsulan.BuildInfo do
 
   @spec info() :: %{
           version: String.t(),
+          build_number: String.t() | nil,
+          display_version: String.t(),
           commit: String.t(),
           commit_time: String.t(),
           dirty: boolean(),
           built_at: String.t()
         }
-  def info, do: Map.merge(%{version: @version, built_at: @built_at}, @git)
+  def info do
+    version = Version.parse!(@version)
+
+    suffix =
+      case version.pre do
+        [] -> ""
+        [stage, n] -> " · #{String.capitalize(stage)} #{n}"
+        parts -> " · #{Enum.join(parts, ".")}"
+      end
+
+    number = String.pad_leading(@git.build_number || "????", 4, "0")
+
+    label =
+      "#{version.major}.#{version.minor}.#{version.patch}.#{number}#{suffix} · #{String.slice(@git.commit, 0, 8)}"
+
+    Map.merge(@git, %{version: @version, display_version: label, built_at: @built_at})
+  end
 end

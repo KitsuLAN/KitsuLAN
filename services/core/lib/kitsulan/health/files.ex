@@ -99,6 +99,9 @@ defmodule Kitsulan.Health.Files do
           files: node["files"]["files"],
           damaged_files: damaged(node),
           node_commit: node["version"]["commit"],
+          node_version: node["version"]["version"],
+          node_build: node["version"]["build_number"],
+          core_version: node["version"]["core_version"],
           status: if(full?(space), do: "low", else: "ok")
         })
         |> stuck(stuck?, pending)

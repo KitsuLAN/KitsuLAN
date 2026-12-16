@@ -237,7 +237,9 @@ defmodule KitsulanWeb.Admin.FilesLive do
           <p :if={@node == :outdated} class="text-sm text-neutral-500">{t(:files_outdated)}</p>
           <dl :if={is_map(@node)} class="flex flex-col gap-2">
             <.data_field label={t(:node_version)}>
-              {@node["version"]["version"]} · <span class="font-mono">{@node["version"]["commit"]}</span>
+              {@node["version"]["display_version"] || @node["version"]["version"]}
+              <span :if={@node["version"]["core_version"]}>· kitsunebi-core {@node["version"]["core_version"]}</span>
+              <span :if={!@node["version"]["display_version"]} class="font-mono">· {@node["version"]["commit"]}</span>
               <span :if={@node["version"]["dirty"]} class="text-neutral-500">· {t(:dirty)}</span>
             </.data_field>
             <.data_field label={t(:commit_time)}>{when_text(@node["version"]["commit_time"])}</.data_field>

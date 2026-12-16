@@ -31,6 +31,9 @@ services:
     # Postgres 18 с pg_search без оболочки (Р310, deploy/postgres): первый запуск — запускатель образа.
     build:
       context: postgres
+      labels:
+        org.opencontainers.image.version: ${KITSULAN_VERSION:-unknown}
+        org.opencontainers.image.revision: ${KITSULAN_COMMIT:-unknown}
     environment:
       POSTGRES_USER: kitsulan
       # База наружу не открыта, но пароль стоит задать своим.
@@ -55,7 +58,11 @@ services:
     build:
       context: ..
       dockerfile: services/core/Dockerfile
+      labels:
+        org.opencontainers.image.version: ${KITSULAN_VERSION:-unknown}
+        org.opencontainers.image.revision: ${KITSULAN_COMMIT:-unknown}
       args:
+        KITSULAN_BUILD_NUMBER: ${KITSULAN_BUILD_NUMBER:-}
         KITSULAN_COMMIT: ${KITSULAN_COMMIT:-unknown}
         KITSULAN_COMMIT_TIME: ${KITSULAN_COMMIT_TIME:-unknown}
         KITSULAN_DIRTY: ${KITSULAN_DIRTY:-false}
@@ -121,9 +128,13 @@ services:
 
   kitsunebi:
     build:
-      context: &kitsunebi-source ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#4974a1c6efae5f0ac3e471a69f3df9ccfd4cc11d}
+      context: &kitsunebi-source ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#85deb012648783bfcf1da611e8a156c6717b6877}
+      labels:
+        org.opencontainers.image.version: ${KITSUNEBI_VERSION:-unknown}
+        org.opencontainers.image.revision: ${KITSUNEBI_COMMIT:-unknown}
       # Версия сборки для статистики узла в панели (Р299): считает deploy/build.sh.
       args:
+        KITSUNEBI_BUILD_NUMBER: ${KITSUNEBI_BUILD_NUMBER:-}
         KITSUNEBI_COMMIT: ${KITSUNEBI_COMMIT:-unknown}
         KITSUNEBI_COMMIT_TIME: ${KITSUNEBI_COMMIT_TIME:-unknown}
         KITSUNEBI_DIRTY: ${KITSUNEBI_DIRTY:-false}
@@ -160,6 +171,9 @@ services:
     build:
       context: *kitsunebi-source
       dockerfile: peer/Dockerfile
+      labels:
+        org.opencontainers.image.version: ${KITSUNEBI_VERSION:-unknown}
+        org.opencontainers.image.revision: ${KITSUNEBI_COMMIT:-unknown}
     environment:
       # Новый случайный токен при каждом запуске (Р306): его знает только узел.
       KITSUNEBI_PEER_TOKEN_FILE: /peer-auth/token
@@ -205,6 +219,9 @@ services:
   edge:
     build:
       context: edge
+      labels:
+        org.opencontainers.image.version: ${KITSULAN_VERSION:-unknown}
+        org.opencontainers.image.revision: ${KITSULAN_COMMIT:-unknown}
     environment:
       KITSULAN_HOST: ${KITSULAN_HOST:-localhost}
       KITSULAN_PRIVACY: ${KITSULAN_PRIVACY:-standard}
@@ -241,6 +258,9 @@ services:
     profiles: [backup]
     build:
       context: backup
+      labels:
+        org.opencontainers.image.version: ${KITSULAN_VERSION:-unknown}
+        org.opencontainers.image.revision: ${KITSULAN_COMMIT:-unknown}
     environment:
       BACKUP_CLIENT_DIR: ${KITSULAN_CLIENT_DIR:-}
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}

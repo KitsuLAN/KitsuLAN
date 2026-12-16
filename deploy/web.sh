@@ -3,11 +3,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 env_file=${KITSULAN_WEB_ENV:-deploy/.env}
+python3 -B deploy/versions.py --build >/dev/null
 revision=$(git rev-parse HEAD)
 build=$(git rev-parse --short=12 HEAD)
 dir=deploy/web/$revision
 
-if ! git diff --quiet HEAD -- clients proto packages/proto-ts services/core/priv/static/emoji; then
+if ! git diff --quiet HEAD -- release.json clients proto packages/proto-ts services/core/priv/static/emoji; then
   echo "web.sh: есть изменения клиента или контракта вне коммита, сборка остановлена" >&2
   exit 1
 fi
@@ -25,9 +26,9 @@ stage=$(mktemp -d deploy/web/.build.XXXXXXXX)
 trap 'rm -rf "$stage"' EXIT
 if [ ! -e "$dir" ]; then
   # В контекст не попадут локальные зависимости, секреты и сгенерированные файлы.
-  git archive --add-file=deploy/Dockerfile.web HEAD clients packages/proto-ts proto \
+  git archive --add-file=deploy/Dockerfile.web HEAD release.json clients packages/proto-ts proto \
     services/core/priv/static/emoji >"$stage/context.tar"
-  docker build -f Dockerfile.web --build-arg CLIENT_BUILD="$build" \
+  docker build -f Dockerfile.web --build-arg CLIENT_BUILD="$build" --build-arg KITSULAN_BUILD_NUMBER="$(git rev-list --count HEAD)" \
     --output "type=local,dest=$stage/dist" - < "$stage/context.tar"
   valid_web "$stage/dist" || { echo "web.sh: неполная сборка клиента" >&2; exit 1; }
   mv "$stage/dist" "$dir"

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 
+import versions
 from release import ROOT, ENV, PENDING, REQUIRED
 
 COMPOSE = ("docker", "compose", "-f", "deploy/compose.yaml", "--profile", "backup")
@@ -150,13 +151,18 @@ def tls_status(host):
     return "error", "Проверьте имя, цепочку, срок сертификата и журнал edge"
 
 
-def client_status(commit):
+def client_status(commit, ready):
     def fetch(path):
         return execute("core", "sh", "-ec", """
             curl -kfs --max-time 7 --connect-to "$PHX_HOST:443:edge:443" "https://$PHX_HOST$1"
         """, "doctor", path)
 
-    build = obj(fetch("/kitsulan-build.json")).get("build")
+    web = obj(fetch("/kitsulan-build.json"))
+    build = web.get("build")
+    if ready.get("build_number") and (web.get("version") != ready.get("version")
+                                      or web.get("build_number") != ready["build_number"]
+                                      or web.get("core_version") != versions.LIB["version"]):
+        return "error", "Версии клиента, ядра и kitsunebi-core не согласованы"
     if not build or not commit or build != commit:
         return "error", "Не получена сборка ядра через Angie. Проверьте каталог клиента и обслуживание"
     asset = re.search(r'/assets/[a-zA-Z0-9._/-]+\.js', fetch("/") or "")
@@ -168,13 +174,16 @@ def client_status(commit):
     return "ok", "Страница доступна, сборка совпадает с ядром"
 
 
-def revision_status(commit, client_dir):
+def revision_status(commit, client_dir, ready):
     match = re.fullmatch(r"\./web/([0-9a-f]{40})", client_dir)
     if not match or commit != match[1][:12]:
         return "error", "Ядро не соответствует KITSULAN_CLIENT_DIR. Проверьте обновление"
     if command("git", "rev-parse", "HEAD") != match[1]:
         return "warn", "Запущенная версия отличается от рабочей копии или Git недоступен"
-    return "ok", f"Ядро, каталог клиента и Git совпадают ({commit})"
+    count = command("git", "rev-list", "--count", "HEAD")
+    if not count or not count.isdecimal() or ready.get("version") != versions.VERSION or ready.get("build_number") != count:
+        return "error", "Версия ядра или номер сборки расходятся с release.json и Git"
+    return "ok", versions.display(versions.VERSION, count, commit)
 
 
 def file_revision_status(service, report):
@@ -185,6 +194,11 @@ def file_revision_status(service, report):
     expected = match[1][:12]
     if report["node_commit"] != expected:
         return "error", "Сверьте сборку узла с ревизией в Compose"
+    if match[1] == versions.NODE["revision"]:
+        if not versions.node_matches(report):
+            return "error", "Версии Kitsunebi и kitsunebi-core расходятся с release.json"
+        label = versions.display(versions.NODE["version"], versions.NODE["build"], expected)
+        return "ok", f"{label} · kitsunebi-core {versions.LIB['version']}"
     return "ok", f"Совпадает с Compose ({expected})"
 
 
@@ -250,7 +264,7 @@ def diagnose():
     if not ready:
         return results
     commit = ready.get("commit")
-    record("revision", *revision_status(commit, backup.get("BACKUP_CLIENT_DIR", "")))
+    record("revision", *revision_status(commit, backup.get("BACKUP_CLIENT_DIR", ""), ready))
     for key, service in (("database", "postgres"), ("files", "kitsunebi"), ("voice", "livekit")):
         if key != "database" and ready.get(key) == "off":
             record(key, "skip", "Отключено в ядре")
@@ -268,7 +282,7 @@ def diagnose():
         elif key != "backup" or "backup" in running:
             record(key, "error", "Ядро не вернуло ожидаемую проверку")
     if "edge" in running:
-        record("client", *client_status(commit))
+        record("client", *client_status(commit, ready))
     return results
 
 
