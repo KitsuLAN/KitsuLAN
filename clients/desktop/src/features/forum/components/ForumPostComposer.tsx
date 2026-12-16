@@ -35,6 +35,8 @@ import {Popout} from '@app/features/ui/popover/PopoverPopout';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import Users from '@app/features/user/state/Users';
+import {mailText as t} from '@app/kitsulan/auth/Email';
+import {isUnchangedReport, reportTemplate} from '@app/kitsulan/feedback/ReportTemplate';
 import {THREAD_NAME_MAX_LENGTH} from '@fluxer/constants/src/ThreadConstants';
 import {hasVisibleContent as hasVisibleMessageContent} from '@fluxer/schema/src/primitives/MessageValidators';
 import * as SnowflakeUtils from '@fluxer/snowflake/src/SnowflakeUtils';
@@ -67,6 +69,8 @@ export const ForumPostComposer = observer(({forum, onClose}: ForumPostComposerPr
 	const draftKey = `forum-post:${forum.id}`;
 	const accountKey = Users.viewAccountKey;
 	const media = isMediaChannel(forum);
+	const feedback = forum.threadFields?.kitsulan_feedback === true;
+	const template = feedback ? reportTemplate(import.meta.env.KITSULAN_CLIENT_BUILD, i18n.locale) : '';
 	const attachments = useTextareaAttachments(draftKey);
 
 	const cooldownSeconds = useThreadCreateCooldownSeconds(forum);
@@ -82,6 +86,7 @@ export const ForumPostComposer = observer(({forum, onClose}: ForumPostComposerPr
 				return false;
 			}
 			const current = ForumPostDrafts.get(forum.id);
+			if (feedback && isUnchangedReport(content, template)) return false;
 			const name = current?.title.trim() ?? '';
 			if (!name) {
 				setError(i18n._(D.POST_TITLE_REQUIRED_DESCRIPTOR));
@@ -118,10 +123,11 @@ export const ForumPostComposer = observer(({forum, onClose}: ForumPostComposerPr
 				});
 			return true;
 		},
-		[forum, i18n, media, onClose, draftKey],
+		[forum, i18n, media, onClose, draftKey, feedback, template],
 	);
 	const ready =
 		title.trim().length > 0 &&
+		(!feedback || !isUnchangedReport(body, template)) &&
 		cooldownSeconds === 0 &&
 		(media ? attachments.length > 0 : hasVisibleMessageContent(body) || attachments.length > 0) &&
 		(!isTagRequired(forum) || tags.length > 0);
@@ -180,6 +186,24 @@ export const ForumPostComposer = observer(({forum, onClose}: ForumPostComposerPr
 					</button>
 				</FocusRing>
 			</div>
+			{feedback && (
+				<div className={styles.hint} data-flx="kitsulan.feedback.hint">
+					{t('Одна ошибка — один пост. Отчёт увидят тестировщики и администраторы. Уберите личные данные, токены и ссылки с ключами, проверьте снимки экрана.',
+						'One bug per post. Testers and administrators can read this report. Remove personal data, tokens and secret links. Check your screenshots.')}
+				</div>
+			)}
+			{feedback && !body && !preview && cooldownSeconds === 0 && (
+				<div>
+					<Button
+						small
+						variant="secondary"
+						onClick={() => controlsRef.current?.insertTemplate(template)}
+						data-flx="kitsulan.feedback.insert"
+					>
+						{t('Вставить шаблон ошибки', 'Insert bug report template')}
+					</Button>
+				</div>
+			)}
 			<div
 				className={clsx(styles.composerBody, preview && styles.composerBodyHidden)}
 				data-flx="forum.forum-post-composer.composer-body"

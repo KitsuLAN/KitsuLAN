@@ -12,6 +12,7 @@ defmodule Kitsulan.Guilds.Forum do
     field :layout, :integer, default: 0
     field :sort, :integer, default: 0
     field :match_all, :boolean, default: false
+    field :feedback, :boolean, default: false
     field :require_tag, :boolean, default: false
     field :hide_downloads, :boolean, default: false
     field :emoji_id, :integer, default: 0

@@ -56,6 +56,7 @@ interface ChannelRecordOptions {
 
 export interface ThreadChannelFields {
 	readonly kitsulan_broadcast?: boolean;
+	readonly kitsulan_feedback?: boolean;
 	readonly flags?: number;
 	readonly thread_metadata?: ThreadMetadataResponse;
 	readonly applied_tags?: ReadonlyArray<string>;
@@ -78,6 +79,7 @@ export interface ChannelWire extends WireChannel, ThreadChannelFields {
 
 const THREAD_FIELD_KEYS: ReadonlyArray<keyof ThreadChannelFields> = [
 	'kitsulan_broadcast',
+	'kitsulan_feedback',
 	'flags',
 	'thread_metadata',
 	'applied_tags',

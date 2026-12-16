@@ -68,6 +68,123 @@ defmodule KitsulanWeb.ForumChannelTest do
     call(ctx.conn, @threads, "SearchThreads", req, token: ctx.user)
   end
 
+  test "форум ошибок — только роль тестировщика и администраторы, включая историю после снятия роли",
+       ctx do
+    alias Kitsulan.Guilds.Permissions
+    run = fn method, request -> call(ctx.conn, @guilds, method, request, token: ctx.owner) end
+
+    {:ok, %{role: role}} =
+      run.("CreateRole", %G.CreateRoleRequest{guild_id: ctx.guild_id, name: "Тестировщики"})
+
+    roles = fn uid, ids ->
+      run.("UpdateMember", %G.UpdateMemberRequest{
+        guild_id: ctx.guild_id,
+        user_id: uid,
+        replace_roles: true,
+        role_ids: ids
+      })
+    end
+
+    forum = %G.ForumSettings{feedback: true}
+
+    closed = %G.PermissionOverwrite{
+      target: :OVERWRITE_TARGET_ROLE,
+      target_id: ctx.guild_id,
+      deny: Permissions.mask([:view_channel])
+    }
+
+    tester = %G.PermissionOverwrite{
+      target: :OVERWRITE_TARGET_ROLE,
+      target_id: role.role_id,
+      allow:
+        Permissions.mask([
+          :view_channel,
+          :read_history,
+          :send_messages,
+          :send_messages_in_threads
+        ])
+    }
+
+    assert {:error, "invalid_argument", _, _} = create(ctx, @forum, forum: forum)
+
+    assert {:error, "invalid_argument", _, _} =
+             create(ctx, @forum, forum: forum, overwrites: [closed])
+
+    assert {:error, "invalid_argument", _, _} =
+             create(ctx, @media, forum: forum, overwrites: [closed, tester])
+
+    {:ok, %{channel: c}} = create(ctx, @forum, forum: forum, overwrites: [closed, tester])
+    id = c.channel_id
+    assert c.forum.feedback
+    assert Repo.get!(Channel, id).forum.feedback
+
+    assert {:ok, %{channel: %{forum: %{feedback: true}}}} =
+             update(ctx, id, forum: %G.ForumSettings{match_all: true})
+
+    for {method, req} <- [
+          {"DeletePermissionOverwrite",
+           %G.DeletePermissionOverwriteRequest{
+             guild_id: ctx.guild_id,
+             channel_id: id,
+             target: closed.target,
+             target_id: ctx.guild_id
+           }},
+          {"SetPermissionOverwrite",
+           %G.SetPermissionOverwriteRequest{
+             guild_id: ctx.guild_id,
+             channel_id: id,
+             overwrite: %{closed | deny: 0, allow: closed.deny}
+           }},
+          {"ReplacePermissionOverwrites",
+           %G.ReplacePermissionOverwritesRequest{guild_id: ctx.guild_id, channel_id: id}}
+        ] do
+      assert {:error, "invalid_argument", _, _} = run.(method, req)
+    end
+
+    assert {:error, _, _, _} = publish_post(ctx, id, [])
+    assert {:error, _, _, _} = search(ctx, id, [])
+    {:ok, _} = roles.(ctx.user_id, [role.role_id])
+
+    {:ok, %{thread: post}} =
+      publish_post(ctx, id, name: "Ошибка входа", content: "Шаги и результат")
+
+    assert {:ok, %{total: 1}} = search(ctx, id, archived: false)
+
+    assert {:ok, %{messages: [_]}} =
+             Kitsulan.Messages.history(ctx.guild_id, ctx.owner_id, post.thread_id, nil, 10)
+
+    {:ok, %{invite: invite}} =
+      run.("CreateInvite", %G.CreateInviteRequest{guild_id: ctx.guild_id})
+
+    {:ok, second} =
+      call(
+        ctx.conn,
+        "kitsulan.identity.v1.IdentityService",
+        "Register",
+        %Kitsulan.Identity.V1.RegisterRequest{
+          username: "secondtester",
+          password: "пароль-тестировщика",
+          instance_invite: invite.code
+        }
+      )
+
+    history = fn ->
+      Kitsulan.Messages.history(ctx.guild_id, second.user.user_id, post.thread_id, nil, 10)
+    end
+
+    assert {:error, _} = history.()
+    {:ok, _} = roles.(second.user.user_id, [role.role_id])
+    assert {:ok, %{messages: [_]}} = history.()
+    say(ctx.conn, second.session.token, post.thread_id, "Воспроизводится")
+    assert {:ok, %{messages: [_, _]}} = history.()
+
+    {:ok, _} = roles.(ctx.user_id, [])
+    assert {:error, _, _, _} = search(ctx, id, archived: false)
+
+    assert {:error, _} =
+             Kitsulan.Messages.history(ctx.guild_id, ctx.user_id, post.thread_id, nil, 10)
+  end
+
   test "поиск по заголовку, любой или все теги, порядок и страницы архива", ctx do
     tags = %G.ForumTags{tags: [%G.ForumTag{name: "Рейд"}, %G.ForumTag{name: "Вечер"}]}
 

@@ -215,6 +215,7 @@ export function guildChannel(
 		guild_id: id(channel.guildId),
 		type: channelType(channel.kind),
 		...(channel.kind === ChannelKind.BROADCAST && {kitsulan_broadcast: true}),
+		...(channel.forum?.feedback && {kitsulan_feedback: true}),
 		name: channel.name,
 		topic: channel.topic || null,
 		...(channel.kind === ChannelKind.LINK && {url: channel.url}),

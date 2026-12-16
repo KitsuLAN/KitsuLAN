@@ -161,3 +161,13 @@
 	text-align: center;
 	color: var(--text-primary-muted);
 }
+
+.testerRole {
+	width: 100%;
+	min-width: 0;
+	padding: 0.65rem;
+	border-radius: 0.5rem;
+	background: var(--background-secondary);
+	color: var(--text-primary);
+	font: inherit;
+}

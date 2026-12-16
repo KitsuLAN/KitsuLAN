@@ -332,6 +332,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       default_auto_archive_minutes: r.default_auto_archive_minutes,
       default_thread_slowmode_ms: r.default_thread_slowmode_ms,
       url: r.url,
+      feedback: r.forum != nil and r.forum.feedback,
       forum: forum_attrs(r.forum),
       voice_connection_limit: r.voice_connection_limit,
       overwrites: Enum.map(r.overwrites, &overwrite_attrs/1)
