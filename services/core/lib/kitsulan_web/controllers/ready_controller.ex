@@ -32,6 +32,7 @@ defmodule KitsulanWeb.ReadyController do
     |> json(
       Kitsulan.BuildInfo.info()
       |> Map.merge(checks)
+      |> Map.put(:started_at, :persistent_term.get({Kitsulan.Application, :started_at}))
       |> Map.put(:health, health())
       |> Map.put(:status, if(ready, do: "ready", else: "not_ready"))
     )
