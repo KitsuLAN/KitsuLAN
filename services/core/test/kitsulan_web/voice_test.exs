@@ -16,6 +16,59 @@ defmodule KitsulanWeb.VoiceTest do
   setup_all :start_gateway
   setup [:put_client_ip, :reset_runtime, :gateway_world, :fake_livekit, :voice_channel]
 
+  test "при одновременном запуске последнее место занимает один эфир, после выхода процесса оно свободно" do
+    alias Kitsulan.Guilds.BroadcastLimits
+    {:ok, 1} = Kitsulan.Admin.set_setting(:cli, "max_broadcasts", "1")
+    parent = self()
+
+    tasks =
+      for id <- 1..3 do
+        Task.async(fn ->
+          send(parent, {:admitted, BroadcastLimits.reserve(-id)})
+
+          receive do
+            :done -> :ok
+          end
+        end)
+      end
+
+    admitted =
+      for _ <- tasks do
+        assert_receive {:admitted, answer}, 5000
+        answer
+      end
+
+    assert Enum.count(admitted, & &1) == 1
+
+    for task <- tasks do
+      send(task.pid, :done)
+      Task.await(task)
+    end
+
+    for _ <- 1..100, Registry.count(Kitsulan.BroadcastRegistry) > 0, do: Process.sleep(5)
+    assert BroadcastLimits.reserve(-4)
+    BroadcastLimits.release(-4)
+  end
+
+  test "место ведущего сохраняется при переподключении, предел зрителей меняется на ходу" do
+    alias Kitsulan.Guilds.BroadcastLimits
+    {:ok, 1} = Kitsulan.Admin.set_setting(:cli, "max_broadcast_viewers", "1")
+
+    state = %{
+      voice: %{stages: %{}, by_id: %{1 => %{channel_id: 7, user_id: 2, confirmed: false}}}
+    }
+
+    admits = fn state, user -> BroadcastLimits.admits?(state, 7, user, &(&1 == 1)) end
+    refute admits.(state, 3)
+    assert admits.(state, 1)
+    live = put_in(state.voice.stages[7], %{host: 1})
+    assert admits.(live, 1)
+    assert admits.(live, 2)
+    refute admits.(live, 3)
+    {:ok, 2} = Kitsulan.Admin.set_setting(:cli, "max_broadcast_viewers", "2")
+    assert admits.(live, 3)
+  end
+
   defp voice_channel(%{conn: conn} = ctx) do
     create = fn name, extra ->
       request =
@@ -130,8 +183,14 @@ defmodule KitsulanWeb.VoiceTest do
     assert {:error, "permission_denied", _, _} =
              act.(ctx.user, :BROADCAST_ACTION_START, text: "Гость")
 
+    {:ok, 1} = Kitsulan.Admin.set_setting(:cli, "max_broadcasts", "1")
+    {:ok, 1} = Kitsulan.Admin.set_setting(:cli, "max_broadcast_viewers", "1")
+    assert Kitsulan.Guilds.BroadcastLimits.reserve(-1)
+    assert {:error, _, _, _} = act.(ctx.owner, :BROADCAST_ACTION_START, text: "Нет мест")
+    Kitsulan.Guilds.BroadcastLimits.release(-1)
     {:ok, %{broadcast_id: live}} = act.(ctx.owner, :BROADCAST_ACTION_START, text: "Финал")
     assert live > 0
+    refute Kitsulan.Guilds.BroadcastLimits.reserve(-1)
     assert {:error, _, _, _} = act.(ctx.owner, :BROADCAST_ACTION_START, text: "Другой")
 
     assert {:error, _, _, _} =

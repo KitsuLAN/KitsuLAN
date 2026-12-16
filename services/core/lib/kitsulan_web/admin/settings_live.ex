@@ -23,6 +23,8 @@ defmodule KitsulanWeb.Admin.SettingsLive do
   # Голос и видео (Р323): в форме битрейты — кбит/с и Мбит/с, в настройках — бит/с.
   @voice_settings %{
     "max_voice_bitrate" => 1_000,
+    "max_broadcasts" => 1,
+    "max_broadcast_viewers" => 1,
     "max_voice_participants" => 1,
     "max_screen_share_height" => 1,
     "max_screen_share_fps" => 1,
@@ -328,6 +330,24 @@ defmodule KitsulanWeb.Admin.SettingsLive do
               hint={t(:max_voice_bitrate_hint)}
               min="8"
               max="510"
+            />
+            <.form_field
+              name="max_broadcasts"
+              type="number"
+              label={t(:max_broadcasts)}
+              value={@admin_settings["max_broadcasts"]}
+              hint={t(:max_broadcasts_hint)}
+              min="0"
+              max="100000"
+            />
+            <.form_field
+              name="max_broadcast_viewers"
+              type="number"
+              label={t(:max_broadcast_viewers)}
+              value={@admin_settings["max_broadcast_viewers"]}
+              hint={t(:max_broadcast_viewers_hint)}
+              min="0"
+              max="100000"
             />
             <.form_field
               name="max_voice_participants"

@@ -261,12 +261,19 @@ defmodule KitsulanWeb.Admin.Text do
     max_voice_bitrate: "Битрейт звука, не больше, кбит/с",
     max_voice_bitrate_hint:
       "Потолок для битрейта голосовых каналов; 128 хватает для речи, для музыки — до 510.",
+    max_broadcasts: "Одновременных эфиров на инстансе",
+    max_broadcasts_hint:
+      "0 — без предела. Место сохраняется пять минут после отключения ведущего.",
+    max_broadcast_viewers: "Зрителей на один эфир",
+    max_broadcast_viewers_hint:
+      "Ведущий занимает отдельное место. 0 — без предела. Снижение лимита не отключает зрителей.",
     max_voice_participants: "Подключений к голосу на сервере, не больше",
     max_voice_participants_hint: "Человек с двух устройств — два подключения. 0 — без предела.",
     max_screen_share_height: "Показ экрана: высота, не больше",
     max_screen_share_fps: "Показ экрана: кадров в секунду, не больше",
     max_screen_share_bitrate: "Показ экрана: битрейт, не больше, Мбит/с",
-    max_screen_share_bitrate_hint: "От 1 до 50; по умолчанию 9.",
+    max_screen_share_bitrate_hint:
+      "От 1 до 50 Мбит/с. При 10 зрителях показ на 4 Мбит/с требует около 40 Мбит/с отдачи без учёта накладных расходов.",
     max_camera_height: "Камера: высота, не больше",
     invites_title: "Приглашения на инстанс",
     invites_intro:

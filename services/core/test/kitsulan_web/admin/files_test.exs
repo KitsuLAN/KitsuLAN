@@ -314,6 +314,20 @@ defmodule KitsulanWeb.Admin.FilesTest do
     refute :files in Health.problems()
   end
 
+  test "после исчерпания квоты новый файл отклоняется, повтор уже занятого разрешён", ctx do
+    size = 1024 * 1024
+    {:ok, ^size} = Kitsulan.Admin.set_setting(:cli, "large_quota_user_bytes", to_string(size))
+    held!(ctx.user_id, ctx.guild_id, 1, size)
+    ns = "kitsulan:guild:#{ctx.guild_id}"
+
+    check = fn hash ->
+      Holds.check(%{id: ctx.user_id}, ctx.guild_id, [{ns, :binary.copy(<<hash>>, 32), size}])
+    end
+
+    assert :ok = check.(1)
+    assert {:error, %{reason: :file_quota}} = check.(2)
+  end
+
   test "квоты: больше всех заняли — файл один раз, закреплённые и после срока не в счёт",
        %{conn: conn} = ctx do
     held!(ctx.user_id, ctx.guild_id, 1, 3_000_000)

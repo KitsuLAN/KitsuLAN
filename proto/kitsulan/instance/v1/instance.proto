@@ -255,6 +255,9 @@ message GetInstanceInfoResponse {
   repeated VoiceNode voice_nodes = 15;
   repeated ConnectionProvider connection_providers = 16;
   bool email_enabled = 17;
+  // Заявленный профиль встроенных служб. Пустое или неизвестное значение
+  // не позволяет сделать вывод о журналах. Внешние прокси сюда не входят.
+  string privacy_profile = 18; // development, standard, strict
 }
 
 message ConnectionProvider {

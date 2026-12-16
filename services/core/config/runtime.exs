@@ -8,6 +8,13 @@ end
 
 config :kitsulan, privacy: privacy
 
+profile = System.get_env("KITSULAN_RESOURCE_PROFILE", "standard")
+
+unless profile in ["standard", "alpha"],
+  do: raise("KITSULAN_RESOURCE_PROFILE: standard или alpha")
+
+config :kitsulan, resource_profile: profile
+
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration

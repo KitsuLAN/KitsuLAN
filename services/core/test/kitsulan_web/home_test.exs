@@ -174,6 +174,17 @@ defmodule KitsulanWeb.HomeTest do
     assert known.instance_version == 1 and known.home == nil
   end
 
+  test "заявленный профиль журналирования доступен до входа", %{conn: conn} do
+    old = Application.fetch_env!(:kitsulan, :privacy)
+    on_exit(fn -> Application.put_env(:kitsulan, :privacy, old) end)
+
+    for profile <- ~w(development standard strict) do
+      Application.put_env(:kitsulan, :privacy, profile)
+      {:ok, info} = call(conn, @instance, "GetInstanceInfo", %Inst.GetInstanceInfoRequest{})
+      assert info.privacy_profile == profile
+    end
+  end
+
   test "визитка: описание в настройках инстанса видно до входа", %{conn: conn} = ctx do
     request = %Inst.UpdateInstanceSettingsRequest{
       description: "  Factorio и Minecraft по выходным  "

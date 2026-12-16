@@ -121,6 +121,25 @@ defmodule KitsulanWeb.Admin.SettingsTest do
              "число дней"
   end
 
+  test "профиль альфы задаёт только начальные значения" do
+    alpha = Instance.initial_settings("alpha")
+    assert alpha.max_attachment_bytes == 256 * 1024 * 1024
+    assert alpha.large_attachment_bytes == 16 * 1024 * 1024
+    assert alpha.large_quota_user_bytes == 2 * 1024 * 1024 * 1024
+    assert alpha.large_quota_guild_bytes == 16 * 1024 * 1024 * 1024
+    assert alpha.max_screen_share_bitrate == 4_000_000
+    assert alpha.max_screen_share_fps == 30
+    assert alpha.max_broadcasts == 1
+    assert alpha.max_broadcast_viewers == 10
+    assert {:error, _} = Admin.set_setting(:cli, "max_broadcasts", "-1")
+    assert {:ok, 3} = Admin.set_setting(:cli, "max_broadcasts", "3")
+    old = Application.fetch_env!(:kitsulan, :resource_profile)
+    on_exit(fn -> Application.put_env(:kitsulan, :resource_profile, old) end)
+    Application.put_env(:kitsulan, :resource_profile, "alpha")
+    Instance.settings_changed()
+    assert Instance.settings().max_broadcasts == 3
+  end
+
   test "голос и видео: потолки в кбит/с и Мбит/с — настройки в бит/с, пределы инстанса", %{
     conn: conn
   } do
@@ -140,6 +159,8 @@ defmodule KitsulanWeb.Admin.SettingsTest do
     |> form("#voice-form", %{
       "max_voice_bitrate" => "256",
       "max_voice_participants" => "40",
+      "max_broadcast_viewers" => "40",
+      "max_broadcasts" => "40",
       "max_screen_share_height" => "1440",
       "max_screen_share_fps" => "60",
       "max_screen_share_bitrate" => "20",
@@ -150,13 +171,15 @@ defmodule KitsulanWeb.Admin.SettingsTest do
     assert %{
              "max_voice_bitrate" => 256_000,
              "max_voice_participants" => 40,
+             "max_broadcast_viewers" => 40,
+             "max_broadcasts" => 40,
              "max_screen_share_height" => 1440,
              "max_screen_share_bitrate" => 20_000_000,
              "max_camera_height" => 1080
            } = Admin.settings()
 
     # Каждая изменённая — своей записью; частота кадров не менялась.
-    assert length(panel_audit("instance.settings")) == 5
+    assert length(panel_audit("instance.settings")) == 7
     assert Kitsulan.Voice.max_bitrate() == 256_000 and Kitsulan.Voice.max_participants() == 40
     assert %{max_screen_share_height: 1440, max_camera_height: 1080} = Instance.limits()
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {PrivacyNotice} from '@app/kitsulan/instance/PrivacyNotice';
 import {mailText} from '@app/kitsulan/auth/Email';
 import {SsoLogin} from '@app/kitsulan/auth/SsoLogin';
 import {ssoProviders} from '@app/kitsulan/instance/InstanceSso';
@@ -882,6 +883,12 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 	);
 	const formTitle =
 		title ?? resolveReloginTitle(reloginAccount, (accountLabel) => i18n._(SIGN_IN_AGAIN_AS_DESCRIPTOR, {accountLabel}));
+	const signInHeader = (
+		<>
+			{extraTopContent}
+			{resolvedAuthRuntimeSnapshot?.apiEndpoint && <PrivacyNotice base={resolvedAuthRuntimeSnapshot.apiEndpoint} />}
+		</>
+	);
 	const renderMethodStep = (): ReactNode => {
 		const base = resolvedAuthRuntimeSnapshot?.apiEndpoint;
 		const providers = ssoProviders(base);
@@ -899,7 +906,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 		}
 		return (
 			<AuthLoginMethodStep
-				extraTopContent={extraTopContent}
+				extraTopContent={signInHeader}
 				identifierField={identifierField}
 				showTitle={showTitle}
 				title={resolveAuthStepTitle(formTitle, i18n._(WELCOME_BACK_DESCRIPTOR))}
@@ -1002,7 +1009,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 			runtimeSnapshot={requireAuthInstanceSnapshot(resolvedAuthRuntimeSnapshot)}
 			title={formTitle}
 			showTitle={showTitle}
-			extraTopContent={extraTopContent}
+			extraTopContent={signInHeader}
 			notice={resolveStepError(showAccountSelector, switchError)}
 			initialEmail={prefillIdentifier ?? initialIdentifier}
 			inviteCode={inviteCode}
@@ -1058,7 +1065,7 @@ export const AuthLoginLayout = observer(function AuthLoginLayout({
 					);
 		return (
 			<AuthLoginCredentialStepPanel
-				extraTopContent={extraTopContent}
+				extraTopContent={signInHeader}
 				showTitle={showTitle}
 				title={resolveAuthStepTitle(formTitle, i18n._(WELCOME_BACK_DESCRIPTOR))}
 				switchError={resolveStepError(showAccountSelector, switchError)}

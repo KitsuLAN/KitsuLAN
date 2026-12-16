@@ -19,7 +19,7 @@ defmodule Kitsulan.Guilds.Voice do
   @behaviour Kitsulan.Voice.Place
 
   alias Kitsulan.Error
-  alias Kitsulan.Guilds.{Broadcast, Permissions, Snapshot, Stage, State}
+  alias Kitsulan.Guilds.{Broadcast, BroadcastLimits, Permissions, Snapshot, Stage, State}
   alias Kitsulan.Voice.Connections
 
   @type reject :: Kitsulan.Voice.reject()
@@ -305,9 +305,19 @@ defmodule Kitsulan.Guilds.Voice do
   defp room_left(state, channel, user_id, mask) do
     inside = Connections.count_in(state, channel.id, user_id)
 
-    if channel.user_limit > 0 and inside >= channel.user_limit and
-         not Permissions.has?(mask, :move_members),
-       do: {:error, :channel_full},
-       else: :ok
+    cond do
+      channel.kind == :broadcast and
+          not BroadcastLimits.admits?(state, channel.id, user_id, fn uid ->
+            Permissions.has?(Permissions.in_channel(state, uid, channel.id), :host_broadcast)
+          end) ->
+        {:error, :channel_full}
+
+      channel.user_limit > 0 and inside >= channel.user_limit and
+          not Permissions.has?(mask, :move_members) ->
+        {:error, :channel_full}
+
+      true ->
+        :ok
+    end
   end
 end

@@ -4,6 +4,7 @@
 // личная часть — «догнать» (Ш5.4в1, Р136), свои сообщества, «создать» и «вступить по коду» — есть
 // всегда; администратору — напоминание о пустой визитке.
 
+import {PrivacyNotice} from '@app/kitsulan/instance/PrivacyNotice';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import {AddGuildModal, type AddGuildModalView} from '@app/features/guild/components/modals/AddGuildModal';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
@@ -274,6 +275,7 @@ export const InstanceHome = observer(() => {
 						)}
 					</div>
 				</header>
+				<PrivacyNotice base={RuntimeConfig.apiEndpoint} />
 				{HomeStore.isAdmin && !editing && HomeStore.description === '' && (
 					<div className={styles.reminder}>
 						<span>{i18n._(EMPTY_DESCRIPTION)}</span>
