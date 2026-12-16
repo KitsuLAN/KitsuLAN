@@ -106,6 +106,17 @@ class DoctorTest(unittest.TestCase):
             self.assertEqual(status, expected)
             self.assertNotIn("secret", message)
 
+    def test_pinned_release(self):
+        node = doctor.versions.NODE
+        service = {"build": {"context": "#" + node["revision"]}}
+        report = dict(node_version=node["version"], node_commit=node["revision"][:12],
+                      node_build=str(node["build"]), core_version=doctor.versions.LIB["version"])
+        status, message = doctor.file_revision_status(service, report)
+        self.assertEqual(status, "ok")
+        self.assertIn(doctor.versions.LIB["revision"][:8], message)
+        report["core_version"] = "0.0.0"
+        self.assertEqual(doctor.file_revision_status(service, report)[0], "error")
+
     def test_backup_age(self):
         for hours, expected in ((-1, "error"), (23, "ok"), (48, "error")):
             report = dict(status="ok", interval_hours=24, last_backup_at=ago(hours))

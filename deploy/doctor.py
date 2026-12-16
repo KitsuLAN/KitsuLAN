@@ -198,7 +198,8 @@ def file_revision_status(service, report):
         if not versions.node_matches(report):
             return "error", "Версии Kitsunebi и kitsunebi-core расходятся с release.json"
         label = versions.display(versions.NODE["version"], versions.NODE["build"], expected)
-        return "ok", f"{label} · kitsunebi-core {versions.LIB['version']}"
+        core = versions.display(versions.LIB["version"], versions.LIB["build"], versions.LIB["revision"])
+        return "ok", f"{label} · kitsunebi-core {core}"
     return "ok", f"Совпадает с Compose ({expected})"
 
 
