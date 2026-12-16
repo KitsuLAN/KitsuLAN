@@ -31,13 +31,16 @@ defmodule Kitsulan.BuildInfo do
       end
     end
 
+    def format_number(nil), do: "????"
+    def format_number(value), do: String.pad_leading(value, 4, "0")
+
     defp blank_to_nil(""), do: nil
     defp blank_to_nil(value), do: value
 
     defp from_git do
       with {commit, 0} <- git(["rev-parse", "--short=12", "HEAD"]),
            {commit_time, 0} <- git(["show", "-s", "--format=%cI", "HEAD"]),
-           {status, 0} <- git(["status", "--porcelain", "--untracked-files=no"]) do
+           {status, 0} <- git(["status", "--porcelain"]) do
         number =
           case {git(["rev-parse", "--is-shallow-repository"]),
                 git(["rev-list", "--count", "HEAD"])} do
@@ -89,7 +92,7 @@ defmodule Kitsulan.BuildInfo do
         parts -> " · #{Enum.join(parts, ".")}"
       end
 
-    number = String.pad_leading(@git.build_number || "????", 4, "0")
+    number = Git.format_number(@git.build_number)
 
     label =
       "#{version.major}.#{version.minor}.#{version.patch}.#{number}#{suffix} · #{String.slice(@git.commit, 0, 8)}"

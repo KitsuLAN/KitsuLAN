@@ -105,7 +105,7 @@ if __name__ == "__main__":
             sys.exit("versions.py [--sync | --check]")
         sync(sys.argv[1:] == ["--sync"])
         if len(sys.argv) == 1:
-            print(display(VERSION, number(), git("rev-parse", "HEAD")))
+            print("KitsuLAN", display(VERSION, number(), git("rev-parse", "HEAD")))
             for name in ("kitsunebi", "kitsunebi-core"):
                 item = SPEC[name]
                 print(name, display(item["version"], item["build"], item["revision"]))

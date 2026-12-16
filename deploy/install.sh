@@ -55,5 +55,6 @@ until compose exec -T core curl -fsS http://localhost:4000/readyz >/dev/null 2>&
   [ "$tries" -lt 90 ] || fail "сервер не готов за 3 минуты. Проверьте docker compose -f deploy/compose.yaml ps"
   sleep 2
 done
-echo "KitsuLAN $(git rev-parse --short=12 HEAD) запущен. Перед приглашением проверьте HTTPS и веб-клиент."
+python3 -B deploy/versions.py
+echo "KitsuLAN запущен. Перед приглашением проверьте HTTPS и веб-клиент."
 echo "Первичная настройка описана в deploy/README.md"
