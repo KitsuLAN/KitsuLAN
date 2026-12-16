@@ -7,6 +7,7 @@ defmodule Kitsulan.Application do
 
   @impl true
   def start(_type, _args) do
+    :persistent_term.put({__MODULE__, :started_at}, System.system_time(:second))
     Kitsulan.Instance.Key.load!(Application.fetch_env!(:kitsulan, :data_dir))
     Kitsulan.Voice.Keys.load!()
     Kitsulan.Identity.OAuth.providers()

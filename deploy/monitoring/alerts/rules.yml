@@ -1,0 +1,65 @@
+groups:
+  - name: kitsulan-watch
+    rules:
+      - alert: KitsuProbeDown
+        expr: up{job="kitsulan-watch"} == 0 or absent(up{job="kitsulan-watch"})
+        for: 2m
+        labels: {severity: critical}
+      - alert: KitsuCoreDown
+        expr: kitsulan_watch_core_up{job="kitsulan-watch"} == 0
+        for: 2m
+        labels: {severity: critical}
+      - alert: KitsuDatabaseDown
+        expr: kitsulan_watch_database_up{job="kitsulan-watch"} == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: KitsuVoiceDown
+        expr: kitsulan_watch_voice_up{job="kitsulan-watch"} == 0
+        for: 2m
+        labels: {severity: critical}
+      - alert: KitsuFilesDown
+        expr: kitsulan_watch_files_up{job="kitsulan-watch"} == 0
+        for: 2m
+        labels: {severity: critical}
+      - alert: KitsuDisk
+        expr: kitsulan_watch_disk_problem{job="kitsulan-watch"} == 1
+        for: 2m
+        labels: {severity: critical}
+      - alert: KitsuStorage
+        expr: kitsulan_watch_files_problem{job="kitsulan-watch"} == 1
+        for: 3m
+        labels: {severity: warning}
+      - alert: KitsuBackup
+        expr: kitsulan_watch_backup_problem{job="kitsulan-watch"} == 1
+        for: 15m
+        labels: {severity: critical}
+      - alert: KitsuClock
+        expr: kitsulan_watch_clock_problem{job="kitsulan-watch"} == 1
+        for: 3m
+        labels: {severity: warning}
+      - alert: KitsuRestarts
+        expr: changes(kitsulan_watch_started_seconds{job="kitsulan-watch"}[10m]) >= 3
+        labels: {severity: warning}
+      - alert: KitsuSiteDown
+        expr: kitsulan_watch_site_up{job="kitsulan-watch"} == 0
+        for: 2m
+        labels: {severity: critical}
+      - alert: KitsuTurnDown
+        expr: kitsulan_watch_turn_up{job="kitsulan-watch"} == 0
+        for: 2m
+        labels: {severity: critical}
+      - alert: KitsuSiteTLS
+        expr: kitsulan_watch_site_expires_seconds{job="kitsulan-watch"} - time() < 7 * 86400
+        for: 5m
+        labels: {severity: warning}
+      - alert: KitsuTurnTLS
+        expr: kitsulan_watch_turn_expires_seconds{job="kitsulan-watch"} - time() < 7 * 86400
+        for: 5m
+        labels: {severity: warning}
+      - alert: KitsuProxyDown
+        expr: kitsulan_watch_proxy_up{job="kitsulan-watch"} == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: KitsuDelivery
+        expr: increase(kitsulan_watch_delivery_failures_total{job="kitsulan-watch"}[5m]) > 0
+        labels: {severity: critical}

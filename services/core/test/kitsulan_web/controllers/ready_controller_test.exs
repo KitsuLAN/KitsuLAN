@@ -21,12 +21,14 @@ defmodule KitsulanWeb.ReadyControllerTest do
     assert disk["status"] in ["unknown", "ok", "low"]
     refute Map.has_key?(body["health"]["clock"], "sources")
     assert is_binary(body["commit"])
+    assert is_integer(body["started_at"])
 
     assert [%DateTime{}] =
              Kitsulan.Repo.all(from p in "readiness_probe", select: p.checked_at)
 
     # Второй раз — та же строка, а не новая.
-    conn |> recycle() |> get(~p"/readyz") |> json_response(200)
+    again = conn |> recycle() |> get(~p"/readyz") |> json_response(200)
+    assert again["started_at"] == body["started_at"]
     assert Kitsulan.Repo.aggregate("readiness_probe", :count) == 1
   end
 

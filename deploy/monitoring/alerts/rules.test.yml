@@ -1,0 +1,40 @@
+rule_files:
+  - rules.yml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'up{job="kitsulan-watch"}'
+        values: '1x45'
+      - series: 'kitsulan_watch_voice_up{job="kitsulan-watch"}'
+        values: '1 0x5 1x39'
+      - series: 'kitsulan_watch_started_seconds{job="kitsulan-watch"}'
+        values: '10 40 70 100x42'
+      - series: 'kitsulan_watch_disk_problem{job="kitsulan-watch"}'
+        values: '1x45'
+      - series: 'kitsulan_watch_backup_problem{job="kitsulan-watch"}'
+        values: '1x45'
+      - series: 'kitsulan_watch_site_expires_seconds{job="kitsulan-watch"}'
+        values: '518400x45'
+      - series: 'kitsulan_watch_proxy_up{job="kitsulan-watch"}'
+        values: '0x45'
+      - series: 'kitsulan_watch_delivery_failures_total{job="kitsulan-watch"}'
+        values: '0 1x44'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: KitsuVoiceDown, exp_alerts: []}
+      - eval_time: 3m
+        alertname: KitsuVoiceDown
+        exp_alerts: &critical
+          - exp_labels: {job: kitsulan-watch, severity: critical}
+      - {eval_time: 4m, alertname: KitsuVoiceDown, exp_alerts: []}
+      - eval_time: 3m
+        alertname: KitsuRestarts
+        exp_alerts: &warning
+          - exp_labels: {job: kitsulan-watch, severity: warning}
+      - {eval_time: 15m, alertname: KitsuRestarts, exp_alerts: []}
+      - {eval_time: 3m, alertname: KitsuDisk, exp_alerts: *critical}
+      - {eval_time: 16m, alertname: KitsuBackup, exp_alerts: *critical}
+      - {eval_time: 6m, alertname: KitsuSiteTLS, exp_alerts: *warning}
+      - {eval_time: 2m, alertname: KitsuProxyDown, exp_alerts: *critical}
+      - {eval_time: 2m, alertname: KitsuDelivery, exp_alerts: *critical}
+      - {eval_time: 6m, alertname: KitsuDelivery, exp_alerts: []}
