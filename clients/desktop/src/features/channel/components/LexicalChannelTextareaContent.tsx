@@ -53,6 +53,7 @@ import type {FlatEmoji} from '@app/features/emoji/types/EmojiTypes';
 import {ExpressionPickerSheet} from '@app/features/expressions/components/modals/ExpressionPickerSheet';
 import GuildGuilds from '@app/features/guild/state/Guilds';
 import {CANCEL_DESCRIPTOR, CONTINUE_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
+import {insertTemplate} from '@app/features/lexical/composer/InsertTemplate';
 import type {ComposerHandle} from '@app/features/lexical/composer/ComposerHandle';
 import {insertComposerEmoji} from '@app/features/lexical/composer/ComposerInsertion';
 import {LexicalComposerInput} from '@app/features/lexical/composer/LexicalComposerInput';
@@ -146,6 +147,7 @@ const CLEAR_COMMAND_DESCRIPTOR = msg({
 const PLUS_ICON_PROPS = {weight: 'bold'} as const;
 
 export interface ChannelTextareaControls {
+	insertTemplate: (text: string) => void;
 	submit: () => void;
 	insertEmoji: (emoji: FlatEmoji) => void;
 	uploadFiles: () => void;
@@ -935,6 +937,7 @@ export const LexicalChannelTextareaContent = observer(
 		useEffect(() => {
 			if (!controlsRef) return;
 			controlsRef.current = {
+				insertTemplate: (text) => insertTemplate(handleRef.current, text),
 				submit: handleSubmit,
 				insertEmoji: (emoji) => {
 					insertComposerEmoji(handleRef.current, emoji, {reactionShorthand: true});

@@ -27,6 +27,8 @@ type ChannelCreateParams = Pick<
 	Channel,
 	'name' | 'url' | 'type' | 'parent_id' | 'bitrate' | 'user_limit' | 'voice_connection_limit'
 > & {
+	topic?: string;
+	kitsulan_feedback?: boolean;
 	permission_overwrites?: Array<PermissionOverwritePatch>;
 };
 type ChannelUpdateParams = Partial<

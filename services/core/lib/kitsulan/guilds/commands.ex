@@ -384,7 +384,8 @@ defmodule Kitsulan.Guilds.Commands do
          {:ok, url} <- Channel.link_url(attrs.kind, attrs[:url]),
          {:ok, forum} <- Forum.apply_settings(attrs.kind, nil, attrs[:forum], state.emojis),
          :ok <- if(overwrites == [], do: :ok, else: require_guild(state, actor, :manage_roles)),
-         :ok <- check_overwrites(state, actor, [], overwrites) do
+         :ok <- check_overwrites(state, actor, [], overwrites),
+         {:ok, forum} <- feedback_forum(state, actor, attrs, forum, overwrites) do
       position = attrs[:position] || next_channel_position(state, attrs.parent_id)
       id = Snowflake.next_id()
       rows = Enum.map(overwrites, &overwrite_row(id, &1))
@@ -418,6 +419,58 @@ defmodule Kitsulan.Guilds.Commands do
       state = put_in(state.channels[channel.id], channel)
       {:ok, channel, state, [{:channel_created, channel}]}
     end
+  end
+
+  # А9. Права канала и признак форума сохраняются одной транзакцией.
+  defp feedback_forum(state, actor, %{feedback: true, kind: :forum}, forum, overwrites) do
+    with :ok <- require_guild(state, actor, :administrator),
+         :ok <- feedback_access(state.guild.id, overwrites, true) do
+      {:ok, %{forum | feedback: true}}
+    end
+  end
+
+  defp feedback_forum(_, _, %{feedback: true}, _, _),
+    do: {:error, Error.invalid("forum.feedback", "нужен форум")}
+
+  defp feedback_forum(_, _, _, forum, _), do: {:ok, forum}
+
+  # Нельзя открыть отчёты через синхронизацию с категорией. Снять доступ
+  # роли можно, тогда форум остаётся доступен только администраторам.
+  defp check_feedback(state, actor, %{forum: %{feedback: true}}, overwrites) do
+    with :ok <- require_guild(state, actor, :administrator),
+         do: feedback_access(state.guild.id, overwrites, false)
+  end
+
+  defp check_feedback(_, _, _, _), do: :ok
+
+  defp feedback_access(guild_id, overwrites, creating) do
+    {everyone, others} =
+      Enum.split_with(overwrites, &(&1.target == :role and &1.target_id == guild_id))
+
+    closed =
+      case everyone do
+        [%{allow: allow, deny: deny}] ->
+          Permissions.has?(deny, :view_channel) and not Permissions.has?(allow, :view_channel)
+
+        _ ->
+          false
+      end
+
+    tester =
+      case others do
+        [%{target: :role, allow: allow}] -> Permissions.has?(allow, :view_channel)
+        [] -> not creating
+        _ -> false
+      end
+
+    if closed and tester,
+      do: :ok,
+      else:
+        {:error,
+         Error.invalid(
+           "overwrites",
+           "для форума ошибок закройте доступ @everyone и выберите одну роль тестировщиков"
+         )}
   end
 
   defp new_channel_extras(attrs) do
@@ -651,22 +704,16 @@ defmodule Kitsulan.Guilds.Commands do
     with :ok <- require_guild(state, actor, :manage_roles),
          {:ok, channel} <- fetch_channel(state, channel_id),
          :ok <- check_overwrite_target(state, overwrite),
-         :ok <- within_own(state, actor, overwrite.allow ||| overwrite.deny) do
-      row = %Overwrite{
-        channel_id: channel.id,
-        target: overwrite.target,
-        target_id: overwrite.target_id,
-        allow: Permissions.known(overwrite.allow),
-        deny: Permissions.known(overwrite.deny)
-      }
-
+         :ok <- within_own(state, actor, overwrite.allow ||| overwrite.deny),
+         row = overwrite_row(channel.id, overwrite),
+         overwrites = [
+           row | Enum.reject(channel.overwrites, &same_target?(&1, row.target, row.target_id))
+         ],
+         :ok <- check_feedback(state, actor, channel, overwrites) do
       Repo.insert!(row,
         on_conflict: [set: [allow: row.allow, deny: row.deny]],
         conflict_target: [:channel_id, :target, :target_id]
       )
-
-      overwrites =
-        [row | Enum.reject(channel.overwrites, &same_target?(&1, row.target, row.target_id))]
 
       replace_channel_overwrites(state, channel, overwrites)
     end
@@ -674,13 +721,14 @@ defmodule Kitsulan.Guilds.Commands do
 
   def delete_overwrite(%State{} = state, actor, channel_id, target, target_id) do
     with :ok <- require_guild(state, actor, :manage_roles),
-         {:ok, channel} <- fetch_channel(state, channel_id) do
+         {:ok, channel} <- fetch_channel(state, channel_id),
+         overwrites = Enum.reject(channel.overwrites, &same_target?(&1, target, target_id)),
+         :ok <- check_feedback(state, actor, channel, overwrites) do
       Repo.delete_all(
         from o in Overwrite,
           where: o.channel_id == ^channel.id and o.target == ^target and o.target_id == ^target_id
       )
 
-      overwrites = Enum.reject(channel.overwrites, &same_target?(&1, target, target_id))
       replace_channel_overwrites(state, channel, overwrites)
     end
   end
@@ -692,7 +740,8 @@ defmodule Kitsulan.Guilds.Commands do
   def replace_overwrites(%State{} = state, actor, channel_id, overwrites) do
     with :ok <- require_guild(state, actor, :manage_roles),
          {:ok, channel} <- fetch_channel(state, channel_id),
-         :ok <- check_overwrites(state, actor, channel.overwrites, overwrites) do
+         :ok <- check_overwrites(state, actor, channel.overwrites, overwrites),
+         :ok <- check_feedback(state, actor, channel, overwrites) do
       rows = Enum.map(overwrites, &overwrite_row(channel.id, &1))
 
       Repo.transaction(fn ->

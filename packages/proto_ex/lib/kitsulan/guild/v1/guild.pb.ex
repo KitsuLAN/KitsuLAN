@@ -377,6 +377,7 @@ defmodule Kitsulan.Guild.V1.ForumSettings do
 
   oneof :tag_change, 0
 
+  field :feedback, 11, type: :bool
   field :layout, 1, proto3_optional: true, type: Kitsulan.Guild.V1.ForumLayout, enum: true
   field :sort, 2, proto3_optional: true, type: Kitsulan.Guild.V1.ForumSort, enum: true
   field :match_all, 3, proto3_optional: true, type: :bool, json_name: "matchAll"

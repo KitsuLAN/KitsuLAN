@@ -6,6 +6,8 @@ import {getForumChannelTypeOptions} from '@app/features/forum/utils/ForumChannel
 import {selectChannel} from '@app/features/navigation/commands/NavigationCommands';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
+import {mailText as t} from '@app/kitsulan/auth/Email';
+import {ThreadPermissionFlags} from '@fluxer/constants/src/ThreadPermissionUtils';
 import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 // KitsuLAN: «Релизы» — когда на сервере включены публичные файлы (Р307).
 import {currentPublicFiles} from '@app/kitsulan/instance/InstanceFiles';
@@ -173,13 +175,30 @@ export async function createChannel(
 	data: FormInputs,
 	parentId?: string,
 	permissionOverwrites?: Array<{id: string; type: 0 | 1; allow: string; deny: string}>,
+	feedbackRole?: string,
 ): Promise<void> {
 	const channelType = Number(data.type);
 	if (
 		THREAD_ONLY_CHANNEL_TYPES.has(channelType) &&
 		(!KitsulanCapabilities.forums || !ThreadGuilds.isActive(guildId))
 	) return;
+	if (feedbackRole !== undefined) {
+		if (channelType !== ChannelTypes.GUILD_FORUM || !feedbackRole || feedbackRole === guildId) {
+			throw new Error(t('Выберите роль тестировщика', 'Choose a tester role'));
+		}
+		const grants = Permissions.VIEW_CHANNEL | Permissions.READ_MESSAGE_HISTORY |
+			Permissions.SEND_MESSAGES | ThreadPermissionFlags.SEND_MESSAGES_IN_THREADS;
+		permissionOverwrites = [
+			{id: guildId, type: 0, allow: '0', deny: Permissions.VIEW_CHANNEL.toString()},
+			{id: feedbackRole, type: 0, allow: grants.toString(), deny: '0'},
+		];
+	}
 	const channel = await ChannelCommands.create(guildId, {
+		...(feedbackRole && {
+			kitsulan_feedback: true,
+			topic: t('Одна ошибка — один пост. Сначала поищите похожие отчёты. Добавьте шаги, ожидаемый и фактический результат. Отчёты видят тестировщики и администраторы сообщества.',
+				'One bug per post. Search for similar reports first. Include steps, expected and actual results. Testers and community administrators can read reports.'),
+		}),
 		name: data.name,
 		url: channelType === ChannelTypes.GUILD_LINK ? data.url : null,
 		type: channelType,

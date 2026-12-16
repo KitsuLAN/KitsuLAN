@@ -345,6 +345,7 @@ defmodule KitsulanWeb.Rpc.Proto do
     %GuildV1.ForumSettings{
       layout: GuildV1.ForumLayout.key(settings.layout),
       sort: GuildV1.ForumSort.key(settings.sort),
+      feedback: settings.feedback,
       require_tag: settings.require_tag,
       match_all: settings.match_all,
       hide_downloads: settings.hide_downloads,

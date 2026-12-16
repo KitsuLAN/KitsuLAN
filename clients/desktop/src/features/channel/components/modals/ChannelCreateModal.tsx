@@ -27,6 +27,9 @@ import {Form} from '@app/features/ui/components/form/Form';
 import {Input} from '@app/features/ui/components/form/FormInput';
 import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import {RadioGroup} from '@app/features/ui/radio_group/RadioGroup';
+import Guilds from '@app/features/guild/state/Guilds';
+import Permission from '@app/features/permissions/state/Permission';
+import {mailText as t} from '@app/kitsulan/auth/Email';
 import Users from '@app/features/user/state/Users';
 import StageChannels from '@app/features/voice/state/StageChannels';
 import {ChannelTypes, Permissions} from '@fluxer/constants/src/ChannelConstants';
@@ -81,10 +84,18 @@ export const ChannelCreateModal = observer(({guildId, parentId}: {guildId: strin
 		defaultValues: getDefaultValues(),
 	});
 	const channelType = Number(form.watch('type') || '0');
-	const canBePrivate = channelType !== ChannelTypes.GUILD_LINK;
+	const [feedbackEnabled, setFeedbackEnabled] = useState(false);
+	const [testerRole, setTesterRole] = useState('');
+	const forum = channelType === ChannelTypes.GUILD_FORUM;
+	const feedback = forum && feedbackEnabled;
+	const admin = Permission.can(Permissions.ADMINISTRATOR, {guildId});
+	const testerRoles = feedback ? Object.values(Guilds.getGuild(guildId)?.roles ?? {}).filter((r) => r.id !== guildId) : [];
+	const missingRole = feedback && (!admin || !testerRoles.some((r) => r.id === testerRole));
+	const canBePrivate = channelType !== ChannelTypes.GUILD_LINK && !feedback;
 	const privateSelected = isPrivate && canBePrivate;
 	const createStartedRef = useRef(false);
 	const onSubmit = async (data: FormInputs) => {
+		if (missingRole) return;
 		if (privateSelected && step === 'details') {
 			setStep('access');
 			return;
@@ -102,6 +113,7 @@ export const ChannelCreateModal = observer(({guildId, parentId}: {guildId: strin
 				data,
 				parentId,
 				privateSelected ? buildPrivateChannelOverwrites(guildId, Number(data.type), members) : undefined,
+				feedback ? testerRole : undefined,
 			);
 		} catch (error) {
 			createStartedRef.current = false;
@@ -117,7 +129,7 @@ export const ChannelCreateModal = observer(({guildId, parentId}: {guildId: strin
 		{
 			type: channelType,
 			guildId,
-			permissionOverwrites: privateSelected ? {[guildId]: {deny: Permissions.VIEW_CHANNEL}} : undefined,
+			permissionOverwrites: privateSelected || feedback ? {[guildId]: {deny: Permissions.VIEW_CHANNEL}} : undefined,
 		},
 		{className: styles.nameIcon},
 	);
@@ -150,7 +162,10 @@ export const ChannelCreateModal = observer(({guildId, parentId}: {guildId: strin
 										<RadioGroup
 											aria-label={i18n._(CHANNEL_TYPE_SELECTION_DESCRIPTOR)}
 											value={Number(field.value)}
-											onChange={(value) => field.onChange(value.toString())}
+											onChange={(value) => {
+												if (value !== ChannelTypes.GUILD_FORUM) setFeedbackEnabled(false);
+												field.onChange(value.toString());
+											}}
 											options={getChannelTypeOptions(i18n, {
 												forums: ThreadGuilds.isActive(guildId),
 												stages: StageChannels.isGuildEnabled(guildId),
@@ -206,6 +221,35 @@ export const ChannelCreateModal = observer(({guildId, parentId}: {guildId: strin
 									type="url"
 								/>
 							)}
+							{forum && (admin || feedback) && (
+								<Switch
+									label={t('Закрытый форум ошибок', 'Private bug forum')}
+									description={t('Доступ только у администраторов сообщества и выбранной роли. Каждый отчёт открывается отдельной веткой.',
+										'Only community administrators and the selected role can read reports. Each report starts a thread.')}
+									value={feedback}
+									onChange={(enabled) => {
+										setFeedbackEnabled(enabled);
+										if (enabled) {
+											setIsPrivate(true);
+											if (!form.getValues('name')?.trim()) form.setValue('name', t('ошибки-альфы', 'alpha-bugs'));
+										}
+									}}
+									data-flx="kitsulan.feedback.enable"
+								/>
+							)}
+							{feedback && (
+								<label className={styles.section}>
+									<span className={styles.sectionLabel}>{t('Роль тестировщика', 'Tester role')}</span>
+									<select className={styles.testerRole} required value={testerRole}
+										onChange={(event) => setTesterRole(event.target.value)} data-flx="kitsulan.feedback.role">
+										<option value="">{t('Выберите роль', 'Choose a role')}</option>
+										{testerRoles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
+									</select>
+									{testerRoles.length === 0 && <span className={styles.accessHint}>
+										{t('Сначала создайте роль в настройках сообщества.', 'Create a role in community settings first.')}
+									</span>}
+								</label>
+							)}
 							{canBePrivate && (
 								<Switch
 									label={
@@ -239,7 +283,7 @@ export const ChannelCreateModal = observer(({guildId, parentId}: {guildId: strin
 							>
 								{i18n._(GO_BACK_DESCRIPTOR)}
 							</Button>
-							<Button type="submit" submitting={submitting} data-flx="channel.channel-create-modal.button.submit">
+							<Button type="submit" disabled={missingRole} submitting={submitting} data-flx="channel.channel-create-modal.button.submit">
 								{i18n._(access.length === 0 ? SKIP_DESCRIPTOR : CREATE_CHANNEL_DESCRIPTOR)}
 							</Button>
 						</>
@@ -252,7 +296,7 @@ export const ChannelCreateModal = observer(({guildId, parentId}: {guildId: strin
 							>
 								{i18n._(CANCEL_DESCRIPTOR)}
 							</Button>
-							<Button type="submit" submitting={submitting} data-flx="channel.channel-create-modal.button.submit">
+							<Button type="submit" disabled={missingRole} submitting={submitting} data-flx="channel.channel-create-modal.button.submit">
 								{i18n._(privateSelected ? NEXT_DESCRIPTOR : CREATE_CHANNEL_DESCRIPTOR)}
 							</Button>
 						</>

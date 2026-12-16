@@ -253,6 +253,7 @@ function linkOf(request: BridgeRequest, kind: ChannelKind, body: Body): {url?: s
 }
 
 const CREATE_FIELDS = new Set([
+	'kitsulan_feedback',
 	'url',
 	...FORUM_FIELDS,
 	'rate_limit_per_user',
@@ -432,6 +433,12 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 		if (kind === undefined) throw notSupported(request, 'такой вид канала');
 		const parentId = snowflake(body.parent_id ?? '');
 		const parent = parentId !== 0n ? gateway.translateContext().channel(parentId) : undefined;
+		const feedback = body.kitsulan_feedback === true;
+		if (feedback && kind !== ChannelKind.FORUM) throw invalidField(request, 'kitsulan_feedback');
+		const settings = forumOf(request, kind, body);
+		if (feedback) settings.forum = {...settings.forum, feedback: true};
+		// Форум ошибок всегда хранит свои права, даже если они совпадают с категорией.
+		const overwrites = overwritesOf(request, body.permission_overwrites);
 		const response = await request.api.guild.createChannel(
 			{
 				guildId: snowflake(request.params.guild_id),
@@ -441,12 +448,12 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 				topic: typeof body.topic === 'string' ? body.topic : '',
 				nsfw: body.nsfw === true,
 				...linkOf(request, kind, body),
-				...forumOf(request, kind, body),
+				...settings,
 				...threadDefaultsOf(request, body),
 				...('rate_limit_per_user' in body && {slowmodeMs: slowmodeMs(request, body.rate_limit_per_user)}),
 				...(typeof body.position === 'number' && {position: body.position}),
 				...voiceLimitsOf(request, kind, body),
-				overwrites: ownOverwrites(overwritesOf(request, body.permission_overwrites), parent),
+				overwrites: feedback ? overwrites : ownOverwrites(overwrites, parent),
 			},
 			{signal: request.signal},
 		);
@@ -487,7 +494,8 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 			updated = response.channel ?? updated;
 		}
 		if ('permission_overwrites' in body) {
-			const desired = ownOverwrites(overwritesOf(request, body.permission_overwrites), parent);
+			const requested = overwritesOf(request, body.permission_overwrites);
+			const desired = channel.forum?.feedback ? requested : ownOverwrites(requested, parent);
 			const response = await request.api.guild.replacePermissionOverwrites(
 				{guildId, channelId, overwrites: desired},
 				{signal: request.signal},
