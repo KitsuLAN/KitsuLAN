@@ -177,6 +177,42 @@ defmodule KitsulanWeb.FriendsTest do
     )
   end
 
+  test "голосовая активность — наследование, исключение и сброс на всех устройствах", c do
+    hide = {:share_voice_activity, false}
+    assert {:error, "not_found", _, _} = change(c, c.user, c.owner_id, hide)
+    assert {:ok, _} = change(c, c.owner, c.user_id, :request)
+    assert {:error, "not_found", _, _} = change(c, c.user, c.owner_id, hide)
+    assert {:ok, _} = change(c, c.user, c.owner_id, :accept)
+    {friend, ready, _} = sync(c.port, c.owner)
+    assert [%{friend_shares_voice_activity: true, share_voice_activity: nil}] = ready.friendships
+    {phone, _, _} = sync(c.port, c.user)
+    assert {:ok, _} = privacy(c, default_share_voice_activity: false)
+
+    assert {friend, _, %{friend_shares_voice_activity: false}} =
+             event(friend, :friendship_updated)
+
+    assert {:ok, _} = change(c, c.user, c.owner_id, {:share_voice_activity, true})
+    assert {phone, _, %{share_voice_activity: true}} = event(phone, :friendship_updated)
+
+    assert {friend, _, %{friend_shares_voice_activity: true, share_voice_activity: nil}} =
+             event(friend, :friendship_updated)
+
+    assert {:ok, _} = privacy(c, default_share_voice_activity: true)
+    assert {:ok, _} = privacy(c, default_share_voice_activity: false)
+    {_, snapshot, _} = sync(c.port, c.owner)
+    assert [%{friend_shares_voice_activity: true}] = snapshot.friendships
+    assert {:ok, _} = change(c, c.user, c.owner_id, :inherit_voice_activity)
+    assert {_, _, %{share_voice_activity: nil}} = event(phone, :friendship_updated)
+    assert {_, _, %{friend_shares_voice_activity: false}} = event(friend, :friendship_updated)
+    assert {:ok, _} = change(c, c.user, c.owner_id, hide)
+    assert {:ok, _} = privacy(c, default_share_voice_activity: true)
+    refute Friends.get(c.owner_id, c.user_id).friend_shares_voice_activity
+    assert Friends.get(c.user_id, c.owner_id).friend_shares_voice_activity
+    assert {:ok, _} = block(c.conn, c.user, c.owner_id, true)
+    assert {:error, "not_found", _, _} = change(c, c.user, c.owner_id, hide)
+    assert Friends.list(c.owner_id) == []
+  end
+
   defp restrict(c, ids),
     do: privacy(c, restricted_guilds: %Kitsulan.Settings.V1.RestrictedGuilds{guild_ids: ids})
 

@@ -30,6 +30,8 @@ message Friendship {
   FriendshipState state = 2;
   int64 since_ms = 3;
   string nickname = 4;
+  optional bool share_voice_activity = 6; // Моё исключение, отсутствие означает наследование.
+  bool friend_shares_voice_activity = 7; // Итоговое разрешение друга.
   kitsulan.identity.v1.User user = 5; // Только в событии, для Sync карточки в users.
 }
 
@@ -39,6 +41,8 @@ message ChangeFriendshipRequest {
     string username = 2; // Только отправка заявки.
   }
   oneof action {
+    bool share_voice_activity = 7;
+    bool inherit_voice_activity = 8;
     bool request = 3;
     bool accept = 4;
     bool remove = 5; // Отмена, отклонение или удаление друга.

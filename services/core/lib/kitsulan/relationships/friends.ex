@@ -16,6 +16,8 @@ defmodule Kitsulan.Relationships.Friends do
     field :since, :utc_datetime_usec
     field :low_nick, :string
     field :high_nick, :string
+    field :low_voice, :boolean
+    field :high_voice, :boolean
   end
 
   defp pair(a, b), do: [low_id: min(a, b), high_id: max(a, b)]
@@ -23,11 +25,34 @@ defmodule Kitsulan.Relationships.Friends do
   defp peer(f, id), do: if(f.low_id == id, do: f.high_id, else: f.low_id)
   defp nick(a, b), do: if(a < b, do: :low_nick, else: :high_nick)
 
-  def list(id), do: Enum.map(Repo.all(rows(id)), &view(&1, id))
+  defp voice(a, b), do: if(a < b, do: :low_voice, else: :high_voice)
+
+  # Возвращаем только итоговый выбор собеседника. Один запрос на весь снимок.
+  defp views(id) do
+    from f in rows(id),
+      left_join: s in Kitsulan.Settings.UserSetting,
+      on:
+        is_nil(f.requested_by) and
+          s.user_id ==
+            fragment(
+              "CASE WHEN ? = ? THEN ? ELSE ? END",
+              f.low_id,
+              type(^id, :id),
+              f.high_id,
+              f.low_id
+            ),
+      select:
+        {f,
+         fragment("COALESCE((?->'default_share_voice_activity'->>0)::boolean, true)", s.fields)}
+  end
+
+  def list(id), do: Enum.map(Repo.all(views(id)), &view(&1, id))
   def ids(id), do: for(f <- Repo.all(rows(id)), is_nil(f.requested_by), do: peer(f, id))
   def peers(id), do: Enum.map(Repo.all(rows(id)), &peer(&1, id))
-  def get(a, b), do: view(Repo.get_by(__MODULE__, pair(a, b)), a)
-  def friends?(a, b), do: match?(%{state: :friend}, get(a, b))
+  def get(a, b), do: view(Repo.one(from f in views(a), where: ^pair(a, b)), a)
+
+  def friends?(a, b),
+    do: Repo.exists?(from f in __MODULE__, where: ^pair(a, b), where: is_nil(f.requested_by))
 
   def mutual(a, a), do: []
 
@@ -38,7 +63,7 @@ defmodule Kitsulan.Relationships.Friends do
 
   defp view(nil, _), do: nil
 
-  defp view(f, id) do
+  defp view({f, default}, id) do
     other = peer(f, id)
 
     state =
@@ -48,7 +73,17 @@ defmodule Kitsulan.Relationships.Friends do
         _ -> :incoming
       end
 
-    %{user_id: other, state: state, since: f.since, nickname: Map.fetch!(f, nick(id, other))}
+    override = Map.fetch!(f, voice(other, id))
+
+    %{
+      user_id: other,
+      state: state,
+      since: f.since,
+      nickname: Map.fetch!(f, nick(id, other)),
+      share_voice_activity: Map.fetch!(f, voice(id, other)),
+      friend_shares_voice_activity:
+        state == :friend and if(is_nil(override), do: default, else: override)
+    }
   end
 
   # Общая с блокировкой транзакционная блокировка, в том числе когда строки ещё нет.
@@ -91,6 +126,10 @@ defmodule Kitsulan.Relationships.Friends do
         announce(actor, target)
         announce(target, actor)
         recheck(actor, target)
+
+      {:ok, :voice} ->
+        announce(actor, target)
+        announce(target, actor)
 
       {:ok, :self} ->
         announce(actor, target)
@@ -154,8 +193,22 @@ defmodule Kitsulan.Relationships.Friends do
     end
   end
 
-  defp apply_change(_, _, _, {:nickname, _}), do: missing()
+  defp apply_change(%{requested_by: nil} = row, a, b, {:share_voice_activity, value})
+       when is_boolean(value),
+       do: set_voice(row, a, b, value)
+
+  defp apply_change(%{requested_by: nil} = row, a, b, {:inherit_voice_activity, true}),
+    do: set_voice(row, a, b, nil)
+
+  defp apply_change(_, _, _, {action, _})
+       when action in [:nickname, :share_voice_activity, :inherit_voice_activity], do: missing()
+
   defp apply_change(_, _, _, _), do: {:error, Error.invalid("action", "укажите действие")}
+
+  defp set_voice(row, a, b, value) do
+    Repo.update!(Ecto.Changeset.change(row, [{voice(a, b), value}]))
+    :voice
+  end
 
   defp available?(a, b) do
     users =

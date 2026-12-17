@@ -162,6 +162,11 @@ defmodule Kitsulan.Settings do
               {:user_settings_changed, setting}
             )
 
+            if Map.has_key?(attrs.changes, :default_share_voice_activity) do
+              for id <- Kitsulan.Relationships.Friends.ids(user_id),
+                  do: Kitsulan.Relationships.Friends.announce(id, user_id)
+            end
+
             if Map.has_key?(attrs.changes, :profile_privacy) do
               for id <- Kitsulan.Relationships.Friends.ids(user_id) do
                 Phoenix.PubSub.broadcast(

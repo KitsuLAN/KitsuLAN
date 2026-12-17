@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/relationship/v1/relationship.proto.
  */
 export const file_kitsulan_relationship_v1_relationship: GenFile = /*@__PURE__*/
-  fileDesc("CitraXRzdWxhbi9yZWxhdGlvbnNoaXAvdjEvcmVsYXRpb25zaGlwLnByb3RvEhhraXRzdWxhbi5yZWxhdGlvbnNoaXAudjEiQAoFQmxvY2sSDwoHdXNlcl9pZBgBIAEoBhIVCg11cGRhdGVkX2F0X21zGAIgASgDEg8KB2Jsb2NrZWQYAyABKAgipQEKCkZyaWVuZHNoaXASDwoHdXNlcl9pZBgBIAEoBhI4CgVzdGF0ZRgCIAEoDjIpLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5GcmllbmRzaGlwU3RhdGUSEAoIc2luY2VfbXMYAyABKAMSEAoIbmlja25hbWUYBCABKAkSKAoEdXNlchgFIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXIinwEKF0NoYW5nZUZyaWVuZHNoaXBSZXF1ZXN0EhEKB3VzZXJfaWQYASABKAZIABISCgh1c2VybmFtZRgCIAEoCUgAEhEKB3JlcXVlc3QYAyABKAhIARIQCgZhY2NlcHQYBCABKAhIARIQCgZyZW1vdmUYBSABKAhIARISCghuaWNrbmFtZRgGIAEoCUgBQggKBnRhcmdldEIICgZhY3Rpb24iGgoYQ2hhbmdlRnJpZW5kc2hpcFJlc3BvbnNlIksKEVNldEJsb2NrZWRSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAYSDwoHYmxvY2tlZBgCIAEoCBIUCgxpc3N1ZWRfYXRfbXMYAyABKAMiNgoSU2V0QmxvY2tlZFJlc3BvbnNlEg8KB2Jsb2NrZWQYASABKAgSDwoHYXBwbGllZBgCIAEoCCqOAQoPRnJpZW5kc2hpcFN0YXRlEiAKHEZSSUVORFNISVBfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdGUklFTkRTSElQX1NUQVRFX0ZSSUVORBABEh0KGUZSSUVORFNISVBfU1RBVEVfSU5DT01JTkcQAhIdChlGUklFTkRTSElQX1NUQVRFX09VVEdPSU5HEAMy/gEKE1JlbGF0aW9uc2hpcFNlcnZpY2USeQoQQ2hhbmdlRnJpZW5kc2hpcBIxLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5DaGFuZ2VGcmllbmRzaGlwUmVxdWVzdBoyLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5DaGFuZ2VGcmllbmRzaGlwUmVzcG9uc2USbAoKU2V0QmxvY2tlZBIrLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5TZXRCbG9ja2VkUmVxdWVzdBosLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5TZXRCbG9ja2VkUmVzcG9uc2UiA5ACAmIGcHJvdG8z", [file_kitsulan_identity_v1_identity]);
+  fileDesc("CitraXRzdWxhbi9yZWxhdGlvbnNoaXAvdjEvcmVsYXRpb25zaGlwLnByb3RvEhhraXRzdWxhbi5yZWxhdGlvbnNoaXAudjEiQAoFQmxvY2sSDwoHdXNlcl9pZBgBIAEoBhIVCg11cGRhdGVkX2F0X21zGAIgASgDEg8KB2Jsb2NrZWQYAyABKAgihwIKCkZyaWVuZHNoaXASDwoHdXNlcl9pZBgBIAEoBhI4CgVzdGF0ZRgCIAEoDjIpLmtpdHN1bGFuLnJlbGF0aW9uc2hpcC52MS5GcmllbmRzaGlwU3RhdGUSEAoIc2luY2VfbXMYAyABKAMSEAoIbmlja25hbWUYBCABKAkSIQoUc2hhcmVfdm9pY2VfYWN0aXZpdHkYBiABKAhIAIgBARIkChxmcmllbmRfc2hhcmVzX3ZvaWNlX2FjdGl2aXR5GAcgASgIEigKBHVzZXIYBSABKAsyGi5raXRzdWxhbi5pZGVudGl0eS52MS5Vc2VyQhcKFV9zaGFyZV92b2ljZV9hY3Rpdml0eSLhAQoXQ2hhbmdlRnJpZW5kc2hpcFJlcXVlc3QSEQoHdXNlcl9pZBgBIAEoBkgAEhIKCHVzZXJuYW1lGAIgASgJSAASHgoUc2hhcmVfdm9pY2VfYWN0aXZpdHkYByABKAhIARIgChZpbmhlcml0X3ZvaWNlX2FjdGl2aXR5GAggASgISAESEQoHcmVxdWVzdBgDIAEoCEgBEhAKBmFjY2VwdBgEIAEoCEgBEhAKBnJlbW92ZRgFIAEoCEgBEhIKCG5pY2tuYW1lGAYgASgJSAFCCAoGdGFyZ2V0QggKBmFjdGlvbiIaChhDaGFuZ2VGcmllbmRzaGlwUmVzcG9uc2UiSwoRU2V0QmxvY2tlZFJlcXVlc3QSDwoHdXNlcl9pZBgBIAEoBhIPCgdibG9ja2VkGAIgASgIEhQKDGlzc3VlZF9hdF9tcxgDIAEoAyI2ChJTZXRCbG9ja2VkUmVzcG9uc2USDwoHYmxvY2tlZBgBIAEoCBIPCgdhcHBsaWVkGAIgASgIKo4BCg9GcmllbmRzaGlwU3RhdGUSIAocRlJJRU5EU0hJUF9TVEFURV9VTlNQRUNJRklFRBAAEhsKF0ZSSUVORFNISVBfU1RBVEVfRlJJRU5EEAESHQoZRlJJRU5EU0hJUF9TVEFURV9JTkNPTUlORxACEh0KGUZSSUVORFNISVBfU1RBVEVfT1VUR09JTkcQAzL+AQoTUmVsYXRpb25zaGlwU2VydmljZRJ5ChBDaGFuZ2VGcmllbmRzaGlwEjEua2l0c3VsYW4ucmVsYXRpb25zaGlwLnYxLkNoYW5nZUZyaWVuZHNoaXBSZXF1ZXN0GjIua2l0c3VsYW4ucmVsYXRpb25zaGlwLnYxLkNoYW5nZUZyaWVuZHNoaXBSZXNwb25zZRJsCgpTZXRCbG9ja2VkEisua2l0c3VsYW4ucmVsYXRpb25zaGlwLnYxLlNldEJsb2NrZWRSZXF1ZXN0Giwua2l0c3VsYW4ucmVsYXRpb25zaGlwLnYxLlNldEJsb2NrZWRSZXNwb25zZSIDkAICYgZwcm90bzM", [file_kitsulan_identity_v1_identity]);
 
 /**
  * Действующая блокировка.
@@ -79,6 +79,20 @@ export type Friendship = Message<"kitsulan.relationship.v1.Friendship"> & {
   nickname: string;
 
   /**
+   * Моё исключение, отсутствие означает наследование.
+   *
+   * @generated from field: optional bool share_voice_activity = 6;
+   */
+  shareVoiceActivity?: boolean | undefined;
+
+  /**
+   * Итоговое разрешение друга.
+   *
+   * @generated from field: bool friend_shares_voice_activity = 7;
+   */
+  friendSharesVoiceActivity: boolean;
+
+  /**
    * Только в событии, для Sync карточки в users.
    *
    * @generated from field: kitsulan.identity.v1.User user = 5;
@@ -120,6 +134,18 @@ export type ChangeFriendshipRequest = Message<"kitsulan.relationship.v1.ChangeFr
    * @generated from oneof kitsulan.relationship.v1.ChangeFriendshipRequest.action
    */
   action: {
+    /**
+     * @generated from field: bool share_voice_activity = 7;
+     */
+    value: boolean;
+    case: "shareVoiceActivity";
+  } | {
+    /**
+     * @generated from field: bool inherit_voice_activity = 8;
+     */
+    value: boolean;
+    case: "inheritVoiceActivity";
+  } | {
     /**
      * @generated from field: bool request = 3;
      */

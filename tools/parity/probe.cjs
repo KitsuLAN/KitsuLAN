@@ -321,6 +321,7 @@ async function probe() {
 	await checkPreferences();
 	await checkCommunicationPrivacy();
 	await checkProfilePrivacy();
+	await checkVoiceActivity();
 	const create = routes.find(r => r.method === 'POST' && r.path === '/users/@me/channels');
 	for (const recipients of [[], ['1', '2']]) {
 		await assert.rejects(create.handler({body: {recipients}}), {status: 501});
@@ -340,6 +341,9 @@ async function checkCommunicationPrivacy() {
 		},
 	});
 	const patch = SETTINGS_ROUTES.find(r => r.method === 'PATCH').handler;
+	for (const value of [false, true]) {
+		assert.equal((await patch({body: {default_share_voice_activity: value}})).defaultShareVoiceActivity, value);
+	}
 	for (const profile_privacy of [0, 1, 2]) {
 		assert.equal((await patch({body: {profile_privacy}})).profilePrivacy, profile_privacy);
 	}
@@ -408,4 +412,43 @@ async function checkProfilePrivacy() {
 		assert.deepEqual(limited.connected_accounts, []);
 	}
 	console.log('Profile privacy and stale banners OK');
+}
+
+async function checkVoiceActivity() {
+	const {RELATIONSHIP_ROUTES} = loadModule('RelationshipRoutes.ts', deps);
+	const patch = RELATIONSHIP_ROUTES.find(r => r.method === 'PATCH').handler;
+	for (const value of [false, true, null]) {
+		let sent;
+		await patch({params: {user_id: '42'}, body: {share_voice_activity: value},
+			api: {relationship: {changeFriendship: req => {sent = req;}}}});
+		assert.deepEqual(sent.target, {case: 'userId', value: 42n});
+		assert.deepEqual(sent.action, value === null
+			? {case: 'inheritVoiceActivity', value: true} : {case: 'shareVoiceActivity', value});
+	}
+	let permissions = 3;
+	const friends = {a: true, b: false};
+	const states = {room: {one: {user_id: 'a', channel_id: 'room'}, two: {user_id: 'b', channel_id: 'room'},
+		three: {user_id: 'stranger', channel_id: 'room'}}};
+	const {useUserVoiceActivities: read} = loadModule('../../features/voice/hooks/useUserVoiceActivities.ts', {
+		...deps, __esModule: true, ME: '@me', Permissions: {VIEW_CHANNEL: 1, CONNECT: 2}, useVoiceRuntimeVersion() {},
+		default: {
+			getCurrentUser: () => ({id: 'self'}), getUser: id => ({id}),
+			getAllVoiceStates: () => ({'@me': states, guild: states}),
+			getGuild: id => ({id}), getChannel: () => ({guildId: 'guild'}),
+			can: mask => (mask & permissions) === mask,
+			getRelationship: id => id in friends ? {type: deps.RelationshipTypes.FRIEND, friendSharesVoiceActivity: friends[id]} : undefined,
+		},
+	});
+	assert.deepEqual(read().map(a => a.participantUserIds), [['a']]);
+	assert.equal(read('b').length, 0);
+	assert.equal(read('stranger').length, 0);
+	friends.a = false;
+	assert.equal(read().length, 0);
+	friends.b = true;
+	assert.equal(read('b').length, 1);
+	for (permissions of [1, 2, 0]) assert.equal(read().length, 0);
+	permissions = 3;
+	delete friends.b;
+	assert.equal(read().length, 0);
+	console.log('Voice activity privacy OK');
 }

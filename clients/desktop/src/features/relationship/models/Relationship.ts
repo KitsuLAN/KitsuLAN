@@ -11,7 +11,7 @@ export type RelationshipWire = Readonly<{
 	user?: UserPartial;
 	since: string;
 	nickname?: string | null;
-	share_voice_activity?: boolean;
+	share_voice_activity?: boolean | null;
 	friend_shares_voice_activity?: boolean;
 }>;
 
@@ -26,7 +26,7 @@ export class Relationship {
 	readonly userId: string;
 	readonly since: Date;
 	readonly nickname: string | null;
-	readonly shareVoiceActivity: boolean;
+	readonly shareVoiceActivity: boolean | null;
 	readonly friendSharesVoiceActivity: boolean;
 
 	constructor(relationship: RelationshipWire, options?: RelationshipRecordOptions) {
@@ -41,8 +41,8 @@ export class Relationship {
 		this.type = relationship.type;
 		this.since = new Date(relationship.since);
 		this.nickname = relationship.nickname ?? null;
-		this.shareVoiceActivity = relationship.share_voice_activity ?? true;
-		this.friendSharesVoiceActivity = relationship.friend_shares_voice_activity ?? true;
+		this.shareVoiceActivity = relationship.share_voice_activity ?? null;
+		this.friendSharesVoiceActivity = relationship.friend_shares_voice_activity ?? false;
 	}
 
 	get user(): User {
@@ -63,7 +63,8 @@ export class Relationship {
 				since: relationship.since ?? this.since.toISOString(),
 				nickname: relationship.nickname === undefined ? this.nickname : relationship.nickname,
 				user: mergedUser,
-				share_voice_activity: relationship.share_voice_activity ?? this.shareVoiceActivity,
+				share_voice_activity:
+					relationship.share_voice_activity === undefined ? this.shareVoiceActivity : relationship.share_voice_activity,
 				friend_shares_voice_activity: relationship.friend_shares_voice_activity ?? this.friendSharesVoiceActivity,
 			},
 			{instanceId: this.instanceId},

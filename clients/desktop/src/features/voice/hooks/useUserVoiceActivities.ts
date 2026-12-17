@@ -6,6 +6,10 @@ import type {VoiceState} from '@app/features/gateway/types/GatewayVoiceTypes';
 import type {Guild} from '@app/features/guild/models/Guild';
 import Guilds from '@app/features/guild/state/Guilds';
 import SelectedGuild from '@app/features/navigation/state/SelectedGuild';
+import Permission from '@app/features/permissions/state/Permission';
+import Relationships from '@app/features/relationship/state/Relationships';
+import {Permissions} from '@fluxer/constants/src/ChannelConstants';
+import {RelationshipTypes} from '@fluxer/constants/src/UserConstants';
 import type {User} from '@app/features/user/models/User';
 import Users from '@app/features/user/state/Users';
 import type {NormalizedVoiceState} from '@app/features/voice/engine/VoiceGatewayStateMachine';
@@ -43,6 +47,12 @@ function buildAggregateKey(guildId: string | null, channelId: string): string {
 	return `${guildId ?? 'dm'}:${channelId}`;
 }
 
+function sharesActivity(id: string): boolean {
+	if (id === Users.getCurrentUser()?.id) return true;
+	const friend = Relationships.getRelationship(id);
+	return friend?.type === RelationshipTypes.FRIEND && friend.friendSharesVoiceActivity;
+}
+
 function collectParticipantUsers(channelStates: Readonly<Record<string, NormalizedVoiceState>>): {
 	participantUserIds: Array<string>;
 	participantUsers: Array<User>;
@@ -53,6 +63,7 @@ function collectParticipantUsers(channelStates: Readonly<Record<string, Normaliz
 	for (const connectionId in channelStates) {
 		const participantState = channelStates[connectionId];
 		if (!participantState?.user_id || seenUserIds.has(participantState.user_id)) continue;
+		if (!sharesActivity(participantState.user_id)) continue;
 		seenUserIds.add(participantState.user_id);
 		participantUserIds.push(participantState.user_id);
 		const participantUser = Users.getUser(participantState.user_id);
@@ -63,45 +74,40 @@ function collectParticipantUsers(channelStates: Readonly<Record<string, Normaliz
 	return {participantUserIds, participantUsers};
 }
 
-function useUserVoiceActivities(userId: string): ReadonlyArray<UserVoiceActivity> {
+// Read the observable relationships and permissions on every render, even when voice states are unchanged.
+export function useUserVoiceActivities(userId?: string): Array<UserVoiceActivity> {
 	useVoiceRuntimeVersion();
-	const allVoiceStates = VoiceRuntime.getAllVoiceStates();
-	return useMemo(() => {
-		const activities: Array<UserVoiceActivity> = [];
-		for (const guildKey in allVoiceStates) {
-			const guildStates = allVoiceStates[guildKey];
-			if (!guildStates) continue;
-			for (const channelId in guildStates) {
-				const channelStates = guildStates[channelId];
-				if (!channelStates) continue;
-				for (const connectionId in channelStates) {
-					const vs = channelStates[connectionId];
-					if (!vs) continue;
-					if (vs.user_id !== userId || !vs.channel_id) continue;
-					const effectiveGuildId = guildKey === ME ? null : guildKey;
-					const channel = Channels.getChannel(channelId);
-					const guild = effectiveGuildId ? Guilds.getGuild(effectiveGuildId) : undefined;
-					const isStreaming = vs.self_stream === true;
-					const streamScope = effectiveGuildId ? effectiveGuildId : 'dm';
-					const streamKey = isStreaming ? `${streamScope}:${channelId}:${connectionId}` : null;
-					const {participantUserIds, participantUsers} = collectParticipantUsers(channelStates);
-					activities.push({
-						voiceState: vs,
-						connectionId,
-						guildId: effectiveGuildId,
-						channelId,
-						channel,
-						guild,
-						isStreaming,
-						streamKey,
-						participantUserIds,
-						participantUsers,
-					});
-				}
+	const activities: Array<UserVoiceActivity> = [];
+	if (userId && !sharesActivity(userId)) return activities;
+	for (const [guildId, states] of Object.entries(VoiceRuntime.getAllVoiceStates())) {
+		if (!states || guildId === ME) continue;
+		const guild = Guilds.getGuild(guildId);
+		if (!guild) continue;
+		for (const [channelId, channelStates] of Object.entries(states)) {
+			if (!channelStates) continue;
+			const channel = Channels.getChannel(channelId);
+			if (!channel || channel.guildId !== guildId) continue;
+			if (!Permission.can(Permissions.VIEW_CHANNEL | Permissions.CONNECT, {guildId, channelId})) continue;
+			for (const [connectionId, voiceState] of Object.entries(channelStates)) {
+				if (!voiceState || voiceState.channel_id !== channelId) continue;
+				if (userId ? voiceState.user_id !== userId : !sharesActivity(voiceState.user_id)) continue;
+				const isStreaming = voiceState.self_stream === true;
+				activities.push({
+					voiceState,
+					connectionId,
+					guildId,
+					channelId,
+					channel,
+					guild,
+					isStreaming,
+					streamKey: isStreaming ? [guildId, channelId, connectionId].join(':') : null,
+					...collectParticipantUsers(channelStates),
+				});
+				if (!userId) break;
 			}
 		}
-		return activities;
-	}, [allVoiceStates, userId]);
+	}
+	return activities;
 }
 
 export function useUserVoiceActivityAggregates(userId: string): ReadonlyArray<UserVoiceActivityAggregate> {

@@ -509,6 +509,34 @@ defmodule KitsulanWeb.VoiceTest do
     assert {_, :timeout} = next_ephemeral(fox, :entrance_sound_play, 250)
   end
 
+  test "дружба не открывает скрытый голосовой канал в событиях и снимке", ctx do
+    alias Kitsulan.Relationships.Friends
+    assert :ok = Friends.change(ctx.owner_id, {:user_id, ctx.user_id}, {:request, true})
+    assert :ok = Friends.change(ctx.user_id, {:user_id, ctx.owner_id}, {:accept, true})
+    assert Friends.get(ctx.user_id, ctx.owner_id).friend_shares_voice_activity
+
+    deny = %G.SetPermissionOverwriteRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.voice,
+      overwrite: %G.PermissionOverwrite{
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: ctx.guild_id,
+        deny: Permissions.mask([:view_channel])
+      }
+    }
+
+    {:ok, _} = call(ctx.conn, @guilds, "SetPermissionOverwrite", deny, token: ctx.owner)
+    {viewer, _, _} = sync(ctx.port, ctx.user)
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    {owner, _, _} = enter(owner, ctx, ctx.voice, ctx.port)
+    assert {_, %{state: %{channel_id: id}}} = voice_state(owner)
+    assert id == ctx.voice
+    assert {_, :timeout} = voice_state(viewer, 300)
+    {_, snapshot, _} = sync(ctx.port, ctx.user)
+    guild = Enum.find(snapshot.guilds, &(&1.guild_id == ctx.guild_id))
+    assert guild.voice_states == []
+  end
+
   test "вход: токен LiveKit по правам, видно после подтверждения, флаги и выход",
        %{port: port} = ctx do
     {fox, _, _} = sync(port, ctx.user)
