@@ -23,6 +23,17 @@ class ReleaseTest(unittest.TestCase):
                           old={"core": "first"}, new={"core": "second"},
                           env=str(root / "old.env"))
 
+    def test_update_checks_versions_before_preparing_candidate(self):
+        release.ENV.write_text("KITSULAN_CLIENT_DIR=./web/" + "a" * 40 + "\n")
+        with patch.object(release, "run", return_value="b" * 40), \
+                patch.object(release.versions, "sync", side_effect=ValueError("incompatible")) as sync, \
+                patch.object(release, "docker") as docker:
+            with self.assertRaisesRegex(ValueError, "incompatible"):
+                release.update(self.args)
+        sync.assert_called_once_with()
+        docker.assert_not_called()
+        self.assertFalse(release.PENDING.exists())
+
     def test_warning_interrupted(self):
         release.phase(dict(self.state, notice="1:2:"), "warning")
         with patch.object(release, "restore_notice") as notice:
