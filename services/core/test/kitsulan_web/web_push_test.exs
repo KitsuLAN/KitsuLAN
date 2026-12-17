@@ -217,6 +217,75 @@ defmodule KitsulanWeb.WebPushTest do
     refute_received {:push, _, _}
   end
 
+  test "push наследует ближайший уровень, учитывает заглушение и не зависит от индикаторов",
+       ctx do
+    http(201)
+    {:ok, _} = set(ctx, ctx.sub)
+
+    create = fn kind, name, parent ->
+      req = %Kitsulan.Guild.V1.CreateChannelRequest{
+        guild_id: ctx.guild_id,
+        kind: kind,
+        name: name,
+        parent_id: parent
+      }
+
+      {:ok, %{channel: channel}} =
+        call(ctx.conn, "kitsulan.guild.v1.GuildService", "CreateChannel", req, token: ctx.owner)
+
+      channel.channel_id
+    end
+
+    category = create.(:CHANNEL_KIND_CATEGORY, "уведомления", 0)
+    channel = create.(:CHANNEL_KIND_TEXT, "доставка", category)
+    ctx = %{ctx | public: channel}
+
+    change = fn id, level, muted ->
+      req = %Kitsulan.Settings.V1.SetNotificationSettingsRequest{
+        guild_id: ctx.guild_id,
+        channel_id: id,
+        level: level,
+        muted: muted,
+        unread_badges: :NOTIFICATION_LEVEL_NONE
+      }
+
+      {:ok, %{applied: true}} =
+        call(ctx.conn, "kitsulan.settings.v1.SettingsService", "SetNotificationSettings", req,
+          token: ctx.user
+        )
+
+      mention(ctx)
+      assert Delivery.drain() == 1
+    end
+
+    update = %Kitsulan.Guild.V1.UpdateGuildRequest{
+      guild_id: ctx.guild_id,
+      default_notification_level: :NOTIFICATION_LEVEL_NONE
+    }
+
+    assert {:ok, _} =
+             call(ctx.conn, "kitsulan.guild.v1.GuildService", "UpdateGuild", update,
+               token: ctx.owner
+             )
+
+    change.(0, :NOTIFICATION_LEVEL_UNSPECIFIED, false)
+    refute_received {:push, _, _}
+    change.(0, :NOTIFICATION_LEVEL_ALL, false)
+    assert_received {:push, _, _}
+    change.(0, :NOTIFICATION_LEVEL_NONE, false)
+    refute_received {:push, _, _}
+    change.(category, :NOTIFICATION_LEVEL_MENTIONS, false)
+    assert_received {:push, _, _}
+    change.(channel, :NOTIFICATION_LEVEL_NONE, false)
+    refute_received {:push, _, _}
+    change.(channel, :NOTIFICATION_LEVEL_UNSPECIFIED, false)
+    assert_received {:push, _, _}
+    change.(category, :NOTIFICATION_LEVEL_ALL, true)
+    refute_received {:push, _, _}
+    change.(channel, :NOTIFICATION_LEVEL_ALL, false)
+    refute_received {:push, _, _}
+  end
+
   test "заглушённое, уже прочитанное и отменённая подписка", ctx do
     http(201)
     {:ok, _} = set(ctx, ctx.sub)

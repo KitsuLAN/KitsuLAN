@@ -7,9 +7,10 @@ import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {id} from '@app/kitsulan/rest/Convert';
 import {ME} from '@fluxer/constants/src/AppConstants';
 import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
+import {ChannelOverrideFlags} from '@fluxer/constants/src/ThreadConstants';
 import {NotificationLevel, type NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 
-// «Наследовать» у ядра и у Fluxer значит одно: канал — как гильдия, гильдия — как её умолчание.
+// «Наследовать» у ядра и у Fluxer значит одно: канал — как категория, затем гильдия, гильдия — как её умолчание.
 const LEVELS: Readonly<Record<NotificationLevel, number>> = {
 	[NotificationLevel.UNSPECIFIED]: MessageNotifications.INHERIT,
 	[NotificationLevel.ALL]: MessageNotifications.ALL_MESSAGES,
@@ -28,9 +29,16 @@ export function coreLevel(value: unknown): NotificationLevel | undefined {
 const muteConfig = (row: NotificationSettings): {end_time: string} | null =>
 	row.muted && row.mutedUntilMs > 0n ? {end_time: isoFromMs(row.mutedUntilMs)} : null;
 
+function badgeLevel(row: NotificationSettings): number | null {
+	const value = row.unreadBadges ?? (row.hideUnreadBadge ? NotificationLevel.MENTIONS : NotificationLevel.UNSPECIFIED);
+	return value === NotificationLevel.UNSPECIFIED ? null : level(value);
+}
+
 function channelOverride(row: NotificationSettings): ChannelOverride {
 	return {
 		channel_id: id(row.channelId),
+		flags: row.hideNewPosts ? ChannelOverrideFlags.NEW_FORUM_THREADS_OFF : 0,
+		unread_badges: badgeLevel(row),
 		collapsed: row.collapsed,
 		message_notifications: level(row.level),
 		muted: row.muted,
@@ -51,10 +59,16 @@ export function guildSettings(guildId: bigint, rows: ReadonlyArray<NotificationS
 		mute_config: guildRow !== undefined ? muteConfig(guildRow) : null,
 		suppress_everyone: guildRow?.suppressEveryone ?? false,
 		suppress_roles: guildRow?.suppressRoles ?? false,
-		// Без значка непрочитанного, но с упоминаниями — значок «только упоминания» у Fluxer.
-		unread_badges: guildRow?.hideUnreadBadge ? MessageNotifications.ONLY_MENTIONS : null,
+		unread_badges: guildRow ? badgeLevel(guildRow) : null,
 		hide_muted_channels: guildRow?.hideMutedChannels ?? false,
-		channel_overrides: rows.filter((row) => row.channelId !== 0n).map(channelOverride),
+		// The server keeps timestamps on reset rows to reject older offline writes.
+		// Do not resurrect those rows in the overrides editor.
+		channel_overrides: rows
+			.filter((row) => row.channelId !== 0n && (
+				row.level !== NotificationLevel.UNSPECIFIED || row.muted || row.collapsed ||
+				row.hideNewPosts || badgeLevel(row) !== null
+			))
+			.map(channelOverride),
 	};
 }
 

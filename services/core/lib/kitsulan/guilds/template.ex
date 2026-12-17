@@ -28,7 +28,7 @@ defmodule Kitsulan.Guilds.Template do
       t.verification_level not in Verification.levels() ->
         invalid("verification_level", "неизвестный уровень проверки")
 
-      t.default_notification_level not in [:inherit, :all, :mentions] ->
+      t.default_notification_level not in [:inherit, :all, :mentions, :none] ->
         invalid("default_notification_level", "неизвестный уровень уведомлений")
 
       t.explicit_content_filter not in 0..2 ->

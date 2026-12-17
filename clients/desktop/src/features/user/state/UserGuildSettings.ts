@@ -140,6 +140,10 @@ class UserGuildSettings {
 		return this.updateCounter;
 	}
 
+	get badgeSettingsVersion(): string {
+		return AdvancedSettings.unreadBadgeCustomizationEnabled ? String(this.version) : 'off';
+	}
+
 	private storageKeyFor(guildId: string | null): string {
 		return guildId ?? PRIVATE_CHANNEL_SENTINEL;
 	}
@@ -149,7 +153,7 @@ class UserGuildSettings {
 	}
 
 	private markGuildUpdated(guildId: string | null): void {
-		this.pendingGuildUpdates.add(guildId as GuildId | null);
+		this.pendingGuildUpdates.add(guildId === PRIVATE_CHANNEL_SENTINEL ? null : (guildId as GuildId | null));
 	}
 
 	private getDefaultSettings(guildId: string): StoredGuildSettings {
@@ -479,9 +483,7 @@ class UserGuildSettings {
 		type: number;
 	}): number | null {
 		const guildId = channel.guildId ?? null;
-		const lockedLevel = this.getLockedCommunityUnreadBadgesLevel(guildId);
-		if (lockedLevel != null) return lockedLevel;
-		return this.resolvedUnreadBadgesLevel(channel);
+		return this.resolvedUnreadBadgesLevel(channel) ?? this.getLockedCommunityUnreadBadgesLevel(guildId);
 	}
 
 	shouldShowChannelInUnreadInbox(
@@ -499,7 +501,7 @@ class UserGuildSettings {
 
 	resolvesToNoMessages(channel: {id: string; guildId?: string; parentId?: string; type: number}): boolean {
 		return (
-			this.isGuildOrChannelMuted(channel.guildId ?? null, channel.id) ||
+			this.isMutedAtAnyLevel(channel.guildId ?? null, channel.id) ||
 			this.resolveEffectiveMessageNotifications(channel) === MessageNotifications.NO_MESSAGES
 		);
 	}

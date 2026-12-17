@@ -196,9 +196,10 @@ export const ForumPostCard = observer(({forum, post, grid}: ForumPostCardProps) 
 	const tags = getForumTags(forum, post.appliedTags);
 	const live = hasLivePostReadState(post);
 	const postUnreadCount = live ? 0 : ForumReadState.getPostUnreadCount(post.id);
-	const unread = (live && ReadStates.hasUnread(post.id)) || postUnreadCount > 0;
-	const unreadCount = live && unread ? ReadStates.getUnreadCount(post.id) : postUnreadCount;
-	const isNew = !unread && ForumReadState.isNewPost(post);
+	const hidden = ReadStates.isBadgeHidden(forum.id);
+	const unread = !hidden && ((live && ReadStates.hasUnread(post.id)) || postUnreadCount > 0);
+	const unreadCount = unread ? (live ? ReadStates.getUnreadCount(post.id) : postUnreadCount) : 0;
+	const isNew = !hidden && !unread && ForumReadState.isNewPost(post);
 	const pinned = isPinnedPost(post);
 	const open = Navigation.threadId === post.id;
 	const lastActivity = new Date(SnowflakeUtils.extractTimestamp(lastActivityId(post)));

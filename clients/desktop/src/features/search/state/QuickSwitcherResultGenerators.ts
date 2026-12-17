@@ -148,7 +148,7 @@ function isUnreadInCurrentCommunity(channel: Channel): boolean {
 	)
 		return false;
 	if (UserGuildSettings.isMutedAtAnyLevel(channel.guildId ?? null, channel.id)) return false;
-	if (!ReadStates.hasUnread(channel.id)) return false;
+	if (!ReadStates.hasVisibleUnread(channel.id)) return false;
 	const unreadLevel = UserGuildSettings.resolvedGuildUnreadBadgesLevel({
 		id: channel.id,
 		guildId: channel.guildId ?? undefined,

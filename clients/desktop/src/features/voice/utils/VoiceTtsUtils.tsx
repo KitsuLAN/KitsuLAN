@@ -396,10 +396,7 @@ function handleIncomingTtsMessage(message: Message): void {
 	if (!channel) {
 		return;
 	}
-	if (
-		UserGuildSettings.isGuildOrChannelMuted(channel.guildId ?? null, channel.id) ||
-		UserGuildSettings.isParentCategoryMuted(channel.guildId ?? null, channel.id)
-	) {
+	if (UserGuildSettings.isMutedAtAnyLevel(channel.guildId ?? null, channel.id)) {
 		return;
 	}
 	const localI18n = getI18n();

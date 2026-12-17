@@ -203,9 +203,9 @@ const FavoriteChannelResolvedItem = observer(
 			[dropRef],
 		);
 		const refs = useMergeRefs([dragConnectorRef, dropConnectorRef, elementRef]);
-		const unreadCount = ReadStates.getUnreadCount(channel.id);
-		const hasUnread = ReadStates.hasUnread(channel.id);
-		const mentionCount = ReadStates.getMentionCount(channel.id);
+		const unreadCount = ReadStates.getVisibleUnreadCount(channel.id);
+		const hasUnread = ReadStates.hasVisibleUnread(channel.id);
+		const mentionCount = ReadStates.getVisibleMentionCount(channel.id);
 		const isGroupDM = channel.isGroupDM();
 		const isDM = channel.isDM();
 		const recipientId = isDM ? (channel.recipientIds[0] ?? '') : '';

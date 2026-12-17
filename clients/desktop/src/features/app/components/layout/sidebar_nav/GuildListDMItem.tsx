@@ -70,12 +70,12 @@ const ACTIVE_CALL_DESCRIPTOR = msg({
 
 export function resolveDMListItemUnreadState(channelId: string): ChannelUnreadState {
 	return getChannelUnreadState({
-		hasUnread: ReadStates.hasUnread(channelId),
-		unreadCount: ReadStates.getUnreadCount(channelId),
-		mentionCount: ReadStates.getMentionCount(channelId),
+		hasUnread: ReadStates.hasVisibleUnread(channelId),
+		unreadCount: ReadStates.getVisibleUnreadCount(channelId),
+		mentionCount: ReadStates.getVisibleMentionCount(channelId),
 		isMuted: UserGuildSettings.isChannelDirectlyMuted(null, channelId),
 		showFadedUnreadOnMutedChannels: Accessibility.showFadedUnreadOnMutedChannels,
-		unreadBadgesLevel: null,
+		unreadBadgesLevel: UserGuildSettings.getChannelUnreadBadgesLevel(null, channelId),
 	});
 }
 
@@ -126,7 +126,7 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 	const [isFocused, setIsFocused] = useState(false);
 	const {keyboardModeEnabled} = KeyboardMode;
 	const isMuted = UserGuildSettings.isChannelDirectlyMuted(null, channel.id);
-	const mentionCount = ReadStates.getMentionCount(channel.id);
+	const mentionCount = ReadStates.getVisibleMentionCount(channel.id);
 	const unreadState = resolveDMListItemUnreadState(channel.id);
 	const directMessageName = recipient ? NicknameUtils.getNickname(recipient, null, channel.id) : null;
 	const computedDisplayName = ChannelUtils.getDMDisplayName(channel);

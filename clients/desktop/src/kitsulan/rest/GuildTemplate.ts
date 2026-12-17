@@ -30,7 +30,7 @@ export function guildTemplate(value: unknown) {
 	const parsed = v.safeParse(TemplateSchema, value);
 	if (!parsed.success) return null;
 	const t = parsed.output;
-	if ((t.verification_level ?? 0) > 4 || (t.default_message_notifications ?? 0) > 1) return null;
+	if ((t.verification_level ?? 0) > 4 || (t.default_message_notifications ?? 0) > 2) return null;
 
 	const roles = [];
 	const roleNumbers = new Map<string, number>();
@@ -115,7 +115,7 @@ export function guildTemplate(value: unknown) {
 		afkTimeoutS: t.afk_timeout,
 		suppressJoinNotices: Boolean((t.system_channel_flags ?? 0) & SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS),
 		verificationLevel: levels[Math.min(t.verification_level ?? 0, 3)],
-		defaultNotificationLevel: t.default_message_notifications === 1 ? NotificationLevel.MENTIONS : NotificationLevel.ALL,
+		defaultNotificationLevel: [NotificationLevel.ALL, NotificationLevel.MENTIONS, NotificationLevel.NONE][t.default_message_notifications ?? 0],
 		explicitContentFilter: t.explicit_content_filter,
 	};
 }

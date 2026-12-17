@@ -261,6 +261,7 @@ export function toggleAllCategoriesCollapsed(guildId: string | null, categoryIds
 			muted: currentOverride?.muted ?? false,
 			mute_config: currentOverride?.mute_config ?? null,
 			unread_badges: currentOverride?.unread_badges ?? null,
+			flags: currentOverride?.flags ?? 0,
 		};
 	}
 	scheduleUpdate(guildId, {

@@ -68,9 +68,9 @@ const VERIFICATION_LEVELS: Readonly<Record<string, number>> = {
 	high: GuildVerificationLevel.HIGH,
 };
 
-/** Уведомления по умолчанию: у Fluxer два уровня — как в переводе сообщества (`Guild.ts`). */
 const notificationLevel: Translate = (value) =>
-	value === 'mentions' || value === 'none' ? MessageNotifications.ONLY_MENTIONS : MessageNotifications.ALL_MESSAGES;
+	value === 'none' ? MessageNotifications.NO_MESSAGES :
+		value === 'mentions' ? MessageNotifications.ONLY_MENTIONS : MessageNotifications.ALL_MESSAGES;
 
 /** Поле ядра → ключ Fluxer и перевод значения; без записи — как есть. */
 const KEYS: Readonly<Record<string, readonly [string, Translate?]>> = {

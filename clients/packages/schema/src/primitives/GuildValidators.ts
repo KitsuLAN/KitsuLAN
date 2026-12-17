@@ -54,6 +54,7 @@ export const DefaultMessageNotificationsSchema = createInt32EnumType(
 	[
 		[MessageNotifications.ALL_MESSAGES, 'ALL_MESSAGES', 'Notify on all messages'],
 		[MessageNotifications.ONLY_MENTIONS, 'ONLY_MENTIONS', 'Notify only on mentions'],
+		[MessageNotifications.NO_MESSAGES, 'NO_MESSAGES', 'Disable notifications by default'],
 	],
 	'Default notification level for new members',
 	'DefaultMessageNotifications',

@@ -16,7 +16,7 @@ import {
 import type {MessageInitShape} from '@bufbuild/protobuf';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {FAVORITES_GUILD_ID, ME} from '@fluxer/constants/src/AppConstants';
-import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
+import {ChannelOverrideFlags} from '@fluxer/constants/src/ThreadConstants';
 import {
 	NotificationLevel,
 	type NotificationSettings,
@@ -34,7 +34,8 @@ interface RowValues {
 	mutedUntilMs: bigint;
 	suppressEveryone: boolean;
 	suppressRoles: boolean;
-	hideUnreadBadge: boolean;
+	hideNewPosts: boolean;
+	unreadBadges: NotificationLevel;
 	hideMutedChannels: boolean;
 	collapsed: boolean;
 }
@@ -45,7 +46,8 @@ const DEFAULT_VALUES: RowValues = {
 	mutedUntilMs: 0n,
 	suppressEveryone: false,
 	suppressRoles: false,
-	hideUnreadBadge: false,
+	hideNewPosts: false,
+	unreadBadges: NotificationLevel.UNSPECIFIED,
 	hideMutedChannels: false,
 	collapsed: false,
 };
@@ -59,7 +61,8 @@ const valuesOf = (row: NotificationSettings | undefined): RowValues =>
 				mutedUntilMs: row.mutedUntilMs,
 				suppressEveryone: row.suppressEveryone,
 				suppressRoles: row.suppressRoles,
-				hideUnreadBadge: row.hideUnreadBadge,
+				hideNewPosts: row.hideNewPosts ?? false,
+				unreadBadges: row.unreadBadges ?? (row.hideUnreadBadge ? NotificationLevel.MENTIONS : NotificationLevel.UNSPECIFIED),
 				hideMutedChannels: row.hideMutedChannels,
 				collapsed: row.collapsed,
 			};
@@ -108,22 +111,15 @@ function mutedUntil(value: unknown, field: string): bigint {
 	return BigInt(ms);
 }
 
-/**
- * Значок непрочитанного: у ядра — «только упоминания» (`hide_unread_badge`) или как обычно. «Без
- * значка совсем» и значок у отдельного канала ядро не хранит.
- */
-function hideUnreadBadge(value: unknown): boolean | null {
-	if (value === null || value === undefined || value === MessageNotifications.INHERIT) return false;
-	if (value === MessageNotifications.ALL_MESSAGES) return false;
-	if (value === MessageNotifications.ONLY_MENTIONS) return true;
-	return null;
+function badgeLevel(value: unknown): NotificationLevel {
+	return value == null ? NotificationLevel.UNSPECIFIED : level(value, 'unread_badges');
 }
 
 const notSupported = (request: BridgeRequest, what: string) =>
 	fluxerError(request.method, request.path, 501, APIErrorCodes.NOT_IMPLEMENTED, `У KitsuLAN этого нет: ${what}`);
 
 /** Строка гильдии из полей запроса поверх известной сессии. */
-function guildValues(request: BridgeRequest, body: Body, known: RowValues): RowValues {
+function guildValues(body: Body, known: RowValues): RowValues {
 	const next = {...known};
 	if ('message_notifications' in body) next.level = level(body.message_notifications, 'message_notifications');
 	if ('muted' in body) next.muted = flag(body.muted, 'muted');
@@ -131,11 +127,7 @@ function guildValues(request: BridgeRequest, body: Body, known: RowValues): RowV
 	if ('suppress_everyone' in body) next.suppressEveryone = flag(body.suppress_everyone, 'suppress_everyone');
 	if ('suppress_roles' in body) next.suppressRoles = flag(body.suppress_roles, 'suppress_roles');
 	if ('hide_muted_channels' in body) next.hideMutedChannels = flag(body.hide_muted_channels, 'hide_muted_channels');
-	if ('unread_badges' in body) {
-		const hide = hideUnreadBadge(body.unread_badges);
-		if (hide === null) throw notSupported(request, 'значок непрочитанного «никогда»');
-		next.hideUnreadBadge = hide;
-	}
+	if ('unread_badges' in body) next.unreadBadges = badgeLevel(body.unread_badges);
 	return next;
 }
 
@@ -151,7 +143,7 @@ function overridesOf(value: unknown): Map<string, Record<string, unknown>> {
 	return result;
 }
 
-function channelValues(request: BridgeRequest, override: Record<string, unknown>, known: RowValues): RowValues {
+function channelValues(override: Record<string, unknown>, known: RowValues): RowValues {
 	const next = {...known};
 	if ('message_notifications' in override) {
 		next.level = level(override.message_notifications, 'channel_overrides.message_notifications');
@@ -161,9 +153,11 @@ function channelValues(request: BridgeRequest, override: Record<string, unknown>
 		next.mutedUntilMs = mutedUntil(override.mute_config, 'channel_overrides.mute_config');
 	}
 	if ('collapsed' in override) next.collapsed = flag(override.collapsed, 'channel_overrides.collapsed');
-	if (override.unread_badges !== null && override.unread_badges !== undefined) {
-		throw notSupported(request, 'значок непрочитанного у отдельного канала');
+	if ('flags' in override) {
+		if (typeof override.flags !== 'number' || !Number.isInteger(override.flags)) throw new BadField('channel_overrides.flags');
+		next.hideNewPosts = (override.flags & ChannelOverrideFlags.NEW_FORUM_THREADS_OFF) !== 0;
 	}
+	if ('unread_badges' in override) next.unreadBadges = badgeLevel(override.unread_badges);
 	return next;
 }
 
@@ -184,24 +178,33 @@ function changesOf(request: BridgeRequest, gateway: BridgeGateway, guildId: bigi
 	if (guildKeys.length > 0) {
 		// Строки «все личные каналы» у ядра нет: уведомления — у каждого канала (Р52).
 		if (guildId === 0n) throw notSupported(request, 'настройки всех личных каналов сразу');
-		targets.set(0n, guildValues(request, body, valuesOf(rows.get(0n))));
+		targets.set(0n, guildValues(body, valuesOf(rows.get(0n))));
 	}
 	if ('channel_overrides' in body) {
 		const overrides = overridesOf(body.channel_overrides);
 		for (const [channelIdText, override] of overrides) {
 			const channelId = snowflake(channelIdText);
 			if (gateway.guildOf(channelId) !== guildId) continue;
-			targets.set(channelId, channelValues(request, override, valuesOf(rows.get(channelId))));
+			targets.set(channelId, channelValues(override, valuesOf(rows.get(channelId))));
 		}
 		for (const channelId of rows.keys()) {
-			if (channelId !== 0n && !targets.has(channelId)) targets.set(channelId, {...DEFAULT_VALUES});
+			// Закрытые ЛС и временно недоступные каналы сохраняют свои настройки.
+			if (channelId !== 0n && !targets.has(channelId) && gateway.guildOf(channelId) === guildId) {
+				targets.set(channelId, {...DEFAULT_VALUES});
+			}
 		}
 	}
 	const issuedAtMs = BigInt(Date.now());
 	const changes: Array<Change> = [];
 	for (const [channelId, values] of targets) {
 		if (sameValues(values, valuesOf(rows.get(channelId)))) continue;
-		changes.push({guildId, channelId, issuedAtMs, ...values});
+		changes.push({
+			guildId,
+			channelId,
+			issuedAtMs,
+			...values,
+			hideUnreadBadge: channelId === 0n && values.unreadBadges === NotificationLevel.MENTIONS,
+		});
 	}
 	return changes;
 }

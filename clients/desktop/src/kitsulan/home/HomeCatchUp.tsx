@@ -72,13 +72,13 @@ function unreadInCommunities(): Array<Row> {
 	for (const guild of Guilds.getGuilds()) {
 		for (const channel of Channels.getGuildChannels(guild.id)) {
 			if (channel.type !== ChannelTypes.GUILD_TEXT) continue;
-			const mentions = ReadStates.getMentionCount(channel.id);
-			const fresh = ReadStates.hasUnread(channel.id);
+			const mentions = ReadStates.getVisibleMentionCount(channel.id);
+			const fresh = ReadStates.hasVisibleUnread(channel.id);
 			const muted =
 				UserGuildSettings.isGuildOrChannelMuted(guild.id, channel.id) ||
 				UserGuildSettings.isParentCategoryMuted(guild.id, channel.id);
 			if (mentions === 0 && (!fresh || muted)) continue;
-			rows.push({channel, place: guild.name, mentions, fresh, unread: ReadStates.getUnreadCount(channel.id)});
+			rows.push({channel, place: guild.name, mentions, fresh, unread: ReadStates.getVisibleUnreadCount(channel.id)});
 		}
 	}
 	return rows.sort((a, b) => b.mentions - a.mentions || byFreshness(a, b)).slice(0, LIMIT);

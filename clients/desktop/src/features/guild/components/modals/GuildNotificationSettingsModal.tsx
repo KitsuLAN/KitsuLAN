@@ -9,7 +9,10 @@ import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
 import styles from '@app/features/guild/components/modals/GuildNotificationSettingsModal.module.css';
 import Guilds from '@app/features/guild/state/Guilds';
 import {
+	COMMUNITY_DEFAULT_DESCRIPTOR,
+	NEVER_DESCRIPTOR,
 	COMMUNITY_NOTIFICATION_SETTINGS_DESCRIPTOR,
+	DEFAULT_UNREAD_BADGES_OPTION_DESCRIPTOR,
 	NOTIFICATION_LEVEL_ALL_MESSAGES_DESCRIPTOR,
 	NOTIFICATION_LEVEL_NOTHING_DESCRIPTOR,
 	NOTIFICATION_LEVEL_ONLY_MENTIONS_DESCRIPTOR,
@@ -36,11 +39,6 @@ import {FolderIcon, XIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 
-const DEFAULT_UNREAD_BADGES_OPTION_DESCRIPTOR = msg({
-	message: 'Default',
-	comment:
-		'Unread badges option in the community notification settings modal. Means inherit from the community notification level. Short standalone label.',
-});
 const INHERIT_FROM_ACCOUNT_OPTION_DESCRIPTOR = msg({
 	message: 'Inherit from account',
 	comment:
@@ -203,6 +201,7 @@ export const GuildNotificationSettingsModal = observer(({guildId}: {guildId: str
 		isDisabled: false,
 	}));
 	const notificationOptions: Array<RadioOption<number>> = [
+		{value: MessageNotifications.INHERIT, name: i18n._(COMMUNITY_DEFAULT_DESCRIPTOR)},
 		{
 			value: MessageNotifications.ALL_MESSAGES,
 			name: i18n._(NOTIFICATION_LEVEL_ALL_MESSAGES_DESCRIPTOR),
@@ -231,10 +230,10 @@ export const GuildNotificationSettingsModal = observer(({guildId}: {guildId: str
 		},
 		{
 			value: MessageNotifications.NO_MESSAGES,
-			name: i18n._(NOTIFICATION_LEVEL_NOTHING_DESCRIPTOR),
+			name: i18n._(NEVER_DESCRIPTOR),
 		},
 	];
-	const guildNotificationLevel = UserGuildSettings.getGuildMessageNotifications(guildId);
+	const guildNotificationLevel = settings.message_notifications;
 	const guildUnreadBadgesValue = settings.unread_badges == null ? MessageNotifications.INHERIT : settings.unread_badges;
 	const showUnreadBadgeCustomization = AdvancedSettings.unreadBadgeCustomizationEnabled;
 	const currentMember = GuildMembers.getMember(guildId, Authentication.currentUserId);
@@ -279,8 +278,9 @@ export const GuildNotificationSettingsModal = observer(({guildId}: {guildId: str
 		UserGuildSettingsCommands.updateChannelOverride(guildId, channelId, null);
 	};
 	const handleOverrideNotificationChange = (channelId: string, level: number) => {
+		const current = UserGuildSettings.getChannelNotificationLevel(guildId, channelId);
 		UserGuildSettingsCommands.updateChannelOverride(guildId, channelId, {
-			message_notifications: level,
+			message_notifications: level === current ? MessageNotifications.INHERIT : level,
 		});
 	};
 	const handleOverrideMuteChange = (channelId: string, muted: boolean) => {
@@ -486,7 +486,12 @@ export const GuildNotificationSettingsModal = observer(({guildId}: {guildId: str
 									const isMentions = notifLevel === MessageNotifications.ONLY_MENTIONS;
 									const isNothing = notifLevel === MessageNotifications.NO_MESSAGES;
 									const isInherit = notifLevel === MessageNotifications.INHERIT;
-									const resolvedLevel = isInherit ? guildNotificationLevel : notifLevel;
+									const resolvedLevel = UserGuildSettings.resolveEffectiveMessageNotifications({
+										id: channelId,
+										guildId,
+										parentId: channel.parentId ?? undefined,
+										type: channel.type,
+									});
 									return (
 										<div
 											key={channelId}

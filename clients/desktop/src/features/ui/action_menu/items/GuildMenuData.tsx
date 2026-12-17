@@ -26,6 +26,7 @@ import {
 	COPY_COMMUNITY_ID_DESCRIPTOR,
 	CREATE_CATEGORY_DESCRIPTOR,
 	CREATE_CHANNEL_DESCRIPTOR,
+	DEFAULT_UNREAD_BADGES_OPTION_DESCRIPTOR,
 	HIDE_MUTED_CHANNELS_DESCRIPTOR,
 	LEAVE_COMMUNITY_DESCRIPTOR,
 	MARK_AS_READ_DESCRIPTOR,
@@ -60,6 +61,7 @@ import {
 	ReportMessageIcon,
 	SettingsIcon,
 } from '@app/features/ui/action_menu/ContextMenuIcons';
+import {unreadBadgesSubmenu} from '@app/features/ui/action_menu/items/UnreadBadgesMenuData';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
@@ -67,6 +69,7 @@ import type {
 	MenuCheckboxType,
 	MenuGroupType,
 	MenuItemType,
+	MenuSheetItem,
 	MenuSubmenuItemType,
 } from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuildSettingsCommands';
@@ -74,6 +77,7 @@ import {
 	GUILD_SETTINGS_LABEL_DESCRIPTOR,
 	getGuildSettingsTabs,
 } from '@app/features/user/components/settings_utils/GuildSettingsConstants';
+import AdvancedSettings from '@app/features/user/state/AdvancedSettings';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
@@ -83,6 +87,7 @@ import {heirMenuItem} from '@app/kitsulan/guild/HeirMenu';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {ContentWarningLevel} from '@fluxer/constants/src/GuildConstants';
+import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {useMemo} from 'react';
@@ -139,6 +144,8 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 	const settings = UserGuildSettings.getSettingsForScope(guild.id);
 	const hideMutedChannels = settings?.hide_muted_channels ?? false;
 	const isMuted = settings?.muted ?? false;
+	const unreadBadgeCustomizationEnabled = AdvancedSettings.unreadBadgeCustomizationEnabled;
+	const unreadBadgesLevel = settings?.unread_badges ?? MessageNotifications.INHERIT;
 	const muteConfig = settings?.mute_config;
 	const mutedText = getMutedText(isMuted, muteConfig);
 	const hasCurrentGuildMatureContentGate =
@@ -388,7 +395,7 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 		if (quickActions.length > 0) {
 			menuGroups.push({items: quickActions});
 		}
-		const settingsItems: Array<MenuItemType> = [
+		const settingsItems: Array<MenuSheetItem> = [
 			{
 				icon: (
 					<NotificationSettingsIcon
@@ -400,6 +407,13 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 				onClick: handlers.handleNotificationSettings,
 			},
 		];
+		if (unreadBadgeCustomizationEnabled) {
+			settingsItems.push(
+				unreadBadgesSubmenu(i18n, unreadBadgesLevel, i18n._(DEFAULT_UNREAD_BADGES_OPTION_DESCRIPTOR), (level) =>
+					UserGuildSettingsCommands.updateUnreadBadgesLevel(guild.id, level, undefined, {persistImmediately: true}),
+				),
+			);
+		}
 		if (KitsulanCapabilities.dmPrivacy && !directMessagesDisabled) {
 			settingsItems.push({
 				icon: (
@@ -500,6 +514,8 @@ export function useGuildMenuData(guild: Guild, options: UseGuildMenuDataOptions)
 		guild.visiting,
 		isMuted,
 		hideMutedChannels,
+		unreadBadgeCustomizationEnabled,
+		unreadBadgesLevel,
 		hasCurrentGuildMatureContentGate,
 		isOwner,
 		developerMode,

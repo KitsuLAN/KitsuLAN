@@ -49,6 +49,9 @@ defmodule KitsulanWeb.Rpc.SettingsService do
     attrs = %{
       guild_id: r.guild_id,
       channel_id: r.channel_id,
+      hide_new_posts: r.hide_new_posts,
+      unread_badges:
+        if(is_nil(r.unread_badges), do: :legacy, else: Proto.notification_level(r.unread_badges)),
       level: Proto.notification_level(r.level),
       muted: r.muted,
       muted_until_ms: r.muted_until_ms,

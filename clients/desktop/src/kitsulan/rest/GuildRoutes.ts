@@ -186,10 +186,11 @@ function passwordError(request: BridgeRequest, error: unknown): unknown {
 	return field === 'password' ? invalidField(request, 'password', 'Неверный пароль') : error;
 }
 
-/** Умолчание уведомлений Fluxer → ядра: у Fluxer только «всё» и «упоминания». */
+/** Уровень по умолчанию для участников без собственной настройки. */
 function defaultLevel(request: BridgeRequest, value: unknown): NotificationLevel {
 	if (value === MessageNotifications.ALL_MESSAGES) return NotificationLevel.ALL;
 	if (value === MessageNotifications.ONLY_MENTIONS) return NotificationLevel.MENTIONS;
+	if (value === MessageNotifications.NO_MESSAGES) return NotificationLevel.NONE;
 	throw invalidField(request, 'default_message_notifications');
 }
 

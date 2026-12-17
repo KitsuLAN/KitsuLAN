@@ -143,6 +143,7 @@ defmodule Kitsulan.Push.Delivery do
     thread = if j.guild, do: Repo.get(Thread, j.channel)
     membership = if thread, do: Repo.get_by(Member, thread_id: j.channel, user_id: j.uid)
     channel = if j.guild, do: Repo.get(Channel, if(thread, do: thread.parent_id, else: j.channel))
+    guild = if channel, do: Repo.get!(Guild, j.guild)
     ids = Enum.reject([j.channel, channel && channel.id, channel && channel.parent_id], &is_nil/1)
     q = from n in NotificationSetting, where: n.user_id == ^j.uid
 
@@ -158,19 +159,38 @@ defmodule Kitsulan.Push.Delivery do
       j.guild && !channel ->
         :skip
 
-      membership && (membership.notify == :none or muted?(membership)) ->
+      membership && muted?(membership) ->
         :skip
 
-      Enum.any?(Repo.all(q), &(&1.level == :none or muted?(&1))) ->
+      suppressed?(Repo.all(q), ids, guild, membership) ->
         :skip
 
       is_nil(channel) ->
         {:ok, true}
 
       true ->
-        guild = Repo.get!(Guild, j.guild)
         {:ok, not (Mature.adult?(guild, channel) or Mature.warned?(guild, channel))}
     end
+  end
+
+  # Заглушение на любом уровне отключает доставку. Уровень уведомлений
+  # наследуется от ближайшей явной настройки. Задания уже отобраны по упоминаниям и ЛС.
+  defp suppressed?(rows, ids, guild, membership) do
+    levels = Map.new(rows, &{&1.channel_id, &1.level})
+
+    levels =
+      if membership, do: Map.put(levels, membership.thread_id, membership.notify), else: levels
+
+    level =
+      Enum.find_value(ids ++ [nil], fn id ->
+        case levels[id] do
+          value when value in [nil, :inherit] -> nil
+          explicit -> explicit
+        end
+      end)
+
+    Enum.any?(rows, &muted?/1) or level == :none or
+      (is_nil(level) and not is_nil(guild) and guild.default_notification_level == :none)
   end
 
   defp payload(msg, preview) do

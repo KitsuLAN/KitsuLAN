@@ -243,8 +243,8 @@ export const ChannelItem = observer(
 		const draggingChannel = activeDragItem?.type === DragItemType.CHANNEL ? activeDragItem : null;
 		const isVoiceDragActive = draggingChannel != null && isGuildVoiceLikeChannelType(draggingChannel.channelType);
 		const shouldDimForVoiceDrag = Boolean(isVoiceDragActive && channelIsText && channel.parentId !== null);
-		const unreadCount = ReadStates.getUnreadCount(channel.id);
-		const hasUnread = channel.isThreadOnly() ? hasForumUnread(channel) : ReadStates.hasUnread(channel.id);
+		const unreadCount = ReadStates.getVisibleUnreadCount(channel.id);
+		const hasUnread = channel.isThreadOnly() ? hasForumUnread(channel) : ReadStates.hasVisibleUnread(channel.id);
 		const connectedVoiceGuildId = channelIsVoice ? VoiceRuntime.guildId : null;
 		const connectedVoiceChannelId = channelIsVoice ? VoiceRuntime.channelId : null;
 		const canManageChannels = Permission.can(Permissions.MANAGE_CHANNELS, channel);
@@ -252,8 +252,8 @@ export const ChannelItem = observer(
 		const canEditChannel = canManageChannels || canUpdateRtcRegion;
 		const canInvite = InviteUtils.canInviteToChannel(channel.id, channel.guildId);
 		const mobileLayout = MobileLayout;
-		const isMuted = UserGuildSettings.isGuildOrChannelMuted(guild.id, channel.id);
-		const isChannelDirectlyMuted = UserGuildSettings.isChannelDirectlyMuted(guild.id, channel.id);
+		const isMuted = UserGuildSettings.isMutedAtAnyLevel(guild.id, channel.id);
+		const isCategoryOrChannelMuted = UserGuildSettings.isCategoryOrChannelMuted(guild.id, channel.id);
 		const currentUserCount =
 			channelType === ChannelTypes.GUILD_VOICE && channel.userLimit != null && channel.userLimit > 0
 				? Object.keys(VoiceRuntime.getAllVoiceStatesInChannel(guild.id, channel.id)).length
@@ -272,7 +272,7 @@ export const ChannelItem = observer(
 			channelIsVoice && connectedVoiceGuildId === guild.id && connectedVoiceChannelId === channel.id;
 		const channelIsE2EEEncrypted = isVoiceSelected && computeChannelE2EEStatus(guild.id, channel.id) === 'encrypted';
 		const isSelected = isVoiceSelected || (isSelectedByPath && !isOnMembersRoute);
-		const mentionCount = ReadStates.getMentionCount(channel.id);
+		const mentionCount = ReadStates.getVisibleMentionCount(channel.id);
 		const unreadBadgesLevel = UserGuildSettings.resolvedUnreadBadgesLevel({
 			id: channel.id,
 			guildId: channel.guildId ?? undefined,
@@ -283,7 +283,7 @@ export const ChannelItem = observer(
 			hasUnread,
 			unreadCount,
 			mentionCount,
-			isMuted: isChannelDirectlyMuted,
+			isMuted: isCategoryOrChannelMuted,
 			showFadedUnreadOnMutedChannels: Accessibility.showFadedUnreadOnMutedChannels,
 			unreadBadgesLevel,
 		});
@@ -569,7 +569,7 @@ export const ChannelItem = observer(
 			contextMenuOpen && channelIsCategory && styles.channelItemCategoryContextMenu,
 			isDragging && styles.channelItemDragging,
 			shouldDimForVoiceDrag && !isSelected && styles.channelItemDimmed,
-			isChannelDirectlyMuted && styles.channelItemMutedState,
+			isCategoryOrChannelMuted && styles.channelItemMutedState,
 			contextMenuOpen && styles.contextMenuOpen,
 			revealActionButtons && styles.keyboardFocus,
 			channelIsVoice && styles.channelItemVoice,

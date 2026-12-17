@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {NEVER_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {
 	GUILD_AFK_CHANNEL_CHANGED_ROW,
 	GUILD_AFK_CHANNEL_REMOVED_ROW,
@@ -162,6 +163,7 @@ const SPLASH_CARD_ALIGNMENT_LABELS: ReadonlyMap<number, MessageDescriptor> = new
 	[GuildSplashCardAlignment.RIGHT, RIGHT_ALIGNED_LABEL],
 ]);
 const DEFAULT_NOTIFICATIONS_LABELS: ReadonlyMap<number, MessageDescriptor> = new Map([
+	[MessageNotifications.NO_MESSAGES, NEVER_DESCRIPTOR],
 	[MessageNotifications.ALL_MESSAGES, DEFAULT_NOTIFICATIONS_ALL_MESSAGES_LABEL],
 	[MessageNotifications.ONLY_MENTIONS, DEFAULT_NOTIFICATIONS_MENTIONS_ONLY_LABEL],
 ]);

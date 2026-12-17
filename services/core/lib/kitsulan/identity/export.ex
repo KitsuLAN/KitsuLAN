@@ -94,7 +94,7 @@ defmodule Kitsulan.Identity.Export do
           select:
             map(
               n,
-              ~w(guild_id channel_id level muted muted_until suppress_everyone suppress_roles hide_unread_badge hide_muted_channels collapsed)a
+              ~w(guild_id channel_id level muted muted_until suppress_everyone suppress_roles hide_new_posts unread_badges hide_unread_badge hide_muted_channels collapsed)a
             )
       )
 

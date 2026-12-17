@@ -42,6 +42,7 @@ import {
 	SOMETHING_WENT_WRONG_DESCRIPTOR,
 	UNPINNED_DM_DESCRIPTOR,
 	VIEW_PROFILE_DESCRIPTOR,
+	DEFAULT_UNREAD_BADGES_OPTION_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as InviteCommands from '@app/features/invite/commands/InviteCommands';
 import * as InviteUtils from '@app/features/invite/utils/InviteUtils';
@@ -111,6 +112,10 @@ import type {
 } from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import type {User} from '@app/features/user/models/User';
+import {unreadBadgesSubmenu} from '@app/features/ui/action_menu/items/UnreadBadgesMenuData';
+import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuildSettingsCommands';
+import AdvancedSettings from '@app/features/user/state/AdvancedSettings';
+import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import Users from '@app/features/user/state/Users';
 import {canPerform} from '@app/features/user/utils/AccountGates';
@@ -177,6 +182,8 @@ export function useDMMenuData(
 	const currentUserId = Authentication.currentUserId;
 	const isOwner = isGroupDM && channel.ownerId === currentUserId;
 	const channelOverride = UserGuildSettings.getChannelOverride(null, channel.id);
+	const showBadges = AdvancedSettings.unreadBadgeCustomizationEnabled && channel.type === ChannelTypes.DM;
+	const badgeLevel = channelOverride?.unread_badges ?? MessageNotifications.INHERIT;
 	const isMuted = channelOverride?.muted ?? false;
 	const muteConfig = channelOverride?.mute_config;
 	const mutedText = getMutedText(isMuted, muteConfig);
@@ -495,6 +502,13 @@ export function useDMMenuData(
 			}
 			menuGroups.push({items: recipientItems});
 		}
+		if (showBadges) {
+			menuGroups.push({
+				items: [unreadBadgesSubmenu(i18n, badgeLevel, i18n._(DEFAULT_UNREAD_BADGES_OPTION_DESCRIPTOR), (level) =>
+					UserGuildSettingsCommands.updateUnreadBadgesLevel(null, level, channel.id, {persistImmediately: true}),
+				)],
+			});
+		}
 		if (onOpenMuteSheet) {
 			menuGroups.push({
 				items: [
@@ -667,6 +681,8 @@ export function useDMMenuData(
 		isRecipientBot,
 		hasActiveDirectCall,
 		relationshipType,
+		showBadges,
+		badgeLevel,
 		isMuted,
 		mutedText,
 		onOpenMuteSheet,

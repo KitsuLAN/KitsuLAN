@@ -302,8 +302,8 @@ export function getQuickSwitcherResultAccessibilityMetadata(
 		return getOtherAccountResultAccessibilityMetadata(result, i18n);
 	}
 	const channelId = getChannelId(result);
-	const unreadCount = channelId ? ReadStates.getUnreadCount(channelId) : 0;
-	const mentionCount = channelId ? ReadStates.getMentionCount(channelId) : 0;
+	const unreadCount = channelId ? ReadStates.getVisibleUnreadCount(channelId) : 0;
+	const mentionCount = channelId ? ReadStates.getVisibleMentionCount(channelId) : 0;
 	const isUser = result.type === QuickSwitcherResultTypes.USER;
 	let subtext = result.subtitle ?? null;
 	let guildName: string | null = null;

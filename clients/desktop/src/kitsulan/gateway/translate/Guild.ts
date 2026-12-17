@@ -140,12 +140,12 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 			GuildFeatures.VANITY_URL,
 			...bitrateFeatures(),
 		],
-		// У Fluxer умолчание гильдии — только «всё» или «упоминания»; «ничего» — ближе ко второму.
 		default_message_notifications:
-			guild.defaultNotificationLevel === NotificationLevel.MENTIONS ||
 			guild.defaultNotificationLevel === NotificationLevel.NONE
-				? MessageNotifications.ONLY_MENTIONS
-				: MessageNotifications.ALL_MESSAGES,
+				? MessageNotifications.NO_MESSAGES
+				: guild.defaultNotificationLevel === NotificationLevel.MENTIONS
+					? MessageNotifications.ONLY_MENTIONS
+					: MessageNotifications.ALL_MESSAGES,
 		// Пауза инвайтов (Р44) — выключенные инвайты Fluxer.
 		disabled_operations: guild.invitesPaused ? GuildOperations.INSTANT_INVITES : 0,
 	};

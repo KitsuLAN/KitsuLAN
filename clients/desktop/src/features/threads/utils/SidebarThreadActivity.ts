@@ -12,17 +12,17 @@ export interface SidebarThreadActivity {
 }
 
 export function isSidebarThreadUnread(thread: Channel): boolean {
-	return ThreadMemberships.isMember(thread.id) && !isThreadMutedInSidebar(thread) && ReadStates.hasUnread(thread.id);
+	return ThreadMemberships.isMember(thread.id) && !isThreadMutedInSidebar(thread) && ReadStates.hasVisibleUnread(thread.id);
 }
 
 export function hasSidebarThreadActivity(thread: Channel): boolean {
-	return ReadStates.getMentionCount(thread.id) > 0 || isSidebarThreadUnread(thread);
+	return ReadStates.getVisibleMentionCount(thread.id) > 0 || isSidebarThreadUnread(thread);
 }
 
 export function getSidebarThreadActivity(parentId: string): SidebarThreadActivity {
 	let hasActivity = false;
 	for (const thread of ChannelThreads.getSidebarThreads(parentId, null)) {
-		if (ReadStates.getMentionCount(thread.id) > 0) return {hasActivity: true, hasMentions: true};
+		if (ReadStates.getVisibleMentionCount(thread.id) > 0) return {hasActivity: true, hasMentions: true};
 		if (isSidebarThreadUnread(thread)) hasActivity = true;
 	}
 	return {hasActivity, hasMentions: false};

@@ -656,6 +656,7 @@ function getDMScrollIndicatorSeverity(channelId: string): ScrollIndicatorSeverit
 		hasUnread: ReadStates.hasUnreadPrivateChannel(channelId),
 		unreadCount: ReadStates.getPrivateChannelUnreadCount(channelId),
 		mentionCount,
+		unreadBadgesLevel: UserGuildSettings.getChannelUnreadBadgesLevel(null, channelId),
 		isMuted: UserGuildSettings.isChannelDirectlyMuted(null, channelId),
 		showFadedUnreadOnMutedChannels: Accessibility.showFadedUnreadOnMutedChannels,
 	});
@@ -1264,7 +1265,7 @@ const GuildList = observer(() => {
 	const unavailableCount = GuildAvailability.totalUnavailableGuilds;
 	const privateReadStateVersion = ReadStates.privateChannelVersion;
 	const dmChannels = Channels.dmChannels;
-	const unreadDMChannels = useMemo(() => getUnreadDMChannels(dmChannels), [dmChannels, privateReadStateVersion]);
+	const unreadDMChannels = useMemo(() => getUnreadDMChannels(dmChannels), [dmChannels, privateReadStateVersion, UserGuildSettings.badgeSettingsVersion]);
 	const unreadDMChannelIdSet = useMemo(() => {
 		const ids = new Set<string>();
 		for (let index = 0; index < unreadDMChannels.length; index++) {
