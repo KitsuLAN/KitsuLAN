@@ -58,6 +58,85 @@ defmodule KitsulanWeb.DirectTest do
     call(conn, "kitsulan.direct.v1.DirectService", "SetDirectPin", request, token: token)
   end
 
+  defp close_dm(conn, token, id) do
+    request = %D.CloseDirectChannelRequest{channel_id: id}
+    call(conn, "kitsulan.direct.v1.DirectService", "CloseDirectChannel", request, token: token)
+  end
+
+  test "закрытие снимает только своё закрепление на всех устройствах, возвращается та же история",
+       %{conn: conn} = ctx do
+    {:ok, %{channel: %{channel_id: id}}} = open(conn, ctx.owner, ctx.user_id)
+    assert {:ok, _} = dm(conn, ctx.owner, id, "первое")
+    assert {:ok, _} = pin(conn, ctx.owner, id, true)
+    assert {:ok, _} = pin(conn, ctx.user, id, true)
+    {desk, ready, _} = sync(ctx.port, ctx.owner)
+    {phone, _, _} = sync(ctx.port, ctx.owner)
+    {peer, _, _} = sync(ctx.port, ctx.user)
+    assert {:error, "not_found", _, _} = close_dm(conn, stranger(conn, ctx).session.token, id)
+    assert {:error, "not_found", _, _} = close_dm(conn, ctx.owner, ctx.owner_id)
+    assert {:ok, _} = close_dm(conn, ctx.owner, id)
+
+    for client <- [desk, phone] do
+      {client, _, %{channel_ids: []}} = event(client, :direct_pins_updated)
+      assert {_, _, %{channel_id: ^id}} = event(client, :direct_channel_closed)
+    end
+
+    assert {_, nil, :timeout} = event(peer, :direct_channel_closed, 200)
+    assert {_, [^id]} = Kitsulan.Account.head(ctx.user_id)
+    assert {:ok, _} = close_dm(conn, ctx.owner, id)
+    assert {:error, "not_found", _, _} = pin(conn, ctx.owner, id, true)
+    assert Kitsulan.Account.head(ctx.owner_id) == {ready.account_version + 1, []}
+
+    {_, delta, _} =
+      sync(ctx.port, ctx.owner, :PRESENCE_STATUS_UNSPECIFIED, %{
+        account_version: ready.account_version
+      })
+
+    refute Enum.any?(delta.channel_states, &(&1.channel_id == id))
+    assert {:ok, %{channel: %{channel_id: ^id}}} = open(conn, ctx.owner, ctx.user_id)
+
+    assert {:ok, %{messages: [%{content: "первое"}]}} =
+             call(conn, @messages, "GetHistory", %M.GetHistoryRequest{channel_id: id},
+               token: ctx.owner
+             )
+
+    assert {_, []} = Kitsulan.Account.head(ctx.owner_id)
+  end
+
+  test "новое сообщение возвращает закрытый диалог обоим до доставки", %{conn: conn} = ctx do
+    {:ok, %{channel: %{channel_id: id}}} = open(conn, ctx.owner, ctx.user_id)
+    assert {:ok, _} = dm(conn, ctx.owner, id, "первое")
+    for token <- [ctx.owner, ctx.user], do: assert({:ok, _} = close_dm(conn, token, id))
+
+    clients =
+      for token <- [ctx.owner, ctx.user] do
+        {client, ready, _} = sync(ctx.port, token)
+        refute Enum.any?(ready.direct_channels, &(&1.channel_id == id))
+        client
+      end
+
+    assert {:ok, _} = dm(conn, ctx.user, id, "второе")
+
+    for client <- clients do
+      {client, seq, %{channel: %{channel_id: ^id}}} = event(client, :direct_channel_created)
+      {_, next, %{message: %{content: "второе"}}} = event(client, :message_created)
+      assert seq < next
+    end
+  end
+
+  test "отклонённое сообщение не возвращает закрытый диалог", %{conn: conn} = ctx do
+    {:ok, %{channel: %{channel_id: id}}} = open(conn, ctx.owner, ctx.user_id)
+    assert {:ok, _} = dm(conn, ctx.owner, id, "первое")
+    assert {:ok, _} = close_dm(conn, ctx.user, id)
+    assert {:ok, _} = block(conn, ctx.user, ctx.owner_id, true)
+    assert {:error, "permission_denied", _, _} = dm(conn, ctx.owner, id, "второе")
+    {_, ready, _} = sync(ctx.port, ctx.user)
+    refute Enum.any?(ready.channel_states, &(&1.channel_id == id))
+
+    assert {:ok, %{channel: %{channel_id: ^id, can_send: false}}} =
+             open(conn, ctx.user, ctx.owner_id)
+  end
+
   test "закрепления доступны только в видимых личных чатах и независимы у собеседников",
        %{conn: conn} = ctx do
     wolf = stranger(conn, ctx)

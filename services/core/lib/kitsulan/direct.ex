@@ -26,6 +26,9 @@ defmodule Kitsulan.Direct do
           state: ChannelState.t()
         }
 
+  @doc "Скрыть диалог для одного участника, сохранив историю."
+  def close(user_id, channel_id), do: Server.run(channel_id, {Commands, :close, [user_id]})
+
   @doc "Личное закрепление доступно только участнику, уже видящему канал."
   def set_pin(user_id, channel_id, pinned) do
     # Account.change блокирует одну строку на все устройства и каналы пользователя.

@@ -469,6 +469,8 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 		case 'directPinsUpdated':
 			return [dispatch('USER_PINNED_DMS_UPDATE', kind.value.channelIds.map(id))];
 
+		case 'directChannelClosed':
+			return [dispatch('CHANNEL_DELETE', {id: id(kind.value.channelId), type: ChannelTypes.DM})];
 		case 'directChannelCreated': {
 			const {channel, state, peer} = kind.value;
 			if (channel === undefined) return [];

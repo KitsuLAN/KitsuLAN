@@ -515,8 +515,10 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 	route('DELETE', '/channels/:channel_id', async (request) => {
 		const gateway = requireGateway(request);
 		const channelId = snowflake(request.params.channel_id);
-		// Тем же запросом Fluxer закрывает личный канал; закрывать их у KitsuLAN нельзя (Р25).
-		if (gateway.guildOf(channelId) === 0n) throw notSupported(request, 'закрыть личный канал');
+		if (gateway.guildOf(channelId) === 0n) {
+			await request.api.direct.closeDirectChannel({channelId}, {signal: request.signal});
+			return undefined;
+		}
 		// Ветка (Р360) — своей командой.
 		const thread = gateway.translateContext().thread(channelId);
 		if (thread !== undefined) return deleteThread(request, channelId, thread);

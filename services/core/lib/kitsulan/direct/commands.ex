@@ -97,7 +97,7 @@ defmodule Kitsulan.Direct.Commands do
       )
 
     # Собеседник узнаёт о канале с первым сообщением — до самого сообщения.
-    {state, revealed} = reveal_peer(state, peer)
+    {state, revealed} = reveal_pair(state, me)
 
     events =
       revealed ++
@@ -316,6 +316,47 @@ defmodule Kitsulan.Direct.Commands do
     with {:ok, me} <- participant(state, viewer), do: {:ok, me, state, []}
   end
 
+  def close(%State{} = state, user_id) do
+    with {:ok, me} <- participant(state, user_id) do
+      cond do
+        me.peer_id == user_id -> {:error, Error.new(:not_found, "канал не найден")}
+        not me.visible -> {:ok, :ok, state, []}
+        true -> hide(state, me)
+      end
+    end
+  end
+
+  defp hide(state, me) do
+    # Тот же замок аккаунта, что у set_pin. Закрытый канал не может остаться закреплённым.
+    {:ok, {hidden, rows}, version} =
+      Account.change(me.user_id, fn version ->
+        hidden = save!(me, visible: false, version: version)
+
+        %{rows: rows} =
+          Repo.query!(
+            """
+            UPDATE account_states SET pinned_direct_ids = array_remove(pinned_direct_ids, $2)
+            WHERE user_id = $1 AND $2 = ANY(pinned_direct_ids)
+            RETURNING pinned_direct_ids
+            """,
+            [me.user_id, state.channel_id]
+          )
+
+        {:ok, {hidden, rows}}
+      end)
+
+    pins = for [ids] <- rows, do: {:direct_pins_updated, me.user_id, version, ids}
+
+    events =
+      pins ++
+        [
+          {:direct_channel_closed, me.user_id, state.channel_id},
+          {:account_version, me.user_id, version}
+        ]
+
+    {:ok, :ok, put_in(state.participants[me.user_id], hidden), events}
+  end
+
   @doc "Открыть уже существующий канал: открывшему он становится виден."
   def reveal(%State{} = state, user_id) do
     with {:ok, me} <- participant(state, user_id) do
@@ -403,13 +444,16 @@ defmodule Kitsulan.Direct.Commands do
   defp not_call(%{kind: :call}, text), do: {:error, Error.new(:permission_denied, text)}
   defp not_call(_message, _text), do: :ok
 
-  @doc """
-  Показать канал собеседнику, если он его ещё не видит (первое сообщение, вызов в звонок):
-  состояние и события `DirectChannelCreated` и версии его аккаунта.
-  """
-  def reveal_peer(state, %Participant{visible: true}), do: {state, []}
+  @doc "Вернуть диалог до доставки сообщения или звонка, включая отправку с другого устройства."
+  def reveal_pair(state, me) do
+    {state, peer_events} = reveal_peer(state, state.participants[me.peer_id])
+    {state, own_events} = reveal_peer(state, state.participants[me.user_id])
+    {state, peer_events ++ own_events}
+  end
 
-  def reveal_peer(state, peer) do
+  defp reveal_peer(state, %Participant{visible: true}), do: {state, []}
+
+  defp reveal_peer(state, peer) do
     {peer, version} = show!(peer)
 
     {put_in(state.participants[peer.user_id], peer),

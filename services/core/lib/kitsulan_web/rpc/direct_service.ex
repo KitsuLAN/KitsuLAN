@@ -8,6 +8,7 @@ defmodule KitsulanWeb.Rpc.DirectService do
   alias KitsulanWeb.Rpc.Proto
 
   rpc "OpenDirectChannel", V1.OpenDirectChannelRequest, V1.OpenDirectChannelResponse
+  rpc "CloseDirectChannel", V1.CloseDirectChannelRequest, V1.CloseDirectChannelResponse
   rpc "SetDirectPin", V1.SetDirectPinRequest, V1.SetDirectPinResponse
   rpc "RingDirectCall", V1.RingDirectCallRequest, V1.RingDirectCallResponse
 
@@ -26,6 +27,11 @@ defmodule KitsulanWeb.Rpc.DirectService do
          peer: Proto.user(view.peer)
        }}
     end
+  end
+
+  def close_direct_channel(%V1.CloseDirectChannelRequest{} = r, ctx) do
+    with {:ok, :ok} <- Direct.close(ctx.user.id, r.channel_id),
+         do: {:ok, %V1.CloseDirectChannelResponse{}}
   end
 
   def set_direct_pin(%V1.SetDirectPinRequest{} = r, ctx) do

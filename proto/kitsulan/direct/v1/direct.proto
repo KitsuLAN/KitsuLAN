@@ -31,6 +31,12 @@ service DirectService {
   rpc OpenDirectChannel(OpenDirectChannelRequest) returns (OpenDirectChannelResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Скрыть диалог и снять своё закрепление на всех устройствах.
+  // История и список собеседника сохраняются. Недоступно для заметок.
+  rpc CloseDirectChannel(CloseDirectChannelRequest) returns (CloseDirectChannelResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
   // Закрепить видимый личный канал в своём списке или снять закрепление.
   // Все сессии владельца получают новый порядок через DirectPinsUpdated.
   rpc SetDirectPin(SetDirectPinRequest) returns (SetDirectPinResponse) {
@@ -63,6 +69,12 @@ message OpenDirectChannelResponse {
   kitsulan.message.v1.ChannelState state = 2;
   kitsulan.identity.v1.User peer = 3;
 }
+
+message CloseDirectChannelRequest {
+  fixed64 channel_id = 1;
+}
+
+message CloseDirectChannelResponse {}
 
 message SetDirectPinRequest {
   fixed64 channel_id = 1;

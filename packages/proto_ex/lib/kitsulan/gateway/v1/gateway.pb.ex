@@ -1040,6 +1040,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     json_name: "inboxChanged",
     oneof: 0
 
+  field :direct_channel_closed, 65,
+    type: Kitsulan.Gateway.V1.DirectChannelClosed,
+    json_name: "directChannelClosed",
+    oneof: 0
+
   field :direct_pins_updated, 57,
     type: Kitsulan.Gateway.V1.DirectPinsUpdated,
     json_name: "directPinsUpdated",
@@ -1074,6 +1079,19 @@ defmodule Kitsulan.Gateway.V1.UserNote do
 
   field :target_id, 1, type: :fixed64, json_name: "targetId"
   field :note, 2, type: :string
+end
+
+defmodule Kitsulan.Gateway.V1.DirectChannelClosed do
+  @moduledoc """
+  Только сессиям закрывшего диалог. История остаётся в канале.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.DirectChannelClosed",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
 end
 
 defmodule Kitsulan.Gateway.V1.DirectPinsUpdated do
