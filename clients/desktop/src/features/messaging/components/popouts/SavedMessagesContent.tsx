@@ -2,7 +2,7 @@
 
 import {useInboxHistoryAccess} from '@app/features/messaging/hooks/useInboxHistoryAccess';
 import previewStyles from '@app/features/app/components/shared/MessagePreview.module.css';
-import {SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
+import {ClosedDMBookmark, SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
 import {Message} from '@app/features/channel/components/ChannelMessage';
 import Channels from '@app/features/channel/state/Channels';
 import {JUMP_DESCRIPTOR, REMOVE_BOOKMARK_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
@@ -135,6 +135,7 @@ export const SavedMessagesContent = observer(() => {
 				{savedMessages.map((message) => {
 					const channel = Channels.getChannel(message.channelId);
 					if (!channel) {
+						if (!message.guildId) return <ClosedDMBookmark key={message.id} message={message} />;
 						return renderMissingSavedMessage(message.id);
 					}
 					return (

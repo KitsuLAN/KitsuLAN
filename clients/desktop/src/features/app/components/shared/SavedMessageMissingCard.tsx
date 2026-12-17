@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import previewStyles from '@app/features/app/components/shared/MessagePreview.module.css';
+import {DM_CLOSED_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
+import * as SavedMessageCommands from '@app/features/messaging/commands/SavedMessageCommands';
+import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import FocusRing from '@app/features/ui/focus_ring/FocusRing';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
@@ -42,6 +45,27 @@ export const SavedMessageMissingCard = ({entryId, onRemove}: SavedMessageMissing
 						className={previewStyles.actionButton}
 						onClick={onRemove}
 						data-flx="app.saved-message-missing-card.button.remove"
+					>
+						{i18n._(REMOVE_DESCRIPTOR)}
+					</button>
+				</FocusRing>
+			</div>
+		</div>
+	);
+};
+
+/** The server returned the message, but its DM is hidden from the channel list. */
+export const ClosedDMBookmark = ({message}: {message: Message}) => {
+	const {i18n} = useLingui();
+	return (
+		<div className={previewStyles.previewCard} data-message-id={message.id}>
+			<div className={previewStyles.closedBookmark}>
+				<span>{i18n._(DM_CLOSED_DESCRIPTOR)} · @{message.author.username} · {message.timestamp.toLocaleString()}</span>
+				<FocusRing offset={-2}>
+					<button
+						type="button"
+						className={previewStyles.actionButton}
+						onClick={() => SavedMessageCommands.remove(i18n, message.id)}
 					>
 						{i18n._(REMOVE_DESCRIPTOR)}
 					</button>

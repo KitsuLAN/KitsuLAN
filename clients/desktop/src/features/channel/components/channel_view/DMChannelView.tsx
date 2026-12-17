@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {Routes} from '@app/app/Routes';
+import Initialization from '@app/features/app/state/Initialization';
 import {
 	AccountGateBarrier,
 	AccountLimitedBarrier,
@@ -36,6 +38,7 @@ import Channels from '@app/features/channel/state/Channels';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
 import {INCOMING_CALL_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {useMemberListVisible} from '@app/features/member/hooks/useMemberListVisible';
+import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import ReadStates from '@app/features/read_state/state/ReadStates';
 import Relationships from '@app/features/relationship/state/Relationships';
@@ -83,6 +86,15 @@ export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: D
 	const side = pane !== 'main';
 	const {i18n} = useLingui();
 	const channel = Channels.getChannel(channelId);
+	// A tab restored after an offline close can still point at the old DM.
+	// Wait for the live snapshot and leave links to specific messages alone.
+	const ready = Initialization.isReady;
+	useEffect(() => {
+		if (side || !ready || Channels.getChannel(channelId)) return;
+		if (RouterUtils.history?.getLocation().url.pathname === Routes.dmChannel(channelId)) {
+			RouterUtils.replaceWith(Routes.ME);
+		}
+	}, [channelId, ready, side]);
 	const recipientId = channel?.recipientIds?.[0];
 	const recipient = recipientId ? Users.getUser(recipientId) : null;
 	const isRecipientBlocked = recipientId ? Relationships.isBlocked(recipientId) : false;

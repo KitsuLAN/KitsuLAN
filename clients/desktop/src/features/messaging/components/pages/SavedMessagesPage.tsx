@@ -2,7 +2,7 @@
 
 import {useInboxHistoryAccess} from '@app/features/messaging/hooks/useInboxHistoryAccess';
 import previewStyles from '@app/features/app/components/shared/MessagePreview.module.css';
-import {SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
+import {ClosedDMBookmark, SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
 import {REMOVE_BOOKMARK_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import * as SavedMessageCommands from '@app/features/messaging/commands/SavedMessageCommands';
 import {MessageListPage} from '@app/features/messaging/components/pages/MessageListPage';
@@ -77,6 +77,9 @@ export const SavedMessagesPage = observer(() => {
 				emptyStateTitle={i18n._(NO_BOOKMARKS_DESCRIPTOR)}
 				emptyStateDescription={i18n._(BOOKMARK_MESSAGES_TO_SAVE_THEM_FOR_LATER_DESCRIPTOR)}
 				endStateDescription={i18n._(THERE_S_NOTHING_MORE_TO_SEE_HERE_DESCRIPTOR)}
+				renderMissingChannel={(message) =>
+					message.guildId ? null : <ClosedDMBookmark key={message.id} message={message} />
+				}
 				renderActionButtons={renderActionButtons}
 				hasMore={hasMore}
 				isLoadingMore={isLoadingMore}
