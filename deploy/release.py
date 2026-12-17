@@ -258,9 +258,9 @@ def update(args):
     run("deploy/check-alpha.sh")
     original = ENV.read_text()
     require(not re.search(r"^KITSUNEBI_SOURCE=", original, re.M), "Нужен штатный Kitsunebi")
-    versions = re.findall(r"^KITSULAN_CLIENT_DIR=\./web/([0-9a-f]{40})$", original, re.M)
-    require(len(versions) == 1, "Нужна установка А1")
-    before = versions[0]
+    client_revisions = re.findall(r"^KITSULAN_CLIENT_DIR=\./web/([0-9a-f]{40})$", original, re.M)
+    require(len(client_revisions) == 1, "Нужна установка А1")
+    before = client_revisions[0]
     after = run("git", "rev-parse", "HEAD", capture=True)
     versions.sync()
     require(sp.run(["git", "merge-base", "--is-ancestor", before, after]).returncode == 0,
