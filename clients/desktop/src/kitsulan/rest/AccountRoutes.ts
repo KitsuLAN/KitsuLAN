@@ -412,10 +412,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 	}),
 
 	/**
-	 * Профиль — из памяти сессии: карточка, участие в гильдии запроса, общие гильдии. Общие — те,
-	 * где сессия видела пользователя участником (куски участников, события, сообщения): других
-	 * участников, кроме себя, ядро в `Synced` не шлёт (Р21). Подробности профиля, местное время
-	 * и общих друзей запрашиваем отдельно с проверкой видимости на сервере.
+	 * Общие сообщества и доступные поля запрашиваем у ядра. Список участников
+	 * в памяти сессии неполный, особенно при открытии карточки из ЛС.
 	 */
 	route('GET', '/users/:user_id/profile', async (request) => {
 		const context = requireGateway(request).translateContext();
@@ -432,7 +430,6 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		const about = details?.about;
 		const local = details?.guildProfile;
 		const member = guildId !== 0n ? context.member(guildId, userId) : undefined;
-		const mutualGuilds = userId === context.selfId ? [] : context.memberGuildIds(userId);
 		const profile: ProfileWire = {
 			profile_limited: details?.profileLimited ?? true,
 			user: userId === context.selfId ? selfUpdate(user) : card,
@@ -462,10 +459,10 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 				request.api.baseUrl,
 			).profile_badges,
 			mutual_friends: details?.mutualFriends.map((friend) => userCard(friend)) ?? [],
-			mutual_guilds: mutualGuilds.map((guild) => ({
-				id: id(guild),
-				nick: context.member(guild, userId)?.nickname || null,
-			})),
+			mutual_guilds: details?.mutualGuilds.map((guild) => ({
+				id: id(guild.guildId),
+				nick: guild.nickname || null,
+			})) ?? [],
 			connected_accounts: details?.connections.map(profileConnection) ?? [],
 		};
 		return profile;

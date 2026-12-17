@@ -239,8 +239,6 @@ export interface TranslateContext {
 	guild(guildId: bigint): Guild | undefined;
 	/** Участник, которого сессия видела: свой — из `Synced`, другие — из кусков участников и событий. */
 	member(guildId: bigint, userId: bigint): Member | undefined;
-	/** Гильдии, где сессия видела пользователя участником; все они — свои. */
-	memberGuildIds(userId: bigint): ReadonlyArray<bigint>;
 	channel(channelId: bigint): Channel | undefined;
 	/** Ветка, которую сессия видела (Р360): из снимков, событий и ответов команд. */
 	thread(threadId: bigint): Thread | undefined;

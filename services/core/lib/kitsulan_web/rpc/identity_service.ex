@@ -571,6 +571,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
       base = %V1.GetUserProfileResponse{
         user: Proto.user(user),
+        mutual_guilds:
+          Enum.map(Profiles.mutual_guilds(context.user.id, user_id), &struct!(V1.MutualGuild, &1)),
         mutual_friends: Enum.map(mutual, &Proto.user/1)
       }
 

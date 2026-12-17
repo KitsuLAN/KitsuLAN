@@ -1042,6 +1042,21 @@ defmodule Kitsulan.Identity.V1.GetUserProfileResponse do
   field :guild_profile, 5, type: Kitsulan.Identity.V1.GuildProfile, json_name: "guildProfile"
   field :connections, 6, repeated: true, type: Kitsulan.Identity.V1.ProfileConnection
   field :profile_limited, 7, type: :bool, json_name: "profileLimited"
+
+  field :mutual_guilds, 8,
+    repeated: true,
+    type: Kitsulan.Identity.V1.MutualGuild,
+    json_name: "mutualGuilds"
+end
+
+defmodule Kitsulan.Identity.V1.MutualGuild do
+  use Protobuf,
+    full_name: "kitsulan.identity.v1.MutualGuild",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :nickname, 2, type: :string
 end
 
 defmodule Kitsulan.Identity.V1.GuildProfile do

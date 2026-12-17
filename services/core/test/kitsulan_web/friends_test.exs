@@ -416,7 +416,11 @@ defmodule KitsulanWeb.FriendsTest do
       [c.guild_id]
     )
 
-    assert {:ok, %{profile_limited: true, about: nil}} = profile(c, c.owner)
+    gid = c.guild_id
+
+    assert {:ok, %{profile_limited: true, about: nil, mutual_guilds: [%{guild_id: ^gid}]}} =
+             profile(c, c.owner)
+
     assert {:ok, _} = privacy(c, profile_privacy: 0)
     assert {_, _, %{settings: %{profile_privacy: 0}}} = event(phone, :user_settings_updated)
     uid = c.user_id
@@ -452,6 +456,7 @@ defmodule KitsulanWeb.FriendsTest do
                token: c.user
              )
 
-    assert {:ok, %{profile_limited: true, guild_profile: nil}} = profile(c, c.owner)
+    assert {:ok, %{profile_limited: true, guild_profile: nil, mutual_guilds: []}} =
+             profile(c, c.owner)
   end
 end

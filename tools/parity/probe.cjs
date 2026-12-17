@@ -385,19 +385,20 @@ async function checkProfilePrivacy() {
 	const route = ACCOUNT_ROUTES.find(r => r.path === '/users/:user_id/profile');
 	const gateway = {translateContext: () => ({
 		selfId: 7n, user: () => ({userId: 9n, bannerBlake3: 'old'}),
-		member: () => ({bannerBlake3: 'old-local'}), memberGuildIds: () => [],
+		member: () => ({bannerBlake3: 'old-local'}),
 	})};
 	const read = getUserProfile => route.handler({
 		gateway, params: {user_id: '9'}, query: new URLSearchParams('guild_id=1'), api: {identity: {getUserProfile}},
 	});
 	const full = await read(async () => ({
 		user: {bannerBlake3: 'new'}, guildProfile: {bannerBlake3: 'new-local'},
-		profileLimited: false, mutualFriends: [], connections: [],
+		profileLimited: false, mutualFriends: [], mutualGuilds: [{guildId: 7n, nickname: "Fox"}], connections: [],
 	}));
+	assert.deepEqual(full.mutual_guilds, [{id: '7', nick: 'Fox'}]);
 	assert.equal(full.user_profile.banner, 'new');
 	assert.equal(full.guild_member_profile.banner, 'new-local');
 	for (const request of [
-		async () => ({profileLimited: true, mutualFriends: [], connections: []}),
+		async () => ({profileLimited: true, mutualFriends: [], mutualGuilds: [{guildId: 7n, nickname: "Fox"}], connections: []}),
 		async () => {throw new Error('offline');},
 	]) {
 		const limited = await read(request);
