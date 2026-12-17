@@ -115,10 +115,17 @@ async function checkPreferences() {
 }
 
 async function probe() {
+	const close = routes.find(r => r.method === 'DELETE' && r.path === '/channels/:channel_id');
+	const calls = [];
+	await close.handler({
+		params: {channel_id: '42'}, gateway: {guildOf: () => 0n},
+		api: {direct: {closeDirectChannel: input => calls.push(input)}},
+	});
+	assert.deepEqual(calls, [{channelId: 42n}]);
+	console.log('Close DM RPC OK');
 	await checkPreferences();
 	for (const [method, path, body] of [
 		['POST', '/users/@me/channels', {recipients: ['1', '2']}],
-		['DELETE', '/channels/:channel_id', {}],
 	]) {
 		const {handler} = routes.find(r => r.path === path && r.method === method);
 		try {

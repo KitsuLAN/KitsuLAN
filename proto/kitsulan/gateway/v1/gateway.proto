@@ -389,6 +389,7 @@ message Synced {
   kitsulan.settings.v1.UserSettings user_settings = 4;
   repeated kitsulan.settings.v1.NotificationSettings notification_settings = 5;
   repeated kitsulan.relationship.v1.Block blocks = 6;
+  // Дельта. Полный список видимых личных каналов задают channel_states с guild_id = 0.
   repeated kitsulan.direct.v1.DirectChannel direct_channels = 7;
   // Все сообщества человека.
   repeated GuildSync guilds = 8;
@@ -579,6 +580,7 @@ message Event {
     SavedMediaChanged saved_media_changed = 63;
     ConnectionsChanged connections_changed = 64;
     InboxChanged inbox_changed = 56;
+    DirectChannelClosed direct_channel_closed = 65;
     DirectPinsUpdated direct_pins_updated = 57;
     kitsulan.relationship.v1.Friendship friendship_updated = 58; // UNSPECIFIED при удалении.
   }
@@ -591,6 +593,11 @@ message InstanceBadgesChanged {}
 message UserNote {
   fixed64 target_id = 1;
   string note = 2;
+}
+
+// Только сессиям закрывшего диалог. История остаётся в канале.
+message DirectChannelClosed {
+  fixed64 channel_id = 1;
 }
 
 // Новый порядок личных чатов. Пустой список снимает все закрепления.

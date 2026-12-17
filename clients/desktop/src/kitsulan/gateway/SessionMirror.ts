@@ -344,6 +344,9 @@ export class SessionMirror {
 				for (const user of kind.value.users) this.rememberUser(user);
 				for (const member of kind.value.members) this.rememberMember(member);
 				return;
+			case 'directChannelClosed':
+				this.directChannels.delete(kind.value.channelId);
+				return;
 			case 'directChannelCreated':
 				if (kind.value.channel !== undefined) this.directChannels.set(kind.value.channel.channelId, kind.value.channel);
 				if (kind.value.peer !== undefined) this.rememberUser(kind.value.peer);

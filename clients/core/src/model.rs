@@ -120,7 +120,7 @@ impl<S: Store> Model<S> {
     }
 
     /// Ответ на `Sync`: применить разницу и собрать полный `Synced` для интерфейса.
-    pub fn apply_synced(&mut self, synced: gw::Synced) -> gw::Synced {
+    pub fn apply_synced(&mut self, synced: gw::Synced, visible: &HashSet<u64>) -> gw::Synced {
         let mut batch = Batch::default();
 
         // С нуля — строки аккаунта приходят все: прежние забыть.
@@ -146,6 +146,18 @@ impl<S: Store> Model<S> {
                 batch.put(key, block.encode_to_vec());
             } else {
                 batch.delete(key);
+            }
+        }
+        // При синхронизации дельты закрытые на другом устройстве диалоги
+        // отсутствуют в полном списке состояний каналов.
+        if self.sent_account_version != 0 {
+            for (stored, _) in self.store.scan(DIRECT) {
+                let Ok(bytes) = stored[DIRECT.len()..].try_into() else {
+                    continue;
+                };
+                if !visible.contains(&u64::from_be_bytes(bytes)) {
+                    batch.delete(stored);
+                }
             }
         }
         for channel in &synced.direct_channels {
@@ -243,6 +255,9 @@ impl<S: Store> Model<S> {
                 } else {
                     batch.delete(key);
                 }
+            }
+            Kind::DirectChannelClosed(e) => {
+                batch.delete(key(DIRECT, &[e.channel_id]));
             }
             Kind::DirectChannelCreated(e) => {
                 if let Some(channel) = &e.channel {

@@ -758,7 +758,9 @@ impl Gateway {
                 // Сервер прислал разницу от версий модели — интерфейсу нужен полный снимок.
                 let full = ServerFrame {
                     seq: 0,
-                    kind: Some(server_frame::Kind::Synced(self.model.apply_synced(synced))),
+                    kind: Some(server_frame::Kind::Synced(
+                        self.model.apply_synced(synced, &visible),
+                    )),
                 };
                 self.out
                     .push(Output::Emit(Event::Frame(full.encode_to_vec())));
@@ -964,6 +966,7 @@ impl Gateway {
                 }
             }
             Some(Kind::ChannelDeleted(deleted)) => self.channels.remove(deleted.channel_id),
+            Some(Kind::DirectChannelClosed(closed)) => self.channels.remove(closed.channel_id),
             Some(Kind::DirectChannelCreated(created)) => {
                 if let Some(state) = &created.state {
                     self.track(state);

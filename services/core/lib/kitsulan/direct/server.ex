@@ -234,6 +234,12 @@ defmodule Kitsulan.Direct.Server do
 
     for event <- events do
       case event do
+        {:direct_channel_closed, user_id, channel_id} ->
+          send_to(user_id, {:direct_channel_closed, channel_id})
+
+        {:direct_pins_updated, user_id, version, ids} ->
+          send_to(user_id, {:direct_pins_updated, version, ids})
+
         {:direct_channel_created, user_id, view} ->
           send_to(user_id, {:direct_channel_created, view})
 

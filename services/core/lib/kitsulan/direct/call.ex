@@ -59,7 +59,7 @@ defmodule Kitsulan.Direct.Call do
   def ring(%State{} = state, actor) do
     with {:ok, me} <- participant(state, actor),
          :ok <- deliverable(actor, me.peer_id) do
-      {state, shown} = Commands.reveal_peer(state, state.participants[me.peer_id])
+      {state, shown} = Commands.reveal_pair(state, me)
       {state, written} = record(state, me)
 
       state =

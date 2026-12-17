@@ -734,6 +734,13 @@ defmodule KitsulanWeb.Gateway.Session do
     end
   end
 
+  def handle_info({:direct_channel_closed, channel_id}, state) do
+    emit(
+      %{state | direct: Map.delete(state.direct, channel_id)},
+      Wire.direct_channel_closed(channel_id)
+    )
+  end
+
   def handle_info({:direct_channel_created, view}, state) do
     entry = %{peer_id: view.participant.peer_id, can_send: view.can_send}
     state = put_in(state.direct[view.participant.channel_id], entry)

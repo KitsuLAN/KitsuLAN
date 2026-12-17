@@ -429,6 +429,9 @@ defmodule KitsulanWeb.Gateway.Wire do
   def direct_pins_updated(ids),
     do: {:direct_pins_updated, %GW.DirectPinsUpdated{channel_ids: ids}}
 
+  def direct_channel_closed(channel_id),
+    do: {:direct_channel_closed, %GW.DirectChannelClosed{channel_id: channel_id}}
+
   def direct_channel_created(view) do
     {:direct_channel_created,
      %GW.DirectChannelCreated{

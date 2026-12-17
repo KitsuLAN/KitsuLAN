@@ -329,6 +329,47 @@ fn settings_preserve_unknown_bytes_and_distinguish_empty_from_missing() {
 }
 
 #[test]
+fn sync_prunes_closed_dialogs_but_keeps_unchanged_ones() {
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let snapshot = |ids: &[u64], full: bool| {
+        frame(
+            0,
+            server_frame::Kind::Synced(gw::Synced {
+                session_id: b"session".to_vec(),
+                account_version: if full { 5 } else { 6 },
+                direct_channels: ids
+                    .iter()
+                    .filter(|_| full)
+                    .map(|&channel_id| {
+                        kitsulan_client_core::proto::kitsulan::direct::v1::DirectChannel {
+                            channel_id,
+                            ..Default::default()
+                        }
+                    })
+                    .collect(),
+                channel_states: ids
+                    .iter()
+                    .map(|&channel_id| ChannelState {
+                        channel_id,
+                        ..Default::default()
+                    })
+                    .collect(),
+                ..Default::default()
+            }),
+        )
+    };
+    let first = emitted_synced(&g.handle(20, Input::Frame(snapshot(&[50, 60], true))));
+    assert_eq!(first.direct_channels.len(), 2);
+    resync(&mut g, 100);
+    let next = emitted_synced(&g.handle(140, Input::Frame(snapshot(&[60], false))));
+    assert_eq!(next.direct_channels.len(), 1);
+    assert_eq!(next.direct_channels[0].channel_id, 60);
+}
+
+#[test]
 fn direct_pins_keep_server_order_and_clear_on_resync() {
     let mut g = gateway();
     g.handle(0, Input::Start);
