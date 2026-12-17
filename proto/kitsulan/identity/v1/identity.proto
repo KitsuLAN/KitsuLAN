@@ -728,6 +728,13 @@ message GetUserProfileResponse {
   GuildProfile guild_profile = 5;
   repeated ProfileConnection connections = 6;
   bool profile_limited = 7;
+  // Только сообщества, в которых сейчас состоят оба пользователя.
+  repeated MutualGuild mutual_guilds = 8;
+}
+
+message MutualGuild {
+  fixed64 guild_id = 1;
+  string nickname = 2;
 }
 
 // Пустые поля наследуют значения основного профиля. Аватар — в guild.v1.Member.

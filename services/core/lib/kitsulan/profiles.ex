@@ -91,6 +91,20 @@ defmodule Kitsulan.Profiles do
       )
   end
 
+  def mutual_guilds(id, id), do: []
+
+  def mutual_guilds(viewer, target) do
+    import Ecto.Query
+
+    Repo.all(
+      from m in Guilds.Member.of_user(target),
+        join: v in Guilds.Member,
+        on: v.guild_id == m.guild_id and v.user_id == ^viewer,
+        order_by: m.guild_id,
+        select: %{guild_id: m.guild_id, nickname: m.nickname}
+    )
+  end
+
   @doc "Аудитория подробностей. Сам факт доступа к карточке не даёт права на эти поля."
   def full?(id, id), do: true
 

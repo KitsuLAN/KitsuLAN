@@ -94,8 +94,6 @@ export class SessionMirror {
 			user: (userId) => this.users.get(userId),
 			guild: (guildId) => this.guilds.get(guildId),
 			member: (guildId, userId) => this.members.get(guildId)?.get(userId),
-			memberGuildIds: (userId) =>
-				[...this.members].filter(([, members]) => members.has(userId)).map(([guildId]) => guildId),
 			channel: (channelId) => this.channels.get(channelId),
 			thread: (threadId) => this.threads.get(threadId),
 			children: (categoryId) => [...this.channels.values()].filter((channel) => channel.parentId === categoryId),
