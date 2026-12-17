@@ -377,4 +377,81 @@ defmodule KitsulanWeb.FriendsTest do
     refute Privacy.can_call?(c.owner_id, c.user_id)
     refute Privacy.can_call?(c.user_id, c.owner_id)
   end
+
+  defp profile(c, token) do
+    call(
+      c.conn,
+      "kitsulan.identity.v1.IdentityService",
+      "GetUserProfile",
+      %Id.GetUserProfileRequest{user_id: c.user_id, guild_id: c.guild_id},
+      token: token
+    )
+  end
+
+  test "аудитория профиля меняется при 201-м участнике и синхронизируется", c do
+    {observer, _, _} = sync(c.port, c.owner)
+    {phone, _, _} = sync(c.port, c.user)
+    assert {:error, "invalid_argument", _, _} = privacy(c, profile_privacy: 3)
+
+    Kitsulan.Repo.query!("""
+    INSERT INTO users (id, username, inserted_at, updated_at)
+    SELECT i, 'audience' || i, now(), now() FROM generate_series(720001, 720199) i
+    """)
+
+    Kitsulan.Repo.query!(
+      """
+      INSERT INTO members (guild_id, user_id, joined_at, joined_id)
+      SELECT $1, i, now(), i FROM generate_series(720001, 720198) i
+      """,
+      [c.guild_id]
+    )
+
+    assert %{rows: [[200]]} =
+             Kitsulan.Repo.query!("SELECT count(*) FROM members WHERE guild_id=$1", [c.guild_id])
+
+    assert {:ok, %{profile_limited: false, about: %Id.ProfileAbout{}}} = profile(c, c.owner)
+
+    Kitsulan.Repo.query!(
+      "INSERT INTO members (guild_id,user_id,joined_at,joined_id) VALUES ($1,720199,now(),720199)",
+      [c.guild_id]
+    )
+
+    assert {:ok, %{profile_limited: true, about: nil}} = profile(c, c.owner)
+    assert {:ok, _} = privacy(c, profile_privacy: 0)
+    assert {_, _, %{settings: %{profile_privacy: 0}}} = event(phone, :user_settings_updated)
+    uid = c.user_id
+    assert {_, _, %{user_id: ^uid}} = event(observer, :profile_invalidated)
+    assert {:ok, %{profile_limited: false}} = profile(c, c.owner)
+    assert {:ok, _} = privacy(c, profile_privacy: 1)
+    assert {:ok, %{profile_limited: true}} = profile(c, c.owner)
+    Kitsulan.Repo.query!("DELETE FROM members WHERE guild_id=$1 AND user_id=720199", [c.guild_id])
+    assert {:ok, %{profile_limited: false}} = profile(c, c.owner)
+  end
+
+  test "заявка и старый диалог не заменяют дружбу, блокировка действует в обе стороны", c do
+    assert {:ok, _} = open(c.conn, c.owner, c.user_id)
+    assert {:ok, _} = privacy(c, profile_privacy: 2)
+    assert {:ok, %{profile_limited: false}} = profile(c, c.user)
+    assert {:ok, _} = change(c, c.owner, c.user_id, :request)
+    assert {:ok, %{profile_limited: true}} = profile(c, c.owner)
+    assert {:ok, _} = change(c, c.user, c.owner_id, :accept)
+    assert {:ok, %{profile_limited: false}} = profile(c, c.owner)
+    assert {:ok, _} = privacy(c, profile_privacy: 0)
+    assert {:ok, _} = block(c.conn, c.user, c.owner_id, true)
+    assert {:ok, %{profile_limited: true}} = profile(c, c.owner)
+    refute Kitsulan.Profiles.full?(c.user_id, c.owner_id)
+    assert {:ok, _} = block(c.conn, c.user, c.owner_id, false)
+    assert {:ok, %{profile_limited: false}} = profile(c, c.owner)
+
+    assert {:ok, _} =
+             call(
+               c.conn,
+               "kitsulan.guild.v1.GuildService",
+               "LeaveGuild",
+               %G.LeaveGuildRequest{guild_id: c.guild_id},
+               token: c.user
+             )
+
+    assert {:ok, %{profile_limited: true, guild_profile: nil}} = profile(c, c.owner)
+  end
 end

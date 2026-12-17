@@ -365,6 +365,8 @@ defmodule Kitsulan.Settings.V1.UserSettings do
     proto3_optional: true,
     type: :uint32,
     json_name: "groupDmAddPermissionFlags"
+
+  field :profile_privacy, 37, proto3_optional: true, type: :uint32, json_name: "profilePrivacy"
 end
 
 defmodule Kitsulan.Settings.V1.RestrictedGuilds do
@@ -513,6 +515,8 @@ defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
     proto3_optional: true,
     type: :uint32,
     json_name: "groupDmAddPermissionFlags"
+
+  field :profile_privacy, 37, proto3_optional: true, type: :uint32, json_name: "profilePrivacy"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsResponse do

@@ -250,6 +250,8 @@ message UserSettings {
   optional uint32 incoming_call_flags = 35;
   // Умолчание 8. Всегда требуется право отправить получателю ЛС.
   optional uint32 group_dm_add_permission_flags = 36;
+  // Друзья и общие сообщества (0), друзья и общие сообщества до 200 включительно (1), только друзья (2).
+  optional uint32 profile_privacy = 37;
 }
 
 message RestrictedGuilds {
@@ -331,6 +333,8 @@ message SetUserSettingsRequest {
   optional uint32 incoming_call_flags = 35;
   // Умолчание 8. Всегда требуется право отправить получателю ЛС.
   optional uint32 group_dm_add_permission_flags = 36;
+  // Друзья и общие сообщества (0), друзья и общие сообщества до 200 включительно (1), только друзья (2).
+  optional uint32 profile_privacy = 37;
 }
 
 message SetUserSettingsResponse {

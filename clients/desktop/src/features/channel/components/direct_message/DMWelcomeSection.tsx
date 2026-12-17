@@ -61,11 +61,11 @@ export const DMWelcomeSection: React.FC<DMWelcomeSectionProps> = observer(functi
 			.filter((guild): guild is Guild => guild !== undefined);
 	}, [profileMutualGuilds]);
 	useEffect(() => {
-		if (!user) return;
+		if (!user || profile) return;
 		UserProfileCommands.fetch(user.id).catch((error) => {
 			logger.error('Failed to fetch user profile:', error);
 		});
-	}, [user]);
+	}, [user, profile]);
 	const openFullProfile = useCallback(() => {
 		if (!user) return;
 		UserProfileCommands.openUserProfile(user.id);

@@ -80,7 +80,7 @@ defmodule KitsulanWeb.Gateway.Wire do
         {:synced,
          %GW.Synced{
            session_id: session_id,
-           user: Proto.user(user),
+           user: Proto.user(user, :own),
            account_version: account.version,
            user_settings: account.user_settings && Proto.user_settings(account.user_settings),
            notification_settings: Enum.map(account.notifications, &Proto.notification_settings/1),
@@ -130,7 +130,7 @@ defmodule KitsulanWeb.Gateway.Wire do
       guild_id: snapshot.guild.id,
       version: snapshot.guild.version,
       structure: if(with_structure?, do: guild_structure(snapshot)),
-      self_member: Proto.member(snapshot.self_member),
+      self_member: Proto.member(snapshot.self_member, snapshot.self_member.user_id),
       member_count: snapshot.member_count,
       online_count: snapshot.online_count,
       lobby_version: snapshot.lobby.version,
@@ -202,7 +202,7 @@ defmodule KitsulanWeb.Gateway.Wire do
       roles: snapshot.roles |> Enum.sort_by(& &1.position) |> Enum.map(&Proto.role/1),
       emojis: Enum.map(snapshot.emojis, &Proto.guild_emoji/1),
       stickers: Enum.map(snapshot.stickers, &Proto.guild_sticker/1),
-      self_member: Proto.member(snapshot.self_member),
+      self_member: Proto.member(snapshot.self_member, snapshot.self_member.user_id),
       member_count: snapshot.member_count,
       online_count: snapshot.online_count,
       lobby_version: snapshot.lobby.version,
@@ -292,8 +292,8 @@ defmodule KitsulanWeb.Gateway.Wire do
   def guild_event({:member_added, member, user}, _guild_id, _viewer),
     do: {:member_added, %GW.MemberAdded{member: Proto.member(member), user: Proto.user(user)}}
 
-  def guild_event({:member_updated, member}, _guild_id, _viewer),
-    do: {:member_updated, %GW.MemberUpdated{member: Proto.member(member)}}
+  def guild_event({:member_updated, member}, _guild_id, viewer),
+    do: {:member_updated, %GW.MemberUpdated{member: Proto.member(member, viewer)}}
 
   def guild_event({:member_removed, user_id}, guild_id, _viewer),
     do: {:member_removed, %GW.MemberRemoved{guild_id: guild_id, user_id: user_id}}
@@ -456,7 +456,10 @@ defmodule KitsulanWeb.Gateway.Wire do
   def user_updated(user, own? \\ false),
     do:
       {:user_updated,
-       %GW.UserUpdated{user: Proto.user(user), about: if(own?, do: Proto.own_profile_about(user))}}
+       %GW.UserUpdated{
+         user: Proto.user(user, if(own?, do: :own, else: :public)),
+         about: if(own?, do: Proto.own_profile_about(user))
+       }}
 
   defp friendship(f) do
     %Kitsulan.Relationship.V1.Friendship{

@@ -320,6 +320,7 @@ async function probe() {
 	await checkNotifications();
 	await checkPreferences();
 	await checkCommunicationPrivacy();
+	await checkProfilePrivacy();
 	const create = routes.find(r => r.method === 'POST' && r.path === '/users/@me/channels');
 	for (const recipients of [[], ['1', '2']]) {
 		await assert.rejects(create.handler({body: {recipients}}), {status: 501});
@@ -339,6 +340,12 @@ async function checkCommunicationPrivacy() {
 		},
 	});
 	const patch = SETTINGS_ROUTES.find(r => r.method === 'PATCH').handler;
+	for (const profile_privacy of [0, 1, 2]) {
+		assert.equal((await patch({body: {profile_privacy}})).profilePrivacy, profile_privacy);
+	}
+	for (const profile_privacy of [3, -1, null, '1']) {
+		await assert.rejects(patch({body: {profile_privacy}}), {status: 400});
+	}
 	const result = await patch({body: {incoming_call_flags: 40, group_dm_add_permission_flags: 3}});
 	assert.equal(result.incomingCallFlags, 40);
 	assert.equal(result.groupDmAddPermissionFlags, 3);
@@ -368,4 +375,36 @@ async function checkCommunicationPrivacy() {
 		assert.equal(resolveIncomingRingCommand({...ring, flags: flags | 32, ringActive: true}), 'stop');
 	}
 	console.log('Call eligibility, group privacy and silent ringing OK');
+}
+
+async function checkProfilePrivacy() {
+	const {ACCOUNT_ROUTES} = loadModule('AccountRoutes.ts', {
+		...deps, userCard: user => ({id: String(user.userId)}), userBanner: user => user?.bannerBlake3 ?? null,
+		hex: String, previewBadges: () => ({profile_badges: []}), profileConnection: x => x,
+	});
+	const route = ACCOUNT_ROUTES.find(r => r.path === '/users/:user_id/profile');
+	const gateway = {translateContext: () => ({
+		selfId: 7n, user: () => ({userId: 9n, bannerBlake3: 'old'}),
+		member: () => ({bannerBlake3: 'old-local'}), memberGuildIds: () => [],
+	})};
+	const read = getUserProfile => route.handler({
+		gateway, params: {user_id: '9'}, query: new URLSearchParams('guild_id=1'), api: {identity: {getUserProfile}},
+	});
+	const full = await read(async () => ({
+		user: {bannerBlake3: 'new'}, guildProfile: {bannerBlake3: 'new-local'},
+		profileLimited: false, mutualFriends: [], connections: [],
+	}));
+	assert.equal(full.user_profile.banner, 'new');
+	assert.equal(full.guild_member_profile.banner, 'new-local');
+	for (const request of [
+		async () => ({profileLimited: true, mutualFriends: [], connections: []}),
+		async () => {throw new Error('offline');},
+	]) {
+		const limited = await read(request);
+		assert.equal(limited.profile_limited, true);
+		assert.equal(limited.user_profile.banner, null);
+		assert.equal(limited.guild_member_profile, undefined);
+		assert.deepEqual(limited.connected_accounts, []);
+	}
+	console.log('Profile privacy and stale banners OK');
 }

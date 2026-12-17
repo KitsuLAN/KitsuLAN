@@ -367,7 +367,7 @@ class UserSettingsState {
 	friendSourceFlags: number = 0;
 	incomingCallFlags: number = 0;
 	groupDmAddPermissionFlags: number = 0;
-	profilePrivacy: ProfilePrivacyLevel = ProfilePrivacyLevels.ALL_GUILDS;
+	profilePrivacy: ProfilePrivacyLevel = ProfilePrivacyLevels.SMALL_GUILDS_ONLY;
 	defaultShareVoiceActivity: boolean = true;
 	privacySetupVersion: number | null = null;
 	guildFolders: Array<GuildFolder> = [];

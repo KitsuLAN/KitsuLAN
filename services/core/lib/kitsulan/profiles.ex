@@ -91,6 +91,50 @@ defmodule Kitsulan.Profiles do
       )
   end
 
+  @doc "Аудитория подробностей. Сам факт доступа к карточке не даёт права на эти поля."
+  def full?(id, id), do: true
+
+  def full?(viewer, target) do
+    cond do
+      Relationships.blocked_between?(viewer, target) ->
+        false
+
+      Relationships.Friends.friends?(viewer, target) ->
+        true
+
+      true ->
+        {level, _} =
+          Map.get(Kitsulan.Settings.user_settings(target).fields, :profile_privacy, {1, 0})
+
+        case level do
+          0 -> Direct.shared_guild?(viewer, target)
+          1 -> small_shared_guild?(viewer, target)
+          _ -> false
+        end
+    end
+  end
+
+  # Достаточно одного общего сообщества без 201-го участника.
+  defp small_shared_guild?(viewer, target) do
+    %{rows: [[allowed]]} =
+      Repo.query!(
+        """
+        SELECT EXISTS (
+          SELECT 1 FROM members a
+          JOIN members b ON b.guild_id = a.guild_id
+          JOIN guilds g ON g.id = a.guild_id AND g.deleted_at IS NULL
+          WHERE a.user_id = $1 AND b.user_id = $2
+            AND NOT EXISTS (
+              SELECT 1 FROM members m WHERE m.guild_id = a.guild_id OFFSET 200 LIMIT 1
+            )
+        )
+        """,
+        [viewer, target]
+      )
+
+    allowed
+  end
+
   @doc "Показать профиль тем, кто видит пользователя (`UserUpdated`): и после надгробия (Р287)."
   @spec announce(User.t()) :: :ok
   def announce(user) do

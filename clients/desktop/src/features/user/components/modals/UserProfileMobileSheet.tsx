@@ -34,7 +34,8 @@ import {Scroller} from '@app/features/ui/components/Scroller';
 import {Spinner} from '@app/features/ui/components/Spinner';
 import {StatusAwareAvatar} from '@app/features/ui/components/StatusAwareAvatar';
 import * as Sheet from '@app/features/ui/sheet/Sheet';
-import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
+import {LimitedProfileNotice} from '@app/features/user/components/popouts/LimitedProfileNotice';
+import {useUserProfileSurfaceState} from '@app/features/user/hooks/useUserProfileSurfaceState';
 import {openProfileBadgeSettings} from '@app/features/user/commands/UserSettingsModalCommands';
 import {MutualItemsSheet} from '@app/features/user/components/modals/MutualItemsSheet';
 import {NoteEditSheet} from '@app/features/user/components/modals/NoteEditSheet';
@@ -58,7 +59,6 @@ import {useAutoplayExpandedProfileAnimations} from '@app/features/user/hooks/use
 import type {Profile} from '@app/features/user/models/Profile';
 import {User} from '@app/features/user/models/User';
 import UserNote from '@app/features/user/state/UserNote';
-import UserProfile from '@app/features/user/state/UserProfile';
 import UserProfileMobile from '@app/features/user/state/UserProfileMobile';
 import Users from '@app/features/user/state/Users';
 import {canPerform} from '@app/features/user/utils/AccountGates';
@@ -132,44 +132,12 @@ export const UserProfileMobileSheet: React.FC = observer(function UserProfileMob
 	const displayUser = user ?? fallbackUser;
 	const fallbackProfile = useMemo(() => (fallbackUser ? createMockProfile(fallbackUser) : null), [fallbackUser]);
 	const mockProfile = useMemo(() => (user ? createMockProfile(user) : null), [user]);
-	const initialProfile = useMemo(() => (userId ? UserProfile.getProfile(userId, guildId) : null), [userId, guildId]);
-	const [profile, setProfile] = useState<Profile | null>(initialProfile);
-	const [isProfileLoading, setIsProfileLoading] = useState(() => !initialProfile);
-	const profileMatchesContext = profile?.userId === userId && (profile?.guildId ?? null) === (guildId ?? null);
-	const activeProfile = profileMatchesContext ? profile : initialProfile;
-	const isContextSwitching = Boolean(userId) && !activeProfile && !profileMatchesContext;
-	const shouldShowProfileLoading = (isProfileLoading && !activeProfile) || isContextSwitching;
-	useEffect(() => {
-		setProfile(initialProfile);
-		setIsProfileLoading(!initialProfile);
-	}, [initialProfile]);
-	useEffect(() => {
-		if (!userId || activeProfile) {
-			setIsProfileLoading(false);
-			return;
-		}
-		let cancelled = false;
-		setIsProfileLoading(true);
-		UserProfileCommands.fetch(userId, guildId)
-			.then(() => {
-				if (cancelled) return;
-				const fetchedProfile = UserProfile.getProfile(userId, guildId);
-				if (fetchedProfile) {
-					setProfile(fetchedProfile);
-				}
-			})
-			.catch((error) => {
-				if (cancelled) return;
-				logger.error('Failed to fetch user profile:', error);
-			})
-			.finally(() => {
-				if (cancelled) return;
-				setIsProfileLoading(false);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [userId, guildId, activeProfile]);
+	const {profile: activeProfile, showProfileSkeleton: shouldShowProfileLoading} = useUserProfileSurfaceState({
+		userId: userId ?? '',
+		guildId,
+		enabled: isOpen && !!userId,
+		fallbackProfile: mockProfile ?? fallbackProfile,
+	});
 	useEffect(() => {
 		if (!guildId || !userId) {
 			return;
@@ -749,6 +717,7 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 														)}
 												</div>
 											)}
+											{profile.profileLimited && <LimitedProfileNotice />}
 											{profile && (effectiveProfile?.bio || profile) && (
 												<div
 													className={styles.infoCard}

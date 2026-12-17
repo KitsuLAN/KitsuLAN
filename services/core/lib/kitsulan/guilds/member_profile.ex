@@ -16,7 +16,12 @@ defmodule Kitsulan.Guilds.MemberProfile do
         join: v in Member,
         on: v.guild_id == m.guild_id and v.user_id == ^viewer,
         where: m.guild_id == ^guild_id,
-        select: %{bio: m.bio, pronouns: m.pronouns, accent_color: m.accent_color}
+        select: %{
+          bio: m.bio,
+          pronouns: m.pronouns,
+          accent_color: m.accent_color,
+          banner_blake3: m.banner_blake3
+        }
     )
   end
 

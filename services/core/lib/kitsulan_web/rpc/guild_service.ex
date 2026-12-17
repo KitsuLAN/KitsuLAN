@@ -612,7 +612,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
     }
 
     with {:ok, member} <- Guilds.update_member(r.guild_id, ctx.user.id, r.user_id, attrs) do
-      {:ok, %V1.UpdateMemberResponse{member: Proto.member(member)}}
+      {:ok, %V1.UpdateMemberResponse{member: Proto.member(member, ctx.user.id)}}
     end
   end
 

@@ -158,7 +158,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
          {:ok, account} <- Registration.register(attrs) do
       {:ok,
        %V1.RegisterResponse{
-         user: Proto.user(account.user),
+         user: Proto.user(account.user, :own),
          session: Proto.session(account.session),
          recovery_codes: account.recovery_codes
        }}
@@ -215,7 +215,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
            }}
 
         %{user: user, session: session} ->
-          {:ok, %V1.LoginResponse{user: Proto.user(user), session: Proto.session(session)}}
+          {:ok, %V1.LoginResponse{user: Proto.user(user, :own), session: Proto.session(session)}}
       end
     end
   end
@@ -230,7 +230,10 @@ defmodule KitsulanWeb.Rpc.IdentityService do
              request.passkey && Proto.assertion(request.passkey)
            ) do
       {:ok,
-       %V1.LoginSecondFactorResponse{user: Proto.user(user), session: Proto.session(session)}}
+       %V1.LoginSecondFactorResponse{
+         user: Proto.user(user, :own),
+         session: Proto.session(session)
+       }}
     end
   end
 
@@ -283,7 +286,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
            ) do
       {:ok,
        %V1.RecoverWithCodeResponse{
-         user: Proto.user(result.user),
+         user: Proto.user(result.user, :own),
          session: Proto.session(result.session),
          recovery_codes_left: result.recovery_codes_left
        }}
@@ -416,7 +419,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     {:ok,
      %V1.GetAccountResponse{
        account: %V1.Account{
-         user: Proto.user(account.user),
+         user: Proto.user(account.user, :own),
          credentials: Enum.map(account.credentials, &Proto.credential/1),
          linked_accounts: [],
          recovery_codes_left: account.recovery_codes_left,
@@ -459,7 +462,10 @@ defmodule KitsulanWeb.Rpc.IdentityService do
 
     with {:ok, user} <- Profiles.update(context.user, attrs) do
       {:ok,
-       %V1.UpdateProfileResponse{user: Proto.user(user), about: Proto.own_profile_about(user)}}
+       %V1.UpdateProfileResponse{
+         user: Proto.user(user, :own),
+         about: Proto.own_profile_about(user)
+       }}
     end
   end
 
@@ -488,7 +494,10 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       case result do
         %{session: session, user: user} ->
           {:ok,
-           %V1.FinishSsoLoginResponse{session: Proto.session(session), user: Proto.user(user)}}
+           %V1.FinishSsoLoginResponse{
+             session: Proto.session(session),
+             user: Proto.user(user, :own)
+           }}
 
         %{passkey_options: opts} = step when not is_nil(opts) ->
           {:ok,
@@ -560,19 +569,28 @@ defmodule KitsulanWeb.Rpc.IdentityService do
         Kitsulan.Relationships.Friends.mutual(context.user.id, user_id)
         |> Kitsulan.Messages.Store.users()
 
-      {:ok,
-       %V1.GetUserProfileResponse{
-         user: Proto.user(user),
-         about:
-           if(context.user.id == user_id,
-             do: Proto.own_profile_about(user),
-             else: Proto.profile_about(user)
-           ),
-         connections: connections(user_id, context.user.id),
-         guild_profile: guild_profile(guild_id, context.user.id, user_id),
-         timezone_offset: Kitsulan.Identity.ProfileDetails.offset(user, context.user.id),
-         mutual_friends: Enum.map(mutual, &Proto.user/1)
-       }}
+      base = %V1.GetUserProfileResponse{
+        user: Proto.user(user),
+        mutual_friends: Enum.map(mutual, &Proto.user/1)
+      }
+
+      if Profiles.full?(context.user.id, user_id) do
+        {:ok,
+         %{
+           base
+           | user: Proto.user(user, if(context.user.id == user_id, do: :own, else: :profile)),
+             about:
+               if(context.user.id == user_id,
+                 do: Proto.own_profile_about(user),
+                 else: Proto.profile_about(user)
+               ),
+             connections: connections(user_id, context.user.id),
+             guild_profile: guild_profile(guild_id, context.user.id, user_id),
+             timezone_offset: Kitsulan.Identity.ProfileDetails.offset(user, context.user.id)
+         }}
+      else
+        {:ok, %{base | profile_limited: true}}
+      end
     else
       _ -> {:error, Error.new(:not_found, "пользователь не найден")}
     end
@@ -587,6 +605,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
         %V1.GuildProfile{
           bio: profile.bio || "",
           pronouns: profile.pronouns || "",
+          banner_blake3: profile.banner_blake3 || "",
           accent_color: profile.accent_color
         }
     end
@@ -803,7 +822,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
           {:ok,
            %V1.PollLoginHandoffResponse{
              status: :LOGIN_HANDOFF_STATUS_APPROVED,
-             user: Proto.user(user),
+             user: Proto.user(user, :own),
              session: Proto.session(session)
            }}
 
@@ -921,7 +940,8 @@ defmodule KitsulanWeb.Rpc.IdentityService do
     with :ok <- Limits.check(:passkey_login, context.remote_ip),
          {:ok, %{user: user, session: session}} <-
            Passkeys.login(Proto.assertion(request.assertion), device) do
-      {:ok, %V1.LoginWithPasskeyResponse{user: Proto.user(user), session: Proto.session(session)}}
+      {:ok,
+       %V1.LoginWithPasskeyResponse{user: Proto.user(user, :own), session: Proto.session(session)}}
     end
   end
 

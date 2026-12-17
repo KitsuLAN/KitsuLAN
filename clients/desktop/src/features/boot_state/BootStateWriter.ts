@@ -68,7 +68,6 @@ import ThemeProfile from '@app/features/theme/state/ThemeProfile';
 import Dimension from '@app/features/ui/state/Dimension';
 import LayerManager, {LayerType} from '@app/features/ui/state/LayerManager';
 import {flushPendingGuildSettings} from '@app/features/user/commands/UserGuildSettingsCommands';
-import UserProfile from '@app/features/user/state/UserProfile';
 import {MessageStates} from '@fluxer/constants/src/ChannelConstants';
 import {ThemeTypes} from '@fluxer/constants/src/UserConstants';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
@@ -260,16 +259,6 @@ function withMessageMembers(
 	return {...shell, entries: {...shell.entries, [GUILD_MEMBER_ENTITY]: rows}};
 }
 
-function captureDmProfiles() {
-	const channel =
-		SelectedChannel.currentChannelId === null ? null : Channels.getChannel(SelectedChannel.currentChannelId);
-	if (!channel?.isDM()) return [];
-	const profile = UserProfile.getProfile(channel.recipientIds[0]);
-	if (profile === null) return [];
-	const json = profile.toJSON();
-	return JSON.stringify(json).length <= 128 * 1024 ? [json] : [];
-}
-
 function captureBootState(accountKey: string, frame: BootStateFrameRecord | null): BootStateEncodablePayload | null {
 	flushBootHydration();
 	const account = SessionManager.getAccount(accountKey);
@@ -308,7 +297,6 @@ function captureBootState(accountKey: string, frame: BootStateFrameRecord | null
 			codeHighlights: captureRetainedCodeHighlights(
 				new Set(windows.flatMap((window) => window.messages.map((message) => message.id))),
 			),
-			dmProfiles: captureDmProfiles(),
 			markdownParses: captureRetainedMarkdownParses(),
 			rendererBuild: Config.BUILD_VERSION,
 			userAreaOverlayHeightPx: currentUserAreaOverlayHeight(),
@@ -494,7 +482,6 @@ class BootStateWriter {
 					LayerManager.hasType(LayerType.CONTEXT_MENU),
 					MemberSidebar.lists,
 					MemberList.isMembersOpen,
-					UserProfile.profiles,
 					StreamerMode.enabled,
 					Theme.effectiveTheme,
 					Navigation.pathname,

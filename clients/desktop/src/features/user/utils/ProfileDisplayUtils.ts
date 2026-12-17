@@ -128,7 +128,7 @@ export function getProfileBannerUrl(
 	}
 	if (profile?.userProfile?.banner) {
 		effectiveBanner = profile.userProfile.banner;
-	} else if (user.banner) {
+	} else if (!profile && user.banner) {
 		effectiveBanner = user.banner;
 	}
 	if (effectiveBanner) {
