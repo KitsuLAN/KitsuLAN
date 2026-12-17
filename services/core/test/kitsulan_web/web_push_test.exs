@@ -106,6 +106,39 @@ defmodule KitsulanWeb.WebPushTest do
     assert 0 == Delivery.drain()
   end
 
+  test "только включённое упоминание при ответе даёт push, в том числе при явном повторе", ctx do
+    http(201)
+    {:ok, _} = set(ctx, ctx.sub)
+    original = say(ctx.conn, ctx.user, ctx.public, "Вопрос").message.message_id
+
+    for {enabled, text, count} <- [
+          {false, "Ответ", 0},
+          {true, "Ответ", 1},
+          {true, "<@#{ctx.user_id}>", 1}
+        ] do
+      request = %Kitsulan.Message.V1.SendMessageRequest{
+        channel_id: ctx.public,
+        reply_to_id: original,
+        content: text,
+        mention_reply_author: enabled
+      }
+
+      assert {:ok, _} =
+               call(ctx.conn, "kitsulan.message.v1.MessageService", "SendMessage", request,
+                 token: ctx.owner
+               )
+
+      assert Delivery.drain() == count
+
+      if count == 1 do
+        assert_received {:push, _, body}
+        assert decode(ctx, body) == %{"kitsulan" => 1}
+      end
+
+      refute_received {:push, _, _}
+    end
+  end
+
   test "упоминание, VAPID, шифрование, явный предпросмотр", ctx do
     http(201)
     {:ok, _} = set(ctx, ctx.sub)

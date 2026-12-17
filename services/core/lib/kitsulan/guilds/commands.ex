@@ -1027,9 +1027,20 @@ defmodule Kitsulan.Guilds.Commands do
          do: MemberProfile.changes(member, patch)
   end
 
+  defp mention_changes(_, _, nil), do: {:ok, []}
+
+  defp mention_changes(actor, actor, value) do
+    with :ok <- Kitsulan.Identity.ProfileDetails.validate_mentions(value),
+         do: {:ok, [mention_flags: value]}
+  end
+
+  defp mention_changes(_, _, _),
+    do: {:error, Error.new(:permission_denied, "можно менять только свои настройки упоминаний")}
+
   def update_member(%State{} = state, actor, user_id, attrs) do
     with :ok <- require_member(state, actor),
          {:ok, member} <- fetch_member(state, user_id),
+         {:ok, mentions} <- mention_changes(actor, user_id, attrs[:mention_flags]),
          {:ok, profile} <- profile_changes(state, actor, member, attrs[:profile]),
          {:ok, nickname} <- nickname_change(state, actor, member, attrs.nickname),
          {:ok, role_ids} <- roles_change(state, actor, member, attrs),
@@ -1055,7 +1066,8 @@ defmodule Kitsulan.Guilds.Commands do
           permanent = if member.temporary and role_ids != [], do: [temporary: false], else: []
 
           Repo.update_all(member_query(member),
-            set: [nickname: nickname, version: version] ++ voice ++ permanent ++ profile
+            set:
+              [nickname: nickname, version: version] ++ voice ++ permanent ++ mentions ++ profile
           )
 
           Files.release_profile_images!(MemberProfile.replaced(member, profile))
@@ -1081,7 +1093,8 @@ defmodule Kitsulan.Guilds.Commands do
       updated =
         struct(
           %{member | nickname: nickname, role_ids: role_ids, version: version},
-          voice ++ Keyword.take(profile, [:avatar_blake3, :banner_blake3, :profile_flags])
+          voice ++
+            mentions ++ Keyword.take(profile, [:avatar_blake3, :banner_blake3, :profile_flags])
         )
 
       updated =

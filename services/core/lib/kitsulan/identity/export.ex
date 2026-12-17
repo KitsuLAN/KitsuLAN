@@ -81,7 +81,7 @@ defmodule Kitsulan.Identity.Export do
     profile =
       Repo.get!(User, uid)
       |> Map.take(
-        ~w(id username display_name bio pronouns accent_color timezone timezone_privacy_flags hidden_instance_badges hide_admin_badge inserted_at)a
+        ~w(id username display_name bio pronouns mention_flags accent_color timezone timezone_privacy_flags hidden_instance_badges hide_admin_badge inserted_at)a
       )
 
     settings = Repo.get(UserSetting, uid) || %UserSetting{}
@@ -112,6 +112,7 @@ defmodule Kitsulan.Identity.Export do
             nickname: m.nickname,
             bio: m.bio,
             pronouns: m.pronouns,
+            mention_flags: m.mention_flags,
             accent_color: m.accent_color
           }
       )

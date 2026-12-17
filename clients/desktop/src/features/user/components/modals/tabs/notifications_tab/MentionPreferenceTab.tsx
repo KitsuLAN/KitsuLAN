@@ -38,54 +38,42 @@ const DEFAULT_REPLIES_TO_OMIT_THE_MENTION_AND_WARN_DESCRIPTOR = msg({
 	comment: 'Description text in the mention preference tab.',
 });
 
-type Value = 'no_preference' | 'prefer_mention' | 'prefer_no_mention';
-
-function valueToFlag(value: Value): MentionReplyPreference {
-	switch (value) {
-		case 'prefer_mention':
-			return MentionReplyPreferences.PREFER_MENTION;
-		case 'prefer_no_mention':
-			return MentionReplyPreferences.PREFER_NO_MENTION;
-		default:
-			return MentionReplyPreferences.NO_PREFERENCE;
-	}
-}
-
-function flagToValue(flag: number): Value {
-	if (flag === MentionReplyPreferences.PREFER_MENTION) return 'prefer_mention';
-	if (flag === MentionReplyPreferences.PREFER_NO_MENTION) return 'prefer_no_mention';
-	return 'no_preference';
-}
-
 export const MentionPreferenceTabContent: React.FC = observer(() => {
 	const {i18n} = useLingui();
 	const currentUser = Users.getCurrentUser();
-	const current = flagToValue(currentUser?.mentionFlags ?? 0);
-	const handleChange = async (value: Value) => {
-		const mentionFlags = valueToFlag(value);
+	const current = currentUser?.mentionFlags ?? 0;
+	const handleChange = async (mentionFlags: MentionReplyPreference) => {
 		const updatedUser = await UserCommands.update({mention_flags: mentionFlags});
-		Users.handleUserUpdate({...updatedUser, mention_flags: mentionFlags}, {clearMissingOptionalFields: true});
+		Users.handleUserUpdate(updatedUser, {clearMissingOptionalFields: true});
 	};
 	return (
-		<RadioGroup
+		<RadioGroup<MentionReplyPreference>
 			value={current}
 			onChange={handleChange}
 			aria-label={i18n._(REPLY_MENTION_PREFERENCE_DESCRIPTOR)}
 			options={[
 				{
-					value: 'no_preference',
+					value: MentionReplyPreferences.NO_PREFERENCE,
 					name: i18n._(NO_PREFERENCE_DESCRIPTOR),
 					desc: i18n._(RESPECT_THE_SENDER_S_INTENT_WITH_NO_WARNING_DESCRIPTOR),
 				},
 				{
-					value: 'prefer_mention',
+					value: MentionReplyPreferences.PREFER_MENTION,
 					name: i18n._(PREFER_MENTION_DESCRIPTOR),
 					desc: i18n._(DEFAULT_REPLIES_TO_MENTION_YOU_AND_WARN_THE_DESCRIPTOR),
 				},
 				{
-					value: 'prefer_no_mention',
+					value: MentionReplyPreferences.PREFER_NO_MENTION,
 					name: i18n._(PREFER_NO_MENTION_DESCRIPTOR),
 					desc: i18n._(DEFAULT_REPLIES_TO_OMIT_THE_MENTION_AND_WARN_DESCRIPTOR),
+				},
+				{
+					value: MentionReplyPreferences.PREFER_MENTION_NO_WARNING,
+					name: i18n._(msg`Prefer @mention without warning`),
+				},
+				{
+					value: MentionReplyPreferences.PREFER_NO_MENTION_NO_WARNING,
+					name: i18n._(msg`Prefer no @mention without warning`),
 				},
 			]}
 			data-flx="user.notifications-tab.mention-preference-tab.mention-preference-tab-content.radio-group.change"

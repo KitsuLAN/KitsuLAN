@@ -471,6 +471,8 @@ message Member {
   bytes banner_blake3 = 10;
   // Не наследовать аватар (1) или баннер (2) основного профиля.
   uint32 profile_flags = 11;
+  // Как User.mention_flags, но 0 наследует настройку аккаунта.
+  uint32 mention_flags = 12;
 }
 
 message Invite {
@@ -1550,6 +1552,8 @@ message UpdateMemberRequest {
   // Причина тайм-аута, до 512 символов: для журнала действий сообщества.
   string timeout_reason = 9;
   MemberProfilePatch profile = 10;
+  // Только для себя, независимо от права менять профиль.
+  optional uint32 mention_flags = 11;
 }
 
 // Только для собственного участия. Пропущенные поля не изменяются.

@@ -28,6 +28,36 @@ defmodule KitsulanWeb.MessageInboxTest do
     Enum.map(page.entries, & &1.message.message_id)
   end
 
+  test "ответ упоминает только автора исходного сообщения по выбору отправителя", ctx do
+    original = say(ctx.conn, ctx.user, ctx.public, "Вопрос").message.message_id
+    own = send_id(ctx, "Другое")
+
+    reply = fn id, enabled, text ->
+      request = %M.SendMessageRequest{
+        channel_id: ctx.public,
+        content: text,
+        reply_to_id: id,
+        mention_reply_author: enabled
+      }
+
+      {:ok, %{message: message}} = rpc(%{ctx | user: ctx.owner}, "SendMessage", request)
+      message
+    end
+
+    assert reply.(original, false, "Тихо").mention_user_ids == []
+    assert reply.(own, true, "Себе").mention_user_ids == []
+    assert reply.(0, true, "Не ответ").mention_user_ids == []
+    assert mentions(ctx) == []
+    ping = reply.(original, true, "Ответ")
+    assert ping.mention_user_ids == [ctx.user_id]
+    assert mentions(ctx) == [ping.message_id]
+    explicit = "<@#{ctx.user_id}>"
+    both = reply.(original, true, explicit)
+    assert both.mention_user_ids == [ctx.user_id]
+    manual = reply.(original, false, explicit)
+    assert mentions(ctx) == [manual.message_id, both.message_id, ping.message_id]
+  end
+
   test "вторая сессия получает изменение закладок и снятие упоминаний", ctx do
     id = send_id(ctx, "<@#{ctx.user_id}>")
     {client, _, _} = sync(ctx.port, ctx.user)

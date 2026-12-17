@@ -3,7 +3,7 @@
 
 import {normalizeLocale} from '@app/app/I18n';
 import {Platform} from '@app/features/platform/types/Platform';
-import {DELETED_USER_USERNAME} from '@fluxer/constants/src/UserConstants';
+import {DELETED_USER_USERNAME, isMentionReplyPreference} from '@fluxer/constants/src/UserConstants';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
 import {type User, UserFlag} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -56,6 +56,7 @@ export function userPartial(user: User | undefined): UserPartial {
 		username: user?.username ?? '',
 		discriminator: '0',
 		global_name: user?.displayName || null,
+		...(user && {mention_flags: isMentionReplyPreference(user.mentionFlags) ? user.mentionFlags : 0}),
 		avatar: user && user.avatarBlake3.length > 0 ? hex(user.avatarBlake3) : null,
 		avatar_color: null,
 		flags: 0,

@@ -14,6 +14,7 @@ import {type BridgeRequest, fluxerError, type Route, requireGateway, route} from
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {Code, ConnectError} from '@connectrpc/connect';
 import {customBadgeIdFromProfileBadgeKey} from '@fluxer/constants/src/BadgeConstants';
+import {isMentionReplyPreference} from '@fluxer/constants/src/UserConstants';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import type {AuthSessionResponse} from '@fluxer/schema/src/domains/auth/AuthSchemas';
 import {ClientKind} from '@kitsulan/proto/kitsulan/common/v1/common_pb';
@@ -55,7 +56,7 @@ function presentUser(request: BridgeRequest, user: User | undefined): User {
 }
 
 const PROFILE_FIELDS = new Set([
-	'username', 'global_name', 'avatar', 'banner', 'bio', 'pronouns', 'accent_color', 'timezone', 'timezone_privacy_flags',
+	'mention_flags', 'username', 'global_name', 'avatar', 'banner', 'bio', 'pronouns', 'accent_color', 'timezone', 'timezone_privacy_flags',
 	'hidden_profile_badges',
 ]);
 
@@ -228,6 +229,8 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		const body = bodyOf(request);
 		const unknown = Object.keys(body).filter((key) => !PROFILE_FIELDS.has(key));
 		if (unknown.length > 0) throw notSupported(request, unknown);
+		const mentionFlags = body.mention_flags;
+		if (mentionFlags !== undefined && !isMentionReplyPreference(mentionFlags)) throw invalidField(request, 'mention_flags');
 		const username = body.username;
 		const name = body.global_name;
 		if (username !== undefined && typeof username !== 'string') {
@@ -248,6 +251,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		const response = await request.api.identity
 			.updateProfile(
 				{
+					mentionFlags,
 					...(username !== undefined && {username}),
 					...(name !== undefined && {displayName: name ?? ''}),
 					...(avatar !== undefined && {avatarBlake3: avatar}),

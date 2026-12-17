@@ -252,6 +252,14 @@ export const GuildNotificationSettingsModal = observer(({guildId}: {guildId: str
 			value: MentionReplyPreferences.PREFER_NO_MENTION,
 			name: i18n._(PREFER_NO_MENTION_OPTION_DESCRIPTOR),
 		},
+		{
+			value: MentionReplyPreferences.PREFER_MENTION_NO_WARNING,
+			name: i18n._(msg`Prefer @mention without warning`),
+		},
+		{
+			value: MentionReplyPreferences.PREFER_NO_MENTION_NO_WARNING,
+			name: i18n._(msg`Prefer no @mention without warning`),
+		},
 	];
 	const handleMentionPreferenceChange = (value: number) => {
 		void GuildMemberCommands.updateProfile(guildId, {mention_flags: value});

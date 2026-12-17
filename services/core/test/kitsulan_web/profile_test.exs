@@ -20,6 +20,17 @@ defmodule KitsulanWeb.ProfileTest do
   setup_all :start_gateway
   setup [:put_client_ip, :reset_runtime, :gateway_world]
 
+  # Другие модули входят с тем же именем. Песочница БД не сбрасывает счётчик ETS.
+  setup do
+    reset = fn ->
+      :ets.match_delete(Kitsulan.RateLimit, {{{:login, :subject, "fox"}, :_}, :_, :_})
+    end
+
+    reset.()
+    on_exit(reset)
+    :ok
+  end
+
   defp update_profile(conn, token, fields) do
     call(conn, @identity, "UpdateProfile", struct!(Id.UpdateProfileRequest, fields), token: token)
   end
@@ -54,6 +65,83 @@ defmodule KitsulanWeb.ProfileTest do
       {client, :timeout} ->
         {client, :timeout}
     end
+  end
+
+  test "предпочтение ответа передаётся с карточкой и участием, сброс отличается от пропуска",
+       ctx do
+    {observer, _, _} = sync(ctx.port, ctx.owner)
+    local = %G.UpdateMemberRequest{guild_id: ctx.guild_id, user_id: ctx.user_id}
+
+    change = fn token, flags ->
+      call(ctx.conn, @guilds, "UpdateMember", %{local | mention_flags: flags}, token: token)
+    end
+
+    assert {:ok, %{member: %{mention_flags: 0}}} = change.(ctx.user, nil)
+    assert {:error, "permission_denied", _, _} = change.(ctx.owner, 1)
+
+    assert {:ok, %{user: %{mention_flags: 5}}} =
+             update_profile(ctx.conn, ctx.user, mention_flags: 5)
+
+    {observer, %{mention_flags: 5}} = user_updated(observer)
+    assert {:ok, %{member: %{mention_flags: 6}}} = change.(ctx.user, 6)
+
+    {observer, %{kind: {:event, %{kind: {:member_updated, %{member: %{mention_flags: 6}}}}}}} =
+      Client.recv_until(
+        observer,
+        &match?(%GW.ServerFrame{kind: {:event, %{kind: {:member_updated, _}}}}, &1),
+        2000
+      )
+
+    Client.close(observer)
+
+    for value <- [3, 4, 7, 8, 256] do
+      assert {:error, "invalid_argument", _, _} = change.(ctx.user, value)
+
+      assert {:error, "invalid_argument", _, _} =
+               update_profile(ctx.conn, ctx.user, mention_flags: value)
+    end
+
+    assert {:ok, %{user: %{mention_flags: 5}}} = update_profile(ctx.conn, ctx.user, bio: "Текст")
+    assert {:ok, %{member: %{mention_flags: 6}}} = change.(ctx.user, nil)
+
+    role = %G.UpdateRoleRequest{guild_id: ctx.guild_id, role_id: ctx.guild_id, permissions: 0}
+    assert {:ok, _} = call(ctx.conn, @guilds, "UpdateRole", role, token: ctx.owner)
+
+    for value <- [1, 2, 5, 6, 0] do
+      assert {:ok, %{member: %{mention_flags: ^value}}} = change.(ctx.user, value)
+
+      assert {:ok, %{user: %{mention_flags: ^value}}} =
+               update_profile(ctx.conn, ctx.user, mention_flags: value)
+    end
+  end
+
+  test "после повторного вступления сохраняется только выбор аккаунта", ctx do
+    req = %G.UpdateMemberRequest{guild_id: ctx.guild_id, user_id: ctx.user_id, mention_flags: 2}
+    assert {:ok, _} = update_profile(ctx.conn, ctx.user, mention_flags: 1)
+    assert {:ok, _} = call(ctx.conn, @guilds, "UpdateMember", req, token: ctx.user)
+
+    leave = %G.LeaveGuildRequest{
+      guild_id: ctx.guild_id,
+      issued_at_ms: System.os_time(:millisecond)
+    }
+
+    assert {:ok, _} = call(ctx.conn, @guilds, "LeaveGuild", leave, token: ctx.user)
+
+    {:ok, %{invite: invite}} =
+      call(ctx.conn, @guilds, "CreateInvite", %G.CreateInviteRequest{guild_id: ctx.guild_id},
+        token: ctx.owner
+      )
+
+    assert {:ok, _} =
+             call(ctx.conn, @guilds, "JoinByInvite", %G.JoinByInviteRequest{code: invite.code},
+               token: ctx.user
+             )
+
+    assert {:ok, %{member: %{mention_flags: 0}}} =
+             call(ctx.conn, @guilds, "UpdateMember", %{req | mention_flags: nil}, token: ctx.user)
+
+    assert {:ok, %{account: %{user: %{mention_flags: 1}}}} =
+             call(ctx.conn, @identity, "GetAccount", %Id.GetAccountRequest{}, token: ctx.user)
   end
 
   test "профиль: имя пользователя и отображаемое, проверки, событие — каждому, кто видит, по одному",

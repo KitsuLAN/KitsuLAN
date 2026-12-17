@@ -531,7 +531,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	/**
 	 * Nonce ядра — ключ идемпотентности навсегда, поэтому свой и случайный: nonce Fluxer точен до
 	 * миллисекунды. Повтор с тем же nonce Fluxer получает тот же свой (`outgoingNonce`).
-	 * Стикеры, TTS, флаги и allowed_mentions ядро не знает — не передаются; у вложений — спойлер и
+	 * Из allowed_mentions учитывается только replied_user; у вложений — спойлер и
 	 * описание. Пересылка (Р351) — `message_reference` FORWARD → `forward` (`forwardOf`).
 	 */
 	route('POST', '/channels/:channel_id/messages', async (request) => {
@@ -543,6 +543,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const forward = reference?.type === MessageReferenceTypes.FORWARD ? forwardOf(request, reference) : undefined;
 		const content = field(body, 'content');
 		const nonce = field(body, 'nonce');
+		const replyToId = forward === undefined ? snowflake(reference?.message_id) : 0n;
 		// Билет — вместе с загрузкой: событие о новом сообщении может прийти раньше ответа команды.
 		const [attachments] =
 			files.length > 0
@@ -556,7 +557,8 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 				channelId: target.channelId,
 				content: typeof content === 'string' ? content : '',
 				nonce: target.gateway.outgoingNonce(typeof nonce === 'string' ? nonce : undefined),
-				replyToId: forward === undefined ? snowflake(reference?.message_id) : 0n,
+				replyToId,
+				mentionReplyAuthor: replyToId !== 0n && field(field(body, 'allowed_mentions'), 'replied_user') === true,
 				attachments,
 				savedMediaId,
 				forward,

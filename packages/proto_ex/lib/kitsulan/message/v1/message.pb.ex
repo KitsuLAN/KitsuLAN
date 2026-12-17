@@ -551,6 +551,7 @@ defmodule Kitsulan.Message.V1.SendMessageRequest do
   field :sticker_ids, 7, repeated: true, type: :fixed64, json_name: "stickerIds"
   field :forward, 8, type: Kitsulan.Message.V1.ForwardRef
   field :saved_media_id, 9, type: :fixed64, json_name: "savedMediaId"
+  field :mention_reply_author, 10, type: :bool, json_name: "mentionReplyAuthor"
 end
 
 defmodule Kitsulan.Message.V1.ForwardRef do

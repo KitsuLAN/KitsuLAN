@@ -151,6 +151,9 @@ export const MentionReplyPreferencesSchema = createInt32EnumType(
 			'PREFER_NO_MENTION',
 			MentionReplyPreferencesDescriptions.PREFER_NO_MENTION,
 		],
+		...(['PREFER_MENTION_NO_WARNING', 'PREFER_NO_MENTION_NO_WARNING'] as const).map(
+			(key) => [MentionReplyPreferences[key], key, MentionReplyPreferencesDescriptions[key]] as const,
+		),
 	],
 	'Reply mention preference',
 	'MentionReplyPreferences',

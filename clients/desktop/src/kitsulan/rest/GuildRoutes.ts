@@ -21,6 +21,7 @@ import {
 } from '@app/kitsulan/rest/RestBridge';
 import {kitsulanError} from '@app/kitsulan/rpc/KitsulanApi';
 import {ConnectError} from '@connectrpc/connect';
+import {isMentionReplyPreference} from '@fluxer/constants/src/UserConstants';
 import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 import {
 	ContentWarningLevel,
@@ -609,6 +610,9 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		const gateway = requireGateway(request);
 		const body = bodyOf(request);
 		const known = ['nick', 'mute', 'deaf', 'channel_id', 'connection_id'];
+		if (request.params.user_id === '@me') known.push('mention_flags');
+		const mentionFlags = body.mention_flags;
+		if (mentionFlags !== undefined && !isMentionReplyPreference(mentionFlags)) throw invalidField(request, 'mention_flags');
 		if (KitsulanCapabilities.guildProfiles && request.params.user_id === '@me') known.push(...profileFields);
 		if (KitsulanCapabilities.moderationExtras) known.push('communication_disabled_until', 'timeout_reason');
 		rejectUnknown(request, body, new Set(known));
@@ -645,6 +649,7 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 			{
 				guildId,
 				userId,
+				mentionFlags,
 				profile: await memberProfilePatch(request, body),
 				...('nick' in body && {nickname: typeof body.nick === 'string' ? body.nick : ''}),
 				...(voiceMute !== undefined && {voiceMute}),

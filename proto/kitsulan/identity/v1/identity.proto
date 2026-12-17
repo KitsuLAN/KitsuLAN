@@ -45,6 +45,8 @@ message User {
   UserHome home = 6;
   // Баннер профиля там же, где аватар; пусто — баннера нет.
   bytes banner_blake3 = 7;
+  // Ответы: 0 — без предпочтения, 1 — упоминать, 2 — нет. +4 отключает предупреждение.
+  uint32 mention_flags = 8;
 }
 
 // Дом человека из другого инстанса (Р98): глобальная ссылка — пара
@@ -690,6 +692,7 @@ message UpdateProfileRequest {
   optional bool hide_admin_badge = 10;
   // Отсутствие сохраняет прежний выбор. Пустой список показывает все.
   HiddenInstanceBadges hidden_instance_badges = 11;
+  optional uint32 mention_flags = 12;
 }
 
 message HiddenInstanceBadges {

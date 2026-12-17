@@ -448,6 +448,7 @@ defmodule KitsulanWeb.Rpc.IdentityService do
       banner_blake3: request.banner_blake3,
       bio: request.bio,
       pronouns: request.pronouns,
+      mention_flags: request.mention_flags,
       accent_color: request.accent_color,
       timezone: request.timezone,
       timezone_privacy_flags: request.timezone_privacy_flags,

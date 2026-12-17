@@ -154,6 +154,7 @@ defmodule Kitsulan.Identity.V1.User do
   field :flags, 5, type: :fixed32
   field :home, 6, type: Kitsulan.Identity.V1.UserHome
   field :banner_blake3, 7, type: :bytes, json_name: "bannerBlake3"
+  field :mention_flags, 8, type: :uint32, json_name: "mentionFlags"
 end
 
 defmodule Kitsulan.Identity.V1.UserHome do
@@ -971,6 +972,8 @@ defmodule Kitsulan.Identity.V1.UpdateProfileRequest do
   field :hidden_instance_badges, 11,
     type: Kitsulan.Identity.V1.HiddenInstanceBadges,
     json_name: "hiddenInstanceBadges"
+
+  field :mention_flags, 12, proto3_optional: true, type: :uint32, json_name: "mentionFlags"
 end
 
 defmodule Kitsulan.Identity.V1.HiddenInstanceBadges do
