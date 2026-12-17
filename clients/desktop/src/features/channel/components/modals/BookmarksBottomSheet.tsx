@@ -2,7 +2,7 @@
 
 import {useInboxHistoryAccess} from '@app/features/messaging/hooks/useInboxHistoryAccess';
 import {LongPressable} from '@app/features/app/components/LongPressable';
-import {SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
+import {ClosedDMBookmark, SavedMessageMissingCard} from '@app/features/app/components/shared/SavedMessageMissingCard';
 import {Message as MessageComponent} from '@app/features/channel/components/ChannelMessage';
 import styles from '@app/features/channel/components/modals/BookmarksBottomSheet.module.css';
 import Channels from '@app/features/channel/state/Channels';
@@ -207,7 +207,7 @@ interface MessageWithLongPressProps {
 
 const MessageWithLongPress = observer(({message, onLongPress, onClick}: MessageWithLongPressProps) => {
 	const channel = Channels.getChannel(message.channelId);
-	if (!channel) return null;
+	if (!channel) return message.guildId ? null : <ClosedDMBookmark message={message} />;
 	return (
 		<LongPressable
 			className={styles.messagePreviewCard}
