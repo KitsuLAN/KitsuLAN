@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import styles from '@app/features/channel/components/bottomsheets/ChannelDetailsBottomSheet.module.css';
 import {GROUP_OWNER_DESCRIPTOR} from '@app/features/channel/components/bottomsheets/channel_details_bottom_sheet/ChannelDetailsBottomSheetShared';
@@ -43,7 +44,7 @@ export const DMMembersList: React.FC<DMMembersListProps> = ({
 	const recipientDisplayName = recipient ? NicknameUtils.getNickname(recipient, null, channel.id) : '';
 	return (
 		<div className={styles.dmMembersContainer} data-flx="channel.channel-details-bottom-sheet.dm-members-container">
-			{isDM && recipient && RuntimeConfig.dmPickerAvailable && (
+			{KitsulanCapabilities.groupDms && isDM && recipient && RuntimeConfig.dmPickerAvailable && (
 				<button
 					type="button"
 					className={styles.newGroupButton}

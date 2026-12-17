@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import * as AuthenticationCommands from '@app/features/auth/commands/AuthenticationCommands';
 import {isAccountTransitionAbortError} from '@app/features/platform/state/AccountTransitionAbort';
 import type {InstanceHTTPTarget} from '@app/features/platform/transport/InstanceHTTP';
@@ -48,7 +49,7 @@ export function useUsernameSuggestions({globalName, username, target, enabled = 
 		[target],
 	);
 	useEffect(() => {
-		if (!enabled) {
+		if (!KitsulanCapabilities.usernameLookup || !enabled) {
 			return;
 		}
 		if (username && username.trim().length > 0) {

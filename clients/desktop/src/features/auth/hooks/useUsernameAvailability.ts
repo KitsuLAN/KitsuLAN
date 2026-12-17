@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import * as AuthenticationCommands from '@app/features/auth/commands/AuthenticationCommands';
 import {useDebouncedAsyncResource} from '@app/features/platform/hooks/useDebouncedAsyncResource';
 import {isAccountTransitionAbortError} from '@app/features/platform/state/AccountTransitionAbort';
@@ -19,7 +20,7 @@ export function useUsernameAvailability(
 	enabled: boolean,
 ): UsernameAvailability {
 	const request = useMemo(() => {
-		if (!enabled || username.length === 0) {
+		if (!KitsulanCapabilities.usernameLookup || !enabled || username.length === 0) {
 			return null;
 		}
 		return {
@@ -33,7 +34,7 @@ export function useUsernameAvailability(
 			logger.warn('Failed to check username availability', {username: name, error});
 		}
 	});
-	if (!enabled || username.length === 0 || result?.input !== username) {
+	if (!KitsulanCapabilities.usernameLookup || !enabled || username.length === 0 || result?.input !== username) {
 		return 'idle';
 	}
 	if (result.status === 'pending') {

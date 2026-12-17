@@ -141,7 +141,7 @@ export const CreateDMBottomSheet = observer(({isOpen, onClose}: CreateDMBottomSh
 							variant="primary"
 							className={styles.createButton}
 							onClick={handleCreate}
-							disabled={modalLogic.isCreating}
+							disabled={!modalLogic.canCreate}
 							submitting={modalLogic.isCreating}
 							data-flx="channel.create-dm-bottom-sheet.create-button"
 						>

@@ -6,6 +6,7 @@ import * as PrivateChannelCommands from '@app/features/channel/commands/PrivateC
 import type {UnaddableRecipient} from '@app/features/channel/components/modals/UnaddableRecipientsConfirmModal';
 import {UnaddableRecipientsConfirmModal} from '@app/features/channel/components/modals/UnaddableRecipientsConfirmModal';
 import type {Channel} from '@app/features/channel/models/Channel';
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {getDuplicateGroupDMChannels, getMaxGroupDmOtherRecipients} from '@app/features/channel/utils/GroupDmUtils';
 import {focusChannelTextareaAfterNavigation} from '@app/features/messaging/utils/ChannelTextareaFocusUtils';
 import * as NavigationCommands from '@app/features/navigation/commands/NavigationCommands';
@@ -92,6 +93,7 @@ type CreateDmRestriction = TierGateDenial;
 interface CreateDMModalLogicState {
 	selectedUserIds: Array<string>;
 	isCreating: boolean;
+	canCreate: boolean;
 	searchQuery: string;
 	maxSelections: number;
 	buttonText: string;
@@ -151,19 +153,20 @@ export function useCreateDMModalLogic(
 	}, [initialRecipients, resetKey]);
 	const [isCreating, setIsCreating] = useState(false);
 	const [searchQuery, setSearchQuery] = useState('');
-	const maxSelections = providedMaxSelections ?? getMaxGroupDmOtherRecipients();
+	const maxSelections = KitsulanCapabilities.groupDms ? (providedMaxSelections ?? getMaxGroupDmOtherRecipients()) : 1;
 	const restriction = getCreateDmRestriction(Users.currentUser);
+	const canCreate = !isCreating && !restriction && (KitsulanCapabilities.groupDms || selectedUserIds.length === 1);
 	const handleToggle = useCallback((userId: string) => {
 		setSelectedUserIds((prev) => {
 			if (prev.includes(userId)) {
 				return prev.filter((id) => id !== userId);
 			}
-			return [...prev, userId];
+			return prev.length >= maxSelections ? prev : [...prev, userId];
 		});
-	}, []);
+	}, [maxSelections]);
 	const createChannel = useCallback(
 		async (userIds: Array<string>) => {
-			if (restriction) return;
+			if (restriction || (!KitsulanCapabilities.groupDms && userIds.length !== 1)) return;
 			if (userIds.length !== 1 && blockIfAccountLimited()) return;
 			setIsCreating(true);
 			try {
@@ -217,7 +220,7 @@ export function useCreateDMModalLogic(
 		[autoCloseOnCreate, restriction],
 	);
 	const handleCreate = useCallback(async () => {
-		if (isCreating || restriction) return null;
+		if (!canCreate) return null;
 		const selectionSnapshot = [...selectedUserIds];
 		if (selectionSnapshot.length > 1) {
 			const duplicates = getDuplicateGroupDMChannels(selectionSnapshot, duplicateExcludeChannelId);
@@ -227,8 +230,9 @@ export function useCreateDMModalLogic(
 		}
 		await createChannel(selectionSnapshot);
 		return null;
-	}, [selectedUserIds, isCreating, restriction, createChannel, duplicateExcludeChannelId]);
+	}, [selectedUserIds, canCreate, createChannel, duplicateExcludeChannelId]);
 	const buttonText = useMemo(() => {
+		if (!KitsulanCapabilities.groupDms) return i18n._(CREATE_DM_DESCRIPTOR);
 		if (selectedUserIds.length === 0) {
 			return i18n._(CREATE_GROUP_DM_DESCRIPTOR);
 		}
@@ -242,6 +246,7 @@ export function useCreateDMModalLogic(
 	}, [i18n.locale]);
 	return {
 		selectedUserIds,
+		canCreate,
 		isCreating,
 		searchQuery,
 		maxSelections,

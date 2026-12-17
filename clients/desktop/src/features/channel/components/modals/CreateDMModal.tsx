@@ -99,7 +99,7 @@ export const CreateDMModal = observer((props: CreateDMModalProps) => {
 				{!restriction && (
 					<Button
 						onClick={handleCreate}
-						disabled={modalLogic.isCreating}
+						disabled={!modalLogic.canCreate}
 						submitting={modalLogic.isCreating}
 						data-flx="channel.create-dm-modal.button.create"
 					>

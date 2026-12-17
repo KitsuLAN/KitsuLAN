@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
 import styles from '@app/features/app/components/layout/app_layout/nagbars/DesktopNotificationNagbar.module.css';
 import {Nagbar} from '@app/features/app/components/layout/Nagbar';
@@ -55,7 +56,7 @@ const ENABLE_DESKTOP_NOTIFICATIONS_MESSAGE_DESCRIPTOR = msg({
 });
 export const DesktopNotificationNagbar = observer(({isMobile}: {isMobile: boolean}) => {
 	const {i18n} = useLingui();
-	const isPwaMobile = isPwaOnMobileOrTablet();
+	const isPwaMobile = KitsulanCapabilities.mobilePush && isPwaOnMobileOrTablet();
 	const {refresh} = usePushSubscriptions(isPwaMobile);
 	const notificationSettingsPath = formatUserSettingsPath(i18n, 'notifications', 'notifications');
 	const handleEnable = () => {

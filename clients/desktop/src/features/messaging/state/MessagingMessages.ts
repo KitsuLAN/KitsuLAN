@@ -1342,6 +1342,8 @@ class Messages {
 		let hasChanges = false;
 		for (const [channelId, messageData] of Object.entries(action.messages)) {
 			if (!messageData?.id || !messageData.author) continue;
+			const channel = Channels.getChannel(channelId);
+			if (!channel || (channel.lastMessageId && SnowflakeUtils.compare(channel.lastMessageId, messageData.id) > 0)) continue;
 			Channels.handleMessageCreate({message: messageData});
 			const channelMessages = ChannelMessages.getOrCreate(channelId);
 			if (!channelMessages.has(messageData.id)) {

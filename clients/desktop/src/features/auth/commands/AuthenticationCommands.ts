@@ -35,10 +35,6 @@ const withAuthLocaleHeader = (headers?: Record<string, string>): Record<string, 
 	...(headers ?? {}),
 });
 
-function isRouteUnimplemented(error: unknown): boolean {
-	return error instanceof HttpError && (error.status === 404 || error.status === 405);
-}
-
 export const VerificationResult = {
 	SUCCESS: 'SUCCESS',
 	EXPIRED_TOKEN: 'EXPIRED_TOKEN',
@@ -704,42 +700,21 @@ export async function initiateDesktopHandoff(target: InstanceHTTPTarget): Promis
 	return response.body;
 }
 
-async function readDesktopHandoffStatus(
-	code: string,
-	target: InstanceHTTPTarget,
-): Promise<DesktopHandoffStatusResponse> {
-	const response = await instanceRequest<DesktopHandoffStatusResponse>({
-		method: 'GET',
-		path: Endpoints.AUTH_HANDOFF_STATUS(code),
-		target,
-		auth: 'none',
-	});
-	return response.body;
-}
-
 export async function pollDesktopHandoffStatus(
 	code: string,
 	pollSecret: string | null | undefined,
 	target: InstanceHTTPTarget,
 ): Promise<DesktopHandoffStatusResponse> {
-	if (pollSecret == null || pollSecret.length === 0) {
-		return readDesktopHandoffStatus(code, target);
-	}
-	try {
-		const response = await instanceRequest<DesktopHandoffStatusResponse>({
-			method: 'POST',
-			path: Endpoints.AUTH_HANDOFF_STATUS(code),
-			target,
-			body: {poll_secret: pollSecret},
-			auth: 'none',
-		});
-		return response.body;
-	} catch (error) {
-		if (!isRouteUnimplemented(error)) {
-			throw error;
-		}
-		return readDesktopHandoffStatus(code, target);
-	}
+	// У KitsuLAN статус доступен только с секретом из StartLoginHandoff.
+	if (!pollSecret) throw new Error('Missing handoff poll secret');
+	const response = await instanceRequest<DesktopHandoffStatusResponse>({
+		method: 'POST',
+		path: Endpoints.AUTH_HANDOFF_STATUS(code),
+		target,
+		body: {poll_secret: pollSecret},
+		auth: 'none',
+	});
+	return response.body;
 }
 
 export async function completeDesktopHandoff({
