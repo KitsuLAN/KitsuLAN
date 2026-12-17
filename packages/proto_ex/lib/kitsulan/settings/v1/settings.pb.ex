@@ -367,6 +367,11 @@ defmodule Kitsulan.Settings.V1.UserSettings do
     json_name: "groupDmAddPermissionFlags"
 
   field :profile_privacy, 37, proto3_optional: true, type: :uint32, json_name: "profilePrivacy"
+
+  field :default_share_voice_activity, 38,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "defaultShareVoiceActivity"
 end
 
 defmodule Kitsulan.Settings.V1.RestrictedGuilds do
@@ -517,6 +522,11 @@ defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
     json_name: "groupDmAddPermissionFlags"
 
   field :profile_privacy, 37, proto3_optional: true, type: :uint32, json_name: "profilePrivacy"
+
+  field :default_share_voice_activity, 38,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "defaultShareVoiceActivity"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsResponse do

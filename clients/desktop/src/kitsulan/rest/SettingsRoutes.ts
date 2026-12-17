@@ -152,6 +152,7 @@ const FIELDS = new Map<string, Reader>([
 	['incoming_call_flags', read(incomingCalls, (incomingCallFlags) => ({incomingCallFlags}))],
 	['group_dm_add_permission_flags', read(audience, (groupDmAddPermissionFlags) => ({groupDmAddPermissionFlags}))],
 	['friend_source_flags', read(sources, (friendSourceFlags) => ({friendSourceFlags}))],
+	['default_share_voice_activity', read(flag, (defaultShareVoiceActivity) => ({defaultShareVoiceActivity}))],
 	['default_guilds_restricted', read(flag, (defaultGuildsRestricted) => ({defaultGuildsRestricted}))],
 	['restricted_guilds', read(strings, (ids) => ({restrictedGuilds: {guildIds: ids.map(snowflake)}}))],
 	['developer_mode', read(flag, (developerMode) => ({developerMode}))],

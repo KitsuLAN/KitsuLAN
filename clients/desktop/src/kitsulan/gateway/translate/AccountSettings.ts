@@ -195,7 +195,7 @@ export function accountSettings(s: UserSettings | undefined, deviceLocale: strin
 			s?.profilePrivacy === ProfilePrivacyLevels.ALL_GUILDS || s?.profilePrivacy === ProfilePrivacyLevels.FRIENDS_ONLY
 				? s.profilePrivacy
 				: ProfilePrivacyLevels.SMALL_GUILDS_ONLY,
-		default_share_voice_activity: true,
+		default_share_voice_activity: s?.defaultShareVoiceActivity ?? true,
 		privacy_setup_version: PRIVACY_SETUP_VERSION,
 		privacy_setup_completed_at: null,
 	};

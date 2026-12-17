@@ -26,6 +26,8 @@ export function friendRelationship(f: Friendship, user: UserPartial | undefined)
 			f.state === FriendshipState.INCOMING ? RelationshipTypes.INCOMING_REQUEST : RelationshipTypes.OUTGOING_REQUEST,
 		...(user !== undefined && {user}),
 		nickname: f.nickname || null,
+		share_voice_activity: f.shareVoiceActivity ?? null,
+		friend_shares_voice_activity: f.friendSharesVoiceActivity === true,
 		since: isoFromMs(f.sinceMs),
 	};
 }

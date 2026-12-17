@@ -34,6 +34,7 @@ defmodule Kitsulan.Settings.AccountFields do
     developer_mode: :boolean,
     message_display_compact: :boolean,
     profile_privacy: :profile_privacy,
+    default_share_voice_activity: :boolean,
     friend_source_flags: :friend_sources,
     incoming_call_flags: :incoming_calls,
     group_dm_add_permission_flags: :group_add,

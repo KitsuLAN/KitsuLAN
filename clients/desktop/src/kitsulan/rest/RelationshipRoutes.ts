@@ -62,9 +62,15 @@ export const RELATIONSHIP_ROUTES: ReadonlyArray<Route> = [
 		if (type !== undefined) throw unavailable(request);
 		return change(request, {case: 'accept', value: true});
 	}),
-	route('PATCH', byId, (request) =>
-		change(request, {case: 'nickname', value: (request.body as {nickname: string | null}).nickname ?? ''}),
-	),
+	route('PATCH', byId, (request) => {
+		const body = request.body as {nickname?: string | null; share_voice_activity?: boolean | null};
+		if (body.share_voice_activity === null) return change(request, {case: 'inheritVoiceActivity', value: true});
+		if (typeof body.share_voice_activity === 'boolean') {
+			return change(request, {case: 'shareVoiceActivity', value: body.share_voice_activity});
+		}
+		if (body.nickname === undefined) throw unavailable(request);
+		return change(request, {case: 'nickname', value: body.nickname ?? ''});
+	}),
 	route('DELETE', byId, (request) =>
 		Relationships.isBlocked(request.params.user_id)
 			? setBlocked(request, false)

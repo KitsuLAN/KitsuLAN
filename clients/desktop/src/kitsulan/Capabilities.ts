@@ -59,7 +59,7 @@ export const KitsulanCapabilities = {
 	dmPrivacy: true,
 	botDmPrivacy: false,
 	callAndGroupPrivacy: true,
-	friendActivityPrivacy: false,
+	friendActivityPrivacy: true,
 	/** Второй фактор — код из приложения-аутентификатора (Ш5.5а, Р153). */
 	totp: true,
 	/**

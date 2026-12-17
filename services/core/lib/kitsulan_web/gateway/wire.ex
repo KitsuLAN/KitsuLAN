@@ -474,6 +474,8 @@ defmodule KitsulanWeb.Gateway.Wire do
           f.state
         ),
       nickname: f.nickname || "",
+      share_voice_activity: f.share_voice_activity,
+      friend_shares_voice_activity: f.friend_shares_voice_activity,
       since_ms: Kitsulan.Time.to_ms(f.since)
     }
   end

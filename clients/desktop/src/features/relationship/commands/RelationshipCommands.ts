@@ -93,6 +93,10 @@ export async function blockUser(userId: string) {
 	}
 }
 
+export async function updateFriendVoiceActivity(userId: string, value: boolean | null) {
+	await http.patch(Endpoints.USER_RELATIONSHIP(userId), {body: {share_voice_activity: value}});
+}
+
 export async function updateFriendNickname(userId: string, nickname: string | null) {
 	try {
 		await dispatchRelationshipCommand({kind: 'nickname', userId, nickname});
