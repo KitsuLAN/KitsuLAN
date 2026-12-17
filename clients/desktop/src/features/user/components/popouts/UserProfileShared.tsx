@@ -364,6 +364,7 @@ export const UserProfileRoles: React.FC<{
 	canManageRoles: boolean;
 }> = observer(({profile, user, memberRoles, canManageRoles}) => {
 	const {i18n} = useLingui();
+	if (profile.profileLimited) return null;
 	return profile?.guild && profile?.guildMember && (memberRoles.length > 0 || canManageRoles) ? (
 		<div className={styles.rolesContainer} data-flx="user.user-profile-shared.user-profile-roles.roles-container">
 			<div className={styles.rolesHeader} data-flx="user.user-profile-shared.user-profile-roles.roles-header">
