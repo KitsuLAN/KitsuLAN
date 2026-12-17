@@ -115,7 +115,7 @@ function attachmentChanges(
 	const changes: Array<AttachmentChange> = [];
 	for (const entry of value as Array<Body | null>) {
 		const attachment = current.find((item) => item.id === String(entry?.id));
-		if (entry === null || attachment === undefined || !attachment.content_hash) {
+		if (entry === null || entry.upload_filename || attachment === undefined || !attachment.content_hash) {
 			throw notYet(request, 'Новых файлов при правке у KitsuLAN нет');
 		}
 		listed.add(attachment.id);
@@ -349,6 +349,29 @@ const deletionOptions = (request: BridgeRequest) => ({
 });
 
 export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
+	/** Мобильный список ЛС. Снимок для превью, без изменения pts и отметки чтения. */
+	route('POST', '/users/@me/preload-messages', async (request) => {
+		const channels = field(request.body, 'channels');
+		if (!Array.isArray(channels) || channels.length > 100) throw invalidField(request, 'channels');
+		const gateway = requireGateway(request);
+		const ids = [...new Set(channels.map(snowflake))].filter((id) => id > 0n && gateway.guildOf(id) === 0n);
+		const previews: Record<string, WireMessage> = {};
+		for (let start = 0; start < ids.length; start += 25) {
+			const response = await request.api.message.getHistories(
+				{requests: ids.slice(start, start + 25).map((channelId) => ({channelId, limit: 1}))},
+				{signal: request.signal},
+			);
+			const latest = response.channels.flatMap(({result}) =>
+				result.case === 'page' ? result.value.messages.slice(-1) : [],
+			);
+			await ticketsFor(request, latest);
+			const context = gateway.translateContext();
+			for (const message of latest) {
+				previews[id(message.channelId)] = wireMessage(message, response, context);
+			}
+		}
+		return previews;
+	}),
 	route('POST', '/channels/:channel_id/messages/bulk-delete-mine', async (request) => {
 		await request.api.message.deleteMyMessages(
 			{scope: {case: 'channelId', value: channelTarget(request).channelId}}, deletionOptions(request),

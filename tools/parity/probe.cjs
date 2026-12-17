@@ -199,7 +199,116 @@ async function checkNotifications() {
 	console.log('Notification inheritance, category mute, badge overrides, DM counts and reset OK');
 }
 
+async function checkBridgeActions() {
+	const calls = [];
+	const files = [{id: '100', content_hash: 'ab'}, {id: '101', content_hash: 'cd'}];
+	const local = {
+		...deps,
+		ChannelOverwriteTypes: {MEMBER: 1}, OverwriteTarget: {MEMBER: 2, ROLE: 1},
+		corePermissions: BigInt, guildChannel: channel => channel,
+		MessageAttachmentFlags: {IS_SPOILER: 1},
+		knownMessage: () => ({content: 'text', attachments: files}),
+		bytesOfHex: hex => Buffer.from(hex, 'hex'),
+		mutate: async (_req, name, _schema, message) => {
+			calls.push({name, message});
+			return {message};
+		},
+	};
+	const handlers = [
+		...loadModule('MessageRoutes.ts', local).MESSAGE_ROUTES,
+		...loadModule('ChannelRoutes.ts', local).CHANNEL_ROUTES,
+	];
+	const get = (method, path) => handlers.find(r => r.method === method && r.path === path).handler;
+	const gateway = {
+		guildOf: id => id === 102n ? undefined : id === 101n ? 4n : 0n,
+		translateContext: () => ({
+			thread: () => undefined,
+			channel: id => id === 42n ? {guildId: 4n, channelId: id, parentId: 8n, kind: 1}
+				: {overwrites: [{target: 1, targetId: 7n, allow: 4n, deny: 0n}]},
+		}),
+	};
+	const batches = [];
+	const preload = get('POST', '/users/@me/preload-messages');
+	const preview = channels => preload({
+		body: {channels}, gateway,
+		api: {message: {getHistories: async ({requests}) => {
+			batches.push(requests.length);
+			return {channels: requests.map(({channelId, limit}) => {
+				assert.equal(limit, 1);
+				if (channelId === 2n) return {result: {case: 'error'}};
+				const messages = channelId === 3n ? [] : [{channelId}];
+				return {result: {case: 'page', value: {messages}}};
+			})};
+		}}},
+	});
+	const ids = Array.from({length: 100}, (_, i) => String(i + 1));
+	const result = await preview(ids);
+	assert.deepEqual(batches, [25, 25, 25, 25]);
+	assert.equal(Object.keys(result).length, 98);
+	assert.equal(result['100'].channelId, 100n);
+	assert.deepEqual(await preview(['1', '1', '101', '102']), {'1': {channelId: 1n}});
+	await assert.rejects(preview([...ids, '101']), {status: 400});
+
+	const params = {channel_id: '42', message_id: '100', guild_id: '4'};
+	const edit = attachments => get('PATCH', '/channels/:channel_id/messages/:message_id')({
+		gateway, params, body: {content: 'text', attachments},
+	});
+	await edit([{id: '100'}, {id: '101'}]);
+	assert.equal(calls.length, 0);
+	await assert.rejects(edit([{id: '100', description: 'changed'}, {id: '200'}]), {status: 501});
+	await assert.rejects(edit([{id: '100', upload_filename: 'new'}]), {status: 501});
+	assert.equal(calls.length, 0);
+	await edit([{id: '101', description: 'alt', flags: 1}]);
+	assert.deepEqual(calls.map(c => [c.name, c.message.index]), [['editAttachment', 1], ['deleteAttachment', 0]]);
+	assert.equal(calls[0].message.spoiler, true);
+	assert.equal(calls[0].message.description, 'alt');
+
+	const guild = {
+		replacePermissionOverwrites: async input => {calls.push(input); return {};},
+		reorderChannels: async input => {calls.push(input);},
+	};
+	const sync = allow => get('PATCH', '/channels/:channel_id')({
+		params, gateway, api: {guild}, body: {permission_overwrites: [{id: '7', type: 0, allow, deny: '0'}]},
+	});
+	await sync('4');
+	assert.deepEqual(calls.pop(), {guildId: 4n, channelId: 42n, overwrites: []});
+	await sync('8');
+	assert.equal(calls.pop().overwrites[0].allow, 8n);
+	const move = lock_permissions => get('PATCH', '/guilds/:guild_id/channels')({
+		params, gateway, api: {guild}, body: [{id: '42', parent_id: '9', preceding_sibling_id: null, lock_permissions}],
+	});
+	await move(false);
+	assert.deepEqual(calls.pop().placements, [{channelId: 42n, parentId: 9n, afterId: 0n}]);
+	await assert.rejects(move(true), {status: 501});
+	console.log('DM previews, attachment edits, permission sync and moves OK');
+}
+
+async function checkEntry() {
+	const calls = [];
+	const mocks = {
+		Logger: class {}, HttpError: class extends Error {},
+		Endpoints: {AUTH_HANDOFF_STATUS: code => '/auth/handoff/' + code + '/status'},
+		instanceRequest: async request => {
+			calls.push(request);
+			throw Object.assign(new mocks.HttpError(), {status: 404});
+		},
+		KitsulanCapabilities: {usernameLookup: false},
+		useMemo: fn => fn(),
+		useDebouncedAsyncResource: request => assert.equal(request, null),
+	};
+	const auth = loadModule('../../features/auth/commands/AuthenticationCommands.ts', mocks);
+	await assert.rejects(auth.pollDesktopHandoffStatus('test', null, {}), /secret/);
+	assert.equal(calls.length, 0);
+	await assert.rejects(auth.pollDesktopHandoffStatus('test', 'proof', {}), {status: 404});
+	assert.deepEqual(calls.map(r => [r.method, r.body]), [['POST', {poll_secret: 'proof'}]]);
+	const form = loadModule('../../features/auth/hooks/useUsernameAvailability.ts', mocks);
+	assert.equal(form.useUsernameAvailability({}, 'sample', true), 'idle');
+	console.log('Handoff requires secret, no GET fallback or username lookup OK');
+}
+
 async function probe() {
+	await checkEntry();
+	await checkBridgeActions();
 	const close = routes.find(r => r.method === 'DELETE' && r.path === '/channels/:channel_id');
 	const calls = [];
 	await close.handler({
@@ -210,20 +319,9 @@ async function probe() {
 	console.log('Close DM RPC OK');
 	await checkNotifications();
 	await checkPreferences();
-	for (const [method, path, body] of [
-		['POST', '/users/@me/channels', {recipients: ['1', '2']}],
-	]) {
-		const {handler} = routes.find(r => r.path === path && r.method === method);
-		try {
-			await handler({
-				method, path, body, params: {user_id: '@me', channel_id: '1', guild_id: '4'},
-				gateway: {guildOf: () => 0n}, api: {direct: {}},
-			});
-			console.log(method, path, 'returned without RPC');
-		} catch (error) {
-			if (!error.status) throw error;
-			console.log(method, path, error.status, error.message);
-		}
+	const create = routes.find(r => r.method === 'POST' && r.path === '/users/@me/channels');
+	for (const recipients of [[], ['1', '2']]) {
+		await assert.rejects(create.handler({body: {recipients}}), {status: 501});
 	}
 }
 probe().catch(error => {

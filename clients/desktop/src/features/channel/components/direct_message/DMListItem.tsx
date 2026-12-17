@@ -51,6 +51,7 @@ import {useLingui} from '@lingui/react/macro';
 import {PushPinIcon, XIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {AnimatePresence, motion} from 'framer-motion';
+import {computed} from 'mobx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -153,7 +154,14 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 	} | null>(null);
 
 	const currentUser = Users.getCurrentUser();
-	const lastMessage = Messages.getCachedMessages(channel.id)?.newest();
+	// Кеш сообщений не observable. Предпросмотр может прийти уже после отрисовки строки.
+	const latest = useMemo(
+		() => computed(() => {
+			void Messages.version;
+			return Messages.getCachedMessages(channel.id)?.newest();
+		}),
+		[channel.id],
+	);
 	const leaveGroup = useLeaveGroup();
 	const {keyboardModeEnabled} = KeyboardMode;
 	const [isFocused, setIsFocused] = useState(false);
@@ -254,6 +262,7 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 		return false;
 	})();
 	const getMessagePreview = (): React.ReactNode | null => {
+		const lastMessage = latest.get();
 		if (!lastMessage) return null;
 		const isCurrentUser = lastMessage.author.id === currentUser?.id;
 		const authorName = isCurrentUser

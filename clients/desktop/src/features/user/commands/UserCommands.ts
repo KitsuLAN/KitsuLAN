@@ -6,6 +6,7 @@ import Sudo from '@app/features/auth/state/AuthSudo';
 import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
 import Messages from '@app/features/messaging/state/MessagingMessages';
 import SessionManager from '@app/features/platform/state/AuthSession';
+import {AccountScopedWork} from '@app/features/platform/state/AccountScopedWork';
 import {http} from '@app/features/platform/transport/RestTransport';
 import {Logger} from '@app/features/platform/utils/AppLogger';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
@@ -360,9 +361,17 @@ export async function getHarvestDownloadUrl(harvestId: string): Promise<HarvestD
 
 export async function preloadDMMessages(channelIds: Array<string>): Promise<PreloadedDirectMessages> {
 	logger.debug('Preloading DM messages', {channelCount: channelIds.length});
-	const preloadedData =
-		(await http.post<PreloadedDirectMessages>(Endpoints.USER_PRELOAD_MESSAGES, {body: {channels: channelIds}})).body ??
-		{};
-	Messages.handleMessagePreload({messages: preloadedData});
-	return preloadedData;
+	const ticket = AccountScopedWork.begin();
+	try {
+		const response = await http.post<PreloadedDirectMessages>(Endpoints.USER_PRELOAD_MESSAGES, {
+			body: {channels: channelIds},
+			signal: ticket.signal,
+		});
+		ticket.assertCurrent();
+		const messages = response.body ?? {};
+		Messages.handleMessagePreload({messages});
+		return messages;
+	} finally {
+		ticket.dispose();
+	}
 }

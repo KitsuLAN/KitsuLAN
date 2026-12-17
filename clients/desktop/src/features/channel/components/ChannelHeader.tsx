@@ -521,9 +521,9 @@ export const ChannelHeader = observer(
 			Relationships.getRelationship(recipient.id)?.type === RelationshipTypes.FRIEND;
 		const dmPickerAvailable = RuntimeConfig.dmPickerAvailable;
 		const shouldShowCreateGroupButton =
-			dmPickerAvailable && !!channel && !isMobile && !isPersonalNotes && isFriendDM && !isGroupDM;
+			KitsulanCapabilities.groupDms && dmPickerAvailable && !!channel && !isMobile && !isPersonalNotes && isFriendDM && !isGroupDM;
 		const shouldShowAddFriendsButton =
-			dmPickerAvailable && !!channel && !isMobile && !isPersonalNotes && isGroupDM && !isGroupDMFull;
+			KitsulanCapabilities.groupDms && dmPickerAvailable && !!channel && !isMobile && !isPersonalNotes && isGroupDM && !isGroupDMFull;
 		const threadPanelState = useThreadPanelState(channel);
 		const isThreadPanelOpen = threadPanelState.thread !== undefined || threadPanelState.createMessageId !== undefined;
 		const backButton = isMobile ? (

@@ -40,6 +40,9 @@ import {MenuBottomSheet} from '@app/features/ui/menu_bottom_sheet/MenuBottomShee
 import KeyboardMode from '@app/features/ui/state/KeyboardMode';
 import MobileLayout from '@app/features/ui/state/MobileLayout';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
+import Accessibility, {DMMessagePreviewMode} from '@app/features/accessibility/state/Accessibility';
+import GatewaySessions from '@app/features/gateway/transport/GatewaySessionPool';
+import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import * as UserCommands from '@app/features/user/commands/UserCommands';
 import Users from '@app/features/user/state/Users';
 import {accountGateReason} from '@app/features/user/utils/AccountGatePresentation';
@@ -147,15 +150,18 @@ export const DMList = observer(() => {
 			)),
 		);
 	}, [createDmRestriction]);
-	const [hasPreloaded, setHasPreloaded] = useState(false);
-	useEffect(() => {
-		if (!hasPreloaded && isMobile && dmChannels.length > 0 && dmChannels.length <= 100) {
-			const channelIds = dmChannels.map((channel) => channel.id);
-			UserCommands.preloadDMMessages(channelIds).catch(() => {});
-			setHasPreloaded(true);
-		}
-	}, [hasPreloaded, isMobile, dmChannels.length]);
 	const currentUserId = currentUser?.id;
+	// Список из локального снимка появляется раньше Gateway. До READY мост ещё не знает личных каналов.
+	const ready = GatewaySessions.foregroundConnection.isReady;
+	const previewsEnabled = Accessibility.dmMessagePreviewMode !== DMMessagePreviewMode.NONE && !PassiveMode.on;
+	const [preloadedFor, setPreloadedFor] = useState<string>();
+	useEffect(() => {
+		if (!isMobile || !ready || !previewsEnabled || !currentUserId || preloadedFor === currentUserId) return;
+		if (dmChannels.length === 0 || dmChannels.length > 100) return;
+		const channelIds = dmChannels.map((channel) => channel.id);
+		setPreloadedFor(currentUserId);
+		void UserCommands.preloadDMMessages(channelIds).catch(() => logger.debug('DM previews unavailable'));
+	}, [isMobile, ready, previewsEnabled, currentUserId, preloadedFor, dmChannels]);
 	const personalNotesPath = currentUserId ? Routes.dmChannel(currentUserId) : '';
 	const requestPurgePersonalNotes = useCallback(() => {
 		if (!currentUserId) return;

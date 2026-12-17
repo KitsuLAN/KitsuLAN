@@ -261,7 +261,7 @@ const themeLoginRoute = createAuthPageRoute({
 
 export const authRouteTree = authLayoutRoute.addChildren([
 	loginRoute,
-	ssoCallbackRoute,
+	...(KitsulanCapabilities.sso ? [ssoCallbackRoute] : []),
 	registerRoute,
 	inviteBaseRoute,
 	themeBaseRoute,
@@ -270,10 +270,8 @@ export const authRouteTree = authLayoutRoute.addChildren([
 	themeLoginRoute,
 	forgotPasswordRoute,
 	recoverAccountRoute,
-	resetPasswordRoute,
-	emailRevertRoute,
-	verifyEmailRoute,
-	authorizeIPRoute,
+	// Коды из писем KitsuLAN вводятся в клиенте. Переходы по ссылкам относятся к API Fluxer.
+	...(KitsulanCapabilities.email ? [resetPasswordRoute, emailRevertRoute, verifyEmailRoute, authorizeIPRoute] : []),
 	pendingRoute,
 	// KitsuLAN: страница DSA `/report` (жалоба без входа, по почте) спрятана — у KitsuLAN её нет (Р358, Р365).
 	...(KitsulanCapabilities.dsaReports ? [reportRoute] : []),

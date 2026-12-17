@@ -8,6 +8,7 @@ import styles from '@app/features/auth/components/pages/RecoverAccountPage.modul
 import {AuthRouterLink} from '@app/features/auth/flow/AuthRouterLink';
 import {AuthRuntimeTargetGate} from '@app/features/auth/flow/AuthRuntimeTargetGate';
 import {useAuthPresentation} from '@app/features/auth/flow/useAuthPresentation';
+import type {LoginSuccessPayload} from '@app/features/auth/state/AuthFlow';
 import {AuthCardVariant} from '@app/features/auth/state/AuthLayoutContext';
 import {BACK_TO_SIGN_IN_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {Button} from '@app/features/ui/button/Button';
@@ -38,7 +39,13 @@ const SUBMIT = msg`Sign in`;
 const REQUIRED = msg`Fill this in`;
 const WRONG_CODE = msg`Wrong username or recovery code`;
 
-const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfigSnapshot}) => {
+interface RecoverFormProps {
+	runtimeSnapshot: RuntimeConfigSnapshot;
+	onRecovered?: (payload: LoginSuccessPayload) => Promise<void>;
+	onBack?: () => void;
+}
+
+export const RecoverForm = observer(({runtimeSnapshot, onRecovered, onBack}: RecoverFormProps) => {
 	const {i18n} = useLingui();
 	const [mail, setMail] = useState(false);
 	const [sent, setSent] = useState(false);
@@ -94,12 +101,13 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 			});
 			setCode('');
 			setPassword('');
-			await AuthenticationCommands.completeLogin({
+			const payload: LoginSuccessPayload = {
 				token: await loginToken(api, response.session),
 				userId: (response.user?.userId ?? 0n).toString(),
 				userData: userPartial(response.user) as never,
-				runtimeSnapshot,
-			});
+			};
+			if (onRecovered) await onRecovered(payload);
+			else await AuthenticationCommands.completeLogin({...payload, runtimeSnapshot});
 		} catch (error) {
 			// Ядро не уточняет, что именно не так (имя или код), — и мы не уточняем.
 			if (error instanceof ConnectError && error.code === Code.Unauthenticated) {
@@ -211,9 +219,15 @@ const RecoverForm = observer(({runtimeSnapshot}: {runtimeSnapshot: RuntimeConfig
 				</button>
 			)}
 			<div className={styles.footer}>
-				<AuthRouterLink to="/login" className={styles.link}>
-					{i18n._(BACK_TO_SIGN_IN_DESCRIPTOR)}
-				</AuthRouterLink>
+				{onBack ? (
+					<button type="button" className={styles.link} disabled={busy} onClick={onBack}>
+						{i18n._(BACK_TO_SIGN_IN_DESCRIPTOR)}
+					</button>
+				) : (
+					<AuthRouterLink to="/login" className={styles.link}>
+						{i18n._(BACK_TO_SIGN_IN_DESCRIPTOR)}
+					</AuthRouterLink>
+				)}
 			</div>
 		</>
 	);
