@@ -332,9 +332,9 @@ export const ConnectionsTabContent: React.FC = observer(() => {
 					<SettingsTabSection
 						title={titleSubsections ? <Trans>Direct messages</Trans> : undefined}
 						description={
-							<Trans>
-								Friends can always message and call you. Other people need a shared community where you allow incoming messages and calls.
-							</Trans>
+							i18n.locale.startsWith('ru')
+								? 'Друзья могут писать вам в ЛС. Остальным нужно общее сообщество, в котором разрешены ЛС. Входящие звонки настраиваются отдельно.'
+								: 'Friends can message you. Others need a shared community where you allow direct messages. Incoming calls have separate settings.'
 						}
 						data-flx="user.privacy-safety-tab.connections-tab.connections-tab-content.settings-tab-section--2"
 					>

@@ -24,7 +24,7 @@ import {Logger} from '@app/features/platform/utils/AppLogger';
 import StreamerMode from '@app/features/streamer_mode/state/StreamerMode';
 import * as AvatarUtils from '@app/features/user/utils/AvatarUtils';
 import {formatNameForStreamerMode, formatNicknameForStreamerMode} from '@app/features/user/utils/NicknameUtils';
-import {ChannelTypes, isGuildVoiceLikeChannelType} from '@fluxer/constants/src/ChannelConstants';
+import {ChannelTypes, isGuildVoiceLikeChannelType, MessageTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {AccountEngineNotification} from '@fluxer/desktop_ipc/src/AccountEngineContract';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {msg} from '@lingui/core/macro';
@@ -222,7 +222,7 @@ async function showAccountEngineNotification(notification: AccountEngineNotifica
 		? i18n._(SENSITIVE_MESSAGE_PREVIEW_DESCRIPTOR)
 		: buildWireMessageNotificationBody(message, i18n);
 	if (!body) return;
-	if (preferences.soundEnabled) {
+	if (preferences.soundEnabled && message.type !== MessageTypes.CALL) {
 		if (guildId === null) {
 			NotificationUtils.playDirectMessageNotificationSoundIfEnabled();
 		} else {
