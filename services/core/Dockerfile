@@ -147,14 +147,9 @@ COPY --from=builder --chown=nobody:root /src/services/core/_build/${MIX_ENV}/rel
 
 USER nobody
 
-# If using an environment that doesn't automatically reap zombie processes, it is
-# advised to add an init process such as tini via `apt-get install`
-# above and adding an entrypoint. See https://github.com/krallin/tini for details
-# ENTRYPOINT ["/tini", "--"]
-
 # /issuer — общий с Kitsunebi том: ядро кладёт туда iss своего ключа (Ш6а); /livekit — общий
 # с LiveKit: файл ключа голоса (Ш7).
 VOLUME ["/data", "/issuer", "/livekit"]
 
 # Миграции, затем сервер.
-CMD ["/bin/sh", "-c", "/app/bin/migrate && exec /app/bin/server"]
+CMD ["/app/bin/start-container"]

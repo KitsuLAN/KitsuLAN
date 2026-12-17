@@ -2,7 +2,7 @@
 # (Р274): `cargo run -p kitsulan-tauri` при запущенном `pnpm dev` в clients/desktop.
 [package]
 name = "kitsulan-tauri"
-version = "0.8.0-alpha.1"
+version = "0.8.0-alpha.2"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 publish = false

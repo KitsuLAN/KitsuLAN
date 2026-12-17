@@ -4,7 +4,7 @@ defmodule Kitsulan.MixProject do
   def project do
     [
       app: :kitsulan,
-      version: "0.8.0-alpha.1",
+      version: "0.8.0-alpha.2",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,

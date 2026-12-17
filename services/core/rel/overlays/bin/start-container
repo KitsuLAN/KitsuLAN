@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+cd -P -- "$(dirname -- "$0")"
+
+# PID 1 получает SIGTERM от Docker. Пока идёт миграция, shell откладывает
+# обработку сигнала до её завершения. Не запускаем сервер после остановки.
+trap 'exit 0' TERM INT
+./migrate
+exec ./server
