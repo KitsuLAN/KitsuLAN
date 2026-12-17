@@ -1,5 +1,6 @@
 """Остановка контейнера во время миграции без настоящей базы."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 import time
@@ -44,3 +45,20 @@ class CoreStartTest(unittest.TestCase):
             self.assertEqual(proc.wait(timeout=5), 0)
         self.assertTrue((self.root / "finished").exists())
         self.assertFalse((self.root / "started").exists())
+
+    def test_stop_during_server_boot(self):
+        self.script("migrate", "exit 0")
+        self.script("curl", "test -f listening")
+        self.script("server", "touch starting; sleep .3; "
+                    "trap 'touch stopped; exit 0' TERM; touch listening; "
+                    "for i in $(seq 1 200); do sleep .01; done; exit 1")
+        env = dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"])
+        with subprocess.Popen([self.start], env=env) as proc:
+            for _ in range(100):
+                if (self.root / "starting").exists():
+                    break
+                time.sleep(.01)
+            self.assertTrue((self.root / "starting").exists())
+            proc.terminate()
+            self.assertEqual(proc.wait(timeout=5), 0)
+        self.assertTrue((self.root / "stopped").exists())

@@ -6,4 +6,26 @@ cd -P -- "$(dirname -- "$0")"
 # обработку сигнала до её завершения. Не запускаем сервер после остановки.
 trap 'exit 0' TERM INT
 ./migrate
-exec ./server
+
+# Между exec и установкой обработчиков BEAM процесс с PID 1 может потерять
+# SIGTERM. Оставляем оболочку на месте до выхода сервера. Только при остановке
+# ждём появления HTTP (даже 503 означает, что VM уже запущена).
+pid=
+stop() {
+    trap '' TERM INT
+    pid=${pid:-${!:-}}
+    [ -n "$pid" ] || exit 0
+    attempts=0
+    while kill -0 "$pid" 2>/dev/null && [ "$attempts" -lt 20 ]; do
+        curl --noproxy '*' -s --max-time 0.2 -o /dev/null "http://localhost:${PORT:-4000}/health" && break
+        attempts=$((attempts + 1))
+        sleep 0.1
+    done
+    kill -TERM "$pid" 2>/dev/null || true
+    wait "$pid"
+    exit $?
+}
+trap stop TERM INT
+./server &
+pid=$!
+wait "$pid"
