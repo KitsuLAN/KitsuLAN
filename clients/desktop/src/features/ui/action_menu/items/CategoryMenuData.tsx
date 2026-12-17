@@ -14,6 +14,7 @@ import {
 	MUTE_CATEGORY_DESCRIPTOR,
 	RESET_MATURE_CONTENT_AGREE_STATE_DESCRIPTOR,
 	UNMUTE_CATEGORY_DESCRIPTOR,
+	COMMUNITY_DEFAULT_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Permission from '@app/features/permissions/state/Permission';
 import {Logger} from '@app/features/platform/utils/AppLogger';
@@ -34,6 +35,9 @@ import * as TextCopyCommands from '@app/features/ui/commands/TextCopyCommands';
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import type {MenuGroupType, MenuItemType} from '@app/features/ui/menu_bottom_sheet/MenuBottomSheet';
 import * as UserGuildSettingsCommands from '@app/features/user/commands/UserGuildSettingsCommands';
+import {unreadBadgesSubmenu} from '@app/features/ui/action_menu/items/UnreadBadgesMenuData';
+import AdvancedSettings from '@app/features/user/state/AdvancedSettings';
+import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import UserSettings from '@app/features/user/state/UserSettings';
 import {getMutedText} from '@app/lib/overlay/OverlayContextMenu';
@@ -281,6 +285,14 @@ export function useCategoryMenuData(category: Channel, options: CategoryMenuData
 				},
 			],
 		});
+		if (AdvancedSettings.unreadBadgeCustomizationEnabled) {
+			const level = UserGuildSettings.getChannelOverride(category.guildId!, category.id)?.unread_badges;
+			menuGroups.push({
+				items: [unreadBadgesSubmenu(i18n, level ?? MessageNotifications.INHERIT, i18n._(COMMUNITY_DEFAULT_DESCRIPTOR),
+					(value) => UserGuildSettingsCommands.updateUnreadBadgesLevel(category.guildId!, value, category.id, {persistImmediately: true}),
+				)],
+			});
+		}
 		if (state.canManageChannels) {
 			menuGroups.push({
 				items: [

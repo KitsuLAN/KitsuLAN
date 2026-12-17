@@ -22,7 +22,7 @@ defmodule Kitsulan.Settings.Commands do
     key = %{user_id: user_id, guild_id: state.guild.id, channel_id: channel_id}
 
     with :ok <- check_target(state, user_id, channel_id),
-         :ok <- check_values(attrs, channel_id) do
+         :ok <- check_values(attrs, channel_id, state.channels[channel_id]) do
       issued = Kitsulan.Time.from_ms(OfflineAction.issued_at(attrs.issued_at_ms))
       current = Repo.one(target(key))
 
@@ -32,7 +32,7 @@ defmodule Kitsulan.Settings.Commands do
         # Строка потока аккаунта (Р87): версия — в той же транзакции.
         {:ok, setting, version} =
           Account.change(user_id, fn version ->
-            {:ok, save!(current, key, Map.put(values(attrs, issued), :version, version))}
+            {:ok, save!(current, key, Map.put(values(attrs, issued, current), :version, version))}
           end)
 
         state = if channel_id, do: state, else: put_filter(state, user_id, setting)
@@ -60,10 +60,17 @@ defmodule Kitsulan.Settings.Commands do
     end
   end
 
-  defp check_values(attrs, channel_id) do
+  defp check_values(attrs, channel_id, channel) do
     cond do
       attrs.level not in @levels ->
         {:error, Error.invalid("level", "неизвестный уровень уведомлений")}
+
+      Map.get(attrs, :unread_badges, :legacy) not in [:legacy | @levels] ->
+        {:error, Error.invalid("unread_badges", "неизвестный уровень индикатора")}
+
+      Map.get(attrs, :hide_new_posts) == true and
+          not match?(%{kind: kind} when kind in [:forum, :media], channel) ->
+        {:error, Error.invalid("hide_new_posts", "только для форума или медиаканала")}
 
       attrs.muted_until_ms < 0 ->
         {:error, Error.invalid("muted_until_ms", "время не может быть отрицательным")}
@@ -93,9 +100,16 @@ defmodule Kitsulan.Settings.Commands do
           s.channel_id == ^key.channel_id
   end
 
-  defp values(attrs, issued) do
+  defp values(attrs, issued, current) do
+    badges = Kitsulan.Settings.badge_level(attrs, current)
+
     attrs
     |> Map.take([:level, :muted | @guild_only ++ @channel_only])
+    |> Map.merge(
+      if is_boolean(attrs[:hide_new_posts]), do: Map.take(attrs, [:hide_new_posts]), else: %{}
+    )
+    |> Map.put(:unread_badges, badges)
+    |> Map.put(:hide_unread_badge, attrs.channel_id == 0 and badges == :mentions)
     |> Map.put(:muted_until, Kitsulan.Time.from_ms(attrs.muted_until_ms))
     |> Map.put(:updated_at, issued)
   end

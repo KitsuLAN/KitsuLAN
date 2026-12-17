@@ -34,6 +34,9 @@ import {
 import Relationships from '@app/features/relationship/state/Relationships';
 import ChannelThreads from '@app/features/threads/state/ChannelThreads';
 import Dimension from '@app/features/ui/state/Dimension';
+import AdvancedSettings from '@app/features/user/state/AdvancedSettings';
+import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
+import {MessageNotifications} from '@fluxer/constants/src/NotificationConstants';
 import Users from '@app/features/user/state/Users';
 import {
 	ChannelTypes,
@@ -264,7 +267,7 @@ class ReadStates {
 		for (const channelId of Array.from(this.mentionChannels)) {
 			const state = this.getIfExists(channelId);
 			if (state?.supportsMentions()) {
-				ids.push(channelId);
+				if (!this.isBadgeHidden(channelId)) ids.push(channelId);
 			} else {
 				this.mentionChannels.delete(channelId);
 			}
@@ -274,6 +277,35 @@ class ReadStates {
 
 	isAutomaticAckEnabled(channelId: string): boolean {
 		return AutoAck.isAutomaticAckEnabled(channelId);
+	}
+
+	// Presentation only. The chat boundary, acknowledgements and persisted read state
+	// must keep using the real counts even when every badge is hidden.
+	isBadgeHidden(channelId: string): boolean {
+		if (!AdvancedSettings.unreadBadgeCustomizationEnabled) return false;
+		const source = Channels.getChannel(channelId);
+		const channel = source?.isThread() && source.parentId ? Channels.getChannel(source.parentId) : source;
+		if (!channel) return false;
+		return UserGuildSettings.resolvedUnreadBadgesLevel({
+			id: channel.id,
+			guildId: channel.guildId ?? undefined,
+			parentId: channel.parentId ?? undefined,
+			type: channel.type,
+		}) === MessageNotifications.NO_MESSAGES;
+	}
+
+	getVisibleUnreadCount(channelId: string): number {
+		const count = this.getUnreadCount(channelId);
+		return count && this.isBadgeHidden(channelId) ? 0 : count;
+	}
+
+	getVisibleMentionCount(channelId: string): number {
+		const count = this.getMentionCount(channelId);
+		return count && this.isBadgeHidden(channelId) ? 0 : count;
+	}
+
+	hasVisibleUnread(channelId: string): boolean {
+		return this.hasUnread(channelId) && !this.isBadgeHidden(channelId);
 	}
 
 	getUnreadCount(channelId: string): number {
@@ -303,12 +335,14 @@ class ReadStates {
 
 	hasUnreadPrivateChannel(channelId: string): boolean {
 		this.privateChannelVersionBox.get();
+		if (this.isBadgeHidden(channelId)) return false;
 		const state = this.getIfExists(channelId);
 		return !!(state?.canBeUnread() && state.hasUnread());
 	}
 
 	getPrivateChannelUnreadCount(channelId: string): number {
 		this.privateChannelVersionBox.get();
+		if (this.isBadgeHidden(channelId)) return 0;
 		const state = this.getIfExists(channelId);
 		if (state == null || !state.canBeUnread() || !state.hasUnread()) return 0;
 		return state.unreadCount;
@@ -316,6 +350,7 @@ class ReadStates {
 
 	getPrivateChannelMentionCount(channelId: string): number {
 		this.privateChannelVersionBox.get();
+		if (this.isBadgeHidden(channelId)) return 0;
 		const state = this.getIfExists(channelId);
 		if (state == null || !state.supportsMentions()) return 0;
 		return state.mentionCount;

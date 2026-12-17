@@ -73,7 +73,7 @@ const LiveChannels = observer(({guildId, limit}: {guildId: string; limit: number
 					onClick={() => selectChannel(guildId, channel.id)}
 				>
 					<span className={styles.name}>#{channel.name}</span>
-					{ReadStates.hasUnread(channel.id) && <span className={styles.unread} />}
+					{ReadStates.hasVisibleUnread(channel.id) && <span className={styles.unread} />}
 					<span className={styles.when}>
 						{ago(i18n.locale, SnowflakeUtils.extractTimestamp(channel.lastMessageId ?? channel.id))}
 					</span>

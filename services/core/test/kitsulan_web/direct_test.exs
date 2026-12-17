@@ -432,7 +432,12 @@ defmodule KitsulanWeb.DirectTest do
     {:ok, %{read_state: %{unread_count: 1, mention_count: 1}}} =
       call(conn, @messages, "AckRead", ack, token: ctx.user)
 
-    mute = %S.SetNotificationSettingsRequest{guild_id: 0, channel_id: channel_id, muted: true}
+    mute = %S.SetNotificationSettingsRequest{
+      guild_id: 0,
+      channel_id: channel_id,
+      muted: true,
+      unread_badges: :NOTIFICATION_LEVEL_NONE
+    }
 
     {:ok, %{applied: true, settings: s}} =
       call(conn, "kitsulan.settings.v1.SettingsService", "SetNotificationSettings", mute,
@@ -442,6 +447,7 @@ defmodule KitsulanWeb.DirectTest do
     assert {s.guild_id, s.channel_id, s.muted} == {0, channel_id, true}
     {fox, _, %{settings: %{muted: true}}} = event(fox, :notification_settings_updated)
 
+    assert s.unread_badges == :NOTIFICATION_LEVEL_NONE
     bad = %{mute | suppress_everyone: true}
 
     assert {:error, "invalid_argument", _, _} =
@@ -450,7 +456,9 @@ defmodule KitsulanWeb.DirectTest do
              )
 
     {_phone, ready, _} = sync(port, ctx.user)
-    assert [%{guild_id: 0, muted: true}] = ready.notification_settings
+
+    assert [%{guild_id: 0, muted: true, unread_badges: :NOTIFICATION_LEVEL_NONE}] =
+             ready.notification_settings
 
     {owner, _, _} = sync(port, ctx.owner)
     _owner = send_kind(owner, :start_typing, %GW.StartTyping{guild_id: 0, channel_id: channel_id})

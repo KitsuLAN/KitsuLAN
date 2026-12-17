@@ -50,8 +50,8 @@ function info(path: string, title: string, subtitle: string | null, iconUrl: str
 		title,
 		subtitle,
 		iconUrl: iconUrl === '' ? null : iconUrl,
-		mentions: channelId === undefined ? 0 : ReadStates.getMentionCount(channelId),
-		unread: channelId === undefined ? false : ReadStates.hasUnread(channelId),
+		mentions: channelId === undefined ? 0 : ReadStates.getVisibleMentionCount(channelId),
+		unread: channelId === undefined ? false : ReadStates.hasVisibleUnread(channelId),
 	};
 }
 

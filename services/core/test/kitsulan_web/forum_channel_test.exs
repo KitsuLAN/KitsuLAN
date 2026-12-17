@@ -38,6 +38,36 @@ defmodule KitsulanWeb.ForumChannelTest do
   @messages "kitsulan.message.v1.MessageService"
   @threads "kitsulan.thread.v1.ThreadService"
 
+  test "индикатор новых публикаций форума и медиаканала сохраняется независимо от уровня", ctx do
+    set = fn channel_id, hide ->
+      request = %Kitsulan.Settings.V1.SetNotificationSettingsRequest{
+        guild_id: ctx.guild_id,
+        channel_id: channel_id,
+        hide_new_posts: hide,
+        unread_badges: :NOTIFICATION_LEVEL_ALL
+      }
+
+      call(ctx.conn, "kitsulan.settings.v1.SettingsService", "SetNotificationSettings", request,
+        token: ctx.user
+      )
+    end
+
+    assert {:error, "invalid_argument", _, _} = set.(ctx.public, true)
+
+    for kind <- [@forum, @media] do
+      {:ok, %{channel: channel}} = create(ctx, kind, [])
+      id = channel.channel_id
+      assert {:ok, %{settings: %{hide_new_posts: true}}} = set.(id, true)
+      assert {:ok, %{settings: %{hide_new_posts: true}}} = set.(id, nil)
+      {_, ready, _} = sync(ctx.port, ctx.user)
+
+      assert %{hide_new_posts: true, unread_badges: :NOTIFICATION_LEVEL_ALL} =
+               Enum.find(ready.notification_settings, &(&1.channel_id == id))
+
+      assert {:ok, %{settings: %{hide_new_posts: false}}} = set.(id, false)
+    end
+  end
+
   defp publish_post(ctx, channel, opts) do
     request =
       struct!(

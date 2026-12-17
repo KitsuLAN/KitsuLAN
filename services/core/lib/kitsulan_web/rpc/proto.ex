@@ -1113,6 +1113,8 @@ defmodule KitsulanWeb.Rpc.Proto do
     %Kitsulan.Settings.V1.NotificationSettings{
       guild_id: setting.guild_id || 0,
       channel_id: setting.channel_id || 0,
+      hide_new_posts: setting.hide_new_posts,
+      unread_badges: Map.fetch!(@notification_levels, setting.unread_badges),
       level: Map.fetch!(@notification_levels, setting.level),
       muted: setting.muted,
       muted_until_ms: Kitsulan.Time.to_ms(setting.muted_until),

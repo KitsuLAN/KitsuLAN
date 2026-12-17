@@ -391,6 +391,7 @@ defmodule Kitsulan.Direct.Commands do
         {:ok, setting, version} =
           Account.change(user_id, fn version ->
             values = %{
+              unread_badges: Kitsulan.Settings.badge_level(attrs, current),
               level: attrs.level,
               muted: attrs.muted,
               muted_until: Kitsulan.Time.from_ms(attrs.muted_until_ms),
@@ -480,6 +481,12 @@ defmodule Kitsulan.Direct.Commands do
     cond do
       attrs.level not in @levels ->
         {:error, Error.invalid("level", "неизвестный уровень уведомлений")}
+
+      Map.get(attrs, :unread_badges, :legacy) not in [:legacy | @levels] ->
+        {:error, Error.invalid("unread_badges", "неизвестный уровень индикатора")}
+
+      Map.get(attrs, :hide_new_posts) == true ->
+        {:error, Error.invalid("hide_new_posts", "только для форума или медиаканала")}
 
       attrs.muted_until_ms < 0 ->
         {:error, Error.invalid("muted_until_ms", "время не может быть отрицательным")}

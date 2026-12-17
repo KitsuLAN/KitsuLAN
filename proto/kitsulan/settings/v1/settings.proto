@@ -12,7 +12,7 @@ package kitsulan.settings.v1;
 
 // Что уведомлять.
 enum NotificationLevel {
-  // Наследовать: канал — как его гильдия, гильдия — как
+  // Наследовать: канал — как категория, затем гильдия, гильдия — как
   // `Guild.default_notification_level`.
   NOTIFICATION_LEVEL_UNSPECIFIED = 0;
   NOTIFICATION_LEVEL_ALL = 1;
@@ -49,6 +49,12 @@ message NotificationSettings {
   // Только для канала гильдии (`channel_id` ≠ 0): категория свёрнута в списке
   // каналов (Р46).
   bool collapsed = 10;
+
+  // Индикатор независимо от доставки. UNSPECIFIED явно возвращает наследование.
+  // Отсутствие поля у старого клиента сохраняет настройку канала или ЛС.
+  optional NotificationLevel unread_badges = 12;
+  // Скрывать индикатор новых публикаций форума или медиаканала.
+  optional bool hide_new_posts = 13;
 }
 
 // Отображение чувствительных медиа в личных сообщениях.
@@ -338,6 +344,12 @@ message SetNotificationSettingsRequest {
   bool hide_muted_channels = 11;
   // Только для канала гильдии; у гильдии целиком и личного канала — false.
   bool collapsed = 10;
+
+  // Индикатор независимо от доставки. UNSPECIFIED явно возвращает наследование.
+  // Отсутствие поля у старого клиента сохраняет настройку канала или ЛС.
+  optional NotificationLevel unread_badges = 12;
+  // Скрывать индикатор новых публикаций форума или медиаканала.
+  optional bool hide_new_posts = 13;
 }
 
 message SetNotificationSettingsResponse {

@@ -110,8 +110,8 @@ export function getMarkableUnreadChannels(): Array<Channel> {
 	for (const channelId of channelIds) {
 		const channel = Channels.getChannel(channelId);
 		if (!channel) continue;
-		const hasUnread = ReadStates.hasUnread(channel.id);
-		const hasMentions = ReadStates.getMentionCount(channel.id) > 0;
+		const hasUnread = ReadStates.hasVisibleUnread(channel.id);
+		const hasMentions = ReadStates.getVisibleMentionCount(channel.id) > 0;
 		if (!hasUnread && !hasMentions) continue;
 		if (
 			!UserGuildSettings.shouldShowChannelInUnreadInbox(
@@ -166,8 +166,8 @@ function freezeUnreadChannels(): FrozenUnreadChannels {
 	for (const [index, channel] of getUnreadChannels().entries()) {
 		order.set(channel.id, index);
 		counts.set(channel.id, {
-			mentionCount: ReadStates.getMentionCount(channel.id),
-			unreadCount: ReadStates.getUnreadCount(channel.id),
+			mentionCount: ReadStates.getVisibleMentionCount(channel.id),
+			unreadCount: ReadStates.getVisibleUnreadCount(channel.id),
 		});
 	}
 	return {order, counts};
@@ -736,7 +736,7 @@ export const UnreadChannelsContent = observer(function UnreadChannelsContent() {
 	const resolveInboxScrollSurface = useMemo(() => () => scrollerRef.current?.getViewportElement() ?? null, []);
 	const readStateVersion = ReadStates.version;
 	const settingsVersion = UserGuildSettings.version;
-	const liveUnreadChannels = useMemo(() => getUnreadChannels(), [readStateVersion, settingsVersion]);
+	const liveUnreadChannels = useMemo(() => getUnreadChannels(), [readStateVersion, settingsVersion, AdvancedSettings.unreadBadgeCustomizationEnabled]);
 	const {snapshot: frozenUnread, channels: allUnreadChannels} = useFrozenUnreadOrder(
 		freezeUnreadChannels,
 		liveUnreadChannels,

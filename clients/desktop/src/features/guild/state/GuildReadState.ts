@@ -72,8 +72,8 @@ function getThreadContribution(channelId: string): GuildReadStateContribution {
 		isPrivate: false,
 		unreadBadgesLevel: resolveUnreadBadgesLevel(parent),
 		isMutedForUnread: isThreadMuted(thread),
-		hasUnread: ReadStates.hasUnread(channelId),
-		mentionCount: ReadStates.getMentionCount(channelId),
+		hasUnread: ReadStates.hasVisibleUnread(channelId),
+		mentionCount: ReadStates.getVisibleMentionCount(channelId),
 	});
 	if (!ThreadMemberships.isMember(channelId) || isThreadMuted(thread)) {
 		return {...contribution, unreadAllowed: false};
@@ -90,8 +90,8 @@ function getChannelContribution(channel: ContributeChannel, channelId: string): 
 		return getThreadContribution(channelId);
 	}
 	const forum = THREAD_ONLY_CHANNEL_TYPES.has(channel.type) ? Channels.getChannel(channelId) : undefined;
-	const mentionCount = ReadStates.getMentionCount(channelId);
-	const hasUnread = forum ? hasForumUnread(forum) : ReadStates.hasUnread(channelId);
+	const mentionCount = ReadStates.getVisibleMentionCount(channelId);
+	const hasUnread = forum ? hasForumUnread(forum) : ReadStates.hasVisibleUnread(channelId);
 	return resolveGuildReadStateContribution({
 		isEligibleTextChannel:
 			(GUILD_TEXT_BASED_CHANNEL_TYPES.has(channel.type) || forum != null) && !isVisitingGuildChannel(channel),
@@ -241,11 +241,11 @@ class GuildReadState {
 			if (mentionChannelUpdates.get(channelId) === false) {
 				continue;
 			}
-			mentionTotal += ReadStates.getMentionCount(channelId);
+			mentionTotal += ReadStates.getVisibleMentionCount(channelId);
 		}
 		for (const [channelId, mentionAllowed] of mentionChannelUpdates) {
 			if (mentionAllowed && !state.mentionChannels.has(channelId)) {
-				mentionTotal += ReadStates.getMentionCount(channelId);
+				mentionTotal += ReadStates.getVisibleMentionCount(channelId);
 			}
 		}
 		const changed =
@@ -394,7 +394,7 @@ class GuildReadState {
 		const channels = Channels.getGuildChannels(guildId);
 		for (const channel of channels) {
 			if (THREAD_ONLY_CHANNEL_TYPES.has(channel.type)) {
-				if (hasForumUnread(channel) || ReadStates.getMentionCount(channel.id) > 0) {
+				if (hasForumUnread(channel) || ReadStates.getVisibleMentionCount(channel.id) > 0) {
 					return true;
 				}
 				continue;
@@ -402,12 +402,12 @@ class GuildReadState {
 			if (!GUILD_TEXT_BASED_CHANNEL_TYPES.has(channel.type)) {
 				continue;
 			}
-			if (ReadStates.isUnreadOrMentioned(channel.id)) {
+			if (ReadStates.isUnreadOrMentioned(channel.id) && !ReadStates.isBadgeHidden(channel.id)) {
 				return true;
 			}
 		}
 		for (const threadId of ChannelThreads.getGuildThreadIds(guildId)) {
-			if (ThreadMemberships.isMember(threadId) && ReadStates.isUnreadOrMentioned(threadId)) {
+			if (ThreadMemberships.isMember(threadId) && ReadStates.isUnreadOrMentioned(threadId) && !ReadStates.isBadgeHidden(threadId)) {
 				return true;
 			}
 		}

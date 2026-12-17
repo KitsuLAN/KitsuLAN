@@ -47,6 +47,15 @@ defmodule Kitsulan.Settings do
     )
   end
 
+  # До 1.12 старый клиент менял только флаг сообщества. Не сбрасывать
+  # новые уровни при изменении другого поля с такого устройства.
+  @doc false
+  def badge_level(%{unread_badges: level}, _) when level != :legacy, do: level
+  def badge_level(%{hide_unread_badge: true}, _), do: :mentions
+  def badge_level(%{channel_id: 0}, %{unread_badges: :mentions}), do: :inherit
+  def badge_level(_, nil), do: :inherit
+  def badge_level(_, current), do: current.unread_badges
+
   @doc """
   Поставить или заменить настройку гильдии (`channel_id` 0) или канала.
   Офлайн-действие по времени (Р23): если уже есть более новое изменение —

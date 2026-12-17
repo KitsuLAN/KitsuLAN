@@ -52,6 +52,88 @@ defmodule KitsulanWeb.SettingsTest do
     assert ready.notification_settings == [s]
   end
 
+  test "индикатор наследуется отдельно от уведомлений, переживает старый клиент и синхронизируется",
+       %{conn: conn, port: port} = ctx do
+    {desk, _, _} = sync(port, ctx.user)
+    at = now() - 5000
+    target = [guild_id: ctx.guild_id, channel_id: ctx.public]
+
+    {:ok, %{settings: s}} =
+      set(
+        conn,
+        ctx.user,
+        target ++
+          [
+            level: :NOTIFICATION_LEVEL_ALL,
+            unread_badges: :NOTIFICATION_LEVEL_NONE,
+            issued_at_ms: at
+          ]
+      )
+
+    assert s.level == :NOTIFICATION_LEVEL_ALL
+    assert s.unread_badges == :NOTIFICATION_LEVEL_NONE
+
+    {_, %GW.ServerFrame{kind: {:event, %{kind: {:notification_settings_updated, e}}}}} =
+      next_event(desk)
+
+    assert e.settings == s
+
+    {:ok, %{settings: legacy}} =
+      set(conn, ctx.user, target ++ [muted: true, issued_at_ms: at + 1])
+
+    assert legacy.unread_badges == :NOTIFICATION_LEVEL_NONE
+
+    {:ok, %{settings: guild}} =
+      set(conn, ctx.user, guild_id: ctx.guild_id, hide_unread_badge: true)
+
+    assert guild.unread_badges == :NOTIFICATION_LEVEL_MENTIONS
+    {_, ready, _} = sync(port, ctx.user)
+    assert Enum.sort_by(ready.notification_settings, & &1.channel_id) == [guild, legacy]
+
+    {:ok, %{settings: reset}} =
+      set(
+        conn,
+        ctx.user,
+        target ++ [unread_badges: :NOTIFICATION_LEVEL_UNSPECIFIED, issued_at_ms: at + 2]
+      )
+
+    assert reset.unread_badges == :NOTIFICATION_LEVEL_UNSPECIFIED
+
+    assert {:ok, %{applied: false, settings: ^reset}} =
+             set(
+               conn,
+               ctx.user,
+               target ++ [unread_badges: :NOTIFICATION_LEVEL_NONE, issued_at_ms: at]
+             )
+
+    assert {:error, "invalid_argument", _, _} = set(conn, ctx.user, target ++ [unread_badges: 99])
+  end
+
+  test "скрытый индикатор не подтверждает чтение, AckRead приходит другому устройству",
+       %{conn: conn, port: port} = ctx do
+    {:ok, _} =
+      set(conn, ctx.user,
+        guild_id: ctx.guild_id,
+        channel_id: ctx.public,
+        unread_badges: :NOTIFICATION_LEVEL_NONE
+      )
+
+    sent = say(conn, ctx.owner, ctx.public, "прочти <@#{ctx.user_id}>")
+    {client, ready, _} = sync(port, ctx.user)
+
+    assert %{unread_count: 1, mention_count: 1} =
+             Enum.find(ready.read_states, &(&1.channel_id == ctx.public))
+
+    ack = %M.AckReadRequest{channel_id: ctx.public, message_id: sent.message.message_id}
+    {:ok, _} = call(conn, "kitsulan.message.v1.MessageService", "AckRead", ack, token: ctx.user)
+
+    {_, %GW.ServerFrame{kind: {:event, %{kind: {:read_state_updated, updated}}}}} =
+      next_event(client)
+
+    assert updated.read_state.channel_id == ctx.public
+    assert {updated.read_state.unread_count, updated.read_state.mention_count} == {0, 0}
+  end
+
   test "по времени действия: старое не применяется, будущее — время сервера",
        %{conn: conn} = ctx do
     at = now() - 10_000

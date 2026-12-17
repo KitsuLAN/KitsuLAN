@@ -4,6 +4,7 @@ import {Logger} from '@app/features/platform/utils/AppLogger';
 import ReadStates from '@app/features/read_state/state/ReadStates';
 import {hasUnavailableElectronNativeContext, isDesktop} from '@app/features/ui/utils/NativeUtils';
 import {inShellFrame} from '@app/kitsulan/shell/FrameLink';
+import {reaction} from 'mobx';
 import {useEffect} from 'react';
 
 const logger = new Logger('useServiceWorkerBadge');
@@ -25,16 +26,13 @@ export function useServiceWorkerBadge(): void {
 				logger.warn('Failed to post badge update to service worker', error);
 			}
 		};
-		const updateBadgeFromReadState = () => {
-			const channelIds = ReadStates.getChannelIds();
-			const totalMentions = channelIds.reduce((sum, channelId) => sum + ReadStates.getMentionCount(channelId), 0);
-			postBadgeUpdate(totalMentions);
-		};
-		const unsubscribe = ReadStates.subscribe(() => {
-			updateBadgeFromReadState();
-		});
-		return () => {
-			unsubscribe();
-		};
+		return reaction(
+			() => {
+				void ReadStates.version;
+				return ReadStates.getChannelIds().reduce((sum, id) => sum + ReadStates.getVisibleMentionCount(id), 0);
+			},
+			postBadgeUpdate,
+			{fireImmediately: true},
+		);
 	}, []);
 }

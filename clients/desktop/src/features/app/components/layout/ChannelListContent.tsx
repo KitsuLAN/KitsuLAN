@@ -369,9 +369,9 @@ export const ChannelListContent = observer(({guild, scrollY, banner}: ChannelLis
 	);
 	const getUnreadStateInChannel = (channelId: string): ChannelUnreadState => {
 		const channel = Channels.getChannel(channelId);
-		const unreadCount = ReadStates.getUnreadCount(channelId);
-		const hasUnread = channel?.isThreadOnly() ? hasForumUnread(channel) : ReadStates.hasUnread(channelId);
-		const mentionCount = ReadStates.getMentionCount(channelId);
+		const unreadCount = ReadStates.getVisibleUnreadCount(channelId);
+		const hasUnread = channel?.isThreadOnly() ? hasForumUnread(channel) : ReadStates.hasVisibleUnread(channelId);
+		const mentionCount = ReadStates.getVisibleMentionCount(channelId);
 		const isMuted = UserGuildSettings.isChannelDirectlyMuted(guild.id, channelId);
 		const unreadBadgesLevel = channel
 			? UserGuildSettings.resolvedUnreadBadgesLevel({

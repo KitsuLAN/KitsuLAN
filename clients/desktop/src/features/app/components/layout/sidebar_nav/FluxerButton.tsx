@@ -13,6 +13,7 @@ import {DIRECT_MESSAGES_DESCRIPTOR, PERSONAL_NOTES_DESCRIPTOR} from '@app/featur
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
 import * as RouterUtils from '@app/features/navigation/utils/RouterUtils';
 import {useLocation} from '@app/features/platform/components/router/RouterReact';
+import UserGuildSettings from '@app/features/user/state/UserGuildSettings';
 import ReadStates from '@app/features/read_state/state/ReadStates';
 import Relationships from '@app/features/relationship/state/Relationships';
 import {FluxerButtonContextMenu} from '@app/features/ui/action_menu/FluxerButtonContextMenu';
@@ -75,10 +76,10 @@ export const FluxerButton = observer(() => {
 		if (!inlineDmsCollapsed || !showCollapsedUnreadDmsBadge) return 0;
 		let count = 0;
 		for (const channel of dmChannels) {
-			if (ReadStates.hasUnread(channel.id)) count++;
+			if (ReadStates.hasVisibleUnread(channel.id)) count++;
 		}
 		return count;
-	}, [dmChannels, inlineDmsCollapsed, readStateVersion, showCollapsedUnreadDmsBadge]);
+	}, [dmChannels, inlineDmsCollapsed, readStateVersion, showCollapsedUnreadDmsBadge, UserGuildSettings.badgeSettingsVersion]);
 	const badgeCount = getFluxerButtonBadgeCount({
 		incomingFriendRequestCount,
 		inlineDmsCollapsed,

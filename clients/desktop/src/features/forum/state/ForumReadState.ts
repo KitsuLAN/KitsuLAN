@@ -32,7 +32,7 @@ export function setNewPostsUnreadEnabled(forum: Channel, enabled: boolean): void
 }
 
 export function hasForumUnread(forum: Channel): boolean {
-	return isNewPostsUnreadEnabled(forum) && ReadStates.hasUnread(forum.id);
+	return isNewPostsUnreadEnabled(forum) && ReadStates.hasVisibleUnread(forum.id);
 }
 
 function isPostNewerThan(

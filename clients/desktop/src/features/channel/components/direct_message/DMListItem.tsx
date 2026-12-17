@@ -134,15 +134,16 @@ const ResolvedDMListItem = observer(function ResolvedDMListItem({
 	const isTyping = isGroupDM
 		? channel.recipientIds.some((groupRecipientId) => RollingTypingStore.isTyping(channel.id, groupRecipientId))
 		: RollingTypingStore.isTyping(channel.id, recipientId);
-	const hasUnreadMessages = () => ReadStates.hasUnread(channel.id);
+	const hasUnreadMessages = () => ReadStates.hasVisibleUnread(channel.id);
 	const isMobile = MobileLayout.isMobileLayout();
 	const isMuted = UserGuildSettings.isChannelDirectlyMuted(null, channel.id);
-	const mentionCount = ReadStates.getMentionCount(channel.id);
+	const mentionCount = ReadStates.getVisibleMentionCount(channel.id);
 	const unreadState = getChannelUnreadState({
-		hasUnread: ReadStates.hasUnread(channel.id),
-		unreadCount: ReadStates.getUnreadCount(channel.id),
+		hasUnread: ReadStates.hasVisibleUnread(channel.id),
+		unreadCount: ReadStates.getVisibleUnreadCount(channel.id),
 		mentionCount,
 		isMuted,
+		unreadBadgesLevel: UserGuildSettings.getChannelUnreadBadgesLevel(null, channel.id),
 		showFadedUnreadOnMutedChannels: Accessibility.showFadedUnreadOnMutedChannels,
 	});
 	const [menuOpen, setMenuOpen] = useState(false);

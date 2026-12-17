@@ -417,7 +417,7 @@ export class Guild {
 		if (this.memberCount === undefined || this.memberCount === null || this.memberCount < 0) {
 			return this.defaultMessageNotifications;
 		}
-		if (this.isLargeGuild) {
+		if (this.isLargeGuild && this.defaultMessageNotifications !== MessageNotifications.NO_MESSAGES) {
 			return MessageNotifications.ONLY_MENTIONS;
 		}
 		return this.defaultMessageNotifications;

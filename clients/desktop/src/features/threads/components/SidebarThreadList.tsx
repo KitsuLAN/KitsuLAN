@@ -46,7 +46,7 @@ const ThreadMenuSheet = observer(({thread, onClose}: {thread: Channel; onClose: 
 const SidebarThreadRow = observer(({thread, isLast, isSelected}: SidebarThreadRowProps) => {
 	const [menuOpen, setMenuOpen] = useState(false);
 	const muted = isThreadMutedInSidebar(thread);
-	const mentionCount = ReadStates.getMentionCount(thread.id);
+	const mentionCount = ReadStates.getVisibleMentionCount(thread.id);
 	const isUnread = isSidebarThreadUnread(thread);
 	const handleClick = useCallback(() => openThreadFullView(thread), [thread]);
 	const handleContextMenu = useCallback(

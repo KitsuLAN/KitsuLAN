@@ -7,5 +7,5 @@ export const MessageNotifications = {
 	NO_MESSAGES: 2,
 	INHERIT: 3,
 } as const;
-export type GuildDefaultMessageNotifications = 0 | 1;
+export type GuildDefaultMessageNotifications = 0 | 1 | 2;
 export type ChannelMessageNotifications = 0 | 1 | 2 | 3;

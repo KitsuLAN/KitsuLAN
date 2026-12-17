@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {SettingsSection} from '@app/features/guild/components/modals/guild_tabs/guild_overview_tab/components/GuildOverviewTabSettingsSection';
+import {NEVER_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
 import Guilds from '@app/features/guild/state/Guilds';
 import type {FormInputs} from '@app/features/guild/utils/guild_tabs/GuildOverviewTabUtils';
 import type {ComboboxOption} from '@app/features/ui/components/form/FormCombobox';
@@ -34,6 +35,7 @@ export const DefaultNotificationsSection: React.FC<{
 	const guild = Guilds.getGuild(guildId)!;
 	const notificationOptions: ReadonlyArray<ComboboxOption<number>> = [
 		{value: MessageNotifications.ALL_MESSAGES, label: i18n._(ALL_MESSAGES_DESCRIPTOR)},
+		{value: MessageNotifications.NO_MESSAGES, label: i18n._(NEVER_DESCRIPTOR)},
 		{value: MessageNotifications.ONLY_MENTIONS, label: i18n._(MENTIONS_ONLY_DESCRIPTOR)},
 	];
 	return (
@@ -55,7 +57,7 @@ export const DefaultNotificationsSection: React.FC<{
 				render={({field}) => (
 					<CompactComboboxRow<number>
 						label={i18n._(DEFAULT_NOTIFICATION_SETTINGS_DESCRIPTOR)}
-						value={guild.isLargeGuild ? MessageNotifications.ONLY_MENTIONS : field.value}
+						value={guild.isLargeGuild ? guild.effectiveMessageNotifications : field.value}
 						onChange={field.onChange}
 						disabled={!canManageGuild || guild.isLargeGuild}
 						options={notificationOptions}

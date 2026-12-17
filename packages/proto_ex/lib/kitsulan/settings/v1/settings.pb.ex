@@ -158,6 +158,14 @@ defmodule Kitsulan.Settings.V1.NotificationSettings do
   field :hide_unread_badge, 9, type: :bool, json_name: "hideUnreadBadge"
   field :hide_muted_channels, 11, type: :bool, json_name: "hideMutedChannels"
   field :collapsed, 10, type: :bool
+
+  field :unread_badges, 12,
+    proto3_optional: true,
+    type: Kitsulan.Settings.V1.NotificationLevel,
+    json_name: "unreadBadges",
+    enum: true
+
+  field :hide_new_posts, 13, proto3_optional: true, type: :bool, json_name: "hideNewPosts"
 end
 
 defmodule Kitsulan.Settings.V1.GuildFolder do
@@ -514,6 +522,14 @@ defmodule Kitsulan.Settings.V1.SetNotificationSettingsRequest do
   field :hide_unread_badge, 9, type: :bool, json_name: "hideUnreadBadge"
   field :hide_muted_channels, 11, type: :bool, json_name: "hideMutedChannels"
   field :collapsed, 10, type: :bool
+
+  field :unread_badges, 12,
+    proto3_optional: true,
+    type: Kitsulan.Settings.V1.NotificationLevel,
+    json_name: "unreadBadges",
+    enum: true
+
+  field :hide_new_posts, 13, proto3_optional: true, type: :bool, json_name: "hideNewPosts"
 end
 
 defmodule Kitsulan.Settings.V1.SetNotificationSettingsResponse do
