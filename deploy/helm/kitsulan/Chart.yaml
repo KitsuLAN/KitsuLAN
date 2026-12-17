@@ -4,7 +4,7 @@ description: KitsuLAN — свой сервер для общения (ядро 
 type: application
 version: 0.1.0
 # Тег образов по умолчанию: deploy/build.sh --tag <тег> / --push <реестр>.
-appVersion: "0.8.0-alpha.1"
+appVersion: "0.8.0-alpha.2"
 kubeVersion: ">=1.27.0-0"
 keywords:
   - chat

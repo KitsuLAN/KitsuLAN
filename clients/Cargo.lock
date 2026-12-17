@@ -2703,7 +2703,7 @@ dependencies = [
 
 [[package]]
 name = "kitsulan-client-core"
-version = "0.8.0-alpha.1"
+version = "0.8.0-alpha.2"
 dependencies = [
  "blake3",
  "js-sys",
@@ -2756,7 +2756,7 @@ dependencies = [
 
 [[package]]
 name = "kitsulan-tauri"
-version = "0.8.0-alpha.1"
+version = "0.8.0-alpha.2"
 dependencies = [
  "base64 0.22.1",
  "core-foundation",

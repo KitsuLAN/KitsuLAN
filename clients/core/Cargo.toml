@@ -3,7 +3,7 @@
 # сейчас, нативный в оболочке Tauri — в Ш5.5.
 [package]
 name = "kitsulan-client-core"
-version = "0.8.0-alpha.1"
+version = "0.8.0-alpha.2"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 publish = false
