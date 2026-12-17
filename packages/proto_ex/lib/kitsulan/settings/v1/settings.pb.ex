@@ -355,6 +355,16 @@ defmodule Kitsulan.Settings.V1.UserSettings do
     type: Kitsulan.Settings.V1.DmMediaFilter,
     json_name: "nonFriendDmFilter",
     enum: true
+
+  field :incoming_call_flags, 35,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "incomingCallFlags"
+
+  field :group_dm_add_permission_flags, 36,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "groupDmAddPermissionFlags"
 end
 
 defmodule Kitsulan.Settings.V1.RestrictedGuilds do
@@ -493,6 +503,16 @@ defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
     type: Kitsulan.Settings.V1.DmMediaFilter,
     json_name: "nonFriendDmFilter",
     enum: true
+
+  field :incoming_call_flags, 35,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "incomingCallFlags"
+
+  field :group_dm_add_permission_flags, 36,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "groupDmAddPermissionFlags"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsResponse do

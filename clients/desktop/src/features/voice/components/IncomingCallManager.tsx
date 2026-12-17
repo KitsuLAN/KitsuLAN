@@ -7,6 +7,7 @@ import {SoundType} from '@app/features/notification/utils/SoundUtils';
 import AppStorage from '@app/features/platform/state/PersistentStorage';
 import Sound from '@app/features/ui/state/Sound';
 import type {User} from '@app/features/user/models/User';
+import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import * as CallCommands from '@app/features/voice/commands/CallCommands';
 import {
@@ -191,10 +192,12 @@ export const IncomingCallManager: React.FC = observer(function IncomingCallManag
 		}
 	}, [basePosition, windowSize]);
 	const incomingCallActive = Sound.isIncomingCallActive();
+	const flags = UserSettings.incomingCallFlags;
 	const incomingRingEnabled = Sound.isSoundTypeEnabled(SoundType.IncomingRing);
 	useEffect(() => {
 		const command = resolveIncomingRingCommand({
 			shouldPlayIncomingRing: managerModel.shouldPlayIncomingRing,
+			flags,
 			ringSoundEnabled: incomingRingEnabled,
 			ringActive: incomingCallActive,
 		});
@@ -203,7 +206,7 @@ export const IncomingCallManager: React.FC = observer(function IncomingCallManag
 		} else if (command === 'stop') {
 			Sound.stopIncomingRing();
 		}
-	}, [managerModel.shouldPlayIncomingRing, incomingRingEnabled, incomingCallActive]);
+	}, [managerModel.shouldPlayIncomingRing, incomingRingEnabled, incomingCallActive, flags]);
 	useEffect(() => () => Sound.stopIncomingRing(), []);
 	const maxOverlayX = Math.max(0, windowSize.width - INCOMING_CALL_OVERLAY_WIDTH);
 	const maxOverlayY = Math.max(0, windowSize.height - INCOMING_CALL_OVERLAY_HEIGHT);

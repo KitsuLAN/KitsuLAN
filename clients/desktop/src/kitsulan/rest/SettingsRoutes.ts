@@ -62,6 +62,10 @@ const orEmpty =
 		value === null ? empty : parse(value);
 
 const text: Parse<string> = (value) => (typeof value === 'string' ? value : undefined);
+const audience: Parse<number> = (value) =>
+	typeof value === 'number' && [1, 2, 3, 4, 8, 16].includes(value) ? value : undefined;
+const incomingCalls: Parse<number> = (value) =>
+	typeof value === 'number' && [33, 34, 35, 36, 40].includes(value) ? value : audience(value);
 const sources: Parse<number> = (value) =>
 	typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 7 ? value : undefined;
 const flag: Parse<boolean> = (value) => (typeof value === 'boolean' ? value : undefined);
@@ -138,6 +142,8 @@ const FIELDS = new Map<string, Reader>([
 	['time_format', read(oneOf(TIME_FORMATS), (timeFormat) => ({timeFormat}))],
 	['timestamp_format', read(oneOf(TIMESTAMP_FORMATS), (timestampFormat) => ({timestampFormat}))],
 	['theme', read(text, (theme) => ({theme}))],
+	['incoming_call_flags', read(incomingCalls, (incomingCallFlags) => ({incomingCallFlags}))],
+	['group_dm_add_permission_flags', read(audience, (groupDmAddPermissionFlags) => ({groupDmAddPermissionFlags}))],
 	['friend_source_flags', read(sources, (friendSourceFlags) => ({friendSourceFlags}))],
 	['default_guilds_restricted', read(flag, (defaultGuildsRestricted) => ({defaultGuildsRestricted}))],
 	['restricted_guilds', read(strings, (ids) => ({restrictedGuilds: {guildIds: ids.map(snowflake)}}))],

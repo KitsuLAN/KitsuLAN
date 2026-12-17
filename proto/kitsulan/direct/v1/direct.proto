@@ -42,10 +42,14 @@ service DirectService {
   rpc SetDirectPin(SetDirectPinRequest) returns (SetDirectPinResponse) {
     option idempotency_level = IDEMPOTENT;
   }
+  // Предварительная проверка для участника диалога. Вход и вызов проверяются повторно.
+  rpc CheckDirectCall(CheckDirectCallRequest) returns (CheckDirectCallResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // Позвонить собеседнику (Р283): звонок начинается, если ещё не идёт, и
   // звенит собеседнику 30 секунд (`gateway.v1.DirectCall`). Обычно звонящий
   // сначала входит в голос канала (`UpdateVoiceState` с `guild_id` = 0).
-  // Нельзя писать собеседнику (Р285) — PERMISSION_DENIED; не участник —
+  // Входящий звонок запрещён — PERMISSION_DENIED; не участник —
   // NOT_FOUND. Собеседник уже в голосе — ему не звенит. Повтор начинает
   // 30 секунд заново.
   rpc RingDirectCall(RingDirectCallRequest) returns (RingDirectCallResponse) {
@@ -95,6 +99,14 @@ message SetDirectCallRegionRequest {
 }
 
 message SetDirectCallRegionResponse {}
+
+message CheckDirectCallRequest {
+  fixed64 channel_id = 1;
+}
+
+message CheckDirectCallResponse {
+  bool ringable = 1;
+}
 
 message RingDirectCallRequest {
   fixed64 channel_id = 1;

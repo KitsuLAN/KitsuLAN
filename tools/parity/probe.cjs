@@ -319,6 +319,7 @@ async function probe() {
 	console.log('Close DM RPC OK');
 	await checkNotifications();
 	await checkPreferences();
+	await checkCommunicationPrivacy();
 	const create = routes.find(r => r.method === 'POST' && r.path === '/users/@me/channels');
 	for (const recipients of [[], ['1', '2']]) {
 		await assert.rejects(create.handler({body: {recipients}}), {status: 501});
@@ -328,3 +329,43 @@ probe().catch(error => {
 	console.error(error);
 	process.exitCode = 1;
 });
+
+async function checkCommunicationPrivacy() {
+	const {SETTINGS_ROUTES} = loadModule('SettingsRoutes.ts', {
+		...deps, StatusChoice: {}, deviceLocale: () => 'ru', accountSettings: settings => settings,
+		mutate: async (_req, name, _schema, settings) => {
+			assert.equal(name, 'setUserSettings');
+			return {settings, applied: true};
+		},
+	});
+	const patch = SETTINGS_ROUTES.find(r => r.method === 'PATCH').handler;
+	const result = await patch({body: {incoming_call_flags: 40, group_dm_add_permission_flags: 3}});
+	assert.equal(result.incomingCallFlags, 40);
+	assert.equal(result.groupDmAddPermissionFlags, 3);
+	for (const body of [{incoming_call_flags: 32}, {group_dm_add_permission_flags: 40}]) {
+		await assert.rejects(patch({body}), {status: 400});
+	}
+	const {CALL_ROUTES} = loadModule('CallRoutes.ts', deps);
+	const check = CALL_ROUTES.find(r => r.method === 'GET').handler;
+	for (const ringable of [true, false]) {
+		const response = await check({
+			params: {channel_id: '42'},
+			gateway: {translateContext: () => ({directChannel: () => ({canSend: !ringable})})},
+			api: {direct: {checkDirectCall: ({channelId}) => {
+				assert.equal(channelId, 42n);
+				return {ringable};
+			}}},
+		});
+		assert.deepEqual(response, {ringable});
+	}
+	const {resolveIncomingRingCommand} = loadModule('../../features/voice/components/IncomingCallManagerStateMachine.ts', {
+		...deps, assign: fn => fn, setup: () => ({createMachine: () => ({})}),
+	});
+	const ring = {shouldPlayIncomingRing: true, ringSoundEnabled: true, ringActive: false};
+	for (const flags of [1, 2, 3, 4, 8]) {
+		assert.equal(resolveIncomingRingCommand({...ring, flags}), 'start');
+		assert.equal(resolveIncomingRingCommand({...ring, flags: flags | 32}), 'none');
+		assert.equal(resolveIncomingRingCommand({...ring, flags: flags | 32, ringActive: true}), 'stop');
+	}
+	console.log('Call eligibility, group privacy and silent ringing OK');
+}

@@ -15,6 +15,8 @@ defmodule Kitsulan.Settings.AccountFields do
   use Ecto.Type
 
   alias Kitsulan.Error
+  @audiences [1, 2, 3, 4, 8, 16]
+  @calls @audiences ++ [33, 34, 35, 36, 40]
   alias Kitsulan.Settings.CustomStatus
 
   @statuses [:default, :online, :idle, :do_not_disturb, :invisible]
@@ -32,6 +34,8 @@ defmodule Kitsulan.Settings.AccountFields do
     developer_mode: :boolean,
     message_display_compact: :boolean,
     friend_source_flags: :friend_sources,
+    incoming_call_flags: :incoming_calls,
+    group_dm_add_permission_flags: :group_add,
     friend_dm_filter: {:enum, [:default, :show, :blur, :block]},
     non_friend_dm_filter: {:enum, [:default, :show, :blur, :block]},
     default_guilds_restricted: :boolean,
@@ -99,6 +103,8 @@ defmodule Kitsulan.Settings.AccountFields do
     if value in allowed, do: :ok, else: invalid(name, "неизвестное значение")
   end
 
+  defp check(:incoming_calls, _, flags) when flags in @calls, do: :ok
+  defp check(:group_add, _, flags) when flags in @audiences, do: :ok
   defp check(:friend_sources, _name, flags) when flags in 0..7, do: :ok
 
   defp check(:guild_ids, name, ids) when is_list(ids) do
@@ -277,6 +283,8 @@ defmodule Kitsulan.Settings.AccountFields do
     end
   end
 
+  defp decode(:incoming_calls, raw) when raw in @calls, do: {:ok, raw}
+  defp decode(:group_add, raw) when raw in @audiences, do: {:ok, raw}
   defp decode(:friend_sources, raw) when raw in 0..7, do: {:ok, raw}
   defp decode(:guild_ids, ids) when is_list(ids), do: {:ok, ids}
   defp decode(:boolean, raw) when is_boolean(raw), do: {:ok, raw}

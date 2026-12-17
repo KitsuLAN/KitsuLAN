@@ -103,10 +103,11 @@ function resolveBaseValue(spec: CommunicationPermissionSpec, currentFlags: numbe
 
 function nextFlagsForBaseChange(spec: CommunicationPermissionSpec, value: CommunicationPermissionValue): number {
 	if (value === CommunicationPermissionValue.NOBODY) return spec.flags.NOBODY;
-	if (value === CommunicationPermissionValue.FRIENDS_ONLY) return spec.flags.FRIENDS_ONLY;
-	if (value === CommunicationPermissionValue.EVERYONE) return spec.flags.EVERYONE;
+	const silent = spec.read() & IncomingCallFlags.SILENT_EVERYONE;
+	if (value === CommunicationPermissionValue.FRIENDS_ONLY) return spec.flags.FRIENDS_ONLY | silent;
+	if (value === CommunicationPermissionValue.EVERYONE) return spec.flags.EVERYONE | silent;
 	const customFlags = spec.read() & (spec.flags.FRIENDS_OF_FRIENDS | spec.flags.GUILD_MEMBERS);
-	return customFlags === 0 ? spec.flags.FRIENDS_OF_FRIENDS : customFlags;
+	return (customFlags || spec.flags.FRIENDS_OF_FRIENDS) | silent;
 }
 
 function nextFlagsForAdditiveToggle(
@@ -119,7 +120,9 @@ function nextFlagsForAdditiveToggle(
 	} else {
 		newFlags &= ~flag;
 	}
-	return newFlags === 0 ? spec.flags.FRIENDS_ONLY : newFlags;
+	return newFlags & (spec.flags.FRIENDS_OF_FRIENDS | spec.flags.GUILD_MEMBERS)
+		? newFlags
+		: newFlags | spec.flags.FRIENDS_ONLY;
 }
 
 function buildCommunicationOptions(
@@ -180,7 +183,11 @@ export const CommunicationTabContent: React.FC<CommunicationTabContentProps> = o
 		<>
 			<SettingsTabSection
 				title={<Trans>Incoming calls</Trans>}
-				description={<Trans>Choose who can start a call with you.</Trans>}
+				description={
+					i18n.locale.startsWith('ru')
+						? '«Все» и «Друзья друзей» разрешают звонки даже при закрытых ЛС. Блокировки действуют всегда.'
+						: 'Everyone and Friends of friends allow calls even when DMs are closed. Blocks always apply.'
+				}
 				data-flx="user.privacy-safety-tab.communication-tab.communication-tab-content.settings-tab-section"
 			>
 				<CompactComboboxRow<CommunicationPermissionValue>
@@ -227,7 +234,11 @@ export const CommunicationTabContent: React.FC<CommunicationTabContentProps> = o
 			</SettingsTabSection>
 			<SettingsTabSection
 				title={<Trans>Group chats</Trans>}
-				description={<Trans>Choose who can add you to a group chat without asking first.</Trans>}
+				description={
+					i18n.locale.startsWith('ru')
+						? 'Когда групповые чаты станут доступны, добавить вас смогут только те, кому разрешено писать вам в ЛС, даже при выборе «Все».'
+						: 'When group chats become available, only people allowed to message you can add you, even with Everyone selected.'
+				}
 				data-flx="user.privacy-safety-tab.communication-tab.communication-tab-content.settings-tab-section--2"
 			>
 				<CompactComboboxRow<CommunicationPermissionValue>
