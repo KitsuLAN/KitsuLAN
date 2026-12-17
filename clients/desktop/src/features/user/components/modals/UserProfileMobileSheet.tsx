@@ -718,7 +718,7 @@ const UserProfileMobileSheetContent: React.FC<UserProfileMobileSheetContentProps
 												</div>
 											)}
 											{profile.profileLimited && <LimitedProfileNotice />}
-											{profile && (effectiveProfile?.bio || profile) && (
+											{!profile.profileLimited && (
 												<div
 													className={styles.infoCard}
 													data-flx="user.user-profile-mobile-sheet.user-profile-mobile-sheet-content.info-card"
