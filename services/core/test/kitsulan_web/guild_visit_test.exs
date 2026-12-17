@@ -1,6 +1,8 @@
 defmodule KitsulanWeb.GuildVisitTest do
   use KitsulanWeb.ConnCase, async: false
   import KitsulanWeb.{GatewayHelpers, RpcHelpers}
+  alias Kitsulan.Gateway.V1, as: GW
+  alias KitsulanWeb.GatewayClient, as: Client
   alias Kitsulan.Guild.V1, as: G
   alias Kitsulan.Message.V1, as: M
   alias Kitsulan.Guilds.{Invite, Visit}
@@ -165,6 +167,101 @@ defmodule KitsulanWeb.GuildVisitTest do
     refute Visit.current(ctx.user_id)
   end
 
+  test "визит не даёт прав участника на историю, поиск, изменения и закрепления", ctx do
+    id = say(ctx.conn, ctx.owner, ctx.public, "доступно").message.message_id
+    open(ctx)
+    assert {:ok, %{messages: [_]}} = history(ctx, ctx.public)
+
+    for {method, request} <- [
+          {"GetHistory", %M.GetHistoryRequest{channel_id: ctx.public}},
+          {"GetAttachmentTicket", %M.GetAttachmentTicketRequest{channel_id: ctx.public}},
+          {"GetAttachmentSwarmPass", %M.GetAttachmentSwarmPassRequest{channel_id: ctx.public}},
+          {"GetMessageRevisions",
+           %M.GetMessageRevisionsRequest{channel_id: ctx.public, message_id: id}},
+          {"GetPinnedMessages", %M.GetPinnedMessagesRequest{channel_id: ctx.public}},
+          {"GetChannelChanges", %M.GetChannelChangesRequest{channel_id: ctx.public}},
+          {"SearchMessages",
+           %M.SearchMessagesRequest{channel_ids: [ctx.public], text: "доступно"}}
+        ] do
+      assert {:error, code, _, _} = call(ctx.conn, @messages, method, request, token: ctx.user)
+      assert code in ["permission_denied", "not_found", "invalid_argument"]
+    end
+
+    batch = %M.GetHistoriesRequest{
+      requests: [%M.GetHistoryRequest{visiting: true, channel_id: ctx.public}]
+    }
+
+    assert {:ok, %{channels: [%{result: {:error, _}}], users: [], members: []}} =
+             call(ctx.conn, @messages, "GetHistories", batch, token: ctx.user)
+  end
+
+  test "отзыв любого права @everyone убирает канал из действующего визита и нового снимка", ctx do
+    request = %G.CreateChannelRequest{
+      guild_id: ctx.guild_id,
+      kind: :CHANNEL_KIND_TEXT,
+      name: "проверка"
+    }
+
+    assert {:ok, %{channel: %{channel_id: id}}} =
+             call(ctx.conn, @guilds, "CreateChannel", request, token: ctx.owner)
+
+    say(ctx.conn, ctx.owner, id, "до")
+    open(ctx)
+
+    for permission <- [:read_history, :view_channel] do
+      {offline, ready, _} = sync(ctx.port, ctx.user)
+      Client.close(offline)
+      {client, synced, _} = sync(ctx.port, ctx.user)
+      assert Enum.any?(synced.visit.channels, &(&1.channel_id == id))
+      assert {:ok, %{messages: [_ | _]}} = history(ctx, id)
+
+      deny = %G.SetPermissionOverwriteRequest{
+        guild_id: ctx.guild_id,
+        channel_id: id,
+        overwrite: %G.PermissionOverwrite{
+          target: :OVERWRITE_TARGET_ROLE,
+          target_id: ctx.guild_id,
+          deny: Kitsulan.Guilds.Permissions.mask([permission])
+        }
+      }
+
+      assert {:ok, _} = call(ctx.conn, @guilds, "SetPermissionOverwrite", deny, token: ctx.owner)
+      {client, %{kind: {:opened, %{snapshot: s}}}} = next_ephemeral(client, :visit_event)
+      assert Enum.map(s.channels, & &1.channel_id) == [ctx.public]
+      assert {:error, "permission_denied", _, _} = history(ctx, id)
+      resumed = Client.connect(ctx.port)
+      {resumed, %GW.ServerFrame{kind: {:hello, _}}} = Client.recv(resumed)
+      resume = %GW.Resume{token: ctx.user, session_id: ready.session_id, last_seq: 0}
+      resumed = send_kind(resumed, :resume, resume)
+      {resumed, %GW.ServerFrame{kind: {:resumed, _}}} = Client.recv(resumed)
+      {resumed, %{kind: {:opened, %{snapshot: current}}}} = next_ephemeral(resumed, :visit_event)
+      assert Enum.map(current.channels, & &1.channel_id) == [ctx.public]
+      Client.close(resumed)
+      {_, fresh, _} = sync(ctx.port, ctx.user)
+      assert Enum.map(fresh.visit.channels, & &1.channel_id) == [ctx.public]
+      say(ctx.conn, ctx.owner, id, "во время запрета")
+      say(ctx.conn, ctx.owner, ctx.public, "контроль")
+
+      {client, %{kind: {:message_created, %{message: %{content: "контроль"}}}}} =
+        next_ephemeral(client, :visit_event)
+
+      restore = %G.DeletePermissionOverwriteRequest{
+        guild_id: ctx.guild_id,
+        channel_id: id,
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: ctx.guild_id
+      }
+
+      assert {:ok, _} =
+               call(ctx.conn, @guilds, "DeletePermissionOverwrite", restore, token: ctx.owner)
+
+      {_, %{kind: {:opened, %{snapshot: restored}}}} = next_ephemeral(client, :visit_event)
+      assert Enum.any?(restored.channels, &(&1.channel_id == id))
+      assert {:ok, %{messages: rows}} = history(ctx, id)
+      assert List.last(rows).content == "во время запрета"
+    end
+  end
+
   test "семидневная граница действует и при запросе вокруг старого сообщения", ctx do
     say(ctx.conn, ctx.owner, ctx.public, "старое")
 
@@ -178,6 +275,19 @@ defmodule KitsulanWeb.GuildVisitTest do
 
     say(ctx.conn, ctx.owner, ctx.public, "новое")
     open(ctx)
+
+    # При редактировании за границей окна шлюз убирает ранее видимый текст.
+    channel = ctx.public
+
+    assert {:messages_deleted, ^channel, [^id], 0} =
+             Kitsulan.Messages.visit_event(
+               ctx.guild_id,
+               ctx.user_id,
+               channel,
+               :message_updated,
+               id
+             )
+
     assert {:ok, %{messages: [%{content: "новое"}], has_older: false}} = history(ctx, ctx.public)
     req = %M.GetHistoryRequest{channel_id: ctx.public, visiting: true, anchor: {:around_id, id}}
 
