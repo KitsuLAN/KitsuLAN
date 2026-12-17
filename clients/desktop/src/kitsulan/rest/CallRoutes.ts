@@ -19,17 +19,18 @@ function recipientsOf(request: BridgeRequest): Array<bigint> {
 }
 
 export const CALL_ROUTES: ReadonlyArray<Route> = [
-	/**
-	 * Можно ли позвонить: тому, кому можно писать (Р285) — `can_send` личного канала. Беззвучных вызовов у
-	 * KitsuLAN нет. Не личный канал — 404.
-	 */
+	// Право на звонок независимо от права писать. Тихий режим знает только получатель.
 	route('GET', '/channels/:channel_id/call', async (request) => {
 		const channel = requireGateway(request).translateContext().directChannel(channelIdOf(request));
 		if (channel === undefined) {
 			const code = APIErrorCodes.UNKNOWN_CHANNEL;
 			throw fluxerError(request.method, request.path, 404, code, 'Звонить можно только в личном канале');
 		}
-		return {ringable: channel.canSend, silent: false};
+		const {ringable} = await request.api.direct.checkDirectCall(
+			{channelId: channelIdOf(request)},
+			{signal: request.signal},
+		);
+		return {ringable};
 	}),
 
 	route('PATCH', '/channels/:channel_id/call', async (request) => {

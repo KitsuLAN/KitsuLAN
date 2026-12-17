@@ -24,7 +24,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/direct/v1/direct.proto.
  */
 export const file_kitsulan_direct_v1_direct: GenFile = /*@__PURE__*/
-  fileDesc("Ch9raXRzdWxhbi9kaXJlY3QvdjEvZGlyZWN0LnByb3RvEhJraXRzdWxhbi5kaXJlY3QudjEiRgoNRGlyZWN0Q2hhbm5lbBISCgpjaGFubmVsX2lkGAEgASgGEg8KB3BlZXJfaWQYAiABKAYSEAoIY2FuX3NlbmQYAyABKAgiKwoYT3BlbkRpcmVjdENoYW5uZWxSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAYiqwEKGU9wZW5EaXJlY3RDaGFubmVsUmVzcG9uc2USMgoHY2hhbm5lbBgBIAEoCzIhLmtpdHN1bGFuLmRpcmVjdC52MS5EaXJlY3RDaGFubmVsEjAKBXN0YXRlGAIgASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsU3RhdGUSKAoEcGVlchgDIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXIiLwoZQ2xvc2VEaXJlY3RDaGFubmVsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGIhwKGkNsb3NlRGlyZWN0Q2hhbm5lbFJlc3BvbnNlIjkKE1NldERpcmVjdFBpblJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIOCgZwaW5uZWQYAiABKAgiFgoUU2V0RGlyZWN0UGluUmVzcG9uc2UiwAEKGlNldERpcmVjdENhbGxSZWdpb25SZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKdm9pY2Vfbm9kZRgCIAEoBhJOCg5ub2RlX2xhdGVuY2llcxgDIAMoCzI2LmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVxdWVzdC5MYXRlbmN5GioKB0xhdGVuY3kSDwoHbm9kZV9pZBgBIAEoBhIOCgZydHRfbXMYAiABKA0iHQobU2V0RGlyZWN0Q2FsbFJlZ2lvblJlc3BvbnNlIisKFVJpbmdEaXJlY3RDYWxsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGIhgKFlJpbmdEaXJlY3RDYWxsUmVzcG9uc2UiRAocU3RvcERpcmVjdENhbGxSaW5naW5nUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGEhAKCHVzZXJfaWRzGAIgAygGIh8KHVN0b3BEaXJlY3RDYWxsUmluZ2luZ1Jlc3BvbnNlMtIFCg1EaXJlY3RTZXJ2aWNlEnUKEU9wZW5EaXJlY3RDaGFubmVsEiwua2l0c3VsYW4uZGlyZWN0LnYxLk9wZW5EaXJlY3RDaGFubmVsUmVxdWVzdBotLmtpdHN1bGFuLmRpcmVjdC52MS5PcGVuRGlyZWN0Q2hhbm5lbFJlc3BvbnNlIgOQAgISeAoSQ2xvc2VEaXJlY3RDaGFubmVsEi0ua2l0c3VsYW4uZGlyZWN0LnYxLkNsb3NlRGlyZWN0Q2hhbm5lbFJlcXVlc3QaLi5raXRzdWxhbi5kaXJlY3QudjEuQ2xvc2VEaXJlY3RDaGFubmVsUmVzcG9uc2UiA5ACAhJmCgxTZXREaXJlY3RQaW4SJy5raXRzdWxhbi5kaXJlY3QudjEuU2V0RGlyZWN0UGluUmVxdWVzdBooLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RQaW5SZXNwb25zZSIDkAICEmwKDlJpbmdEaXJlY3RDYWxsEikua2l0c3VsYW4uZGlyZWN0LnYxLlJpbmdEaXJlY3RDYWxsUmVxdWVzdBoqLmtpdHN1bGFuLmRpcmVjdC52MS5SaW5nRGlyZWN0Q2FsbFJlc3BvbnNlIgOQAgISdgoTU2V0RGlyZWN0Q2FsbFJlZ2lvbhIuLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVxdWVzdBovLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVzcG9uc2USgQEKFVN0b3BEaXJlY3RDYWxsUmluZ2luZxIwLmtpdHN1bGFuLmRpcmVjdC52MS5TdG9wRGlyZWN0Q2FsbFJpbmdpbmdSZXF1ZXN0GjEua2l0c3VsYW4uZGlyZWN0LnYxLlN0b3BEaXJlY3RDYWxsUmluZ2luZ1Jlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_identity_v1_identity, file_kitsulan_message_v1_message]);
+  fileDesc("Ch9raXRzdWxhbi9kaXJlY3QvdjEvZGlyZWN0LnByb3RvEhJraXRzdWxhbi5kaXJlY3QudjEiRgoNRGlyZWN0Q2hhbm5lbBISCgpjaGFubmVsX2lkGAEgASgGEg8KB3BlZXJfaWQYAiABKAYSEAoIY2FuX3NlbmQYAyABKAgiKwoYT3BlbkRpcmVjdENoYW5uZWxSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAYiqwEKGU9wZW5EaXJlY3RDaGFubmVsUmVzcG9uc2USMgoHY2hhbm5lbBgBIAEoCzIhLmtpdHN1bGFuLmRpcmVjdC52MS5EaXJlY3RDaGFubmVsEjAKBXN0YXRlGAIgASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsU3RhdGUSKAoEcGVlchgDIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXIiLwoZQ2xvc2VEaXJlY3RDaGFubmVsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGIhwKGkNsb3NlRGlyZWN0Q2hhbm5lbFJlc3BvbnNlIjkKE1NldERpcmVjdFBpblJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIOCgZwaW5uZWQYAiABKAgiFgoUU2V0RGlyZWN0UGluUmVzcG9uc2UiwAEKGlNldERpcmVjdENhbGxSZWdpb25SZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKdm9pY2Vfbm9kZRgCIAEoBhJOCg5ub2RlX2xhdGVuY2llcxgDIAMoCzI2LmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVxdWVzdC5MYXRlbmN5GioKB0xhdGVuY3kSDwoHbm9kZV9pZBgBIAEoBhIOCgZydHRfbXMYAiABKA0iHQobU2V0RGlyZWN0Q2FsbFJlZ2lvblJlc3BvbnNlIiwKFkNoZWNrRGlyZWN0Q2FsbFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBiIrChdDaGVja0RpcmVjdENhbGxSZXNwb25zZRIQCghyaW5nYWJsZRgBIAEoCCIrChVSaW5nRGlyZWN0Q2FsbFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBiIYChZSaW5nRGlyZWN0Q2FsbFJlc3BvbnNlIkQKHFN0b3BEaXJlY3RDYWxsUmluZ2luZ1JlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIQCgh1c2VyX2lkcxgCIAMoBiIfCh1TdG9wRGlyZWN0Q2FsbFJpbmdpbmdSZXNwb25zZTLDBgoNRGlyZWN0U2VydmljZRJ1ChFPcGVuRGlyZWN0Q2hhbm5lbBIsLmtpdHN1bGFuLmRpcmVjdC52MS5PcGVuRGlyZWN0Q2hhbm5lbFJlcXVlc3QaLS5raXRzdWxhbi5kaXJlY3QudjEuT3BlbkRpcmVjdENoYW5uZWxSZXNwb25zZSIDkAICEngKEkNsb3NlRGlyZWN0Q2hhbm5lbBItLmtpdHN1bGFuLmRpcmVjdC52MS5DbG9zZURpcmVjdENoYW5uZWxSZXF1ZXN0Gi4ua2l0c3VsYW4uZGlyZWN0LnYxLkNsb3NlRGlyZWN0Q2hhbm5lbFJlc3BvbnNlIgOQAgISZgoMU2V0RGlyZWN0UGluEicua2l0c3VsYW4uZGlyZWN0LnYxLlNldERpcmVjdFBpblJlcXVlc3QaKC5raXRzdWxhbi5kaXJlY3QudjEuU2V0RGlyZWN0UGluUmVzcG9uc2UiA5ACAhJvCg9DaGVja0RpcmVjdENhbGwSKi5raXRzdWxhbi5kaXJlY3QudjEuQ2hlY2tEaXJlY3RDYWxsUmVxdWVzdBorLmtpdHN1bGFuLmRpcmVjdC52MS5DaGVja0RpcmVjdENhbGxSZXNwb25zZSIDkAIBEmwKDlJpbmdEaXJlY3RDYWxsEikua2l0c3VsYW4uZGlyZWN0LnYxLlJpbmdEaXJlY3RDYWxsUmVxdWVzdBoqLmtpdHN1bGFuLmRpcmVjdC52MS5SaW5nRGlyZWN0Q2FsbFJlc3BvbnNlIgOQAgISdgoTU2V0RGlyZWN0Q2FsbFJlZ2lvbhIuLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVxdWVzdBovLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVzcG9uc2USgQEKFVN0b3BEaXJlY3RDYWxsUmluZ2luZxIwLmtpdHN1bGFuLmRpcmVjdC52MS5TdG9wRGlyZWN0Q2FsbFJpbmdpbmdSZXF1ZXN0GjEua2l0c3VsYW4uZGlyZWN0LnYxLlN0b3BEaXJlY3RDYWxsUmluZ2luZ1Jlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_identity_v1_identity, file_kitsulan_message_v1_message]);
 
 /**
  * @generated from message kitsulan.direct.v1.DirectChannel
@@ -233,6 +233,40 @@ export const SetDirectCallRegionResponseSchema: GenMessage<SetDirectCallRegionRe
   messageDesc(file_kitsulan_direct_v1_direct, 8);
 
 /**
+ * @generated from message kitsulan.direct.v1.CheckDirectCallRequest
+ */
+export type CheckDirectCallRequest = Message<"kitsulan.direct.v1.CheckDirectCallRequest"> & {
+  /**
+   * @generated from field: fixed64 channel_id = 1;
+   */
+  channelId: bigint;
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.CheckDirectCallRequest.
+ * Use `create(CheckDirectCallRequestSchema)` to create a new message.
+ */
+export const CheckDirectCallRequestSchema: GenMessage<CheckDirectCallRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 9);
+
+/**
+ * @generated from message kitsulan.direct.v1.CheckDirectCallResponse
+ */
+export type CheckDirectCallResponse = Message<"kitsulan.direct.v1.CheckDirectCallResponse"> & {
+  /**
+   * @generated from field: bool ringable = 1;
+   */
+  ringable: boolean;
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.CheckDirectCallResponse.
+ * Use `create(CheckDirectCallResponseSchema)` to create a new message.
+ */
+export const CheckDirectCallResponseSchema: GenMessage<CheckDirectCallResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 10);
+
+/**
  * @generated from message kitsulan.direct.v1.RingDirectCallRequest
  */
 export type RingDirectCallRequest = Message<"kitsulan.direct.v1.RingDirectCallRequest"> & {
@@ -247,7 +281,7 @@ export type RingDirectCallRequest = Message<"kitsulan.direct.v1.RingDirectCallRe
  * Use `create(RingDirectCallRequestSchema)` to create a new message.
  */
 export const RingDirectCallRequestSchema: GenMessage<RingDirectCallRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 9);
+  messageDesc(file_kitsulan_direct_v1_direct, 11);
 
 /**
  * @generated from message kitsulan.direct.v1.RingDirectCallResponse
@@ -260,7 +294,7 @@ export type RingDirectCallResponse = Message<"kitsulan.direct.v1.RingDirectCallR
  * Use `create(RingDirectCallResponseSchema)` to create a new message.
  */
 export const RingDirectCallResponseSchema: GenMessage<RingDirectCallResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 10);
+  messageDesc(file_kitsulan_direct_v1_direct, 12);
 
 /**
  * @generated from message kitsulan.direct.v1.StopDirectCallRingingRequest
@@ -284,7 +318,7 @@ export type StopDirectCallRingingRequest = Message<"kitsulan.direct.v1.StopDirec
  * Use `create(StopDirectCallRingingRequestSchema)` to create a new message.
  */
 export const StopDirectCallRingingRequestSchema: GenMessage<StopDirectCallRingingRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 11);
+  messageDesc(file_kitsulan_direct_v1_direct, 13);
 
 /**
  * @generated from message kitsulan.direct.v1.StopDirectCallRingingResponse
@@ -297,7 +331,7 @@ export type StopDirectCallRingingResponse = Message<"kitsulan.direct.v1.StopDire
  * Use `create(StopDirectCallRingingResponseSchema)` to create a new message.
  */
 export const StopDirectCallRingingResponseSchema: GenMessage<StopDirectCallRingingResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 12);
+  messageDesc(file_kitsulan_direct_v1_direct, 14);
 
 /**
  * @generated from service kitsulan.direct.v1.DirectService
@@ -338,10 +372,20 @@ export const DirectService: GenService<{
     output: typeof SetDirectPinResponseSchema;
   },
   /**
+   * Предварительная проверка для участника диалога. Вход и вызов проверяются повторно.
+   *
+   * @generated from rpc kitsulan.direct.v1.DirectService.CheckDirectCall
+   */
+  checkDirectCall: {
+    methodKind: "unary";
+    input: typeof CheckDirectCallRequestSchema;
+    output: typeof CheckDirectCallResponseSchema;
+  },
+  /**
    * Позвонить собеседнику (Р283): звонок начинается, если ещё не идёт, и
    * звенит собеседнику 30 секунд (`gateway.v1.DirectCall`). Обычно звонящий
    * сначала входит в голос канала (`UpdateVoiceState` с `guild_id` = 0).
-   * Нельзя писать собеседнику (Р285) — PERMISSION_DENIED; не участник —
+   * Входящий звонок запрещён — PERMISSION_DENIED; не участник —
    * NOT_FOUND. Собеседник уже в голосе — ему не звенит. Повтор начинает
    * 30 секунд заново.
    *

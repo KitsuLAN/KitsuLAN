@@ -124,9 +124,9 @@ Fluxer без переключения веток. При повторе зап�
   `peer_id`. Для группы понадобятся отдельные членство и доставка, включая
   исключение участника во время разговора. Простой цикл открытия диалогов
   разрушил бы общую историю.
-- **Приватность.** В `AccountSettings.ts` значения `incoming_call_flags` и
-  `group_dm_add_permission_flags` фиксированы на FRIENDS_ONLY. Это не гарантия
-  проверки ядром. `callAndGroupPrivacy`, `friendActivityPrivacy`, `botDmPrivacy`
+- **Приватность.** После 3.1.4 (17.12) включена `callAndGroupPrivacy`.
+  Правила звонков и групп синхронизируются, для групп остаётся применение
+  при изменении состава в 1.11а. `friendActivityPrivacy`, `botDmPrivacy`
   и `profileDetails` выключены. В Fluxer сравнить
   [CallService](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/channel/services/CallService.ts)
   и [UserAccountLookupService](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/user/services/UserAccountLookupService.ts).

@@ -462,13 +462,23 @@ export const BulkDMSettingsMenuItems: React.FC<BulkDMSettingsMenuItemsProps> = o
 								{i18n._(INCOMING_CALLS_NOBODY_DESCRIPTOR)}
 							</MenuItem>
 							<MenuItem
-								onClick={() => handlePrivacySetting({incomingCallFlags: IncomingCallFlags.FRIENDS_ONLY})}
+								onClick={() =>
+									handlePrivacySetting({
+										incomingCallFlags:
+											IncomingCallFlags.FRIENDS_ONLY | (UserSettings.incomingCallFlags & IncomingCallFlags.SILENT_EVERYONE),
+									})
+								}
 								data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-dm-settings-menu-items.menu-item.privacy-setting--2"
 							>
 								{i18n._(INCOMING_CALLS_FRIENDS_ONLY_DESCRIPTOR)}
 							</MenuItem>
 							<MenuItem
-								onClick={() => handlePrivacySetting({incomingCallFlags: IncomingCallFlags.EVERYONE})}
+								onClick={() =>
+									handlePrivacySetting({
+										incomingCallFlags:
+											IncomingCallFlags.EVERYONE | (UserSettings.incomingCallFlags & IncomingCallFlags.SILENT_EVERYONE),
+									})
+								}
 								data-flx="ui.action-menu.items.bulk-settings-menu-items.bulk-dm-settings-menu-items.menu-item.privacy-setting--3"
 							>
 								{i18n._(INCOMING_CALLS_EVERYONE_DESCRIPTOR)}

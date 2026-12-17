@@ -10,6 +10,7 @@ defmodule KitsulanWeb.Rpc.DirectService do
   rpc "OpenDirectChannel", V1.OpenDirectChannelRequest, V1.OpenDirectChannelResponse
   rpc "CloseDirectChannel", V1.CloseDirectChannelRequest, V1.CloseDirectChannelResponse
   rpc "SetDirectPin", V1.SetDirectPinRequest, V1.SetDirectPinResponse
+  rpc "CheckDirectCall", V1.CheckDirectCallRequest, V1.CheckDirectCallResponse
   rpc "RingDirectCall", V1.RingDirectCallRequest, V1.RingDirectCallResponse
 
   rpc "SetDirectCallRegion", V1.SetDirectCallRegionRequest, V1.SetDirectCallRegionResponse
@@ -40,6 +41,11 @@ defmodule KitsulanWeb.Rpc.DirectService do
   end
 
   # Звонок в личном канале (Р283).
+  def check_direct_call(%V1.CheckDirectCallRequest{} = r, ctx) do
+    with {:ok, allowed} <- Direct.check_call(r.channel_id, ctx.user.id),
+         do: {:ok, %V1.CheckDirectCallResponse{ringable: allowed}}
+  end
+
   def ring_direct_call(%V1.RingDirectCallRequest{} = r, ctx) do
     with {:ok, _} <- Direct.ring(r.channel_id, ctx.user.id),
          do: {:ok, %V1.RingDirectCallResponse{}}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import {areOrderedStringArraysEqual} from '@app/features/voice/utils/StringArrayUtils';
+import {IncomingCallFlags} from '@fluxer/constants/src/UserConstants';
 import {assign, initialTransition, type SnapshotFrom, setup, transition} from 'xstate';
 
 interface IncomingCallManagerSignals {
@@ -41,16 +42,19 @@ function shouldPlayIncomingRing(signals: IncomingCallManagerSignals): boolean {
 export type IncomingRingCommand = 'start' | 'stop' | 'none';
 
 export interface IncomingRingSignals {
+	flags: number;
 	shouldPlayIncomingRing: boolean;
 	ringSoundEnabled: boolean;
 	ringActive: boolean;
 }
 
 export function resolveIncomingRingCommand(signals: IncomingRingSignals): IncomingRingCommand {
-	if (signals.shouldPlayIncomingRing && signals.ringSoundEnabled && !signals.ringActive) {
+	const silent = (signals.flags & IncomingCallFlags.SILENT_EVERYONE) !== 0;
+	const audible = signals.shouldPlayIncomingRing && signals.ringSoundEnabled && !silent;
+	if (audible && !signals.ringActive) {
 		return 'start';
 	}
-	if (!signals.shouldPlayIncomingRing && signals.ringActive) {
+	if (!audible && signals.ringActive) {
 		return 'stop';
 	}
 	return 'none';

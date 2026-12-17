@@ -2,11 +2,10 @@ defmodule Kitsulan.Direct do
   @moduledoc """
   Личные заметки (канал с id владельца) и каналы 1:1 в пределах инстанса (direct.v1, Р25).
 
-  Написать можно другу или тому, с кем есть общая гильдия, если никто из двоих не
-  заблокировал другого. Сообщество, запретившее личные сообщения от участников
-  (Р364), для письма и звонка не общее, но канал по нему открыть можно. Если нет ни дружбы, ни общих гильдий,
-  история остаётся доступной для чтения. Открыть новый канал в таком случае, нельзя — `NOT_FOUND`, иначе пользователей
-  инстанса можно было бы перебирать (Р50).
+  Для сообщений действуют дружба и общие сообщества с разрешёнными ЛС (Р388).
+  Без дружбы и общих сообществ новый канал открываем только если получатель
+  разрешил такой звонок. Иначе возвращаем NOT_FOUND (Р50). В существующем
+  канале история остаётся доступной даже при запрете новых сообщений.
 
   Изменения канала идут через его процесс (`Kitsulan.Direct.Server`), как
   у гильдии (Р37). Здесь — открытие канала и то, что читается без процесса.
@@ -86,10 +85,18 @@ defmodule Kitsulan.Direct do
       nil ->
         if user_id != peer_id and
              (shared_guild?(user_id, peer_id) or
-                Kitsulan.Relationships.Friends.friends?(user_id, peer_id)) and
+                Kitsulan.Relationships.Friends.friends?(user_id, peer_id) or
+                Kitsulan.Direct.Privacy.can_call?(user_id, peer_id)) and
              Repo.exists?(from u in User, where: u.id == ^peer_id),
            do: create(user_id, peer_id),
            else: {:error, Error.new(:not_found, "пользователь не найден")}
+    end
+  end
+
+  def check_call(channel_id, user_id) do
+    case Repo.get_by(Participant, channel_id: channel_id, user_id: user_id) do
+      nil -> {:error, Error.new(:not_found, "канал не найден")}
+      me -> {:ok, Kitsulan.Direct.Privacy.can_call?(user_id, me.peer_id)}
     end
   end
 

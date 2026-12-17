@@ -4,6 +4,7 @@ defmodule KitsulanWeb.FriendsTest do
 
   import KitsulanWeb.{GatewayHelpers, RpcHelpers}
 
+  alias Kitsulan.Direct.Privacy
   alias Kitsulan.Direct.V1, as: D
   alias Kitsulan.Gateway.V1, as: GW
   alias Kitsulan.Guild.V1, as: G
@@ -270,5 +271,110 @@ defmodule KitsulanWeb.FriendsTest do
     {_, ready, _} = sync(c.port, c.user)
     assert ready.user_settings.restricted_guilds.guild_ids == [c.guild_id]
     assert ready.user_settings.default_guilds_restricted == false
+  end
+
+  defp check_call(c, token, ch) do
+    call(
+      c.conn,
+      "kitsulan.direct.v1.DirectService",
+      "CheckDirectCall",
+      %D.CheckDirectCallRequest{channel_id: ch},
+      token: token
+    )
+  end
+
+  test "аудитории независимы, синхронизируются и не дают обойти запрет через голос", c do
+    {phone, _, _} = sync(c.port, c.user)
+    assert {:ok, %{channel: %{channel_id: ch}}} = open(c.conn, c.owner, c.user_id)
+    assert {:ok, %{ringable: true}} = check_call(c, c.owner, ch)
+    refute Privacy.can_add_to_group?(c.owner_id, c.user_id)
+    assert {:ok, _} = privacy(c, incoming_call_flags: 40, group_dm_add_permission_flags: 4)
+
+    assert {_, _, %{settings: %{incoming_call_flags: 40, group_dm_add_permission_flags: 4}}} =
+             event(phone, :user_settings_updated)
+
+    assert Privacy.can_add_to_group?(c.owner_id, c.user_id)
+    assert {:ok, %{ringable: false}} = check_call(c, c.owner, ch)
+    assert {:error, _} = Kitsulan.Direct.ring(ch, c.owner_id)
+    {:ok, state} = Kitsulan.Direct.State.load(ch)
+    refute Kitsulan.Direct.Voice.admits?(state, c.owner_id, ch)
+    assert {:ok, _} = dm(c.conn, c.owner, ch, "сообщение")
+    assert {:ok, _} = change(c, c.owner, c.user_id, :request)
+    assert {:ok, _} = change(c, c.user, c.owner_id, :accept)
+    assert {:ok, %{ringable: true}} = check_call(c, c.owner, ch)
+    assert {:ok, _} = privacy(c, incoming_call_flags: 16, group_dm_add_permission_flags: 16)
+    refute Privacy.can_call?(c.owner_id, c.user_id)
+    refute Privacy.can_add_to_group?(c.owner_id, c.user_id)
+    assert {:ok, _} = privacy(c, group_dm_add_permission_flags: 8)
+    assert Privacy.can_add_to_group?(c.owner_id, c.user_id)
+  end
+
+  test "неоднозначные сочетания флагов отклоняются", c do
+    for flags <- [0, 5, 12, 24, 32, 48, 64] do
+      assert {:error, "invalid_argument", _, _} = privacy(c, incoming_call_flags: flags)
+    end
+
+    for flags <- [0, 6, 36] do
+      assert {:error, "invalid_argument", _, _} = privacy(c, group_dm_add_permission_flags: flags)
+    end
+  end
+
+  test "звонок без общей гильдии не даёт прав на сообщения и группы", c do
+    wolf = register_wolf(c.conn, c)
+    id = wolf.user.user_id
+    token = wolf.session.token
+    assert {:ok, _} = change(c, c.owner, id, :request)
+    assert {:ok, _} = change(c, token, c.owner_id, :accept)
+
+    assert {:ok, _} =
+             call(
+               c.conn,
+               "kitsulan.guild.v1.GuildService",
+               "LeaveGuild",
+               %G.LeaveGuildRequest{guild_id: c.guild_id},
+               token: token
+             )
+
+    assert {:error, "not_found", _, _} = open(c.conn, token, c.user_id)
+    assert {:ok, _} = privacy(c, incoming_call_flags: 1, group_dm_add_permission_flags: 4)
+    refute Privacy.can_call?(id, c.user_id)
+    assert {:ok, _} = change(c, c.user, c.owner_id, :request)
+    assert {:ok, _} = change(c, c.owner, c.user_id, :accept)
+    assert {:ok, %{channel: %{channel_id: ch, can_send: false}}} = open(c.conn, token, c.user_id)
+    assert {:error, "not_found", _, _} = check_call(c, c.owner, ch)
+    assert {:ok, %{ringable: true}} = check_call(c, token, ch)
+    assert {:ok, _} = Kitsulan.Direct.ring(ch, id)
+    assert {:ok, _} = Kitsulan.Direct.stop_ringing(ch, id, [])
+    assert {:error, _, _, _} = dm(c.conn, token, ch, "нет")
+    refute Privacy.can_add_to_group?(id, c.user_id)
+    assert {:ok, _} = change(c, c.user, c.owner_id, :remove)
+    refute Privacy.can_call?(id, c.user_id)
+    assert {:ok, _} = privacy(c, incoming_call_flags: 36)
+    assert Privacy.can_call?(id, c.user_id)
+    assert {:ok, _} = block(c.conn, c.user, id, true)
+    refute Privacy.can_call?(id, c.user_id)
+    assert {:error, _} = Kitsulan.Direct.ring(ch, id)
+  end
+
+  test "запрет ЛС в общем сообществе не отменяет независимые источники звонков", c do
+    wolf = register_wolf(c.conn, c)
+
+    for {token, id} <- [{c.user, c.user_id}, {c.owner, c.owner_id}] do
+      assert {:ok, _} = change(c, token, wolf.user.user_id, :request)
+      assert {:ok, _} = change(c, wolf.session.token, id, :accept)
+    end
+
+    assert {:ok, _} = restrict(c, [c.guild_id])
+    refute Privacy.can_call?(c.owner_id, c.user_id)
+
+    for flags <- [1, 3, 4, 33, 35, 36] do
+      assert {:ok, _} = privacy(c, incoming_call_flags: flags, group_dm_add_permission_flags: 4)
+      assert Privacy.can_call?(c.owner_id, c.user_id)
+      refute Privacy.can_add_to_group?(c.owner_id, c.user_id)
+    end
+
+    assert {:ok, _} = block(c.conn, c.owner, c.user_id, true)
+    refute Privacy.can_call?(c.owner_id, c.user_id)
+    refute Privacy.can_call?(c.user_id, c.owner_id)
   end
 end

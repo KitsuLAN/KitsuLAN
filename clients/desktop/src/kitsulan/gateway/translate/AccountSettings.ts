@@ -167,8 +167,8 @@ export function accountSettings(s: UserSettings | undefined, deviceLocale: strin
 		message_display_compact: s?.messageDisplayCompact ?? false,
 		friend_source_flags:
 			s?.friendSourceFlags ?? (FriendSourceFlags.MUTUAL_FRIENDS | FriendSourceFlags.MUTUAL_GUILDS),
-		incoming_call_flags: IncomingCallFlags.FRIENDS_ONLY,
-		group_dm_add_permission_flags: GroupDmAddPermissionFlags.FRIENDS_ONLY,
+		incoming_call_flags: s?.incomingCallFlags ?? IncomingCallFlags.GUILD_MEMBERS,
+		group_dm_add_permission_flags: s?.groupDmAddPermissionFlags ?? GroupDmAddPermissionFlags.FRIENDS_ONLY,
 		guild_folders: s?.guildFolders !== undefined ? s.guildFolders.folders.map(folder) : defaultFolders(),
 		custom_status: fluxerCustomStatus(s?.customStatus),
 		afk_timeout: s?.afkTimeoutMs ? Math.round(s.afkTimeoutMs / 1000) : 600,

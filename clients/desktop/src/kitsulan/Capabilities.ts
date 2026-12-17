@@ -58,7 +58,7 @@ export const KitsulanCapabilities = {
 	/** Входящие сообщения и звонки через общие сообщества, источники заявок (Р388). */
 	dmPrivacy: true,
 	botDmPrivacy: false,
-	callAndGroupPrivacy: false,
+	callAndGroupPrivacy: true,
 	friendActivityPrivacy: false,
 	/** Второй фактор — код из приложения-аутентификатора (Ш5.5а, Р153). */
 	totp: true,

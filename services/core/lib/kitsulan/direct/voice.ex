@@ -4,8 +4,8 @@ defmodule Kitsulan.Direct.Voice do
   канала. Жизнь подключения — общая с голосовыми каналами сообществ
   (`Kitsulan.Voice.Connections`); здесь — что решает личный канал:
 
-  - **вход**: начать звонок можно тому, кому можно писать. Ответить можно также
-    на разрешённый вызов в обратную сторону (Р388, `Kitsulan.Direct.deliverable?/2`);
+  - **вход**: начать звонок можно с разрешения получателя. Ответить можно также
+    на разрешённый вызов в обратную сторону (Р388, `Kitsulan.Direct.Privacy.can_call?/2`);
   - **права в комнате**: всё — микрофон, камера, показ экрана со звуком; модераторов нет;
   - **кому видно**: обоим участникам, кому канал виден, — через их PubSub `user:<id>`.
 
@@ -15,7 +15,7 @@ defmodule Kitsulan.Direct.Voice do
 
   @behaviour Kitsulan.Voice.Place
 
-  alias Kitsulan.Direct
+  alias Kitsulan.Direct.Privacy
   alias Kitsulan.Direct.State
   alias Kitsulan.Voice.Connections
 
@@ -68,8 +68,8 @@ defmodule Kitsulan.Direct.Voice do
             Connections.of_user(state, peer_id) != []
 
         channel_id == state.channel_id and
-          (Direct.deliverable?(user_id, peer_id) or
-             (answering and Direct.deliverable?(peer_id, user_id)))
+          (Privacy.can_call?(user_id, peer_id) or
+             (answering and Privacy.can_call?(peer_id, user_id)))
 
       nil ->
         false

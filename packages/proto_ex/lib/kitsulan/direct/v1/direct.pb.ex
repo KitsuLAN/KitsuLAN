@@ -94,6 +94,24 @@ defmodule Kitsulan.Direct.V1.SetDirectCallRegionResponse do
     syntax: :proto3
 end
 
+defmodule Kitsulan.Direct.V1.CheckDirectCallRequest do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.CheckDirectCallRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+end
+
+defmodule Kitsulan.Direct.V1.CheckDirectCallResponse do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.CheckDirectCallResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :ringable, 1, type: :bool
+end
+
 defmodule Kitsulan.Direct.V1.RingDirectCallRequest do
   use Protobuf,
     full_name: "kitsulan.direct.v1.RingDirectCallRequest",

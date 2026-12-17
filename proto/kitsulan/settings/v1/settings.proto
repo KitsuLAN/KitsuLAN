@@ -244,6 +244,12 @@ message UserSettings {
   // По умолчанию от друзей показывать, от остальных блокировать.
   optional DmMediaFilter friend_dm_filter = 33;
   optional DmMediaFilter non_friend_dm_filter = 34;
+  // 1 — друзья друзей, 2 — участники общих сообществ, 3 — оба источника.
+  // Они дополняют друзей. Отдельные режимы: 4 — все, 8 — друзья, 16 — никто.
+  // Для звонков можно добавить 32 (без звука), кроме режима 16. Умолчание 2.
+  optional uint32 incoming_call_flags = 35;
+  // Умолчание 8. Всегда требуется право отправить получателю ЛС.
+  optional uint32 group_dm_add_permission_flags = 36;
 }
 
 message RestrictedGuilds {
@@ -319,6 +325,12 @@ message SetUserSettingsRequest {
   // По умолчанию от друзей показывать, от остальных блокировать.
   optional DmMediaFilter friend_dm_filter = 33;
   optional DmMediaFilter non_friend_dm_filter = 34;
+  // 1 — друзья друзей, 2 — участники общих сообществ, 3 — оба источника.
+  // Они дополняют друзей. Отдельные режимы: 4 — все, 8 — друзья, 16 — никто.
+  // Для звонков можно добавить 32 (без звука), кроме режима 16. Умолчание 2.
+  optional uint32 incoming_call_flags = 35;
+  // Умолчание 8. Всегда требуется право отправить получателю ЛС.
+  optional uint32 group_dm_add_permission_flags = 36;
 }
 
 message SetUserSettingsResponse {
