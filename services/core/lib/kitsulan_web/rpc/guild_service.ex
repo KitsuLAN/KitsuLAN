@@ -601,6 +601,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
   def update_member(%V1.UpdateMemberRequest{} = r, ctx) do
     attrs = %{
       nickname: r.nickname,
+      mention_flags: r.mention_flags,
       profile: r.profile && Map.from_struct(r.profile),
       replace_roles: r.replace_roles,
       role_ids: r.role_ids,

@@ -77,6 +77,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       user_id: user.id,
       username: user.username,
       display_name: user.display_name,
+      mention_flags: user.mention_flags,
       avatar_blake3: user.avatar_blake3 || "",
       banner_blake3: user.banner_blake3 || "",
       flags: user.flags
@@ -524,6 +525,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       avatar_blake3: member.avatar_blake3 || "",
       banner_blake3: member.banner_blake3 || "",
       profile_flags: member.profile_flags,
+      mention_flags: member.mention_flags,
       role_ids: member.role_ids,
       joined_at_ms: to_ms(member.joined_at),
       voice_mute: member.voice_mute,

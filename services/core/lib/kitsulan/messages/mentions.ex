@@ -33,6 +33,25 @@ defmodule Kitsulan.Messages.Mentions do
     }
   end
 
+  # В отличие от явного <@id> в тексте адресат ответа известен только ядру.
+  def include_reply(mentions, state, actor, channel_id, %{
+        mention_reply_author: true,
+        reply_to_id: id
+      })
+      when is_integer(id) and id > 0 do
+    with true <- length(mentions.user_ids) < @max_mentions,
+         true <- Permissions.has?(Permissions.in_channel(state, actor, channel_id), :read_history),
+         target when is_integer(target) <- Kitsulan.Messages.Store.reply_author(channel_id, id),
+         true <- target != actor and Map.has_key?(state.members, target),
+         false <- target in mentions.user_ids do
+      %{mentions | user_ids: [target | mentions.user_ids]}
+    else
+      _ -> mentions
+    end
+  end
+
+  def include_reply(mentions, _, _, _, _), do: mentions
+
   @doc """
   Кого упомянули на деле: участники, их роли, @everyone; видят канал; кроме
   автора. Отключившему @everyone или упоминания ролей (Р45) они не в счёт;

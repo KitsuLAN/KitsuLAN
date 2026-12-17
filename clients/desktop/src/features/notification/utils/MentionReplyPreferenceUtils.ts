@@ -41,7 +41,7 @@ export function getDefaultReplyMention(params: {
 		return false;
 	}
 	const preference = resolveMentionReplyPreference({authorId, guildId});
-	if (preference === MentionReplyPreferences.PREFER_MENTION) return true;
-	if (preference === MentionReplyPreferences.PREFER_NO_MENTION) return false;
+	if (preference === MentionReplyPreferences.PREFER_MENTION || preference === MentionReplyPreferences.PREFER_MENTION_NO_WARNING) return true;
+	if (preference === MentionReplyPreferences.PREFER_NO_MENTION || preference === MentionReplyPreferences.PREFER_NO_MENTION_NO_WARNING) return false;
 	return fallbackMention ?? true;
 }

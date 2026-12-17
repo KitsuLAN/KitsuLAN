@@ -512,7 +512,9 @@ defmodule Kitsulan.Messages.Commands do
   end
 
   defp create(state, actor, channel_id, content, attrs, starter_id \\ nil) do
-    mentions = Mentions.parse(content, state, actor, channel_id)
+    mentions =
+      Mentions.parse(content, state, actor, channel_id)
+      |> Mentions.include_reply(state, actor, channel_id, attrs)
 
     # В ветке (Р360) упомянутые становятся её участниками — до счёта упоминаний.
     {state, joined, capped} = ThreadCommands.mentioned(state, actor, channel_id, mentions)

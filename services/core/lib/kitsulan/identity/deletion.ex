@@ -199,6 +199,7 @@ defmodule Kitsulan.Identity.Deletion do
             banner_blake3: nil,
             bio: "",
             pronouns: "",
+            mention_flags: 0,
             accent_color: nil,
             timezone: nil,
             timezone_privacy_flags: 0,

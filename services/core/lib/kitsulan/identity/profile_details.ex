@@ -3,7 +3,16 @@ defmodule Kitsulan.Identity.ProfileDetails do
 
   alias Kitsulan.{Direct, Error, Relationships, Repo}
 
+  def validate_mentions(value) when value in [nil, 0, 1, 2, 5, 6], do: :ok
+
+  def validate_mentions(_),
+    do: {:error, Error.invalid("mention_flags", "неверное предпочтение упоминания")}
+
   def changes(attrs) do
+    with :ok <- validate_mentions(attrs[:mention_flags]), do: details(attrs)
+  end
+
+  defp details(attrs) do
     color = attrs[:accent_color]
     flags = attrs[:timezone_privacy_flags]
     zone = attrs[:timezone]
@@ -27,6 +36,7 @@ defmodule Kitsulan.Identity.ProfileDetails do
         changes =
           %{
             accent_color: color,
+            mention_flags: attrs[:mention_flags],
             timezone: zone,
             timezone_privacy_flags: flags,
             hidden_instance_badges: hidden && Enum.sort(Enum.uniq(hidden)),

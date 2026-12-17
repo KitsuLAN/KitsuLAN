@@ -7,6 +7,7 @@ defmodule Kitsulan.Identity.User do
   schema "users" do
     # Версия потока аккаунта при последнем изменении профиля (Р87).
     field :version, :integer, default: 0
+    field :mention_flags, :integer, default: 0
     field :username, :string
     field :display_name, :string, default: ""
     field :avatar_blake3, :binary

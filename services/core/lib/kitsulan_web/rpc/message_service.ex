@@ -469,7 +469,10 @@ defmodule KitsulanWeb.Rpc.MessageService do
         guild_id,
         ctx,
         r.channel_id,
-        %{attrs | reply_to_id: r.reply_to_id},
+        Map.merge(attrs, %{
+          reply_to_id: r.reply_to_id,
+          mention_reply_author: r.mention_reply_author
+        }),
         attrs.attachments
       )
     end

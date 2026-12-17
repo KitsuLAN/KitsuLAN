@@ -41398,3 +41398,9 @@ msgstr "Запускать стрим и назначать модераторо
 
 msgid "Exclude viewers, save chat messages and end streams."
 msgstr "Исключать зрителей, сохранять сообщения чата и завершать эфиры."
+
+msgid "Prefer @mention without warning"
+msgstr "С @упоминанием, без предупреждения при смене"
+
+msgid "Prefer no @mention without warning"
+msgstr "Без @упоминания, без предупреждения при смене"

@@ -535,6 +535,7 @@ defmodule Kitsulan.Guild.V1.Member do
   field :avatar_blake3, 9, type: :bytes, json_name: "avatarBlake3"
   field :banner_blake3, 10, type: :bytes, json_name: "bannerBlake3"
   field :profile_flags, 11, type: :uint32, json_name: "profileFlags"
+  field :mention_flags, 12, type: :uint32, json_name: "mentionFlags"
 end
 
 defmodule Kitsulan.Guild.V1.Invite do
@@ -1798,6 +1799,7 @@ defmodule Kitsulan.Guild.V1.UpdateMemberRequest do
   field :timeout_until_ms, 8, proto3_optional: true, type: :int64, json_name: "timeoutUntilMs"
   field :timeout_reason, 9, type: :string, json_name: "timeoutReason"
   field :profile, 10, type: Kitsulan.Guild.V1.MemberProfilePatch
+  field :mention_flags, 11, proto3_optional: true, type: :uint32, json_name: "mentionFlags"
 end
 
 defmodule Kitsulan.Guild.V1.MemberProfilePatch do

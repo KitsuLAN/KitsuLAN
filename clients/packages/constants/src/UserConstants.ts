@@ -388,11 +388,19 @@ export const MentionReplyPreferences = {
 	NO_PREFERENCE: 0,
 	PREFER_MENTION: 1,
 	PREFER_NO_MENTION: 2,
+	PREFER_MENTION_NO_WARNING: 5,
+	PREFER_NO_MENTION_NO_WARNING: 6,
 } as const;
 
 export type MentionReplyPreference = ValueOf<typeof MentionReplyPreferences>;
 
+export function isMentionReplyPreference(value: unknown): value is MentionReplyPreference {
+	return Object.values(MentionReplyPreferences).some((choice) => choice === value);
+}
+
 export const MentionReplyPreferencesDescriptions: Record<keyof typeof MentionReplyPreferences, string> = {
+	PREFER_MENTION_NO_WARNING: 'Default to mentioning without a warning',
+	PREFER_NO_MENTION_NO_WARNING: 'Default to omitting the mention without a warning',
 	NO_PREFERENCE:
 		'Respect the sender intent on each reply, with no warning when toggling the @ mention. On a guild member, inherits the value from the user-level preference.',
 	PREFER_MENTION: 'Default replies to @mention this user, and warn the sender when they disable the mention',

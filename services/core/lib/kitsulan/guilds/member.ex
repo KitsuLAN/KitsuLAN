@@ -12,6 +12,7 @@ defmodule Kitsulan.Guilds.Member do
   schema "members" do
     # Версия потока аккаунта участника при последнем изменении участия (Р87).
     field :version, :integer, default: 0
+    field :mention_flags, :integer, default: 0
     field :guild_id, :id, primary_key: true
     field :user_id, :id, primary_key: true
     field :nickname, :string, default: ""

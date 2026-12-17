@@ -75,6 +75,14 @@ defmodule Kitsulan.Messages.Store do
 
   def not_forward(%Message{}), do: :ok
 
+  def reply_author(channel_id, message_id) do
+    Repo.one(
+      from m in Message,
+        where: m.channel_id == ^channel_id and m.id == ^message_id and is_nil(m.webhook),
+        select: m.author_id
+    )
+  end
+
   def fetch(channel_id, message_id) do
     case Repo.get_by(Message, channel_id: channel_id, id: message_id) do
       %Message{} = message -> {:ok, message}
