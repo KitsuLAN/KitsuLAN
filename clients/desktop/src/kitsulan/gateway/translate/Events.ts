@@ -444,6 +444,8 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 				url: `/users/@me/entrance-audio/${id(sound.soundId)}?ticket=${encodeURIComponent(sound.ticket)}`,
 			})];
 		}
+		case 'profileInvalidated':
+			return [dispatch('PROFILE_INVALIDATED', {user_id: id(kind.value.userId)})];
 		case 'instanceBadgesChanged':
 			return [dispatch('INSTANCE_BADGES_CHANGED', {})];
 		case 'userNoteUpdated':

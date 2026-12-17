@@ -138,6 +138,8 @@ defmodule Kitsulan.Guilds.Server do
     do: cast_running(guild_id, {:presence, user_id, presence})
 
   @doc "Профиль участника изменился (`Kitsulan.Profiles`): всем подписанным сессиям."
+  def profile_invalidated(guild_id, id), do: cast_running(guild_id, {:profile_invalidated, id})
+
   def user_updated(guild_id, user), do: cast_running(guild_id, {:user_updated, user})
 
   @doc "«Печатает…» в канале — от сессии участника."
@@ -345,6 +347,14 @@ defmodule Kitsulan.Guilds.Server do
     else
       {:noreply, state, @idle_ms}
     end
+  end
+
+  def handle_cast({:profile_invalidated, id}, state) do
+    if Map.has_key?(state.members, id) do
+      for {pid, viewer} <- state.sessions, viewer != id, do: send(pid, {:profile_invalidated, id})
+    end
+
+    {:noreply, state, @idle_ms}
   end
 
   def handle_cast({:user_updated, user}, %State{} = state) do
@@ -779,6 +789,11 @@ defmodule Kitsulan.Guilds.Server do
   # через их PubSub `user:<id>`, ведь их сессии ещё не подписаны.
   defp dispatch(old, new, events) do
     for {pid, message} <- Fanout.deliveries(old, new, events), do: send(pid, message)
+
+    # При переходе через порог меняется аудитория даже у тех, кто остался.
+    if map_size(old.members) <= 200 != map_size(new.members) <= 200 do
+      for {pid, _} <- new.sessions, do: send(pid, {:profile_invalidated, 0})
+    end
 
     for user_id <- Fanout.joined(events) do
       Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:joined_guild, new.guild.id})

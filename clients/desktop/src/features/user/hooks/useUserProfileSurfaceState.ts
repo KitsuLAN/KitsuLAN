@@ -9,7 +9,7 @@ interface UseUserProfileSurfaceStateOptions {
 	userId: string;
 	guildId?: string;
 	enabled: boolean;
-	fallbackProfile: Profile;
+	fallbackProfile: Profile | null;
 	onError?: (error: unknown) => void;
 }
 
@@ -27,68 +27,31 @@ export function useUserProfileSurfaceState({
 	fallbackProfile,
 	onError,
 }: UseUserProfileSurfaceStateOptions): UserProfileSurfaceState {
-	const [profile, setProfile] = useState<Profile | null>(() => {
-		if (!enabled) {
-			return fallbackProfile;
-		}
-		return UserProfile.getProfile(userId, guildId);
-	});
-	const [profileLoadError, setProfileLoadError] = useState(false);
-	const [isProfileLoading, setIsProfileLoading] = useState(() => enabled && !UserProfile.getProfile(userId, guildId));
+	// Read from the observable cache on every render. A revoked profile must
+	// disappear immediately, including while its replacement is in flight.
+	const cached = enabled ? UserProfile.getProfile(userId, guildId) : null;
+	const [failedKey, setFailedKey] = useState<string | null>(null);
+	const key = JSON.stringify([userId, guildId]);
+	const profileLoadError = enabled && !cached && failedKey === key;
+	const profile = !enabled || profileLoadError ? fallbackProfile : cached;
+	const isProfileLoading = enabled && !profile;
 
 	useEffect(() => {
+		if (!enabled || cached) {
+			setFailedKey(null);
+			return;
+		}
 		let cancelled = false;
-		if (!enabled) {
-			setProfile(fallbackProfile);
-			setProfileLoadError(false);
-			setIsProfileLoading(false);
-			return () => {
-				cancelled = true;
-			};
-		}
-		const cachedProfile = UserProfile.getProfile(userId, guildId);
-		if (cachedProfile) {
-			setProfile(cachedProfile);
-			setProfileLoadError(false);
-			setIsProfileLoading(false);
-			return () => {
-				cancelled = true;
-			};
-		}
-		setProfile(null);
-		setProfileLoadError(false);
-		setIsProfileLoading(true);
-		const fetchProfile = async () => {
-			try {
-				const fetchedProfile = await UserProfileCommands.fetch(userId, guildId);
-				if (cancelled) {
-					return;
-				}
-				setProfile(fetchedProfile);
-				setProfileLoadError(false);
-			} catch (error) {
-				if (cancelled) {
-					return;
-				}
+		void UserProfileCommands.fetch(userId, guildId).catch((error) => {
+			if (!cancelled) {
+				setFailedKey(key);
 				onError?.(error);
-				setProfile(UserProfile.getProfile(userId, guildId) ?? fallbackProfile);
-				setProfileLoadError(true);
-			} finally {
-				if (!cancelled) {
-					setIsProfileLoading(false);
-				}
 			}
-		};
-		void fetchProfile();
+		});
 		return () => {
 			cancelled = true;
 		};
-	}, [enabled, fallbackProfile, guildId, onError, userId]);
+	}, [enabled, cached, guildId, onError, userId, key]);
 
-	return {
-		profile,
-		profileLoadError,
-		isProfileLoading,
-		showProfileSkeleton: enabled && isProfileLoading && !profile,
-	};
+	return {profile, profileLoadError, isProfileLoading, showProfileSkeleton: isProfileLoading};
 }

@@ -26,8 +26,6 @@ import {seedRetainedMarkdownParses} from '@app/features/messaging/utils/markdown
 import ReadStates from '@app/features/read_state/state/ReadStates';
 import {isNewerMessageId} from '@app/features/read_state/state/read_states/shared';
 import Dimension from '@app/features/ui/state/Dimension';
-import {Profile} from '@app/features/user/models/Profile';
-import UserProfile from '@app/features/user/state/UserProfile';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import {runInAction} from 'mobx';
 
@@ -156,7 +154,7 @@ function seedViewport(payload: BootStatePayload): void {
 		seedRetainedCodeHighlights(payload.viewport.codeHighlights);
 		seedRetainedMarkdownParses(payload.viewport.markdownParses);
 	}
-	for (const profile of payload.viewport.dmProfiles ?? []) UserProfile.handleProfileCreate(new Profile(profile));
+	// Ignore legacy dmProfiles. The viewer may have lost access since the snapshot.
 	recordUserAreaOverlayHeight(payload.viewport.userAreaOverlayHeightPx);
 }
 

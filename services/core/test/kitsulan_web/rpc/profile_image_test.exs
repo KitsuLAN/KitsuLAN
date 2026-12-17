@@ -13,6 +13,11 @@ defmodule KitsulanWeb.Rpc.ProfileFakeKitsunebi do
     "dd" => {"image/png", 20 * 1024 * 1024}
   }
 
+  # В этих тестах узел без обмена ключами возвращает URL с паспортом.
+  post "/v1/ns/:ns/key" do
+    send_resp(conn, 404, "")
+  end
+
   post "/v1/ns/:ns/blob/:hex/:action" do
     Agent.update(:fake_profile_kitsunebi, &[{action, ns, hex} | &1])
 
@@ -220,7 +225,9 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
                  ctx.conn,
                  @guilds,
                  "CreateInvite",
-                 %G.CreateInviteRequest{guild_id: ctx.guild_id}, token: ctx.owner)
+                 %G.CreateInviteRequest{guild_id: ctx.guild_id},
+                 token: ctx.owner
+               )
 
       assert {:ok, _} =
                call(ctx.conn, @guilds, "JoinByInvite", %G.JoinByInviteRequest{code: invite.code},
@@ -1370,5 +1377,50 @@ defmodule KitsulanWeb.Rpc.ProfileImageTest do
       assert {:error, "invalid_argument", %{field_violations: [%{field: "custom_status"}]}, _} =
                set.("<a:fox:#{fox.emoji_id}>")
     end
+  end
+
+  test "оба баннера только в разрешённом профиле, в общих карточках остаётся аватар", c do
+    assert {:ok, _} =
+             save_profile(c.conn, c.user,
+               avatar_blake3: @png,
+               banner_blake3: @gif,
+               bio: "Текст",
+               pronouns: "они",
+               accent_color: 123,
+               timezone: "Asia/Kathmandu",
+               timezone_privacy_flags: 4
+             )
+
+    assert {:ok, _} = update_local(c, banner_blake3: @png, bio: "Местный")
+
+    assert {:ok, %{user: %{banner_blake3: @gif}, guild_profile: %{banner_blake3: @png}}} =
+             read_local(c, c.guild_id)
+
+    assert {:ok, _} =
+             call(
+               c.conn,
+               "kitsulan.settings.v1.SettingsService",
+               "SetUserSettings",
+               %Kitsulan.Settings.V1.SetUserSettingsRequest{profile_privacy: 2},
+               token: c.user
+             )
+
+    assert {:ok,
+            %{
+              user: %{banner_blake3: "", avatar_blake3: @png},
+              profile_limited: true,
+              about: nil,
+              guild_profile: nil,
+              connections: [],
+              timezone_offset: nil
+            }} = read_local(c, c.guild_id)
+
+    assert KitsulanWeb.Rpc.Proto.user(Kitsulan.Repo.get!(Kitsulan.Identity.User, c.user_id)).banner_blake3 ==
+             ""
+
+    member =
+      Kitsulan.Repo.get_by!(Kitsulan.Guilds.Member, guild_id: c.guild_id, user_id: c.user_id)
+
+    assert KitsulanWeb.Rpc.Proto.member(member).banner_blake3 == ""
   end
 end

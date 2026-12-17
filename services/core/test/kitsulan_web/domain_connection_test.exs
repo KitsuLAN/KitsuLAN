@@ -189,6 +189,23 @@ defmodule KitsulanWeb.DomainConnectionTest do
     assert {:error, "invalid_argument", _, _} = verify(ctx, expired)
   end
 
+  test "общая аудитория ограничивает даже публичную привязку", ctx do
+    id = link(ctx, "public.example.org")
+    assert {:ok, _} = update(ctx, id, 1)
+    assert [%{id: ^id}] = profile(ctx)
+
+    assert {:ok, _} =
+             call(
+               ctx.conn,
+               "kitsulan.settings.v1.SettingsService",
+               "SetUserSettings",
+               %Kitsulan.Settings.V1.SetUserSettingsRequest{profile_privacy: 2},
+               token: ctx.user
+             )
+
+    assert profile(ctx) == []
+  end
+
   test "видимость, порядок, чужое управление и снятие", ctx do
     a = link(ctx, "a.example.org")
     b = link(ctx, "b.example.org")

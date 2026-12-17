@@ -1045,6 +1045,11 @@ defmodule Kitsulan.Gateway.V1.Event do
     json_name: "directChannelClosed",
     oneof: 0
 
+  field :profile_invalidated, 66,
+    type: Kitsulan.Gateway.V1.ProfileInvalidated,
+    json_name: "profileInvalidated",
+    oneof: 0
+
   field :direct_pins_updated, 57,
     type: Kitsulan.Gateway.V1.DirectPinsUpdated,
     json_name: "directPinsUpdated",
@@ -1065,6 +1070,19 @@ defmodule Kitsulan.Gateway.V1.InstanceBadgesChanged do
     full_name: "kitsulan.gateway.v1.InstanceBadgesChanged",
     protoc_gen_elixir_version: "0.17.1",
     syntax: :proto3
+end
+
+defmodule Kitsulan.Gateway.V1.ProfileInvalidated do
+  @moduledoc """
+  Перечитать открытый профиль. Ноль сбрасывает все карточки без раскрытия причины.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.ProfileInvalidated",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_id, 1, type: :fixed64, json_name: "userId"
 end
 
 defmodule Kitsulan.Gateway.V1.UserNote do

@@ -318,7 +318,6 @@ export const privacySafetySections = [
 	{
 		id: 'profile-privacy',
 		tabType: 'privacy_safety',
-		// KitsuLAN: скрывать в профиле нечего — у ядра только имена.
 		isVisible: () => KitsulanCapabilities.profileDetails,
 		label: PROFILE_PRIVACY_DESCRIPTOR,
 		description: CHOOSE_WHO_CAN_SEE_YOUR_PROFILE_DETAILS_DESCRIPTOR,

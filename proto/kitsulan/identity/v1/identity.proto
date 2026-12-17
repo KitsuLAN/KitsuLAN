@@ -727,13 +727,15 @@ message GetUserProfileResponse {
   optional sint32 timezone_offset = 4;
   GuildProfile guild_profile = 5;
   repeated ProfileConnection connections = 6;
+  bool profile_limited = 7;
 }
 
-// Пустые поля наследуют значения основного профиля. Картинки — в guild.v1.Member.
+// Пустые поля наследуют значения основного профиля. Аватар — в guild.v1.Member.
 message GuildProfile {
   string bio = 1;
   string pronouns = 2;
   optional uint32 accent_color = 3;
+  bytes banner_blake3 = 4;
 }
 
 // «О себе» и местоимения (Р293) — не в карточке `User`, которая едет с каждым

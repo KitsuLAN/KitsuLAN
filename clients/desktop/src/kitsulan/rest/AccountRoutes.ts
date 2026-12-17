@@ -434,11 +434,12 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 		const member = guildId !== 0n ? context.member(guildId, userId) : undefined;
 		const mutualGuilds = userId === context.selfId ? [] : context.memberGuildIds(userId);
 		const profile: ProfileWire = {
+			profile_limited: details?.profileLimited ?? true,
 			user: userId === context.selfId ? selfUpdate(user) : card,
 			// Идентификатор часового пояса в публичный профиль не попадает.
 			user_profile: {
 				banner_color: null,
-				banner: userBanner(user),
+				banner: userBanner(details?.user),
 				accent_color: about?.accentColor ?? null,
 				bio: about?.bio || null,
 				pronouns: about?.pronouns || null,
@@ -449,7 +450,7 @@ export const ACCOUNT_ROUTES: ReadonlyArray<Route> = [
 					bio: local.bio || null,
 					pronouns: local.pronouns || null,
 					accent_color: local.accentColor ?? null,
-					banner: member?.bannerBlake3.length ? hex(member.bannerBlake3) : null,
+					banner: local.bannerBlake3.length ? hex(local.bannerBlake3) : null,
 					banner_color: null,
 				},
 			}),

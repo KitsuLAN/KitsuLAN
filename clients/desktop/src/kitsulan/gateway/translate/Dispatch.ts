@@ -155,6 +155,7 @@ interface DispatchDataMap {
 	USER_CONNECTIONS_UPDATE: {connections: ConnectionListResponse};
 	SAVED_MEDIA_CHANGED: Record<string, never>;
 	ENTRANCE_SOUNDS_CHANGED: Record<string, never>;
+	PROFILE_INVALIDATED: {user_id: string};
 	INSTANCE_BADGES_CHANGED: Record<string, never>;
 	USER_NOTE_UPDATE: UserNoteUpdatePayload;
 	USER_UPDATE: UserUpdatePayload;

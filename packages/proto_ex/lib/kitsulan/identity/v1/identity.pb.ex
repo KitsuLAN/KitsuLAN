@@ -1041,11 +1041,12 @@ defmodule Kitsulan.Identity.V1.GetUserProfileResponse do
   field :timezone_offset, 4, proto3_optional: true, type: :sint32, json_name: "timezoneOffset"
   field :guild_profile, 5, type: Kitsulan.Identity.V1.GuildProfile, json_name: "guildProfile"
   field :connections, 6, repeated: true, type: Kitsulan.Identity.V1.ProfileConnection
+  field :profile_limited, 7, type: :bool, json_name: "profileLimited"
 end
 
 defmodule Kitsulan.Identity.V1.GuildProfile do
   @moduledoc """
-  Пустые поля наследуют значения основного профиля. Картинки — в guild.v1.Member.
+  Пустые поля наследуют значения основного профиля. Аватар — в guild.v1.Member.
   """
 
   use Protobuf,
@@ -1056,6 +1057,7 @@ defmodule Kitsulan.Identity.V1.GuildProfile do
   field :bio, 1, type: :string
   field :pronouns, 2, type: :string
   field :accent_color, 3, proto3_optional: true, type: :uint32, json_name: "accentColor"
+  field :banner_blake3, 4, type: :bytes, json_name: "bannerBlake3"
 end
 
 defmodule Kitsulan.Identity.V1.ProfileAbout do

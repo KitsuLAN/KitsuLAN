@@ -24,7 +24,7 @@ import {currentInstanceTarget} from '@app/features/platform/transport/InstanceHT
 import Presence from '@app/features/presence/state/Presence';
 import QuickSwitcher from '@app/features/search/state/QuickSwitcher';
 import ThreadGuilds from '@app/features/threads/state/ThreadGuilds';
-import UserProfile from '@app/features/user/state/UserProfile';
+import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import StageChannels from '@app/features/voice/state/StageChannels';
 import Webhooks from '@app/features/webhook/state/Webhooks';
@@ -62,7 +62,7 @@ export function handleGuildDelete(data: GuildDeletePayload, _context: GatewayHan
 	Messages.handleGuildUnavailable(data.id, data.unavailable ?? false);
 	Messages.handleCleanup();
 	MentionFeed.handleGuildDelete(data.id);
-	UserProfile.handleGuildDelete(data.unavailable);
+	if (!data.unavailable) UserProfileCommands.invalidateAllProfiles();
 	QuickSwitcher.recomputeIfOpen();
 	if (endedVisit?.visiting === true && !GuildVisits.consumeEndedByUser(data.id)) {
 		showVisitEndedToast(endedVisit.name);

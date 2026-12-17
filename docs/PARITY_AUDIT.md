@@ -126,8 +126,9 @@ Fluxer без переключения веток. При повторе зап�
   разрушил бы общую историю.
 - **Приватность.** После 3.1.4 (17.12) включена `callAndGroupPrivacy`.
   Правила звонков и групп синхронизируются, для групп остаётся применение
-  при изменении состава в 1.11а. `friendActivityPrivacy`, `botDmPrivacy`
-  и `profileDetails` выключены. В Fluxer сравнить
+  при изменении состава в 1.11а. В 3.2.6 включена `profileDetails`, по умолчанию
+  профиль доступен друзьям и участникам малых общих сообществ до 200 человек.
+  `friendActivityPrivacy` и `botDmPrivacy` выключены. В Fluxer сравнить
   [CallService](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/channel/services/CallService.ts)
   и [UserAccountLookupService](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/user/services/UserAccountLookupService.ts).
   Проверять инициатора и ответ раздельно, сохранить запрет входящих по Р388.

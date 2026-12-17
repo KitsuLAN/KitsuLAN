@@ -51,7 +51,6 @@ export const PrivacyDashboardContent: React.FC = observer(() => {
 			className={styles.container}
 			data-flx="user.privacy-safety-tab.privacy-dashboard-content.container"
 		>
-			{/* KitsuLAN: скрывать в профиле нечего — у ядра только имена (Capabilities.profileDetails). */}
 			{KitsulanCapabilities.profileDetails && (
 				<SettingsSection
 					id="profile-privacy"

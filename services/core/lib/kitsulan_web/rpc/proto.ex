@@ -72,15 +72,16 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   # --- Личность ---
 
-  def user(user) do
+  def user(user, scope \\ :public) do
     %IdentityV1.User{
       user_id: user.id,
       username: user.username,
       display_name: user.display_name,
       mention_flags: user.mention_flags,
       avatar_blake3: user.avatar_blake3 || "",
-      banner_blake3: user.banner_blake3 || "",
-      flags: user.flags
+      banner_blake3: if(scope in [:own, :profile], do: user.banner_blake3 || "", else: ""),
+      # Видимость административного значка задаёт ProfileAbout.
+      flags: if(scope == :own, do: user.flags, else: Bitwise.band(user.flags, Bitwise.bnot(4)))
     }
   end
 
@@ -517,13 +518,13 @@ defmodule KitsulanWeb.Rpc.Proto do
     }
   end
 
-  def member(member) do
+  def member(member, viewer \\ nil) do
     %Kitsulan.Guild.V1.Member{
       guild_id: member.guild_id,
       user_id: member.user_id,
       nickname: member.nickname,
       avatar_blake3: member.avatar_blake3 || "",
-      banner_blake3: member.banner_blake3 || "",
+      banner_blake3: if(viewer == member.user_id, do: member.banner_blake3 || "", else: ""),
       profile_flags: member.profile_flags,
       mention_flags: member.mention_flags,
       role_ids: member.role_ids,

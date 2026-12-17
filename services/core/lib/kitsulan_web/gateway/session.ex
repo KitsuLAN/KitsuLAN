@@ -655,6 +655,10 @@ defmodule KitsulanWeb.Gateway.Session do
     {:noreply, state}
   end
 
+  def handle_info({:profile_invalidated, id}, state) do
+    emit(state, {:profile_invalidated, %Kitsulan.Gateway.V1.ProfileInvalidated{user_id: id}})
+  end
+
   def handle_info(:instance_badges_changed, state) do
     emit(state, {:instance_badges_changed, %Kitsulan.Gateway.V1.InstanceBadgesChanged{}})
   end

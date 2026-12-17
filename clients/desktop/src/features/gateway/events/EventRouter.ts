@@ -68,6 +68,7 @@ import {handleThreadUpdate} from '@app/features/threads/events/ThreadUpdate';
 import {handleAuthSessionChange} from '@app/features/user/events/AuthSessionChange';
 import {handleUserConnectionsUpdate} from '@app/features/user/events/UserConnectionsUpdate';
 import {handleUserGuildSettingsUpdate} from '@app/features/user/events/UserGuildSettingsUpdate';
+import * as UserProfileCommands from '@app/features/user/commands/UserProfileCommands';
 import * as OwnProfileBadgesCommands from '@app/features/user/commands/OwnProfileBadgesCommands';
 import {handleUserNoteUpdate} from '@app/features/user/events/UserNoteUpdate';
 import {handleUserPinnedDmsUpdate} from '@app/features/user/events/UserPinnedDmsUpdate';
@@ -116,6 +117,11 @@ export function createHandlerRegistry(): GatewayHandlerRegistry {
 	const registry: GatewayHandlerRegistry = new Map();
 	registry.set('READY', handleReady as GatewayEventHandler);
 	registry.set('AUTH_SESSION_CHANGE', handleAuthSessionChange as GatewayEventHandler);
+	registry.set('PROFILE_INVALIDATED', (data) => {
+		const {user_id} = data as {user_id: string};
+		if (user_id === '0') UserProfileCommands.invalidateAllProfiles();
+		else UserProfileCommands.invalidateUser(user_id);
+	});
 	registry.set('INSTANCE_BADGES_CHANGED', OwnProfileBadgesCommands.handleBadgeRulesChange);
 	registry.set('USER_UPDATE', handleUserUpdate as GatewayEventHandler);
 	registry.set('USER_SETTINGS_UPDATE', handleUserSettingsUpdate as GatewayEventHandler);

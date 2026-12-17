@@ -191,7 +191,10 @@ export function accountSettings(s: UserSettings | undefined, deviceLocale: strin
 		suppress_unprivileged_self_mentions_bypass_user_ids: [],
 		staff_dm_access_user_ids: [],
 		synced_preferences: s?.clientPreferences?.length ? base64Encode(s.clientPreferences) : '',
-		profile_privacy: ProfilePrivacyLevels.ALL_GUILDS,
+		profile_privacy:
+			s?.profilePrivacy === ProfilePrivacyLevels.ALL_GUILDS || s?.profilePrivacy === ProfilePrivacyLevels.FRIENDS_ONLY
+				? s.profilePrivacy
+				: ProfilePrivacyLevels.SMALL_GUILDS_ONLY,
 		default_share_voice_activity: true,
 		privacy_setup_version: PRIVACY_SETUP_VERSION,
 		privacy_setup_completed_at: null,

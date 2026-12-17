@@ -59,6 +59,16 @@ defmodule Kitsulan.Relationships do
       case result do
         {:ok, removed, version} ->
           if removed, do: Friends.announce(target_id, user_id)
+
+          # Получателю не раскрываем, кто изменил блокировку.
+          if Kitsulan.Direct.shared_guild?(user_id, target_id) do
+            Phoenix.PubSub.broadcast(
+              Kitsulan.PubSub,
+              "user:#{target_id}",
+              {:profile_invalidated, 0}
+            )
+          end
+
           Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:block_changed, current})
           Account.announce(user_id, version)
 

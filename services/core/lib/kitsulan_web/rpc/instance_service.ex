@@ -171,7 +171,7 @@ defmodule KitsulanWeb.Rpc.InstanceService do
        %V1.SetupInstanceResponse{
          instance: Proto.instance_info(info),
          registration: Proto.registration(settings.registration_mode),
-         admin: Proto.user(account.user),
+         admin: Proto.user(account.user, :own),
          session: Proto.session(account.session),
          recovery_codes: account.recovery_codes
        }}

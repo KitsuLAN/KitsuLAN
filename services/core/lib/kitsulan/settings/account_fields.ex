@@ -33,6 +33,7 @@ defmodule Kitsulan.Settings.AccountFields do
     theme: :string,
     developer_mode: :boolean,
     message_display_compact: :boolean,
+    profile_privacy: :profile_privacy,
     friend_source_flags: :friend_sources,
     incoming_call_flags: :incoming_calls,
     group_dm_add_permission_flags: :group_add,
@@ -105,6 +106,7 @@ defmodule Kitsulan.Settings.AccountFields do
 
   defp check(:incoming_calls, _, flags) when flags in @calls, do: :ok
   defp check(:group_add, _, flags) when flags in @audiences, do: :ok
+  defp check(:profile_privacy, _, level) when level in 0..2, do: :ok
   defp check(:friend_sources, _name, flags) when flags in 0..7, do: :ok
 
   defp check(:guild_ids, name, ids) when is_list(ids) do
@@ -285,6 +287,7 @@ defmodule Kitsulan.Settings.AccountFields do
 
   defp decode(:incoming_calls, raw) when raw in @calls, do: {:ok, raw}
   defp decode(:group_add, raw) when raw in @audiences, do: {:ok, raw}
+  defp decode(:profile_privacy, level) when level in 0..2, do: {:ok, level}
   defp decode(:friend_sources, raw) when raw in 0..7, do: {:ok, raw}
   defp decode(:guild_ids, ids) when is_list(ids), do: {:ok, ids}
   defp decode(:boolean, raw) when is_boolean(raw), do: {:ok, raw}

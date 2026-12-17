@@ -162,6 +162,19 @@ defmodule Kitsulan.Settings do
               {:user_settings_changed, setting}
             )
 
+            if Map.has_key?(attrs.changes, :profile_privacy) do
+              for id <- Kitsulan.Relationships.Friends.ids(user_id) do
+                Phoenix.PubSub.broadcast(
+                  Kitsulan.PubSub,
+                  "user:#{id}",
+                  {:profile_invalidated, user_id}
+                )
+              end
+
+              for guild_id <- Kitsulan.Guilds.member_guild_ids(user_id),
+                  do: Kitsulan.Guilds.Server.profile_invalidated(guild_id, user_id)
+            end
+
             Account.announce(user_id, setting.version)
           end
 

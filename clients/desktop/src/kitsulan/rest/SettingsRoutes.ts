@@ -142,6 +142,13 @@ const FIELDS = new Map<string, Reader>([
 	['time_format', read(oneOf(TIME_FORMATS), (timeFormat) => ({timeFormat}))],
 	['timestamp_format', read(oneOf(TIMESTAMP_FORMATS), (timestampFormat) => ({timestampFormat}))],
 	['theme', read(text, (theme) => ({theme}))],
+	[
+		'profile_privacy',
+		read(
+			(value) => (value === 0 || value === 1 || value === 2 ? value : undefined),
+			(profilePrivacy) => ({profilePrivacy}),
+		),
+	],
 	['incoming_call_flags', read(incomingCalls, (incomingCallFlags) => ({incomingCallFlags}))],
 	['group_dm_add_permission_flags', read(audience, (groupDmAddPermissionFlags) => ({groupDmAddPermissionFlags}))],
 	['friend_source_flags', read(sources, (friendSourceFlags) => ({friendSourceFlags}))],

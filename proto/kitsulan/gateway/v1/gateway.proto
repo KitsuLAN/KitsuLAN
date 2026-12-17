@@ -581,6 +581,7 @@ message Event {
     ConnectionsChanged connections_changed = 64;
     InboxChanged inbox_changed = 56;
     DirectChannelClosed direct_channel_closed = 65;
+    ProfileInvalidated profile_invalidated = 66;
     DirectPinsUpdated direct_pins_updated = 57;
     kitsulan.relationship.v1.Friendship friendship_updated = 58; // UNSPECIFIED при удалении.
   }
@@ -588,6 +589,11 @@ message Event {
 
 // Сброс кеша профилей без сведений о получателях и правилах.
 message InstanceBadgesChanged {}
+
+// Перечитать открытый профиль. Ноль сбрасывает все карточки без раскрытия причины.
+message ProfileInvalidated {
+  fixed64 user_id = 1;
+}
 
 // Только сессиям автора. Пустой текст означает удаление.
 message UserNote {
