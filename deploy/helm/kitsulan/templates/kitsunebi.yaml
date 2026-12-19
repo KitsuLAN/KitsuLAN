@@ -60,6 +60,8 @@ spec:
           env:
             - name: KITSUNEBI_TRUSTED_ISSUERS_FILE
               value: /issuer/kitsulan
+            - name: KITSUNEBI_ADMIN_ISSUERS_FILE
+              value: /issuer/kitsulan
             - name: KITSUNEBI_CORS_ORIGINS
               value: {{ printf "%s,tauri://localhost,http://tauri.localhost,https://tauri.localhost" (include "kitsulan.origins" .) | quote }}
             - name: KITSUNEBI_PUBLIC_URL

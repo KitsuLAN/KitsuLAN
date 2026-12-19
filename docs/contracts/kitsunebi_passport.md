@@ -168,8 +168,14 @@
   открепляет любое большое вложение; удаление сообщения снимает закреп перед ссылкой.
 - `InstanceLimits`: `max_attachment_bytes` — 4 ГиБ, `large_attachment_bytes` — 50 МиБ (больше —
   загрузка по частям и торрент); оба — из окружения ядра.
-- Ядро пишет свой `iss` в `KITSULAN_ISSUER_FILE`; Kitsunebi читает подписантов из
-  `KITSUNEBI_TRUSTED_ISSUERS_FILE`. Внешний адрес узла — `KITSULAN_FILES_URL` (в `GetInstanceInfo`),
+- Ядро пишет свой `iss` в `KITSULAN_ISSUER_FILE`; Compose и Helm передают файл одного ядра
+  в `KITSUNEBI_TRUSTED_ISSUERS_FILE` и `KITSUNEBI_ADMIN_ISSUERS_FILE`. С К3 второй
+  список даёт доступ к настройкам и общей статистике. Дополнительных издателей
+  указывайте отдельно в `KITSUNEBI_TRUSTED_ISSUERS`. Для чтения только общей
+  статистики есть `KITSUNEBI_STATS_ISSUERS`. Для расхода собственных пространств
+  ядро сохраняет `node:stats` для совместимости со старыми узлами. Узлы с К3
+  принимают также `node:usage` на этом маршруте.
+  Внешний адрес узла — `KITSULAN_FILES_URL` (в `GetInstanceInfo`),
   адрес для ядра — `KITSULAN_FILES_INTERNAL_URL`.
 
 ### 6.2. Клиент (Ш6а, часть 3)
