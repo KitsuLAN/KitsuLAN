@@ -1,5 +1,9 @@
 # Публичные файлы и релизы Kitsunebi (Р307)
 
+Общие правила v1, контрольные данные и пример работы без KitsuLAN находятся
+в [репозитории Kitsunebi](https://github.com/KitsuLAN/kitsunebi/tree/main/docs/contracts).
+Здесь сохранены правила интеграции с KitsuLAN и история решений.
+
 > Контракт разбора «В» — `docs/REVIEW_public_content.md`. Реализация: узел Kitsunebi (публичные
 > неймспейсы, указатели), `kitsunebi-core::release` (формат, проверка на Rust — клиент и лаунчеры),
 > ядро KitsuLAN (`Kitsulan.Releases`, подпись указателя), клиент (канал «Релизы», страница релиза).

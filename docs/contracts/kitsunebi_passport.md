@@ -1,5 +1,9 @@
 # Паспорт Kitsunebi для KitsuLAN
 
+Общие правила v1, контрольные данные и пример работы без KitsuLAN находятся
+в [репозитории Kitsunebi](https://github.com/KitsuLAN/kitsunebi/tree/main/docs/contracts).
+Здесь сохранены правила интеграции с KitsuLAN и история решений.
+
 > Контракт Ш0. Реализация — Ш6. С 28.11 хранилище файлов — Kitsunebi: оно пишется заново вместо
 > прототипа Ambershard (Р197, разбор `docs/REVIEW_ambershard.md`). § 1 и § 3 описывают Ambershard, от
 > которого Kitsunebi берёт паспорт; § 2, § 4 и § 5 — требования к Kitsunebi.
