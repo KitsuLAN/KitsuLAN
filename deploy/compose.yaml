@@ -142,6 +142,7 @@ services:
       # Без значения Kitsunebi рассчитывает запас по размеру диска.
       KITSUNEBI_DISK_RESERVE_BYTES:
       KITSUNEBI_TRUSTED_ISSUERS_FILE: /issuer/kitsulan
+      KITSUNEBI_ADMIN_ISSUERS_FILE: /issuer/kitsulan
       # Откуда клиент грузит и читает файлы: адрес инстанса — всегда, дополнительные адреса
       # (`KITSULAN_ORIGINS`) — к нему, а не вместо; окно приложения Tauri (Р330) — клиент внутри
       # приложения, его адрес `tauri://localhost` (macOS) или `http(s)://tauri.localhost` (Windows).
