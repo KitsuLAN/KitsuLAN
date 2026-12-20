@@ -2,6 +2,8 @@
 # Один бэкап сервера (Ш6ж). Снимок restic содержит:
 #   /work/postgres.dump            — pg_dump базы ядра (формат custom);
 #   /work/kitsunebi-index.sqlite3  — индекс Kitsunebi онлайн-бэкапом SQLite;
+#   /work/kitsunebi-traffic.sqlite3 — трафик и ограничения полосы;
+#   /work/kitsunebi-node_key       — секрет коротких ключей;
 #   /core                          — каталог данных ядра (ключ сервера);
 #   /kitsunebi/shards              — шарды Kitsunebi.
 # Пока идёт копия, узел не удаляет старые шарды (метка .backup-hold): снимок индекса найдёт все свои
@@ -93,6 +95,7 @@ if ! restic cat config >/dev/null 2>&1; then
 fi
 
 mkdir -p "$work"
+chmod 700 "$work"
 find "$work" -mindepth 1 -delete
 
 touch "$hold"
@@ -115,7 +118,16 @@ step=kitsunebi-index
 echo "бэкап: индекс Kitsunebi"
 # Время снимка — до копии индекса (Р346): шард, списанный раньше, этому снимку не нужен.
 snapshot_time=$(date -u '+%Y-%m-%d %H:%M:%S')
-sqlite3 /kitsunebi/index.sqlite3 ".backup '$work/kitsunebi-index.sqlite3'"
+old_umask=$(umask)
+umask 077
+sqlite3 -readonly -cmd '.timeout 10000' /kitsunebi/index.sqlite3 ".backup '$work/kitsunebi-index.sqlite3'"
+step=kitsunebi-traffic
+sqlite3 -readonly -cmd '.timeout 10000' /kitsunebi/traffic.sqlite3 ".backup '$work/kitsunebi-traffic.sqlite3'"
+step=kitsunebi-verify
+cp /kitsunebi/node_key "$work/kitsunebi-node_key"
+printf '2\n' >"$work/kitsunebi-format"
+node_snapshot_check "$work"
+umask "$old_umask"
 
 step=restic-backup
 echo "бэкап: снимок restic"

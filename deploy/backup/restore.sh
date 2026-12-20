@@ -13,8 +13,10 @@ require_repository
 
 snapshot=latest
 confirmed=no
+legacy=no
 for arg in "$@"; do
   case "$arg" in
+    --legacy) legacy=yes ;;
     --yes) confirmed=yes ;;
     *) snapshot="$arg" ;;
   esac
@@ -25,18 +27,35 @@ if [ "$confirmed" != yes ]; then
   exit 2
 fi
 
+case "$snapshot" in
+  latest) ;;
+  *[!0-9a-f]*|"") echo "Нужен ID снимка или latest" >&2; exit 2 ;;
+esac
 password required
 lock_data
 target=/restore
 mkdir -p "$target"
+chmod 700 "$target"
+trap 'find "$target" -mindepth 1 -delete' EXIT
 find "$target" -mindepth 1 -delete
 echo "восстановление: снимок $snapshot"
-restic restore "$snapshot" --verify --target "$target"
+restic restore --tag kitsulan --host kitsulan "$snapshot" --verify --target "$target"
 test -d "$target/core"
 test -s "$target/work/postgres.dump"
 test -d "$target/kitsunebi/shards"
 test -s "$target/work/kitsunebi-index.sqlite3"
-test "$(sqlite3 -readonly "$target/work/kitsunebi-index.sqlite3" 'PRAGMA integrity_check')" = ok
+if [ -f "$target/work/kitsunebi-format" ]; then
+  node_snapshot_check "$target/work"
+  legacy=no
+elif [ "$legacy" = yes ] &&
+     [ "$(sqlite3 -readonly "$target/work/kitsunebi-index.sqlite3" 'PRAGMA user_version')" = 14 ]; then
+  test "$(sqlite3 -readonly "$target/work/kitsunebi-index.sqlite3" 'PRAGMA integrity_check')" = ok
+  echo "Старый снимок. Узел создаст новый секрет коротких ключей и пустой учёт трафика." >&2
+else
+  echo "Нет полного комплекта Kitsunebi. Для старой схемы 14 укажите --legacy." >&2
+  exit 1
+fi
+check_shards "$target"
 pg_restore --list "$target/work/postgres.dump" >/dev/null
 if [ -n "${RECOVERY_REVISION:-}" ]; then
   test "$(cat "$target/work/revision")" = "$RECOVERY_REVISION" || {
@@ -51,7 +70,14 @@ find /core -mindepth 1 -delete
 cp -a "$target/core/." /core/
 
 echo "восстановление: Kitsunebi"
-rm -rf /kitsunebi/shards
+rm -rf /kitsunebi/shards /kitsunebi/cache
+rm -f /kitsunebi/node_key /kitsunebi/traffic.sqlite3 /kitsunebi/traffic.sqlite3-wal /kitsunebi/traffic.sqlite3-shm
+if [ "$legacy" = no ]; then
+  cp "$target/work/kitsunebi-node_key" /kitsunebi/node_key
+  cp "$target/work/kitsunebi-traffic.sqlite3" /kitsunebi/traffic.sqlite3
+  chmod 600 /kitsunebi/node_key /kitsunebi/traffic.sqlite3
+  chown "$(stat -c %u:%g /kitsunebi)" /kitsunebi/node_key /kitsunebi/traffic.sqlite3
+fi
 rm -f /kitsunebi/index.sqlite3 /kitsunebi/index.sqlite3-wal /kitsunebi/index.sqlite3-shm /kitsunebi/.backup-hold
 # Учёт Litestream (файлы в S3, Р345) — от прежней базы: с восстановленной копия начнётся заново.
 rm -rf /kitsunebi/.index.sqlite3-litestream
@@ -71,7 +97,6 @@ if [ -n "${RECOVERY_REVISION:-}" ]; then
   test "$users" -gt 0
   echo "Восстановлено пользователей — $users"
 fi
-find "$target" -mindepth 1 -delete
 if [ -z "${RECOVERY_REVISION:-}" ]; then
   echo "восстановление: готово — запустите сервер: docker compose up -d"
 fi

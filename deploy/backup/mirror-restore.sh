@@ -18,6 +18,8 @@ if [ "${1:-}" != --yes ]; then
   exit 2
 fi
 
+lock_data
 echo "зеркало: шарды → $kitsunebi_shards"
 rclone copy --immutable "${BACKUP_S3_MIRROR%/}/shards" "$kitsunebi_shards"
+rclone check --download --one-way "${BACKUP_S3_MIRROR%/}/shards" "$kitsunebi_shards"
 echo "зеркало: готово — теперь restore.sh: индекс из снимка restic"

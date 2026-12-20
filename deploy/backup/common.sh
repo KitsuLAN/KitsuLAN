@@ -106,3 +106,50 @@ lock_data() {
   exec 9>/kitsunebi/.backup.lock
   flock -n 9 || { echo "Уже выполняется копирование или восстановление" >&2; exit 1; }
 }
+
+# Полный комплект узла К9. SQLite открываем только для чтения, чтобы случайно
+# не создать пустую базу при неверном пути. Секрет в журналы не выводим.
+node_snapshot_check() {
+  test "$(cat "$1/kitsunebi-format")" = 2
+  test "$(wc -c <"$1/kitsunebi-node_key")" -eq 32
+  test "$(sqlite3 -readonly "$1/kitsunebi-traffic.sqlite3" 'PRAGMA integrity_check')" = ok
+  sqlite3 -readonly "$1/kitsunebi-traffic.sqlite3" \
+    'SELECT incoming,outgoing,day FROM traffic LIMIT 0;
+     SELECT issuer,incoming,outgoing,weight,policy FROM bandwidth LIMIT 0;'
+  test "$(sqlite3 -readonly "$1/kitsunebi-index.sqlite3" 'PRAGMA integrity_check')" = ok
+  test "$(sqlite3 -readonly "$1/kitsunebi-index.sqlite3" '
+    WITH usage AS (SELECT n.issuer,sum(o.size) bytes,count(*) files
+      FROM publisher_namespaces n JOIN objects o USING(ns)
+      WHERE o.on_node=1 GROUP BY n.issuer)
+    SELECT NOT EXISTS(SELECT 1 FROM publisher_quotas q LEFT JOIN usage u USING(issuer)
+      WHERE q.used_bytes!=coalesce(u.bytes,0) OR q.files!=coalesce(u.files,0))
+      AND NOT EXISTS(SELECT 1 FROM publisher_namespaces n
+        LEFT JOIN publisher_quotas q USING(issuer) WHERE q.issuer IS NULL);')" = 1
+}
+
+# Допускаем более длинный активный шард из онлайн-снимка.
+# До замены томов сверяем все необходимые удалённые шарды одним списком.
+check_shards() {
+  sqlite3 -readonly "$1/work/kitsunebi-index.sqlite3" -separator ' ' \
+    "SELECT printf('%08d',id),length FROM shards WHERE retired_at IS NULL AND length>0" >"$1/required"
+  : >"$1/remote"
+  while read -r name bytes; do
+    file="$1/kitsunebi/shards/$name.shard"
+    if [ -f "$file" ]; then
+      test "$(stat -c %s "$file")" -ge "$bytes" || {
+        echo "Неполный локальный шард $name" >&2
+        exit 1
+      }
+    else
+      echo "$name $bytes" >>"$1/remote"
+    fi
+  done <"$1/required"
+  if [ -s "$1/remote" ]; then
+    kitsunebi_remote
+    rclone lsf --files-only --format ps --separator ' ' "$kitsunebi_shards" >"$1/available"
+    awk 'NR==FNR {need["s" $1]=$2; next}
+         ("s" $1) in need && $2 >= need["s" $1] {delete need["s" $1]}
+         END {for (i in need) {print "Нет полного шарда S3 " substr(i,2); exit 1}}' \
+        "$1/remote" "$1/available" >&2
+  fi
+}
