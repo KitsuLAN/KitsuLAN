@@ -57,6 +57,7 @@ import {
 	setAttachmentSpoiler,
 } from '@app/kitsulan/files/AttachmentSpoiler';
 import {downloadTorrent, hasTorrent} from '@app/kitsulan/files/Torrent';
+import {confirmPersonalTorrent} from '@app/kitsulan/torrents/PersonalTorrent';
 import {downloadLarge} from '@app/kitsulan/downloads/LargeDownload';
 import {DOWNLOAD_TORRENT, TORRENT_FAILED} from '@app/kitsulan/files/TorrentButton';
 import {nodeCopyOf, pinToNode} from '@app/kitsulan/files/NodeCopies';
@@ -709,10 +710,11 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 	const handleDownloadTorrent = useCallback(() => {
 		if (torrentAttachment === undefined) return;
 		onClose();
-		downloadTorrent(torrentAttachment).catch((error: unknown) => {
-			console.warn('[kitsulan] нет торрента', error);
-			ToastCommands.error(i18n._(TORRENT_FAILED));
-		});
+		confirmPersonalTorrent(i18n, () =>
+			downloadTorrent(torrentAttachment).catch(() => {
+				ToastCommands.error(i18n._(TORRENT_FAILED));
+			}),
+		);
 	}, [torrentAttachment, onClose, i18n]);
 	// KitsuLAN: администратор инстанса закрепляет большое вложение на узле (Ш6г, Р229).
 	const nodeCopy =

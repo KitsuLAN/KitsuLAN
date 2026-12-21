@@ -40919,7 +40919,7 @@ msgstr "Download .torrent with the community tracker"
 msgid "Open with the community tracker"
 msgstr "Open with the community tracker"
 
-#. Button on a magnet link in a message (KitsuLAN): copies the magnet link with the community tracker added.
+#. Button on a magnet link in a message (KitsuLAN): copies only the torrent hashes.
 #: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
 msgid "Copy magnet link"
 msgstr "Copy magnet link"
@@ -41249,3 +41249,15 @@ msgstr "Start a stream and appoint moderators for this stream."
 
 msgid "Exclude viewers, save chat messages and end streams."
 msgstr "Exclude viewers, save chat messages and end streams."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Use your personal torrent pass?"
+msgstr "Use your personal torrent pass?"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Other peers can see your IP address. The torrent or magnet link includes a personal pass that can grant access to other files for up to 30 days. Do not share it. The original trackers may also receive your IP address."
+msgstr "Other peers can see your IP address. The torrent or magnet link includes a personal pass that can grant access to other files for up to 30 days. Do not share it. The original trackers may also receive your IP address."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Continue with personal pass"
+msgstr "Continue with personal pass"
