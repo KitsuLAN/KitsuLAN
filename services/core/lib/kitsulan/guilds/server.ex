@@ -788,6 +788,7 @@ defmodule Kitsulan.Guilds.Server do
   # События — тем подписанным сессиям, кому они видны (Fanout); вступившим —
   # через их PubSub `user:<id>`, ведь их сессии ещё не подписаны.
   defp dispatch(old, new, events) do
+    if Enum.any?(events, &match?({:member_removed, _}, &1)), do: Kitsulan.Files.Releaser.kick()
     for {pid, message} <- Fanout.deliveries(old, new, events), do: send(pid, message)
 
     # При переходе через порог меняется аудитория даже у тех, кто остался.

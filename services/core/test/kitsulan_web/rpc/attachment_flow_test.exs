@@ -8,6 +8,16 @@ defmodule KitsulanWeb.Rpc.FakeKitsunebi do
   plug :match
   plug :dispatch
 
+  post "/v1/ns/:ns/swarm/revoke" do
+    [token] = get_req_header(conn, "kitsunebi-passport")
+    %{"action" => "cas:revoke_swarm", "namespace" => ^ns, "epoch" => epoch} = verify!(token)
+    true = epoch > 0
+
+    conn
+    |> put_resp_content_type("application/json")
+    |> send_resp(200, Jason.encode!(%{revoked: true}))
+  end
+
   get "/catalog/search" do
     conn = fetch_query_params(conn)
     ["Bearer private"] = get_req_header(conn, "authorization")
@@ -528,28 +538,99 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
              call(conn, @messages, "SendMessage", text, token: ctx.owner)
   end
 
-  test "a swarm pass is for the namespace, lasts 30 days and is the same all day; strangers get none",
-       %{conn: conn} = ctx do
-    request = %M.GetAttachmentSwarmPassRequest{channel_id: ctx.channel_id}
-    {:ok, a} = call(conn, @messages, "GetAttachmentSwarmPass", request, token: ctx.owner)
-    {:ok, b} = call(conn, @messages, "GetAttachmentSwarmPass", request, token: ctx.owner)
-    assert a.passport == b.passport
-    assert a.blob_url =~ ~r{/v1/ns/kitsulan:guild:#{ctx.guild_id}/blob$}
+  test "scoped swarm grants, manual revocation and membership deletion", %{conn: conn} = ctx do
+    hex = String.duplicate("c", 64)
+    assert {:ok, _} = send_with(conn, ctx, [hex])
+    request = %M.GetAttachmentSwarmPassRequest{channel_id: ctx.channel_id, blake3: bin(hex)}
+    get = fn r, token -> call(conn, @messages, "GetAttachmentSwarmPass", r, token: token) end
+    {:ok, a} = get.(request, ctx.member)
 
     assert %{
-             "action" => "cas:swarm",
-             "resource" => "*",
-             "namespace" => ns,
-             "iat" => iat,
-             "exp" => exp
-           } =
-             claims(a.passport)
+             "action" => "cas:swarm2",
+             "resource" => "blake3:" <> ^hex,
+             "epoch" => 0,
+             "permanent" => true
+           } = claims(a.passport)
 
-    assert ns == "kitsulan:guild:#{ctx.guild_id}"
-    assert rem(iat, 86_400) == 0 and exp - iat == 30 * 86_400
+    refute Map.has_key?(claims(a.passport), "exp")
+    assert a.expires_at_ms == 0
+    original = Application.fetch_env!(:kitsulan, :swarm_pass_days)
+    on_exit(fn -> Application.put_env(:kitsulan, :swarm_pass_days, original) end)
+    Application.put_env(:kitsulan, :swarm_pass_days, 365)
+    {:ok, limited} = get.(request, ctx.member)
+    assert %{"iat" => iat, "exp" => exp} = claims(limited.passport)
+    assert exp - iat == 365 * 86_400
+    assert limited.expires_at_ms == exp * 1000
+    refute Map.has_key?(claims(limited.passport), "permanent")
+    assert {:error, _, _, _} = get.(%{request | blake3: ""}, ctx.member)
+    assert {:error, _, _, _} = get.(%{request | blake3: <<0::256>>}, ctx.member)
+    assert {:error, _, _, _} = get.(request, ctx.stranger)
+    {:ok, read} = get.(%{request | download_only: true}, ctx.member)
+    assert %{"action" => "cas:download", "resource" => "blake3:" <> ^hex} = claims(read.passport)
+    assert read.announce_url == ""
+    assert claims(read.passport)["exp"] - claims(read.passport)["iat"] == 86_400
 
-    assert {:error, _, _, _} =
-             call(conn, @messages, "GetAttachmentSwarmPass", request, token: ctx.stranger)
+    revoke = fn id, token ->
+      call(
+        conn,
+        @messages,
+        "RevokeSwarmPasses",
+        %M.RevokeSwarmPassesRequest{guild_id: ctx.guild_id, user_id: id},
+        token: token
+      )
+    end
+
+    assert {:error, _, _, _} = revoke.(ctx.owner_id, ctx.member)
+    assert {:ok, %{pending: false}} = revoke.(0, ctx.member)
+    assert {:ok, %{pending: false}} = revoke.(ctx.member_id, ctx.owner)
+    {:ok, b} = get.(request, ctx.member)
+    assert claims(b.passport)["epoch"] == 2
+
+    assert {:ok, _} = Guilds.ban_member(ctx.guild_id, ctx.owner_id, ctx.member_id, "test")
+    assert {:error, _, _, _} = get.(request, ctx.member)
+
+    assert [[3, true]] =
+             Repo.query!("SELECT epoch,pending FROM swarm_epochs WHERE user_id=$1", [
+               ctx.member_id
+             ]).rows
+
+    assert Files.Swarm.drain() == 1
+  end
+
+  test "leaving queues revocation and retries an unavailable node", %{conn: conn} = ctx do
+    hex = String.duplicate("c", 64)
+    assert {:ok, _} = send_with(conn, ctx, [hex])
+    request = %M.GetAttachmentSwarmPassRequest{channel_id: ctx.channel_id, blake3: bin(hex)}
+    assert {:ok, _} = call(conn, @messages, "GetAttachmentSwarmPass", request, token: ctx.member)
+    original = Application.get_env(:kitsulan, :files_internal_url)
+
+    try do
+      Application.put_env(:kitsulan, :files_internal_url, "http://127.0.0.1:1")
+
+      assert {:ok, %{pending: true}} =
+               call(
+                 conn,
+                 @messages,
+                 "RevokeSwarmPasses",
+                 %M.RevokeSwarmPassesRequest{guild_id: ctx.guild_id},
+                 token: ctx.member
+               )
+
+      assert {:ok, _} =
+               Guilds.leave_guild(ctx.guild_id, ctx.member_id, System.system_time(:millisecond))
+
+      assert Files.Swarm.drain() == 0
+    after
+      Application.put_env(:kitsulan, :files_internal_url, original)
+    end
+
+    assert [[2, true]] =
+             Repo.query!("SELECT epoch,pending FROM swarm_epochs WHERE user_id=$1", [
+               ctx.member_id
+             ]).rows
+
+    assert Files.Swarm.drain() == 1
+    assert Files.Swarm.drain() == 0
   end
 
   test "a download ticket is the same within the hour and lasts a day; strangers get none",
@@ -855,6 +936,22 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
       )
 
     call(conn, @messages, "SendMessage", request, token: token)
+  end
+
+  test "a DM participant revokes only their own passes", %{conn: conn} = ctx do
+    dm = direct_channel(conn, ctx)
+    request = %M.RevokeSwarmPassesRequest{channel_id: dm}
+
+    assert {:ok, %{pending: false}} =
+             call(conn, @messages, "RevokeSwarmPasses", request, token: ctx.owner)
+
+    assert {:error, _, _, _} =
+             call(conn, @messages, "RevokeSwarmPasses", %{request | user_id: ctx.member_id},
+               token: ctx.owner
+             )
+
+    assert {:error, _, _, _} =
+             call(conn, @messages, "RevokeSwarmPasses", request, token: ctx.stranger)
   end
 
   defp direct_channel(conn, ctx) do

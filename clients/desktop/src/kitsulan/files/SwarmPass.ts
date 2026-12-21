@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Пропуск в рой (Ш6б): большой файл Kitsunebi (Р219) с каналом в адресе качают торрентом или
-// загрузчиком клиента (Р304). Пропуск на 30 дней даёт ядро тому, кто видит канал; он открывает и
-// скачивание с узла. Загрузчик шлёт паспорт заголовком; в адрес (`.torrent`) идёт ключ узла (Р366).
-
+// Загрузчик получает билет чтения одного файла, внешний клиент — отзывной пропуск раздачи.
+import {bytesOfHex} from '@app/kitsulan/rest/Convert';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {ownKitsunebiFile} from '@app/kitsulan/files/AttachmentUrls';
@@ -31,15 +29,19 @@ export function largeFile(attachment: AttachmentLike): LargeFile | null {
 }
 
 /** Пропуск в рой для файла канала. */
-export async function swarmPass(file: Pick<LargeFile, 'blobUrl' | 'channelId'>): Promise<string> {
+export async function swarmPass(file: LargeFile, downloadOnly = false): Promise<string> {
 	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
-	const pass = await api.message.getAttachmentSwarmPass({channelId: file.channelId});
+	const pass = await api.message.getAttachmentSwarmPass({
+		channelId: file.channelId,
+		blake3: bytesOfHex(file.hex),
+		downloadOnly,
+	});
 	// Пропуск — того же неймспейса, что и файл: иначе узел откажет.
 	if (pass.blobUrl !== file.blobUrl) throw new Error('пропуск в рой — другого неймспейса');
 	return pass.passport;
 }
 
 /** Пропуск в рой для адреса: ключ узла, а узел ключа не дал — паспорт. */
-export async function swarmAddressPass(file: Pick<LargeFile, 'blobUrl' | 'channelId'>): Promise<string> {
+export async function swarmAddressPass(file: LargeFile): Promise<string> {
 	return addressPass(file.blobUrl, await swarmPass(file));
 }

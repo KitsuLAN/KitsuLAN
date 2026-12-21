@@ -14,7 +14,7 @@ const EXCHANGE_TIMEOUT_MS = 5_000;
 /** Похоже ли на ключ узла, а не на паспорт: у JWT есть точки и он длиннее. */
 export const isNodeKey = (pass: string): boolean => KEY.test(pass);
 
-/** Срок ключа (байты 3–6, u32 big-endian, секунды) в миллисекундах; не ключ или другая версия — null. */
+/** Срок ключа (байты 3–6, u32 big-endian, секунды) в миллисекундах, 0 — до отзыва; не ключ или другая версия — null. */
 export function nodeKeyExpiresAtMs(key: string): number | null {
 	if (!isNodeKey(key)) return null;
 	// 12 символов base64url — первые 9 байтов.
@@ -30,7 +30,7 @@ export interface NodeKey {
 }
 
 /**
- * Обменять паспорт `cas:download` или `cas:swarm` на ключ узла. `blobUrl` — адрес неймспейса
+ * Обменять паспорт `cas:download` или `cas:swarm2` на ключ узла. `blobUrl` — адрес неймспейса
  * `{узел}/v1/ns/{неймспейс}/blob`. Узел ключа не дал (до Р366, недоступен, отказал) — null.
  */
 export async function exchangeNodeKey(

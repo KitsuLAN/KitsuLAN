@@ -1139,6 +1139,26 @@ defmodule Kitsulan.Message.V1.GetAttachmentTicketRequest do
   field :channel_id, 1, type: :fixed64, json_name: "channelId"
 end
 
+defmodule Kitsulan.Message.V1.RevokeSwarmPassesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.RevokeSwarmPassesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :user_id, 3, type: :fixed64, json_name: "userId"
+end
+
+defmodule Kitsulan.Message.V1.RevokeSwarmPassesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.RevokeSwarmPassesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pending, 1, type: :bool
+end
+
 defmodule Kitsulan.Message.V1.GetAttachmentSwarmPassRequest do
   use Protobuf,
     full_name: "kitsulan.message.v1.GetAttachmentSwarmPassRequest",
@@ -1146,6 +1166,9 @@ defmodule Kitsulan.Message.V1.GetAttachmentSwarmPassRequest do
     syntax: :proto3
 
   field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :blake3, 2, type: :bytes
+  field :swarm, 3, type: :bytes
+  field :download_only, 4, type: :bool, json_name: "downloadOnly"
 end
 
 defmodule Kitsulan.Message.V1.GetAttachmentSwarmPassResponse do

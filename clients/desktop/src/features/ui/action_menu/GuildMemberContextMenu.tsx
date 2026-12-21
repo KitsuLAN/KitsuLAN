@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {MY_PASSES, THEIR_PASSES, revokePasses} from '@app/kitsulan/torrents/RevokePasses';
 import Authentication from '@app/features/auth/state/Authentication';
 import Channels from '@app/features/channel/state/Channels';
 import {useGuildMemberModerationCapabilities} from '@app/features/guild/utils/GuildModerationCapabilityUtils';
@@ -180,6 +181,14 @@ export const GuildMemberContextMenu: React.FC<GuildMemberContextMenuProps> = obs
 					/>
 				</MenuGroup>
 				<MenuGroup data-flx="ui.action-menu.guild-member-context-menu.menu-group--2">
+					{member && !isBot && (isCurrentUser || Permission.can(Permissions.ADMINISTRATOR, {guildId})) && (
+						<MenuItem
+							onClick={() => revokePasses(i18n, onClose, isCurrentUser ? {guildId} : {guildId, userId: user.id})}
+							data-flx="kitsulan.revoke-swarm-passes"
+						>
+							{i18n._(isCurrentUser ? MY_PASSES : THEIR_PASSES)}
+						</MenuItem>
+					)}
 					{canManageNicknames && member && (
 						<ChangeNicknameMenuItem
 							guildId={guildId}

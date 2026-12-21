@@ -29,7 +29,6 @@ export interface SwarmStatus {
 const copies = observable.map<string, NodeCopy>({}, {deep: false});
 const statuses = observable.map<string, SwarmStatus>({}, {deep: false});
 const fetchedAt = new Map<string, number>();
-const passes = new Map<string, Promise<{blobUrl: string; passport: string; expiresAtMs: bigint}>>();
 const STATUS_TTL_MS = 60_000;
 // Пока сервер собирает файл из роя, ход сбора спрашивается чаще.
 const GATHERING_TTL_MS = 3_000;
@@ -53,20 +52,6 @@ export function nodeCopyOf(messageId: string, url: string | null): NodeCopy | un
 export const mayBeOffNode = (copy: NodeCopy, now = Date.now()): boolean =>
 	!copy.pinned && copy.nodeUntilMs > 0 && copy.nodeUntilMs <= now;
 
-function swarmPass(channelId: bigint) {
-	const cached = passes.get(channelId.toString());
-	if (cached !== undefined) return cached;
-	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
-	const pass = api.message.getAttachmentSwarmPass({channelId});
-	passes.set(channelId.toString(), pass);
-	// Пропуск живёт 30 дней; ошибка или конец срока — спросить заново.
-	pass.then(
-		(value) => setTimeout(() => passes.delete(channelId.toString()), Number(value.expiresAtMs) - Date.now() - 60_000),
-		() => passes.delete(channelId.toString()),
-	);
-	return pass;
-}
-
 /** Состояние роя файла по адресу вложения; спрашивает узел, если ответ старше минуты. */
 export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 	const file = url === null ? null : ownKitsunebiFile(url);
@@ -76,7 +61,9 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 	const ttl = statuses.get(statusKey)?.gathering != null ? GATHERING_TTL_MS : STATUS_TTL_MS;
 	if (Date.now() - at > ttl) {
 		fetchedAt.set(statusKey, Date.now());
-		void swarmPass(file.channelId)
+		const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
+		void api.message
+			.getAttachmentSwarmPass({channelId: file.channelId, blake3: bytesOfHex(file.hex), downloadOnly: true})
 			.then(async (pass) => {
 				const response = await fetch(`${pass.blobUrl}/${file.hex}/swarm`, {
 					headers: {'Kitsunebi-Passport': pass.passport},
@@ -87,7 +74,7 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 					on_node: boolean;
 					seeders: number;
 					leechers: number;
-					recall?: {progress: number; peers: number} | null;
+					recall?: {progress: number} | null;
 				};
 				runInAction(() =>
 					statuses.set(statusKey, {
@@ -96,7 +83,7 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 						leechers: body.leechers,
 						// Сбор без единого пира и куска — это ещё ожидание раздающих, а не сбор.
 						gathering:
-							body.recall != null && (body.recall.progress > 0 || body.recall.peers > 0)
+							body.recall != null && body.recall.progress > 0
 								? body.recall.progress
 								: null,
 					}),

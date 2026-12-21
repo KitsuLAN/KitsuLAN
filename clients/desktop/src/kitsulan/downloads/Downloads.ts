@@ -90,7 +90,7 @@ class Downloads {
 		runInAction(() => {
 			this.items.set(file.hex, {meta, verified: known?.verified ?? 0, state: 'running', rate: 0, seenAtMs: Date.now()});
 		});
-		this.send({type: 'start', meta, passport: await swarmPass(file)});
+		this.send({type: 'start', meta, passport: await swarmPass(file, true)});
 		return 'started';
 	}
 
@@ -142,7 +142,7 @@ class Downloads {
 		const passport =
 			item.meta.channelId === ''
 				? ''
-				: await swarmPass({blobUrl: item.meta.blobUrl, channelId: BigInt(item.meta.channelId)});
+				: await swarmPass({blobUrl: item.meta.blobUrl, channelId: BigInt(item.meta.channelId), hex}, true);
 		this.send({type: 'start', meta: item.meta, passport});
 	}
 
@@ -237,7 +237,7 @@ class Downloads {
 			case 'need_pass': {
 				const item = this.items.get(message.hex);
 				if (item === undefined) return;
-				swarmPass({blobUrl: item.meta.blobUrl, channelId: BigInt(message.channelId)})
+				swarmPass({blobUrl: item.meta.blobUrl, channelId: BigInt(message.channelId), hex: message.hex}, true)
 					.then((passport) => this.send({type: 'pass', hex: message.hex, passport}))
 					.catch((error: unknown) => console.warn('[kitsulan] нет пропуска для загрузки', error));
 				return;

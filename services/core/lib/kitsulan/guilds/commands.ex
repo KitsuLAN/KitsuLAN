@@ -1719,6 +1719,13 @@ defmodule Kitsulan.Guilds.Commands do
 
   # --- Проверки ---
 
+  def authorize_swarm_revoke(state, actor, user) do
+    with :ok <- require_member(state, user),
+         :ok <- if(actor == user, do: :ok, else: require_guild(state, actor, :administrator)) do
+      {:ok, :allowed, state, []}
+    end
+  end
+
   defp require_member(state, actor) do
     if Map.has_key?(state.members, actor), do: :ok, else: {:error, hidden()}
   end

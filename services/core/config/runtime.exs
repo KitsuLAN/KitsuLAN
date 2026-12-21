@@ -126,7 +126,21 @@ if files_url != "" and not String.match?(files_url, ~r{^https?://[^/]}) do
   raise "KITSULAN_FILES_URL — адрес вида https://files.example, получено: #{files_url}"
 end
 
+# В адресном ключе конечный срок кодируется секундами Unix (u32).
+swarm_pass_days =
+  case Integer.parse(System.get_env("KITSULAN_SWARM_PASS_DAYS", "0")) do
+    {days, ""} when days >= 0 ->
+      if days > 0 and System.system_time(:second) + days * 86_400 > 0xFFFFFFFF,
+        do: raise("KITSULAN_SWARM_PASS_DAYS — срок не помещается в адресный ключ")
+
+      days
+
+    _ ->
+      raise "KITSULAN_SWARM_PASS_DAYS — целое число дней, 0 означает до отзыва"
+  end
+
 config :kitsulan,
+  swarm_pass_days: swarm_pass_days,
   files_url: files_url,
   # Адрес узла для запросов самого ядра (в Compose — по имени сервиса).
   files_internal_url:

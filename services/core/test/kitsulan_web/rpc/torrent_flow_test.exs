@@ -253,9 +253,25 @@ defmodule KitsulanWeb.Rpc.TorrentFlowTest do
         conn,
         @messages,
         "GetAttachmentSwarmPass",
-        %M.GetAttachmentSwarmPassRequest{channel_id: ctx.channel_id},
+        %M.GetAttachmentSwarmPassRequest{channel_id: ctx.channel_id, swarm: link.info_hash},
         token: ctx.member
       )
+
+    file_request = %M.GetAttachmentSwarmPassRequest{
+      channel_id: ctx.channel_id,
+      swarm: file.info_hash,
+      blake3: bin(FakeTracker.hybrid())
+    }
+
+    assert {:ok, _} =
+             call(conn, @messages, "GetAttachmentSwarmPass", file_request, token: ctx.member)
+
+    assert {:error, _, _, _} =
+             call(
+               conn,
+               @messages,
+               "GetAttachmentSwarmPass",
+               %{file_request | swarm: link.info_hash}, token: ctx.member)
 
     assert pass.announce_url ==
              String.replace_suffix(pass.blob_url, "/blob", "") <>

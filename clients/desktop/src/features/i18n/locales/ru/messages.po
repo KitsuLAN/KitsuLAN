@@ -41410,9 +41410,41 @@ msgid "Use your personal torrent pass?"
 msgstr "Использовать личный пропуск в рой?"
 
 #: src/kitsulan/torrents/PersonalTorrent.tsx
-msgid "Other peers can see your IP address. The torrent or magnet link includes a personal pass that can grant access to other files for up to 30 days. Do not share it. The original trackers may also receive your IP address."
-msgstr "Другие участники раздачи увидят ваш IP-адрес. Торрент или magnet-ссылка содержит личный пропуск, который может открыть доступ и к другим файлам на срок до 30 дней. Не пересылайте его. Исходные трекеры также могут получить ваш IP-адрес."
+msgid "Other peers and trackers can see your IP address. This personal pass is only for this torrent. It stays valid until revoked unless the server sets an expiry date. Do not share the exported file or link."
+msgstr "Другие участники раздачи и трекеры могут видеть ваш IP-адрес. Личный пропуск подходит только для этой раздачи. Он действует до отзыва, если сервер не ограничил срок. Не пересылайте полученный файл или ссылку."
 
 #: src/kitsulan/torrents/PersonalTorrent.tsx
 msgid "Continue with personal pass"
 msgstr "Продолжить с личным пропуском"
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revoke my torrent passes"
+msgstr "Отозвать мои пропуска в рой"
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revoke member’s torrent passes"
+msgstr "Отозвать пропуска участника в рой"
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "All existing torrent passes for this member in this community will stop working. This will not disconnect existing peer connections or prevent new passes."
+msgstr "Все текущие пропуска участника в этом сообществе перестанут работать. Уже установленные соединения между пирами сохранятся. Участник сможет получить новые пропуска."
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revoke all your torrent passes for this conversation? Existing peer connections will remain active."
+msgstr "Отозвать все ваши пропуска в рой для этого диалога? Уже установленные соединения между пирами сохранятся."
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revoke passes"
+msgstr "Отозвать пропуска"
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revocation queued. The storage node has not confirmed it yet."
+msgstr "Отзыв поставлен в очередь. Узел хранения пока его не подтвердил."
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Torrent passes revoked."
+msgstr "Пропуска в рой отозваны."
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Could not revoke torrent passes."
+msgstr "Не удалось отозвать пропуска в рой."

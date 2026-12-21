@@ -88,7 +88,7 @@ const TorrentRow = observer(
 		};
 
 		const download = () =>
-			swarmPass(channelId)
+			swarmPass(channelId, torrent)
 				.then((pass) => {
 					const url = trackedTorrentUrl(pass, torrent);
 					if (url === null) return;
@@ -100,7 +100,7 @@ const TorrentRow = observer(
 				.catch(failed);
 
 		const open = () =>
-			swarmPass(channelId)
+			swarmPass(channelId, torrent)
 				.then((pass) => openExternalUrl(magnetWithTracker(pass, torrent, content)))
 				.catch(failed);
 
