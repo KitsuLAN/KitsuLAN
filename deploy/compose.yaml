@@ -87,6 +87,7 @@ services:
       KITSULAN_NODE_ID: "0"
       KITSULAN_STATIC_URL: ${KITSULAN_STATIC_URL:-}
       # Вложения: внешний адрес Kitsunebi — за краем (`/files/`, Р265), внутренний — для ядра.
+      KITSULAN_SWARM_PASS_DAYS: ${KITSULAN_SWARM_PASS_DAYS:-0}
       KITSULAN_FILES_URL: ${KITSULAN_FILES_URL:-${KITSULAN_PUBLIC_URL:-https://${KITSULAN_HOST:-localhost}}/files}
       KITSULAN_FILES_INTERNAL_URL: http://kitsunebi:4200
       # Сверка часов (Р296): источники точного времени через запятую; пусто — по умолчанию, off — нет.

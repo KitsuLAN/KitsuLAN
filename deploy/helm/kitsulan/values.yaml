@@ -4,6 +4,8 @@
 host: ""
 # Профиль журналов и первичной настройки: development, standard, strict.
 privacy: standard
+# Персональные пропуска раздач, 0 — до отзыва.
+swarmPassDays: 0
 # Адрес сервера целиком, если он не https://<host> — например, проверка через port-forward
 # (http://localhost:8080). Пусто — https://<host>.
 publicUrl: ""

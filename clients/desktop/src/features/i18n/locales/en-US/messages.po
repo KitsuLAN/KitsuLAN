@@ -41255,9 +41255,41 @@ msgid "Use your personal torrent pass?"
 msgstr "Use your personal torrent pass?"
 
 #: src/kitsulan/torrents/PersonalTorrent.tsx
-msgid "Other peers can see your IP address. The torrent or magnet link includes a personal pass that can grant access to other files for up to 30 days. Do not share it. The original trackers may also receive your IP address."
-msgstr "Other peers can see your IP address. The torrent or magnet link includes a personal pass that can grant access to other files for up to 30 days. Do not share it. The original trackers may also receive your IP address."
+msgid "Other peers and trackers can see your IP address. This personal pass is only for this torrent. It stays valid until revoked unless the server sets an expiry date. Do not share the exported file or link."
+msgstr "Other peers and trackers can see your IP address. This personal pass is only for this torrent. It stays valid until revoked unless the server sets an expiry date. Do not share the exported file or link."
 
 #: src/kitsulan/torrents/PersonalTorrent.tsx
 msgid "Continue with personal pass"
 msgstr "Continue with personal pass"
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revoke my torrent passes"
+msgstr "Revoke my torrent passes"
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revoke member’s torrent passes"
+msgstr "Revoke member’s torrent passes"
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "All existing torrent passes for this member in this community will stop working. This will not disconnect existing peer connections or prevent new passes."
+msgstr "All existing torrent passes for this member in this community will stop working. This will not disconnect existing peer connections or prevent new passes."
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revoke all your torrent passes for this conversation? Existing peer connections will remain active."
+msgstr "Revoke all your torrent passes for this conversation? Existing peer connections will remain active."
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revoke passes"
+msgstr "Revoke passes"
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Revocation queued. The storage node has not confirmed it yet."
+msgstr "Revocation queued. The storage node has not confirmed it yet."
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Torrent passes revoked."
+msgstr "Torrent passes revoked."
+
+#: src/kitsulan/torrents/RevokePasses.tsx
+msgid "Could not revoke torrent passes."
+msgstr "Could not revoke torrent passes."

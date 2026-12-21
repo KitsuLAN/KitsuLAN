@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {MY_PASSES, revokePasses} from '@app/kitsulan/torrents/RevokePasses';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {showDmActionErrorModal} from '@app/features/app/components/alerts/DmActionErrorModal';
 import {showGenericErrorModal} from '@app/features/app/components/alerts/GenericErrorModalCommands';
@@ -631,6 +632,10 @@ export function useDMMenuData(
 			}
 		}
 		const closeItems: Array<MenuItemType> = [
+			{
+				label: i18n._(MY_PASSES),
+				onClick: () => revokePasses(i18n, onClose, {channelId: channel.id}),
+			},
 			...(KitsulanCapabilities.bulkMessages
 				? [
 						{
@@ -710,6 +715,7 @@ export function useDMMenuData(
 		handleBlockUser,
 		handleLeaveGroup,
 		handleDeleteMyMessagesInChannel,
+		onClose,
 		handleCloseDM,
 		handleCopyUserId,
 		handleCopyChannelId,

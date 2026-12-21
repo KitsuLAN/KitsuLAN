@@ -4,6 +4,7 @@
 // раздаёт). Переводчик сообщений кладёт их сюда по id сообщения, блок (`TrackedTorrentsBlock`) читает:
 // модель сообщения Fluxer о торрентах не знает. Правка приходит новым сообщением и заменяет запись.
 
+import {bytesOfHex} from '@app/kitsulan/rest/Convert';
 import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
@@ -67,9 +68,15 @@ interface Pass {
 	readonly announceUrl: string;
 }
 
-export async function swarmPass(channelId: string): Promise<Pass> {
+export async function swarmPass(channelId: string, torrent: TrackedTorrent): Promise<Pass> {
 	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
-	const answer = await api.message.getAttachmentSwarmPass({channelId: BigInt(channelId)});
+	const swarm = torrent.v1 ?? torrent.v2?.slice(0, 40);
+	if (!swarm) throw new Error('Нет хеша раздачи');
+	const answer = await api.message.getAttachmentSwarmPass({
+		channelId: BigInt(channelId),
+		swarm: bytesOfHex(swarm),
+		blake3: torrent.attachment ? bytesOfHex(torrent.attachment) : new Uint8Array(),
+	});
 	// Трекер с ключом в пути — `{узел}/v1/ns/{неймспейс}/swarm/{ключ}/announce`; без ключа — адрес ядра.
 	const key = await exchangeNodeKey(answer.blobUrl, answer.passport);
 	const namespaceUrl = answer.blobUrl.replace(/\/blob$/u, '');

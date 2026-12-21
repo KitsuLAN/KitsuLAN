@@ -109,6 +109,8 @@ spec:
             # Адрес клиента — из заголовка края, и только от него: имя перерешивается раз в 30 с.
             - name: KITSULAN_TRUSTED_PROXIES
               value: {{ include "kitsulan.serviceHost" (dict "ctx" $ "name" "edge-pods") }}
+            - name: KITSULAN_SWARM_PASS_DAYS
+              value: {{ .Values.swarmPassDays | quote }}
             - name: KITSULAN_FILES_URL
               value: {{ printf "%s/files" (include "kitsulan.publicUrl" .) | quote }}
             - name: KITSULAN_FILES_INTERNAL_URL

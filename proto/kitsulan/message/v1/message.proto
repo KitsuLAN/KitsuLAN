@@ -550,9 +550,8 @@ service MessageService {
   rpc GetAttachmentTicket(GetAttachmentTicketRequest) returns (GetAttachmentTicketResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Пропуск в рой торрентов вложений канала (Ш6б, Р216): паспорт `cas:swarm`
-  // на неймспейс на 30 дней — трекер, веб-сид и `.torrent` узла Kitsunebi.
-  // Членство проверяется при выдаче, как у билета.
+  // Только один файл или внешний рой из доступного канала. Общие пропуска отклоняются.
+  rpc RevokeSwarmPasses(RevokeSwarmPassesRequest) returns (RevokeSwarmPassesResponse) {}
   rpc GetAttachmentSwarmPass(GetAttachmentSwarmPassRequest) returns (GetAttachmentSwarmPassResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -1061,8 +1060,22 @@ message GetAttachmentTicketRequest {
   fixed64 channel_id = 1;
 }
 
+message RevokeSwarmPassesRequest {
+  // Сообщество либо личный канал. В ЛС можно отозвать только свои пропуска.
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  fixed64 user_id = 3; // 0 — собственные
+}
+
+message RevokeSwarmPassesResponse {
+  bool pending = 1; // Узел ещё не подтвердил отзыв.
+}
+
 message GetAttachmentSwarmPassRequest {
   fixed64 channel_id = 1;
+  bytes blake3 = 2; // файл либо вложенный .torrent
+  bytes swarm = 3; // для внешнего роя v1 или первые 20 байт v2
+  bool download_only = 4; // загрузчик получает только чтение указанного файла
 }
 
 message GetAttachmentSwarmPassResponse {

@@ -104,6 +104,7 @@ defmodule Kitsulan.Files.Releaser do
   def handle_info(:drain, state) do
     # В кластере ядра (Р342) — у лидера: два узла сняли бы одну ссылку дважды.
     if Files.url() != nil and Kitsulan.Cluster.leader?() do
+      Files.Swarm.drain()
       drain()
       drain_tracker()
     end
@@ -113,7 +114,11 @@ defmodule Kitsulan.Files.Releaser do
   end
 
   def handle_info(:kick, state) do
-    if Files.url() != nil and Kitsulan.Cluster.leader?(), do: drain_tracker()
+    if Files.url() != nil and Kitsulan.Cluster.leader?() do
+      Files.Swarm.drain()
+      drain_tracker()
+    end
+
     {:noreply, state}
   end
 

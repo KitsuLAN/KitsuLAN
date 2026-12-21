@@ -32,9 +32,6 @@ defmodule Kitsulan.Files do
   @core_ttl 60
   @ticket_bucket 3_600
   @ticket_ttl 86_400
-  # Пропуск в рой (Р216): окно — сутки, срок — 30 дней от него.
-  @swarm_bucket 86_400
-  @swarm_ttl 30 * 86_400
   @max_name 255
   # Описание вложения — как у Fluxer (`MAX_ATTACHMENT_ALT_TEXT_LENGTH`): окно правки не обрежет его
   # раньше ядра.
@@ -411,34 +408,38 @@ defmodule Kitsulan.Files do
     end
   end
 
-  @doc """
-  Пропуск в рой торрентов неймспейса (Ш6б, Р216): паспорт `cas:swarm` на 30 дней — трекер, веб-сид
-  и `.torrent` узла. Окно — начало суток: весь день пропуск один и тот же, и `.torrent` тоже.
-  """
-  @spec swarm_pass(non_neg_integer(), String.t()) ::
-          {:ok, %{url: String.t(), passport: String.t(), expires_at: integer()}}
-          | {:error, Error.t()}
-  def swarm_pass(user_id, namespace) do
+  @doc "Пропуск одного роя либо билет загрузчика на один объект."
+  def swarm_pass(user_id, namespace, scope, epoch) do
     with {:ok, base} <- base() do
-      bucket = div(now(), @swarm_bucket) * @swarm_bucket
-      exp = bucket + @swarm_ttl
+      issued = now()
+      download = scope["action"] == "cas:download"
+
+      ttl =
+        if download,
+          do: @ticket_ttl,
+          else: Application.get_env(:kitsulan, :swarm_pass_days, 0) * 86_400
+
+      exp = if ttl == 0, do: 0, else: issued + ttl
+      lifetime = if exp == 0, do: %{"permanent" => true}, else: %{"exp" => exp}
 
       passport =
-        sign(%{
-          "sub" => Integer.to_string(user_id),
+        scope
+        |> Map.merge(%{
+          "sub" => to_string(user_id),
           "namespace" => namespace,
-          "action" => "cas:swarm",
-          "resource" => "*",
-          "iat" => bucket,
-          "exp" => exp
+          "epoch" => epoch,
+          "iat" => issued
         })
+        |> Map.merge(lifetime)
+        |> sign()
 
       {:ok,
        %{
          url: blob_url(base, namespace),
          passport: passport,
-         announce_url: "#{base}/v1/ns/#{namespace}/swarm/#{passport}/announce",
-         expires_at: exp
+         expires_at: exp,
+         announce_url:
+           if(download, do: "", else: "#{base}/v1/ns/#{namespace}/swarm/#{passport}/announce")
        }}
     end
   end

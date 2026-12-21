@@ -4751,6 +4751,9 @@ Fluxer на новый `session_id` выбрасывал загруженные 
 - **Контракт.** `PERMISSION_SHARE_TORRENTS = 28` (у @everyone новой гильдии нет); `Message.torrents` —
   `TrackedTorrent {info_hash, info_hash_v2, name, size, file_count, attachment_index?}`;
   `GetAttachmentSwarmPassResponse.announce_url` — трекер с пропуском для `tr=` magnet-ссылок.
+  К10.3 заменяет общий пропуск [отзывным на одну раздачу](contracts/kitsunebi_passport.md).
+  По умолчанию действует до отзыва. Срок новых пропусков задаёт хостер через
+  `KITSULAN_SWARM_PASS_DAYS`. Отзыв доступен в меню участника и личного диалога.
 - **Ядро.** Выключатель инстанса `torrent_tracker` — панель «Файлы», по умолчанию выключен (без узла файлов
   трекера нет). Процесс сообщества при отправке берёт `.torrent`-вложения (сведения — из ответа Kitsunebi на
   ссылку, приватные — нет) и magnet-ссылки текста (не в коде; v1 hex/base32, v2 `btmh`), один торрент — один раз,

@@ -67,6 +67,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   rpc "GetAttachmentTicket", V1.GetAttachmentTicketRequest, V1.GetAttachmentTicketResponse
 
+  rpc "RevokeSwarmPasses", V1.RevokeSwarmPassesRequest, V1.RevokeSwarmPassesResponse
+
   rpc "GetAttachmentSwarmPass",
       V1.GetAttachmentSwarmPassRequest,
       V1.GetAttachmentSwarmPassResponse
@@ -219,11 +221,16 @@ defmodule KitsulanWeb.Rpc.MessageService do
     end
   end
 
+  def revoke_swarm_passes(r, ctx) do
+    with {:ok, pending} <- Files.Swarm.revoke(ctx.user.id, r),
+         do: {:ok, %V1.RevokeSwarmPassesResponse{pending: pending}}
+  end
+
   def get_attachment_swarm_pass(%V1.GetAttachmentSwarmPassRequest{} = r, ctx) do
     with {:ok, guild_id} <- Messages.route(r.channel_id),
          :ok <-
            Messages.authorize(guild_id, ctx.user.id, r.channel_id, [:view_channel, :read_history]),
-         {:ok, pass} <- Files.swarm_pass(ctx.user.id, Files.namespace(guild_id, r.channel_id)) do
+         {:ok, pass} <- Files.Swarm.issue(guild_id, ctx.user.id, r) do
       {:ok,
        %V1.GetAttachmentSwarmPassResponse{
          blob_url: pass.url,
