@@ -41052,7 +41052,7 @@ msgstr "Скачать .torrent с трекером сообщества"
 msgid "Open with the community tracker"
 msgstr "Открыть с трекером сообщества"
 
-#. Button on a magnet link in a message (KitsuLAN): copies the magnet link with the community tracker added.
+#. Button on a magnet link in a message (KitsuLAN): copies only the torrent hashes.
 #: src/kitsulan/torrents/TrackedTorrentsBlock.tsx
 msgid "Copy magnet link"
 msgstr "Копировать magnet-ссылку"
@@ -41404,3 +41404,15 @@ msgstr "С @упоминанием, без предупреждения при �
 
 msgid "Prefer no @mention without warning"
 msgstr "Без @упоминания, без предупреждения при смене"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Use your personal torrent pass?"
+msgstr "Использовать личный пропуск в рой?"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Other peers can see your IP address. The torrent or magnet link includes a personal pass that can grant access to other files for up to 30 days. Do not share it. The original trackers may also receive your IP address."
+msgstr "Другие участники раздачи увидят ваш IP-адрес. Торрент или magnet-ссылка содержит личный пропуск, который может открыть доступ и к другим файлам на срок до 30 дней. Не пересылайте его. Исходные трекеры также могут получить ваш IP-адрес."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Continue with personal pass"
+msgstr "Продолжить с личным пропуском"

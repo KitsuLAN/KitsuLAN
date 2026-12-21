@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Торренты сообщения, которые сводит трекер сообщества (Р357): по строке на торрент — имя, размер и
 // действия. `.torrent`-вложение — скачать тот же файл с трекером сообщества первым; magnet-ссылка —
-// открыть в торрент-клиенте или скопировать с трекером сообщества. Узел только знакомит участников:
+// открыть в торрент-клиенте или скопировать только идентификаторы раздачи. Узел только знакомит участников:
 // байты идут между ними.
 
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
@@ -12,8 +12,9 @@ import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {openExternalUrl} from '@app/features/ui/utils/NativeUtils';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
+import {confirmPersonalTorrent} from '@app/kitsulan/torrents/PersonalTorrent';
+import {shareMagnet} from '@app/kitsulan/torrents/ShareMagnet';
 import {
-	cachedPass,
 	magnetWithTracker,
 	swarmPass,
 	type TrackedTorrent,
@@ -25,7 +26,6 @@ import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {MagnetIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
-import {useEffect} from 'react';
 
 const TRACKER = msg({
 	message: 'Community tracker',
@@ -52,7 +52,7 @@ const OPEN = msg({
 });
 const COPY = msg({
 	message: 'Copy magnet link',
-	comment: 'Button on a magnet link in a message (KitsuLAN): copies the magnet link with the community tracker added.',
+	comment: 'Button on a magnet link in a message (KitsuLAN): copies only the torrent hashes.',
 });
 const FAILED = msg({
 	message: 'Could not reach the community tracker. Try again later.',
@@ -64,14 +64,7 @@ const shortHash = (torrent: TrackedTorrent): string => (torrent.v1 ?? torrent.v2
 export const TrackedTorrentsBlock = observer(({message}: {message: Message}) => {
 	const torrents = torrentsOf(message.id);
 	const channelId = message.channelId;
-	const visible = torrents.length > 0;
-
-	// Пропуск — заранее: копирование magnet-ссылки идёт в том же нажатии.
-	useEffect(() => {
-		if (visible && cachedPass(channelId) === null) swarmPass(channelId).catch(() => {});
-	}, [visible, channelId]);
-
-	if (!visible) return null;
+	if (torrents.length === 0) return null;
 	return (
 		<div className={styles.list} data-flx="kitsulan.tracked-torrents">
 			{torrents.map((torrent) => (
@@ -90,8 +83,7 @@ const TorrentRow = observer(
 	({torrent, channelId, content}: {torrent: TrackedTorrent; channelId: string; content: string}) => {
 		const {i18n} = useLingui();
 		const locale = getFormattingLocale();
-		const failed = (cause: unknown) => {
-			console.warn('[kitsulan] трекер сообщества', cause);
+		const failed = () => {
 			ToastCommands.error(i18n._(FAILED));
 		};
 
@@ -112,16 +104,9 @@ const TorrentRow = observer(
 				.then((pass) => openExternalUrl(magnetWithTracker(pass, torrent, content)))
 				.catch(failed);
 
-		const copy = () => {
-			const pass = cachedPass(channelId);
-			if (pass !== null) {
-				void TextCopyCommands.copy(i18n, magnetWithTracker(pass, torrent, content));
-				return;
-			}
-			swarmPass(channelId)
-				.then((fetched) => TextCopyCommands.copy(i18n, magnetWithTracker(fetched, torrent, content)))
-				.catch(failed);
-		};
+		const share = shareMagnet(torrent);
+		const personal = () =>
+			confirmPersonalTorrent(i18n, torrent.attachment === null ? open : download);
 
 		return (
 			<div className={styles.row}>
@@ -140,19 +125,13 @@ const TorrentRow = observer(
 					</div>
 				)}
 				<div className={styles.actions}>
-					{torrent.attachment !== null ? (
-						<Button variant="secondary" small onClick={download}>
-							{i18n._(DOWNLOAD)}
+					<Button variant="secondary" small onClick={personal}>
+						{i18n._(torrent.attachment === null ? OPEN : DOWNLOAD)}
+					</Button>
+					{share !== null && (
+						<Button variant="secondary" small onClick={() => void TextCopyCommands.copy(i18n, share)}>
+							{i18n._(COPY)}
 						</Button>
-					) : (
-						<>
-							<Button variant="secondary" small onClick={open}>
-								{i18n._(OPEN)}
-							</Button>
-							<Button variant="secondary" small onClick={copy}>
-								{i18n._(COPY)}
-							</Button>
-						</>
 					)}
 				</div>
 			</div>

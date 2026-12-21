@@ -65,38 +65,19 @@ interface Pass {
 	/** Ключ узла (Р366); узел ключа не дал — паспорт ядра. */
 	readonly pass: string;
 	readonly announceUrl: string;
-	readonly expiresAtMs: number;
 }
 
-// Пропуск один на весь день (ядро округляет окно): берём заранее, чтобы копирование шло в том же нажатии —
-// WebKit (окно Tauri) не даёт писать в буфер после ожидания ответа.
-const passes = new Map<string, Pass>();
-const MARGIN_MS = 60 * 60 * 1000;
-
-const fresh = (pass: Pass | undefined): pass is Pass =>
-	pass !== undefined && pass.expiresAtMs - MARGIN_MS > Date.now();
-
-export const cachedPass = (channelId: string): Pass | null => {
-	const pass = passes.get(channelId);
-	return fresh(pass) ? pass : null;
-};
-
 export async function swarmPass(channelId: string): Promise<Pass> {
-	const cached = passes.get(channelId);
-	if (fresh(cached)) return cached;
 	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
 	const answer = await api.message.getAttachmentSwarmPass({channelId: BigInt(channelId)});
 	// Трекер с ключом в пути — `{узел}/v1/ns/{неймспейс}/swarm/{ключ}/announce`; без ключа — адрес ядра.
 	const key = await exchangeNodeKey(answer.blobUrl, answer.passport);
 	const namespaceUrl = answer.blobUrl.replace(/\/blob$/u, '');
-	const pass: Pass = {
+	return {
 		blobUrl: answer.blobUrl,
 		pass: key?.key ?? answer.passport,
 		announceUrl: key === null ? answer.announceUrl : `${namespaceUrl}/swarm/${key.key}/announce`,
-		expiresAtMs: Number(answer.expiresAtMs),
 	};
-	passes.set(channelId, pass);
-	return pass;
 }
 
 /** `.torrent`-вложение с трекером сообщества первым: узел отдаёт его файлом. */

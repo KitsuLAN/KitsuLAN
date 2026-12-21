@@ -4,6 +4,7 @@
 import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import {Tooltip} from '@app/features/ui/tooltip/Tooltip';
 import {downloadTorrent, hasTorrent} from '@app/kitsulan/files/Torrent';
+import {confirmPersonalTorrent} from '@app/kitsulan/torrents/PersonalTorrent';
 import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {MagnetIcon} from '@phosphor-icons/react';
@@ -23,10 +24,11 @@ export const TorrentButton = observer(({attachment, className, iconSize}: Torren
 	if (!hasTorrent(attachment)) return null;
 	const download = (event: React.MouseEvent) => {
 		event.stopPropagation();
-		downloadTorrent(attachment).catch((error: unknown) => {
-			console.warn('[kitsulan] нет торрента', error);
-			ToastCommands.error(i18n._(TORRENT_FAILED));
-		});
+		confirmPersonalTorrent(i18n, () =>
+			downloadTorrent(attachment).catch(() => {
+				ToastCommands.error(i18n._(TORRENT_FAILED));
+			}),
+		);
 	};
 	return (
 		<Tooltip text={i18n._(DOWNLOAD_TORRENT)} data-flx="kitsulan.torrent-button.tooltip">
