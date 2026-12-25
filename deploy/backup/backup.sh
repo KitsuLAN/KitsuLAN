@@ -138,6 +138,7 @@ rm -f "$hold"
 step=forget
 echo "бэкап: хранение — ${BACKUP_KEEP_DAILY:-7} дн., ${BACKUP_KEEP_WEEKLY:-4} нед., ${BACKUP_KEEP_MONTHLY:-6} мес."
 restic forget --tag kitsulan --host kitsulan --prune \
+  --keep-last "${BACKUP_KEEP_LAST:-0}" \
   --keep-daily "${BACKUP_KEEP_DAILY:-7}" \
   --keep-weekly "${BACKUP_KEEP_WEEKLY:-4}" \
   --keep-monthly "${BACKUP_KEEP_MONTHLY:-6}"
@@ -150,6 +151,7 @@ if [ -n "${RESTIC_REPOSITORY_2:-}" ]; then
   fi
   restic -r "$RESTIC_REPOSITORY_2" copy --from-repo "$RESTIC_REPOSITORY" --tag kitsulan latest
   restic -r "$RESTIC_REPOSITORY_2" forget --tag kitsulan --host kitsulan --prune \
+    --keep-last "${BACKUP_KEEP_LAST:-0}" \
     --keep-daily "${BACKUP_KEEP_DAILY:-7}" \
     --keep-weekly "${BACKUP_KEEP_WEEKLY:-4}" \
     --keep-monthly "${BACKUP_KEEP_MONTHLY:-6}"

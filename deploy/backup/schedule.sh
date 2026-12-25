@@ -10,12 +10,21 @@ password
 # Ядро видит, что бэкап включён и по какому расписанию (Р297).
 status_write schedule started
 
-sleep "$(( ${BACKUP_FIRST_DELAY_MINUTES:-5} * 60 ))"
+# tini -g передаёт TERM также дочерним процессам. Во время сна
+# завершаемся штатно, во время копирования оставляем обработчик backup.sh.
+pause_schedule() {
+  trap 'exit 0' TERM INT
+  sleep "$1" &
+  wait "$!"
+  trap - TERM INT
+}
+
+pause_schedule "$(( ${BACKUP_FIRST_DELAY_MINUTES:-5} * 60 ))"
 while true; do
   if backup.sh; then
     echo "бэкап: следующий через ${BACKUP_INTERVAL_HOURS:-24} ч"
   else
     echo "бэкап: не удался (код $?) — следующая попытка в свой срок" >&2
   fi
-  sleep "$(( ${BACKUP_INTERVAL_HOURS:-24} * 3600 ))"
+  pause_schedule "$(( ${BACKUP_INTERVAL_HOURS:-24} * 3600 ))"
 done
