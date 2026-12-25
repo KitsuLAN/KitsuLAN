@@ -11,6 +11,15 @@ def snapshot(identifier, time, host="kitsulan", tag="kitsulan"):
 
 
 class RecoveryTest(unittest.TestCase):
+    @patch.object(recovery, "docker")
+    def test_swarm_restore_requires_confirmation(self, docker):
+        for result in ("", "OK", "SWARM_OK 8\nfailed"):
+            docker.return_value = result
+            with self.assertRaises(RuntimeError):
+                recovery.verify_swarm("core")
+        docker.return_value = "SWARM_OK 102"
+        recovery.verify_swarm("core")
+
     def test_select_tagged_latest_by_instant(self):
         newest = snapshot("abc", "2026-12-15T12:00:00.01Z")
         rows = [snapshot("aaa", "2026-12-15T13:00:00+02:00"), newest,

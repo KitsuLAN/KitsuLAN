@@ -106,7 +106,7 @@ const TorrentRow = observer(
 
 		const share = shareMagnet(torrent);
 		const personal = () =>
-			confirmPersonalTorrent(i18n, torrent.attachment === null ? open : download);
+			confirmPersonalTorrent(i18n, torrent.attachment === null ? open : download, true);
 
 		return (
 			<div className={styles.row}>

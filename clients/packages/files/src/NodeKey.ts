@@ -30,7 +30,7 @@ export interface NodeKey {
 }
 
 /**
- * Обменять паспорт `cas:download` или `cas:swarm2` на ключ узла. `blobUrl` — адрес неймспейса
+ * Обменять паспорт `cas:download` или `cas:swarm4` на ключ узла. `blobUrl` — адрес неймспейса
  * `{узел}/v1/ns/{неймспейс}/blob`. Узел ключа не дал (до Р366, недоступен, отказал) — null.
  */
 export async function exchangeNodeKey(
@@ -59,4 +59,11 @@ export async function exchangeNodeKey(
 /** Пропуск для адресов: ключ узла, а узел ключа не дал — сам паспорт (узел принимает и его). */
 export async function addressPass(blobUrl: string, passport: string, fetchImpl?: typeof fetch): Promise<string> {
 	return (await exchangeNodeKey(blobUrl, passport, fetchImpl))?.key ?? passport;
+}
+
+/** Персональный экспорт требует непрозрачный ключ. JWT содержит данные участника. */
+export async function swarmExportKey(blobUrl: string, passport: string, fetchImpl?: typeof fetch): Promise<string> {
+	const key = await exchangeNodeKey(blobUrl, passport, fetchImpl);
+	if (!key) throw new Error('Не удалось получить ключ раздачи');
+	return key.key;
 }

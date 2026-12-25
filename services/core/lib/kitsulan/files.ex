@@ -408,6 +408,8 @@ defmodule Kitsulan.Files do
     end
   end
 
+  def swarm_subject(ns, user), do: Key.swarm_alias(:namespace, ns, user)
+
   @doc "Пропуск одного роя либо билет загрузчика на один объект."
   def swarm_pass(user_id, namespace, scope, epoch) do
     with {:ok, base} <- base() do
@@ -422,10 +424,20 @@ defmodule Kitsulan.Files do
       exp = if ttl == 0, do: 0, else: issued + ttl
       lifetime = if exp == 0, do: %{"permanent" => true}, else: %{"exp" => exp}
 
+      identity =
+        if download do
+          %{"sub" => to_string(user_id)}
+        else
+          %{
+            "sub" => swarm_subject(namespace, user_id),
+            "source" => Key.swarm_alias(:resource, scope["resource"], user_id)
+          }
+        end
+
       passport =
         scope
+        |> Map.merge(identity)
         |> Map.merge(%{
-          "sub" => to_string(user_id),
           "namespace" => namespace,
           "epoch" => epoch,
           "iat" => issued
@@ -438,8 +450,7 @@ defmodule Kitsulan.Files do
          url: blob_url(base, namespace),
          passport: passport,
          expires_at: exp,
-         announce_url:
-           if(download, do: "", else: "#{base}/v1/ns/#{namespace}/swarm/#{passport}/announce")
+         announce_url: if(download, do: "", else: announce_url(base, namespace, passport))
        }}
     end
   end
@@ -847,6 +858,21 @@ defmodule Kitsulan.Files do
   end
 
   # Имя неймспейса — латиница, цифры и `:`; двоеточие в сегменте пути допустимо (RFC 3986).
+  # Прямой локальный трекер libtorrent. При наличии пути прокси сохраняем его.
+  defp announce_url(base, namespace, passport) do
+    root =
+      case URI.parse(base) do
+        %URI{host: host, path: path}
+        when host in ["localhost", "127.0.0.1", "::1"] and path in [nil, "", "/"] ->
+          String.trim_trailing(base, "/") <> "/announce"
+
+        _ ->
+          base
+      end
+
+    "#{root}/v1/ns/#{namespace}/swarm/#{passport}/announce"
+  end
+
   defp blob_url(base, namespace), do: "#{base}/v1/ns/#{namespace}/blob"
 
   defp encode(map), do: map |> Jason.encode!() |> Base.url_encode64(padding: false)

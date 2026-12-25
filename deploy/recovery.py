@@ -65,6 +65,15 @@ def enable(config, revision):
     print("Расписание включено. Проверьте снимок на другой машине.")
 
 
+def verify_swarm(core):
+    result = docker("exec", core, "kitsulan", "rpc",
+                    'IO.puts("SWARM_OK #{Kitsulan.Files.Swarm.restore!()}")',
+                    capture=True, timeout=1800)
+    require(re.fullmatch(r"SWARM_OK [0-9]+", result.strip().split("\n")[-1]),
+            "Сверка пропусков не подтверждена. Оставьте внешний доступ закрытым.")
+    print("Сверены поколения и пропуска", result.strip().split()[-1], flush=True)
+
+
 def restore(config, revision, wanted):
     started = time.monotonic()
     require(wanted == "latest" or re.fullmatch(r"[a-f0-9]{8,64}", wanted), "Нужен ID снимка или latest")
@@ -88,6 +97,7 @@ def restore(config, revision, wanted):
     backup("restore.sh", snapshot, "--yes", revision=revision)
     start_services(target)
     wait_for(lambda: core_check(target["core"], revision), "ядро, Gateway, файлы и голос")
+    verify_swarm(target["core"])
     docker("start", target["edge"], capture=True)
     wait_for(lambda: web_check(target, False), "веб-клиент")
     print("Восстановление завершено", datetime.now(timezone.utc).isoformat())

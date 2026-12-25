@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Строка под большим файлом (Ш6г, Р230): держит ли сервер копию и у кого ещё есть файл — «На сервере
-// до 5 дек. · и ещё у 3 человек», «Закреплено на сервере». Копию сервер отпустил — файл в рое, и
-// «Скачать» собирает его оттуда (Ш6д): «В рое · есть у 2 человек», «Собирается из роя: 42 %»,
-// «В рое · ждёт раздающих».
-
+// Число раздающих относится к торренту с именем этого вложения.
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
 import {getFormattingLocale} from '@app/features/user/utils/LocaleUtils';
 import {nodeCopyOf, swarmStatusOf} from '@app/kitsulan/files/NodeCopies';
@@ -31,23 +27,15 @@ const GATHERING = msg({
 	message: 'Gathering from the swarm: {percent} %',
 	comment: 'Under a large attachment: the instance (server) is gathering the file back from the torrent swarm.',
 });
-// Пока копия на узле, раздаёт он сам: «раздающих нет» читалось бы как мёртвая ссылка — поэтому
-// участники упоминаются, только когда файл есть и у них.
-const ALSO_WITH = msg({
-	message: 'also with {count, plural, one {# person} other {# people}}',
-	comment: 'Under a large attachment the instance (server) still keeps: how many people seed it in the torrent swarm too.',
-});
-const WITH = msg({
-	message: 'with {count, plural, one {# person} other {# people}}',
-	comment: 'Under a large attachment the instance (server) let go: how many people seed it in the torrent swarm.',
-});
+const SEEDERS = msg`Torrent seeders: {count}`;
+const OTHER_NAME = msg`No seeders for this torrent. The file is seeded under another name.`;
 const WAITING = msg({
 	message: 'waiting for seeders',
 	comment: 'Under a large attachment the instance (server) let go: nobody seeds it now; it downloads once someone does.',
 });
 
 interface NodeCopyLineProps {
-	readonly attachment: {readonly url: string | null};
+	readonly attachment: {readonly url: string | null; readonly filename: string};
 	readonly message: Message | undefined;
 	readonly className: string;
 }
@@ -56,30 +44,26 @@ export const NodeCopyLine = observer(({attachment, message, className}: NodeCopy
 	const {i18n} = useLingui();
 	const copy = message === undefined ? undefined : nodeCopyOf(message.id, attachment.url);
 	if (copy === undefined) return null;
-	const status = swarmStatusOf(attachment.url);
+	const status = swarmStatusOf(attachment.url, attachment.filename);
 	const date = new Date(copy.nodeUntilMs).toLocaleDateString(getFormattingLocale(), {day: 'numeric', month: 'short'});
-	if (status?.gathering != null) {
-		return (
-			<p className={className} data-flx="kitsulan.node-copy-line">
-				{i18n._(GATHERING, {percent: Math.floor(status.gathering * 100)})}
-			</p>
-		);
-	}
 	const where =
-		status?.onNode === false
-			? i18n._(IN_SWARM)
-			: copy.pinned
-				? i18n._(NODE_PINNED)
-				: copy.nodeUntilMs > Date.now()
-					? i18n._(NODE_UNTIL, {date})
-					: i18n._(NODE_KEPT);
-	const count = status?.seeders ?? 0;
-	const seeding =
-		status?.onNode === false
-			? i18n._(count > 0 ? WITH : WAITING, {count})
-			: count > 0
-				? i18n._(ALSO_WITH, {count})
-				: null;
+		status?.gathering != null
+			? i18n._(GATHERING, {percent: Math.floor(status.gathering * 100)})
+			: status?.onNode === false
+				? i18n._(IN_SWARM)
+				: copy.pinned
+					? i18n._(NODE_PINNED)
+					: copy.nodeUntilMs > Date.now()
+						? i18n._(NODE_UNTIL, {date})
+						: i18n._(NODE_KEPT);
+	let seeding: string | null = null;
+	if (status?.torrentSeeders != null && status.torrentSeeders > 0) {
+		seeding = i18n._(SEEDERS, {count: status.torrentSeeders});
+	} else if (status?.torrentSeeders === 0 && status.seeders > 0) {
+		seeding = i18n._(OTHER_NAME);
+	} else if (status?.onNode === false && status.seeders === 0 && status.gathering == null) {
+		seeding = i18n._(WAITING);
+	}
 	return (
 		<p className={className} data-flx="kitsulan.node-copy-line">
 			{seeding === null ? where : `${where} · ${seeding}`}
