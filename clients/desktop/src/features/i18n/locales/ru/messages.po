@@ -39927,8 +39927,8 @@ msgstr "Картинки станут WebP, место съёмки и данн�
 
 #. Button and menu item of a large attachment: download its .torrent file to fetch it with a torrent client.
 #: src/kitsulan/files/TorrentButton.tsx
-msgid "Download as torrent"
-msgstr "Скачать торрентом"
+msgid "Server or torrent…"
+msgstr "Сервер или торрент…"
 
 #. Error toast when the .torrent file of an attachment could not be fetched.
 #: src/kitsulan/files/TorrentButton.tsx
@@ -41479,3 +41479,35 @@ msgstr "Отозвать все пропуска…"
 
 msgid "External torrents and magnet links can also contact the original trackers and web seeds. Those services may see your IP address even after your community pass is revoked."
 msgstr "Внешние торренты и magnet-ссылки могут обращаться к исходным трекерам и веб-сидам. Эти службы могут видеть ваш IP-адрес даже после отзыва пропуска сообщества."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "How do you want to download this file?"
+msgstr "Как скачать файл?"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Download via server"
+msgstr "Скачать через сервер"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "The server sees your IP address. Your device does not join the swarm or upload to peers. No torrent pass is issued."
+msgstr "Сервер видит ваш IP-адрес. Устройство не подключается к рою и не раздаёт файл. Пропуск для торрента не выдаётся."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Share via torrent"
+msgstr "Участвовать в раздаче"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Opening the file or link in a torrent client can start uploading. To stop sharing, stop the torrent in that client. Revoking the pass does not close existing connections."
+msgstr "Когда вы откроете файл или ссылку в торрент-клиенте, он может начать раздачу. Чтобы прекратить её, остановите торрент в этом клиенте. Отзыв пропуска не прерывает уже установленные соединения."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Hosting a Kitsunebi mirror?"
+msgstr "Хотите разместить зеркало Kitsunebi?"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "A host can mirror public releases with KITSUNEBI_FOLLOW. The source and downloaders see the mirror’s address. This does not mirror private attachments or use your personal pass."
+msgstr "Хостер может настроить зеркало публичных релизов через KITSUNEBI_FOLLOW. Источник и получатели файлов увидят адрес зеркала. Личный пропуск не нужен. Приватные вложения на зеркало не попадают."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Your session changed. Open the download again."
+msgstr "Сессия изменилась. Откройте окно загрузки заново."

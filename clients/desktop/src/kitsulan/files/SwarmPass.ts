@@ -29,8 +29,9 @@ export function largeFile(attachment: AttachmentLike): LargeFile | null {
 }
 
 /** Пропуск в рой для файла канала. */
-export async function swarmPass(file: LargeFile, downloadOnly = false): Promise<string> {
-	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
+export async function swarmPass(file: LargeFile, downloadOnly: boolean): Promise<string> {
+	const token = SessionManager.token;
+	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => token);
 	const pass = await api.message.getAttachmentSwarmPass({
 		channelId: file.channelId,
 		blake3: bytesOfHex(file.hex),
@@ -43,5 +44,5 @@ export async function swarmPass(file: LargeFile, downloadOnly = false): Promise<
 
 /** Пропуск в рой для адреса: только ключ узла. */
 export async function swarmAddressPass(file: LargeFile): Promise<string> {
-	return swarmExportKey(file.blobUrl, await swarmPass(file));
+	return swarmExportKey(file.blobUrl, await swarmPass(file, false));
 }

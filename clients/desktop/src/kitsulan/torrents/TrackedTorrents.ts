@@ -63,13 +63,14 @@ export const torrentsOf = (messageId: string): ReadonlyArray<TrackedTorrent> => 
 
 interface Pass {
 	readonly blobUrl: string;
-	/** Ключ узла (Р366); узел ключа не дал — паспорт ядра. */
+	/** Только короткий ключ узла (Р366). */
 	readonly pass: string;
 	readonly announceUrl: string;
 }
 
 export async function swarmPass(channelId: string, torrent: TrackedTorrent): Promise<Pass> {
-	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => SessionManager.token);
+	const token = SessionManager.token;
+	const api = createKitsulanApi(RuntimeConfig.apiEndpoint, () => token);
 	const swarm = torrent.v1 ?? torrent.v2?.slice(0, 40);
 	if (!swarm) throw new Error('Нет хеша раздачи');
 	const answer = await api.message.getAttachmentSwarmPass({

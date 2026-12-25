@@ -87,9 +87,10 @@ const TorrentRow = observer(
 			ToastCommands.error(i18n._(FAILED));
 		};
 
-		const download = () =>
+		const download = (current: () => boolean) =>
 			swarmPass(channelId, torrent)
 				.then((pass) => {
+					if (!current()) return;
 					const url = trackedTorrentUrl(pass, torrent);
 					if (url === null) return;
 					const link = document.createElement('a');
@@ -99,14 +100,16 @@ const TorrentRow = observer(
 				})
 				.catch(failed);
 
-		const open = () =>
+		const open = (current: () => boolean) =>
 			swarmPass(channelId, torrent)
-				.then((pass) => openExternalUrl(magnetWithTracker(pass, torrent, content)))
+				.then(async (pass) => {
+					if (current()) await openExternalUrl(magnetWithTracker(pass, torrent, content));
+				})
 				.catch(failed);
 
 		const share = shareMagnet(torrent);
 		const personal = () =>
-			confirmPersonalTorrent(i18n, torrent.attachment === null ? open : download, true);
+			confirmPersonalTorrent(i18n, torrent.attachment === null ? open : download);
 
 		return (
 			<div className={styles.row}>
