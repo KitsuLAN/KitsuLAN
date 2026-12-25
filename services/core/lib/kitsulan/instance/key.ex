@@ -88,6 +88,19 @@ defmodule Kitsulan.Instance.Key do
   @spec sign(iodata()) :: <<_::512>>
   def sign(message), do: :crypto.sign(:eddsa, :none, message, [key().ed_secret, :ed25519])
 
+  @doc "Раздельные псевдонимы для отзыва в пространстве и подсчёта копий файла."
+  def swarm_alias(kind, scope, user) when kind in [:namespace, :resource] do
+    secret = :crypto.mac(:hmac, :sha256, key().ed_secret, "kitsulan/swarm/v4")
+
+    :crypto.mac(
+      :hmac,
+      :sha256,
+      secret,
+      Jason.encode!([Atom.to_string(kind), scope, to_string(user)])
+    )
+    |> Base.url_encode64(padding: false)
+  end
+
   @doc "Открытый ключ ML-DSA-44, 1312 байт."
   @spec mldsa44_public_key() :: binary()
   def mldsa44_public_key, do: key().mldsa_public

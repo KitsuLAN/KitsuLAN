@@ -10,12 +10,26 @@ defmodule KitsulanWeb.Rpc.FakeKitsunebi do
 
   post "/v1/ns/:ns/swarm/revoke" do
     [token] = get_req_header(conn, "kitsunebi-passport")
-    %{"action" => "cas:revoke_swarm", "namespace" => ^ns, "epoch" => epoch} = verify!(token)
-    true = epoch > 0
+
+    verified = verify!(token)["verify"] == true
+
+    case verify!(token) do
+      %{"action" => "cas:revoke_swarm", "namespace" => ^ns, "epoch" => epoch} when epoch >= 0 ->
+        :ok
+
+      %{
+        "action" => "cas:swarm_state",
+        "namespace" => ^ns,
+        "serial" => serial,
+        "blocked" => blocked
+      } = state
+      when serial > 0 and is_boolean(blocked) ->
+        Agent.update(:fake_kitsunebi, &[state | &1])
+    end
 
     conn
     |> put_resp_content_type("application/json")
-    |> send_resp(200, Jason.encode!(%{revoked: true}))
+    |> send_resp(200, Jason.encode!(%{revoked: true, verified: verified}))
   end
 
   get "/catalog/search" do
@@ -538,6 +552,140 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
              call(conn, @messages, "SendMessage", text, token: ctx.owner)
   end
 
+  test "a grant follows readable publications across channels until explicitly revoked",
+       %{conn: conn} = ctx do
+    hex = String.duplicate("d", 64)
+    resource = "blake3:" <> hex
+    guild = "kitsulan.guild.v1.GuildService"
+
+    {:ok, %{channel: c}} =
+      call(
+        conn,
+        guild,
+        "CreateChannel",
+        %G.CreateChannelRequest{guild_id: ctx.guild_id, name: "second", kind: :CHANNEL_KIND_TEXT},
+        token: ctx.owner
+      )
+
+    {:ok, _} = send_with(conn, ctx, [hex])
+    {:ok, %{message: m}} = send_with(conn, ctx, [hex], "", channel_id: c.channel_id)
+
+    get = fn channel ->
+      {:ok, a} =
+        call(
+          conn,
+          @messages,
+          "GetAttachmentSwarmPass",
+          %M.GetAttachmentSwarmPassRequest{channel_id: channel, blake3: bin(hex)},
+          token: ctx.member
+        )
+
+      claims(a.passport)["serial"]
+    end
+
+    list = fn ->
+      {:ok, %{passes: passes}} =
+        call(
+          conn,
+          @messages,
+          "ListSwarmPasses",
+          %M.ListSwarmPassesRequest{guild_id: ctx.guild_id},
+          token: ctx.member
+        )
+
+      passes
+    end
+
+    change = fn overwrites ->
+      assert {:ok, _} =
+               call(
+                 conn,
+                 guild,
+                 "ReplacePermissionOverwrites",
+                 %G.ReplacePermissionOverwritesRequest{
+                   guild_id: ctx.guild_id,
+                   channel_id: ctx.channel_id,
+                   overwrites: overwrites
+                 },
+                 token: ctx.owner
+               )
+
+      Files.Swarm.drain()
+    end
+
+    deny = %G.PermissionOverwrite{
+      target: :OVERWRITE_TARGET_ROLE,
+      target_id: ctx.guild_id,
+      deny: Kitsulan.Guilds.Permissions.mask([:read_history])
+    }
+
+    assert get.(ctx.channel_id) == 1
+    assert get.(c.channel_id) == 1
+    assert [%{resource: ^resource, web_blocked: false}] = list.()
+    assert change.([deny]) == 0
+
+    assert {:ok, _} =
+             call(
+               conn,
+               @messages,
+               "DeleteMessages",
+               %M.DeleteMessagesRequest{channel_id: c.channel_id, message_ids: [m.message_id]},
+               token: ctx.owner
+             )
+
+    assert Files.Swarm.drain() == 1
+    assert [%{web_blocked: true}] = list.()
+    assert %{"blocked" => true, "serial" => 1} = List.last(calls())
+    assert change.([]) == 1
+    assert [%{web_blocked: false}] = list.()
+    assert change.([deny]) == 1
+    assert {:ok, _} = send_with(conn, ctx, [hex], "", channel_id: c.channel_id)
+    assert Files.Swarm.drain() == 1
+    assert %{"blocked" => false, "serial" => 1} = List.last(calls())
+    other = String.duplicate("c", 64)
+    assert {:ok, _} = send_with(conn, ctx, [other], "", channel_id: c.channel_id)
+
+    assert {:ok, _} =
+             call(
+               conn,
+               @messages,
+               "GetAttachmentSwarmPass",
+               %M.GetAttachmentSwarmPassRequest{channel_id: c.channel_id, blake3: bin(other)},
+               token: ctx.member
+             )
+
+    one = %M.RevokeSwarmPassRequest{guild_id: ctx.guild_id, resource: resource}
+    assert {:error, _, _, _} = call(conn, @messages, "RevokeSwarmPass", one, token: ctx.stranger)
+
+    assert {:ok, %{pending: false}} =
+             call(conn, @messages, "RevokeSwarmPass", one, token: ctx.member)
+
+    assert %{"serial" => 2} = List.last(calls())
+    assert change.([]) == 0
+    assert [%{resource: "blake3:" <> ^other}] = list.()
+    assert get.(c.channel_id) == 2
+  end
+
+  test "bulk departure queue and restore replay cross page boundaries" do
+    Repo.query!(
+      "INSERT INTO swarm_epochs(namespace,user_id,epoch) SELECT 'kitsulan:guild:123',n,1 FROM generate_series(1,101) n"
+    )
+
+    {micros, counts} = :timer.tc(fn -> for _ <- 1..11, do: Files.Swarm.drain() end)
+    assert counts == List.duplicate(10, 10) ++ [1]
+    {restore, verified} = :timer.tc(&Files.Swarm.restore!/0)
+    assert verified == 101
+    IO.inspect({micros, restore}, label: "K10.3.4 drain_us, replay_us")
+    original = Application.get_env(:kitsulan, :files_internal_url)
+
+    try do
+      Application.put_env(:kitsulan, :files_internal_url, "http://127.0.0.1:1")
+      assert_raise RuntimeError, fn -> Files.Swarm.restore!() end
+    after
+      Application.put_env(:kitsulan, :files_internal_url, original)
+    end
+  end
+
   test "scoped swarm grants, manual revocation and membership deletion", %{conn: conn} = ctx do
     hex = String.duplicate("c", 64)
     assert {:ok, _} = send_with(conn, ctx, [hex])
@@ -546,12 +694,31 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     {:ok, a} = get.(request, ctx.member)
 
     assert %{
-             "action" => "cas:swarm2",
+             "action" => "cas:swarm4",
              "resource" => "blake3:" <> ^hex,
              "epoch" => 0,
              "permanent" => true
            } = claims(a.passport)
 
+    %{"sub" => sub, "source" => source} = claims(a.passport)
+    assert byte_size(sub) == 43 and byte_size(source) == 43 and sub != source
+    scope = Map.take(claims(a.passport), ~w(action resource serial))
+    ns = claims(a.passport)["namespace"]
+    {:ok, first} = Files.swarm_pass(42, ns, scope, 0)
+    {:ok, other} = Files.swarm_pass(42, ns <> "2", scope, 0)
+
+    {:ok, second} =
+      Files.swarm_pass(
+        42,
+        ns,
+        Map.put(scope, "resource", "blake3:" <> String.duplicate("b", 64)),
+        0
+      )
+
+    refute claims(first.passport)["sub"] == claims(other.passport)["sub"]
+    assert claims(first.passport)["source"] == claims(other.passport)["source"]
+    assert claims(first.passport)["sub"] == claims(second.passport)["sub"]
+    refute claims(first.passport)["source"] == claims(second.passport)["source"]
     refute Map.has_key?(claims(a.passport), "exp")
     assert a.expires_at_ms == 0
     original = Application.fetch_env!(:kitsulan, :swarm_pass_days)
@@ -936,6 +1103,48 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
       )
 
     call(conn, @messages, "SendMessage", request, token: token)
+  end
+
+  test "closing a DM keeps its history, deleting the last post suspends the web seed",
+       %{conn: conn} = ctx do
+    dm = direct_channel(conn, ctx)
+    hex = String.duplicate("d", 64)
+    {:ok, %{message: m}} = send_with(conn, ctx, [hex], "", channel_id: dm)
+
+    assert {:ok, _} =
+             call(
+               conn,
+               @messages,
+               "GetAttachmentSwarmPass",
+               %M.GetAttachmentSwarmPassRequest{channel_id: dm, blake3: bin(hex)},
+               token: ctx.member
+             )
+
+    assert {:ok, _} =
+             call(
+               conn,
+               "kitsulan.direct.v1.DirectService",
+               "CloseDirectChannel",
+               %Kitsulan.Direct.V1.CloseDirectChannelRequest{channel_id: dm},
+               token: ctx.member
+             )
+
+    assert Files.Swarm.drain() == 0
+
+    assert {:ok, _} =
+             call(
+               conn,
+               @messages,
+               "DeleteMessages",
+               %M.DeleteMessagesRequest{channel_id: dm, message_ids: [m.message_id]},
+               token: ctx.owner
+             )
+
+    assert Files.Swarm.drain() == 1
+    assert %{"blocked" => true} = List.last(calls())
+    assert {:ok, _} = send_with(conn, ctx, [hex], "", channel_id: dm)
+    assert Files.Swarm.drain() == 1
+    assert %{"blocked" => false} = List.last(calls())
   end
 
   test "a DM participant revokes only their own passes", %{conn: conn} = ctx do

@@ -6,7 +6,7 @@ import SessionManager from '@app/features/platform/state/AuthSession';
 import {ownKitsunebiFile} from '@app/kitsulan/files/AttachmentUrls';
 import {currentLargeAttachmentBytes} from '@app/kitsulan/instance/InstanceFiles';
 import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
-import {addressPass} from '@kitsulan/files/src/NodeKey';
+import {swarmExportKey} from '@kitsulan/files/src/NodeKey';
 
 export interface AttachmentLike {
 	readonly url: string | null;
@@ -41,7 +41,7 @@ export async function swarmPass(file: LargeFile, downloadOnly = false): Promise<
 	return pass.passport;
 }
 
-/** Пропуск в рой для адреса: ключ узла, а узел ключа не дал — паспорт. */
+/** Пропуск в рой для адреса: только ключ узла. */
 export async function swarmAddressPass(file: LargeFile): Promise<string> {
-	return addressPass(file.blobUrl, await swarmPass(file));
+	return swarmExportKey(file.blobUrl, await swarmPass(file));
 }

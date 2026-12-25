@@ -67,6 +67,8 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   rpc "GetAttachmentTicket", V1.GetAttachmentTicketRequest, V1.GetAttachmentTicketResponse
 
+  rpc "ListSwarmPasses", V1.ListSwarmPassesRequest, V1.ListSwarmPassesResponse
+  rpc "RevokeSwarmPass", V1.RevokeSwarmPassRequest, V1.RevokeSwarmPassResponse
   rpc "RevokeSwarmPasses", V1.RevokeSwarmPassesRequest, V1.RevokeSwarmPassesResponse
 
   rpc "GetAttachmentSwarmPass",
@@ -219,6 +221,16 @@ defmodule KitsulanWeb.Rpc.MessageService do
          expires_at_ms: ticket.expires_at * 1000
        }}
     end
+  end
+
+  def list_swarm_passes(r, ctx) do
+    with {:ok, passes, next} <- Files.Swarm.list(ctx.user.id, r),
+         do: {:ok, %V1.ListSwarmPassesResponse{passes: passes, next_resource: next}}
+  end
+
+  def revoke_swarm_pass(r, ctx) do
+    with {:ok, pending} <- Files.Swarm.revoke_one(ctx.user.id, r),
+         do: {:ok, %V1.RevokeSwarmPassResponse{pending: pending}}
   end
 
   def revoke_swarm_passes(r, ctx) do

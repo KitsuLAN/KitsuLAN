@@ -39950,15 +39950,13 @@ msgstr "In the swarm"
 msgid "Gathering from the swarm: {percent} %"
 msgstr "Gathering from the swarm: {percent} %"
 
-#. Under a large attachment the instance (server) still keeps: how many people seed it in the torrent swarm too.
 #: src/kitsulan/files/NodeCopyLine.tsx
-msgid "also with {count, plural, one {# person} other {# people}}"
-msgstr "also with {count, plural, one {# person} other {# people}}"
+msgid "Torrent seeders: {count}"
+msgstr "Torrent seeders: {count}"
 
-#. Under a large attachment the instance (server) let go: how many people seed it in the torrent swarm.
 #: src/kitsulan/files/NodeCopyLine.tsx
-msgid "with {count, plural, one {# person} other {# people}}"
-msgstr "with {count, plural, one {# person} other {# people}}"
+msgid "No seeders for this torrent. The file is seeded under another name."
+msgstr "No seeders for this torrent. The file is seeded under another name."
 
 #. Under a large attachment the instance (server) let go: nobody seeds it now; it downloads once someone does.
 #: src/kitsulan/files/NodeCopyLine.tsx
@@ -41293,3 +41291,36 @@ msgstr "Torrent passes revoked."
 #: src/kitsulan/torrents/RevokePasses.tsx
 msgid "Could not revoke torrent passes."
 msgstr "Could not revoke torrent passes."
+
+msgid "Revoke this torrent pass?"
+msgstr "Revoke this torrent pass?"
+
+msgid "Tracker only"
+msgstr "Tracker only"
+
+msgid "Tracker and web seed"
+msgstr "Tracker and web seed"
+
+msgid "Waiting for the storage node"
+msgstr "Waiting for the storage node"
+
+msgid "Show more passes"
+msgstr "Show more passes"
+
+msgid "No active torrent passes."
+msgstr "No active torrent passes."
+
+msgid "Loading torrent passes…"
+msgstr "Loading torrent passes…"
+
+msgid "Could not load torrent passes."
+msgstr "Could not load torrent passes."
+
+msgid "Choose a content hash to revoke its pass across this conversation or community. Existing peer connections will remain active."
+msgstr "Choose a content hash to revoke its pass across this conversation or community. Existing peer connections will remain active."
+
+msgid "Revoke all torrent passes…"
+msgstr "Revoke all torrent passes…"
+
+msgid "External torrents and magnet links can also contact the original trackers and web seeds. Those services may see your IP address even after your community pass is revoked."
+msgstr "External torrents and magnet links can also contact the original trackers and web seeds. Those services may see your IP address even after your community pass is revoked."

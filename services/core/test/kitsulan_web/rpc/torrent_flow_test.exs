@@ -271,10 +271,16 @@ defmodule KitsulanWeb.Rpc.TorrentFlowTest do
                conn,
                @messages,
                "GetAttachmentSwarmPass",
-               %{file_request | swarm: link.info_hash}, token: ctx.member)
+               %{file_request | swarm: link.info_hash},
+               token: ctx.member
+             )
 
     assert pass.announce_url ==
-             String.replace_suffix(pass.blob_url, "/blob", "") <>
+             String.replace(
+               String.replace_suffix(pass.blob_url, "/blob", ""),
+               "/v1/ns/",
+               "/announce/v1/ns/"
+             ) <>
                "/swarm/#{pass.passport}/announce"
   end
 

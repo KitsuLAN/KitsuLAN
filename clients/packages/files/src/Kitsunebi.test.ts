@@ -11,7 +11,7 @@ import {
 	passExpiresAtMs,
 	passportExpiresAtMs,
 } from './KitsunebiUrl';
-import {addressPass, exchangeNodeKey, isNodeKey, nodeKeyExpiresAtMs} from './NodeKey';
+import {addressPass, exchangeNodeKey, isNodeKey, nodeKeyExpiresAtMs, swarmExportKey} from './NodeKey';
 
 const FILES = 'https://files.example:8443/kitsunebi/';
 const HEX = 'ab'.repeat(32);
@@ -114,6 +114,7 @@ describe('node key exchange', () => {
 		const {calls, fetchImpl} = node(() => Response.json({key, expires_at: 1_800_000_000}));
 		expect(await exchangeNodeKey(BLOB, PASSPORT, fetchImpl)).toEqual({key, expiresAtMs: 1_800_000_000_000});
 		expect(calls).toHaveLength(1);
+		expect(await swarmExportKey(BLOB, PASSPORT, fetchImpl)).toBe(key);
 		expect(calls[0].url).toBe('https://files.example:8443/kitsunebi/v1/ns/kitsulan:guild:7/key');
 		expect(calls[0].init?.method).toBe('POST');
 		expect(calls[0].init?.headers).toEqual({'Kitsunebi-Passport': PASSPORT});
@@ -134,6 +135,7 @@ describe('node key exchange', () => {
 			const {fetchImpl} = node(answer);
 			expect(await exchangeNodeKey(BLOB, PASSPORT, fetchImpl)).toBeNull();
 			expect(await addressPass(BLOB, PASSPORT, fetchImpl)).toBe(PASSPORT);
+			await expect(swarmExportKey(BLOB, PASSPORT, fetchImpl)).rejects.toThrow();
 		}
 		const {calls, fetchImpl} = node(() => Response.json({key: nodeKey(1)}));
 		expect(await exchangeNodeKey(`${FILES}v1/ns/kitsulan:guild:7`, PASSPORT, fetchImpl)).toBeNull();

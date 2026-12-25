@@ -39960,15 +39960,13 @@ msgstr "В рое"
 msgid "Gathering from the swarm: {percent} %"
 msgstr "Собирается из роя: {percent} %"
 
-#. Under a large attachment the instance (server) still keeps: how many people seed it in the torrent swarm too.
 #: src/kitsulan/files/NodeCopyLine.tsx
-msgid "also with {count, plural, one {# person} other {# people}}"
-msgstr "и ещё у {count, plural, one {# человека} few {# человек} many {# человек} other {# человека}}"
+msgid "Torrent seeders: {count}"
+msgstr "Раздают этот торрент: {count}"
 
-#. Under a large attachment the instance (server) let go: how many people seed it in the torrent swarm.
 #: src/kitsulan/files/NodeCopyLine.tsx
-msgid "with {count, plural, one {# person} other {# people}}"
-msgstr "есть у {count, plural, one {# человека} few {# человек} many {# человек} other {# человека}}"
+msgid "No seeders for this torrent. The file is seeded under another name."
+msgstr "Этот торрент никто не раздаёт. Файл раздают под другим именем."
 
 #. Under a large attachment the instance (server) let go: nobody seeds it now; it downloads once someone does.
 #: src/kitsulan/files/NodeCopyLine.tsx
@@ -41448,3 +41446,36 @@ msgstr "Пропуска в рой отозваны."
 #: src/kitsulan/torrents/RevokePasses.tsx
 msgid "Could not revoke torrent passes."
 msgstr "Не удалось отозвать пропуска в рой."
+
+msgid "Revoke this torrent pass?"
+msgstr "Отозвать этот пропуск?"
+
+msgid "Tracker only"
+msgstr "Только трекер"
+
+msgid "Tracker and web seed"
+msgstr "Трекер и веб-сид"
+
+msgid "Waiting for the storage node"
+msgstr "Ожидается ответ узла хранения"
+
+msgid "Show more passes"
+msgstr "Показать ещё пропуска"
+
+msgid "No active torrent passes."
+msgstr "Активных пропусков нет."
+
+msgid "Loading torrent passes…"
+msgstr "Загружаем пропуска…"
+
+msgid "Could not load torrent passes."
+msgstr "Не удалось загрузить пропуска."
+
+msgid "Choose a content hash to revoke its pass across this conversation or community. Existing peer connections will remain active."
+msgstr "Выберите хеш содержимого для отзыва пропуска во всём сообществе или диалоге. Текущие соединения с пирами сохранятся."
+
+msgid "Revoke all torrent passes…"
+msgstr "Отозвать все пропуска…"
+
+msgid "External torrents and magnet links can also contact the original trackers and web seeds. Those services may see your IP address even after your community pass is revoked."
+msgstr "Внешние торренты и magnet-ссылки могут обращаться к исходным трекерам и веб-сидам. Эти службы могут видеть ваш IP-адрес даже после отзыва пропуска сообщества."

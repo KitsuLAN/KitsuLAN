@@ -1139,6 +1139,59 @@ defmodule Kitsulan.Message.V1.GetAttachmentTicketRequest do
   field :channel_id, 1, type: :fixed64, json_name: "channelId"
 end
 
+defmodule Kitsulan.Message.V1.ListSwarmPassesRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ListSwarmPassesRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :after_resource, 3, type: :string, json_name: "afterResource"
+end
+
+defmodule Kitsulan.Message.V1.ListSwarmPassesResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.ListSwarmPassesResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :passes, 1, repeated: true, type: Kitsulan.Message.V1.SwarmPass
+  field :next_resource, 2, type: :string, json_name: "nextResource"
+end
+
+defmodule Kitsulan.Message.V1.SwarmPass do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.SwarmPass",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :resource, 1, type: :string
+  field :web_blocked, 2, type: :bool, json_name: "webBlocked"
+  field :pending, 3, type: :bool
+  field :expires_at_ms, 4, type: :int64, json_name: "expiresAtMs"
+end
+
+defmodule Kitsulan.Message.V1.RevokeSwarmPassRequest do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.RevokeSwarmPassRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :guild_id, 1, type: :fixed64, json_name: "guildId"
+  field :channel_id, 2, type: :fixed64, json_name: "channelId"
+  field :resource, 3, type: :string
+end
+
+defmodule Kitsulan.Message.V1.RevokeSwarmPassResponse do
+  use Protobuf,
+    full_name: "kitsulan.message.v1.RevokeSwarmPassResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :pending, 1, type: :bool
+end
+
 defmodule Kitsulan.Message.V1.RevokeSwarmPassesRequest do
   use Protobuf,
     full_name: "kitsulan.message.v1.RevokeSwarmPassesRequest",

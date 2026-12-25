@@ -9,7 +9,7 @@ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
 import SessionManager from '@app/features/platform/state/AuthSession';
 import {createKitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {passParam} from '@kitsulan/files/src/KitsunebiUrl';
-import {exchangeNodeKey} from '@kitsulan/files/src/NodeKey';
+import {swarmExportKey} from '@kitsulan/files/src/NodeKey';
 import type {Attachment, TrackedTorrent as WireTorrent} from '@kitsulan/proto/kitsulan/message/v1/message_pb';
 import {observable, runInAction} from 'mobx';
 
@@ -77,14 +77,13 @@ export async function swarmPass(channelId: string, torrent: TrackedTorrent): Pro
 		swarm: bytesOfHex(swarm),
 		blake3: torrent.attachment ? bytesOfHex(torrent.attachment) : new Uint8Array(),
 	});
-	// Трекер с ключом в пути — `{узел}/v1/ns/{неймспейс}/swarm/{ключ}/announce`; без ключа — адрес ядра.
-	const key = await exchangeNodeKey(answer.blobUrl, answer.passport);
-	const namespaceUrl = answer.blobUrl.replace(/\/blob$/u, '');
-	return {
-		blobUrl: answer.blobUrl,
-		pass: key?.key ?? answer.passport,
-		announceUrl: key === null ? answer.announceUrl : `${namespaceUrl}/swarm/${key.key}/announce`,
-	};
+	// Сохраняем путь трекера от ядра, включая локальный префикс /announce.
+	const key = await swarmExportKey(answer.blobUrl, answer.passport);
+	const suffix = `/swarm/${answer.passport}/announce`;
+	if (!answer.announceUrl.endsWith(suffix)) throw new Error('Некорректный адрес трекера');
+	const announceUrl = `${answer.announceUrl.slice(0, -suffix.length)}/swarm/${key}/announce`;
+	if (announceUrl.includes(answer.passport)) throw new Error('Паспорт в адресе трекера');
+	return {blobUrl: answer.blobUrl, pass: key, announceUrl};
 }
 
 /** `.torrent`-вложение с трекером сообщества первым: узел отдаёт его файлом. */

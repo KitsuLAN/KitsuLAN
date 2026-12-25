@@ -20,7 +20,10 @@ export interface NodeCopy {
 
 export interface SwarmStatus {
 	readonly onNode: boolean;
+	/** Раздающие содержимое в сообществе, включая другие имена. */
 	readonly seeders: number;
+	/** Только этот .torrent. Старые узлы не возвращают разбивку по именам. */
+	readonly torrentSeeders: number | null;
 	readonly leechers: number;
 	/** Сервер собирает файл из роя (Ш6д): доля собранного, 0…1; не собирает — null. */
 	readonly gathering: number | null;
@@ -53,10 +56,10 @@ export const mayBeOffNode = (copy: NodeCopy, now = Date.now()): boolean =>
 	!copy.pinned && copy.nodeUntilMs > 0 && copy.nodeUntilMs <= now;
 
 /** Состояние роя файла по адресу вложения; спрашивает узел, если ответ старше минуты. */
-export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
+export function swarmStatusOf(url: string | null, filename: string): SwarmStatus | undefined {
 	const file = url === null ? null : ownKitsunebiFile(url);
 	if (file?.channelId == null) return undefined;
-	const statusKey = `${file.blobUrl}/${file.hex}`;
+	const statusKey = `${file.blobUrl}/${file.hex}#${filename}`;
 	const at = fetchedAt.get(statusKey) ?? 0;
 	const ttl = statuses.get(statusKey)?.gathering != null ? GATHERING_TTL_MS : STATUS_TTL_MS;
 	if (Date.now() - at > ttl) {
@@ -66,13 +69,14 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 			.getAttachmentSwarmPass({channelId: file.channelId, blake3: bytesOfHex(file.hex), downloadOnly: true})
 			.then(async (pass) => {
 				const response = await fetch(`${pass.blobUrl}/${file.hex}/swarm`, {
-					headers: {'Kitsunebi-Passport': pass.passport},
+					headers: {'Kitsunebi-Passport': pass.passport, 'Kitsunebi-Torrent-Name': encodeURIComponent(filename)},
 					credentials: 'omit',
 				});
 				if (!response.ok) return;
 				const body = (await response.json()) as {
 					on_node: boolean;
 					seeders: number;
+					torrent?: {seeders: number};
 					leechers: number;
 					recall?: {progress: number} | null;
 				};
@@ -80,6 +84,7 @@ export function swarmStatusOf(url: string | null): SwarmStatus | undefined {
 					statuses.set(statusKey, {
 						onNode: body.on_node,
 						seeders: body.seeders,
+						torrentSeeders: body.torrent?.seeders ?? null,
 						leechers: body.leechers,
 						// Сбор без единого пира и куска — это ещё ожидание раздающих, а не сбор.
 						gathering:
@@ -107,5 +112,8 @@ export async function pinToNode(channelId: string, messageId: string, url: strin
 		pinned,
 	});
 	// Копия могла вернуться или уйти — спросить узел снова.
-	fetchedAt.delete(`${file.blobUrl}/${file.hex}`);
+	const prefix = `${file.blobUrl}/${file.hex}#`;
+	for (const entry of fetchedAt.keys()) {
+		if (entry.startsWith(prefix)) fetchedAt.delete(entry);
+	}
 }

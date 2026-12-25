@@ -551,6 +551,8 @@ service MessageService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // Только один файл или внешний рой из доступного канала. Общие пропуска отклоняются.
+  rpc ListSwarmPasses(ListSwarmPassesRequest) returns (ListSwarmPassesResponse) {}
+  rpc RevokeSwarmPass(RevokeSwarmPassRequest) returns (RevokeSwarmPassResponse) {}
   rpc RevokeSwarmPasses(RevokeSwarmPassesRequest) returns (RevokeSwarmPassesResponse) {}
   rpc GetAttachmentSwarmPass(GetAttachmentSwarmPassRequest) returns (GetAttachmentSwarmPassResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -1058,6 +1060,34 @@ message RequestAttachmentUploadResponse {
 
 message GetAttachmentTicketRequest {
   fixed64 channel_id = 1;
+}
+
+message ListSwarmPassesRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  string after_resource = 3;
+}
+
+message ListSwarmPassesResponse {
+  repeated SwarmPass passes = 1;
+  string next_resource = 2;
+}
+
+message SwarmPass {
+  string resource = 1;
+  bool web_blocked = 2;
+  bool pending = 3;
+  int64 expires_at_ms = 4;
+}
+
+message RevokeSwarmPassRequest {
+  fixed64 guild_id = 1;
+  fixed64 channel_id = 2;
+  string resource = 3;
+}
+
+message RevokeSwarmPassResponse {
+  bool pending = 1;
 }
 
 message RevokeSwarmPassesRequest {
