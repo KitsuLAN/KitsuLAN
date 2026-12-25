@@ -39917,8 +39917,8 @@ msgstr "Pictures become WebP; location and camera data are removed"
 
 #. Button and menu item of a large attachment: download its .torrent file to fetch it with a torrent client.
 #: src/kitsulan/files/TorrentButton.tsx
-msgid "Download as torrent"
-msgstr "Download as torrent"
+msgid "Server or torrent…"
+msgstr "Server or torrent…"
 
 #. Error toast when the .torrent file of an attachment could not be fetched.
 #: src/kitsulan/files/TorrentButton.tsx
@@ -41324,3 +41324,35 @@ msgstr "Revoke all torrent passes…"
 
 msgid "External torrents and magnet links can also contact the original trackers and web seeds. Those services may see your IP address even after your community pass is revoked."
 msgstr "External torrents and magnet links can also contact the original trackers and web seeds. Those services may see your IP address even after your community pass is revoked."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "How do you want to download this file?"
+msgstr "How do you want to download this file?"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Download via server"
+msgstr "Download via server"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "The server sees your IP address. Your device does not join the swarm or upload to peers. No torrent pass is issued."
+msgstr "The server sees your IP address. Your device does not join the swarm or upload to peers. No torrent pass is issued."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Share via torrent"
+msgstr "Share via torrent"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Opening the file or link in a torrent client can start uploading. To stop sharing, stop the torrent in that client. Revoking the pass does not close existing connections."
+msgstr "Opening the file or link in a torrent client can start uploading. To stop sharing, stop the torrent in that client. Revoking the pass does not close existing connections."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Hosting a Kitsunebi mirror?"
+msgstr "Hosting a Kitsunebi mirror?"
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "A host can mirror public releases with KITSUNEBI_FOLLOW. The source and downloaders see the mirror’s address. This does not mirror private attachments or use your personal pass."
+msgstr "A host can mirror public releases with KITSUNEBI_FOLLOW. The source and downloaders see the mirror’s address. This does not mirror private attachments or use your personal pass."
+
+#: src/kitsulan/torrents/PersonalTorrent.tsx
+msgid "Your session changed. Open the download again."
+msgstr "Your session changed. Open the download again."

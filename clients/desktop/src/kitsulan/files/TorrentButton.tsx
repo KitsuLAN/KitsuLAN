@@ -10,24 +10,29 @@ import {useLingui} from '@lingui/react/macro';
 import {MagnetIcon} from '@phosphor-icons/react';
 import {observer} from 'mobx-react-lite';
 
-export const DOWNLOAD_TORRENT = msg`Download as torrent`;
+export const DOWNLOAD_TORRENT = msg`Server or torrent…`;
 export const TORRENT_FAILED = msg`Could not get the torrent of this file`;
 
 interface TorrentButtonProps {
 	readonly attachment: {readonly url: string | null; readonly size: number; readonly filename: string};
+	readonly onServer: () => Promise<void>;
 	readonly className: string;
 	readonly iconSize: number | string;
 }
 
-export const TorrentButton = observer(({attachment, className, iconSize}: TorrentButtonProps) => {
+export const TorrentButton = observer(({attachment, onServer, className, iconSize}: TorrentButtonProps) => {
 	const {i18n} = useLingui();
 	if (!hasTorrent(attachment)) return null;
 	const download = (event: React.MouseEvent) => {
+		event.preventDefault();
 		event.stopPropagation();
-		confirmPersonalTorrent(i18n, () =>
-			downloadTorrent(attachment).catch(() => {
-				ToastCommands.error(i18n._(TORRENT_FAILED));
-			}),
+		confirmPersonalTorrent(
+			i18n,
+			(current) =>
+				downloadTorrent(attachment, current).catch(() => {
+					ToastCommands.error(i18n._(TORRENT_FAILED));
+				}),
+			onServer,
 		);
 	};
 	return (

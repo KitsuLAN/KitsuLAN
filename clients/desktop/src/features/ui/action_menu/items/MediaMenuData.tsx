@@ -621,7 +621,7 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 		await copyMediaToClipboard({i18n, originalSrc, proxyURL, type, defaultName});
 		onClose();
 	}, [originalSrc, proxyURL, type, onClose, i18n, defaultName]);
-	const handleDownloadMedia = useCallback(() => {
+	const downloadViaServer = useCallback(() => {
 		if (!originalSrc) {
 			showMediaErrorModal(
 				i18n,
@@ -629,7 +629,6 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 				'ui.media-menu-data.download-media-expired-error-modal',
 				true,
 			);
-			onClose();
 			return;
 		}
 		const mediaType: 'image' | 'gif' | 'video' | 'audio' | 'file' = (() => {
@@ -644,14 +643,16 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 			? (snapshotAttachments ?? message.attachments).find((att) => att.id === attachmentId)
 			: undefined;
 		if (attachment !== undefined && downloadLarge(attachment, i18n)) {
-			onClose();
 			return;
 		}
 		const baseProxyURL = proxyURL ? stripMediaProxyParams(proxyURL) : null;
 		const urlToSave = baseProxyURL || originalSrc;
 		createDownloadHandler(urlToSave, mediaType)();
+	}, [originalSrc, proxyURL, type, i18n, attachmentId, snapshotAttachments, message]);
+	const handleDownloadMedia = useCallback(() => {
+		downloadViaServer();
 		onClose();
-	}, [originalSrc, proxyURL, type, onClose, i18n, attachmentId, snapshotAttachments, message]);
+	}, [downloadViaServer, onClose]);
 	const handleCopyLink = useCallback(async () => {
 		await copyMediaLinkToClipboard({i18n, originalSrc});
 		onClose();
@@ -710,12 +711,15 @@ export function useMediaMenuData(props: MediaMenuDataProps, options: MediaMenuDa
 	const handleDownloadTorrent = useCallback(() => {
 		if (torrentAttachment === undefined) return;
 		onClose();
-		confirmPersonalTorrent(i18n, () =>
-			downloadTorrent(torrentAttachment).catch(() => {
-				ToastCommands.error(i18n._(TORRENT_FAILED));
-			}),
+		confirmPersonalTorrent(
+			i18n,
+			(current) =>
+				downloadTorrent(torrentAttachment, current).catch(() => {
+					ToastCommands.error(i18n._(TORRENT_FAILED));
+				}),
+			downloadViaServer,
 		);
-	}, [torrentAttachment, onClose, i18n]);
+	}, [torrentAttachment, onClose, i18n, downloadViaServer]);
 	// KitsuLAN: администратор инстанса закрепляет большое вложение на узле (Ш6г, Р229).
 	const nodeCopy =
 		torrentAttachment !== undefined && HomeStore.isAdmin ? nodeCopyOf(message.id, torrentAttachment.url) : undefined;

@@ -194,8 +194,7 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 			minWidth: `min(${remFromPx(ATTACHMENT_CARD_WIDTH)}, 100%)`,
 		};
 	}
-	const handleDownload = async (e: React.MouseEvent) => {
-		e.preventDefault();
+	const downloadViaServer = async () => {
 		const downloadUrl = attachment.proxy_url ?? attachment.url;
 		if (!downloadUrl || isExpired) return;
 		// KitsuLAN: большой файл узла качает загрузчик — с проверкой и продолжением после обрыва (Р304).
@@ -323,13 +322,17 @@ export const AttachmentFile = observer(({attachment, message, isPreview, spoiler
 							)}
 							{/* KitsuLAN: у большого файла — ещё и торрент (Ш6б). */}
 							<TorrentButton
+								onServer={downloadViaServer}
 								attachment={attachment}
 								className={attachmentFileStyles.downloadButton}
 								iconSize={remFromPx(20)}
 							/>
 						<button
 							type="button"
-							onClick={handleDownload}
+							onClick={(event) => {
+								event.preventDefault();
+								void downloadViaServer();
+							}}
 							className={attachmentFileStyles.downloadButton}
 							aria-label={i18n._(DOWNLOAD_DESCRIPTOR)}
 							disabled={!attachment.url}

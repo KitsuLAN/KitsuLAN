@@ -11,11 +11,12 @@ import {passParam} from '@kitsulan/files/src/KitsunebiUrl';
 export const hasTorrent = (attachment: AttachmentLike): boolean => largeFile(attachment) !== null;
 
 /** Скачать `.torrent` вложения: узел отдаёт его файлом (`Content-Disposition: attachment`). */
-export async function downloadTorrent(attachment: AttachmentLike): Promise<void> {
+export async function downloadTorrent(attachment: AttachmentLike, current: () => boolean): Promise<void> {
 	const file = largeFile(attachment);
 	if (file === null) throw new Error('у вложения нет торрента');
 	const url = new URL(`${file.blobUrl}/${file.hex}/torrent`);
 	const pass = await swarmAddressPass(file);
+	if (!current()) return;
 	url.searchParams.set(passParam(pass), pass);
 	url.searchParams.set('name', attachment.filename);
 	const link = document.createElement('a');
