@@ -28,6 +28,52 @@ def docker(*args, env=None, fail=None):
     return p.stdout.strip()
 
 
+def issue_passes(core, req, digest):
+    """Exercise both revocation boundaries against a live web seed."""
+    assert re.fullmatch("[a-f0-9]{64}", digest)
+    expr = """
+    alias Kitsulan.Files
+    ns = "demo"
+    resource = "blake3:DIGEST"
+    now = System.system_time(:second)
+    base = %{"namespace" => ns, "iat" => now, "exp" => now + 600,
+             "sub" => Files.swarm_subject(ns, 1)}
+    sign = fn fields -> Files.sign(Map.merge(base, fields)) end
+    grant = fn epoch, serial ->
+      sign.(%{"epoch" => epoch, "serial" => serial, "resource" => resource,
+              "action" => "cas:swarm4",
+              "source" => Kitsulan.Instance.Key.swarm_alias(:resource, resource, 1)})
+    end
+    IO.puts(Jason.encode!([grant.(0, 1), grant.(1, 1), grant.(1, 2),
+      sign.(%{"action" => "cas:revoke_swarm", "epoch" => 1}),
+      sign.(%{"action" => "cas:swarm_state", "epoch" => 1, "serial" => 2,
+              "resource" => resource, "seq" => 2, "blocked" => false})]))
+    """.replace("DIGEST", digest)
+    tokens = json.loads(docker("exec", core, "kitsulan", "rpc", expr).splitlines()[-1])
+    keys = []
+    for i, token in enumerate(tokens[:3]):
+        key = json.loads(req({"jwt": token}, "jwt", "/v1/ns/demo/key", "POST"))["key"]
+        check_seed(req, digest, key, 200)
+        keys.append(key)
+        if i < 2:
+            req({"jwt": tokens[3+i]}, "jwt", "/v1/ns/demo/swarm/revoke", "POST")
+    return keys
+
+
+def check_seed(req, digest, key, expected):
+    try:
+        body = req({"none": ""}, "none", f"/v1/ns/demo/swarm/{key}/blob/{digest}", expected=expected)
+    except AssertionError:
+        raise RuntimeError(f"Unexpected web seed response, expected {expected}") from None
+    if expected == 200:
+        assert body == b"KitsuLAN"
+
+
+def check_passes(req, digest, keys):
+    for key, expected in zip(keys, (403, 403, 200), strict=True):
+        check_seed(req, digest, key, expected)
+
+
 def drill(stack, root, trial):
     name = "drill-" + secrets.token_hex(6)
     network = docker("network", "create", name)
@@ -129,7 +175,7 @@ api_bind_addr = "0.0.0.0:3900"
             IO.puts(Jason.encode!(%{issuer: Kitsulan.Files.issuer(),
               upload: Kitsulan.Files.sign(Map.merge(fields,%{"action"=>"cas:upload","max_bytes"=>1000})),
               read: Kitsulan.Files.sign(Map.merge(fields,%{"action"=>"cas:download","resource"=>"*"}))}))"""
-            return json.loads(docker("exec", core, "/app/bin/kitsulan", "rpc", expr).splitlines()[-1])
+            return core, json.loads(docker("exec", core, "/app/bin/kitsulan", "rpc", expr).splitlines()[-1])
 
         for _ in range(80):
             try:
@@ -144,7 +190,7 @@ api_bind_addr = "0.0.0.0:3900"
     restored.mkdir()
     source, boot = database("source", live)
     source("chown", "65534:65534", "/core")
-    original = boot()
+    original_core, original = boot()
     (root / "issuer").write_text(original["issuer"])
     source("psql", "-v", "ON_ERROR_STOP=1", "-c",
            "INSERT INTO users(id,username,inserted_at,updated_at) VALUES (1,'alpha',now(),now()),(2,'beta',now(),now())")
@@ -153,6 +199,8 @@ api_bind_addr = "0.0.0.0:3900"
     trial.ENV["TRIAL_BUCKET"] = "source"
     with trial.node(live) as (_, req, users):
         attachment = trial.upload(req, {"cas:upload": original["upload"]}, b"KitsuLAN")
+        passes = issue_passes(original_core, req, attachment)
+        check_passes(req, attachment, passes)
         data = os.urandom(1200000)
         private = []
         for u, payload in zip(users, [os.urandom(800000), b"B only"]):
@@ -184,11 +232,13 @@ api_bind_addr = "0.0.0.0:3900"
     assert target("stat", "-c", "%a", "/kitsunebi/node_key") == "600"
     assert not (restored / "cache").exists()
     assert target("psql", "-XAtc", "SELECT count(*) FROM schema_migrations") == migrations
-    recovered = reboot()
+    _, recovered = reboot()
     assert recovered["issuer"] == original["issuer"]
     trial.ENV["TRIAL_BUCKET"] = "replacement"
     with trial.node(restored, [u["issuer"] for u in users]) as (_, req, _):
         assert req(recovered, "read", trial.BLOB + "/" + attachment) == b"KitsuLAN"
+        check_passes(req, attachment, passes)
+        print("OK: v4 web seed preserved, epoch and serial revocations enforced", flush=True)
         assert [trial.usage(req, u, "traffic") for u in users] == totals
         trial.check(req, users, shared, private)
         req(users[0], "cas:upload", trial.BLOB, "PUT", b"over", 507)
