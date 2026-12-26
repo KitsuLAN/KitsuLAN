@@ -924,6 +924,63 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     assert Files.Swarm.drain() == 0
   end
 
+  test "групповые ЛС выдают билет только на доступный файл и отзывают раздачу", ctx do
+    id = Kitsulan.Snowflake.next_id()
+    Kitsulan.Messages.Stream.insert!(id, :direct)
+    Repo.insert_all("direct_groups", [%{id: id, owner_id: ctx.owner_id}])
+
+    Repo.insert_all("direct_group_members", [
+      %{channel_id: id, user_id: ctx.owner_id, history_floor: 0}
+    ])
+
+    old = String.duplicate("c", 64)
+    new = String.duplicate("d", 64)
+    {:ok, %{message: before_join}} = send_with(ctx.conn, ctx, [old], "", channel_id: id)
+
+    Repo.insert_all("direct_group_members", [
+      %{channel_id: id, user_id: ctx.member_id, history_floor: before_join.message_id + 1}
+    ])
+
+    {:ok, _} = send_with(ctx.conn, ctx, [new], "", channel_id: id)
+
+    ticket = fn hex ->
+      call(
+        ctx.conn,
+        @messages,
+        "GetAttachmentTicket",
+        %M.GetAttachmentTicketRequest{channel_id: id, blake3: bin(hex)},
+        token: ctx.member
+      )
+    end
+
+    swarm = fn hex ->
+      call(
+        ctx.conn,
+        @messages,
+        "GetAttachmentSwarmPass",
+        %M.GetAttachmentSwarmPassRequest{channel_id: id, blake3: bin(hex)},
+        token: ctx.member
+      )
+    end
+
+    assert {:error, "not_found", _, _} = ticket.(old)
+    assert {:error, "not_found", _, _} = swarm.(old)
+    assert {:ok, %{passport: pass}} = ticket.(new)
+    assert claims(pass)["resource"] == "blake3:" <> new
+    assert {:ok, _} = swarm.(new)
+
+    assert {:ok, _} =
+             Kitsulan.Direct.Groups.change(ctx.owner_id, id, {:remove_user, ctx.member_id})
+
+    assert {:error, "not_found", _, _} = ticket.(new)
+
+    assert [[1, true]] =
+             Repo.query!(
+               "SELECT epoch,pending FROM swarm_epochs WHERE namespace=$1 AND user_id=$2",
+               [Files.namespace(0, id), ctx.member_id]
+             ).rows
+  end
+
   test "дата ограничивает выдачу и продление билета, повторная публикация разрешает файл", ctx do
     old = String.duplicate("c", 64)
     new = String.duplicate("d", 64)

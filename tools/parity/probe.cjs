@@ -246,7 +246,7 @@ async function checkBridgeActions() {
 	assert.deepEqual(batches, [25, 25, 25, 25]);
 	assert.equal(Object.keys(result).length, 98);
 	assert.equal(result['100'].channelId, 100n);
-	assert.deepEqual(await preview(['1', '1', '101', '102', '103']), {'1': {channelId: 1n}});
+	assert.deepEqual(await preview(['1', '1', '101', '102', '103']), {'1': {channelId: 1n}, '103': {channelId: 103n}});
 	await assert.rejects(preview([...ids, '101']), {status: 400});
 
 	const params = {channel_id: '42', message_id: '100', guild_id: '4'};

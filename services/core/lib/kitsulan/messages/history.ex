@@ -10,7 +10,9 @@ defmodule Kitsulan.Messages.History do
   alias Kitsulan.Threads.Commands, as: Threads
 
   def floor(0, user, channel) do
-    with :ok <- Kitsulan.Messages.authorize(0, user, channel, []), do: {:ok, 0}
+    with {:ok, member} <-
+           Kitsulan.Direct.Server.run(channel, {Kitsulan.Direct.Commands, :access, [user]}),
+         do: {:ok, Map.get(member, :history_floor, 0)}
   end
 
   def floor(guild, user, channel) do

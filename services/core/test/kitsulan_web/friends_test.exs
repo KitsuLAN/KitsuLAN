@@ -93,6 +93,150 @@ defmodule KitsulanWeb.FriendsTest do
     )
   end
 
+  test "сообщения группы, отзыв на двух устройствах и граница при возвращении", c do
+    wolf = register_wolf(c.conn, c)
+    wid = wolf.user.user_id
+    wt = wolf.session.token
+
+    create = fn ->
+      call(
+        c.conn,
+        "kitsulan.direct.v1.DirectService",
+        "CreateDirectGroup",
+        %D.CreateDirectGroupRequest{user_ids: [c.user_id, wid]},
+        token: c.owner
+      )
+    end
+
+    assert {:error, "permission_denied", _, _} = create.()
+
+    for {uid, t} <- [{c.user_id, c.user}, {wid, wt}] do
+      assert {:ok, _} = change(c, c.owner, uid, :request)
+      assert {:ok, _} = change(c, t, c.owner_id, :accept)
+    end
+
+    {:ok, %{group: %{channel_id: id}}} = create.()
+    {desk, old_session, _} = sync(c.port, c.user)
+    {phone, _, _} = sync(c.port, c.user)
+
+    history = fn ->
+      call(c.conn, @messages, "GetHistory", %M.GetHistoryRequest{channel_id: id}, token: c.user)
+    end
+
+    reply = fn token, target ->
+      call(
+        c.conn,
+        @messages,
+        "SendMessage",
+        %M.SendMessageRequest{channel_id: id, content: "ответ", reply_to_id: target},
+        token: token
+      )
+    end
+
+    add = {:add_users, %D.GroupRecipients{user_ids: [c.user_id]}}
+
+    assert {:ok, %{message: %{message_id: old, mention_user_ids: [^wid]}}} =
+             dm(c.conn, c.owner, id, "архив <@#{wid}> <@123>")
+
+    search = fn ->
+      call(
+        c.conn,
+        @messages,
+        "SearchMessages",
+        %M.SearchMessagesRequest{channel_ids: [id], text: "архив"},
+        token: c.user
+      )
+    end
+
+    react = fn ->
+      call(
+        c.conn,
+        @messages,
+        "AddReaction",
+        %M.AddReactionRequest{channel_id: id, message_id: old, emoji: "👍"},
+        token: c.user
+      )
+    end
+
+    assert {:ok, %{messages: [_]}} = search.()
+    assert {:ok, _} = react.()
+
+    for device <- [desk, phone] do
+      assert {_, _, %{message: %{message_id: ^old}}} = event(device, :message_created)
+    end
+
+    assert {:ok, %{messages: [_]}} = history.()
+
+    assert {:ok, %{mention_count: 1, unread_count: 1}} =
+             Kitsulan.Messages.read_state(0, c.user_id, id)
+
+    assert {:ok, _} = group_change(c, c.owner, id, {:remove_user, c.user_id})
+    assert {:error, "not_found", _, _} = history.()
+    assert {:error, "not_found", _, _} = dm(c.conn, c.user, id, "нет")
+    assert {:ok, _} = dm(c.conn, wt, id, "между")
+
+    for device <- [desk, phone] do
+      assert {_, nil, :timeout} = event(device, :message_created, 150)
+    end
+
+    assert {:ok, _} = group_change(c, c.owner, id, add)
+    assert {:ok, %{messages: []}} = history.()
+
+    assert {:ok, %{mention_count: 0, unread_count: 0}} =
+             Kitsulan.Messages.read_state(0, c.user_id, id)
+
+    assert {:error, "not_found", _, _} = reply.(c.user, old)
+    assert {:error, "not_found", _, _} = react.()
+    assert {:ok, %{messages: []}} = search.()
+    assert {:error, _} = Kitsulan.Messages.History.authorize(0, c.user_id, id, old)
+
+    assert {:ok, [{:ok, {0, %{messages: [], state: %{last_message_id: 0}}}}]} =
+             Kitsulan.Messages.histories(c.user_id, [{id, nil, 1}])
+
+    assert {:ok, _} = reply.(c.owner, old)
+    assert {:ok, %{messages: [msg]}} = history.()
+    assert msg.content == "ответ"
+    assert msg.reply_to == nil
+
+    assert {:ok, {:changes, %{messages: [%{reply_to_id: nil}], replies: replies}}} =
+             Kitsulan.Messages.changes(0, c.user_id, id, 0, 50, 100)
+
+    assert replies == %{}
+
+    for device <- [desk, phone] do
+      assert {_, _, %{message: %{reply_to: nil, content: "ответ"}}} =
+               event(device, :message_created)
+    end
+
+    # Продолжение с позиции до исключения не должно повторно выдать старую цитату.
+    Client.close(desk)
+    {late, _} = Client.recv(Client.connect(c.port))
+    resume = %GW.Resume{token: c.user, session_id: old_session.session_id, last_seq: 0}
+    late = Client.send_frame(late, %GW.ClientFrame{kind: {:resume, resume}})
+    assert {_, %GW.ServerFrame{kind: {:invalid_session, %{resumable: false}}}} = Client.recv(late)
+    {_, ready, _} = sync(c.port, c.user)
+
+    assert Enum.any?(
+             ready.channel_states,
+             &(&1.channel_id == id and &1.last_message_id == msg.message_id)
+           )
+
+    assert Enum.any?(ready.read_states, &(&1.channel_id == id and &1.mention_count == 1))
+    assert {:ok, _} = Kitsulan.Messages.ack_read(0, c.user_id, id, msg.message_id)
+
+    assert {:ok, _} =
+             group_change(c, c.owner, id, {:settings, %D.GroupSettings{full_history: true}})
+
+    assert {:ok, %{messages: [_]}} = history.()
+    assert {:ok, _} = group_change(c, c.owner, id, {:remove_user, c.user_id})
+    assert {:ok, _} = group_change(c, c.owner, id, add)
+    assert {:ok, %{messages: [_, _, _]}} = history.()
+    assert {:ok, _} = block(c.conn, c.user, wid, true)
+    assert {:ok, _} = dm(c.conn, wt, id, "группа остаётся")
+    assert {:ok, %{mention_count: 0}} = Kitsulan.Messages.read_state(0, c.user_id, id)
+    assert {:ok, _} = dm(c.conn, c.user, id, "ответ группе")
+  end
+
   test "группа на двух устройствах, граница истории, выход, повторное вступление и передача", c do
     wolf = register_wolf(c.conn, c)
     wid = wolf.user.user_id

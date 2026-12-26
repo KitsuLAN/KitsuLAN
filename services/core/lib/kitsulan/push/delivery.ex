@@ -82,6 +82,7 @@ defmodule Kitsulan.Push.Delivery do
          %{author_id: author} = msg when is_integer(author) and author != j.uid <- message(j),
          false <- Relationships.blocked_between?(author, j.uid),
          :ok <- Messages.authorize(j.guild || 0, j.uid, j.channel, [:view_channel, :read_history]),
+         :ok <- Messages.History.authorize(j.guild || 0, j.uid, j.channel, j.id),
          {:ok, preview} <- allowed(j),
          %{sealed: sealed, preview: opted} <- current(j),
          %{} = cfg <- Web.config(),

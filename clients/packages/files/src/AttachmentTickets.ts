@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Для сообщества билет ограничен файлом, для ЛС — диалогом.
+// Для сообществ и групповых ЛС билет ограничен файлом, для парных ЛС — диалогом.
 
 import {attachmentNamespace, kitsunebiFileUrl, namespaceBlobUrl} from './KitsunebiUrl';
 
@@ -9,10 +9,6 @@ export interface AttachmentTicket {
 	/** Пропуск для адресов: ключ узла (`NodeKey.addressPass`) или паспорт ядра. */
 	readonly pass: string;
 	readonly expiresAtMs: number;
-}
-
-function ticketKey(guildId: bigint, channelId: bigint, hex: string): string {
-	return guildId === 0n ? attachmentNamespace(guildId, channelId) : `${guildId}:${channelId}:${hex}`;
 }
 
 export type TicketSource = (guildId: bigint, channelId: bigint, hex: string, messageId: bigint) => Promise<AttachmentTicket>;
@@ -30,7 +26,14 @@ export class AttachmentTickets {
 		private readonly renewMarginMs: number,
 		private readonly source: TicketSource,
 		private readonly now: () => number = Date.now,
+		private readonly isGroup: (channel: bigint) => boolean = () => false,
 	) {}
+
+	private ticketKey(guildId: bigint, channelId: bigint, hex: string): string {
+		return guildId === 0n && !this.isGroup(channelId)
+			? attachmentNamespace(guildId, channelId)
+			: [guildId, channelId, hex].join(':');
+	}
 
 	/** Узел Kitsunebi инстанса; null — вложений нет. */
 	filesUrl(): string | null {
@@ -39,7 +42,7 @@ export class AttachmentTickets {
 
 	/** Билет, который не пора менять; иначе undefined — взять новый у ядра. */
 	current(guildId: bigint, channelId: bigint, nowMs: number, hex = ''): AttachmentTicket | undefined {
-		const ticket = this.byFile.get(ticketKey(guildId, channelId, hex));
+		const ticket = this.byFile.get(this.ticketKey(guildId, channelId, hex));
 		return ticket !== undefined && ticket.expiresAtMs - this.renewMarginMs > nowMs ? ticket : undefined;
 	}
 
@@ -55,7 +58,7 @@ export class AttachmentTickets {
 	ensure(guildId: bigint, channelId: bigint, hex: string, messageId = 0n): Promise<AttachmentTicket | null> {
 		const known = this.current(guildId, channelId, this.now(), hex);
 		if (known !== undefined) return Promise.resolve(known);
-		const key = ticketKey(guildId, channelId, hex);
+		const key = this.ticketKey(guildId, channelId, hex);
 		const pending = this.inFlight.get(key);
 		if (pending !== undefined) return pending;
 		const request = this.source(guildId, channelId, hex, messageId).then(
@@ -72,7 +75,7 @@ export class AttachmentTickets {
 
 	/** Билет из ответа ядра; остаётся тот, что живёт дольше. */
 	observe(guildId: bigint, channelId: bigint, ticket: AttachmentTicket, hex = ''): void {
-		const key = ticketKey(guildId, channelId, hex);
+		const key = this.ticketKey(guildId, channelId, hex);
 		const known = this.byFile.get(key);
 		if (known !== undefined && ticket.expiresAtMs < known.expiresAtMs) return;
 		this.byFile.delete(key);
@@ -89,7 +92,7 @@ export class AttachmentTickets {
 	 * сочтёт его истёкшим и продлит.
 	 */
 	fileUrl(guildId: bigint, channelId: bigint, hex: string, nowMs: number): string | null {
-		const ticket = this.byFile.get(ticketKey(guildId, channelId, hex));
+		const ticket = this.byFile.get(this.ticketKey(guildId, channelId, hex));
 		if (ticket !== undefined && ticket.expiresAtMs > nowMs) {
 			return kitsunebiFileUrl(ticket.blobUrl, hex, channelId, ticket.pass);
 		}

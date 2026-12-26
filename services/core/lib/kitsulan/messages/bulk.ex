@@ -55,11 +55,14 @@ defmodule Kitsulan.Messages.Bulk do
   defp date(ms), do: DateTime.from_unix(ms, :millisecond)
 
   defp visible(0, actor, id) do
-    if actor != id and
-         Repo.exists?(
-           from p in Kitsulan.Direct.Participant,
-             where: p.user_id == ^actor and p.channel_id == ^id and p.visible
-         ), do: :ok, else: {:error, Error.new(:not_found, "канал не найден")}
+    if Repo.exists?(
+         from m in "direct_group_members", where: m.channel_id == ^id and m.user_id == ^actor
+       ) or
+         (actor != id and
+            Repo.exists?(
+              from p in Kitsulan.Direct.Participant,
+                where: p.user_id == ^actor and p.channel_id == ^id and p.visible
+            )), do: :ok, else: {:error, Error.new(:not_found, "канал не найден")}
   end
 
   defp visible(guild, actor, id) do
@@ -89,12 +92,13 @@ defmodule Kitsulan.Messages.Bulk do
         FROM messages m
         LEFT JOIN guild_channels c ON c.id=m.channel_id
         LEFT JOIN threads t ON t.id=m.channel_id
+        LEFT JOIN direct_group_members gm ON gm.channel_id=m.channel_id AND gm.user_id=$1 AND m.id>=gm.history_floor
         LEFT JOIN direct_participants p ON p.channel_id=m.channel_id AND p.user_id=$1
         WHERE m.author_id=$1 AND m.kind=0 AND c.deleted_at IS NULL AND t.deleted_at IS NULL
           AND ($2::bigint IS NULL OR m.channel_id=$2 OR t.parent_id=$2)
           AND ((coalesce(c.guild_id,t.guild_id) IS NOT NULL AND
             (coalesce(c.guild_id,t.guild_id) = ANY($3::bigint[])) <> $4::boolean)
-            OR ($5::boolean AND p.user_id <> p.peer_id AND p.visible))
+            OR ($5::boolean AND (gm.user_id IS NOT NULL OR (p.user_id <> p.peer_id AND p.visible))))
           AND ($6::timestamptz IS NULL OR m.inserted_at >= $6)
           AND ($7::timestamptz IS NULL OR m.inserted_at < $7)
       ) selected GROUP BY channel_id, guild_id, batch

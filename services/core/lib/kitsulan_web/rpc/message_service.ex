@@ -222,9 +222,15 @@ defmodule KitsulanWeb.Rpc.MessageService do
     end
   end
 
-  defp attachment_ticket(0, user, _, r), do: Files.ticket(user, Files.namespace(0, r.channel_id))
+  defp attachment_ticket(0, user, first, r) do
+    if Kitsulan.Repo.get_by(Kitsulan.Direct.Participant, channel_id: r.channel_id, user_id: user),
+      do: Files.ticket(user, Files.namespace(0, r.channel_id)),
+      else: scoped_ticket(0, user, first, r)
+  end
 
-  defp attachment_ticket(guild, user, first, %{blake3: <<_::256>> = hash} = r) do
+  defp attachment_ticket(guild, user, first, r), do: scoped_ticket(guild, user, first, r)
+
+  defp scoped_ticket(guild, user, first, %{blake3: <<_::256>> = hash} = r) do
     ns = Files.namespace(guild, r.channel_id)
 
     if Messages.History.file?(ns, r.channel_id, first, r.message_id, hash),
@@ -232,7 +238,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
       else: {:error, Error.new(:not_found, "файл не найден")}
   end
 
-  defp attachment_ticket(_, _, _, _), do: {:error, Error.invalid("blake3", "нужен BLAKE3 файла")}
+  defp scoped_ticket(_, _, _, _), do: {:error, Error.invalid("blake3", "нужен BLAKE3 файла")}
 
   def list_swarm_passes(r, ctx) do
     with {:ok, passes, next} <- Files.Swarm.list(ctx.user.id, r),

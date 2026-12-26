@@ -6,7 +6,7 @@ defmodule Kitsulan.Direct.Server do
   живёт звонок (Р283): голос канала (`Kitsulan.Direct.Voice`) и вызов
   (`Kitsulan.Direct.Call`).
 
-  События уходят двум участникам через их PubSub `user:<id>`: подписываться
+  События уходят участникам через их PubSub `user:<id>`: подписываться
   на канал сессиям не нужно. Запускается при первом обращении и
   останавливается после 30 минут без вызовов — если не идёт звонок: шлюз у
   людей мог оборваться, а звонок идёт.
@@ -145,6 +145,9 @@ defmodule Kitsulan.Direct.Server do
   end
 
   @impl true
+  def handle_call({:voice_update, _, _, _}, _from, %State{group: true} = state),
+    do: {:reply, {:error, :permission_denied}, state, @idle_ms}
+
   def handle_call({:voice_update, session, user_id, frame}, _from, %State{} = state) do
     {reply, state} = Voice.update(state, session, user_id, frame)
     {:reply, reply, refresh(state), @idle_ms}
@@ -154,10 +157,15 @@ defmodule Kitsulan.Direct.Server do
     do: {:reply, Call.view(state), state, @idle_ms}
 
   def handle_call({:run, command}, _from, %State{} = state) do
-    case Kitsulan.Command.apply(command, state) do
+    result =
+      if state.group,
+        do: Kitsulan.Direct.GroupChat.run(state, command),
+        else: Kitsulan.Command.apply(command, state)
+
+    case result do
       {:ok, reply, %State{} = new_state, events} ->
         dispatch(new_state, events)
-        {:reply, {:ok, reply}, new_state, @idle_ms}
+        {:reply, {:ok, reply}, if(state.group, do: state, else: new_state), @idle_ms}
 
       {:error, %Error{}} = error ->
         {:reply, error, state, @idle_ms}
@@ -243,6 +251,17 @@ defmodule Kitsulan.Direct.Server do
         {:direct_channel_created, user_id, view} ->
           send_to(user_id, {:direct_channel_created, view})
 
+        {:read_states_changed, channel_id, marks} when state.group ->
+          for {user_id, mark} <- marks,
+              member = state.participants[user_id],
+              member,
+              do:
+                send_to(
+                  user_id,
+                  {:group_event, channel_id, member.join_id,
+                   {:read_state_changed, 0, channel_id, mark}}
+                )
+
         {:read_states_changed, channel_id, marks} ->
           for {user_id, mark} <- marks,
               do: send_to(user_id, {:read_state_changed, 0, channel_id, mark})
@@ -260,6 +279,17 @@ defmodule Kitsulan.Direct.Server do
 
         {:direct_call_ended, channel_id} ->
           for user_id <- visible, do: send_to(user_id, {:direct_call_ended, channel_id})
+
+        message_event when state.group ->
+          for {user_id, member} <- state.participants,
+              event = Kitsulan.Direct.GroupChat.visible(message_event, member),
+              event,
+              do:
+                send_to(
+                  user_id,
+                  {:group_event, state.channel_id, member.join_id,
+                   {:direct_event, state.channel_id, event}}
+                )
 
         message_event ->
           for user_id <- visible,

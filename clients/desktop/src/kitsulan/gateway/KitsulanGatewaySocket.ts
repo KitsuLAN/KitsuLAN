@@ -227,6 +227,8 @@ export class KitsulanGatewaySocket
 		() => instanceFilesUrl(this.options.rpcBaseUrl),
 		ATTACHMENT_URL_REFRESH_MARGIN_MS,
 		async (_guildId, channelId, hex, messageId) => ticketOf(await this.rpc().message.getAttachmentTicket({channelId, blake3: bytesOfHex(hex), messageId})),
+		Date.now,
+		(channelId) => this.translateContext().directGroup(channelId) !== undefined,
 	);
 	private api: KitsulanApi | null = null;
 	/**

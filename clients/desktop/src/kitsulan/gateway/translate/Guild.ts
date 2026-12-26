@@ -264,9 +264,10 @@ export function guildChannels(
 	);
 }
 
-export function directGroup(group: DirectGroup, self: bigint): WireChannel {
+export function directGroup(group: DirectGroup, self: bigint, state?: ChannelState): WireChannel {
 	return {
 		id: id(group.channelId),
+		...(state !== undefined && {last_message_id: idOrNull(state.lastMessageId)}),
 		type: ChannelTypes.GROUP_DM,
 		owner_id: id(group.ownerId),
 		name: group.name || null,

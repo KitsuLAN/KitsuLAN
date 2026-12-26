@@ -164,6 +164,15 @@ describe('tickets', () => {
 		expect(tickets.current(0n, 2n, 0)).toBeUndefined();
 	});
 
+	test('group DM tickets do not authorize a different file or another group', () => {
+		const tickets = new AttachmentTickets(() => FILES, HOUR, never, Date.now, () => true);
+		const grant = ticket('kitsulan:direct:5', 24 * HOUR);
+		tickets.observe(0n, 5n, grant, HEX);
+		expect(tickets.current(0n, 5n, 0, HEX)).toBe(grant);
+		expect(tickets.current(0n, 5n, 0, '0'.repeat(64))).toBeUndefined();
+		expect(tickets.current(0n, 6n, 0, HEX)).toBeUndefined();
+	});
+
 	test('a ticket near its end is renewed but still used meanwhile; an expired one is not', () => {
 		const tickets = new AttachmentTickets(() => FILES, HOUR, never);
 		const old = ticket('kitsulan:direct:5', 10 * HOUR);

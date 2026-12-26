@@ -179,8 +179,16 @@ defmodule Kitsulan.Messages.Search do
   end
 
   defp direct(viewer) do
+    groups =
+      Repo.all(
+        from m in "direct_group_members",
+          where: m.user_id == ^viewer,
+          select: {m.channel_id, m.history_floor}
+      )
+
     Repo.all(from p in "direct_participants", where: p.user_id == ^viewer, select: p.channel_id)
     |> Map.new(&{&1, {0, 0}})
+    |> Map.merge(Map.new(groups, fn {id, first} -> {id, {0, first}} end))
   end
 
   # До подсчёта и пагинации. У разных сообществ разные даты.

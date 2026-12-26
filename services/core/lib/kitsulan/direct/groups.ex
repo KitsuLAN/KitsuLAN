@@ -17,11 +17,12 @@ defmodule Kitsulan.Direct.Groups do
         on: me.channel_id == g.id and me.user_id == ^actor,
         join: m in "direct_group_members",
         on: m.channel_id == g.id,
-        group_by: g.id,
+        group_by: [g.id, me.join_id, me.history_floor],
         order_by: [desc: g.id],
         select:
           {g.id, g.owner_id, g.name, g.full_history, g.icon_webp,
-           fragment("array_agg(? ORDER BY ?)", m.user_id, m.join_id)}
+           fragment("array_agg(? ORDER BY ?)", m.user_id, m.join_id), me.join_id,
+           me.history_floor}
 
     query = if id, do: where(query, [g], g.id == ^id), else: query
     rows = Repo.all(query)
@@ -33,10 +34,12 @@ defmodule Kitsulan.Direct.Groups do
       |> Kitsulan.Messages.Store.users()
       |> Map.new(&{&1.id, &1})
 
-    Enum.map(rows, fn {channel_id, owner, name, full, icon, ids} ->
+    Enum.map(rows, fn {channel_id, owner, name, full, icon, ids, join_id, floor} ->
       %{
         channel_id: channel_id,
         owner_id: owner,
+        join_id: join_id,
+        history_floor: floor,
         name: name,
         full_history: full,
         icon_webp: icon || "",
@@ -51,6 +54,7 @@ defmodule Kitsulan.Direct.Groups do
       check(GroupPolicy.create(actor, invited))
       active!(invited)
       id = Snowflake.next_id()
+      Kitsulan.Messages.Stream.insert!(id, :direct)
       Repo.insert_all("direct_groups", [%{id: id, owner_id: actor}])
       ids = [actor | invited]
       join_group(id, ids, false)
@@ -182,6 +186,8 @@ defmodule Kitsulan.Direct.Groups do
     floor = GroupPolicy.history_floor(if(full, do: :all, else: :since_join), head + 1)
 
     for user <- users do
+      Kitsulan.Messages.ReadStates.mark_read!(nil, user, id, head)
+
       Repo.insert_all("direct_group_members", [
         %{channel_id: id, user_id: user, history_floor: floor}
       ])
@@ -191,6 +197,17 @@ defmodule Kitsulan.Direct.Groups do
   defp remove(id, members, user, owner) do
     Repo.delete_all(
       from m in "direct_group_members", where: m.channel_id == ^id and m.user_id == ^user
+    )
+
+    # Отзыв внешних пропусков переживает недоступность Kitsunebi.
+    Repo.query!(
+      "UPDATE swarm_epochs SET epoch=epoch+1, pending=true, attempted_at=NULL WHERE namespace=$1 AND user_id=$2",
+      [Kitsulan.Files.namespace(0, id), user]
+    )
+
+    Repo.query!(
+      "DELETE FROM web_push_jobs j USING devices d WHERE j.device_id=d.id AND d.user_id=$1 AND j.channel_id=$2",
+      [user, id]
     )
 
     if owner do

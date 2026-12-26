@@ -34,11 +34,33 @@ defmodule Kitsulan.Files.Swarm do
   def issue(guild, user, r) do
     ns = Files.namespace(guild, r.channel_id)
 
-    with {:ok, claims} <- resource(ns, r) do
+    with {:ok, first} <- Messages.History.floor(guild, user, r.channel_id),
+         {:ok, claims} <- resource(ns, r, first) do
       if r.download_only do
         Files.swarm_pass(user, ns, claims, 0)
       else
         Repo.transaction(fn ->
+          if guild == 0 do
+            # Исключение и повторное добавление могут сменить окно между проверкой и выдачей.
+            case Repo.query!(
+                   "SELECT history_floor FROM direct_group_members WHERE channel_id=$1 AND user_id=$2 FOR SHARE",
+                   [r.channel_id, user]
+                 ).rows do
+              [[^first]] ->
+                :ok
+
+              [] ->
+                unless Repo.get_by(Kitsulan.Direct.Participant,
+                         channel_id: r.channel_id,
+                         user_id: user
+                       ),
+                       do: Repo.rollback(elem(missing(), 1))
+
+              _ ->
+                Repo.rollback(elem(missing(), 1))
+            end
+          end
+
           epoch = generation(guild, ns, user)
           days = Application.get_env(:kitsulan, :swarm_pass_days, 0)
           expires = if days == 0, do: 0, else: System.system_time(:second) + days * 86400
@@ -67,15 +89,19 @@ defmodule Kitsulan.Files.Swarm do
     end
   end
 
-  defp resource(ns, %{
-         channel_id: id,
-         blake3: <<_::256>> = hash,
-         swarm: "",
-         download_only: download
-       }) do
+  defp resource(
+         ns,
+         %{
+           channel_id: id,
+           blake3: <<_::256>> = hash,
+           swarm: "",
+           download_only: download
+         },
+         first
+       ) do
     case Repo.query!(
-           "SELECT 1 FROM message_attachments WHERE channel_id=$1 AND namespace=$2 AND blake3=$3 LIMIT 1",
-           [id, ns, hash]
+           "SELECT 1 FROM message_attachments WHERE channel_id=$1 AND namespace=$2 AND blake3=$3 AND message_id >= $4 LIMIT 1",
+           [id, ns, hash, first]
          ).rows do
       [] ->
         missing()
@@ -89,16 +115,20 @@ defmodule Kitsulan.Files.Swarm do
     end
   end
 
-  defp resource(ns, %{
-         channel_id: id,
-         swarm: <<_::160>> = swarm,
-         blake3: hash,
-         download_only: false
-       })
+  defp resource(
+         ns,
+         %{
+           channel_id: id,
+           swarm: <<_::160>> = swarm,
+           blake3: hash,
+           download_only: false
+         },
+         first
+       )
        when byte_size(hash) in [0, 32] do
     case Repo.query!(
-           "SELECT 1 FROM message_torrents WHERE channel_id=$1 AND namespace=$2 AND swarm=$3 AND attachment_blake3 IS NOT DISTINCT FROM $4::bytea LIMIT 1",
-           [id, ns, swarm, if(hash != "", do: hash)]
+           "SELECT 1 FROM message_torrents WHERE channel_id=$1 AND namespace=$2 AND swarm=$3 AND attachment_blake3 IS NOT DISTINCT FROM $4::bytea AND message_id >= $5 LIMIT 1",
+           [id, ns, swarm, if(hash != "", do: hash), first]
          ).rows do
       [] ->
         missing()
@@ -113,7 +143,7 @@ defmodule Kitsulan.Files.Swarm do
     end
   end
 
-  defp resource(_, _), do: {:error, Error.invalid("blake3", "нужен файл или рой")}
+  defp resource(_, _, _), do: {:error, Error.invalid("blake3", "нужен файл или рой")}
   defp missing, do: {:error, Error.new(:not_found, "раздача не найдена в канале")}
   defp hex(b), do: Base.encode16(b, case: :lower)
 
@@ -358,19 +388,19 @@ defmodule Kitsulan.Files.Swarm do
     {query, hex} =
       case resource do
         "blake3:" <> hex ->
-          {"SELECT DISTINCT channel_id FROM message_attachments WHERE namespace=$1 AND blake3=$2",
+          {"SELECT channel_id,max(message_id) FROM message_attachments WHERE namespace=$1 AND blake3=$2 GROUP BY channel_id",
            hex}
 
         "btih:" <> hex ->
-          {"SELECT DISTINCT channel_id FROM message_torrents WHERE namespace=$1 AND swarm=$2",
+          {"SELECT channel_id,max(message_id) FROM message_torrents WHERE namespace=$1 AND swarm=$2 GROUP BY channel_id",
            hex}
       end
 
     Repo.query!(query, [ns, Base.decode16!(hex, case: :lower)]).rows
-    |> Enum.any?(fn [id] ->
+    |> Enum.any?(fn [id, last] ->
       with {:ok, guild} <- Messages.route(id) do
         Files.namespace(guild, id) == ns and
-          Messages.authorize(guild, user, id, [:view_channel, :read_history]) == :ok
+          Messages.History.authorize(guild, user, id, last) == :ok
       else
         _ -> false
       end

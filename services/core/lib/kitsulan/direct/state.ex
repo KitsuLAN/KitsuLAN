@@ -1,7 +1,7 @@
 defmodule Kitsulan.Direct.State do
   @moduledoc """
-  Состояние личного канала в его процессе: два участника, глушение «печатает…» и звонок (Р283) —
-  голосовые подключения (`Kitsulan.Voice.Connections`) и вызов (`Kitsulan.Direct.Call`).
+  Процесс диалога хранит участников, состояние набора текста и звонка (Р283).
+  Состав группы загружается только на время команды и рассылки её событий.
   """
 
   import Ecto.Query
@@ -9,9 +9,18 @@ defmodule Kitsulan.Direct.State do
   alias Kitsulan.Direct.Participant
   alias Kitsulan.Repo
 
+  @type group_member :: %{
+          channel_id: non_neg_integer(),
+          user_id: non_neg_integer(),
+          history_floor: non_neg_integer(),
+          join_id: pos_integer(),
+          visible: true
+        }
+
   @type t :: %__MODULE__{
           channel_id: non_neg_integer(),
-          participants: %{non_neg_integer() => Participant.t()},
+          group: boolean(),
+          participants: %{non_neg_integer() => Participant.t() | group_member()},
           typing: %{non_neg_integer() => integer()},
           voice: Kitsulan.Voice.Connections.t(),
           call: Kitsulan.Direct.Call.t() | nil
@@ -19,6 +28,7 @@ defmodule Kitsulan.Direct.State do
 
   defstruct [
     :channel_id,
+    group: false,
     participants: %{},
     typing: %{},
     voice: %Kitsulan.Voice.Connections{},
@@ -29,7 +39,9 @@ defmodule Kitsulan.Direct.State do
   def load(channel_id) do
     case Repo.all(from p in Participant, where: p.channel_id == ^channel_id) do
       [] ->
-        :not_found
+        if Repo.exists?(from g in "direct_groups", where: g.id == ^channel_id),
+          do: {:ok, %__MODULE__{channel_id: channel_id, group: true}},
+          else: :not_found
 
       participants ->
         {:ok,

@@ -167,6 +167,52 @@ defmodule KitsulanWeb.WebPushTest do
     assert decode(ctx, hidden) == %{"kitsulan" => 1}
   end
 
+  test "групповые ЛС отправляют push без упоминания, учитывают тишину и исключение", ctx do
+    {:ok, _} = set(ctx, ctx.sub)
+    http(201)
+    id = Kitsulan.Snowflake.next_id()
+    Kitsulan.Messages.Stream.insert!(id, :direct)
+    Repo.insert_all("direct_groups", [%{id: id, owner_id: ctx.owner_id}])
+
+    Repo.insert_all(
+      "direct_group_members",
+      for(
+        uid <- [ctx.owner_id, ctx.user_id],
+        do: %{channel_id: id, user_id: uid, history_floor: 1}
+      )
+    )
+
+    say(ctx.conn, ctx.owner, id, "group")
+    assert Delivery.drain() == 1
+    assert_received {:push, _, _}
+
+    mute = fn muted ->
+      call(
+        ctx.conn,
+        "kitsulan.settings.v1.SettingsService",
+        "SetNotificationSettings",
+        %Kitsulan.Settings.V1.SetNotificationSettingsRequest{
+          channel_id: id,
+          muted: muted,
+          issued_at_ms: System.os_time(:millisecond)
+        },
+        token: ctx.user
+      )
+    end
+
+    assert {:ok, _} = mute.(true)
+    say(ctx.conn, ctx.owner, id, "quiet <@#{ctx.user_id}>")
+    assert Delivery.drain() == 1
+    refute_received {:push, _, _}
+    assert {:ok, _} = mute.(false)
+    say(ctx.conn, ctx.owner, id, "pending")
+    assert [[1]] = Repo.query!("SELECT count(*) FROM web_push_jobs").rows
+    assert {:ok, _} = Kitsulan.Direct.Groups.change(ctx.owner_id, id, {:remove_user, ctx.user_id})
+    assert Delivery.drain() == 0
+    refute_received {:push, _, _}
+    assert {:error, "not_found", _, _} = mute.(true)
+  end
+
   test "ЛС, повтор после сбоя, удаление недействительной подписки", ctx do
     {:ok, _} = set(ctx, ctx.sub)
 

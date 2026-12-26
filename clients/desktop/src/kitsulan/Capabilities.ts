@@ -20,11 +20,12 @@ export const KitsulanCapabilities = {
 	savedMessages: true,
 	/** Личные чаты в порядке закрепления (паритет 1.6). */
 	dmPins: true,
-	/** 1.11а. Состав и настройки групп. Переписка и звонки подключаются отдельно. */
+	/** 1.11а–б. Состав и сообщения групп. Звонки подключаются отдельно. */
 	groupDms: true,
 	groupInvites: false,
 	groupIcons: true,
-	groupMessages: false,
+	groupMessages: true,
+	groupLeaveOptions: false,
 	groupNicknames: false,
 	/** Имя проверяется при регистрации без предварительного запроса из формы. */
 	usernameLookup: false,

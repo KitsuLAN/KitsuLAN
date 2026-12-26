@@ -67,7 +67,7 @@ defmodule Kitsulan.Messages.SavedMedia do
          adult =
            (guild != 0 and Mature.adult_channel?(r.channel_id)) or
              (message.forward || %{})["adult_source"] == true,
-         :ok <- readable(uid, guild, r.channel_id, source),
+         :ok <- readable(uid, guild, message, source),
          :ok <- available(uid, hash),
          {:ok, [file]} <-
            Files.attach(namespace(uid), [ref(source, meta.alt_text, adult)], 1, %{
@@ -81,14 +81,20 @@ defmodule Kitsulan.Messages.SavedMedia do
     end
   end
 
-  defp readable(uid, 0, channel, %{"sensitive" => true}) do
-    case Repo.get_by(Kitsulan.Direct.Participant, channel_id: channel, user_id: uid) do
-      nil ->
-        {:error, missing()}
+  defp readable(uid, 0, message, %{"sensitive" => true}) do
+    # Для пары сохраняем проверку обеих сторон даже для собственных сообщений.
+    # В группе второй стороной служит автор видимого сообщения.
+    participant =
+      Repo.get_by(Kitsulan.Direct.Participant, channel_id: message.channel_id, user_id: uid)
 
-      participant ->
-        Kitsulan.Direct.Commands.check_media(participant, %{attachments: [%{"sensitive" => true}]})
-    end
+    peer = if participant, do: participant.peer_id, else: message.author_id
+
+    if is_integer(peer),
+      do:
+        Kitsulan.Direct.Commands.check_media(%{user_id: uid, peer_id: peer}, %{
+          attachments: [%{"sensitive" => true}]
+        }),
+      else: {:error, missing()}
   end
 
   defp readable(_, _, _, _), do: :ok

@@ -966,6 +966,9 @@ impl Gateway {
                 }
             }
             Some(Kind::ChannelDeleted(deleted)) => self.channels.remove(deleted.channel_id),
+            Some(Kind::DirectGroupChanged(change)) if change.group.is_empty() => {
+                self.channels.remove(change.channel_id);
+            }
             Some(Kind::DirectChannelClosed(closed)) => self.channels.remove(closed.channel_id),
             Some(Kind::DirectChannelCreated(created)) => {
                 if let Some(state) = &created.state {

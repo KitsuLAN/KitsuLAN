@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     opaque(&mut descriptors, "Synced", "home");
     // Участников группы и настройки читает только интерфейс (1.11а).
     opaque(&mut descriptors, "Synced", "direct_groups");
-    opaque(&mut descriptors, "Event", "direct_group_changed");
+    opaque(&mut descriptors, "DirectGroupChanged", "group");
     // Список друзей для выбора участников тоже разбирает только интерфейс.
     opaque(&mut descriptors, "Synced", "friendships");
     opaque(&mut descriptors, "Event", "friendship_updated");

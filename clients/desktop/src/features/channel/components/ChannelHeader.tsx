@@ -1054,7 +1054,7 @@ export const ChannelHeader = observer(
 									data-flx="channel.channel-header.channel-header-icon.toggle-members"
 								/>
 							)}
-							{!isMobile && channel && !isGroupDM && !channel.isThreadOnly() && !isVisitingGuild && (
+							{!isMobile && channel && !channel.isThreadOnly() && !isVisitingGuild && (
 								<FocusRing offset={-2} within data-flx="channel.channel-header.focus-ring--12">
 									<div
 										className={styles.messageSearchFocusWrapper}

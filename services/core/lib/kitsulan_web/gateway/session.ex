@@ -68,6 +68,7 @@ defmodule KitsulanWeb.Gateway.Session do
     counts_stale: %{},
     # Видимые личные каналы: channel_id => %{peer_id, can_send} — для
     # DirectChannelUpdated, когда меняются общие гильдии или блокировки.
+    group_joins: %{},
     direct: %{},
     direct_pins_version: 0,
     friendships: %{},
@@ -301,7 +302,28 @@ defmodule KitsulanWeb.Gateway.Session do
           }
         end
 
+    groups =
+      for g <- account.direct_groups,
+          do: %{
+            guild_id: 0,
+            channel_id: g.channel_id,
+            default_last_read: max(0, g.history_floor - 1)
+          }
+
+    channels = channels ++ groups
     {views, heads} = ReadStates.views(user_id, channels)
+
+    heads =
+      Enum.reduce(account.direct_groups, heads, fn g, acc ->
+        case acc[g.channel_id] do
+          %{last_message_id: last} = head when last < g.history_floor ->
+            Map.put(acc, g.channel_id, %{head | last_message_id: 0})
+
+          _ ->
+            acc
+        end
+      end)
+
     ids = Enum.map(channels, &{&1.guild_id, &1.channel_id})
 
     # Главная — только если у клиента другая версия.
@@ -339,7 +361,13 @@ defmodule KitsulanWeb.Gateway.Session do
     for {id, entry} <- friendships, do: watch_friend(id, state.friendships[id], entry)
 
     {:reply, Wire.encode(frame),
-     %{state | direct: direct, direct_pins_version: account_version, friendships: friendships}}
+     %{
+       state
+       | group_joins: Map.new(account.direct_groups, &{&1.channel_id, &1.join_id}),
+         direct: direct,
+         direct_pins_version: account_version,
+         friendships: friendships
+     }}
   end
 
   def handle_call({:attach, _connection, _last_seq, device_id}, _from, %{device_id: own} = state)
@@ -351,7 +379,8 @@ defmodule KitsulanWeb.Gateway.Session do
       do: {:reply, {:error, :invalid_seq}, state}
 
   def handle_call({:attach, connection, last_seq, _device_id}, _from, state) do
-    if last_seq + 1 < oldest_buffered(state) do
+    if last_seq + 1 < oldest_buffered(state) or
+         state.group_joins != Kitsulan.Direct.GroupChat.joins(state.user.id) do
       {:reply, {:error, :expired}, state}
     else
       if state.connection_ref, do: Process.demonitor(state.connection_ref, [:flush])
@@ -734,7 +763,34 @@ defmodule KitsulanWeb.Gateway.Session do
 
   def handle_info({:direct_group_changed, id}, state) do
     group = List.first(Kitsulan.Direct.Groups.list(state.user.id, id))
-    emit(state, Wire.direct_group_changed(id, group))
+
+    previous = state.group_joins[id]
+
+    # При смене участия старый буфер нельзя воспроизводить даже после повторного входа.
+    state =
+      if previous != (group && group.join_id) do
+        joins =
+          if group,
+            do: Map.put(state.group_joins, id, group.join_id),
+            else: Map.delete(state.group_joins, id)
+
+        %{state | group_joins: joins, buffer: :queue.new(), buffer_bytes: 0, buffer_count: 0}
+      else
+        state
+      end
+
+    # Исключение и возврат могли произойти до обработки первого сигнала.
+    update = Wire.direct_group_changed(id, group)
+
+    if previous && group && previous != group.join_id,
+      do: emit_all(state, [Wire.direct_group_changed(id, nil), update]),
+      else: emit(state, update)
+  end
+
+  def handle_info({:group_event, id, join_id, event}, state) do
+    if Kitsulan.Direct.GroupChat.current?(id, state.user.id, join_id),
+      do: handle_info(event, state),
+      else: {:noreply, state}
   end
 
   # Писатели с разных узлов могут оповестить сессии в обратном порядке.

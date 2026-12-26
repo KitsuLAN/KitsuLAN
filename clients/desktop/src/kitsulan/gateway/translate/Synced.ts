@@ -109,7 +109,7 @@ export function readyPayload(synced: Synced, deviceLocale: string): ReadyPayload
 			...synced.directChannels.map((channel) =>
 				directChannel(channel, cardOf(channel.peerId), directStates.get(channel.channelId)),
 			),
-			...synced.directGroups.map((group) => directGroup(group, self.userId)),
+			...synced.directGroups.map((group) => directGroup(group, self.userId, directStates.get(group.channelId))),
 		],
 		users: [...users.values()],
 		notes: Object.fromEntries(synced.userNotes.map((entry) => [id(entry.targetId), entry.note])),

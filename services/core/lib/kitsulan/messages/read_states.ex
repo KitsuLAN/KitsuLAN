@@ -31,8 +31,14 @@ defmodule Kitsulan.Messages.ReadStates do
   `Snowflake.fence/0`, Р313): id сообщений могут опережать часы. Личный
   канал — от времени: до открытия в нём сообщений нет.
   """
-  @spec default_last_read(Kitsulan.Guilds.Member.t() | %{joined_at: DateTime.t()} | DateTime.t()) ::
+  @spec default_last_read(
+          Kitsulan.Direct.State.group_member()
+          | Kitsulan.Guilds.Member.t()
+          | %{joined_at: DateTime.t()}
+          | DateTime.t()
+        ) ::
           non_neg_integer()
+  def default_last_read(%{history_floor: first}), do: max(0, first - 1)
   def default_last_read(%Kitsulan.Guilds.Member{joined_id: joined_id}), do: joined_id - 1
   def default_last_read(%{joined_at: %DateTime{} = joined_at}), do: default_last_read(joined_at)
 

@@ -3,11 +3,11 @@ defmodule Kitsulan.Direct.Commands do
   Команды личного канала — их выполняет его процесс (`Kitsulan.Direct.Server`).
   Хранение — общее с гильдиями (`Kitsulan.Messages.Store`).
 
-  Ролей и @everyone нет; каждое непрочитанное сообщение собеседника —
-  упоминание (Р51). Заблокированному отказ неотличим от «нет общей
-  гильдии»: «сообщение не доставлено».
+  Ролей и @everyone нет. В счётчик входят все непрочитанные сообщения (Р51).
+  В парном диалоге блокировка запрещает доставку. В группе переписка
+  продолжается, сообщения заблокированных авторов скрывает клиент.
 
-  Реакции и закрепы (Р75) — обоим участникам, без прав. Поставить реакцию и
+  Реакции и закрепы (Р75) доступны участникам в пределах их истории. Поставить реакцию и
   закрепить — тогда же, когда можно писать; снять свою реакцию и открепить —
   всегда, как править своё после блокировки.
   """
@@ -34,7 +34,7 @@ defmodule Kitsulan.Direct.Commands do
     with {:ok, me} <- participant(state, actor),
          {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)),
          :ok <- deliverable(me, "сообщение не доставлено"),
-         :ok <- check_media(me, attrs) do
+         :ok <- check_recipients(state, me, attrs) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP.
       create(state, me, content, attrs)
     end
@@ -76,8 +76,33 @@ defmodule Kitsulan.Direct.Commands do
     end
   end
 
+  defp check_recipients(%{group: false}, me, attrs), do: check_media(me, attrs)
+
+  defp check_recipients(state, me, attrs) do
+    Enum.reduce_while(Map.keys(state.participants), :ok, fn id, _ ->
+      case check_media(%{user_id: me.user_id, peer_id: id}, attrs) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp mentions(%{group: false}, _, _, _), do: []
+
+  defp mentions(state, actor, content, attrs) do
+    ids = Kitsulan.Messages.Mentions.group(content, state.participants)
+
+    with true <- Map.get(attrs, :mention_reply_author, false),
+         id when is_integer(id) and id > 0 <- attrs.reply_to_id,
+         target when target != actor and is_map_key(state.participants, target) <-
+           Store.reply_author(state.channel_id, id) do
+      Enum.uniq([target | ids])
+    else
+      _ -> ids
+    end
+  end
+
   defp create(state, me, content, attrs) do
-    peer = state.participants[me.peer_id]
     channel_id = state.channel_id
 
     %{message: message, pts: pts, replies: replies, notified: notified} =
@@ -87,17 +112,18 @@ defmodule Kitsulan.Direct.Commands do
           author_id: me.user_id,
           content: content,
           reply_to_id: attrs.reply_to_id,
+          mention_user_ids: mentions(state, me.user_id, content, attrs),
           nonce: attrs.nonce,
           attachments: Map.get(attrs, :attachments, []),
           stickers: Map.get(attrs, :stickers, []),
           forward: Map.get(attrs, :forward)
         },
         nil,
-        if(peer.user_id == me.user_id, do: %{}, else: %{peer.user_id => peer})
+        Map.delete(state.participants, me.user_id)
       )
 
     # Собеседник узнаёт о канале с первым сообщением — до самого сообщения.
-    {state, revealed} = reveal_pair(state, me)
+    {state, revealed} = if state.group, do: {state, []}, else: reveal_pair(state, me)
 
     events =
       revealed ++
@@ -123,7 +149,12 @@ defmodule Kitsulan.Direct.Commands do
         [message] = Store.with_reactions([message], actor)
         {:ok, %{message: message, pts: 0, applied: false}, state, []}
       else
-        {updated, pts} = Store.update!(message, content, issued)
+        changes =
+          if state.group,
+            do: [mention_user_ids: Kitsulan.Messages.Mentions.group(content, state.participants)],
+            else: []
+
+        {updated, pts} = Store.update!(message, content, issued, changes)
 
         updated = Store.with_reactors(updated)
 
@@ -300,6 +331,7 @@ defmodule Kitsulan.Direct.Commands do
      [{:message_updated, message, pts, people([message])}]}
   end
 
+  defp deliverable(%{join_id: _}, _text), do: :ok
   defp deliverable(%{user_id: id, peer_id: id}, _text), do: :ok
 
   defp deliverable(me, text) do

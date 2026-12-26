@@ -198,7 +198,7 @@ defmodule Kitsulan.Messages do
   def pin_attachment(guild_id, actor, channel_id, message_id, hash, pinned) do
     hex = Base.encode16(hash, case: :lower)
 
-    with :ok <- authorize(guild_id, actor, channel_id, [:view_channel, :read_history]),
+    with :ok <- History.authorize(guild_id, actor, channel_id, message_id),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          {:ok, file} <- large_file(message, hex) do
       if file["pinned"] == true == pinned do
@@ -554,10 +554,7 @@ defmodule Kitsulan.Messages do
     |> Enum.flat_map(fn
       {0, channel_ids} ->
         for channel_id <- channel_ids do
-          case access(0, viewer, channel_id, []) do
-            {:ok, _} -> {channel_id, {:ok, 0}}
-            {:error, _} = error -> {channel_id, error}
-          end
+          {channel_id, History.floor(0, viewer, channel_id)}
         end
 
       {guild_id, channel_ids} ->
@@ -878,16 +875,21 @@ defmodule Kitsulan.Messages do
         |> Map.put(:guild_id, guild_id)
 
       # Другим устройствам того же пользователя — ReadStateUpdated с готовыми числами.
-      Phoenix.PubSub.broadcast(
-        Kitsulan.PubSub,
-        "user:#{viewer}",
+      event =
         {:read_state_changed, guild_id, channel_id,
          %{
            last_read: view.last_read_message_id,
            mention_count: view.mention_count,
            unread: view.unread_count
          }}
-      )
+
+      event =
+        case member do
+          %{join_id: join_id} when guild_id == 0 -> {:group_event, channel_id, join_id, event}
+          _ -> event
+        end
+
+      Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{viewer}", event)
 
       {:ok, view}
     end

@@ -16,6 +16,8 @@ defmodule Kitsulan.Messages.Mentions do
 
   @type t :: %{user_ids: [non_neg_integer()], role_ids: [non_neg_integer()], everyone: boolean()}
 
+  def group(content, members), do: ids(@user, content) |> Enum.filter(&Map.has_key?(members, &1))
+
   @spec parse(String.t(), State.t(), non_neg_integer(), non_neg_integer()) :: t()
   def parse(content, %State{} = state, author_id, channel_id) do
     mask = Permissions.in_channel(state, author_id, channel_id)

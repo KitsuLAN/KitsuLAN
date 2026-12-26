@@ -478,7 +478,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			return [
 				...group.members.filter((member) => member.userId !== context.selfId)
 					.map((member) => dispatch('USER_UPDATE', userCard(member))),
-				dispatch('CHANNEL_CREATE', directGroup(group, context.selfId)),
+				dispatch(context.directGroup(channelId) ? 'CHANNEL_UPDATE' : 'CHANNEL_CREATE', directGroup(group, context.selfId)),
 			];
 		}
 		case 'directChannelClosed':

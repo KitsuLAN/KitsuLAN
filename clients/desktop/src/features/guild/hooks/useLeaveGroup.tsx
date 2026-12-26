@@ -43,8 +43,8 @@ const LeaveGroupModal = ({channelId}: {channelId: string}) => {
 		<LeaveConfirmModal
 			title={i18n._(LEAVE_GROUP_DESCRIPTOR)}
 			body={i18n._(ARE_YOU_SURE_YOU_WANT_TO_LEAVE_THIS_DESCRIPTOR)}
-			allowDeleteMessages={KitsulanCapabilities.groupMessages}
-			extraSwitches={KitsulanCapabilities.groupMessages && (
+			allowDeleteMessages={KitsulanCapabilities.groupLeaveOptions}
+			extraSwitches={KitsulanCapabilities.groupLeaveOptions && (
 				<Switch
 					label={i18n._(LEAVE_SILENTLY_DESCRIPTOR)}
 					description={i18n._(LEAVE_SILENTLY_DESCRIPTION_DESCRIPTOR)}
