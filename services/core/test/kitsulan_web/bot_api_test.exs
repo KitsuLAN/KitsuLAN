@@ -236,6 +236,180 @@ defmodule KitsulanWeb.BotAPITest do
     |> Map.fetch!(:status)
   end
 
+  @part 10 * 1024 * 1024
+  defp parts(c) do
+    path = "/api/v10/channels/#{c.public}/attachments"
+    file = %{id: "0", filename: "parts.bin", file_size: @part + 3}
+
+    assert %{
+             "attachments" => [
+               %{
+                 "upload_mode" => "multipart",
+                 "upload_filename" => name,
+                 "upload_id" => id,
+                 "part_size" => @part,
+                 "parts" => [
+                   %{"part_number" => 1, "upload_url" => a},
+                   %{"part_number" => 2, "upload_url" => b}
+                 ]
+               }
+             ]
+           } = json_response(req(c, :post, path, %{attachments: [file]}), 200)
+
+    {path, URI.parse(a).path, URI.parse(b).path,
+     %{uploads: [%{upload_id: id, upload_filename: name}]},
+     %{attachments: [Map.put(file, :upload_filename, name)]}}
+  end
+
+  if System.get_env("KL_BOT_KITSUNEBI_IMAGE") do
+    @tag timeout: 120_000
+    test "Kitsunebi: параллельные PUT через HTTP и сверка собранного файла", c do
+      alias Kitsulan.Files
+
+      {id, 0} =
+        System.cmd("docker", [
+          "run",
+          "--rm",
+          "--pull=never",
+          "-d",
+          "-p",
+          "127.0.0.1::4200",
+          "-e",
+          "KITSUNEBI_TRUSTED_ISSUERS=" <> Files.issuer(),
+          System.fetch_env!("KL_BOT_KITSUNEBI_IMAGE")
+        ])
+
+      id = String.trim(id)
+      old = Application.get_env(:kitsulan, :files_url)
+
+      on_exit(fn ->
+        Application.put_env(:kitsulan, :files_url, old)
+        System.cmd("docker", ["stop", id])
+      end)
+
+      {address, 0} = System.cmd("docker", ["port", id, "4200/tcp"])
+      base = "http://" <> String.trim(address)
+      Application.put_env(:kitsulan, :files_url, base)
+
+      assert Enum.any?(1..60, fn _ ->
+               Process.sleep(250)
+               Files.ready(500) == :ok
+             end)
+
+      grant(c, use_role: true)
+      {path, a, b, batch, post} = parts(c)
+      data = :crypto.strong_rand_bytes(@part)
+
+      tasks =
+        for {url, bytes} <- [{b, "end"}, {a, data}] do
+          Task.async(fn ->
+            {:ok, response} =
+              Req.put("http://127.0.0.1:#{c.port}" <> url,
+                body: bytes,
+                retry: false,
+                receive_timeout: 30_000
+              )
+
+            response.status
+          end)
+        end
+
+      assert Task.await_many(tasks, 40_000) == [200, 200]
+      assert put_file(b, "end") == 200
+      assert req(c, :post, path <> "/complete", batch).status == 200
+      assert %{"id" => mid} = json_response(req(c, :post, c.path, post), 200)
+      {:ok, m} = Kitsulan.Messages.Store.fetch(c.public, String.to_integer(mid))
+      [file] = m.attachments
+      ns = file["ns"]
+      hex = file["blake3"]
+      {:ok, passport} = Files.scan_passport(ns, hex)
+
+      {:ok, %{status: 200, body: actual}} =
+        Req.get(base <> "/v1/ns/" <> ns <> "/blob/" <> hex,
+          headers: [{"authorization", "Bearer " <> passport}],
+          decode_body: false,
+          retry: false
+        )
+
+      assert :crypto.hash(:sha256, actual) == :crypto.hash(:sha256, [data, "end"])
+    end
+  end
+
+  test "части в обратном порядке, повтор, сборка, публикация и проверка байтов", c do
+    KitsulanWeb.TestMedia.node_for_media()
+    grant(c, use_role: true)
+    assert Kitsulan.BotUploadParts.part_size(@part) == nil
+    assert Kitsulan.BotUploadParts.part_size(201 * 1024 * 1024) == 11 * 1024 * 1024
+    {path, a, b, batch, post} = parts(c)
+    done = path <> "/complete"
+    assert put_file(Path.join(Path.dirname(b), hd(batch.uploads).upload_id), "end") == 404
+    assert put_file(b, "ab") == 400
+    assert put_file(b, "end") == 200
+    assert put_file(b, "end") == 200
+    assert put_file(b, "bad") == 400
+    assert req(c, :post, done, batch).status == 400
+    assert req(c, :post, c.path, post).status == 400
+    data = :binary.copy("a", @part)
+    assert put_file(a, data) == 200
+    name = hd(batch.uploads).upload_filename
+
+    assert %{"uploads" => [%{"upload_filename" => ^name}]} =
+             json_response(req(c, :post, done, batch), 200)
+
+    assert req(c, :post, done, batch).status == 200
+    assert put_file(b, "end") == 404
+    assert req(c, :post, path <> "/abort", batch).status == 400
+
+    assert %{"attachments" => [%{"filename" => "parts.bin"}]} =
+             json_response(req(c, :post, c.path, post), 200)
+
+    expected = data <> "end"
+
+    key =
+      {"kitsulan:guild:#{c.guild_id}",
+       Base.encode16(:crypto.hash(:sha256, expected), case: :lower)}
+
+    assert [{_, ^expected}] = :ets.lookup(:test_media_objects, key)
+  end
+
+  test "отмена, привязка частей к каналу, разрешения и срок", c do
+    KitsulanWeb.TestMedia.node_for_media()
+    grant(c, use_role: true)
+    {path, a, b, batch, _} = parts(c)
+    assert put_file(b, "end") == 200
+    tid = thread(c, c.public)
+    assert req(c, :post, "/api/v10/channels/#{tid}/attachments/abort", batch).status == 400
+    overwrite(c, c.public, role(c), [], [:attach_files])
+    assert put_file(b, "end") == 404
+    assert req(c, :post, path <> "/complete", batch).status == 403
+    overwrite(c, c.public, role(c), [:attach_files], [])
+    assert req(c, :post, path <> "/abort", batch).status == 204
+    assert put_file(a, "x") == 404
+    assert put_file(b, "end") == 404
+    {_, _, b, _, _} = parts(c)
+    Kitsulan.Repo.query!("UPDATE bot_uploads SET expires_at=now()-interval '1 second'")
+    assert put_file(b, "end") == 404
+    assert Kitsulan.BotUploads.sweep() == 1
+    assert [[0]] = Kitsulan.Repo.query!("SELECT count(*) FROM bot_upload_parts").rows
+  end
+
+  test "после ошибки чтения можно завершить без повторной передачи частей", c do
+    KitsulanWeb.TestMedia.node_for_media()
+    grant(c, use_role: true)
+    {path, a, b, batch, _} = parts(c)
+    assert put_file(a, :binary.copy("x", @part)) == 200
+    assert put_file(b, "end") == 200
+
+    key =
+      {"kitsulan:bot-parts:#{c.guild_id}",
+       Base.encode16(:crypto.hash(:sha256, "end"), case: :lower)}
+
+    :ets.insert(:test_media_objects, {key, "bad"})
+    assert req(c, :post, path <> "/complete", batch).status == 503
+    :ets.insert(:test_media_objects, {key, "end"})
+    assert req(c, :post, path <> "/complete", batch).status == 200
+  end
+
   test "загрузка до отправки, границы размера, одноразовая публикация, повтор и правка", c do
     KitsulanWeb.TestMedia.node_for_media()
     grant(c, use_role: true)

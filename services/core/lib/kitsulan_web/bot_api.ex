@@ -106,6 +106,26 @@ defmodule KitsulanWeb.BotAPI do
     end
   end
 
+  defp request(conn, actor, "POST", ["channels", raw, "attachments", action])
+       when action in ["complete", "abort"] do
+    with {:ok, cid} <- id(raw),
+         [mime] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(mime),
+         {:ok, bytes, [], updated} <- body(conn, {"application", "json"}) do
+      with {:ok, %{"uploads" => uploads}} <- Jason.decode(bytes),
+           {:ok, _} <- Kitsulan.BotUploadParts.finish(actor, cid, action, uploads) do
+        if action == "abort",
+          do: send_resp(updated, 204, ""),
+          else:
+            json(updated, 200, %{uploads: Enum.map(uploads, &Map.take(&1, ["upload_filename"]))})
+      else
+        other -> failure(updated, other)
+      end
+    else
+      other -> failure(conn, other)
+    end
+  end
+
   defp request(conn, actor, "POST", ["channels", raw, "attachments"]) do
     with {:ok, cid} <- id(raw),
          [mime] <- get_req_header(conn, "content-type"),
@@ -413,6 +433,10 @@ defmodule KitsulanWeb.BotAPI do
     do: error(conn, 403, 50013, "Missing Permissions")
 
   defp failure(conn, {:error, %{code: :rate_limited, retry_after_ms: ms}}), do: slow(conn, ms)
+
+  defp failure(conn, {:error, %{code: :unavailable}}),
+    do: error(conn, 503, 0, "Storage unavailable")
+
   defp failure(conn, {:error, %{code: :not_found}}), do: failure(conn, :missing)
   defp failure(conn, :missing), do: error(conn, 404, 0, "404: Not Found")
   defp failure(conn, :large), do: error(conn, 413, 40005, "Request entity too large")

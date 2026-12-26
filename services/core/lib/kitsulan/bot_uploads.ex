@@ -34,11 +34,13 @@ defmodule Kitsulan.BotUploads do
         for f <- items do
           ticket = key()
           put = key()
+          part_size = Kitsulan.BotUploadParts.part_size(f["file_size"])
 
           Repo.insert_all("bot_uploads", [
             %{
               ticket: Secret.hash(ticket),
               put_key: Secret.hash(put),
+              part_size: part_size,
               role_id: role,
               token_hash: digest,
               channel_id: cid,
@@ -48,15 +50,15 @@ defmodule Kitsulan.BotUploads do
             }
           ])
 
-          %{
+          info = %{
             id: f["id"],
             filename: f["filename"],
             file_size: f["file_size"],
             content_type: MIME.from_path(f["filename"]),
-            upload_mode: "singlepart",
-            upload_url: base <> "/uploads/" <> put,
             upload_filename: ticket
           }
+
+          Kitsulan.BotUploadParts.plan(base, info, put, part_size)
         end
       end)
     else
@@ -74,13 +76,16 @@ defmodule Kitsulan.BotUploads do
 
   defp valid?(_, _), do: false
 
+  def lookup("p_" <> <<key::binary-size(43)>>), do: Kitsulan.BotUploadParts.lookup(key)
+
   def lookup(<<key::binary-size(43)>>) do
     q =
       from u in "bot_uploads",
         join: r in "roles",
         on: r.id == u.role_id,
         where:
-          u.put_key == ^Secret.hash(key) and is_nil(u.blob) and u.expires_at > fragment("now()"),
+          u.put_key == ^Secret.hash(key) and is_nil(u.part_size) and is_nil(u.blob) and
+            u.expires_at > fragment("now()"),
         select: %{
           actor: {r.bot_id, u.token_hash},
           cid: u.channel_id,
@@ -99,6 +104,8 @@ defmodule Kitsulan.BotUploads do
   end
 
   def lookup(_), do: :missing
+
+  def store(%{part: _} = slot, path), do: Kitsulan.BotUploadParts.store(slot, path)
 
   def store(slot, path) do
     ns = Files.namespace(slot.gid, slot.cid)

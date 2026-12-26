@@ -8,9 +8,22 @@ defmodule KitsulanWeb.TestMedia do
     plug :dispatch
 
     put "/v1/ns/:ns/blob" do
-      {:ok, bytes, conn} = read_body(conn)
+      {:ok, bytes, conn} = read_body(conn, length: 32 * 1024 * 1024)
       [_] = get_req_header(conn, "authorization")
-      reply(conn, %{blake3: Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)})
+      hex = Base.encode16(:crypto.hash(:sha256, bytes), case: :lower)
+      :ets.insert(:test_media_objects, {{ns, hex}, bytes})
+      reply(conn, %{blake3: hex})
+    end
+
+    get "/v1/ns/:ns/blob/:hex" do
+      ["Bearer " <> _] = get_req_header(conn, "authorization")
+      ["bytes=" <> range] = get_req_header(conn, "range")
+      [first, last] = String.split(range, "-") |> Enum.map(&String.to_integer/1)
+
+      case :ets.lookup(:test_media_objects, {ns, hex}) do
+        [{_, bytes}] -> send_resp(conn, 206, binary_part(bytes, first, last - first + 1))
+        [] -> send_resp(conn, 404, "")
+      end
     end
 
     post "/v1/ns/:ns/previews" do
@@ -28,6 +41,7 @@ defmodule KitsulanWeb.TestMedia do
   end
 
   def node_for_media do
+    :ets.new(:test_media_objects, [:named_table, :public])
     {:ok, server} = Bandit.start_link(plug: MediaNode, port: 0, startup_log: false)
     {:ok, {_, port}} = ThousandIsland.listener_info(server)
     old = Application.get_env(:kitsulan, :files_url)

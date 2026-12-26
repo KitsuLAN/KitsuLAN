@@ -347,6 +347,57 @@ defmodule Kitsulan.Files do
   end
 
   def put_webhook(namespace, path, size) do
+    put_stream(namespace, File.stream!(path, 262_144, []), size)
+  end
+
+  # Читаем части диапазонами, отдельным пулом от исходящего PUT.
+  # При ошибке не отправляем последний блок и не публикуем неполную сборку.
+  def join_bot_parts(from_ns, to_ns, parts, size) do
+    with {:ok, base} <- internal_base() do
+      body =
+        Stream.flat_map(parts, fn part ->
+          hex = Base.encode16(part.blob, case: :lower)
+          url = blob_url(base, from_ns) <> "/" <> hex
+          offsets = 0..(part.size - 1)//1_048_576
+
+          Stream.transform(offsets, :crypto.hash_init(:sha256), fn first, ctx ->
+            {:ok, token} = scan_passport(from_ns, hex)
+            last = min(first + 1_048_575, part.size - 1)
+            headers = [{"authorization", "Bearer " <> token}, {"range", "bytes=#{first}-#{last}"}]
+
+            case Req.get(url,
+                   headers: headers,
+                   connect_options: [timeout: 5000],
+                   compressed: false,
+                   decode_body: false,
+                   redirect: false,
+                   retry: false,
+                   receive_timeout: 60_000
+                 ) do
+              {:ok, %{status: status, body: bytes}}
+              when status in [200, 206] and byte_size(bytes) == last - first + 1 ->
+                next = :crypto.hash_update(ctx, bytes)
+
+                if last == part.size - 1 and :crypto.hash_final(next) != part.checksum,
+                  do: raise("invalid part checksum")
+
+                {[bytes], next}
+
+              _ ->
+                raise "part unavailable"
+            end
+          end)
+        end)
+
+      put_stream(to_ns, body, size)
+    end
+  rescue
+    _ ->
+      {:error,
+       Error.new(:unavailable, "Невозможно собрать части файла", reason: :storage_unavailable)}
+  end
+
+  defp put_stream(namespace, body, size) do
     with :ok <- disk_room(), {:ok, base} <- internal_base() do
       time = now()
 
@@ -361,7 +412,7 @@ defmodule Kitsulan.Files do
         })
 
       case Req.put(blob_url(base, namespace),
-             body: File.stream!(path, 262_144, []),
+             body: body,
              headers: [
                {"authorization", "Bearer " <> passport},
                {"content-length", to_string(size)}
