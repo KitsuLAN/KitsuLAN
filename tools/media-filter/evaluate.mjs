@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {metrics} from './metrics.mjs';
 
 console.log = console.info = console.error;
-const {mediaScore} = await import('./classifier.mjs');
+const {classify} = await import('./classifier.mjs');
 
 const thresholds = (process.env.THRESHOLDS || '0.5,0.7,0.85,0.95').split(',').map(Number);
 if (!thresholds.every(t => t > 0 && t <= 1)) throw Error('Invalid thresholds');
@@ -22,7 +22,7 @@ function* samples(dir) {
 }
 for (const label of ['safe', 'sensitive']) {
   for (const path of samples('/samples/' + label)) {
-    let score = null;
+    let decisions = null;
     if (statSync(path).size <= 16 * 1024 * 1024) {
       const bytes = readFileSync(path);
       const key = createHash('sha256').update(bytes).digest('hex');
@@ -33,11 +33,11 @@ for (const label of ['safe', 'sensitive']) {
       }
       seen.set(key, label);
       try {
-        score = await mediaScore(bytes, /\.(mp4|webm|mov|avi|mkv|m4v|mpeg|ts)$/i.test(path));
+        decisions = await classify(bytes, /\.(mp4|webm|mov|avi|mkv|m4v|mpeg|ts)$/i.test(path), thresholds);
       } catch { /* Decode failures count separately. */ }
     }
-    for (const row of rows) {
-      row[label][score === null ? 'unknown' : score >= row.threshold ? 'sensitive' : 'clear']++;
+    for (const [index, row] of rows.entries()) {
+      row[label][decisions === null ? 'unknown' : decisions[index] ? 'sensitive' : 'clear']++;
     }
   }
 }
