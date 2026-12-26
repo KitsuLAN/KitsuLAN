@@ -12,6 +12,7 @@ import {
 	START_VOICE_CALL_DESCRIPTOR,
 } from '@app/features/i18n/utils/CommonMessageDescriptors';
 import {Logger} from '@app/features/platform/utils/AppLogger';
+import * as ToastCommands from '@app/features/ui/commands/ToastCommands';
 import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import {modal} from '@app/features/ui/commands/ModalCommands';
 import * as CallCommands from '@app/features/voice/commands/CallCommands';
@@ -28,20 +29,18 @@ const ARE_YOU_SURE_YOU_WANT_TO_START_A_2_DESCRIPTOR = msg({
 	message: 'Start a voice call?',
 	comment: 'Confirm dialog body before starting a 1:1 voice call.',
 });
+const SILENT_CALL_HINT = msg({message: 'Hold Shift while clicking the call button to start without ringing.'});
+const SILENT_CALL_NOTICE = msg({message: 'Connecting without ringing'});
 const logger = new Logger('CallUtils');
 
 export interface CallStartConfirmationOptions {
-	bypassConfirm?: boolean;
+	silent?: boolean;
 	kind?: 'voice' | 'video';
-	showShiftBypassConfirmationTip?: boolean;
+	showSilentCallTip?: boolean;
 }
 
 export interface CallStartConfirmationEvent {
 	shiftKey?: boolean;
-}
-
-function shouldBypassCallStartConfirmation(event?: CallStartConfirmationEvent | null): boolean {
-	return Boolean(event?.shiftKey);
 }
 
 export function getCallStartRequestOptions(
@@ -50,12 +49,12 @@ export function getCallStartRequestOptions(
 ): CallStartConfirmationOptions {
 	return {
 		...options,
-		bypassConfirm: shouldBypassCallStartConfirmation(event),
-		showShiftBypassConfirmationTip: true,
+		silent: Boolean(event?.shiftKey),
+		showSilentCallTip: true,
 	};
 }
 
-async function checkAndStartCall(channelId: string, selected?: Array<string>): Promise<boolean> {
+async function checkAndStartCall(i18n: I18n, channelId: string, selected?: Array<string>): Promise<boolean> {
 	try {
 		const {ringable} = await CallCommands.checkCallEligibility(channelId);
 		if (!ringable) {
@@ -65,6 +64,9 @@ async function checkAndStartCall(channelId: string, selected?: Array<string>): P
 			return false;
 		}
 		CallCommands.startCall(channelId, selected);
+		if (selected?.length === 0) {
+			ToastCommands.createToast({type: 'info', children: i18n._(SILENT_CALL_NOTICE)});
+		}
 		return true;
 	} catch (error) {
 		logger.error('Failed to check call eligibility:', error);
@@ -72,12 +74,14 @@ async function checkAndStartCall(channelId: string, selected?: Array<string>): P
 	}
 }
 
-function GroupCallDialog({channelId, ids, title, ru}: {
+function GroupCallDialog({channelId, ids, title, i18n, showSilentCallTip}: {
 	channelId: string;
 	ids: Array<string>;
 	title: string;
-	ru: boolean;
+	i18n: I18n;
+	showSilentCallTip: boolean;
 }) {
+	const ru = i18n.locale.startsWith('ru');
 	const [selected, setSelected] = useState(ids);
 	return (
 		<ConfirmModal
@@ -85,6 +89,7 @@ function GroupCallDialog({channelId, ids, title, ru}: {
 			description={
 				<span style={{display: 'grid', gap: 10}}>
 					{ru ? 'Кому позвонить? Учитываются настройки каждого участника.' : 'Who should ring? Each member’s call settings apply.'}
+					{showSilentCallTip && <span>{i18n._(SILENT_CALL_HINT)}</span>}
 					<label>
 						<input type="checkbox" checked={!selected.length} onChange={() => setSelected(selected.length ? [] : ids)} />
 						{ru ? ' Начать без вызова' : ' Start quietly'}
@@ -102,7 +107,7 @@ function GroupCallDialog({channelId, ids, title, ru}: {
 			}
 			primaryText={selected.length ? title : ru ? 'Начать без вызова' : 'Start quietly'}
 			primaryVariant="primary"
-			onPrimary={async () => { await checkAndStartCall(channelId, selected); }}
+			onPrimary={async () => { await checkAndStartCall(i18n, channelId, selected); }}
 		/>
 	);
 }
@@ -112,18 +117,26 @@ export async function requestStartCall(
 	channelId: string,
 	options: CallStartConfirmationOptions = {},
 ): Promise<void> {
-	const {bypassConfirm = false, kind = 'voice', showShiftBypassConfirmationTip = false} = options;
+	const {silent = false, kind = 'voice', showSilentCallTip = false} = options;
 	VoiceP2pConsent.revoke(channelId);
+	if (silent) {
+		// An omitted selection rings everyone. An empty selection only joins voice.
+		await checkAndStartCall(i18n, channelId, []);
+		return;
+	}
 	const channel = Channels.getChannel(channelId);
 	if (channel?.isGroupDM()) {
 		const ids = channel.recipientIds.filter((id) => id !== Users.getCurrentUser()?.id);
 		const title = i18n._(kind === 'video' ? START_VIDEO_CALL_DESCRIPTOR : START_VOICE_CALL_DESCRIPTOR);
-		ModalCommands.push(modal(() => <GroupCallDialog channelId={channelId} ids={ids} title={title} ru={i18n.locale.startsWith('ru')} />));
+		ModalCommands.push(
+			modal(() => (
+				<GroupCallDialog channelId={channelId} ids={ids} title={title} i18n={i18n} showSilentCallTip={showSilentCallTip} />
+			)),
+		);
 		return;
 	}
-	const shouldConfirm = Accessibility.confirmBeforeStartingCalls && !bypassConfirm;
-	if (!shouldConfirm) {
-		await checkAndStartCall(channelId);
+	if (!Accessibility.confirmBeforeStartingCalls) {
+		await checkAndStartCall(i18n, channelId);
 		return;
 	}
 	const isVideoCall = kind === 'video';
@@ -133,16 +146,16 @@ export async function requestStartCall(
 			<ConfirmModal
 				title={getTitle()}
 				description={
-					isVideoCall
-						? i18n._(ARE_YOU_SURE_YOU_WANT_TO_START_A_DESCRIPTOR)
-						: i18n._(ARE_YOU_SURE_YOU_WANT_TO_START_A_2_DESCRIPTOR)
+					<>
+						{i18n._(isVideoCall ? ARE_YOU_SURE_YOU_WANT_TO_START_A_DESCRIPTOR : ARE_YOU_SURE_YOU_WANT_TO_START_A_2_DESCRIPTOR)}
+						{showSilentCallTip && <><br />{i18n._(SILENT_CALL_HINT)}</>}
+					</>
 				}
 				primaryText={getTitle()}
 				primaryVariant="primary"
 				onPrimary={async () => {
-					await checkAndStartCall(channelId);
+					await checkAndStartCall(i18n, channelId);
 				}}
-				showShiftBypassConfirmationTip={showShiftBypassConfirmationTip}
 				data-flx="voice.call-utils.request-start-call.confirm-modal"
 			/>
 		)),

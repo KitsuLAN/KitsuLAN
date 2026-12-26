@@ -41535,3 +41535,11 @@ msgstr "Настройка действует только для будущих
 
 msgid "You can manage this group now. Messages and calls are not available yet."
 msgstr "Сейчас можно управлять группой. Переписка и звонки пока недоступны."
+
+#: src/features/voice/utils/CallUtils.tsx
+msgid "Hold Shift while clicking the call button to start without ringing."
+msgstr "Удерживайте Shift при нажатии на кнопку звонка, чтобы начать без вызова."
+
+#: src/features/voice/utils/CallUtils.tsx
+msgid "Connecting without ringing"
+msgstr "Подключаемся без вызова"

@@ -62,7 +62,7 @@ function channelRecipientIds(channelId: string, currentUserId: string): Array<st
 function initiatedRingingRecipients(channelId: string): Array<string> {
 	const callRinging = CallState.getCall(channelId)?.ringing ?? [];
 	const initiatedRecipients = CallInitiator.getInitiatedRecipients(channelId);
-	const initiatedSet = initiatedRecipients.length > 0 ? new Set(initiatedRecipients) : null;
+	const initiatedSet = CallInitiator.hasInitiated(channelId) ? new Set(initiatedRecipients) : null;
 	return initiatedSet ? callRinging.filter((userId) => initiatedSet.has(userId)) : callRinging;
 }
 

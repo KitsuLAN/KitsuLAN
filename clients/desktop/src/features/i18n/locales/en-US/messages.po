@@ -41356,3 +41356,11 @@ msgstr "A host can mirror public releases with KITSUNEBI_FOLLOW. The source and 
 #: src/kitsulan/torrents/PersonalTorrent.tsx
 msgid "Your session changed. Open the download again."
 msgstr "Your session changed. Open the download again."
+
+#: src/features/voice/utils/CallUtils.tsx
+msgid "Hold Shift while clicking the call button to start without ringing."
+msgstr "Hold Shift while clicking the call button to start without ringing."
+
+#: src/features/voice/utils/CallUtils.tsx
+msgid "Connecting without ringing"
+msgstr "Connecting without ringing"

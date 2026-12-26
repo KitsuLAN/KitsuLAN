@@ -454,7 +454,6 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 		host.cycleFilteredChannelInCurrentGuild((c) => ReadStates.getMentionCount(c.id) > 0, -1);
 	});
 	host.register('voice_start_dm_call', ({type, shiftKey}) => {
-		// KitsuLAN: звонков нет (Capabilities.voice).
 		if (type !== 'press' || !KitsulanCapabilities.voice) return;
 		const channelId = host.currentChannelId;
 		if (!channelId) return;
@@ -466,7 +465,8 @@ export function registerDefaultKeybindHandlers(host: HandlerHost, i18n: I18n): v
 			openAccountGateFlow(i18n, callBlock.gate);
 			return;
 		}
-		void CallUtils.requestStartCall(i18n, channelId, CallUtils.getCallStartRequestOptions({shiftKey}, {kind: 'voice'}));
+		const silent = Boolean(shiftKey) && !Keybind.getByAction('voice_start_dm_call').combo.shift;
+		void CallUtils.requestStartCall(i18n, channelId, {kind: 'voice', silent});
 	});
 	host.register('chat_toggle_pins', ({type}) => {
 		if (type !== 'press') return;

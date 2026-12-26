@@ -11,12 +11,8 @@ class CallInitiator {
 	}
 
 	markInitiated(channelId: string, recipients: ReadonlyArray<string>): void {
-		const filtered = recipients.filter(Boolean);
-		if (filtered.length === 0) {
-			this.initiatedRecipients.delete(channelId);
-			return;
-		}
-		this.initiatedRecipients.set(channelId, new Set(filtered));
+		// A quiet call still originated on this device.
+		this.initiatedRecipients.set(channelId, new Set(recipients.filter(Boolean)));
 	}
 
 	getInitiatedRecipients(channelId: string): Array<string> {
