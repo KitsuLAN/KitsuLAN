@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {showGenericErrorModal} from '@app/features/app/components/alerts/GenericErrorModalCommands';
 
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
@@ -262,18 +263,18 @@ export const GroupDMMemberContextMenu: React.FC<GroupDMMemberContextMenuProps> =
 							onClose={onClose}
 							data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.user-profile-menu-item"
 						/>
-						<MentionUserMenuItem
+						{KitsulanCapabilities.groupMessages && <MentionUserMenuItem
 							user={user}
 							onClose={onClose}
 							data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.mention-user-menu-item"
-						/>
-						<MenuItem
+						/>}
+						{KitsulanCapabilities.groupNicknames && <MenuItem
 							icon={<EditIcon data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.edit-icon" />}
 							onClick={handleChangeNickname}
 							data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.menu-item.change-nickname"
 						>
 							{i18n._(CHANGE_MY_GROUP_NICKNAME_DESCRIPTOR)}
-						</MenuItem>
+						</MenuItem>}
 					</MenuGroup>
 					{advancedMenuGroup}
 				</>
@@ -288,11 +289,11 @@ export const GroupDMMemberContextMenu: React.FC<GroupDMMemberContextMenuProps> =
 						onClose={onClose}
 						data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.user-profile-menu-item--2"
 					/>
-					<MentionUserMenuItem
+					{KitsulanCapabilities.groupMessages && <MentionUserMenuItem
 						user={user}
 						onClose={onClose}
 						data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.mention-user-menu-item--2"
-					/>
+					/>}
 					<MessageUserMenuItem
 						user={user}
 						onClose={onClose}
@@ -348,7 +349,7 @@ export const GroupDMMemberContextMenu: React.FC<GroupDMMemberContextMenuProps> =
 								{i18n._(MAKE_GROUP_OWNER_DESCRIPTOR)}
 							</MenuItem>
 						)}
-						<MenuItem
+						{KitsulanCapabilities.groupNicknames && <MenuItem
 							icon={
 								<ChangeNicknameIcon data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.change-nickname-icon" />
 							}
@@ -356,7 +357,7 @@ export const GroupDMMemberContextMenu: React.FC<GroupDMMemberContextMenuProps> =
 							data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.menu-item.change-nickname--2"
 						>
 							{i18n._(CHANGE_GROUP_NICKNAME_DESCRIPTOR)}
-						</MenuItem>
+						</MenuItem>}
 					</MenuGroup>
 				)}
 				<MenuGroup data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.menu-group--6">

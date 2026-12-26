@@ -3,7 +3,7 @@
 import type {GuildCounts, TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {replaceEncryptedChannels} from '@app/kitsulan/voice/e2ee/EncryptedChannels';
 import type {AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
-import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
+import type {DirectChannel, DirectGroup} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Event, Synced} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
@@ -68,6 +68,7 @@ export class SessionMirror {
 	/** Ветки (Р360), которые сессия видела: их сообщество — для команд сообщений в ветке. */
 	private readonly threads = new Map<bigint, Thread>();
 	/** Личные каналы сессии — с `can_send`: им мост отвечает, можно ли звонить (Р285). */
+	private readonly directGroups = new Map<bigint, DirectGroup>();
 	private readonly directChannels = new Map<bigint, DirectChannel>();
 	private readonly notifications = new Map<bigint, Map<bigint, NotificationSettings>>();
 	/** Свой nonce запроса участников → общий учёт запроса Fluxer (по id он делится на части). */
@@ -105,13 +106,14 @@ export class SessionMirror {
 			fluxerNonce: (nonce) => this.nonces.fluxer(nonce),
 			guildCounts: (guildId) => this.counts.get(guildId),
 			attachmentUrl: (guildId, channelId, hex) => this.tickets.fileUrl(guildId, channelId, hex, nowMs),
+			directGroup: (channelId) => this.directGroups.get(channelId),
 			directChannel: (channelId) => this.directChannels.get(channelId),
 		};
 	}
 
 	/** Гильдия канала: 0n — личный канал; undefined — сессия такого канала не знает. */
 	guildOf(channelId: bigint): bigint | undefined {
-		if (this.directChannels.has(channelId)) return 0n;
+		if (this.directChannels.has(channelId) || this.directGroups.has(channelId)) return 0n;
 		return this.channels.get(channelId)?.guildId ?? this.threads.get(channelId)?.guildId;
 	}
 
@@ -185,6 +187,7 @@ export class SessionMirror {
 		this.channels.clear();
 		this.threads.clear();
 		this.directChannels.clear();
+		this.directGroups.clear();
 		this.notifications.clear();
 		this.requests.clear();
 		this.counts.clear();
@@ -214,6 +217,10 @@ export class SessionMirror {
 		if (synced.visit?.guild !== undefined) {
 			this.guilds.set(synced.visit.guild.guildId, synced.visit.guild);
 			for (const channel of synced.visit.channels) this.channels.set(channel.channelId, channel);
+		}
+		for (const group of synced.directGroups) {
+			this.directGroups.set(group.channelId, group);
+			for (const member of group.members) if (member.userId !== this.selfId) this.rememberUser(member);
 		}
 		for (const channel of synced.directChannels) this.directChannels.set(channel.channelId, channel);
 		for (const row of synced.notificationSettings) this.rememberNotification(row);
@@ -345,6 +352,15 @@ export class SessionMirror {
 				for (const user of kind.value.users) this.rememberUser(user);
 				for (const member of kind.value.members) this.rememberMember(member);
 				return;
+			case 'directGroupChanged': {
+				const {channelId, group} = kind.value;
+				if (group === undefined) this.directGroups.delete(channelId);
+				else {
+					this.directGroups.set(channelId, group);
+					for (const member of group.members) if (member.userId !== this.selfId) this.rememberUser(member);
+				}
+				break;
+			}
 			case 'directChannelClosed':
 				this.directChannels.delete(kind.value.channelId);
 				return;

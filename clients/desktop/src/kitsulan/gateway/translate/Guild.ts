@@ -34,7 +34,7 @@ import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMember
 import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
 import type {GuildRole} from '@fluxer/schema/src/domains/guild/GuildRoleSchemas';
 import type {UserPartial} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
-import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
+import type {DirectChannel, DirectGroup} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {GuildSnapshot, VoiceState} from '@kitsulan/proto/kitsulan/gateway/v1/gateway_pb';
 import {
 	type Channel,
@@ -262,6 +262,18 @@ export function guildChannels(
 	return channels.map((channel) =>
 		guildChannel(channel, byId.get(channel.parentId), stateById.get(channel.channelId)),
 	);
+}
+
+export function directGroup(group: DirectGroup, self: bigint): WireChannel {
+	return {
+		id: id(group.channelId),
+		type: ChannelTypes.GROUP_DM,
+		owner_id: id(group.ownerId),
+		name: group.name || null,
+		group_full_history: group.fullHistory,
+		icon: group.iconWebp.length ? `data:image/webp;base64,${btoa(String.fromCharCode(...group.iconWebp))}` : null,
+		recipients: group.members.filter((member) => member.userId !== self).map(userCard),
+	};
 }
 
 /** Личный канал — DM Fluxer с одним собеседником. `can_send` у Fluxer положить некуда. */

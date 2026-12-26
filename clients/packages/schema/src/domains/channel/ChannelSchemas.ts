@@ -62,6 +62,7 @@ export const ChannelResponse = z.object({
 	topic: z.string().nullish().describe('The topic of the channel'),
 	url: z.url().nullish().describe('The URL associated with the channel'),
 	icon: z.string().nullish().describe('The icon hash of the channel (for group DMs)'),
+	group_full_history: z.boolean().optional(),
 	owner_id: SnowflakeStringType.nullish().describe('The ID of the owner of the channel (for group DMs)'),
 	type: ChannelTypeSchema.describe('The type of the channel'),
 	position: Int32Type.optional().describe('The sorting position of the channel'),
@@ -163,6 +164,7 @@ export interface Channel {
 	readonly topic?: string | null;
 	readonly url?: string | null;
 	readonly icon?: string | null;
+	readonly group_full_history?: boolean;
 	readonly owner_id?: string | null;
 	readonly type: number;
 	readonly position?: number;

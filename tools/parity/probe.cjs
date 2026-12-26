@@ -222,7 +222,7 @@ async function checkBridgeActions() {
 	const gateway = {
 		guildOf: id => id === 102n ? undefined : id === 101n ? 4n : 0n,
 		translateContext: () => ({
-			thread: () => undefined,
+			thread: () => undefined, directGroup: id => id === 103n ? {} : undefined,
 			channel: id => id === 42n ? {guildId: 4n, channelId: id, parentId: 8n, kind: 1}
 				: {overwrites: [{target: 1, targetId: 7n, allow: 4n, deny: 0n}]},
 		}),
@@ -246,7 +246,7 @@ async function checkBridgeActions() {
 	assert.deepEqual(batches, [25, 25, 25, 25]);
 	assert.equal(Object.keys(result).length, 98);
 	assert.equal(result['100'].channelId, 100n);
-	assert.deepEqual(await preview(['1', '1', '101', '102']), {'1': {channelId: 1n}});
+	assert.deepEqual(await preview(['1', '1', '101', '102', '103']), {'1': {channelId: 1n}});
 	await assert.rejects(preview([...ids, '101']), {status: 400});
 
 	const params = {channel_id: '42', message_id: '100', guild_id: '4'};
@@ -312,7 +312,7 @@ async function probe() {
 	const close = routes.find(r => r.method === 'DELETE' && r.path === '/channels/:channel_id');
 	const calls = [];
 	await close.handler({
-		params: {channel_id: '42'}, gateway: {guildOf: () => 0n},
+		params: {channel_id: '42'}, gateway: {guildOf: () => 0n, translateContext: () => ({directGroup: () => undefined})},
 		api: {direct: {closeDirectChannel: input => calls.push(input)}},
 	});
 	assert.deepEqual(calls, [{channelId: 42n}]);
@@ -323,9 +323,50 @@ async function probe() {
 	await checkProfilePrivacy();
 	await checkVoiceActivity();
 	const create = routes.find(r => r.method === 'POST' && r.path === '/users/@me/channels');
-	for (const recipients of [[], ['1', '2']]) {
-		await assert.rejects(create.handler({body: {recipients}}), {status: 501});
-	}
+	await assert.rejects(create.handler({body: {recipients: []}}), {status: 400});
+	const group = {
+		channelId: 42n, ownerId: 7n, name: 'Team', fullHistory: false, iconWebp: new Uint8Array([1, 2, 3]),
+		members: [7n, 1n, 2n].map(userId => ({userId})),
+	};
+	const changes = [];
+	const groupDeps = new Proxy({
+		...deps, ChannelTypes: {GROUP_DM: 3}, userCard: member => ({id: String(member.userId)}),
+	}, {get: (obj, key) => obj[key] ?? {}});
+	deps.directGroup = loadModule('../gateway/translate/Guild.ts', groupDeps).directGroup;
+	const request = {
+		gateway: {translateContext: () => ({selfId: 7n, directGroup: () => group})},
+		api: {direct: {
+			createDirectGroup: input => {
+				assert.deepEqual(input.userIds, [1n, 2n]);
+				return {group};
+			},
+			changeDirectGroup: input => {
+				assert.equal(input.channelId, 42n);
+				changes.push(input.change);
+				return {group};
+			},
+		}},
+		params: {channel_id: '42', user_id: '2'},
+	};
+	assert.deepEqual(await create.handler({...request, body: {recipients: ['1', '2']}}), {
+		id: '42', owner_id: '7', name: 'Team', type: 3, group_full_history: false, icon: 'data:image/webp;base64,AQID',
+		recipients: [{id: '1'}, {id: '2'}],
+	});
+	const apply = (method, suffix, body) => routes.find(r =>
+		r.method === method && r.path === '/channels/:channel_id' + suffix).handler({...request, body});
+	await apply('PUT', '/recipients', {recipients: ['3', '4']});
+	await apply('DELETE', '/recipients/:user_id');
+	await apply('PATCH', '', {name: null, group_full_history: false, icon: null});
+	await apply('PATCH', '', {owner_id: '1'});
+	await apply('DELETE', '');
+	assert.deepEqual(changes, [
+		{case: 'addUsers', value: {userIds: [3n, 4n]}},
+		{case: 'removeUser', value: 2n},
+		{case: 'settings', value: {name: '', fullHistory: false, iconWebp: new Uint8Array()}},
+		{case: 'transferOwner', value: 1n},
+		{case: 'leave', value: true},
+	]);
+	console.log('Group DM membership and history RPCs OK');
 }
 probe().catch(error => {
 	console.error(error);

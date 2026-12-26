@@ -270,6 +270,7 @@ defmodule KitsulanWeb.Gateway.Session do
       |> personal(known.account_version, direct, notifications)
       |> Map.put(:version, account_version)
       |> Map.put(:pinned_direct_ids, pinned_direct_ids)
+      |> Map.put(:direct_groups, Kitsulan.Direct.Groups.list(user_id))
 
     guilds = Enum.map(snapshots, &{&1, structure_stale?(&1, known), lobby_stale?(&1, known)})
 
@@ -335,7 +336,7 @@ defmodule KitsulanWeb.Gateway.Session do
       end)
 
     friendships = Map.new(account.friendships, &{&1.user_id, &1})
-    for {id, %{state: :friend}} <- friendships, do: send(self(), {:friend_presence, id})
+    for {id, entry} <- friendships, do: watch_friend(id, state.friendships[id], entry)
 
     {:reply, Wire.encode(frame),
      %{state | direct: direct, direct_pins_version: account_version, friendships: friendships}}
@@ -705,7 +706,7 @@ defmodule KitsulanWeb.Gateway.Session do
     if state.friendships[peer] == current do
       {:noreply, state}
     else
-      if match?(%{state: :friend}, current), do: send(self(), {:friend_presence, peer})
+      watch_friend(peer, state.friendships[peer], current)
 
       entries =
         if current,
@@ -718,6 +719,8 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   def handle_info({:block_changed, block}, state) do
+    if block.blocked, do: watch_friend(block.blocked_id, state.friendships[block.blocked_id], nil)
+
     state =
       if block.blocked,
         do: %{state | friendships: Map.delete(state.friendships, block.blocked_id)},
@@ -728,6 +731,11 @@ defmodule KitsulanWeb.Gateway.Session do
   end
 
   # --- Личные каналы (Ш4б) — от процессов каналов через PubSub `user:<id>` ---
+
+  def handle_info({:direct_group_changed, id}, state) do
+    group = List.first(Kitsulan.Direct.Groups.list(state.user.id, id))
+    emit(state, Wire.direct_group_changed(id, group))
+  end
 
   # Писатели с разных узлов могут оповестить сессии в обратном порядке.
   def handle_info({:direct_pins_updated, version, ids}, state) do
@@ -1190,6 +1198,18 @@ defmodule KitsulanWeb.Gateway.Session do
       stop -> stop
     end
   end
+
+  defp watch_friend(id, old, %{state: :friend}) do
+    unless match?(%{state: :friend}, old),
+      do: Phoenix.PubSub.subscribe(Kitsulan.PubSub, Presence.friend_topic(id))
+
+    send(self(), {:friend_presence, id})
+  end
+
+  defp watch_friend(id, %{state: :friend}, _),
+    do: Phoenix.PubSub.unsubscribe(Kitsulan.PubSub, Presence.friend_topic(id))
+
+  defp watch_friend(_, _, _), do: :ok
 
   # Присутствие пользователя — текущее, из Presence (сообщение гильдии могло
   # устареть); `nil` — клиент его уже знает.

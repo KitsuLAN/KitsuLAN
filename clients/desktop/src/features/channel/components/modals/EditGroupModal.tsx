@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import * as Modal from '@app/features/app/components/dialogs/Modal';
 import styles from '@app/features/channel/components/modals/EditGroupModal.module.css';
-import {GroupMatureContentSwitch} from '@app/features/channel/components/modals/GroupMatureContentSwitch';
+import {Switch} from '@app/features/ui/components/form/FormSwitch';
 import {useEditGroupForm} from '@app/features/channel/components/modals/useEditGroupForm';
 import * as ChannelUtils from '@app/features/channel/utils/ChannelUtils';
 import {EDIT_GROUP_DESCRIPTOR} from '@app/features/i18n/utils/CommonMessageDescriptors';
@@ -134,7 +135,7 @@ export const EditGroupModal = observer(({channelId}: {channelId: string}) => {
 				<Modal.Header title={i18n._(EDIT_GROUP_DESCRIPTOR)} data-flx="channel.edit-group-modal.modal-header" />
 				<Modal.Content data-flx="channel.edit-group-modal.modal-content">
 					<Modal.ContentLayout data-flx="channel.edit-group-modal.modal-content-layout">
-						<div className={styles.iconSection} data-flx="channel.edit-group-modal.icon-section">
+						{KitsulanCapabilities.groupIcons && isOwner && <div className={styles.iconSection} data-flx="channel.edit-group-modal.icon-section">
 							<div className={styles.iconLabel} data-flx="channel.edit-group-modal.icon-label">
 								<Trans>Group icon</Trans>
 							</div>
@@ -168,8 +169,9 @@ export const EditGroupModal = observer(({channelId}: {channelId: string}) => {
 									{form.formState.errors.icon.message}
 								</p>
 							)}
-						</div>
+						</div>}
 						<Input
+							disabled={!isOwner}
 							data-flx="channel.edit-group-modal.input.text"
 							{...form.register('name', {
 								maxLength: {
@@ -185,13 +187,15 @@ export const EditGroupModal = observer(({channelId}: {channelId: string}) => {
 						/>
 						{isOwner && (
 							<Controller
-								name="nsfw"
+								name="group_full_history"
 								control={form.control}
 								render={({field}) => (
-									<GroupMatureContentSwitch
+									<Switch
+										label={i18n._(msg`Show full history to new members`)}
+										description={i18n._(msg`Only affects future joins. Otherwise, new members see messages from the time they join.`)}
 										value={field.value}
 										onChange={field.onChange}
-										data-flx="channel.edit-group-modal.group-mature-content-switch.change"
+										data-flx="channel.edit-group-modal.group-history-switch.change"
 									/>
 								)}
 								data-flx="channel.edit-group-modal.controller"
@@ -200,7 +204,7 @@ export const EditGroupModal = observer(({channelId}: {channelId: string}) => {
 					</Modal.ContentLayout>
 				</Modal.Content>
 				<Modal.Footer data-flx="channel.edit-group-modal.modal-footer">
-					<Button type="submit" submitting={isSubmitting} data-flx="channel.edit-group-modal.button.submit">
+					<Button type="submit" disabled={!isOwner} submitting={isSubmitting} data-flx="channel.edit-group-modal.button.submit">
 						<Trans>Save</Trans>
 					</Button>
 				</Modal.Footer>

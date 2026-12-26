@@ -190,31 +190,33 @@ export function buildMobileMenuGroups({
 	i18n,
 }: BuildMenuGroupsParams): Array<MenuGroupType> {
 	const mobileMenuGroups: Array<MenuGroupType> = [];
-	mobileMenuGroups.push({
-		items: [
-			{
-				icon: (
-					<MarkAsReadIcon
-						size={20}
-						data-flx="channel.direct-message.dm-list-item-menu-groups.build-mobile-menu-groups.mark-as-read-icon"
-					/>
-				),
-				label: i18n._(MARK_AS_READ_DESCRIPTOR),
-				onClick: handlers.handleMarkAsRead,
-				disabled: !hasUnreadMessages,
-			},
-			{
-				icon: (
-					<PinIcon
-						size={20}
-						data-flx="channel.direct-message.dm-list-item-menu-groups.build-mobile-menu-groups.pin-icon"
-					/>
-				),
-				label: channel.isPinned ? i18n._(UNPIN_DM_DESCRIPTOR) : i18n._(PIN_DM_DESCRIPTOR),
-				onClick: channel.isPinned ? handlers.handleUnpinChannel : handlers.handlePinChannel,
-			},
-		],
-	});
+	if (!channel.isGroupDM()) {
+		mobileMenuGroups.push({
+			items: [
+				{
+					icon: (
+						<MarkAsReadIcon
+							size={20}
+							data-flx="channel.direct-message.dm-list-item-menu-groups.build-mobile-menu-groups.mark-as-read-icon"
+						/>
+					),
+					label: i18n._(MARK_AS_READ_DESCRIPTOR),
+					onClick: handlers.handleMarkAsRead,
+					disabled: !hasUnreadMessages,
+				},
+				{
+					icon: (
+						<PinIcon
+							size={20}
+							data-flx="channel.direct-message.dm-list-item-menu-groups.build-mobile-menu-groups.pin-icon"
+						/>
+					),
+					label: channel.isPinned ? i18n._(UNPIN_DM_DESCRIPTOR) : i18n._(PIN_DM_DESCRIPTOR),
+					onClick: channel.isPinned ? handlers.handleUnpinChannel : handlers.handlePinChannel,
+				},
+			],
+		});
+	}
 	if (Accessibility.showFavorites) {
 		const favoriteEntry = Favorites.getChannel(channel.id);
 		const favoritesCategories = Favorites.sortedCategories;
@@ -346,7 +348,7 @@ export function buildMobileMenuGroups({
 	}
 	mobileMenuGroups.push({
 		items: [
-			...(KitsulanCapabilities.bulkMessages
+			...(KitsulanCapabilities.bulkMessages && (!channel.isGroupDM() || KitsulanCapabilities.groupMessages)
 				? [
 						{
 							icon: (

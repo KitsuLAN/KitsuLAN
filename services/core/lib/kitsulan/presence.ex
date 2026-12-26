@@ -231,16 +231,22 @@ defmodule Kitsulan.Presence do
           {status, mobile, custom} -> :ets.insert(@table, {user_id, status, mobile, custom})
         end
 
+        # Друг читает ETS своего узла. Межузловой сигнал мог обогнать
+        # Phoenix.Tracker и оставить в интерфейсе старое состояние.
+        Phoenix.PubSub.local_broadcast(
+          Kitsulan.PubSub,
+          friend_topic(user_id),
+          {:friend_presence, user_id}
+        )
+
         if Cluster.owner?({:user, user_id}), do: announce(user_id, presence)
         state
     end
   end
 
-  defp announce(user_id, presence) do
-    for friend <- Kitsulan.Relationships.Friends.ids(user_id),
-        do:
-          Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{friend}", {:friend_presence, user_id})
+  def friend_topic(user_id), do: "presence:friend:#{user_id}"
 
+  defp announce(user_id, presence) do
     for guild_id <- Guilds.member_guild_ids(user_id),
         do: Guilds.Server.presence(guild_id, user_id, presence)
 

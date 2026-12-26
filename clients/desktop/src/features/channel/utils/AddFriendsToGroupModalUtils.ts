@@ -42,7 +42,7 @@ interface State {
 
 interface Handlers {
 	handleToggle: (userId: string) => void;
-	handleAddFriends: () => Promise<void>;
+	handleAddFriends: () => Promise<boolean>;
 	handleGenerateInvite: () => Promise<string | null>;
 	handleGenerateOrCopyInvite: () => Promise<boolean>;
 	setSearchQuery: (query: string) => void;
@@ -73,17 +73,16 @@ export function useAddFriendsToGroupModalLogic(channelId: string): State & Handl
 		[remainingSlotsCount],
 	);
 	const handleAddFriends = useCallback(async () => {
-		if (blockIfAccountLimited()) return;
+		if (blockIfAccountLimited()) return false;
 		setIsAdding(true);
 		try {
-			const promises = selectedUserIds.map((userId) =>
-				PrivateChannelCommands.addRecipient(channelId, userId).catch((error) => {
-					logger.error(`Failed to add recipient ${userId}:`, error);
-					showGroupRecipientAddFailedModal(error);
-				}),
-			);
-			await Promise.all(promises);
+			await PrivateChannelCommands.addRecipients(channelId, selectedUserIds);
 			setSelectedUserIds([]);
+			return true;
+		} catch (error) {
+			logger.error('Failed to add group recipients', error);
+			showGroupRecipientAddFailedModal(error);
+			return false;
 		} finally {
 			setIsAdding(false);
 		}

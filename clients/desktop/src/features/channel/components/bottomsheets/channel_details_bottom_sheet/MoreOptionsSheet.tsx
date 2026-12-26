@@ -147,7 +147,7 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 				onClick: onMarkAsRead,
 			});
 		}
-		if (isDM || isGroupDM) {
+		if (isDM && !isGroupDM) {
 			commonItems.push(
 				channel.isPinned
 					? {
@@ -227,7 +227,7 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 					},
 				});
 			}
-			if (isGroupDMOwner) {
+			if (isGroupDMOwner && KitsulanCapabilities.groupInvites) {
 				groupItems.push({
 					id: 'invites',
 					icon: <InvitesIcon size={20} data-flx="channel.channel-details-bottom-sheet.invites-icon" />,
@@ -299,7 +299,7 @@ export const MoreOptionsSheet: React.FC<MoreOptionsSheetProps> = ({
 		if (isGroupDM) {
 			out.push({
 				items: [
-					...(KitsulanCapabilities.bulkMessages
+					...(KitsulanCapabilities.bulkMessages && KitsulanCapabilities.groupMessages
 						? [
 								{
 									id: 'delete-my-messages',

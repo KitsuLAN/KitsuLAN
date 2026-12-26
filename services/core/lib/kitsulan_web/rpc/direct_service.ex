@@ -7,6 +7,8 @@ defmodule KitsulanWeb.Rpc.DirectService do
   alias Kitsulan.Direct.V1, as: V1
   alias KitsulanWeb.Rpc.Proto
 
+  rpc "CreateDirectGroup", V1.CreateDirectGroupRequest, V1.CreateDirectGroupResponse
+  rpc "ChangeDirectGroup", V1.ChangeDirectGroupRequest, V1.ChangeDirectGroupResponse
   rpc "OpenDirectChannel", V1.OpenDirectChannelRequest, V1.OpenDirectChannelResponse
   rpc "CloseDirectChannel", V1.CloseDirectChannelRequest, V1.CloseDirectChannelResponse
   rpc "SetDirectPin", V1.SetDirectPinRequest, V1.SetDirectPinResponse
@@ -18,6 +20,16 @@ defmodule KitsulanWeb.Rpc.DirectService do
   rpc "StopDirectCallRinging",
       V1.StopDirectCallRingingRequest,
       V1.StopDirectCallRingingResponse
+
+  def create_direct_group(r, ctx) do
+    with {:ok, view} <- Direct.Groups.create(ctx.user.id, r.user_ids),
+         do: {:ok, %V1.CreateDirectGroupResponse{group: Proto.direct_group(view)}}
+  end
+
+  def change_direct_group(r, ctx) do
+    with {:ok, view} <- Direct.Groups.change(ctx.user.id, r.channel_id, r.change),
+         do: {:ok, %V1.ChangeDirectGroupResponse{group: Proto.direct_group(view)}}
+  end
 
   def open_direct_channel(%V1.OpenDirectChannelRequest{} = r, ctx) do
     with {:ok, view} <- Direct.open(ctx.user.id, r.user_id) do

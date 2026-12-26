@@ -432,6 +432,7 @@ message Synced {
   // Всегда полный список личных заметок владельца сессии.
   repeated UserNote user_notes = 24;
   bool passkey_mfa = 25;
+  repeated kitsulan.direct.v1.DirectGroup direct_groups = 26;
 }
 
 // Сообщество в `Synced`.
@@ -582,6 +583,7 @@ message Event {
     InboxChanged inbox_changed = 56;
     DirectChannelClosed direct_channel_closed = 65;
     ProfileInvalidated profile_invalidated = 66;
+    DirectGroupChanged direct_group_changed = 67;
     DirectPinsUpdated direct_pins_updated = 57;
     kitsulan.relationship.v1.Friendship friendship_updated = 58; // UNSPECIFIED при удалении.
   }
@@ -1323,4 +1325,10 @@ message EntranceSoundsChanged {}
 message SavedMediaChanged {}
 message ConnectionsChanged {
   repeated kitsulan.identity.v1.ProfileConnection connections = 1;
+}
+
+// Без group, если участие завершено.
+message DirectGroupChanged {
+  fixed64 channel_id = 1;
+  kitsulan.direct.v1.DirectGroup group = 2;
 }

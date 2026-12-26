@@ -1,7 +1,7 @@
 syntax = "proto3";
 
 // Личные каналы 1:1 в пределах инстанса (Р25). Между инстансами — веха 2;
-// групповые личные каналы — позже.
+// групповые каналы имеют отдельный состав и владельца.
 //
 // Сообщения личного канала — тот же `message.v1`: `guild_id` = 0,
 // `channel_id` — id личного канала, синхронизация по `pts` та же.
@@ -24,7 +24,53 @@ message DirectChannel {
   bool can_send = 3;
 }
 
+message DirectGroup {
+  fixed64 channel_id = 1;
+  fixed64 owner_id = 2;
+  string name = 3;
+  bool full_history = 4;
+  repeated kitsulan.identity.v1.User members = 5;
+  bytes icon_webp = 6;
+}
+
+message CreateDirectGroupRequest {
+  repeated fixed64 user_ids = 1;
+}
+
+message GroupRecipients {
+  repeated fixed64 user_ids = 1;
+}
+
+message ChangeDirectGroupRequest {
+  fixed64 channel_id = 1;
+  oneof change {
+    GroupRecipients add_users = 2;
+    fixed64 remove_user = 3;
+    fixed64 transfer_owner = 4;
+    GroupSettings settings = 5;
+    bool leave = 6;
+  }
+}
+
+message GroupSettings {
+  optional string name = 1;
+  optional bool full_history = 2;
+  // Empty bytes clear the icon. Up to 8 KiB, static WebP.
+  optional bytes icon_webp = 3;
+}
+
+message CreateDirectGroupResponse {
+  DirectGroup group = 1;
+}
+
+message ChangeDirectGroupResponse {
+  DirectGroup group = 1;
+}
+
 service DirectService {
+  rpc CreateDirectGroup(CreateDirectGroupRequest) returns (CreateDirectGroupResponse);
+  rpc ChangeDirectGroup(ChangeDirectGroupRequest) returns (ChangeDirectGroupResponse);
+
   // Открыть личный канал или вернуть уже открытый. Собеседник увидит канал
   // событием `DirectChannelCreated` перед первым сообщением, а не при
   // открытии.

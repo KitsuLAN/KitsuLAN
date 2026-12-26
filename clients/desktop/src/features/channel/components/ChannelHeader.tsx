@@ -912,7 +912,7 @@ export const ChannelHeader = observer(
 									</FocusRing>
 								)}
 							{/* KitsuLAN: звонков нет (Capabilities.voice). */}
-							{KitsulanCapabilities.voice && isMobile && (isDM || isGroupDM) && !isPersonalNotes && (
+							{KitsulanCapabilities.voice && isMobile && isDM && !isGroupDM && !isPersonalNotes && (
 								<>
 									<FocusRing offset={-2} data-flx="channel.channel-header.focus-ring--8">
 										<button
@@ -985,7 +985,7 @@ export const ChannelHeader = observer(
 								<ThreadsButton channel={channel} data-flx="channel.channel-header.threads-button" />
 							)}
 							{/* KitsuLAN: звонков нет (Capabilities.voice). */}
-							{KitsulanCapabilities.voice && (isDM || isGroupDM) && channel && !isMobile && !(isDM && isBotDMRecipient) && (
+							{KitsulanCapabilities.voice && isDM && !isGroupDM && channel && !isMobile && !(isDM && isBotDMRecipient) && (
 								<>
 									<VoiceCallButton channel={channel} data-flx="channel.channel-header.voice-call-button" />
 									<VideoCallButton channel={channel} data-flx="channel.channel-header.video-call-button" />
@@ -1054,7 +1054,7 @@ export const ChannelHeader = observer(
 									data-flx="channel.channel-header.channel-header-icon.toggle-members"
 								/>
 							)}
-							{!isMobile && channel && !channel.isThreadOnly() && !isVisitingGuild && (
+							{!isMobile && channel && !isGroupDM && !channel.isThreadOnly() && !isVisitingGuild && (
 								<FocusRing offset={-2} within data-flx="channel.channel-header.focus-ring--12">
 									<div
 										className={styles.messageSearchFocusWrapper}

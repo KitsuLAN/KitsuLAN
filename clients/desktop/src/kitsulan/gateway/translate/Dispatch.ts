@@ -38,7 +38,7 @@ import type {GuildMemberData} from '@fluxer/schema/src/domains/guild/GuildMember
 import type {Guild as WireGuild} from '@fluxer/schema/src/domains/guild/GuildResponseSchemas';
 import type {Message as WireMessage} from '@fluxer/schema/src/domains/message/MessageResponseSchemas';
 import type {UserSettingsResponse} from '@fluxer/schema/src/domains/user/UserResponseSchemas';
-import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
+import type {DirectChannel, DirectGroup} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Channel, Guild, Member} from '@kitsulan/proto/kitsulan/guild/v1/guild_pb';
 import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import type {NotificationSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
@@ -254,6 +254,7 @@ export interface TranslateContext {
 	/** Адрес вложения в Kitsunebi с билетом сессии (Ш6а); узла нет — null. */
 	attachmentUrl(guildId: bigint, channelId: bigint, hex: string): string | null;
 	/** Личный канал сессии — с `can_send` (Р285); не личный или неизвестный — undefined. */
+	directGroup(channelId: bigint): DirectGroup | undefined;
 	directChannel(channelId: bigint): DirectChannel | undefined;
 }
 

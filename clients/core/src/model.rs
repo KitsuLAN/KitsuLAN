@@ -465,6 +465,8 @@ impl<S: Store> Model<S> {
             notification_settings: self.values(NOTIFICATIONS),
             blocks: self.values(BLOCKS),
             direct_channels: self.values(DIRECT),
+            // Полный состав на каждой синхронизации, в том числе после исключения.
+            direct_groups: synced.direct_groups,
             pinned_direct_ids: synced.pinned_direct_ids,
             friendships: synced.friendships,
             user_notes: synced.user_notes,

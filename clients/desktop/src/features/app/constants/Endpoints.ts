@@ -59,6 +59,7 @@ export const Endpoints = {
 	CHANNEL_ATTACHMENTS_ABORT: (channelId: string) => `/channels/${channelId}/attachments/abort`,
 	CHANNEL_ATTACHMENTS_COMPLETE: (channelId: string) => `/channels/${channelId}/attachments/complete`,
 	CHANNEL_INVITES: (channelId: string) => `/channels/${channelId}/invites`,
+	CHANNEL_RECIPIENTS: (channelId: string) => `/channels/${channelId}/recipients`,
 	CHANNEL_RECIPIENT: (channelId: string, userId: string) => `/channels/${channelId}/recipients/${userId}`,
 	CHANNEL_MESSAGES: (channelId: string) => `/channels/${channelId}/messages`,
 	CHANNEL_MESSAGES_BULK: '/channels/messages/bulk',

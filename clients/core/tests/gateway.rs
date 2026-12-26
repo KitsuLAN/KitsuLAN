@@ -370,6 +370,37 @@ fn sync_prunes_closed_dialogs_but_keeps_unchanged_ones() {
 }
 
 #[test]
+fn direct_groups_do_not_survive_removal_on_resync() {
+    use kitsulan_client_core::proto::kitsulan::direct::v1::DirectGroup;
+    let mut g = gateway();
+    g.handle(0, Input::Start);
+    g.handle(0, Input::Opened);
+    g.handle(10, Input::Frame(hello()));
+    let snapshot = |direct_groups| {
+        frame(
+            0,
+            server_frame::Kind::Synced(gw::Synced {
+                session_id: b"session".to_vec(),
+                direct_groups,
+                ..Default::default()
+            }),
+        )
+    };
+    let group = DirectGroup {
+        channel_id: 42,
+        owner_id: 7,
+        full_history: true,
+        ..Default::default()
+    };
+    let group = group.encode_to_vec();
+    let first = emitted_synced(&g.handle(20, Input::Frame(snapshot(vec![group.clone()]))));
+    assert_eq!(first.direct_groups, [group]);
+    resync(&mut g, 100);
+    let next = emitted_synced(&g.handle(140, Input::Frame(snapshot(vec![]))));
+    assert!(next.direct_groups.is_empty());
+}
+
+#[test]
 fn direct_pins_keep_server_order_and_clear_on_resync() {
     let mut g = gateway();
     g.handle(0, Input::Start);

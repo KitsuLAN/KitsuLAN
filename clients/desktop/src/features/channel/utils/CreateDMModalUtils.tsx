@@ -155,7 +155,7 @@ export function useCreateDMModalLogic(
 	const [searchQuery, setSearchQuery] = useState('');
 	const maxSelections = KitsulanCapabilities.groupDms ? (providedMaxSelections ?? getMaxGroupDmOtherRecipients()) : 1;
 	const restriction = getCreateDmRestriction(Users.currentUser);
-	const canCreate = !isCreating && !restriction && (KitsulanCapabilities.groupDms || selectedUserIds.length === 1);
+	const canCreate = !isCreating && !restriction && selectedUserIds.length > 0 && (KitsulanCapabilities.groupDms || selectedUserIds.length === 1);
 	const handleToggle = useCallback((userId: string) => {
 		setSelectedUserIds((prev) => {
 			if (prev.includes(userId)) {
@@ -171,9 +171,7 @@ export function useCreateDMModalLogic(
 			setIsCreating(true);
 			try {
 				let channel: Awaited<ReturnType<typeof PrivateChannelCommands.create>>;
-				if (userIds.length === 0) {
-					channel = await PrivateChannelCommands.createGroupDM([]);
-				} else if (userIds.length === 1) {
+				if (userIds.length === 1) {
 					channel = await PrivateChannelCommands.create(userIds[0]);
 				} else {
 					channel = await PrivateChannelCommands.createGroupDM(userIds);

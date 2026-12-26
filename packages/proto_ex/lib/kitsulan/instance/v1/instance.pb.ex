@@ -64,6 +64,7 @@ defmodule Kitsulan.Instance.V1.InstanceLimits do
   field :max_camera_height, 12, type: :uint32, json_name: "maxCameraHeight"
   field :max_bookmarks, 13, type: :uint32, json_name: "maxBookmarks"
   field :max_saved_media, 14, type: :uint32, json_name: "maxSavedMedia"
+  field :max_group_dm_members, 15, type: :uint32, json_name: "maxGroupDmMembers"
 end
 
 defmodule Kitsulan.Instance.V1.InstanceUser do

@@ -354,7 +354,10 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const channels = field(request.body, 'channels');
 		if (!Array.isArray(channels) || channels.length > 100) throw invalidField(request, 'channels');
 		const gateway = requireGateway(request);
-		const ids = [...new Set(channels.map(snowflake))].filter((id) => id > 0n && gateway.guildOf(id) === 0n);
+		const context = gateway.translateContext();
+		const ids = [...new Set(channels.map(snowflake))].filter(
+			(id) => id > 0n && gateway.guildOf(id) === 0n && !context.directGroup(id),
+		);
 		const previews: Record<string, WireMessage> = {};
 		for (let start = 0; start < ids.length; start += 25) {
 			const response = await request.api.message.getHistories(
@@ -486,6 +489,7 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	/** История идёт по возрастанию id, Fluxer ждёт новые первыми. `pts` ответа — ядру. */
 	route('GET', '/channels/:channel_id/messages', async (request) => {
 		const target = channelTarget(request);
+		if (target.gateway.translateContext().directGroup(target.channelId)) return []; // 1.11б
 		const guild = target.gateway.translateContext().guild(target.guildId);
 		const response = await request.api.message.getHistory(
 			{

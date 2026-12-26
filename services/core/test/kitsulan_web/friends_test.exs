@@ -83,6 +83,115 @@ defmodule KitsulanWeb.FriendsTest do
     )
   end
 
+  defp group_change(c, token, id, action) do
+    call(
+      c.conn,
+      "kitsulan.direct.v1.DirectService",
+      "ChangeDirectGroup",
+      %D.ChangeDirectGroupRequest{channel_id: id, change: action},
+      token: token
+    )
+  end
+
+  test "группа на двух устройствах, граница истории, выход, повторное вступление и передача", c do
+    wolf = register_wolf(c.conn, c)
+    wid = wolf.user.user_id
+    wt = wolf.session.token
+
+    create = fn ->
+      call(
+        c.conn,
+        "kitsulan.direct.v1.DirectService",
+        "CreateDirectGroup",
+        %D.CreateDirectGroupRequest{user_ids: [c.user_id, wid]},
+        token: c.owner
+      )
+    end
+
+    assert {:error, "permission_denied", _, _} = create.()
+
+    for {uid, t} <- [{c.user_id, c.user}, {wid, wt}] do
+      assert {:ok, _} = change(c, c.owner, uid, :request)
+      assert {:ok, _} = change(c, t, c.owner_id, :accept)
+    end
+
+    {desk, _, _} = sync(c.port, c.owner)
+    {phone, _, _} = sync(c.port, c.owner)
+    {fox, _, _} = sync(c.port, c.user)
+    assert {:ok, %{group: %{channel_id: id, full_history: false}}} = create.()
+
+    for client <- [desk, phone] do
+      assert {_, _, %{group: %{channel_id: ^id, members: [_, _, _]}}} =
+               event(client, :direct_group_changed)
+    end
+
+    {fox, _, %{group: %{channel_id: ^id}}} = event(fox, :direct_group_changed)
+
+    floor = fn uid ->
+      Kitsulan.Repo.query!(
+        "SELECT history_floor FROM direct_group_members WHERE channel_id=$1 AND user_id=$2",
+        [id, uid]
+      ).rows
+    end
+
+    assert [[initial]] = floor.(c.user_id)
+    assert initial == 1
+    assert {:error, "invalid_argument", _, _} = group_change(c, c.owner, id, {:transfer_owner, 0})
+    assert {:error, "permission_denied", _, _} = group_change(c, c.user, id, {:remove_user, wid})
+    icon = Base.decode64!("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
+
+    for bad <- ["<svg/>", :binary.copy("a", 8193)] do
+      assert {:error, "invalid_argument", _, _} =
+               group_change(c, c.owner, id, {:settings, %D.GroupSettings{icon_webp: bad}})
+    end
+
+    settings = {:settings, %D.GroupSettings{name: " Team ", full_history: true, icon_webp: icon}}
+    assert {:error, "permission_denied", _, _} = group_change(c, c.user, id, settings)
+    assert {:ok, %{group: %{name: "Team"}}} = group_change(c, c.owner, id, settings)
+
+    {fox, _, %{group: %{full_history: true, icon_webp: ^icon}}} =
+      event(fox, :direct_group_changed)
+
+    assert [[^initial]] = floor.(c.user_id)
+    assert {:ok, _} = group_change(c, c.owner, id, {:remove_user, c.user_id})
+    assert {_, _, %{channel_id: ^id, group: nil}} = event(fox, :direct_group_changed)
+    {_, ready, _} = sync(c.port, c.user)
+    assert [] == ready.direct_groups
+    assert {:error, "not_found", _, _} = group_change(c, c.user, id, settings)
+
+    assert {:error, "invalid_argument", _, _} =
+             group_change(
+               c,
+               c.owner,
+               id,
+               {:add_users, %D.GroupRecipients{user_ids: [c.user_id, wid]}}
+             )
+
+    assert [] == floor.(c.user_id)
+    assert {:ok, _} = block(c.conn, c.user, wid, true)
+
+    assert {:error, "permission_denied", _, _} =
+             group_change(c, c.owner, id, {:add_users, %D.GroupRecipients{user_ids: [c.user_id]}})
+
+    assert {:ok, _} = block(c.conn, c.user, wid, false)
+
+    assert {:ok, _} =
+             group_change(c, c.owner, id, {:add_users, %D.GroupRecipients{user_ids: [c.user_id]}})
+
+    assert [[0]] == floor.(c.user_id)
+    assert {:ok, %{group: nil}} = group_change(c, c.owner, id, {:leave, true})
+    {_, ready, _} = sync(c.port, c.user)
+    assert [%{owner_id: ^wid, full_history: true, icon_webp: ^icon}] = ready.direct_groups
+
+    assert {:ok, %{group: %{icon_webp: "", name: "Team"}}} =
+             group_change(c, wt, id, {:settings, %D.GroupSettings{icon_webp: ""}})
+
+    assert {:ok, _} = group_change(c, wt, id, {:transfer_owner, c.user_id})
+    assert {:ok, _} = group_change(c, c.user, id, {:remove_user, wid})
+    assert {:ok, _} = group_change(c, c.user, id, {:leave, true})
+    assert [] == Kitsulan.Repo.query!("SELECT id FROM direct_groups WHERE id=$1", [id]).rows
+  end
+
   test "заявка и принятие на всех устройствах, личный ник", c do
     {desk, _, _} = sync(c.port, c.owner)
     {phone, _, _} = sync(c.port, c.owner)
@@ -121,6 +230,39 @@ defmodule KitsulanWeb.FriendsTest do
     assert {:error, "not_found", _, _} = change(c, c.owner, c.user_id, :request)
     assert {:ok, _} = block(c.conn, c.user, c.owner_id, false)
     assert [] = Friends.list(c.user_id)
+  end
+
+  test "друзья без общей гильдии видят изменения статуса до удаления дружбы", c do
+    wolf = register_wolf(c.conn, c)
+    id = wolf.user.user_id
+    token = wolf.session.token
+    assert {:ok, _} = change(c, c.owner, id, :request)
+    assert {:ok, _} = change(c, token, c.owner_id, :accept)
+
+    assert {:ok, _} =
+             call(
+               c.conn,
+               "kitsulan.guild.v1.GuildService",
+               "LeaveGuild",
+               %G.LeaveGuildRequest{guild_id: c.guild_id},
+               token: token
+             )
+
+    {owner, _, _} = sync(c.port, c.owner)
+    {wolf, _, _} = sync(c.port, token)
+
+    assert {owner, %{presence: %{user_id: ^id, status: :PRESENCE_STATUS_ONLINE}}} =
+             next_ephemeral(owner, :presence_updated)
+
+    wolf = send_kind(wolf, :update_presence, %GW.UpdatePresence{status: :PRESENCE_STATUS_IDLE})
+
+    assert {owner, %{presence: %{user_id: ^id, status: :PRESENCE_STATUS_IDLE}}} =
+             next_ephemeral(owner, :presence_updated)
+
+    assert {:ok, _} = change(c, c.owner, id, :remove)
+    {owner, _, %{user_id: ^id}} = event(owner, :friendship_updated)
+    _wolf = send_kind(wolf, :update_presence, %GW.UpdatePresence{status: :PRESENCE_STATUS_ONLINE})
+    assert {_, :timeout} = next_ephemeral(owner, :presence_updated, 300)
   end
 
   test "после выхода из гильдии друзья пишут, общие друзья дают право заявки", c do
@@ -353,6 +495,22 @@ defmodule KitsulanWeb.FriendsTest do
     for flags <- [0, 6, 36] do
       assert {:error, "invalid_argument", _, _} = privacy(c, group_dm_add_permission_flags: flags)
     end
+  end
+
+  test "добавление в группу учитывает блокировки с каждым участником", c do
+    alias Kitsulan.Direct.GroupPolicy
+    wolf = register_wolf(c.conn, c)
+    id = wolf.user.user_id
+    assert {:ok, _} = change(c, c.owner, id, :request)
+    assert {:ok, _} = change(c, wolf.session.token, c.owner_id, :accept)
+    assert {:ok, _} = privacy(c, group_dm_add_permission_flags: 4)
+    members = [c.owner_id, id]
+    assert :ok = GroupPolicy.add(c.owner_id, members, [c.user_id])
+    assert :ok = GroupPolicy.create(c.owner_id, [c.user_id, id])
+    assert {:ok, _} = block(c.conn, c.user, id, true)
+    assert {:error, :denied} = GroupPolicy.add(c.owner_id, members, [c.user_id])
+    assert {:error, :denied} = GroupPolicy.add(c.owner_id, [c.owner_id, c.user_id], [id])
+    assert {:error, :denied} = GroupPolicy.create(c.owner_id, [c.user_id, id])
   end
 
   test "звонок без общей гильдии не даёт прав на сообщения и группы", c do

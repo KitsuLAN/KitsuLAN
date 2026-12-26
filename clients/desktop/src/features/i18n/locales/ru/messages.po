@@ -41526,3 +41526,12 @@ msgstr "На этом сервере автоматическая проверк
 
 msgid "This server requires automatic checks for all members outside mature channels and communities."
 msgstr "На этом сервере проверка обязательна для всех участников, кроме каналов и сообществ 18+."
+
+msgid "Show full history to new members"
+msgstr "Показывать новым участникам всю историю"
+
+msgid "Only affects future joins. Otherwise, new members see messages from the time they join."
+msgstr "Настройка действует только для будущих вступлений. Если её выключить, новые участники увидят сообщения с момента вступления."
+
+msgid "You can manage this group now. Messages and calls are not available yet."
+msgstr "Сейчас можно управлять группой. Переписка и звонки пока недоступны."

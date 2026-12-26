@@ -60,9 +60,19 @@ defmodule KitsulanWeb.Rpc.IdentityFlowTest do
   end
 
   describe "настройка инстанса" do
+    test "лимит участников группы приходит в публичной конфигурации", %{conn: conn} do
+      previous = Kitsulan.Instance.group_dm_limit()
+      on_exit(fn -> Application.put_env(:kitsulan, :group_dm_limit, previous) end)
+      Application.put_env(:kitsulan, :group_dm_limit, 4)
+      {:ok, info} = call(conn, @instance, "GetInstanceInfo", %Inst.GetInstanceInfoRequest{})
+      assert info.limits.max_group_dm_members == 4
+      assert {:error, :limit} = Kitsulan.Direct.GroupPolicy.create(1, [2, 3, 4, 5])
+    end
+
     test "до настройки: setup_required, регистрация закрыта", %{conn: conn} do
       {:ok, info} = call(conn, @instance, "GetInstanceInfo", %Inst.GetInstanceInfoRequest{})
 
+      assert info.limits.max_group_dm_members == Kitsulan.Instance.group_dm_limit()
       assert info.setup_required
       assert info.registration == :REGISTRATION_MODE_INVITE_ONLY
       assert byte_size(info.instance.public_key) == 32

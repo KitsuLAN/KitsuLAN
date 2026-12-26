@@ -22,6 +22,7 @@ const logger = new Logger('LeaveConfirmModal');
 interface LeaveConfirmModalProps {
 	title: string;
 	body: ReactNode;
+	allowDeleteMessages?: boolean;
 	extraSwitches?: ReactNode;
 	onLeave: (deleteMessages: boolean) => Promise<void>;
 	errorModal: () => React.ReactElement;
@@ -32,6 +33,7 @@ export function LeaveConfirmModal({
 	title,
 	body,
 	extraSwitches,
+	allowDeleteMessages = true,
 	onLeave,
 	errorModal,
 	toastText,
@@ -62,7 +64,7 @@ export function LeaveConfirmModal({
 				<Modal.ContentLayout data-flx="guild.leave-confirm-modal.modal-content-layout">
 					<Modal.Description data-flx="guild.leave-confirm-modal.modal-description">{body}</Modal.Description>
 					{extraSwitches}
-					{KitsulanCapabilities.bulkMessages && (
+					{allowDeleteMessages && KitsulanCapabilities.bulkMessages && (
 						<Switch
 							label={i18n._(DELETE_MY_MESSAGES_DESCRIPTOR)}
 							description={i18n._(DELETE_MY_MESSAGES_DESCRIPTION_DESCRIPTOR)}

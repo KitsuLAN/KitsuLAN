@@ -627,6 +627,11 @@ defmodule Kitsulan.Gateway.V1.Synced do
     json_name: "userNotes"
 
   field :passkey_mfa, 25, type: :bool, json_name: "passkeyMfa"
+
+  field :direct_groups, 26,
+    repeated: true,
+    type: Kitsulan.Direct.V1.DirectGroup,
+    json_name: "directGroups"
 end
 
 defmodule Kitsulan.Gateway.V1.GuildSync do
@@ -1048,6 +1053,11 @@ defmodule Kitsulan.Gateway.V1.Event do
   field :profile_invalidated, 66,
     type: Kitsulan.Gateway.V1.ProfileInvalidated,
     json_name: "profileInvalidated",
+    oneof: 0
+
+  field :direct_group_changed, 67,
+    type: Kitsulan.Gateway.V1.DirectGroupChanged,
+    json_name: "directGroupChanged",
     oneof: 0
 
   field :direct_pins_updated, 57,
@@ -2280,4 +2290,18 @@ defmodule Kitsulan.Gateway.V1.ConnectionsChanged do
     syntax: :proto3
 
   field :connections, 1, repeated: true, type: Kitsulan.Identity.V1.ProfileConnection
+end
+
+defmodule Kitsulan.Gateway.V1.DirectGroupChanged do
+  @moduledoc """
+  Без group, если участие завершено.
+  """
+
+  use Protobuf,
+    full_name: "kitsulan.gateway.v1.DirectGroupChanged",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :group, 2, type: Kitsulan.Direct.V1.DirectGroup
 end

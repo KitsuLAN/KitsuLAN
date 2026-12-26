@@ -15,6 +15,11 @@ unless profile in ["standard", "alpha"],
 
 config :kitsulan, resource_profile: profile
 
+case Integer.parse(System.get_env("KITSULAN_GROUP_DM_LIMIT", "10")) do
+  {count, ""} when count in 3..50 -> config :kitsulan, group_dm_limit: count
+  _ -> raise "KITSULAN_GROUP_DM_LIMIT — от 3 до 50 участников, включая владельца"
+end
+
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration

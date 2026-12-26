@@ -37,11 +37,14 @@ defmodule Kitsulan.Instance do
     max_profile_image_bytes: 10 * 1024 * 1024
   }
 
+  def group_dm_limit, do: Application.fetch_env!(:kitsulan, :group_dm_limit)
+
   @doc "Пределы инстанса (`InstanceLimits`); размеры вложений — из настроек."
   @spec limits(Settings.t()) :: map()
   def limits(settings \\ settings()) do
     Map.merge(@limits, %{
       presence_full_guild_limit: presence_full_guild_limit(),
+      max_group_dm_members: group_dm_limit(),
       max_saved_media: settings.max_saved_media,
       max_bookmarks: settings.max_bookmarks,
       max_attachment_bytes: settings.max_attachment_bytes,

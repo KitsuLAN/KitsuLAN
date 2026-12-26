@@ -9,6 +9,8 @@ import {ME} from '@fluxer/constants/src/AppConstants';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import type {Channel} from '@fluxer/schema/src/domains/channel/ChannelSchemas';
 
+import {when} from 'mobx';
+
 const logger = new Logger('PrivateChannelCommands');
 
 type UserChannelRequest = {recipient_id: string} | {recipients: Array<string>};
@@ -60,7 +62,11 @@ export async function create(userId: string): Promise<Channel> {
 
 export async function createGroupDM(recipientIds: Array<string>): Promise<Channel> {
 	try {
-		return await requestUserChannel({recipients: recipientIds});
+		const channel = await requestUserChannel({recipients: recipientIds});
+		// The RPC can finish before the gateway announces the new channel.
+		// Wait for the roster instead of inserting a possibly stale response.
+		await when(() => Channels.getChannel(channel.id) != null, {timeout: 10000});
+		return channel;
 	} catch (error) {
 		logger.error('Failed to create group DM:', error);
 		throw error;
@@ -122,6 +128,10 @@ export async function unpinDmChannel(channelId: string): Promise<void> {
 		logger.error('Failed to unpin DM channel:', error);
 		throw error;
 	}
+}
+
+export async function addRecipients(channelId: string, recipients: Array<string>): Promise<void> {
+	await http.put(Endpoints.CHANNEL_RECIPIENTS(channelId), {body: {recipients}});
 }
 
 export async function addRecipient(channelId: string, userId: string): Promise<void> {

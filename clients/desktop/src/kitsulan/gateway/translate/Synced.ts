@@ -6,7 +6,7 @@ import type {GuildReadyData} from '@app/features/gateway/types/GatewayGuildTypes
 import type {RelationshipWire} from '@app/features/relationship/models/Relationship';
 import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {idOrNull, isoFromMs} from '@app/kitsulan/gateway/translate/Common';
-import {directChannel, type GuildParts, guildReadyData} from '@app/kitsulan/gateway/translate/Guild';
+import {directChannel, directGroup, type GuildParts, guildReadyData} from '@app/kitsulan/gateway/translate/Guild';
 import {guildSettingsList} from '@app/kitsulan/gateway/translate/Settings';
 import {selfUser, unknownUser, userCard, webAuthnCredential} from '@app/kitsulan/gateway/translate/User';
 import {hex, id} from '@app/kitsulan/rest/Convert';
@@ -79,6 +79,11 @@ export function readyPayload(synced: Synced, deviceLocale: string): ReadyPayload
 	if (synced.user === undefined) throw new Error('Synced без пользователя');
 	const self = synced.user;
 	const users = new Map(synced.users.map((user) => [user.userId, userCard(user)]));
+	for (const group of synced.directGroups) {
+		for (const member of group.members) {
+			if (member.userId !== self.userId) users.set(member.userId, userCard(member));
+		}
+	}
 	const cardOf = (userId: bigint): UserPartial => users.get(userId) ?? unknownUser(userId);
 	const directStates = new Map(
 		synced.channelStates.filter((state) => state.guildId === 0n).map((state) => [state.channelId, state]),
@@ -100,9 +105,12 @@ export function readyPayload(synced: Synced, deviceLocale: string): ReadyPayload
 		user: selfUser(self, 0n, synced.totpEnabled, synced.about, synced.passkeyMfa),
 		guilds,
 		pinned_dms: synced.pinnedDirectIds.map(id),
-		private_channels: synced.directChannels.map((channel) =>
-			directChannel(channel, cardOf(channel.peerId), directStates.get(channel.channelId)),
-		),
+		private_channels: [
+			...synced.directChannels.map((channel) =>
+				directChannel(channel, cardOf(channel.peerId), directStates.get(channel.channelId)),
+			),
+			...synced.directGroups.map((group) => directGroup(group, self.userId)),
+		],
 		users: [...users.values()],
 		notes: Object.fromEntries(synced.userNotes.map((entry) => [id(entry.targetId), entry.note])),
 		relationships: synced.blocks

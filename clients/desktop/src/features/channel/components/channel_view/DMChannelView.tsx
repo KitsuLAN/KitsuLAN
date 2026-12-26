@@ -479,7 +479,7 @@ export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: D
 			<ChannelHeader
 				channel={channel}
 				showMembersToggle={Boolean(isGroupDM) && !side}
-				showPins={!isSystemDm}
+				showPins={!isSystemDm && !isGroupDM}
 				channelListButton={pane !== 'popout'}
 				onSearchSubmit={handleSearchSubmit}
 				onSearchClose={handleSearchClose}
@@ -493,7 +493,11 @@ export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: D
 			{callSurface}
 		</div>
 	);
-	const channelMessages = (
+	const channelMessages = isGroupDM ? (
+		<div style={{margin: 'auto', padding: 24, textAlign: 'center', color: 'var(--text-secondary)'}}>
+			<Trans>You can manage this group now. Messages and calls are not available yet.</Trans>
+		</div>
+	) : (
 		<Messages
 			key={channel.id}
 			channel={channel}
@@ -502,7 +506,9 @@ export const DMChannelView = observer(({channelId, pane = 'main', membersFit}: D
 		/>
 	);
 	let channelTextarea: ReactNode;
-	if (isSystemDm) {
+	if (isGroupDM) {
+		channelTextarea = null;
+	} else if (isSystemDm) {
 		channelTextarea = <SystemDmBarrier data-flx="channel.channel-view.dm-channel-view.system-dm-barrier" />;
 	} else if (isDM && isRecipientBlocked && recipient) {
 		channelTextarea = (

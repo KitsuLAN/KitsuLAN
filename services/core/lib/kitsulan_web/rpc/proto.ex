@@ -969,6 +969,19 @@ defmodule KitsulanWeb.Rpc.Proto do
 
   # --- Личные каналы ---
 
+  def direct_group(nil), do: nil
+
+  def direct_group(view) do
+    %Kitsulan.Direct.V1.DirectGroup{
+      channel_id: view.channel_id,
+      owner_id: view.owner_id,
+      name: view.name,
+      full_history: view.full_history,
+      icon_webp: view.icon_webp,
+      members: Enum.map(view.members, &user/1)
+    }
+  end
+
   def direct_channel(view) do
     %Kitsulan.Direct.V1.DirectChannel{
       channel_id: view.participant.channel_id,

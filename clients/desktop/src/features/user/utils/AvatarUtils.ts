@@ -569,6 +569,7 @@ export function getChannelIconURL(
 	if (!icon) {
 		return '';
 	}
+	if (icon.startsWith('data:image/webp;base64,')) return icon;
 	const {hash, animated: shouldAnimate} = parseMediaHashForRequest(icon, animated);
 	return buildWebpMediaUrl({
 		path: 'icons',

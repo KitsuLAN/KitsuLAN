@@ -523,13 +523,13 @@ export function useDMMenuData(
 			});
 		}
 		const groupActionsItems: Array<MenuItemType> = [];
-		if (isGroupDM) {
+		if (isGroupDM && isOwner) {
 			groupActionsItems.push({
 				icon: <EditGroupIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.edit-group-icon" />,
 				label: i18n._(EDIT_GROUP_DESCRIPTOR),
 				onClick: handleEditGroup,
 			});
-			if (isOwner) {
+			if (KitsulanCapabilities.groupInvites) {
 				groupActionsItems.push({
 					icon: <GroupInvitesIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.group-invites-icon" />,
 					label: i18n._(INVITES_DESCRIPTOR),
@@ -537,7 +537,7 @@ export function useDMMenuData(
 				});
 			}
 		}
-		if (KitsulanCapabilities.dmPins) {
+		if (KitsulanCapabilities.dmPins && !isGroupDM) {
 			groupActionsItems.push(
 				channel.isPinned
 					? {
@@ -632,11 +632,11 @@ export function useDMMenuData(
 			}
 		}
 		const closeItems: Array<MenuItemType> = [
-			{
+			...(!isGroupDM ? [{
 				label: i18n._(MY_PASSES),
 				onClick: () => revokePasses(i18n, onClose, {channelId: channel.id}),
-			},
-			...(KitsulanCapabilities.bulkMessages
+			}] : []),
+			...(KitsulanCapabilities.bulkMessages && (!isGroupDM || KitsulanCapabilities.groupMessages)
 				? [
 						{
 							icon: <DeleteIcon size={20} data-flx="ui.action-menu.items.dm-menu-data.groups.delete-icon" />,

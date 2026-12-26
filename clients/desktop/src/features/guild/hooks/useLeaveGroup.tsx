@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
 import {Routes} from '@app/app/Routes';
 import {GenericErrorModal} from '@app/features/app/components/alerts/GenericErrorModal';
 import * as ChannelCommands from '@app/features/channel/commands/ChannelCommands';
@@ -42,7 +43,8 @@ const LeaveGroupModal = ({channelId}: {channelId: string}) => {
 		<LeaveConfirmModal
 			title={i18n._(LEAVE_GROUP_DESCRIPTOR)}
 			body={i18n._(ARE_YOU_SURE_YOU_WANT_TO_LEAVE_THIS_DESCRIPTOR)}
-			extraSwitches={
+			allowDeleteMessages={KitsulanCapabilities.groupMessages}
+			extraSwitches={KitsulanCapabilities.groupMessages && (
 				<Switch
 					label={i18n._(LEAVE_SILENTLY_DESCRIPTOR)}
 					description={i18n._(LEAVE_SILENTLY_DESCRIPTION_DESCRIPTOR)}
@@ -50,7 +52,7 @@ const LeaveGroupModal = ({channelId}: {channelId: string}) => {
 					onChange={setSilent}
 					data-flx="guild.use-leave-group.leave-group-modal.switch.set-silent"
 				/>
-			}
+			)}
 			onLeave={async (deleteMessages) => {
 				await ChannelCommands.remove(channelId, silent, {deleteMessages});
 				const selectedChannel = SelectedChannel.selectedChannelIds.get(ME);

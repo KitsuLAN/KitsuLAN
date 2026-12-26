@@ -9,6 +9,83 @@ defmodule Kitsulan.Direct.V1.DirectChannel do
   field :can_send, 3, type: :bool, json_name: "canSend"
 end
 
+defmodule Kitsulan.Direct.V1.DirectGroup do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.DirectGroup",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :owner_id, 2, type: :fixed64, json_name: "ownerId"
+  field :name, 3, type: :string
+  field :full_history, 4, type: :bool, json_name: "fullHistory"
+  field :members, 5, repeated: true, type: Kitsulan.Identity.V1.User
+  field :icon_webp, 6, type: :bytes, json_name: "iconWebp"
+end
+
+defmodule Kitsulan.Direct.V1.CreateDirectGroupRequest do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.CreateDirectGroupRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_ids, 1, repeated: true, type: :fixed64, json_name: "userIds"
+end
+
+defmodule Kitsulan.Direct.V1.GroupRecipients do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.GroupRecipients",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :user_ids, 1, repeated: true, type: :fixed64, json_name: "userIds"
+end
+
+defmodule Kitsulan.Direct.V1.ChangeDirectGroupRequest do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.ChangeDirectGroupRequest",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  oneof :change, 0
+
+  field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :add_users, 2, type: Kitsulan.Direct.V1.GroupRecipients, json_name: "addUsers", oneof: 0
+  field :remove_user, 3, type: :fixed64, json_name: "removeUser", oneof: 0
+  field :transfer_owner, 4, type: :fixed64, json_name: "transferOwner", oneof: 0
+  field :settings, 5, type: Kitsulan.Direct.V1.GroupSettings, oneof: 0
+  field :leave, 6, type: :bool, oneof: 0
+end
+
+defmodule Kitsulan.Direct.V1.GroupSettings do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.GroupSettings",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :name, 1, proto3_optional: true, type: :string
+  field :full_history, 2, proto3_optional: true, type: :bool, json_name: "fullHistory"
+  field :icon_webp, 3, proto3_optional: true, type: :bytes, json_name: "iconWebp"
+end
+
+defmodule Kitsulan.Direct.V1.CreateDirectGroupResponse do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.CreateDirectGroupResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :group, 1, type: Kitsulan.Direct.V1.DirectGroup
+end
+
+defmodule Kitsulan.Direct.V1.ChangeDirectGroupResponse do
+  use Protobuf,
+    full_name: "kitsulan.direct.v1.ChangeDirectGroupResponse",
+    protoc_gen_elixir_version: "0.17.1",
+    syntax: :proto3
+
+  field :group, 1, type: Kitsulan.Direct.V1.DirectGroup
+end
+
 defmodule Kitsulan.Direct.V1.OpenDirectChannelRequest do
   use Protobuf,
     full_name: "kitsulan.direct.v1.OpenDirectChannelRequest",

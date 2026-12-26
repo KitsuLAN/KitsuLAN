@@ -15,6 +15,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     opaque(&mut descriptors, "ClientFrame", "mutation");
     // Главную инстанса (Ш5.4а) ядро хранит и отдаёт интерфейсу как есть.
     opaque(&mut descriptors, "Synced", "home");
+    // Участников группы и настройки читает только интерфейс (1.11а).
+    opaque(&mut descriptors, "Synced", "direct_groups");
+    opaque(&mut descriptors, "Event", "direct_group_changed");
+    // Список друзей для выбора участников тоже разбирает только интерфейс.
+    opaque(&mut descriptors, "Synced", "friendships");
+    opaque(&mut descriptors, "Event", "friendship_updated");
     opaque(&mut descriptors, "InstanceHomeUpdated", "page");
     // Настройки аккаунта (Р388) читает только интерфейс. Сохраняем даже
     // пустое сообщение: отсутствие поля в дельте означает «без изменений».

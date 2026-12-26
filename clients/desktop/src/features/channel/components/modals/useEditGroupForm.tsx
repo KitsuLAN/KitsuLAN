@@ -41,7 +41,7 @@ import {useForm} from 'react-hook-form';
 interface FormInputs {
 	icon?: string | null;
 	name: string;
-	nsfw: boolean;
+	group_full_history: boolean;
 }
 
 interface EditGroupFormMessages {
@@ -72,9 +72,9 @@ export function useEditGroupForm({
 	const [hasClearedIcon, setHasClearedIcon] = useState(false);
 	const [previewIconUrl, setPreviewIconUrl] = useState<string | null>(null);
 	const form = useForm<FormInputs>({
-		defaultValues: useMemo(() => ({name: channel?.name || '', nsfw: channel?.nsfw ?? false}), [channel]),
+		defaultValues: useMemo(() => ({name: channel?.name || '', group_full_history: channel?.groupFullHistory ?? false}), [channel]),
 	});
-	const remoteValues: FormInputs | null = channel ? {name: channel.name || '', nsfw: channel.nsfw} : null;
+	const remoteValues: FormInputs | null = channel ? {name: channel.name || '', group_full_history: channel.groupFullHistory} : null;
 	const {commitRemoteValues} = useRemoteFormReset<FormInputs>({
 		form,
 		identityKey: channelId,
@@ -191,11 +191,11 @@ export function useEditGroupForm({
 	}, [form]);
 	const onSubmit = useCallback(
 		async (data: FormInputs) => {
-			const updateData: {icon?: string | null; name: string | null; nsfw?: boolean} = {
+			const updateData: {icon?: string | null; name: string | null; group_full_history?: boolean} = {
 				name: data.name.trim() === '' ? null : data.name,
 			};
-			if (isOwner && data.nsfw !== channel?.nsfw) {
-				updateData.nsfw = data.nsfw;
+			if (isOwner && data.group_full_history !== channel?.groupFullHistory) {
+				updateData.group_full_history = data.group_full_history;
 			}
 			assignTransientUploadFieldMutation(updateData, 'icon', {
 				value: data.icon,
@@ -203,7 +203,7 @@ export function useEditGroupForm({
 				hasCleared: hasClearedIcon,
 			});
 			const newChannel = await ChannelCommands.update(channelId, updateData);
-			commitRemoteValues({name: newChannel.name || data.name, nsfw: newChannel.nsfw ?? data.nsfw});
+			commitRemoteValues({name: newChannel.name || data.name, group_full_history: newChannel.group_full_history ?? data.group_full_history});
 			ToastCommands.createToast({type: 'success', children: <Trans>Group updated</Trans>});
 			onDone();
 		},

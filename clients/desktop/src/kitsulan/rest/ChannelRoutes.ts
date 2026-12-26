@@ -4,7 +4,7 @@
 
 import Permission from '@app/features/permissions/state/Permission';
 import {corePermissions} from '@app/kitsulan/gateway/translate/Common';
-import {guildChannel} from '@app/kitsulan/gateway/translate/Guild';
+import {directGroup, guildChannel} from '@app/kitsulan/gateway/translate/Guild';
 import {currentVoiceNodes} from '@app/kitsulan/instance/InstanceVoice';
 import {deleteThread, updateThread} from '@app/kitsulan/rest/ThreadRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
@@ -419,6 +419,25 @@ function gatewaySiblings(gateway: BridgeGateway, guildId: bigint, parentId: bigi
 		.sort((a, b) => a.position - b.position);
 }
 
+// A group icon travels with the private roster, never through the public profile CDN.
+async function groupIcon(value: unknown): Promise<Uint8Array> {
+	if (value === null) return new Uint8Array();
+	if (typeof value !== 'string' || !value.startsWith('data:image/')) throw new Error('Invalid group icon');
+	const image = new Image();
+	image.src = value;
+	await image.decode();
+	const canvas = document.createElement('canvas');
+	const ctx = canvas.getContext('2d');
+	if (!ctx) throw new Error('Cannot resize group icon');
+	for (const side of [128, 96, 64]) {
+		canvas.width = canvas.height = side;
+		ctx.drawImage(image, 0, 0, side, side);
+		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.8));
+		if (blob?.type === 'image/webp' && blob.size <= 8192) return new Uint8Array(await blob.arrayBuffer());
+	}
+	throw new Error('Cannot encode group icon');
+}
+
 export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 	route('POST', '/channels/:channel_id/tags', (request) => editForumTag(request, 'addTag')),
 	route('PUT', '/channels/:channel_id/tags/:tag_id', (request) => editForumTag(request, 'updateTag')),
@@ -465,6 +484,24 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 	route('PATCH', '/channels/:channel_id', async (request) => {
 		const gateway = requireGateway(request);
 		const channelId = snowflake(request.params.channel_id);
+		const context = gateway.translateContext();
+		if (context.directGroup(channelId)) {
+			const body = bodyOf(request);
+			rejectUnknown(request, body, new Set(['owner_id', 'name', 'group_full_history', 'icon']));
+			const {group} = await request.api.direct.changeDirectGroup({
+				channelId,
+				change: body.owner_id != null ? {case: 'transferOwner', value: snowflake(body.owner_id)} : {
+					case: 'settings',
+					value: {
+						name: body.name === null ? '' : typeof body.name === 'string' ? body.name : undefined,
+						...('icon' in body && {iconWebp: await groupIcon(body.icon)}),
+						fullHistory: typeof body.group_full_history === 'boolean' ? body.group_full_history : undefined,
+					},
+				},
+			}, {signal: request.signal});
+			if (!group) throw new Error('Ядро не вернуло группу');
+			return directGroup(group, context.selfId);
+		}
 		// Ветка (Р360) — своей командой.
 		if (gateway.translateContext().thread(channelId) !== undefined) return updateThread(request, channelId);
 		const {channel, parent} = knownChannel(request, gateway, channelId);
@@ -515,6 +552,10 @@ export const CHANNEL_ROUTES: ReadonlyArray<Route> = [
 	route('DELETE', '/channels/:channel_id', async (request) => {
 		const gateway = requireGateway(request);
 		const channelId = snowflake(request.params.channel_id);
+		if (gateway.translateContext().directGroup(channelId)) {
+			await request.api.direct.changeDirectGroup({channelId, change: {case: 'leave', value: true}}, {signal: request.signal});
+			return undefined;
+		}
 		if (gateway.guildOf(channelId) === 0n) {
 			await request.api.direct.closeDirectChannel({channelId}, {signal: request.signal});
 			return undefined;

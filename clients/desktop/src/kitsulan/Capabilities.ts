@@ -20,8 +20,12 @@ export const KitsulanCapabilities = {
 	savedMessages: true,
 	/** Личные чаты в порядке закрепления (паритет 1.6). */
 	dmPins: true,
-	/** 1.11. Пока DirectService открывает только диалоги. */
-	groupDms: false,
+	/** 1.11а. Состав и настройки групп. Переписка и звонки подключаются отдельно. */
+	groupDms: true,
+	groupInvites: false,
+	groupIcons: true,
+	groupMessages: false,
+	groupNicknames: false,
 	/** Имя проверяется при регистрации без предварительного запроса из формы. */
 	usernameLookup: false,
 	/** Свой звук при входе в голос — общий, для сообщества, для личных звонков (Р395). */

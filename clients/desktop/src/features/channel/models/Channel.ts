@@ -134,6 +134,7 @@ export class Channel {
 	readonly topic: string | null;
 	readonly url: string | null;
 	readonly icon: string | null;
+	readonly groupFullHistory: boolean;
 	readonly ownerId: string | null;
 	readonly type: number;
 	readonly position?: number;
@@ -164,6 +165,7 @@ export class Channel {
 		this.topic = channel.topic ?? null;
 		this.url = channel.url ?? null;
 		this.icon = channel.icon ?? null;
+		this.groupFullHistory = channel.group_full_history ?? false;
 		this.ownerId = channel.owner_id ?? null;
 		this.type = channel.type;
 		this.position = channel.position;
@@ -341,6 +343,7 @@ export class Channel {
 				topic: updates.topic !== undefined ? updates.topic : this.topic,
 				url: updates.url !== undefined ? updates.url : this.url,
 				icon: updates.icon !== undefined ? updates.icon : this.icon,
+				group_full_history: updates.group_full_history ?? this.groupFullHistory,
 				owner_id: updates.owner_id !== undefined ? updates.owner_id : this.ownerId,
 				type: updates.type ?? this.type,
 				position: updates.position ?? this.position,
@@ -380,6 +383,7 @@ export class Channel {
 		if (this.topic !== other.topic) return false;
 		if (this.url !== other.url) return false;
 		if (this.icon !== other.icon) return false;
+		if (this.groupFullHistory !== other.groupFullHistory) return false;
 		if (this.ownerId !== other.ownerId) return false;
 		if (this.type !== other.type) return false;
 		if (this.position !== other.position) return false;
@@ -421,6 +425,7 @@ export class Channel {
 			topic: this.topic,
 			url: this.url,
 			icon: this.icon,
+			...(this.isGroupDM() && {group_full_history: this.groupFullHistory}),
 			owner_id: this.ownerId,
 			type: this.type,
 			position: this.position,

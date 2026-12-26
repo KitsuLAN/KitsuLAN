@@ -44,6 +44,8 @@ message InstanceLimits {
   uint32 max_camera_height = 12;
   uint32 max_bookmarks = 13;
   uint32 max_saved_media = 14;
+  // Вместе с владельцем. Лимит хостера, не признак доступности групповых ЛС.
+  uint32 max_group_dm_members = 15;
 }
 
 service InstanceService {

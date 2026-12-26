@@ -3,7 +3,7 @@
 /* eslint-disable */
 
 // Личные каналы 1:1 в пределах инстанса (Р25). Между инстансами — веха 2;
-// групповые личные каналы — позже.
+// групповые каналы имеют отдельный состав и владельца.
 //
 // Сообщения личного канала — тот же `message.v1`: `guild_id` = 0,
 // `channel_id` — id личного канала, синхронизация по `pts` та же.
@@ -24,7 +24,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file kitsulan/direct/v1/direct.proto.
  */
 export const file_kitsulan_direct_v1_direct: GenFile = /*@__PURE__*/
-  fileDesc("Ch9raXRzdWxhbi9kaXJlY3QvdjEvZGlyZWN0LnByb3RvEhJraXRzdWxhbi5kaXJlY3QudjEiRgoNRGlyZWN0Q2hhbm5lbBISCgpjaGFubmVsX2lkGAEgASgGEg8KB3BlZXJfaWQYAiABKAYSEAoIY2FuX3NlbmQYAyABKAgiKwoYT3BlbkRpcmVjdENoYW5uZWxSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAYiqwEKGU9wZW5EaXJlY3RDaGFubmVsUmVzcG9uc2USMgoHY2hhbm5lbBgBIAEoCzIhLmtpdHN1bGFuLmRpcmVjdC52MS5EaXJlY3RDaGFubmVsEjAKBXN0YXRlGAIgASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsU3RhdGUSKAoEcGVlchgDIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXIiLwoZQ2xvc2VEaXJlY3RDaGFubmVsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGIhwKGkNsb3NlRGlyZWN0Q2hhbm5lbFJlc3BvbnNlIjkKE1NldERpcmVjdFBpblJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIOCgZwaW5uZWQYAiABKAgiFgoUU2V0RGlyZWN0UGluUmVzcG9uc2UiwAEKGlNldERpcmVjdENhbGxSZWdpb25SZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKdm9pY2Vfbm9kZRgCIAEoBhJOCg5ub2RlX2xhdGVuY2llcxgDIAMoCzI2LmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVxdWVzdC5MYXRlbmN5GioKB0xhdGVuY3kSDwoHbm9kZV9pZBgBIAEoBhIOCgZydHRfbXMYAiABKA0iHQobU2V0RGlyZWN0Q2FsbFJlZ2lvblJlc3BvbnNlIiwKFkNoZWNrRGlyZWN0Q2FsbFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBiIrChdDaGVja0RpcmVjdENhbGxSZXNwb25zZRIQCghyaW5nYWJsZRgBIAEoCCIrChVSaW5nRGlyZWN0Q2FsbFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBiIYChZSaW5nRGlyZWN0Q2FsbFJlc3BvbnNlIkQKHFN0b3BEaXJlY3RDYWxsUmluZ2luZ1JlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIQCgh1c2VyX2lkcxgCIAMoBiIfCh1TdG9wRGlyZWN0Q2FsbFJpbmdpbmdSZXNwb25zZTLDBgoNRGlyZWN0U2VydmljZRJ1ChFPcGVuRGlyZWN0Q2hhbm5lbBIsLmtpdHN1bGFuLmRpcmVjdC52MS5PcGVuRGlyZWN0Q2hhbm5lbFJlcXVlc3QaLS5raXRzdWxhbi5kaXJlY3QudjEuT3BlbkRpcmVjdENoYW5uZWxSZXNwb25zZSIDkAICEngKEkNsb3NlRGlyZWN0Q2hhbm5lbBItLmtpdHN1bGFuLmRpcmVjdC52MS5DbG9zZURpcmVjdENoYW5uZWxSZXF1ZXN0Gi4ua2l0c3VsYW4uZGlyZWN0LnYxLkNsb3NlRGlyZWN0Q2hhbm5lbFJlc3BvbnNlIgOQAgISZgoMU2V0RGlyZWN0UGluEicua2l0c3VsYW4uZGlyZWN0LnYxLlNldERpcmVjdFBpblJlcXVlc3QaKC5raXRzdWxhbi5kaXJlY3QudjEuU2V0RGlyZWN0UGluUmVzcG9uc2UiA5ACAhJvCg9DaGVja0RpcmVjdENhbGwSKi5raXRzdWxhbi5kaXJlY3QudjEuQ2hlY2tEaXJlY3RDYWxsUmVxdWVzdBorLmtpdHN1bGFuLmRpcmVjdC52MS5DaGVja0RpcmVjdENhbGxSZXNwb25zZSIDkAIBEmwKDlJpbmdEaXJlY3RDYWxsEikua2l0c3VsYW4uZGlyZWN0LnYxLlJpbmdEaXJlY3RDYWxsUmVxdWVzdBoqLmtpdHN1bGFuLmRpcmVjdC52MS5SaW5nRGlyZWN0Q2FsbFJlc3BvbnNlIgOQAgISdgoTU2V0RGlyZWN0Q2FsbFJlZ2lvbhIuLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVxdWVzdBovLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVzcG9uc2USgQEKFVN0b3BEaXJlY3RDYWxsUmluZ2luZxIwLmtpdHN1bGFuLmRpcmVjdC52MS5TdG9wRGlyZWN0Q2FsbFJpbmdpbmdSZXF1ZXN0GjEua2l0c3VsYW4uZGlyZWN0LnYxLlN0b3BEaXJlY3RDYWxsUmluZ2luZ1Jlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_identity_v1_identity, file_kitsulan_message_v1_message]);
+  fileDesc("Ch9raXRzdWxhbi9kaXJlY3QvdjEvZGlyZWN0LnByb3RvEhJraXRzdWxhbi5kaXJlY3QudjEiRgoNRGlyZWN0Q2hhbm5lbBISCgpjaGFubmVsX2lkGAEgASgGEg8KB3BlZXJfaWQYAiABKAYSEAoIY2FuX3NlbmQYAyABKAgilwEKC0RpcmVjdEdyb3VwEhIKCmNoYW5uZWxfaWQYASABKAYSEAoIb3duZXJfaWQYAiABKAYSDAoEbmFtZRgDIAEoCRIUCgxmdWxsX2hpc3RvcnkYBCABKAgSKwoHbWVtYmVycxgFIAMoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXISEQoJaWNvbl93ZWJwGAYgASgMIiwKGENyZWF0ZURpcmVjdEdyb3VwUmVxdWVzdBIQCgh1c2VyX2lkcxgBIAMoBiIjCg9Hcm91cFJlY2lwaWVudHMSEAoIdXNlcl9pZHMYASADKAYi6wEKGENoYW5nZURpcmVjdEdyb3VwUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGEjgKCWFkZF91c2VycxgCIAEoCzIjLmtpdHN1bGFuLmRpcmVjdC52MS5Hcm91cFJlY2lwaWVudHNIABIVCgtyZW1vdmVfdXNlchgDIAEoBkgAEhgKDnRyYW5zZmVyX293bmVyGAQgASgGSAASNQoIc2V0dGluZ3MYBSABKAsyIS5raXRzdWxhbi5kaXJlY3QudjEuR3JvdXBTZXR0aW5nc0gAEg8KBWxlYXZlGAYgASgISABCCAoGY2hhbmdlIn0KDUdyb3VwU2V0dGluZ3MSEQoEbmFtZRgBIAEoCUgAiAEBEhkKDGZ1bGxfaGlzdG9yeRgCIAEoCEgBiAEBEhYKCWljb25fd2VicBgDIAEoDEgCiAEBQgcKBV9uYW1lQg8KDV9mdWxsX2hpc3RvcnlCDAoKX2ljb25fd2VicCJLChlDcmVhdGVEaXJlY3RHcm91cFJlc3BvbnNlEi4KBWdyb3VwGAEgASgLMh8ua2l0c3VsYW4uZGlyZWN0LnYxLkRpcmVjdEdyb3VwIksKGUNoYW5nZURpcmVjdEdyb3VwUmVzcG9uc2USLgoFZ3JvdXAYASABKAsyHy5raXRzdWxhbi5kaXJlY3QudjEuRGlyZWN0R3JvdXAiKwoYT3BlbkRpcmVjdENoYW5uZWxSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAYiqwEKGU9wZW5EaXJlY3RDaGFubmVsUmVzcG9uc2USMgoHY2hhbm5lbBgBIAEoCzIhLmtpdHN1bGFuLmRpcmVjdC52MS5EaXJlY3RDaGFubmVsEjAKBXN0YXRlGAIgASgLMiEua2l0c3VsYW4ubWVzc2FnZS52MS5DaGFubmVsU3RhdGUSKAoEcGVlchgDIAEoCzIaLmtpdHN1bGFuLmlkZW50aXR5LnYxLlVzZXIiLwoZQ2xvc2VEaXJlY3RDaGFubmVsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgGIhwKGkNsb3NlRGlyZWN0Q2hhbm5lbFJlc3BvbnNlIjkKE1NldERpcmVjdFBpblJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIOCgZwaW5uZWQYAiABKAgiFgoUU2V0RGlyZWN0UGluUmVzcG9uc2UiwAEKGlNldERpcmVjdENhbGxSZWdpb25SZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAYSEgoKdm9pY2Vfbm9kZRgCIAEoBhJOCg5ub2RlX2xhdGVuY2llcxgDIAMoCzI2LmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVxdWVzdC5MYXRlbmN5GioKB0xhdGVuY3kSDwoHbm9kZV9pZBgBIAEoBhIOCgZydHRfbXMYAiABKA0iHQobU2V0RGlyZWN0Q2FsbFJlZ2lvblJlc3BvbnNlIiwKFkNoZWNrRGlyZWN0Q2FsbFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBiIrChdDaGVja0RpcmVjdENhbGxSZXNwb25zZRIQCghyaW5nYWJsZRgBIAEoCCIrChVSaW5nRGlyZWN0Q2FsbFJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBiIYChZSaW5nRGlyZWN0Q2FsbFJlc3BvbnNlIkQKHFN0b3BEaXJlY3RDYWxsUmluZ2luZ1JlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoBhIQCgh1c2VyX2lkcxgCIAMoBiIfCh1TdG9wRGlyZWN0Q2FsbFJpbmdpbmdSZXNwb25zZTKnCAoNRGlyZWN0U2VydmljZRJwChFDcmVhdGVEaXJlY3RHcm91cBIsLmtpdHN1bGFuLmRpcmVjdC52MS5DcmVhdGVEaXJlY3RHcm91cFJlcXVlc3QaLS5raXRzdWxhbi5kaXJlY3QudjEuQ3JlYXRlRGlyZWN0R3JvdXBSZXNwb25zZRJwChFDaGFuZ2VEaXJlY3RHcm91cBIsLmtpdHN1bGFuLmRpcmVjdC52MS5DaGFuZ2VEaXJlY3RHcm91cFJlcXVlc3QaLS5raXRzdWxhbi5kaXJlY3QudjEuQ2hhbmdlRGlyZWN0R3JvdXBSZXNwb25zZRJ1ChFPcGVuRGlyZWN0Q2hhbm5lbBIsLmtpdHN1bGFuLmRpcmVjdC52MS5PcGVuRGlyZWN0Q2hhbm5lbFJlcXVlc3QaLS5raXRzdWxhbi5kaXJlY3QudjEuT3BlbkRpcmVjdENoYW5uZWxSZXNwb25zZSIDkAICEngKEkNsb3NlRGlyZWN0Q2hhbm5lbBItLmtpdHN1bGFuLmRpcmVjdC52MS5DbG9zZURpcmVjdENoYW5uZWxSZXF1ZXN0Gi4ua2l0c3VsYW4uZGlyZWN0LnYxLkNsb3NlRGlyZWN0Q2hhbm5lbFJlc3BvbnNlIgOQAgISZgoMU2V0RGlyZWN0UGluEicua2l0c3VsYW4uZGlyZWN0LnYxLlNldERpcmVjdFBpblJlcXVlc3QaKC5raXRzdWxhbi5kaXJlY3QudjEuU2V0RGlyZWN0UGluUmVzcG9uc2UiA5ACAhJvCg9DaGVja0RpcmVjdENhbGwSKi5raXRzdWxhbi5kaXJlY3QudjEuQ2hlY2tEaXJlY3RDYWxsUmVxdWVzdBorLmtpdHN1bGFuLmRpcmVjdC52MS5DaGVja0RpcmVjdENhbGxSZXNwb25zZSIDkAIBEmwKDlJpbmdEaXJlY3RDYWxsEikua2l0c3VsYW4uZGlyZWN0LnYxLlJpbmdEaXJlY3RDYWxsUmVxdWVzdBoqLmtpdHN1bGFuLmRpcmVjdC52MS5SaW5nRGlyZWN0Q2FsbFJlc3BvbnNlIgOQAgISdgoTU2V0RGlyZWN0Q2FsbFJlZ2lvbhIuLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVxdWVzdBovLmtpdHN1bGFuLmRpcmVjdC52MS5TZXREaXJlY3RDYWxsUmVnaW9uUmVzcG9uc2USgQEKFVN0b3BEaXJlY3RDYWxsUmluZ2luZxIwLmtpdHN1bGFuLmRpcmVjdC52MS5TdG9wRGlyZWN0Q2FsbFJpbmdpbmdSZXF1ZXN0GjEua2l0c3VsYW4uZGlyZWN0LnYxLlN0b3BEaXJlY3RDYWxsUmluZ2luZ1Jlc3BvbnNlIgOQAgJiBnByb3RvMw", [file_kitsulan_identity_v1_identity, file_kitsulan_message_v1_message]);
 
 /**
  * @generated from message kitsulan.direct.v1.DirectChannel
@@ -60,6 +60,197 @@ export const DirectChannelSchema: GenMessage<DirectChannel> = /*@__PURE__*/
   messageDesc(file_kitsulan_direct_v1_direct, 0);
 
 /**
+ * @generated from message kitsulan.direct.v1.DirectGroup
+ */
+export type DirectGroup = Message<"kitsulan.direct.v1.DirectGroup"> & {
+  /**
+   * @generated from field: fixed64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * @generated from field: fixed64 owner_id = 2;
+   */
+  ownerId: bigint;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool full_history = 4;
+   */
+  fullHistory: boolean;
+
+  /**
+   * @generated from field: repeated kitsulan.identity.v1.User members = 5;
+   */
+  members: User[];
+
+  /**
+   * @generated from field: bytes icon_webp = 6;
+   */
+  iconWebp: Uint8Array;
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.DirectGroup.
+ * Use `create(DirectGroupSchema)` to create a new message.
+ */
+export const DirectGroupSchema: GenMessage<DirectGroup> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 1);
+
+/**
+ * @generated from message kitsulan.direct.v1.CreateDirectGroupRequest
+ */
+export type CreateDirectGroupRequest = Message<"kitsulan.direct.v1.CreateDirectGroupRequest"> & {
+  /**
+   * @generated from field: repeated fixed64 user_ids = 1;
+   */
+  userIds: bigint[];
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.CreateDirectGroupRequest.
+ * Use `create(CreateDirectGroupRequestSchema)` to create a new message.
+ */
+export const CreateDirectGroupRequestSchema: GenMessage<CreateDirectGroupRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 2);
+
+/**
+ * @generated from message kitsulan.direct.v1.GroupRecipients
+ */
+export type GroupRecipients = Message<"kitsulan.direct.v1.GroupRecipients"> & {
+  /**
+   * @generated from field: repeated fixed64 user_ids = 1;
+   */
+  userIds: bigint[];
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.GroupRecipients.
+ * Use `create(GroupRecipientsSchema)` to create a new message.
+ */
+export const GroupRecipientsSchema: GenMessage<GroupRecipients> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 3);
+
+/**
+ * @generated from message kitsulan.direct.v1.ChangeDirectGroupRequest
+ */
+export type ChangeDirectGroupRequest = Message<"kitsulan.direct.v1.ChangeDirectGroupRequest"> & {
+  /**
+   * @generated from field: fixed64 channel_id = 1;
+   */
+  channelId: bigint;
+
+  /**
+   * @generated from oneof kitsulan.direct.v1.ChangeDirectGroupRequest.change
+   */
+  change: {
+    /**
+     * @generated from field: kitsulan.direct.v1.GroupRecipients add_users = 2;
+     */
+    value: GroupRecipients;
+    case: "addUsers";
+  } | {
+    /**
+     * @generated from field: fixed64 remove_user = 3;
+     */
+    value: bigint;
+    case: "removeUser";
+  } | {
+    /**
+     * @generated from field: fixed64 transfer_owner = 4;
+     */
+    value: bigint;
+    case: "transferOwner";
+  } | {
+    /**
+     * @generated from field: kitsulan.direct.v1.GroupSettings settings = 5;
+     */
+    value: GroupSettings;
+    case: "settings";
+  } | {
+    /**
+     * @generated from field: bool leave = 6;
+     */
+    value: boolean;
+    case: "leave";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.ChangeDirectGroupRequest.
+ * Use `create(ChangeDirectGroupRequestSchema)` to create a new message.
+ */
+export const ChangeDirectGroupRequestSchema: GenMessage<ChangeDirectGroupRequest> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 4);
+
+/**
+ * @generated from message kitsulan.direct.v1.GroupSettings
+ */
+export type GroupSettings = Message<"kitsulan.direct.v1.GroupSettings"> & {
+  /**
+   * @generated from field: optional string name = 1;
+   */
+  name?: string | undefined;
+
+  /**
+   * @generated from field: optional bool full_history = 2;
+   */
+  fullHistory?: boolean | undefined;
+
+  /**
+   * Empty bytes clear the icon. Up to 8 KiB, static WebP.
+   *
+   * @generated from field: optional bytes icon_webp = 3;
+   */
+  iconWebp?: Uint8Array | undefined;
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.GroupSettings.
+ * Use `create(GroupSettingsSchema)` to create a new message.
+ */
+export const GroupSettingsSchema: GenMessage<GroupSettings> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 5);
+
+/**
+ * @generated from message kitsulan.direct.v1.CreateDirectGroupResponse
+ */
+export type CreateDirectGroupResponse = Message<"kitsulan.direct.v1.CreateDirectGroupResponse"> & {
+  /**
+   * @generated from field: kitsulan.direct.v1.DirectGroup group = 1;
+   */
+  group?: DirectGroup | undefined;
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.CreateDirectGroupResponse.
+ * Use `create(CreateDirectGroupResponseSchema)` to create a new message.
+ */
+export const CreateDirectGroupResponseSchema: GenMessage<CreateDirectGroupResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 6);
+
+/**
+ * @generated from message kitsulan.direct.v1.ChangeDirectGroupResponse
+ */
+export type ChangeDirectGroupResponse = Message<"kitsulan.direct.v1.ChangeDirectGroupResponse"> & {
+  /**
+   * @generated from field: kitsulan.direct.v1.DirectGroup group = 1;
+   */
+  group?: DirectGroup | undefined;
+};
+
+/**
+ * Describes the message kitsulan.direct.v1.ChangeDirectGroupResponse.
+ * Use `create(ChangeDirectGroupResponseSchema)` to create a new message.
+ */
+export const ChangeDirectGroupResponseSchema: GenMessage<ChangeDirectGroupResponse> = /*@__PURE__*/
+  messageDesc(file_kitsulan_direct_v1_direct, 7);
+
+/**
  * @generated from message kitsulan.direct.v1.OpenDirectChannelRequest
  */
 export type OpenDirectChannelRequest = Message<"kitsulan.direct.v1.OpenDirectChannelRequest"> & {
@@ -74,7 +265,7 @@ export type OpenDirectChannelRequest = Message<"kitsulan.direct.v1.OpenDirectCha
  * Use `create(OpenDirectChannelRequestSchema)` to create a new message.
  */
 export const OpenDirectChannelRequestSchema: GenMessage<OpenDirectChannelRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 1);
+  messageDesc(file_kitsulan_direct_v1_direct, 8);
 
 /**
  * @generated from message kitsulan.direct.v1.OpenDirectChannelResponse
@@ -101,7 +292,7 @@ export type OpenDirectChannelResponse = Message<"kitsulan.direct.v1.OpenDirectCh
  * Use `create(OpenDirectChannelResponseSchema)` to create a new message.
  */
 export const OpenDirectChannelResponseSchema: GenMessage<OpenDirectChannelResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 2);
+  messageDesc(file_kitsulan_direct_v1_direct, 9);
 
 /**
  * @generated from message kitsulan.direct.v1.CloseDirectChannelRequest
@@ -118,7 +309,7 @@ export type CloseDirectChannelRequest = Message<"kitsulan.direct.v1.CloseDirectC
  * Use `create(CloseDirectChannelRequestSchema)` to create a new message.
  */
 export const CloseDirectChannelRequestSchema: GenMessage<CloseDirectChannelRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 3);
+  messageDesc(file_kitsulan_direct_v1_direct, 10);
 
 /**
  * @generated from message kitsulan.direct.v1.CloseDirectChannelResponse
@@ -131,7 +322,7 @@ export type CloseDirectChannelResponse = Message<"kitsulan.direct.v1.CloseDirect
  * Use `create(CloseDirectChannelResponseSchema)` to create a new message.
  */
 export const CloseDirectChannelResponseSchema: GenMessage<CloseDirectChannelResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 4);
+  messageDesc(file_kitsulan_direct_v1_direct, 11);
 
 /**
  * @generated from message kitsulan.direct.v1.SetDirectPinRequest
@@ -153,7 +344,7 @@ export type SetDirectPinRequest = Message<"kitsulan.direct.v1.SetDirectPinReques
  * Use `create(SetDirectPinRequestSchema)` to create a new message.
  */
 export const SetDirectPinRequestSchema: GenMessage<SetDirectPinRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 5);
+  messageDesc(file_kitsulan_direct_v1_direct, 12);
 
 /**
  * @generated from message kitsulan.direct.v1.SetDirectPinResponse
@@ -166,7 +357,7 @@ export type SetDirectPinResponse = Message<"kitsulan.direct.v1.SetDirectPinRespo
  * Use `create(SetDirectPinResponseSchema)` to create a new message.
  */
 export const SetDirectPinResponseSchema: GenMessage<SetDirectPinResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 6);
+  messageDesc(file_kitsulan_direct_v1_direct, 13);
 
 /**
  * @generated from message kitsulan.direct.v1.SetDirectCallRegionRequest
@@ -195,7 +386,7 @@ export type SetDirectCallRegionRequest = Message<"kitsulan.direct.v1.SetDirectCa
  * Use `create(SetDirectCallRegionRequestSchema)` to create a new message.
  */
 export const SetDirectCallRegionRequestSchema: GenMessage<SetDirectCallRegionRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 7);
+  messageDesc(file_kitsulan_direct_v1_direct, 14);
 
 /**
  * @generated from message kitsulan.direct.v1.SetDirectCallRegionRequest.Latency
@@ -217,7 +408,7 @@ export type SetDirectCallRegionRequest_Latency = Message<"kitsulan.direct.v1.Set
  * Use `create(SetDirectCallRegionRequest_LatencySchema)` to create a new message.
  */
 export const SetDirectCallRegionRequest_LatencySchema: GenMessage<SetDirectCallRegionRequest_Latency> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 7, 0);
+  messageDesc(file_kitsulan_direct_v1_direct, 14, 0);
 
 /**
  * @generated from message kitsulan.direct.v1.SetDirectCallRegionResponse
@@ -230,7 +421,7 @@ export type SetDirectCallRegionResponse = Message<"kitsulan.direct.v1.SetDirectC
  * Use `create(SetDirectCallRegionResponseSchema)` to create a new message.
  */
 export const SetDirectCallRegionResponseSchema: GenMessage<SetDirectCallRegionResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 8);
+  messageDesc(file_kitsulan_direct_v1_direct, 15);
 
 /**
  * @generated from message kitsulan.direct.v1.CheckDirectCallRequest
@@ -247,7 +438,7 @@ export type CheckDirectCallRequest = Message<"kitsulan.direct.v1.CheckDirectCall
  * Use `create(CheckDirectCallRequestSchema)` to create a new message.
  */
 export const CheckDirectCallRequestSchema: GenMessage<CheckDirectCallRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 9);
+  messageDesc(file_kitsulan_direct_v1_direct, 16);
 
 /**
  * @generated from message kitsulan.direct.v1.CheckDirectCallResponse
@@ -264,7 +455,7 @@ export type CheckDirectCallResponse = Message<"kitsulan.direct.v1.CheckDirectCal
  * Use `create(CheckDirectCallResponseSchema)` to create a new message.
  */
 export const CheckDirectCallResponseSchema: GenMessage<CheckDirectCallResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 10);
+  messageDesc(file_kitsulan_direct_v1_direct, 17);
 
 /**
  * @generated from message kitsulan.direct.v1.RingDirectCallRequest
@@ -281,7 +472,7 @@ export type RingDirectCallRequest = Message<"kitsulan.direct.v1.RingDirectCallRe
  * Use `create(RingDirectCallRequestSchema)` to create a new message.
  */
 export const RingDirectCallRequestSchema: GenMessage<RingDirectCallRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 11);
+  messageDesc(file_kitsulan_direct_v1_direct, 18);
 
 /**
  * @generated from message kitsulan.direct.v1.RingDirectCallResponse
@@ -294,7 +485,7 @@ export type RingDirectCallResponse = Message<"kitsulan.direct.v1.RingDirectCallR
  * Use `create(RingDirectCallResponseSchema)` to create a new message.
  */
 export const RingDirectCallResponseSchema: GenMessage<RingDirectCallResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 12);
+  messageDesc(file_kitsulan_direct_v1_direct, 19);
 
 /**
  * @generated from message kitsulan.direct.v1.StopDirectCallRingingRequest
@@ -318,7 +509,7 @@ export type StopDirectCallRingingRequest = Message<"kitsulan.direct.v1.StopDirec
  * Use `create(StopDirectCallRingingRequestSchema)` to create a new message.
  */
 export const StopDirectCallRingingRequestSchema: GenMessage<StopDirectCallRingingRequest> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 13);
+  messageDesc(file_kitsulan_direct_v1_direct, 20);
 
 /**
  * @generated from message kitsulan.direct.v1.StopDirectCallRingingResponse
@@ -331,12 +522,28 @@ export type StopDirectCallRingingResponse = Message<"kitsulan.direct.v1.StopDire
  * Use `create(StopDirectCallRingingResponseSchema)` to create a new message.
  */
 export const StopDirectCallRingingResponseSchema: GenMessage<StopDirectCallRingingResponse> = /*@__PURE__*/
-  messageDesc(file_kitsulan_direct_v1_direct, 14);
+  messageDesc(file_kitsulan_direct_v1_direct, 21);
 
 /**
  * @generated from service kitsulan.direct.v1.DirectService
  */
 export const DirectService: GenService<{
+  /**
+   * @generated from rpc kitsulan.direct.v1.DirectService.CreateDirectGroup
+   */
+  createDirectGroup: {
+    methodKind: "unary";
+    input: typeof CreateDirectGroupRequestSchema;
+    output: typeof CreateDirectGroupResponseSchema;
+  },
+  /**
+   * @generated from rpc kitsulan.direct.v1.DirectService.ChangeDirectGroup
+   */
+  changeDirectGroup: {
+    methodKind: "unary";
+    input: typeof ChangeDirectGroupRequestSchema;
+    output: typeof ChangeDirectGroupResponseSchema;
+  },
   /**
    * Открыть личный канал или вернуть уже открытый. Собеседник увидит канал
    * событием `DirectChannelCreated` перед первым сообщением, а не при

@@ -10,6 +10,7 @@ import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gate
 import {
 	channelType,
 	directChannel,
+	directGroup,
 	guildChannel,
 	guildEmoji,
 	guildMember,
@@ -471,6 +472,15 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 		case 'directPinsUpdated':
 			return [dispatch('USER_PINNED_DMS_UPDATE', kind.value.channelIds.map(id))];
 
+		case 'directGroupChanged': {
+			const {channelId, group} = kind.value;
+			if (!group) return [dispatch('CHANNEL_DELETE', {id: id(channelId), type: ChannelTypes.GROUP_DM})];
+			return [
+				...group.members.filter((member) => member.userId !== context.selfId)
+					.map((member) => dispatch('USER_UPDATE', userCard(member))),
+				dispatch('CHANNEL_CREATE', directGroup(group, context.selfId)),
+			];
+		}
 		case 'directChannelClosed':
 			return [dispatch('CHANNEL_DELETE', {id: id(kind.value.channelId), type: ChannelTypes.DM})];
 		case 'directChannelCreated': {

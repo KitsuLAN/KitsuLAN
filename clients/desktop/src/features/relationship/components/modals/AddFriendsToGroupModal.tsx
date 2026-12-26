@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import * as ModalCommands from '@app/features/ui/commands/ModalCommands';
 import * as Modal from '@app/features/app/components/dialogs/Modal';
 import {CopyLinkSection} from '@app/features/app/components/dialogs/shared/CopyLinkSection';
 import selectorStyles from '@app/features/app/components/dialogs/shared/SelectorModalStyles.module.css';
@@ -74,7 +76,9 @@ export const AddFriendsToGroupModal = observer((props: AddFriendsToGroupModalPro
 						className={selectorStyles.headerSearchInput}
 						rightElement={
 							<Button
-								onClick={modalLogic.handleAddFriends}
+								onClick={async () => {
+									if (await modalLogic.handleAddFriends()) ModalCommands.pop();
+								}}
 								disabled={!canAddFriends}
 								submitting={modalLogic.isAdding}
 								compact
@@ -103,7 +107,7 @@ export const AddFriendsToGroupModal = observer((props: AddFriendsToGroupModalPro
 					data-flx="relationship.add-friends-to-group-modal.friend-selector"
 				/>
 			</Modal.Content>
-			<Modal.Footer
+			{KitsulanCapabilities.groupInvites && <Modal.Footer
 				className={selectorStyles.selectorFooter}
 				data-flx="relationship.add-friends-to-group-modal.modal-footer"
 			>
@@ -138,7 +142,7 @@ export const AddFriendsToGroupModal = observer((props: AddFriendsToGroupModalPro
 						<Trans>Your invite expires in 24 hours</Trans>
 					</p>
 				</CopyLinkSection>
-			</Modal.Footer>
+			</Modal.Footer>}
 		</Modal.Root>
 	);
 });

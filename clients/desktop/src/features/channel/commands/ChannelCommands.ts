@@ -46,6 +46,7 @@ type ChannelUpdateParams = Partial<
 		| 'user_limit'
 		| 'voice_connection_limit'
 		| 'icon'
+		| 'group_full_history'
 		| 'owner_id'
 		| 'rtc_region'
 		| 'rtc_p2p'

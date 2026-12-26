@@ -115,6 +115,19 @@ defmodule Kitsulan.Relationships do
     )
   end
 
+  @doc "Есть ли блокировка с новым участником, в том числе между двумя приглашёнными."
+  def blocks_group_addition?(members, invited) do
+    all = members ++ invited
+
+    Repo.exists?(
+      from b in Block,
+        where:
+          b.blocked and
+            ((b.user_id in ^invited and b.blocked_id in ^all) or
+               (b.user_id in ^all and b.blocked_id in ^invited))
+    )
+  end
+
   @doc "Кого пользователь заблокировал."
   @spec blocked_ids(non_neg_integer()) :: [non_neg_integer()]
   def blocked_ids(user_id),

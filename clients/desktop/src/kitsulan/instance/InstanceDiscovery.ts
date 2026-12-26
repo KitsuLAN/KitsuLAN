@@ -59,6 +59,7 @@ function limits(info: GetInstanceInfoResponse): Record<string, number> {
 	if (instance === undefined) return DEFAULT_STOCK_LIMITS;
 	return {
 		...DEFAULT_STOCK_LIMITS,
+		...(instance.maxGroupDmMembers > 0 && {max_group_dm_recipients: instance.maxGroupDmMembers}),
 		...(instance.maxSavedMedia > 0 && {max_favorite_memes: instance.maxSavedMedia}),
 		...(instance.maxBookmarks > 0 && {max_bookmarks: instance.maxBookmarks}),
 		max_attachment_file_size: Number(instance.maxAttachmentBytes),
