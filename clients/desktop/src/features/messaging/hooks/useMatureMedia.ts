@@ -8,7 +8,10 @@ import Relationships from '@app/features/relationship/state/Relationships';
 import UserSettings from '@app/features/user/state/UserSettings';
 import {ChannelTypes} from '@fluxer/constants/src/ChannelConstants';
 import {RelationshipTypes, SensitiveMediaFilterLevel} from '@fluxer/constants/src/UserConstants';
-import {useCallback, useEffect, useState} from 'react';
+import {createContext, useCallback, useContext, useEffect, useState} from 'react';
+
+// Scoped to a single file or card after its explicit warning was accepted.
+export const MediaWarningAccepted = createContext(false);
 
 interface MatureMediaResult {
 	shouldBlur: boolean;
@@ -68,6 +71,7 @@ export function isSensitiveMediaHidden(mature: boolean | undefined, channelId: s
 }
 
 export function useMatureMedia(mature: boolean | undefined, channelId: string | undefined): MatureMediaResult {
+	const accepted = useContext(MediaWarningAccepted);
 	const [isRevealed, setIsRevealed] = useState(false);
 	const effectiveMatureMedia = isEffectiveMatureMedia(mature, channelId);
 	const gateReasonFromState = GuildMatureContentAgree.getGateReason({channelId: channelId ?? null});
@@ -80,7 +84,7 @@ export function useMatureMedia(mature: boolean | undefined, channelId: string | 
 		gateReason !== MatureContentGateReason.NONE &&
 		gateReason !== MatureContentGateReason.CONSENT_REQUIRED;
 	const canReveal = isFilterBlur && !isGateBlur;
-	const shouldBlur = (isGateBlur || isFilterBlur) && !(canReveal && isRevealed);
+	const shouldBlur = (isGateBlur || isFilterBlur) && !(canReveal && (isRevealed || accepted));
 	const shouldBlock: boolean = isFilterBlock;
 	useEffect(() => {
 		setIsRevealed(false);

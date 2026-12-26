@@ -40,7 +40,7 @@ import {msg} from '@lingui/core/macro';
 import {useLingui} from '@lingui/react/macro';
 import {observer} from 'mobx-react-lite';
 import {MediaWarning} from '@app/features/channel/components/MediaWarning';
-import {type FC, useState} from 'react';
+import type {FC} from 'react';
 
 const THIS_ATTACHMENT_HAS_EXPIRED_DESCRIPTOR = msg({
 	message: 'This attachment has expired',
@@ -316,10 +316,21 @@ const AttachmentMedia: FC<AttachmentMediaProps & {message?: Message; isPreview?:
 			</FocusRing>
 		);
 	});
-export const Attachment: FC<AttachmentProps> = observer(
+export const Attachment: FC<AttachmentProps> = observer((props) => {
+	const {attachment, message} = props;
+	const content = <AttachmentContent {...props} />;
+	if (UploadingAttachment.is(attachment) || !needsMediaWarning(attachment.flags)) return content;
+	const key = JSON.stringify([message?.id, attachment.id, attachment.content_hash, attachment.flags]);
+	return (
+		<MediaWarning key={key} flags={attachment.flags} channelId={message?.channelId}>
+			{content}
+		</MediaWarning>
+	);
+});
+
+const AttachmentContent: FC<AttachmentProps> = observer(
 	({attachment, isPreview, snapshotIndex, message, renderInMosaic, onDelete}) => {
 		const {i18n} = useLingui();
-		const [revealed, setRevealed] = useState<string>();
 		const isSpoiler = (attachment.flags & MessageAttachmentFlags.IS_SPOILER) !== 0;
 		const {hidden: spoilerHidden, reveal: revealSpoiler} = useSpoilerState(isSpoiler, message?.channelId);
 		const wrapSpoiler = (node: React.ReactElement, className?: string) =>
@@ -351,10 +362,6 @@ export const Attachment: FC<AttachmentProps> = observer(
 		} = getEffectiveAttachmentExpiry(attachment);
 		const marked = att.nsfw || (att.flags & MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA) !== 0;
 		if (marked && isSensitiveMediaBlocked(true, message?.channelId)) return null;
-		const key = JSON.stringify([message?.id, att.id, att.content_hash, att.flags]);
-		if (needsMediaWarning(att.flags) && revealed !== key) {
-			return <MediaWarning flags={att.flags} onReveal={() => setRevealed(key)} />;
-		}
 		const enrichedAttachment = {
 			...att,
 			url: att.url ?? null,

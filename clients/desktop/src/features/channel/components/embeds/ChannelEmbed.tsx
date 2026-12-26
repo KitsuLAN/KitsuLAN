@@ -49,8 +49,7 @@ import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {MediaWarning} from '@app/features/channel/components/MediaWarning';
-import {isSensitiveMediaBlocked} from '@app/features/messaging/hooks/useMatureMedia';
-import {type FC, useCallback, useMemo, useState} from 'react';
+import {type FC, useCallback, useMemo} from 'react';
 
 const mediaFocusRingClass = messageStyles.mediaFocusRing;
 
@@ -83,13 +82,27 @@ function withFreshEmbedUrls(embed: MessageEmbed): MessageEmbed {
 }
 
 export const Embed: FC<EmbedProps> = observer((props: EmbedProps) => {
+	const {embed, message, embedIndex, contextualEmbeds} = props;
+	const embedList = contextualEmbeds ?? message.embeds;
+	const duplicate = useMemo(() => isDuplicateEmbedAtIndex(embedIndex, embedList), [embedIndex, embedList]);
+	if (duplicate) return null;
+	const flags = (embed.image?.flags ?? 0) | (embed.thumbnail?.flags ?? 0);
+	const content = <EmbedContent {...props} />;
+	if (!needsMediaWarning(flags)) return content;
+	const key = JSON.stringify([message.id, embedIndex, embed.image?.content_hash, embed.thumbnail?.content_hash, flags]);
+	return (
+		<MediaWarning key={key} flags={flags} channelId={message.channelId}>
+			{content}
+		</MediaWarning>
+	);
+});
+
+const EmbedContent: FC<EmbedProps> = observer((props: EmbedProps) => {
 	const {message, embedIndex, contextualEmbeds, contextualContent, onDelete, isPreview} = props;
 	const embed = withFreshEmbedUrls(props.embed);
 	const {i18n} = useLingui();
 	const {enabled: isMobile} = MobileLayout;
 	const channel = Channels.getChannel(message.channelId);
-	const embedList = contextualEmbeds ?? message.embeds;
-	const isDuplicateEmbed = useMemo(() => isDuplicateEmbedAtIndex(embedIndex, embedList), [embedIndex, embedList]);
 	const canSuppressEmbeds = useCallback(() => {
 		const guild = channel?.guildId ? Guilds.getGuild(channel.guildId) : null;
 		const sendMessageDisabled = guild ? (guild.disabledOperations & GuildOperations.SEND_MESSAGE) !== 0 : false;
@@ -184,14 +197,6 @@ export const Embed: FC<EmbedProps> = observer((props: EmbedProps) => {
 				</div>
 			</div>,
 		);
-	const [revealed, setRevealed] = useState<string>();
-	if (isDuplicateEmbed) return null;
-	const flags = (embed.image?.flags ?? 0) | (embed.thumbnail?.flags ?? 0);
-	if (needsMediaWarning(flags)) {
-		if (isSensitiveMediaBlocked(true, message.channelId)) return null;
-		const key = JSON.stringify([message.id, embedIndex, embed.image?.content_hash, embed.thumbnail?.content_hash, flags]);
-		if (revealed !== key) return <MediaWarning flags={flags} onReveal={() => setRevealed(key)} />;
-	}
 	const hasRichContent = hasRichEmbedContent(embed);
 	if (!hasRichContent) {
 		if (embed.type === MessageEmbedTypes.AUDIO && embed.audio?.proxy_url) {
