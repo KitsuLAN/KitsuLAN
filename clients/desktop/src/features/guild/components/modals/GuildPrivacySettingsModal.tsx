@@ -29,10 +29,6 @@ const BOT_DIRECT_MESSAGES_DESCRIPTOR = msg({
 	message: 'Bot direct messages',
 	comment: 'Short label in the guild privacy settings modal. Keep it concise. Keep the tone plain and specific.',
 });
-const ALLOW_BOTS_FROM_THIS_COMMUNITY_TO_SEND_YOU_DESCRIPTOR = msg({
-	message: 'Let bots in this community DM you',
-	comment: 'Toggle label in the community privacy modal: allow DMs from bots that are in this community.',
-});
 export const GuildPrivacySettingsModal = observer(({guildId}: {guildId: string}) => {
 	const {i18n} = useLingui();
 	const guild = Guilds.getGuild(guildId);
@@ -87,7 +83,11 @@ export const GuildPrivacySettingsModal = observer(({guildId}: {guildId: string})
 					{KitsulanCapabilities.botDmPrivacy && (
 						<Switch
 							label={i18n._(BOT_DIRECT_MESSAGES_DESCRIPTOR)}
-							description={i18n._(ALLOW_BOTS_FROM_THIS_COMMUNITY_TO_SEND_YOU_DESCRIPTOR)}
+							description={
+								i18n.locale.toLowerCase().startsWith('ru')
+									? 'Боты могут писать вам и читать историю вашей переписки с ними. Если отключить ЛС здесь, доступ может сохраниться через другое общее сообщество.'
+									: 'Bots can message you and read their conversations with you. If you turn this off here, another shared community may still allow access.'
+							}
 							value={isBotDMsAllowed}
 							onChange={handleToggleBotDMs}
 							data-flx="guild.guild-privacy-settings-modal.switch.toggle-bot-d-ms"

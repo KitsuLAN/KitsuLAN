@@ -42,6 +42,8 @@ defmodule Kitsulan.Settings.AccountFields do
     non_friend_dm_filter: {:enum, [:default, :show, :blur, :block]},
     default_guilds_restricted: :boolean,
     restricted_guilds: :guild_ids,
+    bot_restricted_guilds: :guild_ids,
+    bot_default_guilds_restricted: :boolean,
     inline_attachment_media: :boolean,
     inline_embed_media: :boolean,
     render_embeds: :boolean,

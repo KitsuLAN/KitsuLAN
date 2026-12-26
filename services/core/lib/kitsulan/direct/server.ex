@@ -308,6 +308,7 @@ defmodule Kitsulan.Direct.Server do
   # События — тем участникам, кто видит канал; адресные — своему адресату.
   defp dispatch(state, events) do
     visible = for {user_id, %{visible: true}} <- state.participants, do: user_id
+    unless state.group, do: Kitsulan.BotEvents.direct(visible, events)
 
     for event <- events do
       case event do

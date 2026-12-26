@@ -253,6 +253,9 @@ message UserSettings {
   // Друзья и общие сообщества (0), друзья и общие сообщества до 200 включительно (1), только друзья (2).
   optional uint32 profile_privacy = 37;
   optional bool default_share_voice_activity = 38;
+  // Независимое правило ЛС ботов для новых и уже выбранных сообществ.
+  optional bool bot_default_guilds_restricted = 39;
+  RestrictedGuilds bot_restricted_guilds = 40;
 }
 
 message RestrictedGuilds {
@@ -337,6 +340,9 @@ message SetUserSettingsRequest {
   // Друзья и общие сообщества (0), друзья и общие сообщества до 200 включительно (1), только друзья (2).
   optional uint32 profile_privacy = 37;
   optional bool default_share_voice_activity = 38;
+  // Независимое правило ЛС ботов для новых и уже выбранных сообществ.
+  optional bool bot_default_guilds_restricted = 39;
+  RestrictedGuilds bot_restricted_guilds = 40;
 }
 
 message SetUserSettingsResponse {

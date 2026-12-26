@@ -206,8 +206,15 @@ defmodule Kitsulan.Bots do
                {:error, error} ->
                  Repo.rollback(error)
              end
-           end),
-         do: result
+           end) do
+      case result do
+        {:ok, :ok, next, events} when action in [:install, :remove] ->
+          {:ok, :ok, next, [:direct_rules_changed | events]}
+
+        other ->
+          other
+      end
+    end
   end
 
   defp perform(state, _, :list, _) do

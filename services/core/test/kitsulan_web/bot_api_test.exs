@@ -521,7 +521,140 @@ defmodule KitsulanWeb.BotAPITest do
              json_response(req(c, :get, item), 200)
   end
 
-  test "3.1.6: прежняя установка не даёт доступа к ЛС и публичным веткам", c do
+  defp bot_privacy(c, ids, default \\ false) do
+    req = %Kitsulan.Settings.V1.SetUserSettingsRequest{
+      bot_default_guilds_restricted: default,
+      bot_restricted_guilds: %Kitsulan.Settings.V1.RestrictedGuilds{guild_ids: ids}
+    }
+
+    assert {:ok, _} =
+             call(c.conn, "kitsulan.settings.v1.SettingsService", "SetUserSettings", req,
+               token: c.user
+             )
+  end
+
+  test "ЛС бота: отдельное согласие, текст, история пары и отзыв", c do
+    open = "/api/v10/users/@me/channels"
+    recipient = %{recipient_id: to_string(c.user_id)}
+    assert req(c, :post, open, recipient).status == 404
+    grant(c, [])
+
+    assert {:ok, _} =
+             call(
+               c.conn,
+               "kitsulan.guild.v1.GuildService",
+               "UpdateGuild",
+               %Kitsulan.Guild.V1.UpdateGuildRequest{
+                 guild_id: c.guild_id,
+                 member_dms_disabled: true
+               },
+               token: c.owner
+             )
+
+    refute Kitsulan.Direct.deliverable?(c.user_id, c.owner_id)
+
+    assert %{"id" => id, "type" => 1, "recipients" => [%{"bot" => false}]} =
+             json_response(req(c, :post, open, recipient), 200)
+
+    cid = String.to_integer(id)
+    assert %{"id" => ^id} = json_response(req(c, :post, open, recipient), 200)
+    assert Kitsulan.Direct.list(c.user_id) |> Enum.all?(&(&1.participant.channel_id != cid))
+    path = "/api/v10/channels/" <> id
+    assert %{"type" => 1} = json_response(req(c, :get, path), 200)
+    messages = path <> "/messages"
+    body = %{content: "hello", nonce: "dm", enforce_nonce: true}
+    assert %{"id" => mid} = json_response(req(c, :post, messages, body), 200)
+    assert %{"id" => ^mid} = json_response(req(c, :post, messages, body), 200)
+    item = messages <> "/" <> mid
+
+    assert %{"content" => "edited"} =
+             json_response(req(c, :patch, item, %{content: "edited"}), 200)
+
+    say(c.conn, c.user, cid, "answer")
+
+    assert [%{"content" => "answer", "id" => other}, %{"content" => "edited"}] =
+             json_response(req(c, :get, messages), 200)
+
+    assert req(c, :delete, messages <> "/" <> other).status == 403
+
+    assert req(c, :post, path <> "/attachments", %{
+             attachments: [%{id: "0", filename: "x", file_size: 1}]
+           }).status == 404
+
+    assert {:error, %{code: :permission_denied}} =
+             Kitsulan.Messages.authorize(0, c.user_id, cid, [:attach_files])
+
+    refute Kitsulan.Direct.Privacy.can_call?(c.user_id, c.bot)
+    refute Kitsulan.Direct.Privacy.can_add_to_group?(c.user_id, c.bot)
+    bot_privacy(c, [c.guild_id])
+    assert req(c, :get, item).status == 404
+    assert req(c, :post, messages, %{content: "no"}).status == 404
+    assert req(c, :post, open, recipient).status == 404
+    assert {:ok, %{can_send: false}} = Kitsulan.Direct.open(c.user_id, c.bot)
+
+    assert {:error, _} =
+             Kitsulan.Messages.send_message(0, c.user_id, cid, %{
+               content: "no",
+               nonce: 1,
+               reply_to_id: nil
+             })
+
+    bot_privacy(c, [])
+    assert req(c, :get, item).status == 200
+    assert req(c, :delete, item).status == 204
+    assert {:ok, :ok} = Bots.guild(c.owner_id, :remove, c.request)
+    assert req(c, :get, messages).status == 404
+    assert {:ok, %{can_send: false}} = Kitsulan.Direct.open(c.user_id, c.bot)
+
+    assert {:ok, %{messages: [%{content: "answer"}]}} =
+             Kitsulan.Messages.history(0, c.user_id, cid, nil, 20)
+  end
+
+  test "ЛС ботов: новые сообщества, повторное вступление, блокировка, последняя установка", c do
+    grant(c, [])
+    bot_privacy(c, [c.guild_id], true)
+
+    assert {:ok, g} =
+             Kitsulan.Guilds.create_guild(c.owner_id, %{
+               name: "second",
+               icon_blake3: nil,
+               initial_channels: []
+             })
+
+    grant(c, guild_id: g.id)
+    assert {:ok, %{code: code}} = Kitsulan.Guilds.create_invite(g.id, c.owner_id, 0, 0, 0)
+    assert {:ok, _} = Kitsulan.Guilds.join_by_invite(c.user_id, code)
+    refute Kitsulan.Direct.deliverable?(c.user_id, c.bot)
+    {phone, ready, _} = sync(c.port, c.user)
+    assert ready.user_settings.bot_default_guilds_restricted
+
+    assert Enum.sort(ready.user_settings.bot_restricted_guilds.guild_ids) ==
+             Enum.sort([g.id, c.guild_id])
+
+    KitsulanWeb.GatewayClient.close(phone)
+    bot_privacy(c, [c.guild_id, g.id])
+    assert {:ok, true} = Kitsulan.Guilds.leave_guild(g.id, c.user_id, 0)
+    assert {:ok, _} = Kitsulan.Guilds.join_by_invite(c.user_id, code)
+    assert {:ok, %{can_send: true}} = Kitsulan.Direct.open(c.user_id, c.bot)
+
+    for blocked <- [true, false] do
+      assert {:ok, _} =
+               call(
+                 c.conn,
+                 "kitsulan.relationship.v1.RelationshipService",
+                 "SetBlocked",
+                 %Kitsulan.Relationship.V1.SetBlockedRequest{user_id: c.bot, blocked: blocked},
+                 token: c.user
+               )
+
+      assert Kitsulan.Direct.deliverable?(c.bot, c.user_id) == not blocked
+    end
+
+    assert {:ok, true} = Kitsulan.Guilds.leave_guild(g.id, c.user_id, 0)
+    refute Kitsulan.Direct.deliverable?(c.bot, c.user_id)
+  end
+
+  test "3.1.6: чужие ЛС недоступны, правила обычных ЛС не влияют на ботов", c do
     grant(c, history: true)
 
     {:ok, %{channel: dm}} =
@@ -559,8 +692,13 @@ defmodule KitsulanWeb.BotAPITest do
                  token: c.user
                )
 
-      assert req(c, :post, "/api/v10/users/@me/channels", %{recipient_id: to_string(c.user_id)}).status ==
-               404
+      assert %{"type" => 1} =
+               json_response(
+                 req(c, :post, "/api/v10/users/@me/channels", %{
+                   recipient_id: to_string(c.user_id)
+                 }),
+                 200
+               )
     end
   end
 

@@ -76,15 +76,29 @@ defmodule Kitsulan.Settings do
     # Как при записи настроек, сначала строка настроек, затем версия аккаунта.
     current = locked(user_id)
     version = Account.bump!(user_id)
-    {closed, _} = Map.get(current.fields, :default_guilds_restricted, {false, 0})
-    {ids, at} = Map.get(current.fields, :restricted_guilds, {[], 0})
+    now = System.os_time(:millisecond)
 
-    if closed or guild_id in ids do
+    rules = [
+      {:default_guilds_restricted, :restricted_guilds},
+      {:bot_default_guilds_restricted, :bot_restricted_guilds}
+    ]
+
+    changes =
+      for {default, key} <- rules,
+          {closed, _} = Map.get(current.fields, default, {false, 0}),
+          {ids, at} = Map.get(current.fields, key, {[], 0}),
+          closed or guild_id in ids,
+          do: {key, closed, ids, at}
+
+    if changes != [] do
       memberships = MapSet.new(Kitsulan.Guilds.member_guild_ids(user_id))
-      kept = Enum.filter(ids, &MapSet.member?(memberships, &1))
-      next = if closed, do: [guild_id | kept], else: kept
-      now = System.os_time(:millisecond)
-      fields = Map.put(current.fields, :restricted_guilds, {next, max(now, at)})
+
+      fields =
+        Enum.reduce(changes, current.fields, fn {key, closed, ids, at}, fields ->
+          kept = Enum.filter(ids, &(&1 != guild_id and MapSet.member?(memberships, &1)))
+          next = if closed, do: [guild_id | kept], else: kept
+          Map.put(fields, key, {next, max(now, at)})
+        end)
 
       current
       |> Ecto.Changeset.change(

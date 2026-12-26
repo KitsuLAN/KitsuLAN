@@ -84,12 +84,26 @@ defmodule Kitsulan.Direct do
 
       nil ->
         if user_id != peer_id and
-             (shared_guild?(user_id, peer_id) or
-                Kitsulan.Relationships.Friends.friends?(user_id, peer_id) or
-                Kitsulan.Direct.Privacy.can_call?(user_id, peer_id)) and
+             may_open?(user_id, peer_id) and
              Repo.exists?(from u in User, where: u.id == ^peer_id),
            do: create(user_id, peer_id),
            else: {:error, Error.new(:not_found, "пользователь не найден")}
+    end
+  end
+
+  def bot_access(a, b) do
+    [[allowed]] = Repo.query!("SELECT bot_dm_access($1, $2)", [a, b]).rows
+    allowed
+  end
+
+  defp may_open?(a, b) do
+    case bot_access(a, b) do
+      nil ->
+        shared_guild?(a, b) or Kitsulan.Relationships.Friends.friends?(a, b) or
+          Kitsulan.Direct.Privacy.can_call?(a, b)
+
+      allowed ->
+        allowed
     end
   end
 
@@ -173,7 +187,14 @@ defmodule Kitsulan.Direct do
           on: s.channel_id == p.channel_id,
           select:
             {p, s,
-             p.user_id == p.peer_id or fragment("direct_can_send(?, ?)", p.user_id, p.peer_id)}
+             p.user_id == p.peer_id or
+               fragment(
+                 "COALESCE(bot_dm_access(?, ?), direct_can_send(?, ?))",
+                 p.user_id,
+                 p.peer_id,
+                 p.user_id,
+                 p.peer_id
+               )}
       )
 
     peers =
@@ -208,7 +229,7 @@ defmodule Kitsulan.Direct do
   def can_send_many(user_id, peer_ids) do
     %{rows: rows} =
       Repo.query!(
-        "SELECT p, p = $1 OR direct_can_send($1, p) FROM unnest($2::bigint[]) AS p",
+        "SELECT p, p = $1 OR COALESCE(bot_dm_access($1,p),direct_can_send($1, p)) FROM unnest($2::bigint[]) AS p",
         [user_id, Enum.uniq(peer_ids)]
       )
 
@@ -225,7 +246,10 @@ defmodule Kitsulan.Direct do
 
   def deliverable?(user_id, peer_id) do
     %{rows: [[deliverable]]} =
-      Repo.query!("SELECT direct_deliverable($1, $2)", [user_id, peer_id])
+      Repo.query!("SELECT COALESCE(bot_dm_access($1,$2),direct_deliverable($1, $2))", [
+        user_id,
+        peer_id
+      ])
 
     deliverable
   end

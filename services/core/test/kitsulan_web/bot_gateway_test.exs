@@ -335,6 +335,41 @@ defmodule KitsulanWeb.BotGatewayTest do
     WS.close(ws)
   end
 
+  test "DIRECT_MESSAGES отдельно от событий сообщества, повтор ЛС проверяет доступ заново", c do
+    assert {:ok, :ok} = grant(c, false)
+    assert {:ok, %{participant: %{channel_id: cid}}} = Kitsulan.Direct.open(c.user_id, c.bot)
+    ws = frame(hello(c), 2, %{token: c.token, intents: 4096})
+    {ws, %{"t" => "READY", "d" => %{"session_id" => sid}}} = WS.recv(ws)
+    {ws, %{"t" => "GUILD_CREATE"}} = WS.recv(ws)
+    [pid] = :pg.get_members(Kitsulan.BotEvents, {:session, sid})
+    other = enter(c)
+    say(c.conn, c.user, cid, "hello")
+    {ws, %{"t" => "MESSAGE_CREATE", "s" => 3, "d" => %{"content" => "hello"} = m}} = WS.recv(ws)
+    refute Map.has_key?(m, "guild_id")
+    {other, :timeout} = WS.recv(other, 150)
+    WS.close(other)
+    disconnect(ws, pid)
+    say(c.conn, c.user, cid, "gap")
+    resume = %{token: c.token, session_id: sid, seq: 3}
+    ws = frame(hello(c), 6, resume)
+    {ws, %{"t" => "MESSAGE_CREATE", "s" => 4, "d" => %{"content" => "gap"}}} = WS.recv(ws)
+    {ws, %{"t" => "RESUMED", "s" => 5}} = WS.recv(ws)
+    disconnect(ws, pid)
+    say(c.conn, c.user, cid, "secret")
+    assert :sys.get_state(pid).seq == 6
+
+    settings = %Kitsulan.Settings.V1.SetUserSettingsRequest{
+      bot_restricted_guilds: %Kitsulan.Settings.V1.RestrictedGuilds{guild_ids: [c.guild_id]}
+    }
+
+    assert {:ok, _} =
+             call(c.conn, "kitsulan.settings.v1.SettingsService", "SetUserSettings", settings,
+               token: c.user
+             )
+
+    invalid(c, %{resume | seq: 5})
+  end
+
   test "идентификация и пульс, неверный RESUME, отключение по отзыву токена", c do
     {_, {:closed, 4004}} = WS.recv(frame(hello(c), 2, %{token: c.user, intents: 0}))
     {ws, %{"op" => 9, "d" => false}} = WS.recv(frame(hello(c), 6, %{}))
@@ -501,7 +536,8 @@ defmodule KitsulanWeb.BotGatewayTest do
         args = [
           Path.expand("../support/" <> script, __DIR__),
           to_string(c.port),
-          to_string(c.public)
+          to_string(c.public),
+          to_string(c.user_id)
         ]
 
         trigger = Task.async(fn -> reconnect(c.request.application_id) end)
@@ -516,6 +552,7 @@ defmodule KitsulanWeb.BotGatewayTest do
         assert Task.await(trigger) == :ok
         assert output =~ "LIVE"
         assert output =~ "RESUMED"
+        assert output =~ "DM_OK"
       end
     end
   end

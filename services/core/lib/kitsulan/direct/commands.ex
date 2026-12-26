@@ -76,7 +76,11 @@ defmodule Kitsulan.Direct.Commands do
     end
   end
 
-  defp check_recipients(%{group: false}, me, attrs), do: check_media(me, attrs)
+  defp check_recipients(%{group: false}, me, attrs) do
+    if payload?(attrs) and Direct.bot_access(me.user_id, me.peer_id) == true,
+      do: {:error, Error.invalid("content", "В ЛС ботов доступен только текст")},
+      else: check_media(me, attrs)
+  end
 
   defp check_recipients(state, me, attrs) do
     Enum.reduce_while(Map.keys(state.participants), :ok, fn id, _ ->
@@ -138,7 +142,8 @@ defmodule Kitsulan.Direct.Commands do
   end
 
   def edit(%State{} = state, actor, message_id, content, issued_at_ms) do
-    with {:ok, _me} <- participant(state, actor),
+    with {:ok, me} <- participant(state, actor),
+         :ok <- check_bot_edit(me),
          {:ok, message} <- Store.fetch(state.channel_id, message_id),
          :ok <- own(message, actor, "править можно только своё"),
          :ok <- not_call(message, "звонок не правится"),
@@ -164,6 +169,14 @@ defmodule Kitsulan.Direct.Commands do
       end
     end
   end
+
+  defp check_bot_edit(%{peer_id: peer, user_id: uid}) when peer != uid do
+    if Direct.bot_access(uid, peer) == false,
+      do: {:error, Error.new(:permission_denied, "ЛС бота недоступны")},
+      else: :ok
+  end
+
+  defp check_bot_edit(_), do: :ok
 
   def delete(%State{} = state, actor, message_ids) do
     message_ids = Enum.uniq(message_ids)

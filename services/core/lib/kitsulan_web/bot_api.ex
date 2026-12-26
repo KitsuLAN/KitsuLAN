@@ -97,6 +97,22 @@ defmodule KitsulanWeb.BotAPI do
     end
   end
 
+  defp request(conn, actor, "POST", ["users", "@me", "channels"]) do
+    with [mime] <- get_req_header(conn, "content-type"),
+         {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(mime),
+         {:ok, bytes, [], updated} <- body(conn, {"application", "json"}) do
+      with {:ok, %{"recipient_id" => raw} = data} when map_size(data) == 1 <- Jason.decode(bytes),
+           {:ok, peer} <- id(if(is_integer(raw), do: Integer.to_string(raw), else: raw)),
+           {:ok, dm} <- Kitsulan.BotDirect.open(actor, peer) do
+        json(updated, 200, channel(dm))
+      else
+        other -> failure(updated, other)
+      end
+    else
+      _ -> failure(conn, :invalid)
+    end
+  end
+
   defp request(conn, actor, "GET", ["guilds", raw, "channels"]) do
     with {:ok, gid} <- id(raw),
          {:ok, channels} <- BotAPI.channels(actor, gid) do
@@ -341,6 +357,9 @@ defmodule KitsulanWeb.BotAPI do
       _ -> :invalid
     end
   end
+
+  def channel({:direct, cid, peer}),
+    do: %{id: to_string(cid), type: 1, recipients: [user(peer)], last_message_id: nil}
 
   def channel(%Kitsulan.Threads.Thread{} = t) do
     %{

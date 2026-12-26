@@ -66,7 +66,7 @@ import UserSettings from '@app/features/user/state/UserSettings';
 import Users from '@app/features/user/state/Users';
 import VoiceRuntime from '@app/features/voice/engine/VoiceRuntime';
 import Window from '@app/features/window/state/Window';
-import {KitsulanCapabilities} from '@app/kitsulan/Capabilities';
+import {canAttachFilesInChannel} from '@app/features/messaging/utils/AttachmentPermissionUtils';
 import FrameChats from '@app/kitsulan/shell/FrameChats';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {MAX_MESSAGES_PER_CHANNEL} from '@fluxer/constants/src/LimitConstants';
@@ -104,10 +104,7 @@ function checkPermissions(channel: Channel) {
 	const canSendMessages = Permission.can(Permissions.SEND_MESSAGES, channel);
 	const passesVerification = channel.isPrivate() || GuildVerification.canAccessGuild(channel.guildId || '');
 	const canChat = channel.isPrivate() || (canSendMessages && passesVerification);
-	// KitsuLAN: файлов в сообщениях нет до Ш6 (Р67) — окно перетаскивания и вставка файлов выключены.
-	const canAttachFiles =
-		KitsulanCapabilities.attachments &&
-		(channel.isPrivate() ? canChat : canChat && Permission.can(Permissions.ATTACH_FILES, channel));
+	const canAttachFiles = canChat && canAttachFilesInChannel(channel);
 	const canManageMessages = Permission.can(Permissions.MANAGE_MESSAGES, channel);
 	return {canSendMessages, canChat, canAttachFiles, canManageMessages};
 }

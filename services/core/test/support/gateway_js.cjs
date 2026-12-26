@@ -1,9 +1,9 @@
 // Р415. Только тестовый Endpoint на loopback.
 const {Client, Events, GatewayIntentBits} = require('discord.js');
-const [port, channel] = process.argv.slice(2);
+const [port, channel, peer] = process.argv.slice(2);
 const client = new Client({
   rest: {api: 'http://127.0.0.1:' + port + '/api', retries: 0},
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages, GatewayIntentBits.MessageContent],
 });
 const timeout = setTimeout(() => { console.error('timeout'); process.exit(1); }, 15000);
 function fail(error) {
@@ -25,8 +25,16 @@ client.on(Events.MessageCreate, async message => {
   }
 });
 client.once(Events.ShardResume, async () => {
-  clearTimeout(timeout);
-  console.log('RESUMED');
-  await client.destroy();
+  try {
+    console.log('RESUMED');
+    const dm = await client.users.createDM(peer);
+    const sent = await dm.send('js-dm');
+    const history = await dm.messages.fetch({limit: 5});
+    if (history.get(sent.id)?.content !== 'js-dm') throw new Error('DM history');
+    await sent.delete();
+    console.log('DM_OK');
+    clearTimeout(timeout);
+    await client.destroy();
+  } catch (error) { fail(error); }
 });
 client.login(process.env.KL_TEST_BOT_TOKEN).catch(fail);

@@ -377,7 +377,15 @@ defmodule Kitsulan.Messages do
   @spec authorize(non_neg_integer(), non_neg_integer(), non_neg_integer(), [atom()]) ::
           :ok | {:error, Error.t()}
   def authorize(guild_id, viewer, channel_id, permissions) do
-    with {:ok, _member} <- access(guild_id, viewer, channel_id, permissions), do: :ok
+    with {:ok, member} <- access(guild_id, viewer, channel_id, permissions) do
+      if guild_id == 0 and :attach_files in permissions and
+           match?(%Kitsulan.Direct.Participant{}, member) and
+           not is_nil(Kitsulan.Direct.bot_access(viewer, member.peer_id)) do
+        {:error, Error.new(:permission_denied, "В ЛС ботов доступен только текст")}
+      else
+        :ok
+      end
+    end
   end
 
   @doc "Закреплённые канала — тем, кто читает канал; сначала закреплённые последними."

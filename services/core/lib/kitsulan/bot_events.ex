@@ -35,6 +35,40 @@ defmodule Kitsulan.BotEvents do
     for gid <- MapSet.difference(new, old), do: :pg.join(__MODULE__, {:threads, gid}, self())
   end
 
+  def watch_direct(uid), do: :pg.join(__MODULE__, {:bot_direct, uid}, self())
+
+  def direct(users, events) do
+    for uid <- users, pid <- :pg.get_members(__MODULE__, {:bot_direct, uid}), event <- events do
+      case event do
+        {op, m, _, _} when op in [:message_created, :message_updated] ->
+          send(pid, {:bot_direct, m.channel_id, op, snapshot(m)})
+
+        {:messages_deleted, cid, ids, _} ->
+          send(pid, {:bot_direct, cid, :deleted, ids})
+
+        _ ->
+          :ok
+      end
+    end
+  end
+
+  defp snapshot(m),
+    do:
+      struct(
+        Message,
+        Map.take(m, [
+          :channel_id,
+          :id,
+          :author_id,
+          :content,
+          :inserted_at,
+          :edited_at,
+          :webhook,
+          :mention_everyone,
+          :pinned_at
+        ])
+      )
+
   def publish(_, []), do: :ok
 
   def publish(state, events) do
@@ -59,22 +93,7 @@ defmodule Kitsulan.BotEvents do
           case event do
             {op, m, _, _} when op in [:message_created, :message_updated] ->
               if BotAPI.candidate?(state, m.channel_id) do
-                payload =
-                  struct(
-                    Message,
-                    Map.take(m, [
-                      :channel_id,
-                      :id,
-                      :author_id,
-                      :content,
-                      :inserted_at,
-                      :edited_at,
-                      :webhook,
-                      :mention_everyone,
-                      :pinned_at
-                    ])
-                  )
-
+                payload = snapshot(m)
                 for pid <- sockets, do: send(pid, {:bot_event, gid, m.channel_id, op, payload})
               end
 

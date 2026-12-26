@@ -12,6 +12,10 @@ defmodule Kitsulan.Direct.Privacy do
   def can_call?(id, id), do: false
 
   def can_call?(actor, target) do
+    is_nil(Direct.bot_access(actor, target)) and call_allowed?(actor, target)
+  end
+
+  defp call_allowed?(actor, target) do
     # Бит 32 управляет только звуком на устройствах получателя.
     case Bitwise.band(flags(target, :incoming_call_flags, @guilds), 31) do
       @nobody ->
@@ -29,7 +33,7 @@ defmodule Kitsulan.Direct.Privacy do
   def can_add_to_group?(id, id), do: false
 
   def can_add_to_group?(actor, target) do
-    Direct.deliverable?(actor, target) and
+    is_nil(Direct.bot_access(actor, target)) and Direct.deliverable?(actor, target) and
       allowed?(actor, target, flags(target, :group_dm_add_permission_flags, @friends))
   end
 

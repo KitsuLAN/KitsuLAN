@@ -621,9 +621,10 @@ defmodule KitsulanWeb.Gateway.Session do
           settings = Settings.user_settings(state.user.id)
 
           updates =
-            if Map.has_key?(settings.fields, :restricted_guilds),
-              do: [Wire.user_settings_updated(settings) | updates],
-              else: updates
+            if Map.has_key?(settings.fields, :restricted_guilds) or
+                 Map.has_key?(settings.fields, :bot_restricted_guilds),
+               do: [Wire.user_settings_updated(settings) | updates],
+               else: updates
 
           emit_all(state, [Wire.guild_created(Wire.guild_snapshot(snapshot)) | updates])
 
@@ -847,7 +848,8 @@ defmodule KitsulanWeb.Gateway.Session do
     if custom != state.custom_status and state.connection,
       do: Presence.put_custom_status(state.user.id, custom)
 
-    emit(%{state | custom_status: custom}, Wire.user_settings_updated(setting))
+    {state, updates} = refresh_direct(state, :all)
+    emit_all(%{state | custom_status: custom}, [Wire.user_settings_updated(setting) | updates])
   end
 
   # Способы входа изменились (код из приложения, ключи; Ш5.5а, Ш5.5) — PubSub `user:<id>`.

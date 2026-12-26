@@ -15,6 +15,9 @@ defmodule Kitsulan.BotAPI do
       {:ok, gid} when gid > 0 ->
         Server.run(gid, {__MODULE__, :command, [actor, {cid, operation}]})
 
+      {:ok, 0} ->
+        Kitsulan.BotDirect.run(actor, cid, operation)
+
       _ ->
         missing()
     end
@@ -234,11 +237,11 @@ defmodule Kitsulan.BotAPI do
     end
   end
 
-  defp read(state, cid, {:one, id}) do
+  def read(state, cid, {:one, id}) do
     with {:ok, message} <- Store.fetch(cid, id), do: {:ok, message, state, []}
   end
 
-  defp read(state, cid, {cursor, limit}) do
+  def read(state, cid, {cursor, limit}) do
     q = from m in Message, where: m.channel_id == ^cid, limit: ^limit
 
     messages =
@@ -251,11 +254,27 @@ defmodule Kitsulan.BotAPI do
     {:ok, messages, state, []}
   end
 
-  defp write(state, actor, cid, {:post, text, _, false}),
-    do: Commands.bot_send(state, actor, cid, text)
+  defp write(state, actor, cid, {:post, _, _, _} = op),
+    do: post(state, actor, cid, op, &Commands.bot_send/4)
+
+  defp write(state, actor, cid, {op, id, text}) do
+    case Store.fetch(cid, id) do
+      {:ok, %{author_id: ^actor, kind: :default} = message} ->
+        case op do
+          :edit -> Commands.bot_edit(state, actor, message, text)
+          :delete -> Commands.delete_own(state, actor, cid, [id])
+        end
+
+      _ ->
+        missing()
+    end
+  end
+
+  def post(state, actor, cid, {:post, text, _, false}, send_message),
+    do: send_message.(state, actor, cid, text)
 
   # SDK могут повторить POST. Сохраняем только ID в одной транзакции с отправкой.
-  defp write(state, actor, cid, {:post, text, nonce, true}) do
+  def post(state, actor, cid, {:post, text, nonce, true}, send_message) do
     alias Kitsulan.{Idempotency, Secret}
 
     key =
@@ -269,7 +288,7 @@ defmodule Kitsulan.BotAPI do
                Repo.rollback(Error.invalid("attachments", "Загрузка недоступна"))
 
              :claimed ->
-               case Commands.bot_send(state, actor, cid, text) do
+               case send_message.(state, actor, cid, text) do
                  {:ok, m, _, _} = result ->
                    Idempotency.complete(actor, key, <<m.id::64>>)
                    result
@@ -290,19 +309,6 @@ defmodule Kitsulan.BotAPI do
          end) do
       {:ok, result} -> result
       {:error, _} = error -> error
-    end
-  end
-
-  defp write(state, actor, cid, {op, id, text}) do
-    case Store.fetch(cid, id) do
-      {:ok, %{author_id: ^actor, kind: :default} = message} ->
-        case op do
-          :edit -> Commands.bot_edit(state, actor, message, text)
-          :delete -> Commands.delete_own(state, actor, cid, [id])
-        end
-
-      _ ->
-        missing()
     end
   end
 

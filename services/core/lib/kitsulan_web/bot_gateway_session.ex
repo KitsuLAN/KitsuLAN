@@ -9,6 +9,7 @@ defmodule KitsulanWeb.BotGatewaySession do
   alias KitsulanWeb.BotAPI, as: JSON
 
   @messages 512
+  @direct 4096
   @content 32768
   @window 2048
 
@@ -56,6 +57,7 @@ defmodule KitsulanWeb.BotGatewaySession do
     sid = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
     :pg.join(BotEvents, {:session, sid}, self())
     BotEvents.subscribe(app.application_id)
+    if Bitwise.band(intents, @direct) != 0, do: BotEvents.watch_direct(app.bot_id)
 
     state = %__MODULE__{
       actor: {app.bot_id, digest},
@@ -109,6 +111,9 @@ defmodule KitsulanWeb.BotGatewaySession do
     |> Enum.all?(fn
       nil ->
         true
+
+      {:direct, cid} ->
+        Kitsulan.BotDirect.live?(state.actor, cid)
 
       {:message, gid, cid} ->
         BotAPI.live?(state.actor, gid, cid)
@@ -327,6 +332,12 @@ defmodule KitsulanWeb.BotGatewaySession do
     end
   end
 
+  def handle_info({:bot_direct, cid, op, value}, state) do
+    if intent?(state, @direct) and Kitsulan.BotDirect.live?(state.actor, cid),
+      do: deliver(state, nil, cid, op, value),
+      else: {:noreply, state}
+  end
+
   def handle_info({:bot_event, gid, cid, op, value}, state) do
     if MapSet.member?(state.subscriptions, gid) and BotAPI.live?(state.actor, gid, cid) do
       deliver(state, gid, cid, op, value)
@@ -357,6 +368,9 @@ defmodule KitsulanWeb.BotGatewaySession do
 
   defp active?(%{actor: {_, hash}}), do: Bots.active(hash) != nil
 
+  defp with_guild(row, nil), do: row
+  defp with_guild(row, gid), do: Map.put(row, :guild_id, to_string(gid))
+
   defp deliver(state, gid, cid, :deleted, ids) do
     keys = for id <- ids, :gb_sets.is_member({id, cid}, state.seen), do: {id, cid}
     seen = Enum.reduce(keys, state.seen, &:gb_sets.delete_any/2)
@@ -364,8 +378,7 @@ defmodule KitsulanWeb.BotGatewaySession do
     events =
       for {id, _} <- keys,
           do:
-            {"MESSAGE_DELETE",
-             %{guild_id: to_string(gid), channel_id: to_string(cid), id: to_string(id)}}
+            {"MESSAGE_DELETE", with_guild(%{channel_id: to_string(cid), id: to_string(id)}, gid)}
 
     dispatch(%{state | seen: seen}, events)
   end
@@ -380,8 +393,8 @@ defmodule KitsulanWeb.BotGatewaySession do
         if :gb_sets.size(seen) > @window, do: elem(:gb_sets.take_smallest(seen), 1), else: seen
 
       [row] = JSON.messages([message])
-      row = Map.put(row, :guild_id, to_string(gid))
-      row = if intent?(state, @content), do: row, else: %{row | content: ""}
+      row = with_guild(row, gid)
+      row = if is_nil(gid) or intent?(state, @content), do: row, else: %{row | content: ""}
       type = if op == :message_created, do: "MESSAGE_CREATE", else: "MESSAGE_UPDATE"
       dispatch(%{state | seen: seen}, [{type, row}])
     else
@@ -412,7 +425,9 @@ defmodule KitsulanWeb.BotGatewaySession do
     scope =
       case name do
         "MESSAGE_" <> _ ->
-          {:message, String.to_integer(data.guild_id), String.to_integer(data.channel_id)}
+          if data[:guild_id],
+            do: {:message, String.to_integer(data.guild_id), String.to_integer(data.channel_id)},
+            else: {:direct, String.to_integer(data.channel_id)}
 
         "THREAD_DELETE" ->
           nil

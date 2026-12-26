@@ -356,8 +356,14 @@ function BotList({guildId}: {guildId: bigint}) {
 						<>
 							<p>
 								{t(
-									'При сохранении бот получит управляемую роль и права @everyone, включая чтение истории и отправку, если они разрешены. Галочки добавляют права. Запреты задаются в настройках канала для роли бота. Получение новых сообщений требует отдельного согласия.',
-									'Saving grants a managed role and @everyone permissions, including history and sending where allowed. Checkboxes add permissions. Set restrictions for the bot role in channel settings. Receiving live messages requires separate approval.',
+									'При сохранении бот получит управляемую роль и права @everyone, включая чтение истории и отправку, если они разрешены. Галочки добавляют права. Запреты задаются в настройках канала для роли бота. Получение новых сообщений сообщества требует отдельного согласия.',
+									'Saving grants a managed role and @everyone permissions, including history and sending where allowed. Checkboxes add permissions. Set restrictions for the bot role in channel settings. Receiving live community messages requires separate approval.',
+								)}
+							</p>
+							<p>
+								{t(
+									'По умолчанию бот сможет писать участникам в ЛС и читать историю своей переписки с ними. Каждый участник может запретить ЛС ботов в настройках приватности сообщества.',
+									'By default, the bot can message members and read its own conversations with them. Each member can disable bot DMs in community privacy settings.',
 								)}
 							</p>
 							{bot.requestsSend && (

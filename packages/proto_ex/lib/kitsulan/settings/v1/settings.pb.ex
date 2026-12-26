@@ -372,6 +372,15 @@ defmodule Kitsulan.Settings.V1.UserSettings do
     proto3_optional: true,
     type: :bool,
     json_name: "defaultShareVoiceActivity"
+
+  field :bot_default_guilds_restricted, 39,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "botDefaultGuildsRestricted"
+
+  field :bot_restricted_guilds, 40,
+    type: Kitsulan.Settings.V1.RestrictedGuilds,
+    json_name: "botRestrictedGuilds"
 end
 
 defmodule Kitsulan.Settings.V1.RestrictedGuilds do
@@ -527,6 +536,15 @@ defmodule Kitsulan.Settings.V1.SetUserSettingsRequest do
     proto3_optional: true,
     type: :bool,
     json_name: "defaultShareVoiceActivity"
+
+  field :bot_default_guilds_restricted, 39,
+    proto3_optional: true,
+    type: :bool,
+    json_name: "botDefaultGuildsRestricted"
+
+  field :bot_restricted_guilds, 40,
+    type: Kitsulan.Settings.V1.RestrictedGuilds,
+    json_name: "botRestrictedGuilds"
 end
 
 defmodule Kitsulan.Settings.V1.SetUserSettingsResponse do
