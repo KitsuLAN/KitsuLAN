@@ -911,8 +911,7 @@ export const ChannelHeader = observer(
 										</button>
 									</FocusRing>
 								)}
-							{/* KitsuLAN: звонков нет (Capabilities.voice). */}
-							{KitsulanCapabilities.voice && isMobile && isDM && !isGroupDM && !isPersonalNotes && (
+							{KitsulanCapabilities.voice && isMobile && (isDM || isGroupDM) && !isPersonalNotes && (
 								<>
 									<FocusRing offset={-2} data-flx="channel.channel-header.focus-ring--8">
 										<button
@@ -984,8 +983,7 @@ export const ChannelHeader = observer(
 							{channel && !isMobile && (
 								<ThreadsButton channel={channel} data-flx="channel.channel-header.threads-button" />
 							)}
-							{/* KitsuLAN: звонков нет (Capabilities.voice). */}
-							{KitsulanCapabilities.voice && isDM && !isGroupDM && channel && !isMobile && !(isDM && isBotDMRecipient) && (
+							{KitsulanCapabilities.voice && (isDM || isGroupDM) && channel && !isMobile && !(isDM && isBotDMRecipient) && (
 								<>
 									<VoiceCallButton channel={channel} data-flx="channel.channel-header.voice-call-button" />
 									<VideoCallButton channel={channel} data-flx="channel.channel-header.video-call-button" />

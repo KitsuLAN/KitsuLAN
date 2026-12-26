@@ -341,7 +341,14 @@ defmodule KitsulanWeb.Gateway.Session do
           {:error, _} -> nil
         end,
       # Идущие звонки в личных каналах (Р283).
-      direct_calls: Kitsulan.Direct.calls(Enum.map(direct, & &1.participant.channel_id)),
+      direct_calls:
+        Kitsulan.Direct.calls(Enum.map(direct, & &1.participant.channel_id)) ++
+          Enum.flat_map(account.direct_groups, fn group ->
+            case Kitsulan.Direct.Server.call_view(group.channel_id) do
+              nil -> []
+              view -> [group_view(view, group)]
+            end
+          end),
       # Беда на сервере (Р298) — только администратору; дальше — событием.
       instance_health: if(Kitsulan.Identity.admin?(state.user), do: Kitsulan.Health.problems())
     }
@@ -781,6 +788,15 @@ defmodule KitsulanWeb.Gateway.Session do
 
     # Исключение и возврат могли произойти до обработки первого сигнала.
     update = Wire.direct_group_changed(id, group)
+
+    if previous && previous != (group && group.join_id),
+      do: send(self(), {:direct_call_ended, id})
+
+    if group && previous != group.join_id do
+      if view = Kitsulan.Direct.Server.call_view(id),
+        do:
+          send(self(), {:group_event, id, group.join_id, {:direct_call, group_view(view, group)}})
+    end
 
     if previous && group && previous != group.join_id,
       do: emit_all(state, [Wire.direct_group_changed(id, nil), update]),
@@ -1392,11 +1408,27 @@ defmodule KitsulanWeb.Gateway.Session do
     do: %{state | calls_stale: MapSet.put(state.calls_stale, channel_id)}
 
   # Звонки, чьи события пропали: идёт — целиком, нет — конец.
+  defp group_view(%{message_id: id} = view, %{history_floor: first}) when id < first,
+    do: %{view | message_id: 0}
+
+  defp group_view(view, _), do: view
+
   defp calls_resync(state) do
     for channel_id <- state.calls_stale do
-      case Kitsulan.Direct.Server.call_view(channel_id) do
-        nil -> Wire.direct_call_ended(channel_id)
-        view -> Wire.direct_call_updated(view)
+      view = Kitsulan.Direct.Server.call_view(channel_id)
+
+      cond do
+        is_nil(view) ->
+          Wire.direct_call_ended(channel_id)
+
+        Map.has_key?(state.direct, channel_id) ->
+          Wire.direct_call_updated(view)
+
+        true ->
+          case Kitsulan.Direct.Groups.list(state.user.id, channel_id) do
+            [group] -> Wire.direct_call_updated(group_view(view, group))
+            _ -> Wire.direct_call_ended(channel_id)
+          end
       end
     end
   end

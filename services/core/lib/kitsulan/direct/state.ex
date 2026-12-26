@@ -1,7 +1,7 @@
 defmodule Kitsulan.Direct.State do
   @moduledoc """
   Процесс диалога хранит участников, состояние набора текста и звонка (Р283).
-  Состав группы загружается только на время команды и рассылки её событий.
+  Состав группы сверяется перед командами. voice_joins хранит состав при последней сверке голосовых подключений.
   """
 
   import Ecto.Query
@@ -20,6 +20,7 @@ defmodule Kitsulan.Direct.State do
   @type t :: %__MODULE__{
           channel_id: non_neg_integer(),
           group: boolean(),
+          voice_joins: %{non_neg_integer() => group_member()},
           participants: %{non_neg_integer() => Participant.t() | group_member()},
           typing: %{non_neg_integer() => integer()},
           voice: Kitsulan.Voice.Connections.t(),
@@ -29,6 +30,7 @@ defmodule Kitsulan.Direct.State do
   defstruct [
     :channel_id,
     group: false,
+    voice_joins: %{},
     participants: %{},
     typing: %{},
     voice: %Kitsulan.Voice.Connections{},

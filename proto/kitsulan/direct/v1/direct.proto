@@ -156,6 +156,8 @@ message CheckDirectCallResponse {
 
 message RingDirectCallRequest {
   fixed64 channel_id = 1;
+  // В группе можно вызвать отдельных участников. Пусто — всех доступных.
+  repeated fixed64 user_ids = 2;
 }
 
 message RingDirectCallResponse {}

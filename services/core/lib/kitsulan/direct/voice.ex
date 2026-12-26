@@ -1,13 +1,14 @@
 defmodule Kitsulan.Direct.Voice do
   @moduledoc """
-  Голос личного канала (Р283) — место голоса (`Kitsulan.Voice.Place`): звонок вдвоём в процессе
+  Голос личного канала (Р283) — место голоса (`Kitsulan.Voice.Place`): парный или групповой звонок в процессе
   канала. Жизнь подключения — общая с голосовыми каналами сообществ
   (`Kitsulan.Voice.Connections`); здесь — что решает личный канал:
 
   - **вход**: начать звонок можно с разрешения получателя. Ответить можно также
     на разрешённый вызов в обратную сторону (Р388, `Kitsulan.Direct.Privacy.can_call?/2`);
+  - В группе подключается участник без блокировок с уже подключёнными. Настройки входящих ограничивают вызов.
   - **права в комнате**: всё — микрофон, камера, показ экрана со звуком; модераторов нет;
-  - **кому видно**: обоим участникам, кому канал виден, — через их PubSub `user:<id>`.
+  - **кому видно**: участникам, которым канал виден, — через их PubSub `user:<id>`.
 
   Голосовое состояние сессии получают как `{:direct_voice_state, канал, вид}`: без соединения
   сессия запоминает канал, а не сообщество, и после `Resumed` берёт звонок заново.
@@ -61,6 +62,18 @@ defmodule Kitsulan.Direct.Voice do
   @impl Kitsulan.Voice.Place
   def admits?(state, user_id, channel_id) do
     case state.participants[user_id] do
+      %{join_id: _} ->
+        channel_id == state.channel_id and
+          Kitsulan.Direct.GroupChat.current?(
+            channel_id,
+            user_id,
+            state.participants[user_id].join_id
+          ) and
+          not Kitsulan.Relationships.blocks_group_addition?(
+            Enum.map(Connections.all(state), & &1.user_id),
+            [user_id]
+          )
+
       %{peer_id: peer_id} ->
         # Ответ на разрешённый вызов не является новым исходящим звонком.
         answering =
@@ -118,7 +131,14 @@ defmodule Kitsulan.Direct.Voice do
   @impl Kitsulan.Voice.Place
   def deliver(state, message_for) do
     for user_id <- Map.keys(state.participants), message = message_for.(user_id) do
-      Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", wrap(state, message))
+      event = wrap(state, message)
+
+      event =
+        if state.group,
+          do: {:group_event, state.channel_id, state.participants[user_id].join_id, event},
+          else: event
+
+      Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", event)
     end
 
     :ok

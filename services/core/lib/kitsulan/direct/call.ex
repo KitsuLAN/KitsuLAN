@@ -4,6 +4,9 @@ defmodule Kitsulan.Direct.Call do
   пока кто-то в голосе канала (`Kitsulan.Direct.Voice`) или кому-то звонят; кончается, когда
   из голоса ушёл последний и никому не звонят.
 
+  В группе первый вход после резерва создаёт запись даже при тихом старте.
+  Адресный вызов учитывает настройки каждого, уход звонящего отменяет его вызовы.
+
   **Вызов** (`ring/2`) звенит собеседнику 30 секунд на всех его устройствах — как у Fluxer, с
   таймером на каждого вызываемого. Звенеть перестаёт, когда он вошёл в голос, отказался или
   звонящий отменил вызов (`stop_ringing/3`), или вышло время. Отказ звонка не кончает: кто в
@@ -14,7 +17,7 @@ defmodule Kitsulan.Direct.Call do
   изменения процесс канала вызывает `refresh/1` и рассылает события, которые тот вернул: новое —
   `{:direct_call, вид}`, конец — `{:direct_call_ended, канал}`.
 
-  **Запись в истории** (Р284) — сообщение-звонок: создаётся при первом вызове (вход в голос без
+  **Запись в истории парного звонка** (Р284) — сообщение-звонок: создаётся при первом вызове (вход в голос без
   вызова записи не делает — собеседнику не звонили), автор — звонящий; собеседнику оно
   непрочитанное, как обычное сообщение. По концу звонка в нём — кто побывал в голосе и когда
   звонок кончился: кого в списке нет, тот звонок пропустил. Побывавшим оно прочитано, если после
@@ -36,6 +39,7 @@ defmodule Kitsulan.Direct.Call do
   * `sent` — последний разосланный вид.
   """
   @type t :: %__MODULE__{
+          callers: %{non_neg_integer() => non_neg_integer()},
           ringing: %{non_neg_integer() => {reference(), reference()}},
           message_id: non_neg_integer(),
           joined: MapSet.t(non_neg_integer()),
@@ -43,12 +47,59 @@ defmodule Kitsulan.Direct.Call do
           region_changed_at: integer() | nil,
           sent: map() | nil
         }
-  defstruct voice_node: 0,
+  defstruct callers: %{},
+            voice_node: 0,
             region_changed_at: nil,
             ringing: %{},
             message_id: 0,
             joined: MapSet.new(),
             sent: nil
+
+  def check_group(%State{group: true} = state, actor),
+    do: {:ok, Voice.admits?(state, actor, state.channel_id), state, []}
+
+  def check_group(_, _), do: {:error, Error.new(:not_found, "канал не найден")}
+
+  def ring(%State{group: false} = state, actor, _targets), do: ring(state, actor)
+
+  def ring(%State{group: true} = state, actor, targets) do
+    ids = Map.keys(state.participants) -- [actor]
+    requested = if targets == [], do: ids, else: Enum.uniq(targets)
+
+    cond do
+      not Map.has_key?(state.participants, actor) ->
+        {:error, Error.new(:not_found, "канал не найден")}
+
+      not connected?(state, actor) ->
+        {:error, Error.new(:permission_denied, "сначала подключитесь к звонку")}
+
+      length(targets) > 50 or not Enum.all?(requested, &(&1 in ids)) ->
+        {:error, Error.invalid("user_ids", "только другие участники группы")}
+
+      true ->
+        recipients =
+          Enum.filter(requested, fn id ->
+            Connections.of_user(state, id) == [] and not Map.has_key?(state.call.ringing, id) and
+              Direct.Privacy.can_call?(actor, id)
+          end)
+
+        state =
+          Enum.reduce(recipients, state, fn id, acc ->
+            acc = start_ringing(acc, id)
+            put_in(acc.call.callers[id], actor)
+          end)
+
+        {state, events} = refresh(state)
+        {:ok, %{}, state, events}
+    end
+  end
+
+  defp connected?(state, actor),
+    do: Enum.any?(Connections.of_user(state, actor), &(not Map.get(&1, :reserved, false)))
+
+  def record_group(%State{group: true} = state, actor) do
+    if connected?(state, actor), do: record(state, state.participants[actor]), else: {state, []}
+  end
 
   @doc """
   Позвонить собеседнику: звонок начинается, если не идёт, канал становится виден собеседнику.
@@ -122,6 +173,15 @@ defmodule Kitsulan.Direct.Call do
       targets = if user_ids == [], do: [actor], else: user_ids
 
       if Enum.all?(targets, &Map.has_key?(state.participants, &1)) do
+        targets =
+          if state.group,
+            do:
+              Enum.filter(
+                targets,
+                &(&1 == actor or (state.call && state.call.callers[&1] == actor))
+              ),
+            else: targets
+
         {state, events} = state |> stop(targets) |> refresh()
         {:ok, %{}, state, events}
       else
@@ -147,8 +207,27 @@ defmodule Kitsulan.Direct.Call do
   """
   @spec refresh(State.t()) :: {State.t(), list()}
   def refresh(%State{} = state) do
-    in_voice = for conn <- Connections.all(state), do: conn.user_id
+    state = if state.group, do: forget_blocked(state), else: state
+
+    in_voice =
+      for conn <- Connections.all(state),
+          not state.group or not Map.get(conn, :reserved, false),
+          do: conn.user_id
+
     call = state.call && stop_call(state.call, in_voice)
+
+    call =
+      if state.group && call do
+        cancelled =
+          for {id, caller} <- call.callers,
+              not connected?(state, caller) or not Map.has_key?(state.participants, id),
+              do: id
+
+        stop_call(call, cancelled)
+      else
+        call
+      end
+
     active? = in_voice != [] or (call != nil and map_size(call.ringing) > 0)
 
     cond do
@@ -199,7 +278,6 @@ defmodule Kitsulan.Direct.Call do
     do: {state, []}
 
   defp record(state, me) do
-    peer = state.participants[me.peer_id]
     channel_id = state.channel_id
     in_voice = state |> Voice.states() |> Enum.map(& &1.user_id) |> Enum.uniq()
 
@@ -213,7 +291,7 @@ defmodule Kitsulan.Direct.Call do
           call_participant_ids: in_voice
         },
         nil,
-        %{peer.user_id => peer}
+        if(state.group, do: %{}, else: Map.delete(state.participants, me.user_id))
       )
 
     call = state.call || %__MODULE__{}
@@ -238,7 +316,13 @@ defmodule Kitsulan.Direct.Call do
         {:ok, {updated, pts, read}} =
           Repo.transaction(fn ->
             {updated, pts} = Store.set_call!(message, joined, DateTime.utc_now())
-            {updated, pts, mark_read(channel_id, updated, joined)}
+
+            {updated, pts,
+             mark_read(
+               channel_id,
+               updated,
+               Enum.filter(joined, &Map.has_key?(state.participants, &1))
+             )}
           end)
 
         updated = Store.with_reactors(updated)
@@ -278,13 +362,28 @@ defmodule Kitsulan.Direct.Call do
     %{state | call: %{call | ringing: Map.put(call.ringing, user_id, {token, timer})}}
   end
 
+  defp forget_blocked(%{call: nil} = state), do: state
+
+  defp forget_blocked(state) do
+    targets = Map.keys(state.call.callers)
+    connected = Enum.map(Connections.all(state), & &1.user_id)
+    stop(state, Kitsulan.Relationships.blocked_call_targets(connected, targets))
+  end
+
+  def forget(%{call: nil} = state, _users), do: state
+
+  def forget(state, users) do
+    callers = for {target, actor} <- state.call.callers, actor in users, do: target
+    stop(state, users ++ callers)
+  end
+
   defp stop(%State{call: nil} = state, _user_ids), do: state
   defp stop(state, user_ids), do: %{state | call: stop_call(state.call, user_ids)}
 
   defp stop_call(call, user_ids) do
     {stopped, ringing} = Map.split(call.ringing, user_ids)
     for {_user, {_token, timer}} <- stopped, do: Process.cancel_timer(timer)
-    %{call | ringing: ringing}
+    %{call | ringing: ringing, callers: Map.drop(call.callers, user_ids)}
   end
 
   # Сколько звенит вызов: 30 с, как у Fluxer; тестам — короче (`:voice`, `ring_ms`).

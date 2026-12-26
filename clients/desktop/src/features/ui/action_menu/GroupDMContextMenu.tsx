@@ -25,7 +25,7 @@ import {
 	TransferOwnershipIcon,
 } from '@app/features/ui/action_menu/ContextMenuIcons';
 import {DataMenuRenderer} from '@app/features/ui/action_menu/DataMenuRenderer';
-import {StartVoiceCallMenuItem} from '@app/features/ui/action_menu/items/CallMenuItems';
+import {RingUserMenuItem, StartVoiceCallMenuItem} from '@app/features/ui/action_menu/items/CallMenuItems';
 import {CopyUserIdMenuItem} from '@app/features/ui/action_menu/items/CopyMenuItems';
 import {useDMMenuData} from '@app/features/ui/action_menu/items/DMMenuData';
 import {MuteDMMenuItem} from '@app/features/ui/action_menu/items/DMMenuItems';
@@ -299,6 +299,9 @@ export const GroupDMMemberContextMenu: React.FC<GroupDMMemberContextMenuProps> =
 						onClose={onClose}
 						data-flx="ui.action-menu.group-dm-context-menu.group-dm-member-context-menu.message-user-menu-item"
 					/>
+					{currentUserId && !showCallParticipantItems && isActiveCallParticipant(channel, currentUserId) && (
+						<RingUserMenuItem userId={userId} channelId={channel.id} onClose={onClose} />
+					)}
 					{showStartVoiceCall && (
 						<StartVoiceCallMenuItem
 							user={user}

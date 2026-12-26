@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import Channels from '@app/features/channel/state/Channels';
+import Users from '@app/features/user/state/Users';
+import {useState} from 'react';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {showDmActionErrorModal} from '@app/features/app/components/alerts/DmActionErrorModal';
 import {ConfirmModal} from '@app/features/app/components/dialogs/ConfirmModal';
@@ -52,7 +55,7 @@ export function getCallStartRequestOptions(
 	};
 }
 
-async function checkAndStartCall(channelId: string): Promise<boolean> {
+async function checkAndStartCall(channelId: string, selected?: Array<string>): Promise<boolean> {
 	try {
 		const {ringable} = await CallCommands.checkCallEligibility(channelId);
 		if (!ringable) {
@@ -61,12 +64,47 @@ async function checkAndStartCall(channelId: string): Promise<boolean> {
 			);
 			return false;
 		}
-		CallCommands.startCall(channelId);
+		CallCommands.startCall(channelId, selected);
 		return true;
 	} catch (error) {
 		logger.error('Failed to check call eligibility:', error);
 		return false;
 	}
+}
+
+function GroupCallDialog({channelId, ids, title, ru}: {
+	channelId: string;
+	ids: Array<string>;
+	title: string;
+	ru: boolean;
+}) {
+	const [selected, setSelected] = useState(ids);
+	return (
+		<ConfirmModal
+			title={title}
+			description={
+				<span style={{display: 'grid', gap: 10}}>
+					{ru ? 'Кому позвонить? Учитываются настройки каждого участника.' : 'Who should ring? Each member’s call settings apply.'}
+					<label>
+						<input type="checkbox" checked={!selected.length} onChange={() => setSelected(selected.length ? [] : ids)} />
+						{ru ? ' Начать без вызова' : ' Start quietly'}
+					</label>
+					<span style={{display: 'grid', gap: 8, maxHeight: '40vh', overflowY: 'auto'}}>
+						{ids.map((id) => (
+							<label key={id} style={{overflowWrap: 'anywhere'}}>
+								<input type="checkbox" checked={selected.includes(id)}
+									onChange={() => setSelected((prev) => prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id])} />
+								{' '}{Users.getUser(id)?.username ?? id}
+							</label>
+						))}
+					</span>
+				</span>
+			}
+			primaryText={selected.length ? title : ru ? 'Начать без вызова' : 'Start quietly'}
+			primaryVariant="primary"
+			onPrimary={async () => { await checkAndStartCall(channelId, selected); }}
+		/>
+	);
 }
 
 export async function requestStartCall(
@@ -76,6 +114,13 @@ export async function requestStartCall(
 ): Promise<void> {
 	const {bypassConfirm = false, kind = 'voice', showShiftBypassConfirmationTip = false} = options;
 	VoiceP2pConsent.revoke(channelId);
+	const channel = Channels.getChannel(channelId);
+	if (channel?.isGroupDM()) {
+		const ids = channel.recipientIds.filter((id) => id !== Users.getCurrentUser()?.id);
+		const title = i18n._(kind === 'video' ? START_VIDEO_CALL_DESCRIPTOR : START_VOICE_CALL_DESCRIPTOR);
+		ModalCommands.push(modal(() => <GroupCallDialog channelId={channelId} ids={ids} title={title} ru={i18n.locale.startsWith('ru')} />));
+		return;
+	}
 	const shouldConfirm = Accessibility.confirmBeforeStartingCalls && !bypassConfirm;
 	if (!shouldConfirm) {
 		await checkAndStartCall(channelId);

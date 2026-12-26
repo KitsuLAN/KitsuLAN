@@ -119,14 +119,15 @@ function setupPendingRing(channelId: string, recipients: Array<string>): void {
 	pendingRing = {channelId, recipients, dispose};
 }
 
-export function startCall(channelId: string): void {
+export function startCall(channelId: string, selected?: Array<string>): void {
 	const currentUser = Users.getCurrentUser();
 	if (!currentUser) {
 		return;
 	}
-	const recipients = channelRecipientIds(channelId, currentUser.id);
+	const recipients = selected ?? channelRecipientIds(channelId, currentUser.id);
 	CallInitiator.markInitiated(channelId, recipients);
-	setupPendingRing(channelId, recipients);
+	if (recipients.length) setupPendingRing(channelId, recipients);
+	else clearPendingRing();
 	void VoiceRuntime.withEngine('join', (engine) => engine.connectToVoiceChannel(null, channelId));
 }
 

@@ -349,6 +349,29 @@ defmodule KitsulanWeb.VoiceE2ETest do
 
     {owner, _, _} = sync(port, ctx.owner)
     {fox, _, _} = sync(port, ctx.user)
+    check_preview(ctx, dm, owner, fox, false)
+  end
+
+  test "группа: после исключения закрываются превью и повторный вход с прежнего устройства",
+       %{port: port} = ctx do
+    dm = Kitsulan.Snowflake.next_id()
+    Kitsulan.Messages.Stream.insert!(dm, :direct)
+    Kitsulan.Repo.insert_all("direct_groups", [%{id: dm, owner_id: ctx.owner_id}])
+
+    Kitsulan.Repo.insert_all(
+      "direct_group_members",
+      for(
+        uid <- [ctx.owner_id, ctx.user_id],
+        do: %{channel_id: dm, user_id: uid, history_floor: 1}
+      )
+    )
+
+    {owner, _, _} = sync(port, ctx.owner)
+    {fox, _, _} = sync(port, ctx.user)
+    check_preview(ctx, dm, owner, fox, true)
+  end
+
+  defp check_preview(%{conn: conn, port: port} = ctx, dm, owner, fox, group?) do
     {owner, _, id} = enter_device(owner, conn, ctx.owner, port, 0, dm, "экран")
     {:ok, _} = Kitsulan.Direct.ring(dm, ctx.owner_id)
     {_, _, watcher} = enter_device(fox, conn, ctx.user, port, 0, dm, "зритель")
@@ -390,8 +413,23 @@ defmodule KitsulanWeb.VoiceE2ETest do
     assert {:error, "not_found", _, _} = get.(0)
     assert {:error, "not_found", _, _} = get.(id)
     assert {:ok, %{encrypted_image: ^packet, image: "", epoch: 1}} = get.(watcher)
-    {laptop, _, _} = sync(port, ctx.owner)
-    enter_device(laptop, conn, ctx.owner, port, 0, dm, "ноутбук")
+
+    if group? do
+      Kitsulan.Direct.Groups.change(ctx.owner_id, dm, {:remove_user, ctx.user_id})
+
+      assert {:error, :permission_denied} =
+               Kitsulan.Direct.Server.voice_update(dm, self(), ctx.user_id, %GW.UpdateVoiceState{
+                 channel_id: dm,
+                 connection_id: watcher
+               })
+
+      assert {:ok, chain} = call_chain(conn, ctx.owner, 0, dm)
+      assert watcher in chain.departed
+    else
+      {laptop, _, _} = sync(port, ctx.owner)
+      enter_device(laptop, conn, ctx.owner, port, 0, dm, "ноутбук")
+    end
+
     assert {:error, "not_found", _, _} = get.(watcher)
   end
 

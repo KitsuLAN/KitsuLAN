@@ -59,7 +59,7 @@ defmodule KitsulanWeb.Rpc.DirectService do
   end
 
   def ring_direct_call(%V1.RingDirectCallRequest{} = r, ctx) do
-    with {:ok, _} <- Direct.ring(r.channel_id, ctx.user.id),
+    with {:ok, _} <- Direct.ring(r.channel_id, ctx.user.id, r.user_ids),
          do: {:ok, %V1.RingDirectCallResponse{}}
   end
 

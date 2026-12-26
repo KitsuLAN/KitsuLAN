@@ -227,6 +227,8 @@ defmodule Kitsulan.Direct.Groups do
            {id, ids, List.first(list(actor, id))}
          end) do
       {:ok, {id, ids, view}} ->
+        Kitsulan.Direct.Server.group_changed(id)
+
         for uid <- ids,
             do:
               Phoenix.PubSub.broadcast(

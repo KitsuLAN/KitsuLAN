@@ -95,8 +95,11 @@ defmodule Kitsulan.Direct do
 
   def check_call(channel_id, user_id) do
     case Repo.get_by(Participant, channel_id: channel_id, user_id: user_id) do
-      nil -> {:error, Error.new(:not_found, "канал не найден")}
-      me -> {:ok, Kitsulan.Direct.Privacy.can_call?(user_id, me.peer_id)}
+      nil ->
+        Server.run(channel_id, {Kitsulan.Direct.Call, :check_group, [user_id]})
+
+      me ->
+        {:ok, Kitsulan.Direct.Privacy.can_call?(user_id, me.peer_id)}
     end
   end
 
@@ -268,8 +271,10 @@ defmodule Kitsulan.Direct do
   # --- Звонок (Р283) ---
 
   @doc "Позвонить собеседнику в личном канале (`Kitsulan.Direct.Call.ring/2`)."
-  @spec ring(non_neg_integer(), non_neg_integer()) :: {:ok, map()} | {:error, Error.t()}
-  def ring(channel_id, actor), do: Server.run(channel_id, {Kitsulan.Direct.Call, :ring, [actor]})
+  @spec ring(non_neg_integer(), non_neg_integer(), [non_neg_integer()]) ::
+          {:ok, map()} | {:error, Error.t()}
+  def ring(channel_id, actor, targets \\ []),
+    do: Server.run(channel_id, {Kitsulan.Direct.Call, :ring, [actor, targets]})
 
   @doc "Сменить регион текущего личного звонка (Р419)."
   def set_call_region(channel_id, actor, node_id, latencies),

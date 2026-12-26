@@ -430,6 +430,17 @@ async function checkCommunicationPrivacy() {
 		});
 		assert.deepEqual(response, {ringable});
 	}
+	const requests = [];
+	const groupRequest = {
+		params: {channel_id: '43'},
+		gateway: {translateContext: () => ({directChannel: () => undefined, directGroup: id => id === 43n})},
+		api: {direct: {checkDirectCall: () => ({ringable: true}), ringDirectCall: req => requests.push(req)}},
+	};
+	assert.deepEqual(await check(groupRequest), {ringable: true});
+	const start = CALL_ROUTES.find(r => r.method === 'POST').handler;
+	await start({...groupRequest, body: {recipients: ['8', '9']}});
+	await start({...groupRequest, body: {recipients: []}});
+	assert.deepEqual(requests, [{channelId: 43n, userIds: [8n, 9n]}]);
 	const {resolveIncomingRingCommand} = loadModule('../../features/voice/components/IncomingCallManagerStateMachine.ts', {
 		...deps, assign: fn => fn, setup: () => ({createMachine: () => ({})}),
 	});

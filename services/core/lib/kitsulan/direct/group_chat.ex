@@ -24,6 +24,21 @@ defmodule Kitsulan.Direct.GroupChat do
     )
   end
 
+  def roster(id) do
+    Repo.all(
+      from m in "direct_group_members",
+        where: m.channel_id == ^id,
+        select: %{
+          channel_id: m.channel_id,
+          user_id: m.user_id,
+          history_floor: m.history_floor,
+          join_id: m.join_id,
+          visible: true
+        }
+    )
+    |> Map.new(&{&1.user_id, &1})
+  end
+
   def run(state, command) do
     id = state.channel_id
 
@@ -32,19 +47,14 @@ defmodule Kitsulan.Direct.GroupChat do
              from g in "direct_groups", where: g.id == ^id, select: g.id, lock: "FOR UPDATE"
            ) || Repo.rollback(missing())
 
-           members =
-             Repo.all(
-               from m in "direct_group_members",
-                 where: m.channel_id == ^id,
-                 select: %{
-                   channel_id: m.channel_id,
-                   user_id: m.user_id,
-                   history_floor: m.history_floor,
-                   join_id: m.join_id,
-                   visible: true
-                 }
-             )
-             |> Map.new(&{&1.user_id, &1})
+           members = roster(id)
+
+           # Изменение состава уже зафиксировано, а сигнал процессу канала
+           # ещё в пути. Не использовать подключение предыдущего вступления.
+           if elem(command, 0) in [Kitsulan.Voice, Kitsulan.Direct.Call] and
+                Kitsulan.Direct.Call.active?(state) and members != state.voice_joins do
+             Repo.rollback(Error.new(:unavailable, "изменился состав звонка, повторите запрос"))
+           end
 
            with :ok <- allow(command, members),
                 {:ok, _, _, _} = result <-
@@ -60,6 +70,21 @@ defmodule Kitsulan.Direct.GroupChat do
   end
 
   defp missing, do: Error.new(:not_found, "канал не найден")
+
+  defp allow({Kitsulan.Direct.Call, op, [actor | _]}, members)
+       when op in [:check_group, :ring, :stop_ringing, :set_region] and is_map_key(members, actor),
+       do: :ok
+
+  defp allow({Kitsulan.Voice, op, [Kitsulan.Direct.Voice, actor | _]}, members)
+       when op in [
+              :put_preview_command,
+              :preview_command,
+              :call_chain_command,
+              :apply_block_command,
+              :broadcast_command
+            ] and
+              is_map_key(members, actor),
+       do: :ok
 
   defp allow({Commands, op, _}, _) when op in [:admin_delete, :apply_embeds, :pin_attachment],
     do: :ok

@@ -72,6 +72,19 @@ defmodule Kitsulan.Relationships do
           Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:block_changed, current})
           Account.announce(user_id, version)
 
+          if current.blocked do
+            groups =
+              Repo.all(
+                from a in "direct_group_members",
+                  join: b in "direct_group_members",
+                  on: b.channel_id == a.channel_id,
+                  where: a.user_id == ^user_id and b.user_id == ^target_id,
+                  select: a.channel_id
+              )
+
+            for id <- groups, do: Kitsulan.Direct.Server.group_changed(id, {user_id, target_id})
+          end
+
           # Звонок между ними (Р283, Р285) — закрыть.
           with true <- current.blocked,
                channel_id when is_integer(channel_id) <-
@@ -126,6 +139,21 @@ defmodule Kitsulan.Relationships do
             ((b.user_id in ^invited and b.blocked_id in ^all) or
                (b.user_id in ^all and b.blocked_id in ^invited))
     )
+  end
+
+  @doc "Кому нельзя присоединиться из-за блокировки с кем-либо в звонке."
+  def blocked_call_targets(_, []), do: []
+
+  def blocked_call_targets(connected, targets) do
+    Repo.all(
+      from b in Block,
+        where:
+          b.blocked and
+            ((b.user_id in ^targets and b.blocked_id in ^connected) or
+               (b.blocked_id in ^targets and b.user_id in ^connected)),
+        select: {b.user_id, b.blocked_id}
+    )
+    |> Enum.map(fn {a, b} -> if a in targets, do: a, else: b end)
   end
 
   @doc "Кого пользователь заблокировал."

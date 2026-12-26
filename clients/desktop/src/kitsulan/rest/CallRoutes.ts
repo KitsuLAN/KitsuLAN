@@ -12,17 +12,22 @@ import {APIErrorCodes} from '@fluxer/constants/src/ApiErrorCodes';
 
 const channelIdOf = (request: BridgeRequest): bigint => snowflake(request.params.channel_id);
 
-/** Кому перестать звонить: `recipients` Fluxer; нет — себе (как у сервера Fluxer). */
-function recipientsOf(request: BridgeRequest): Array<bigint> {
+/** Адресаты вызова или отмены. Пустой выбор при старте обрабатывается без запроса. */
+function recipientsOf(request: BridgeRequest): Array<bigint> | undefined {
 	const recipients = ((request.body ?? {}) as {recipients?: unknown}).recipients;
-	return Array.isArray(recipients) ? recipients.map((value) => snowflake(value)) : [];
+	if (recipients === undefined) return undefined;
+	if (!Array.isArray(recipients) || recipients.some((id) => typeof id !== 'string' || snowflake(id) <= 0n)) {
+		throw invalidField(request, 'recipients');
+	}
+	return recipients.map((id) => snowflake(id));
 }
 
 export const CALL_ROUTES: ReadonlyArray<Route> = [
 	// Право на звонок независимо от права писать. Тихий режим знает только получатель.
 	route('GET', '/channels/:channel_id/call', async (request) => {
-		const channel = requireGateway(request).translateContext().directChannel(channelIdOf(request));
-		if (channel === undefined) {
+		const context = requireGateway(request).translateContext();
+		const id = channelIdOf(request);
+		if (!context.directChannel(id) && !context.directGroup?.(id)) {
 			const code = APIErrorCodes.UNKNOWN_CHANNEL;
 			throw fluxerError(request.method, request.path, 404, code, 'Звонить можно только в личном канале');
 		}
@@ -48,16 +53,17 @@ export const CALL_ROUTES: ReadonlyArray<Route> = [
 		return undefined;
 	}),
 
-	/** Позвонить собеседнику: ядро само выбирает, кому (личный канал — на двоих). */
 	route('POST', '/channels/:channel_id/call/ring', async (request) => {
-		await request.api.direct.ringDirectCall({channelId: channelIdOf(request)}, {signal: request.signal});
+		const userIds = recipientsOf(request);
+		if (userIds?.length === 0) return undefined;
+		await request.api.direct.ringDirectCall({channelId: channelIdOf(request), userIds}, {signal: request.signal});
 		return undefined;
 	}),
 
 	/** Перестать звонить: себе — отказ, собеседнику — звонящий отменил вызов. */
 	route('POST', '/channels/:channel_id/call/stop-ringing', async (request) => {
 		await request.api.direct.stopDirectCallRinging(
-			{channelId: channelIdOf(request), userIds: recipientsOf(request)},
+			{channelId: channelIdOf(request), userIds: recipientsOf(request) ?? []},
 			{signal: request.signal},
 		);
 		return undefined;

@@ -196,6 +196,7 @@ defmodule Kitsulan.Direct.V1.RingDirectCallRequest do
     syntax: :proto3
 
   field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :user_ids, 2, repeated: true, type: :fixed64, json_name: "userIds"
 end
 
 defmodule Kitsulan.Direct.V1.RingDirectCallResponse do

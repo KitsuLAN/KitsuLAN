@@ -28,6 +28,112 @@ defmodule KitsulanWeb.DirectCallTest do
     {:ok, dm: channel.channel_id}
   end
 
+  alias Kitsulan.Guild.V1, as: G
+  alias Kitsulan.Identity.V1, as: Id
+
+  defp register_wolf(conn, ctx) do
+    invite = %G.CreateInviteRequest{guild_id: ctx.guild_id}
+
+    {:ok, %{invite: %{code: code}}} =
+      call(conn, "kitsulan.guild.v1.GuildService", "CreateInvite", invite, token: ctx.owner)
+
+    register = %Id.RegisterRequest{
+      username: "wolf",
+      password: "пароль-волка",
+      instance_invite: code
+    }
+
+    {:ok, wolf} = call(conn, "kitsulan.identity.v1.IdentityService", "Register", register)
+    wolf
+  end
+
+  defp group(ctx) do
+    wolf = register_wolf(ctx.conn, ctx)
+    id = Kitsulan.Snowflake.next_id()
+    Kitsulan.Messages.Stream.insert!(id, :direct)
+    Kitsulan.Repo.insert_all("direct_groups", [%{id: id, owner_id: ctx.owner_id}])
+
+    Kitsulan.Repo.insert_all(
+      "direct_group_members",
+      for(
+        uid <- [ctx.owner_id, ctx.user_id, wolf.user.user_id],
+        do: %{channel_id: id, user_id: uid, history_floor: 1}
+      )
+    )
+
+    {%{ctx | dm: id}, wolf}
+  end
+
+  test "группа: тихий вход, адресный вызов, отказ, все и конец без ответа", ctx do
+    {ctx, wolf} = group(ctx)
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    {owner, server} = enter(owner, ctx, ctx.port, ctx.owner)
+    {owner, view} = call_until(owner, &(in_voice(&1) == [ctx.owner_id]))
+    assert view.message_id > 0
+    assert view.ringing == []
+    assert {:ok, true} = Kitsulan.Direct.check_call(ctx.dm, ctx.owner_id)
+    request = %D.RingDirectCallRequest{channel_id: ctx.dm, user_ids: [ctx.user_id]}
+    assert {:ok, _} = call(ctx.conn, @direct, "RingDirectCall", request, token: ctx.owner)
+    {owner, _} = call_until(owner, &(&1.ringing == [ctx.user_id]))
+    {:ok, _} = stop_ringing(ctx.conn, ctx, ctx.user, [])
+    {owner, _} = call_until(owner, &(&1.ringing == []))
+    {:ok, _} = ring(ctx.conn, ctx, ctx.owner)
+
+    {owner, _} =
+      call_until(owner, &(Enum.sort(&1.ringing) == Enum.sort([ctx.user_id, wolf.user.user_id])))
+
+    {:ok, _} = stop_ringing(ctx.conn, ctx, ctx.owner, [ctx.user_id, wolf.user.user_id])
+    {owner, _} = call_until(owner, &(&1.ringing == []))
+
+    {:ok, _} =
+      call(
+        ctx.conn,
+        "kitsulan.settings.v1.SettingsService",
+        "SetUserSettings",
+        %Kitsulan.Settings.V1.SetUserSettingsRequest{incoming_call_flags: 16}, token: ctx.user)
+
+    {:ok, _} = ring(ctx.conn, ctx, ctx.owner)
+    {owner, _} = call_until(owner, &(&1.ringing == [wolf.user.user_id]))
+    owner = leave(owner, server.connection_id)
+    assert {_, %{channel_id: id}} = next_ephemeral(owner, :direct_call_ended)
+    assert id == ctx.dm
+  end
+
+  test "группа: три подключения, новая сессия, исключение и блокировка", ctx do
+    {ctx, wolf} = group(ctx)
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    {fox, _, _} = sync(ctx.port, ctx.user)
+    {third, _, _} = sync(ctx.port, wolf.session.token)
+    {owner, server} = enter(owner, ctx, ctx.port, ctx.owner)
+    assert server.e2ee
+    assert "screen_share" in claims(server.token)["video"]["canPublishSources"]
+    enter(fox, ctx, ctx.port, ctx.user)
+    enter(third, %{ctx | user_id: wolf.user.user_id}, ctx.port, wolf.session.token)
+    {owner, view} = call_until(owner, &(length(&1.voice_states) == 3))
+    {_, synced, _} = sync(ctx.port, ctx.user)
+    assert synced.direct_calls == [view]
+    id = fake_node("Хельсинки").node.id
+    assert {:ok, _} = region(ctx, ctx.user, id)
+    {owner, _} = call_until(owner, &(&1.voice_node == id))
+    assert {:error, "resource_exhausted", _, _} = region(ctx, ctx.owner, 0)
+    Kitsulan.Direct.Groups.change(ctx.owner_id, ctx.dm, {:remove_user, wolf.user.user_id})
+    {owner, _} = call_until(owner, &(length(&1.voice_states) == 2))
+    channel = %{guild_id: 0, channel_id: ctx.dm}
+    assert {:ok, chain} = Voice.call_chain(channel, ctx.owner_id, 0, 0)
+    assert wolf.user.user_id in chain.departed
+    assert {:error, _} = Voice.call_chain(channel, wolf.user.user_id, 0, 0)
+    block = %R.SetBlockedRequest{user_id: ctx.user_id, blocked: true}
+
+    {:ok, _} =
+      call(ctx.conn, "kitsulan.relationship.v1.RelationshipService", "SetBlocked", block,
+        token: ctx.owner
+      )
+
+    call_until(owner, &(in_voice(&1) == [ctx.owner_id]))
+    assert {:ok, false} = Kitsulan.Direct.check_call(ctx.dm, ctx.user_id)
+    assert {:error, _} = Voice.call_chain(channel, ctx.user_id, 0, 0)
+  end
+
   # --- Помощники ---
 
   # Звонок в личном шифруется всегда (Ш7д): вход — с блоком журнала; `token` nil — без блока.

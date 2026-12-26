@@ -17,7 +17,7 @@ defmodule Kitsulan.Direct.Server do
   require Logger
 
   alias Kitsulan.{Direct, Error}
-  alias Kitsulan.Direct.{Call, State, Voice}
+  alias Kitsulan.Direct.{Call, GroupChat, State, Voice}
 
   @registry Kitsulan.Direct.Registry
   @supervisor Kitsulan.Direct.Supervisor
@@ -73,6 +73,15 @@ defmodule Kitsulan.Direct.Server do
       {:ok, pid} -> GenServer.cast(pid, :recheck)
       :none -> :ok
     end
+  end
+
+  def group_changed(id, blocked \\ nil) do
+    case running(id) do
+      {:ok, pid} -> GenServer.call(pid, {:group_changed, blocked})
+      :none -> :ok
+    end
+  catch
+    :exit, {reason, _} when reason in [:noproc, :normal] -> :ok
   end
 
   @doc "Идущий звонок канала (`DirectCall`) или `nil`; процесс не запущен — звонка нет."
@@ -145,8 +154,31 @@ defmodule Kitsulan.Direct.Server do
   end
 
   @impl true
-  def handle_call({:voice_update, _, _, _}, _from, %State{group: true} = state),
-    do: {:reply, {:error, :permission_denied}, state, @idle_ms}
+  def handle_call({:group_changed, blocked}, _from, %State{group: true} = state) do
+    {:reply, :ok, reconcile(state, blocked), @idle_ms}
+  end
+
+  def handle_call({:voice_update, session, user_id, frame}, _from, %State{group: true} = state) do
+    {:ok, {reply, updated, events}} =
+      Kitsulan.Repo.transaction(fn ->
+        Kitsulan.Repo.query!("SELECT id FROM direct_groups WHERE id=$1 FOR UPDATE", [
+          state.channel_id
+        ])
+
+        state = reconcile(state)
+
+        if Map.has_key?(state.participants, user_id) do
+          {reply, next} = Voice.update(state, session, user_id, frame)
+          {next, events} = Call.record_group(next, user_id)
+          {reply, next, events}
+        else
+          {{:error, :permission_denied}, state, []}
+        end
+      end)
+
+    dispatch(updated, events)
+    {:reply, reply, refresh(updated), @idle_ms}
+  end
 
   def handle_call({:voice_update, session, user_id, frame}, _from, %State{} = state) do
     {reply, state} = Voice.update(state, session, user_id, frame)
@@ -165,7 +197,7 @@ defmodule Kitsulan.Direct.Server do
     case result do
       {:ok, reply, %State{} = new_state, events} ->
         dispatch(new_state, events)
-        {:reply, {:ok, reply}, if(state.group, do: state, else: new_state), @idle_ms}
+        {:reply, {:ok, reply}, new_state, @idle_ms}
 
       {:error, %Error{}} = error ->
         {:reply, error, state, @idle_ms}
@@ -176,7 +208,14 @@ defmodule Kitsulan.Direct.Server do
       {:ok, fresh} = State.load(state.channel_id)
 
       # Состояние времени работы — не из базы, его сохранить: звонок идёт.
-      fresh = %{fresh | typing: state.typing, voice: state.voice, call: state.call}
+      fresh = %{
+        fresh
+        | typing: state.typing,
+          voice_joins: state.voice_joins,
+          voice: state.voice,
+          call: state.call
+      }
+
       {:reply, {:error, Error.new(:internal, "команда личного канала упала")}, fresh, @idle_ms}
   end
 
@@ -200,6 +239,9 @@ defmodule Kitsulan.Direct.Server do
       _ -> {:noreply, state, @idle_ms}
     end
   end
+
+  def handle_cast({:voice_event, event}, %State{group: true} = state),
+    do: {:noreply, state |> reconcile() |> Voice.event(event) |> refresh(), @idle_ms}
 
   def handle_cast({:voice_event, event}, %State{} = state),
     do: {:noreply, state |> Voice.event(event) |> refresh(), @idle_ms}
@@ -227,6 +269,33 @@ defmodule Kitsulan.Direct.Server do
     if Call.active?(state),
       do: {:noreply, state, @idle_ms},
       else: {:stop, :normal, state}
+  end
+
+  defp reconcile(state, blocked \\ nil) do
+    members = GroupChat.roster(state.channel_id)
+    changed = for {id, old} <- state.voice_joins, old != members[id], do: id
+
+    changed =
+      case blocked do
+        {actor, target} ->
+          if Kitsulan.Voice.Connections.of_user(state, actor) != [],
+            do: [target | changed],
+            else: changed
+
+        nil ->
+          changed
+      end
+
+    state = %{state | participants: members, voice_joins: members}
+
+    state =
+      Enum.reduce(changed, state, fn user, acc ->
+        Enum.reduce(Kitsulan.Voice.Connections.of_user(acc, user), acc, fn conn, remaining ->
+          Kitsulan.Voice.Connections.disconnect(remaining, Voice, conn.connection_id)
+        end)
+      end)
+
+    state |> Call.forget(changed) |> refresh()
   end
 
   # Звонок после изменения голоса: разослать новое.
@@ -274,6 +343,12 @@ defmodule Kitsulan.Direct.Server do
           Kitsulan.Account.announce(user_id, version)
 
         # Звонок (Р283) — мимолётное, тем, кому канал виден.
+        {:direct_call, _} = event when state.group ->
+          group_call_event(state, event)
+
+        {:direct_call_ended, _} = event when state.group ->
+          group_call_event(state, event)
+
         {:direct_call, view} ->
           for user_id <- visible, do: send_to(user_id, {:direct_call, view})
 
@@ -295,6 +370,21 @@ defmodule Kitsulan.Direct.Server do
           for user_id <- visible,
               do: send_to(user_id, {:direct_event, state.channel_id, message_event})
       end
+    end
+  end
+
+  defp group_call_event(state, event) do
+    for {id, member} <- state.participants do
+      visible =
+        case event do
+          {:direct_call, view} when view.message_id < member.history_floor ->
+            {:direct_call, %{view | message_id: 0}}
+
+          _ ->
+            event
+        end
+
+      send_to(id, {:group_event, state.channel_id, member.join_id, visible})
     end
   end
 
