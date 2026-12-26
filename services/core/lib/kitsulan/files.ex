@@ -389,17 +389,25 @@ defmodule Kitsulan.Files do
   @spec ticket(non_neg_integer(), String.t()) ::
           {:ok, %{url: String.t(), passport: String.t(), expires_at: integer()}}
           | {:error, Error.t()}
-  def ticket(user_id, namespace) do
+  def ticket(user_id, namespace),
+    do: issue_ticket(user_id, namespace, "*", @ticket_bucket, @ticket_ttl)
+
+  # Клиент начинает продление за час до истечения.
+  def file_ticket(user_id, namespace, <<_::256>> = hash) do
+    issue_ticket(user_id, namespace, "blake3:" <> Base.encode16(hash, case: :lower), 60, 7200)
+  end
+
+  defp issue_ticket(user_id, namespace, resource, window, ttl) do
     with {:ok, base} <- base() do
-      bucket = div(now(), @ticket_bucket) * @ticket_bucket
-      exp = bucket + @ticket_ttl
+      bucket = div(now(), window) * window
+      exp = bucket + ttl
 
       passport =
         sign(%{
           "sub" => Integer.to_string(user_id),
           "namespace" => namespace,
           "action" => "cas:download",
-          "resource" => "*",
+          "resource" => resource,
           "iat" => bucket,
           "exp" => exp
         })

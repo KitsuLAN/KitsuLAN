@@ -41,6 +41,7 @@ import {
 	measureFrameLayout,
 } from '@app/features/boot_state/BootViewport';
 import Channels from '@app/features/channel/state/Channels';
+import Guilds from '@app/features/guild/state/Guilds';
 import {
 	captureRetainedCodeHighlights,
 	subscribeRetainedCodeHighlights,
@@ -466,6 +467,8 @@ class BootStateWriter {
 	install(): () => void {
 		const disposeArm = reaction(
 			() => {
+				// Не записывать временную историю и кадр окна визита в снимок запуска.
+				if (Guilds.getGuilds().some((guild) => guild.visiting)) return null;
 				const accountKey = Initialization.isReady && !StreamerMode.enabled ? SessionManager.currentAccountKey : null;
 				return accountKey !== null && SessionManager.getAccount(accountKey)?.isValid === true ? accountKey : null;
 			},

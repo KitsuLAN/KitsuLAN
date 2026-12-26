@@ -210,6 +210,7 @@ defmodule Kitsulan.Message.V1.Message do
   field :thread_roles_capped, 28, type: :bool, json_name: "threadRolesCapped"
   field :webhook_id, 29, type: :fixed64, json_name: "webhookId"
   field :webhook_name, 30, type: :string, json_name: "webhookName"
+  field :visit_inserted_at_ms, 31, type: :int64, json_name: "visitInsertedAtMs"
 end
 
 defmodule Kitsulan.Message.V1.ThreadNotice do
@@ -1137,6 +1138,8 @@ defmodule Kitsulan.Message.V1.GetAttachmentTicketRequest do
     syntax: :proto3
 
   field :channel_id, 1, type: :fixed64, json_name: "channelId"
+  field :blake3, 2, type: :bytes
+  field :message_id, 3, type: :fixed64, json_name: "messageId"
 end
 
 defmodule Kitsulan.Message.V1.ListSwarmPassesRequest do

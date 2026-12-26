@@ -800,17 +800,82 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
     assert Files.Swarm.drain() == 0
   end
 
-  test "a download ticket is the same within the hour and lasts a day; strangers get none",
+  test "дата ограничивает выдачу и продление билета, повторная публикация разрешает файл", ctx do
+    old = String.duplicate("c", 64)
+    new = String.duplicate("d", 64)
+    {:ok, %{message: a}} = send_with(ctx.conn, ctx, [old])
+    Process.sleep(5)
+    {:ok, %{message: b}} = send_with(ctx.conn, ctx, [new])
+    guilds = "kitsulan.guild.v1.GuildService"
+
+    update = %G.UpdateGuildRequest{
+      guild_id: ctx.guild_id,
+      message_history_cutoff_ms: Kitsulan.Snowflake.parse(b.message_id).unix_ms
+    }
+
+    assert {:ok, _} = call(ctx.conn, guilds, "UpdateGuild", update, token: ctx.owner)
+
+    deny = %G.SetPermissionOverwriteRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.channel_id,
+      overwrite: %G.PermissionOverwrite{
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: ctx.guild_id,
+        deny: Kitsulan.Guilds.Permissions.mask([:read_history])
+      }
+    }
+
+    assert {:ok, _} = call(ctx.conn, guilds, "SetPermissionOverwrite", deny, token: ctx.owner)
+
+    get = fn hex, id ->
+      r = %M.GetAttachmentTicketRequest{
+        channel_id: ctx.channel_id,
+        blake3: Base.decode16!(hex, case: :lower),
+        message_id: id
+      }
+
+      call(ctx.conn, @messages, "GetAttachmentTicket", r, token: ctx.member)
+    end
+
+    assert {:error, "not_found", _, _} = get.(old, 0)
+    assert {:error, "not_found", _, _} = get.(old, a.message_id)
+    assert {:ok, _} = get.(new, b.message_id)
+    assert {:ok, _} = get.(new, 0)
+    {:ok, _} = send_with(ctx.conn, ctx, [old])
+    assert {:ok, _} = get.(old, 0)
+    assert {:error, "not_found", _, _} = get.(old, a.message_id)
+  end
+
+  test "guild tickets require a published hash and are limited to that file",
        %{conn: conn} = ctx do
     request = %M.GetAttachmentTicketRequest{channel_id: ctx.channel_id}
+
+    assert {:error, _, _, _} =
+             call(conn, @messages, "GetAttachmentTicket", request, token: ctx.owner)
+
+    hex = String.duplicate("c", 64)
+    request = %{request | blake3: Base.decode16!(hex, case: :lower)}
+
+    assert {:error, "not_found", _, _} =
+             call(conn, @messages, "GetAttachmentTicket", request, token: ctx.owner)
+
+    {:ok, %{message: m}} = send_with(conn, ctx, [hex])
+
+    assert {:error, "not_found", _, _} =
+             call(
+               conn,
+               @messages,
+               "GetAttachmentTicket",
+               %{request | message_id: m.message_id + 1}, token: ctx.owner)
+
     {:ok, a} = call(conn, @messages, "GetAttachmentTicket", request, token: ctx.owner)
     {:ok, b} = call(conn, @messages, "GetAttachmentTicket", request, token: ctx.owner)
     assert a.passport == b.passport
 
-    %{"iat" => iat, "exp" => exp, "resource" => "*", "action" => "cas:download"} =
+    %{"iat" => iat, "exp" => exp, "resource" => "blake3:" <> ^hex, "action" => "cas:download"} =
       claims(a.passport)
 
-    assert rem(iat, 3600) == 0 and exp - iat == 86_400
+    assert rem(iat, 60) == 0 and exp - iat == 7200
 
     assert {:error, _, _, _} =
              call(conn, @messages, "GetAttachmentTicket", request, token: ctx.stranger)

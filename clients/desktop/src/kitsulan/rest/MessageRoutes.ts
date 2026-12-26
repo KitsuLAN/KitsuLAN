@@ -8,7 +8,7 @@ import {knownMessage} from '@app/kitsulan/gateway/MessageWindow';
 import PassiveMode from '@app/kitsulan/gateway/PassiveMode';
 import {isoFromMs} from '@app/kitsulan/gateway/translate/Common';
 import {threadStarterMessage, wireMessage, wireMessagesNewestFirst} from '@app/kitsulan/gateway/translate/Message';
-import {fetchTicket, readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
+import {readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
 import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
 import {bytesOfHex, id, snowflake, userPartial} from '@app/kitsulan/rest/Convert';
 import {
@@ -486,9 +486,10 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 	/** История идёт по возрастанию id, Fluxer ждёт новые первыми. `pts` ответа — ядру. */
 	route('GET', '/channels/:channel_id/messages', async (request) => {
 		const target = channelTarget(request);
+		const guild = target.gateway.translateContext().guild(target.guildId);
 		const response = await request.api.message.getHistory(
 			{
-				visiting: target.gateway.translateContext().guild(target.guildId)?.visiting === true,
+				visiting: guild?.visiting === true,
 				channelId: target.channelId,
 				anchor: anchor((key) => request.query.get(key)),
 				limit: positive(request.query.get('limit')),
@@ -501,6 +502,9 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const starter = response.threadStarter;
 		await ticketsFor(request, starter !== undefined ? [...response.messages, starter] : response.messages);
 		const context = target.gateway.translateContext();
+		// Пока шёл запрос, сессия могла завершить визит или получить новый снимок прав.
+		const current = context.guild(target.guildId);
+		if ((guild?.visiting && current !== guild) || current?.messageHistoryCutoffMs !== guild?.messageHistoryCutoffMs) return [];
 		const messages = wireMessagesNewestFirst(response.messages, response, context);
 		// Ветка из сообщения (Р360), страница дошла до её начала: первым — исходное, как у Fluxer.
 		const thread = context.thread(target.channelId);
@@ -561,17 +565,12 @@ export const MESSAGE_ROUTES: ReadonlyArray<Route> = [
 		const target = channelTarget(request);
 		const {body, files} = sendBody(request);
 		const savedMediaId = snowflake(field(body, 'favorite_meme_id'));
-		if (savedMediaId !== 0n) await fetchTicket(request, target);
 		const reference = field(body, 'message_reference') as Reference | undefined;
 		const forward = reference?.type === MessageReferenceTypes.FORWARD ? forwardOf(request, reference) : undefined;
 		const content = field(body, 'content');
 		const nonce = field(body, 'nonce');
 		const replyToId = forward === undefined ? snowflake(reference?.message_id) : 0n;
-		// Билет — вместе с загрузкой: событие о новом сообщении может прийти раньше ответа команды.
-		const [attachments] =
-			files.length > 0
-				? await Promise.all([uploadFiles(request, target.channelId, files), fetchTicket(request, target)])
-				: [[]];
+		const attachments = files.length ? await uploadFiles(request, target.channelId, files) : [];
 		const response = await mutate(
 			request,
 			'sendMessage',

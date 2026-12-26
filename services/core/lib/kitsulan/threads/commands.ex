@@ -649,8 +649,7 @@ defmodule Kitsulan.Threads.Commands do
     limit = if limit in 2..100, do: limit, else: 50
 
     with {:ok, parent} <- thread_parent(state, parent_id),
-         :ok <-
-           MessageCommands.require_channel(state, actor, parent.id, [:view_channel, :read_history]),
+         {:ok, floor} <- Kitsulan.Messages.History.in_channel(state, actor, parent.id),
          :ok <-
            if(
              scope != :private or
@@ -660,7 +659,8 @@ defmodule Kitsulan.Threads.Commands do
            ) do
       base =
         from t in Thread,
-          where: t.parent_id == ^parent.id and t.archived and is_nil(t.deleted_at),
+          where:
+            t.parent_id == ^parent.id and t.id >= ^floor and t.archived and is_nil(t.deleted_at),
           limit: ^(limit + 1)
 
       query =
@@ -848,8 +848,7 @@ defmodule Kitsulan.Threads.Commands do
   @doc "Счётчики карточек не требуют вступления в ветку, в том числе в архиве."
   def forum_unreads(state, actor, parent_id, cursors) do
     with {:ok, parent} <- thread_parent(state, parent_id),
-         :ok <-
-           MessageCommands.require_channel(state, actor, parent_id, [:view_channel, :read_history]) do
+         {:ok, floor} <- Kitsulan.Messages.History.in_channel(state, actor, parent_id) do
       cond do
         is_nil(parent.forum) ->
           {:error, Error.invalid("channel_id", "нужен форум или медиаканал")}
@@ -861,7 +860,12 @@ defmodule Kitsulan.Threads.Commands do
           {:error, Error.invalid("threads", "до 40 отметок постов")}
 
         true ->
-          {:ok, ReadStates.forum_unreads(actor, parent_id, Map.new(cursors)), state, []}
+          {:ok,
+           ReadStates.forum_unreads(
+             actor,
+             parent_id,
+             Map.new(Enum.filter(cursors, fn {id, _} -> id >= floor end))
+           ), state, []}
       end
     end
   end
@@ -877,8 +881,7 @@ defmodule Kitsulan.Threads.Commands do
     limit = if limit in 1..@max_search_page, do: limit, else: @max_search_page
 
     with {:ok, parent} <- thread_parent(state, parent_id),
-         :ok <-
-           MessageCommands.require_channel(state, actor, parent.id, [:view_channel, :read_history]),
+         {:ok, floor} <- Kitsulan.Messages.History.in_channel(state, actor, parent.id),
          :ok <-
            if(length(tags) <= 20 and Enum.all?(tags, &valid_id?/1),
              do: :ok,
@@ -899,7 +902,7 @@ defmodule Kitsulan.Threads.Commands do
         from t in Thread,
           left_join: s in Kitsulan.Messages.ChannelState,
           on: s.channel_id == t.id,
-          where: t.parent_id == ^parent.id and is_nil(t.deleted_at)
+          where: t.parent_id == ^parent.id and t.id >= ^floor and is_nil(t.deleted_at)
 
       query =
         if archived == nil, do: query, else: from(t in query, where: t.archived == ^archived)
@@ -971,7 +974,10 @@ defmodule Kitsulan.Threads.Commands do
   каналов `channel_ids` — публичные, свои приватные, модератору — все; последние #{@max_search_threads}.
   """
   @spec searchable(State.t(), non_neg_integer(), [non_neg_integer()]) :: [non_neg_integer()]
-  def searchable(%State{} = state, actor, channel_ids) do
+  def searchable(state, actor, channel_ids),
+    do: Enum.map(searchable_parents(state, actor, channel_ids), &elem(&1, 0))
+
+  def searchable_parents(%State{} = state, actor, channel_ids) do
     moderated =
       for id <- channel_ids,
           Permissions.has?(Permissions.in_channel(state, actor, id), :manage_threads),
@@ -985,7 +991,7 @@ defmodule Kitsulan.Threads.Commands do
         where: t.kind != :private or not is_nil(m.user_id) or t.parent_id in ^moderated,
         order_by: [desc: t.id],
         limit: @max_search_threads,
-        select: t.id
+        select: {t.id, t.parent_id}
     )
   end
 

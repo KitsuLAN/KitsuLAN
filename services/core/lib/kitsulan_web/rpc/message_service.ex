@@ -140,7 +140,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
       {:ok,
        %V1.PublishMessageResponse{
          pts: result.pts,
-         message: Proto.message(result.message, result.guild_id, ctx.user.id, replies(result))
+         message: response_message(result.message, result.guild_id, ctx.user.id, result)
        }}
     end
   end
@@ -204,16 +204,15 @@ defmodule KitsulanWeb.Rpc.MessageService do
       {:ok,
        %V1.PinAttachmentToNodeResponse{
          pts: pts,
-         message: Proto.message(message, guild_id, ctx.user.id, replies(message))
+         message: response_message(message, guild_id, ctx.user.id, message)
        }}
     end
   end
 
   def get_attachment_ticket(%V1.GetAttachmentTicketRequest{} = r, ctx) do
     with {:ok, guild_id} <- Messages.route(r.channel_id),
-         :ok <-
-           Messages.authorize(guild_id, ctx.user.id, r.channel_id, [:view_channel, :read_history]),
-         {:ok, ticket} <- Files.ticket(ctx.user.id, Files.namespace(guild_id, r.channel_id)) do
+         {:ok, first} <- Messages.History.floor(guild_id, ctx.user.id, r.channel_id),
+         {:ok, ticket} <- attachment_ticket(guild_id, ctx.user.id, first, r) do
       {:ok,
        %V1.GetAttachmentTicketResponse{
          blob_url: ticket.url,
@@ -222,6 +221,18 @@ defmodule KitsulanWeb.Rpc.MessageService do
        }}
     end
   end
+
+  defp attachment_ticket(0, user, _, r), do: Files.ticket(user, Files.namespace(0, r.channel_id))
+
+  defp attachment_ticket(guild, user, first, %{blake3: <<_::256>> = hash} = r) do
+    ns = Files.namespace(guild, r.channel_id)
+
+    if Messages.History.file?(ns, r.channel_id, first, r.message_id, hash),
+      do: Files.file_ticket(user, ns, hash),
+      else: {:error, Error.new(:not_found, "файл не найден")}
+  end
+
+  defp attachment_ticket(_, _, _, _), do: {:error, Error.invalid("blake3", "нужен BLAKE3 файла")}
 
   def list_swarm_passes(r, ctx) do
     with {:ok, passes, next} <- Files.Swarm.list(ctx.user.id, r),
@@ -325,7 +336,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
       {:ok,
        %V1.SuppressEmbedsResponse{
          pts: pts,
-         message: Proto.message(message, guild_id, ctx.user.id, replies(message))
+         message: response_message(message, guild_id, ctx.user.id, message)
        }}
     end
   end
@@ -347,7 +358,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
       {:ok,
        %V1.EditAttachmentResponse{
          pts: pts,
-         message: Proto.message(message, guild_id, ctx.user.id, replies(message))
+         message: response_message(message, guild_id, ctx.user.id, message)
        }}
     end
   end
@@ -367,7 +378,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
        %V1.DeleteAttachmentResponse{
          pts: pts,
          deleted: deleted,
-         message: message && Proto.message(message, guild_id, ctx.user.id, replies(message))
+         message: message && response_message(message, guild_id, ctx.user.id, message)
        }}
     end
   end
@@ -563,7 +574,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
       {:ok, %{message: message, pts: pts} = result} ->
         {:ok,
          %V1.SendMessageResponse{
-           message: Proto.message(message, guild_id, ctx.user.id, replies(result)),
+           message: response_message(message, guild_id, ctx.user.id, result),
            pts: pts
          }}
 
@@ -635,6 +646,15 @@ defmodule KitsulanWeb.Rpc.MessageService do
 
   # Пересказ сообщения, на которое ответили: без него ответ команды выглядит ответом на удалённое.
   # Процесс сообщества уже собрал его для события; личный канал — читаем.
+  defp response_message(message, guild, user, result) do
+    if message.reply_to_id &&
+         Messages.History.authorize(guild, user, message.channel_id, message.reply_to_id) != :ok do
+      Proto.message(%{message | reply_to_id: nil}, guild, user, %{})
+    else
+      Proto.message(message, guild, user, replies(result))
+    end
+  end
+
   defp replies(%Messages.Message{} = message), do: Messages.Store.replies([message])
   defp replies(%{replies: replies}), do: replies
   defp replies(%{message: message}), do: Messages.Store.replies([message])
@@ -652,7 +672,7 @@ defmodule KitsulanWeb.Rpc.MessageService do
            ) do
       {:ok,
        %V1.EditMessageResponse{
-         message: Proto.message(result.message, guild_id, ctx.user.id, replies(result)),
+         message: response_message(result.message, guild_id, ctx.user.id, result),
          pts: result.pts,
          applied: result.applied
        }}

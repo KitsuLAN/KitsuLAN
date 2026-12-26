@@ -108,6 +108,7 @@ export function guildProperties(guild: Guild): Omit<WireGuild, 'roles'> {
 		// Fluxer отличает гильдию по этому ключу (`Guild.isGuildInput`): он нужен и пустым. Свой адрес (Р364).
 		vanity_url_code: guild.vanityCode || null,
 		owner_id: id(guild.ownerId),
+		message_history_cutoff: guild.messageHistoryCutoffMs > 0n ? new Date(Number(guild.messageHistoryCutoffMs)).toISOString() : null,
 		// Системный и AFK-канал (паритет 2.3, Р364). В AFK-канал клиент Fluxer переносит себя сам.
 		system_channel_id: idOrNull(guild.systemChannelId),
 		system_channel_flags: guild.suppressJoinNotices ? SystemChannelFlags.SUPPRESS_JOIN_NOTIFICATIONS : 0,

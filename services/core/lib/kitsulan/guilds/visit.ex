@@ -229,11 +229,11 @@ defmodule Kitsulan.Guilds.Visit do
               {:visit_message, id, kind, m.channel_id, m.id}
             )
 
-          {:messages_deleted, channel, ids, _} ->
+          {:visit_removed, channel, rows} ->
             Phoenix.PubSub.broadcast(
               Kitsulan.PubSub,
               topic(id),
-              {:visit_message, id, :messages_deleted, channel, ids}
+              {:visit_message, id, :messages_deleted, channel, rows}
             )
 
           {:member_added, _, _} ->

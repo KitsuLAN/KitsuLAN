@@ -198,17 +198,19 @@ function attachments(message: Message, list: ReadonlyArray<Attachment>, known: P
 	return result;
 }
 
-const hasImage = (embed: Embed): boolean => embed.image !== undefined;
+export function messageFileHashes(message: Message): Array<string> {
+	const hashes = new Set<string>();
+	for (const part of [message, message.forward]) {
+		if (!part) continue;
+		const files = [...part.attachments, ...part.embeds.flatMap(e => [e.image, e.thumbnail, e.authorIcon, e.footerIcon])];
+		for (const file of files) {
+			if (file?.blake3.length === 32) hashes.add(hexOf(file.blake3));
+		}
+	}
+	return [...hashes];
+}
 
-/**
- * Есть ли у сообщения файлы Kitsunebi — вложения или картинки превью, свои или снимка пересылки (Р351):
- * им нужен билет до перевода.
- */
-export const hasFiles = (message: Message): boolean =>
-	message.attachments.length > 0 ||
-	message.embeds.some(hasImage) ||
-	(message.forward !== undefined &&
-		(message.forward.attachments.length > 0 || message.forward.embeds.some(hasImage)));
+export const hasFiles = (message: Message): boolean => messageFileHashes(message).length > 0;
 
 /** Картинка превью — файл неймспейса сообщения (Р223), по тому же билету, что вложения. */
 function embedMedia(message: Message, image: Attachment, known: Parties): EmbedMedia | undefined {
@@ -478,6 +480,7 @@ function translateWith(known: Parties, message: Message): WireMessage {
 	const notice = threadNoticeFields(message, known);
 	return {
 		...base(headOf(message), known),
+		...(message.visitInsertedAtMs > 0n && {timestamp: isoFromMs(message.visitInsertedAtMs)}),
 		flags: flagsOf(message),
 		type: messageType(message),
 		...(message.call !== undefined && message.kind === MessageKind.CALL && {call: callInfo(message.call)}),

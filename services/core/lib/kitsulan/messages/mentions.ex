@@ -40,7 +40,8 @@ defmodule Kitsulan.Messages.Mentions do
       })
       when is_integer(id) and id > 0 do
     with true <- length(mentions.user_ids) < @max_mentions,
-         true <- Permissions.has?(Permissions.in_channel(state, actor, channel_id), :read_history),
+         {:ok, first} <- Kitsulan.Messages.History.in_channel(state, actor, channel_id),
+         :ok <- Kitsulan.Messages.History.check(first, id),
          target when is_integer(target) <- Kitsulan.Messages.Store.reply_author(channel_id, id),
          true <- target != actor and Map.has_key?(state.members, target),
          false <- target in mentions.user_ids do

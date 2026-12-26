@@ -54,6 +54,8 @@ export function handleGuildCreate(data: GuildReadyData, _context: GatewayHandler
 	if (!isSync || data.degraded !== undefined) {
 		GuildAvailability.setGuildDegraded(data.id, data.degraded === true);
 	}
+	// Сброс до замены каналов: иначе сообщения отозванного канала останутся в кеше.
+	if (data.visiting || Guilds.getGuild(data.id)?.visiting) Messages.clearGuildHistory(data.id);
 	Guilds.handleGuildCreate(data);
 	GuildCount.handleGuildCreate(data);
 	if (!isSync) {

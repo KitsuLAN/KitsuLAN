@@ -800,10 +800,10 @@ defmodule Kitsulan.Messages.Store do
   end
 
   @doc "Закреплённые канала: сначала закреплённые последними."
-  def pinned(channel_id) do
+  def pinned(channel_id, floor \\ 0) do
     Repo.all(
       from m in Message,
-        where: m.channel_id == ^channel_id and not is_nil(m.pinned_at),
+        where: m.channel_id == ^channel_id and m.id >= ^floor and not is_nil(m.pinned_at),
         order_by: [desc: m.pinned_at, desc: m.id]
     )
   end

@@ -79,6 +79,84 @@ defmodule KitsulanWeb.GuildVisitTest do
     r
   end
 
+  test "порог включает первую миллисекунду до вступления и не открывает визит", ctx do
+    old = say(ctx.conn, ctx.owner, ctx.public, "граница раньше").message.message_id
+    Process.sleep(5)
+    id = say(ctx.conn, ctx.owner, ctx.public, "граница сейчас").message.message_id
+    open(ctx)
+
+    update = fn ms ->
+      call(
+        ctx.conn,
+        @guilds,
+        "UpdateGuild",
+        %G.UpdateGuildRequest{guild_id: ctx.guild_id, message_history_cutoff_ms: ms},
+        token: ctx.owner
+      )
+    end
+
+    assert {:ok, _} = update.(Kitsulan.Snowflake.parse(id).unix_ms)
+
+    deny = %G.SetPermissionOverwriteRequest{
+      guild_id: ctx.guild_id,
+      channel_id: ctx.public,
+      overwrite: %G.PermissionOverwrite{
+        target: :OVERWRITE_TARGET_ROLE,
+        target_id: ctx.guild_id,
+        deny: Kitsulan.Guilds.Permissions.mask([:read_history])
+      }
+    }
+
+    assert {:ok, _} = call(ctx.conn, @guilds, "SetPermissionOverwrite", deny, token: ctx.owner)
+    assert {:error, _, _, _} = history(ctx, ctx.public)
+    assert {:ok, _} = join(ctx)
+
+    read = fn token ->
+      call(ctx.conn, @messages, "GetHistory", %M.GetHistoryRequest{channel_id: ctx.public},
+        token: token
+      )
+    end
+
+    reply = %M.SendMessageRequest{channel_id: ctx.public, content: "цитата", reply_to_id: old}
+
+    assert {:error, "not_found", _, _} =
+             call(ctx.conn, @messages, "SendMessage", reply, token: ctx.user)
+
+    assert {:ok, %{message: %{message_id: reply_id, reply_to: %M.ReplyPreview{}}}} =
+             call(ctx.conn, @messages, "SendMessage", reply, token: ctx.owner)
+
+    assert {:ok, %{messages: visible}} = read.(ctx.user)
+    assert %{reply_to: nil} = Enum.find(visible, &(&1.message_id == reply_id))
+
+    assert {:ok, %{result: {:changes, changes}}} =
+             call(
+               ctx.conn,
+               @messages,
+               "GetChannelChanges",
+               %M.GetChannelChangesRequest{channel_id: ctx.public}, token: ctx.user)
+
+    updates = for %{kind: {:upserted, m}} <- changes.changes, do: m
+    refute Enum.any?(updates, &(&1.message_id == old))
+    assert %{reply_to: nil} = Enum.find(updates, &(&1.message_id == reply_id))
+    assert Enum.any?(visible, &(&1.message_id == id))
+    refute Enum.any?(visible, &(&1.message_id == old))
+    batch = %M.GetHistoriesRequest{requests: [%M.GetHistoryRequest{channel_id: ctx.public}]}
+
+    assert {:ok, %{channels: [%{result: {:page, page}}]}} =
+             call(ctx.conn, @messages, "GetHistories", batch, token: ctx.user)
+
+    assert page.messages == visible
+    search = %M.SearchMessagesRequest{channel_ids: [ctx.public], text: "граница"}
+
+    assert {:ok, %{messages: [%{message_id: ^id}]}} =
+             call(ctx.conn, @messages, "SearchMessages", search, token: ctx.user)
+
+    assert {:ok, %{messages: all}} = read.(ctx.owner)
+    assert Enum.any?(all, &(&1.message_id == old))
+    assert {:ok, _} = update.(0)
+    assert {:error, "permission_denied", _, _} = read.(ctx.user)
+  end
+
   test "оба разрешения нужны, визит не тратит инвайт и не создаёт участия", ctx do
     assert {:error, "permission_denied", _, _} = start(ctx)
     assert {:ok, _} = enable(ctx, true)
@@ -120,8 +198,14 @@ defmodule KitsulanWeb.GuildVisitTest do
     say(ctx.conn, ctx.owner, ctx.secret, "скрыто")
     say(ctx.conn, ctx.owner, ctx.public, "видно")
 
-    {client, %{kind: {:message_created, %{message: %{content: "видно"}}}}} =
+    {client,
+     %{kind: {:message_created, %{message: %{content: "видно", visit_inserted_at_ms: at}}}}} =
       next_ephemeral(client, :visit_event)
+
+    assert at > 0
+
+    assert {:ok, %{messages: [_, %{content: "видно", visit_inserted_at_ms: ^at}]}} =
+             history(ctx, ctx.public)
 
     assert {:ok, _} = link(ctx, false)
     assert {_, %{kind: {:ended, _}}} = next_ephemeral(client, :visit_event)
@@ -276,23 +360,35 @@ defmodule KitsulanWeb.GuildVisitTest do
     say(ctx.conn, ctx.owner, ctx.public, "новое")
     open(ctx)
 
-    # При редактировании за границей окна шлюз убирает ранее видимый текст.
+    # Не раскрываем даже ID старого сообщения через событие удаления.
     channel = ctx.public
 
-    assert {:messages_deleted, ^channel, [^id], 0} =
-             Kitsulan.Messages.visit_event(
-               ctx.guild_id,
-               ctx.user_id,
-               channel,
-               :message_updated,
-               id
-             )
+    refute Kitsulan.Messages.visit_event(
+             ctx.guild_id,
+             ctx.user_id,
+             channel,
+             :message_updated,
+             id
+           )
 
-    assert {:ok, %{messages: [%{content: "новое"}], has_older: false}} = history(ctx, ctx.public)
+    assert {:ok,
+            %{
+              messages: [%{content: "новое", message_id: fresh, visit_inserted_at_ms: at}],
+              has_older: false
+            }} = history(ctx, ctx.public)
+
+    assert at > 0
     req = %M.GetHistoryRequest{channel_id: ctx.public, visiting: true, anchor: {:around_id, id}}
 
     assert {:ok, %{messages: [%{content: "новое"}]}} =
              call(ctx.conn, @messages, "GetHistory", req, token: ctx.user)
+
+    {client, _, _} = sync(ctx.port, ctx.user)
+    delete = %M.DeleteMessagesRequest{channel_id: channel, message_ids: [id, fresh]}
+    assert {:ok, _} = call(ctx.conn, @messages, "DeleteMessages", delete, token: ctx.owner)
+
+    assert {_, %{kind: {:messages_deleted, %{message_ids: [^fresh]}}}} =
+             next_ephemeral(client, :visit_event)
   end
 
   test "визит в другое сообщество заменяет первый, бан закрывает просмотр", ctx do

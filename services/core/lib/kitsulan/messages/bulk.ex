@@ -190,7 +190,14 @@ defmodule Kitsulan.Messages.Bulk do
           where: ^(before == 0) or m.id < ^before,
           order_by: [desc: m.id],
           limit: ^(count + 1),
-          select: %{id: m.id, kind: m.kind, pinned_at: m.pinned_at, published_at: m.published_at}
+          select: %{
+            id: m.id,
+            kind: m.kind,
+            pinned_at: m.pinned_at,
+            published_at: m.published_at,
+            inserted_at: m.inserted_at,
+            has_text: m.content != ""
+          }
       )
 
     page = Enum.take(rows, count)

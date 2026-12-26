@@ -58,7 +58,7 @@ defmodule Kitsulan.Messages.SavedMedia do
 
     with {:ok, meta} <- label(r.name, r.alt_text, r.tags),
          {:ok, guild} <- Messages.route(r.channel_id),
-         :ok <- Messages.authorize(guild, uid, r.channel_id, [:view_channel, :read_history]),
+         :ok <- Messages.History.authorize(guild, uid, r.channel_id, r.message_id),
          {:ok, message} <- Store.fetch(r.channel_id, r.message_id),
          %{"ns" => _, "blake3" => hex} = source <- source(message, r.source),
          true <- media?(source),

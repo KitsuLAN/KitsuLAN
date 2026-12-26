@@ -246,6 +246,9 @@ export class SessionMirror {
 		switch (kind.case) {
 			case 'guildCreated': {
 				const snapshot = kind.value.snapshot;
+				if (snapshot?.guild && this.guilds.get(snapshot.guild.guildId)?.visiting) {
+					this.forgetGuild(snapshot.guild.guildId);
+				}
 				for (const channel of snapshot?.channels ?? []) this.channels.set(channel.channelId, channel);
 				for (const thread of snapshot?.threads ?? []) this.threads.set(thread.threadId, thread);
 				this.rememberCounts(snapshot?.guild?.guildId, snapshot?.memberCount ?? 0, snapshot?.onlineCount ?? 0);

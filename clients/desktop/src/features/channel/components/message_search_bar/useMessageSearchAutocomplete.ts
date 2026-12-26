@@ -34,6 +34,7 @@ import type {LexicalSearchInputHandle} from '@app/features/lexical/search/Lexica
 import MemberSearch, {type SearchContext} from '@app/features/member/state/MemberSearch';
 import {isIMEComposing} from '@app/features/messaging/utils/IMECompositionUtils';
 import SelectedChannel from '@app/features/navigation/state/SelectedChannel';
+import Guilds from '@app/features/guild/state/Guilds';
 import Permission from '@app/features/permissions/state/Permission';
 import {ComponentBus} from '@app/features/platform/utils/ComponentBus';
 import SearchHistory, {
@@ -71,7 +72,9 @@ function isDmSearchChannel(channel: Channel): boolean {
 }
 
 function canSearchChannel(channel: Channel): boolean {
-	return Permission.can(Permissions.VIEW_CHANNEL | Permissions.READ_MESSAGE_HISTORY, channel);
+	return Permission.can(Permissions.VIEW_CHANNEL, channel) &&
+		(Permission.can(Permissions.READ_MESSAGE_HISTORY, channel) ||
+			Boolean(channel.guildId && Guilds.getGuild(channel.guildId)?.messageHistoryCutoff));
 }
 
 function isHistoryFilterRow(option: AutocompleteOption): option is HistoryFilterRow {

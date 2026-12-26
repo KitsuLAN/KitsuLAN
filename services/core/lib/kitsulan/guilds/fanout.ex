@@ -366,18 +366,47 @@ defmodule Kitsulan.Guilds.Fanout do
   # каждой сессии не копируются.
   defp deliver({kind, message, pts, people}, guild_id, user_id, _old, new)
        when kind in [:message_created, :message_updated] do
-    if Snapshot.visible?(new, user_id, message.channel_id),
-      do: {:guild_event, guild_id, {kind, Message.for_viewer(message, user_id), pts, people}}
+    if Snapshot.visible?(new, user_id, message.channel_id) do
+      first = Kitsulan.Messages.History.live_floor(new, user_id, message.channel_id)
+
+      if message.id >= first do
+        visible = Kitsulan.Messages.History.redact(message, first)
+
+        people =
+          if visible.reply_to_id != message.reply_to_id do
+            ids = Kitsulan.Messages.Store.user_ids([visible], %{})
+
+            %{
+              people
+              | replies: %{},
+                users: Enum.filter(people.users, &(&1.id in ids)),
+                members: Enum.filter(people.members, &(&1.user_id in ids))
+            }
+          else
+            people
+          end
+
+        {:guild_event, guild_id, {kind, Message.for_viewer(visible, user_id), pts, people}}
+      end
+    end
   end
 
   # Реакции и закрепы (Р75, Р294) — всем, кто видит канал, одно и то же.
   defp deliver({kind, %{channel_id: channel_id}} = e, guild_id, user_id, _old, new)
        when kind in [:reaction_updated, :reactions_cleared, :pin_updated] do
-    if Snapshot.visible?(new, user_id, channel_id), do: {:guild_event, guild_id, e}
+    if Snapshot.visible?(new, user_id, channel_id) and
+         elem(e, 1).message_id >= Kitsulan.Messages.History.live_floor(new, user_id, channel_id),
+       do: {:guild_event, guild_id, e}
   end
 
-  defp deliver({:messages_deleted, channel_id, _ids, _pts} = e, guild_id, user_id, _old, new) do
-    if Snapshot.visible?(new, user_id, channel_id), do: {:guild_event, guild_id, e}
+  defp deliver({:messages_deleted, channel_id, ids, pts}, guild_id, user_id, _old, new) do
+    if Snapshot.visible?(new, user_id, channel_id) do
+      first = Kitsulan.Messages.History.live_floor(new, user_id, channel_id)
+      visible = Enum.filter(ids, &(&1 >= first))
+
+      if visible != [],
+        do: {:guild_event, guild_id, {:messages_deleted, channel_id, visible, pts}}
+    end
   end
 
   # Готовое прочитанное (Р311 шаг 4) — каждому его; `nil` — сессия перечитает сама.

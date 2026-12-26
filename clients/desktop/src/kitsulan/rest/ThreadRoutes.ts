@@ -3,7 +3,7 @@
 // Ветка из ответа команды — сразу в память сессии: сообщения в ней найдут своё сообщество до события.
 
 import {wireMessage} from '@app/kitsulan/gateway/translate/Message';
-import {fetchTicket, readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
+import {readMultipart, ticketsFor, uploadFiles} from '@app/kitsulan/rest/AttachmentRoutes';
 import {threadChannel, threadKindOf, threadMember} from '@app/kitsulan/gateway/translate/Thread';
 import {invalidField} from '@app/kitsulan/rest/ChannelRoutes';
 import {id, snowflake} from '@app/kitsulan/rest/Convert';
@@ -70,9 +70,7 @@ async function createPost(request: BridgeRequest) {
 	const appliedTags = idsOf(request, body.applied_tags, 'applied_tags');
 	const stickerIds = idsOf(request, message.sticker_ids, 'message.sticker_ids');
 	const autoArchiveMinutes = autoArchiveOf(request, body);
-	const [attachments] = files.length
-		? await Promise.all([uploadFiles(request, channelId, files), fetchTicket(request, {channelId, guildId: forum.guildId})])
-		: [[]];
+	const attachments = files.length ? await uploadFiles(request, channelId, files) : [];
 	const response = await request.api.message.createForumPost({
 		channelId,
 		name,

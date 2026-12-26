@@ -36,10 +36,7 @@ defmodule Kitsulan.Messages.Forward do
   def prepare(user_id, ref, guild_id, channel_id) do
     with {:ok, source_guild} <- Messages.route(ref.channel_id),
          :ok <-
-           Messages.authorize(source_guild, user_id, ref.channel_id, [
-             :view_channel,
-             :read_history
-           ]),
+           Messages.History.authorize(source_guild, user_id, ref.channel_id, ref.message_id),
          {:ok, source} <- Store.fetch(ref.channel_id, ref.message_id),
          :ok <- forwardable(source),
          {:ok, forward, files} <- choose(snapshot(source, source_guild), source.attachments, ref),

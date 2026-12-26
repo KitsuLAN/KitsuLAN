@@ -2014,6 +2014,17 @@ defmodule Kitsulan.Guilds.Commands do
       when key in [:allow_emoji_cloning, :allow_sticker_cloning, :visits_enabled] ->
         {:cont, {:ok, [{key, value}] ++ changes}}
 
+      {:message_history_cutoff_ms, ms}, {:ok, changes} when is_integer(ms) and ms >= 0 ->
+        if ms <= System.system_time(:millisecond) do
+          {:cont, {:ok, [message_history_cutoff_ms: ms] ++ changes}}
+        else
+          {:halt,
+           {:error, Error.invalid("message_history_cutoff_ms", "выберите дату не в будущем")}}
+        end
+
+      {:message_history_cutoff_ms, _}, _ ->
+        {:halt, {:error, Error.invalid("message_history_cutoff_ms", "неверная дата")}}
+
       {:member_dms_disabled, disabled}, {:ok, changes} ->
         {:cont, {:ok, [member_dms_disabled: disabled] ++ changes}}
 

@@ -17,9 +17,11 @@ import {AccountScopedWork} from '@app/features/platform/state/AccountScopedWork'
 import Relationships from '@app/features/relationship/state/Relationships';
 import Dimension from '@app/features/ui/state/Dimension';
 import Users from '@app/features/user/state/Users';
+import {VisitHistory} from '@app/kitsulan/VisitHistory';
 import FrameChats from '@app/kitsulan/shell/FrameChats';
 import {FAVORITES_GUILD_ID, ME} from '@fluxer/constants/src/AppConstants';
-import {MessageStates} from '@fluxer/constants/src/ChannelConstants';
+import Permission from '@app/features/permissions/state/Permission';
+import {MessageStates, Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {type JumpType, JumpTypes} from '@fluxer/constants/src/JumpConstants';
 import {MAX_MESSAGES_PER_CHANNEL} from '@fluxer/constants/src/LimitConstants';
 import type {ChannelId} from '@fluxer/schema/src/branded/WireIds';
@@ -72,6 +74,7 @@ interface PendingJumpDispatch {
 }
 
 class Messages {
+	private readonly visitHistory = new VisitHistory();
 	private pendingJumpDispatches = new Map<string, PendingJumpDispatch>();
 	private messageRefsByAuthor = new Map<string, Map<string, Set<string>>>();
 	private indexedAuthorsByChannel = new Map<string, Map<string, string>>();
@@ -91,6 +94,7 @@ class Messages {
 	constructor() {
 		makeAutoObservable<
 			this,
+			| 'visitHistory'
 			| 'messageRefsByAuthor'
 			| 'indexedAuthorsByChannel'
 			| 'seededAnchors'
@@ -104,6 +108,7 @@ class Messages {
 		>(
 			this,
 			{
+				visitHistory: false,
 				messageRefsByAuthor: false,
 				indexedAuthorsByChannel: false,
 				seededAnchors: false,
@@ -131,10 +136,22 @@ class Messages {
 		const committed = ChannelMessages.commit(messages) ?? messages;
 		this.pruneStaleIndexedChannels();
 		this.indexChannelMessages(committed);
+		const {channelId} = committed;
+		const guildId = Channels.getChannel(channelId)?.guildId;
+		if (guildId && Guilds.getGuild(guildId)?.visiting) {
+			this.visitHistory.schedule(committed, (ids) => {
+				if (ChannelMessages.get(channelId) === committed && Guilds.getGuild(guildId)?.visiting) {
+					this.handleMessageDeleteBulk({channelId, ids});
+				}
+			});
+		} else {
+			this.visitHistory.cancel(channelId);
+		}
 		return committed;
 	}
 
 	private clearMessages(channelId: string): void {
+		this.visitHistory.cancel(channelId);
 		ChannelMessages.clear(channelId);
 		this.seededAnchors.delete(channelId);
 		this.bootRequests.delete(channelId);
@@ -545,6 +562,7 @@ class Messages {
 	private pruneStaleIndexedChannels(): void {
 		for (const channelId of Array.from(this.indexedAuthorsByChannel.keys())) {
 			if (!ChannelMessages.get(channelId)) {
+				this.visitHistory.cancel(channelId);
 				this.unindexChannelMessages(channelId);
 			}
 		}
@@ -689,6 +707,7 @@ class Messages {
 		this.pendingJumpDispatches.clear();
 		this.bootRequests.clear();
 		staleWindowRefetchedAt.clear();
+		this.visitHistory.reset();
 		this.cacheGeneration += 1;
 		this.seededAnchors.clear();
 		this.heldIncoming.clear();
@@ -1244,12 +1263,19 @@ class Messages {
 	}
 
 	handleGuildThreadsPurged(guildId: string): void {
+		this.clearGuildHistory(guildId);
+	}
+
+	clearGuildHistory(guildId: string): void {
+		let changed = false;
 		ChannelMessages.forEach(({channelId}) => {
 			if (Channels.getChannel(channelId)?.guildId === guildId) {
 				this.clearMessages(channelId);
 				Dimension.forgetChannelDimensions(channelId);
+				changed = true;
 			}
 		});
+		if (changed) this.notifyChange();
 	}
 
 	handleCleanup(): boolean {
@@ -1367,6 +1393,35 @@ class Messages {
 }
 
 const messages = new Messages();
+
+// Запускаем после инициализации модулей. Для смены ролей и переопределений
+// сравниваем фактический доступ, а не идентификаторы ролей.
+queueMicrotask(() => {
+	reaction(
+		() => {
+			const windows = new Map<string, {guildId: string; cutoff: string | null}>();
+			for (const channel of Channels.channels) {
+				if (!channel.guildId) continue;
+				const guild = Guilds.getGuild(channel.guildId);
+				if (!guild || guild.visiting) continue;
+				const cutoff = Permission.can(Permissions.READ_MESSAGE_HISTORY, channel) ? null : guild.messageHistoryCutoff ?? '';
+				windows.set(channel.id, {guildId: guild.id, cutoff});
+			}
+			return windows;
+		},
+		(current, previous) => {
+			const changed = new Set<string>();
+			for (const [id, window] of current) {
+				const old = previous.get(id);
+				if (old && old.cutoff !== window.cutoff) changed.add(window.guildId);
+			}
+			for (const id of changed) {
+				messages.clearGuildHistory(id);
+				messages.handleGuildCreate({guild: {id}});
+			}
+		},
+	);
+});
 
 ResettableStates.register(messages, () => messages.handleSessionInvalidated());
 

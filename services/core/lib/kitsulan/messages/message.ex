@@ -117,6 +117,7 @@ defmodule Kitsulan.Messages.Message do
     # Кто чем отреагировал: user_id => [эмодзи] — только для тех, кому
     # сообщение уходит (`Kitsulan.Messages.Store.with_reactions/2` и
     # `with_reactors/1`); по нему `Reaction.me` глазами получателя.
+    field :visit_inserted_at_ms, :integer, virtual: true, default: 0
     field :reacted, :map, virtual: true, default: %{}
     timestamps(updated_at: false)
   end

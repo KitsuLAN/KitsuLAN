@@ -216,6 +216,8 @@ message Message {
   // Имя на момент отправки сохраняется после удаления вебхука.
   fixed64 webhook_id = 29;
   string webhook_name = 30;
+  // Только при визите. Время записи для семидневного окна, независимо от Snowflake.
+  int64 visit_inserted_at_ms = 31;
 }
 
 // Что случилось с веткой (Р360): создана — в канале ветки, участник добавлен
@@ -543,10 +545,8 @@ service MessageService {
   rpc RequestAttachmentUpload(RequestAttachmentUploadRequest) returns (RequestAttachmentUploadResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Билет на скачивание вложений канала (Р199): паспорт на весь неймспейс —
-  // сообщества или личного канала — с окном по часовой корзине и сроком сутки.
-  // Внутри часа билет один и тот же: адреса стабильны, кеш браузера попадает.
-  // Членство проверяется при выдаче.
+  // Сообщество — только один файл из доступной истории канала, до двух часов.
+  // Личный канал — весь диалог на срок до суток. Права проверяются при выдаче.
   rpc GetAttachmentTicket(GetAttachmentTicketRequest) returns (GetAttachmentTicketResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -1060,6 +1060,10 @@ message RequestAttachmentUploadResponse {
 
 message GetAttachmentTicketRequest {
   fixed64 channel_id = 1;
+  // В сообществе обязательно указать хеш конкретного файла.
+  bytes blake3 = 2;
+  // Если известен, проверяем ровно это сообщение.
+  fixed64 message_id = 3;
 }
 
 message ListSwarmPassesRequest {

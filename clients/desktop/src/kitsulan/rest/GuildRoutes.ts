@@ -187,6 +187,12 @@ function passwordError(request: BridgeRequest, error: unknown): unknown {
 }
 
 /** Уровень по умолчанию для участников без собственной настройки. */
+function historyCutoff(request: BridgeRequest, value: unknown): bigint {
+	const ms = typeof value === 'string' ? Date.parse(value) : NaN;
+	if (!Number.isFinite(ms) || ms <= 0) throw invalidField(request, 'message_history_cutoff');
+	return BigInt(ms);
+}
+
 function defaultLevel(request: BridgeRequest, value: unknown): NotificationLevel {
 	if (value === MessageNotifications.ALL_MESSAGES) return NotificationLevel.ALL;
 	if (value === MessageNotifications.ONLY_MENTIONS) return NotificationLevel.MENTIONS;
@@ -336,6 +342,7 @@ async function setRoles(request: BridgeRequest, add: boolean): Promise<undefined
 }
 
 const GUILD_FIELDS = new Set([
+	'message_history_cutoff',
 	'name',
 	'icon',
 	'banner',
@@ -431,6 +438,9 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 						defaultNotificationLevel: defaultLevel(request, body.default_message_notifications),
 					}),
 					...('features' in body && featuresOf(request, body.features)),
+					...('message_history_cutoff' in body && {
+						messageHistoryCutoffMs: body.message_history_cutoff === null ? 0n : historyCutoff(request, body.message_history_cutoff),
+					}),
 					...('system_channel_id' in body && {systemChannelId: settingChannel(request, 'system_channel_id')}),
 					...('system_channel_flags' in body && {
 						suppressJoinNotices: systemChannelFlags(request, body.system_channel_flags),

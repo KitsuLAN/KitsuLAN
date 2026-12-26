@@ -788,6 +788,7 @@ defmodule Kitsulan.Guilds.Server do
   # События — тем подписанным сессиям, кому они видны (Fanout); вступившим —
   # через их PubSub `user:<id>`, ведь их сессии ещё не подписаны.
   defp dispatch(old, new, events) do
+    {removed, events} = Enum.split_with(events, &match?({:visit_removed, _, _}, &1))
     if Enum.any?(events, &match?({:member_removed, _}, &1)), do: Kitsulan.Files.Releaser.kick()
     for {pid, message} <- Fanout.deliveries(old, new, events), do: send(pid, message)
 
@@ -800,7 +801,7 @@ defmodule Kitsulan.Guilds.Server do
       Phoenix.PubSub.broadcast(Kitsulan.PubSub, "user:#{user_id}", {:joined_guild, new.guild.id})
     end
 
-    Kitsulan.Guilds.Visit.publish(old, new, events)
+    Kitsulan.Guilds.Visit.publish(old, new, events ++ removed)
     Kitsulan.BotEvents.publish(new, events)
 
     # Версия потока аккаунта — следом за событиями изменения: от одного

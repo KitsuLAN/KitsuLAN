@@ -6,7 +6,7 @@ defmodule Kitsulan.Messages.Inbox do
 
   def save(user, channel, id) do
     with {:ok, guild} <- Messages.route(channel),
-         :ok <- Messages.authorize(guild, user, channel, [:view_channel, :read_history]) do
+         :ok <- Messages.History.authorize(guild, user, channel, id) do
       limit = Instance.settings().max_bookmarks
 
       Repo.transaction(fn ->
@@ -104,11 +104,11 @@ defmodule Kitsulan.Messages.Inbox do
     rows = page(query, before, n)
     missing = Enum.reject(rows, &Map.has_key?(channels, &1.channel_id))
     channels = Map.merge(channels, Messages.inbox_channels(user, missing))
-    visible = Enum.filter(rows, &(channels[&1.channel_id] != nil))
+    visible = Enum.filter(rows, &visible_ref?(&1, channels))
 
     if length(rows) == n and length(visible) < n do
       # Исключаем уже проверенные недоступные каналы сразу, даже при остатке в одну строку.
-      hidden = for row <- rows, is_nil(channels[row.channel_id]), uniq: true, do: row.channel_id
+      hidden = for row <- rows, not visible_ref?(row, channels), uniq: true, do: row.channel_id
       rest = from r in query, where: r.channel_id not in ^hidden
 
       {more, channels} =
@@ -134,13 +134,22 @@ defmodule Kitsulan.Messages.Inbox do
     )
   end
 
-  defp hydrate(user, refs, channels) do
-    allowed = Enum.reject(refs, &is_nil(channels[&1.channel_id]))
+  defp visible_ref?(ref, windows) do
+    case windows[ref.channel_id] do
+      nil -> false
+      {_, first} -> ref.message_id >= first
+    end
+  end
+
+  defp hydrate(user, refs, windows) do
+    channels = Map.new(windows, fn {id, window} -> {id, window && elem(window, 0)} end)
+    allowed = Enum.filter(refs, &visible_ref?(&1, windows))
     ids = Enum.map(allowed, & &1.message_id)
     channel_ids = Enum.map(allowed, & &1.channel_id)
 
     messages =
       Repo.all(from m in Message, where: m.channel_id in ^channel_ids and m.id in ^ids)
+      |> Enum.map(fn m -> Messages.History.redact(m, elem(windows[m.channel_id], 1)) end)
       |> Store.with_reactions(user)
 
     replies = Store.replies(messages)

@@ -207,6 +207,7 @@ defmodule KitsulanWeb.Rpc.GuildService do
       default_notification_level:
         r.default_notification_level &&
           (Proto.notification_level(r.default_notification_level) || :unknown),
+      message_history_cutoff_ms: r.message_history_cutoff_ms,
       visits_enabled: r.visits_enabled,
       invites_paused: r.invites_paused,
       join_from_home: r.join_from_home,

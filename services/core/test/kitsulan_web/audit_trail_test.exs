@@ -25,7 +25,8 @@ defmodule KitsulanWeb.AuditTrailTest do
       :people,
       :releases_channel,
       :require_channel,
-      :searchable_channels
+      :searchable_channels,
+      :searchable_windows
     ],
     Kitsulan.Threads.Commands => [
       :at,
@@ -34,6 +35,7 @@ defmodule KitsulanWeb.AuditTrailTest do
       :prune,
       :retyped,
       :searchable,
+      :searchable_parents,
       :sent,
       :wake,
       :writable

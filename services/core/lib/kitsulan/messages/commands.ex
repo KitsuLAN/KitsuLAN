@@ -34,6 +34,7 @@ defmodule Kitsulan.Messages.Commands do
 
     with :ok <- chat_channel(state, actor, channel_id),
          :ok <- require_channel(state, actor, channel_id, needed),
+         :ok <- check_reply(state, actor, channel_id, attrs[:reply_to_id]),
          :ok <- Verification.check(state, actor),
          {:ok, content} <- Store.check_content(attrs.content, actor, payload?(attrs)) do
       # Повтор отправки ловит таблица мутаций (Р89) или Idempotency-Key у HTTP;
@@ -152,6 +153,11 @@ defmodule Kitsulan.Messages.Commands do
 
   def edit(%State{} = state, actor, channel_id, message_id, content, issued_at_ms) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         :ok <-
+           Kitsulan.Messages.History.check(
+             Kitsulan.Messages.History.live_floor(state, actor, channel_id),
+             message_id
+           ),
          :ok <- communicates(state, actor),
          :ok <- ThreadCommands.writable(state, actor, channel_id),
          {:ok, message} <- Store.fetch(channel_id, message_id),
@@ -200,7 +206,8 @@ defmodule Kitsulan.Messages.Commands do
     if message.published_at, do: Delivery.kick()
 
     {:ok, %{message: updated, pts: pts, applied: true, replies: people.replies}, state,
-     [{:message_updated, updated, pts, people}]}
+     [{:message_updated, updated, pts, people}] ++
+       if(updated.content == "", do: visit_removals(state, channel_id, [message]), else: [])}
   end
 
   @doc """
@@ -217,7 +224,12 @@ defmodule Kitsulan.Messages.Commands do
           where: m.inserted_at >= ^since and m.kind != ^:release,
           order_by: m.id,
           limit: ^Store.max_delete(),
-          select: {m.id, m.published_at}
+          select: %{
+            id: m.id,
+            published_at: m.published_at,
+            inserted_at: m.inserted_at,
+            has_text: m.content != ""
+          }
       )
 
     case found do
@@ -225,10 +237,10 @@ defmodule Kitsulan.Messages.Commands do
         {:ok, 0, state, []}
 
       found ->
-        ids = Enum.map(found, &elem(&1, 0))
+        ids = Enum.map(found, & &1.id)
         pts = Store.delete!(channel_id, ids)
-        if Enum.any?(found, &elem(&1, 1)), do: Delivery.kick()
-        {:ok, length(ids), state, [{:messages_deleted, channel_id, ids, pts}]}
+        if Enum.any?(found, & &1.published_at), do: Delivery.kick()
+        {:ok, length(ids), state, deleted_events(state, channel_id, found, pts)}
     end
   end
 
@@ -249,7 +261,7 @@ defmodule Kitsulan.Messages.Commands do
       [message] ->
         pts = Store.delete!(channel_id, [message.id])
         if message.published_at, do: Delivery.kick()
-        {:ok, 1, state, [{:messages_deleted, channel_id, [message.id], pts}]}
+        {:ok, 1, state, deleted_events(state, channel_id, [message], pts)}
     end
   end
 
@@ -275,6 +287,27 @@ defmodule Kitsulan.Messages.Commands do
     end
   end
 
+  # После удаления в базе нет ни исходного времени, ни признака текста.
+  # Обычный список ID получают участники. Для гостей сохраняем только
+  # метаданные текстовых строк до удаления, без содержимого.
+  defp deleted_events(state, channel, found, pts) do
+    [
+      {:messages_deleted, channel, Enum.map(found, & &1.id), pts}
+      | visit_removals(state, channel, found)
+    ]
+  end
+
+  defp visit_removals(%{guild: %{visits_enabled: true}}, channel, found) do
+    rows =
+      for m <- found,
+          Map.get(m, :has_text, Map.get(m, :content, "") != ""),
+          do: {m.id, m.inserted_at}
+
+    if rows == [], do: [], else: [{:visit_removed, channel, rows}]
+  end
+
+  defp visit_removals(_, _, _), do: []
+
   defp remove_batch(state, channel_id, found, next) do
     ids = Enum.map(found, & &1.id)
 
@@ -284,7 +317,7 @@ defmodule Kitsulan.Messages.Commands do
       else
         pts = Store.delete!(channel_id, ids)
         if Enum.any?(found, & &1.published_at), do: Delivery.kick()
-        [{:messages_deleted, channel_id, ids, pts}]
+        deleted_events(state, channel_id, found, pts)
       end
 
     {:ok, %{deleted_count: length(ids), next_before_id: next}, state, events}
@@ -330,7 +363,7 @@ defmodule Kitsulan.Messages.Commands do
           pts = Store.delete!(channel_id, ids)
           if Enum.any?(found, & &1.published_at), do: Delivery.kick()
 
-          {:ok, pts, state, [{:messages_deleted, channel_id, ids, pts}]}
+          {:ok, pts, state, deleted_events(state, channel_id, found, pts)}
       end
     end
   end
@@ -400,6 +433,11 @@ defmodule Kitsulan.Messages.Commands do
   @doc "Убрать или вернуть превью (Р226): автору и с правом manage_messages."
   def suppress_embeds(%State{} = state, actor, channel_id, message_id, suppressed) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         :ok <-
+           Kitsulan.Messages.History.check(
+             Kitsulan.Messages.History.live_floor(state, actor, channel_id),
+             message_id
+           ),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <- author_or_manager(state, actor, message, "превью чужого — право manage_messages") do
       case Embeds.suppress(message, suppressed) do
@@ -412,6 +450,11 @@ defmodule Kitsulan.Messages.Commands do
   @doc "Спойлер и описание вложения после отправки (Р290): автору и с правом manage_messages."
   def edit_attachment(%State{} = state, actor, channel_id, message_id, index, blake3, changes) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         :ok <-
+           Kitsulan.Messages.History.check(
+             Kitsulan.Messages.History.live_floor(state, actor, channel_id),
+             message_id
+           ),
          :ok <- communicates(state, actor),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <-
@@ -427,6 +470,11 @@ defmodule Kitsulan.Messages.Commands do
   @doc "Убрать вложение (Р352): только автору; без вложения сообщение пусто — удаляется целиком."
   def delete_attachment(%State{} = state, actor, channel_id, message_id, index, blake3) do
     with :ok <- require_channel(state, actor, channel_id, [:view_channel]),
+         :ok <-
+           Kitsulan.Messages.History.check(
+             Kitsulan.Messages.History.live_floor(state, actor, channel_id),
+             message_id
+           ),
          :ok <- communicates(state, actor),
          {:ok, message} <- Store.fetch(channel_id, message_id),
          :ok <- not_release(message, "версия релиза не правится"),
@@ -442,9 +490,9 @@ defmodule Kitsulan.Messages.Commands do
             {:ok, result, state, events} = updated(state, {:changed, message, pts})
             {:ok, Map.put(result, :deleted, false), state, events}
 
-          {:deleted, id, pts} ->
+          {:deleted, _id, pts} ->
             {:ok, %{message: nil, pts: pts, deleted: true}, state,
-             [{:messages_deleted, channel_id, [id], pts}]}
+             deleted_events(state, channel_id, [message], pts)}
 
           {:error, _error} = error ->
             error
@@ -586,16 +634,26 @@ defmodule Kitsulan.Messages.Commands do
   Каналы сообщества, где человек ищет (`Kitsulan.Messages.Search`): с сообщениями, читаемые
   (`view_channel` и `read_history`); каналы 18+ (и всё сообщество 18+, Р364) — только при `nsfw`.
   """
-  def searchable_channels(%State{} = state, actor, nsfw) do
-    ids =
+  def searchable_channels(state, actor, nsfw),
+    do: Map.keys(searchable_windows(state, actor, nsfw))
+
+  def searchable_windows(%State{} = state, actor, nsfw) do
+    windows =
       for {id, channel} <- state.channels,
           Kitsulan.Guilds.Channel.messages?(channel.kind),
           nsfw or not Kitsulan.Guilds.Mature.adult?(state.guild, channel),
-          require_channel(state, actor, id, [:view_channel, :read_history]) == :ok,
-          do: id
+          {:ok, first} <- [Kitsulan.Messages.History.in_channel(state, actor, id)],
+          into: %{},
+          do: {id, first}
 
     # И ветки этих каналов (Р360), как у Fluxer: публичные, свои приватные, модератору — все.
-    ids ++ ThreadCommands.searchable(state, actor, ids)
+    Enum.reduce(
+      ThreadCommands.searchable_parents(state, actor, Map.keys(windows)),
+      windows,
+      fn {id, parent}, acc ->
+        Map.put(acc, id, Map.fetch!(windows, parent))
+      end
+    )
   end
 
   # --- Релизы (Р307) ---
@@ -813,6 +871,15 @@ defmodule Kitsulan.Messages.Commands do
   end
 
   # Со вложениями (Ш6а), стикерами (Р292) и у пересылки (Р351) текст не обязателен.
+  defp check_reply(_, _, _, id) when id in [nil, 0], do: :ok
+
+  defp check_reply(state, actor, channel, id) do
+    Kitsulan.Messages.History.check(
+      Kitsulan.Messages.History.live_floor(state, actor, channel),
+      id
+    )
+  end
+
   defp payload?(attrs),
     do:
       Map.get(attrs, :attachments, []) != [] or Map.get(attrs, :stickers, []) != [] or

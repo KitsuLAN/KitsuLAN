@@ -31,7 +31,10 @@ defmodule KitsulanWeb.BlocksTest do
 
     assert seq > 0 and {e.user_id, e.blocked} == {ctx.user_id, true}
 
-    # Заблокированному — ничего.
+    # Обезличенный сброс кеша профилей не выдаёт пользователя и вид изменения.
+    assert {fox, %GW.ServerFrame{kind: {:event, %{kind: {:profile_invalidated, %{user_id: 0}}}}}} =
+             next_event(fox)
+
     assert {_fox, :timeout} = next_event(fox, 300)
 
     {_phone, ready, _} = sync(port, ctx.owner)

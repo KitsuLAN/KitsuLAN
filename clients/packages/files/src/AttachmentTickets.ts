@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Билеты на скачивание вложений сессии (Р199): паспорт на весь неймспейс, окно — час, срок — сутки;
-// в адресах — ключ узла, обменянный на него (Р366). Хранятся по неймспейсам: один билет открывает все
-// файлы сообщества.
+// Для сообщества билет ограничен файлом, для ЛС — диалогом.
 
 import {attachmentNamespace, kitsunebiFileUrl, namespaceBlobUrl} from './KitsunebiUrl';
 
@@ -13,11 +11,14 @@ export interface AttachmentTicket {
 	readonly expiresAtMs: number;
 }
 
-/** Билет канала у ядра (`GetAttachmentTicket`), паспорт обменян на ключ; отказ ядра — исключение. */
-export type TicketSource = (guildId: bigint, channelId: bigint) => Promise<AttachmentTicket>;
+function ticketKey(guildId: bigint, channelId: bigint, hex: string): string {
+	return guildId === 0n ? attachmentNamespace(guildId, channelId) : `${guildId}:${channelId}:${hex}`;
+}
+
+export type TicketSource = (guildId: bigint, channelId: bigint, hex: string, messageId: bigint) => Promise<AttachmentTicket>;
 
 export class AttachmentTickets {
-	private readonly byNamespace = new Map<string, AttachmentTicket>();
+	private readonly byFile = new Map<string, AttachmentTicket>();
 	private readonly inFlight = new Map<string, Promise<AttachmentTicket | null>>();
 
 	/**
@@ -37,43 +38,50 @@ export class AttachmentTickets {
 	}
 
 	/** Билет, который не пора менять; иначе undefined — взять новый у ядра. */
-	current(guildId: bigint, channelId: bigint, nowMs: number): AttachmentTicket | undefined {
-		const ticket = this.byNamespace.get(attachmentNamespace(guildId, channelId));
+	current(guildId: bigint, channelId: bigint, nowMs: number, hex = ''): AttachmentTicket | undefined {
+		const ticket = this.byFile.get(ticketKey(guildId, channelId, hex));
 		return ticket !== undefined && ticket.expiresAtMs - this.renewMarginMs > nowMs ? ticket : undefined;
 	}
 
 	/** Пора ли спросить ядро: узел есть, а годного билета нет. */
-	missing(guildId: bigint, channelId: bigint): boolean {
-		return this.node() !== null && this.current(guildId, channelId, this.now()) === undefined;
+	missing(guildId: bigint, channelId: bigint, hex: string): boolean {
+		return this.node() !== null && this.current(guildId, channelId, this.now(), hex) === undefined;
 	}
 
 	/**
-	 * Билет канала: годный — сразу, иначе у ядра; запрос на неймспейс один, сколько бы его ни ждали.
+	 * Билет канала: годный — сразу, иначе у ядра; запрос на файл один, сколько бы его ни ждали.
 	 * Ядро отказало (человек больше не видит канал) или сети нет — null.
 	 */
-	ensure(guildId: bigint, channelId: bigint): Promise<AttachmentTicket | null> {
-		const known = this.current(guildId, channelId, this.now());
+	ensure(guildId: bigint, channelId: bigint, hex: string, messageId = 0n): Promise<AttachmentTicket | null> {
+		const known = this.current(guildId, channelId, this.now(), hex);
 		if (known !== undefined) return Promise.resolve(known);
-		const namespace = attachmentNamespace(guildId, channelId);
-		const pending = this.inFlight.get(namespace);
+		const key = ticketKey(guildId, channelId, hex);
+		const pending = this.inFlight.get(key);
 		if (pending !== undefined) return pending;
-		const request = this.source(guildId, channelId).then(
+		const request = this.source(guildId, channelId, hex, messageId).then(
 			(ticket) => {
-				this.observe(guildId, channelId, ticket);
+				this.observe(guildId, channelId, ticket, hex);
 				return ticket;
 			},
 			() => null,
 		);
-		const settled = request.finally(() => this.inFlight.delete(namespace));
-		this.inFlight.set(namespace, settled);
+		const settled = request.finally(() => this.inFlight.delete(key));
+		this.inFlight.set(key, settled);
 		return settled;
 	}
 
 	/** Билет из ответа ядра; остаётся тот, что живёт дольше. */
-	observe(guildId: bigint, channelId: bigint, ticket: AttachmentTicket): void {
-		const namespace = attachmentNamespace(guildId, channelId);
-		const known = this.byNamespace.get(namespace);
-		if (known === undefined || ticket.expiresAtMs >= known.expiresAtMs) this.byNamespace.set(namespace, ticket);
+	observe(guildId: bigint, channelId: bigint, ticket: AttachmentTicket, hex = ''): void {
+		const key = ticketKey(guildId, channelId, hex);
+		const known = this.byFile.get(key);
+		if (known !== undefined && ticket.expiresAtMs < known.expiresAtMs) return;
+		this.byFile.delete(key);
+		this.byFile.set(key, ticket);
+		// Ограничиваем число сохранённых ключей при долгой прокрутке.
+		if (this.byFile.size > 2048) {
+			const oldest = this.byFile.keys().next();
+			if (!oldest.done) this.byFile.delete(oldest.value);
+		}
 	}
 
 	/**
@@ -81,7 +89,7 @@ export class AttachmentTickets {
 	 * сочтёт его истёкшим и продлит.
 	 */
 	fileUrl(guildId: bigint, channelId: bigint, hex: string, nowMs: number): string | null {
-		const ticket = this.byNamespace.get(attachmentNamespace(guildId, channelId));
+		const ticket = this.byFile.get(ticketKey(guildId, channelId, hex));
 		if (ticket !== undefined && ticket.expiresAtMs > nowMs) {
 			return kitsunebiFileUrl(ticket.blobUrl, hex, channelId, ticket.pass);
 		}

@@ -252,6 +252,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       owner_id: guild.owner_id,
       default_notification_level:
         Map.fetch!(@notification_levels, guild.default_notification_level),
+      message_history_cutoff_ms: guild.message_history_cutoff_ms,
       visits_enabled: guild.visits_enabled,
       invites_paused: guild.invites_paused,
       join_from_home: guild.join_from_home,
@@ -571,6 +572,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       message_id: message.id,
       guild_id: guild_id,
       channel_id: message.channel_id,
+      visit_inserted_at_ms: Map.get(message, :visit_inserted_at_ms, 0),
       author_id: message.author_id || 0,
       content: message.content,
       edited_at_ms: to_ms(message.edited_at),

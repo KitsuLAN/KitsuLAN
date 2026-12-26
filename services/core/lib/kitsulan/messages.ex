@@ -13,6 +13,7 @@ defmodule Kitsulan.Messages do
   import Ecto.Query
 
   alias Kitsulan.{Error, Repo}
+  alias Kitsulan.Messages.History
   alias Kitsulan.Direct.Commands, as: DirectCommands
   alias Kitsulan.Direct.Server, as: DirectServer
   alias Kitsulan.Guilds.{Server, State}
@@ -339,7 +340,7 @@ defmodule Kitsulan.Messages do
   def reaction_users(guild_id, viewer, channel_id, message_id, emoji, after_id, limit) do
     limit = clamp(limit, @reaction_users_default, @reaction_users_max)
 
-    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]),
+    with :ok <- History.authorize(guild_id, viewer, channel_id, message_id),
          do: Store.reaction_users(channel_id, message_id, emoji, after_id, limit)
   end
 
@@ -367,8 +368,8 @@ defmodule Kitsulan.Messages do
 
   @doc "Закреплённые канала — тем, кто читает канал; сначала закреплённые последними."
   def pinned(guild_id, viewer, channel_id) do
-    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
-      {:ok, batch(guild_id, channel_id, Store.pinned(channel_id), viewer)}
+    with {:ok, floor} <- History.floor(guild_id, viewer, channel_id) do
+      {:ok, batch(guild_id, channel_id, Store.pinned(channel_id, floor), viewer, floor)}
     end
   end
 
@@ -379,17 +380,28 @@ defmodule Kitsulan.Messages do
       {rows, older, newer} =
         page(visit_query(channel_id), anchor, clamp(limit, @history_default, @history_max))
 
-      {:ok, %{messages: rows, users: visit_authors(rows), has_older: older, has_newer: newer}}
+      {:ok,
+       %{
+         messages: Enum.map(rows, &visit_timestamp/1),
+         users: visit_authors(rows),
+         has_older: older,
+         has_newer: newer
+       }}
     end
   end
 
+  defp visit_since, do: DateTime.add(DateTime.utc_now(), -7, :day)
+
   defp visit_query(channel) do
-    since = DateTime.add(DateTime.utc_now(), -7, :day)
+    since = visit_since()
 
     from m in Message,
       where: m.channel_id == ^channel and m.inserted_at >= ^since and m.content != "",
       select: struct(m, [:channel_id, :id, :author_id, :content, :edited_at, :inserted_at])
   end
+
+  defp visit_timestamp(m),
+    do: %{m | visit_inserted_at_ms: DateTime.to_unix(m.inserted_at, :millisecond)}
 
   defp visit_authors(rows),
     do: rows |> Enum.map(& &1.author_id) |> Enum.reject(&is_nil/1) |> Enum.uniq() |> Store.users()
@@ -398,13 +410,18 @@ defmodule Kitsulan.Messages do
     with {:ok, :read} <- Kitsulan.Guilds.Visit.access(guild, user, channel) do
       case kind do
         :messages_deleted ->
-          floor = Kitsulan.Snowflake.compose(System.system_time(:millisecond) - 604_800_000, 0, 0)
-          {:messages_deleted, channel, Enum.filter(id, &(&1 >= floor)), 0}
+          since = visit_since()
+          ids = for {mid, at} <- id, DateTime.compare(at, since) != :lt, do: mid
+          if ids != [], do: {:messages_deleted, channel, ids, 0}
 
         _ ->
           case Repo.one(from m in visit_query(channel), where: m.id == ^id) do
-            nil -> if kind == :message_updated, do: {:messages_deleted, channel, [id], 0}
-            m -> {kind, m, 0, %{members: [], users: visit_authors([m]), replies: %{}}}
+            nil ->
+              nil
+
+            m ->
+              {kind, visit_timestamp(m), 0,
+               %{members: [], users: visit_authors([m]), replies: %{}}}
           end
       end
     else
@@ -421,13 +438,13 @@ defmodule Kitsulan.Messages do
   def history(guild_id, viewer, channel_id, anchor, limit) do
     limit = clamp(limit, @history_default, @history_max)
 
-    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
-      base = from m in Message, where: m.channel_id == ^channel_id
+    with {:ok, floor} <- History.floor(guild_id, viewer, channel_id) do
+      base = from m in Message, where: m.channel_id == ^channel_id and m.id >= ^floor
       {messages, has_older, has_newer} = page(base, anchor, limit)
       starter = if has_older, do: nil, else: thread_starter(guild_id, viewer, channel_id)
 
       # Исходное сообщение ветки (Р360) — со своими людьми, отдельно от страницы.
-      result = batch(guild_id, channel_id, List.wrap(starter) ++ messages, viewer)
+      result = batch(guild_id, channel_id, List.wrap(starter) ++ messages, viewer, floor)
 
       {:ok,
        Map.merge(result, %{
@@ -450,7 +467,7 @@ defmodule Kitsulan.Messages do
   def thread_starter(guild_id, viewer, channel_id) do
     with %{from_message: true, parent_id: parent_id} <-
            Repo.get(Kitsulan.Threads.Thread, channel_id),
-         {:ok, _member} <- access(guild_id, viewer, parent_id, [:view_channel, :read_history]),
+         :ok <- History.authorize(guild_id, viewer, parent_id, channel_id),
          {:ok, message} <- Store.fetch(parent_id, channel_id) do
       message
     else
@@ -474,8 +491,8 @@ defmodule Kitsulan.Messages do
       pages =
         pages(
           for {channel_id, anchor, limit} <- requests,
-              Map.get(allowed, channel_id) == :ok,
-              do: {channel_id, anchor, clamp(limit, @history_default, @history_max)}
+              {:ok, floor} <- [Map.get(allowed, channel_id)],
+              do: {channel_id, anchor, clamp(limit, @history_default, @history_max), floor}
         )
 
       messages =
@@ -490,7 +507,7 @@ defmodule Kitsulan.Messages do
       {:ok,
        Enum.map(requests, fn {channel_id, _anchor, _limit} ->
          with {:ok, guild_id} <- routes[channel_id],
-              :ok <- allowed[channel_id] do
+              {:ok, floor} <- allowed[channel_id] do
            {_messages, has_older, has_newer} = pages[channel_id]
            page_messages = Map.get(by_channel, channel_id, [])
            page_replies = Map.take(replies, Enum.map(page_messages, & &1.reply_to_id))
@@ -505,7 +522,7 @@ defmodule Kitsulan.Messages do
                replies: page_replies,
                users: users |> Map.take(user_ids) |> Map.values(),
                members: members |> Map.get(guild_id, %{}) |> Map.take(user_ids) |> Map.values(),
-               state: states[channel_id] || empty_state(channel_id)
+               state: visible_state(states[channel_id] || empty_state(channel_id), floor)
              }}}
          end
        end)}
@@ -524,7 +541,7 @@ defmodule Kitsulan.Messages do
       {0, channel_ids} ->
         for channel_id <- channel_ids do
           case access(0, viewer, channel_id, []) do
-            {:ok, _} -> {channel_id, :ok}
+            {:ok, _} -> {channel_id, {:ok, 0}}
             {:error, _} = error -> {channel_id, error}
           end
         end
@@ -550,23 +567,27 @@ defmodule Kitsulan.Messages do
 
   defp pages(wanted) do
     bounds =
-      Enum.map(wanted, fn {channel_id, anchor, limit} -> {channel_id, sides(anchor, limit)} end)
+      Enum.map(wanted, fn {channel_id, anchor, limit, floor} ->
+        {channel_id, sides(anchor, limit), floor}
+      end)
 
     %{columns: [_side | columns], rows: rows} =
       Repo.query!(
         """
-        SELECT r.* FROM unnest($1::bigint[], $2::bigint[], $3::int[], $4::bigint[], $5::int[])
-          AS c(id, older_than, older_limit, newer_than, newer_limit)
+        SELECT r.* FROM unnest($1::bigint[], $2::bigint[], $3::int[], $4::bigint[], $5::int[], $6::bigint[])
+          AS c(id, older_than, older_limit, newer_than, newer_limit, first_id)
         CROSS JOIN LATERAL (
           (SELECT 0 AS side, o.* FROM message_views o
-           WHERE o.channel_id = c.id AND o.id < c.older_than ORDER BY o.id DESC LIMIT c.older_limit)
+           WHERE o.channel_id = c.id AND o.id >= c.first_id AND o.id < c.older_than ORDER BY o.id DESC LIMIT c.older_limit)
           UNION ALL
           (SELECT 1 AS side, n.* FROM message_views n
-           WHERE n.channel_id = c.id AND n.id > c.newer_than ORDER BY n.id ASC LIMIT c.newer_limit)
+           WHERE n.channel_id = c.id AND n.id >= c.first_id AND n.id > c.newer_than ORDER BY n.id ASC LIMIT c.newer_limit)
         ) r
         """,
         bounds
-        |> Enum.map(fn {channel_id, {ot, ol, nt, nl}} -> [channel_id, ot, ol, nt, nl] end)
+        |> Enum.map(fn {channel_id, {ot, ol, nt, nl}, floor} ->
+          [channel_id, ot, ol, nt, nl, floor]
+        end)
         |> Enum.zip_with(& &1)
       )
 
@@ -584,10 +605,11 @@ defmodule Kitsulan.Messages do
         {{_, 1} = key, newer} -> {key, Enum.sort_by(newer, & &1.id, :asc)}
       end)
 
-    Map.new(wanted, fn {channel_id, anchor, limit} ->
+    Map.new(wanted, fn {channel_id, anchor, limit, floor} ->
       older = Map.get(sides, {channel_id, 0}, [])
       newer = Map.get(sides, {channel_id, 1}, [])
-      {channel_id, window(anchor, limit, older, newer)}
+      {items, before?, after?} = window(anchor, limit, older, newer)
+      {channel_id, {Enum.map(items, &History.redact(&1, floor)), before?, after?}}
     end)
   end
 
@@ -627,8 +649,8 @@ defmodule Kitsulan.Messages do
     |> Map.new(fn channel ->
       guild =
         with {:ok, id} <- route(channel),
-             :ok <- authorize(id, viewer, channel, [:view_channel, :read_history]) do
-          id
+             {:ok, first} <- History.floor(id, viewer, channel) do
+          {id, first}
         else
           _ -> nil
         end
@@ -649,7 +671,7 @@ defmodule Kitsulan.Messages do
   defp members(routes, allowed, user_ids) do
     for {channel_id, {:ok, guild_id}} <- routes,
         guild_id != 0,
-        allowed[channel_id] == :ok,
+        match?({:ok, _}, allowed[channel_id]),
         uniq: true do
       guild_id
     end
@@ -744,7 +766,7 @@ defmodule Kitsulan.Messages do
     limit = clamp(limit, @changes_default, @changes_max)
     max_lag = clamp(max_lag, @lag_default, @lag_max)
 
-    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
+    with {:ok, floor} <- History.floor(guild_id, viewer, channel_id) do
       state = channel_state(channel_id)
 
       cond do
@@ -753,16 +775,20 @@ defmodule Kitsulan.Messages do
            {:changes,
             Map.merge(
               %{changes: [], pts: state.pts, has_more: false},
-              batch(guild_id, channel_id, [], viewer)
+              batch(guild_id, channel_id, [], viewer, floor)
             )}}
 
         # Журнал помнит изменения после горизонта; раньше — уже нет (Р38).
         # Отстал больше предела — последние сообщения быстрее догонки (Р105).
         since_pts < state.horizon_pts or state.pts - since_pts > max_lag ->
           {messages, _older, _newer} =
-            page(from(m in Message, where: m.channel_id == ^channel_id), nil, @too_long_messages)
+            page(
+              from(m in Message, where: m.channel_id == ^channel_id and m.id >= ^floor),
+              nil,
+              @too_long_messages
+            )
 
-          {:ok, {:too_long, batch(guild_id, channel_id, messages, viewer)}}
+          {:ok, {:too_long, batch(guild_id, channel_id, messages, viewer, floor)}}
 
         true ->
           rows =
@@ -791,10 +817,12 @@ defmodule Kitsulan.Messages do
           messages =
             Repo.all(
               from m in Message,
-                where: m.channel_id == ^channel_id and m.id in ^Map.keys(first_upsert)
+                where:
+                  m.channel_id == ^channel_id and m.id >= ^floor and
+                    m.id in ^Map.keys(first_upsert)
             )
 
-          batch = batch(guild_id, channel_id, messages, viewer)
+          batch = batch(guild_id, channel_id, messages, viewer, floor)
           by_id = Map.new(batch.messages, &{&1.id, &1})
 
           # Изменение, чьё сообщение позже удалено, догонке не нужно:
@@ -809,7 +837,10 @@ defmodule Kitsulan.Messages do
                   else: []
 
               %Change{op: :delete, pts: pts, message_ids: ids} ->
-                [{pts, {:deleted, ids}}]
+                case Enum.filter(ids, &(&1 >= floor)) do
+                  [] -> []
+                  visible -> [{pts, {:deleted, visible}}]
+                end
             end)
 
           {:ok,
@@ -850,7 +881,7 @@ defmodule Kitsulan.Messages do
 
   @doc "Прежние версии сообщения (Р42) — от старых к новым, без текущего текста."
   def revisions(guild_id, viewer, channel_id, message_id) do
-    with {:ok, _member} <- access(guild_id, viewer, channel_id, [:view_channel, :read_history]) do
+    with :ok <- History.authorize(guild_id, viewer, channel_id, message_id) do
       if Repo.exists?(
            from m in Message, where: m.id == ^message_id and m.channel_id == ^channel_id
          ) do
@@ -943,7 +974,7 @@ defmodule Kitsulan.Messages do
             _ -> id
           end
 
-        {id, Commands.require_channel(state, viewer, target, [:view_channel, :read_history])}
+        {id, History.in_channel(state, viewer, target)}
       end)
 
     {:ok, checks, state, []}
@@ -957,8 +988,8 @@ defmodule Kitsulan.Messages do
 
   # Пачка сообщений вместе с людьми (Р20), ответами и состоянием канала —
   # глазами читателя: его реакции отмечены.
-  defp batch(guild_id, channel_id, messages, viewer) do
-    messages = Store.with_reactions(messages, viewer)
+  defp batch(guild_id, channel_id, messages, viewer, floor) do
+    messages = messages |> Enum.map(&History.redact(&1, floor)) |> Store.with_reactions(viewer)
 
     people =
       if guild_id == 0 do
@@ -975,9 +1006,14 @@ defmodule Kitsulan.Messages do
       replies: people.replies,
       users: people.users,
       members: people.members,
-      state: channel_state(channel_id)
+      state: visible_state(channel_state(channel_id), floor)
     }
   end
+
+  defp visible_state(%{last_message_id: id} = state, floor) when id < floor,
+    do: %{state | last_message_id: 0}
+
+  defp visible_state(state, _), do: state
 
   defp channel_state(channel_id) do
     Repo.get(ChannelState, channel_id) ||

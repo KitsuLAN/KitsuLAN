@@ -332,6 +332,7 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :explicit_content_filter, 37, type: :uint32, json_name: "explicitContentFilter"
   field :visits_enabled, 38, type: :bool, json_name: "visitsEnabled"
   field :visiting, 39, type: :bool
+  field :message_history_cutoff_ms, 40, type: :int64, json_name: "messageHistoryCutoffMs"
 end
 
 defmodule Kitsulan.Guild.V1.ForumEmoji do
@@ -1004,6 +1005,11 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     json_name: "allowStickerCloning"
 
   field :visits_enabled, 26, proto3_optional: true, type: :bool, json_name: "visitsEnabled"
+
+  field :message_history_cutoff_ms, 27,
+    proto3_optional: true,
+    type: :int64,
+    json_name: "messageHistoryCutoffMs"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do

@@ -200,6 +200,8 @@ message Guild {
   bool visits_enabled = 38;
   // Только в снимке визита, без участия.
   bool visiting = 39;
+  // Нижняя граница истории для участников без READ_HISTORY. Unix мс, 0 — нет доступа.
+  int64 message_history_cutoff_ms = 40;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -1098,6 +1100,8 @@ message UpdateGuildRequest {
   optional bool allow_emoji_cloning = 24;
   optional bool allow_sticker_cloning = 25;
   optional bool visits_enabled = 26;
+  // Пропуск сохраняет настройку, 0 отключает частичный доступ.
+  optional int64 message_history_cutoff_ms = 27;
 }
 
 message UpdateGuildResponse {

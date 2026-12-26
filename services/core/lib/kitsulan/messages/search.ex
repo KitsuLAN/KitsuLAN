@@ -55,10 +55,17 @@ defmodule Kitsulan.Messages.Search do
       if channels == %{} or offset >= @max_total or terms == :nothing do
         {:ok, empty()}
       else
-        query = query(Map.keys(channels), request, terms)
+        query = query(Map.keys(channels), request, terms) |> restrict_history(channels)
         total = count(query)
         messages = query |> offset(^offset) |> limit(^limit) |> Repo.all()
-        {:ok, Map.merge(people(viewer, messages, channels), total)}
+
+        messages =
+          Enum.map(messages, fn m ->
+            Messages.History.redact(m, elem(channels[m.channel_id], 1))
+          end)
+
+        guilds = Map.new(channels, fn {id, {guild, _}} -> {id, guild} end)
+        {:ok, Map.merge(people(viewer, messages, guilds), total)}
       end
     end
   end
@@ -133,7 +140,7 @@ defmodule Kitsulan.Messages.Search do
       with {:ok, guild_id} <- Messages.route(id),
            {:ok, readable} <- readable(viewer, guild_id, request.include_nsfw),
            true <- Map.has_key?(readable, id) || not_readable(id) do
-        {:cont, {:ok, Map.put(acc, id, guild_id)}}
+        {:cont, {:ok, Map.put(acc, id, readable[id])}}
       else
         {:error, _} = error -> {:halt, error}
       end
@@ -152,7 +159,7 @@ defmodule Kitsulan.Messages.Search do
 
   defp guild(viewer, guild_id, nsfw) do
     case Server.run(guild_id, {__MODULE__, :searchable_command, [viewer, nsfw]}) do
-      {:ok, ids} -> {:ok, Map.new(ids, &{&1, guild_id})}
+      {:ok, windows} -> {:ok, Map.new(windows, fn {id, first} -> {id, {guild_id, first}} end)}
       error -> error
     end
   end
@@ -160,7 +167,7 @@ defmodule Kitsulan.Messages.Search do
   @doc false
   # Команды процесса сообщества (`Kitsulan.Command`): каналы для поиска; люди пачки сообщений.
   def searchable_command(state, viewer, nsfw),
-    do: {:ok, Commands.searchable_channels(state, viewer, nsfw), state, []}
+    do: {:ok, Commands.searchable_windows(state, viewer, nsfw), state, []}
 
   def people_command(state, messages), do: {:ok, Commands.people(state, messages), state, []}
 
@@ -173,7 +180,17 @@ defmodule Kitsulan.Messages.Search do
 
   defp direct(viewer) do
     Repo.all(from p in "direct_participants", where: p.user_id == ^viewer, select: p.channel_id)
-    |> Map.new(&{&1, 0})
+    |> Map.new(&{&1, {0, 0}})
+  end
+
+  # До подсчёта и пагинации. У разных сообществ разные даты.
+  defp restrict_history(query, channels) do
+    channels
+    |> Enum.group_by(fn {_, {_, first}} -> first end, &elem(&1, 0))
+    |> Enum.reduce(query, fn
+      {0, _}, q -> q
+      {first, ids}, q -> from m in q, where: m.channel_id not in ^ids or m.id >= ^first
+    end)
   end
 
   # --- Запрос ---

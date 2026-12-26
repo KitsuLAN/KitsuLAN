@@ -30,7 +30,7 @@ import {accountSettings} from '@app/kitsulan/gateway/translate/AccountSettings';
 import {channelChanges, latestPage} from '@app/kitsulan/gateway/translate/Changes';
 import {type Dispatch, dispatch, type TranslateContext} from '@app/kitsulan/gateway/translate/Dispatch';
 import {translateEvent} from '@app/kitsulan/gateway/translate/Events';
-import {hasFiles} from '@app/kitsulan/gateway/translate/Message';
+import {hasFiles, messageFileHashes} from '@app/kitsulan/gateway/translate/Message';
 import {CallTranslator} from '@app/kitsulan/gateway/translate/Calls';
 import {refreshInstanceAfterReconnect} from '@app/kitsulan/traffic/InstanceRefresh';
 import {CallE2EE} from '@app/kitsulan/voice/e2ee/CallE2EE';
@@ -55,7 +55,7 @@ import {GatewayCloseCodes, type GatewayErrorCode, GatewayErrorCodes} from '@flux
 import {createKitsulanApi, type KitsulanApi} from '@app/kitsulan/rpc/KitsulanApi';
 import {type AttachmentTicket, AttachmentTickets} from '@kitsulan/files/src/AttachmentTickets';
 import {addressPass} from '@kitsulan/files/src/NodeKey';
-import {attachmentNamespace} from '@kitsulan/files/src/KitsunebiUrl';
+import {bytesOfHex} from '@app/kitsulan/rest/Convert';
 import type {DirectChannel} from '@kitsulan/proto/kitsulan/direct/v1/direct_pb';
 import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
 import {
@@ -226,7 +226,7 @@ export class KitsulanGatewaySocket
 	readonly attachmentTickets = new AttachmentTickets(
 		() => instanceFilesUrl(this.options.rpcBaseUrl),
 		ATTACHMENT_URL_REFRESH_MARGIN_MS,
-		async (_guildId, channelId) => ticketOf(await this.rpc().message.getAttachmentTicket({channelId})),
+		async (_guildId, channelId, hex, messageId) => ticketOf(await this.rpc().message.getAttachmentTicket({channelId, blake3: bytesOfHex(hex), messageId})),
 	);
 	private api: KitsulanApi | null = null;
 	/**
@@ -915,10 +915,12 @@ export class KitsulanGatewaySocket
 	 */
 	private handleCoreEvent(event: CoreEvent): void {
 		const decoded = decodeCoreEvent(event);
-		const missing = new Map<string, Message>();
+		const missing = new Map<string, {message: Message; hex: string}>();
 		for (const message of messagesWithAttachments(decoded)) {
-			if (this.attachmentTickets.missing(message.guildId, message.channelId)) {
-				missing.set(attachmentNamespace(message.guildId, message.channelId), message);
+			for (const hex of messageFileHashes(message)) {
+				if (this.attachmentTickets.missing(message.guildId, message.channelId, hex)) {
+					missing.set(`${message.channelId}:${hex}`, {message, hex});
+				}
 			}
 		}
 		if (this.held.length === 0 && missing.size === 0) {
@@ -929,9 +931,9 @@ export class KitsulanGatewaySocket
 		this.held.push(() => {
 			if (generation === this.coreGeneration) this.applyCoreEvent(decoded);
 		});
-		for (const message of missing.values()) {
+		for (const {message, hex} of missing.values()) {
 			this.ticketsAwaited += 1;
-			void this.attachmentTickets.ensure(message.guildId, message.channelId).finally(() => {
+			void this.attachmentTickets.ensure(message.guildId, message.channelId, hex, message.messageId).finally(() => {
 				this.ticketsAwaited -= 1;
 				if (this.ticketsAwaited === 0) this.releaseHeld();
 			});
