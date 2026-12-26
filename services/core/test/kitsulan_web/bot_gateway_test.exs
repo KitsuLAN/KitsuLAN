@@ -79,6 +79,29 @@ defmodule KitsulanWeb.BotGatewayTest do
     {ws, %{"op" => 11}} = WS.recv(frame(ws, 1, 2))
     assert {:ok, _} = action(c, :BOT_ACTION_REVOKE)
     {_, {:closed, 4004}} = WS.recv(ws)
+    {_, {:closed, 4004}} = WS.recv(frame(hello(c), 2, %{token: c.token, intents: 33281}))
+  end
+
+  test "5.2.6: после разрыва нет повтора событий, проверяются актуальные права", c do
+    allow(c)
+    ws = frame(hello(c), 2, %{token: c.token, intents: 33281})
+    {ws, %{"t" => "READY", "d" => %{"session_id" => sid}}} = WS.recv(ws)
+    {ws, %{"t" => "GUILD_CREATE", "s" => seq}} = WS.recv(ws)
+    WS.close(ws)
+    say(c.conn, c.user, c.public, "gap")
+    assert {:ok, :ok} = grant(c, false)
+
+    resume = %{token: c.token, session_id: sid, seq: seq}
+    {ws, %{"op" => 9, "d" => false}} = WS.recv(frame(hello(c), 6, resume))
+    WS.close(ws)
+    ws = enter(c)
+    say(c.conn, c.user, c.public, "denied")
+    {ws, :timeout} = WS.recv(ws, 150)
+    assert {:ok, :ok} = grant(c, true)
+    {ws, %{"op" => 11}} = WS.recv(frame(ws, 1, 2))
+    say(c.conn, c.user, c.public, "new")
+    {ws, %{"t" => "MESSAGE_CREATE", "d" => %{"content" => "new"}}} = WS.recv(ws)
+    WS.close(ws)
   end
 
   test "запрос и выдача отдельно от истории, отзыв на открытом соединении", c do

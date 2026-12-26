@@ -3,8 +3,48 @@
 Р414 реализует текстовые сообщения и чтение списка каналов. Один набор
 обработчиков доступен по двум префиксам, `/api/v1` и `/api/v10`.
 Проверены вызовы через `@discordjs/rest` 2.6.3 с переопределённым адресом.
-Р415 добавляет [Gateway](#gateway). Проверены отдельные сценарии двух
-библиотек. Команды, голос и интерактивные компоненты не поддерживаются.
+Р415 добавляет [Gateway](#gateway). Совместную работу двух библиотек проверили
+на fresh. Команды, голос и интерактивные компоненты не поддерживаются.
+
+## Границы совместимости Б4
+
+Сравнение с [исходниками Fluxer от 16 декабря](https://github.com/fluxerapp/fluxer/tree/f10acbd29c3c987278cf8de975635f8102a11add).
+Пути указаны относительно `/api/v10` или `/api/v1`. Для бота действуют
+его установка в конкретном сообществе, отсутствие бана и права канала
+для `@everyone`. OAuth2 не заменяет установку.
+
+| Сценарий в срезе Fluxer | KitsuLAN | Необходимый доступ и поведение |
+|---|---|---|
+| [Gateway](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/gateway/GatewayController.ts), информация о приложении | GET `/gateway`, `/gateway/bot`, `/oauth2/applications/@me`, `/users/@me` | Токен бота. Один шард. Карточка приложения не раскрывает владельца |
+| Список каналов и карточка канала | GET `/guilds/{id}/channels`, `/channels/{id}`, события READY и GUILD_CREATE | Только видимые текстовые и новостные каналы. При удалении установки приходит GUILD_DELETE |
+| [История сообщений](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/channel/controllers/MessageController.ts) | GET `/channels/{id}/messages` и отдельного сообщения | Право установки «Читать историю» и одноимённое право канала |
+| Отправка, изменение, удаление | POST в коллекцию, PATCH и DELETE своего сообщения | Отправка в установке и канале. Чужое сообщение при изменении даёт 404 |
+| MESSAGE_CREATE, MESSAGE_UPDATE, MESSAGE_DELETE | Только текущая сессия. Правка и удаление относятся к ранее переданным сообщениям | «Получать новые сообщения», GUILD_MESSAGES и для текста MESSAGE_CONTENT. История не требуется |
+| [Возобновление с пропущенными событиями](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_gateway/test/fluxer_gateway/gateway/scenario_resume_test.gleam) | RESUME возвращает INVALID_SESSION с `false` | Заново выполнить IDENTIFY. Пропущенные сообщения можно запросить с `after` при доступе к истории. Это не восстанавливает пропущенные события удаления |
+| [Ветки](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/channel/controllers/ThreadController.ts) | Не поддерживаются даже публичные ветки | Получение ветки и отправка в неё дают 404 |
+| Загрузка и [новый файл при правке](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/channel/services/message/MessageEditService.ts) | POST `/channels/{id}/attachments` даёт 404. Multipart и непустые вложения в сообщении дают 400 | PATCH с `upload_filename` отклоняется целиком, текст и время правки сохраняются |
+| [ЛС при общем сообществе](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/user/tests/UserChannelService.test.ts) | POST `/users/@me/channels`, чтение и запись в ЛС закрыты, 404 | В 3.1.6 действует общий запрет даже при разрешённых обычных ЛС. Отдельных настроек для ботов по сообществам пока нет |
+| [OAuth2](https://github.com/fluxerapp/fluxer/blob/f10acbd29/fluxer_api/src/api/oauth/OAuth2Controller.ts) | Код с PKCE S256, обновление и отзыв. GET `/users/@me` и `/users/@me/guilds` с Bearer | Только `identify` и `guilds` по отдельному согласию. Серверный клиент также предъявляет секрет |
+
+### Проверка на fresh 26.12.2026
+
+Ядро `94d3a712`, три узла. Временный прокси на loopback направлял Gateway
+discord.js 14.28.1 и discord.py 2.7.1 на разные узлы. Контрольные REST-запросы
+отправлялись через противоположный узел. Установками управляли через третий.
+Оба клиента одновременно отправляли и получали сообщения. Проверены правка,
+удаление, независимое отключение истории, отправки и событий. После удаления
+установки запросы к сообществу дали 403. Повторная установка возобновила
+доставку без выдачи пропущенного. После разрыва discord.py вошёл заново.
+Сообщение за время разрыва стало доступно через REST после выдачи истории.
+Отзыв токенов через IdentityService закрыл оба сокета с кодом 4004.
+Повторная идентификация дала 4004, REST вернул 401.
+
+Для двух тестовых аккаунтов согласие оформлялось через обработчики
+IdentityService. Обмен, обновление, чтение профиля и сообществ проверены
+по HTTP через разные узлы. Без согласия на список сообществ получен 403,
+без секрета серверного клиента 401, с неверным PKCE 400. Проверены отзыв
+пользователем, отзыв через HTTP и повторное использование старого refresh.
+Отзыв OAuth не остановил ботов. Приложения удалены, fresh возвращён на Alpha 3.
 
 ## Как подключить
 
@@ -203,7 +243,7 @@ dir=$(mktemp -d)
 npm install --prefix "$dir" --ignore-scripts --no-audit --no-fund discord.js@14.28.1 @discordjs/rest@2.6.3
 uv venv "$dir/.venv"
 uv pip install --python "$dir/.venv/bin/python" discord.py==2.7.1
-KL_BOT_SDK_DIR="$dir" KL_DISCORD_REST_MODULES="$dir/node_modules" mix test test/kitsulan_web/bot_gateway_test.exs test/kitsulan_web/bot_api_test.exs
+KL_BOT_SDK_DIR="$dir" KL_DISCORD_REST_MODULES="$dir/node_modules" mix test test/kitsulan_web/bot_gateway_test.exs test/kitsulan_web/bot_api_test.exs test/kitsulan_web/oauth_provider_test.exs
 ```
 
 Оба клиента подключаются к временному серверу KitsuLAN на loopback,

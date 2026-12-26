@@ -125,6 +125,59 @@ defmodule KitsulanWeb.BotAPITest do
     assert req(c, :post, c.path, %{content: " "}).status == 400
   end
 
+  test "5.2.6: вложение при правке не меняет текст даже частично", c do
+    grant(c, history: true)
+    %{"id" => id} = json_response(req(c, :post, c.path, %{content: "original"}), 200)
+    item = c.path <> "/" <> id
+    file = %{id: "0", filename: "note.txt", upload_filename: "pending/note.txt"}
+
+    assert req(c, :patch, item, %{content: "changed", attachments: [file]}).status == 400
+
+    assert %{"content" => "original", "edited_timestamp" => nil} =
+             json_response(req(c, :get, item), 200)
+  end
+
+  test "3.1.6: установка не даёт доступа к ЛС и публичным веткам", c do
+    grant(c, history: true)
+
+    {:ok, %{channel: dm}} =
+      call(
+        c.conn,
+        "kitsulan.direct.v1.DirectService",
+        "OpenDirectChannel",
+        %Kitsulan.Direct.V1.OpenDirectChannelRequest{user_id: c.user_id}, token: c.owner)
+
+    {:ok, %{thread: thread}} =
+      call(
+        c.conn,
+        "kitsulan.thread.v1.ThreadService",
+        "CreateThread",
+        %Kitsulan.Thread.V1.CreateThreadRequest{channel_id: c.public, name: "test"},
+        token: c.owner
+      )
+
+    for channel <- [dm.channel_id, thread.thread_id] do
+      path = "/api/v10/channels/#{channel}"
+      assert req(c, :get, path).status == 404
+      assert req(c, :get, path <> "/messages").status == 404
+      assert req(c, :post, path <> "/messages", %{content: "no"}).status == 404
+    end
+
+    for ids <- [[], [c.guild_id]] do
+      settings = %Kitsulan.Settings.V1.SetUserSettingsRequest{
+        restricted_guilds: %Kitsulan.Settings.V1.RestrictedGuilds{guild_ids: ids}
+      }
+
+      assert {:ok, _} =
+               call(c.conn, "kitsulan.settings.v1.SettingsService", "SetUserSettings", settings,
+                 token: c.user
+               )
+
+      assert req(c, :post, "/api/v10/users/@me/channels", %{recipient_id: to_string(c.user_id)}).status ==
+               404
+    end
+  end
+
   test "сообщение доходит до участника, изменения прав канала сразу ограничивают бота", c do
     grant(c, history: true)
     {client, _, _} = sync(c.port, c.user)
