@@ -580,7 +580,7 @@ export const GuildLayout = observer(({children}: {children: React.ReactNode}) =>
 				{guild && (
 					<RegionSlot region="sidebar">
 						<div
-							className={mobileContent ? styles.mobileNavbarHidden : styles.mobileNavbarSlot}
+							className={styles.mobileNavbarSlot}
 							data-flx="app.guild-layout.mobile-navbar"
 						>
 							{!mobileContent && showGuildPreviewNagbar && (

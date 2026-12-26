@@ -85,3 +85,75 @@
 		justify-content: center;
 	}
 }
+
+.panes {
+	position: relative;
+	display: flex;
+	flex: 1 1 0;
+	min-height: 0;
+}
+
+.list {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.list > [data-kitsulan-layout] {
+	flex: 1 1 0;
+}
+
+.mobilePager {
+	--layout-mobile-bottom-nav-reserved-height: 0px;
+	position: absolute;
+	inset: 0;
+	z-index: 101;
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scroll-snap-type: x mandatory;
+	overscroll-behavior: none;
+	scrollbar-width: none;
+}
+
+.mobilePager::-webkit-scrollbar {
+	display: none;
+}
+
+.mobilePagerIdle,
+.mobilePagerSwipeIn {
+	overflow-x: hidden;
+	pointer-events: none;
+}
+
+.mobilePager[data-locked='true'] {
+	overflow-x: hidden;
+}
+
+.mobilePagerSpacer {
+	flex: 0 0 100%;
+	pointer-events: none;
+	scroll-snap-align: start;
+}
+
+.mobilePagerSlot {
+	flex: 0 0 100%;
+	min-width: 0;
+	height: 100%;
+	scroll-snap-align: start;
+	scroll-snap-stop: always;
+	box-shadow: 0 0 1.5rem rgb(0 0 0 / 0.35);
+}
+
+.mobilePagerIdle .mobilePagerSlot {
+	visibility: hidden;
+}
+
+.mobilePagerSwipeIn .mobilePagerSlot {
+	visibility: visible;
+	will-change: transform;
+}

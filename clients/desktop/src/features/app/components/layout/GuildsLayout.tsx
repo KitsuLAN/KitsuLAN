@@ -28,6 +28,7 @@ import {
 	useFrameBatchedDMListRows,
 } from '@app/features/app/components/layout/guilds_layout/GuildListDMAnimation';
 import {GuildRailLayoutItem} from '@app/features/app/components/layout/guilds_layout/GuildRailLayoutAnimation';
+import {parseMobilePaneRoute} from '@app/features/app/components/layout/MobileChatPager';
 import {OutlineFrame} from '@app/features/app/components/layout/OutlineFrame';
 import type {ScrollIndicatorSeverity} from '@app/features/app/components/layout/ScrollIndicatorStateMachine';
 import {AddGuildButton} from '@app/features/app/components/layout/sidebar_nav/AddGuildButton';
@@ -1898,7 +1899,8 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 	const location = useLocation();
 	const isVoiceCallFullscreenActive = VoiceCallFullscreen.isActive;
 	// KitsuLAN: экран телефона и нижняя навигация — по общим правилам окна и заставки (Ш5.4в3, Р166).
-	const showBottomNav = !isVoiceCallFullscreenActive && mobileLayout.enabled && bottomNavShown(location.pathname);
+	const mobilePane = mobileLayout.enabled && !isVoiceCallFullscreenActive ? parseMobilePaneRoute(location.pathname) : null;
+	const showBottomNav = !isVoiceCallFullscreenActive && mobileLayout.enabled && (mobilePane || bottomNavShown(location.pathname));
 	const nagbarConditions = useNagbarConditions();
 	const shownNagbars = useActiveNagbars(nagbarConditions);
 	const restoredViewShown = BootStateRestore.phase === 'stale';
@@ -1929,6 +1931,7 @@ export const GuildsLayout = observer(({children}: {children: React.ReactNode}) =
 				className={clsx(showBottomNav && styles.guildsLayoutReserveMobileBottomNav)}
 				fullscreen={isVoiceCallFullscreenActive}
 				screen={windowScreen(location.pathname)}
+				mobilePane={mobilePane}
 				rail={<GuildList key="guild-list" data-flx="app.guilds-layout.guild-list" />}
 				nagbars={
 					activeNagbars.length > 0 ? (

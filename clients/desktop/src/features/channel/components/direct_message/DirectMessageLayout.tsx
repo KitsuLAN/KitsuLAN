@@ -117,22 +117,21 @@ export const DMLayout = observer(({children}: DMLayoutProps) => {
 		);
 	}
 	if (mobileLayout.enabled) {
-		if (!channelId && !children) {
-			// KitsuLAN: список личных — в регион колонки раскладки (Ш5.4в3); на телефоне это экран списка.
-			return (
+		return (
+			<>
 				<RegionSlot region="sidebar">
 					<nav className={styles.dmListColumn} aria-label={i18n._(DIRECT_MESSAGES_DESCRIPTOR)} data-jump-section="channels" data-flx="channel.direct-message.dm-layout.dm-list-column">
 						<DMList data-flx="channel.direct-message.dm-layout.dm-list" />
 					</nav>
 				</RegionSlot>
-			);
-		}
-		return (
-			<div className={styles.contentColumn} data-flx="channel.direct-message.dm-layout.content-column">
-				<main className={styles.contentInner} data-flx="channel.direct-message.dm-layout.content-inner">
-					{renderContent()}
-				</main>
-			</div>
+				{(channelId || children) && (
+					<div className={styles.contentColumn} data-flx="channel.direct-message.dm-layout.content-column">
+						<main className={styles.contentInner} data-flx="channel.direct-message.dm-layout.content-inner">
+							{renderContent()}
+						</main>
+					</div>
+				)}
+			</>
 		);
 	}
 	return (

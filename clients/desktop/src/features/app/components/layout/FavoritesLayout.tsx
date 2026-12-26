@@ -61,21 +61,19 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 		);
 	}
 	if (mobileLayout.enabled) {
-		if (!channelId) {
-			// KitsuLAN: корень избранного на телефоне — экран «список» (рейл и колонка, Р166): приветствие с
-			// «Отключить избранное» — в колонку; в странице его на этом экране не видно.
-			if (showWelcomeScreen) {
-				return (
-					<RegionSlot region="sidebar">
-						<GuildSidebar
-							header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--welcome" />}
-							content={<FavoritesWelcomeSection data-flx="app.favorites-layout.favorites-welcome-section--2" />}
-							data-flx="app.favorites-layout.guild-sidebar--welcome"
-						/>
-					</RegionSlot>
-				);
-			}
+		if (!channelId && showWelcomeScreen) {
 			return (
+				<RegionSlot region="sidebar">
+					<GuildSidebar
+						header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--welcome" />}
+						content={<FavoritesWelcomeSection data-flx="app.favorites-layout.favorites-welcome-section--2" />}
+						data-flx="app.favorites-layout.guild-sidebar--welcome"
+					/>
+				</RegionSlot>
+			);
+		}
+		return (
+			<>
 				<RegionSlot region="sidebar">
 					<GuildSidebar
 						header={<FavoritesGuildHeader data-flx="app.favorites-layout.favorites-guild-header--2" />}
@@ -83,14 +81,14 @@ export const FavoritesLayout = observer(({children}: {children: React.ReactNode}
 						data-flx="app.favorites-layout.guild-sidebar--2"
 					/>
 				</RegionSlot>
-			);
-		}
-		return (
-			<div className={styles.guildLayoutContainer} data-flx="app.favorites-layout.guild-layout-container--3">
-				<div className={styles.guildMainContent} data-flx="app.favorites-layout.guild-main-content--3">
-					{children}
-				</div>
-			</div>
+				{channelId && (
+					<div className={styles.guildLayoutContainer} data-flx="app.favorites-layout.guild-layout-container--3">
+						<div className={styles.guildMainContent} data-flx="app.favorites-layout.guild-main-content--3">
+							{children}
+						</div>
+					</div>
+				)}
+			</>
 		);
 	}
 	return (
