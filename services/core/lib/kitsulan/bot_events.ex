@@ -30,10 +30,25 @@ defmodule Kitsulan.BotEvents do
     for gid <- MapSet.difference(new, old), do: :pg.join(__MODULE__, {:guild, gid}, self())
   end
 
+  def watch_threads(old, new) do
+    for gid <- MapSet.difference(old, new), do: :pg.leave(__MODULE__, {:threads, gid}, self())
+    for gid <- MapSet.difference(new, old), do: :pg.join(__MODULE__, {:threads, gid}, self())
+  end
+
   def publish(_, []), do: :ok
 
   def publish(state, events) do
     gid = state.guild.id
+
+    if :permissions_changed in events or Enum.any?(events, &match?({:channel_deleted, _}, &1)) do
+      notify({:threads, gid}, {:bot_threads_changed, gid})
+    end
+
+    for {op, %{kind: k, id: id}}
+        when op in [:thread_created, :thread_updated, :thread_removed] and
+               k in [:public, :announcement] <- events do
+      notify({:threads, gid}, {:bot_thread, gid, id, op})
+    end
 
     case :pg.get_members(__MODULE__, {:guild, gid}) do
       [] ->
@@ -43,7 +58,7 @@ defmodule Kitsulan.BotEvents do
         for event <- events do
           case event do
             {op, m, _, _} when op in [:message_created, :message_updated] ->
-              if BotAPI.visible?(state, state.channels[m.channel_id]) do
+              if BotAPI.candidate?(state, m.channel_id) do
                 payload =
                   struct(
                     Message,
@@ -64,7 +79,7 @@ defmodule Kitsulan.BotEvents do
               end
 
             {:messages_deleted, cid, ids, _} ->
-              if BotAPI.visible?(state, state.channels[cid]) do
+              if BotAPI.candidate?(state, cid) do
                 for pid <- sockets, do: send(pid, {:bot_event, gid, cid, :deleted, ids})
               end
 

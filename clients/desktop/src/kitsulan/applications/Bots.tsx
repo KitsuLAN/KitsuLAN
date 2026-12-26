@@ -21,6 +21,7 @@ function useApi() {
 
 const sendLabel = () => t('Отправлять сообщения', 'Send messages');
 const liveLabel = () => t('Получать новые сообщения', 'Receive new messages');
+const threadLabel = () => t('Отправлять сообщения в публичных ветках', 'Send messages in public threads');
 const historyLabel = () => t('Читать историю', 'Read message history');
 
 export function BotControls({
@@ -36,12 +37,14 @@ export function BotControls({
 	const [action, choose] = useState<BotAction>();
 	const [send, setSend] = useState(false);
 	const [history, setHistory] = useState(false);
+	const [threadSend, setThreadSend] = useState(false);
 	const [live, setLive] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [token, setToken] = useState('');
 	const [error, setError] = useState('');
 	const [copied, setCopied] = useState(false);
 	const labels = {
+		[BotAction.REQUEST_PERMISSIONS]: t('Расширить запрос прав', 'Request additional permissions'),
 		[BotAction.CREATE]: t('Создать бота', 'Create bot'),
 		[BotAction.ROTATE]: app.hasToken ? t('Заменить токен', 'Rotate token') : t('Выпустить токен', 'Issue token'),
 		[BotAction.REVOKE]: t('Отозвать токен', 'Revoke token'),
@@ -57,6 +60,7 @@ export function BotControls({
 				applicationId: app.applicationId,
 				action,
 				requestSend: send,
+				requestThreadSend: threadSend,
 				requestHistory: history,
 				requestLive: live,
 			});
@@ -126,6 +130,7 @@ export function BotControls({
 					<p>
 						{t('Запрашивает', 'Requests')} · {t('Просматривать каналы', 'View channels')}
 						{app.bot.requestsSend && ' · ' + sendLabel()}
+						{app.bot.requestsThreadSend && ' · ' + threadLabel()}
 						{app.bot.requestsLive && ' · ' + liveLabel()}
 						{app.bot.requestsHistory && ' · ' + historyLabel()}
 					</p>
@@ -134,7 +139,7 @@ export function BotControls({
 			{!action ? (
 				<div className={styles.actions}>
 					{(app.bot ? (app.hasToken ? [BotAction.ROTATE, BotAction.REVOKE] : [BotAction.ROTATE]) : [BotAction.CREATE])
-						.concat(app.bot && !app.bot.requestsLive ? [BotAction.REQUEST_LIVE] : [])
+						.concat(app.bot && !(app.bot.requestsLive && app.bot.requestsThreadSend && app.bot.requestsSend && app.bot.requestsHistory) ? [BotAction.REQUEST_PERMISSIONS] : [])
 						.map((a) => (
 							<Button
 								small
@@ -142,7 +147,13 @@ export function BotControls({
 								key={a}
 								disabled={disabled || busy}
 								variant="secondary"
-								onClick={() => choose(a)}
+								onClick={() => {
+									setSend(!!app.bot?.requestsSend);
+									setHistory(!!app.bot?.requestsHistory);
+									setLive(!!app.bot?.requestsLive);
+									setThreadSend(!!app.bot?.requestsThreadSend);
+									choose(a);
+								}}
 							>
 								{labels[a]}
 							</Button>
@@ -150,32 +161,19 @@ export function BotControls({
 				</div>
 			) : (
 				<>
-					{action === BotAction.CREATE ? (
+					{action === BotAction.CREATE || action === BotAction.REQUEST_PERMISSIONS ? (
 						<>
 							<p>
 								{t(
-									'Имя бота берётся из первых 32 символов названия приложения. Имя, запрос отправки и истории фиксируются при создании. Просмотр каналов обязателен.',
-									'The first 32 characters of the application name become the bot name. The name, sending and history requests are set at creation. Viewing channels is required.',
+									'Новые запрошенные права роли должен подтвердить администратор сообщества. Токен менять не нужно.',
+									'Community managers must approve additional role permissions. The token stays the same.',
 								)}
 							</p>
-							<label>
-								<input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> {sendLabel()}
-							</label>
-							<label>
-								<input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> {liveLabel()}
-							</label>
-							<label>
-								<input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} />{' '}
-								{historyLabel()}
-							</label>
+							<label><input type="checkbox" checked={send} disabled={app.bot?.requestsSend} onChange={(e) => setSend(e.target.checked)} /> {sendLabel()}</label>
+							<label><input type="checkbox" checked={threadSend} disabled={app.bot?.requestsThreadSend} onChange={(e) => setThreadSend(e.target.checked)} /> {threadLabel()}</label>
+							<label><input type="checkbox" checked={history} disabled={app.bot?.requestsHistory} onChange={(e) => setHistory(e.target.checked)} /> {historyLabel()}</label>
+							<label><input type="checkbox" checked={live} disabled={app.bot?.requestsLive} onChange={(e) => setLive(e.target.checked)} /> {liveLabel()}</label>
 						</>
-					) : action === BotAction.REQUEST_LIVE ? (
-						<p>
-							{t(
-								'Сообщество должно отдельно разрешить получение новых сообщений. Токен останется прежним.',
-								'The community must approve live messages separately. Your token will stay the same.',
-							)}
-						</p>
 					) : (
 						app.hasToken && (
 							<p>
@@ -212,6 +210,7 @@ function BotList({guildId}: {guildId: bigint}) {
 	const [bot, select] = useState<ApplicationBot>();
 	const [send, setSend] = useState(false);
 	const [history, setHistory] = useState(false);
+	const [threadSend, setThreadSend] = useState(false);
 	const [live, setLive] = useState(false);
 	const [busy, setBusy] = useState(true);
 	const [error, setError] = useState('');
@@ -245,6 +244,7 @@ function BotList({guildId}: {guildId: bigint}) {
 		setSend(row?.send ?? false);
 		setHistory(row?.history ?? false);
 		setLive(row?.live ?? false);
+		setThreadSend(row?.threadSend ?? false);
 	}
 	async function preview() {
 		setBusy(true);
@@ -255,8 +255,8 @@ function BotList({guildId}: {guildId: bigint}) {
 		} catch {
 			setError(
 				t(
-					'Проверьте ID приложения и право управлять сообществом.',
-					'Check the application ID and your Manage Community permission.',
+					'Проверьте ID приложения и права управлять сообществом и ролями.',
+					'Check the application ID and your Manage Community and Manage Roles permissions.',
 				),
 			);
 		} finally {
@@ -269,7 +269,7 @@ function BotList({guildId}: {guildId: bigint}) {
 		try {
 			const applicationId = bot.applicationId;
 			if (removing) await api.removeGuildBot({guildId, applicationId});
-			else await api.installGuildBot({guildId, applicationId, botId: bot.botId, send, history, live});
+			else await api.installGuildBot({guildId, applicationId, botId: bot.botId, send, history, live, threadSend, useRole: true});
 			edit();
 			setId('');
 			refresh((v) => v + 1);
@@ -321,7 +321,7 @@ function BotList({guildId}: {guildId: bigint}) {
 						</Button>
 					</div>
 					{rows.map(
-						({bot: b, send: s, history: h, live: l}) =>
+						({bot: b, send: s, history: h, live: l, threadSend: ts, roleId}) =>
 							b && (
 								<article key={String(b.botId)} className={styles.card}>
 									<strong>{b.name}</strong>
@@ -329,6 +329,8 @@ function BotList({guildId}: {guildId: bigint}) {
 									<p>
 										{t('Просматривать каналы', 'View channels')}
 										{s && ' · ' + sendLabel()}
+										{ts && ' · ' + threadLabel()}
+										{roleId !== 0n && ' · ' + t('Роль', 'Role') + ' ' + String(roleId)}
 										{l && ' · ' + liveLabel()}
 										{h && ' · ' + historyLabel()}
 									</p>
@@ -354,13 +356,18 @@ function BotList({guildId}: {guildId: bigint}) {
 						<>
 							<p>
 								{t(
-									'Бот запрашивает просмотр доступных каналов. Дополнительные права выбирает сообщество.',
-									'The bot requests access to view available channels. The community chooses additional permissions.',
+									'При сохранении бот получит управляемую роль и права @everyone, включая чтение истории и отправку, если они разрешены. Галочки добавляют права. Запреты задаются в настройках канала для роли бота. Получение новых сообщений требует отдельного согласия.',
+									'Saving grants a managed role and @everyone permissions, including history and sending where allowed. Checkboxes add permissions. Set restrictions for the bot role in channel settings. Receiving live messages requires separate approval.',
 								)}
 							</p>
 							{bot.requestsSend && (
 								<label>
 									<input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> {sendLabel()}
+								</label>
+							)}
+							{bot.requestsThreadSend && (
+								<label>
+									<input type="checkbox" checked={threadSend} onChange={(e) => setThreadSend(e.target.checked)} /> {threadLabel()}
 								</label>
 							)}
 							{bot.requestsLive && (

@@ -220,7 +220,7 @@ const GuildRolesTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 	);
 	const isRoleLocked = useCallback(
 		(role: GuildRole): boolean => {
-			if (!guild || !currentUser) return true;
+			if (!guild || !currentUser || role.botId) return true;
 			if (guild.isOwner(currentUser.id)) return false;
 			if (role.isEveryone) return false;
 			if (!canManageRoles) return true;

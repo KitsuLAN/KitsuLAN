@@ -179,7 +179,7 @@ const GUILD_SETTINGS_TABS_DESCRIPTORS: Array<GuildSettingsTabDescriptor> = [
 		category: 'integrations',
 		label: msg({message: 'Bots', comment: 'Community bot installations and permissions.'}),
 		icon: RobotIcon,
-		permission: Permissions.MANAGE_GUILD,
+		permission: Permissions.MANAGE_GUILD | Permissions.MANAGE_ROLES,
 	},
 	{
 		type: 'webhooks',

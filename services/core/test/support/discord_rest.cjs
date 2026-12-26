@@ -3,7 +3,7 @@ const {REST, version} = require('@discordjs/rest');
 const assert = require('node:assert/strict');
 
 async function run() {
-  const [port, guild, channel, bot] = process.argv.slice(2);
+  const [port, guild, channel, bot, thread] = process.argv.slice(2);
   const api = 'http://127.0.0.1:' + port + '/api';
   const client = new REST({api, retries: 0}).setToken(process.env.KL_TEST_BOT_TOKEN);
   const me = await client.get('/users/@me');
@@ -13,6 +13,13 @@ async function run() {
   assert.deepEqual(channels.map(c => c.id), [channel]);
   const path = '/channels/' + channel;
   assert.equal((await client.get(path)).guild_id, guild);
+  const active = await client.get('/guilds/' + guild + '/threads/active');
+  assert.deepEqual(active.threads.map(t => t.id), [thread]);
+  const topic = '/channels/' + thread;
+  assert.equal((await client.get(topic)).parent_id, channel);
+  const reply = await client.post(topic + '/messages', {body: {content: 'reply'}});
+  assert.equal(reply.channel_id, thread);
+  await client.delete(topic + '/messages/' + reply.id);
   const messages = path + '/messages';
   const sent = await client.post(messages, {body: {content: 'CI ready'}});
   assert.equal(sent.author.id, bot);

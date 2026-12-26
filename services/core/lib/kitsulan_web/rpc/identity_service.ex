@@ -320,7 +320,9 @@ defmodule KitsulanWeb.Rpc.IdentityService do
             bot: struct!(V1.ApplicationBot, row.bot),
             send: row.send,
             history: row.history,
-            live: row.live
+            live: row.live,
+            thread_send: row.thread_send,
+            role_id: row.role_id || 0
           }
         end)
 

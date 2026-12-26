@@ -5,6 +5,9 @@ defmodule Kitsulan.BotAPI do
   alias Kitsulan.Guilds.{Permissions, Server, State}
   alias Kitsulan.Messages.{Commands, Message, Store}
 
+  alias Kitsulan.Threads.Thread
+
+  def threads(actor, gid), do: Server.run(gid, {__MODULE__, :command, [actor, :threads]})
   def channels(actor, gid), do: Server.run(gid, {__MODULE__, :command, [actor, :channels]})
 
   def channel(actor, cid, operation) do
@@ -32,60 +35,158 @@ defmodule Kitsulan.BotAPI do
           select: %{send: i.send, history: i.history, live: i.live and b.requests_live}
       )
 
-    if grant && not State.banned?(state, uid),
-      do: execute(state, uid, grant, operation),
-      else: denied()
+    if grant && not State.banned?(state, uid) do
+      role = Enum.find(Map.values(state.roles), &(&1.bot_id == uid))
+      execute(state, uid, Map.put(grant, :role, role), operation)
+    else
+      denied()
+    end
   end
 
-  def visible?(_, nil), do: false
+  # Старые установки до согласия на роль ограничены прежним набором каналов.
+  defp access(_, _, nil), do: nil
 
-  def visible?(state, ch) do
-    ch.kind in [:text, :news] and
-      Permissions.has?(Permissions.everyone_in_channel(state, ch), :view_channel)
+  defp access(state, %{role: nil} = grant, %{kind: kind} = ch) when kind in [:text, :news] do
+    mask = Permissions.everyone_in_channel(state, ch)
+
+    if Permissions.has?(mask, :view_channel) do
+      %{
+        read: grant.history and Permissions.has?(mask, :read_history),
+        send: grant.send and Permissions.has?(mask, :send_messages),
+        reply: false
+      }
+    end
   end
 
-  defp execute(state, _, _, :channels) do
+  defp access(state, %{role: %{} = role}, %{kind: kind} = ch)
+       when kind in [:text, :news, :forum, :media] do
+    mask = Permissions.bot_in_channel(state, ch, role)
+
+    if Permissions.has?(mask, :view_channel) do
+      %{
+        read: Permissions.has?(mask, :read_history),
+        send: Permissions.has?(mask, :send_messages),
+        reply: Permissions.has?(mask, :send_messages_in_threads)
+      }
+    end
+  end
+
+  defp access(_, _, _), do: nil
+
+  defp target(state, grant, cid, archive) do
+    if ch = state.channels[cid] do
+      if rights = access(state, grant, ch), do: {ch, rights}
+    else
+      if grant.role do
+        thread = state.threads[cid] || (archive && Kitsulan.Threads.load(state.guild.id, cid))
+
+        with %Thread{kind: k, deleted_at: nil} = t when k in [:public, :announcement] <- thread,
+             %{} = rights <- access(state, grant, state.channels[t.parent_id]),
+             true <- not t.archived or rights.read do
+          {t, %{rights | send: rights.reply and not t.archived and not t.locked}}
+        else
+          _ -> nil
+        end
+      end
+    end
+  end
+
+  def candidate?(state, cid) do
+    ch =
+      case state.threads[cid] do
+        nil -> state.channels[cid]
+        %Thread{kind: k, parent_id: pid} when k in [:public, :announcement] -> state.channels[pid]
+        _ -> nil
+      end
+
+    ch != nil and ch.kind in [:text, :news, :forum, :media] and
+      (Permissions.has?(Permissions.everyone_in_channel(state, ch), :view_channel) or
+         Enum.any?(state.roles, fn {_, role} ->
+           role.bot_id != nil and
+             Permissions.has?(Permissions.bot_in_channel(state, ch, role), :view_channel)
+         end))
+  end
+
+  defp active(state, grant) do
+    state.threads
+    |> Map.values()
+    |> Enum.filter(&target(state, grant, &1.id, false))
+    |> Enum.sort_by(&{&1.inserted_at |> DateTime.to_unix(:microsecond), &1.id}, :desc)
+    |> Kitsulan.Threads.with_counts()
+  end
+
+  defp execute(state, _, grant, :channels) do
     result =
       state.channels
       |> Map.values()
-      |> Enum.filter(&visible?(state, &1))
+      |> Enum.filter(&access(state, grant, &1))
       |> Enum.sort_by(&{&1.position, &1.id})
 
     {:ok, result, state, []}
   end
 
+  defp execute(state, _, grant, :threads), do: {:ok, active(state, grant), state, []}
+
   defp execute(state, actor, grant, :snapshot) do
     {:ok, channels, _, _} = execute(state, actor, grant, :channels)
 
-    {:ok, %{id: state.guild.id, name: state.guild.name, channels: channels, live: grant.live},
-     state, []}
+    {:ok,
+     %{
+       id: state.guild.id,
+       name: state.guild.name,
+       channels: channels,
+       everyone: State.everyone(state).permissions,
+       role: grant.role,
+       threads: active(state, grant),
+       live: grant.live
+     }, state, []}
   end
 
-  defp execute(state, _, grant, {:live, cid}),
-    do: {:ok, grant.live and visible?(state, state.channels[cid]), state, []}
+  defp execute(state, _, grant, {:live, cid}) do
+    {:ok, grant.live and not is_nil(target(state, grant, cid, false)), state, []}
+  end
 
   defp execute(state, actor, grant, {cid, op}) do
-    channel = state.channels[cid]
+    case target(state, grant, cid, true) do
+      nil ->
+        missing()
 
-    if channel && visible?(state, channel) do
-      permissions = Permissions.everyone_in_channel(state, channel)
+      {%Thread{} = t, _} when op == :show ->
+        {:ok, Kitsulan.Threads.with_counts!(t), state, []}
 
-      case op do
-        :show ->
-          {:ok, channel, state, []}
+      {ch, _} when op == :show ->
+        {:ok, ch, state, []}
 
-        {:read, query} ->
-          if grant.history and Permissions.has?(permissions, :read_history),
-            do: read(state, cid, query),
-            else: denied()
+      {%Thread{}, _} when elem(op, 0) == :archive ->
+        missing()
 
-        _ ->
-          if grant.send and Permissions.has?(permissions, :send_messages),
-            do: write(state, actor, cid, op),
-            else: denied()
-      end
-    else
-      missing()
+      {_, %{read: true}} when elem(op, 0) == :archive and not is_nil(grant.role) ->
+        {:archive, before, limit} = op
+
+        q =
+          from t in Thread,
+            where:
+              t.parent_id == ^cid and t.guild_id == ^state.guild.id and
+                t.archived and t.kind in [:public, :announcement] and is_nil(t.deleted_at),
+            order_by: [desc: t.archived_at, desc: t.id],
+            limit: ^(limit + 1)
+
+        q = if before, do: from(t in q, where: t.archived_at < ^before), else: q
+        {rows, rest} = Enum.split(Repo.all(q), limit)
+        threads = rows |> Kitsulan.Threads.with_members() |> Kitsulan.Threads.with_counts()
+        {:ok, {:archive, threads, rest != []}, state, []}
+
+      {_, _} when elem(op, 0) == :archive ->
+        denied()
+
+      {%{kind: k}, _} when k in [:forum, :media] ->
+        missing()
+
+      {_, rights} ->
+        case op do
+          {:read, query} -> if rights.read, do: read(state, cid, query), else: denied()
+          _ -> if rights.send, do: write(state, actor, cid, op), else: denied()
+        end
     end
   end
 

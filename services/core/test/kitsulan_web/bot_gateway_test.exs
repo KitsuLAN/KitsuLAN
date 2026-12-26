@@ -71,6 +71,107 @@ defmodule KitsulanWeb.BotGatewayTest do
     ws
   end
 
+  test "перевод на роль открывает видимые ветки без переподключения и без согласия на текст", c do
+    {:ok, %{thread: t}} =
+      call(
+        c.conn,
+        "kitsulan.thread.v1.ThreadService",
+        "CreateThread",
+        %Kitsulan.Thread.V1.CreateThreadRequest{channel_id: c.public, name: "topic"},
+        token: c.owner
+      )
+
+    id = to_string(t.thread_id)
+    ws = enter(c)
+    assert {:ok, :ok} = Bots.guild(c.owner_id, :install, %{c.request | use_role: true})
+    {ws, %{"t" => "THREAD_CREATE", "d" => %{"id" => ^id}}} = WS.recv(ws)
+    say(c.conn, c.user, t.thread_id, "no consent")
+    {ws, :timeout} = WS.recv(ws, 150)
+    WS.close(ws)
+  end
+
+  test "роль, активная ветка, изменение доступа и архив на открытом Gateway", c do
+    assert {:ok, _} = action(c, :BOT_ACTION_REQUEST_LIVE)
+
+    assert {:ok, :ok} =
+             Bots.guild(c.owner_id, :install, %{c.request | use_role: true, live: true})
+
+    assert {:ok, [%{role_id: role}]} = Bots.guild(c.owner_id, :list, c.request)
+    service = "kitsulan.thread.v1.ThreadService"
+
+    assert {:ok, %{thread: t}} =
+             call(
+               c.conn,
+               service,
+               "CreateThread",
+               %Kitsulan.Thread.V1.CreateThreadRequest{channel_id: c.public, name: "topic"},
+               token: c.owner
+             )
+
+    id = to_string(t.thread_id)
+    ws = frame(hello(c), 2, %{token: c.token, intents: 33281})
+    {ws, %{"t" => "READY"}} = WS.recv(ws)
+    bot_id = to_string(c.bot)
+
+    {ws,
+     %{
+       "t" => "GUILD_CREATE",
+       "d" => %{
+         "threads" => [%{"id" => ^id}],
+         "roles" => [_, %{"managed" => true, "tags" => %{"bot_id" => ^bot_id}}]
+       }
+     }} = WS.recv(ws)
+
+    say(c.conn, c.user, t.thread_id, "reply")
+
+    {ws, %{"t" => "MESSAGE_CREATE", "d" => %{"channel_id" => ^id, "content" => "reply"}}} =
+      WS.recv(ws)
+
+    view = Kitsulan.Guilds.Permissions.mask([:view_channel])
+
+    change = fn allow, deny ->
+      assert {:ok, _} =
+               call(
+                 c.conn,
+                 "kitsulan.guild.v1.GuildService",
+                 "SetPermissionOverwrite",
+                 %Kitsulan.Guild.V1.SetPermissionOverwriteRequest{
+                   guild_id: c.guild_id,
+                   channel_id: c.public,
+                   overwrite: %Kitsulan.Guild.V1.PermissionOverwrite{
+                     target: :OVERWRITE_TARGET_ROLE,
+                     target_id: role,
+                     allow: allow,
+                     deny: deny
+                   }
+                 },
+                 token: c.owner
+               )
+    end
+
+    change.(0, view)
+    {ws, %{"t" => "THREAD_DELETE", "d" => %{"id" => ^id}}} = WS.recv(ws)
+    say(c.conn, c.user, t.thread_id, "hidden")
+    {ws, :timeout} = WS.recv(ws, 150)
+    change.(view, 0)
+    {ws, %{"t" => "THREAD_CREATE", "d" => %{"id" => ^id}}} = WS.recv(ws)
+
+    assert {:ok, _} =
+             call(
+               c.conn,
+               service,
+               "UpdateThread",
+               %Kitsulan.Thread.V1.UpdateThreadRequest{thread_id: t.thread_id, archived: true},
+               token: c.owner
+             )
+
+    {ws,
+     %{"t" => "THREAD_UPDATE", "d" => %{"id" => ^id, "thread_metadata" => %{"archived" => true}}}} =
+      WS.recv(ws)
+
+    WS.close(ws)
+  end
+
   test "идентификация и пульс, нет повтора, отключение по отзыву токена", c do
     {_, {:closed, 4004}} = WS.recv(frame(hello(c), 2, %{token: c.user, intents: 0}))
     {ws, %{"op" => 9, "d" => false}} = WS.recv(frame(hello(c), 6, %{}))

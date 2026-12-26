@@ -398,7 +398,7 @@ defmodule Kitsulan.Guilds.Commands do
          {:ok, url} <- Channel.link_url(attrs.kind, attrs[:url]),
          {:ok, forum} <- Forum.apply_settings(attrs.kind, nil, attrs[:forum], state.emojis),
          :ok <- if(overwrites == [], do: :ok, else: require_guild(state, actor, :manage_roles)),
-         :ok <- check_overwrites(state, actor, [], overwrites),
+         :ok <- check_overwrites(state, actor, [], overwrites, attrs.parent_id),
          {:ok, forum} <- feedback_forum(state, actor, attrs, forum, overwrites) do
       position = attrs[:position] || next_channel_position(state, attrs.parent_id)
       id = Snowflake.next_id()
@@ -723,6 +723,7 @@ defmodule Kitsulan.Guilds.Commands do
          overwrites = [
            row | Enum.reject(channel.overwrites, &same_target?(&1, row.target, row.target_id))
          ],
+         :ok <- check_bot_overwrites(state, actor, channel.overwrites, overwrites, channel.id),
          :ok <- check_feedback(state, actor, channel, overwrites) do
       Repo.insert!(row,
         on_conflict: [set: [allow: row.allow, deny: row.deny]],
@@ -737,6 +738,7 @@ defmodule Kitsulan.Guilds.Commands do
     with :ok <- require_guild(state, actor, :manage_roles),
          {:ok, channel} <- fetch_channel(state, channel_id),
          overwrites = Enum.reject(channel.overwrites, &same_target?(&1, target, target_id)),
+         :ok <- check_bot_overwrites(state, actor, channel.overwrites, overwrites, channel.id),
          :ok <- check_feedback(state, actor, channel, overwrites) do
       Repo.delete_all(
         from o in Overwrite,
@@ -754,7 +756,7 @@ defmodule Kitsulan.Guilds.Commands do
   def replace_overwrites(%State{} = state, actor, channel_id, overwrites) do
     with :ok <- require_guild(state, actor, :manage_roles),
          {:ok, channel} <- fetch_channel(state, channel_id),
-         :ok <- check_overwrites(state, actor, channel.overwrites, overwrites),
+         :ok <- check_overwrites(state, actor, channel.overwrites, overwrites, channel.id),
          :ok <- check_feedback(state, actor, channel, overwrites) do
       rows = Enum.map(overwrites, &overwrite_row(channel.id, &1))
 
@@ -854,7 +856,8 @@ defmodule Kitsulan.Guilds.Commands do
             do: {role, position}
 
       if Enum.all?(changed, fn {role, position} ->
-           Permissions.above_role?(state, actor, role.position) and
+           (is_nil(role.bot_id) or require_guild(state, actor, :manage_guild) == :ok) and
+             Permissions.above_role?(state, actor, role.position) and
              Permissions.above_role?(state, actor, position)
          end) do
         Repo.transaction(fn ->
@@ -931,37 +934,63 @@ defmodule Kitsulan.Guilds.Commands do
          :ok <- below_limit(map_size(state.roles), @max_roles, :role_limit),
          {:ok, name} <- check_name(attrs.name, "name", 100),
          :ok <- within_own(state, actor, attrs.permissions) do
-      # Новая роль — сразу над @everyone, остальные сдвигаются вверх.
-      Repo.update_all(
-        from(r in Role, where: r.guild_id == ^state.guild.id and r.position >= 1),
-        inc: [position: 1]
-      )
-
-      role =
-        Repo.insert!(%Role{
-          id: Snowflake.next_id(),
-          guild_id: state.guild.id,
-          name: name,
-          color: attrs.color,
-          position: 1,
-          permissions: Permissions.known(attrs.permissions)
-        })
-
-      roles =
-        state.roles
-        |> Map.new(fn {id, r} ->
-          {id, if(r.position >= 1, do: %{r | position: r.position + 1}, else: r)}
-        end)
-        |> Map.put(role.id, role)
-
-      {:ok, role, %{state | roles: roles}, [{:role_created, role}]}
+      insert_role(state, name, attrs.color, attrs.permissions, nil)
     end
+  end
+
+  def put_bot_role(state, actor, bot, permissions) do
+    old = Enum.find(Map.values(state.roles), &(&1.bot_id == bot.bot_id))
+
+    with :ok <- require_guild(state, actor, :manage_guild),
+         :ok <- require_guild(state, actor, :manage_roles),
+         :ok <- within_own(state, actor, permissions ||| if(old, do: old.permissions, else: 0)),
+         :ok <- manageable_role(state, actor, old || %{position: 0}) do
+      if old do
+        updated = old |> Ecto.Changeset.change(permissions: permissions) |> Repo.update!()
+
+        {:ok, updated, put_in(state.roles[updated.id], updated),
+         [{:role_updated, updated}, :permissions_changed]}
+      else
+        with :ok <- below_limit(map_size(state.roles), @max_roles, :role_limit) do
+          insert_role(state, bot.name, 0, permissions, bot.bot_id)
+        end
+      end
+    end
+  end
+
+  defp insert_role(state, name, color, permissions, bot_id) do
+    # Новая роль — сразу над @everyone, остальные сдвигаются вверх.
+    Repo.update_all(
+      from(r in Role, where: r.guild_id == ^state.guild.id and r.position >= 1),
+      inc: [position: 1]
+    )
+
+    role =
+      Repo.insert!(%Role{
+        id: Snowflake.next_id(),
+        guild_id: state.guild.id,
+        name: name,
+        bot_id: bot_id,
+        color: color,
+        position: 1,
+        permissions: Permissions.known(permissions)
+      })
+
+    roles =
+      state.roles
+      |> Map.new(fn {id, r} ->
+        {id, if(r.position >= 1, do: %{r | position: r.position + 1}, else: r)}
+      end)
+      |> Map.put(role.id, role)
+
+    {:ok, role, %{state | roles: roles}, [{:role_created, role}]}
   end
 
   def update_role(%State{} = state, actor, role_id, attrs) do
     with :ok <- require_guild(state, actor, :manage_roles),
          {:ok, role} <- fetch_role(state, role_id),
          :ok <- manageable_role(state, actor, role),
+         :ok <- ordinary_role(role),
          {:ok, changes} <- role_changes(state, actor, role, attrs) do
       {position, changes} = Keyword.pop(changes, :position)
       state = if position, do: move_role(state, role, position), else: state
@@ -983,41 +1012,58 @@ defmodule Kitsulan.Guilds.Commands do
          {:ok, role} <- fetch_role(state, role_id),
          :ok <- not_everyone(state, role),
          :ok <- manageable_role(state, actor, role) do
-      Repo.delete!(role)
-      Files.release_profile_images!(List.wrap(role.icon_blake3))
-
-      Repo.update_all(
-        from(r in Role, where: r.guild_id == ^state.guild.id and r.position > ^role.position),
-        inc: [position: -1]
-      )
-
-      roles =
-        state.roles
-        |> Map.delete(role.id)
-        |> Map.new(fn {id, r} ->
-          {id, if(r.position > role.position, do: %{r | position: r.position - 1}, else: r)}
-        end)
-
-      members =
-        Map.new(state.members, fn {id, m} ->
-          {id, %{m | role_ids: List.delete(m.role_ids, role.id)}}
-        end)
-
-      # Переопределения роли база удалила каскадом (Р311) — и в памяти их больше нет.
-      touched =
-        for {_id, channel} <- state.channels,
-            Enum.any?(channel.overwrites, &same_target?(&1, :role, role.id)),
-            do: %{
-              channel
-              | overwrites: Enum.reject(channel.overwrites, &same_target?(&1, :role, role.id))
-            }
-
-      channels = Enum.reduce(touched, state.channels, &Map.put(&2, &1.id, &1))
-
-      {:ok, :deleted, %{state | roles: roles, members: members, channels: channels},
-       [{:role_deleted, role.id}] ++
-         Enum.map(touched, &{:channel_updated, &1}) ++ [:permissions_changed]}
+      with :ok <- ordinary_role(role), do: remove_role(state, role)
     end
+  end
+
+  defp ordinary_role(%Role{bot_id: nil}), do: :ok
+
+  defp ordinary_role(_),
+    do: {:error, Error.invalid("role_id", "Роль управляется установкой бота")}
+
+  def remove_bot_role(state, actor, %Role{bot_id: bot_id} = role) when is_integer(bot_id) do
+    with :ok <- require_guild(state, actor, :manage_guild),
+         :ok <- require_guild(state, actor, :manage_roles),
+         :ok <- manageable_role(state, actor, role) do
+      remove_role(state, role)
+    end
+  end
+
+  defp remove_role(state, role) do
+    Repo.delete!(role)
+    Files.release_profile_images!(List.wrap(role.icon_blake3))
+
+    Repo.update_all(
+      from(r in Role, where: r.guild_id == ^state.guild.id and r.position > ^role.position),
+      inc: [position: -1]
+    )
+
+    roles =
+      state.roles
+      |> Map.delete(role.id)
+      |> Map.new(fn {id, r} ->
+        {id, if(r.position > role.position, do: %{r | position: r.position - 1}, else: r)}
+      end)
+
+    members =
+      Map.new(state.members, fn {id, m} ->
+        {id, %{m | role_ids: List.delete(m.role_ids, role.id)}}
+      end)
+
+    # Переопределения роли база удалила каскадом (Р311) — и в памяти их больше нет.
+    touched =
+      for {_id, channel} <- state.channels,
+          Enum.any?(channel.overwrites, &same_target?(&1, :role, role.id)),
+          do: %{
+            channel
+            | overwrites: Enum.reject(channel.overwrites, &same_target?(&1, :role, role.id))
+          }
+
+    channels = Enum.reduce(touched, state.channels, &Map.put(&2, &1.id, &1))
+
+    {:ok, :deleted, %{state | roles: roles, members: members, channels: channels},
+     [{:role_deleted, role.id}] ++
+       Enum.map(touched, &{:channel_updated, &1}) ++ [:permissions_changed]}
   end
 
   # --- Участники ---
@@ -1879,7 +1925,39 @@ defmodule Kitsulan.Guilds.Commands do
   end
 
   # Цели существуют и не повторяются; права «не больше своих» — у меняющихся.
-  defp check_overwrites(state, actor, current, overwrites) do
+  defp check_bot_overwrites(state, actor, current, overwrites, cid) do
+    by_role = fn rows ->
+      for %{target: :role} = row <- rows, into: %{}, do: {row.target_id, {row.allow, row.deny}}
+    end
+
+    old = by_role.(current)
+    new = by_role.(overwrites)
+
+    first_error(Enum.uniq(Map.keys(old) ++ Map.keys(new)), fn id ->
+      role = state.roles[id]
+
+      if role && role.bot_id && old[id] != new[id] do
+        {oa, od} = Map.get(old, id, {0, 0})
+        {na, nd} = Map.get(new, id, {0, 0})
+
+        with :ok <- require_guild(state, actor, :manage_guild),
+             :ok <- manageable_role(state, actor, role),
+             :ok <- within_own(state, actor, oa ||| od ||| na ||| nd) do
+          if cid &&
+               (Permissions.known(na ||| od) &&& bnot(Permissions.in_channel(state, actor, cid))) !=
+                 0,
+             do:
+               {:error,
+                Error.new(:permission_denied, "нельзя открыть боту недоступные вам права канала")},
+             else: :ok
+        end
+      else
+        :ok
+      end
+    end)
+  end
+
+  defp check_overwrites(state, actor, current, overwrites, cid) do
     targets = Enum.map(overwrites, &{&1.target, &1.target_id})
     old = Map.new(current, &{{&1.target, &1.target_id}, {&1.allow, &1.deny}})
 
@@ -1902,6 +1980,7 @@ defmodule Kitsulan.Guilds.Commands do
              do: :ok,
              else: {:error, Error.invalid("overwrites", "цель дважды")}
            ),
+         :ok <- check_bot_overwrites(state, actor, current, overwrites, cid),
          :ok <- first_error(overwrites, &check_overwrite_target(state, &1)) do
       first_error(changed_masks, &within_own(state, actor, &1))
     end
@@ -2451,6 +2530,9 @@ defmodule Kitsulan.Guilds.Commands do
 
       Enum.any?(role_ids, &(not Map.has_key?(state.roles, &1) or &1 == state.guild.id)) ->
         {:error, Error.invalid("role_ids", "нет такой роли")}
+
+      Enum.any?(role_ids, &(state.roles[&1].bot_id != nil)) ->
+        {:error, Error.invalid("role_ids", "Роль бота нельзя назначить участнику")}
 
       Enum.any?(changed, &(not Permissions.above_role?(state, actor, state.roles[&1].position))) ->
         {:error, Error.new(:permission_denied, "роль выше вашей высшей роли")}

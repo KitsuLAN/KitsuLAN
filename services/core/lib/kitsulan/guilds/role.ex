@@ -6,6 +6,7 @@ defmodule Kitsulan.Guilds.Role do
 
   schema "roles" do
     field :guild_id, :id
+    field :bot_id, :id
     field :name, :string
     field :color, :integer, default: 0
     field :position, :integer, default: 0

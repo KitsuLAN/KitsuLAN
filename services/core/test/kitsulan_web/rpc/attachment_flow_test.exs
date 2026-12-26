@@ -1064,6 +1064,59 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
              call(conn, @messages, "GetAttachmentTicket", request, token: ctx.stranger)
   end
 
+  test "бот отвечает на медиапост, файл из первого сообщения через API бота не выдаётся", ctx do
+    {:ok, %{channel: ch}} =
+      call(
+        ctx.conn,
+        "kitsulan.guild.v1.GuildService",
+        "CreateChannel",
+        %G.CreateChannelRequest{
+          guild_id: ctx.guild_id,
+          name: "gallery",
+          kind: :CHANNEL_KIND_MEDIA
+        },
+        token: ctx.owner
+      )
+
+    post = %M.CreateForumPostRequest{
+      channel_id: ch.channel_id,
+      name: "picture",
+      attachments: [%M.AttachmentRef{blake3: :binary.copy(<<170>>, 32), file_name: "test.png"}]
+    }
+
+    {:ok, %{message: msg}} = call(ctx.conn, @messages, "CreateForumPost", post, token: ctx.member)
+    {:ok, app} = Kitsulan.DeveloperApplications.create(ctx.owner_id, "Test bot")
+
+    {:ok, token} =
+      Kitsulan.Bots.manage(ctx.owner_id, %Id.ManageApplicationBotRequest{
+        action: :BOT_ACTION_CREATE,
+        application_id: app.id
+      })
+
+    {:ok, bot} = Kitsulan.Bots.authenticate(token)
+
+    {:ok, :ok} =
+      Kitsulan.Bots.guild(ctx.owner_id, :install, %Id.InstallGuildBotRequest{
+        guild_id: ctx.guild_id,
+        application_id: app.id,
+        bot_id: bot,
+        use_role: true
+      })
+
+    request = fn method, path, body ->
+      build_conn()
+      |> put_req_header("authorization", "Bot " <> token)
+      |> put_req_header("content-type", "application/json")
+      |> dispatch(@endpoint, method, "/api/v10/channels/" <> path, Jason.encode!(body))
+      |> json_response(200)
+    end
+
+    assert %{"type" => 16} = request.(:get, to_string(ch.channel_id), %{})
+    path = "#{msg.channel_id}/messages"
+    assert [%{"attachments" => []}] = request.(:get, path, %{})
+    assert %{"content" => "nice"} = request.(:post, path, %{content: "nice"})
+  end
+
   test "медиапост сохраняет файл с подписью, при отказе освобождает ссылку", ctx do
     create = %G.CreateChannelRequest{
       guild_id: ctx.guild_id,
@@ -1367,7 +1420,9 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
                  content: "Не показывать",
                  notification_nsfw: true,
                  attachments: [%M.AttachmentRef{blake3: hash, file_name: "sample.png"}]
-               }, token: ctx.owner)
+               },
+               token: ctx.owner
+             )
 
     assert m.notification_nsfw
     assert [%{sensitive: false}] = m.attachments

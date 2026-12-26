@@ -476,6 +476,7 @@ defmodule Kitsulan.Guild.V1.Role do
   field :icon_blake3, 9, type: :bytes, json_name: "iconBlake3"
   field :unicode_emoji, 10, type: :string, json_name: "unicodeEmoji"
   field :hoist_position, 11, proto3_optional: true, type: :uint32, json_name: "hoistPosition"
+  field :bot_id, 12, type: :fixed64, json_name: "botId"
 end
 
 defmodule Kitsulan.Guild.V1.GuildEmoji do

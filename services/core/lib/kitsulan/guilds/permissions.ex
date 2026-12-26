@@ -502,6 +502,20 @@ defmodule Kitsulan.Guilds.Permissions do
     overwrite(State.everyone(state).permissions, rule && {rule.deny, rule.allow})
   end
 
+  # Бот не участник. Его роль после @everyone, включая наследование категории.
+  def bot_in_channel(state, channel, role) do
+    rules = effective_overwrites(state, channel)
+
+    Enum.reduce(
+      [State.everyone(state), role],
+      State.everyone(state).permissions ||| role.permissions,
+      fn target, mask ->
+        ow = Enum.find(rules, &(&1.target == :role and &1.target_id == target.id))
+        overwrite(mask, ow && {ow.deny, ow.allow})
+      end
+    )
+  end
+
   defp effective_overwrites(_state, %{overwrites: [_ | _] = own}), do: own
 
   defp effective_overwrites(state, %{parent_id: parent_id}) when is_integer(parent_id) do

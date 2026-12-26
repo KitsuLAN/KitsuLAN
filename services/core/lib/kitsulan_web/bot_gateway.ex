@@ -20,6 +20,7 @@ defmodule KitsulanWeb.BotGateway do
     seq: 0,
     intents: 0,
     subscriptions: MapSet.new(),
+    known_threads: %{},
     guilds: MapSet.new(),
     seen: :gb_sets.empty()
   ]
@@ -155,7 +156,33 @@ defmodule KitsulanWeb.BotGateway do
       for {id, g} <- guilds, g.live and intent?(state, @messages), into: MapSet.new(), do: id
 
     BotEvents.update(state.subscriptions, allowed)
-    {%{state | guilds: MapSet.new(Map.keys(guilds)), subscriptions: allowed}, guilds}
+    ids = MapSet.new(Map.keys(guilds))
+
+    guilds =
+      if intent?(state, 1) do
+        BotEvents.watch_threads(state.guilds, ids)
+        guilds
+      else
+        Map.new(guilds, fn {gid, g} -> {gid, %{g | threads: []}} end)
+      end
+
+    known = for {gid, g} <- guilds, t <- g.threads, into: %{}, do: {{gid, t.id}, thread_ref(t)}
+    {%{state | guilds: ids, subscriptions: allowed, known_threads: known}, guilds}
+  end
+
+  # В API Discord номера битов отличаются от внутренних прав KitsuLAN.
+  defp role_permissions(mask) do
+    for {key, bit} <- [
+          view_channel: 10,
+          send_messages: 11,
+          read_history: 16,
+          send_messages_in_threads: 38
+        ],
+        Kitsulan.Guilds.Permissions.has?(mask, key),
+        reduce: 0 do
+      acc -> Bitwise.bor(acc, Bitwise.bsl(1, bit))
+    end
+    |> to_string()
   end
 
   defp creates(guilds) do
@@ -165,13 +192,34 @@ defmodule KitsulanWeb.BotGateway do
       role = %{
         id: id,
         name: "@everyone",
-        permissions: "1024",
+        permissions: if(g.role, do: role_permissions(g.everyone), else: "1024"),
         position: 0,
         color: 0,
         hoist: false,
         managed: false,
         mentionable: false
       }
+
+      roles =
+        if bot = g.role do
+          [
+            role,
+            Map.put(
+              %{
+                role
+                | id: to_string(bot.id),
+                  name: bot.name,
+                  managed: true,
+                  permissions: role_permissions(bot.permissions),
+                  position: bot.position
+              },
+              :tags,
+              %{bot_id: to_string(bot.bot_id)}
+            )
+          ]
+        else
+          [role]
+        end
 
       {"GUILD_CREATE",
        %{
@@ -181,11 +229,11 @@ defmodule KitsulanWeb.BotGateway do
          owner_id: "0",
          unavailable: false,
          channels: Enum.map(g.channels, &JSON.channel/1),
-         roles: [role],
+         roles: roles,
          members: [],
          member_count: 0,
          features: [],
-         threads: [],
+         threads: Enum.map(g.threads, &JSON.channel/1),
          emojis: [],
          stickers: [],
          presences: [],
@@ -221,9 +269,68 @@ defmodule KitsulanWeb.BotGateway do
             do: {"GUILD_DELETE", %{id: to_string(id), unavailable: false}}
 
       added = Map.drop(guilds, MapSet.to_list(state.guilds))
-      dispatch(%{next | seen: :gb_sets.empty()}, removed ++ creates(added))
+      common = Map.take(guilds, MapSet.to_list(state.guilds))
+      changes = thread_changes(state.known_threads, next.known_threads, common)
+      dispatch(%{next | seen: :gb_sets.empty()}, removed ++ creates(added) ++ changes)
     else
       close(state, 4004)
+    end
+  end
+
+  def handle_info({:bot_threads_changed, gid}, state) do
+    if intent?(state, 1) and MapSet.member?(state.guilds, gid) do
+      case BotAPI.threads(state.actor, gid) do
+        {:ok, threads} ->
+          old = Map.filter(state.known_threads, fn {{id, _}, _} -> id == gid end)
+          new = Map.new(threads, &{{gid, &1.id}, thread_ref(&1)})
+          known = state.known_threads |> Map.drop(Map.keys(old)) |> Map.merge(new)
+
+          dispatch(
+            %{state | known_threads: known},
+            thread_changes(old, new, %{gid => %{threads: threads}})
+          )
+
+        _ ->
+          {:ok, state}
+      end
+    else
+      {:ok, state}
+    end
+  end
+
+  def handle_info({:bot_thread, gid, id, op}, state) do
+    key = {gid, id}
+    old = state.known_threads[key]
+
+    if intent?(state, 1) and MapSet.member?(state.guilds, gid) do
+      case BotAPI.channel(state.actor, id, :show) do
+        {:ok, %Kitsulan.Threads.Thread{guild_id: ^gid, archived: false} = thread} ->
+          data = JSON.channel(thread)
+          next = %{state | known_threads: Map.put(state.known_threads, key, thread_ref(thread))}
+
+          if old,
+            do: dispatch(next, [{"THREAD_UPDATE", data}]),
+            else:
+              dispatch(next, [
+                {"THREAD_CREATE", Map.put(data, :newly_created, op == :thread_created)}
+              ])
+
+        {:ok, %Kitsulan.Threads.Thread{guild_id: ^gid, archived: true} = thread}
+        when not is_nil(old) ->
+          dispatch(%{state | known_threads: Map.delete(state.known_threads, key)}, [
+            {"THREAD_UPDATE", JSON.channel(thread)}
+          ])
+
+        _ when not is_nil(old) ->
+          dispatch(%{state | known_threads: Map.delete(state.known_threads, key)}, [
+            {"THREAD_DELETE", old}
+          ])
+
+        _ ->
+          {:ok, state}
+      end
+    else
+      {:ok, state}
     end
   end
 
@@ -236,6 +343,24 @@ defmodule KitsulanWeb.BotGateway do
   end
 
   def handle_info(_, state), do: {:ok, state}
+
+  defp thread_changes(old, new, guilds) do
+    removed =
+      for {{gid, _} = key, ref} <- old,
+          Map.has_key?(guilds, gid),
+          not Map.has_key?(new, key),
+          do: {"THREAD_DELETE", ref}
+
+    added =
+      for {gid, g} <- guilds,
+          t <- g.threads,
+          not Map.has_key?(old, {gid, t.id}),
+          do: {"THREAD_CREATE", JSON.channel(t)}
+
+    removed ++ added
+  end
+
+  defp thread_ref(t), do: Map.take(JSON.channel(t), [:id, :guild_id, :parent_id, :type])
 
   defp active?(%{actor: {_, hash}}), do: Bots.active(hash) != nil
 

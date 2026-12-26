@@ -190,7 +190,7 @@ const ManageRolesMenuContent: React.FC<ManageRolesMenuContentProps> = observer(f
 	const allRoles = useMemo(() => {
 		if (!guild) return [];
 		return Object.values(guild.roles)
-			.filter((role) => !role.isEveryone)
+			.filter((role) => !role.isEveryone && !role.botId)
 			.sort((a, b) => b.position - a.position)
 			.map((role) => ({
 				role,
@@ -299,7 +299,7 @@ export const ManageRolesBottomSheet: React.FC<ManageRolesBottomSheetProps> = obs
 	const allRoles = useMemo(() => {
 		if (!guild) return [];
 		return Object.values(guild.roles)
-			.filter((role) => !role.isEveryone)
+			.filter((role) => !role.isEveryone && !role.botId)
 			.sort((a, b) => b.position - a.position)
 			.map((role) => ({
 				role,

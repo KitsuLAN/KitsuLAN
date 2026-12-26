@@ -12,6 +12,7 @@ export class GuildRole {
 	readonly instanceId: string;
 	readonly id: string;
 	readonly guildId: string;
+	readonly botId: string | null;
 	readonly name: string;
 	readonly color: number;
 	readonly position: number;
@@ -26,6 +27,7 @@ export class GuildRole {
 		this.instanceId = options?.instanceId ?? RuntimeConfig.localInstanceDomain;
 		this.id = guildRole.id;
 		this.guildId = guildId;
+		this.botId = guildRole.bot_id ?? null;
 		this.name = guildRole.name;
 		this.color = guildRole.color;
 		this.position = guildRole.position;
@@ -47,6 +49,7 @@ export class GuildRole {
 			this.guildId,
 			{
 				id: this.id,
+				bot_id: this.botId,
 				name: updates.name ?? this.name,
 				color: updates.color ?? this.color,
 				position: updates.position ?? this.position,
@@ -68,6 +71,7 @@ export class GuildRole {
 	toJSON(): WireGuildRole {
 		return {
 			id: this.id,
+			bot_id: this.botId,
 			name: this.name,
 			color: this.color,
 			position: this.position,

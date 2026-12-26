@@ -6,6 +6,7 @@ import {z} from 'zod';
 
 export const GuildRoleResponse = z.object({
 	id: SnowflakeStringType.describe('The unique identifier for this role'),
+	bot_id: SnowflakeStringType.nullish(),
 	name: z.string().describe('The name of the role'),
 	color: Int32Type.describe('The colour of the role as an integer'),
 	position: Int32Type.describe('The position of the role in the role hierarchy'),

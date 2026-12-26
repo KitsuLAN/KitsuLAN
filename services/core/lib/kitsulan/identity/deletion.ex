@@ -158,20 +158,21 @@ defmodule Kitsulan.Identity.Deletion do
   # --- Надгробие ---
 
   defp tombstone(user) do
-    {:ok, {dead, peers}} =
+    {:ok, {dead, peers, retired}} =
       Repo.transaction(fn ->
         # Дождаться начатого сохранения и закрыть гонку между очисткой и deleted_at.
         Repo.query!("SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE", [user.id])
         Kitsulan.Messages.SavedMedia.clear!(user.id)
 
-        Kitsulan.Bots.retire!(
-          Repo.all(
-            from a in "developer_applications",
-              where: a.user_id == ^user.id,
-              select: a.id,
-              lock: "FOR UPDATE"
+        retired =
+          Kitsulan.Bots.retire!(
+            Repo.all(
+              from a in "developer_applications",
+                where: a.user_id == ^user.id,
+                select: a.id,
+                lock: "FOR UPDATE"
+            )
           )
-        )
 
         for table <- @personal,
             do: Repo.delete_all(from(r in table, where: field(r, :user_id) == ^user.id))
@@ -218,8 +219,10 @@ defmodule Kitsulan.Identity.Deletion do
           from f in "friendships", where: f.low_id == ^user.id or f.high_id == ^user.id
         )
 
-        {dead, peers}
+        {dead, peers, retired}
       end)
+
+    Kitsulan.Bots.cleanup_retired(retired)
 
     for peer <- peers, do: Kitsulan.Relationships.Friends.announce(peer, user.id)
 

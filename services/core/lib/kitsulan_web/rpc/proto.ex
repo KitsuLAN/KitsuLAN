@@ -510,6 +510,7 @@ defmodule KitsulanWeb.Rpc.Proto do
   def role(role) do
     %Kitsulan.Guild.V1.Role{
       role_id: role.id,
+      bot_id: role.bot_id || 0,
       guild_id: role.guild_id,
       name: role.name,
       color: role.color,

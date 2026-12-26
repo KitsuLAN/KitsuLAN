@@ -71,19 +71,25 @@ defmodule Kitsulan.DeveloperApplications do
 
   def rename(_, _, _), do: result({0, nil})
 
-  def delete(uid, id) when id <= 9_223_372_036_854_775_807,
-    do:
+  def delete(uid, id) when id <= 9_223_372_036_854_775_807 do
+    result =
       Repo.transaction(fn ->
         app = Repo.one(from a in owned(uid), where: a.id == ^id, lock: "FOR UPDATE")
         unless app, do: Repo.rollback(Error.new(:not_found, "Приложение не найдено"))
-        Kitsulan.Bots.retire!([id])
+        retired = Kitsulan.Bots.retire!([id])
 
         Repo.delete_all(
           from a in "developer_applications", where: a.id == ^id and a.user_id == ^uid
         )
 
-        app
+        {app, retired}
       end)
+
+    with {:ok, {app, retired}} <- result do
+      Kitsulan.Bots.cleanup_retired(retired)
+      {:ok, app}
+    end
+  end
 
   def delete(_, _), do: result({0, nil})
   defp result({1, [app]}), do: {:ok, app}

@@ -291,6 +291,7 @@ export function directChannel(channel: DirectChannel, peer: UserPartial, state: 
 export function role(source: Role): GuildRole {
 	return {
 		id: id(source.roleId),
+		bot_id: idOrNull(source.botId),
 		name: source.name,
 		color: source.color,
 		position: source.position,

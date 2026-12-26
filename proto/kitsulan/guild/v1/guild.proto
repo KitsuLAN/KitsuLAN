@@ -418,6 +418,7 @@ message Role {
   string unicode_emoji = 10;
   // Порядок групп участников, независимо от прав. Если не задан, используем position.
   optional uint32 hoist_position = 11;
+  fixed64 bot_id = 12;
 }
 
 // Свой эмодзи сообщества (Р292). Им пользуется в любом канале и в личных

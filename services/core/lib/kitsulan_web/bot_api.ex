@@ -69,6 +69,15 @@ defmodule KitsulanWeb.BotAPI do
   defp request(conn, {uid, _}, "GET", ["users", "@me"]),
     do: json(conn, 200, user(Repo.get!(User, uid)))
 
+  defp request(conn, actor, "GET", ["guilds", raw, "threads", "active"]) do
+    with {:ok, gid} <- id(raw),
+         {:ok, threads} <- BotAPI.threads(actor, gid) do
+      json(conn, 200, %{threads: Enum.map(threads, &channel/1), members: []})
+    else
+      e -> failure(conn, e)
+    end
+  end
+
   defp request(conn, actor, "GET", ["guilds", raw, "channels"]) do
     with {:ok, gid} <- id(raw),
          {:ok, channels} <- BotAPI.channels(actor, gid) do
@@ -85,6 +94,10 @@ defmodule KitsulanWeb.BotAPI do
       cond do
         method == "DELETE" ->
           send_resp(conn, 204, "")
+
+        match?({:archive, _, _}, result) ->
+          {:archive, threads, more} = result
+          json(conn, 200, %{threads: Enum.map(threads, &channel/1), members: [], has_more: more})
 
         operation == :show ->
           json(conn, 200, channel(result))
@@ -105,6 +118,20 @@ defmodule KitsulanWeb.BotAPI do
   end
 
   defp request(conn, _, _, _), do: failure(conn, :missing)
+
+  defp operation(conn, "GET", ["threads", "archived", "public"]) do
+    q = URI.decode_query(conn.query_string)
+
+    with [] <- Map.keys(q) -- ["before", "limit"],
+         {:ok, n} <- id(Map.get(q, "limit", "50")),
+         true <- n <= 100,
+         {:ok, before, _} <-
+           if(q["before"], do: DateTime.from_iso8601(q["before"]), else: {:ok, nil, 0}) do
+      {:ok, {:archive, before, n}}
+    else
+      _ -> :invalid
+    end
+  end
 
   defp operation(_, "GET", []), do: {:ok, :show}
 
@@ -202,11 +229,36 @@ defmodule KitsulanWeb.BotAPI do
     end
   end
 
+  def channel(%Kitsulan.Threads.Thread{} = t) do
+    %{
+      id: to_string(t.id),
+      guild_id: to_string(t.guild_id),
+      parent_id: to_string(t.parent_id),
+      owner_id: to_string(t.owner_id || 0),
+      name: t.name,
+      type: if(t.kind == :announcement, do: 10, else: 11),
+      message_count: t.message_count,
+      member_count: min(map_size(t.members), 50),
+      total_message_sent: t.total_message_sent,
+      last_message_id: if(t.last_message_id > 0, do: to_string(t.last_message_id)),
+      rate_limit_per_user: div(t.slowmode_ms, 1000),
+      applied_tags: Enum.map(t.applied_tags, &to_string/1),
+      flags: if(t.pinned, do: 2, else: 0),
+      thread_metadata: %{
+        archived: t.archived,
+        locked: t.locked,
+        auto_archive_duration: t.auto_archive_minutes,
+        archive_timestamp: t.archived_at,
+        create_timestamp: t.inserted_at
+      }
+    }
+  end
+
   def channel(c),
     do: %{
       id: to_string(c.id),
       guild_id: to_string(c.guild_id),
-      type: if(c.kind == :news, do: 5, else: 0),
+      type: Map.fetch!(%{text: 0, news: 5, forum: 15, media: 16}, c.kind),
       name: c.name,
       position: c.position,
       topic: c.topic,

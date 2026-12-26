@@ -137,7 +137,7 @@ defmodule KitsulanWeb.BotAPITest do
              json_response(req(c, :get, item), 200)
   end
 
-  test "3.1.6: установка не даёт доступа к ЛС и публичным веткам", c do
+  test "3.1.6: прежняя установка не даёт доступа к ЛС и публичным веткам", c do
     grant(c, history: true)
 
     {:ok, %{channel: dm}} =
@@ -145,7 +145,9 @@ defmodule KitsulanWeb.BotAPITest do
         c.conn,
         "kitsulan.direct.v1.DirectService",
         "OpenDirectChannel",
-        %Kitsulan.Direct.V1.OpenDirectChannelRequest{user_id: c.user_id}, token: c.owner)
+        %Kitsulan.Direct.V1.OpenDirectChannelRequest{user_id: c.user_id},
+        token: c.owner
+      )
 
     {:ok, %{thread: thread}} =
       call(
@@ -224,12 +226,272 @@ defmodule KitsulanWeb.BotAPITest do
     assert req(%{c | token: new}, :get, c.path).status == 403
   end
 
+  alias Kitsulan.Guild.V1, as: G
+  alias Kitsulan.Thread.V1, as: T
+  alias Kitsulan.Guilds.Permissions
+
+  defp guild(c, action, request),
+    do: call(c.conn, "kitsulan.guild.v1.GuildService", action, request, token: c.owner)
+
+  defp thread(c, channel, kind \\ :THREAD_KIND_PUBLIC) do
+    {:ok, %{thread: th}} =
+      call(
+        c.conn,
+        "kitsulan.thread.v1.ThreadService",
+        "CreateThread",
+        %T.CreateThreadRequest{channel_id: channel, name: "thread", kind: kind},
+        token: c.owner
+      )
+
+    th.thread_id
+  end
+
+  defp patch_thread(c, id, opts) do
+    assert {:ok, _} =
+             call(
+               c.conn,
+               "kitsulan.thread.v1.ThreadService",
+               "UpdateThread",
+               struct!(%T.UpdateThreadRequest{thread_id: id}, opts),
+               token: c.owner
+             )
+  end
+
+  defp role(c) do
+    {:ok, [%{role_id: id}]} = Bots.guild(c.owner_id, :list, c.request)
+    id
+  end
+
+  defp overwrite(c, channel, id, allow, deny) do
+    assert {:ok, _} =
+             guild(c, "SetPermissionOverwrite", %G.SetPermissionOverwriteRequest{
+               guild_id: c.guild_id,
+               channel_id: channel,
+               overwrite: %G.PermissionOverwrite{
+                 target: :OVERWRITE_TARGET_ROLE,
+                 target_id: id,
+                 allow: Permissions.mask(allow),
+                 deny: Permissions.mask(deny)
+               }
+             })
+  end
+
+  test "для управления нужны оба права и роль выше бота, закрытый канал нельзя открыть без доступа",
+       c do
+    request = %{c.request | use_role: true}
+
+    {:ok, %{role: manager}} =
+      guild(c, "CreateRole", %G.CreateRoleRequest{
+        guild_id: c.guild_id,
+        name: "manager",
+        permissions: Permissions.mask([:manage_guild])
+      })
+
+    {:ok, _} =
+      guild(c, "UpdateMember", %G.UpdateMemberRequest{
+        guild_id: c.guild_id,
+        user_id: c.user_id,
+        replace_roles: true,
+        role_ids: [manager.role_id]
+      })
+
+    assert {:error, %{code: :permission_denied}} = Bots.guild(c.user_id, :install, request)
+
+    set = fn rights ->
+      {:ok, _} =
+        guild(c, "UpdateRole", %G.UpdateRoleRequest{
+          guild_id: c.guild_id,
+          role_id: manager.role_id,
+          permissions: Permissions.mask(rights)
+        })
+    end
+
+    set.([:manage_roles])
+    assert {:error, %{code: :permission_denied}} = Bots.guild(c.user_id, :install, request)
+    set.([:manage_roles, :manage_guild])
+    assert {:ok, :ok} = Bots.guild(c.user_id, :install, request)
+    id = role(c)
+
+    assert {:error, "permission_denied", _, _} =
+             guild(
+               %{c | owner: c.user},
+               "SetPermissionOverwrite",
+               %G.SetPermissionOverwriteRequest{
+                 guild_id: c.guild_id,
+                 channel_id: c.secret,
+                 overwrite: %G.PermissionOverwrite{
+                   target: :OVERWRITE_TARGET_ROLE,
+                   target_id: id,
+                   allow: Permissions.mask([:view_channel])
+                 }
+               }
+             )
+
+    {:ok, _} =
+      guild(c, "ReorderRoles", %G.ReorderRolesRequest{
+        guild_id: c.guild_id,
+        role_ids: [manager.role_id, id]
+      })
+
+    assert {:error, %{code: :permission_denied}} = Bots.guild(c.user_id, :install, request)
+    assert {:error, %{code: :permission_denied}} = Bots.guild(c.user_id, :remove, request)
+    assert role(c) == id
+  end
+
+  test "роль наследует @everyone, открывает скрытый канал, не выдаётся людям и удаляется вместе с установкой",
+       c do
+    grant(c, use_role: true, send: false)
+    id = role(c)
+    assert id > 0
+    assert req(c, :get, c.path).status == 200
+    assert req(c, :post, c.path, %{content: "everyone"}).status == 200
+
+    assert {:error, "invalid_argument", _, _} =
+             guild(c, "UpdateMember", %G.UpdateMemberRequest{
+               guild_id: c.guild_id,
+               user_id: c.user_id,
+               replace_roles: true,
+               role_ids: [id]
+             })
+
+    assert {:error, "invalid_argument", _, _} =
+             guild(c, "UpdateRole", %G.UpdateRoleRequest{
+               guild_id: c.guild_id,
+               role_id: id,
+               name: "bad"
+             })
+
+    assert {:error, "invalid_argument", _, _} =
+             guild(c, "DeleteRole", %G.DeleteRoleRequest{guild_id: c.guild_id, role_id: id})
+
+    secret = "/api/v10/channels/#{c.secret}/messages"
+    assert req(c, :get, secret).status == 404
+    overwrite(c, c.secret, id, [:view_channel], [:send_messages])
+    assert req(c, :get, secret).status == 200
+    assert req(c, :post, secret, %{content: "no"}).status == 403
+    grant(c, use_role: true, history: true)
+    assert role(c) == id
+    assert {:error, _} = Bots.guild(c.owner_id, :install, c.request)
+    assert {:ok, :ok} = Bots.guild(c.owner_id, :remove, c.request)
+    assert is_nil(Kitsulan.Repo.get(Kitsulan.Guilds.Role, id))
+    grant(c, use_role: true)
+    assert role(c) != id
+    assert req(c, :get, secret).status == 404
+    other = role(c)
+    assert {:ok, _} = DeveloperApplications.delete(c.owner_id, c.request.application_id)
+    refute Kitsulan.Repo.get(Kitsulan.Guilds.Role, other)
+  end
+
+  test "публичные ветки, приватность, переопределения, запрет записи в архиве и под замком", c do
+    grant(c, use_role: true)
+    id = thread(c, c.public)
+    private = thread(c, c.public, :THREAD_KIND_PRIVATE)
+    hidden = thread(c, c.secret)
+    path = "/api/v10/channels/#{id}"
+    list = "/api/v1/guilds/#{c.guild_id}/threads/active"
+
+    for other <- [private, hidden] do
+      assert req(c, :get, "/api/v10/channels/#{other}").status == 404
+      assert req(c, :post, "/api/v10/channels/#{other}/messages", %{content: "no"}).status == 404
+    end
+
+    assert %{"threads" => [%{"type" => 11, "id" => tid}], "members" => []} =
+             json_response(req(c, :get, list), 200)
+
+    assert tid == to_string(id)
+    assert %{"parent_id" => parent} = json_response(req(c, :get, path), 200)
+    assert parent == to_string(c.public)
+    msgs = path <> "/messages"
+    overwrite(c, c.public, role(c), [], [:send_messages])
+    assert %{"id" => mid} = json_response(req(c, :post, msgs, %{content: "reply"}), 200)
+    item = msgs <> "/" <> mid
+    assert req(c, :patch, item, %{content: "edited"}).status == 200
+    assert %{"content" => "edited"} = json_response(req(c, :get, item), 200)
+    overwrite(c, c.public, role(c), [], [:read_history, :send_messages_in_threads])
+    assert req(c, :get, msgs).status == 403
+    assert req(c, :delete, item).status == 403
+    assert req(c, :post, msgs, %{content: "bad"}).status == 403
+    overwrite(c, c.public, role(c), [:send_messages_in_threads, :read_history], [])
+
+    for opts <- [[locked: true], [locked: false, archived: true]] do
+      patch_thread(c, id, opts)
+      assert req(c, :get, item).status == 200
+      assert req(c, :post, msgs, %{content: "bad"}).status == 403
+      assert req(c, :patch, item, %{content: "bad"}).status == 403
+      assert req(c, :delete, item).status == 403
+    end
+
+    assert %{"threads" => []} = json_response(req(c, :get, list), 200)
+    archive = "/api/v10/channels/#{c.public}/threads/archived/public"
+
+    assert %{"threads" => [%{"id" => ^tid}], "has_more" => false} =
+             json_response(req(c, :get, archive), 200)
+
+    assert req(c, :get, archive <> "?before=bad").status == 400
+    patch_thread(c, id, archived: false)
+    assert req(c, :delete, item).status == 204
+  end
+
+  test "дополнительное право запрашивает разработчик, подтверждает сообщество", c do
+    grant(c, use_role: true)
+    installation = %{c.request | use_role: true, thread_send: true}
+    assert {:error, _} = Bots.guild(c.owner_id, :install, installation)
+
+    assert {:ok, ""} =
+             Bots.manage(c.owner_id, %I.ManageApplicationBotRequest{
+               application_id: c.request.application_id,
+               action: :BOT_ACTION_REQUEST_PERMISSIONS,
+               request_thread_send: true
+             })
+
+    assert {:ok, [%{thread_send: false}]} = Bots.guild(c.owner_id, :list, c.request)
+    assert {:ok, :ok} = Bots.guild(c.owner_id, :install, installation)
+    assert {:ok, [%{thread_send: true}]} = Bots.guild(c.owner_id, :list, c.request)
+  end
+
+  test "новостные ветки и посты форумов доступны, запись в родительский форум закрыта", c do
+    grant(c, use_role: true)
+
+    {:ok, _} =
+      guild(c, "UpdateChannel", %G.UpdateChannelRequest{
+        guild_id: c.guild_id,
+        channel_id: c.public,
+        kind: :CHANNEL_KIND_NEWS
+      })
+
+    news = thread(c, c.public)
+    assert %{"type" => 10} = json_response(req(c, :get, "/api/v10/channels/#{news}"), 200)
+
+    {:ok, %{channel: ch}} =
+      guild(c, "CreateChannel", %G.CreateChannelRequest{
+        guild_id: c.guild_id,
+        kind: :CHANNEL_KIND_FORUM,
+        name: "forum"
+      })
+
+    post = %M.CreateForumPostRequest{
+      channel_id: ch.channel_id,
+      name: "post",
+      content: "topic",
+      nonce: 42
+    }
+
+    {:ok, %{message: msg}} =
+      call(c.conn, "kitsulan.message.v1.MessageService", "CreateForumPost", post, token: c.owner)
+
+    assert req(c, :post, "/api/v10/channels/#{ch.channel_id}/messages", %{content: "bad"}).status ==
+             404
+
+    assert req(c, :post, "/api/v10/channels/#{msg.channel_id}/messages", %{content: "good"}).status ==
+             200
+  end
+
   if System.get_env("KL_DISCORD_REST_MODULES") do
     @tag timeout: 30_000
     test "настоящий @discordjs/rest через HTTP и Endpoint", c do
-      grant(c, history: true)
+      grant(c, history: true, use_role: true)
       path = Path.expand("../support/discord_rest.cjs", __DIR__)
-      args = Enum.map([c.port, c.guild_id, c.public, c.bot], &to_string/1)
+      args = Enum.map([c.port, c.guild_id, c.public, c.bot, thread(c, c.public)], &to_string/1)
 
       {output, status} =
         System.cmd("node", [path | args],

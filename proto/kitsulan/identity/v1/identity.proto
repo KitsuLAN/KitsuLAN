@@ -169,6 +169,7 @@ message ApplicationBot {
   bool requests_send = 4;
   bool requests_history = 5;
   bool requests_live = 6;
+  bool requests_thread_send = 7;
 }
 
 enum BotAction {
@@ -177,6 +178,7 @@ enum BotAction {
   BOT_ACTION_ROTATE = 2;
   BOT_ACTION_REVOKE = 3;
   BOT_ACTION_REQUEST_LIVE = 4;
+  BOT_ACTION_REQUEST_PERMISSIONS = 5;
 }
 
 message ManageApplicationBotRequest {
@@ -185,6 +187,7 @@ message ManageApplicationBotRequest {
   bool request_send = 3;
   bool request_history = 4;
   bool request_live = 5;
+  bool request_thread_send = 6;
 }
 message ManageApplicationBotResponse {
   string token = 1;
@@ -195,6 +198,8 @@ message GuildBot {
   bool send = 2;
   bool history = 3;
   bool live = 4;
+  bool thread_send = 5;
+  fixed64 role_id = 6;
 }
 
 message ListGuildBotsRequest {
@@ -217,6 +222,9 @@ message InstallGuildBotRequest {
   bool send = 4;
   bool history = 5;
   bool live = 6;
+  bool thread_send = 7;
+  // Явное согласие на наследование @everyone и переопределений роли.
+  bool use_role = 8;
 }
 message InstallGuildBotResponse {}
 message RemoveGuildBotRequest {

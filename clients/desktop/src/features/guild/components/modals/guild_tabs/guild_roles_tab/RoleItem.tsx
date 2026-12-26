@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {mailText} from '@app/kitsulan/auth/Email';
 import {DEFAULT_ROLE_COLOR_HEX, getRoleColor} from '@app/features/app/components/dialogs/shared/PermissionComponents';
 import {DropIndicator} from '@app/features/app/components/layout/DropIndicator';
 import {useContextMenuHoverState} from '@app/features/app/hooks/useContextMenuHoverState';
@@ -257,11 +258,11 @@ export const RoleItem: React.FC<RoleItemProps> = observer(
 						</span>
 					)}
 					<span className={styles.overwriteName} data-flx="guild.guild-tabs.guild-roles-tab.role-item.overwrite-name">
-						{role.name || '\u00A0'}
+						{role.botId && mailText('Бот · ', 'Bot · ')}{role.name || '\u00A0'}
 					</span>
 					{isLocked && (
 						<Tooltip
-							text={i18n._(YOU_CANNOT_EDIT_THIS_ROLE_BECAUSE_IT_IS_DESCRIPTOR)}
+							text={role.botId ? mailText('Права управляются в разделе ботов', 'Manage permissions in Bots') : i18n._(YOU_CANNOT_EDIT_THIS_ROLE_BECAUSE_IT_IS_DESCRIPTOR)}
 							data-flx="guild.guild-tabs.guild-roles-tab.role-item.tooltip"
 						>
 							<LockIcon className={styles.lockIcon} data-flx="guild.guild-tabs.guild-roles-tab.role-item.lock-icon" />
