@@ -35,8 +35,14 @@ defmodule Kitsulan.BotMedia do
          true <- Enum.all?(entries, &is_map/1),
          entries =
            Enum.map(entries, fn
-             %{"id" => n} = e when is_integer(n) -> Map.put(e, "id", to_string(n))
-             e -> e
+             e ->
+               # discord.js AttachmentBuilder заполняет необязательные поля null.
+               e =
+                 Map.reject(e, fn {key, v} ->
+                   key in ~w(title waveform duration_secs description) and is_nil(v)
+                 end)
+
+               if is_integer(e["id"]), do: Map.put(e, "id", to_string(e["id"])), else: e
            end),
          {old, new} =
            Enum.split_with(entries, fn e -> is_binary(e["id"]) and byte_size(e["id"]) > 1 end),

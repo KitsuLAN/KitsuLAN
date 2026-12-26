@@ -21,7 +21,7 @@ async function run() {
   assert.equal(reply.channel_id, thread);
   await client.delete(topic + '/messages/' + reply.id);
   const media = await client.post(topic + '/messages', {
-    body: {attachments: [{id: '0'}]}, files: [{name: 'a.png', data: Buffer.from('file')}]
+    body: {attachments: [{id: '0', title: null, waveform: null, duration_secs: null, description: null}]}, files: [{name: 'a.png', data: Buffer.from('file')}]
   });
   assert.equal(media.attachments[0].filename, 'a.png');
   const replaced = await client.patch(topic + '/messages/' + media.id, {
