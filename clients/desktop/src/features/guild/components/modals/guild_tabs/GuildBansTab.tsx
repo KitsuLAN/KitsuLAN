@@ -6,6 +6,7 @@ import {StatusSlate} from '@app/features/app/components/dialogs/shared/StatusSla
 import type {GuildBan} from '@app/features/guild/commands/GuildCommands';
 import * as GuildCommands from '@app/features/guild/commands/GuildCommands';
 
+import {watchBanList} from './BanListRefresh';
 import {BannedUserActionsSheet} from '@app/features/guild/components/modals/guild_tabs/BannedUserActionsSheet';
 import styles from '@app/features/guild/components/modals/guild_tabs/MemberListStyles.module.css';
 import {UserListItem} from '@app/features/guild/components/modals/guild_tabs/UserListItem';
@@ -29,7 +30,7 @@ import {Trans, useLingui} from '@lingui/react/macro';
 import {MagnifyingGlassIcon, ProhibitIcon} from '@phosphor-icons/react';
 import {matchSorter} from 'match-sorter';
 import {observer} from 'mobx-react-lite';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 
 const REVOKE_BAN_DESCRIPTOR = msg({
 	message: 'Revoke ban',
@@ -63,28 +64,35 @@ const GuildBansTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 		[],
 	);
 	const formatTag = useCallback((ban: GuildBan) => NicknameUtils.formatTagForStreamerMode(getRawTag(ban)), [getRawTag]);
-	const fetchBans = useCallback(async () => {
+	const refreshBans = useRef<(() => void) | null>(null);
+	useEffect(() => {
 		setIsLoading(true);
-		try {
-			const fetchedBans = await GuildCommands.fetchBans(guildId);
-			setBans(fetchedBans);
-		} catch (error) {
-			logger.error('Failed to fetch bans', error);
-			showGenericErrorModal({
-				...{
+		setBans([]);
+		const watcher = watchBanList(
+			document,
+			() => GuildCommands.fetchBans(guildId),
+			(rows) => {
+				setBans(rows);
+				setIsLoading(false);
+			},
+			(error, initial) => {
+				logger.error('Failed to fetch bans', error);
+				if (!initial) return;
+				setIsLoading(false);
+				showGenericErrorModal({
 					title: i18n._(COULDN_T_LOAD_BANS_DESCRIPTOR),
 					message: i18n._(TRY_AGAIN_IN_A_MOMENT_DESCRIPTOR),
 					dataFlx: 'guild.guild-tabs.guild-bans-tab.load-bans-error-modal',
-				},
-				defer: true,
-			});
-		} finally {
-			setIsLoading(false);
-		}
+					defer: true,
+				});
+			},
+		);
+		refreshBans.current = watcher.refresh;
+		return () => {
+			refreshBans.current = null;
+			watcher.stop();
+		};
 	}, [guildId, i18n]);
-	useEffect(() => {
-		fetchBans();
-	}, [fetchBans]);
 	const filteredBans = useMemo(() => {
 		const query = searchQuery.trim();
 		if (!query) return bans;
@@ -125,7 +133,7 @@ const GuildBansTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 									type: 'success',
 									children: <Trans>Revoked ban for {NicknameUtils.getDisplayName(ban.user)}</Trans>,
 								});
-								await fetchBans();
+								refreshBans.current?.();
 							} catch (error) {
 								logger.error('Failed to unban member', error);
 								showGenericErrorModal({
@@ -143,7 +151,7 @@ const GuildBansTab: React.FC<{guildId: string}> = observer(({guildId}) => {
 				)),
 			);
 		},
-		[guildId, fetchBans, i18n],
+		[guildId, i18n],
 	);
 	const handleBanContextMenu = useCallback(
 		(ban: GuildBan, event: React.MouseEvent<HTMLElement>, fromButton?: boolean) => {
