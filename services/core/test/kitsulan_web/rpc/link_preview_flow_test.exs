@@ -22,6 +22,21 @@ defmodule KitsulanWeb.Rpc.FakePreviews do
     Agent.update(:fake_previews, &[{"preview", ns, url} | &1])
 
     case URI.parse(url).path do
+      "/gallery/" <> count ->
+        true = conn.body_params["gallery"]
+
+        images =
+          for i <- 1..String.to_integer(count),
+              do: %{blake3: Base.encode16(<<i::256>>, case: :lower)}
+
+        json(conn, %{
+          type: "article",
+          title: "Gallery",
+          url: url,
+          image: hd(images),
+          images: [hd(images) | images]
+        })
+
       "/page" ->
         json(conn, %{
           type: "article",
@@ -311,6 +326,27 @@ defmodule KitsulanWeb.Rpc.LinkPreviewFlowTest do
     assert releases() == [FakePreviews.page_image()]
   end
 
+  test "gallery order, per-file refs, edit and release", %{conn: conn} = ctx do
+    for n <- [1, 10, 11, 20, 21] do
+      url = "https://fox.example/gallery/#{n}"
+      message = send_text(conn, ctx, url)
+      settle()
+      {stored, _} = stored(conn, ctx, message.message_id)
+      hashes = for i <- 1..min(20, n), do: <<i::256>>
+      assert Enum.map(stored.embeds, & &1.image.blake3) == hashes
+      assert hd(stored.embeds).title == "Gallery"
+      edit(conn, ctx, message, "https://fox.example/plain " <> url)
+      settle()
+      {changed, _} = stored(conn, ctx, message.message_id)
+      assert Enum.map(tl(changed.embeds), & &1.image.blake3) == hashes
+      before = length(releases())
+      edit(conn, ctx, message, "removed")
+      assert length(releases()) == before + length(hashes)
+    end
+
+    assert Enum.count(calls(), &match?({"ref", _, _}, &1)) == 62
+  end
+
   test "a link straight to a picture is a picture card", %{conn: conn} = ctx do
     message = send_text(conn, ctx, "https://fox.example/picture.png")
     settle()
@@ -478,5 +514,14 @@ defmodule KitsulanWeb.Rpc.LinkPreviewFlowTest do
     settle()
     {stored, _} = stored(ctx.conn, ctx, m.message_id)
     assert [%{image: %{media_check: "unverified", sensitive: true}}] = stored.embeds
+    gallery = send_text(ctx.conn, ctx, "https://fox.example/gallery/20")
+    settle()
+    {result, _} = stored(ctx.conn, ctx, gallery.message_id)
+    assert length(result.embeds) == 20
+
+    assert Enum.all?(
+             result.embeds,
+             &(&1.image.sensitive and &1.image.media_check == "unverified")
+           )
   end
 end

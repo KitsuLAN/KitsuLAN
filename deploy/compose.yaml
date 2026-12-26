@@ -131,7 +131,7 @@ services:
 
   kitsunebi:
     build:
-      context: &kitsunebi-source ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#1c5474b1d3167aec2fe653bfab207cebff14fc59}
+      context: &kitsunebi-source ${KITSUNEBI_SOURCE:-https://github.com/KitsuLAN/kitsunebi.git#beacd5f76c9ab076f31add3cd365fe0d131db57b}
       labels:
         org.opencontainers.image.version: ${KITSUNEBI_VERSION:-unknown}
         org.opencontainers.image.revision: ${KITSUNEBI_COMMIT:-unknown}

@@ -81,6 +81,11 @@ export const OPEN_IMAGE_IN_FULL_VIEW_DESCRIPTOR = msg({
 	comment: 'Button or menu action label in the channel and chat attachment grid item. Keep it concise.',
 });
 
+const MORE_IMAGES_DESCRIPTOR = msg({
+	message: '{count, plural, one {# more image} other {# more images}}',
+	comment: 'Screen reader label on the last visible tile of a gallery.',
+});
+
 export type LayoutType =
 	| 'single'
 	| 'grid'
@@ -103,10 +108,11 @@ export interface AttachmentGridItemProps {
 	isPreview?: boolean;
 	snapshotIndex?: number;
 	targetAspectRatio?: string;
+	overflowCount?: number;
 }
 
 export const AttachmentGridItem: FC<AttachmentGridItemProps> = observer(
-	({attachment, style, message, mediaAttachments, isPreview, snapshotIndex, targetAspectRatio}) => {
+	({attachment, style, message, mediaAttachments, isPreview, snapshotIndex, targetAspectRatio, overflowCount = 0}) => {
 		const {i18n} = useLingui();
 		const messageViewContext = useMaybeMessageViewContext();
 		const attachmentMediaType = determineMediaType(attachment);
@@ -380,7 +386,7 @@ export const AttachmentGridItem: FC<AttachmentGridItemProps> = observer(
 						onMouseLeave={cancelViewerWarm}
 						onAuxClick={openInBrowser.onAuxClick}
 						onKeyDown={handleClick}
-						aria-label={ariaLabel}
+						aria-label={overflowCount > 0 ? `${ariaLabel}, ${i18n._(MORE_IMAGES_DESCRIPTOR, {count: overflowCount})}` : ariaLabel}
 						data-flx="channel.embeds.attachments.attachment-grid-item.clickable-button"
 					>
 						{isAudio ? (
@@ -476,6 +482,15 @@ export const AttachmentGridItem: FC<AttachmentGridItemProps> = observer(
 										data-flx="channel.embeds.attachments.attachment-grid-item.play-icon"
 									/>
 								</div>
+							</div>
+						)}
+						{overflowCount > 0 && (
+							<div
+								className={styles.overflowOverlay}
+								aria-hidden="true"
+								data-flx="channel.embeds.attachments.attachment-grid-item.overflow-overlay"
+							>
+								+{overflowCount}
 							</div>
 						)}
 					</div>

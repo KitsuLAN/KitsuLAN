@@ -41471,3 +41471,7 @@ msgstr "Use system font"
 #: src/features/user/utils/UserMessageDescriptors.ts
 msgid "Uses your device's interface font instead of Fluxer Sans."
 msgstr "Uses your device's interface font instead of Fluxer Sans."
+
+#: src/features/channel/components/embeds/attachments/AttachmentGridItem.tsx
+msgid "{count, plural, one {# more image} other {# more images}}"
+msgstr "{count, plural, one {# more image} other {# more images}}"

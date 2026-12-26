@@ -26,8 +26,6 @@ defmodule Kitsulan.Messages.Embeds do
 
   @max 5
   @max_url 2048
-  # Kitsunebi грузит страницу и картинку; ждать дольше его собственного срока незачем.
-  @timeout 40_000
   @tasks __MODULE__.Tasks
 
   @doc "Включены ли превью: инстанс не выключил их, и у него есть Kitsunebi."
@@ -88,10 +86,11 @@ defmodule Kitsulan.Messages.Embeds do
   defp preview(namespace, url) do
     case Kitsulan.ShortLinks.unwrap(url) do
       :not_short ->
-        Files.preview(namespace, url)
+        Files.preview_gallery(namespace, url)
 
       {:url, target} ->
-        with {:ok, embed} <- Files.preview(namespace, target), do: {:ok, %{embed | "url" => url}}
+        with {:ok, cards} <- Files.preview_gallery(namespace, target),
+             do: {:ok, Enum.map(cards, &Map.put(&1, "url", url))}
 
       _own_or_gone ->
         :none
@@ -103,8 +102,8 @@ defmodule Kitsulan.Messages.Embeds do
   def kept([], _content), do: []
 
   def kept(embeds, content) do
-    by_url = Map.new(embeds, &{&1["url"], &1})
-    for url <- urls(content), embed = by_url[url], do: embed
+    by_url = Enum.group_by(embeds, & &1["url"])
+    Enum.flat_map(urls(content), &Map.get(by_url, &1, []))
   end
 
   @doc "Файлы превью — картинки: ссылки на них снимаются вместе с сообщением."
@@ -191,22 +190,23 @@ defmodule Kitsulan.Messages.Embeds do
       urls
       |> Task.async_stream(&{&1, preview(namespace, &1)},
         max_concurrency: @max,
-        timeout: @timeout,
-        on_timeout: :kill_task
+        # Тайм-ауты применяет Files. Не обрывать задачу с уже взятыми ссылками на файлы.
+        timeout: :infinity
       )
       |> Enum.flat_map(fn
-        {:ok, {url, {:ok, embed}}} -> [{url, embed}]
+        {:ok, {url, {:ok, cards}}} -> Enum.map(cards, &{url, &1})
         _ -> []
       end)
-      |> Map.new()
 
-    if fresh != %{} do
+    if fresh != [] do
+      cards = Enum.map(fresh, &elem(&1, 1))
+
       checks =
-        Kitsulan.Guilds.MediaFilter.prepare(guild_id, channel_id, actor, [], Map.values(fresh))
+        Kitsulan.Guilds.MediaFilter.prepare(guild_id, channel_id, actor, [], cards)
 
       case Messages.apply_embeds(guild_id, channel_id, message_id, content, fresh, checks) do
         {:ok, _} -> :ok
-        {:error, _} -> release!(Map.values(fresh))
+        {:error, _} -> release!(cards)
       end
     end
 
@@ -214,24 +214,26 @@ defmodule Kitsulan.Messages.Embeds do
   end
 
   @doc """
-  Применить свежие карточки `url => превью` к сообщению — у писателя канала. Текст уже не тот или
+  Применить упорядоченные пары `{url, превью}` к сообщению — у писателя канала. Текст уже не тот или
   превью убраны — карточки выбрасываются. Превью ссылки, что уже есть, остаётся. `:unchanged` или
   `{:changed, сообщение, pts}`; лишние картинки снимаются той же транзакцией.
   """
-  @spec apply_fresh(Message.t(), String.t(), %{String.t() => map()}) ::
+  @spec apply_fresh(Message.t(), String.t(), Enumerable.t()) ::
           :unchanged | {:changed, Message.t(), pos_integer()}
   def apply_fresh(%Message{} = message, content, fresh) do
+    fresh = Enum.group_by(fresh, &elem(&1, 0), &elem(&1, 1))
+
     if message.content != content or message.embeds_suppressed do
-      release!(Map.values(fresh))
+      release!(List.flatten(Map.values(fresh)))
       :unchanged
     else
-      current = Map.new(message.embeds, &{&1["url"], &1})
+      current = Enum.group_by(message.embeds, & &1["url"])
       urls = urls(content)
-      embeds = for url <- urls, embed = current[url] || fresh[url], do: embed
+      embeds = Enum.flat_map(urls, fn url -> current[url] || fresh[url] || [] end)
 
       # Свежая карточка нужна, только если превью этой ссылки ещё нет.
       used = for url <- urls, current[url] == nil, do: url
-      unused = fresh |> Map.drop(used) |> Map.values()
+      unused = fresh |> Map.drop(used) |> Map.values() |> List.flatten()
 
       if embeds == message.embeds do
         release!(unused)

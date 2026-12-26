@@ -651,14 +651,56 @@ defmodule Kitsulan.Files do
   @spec preview(String.t(), String.t()) :: {:ok, map()} | :none
   def preview(namespace, url) do
     with {:ok, base} <- internal_base(),
-         {:ok, card} <- fetch_preview(base, namespace, url) do
+         {:ok, card} <- fetch_preview(base, namespace, url, false) do
       embed(base, namespace, url, card)
     else
       _ -> :none
     end
   end
 
-  defp fetch_preview(base, namespace, url) do
+  @doc "Превью страницы с галереей. Каждый файл получает отдельную ссылку, как у одиночной карточки."
+  def preview_gallery(namespace, url) do
+    deadline = System.monotonic_time(:millisecond) + 35_000
+
+    with {:ok, base} <- internal_base(),
+         {:ok, card} <- fetch_preview(base, namespace, url, true) do
+      # Старый узел отдаёт только image. У прямой картинки всегда один кадр.
+      images =
+        case card do
+          %{"type" => "image"} -> List.wrap(card["image"])
+          %{"images" => [_ | _] = images} -> images
+          _ -> List.wrap(card["image"])
+        end
+
+      cards =
+        images
+        |> Enum.filter(
+          &match?(%{"blake3" => hex} when is_binary(hex) and byte_size(hex) == 64, &1)
+        )
+        |> Enum.uniq_by(& &1["blake3"])
+        |> Enum.take(20)
+        |> Stream.take_while(fn _ -> System.monotonic_time(:millisecond) < deadline end)
+        |> Enum.flat_map(fn image ->
+          case embed(base, namespace, url, Map.put(card, "image", image)) do
+            {:ok, %{"image" => %{} = _file} = item} -> [item]
+            _ -> []
+          end
+        end)
+
+      case cards do
+        [] ->
+          with {:ok, item} <- embed(base, namespace, url, Map.delete(card, "image")),
+               do: {:ok, [item]}
+
+        [first | rest] ->
+          {:ok, [first | Enum.map(rest, &Map.take(&1, ~w(url kind image)))]}
+      end
+    else
+      _ -> :none
+    end
+  end
+
+  defp fetch_preview(base, namespace, url, gallery) do
     now = now()
 
     passport =
@@ -674,7 +716,7 @@ defmodule Kitsulan.Files do
     request =
       Req.new(
         url: "#{base}/v1/ns/#{namespace}/previews",
-        json: %{url: url},
+        json: %{url: url, gallery: gallery},
         headers: [{"kitsunebi-passport", passport}],
         receive_timeout: @preview_timeout,
         retry: false

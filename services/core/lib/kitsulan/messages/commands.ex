@@ -459,7 +459,7 @@ defmodule Kitsulan.Messages.Commands do
           checks
         )
 
-      updated(state, Embeds.apply_fresh(message, content, Map.new(Enum.zip(keys, checked))))
+      updated(state, Embeds.apply_fresh(message, content, Enum.zip(keys, checked)))
     end
   end
 
