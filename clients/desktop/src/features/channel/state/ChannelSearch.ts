@@ -122,15 +122,27 @@ class ChannelSearch {
 		context.lastSearchSortMode = null;
 	}
 
+	forgetGroup(channelId: string): void {
+		const includesDMs = (scope: MessageSearchScope | null) =>
+			scope !== null && scope !== 'current' && scope !== 'all_guilds';
+		for (const [id, context] of this.contexts) {
+			if (id === channelId || includesDMs(context.scope) || includesDMs(context.lastSearchScope)) {
+				this.contexts.delete(id);
+			}
+		}
+	}
+
 	sendMachineEvent(
 		contextId: string,
+		context: ChannelSearchContext,
 		event: SearchMachineEvent,
 		query: string,
 		segments: Array<SearchSegment>,
 		refreshKey: number | null,
 		metadata?: {scope?: MessageSearchScope | null; sortMode?: ChannelSearchSortMode | null},
 	): void {
-		const context = this.getContext(contextId);
+		// A response started before removal cannot populate a new membership.
+		if (this.contexts.get(contextId) !== context) return;
 		context.machineSnapshot = transitionSearchMachineSnapshot(context.machineSnapshot, cloneSearchMachineEvent(event));
 		const machineState = context.machineState;
 		if (machineState.status === 'success') {

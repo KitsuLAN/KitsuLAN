@@ -205,9 +205,10 @@ export const ChannelSearchResults = observer(
 				searchScope?: MessageSearchScope | null,
 				searchSortMode?: ChannelSearchSortMode | null,
 			) => {
-				if (!contextId) return;
+				if (!contextId || !searchContext) return;
 				ChannelSearch.sendMachineEvent(
 					contextId,
+					searchContext,
 					event,
 					currentSearchQuery.current,
 					currentSearchSegments.current,
@@ -215,7 +216,7 @@ export const ChannelSearchResults = observer(
 					{scope: searchScope ?? null, sortMode: searchSortMode ?? null},
 				);
 			},
-			[contextId, normalizedRefreshKey],
+			[contextId, normalizedRefreshKey, searchContext],
 		);
 		const stopPolling = useCallback(() => {
 			if (pollingTimeout.current) {

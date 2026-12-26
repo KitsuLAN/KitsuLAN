@@ -6,6 +6,7 @@ import Authentication from '@app/features/auth/state/Authentication';
 import AuthSession from '@app/features/auth/state/AuthSession';
 import {flushBootHydration} from '@app/features/boot_state/BootHydration';
 import ChannelPins from '@app/features/channel/state/ChannelPins';
+import ChannelSearch from '@app/features/channel/state/ChannelSearch';
 import Channels from '@app/features/channel/state/Channels';
 import UserConnection from '@app/features/connection/state/UserConnection';
 import Emoji from '@app/features/emoji/state/Emoji';
@@ -166,6 +167,10 @@ function handleReadyInternal(data: ReadyPayload, context: GatewayHandlerContext,
 	MemberSidebar.handleGatewayReady();
 	GuildVerification.handleGatewayReady();
 	ThreadGuilds.handleGatewayReady(guilds);
+	// A full sync can follow a removal and rejoin with a different history window.
+	for (const channel of Channels.getPrivateChannels()) {
+		if (channel.isGroupDM()) ChannelSearch.forgetGroup(channel.id);
+	}
 	Channels.handleGatewayReady({channels});
 	ChannelThreads.handleGatewayReady(guilds);
 	ThreadSubscriptions.handleConnectionReady();

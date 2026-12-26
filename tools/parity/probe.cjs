@@ -366,7 +366,27 @@ async function probe() {
 		{case: 'transferOwner', value: 1n},
 		{case: 'leave', value: true},
 	]);
-	console.log('Group DM membership and history RPCs OK');
+	const search = loadModule('../../features/channel/state/ChannelSearch.ts', {
+		AccountScopedWork: {registerCancellation() {}},
+		makeAutoObservable() {},
+		createSearchMachineSnapshot: () => ({}),
+		transitionSearchMachineSnapshot: () => { throw new Error('stale search response applied'); },
+	}).default;
+	const old = search.getContext('42');
+	const other = search.getContext('43');
+	const globalSearch = search.getContext('44');
+	globalSearch.scope = 'all_dms';
+	const previous = search.getContext('45');
+	previous.lastSearchScope = 'all';
+	search.forgetGroup('42');
+	const fresh = search.getContext('42');
+	assert.notEqual(fresh, old);
+	assert.equal(search.getContext('43'), other);
+	assert.notEqual(search.getContext('44'), globalSearch);
+	assert.notEqual(search.getContext('45'), previous);
+	search.sendMachineEvent('42', old, {type: 'channelSearch.loading'}, '', [], null);
+	assert.equal(search.getContext('42'), fresh);
+	console.log('Group DM membership, history and search cache invalidation OK');
 }
 probe().catch(error => {
 	console.error(error);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import ChannelPins from '@app/features/channel/state/ChannelPins';
+import ChannelSearch from '@app/features/channel/state/ChannelSearch';
 import Channels from '@app/features/channel/state/Channels';
 import type {GatewayHandlerContext} from '@app/features/gateway/events/EventRouter';
 import GuildReadState from '@app/features/guild/state/GuildReadState';
@@ -31,6 +32,7 @@ export interface ChannelDeletePayload {
 
 export function cleanupChannelLocalState(channel: Channel): void {
 	const guildId = channel.guild_id;
+	if (channel.type === ChannelTypes.GROUP_DM) ChannelSearch.forgetGroup(channel.id);
 	PiPCommands.clearPiPForChannel(channel.id);
 	VoiceRuntime.handleChannelDelete(channel.id);
 	StageChannels.handleChannelDelete(channel.id);
