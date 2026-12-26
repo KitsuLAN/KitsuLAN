@@ -490,7 +490,7 @@ export function translateEvent(event: Event, context: TranslateContext): Array<D
 			return [dispatch('CHANNEL_CREATE', directChannel(channel, card, state))];
 		}
 		case 'directChannelUpdated':
-			// Меняется только `can_send`, а его Fluxer положить некуда: отказ придёт при отправке.
+			// Поле can_send для ЛС с ботом отслеживает редактор через SessionMirror.
 			return [];
 		case 'friendshipUpdated': {
 			const f = kind.value;

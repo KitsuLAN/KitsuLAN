@@ -6,6 +6,8 @@ import GuildMembers from '@app/features/member/state/GuildMembers';
 import Drafts from '@app/features/messaging/state/MessagingDrafts';
 import Permission from '@app/features/permissions/state/Permission';
 import Users from '@app/features/user/state/Users';
+import {mailText} from '@app/kitsulan/auth/Email';
+import {bridgeGateway} from '@app/kitsulan/rest';
 import {Permissions} from '@fluxer/constants/src/ChannelConstants';
 import {observer} from 'mobx-react-lite';
 
@@ -19,7 +21,11 @@ export const ChannelTextarea = observer(({channel, inputSuppressed = false, plac
 	const accountKey = Users.viewAccountKey;
 	const draft = Drafts.getDraft(channel.id);
 	const draftSegments = Drafts.getDraftSegments(channel.id);
-	let disabled = false;
+	const peer = channel.getRecipientId();
+	const botReadOnly = Boolean(
+		peer && Users.getUser(peer)?.bot && bridgeGateway()?.translateContext().directChannel(BigInt(channel.id))?.canSend === false,
+	);
+	let disabled = botReadOnly;
 	if (!channel.isPrivate()) {
 		disabled =
 			!Permission.can(Permissions.SEND_MESSAGES, channel) ||
@@ -37,7 +43,11 @@ export const ChannelTextarea = observer(({channel, inputSuppressed = false, plac
 			draftSegments={draftSegments}
 			disabled={disabled}
 			inputSuppressed={inputSuppressed}
-			placeholder={placeholder}
+			placeholder={
+				botReadOnly
+					? mailText('Переписка с ботом недоступна. История сохранена.', 'You can still read this chat, but you can’t message this bot.')
+					: placeholder
+			}
 			data-flx="channel.channel-textarea.lexical-channel-textarea-content"
 		/>
 	);

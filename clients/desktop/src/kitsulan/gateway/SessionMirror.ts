@@ -10,6 +10,7 @@ import type {User} from '@kitsulan/proto/kitsulan/identity/v1/identity_pb';
 import {FriendshipState} from '@kitsulan/proto/kitsulan/relationship/v1/relationship_pb';
 import type {NotificationSettings, UserSettings} from '@kitsulan/proto/kitsulan/settings/v1/settings_pb';
 import type {Thread} from '@kitsulan/proto/kitsulan/thread/v1/thread_pb';
+import {observable, runInAction} from 'mobx';
 
 const NONCE_MAP_LIMIT = 1024;
 
@@ -69,7 +70,7 @@ export class SessionMirror {
 	private readonly threads = new Map<bigint, Thread>();
 	/** Личные каналы сессии — с `can_send`: им мост отвечает, можно ли звонить (Р285). */
 	private readonly directGroups = new Map<bigint, DirectGroup>();
-	private readonly directChannels = new Map<bigint, DirectChannel>();
+	private readonly directChannels = observable.map<bigint, DirectChannel>(undefined, {deep: false});
 	private readonly notifications = new Map<bigint, Map<bigint, NotificationSettings>>();
 	/** Свой nonce запроса участников → общий учёт запроса Fluxer (по id он делится на части). */
 	private readonly requests = new Map<bigint, MemberRequestGroup>();
@@ -124,7 +125,7 @@ export class SessionMirror {
 
 	/** Личный канал, открытый командой этой сессии. */
 	observeDirectChannel(channel: DirectChannel, peer: User | undefined): void {
-		this.directChannels.set(channel.channelId, channel);
+		runInAction(() => this.directChannels.set(channel.channelId, channel));
 		if (peer !== undefined) this.rememberUser(peer);
 	}
 
@@ -186,7 +187,7 @@ export class SessionMirror {
 		this.members.clear();
 		this.channels.clear();
 		this.threads.clear();
-		this.directChannels.clear();
+		runInAction(() => this.directChannels.clear());
 		this.directGroups.clear();
 		this.notifications.clear();
 		this.requests.clear();
@@ -222,7 +223,9 @@ export class SessionMirror {
 			this.directGroups.set(group.channelId, group);
 			for (const member of group.members) if (member.userId !== this.selfId) this.rememberUser(member);
 		}
-		for (const channel of synced.directChannels) this.directChannels.set(channel.channelId, channel);
+		runInAction(() => {
+			for (const channel of synced.directChannels) this.directChannels.set(channel.channelId, channel);
+		});
 		for (const row of synced.notificationSettings) this.rememberNotification(row);
 		this.settings = synced.userSettings;
 		this.publishEncrypted();
@@ -362,14 +365,14 @@ export class SessionMirror {
 				break;
 			}
 			case 'directChannelClosed':
-				this.directChannels.delete(kind.value.channelId);
+				runInAction(() => this.directChannels.delete(kind.value.channelId));
 				return;
 			case 'directChannelCreated':
-				if (kind.value.channel !== undefined) this.directChannels.set(kind.value.channel.channelId, kind.value.channel);
+				if (kind.value.channel !== undefined) this.observeDirectChannel(kind.value.channel, undefined);
 				if (kind.value.peer !== undefined) this.rememberUser(kind.value.peer);
 				return;
 			case 'directChannelUpdated':
-				if (kind.value.channel !== undefined) this.directChannels.set(kind.value.channel.channelId, kind.value.channel);
+				if (kind.value.channel !== undefined) this.observeDirectChannel(kind.value.channel, undefined);
 				return;
 			case 'notificationSettingsUpdated':
 				if (kind.value.settings !== undefined) this.rememberNotification(kind.value.settings);
