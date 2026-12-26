@@ -333,6 +333,7 @@ defmodule Kitsulan.Guild.V1.Guild do
   field :visits_enabled, 38, type: :bool, json_name: "visitsEnabled"
   field :visiting, 39, type: :bool
   field :message_history_cutoff_ms, 40, type: :int64, json_name: "messageHistoryCutoffMs"
+  field :media_filter_required, 41, type: :bool, json_name: "mediaFilterRequired"
 end
 
 defmodule Kitsulan.Guild.V1.ForumEmoji do
@@ -1010,6 +1011,11 @@ defmodule Kitsulan.Guild.V1.UpdateGuildRequest do
     proto3_optional: true,
     type: :int64,
     json_name: "messageHistoryCutoffMs"
+
+  field :explicit_content_filter, 28,
+    proto3_optional: true,
+    type: :uint32,
+    json_name: "explicitContentFilter"
 end
 
 defmodule Kitsulan.Guild.V1.UpdateGuildResponse do

@@ -118,6 +118,13 @@ defmodule Kitsulan.Guilds.State do
   defp load_parts(guild) do
     id = guild.id
 
+    listed =
+      Repo.exists?(
+        from d in Kitsulan.Guilds.Directory, where: d.guild_id == ^id and d.status == :approved
+      )
+
+    guild = %{guild | media_filter_required: listed}
+
     overwrites =
       Repo.all(
         from o in Overwrite,

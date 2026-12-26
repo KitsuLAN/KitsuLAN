@@ -86,9 +86,23 @@ defmodule Kitsulan.Messages do
 
   # После отправки, правки и возврата превью ссылки разворачиваются фоном (Ш6в).
   def send_message(guild_id, actor, channel_id, attrs) do
+    checks =
+      Kitsulan.Guilds.MediaFilter.prepare(
+        guild_id,
+        channel_id,
+        actor,
+        Map.get(attrs, :attachments, []),
+        get_in(attrs, [:forward, "embeds"]) || []
+      )
+
     if(guild_id == 0,
       do: DirectServer.run(channel_id, {DirectCommands, :send, [actor, attrs]}),
-      else: at(guild_id, channel_id, {Commands, :send, [actor, channel_id, attrs]})
+      else:
+        at(
+          guild_id,
+          channel_id,
+          {Commands, :send, [actor, channel_id, Map.put(attrs, :checks, checks)]}
+        )
     )
     |> unfurl_after(guild_id)
   end
@@ -252,7 +266,7 @@ defmodule Kitsulan.Messages do
 
   @doc false
   # Карточки фоновой задачи (`Kitsulan.Messages.Embeds`) — писателю канала.
-  def apply_embeds(guild_id, channel_id, message_id, content, fresh) do
+  def apply_embeds(guild_id, channel_id, message_id, content, fresh, checks \\ %{}) do
     if guild_id == 0,
       do:
         DirectServer.run(
@@ -263,7 +277,7 @@ defmodule Kitsulan.Messages do
         at(
           guild_id,
           channel_id,
-          {Commands, :apply_embeds, [channel_id, message_id, content, fresh]}
+          {Commands, :apply_embeds, [channel_id, message_id, content, fresh, checks]}
         )
   end
 

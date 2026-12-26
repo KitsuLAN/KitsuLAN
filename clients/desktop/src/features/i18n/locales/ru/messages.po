@@ -41511,3 +41511,12 @@ msgstr "Хостер может настроить зеркало публичн
 #: src/kitsulan/torrents/PersonalTorrent.tsx
 msgid "Your session changed. Open the download again."
 msgstr "Сессия изменилась. Откройте окно загрузки заново."
+
+msgid "Flagged media and files that cannot be checked are hidden behind a warning."
+msgstr "Помеченные медиа и файлы, которые не удалось проверить, скрываются под предупреждением."
+
+msgid "Could not check this file. Show anyway"
+msgstr "Не удалось проверить файл. Всё равно показать"
+
+msgid "Potentially sensitive media. Show anyway"
+msgstr "Возможно, здесь чувствительный контент. Всё равно показать"

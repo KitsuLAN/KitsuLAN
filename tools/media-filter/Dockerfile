@@ -4,5 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
 WORKDIR /bench
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
-USER node
-ENTRYPOINT ["node", "bench.mjs"]
+RUN mkdir /run/media && chown nobody:nogroup /run/media
+COPY service.mjs ./
+USER nobody
+ENTRYPOINT ["node", "service.mjs"]

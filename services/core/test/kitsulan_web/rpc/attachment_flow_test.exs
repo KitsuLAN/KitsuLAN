@@ -58,6 +58,17 @@ defmodule KitsulanWeb.Rpc.FakeKitsunebi do
     |> send_resp(200, Jason.encode!(%{results: [item]}))
   end
 
+  get "/v1/ns/:ns/blob/:hex" do
+    ["Bearer " <> token] = get_req_header(conn, "authorization")
+    claims = verify!(token)
+
+    true =
+      claims["namespace"] == ns and claims["resource"] == "blake3:" <> hex and
+        claims["action"] == "cas:download"
+
+    send_resp(conn, 200, String.duplicate("x", 1234))
+  end
+
   post "/v1/ns/:ns/blob/:hex/:action" do
     [token] = get_req_header(conn, "kitsunebi-passport")
     claims = verify!(token)
@@ -406,6 +417,69 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
 
     assert {:ok, [%{id: "1", width: 160, height: 120, preview: "https://img.example/s.gif"}]} =
              Kitsulan.Gifs.search("compatible", "", "en")
+  end
+
+  test "проверка медиа передаёт только файл и сохраняет предупреждение при отказе", ctx do
+    socket = "/tmp/kl-test-#{System.unique_integer([:positive])}.sock"
+    {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, ifaddr: {:local, socket}])
+    previous = Application.get_env(:kitsulan, :media_socket)
+    Application.put_env(:kitsulan, :media_socket, socket)
+
+    on_exit(fn ->
+      Application.put_env(:kitsulan, :media_socket, previous)
+      File.rm(socket)
+    end)
+
+    update = fn mode, token ->
+      call(
+        ctx.conn,
+        "kitsulan.guild.v1.GuildService",
+        "UpdateGuild",
+        %G.UpdateGuildRequest{guild_id: ctx.guild_id, explicit_content_filter: mode},
+        token: token
+      )
+    end
+
+    assert {:error, "permission_denied", _, _} = update.(2, ctx.member)
+    assert {:error, "invalid_argument", _, _} = update.(3, ctx.owner)
+    assert {:ok, %{guild: %{explicit_content_filter: 2}}} = update.(2, ctx.owner)
+
+    worker =
+      Task.async(fn ->
+        for reply <- ["clear", "sensitive", "malformed"] do
+          {:ok, sock} = :gen_tcp.accept(listener, 3000)
+          {:ok, <<1, 1234::32, data::binary>>} = :gen_tcp.recv(sock, 1239, 3000)
+          assert data == String.duplicate("x", 1234)
+          :ok = :gen_tcp.send(sock, reply)
+          :gen_tcp.close(sock)
+        end
+      end)
+
+    hashes = for ch <- ["a", "b", "c"], do: String.duplicate(ch, 64)
+    assert {:ok, %{message: m}} = send_with(ctx.conn, ctx, hashes, "", token: ctx.member)
+    Task.await(worker)
+    :gen_tcp.close(listener)
+
+    assert Enum.map(m.attachments, &{&1.media_check, &1.sensitive}) == [
+             {"", false},
+             {"sensitive", true},
+             {"unverified", true}
+           ]
+
+    assert {:ok, %{message: failed}} = send_with(ctx.conn, ctx, [hd(hashes)])
+    assert [%{media_check: "unverified", sensitive: true}] = failed.attachments
+
+    assert {:ok, %{messages: page}} =
+             call(
+               ctx.conn,
+               @messages,
+               "GetHistory",
+               %M.GetHistoryRequest{channel_id: ctx.channel_id}, token: ctx.member)
+
+    assert Enum.find(page, &(&1.message_id == m.message_id)).attachments == m.attachments
+    assert {:ok, _} = update.(0, ctx.owner)
+    assert {:ok, %{message: manual}} = send_with(ctx.conn, ctx, [hd(hashes)], "", sensitive: true)
+    assert [%{media_check: "", sensitive: true}] = manual.attachments
   end
 
   defp claims(passport) do
@@ -866,7 +940,9 @@ defmodule KitsulanWeb.Rpc.AttachmentFlowTest do
                conn,
                @messages,
                "GetAttachmentTicket",
-               %{request | message_id: m.message_id + 1}, token: ctx.owner)
+               %{request | message_id: m.message_id + 1},
+               token: ctx.owner
+             )
 
     {:ok, a} = call(conn, @messages, "GetAttachmentTicket", request, token: ctx.owner)
     {:ok, b} = call(conn, @messages, "GetAttachmentTicket", request, token: ctx.owner)

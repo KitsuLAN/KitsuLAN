@@ -57,11 +57,16 @@ defmodule Kitsulan.Guilds.Commands do
       changes = changes ++ Images.changes(attrs)
       guild = state.guild |> Ecto.Changeset.change(changes) |> Repo.update!()
 
-      if Enum.any?(
-           [:name, :nsfw, :content_warning, :content_warning_text],
-           &(Map.fetch!(guild, &1) != Map.fetch!(state.guild, &1))
-         ),
-         do: Kitsulan.Guilds.Directory.clear(guild.id)
+      guild =
+        if Enum.any?(
+             [:name, :nsfw, :content_warning, :content_warning_text],
+             &(Map.fetch!(guild, &1) != Map.fetch!(state.guild, &1))
+           ) do
+          Kitsulan.Guilds.Directory.clear(guild.id)
+          %{guild | media_filter_required: false}
+        else
+          guild
+        end
 
       if (state.guild.visits_enabled and not guild.visits_enabled) or
            (not state.guild.invites_paused and guild.invites_paused) or
@@ -219,7 +224,12 @@ defmodule Kitsulan.Guilds.Commands do
 
       true ->
         Kitsulan.Guilds.Directory.clear(state.guild.id)
-        guild = state.guild |> Ecto.Changeset.change(owner_id: user_id) |> Repo.update!()
+
+        guild =
+          state.guild
+          |> Ecto.Changeset.change(owner_id: user_id, media_filter_required: false)
+          |> Repo.update!()
+
         {:ok, guild, %{state | guild: guild}, [{:guild_updated, guild}, :permissions_changed]}
     end
   end
@@ -342,7 +352,11 @@ defmodule Kitsulan.Guilds.Commands do
 
       updated =
         guild
-        |> Ecto.Changeset.change(owner_id: heir, heir_ids: List.delete(guild.heir_ids, heir))
+        |> Ecto.Changeset.change(
+          owner_id: heir,
+          media_filter_required: false,
+          heir_ids: List.delete(guild.heir_ids, heir)
+        )
         |> Repo.update!()
 
       # Запись в журнал действий — проекцией (`AuditTrail`, Р363).
@@ -2013,6 +2027,12 @@ defmodule Kitsulan.Guilds.Commands do
       {key, value}, {:ok, changes}
       when key in [:allow_emoji_cloning, :allow_sticker_cloning, :visits_enabled] ->
         {:cont, {:ok, [{key, value}] ++ changes}}
+
+      {:explicit_content_filter, level}, {:ok, changes} when level in 0..2 ->
+        {:cont, {:ok, [explicit_content_filter: level] ++ changes}}
+
+      {:explicit_content_filter, _}, _ ->
+        {:halt, {:error, Error.invalid("explicit_content_filter", "неизвестный режим")}}
 
       {:message_history_cutoff_ms, ms}, {:ok, changes} when is_integer(ms) and ms >= 0 ->
         if ms <= System.system_time(:millisecond) do

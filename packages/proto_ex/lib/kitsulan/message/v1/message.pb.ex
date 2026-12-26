@@ -115,6 +115,7 @@ defmodule Kitsulan.Message.V1.Attachment do
   field :node_until_ms, 11, type: :int64, json_name: "nodeUntilMs"
   field :pinned_to_node, 12, type: :bool, json_name: "pinnedToNode"
   field :sensitive, 13, type: :bool
+  field :media_check, 14, type: :string, json_name: "mediaCheck"
 end
 
 defmodule Kitsulan.Message.V1.Embed do

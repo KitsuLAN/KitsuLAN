@@ -166,6 +166,11 @@ const base64Of = (bytes: Uint8Array): string => btoa(String.fromCharCode(...byte
  * `list` — вложения сообщения или снимка пересылки (Р351): файлы снимка лежат в неймспейсе канала
  * пересылки, адреса и id — как у её собственных.
  */
+function mediaCheckFlags(file: Attachment): number {
+	if (file.mediaCheck === 'unverified') return MessageAttachmentFlags.MEDIA_UNVERIFIED;
+	return file.mediaCheck === 'sensitive' ? MessageAttachmentFlags.MEDIA_FLAGGED : 0;
+}
+
 function attachments(message: Message, list: ReadonlyArray<Attachment>, known: Parties): Array<MessageAttachment> {
 	const result: Array<MessageAttachment> = [];
 	list.forEach((attachment, index) => {
@@ -191,6 +196,7 @@ function attachments(message: Message, list: ReadonlyArray<Attachment>, known: P
 			...(attachment.description !== '' && {description: attachment.description}),
 			nsfw: attachment.sensitive,
 			flags:
+				mediaCheckFlags(attachment) |
 				(attachment.spoiler ? MessageAttachmentFlags.IS_SPOILER : 0) |
 				(attachment.sensitive ? MessageAttachmentFlags.CONTAINS_EXPLICIT_MEDIA : 0),
 		});
@@ -227,7 +233,7 @@ function embedMedia(message: Message, image: Attachment, known: Parties): EmbedM
 		height: image.height,
 		...(image.thumbhash.length > 0 && {placeholder: base64Of(image.thumbhash)}),
 		nsfw: image.sensitive,
-		flags: image.sensitive ? EmbedMediaFlags.CONTAINS_EXPLICIT_MEDIA : 0,
+		flags: mediaCheckFlags(image) | (image.sensitive ? EmbedMediaFlags.CONTAINS_EXPLICIT_MEDIA : 0),
 	};
 }
 

@@ -1,0 +1,29 @@
+# Подключать вместе с compose.yaml. Веса входят в образ.
+services:
+  media-filter:
+    build: ../tools/media-filter
+    network_mode: none
+    restart: unless-stopped
+    read_only: true
+    init: true
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      MEDIA_THRESHOLD: ${KITSULAN_MEDIA_THRESHOLD:-0.85}
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - media-socket:/run/media
+  core:
+    depends_on:
+      media-filter:
+        condition: service_started
+    environment:
+      KITSULAN_MEDIA_SOCKET: /run/media/check.sock
+    volumes:
+      - media-socket:/run/media:ro
+volumes:
+  media-socket:

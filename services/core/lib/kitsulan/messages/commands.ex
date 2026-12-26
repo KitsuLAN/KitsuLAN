@@ -425,9 +425,22 @@ defmodule Kitsulan.Messages.Commands do
   # --- Превью ссылок (Ш6в) ---
 
   @doc "Свежие карточки от фоновой задачи (`Kitsulan.Messages.Embeds`): прав не нужно."
-  def apply_embeds(%State{} = state, channel_id, message_id, content, fresh) do
-    with {:ok, message} <- Store.fetch(channel_id, message_id),
-         do: updated(state, Embeds.apply_fresh(message, content, fresh))
+  def apply_embeds(%State{} = state, channel_id, message_id, content, fresh, checks) do
+    with {:ok, message} <- Store.fetch(channel_id, message_id) do
+      {keys, cards} = Enum.unzip(fresh)
+
+      {[], checked} =
+        Kitsulan.Guilds.MediaFilter.apply_checks(
+          state,
+          channel_id,
+          message.author_id,
+          [],
+          cards,
+          checks
+        )
+
+      updated(state, Embeds.apply_fresh(message, content, Map.new(Enum.zip(keys, checked))))
+    end
   end
 
   @doc "Убрать или вернуть превью (Р226): автору и с правом manage_messages."
@@ -567,7 +580,19 @@ defmodule Kitsulan.Messages.Commands do
     # В ветке (Р360) упомянутые становятся её участниками — до счёта упоминаний.
     {state, joined, capped} = ThreadCommands.mentioned(state, actor, channel_id, mentions)
     recipients = Mentions.recipients(mentions, state, actor, channel_id)
-    attachments = Map.get(attrs, :attachments, [])
+    forward = Map.get(attrs, :forward)
+
+    {attachments, cards} =
+      Kitsulan.Guilds.MediaFilter.apply_checks(
+        state,
+        channel_id,
+        actor,
+        Map.get(attrs, :attachments, []),
+        (forward && forward["embeds"]) || [],
+        Map.get(attrs, :checks, %{})
+      )
+
+    forward = if forward, do: Map.put(forward, "embeds", cards)
 
     # Заблокировавшим автора его упоминание не в счёт (Р49) — это отсеивает функция отправки.
     sent =
@@ -584,7 +609,7 @@ defmodule Kitsulan.Messages.Commands do
           nonce: attrs.nonce,
           attachments: attachments,
           stickers: Map.get(attrs, :stickers, []),
-          forward: Map.get(attrs, :forward),
+          forward: forward,
           torrents: torrents(state, actor, channel_id, content, attrs)
         },
         state.guild.id,

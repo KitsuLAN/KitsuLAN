@@ -252,6 +252,7 @@ defmodule KitsulanWeb.Rpc.Proto do
       owner_id: guild.owner_id,
       default_notification_level:
         Map.fetch!(@notification_levels, guild.default_notification_level),
+      media_filter_required: guild.media_filter_required,
       message_history_cutoff_ms: guild.message_history_cutoff_ms,
       visits_enabled: guild.visits_enabled,
       invites_paused: guild.invites_paused,
@@ -873,7 +874,8 @@ defmodule KitsulanWeb.Rpc.Proto do
       thumbnail_blake3: hex_bytes(a["thumbnail"]),
       thumbhash: base64_bytes(a["thumbhash"]),
       spoiler: a["spoiler"] == true,
-      sensitive: a["sensitive"] == true,
+      sensitive: a["sensitive"] == true or a["media_check"] in ["unverified", "sensitive"],
+      media_check: a["media_check"] || "",
       description: a["description"] || "",
       node_until_ms: if(is_integer(a["node_until"]), do: a["node_until"] * 1000, else: 0),
       pinned_to_node: a["pinned"] == true

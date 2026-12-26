@@ -172,7 +172,14 @@ defmodule Kitsulan.Guilds.Directory do
               })
             end)
 
-            {:ok, :ok, state, []}
+            listed = match?(%{status: :approved}, attrs)
+
+            if g.media_filter_required == listed do
+              {:ok, :ok, state, []}
+            else
+              guild = %{g | media_filter_required: listed}
+              {:ok, :ok, %{state | guild: guild}, [{:guild_updated, guild}]}
+            end
           end
         end
     end

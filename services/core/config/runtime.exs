@@ -359,3 +359,5 @@ case System.get_env("KITSULAN_DISCOVERY_URL", "") do
         raise "KITSULAN_DISCOVERY_URL — нужен адрес HTTPS без учётных данных, запроса и фрагмента"
     end
 end
+
+config :kitsulan, :media_socket, System.get_env("KITSULAN_MEDIA_SOCKET")

@@ -196,6 +196,7 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 	const currentUser = Users.currentUser;
 	const canManageGuild = Permission.can(Permissions.MANAGE_GUILD, {guildId});
 	const isGuildOwner = guild?.ownerId === currentUser?.id;
+	const filterRequired = guild?.features.has(GuildFeatures.MEDIA_FILTER_REQUIRED) ?? false;
 	const isDiscoverable = guild?.features.has(GuildFeatures.DISCOVERABLE) ?? false;
 	const remoteValues: FormInputs = {
 		verification_level: guild?.verificationLevel ?? GuildVerificationLevel.NONE,
@@ -224,7 +225,7 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 				const trimmed = data.content_warning_text.trim();
 				updateData.content_warning_text = trimmed.length > 0 ? trimmed : null;
 			}
-			if (dirtyFields.explicit_content_filter) updateData.explicit_content_filter = data.explicit_content_filter;
+			if (!guild.features.has(GuildFeatures.MEDIA_FILTER_REQUIRED) && dirtyFields.explicit_content_filter) updateData.explicit_content_filter = data.explicit_content_filter;
 			if (data.member_dms_disabled !== guild.features.has(GuildFeatures.MEMBER_DMS_DISABLED)) {
 				const features = new Set(guild.features);
 				if (data.member_dms_disabled) {
@@ -375,7 +376,6 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 							data-flx="guild.guild-tabs.guild-moderation-tab.controller"
 						/>
 					</div>
-					{/* KitsuLAN: проверки картинок и видео у ядра нет (Р364) — раздел скрыт. */}
 					{KitsulanCapabilities.guildContentFilter && (
 						<div className={styles.section} data-flx="guild.guild-tabs.guild-moderation-tab.section--2">
 							<h3 className={styles.sectionTitle} data-flx="guild.guild-tabs.guild-moderation-tab.section-title--2">
@@ -389,7 +389,10 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 									Automatically check images and videos for explicit content in channels not marked for mature content.
 								</Trans>
 							</p>
-							{isDiscoverable && (
+							<p className={styles.sectionDescription}>
+								<Trans>Flagged media and files that cannot be checked are hidden behind a warning.</Trans>
+							</p>
+							{filterRequired && (
 								<p
 									className={styles.sectionDescription}
 									style={{fontStyle: 'italic'}}
@@ -406,9 +409,9 @@ const GuildModerationTab: React.FC<{guildId: string}> = observer(({guildId}) => 
 								control={form.control}
 								render={({field}) => (
 									<RadioGroup
-										value={isDiscoverable ? GuildExplicitContentFilterTypes.ALL_MEMBERS : field.value}
+										value={filterRequired ? GuildExplicitContentFilterTypes.ALL_MEMBERS : field.value}
 										onChange={field.onChange}
-										disabled={!canManageGuild || isDiscoverable}
+										disabled={!canManageGuild || filterRequired}
 										options={[
 											{
 												value: GuildExplicitContentFilterTypes.DISABLED,

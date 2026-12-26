@@ -172,6 +172,14 @@ defmodule Kitsulan.News.Delivery do
       copy = %{
         content: plain_roles(source),
         attachments: files,
+        checks:
+          Kitsulan.Guilds.MediaFilter.prepare(
+            follow.guild_id,
+            follow.channel_id,
+            nil,
+            files,
+            embeds
+          ),
         stickers: source.stickers,
         embeds: embeds,
         crosspost: info,
@@ -211,7 +219,20 @@ defmodule Kitsulan.News.Delivery do
       else
         apply_sync(
           copy,
-          %{content: content, embeds: embeds, crosspost: copy.crosspost, remove: remove},
+          %{
+            content: content,
+            embeds: embeds,
+            checks:
+              Kitsulan.Guilds.MediaFilter.prepare(
+                follow.guild_id,
+                follow.channel_id,
+                nil,
+                [],
+                embeds
+              ),
+            crosspost: copy.crosspost,
+            remove: remove
+          },
           images
         )
       end
@@ -342,6 +363,7 @@ defmodule Kitsulan.News.Delivery do
         blake3: Base.decode16!(file["blake3"], case: :lower),
         name: file["name"] || "file",
         spoiler: file["spoiler"] == true,
+        media_check: file["media_check"],
         sensitive: file["sensitive"] == true,
         description: file["description"] || "",
         from: file["ns"]

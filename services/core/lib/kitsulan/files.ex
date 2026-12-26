@@ -216,6 +216,20 @@ defmodule Kitsulan.Files do
     end
   end
 
+  def scan_passport(ns, hex) do
+    time = now()
+
+    {:ok,
+     sign(%{
+       "sub" => "core",
+       "namespace" => ns,
+       "action" => "cas:download",
+       "resource" => "blake3:" <> hex,
+       "iat" => time,
+       "exp" => time + 30
+     })}
+  end
+
   defp public_image_with_passport(base, hex) do
     exp = now() + @public_ttl
 
@@ -574,7 +588,7 @@ defmodule Kitsulan.Files do
     with {:ok, base} <- internal_base(),
          {:ok, info} <-
            take(base, namespace, %{blake3: Base.decode16!(hex, case: :lower), from: from}) do
-      {:ok, Map.merge(file(namespace, hex, info), Map.take(source, ["sensitive"]))}
+      {:ok, Map.merge(file(namespace, hex, info), Map.take(source, ["sensitive", "media_check"]))}
     end
   end
 
@@ -757,6 +771,7 @@ defmodule Kitsulan.Files do
       "name" => clean_name(ref.name),
       "spoiler" => ref.spoiler,
       "sensitive" => Map.get(ref, :sensitive, false),
+      "media_check" => Map.get(ref, :media_check),
       "description" => String.trim(ref.description)
     })
   end

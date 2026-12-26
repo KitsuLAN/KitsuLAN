@@ -202,6 +202,8 @@ message Guild {
   bool visiting = 39;
   // Нижняя граница истории для участников без READ_HISTORY. Unix мс, 0 — нет доступа.
   int64 message_history_cutoff_ms = 40;
+  // Публикация в каталоге временно требует проверки для всех вне 18+.
+  bool media_filter_required = 41;
 }
 
 // Уровень проверки сообщества (Р364), как у Fluxer. Не прошёл —
@@ -1102,6 +1104,8 @@ message UpdateGuildRequest {
   optional bool visits_enabled = 26;
   // Пропуск сохраняет настройку, 0 отключает частичный доступ.
   optional int64 message_history_cutoff_ms = 27;
+  // 0 — выключен, 1 — без ролей, 2 — все.
+  optional uint32 explicit_content_filter = 28;
 }
 
 message UpdateGuildResponse {

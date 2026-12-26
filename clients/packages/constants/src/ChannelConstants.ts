@@ -159,20 +159,28 @@ export const MessageFlagsDescriptions: Record<keyof typeof MessageFlags, string>
 export const SENDABLE_MESSAGE_FLAGS =
 	MessageFlags.SUPPRESS_EMBEDS | MessageFlags.SUPPRESS_NOTIFICATIONS | MessageFlags.VOICE_MESSAGE;
 export const MessageAttachmentFlags = {
+	MEDIA_FLAGGED: 1 << 6,
+	MEDIA_UNVERIFIED: 1 << 7,
 	IS_SPOILER: 1 << 3,
 	CONTAINS_EXPLICIT_MEDIA: 1 << 4,
 	IS_ANIMATED: 1 << 5,
 } as const;
 export const MessageAttachmentFlagsDescriptions: Record<keyof typeof MessageAttachmentFlags, string> = {
+	MEDIA_FLAGGED: 'Local media filter warning',
+	MEDIA_UNVERIFIED: 'Media check unavailable',
 	IS_SPOILER: 'Attachment is marked as a spoiler',
 	CONTAINS_EXPLICIT_MEDIA: 'Attachment contains explicit media content',
 	IS_ANIMATED: 'Attachment is animated',
 };
 export const EmbedMediaFlags = {
+	MEDIA_FLAGGED: 1 << 6,
+	MEDIA_UNVERIFIED: 1 << 7,
 	CONTAINS_EXPLICIT_MEDIA: 1 << 4,
 	IS_ANIMATED: 1 << 5,
 } as const;
 export const EmbedMediaFlagsDescriptions: Record<keyof typeof EmbedMediaFlags, string> = {
+	MEDIA_FLAGGED: 'Local media filter warning',
+	MEDIA_UNVERIFIED: 'Media check unavailable',
 	CONTAINS_EXPLICIT_MEDIA: 'Embed media contains explicit content',
 	IS_ANIMATED: 'Embed media is animated',
 };

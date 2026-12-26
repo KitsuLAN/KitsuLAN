@@ -84,6 +84,8 @@ message Attachment {
   bool pinned_to_node = 12;
   // Отметка отправителя или унаследованная от источника 18+. Независима от спойлера.
   bool sensitive = 13;
+  // "sensitive" — срабатывание, "unverified" — проверка не завершена.
+  string media_check = 14;
 }
 
 // Превью ссылки (Ш6в): карточку собрал Kitsunebi по OpenGraph, Twitter-карточкам

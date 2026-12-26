@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {needsMediaWarning} from '@app/kitsulan/MediaCheck';
 import {isMediaAttachment} from '@app/features/channel/components/MessageAttachmentUtils';
 import type {ForwardMediaSelection} from '@app/features/messaging/commands/MessageCommands';
 import type {Message} from '@app/features/messaging/models/MessagingMessage';
@@ -187,6 +188,7 @@ function resolveAttachmentThumbnail(
 	attachment: MessageAttachment,
 	showsPlayIcon: boolean,
 ): ForwardMessagePreviewThumbnail | null {
+	if (needsMediaWarning(attachment.flags)) return null;
 	const kind = classifyPreviewAttachment(attachment);
 	const proxyUrl = attachment.proxy_url ?? attachment.url;
 	if (proxyUrl == null) return null;
@@ -204,7 +206,7 @@ function resolveAttachmentThumbnail(
 function resolveEmbedThumbnail(embed: MessageEmbed | undefined): ForwardMessagePreviewThumbnail | null {
 	if (embed == null || embed.thumbnail == null) return null;
 	const {thumbnail} = embed;
-	if (thumbnail.proxy_url == null) return null;
+	if (needsMediaWarning(thumbnail.flags) || thumbnail.proxy_url == null) return null;
 	const isSensitive =
 		embed.nsfw === true || thumbnail.nsfw === true || (thumbnail.flags & EmbedMediaFlags.CONTAINS_EXPLICIT_MEDIA) !== 0;
 	return Object.freeze({

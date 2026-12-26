@@ -163,7 +163,7 @@ defmodule Kitsulan.Messages.Embeds do
       %{channel_id: channel_id, id: id, content: content} = message
 
       # В кластере ядра (Р342) — на наименее загруженном узле; он не отвечает — здесь.
-      args = [guild_id, channel_id, id, content, missing]
+      args = [guild_id, channel_id, id, content, missing, message.author_id]
 
       try do
         {:ok, _} =
@@ -184,7 +184,7 @@ defmodule Kitsulan.Messages.Embeds do
   @doc false
   # Карточки ссылок — параллельно; готовые отдаются писателю канала. Не принял — ссылки на
   # картинки снимаются.
-  def unfurl(guild_id, channel_id, message_id, content, urls) do
+  def unfurl(guild_id, channel_id, message_id, content, urls, actor \\ nil) do
     namespace = Files.namespace(guild_id, channel_id)
 
     fresh =
@@ -201,7 +201,10 @@ defmodule Kitsulan.Messages.Embeds do
       |> Map.new()
 
     if fresh != %{} do
-      case Messages.apply_embeds(guild_id, channel_id, message_id, content, fresh) do
+      checks =
+        Kitsulan.Guilds.MediaFilter.prepare(guild_id, channel_id, actor, [], Map.values(fresh))
+
+      case Messages.apply_embeds(guild_id, channel_id, message_id, content, fresh, checks) do
         {:ok, _} -> :ok
         {:error, _} -> release!(Map.values(fresh))
       end

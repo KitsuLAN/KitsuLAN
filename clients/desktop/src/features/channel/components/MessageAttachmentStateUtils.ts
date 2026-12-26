@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {needsMediaWarning} from '@app/kitsulan/MediaCheck';
 import {splitMediaAndFileAttachments} from '@app/features/channel/components/MessageAttachmentUtils';
 import AttachmentUrlRefresher from '@app/features/messaging/state/AttachmentUrlRefresher';
 import {mapAttachmentsWithExpiry} from '@app/features/messaging/utils/AttachmentExpiryUtils';
@@ -34,7 +35,8 @@ export const getAttachmentRenderingState = (
 	const enrichedAttachments = expiryApplied.map((entry) => entry.attachment);
 	const activeAttachments = expiryApplied.filter((entry) => !entry.isExpired).map((entry) => entry.attachment);
 	const {mediaAttachments} = splitMediaAndFileAttachments(activeAttachments);
-	const shouldUseMosaic = mediaAttachments.length > 0 && UserSettings.inlineAttachmentMedia;
+	const shouldUseMosaic = mediaAttachments.length > 0 && UserSettings.inlineAttachmentMedia &&
+		!mediaAttachments.some((file) => needsMediaWarning(file.flags));
 	return {
 		enrichedAttachments,
 		mediaAttachments,

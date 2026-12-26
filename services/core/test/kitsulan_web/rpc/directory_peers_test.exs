@@ -190,6 +190,8 @@ defmodule KitsulanWeb.Rpc.DirectoryPeersTest do
                  decision: :DIRECTORY_STATUS_APPROVED
                })
 
+      assert {:ok, %{guild: %{media_filter_required: true}}} = Kitsulan.Guilds.state(c.guild_id)
+
       request = challenge(c, offset + 1)
       assert {:ok, response} = export(c, request)
 
@@ -220,6 +222,8 @@ defmodule KitsulanWeb.Rpc.DirectoryPeersTest do
                  guild_id: c.guild_id,
                  version: approved.version
                })
+
+      assert {:ok, %{guild: %{media_filter_required: false}}} = Kitsulan.Guilds.state(c.guild_id)
 
       assert {:ok, %{payload: ""}} = export(c, challenge(c, offset + 2))
     end

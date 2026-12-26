@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import {needsMediaWarning} from '@app/kitsulan/MediaCheck';
 import Accessibility from '@app/features/accessibility/state/Accessibility';
 import {SpoilerOverlay} from '@app/features/app/components/shared/SpoilerOverlay';
 import styles from '@app/features/channel/components/embeds/ChannelEmbed.module.css';
@@ -47,7 +48,9 @@ import {XIcon} from '@phosphor-icons/react';
 import {clsx} from 'clsx';
 import {observer} from 'mobx-react-lite';
 import type React from 'react';
-import {type FC, useCallback, useMemo} from 'react';
+import {MediaWarning} from '@app/features/channel/components/MediaWarning';
+import {isSensitiveMediaBlocked} from '@app/features/messaging/hooks/useMatureMedia';
+import {type FC, useCallback, useMemo, useState} from 'react';
 
 const mediaFocusRingClass = messageStyles.mediaFocusRing;
 
@@ -181,7 +184,14 @@ export const Embed: FC<EmbedProps> = observer((props: EmbedProps) => {
 				</div>
 			</div>,
 		);
+	const [revealed, setRevealed] = useState<string>();
 	if (isDuplicateEmbed) return null;
+	const flags = (embed.image?.flags ?? 0) | (embed.thumbnail?.flags ?? 0);
+	if (needsMediaWarning(flags)) {
+		if (isSensitiveMediaBlocked(true, message.channelId)) return null;
+		const key = JSON.stringify([message.id, embedIndex, embed.image?.content_hash, embed.thumbnail?.content_hash, flags]);
+		if (revealed !== key) return <MediaWarning flags={flags} onReveal={() => setRevealed(key)} />;
+	}
 	const hasRichContent = hasRichEmbedContent(embed);
 	if (!hasRichContent) {
 		if (embed.type === MessageEmbedTypes.AUDIO && embed.audio?.proxy_url) {

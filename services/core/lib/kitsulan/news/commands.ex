@@ -275,6 +275,17 @@ defmodule Kitsulan.News.Commands do
         {:ok, :duplicate, state, []}
 
       true ->
+        {files, embeds} =
+          Kitsulan.Guilds.MediaFilter.apply_checks(
+            state,
+            channel_id,
+            nil,
+            copy.attachments,
+            copy.embeds,
+            Map.get(copy, :checks, %{})
+          )
+
+        copy = %{copy | attachments: files, embeds: embeds}
         sent = Store.deliver_crosspost!(channel_id, state.guild.id, copy)
         people = MessageCommands.people(state, [sent.message])
         {:ok, :delivered, state, [{:message_created, sent.message, sent.pts, people}]}
@@ -283,7 +294,17 @@ defmodule Kitsulan.News.Commands do
 
   @doc "Копия вслед за исходным (`Store.sync_crosspost!/3`); копии нет — `:gone`."
   def sync(%State{} = state, channel_id, message_id, changes) do
-    case Store.sync_crosspost!(channel_id, message_id, changes) do
+    {[], cards} =
+      Kitsulan.Guilds.MediaFilter.apply_checks(
+        state,
+        channel_id,
+        nil,
+        [],
+        changes.embeds,
+        Map.get(changes, :checks, %{})
+      )
+
+    case Store.sync_crosspost!(channel_id, message_id, %{changes | embeds: cards}) do
       nil ->
         {:ok, :gone, state, []}
 

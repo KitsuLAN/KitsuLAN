@@ -90,6 +90,8 @@ defmodule Kitsulan.Webhooks do
 
   def execute({guild, channel}, digest, thread, input, key) do
     with {:ok, data} <- WebhookMedia.prepare(guild, channel, input) do
+      checks = Kitsulan.Guilds.MediaFilter.prepare(guild, channel, nil, data.files, data.cards)
+      data = Map.put(data, :checks, checks)
       result = Server.run(guild, {__MODULE__, :deliver, [digest, thread, data, key]})
 
       unless match?({:ok, %{inserted: true}}, result) do
@@ -123,6 +125,18 @@ defmodule Kitsulan.Webhooks do
 
   defp publish(state, hook, thread, data, key) do
     channel = thread || hook.channel_id
+
+    {files, cards} =
+      Kitsulan.Guilds.MediaFilter.apply_checks(
+        state,
+        channel,
+        nil,
+        data.files,
+        data.cards,
+        data.checks
+      )
+
+    data = %{data | files: files, cards: cards}
 
     case Repo.transaction(fn -> insert(state, hook, channel, data, key) end) do
       {:ok, {id, events}} ->

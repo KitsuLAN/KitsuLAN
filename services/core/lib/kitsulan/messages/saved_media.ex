@@ -156,6 +156,7 @@ defmodule Kitsulan.Messages.SavedMedia do
       name: file["name"] || "media",
       description: alt,
       spoiler: file["spoiler"] == true,
+      media_check: file["media_check"],
       sensitive: adult or file["sensitive"] == true
     }
   end

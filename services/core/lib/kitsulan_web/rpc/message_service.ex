@@ -522,7 +522,18 @@ defmodule KitsulanWeb.Rpc.MessageService do
            name: r.name,
            applied_tags: r.applied_tags,
            auto_archive_minutes: r.auto_archive_minutes,
-           starter: starter
+           starter:
+             Map.put(
+               starter,
+               :checks,
+               Kitsulan.Guilds.MediaFilter.prepare(
+                 guild_id,
+                 r.channel_id,
+                 ctx.user.id,
+                 starter.attachments,
+                 []
+               )
+             )
          },
          {:ok, result} <-
            Kitsulan.Threads.create(ctx.user.id, r.channel_id, attrs)

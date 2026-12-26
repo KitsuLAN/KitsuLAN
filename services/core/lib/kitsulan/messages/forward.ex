@@ -157,6 +157,7 @@ defmodule Kitsulan.Messages.Forward do
       blake3: Base.decode16!(file["blake3"], case: :lower),
       name: file["name"] || "file",
       spoiler: file["spoiler"] == true,
+      media_check: file["media_check"],
       sensitive: file["sensitive"] == true,
       description: file["description"] || "",
       from: file["ns"]

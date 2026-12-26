@@ -205,6 +205,7 @@ function defaultLevel(request: BridgeRequest, value: unknown): NotificationLevel
  * (Р289). Баннер, заставку, свой адрес и битрейт голоса мост выставляет сам — их в наборе пропустить.
  */
 const DERIVED_FEATURES: ReadonlySet<string> = new Set([
+	GuildFeatures.MEDIA_FILTER_REQUIRED,
 	GuildFeatures.VISITS_ENABLED,
 	GuildFeatures.BANNER,
 	GuildFeatures.INVITE_SPLASH,
@@ -342,6 +343,7 @@ async function setRoles(request: BridgeRequest, add: boolean): Promise<undefined
 }
 
 const GUILD_FIELDS = new Set([
+	'explicit_content_filter',
 	'message_history_cutoff',
 	'name',
 	'icon',
@@ -417,6 +419,9 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 		rejectUnknown(request, body, GUILD_FIELDS);
 		const guildId = guildIdOf(request);
 		// Fluxer шлёт `mfa_level`, только когда владелец его меняет.
+		if ('explicit_content_filter' in body && ![0, 1, 2].includes(body.explicit_content_filter as number)) {
+			throw invalidField(request, 'explicit_content_filter');
+		}
 		if ('mfa_level' in body) await setSecondFactorRequired(request, guildId, body.mfa_level);
 		const icon = await imageField(request, 'icon', GUILD_IMAGES.icon, guildId);
 		const banner = await imageField(request, 'banner', GUILD_IMAGES.banner, guildId);
@@ -438,6 +443,7 @@ export const GUILD_ROUTES: ReadonlyArray<Route> = [
 						defaultNotificationLevel: defaultLevel(request, body.default_message_notifications),
 					}),
 					...('features' in body && featuresOf(request, body.features)),
+					...('explicit_content_filter' in body && {explicitContentFilter: body.explicit_content_filter as number}),
 					...('message_history_cutoff' in body && {
 						messageHistoryCutoffMs: body.message_history_cutoff === null ? 0n : historyCutoff(request, body.message_history_cutoff),
 					}),
