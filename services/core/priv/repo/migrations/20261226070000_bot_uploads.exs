@@ -1,7 +1,7 @@
 defmodule Kitsulan.Repo.Migrations.BotUploads do
   use Ecto.Migration
 
-  def change do
+  def up do
     create table(:bot_uploads, primary_key: false) do
       add :ticket, :binary, primary_key: true
       add :put_key, :binary, null: false
@@ -18,6 +18,10 @@ defmodule Kitsulan.Repo.Migrations.BotUploads do
     create unique_index(:bot_uploads, [:put_key])
     create index(:bot_uploads, [:role_id])
     create index(:bot_uploads, [:expires_at])
-    execute("SELECT grant_app_role()", "SELECT 1")
+    execute "SELECT grant_app_role()"
+  end
+
+  def down do
+    drop table(:bot_uploads)
   end
 end

@@ -96,6 +96,8 @@ defmodule KitsulanWeb.AuditTrailTest do
       end
 
       for {module, name} <- Map.keys(table) do
+        Code.ensure_loaded!(module)
+
         assert function_exported?(module, name, 2) or
                  Enum.any?(3..7, &function_exported?(module, name, &1)),
                "в таблице лишняя команда #{inspect(module)}.#{name}"

@@ -1,7 +1,7 @@
 defmodule Kitsulan.Repo.Migrations.BotUploadParts do
   use Ecto.Migration
 
-  def change do
+  def up do
     alter table(:bot_uploads) do
       add :part_size, :integer
       add :assembling_at, :timestamptz
@@ -20,6 +20,15 @@ defmodule Kitsulan.Repo.Migrations.BotUploadParts do
     end
 
     create unique_index(:bot_upload_parts, [:put_key])
-    execute("SELECT grant_app_role()", "SELECT 1")
+    execute "SELECT grant_app_role()"
+  end
+
+  def down do
+    drop table(:bot_upload_parts)
+
+    alter table(:bot_uploads) do
+      remove :assembling_at
+      remove :part_size
+    end
   end
 end

@@ -6,7 +6,7 @@ defmodule Kitsulan.Bots do
   import Ecto.Query
   alias Kitsulan.{Error, Repo, Secret, Snowflake}
   alias Kitsulan.Identity.User
-  alias Kitsulan.Guilds.{Commands, Permissions, Role, Server, State}
+  alias Kitsulan.Guilds.{AuditTrail, Commands, Permissions, Role, Server, State}
 
   @bot_flag Bitwise.bsl(1, 1)
   @deleted_flag Bitwise.bsl(1, 3)
@@ -217,6 +217,18 @@ defmodule Kitsulan.Bots do
     end
   end
 
+  # Вложенная команда не проходит через Server.apply_command. Пишем журнал
+  # в той же транзакции, что и установку или удаление бота.
+  defp role_command(state, action, args) do
+    command = {Commands, action, args}
+    before = AuditTrail.capture(command, state)
+
+    with {:ok, reply, next, events} = result <- Kitsulan.Command.apply(command, state) do
+      AuditTrail.record!(command, before, reply, state, next, events)
+      result
+    end
+  end
+
   defp perform(state, _, :list, _) do
     rows =
       Repo.all(
@@ -259,7 +271,7 @@ defmodule Kitsulan.Bots do
         if Repo.delete_all(row) == {0, nil}, do: Repo.rollback(missing())
 
         if role do
-          with {:ok, _, next, events} <- Commands.remove_bot_role(state, actor, role),
+          with {:ok, _, next, events} <- role_command(state, :remove_bot_role, [actor, role]),
                do: {:ok, :ok, next, events}
         else
           {:ok, :ok, state, []}
@@ -298,7 +310,7 @@ defmodule Kitsulan.Bots do
                   do: permission
             )
 
-          with {:ok, _, next, events} <- Commands.put_bot_role(state, actor, bot, mask),
+          with {:ok, _, next, events} <- role_command(state, :put_bot_role, [actor, bot, mask]),
                do: {:ok, :ok, next, events}
         else
           {:ok, :ok, state, []}

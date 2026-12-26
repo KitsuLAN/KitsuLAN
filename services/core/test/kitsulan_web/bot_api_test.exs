@@ -902,6 +902,27 @@ defmodule KitsulanWeb.BotAPITest do
     other = role(c)
     assert {:ok, _} = DeveloperApplications.delete(c.owner_id, c.request.application_id)
     refute Kitsulan.Repo.get(Kitsulan.Guilds.Role, other)
+
+    {:ok, %{entries: entries}} =
+      guild(c, "ListAuditLog", %G.ListAuditLogRequest{guild_id: c.guild_id})
+
+    actions =
+      for e <- entries,
+          e.target_id in [id, other] and
+            e.action in [
+              :AUDIT_ACTION_ROLE_CREATE,
+              :AUDIT_ACTION_ROLE_UPDATE,
+              :AUDIT_ACTION_ROLE_DELETE
+            ],
+          do: {e.target_id, e.action, e.actor_id}
+
+    assert actions == [
+             {other, :AUDIT_ACTION_ROLE_DELETE, 0},
+             {other, :AUDIT_ACTION_ROLE_CREATE, c.owner_id},
+             {id, :AUDIT_ACTION_ROLE_DELETE, c.owner_id},
+             {id, :AUDIT_ACTION_ROLE_UPDATE, c.owner_id},
+             {id, :AUDIT_ACTION_ROLE_CREATE, c.owner_id}
+           ]
   end
 
   test "публичные ветки, приватность, переопределения, запрет записи в архиве и под замком", c do

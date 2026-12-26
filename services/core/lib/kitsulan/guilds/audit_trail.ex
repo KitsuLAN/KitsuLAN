@@ -40,6 +40,9 @@ defmodule Kitsulan.Guilds.AuditTrail do
     {Commands, :delete_overwrite} => :overwrites,
     {Commands, :replace_overwrites} => :overwrites,
     # Роли
+    {Commands, :put_bot_role} => :bot_role,
+    {Commands, :remove_bot_role} => :bot_role,
+    {Kitsulan.Bots, :cleanup_role} => :retired_role,
     {Commands, :create_role} => :role_create,
     {Commands, :update_role} => :role_update,
     {Commands, :delete_role} => :role_delete,
@@ -290,6 +293,21 @@ defmodule Kitsulan.Guilds.AuditTrail do
         Map.has_key?(ctx.old.channels, id),
         entry <- overwrite_entries(ctx, ctx.old.channels[id], new),
         do: {rpc(actor), entry}
+  end
+
+  defp entries(:bot_role, %{args: [actor | _], events: [{:role_created, role} | _]} = ctx),
+    do: entries(:role_create, %{ctx | args: [actor], reply: role})
+
+  defp entries(:bot_role, %{args: [actor | _], events: [{:role_updated, role} | _]} = ctx),
+    do: entries(:role_update, %{ctx | args: [actor, role.id]})
+
+  defp entries(:bot_role, %{args: [actor | _], events: [{:role_deleted, id} | _]} = ctx),
+    do: entries(:role_delete, %{ctx | args: [actor, id]})
+
+  defp entries(:retired_role, %{events: events, old: old}) do
+    for {:role_deleted, id} <- events,
+        role = Map.fetch!(old.roles, id),
+        do: {:server, role_entry("role.delete", role, deleted(role, @role_fields))}
   end
 
   defp entries(:role_create, %{args: [actor | _], reply: %{id: _} = role}),
