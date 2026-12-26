@@ -41376,3 +41376,7 @@ msgstr "Incoming call from {name}"
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
 msgid "Incoming video call from {name}"
 msgstr "Incoming video call from {name}"
+
+#: src/features/voice/components/popout/PoppedOutOverlay.tsx
+msgid "Stage is popped out"
+msgstr "Stage is popped out"

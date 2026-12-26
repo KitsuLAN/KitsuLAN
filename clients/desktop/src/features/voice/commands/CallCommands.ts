@@ -119,7 +119,7 @@ function setupPendingRing(channelId: string, recipients: Array<string>): void {
 	pendingRing = {channelId, recipients, dispose};
 }
 
-export function startCall(channelId: string, selected?: Array<string>): void {
+export function startCall(channelId: string, selected?: Array<string>, kind: 'voice' | 'video' = 'voice'): void {
 	const currentUser = Users.getCurrentUser();
 	if (!currentUser) {
 		return;
@@ -128,17 +128,17 @@ export function startCall(channelId: string, selected?: Array<string>): void {
 	CallInitiator.markInitiated(channelId, recipients);
 	if (recipients.length) setupPendingRing(channelId, recipients);
 	else clearPendingRing();
-	void VoiceRuntime.withEngine('join', (engine) => engine.connectToVoiceChannel(null, channelId));
+	void VoiceRuntime.withEngine('join', (engine) => engine.connectToVoiceChannel(null, channelId, {startWithCamera: kind === 'video'}));
 }
 
-export function joinCall(channelId: string): void {
+export function joinCall(channelId: string, kind: 'voice' | 'video' = 'voice'): void {
 	const currentUser = Users.getCurrentUser();
 	if (!currentUser) {
 		return;
 	}
 	CallState.clearPendingRinging(channelId, [currentUser.id]);
 	Sound.stopIncomingRing();
-	void VoiceRuntime.withEngine('join', (engine) => engine.connectToVoiceChannel(null, channelId));
+	void VoiceRuntime.withEngine('join', (engine) => engine.connectToVoiceChannel(null, channelId, {startWithCamera: kind === 'video'}));
 }
 
 export async function leaveCall(channelId: string): Promise<void> {

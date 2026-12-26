@@ -368,7 +368,15 @@ class VoiceEngineV2AppConnectionHostAdapter extends Store {
 		this.throttle.setLatestAttemptId(this.connectionSnapshot.context.connectionAttemptId + 1);
 	}
 
-	startConnection(guildId: string | null, channelId: string): boolean {
+	private cameraAttempt: number | null = null;
+
+	consumeCameraRequest(attemptId: number): boolean {
+		if (attemptId !== this.cameraAttempt || !this.isLatestConnectionAttempt(attemptId)) return false;
+		this.cameraAttempt = null;
+		return true;
+	}
+
+	startConnection(guildId: string | null, channelId: string, startWithCamera = false): boolean {
 		assertOptionalNonEmptyString(guildId, 'startConnection.guildId');
 		assertNonEmptyString(channelId, 'startConnection.channelId');
 		if (this.throttle.shouldThrottle()) {
@@ -378,6 +386,7 @@ class VoiceEngineV2AppConnectionHostAdapter extends Store {
 		this.throttle.recordConnectRequest();
 		this.update(() => {
 			this.transitionConnection({type: 'connection.start', guildId, channelId});
+			this.cameraAttempt = startWithCamera ? this.connectionSnapshot.context.connectionAttemptId : null;
 		});
 		this.syncThrottleToCurrentAttempt();
 		this.throttle.setInFlightConnect(true);

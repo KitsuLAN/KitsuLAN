@@ -470,7 +470,7 @@ export const ChannelHeader = observer(
 				if (isInCall) {
 					void CallCommands.leaveCall(channel.id);
 				} else if (CallState.hasActiveCall(channel.id)) {
-					CallCommands.joinCall(channel.id);
+					CallCommands.joinCall(channel.id, 'video');
 				} else {
 					await CallUtils.requestStartCall(
 						i18n,

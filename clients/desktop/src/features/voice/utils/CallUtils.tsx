@@ -54,7 +54,7 @@ export function getCallStartRequestOptions(
 	};
 }
 
-async function checkAndStartCall(i18n: I18n, channelId: string, selected?: Array<string>): Promise<boolean> {
+async function checkAndStartCall(i18n: I18n, channelId: string, kind: 'voice' | 'video', selected?: Array<string>): Promise<boolean> {
 	try {
 		const {ringable} = await CallCommands.checkCallEligibility(channelId);
 		if (!ringable) {
@@ -63,7 +63,7 @@ async function checkAndStartCall(i18n: I18n, channelId: string, selected?: Array
 			);
 			return false;
 		}
-		CallCommands.startCall(channelId, selected);
+		CallCommands.startCall(channelId, selected, kind);
 		if (selected?.length === 0) {
 			ToastCommands.createToast({type: 'info', children: i18n._(SILENT_CALL_NOTICE)});
 		}
@@ -74,7 +74,8 @@ async function checkAndStartCall(i18n: I18n, channelId: string, selected?: Array
 	}
 }
 
-function GroupCallDialog({channelId, ids, title, i18n, showSilentCallTip}: {
+function GroupCallDialog({channelId, ids, title, i18n, kind, showSilentCallTip}: {
+	kind: 'voice' | 'video';
 	channelId: string;
 	ids: Array<string>;
 	title: string;
@@ -107,7 +108,7 @@ function GroupCallDialog({channelId, ids, title, i18n, showSilentCallTip}: {
 			}
 			primaryText={selected.length ? title : ru ? 'Начать без вызова' : 'Start quietly'}
 			primaryVariant="primary"
-			onPrimary={async () => { await checkAndStartCall(i18n, channelId, selected); }}
+			onPrimary={async () => { await checkAndStartCall(i18n, channelId, kind, selected); }}
 		/>
 	);
 }
@@ -121,7 +122,7 @@ export async function requestStartCall(
 	VoiceP2pConsent.revoke(channelId);
 	if (silent) {
 		// An omitted selection rings everyone. An empty selection only joins voice.
-		await checkAndStartCall(i18n, channelId, []);
+		await checkAndStartCall(i18n, channelId, kind, []);
 		return;
 	}
 	const channel = Channels.getChannel(channelId);
@@ -130,13 +131,13 @@ export async function requestStartCall(
 		const title = i18n._(kind === 'video' ? START_VIDEO_CALL_DESCRIPTOR : START_VOICE_CALL_DESCRIPTOR);
 		ModalCommands.push(
 			modal(() => (
-				<GroupCallDialog channelId={channelId} ids={ids} title={title} i18n={i18n} showSilentCallTip={showSilentCallTip} />
+				<GroupCallDialog channelId={channelId} ids={ids} title={title} i18n={i18n} kind={kind} showSilentCallTip={showSilentCallTip} />
 			)),
 		);
 		return;
 	}
 	if (!Accessibility.confirmBeforeStartingCalls) {
-		await checkAndStartCall(i18n, channelId);
+		await checkAndStartCall(i18n, channelId, kind);
 		return;
 	}
 	const isVideoCall = kind === 'video';
@@ -154,7 +155,7 @@ export async function requestStartCall(
 				primaryText={getTitle()}
 				primaryVariant="primary"
 				onPrimary={async () => {
-					await checkAndStartCall(i18n, channelId);
+					await checkAndStartCall(i18n, channelId, kind);
 				}}
 				data-flx="voice.call-utils.request-start-call.confirm-modal"
 			/>

@@ -13,7 +13,8 @@ import {observer} from 'mobx-react-lite';
 import type React from 'react';
 import {useCallback} from 'react';
 
-const CALL_POPPED_OUT_DESCRIPTOR = msg({
+export const STAGE_POPPED_OUT_DESCRIPTOR = msg({message: 'Stage is popped out'});
+export const CALL_POPPED_OUT_DESCRIPTOR = msg({
 	message: 'Call is popped out',
 	comment: 'Overlay text shown in the in-app call area while the call view is in a separate popped-out window.',
 });
@@ -22,7 +23,7 @@ const TILE_POPPED_OUT_DESCRIPTOR = msg({
 	comment: 'Overlay text shown on a voice participant tile while it is in a separate popped-out window.',
 });
 
-const FOCUS_WINDOW_DESCRIPTOR = msg({
+export const FOCUS_WINDOW_DESCRIPTOR = msg({
 	message: 'Focus window',
 	comment: 'Button label on the popped-out overlay that brings the popped-out window to the foreground.',
 });

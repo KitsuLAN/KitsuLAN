@@ -21,11 +21,14 @@ function load(file, dependencies) {
 }
 
 function fixture({group = false, confirm = true, ringable = true, selection} = {}) {
-	const posts = [], dialogs = [], checks = [], joins = [], notices = [];
+	const posts = [], dialogs = [], checks = [], joins = [], notices = [], cameras = [];
 	const channel = {isGroupDM: () => group, recipientIds: group ? ['me', 'a', 'b'] : ['a']};
 	const runtime = observable({
 		connected: false, channelId: null,
-		withEngine: (_, start) => start({connectToVoiceChannel: (_, id) => joins.push(id)}),
+		withEngine: (_, start) => start({connectToVoiceChannel: (_, id, options) => {
+			joins.push(id);
+			cameras.push(options?.startWithCamera);
+		}}),
 	});
 	const deps = {
 		ResettableStates: {ResettableStates: {register() {}}},
@@ -33,7 +36,7 @@ function fixture({group = false, confirm = true, ringable = true, selection} = {
 		Channels: {getChannel: () => channel},
 		Users: {getCurrentUser: () => ({id: 'me'}), getUser: () => null},
 		VoiceRuntime: runtime,
-		CallState: {getCall: () => ({ringing: ['b']})},
+		CallState: {clearPendingRinging() {}, getCall: () => ({ringing: ['b']})},
 		Sound: {stopIncomingRing() {}},
 		Endpoints: {Endpoints: {CHANNEL_CALL: id => id, CHANNEL_CALL_RING: () => 'ring', CHANNEL_CALL_STOP_RINGING: () => 'stop'}},
 		RestTransport: {http: {
@@ -51,7 +54,8 @@ function fixture({group = false, confirm = true, ringable = true, selection} = {
 	deps.CallCommands = load('commands/CallCommands.ts', deps);
 	const utils = load('utils/CallUtils.tsx', deps);
 	return {
-		posts, dialogs, checks, joins, notices,
+		posts, dialogs, checks, joins, notices, cameras,
+		join: kind => deps.CallCommands.joinCall('dm', kind),
 		click: (kind, shiftKey) => utils.requestStartCall({_: x => x, locale: 'ru'}, 'dm',
 			utils.getCallStartRequestOptions({shiftKey}, {kind})),
 		connect: () => runInAction(() => {runtime.channelId = 'dm'; runtime.connected = true;}),
@@ -66,6 +70,7 @@ for (const group of [false, true]) {
 			await f.click(kind, true);
 			assert.deepEqual(f.checks, ['dm']);
 			assert.deepEqual(f.joins, ['dm']);
+			assert.deepEqual(f.cameras, [kind === 'video']);
 			assert.equal(f.dialogs.length, 0);
 			assert.equal(f.notices.length, 1);
 			f.connect();
@@ -108,6 +113,7 @@ test('group confirmation respects a subset and the manual quiet option', async (
 		await f.click('video', false);
 		const dialog = f.dialogs[0];
 		await dialog.type(dialog.props).props.onPrimary();
+		assert.deepEqual(f.cameras, [true]);
 		f.connect();
 		assert.deepEqual(f.posts, selection.length ? [['ring', ['b']]] : []);
 	}
@@ -166,4 +172,21 @@ test('silent incoming call preference still suppresses and stops ringing', () =>
 	assert.equal(resolveIncomingRingCommand(signals), 'none');
 	assert.equal(resolveIncomingRingCommand({...signals, ringActive: true}), 'stop');
 	assert.equal(resolveIncomingRingCommand({...signals, flags: 0}), 'start');
+});
+
+test('only explicit video joins request a camera, ordinary answers stay audio-only', () => {
+	const f = fixture();
+	f.join('video');
+	f.join();
+	f.join('voice');
+	assert.deepEqual(f.cameras, [true, false, false]);
+	assert.deepEqual(f.posts, []);
+});
+
+test('confirmed video starts request camera, cancellation never does', async () => {
+	const f = fixture();
+	await f.click('video', false);
+	assert.deepEqual(f.cameras, []);
+	await f.dialogs[0].props.onPrimary();
+	assert.deepEqual(f.cameras, [true]);
 });

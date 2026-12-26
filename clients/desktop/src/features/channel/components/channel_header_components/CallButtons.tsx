@@ -131,7 +131,7 @@ const VideoCallButton = observer(({channel}: {channel: Channel}) => {
 					deviceId: VoiceSettings.getVideoDeviceId(),
 				});
 			} else if (hasActiveCall) {
-				CallCommands.joinCall(channel.id);
+				CallCommands.joinCall(channel.id, 'video');
 			} else {
 				await CallUtils.requestStartCall(
 					i18n,

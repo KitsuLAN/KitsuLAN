@@ -330,13 +330,12 @@ function buildRoomEventDependencies(facade: {
 	};
 }
 
-interface ConnectToVoiceChannelOptions {
+interface ConnectToVoiceChannelOptions extends ConnectDirectlyOptions {
 	skipChannelGate?: boolean;
-	deferNavigationUntilConnected?: boolean;
-	initialViewerStreamKeys?: Array<string>;
 }
 
 interface ConnectDirectlyOptions {
+	startWithCamera?: boolean;
 	deferNavigationUntilConnected?: boolean;
 	initialViewerStreamKeys?: Array<string>;
 }
@@ -1261,26 +1260,15 @@ class MediaEngineFacade extends Store {
 			() => voiceEngineV2AppConnectionHostAdapter.clearInFlightConnect(),
 		);
 		if (!hasP2pConsent) return;
+		const connect = () => this.connectDirectly(resolvedGuildId, channelId, options);
 		const shouldProceed = checkMultipleConnections(
 			resolvedGuildId,
 			channelId,
-			async () =>
-				this.connectDirectly(resolvedGuildId, channelId, {
-					deferNavigationUntilConnected: options.deferNavigationUntilConnected,
-					initialViewerStreamKeys: options.initialViewerStreamKeys,
-				}),
-			() =>
-				this.connectDirectly(resolvedGuildId, channelId, {
-					deferNavigationUntilConnected: options.deferNavigationUntilConnected,
-					initialViewerStreamKeys: options.initialViewerStreamKeys,
-				}),
+			connect,
+			connect,
 			() => voiceEngineV2AppConnectionHostAdapter.clearInFlightConnect(),
 		);
-		if (!shouldProceed) return;
-		await this.connectDirectly(resolvedGuildId, channelId, {
-			deferNavigationUntilConnected: options.deferNavigationUntilConnected,
-			initialViewerStreamKeys: options.initialViewerStreamKeys,
-		});
+		if (shouldProceed) await connect();
 	}
 
 	private async connectDirectly(
@@ -1333,7 +1321,7 @@ class MediaEngineFacade extends Store {
 			});
 			await this.disconnectForChannelMove('user');
 		}
-		if (!voiceEngineV2AppConnectionHostAdapter.startConnection(guildId, channelId)) return;
+		if (!voiceEngineV2AppConnectionHostAdapter.startConnection(guildId, channelId, options.startWithCamera)) return;
 		const initialViewerStreamKeys = replaceWatchedStreamKeys(options.initialViewerStreamKeys ?? [], {
 			sync: false,
 		}).keys;
@@ -1691,6 +1679,11 @@ class MediaEngineFacade extends Store {
 							}
 							voiceEngineV2AppMediaExecutionAdapter.resetMicrophoneFailureLatch();
 							await this.reconcileLocalAudioState('voice room connected');
+							// Only the explicit video action for this connection may publish the camera.
+							if (voiceEngineV2AppConnectionHostAdapter.consumeCameraRequest(attemptId) &&
+								this.room === room && this.channelId === channelId && this.connected) {
+								void this.setCameraEnabled(true).catch((error) => logger.warn('Video call camera unavailable', error));
+							}
 						},
 						onDisconnected: () => {
 							this.stopTracking();

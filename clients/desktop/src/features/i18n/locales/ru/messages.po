@@ -41555,3 +41555,7 @@ msgstr "Входящий звонок от {name}"
 #: src/features/voice/utils/VoiceMessageDescriptors.ts
 msgid "Incoming video call from {name}"
 msgstr "Входящий видеозвонок от {name}"
+
+#: src/features/voice/components/popout/PoppedOutOverlay.tsx
+msgid "Stage is popped out"
+msgstr "Трибуна открыта в отдельном окне"

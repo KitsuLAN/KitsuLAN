@@ -321,6 +321,13 @@ defmodule Kitsulan.Direct.Server do
         {:direct_channel_created, user_id, view} ->
           send_to(user_id, {:direct_channel_created, view})
 
+          # Пока диалог был скрыт, события звонка этому участнику не доставлялись.
+          # При обычном вызове обновление уже идёт следом за записью в истории.
+          if call = Call.view(state) do
+            unless List.keymember?(events, :direct_call, 0),
+              do: send_to(user_id, {:direct_call, call})
+          end
+
         {:read_states_changed, channel_id, marks} when state.group ->
           for {user_id, mark} <- marks,
               member = state.participants[user_id],

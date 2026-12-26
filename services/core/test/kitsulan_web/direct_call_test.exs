@@ -90,7 +90,9 @@ defmodule KitsulanWeb.DirectCallTest do
         ctx.conn,
         "kitsulan.settings.v1.SettingsService",
         "SetUserSettings",
-        %Kitsulan.Settings.V1.SetUserSettingsRequest{incoming_call_flags: 16}, token: ctx.user)
+        %Kitsulan.Settings.V1.SetUserSettingsRequest{incoming_call_flags: 16},
+        token: ctx.user
+      )
 
     {:ok, _} = ring(ctx.conn, ctx, ctx.owner)
     {owner, _} = call_until(owner, &(&1.ringing == [wolf.user.user_id]))
@@ -296,6 +298,30 @@ defmodule KitsulanWeb.DirectCallTest do
     {owner, _} = enter(owner, ctx, ctx.port, ctx.owner)
     {_, event} = next_ephemeral(owner, :entrance_sound_play)
     assert {event.guild_id, event.channel_id, event.sound_id} == {0, ctx.dm, dm.id}
+  end
+
+  test "первое открытие ЛС доставляет тихий звонок после канала на все сессии", ctx do
+    {owner, _, _} = sync(ctx.port, ctx.owner)
+    {fox, _, _} = sync(ctx.port, ctx.user)
+    {other, _, _} = sync(ctx.port, ctx.user)
+    {owner, _} = enter(owner, ctx, ctx.port, ctx.owner)
+    {owner, active} = call_until(owner, &(in_voice(&1) == [ctx.owner_id]))
+    assert active.ringing == []
+    request = %D.OpenDirectChannelRequest{user_id: ctx.owner_id}
+    {:ok, _} = call(ctx.conn, @direct, "OpenDirectChannel", request, token: ctx.user)
+
+    [fox, _] =
+      for client <- [fox, other] do
+        {client, created} = event_until(client, :direct_channel_created)
+        assert created.channel.channel_id == ctx.dm
+        {client, snapshot} = next_ephemeral(client, :direct_call_updated)
+        assert snapshot.call == active
+        client
+      end
+
+    enter(fox, ctx, ctx.port, ctx.user)
+    {_, joined} = call_until(owner, &(length(&1.voice_states) == 2))
+    assert joined.ringing == []
   end
 
   test "вызов, вход второго, звонок в Synced, конец", %{conn: conn, port: port} = ctx do
