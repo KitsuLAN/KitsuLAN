@@ -53,6 +53,7 @@ defmodule Kitsulan.BotAPI do
       %{
         read: grant.history and Permissions.has?(mask, :read_history),
         send: grant.send and Permissions.has?(mask, :send_messages),
+        attach: false,
         reply: false
       }
     end
@@ -66,6 +67,7 @@ defmodule Kitsulan.BotAPI do
       %{
         read: Permissions.has?(mask, :read_history),
         send: Permissions.has?(mask, :send_messages),
+        attach: Permissions.has?(mask, :attach_files),
         reply: Permissions.has?(mask, :send_messages_in_threads)
       }
     end
@@ -182,10 +184,50 @@ defmodule Kitsulan.BotAPI do
       {%{kind: k}, _} when k in [:forum, :media] ->
         missing()
 
+      {_, %{send: true, attach: true}} when elem(op, 0) == :upload ->
+        case elem(op, 1) do
+          nil ->
+            {:ok, state.guild.id, state, []}
+
+          mid ->
+            case Store.fetch(cid, mid) do
+              {:ok, %{author_id: ^actor, kind: :default}} -> {:ok, state.guild.id, state, []}
+              _ -> missing()
+            end
+        end
+
+      {_, _} when elem(op, 0) == :upload ->
+        denied()
+
       {_, rights} ->
         case op do
-          {:read, query} -> if rights.read, do: read(state, cid, query), else: denied()
-          _ -> if rights.send, do: write(state, actor, cid, op), else: denied()
+          {:read, query} ->
+            if rights.read, do: read(state, cid, query), else: denied()
+
+          _ ->
+            files =
+              case op do
+                {:post, data, _, _} -> data.files
+                {:edit, _, data} -> data.files
+                _ -> []
+              end
+
+            cond do
+              not rights.send ->
+                denied()
+
+              files == [] ->
+                write(state, actor, cid, op)
+
+              not rights.attach ->
+                denied()
+
+              true ->
+                case write(state, actor, cid, op) do
+                  {:ok, m, next, events} -> {:ok, {m, events != []}, next, events}
+                  error -> error
+                end
+            end
         end
     end
   end
@@ -220,7 +262,7 @@ defmodule Kitsulan.BotAPI do
       )
 
     case Repo.transaction(fn ->
-           case Idempotency.claim(actor, key, "bot.post", Secret.hash(text)) do
+           case Idempotency.claim(actor, key, "bot.post", Kitsulan.BotMedia.fingerprint(text)) do
              :claimed ->
                case Commands.bot_send(state, actor, cid, text) do
                  {:ok, m, _, _} = result ->

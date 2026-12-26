@@ -4,9 +4,8 @@ defmodule Kitsulan.WebhookMedia do
   alias Kitsulan.Messages.{Embeds, Store}
 
   def parse(body, uploads) do
-    files = metadata(list(body, "attachments", 10), uploads)
+    files = metadata!(list(body, "attachments", 10), uploads)
     names = Enum.map(files, & &1.name)
-    if Enum.uniq(names) != names, do: throw(:invalid)
     cards = Enum.map(list(body, "embeds", 10), &card/1)
 
     for card <- cards, key <- Embeds.image_keys(), "attachment://" <> name <- [card[key]] do
@@ -31,7 +30,16 @@ defmodule Kitsulan.WebhookMedia do
     end
   end
 
-  defp metadata(meta, uploads) do
+  def file_metadata(meta, uploads) do
+    {:ok, metadata!(meta, uploads)}
+  catch
+    :invalid -> :invalid
+  end
+
+  defp metadata!(meta, uploads) do
+    names = Enum.map(uploads, fn {_, f} -> f.name end)
+    if Enum.uniq(names) != names, do: throw(:invalid)
+
     by_id =
       Map.new(meta, fn item ->
         id = text_id(object(item)["id"])
@@ -125,11 +133,11 @@ defmodule Kitsulan.WebhookMedia do
       Enum.sum(for f <- e["fields"], do: String.length(f["name"]) + String.length(f["value"]))
   end
 
-  def prepare(guild, channel, %{files: uploads, cards: cards} = input) do
+  def prepare(guild, channel, %{files: uploads, cards: cards} = input, uploader \\ 0) do
     ns = Files.namespace(guild, channel)
 
     with {:ok, refs} <- upload(ns, uploads),
-         {:ok, files} <- attach(guild, channel, ns, refs) do
+         {:ok, files} <- attach(guild, channel, ns, refs, uploader) do
       sources = for r <- refs, do: {r.name, r.description, r.blake3}
       embeds = resolve(cards, files, ns)
 
@@ -169,9 +177,9 @@ defmodule Kitsulan.WebhookMedia do
     end)
   end
 
-  defp attach(_, _, _, []), do: {:ok, []}
+  defp attach(_, _, _, [], _), do: {:ok, []}
 
-  defp attach(guild, channel, ns, refs) do
+  defp attach(guild, channel, ns, refs, uploader) do
     limits = Instance.limits()
 
     hold = %{
@@ -186,7 +194,7 @@ defmodule Kitsulan.WebhookMedia do
             file["outside_quota"] != true,
             do: {ns, Base.decode16!(file["blake3"], case: :lower), file["size"]}
 
-      case Files.Holds.check(%{id: 0}, guild, held) do
+      case Files.Holds.check(%{id: uploader}, guild, held) do
         :ok ->
           {:ok, Enum.map(files, &Map.delete(&1, "torrent"))}
 

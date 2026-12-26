@@ -67,35 +67,54 @@ defmodule Kitsulan.Messages.Commands do
   end
 
   # Р414. Вызов только из BotAPI после проверки установки и прав канала.
-  # Текст без уведомлений, файлов, ссылок на другие сообщения и прав участника.
-  def bot_send(state, actor, channel_id, text) do
+  # Без уведомлений, ссылок на другие сообщения и прав участника.
+  def bot_send(state, actor, channel_id, data) do
     with :ok <- slowmode(state, actor, channel_id),
-         {:ok, content} <- Store.check_content(text, actor) do
-      candidate = Kitsulan.Snowflake.next_id()
+         {:ok, content, plan} <- Kitsulan.BotMedia.plan(state, channel_id, actor, data, nil) do
+      bot_transaction(fn ->
+        candidate = Kitsulan.Snowflake.next_id()
 
-      case Repo.query!("SELECT * FROM post_bot_message($1,$2,$3,$4)", [
-             channel_id,
-             candidate,
-             content,
-             actor
-           ]).rows do
-        [] ->
-          {:error, Error.new(:permission_denied, "У бота нет доступа")}
+        case Repo.query!("SELECT * FROM post_bot_message($1,$2,$3,$4)", [
+               channel_id,
+               candidate,
+               content,
+               actor
+             ]).rows do
+          [] ->
+            {:error, Error.new(:permission_denied, "У бота нет доступа")}
 
-        [[id, pts]] ->
-          if id != candidate, do: Kitsulan.Snowflake.advance_past(id)
-          {:ok, message} = Store.fetch(channel_id, id)
+          [[id, pts]] ->
+            if id != candidate, do: Kitsulan.Snowflake.advance_past(id)
+            {:ok, message} = Store.fetch(channel_id, id)
 
-          {:ok, message, remember_sent(state, actor, channel_id),
-           [{:message_created, message, pts, people(state, [message])}]}
-      end
+            message = Kitsulan.BotMedia.apply!(message, plan)
+
+            {:ok, message, remember_sent(state, actor, channel_id),
+             [{:message_created, message, pts, people(state, [message])}]}
+        end
+      end)
     end
   end
 
-  def bot_edit(state, actor, message, text) do
-    with {:ok, content} <- Store.check_content(text, actor),
+  defp bot_transaction(fun) do
+    if Repo.in_transaction?() do
+      fun.()
+    else
+      {:ok, result} = Repo.transaction(fun)
+      result
+    end
+  end
+
+  def bot_edit(state, actor, message, data) do
+    with {:ok, content, plan} <-
+           Kitsulan.BotMedia.plan(state, message.channel_id, actor, data, message),
          {:ok, state} <- NewsCommands.count_edit(state, message) do
-      {updated, pts} = Store.update!(message, content, System.system_time(:millisecond))
+      {updated, pts} =
+        bot_transaction(fn ->
+          {updated, pts} = Store.update!(message, content, System.system_time(:millisecond))
+          {Kitsulan.BotMedia.apply!(updated, plan), pts}
+        end)
+
       updated = Store.with_reactors(updated)
       if message.published_at, do: Delivery.kick()
       {:ok, updated, state, [{:message_updated, updated, pts, people(state, [updated])}]}

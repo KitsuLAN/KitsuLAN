@@ -125,6 +125,97 @@ defmodule KitsulanWeb.BotAPITest do
     assert req(c, :post, c.path, %{content: " "}).status == 400
   end
 
+  defp upload(c, method, path, payload, bytes, name) do
+    body =
+      "--kit\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n\r\n" <>
+        Jason.encode!(payload) <>
+        "\r\n--kit\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"#{name}\"\r\nContent-Type: image/png\r\n\r\n" <>
+        bytes <> "\r\n--kit--\r\n"
+
+    build_conn()
+    |> put_req_header("authorization", "Bot " <> c.token)
+    |> put_req_header("content-type", "multipart/form-data; boundary=kit")
+    |> dispatch(@endpoint, method, path, body)
+  end
+
+  test "multipart: повтор, сохранение, добавление и удаление файлов бота", c do
+    KitsulanWeb.TestMedia.node_for_media()
+    grant(c, use_role: true)
+    data = %{nonce: "files", enforce_nonce: true, attachments: [%{id: "0", description: "first"}]}
+    bytes = :binary.copy("a", 350_000)
+    first = json_response(upload(c, :post, c.path, data, bytes, "one.png"), 200)
+
+    assert %{
+             "id" => mid,
+             "attachments" => [
+               %{"id" => aid, "description" => "first", "filename" => "one.png"} = file
+             ]
+           } = first
+
+    refute Map.has_key?(file, "blake3")
+    assert file["url"] == "" and file["proxy_url"] == ""
+
+    assert [[true, true]] =
+             Kitsulan.Repo.query!(
+               "SELECT has_file,has_image FROM messages WHERE channel_id=$1 AND id=$2",
+               [c.public, String.to_integer(mid)]
+             ).rows
+
+    assert json_response(upload(c, :post, c.path, data, bytes, "one.png"), 200) == first
+    assert upload(c, :post, c.path, data, "other", "one.png").status == 400
+    item = c.path <> "/" <> mid
+
+    assert %{"attachments" => [^file]} =
+             json_response(req(c, :patch, item, %{content: "caption"}), 200)
+
+    assert upload(
+             c,
+             :patch,
+             item,
+             %{content: "bad", attachments: [%{id: "999999"}]},
+             "x",
+             "two.png"
+           ).status == 400
+
+    assert %{"content" => "caption", "attachments" => [^file]} =
+             json_response(req(c, :get, item), 200)
+
+    add = %{attachments: [%{id: aid}, %{id: 0}]}
+
+    assert %{"attachments" => [^file, %{"id" => second, "filename" => "two.png"} = two]} =
+             json_response(upload(c, :patch, item, add, "two", "two.png"), 200)
+
+    assert %{"attachments" => [^two]} =
+             json_response(req(c, :patch, item, %{attachments: [%{id: second}]}), 200)
+
+    assert %{"attachments" => []} = json_response(req(c, :patch, item, %{attachments: []}), 200)
+    assert %{"attachments" => []} = json_response(req(c, :get, item), 200)
+
+    assert [[false, false]] =
+             Kitsulan.Repo.query!(
+               "SELECT has_file,has_image FROM messages WHERE channel_id=$1 AND id=$2",
+               [c.public, String.to_integer(mid)]
+             ).rows
+
+    # Повтор, конфликт nonce, неверный ID и два удалённых файла.
+    assert [[5]] = Kitsulan.Repo.query!("SELECT count(*) FROM file_releases").rows
+  end
+
+  test "multipart требует роль и право прикреплять файлы в родителе ветки", c do
+    KitsulanWeb.TestMedia.node_for_media()
+    grant(c, history: true)
+    assert upload(c, :post, c.path, %{}, "test", "a.png").status == 403
+    grant(c, use_role: true)
+    id = thread(c, c.public)
+    path = "/api/v10/channels/#{id}/messages"
+    overwrite(c, c.public, role(c), [], [:attach_files])
+    assert upload(c, :post, path, %{}, "test", "a.png").status == 403
+    overwrite(c, c.public, role(c), [:attach_files], [])
+    assert %{"id" => mid} = json_response(upload(c, :post, path, %{}, "test", "a.png"), 200)
+    patch_thread(c, id, locked: true)
+    assert upload(c, :patch, path <> "/" <> mid, %{}, "test", "b.png").status == 403
+  end
+
   test "5.2.6: вложение при правке не меняет текст даже частично", c do
     grant(c, history: true)
     %{"id" => id} = json_response(req(c, :post, c.path, %{content: "original"}), 200)
@@ -486,10 +577,29 @@ defmodule KitsulanWeb.BotAPITest do
              200
   end
 
+  if System.get_env("KL_DISCORD_PYTHON") do
+    test "discord.py отправляет файл без текста и меняет вложения", c do
+      KitsulanWeb.TestMedia.node_for_media()
+      grant(c, use_role: true)
+      path = Path.expand("../support/discord_files.py", __DIR__)
+
+      {out, status} =
+        System.cmd(
+          System.fetch_env!("KL_DISCORD_PYTHON"),
+          [path, to_string(c.port), to_string(c.public)],
+          env: [{"KL_TEST_BOT_TOKEN", c.token}],
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+    end
+  end
+
   if System.get_env("KL_DISCORD_REST_MODULES") do
     @tag timeout: 30_000
     test "настоящий @discordjs/rest через HTTP и Endpoint", c do
       grant(c, history: true, use_role: true)
+      KitsulanWeb.TestMedia.node_for_media()
       path = Path.expand("../support/discord_rest.cjs", __DIR__)
       args = Enum.map([c.port, c.guild_id, c.public, c.bot, thread(c, c.public)], &to_string/1)
 

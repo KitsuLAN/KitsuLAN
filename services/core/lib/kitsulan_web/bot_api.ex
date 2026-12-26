@@ -1,7 +1,7 @@
 defmodule KitsulanWeb.BotAPI do
-  @moduledoc "Р414. Текстовое подмножество REST ботов, версии v1 и v10."
+  @moduledoc "Р414. Подмножество REST ботов, версии v1 и v10."
   import Plug.Conn
-  alias Kitsulan.{BotAPI, Bots, RateLimit, Repo, Secret}
+  alias Kitsulan.{BotAPI, BotMedia, Bots, RateLimit, Repo, Secret}
   alias Kitsulan.Identity.User
   alias Kitsulan.Messages.Store
 
@@ -89,8 +89,18 @@ defmodule KitsulanWeb.BotAPI do
 
   defp request(conn, actor, method, ["channels", raw | tail]) do
     with {:ok, cid} <- id(raw),
-         {:ok, operation} <- operation(conn, method, tail),
-         {:ok, result} <- BotAPI.channel(actor, cid, operation) do
+         {:ok, operation, conn} <- operation(conn, method, tail, actor, cid) do
+      respond(conn, actor, method, cid, operation)
+    else
+      {:invalid, updated} -> failure(updated, :invalid)
+      e -> failure(conn, e)
+    end
+  end
+
+  defp request(conn, _, _, _), do: failure(conn, :missing)
+
+  defp respond(conn, actor, method, cid, operation) do
+    with {:ok, result} <- submit(actor, cid, operation) do
       cond do
         method == "DELETE" ->
           send_resp(conn, 204, "")
@@ -103,21 +113,54 @@ defmodule KitsulanWeb.BotAPI do
           json(conn, 200, channel(result))
 
         is_list(result) ->
-          json(conn, 200, messages(result))
+          json(conn, 200, messages(result, elem(actor, 0)))
 
         method == "POST" ->
           {:post, _, nonce, _} = operation
-          json(conn, 200, Map.put(hd(messages([result])), :nonce, nonce))
+          json(conn, 200, Map.put(hd(messages([result], elem(actor, 0))), :nonce, nonce))
 
         true ->
-          json(conn, 200, hd(messages([result])))
+          json(conn, 200, hd(messages([result], elem(actor, 0))))
       end
     else
       e -> failure(conn, e)
     end
   end
 
-  defp request(conn, _, _, _), do: failure(conn, :missing)
+  defp submit(actor, cid, {:post, data, _, _} = op), do: BotMedia.submit(actor, cid, op, data)
+  defp submit(actor, cid, {:edit, _, data} = op), do: BotMedia.submit(actor, cid, op, data)
+  defp submit(actor, cid, op), do: BotAPI.channel(actor, cid, op)
+
+  defp operation(conn, method, path, actor, cid) when method in ["POST", "PATCH"] do
+    with {:ok, mid} <- upload_target(method, path),
+         [mime] <- get_req_header(conn, "content-type"),
+         {:ok, type, sub, _} <- Plug.Conn.Utils.content_type(mime),
+         :ok <- authorize_body(type, actor, cid, mid),
+         {:ok, bytes, uploads, updated} <- body(conn, {type, sub}) do
+      case content(bytes, uploads, method) do
+        {:ok, data, nonce, enforce} ->
+          op = if mid, do: {:edit, mid, data}, else: {:post, data, nonce, enforce}
+          {:ok, op, updated}
+
+        _ ->
+          {:invalid, updated}
+      end
+    end
+  end
+
+  defp operation(conn, method, path, _, _) do
+    with {:ok, op} <- operation(conn, method, path), do: {:ok, op, conn}
+  end
+
+  defp authorize_body("multipart", actor, cid, mid) do
+    with {:ok, _} <- BotAPI.channel(actor, cid, {:upload, mid}), do: :ok
+  end
+
+  defp authorize_body(_, _, _, _), do: :ok
+
+  defp upload_target("POST", ["messages"]), do: {:ok, nil}
+  defp upload_target("PATCH", ["messages", raw]), do: id(raw)
+  defp upload_target(_, _), do: :missing
 
   defp operation(conn, "GET", ["threads", "archived", "public"]) do
     q = URI.decode_query(conn.query_string)
@@ -154,14 +197,6 @@ defmodule KitsulanWeb.BotAPI do
     with {:ok, id} <- id(raw), do: {:ok, {:read, {:one, id}}}
   end
 
-  defp operation(conn, "POST", ["messages"]) do
-    with {:ok, text, nonce, enforce} <- content(conn), do: {:ok, {:post, text, nonce, enforce}}
-  end
-
-  defp operation(conn, "PATCH", ["messages", raw]) do
-    with {:ok, id} <- id(raw), {:ok, text, _, _} <- content(conn), do: {:ok, {:edit, id, text}}
-  end
-
   defp operation(_, "DELETE", ["messages", raw]) do
     with {:ok, id} <- id(raw), do: {:ok, {:delete, id, nil}}
   end
@@ -193,11 +228,27 @@ defmodule KitsulanWeb.BotAPI do
 
   defp id(_), do: :invalid
 
-  defp content(conn) do
-    with [mime] <- get_req_header(conn, "content-type"),
-         {:ok, "application", "json", _} <- Plug.Conn.Utils.content_type(mime),
-         {:ok, body, _} <- read_body(conn, length: 32768),
-         {:ok, %{"content" => text} = map} when is_binary(text) <- Jason.decode(body),
+  defp body(conn, {"application", "json"}) do
+    case read_body(conn, length: 32768) do
+      {:ok, bytes, c} -> {:ok, bytes, [], c}
+      {:more, _, _} -> :large
+      _ -> :invalid
+    end
+  end
+
+  defp body(conn, {"multipart", "form-data"}) do
+    KitsulanWeb.WebhookMultipart.read(conn)
+  end
+
+  defp body(_, _), do: :invalid
+
+  defp content(body, uploads, method) do
+    with {:ok, map} when is_map(map) <- Jason.decode(body),
+         map = if(match?(%{"content" => nil}, map), do: Map.put(map, "content", ""), else: map),
+         true <-
+           is_binary(Map.get(map, "content", "")) and
+             not String.contains?(Map.get(map, "content", ""), <<0>>),
+         true <- Map.has_key?(map, "content") or Map.has_key?(map, "attachments") or uploads != [],
          [] <-
            Map.keys(map) --
              [
@@ -213,7 +264,7 @@ defmodule KitsulanWeb.BotAPI do
                "sticker_ids"
              ],
          true <-
-           Enum.all?(~w(attachments embeds components sticker_ids), &(Map.get(map, &1, []) == [])),
+           Enum.all?(~w(embeds components sticker_ids), &(Map.get(map, &1, []) == [])),
          enforce when is_boolean(enforce) <- Map.get(map, "enforce_nonce", false),
          nonce = map["nonce"],
          true <-
@@ -221,9 +272,11 @@ defmodule KitsulanWeb.BotAPI do
              (is_binary(nonce) and byte_size(nonce) in 1..100 and String.length(nonce) <= 25) or
              (is_integer(nonce) and nonce in 0..18_446_744_073_709_551_615),
          false <- Map.get(map, "tts", false),
-         0 <- Map.get(map, "flags", 0) do
-      {:ok, text, nonce, enforce}
+         0 <- Map.get(map, "flags", 0),
+         {:ok, data} <- BotMedia.parse(map, uploads, method == "PATCH") do
+      {:ok, data, nonce, enforce}
     else
+      :large -> :large
       {:more, _, _} -> :large
       _ -> :invalid
     end
@@ -276,7 +329,7 @@ defmodule KitsulanWeb.BotAPI do
       bot: Bitwise.band(u.flags, 2) != 0
     }
 
-  def messages(rows) do
+  def messages(rows, uid \\ nil) do
     authors =
       rows
       |> Enum.map(& &1.author_id)
@@ -308,7 +361,7 @@ defmodule KitsulanWeb.BotAPI do
         mention_everyone: m.mention_everyone,
         mentions: [],
         mention_roles: [],
-        attachments: [],
+        attachments: BotMedia.metadata(m, uid),
         embeds: [],
         type: 0,
         flags: 0

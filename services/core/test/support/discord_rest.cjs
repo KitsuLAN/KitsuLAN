@@ -20,6 +20,15 @@ async function run() {
   const reply = await client.post(topic + '/messages', {body: {content: 'reply'}});
   assert.equal(reply.channel_id, thread);
   await client.delete(topic + '/messages/' + reply.id);
+  const media = await client.post(topic + '/messages', {
+    body: {attachments: [{id: '0'}]}, files: [{name: 'a.png', data: Buffer.from('file')}]
+  });
+  assert.equal(media.attachments[0].filename, 'a.png');
+  const replaced = await client.patch(topic + '/messages/' + media.id, {
+    body: {attachments: [{id: '0'}]}, files: [{name: 'b.png', data: Buffer.from('other')}]
+  });
+  assert.deepEqual(replaced.attachments.map(a => a.filename), ['b.png']);
+  await client.delete(topic + '/messages/' + media.id);
   const messages = path + '/messages';
   const sent = await client.post(messages, {body: {content: 'CI ready'}});
   assert.equal(sent.author.id, bot);

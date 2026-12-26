@@ -176,6 +176,7 @@ defmodule KitsulanWeb.BotGateway do
           view_channel: 10,
           send_messages: 11,
           read_history: 16,
+          attach_files: 15,
           send_messages_in_threads: 38
         ],
         Kitsulan.Guilds.Permissions.has?(mask, key),
