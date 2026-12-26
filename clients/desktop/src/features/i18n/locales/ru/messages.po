@@ -39455,8 +39455,8 @@ msgstr "Ваши коды восстановления"
 
 #. Card of a community pinned on the instance home page that does not allow joining from there.
 #: src/kitsulan/home/InstanceHome.tsx
-msgid "Invite only"
-msgstr "Вход по приглашению"
+msgid "Joining from home is unavailable"
+msgstr "Вступление с главной недоступно"
 
 #. Label of an instance home page block shown only to people who have not dismissed the welcome yet.
 #: src/kitsulan/home/InstanceHome.tsx

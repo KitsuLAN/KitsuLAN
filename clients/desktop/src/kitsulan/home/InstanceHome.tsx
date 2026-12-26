@@ -44,8 +44,8 @@ const REFRESH = msg({
 		'Button on the instance home page (KitsuLAN) in data saver mode: reloads the cards of pinned communities (members online, etc.).',
 });
 const JOIN = msg({message: 'Join'});
-const INVITE_ONLY = msg({
-	message: 'Invite only',
+const HOME_JOIN_UNAVAILABLE = msg({
+	message: 'Joining from home is unavailable',
 	comment: 'Card of a community pinned on the instance home page that does not allow joining from there.',
 });
 const FOR_NEWCOMERS = msg({
@@ -132,7 +132,7 @@ const CommunityCards = observer(({communities}: {communities: CommunitiesBlock})
 								{i18n._(JOIN)}
 							</Button>
 						) : (
-							<span className={styles.cardClosed}>{i18n._(INVITE_ONLY)}</span>
+							<span className={styles.cardClosed}>{i18n._(HOME_JOIN_UNAVAILABLE)}</span>
 						)}
 					</div>
 				);

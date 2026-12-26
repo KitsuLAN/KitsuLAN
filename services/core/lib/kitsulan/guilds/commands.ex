@@ -1622,6 +1622,10 @@ defmodule Kitsulan.Guilds.Commands do
     end
   end
 
+  # В JoinGuildFromHome нет полей для подтверждения предупреждений.
+  defp home_entry?(guild),
+    do: guild.join_from_home and not guild.nsfw and not guild.content_warning
+
   defp join_listed(state, user_id, source) do
     cond do
       Map.has_key?(state.members, user_id) ->
@@ -1630,8 +1634,8 @@ defmodule Kitsulan.Guilds.Commands do
       State.banned?(state, user_id) ->
         {:error, Error.new(:permission_denied, "вы забанены в этой гильдии")}
 
-      source == :home and not state.guild.join_from_home ->
-        {:error, Error.new(:permission_denied, "сообщество не открыло вход с главной инстанса")}
+      source == :home and not home_entry?(state.guild) ->
+        {:error, Error.new(:permission_denied, "вход с главной инстанса недоступен")}
 
       true ->
         with :ok <- invites_open(state),
@@ -1650,7 +1654,7 @@ defmodule Kitsulan.Guilds.Commands do
       online_count: MapSet.size(state.online),
       member: Map.has_key?(state.members, user_id),
       joinable:
-        guild.join_from_home and not guild.invites_paused and
+        home_entry?(guild) and not guild.invites_paused and
           not State.banned?(state, user_id)
     }
 

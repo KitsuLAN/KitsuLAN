@@ -265,6 +265,21 @@ defmodule KitsulanWeb.HomeTest do
     assert {:ok, _} = join(conn, ctx.user, factorio)
   end
 
+  test "главная не позволяет обойти подтверждение предупреждений каталога", %{conn: conn} = ctx do
+    id = pinned_factorio(conn, ctx)
+    set_guild(conn, ctx, id, join_from_home: true)
+    assert %{cards: [%{joinable: true}]} = live(conn, ctx.user)
+
+    for flags <- [[nsfw: true], [nsfw: false, content_warning: true]] do
+      set_guild(conn, ctx, id, flags)
+      assert %{cards: [%{joinable: false, member: false}]} = live(conn, ctx.user)
+      assert {:error, "permission_denied", _, _} = join(conn, ctx.user, id)
+    end
+
+    set_guild(conn, ctx, id, content_warning: false)
+    assert {:ok, _} = join(conn, ctx.user, id)
+  end
+
   test "вступить можно только в закреплённое сообщество", %{conn: conn} = ctx do
     {:ok, %{guild: other}} =
       call(conn, @guilds, "CreateGuild", %G.CreateGuildRequest{name: "Другое"}, token: ctx.owner)

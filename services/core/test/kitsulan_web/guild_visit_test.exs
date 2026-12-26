@@ -79,6 +79,70 @@ defmodule KitsulanWeb.GuildVisitTest do
     r
   end
 
+  test "публикация в каталоге не заменяет разрешения на визит и не открывает историю", ctx do
+    alias Kitsulan.Home.V1, as: H
+    service = "kitsulan.home.v1.HomeService"
+
+    assert {:ok, _} =
+             call(
+               ctx.conn,
+               service,
+               "SubmitDirectory",
+               %H.SubmitDirectoryRequest{
+                 guild_id: ctx.guild_id,
+                 details: %H.DirectoryDetails{
+                   category: "gaming",
+                   language: "ru",
+                   description: "Вечерние игры"
+                 }
+               },
+               token: ctx.owner
+             )
+
+    assert {:ok, %{cards: [pending]}} =
+             call(
+               ctx.conn,
+               service,
+               "ListDirectory",
+               %H.ListDirectoryRequest{view: :DIRECTORY_VIEW_PENDING},
+               token: ctx.owner
+             )
+
+    assert {:ok, _} =
+             call(
+               ctx.conn,
+               service,
+               "ReviewDirectory",
+               %H.ReviewDirectoryRequest{
+                 guild_id: ctx.guild_id,
+                 version: pending.version,
+                 decision: :DIRECTORY_STATUS_APPROVED
+               },
+               token: ctx.owner
+             )
+
+    id = ctx.guild_id
+
+    assert {:ok, %{cards: [%{guild_id: ^id, member: false, joinable: true}]}} =
+             call(
+               ctx.conn,
+               service,
+               "ListDirectory",
+               %H.ListDirectoryRequest{view: :DIRECTORY_VIEW_PUBLIC},
+               token: ctx.user
+             )
+
+    assert {:error, _, _, _} = start(ctx)
+    assert {:ok, _} = enable(ctx, true)
+    assert {:error, _, _, _} = start(ctx)
+    assert {:error, _, _, _} = history(ctx, ctx.public)
+    assert {:error, _, _, _} = join(ctx)
+    assert {:ok, _} = link(ctx, true)
+    assert {:ok, %{member: false}} = start(ctx)
+    assert {:ok, _} = history(ctx, ctx.public)
+    assert {:error, _, _, _} = history(ctx, ctx.secret)
+  end
+
   test "порог включает первую миллисекунду до вступления и не открывает визит", ctx do
     old = say(ctx.conn, ctx.owner, ctx.public, "граница раньше").message.message_id
     Process.sleep(5)
@@ -133,7 +197,9 @@ defmodule KitsulanWeb.GuildVisitTest do
                ctx.conn,
                @messages,
                "GetChannelChanges",
-               %M.GetChannelChangesRequest{channel_id: ctx.public}, token: ctx.user)
+               %M.GetChannelChangesRequest{channel_id: ctx.public},
+               token: ctx.user
+             )
 
     updates = for %{kind: {:upserted, m}} <- changes.changes, do: m
     refute Enum.any?(updates, &(&1.message_id == old))
